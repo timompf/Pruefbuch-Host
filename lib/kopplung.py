@@ -56,6 +56,8 @@ def schema_nach(d):
         d.execute("ALTER TABLE hubgeraete ADD COLUMN schluessel TEXT")     # Geheimnis, mit dem das Gerät seinen Schlüssel eingepackt hat (nur der Server kennt es)
     if "frist" not in sp:
         d.execute("ALTER TABLE hubgeraete ADD COLUMN frist INTEGER")       # eigene Sperrfrist dieses Geräts in Tagen (leer = Vorgabe)
+    if "gesperrt_selbst" not in sp:      # seit 1.5.2: Sperre durch das gebundene Konto selbst; "gesperrt" ist die Sperre des Administrators
+        d.execute("ALTER TABLE hubgeraete ADD COLUMN gesperrt_selbst INTEGER NOT NULL DEFAULT 0")
 
 
 def roh(t):
@@ -113,7 +115,35 @@ def bt_status():
     return dict(btbruecke.ZUSTAND, moeglich=ok, grund=grund, an=m_hol("bt_an") == "1", kanal=int(m_zahl("bt_kanal", 22)), pc=socket.gethostname())
 sync_sperre = threading.Lock()
 zustand = {"laeuft": False, "versuch": 0.0, "netz": True}
-koppel_versuche = {}
+BREMSE_MAX, BREMSE_GLOBAL = 5, 30          # Fehlversuche je Adresse bzw. insgesamt je Minute (Kopplungscode, Abholschein)
+bremse_stand, bremse_global = {}, []
+
+
+def bremse(k):
+    """Vor der Prüfung eines Codes: einen Versuch unter der Sperre vormerken – oder 429. So zählen auch gleichzeitige Anfragen mit."""
+    with S.versuche_sperre:
+        jetzt = time.time()
+        bremse_global[:] = [t for t in bremse_global if t > jetzt - 60]
+        n, bis = bremse_stand.get(k, (0, 0))
+        if bis and bis <= jetzt:
+            n, bis = 0, 0
+        if bis > jetzt or n >= BREMSE_MAX or len(bremse_global) >= BREMSE_GLOBAL:
+            raise Fehler(429, "Zu viele Fehlversuche. Bitte in einer Minute erneut versuchen.")
+        bremse_stand[k] = (n + 1, 0)
+
+
+def bremse_ok(k):
+    with S.versuche_sperre:
+        n, bis = bremse_stand.get(k, (0, 0))
+        if not bis:
+            bremse_stand[k] = (max(0, n - 1), 0) if n > 1 else (0, 0)
+
+
+def bremse_fehler(k):
+    with S.versuche_sperre:
+        n, _ = bremse_stand.get(k, (1, 0))
+        bremse_stand[k] = (n, time.time() + 60) if n >= BREMSE_MAX else (n, 0)
+        bremse_global.append(time.time())
 
 
 class Netz(Exception):
@@ -159,14 +189,12 @@ def code_neu(d, bid, von):
 def host_koppeln(h):
     """POST /api/hub/koppeln {code, geraet, name} – ohne Anmeldung; der Einmal-Code ist der Nachweis. Fehlversuche werden gebremst."""
     x = h.json_body(4096)
-    ip = h.ip()
-    with S.versuche_sperre:
-        n, bis = koppel_versuche.get(ip, (0, 0))
-        if bis > time.time():
-            raise Fehler(429, "Zu viele Fehlversuche. Bitte in einer Minute erneut versuchen.")
+    bk = ("koppeln", h.ip())
+    bremse(bk)
     code = re.sub(r"[^A-Z0-9]", "", str(x.get("code") or "").upper())
     gid, name = str(x.get("geraet") or ""), " ".join(str(x.get("name") or "").split())[:60] or "Gerät"
     if not re.fullmatch(r"[a-f0-9]{16,32}", gid):
+        bremse_ok(bk)
         raise Fehler(422, "Ungültige Geräteangaben.")
     d = S.db()
     with S.schreib_sperre:
@@ -175,10 +203,11 @@ def host_koppeln(h):
         if ok:
             d.execute("DELETE FROM kopplung WHERE h=?", (th(code),))      # einmal verwendbar
     if not ok:
-        with S.versuche_sperre:
-            koppel_versuche[ip] = (0, time.time() + 60) if n + 1 >= 5 else (n + 1, 0)
+        bremse_fehler(bk)
+        S.verlauf(name, "Kopplungscode ungültig", "von %s" % h.ip())
         time.sleep(1.0)
         raise Fehler(403, "Der Kopplungscode ist ungültig, abgelaufen oder schon benutzt. Bitte beim Administrator einen neuen anfordern.")
+    bremse_ok(bk)
     b = d.execute("SELECT * FROM benutzer WHERE id=? AND aktiv=1", (r["benutzer"],)).fetchone()
     if not b:
         raise Fehler(403, "Das Konto zu diesem Code ist gesperrt.")
@@ -201,8 +230,8 @@ def geraet_ich(d, token):
             d.execute("UPDATE hubgeraete SET info=? WHERE id=?", ("Daten gelöscht am " + S.jetzt()[:16].replace("T", " "), g["id"]))
             S.verlauf(g["name"] or "Gerät", "Gerät gelöscht (Fernlöschung ausgeführt)", "")
         raise Fehler(410, "Dieses Gerät wurde vom Administrator abgemeldet. Die Daten auf diesem Gerät werden gelöscht.", {"loeschen": True})
-    if g["gesperrt"]:
-        raise Fehler(403, "Dieses Gerät ist am Server gesperrt.", {"kopplung": "gesperrt"})
+    if g["gesperrt"] or g["gesperrt_selbst"]:
+        raise Fehler(403, "Dieses Gerät ist am Server gesperrt (%s)." % ("vom Administrator" if g["gesperrt"] else "vom eigenen Konto"), {"kopplung": "gesperrt"})
     b = d.execute("SELECT * FROM benutzer WHERE id=?", (g["benutzer"] or "",)).fetchone()
     if not b or not b["aktiv"]:
         raise Fehler(403, "Diesem Gerät ist kein aktives Konto zugeordnet. Der Administrator ordnet es unter Einstellungen › Benutzer zu.", {"kopplung": "ohne-konto"})
@@ -325,17 +354,19 @@ def host_kopplung(h, m, t, q, ich):
         return h.antwort(200, bt_status())
     if t and t[0] == "geraete":
         if m == "GET" and len(t) == 1:
-            rows = d.execute("SELECT g.id,g.name,g.benutzer,g.angelegt,g.zuletzt,g.gesperrt,g.loeschen,g.info,g.frist,b.name AS benutzer_name FROM hubgeraete g LEFT JOIN benutzer b ON b.id=g.benutzer"
+            rows = d.execute("SELECT g.id,g.name,g.benutzer,g.angelegt,g.zuletzt,g.gesperrt,g.gesperrt_selbst,g.loeschen,g.info,g.frist,b.name AS benutzer_name FROM hubgeraete g LEFT JOIN benutzer b ON b.id=g.benutzer"
                              + ("" if admin else " WHERE g.benutzer=?") + " ORDER BY g.angelegt", () if admin else (ich["id"],)).fetchall()
             return h.antwort(200, {"liste": [dict(r) for r in rows], "admin": admin, "sperrfrist": S.offline_tage()})
         g = d.execute("SELECT * FROM hubgeraete WHERE id=?", (t[1] if len(t) > 1 else "",)).fetchone()
         if not g or (not admin and g["benutzer"] != ich["id"]):
             raise Fehler(404, "Das Gerät gibt es nicht (mehr).")
-        if m == "PUT" and not admin:               # das eigene Gerät sperren oder entsperren darf jeder selbst (z. B. bei Verlust)
+        if m == "PUT" and not admin:               # das eigene Gerät sperren oder entsperren darf jeder selbst (z. B. bei Verlust) – nur die eigene Sperre
             x = h.json_body(4096)
             if set(x) != {"gesperrt"}:
                 raise Fehler(403, "Dafür brauchst du die Rolle Administrator.")
-            d.execute("UPDATE hubgeraete SET gesperrt=? WHERE id=?", (1 if x["gesperrt"] else 0, g["id"]))
+            if g["gesperrt"] and not x["gesperrt"]:
+                raise Fehler(403, "Dieses Gerät hat der Administrator gesperrt. Nur ein Administrator hebt diese Sperre auf.")
+            d.execute("UPDATE hubgeraete SET gesperrt_selbst=? WHERE id=?", (1 if x["gesperrt"] else 0, g["id"]))
             S.verlauf(ich["name"], "Eigenes Gerät gesperrt" if x["gesperrt"] else "Eigenes Gerät entsperrt", g["name"] or "")
             return h.antwort(200, {"ok": True})
         h.darf(ich, 3)
@@ -353,8 +384,8 @@ def host_kopplung(h, m, t, q, ich):
                 S.verlauf(ich["name"], "Gerät zugeordnet", "%s → %s" % (g["name"] or "Gerät", b["name"] if b else "niemand"))
             if "name" in x:
                 d.execute("UPDATE hubgeraete SET name=? WHERE id=?", (" ".join(str(x["name"]).split())[:60] or "Gerät", g["id"]))
-            if "gesperrt" in x:
-                d.execute("UPDATE hubgeraete SET gesperrt=? WHERE id=?", (1 if x["gesperrt"] else 0, g["id"]))
+            if "gesperrt" in x:                # Administrator: sperren; entsperren hebt auch die Sperre des Kontos selbst auf
+                d.execute("UPDATE hubgeraete SET gesperrt=?%s WHERE id=?" % ("" if x["gesperrt"] else ", gesperrt_selbst=0"), (1 if x["gesperrt"] else 0, g["id"]))
                 S.verlauf(ich["name"], "Gerät gesperrt" if x["gesperrt"] else "Gerät entsperrt", g["name"] or "")
             if "frist" in x:             # eigene Sperrfrist dieses Geräts (Tage); leer = Vorgabe
                 f_ = x["frist"]
@@ -406,6 +437,8 @@ def host_anfragen(h, m, t, ich):
         r = d.execute("SELECT * FROM kopplung_anfragen WHERE id=?", (r["id"],)).fetchone()
         if aktion in ("frei", "ablehnen"):
             h.darf(ich, 2)
+            if aktion == "frei" and r["benutzer"] == ich["id"]:
+                raise Fehler(403, "Den eigenen Antrag gibt eine andere Person frei (Administrator oder Projektleiter).")
             if r["status"] != "offen":
                 raise Fehler(409, "Über diese Anfrage ist schon entschieden.")
             d.execute("UPDATE kopplung_anfragen SET status=?, von=?, entschieden=? WHERE id=?", ("frei" if aktion == "frei" else "abgelehnt", ich["name"], S.jetzt(), r["id"]))
@@ -420,6 +453,7 @@ def host_anfragen(h, m, t, ich):
             return h.antwort(200, anfrage_code(d, r))
         if aktion == "zurueck":
             d.execute("DELETE FROM kopplung_anfragen WHERE id=?", (r["id"],))
+            S.verlauf(ich["name"], "Kopplungsanfrage zurückgezogen", r["geraet"] or "")
             return h.antwort(200, {"ok": True})
     raise Fehler(400, "Unbekannte Aktion.")
 
@@ -445,11 +479,15 @@ def host_offen(h, m, was):
             aid = anfrage_neu(d, b, x.get("name"), x.get("bemerkung"), abhol)
         return h.antwort(200, {"id": aid, "abhol": abhol, "benutzer": {"name": b["name"], "login": b["login"]}})
     if was == "abholen" and m == "POST":
+        bk = ("abholen", h.ip())
+        bremse(bk)
         with S.schreib_sperre:
             r = d.execute("SELECT * FROM kopplung_anfragen WHERE id=?", (str(x.get("id") or ""),)).fetchone()
             if not r or not r["abhol"] or not S.hmac.compare_digest(r["abhol"], th(str(x.get("abhol") or ""))):
+                bremse_fehler(bk)
                 time.sleep(0.5)
                 raise Fehler(404, "Die Anfrage gibt es nicht (mehr).")
+            bremse_ok(bk)
             if r["status"] == "frei":
                 return h.antwort(200, anfrage_code(d, r))
             return h.antwort(200, {"status": r["status"], "von": r["von"] or ""})
