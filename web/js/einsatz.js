@@ -68,9 +68,6 @@ export function einsaetzeTabelle(filter = null, suche = '') {
     ${L.map(({ e, a, au }) => `<tr><td>${de(e.datum)}</td><td>${esc(EARTEN[e.art] || e.art)}</td><td><a href="#/einsatz/${e.id}">${esc(e.titel || '(ohne Titel)')}</a></td><td>${esc(F.anlageTitel(a))}</td><td>${esc(auftragText(au))}</td><td>${esc(e.techniker || '')}</td>
     <td>${standMarke(e)}</td></tr>`).join('')}</tbody></table>${L.length ? '' : '<p class="leer">Keine Einsätze.</p>'}`;
 }
-export function einsaetzeListe(el) {
-  el.innerHTML = `<div class="titelzeile"><h1>Einsätze</h1></div><p class="mut">Neue Einsätze legst du bei der Anlage an (Knopf „Einsatz“) oder in einem Auftrag unter „Vorgänge“.</p>${einsaetzeTabelle()}`;
-}
 
 export function einsatzAnsicht(el, id) {
   const e = hol(id); EID = id;

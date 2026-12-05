@@ -96,7 +96,7 @@ with sync_playwright() as p:
     expect(pg.locator("td.q.ok").first).to_be_visible()
     pg.screenshot(path="/tmp/sb_uebersicht.png")
     # Mängel
-    pg.goto(URL + "/#/maengel")
+    pg.goto(URL + "/#/maengel")                       # seit 1.5.3: weiter zu Listen › Offene Mängel
     expect(pg.locator("td", has_text="Glas gebrochen")).to_be_visible()
     m = pg.locator("table.liste tbody tr").count()
     # Abgleich abwarten

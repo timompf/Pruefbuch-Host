@@ -83,6 +83,8 @@ function bericht() {
 const tabelle = (kopf, zeilen, links) => `<table class="liste"><thead><tr>${kopf.map(k => `<th>${esc(k)}</th>`).join('')}</tr></thead><tbody>
   ${zeilen.map((z, i) => `<tr>${z.map((c, j) => `<td>${j === 0 && links?.[i] ? `<a href="${links[i]}">${esc(c)}</a>` : esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
 
+/** Bericht vorwählen (z. B. „Offene Mängel“ für alte Lesezeichen auf #/maengel) */
+export function berichtWaehlen(k) { if (BERICHTE.some(b => b[0] === k)) LI.bericht = k; }
 export function listenAnsicht(el) {
   const kunden = liste('kunde').sort((a, b) => sortDe(a.name, b.name)), tech = [...new Set(F.anlagen().map(a => a.techniker).filter(Boolean))].sort(sortDe);
   const r = bericht(), titel = BERICHTE.find(b => b[0] === LI.bericht)[1];
