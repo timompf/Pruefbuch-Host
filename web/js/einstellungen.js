@@ -8,7 +8,7 @@ import { vorgabenAnsicht, importvorlagenAnsicht } from './vorgaben.js';
 import { mailEinstellungen } from './mail.js';
 import { qrSvg } from './qr.js';
 
-const TABS = [['', 'Mein Konto', 0], ['mail', 'E-Mail', 1], ['benutzer', 'Benutzer', 3], ['listen', 'Auswahllisten', 3], ['anlagentypen', 'Anlagentypen', 3], ['vorgaben', 'Vorgaben', 3], ['importvorlagen', 'Importvorlagen', 3], ['server', 'Server und Sicherung', 3], ['uebernahme', 'Datenübernahme', 3], ['geraet', 'Dieses Gerät', 0], ['info', 'Über', 0]];
+const TABS = [['', 'Mein Konto', 0], ['mail', 'E-Mail', 1], ['benutzer', 'Benutzer', 3], ['listen', 'Auswahllisten', 3], ['anlagentypen', 'Anlagentypen', 3], ['vorgaben', 'Vorgaben', 3], ['importvorlagen', 'Importvorlagen', 3], ['server', 'Server und Sicherung', 3], ['uebernahme', 'Datenübernahme', 3], ['geraet', 'Meine Geräte', 0], ['info', 'Über', 0]];
 
 export function einstellungenAnsicht(el, tab) {
   const T = TABS.filter(t => F.darf(t[2]));
@@ -39,7 +39,7 @@ async function benutzer(c) {
     <table class="liste"><thead><tr><th>Name</th><th>Kürzel</th><th>Anmeldename</th><th>Rolle</th><th>Einschränkungen</th><th>Stand</th><th></th></tr></thead><tbody>
     ${x.liste.filter(b => !b.antrag).map(b => `<tr class="${b.aktiv ? '' : 'erledigt'}"><td>${esc(b.name)}</td><td>${esc(b.kuerzel)}</td><td>${esc(b.login)}</td><td>${esc(b.rolle)}</td><td><small>${esc(rechteText(b))}</small></td><td>${b.aktiv ? (b.wechseln ? 'Startpasswort' : 'aktiv') : 'gesperrt'}</td>
     <td><button class="b mini" data-a="bnBearb" data-id="${b.id}" data-w='${esc(JSON.stringify(b))}'>Bearbeiten</button> ${b.rolle !== 'Administrator' ? `<button class="b mini" data-a="bnRechte" data-w='${esc(JSON.stringify(b))}'>Rechte</button>` : ''}</td></tr>`).join('')}</tbody></table>
-    <h3>Kopplungsanfragen</h3><p class="mut">Benutzer fordern einen Kopplungscode für die App an (im Browser unter Einstellungen › Dieses Gerät oder direkt in der App). Nach der Freigabe durch Administrator oder Projektleiter erhalten sie einmalig einen Einmal-Code.</p><div id="hubanfragen"><p class="mut">Lade …</p></div>
+    <h3>Kopplungsanfragen</h3><p class="mut">Benutzer fordern einen Kopplungscode für die App an (im Browser unter Einstellungen › Meine Geräte oder direkt in der App). Nach der Freigabe durch Administrator oder Projektleiter erhalten sie einmalig einen Einmal-Code.</p><div id="hubanfragen"><p class="mut">Lade …</p></div>
     <h3>Gekoppelte Geräte</h3><p class="mut">Geräte mit der Android-App (oder geraet.py) arbeiten mit einer eigenen, verschlüsselten Kopie der Daten und sind an ein Konto gebunden: Nur dieses Konto kann sich dort anmelden. Die Zuordnung lässt sich hier ändern –
     das Gerät übernimmt sie beim nächsten Abgleich. „Sperren“ (auch durch das Konto selbst) verschließt die Daten des Geräts beim nächsten Kontakt, bis es entsperrt ist; „Daten löschen“ leert es (Verlust, Ausscheiden).
     Sperrfrist: so viele Tage ohne Kontakt zum Server bleibt ein Gerät nutzbar – danach bleiben seine Daten verschlüsselt, bis es den Server wieder erreicht. Vorgabe unter Einstellungen › Vorgaben; je Gerät abweichend einstellbar.</p><div id="hubgeraete"><p class="mut">Lade …</p></div>
@@ -85,7 +85,7 @@ async function hubBt() {
     : `<p class="mut">Auf diesem Rechner nicht möglich: ${esc(b.grund)}</p>`;
 }
 A.hubBtSetzen = async () => { try { await api('kopplung/bluetooth', { methode: 'POST', daten: { an: $('#bt-an').checked, kanal: parseInt($('#bt-kanal').value, 10) || 22 } }); } catch (e) { toast(e.message, 'fehler'); } hubBt(); };
-/** Eigene gekoppelte Geräte (Einstellungen › Dieses Gerät): sperren und entsperren darf jedes Konto selbst */
+/** Eigene gekoppelte Geräte (Einstellungen › Meine Geräte): sperren und entsperren darf jedes Konto selbst */
 async function meineHub() {
   const z = $('#meinehub'); if (!z) return;
   let r; try { r = await api('kopplung/geraete'); } catch (e) { z.innerHTML = `<p class="mut">${esc(e.message)}</p>`; return; }
@@ -402,7 +402,11 @@ A.saProbe = async () => {
 };
 async function geraet(c) {
   const w = await SP.warteschlange(), gd = await SP.geraetStatus();
-  c.innerHTML = `<h2>Dieses Gerät</h2><dl class="daten"><dt>Verbindung</dt><dd>${S.online ? 'online' : 'offline'}</dd><dt>Letzter Abgleich</dt><dd>${esc(S.zuletzt || 'noch keiner')}</dd><dt>Ausstehende Änderungen</dt><dd>${S.offen}</dd>
+  c.innerHTML = `<h2>Meine Geräte</h2>
+    ${gd ? '' : `<h3>Android-App koppeln</h3><p class="mut">Die App arbeitet mit einer eigenen, verschlüsselten Kopie der Daten – auch ohne Verbindung. Zum Koppeln brauchst du einen Einmal-Code: hier anfordern, nach der Freigabe einmalig abholen und in der App eingeben (oder dort direkt anfordern).</p>
+    <div id="hubanfragen"><p class="mut">${S.online ? 'Lade …' : 'Nur mit Verbindung zum Server sichtbar.'}</p></div><h3>Meine gekoppelten Geräte</h3><div id="meinehub"><p class="mut">${S.online ? 'Lade …' : 'Nur mit Verbindung zum Server sichtbar.'}</p></div>`}
+    <h3>Meine angemeldeten Geräte</h3><div id="meinegeraete"><p class="mut">${S.online ? 'Lade …' : 'Nur mit Verbindung zum Server sichtbar.'}</p></div>
+    <h2>Dieses Gerät</h2><dl class="daten"><dt>Verbindung</dt><dd>${S.online ? 'online' : 'offline'}</dd><dt>Letzter Abgleich</dt><dd>${esc(S.zuletzt || 'noch keiner')}</dd><dt>Ausstehende Änderungen</dt><dd>${S.offen}</dd>
     <dt>Wartende Dateien</dt><dd>${w.length}</dd><dt>Offline-Start</dt><dd>${isSecureContext && 'serviceWorker' in navigator ? 'möglich (https bzw. localhost)' : 'nicht möglich – dafür muss der Server über https erreichbar sein'}</dd></dl>
     <p><button class="b" data-a="syncJetzt">Jetzt abgleichen</button> <button class="b" data-a="gtVoll">Alles neu vom Server laden</button> <button class="b" data-a="gtInstall" ${window._installEvt ? '' : 'hidden'}>Als App installieren</button></p>
     ${gd ? `<h3>${gd.app ? 'Android-App' : 'Servicebuch auf diesem Gerät'}</h3><p class="mut">Das Servicebuch läuft vollständig auf diesem Gerät, mit eigener Datenbank – alles geht auch ohne Verbindung. Mit dem Server gleicht es von selbst ab, sobald er erreichbar ist.</p>
@@ -423,9 +427,6 @@ async function geraet(c) {
     <h3>Automatisch abmelden</h3><p><label>Nach <select data-c="gtSperre" aria-label="Automatisch abmelden">${[[0, 'nie'], [5, '5 Minuten'], [15, '15 Minuten'], [30, '30 Minuten'], [60, '1 Stunde'], [240, '4 Stunden']].map(([v, t]) => `<option value="${v}" ${v === sperreMin() ? 'selected' : ''}>${t}</option>`).join('')}</select> ohne Eingabe abmelden</label> <small class="mut">(gilt nur für dieses Gerät, empfohlen für gemeinsam genutzte Tablets)</small></p>
     ${gd ? '' : `<h3>Abgleich ohne Netz</h3><p class="mut">Ohne Verbindung zum Server lassen sich die noch nicht abgeglichenen Änderungen (${S.offen}) und wartenden Dateien als Datei speichern und z. B. per USB-Stick, E-Mail oder Bluetooth-Dateiübertragung an ein Gerät mit Verbindung geben. Dort unter „Abgleichsdatei einlesen“ übernehmen. Die Änderungen bleiben hier gespeichert und werden beim nächsten Abgleich ohne Doppelungen gesendet.</p>
     <p><button class="b" data-a="gtDateiAus">Änderungen als Datei speichern</button> <button class="b" data-a="gtDateiEin">Abgleichsdatei einlesen</button></p>`}
-    ${gd ? '' : `<h3>Android-App koppeln</h3><p class="mut">Die App arbeitet mit einer eigenen, verschlüsselten Kopie der Daten – auch ohne Verbindung. Zum Koppeln brauchst du einen Einmal-Code: hier anfordern, nach der Freigabe einmalig abholen und in der App eingeben (oder dort direkt anfordern).</p>
-    <div id="hubanfragen"><p class="mut">${S.online ? 'Lade …' : 'Nur mit Verbindung zum Server sichtbar.'}</p></div><h3>Meine gekoppelten Geräte</h3><div id="meinehub"><p class="mut">${S.online ? 'Lade …' : 'Nur mit Verbindung zum Server sichtbar.'}</p></div>`}
-    <h3>Meine angemeldeten Geräte</h3><div id="meinegeraete"><p class="mut">${S.online ? 'Lade …' : 'Nur mit Verbindung zum Server sichtbar.'}</p></div>
     <h3>Gerät weitergeben</h3><p class="mut">Löscht alle Kunden-, Anlagen- und Prüfdaten auf diesem Gerät. Was noch nicht abgeglichen ist, geht dabei verloren.</p>
     <button class="b gefahr" data-a="gtLeeren">Abmelden und Daten auf diesem Gerät löschen</button>`;
   if (S.online && !S.nurLokal) api('geraete').then(r => { const z = $('#meinegeraete'); if (z) z.innerHTML = geraeteTabelle(r.liste, false); }).catch(() => {});
