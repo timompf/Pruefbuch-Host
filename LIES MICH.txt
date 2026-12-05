@@ -1,4 +1,4 @@
-BMA Servicebuch – Version 1.5.2
+BMA Servicebuch – Version 1.5.3
 ================================
 
 Neu aufgebaute Zusammenführung von „BMA Prüfbuch“ (Server-Hosting V 0.0.9.7 / Version 97) und
@@ -81,12 +81,12 @@ Neu in Version 1.2 (nach dem Funktionsabgleich, siehe FUNKTIONSABGLEICH.txt)
 - Ereignisse einer Anlage als CSV-Datei speichern.
 - Einsatzart „Begleitung Sachverständigenprüfung“ (Sachverständiger, Ergebnis, Mängel aus dem SV-Bericht);
   jeder Mangel hat eine Herkunft (eigene Prüfung, Sachverständiger, Betreiber, Feuerwehr/Behörde …).
-- Automatisch abmelden nach 5 Minuten bis 4 Stunden ohne Eingabe (je Gerät, Einstellungen › Dieses Gerät).
+- Automatisch abmelden nach 5 Minuten bis 4 Stunden ohne Eingabe (je Gerät, Einstellungen › Meine Geräte).
 - Aufbewahrung: Anlagen mit Prüf- oder Einsatzprotokollen der letzten 10 Jahre lassen sich nicht löschen
   (nicht mehr betreute Anlagen als „ehemalig“ kennzeichnen).
 - Geräteverwaltung: Unter Einstellungen › Server und Sicherung sieht der Administrator alle angemeldeten Geräte,
   kann sie abmelden oder „Daten löschen“ lassen (das Gerät leert sich beim nächsten Kontakt mit dem Server, z. B.
-  bei Verlust). Jede Person sieht unter „Dieses Gerät“ ihre eigenen Geräte.
+  bei Verlust). Jede Person sieht unter „Meine Geräte“ ihre eigenen Geräte.
 - Offline-Frist: Ohne Verbindung ist eine Anmeldung nur bis 14 Tage nach dem letzten Kontakt mit dem Server
   möglich (einstellbar).
 - Einstellungen › Datenübernahme: Export eines anderen BMA-Servicebuch-Servers einlesen (Umzug, Zusammenlegen).
@@ -121,6 +121,25 @@ Neu in Version 1.3 (die zuvor weggelassenen Funktionen beider Programme, Importe
   verschlüsselte Sicherungen.
 
 
+Neu in Version 1.5.3 (Oberfläche: Reiter, Vorgänge, Listen am Handy, feste Raster)
+- Hauptmenü in neuer Reihenfolge: Kalender · Termine · Übersicht · Vorgänge · Wiki · Listen · Statistik · Einstellungen.
+  Am Handy öffnet der Knopf „Menü“ alle Einträge im Raster mit drei Spalten.
+- „Vorgänge“ fasst Aufträge und Einsätze zusammen. Unterreiter: Aufträge · Instandsetzung (mit Störungseinsätzen) · Errichtung ·
+  Inbetriebnahme · Abnahme / SV · Übergabe / Unterweisung. Alte Lesezeichen (#/auftraege, #/einsaetze) führen dorthin.
+- „Mängel“ steht nicht mehr im Hauptmenü: Mängel stehen an der Anlage, die Liste aller offenen Mängel unter Listen › Offene Mängel.
+- Listen am Handy ohne seitliches Scrollen: jede Zeile ist eine Karte mit festem Raster; jede Angabe steht in jeder Karte an derselben
+  Stelle, eine fehlende Angabe zeigt „–“ an ihrem Platz. Am Tablet/PC werden Listen nur dann zu Karten, wenn sie nicht in ihren Platz passen.
+  Ausnahmen (scrollen nur in ihrem Rahmen): Steuermatrix, Melder-Matrix der Prüfung, Wiki-Tabellen, Import-Vorschauen.
+- Feste Datenblöcke (Kunde, Objekt, Anlage und Vertrag, Ansprechpartner): fehlende Angaben verschieben nichts mehr; Schrift bleibt im Kasten.
+- Kalender am Handy: der Monat passt in sieben Spalten, Termine als Punkte; Antippen eines Tages zeigt seine Termine darunter.
+- Seitliches Wischen wechselt den Reiter bzw. Schritt (Anlage, Vorgänge, Einstellungen, Prüfung, Inbetriebnahme) – nicht in
+  Eingabefeldern, im Unterschriftfeld, auf Matrizen und in Bereichen, die selbst seitlich scrollen.
+- Einstellungen › „Dieses Gerät“ heißt jetzt „Meine Geräte“ (eigene gekoppelte und angemeldete Geräte, App koppeln; darunter
+  „Dieses Gerät“ mit Darstellung, Automatisch abmelden, Abgleich ohne Netz, Gerät weitergeben).
+- Administratoren erhalten einen angeforderten Kopplungscode sofort, ohne Freigabe (im Browser und in der App); die Anfrage steht
+  nachvollziehbar mit „selbst freigegeben (Administrator)“ in der Liste. Alle anderen brauchen weiterhin eine Freigabe.
+
+
 Neu in Version 1.5.2 (Korrekturen aus dem Prüfbericht 1.5.1: Kopplung, Gerätesperre, Bluetooth, Verschlüsselung, Sperrfrist)
 - Gerätesperre in zwei Stufen: Die Sperre des Administrators hebt nur ein Administrator auf; die eigene Sperre setzt und löst das Konto selbst.
   Die Geräteliste zeigt, wer gesperrt hat. Neu koppeln hebt eine Sperre nicht mehr auf.
@@ -146,7 +165,7 @@ Neu in Version 1.5.2 (Korrekturen aus dem Prüfbericht 1.5.1: Kopplung, Gerätes
   in der App zusätzlich im Android Keystore eingepackt.
 - Sperrfrist: Wird die Uhr des Geräts hinter die zuletzt gesehene Zeit zurückgestellt (mehr als 10 Minuten), gilt die Frist als abgelaufen.
   Der Zeitpunkt des letzten Kontakts liegt zusätzlich verschlüsselt vor; ein veränderter Klartext fällt auf. Gelöschte Schlüsselpakete werden
-  in der Datenbankdatei überschrieben. „Dieses Gerät“ und die Anmeldeseite zeigen die Restzeit (unter 2 Tagen rot).
+  in der Datenbankdatei überschrieben. „Meine Geräte“ und die Anmeldeseite zeigen die Restzeit (unter 2 Tagen rot).
 - Wiederherstellung einer Server-Sicherung wird erkannt: neue Serverkennung, Geräte laden den Stand vollständig neu (keine Lücken mehr).
 - Bluetooth (Vorgabe Variante A): Stammdaten von selbst, Weiteres je Anlage auf Anforderung, Dateien bis 100 KB. Die Grenzen setzt jetzt der
   Server durch – die Brücke kennzeichnet jede Anfrage; über Bluetooth sind nur die Schnittstellen der gekoppelten Geräte erreichbar.
@@ -163,7 +182,7 @@ Neu in Version 1.5.2 (Korrekturen aus dem Prüfbericht 1.5.1: Kopplung, Gerätes
 
 Neu in Version 1.5.1 (Kopplung überarbeitet: Netzwerk und Bluetooth, verschlüsselte Gerätedaten, Sperrfrist, Code anfordern)
 - Netzwerk und Bluetooth: Ein Gerät koppelt und gleicht über das Netzwerk ab oder – ohne Netzwerk – über Bluetooth mit dem Rechner des
-  Servers. Von selbst wählt es das Netzwerk und weicht auf Bluetooth aus; unter Einstellungen › Dieses Gerät lässt sich der Weg festlegen.
+  Servers. Von selbst wählt es das Netzwerk und weicht auf Bluetooth aus; unter Einstellungen › Meine Geräte lässt sich der Weg festlegen.
 - Bluetooth überträgt von selbst nur Stammdaten (Konten, Kunden, Objekte, Anlagen, Vorgaben) und die Änderungen des Geräts. Prüfungen,
   Mängel, Einsätze, Notizen und Dokumente einer Anlage lädt man am Gerät je Anlage nach („Daten dieser Anlage laden“ bzw. Scan der Kennung).
   Dateien über 100 KB (Bilder, PDFs) gehen nur über das Netzwerk – in beide Richtungen; sie warten, bis das Netzwerk erreichbar ist.
@@ -172,9 +191,9 @@ Neu in Version 1.5.1 (Kopplung überarbeitet: Netzwerk und Bluetooth, verschlüs
 - Sperrfrist (bisher „Offline-Frist“), einstellbar unter Einstellungen › Vorgaben und je Gerät: So viele Tage ohne Kontakt zum Server ist
   ein Gerät nutzbar. Danach löscht es den mit dem Passwort eingepackten Schlüssel – die Daten bleiben verschlüsselt, bis sich das Konto mit
   Verbindung zum Server anmeldet (der Server gibt den Schlüssel nur gegen das Passwort heraus).
-- Gerät sperren: durch den Administrator oder durch das gebundene Konto selbst (im Browser: Einstellungen › Dieses Gerät › Meine gekoppelten
+- Gerät sperren: durch den Administrator oder durch das gebundene Konto selbst (im Browser: Einstellungen › Meine Geräte › Meine gekoppelten
   Geräte). Ein gesperrtes Gerät verschließt seine Daten beim nächsten Kontakt; der Server gibt ihm keinen Schlüssel mehr.
-- Kopplungscode anfordern: Benutzer fordern einen Code an – im Browser (Einstellungen › Dieses Gerät) oder direkt in der App mit Anmeldename
+- Kopplungscode anfordern: Benutzer fordern einen Code an – im Browser (Einstellungen › Meine Geräte) oder direkt in der App mit Anmeldename
   und Passwort. Administrator oder Projektleiter geben frei; danach gibt es genau einmal einen Einmal-Code (in der App koppelt sich das
   Gerät damit von selbst). Der Administrator kann weiterhin direkt einen Code erzeugen.
 - Auswahllisten und Vorgaben in der Form des Service Assistant (Einstellungen): „Anlagen: Hersteller und Typen“ und „Akkus: Hersteller und
@@ -194,7 +213,7 @@ Neu in Version 1.5 (Kopplung wie im Service Assistant – Geräte arbeiten volls
   gebunden: Nur dieses Konto kann sich dort anmelden. Ohne Code des Administrators kommt kein Gerät an Daten.
 - Gekoppelte Geräte verwalten (Einstellungen › Benutzer, nur Administrator): Zuordnung zu einem Konto ändern, sperren, Daten aus der Ferne
   löschen lassen, Kopplung aufheben. Andere Benutzer sehen nur ihre eigenen Geräte.
-- Lokale Datenbank bereinigen (Einstellungen › Dieses Gerät): leert die Datenbank des Geräts und fragt, was danach wieder geladen wird –
+- Lokale Datenbank bereinigen (Einstellungen › Meine Geräte): leert die Datenbank des Geräts und fragt, was danach wieder geladen wird –
   alles, nur die eigenen Anlagen oder vorerst nichts. Nicht gesendete Änderungen gehen vorher an den Server.
 - „Einweisung“ heißt auch in den Katalogen der Inbetriebnahme und im Wiki „Unterweisung“ (Fachbegriff „eingewiesene Person“ der Norm bleibt).
 - Der Zugangs-QR aus 1.4 (nur die Adresse des Servers) entfällt; im Browser ist kein Koppeln nötig, dort meldet man sich wie bisher an.
@@ -225,7 +244,7 @@ Neu in Version 1.4 (Nachbau der Neuerungen des Service Assistant v87 bis v89, An
 - Codes live scannen: „QR scannen“ liest die Anlagenkennung aus dem Kamerabild (beiliegendes Lesemodul, auch in Firefox und Safari; die
   Kamera braucht https, die App oder geraet.py). Eine Kennung, die das Gerät nicht kennt, wird beim Server nachgeschlagen und die
   Anlage nachgeladen (soweit freigegeben).
-- Datenumfang je Gerät (Einstellungen › Dieses Gerät): alles oder nur die eigenen Anlagen; „Lokale Daten bereinigen“ verwirft die Kopie auf
+- Datenumfang je Gerät (Einstellungen › Meine Geräte): alles oder nur die eigenen Anlagen; „Lokale Daten bereinigen“ verwirft die Kopie auf
   dem Gerät und lädt nur das Gewählte neu (nicht abgeglichene Änderungen bleiben).
 - Rechte: Einsatzarten einzeln (Instandsetzung, Errichtung, Abnahme, Übergabe/Unterweisung), dazu Revision und Mail-Versand; abweichende
   Tätigkeiten je Hersteller und Fabrikat (z. B. Hekatron Integral IP nur Inspektion). Bisherige Rechte gelten unverändert weiter.
@@ -244,15 +263,15 @@ ANDROID-APP UND GERÄTE (seit 1.5: vollständig ohne Verbindung nutzbar; seit 1.
   privaten Speicher der App, die Inhalte verschlüsselt. Sie ist nur auf dem Gerät selbst erreichbar (127.0.0.1) und braucht zum Arbeiten
   keinen Server.
 - Koppeln: Einmal-Code für das eigene Konto besorgen – der Administrator erzeugt ihn (Einstellungen › Benutzer › „Gerät koppeln …“), oder man
-  fordert ihn an (im Browser unter Einstellungen › Dieses Gerät, oder in der App unter „Noch keinen Code? Code anfordern“) und wartet auf
+  fordert ihn an (im Browser unter Einstellungen › Meine Geräte, oder in der App unter „Noch keinen Code? Code anfordern“) und wartet auf
   die Freigabe durch Administrator oder Projektleiter. In der App „Kopplungs-QR scannen“ bzw. Adresse und Code eintippen; über Bluetooth
   den PC wählen und den Code eintippen. Danach mit dem Passwort des Kontos anmelden.
 - Bluetooth einrichten: (1) PC und Handy im Betriebssystem koppeln (Windows/Linux und Android). (2) Am Server: Einstellungen › Benutzer ›
   „Abgleich über Bluetooth annehmen“ (Kanal 22; Windows und Linux, nicht macOS). (3) In der App beim Koppeln „Bluetooth“ wählen oder später
-  unter Einstellungen › Dieses Gerät › „PC wählen …“. Android fragt einmal nach der Berechtigung „Geräte in der Nähe“.
+  unter Einstellungen › Meine Geräte › „PC wählen …“. Android fragt einmal nach der Berechtigung „Geräte in der Nähe“.
   Die Brücke nimmt nur gesicherte Verbindungen gekoppelter Geräte an; über Bluetooth sind nur die Geräte-Schnittstellen erreichbar (seit 1.5.2).
 - Abgleich: von selbst, sobald der Server erreichbar ist – nach jeder Änderung binnen Sekunden, sonst alle zwei Minuten; von Hand unter
-  Einstellungen › Dieses Gerät. Er läuft, solange die App geöffnet und jemand angemeldet ist (nur dann sind die Daten geöffnet).
+  Einstellungen › Meine Geräte. Er läuft, solange die App geöffnet und jemand angemeldet ist (nur dann sind die Daten geöffnet).
   Am Server gelten für die Änderungen eines Geräts dieselben Regeln und Rechte wie für das gebundene Konto.
 - Bindung: An einem gekoppelten Gerät meldet sich nur das gebundene Konto an. Ordnet der Administrator das Gerät einem anderen Konto zu,
   gibt das Gerät beim nächsten Kontakt zuerst die offenen Änderungen des bisherigen Kontos ab, wird dann umgebunden und geleert; die erste
@@ -263,7 +282,7 @@ ANDROID-APP UND GERÄTE (seit 1.5: vollständig ohne Verbindung nutzbar; seit 1.
 - Benutzer, Rollen, Rechte und Übernahmen aus anderen Programmen werden am Server gepflegt; das Gerät übernimmt sie.
 - Verlust eines Geräts: sofort sperren (das Konto selbst oder der Administrator), Passwort ändern; der Administrator kann „Daten löschen“
   anordnen. Ohne Kontakt zum Server greift die Sperrfrist.
-- Datenumfang und Bereinigen: Einstellungen › Dieses Gerät. „Lokale Datenbank bereinigen …“ leert die Datenbank des Geräts und fragt, was
+- Datenumfang und Bereinigen: Einstellungen › Meine Geräte. „Lokale Datenbank bereinigen …“ leert die Datenbank des Geräts und fragt, was
   danach wieder geladen wird. Eine Anlage außerhalb des Umfangs holt der Scan ihrer Kennung nach (mit Verbindung).
 - Ohne Server: Die App lässt sich auch eigenständig einrichten („Ohne Server verwenden“); die Daten sind dann mit dem Passwort des Kontos
   verschlüsselt (ohne Sperrfrist – und ohne Weg zurück, wenn das Passwort verloren geht). Beim späteren Koppeln geht der Bestand an den Server.
