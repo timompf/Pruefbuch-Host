@@ -23,10 +23,15 @@ android {
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
     signingConfigs {
-        // fester Schlüssel im Projekt, damit jede neue APK die installierte App ohne Datenverlust aktualisiert (nur für die eigene Verteilung)
+        // Signaturschlüssel (seit 1.5.2 nicht mehr im Quelltext): auf GitHub aus den Repository-Secrets (Umgebung SB_KEYSTORE, SB_KEYSTORE_PW, SB_KEY_ALIAS,
+        // SB_KEY_PW); fehlen sie, der bisherige Schlüssel aus keystore/ mit den Angaben aus keystore/signatur.properties (nicht in der ZIP).
+        // Ein fester Schlüssel ist nötig, damit jede neue APK die installierte App ohne Datenverlust aktualisiert.
         create("sb") {
-            storeFile = file("../keystore/servicebuch.jks")
-            storePassword = "sb-android-2026"; keyAlias = "servicebuch"; keyPassword = "sb-android-2026"
+            val alt = java.util.Properties().apply { val f = file("../keystore/signatur.properties"); if (f.exists()) f.inputStream().use { load(it) } }
+            storeFile = file(System.getenv("SB_KEYSTORE") ?: "../keystore/servicebuch.jks")
+            storePassword = System.getenv("SB_KEYSTORE_PW") ?: alt.getProperty("storePassword", "")
+            keyAlias = System.getenv("SB_KEY_ALIAS") ?: alt.getProperty("keyAlias", "servicebuch")
+            keyPassword = System.getenv("SB_KEY_PW") ?: alt.getProperty("keyPassword", "")
         }
     }
     buildTypes {
