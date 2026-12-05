@@ -203,8 +203,8 @@ async function koppelSeite(g, meldung = '', zurueck = false) {
   $('#kop-ohne')?.addEventListener('click', () => anmeldung('', true));
   $('#kop-qr').addEventListener('click', async () => {
     const { codeScan } = await import('./scan.js');
-    const u = await codeScan({ titel: 'Kopplungs-QR scannen', hinweis: 'Den QR-Code in das Bild halten, den der Administrator unter Einstellungen › Benutzer › „Gerät koppeln“ anzeigt.', pruef: t => /^https?:\/\/[^\s#]+#k=[A-Za-z0-9-]{8,9}$/.test(t.trim()) ? t.trim() : null });
-    if (u) { $('#f-url').value = u.replace(/\/?#k=.*$/, ''); $('#f-code').value = u.replace(/^.*#k=/, ''); koppeln({ name: $('#f-name').value, qr: u }); }
+    const u = await codeScan({ titel: 'Kopplungs-QR scannen', hinweis: 'Den QR-Code in das Bild halten, den der Administrator unter Einstellungen › Benutzer › „Gerät koppeln“ anzeigt.', pruef: t => /^https?:\/\/[^\s#]+#k=[A-Za-z0-9-]{8,9}(&f=[0-9a-fA-F]{16,64})?$/.test(t.trim()) ? t.trim() : null });
+    if (u) { $('#f-url').value = u.replace(/\/?#k=.*$/, ''); $('#f-code').value = u.replace(/^.*#k=/, '').replace(/&.*$/, ''); koppeln({ name: $('#f-name').value, qr: u }); }
   });
 }
 /** Die Anfrage wartet auf die Freigabe: regelmäßig nachfragen; ist sie freigegeben, hat sich das Gerät schon selbst gekoppelt */

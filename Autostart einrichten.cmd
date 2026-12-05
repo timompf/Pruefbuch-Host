@@ -52,6 +52,11 @@ if errorlevel 1 (
 rem 5. Windows-Firewall: eingehende Verbindungen auf dem Port erlauben (sonst erreichen andere Geraete den Server nicht)
 netsh advfirewall firewall delete rule name="BMA Servicebuch Server" >nul 2>&1
 netsh advfirewall firewall add rule name="BMA Servicebuch Server" dir=in action=allow protocol=TCP localport=!PORT! >nul
+rem    seit 1.5.2 zusaetzlich https fuer gekoppelte Geraete (einstellungen.json "https_port", Standard 8443; 0 = aus)
+set "HPORT=8443"
+for /f "usebackq delims=" %%p in (`"!PY!" -c "import json;print(int(json.load(open('einstellungen.json',encoding='utf-8')).get('https_port',8443)))"`) do set "HPORT=%%p"
+netsh advfirewall firewall delete rule name="BMA Servicebuch https" >nul 2>&1
+if not "!HPORT!"=="0" netsh advfirewall firewall add rule name="BMA Servicebuch https" dir=in action=allow protocol=TCP localport=!HPORT! >nul
 if errorlevel 1 (echo WARNUNG: Firewall-Regel fuer Port !PORT! konnte nicht angelegt werden.) else (echo Firewall: Port !PORT! freigegeben.)
 
 rem 6. Gleich starten und Erreichbarkeit pruefen

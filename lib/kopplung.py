@@ -308,6 +308,8 @@ def host_hub(h, m, t, q, ich):
         g = d.execute("SELECT n.name FROM hubgeraete g JOIN benutzer n ON n.id=g.neu_benutzer WHERE g.id=?", (ich["hub"],)).fetchone()
         if g:
             aus["umbinden"] = {"an": g["name"]}
+        if S.HTTPS:
+            aus["https"] = dict(S.HTTPS)        # das Gerät wechselt selbst auf https (Zertifikat über den Fingerabdruck fest hinterlegt)
         if ich["hub_art"] != "status":      # Mail-Einstellungen ohne Passwort (es verlässt den Server nicht), nur mit dem Daten-Kennwort
             km = d.execute("SELECT d FROM kontomail WHERE benutzer=?", (ich["id"],)).fetchone()
             aus["kontomail"] = {"d": km["d"]} if km else None
@@ -1045,9 +1047,10 @@ def ziel_aus(x):
     """Angaben der Koppelseite → (Adresse für diese Anfrage, Fingerabdruck, Netzwerkadresse oder '', Bluetooth-Auswahl oder None, Code).
     x = {qr | adresse, code, bt: {adresse, name, kanal}, vertrauen, fingerabdruck}. Ohne Netzwerkadresse läuft alles über Bluetooth."""
     roh, code = str(x.get("qr") or x.get("adresse") or x.get("url") or "").strip(), str(x.get("code") or "")
-    mm = re.match(r"^(.*?)/?#k=([A-Za-z0-9\-]+)\s*$", roh)
+    mm = re.match(r"^(.*?)/?#k=([A-Za-z0-9\-]+)(?:&f=([0-9a-fA-F]{16,64}))?\s*$", roh)
+    qr_fp = ""
     if mm:
-        roh, code = mm.group(1), code or mm.group(2)
+        roh, code, qr_fp = mm.group(1), code or mm.group(2), (mm.group(3) or "").lower()
     bt = bt_rein(x.get("bt"))
     netz = ""
     if roh:
@@ -1058,6 +1061,14 @@ def ziel_aus(x):
     if not netz and not bt:
         raise Fehler(422, "Bitte die Adresse des Servers angeben oder den PC für die Bluetooth-Verbindung wählen.")
     fp = str(x.get("fingerabdruck") or "").lower().replace(":", "") if x.get("vertrauen") else ""
+    if qr_fp and netz.startswith("https://"):      # Fingerabdruck aus dem Kopplungs-QR: genau dieses Zertifikat (seit 1.5.2)
+        try:
+            ist = zert_fingerabdruck(netz)
+        except OSError as e:
+            raise Fehler(502, "Der Server ist unter %s nicht erreichbar (%s)." % (netz, e.__class__.__name__))
+        if not ist.startswith(qr_fp):
+            raise Fehler(409, "Das Zertifikat des Servers passt nicht zum Kopplungs-QR. Bitte beim Administrator prüfen (falscher Server?).")
+        fp = ist
     if netz and x.get("weg") != "bt":
         fp = fp or (m_hol("hub_fp") if netz == m_hol("hub_adresse") else "")
         server_pruefen(netz, fp)          # verständliche Fehler: nicht erreichbar, kein Servicebuch, Zertifikat unbekannt
@@ -1632,6 +1643,8 @@ def sync(voll=False):
         bt = ziel(frisch=True)[0] == "bt"
         st = stamm_holen()
         zustand["netz"] = True
+        if not bt:
+            auf_https(st.get("https"))
         if st.get("umbinden"):
             umbinden_abgeben(st["umbinden"].get("an") or "?", bt)
             st = stamm_holen()
@@ -1669,6 +1682,24 @@ def sync(voll=False):
         zustand["laeuft"] = False
         sync_sperre.release()
     return status()
+
+
+def auf_https(h):
+    """Bietet der Server https an und spricht das Gerät ihn noch über http an: auf https wechseln, Zertifikat über den Fingerabdruck festlegen."""
+    adr = m_hol("hub_adresse")
+    if not h or not adr.startswith("http://") or not h.get("port") or not re.fullmatch(r"[0-9a-f]{64}", str(h.get("fp") or "")):
+        return
+    u = urlparse(adr)
+    neu = "https://%s:%d" % (u.hostname if ":" not in u.hostname else "[%s]" % u.hostname, int(h["port"]))
+    try:
+        st = server_pruefen(neu, h["fp"])
+    except Fehler:
+        return                            # z. B. Port in der Firewall nicht frei: bleibt bei http
+    if st.get("kennung") == m_hol("hub_kennung"):
+        m_setz("hub_adresse", neu)
+        m_setz("hub_fp", h["fp"])
+        zustand["weg_zeit"] = 0
+        S.verlauf("Abgleich", "Verbindung zum Server jetzt über https", neu)
 
 
 def umbinden_abgeben(an, bt=False):

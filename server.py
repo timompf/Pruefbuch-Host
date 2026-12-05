@@ -48,6 +48,7 @@ STANDARD = {
     "sitzung_tage": 30,            # so lange bleibt ein Gerät angemeldet (auch offline), danach neu anmelden
     "max_antwort_mb": 16,
     "offline_tage": 14,            # so lange nach dem letzten Kontakt mit dem Server ist eine Anmeldung ohne Verbindung möglich
+    "https_port": 8443,            # seit 1.5.2: zusätzlicher https-Port für gekoppelte Geräte (eigenes Zertifikat, Fingerabdruck im Kopplungs-QR); 0 = aus
     "aufbewahrung_jahre": 10,      # Kunden/Objekte/Anlagen mit jüngeren Protokollen lassen sich nicht löschen
     "sicherung_passwort": "",      # gesetzt: nächtliche Sicherungen werden verschlüsselt (.db.enc); lesbar mit python server.py --entschluesseln
     "pdf_browser": "",             # Pfad zu Edge/Chrome/Chromium für Protokolle als PDF im Mail-Versand (leer = selbst suchen)
@@ -741,6 +742,64 @@ def hintergrund():
                 papierkorb_leeren()
         except Exception:
             log.exception("Fehler bei der nächtlichen Sicherung")
+
+
+HTTPS = {}          # {"port", "fp"}: https für Geräte (Zertifikat aus den Einstellungen oder selbst erzeugt)
+
+
+def zertifikat_bereit():
+    """Zertifikat für https: aus den Einstellungen, sonst ein eigenes in daten/zertifikat (selbst signiert, 10 Jahre; erzeugt mit dem Paket
+    cryptography oder dem Programm openssl). → (crt, key, Fingerabdruck SHA-256) oder None, wenn keins zur Hand ist."""
+    if cfg.get("zertifikat") and cfg.get("schluessel"):
+        crt, key = pfad(cfg["zertifikat"]), pfad(cfg["schluessel"])
+    else:
+        ordner = os.path.join(pfad(cfg["daten"]), "zertifikat")
+        os.makedirs(ordner, exist_ok=True)
+        crt, key = os.path.join(ordner, "server.crt"), os.path.join(ordner, "server.key")
+        if not (os.path.exists(crt) and os.path.exists(key)) and not zertifikat_erzeugen(crt, key):
+            return None
+    try:
+        with open(crt, encoding="ascii") as f:
+            fp = hashlib.sha256(ssl.PEM_cert_to_DER_cert(f.read())).hexdigest()
+    except (OSError, ValueError):
+        return None
+    return crt, key, fp
+
+
+def zertifikat_erzeugen(crt, key):
+    import socket as so
+    name = so.gethostname() or "servicebuch"
+    try:
+        from cryptography import x509
+        from cryptography.hazmat.primitives import hashes, serialization
+        from cryptography.hazmat.primitives.asymmetric import ec
+        from cryptography.x509.oid import NameOID
+        import ipaddress
+        k = ec.generate_private_key(ec.SECP256R1())
+        n = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "BMA Servicebuch " + name)])
+        alt = [x509.DNSName(name), x509.DNSName("localhost"), x509.IPAddress(ipaddress.ip_address("127.0.0.1"))]
+        jetzt_ = datetime.datetime.now(datetime.timezone.utc)
+        c = (x509.CertificateBuilder().subject_name(n).issuer_name(n).public_key(k.public_key()).serial_number(x509.random_serial_number())
+             .not_valid_before(jetzt_ - datetime.timedelta(days=1)).not_valid_after(jetzt_ + datetime.timedelta(days=3650))
+             .add_extension(x509.SubjectAlternativeName(alt), critical=False).sign(k, hashes.SHA256()))
+        with open(key, "wb") as f:
+            f.write(k.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()))
+        with open(crt, "wb") as f:
+            f.write(c.public_bytes(serialization.Encoding.PEM))
+        return True
+    except Exception:
+        pass
+    exe = shutil.which("openssl")
+    if exe:
+        import subprocess
+        try:
+            subprocess.run([exe, "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:P-256", "-nodes", "-keyout", key, "-out", crt,
+                            "-days", "3650", "-subj", "/CN=BMA Servicebuch %s" % name], check=True, capture_output=True, timeout=60)
+            return os.path.exists(crt) and os.path.exists(key)
+        except (OSError, subprocess.SubprocessError):
+            pass
+    log.warning("Kein Zertifikat für https: weder das Paket cryptography noch das Programm openssl ist vorhanden.")
+    return False
 
 
 def stand_pfad():
@@ -1532,8 +1591,11 @@ class Handler(BaseHTTPRequestHandler):
             pass
         schema = "https" if cfg.get("zertifikat") else "http"
         host = self.headers.get("Host") or ""
-        return self.antwort(200, {"adressen": ["%s://%s:%s" % (schema, a_, cfg["port"]) for a_ in adr], "host": host, "name": so.gethostname(), "kennung": meta("kennung"),
-                                  "registrierung": bool(vorgaben_server(db()).get("registrierung"))})
+        adressen = ["%s://%s:%s" % (schema, a_, cfg["port"]) for a_ in adr]
+        if HTTPS and schema == "http":         # gekoppelte Geräte zuerst über https (Fingerabdruck kommt mit in den QR-Code)
+            adressen = ["https://%s:%s" % (a_, HTTPS["port"]) for a_ in adr] + adressen
+        return self.antwort(200, {"adressen": adressen, "host": host, "name": so.gethostname(), "kennung": meta("kennung"),
+                                  "https": dict(HTTPS) if HTTPS else None, "registrierung": bool(vorgaben_server(db()).get("registrierung"))})
 
     # --- Mail-Versand (Service Assistant v87): eigener Ausgangsserver je Benutzer, Anhänge als PDF, Postausgang, Versandnachweis
     def mail_cfg(self, ich, pflicht=True):
@@ -1973,11 +2035,23 @@ def main():
         return admin_cli()
     srv = Server((cfg["adresse"], int(cfg["port"])), Handler)
     https = bool(cfg.get("zertifikat") and cfg.get("schluessel"))
-    if https:
+    z = zertifikat_bereit() if https or int(cfg.get("https_port") or 0) else None
+    if z:
         ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         ctx.minimum_version = ssl.TLSVersion.TLSv1_2
-        ctx.load_cert_chain(pfad(cfg["zertifikat"]), pfad(cfg["schluessel"]))
+        ctx.load_cert_chain(z[0], z[1])
+    if https:
         srv.socket = ctx.wrap_socket(srv.socket, server_side=True)
+        HTTPS.update(port=int(cfg["port"]), fp=z[2])
+    elif z:                              # http-Hauptport: zusätzlich https für gekoppelte Geräte
+        try:
+            srv2 = Server((cfg["adresse"], int(cfg["https_port"])), Handler)
+            srv2.socket = ctx.wrap_socket(srv2.socket, server_side=True)
+            threading.Thread(target=srv2.serve_forever, daemon=True).start()
+            HTTPS.update(port=srv2.server_address[1], fp=z[2])
+            print("  https für gekoppelte Geräte: Port %s (Fingerabdruck %s…)" % (HTTPS["port"], z[2][:16]))
+        except OSError as e:
+            log.warning("https-Port %s nicht verfügbar: %s", cfg["https_port"], e)
     threading.Thread(target=hintergrund, daemon=True).start()
     stand_pruefen()
     stand_merken()

@@ -10,7 +10,7 @@ for x in ("server.py", "lib", "web"):
     (shutil.copytree if os.path.isdir(os.path.join(BASIS, x)) else shutil.copy)(os.path.join(BASIS, x), os.path.join(tmp, x))
 with socket.socket() as s:
     s.bind(("127.0.0.1", 0)); PORT = s.getsockname()[1]
-json.dump({"adresse": "127.0.0.1", "port": PORT}, open(os.path.join(tmp, "einstellungen.json"), "w"))
+json.dump({"adresse": "127.0.0.1", "port": PORT, "https_port": 0}, open(os.path.join(tmp, "einstellungen.json"), "w"))
 proc = subprocess.Popen([sys.executable, "server.py"], cwd=tmp, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 URL = "http://127.0.0.1:%d" % PORT
 ok = 0

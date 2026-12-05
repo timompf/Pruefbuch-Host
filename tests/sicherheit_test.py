@@ -819,6 +819,60 @@ def geraet_abgleich_ueber_bruecke():
         U.ende()
 
 
+def mit_https():
+    return Umgebung({"https_port": frei()})
+
+
+def tls_fp(port):
+    import ssl, hashlib
+    ctx = ssl.create_default_context(); ctx.check_hostname = False; ctx.verify_mode = ssl.CERT_NONE
+    with socket.create_connection(("127.0.0.1", port), timeout=5) as s:
+        with ctx.wrap_socket(s) as t:
+            return hashlib.sha256(t.getpeercert(binary_form=True)).hexdigest()
+
+
+@fall
+def https_listener_mit_fingerabdruck():
+    U = mit_https()
+    try:
+        U.start_host(); U.einrichten(())
+        z = req(U.host, "/api/zugang", None, U.A)[1]
+        pruefe(z.get("https") and z["https"]["port"] and len(z["https"]["fp"]) == 64, "Server bietet https mit Fingerabdruck an", z.get("https"))
+        pruefe(tls_fp(z["https"]["port"]) == z["https"]["fp"], "Fingerabdruck stimmt mit dem Zertifikat überein")
+        pruefe(any(a.startswith("https://") for a in z["adressen"]), "Adressen für den Kopplungs-QR mit https")
+    finally:
+        U.ende()
+
+
+@fall
+def koppeln_ueber_qr_mit_fingerabdruck():
+    U = mit_https()
+    try:
+        U.start_host(); U.einrichten(("tom",))
+        z = req(U.host, "/api/zugang", None, U.A)[1]; hp, fp = z["https"]["port"], z["https"]["fp"]
+        U.start_geraet("G1")
+        s, x = req(U.url("G1"), "/geraet/koppeln", {"qr": "https://127.0.0.1:%d/#k=%s&f=%s" % (hp, U.code("tom"), "0" * 16)})
+        pruefe(s >= 400 and not req(U.url("G1"), "/geraet/status")[1]["gekoppelt"], "falscher Fingerabdruck im QR: keine Kopplung", (s, x))
+        s, x = req(U.url("G1"), "/geraet/koppeln", {"qr": "https://127.0.0.1:%d/#k=%s&f=%s" % (hp, U.code("tom"), fp[:16])})
+        pruefe(s == 200 and U.meta("G1", "hub_adresse") == "https://127.0.0.1:%d" % hp and U.meta("G1", "hub_fp") == fp, "Kopplung über https, Zertifikat fest hinterlegt", (s, x))
+        T = U.anmelden("G1", "tom"); pruefe(U.jetzt("G1", T).get("fehler") == "", "Abgleich über https")
+    finally:
+        U.ende()
+
+
+@fall
+def geraet_wechselt_von_selbst_auf_https():
+    U = mit_https()
+    try:
+        U.start_host(); U.einrichten(("tom",)); T = U.koppeln("G1", "tom")
+        z = req(U.host, "/api/zugang", None, U.A)[1]
+        U.jetzt("G1", T)
+        pruefe(U.meta("G1", "hub_adresse") == "https://127.0.0.1:%d" % z["https"]["port"] and U.meta("G1", "hub_fp") == z["https"]["fp"], "beim Abgleich auf https gewechselt", U.meta("G1", "hub_adresse"))
+        pruefe(U.jetzt("G1", T).get("fehler") == "", "Abgleich danach über https")
+    finally:
+        U.ende()
+
+
 # ====================================================================== Ablauf
 if __name__ == "__main__":
     wahl = set(sys.argv[1:])
