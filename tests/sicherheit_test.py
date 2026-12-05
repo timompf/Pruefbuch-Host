@@ -338,6 +338,104 @@ def gleiches_konto_angemeldet_behaelt_geraet():
         U.ende()
 
 
+def th(t):
+    import hashlib
+    return hashlib.sha256(t.encode()).hexdigest()
+
+
+@fall
+def status_kennwort_ohne_datenzugriff():
+    U = Umgebung()
+    try:
+        U.start_host(); U.einrichten(("tom",)); T = U.koppeln("G1", "tom"); U.jetzt("G1", T)
+        st = U.meta("G1", "hub_token"); dt = U.meta("G1", "hub_dtoken") or ""
+        s, x = req(U.host, "/api/sync?seit=0", None, st, art="Geraet"); pruefe(s == 403, "Status-Kennwort aus der Datei: kein Abgleich", (s, x))
+        s, x = req(U.host, "/api/dateien/x", None, st, art="Geraet"); pruefe(s == 403, "Status-Kennwort: keine Dateien", s)
+        s, x = req(U.host, "/api/hub/stamm", None, st, art="Geraet"); pruefe(s == 200 and "kontomail" not in x, "Status-Kennwort: Stammdaten ohne Mail-Einstellungen", s)
+        pruefe(dt.startswith(("sbv:", "sbw:")), "Daten-Kennwort liegt verschlüsselt", dt[:6])
+        pruefe(req(U.host, "/api/sync?seit=0", None, dt, art="Geraet")[0] == 401, "verschlüsselter Wert taugt nicht als Kennwort")
+        pruefe(U.jetzt("G1", T).get("fehler") == "", "Abgleich des Geräts läuft mit dem Daten-Kennwort")
+    finally:
+        U.ende()
+
+
+@fall
+def kein_pruefwert_am_geraet_anmeldung_offline_online():
+    U = Umgebung()
+    try:
+        U.start_host(); U.einrichten(("tom",)); T = U.koppeln("G1", "tom"); U.jetzt("G1", T)
+        c = U.db("G1"); h = c.execute("SELECT COUNT(*) FROM benutzer WHERE hash IS NOT NULL OR salz IS NOT NULL").fetchone()[0]; c.close()
+        pruefe(h == 0, "kein Passwort-Prüfwert auf dem gekoppelten Gerät", h)
+        s, x = req(U.host, "/api/hub/stamm", None, U.meta("G1", "hub_token"), art="Geraet")
+        pruefe(all("hash" not in b and "salz" not in b for b in x["benutzer"]), "Server gibt keinen Prüfwert heraus")
+        U.stopp("host")
+        pruefe(req(U.url("G1"), "/api/anmelden", {"login": "tom", "passwort": "falsch"})[0] == 401, "offline: falsches Passwort abgelehnt")
+        pruefe(req(U.url("G1"), "/api/anmelden", {"login": "tom", "passwort": PW["tom"]})[0] == 200, "offline: Anmeldung mit dem Schlüsselpaket")
+        U.stopp("G1"); c = U.db("G1"); c.execute("DELETE FROM tresor"); c.commit(); c.close()
+        U.start_host(); U.start_geraet("G1")
+        pruefe(req(U.url("G1"), "/api/anmelden", {"login": "tom", "passwort": "falsch"})[0] == 401, "online: falsches Passwort abgelehnt")
+        pruefe(req(U.url("G1"), "/api/anmelden", {"login": "tom", "passwort": PW["tom"]})[0] == 200, "online: Anmeldung über den Server")
+    finally:
+        U.ende()
+
+
+@fall
+def passwortwechsel_am_server_loescht_altes_paket():
+    U = Umgebung()
+    try:
+        U.start_host(); U.einrichten(("tom",)); T = U.koppeln("G1", "tom"); U.jetzt("G1", T)
+        req(U.host, "/api/passwort", {"alt": PW["tom"], "neu": "neuesPasswort9"}, U.tok["tom"])
+        U.jetzt("G1", T)
+        c = U.db("G1"); n = c.execute("SELECT COUNT(*) FROM tresor").fetchone()[0]; c.close()
+        pruefe(n == 0, "nach Passwortwechsel am Server: altes Schlüsselpaket gelöscht", n)
+        U.stopp("host")
+        pruefe(req(U.url("G1"), "/api/anmelden", {"login": "tom", "passwort": PW["tom"]})[0] >= 400, "altes Passwort öffnet das Gerät nicht mehr")
+        U.start_host()
+        pruefe(req(U.url("G1"), "/api/anmelden", {"login": "tom", "passwort": "neuesPasswort9"})[0] == 200, "neues Passwort mit Server")
+        T = req(U.url("G1"), "/api/anmelden", {"login": "tom", "passwort": "neuesPasswort9"})[1]["token"]
+        s, x = req(U.url("G1"), "/api/passwort", {"alt": "neuesPasswort9", "neu": "drittesPasswort9"}, T)
+        pruefe(s == 200, "Passwort am Gerät ändern", (s, x))
+        U.jetzt("G1", x["token"]); U.stopp("host")
+        pruefe(req(U.url("G1"), "/api/anmelden", {"login": "tom", "passwort": "drittesPasswort9"})[0] == 200, "nach Wechsel am Gerät offline anmelden")
+    finally:
+        U.ende()
+
+
+@fall
+def bestand_151_tauscht_kennwort():
+    U = Umgebung()
+    try:
+        U.start_host(); U.einrichten(("tom",)); T = U.koppeln("G1", "tom"); U.jetzt("G1", T); gid = U.meta("G1", "hub_id")
+        alt = "alt-" + secrets.token_hex(16)            # Zustand wie nach 1.5.1: ein Kennwort für alles, im Klartext
+        c = U.hostdb(); c.execute("UPDATE hubgeraete SET th=?, th2=NULL WHERE id=?", (th(alt), gid)); c.commit(); c.close()
+        U.setmeta("G1", "hub_token", alt); c = U.db("G1"); c.execute("DELETE FROM meta WHERE k='hub_dtoken'"); c.commit(); c.close()
+        pruefe(req(U.host, "/api/sync?seit=0", None, alt, art="Geraet")[0] == 200, "Bestandskennwort gilt bis zum Tausch")
+        s, x = req(U.host, "/api/hub/token_neu", {}, alt, art="Geraet"); pruefe(s == 200 and x.get("token") and x.get("dtoken"), "Tausch angefordert", (s, x))
+        pruefe(req(U.host, "/api/sync?seit=0", None, alt, art="Geraet")[0] == 200, "Abbruch vor dem Speichern: altes Kennwort gilt weiter")
+        st = U.jetzt("G1", T)
+        pruefe(not st.get("fehler") and U.meta("G1", "hub_token") != alt and (U.meta("G1", "hub_dtoken") or "").startswith(("sbv:", "sbw:")), "Gerät hat getauscht", st.get("fehler"))
+        pruefe(req(U.host, "/api/sync?seit=0", None, alt, art="Geraet")[0] == 401, "altes Kennwort danach ungültig")
+    finally:
+        U.ende()
+
+
+@fall
+def pbkdf2_wird_aufgewertet():
+    U = Umgebung()
+    try:
+        U.start_host(); U.einrichten(("tom",))
+        c = U.hostdb(); salz, stand = c.execute("SELECT salz, pw_stand FROM benutzer WHERE login='tom'").fetchone()
+        pruefe(salz.startswith("p6$"), "neues Passwort mit 600 000 Runden", salz[:4])
+        import hashlib
+        s0 = secrets.token_hex(16)
+        c.execute("UPDATE benutzer SET salz=?, hash=? WHERE login='tom'", (s0, hashlib.pbkdf2_hmac("sha256", PW["tom"].encode(), bytes.fromhex(s0), 200000).hex())); c.commit()
+        pruefe(req(U.host, "/api/anmelden", {"login": "tom", "passwort": PW["tom"]})[0] == 200, "Anmeldung mit altem Prüfwert")
+        salz2, stand2 = c.execute("SELECT salz, pw_stand FROM benutzer WHERE login='tom'").fetchone(); c.close()
+        pruefe(salz2.startswith("p6$") and stand2 == stand, "Prüfwert aufgewertet, Passwortstand unverändert", (salz2[:4], stand, stand2))
+    finally:
+        U.ende()
+
+
 # ====================================================================== Ablauf
 if __name__ == "__main__":
     wahl = set(sys.argv[1:])

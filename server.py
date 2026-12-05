@@ -162,6 +162,8 @@ def db_start():
     for sp in ("rechte", "antrag"):
         if sp not in spalten_b:
             d.execute("ALTER TABLE benutzer ADD COLUMN %s TEXT" % sp)   # Einschränkungen/Tätigkeiten bzw. offene Registrierung
+    if "pw_stand" not in spalten_b:      # seit 1.5.2: zählt Passwortwechsel (Geräte erkennen daran ein geändertes Passwort, ohne einen Prüfwert zu kennen)
+        d.execute("ALTER TABLE benutzer ADD COLUMN pw_stand INTEGER NOT NULL DEFAULT 0")
     if "meta" not in [r[1] for r in d.execute("PRAGMA table_info(dateien)")]:
         d.execute("ALTER TABLE dateien ADD COLUMN meta TEXT")   # Dokumentangaben: Titel, Revision, Datum, gültig, ersetzt (Service Assistant v84)
     if "loeschen" not in [r[1] for r in d.execute("PRAGMA table_info(sitzungen)")]:
@@ -189,13 +191,25 @@ def verlauf(wer, aktion, ziel=""):
 
 
 # ---------------------------------------------------------------- Passwörter
+PW_RUNDEN = 600000          # PBKDF2-SHA256 seit 1.5.2 (Salz mit Kennung „p6$“); ältere Prüfwerte mit 200 000 Runden werden bei der Anmeldung aufgewertet
+
+
 def pw_hash(pw, salz):
+    if salz.startswith("p6$"):
+        return hashlib.pbkdf2_hmac("sha256", pw.encode("utf-8"), bytes.fromhex(salz[3:]), PW_RUNDEN).hex()
     return hashlib.pbkdf2_hmac("sha256", pw.encode("utf-8"), bytes.fromhex(salz), 200000).hex()
 
 
+def pw_aufwerten(d, row, pw):
+    """Nach erfolgreicher Prüfung: einen älteren Prüfwert auf PW_RUNDEN umstellen (gleiches Passwort, Passwortstand bleibt)."""
+    if row and row["salz"] and not row["salz"].startswith("p6$"):
+        salz = "p6$" + secrets.token_hex(16)
+        d.execute("UPDATE benutzer SET salz=?, hash=? WHERE id=?", (salz, pw_hash(pw, salz), row["id"]))
+
+
 def pw_setzen(d, bid, pw, wechseln):
-    salz = secrets.token_hex(16)
-    d.execute("UPDATE benutzer SET salz=?, hash=?, wechseln=?, geaendert=? WHERE id=?", (salz, pw_hash(pw, salz), 1 if wechseln else 0, jetzt(), bid))
+    salz = "p6$" + secrets.token_hex(16)
+    d.execute("UPDATE benutzer SET salz=?, hash=?, wechseln=?, geaendert=?, pw_stand=pw_stand+1 WHERE id=?", (salz, pw_hash(pw, salz), 1 if wechseln else 0, jetzt(), bid))
     d.execute("DELETE FROM sitzungen WHERE benutzer=?", (bid,))   # alte Anmeldungen enden
     if cfg.get("geraet"):
         K.konto_merken(bid, pw)        # Gerät: Schlüssel der Daten auch mit dem neuen Passwort einpacken
@@ -910,6 +924,8 @@ class Handler(BaseHTTPRequestHandler):
                 return K.host_hub(self, m, teile[1:], q, ich)
             if a not in ("sync", "dateien", "qr", "daten"):
                 raise Fehler(403, "Für gekoppelte Geräte nicht vorgesehen.")
+            if ich.get("hub_art") == "status":
+                raise Fehler(403, "Mit dem Status-Kennwort des Geräts nicht erlaubt.")
         elif a == "hub":
             raise Fehler(403, "Nur für gekoppelte Geräte.")
         if a == "kopplung":
@@ -1038,19 +1054,7 @@ class Handler(BaseHTTPRequestHandler):
                 raise Fehler(429, "Zu viele Fehlversuche. Bitte in einer Minute erneut versuchen.")
         d = db()
         if cfg.get("geraet") and K.gekoppelt():
-            if K.frist_abgelaufen() or not d.execute("SELECT 1 FROM benutzer WHERE login=? AND hash IS NOT NULL", (login,)).fetchone():
-                try:
-                    K.stamm_holen(timeout=8)      # Frist abgelaufen oder Konto (noch) ohne Prüfwert: frischen Stand vom Server holen, wenn er erreichbar ist
-                except (K.Netz, K.HostFehler):
-                    pass
-            K.frist_pruefen()
-            if K.frist_abgelaufen():
-                raise Fehler(403, "Die Sperrfrist ist abgelaufen: Seit dem letzten Kontakt mit dem Server ist zu viel Zeit vergangen. Die Daten bleiben verschlüsselt; "
-                                  "anmelden geht erst wieder mit Verbindung zum Server (Netzwerk, VPN oder Bluetooth).", {"frist": True})
-            g = d.execute("SELECT id,name FROM benutzer WHERE id=?", (K.m_hol("hub_gebunden"),)).fetchone()
-            r = d.execute("SELECT id FROM benutzer WHERE login=?", (login,)).fetchone()
-            if r and g and r["id"] != g["id"]:
-                raise Fehler(403, "Dieses Gerät ist an das Konto von %s gebunden. Ein anderes Konto ordnet der Administrator am Server zu (Einstellungen › Benutzer › Gekoppelte Geräte)." % g["name"])
+            return self.anmelden_geraet(d, x, login, pw, key, n)
         r = d.execute("SELECT * FROM benutzer WHERE login=?", (login,)).fetchone()
         if r and not r["aktiv"] and r["antrag"] and pw_pruefen(r, pw):
             raise Fehler(403, "Deine Registrierung ist noch nicht freigegeben. Ein Administrator muss sie bestätigen.")
@@ -1062,11 +1066,43 @@ class Handler(BaseHTTPRequestHandler):
             raise Fehler(401, "Anmeldename oder Passwort ist falsch.")
         with versuche_sperre:
             versuche.pop(key, None)
+        pw_aufwerten(d, r, pw)
         if cfg.get("geraet"):
-            K.entsperren(r, pw)          # Schlüssel der Gerätedaten öffnen – mit dem Passwort, nach Ablauf der Sperrfrist nur mit dem Server
+            K.entsperren(r, pw)          # eigenständiges Gerät: Schlüssel der Gerätedaten mit dem Passwort öffnen
         verlauf(r["name"], "Anmeldung", str(x.get("geraet", ""))[:80])
-        if cfg.get("geraet") and K.gekoppelt():
-            K.anstossen()
+        return self.antwort(200, self.sitzung(d, r["id"], str(x.get("geraet", ""))))
+
+    def anmelden_geraet(self, d, x, login, pw, key, n):
+        """Anmeldung an einem gekoppelten Gerät (seit 1.5.2 ohne Passwort-Prüfwert): Das Passwort gilt als richtig, wenn es das Schlüsselpaket des
+        gebundenen Kontos öffnet – oder, ohne Paket (erste Anmeldung, Sperrfrist abgelaufen, Passwort geändert), wenn der Server es bestätigt."""
+        if K.frist_abgelaufen() or not d.execute("SELECT 1 FROM benutzer WHERE login=?", (login,)).fetchone():
+            try:
+                K.stamm_holen(timeout=8)      # Frist abgelaufen oder Konto noch unbekannt: frischen Stand vom Server holen, wenn er erreichbar ist
+            except (K.Netz, K.HostFehler):
+                pass
+        K.frist_pruefen()
+        if K.frist_abgelaufen():
+            raise Fehler(403, "Die Sperrfrist ist abgelaufen: Seit dem letzten Kontakt mit dem Server ist zu viel Zeit vergangen. Die Daten bleiben verschlüsselt; "
+                              "anmelden geht erst wieder mit Verbindung zum Server (Netzwerk, VPN oder Bluetooth).", {"frist": True})
+        g = d.execute("SELECT id,name FROM benutzer WHERE id=?", (K.m_hol("hub_gebunden"),)).fetchone()
+        r = d.execute("SELECT * FROM benutzer WHERE login=?", (login,)).fetchone()
+        if r and g and r["id"] != g["id"]:
+            raise Fehler(403, "Dieses Gerät ist an das Konto von %s gebunden. Ein anderes Konto ordnet der Administrator am Server zu (Einstellungen › Benutzer › Gekoppelte Geräte)." % g["name"])
+        try:
+            if not r or not r["aktiv"]:
+                raise Fehler(401, "Anmeldename oder Passwort ist falsch.")
+            K.entsperren(r, pw)
+        except Fehler as e:
+            if e.code == 401:
+                with versuche_sperre:
+                    n += 1
+                    versuche[key] = (0, time.time() + 60) if n >= 5 else (n, 0)
+                log.warning("Anmeldung am Gerät fehlgeschlagen: %s", login)
+            raise
+        with versuche_sperre:
+            versuche.pop(key, None)
+        verlauf(r["name"], "Anmeldung", str(x.get("geraet", ""))[:80])
+        K.anstossen()
         return self.antwort(200, self.sitzung(d, r["id"], str(x.get("geraet", ""))))
 
     def passwort(self, ich):
@@ -1074,7 +1110,8 @@ class Handler(BaseHTTPRequestHandler):
         alt, neu = str(x.get("alt", "")), str(x.get("neu", ""))
         d = db()
         r = d.execute("SELECT * FROM benutzer WHERE id=?", (ich["id"],)).fetchone()
-        if not pw_pruefen(r, alt):
+        gekoppelt = bool(cfg.get("geraet") and K.gekoppelt())
+        if not gekoppelt and not pw_pruefen(r, alt):          # gekoppeltes Gerät: das bisherige Passwort prüft der Server
             raise Fehler(400, "Das bisherige Passwort stimmt nicht.")
         if len(neu) < 8 or neu == alt:
             raise Fehler(400, "Das neue Passwort braucht mindestens 8 Zeichen und muss sich vom bisherigen unterscheiden.")
@@ -1087,7 +1124,7 @@ class Handler(BaseHTTPRequestHandler):
                 raise Fehler(503, "Das Passwort lässt sich nur mit Verbindung zum Server ändern.")
             except K.HostFehler as e:
                 raise Fehler(400 if e.code < 500 else 502, e.text)
-            d.execute("UPDATE benutzer SET salz=?, hash=?, wechseln=0, geaendert=? WHERE id=?", (hs["salz"], hs["hash"], jetzt(), ich["id"]))
+            d.execute("UPDATE benutzer SET wechseln=0, geaendert=?, pw_stand=? WHERE id=?", (jetzt(), int(hs.get("pwv") or 0), ich["id"]))
             d.execute("DELETE FROM sitzungen WHERE benutzer=?", (ich["id"],))
             K.konto_merken(ich["id"], neu)
             return self.antwort(200, self.sitzung(d, ich["id"], str(x.get("geraet", ""))))
