@@ -70,6 +70,8 @@ def roh(t):
 
 def funktionen(d):
     """Gerät, je Datenbankverbindung: die Funktionen, mit denen die Sichten ver- und entschlüsseln."""
+    d.create_function("sb_enc", 2, T.enc_text)       # (Wert, Zusatzdaten „tabelle.spalte:schlüssel“)
+    d.create_function("sb_dec", 2, T.dec_text)
     d.create_function("sb_enc", 1, T.enc_text)
     d.create_function("sb_dec", 1, T.dec_text)
 
@@ -88,21 +90,34 @@ def sichten(d):
     """Gerät: Jede Tabelle mit geheimen Spalten heißt in der Datei g_<Name>; unter dem bisherigen Namen liegt eine Sicht, die beim Lesen
     entschlüsselt und beim Schreiben verschlüsselt. Der übrige Code arbeitet dadurch unverändert; ohne geöffneten Schlüssel schlagen Zugriffe
     auf die Inhalte fehl. Sichten und Auslöser werden bei jedem Start neu angelegt (damit sie zu neuen Spalten passen).
-    Neue Spalten für diese Tabellen sind auf einem Gerät an g_<Name> anzufügen."""
+    Seit 1.5.2 ist jeder Wert an seinen Platz gebunden (Zusatzdaten „tabelle.spalte:schlüssel“); ganzzahlige Schlüssel vergibt der Auslöser selbst,
+    damit sie beim Verschlüsseln schon feststehen. Neue Spalten für diese Tabellen sind auf einem Gerät an g_<Name> anzufügen."""
     for t, geheim in GEHEIM.items():
         art = d.execute("SELECT type FROM sqlite_master WHERE name=?", (t,)).fetchone()
         if art and art[0] == "table":
             d.execute("ALTER TABLE %s RENAME TO g_%s" % (t, t))      # erster Start (oder Bestand aus 1.5.0, noch im Klartext)
         d.execute("DROP VIEW IF EXISTS %s" % t)
         sp = d.execute("PRAGMA table_info(g_%s)" % t).fetchall()
-        namen, pk = [x[1] for x in sp], [x[1] for x in sp if x[5]][0]
-        d.execute("CREATE VIEW %s AS SELECT %s FROM g_%s" % (t, ", ".join("sb_dec(%s) AS %s" % (n, n) if n in geheim else n for n in namen), t))
+        namen = [x[1] for x in sp]
+        pkx = [x for x in sp if x[5]][0]
+        pk, ganz = pkx[1], (pkx[2] or "").upper() == "INTEGER"
+        aad = lambda n, quelle: "'%s.%s:' || %s" % (t, n, quelle)
+        d.execute("CREATE VIEW %s AS SELECT %s FROM g_%s" % (t, ", ".join("sb_dec(%s, %s) AS %s" % (n, aad(n, pk), n) if n in geheim else n for n in namen), t))
+        pk_neu = "COALESCE(NEW.%s, (SELECT IFNULL(MAX(%s), 0) + 1 FROM g_%s))" % (pk, pk, t) if ganz else "NEW.%s" % pk
         neu = lambda x: ("COALESCE(NEW.%s, %s)" % (x[1], x[4]) if x[4] is not None else "NEW.%s" % x[1])      # ausgelassene Spalten: Vorgabewert der Tabelle
-        d.execute("CREATE TRIGGER %s_ti INSTEAD OF INSERT ON %s BEGIN INSERT INTO g_%s(%s) VALUES(%s); END"
-                  % (t, t, t, ", ".join(namen), ", ".join("sb_enc(%s)" % neu(x) if x[1] in geheim else neu(x) for x in sp)))
+        werte = []
+        for x in sp:
+            if x[1] == pk:
+                werte.append(pk_neu)
+            elif x[1] in geheim:
+                werte.append("sb_enc(%s, %s)" % (neu(x), aad(x[1], pk_neu)))
+            else:
+                werte.append(neu(x))
+        d.execute("CREATE TRIGGER %s_ti INSTEAD OF INSERT ON %s BEGIN INSERT INTO g_%s(%s) VALUES(%s); END" % (t, t, t, ", ".join(namen), ", ".join(werte)))
         d.execute("CREATE TRIGGER %s_tu INSTEAD OF UPDATE ON %s BEGIN UPDATE g_%s SET %s WHERE %s=OLD.%s; END"
-                  % (t, t, t, ", ".join("%s=%s" % (n, "sb_enc(NEW.%s)" % n if n in geheim else "NEW.%s" % n) for n in namen), pk, pk))
+                  % (t, t, t, ", ".join("%s=%s" % (n, "sb_enc(NEW.%s, %s)" % (n, aad(n, "NEW." + pk)) if n in geheim else "NEW.%s" % n) for n in namen), pk, pk))
         d.execute("CREATE TRIGGER %s_td INSTEAD OF DELETE ON %s BEGIN DELETE FROM g_%s WHERE %s=OLD.%s; END" % (t, t, t, pk, pk))
+    T.streng = S.meta("tresor_bestand") == "2"
 
 
 def bt_starten():
@@ -686,13 +701,13 @@ STATUS_PFADE = ("/api/hub/stamm", "/api/hub/schluessel", "/api/hub/umbunden")   
 def daten_token():
     """Daten-Kennwort des Geräts (verschlüsselt in meta.hub_dtoken; ohne geöffneten Schlüssel → TresorZu). Bestand aus 1.5.1: das alte Kennwort."""
     v = m_hol("hub_dtoken")
-    return T.dec_text(v) if v else m_hol("hub_token")
+    return T.dec_text(v, "meta.hub_dtoken") if v else m_hol("hub_token")
 
 
 def kennwoerter_merken(tok, dtok):
     """Neue Kennwörter speichern: Status im Klartext (auch ohne Anmeldung nutzbar), Daten verschlüsselt mit dem Geräteschlüssel."""
     m_setz("hub_token", tok)
-    m_setz("hub_dtoken", T.enc_text(dtok) if dtok and T.offen() else "")
+    m_setz("hub_dtoken", T.enc_text(dtok, "meta.hub_dtoken") if dtok and T.offen() else "")
 
 
 def kennwort_tauschen():
@@ -810,29 +825,37 @@ def schluessel_hinterlegen():
 
 
 def umschluesseln():
-    """Bestand aus einer Version ohne Verschlüsselung (1.5.0): einmal alles durch die Sichten schreiben, Dateien verschlüsseln."""
+    """Bestand aus 1.5.0 (Klartext) bzw. 1.5.1 (ohne Bindung an den Platz): einmal alles durch die Sichten schreiben und alle Dateien neu
+    verschlüsseln; danach gilt der strenge Modus (Klartext und alte Formate = Manipulation). Geheime Werte in meta werden neu eingepackt."""
     d = S.db()
+    T.streng = False
+    dt = daten_token() if m_hol("hub_dtoken") else ""
     with S.schreib_sperre:
         d.execute("BEGIN IMMEDIATE")
         try:
             for t, geheim in GEHEIM.items():
                 d.execute("UPDATE %s SET %s" % (t, ", ".join("%s=%s" % (n, n) for n in geheim)))
-            m_setz("tresor_bestand", "1")
+            if dt:
+                m_setz("hub_dtoken", T.enc_text(dt, "meta.hub_dtoken"))
             d.execute("COMMIT")
         except Exception:
             d.execute("ROLLBACK")
             raise
-    wurzel = os.path.join(S.pfad(S.cfg["daten"]), "dateien")
-    for ordner, _, namen in os.walk(wurzel):
-        for n in namen:
-            p = os.path.join(ordner, n)
-            try:
-                with open(p, "rb") as f:
-                    b = f.read()
-                if b[:4] != T.VOR_DATEI:
-                    S.datei_schreiben(p, b)
-            except OSError:
-                pass
+    for wurzel in (os.path.join(S.pfad(S.cfg["daten"]), u) for u in ("dateien", "postausgang")):
+        for ordner, _, namen in os.walk(wurzel):
+            for n in namen:
+                p = os.path.join(ordner, n)
+                if n.endswith(".tmp"):
+                    continue
+                try:
+                    with open(p, "rb") as f:
+                        b = f.read()
+                    if b[:4] != T.VOR_DATEI2:
+                        S.datei_schreiben(p, T.dec_bytes(b))
+                except (OSError, T.TresorFehler):
+                    S.log.warning("Datei %s ließ sich nicht umschlüsseln", n)
+    m_setz("tresor_bestand", "2")
+    T.streng = True
 
 
 def entsperren(b, pw):
@@ -885,7 +908,7 @@ def entsperren(b, pw):
     else:
         T.schluessel = key
     konto_merken(b["id"], pw)
-    if m_hol("tresor_bestand") != "1":
+    if m_hol("tresor_bestand") != "2":
         umschluesseln()
     if gekoppelt():
         try:
@@ -1032,7 +1055,8 @@ def geraet_koppeln(x, sitzung=None):
         daten_leeren(alles=True)       # anderer Server: die Daten des bisherigen bleiben nicht auf dem Gerät
     if not tresor_vorhanden() and not T.offen():
         T.schluessel = os.urandom(32)  # neues Gerät: Schlüssel entsteht jetzt; er wird gleich am Server hinterlegt und bei der ersten Anmeldung mit dem Passwort eingepackt
-        m_setz("tresor_bestand", "1" if not d.execute("SELECT 1 FROM daten LIMIT 1").fetchone() else "")
+        m_setz("tresor_bestand", "2" if not d.execute("SELECT 1 FROM g_daten LIMIT 1").fetchone() else "")
+        T.streng = m_hol("tresor_bestand") == "2"
     ueber_bt = basis != netz
     gleicher_server = m_hol("hub_kennung") == r.get("kennung")
     with S.schreib_sperre:
@@ -1125,6 +1149,8 @@ def daten_leeren(alles=False, aus=True, kopplung=False):
             if alles:
                 bleibt = KOPPLUNG_META if kopplung else ("hub_id", "hub_runde")
                 d.execute("DELETE FROM meta WHERE (k LIKE 'hub_%%' OR k LIKE 'tresor_%%') AND k NOT IN (%s)" % ",".join("?" * len(bleibt)), bleibt)
+                m_setz("tresor_bestand", "2")         # leer: alles Neue entsteht im aktuellen Format
+                T.streng = True
                 T.schluessel = None
                 d.execute("UPDATE meta SET v=? WHERE k='kennung'", (secrets.token_hex(8),))     # die Oberfläche erkennt daran: anderer Bestand
             else:

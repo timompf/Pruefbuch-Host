@@ -518,6 +518,114 @@ def abgelehnte_offline_aenderung_wird_konflikt():
         U.ende()
 
 
+def lies(U, name, tok, rid):
+    s, x = req(U.url(name), "/api/daten/" + rid, None, tok)
+    return s, (x.get("d", {}).get("text") if isinstance(x, dict) else None)
+
+
+@fall
+def geheimtexte_an_datensatz_gebunden():
+    U = Umgebung()
+    try:
+        U.start_host(); U.einrichten(("tom",))
+        U.sync(U.host, U.A, {"id": "nm1", "art": "notiz", "basis": 0, "felder": {"anlage": "a1", "text": "Original eins"}},
+               {"id": "nm2", "art": "notiz", "basis": 0, "felder": {"anlage": "a1", "text": "Original zwei"}})
+        T = U.koppeln("G1", "tom"); U.jetzt("G1", T)
+        c = U.db("G1"); d1, d2 = [c.execute("SELECT d FROM g_daten WHERE id=?", (i,)).fetchone()[0] for i in ("nm1", "nm2")]
+        pruefe(d1.startswith("sbw:"), "Inhalte im Format mit Bindung an den Datensatz", d1[:5])
+        pruefe(lies(U, "G1", T, "nm1") == (200, "Original eins"), "unveränderter Wert wird gelesen")
+        c.execute("UPDATE g_daten SET d=? WHERE id='nm1'", (d2,)); c.execute("UPDATE g_daten SET d=? WHERE id='nm2'", (json.dumps({"anlage": "a1", "text": "EINGESCHLEUST"}),)); c.commit(); c.close()
+        s1, t1 = lies(U, "G1", T, "nm1"); s2, t2 = lies(U, "G1", T, "nm2")
+        pruefe(t1 != "Original zwei" and s1 >= 400, "vertauschter Geheimtext wird erkannt", (s1, t1))
+        pruefe(t2 != "EINGESCHLEUST" and s2 >= 400, "eingeschleuster Klartext wird erkannt", (s2, t2))
+    finally:
+        U.ende()
+
+
+@fall
+def dateien_an_kennung_gebunden():
+    U = Umgebung()
+    try:
+        U.start_host(); U.einrichten(("tom",))
+        f1 = req(U.host, "/api/dateien?anlage=a1&name=eins.pdf&kat=Plan", None, U.A, "POST", roh=b"%PDF-1.4 eins")[1]["id"]
+        f2 = req(U.host, "/api/dateien?anlage=a1&name=zwei.pdf&kat=Plan", None, U.A, "POST", roh=b"%PDF-1.4 zwei")[1]["id"]
+        T = U.koppeln("G1", "tom"); U.jetzt("G1", T)
+        pfad = lambda f: os.path.join(U.ger["G1"]["daten"], "dateien", f[:2], f)
+        b1, b2 = open(pfad(f1), "rb").read(), open(pfad(f2), "rb").read()
+        pruefe(b1[:4] == b"SBT\x02", "Dateien im Format mit Bindung an die Kennung", b1[:4])
+        pruefe(req(U.url("G1"), "/api/dateien/" + f1, None, T)[1] == b"%PDF-1.4 eins", "unveränderte Datei wird ausgeliefert")
+        open(pfad(f1), "wb").write(b2)
+        s, x = req(U.url("G1"), "/api/dateien/" + f1, None, T)
+        pruefe(x != b"%PDF-1.4 zwei", "vertauschte Datei wird nicht ausgeliefert", (s, x[:20] if isinstance(x, bytes) else x))
+    finally:
+        U.ende()
+
+
+@fall
+def klartext_aus_150_wird_umgeschluesselt():
+    U = Umgebung()
+    try:
+        U.start_host(); U.einrichten(("tom",)); T = U.koppeln("G1", "tom"); U.jetzt("G1", T)
+        U.stopp("G1")
+        c = U.db("G1"); c.execute("UPDATE g_daten SET d=? WHERE id='n1'", (json.dumps({"anlage": "a1", "text": "Klartext 1.5.0"}),))
+        c.execute("UPDATE meta SET v='' WHERE k='tresor_bestand'"); c.commit(); c.close()
+        U.start_geraet("G1"); T = U.anmelden("G1", "tom")
+        pruefe(lies(U, "G1", T, "n1")[1] == "Klartext 1.5.0", "Bestand im Klartext wird gelesen")
+        c = U.db("G1"); v = c.execute("SELECT d FROM g_daten WHERE id='n1'").fetchone()[0]; pk = json.loads(c.execute("SELECT paket FROM tresor").fetchone()[0]); c.close()
+        pruefe(v.startswith("sbw:"), "und beim Anmelden umgeschlüsselt", v[:5])
+        pruefe(pk.get("k") == "scrypt16", "Schlüsselpaket mit scrypt N=2^16", pk.get("k"))
+    finally:
+        U.ende()
+
+
+@fall
+def geraet_braucht_aes():
+    U = Umgebung()
+    try:
+        g = os.path.join(U.tmp, "gx")
+        p = subprocess.run([sys.executable, "geraet.py", "--port", str(frei()), "--daten", g], cwd=U.tmp, capture_output=True, text=True, timeout=30,
+                           env=dict(os.environ, SB_OHNE_AES="1"))
+        pruefe(p.returncode != 0 and "cryptography" in (p.stdout + p.stderr), "ohne cryptography startet geraet.py nicht", (p.returncode, p.stdout[-200:]))
+    finally:
+        U.ende()
+
+
+@fall
+def keystore_schicht_um_das_passwortpaket():
+    import types, importlib
+    alt = sys.modules.get("java")
+    fehler = {"an": False}
+
+    class Bund:          # nachgebildeter Android Keystore: kehrt den Text um; „verlorener“ Schlüssel wirft
+        @staticmethod
+        def einpacken(t):
+            return t[::-1]
+
+        @staticmethod
+        def auspacken(t):
+            if fehler["an"]:
+                raise RuntimeError("Schlüssel fehlt")
+            return t[::-1]
+    sys.modules["java"] = types.SimpleNamespace(jclass=lambda n: Bund)
+    sys.path.insert(0, os.path.join(BASIS, "lib"))
+    try:
+        T = importlib.reload(importlib.import_module("tresor"))
+        k = os.urandom(32)
+        p = T.einpacken("geheim123", k)
+        pruefe(p.startswith("ks1:"), "in der App: Paket zusätzlich im Keystore", p[:6])
+        pruefe(T.auspacken("geheim123", p) == k and T.auspacken("falsch", p) is None, "Auspacken über den Keystore")
+        fehler["an"] = True
+        pruefe(T.auspacken("geheim123", p) is None, "Keystore-Schlüssel fehlt: kein Auspacken (Anmeldung dann über den Server)")
+        sys.modules.pop("java")
+        T = importlib.reload(T)
+        pruefe(not T.einpacken("geheim123", k).startswith("ks1:"), "ohne Keystore (Laptop): Paket wie bisher")
+    finally:
+        sys.modules.pop("java", None)
+        if alt is not None:
+            sys.modules["java"] = alt
+        sys.path.remove(os.path.join(BASIS, "lib"))
+
+
 # ====================================================================== Ablauf
 if __name__ == "__main__":
     wahl = set(sys.argv[1:])

@@ -41,6 +41,9 @@ def main():
     except OSError as e:
         print("Der Port ist belegt – läuft das Servicebuch auf diesem Gerät schon? (%s)" % e)
         return 1
+    except RuntimeError as e:            # z. B. Paket cryptography fehlt
+        print(e)
+        return 1
     print("BMA Servicebuch %s – läuft auf diesem Gerät" % VERSION)
     print("  Im Browser öffnen: http://127.0.0.1:%d" % port)
     print("  Erster Start: mit dem Einmal-Code des Administrators koppeln (am Server: Einstellungen › Benutzer › „Gerät koppeln“).")
