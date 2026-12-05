@@ -1,4 +1,4 @@
-// BMA Servicebuch – Start, Anmeldung, Navigation, Übersicht (Wartungsverzeichnis), Kunden/Objekte/Anlagen, Termine, Mängel
+// BMA Servicebuch – Start, Anmeldung, Navigation, Übersicht (Wartungsverzeichnis), Kunden/Objekte/Anlagen, Termine, Vorgänge (Aufträge und Einsätze)
 import { A, UI, $, $$, esc, de, heute, fristRest, dialog, frage, felder, lesen, pflicht, toast, klein, sortDe, jahrVon, quartalVon, mehrzahl, btListe, btAuswahl, btGewaehlt } from './kern.js';
 import * as SP from './speicher.js';
 import { S, hol, liste, speichere, loesche, api, beobachte } from './speicher.js';
@@ -6,12 +6,12 @@ import * as F from './fach.js';
 import { anlageAnsicht, posText } from './anlage.js';
 import { pruefungAnsicht, pruefungStarten } from './pruefung.js';
 import { ibnAnsicht } from './ibn.js';
-import { einsatzAnsicht, einsaetzeListe, einsaetzeTabelle } from './einsatz.js';
+import { einsatzAnsicht, einsaetzeTabelle } from './einsatz.js';
 import { einstellungenAnsicht } from './einstellungen.js';
 import { kundenImportAnsicht } from './kundenimport.js';
 import { wikiAnsicht, wikiLaden } from './wiki.js';
 import { qrOeffnen } from './qr.js';
-import { listenAnsicht, kalenderAnsicht, statistikAnsicht, eigenerTermin } from './listen.js';
+import { listenAnsicht, kalenderAnsicht, statistikAnsicht, eigenerTermin, berichtWaehlen } from './listen.js';
 import { intervallVon } from './kundenplan.js';
 
 const haupt = () => $('#haupt');
@@ -249,7 +249,7 @@ async function passwortPflicht() {
 A.abmelden = async () => { if (S.offen && !await frage('Abmelden', `${mehrzahl(S.offen, 'Änderung ist', 'Änderungen sind')} noch nicht mit dem Server abgeglichen. Sie bleiben auf diesem Gerät gespeichert und werden nach der nächsten Anmeldung gesendet.`, 'Trotzdem abmelden')) return; await SP.abmelden(); location.hash = '#/'; anmeldung(); };
 
 // ---------------------------------------------------------------- Rahmen und Navigation
-const MENUE = [['#/', 'Übersicht'], ['#/maengel', 'Mängel'], ['#/kalender', 'Kalender'], ['#/termine', 'Termine'], ['#/einsaetze', 'Einsätze'], ['#/auftraege', 'Aufträge'], ['#/listen', 'Listen'], ['#/statistik', 'Statistik'], ['#/wiki', 'Wiki'], ['#/einstellungen', 'Einstellungen']];
+const MENUE = [['#/kalender', 'Kalender'], ['#/termine', 'Termine'], ['#/', 'Übersicht'], ['#/vorgaenge', 'Vorgänge'], ['#/wiki', 'Wiki'], ['#/listen', 'Listen'], ['#/statistik', 'Statistik'], ['#/einstellungen', 'Einstellungen']];
 function rahmen() {
   document.body.innerHTML = `<a class="sprung" href="#haupt">Zum Inhalt</a><header class="kopf"><a class="marke" href="#/">BMA Servicebuch</a>
     <nav aria-label="Hauptmenü">${MENUE.map(([h, t]) => `<a href="${h}" data-nav="${h}">${t}</a>`).join('')}</nav>
@@ -288,7 +288,11 @@ function zeigen(still = false) {
   const el = haupt(); if (!el) return;
   const teile = (location.hash.replace(/^#\/?/, '') || '').split('/').map(decodeURIComponent);
   const [seite, id, unter] = teile;
-  $$('[data-nav]').forEach(a => a.classList.toggle('aktiv', a.dataset.nav === '#/' + (seite || '') || (seite === '' && a.dataset.nav === '#/')));
+  const weiter = { auftraege: '#/vorgaenge/auftraege', einsaetze: '#/vorgaenge/instandsetzung', maengel: '#/listen' };      // alte Lesezeichen (bis 1.5.2)
+  if (weiter[seite]) { if (seite === 'maengel') berichtWaehlen('maengel'); location.replace(weiter[seite]); return; }
+  if (seite === 'vorgaenge' && !VG_ARTEN.hasOwnProperty(id || '')) { location.replace('#/vorgaenge/' + AU.tab); return; }
+  const navZiel = '#/' + ({ einsatz: 'vorgaenge' }[seite] || seite || '');
+  $$('[data-nav]').forEach(a => a.classList.toggle('aktiv', a.dataset.nav === navZiel));
   const pos = still ? scrollY : 0;
   if (!still) { const ae = document.activeElement; if (ae && /INPUT|TEXTAREA/.test(ae.tagName)) ae.blur(); }      // beim Wechsel der Seite bzw. des Reiters bleibt kein Textfeld aktiv (keine Tastatur am Handy)
   try {
@@ -297,9 +301,7 @@ function zeigen(still = false) {
     else if (seite === 'pruefung') pruefungAnsicht(el, id, unter);
     else if (seite === 'ibn') ibnAnsicht(el, id, unter);
     else if (seite === 'einsatz') einsatzAnsicht(el, id);
-    else if (seite === 'einsaetze') einsaetzeListe(el);
-    else if (seite === 'maengel') maengelListe(el);
-    else if (seite === 'auftraege') auftraegeListe(el);
+    else if (seite === 'vorgaenge') vorgaengeAnsicht(el, id);
     else if (seite === 'listen') listenAnsicht(el);
     else if (seite === 'kundenimport') kundenImportAnsicht(el);
     else if (seite === 'wiki') wikiAnsicht(el, id);
@@ -476,34 +478,28 @@ A.teAb = el => { TE.ab = el.value || '0000'; termineListe(haupt()); };
 A.teTech = el => { TE.tech = el.value; termineListe(haupt()); };
 A.teErl = el => { TE.erledigt = el.checked; termineListe(haupt()); };
 
-// ---------------------------------------------------------------- Mängel (alle Anlagen)
-const MG = { suche: '', status: 'offen' };
-function maengelListe(el) {
-  const s = klein(MG.suche);
-  const l = liste('mangel', m => (MG.status === 'alle' || (MG.status === 'offen' ? F.istOffen(m) : m.status === MG.status))).map(m => ({ m, a: hol(m.anlage) }))
-    .filter(({ m, a }) => !s || klein([m.text, F.anlageTitel(a), m.von, F.mangelOrt(m)].join(' ')).includes(s)).sort((x, y) => sortDe(F.anlageTitel(x.a), F.anlageTitel(y.a)) || sortDe(x.m.datum, y.m.datum));
-  el.innerHTML = `<div class="titelzeile"><h1>Mängel</h1></div><div class="werkzeug"><input type="search" placeholder="Suchen …" value="${esc(MG.suche)}" data-i="mgSuche" id="mg-suche">
-    <select data-c="mgStatus">${[['offen', 'Offene'], ['behoben', 'Abgestellte'], ['geloescht', 'Gelöschte'], ['alle', 'Alle']].map(([v, t]) => `<option value="${v}" ${MG.status === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
-    <table class="liste"><thead><tr><th>Anlage</th><th>Ort</th><th>Mangel</th><th>Art</th><th>Festgestellt</th><th>Status</th></tr></thead><tbody>
-    ${l.map(({ m, a }) => `<tr><td><a href="#/anlage/${m.anlage}/maengel">${esc(F.anlageTitel(a))}</a></td><td>${esc(F.mangelOrt(m))}</td><td>${esc(m.text)}</td><td>${esc(m.art || '')}${m.quelle && m.quelle !== 'Eigene Prüfung' ? `<br><small class="marke blau">${esc(m.quelle)}</small>` : ''}</td><td>${de(m.datum)}<br><small class="mut">${esc(m.von || '')}</small></td>
-      <td>${F.mangelStatusHtml(m)}</td></tr>`).join('')}</tbody></table>${l.length ? '' : '<p class="leer">Keine Mängel.</p>'}`;
-}
-A.mgSuche = el => { MG.suche = el.value; clearTimeout(A._m); A._m = setTimeout(() => { maengelListe(haupt()); const i = $('#mg-suche'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }, 200); };
-A.mgStatus = el => { MG.status = el.value; maengelListe(haupt()); };
-
-// ---------------------------------------------------------------- Aufträge (alle Anlagen)
+// ---------------------------------------------------------------- Vorgänge: Aufträge und Einsätze aller Anlagen (seit 1.5.3 ein Reiter)
 const AU = { suche: '', filter: 'offen', tab: 'auftraege' };
-const AUTAB = [['auftraege', 'Aufträge'], ['inst', 'Instandsetzungen'], ['ibn', 'Inbetriebnahme · Abnahme · Übergabe']];
-function auftraegeListe(el) {
+const VGTAB = [['auftraege', 'Aufträge'], ['instandsetzung', 'Instandsetzung'], ['errichtung', 'Errichtung'], ['ibn', 'Inbetriebnahme'], ['abnahme', 'Abnahme / SV'], ['uebergabe', 'Übergabe / Unterweisung']];
+const VG_ARTEN = { auftraege: null, instandsetzung: ['instandsetzung', 'stoerung'], errichtung: ['errichtung'], ibn: [], abnahme: ['abnahme', 'sv'], uebergabe: ['uebergabe', 'unterweisung'] };
+const IBN_STAND = p => p.status === 'abgeschlossen' ? '<span class="marke gruen">abgeschlossen</span>' : p.status === 'abgebrochen' ? '<span class="marke grau">abgebrochen</span>' : '<span class="marke gelb">läuft</span>';
+function vorgaengeAnsicht(el, unter) {
+  if (AU.tab !== unter) AU.suche = '';
+  AU.tab = unter;
   const s = klein(AU.suche), ed = F.darf(1);
-  const reiter = `<div class="reiterleiste" id="autab" role="tablist">${AUTAB.map(([k, t]) => `<button class="${AU.tab === k ? 'aktiv' : ''}" role="tab" aria-selected="${AU.tab === k}" data-a="auTab" data-t="${k}">${t}</button>`).join('')}</div>`;
-  const kopf = `<div class="titelzeile"><h1>Aufträge</h1>${ed ? '<div class="knopfreihe"><button class="b" data-a="laufzettelEinlesen">Laufzettel (Word) einlesen</button><button class="b primaer" data-a="auftragNeuGlobal">＋ Auftrag</button></div>' : ''}</div>${reiter}`;
-  if (AU.tab !== 'auftraege') {      // Einsätze aller Anlagen; sie bleiben an der Anlage, hier nur die Liste
-    const arten = AU.tab === 'inst' ? ['instandsetzung', 'stoerung'] : ['errichtung', 'abnahme', 'sv', 'uebergabe', 'unterweisung'];
-    const ibn = AU.tab === 'ibn' ? liste('pruefung', p => p.art === 'Inbetriebnahme').map(p => ({ p, a: hol(p.anlage) })).filter(({ p, a }) => !s || s.split(/\s+/).every(w => klein(['Inbetriebnahme', F.anlageTitel(a), (p.techniker || []).join(' ')].join(' ')).includes(w))).sort((x, y) => sortDe(y.p.datum, x.p.datum)) : [];
+  const reiter = `<nav class="reiterleiste" id="vgtab" aria-label="Vorgänge">${VGTAB.map(([k, t]) => `<a href="#/vorgaenge/${k}" data-t="${k}" class="${AU.tab === k ? 'aktiv' : ''}"${AU.tab === k ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>`;
+  const kopf = `<div class="titelzeile"><h1>Vorgänge</h1>${ed && AU.tab === 'auftraege' ? '<div class="knopfreihe"><button class="b" data-a="laufzettelEinlesen">Laufzettel (Word) einlesen</button><button class="b primaer" data-a="auftragNeuGlobal">＋ Auftrag</button></div>' : ''}</div>${reiter}`;
+  if (AU.tab === 'ibn') {
+    const ibn = liste('pruefung', p => p.art === 'Inbetriebnahme').map(p => ({ p, a: hol(p.anlage) })).filter(({ p, a }) => !s || s.split(/\s+/).every(w => klein(['Inbetriebnahme', F.anlageTitel(a), (p.techniker || []).join(' ')].join(' ')).includes(w))).sort((x, y) => sortDe(y.p.datum, x.p.datum));
+    el.innerHTML = `${kopf}<div class="werkzeug"><input type="search" id="au-suche" placeholder="Suchen: Anlage, Techniker …" value="${esc(AU.suche)}" data-i="auSuche" aria-label="Suchen"></div>
+      <p class="mut">Eine Inbetriebnahme startest du an der Anlage (Knopf „Inbetriebnahme“).</p>
+      <h2>Inbetriebnahme-Prüfungen</h2>${ibn.length ? `<table class="liste k-pruef"><thead><tr><th>Anlage</th><th>Datum</th><th>Techniker</th><th>Stand</th></tr></thead><tbody>${ibn.map(({ p, a }) => `<tr><td><a href="#/ibn/${p.id}">${esc(F.anlageTitel(a))}</a></td><td>${de(p.datum || p.tage?.[0])}</td><td>${esc((p.techniker || []).join(', '))}</td><td>${IBN_STAND(p)}</td></tr>`).join('')}</tbody></table>` : '<p class="leer">Keine Inbetriebnahme-Prüfungen.</p>'}`;
+    return;
+  }
+  if (AU.tab !== 'auftraege') {      // Einsätze aller Anlagen dieser Art; sie bleiben an der Anlage, hier nur die Liste
+    const arten = VG_ARTEN[AU.tab];
     el.innerHTML = `${kopf}<div class="werkzeug"><input type="search" id="au-suche" placeholder="Suchen: Art, Titel, Anlage, Techniker, Auftrag …" value="${esc(AU.suche)}" data-i="auSuche" aria-label="Suchen"></div>
-      <p class="mut">Angelegt werden diese Vorgänge an der Anlage (Knopf „Einsatz“ bzw. „Inbetriebnahme“) oder in einem Auftrag unter „Vorgänge“.</p>${einsaetzeTabelle(e => arten.includes(e.art), AU.suche)}
-      ${ibn.length ? `<h2>Inbetriebnahme-Prüfungen</h2><table class="liste"><thead><tr><th>Datum</th><th>Anlage</th><th>Techniker</th><th>Stand</th></tr></thead><tbody>${ibn.map(({ p, a }) => `<tr><td>${de(p.datum || p.tage?.[0])}</td><td><a href="#/ibn/${p.id}">${esc(F.anlageTitel(a))}</a></td><td>${esc((p.techniker || []).join(', '))}</td><td>${p.status === 'abgeschlossen' ? '<span class="marke gruen">abgeschlossen</span>' : p.status === 'abgebrochen' ? '<span class="marke grau">abgebrochen</span>' : '<span class="marke gelb">läuft</span>'}</td></tr>`).join('')}</tbody></table>` : ''}`;
+      <p class="mut">Angelegt werden diese Vorgänge an der Anlage (Knopf „Einsatz“) oder in einem Auftrag unter „Vorgänge“.</p>${einsaetzeTabelle(e => arten.includes(e.art), AU.suche)}`;
     return;
   }
   const l = liste('auftrag', x => AU.filter === 'intern' ? !!x.intern : !x.intern && (AU.filter === 'alle' || (AU.filter === 'offen' ? !F.auftragFertig(x) : AU.filter === 'archiv' ? !!x.archiv : F.auftragFertig(x) && !x.archiv))).map(x => ({ x, a: hol(x.anlage) }))
@@ -519,9 +515,8 @@ function auftraegeListe(el) {
       <td>${esc(x.status || '')}${x.archiv ? ' <small class="mut">(Archiv)</small>' : ''}${(x.verlauf || []).length ? `<br><small class="mut">seit ${de(x.verlauf.at(-1).zeit.slice(0, 10))}</small>` : ''}</td>
       <td class="aktionen">${ed ? `<button class="b klein" data-a="auftragBearb" data-id="${x.id}">${x.intern ? 'Öffnen' : 'Bearbeiten'}</button> ${x.intern ? `<button class="b klein" data-a="auUmwandeln" data-id="${x.id}">In Auftrag umwandeln</button>` : `<button class="b klein" data-a="auftragArchiv" data-id="${x.id}">${x.archiv ? 'Zurückholen' : 'Archivieren'}</button>`}` : ''} ${x.intern ? '' : `<button class="b klein" data-a="laufzettelWord" data-id="${x.id}">Laufzettel</button>`}</td></tr>`).join('')}</tbody></table>${l.length ? '' : `<p class="leer">${AU.filter === 'intern' ? 'Keine internen Aufträge.' : 'Keine Aufträge.'}</p>`}`;
 }
-A.auTab = el => { AU.tab = el.dataset.t; AU.suche = ''; auftraegeListe(haupt()); };
-A.auSuche = el => { AU.suche = el.value; clearTimeout(A._au); A._au = setTimeout(() => { auftraegeListe(haupt()); const i = $('#au-suche'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }, 200); };
-A.auFilter = el => { AU.filter = el.value; auftraegeListe(haupt()); };
+A.auSuche = el => { AU.suche = el.value; clearTimeout(A._au); A._au = setTimeout(() => { vorgaengeAnsicht(haupt(), AU.tab); const i = $('#au-suche'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }, 200); };
+A.auFilter = el => { AU.filter = el.value; vorgaengeAnsicht(haupt(), AU.tab); };
 A.auftragNeuGlobal = () => !F.darfTaetig('auftraege') ? toast('Aufträge anlegen ist für dich nicht freigegeben.', 'fehler') : import('./anlage.js').then(m => m.auftragDialog(null, null));
 A.laufzettelEinlesen = async () => {
   const { dateiWahl, toast: t } = await import('./kern.js'); const f = await dateiWahl('.docx'); if (!f) return;

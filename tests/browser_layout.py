@@ -81,7 +81,36 @@ def a_kopplung(ctx, ids):
     pg.keyboard.press("Escape"); pg.close()
 
 
-ABSCHNITTE = {"start": a_start, "kopplung": a_kopplung}
+MENUE = ["Kalender", "Termine", "Übersicht", "Vorgänge", "Wiki", "Listen", "Statistik", "Einstellungen"]
+VGTAB = ["Aufträge", "Instandsetzung", "Errichtung", "Inbetriebnahme", "Abnahme / SV", "Übergabe / Unterweisung"]
+
+
+def a_navigation(ctx, ids):
+    pg = seite(ctx); gehe(pg, "#/")
+    t = [x.strip() for x in pg.locator(".kopf nav a").all_inner_texts()]
+    pruef(t == MENUE, "Hauptmenü in neuer Reihenfolge, ohne Mängel", t)
+    gehe(pg, "#/vorgaenge")
+    pruef(pg.evaluate("location.hash").startswith("#/vorgaenge/auftraege"), "Vorgänge öffnet den Unterreiter Aufträge", pg.evaluate("location.hash"))
+    pruef([x.strip() for x in pg.locator("#vgtab a").all_inner_texts()] == VGTAB, "sechs Unterreiter", pg.locator("#vgtab a").all_inner_texts())
+    pruef(pg.locator('#vgtab a[aria-current="page"]').inner_text().strip() == "Aufträge", "Aufträge als aktiv markiert")
+    pruef(pg.locator(".kopf nav a.aktiv").inner_text().strip() == "Vorgänge", "Menüpunkt Vorgänge aktiv")
+    pruef(pg.locator("table.liste", has_text="2026-7777").count() == 1, "Aufträge-Liste zeigt den Testauftrag")
+    gehe(pg, "#/vorgaenge/instandsetzung")
+    pruef(pg.locator("table.liste tr", has_text="Instandsetzung Test").count() == 1, "Instandsetzung listet den Test-Einsatz")
+    gehe(pg, "#/vorgaenge/errichtung")
+    pruef(pg.locator("table.liste tr", has_text="Instandsetzung Test").count() == 0, "Errichtung listet ihn nicht")
+    gehe(pg, "#/vorgaenge/ibn")
+    pruef(pg.locator("h2", has_text="Inbetriebnahme-Prüfungen").count() + pg.locator("p.leer").count() >= 1, "Inbetriebnahme zeigt Prüfungen oder Leerhinweis")
+    for alt, neu in (("#/auftraege", "#/vorgaenge/auftraege"), ("#/einsaetze", "#/vorgaenge/instandsetzung"), ("#/maengel", "#/listen")):
+        gehe(pg, "#/"); n = pg.evaluate("history.length"); pg.evaluate("h => { location.hash = h; }", alt); pg.wait_for_timeout(500)
+        pruef(pg.evaluate("location.hash") == neu and pg.evaluate("history.length") == n + 1, "Weiterleitung %s → %s ohne zusätzlichen Verlaufseintrag" % (alt, neu), [pg.evaluate("location.hash"), pg.evaluate("history.length"), n])
+    pruef(pg.locator("select option:checked", has_text="Offene Mängel").count() >= 1 or pg.locator("[aria-pressed=true], .aktiv", has_text="Offene Mängel").count() >= 1, "Listen zeigt Offene Mängel")
+    gehe(pg, "#/einsatz/" + ids["eid"])
+    pruef(pg.locator(".kopf nav a.aktiv").inner_text().strip() == "Vorgänge", "Einsatz markiert Vorgänge")
+    pg.close()
+
+
+ABSCHNITTE = {"start": a_start, "kopplung": a_kopplung, "navigation": a_navigation}
 
 if __name__ == "__main__":
     with sync_playwright() as p:

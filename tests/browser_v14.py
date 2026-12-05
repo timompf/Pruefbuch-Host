@@ -92,13 +92,14 @@ with sync_playwright() as p:
     expect(pg.locator("h2", has_text="Unterwiesene Personen")).to_be_visible()
     assert pg.locator("text=Einweisung / Unterweisung").count() == 0
     # Auftragsseite: Reiter
-    pg.goto(URL + "/#/auftraege"); expect(pg.locator("#autab button")).to_have_count(3)
+    pg.goto(URL + "/#/auftraege"); expect(pg.locator("#vgtab a")).to_have_count(6)              # seit 1.5.3: Vorgänge mit sechs Unterreitern
     expect(pg.locator("p.leer", has_text="Keine Aufträge")).to_be_visible()                      # interne stehen nicht bei den Aufträgen
     pg.locator('[data-c="auFilter"]').select_option("intern"); expect(pg.locator("tr", has_text=au["nummer"])).to_be_visible()
-    pg.locator('#autab [data-t="ibn"]').click(); expect(pg.locator("tr", has_text="Neubau Halle 2")).to_be_visible(); expect(pg.locator("table.liste").first.locator("tbody tr")).to_have_count(2)
-    pg.locator('#autab [data-t="inst"]').click(); expect(pg.locator("p.leer", has_text="Keine Einsätze")).to_be_visible()
+    pg.locator('#vgtab [data-t="errichtung"]').click(); expect(pg.locator("tr", has_text="Neubau Halle 2")).to_be_visible(); expect(pg.locator("table.liste").first.locator("tbody tr")).to_have_count(1)
+    pg.locator('#vgtab [data-t="uebergabe"]').click(); expect(pg.locator("table.liste").first.locator("tbody tr")).to_have_count(1)    # Unterweisung aus dem Folgeschritt
+    pg.locator('#vgtab [data-t="instandsetzung"]').click(); expect(pg.locator("p.leer", has_text="Keine Einsätze")).to_be_visible()
     # ------------------------------------------------ Auftrag mit EP-Positionen und Vorgängen
-    pg.locator('#autab [data-t="auftraege"]').click(); pg.locator('[data-c="auFilter"]').select_option("offen")
+    pg.locator('#vgtab [data-t="auftraege"]').click(); pg.locator('[data-c="auFilter"]').select_option("offen")
     pg.click("text=＋ Auftrag"); d = pg.locator("dialog[open]")
     d.locator("#au-anlage").fill("Zeta GmbH › Lager › BMA Lager (A-1)"); d.locator("#f-nummer").fill("2026-0815"); d.locator("#f-titel").fill("Erweiterung Lager")
     for i, (anz, art, ep) in enumerate((("4", "Rauchmelder", ""), ("1", "Sirene", "ep"), ("2", "Handfeuermelder", "ok"))):
@@ -237,7 +238,7 @@ with sync_playwright() as p:
 
     # ------------------------------------------------ Handy 390 px: nichts ragt über den Bildschirm, Knopfleisten im Raster
     pg.set_viewport_size({"width": 390, "height": 800})
-    for h in ("#/", "#/auftraege", "#/einsaetze", "#/anlage/a1", "#/anlage/a1/dokumente", "#/anlage/a1/einsaetze", "#/einsatz/" + e4, "#/einstellungen/geraet", "#/einstellungen/mail", f"#/pruefung/{pid}", "#/maengel", "#/kalender", "#/listen"):
+    for h in ("#/", "#/vorgaenge/auftraege", "#/vorgaenge/errichtung", "#/anlage/a1", "#/anlage/a1/dokumente", "#/anlage/a1/einsaetze", "#/einsatz/" + e4, "#/einstellungen/geraet", "#/einstellungen/mail", f"#/pruefung/{pid}", "#/kalender", "#/listen"):
         pg.goto(URL + "/" + h); pg.wait_for_timeout(350); breite_ok(pg, h)
     pg.goto(URL + "/#/anlage/a1"); pg.wait_for_timeout(300)
     kn = js(pg, "() => [...document.querySelectorAll('.titelzeile .knopfreihe')][0] ? [...document.querySelectorAll('.titelzeile .knopfreihe')][0].querySelectorAll('.b').length && [...[...document.querySelectorAll('.titelzeile .knopfreihe')][0].querySelectorAll('.b')].map(b => Math.round(b.getBoundingClientRect().height)) : []")
