@@ -33,11 +33,10 @@ jobs:
         run: echo "ver=$(grep -oP '^VERSION = "\K[^"]+' ../server.py)" >> "$GITHUB_OUTPUT"
       - name: Rauchtest mit Python 3.11 (wie in der App) und Servertests
         run: |
+          python -m pip install --quiet cryptography   # wie in der App: AES-256-GCM (Pflicht für Geräte seit 1.5.2)
           python -m py_compile ../server.py ../geraet.py ../lib/*.py app/src/main/python/*.py
           PYTHONPATH=..:../lib:app/src/main/python python ci/smoke.py
-          (cd .. && python tests/server_test.py && python tests/server_test_v14.py && python tests/kopplung_test.py)
-          python -m pip install --quiet cryptography   # wie in der App: AES-256-GCM; der Lauf davor prüft das Verfahren aus der Standardbibliothek
-          (cd .. && python tests/kopplung_test.py)
+          (cd .. && python tests/server_test.py && python tests/server_test_v14.py && python tests/kopplung_test.py && python tests/sicherheit_test.py)
       - name: APK bauen
         run: gradle --no-daemon --stacktrace assembleRelease 2>&1 | tee ../build.log; test ${PIPESTATUS[0]} -eq 0
       - name: Programm als ZIP packen (Server, Oberfläche, Tests, Android-Projekt)

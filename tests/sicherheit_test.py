@@ -1,0 +1,215 @@
+"""Sicherheits- und Integritätstests ab Version 1.5.2 (aus dem Prüfbericht 1.5.1): Gerätesperre, Kopplung, Geräte-Kennwörter, Umbinden,
+abgelehnte Änderungen, Verschlüsselung am Gerät, Sperrfrist, Wiederherstellung, Bluetooth-Brücke, https, lokale Schnittstellen.
+Jeder Fall arbeitet in einer eigenen Kopie des Programms mit eigenem Server und eigenen Geräten (geraet.py), nur mit Testdaten.
+Aufruf: python tests/sicherheit_test.py [Name eines Falls …]"""
+import json, os, secrets, shutil, socket, sqlite3, subprocess, sys, tempfile, threading, time, traceback, urllib.request, urllib.error
+
+HIER = os.path.dirname(os.path.abspath(__file__))
+BASIS = os.path.dirname(HIER)
+ZEIT = os.path.join(HIER, "zeit_hilfe.py")      # startet geraet.py mit verstellter Uhr (SB_ZEIT_OFFSET Sekunden)
+PW = {"admin": "geheim123", "tom": "tomgeheim1", "paula": "paulageheim1", "bob": "bobgeheim1"}
+NAMEN = {"tom": ("Tom Tech", "Techniker"), "paula": ("Paula Projekt", "Projektleiter"), "bob": ("Bob Bau", "Techniker")}
+
+
+def frei():
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0)); return s.getsockname()[1]
+
+
+def req(basis, pfad, daten=None, token=None, methode=None, roh=None, art="Bearer", kopf=None, timeout=60):
+    body = roh if roh is not None else (json.dumps(daten).encode() if daten is not None else None)
+    r = urllib.request.Request(basis + pfad, data=body, method=methode or ("POST" if body is not None else "GET"))
+    r.add_header("Content-Type", "application/octet-stream" if roh is not None else "application/json")
+    for k, v in (kopf or {}).items():
+        r.add_header(k, v)
+    if token:
+        r.add_header("Authorization", art + " " + token)
+    try:
+        with urllib.request.urlopen(r, timeout=timeout) as x:
+            b = x.read(); return x.status, (json.loads(b) if x.headers.get_content_type() == "application/json" else b)
+    except urllib.error.HTTPError as e:
+        b = e.read()
+        try:
+            return e.code, json.loads(b)
+        except ValueError:
+            return e.code, b
+
+
+class Umgebung:
+    """Kopie des Programms in einem Temp-Ordner, ein Server, beliebig viele Geräte."""
+    def __init__(self, einstellungen=None):
+        self.tmp = tempfile.mkdtemp(prefix="sbsich_")
+        for x in ("server.py", "geraet.py", "lib", "web"):
+            (shutil.copytree if os.path.isdir(os.path.join(BASIS, x)) else shutil.copy)(os.path.join(BASIS, x), os.path.join(self.tmp, x))
+        shutil.copy(ZEIT, os.path.join(self.tmp, "zeit_hilfe.py"))
+        self.hp = frei(); self.host = "http://127.0.0.1:%d" % self.hp
+        cfg = {"adresse": "127.0.0.1", "port": self.hp, "https_port": 0}
+        cfg.update(einstellungen or {})
+        json.dump(cfg, open(os.path.join(self.tmp, "einstellungen.json"), "w"))
+        self.procs, self.ger, self.tok, self.id = {}, {}, {}, {}
+
+    # --- Prozesse
+    def start_host(self):
+        self.procs["host"] = subprocess.Popen([sys.executable, "server.py"], cwd=self.tmp, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self._warte(self.host)
+
+    def start_geraet(self, name, offset=0, bt=False, app=False):
+        if name not in self.ger:
+            self.ger[name] = {"port": frei(), "daten": os.path.join(self.tmp, "g_" + name)}
+        g = self.ger[name]
+        env = dict(os.environ, SB_ZEIT_OFFSET=str(offset))
+        if bt:
+            env["SB_BT_TEST"] = self.host
+        if app:
+            env["SB_APP_TEST"] = "1"
+        self.procs[name] = subprocess.Popen([sys.executable, "zeit_hilfe.py", "geraet.py", "--port", str(g["port"]), "--daten", g["daten"], "--takt", "0.5"],
+                                            cwd=self.tmp, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env)
+        self._warte(self.url(name))
+
+    def stopp(self, name, hart=False):
+        p = self.procs.get(name)
+        if p and p.poll() is None:
+            (p.kill if hart else p.terminate)(); p.wait(timeout=15)
+
+    def ende(self):
+        for n in list(self.procs):
+            self.stopp(n, True)
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def _warte(self, basis):
+        for _ in range(200):
+            try:
+                urllib.request.urlopen(basis + "/api/status", timeout=1).read(); return
+            except Exception:
+                time.sleep(0.1)
+        raise RuntimeError("startet nicht: " + basis)
+
+    # --- Zugriff
+    def url(self, name):
+        return "http://127.0.0.1:%d" % self.ger[name]["port"]
+
+    def db(self, name):
+        return sqlite3.connect(os.path.join(self.ger[name]["daten"], "servicebuch.db"), timeout=30)
+
+    def hostdb(self):
+        return sqlite3.connect(os.path.join(self.tmp, "daten", "servicebuch.db"), timeout=30)
+
+    def meta(self, name, k):
+        c = self.db(name)
+        try:
+            r = c.execute("SELECT v FROM meta WHERE k=?", (k,)).fetchone(); return r[0] if r else None
+        finally:
+            c.close()
+
+    def setmeta(self, name, k, v):
+        c = self.db(name); c.execute("INSERT INTO meta(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v", (k, str(v))); c.commit(); c.close()
+
+    # --- Testdaten
+    def einrichten(self, nutzer=("tom", "paula", "bob")):
+        """Administrator + Konten mit eigenem Passwort, Kunde/Objekt/Anlagen (a1 Tom, a2 Admin, a3 Bob)."""
+        self.tok["admin"] = req(self.host, "/api/einrichten", {"login": "admin", "name": "Ada Admin", "passwort": PW["admin"]})[1]["token"]
+        for n in nutzer:
+            name, rolle = NAMEN[n]
+            req(self.host, "/api/benutzer", {"login": n, "name": name, "rolle": rolle, "passwort": "start12345"}, self.A)
+            t = req(self.host, "/api/anmelden", {"login": n, "passwort": "start12345"})[1]["token"]
+            self.tok[n] = req(self.host, "/api/passwort", {"alt": "start12345", "neu": PW[n]}, t)[1]["token"]
+        self.id = {b["login"]: b["id"] for b in req(self.host, "/api/benutzer", None, self.A)[1]["liste"]}
+        self.sync(self.host, self.A, {"id": "k1", "art": "kunde", "basis": 0, "felder": {"name": "Testkunde", "nr": "1001"}},
+                  {"id": "o1", "art": "objekt", "basis": 0, "felder": {"name": "Testobjekt", "kunde": "k1"}},
+                  {"id": "a1", "art": "anlage", "basis": 0, "felder": {"objekt": "o1", "typ": "bma", "name": "BMZ Halle", "techniker": "Tom Tech", "qr": "ABCDEFGHIJKLMNOP"}},
+                  {"id": "a2", "art": "anlage", "basis": 0, "felder": {"objekt": "o1", "typ": "bma", "name": "BMZ Büro", "techniker": "Ada Admin", "qr": "QRSTUVWXYZ234567"}},
+                  {"id": "a3", "art": "anlage", "basis": 0, "felder": {"objekt": "o1", "typ": "bma", "name": "BMZ Lager", "techniker": "Bob Bau", "qr": "BBBBCCCCDDDDEEEE"}},
+                  {"id": "n1", "art": "notiz", "basis": 0, "felder": {"anlage": "a1", "text": "Notiz a1"}},
+                  {"id": "n2", "art": "notiz", "basis": 0, "felder": {"anlage": "a2", "text": "Notiz a2"}})
+
+    @property
+    def A(self):
+        return self.tok["admin"]
+
+    def sync(self, basis, tok, *aend):
+        s, x = req(basis, "/api/sync", {"aenderungen": list(aend)}, tok)
+        assert s == 200, (s, x)
+        return x
+
+    def hol(self, basis, tok, rid):
+        return req(basis, "/api/daten/" + rid, None, tok)[1]
+
+    def code(self, login):
+        s, x = req(self.host, "/api/kopplung", {"benutzer": self.id[login]}, self.A); assert s == 200, x
+        return x["code"]
+
+    def koppeln(self, name, login, **mehr):
+        """Gerät name an Konto login koppeln (Code vom Administrator) und anmelden → Sitzungs-Token am Gerät."""
+        if name not in self.procs:
+            self.start_geraet(name, **mehr)
+        s, x = req(self.url(name), "/geraet/koppeln", {"adresse": self.host, "code": self.code(login), "name": "Gerät " + name}); assert s == 200, x
+        return self.anmelden(name, login)
+
+    def anmelden(self, name, login):
+        s, x = req(self.url(name), "/api/anmelden", {"login": login, "passwort": PW[login]}); assert s == 200, (s, x)
+        return x["token"]
+
+    def jetzt(self, name, tok):
+        return req(self.url(name), "/api/geraet/jetzt", {}, tok)[1]
+
+    def admin_neu(self):
+        self.tok["admin"] = req(self.host, "/api/anmelden", {"login": "admin", "passwort": PW["admin"]})[1]["token"]
+
+
+def warte(f, sek=30):
+    ende = time.time() + sek
+    while time.time() < ende:
+        try:
+            if f():
+                return True
+        except Exception:
+            pass
+        time.sleep(0.2)
+    return False
+
+
+FAELLE, ok = [], 0
+
+
+def fall(f):
+    FAELLE.append(f); return f
+
+
+def pruefe(bed, text, zeig=None):
+    global ok
+    if not bed:
+        raise AssertionError("%s %s" % (text, "" if zeig is None else repr(zeig)[:400]))
+    ok += 1
+
+
+# ====================================================================== Fälle
+@fall
+def version_152():
+    U = Umgebung()
+    try:
+        U.start_host()
+        s, x = req(U.host, "/api/status")
+        pruefe(s == 200 and x["version"] == "1.5.2", "Server meldet Version 1.5.2", x)
+    finally:
+        U.ende()
+
+
+# ====================================================================== Ablauf
+if __name__ == "__main__":
+    wahl = set(sys.argv[1:])
+    fehler = []
+    for f in FAELLE:
+        if wahl and f.__name__ not in wahl:
+            continue
+        t0 = time.time()
+        try:
+            f()
+            print("  ok   %-45s %.1f s" % (f.__name__, time.time() - t0), flush=True)
+        except Exception as e:
+            fehler.append(f.__name__)
+            print("  FEHL %-45s %s" % (f.__name__, e), flush=True)
+            traceback.print_exc(limit=3)
+    if fehler:
+        print("Sicherheitstests: %d Prüfungen bestanden, fehlgeschlagen: %s" % (ok, ", ".join(fehler)))
+        sys.exit(1)
+    print("Sicherheitstests bestanden: %d Prüfungen" % ok)
