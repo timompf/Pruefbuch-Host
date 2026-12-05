@@ -116,7 +116,7 @@ async function anmeldung(meldung = '', ohneServer = false) {
     ${g ? `<p class="mut klein" id="geraetserver">${g.gekoppelt ? `Dieses Gerät ist an das Konto von <b>${esc(g.gebunden || '?')}</b> gebunden und mit ${esc(g.server)} gekoppelt${g.zuletzt ? ` (letzter Abgleich ${esc(de(g.zuletzt))})` : ''}.${g.fehler ? ` <span class="fehler">${esc(g.fehler)}</span>` : ''}` : 'Dieses Gerät arbeitet ohne Server.'} <button type="button" class="b mini" data-a="geraetKoppeln">${g.gekoppelt ? 'Neu koppeln' : 'Mit Server koppeln'}</button></p>` : ''}</main>`;
   if (g?.login && !$('#f-login').value) $('#f-login').value = g.login;
   $('#f-passwort').type = 'password'; $('#f-passwort').autocomplete = 'current-password'; $('#f-login').autocomplete = 'username';
-  $('#f-login').focus();
+  if (matchMedia('(pointer: fine)').matches) $('#f-login').focus();      // am Handy nicht sofort die Tastatur öffnen
   $('#anm').addEventListener('submit', async e => {
     e.preventDefault(); const x = lesen(e.target), f = $('.fehler');
     try {
@@ -280,6 +280,7 @@ function zeigen(still = false) {
   const [seite, id, unter] = teile;
   $$('[data-nav]').forEach(a => a.classList.toggle('aktiv', a.dataset.nav === '#/' + (seite || '') || (seite === '' && a.dataset.nav === '#/')));
   const pos = still ? scrollY : 0;
+  if (!still) { const ae = document.activeElement; if (ae && /INPUT|TEXTAREA/.test(ae.tagName)) ae.blur(); }      // beim Wechsel der Seite bzw. des Reiters bleibt kein Textfeld aktiv (keine Tastatur am Handy)
   try {
     if (!seite) uebersicht(el);
     else if (seite === 'anlage') { anlageAnsicht(el, id, unter || 'uebersicht', teile[3]); btHinweis(el, id); }

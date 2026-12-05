@@ -137,6 +137,12 @@ Neu in Version 1.5.1 (Kopplung überarbeitet: Netzwerk und Bluetooth, verschlüs
 - Kopplungscode anfordern: Benutzer fordern einen Code an – im Browser (Einstellungen › Dieses Gerät) oder direkt in der App mit Anmeldename
   und Passwort. Administrator oder Projektleiter geben frei; danach gibt es genau einmal einen Einmal-Code (in der App koppelt sich das
   Gerät damit von selbst). Der Administrator kann weiterhin direkt einen Code erzeugen.
+- Auswahllisten und Vorgaben in der Form des Service Assistant (Einstellungen): „Anlagen: Hersteller und Typen“ und „Akkus: Hersteller und
+  Typen“ als zwei Listen nebeneinander mit Neu / Umbenennen / Entfernen und „Liste speichern“ (Hersteller mit Anzahl der Anlagen; Akkutypen
+  mit Kapazität – der Typ trägt sie beim Netzteil ein); die übrigen Listen in derselben Form mit Reihenfolge ▲▼. Vorgaben: Lebensdauer der
+  Melder als Zeilen (Meldertyp, Hersteller, Jahre, „＋ Zeile“), Checkliste mit „Vorgabe wiederherstellen“, unten „Vorgaben speichern“.
+- Bedienung am Handy: Beim Wechsel des Reiters bleibt die Reiterleiste an ihrer Stelle (springt nicht mehr an den Anfang), der gewählte
+  Reiter bleibt sichtbar. Popups und Reiter springen beim Öffnen nicht mehr ins erste Textfeld (die Tastatur geht erst beim Antippen auf).
 
 
 Neu in Version 1.5 (Kopplung wie im Service Assistant – Geräte arbeiten vollständig ohne Verbindung)

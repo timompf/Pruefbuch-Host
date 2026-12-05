@@ -21,7 +21,7 @@ import os
 try:
     from cryptography.hazmat.primitives.ciphers.aead import AESGCM
     AES = True
-except Exception:          # nicht installiert oder auf dieser Plattform nicht ladbar
+except BaseException:      # nicht installiert oder auf dieser Plattform nicht ladbar (ein beschädigtes Paket bricht mit eigenen Fehlerklassen ab)
     AESGCM, AES = None, False
 
 if os.environ.get("SB_OHNE_AES"):          # für Tests des Verfahrens aus der Standardbibliothek

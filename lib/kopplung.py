@@ -58,21 +58,46 @@ def schema_nach(d):
         d.execute("ALTER TABLE hubgeraete ADD COLUMN frist INTEGER")       # eigene Sperrfrist dieses Geräts in Tagen (leer = Vorgabe)
 
 
-def sichten(d):
-    """Gerät: Für jede Tabelle mit geheimen Spalten eine gleichnamige Sicht (nur für diese Verbindung), die beim Lesen entschlüsselt und beim
-    Schreiben verschlüsselt. Der übrige Code arbeitet dadurch unverändert; ohne geöffneten Schlüssel schlagen Zugriffe auf die Inhalte fehl."""
+def roh(t):
+    """Name der Tabelle selbst (auf einem Gerät liegen die Tabellen mit geheimen Spalten unter g_<Name>, darüber die gleichnamige Sicht)."""
+    return "g_" + t if t in GEHEIM else t
+
+
+def funktionen(d):
+    """Gerät, je Datenbankverbindung: die Funktionen, mit denen die Sichten ver- und entschlüsseln."""
     d.create_function("sb_enc", 1, T.enc_text)
     d.create_function("sb_dec", 1, T.dec_text)
+
+
+def schema_geraet(d, skript):
+    """Gerät: Schema anwenden, ohne an den Sichten anzustoßen (Tabellen und Indizes, die es unter g_<Name> schon gibt, werden übergangen)."""
+    vorhanden = {r[0] for r in d.execute("SELECT name FROM sqlite_master WHERE type='view'")}
+    for st in skript.split(";"):
+        st = st.strip()
+        m = re.match(r"CREATE (?:UNIQUE )?(?:TABLE|INDEX) IF NOT EXISTS (\w+)(?:\s+ON\s+(\w+))?", st)
+        if st and not (m and (m.group(2) or m.group(1)) in vorhanden):
+            d.execute(st)
+
+
+def sichten(d):
+    """Gerät: Jede Tabelle mit geheimen Spalten heißt in der Datei g_<Name>; unter dem bisherigen Namen liegt eine Sicht, die beim Lesen
+    entschlüsselt und beim Schreiben verschlüsselt. Der übrige Code arbeitet dadurch unverändert; ohne geöffneten Schlüssel schlagen Zugriffe
+    auf die Inhalte fehl. Sichten und Auslöser werden bei jedem Start neu angelegt (damit sie zu neuen Spalten passen).
+    Neue Spalten für diese Tabellen sind auf einem Gerät an g_<Name> anzufügen."""
     for t, geheim in GEHEIM.items():
-        sp = d.execute("PRAGMA main.table_info(%s)" % t).fetchall()
+        art = d.execute("SELECT type FROM sqlite_master WHERE name=?", (t,)).fetchone()
+        if art and art[0] == "table":
+            d.execute("ALTER TABLE %s RENAME TO g_%s" % (t, t))      # erster Start (oder Bestand aus 1.5.0, noch im Klartext)
+        d.execute("DROP VIEW IF EXISTS %s" % t)
+        sp = d.execute("PRAGMA table_info(g_%s)" % t).fetchall()
         namen, pk = [x[1] for x in sp], [x[1] for x in sp if x[5]][0]
-        d.execute("CREATE TEMP VIEW IF NOT EXISTS %s AS SELECT %s FROM main.%s" % (t, ", ".join("sb_dec(%s) AS %s" % (n, n) if n in geheim else n for n in namen), t))
+        d.execute("CREATE VIEW %s AS SELECT %s FROM g_%s" % (t, ", ".join("sb_dec(%s) AS %s" % (n, n) if n in geheim else n for n in namen), t))
         neu = lambda x: ("COALESCE(NEW.%s, %s)" % (x[1], x[4]) if x[4] is not None else "NEW.%s" % x[1])      # ausgelassene Spalten: Vorgabewert der Tabelle
-        d.execute("CREATE TEMP TRIGGER IF NOT EXISTS %s_ti INSTEAD OF INSERT ON %s BEGIN INSERT INTO main.%s(%s) VALUES(%s); END"
+        d.execute("CREATE TRIGGER %s_ti INSTEAD OF INSERT ON %s BEGIN INSERT INTO g_%s(%s) VALUES(%s); END"
                   % (t, t, t, ", ".join(namen), ", ".join("sb_enc(%s)" % neu(x) if x[1] in geheim else neu(x) for x in sp)))
-        d.execute("CREATE TEMP TRIGGER IF NOT EXISTS %s_tu INSTEAD OF UPDATE ON %s BEGIN UPDATE main.%s SET %s WHERE %s=OLD.%s; END"
+        d.execute("CREATE TRIGGER %s_tu INSTEAD OF UPDATE ON %s BEGIN UPDATE g_%s SET %s WHERE %s=OLD.%s; END"
                   % (t, t, t, ", ".join("%s=%s" % (n, "sb_enc(NEW.%s)" % n if n in geheim else "NEW.%s" % n) for n in namen), pk, pk))
-        d.execute("CREATE TEMP TRIGGER IF NOT EXISTS %s_td INSTEAD OF DELETE ON %s BEGIN DELETE FROM main.%s WHERE %s=OLD.%s; END" % (t, t, t, pk, pk))
+        d.execute("CREATE TRIGGER %s_td INSTEAD OF DELETE ON %s BEGIN DELETE FROM g_%s WHERE %s=OLD.%s; END" % (t, t, t, pk, pk))
 
 
 def bt_starten():
@@ -924,7 +949,7 @@ def daten_leeren(alles=False, aus=True):
         try:
             for t in ("daten", "dateien", "konflikte", "hub_basis", "hub_datei", "mailversand") + (("hub_aus",) if aus or alles else ()) \
                     + (("benutzer", "sitzungen", "kontomail", "postausgang", "verlauf", "tresor") if alles else ()):
-                d.execute("DELETE FROM main.%s" % t)       # an den Sichten vorbei: geht auch, wenn die Daten verschlossen sind
+                d.execute("DELETE FROM %s" % roh(t))       # an den Sichten vorbei: geht auch, wenn die Daten verschlossen sind
             if alles:
                 d.execute("DELETE FROM meta WHERE (k LIKE 'hub_%' OR k LIKE 'tresor_%') AND k NOT IN ('hub_id','hub_runde')")
                 T.schluessel = None
@@ -974,14 +999,14 @@ def stamm_holen(timeout=20):
             d.execute("DELETE FROM sitzungen WHERE benutzer<>?", (x.get("gebunden") or "",))
             d.execute("DELETE FROM tresor WHERE benutzer<>?", (x.get("gebunden") or "",))
             if m_hol("hub_mail_lokal") != "1" and T.offen():
-                d.execute("DELETE FROM main.kontomail WHERE benutzer<>?", (x.get("gebunden") or "",))
+                d.execute("DELETE FROM g_kontomail WHERE benutzer<>?", (x.get("gebunden") or "",))
                 km = x.get("kontomail")
-                if km and d.execute("SELECT 1 FROM main.kontomail WHERE benutzer=?", (x["gebunden"],)).fetchone():
+                if km and d.execute("SELECT 1 FROM g_kontomail WHERE benutzer=?", (x["gebunden"],)).fetchone():
                     d.execute("UPDATE kontomail SET d=? WHERE benutzer=?", (km["d"], x["gebunden"]))
                 elif km:
                     d.execute("INSERT INTO kontomail(benutzer,d,pw) VALUES(?,?,'')", (x["gebunden"], km["d"]))      # Passwort des Mail-Kontos gibt man am Gerät einmal selbst ein
                 else:
-                    d.execute("DELETE FROM main.kontomail WHERE benutzer=?", (x.get("gebunden") or "",))
+                    d.execute("DELETE FROM g_kontomail WHERE benutzer=?", (x.get("gebunden") or "",))
             m_setz("hub_cfg", json.dumps(x.get("cfg") or {}))
             m_setz("hub_gebunden", x.get("gebunden") or "")
             m_setz("hub_name", x.get("geraet") or m_hol("hub_name"))
@@ -1208,7 +1233,7 @@ def datei_nachladen(fid):
         return False
     try:
         if ziel()[0] == "bt":
-            r = S.db().execute("SELECT groesse FROM main.dateien WHERE id=?", (fid,)).fetchone()
+            r = S.db().execute("SELECT groesse FROM g_dateien WHERE id=?", (fid,)).fetchone()
             if not r or int(r["groesse"] or 0) > BT_DATEI_MAX:
                 return False
         datei_laden(fid)

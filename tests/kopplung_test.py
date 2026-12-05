@@ -149,12 +149,12 @@ try:
     pruefe(hol(GER, T, "a1")["d"]["name"] == "BMZ Halle" and hol(GER, T, "n1")["d"]["text"] == "vom Server" and hol(GER, T, "k1")["d"]["nr"] == "1001", "Daten des Servers liegen auf dem Gerät")
     s, x = req(GER, "/api/dateien/" + F1, None, T); pruefe(s == 200 and x == b"%PDF-1.4 Serverdatei", "Datei des Servers liegt auf dem Gerät")
     s, x = req(GER, "/api/techniker", None, T); pruefe({"Ada Admin", "Tom Tech"} <= {b["name"] for b in x["liste"]}, "Namen aller Konten für die Auswahl")
-    roh = [r[0] for r in con.execute("SELECT d FROM daten")]
+    roh = [r[0] for r in con.execute("SELECT d FROM g_daten")]
     pruefe(roh and all(v.startswith("sbv:") for v in roh) and not any("Kunde Eins" in v or "BMZ" in v for v in roh), "Gerät: Inhalte der Datenbank liegen verschlüsselt", roh[:1])
     with open(os.path.join(GDATEN, "dateien", F1[:2], F1), "rb") as fh:
         b = fh.read()
     pruefe(b[:4] == b"SBT\x01" and b"Serverdatei" not in b, "Gerät: Dateien liegen verschlüsselt")
-    pruefe(not con.execute("SELECT name FROM dateien").fetchone()[0].startswith("plan"), "Gerät: auch Dateinamen sind verschlüsselt")
+    pruefe(not con.execute("SELECT name FROM g_dateien").fetchone()[0].startswith("plan"), "Gerät: auch Dateinamen sind verschlüsselt")
     s, st = req(GER, "/geraet/status"); pruefe(st["offen_daten"] and st["verfahren"].startswith(("AES", "SHAKE")), "Status nennt das Verfahren", st.get("verfahren"))
     pruefe(con.execute("SELECT COUNT(*) FROM tresor").fetchone()[0] == 1 and con.execute("SELECT v FROM meta WHERE k='tresor_srv'").fetchone()[0], "Schlüssel: mit dem Passwort eingepackt und am Server hinterlegt")
     hroh = sqlite3.connect(os.path.join(tmp, "daten", "servicebuch.db"), timeout=30).execute("SELECT d FROM daten WHERE id='k1'").fetchone()[0]
@@ -168,7 +168,7 @@ try:
 
     s, x = req(HOST, "/api/mail/einstellungen", {"server": "smtp.example.org", "port": 587, "sicherheit": "starttls", "benutzer": "tom@example.org", "passwort": "mailgeheim", "absender": "tom@example.org"}, T_HOST, "PUT"); pruefe(s == 200, "Mail-Einstellungen am Server", x)
     jetzt(T); s, x = req(GER, "/api/mail/einstellungen", None, T); pruefe(s == 200 and x.get("server") == "smtp.example.org" and not x["pw_gesetzt"], "Mail-Einstellungen kommen aufs Gerät – ohne das Passwort", x)
-    pruefe("mailgeheim" not in str(con.execute("SELECT d,pw FROM kontomail").fetchone()[:]) and con.execute("SELECT d FROM kontomail").fetchone()[0].startswith("sbv:"), "… und die Einstellungen liegen dort verschlüsselt")
+    pruefe("mailgeheim" not in str(con.execute("SELECT d,pw FROM g_kontomail").fetchone()[:]) and con.execute("SELECT d FROM g_kontomail").fetchone()[0].startswith("sbv:"), "… und die Einstellungen liegen dort verschlüsselt")
 
     # ---------------------------------------------------------------- Abgleich Gerät → Server (von selbst, im Hintergrund)
     sync(GER, T, {"id": "m1", "art": "mangel", "basis": 0, "felder": {"anlage": "a1", "text": "Melder 3/2 defekt", "status": "offen"}})
@@ -236,7 +236,7 @@ try:
     s, x = req(GER, "/api/anmelden", {"login": "tom", "passwort": "tomgeheim1"}); pruefe(s == 403 and "Sperrfrist" in x["fehler"] and "verschlüsselt" in x["fehler"], "… und Anmelden geht nur mit Verbindung", x)
     stopp("geraet"); start("geraet")
     s, x = req(GER, "/api/anmelden", {"login": "tom", "passwort": "tomgeheim1"}); pruefe(s == 403, "auch nach einem Neustart: ohne Server keine Daten", x)
-    pruefe(all(r[0].startswith("sbv:") for r in con.execute("SELECT d FROM daten")), "die Daten liegen weiter verschlüsselt auf dem Gerät")
+    pruefe(all(r[0].startswith("sbv:") for r in con.execute("SELECT d FROM g_daten")), "die Daten liegen weiter verschlüsselt auf dem Gerät")
     start("host")
     s, x = req(GER, "/api/anmelden", {"login": "tom", "passwort": "falsch"}); pruefe(s == 401, "mit Verbindung, aber falschem Passwort: kein Schlüssel")
     s, x = req(GER, "/api/anmelden", {"login": "tom", "passwort": "tomgeheim1"}); T = x.get("token"); pruefe(s == 200, "mit Verbindung öffnet der Server die Daten wieder", x)

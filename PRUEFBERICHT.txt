@@ -298,6 +298,14 @@ VERSION 1.5.1 – NETZWERK UND BLUETOOTH, VERSCHLÜSSELTE GERÄTEDATEN, SPERRFRI
   tests/browser_kopplung.py     58 Prüfungen in der Oberfläche, neu: Code in der App anfordern → Freigabe unter Benutzer → Gerät koppelt sich,
                                 keine Klartext-Kopie im Speicher der Oberfläche, Sperrfrist in den Vorgaben, eigenes Gerät sperren, Code im
                                 Browser anfordern und einmalig anzeigen, Koppeln über Bluetooth mit Auswahl des PCs, Daten einer Anlage nachladen
+  tests/browser_v151.py         25 Prüfungen: Auswahllisten (Hersteller/Typen, Akkus mit Kapazität, weitere Listen mit Reihenfolge) und Vorgaben
+                                in der Form des Service Assistant, Akkutyp trägt Hersteller und Kapazität beim Netzteil ein, Popup öffnet
+                                ohne Sprung ins Textfeld, Reiterleiste bleibt bei 390 px an ihrer Stelle, Reiterwechsel nimmt den Fokus
+                                aus dem Textfeld
+Beim ersten Build fiel auf: Ältere SQLite-Fassungen (wie in Python 3.11 und in der App) lassen in Auslösern keine Tabellennamen mit Datenbank-
+vorsatz zu; die verschlüsselnden Sichten wurden deshalb umgebaut (Tabellen heißen auf dem Gerät g_<Name>). Der Kopplungstest läuft seitdem
+zusätzlich mit Python 3.11 / SQLite 3.45 (155 Prüfungen bestanden). Ein beschädigtes Paket „cryptography“ wird abgefangen (dann Verfahren
+aus der Standardbibliothek).
 Unverändert bestanden: alle übrigen Server-, Fach- und Browsertests. ESLint ohne Fehler.
 Nicht geprüft: Bluetooth mit echter Funkverbindung (Brücke unter Windows/Linux, Tunnel und Berechtigung in Android – der Funkweg war im
 Test durch eine direkte Verbindung ersetzt; der Kotlin-Teil ist nur übersetzt), die App auf einem echten Gerät, AES aus dem Paket
