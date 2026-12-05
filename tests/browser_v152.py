@@ -49,6 +49,15 @@ try:
         expect(z).to_contain_text("gesperrt (selbst)"); gut("Liste: Sperre durch das Konto selbst")
         expect(z).to_contain_text("Bob Bau (wartet auf das Gerät)"); gut("Liste: Umbinden wartet auf das Gerät")
         ph.close()
+        # ---------------- Android-App: Oberfläche mit Zugangswert (#lk=), andere Aufrufer ohne
+        lk = U.start_app("A1")
+        pa = b.new_page(viewport={"width": 412, "height": 900}); pa.on("pageerror", lambda e: fehler.append("pageerror: %s" % e))
+        pa.goto(U.url("A1") + "/#lk=" + lk)
+        expect(pa.locator("main.anmelden")).to_contain_text("koppeln", timeout=10000); gut("App-Oberfläche lädt mit dem Zugangswert (Koppelseite)")
+        assert "#lk=" not in pa.url; gut("Zugangswert verschwindet aus der Adresse")
+        pa.reload(); expect(pa.locator("main.anmelden")).to_contain_text("koppeln", timeout=10000); gut("nach dem Neuladen weiter nutzbar")
+        pf = b.new_page(); pf.goto(U.url("A1") + "/"); expect(pf.locator("body")).not_to_contain_text("Mit Server koppeln", timeout=5000)
+        gut("ohne Zugangswert (fremde App/Seite) keine Gerätefunktionen")
         b.close()
 finally:
     U.ende()

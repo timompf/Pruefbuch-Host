@@ -42,6 +42,7 @@ class Umgebung:
         for x in ("server.py", "geraet.py", "lib", "web"):
             (shutil.copytree if os.path.isdir(os.path.join(BASIS, x)) else shutil.copy)(os.path.join(BASIS, x), os.path.join(self.tmp, x))
         shutil.copy(ZEIT, os.path.join(self.tmp, "zeit_hilfe.py"))
+        shutil.copy(os.path.join(HIER, "app_hilfe.py"), os.path.join(self.tmp, "app_hilfe.py"))
         self.hp = frei(); self.host = "http://127.0.0.1:%d" % self.hp
         cfg = {"adresse": "127.0.0.1", "port": self.hp, "https_port": 0}
         cfg.update(einstellungen or {})
@@ -69,6 +70,19 @@ class Umgebung:
         self.procs[name] = subprocess.Popen([sys.executable, "zeit_hilfe.py", "geraet.py", "--port", str(g["port"]), "--daten", g["daten"], "--takt", "0.5"],
                                             cwd=self.tmp, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env)
         self._warte(self.url(name))
+
+    def start_app(self, name):
+        """Gerät wie in der Android-App (app=True); liefert den Zugangswert, den die App der Oberfläche mitgibt."""
+        self.ger[name] = {"port": frei(), "daten": os.path.join(self.tmp, "g_" + name)}
+        wert = os.path.join(self.tmp, "lk_" + name)
+        self.procs[name] = subprocess.Popen([sys.executable, "app_hilfe.py", str(self.ger[name]["port"]), self.ger[name]["daten"], wert], cwd=self.tmp,
+                                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self._warte(self.url(name))
+        for _ in range(50):
+            if os.path.exists(wert) and open(wert).read():
+                return open(wert).read()
+            time.sleep(0.1)
+        raise RuntimeError("kein Zugangswert")
 
     def stopp(self, name, hart=False):
         p = self.procs.get(name)
@@ -869,6 +883,21 @@ def geraet_wechselt_von_selbst_auf_https():
         U.jetzt("G1", T)
         pruefe(U.meta("G1", "hub_adresse") == "https://127.0.0.1:%d" % z["https"]["port"] and U.meta("G1", "hub_fp") == z["https"]["fp"], "beim Abgleich auf https gewechselt", U.meta("G1", "hub_adresse"))
         pruefe(U.jetzt("G1", T).get("fehler") == "", "Abgleich danach über https")
+    finally:
+        U.ende()
+
+
+@fall
+def app_dienst_nur_fuer_die_app():
+    U = Umgebung()
+    try:
+        lk = U.start_app("A1")
+        pruefe(req(U.url("A1"), "/")[0] == 200 and req(U.url("A1"), "/api/status")[0] == 200, "Oberfläche und Status ohne Zugangswert")
+        pruefe(req(U.url("A1"), "/geraet/status")[0] == 403, "andere Apps: Gerätestatus verweigert")
+        pruefe(req(U.url("A1"), "/api/anmelden", {"login": "x", "passwort": "y"})[0] == 403, "andere Apps: Anmeldung verweigert")
+        pruefe(req(U.url("A1"), "/geraet/anfrage", methode="DELETE", daten={})[0] == 403, "andere Apps: Antrag nicht löschbar")
+        s, x = req(U.url("A1"), "/geraet/status", kopf={"X-SB-Lokal": lk}); pruefe(s == 200 and x["app"], "mit dem Zugangswert der App", s)
+        pruefe(req(U.url("A1"), "/geraet/status", kopf={"X-SB-Lokal": "falsch"})[0] == 403, "falscher Zugangswert")
     finally:
         U.ende()
 

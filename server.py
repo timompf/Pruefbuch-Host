@@ -952,6 +952,9 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if cfg.get("geraet") and (self.headers.get("Host") or "").split(":")[0] not in ("127.0.0.1", "localhost", "[::1]"):
                 raise Fehler(403, "Dieses Servicebuch ist nur auf dem Gerät selbst erreichbar.")      # schützt vor Aufrufen fremder Webseiten über einen Namen
+            if cfg.get("lokal_token") and (p.startswith("/geraet/") or (p.startswith("/api/") and p != "/api/status")) \
+                    and not hmac.compare_digest(self.headers.get("X-SB-Lokal") or "", cfg["lokal_token"]):
+                raise Fehler(403, "Nur die App selbst spricht das Servicebuch auf diesem Gerät an.")     # andere Apps erreichen 127.0.0.1 ebenfalls
             if p.startswith("/api/"):
                 self.api(m, p[5:].strip("/"), q)
             elif p.startswith("/geraet/") and cfg.get("geraet"):
@@ -2002,7 +2005,8 @@ def geraet_start(daten, web, port, app=False, takt=10):
     if not T.AES:
         raise RuntimeError("Für das Servicebuch auf einem Gerät fehlt das Paket „cryptography“ (AES-256-GCM). Bitte installieren: pip install cryptography")
     c = dict(STANDARD)
-    c.update(adresse="127.0.0.1", port=int(port), daten=os.path.abspath(daten), web=os.path.abspath(web), geraet=True, app=bool(app), hub_takt=takt)
+    c.update(adresse="127.0.0.1", port=int(port), daten=os.path.abspath(daten), web=os.path.abspath(web), geraet=True, app=bool(app), hub_takt=takt,
+             lokal_token=secrets.token_urlsafe(24) if app else "")      # Android-App: nur die eigene Oberfläche darf den Dienst ansprechen (seit 1.5.2)
     vorbereiten(c)
     srv = Server(("127.0.0.1", int(port)), Handler)
     cfg["port"] = srv.server_address[1]
