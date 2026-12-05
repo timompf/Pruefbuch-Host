@@ -803,6 +803,7 @@ def sperren_lokal(grund=""):
     T.schluessel = None
     d.execute("DELETE FROM tresor")
     d.execute("DELETE FROM sitzungen")
+    spuren_tilgen()
     if war:
         S.log.warning("Gerätedaten verschlossen: %s", grund)
     if grund:
@@ -858,14 +859,16 @@ def umschluesseln():
     T.streng = True
 
 
-def entsperren(b, pw):
+def entsperren(b, pw, ueber_server=False):
     """Bei der Anmeldung: den Schlüssel des Geräts öffnen. Eigenständiges Gerät: Das Passwort ist am Gerät geprüft, es öffnet das Schlüsselpaket.
     Gekoppeltes Gerät (seit 1.5.2 ohne Passwort-Prüfwert): Das Passwort gilt als richtig, wenn es das Schlüsselpaket des Kontos öffnet – sonst
     (erste Anmeldung, Sperrfrist abgelaufen, Gerät war gesperrt, Passwort am Server geändert) nur, wenn der Server es bestätigt; dann kommt von dort
     das Geheimnis zum Öffnen. Falsches Passwort → Fehler 401."""
     d = S.db()
     p = d.execute("SELECT paket FROM tresor WHERE benutzer=?", (b["id"],)).fetchone()
-    key = T.auspacken(pw, p["paket"]) if p else None
+    key = T.auspacken(pw, p["paket"]) if p and not ueber_server else None
+    if ueber_server:
+        p = None
     if not gekoppelt():
         if not T.offen():
             if key is None:
@@ -901,12 +904,13 @@ def entsperren(b, pw):
         else:
             raise Fehler(409, "Für dieses Gerät ist am Server kein passender Schlüssel hinterlegt. Bitte das Gerät leeren und neu koppeln.")
         T.schluessel = key
-        m_setz("hub_kontakt", time.time())
+        zeit_merken(kontakt=True)
         m_setz("hub_fehler", "")
         if x.get("dtoken"):
             kennwoerter_merken(x["token"], x["dtoken"])
     else:
         T.schluessel = key
+        zeit_pruefen()               # ohne Server geöffnet: Zeitangaben gegen die verschlüsselte Fassung prüfen
     konto_merken(b["id"], pw)
     if m_hol("tresor_bestand") != "2":
         umschluesseln()
@@ -943,10 +947,68 @@ def offen():
     return d.execute("SELECT COUNT(*) FROM hub_aus").fetchone()[0] + d.execute("SELECT COUNT(*) FROM dateien WHERE id NOT IN (SELECT id FROM hub_datei)").fetchone()[0]
 
 
+UHR_TOLERANZ = 600       # Sekunden: so weit darf die Uhr gegenüber der spätesten gesehenen Zeit zurückspringen (Zeitumstellung, Funkuhr)
+
+
 def frist_abgelaufen():
-    """Offline-Frist: so viele Tage nach dem letzten Kontakt mit dem Server lässt sich das Gerät ohne Verbindung nutzen (Vorgabe des Servers)."""
+    """Sperrfrist: so viele Tage nach dem letzten Kontakt mit dem Server lässt sich das Gerät ohne Verbindung nutzen (Vorgabe des Servers).
+    Seit 1.5.2 gilt sie auch als abgelaufen, wenn die Uhr des Geräts hinter die späteste dort schon gesehene Zeit zurückgestellt wurde."""
     tage = int(S.cfg.get("offline_tage", 14) or 0)
-    return gekoppelt() and tage > 0 and time.time() - m_zahl("hub_kontakt", time.time()) > tage * 86400
+    if not gekoppelt() or tage <= 0:
+        return False
+    jetzt = time.time()
+    if jetzt < m_zahl("hub_uhr", 0) - UHR_TOLERANZ:
+        return True
+    return jetzt - m_zahl("hub_kontakt", jetzt) > tage * 86400
+
+
+def zeit_merken(kontakt=False):
+    """Späteste gesehene Uhrzeit (hub_uhr) und letzten Serverkontakt (hub_kontakt) festhalten – im Klartext für die Prüfung vor der Anmeldung und
+    verschlüsselt (hub_zeit, mit Prüfwert) für die Prüfung danach: Ein im Klartext veränderter Zeitstempel fällt dann auf. Beim Serverkontakt
+    gilt die aktuelle Uhr als richtig (auch nach einer korrigierten, zuvor vorgestellten Uhr)."""
+    t = time.time()
+    if not T.offen():            # verschlossen: der Kontakt zählt nicht (die verschlüsselte Fassung ließe sich nicht mitführen); die Uhr nur vorwärts
+        m_setz("hub_uhr", max(m_zahl("hub_uhr", 0), t))
+        return
+    u = t if kontakt else max(m_zahl("hub_uhr", 0), t)
+    k = t if kontakt else m_zahl("hub_kontakt", t)
+    m_setz("hub_uhr", u)
+    if kontakt or not m_hol("hub_kontakt"):
+        m_setz("hub_kontakt", k)
+    if T.offen():
+        m_setz("hub_zeit", T.enc_text(json.dumps({"k": k, "u": u}), "meta.hub_zeit"))
+
+
+def zeit_pruefen():
+    """Nach dem Öffnen des Schlüssels ohne Server: Klartext-Zeitstempel gegen die verschlüsselte Fassung prüfen. Abweichung oder abgelaufene
+    Frist → verschließen (dann öffnet nur noch der Server)."""
+    if not gekoppelt() or not T.offen():
+        return
+    v = m_hol("hub_zeit")
+    if not v:
+        return zeit_merken()          # Bestand vor 1.5.2: jetzt anlegen
+    try:
+        z = json.loads(T.dec_text(v, "meta.hub_zeit"))
+    except (ValueError, T.TresorFehler):
+        z = None
+    tage = int(S.cfg.get("offline_tage", 14) or 0)
+    jetzt = time.time()
+    falsch = not z or abs(float(z["k"]) - m_zahl("hub_kontakt")) > 1 or m_zahl("hub_uhr") < float(z["u"]) - 1
+    abgelaufen = z and tage > 0 and (jetzt - float(z["k"]) > tage * 86400 or jetzt < float(z["u"]) - UHR_TOLERANZ)
+    if falsch or abgelaufen:
+        sperren_lokal("Die Zeitangaben dieses Geräts wurden verändert." if falsch else
+                      "Die Sperrfrist ist abgelaufen. Die Daten dieses Geräts bleiben verschlüsselt, bis es sich wieder mit dem Server verbindet.")
+        raise Fehler(403, "Die Sperrfrist ist abgelaufen bzw. die Zeitangaben des Geräts wurden verändert. Anmelden geht nur mit Verbindung zum Server "
+                          "(Netzwerk, VPN oder Bluetooth).", {"frist": True})
+    zeit_merken()
+
+
+def spuren_tilgen():
+    """Gelöschte Schlüsselpakete und Sitzungen auch aus dem Protokoll der Datenbank (WAL) entfernen (zusammen mit PRAGMA secure_delete)."""
+    try:
+        S.db().execute("PRAGMA wal_checkpoint(TRUNCATE)")
+    except Exception:
+        pass
 
 
 def status():
@@ -1065,7 +1127,7 @@ def geraet_koppeln(x, sitzung=None):
                 d.execute("INSERT INTO hub_aus(id,art,felder,weg) VALUES(?,?,?,?)", (r0["id"], r0["art"], r0["d"], r0["weg"]))
         kennwoerter_merken(r["token"], r.get("dtoken"))
         for k, v in (("hub_id", r.get("geraet") or frage["geraet"]), ("hub_name", name), ("hub_kennung", r.get("kennung") or ""),
-                     ("hub_seit", 0), ("hub_seit_bt", 0), ("hub_sicht", ""), ("hub_kontakt", time.time()), ("hub_gebunden", r["benutzer"]["id"]), ("hub_fehler", ""),
+                     ("hub_seit", 0), ("hub_seit_bt", 0), ("hub_sicht", ""), ("hub_gebunden", r["benutzer"]["id"]), ("hub_fehler", ""),
                      ("hub_zuletzt", ""), ("hub_anfrage", "")):
             m_setz(k, v)
         if netz:
@@ -1079,6 +1141,8 @@ def geraet_koppeln(x, sitzung=None):
                 m_setz("hub_bt_fp", fp)
         d.execute("DELETE FROM sitzungen")
         d.execute("DELETE FROM tresor")          # Passwort-Fassungen gehören zu den bisherigen Konten
+    zeit_merken(kontakt=True)
+    spuren_tilgen()
     zustand.update(weg="bt" if ueber_bt else "netz", weg_zeit=time.time())
     try:
         stamm_holen()
@@ -1223,11 +1287,12 @@ def stamm_holen(timeout=20):
             m_setz("hub_cfg", json.dumps(x.get("cfg") or {}))
             m_setz("hub_gebunden", x.get("gebunden") or "")
             m_setz("hub_name", x.get("geraet") or m_hol("hub_name"))
-            m_setz("hub_kontakt", time.time())
             d.execute("COMMIT")
         except Exception:
             d.execute("ROLLBACK")
             raise
+    zeit_merken(kontakt=True)
+    spuren_tilgen()
     cfg_anwenden()
     return x
 
@@ -1573,7 +1638,7 @@ def sync(voll=False):
             dateien_abgleichen(bt=bt)
             nebenbei()
             m_setz("hub_zuletzt", S.jetzt())
-        m_setz("hub_kontakt", time.time())
+        zeit_merken(kontakt=True)
         m_setz("hub_fehler", "")
     except Netz:
         zustand["netz"] = False
@@ -1624,6 +1689,9 @@ def schleife():
             if not gekoppelt() or zustand["laeuft"]:
                 continue
             frist_pruefen()
+            if T.offen() and time.time() - zustand.get("uhr", 0) > 60:
+                zustand["uhr"] = time.time()
+                zeit_merken()
             alt, takt = time.time() - zustand["versuch"], float(S.cfg.get("hub_takt", 10))
             if ((offen() or zustand.get("dateien")) and alt >= (1.5 if zustand["netz"] else 6) * takt) or alt >= (12 if zustand["netz"] else 6) * takt:
                 sync()

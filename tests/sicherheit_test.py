@@ -626,6 +626,55 @@ def keystore_schicht_um_das_passwortpaket():
         sys.path.remove(os.path.join(BASIS, "lib"))
 
 
+def offline_anmelden(U, name, login, offset=0):
+    U.stopp(name); U.start_geraet(name, offset=offset)
+    return req(U.url(name), "/api/anmelden", {"login": login, "passwort": PW[login]})[0]
+
+
+@fall
+def sperrfrist_uhr_zurueck():
+    U = Umgebung()
+    try:
+        U.start_host(); U.einrichten(("tom",)); T = U.koppeln("G1", "tom"); U.jetzt("G1", T); U.stopp("host")
+        pruefe(offline_anmelden(U, "G1", "tom", offset=-300) == 200, "Uhr 5 Minuten zurück (Zeitumstellung): keine Sperre")
+        U.stopp("G1"); U.setmeta("G1", "hub_kontakt", time.time() - 20 * 86400)
+        s = offline_anmelden(U, "G1", "tom", offset=-20 * 86400)
+        pruefe(s == 403, "Uhr 20 Tage zurückgestellt, um die Frist zu umgehen: gesperrt", s)
+    finally:
+        U.ende()
+
+
+@fall
+def sperrfrist_zeitstempel_manipuliert():
+    U = Umgebung()
+    try:
+        U.start_host(); U.einrichten(("tom",)); T = U.koppeln("G1", "tom"); U.jetzt("G1", T); U.stopp("host")
+        U.stopp("G1"); U.setmeta("G1", "hub_kontakt", time.time() + 365 * 86400)
+        s = offline_anmelden(U, "G1", "tom")
+        pruefe(s == 403, "Zeitstempel des letzten Kontakts in die Zukunft gesetzt: erkannt", s)
+        c = U.db("G1"); n = c.execute("SELECT COUNT(*) FROM tresor").fetchone()[0]; c.close()
+        pruefe(n == 0, "danach öffnet nur noch der Server", n)
+        U.start_host()
+        pruefe(req(U.url("G1"), "/api/anmelden", {"login": "tom", "passwort": PW["tom"]})[0] == 200, "mit Server wieder nutzbar")
+    finally:
+        U.ende()
+
+
+@fall
+def sperrfrist_altes_paket_getilgt():
+    U = Umgebung()
+    try:
+        U.start_host(); U.einrichten(("tom",)); T = U.koppeln("G1", "tom"); U.jetzt("G1", T)
+        c = U.db("G1"); paket = json.loads(c.execute("SELECT paket FROM tresor").fetchone()[0].replace("ks1:", "")); c.close()
+        U.stopp("host"); U.stopp("G1"); U.setmeta("G1", "hub_kontakt", time.time() - 15 * 86400)
+        pruefe(offline_anmelden(U, "G1", "tom") == 403, "Frist abgelaufen")
+        U.stopp("G1")
+        roh = b"".join(open(os.path.join(U.ger["G1"]["daten"], "servicebuch.db" + e), "rb").read() for e in ("", "-wal") if os.path.exists(os.path.join(U.ger["G1"]["daten"], "servicebuch.db" + e)))
+        pruefe(paket["c"].encode() not in roh, "gelöschtes Schlüsselpaket ist nicht mehr in Datenbank oder WAL")
+    finally:
+        U.ende()
+
+
 # ====================================================================== Ablauf
 if __name__ == "__main__":
     wahl = set(sys.argv[1:])
