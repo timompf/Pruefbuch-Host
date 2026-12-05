@@ -217,3 +217,7 @@ textarea{resize:vertical;max-width:100%;min-width:0;box-sizing:border-box}.raste
   .sigs{flex-wrap:wrap}.sigflaeche{max-width:100%;height:auto}
 }
 @media print{.reiterleiste,.revbar{display:none}}
+
+/* Version 1.5: Kopplung */
+.kpcode{font-family:ui-monospace,Consolas,monospace;font-size:1.5rem;letter-spacing:.12em;padding:2px 10px;border:1px solid var(--rand,#bbb);border-radius:6px;white-space:nowrap}
+#gt-hub dd.fehler{color:var(--rot,#b3261e)}

@@ -1,4 +1,4 @@
-BMA Servicebuch – Version 1.4.0
+BMA Servicebuch – Version 1.5.0
 ================================
 
 Neu aufgebaute Zusammenführung von „BMA Prüfbuch“ (Server-Hosting V 0.0.9.7 / Version 97) und
@@ -121,6 +121,21 @@ Neu in Version 1.3 (die zuvor weggelassenen Funktionen beider Programme, Importe
   verschlüsselte Sicherungen.
 
 
+Neu in Version 1.5 (Kopplung wie im Service Assistant – Geräte arbeiten vollständig ohne Verbindung)
+- Gekoppelte Geräte: Die Android-App (und geraet.py auf einem Laptop) enthält jetzt das ganze Servicebuch mit eigener Datenbank. Anmelden,
+  prüfen, Einsätze, Dokumente, Importe von Zentralendaten, Auswertungen – alles geht ohne Verbindung. Sobald der Server erreichbar ist,
+  gleicht das Gerät von selbst ab (Daten und Dateien, in beide Richtungen). Einzelheiten unten unter „Android-App und Geräte“.
+- Koppeln mit Einmal-Code: Der Administrator erzeugt unter Einstellungen › Benutzer › „Gerät koppeln …“ für ein Konto einen Code (8 Zeichen,
+  gilt einmal und 15 Minuten) und zeigt ihn als QR-Code. Das Gerät scannt ihn (oder man tippt Adresse und Code) und ist danach an dieses Konto
+  gebunden: Nur dieses Konto kann sich dort anmelden. Ohne Code des Administrators kommt kein Gerät an Daten.
+- Gekoppelte Geräte verwalten (Einstellungen › Benutzer, nur Administrator): Zuordnung zu einem Konto ändern, sperren, Daten aus der Ferne
+  löschen lassen, Kopplung aufheben. Andere Benutzer sehen nur ihre eigenen Geräte.
+- Lokale Datenbank bereinigen (Einstellungen › Dieses Gerät): leert die Datenbank des Geräts und fragt, was danach wieder geladen wird –
+  alles, nur die eigenen Anlagen oder vorerst nichts. Nicht gesendete Änderungen gehen vorher an den Server.
+- „Einweisung“ heißt auch in den Katalogen der Inbetriebnahme und im Wiki „Unterweisung“ (Fachbegriff „eingewiesene Person“ der Norm bleibt).
+- Der Zugangs-QR aus 1.4 (nur die Adresse des Servers) entfällt; im Browser ist kein Koppeln nötig, dort meldet man sich wie bisher an.
+
+
 Neu in Version 1.4 (Nachbau der Neuerungen des Service Assistant v87 bis v89, Android-App)
 - Protokolle nachträglich bearbeiten: Eine abgeschlossene Wartung, Inspektion, Inbetriebnahme oder ein abgeschlossener Einsatz lässt sich über
   „Protokoll bearbeiten“ wieder öffnen (Begründung freiwillig: Nachprüfung, Anpassung, Korrektur …). Beim erneuten Abschließen entsteht die
@@ -144,32 +159,50 @@ Neu in Version 1.4 (Nachbau der Neuerungen des Service Assistant v87 bis v89, An
   aus den Ansprechpartnern, Versandnachweis am Dokument und in der Dokumentation. Ist der Ausgangsserver nicht erreichbar, liegt die Mail im
   Postausgang des Servers und wird alle 5 Minuten erneut versucht.
 - Codes live scannen: „QR scannen“ liest die Anlagenkennung aus dem Kamerabild (beiliegendes Lesemodul, auch in Firefox und Safari; die
-  Kamera braucht https, die App oder den Geräte-Dienst). Eine Kennung, die das Gerät nicht kennt, wird beim Server nachgeschlagen und die
+  Kamera braucht https, die App oder geraet.py). Eine Kennung, die das Gerät nicht kennt, wird beim Server nachgeschlagen und die
   Anlage nachgeladen (soweit freigegeben).
 - Datenumfang je Gerät (Einstellungen › Dieses Gerät): alles oder nur die eigenen Anlagen; „Lokale Daten bereinigen“ verwirft die Kopie auf
   dem Gerät und lädt nur das Gewählte neu (nicht abgeglichene Änderungen bleiben).
 - Rechte: Einsatzarten einzeln (Instandsetzung, Errichtung, Abnahme, Übergabe/Unterweisung), dazu Revision und Mail-Versand; abweichende
   Tätigkeiten je Hersteller und Fabrikat (z. B. Hekatron Integral IP nur Inspektion). Bisherige Rechte gelten unverändert weiter.
-- Zugangs-QR (Einstellungen › Benutzer): Neue Geräte scannen die Adresse des Servers statt sie zu tippen; Anmeldung bzw. Registrierung mit
-  Freigabe wie bisher.
+- Zugangs-QR (Einstellungen › Benutzer) – seit 1.5 ersetzt durch „Gerät koppeln“ mit Einmal-Code.
 - Offline-Frist: Läuft sie während der Sitzung ab, endet die Sitzung; neu anmelden geht dann nur mit Verbindung zum Server.
 - Kundenliste: geänderter Kundenname bei gleicher Kunden-Nr. und geänderte Anlagennummer werden als Änderung erkannt (statt Konflikt bzw.
   doppelter Anlage), Summen- und Zwischenzeilen werden mit Hinweis übersprungen.
 - Handy: Kopfzeile und Knopfleisten im Raster, Textfelder wachsen mit dem Text, nichts ragt über den Bildschirm.
-- Android-App und Geräte-Dienst: siehe unten. Docker-Dateien für den Server auf einem NAS: Dockerfile, docker-compose.yml.
+- Android-App: siehe unten (seit 1.5 mit eigener Datenbank). Docker-Dateien für den Server auf einem NAS: Dockerfile, docker-compose.yml.
 Noch nicht übernommen (bewusst zurückgestellt bzw. offen): siehe OFFENE-FUNKTIONEN.md.
 
 
-ANDROID-APP UND GERÄTE-DIENST
------------------------------
-- Die Android-App (Ordner android\, gebaut über GitHub Actions) zeigt dieselbe Oberfläche. Sie liefert sie auf dem Gerät selbst aus – dadurch
-  startet sie ohne Netz und ohne https, und die Kamera steht für den Live-Scan bereit – und reicht den Abgleich an den Servicebuch-Server
-  weiter. Beim ersten Start die Adresse des Servers eintragen oder den Zugangs-QR scannen (Einstellungen › Benutzer am PC).
-  Drucken öffnet den Druckdialog von Android („Als PDF speichern“), Downloads landen im Ordner „Downloads“.
+ANDROID-APP UND GERÄTE (seit 1.5: vollständig ohne Verbindung nutzbar)
+---------------------------------------------------------------------
+- Die Android-App (Ordner android\, gebaut über GitHub Actions) enthält das ganze Servicebuch: Oberfläche, Datenbank und Dateien liegen im
+  privaten Speicher der App. Sie ist nur auf dem Gerät selbst erreichbar (127.0.0.1) und braucht zum Arbeiten keinen Server.
+- Koppeln: Am Server unter Einstellungen › Benutzer › „Gerät koppeln …“ das Konto wählen und „Code erzeugen“. In der App „Kopplungs-QR
+  scannen“ (oder Adresse und Code eintippen). Dazu muss das Gerät den Server erreichen (WLAN der Firma oder VPN). Danach mit dem Passwort
+  des Kontos anmelden; die Daten werden im Hintergrund geladen.
+- Abgleich: von selbst, sobald der Server erreichbar ist – nach jeder Änderung binnen Sekunden, sonst alle zwei Minuten; von Hand unter
+  Einstellungen › Dieses Gerät › „Jetzt mit dem Server abgleichen“. Dort steht auch, wie viel noch nicht am Server ist. Der Abgleich läuft,
+  solange die App geöffnet ist. Am Server gelten für die Änderungen eines Geräts dieselben Regeln und Rechte wie für das gebundene Konto.
+- Bindung: An einem gekoppelten Gerät meldet sich nur das gebundene Konto an (nur dessen Passwort-Prüfwert liegt auf dem Gerät). Ordnet der
+  Administrator das Gerät einem anderen Konto zu, gilt das nach dem nächsten Abgleich; das Gerät lädt dann, was für dieses Konto freigegeben ist.
+- Offline-Frist: So viele Tage nach dem letzten Kontakt mit dem Server (Vorgabe „offline_tage“, 14) lässt sich das Gerät ohne Verbindung
+  nutzen; danach erst wieder nach einem Kontakt. Passwort ändern geht nur mit Verbindung (der Server führt die Konten).
+- Benutzer, Rollen, Rechte und Übernahmen aus anderen Programmen werden am Server gepflegt; das Gerät übernimmt sie.
+- Verlust eines Geräts: am Server „Daten löschen“ beim Gerät wählen und das Passwort des Kontos ändern. Beim nächsten Kontakt löscht das
+  Gerät alle Daten, Dateien und Konten.
+- Datenumfang und Bereinigen: Einstellungen › Dieses Gerät. „Lokale Datenbank bereinigen …“ leert die Datenbank des Geräts und fragt, was
+  danach wieder geladen wird. Eine Anlage außerhalb des Umfangs holt der Scan ihrer Kennung nach (mit Verbindung).
+- Ohne Server: Die App lässt sich auch eigenständig einrichten („Ohne Server verwenden“). Beim späteren Koppeln geht der Bestand an den
+  Server (soweit das gebundene Konto es darf), die Konten kommen dann vom Server.
+- Mail vom Gerät: Jedes Gerät sendet selbst (eigener Postausgang, wartet bei fehlender Verbindung). Die Mail-Einstellungen des Kontos kommen
+  vom Server, das Passwort des Mail-Kontos nicht – es wird am Gerät einmal eingegeben. Protokolle als PDF-Anhang erzeugt nur ein Rechner mit
+  Edge/Chrome; am Handy über „Drucken › Als PDF speichern“.
+- Drucken öffnet den Druckdialog von Android („Als PDF speichern“), Downloads landen im Ordner „Downloads“.
 - APK: Jeder Stand im Repository wird gebaut; das Ergebnis steht dort unter „Releases“ (BMA-Servicebuch-x.y.z.apk, dazu das Programm als ZIP).
   Aufs Handy laden, „Installation aus dieser Quelle erlauben“, installieren. Updates einfach darüber installieren – die Daten bleiben.
-- Derselbe Dienst läuft auch auf einem Laptop: „python geraet.py“ starten und http://127.0.0.1:48715 öffnen. Das ist der einfachste Weg zum
-  Start ohne Netz, wenn der Server kein https mit vertrauenswürdigem Zertifikat hat.
+  Wer die App 1.4.0 benutzt hat: nach dem Update einmal koppeln (die 1.4.0 hielt nur eine Kopie im Speicher der Oberfläche).
+- Laptop: „python geraet.py“ starten und http://127.0.0.1:48715 öffnen – dasselbe wie in der App (Daten im Ordner geraet-daten).
 - https mit eigenem Zertifikat: Kennt das Gerät den Aussteller nicht, zeigt es den Fingerabdruck und merkt sich das Zertifikat nach Bestätigung.
 - Nicht auf einem Gerät geprüft: Die App wurde gebaut, aber hier nicht auf einem Handy ausprobiert (siehe GRENZEN).
 
@@ -261,8 +294,10 @@ GRENZEN UND HINWEISE (bitte lesen)
   per VPN. Sicherungen lassen sich verschlüsseln (siehe SICHERUNG). Auf den Geräten liegen die Daten im Speicher
   des Browsers (Schutz: automatisch abmelden, Offline-Frist, Fernlöschung).
 - Mail-Passwörter liegen wie alle Daten unverschlüsselt in der Datenbank des Servers; sie werden nie an ein Gerät ausgeliefert.
+- Die Daten liegen am Server und auf den Geräten unverschlüsselt in der Datenbank (Android verschlüsselt den Speicher der App von sich aus).
+  Eine eigene Verschlüsselung am Server ist noch nicht gebaut – siehe OFFENE-FUNKTIONEN.md, D8.
 - Die Android-App ist hier nur gebaut, nicht auf einem Gerät ausprobiert worden (Kamera-Berechtigung, Druckdialog, Speichern in „Downloads“,
-  Start des Dienstes). Der Geräte-Dienst selbst ist am PC getestet (tests\geraet_test.py).
+  Start des Servicebuchs in der App). Kopplung und Abgleich sind am PC mit geraet.py getestet (tests\kopplung_test.py, tests\browser_kopplung.py).
 - In anderer Form enthalten: die
   Bluetooth-Brücke (Browser können kein klassisches Bluetooth – Ersatz: „Abgleich per Datei“), der Seiteneditor
   (Seiten und Prüfpunkte sind bearbeitbar, die Reihenfolge der Wartungsschritte bleibt fest). Prüfungen aus dem
@@ -286,7 +321,8 @@ GRENZEN UND HINWEISE (bitte lesen)
 INHALT
 ------
 server.py                     Der Server
-geraet.py                     Geräte-Dienst: Oberfläche lokal ausliefern, Abgleich an den Server reichen (Laptop, Grundlage der Android-App)
+geraet.py                     Start auf dem Gerät: vollständiges Servicebuch mit eigener Datenbank (Laptop, Grundlage der Android-App)
+lib\kopplung.py               Kopplung: Einmal-Code, gekoppelte Geräte, Abgleich Gerät ↔ Server
 android\                      Android-App (Chaquopy + WebView), gebaut über .github\workflows\android.yml
 Dockerfile, docker-compose.yml  Server im Container (NAS), mit Chromium und Ghostscript
 OFFENE-FUNKTIONEN.md         Was aus dem Service Assistant noch fehlt bzw. zu entscheiden ist

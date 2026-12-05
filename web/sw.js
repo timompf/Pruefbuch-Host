@@ -1,5 +1,5 @@
 // BMA Servicebuch – Service Worker: Oberfläche ohne Verbindung starten (nur bei https bzw. localhost aktiv)
-const STAND = 'servicebuch-1.4.0';
+const STAND = 'servicebuch-1.5.0';
 const DATEIEN = ['./', 'index.html', 'app.css', 'katalog.json', 'wiki.json', 'manifest.webmanifest', 'symbol.png', 'symbol-192.png', 'symbol-512.png', 'profile/beispiel.json', 'zxing/zx.js', 'zxing/zxing_reader.wasm',
   'js/anlage.js', 'js/app.js', 'js/dateien.js', 'js/einsatz.js', 'js/einstellungen.js', 'js/fach.js', 'js/ibn.js', 'js/importe.js', 'js/katalogeditor.js', 'js/kern.js', 'js/kundenimport.js', 'js/kundenplan.js', 'js/listen.js', 'js/mail.js', 'js/mitlesen.js', 'js/plaus.js', 'js/protokoll.js', 'js/pruefung.js', 'js/qr.js', 'js/revision.js', 'js/scan.js', 'js/speicher.js', 'js/vorgaben.js', 'js/wiki.js', 'js/word.js',
   'wiki/g-akku.png', 'wiki/g-aufbau.png', 'wiki/g-brandfallsteuerung.png', 'wiki/g-erdschluss.png', 'wiki/g-funktionserhalt.png', 'wiki/g-fw-zugang.png', 'wiki/g-grenzwert.png', 'wiki/g-jahresplan.png', 'wiki/g-laufkarte.png', 'wiki/g-melderabstand.png', 'wiki/g-ringbus.png', 'wiki/g-stoerungssuche.png', 'wiki/g-treppenraum.png', 'wiki/g-ueberbrueckung.png', 'wiki/g-uebertragung.png', 'wiki/g-vernetzung.png', 'wiki/g-verzoegerung.png', 'wiki/g-waermepolster.png',
