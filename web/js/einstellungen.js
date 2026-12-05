@@ -82,7 +82,8 @@ document.addEventListener('click', e => {
 });
 A.bnZugang = async () => {
   let z; try { z = await api('zugang'); } catch (e) { toast(e.message, 'fehler'); return; }
-  const adr = [...new Set([location.origin, ...z.adressen])];
+  const adr = [...new Set([location.origin, ...z.adressen])].filter(a => new TextEncoder().encode(a).length <= 62 && !/^https?:\/\/(127\.|localhost)/.test(a));   // der QR-Code fasst 62 Zeichen; die Adresse des Geräte-Dienstes selbst ist für andere Geräte nutzlos
+  if (!adr.length) { toast('Für diese Adresse lässt sich kein QR-Code erzeugen (zu lang oder nur auf diesem Gerät gültig). Bitte die Adresse des Servers von Hand weitergeben.', 'fehler'); return; }
   dialog('Zugangs-QR für neue Geräte', `<p>Neue Geräte scannen diesen Code statt die Adresse des Servers zu tippen: mit der Kamera des Handys (öffnet das Servicebuch im Browser) oder in der Android-App unter „Server-QR scannen“.
     Danach meldet sich die Person mit ihrem Konto an${z.registrierung ? ' oder beantragt unter „Registrieren“ einen Zugang, den du hier unter „Offene Registrierungen“ freigibst' : ' (Registrierung neuer Personen: unter Vorgaben einschaltbar)'}. Das Gerät erscheint danach bei dem Konto unter „Angemeldete Geräte“.</p>
     <div class="zugangqr">${adr.map(a => `<figure>${qrSvg(a, '', 46)}<figcaption>${esc(a)}${a === location.origin ? ' <span class="marke blau">diese Adresse</span>' : ''}</figcaption></figure>`).join('')}</div>
@@ -222,10 +223,11 @@ A.saProbe = async () => {
   } catch (e) { info.innerHTML = `<p class="fehler">${esc(e.message)}</p>`; }
 };
 async function geraet(c) {
-  const w = await SP.warteschlange();
+  const w = await SP.warteschlange(), gd = await SP.geraetStatus();
   c.innerHTML = `<h2>Dieses Gerät</h2><dl class="daten"><dt>Verbindung</dt><dd>${S.online ? 'online' : 'offline'}</dd><dt>Letzter Abgleich</dt><dd>${esc(S.zuletzt || 'noch keiner')}</dd><dt>Ausstehende Änderungen</dt><dd>${S.offen}</dd>
     <dt>Wartende Dateien</dt><dd>${w.length}</dd><dt>Offline-Start</dt><dd>${isSecureContext && 'serviceWorker' in navigator ? 'möglich (https bzw. localhost)' : 'nicht möglich – dafür muss der Server über https erreichbar sein'}</dd></dl>
     <p><button class="b" data-a="syncJetzt">Jetzt abgleichen</button> <button class="b" data-a="gtVoll">Alles neu vom Server laden</button> <button class="b" data-a="gtInstall" ${window._installEvt ? '' : 'hidden'}>Als App installieren</button></p>
+    ${gd ? `<h3>${gd.app ? 'Android-App' : 'Geräte-Dienst'}</h3><p id="gt-server">Die Oberfläche läuft auf diesem Gerät (Start ohne Netz möglich) und gleicht mit dem Server <b>${esc(gd.server)}</b> ab${gd.fingerabdruck ? ' (Zertifikat fest hinterlegt)' : ''}. Die Adresse lässt sich nach dem Abmelden auf der Anmeldeseite ändern.</p>` : ''}
     <h3>Datenumfang dieses Geräts</h3><p><label>Auf dieses Gerät laden: <select data-c="gtUmfang" id="gt-umfang" aria-label="Datenumfang"><option value="">alles, was für mich freigegeben ist</option><option value="zugewiesen" ${S.umfang === 'zugewiesen' ? 'selected' : ''}>nur meine Anlagen (zuständiger Techniker, dazu Anlagen mit eigenem Termin in den nächsten Tagen)</option></select></label></p>
     <p class="mut klein">${S.umfang === 'zugewiesen' ? `Zusätzlich nachgeladen: ${S.plus.length} Anlage(n) – z. B. durch den Scan einer Anlagenkennung. ` : ''}Weniger Daten bedeuten schnelleren Abgleich und weniger Kundendaten auf dem Gerät. Eine andere Anlage holt der Scan ihrer Kennung (Übersicht › „QR scannen“) nach, soweit sie für dich freigegeben ist.</p>
     <p><button class="b" data-a="gtBereinigen">Lokale Daten bereinigen …</button></p>
@@ -262,8 +264,10 @@ addEventListener('beforeinstallprompt', e => { e.preventDefault(); window._insta
 A.gtInstall = () => window._installEvt?.prompt();
 
 function info(c) {
-  c.innerHTML = `<h2>Über das BMA Servicebuch</h2><p>Version 1.3.1 – Zusammenführung von <b>BMA Prüfbuch</b> (V97) und <b>Service Assistant</b> (v86), neu aufgebaut.</p>
+  c.innerHTML = `<h2>Über das BMA Servicebuch</h2><p>Version 1.4.0${window.SBAndroid?.version ? ` (Android-App ${esc(window.SBAndroid.version())})` : ''} – Zusammenführung von <b>BMA Prüfbuch</b> (V97) und <b>Service Assistant</b> (v86, ergänzt um v87–v89), neu aufgebaut.</p>
     <ul><li>Aus dem Prüfbuch: Kundenübersicht mit Quartalsfarben, alle Anlagentypen (BMA, EMA, RWA, SAA/ELA, Feststellanlage, Sicherheitsbeleuchtung), Prüfpunktkataloge mit „gilt für Wartung/Inspektion“, Inbetriebnahme, Ab- und Anmeldung der ÜE, Netzteilrechnung, Offline-Betrieb mit Server, Dokumentablage.</li>
-    <li>Aus dem Service Assistant: Melder-Matrix, Steuermatrix, Mithören der Schnittstelle, Import von Melderlisten und Ereignisspeichern (Esser, Hekatron, Hertek, Notifier), Ereignisabgleich, Einsätze mit Unterschrift, Montageplanung, Unterweisung, Aufträge mit Positionen und Verlauf, Kalender mit eigenen Terminen, Listen und Auswertungen, Statistik, Steuergruppen mit Einheiten, Geräteverwaltung mit Fernlöschung.</li></ul>
+    <li>Aus dem Service Assistant: Melder-Matrix, Steuermatrix, Mithören der Schnittstelle, Import von Melderlisten und Ereignisspeichern (Esser, Hekatron, Hertek, Notifier), Ereignisabgleich, Einsätze mit Unterschrift, Montageplanung, Unterweisung, Aufträge mit Positionen und Verlauf, Kalender mit eigenen Terminen, Listen und Auswertungen, Statistik, Steuergruppen mit Einheiten, Geräteverwaltung mit Fernlöschung.</li>
+    <li>Neu in 1.4 (aus dem Service Assistant v87–v89): Protokolle nachträglich bearbeiten (Revisionen R01, R02 …), Einsatzart Abnahme, interne Aufträge und Folgeschritte im selben Auftrag, EP-Positionen, Reiter der Auftragsseite, Pläne als PDF,
+    Mail-Versand mit Versandnachweis, Codes live scannen, Datenumfang je Gerät, Tätigkeiten je Hersteller und Fabrikat, Android-App und Geräte-Dienst.</li></ul>
     <p class="mut">${esc(F.KAT.stand)}</p>`;
 }
