@@ -38,11 +38,11 @@ jobs:
           (cd .. && python tests/server_test.py && python tests/server_test_v14.py)
       - name: APK bauen
         run: gradle --no-daemon --stacktrace assembleRelease 2>&1 | tee ../build.log; test ${PIPESTATUS[0]} -eq 0
-      - name: Programm als ZIP packen (Server, Oberfläche, Tests – ohne Android-Projekt)
+      - name: Programm als ZIP packen (Server, Oberfläche, Tests, Android-Projekt)
         run: |
           cd ..
           mkdir -p paket/BMA-Servicebuch
-          git archive HEAD -- . ':!android' ':!.github' ':!.gitignore' | tar -x -C paket/BMA-Servicebuch
+          git archive HEAD | tar -x -C paket/BMA-Servicebuch
           (cd paket && zip -qr "../BMA-Servicebuch-${{ steps.v.outputs.ver }}.zip" BMA-Servicebuch)
       - name: APK und ZIP bereitstellen (Release)
         env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }

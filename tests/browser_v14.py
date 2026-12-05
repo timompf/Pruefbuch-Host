@@ -220,7 +220,10 @@ with sync_playwright() as p:
     rc = [u for u in api("/api/benutzer")["liste"] if u["login"] == "tom"][0]["rechte"]
     assert rc["taetigV"] == 2 and "abnahme" not in rc["taetig"] and rc["taetigHer"] == {"Hekatron|Integral IP": ["inspektion"]}, rc
     expect(pg.locator("tr", has_text="Tom Tech")).to_contain_text("eigene Tätigkeiten für Hekatron Integral IP")
-    pg.locator('[data-a="bnZugang"]').click(); expect(pg.locator("dialog[open] .zugangqr svg").first).to_be_visible(); expect(pg.locator("dialog[open] .zugangqr")).to_contain_text(URL); ok(pg)
+    pg.locator('[data-a="bnZugang"]').click(); pg.wait_for_timeout(800)
+    if pg.locator("dialog[open] .zugangqr").count():      # Adresse im Netz vorhanden: QR-Code mit dieser Adresse, nie mit 127.0.0.1 (für andere Geräte nutzlos)
+        expect(pg.locator("dialog[open] .zugangqr svg").first).to_be_visible(); assert "127.0.0.1" not in pg.locator("dialog[open] .zugangqr").inner_text(); ok(pg)
+    else: toast(pg, "kein QR-Code")
 
     # ------------------------------------------------ Datenumfang, Kennung nachladen, Bereinigen
     pg.goto(URL + "/#/einstellungen/geraet"); pg.select_option("#gt-umfang", "zugewiesen"); toast(pg, "nur deine Anlagen"); pg.wait_for_timeout(800)

@@ -1,0 +1,189 @@
+# BMA Servicebuch 1.4.0 – offene Funktionen (Stand 05.12.2026)
+
+Grundlage: Vergleich des Servicebuchs 1.3.1 mit dem Service Assistant v89 und der Nachbau-Anleitung „seit v86“ (v87, v88, v89, Abschlussdurchsicht, „Noch nicht gebaut“).
+
+**Wichtig zum Verständnis:** Das Servicebuch ist kein älterer Service Assistant, sondern ein Neubau (BMA Prüfbuch V97 + Service Assistant v86) mit eigenem Server, eigener Datenhaltung (Abgleich je Feld) und eigener Oberfläche. Funktionen des Service Assistant lassen sich deshalb nicht kopieren; jede wurde in der Bauweise des Servicebuchs nachgebaut.
+
+**Wie geprüft wurde:** v87–v89 Punkt für Punkt gegen den Quelltext beider Programme. Die älteren Funktionen des Service Assistant (bis v86) über die Liste seiner Schnittstellen, die Überschriften seiner Oberfläche und Stichwortsuche im Servicebuch – nicht Zeile für Zeile. Abschnitt A kann deshalb unvollständig sein.
+
+Aufwand: klein = bis etwa ein halber Tag, mittel = ein bis zwei Tage, groß = mehrere Tage (jeweils Bau und Test in einer Sitzung wie dieser).
+
+---
+
+## Was in 1.4.0 umgesetzt ist (zur Einordnung)
+
+| Nachbau-Anleitung | Stand im Servicebuch 1.4.0 |
+|---|---|
+| 87.2 Offline-Frist | vorhanden (Anmeldung nach Ablauf nur mit Verbindung); neu: Sitzung endet, wenn die Frist während der Sitzung abläuft |
+| 87.3 Unterweisung statt Einweisung | umgesetzt (Einsatzart, Abschnitte, Protokoll); siehe B8 zu den Katalogtexten |
+| 87.5 Mail-Versand | umgesetzt: Einstellungen je Konto, Testmail, Dokumente/Pläne/Protokolle, PDF am Server, Versandnachweis, Postausgang am Server |
+| 88.2 Einsatzabschluss ganz oder gar nicht | umgesetzt (Status, Unterschriften und Protokoll gehen als eine Änderung) |
+| 88.3 Fernlöschung, 88.4 kaputte Anfragen | waren vorhanden; neue Schnittstellen sind mitgeprüft |
+| 89.1 Textfelder, Kunden-Nr. | umgesetzt (Kunden-Nr. und Suche waren vorhanden) |
+| 89.2 Geräte | vorhanden (Administrator sieht alle, jede Person ihre eigenen); siehe B7 |
+| 89.8 / 89.9 Revisionen | umgesetzt für Wartung/Inspektion, Inbetriebnahme und Einsätze, auch ohne Verbindung |
+| 89.10 EP-Positionen | umgesetzt |
+| 89.11 Aufträge, Vorgänge, Abnahme, interne Aufträge | umgesetzt; Folgeschritte entstehen im bestehenden Auftrag |
+| 89.12 Pläne als PDF | umgesetzt (Verkleinern mit Ghostscript am Server) |
+| 89.13 Kundenimport | umgesetzt (Kundenname, Anlagennummer, Summenzeilen; Kündigen/Rückkehr war vorhanden) |
+| 89.14 Kopfzeile und Knopfleisten auf dem Handy | umgesetzt, bei 390 px geprüft |
+| 89.15 Codes live scannen | umgesetzt für die Anlagenkennung und den Zugangs-QR |
+| Abschlussdurchsicht v89 | umgesetzt: Revision und Abgleich (Konflikt statt Zusammenführen), Prüfung in Revision zählt als durchgeführt, Löschen abgelehnt |
+| „Noch nicht gebaut“ 1–4 | umgesetzt, 1 und 2 in angepasster Form – siehe C |
+
+---
+
+## A. Funktionen des Service Assistant (bis v86), die im Servicebuch fehlen
+
+### A1. Pflichten des Betreibers
+- **Was:** Abschnitt „Pflichten des Betreibers“ bei der Übergabe (Begehungen, Betriebsbuch, eingewiesene Personen, Instandhaltung …) mit Bestätigung.
+- **Bewirkt:** Der Betreiber bestätigt, dass er auf seine Pflichten hingewiesen wurde; steht im Übergabeprotokoll.
+- **Warum offen:** Im Servicebuch gibt es dafür nur die frei einstellbare Übergabe-Checkliste (Einstellungen › Vorgaben). Der eigene Abschnitt des Service Assistant wurde beim Neubau nicht übernommen.
+- **Voraussetzungen:** keine; Texte liegen im Service Assistant und im Projektdokument „Betreiberpflichten“ vor.
+- **Aufwand:** klein.
+
+### A2. Montage-Dokumentation: Anlagenteile mit Seriennummer / Adresse
+- **Was:** In der Errichtung je gesetztem Teilnehmer Ort, Seriennummer bzw. Adresse, Sockel, Foto; Fortschritt je Bereich; „Besonderheiten der Montage“.
+- **Bewirkt:** Nachweis, was wo montiert wurde; Grundlage für die Inbetriebnahme.
+- **Warum offen:** Das Servicebuch kennt bei der Errichtung nur Anforderungen und Zeitplan. Die Teileliste braucht ein eigenes Datenmodell (Bezug zu Meldegruppen und Bereichen).
+- **Voraussetzungen:** Entscheidung, ob die Teile an Meldegruppen/Meldern hängen oder eine eigene Liste sind.
+- **Aufwand:** mittel bis groß.
+
+### A3. Reiter „Zusammenfassung“ der Prüfung
+- **Was:** Gesamtübersicht aller prüfungsrelevanten Daten mit Sprung in die Bereiche.
+- **Bewirkt:** Schneller Überblick vor dem Abschluss.
+- **Warum offen:** Im Servicebuch übernehmen das die Schrittleiste mit „n offen“, der Abschluss-Schritt und die Protokoll-Vorschau. Ein eigener Reiter wäre doppelt.
+- **Voraussetzungen:** Entscheidung, ob die vorhandene Form reicht.
+- **Aufwand:** klein bis mittel.
+
+### A4. Prüfzeiten: Start und Ende je Tag, Pausieren und Fortsetzen
+- **Was:** Zeitstempel je Prüftag, Pause mit Abfrage zur Übertragungseinrichtung.
+- **Bewirkt:** Arbeitszeitnachweis im Protokoll.
+- **Warum offen:** Das Servicebuch führt Wartungstage sowie Beginn und Abschluss, aber keine Pausen. Gehört zum zurückgestellten Bereich „Prüfungen“.
+- **Voraussetzungen:** keine.
+- **Aufwand:** klein bis mittel.
+
+### A5. Eigener Reiter „Fotos“, Fotos an allen Stellen
+- **Was:** Fotos an Meldern, Ansteuerungen, Bereichen, Einsätzen; Sammelansicht je Anlage; Anhang „Fotos“ im Protokoll.
+- **Warum offen:** Das Servicebuch hat Fotos an Mängeln und die Dokumentart „Foto“. Weitere Stellen wurden nicht nachgebaut.
+- **Voraussetzungen:** keine (Ablage und Warteschlange für Dateien sind vorhanden).
+- **Aufwand:** mittel.
+
+### A6. Getrennte Protokolle und Schallpegelmessung in der Wartung
+- **Was:** Gesamt-, Einzel- und Schallmessungsprotokoll; Schallpegel auch außerhalb der Inbetriebnahme.
+- **Warum offen:** Im Servicebuch gibt es je Prüfung ein Protokoll; die Schallmessung steht nur in der Inbetriebnahme.
+- **Voraussetzungen:** Entscheidung, ob getrennte Protokolle gebraucht werden.
+- **Aufwand:** mittel.
+
+### A7. Vertragsdetails und „Bestandteile der Anlage“
+- **Was:** Notdienst, eigene Punkte, Bestandteile mit Anzahl („wie viele geprüft“).
+- **Warum offen:** Das Servicebuch nutzt das Modell des Prüfbuchs (Vertragsart, Quartale, Gerätelisten je Anlagentyp). Beides nebeneinander wäre doppelt.
+- **Voraussetzungen:** Entscheidung für eines der beiden Modelle.
+- **Aufwand:** mittel.
+
+### A8. In anderer Form vorhanden (keine Lücke, aber anders als im Service Assistant)
+- „Meine Übersicht“ je Techniker → Filter „Techniker“ in Übersicht, Kalender und Listen.
+- Laufzettel als eigene Liste → Laufzettel als Word-Dokument am Auftrag (ausgeben und einlesen).
+- Frei benennbare Rollen → vier feste Rollen plus Rechte je Benutzer.
+- Bluetooth-Brücke → „Abgleich per Datei“. Verschlüsselte Datenbank → verschlüsselte Sicherungen.
+- Entscheidung nötig, ob eine dieser Formen an den Service Assistant angeglichen werden soll.
+
+---
+
+## B. Neuerungen aus der Änderungshistorie (v87–v89), die nicht übernommen wurden
+
+### B1. Integral Scan (87.4) – auf Ihre Anweisung zurückgestellt
+- **Was:** Etiketten der Hekatron-Ringteilnehmer scannen (DataMatrix), Nummern zuweisen, XML im Format der Integral-Scan-App, Übernahme in die Anlage.
+- **Voraussetzungen:** Das Lesemodul (zxing) und der Live-Scan sind seit 1.4 vorhanden; es fehlen Scanlisten, Typtabelle, XML und Übernahme.
+- **Aufwand:** mittel.
+
+### B2. Mangel nur als Bemerkung, Beschreibung ohne Limit (89.3) – zurückgestellt („Prüfungen und Mängel“)
+- **Was:** Ein festgestellter Mangel wird nur als Bemerkung ins Protokoll übernommen; dann ist keine Mangelart nötig.
+- **Stand:** Im Servicebuch legt jedes Ergebnis „Defekt“, „Eingeschränkt funktionsfähig“ oder „Austausch erforderlich“ beim Abschluss einen Mangel an. Der Server nimmt Texte bis 20 000 Zeichen an; die Eingabefelder sind unverändert.
+- **Aufwand:** klein bis mittel.
+
+### B3. Ergebnisse Funktionsfähig / Eingeschränkt / Nicht funktionsfähig (89.4) – zurückgestellt
+- **Stand:** Das Servicebuch nutzt die Ergebnisliste des Prüfbuchs (Geprüft, Defekt, Eingeschränkt funktionsfähig, Austausch erforderlich …). „Eingeschränkt funktionsfähig“ gibt es also schon; die eigene Wortwahl für Funktionsprüfpunkte fehlt.
+- **Voraussetzungen:** Festlegen, welche der 204 Prüfpunkte Funktionsprüfpunkte sind.
+- **Aufwand:** klein bis mittel.
+
+### B4. Plausibilität der Prüfpunkte, Inspektionsumfang (89.5) – zurückgestellt
+- **Stand:** Das Servicebuch hat die Plausibilitätsprüfung des Prüfbuchs (Hinweise mit Bestätigung). Die Regeln des Service Assistant („Entfällt“ nicht bei Pflichtpunkten, „geprüft“ nur mit Ergebnis) fehlen; „Alle offenen: Geprüft“ gibt es weiter.
+- **Aufwand:** mittel.
+
+### B5. Quartal gegen Intervall beim Start (89.6) – zurückgestellt
+- **Stand:** Der Abschluss prüft Wartungstag gegen Quartal und doppelte Quartale; beim Start gibt es keine Rückfrage zum Intervall.
+- **Aufwand:** klein.
+
+### B6. Ansteuerungs-Matrix wie die Melder-Matrix (89.7) – zurückgestellt
+- **Stand:** Steuergruppen haben das Feld „Art“ (entspricht dem Steuerungstyp) und Einheiten mit Ergebnis je Einheit; bedient wird über Auswahlfelder, nicht über anklickbare Felder.
+- **Aufwand:** mittel.
+
+### B7. Geräte einem Benutzer von Hand zuordnen (89.2) – nicht nötig
+- **Warum:** Im Servicebuch meldet sich jedes Gerät mit einem Konto an und gehört damit zu diesem Konto. Eine Zuordnung von Hand hätte nichts zuzuordnen.
+
+### B8. „Einweisung“ in den Katalogen der Inbetriebnahme – Entscheidung nötig
+- **Stand:** Die Inbetriebnahme-Kataloge stammen aus dem Prüfbuch und nennen z. B. „Einweisung durch …“ und „Einweisungsprotokoll“. Sie sind Fachinhalt des Prüfbuchs und wurden nicht umbenannt.
+- **Aufwand:** klein (Texte in `web/katalog.json`), wenn gewünscht.
+
+### B9. Postausgang auf dem Gerät – offen
+- **Was:** Im Service Assistant wartet eine Mail auf dem Gerät, bis es wieder Verbindung hat.
+- **Stand:** Im Servicebuch sendet der Server; ohne Verbindung zum Server lässt sich keine Mail absenden. Der Postausgang am Server fängt nur den Ausfall des Mail-Servers ab.
+- **Voraussetzungen:** Warteschlange auf dem Gerät (wie bei Dateien).
+- **Aufwand:** klein bis mittel.
+
+### B10. Kundenimport: einzelne Änderungen abwählen
+- **Stand:** Abwählen geht je Zeile, nicht je Änderung innerhalb einer Zeile.
+- **Aufwand:** klein.
+
+### B11. Nicht zutreffend
+- 87.1 „Host“ statt „Zentrale“: Das Servicebuch nennt den Abgleichserver „Server“.
+- 88.1 FastAPI: Das Servicebuch hat einen eigenen Server ohne FastAPI.
+- PDF-Erzeugung in der App für den Mail-Versand: entfällt, der Server wandelt um.
+
+---
+
+## C. Punkte „Noch nicht gebaut“ der Nachbau-Anleitung – umgesetzt, mit Abweichungen
+
+### C1. Kopplung per QR-Code, Freigabe durch den Administrator
+- **Umgesetzt:** Zugangs-QR (Einstellungen › Benutzer) mit der Adresse des Servers; die App und der Browser lesen ihn. Zugang über Anmeldung oder Registrierung mit Freigabe (war vorhanden). Das Gerät gehört danach zum Konto.
+- **Abweichung:** Der QR enthält keinen Einmal-Code und keinen Fingerabdruck. Ein Code, der die Registrierung gleich einem bestimmten Konto zuordnet, fehlt.
+- **Warum:** Das Servicebuch kennt keine Kopplung wie der Service Assistant; Geräte melden sich am Server an.
+- **Aufwand für den Einmal-Code:** klein bis mittel. **Entscheidung nötig.**
+
+### C2. Lokale Datenbank bereinigen, Auswahl was neu synchronisiert wird
+- **Umgesetzt:** Einstellungen › Dieses Gerät: „alles“ oder „nur meine Anlagen“, nachgeladene Anlagen behalten oder nicht.
+- **Offen:** feinere Auswahl (einzelne Kunden oder Anlagen je Gerät).
+- **Aufwand:** klein bis mittel.
+
+### C3. Rechte: neue Tätigkeiten, je Hersteller und Fabrikat – umgesetzt
+### C4. Scan der Kennung einer nicht synchronisierten Anlage – umgesetzt
+
+---
+
+## D. Offen wegen technischer Abhängigkeiten oder fehlender Prüfmöglichkeit
+
+### D1. Android-App: nicht auf einem Gerät ausprobiert
+- **Stand:** Das Projekt liegt unter `android/`, der Geräte-Dienst ist am PC getestet. Ob der Build auf GitHub durchläuft, steht im Abschlussbericht dieser Sitzung. Auf einem Handy geprüft wurde nichts: Start des Dienstes, Kamera-Berechtigung, Druckdialog, Speichern in „Downloads“, Verhalten im Hintergrund.
+- **Fehlt gegenüber der App des Service Assistant:** Abgleich im Hintergrund bei geschlossener App; Öffnen der App durch den QR-Code des Anlagenschilds (der QR enthält die Adresse des Servers und öffnet den Browser – in der App „QR scannen“ benutzen).
+- **Voraussetzungen:** Test auf einem Android-Gerät; für den Hintergrund-Abgleich eigener Android-Code (WorkManager).
+- **Aufwand:** Gerätetest durch Sie; Hintergrund-Abgleich mittel.
+
+### D2. Protokolle als PDF im Mail-Versand
+- **Abhängigkeit:** Am Server muss Edge, Chrome oder Chromium installiert sein (Windows hat Edge; das Docker-Image bringt Chromium mit). Ohne Browser gehen nur Dokumente der Ablage.
+
+### D3. Pläne verkleinern
+- **Abhängigkeit:** Ghostscript am Server. In dieser Umgebung war keines installiert; geprüft ist deshalb nur der Weg ohne Verkleinerung (Datei bleibt unverändert, Hinweis ab 5 MB). Der Code für das Verkleinern stammt unverändert aus dem Service Assistant.
+
+### D4. Mail-Passwörter
+- **Stand:** unverschlüsselt in der Datenbank des Servers (wie alle Daten des Servicebuchs); sie werden nie an ein Gerät ausgeliefert.
+- **Entscheidung nötig**, ob das reicht oder ein Schlüssel am Server eingeführt werden soll (Aufwand mittel).
+
+### D5. To-Do.txt nicht einsehbar
+- Der Zugriff auf `Schreibtisch/Claude` wurde in dieser Sitzung abgelehnt. Punkte, die nur in der To-Do.txt stehen, sind nicht berücksichtigt.
+
+### D6. Revision übernommener Protokolle
+- Aus dem Prüfbuch oder dem Service Assistant übernommene Protokolle lassen sich nicht nachträglich bearbeiten (es fehlen die Einzelergebnisse). Bewusst so gelassen.
+
+### D7. Nicht geprüft (wie bisher)
+- Echter Windows-Server und Autostart, https im Firmennetz, echte Zentralen, echte Herstellerdateien, iPhone. Neu: echter Mail-Server (geprüft mit einem Testserver ohne Verschlüsselung und Anmeldung).

@@ -781,6 +781,8 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if p.startswith("/api/"):
                 self.api(m, p[5:].strip("/"), q)
+            elif m == "GET" and p == "/geraet/status":
+                self.antwort(200, {"geraet": False})      # die Oberfläche fragt, ob sie über den Geräte-Dienst (geraet.py, Android-App) läuft
             elif m == "GET":
                 self.statisch(p)
             else:

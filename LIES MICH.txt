@@ -1,4 +1,4 @@
-BMA Servicebuch – Version 1.3.1
+BMA Servicebuch – Version 1.4.0
 ================================
 
 Neu aufgebaute Zusammenführung von „BMA Prüfbuch“ (Server-Hosting V 0.0.9.7 / Version 97) und
@@ -121,6 +121,59 @@ Neu in Version 1.3 (die zuvor weggelassenen Funktionen beider Programme, Importe
   verschlüsselte Sicherungen.
 
 
+Neu in Version 1.4 (Nachbau der Neuerungen des Service Assistant v87 bis v89, Android-App)
+- Protokolle nachträglich bearbeiten: Eine abgeschlossene Wartung, Inspektion, Inbetriebnahme oder ein abgeschlossener Einsatz lässt sich über
+  „Protokoll bearbeiten“ wieder öffnen (Begründung freiwillig: Nachprüfung, Anpassung, Korrektur …). Beim erneuten Abschließen entsteht die
+  Fassung R02, R03 …; dafür muss der Techniker neu unterschreiben. Die frühere Fassung bleibt erhalten („R01 ansehen“), bis zum Abschluss gilt
+  sie weiter, „Bearbeitung verwerfen“ stellt sie wieder her. Der Server sichert die gültige Fassung selbst und vergibt die Nummern. Das geht
+  auch ohne Verbindung; haben Server und Gerät unterschiedlich weitergearbeitet, bleibt der Stand des Servers und die Fassung des Geräts steht
+  unter Einstellungen › Server bei den gleichzeitigen Änderungen.
+- Aufträge: Seite mit Reitern (Aufträge | Instandsetzungen | Inbetriebnahme · Abnahme · Übergabe). Im Auftrag stehen unter „Vorgänge“ seine
+  Einsätze; weitere (Errichtung, Unterweisung, Abnahme, Übergabe, Instandsetzung) werden dort im selben Auftrag angelegt. Folgeschritte nach
+  einer Errichtung entstehen im bestehenden Auftrag, nicht als neuer. Positionen als fest / EP (Eventualposition) / EP beauftragt („+ n EP“).
+- Interne Aufträge: Ein Einsatz ohne Auftrag bekommt von selbst einen internen Auftrag IA + Jahr + Kalenderwoche + laufende Nummer (z. B.
+  IA26491001). Er steht nicht bei den Aufträgen (Filter „Interne Aufträge“) und lässt sich „in Auftrag umwandeln“. Jedes Gerät zählt in einem
+  eigenen Tausenderblock; trifft eine Nummer doch doppelt ein, vergibt der Server die nächste freie.
+- Neue Einsatzart „Abnahme“ (Sachverständiger, Datum, Ergebnis, Mängel aus dem Bericht); die Übergabe verweist auf die Abnahmen der Anlage.
+  „Unterweisung“ statt „Einweisung / Unterweisung“ (die „Einweisung der Feuerwehr“ bleibt Inhalt der Unterweisung).
+- Pläne als PDF: Anlage › Dokumente › Reiter „Pläne“ – mehrere PDF auf einmal, je Datei Bezeichnung, Planart (Plan / Feuerwehrlaufkarten),
+  Stand und Datum; eine neue Version ersetzt die alte. Angenommen werden nur PDF-Dateien. Ist am Server Ghostscript installiert, lassen sich
+  große Pläne beim Hochladen verkleinern; sonst kommt ab 5 MB ein Hinweis.
+- Mail-Versand: Einstellungen › E-Mail (eigener Ausgangsserver je Benutzer, Testmail). Dokumente und Pläne über ✉ bzw. „Ausgewählte per Mail“,
+  Protokolle über „Per E-Mail …“ – Protokolle gehen immer als PDF (der Server braucht dafür Edge, Chrome oder Chromium). Empfängervorschlag
+  aus den Ansprechpartnern, Versandnachweis am Dokument und in der Dokumentation. Ist der Ausgangsserver nicht erreichbar, liegt die Mail im
+  Postausgang des Servers und wird alle 5 Minuten erneut versucht.
+- Codes live scannen: „QR scannen“ liest die Anlagenkennung aus dem Kamerabild (beiliegendes Lesemodul, auch in Firefox und Safari; die
+  Kamera braucht https, die App oder den Geräte-Dienst). Eine Kennung, die das Gerät nicht kennt, wird beim Server nachgeschlagen und die
+  Anlage nachgeladen (soweit freigegeben).
+- Datenumfang je Gerät (Einstellungen › Dieses Gerät): alles oder nur die eigenen Anlagen; „Lokale Daten bereinigen“ verwirft die Kopie auf
+  dem Gerät und lädt nur das Gewählte neu (nicht abgeglichene Änderungen bleiben).
+- Rechte: Einsatzarten einzeln (Instandsetzung, Errichtung, Abnahme, Übergabe/Unterweisung), dazu Revision und Mail-Versand; abweichende
+  Tätigkeiten je Hersteller und Fabrikat (z. B. Hekatron Integral IP nur Inspektion). Bisherige Rechte gelten unverändert weiter.
+- Zugangs-QR (Einstellungen › Benutzer): Neue Geräte scannen die Adresse des Servers statt sie zu tippen; Anmeldung bzw. Registrierung mit
+  Freigabe wie bisher.
+- Offline-Frist: Läuft sie während der Sitzung ab, endet die Sitzung; neu anmelden geht dann nur mit Verbindung zum Server.
+- Kundenliste: geänderter Kundenname bei gleicher Kunden-Nr. und geänderte Anlagennummer werden als Änderung erkannt (statt Konflikt bzw.
+  doppelter Anlage), Summen- und Zwischenzeilen werden mit Hinweis übersprungen.
+- Handy: Kopfzeile und Knopfleisten im Raster, Textfelder wachsen mit dem Text, nichts ragt über den Bildschirm.
+- Android-App und Geräte-Dienst: siehe unten. Docker-Dateien für den Server auf einem NAS: Dockerfile, docker-compose.yml.
+Noch nicht übernommen (bewusst zurückgestellt bzw. offen): siehe OFFENE-FUNKTIONEN.md.
+
+
+ANDROID-APP UND GERÄTE-DIENST
+-----------------------------
+- Die Android-App (Ordner android\, gebaut über GitHub Actions) zeigt dieselbe Oberfläche. Sie liefert sie auf dem Gerät selbst aus – dadurch
+  startet sie ohne Netz und ohne https, und die Kamera steht für den Live-Scan bereit – und reicht den Abgleich an den Servicebuch-Server
+  weiter. Beim ersten Start die Adresse des Servers eintragen oder den Zugangs-QR scannen (Einstellungen › Benutzer am PC).
+  Drucken öffnet den Druckdialog von Android („Als PDF speichern“), Downloads landen im Ordner „Downloads“.
+- APK: Jeder Stand im Repository wird gebaut; das Ergebnis steht dort unter „Releases“ (BMA-Servicebuch-x.y.z.apk, dazu das Programm als ZIP).
+  Aufs Handy laden, „Installation aus dieser Quelle erlauben“, installieren. Updates einfach darüber installieren – die Daten bleiben.
+- Derselbe Dienst läuft auch auf einem Laptop: „python geraet.py“ starten und http://127.0.0.1:48715 öffnen. Das ist der einfachste Weg zum
+  Start ohne Netz, wenn der Server kein https mit vertrauenswürdigem Zertifikat hat.
+- https mit eigenem Zertifikat: Kennt das Gerät den Aussteller nicht, zeigt es den Fingerabdruck und merkt sich das Zertifikat nach Bestätigung.
+- Nicht auf einem Gerät geprüft: Die App wurde gebaut, aber hier nicht auf einem Handy ausprobiert (siehe GRENZEN).
+
+
 WAS BRAUCHT ES
 --------------
 - Server: ein dauerhaft laufender Rechner (Windows oder Linux) mit Python 3.8 oder neuer (python.org,
@@ -190,6 +243,8 @@ SICHERUNG
 
 EINSTELLUNGEN (einstellungen.json, alle optional)
 ------------------------------------------------
+pdf_browser (Pfad zu Edge/Chrome/Chromium für Protokolle als PDF im Mail-Versand; leer = selbst suchen), ghostscript (Pfad für „PDF
+verkleinern“; leer = selbst suchen), mail_takt_min (5 – so oft versucht der Server den Postausgang),
 adresse, port, daten (Datenordner, z. B. "D:\\Servicebuch-Daten"), zertifikat, schluessel, max_upload_mb (200),
 sicherung_uhrzeit ("02:00"), sicherung_tage (14), papierkorb_tage (30), sitzung_tage (30 – so lange bleibt ein
 Gerät angemeldet, auch ohne Verbindung), max_antwort_mb (16), offline_tage (14 – so lange nach dem letzten
@@ -205,7 +260,10 @@ GRENZEN UND HINWEISE (bitte lesen)
   Datenbank). Server und Datenträger schützen (Windows-Anmeldung, BitLocker), Zugang nur im Firmennetz oder
   per VPN. Sicherungen lassen sich verschlüsseln (siehe SICHERUNG). Auf den Geräten liegen die Daten im Speicher
   des Browsers (Schutz: automatisch abmelden, Offline-Frist, Fernlöschung).
-- In anderer Form enthalten: die Android-App (die Web-App lässt sich auf Smartphones installieren), die
+- Mail-Passwörter liegen wie alle Daten unverschlüsselt in der Datenbank des Servers; sie werden nie an ein Gerät ausgeliefert.
+- Die Android-App ist hier nur gebaut, nicht auf einem Gerät ausprobiert worden (Kamera-Berechtigung, Druckdialog, Speichern in „Downloads“,
+  Start des Dienstes). Der Geräte-Dienst selbst ist am PC getestet (tests\geraet_test.py).
+- In anderer Form enthalten: die
   Bluetooth-Brücke (Browser können kein klassisches Bluetooth – Ersatz: „Abgleich per Datei“), der Seiteneditor
   (Seiten und Prüfpunkte sind bearbeitbar, die Reihenfolge der Wartungsschritte bleibt fest). Prüfungen aus dem
   Service Assistant kommen als kurze Protokolle, Benutzerkonten des SA werden nicht übernommen.
@@ -228,12 +286,17 @@ GRENZEN UND HINWEISE (bitte lesen)
 INHALT
 ------
 server.py                     Der Server
+geraet.py                     Geräte-Dienst: Oberfläche lokal ausliefern, Abgleich an den Server reichen (Laptop, Grundlage der Android-App)
+android\                      Android-App (Chaquopy + WebView), gebaut über .github\workflows\android.yml
+Dockerfile, docker-compose.yml  Server im Container (NAS), mit Chromium und Ghostscript
+OFFENE-FUNKTIONEN.md         Was aus dem Service Assistant noch fehlt bzw. zu entscheiden ist
 mitlesen.py                   Schnittstellen-Helfer (Laptop an der Zentrale)
 Server starten.cmd / start.sh Server starten
 Autostart einrichten.cmd      Start beim Hochfahren (Windows, als Administrator)
 Schnittstelle mithoeren.cmd   Schnittstellen-Helfer starten
 einstellungen.json            Einstellungen
-lib\                          Leser für Ereignisspeicher/Notifier (aus dem Service Assistant), Prüfbuch- und SA-Übernahme
+lib\                          Leser für Ereignisspeicher/Notifier (aus dem Service Assistant), Prüfbuch- und SA-Übernahme, post.py (Mail),
+                              pdfwandler.py (Protokolle als PDF, Pläne verkleinern)
 web\                          Die Oberfläche (Web-App), katalog.json mit Prüfpunkten, wiki.json, vorlagen\ (Word/Excel),
                               profile\ für die Schnittstelle
 tests\                        Automatische Tests und Beispieldateien

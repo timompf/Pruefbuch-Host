@@ -1,3 +1,55 @@
+BMA Servicebuch – Prüfbericht Version 1.4.0 (Nachbau Service Assistant v87–v89, Android-App, 05.12.2026)
+=====================================================================================================
+
+A. VORGEHEN
+-----------
+1. Vergleich: Nachbau-Anleitung „seit v86“ Punkt für Punkt gegen den Quelltext des Service Assistant v89 und des Servicebuchs 1.3.1.
+   Ergebnis je Punkt: FUNKTIONSABGLEICH.txt, Abschnitt F. Was fehlt oder zu entscheiden ist: OFFENE-FUNKTIONEN.md.
+2. Nachbau in der Bauweise des Servicebuchs (eigener Server, Abgleich je Feld, Oberfläche in Modulen); Regeln am Server und in der Oberfläche.
+3. Tests auf frischen Servern, statische Prüfung (ESLint 0 Fehler, ruff ohne Befund), 276 Bedienaktionen gegen ihre Definitionen,
+   alle Programmteile in der Offline-Liste.
+
+B. BEFUNDE WÄHREND DER ARBEIT (behoben)
+---------------------------------------
+- Bestandstest browser_weitere.py lief nur am 04.12.: Die Beispieldatei des Ereignisspeichers trägt ein festes Datum, übernommen werden
+  aber nur Ereignisse der Wartungstage. Der Test setzt das Datum jetzt auf heute. Am Programm war nichts falsch.
+- Kundenliste: Die drei Fehler, die der Service Assistant in v89 behoben hat, steckten auch im Servicebuch – geänderter Kundenname bei
+  gleicher Kunden-Nr. wurde nie übernommen (nur Konflikt), eine geänderte Anlagennummer ergab eine zweite Anlage und die alte „fehlte“,
+  Summen- und Zwischenzeilen galten als Fehler. Behoben, 11 neue Testfälle.
+- Scan: Der Vorsatz „serviceassistant://a/“ enthält selbst 16 passende Zeichen und wurde als Kennung gelesen. Der Vorsatz wird jetzt abgetrennt.
+- Unterschriften: Ob in einer Revision neu unterschrieben wurde, lässt sich am Zeitstempel nicht sicher erkennen (gleiche Sekunde). Jede
+  Unterschrift trägt jetzt eine eigene Kennung; ältere werden weiter am Zeitstempel erkannt.
+- Einsatzabschluss: Status und Protokoll gingen als zwei Änderungen an den Server. Jetzt eine Änderung (ganz oder gar nicht).
+- Nachladen einer Anlage während eines laufenden Abgleichs wurde übersprungen; es wartet jetzt den Abgleich ab.
+
+C. TESTS (alle bestanden)
+-------------------------
+  tests/server_test.py           110 Prüfungen (unverändert)
+  tests/server_test_v14.py        69 Prüfungen (neu): Revision von Prüfung und Einsatz (Start, Ändern, Abschluss nur mit neuer Unterschrift,
+                                  Verwerfen, in einem Zug ohne Verbindung, Löschen und Abbrechen abgelehnt, abgelehnte Änderung als Konflikt),
+                                  interne Auftragsnummern (doppelte Nummer → nächste freie), Tätigkeiten je Einsatzart und je Hersteller/
+                                  Fabrikat, alte Rechte gelten weiter, Datenumfang des Geräts, Kennung nachschlagen, Zugangsdaten für den
+                                  QR-Code, Pläne (nur PDF, neue Version), Mail (Einstellungen je Konto, Passwort verlässt den Server nie,
+                                  Empfängervorschlag, Postausgang und erneutes Senden, Versandnachweis, Testmail, Protokoll als PDF)
+  tests/fach_test.mjs             26 Prüfungen
+  tests/kundenplan_test.mjs       49 Prüfungen (11 neu)
+  tests/leser_test.mjs            20 Prüfungen
+  tests/geraet_test.py            13 Prüfungen (neu): Geräte-Dienst – Server eintragen (Fehlerfälle), durchreichen, Ausfall des Servers,
+                                  Anmelden ohne Verbindung, Abgleich nach der Rückkehr
+  Browserabläufe ohne Fehler:     browser_ablauf, browser_weitere, browser_pruefung2, browser_neu12, browser_kundenimport, browser_v13,
+                                  browser_v131 und neu browser_v14 (interner Auftrag, Folgeschritt im selben Auftrag, Reiter, EP, Vorgänge,
+                                  Abnahme, Umwandeln, Revision von Einsatz und Wartung samt früherer Fassung und Verwerfen, Pläne, Mail mit
+                                  Versandnachweis, Rechte je Hersteller, Zugangs-QR, Datenumfang, Nachladen per Kennung, Bereinigen,
+                                  13 Seiten bei 390 px ohne Überlauf, Textfelder, Live-Scan mit künstlicher Kamera)
+  Android: Rauchtest des Dienstes wie in der App (android/ci/smoke.py); Build über GitHub Actions.
+
+D. NICHT GEPRÜFT
+----------------
+Android-App auf einem Gerät (nur gebaut), Verkleinern von Plänen mit Ghostscript (hier nicht installiert; geprüft ist der Weg ohne),
+echter Mail-Server mit Verschlüsselung und Anmeldung (geprüft mit einem Testserver), https mit eigenem Zertifikat im Geräte-Dienst
+(Fingerabdruck-Abfrage), sowie wie bisher: Windows-Server, echte Zentralen und Herstellerdateien, iPhone.
+
+
 BMA Servicebuch – Prüfbericht Version 1.3.1 (tiefgehender Testlauf, Konsistenz- und Plausibilitätsprüfung, 04.12.2026)
 =====================================================================================================================
 

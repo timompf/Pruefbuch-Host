@@ -1,4 +1,4 @@
-BMA Servicebuch 1.3.0 – Funktionsabgleich
+BMA Servicebuch 1.4.0 – Funktionsabgleich
 =========================================
 
 Frage: Sind alle wichtigen Funktionen aus „BMA Prüfbuch“ (Server-Hosting V 0.0.9.7 / Version 97) und
@@ -200,3 +200,59 @@ E. WAS IN ANDERER FORM ENTHALTEN IST – UND WARUM
   Wartungsschritte selbst (Kopfdaten, Mängel, Prüfpunkte, Melder …) bleibt fest.
 - Prüfungen aus dem Service Assistant kommen als kurze, schreibgeschützte Protokolle (Datum, Prüfer, Bemerkung);
   die Einzelergebnisse bleiben im Service Assistant. Benutzerkonten des SA werden nicht übernommen (Passwörter).
+
+
+F. VERSION 1.4 – SERVICE ASSISTANT v87 BIS v89 (Nachbau-Anleitung „seit v86“)
+-----------------------------------------------------------------------------
+Zeichen:  ◆ in Version 1.4 nachgebaut   ✓ war schon enthalten   ○ zurückgestellt bzw. offen (siehe OFFENE-FUNKTIONEN.md)   – trifft nicht zu
+
+v87
+– 87.1 „Host“ statt „Zentrale“ .................................................. das Servicebuch sagt „Server“
+✓ 87.2 Anmeldung nach Ablauf der Offline-Frist nur mit Verbindung ............... Anmeldeseite
+◆      Frist läuft während der Sitzung ab: Sitzung endet ......................... (von selbst)
+◆ 87.3 „Unterweisung“ statt „Einweisung“ ........................................ Einsätze, Unterweisungsprotokoll
+○ 87.4 Integral Scan (Hekatron) ................................................. zurückgestellt
+◆ 87.5 Mail-Versand: Einstellungen je Konto, Testmail, Anhänge als PDF,
+       Versandnachweis, Postausgang .............................................. Einstellungen › E-Mail, Anlage › Dokumente, Protokolle
+v88
+– 88.1 HTTP 500 mit FastAPI ..................................................... eigener Server ohne FastAPI
+◆ 88.2 Einsatzabschluss ganz oder gar nicht ..................................... Einsatz › Abschließen (eine Änderung)
+✓ 88.3 Neueinrichtung nach Fernlöschung ......................................... Gerät wird vollständig geleert
+✓ 88.4 Kaputte Anfragen ergeben 400 ............................................. Server (neue Schnittstellen mitgeprüft)
+v89
+◆ 89.1 Textfelder wachsen mit, bleiben im Raster ................................. überall
+✓      Kunden-Nr. in der Übersicht und in der Suche .............................. Übersicht
+✓ 89.2 Geräte: Administrator sieht alle, jede Person ihre eigenen ............... Einstellungen › Server bzw. Dieses Gerät
+○ 89.3 Mangel nur als Bemerkung ................................................. zurückgestellt
+○ 89.4 Funktionsfähig / Eingeschränkt / Nicht funktionsfähig .................... zurückgestellt
+○ 89.5 Plausibilität der Prüfpunkte ............................................. zurückgestellt
+○ 89.6 Quartal gegen Intervall beim Start ....................................... zurückgestellt
+○ 89.7 Ansteuerungs-Matrix wie die Melder-Matrix ................................ zurückgestellt (Steuergruppen-„Art“ gibt es)
+◆ 89.8 Revisionen der Prüfprotokolle (Wartung, Inspektion, Inbetriebnahme) ...... Protokoll › „Protokoll bearbeiten“
+◆ 89.9 Revisionen der Einsatzprotokolle ......................................... Einsatz › „Protokoll bearbeiten“
+◆ 89.10 EP-Positionen (fest / EP / EP beauftragt, „+ n EP“) ..................... Auftrag › Positionen
+◆ 89.11 Auftragsseite mit Reitern, Vorgänge im Auftrag, Einsatzart Abnahme,
+        interne Aufträge IA…, „In Auftrag umwandeln“, Folgeschritte im selben
+        Auftrag ................................................................... Menü „Aufträge“, Auftrag, Einsatz
+◆ 89.12 Pläne als PDF, Verkleinern am Server ..................................... Anlage › Dokumente › Pläne
+◆ 89.13 Kundenimport: geänderter Kundenname, geänderte Anlagennummer,
+        Summenzeilen ............................................................. Kundenliste importieren
+✓       nur Entferntes kennzeichnen, Rückkehr gekündigter Anlagen ................ Kundenliste importieren
+◆ 89.14 Kopfzeile und Knopfleisten auf dem Handy im Raster ....................... überall (geprüft bei 390 px)
+◆ 89.15 Codes live scannen (Kamerabild, beiliegendes Lesemodul) .................. Übersicht › QR scannen, Server-QR
+Abschlussdurchsicht v89
+◆ Revision und Abgleich: abgelehnte Änderungen als Konflikt aufgehoben ........... Einstellungen › Server
+◆ Prüfung in Revision zählt als durchgeführt; Löschen abgelehnt .................. Übersicht, Server
+◆ Neue Dokumentversion: die alte gilt, bis die neue gespeichert ist .............. Dokumente
+„Noch nicht gebaut“ der Nachbau-Anleitung
+◆ 1 Zugang per QR-Code, Freigabe durch den Administrator (ohne Einmal-Code) ...... Einstellungen › Benutzer › Zugangs-QR, Registrierung
+◆ 2 Lokale Daten bereinigen, Auswahl was neu geladen wird ........................ Einstellungen › Dieses Gerät
+◆ 3 Neue Tätigkeiten, Tätigkeiten je Hersteller und Fabrikat ..................... Einstellungen › Benutzer › Rechte
+◆ 4 Scan der Kennung einer Anlage, die nicht auf dem Gerät liegt: nachladen ...... Übersicht › QR scannen
+Darüber hinaus
+◆ Android-App (Chaquopy + WebView) und Geräte-Dienst für den Start ohne Netz ..... android\, geraet.py
+◆ Docker-Dateien für den Server (NAS) ............................................ Dockerfile, docker-compose.yml
+
+Tests zu Version 1.4: tests/server_test_v14.py (Revision, interne Nummern, Rechte, Datenumfang, Kennung, Pläne, Mail mit Postausgang),
+tests/browser_v14.py (alle neuen Abläufe, Live-Scan mit künstlicher Kamera, 13 Seiten bei 390 px), tests/geraet_test.py (Geräte-Dienst),
+tests/kundenplan_test.mjs (11 neue Fälle). Ergebnisse: PRUEFBERICHT.txt.
