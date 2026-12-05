@@ -23,4 +23,10 @@ object PythonHost {
         }
         port
     }
+
+    /** Zugangswert für die Oberfläche (seit 1.5.2): nur wer ihn kennt, erreicht /api/ und /geraet/ des Dienstes – andere Apps auf dem Handy nicht. */
+    fun token(ctx: Context): String = synchronized(lock) {
+        init(ctx)
+        Python.getInstance().getModule("android_main").callAttr("lokal_token").toString()
+    }
 }

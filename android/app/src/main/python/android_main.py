@@ -30,3 +30,9 @@ def start(daten_ordner):
         except OSError:
             time.sleep(0.1)
     return _port
+
+
+def lokal_token():
+    """Zugangswert, den die App der Oberfläche mitgibt (MainActivity lädt …/#lk=<Wert>); andere Apps auf dem Handy kennen ihn nicht."""
+    import server
+    return str(server.cfg.get("lokal_token") or "")

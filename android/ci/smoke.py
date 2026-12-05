@@ -5,9 +5,10 @@ import android_main, geraet
 geraet.PORT = 0     # im Test ein freier Port (in der App fest)
 port = android_main.start(tempfile.mkdtemp())
 B = "http://127.0.0.1:%d" % port
-def hol(p, daten=None):
+LK = android_main.lokal_token()      # Zugangswert, den die App der Oberfläche mitgibt
+def hol(p, daten=None, mit=True):
     try:
-        r = urllib.request.Request(B + p, data=json.dumps(daten).encode() if daten is not None else None, headers={"Content-Type": "application/json"})
+        r = urllib.request.Request(B + p, data=json.dumps(daten).encode() if daten is not None else None, headers=dict({"Content-Type": "application/json"}, **({"X-SB-Lokal": LK} if mit else {})))
         with urllib.request.urlopen(r, timeout=20) as x: return x.status, x.read()
     except urllib.error.HTTPError as e: return e.code, e.read()
 fehler = []
@@ -17,6 +18,7 @@ ok(port > 0, "Servicebuch auf dem Gerät gestartet")
 c, s = hol("/"); ok(c == 200 and b"BMA Servicebuch" in s, "Oberfläche")
 for p in ("/js/app.js", "/js/scan.js", "/app.css", "/katalog.json", "/zxing/zx.js", "/zxing/zxing_reader.wasm"):
     c, s = hol(p); ok(c == 200 and len(s) > 100, "GET " + p)
+ok(len(LK) >= 20 and hol("/geraet/status", mit=False)[0] == 403, "ohne Zugangswert der App: kein Zugriff (andere Apps)")
 c, s = hol("/geraet/status"); st = json.loads(s); ok(c == 200 and st["geraet"] and st["app"] and not st["gekoppelt"] and not st["eingerichtet"], "Status: Gerät, nicht gekoppelt")
 c, s = hol("/api/status"); ok(c == 200 and json.loads(s)["geraet"], "eigene Datenbank und Schnittstellen laufen ohne Server")
 c, s = hol("/geraet/koppeln", {"adresse": "http://127.0.0.1:1", "code": "ABCD2345"}); ok(c == 502, "Koppeln ohne erreichbaren Server: verständlicher Fehler")

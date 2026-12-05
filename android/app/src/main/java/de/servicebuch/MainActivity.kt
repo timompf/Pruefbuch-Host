@@ -87,8 +87,9 @@ class MainActivity : AppCompatActivity() {
         }
         thread {   // Start des Dienstes nicht im UI-Thread
             val port = try { PythonHost.port(this) } catch (e: Exception) { 0 }
+            val lk = if (port > 0) try { PythonHost.token(this) } catch (e: Exception) { "" } else ""
             runOnUiThread {
-                if (port > 0) { basis = "http://127.0.0.1:$port/"; web.loadUrl(basis) }
+                if (port > 0) { basis = "http://127.0.0.1:$port/"; web.loadUrl(basis + "#lk=" + lk) }
                 else web.loadData("<html><body style=\"font-family:sans-serif;padding:24px\"><h2>BMA Servicebuch</h2><p>Der Dienst der App konnte nicht starten " +
                     "(der Anschluss 48715 ist auf diesem Ger&auml;t belegt). Bitte die App ganz beenden und neu starten.</p></body></html>", "text/html", "UTF-8")
             }
