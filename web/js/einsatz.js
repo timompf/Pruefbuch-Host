@@ -64,7 +64,7 @@ export function einsaetzeTabelle(filter = null, suche = '') {
   const L = liste('einsatz', filter || undefined).map(e => ({ e, a: hol(e.anlage), au: e.auftrag && hol(e.auftrag) }))
     .filter(({ e, a, au }) => !w.length || w.every(t => [EARTEN[e.art], e.titel, e.techniker, F.anlageTitel(a), au?.nummer].join(' ').toLowerCase().includes(t)))
     .sort((x, y) => (x.e.status === 'abgeschlossen') - (y.e.status === 'abgeschlossen') || sortDe(y.e.datum, x.e.datum));
-  return `<table class="liste"><thead><tr><th>Datum</th><th>Art</th><th>Titel</th><th>Anlage</th><th>Auftrag</th><th>Techniker</th><th>Stand</th></tr></thead><tbody>
+  return `<table class="liste k-einsatz"><thead><tr><th>Datum</th><th>Art</th><th>Titel</th><th>Anlage</th><th>Auftrag</th><th>Techniker</th><th>Stand</th></tr></thead><tbody>
     ${L.map(({ e, a, au }) => `<tr><td>${de(e.datum)}</td><td>${esc(EARTEN[e.art] || e.art)}</td><td><a href="#/einsatz/${e.id}">${esc(e.titel || '(ohne Titel)')}</a></td><td>${esc(F.anlageTitel(a))}</td><td>${esc(auftragText(au))}</td><td>${esc(e.techniker || '')}</td>
     <td>${standMarke(e)}</td></tr>`).join('')}</tbody></table>${L.length ? '' : '<p class="leer">Keine Einsätze.</p>'}`;
 }
