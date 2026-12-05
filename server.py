@@ -272,18 +272,23 @@ def offline_tage():
     return int(cfg.get("offline_tage", 14) or 0)
 
 
+def datei_aad(p):
+    """Zusatzdaten für eine Datei auf einem Gerät: ihr Pfad im Datenordner (z. B. dateien/ab/abcd…) – vertauschte Dateien fallen auf."""
+    return os.path.relpath(os.path.abspath(p), os.path.abspath(pfad(cfg["daten"]))).replace(os.sep, "/")
+
+
 def datei_schreiben(ziel, inhalt):
     """Datei ablegen (erst vollständig schreiben, dann umbenennen); auf einem Gerät verschlüsselt."""
     os.makedirs(os.path.dirname(ziel), exist_ok=True)
     with open(ziel + ".tmp", "wb") as f:
-        f.write(T.enc_bytes(inhalt) if cfg.get("geraet") else inhalt)
+        f.write(T.enc_bytes(inhalt, datei_aad(ziel)) if cfg.get("geraet") else inhalt)      # an ihren Platz gebunden
     os.replace(ziel + ".tmp", ziel)
 
 
 def datei_lesen(p):
     with open(p, "rb") as f:
         b = f.read()
-    return T.dec_bytes(b) if cfg.get("geraet") else b
+    return T.dec_bytes(b, datei_aad(p)) if cfg.get("geraet") else b
 
 
 def sicht(d, ich, geraet=None):
@@ -1864,6 +1869,8 @@ def vorbereiten(c):
 def geraet_start(daten, web, port, app=False, takt=10):
     """Vollständiges Servicebuch auf dem Gerät starten (Android-App, geraet.py): eigene Datenbank, nur über 127.0.0.1 erreichbar, gleicht mit dem
     gekoppelten Server ab. Liefert (Server-Objekt, Port)."""
+    if not T.AES:
+        raise RuntimeError("Für das Servicebuch auf einem Gerät fehlt das Paket „cryptography“ (AES-256-GCM). Bitte installieren: pip install cryptography")
     c = dict(STANDARD)
     c.update(adresse="127.0.0.1", port=int(port), daten=os.path.abspath(daten), web=os.path.abspath(web), geraet=True, app=bool(app), hub_takt=takt)
     vorbereiten(c)
