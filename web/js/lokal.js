@@ -8,7 +8,7 @@
   if (!lk) return;
   const f = window.fetch.bind(window);
   window.fetch = (u, o = {}) => {
-    const url = new URL(typeof u === 'string' ? u : u.url, location.href);
+    const url = new URL(typeof u === 'string' ? u : u instanceof URL ? u.href : u.url, location.href);
     if (url.origin === location.origin && (url.pathname.startsWith('/api/') || url.pathname.startsWith('/geraet/'))) {
       const h = new Headers(o.headers || (typeof u === 'string' ? undefined : u.headers)); h.set('X-SB-Lokal', lk); o = { ...o, headers: h };
     }
