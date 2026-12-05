@@ -1,0 +1,272 @@
+// BMA Servicebuch – Fachlogik: Katalog, Auswahllisten, Anlagen, Melder, Netzteile, Quartale, Mängel
+import { hol, liste, S } from './speicher.js';
+import { heute, jahrVon, quartalVon, zahl, sortDe, klein } from './kern.js';
+
+export let KAT = null;
+let BASIS = null;
+export async function katalogLaden() { BASIS = await (await fetch('katalog.json', { cache: 'no-cache' })).json(); return katalogAnwenden(); }
+/** Auslieferungskatalog + Änderungen des Administrators (Einstellung „katalog“: geänderte und eigene Anlagentypen, entfernte Typen) */
+export function katalogAnwenden() {
+  if (!BASIS) return KAT;
+  const e = hol('katalog') || {}, typen = {};
+  for (const [k, v] of Object.entries(BASIS.typen)) if (!(e.entfernt || []).includes(k)) typen[k] = v;
+  for (const [k, v] of Object.entries(e.typen || {})) if (v && v.name && Array.isArray(v.bloecke)) typen[k] = { seiten: [], felder: [], ...v, geaendert: !!BASIS.typen[k], eigen: !BASIS.typen[k] };
+  KAT = { ...BASIS, typen };
+  return KAT;
+}
+export const basisTyp = k => BASIS?.typen[k] || null;
+const fnv = s => { let h = 0x811c9dc5; for (const c of String(s)) { h ^= c.codePointAt(0); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(16).padStart(8, '0'); };
+/** Kennung eines neuen Prüfpunkts: gleicher Name wie ein vorhandener Punkt = gleiche Kennung (Ergebnisse bleiben vergleichbar) */
+export function punktId(name) {
+  for (const t of Object.values(BASIS?.typen || {})) for (const b of t.bloecke) for (const p of b.punkte) if (klein(p.n) === klein(name)) return p.id;
+  return 'q' + fnv(klein(name));
+}
+/** Grundgerüst eines eigenen Anlagentyps (z. B. aus der Kundenliste): allgemeine Prüfpunkte, Netzteile, Notstrom als Angabe */
+export function eigenerTyp(name, kurz = '') {
+  const P = (n, h = 'T', nur) => ({ id: punktId(n), n, h, ...(nur ? { nur } : {}) });
+  return { name, kurz: kurz || name.slice(0, 12), eigen: true, melder: false, steuer: false, netz: true, notstrom: 'feld', notstromFeld: '', ue: false, seiten: [], felder: [],
+    bloecke: [{ titel: 'Allgemein', punkte: [P('Kontrolle des optischen Anlagenzustands'), P('Funktionsprüfung nach Herstellerangaben'), P('Störungs- und Alarmweiterleitung'), P('Betriebsbuch'), P('Dokumentation vollständig und aktuell', 'E', 'W')] },
+      { titel: 'Energieversorgung', punkte: [P('Funktion bei Netzausfall', 'E', 'N'), P('Akkus nach Herstellerangaben geprüft bzw. getauscht', 'E', 'N')] }] };
+}
+
+export const ROLLEN = ['Benutzer', 'Techniker', 'Projektleiter', 'Administrator'];
+export const stufe = () => ROLLEN.indexOf(S.benutzer?.rolle);
+export const darf = n => stufe() >= n;
+/** Tätigkeit freigegeben? (Rechte je Benutzer wie im Service Assistant; ohne Angabe gelten alle) */
+/** seit 1.4: Einsatzarten einzeln, Revision und Mail-Versand; für einen Hersteller oder ein Fabrikat kann eine eigene Liste gelten (rechte.taetigHer) */
+export const TAETIGKEITEN = { wartung: 'Wartung', inspektion: 'Inspektion', inbetriebnahme: 'Inbetriebnahme', instandsetzung: 'Instandsetzung und Störungseinsatz', errichtung: 'Errichtung / Montage',
+  abnahme: 'Abnahme und Sachverständigenprüfung', uebergabe: 'Übergabe und Unterweisung', revision: 'Protokolle nachträglich bearbeiten (Revision)', maengel: 'Mängel abstellen', auftraege: 'Aufträge anlegen und ändern', mail: 'Dokumente per E-Mail versenden' };
+export const EINSATZ_TAET = { instandsetzung: 'instandsetzung', stoerung: 'instandsetzung', errichtung: 'errichtung', abnahme: 'abnahme', sv: 'abnahme', uebergabe: 'uebergabe', unterweisung: 'uebergabe' };
+export function darfTaetig(t, anlage = null) {
+  if (stufe() >= 3) return true;
+  const rc = S.benutzer?.rechte || {}; let tl = rc.taetig;
+  if (rc.taetigHer && anlage) {
+    const h = klein(anlage.hersteller).trim(), m = klein(anlage.modell).trim(), K = Object.fromEntries(Object.entries(rc.taetigHer).map(([k, v]) => [klein(k).trim(), v]));
+    if (h && m && Array.isArray(K[h + '|' + m])) tl = K[h + '|' + m]; else if (h && Array.isArray(K[h])) tl = K[h];
+  }
+  if (!Array.isArray(tl) || tl.includes(t)) return true;
+  if (rc.taetigV) return false;
+  if (Object.values(EINSATZ_TAET).includes(t)) return tl.includes('einsaetze');      // Rechte aus Version 1.3
+  if (t === 'revision') return tl.includes('wartung') || tl.includes('einsaetze');
+  return t === 'mail';
+}
+
+/** Auswahllisten: Auslieferungsstand, überschrieben durch die Einstellungen des Administrators */
+export function listen() { const e = hol('listen') || {}; const l = { ...KAT.listen }; for (const [k, v] of Object.entries(e)) if (Array.isArray(v)) l[k] = v; return l; }
+export const herstellerListe = () => listen().hersteller.map(x => x[0]);
+export const modelleVon = h => (listen().hersteller.find(x => x[0] === h) || [0, []])[1];
+
+// ---------- Meldertypen (Kürzel wie im Service Assistant; automatisch/nicht automatisch für die Normgrenze 32/10)
+export const MELDERTYPEN = [
+  ['ORM', 'Optischer Rauchmelder', 1], ['O/T', 'Mehrkriterienmelder (optisch/thermisch)', 1], ['ION', 'Ionisationsmelder', 1],
+  ['T', 'Wärmemelder', 1], ['TDM', 'Wärmemelder Differenzial', 1], ['TMM', 'Wärmemelder Maximal', 1], ['CO', 'CO-Melder', 1],
+  ['RAS', 'Ansaugrauchmelder', 1], ['LRM', 'Linienförmiger Rauchmelder', 1], ['LWM', 'Linienförmiger Wärmemelder', 1],
+  ['FM', 'Flammenmelder', 1], ['GAS', 'Gasmelder', 1], ['FUNK', 'Funkenmelder', 1], ['VID', 'Videobasierter Brandmelder', 1],
+  ['SONST', 'Sonstiger automatischer Melder', 1], ['DKM', 'Handfeuermelder (Druckknopfmelder)', 0], ['FSE', 'Freischaltelement', 0],
+  ['TM', 'Technischer Melder (Sprinkler, Strömung, Druck)', 0]];
+export const melderTypName = k => (MELDERTYPEN.find(x => x[0] === k) || [k, k || '–'])[1];
+export const istAuto = k => (MELDERTYPEN.find(x => x[0] === k) || [0, 0, 1])[2] === 1;
+// „Prüfen nicht möglich“ ist ein Prüfergebnis, keine Mangelart (wie im Service Assistant ab v79)
+export const MANGELARTEN = ['Defekt', 'Eingeschränkt funktionsfähig', 'Austausch erforderlich', 'Unzugänglich', 'Verschmutzt', 'Überaltert', 'Sonstiges'];
+export const ERGEBNIS_MELDER = { ok: 'geprüft', mangel: 'Mangel', np: 'nicht prüfpflichtig', pnm: 'Prüfen nicht möglich' };
+
+// ---------- Kunden, Objekte, Anlagen
+export const typInfo = t => KAT.typen[t] || KAT.typen.BMA;
+export const typName = t => (KAT.typen[t] || {}).name || t;
+export const objektVon = a => a && hol(a.objekt);
+export const kundeVon = a => { const o = objektVon(a); return o && hol(o.kunde); };
+export function anlageTitel(a, kurz = false) {
+  if (!a) return 'Unbekannte Anlage';
+  const o = objektVon(a), k = o && hol(o.kunde);
+  const t = `${a.bez || typName(a.typ)}${a.anr ? ' (' + a.anr + ')' : ''}`;
+  return kurz ? t : [k?.name, o?.name, t].filter(Boolean).join(' › ');
+}
+export const anlagen = (filter) => liste('anlage', filter).sort((a, b) => sortDe(anlageTitel(a), anlageTitel(b)));
+export const anschrift = x => [x?.strasse, [x?.plz, x?.ort].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+
+export function notstromDa(a) {
+  const t = typInfo(a.typ);
+  if (t.notstrom === 'immer') return true;
+  const w = (a.seiten || {})[t.notstromFeld];
+  if (w === 'Ja' || a.notstrom === true) return true;
+  if (w === 'Nein' || a.notstrom === false) return false;
+  return a.typ !== 'FSA';
+}
+export function ueDa(a) {
+  if (a.typ === 'BMA') return a.ue !== false;
+  if (a.typ === 'EMA') return (a.uegeraete || []).length > 0;          // wie im Prüfbuch: nach den erfassten Übertragungsgeräten
+  return a.ue === true;
+}
+/** Prüfpunkte einer Anlage für eine Prüfart (Inspektion blendet reine Wartungspunkte aus, ohne Notstrom die Akkupunkte) */
+export function bloecke(a, art) {
+  const ns = notstromDa(a), insp = art === 'Inspektion';
+  return typInfo(a.typ).bloecke.map(b => ({ titel: b.titel, punkte: b.punkte.filter(p => !(p.nur?.includes('W') && insp) && !(p.nur?.includes('N') && !ns)) })).filter(b => b.punkte.length);
+}
+
+// ---------- Meldegruppen und Melder
+export const gruppenVon = a => [...(a.gruppen || [])].sort((x, y) => x.mg - y.mg);
+export function melderVon(a) {
+  const out = [];
+  for (const g of gruppenVon(a)) for (const m of g.melder || []) out.push({ mg: g.mg, nr: m.nr, art: m.art || g.art || '', ort: m.ort || '', alter: m.alter || g.alter || '', g, key: `${g.mg}/${m.nr}` });
+  return out;
+}
+export const grenzeMG = g => g.typ === 'hand' ? 10 : 32;
+/** Melderalter „MM.JJ“, „2019“ oder Alter in Jahren → Jahr (Zahl) */
+export function alterJahr(v) {
+  const s = String(v || '').trim(); let m;
+  if ((m = datumTeile(s))) return m.j;
+  if ((m = s.match(/^(\d{1,2})$/))) return new Date().getFullYear() - +m[1];
+  return null;
+}
+/** Datumsangaben wie sie in Anlagendaten vorkommen: 2019-05-14, 2019-05, 14.05.2019, 05.19, 05/2019, 2019 → {j, m, t, nurJahr} */
+export function datumTeile(v) {
+  const s = String(v || '').trim(); let m;
+  const jj = x => x.length === 2 ? 2000 + +x : +x;
+  if ((m = s.match(/^(\d{4})-(\d\d)(?:-(\d\d))?/))) return { j: +m[1], m: +m[2], t: +(m[3] || 1), nurJahr: false };
+  if ((m = s.match(/^(\d{1,2})\.(\d{1,2})\.(\d{2}|\d{4})$/))) return { j: jj(m[3]), m: +m[2], t: +m[1], nurJahr: false };
+  if ((m = s.match(/^(\d{1,2})[./](\d{2}|\d{4})$/)) && +m[1] >= 1 && +m[1] <= 12) return { j: jj(m[2]), m: +m[1], t: 1, nurJahr: false };
+  if ((m = s.match(/^(\d{4})$/))) return { j: +m[1], m: 12, t: 31, nurJahr: true };
+  return null;
+}
+/** Datum + n Jahre als JJJJ-MM-TT (nur Jahr: Jahresende – Hinweis kommt dann im Folgejahr) */
+const plusJahre = (v, n) => { const d = datumTeile(v); return d && n ? `${d.j + n}-${String(d.m).padStart(2, '0')}-${String(d.t).padStart(2, '0')}` : ''; };
+
+// ---------- Netzteile und Akkus (Rechnung wie im BMA Prüfbuch)
+export const faktor = n => zahl(n.bf || listen().faktor?.[0] || '1,25') || 1;
+export function stunden(n) {
+  const ah = zahl(n.ah), anz = zahl(n.anz) || 0, ub = zahl(n.ub) || 24, ir = zahl(n.ir), ia = zahl(n.ia) || 0;
+  const kap = ah * Math.floor(anz / (ub / 12)), h = (kap / faktor(n) - ia * 0.5 / 1000) / (ir / 1000);
+  return ir > 0 && isFinite(h) ? Math.max(0, h) : null;
+}
+export function tauschAm(einbau) { return plusJahre(einbau, +(hol('vorgaben')?.akkuJahre) || 4); }
+/** Hinweise zu Messwerten – Grenzen wie im BMA Prüfbuch (die Akkus haben 12 V; bei 24 V zwei in Reihe) */
+export function messHinweise(n) {
+  const f = (zahl(n.ub) || 12) / 12, h = [], v = k => { const z = zahl(n[k]); return isFinite(z) ? z : null; }, k1 = x => x.toFixed(1).replace('.', ',');
+  const ul = v('ul'), ua = v('ua'), t = v('temp'), ir = v('ir'), ia = v('ia');
+  if (ul !== null && (ul < 13 * f || ul > 14.4 * f)) h.push(`Ladespannung ${n.ul} V ist ungewöhnlich (üblich etwa ${k1(13 * f)} bis ${k1(14.4 * f)} V)`);
+  if (ua !== null && (ua < 11 * f || ua > 14.4 * f)) h.push(`Akkuspannung ${n.ua} V ist ungewöhnlich (üblich etwa ${k1(11 * f)} bis ${k1(14.4 * f)} V)`);
+  if (t !== null && (t < 0 || t > 40)) h.push(`Temperatur ${n.temp} °C ist ungewöhnlich`);
+  if (ir !== null && ia !== null && ia < ir) h.push('Alarmstrom ist kleiner als Ruhestrom');
+  const st = stunden(n); if (st !== null && zahl(n.din) && st < zahl(n.din)) h.push(`Überbrückungszeit ${k1(st)} h unter gefordert ${n.din} h`);
+  if (akkuFaellig(n, heute())) h.push(`Akkutausch fällig seit ${tauschAm(n.einbau).split('-').reverse().join('.')} (${+(hol('vorgaben')?.akkuJahre) || 4} Jahre)`);
+  return h;
+}
+export const UEBERGABE_STD = ['Inbetriebsetzungsprotokoll liegt vor (DIN 14675-1, 8.3)', 'Abnahmeprotokoll liegt vor, Mängel mit Fristen vermerkt (DIN 14675-1, 9.4)', 'Sachverständigen-Prüfbericht liegt vor (sofern bauordnungsrechtlich gefordert)',
+  'Anlagenbeschreibung und Dokumentation übergeben (DIN 14675-1, 9.5, Anhang M)', 'Feuerwehr-Laufkarten vollständig und im Laufkartendepot (DIN 14675-1, 10.2)', 'Meldergruppenverzeichnis und Bestandspläne übergeben', 'Bedienungsanleitungen übergeben',
+  'Betriebsbuch übergeben, erste Einträge vorgenommen', 'FSD/FSE in Betrieb, Objektschlüssel hinterlegt', 'Übertragungseinrichtung aufgeschaltet, Störungsweiterleitung an ständig besetzte Stelle',
+  'Liste der eingewiesenen Personen an der Erstinformationsstelle hinterlegt', 'Schriftlicher Hinweis auf die Begehungspflicht, Zuständigkeit geklärt', 'Instandhaltungsvertrag angeboten bzw. abgeschlossen'];
+/** Vorgaben des Administrators (wie im Service Assistant): Firma, Akku-Lebensdauer, Melder-Lebensdauer, Übergabe-Checkliste, Datenumfang */
+export function vorgaben() {
+  const v = hol('vorgaben') || {};
+  return { firma: '', akkuJahre: 4, ohneKomp: 5, lebensdauer: ['ORM', 'O/T', 'RAS', 'LRM'].map(typ => ({ typ, her: '', j: 8 })), uebergabe: UEBERGABE_STD, umfang: 'alles', vorschauTage: 14, registrierung: false, ...v };
+}
+/** Austauschfrist (Jahre) einer Meldegruppe bzw. eines Melders: Frist der Gruppe, sonst Lebensdauer aus den Vorgaben (Hersteller vor allgemein) */
+export function fristVon(g, a, m) {
+  if (+g?.frist) return +g.frist;
+  const typ = (m?.art || g?.art || '').toUpperCase(), her = String(a?.hersteller || '').toLowerCase(), L = vorgaben().lebensdauer || [];
+  const e = L.find(x => x.typ === typ && x.her && x.her.toLowerCase() === her) || L.find(x => x.typ === typ && !x.her);
+  return e ? e.j : 0;
+}
+export const akkuFaellig = (n, stichtag) => { const t = tauschAm(n.einbau); return !!t && t <= stichtag; };
+/** Austauschdatum eines Melders aus Melderalter (MM.JJ, Datum, Jahr) und Frist in Jahren; '' wenn unbekannt */
+export function melderTausch(alter, frist) { return plusJahre(alter, +frist); }
+/** Melder, deren Austausch bis zum Stichtag fällig ist: [{mg, nr:[…], seit}] */
+export function melderTauschFaellig(a, stichtag) {
+  const out = [];
+  for (const g of gruppenVon(a)) {
+    const l = (g.melder || []).map(m => [m.nr, melderTausch(m.alter || g.alter, fristVon(g, a, m))]).filter(([, d]) => d && d <= stichtag);
+    if (l.length) out.push({ mg: g.mg, nr: l.map(x => x[0]), seit: l.map(x => x[1]).sort()[0] });
+  }
+  return out;
+}
+
+// ---------- Prüfungen, Quartale, Jahresstand
+export const pruefungenVon = aid => liste('pruefung', p => p.anlage === aid).sort((a, b) => sortDe(b.datum || b.tage?.[0], a.datum || a.tage?.[0]));
+/** abgeschlossen und nicht storniert; eine Prüfung in Revision zählt weiter als durchgeführt (bis zum erneuten Abschluss gilt die bisherige Fassung) */
+export const gueltig = p => (p.status === 'abgeschlossen' || (!!p.rev && !p.rev.verwerfen)) && !p.storno;
+export const einsatzFertig = e => e.status === 'abgeschlossen' || (!!e.rev && !e.rev.verwerfen);
+export const laufende = () => liste('pruefung', p => p.status === 'laufend');
+/** Melder, die im Jahr j schon geprüft wurden (in abgeschlossenen Prüfungen): key -> {q, e, datum} */
+export function jahresStand(aid, j, ohne) {
+  const m = new Map(), a = hol(aid);
+  for (const [k, q] of Object.entries((a?.marken || {})[j] || {})) if (q) m.set(k, { q: +q || q, e: 'ok', datum: '', uebernommen: true });   // Prüfmarken aus dem BMA Prüfbuch
+  for (const p of pruefungenVon(aid)) {
+    if (!gueltig(p) || p.id === ohne || +p.jahr !== +j) continue;
+    for (const [f, g] of Object.entries(p)) {
+      if (!f.startsWith('m_') || !g) continue;
+      for (const [nr, v] of Object.entries(g)) { const k = `${f.slice(2)}/${nr}`; if (v && (v.e === 'ok' || v.e === 'mangel' || v.e === 'np') && !m.has(k)) m.set(k, { q: p.quartal, e: v.e, datum: p.datum }); }
+    }
+  }
+  return m;
+}
+export function quartalStatus(a, j, q) {
+  const soll = (a.soll || [true, true, true, true])[q - 1];
+  const fertig = pruefungenVon(a.id).find(p => gueltig(p) && +p.jahr === +j && +p.quartal === q && p.art !== 'Inbetriebnahme')
+    || ((a.stand || {})[j] || [])[q - 1]?.match?.(/^\d{4}-\d\d-\d\d|^\d\d\.\d\d\.\d{4}/);
+  if (fertig) return { s: 'ok', p: fertig.id ? fertig : null };
+  const t = liste('termin', t => t.anlage === a.id && !t.erledigt && (+t.jahr === +j && +t.quartal === q || (!t.quartal && jahrVon(t.datum) === +j && quartalVon(t.datum) === q))).sort((x, y) => sortDe(x.datum, y.datum))[0];
+  if (t) return { s: 'plan', t };
+  if (laufende().some(p => p.anlage === a.id && +p.jahr === +j && +p.quartal === q)) return { s: 'plan', laeuft: true };
+  if (soll && +a.intervall > 12 && (a.soll || []).filter(Boolean).length === 1) {   // seltener als jährlich (z. B. alle 24 Monate): nicht fällig, solange die letzte Wartung jung genug ist
+    const letzte = pruefungenVon(a.id).filter(p => gueltig(p) && p.art !== 'Inbetriebnahme' && +p.jahr < +j).map(p => +p.jahr).sort((x, y) => y - x)[0];
+    if (letzte && +j - letzte < Math.round(+a.intervall / 12)) return { s: '-', hinweis: `nächste Wartung ${letzte + Math.round(+a.intervall / 12)} (alle ${a.intervall} Monate)` };
+  }
+  return soll ? { s: 'offen' } : { s: '-' };
+}
+/** offen = weder abgestellt noch als Fehleingabe gelöscht (gelöschte bleiben mit Vermerk im Verlauf, wie im Service Assistant) */
+export const istOffen = m => m.status !== 'behoben' && m.status !== 'geloescht';
+export function mangelStatusHtml(m, lang = false) {
+  if (m.status === 'behoben') return `<span class="marke gruen">abgestellt ${(m.behoben?.datum || '').split('-').reverse().join('.')}</span>${lang ? `<br><small class="mut">${m.behoben?.von || ''} ${m.behoben?.bem || ''}</small>` : ''}`;
+  if (m.status === 'geloescht') return `<span class="marke grau">gelöscht ${(m.geloescht?.datum || '').split('-').reverse().join('.')}</span>${lang ? `<br><small class="mut">${m.geloescht?.von || ''} ${m.geloescht?.grund || ''}</small>` : ''}`;
+  return '<span class="marke rot">offen</span>';
+}
+export const offeneMaengel = aid => liste('mangel', m => m.anlage === aid && istOffen(m)).sort((a, b) => sortDe(a.datum, b.datum));
+export function mangelOrt(m) {
+  const b = m.bezug || {};
+  if (b.typ === 'melder') return `MG ${b.mg} / Melder ${b.nr ?? '?'}`;
+  if (b.typ === 'gruppe') return `MG ${b.mg}`;
+  if (b.label) return b.label;
+  return 'Anlage';
+}
+let TECHNIKER = [];
+export const technikerSetzen = l => { TECHNIKER = Array.isArray(l) ? l : []; };
+export const techniker = () => TECHNIKER.map(t => t.name);
+export const technikerListe = () => TECHNIKER.map(t => ({ name: t.name, kuerzel: t.kuerzel || '' }));
+export const NICHTS = /^(-+|–|nein|nichts|keine?( neuen?)?( mängel)?|ohne befund|o\.?\s?b\.?|i\.?\s?o\.?|ok|in ordnung|entfällt)[\s.!]*$/i;
+
+// Aufträge: offen, solange der letzte Stand der Liste (Abgeschlossen) nicht erreicht und der Auftrag nicht archiviert ist
+export const auftragFertig = x => x.archiv || x.status === listen().auftragstatus.at(-1) || klein(x.status) === 'abgeschlossen';
+/** offene echte Aufträge; interne Aufträge (zu Einsätzen ohne Auftrag) zählen hier nicht */
+export const offeneAuftraege = aid => liste('auftrag', x => (!aid || x.anlage === aid) && !x.intern && !auftragFertig(x));
+/** Positionen als Text; Eventualpositionen (EP) zählen erst, wenn sie beauftragt sind */
+export const posFest = au => (au.positionen || []).filter(p => !p.ep || p.ep_ok);
+export const posEp = au => (au.positionen || []).filter(p => p.ep && !p.ep_ok);
+
+// Steuergruppen mit mehreren Einheiten (Service Assistant): Ortstexte je Einheit, Ergebnis je Einheit, Gesamtergebnis = schlechtestes
+export const steuerEinheiten = s => { const n = Math.min(Math.max(parseInt(s.anz, 10) || 1, 1), 200), orte = String(s.orte || '').split(/\r?\n/); return Array.from({ length: n }, (_, i) => ({ n: i + 1, ort: (orte[i] || '').trim() })); };
+export function steuerGesamt(s, e = {}) {
+  const E = steuerEinheiten(s); if (E.length < 2) return e.e || '';
+  const w = E.map(x => e.einheiten?.[x.n] || ''); const m = w.find(v => KAT.mangelstatus.includes(v));
+  if (m) return m; if (w.some(v => !v)) return ''; return w.find(v => v !== 'Geprüft') || w[0];
+}
+/** Datum der letzten vollständig geprüften funktionalen Kette einer Steuergruppe (aus abgeschlossenen Prüfungen) */
+export const ketteZuletzt = (aid, sid, ohne) => pruefungenVon(aid).filter(p => gueltig(p) && p.id !== ohne && p.steuer?.[sid]?.kette).map(p => p.datum || p.tage?.[0]).sort().at(-1) || '';
+
+/** Referenz- und Vorwerte eines Netzteils für die Wartung: Inbetriebnahme (n.ref) und letzte abgeschlossene Wartung */
+export function netzVergleich(a, n, ohne) {
+  const vor = pruefungenVon(a.id).find(p => gueltig(p) && p.id !== ohne && p.art !== 'Inbetriebnahme' && p.netz?.[n.id] && ['ul', 'ua', 'ir', 'ia'].some(k => String(p.netz[n.id][k] ?? '').trim()));
+  return { ref: n.ref || null, vor: vor ? { ...vor.netz[n.id], datum: vor.datum || vor.tage?.[0] } : null };
+}
+/** Hinweis, wenn der Ruhestrom mehr als 20 % von der Referenz abweicht (deutet auf geänderte Last oder Fehler) */
+export function netzAbweichung(n, w) {
+  const r = zahl(n.ref?.ir), x = zahl(w.ir); if (!(r > 0) || !isFinite(x)) return '';
+  const d = (x - r) / r; return Math.abs(d) > 0.2 ? `Ruhestrom weicht um ${Math.round(d * 100)} % vom Referenzwert der Inbetriebnahme (${n.ref.ir} mA) ab` : '';
+}
+
+/** Aufbewahrung: Prüf- und Einsatzprotokolle 10 Jahre; liefert das Datum, ab dem die Anlage gelöscht werden darf ('' = sofort) */
+export function aufbewahrtBis(aid, jahre = 10) {
+  const d = [...liste('pruefung', p => p.anlage === aid && gueltig(p)).map(p => p.datum || p.tage?.[0]), ...liste('einsatz', e => e.anlage === aid && einsatzFertig(e) && !e.storno).map(e => e.datum)].filter(Boolean).sort().at(-1);
+  if (!d) return ''; const bis = `${+d.slice(0, 4) + jahre}${d.slice(4, 10)}`; return bis > heute() ? bis : '';
+}
+
+export const MANGELQUELLEN = ['Eigene Prüfung', 'Sachverständigenprüfung', 'Betreiber', 'Feuerwehr / Behörde', 'Versicherer', 'Sonstiges'];

@@ -1,0 +1,202 @@
+BMA Servicebuch 1.3.0 – Funktionsabgleich
+=========================================
+
+Frage: Sind alle wichtigen Funktionen aus „BMA Prüfbuch“ (Server-Hosting V 0.0.9.7 / Version 97) und
+„Service Assistant“ (v86) im BMA Servicebuch enthalten?
+
+Vorgehen: Alle Menüs, Seiten, Dialoge und Server-Schnittstellen beider Programme wurden aufgelistet und mit dem
+Servicebuch verglichen. Was fehlte und wichtig war, wurde in Version 1.2 ergänzt und mit automatischen Tests
+geprüft (Abschnitt C). In Version 1.3 wurden auch die zunächst bewusst weggelassenen Funktionen übernommen und alle
+Importe – besonders die Kundenliste – neu geprüft (Abschnitt D). Was technisch nicht möglich ist, steht in Abschnitt E.
+
+Zeichen:  ✓ enthalten   + in Version 1.2 ergänzt   ★ in Version 1.3 übernommen   ≈ in anderer Form enthalten (siehe E)
+
+
+A. BMA PRÜFBUCH
+---------------
+Übersicht und Planung
+✓ Wartungsverzeichnis mit Q1–Q4 in Farben (grün/gelb/rot/–), Jahr, Suche ........ Übersicht
+✓ Filter nach Techniker, offenen Quartalen, „jetzt fällig“ ...................... Übersicht
++ Spalten Hauptansprechpartner, Intervall/Wartungszeit, offene Aufträge; Sortierung  Übersicht
+✓ Termin planen mit frei wählbarem Quartal, Terminliste ........................ Übersicht, Menü „Termine“
++ Kalenderansicht ............................................................ Menü „Kalender“
+✓ Laufende Prüfungen auf der Startseite ........................................ Übersicht
+
+Stammdaten
+✓ Kunden › Objekte › Anlagen, Ansprechpartner (Hauptansprechpartner Pflicht) ..... Anlage › Übersicht
+✓ Vertragsarten, Wartungsquartale (Soll), Wartungszeit, Fahrzonen, Techniker ...... Anlage bearbeiten
+✓ Alle Anlagentypen BMA, EMA, RWA, SAA/ELA, FSA, SIBE mit ihren Seiten und Feldern  Anlage › Anlagentechnik
+✓ Meldegruppen mit Normgrenze 32/10, Melderalter, Austauschfrist ................. Anlagentechnik › Meldegruppen
+✓ EMA: je Melder Alarmtyp, Meldertyp, Text, Ort, Bereich; Übertragungsgeräte ...... Anlagentechnik
+✓ Netzteile und Akkus mit Überbrückungsrechnung (Faktor, 4/30/72 h) ............... Anlagentechnik › Netzteile
+✓ Steuergruppen ............................................................... Anlagentechnik › Steuergruppen
+✓ Auswahllisten (Hersteller, Akkutypen, Vertragsarten, Auftragsstatus …) ......... Einstellungen › Auswahllisten
++ Ehemalige Anlagen kennzeichnen und anzeigen .................................. Anlage bearbeiten, Übersicht-Filter
+
+Prüfungen
+✓ Wartung/Inspektion in Schritten, Prüfpunktkataloge (204 Punkte, „nur Wartung“,
+  „nur mit Notstrom“, Herkunft je Punkt) ........................................ Wartung / Inspektion
+✓ Mehrere Wartungstage, Techniker mit vollem Namen ............................. Kopfdaten
+✓ Ab- und Anmeldung der ÜE mit Stelle, Ersatzmaßnahme, Zustimmung ................ Kopfdaten
+✓ Offene Mängel bleiben bis „abgestellt“, keine doppelten Mängel ................. Mängel, Abschluss
+✓ Automatische Mängel (Defekt, Überbrückung, Akkutausch 4 Jahre, Meldertausch) .... Abschluss
+✓ Plausibilitätsprüfung V97 mit Bestätigung zulässiger Abweichungen .............. Anlage, Prüfung, Abschluss
+✓ Inbetriebnahme nach den Katalogen (Schallmessung, Netzteile) ................... Anlage › Prüfungen
+✓ Prüfmarken und Quartalsstände aus dem Prüfbuch ................................ Melderprüfung, Übersicht
+✓ Protokolle unveränderlich, Storno mit Begründung, Druck/PDF ..................... Protokoll
++ Mehrere Protokolle auf einmal drucken ........................................ Menü „Listen“ › Protokolle
+
+Mängel, Aufträge, Notizen
+✓ Mängel mit Datum, Ersteller, Mangelart, Foto, Abstellen mit Vermerk ............ Anlage › Mängel, Menü „Mängel“
+✓ Aufträge mit Status ........................................................... Anlage › Notizen und Aufträge
++ Aufträge mit Positionen, eindeutiger Nummer, Verlauf; Liste aller Aufträge ...... Menü „Aufträge“
+✓ Bemerkungen und Notizen ....................................................... Anlage › Notizen und Aufträge
+
+Server und Daten
+✓ Mehrbenutzerbetrieb mit Server, Offline-Arbeit, späterer Abgleich ............... (Grundfunktion)
+✓ Benutzer, Passwörter, Rollen am Server geprüft ................................ Einstellungen › Benutzer
+✓ Dokumentablage mit Papierkorb ................................................. Anlage › Dokumente
+✓ Nächtliche Sicherung, Export .................................................. Einstellungen › Server
+✓ Übernahme der Prüfbuch-Datensicherung .......................................... Einstellungen › Datenübernahme
++ Export eines anderen Servicebuch-Servers einlesen ............................. Einstellungen › Datenübernahme
++ Aufbewahrung 10 Jahre (Anlagen mit Protokollen nicht löschbar) ................ (am Server geprüft)
++ Angemeldete Geräte abmelden, Fernlöschung, Offline-Frist ....................... Einstellungen
+★ Wiki (60 Artikel mit Bildern, Kategorien, Versionen, Vorschläge, Freigabe),
+  📖-Knopf am Prüfpunkt ......................................................... Menü „Wiki“, Prüfpunkte
+★ Eigene Anlagentypen; Prüfpunkte, Blöcke, Seiten und Felder in der Oberfläche
+  bearbeiten (Herkunft, nur Wartung/Notstrom, Hinweis) ............................ Einstellungen › Anlagentypen
+★ Word-Dokumente aus den Servex-Vorlagen: Meldegruppenverzeichnis, Geräteaufstellung,
+  Laufzettel; eigene Vorlagen hochladen ......................................... Anlage, Einstellungen › Importvorlagen
+★ Dokumentimport: Meldegruppenverzeichnis, Geräteaufstellung und Laufzettel aus Word
+  einlesen ...................................................................... Melder importieren, Aufträge
+★ Importvorlagen: eigene Begriffe für Spalten, Anlagentypen, Vertragsarten, Meldertypen  Einstellungen › Importvorlagen
+★ Kundenliste im Servex-Format als Excel ausgeben ................................ Kundenliste importieren
+★ Bereiche mit „baulichen Änderungen“ je Bereich in der Wartung ................... Anlagentechnik › Bereiche, Wartung
+★ Dokumentversionen (Revision, ersetzt, Gültig ab) ............................... Anlage › Dokumente
+★ Vorgaben (Firma, Akkutausch-Jahre, Lebensdauer, Vorschau, Registrierung …) ...... Einstellungen › Vorgaben
+≈ Seiteneditor (Reihenfolge der Wartungsschritte) ................................ siehe E
+
+
+B. SERVICE ASSISTANT
+--------------------
+Prüfung
+✓ Melder-Matrix (geprüft / Mangel / nicht prüfpflichtig / nicht möglich) ......... Melderprüfung
+✓ Markierung früherer Quartale, ungeprüfte Melder im letzten Quartal .............. Melderprüfung
+✓ Prüfreihenfolge mit Zeit und verketteter Prüfsumme ............................. Melderprüfung
+✓ Schnittstelle der Zentrale mithören (Web Serial oder Helfer, Profile) ........... Melderprüfung
+✓ Ereignisspeicher importieren und abgleichen (Esser, Hekatron, Hertek, Notifier) . Melderprüfung, Anlage › Ereignisse
++ Ereignisse als CSV-Datei speichern ............................................ Anlage › Ereignisse
+✓ Abschaltung und ÜE beim Wachunternehmen ....................................... Kopfdaten
+✓ Schallpegelmessung ............................................................ Inbetriebnahme
++ Vergleich mit früheren Messwerten (Referenz Inbetriebnahme, letzte Wartung,
+  Hinweis bei mehr als 20 % Abweichung des Ruhestroms) ........................... Wartung › Netzteile und Akkus
++ Ansteuerungen mit mehreren Einheiten und Text je Einheit, Ergebnis je Einheit .. Steuergruppen
++ Funktionale Kette mit Datum der letzten vollständigen Prüfung .................. Steuergruppen
+
+Anlagendaten
+✓ Melderlisten importieren (Esser CSV/PDF, Hekatron mit Melderalter, Hertek,
+  Notifier .mdb/Export, allgemeine Tabellen) .................................... Anlagentechnik › Melder importieren
+★ Kundenliste neu: Vorschau, Abgleich mit dem Bestand, ähnliche Namen, Konflikte,
+  Techniker-Zuordnung, „ehemalig“ markieren (Fehler des alten Imports behoben, siehe D) Übersicht › Kundenliste importieren
+✓ Steuermatrix mit Druck ........................................................ Anlage › Steuermatrix
++ Filter in der Steuermatrix .................................................... Anlage › Steuermatrix
++ Primärleitungen schnell aufteilen ............................................. Meldegruppen › Primärleitungen zuordnen
++ Melderalter für ganze Bereiche eintragen ...................................... Meldegruppen › Melderalter eintragen
+✓ Verknüpfte Anlagen ............................................................ Anlage › Übersicht
+
+Einsätze und Mängel
+✓ Instandsetzung, Störungseinsatz, Errichtung mit Montage-Anforderungen ........... Anlage › Einsätze
+✓ Übergabe-Checkliste, Einweisung mit beliebig vielen Unterschriften .............. Einsätze
+✓ Mängelverfolgung, Mängel bei Einsätzen freimelden ............................... Einsätze, Mängel
++ Begleitung Sachverständigenprüfung (SV-Bericht, Ergebnis, Mängel mit Herkunft) .. Einsätze › neue Art
++ Herkunft eines Mangels (eigene Prüfung, Sachverständiger, Betreiber, Behörde …) . Mangel aufnehmen
+≈ Mängel klassifizieren ......................................................... Mangelart je Mangel
+
+Auswertung und Organisation
++ Aufträge mit Positionen (Anzahl, Einheit, Artikel) und Verlauf .................. Menü „Aufträge“
+★ Laufzettel als Word-Dokument ausgeben und wieder einlesen ......................... Aufträge
++ Austauschplanung Melder und Akkus mit Stichtag und Summen je Jahr .............. Menü „Listen“
++ Wartungsstand, ungeprüfte Melder, offene Mängel/Aufträge als Liste, CSV ......... Menü „Listen“
++ Kalender mit Terminen ohne Anlage ............................................. Menü „Kalender“
++ Statistik ...................................................................... Menü „Statistik“
+≈ „Meine Übersicht“ je Techniker ................................................. Übersicht/Kalender/Listen mit Filter Techniker
+✓ Synchronisierung mit Konfliktliste und Wiederherstellen ......................... Einstellungen › Server
++ Automatisches Abmelden nach Zeit ohne Eingabe .................................. Einstellungen › Dieses Gerät
+★ Registrierung neuer Benutzer mit Freigabe durch den Administrator .............. Anmeldeseite, Einstellungen › Benutzer
+★ Rechte je Benutzer: nur zugewiesene Anlagen, Kunden, Anlagen, Typen, Hersteller,
+  erlaubte Tätigkeiten – am Server durchgesetzt (Abgleich, Abruf, Schreiben) ...... Einstellungen › Benutzer › Rechte
+★ QR-Anlagenkennung (Schild als SVG/Druck, Scannen mit der Kamera) ................ Anlage › QR-Kennung, Übersicht
+★ Kopplung Freischaltelement ↔ Feuerwehrperipherie ............................... Wartung › Steuergruppen
+★ Zuweisen-Modus für Primärleitungen ............................................. Meldegruppen › Zuweisen-Modus
+★ Getrennte Vor- und Nachnamen der Ansprechpartner ................................ Ansprechpartner
+★ Designs (hell/dunkel, Farbe, Form) je Gerät ..................................... Einstellungen › Dieses Gerät
+★ Auslösebedingungen in der Steuermatrix (ODER, UND, k aus n, Zweimelder) mit
+  Simulation ..................................................................... Anlage › Steuermatrix
+★ Datenbank des Service Assistant (bma.enc) übernehmen ........................... Einstellungen › Datenübernahme
+★ Verschlüsselte Sicherungen (wie die SA-Datenbank, AES-256) ...................... einstellungen.json
+≈ Android-App, Bluetooth-Brücke, verschlüsselte Datenbank auf Server und Gerät ...... siehe E
+
+
+C. IN VERSION 1.2 ERGÄNZT UND GEPRÜFT
+------------------------------------
+Jede „+“-Zeile oben ist umgesetzt und mit dem neuen Browsertest tests/browser_neu12.py durchgespielt (Aufträge mit
+doppelter Nummer und Verlauf, alle sieben Listen, CSV-Inhalt, Druck, eigener Termin, Statistik, Primärleitungen mit
+Fehlerfall, Melderalter mit Fehlerfall, Matrixfilter, Wartung mit Steuergruppe aus 3 Einheiten bis zum Mangel
+„Einheit 2 (Klappe Treppe): Defekt“, funktionale Kette im Protokoll, Referenzwerte mit 50-%-Hinweis,
+Sachverständigenprüfung mit Herkunft im Mangel, Löschschutz der Anlage, Fernlöschung eines zweiten Geräts bis zur
+leeren Datenbank, verweigerte Offline-Anmeldung nach Ablauf der Frist). Die Servertests prüfen zusätzlich Export-
+Übernahme, Aufbewahrung, Geräteverwaltung (Rechte, 410-Löschauftrag, danach abgemeldet) und die Offline-Frist.
+
+Ergebnis aller Tests: Servertests 61 Prüfungen bestanden, Lesertests 15 bestanden, vier Browsertests ohne Fehler.
+
+
+D. IN VERSION 1.3 ÜBERNOMMEN UND GEPRÜFT – BESONDERS DIE IMPORTE
+---------------------------------------------------------------
+Alle ★-Zeilen oben sind umgesetzt. Die Importe wurden einzeln nachgeprüft:
+
+Kundenliste (Übersicht › Kundenliste importieren) – der alte Import hatte echte Fehler:
+- Das Wartungsintervall wurde als Anzahl gelesen; richtig sind Monate (12 = jährlich, 3 = vierteljährlich).
+- Die Wartungszeit wurde als Stunden übernommen, in der Servex-Liste steht sie in Minuten (Einheit wählbar).
+- Mehrere Anlagentypen in einer Zelle („BMA/RWA“) wurden zu einer einzigen Anlage; jetzt entsteht je Typ eine Anlage.
+- Unbekannte Typen wurden stillschweigend zur BMA; jetzt werden sie gemeldet (überspringen oder zuordnen).
+- Die zweite Spalte „Typ“ (Zentralentyp) überschrieb den Anlagentyp; sie wird jetzt als Zentrale gelesen.
+- Techniker als „NACHNAME VORNAME“ wurden nicht erkannt; jetzt wählbar und mit Zuordnung zu den Benutzern.
+- Es gab keinen Abgleich mit dem Bestand: Ein zweiter Import legte alles doppelt an. Jetzt werden Kunden über
+  Kundennummer bzw. ähnliche Namen und Anlagen über Anlagennummer bzw. Objekt + Typ erkannt und nur Änderungen
+  übernommen (Vorschau mit „neu / geändert / gleich“). Gleiche Kundennummer mit verschiedenen Namen wird gemeldet.
+- Anlagen, die nicht mehr in der Liste stehen, lassen sich als „ehemalig“ kennzeichnen.
+- Die Kundenliste lässt sich im Servex-Format wieder als Excel-Datei ausgeben; Hin- und Rückweg ergeben dieselben Daten.
+Melder-Tabellen: Spaltennamen mit Synonymen und Ihren eigenen Begriffen, kombinierte Spalte „MG/Nr“, Excel-Datumswerte
+für das Melderalter, Spalten von Hand zuordnen, Vergleich mit den vorhandenen Meldegruppen und Übernahme je Gruppe.
+Word: Meldegruppenverzeichnis, Geräteaufstellung und Laufzettel werden erzeugt und wieder eingelesen (beim Test
+gefunden und behoben: Die Tabellen der Vorlage wurden zunächst nicht erkannt, Umlaute im Laufzettel ebenso).
+Service Assistant: bma.enc wird mit dem Passwort am Server entschlüsselt (Prüfung vor der Übernahme, falsches Passwort
+und veränderte Dateien werden erkannt); Kunden, Objekte, Anlagen mit Meldegruppen, Steuergruppen und Matrix, Mängel,
+Aufträge, Termine, Einsätze, Dokumente und eigene Anlagentypen werden übernommen.
+Rechte: Beim Test fiel auf, dass eine einzelne Anlage per direktem Abruf auch für eingeschränkte Benutzer lesbar war
+und geänderte Tätigkeitsrechte erst nach neuem Anmelden galten – beides behoben.
+
+Tests: neuer Browsertest tests/browser_v13.py (Wiki, Anlagentypen-Editor, Bereiche, Auslösebedingung mit Simulation,
+Zuweisen-Modus, Word aus und ein, QR, bauliche Änderungen bis zum Mangel, Vorgaben, Registrierung mit Freigabe,
+eingeschränkter Benutzer, SA-Übernahme mit falschem und richtigem Passwort, Dokumentversionen, Design) und
+tests/browser_kundenimport.py; Servertests um Rechte, Registrierung, Abgleichsdatei, SA-Übernahme und verschlüsselte
+Sicherung erweitert.
+Ergebnis: Servertests 96 Prüfungen bestanden, Lesertests 20, Kundenlisten-Tests 33, sechs Browsertests ohne Fehler.
+(Stand 1.3.1 nach dem tiefgehenden Testlauf: siehe PRUEFBERICHT.txt.)
+
+
+E. WAS IN ANDERER FORM ENTHALTEN IST – UND WARUM
+-----------------------------------------------
+- Android-App (SA): Eine eigene Android-App lässt sich hier nicht bauen und müsste getrennt gepflegt werden. Das
+  Servicebuch lässt sich auf Android, iPhone und PC wie eine App installieren und arbeitet offline.
+- Bluetooth-Brücke (SA): Browser können keine klassische Bluetooth-Verbindung (RFCOMM) aufbauen. Ersatz:
+  „Abgleich per Datei“ (Einstellungen › Dieses Gerät) – Datei per USB-Stick, E-Mail oder Bluetooth-Dateiübertragung
+  weitergeben und am vernetzten Gerät einlesen.
+- Verschlüsselte Datenbank (SA): Die Server-Datenbank bleibt unverschlüsselt (wie im Prüfbuch); Schutz über
+  Windows-Anmeldung, BitLocker, Firmennetz/VPN. Neu: Sicherungen lassen sich verschlüsseln, und die verschlüsselte
+  SA-Datenbank lässt sich übernehmen. Auf den Geräten schützen automatisches Abmelden, Offline-Frist und
+  Fernlöschung; eine echte Verschlüsselung im Browserspeicher ist ohne Passwort bei jedem Start nicht sinnvoll.
+- Seiteneditor (Prüfbuch): Seiten, Felder und Prüfpunkte je Anlagentyp sind jetzt bearbeitbar; die Reihenfolge der
+  Wartungsschritte selbst (Kopfdaten, Mängel, Prüfpunkte, Melder …) bleibt fest.
+- Prüfungen aus dem Service Assistant kommen als kurze, schreibgeschützte Protokolle (Datum, Prüfer, Bemerkung);
+  die Einzelergebnisse bleiben im Service Assistant. Benutzerkonten des SA werden nicht übernommen (Passwörter).

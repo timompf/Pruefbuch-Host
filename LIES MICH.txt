@@ -1,0 +1,242 @@
+BMA Servicebuch – Version 1.3.1
+================================
+
+Neu aufgebaute Zusammenführung von „BMA Prüfbuch“ (Server-Hosting V 0.0.9.7 / Version 97) und
+„Service Assistant“ (v86). Eigenständiges Programm: Es verändert keines der beiden Ausgangsprogramme und
+legt seine Daten in einem eigenen Ordner ab.
+
+
+WAS ES KANN
+-----------
+Aus dem BMA Prüfbuch
+- Übersicht wie das Wartungsverzeichnis: je Anlage Q1–Q4 in Farben (grün = durchgeführt, gelb = Termin geplant,
+  rot = offen ohne Termin, – = nicht erforderlich), Suche, Filter nach Jahr und Techniker, „Termin planen“ mit frei
+  wählbarem Quartal.
+- Kunden › Objekte › Anlagen, Ansprechpartner, Vertragsarten, Wartungsquartale, Fahrzonen.
+- Alle Anlagentypen: Brandmelde-, Einbruchmelde-, RWA-, SAA/ELA-Anlage, Feststellanlage, Sicherheitsbeleuchtung
+  mit den Prüfpunktkatalogen des Prüfbuchs (204 Punkte, je Punkt Herkunft und „nur Wartung / nur mit Notstrom“).
+- Wartung / Inspektion in Schritten: Kopfdaten (mehrere Wartungstage, Techniker mit vollem Namen, Ab- und
+  Anmeldung der Übertragungseinrichtung mit Stelle, Ersatzmaßnahme und Zustimmung des Betreibers), offene Mängel
+  (bleiben bis „abgestellt“), Prüfpunkte,
+  Melderprüfung, Netzteile und Akkus (Überbrückungszeit wird berechnet, Akkutausch nach 4 Jahren), Steuergruppen,
+  Gerätelisten, Abschluss. „Defekt“, „Eingeschränkt“, „Austausch“, zu kurze Überbrückungszeit, überfälliger
+  Akkutausch (4 Jahre) und überfälliger Meldertausch (Melderalter + Frist) legen Mängel an – wie im Prüfbuch
+  nur, wenn zum selben Punkt nicht schon ein Mangel offen ist.
+  Der Termin lässt sich auch mit offenen Punkten beenden; sie stehen im Protokoll.
+- Plausibilitätsprüfung wie im Prüfbuch V97: Hinweise bei Abweichung von Norm oder Erfahrungswert (Überbrückungszeit
+  4/30/72 h, Erhaltungsladespannung, Akkutemperatur, Termine je Vertragsart und Anlagentyp, Wartungsabstand,
+  Jahreswartung, Dauer und Zustimmung der ÜE-Abschaltung, Meldergruppengrenzen). Eine zulässige Abweichung wird mit
+  Haken (und freiwilliger Begründung) bestätigt, im Protokoll vermerkt und erzeugt keinen Mangel. Vor dem
+  Abschließen werden Widersprüche genannt (z. B. „voll funktionsfähig“ trotz offener Mängel, Wartungstag passt
+  nicht zum Quartal, Quartal schon abgeschlossen, Melder des Jahres noch ungeprüft).
+- Einbruchmeldeanlagen wie im Prüfbuch: je Melder Alarmtyp, Meldertyp, Text, Installationsort und Bereich;
+  Übertragungsgeräte und Wachdienst; Kopf- und Abschlussfelder der EMA-Wartungsmappe.
+- Inbetriebnahme nach den Katalogen des Prüfbuchs (je Abschnitt eine Seite, Schallmessung, Netzteile).
+- Mängel mit Datum, Ersteller, Mangelart und Foto; Termine; Notizen und Aufträge; Dokumentablage am Server.
+- Benutzer mit eigenem Passwort und Rollen (Benutzer, Techniker, Projektleiter, Administrator), am Server geprüft.
+- Offline-Betrieb: Jedes Gerät speichert zuerst bei sich und gleicht später ab, je Datensatz und Feld.
+
+Aus dem Service Assistant
+- Melder-Matrix: jeder Melder ein Feld, Klick setzt geprüft / Mangel / nicht prüfpflichtig / Prüfen nicht möglich;
+  in früheren Quartalen geprüfte Melder sind markiert; im letzten Wartungsquartal wird jeder noch ungeprüfte Melder
+  des Jahres angezeigt. Reihenfolge und Zeit jeder Prüfung werden mit verketteter Prüfsumme (SHA-256) festgehalten.
+- Mithören der seriellen Schnittstelle der Zentrale (nur lesen) – direkt im Browser (Chrome/Edge über https) oder
+  über den Schnittstellen-Helfer. Feuer-/Testalarme setzen den Melder sofort als geprüft.
+- Import von Melderlisten: Esser (CSV, PDF-Ausdruck), Hekatron (Subscriber data, Melderalter aus Betriebszeit),
+  Hertek (CSV, Excel), Notifier (.mdb und Export, über den Server), allgemeine Tabellen. Kundenliste aus Excel/CSV.
+- Import von Ereignisspeichern (Esser, Hekatron EventBuffer/Revisionsliste, Hertek, Notifier, allgemeine Protokolle):
+  übernimmt geprüfte Melder in die laufende Prüfung; Ereignisabgleich beim Abschluss.
+- Steuermatrix (Meldergruppen × Steuergruppen) mit Druck.
+- Einsätze: Instandsetzung, Störungseinsatz, Errichtung mit Montage-Anforderungen und Terminen, Übergabe an den
+  Betreiber, Einweisung/Unterweisung mit beliebig vielen Unterschriften; Mängel freimelden.
+
+Neu bzw. verbessert
+- Ein Programm statt zwei, ein Server ohne Zusatzprogramme (nur Python), aufgeteilter, lesbarer Programmcode.
+- Abgleich je Feld; gleichzeitige Änderungen am selben Feld gehen nicht verloren, sondern stehen unter
+  Einstellungen › Server und lassen sich wiederherstellen. Zwei Geräte können gleichzeitig verschiedene
+  Meldergruppen derselben Prüfung bearbeiten.
+- Abgeschlossene Prüfungen, Inbetriebnahmen und Einsätze sind am Server unveränderlich (nur Storno mit Begründung).
+- Übernahme von Datensicherungen des BMA Prüfbuchs (Einstellungen › Datenübernahme).
+
+Neu in Version 1.2 (nach dem Funktionsabgleich, siehe FUNKTIONSABGLEICH.txt)
+- Aufträge mit eindeutiger Auftragsnummer, Positionen (Anzahl, Einheit Stk./m/h/Psch./Set/Pkg., Artikel) und
+  Verlauf des Auftragsstands mit Zeitpunkt und Bearbeiter; Menü „Aufträge“ mit allen Aufträgen (offen,
+  abgeschlossen, Archiv, Suche).
+- Übersicht zusätzlich mit Hauptansprechpartner (Telefon anklickbar), Wartungsintervall und Wartungszeit,
+  offenen Aufträgen, Sortierung (Kunde, Kundennummer, PLZ/Ort, Typ, Techniker, offene Quartale, Mängel, Aufträge)
+  und dem Filter „Ehemalige Anlagen“.
+- Menü „Listen“: offene Mängel, Wartungsstand je Quartal, offene Aufträge, im Jahr ungeprüfte Melder,
+  Meldertausch und Akkutausch bis Stichtag mit Summen je Jahr, Protokolle im Zeitraum (alle auf einmal drucken);
+  Filter Kunde und Techniker; Drucken und CSV-Datei (für Excel).
+- Menü „Kalender“: Monatsansicht aller Termine, dazu eigene Termine ohne Anlage (Schulung, Urlaub, Werkstatt …).
+- Menü „Statistik“: Kunden, Objekte, Anlagen nach Typ, Melder, Wartungen je Quartal (erledigt/Soll),
+  Mängel neu/abgestellt, Prüfungen je Techniker.
+- Steuergruppen mit mehreren Einheiten und Ortstext je Einheit; in der Wartung Ergebnis je Einheit (das
+  schlechteste zählt, der Mangel nennt die Einheit) und „Funktionale Kette vollständig geprüft“ mit Anzeige der
+  letzten Prüfung (rot, wenn älter als 3 Jahre).
+- Meldegruppen: „Primärleitungen zuordnen“ (z. B. Ring 1 = 1-12) und „Melderalter eintragen“ für ganze
+  Gruppen- und Melderbereiche. Steuermatrix mit Filter nach Meldergruppen und Steuergruppen.
+- Akku-Referenzwerte: Die Messwerte der Inbetriebnahme werden je Netzteil gespeichert und in der Wartung neben
+  den Werten der letzten Wartung gezeigt; weicht der Ruhestrom um mehr als 20 % ab, gibt es einen Hinweis.
+- Ereignisse einer Anlage als CSV-Datei speichern.
+- Einsatzart „Begleitung Sachverständigenprüfung“ (Sachverständiger, Ergebnis, Mängel aus dem SV-Bericht);
+  jeder Mangel hat eine Herkunft (eigene Prüfung, Sachverständiger, Betreiber, Feuerwehr/Behörde …).
+- Automatisch abmelden nach 5 Minuten bis 4 Stunden ohne Eingabe (je Gerät, Einstellungen › Dieses Gerät).
+- Aufbewahrung: Anlagen mit Prüf- oder Einsatzprotokollen der letzten 10 Jahre lassen sich nicht löschen
+  (nicht mehr betreute Anlagen als „ehemalig“ kennzeichnen).
+- Geräteverwaltung: Unter Einstellungen › Server und Sicherung sieht der Administrator alle angemeldeten Geräte,
+  kann sie abmelden oder „Daten löschen“ lassen (das Gerät leert sich beim nächsten Kontakt mit dem Server, z. B.
+  bei Verlust). Jede Person sieht unter „Dieses Gerät“ ihre eigenen Geräte.
+- Offline-Frist: Ohne Verbindung ist eine Anmeldung nur bis 14 Tage nach dem letzten Kontakt mit dem Server
+  möglich (einstellbar).
+- Einstellungen › Datenübernahme: Export eines anderen BMA-Servicebuch-Servers einlesen (Umzug, Zusammenlegen).
+
+Neu in Version 1.3 (die zuvor weggelassenen Funktionen beider Programme, Importe neu geprüft)
+- Kundenliste importieren neu gebaut: Vorschau mit „neu / geändert / gleich“, Abgleich mit dem Bestand (kein
+  doppeltes Anlegen bei erneutem Import), ähnliche Kundennamen und widersprüchliche Kundennummern werden gemeldet,
+  Techniker werden den Benutzern zugeordnet, nicht mehr gelistete Anlagen lassen sich als „ehemalig“ kennzeichnen.
+  WICHTIG: Wartungsintervall in MONATEN (12 = jährlich), Wartungszeit in MINUTEN (Einheit umstellbar). Mehrere
+  Typen in einer Zelle („BMA/RWA“) ergeben je eine Anlage; unbekannte Typen werden gemeldet statt zur BMA gemacht.
+  Die Liste lässt sich im Servex-Format wieder als Excel-Datei ausgeben. Intervalle seltener als jährlich (z. B.
+  24 Monate) bleiben erhalten; sie lassen sich auch unter „Anlage bearbeiten“ eintragen (dann genau ein Quartal).
+- Word-Dokumente aus den Servex-Vorlagen: Meldegruppenverzeichnis, Geräteaufstellung (neue Seite der Anlage) und
+  Laufzettel (am Auftrag); alle drei lassen sich auch wieder einlesen. Eigene Vorlagen unter Einstellungen ›
+  Importvorlagen hochladen (die Überschriften der Tabellen müssen erhalten bleiben).
+- Importvorlagen: eigene Begriffe für Spaltenköpfe, Anlagentypen, Vertragsarten und Meldertypen.
+- Eigene Anlagentypen und Prüfpunkte in der Oberfläche bearbeiten (Einstellungen › Anlagentypen); Auslieferung
+  bleibt erhalten und lässt sich je Typ wiederherstellen.
+- Wiki aus dem Prüfbuch (60 Artikel mit Bildern), bearbeiten, Vorschläge, Versionen, Freigabe; 📖 am Prüfpunkt.
+- Bereiche mit „baulichen Änderungen“ je Bereich als eigener Wartungsschritt (Änderung → Mangel).
+- Steuermatrix mit Auslösebedingungen (ODER, UND, k aus n, Zweimelder) und Simulation; Zuweisen-Modus für
+  Primärleitungen; Kopplung Freischaltelement ↔ Feuerwehrperipherie in der Wartung.
+- QR-Anlagenkennung: Schild (SVG zum Gravieren oder Drucken) ohne Kundendaten; Scan öffnet die Anlage.
+- Rechte je Benutzer (wie im Service Assistant): nur zugewiesene Anlagen, bestimmte Kunden/Anlagen/Typen/
+  Hersteller, erlaubte Tätigkeiten. Der Server gibt Unsichtbares gar nicht erst heraus.
+- Registrierung: Unter Einstellungen › Vorgaben einschaltbar; neue Personen beantragen einen Zugang, ein
+  Administrator gibt frei.
+- Datenbank des Service Assistant (bma.enc) übernehmen: Einstellungen › Datenübernahme, mit dem Passwort des SA;
+  zuerst „Prüfen“ (zeigt, was übernommen wird), dann „Übernehmen“. Große Datenbanken brauchen etwas Zeit.
+- Dokumentversionen (Revision, Gültig ab, ersetzte Versionen), Vorgaben (Firma im Protokoll, Akkutausch-Jahre …),
+  Ansprechpartner mit Vor- und Nachname, Designs je Gerät, „Abgleich per Datei“ für Geräte ohne Netz,
+  verschlüsselte Sicherungen.
+
+
+WAS BRAUCHT ES
+--------------
+- Server: ein dauerhaft laufender Rechner (Windows oder Linux) mit Python 3.8 oder neuer (python.org,
+  bei der Installation „Add python.exe to PATH“ ankreuzen). Sonst nichts, auch kein Internet.
+- Geräte: aktueller Browser (Chrome, Edge, Firefox, Safari) auf PC, Tablet oder Smartphone.
+- Für den Start ohne Netz und die Installation als App: Der Server muss über https mit einem auf den Geräten
+  vertrauenswürdigen Zertifikat erreichbar sein (siehe HTTPS). Ohne https arbeitet eine schon geöffnete Seite bei
+  Netzausfall weiter und gleicht später ab, lässt sich aber ohne Netz nicht neu öffnen.
+  Für firmeneigene Windows-PCs kann die IT stattdessen in Chrome bzw. Edge die Richtlinie
+  „OverrideSecurityRestrictionsOnInsecureOrigin“ mit der Serveradresse (z. B. http://servicebuch:8080) setzen.
+  Bitte auf allen Geräten immer dieselbe Serveradresse verwenden – jede Adresse hat im Browser einen eigenen Speicher.
+- Schnittstellen-Helfer (nur am Laptop an der Zentrale): Python 3 und einmalig „py -3 -m pip install pyserial“.
+
+
+ERSTER START
+------------
+1. ZIP vollständig entpacken, zum Beispiel nach C:\BMA-Servicebuch.
+2. „Server starten.cmd“ doppelklicken (Linux: ./start.sh). Das Fenster muss offen bleiben (oder Autostart).
+3. Windows-Firewall: Port 8080 (TCP, eingehend) erlauben – „Autostart einrichten.cmd“ erledigt das.
+4. Im Browser http://localhost:8080 öffnen und den ersten Administrator anlegen.
+   Von anderen Geräten: http://NAME-DES-SERVERS:8080 (oder die IP-Adresse).
+5. Unter Einstellungen › Benutzer die Kolleginnen und Kollegen mit Startpasswort anlegen
+   (mindestens zwei Administratoren). Beim ersten Anmelden legt jede Person ein eigenes Passwort fest.
+6. Daten übernehmen: Einstellungen › Datenübernahme (Sicherung aus dem BMA Prüfbuch, .json, oder Datenbank des
+   Service Assistant, bma.enc) oder Übersicht › „Kundenliste importieren“ (Servex-Kundenliste, Excel/CSV).
+Administrator-Passwort vergessen: Server beenden, „python server.py --admin“ ausführen.
+
+
+AUTOSTART (Windows)
+-------------------
+„Autostart einrichten.cmd“ mit Rechtsklick › „Als Administrator ausführen“: legt eine geplante Aufgabe an
+(Start beim Hochfahren, auch ohne Anmeldung), gibt den Port in der Firewall frei und startet zur Probe.
+Python bitte „für alle Benutzer“ installieren (nicht die Microsoft-Store-Fassung).
+
+
+HTTPS
+-----
+Zertifikat und Schlüssel (PEM) in den Programmordner legen und in einstellungen.json eintragen:
+  "zertifikat": "server.crt", "schluessel": "server.key", "port": 8443
+Das Zertifikat muss auf den Geräten als vertrauenswürdig gelten (Firmen-Zertifizierungsstelle oder öffentliches
+Zertifikat). Alternativ einen Reverse-Proxy (IIS, nginx, Caddy) davorstellen.
+
+
+SCHNITTSTELLE MITHÖREN
+----------------------
+Weg 1 (ohne Zusatzprogramm): Chrome oder Edge, Servicebuch über https geöffnet, Prüfung › Melderprüfung ›
+  „Schnittstelle der Zentrale mithören“ › „Direkt (Web Serial)“, dann den COM-Port wählen.
+Weg 2: Auf dem Laptop „Schnittstelle mithoeren.cmd“ starten (läuft nur auf diesem Rechner, 127.0.0.1:8765),
+  dann im Servicebuch „Über den Helfer“. Der Port „SIMULATION“ spielt Beispielzeilen ab.
+Profile liegen in web\profile\ (JSON). Das mitgelieferte Profil „beispiel“ hat ein ERFUNDENES Zeilenformat:
+für eine echte Zentrale Rohzeilen mitschneiden (der Helfer schreibt sie nach mitschnitte\) und die regulären
+Ausdrücke anpassen. Je Anlage wird das Profil unter „Anlage bearbeiten › Schnittstellenprofil“ gewählt.
+
+
+SICHERUNG
+---------
+- Der Server sichert die Datenbank jede Nacht um 02:00 nach daten\sicherung (14 Tage, einstellbar).
+- Fotos und Dokumente liegen in daten\dateien. Bitte den GANZEN Ordner „daten“ in die Datensicherung der Firma.
+- Gelöschte Dokumente bleiben 30 Tage im Papierkorb des Servers.
+- Wiederherstellen: Server beenden, gesicherte .db nach daten\servicebuch.db kopieren (servicebuch.db-wal und
+  -shm löschen), Server starten. Die Geräte laden danach den Stand des Servers neu.
+- Einstellungen › Server: „Jetzt sichern“ und „Alle Daten als JSON exportieren“.
+- Verschlüsselte Sicherung: in einstellungen.json "sicherung_passwort": "…" eintragen. Die Sicherungen heißen dann
+  .db.enc. Lesbar machen: Server beenden, „python server.py --entschluesseln daten\sicherung\DATEI.db.enc“
+  (fragt nach dem Passwort). Das Passwort sicher aufbewahren – ohne es ist die Sicherung verloren.
+
+
+EINSTELLUNGEN (einstellungen.json, alle optional)
+------------------------------------------------
+adresse, port, daten (Datenordner, z. B. "D:\\Servicebuch-Daten"), zertifikat, schluessel, max_upload_mb (200),
+sicherung_uhrzeit ("02:00"), sicherung_tage (14), papierkorb_tage (30), sitzung_tage (30 – so lange bleibt ein
+Gerät angemeldet, auch ohne Verbindung), max_antwort_mb (16), offline_tage (14 – so lange nach dem letzten
+Kontakt mit dem Server ist eine Anmeldung ohne Verbindung möglich; 0 = ohne Frist), aufbewahrung_jahre (10 – so
+lange sind Anlagen mit Protokollen vor dem Löschen geschützt), sicherung_passwort (leer = unverschlüsselt).
+
+
+GRENZEN UND HINWEISE (bitte lesen)
+---------------------------------
+- Die Prüfpunkte und Inbetriebnahme-Kataloge stammen aus dem BMA Prüfbuch. Die dort ab Version 95/97 ergänzten
+  Punkte sind laut Quelle fachlich noch nicht freigegeben und nicht gegen die Normtexte geprüft.
+- Daten liegen auf dem Server unverschlüsselt (wie im BMA Prüfbuch; der Service Assistant verschlüsselte seine
+  Datenbank). Server und Datenträger schützen (Windows-Anmeldung, BitLocker), Zugang nur im Firmennetz oder
+  per VPN. Sicherungen lassen sich verschlüsseln (siehe SICHERUNG). Auf den Geräten liegen die Daten im Speicher
+  des Browsers (Schutz: automatisch abmelden, Offline-Frist, Fernlöschung).
+- In anderer Form enthalten: die Android-App (die Web-App lässt sich auf Smartphones installieren), die
+  Bluetooth-Brücke (Browser können kein klassisches Bluetooth – Ersatz: „Abgleich per Datei“), der Seiteneditor
+  (Seiten und Prüfpunkte sind bearbeitbar, die Reihenfolge der Wartungsschritte bleibt fest). Prüfungen aus dem
+  Service Assistant kommen als kurze Protokolle, Benutzerkonten des SA werden nicht übernommen.
+  Die vollständige Gegenüberstellung steht in FUNKTIONSABGLEICH.txt.
+- Geprüft wurde mit automatischen Server-, Leser- und Browsertests (Einrichtung, Anlage, Wartung mit Melder-Matrix,
+  Importe, Ereignisspeicher, Mithören über den Helfer mit SIMULATION, Inbetriebnahme, Einsatz mit Unterschrift,
+  Rollen, Offline-Betrieb, gleichzeitige Änderungen, Datenübernahme, Plausibilitätsprüfung, EMA, Handy-Ansicht,
+  Aufträge, Listen, Kalender, Statistik, Steuergruppen mit Einheiten, Fernlöschung, Offline-Frist; in 1.3
+  Kundenliste, Word aus/ein, Wiki, Anlagentypen, Rechte, Registrierung, SA-Übernahme, QR).
+  Ergebnis: Servertests 110, Fachlogik 26, Lesertests 20, Kundenlisten-Tests 38, sieben Browsertests – alle
+  ohne Fehler; dazu ein Härtetest mit über 200 kaputten Eingaben (siehe PRUEFBERICHT.txt, Version 1.3.1).
+  Einzelheiten: PRUEFBERICHT.txt.
+  Nicht geprüft: echter Windows-Server und Autostart, https im Firmennetz, echte Zentralen und Schnittstellen,
+  Original-Dateien der Hersteller (die Leser stammen unverändert aus dem Service Assistant), echte Sicherungen
+  des BMA Prüfbuchs (getestet mit einer nachgebauten Sicherung), echte bma.enc des Service Assistant (getestet
+  mit einer nach dessen Verfahren erzeugten Beispieldatei), echte Servex-Kundenlisten mit Sonderfällen,
+  iPhone und Android-Geräte. Bitte die ersten Importe in der Vorschau sorgfältig ansehen.
+
+
+INHALT
+------
+server.py                     Der Server
+mitlesen.py                   Schnittstellen-Helfer (Laptop an der Zentrale)
+Server starten.cmd / start.sh Server starten
+Autostart einrichten.cmd      Start beim Hochfahren (Windows, als Administrator)
+Schnittstelle mithoeren.cmd   Schnittstellen-Helfer starten
+einstellungen.json            Einstellungen
+lib\                          Leser für Ereignisspeicher/Notifier (aus dem Service Assistant), Prüfbuch- und SA-Übernahme
+web\                          Die Oberfläche (Web-App), katalog.json mit Prüfpunkten, wiki.json, vorlagen\ (Word/Excel),
+                              profile\ für die Schnittstelle
+tests\                        Automatische Tests und Beispieldateien
+PRUEFBERICHT.txt              Testlauf, Konsistenz- und Plausibilitätsprüfung (Version 1.3.1 und 1.1)
+FUNKTIONSABGLEICH.txt         Welche Funktion der beiden Programme wo zu finden ist (Version 1.3)
+daten\                        entsteht beim ersten Start: Datenbank, Dateien, Sicherungen, server.log

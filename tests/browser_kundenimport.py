@@ -1,0 +1,91 @@
+"""Browsertest 5: Kundenliste importieren (Servex-Kundenliste .xlsx und CSV), Vorschau mit Fehlern/Warnungen, Korrigieren, Zusammenführen,
+Techniker zuordnen, Import, Zweitimport mit Änderungen, Ausgabe als Excel-Datei.
+Aufruf: python tests/browser_kundenimport.py http://localhost:8095   (Server mit leerem Datenordner)"""
+import sys, time, os, json, re, urllib.request
+from playwright.sync_api import sync_playwright, expect
+
+URL = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8095"
+BSP = os.path.join(os.path.dirname(os.path.abspath(__file__)), "beispieldaten")
+fehler = []
+def kachel(pg, t): return pg.locator(".kachel", has=pg.locator("span", has_text=re.compile("^" + t + "$")))
+def ok(pg): pg.locator("dialog[open] button[value=ok]").last.click()
+def api(pfad, daten=None, token=None):
+    r = urllib.request.Request(URL + "/api/" + pfad, data=json.dumps(daten).encode() if daten is not None else None, method="POST" if daten is not None else "GET")
+    r.add_header("Content-Type", "application/json")
+    if token: r.add_header("Authorization", "Bearer " + token)
+    with urllib.request.urlopen(r) as x: return json.loads(x.read())
+
+with sync_playwright() as p:
+    b = p.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--no-sandbox"])
+    ctx = b.new_context(viewport={"width": 1500, "height": 950}, accept_downloads=True)
+    pg = ctx.new_page()
+    pg.on("console", lambda m: fehler.append("console: " + m.text) if m.type == "error" and "Failed to load resource" not in m.text else None)
+    pg.on("pageerror", lambda e: fehler.append("pageerror: " + str(e)))
+    pg.goto(URL)
+    pg.fill("#f-name", "Anna Admin"); pg.fill("#f-login", "anna"); pg.fill("#f-passwort", "geheim123"); pg.click("text=Einrichten")
+    expect(pg.locator("h1", has_text="Übersicht")).to_be_visible()
+    T = api("anmelden", {"login": "anna", "passwort": "geheim123"})["token"]
+    api("benutzer", {"login": "joerg", "name": "Jörg Müller", "rolle": "Techniker", "passwort": "start1234", "kuerzel": "JM"}, T)
+    pg.reload(); time.sleep(1.5)
+
+    pg.click("text=Kundenliste importieren")
+    expect(pg.locator("h1", has_text="Kundenliste importieren")).to_be_visible()
+    pg.locator("#ki-datei").set_input_files(os.path.join(BSP, "servex_kundenliste.xlsx"))
+    expect(kachel(pg, "Zeilen")).to_contain_text("8")
+    # Erkennung: Intervall in Monaten, Minuten, Techniker, Typen
+    zeile2 = pg.locator("tr", has=pg.locator("td", has_text="Verwaltung Ihmeplatz")).first
+    expect(zeile2).to_contain_text("Jörg Müller")
+    expect(pg.locator(".marke", has_text="Brandmeldeanlage 10357")).to_be_visible()
+    expect(pg.locator("tr", has_text="Haus C").locator(".marke", has_text="Einbruchmeldeanlage")).to_be_visible()
+    expect(pg.locator("td.meld", has_text="nur 4 Ziffern").first).to_be_visible()                  # 1067 Dresden
+    expect(pg.locator("td.meld", has_text="KdName (Kundenname) fehlt")).to_be_visible()
+    expect(pg.locator("td.meld", has_text="Wt-Intervall 7 Monate")).to_be_visible()
+    expect(pg.locator(".marke", has_text="doppelt")).to_be_visible()
+    expect(pg.locator("h2", has_text="Ähnliche Schreibweisen")).to_be_visible()
+    expect(pg.locator("text=Neue eigene Anlagentypen")).to_contain_text("Videoüberwachung")
+    # Korrigieren: fehlender Name
+    pg.locator("tr", has_text="KdName (Kundenname) fehlt").locator('[data-a="kiKorr"]').click()
+    pg.locator("dialog[open] #kk-name").fill("Falsch & Co"); pg.locator("dialog[open] #kk-wzj").fill("120"); ok(pg)
+    expect(pg.locator("td.meld", has_text="KdName (Kundenname) fehlt")).to_have_count(0)
+    # Ähnliche Schreibweisen zusammenführen
+    pg.locator('[data-a="kiZusammen"][data-q="a"]').first.click()
+    expect(pg.locator("text=Zusammengeführt:")).to_be_visible()
+    # Techniker ohne Benutzer: Schulze als Text, Fischer → Anna Admin? (nein: als Text lassen)
+    expect(pg.locator("h2", has_text="Techniker ohne Benutzer")).to_be_visible()
+    pg.locator('select[data-c="kiTech"][data-t="fischer anna"]').select_option("Anna Admin")
+    expect(pg.locator("tr", has_text="Haus C")).to_contain_text("Anna Admin")
+    pg.locator('[data-a="kiImport"]').click(); ok(pg)
+    expect(pg.locator(".karte.ok", has_text="Übernommen")).to_be_visible()
+    expect(pg.locator(".karte.ok")).to_contain_text("5 neue Kunden, 6 neue Objekte, 8 neue Anlagen")
+    time.sleep(1)
+    # Übersicht: Anlagen sichtbar, Intervall
+    pg.goto(URL + "/#/")
+    expect(pg.locator("a", has_text="BMA 10357")).to_be_visible()
+    expect(pg.locator("tr", has=pg.locator("a", has_text="RWA 10358")).locator("td", has_text="1× im Jahr")).to_be_visible()
+    expect(pg.locator("tr", has=pg.locator("a", has_text="BMA 10357")).locator("td", has_text="4× im Jahr")).to_be_visible()
+    # Zweitimport mit Änderungen (CSV): Techniker und Intervall geändert, neue Anlage
+    csv = "Kunde;KdName;Ort/PlZ;Straße;Kunden-Nr.;Zone;Wt-Intervall;Typ;AdName;Standort-Str.;Standort-Ort;Techniker;Vertrag;Zeit pro Jahr;Zeit pro Wartung;Anlagennummer;Fabrikat;Typ\n" \
+          "STADTWERKE;Stadtwerke Hannover AG;30169 Hannover;Ihmeplatz 2;10001;0001;6;Brandmeldeanlage;Verwaltung Ihmeplatz;Ihmeplatz 2;30169 Hannover;ADMIN ANNA;Premiumvertrag;240;120;10357;Esser;IQ8Control M\n" \
+          "STADTWERKE;Stadtwerke Hannover AG;30169 Hannover;Ihmeplatz 2;10001;0001;12;Feststellanlage;Verwaltung Ihmeplatz;Ihmeplatz 2;30169 Hannover;MUELLER JOERG;Basisvertrag;30;30;10359;GEZE;\n"
+    open("/tmp/zweit.csv", "w", encoding="cp1252").write(csv)
+    pg.goto(URL + "/#/kundenimport")
+    pg.locator("#ki-datei").set_input_files("/tmp/zweit.csv")
+    expect(kachel(pg, "geänderte Anlagen")).to_contain_text("1")
+    expect(kachel(pg, "neue Anlagen")).to_contain_text("1")
+    expect(pg.locator("li", has_text="Techniker:").first).to_contain_text("Anna Admin")
+    expect(pg.locator("summary", has_text="nicht in der Liste")).to_be_visible()
+    pg.locator('[data-a="kiImport"]').click(); ok(pg)
+    expect(pg.locator(".karte.ok")).to_contain_text("1 neue Anlage")
+    # Ausgabe als Excel
+    with pg.expect_download() as dl: pg.click("text=Kundenliste als Excel-Datei ausgeben")
+    pfad = "/tmp/ausgabe_kl.xlsx"; dl.value.save_as(pfad)
+    import openpyxl
+    ws = openpyxl.load_workbook(pfad).active
+    kopf = [c.value for c in ws[1]]
+    assert kopf[:7] == ['Kunde', 'KdName', 'Ort/PlZ', 'Straße', 'Kunden-Nr.', 'Zone', 'Wt-Intervall'], kopf
+    zeilen = [[c.value for c in r] for r in ws.iter_rows(min_row=2)]
+    bma = [r for r in zeilen if r[15] == "10357"][0]
+    assert bma[6] == 6 and bma[11] == "ADMIN ANNA" and bma[13] == 240 and bma[5] == "0001", bma
+    b.close()
+print("Fehler:", "keine" if not fehler else "\n".join(fehler))
+sys.exit(1 if fehler else 0)

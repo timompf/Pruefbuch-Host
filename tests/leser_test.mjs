@@ -1,0 +1,60 @@
+// Test der Leser für Herstellerformate (ohne Browser): node tests/leser_test.mjs
+import { readFileSync } from 'fs';
+import vm from 'vm';
+const src = readFileSync(new URL('../web/js/importe.js', import.meta.url), 'utf8');
+const teil = src.slice(src.indexOf('const pad = n =>'), src.indexOf('/* ===================== Ende der übernommenen Leser'));
+const ctx = { TextDecoder, Uint8Array, DataView, Blob, Response, console }; vm.createContext(ctx);
+vm.runInContext(teil + '\n;this.L={xCsv,hvEsserCsv,hvHekatron,hvHertekCsv,hvHertekXlsx,lgCsvH,lgParse,lgXlsx,lgZeit,lgOrt,lgServerFmt,hvTypEsser,hvTypHekatron,hvTypHertek};', ctx);
+const L = ctx.L; let ok = 0, fehl = 0;
+const pruefe = (b, t) => { if (b) ok++; else { fehl++; console.log('FEHLER:', t); } };
+const bsp = n => readFileSync(new URL('beispieldaten/' + n, import.meta.url), n.includes('ereignis') ? 'latin1' : 'utf8');
+
+// Esser Meldergruppen
+let P = L.hvEsserCsv(bsp('esser_meldergruppen.csv'));
+pruefe(P && P.rows.length === 4 && P.rows[1][0] === '1' && P.rows[1][1] === '5' && P.rows[2][2] === 'DKM', 'Esser: Gruppen, Anzahl, NAM → DKM');
+pruefe(P.skip.some(s => /kein Brandmelder/.test(s.t) && s.mg.includes(90)), 'Esser: Signalgeber übersprungen');
+// Hekatron Subscriber
+P = L.hvHekatron(bsp('hekatron_subscriber.csv'), new Date(2026, 11, 4));
+pruefe(P && P.rows.length === 4 && P.rows[1][0] === '10' && P.rows[1][2] === 'O/T' && P.rows[3][2] === 'DKM', 'Hekatron: MTD → O/T, MCP → DKM');
+pruefe(P.rows[1][4] === '2', 'Hekatron: Ring aus TZ/Ring/Pos');
+pruefe(/^\d\d\.\d\d$/.test(P.rows[1][5]), 'Hekatron: Melderalter aus Betriebszeit (MM.JJ)');
+pruefe(P.skip.length === 1, 'Hekatron: Steuerung übersprungen');
+// Hertek Teilnehmer-Info
+const hertek = ';Teilnehmer-Info\nKnoten, Loop, Adresse, MG-Nr, Beschreibung, Teilnehmertyp, Status, Meldernr\n1, 1, 1, 5, Lager, Multisensor, ok, 1\n1, 1, 2, 5, Lager, Handmelder, ok, 2\n1, 1, 3, 6, Halle, Signalgeber, ok, 1\n\n;Meldegruppe, Beschreibung\n5, Lager Nord\n6, Halle\n';
+P = L.hvHertekCsv(hertek);
+pruefe(P && P.rows.length === 3 && P.rows[1][2] === 'O/T' && P.rows[2][2] === 'DKM' && P.rows[1][3] === 'Lager Nord', 'Hertek CSV: Typen und Gruppentext');
+pruefe(P.skip.some(s => /Signalgeber/.test(s.t)), 'Hertek CSV: Signalgeber übersprungen');
+// Hertek Excel (Zeilen wie aus xXlsx)
+P = L.hvHertekXlsx([['Teilnehmer aktuell'], ['Loop', 'Adresse', 'MG', 'Meldernummer', 'Beschreibung', 'Teilnehmertyp'], ['1', '4', '7', '1', 'Küche', 'Wärmemelder'], ['1', '5', '7', '2', 'Küche', 'Optisch']]);
+pruefe(P && P.rows.length === 3 && P.rows[1][2] === 'T' && P.rows[2][2] === 'ORM', 'Hertek Excel');
+// Esser Ereignisspeicher (Datum ohne Jahr)
+let R = L.lgCsvH(bsp('esser_ereignisspeicher.csv'));
+pruefe(R && R.fmt === 'Esser Ereignisspeicher' && R.ev.length === 5 && R.ev[0].mg === 1 && R.ev[0].nr === 1, 'Esser Ereignisspeicher: Testalarme, Störung nicht');
+pruefe(/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/.test(R.ev[0].ts) && R.ev[0].ts <= new Date().toISOString().slice(0, 10) + ' 99', 'Esser: Jahr ergänzt, nicht in der Zukunft');
+// Hekatron EventBuffer
+const hek = '"Lfd. Nr.";"Element";"Elementinfo";"Nummer";"Zustand";"Statusinfo";"Datum";"Bemerkung"\n1;"Melder";"x";"3/2";"Alarm";"";"2026.11.03 10:15:00";""\n2;"Melder";"x";"3/2";"Alarm zurückgesetzt";"";"2026.11.03 10:16:00";""\n3;"Meldergruppe";"x";"4";"Revisionsalarm";"";"2026.11.03 10:20:00";""\n';
+R = L.lgCsvH(hek);
+pruefe(R && R.fmt === 'Hekatron EventBuffer' && R.ev.length === 2 && R.ev[0].ts === '2026-11-03 10:15:00' && R.ev[1].nr === null, 'Hekatron EventBuffer: Rücksetzen zählt nicht, Gruppenmeldung ohne Melder');
+// allgemeine Zeilen und Server-Formate
+R = L.lgParse('03.11.2026 10:15:02 FEUERALARM MG 012 Melder 03 Flur\n03.11.2026 10:16:00 STÖRUNG MG 1 Melder 2\n03.11.2026 10:17:00 Alarm simuliert MG 2/1');
+pruefe(R.ev.length === 1 && R.ev[0].mg === 12 && R.ev[0].nr === 3 && R.ev[0].ts === '2026-11-03 10:15:02', 'Allgemeine Auswertung');
+pruefe(L.lgServerFmt('<?xml version="1.0"?><Revision>') && !L.lgServerFmt('Nr.;Datum;Uhrzeit'), 'Erkennung Server-Formate');
+// CSV mit Anführungszeichen und Semikolon
+const rows = L.xCsv('MG;Text\n1;"Flur; EG"\n2;"Sagt ""Hallo"""');
+pruefe(rows[1][1] === 'Flur; EG' && rows[2][1] === 'Sagt "Hallo"', 'CSV mit Anführungszeichen');
+// Allgemeine Tabelle (Spalten an der Überschrift, ohne Überschrift geraten, MG/Nr in einer Spalte, Servex-MG-Verzeichnis)
+const t2 = src.slice(src.indexOf('const SPALTEN = {'), src.indexOf('// ---------- Melder importieren'));
+const ctx2 = { ...ctx, F: { MELDERTYPEN: [['ORM'], ['O/T'], ['T'], ['TDM'], ['TMM'], ['DKM'], ['FSE'], ['RAS'], ['LRM'], ['LWM'], ['FM'], ['CO'], ['TM']] } }; vm.createContext(ctx2);
+vm.runInContext(teil + '\n' + t2.replace(/^export /gm, '') + '\n;this.T={tabelleAllgemein,typNorm,tabelleSpalten};', ctx2);
+const T = ctx2.T;
+P = T.tabelleAllgemein([['Gruppen-nummer', 'Melder-Anzahl', 'Melder-Art', 'Melder-Typ', 'Meldebereich', 'Etage', 'Melder-Ort', 'Ring'], ['1', '5', 'automatisch', 'Optischer Rauchmelder', 'Büros', 'EG', 'Flur', '1'], ['2', '3', 'nicht automatisch', 'Handfeuermelder', 'Treppenhaus', '1.OG', '', '1']]);
+pruefe(P && !P.einz && P.rows[1][1] === '5' && T.typNorm(P.rows[1][2]) === 'ORM' && T.typNorm(P.rows[2][2]) === 'DKM' && P.rows[1][3].startsWith('EG'), 'Servex-MG-Verzeichnis: Melder-Anzahl, Typbegriffe, Etage');
+P = T.tabelleAllgemein([['MG/Melder', 'Typ', 'Ort'], ['3/1', 'O2T', 'Lager'], ['3/2', 'Wärmemelder', 'Küche'], ['4/1', 'DKM', 'Tür']]);
+pruefe(P && P.einz && P.rows.length === 4 && P.rows[2][1] === '2' && T.typNorm(P.rows[1][2]) === 'O/T' && T.typNorm(P.rows[2][2]) === 'T', 'MG/Nr in einer Spalte');
+P = T.tabelleAllgemein([['5', 'Optisch', 'Lager'], ['6', 'Handmelder', 'Halle'], ['7', 'Optisch', 'Büro']]);
+pruefe(P && P.rows.length === 4 && P.rows[1][0] === '5' && P.rows[2][3] === 'Halle', 'ohne Überschrift geraten');
+P = T.tabelleAllgemein([['MG', 'Melder', 'Typ', 'Baujahr'], ['1', '1', 'ORM', '44927'], ['1', '2', 'ORM', '2019']]);
+pruefe(P && P.einz && P.rows[1][5] === '01.2023' && P.rows[2][5] === '2019', 'Excel-Datumszahl als Melderalter');
+pruefe(T.typNorm('Signalgeber') === '' && T.typNorm('Freischaltelement') === 'FSE' && T.typNorm('Ansaugrauchmelder') === 'RAS', 'Typbegriffe');
+console.log(`Lesertests: ${ok} bestanden, ${fehl} fehlgeschlagen`);
+process.exit(fehl ? 1 : 0);
