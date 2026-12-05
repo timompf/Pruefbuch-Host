@@ -23,8 +23,9 @@ import kotlin.concurrent.thread
  * Bluetooth-Weg zum Server (seit 1.5.1, wie im Service Assistant). Öffnet einen lokalen Port (nur 127.0.0.1); jede Verbindung darauf wird
  * als serielle Bluetooth-Verbindung (RFCOMM) zum gekoppelten PC weitergereicht. Der Abgleich (Python, kopplung.py) spricht darüber dasselbe
  * wie im Netzwerk – Bluetooth transportiert nur die Bytes. Gegenstück am PC: lib/btbruecke.py.
- * Verbindungsaufbau: zuerst über die Dienstkennung (Windows meldet sie an), sonst direkt über den RFCOMM-Kanal (Linux, Standard 22);
- * jeweils erst gesichert (PC und Gerät sind in Android gekoppelt), dann ungesichert.
+ * Verbindungsaufbau: zuerst über die Dienstkennung (Windows meldet sie an), sonst direkt über den RFCOMM-Kanal (Linux, Standard 22) –
+ * seit 1.5.2 nur gesichert (authentifiziert und verschlüsselt; PC und Gerät sind in Android gekoppelt), nie ungesichert. Die Brücke am PC
+ * kennzeichnet jede Anfrage, der Server setzt die Grenzen von Bluetooth selbst durch (nur Geräte-Schnittstellen, Dateien bis 100 KB).
  */
 object BtTunnel {
     private val DIENST: UUID = UUID.fromString("5b6f1c7e-2d43-4a8f-9c51-0e7a3b9d4f62")   // gleiche Kennung wie lib/btbruecke.py
@@ -83,16 +84,13 @@ object BtTunnel {
         val a = adapter() ?: throw IllegalStateException("kein Bluetooth")
         try { a.cancelDiscovery() } catch (_: Exception) {}
         val d = a.getRemoteDevice(ziel)
-        // 1. über die Dienstkennung (SDP): gesichert, dann ungesichert
+        // 1. über die Dienstkennung (SDP), gesichert
         try { val s = d.createRfcommSocketToServiceRecord(DIENST); s.connect(); return s } catch (_: Exception) {}
-        try { val s = d.createInsecureRfcommSocketToServiceRecord(DIENST); s.connect(); return s } catch (_: Exception) {}
-        // 2. direkt über den Kanal (kein SDP am PC, z. B. Linux)
-        for (m in listOf("createRfcommSocket", "createInsecureRfcommSocket")) {
-            try {
-                val s = d.javaClass.getMethod(m, Int::class.javaPrimitiveType).invoke(d, kanal) as BluetoothSocket
-                s.connect(); return s
-            } catch (e: Exception) { letzterFehler = (e.cause ?: e).message ?: e.toString() }
-        }
+        // 2. direkt über den Kanal (kein SDP am PC, z. B. Linux), gesichert
+        try {
+            val s = d.javaClass.getMethod("createRfcommSocket", Int::class.javaPrimitiveType).invoke(d, kanal) as BluetoothSocket
+            s.connect(); return s
+        } catch (e: Exception) { letzterFehler = (e.cause ?: e).message ?: e.toString() }
         throw IllegalStateException("Keine Bluetooth-Verbindung zum PC ($letzterFehler)")
     }
 
