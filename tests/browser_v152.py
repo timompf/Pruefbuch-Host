@@ -32,6 +32,17 @@ try:
         expect(pg.locator("dialog[open]")).to_contain_text("Gerät leeren und neu koppeln", timeout=10000); gut("Rückfrage „Gerät leeren“ beim Neu koppeln ohne Anmeldung")
         ok(pg)
         expect(pg.locator("main.anmelden")).to_contain_text("Gekoppelt", timeout=15000); gut("nach dem Leeren als neues Gerät gekoppelt")
+        # ---------------- Administrator: Stand der Sperre und angeordnetes Umbinden
+        req(U.host, "/api/benutzer", {"login": "bob", "name": "Bob Bau", "rolle": "Techniker", "passwort": "start12345"}, U.A)
+        bob = [x for x in req(U.host, "/api/benutzer", None, U.A)[1]["liste"] if x["login"] == "bob"][0]["id"]
+        gid = U.meta("G1", "hub_id")
+        req(U.host, "/api/kopplung/geraete/" + gid, {"gesperrt": True}, U.tok["tom"], "PUT")
+        req(U.host, "/api/kopplung/geraete/" + gid, {"benutzer": bob}, U.A, "PUT")
+        ph = b.new_page(viewport={"width": 1400, "height": 950}); ph.on("pageerror", lambda e: fehler.append("pageerror: %s" % e))
+        ph.goto(U.host); ph.fill("#f-login", "admin"); ph.fill("#f-passwort", PW["admin"]); ph.click("#anm button.primaer"); ph.wait_for_selector("#haupt")
+        ph.goto(U.host + "/#/einstellungen/benutzer"); z = ph.locator('#hubgeraete tr[data-hub="%s"]' % gid)
+        expect(z).to_contain_text("gesperrt (selbst)"); gut("Liste: Sperre durch das Konto selbst")
+        expect(z).to_contain_text("Bob Bau (wartet auf das Gerät)"); gut("Liste: Umbinden wartet auf das Gerät")
         b.close()
 finally:
     U.ende()

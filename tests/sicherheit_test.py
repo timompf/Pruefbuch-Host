@@ -436,6 +436,65 @@ def pbkdf2_wird_aufgewertet():
         U.ende()
 
 
+@fall
+def umbinden_sendet_offene_aenderungen_als_bisheriges_konto():
+    U = Umgebung()
+    try:
+        U.start_host(); U.einrichten(("tom", "bob")); req(U.host, "/api/benutzer/" + U.id["bob"], {"rechte": {"zugewiesen": True}}, U.A, "PUT")
+        T = U.koppeln("G1", "tom"); U.jetzt("G1", T); gid = U.meta("G1", "hub_id")
+        U.stopp("host")
+        U.sync(U.url("G1"), T, {"id": "ntom", "art": "notiz", "basis": 0, "felder": {"anlage": "a1", "text": "Tom offline"}})
+        U.start_host(); U.admin_neu()
+        s, _ = req(U.host, "/api/kopplung/geraete/" + gid, {"benutzer": U.id["bob"]}, U.A, "PUT")
+        g = geraete(U, U.A)[gid]; pruefe(s == 200 and g["benutzer"] == U.id["tom"] and g["neu_benutzer"] == U.id["bob"], "Umbinden wartet auf das Gerät", g)
+        U.jetzt("G1", T)
+        c = U.hostdb(); r = c.execute("SELECT von FROM daten WHERE id='ntom'").fetchone(); c.close()
+        pruefe(r and r[0] == "Tom Tech", "offene Änderung unter Toms Namen angekommen", r)
+        g = geraete(U, U.A)[gid]; pruefe(g["benutzer"] == U.id["bob"] and not g["neu_benutzer"], "danach an Bob gebunden", g)
+        st = req(U.url("G1"), "/geraet/status")[1]; pruefe(st["gebunden"] == "Bob Bau" and st["datensaetze"] == 0, "Gerät geleert und an Bob gebunden", st)
+        TB = U.anmelden("G1", "bob"); U.jetzt("G1", TB)
+        c = U.db("G1"); ids = {r[0] for r in c.execute("SELECT id FROM g_daten")}; c.close()
+        pruefe("a3" in ids and not ({"n1", "n2", "a2", "ntom"} & ids), "Bob sieht nur seine Daten", sorted(ids))
+        pruefe(U.jetzt("G1", TB).get("fehler") == "", "Abgleich für Bob ohne Fehler")
+    finally:
+        U.ende()
+
+
+@fall
+def umbinden_wartet_bis_bisheriges_konto_sendet():
+    U = Umgebung()
+    try:
+        U.start_host(); U.einrichten(("tom", "bob")); T = U.koppeln("G1", "tom"); U.jetzt("G1", T); gid = U.meta("G1", "hub_id")
+        U.stopp("host")
+        U.sync(U.url("G1"), T, {"id": "ntom", "art": "notiz", "basis": 0, "felder": {"anlage": "a1", "text": "Tom offline"}})
+        U.stopp("G1"); U.start_host(); U.admin_neu(); U.start_geraet("G1")
+        req(U.host, "/api/kopplung/geraete/" + gid, {"benutzer": U.id["bob"]}, U.A, "PUT")
+        pruefe(warte(lambda: "übergeben" in (req(U.url("G1"), "/geraet/status")[1].get("fehler") or ""), 20), "verschlossenes Gerät: Hinweis auf das Umbinden")
+        pruefe(geraete(U, U.A)[gid]["benutzer"] == U.id["tom"], "noch an Tom gebunden")
+        T = U.anmelden("G1", "tom"); U.jetzt("G1", T)
+        pruefe(warte(lambda: geraete(U, U.A)[gid]["benutzer"] == U.id["bob"], 20), "nach Toms Anmeldung umgebunden")
+        pruefe(U.hol(U.host, U.A, "ntom").get("d", {}).get("text") == "Tom offline", "Toms Änderung angekommen")
+    finally:
+        U.ende()
+
+
+@fall
+def umbinden_sofort_wenn_bisheriges_konto_gesperrt():
+    U = Umgebung()
+    try:
+        U.start_host(); U.einrichten(("tom", "bob")); T = U.koppeln("G1", "tom"); U.jetzt("G1", T); gid = U.meta("G1", "hub_id")
+        req(U.host, "/api/benutzer/" + U.id["tom"], {"aktiv": False}, U.A, "PUT")
+        req(U.host, "/api/kopplung/geraete/" + gid, {"benutzer": U.id["bob"]}, U.A, "PUT")
+        g = geraete(U, U.A)[gid]; pruefe(g["benutzer"] == U.id["bob"], "bisheriges Konto gesperrt: sofort umgebunden", g)
+        s, _ = req(U.host, "/api/sync?seit=0", None, U.meta("G1", "hub_token"), art="Geraet")
+        pruefe(s == 403, "Status-Kennwort bekommt auch nach dem Umbinden keine Daten", s)
+        req(U.url("G1"), "/api/geraet/jetzt", {}, T)
+        st = req(U.url("G1"), "/geraet/status")[1]; pruefe(st["gebunden"] == "Bob Bau" and st["datensaetze"] == 0, "Gerät geleert, an Bob gebunden", st)
+        TB = U.anmelden("G1", "bob"); pruefe(U.jetzt("G1", TB).get("fehler") == "", "Bob arbeitet am Gerät")
+    finally:
+        U.ende()
+
+
 # ====================================================================== Ablauf
 if __name__ == "__main__":
     wahl = set(sys.argv[1:])
