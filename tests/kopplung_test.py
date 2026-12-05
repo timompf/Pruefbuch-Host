@@ -134,7 +134,7 @@ try:
     s, x = req(HOST, "/api/benutzer", None, TOKEN, art="Geraet"); pruefe(s == 403, "Geräte-Kennwort gilt nur für den Abgleich", x)
     s, x = req(HOST, "/api/hub/stamm", None, A); pruefe(s == 403, "Geräte-Schnittstellen nicht für Sitzungen")
     s, x = req(HOST, "/api/hub/stamm", None, TOKEN, art="Geraet")
-    pruefe(s == 200 and [b for b in x["benutzer"] if b["login"] == "tom"][0].get("hash") and "hash" not in [b for b in x["benutzer"] if b["login"] == "admin"][0], "Prüfwert nur für das gebundene Konto")
+    pruefe(s == 200 and all("hash" not in b and "salz" not in b and "pwv" in b for b in x["benutzer"]), "kein Passwort-Prüfwert im Stamm (seit 1.5.2), nur der Passwortstand")
 
     # ---------------------------------------------------------------- Anmelden am Gerät
     s, x = req(GER, "/api/anmelden", {"login": "admin", "passwort": "geheim123"}); pruefe(s == 403 and "gebunden" in x["fehler"], "anderes Konto kann sich am Gerät nicht anmelden", x)

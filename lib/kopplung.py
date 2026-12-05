@@ -56,6 +56,9 @@ def schema_nach(d):
         d.execute("ALTER TABLE hubgeraete ADD COLUMN schluessel TEXT")     # Geheimnis, mit dem das Gerät seinen Schlüssel eingepackt hat (nur der Server kennt es)
     if "frist" not in sp:
         d.execute("ALTER TABLE hubgeraete ADD COLUMN frist INTEGER")       # eigene Sperrfrist dieses Geräts in Tagen (leer = Vorgabe)
+    for neu_sp in ("th2", "th_neu", "th2_neu"):      # seit 1.5.2: Daten-Kennwort (th2) neben dem Status-Kennwort (th); _neu = Tausch, gilt ab der ersten Verwendung
+        if neu_sp not in sp:
+            d.execute("ALTER TABLE hubgeraete ADD COLUMN %s TEXT" % neu_sp)
     if "gesperrt_selbst" not in sp:      # seit 1.5.2: Sperre durch das gebundene Konto selbst; "gesperrt" ist die Sperre des Administrators
         d.execute("ALTER TABLE hubgeraete ADD COLUMN gesperrt_selbst INTEGER NOT NULL DEFAULT 0")
 
@@ -208,29 +211,37 @@ def host_koppeln(h):
                 raise Fehler(403, "Das Konto zu diesem Code ist gesperrt.")
             if konto and konto != b["id"]:
                 raise Fehler(409, "Dieser Code gehört zum Konto von %s, das Gerät ist an ein anderes Konto gebunden. Für ein anderes Konto das Gerät zuerst leeren." % b["name"], {"konto": True})
-            g = d.execute("SELECT * FROM hubgeraete WHERE th=?", (th(alt),)).fetchone() if alt else None
+            g = d.execute("SELECT * FROM hubgeraete WHERE th2=? OR (th=? AND th2 IS NULL)", (th(alt), th(alt))).fetchone() if alt else None      # Nachweis: Daten-Kennwort (bzw. Kennwort aus 1.5.1)
             if g and g["benutzer"] == b["id"] and (g["gesperrt"] or g["gesperrt_selbst"]):
                 raise Fehler(403, "Dieses Gerät ist am Server gesperrt. Erst entsperren lassen oder das Gerät leeren und als neues Gerät koppeln.", {"kopplung": "gesperrt"})
             d.execute("DELETE FROM kopplung WHERE h=?", (th(code),))      # einmal verwendbar
-            token = secrets.token_urlsafe(32)
             if g and g["benutzer"] == b["id"] and not g["loeschen"]:      # dasselbe Gerät, dasselbe Konto: Eintrag, hinterlegtes Geheimnis und Frist bleiben
                 gid, neu = g["id"], False
-                d.execute("UPDATE hubgeraete SET name=?, th=?, zuletzt=?, info='' WHERE id=?", (name, th(token), S.jetzt(), gid))
+                d.execute("UPDATE hubgeraete SET name=?, zuletzt=?, info='' WHERE id=?", (name, S.jetzt(), gid))
             else:
                 gid, neu = secrets.token_hex(12), True
-                d.execute("INSERT INTO hubgeraete(id,name,benutzer,th,angelegt,zuletzt,gesperrt,loeschen,info) VALUES(?,?,?,?,?,?,0,0,'')", (gid, name, b["id"], th(token), S.jetzt(), S.jetzt()))
+                d.execute("INSERT INTO hubgeraete(id,name,benutzer,th,angelegt,zuletzt,gesperrt,loeschen,info) VALUES(?,?,?,'',?,?,0,0,'')", (gid, name, b["id"], S.jetzt(), S.jetzt()))
+            token, dtoken = kennwoerter_neu(d, gid)
     if not ok:
         bremse_fehler(bk)
         S.verlauf(name, "Kopplungscode ungültig", "von %s" % h.ip())
         time.sleep(1.0)
         raise Fehler(403, "Der Kopplungscode ist ungültig, abgelaufen oder schon benutzt. Bitte beim Administrator einen neuen anfordern.")
     S.verlauf(b["name"], "Gerät gekoppelt" if neu else "Gerät neu gekoppelt", name)
-    return h.antwort(200, {"token": token, "geraet": gid, "neu": neu, "kennung": S.meta("kennung"), "version": S.VERSION, "benutzer": {"id": b["id"], "login": b["login"], "name": b["name"]}})
+    return h.antwort(200, {"token": token, "dtoken": dtoken, "geraet": gid, "neu": neu, "kennung": S.meta("kennung"), "version": S.VERSION, "benutzer": {"id": b["id"], "login": b["login"], "name": b["name"]}})
 
 
 def geraet_ich(d, token):
-    """Geräte-Kennwort → Identität des gebundenen Kontos (wie eine Sitzung, aber nur für den Abgleich zugelassen)."""
-    g = d.execute("SELECT * FROM hubgeraete WHERE th=?", (th(token),)).fetchone()
+    """Geräte-Kennwort → Identität des gebundenen Kontos (wie eine Sitzung, aber nur für den Abgleich zugelassen).
+    Seit 1.5.2 zwei Kennwörter: Status (th, liegt am Gerät im Klartext; nur Stammdaten, Sperren, Schlüssel gegen Passwort) und Daten (th2, am Gerät
+    verschlüsselt; alles Übrige). Ein Eintrag ohne th2 stammt aus 1.5.1: sein Kennwort gilt voll, bis das Gerät tauscht (token_neu). Getauschte
+    Kennwörter (th_neu/th2_neu) gelten ab ihrer ersten Verwendung – dann erst verfällt das alte."""
+    h_ = th(token)
+    g = d.execute("SELECT * FROM hubgeraete WHERE th2=? OR th=? OR th2_neu=? OR th_neu=?", (h_, h_, h_, h_)).fetchone()
+    if g and h_ in (g["th_neu"], g["th2_neu"]):
+        d.execute("UPDATE hubgeraete SET th=th_neu, th2=th2_neu, th_neu=NULL, th2_neu=NULL WHERE id=?", (g["id"],))
+        g = d.execute("SELECT * FROM hubgeraete WHERE id=?", (g["id"],)).fetchone()
+    art = "daten" if g and h_ == g["th2"] else ("status" if g and g["th2"] else "voll")
     if not g:
         raise Fehler(401, "Dieses Gerät ist am Server nicht (mehr) gekoppelt.", {"kopplung": "fehlt"})
     if g["loeschen"]:
@@ -246,8 +257,18 @@ def geraet_ich(d, token):
     if (g["zuletzt"] or "")[:16] != S.jetzt()[:16]:
         d.execute("UPDATE hubgeraete SET zuletzt=? WHERE id=?", (S.jetzt(), g["id"]))
     ich = dict(b)
-    ich.update(h="geraet:" + g["id"], hub=g["id"], hub_name=g["name"] or "Gerät", hub_frist=g["frist"], loeschen=0, wechseln=0)
+    ich.update(h="geraet:" + g["id"], hub=g["id"], hub_name=g["name"] or "Gerät", hub_frist=g["frist"], hub_art=art, loeschen=0, wechseln=0)
     return ich
+
+
+def kennwoerter_neu(d, gid, sofort=True):
+    """Neues Status- und Daten-Kennwort für ein gekoppeltes Gerät; sofort=False: als Tausch vormerken (das alte gilt bis zur ersten Verwendung)."""
+    tok, dtok = secrets.token_urlsafe(32), secrets.token_urlsafe(32)
+    if sofort:
+        d.execute("UPDATE hubgeraete SET th=?, th2=?, th_neu=NULL, th2_neu=NULL WHERE id=?", (th(tok), th(dtok), gid))
+    else:
+        d.execute("UPDATE hubgeraete SET th_neu=?, th2_neu=? WHERE id=?", (th(tok), th(dtok), gid))
+    return tok, dtok
 
 
 def host_hub(h, m, t, q, ich):
@@ -256,14 +277,23 @@ def host_hub(h, m, t, q, ich):
     a = t[0] if t else ""
     if a == "stamm" and m == "GET":
         ben = []
-        for r in d.execute("SELECT * FROM benutzer"):
+        for r in d.execute("SELECT * FROM benutzer"):     # ohne Passwort-Prüfwert (seit 1.5.2): das Gerät prüft Passwörter über sein Schlüsselpaket bzw. den Server
             x = {k: r[k] for k in ("id", "login", "name", "kuerzel", "rolle", "aktiv", "wechseln", "angelegt", "geaendert", "rechte", "antrag")}
-            if r["id"] == ich["id"]:
-                x.update(salz=r["salz"], hash=r["hash"])      # nur das gebundene Konto kann sich am Gerät anmelden
+            x["pwv"] = r["pw_stand"]
             ben.append(x)
-        km = d.execute("SELECT d FROM kontomail WHERE benutzer=?", (ich["id"],)).fetchone()
-        return h.antwort(200, {"benutzer": ben, "gebunden": ich["id"], "geraet": ich["hub_name"], "kennung": S.meta("kennung"), "version": S.VERSION,
-                               "cfg": dict({k: S.cfg.get(k) for k in HUB_CFG}, offline_tage=ich["hub_frist"] if ich.get("hub_frist") is not None else S.offline_tage()), "kontomail": {"d": km["d"]} if km else None})      # Mail-Einstellungen ohne Passwort: es verlässt den Server nicht
+        aus = {"benutzer": ben, "gebunden": ich["id"], "geraet": ich["hub_name"], "kennung": S.meta("kennung"), "version": S.VERSION, "art": ich["hub_art"],
+               "cfg": dict({k: S.cfg.get(k) for k in HUB_CFG}, offline_tage=ich["hub_frist"] if ich.get("hub_frist") is not None else S.offline_tage())}
+        if ich["hub_art"] != "status":      # Mail-Einstellungen ohne Passwort (es verlässt den Server nicht), nur mit dem Daten-Kennwort
+            km = d.execute("SELECT d FROM kontomail WHERE benutzer=?", (ich["id"],)).fetchone()
+            aus["kontomail"] = {"d": km["d"]} if km else None
+        return h.antwort(200, aus)
+    if a == "token_neu" and m == "POST":      # Bestand aus 1.5.1 bzw. Tausch: neues Status- und Daten-Kennwort (das alte gilt bis zur ersten Verwendung der neuen)
+        if ich["hub_art"] == "status":
+            raise Fehler(403, "Mit dem Status-Kennwort des Geräts nicht erlaubt.")
+        tok, dtok = kennwoerter_neu(d, ich["hub"], sofort=False)
+        return h.antwort(200, {"token": tok, "dtoken": dtok})
+    if a not in ("schluessel",) and ich["hub_art"] == "status":
+        raise Fehler(403, "Mit dem Status-Kennwort des Geräts nicht erlaubt.")
     if a == "dateien" and m == "GET":
         plus = {x for x in (q.get("plus") or [""])[0].split(",") if S.ID_OK.match(x)}
         V = S.sicht(d, ich, {"umfang": "zugewiesen", "plus": plus} if (q.get("umfang") or [""])[0] == "zugewiesen" else None)
@@ -284,10 +314,15 @@ def host_hub(h, m, t, q, ich):
             raise Fehler(401, "Anmeldename oder Passwort ist falsch.")
         with S.versuche_sperre:
             S.versuche.pop(key, None)
-        if not g or not g["schluessel"]:
+        aus = {"r": g["schluessel"] if g else None}
+        if x.get("dtoken_neu"):          # das Gerät hat (noch) kein Daten-Kennwort – nur gegen das Passwort des gebundenen Kontos
+            with S.schreib_sperre:
+                tok, dtok = kennwoerter_neu(d, ich["hub"], sofort=False)
+            aus.update(token=tok, dtoken=dtok)
+        elif not aus["r"]:
             raise Fehler(404, "Für dieses Gerät ist am Server kein Schlüssel hinterlegt. Bitte das Gerät leeren und neu koppeln.")
-        S.verlauf(ich["name"], "Gerätedaten geöffnet (Schlüssel vom Server)", ich["hub_name"])
-        return h.antwort(200, {"r": g["schluessel"]})
+        S.verlauf(ich["name"], "Gerätedaten geöffnet (Schlüssel vom Server)" if aus["r"] else "Anmeldung am Gerät bestätigt", ich["hub_name"])
+        return h.antwort(200, aus)
     if a == "schluessel_setzen" and m == "POST":
         r_ = str(h.json_body(4096).get("r") or "")
         if not re.fullmatch(r"[0-9a-f]{64}", r_):
@@ -320,8 +355,8 @@ def host_hub(h, m, t, q, ich):
             raise Fehler(400, "Das neue Passwort braucht mindestens 8 Zeichen, muss sich vom bisherigen unterscheiden und darf nicht der Anmeldename sein.")
         S.pw_setzen(d, ich["id"], neu, False)
         S.verlauf(ich["name"], "Passwort geändert", ich["hub_name"])
-        r = d.execute("SELECT salz,hash FROM benutzer WHERE id=?", (ich["id"],)).fetchone()
-        return h.antwort(200, {"salz": r["salz"], "hash": r["hash"]})
+        r = d.execute("SELECT pw_stand FROM benutzer WHERE id=?", (ich["id"],)).fetchone()
+        return h.antwort(200, {"ok": True, "pwv": r["pw_stand"]})
     if a == "trennen" and m == "POST":       # das Gerät wurde geleert und hebt seine Kopplung selbst auf
         d.execute("DELETE FROM hubgeraete WHERE id=?", (ich["hub"],))
         S.verlauf(ich["name"], "Gerät entkoppelt (am Gerät geleert)", ich["hub_name"])
@@ -591,7 +626,7 @@ def anfrage(m, p, daten=None, roh=None, timeout=30, basis=None, fp=None, token=N
         w, basis, fp0 = ziel()
         fp = fp0 if fp is None else fp
     fp = fp or ""
-    tok = m_hol("hub_token") if token is None else token
+    tok = (m_hol("hub_token") if p.split("?")[0] in STATUS_PFADE else daten_token()) if token is None else token
     kopf, body = {"Accept": "application/json"}, None
     if tok:
         kopf["Authorization"] = "Geraet " + tok
@@ -618,6 +653,31 @@ def anfrage(m, p, daten=None, roh=None, timeout=30, basis=None, fp=None, token=N
     if code >= 400:
         raise HostFehler(code, (x.get("fehler") if isinstance(x, dict) else "") or "Fehler %d" % code, x if isinstance(x, dict) else {})
     return x
+
+
+STATUS_PFADE = ("/api/hub/stamm", "/api/hub/schluessel", "/api/hub/umbunden")     # dafür genügt das Status-Kennwort (auch bei verschlossenen Daten)
+
+
+def daten_token():
+    """Daten-Kennwort des Geräts (verschlüsselt in meta.hub_dtoken; ohne geöffneten Schlüssel → TresorZu). Bestand aus 1.5.1: das alte Kennwort."""
+    v = m_hol("hub_dtoken")
+    return T.dec_text(v) if v else m_hol("hub_token")
+
+
+def kennwoerter_merken(tok, dtok):
+    """Neue Kennwörter speichern: Status im Klartext (auch ohne Anmeldung nutzbar), Daten verschlüsselt mit dem Geräteschlüssel."""
+    m_setz("hub_token", tok)
+    m_setz("hub_dtoken", T.enc_text(dtok) if dtok and T.offen() else "")
+
+
+def kennwort_tauschen():
+    """Bestand aus 1.5.1 (ein Kennwort im Klartext) bzw. fehlendes Daten-Kennwort: tauschen, solange die Daten geöffnet sind."""
+    if not T.offen() or m_hol("hub_dtoken"):
+        return
+    x = anfrage("POST", "/api/hub/token_neu", {}, timeout=15)
+    with S.schreib_sperre:
+        kennwoerter_merken(x["token"], x["dtoken"])
+    anfrage("GET", "/api/hub/stamm", timeout=15)          # erste Verwendung: der Server lässt das alte Kennwort jetzt verfallen
 
 
 # ================================================================ Gerät: Weg zum Server (Netzwerk, Bluetooth)
@@ -751,29 +811,53 @@ def umschluesseln():
 
 
 def entsperren(b, pw):
-    """Bei der Anmeldung (Passwort ist geprüft): den Schlüssel des Geräts öffnen – mit dem Passwort oder, nach Ablauf der Sperrfrist bzw. nach
-    einer Sperre, mit dem Geheimnis des Servers. Ohne Schlüssel keine Anmeldung."""
+    """Bei der Anmeldung: den Schlüssel des Geräts öffnen. Eigenständiges Gerät: Das Passwort ist am Gerät geprüft, es öffnet das Schlüsselpaket.
+    Gekoppeltes Gerät (seit 1.5.2 ohne Passwort-Prüfwert): Das Passwort gilt als richtig, wenn es das Schlüsselpaket des Kontos öffnet – sonst
+    (erste Anmeldung, Sperrfrist abgelaufen, Gerät war gesperrt, Passwort am Server geändert) nur, wenn der Server es bestätigt; dann kommt von dort
+    das Geheimnis zum Öffnen. Falsches Passwort → Fehler 401."""
     d = S.db()
-    if not T.offen():
-        p = d.execute("SELECT paket FROM tresor WHERE benutzer=?", (b["id"],)).fetchone()
-        key = T.auspacken(pw, p["paket"]) if p else None
-        if key is None and gekoppelt() and m_hol("tresor_srv"):
-            try:
-                x = anfrage("POST", "/api/hub/schluessel", {"passwort": pw}, timeout=15)
-            except Netz:
-                raise Fehler(503, "Die Daten dieses Geräts sind verschlüsselt und lassen sich gerade nur mit dem Server öffnen (Sperrfrist abgelaufen, Gerät war gesperrt, "
-                                  "erste Anmeldung oder Passwort am Server geändert). Bitte mit Verbindung zum Server anmelden – Netzwerk, VPN oder Bluetooth.", {"gesperrt": True})
-            except HostFehler as e:
-                raise Fehler(403, e.text, {"gesperrt": True})
+    p = d.execute("SELECT paket FROM tresor WHERE benutzer=?", (b["id"],)).fetchone()
+    key = T.auspacken(pw, p["paket"]) if p else None
+    if not gekoppelt():
+        if not T.offen():
+            if key is None:
+                if tresor_vorhanden():
+                    raise Fehler(403, "Die Daten dieses Geräts lassen sich mit diesem Konto nicht öffnen.")
+                key = os.urandom(32)          # erstes Konto eines eigenständigen Geräts
+            T.schluessel = key
+    elif key is None:
+        try:
+            x = anfrage("POST", "/api/hub/schluessel", {"passwort": pw, "dtoken_neu": not m_hol("hub_dtoken")}, timeout=15)
+        except Netz:
+            if p:
+                raise Fehler(401, "Anmeldename oder Passwort ist falsch.")
+            raise Fehler(503, "Die Daten dieses Geräts sind verschlüsselt und lassen sich gerade nur mit dem Server öffnen (Sperrfrist abgelaufen, Gerät war gesperrt, "
+                              "erste Anmeldung oder Passwort am Server geändert). Bitte mit Verbindung zum Server anmelden – Netzwerk, VPN oder Bluetooth.", {"gesperrt": True})
+        except HostFehler as e:
+            if e.code == 401:
+                raise Fehler(401, "Anmeldename oder Passwort ist falsch.")
+            if e.code == 429:
+                raise Fehler(429, e.text)
+            if e.code == 404 and not tresor_vorhanden():
+                x = {}
+            else:
+                raise Fehler(403 if e.code != 404 else 409, e.text, {"gesperrt": True})
+        if x.get("r") and m_hol("tresor_srv"):
             key = T.auspacken_roh(bytes.fromhex(x["r"]), m_hol("tresor_srv"))
             if key is None:
-                raise Fehler(409, "Der am Server hinterlegte Schlüssel passt nicht zu diesem Gerät. Bitte das Gerät neu koppeln.")
-            m_setz("hub_kontakt", time.time())
-            m_setz("hub_fehler", "")
-        if key is None:
-            if tresor_vorhanden():
-                raise Fehler(403, "Die Daten dieses Geräts lassen sich mit diesem Konto nicht öffnen.")
-            key = os.urandom(32)          # erstes Konto eines eigenständigen Geräts bzw. erste Anmeldung nach dem Update von 1.5.0
+                raise Fehler(409, "Der am Server hinterlegte Schlüssel passt nicht zu diesem Gerät. Bitte das Gerät leeren und neu koppeln.")
+        elif T.offen():
+            key = T.schluessel            # schon geöffnet (weitere Sitzung); der Server hat das Passwort bestätigt
+        elif not tresor_vorhanden():
+            key = os.urandom(32)          # nach dem Leeren bzw. Umbinden: neuer Schlüssel, wird gleich am Server hinterlegt
+        else:
+            raise Fehler(409, "Für dieses Gerät ist am Server kein passender Schlüssel hinterlegt. Bitte das Gerät leeren und neu koppeln.")
+        T.schluessel = key
+        m_setz("hub_kontakt", time.time())
+        m_setz("hub_fehler", "")
+        if x.get("dtoken"):
+            kennwoerter_merken(x["token"], x["dtoken"])
+    else:
         T.schluessel = key
     konto_merken(b["id"], pw)
     if m_hol("tresor_bestand") != "1":
@@ -910,7 +994,7 @@ def geraet_koppeln(x, sitzung=None):
     wie_bisher = gekoppelt()            # angemeldet, gleiches Konto: den bisherigen Eintrag am Server weiterführen
     frage = {"code": code, "name": name, "geraet": m_hol("hub_id") or secrets.token_hex(12)}
     if wie_bisher:
-        frage.update(alt=m_hol("hub_token"), konto=m_hol("hub_gebunden"))
+        frage.update(alt=daten_token(), konto=m_hol("hub_gebunden"))
     try:
         r = anfrage("POST", "/api/hub/koppeln", frage, basis=basis, fp=fp, token="")
     except Netz as e:
@@ -930,7 +1014,8 @@ def geraet_koppeln(x, sitzung=None):
         if not gekoppelt() and T.offen():        # bisher eigenständig genutzt: der vorhandene Bestand geht an den Server (soweit das gebundene Konto es darf)
             for r0 in d.execute("SELECT id,art,d,weg FROM daten ORDER BY v").fetchall():
                 d.execute("INSERT INTO hub_aus(id,art,felder,weg) VALUES(?,?,?,?)", (r0["id"], r0["art"], r0["d"], r0["weg"]))
-        for k, v in (("hub_id", r.get("geraet") or frage["geraet"]), ("hub_name", name), ("hub_token", r["token"]), ("hub_kennung", r.get("kennung") or ""),
+        kennwoerter_merken(r["token"], r.get("dtoken"))
+        for k, v in (("hub_id", r.get("geraet") or frage["geraet"]), ("hub_name", name), ("hub_kennung", r.get("kennung") or ""),
                      ("hub_seit", 0), ("hub_seit_bt", 0), ("hub_sicht", ""), ("hub_kontakt", time.time()), ("hub_gebunden", r["benutzer"]["id"]), ("hub_fehler", ""),
                      ("hub_zuletzt", ""), ("hub_anfrage", "")):
             m_setz(k, v)
@@ -1034,8 +1119,10 @@ def daten_leeren(alles=False, aus=True):
 
 # ================================================================ Gerät: Abgleich mit dem Server
 def stamm_holen(timeout=20):
-    """Konten, Rollen, Rechte und Vorgaben des Servers übernehmen. Anmelden kann sich am Gerät nur das gebundene Konto (nur dessen Prüfwert kommt mit)."""
-    x = anfrage("GET", "/api/hub/stamm", timeout=timeout)
+    """Konten, Rollen, Rechte und Vorgaben des Servers übernehmen. Anmelden kann sich am Gerät nur das gebundene Konto; Prüfwerte von Passwörtern
+    kommen seit 1.5.2 nicht mehr aufs Gerät – nur der Passwortstand (pwv): Ändert er sich, verfallen Schlüsselpaket und Sitzungen dieses Kontos.
+    Bei verschlossenen Daten genügt das Status-Kennwort (dann ohne Mail-Einstellungen)."""
+    x = anfrage("GET", "/api/hub/stamm", timeout=timeout, token=daten_token() if T.offen() else m_hol("hub_token"))
     d = S.db()
     with S.schreib_sperre:
         d.execute("BEGIN IMMEDIATE")
@@ -1043,19 +1130,22 @@ def stamm_holen(timeout=20):
             ids = []
             for b in x.get("benutzer") or []:
                 ids.append(b["id"])
-                alt = d.execute("SELECT hash FROM benutzer WHERE id=?", (b["id"],)).fetchone()
+                alt = d.execute("SELECT pw_stand FROM benutzer WHERE id=?", (b["id"],)).fetchone()
+                pwv = int(b.get("pwv") or 0)
                 d.execute("DELETE FROM benutzer WHERE login=? AND id<>?", (b["login"], b["id"]))
-                d.execute("INSERT INTO benutzer(id,login,name,kuerzel,rolle,salz,hash,aktiv,wechseln,angelegt,geaendert,rechte,antrag) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?) "
-                          "ON CONFLICT(id) DO UPDATE SET login=excluded.login, name=excluded.name, kuerzel=excluded.kuerzel, rolle=excluded.rolle, salz=excluded.salz, hash=excluded.hash, "
-                          "aktiv=excluded.aktiv, wechseln=excluded.wechseln, angelegt=excluded.angelegt, geaendert=excluded.geaendert, rechte=excluded.rechte, antrag=excluded.antrag",
-                          (b["id"], b["login"], b["name"], b.get("kuerzel"), b["rolle"], b.get("salz"), b.get("hash"), 1 if b.get("aktiv") else 0, 1 if b.get("wechseln") else 0,
-                           b.get("angelegt"), b.get("geaendert"), b.get("rechte"), b.get("antrag")))
-                if alt and alt["hash"] and alt["hash"] != b.get("hash"):
-                    d.execute("DELETE FROM sitzungen WHERE benutzer=?", (b["id"],))      # Passwort geändert oder Gerät umgebunden: neu anmelden
+                d.execute("INSERT INTO benutzer(id,login,name,kuerzel,rolle,salz,hash,aktiv,wechseln,angelegt,geaendert,rechte,antrag,pw_stand) VALUES(?,?,?,?,?,NULL,NULL,?,?,?,?,?,?,?) "
+                          "ON CONFLICT(id) DO UPDATE SET login=excluded.login, name=excluded.name, kuerzel=excluded.kuerzel, rolle=excluded.rolle, salz=NULL, hash=NULL, "
+                          "aktiv=excluded.aktiv, wechseln=excluded.wechseln, angelegt=excluded.angelegt, geaendert=excluded.geaendert, rechte=excluded.rechte, antrag=excluded.antrag, "
+                          "pw_stand=excluded.pw_stand",
+                          (b["id"], b["login"], b["name"], b.get("kuerzel"), b["rolle"], 1 if b.get("aktiv") else 0, 1 if b.get("wechseln") else 0,
+                           b.get("angelegt"), b.get("geaendert"), b.get("rechte"), b.get("antrag"), pwv))
+                if alt and alt["pw_stand"] != pwv:      # Passwort am Server geändert: altes Schlüsselpaket und Sitzungen verfallen
+                    d.execute("DELETE FROM sitzungen WHERE benutzer=?", (b["id"],))
+                    d.execute("DELETE FROM tresor WHERE benutzer=?", (b["id"],))
             d.execute("DELETE FROM benutzer WHERE id NOT IN (%s)" % ",".join("?" * len(ids)), ids)
             d.execute("DELETE FROM sitzungen WHERE benutzer<>?", (x.get("gebunden") or "",))
             d.execute("DELETE FROM tresor WHERE benutzer<>?", (x.get("gebunden") or "",))
-            if m_hol("hub_mail_lokal") != "1" and T.offen():
+            if m_hol("hub_mail_lokal") != "1" and T.offen() and "kontomail" in x:
                 d.execute("DELETE FROM g_kontomail WHERE benutzer<>?", (x.get("gebunden") or "",))
                 km = x.get("kontomail")
                 if km and d.execute("SELECT 1 FROM g_kontomail WHERE benutzer=?", (x["gebunden"],)).fetchone():
@@ -1402,6 +1492,7 @@ def sync(voll=False):
         stamm_holen()
         zustand["netz"] = True
         if T.offen():
+            kennwort_tauschen()
             schluessel_hinterlegen()
             senden()
             if bt:
