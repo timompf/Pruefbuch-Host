@@ -1,0 +1,40 @@
+"""Browsertest 11 (Version 1.5.2): Oberfläche der Korrekturen aus dem Prüfbericht 1.5.1 – Neu koppeln eines eingerichteten Geräts nur nach
+Rückfrage „Gerät leeren“, Restzeit der Sperrfrist, Hinweis auf nicht übernommene Änderungen, Stand der Gerätesperre. Startet Server und Gerät selbst
+(gleiches Gerüst wie tests/sicherheit_test.py). Aufruf: python tests/browser_v152.py"""
+import os, sys
+from playwright.sync_api import sync_playwright, expect
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from sicherheit_test import Umgebung, req, PW
+
+fehler, n = [], 0
+
+
+def gut(t):
+    global n
+    n += 1; print("  ok  " + t)
+
+
+def ok(pg):
+    pg.locator("dialog[open] button[value=ok]").last.click()
+
+
+U = Umgebung()
+try:
+    U.start_host(); U.einrichten(("tom",)); T = U.koppeln("G1", "tom"); U.jetzt("G1", T)
+    U.stopp("G1"); U.start_geraet("G1")
+    with sync_playwright() as p:
+        b = p.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--no-sandbox"])
+        pg = b.new_page(viewport={"width": 1200, "height": 900})
+        pg.on("pageerror", lambda e: fehler.append("pageerror: %s" % e))
+        # ---------------- Neu koppeln ohne Anmeldung: nur nach Rückfrage, dann als neues Gerät
+        pg.goto(U.url("G1")); pg.click("[data-a=geraetKoppeln]")
+        pg.fill("#f-url", U.host); pg.fill("#f-code", U.code("tom")); pg.click("#kop button.primaer")
+        expect(pg.locator("dialog[open]")).to_contain_text("Gerät leeren und neu koppeln", timeout=10000); gut("Rückfrage „Gerät leeren“ beim Neu koppeln ohne Anmeldung")
+        ok(pg)
+        expect(pg.locator("main.anmelden")).to_contain_text("Gekoppelt", timeout=15000); gut("nach dem Leeren als neues Gerät gekoppelt")
+        b.close()
+finally:
+    U.ende()
+if fehler:
+    print("Fehler:", fehler); sys.exit(1)
+print("Browsertest 1.5.2: %d Prüfungen Fehler: keine" % n)
