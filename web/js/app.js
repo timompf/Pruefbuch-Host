@@ -196,6 +196,7 @@ async function koppelSeite(g, meldung = '', zurueck = false) {
       if (!$('#f-alogin').value.trim() || !$('#f-apw').value) throw new Error('Bitte Anmeldename und Passwort angeben.');
       f.textContent = 'Fordere an …';
       const x = await mitZertifikat(SP.geraetAnfragen, { ...verbindung(), login: $('#f-alogin').value.trim(), passwort: $('#f-apw').value }); if (!x) return;
+      if (x.status === 'gekoppelt') { await SP.lokalVerwerfen(); return anmeldung(`Gekoppelt (Administrator, ohne Freigabe). Dieses Gerät gehört jetzt zum Konto von ${x.benutzer?.name || ''} – bitte mit dessen Passwort anmelden.`); }
       anfrageSeite(await SP.geraetStatus() || g);
     } catch (err) { f.textContent = err.message; }
   });

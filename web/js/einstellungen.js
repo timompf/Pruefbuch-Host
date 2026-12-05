@@ -59,21 +59,23 @@ async function hubAnfragen() {
     : `${zuletzt ? `<span class="mut">Deine letzte Anfrage wurde abgelehnt (${esc(zuletzt.von || '')}). </span>` : ''}<button class="b" data-a="kcNeu">Kopplungscode für die App anfordern …</button>`}</p>`;
 }
 A.kcNeu = async () => {
-  const w = await dialog('Kopplungscode anfordern', `<p class="mut">Für die Android-App auf deinem Gerät. Administrator oder Projektleiter geben die Anfrage frei; danach holst du hier einmalig den Einmal-Code ab (15 Minuten gültig) und gibst ihn in der App ein.</p>
+  const w = await dialog('Kopplungscode anfordern', `<p class="mut">Für die Android-App auf deinem Gerät. Administrator oder Projektleiter geben die Anfrage frei (als Administrator bekommst du den Code sofort); danach holst du hier einmalig den Einmal-Code ab (15 Minuten gültig) und gibst ihn in der App ein.</p>
     <div class="raster">${felder([['name', 'Welches Gerät?', 'text', { platz: 'z. B. Diensthandy' }], ['bemerkung', 'Bemerkung', 'text']])}</div>`, { okText: 'Anfordern', beiOk: d => lesen(d.querySelector('form')) });
   if (!w) return;
-  try { await api('kopplung/anfragen', { methode: 'POST', daten: w }); toast('Angefordert. Du siehst hier, sobald die Anfrage freigegeben ist.'); } catch (e) { toast(e.message, 'fehler'); }
-  hubAnfragen();
+  let x; try { x = await api('kopplung/anfragen', { methode: 'POST', daten: w }); } catch (e) { toast(e.message, 'fehler'); return hubAnfragen(); }
+  if (x.status === 'frei') return codeAbholen(x.id);      // Administrator: ohne Freigabe (seit 1.5.3)
+  toast('Angefordert. Du siehst hier, sobald die Anfrage freigegeben ist.'); hubAnfragen();
 };
 A.kcTun = async el => { try { await api('kopplung/anfragen/' + encodeURIComponent(el.dataset.id), { methode: 'POST', daten: { aktion: el.dataset.w } }); } catch (e) { toast(e.message, 'fehler'); } hubAnfragen(); };
-A.kcAbholen = async el => {
-  if (!await frage('Code anzeigen', 'Der Einmal-Code wird genau einmal angezeigt und gilt 15 Minuten. Hast du die App zum Koppeln bereit?', 'Anzeigen')) return;
-  let x; try { x = await api('kopplung/anfragen/' + encodeURIComponent(el.dataset.id), { methode: 'POST', daten: { aktion: 'abholen' } }); } catch (e) { toast(e.message, 'fehler'); return hubAnfragen(); }
+A.kcAbholen = el => codeAbholen(el.dataset.id);
+async function codeAbholen(id) {
+  if (!await frage('Code anzeigen', 'Der Einmal-Code wird genau einmal angezeigt und gilt 15 Minuten. Hast du die App zum Koppeln bereit?', 'Anzeigen')) return hubAnfragen();
+  let x; try { x = await api('kopplung/anfragen/' + encodeURIComponent(id), { methode: 'POST', daten: { aktion: 'abholen' } }); } catch (e) { toast(e.message, 'fehler'); return hubAnfragen(); }
   const c = x.code.slice(0, 4) + '-' + x.code.slice(4), a = location.origin, qr = new TextEncoder().encode(a).length <= 48 && !/^https?:\/\/(127\.|localhost)/.test(a);
   await dialog('Dein Kopplungscode', `<p>Code: <b class="kpcode" id="kp-code">${esc(c)}</b> – gültig bis ${new Date(Date.now() + x.gueltig_min * 60000).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} Uhr, einmal verwendbar.</p>
     ${qr ? `<div class="zugangqr"><figure>${qrSvg(a + '/#k=' + x.code, '', 46)}<figcaption>${esc(a)}</figcaption></figure></div><p class="mut klein">In der App „Kopplungs-QR scannen“ – oder Adresse und Code eintippen; über Bluetooth: PC wählen und Code eintippen.</p>` : '<p class="mut">In der App die Adresse des Servers (oder über Bluetooth den PC) und diesen Code eingeben.</p>'}`, { knoepfe: '<button class="b primaer" value="ok">Schließen</button>' });
   hubAnfragen(); hubGeraete(); meineHub();
-};
+}
 /** Bluetooth-Brücke des Servers ein- und ausschalten (nur Administrator) */
 async function hubBt() {
   const z = $('#hubbt'); if (!z) return;

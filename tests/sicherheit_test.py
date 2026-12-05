@@ -253,6 +253,25 @@ def sperre_eigene_und_admin_entsperrt_alles():
 
 
 @fall
+def admin_koppelt_ohne_freigabe():
+    U = Umgebung()
+    try:
+        U.start_host(); U.einrichten(("paula",))
+        s, x = req(U.host, "/api/kopplung/anfragen", {"name": "Admin-Handy"}, U.A)
+        pruefe(s == 200 and x.get("status") == "frei", "Administrator: Anfrage sofort freigegeben", x)
+        s, x2 = req(U.host, "/api/kopplung/anfragen", {"name": "noch eins"}, U.A); pruefe(s == 409, "weiter nur eine Anfrage je Konto", x2)
+        a = [r for r in req(U.host, "/api/kopplung/anfragen", None, U.A)[1]["liste"] if r["id"] == x["id"]][0]
+        pruefe("selbst" in (a["von"] or "") and "Administrator" in a["von"], "Liste: selbst freigegeben (Administrator)", a)
+        s, c = req(U.host, "/api/kopplung/anfragen/" + x["id"], {"aktion": "abholen"}, U.A); pruefe(s == 200 and len(c.get("code") or "") == 8, "Code sofort abholbar", c)
+        s, y = req(U.host, "/api/kopplung/anfragen", {"name": "Paula-Handy"}, U.tok["paula"]); pruefe(s == 200 and y.get("status") == "offen", "Projektleiterin wartet weiter auf Freigabe", y)
+        U.start_geraet("G1")
+        s, z = req(U.url("G1"), "/geraet/anfragen", {"adresse": U.host, "login": "admin", "passwort": PW["admin"], "name": "Tablet Ada"})
+        pruefe(s == 200 and z.get("status") == "gekoppelt" and req(U.url("G1"), "/geraet/status")[1]["gebunden"] == "Ada Admin", "Gerät mit Admin-Konto koppelt sofort", z)
+    finally:
+        U.ende()
+
+
+@fall
 def vier_augen_bei_kopplungsantrag():
     U = Umgebung()
     try:
