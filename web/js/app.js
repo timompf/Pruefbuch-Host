@@ -176,7 +176,16 @@ async function koppelSeite(g, meldung = '', zurueck = false) {
   const koppeln = async daten => {
     f.textContent = 'Kopple …';
     try {
-      const x = await mitZertifikat(SP.geraetKoppeln, daten); if (!x) return;
+      let x;
+      try { x = await mitZertifikat(SP.geraetKoppeln, daten); }
+      catch (e) {      // eingerichtetes Gerät ohne Anmeldung des gebundenen Kontos: nur als neues Gerät nach dem Leeren
+        if (!e.extra?.leeren) throw e;
+        f.textContent = '';
+        if (!await frage('Gerät leeren und neu koppeln', `${e.message} Alle Daten und Konten auf diesem Gerät werden gelöscht; danach koppelt es als neues Gerät.`, 'Leeren und koppeln')) return;
+        f.textContent = 'Kopple …';
+        x = await mitZertifikat(SP.geraetKoppeln, { ...daten, leeren: true });
+      }
+      if (!x) return;
       await SP.lokalVerwerfen();
       anmeldung(`Gekoppelt${x.weg === 'bt' ? ' über Bluetooth' : ''}. Dieses Gerät gehört jetzt zum Konto von ${x.benutzer.name} – bitte mit dessen Passwort anmelden. Die Daten werden im Hintergrund geladen.`);
     } catch (e) { f.textContent = e.message; }

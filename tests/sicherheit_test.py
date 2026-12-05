@@ -275,6 +275,69 @@ def protokoll_fehlversuch_und_zurueckziehen():
         U.ende()
 
 
+@fall
+def neu_koppeln_ohne_anmeldung_nur_mit_leeren():
+    U = Umgebung()
+    try:
+        U.start_host(); U.einrichten(("tom",)); T = U.koppeln("G1", "tom"); U.jetzt("G1", T); alt = U.meta("G1", "hub_id")
+        req(U.host, "/api/kopplung/geraete/" + alt, {"gesperrt": True}, U.A, "PUT")
+        U.stopp("G1"); U.start_geraet("G1")
+        s, x = req(U.url("G1"), "/geraet/koppeln", {"adresse": U.host, "code": U.code("tom")})
+        pruefe(s == 403 and x.get("leeren") is True and isinstance(x.get("offen"), int), "eingerichtetes Gerät ohne Anmeldung: nur nach Leeren", (s, x))
+        s, x = req(U.url("G1"), "/geraet/koppeln", {"adresse": U.host, "code": U.code("tom"), "leeren": True})
+        pruefe(s == 200, "mit Leeren gekoppelt", (s, x))
+        neu = U.meta("G1", "hub_id"); G = geraete(U, U.A)
+        pruefe(neu != alt and neu in G and G[alt]["gesperrt"] == 1, "neuer Eintrag, die Sperre des alten bleibt", (alt, neu, G.get(alt)))
+    finally:
+        U.ende()
+
+
+@fall
+def fremde_geraetekennung_bringt_kein_geheimnis():
+    U = Umgebung()
+    try:
+        U.start_host(); U.einrichten(("tom", "bob")); T = U.koppeln("G1", "tom"); U.jetzt("G1", T); gid = U.meta("G1", "hub_id")
+        c = U.hostdb(); geheim = c.execute("SELECT schluessel FROM hubgeraete WHERE id=?", (gid,)).fetchone()[0]; c.close()
+        pruefe(bool(geheim), "Toms Gerät hat sein Geheimnis hinterlegt")
+        s, x = req(U.host, "/api/hub/koppeln", {"code": U.code("bob"), "geraet": gid, "name": "fremd"})
+        pruefe(s == 200 and x.get("geraet") and x["geraet"] != gid, "Server vergibt eine neue Gerätekennung", x)
+        G = geraete(U, U.A); pruefe(G[gid]["benutzer"] == U.id["tom"], "Toms Eintrag bleibt unverändert", G[gid])
+        s, y = req(U.host, "/api/hub/schluessel", {"passwort": PW["bob"]}, x["token"], art="Geraet")
+        pruefe(not (s == 200 and y.get("r") == geheim), "kein Zugang zu Toms Geheimnis", (s, y))
+    finally:
+        U.ende()
+
+
+@fall
+def code_eines_anderen_kontos_bleibt_gueltig():
+    U = Umgebung()
+    try:
+        U.start_host(); U.einrichten(("tom", "bob")); T = U.koppeln("G1", "tom"); cb = U.code("bob")
+        s, x = req(U.url("G1"), "/geraet/koppeln", {"adresse": U.host, "code": cb}, T)
+        pruefe(s == 409, "Code eines anderen Kontos am gebundenen Gerät abgelehnt", (s, x))
+        s, x = req(U.host, "/api/hub/koppeln", {"code": cb, "name": "anderes Gerät"})
+        pruefe(s == 200, "der Code ist dabei nicht verbraucht", (s, x))
+    finally:
+        U.ende()
+
+
+@fall
+def gleiches_konto_angemeldet_behaelt_geraet():
+    U = Umgebung()
+    try:
+        U.start_host(); U.einrichten(("tom",)); T = U.koppeln("G1", "tom"); U.jetzt("G1", T); gid = U.meta("G1", "hub_id")
+        U.stopp("host")
+        U.sync(U.url("G1"), T, {"id": "noff", "art": "notiz", "basis": 0, "felder": {"anlage": "a1", "text": "offen"}})
+        U.start_host(); U.admin_neu()
+        s, x = req(U.url("G1"), "/geraet/koppeln", {"adresse": U.host, "code": U.code("tom")}, T)
+        pruefe(s == 200 and U.meta("G1", "hub_id") == gid, "angemeldet neu gekoppelt: gleicher Eintrag", (s, x))
+        T = U.anmelden("G1", "tom")
+        pruefe(warte(lambda: U.hol(U.host, U.A, "noff").get("d", {}).get("text") == "offen"), "offene Änderung bleibt und kommt an")
+        pruefe(len([g for g in geraete(U, U.A).values() if g["benutzer"] == U.id["tom"]]) == 1, "kein zusätzlicher Eintrag")
+    finally:
+        U.ende()
+
+
 # ====================================================================== Ablauf
 if __name__ == "__main__":
     wahl = set(sys.argv[1:])

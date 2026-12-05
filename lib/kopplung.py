@@ -187,37 +187,45 @@ def code_neu(d, bid, von):
 
 
 def host_koppeln(h):
-    """POST /api/hub/koppeln {code, geraet, name} – ohne Anmeldung; der Einmal-Code ist der Nachweis. Fehlversuche werden gebremst."""
+    """POST /api/hub/koppeln {code, name, alt?, konto?} – ohne Anmeldung; der Einmal-Code ist der Nachweis. Fehlversuche werden gebremst.
+    Seit 1.5.2 vergibt der Server die Gerätekennung. Einen vorhandenen Eintrag übernimmt nur, wer dessen Geräte-Kennwort vorlegt (alt), für
+    dasselbe Konto und ohne Sperre – sonst entsteht ein neuer Eintrag ohne hinterlegtes Geheimnis. konto = das am Gerät gebundene Konto: passt
+    der Code nicht dazu, wird er nicht verbraucht (409)."""
     x = h.json_body(4096)
     bk = ("koppeln", h.ip())
     bremse(bk)
     code = re.sub(r"[^A-Z0-9]", "", str(x.get("code") or "").upper())
-    gid, name = str(x.get("geraet") or ""), " ".join(str(x.get("name") or "").split())[:60] or "Gerät"
-    if not re.fullmatch(r"[a-f0-9]{16,32}", gid):
-        bremse_ok(bk)
-        raise Fehler(422, "Ungültige Geräteangaben.")
+    name = " ".join(str(x.get("name") or "").split())[:60] or "Gerät"
+    alt, konto = str(x.get("alt") or ""), str(x.get("konto") or "")
     d = S.db()
     with S.schreib_sperre:
         r = d.execute("SELECT benutzer,bis FROM kopplung WHERE h=?", (th(code),)).fetchone()
         ok = bool(r) and r["bis"] >= time.time()
         if ok:
+            bremse_ok(bk)
+            b = d.execute("SELECT * FROM benutzer WHERE id=? AND aktiv=1", (r["benutzer"],)).fetchone()
+            if not b:
+                raise Fehler(403, "Das Konto zu diesem Code ist gesperrt.")
+            if konto and konto != b["id"]:
+                raise Fehler(409, "Dieser Code gehört zum Konto von %s, das Gerät ist an ein anderes Konto gebunden. Für ein anderes Konto das Gerät zuerst leeren." % b["name"], {"konto": True})
+            g = d.execute("SELECT * FROM hubgeraete WHERE th=?", (th(alt),)).fetchone() if alt else None
+            if g and g["benutzer"] == b["id"] and (g["gesperrt"] or g["gesperrt_selbst"]):
+                raise Fehler(403, "Dieses Gerät ist am Server gesperrt. Erst entsperren lassen oder das Gerät leeren und als neues Gerät koppeln.", {"kopplung": "gesperrt"})
             d.execute("DELETE FROM kopplung WHERE h=?", (th(code),))      # einmal verwendbar
+            token = secrets.token_urlsafe(32)
+            if g and g["benutzer"] == b["id"] and not g["loeschen"]:      # dasselbe Gerät, dasselbe Konto: Eintrag, hinterlegtes Geheimnis und Frist bleiben
+                gid, neu = g["id"], False
+                d.execute("UPDATE hubgeraete SET name=?, th=?, zuletzt=?, info='' WHERE id=?", (name, th(token), S.jetzt(), gid))
+            else:
+                gid, neu = secrets.token_hex(12), True
+                d.execute("INSERT INTO hubgeraete(id,name,benutzer,th,angelegt,zuletzt,gesperrt,loeschen,info) VALUES(?,?,?,?,?,?,0,0,'')", (gid, name, b["id"], th(token), S.jetzt(), S.jetzt()))
     if not ok:
         bremse_fehler(bk)
         S.verlauf(name, "Kopplungscode ungültig", "von %s" % h.ip())
         time.sleep(1.0)
         raise Fehler(403, "Der Kopplungscode ist ungültig, abgelaufen oder schon benutzt. Bitte beim Administrator einen neuen anfordern.")
-    bremse_ok(bk)
-    b = d.execute("SELECT * FROM benutzer WHERE id=? AND aktiv=1", (r["benutzer"],)).fetchone()
-    if not b:
-        raise Fehler(403, "Das Konto zu diesem Code ist gesperrt.")
-    token = secrets.token_urlsafe(32)
-    if d.execute("SELECT 1 FROM hubgeraete WHERE id=?", (gid,)).fetchone():      # dasselbe Gerät koppelt neu: hinterlegter Schlüssel und Frist bleiben
-        d.execute("UPDATE hubgeraete SET name=?, benutzer=?, th=?, zuletzt=?, gesperrt=0, loeschen=0, info='' WHERE id=?", (name, b["id"], th(token), S.jetzt(), gid))
-    else:
-        d.execute("INSERT INTO hubgeraete(id,name,benutzer,th,angelegt,zuletzt,gesperrt,loeschen,info) VALUES(?,?,?,?,?,?,0,0,'')", (gid, name, b["id"], th(token), S.jetzt(), S.jetzt()))
-    S.verlauf(b["name"], "Gerät gekoppelt", name)
-    return h.antwort(200, {"token": token, "kennung": S.meta("kennung"), "version": S.VERSION, "benutzer": {"id": b["id"], "login": b["login"], "name": b["name"]}})
+    S.verlauf(b["name"], "Gerät gekoppelt" if neu else "Gerät neu gekoppelt", name)
+    return h.antwort(200, {"token": token, "geraet": gid, "neu": neu, "kennung": S.meta("kennung"), "version": S.VERSION, "benutzer": {"id": b["id"], "login": b["login"], "name": b["name"]}})
 
 
 def geraet_ich(d, token):
@@ -877,29 +885,38 @@ def ziel_aus(x):
 
 
 def geraet_koppeln(x, sitzung=None):
-    """Einmal-Code beim Server einlösen – über das Netzwerk oder über Bluetooth."""
+    """Einmal-Code beim Server einlösen – über das Netzwerk oder über Bluetooth.
+    Ein schon eingerichtetes Gerät koppelt neu nur mit der Sitzung des gebundenen Kontos (Daten und Eintrag am Server bleiben) – oder nach dem
+    Leeren (x.leeren): Dann verschwinden Daten, Konten und Schlüssel vorher, und es koppelt als neues Gerät. So kann niemand ein fremdes Gerät
+    mit dem Code seines eigenen Kontos übernehmen (seit 1.5.2)."""
     d = S.db()
     basis, fp, netz, bt, code = ziel_aus(x)
     code = re.sub(r"[^A-Z0-9]", "", code.upper())
     if len(code) != 8:
         raise Fehler(422, "Bitte den achtstelligen Kopplungscode eingeben, den der Administrator anzeigt bzw. den du nach der Freigabe abgeholt hast.")
-    benutzer = d.execute("SELECT COUNT(*) FROM benutzer").fetchone()[0]
-    bekannt = (netz and netz == m_hol("hub_adresse")) or (bt and bt.get("adresse") == bt_cfg().get("adresse"))
-    if (benutzer or gekoppelt()) and not sitzung and not bekannt:
-        # ein benutztes Gerät an einen anderen Server hängen darf nur, wer am Gerät angemeldet ist (sonst könnte man seine Daten umleiten)
-        raise Fehler(403, "Dieses Gerät ist schon eingerichtet. Zum Koppeln mit einem anderen Server bitte anmelden (Einstellungen › Dieses Gerät) oder das Gerät dort leeren.")
-    if sitzung and not gekoppelt() and S.STUFE[sitzung["rolle"]] < 3:
-        raise Fehler(403, "Ein eigenständig eingerichtetes Gerät koppelt nur ein Administrator dieses Geräts.")
-    if tresor_vorhanden() and not T.offen() and not m_hol("tresor_srv"):
-        raise Fehler(403, "Die Daten dieses Geräts sind verschlossen. Bitte zuerst anmelden.")
-    gid = m_hol("hub_id") or secrets.token_hex(12)
+    leeren = bool(x.get("leeren"))
+    eingerichtet = d.execute("SELECT COUNT(*) FROM benutzer").fetchone()[0] > 0 or gekoppelt()
+    if eingerichtet and not leeren:
+        if not sitzung or (gekoppelt() and sitzung["id"] != m_hol("hub_gebunden")):
+            n = offen()
+            raise Fehler(403, "Dieses Gerät ist schon eingerichtet. Neu koppeln geht nur angemeldet mit dem gebundenen Konto – oder nach dem Leeren des Geräts%s."
+                         % (" (dabei gehen %d nicht gesendete Änderungen verloren)" % n if n else ""), {"leeren": True, "offen": n})
+        if not gekoppelt() and S.STUFE[sitzung["rolle"]] < 3:
+            raise Fehler(403, "Ein eigenständig eingerichtetes Gerät koppelt nur ein Administrator dieses Geräts.")
+    if leeren and eingerichtet:
+        daten_leeren(alles=True)
+        S.verlauf("Gerät", "Gerät vor dem Koppeln geleert", "")
     name = " ".join(str(x.get("name") or "").split())[:60] or socket.gethostname()[:60] or "Gerät"
+    wie_bisher = gekoppelt()            # angemeldet, gleiches Konto: den bisherigen Eintrag am Server weiterführen
+    frage = {"code": code, "name": name, "geraet": m_hol("hub_id") or secrets.token_hex(12)}
+    if wie_bisher:
+        frage.update(alt=m_hol("hub_token"), konto=m_hol("hub_gebunden"))
     try:
-        r = anfrage("POST", "/api/hub/koppeln", {"code": code, "geraet": gid, "name": name}, basis=basis, fp=fp, token="")
+        r = anfrage("POST", "/api/hub/koppeln", frage, basis=basis, fp=fp, token="")
     except Netz as e:
         raise Fehler(502, str(e))
     except HostFehler as e:
-        raise Fehler(e.code if e.code in (403, 422, 429) else 502, e.text)
+        raise Fehler(e.code if e.code in (403, 409, 422, 429) else 502, e.text, e.extra)
     if r.get("kennung") == S.meta("kennung"):
         raise Fehler(422, "Das ist dieses Gerät selbst – bitte die Adresse des Servers angeben.")
     if m_hol("hub_kennung") and m_hol("hub_kennung") != r.get("kennung"):
@@ -908,17 +925,19 @@ def geraet_koppeln(x, sitzung=None):
         T.schluessel = os.urandom(32)  # neues Gerät: Schlüssel entsteht jetzt; er wird gleich am Server hinterlegt und bei der ersten Anmeldung mit dem Passwort eingepackt
         m_setz("tresor_bestand", "1" if not d.execute("SELECT 1 FROM daten LIMIT 1").fetchone() else "")
     ueber_bt = basis != netz
+    gleicher_server = m_hol("hub_kennung") == r.get("kennung")
     with S.schreib_sperre:
         if not gekoppelt() and T.offen():        # bisher eigenständig genutzt: der vorhandene Bestand geht an den Server (soweit das gebundene Konto es darf)
             for r0 in d.execute("SELECT id,art,d,weg FROM daten ORDER BY v").fetchall():
                 d.execute("INSERT INTO hub_aus(id,art,felder,weg) VALUES(?,?,?,?)", (r0["id"], r0["art"], r0["d"], r0["weg"]))
-        for k, v in (("hub_id", gid), ("hub_name", name), ("hub_token", r["token"]), ("hub_kennung", r.get("kennung") or ""), ("hub_seit", 0), ("hub_seit_bt", 0),
-                     ("hub_sicht", ""), ("hub_kontakt", time.time()), ("hub_gebunden", r["benutzer"]["id"]), ("hub_fehler", ""), ("hub_zuletzt", ""), ("hub_anfrage", "")):
+        for k, v in (("hub_id", r.get("geraet") or frage["geraet"]), ("hub_name", name), ("hub_token", r["token"]), ("hub_kennung", r.get("kennung") or ""),
+                     ("hub_seit", 0), ("hub_seit_bt", 0), ("hub_sicht", ""), ("hub_kontakt", time.time()), ("hub_gebunden", r["benutzer"]["id"]), ("hub_fehler", ""),
+                     ("hub_zuletzt", ""), ("hub_anfrage", "")):
             m_setz(k, v)
         if netz:
             m_setz("hub_adresse", netz)
             m_setz("hub_fp", fp if not ueber_bt else m_hol("hub_fp"))
-        elif not bekannt:
+        elif not gleicher_server:
             m_setz("hub_adresse", "")
         if bt:
             m_setz("hub_bt", json.dumps(bt))
@@ -929,7 +948,7 @@ def geraet_koppeln(x, sitzung=None):
     zustand.update(weg="bt" if ueber_bt else "netz", weg_zeit=time.time())
     try:
         stamm_holen()
-        if T.offen():
+        if T.offen() and r.get("neu", True):
             m_setz("tresor_srv", "")
             schluessel_hinterlegen()
     except (Netz, HostFehler) as e:
