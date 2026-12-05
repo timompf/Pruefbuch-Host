@@ -1,5 +1,5 @@
 // BMA Servicebuch – Einstellungen: Konto, E-Mail, Benutzer und Rollen, Auswahllisten, Server, Datenübernahme, dieses Gerät
-import { A, UI, $, $$, esc, de, dialog, frage, felder, lesen, pflicht, toast, komma, herunterladen, dateiWahl, designAnwenden, btListe, btAuswahl, btGewaehlt, klein, mehrzahl } from './kern.js';
+import { A, UI, $, $$, esc, de, dialog, frage, felder, lesen, pflicht, toast, komma, herunterladen, dateiWahl, designAnwenden, btListe, btAuswahl, btGewaehlt, klein, mehrzahl, fristRest } from './kern.js';
 import * as SP from './speicher.js';
 import { S, hol, liste, speichere, api } from './speicher.js';
 import * as F from './fach.js';
@@ -113,22 +113,27 @@ const hubStand = g => g.loeschen ? `<span class="marke rot">${esc(g.info || 'wir
 const hubTun = async (id, daten, methode = 'PUT') => { try { await api('kopplung/geraete/' + encodeURIComponent(id), { methode, daten }); } catch (e) { toast(e.message, 'fehler'); } hubGeraete(); meineHub(); };
 A.hubFrist = el => { const n = parseInt(el.value, 10); hubTun(el.dataset.id, { frist: el.value.trim() === '' || !(n >= 0) ? null : n }); };
 A.hubBenutzer = async el => { const n = el.selectedOptions[0]?.textContent || ''; if (!await frage('Gerät zuordnen', `Dieses Gerät an das Konto von ${n} binden? Beim nächsten Kontakt gibt das Gerät zuerst die offenen Änderungen des bisherigen Kontos ab (unter dessen Namen), dann wird es umgebunden und geleert. ${n} meldet sich danach mit Verbindung zum Server an; das Gerät lädt die Daten, die für ${n} freigegeben sind.`, 'Zuordnen')) return hubGeraete(); hubTun(el.dataset.id, { benutzer: el.value }); };
-A.hubSperren = el => hubTun(el.dataset.id, { gesperrt: !!el.dataset.an });
+A.hubSperren = async el => { await hubTun(el.dataset.id, { gesperrt: !!el.dataset.an }); if (el.dataset.an) toast('Gesperrt. Das Gerät verschließt seine Daten beim nächsten Kontakt mit dem Server – ohne Kontakt spätestens nach Ablauf der Sperrfrist.'); };
 A.hubLoeschen = async el => { if (el.dataset.an && !await frage('Daten auf dem Gerät löschen', 'Das Gerät löscht beim nächsten Kontakt mit dem Server alle Daten und Konten und muss danach neu gekoppelt werden. Was dort noch nicht abgeglichen ist, geht verloren. Zusätzlich das Passwort des Kontos ändern.', 'Löschen lassen')) return; hubTun(el.dataset.id, { loeschen: !!el.dataset.an }); };
 A.hubWeg = async el => { if (await frage('Kopplung aufheben', 'Das Gerät kann danach nicht mehr abgleichen. Die Daten bleiben bis zum Ablauf der Offline-Frist auf dem Gerät nutzbar – zum Entfernen vorher „Daten löschen“ wählen und den nächsten Kontakt abwarten.', 'Aufheben')) hubTun(el.dataset.id, undefined, 'DELETE'); };
 const vorschlag = () => { const z = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'; const r = crypto.getRandomValues(new Uint32Array(12)); return [...r].map(n => z[n % z.length]).join(''); };
 async function bnDialog(b) {
+  let gelesen = {};
   const ok = await dialog(b ? 'Benutzer bearbeiten' : 'Benutzer anlegen', `<div class="raster">${felder([['name', 'Vollständiger Name', 'text', { pflicht: true }], ['kuerzel', 'Kürzel', 'text'], ...(b ? [] : [['login', 'Anmeldename', 'text', { pflicht: true }]]),
     ['rolle', 'Rolle', 'wahl', { werte: F.ROLLEN, pflicht: true }], ...(b ? [['aktiv', 'Aktiv (darf sich anmelden)', 'check']] : []), ['passwort', b ? 'Neues Startpasswort (leer = unverändert)' : 'Startpasswort', 'text', { pflicht: !b, std: b ? '' : vorschlag() }]], b || { rolle: 'Techniker' })}</div>
     <p class="mut klein">Das Startpasswort bitte persönlich weitergeben. Es gilt nur bis zur ersten Anmeldung.</p>`, {
     beiOk: async d => {
-      pflicht(d); const x = lesen(d);
+      pflicht(d); const x = lesen(d); gelesen = x;
       if (b) return api('benutzer/' + b.id, { methode: 'PUT', daten: x });
       try { await api('benutzer', { methode: 'POST', daten: { ...x, trotzdem: !!d._dp } }); }
       catch (e) { if (e.extra?.doppelt) { d._dp = true; throw new Error('Eine Person mit diesem Namen gibt es schon. Ist es eine andere Person, noch einmal auf „Speichern“ klicken.'); } throw e; }
     }
   });
-  if (ok) { toast('Gespeichert.'); UI.neuZeichnen(); }
+  if (ok) {
+    let gk = 0; if (b && b.aktiv && gelesen.aktiv === false) try { gk = (await api('kopplung/geraete')).liste.filter(g => g.benutzer === b.id).length; } catch (e) { /* nur Hinweis */ }
+    toast(gk ? `Gespeichert. ${gk} gekoppelte${gk === 1 ? 's Gerät' : ' Geräte'} dieses Kontos ${gk === 1 ? 'verschließt' : 'verschließen'} die Daten beim nächsten Kontakt mit dem Server – ohne Kontakt spätestens nach Ablauf der Sperrfrist.` : 'Gespeichert.');
+    UI.neuZeichnen();
+  }
 }
 function rechteText(b) {
   const r = b.rechte || {}, t = [];
@@ -403,7 +408,7 @@ async function geraet(c) {
     <dt>Letzter Abgleich mit dem Server</dt><dd>${gd.zuletzt ? de(gd.zuletzt) : 'noch keiner'}${gd.netz ? '' : ' · Server zurzeit nicht erreichbar'}${gd.laeuft ? ' · läuft gerade' : ''}</dd><dt>Noch nicht am Server</dt><dd>${gd.offen} Änderungen bzw. Dateien</dd>${gd.abgelehnt ? `<dt>Nicht übernommen</dt><dd class="fehler" id="gt-abgelehnt">${gd.abgelehnt} Änderung${gd.abgelehnt === 1 ? '' : 'en'} hat der Server nicht übernommen. ${esc(gd.hinweis || '')} <button class="b mini" data-a="gtHinweisWeg">Gelesen</button></dd>` : ''}
     <dt>Weg zum Server</dt><dd><select data-c="gtWeg" id="gt-weg" aria-label="Weg zum Server"><option value="">automatisch (Netzwerk, sonst Bluetooth)</option><option value="netz" ${gd.wahl === 'netz' ? 'selected' : ''}>nur Netzwerk</option><option value="bt" ${gd.wahl === 'bt' ? 'selected' : ''}>nur Bluetooth</option></select>${gd.weg ? ` · zuletzt über ${gd.weg === 'bt' ? 'Bluetooth' : 'das Netzwerk'}` : ''}</dd>
     <dt>Bluetooth</dt><dd>${gd.bt?.adresse ? `PC „${esc(gd.bt.name || gd.bt.adresse)}“, Kanal ${gd.bt.kanal || 22}` : 'nicht eingerichtet'}${btListe() ? ' <button class="b mini" data-a="gtBt">PC wählen …</button>' : ' (nur in der Android-App)'}${gd.weg === 'bt' ? ` · ${gd.bt_geladen.length} Anlage(n) vollständig geladen` : ''}</dd>
-    <dt>Sperrfrist</dt><dd>${gd.offline_tage ? `${gd.offline_tage} Tage nach dem letzten Kontakt mit dem Server – danach bleiben die Daten verschlüsselt, bis das Gerät den Server wieder erreicht` : 'keine'}</dd>` : ''}
+    <dt>Sperrfrist</dt><dd id="gt-frist">${gd.offline_tage ? `${fristRest(gd.frist_rest)} · ${gd.offline_tage} Tage nach dem letzten Kontakt mit dem Server – danach bleiben die Daten verschlüsselt, bis das Gerät den Server wieder erreicht` : 'keine'}</dd>` : ''}
     <dt>Schutz der Daten</dt><dd>verschlüsselt auf dem Gerät (${esc(gd.verfahren)}); geöffnet nur, solange jemand angemeldet ist</dd><dt>Auf dem Gerät</dt><dd>${gd.datensaetze} Datensätze, ${gd.dateien} Dateien</dd>${gd.fehler ? `<dt>Hinweis</dt><dd class="fehler">${esc(gd.fehler)}</dd>` : ''}</dl>
     <p>${gd.gekoppelt ? '<button class="b" data-a="gtHubJetzt">Jetzt mit dem Server abgleichen</button> <button class="b" data-a="gtHubAdresse">Adresse des Servers ändern</button> ' : ''}<button class="b" data-a="geraetKoppeln">${gd.gekoppelt ? 'Neu koppeln …' : 'Mit Server koppeln …'}</button></p>` : ''}
     <h3>Datenumfang dieses Geräts</h3><p><label>Auf dieses Gerät laden: <select data-c="gtUmfang" id="gt-umfang" aria-label="Datenumfang"><option value="">alles, was für mich freigegeben ist</option>${gd ? `<option value="nichts" ${gd.umfang === 'nichts' ? 'selected' : ''}>vorerst nichts (nur was ich hier anlege oder per Kennung hole)</option>` : ''}<option value="zugewiesen" ${(gd ? gd.umfang : S.umfang) === 'zugewiesen' ? 'selected' : ''}>nur meine Anlagen (zuständiger Techniker, dazu Anlagen mit eigenem Termin in den nächsten Tagen)</option></select></label></p>

@@ -41,6 +41,8 @@ class MainActivity : AppCompatActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
+        // Kundendaten nicht in Bildschirmfotos, Bildschirmaufnahmen und der Übersicht der zuletzt genutzten Apps (seit 1.5.2)
+        window.setFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE, android.view.WindowManager.LayoutParams.FLAG_SECURE)
         web = WebView(this)
         val rahmen = FrameLayout(this); rahmen.addView(web, FrameLayout.LayoutParams(-1, -1)); setContentView(rahmen)
         // targetSdk 35+: Darstellung bis unter Status-/Navigationsleiste (edge-to-edge) → Inhalt um die Systemleisten einrücken

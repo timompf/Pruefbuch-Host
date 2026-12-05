@@ -975,9 +975,14 @@ def zeit_merken(kontakt=False):
         return
     u = t if kontakt else max(m_zahl("hub_uhr", 0), t)
     k = t if kontakt else m_zahl("hub_kontakt", t)
+    if not kontakt and m_hol("hub_zeit"):          # maßgeblich ist die verschlüsselte Fassung, nicht der Klartext
+        try:
+            z = json.loads(T.dec_text(m_hol("hub_zeit"), "meta.hub_zeit"))
+            k, u = float(z["k"]), max(u, float(z["u"]))
+        except (ValueError, KeyError, T.TresorFehler):
+            pass
     m_setz("hub_uhr", u)
-    if kontakt or not m_hol("hub_kontakt"):
-        m_setz("hub_kontakt", k)
+    m_setz("hub_kontakt", k)
     if T.offen():
         m_setz("hub_zeit", T.enc_text(json.dumps({"k": k, "u": u}), "meta.hub_zeit"))
 
@@ -1021,6 +1026,7 @@ def status():
     return {"geraet": True, "app": bool(S.cfg.get("app")), "version": S.VERSION, "gekoppelt": gekoppelt(), "server": m_hol("hub_adresse"), "fingerabdruck": bool(m_hol("hub_fp")),
             "gebunden": b["name"] if b else "", "login": b["login"] if b else "", "eingerichtet": d.execute("SELECT COUNT(*) FROM benutzer").fetchone()[0] > 0,
             "zuletzt": m_hol("hub_zuletzt"), "kontakt": m_zahl("hub_kontakt"), "offline_tage": tage, "frist": frist_abgelaufen(), "fehler": m_hol("hub_fehler"),
+            "frist_rest": max(0, int(tage * 86400 - (time.time() - m_zahl("hub_kontakt", time.time())))) if gekoppelt() and tage > 0 else None,
             "offen": offen(), "laeuft": zustand["laeuft"], "netz": zustand["netz"], "umfang": m_hol("hub_umfang"), "plus": len(plus_liste()),
             "weg": zustand.get("weg") or "", "wahl": m_hol("hub_weg") or "auto", "bt": bt_cfg(), "bt_geladen": bt_geladen(), "bt_max_kb": BT_DATEI_MAX // 1024,
             "abgelehnt": int(m_zahl("hub_abgelehnt")), "hinweis": m_hol("hub_hinweis"), "offen_daten": T.offen(), "verfahren": "AES-256-GCM" if T.AES else "SHAKE-256 mit HMAC-SHA-256", "anfrage": bool(m_hol("hub_anfrage")),
