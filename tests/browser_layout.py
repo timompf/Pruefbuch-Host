@@ -70,7 +70,18 @@ def a_start(ctx, ids):
     pg.close()
 
 
-ABSCHNITTE = {"start": a_start}
+def a_kopplung(ctx, ids):
+    """Administrator fordert einen Kopplungscode an: ohne Freigabe sofort der Code."""
+    pg = seite(ctx); gehe(pg, "#/einstellungen/geraet", 1)
+    pg.locator('[data-a="kcNeu"]').click()
+    pg.locator("dialog[open] input").first.fill("Testhandy"); pg.locator("dialog[open] button[value=ok]").last.click()
+    pg.locator("dialog[open] button[value=ok]", has_text="Anzeigen").click()
+    expect(pg.locator("#kp-code")).to_be_visible(timeout=5000)
+    pruef(len(pg.locator("#kp-code").inner_text().replace("-", "")) == 8, "Administrator erhält den Kopplungscode sofort")
+    pg.keyboard.press("Escape"); pg.close()
+
+
+ABSCHNITTE = {"start": a_start, "kopplung": a_kopplung}
 
 if __name__ == "__main__":
     with sync_playwright() as p:

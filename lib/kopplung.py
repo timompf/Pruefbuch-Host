@@ -489,10 +489,14 @@ def anfrage_neu(d, b, name, bemerkung, abhol=""):
     if d.execute("SELECT 1 FROM kopplung_anfragen WHERE benutzer=? AND status IN ('offen','frei')", (b["id"],)).fetchone():
         raise Fehler(409, "Für dieses Konto gibt es schon eine Anfrage. Sie wartet auf die Freigabe bzw. auf das Abholen des Codes.")
     aid = "q" + secrets.token_hex(8)
-    d.execute("INSERT INTO kopplung_anfragen(id,benutzer,geraet,bemerkung,zeit,status,abhol) VALUES(?,?,?,?,?,'offen',?)",
-              (aid, b["id"], " ".join(str(name or "").split())[:60] or "Gerät", str(bemerkung or "")[:300], S.jetzt(), th(abhol) if abhol else ""))
-    S.verlauf(b["name"], "Kopplungscode angefordert", " ".join(str(name or "").split())[:60])
-    return aid
+    selbst = S.STUFE.get(b["rolle"], 0) >= 3          # Administrator: keine Freigabe nötig (seit 1.5.3), bleibt aber in der Liste nachvollziehbar
+    status, von = ("frei", "%s (selbst, Administrator)" % b["name"]) if selbst else ("offen", None)
+    d.execute("INSERT INTO kopplung_anfragen(id,benutzer,geraet,bemerkung,zeit,status,abhol,von,entschieden) VALUES(?,?,?,?,?,?,?,?,?)",
+              (aid, b["id"], " ".join(str(name or "").split())[:60] or "Gerät", str(bemerkung or "")[:300], S.jetzt(), status, th(abhol) if abhol else "",
+               von, S.jetzt() if selbst else None))
+    S.verlauf(b["name"], "Kopplungscode angefordert und selbst freigegeben (Administrator)" if selbst else "Kopplungscode angefordert",
+              " ".join(str(name or "").split())[:60])
+    return aid, status
 
 
 def anfrage_code(d, r):
@@ -514,7 +518,8 @@ def host_anfragen(h, m, t, ich):
     if not t and m == "POST":
         x = h.json_body(4096)
         with S.schreib_sperre:
-            return h.antwort(200, {"id": anfrage_neu(d, ich, x.get("name"), x.get("bemerkung"))})
+            aid, st = anfrage_neu(d, ich, x.get("name"), x.get("bemerkung"))
+            return h.antwort(200, {"id": aid, "status": st})
     r = d.execute("SELECT * FROM kopplung_anfragen WHERE id=?", (t[0] if t else "",)).fetchone()
     if not r or m != "POST" or (not darf and r["benutzer"] != ich["id"]):
         raise Fehler(404, "Die Anfrage gibt es nicht (mehr).")
@@ -562,8 +567,8 @@ def host_offen(h, m, was):
             raise Fehler(401, "Anmeldename oder Passwort ist falsch.")
         abhol = secrets.token_urlsafe(24)
         with S.schreib_sperre:
-            aid = anfrage_neu(d, b, x.get("name"), x.get("bemerkung"), abhol)
-        return h.antwort(200, {"id": aid, "abhol": abhol, "benutzer": {"name": b["name"], "login": b["login"]}})
+            aid, st = anfrage_neu(d, b, x.get("name"), x.get("bemerkung"), abhol)
+        return h.antwort(200, {"id": aid, "abhol": abhol, "status": st, "benutzer": {"name": b["name"], "login": b["login"]}})
     if was == "abholen" and m == "POST":
         bk = ("abholen", h.ip())
         bremse(bk)
@@ -1187,6 +1192,8 @@ def anfrage_stellen(x):
         raise Fehler(e.code if e.code in (401, 403, 409, 429) else 502, e.text)
     m_setz("hub_anfrage", json.dumps({"id": r["id"], "abhol": r["abhol"], "adresse": netz, "bt": bt, "weg": "bt" if basis != netz else "", "fp": fp, "name": name,
                                       "benutzer": r["benutzer"]["name"], "zeit": S.jetzt()}))
+    if r.get("status") == "frei":       # Administrator: sofort freigegeben – Code gleich abholen und koppeln
+        return anfrage_pruefen()
     return {"status": "offen", "benutzer": r["benutzer"]["name"]}
 
 
