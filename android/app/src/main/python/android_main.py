@@ -1,5 +1,5 @@
-"""Startpunkt des Geräte-Dienstes in der Android-App (Chaquopy). Oberfläche und Dienst laufen lokal auf 127.0.0.1 und sind von außen nicht
-erreichbar; der Dienst reicht /api/ an den eingetragenen Servicebuch-Server weiter (siehe geraet.py)."""
+"""Startpunkt in der Android-App (Chaquopy). Das vollständige Servicebuch läuft lokal auf 127.0.0.1 mit eigener Datenbank im privaten Speicher
+der App und ist von außen nicht erreichbar; mit dem gekoppelten Server gleicht es selbsttätig ab (siehe geraet.py, kopplung.py)."""
 import os
 import socket
 import time

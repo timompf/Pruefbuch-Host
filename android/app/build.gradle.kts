@@ -43,7 +43,7 @@ android {
 chaquopy {
     sourceSets {
         getByName("main") {
-            // Geräte-Dienst und Oberfläche werden beim Bauen unverändert aus dem Programmordner kopiert (eine Quelle für Server, Browser und App)
+            // Servicebuch (Server, Module) und Oberfläche werden beim Bauen unverändert aus dem Programmordner kopiert (eine Quelle für Server, Browser und App)
             srcDir(layout.buildDirectory.dir("sbPython").get().asFile)
         }
     }
@@ -59,11 +59,12 @@ dependencies {
     implementation("androidx.activity:activity-ktx:1.9.3")
 }
 
-// Programmordner (eine Ebene über android/): geraet.py und web/ → build/sbPython
+// Programmordner (eine Ebene über android/): geraet.py, server.py, lib/*.py und web/ → build/sbPython
 val kopieren = tasks.register<Copy>("sbPythonKopieren") {
-    from(sbQuelle) { include("geraet.py") }
+    from(sbQuelle) { include("geraet.py", "server.py") }
+    from(File(sbQuelle, "lib")) { include("*.py") }          // Module des Servers liegen in der App neben server.py
     from(File(sbQuelle, "web")) { into("web") }
-    doLast { check(File(destinationDir, "geraet.py").exists() && File(destinationDir, "web/index.html").exists()) { "geraet.py bzw. web/ wurden nicht kopiert (Quelle: $sbQuelle)" } }
+    doLast { check(File(destinationDir, "server.py").exists() && File(destinationDir, "kopplung.py").exists() && File(destinationDir, "web/index.html").exists()) { "server.py, lib/ bzw. web/ wurden nicht kopiert (Quelle: $sbQuelle)" } }
     into(layout.buildDirectory.dir("sbPython"))
 }
 tasks.named("preBuild") { dependsOn(kopieren) }

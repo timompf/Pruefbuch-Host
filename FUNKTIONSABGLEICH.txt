@@ -254,5 +254,28 @@ Darüber hinaus
 ◆ Docker-Dateien für den Server (NAS) ............................................ Dockerfile, docker-compose.yml
 
 Tests zu Version 1.4: tests/server_test_v14.py (Revision, interne Nummern, Rechte, Datenumfang, Kennung, Pläne, Mail mit Postausgang),
-tests/browser_v14.py (alle neuen Abläufe, Live-Scan mit künstlicher Kamera, 13 Seiten bei 390 px), tests/geraet_test.py (Geräte-Dienst),
+tests/browser_v14.py (alle neuen Abläufe, Live-Scan mit künstlicher Kamera, 13 Seiten bei 390 px), (tests/geraet_test.py entfiel mit 1.5),
 tests/kundenplan_test.mjs (11 neue Fälle). Ergebnisse: PRUEFBERICHT.txt.
+
+
+G. VERSION 1.5 – KOPPLUNG WIE IM SERVICE ASSISTANT, GERÄTE OHNE VERBINDUNG
+---------------------------------------------------------------------------
+Service Assistant                                                               Servicebuch 1.5
+◆ App mit eigener Datenbank, ohne Verbindung voll nutzbar ....................... App/geraet.py: ganzes Servicebuch auf dem Gerät
+◆ Kopplungscode am Host (8 Zeichen, zeitlich begrenzt, einmal gültig) ........... Einstellungen › Benutzer › „Gerät koppeln …“ (15 Minuten)
+◆ QR-Code zum Koppeln, Anzeige nur beim Administrator (To-Do) ................... QR = Adresse des Servers + Einmal-Code
+◆ Gerät einem Konto zuordnen, vom Administrator änderbar (v89) .................. Bindung: nur das gebundene Konto meldet sich am Gerät an
+◆ Konten, Rollen, Rechte, Vorgaben führt der Host ............................... ebenso; Prüfwert des Passworts nur für das gebundene Konto
+◆ Abgleich Gerät ↔ Host mit Konflikten je Feld ................................. Änderungen in ihrer Reihenfolge, Regeln des Servers gelten
+◆ Dateien/Fotos abgleichen ...................................................... beide Richtungen, große Dateien auf Wunsch erst bei Bedarf
+◆ Gerät sperren, Fernlöschung, Kopplung löschen ................................. Einstellungen › Benutzer › Gekoppelte Geräte
+◆ Offline-Frist: danach nur mit Verbindung zum Host ............................. vom Gerät selbst durchgesetzt
+◆ Registrierung/Passwort über den Host .......................................... Passwort ändern über den Server; Registrierung nur am Server
+◆ Lokale Datenbank bereinigen, danach fragen was neu geladen wird (To-Do) ....... Einstellungen › Dieses Gerät › „Lokale Datenbank bereinigen …“
+◆ „Einweisung“ heißt „Unterweisung“ (v87) ....................................... jetzt auch in Katalogen und Wiki
+Nicht übernommen: Bluetooth-Brücke (Ersatz bleibt der Abgleich per Datei im Browser), ID-Blöcke je Gerät (nicht nötig: Kennungen sind
+Zufallswerte), Abgleich bei geschlossener App.
+
+Tests zu Version 1.5: tests/kopplung_test.py (Server und Gerät als zwei Programme: Code, Bindung, Abgleich, Server aus/an, Revision ohne
+Verbindung, Dateien, Umfang, Bereinigen, Offline-Frist, Sperren, Umbinden, Fernlöschung, eigenständig → koppeln),
+tests/browser_kopplung.py (dieselben Abläufe in der Oberfläche). Ergebnisse: PRUEFBERICHT.txt.

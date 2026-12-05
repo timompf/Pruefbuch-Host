@@ -32,14 +32,33 @@ function konto(c) {
 async function benutzer(c) {
   c.innerHTML = '<h2>Benutzer</h2><p class="mut">Lade …</p>';
   let x; try { x = await api('benutzer'); } catch (e) { c.innerHTML = `<h2>Benutzer</h2><p class="hinweis">${esc(e.message)} – die Benutzerverwaltung braucht eine Verbindung zum Server.</p>`; return; }
-  c.innerHTML = `<div class="titelzeile"><h2>Benutzer</h2><div class="knopfreihe"><button class="b" data-a="bnZugang">Zugangs-QR für neue Geräte</button><button class="b primaer" data-a="bnNeu">＋ Benutzer</button></div></div>
+  c.innerHTML = `<div class="titelzeile"><h2>Benutzer</h2><div class="knopfreihe"><button class="b" data-a="bnZugang">Gerät koppeln …</button><button class="b primaer" data-a="bnNeu">＋ Benutzer</button></div></div>
     <p class="mut">Jede Person bekommt ein Startpasswort und legt beim ersten Anmelden ein eigenes fest. Bitte mindestens zwei Administratoren anlegen.</p>
     ${x.liste.some(b => b.antrag) ? `<div class="karte hinweis"><h3>Offene Registrierungen</h3><table class="liste eng"><tbody>${x.liste.filter(b => b.antrag).map(b => `<tr><td><b>${esc(b.name)}</b> (${esc(b.login)})<br><small class="mut">${de(b.antrag.datum)}${b.antrag.bemerkung ? ' – ' + esc(b.antrag.bemerkung) : ''}</small></td>
       <td><select id="rg-${b.id}" aria-label="Rolle">${F.ROLLEN.map(r => `<option ${r === 'Techniker' ? 'selected' : ''}>${r}</option>`).join('')}</select></td><td><button class="b mini primaer" data-a="rgFrei" data-id="${b.id}">Freigeben</button> <button class="b mini gefahr" data-a="rgAb" data-id="${b.id}">Ablehnen</button></td></tr>`).join('')}</tbody></table></div>` : ''}
     <table class="liste"><thead><tr><th>Name</th><th>Kürzel</th><th>Anmeldename</th><th>Rolle</th><th>Einschränkungen</th><th>Stand</th><th></th></tr></thead><tbody>
     ${x.liste.filter(b => !b.antrag).map(b => `<tr class="${b.aktiv ? '' : 'erledigt'}"><td>${esc(b.name)}</td><td>${esc(b.kuerzel)}</td><td>${esc(b.login)}</td><td>${esc(b.rolle)}</td><td><small>${esc(rechteText(b))}</small></td><td>${b.aktiv ? (b.wechseln ? 'Startpasswort' : 'aktiv') : 'gesperrt'}</td>
-    <td><button class="b mini" data-a="bnBearb" data-id="${b.id}" data-w='${esc(JSON.stringify(b))}'>Bearbeiten</button> ${b.rolle !== 'Administrator' ? `<button class="b mini" data-a="bnRechte" data-w='${esc(JSON.stringify(b))}'>Rechte</button>` : ''}</td></tr>`).join('')}</tbody></table>`;
+    <td><button class="b mini" data-a="bnBearb" data-id="${b.id}" data-w='${esc(JSON.stringify(b))}'>Bearbeiten</button> ${b.rolle !== 'Administrator' ? `<button class="b mini" data-a="bnRechte" data-w='${esc(JSON.stringify(b))}'>Rechte</button>` : ''}</td></tr>`).join('')}</tbody></table>
+    <h3>Gekoppelte Geräte</h3><p class="mut">Geräte mit der Android-App (oder geraet.py) arbeiten mit einer eigenen Kopie der Daten und sind an ein Konto gebunden: Nur dieses Konto kann sich dort anmelden. Die Zuordnung lässt sich hier ändern –
+    das Gerät übernimmt sie beim nächsten Abgleich. „Daten löschen“ leert das Gerät beim nächsten Kontakt (Verlust, Ausscheiden); „Sperren“ hält nur den Abgleich an.</p><div id="hubgeraete"><p class="mut">Lade …</p></div>`;
+  hubGeraete(x.liste.filter(b => b.aktiv && !b.antrag));
 }
+async function hubGeraete(konten) {
+  const z = $('#hubgeraete'); if (!z) return;
+  let r; try { r = await api('kopplung/geraete'); } catch (e) { z.innerHTML = `<p class="mut">${esc(e.message)}</p>`; return; }
+  hubKonten = konten || hubKonten;
+  z.innerHTML = r.liste.length ? `<table class="liste eng"><thead><tr><th>Gerät</th><th>Gebunden an</th><th>Gekoppelt seit</th><th>Letzter Abgleich</th><th>Stand</th><th></th></tr></thead><tbody>${r.liste.map(g => `<tr data-hub="${esc(g.id)}"><td>${esc(g.name || 'Gerät')}</td>
+    <td><select data-c="hubBenutzer" data-id="${esc(g.id)}" aria-label="Konto dieses Geräts">${g.benutzer && hubKonten.some(b => b.id === g.benutzer) ? '' : '<option value="">– niemand –</option>'}${hubKonten.map(b => `<option value="${esc(b.id)}" ${b.id === g.benutzer ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}</select></td>
+    <td>${de(g.angelegt)}</td><td>${de(g.zuletzt)}</td><td>${g.loeschen ? `<span class="marke rot">${esc(g.info || 'wird gelöscht')}</span>` : g.gesperrt ? '<span class="marke gelb">gesperrt</span>' : '<span class="marke gruen">aktiv</span>'}</td>
+    <td class="aktionen"><button class="b mini" data-a="hubSperren" data-id="${esc(g.id)}" data-an="${g.gesperrt ? '' : '1'}">${g.gesperrt ? 'Entsperren' : 'Sperren'}</button> <button class="b mini gefahr" data-a="hubLoeschen" data-id="${esc(g.id)}" data-an="${g.loeschen ? '' : '1'}">${g.loeschen ? 'Löschung zurücknehmen' : 'Daten löschen'}</button>
+    <button class="b mini" data-a="hubWeg" data-id="${esc(g.id)}">Kopplung aufheben</button></td></tr>`).join('')}</tbody></table>` : '<p class="mut">Noch kein Gerät gekoppelt. Über „Gerät koppeln …“ erhält ein Konto einen Einmal-Code für die App.</p>';
+}
+let hubKonten = [];
+const hubTun = async (id, daten, methode = 'PUT') => { try { await api('kopplung/geraete/' + encodeURIComponent(id), { methode, daten }); } catch (e) { toast(e.message, 'fehler'); } hubGeraete(); };
+A.hubBenutzer = async el => { const n = el.selectedOptions[0]?.textContent || ''; if (!await frage('Gerät zuordnen', `Dieses Gerät an das Konto von ${n} binden? Das bisherige Konto kann sich dort nach dem nächsten Abgleich nicht mehr anmelden; das Gerät lädt dann die Daten, die für ${n} freigegeben sind.`, 'Zuordnen')) return hubGeraete(); hubTun(el.dataset.id, { benutzer: el.value }); };
+A.hubSperren = el => hubTun(el.dataset.id, { gesperrt: !!el.dataset.an });
+A.hubLoeschen = async el => { if (el.dataset.an && !await frage('Daten auf dem Gerät löschen', 'Das Gerät löscht beim nächsten Kontakt mit dem Server alle Daten und Konten und muss danach neu gekoppelt werden. Was dort noch nicht abgeglichen ist, geht verloren. Zusätzlich das Passwort des Kontos ändern.', 'Löschen lassen')) return; hubTun(el.dataset.id, { loeschen: !!el.dataset.an }); };
+A.hubWeg = async el => { if (await frage('Kopplung aufheben', 'Das Gerät kann danach nicht mehr abgleichen. Die Daten bleiben bis zum Ablauf der Offline-Frist auf dem Gerät nutzbar – zum Entfernen vorher „Daten löschen“ wählen und den nächsten Kontakt abwarten.', 'Aufheben')) hubTun(el.dataset.id, undefined, 'DELETE'); };
 const vorschlag = () => { const z = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'; const r = crypto.getRandomValues(new Uint32Array(12)); return [...r].map(n => z[n % z.length]).join(''); };
 async function bnDialog(b) {
   const ok = await dialog(b ? 'Benutzer bearbeiten' : 'Benutzer anlegen', `<div class="raster">${felder([['name', 'Vollständiger Name', 'text', { pflicht: true }], ['kuerzel', 'Kürzel', 'text'], ...(b ? [] : [['login', 'Anmeldename', 'text', { pflicht: true }]]),
@@ -80,14 +99,28 @@ document.addEventListener('click', e => {
   if (e.target.id === 'rc-herneu') $('#rc-her tbody').insertAdjacentHTML('beforeend', herZeile('', [], []));
   if (e.target.matches?.('[data-herweg]')) e.target.closest('tr').remove();
 });
+/** Gerät koppeln: Einmal-Code für ein Konto erzeugen und als QR-Code (Adresse des Servers + Code) anzeigen. Der Code gilt einmal und 15 Minuten. */
 A.bnZugang = async () => {
-  let z; try { z = await api('zugang'); } catch (e) { toast(e.message, 'fehler'); return; }
-  const adr = [...new Set([location.origin, ...z.adressen])].filter(a => new TextEncoder().encode(a).length <= 62 && !/^https?:\/\/(127\.|localhost)/.test(a));   // der QR-Code fasst 62 Zeichen; die Adresse des Geräte-Dienstes selbst ist für andere Geräte nutzlos
-  if (!adr.length) { toast('Für diese Adresse lässt sich kein QR-Code erzeugen (zu lang oder nur auf diesem Gerät gültig). Bitte die Adresse des Servers von Hand weitergeben.', 'fehler'); return; }
-  dialog('Zugangs-QR für neue Geräte', `<p>Neue Geräte scannen diesen Code statt die Adresse des Servers zu tippen: mit der Kamera des Handys (öffnet das Servicebuch im Browser) oder in der Android-App unter „Server-QR scannen“.
-    Danach meldet sich die Person mit ihrem Konto an${z.registrierung ? ' oder beantragt unter „Registrieren“ einen Zugang, den du hier unter „Offene Registrierungen“ freigibst' : ' (Registrierung neuer Personen: unter Vorgaben einschaltbar)'}. Das Gerät erscheint danach bei dem Konto unter „Angemeldete Geräte“.</p>
-    <div class="zugangqr">${adr.map(a => `<figure>${qrSvg(a, '', 46)}<figcaption>${esc(a)}${a === location.origin ? ' <span class="marke blau">diese Adresse</span>' : ''}</figcaption></figure>`).join('')}</div>
-    <p class="mut klein">Der Code enthält nur die Adresse des Servers (${esc(z.name)}), keine Zugangsdaten. Bitte auf allen Geräten dieselbe Adresse verwenden.</p>`, { breit: true, knoepfe: '<button class="b primaer" value="ok">Schließen</button>' });
+  let z, B; try { z = await api('zugang'); B = (await api('benutzer')).liste.filter(b => b.aktiv && !b.antrag); } catch (e) { toast(e.message, 'fehler'); return; }
+  const adr = [...new Set([location.origin, ...z.adressen])].filter(a => new TextEncoder().encode(a).length <= 48 && !/^https?:\/\/(127\.|localhost)/.test(a));   // der QR-Code fasst 62 Zeichen (Adresse + „/#k=“ + Code)
+  await dialog('Gerät koppeln', `<p>Für die Android-App (oder geraet.py auf einem Laptop): Das Gerät erhält eine eigene Kopie der Daten und arbeitet damit auch ohne Verbindung. Der Code bindet es an das gewählte Konto –
+    nur dieses Konto kann sich dort anmelden. Er gilt <b>einmal</b> und <b>15 Minuten</b>. Im Browser ist kein Koppeln nötig: dort einfach anmelden.</p>
+    <div class="raster"><label class="feld"><span>Konto für das Gerät</span><select id="kp-b">${B.map(b => `<option value="${esc(b.id)}">${esc(b.name)} (${esc(b.rolle)})</option>`).join('')}</select></label>
+    <div class="feld"><span>&nbsp;</span><button type="button" class="b primaer" id="kp-los">Code erzeugen</button></div></div><div id="kp-aus" aria-live="polite"></div>`,
+  { breit: true, knoepfe: '<button class="b" value="ok">Schließen</button>' }, d => {
+    d.querySelector('#kp-los').addEventListener('click', async () => {
+      const aus = d.querySelector('#kp-aus');
+      try {
+        const x = await api('kopplung', { methode: 'POST', daten: { benutzer: d.querySelector('#kp-b').value } }), c = x.code.slice(0, 4) + '-' + x.code.slice(4);
+        aus.innerHTML = `<p>Code für <b>${esc(x.benutzer.name)}</b>: <b class="kpcode" id="kp-code">${esc(c)}</b> – gültig bis ${new Date(Date.now() + x.gueltig_min * 60000).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} Uhr.</p>
+          ${adr.length ? `<div class="zugangqr">${adr.map(a => `<figure>${qrSvg(a + '/#k=' + x.code, '', 46)}<figcaption>${esc(a)}${a === location.origin ? ' <span class="marke blau">diese Adresse</span>' : ''}</figcaption></figure>`).join('')}</div>
+          <p class="mut klein">In der App „Kopplungs-QR scannen“ wählen. Mehrere Codes: derselbe Code mit verschiedenen Adressen des Servers (${esc(z.name)}) – die nehmen, unter der das Gerät den Server erreicht.</p>`
+    : '<p class="hinweis">Für diese Adresse lässt sich kein QR-Code erzeugen (zu lang oder nur auf diesem Rechner gültig). Bitte Adresse des Servers und Code in der App eintippen.</p>'}`;
+        hubGeraete();
+      } catch (e) { aus.innerHTML = `<p class="fehler">${esc(e.message)}</p>`; }
+    });
+  });
+  hubGeraete();
 };
 A.bnRechte = async el => {
   const b = JSON.parse(el.dataset.w), r = b.rechte || {}, K = liste('kunde').sort((x, y) => x.name.localeCompare(y.name, 'de')), An = F.anlagen(), H = [...new Set(F.anlagen().map(a => a.hersteller).filter(Boolean))].sort();
@@ -227,47 +260,82 @@ async function geraet(c) {
   c.innerHTML = `<h2>Dieses Gerät</h2><dl class="daten"><dt>Verbindung</dt><dd>${S.online ? 'online' : 'offline'}</dd><dt>Letzter Abgleich</dt><dd>${esc(S.zuletzt || 'noch keiner')}</dd><dt>Ausstehende Änderungen</dt><dd>${S.offen}</dd>
     <dt>Wartende Dateien</dt><dd>${w.length}</dd><dt>Offline-Start</dt><dd>${isSecureContext && 'serviceWorker' in navigator ? 'möglich (https bzw. localhost)' : 'nicht möglich – dafür muss der Server über https erreichbar sein'}</dd></dl>
     <p><button class="b" data-a="syncJetzt">Jetzt abgleichen</button> <button class="b" data-a="gtVoll">Alles neu vom Server laden</button> <button class="b" data-a="gtInstall" ${window._installEvt ? '' : 'hidden'}>Als App installieren</button></p>
-    ${gd ? `<h3>${gd.app ? 'Android-App' : 'Geräte-Dienst'}</h3><p id="gt-server">Die Oberfläche läuft auf diesem Gerät (Start ohne Netz möglich) und gleicht mit dem Server <b>${esc(gd.server)}</b> ab${gd.fingerabdruck ? ' (Zertifikat fest hinterlegt)' : ''}. Die Adresse lässt sich nach dem Abmelden auf der Anmeldeseite ändern.</p>` : ''}
-    <h3>Datenumfang dieses Geräts</h3><p><label>Auf dieses Gerät laden: <select data-c="gtUmfang" id="gt-umfang" aria-label="Datenumfang"><option value="">alles, was für mich freigegeben ist</option><option value="zugewiesen" ${S.umfang === 'zugewiesen' ? 'selected' : ''}>nur meine Anlagen (zuständiger Techniker, dazu Anlagen mit eigenem Termin in den nächsten Tagen)</option></select></label></p>
-    <p class="mut klein">${S.umfang === 'zugewiesen' ? `Zusätzlich nachgeladen: ${S.plus.length} Anlage(n) – z. B. durch den Scan einer Anlagenkennung. ` : ''}Weniger Daten bedeuten schnelleren Abgleich und weniger Kundendaten auf dem Gerät. Eine andere Anlage holt der Scan ihrer Kennung (Übersicht › „QR scannen“) nach, soweit sie für dich freigegeben ist.</p>
-    <p><button class="b" data-a="gtBereinigen">Lokale Daten bereinigen …</button></p>
+    ${gd ? `<h3>${gd.app ? 'Android-App' : 'Servicebuch auf diesem Gerät'}</h3><p class="mut">Das Servicebuch läuft vollständig auf diesem Gerät, mit eigener Datenbank – alles geht auch ohne Verbindung. Mit dem Server gleicht es von selbst ab, sobald er erreichbar ist.</p>
+    <dl class="daten" id="gt-hub"><dt>Server</dt><dd>${gd.gekoppelt ? esc(gd.server) + (gd.fingerabdruck ? ' (Zertifikat fest hinterlegt)' : '') : '– (ohne Server, eigenständig)'}</dd>${gd.gekoppelt ? `<dt>Gebunden an</dt><dd>${esc(gd.gebunden || '–')}</dd>
+    <dt>Letzter Abgleich mit dem Server</dt><dd>${gd.zuletzt ? de(gd.zuletzt) : 'noch keiner'}${gd.netz ? '' : ' · Server zurzeit nicht erreichbar'}${gd.laeuft ? ' · läuft gerade' : ''}</dd><dt>Noch nicht am Server</dt><dd>${gd.offen} Änderungen bzw. Dateien</dd>
+    <dt>Ohne Verbindung nutzbar</dt><dd>${gd.offline_tage ? `${gd.offline_tage} Tage nach dem letzten Kontakt mit dem Server` : 'unbegrenzt'}</dd>` : ''}<dt>Auf dem Gerät</dt><dd>${gd.datensaetze} Datensätze, ${gd.dateien} Dateien</dd>${gd.fehler ? `<dt>Hinweis</dt><dd class="fehler">${esc(gd.fehler)}</dd>` : ''}</dl>
+    <p>${gd.gekoppelt ? '<button class="b" data-a="gtHubJetzt">Jetzt mit dem Server abgleichen</button> <button class="b" data-a="gtHubAdresse">Adresse des Servers ändern</button> ' : ''}<button class="b" data-a="geraetKoppeln">${gd.gekoppelt ? 'Neu koppeln …' : 'Mit Server koppeln …'}</button></p>` : ''}
+    <h3>Datenumfang dieses Geräts</h3><p><label>Auf dieses Gerät laden: <select data-c="gtUmfang" id="gt-umfang" aria-label="Datenumfang"><option value="">alles, was für mich freigegeben ist</option>${gd ? `<option value="nichts" ${gd.umfang === 'nichts' ? 'selected' : ''}>vorerst nichts (nur was ich hier anlege oder per Kennung hole)</option>` : ''}<option value="zugewiesen" ${(gd ? gd.umfang : S.umfang) === 'zugewiesen' ? 'selected' : ''}>nur meine Anlagen (zuständiger Techniker, dazu Anlagen mit eigenem Termin in den nächsten Tagen)</option></select></label></p>
+    <p class="mut klein">${(gd ? gd.umfang : S.umfang) === 'zugewiesen' ? `Zusätzlich nachgeladen: ${gd ? gd.plus : S.plus.length} Anlage(n) – z. B. durch den Scan einer Anlagenkennung. ` : ''}Weniger Daten bedeuten schnelleren Abgleich und weniger Kundendaten auf dem Gerät. Eine andere Anlage holt der Scan ihrer Kennung (Übersicht › „QR scannen“) nach, soweit sie für dich freigegeben ist.</p>
+    <p><button class="b" data-a="gtBereinigen">Lokale Datenbank bereinigen …</button></p>
     <p class="mut klein">Alle Daten liegen zusätzlich auf diesem Gerät, damit ohne Verbindung weitergearbeitet werden kann. iPhone: nur die App auf dem Home-Bildschirm behält die Daten dauerhaft.
     Jede Adresse des Servers (Name oder IP-Adresse) hat im Browser einen eigenen Speicher – bitte immer dieselbe Adresse verwenden.</p>
     <h3>Darstellung</h3><div class="raster">${(() => { const d = designAnwenden(); const w = (k, t, L) => `<label class="feld"><span>${t}</span><select data-c="gtDesign" data-k="${k}">${L.map(([v, x]) => `<option value="${v}" ${(d[k] || '') === v ? 'selected' : ''}>${x}</option>`).join('')}</select></label>`;
       return w('modus', 'Farbmodus', [['', 'Automatisch (wie das Gerät)'], ['hell', 'Hell'], ['dunkel', 'Dunkel']]) + w('farbe', 'Design', [['', 'Standard (Mattrot)'], ['marine', 'Marine (Mattblau)'], ['gruen', 'Mattgrün'], ['apricot', 'Apricot']]) + w('form', 'Form', [['', 'Wie das Design'], ['rund', 'Rund'], ['eckig', 'Eckig']]); })()}</div><p class="mut klein">Gilt für dieses Gerät.</p>
     <h3>Automatisch abmelden</h3><p><label>Nach <select data-c="gtSperre" aria-label="Automatisch abmelden">${[[0, 'nie'], [5, '5 Minuten'], [15, '15 Minuten'], [30, '30 Minuten'], [60, '1 Stunde'], [240, '4 Stunden']].map(([v, t]) => `<option value="${v}" ${v === sperreMin() ? 'selected' : ''}>${t}</option>`).join('')}</select> ohne Eingabe abmelden</label> <small class="mut">(gilt nur für dieses Gerät, empfohlen für gemeinsam genutzte Tablets)</small></p>
-    <h3>Abgleich ohne Netz</h3><p class="mut">Ohne Verbindung zum Server lassen sich die noch nicht abgeglichenen Änderungen (${S.offen}) und wartenden Dateien als Datei speichern und z. B. per USB-Stick, E-Mail oder Bluetooth-Dateiübertragung an ein Gerät mit Verbindung geben. Dort unter „Abgleichsdatei einlesen“ übernehmen. Die Änderungen bleiben hier gespeichert und werden beim nächsten Abgleich ohne Doppelungen gesendet.</p>
-    <p><button class="b" data-a="gtDateiAus">Änderungen als Datei speichern</button> <button class="b" data-a="gtDateiEin">Abgleichsdatei einlesen</button></p>
+    ${gd ? '' : `<h3>Abgleich ohne Netz</h3><p class="mut">Ohne Verbindung zum Server lassen sich die noch nicht abgeglichenen Änderungen (${S.offen}) und wartenden Dateien als Datei speichern und z. B. per USB-Stick, E-Mail oder Bluetooth-Dateiübertragung an ein Gerät mit Verbindung geben. Dort unter „Abgleichsdatei einlesen“ übernehmen. Die Änderungen bleiben hier gespeichert und werden beim nächsten Abgleich ohne Doppelungen gesendet.</p>
+    <p><button class="b" data-a="gtDateiAus">Änderungen als Datei speichern</button> <button class="b" data-a="gtDateiEin">Abgleichsdatei einlesen</button></p>`}
     <h3>Meine angemeldeten Geräte</h3><div id="meinegeraete"><p class="mut">${S.online ? 'Lade …' : 'Nur mit Verbindung zum Server sichtbar.'}</p></div>
     <h3>Gerät weitergeben</h3><p class="mut">Löscht alle Kunden-, Anlagen- und Prüfdaten auf diesem Gerät. Was noch nicht abgeglichen ist, geht dabei verloren.</p>
     <button class="b gefahr" data-a="gtLeeren">Abmelden und Daten auf diesem Gerät löschen</button>`;
   if (S.online && !S.nurLokal) api('geraete').then(r => { const z = $('#meinegeraete'); if (z) z.innerHTML = geraeteTabelle(r.liste, false); }).catch(() => {});
 }
-A.gtLeeren = async () => {
-  if (!await frage('Daten auf diesem Gerät löschen', `${S.offen || S.warte ? `Achtung: ${S.offen + S.warte} Änderungen bzw. Dateien sind noch nicht abgeglichen und gehen verloren. ` : ''}Alle Daten dieses Geräts löschen und abmelden?`, 'Löschen')) return;
-  await SP.geraetLeeren(); location.hash = '#/'; location.reload();
+/** Auf einem Gerät (App, geraet.py) liegt die Datenbank im Servicebuch des Geräts; die Oberfläche hält davon nur ihre Arbeitskopie. */
+const hubFrage = async (pfad, daten, titel) => {      // 409 mit „offen“: nicht gesendete Änderungen – nachfragen, dann verwerfen
+  try { return await api(pfad, { methode: 'POST', daten }); }
+  catch (e) { if (e.code === 409 && e.extra?.offen && await frage(titel, `${e.message} Trotzdem fortfahren?`, 'Verwerfen und fortfahren')) return api(pfad, { methode: 'POST', daten: { ...daten, verwerfen: true } }); if (e.code === 409 && e.extra?.offen) return null; throw e; }
 };
-A.gtVoll = () => SP.abgleich(true).then(() => toast('Neu geladen.'));
-A.gtUmfang = async el => { if (!S.online) { toast('Dafür ist eine Verbindung zum Server nötig.', 'fehler'); el.value = S.umfang; return; } await SP.umfangSetzen(el.value); toast(el.value ? 'Es bleiben nur deine Anlagen auf dem Gerät.' : 'Alle freigegebenen Anlagen werden geladen.'); UI.neuZeichnen(); };
-/** Lokale Datenbank bereinigen: die Kopie auf dem Gerät verwerfen und danach nur das Gewählte neu laden. Nicht abgeglichene Änderungen bleiben. */
+A.gtLeeren = async () => {
+  const gd = await SP.geraetStatus();
+  if (!await frage('Daten auf diesem Gerät löschen', gd ? 'Alle Daten, Dokumente und Konten auf diesem Gerät löschen und die Kopplung mit dem Server aufheben? Das Gerät steht danach wie neu da und muss neu gekoppelt werden.' : `${S.offen || S.warte ? `Achtung: ${S.offen + S.warte} Änderungen bzw. Dateien sind noch nicht abgeglichen und gehen verloren. ` : ''}Alle Daten dieses Geräts löschen und abmelden?`, 'Löschen')) return;
+  if (gd) { try { await SP.abgleich(); if (!await hubFrage('geraet/leeren', {}, 'Gerät leeren')) return; } catch (e) { toast(e.message, 'fehler'); return; } await SP.geraetLeeren(true); }
+  else await SP.geraetLeeren();
+  location.hash = '#/'; location.reload();
+};
+A.gtVoll = async () => { if (await SP.geraetStatus()) { try { await api('geraet/jetzt', { methode: 'POST', daten: { voll: true } }); } catch (e) { toast(e.message, 'fehler'); return; } } await SP.abgleich(true); toast('Neu geladen.'); UI.neuZeichnen(); };
+A.gtHubJetzt = async () => { try { await SP.abgleich(); const st = await api('geraet/jetzt', { methode: 'POST', daten: {} }); await SP.abgleich(); toast(st.fehler ? st.fehler : st.netz ? 'Mit dem Server abgeglichen.' : 'Der Server ist zurzeit nicht erreichbar – die Änderungen bleiben vorgemerkt.', st.fehler ? 'fehler' : undefined); } catch (e) { toast(e.message, 'fehler'); } UI.neuZeichnen(); };
+A.gtHubAdresse = async () => {
+  const gd = await SP.geraetStatus(); if (!gd) return;
+  const senden = async daten => { try { await api('geraet/server', { methode: 'POST', daten }); toast('Adresse des Servers geändert.'); }
+    catch (e) { if (e.extra?.zertifikat && e.extra.fingerabdruck && await frage('Zertifikat des Servers', `${e.message} Fingerabdruck (SHA-256): ${e.extra.fingerabdruck.replace(/(..)(?=.)/g, '$1:').toUpperCase()}. Diesem Server dauerhaft vertrauen?`, 'Vertrauen')) return senden({ ...daten, vertrauen: true, fingerabdruck: e.extra.fingerabdruck }); toast(e.message, 'fehler'); } };
+  const w = await dialog('Adresse des Servers ändern', `<p class="mut">Für denselben Server unter anderer Adresse (z. B. Name statt IP-Adresse, VPN). Für einen anderen Server das Gerät leeren und neu koppeln.</p>${felder([['adresse', 'Adresse des Servers', 'text', { pflicht: true, std: gd.server }]])}`, { okText: 'Ändern', beiOk: d => lesen(d.querySelector('form')) });
+  if (w) { await senden({ adresse: w.adresse }); UI.neuZeichnen(); }
+};
+A.gtUmfang = async el => {
+  const gd = await SP.geraetStatus();
+  if (gd) { try { el.disabled = true; const st = await api('geraet/umfang', { methode: 'POST', daten: { umfang: el.value } }); await SP.abgleich(); toast(st.netz ? 'Umfang geändert – das Gerät hält jetzt ' + st.datensaetze + ' Datensätze.' : 'Umfang gemerkt. Er wirkt, sobald der Server erreichbar ist.'); } catch (e) { toast(e.message, 'fehler'); } UI.neuZeichnen(); return; }
+  if (!S.online) { toast('Dafür ist eine Verbindung zum Server nötig.', 'fehler'); el.value = S.umfang; return; } await SP.umfangSetzen(el.value); toast(el.value ? 'Es bleiben nur deine Anlagen auf dem Gerät.' : 'Alle freigegebenen Anlagen werden geladen.'); UI.neuZeichnen(); };
+/** Lokale Datenbank bereinigen: die Kopie auf dem Gerät verwerfen und danach nur das Gewählte neu laden – vorher wird gefragt, was. */
 A.gtBereinigen = async () => {
-  if (!S.online || S.nurLokal) { toast('Bereinigen geht nur mit Verbindung zum Server – sonst wäre das Gerät danach leer.', 'fehler'); return; }
-  const w = await dialog('Lokale Daten bereinigen', `<p>Die Kopie der Daten auf diesem Gerät wird verworfen und neu vom Server geladen. ${S.offen || S.warte ? `<b>${S.offen + S.warte} noch nicht abgeglichene Änderungen bzw. Dateien bleiben erhalten</b> und werden danach gesendet.` : 'Es gibt keine nicht abgeglichenen Änderungen.'}</p>
-    <fieldset class="feld"><legend>Danach neu laden</legend><label class="radio"><input type="radio" name="bu" value="" ${S.umfang ? '' : 'checked'}> alles, was für mich freigegeben ist</label><br>
-    <label class="radio"><input type="radio" name="bu" value="zugewiesen" ${S.umfang ? 'checked' : ''}> nur meine Anlagen (zuständiger Techniker, Termine der nächsten Tage)</label><br>
-    <label class="check"><input type="checkbox" id="bu-plus" ${S.plus.length ? 'checked' : 'disabled'}> dazu die ${S.plus.length} einzeln nachgeladenen Anlagen behalten</label></fieldset>`, { okText: 'Bereinigen', beiOk: d => ({ umfang: d.querySelector('[name=bu]:checked').value, plus: d.querySelector('#bu-plus').checked }) });
+  const gd = await SP.geraetStatus(), um = gd ? gd.umfang : S.umfang, plus = gd ? gd.plus : S.plus.length;
+  if (!gd && (!S.online || S.nurLokal)) { toast('Bereinigen geht nur mit Verbindung zum Server – sonst wäre das Gerät danach leer.', 'fehler'); return; }
+  if (gd && !gd.gekoppelt) { toast('Dieses Gerät arbeitet ohne Server – bereinigen ließe nichts übrig. Zum Löschen aller Daten „Gerät leeren“ verwenden.', 'fehler'); return; }
+  const offen = gd ? gd.offen + S.offen + S.warte : S.offen + S.warte;
+  const w = await dialog('Lokale Datenbank bereinigen', `<p>Die Datenbank auf diesem Gerät wird geleert${gd ? ' (Daten und Dokumente; Konto und Kopplung bleiben)' : ''} und danach neu vom Server geladen – das schafft Platz und entfernt Altes. ${offen ? `<b>${offen} noch nicht abgeglichene Änderungen bzw. Dateien werden vorher an den Server gesendet.</b>` : 'Es gibt keine nicht abgeglichenen Änderungen.'}</p>
+    <fieldset class="feld"><legend>Was soll danach wieder auf das Gerät?</legend><label class="radio"><input type="radio" name="bu" value="" ${um ? '' : 'checked'}> alles, was für mich freigegeben ist</label><br>
+    <label class="radio"><input type="radio" name="bu" value="zugewiesen" ${um === 'zugewiesen' ? 'checked' : ''}> nur meine Anlagen (zuständiger Techniker, Termine der nächsten Tage)</label><br>
+    ${gd ? `<label class="radio"><input type="radio" name="bu" value="nichts" ${um === 'nichts' ? 'checked' : ''}> vorerst nichts – später in den Einstellungen wählen oder Anlagen einzeln per Kennung holen</label><br>` : ''}
+    <label class="check"><input type="checkbox" id="bu-plus" ${plus ? 'checked' : 'disabled'}> dazu die ${plus} einzeln nachgeladenen Anlagen behalten (nur bei „nur meine Anlagen“)</label></fieldset>`, { okText: 'Bereinigen', beiOk: d => ({ umfang: d.querySelector('[name=bu]:checked').value, plus: d.querySelector('#bu-plus').checked }) });
   if (!w) return;
-  try { const n = await SP.bereinigen(w.umfang, w.plus); toast(`Bereinigt: ${n} Datensätze verworfen, Stand neu vom Server geladen.`); } catch (e) { toast(e.message, 'fehler'); }
+  try {
+    if (gd) {
+      await SP.abgleich(); if (S.offen || S.warte) throw new Error('Die Änderungen der Oberfläche ließen sich nicht speichern – bitte später erneut versuchen.');
+      const st = await hubFrage('geraet/bereinigen', w, 'Lokale Datenbank bereinigen'); if (!st) return;
+      await SP.bereinigen('', false);
+      toast(`Bereinigt: ${st.entfernt} Datensätze entfernt, ${st.datensaetze} neu geladen.`);
+    } else { const n = await SP.bereinigen(w.umfang, w.plus); toast(`Bereinigt: ${n} Datensätze verworfen, Stand neu vom Server geladen.`); }
+  } catch (e) { toast(e.message, 'fehler'); }
   UI.neuZeichnen();
 };
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); window._installEvt = e; });
 A.gtInstall = () => window._installEvt?.prompt();
 
 function info(c) {
-  c.innerHTML = `<h2>Über das BMA Servicebuch</h2><p>Version 1.4.0${window.SBAndroid?.version ? ` (Android-App ${esc(window.SBAndroid.version())})` : ''} – Zusammenführung von <b>BMA Prüfbuch</b> (V97) und <b>Service Assistant</b> (v86, ergänzt um v87–v89), neu aufgebaut.</p>
+  c.innerHTML = `<h2>Über das BMA Servicebuch</h2><p>Version 1.5.0${window.SBAndroid?.version ? ` (Android-App ${esc(window.SBAndroid.version())})` : ''} – Zusammenführung von <b>BMA Prüfbuch</b> (V97) und <b>Service Assistant</b> (v86, ergänzt um v87–v89), neu aufgebaut.</p>
     <ul><li>Aus dem Prüfbuch: Kundenübersicht mit Quartalsfarben, alle Anlagentypen (BMA, EMA, RWA, SAA/ELA, Feststellanlage, Sicherheitsbeleuchtung), Prüfpunktkataloge mit „gilt für Wartung/Inspektion“, Inbetriebnahme, Ab- und Anmeldung der ÜE, Netzteilrechnung, Offline-Betrieb mit Server, Dokumentablage.</li>
     <li>Aus dem Service Assistant: Melder-Matrix, Steuermatrix, Mithören der Schnittstelle, Import von Melderlisten und Ereignisspeichern (Esser, Hekatron, Hertek, Notifier), Ereignisabgleich, Einsätze mit Unterschrift, Montageplanung, Unterweisung, Aufträge mit Positionen und Verlauf, Kalender mit eigenen Terminen, Listen und Auswertungen, Statistik, Steuergruppen mit Einheiten, Geräteverwaltung mit Fernlöschung.</li>
     <li>Neu in 1.4 (aus dem Service Assistant v87–v89): Protokolle nachträglich bearbeiten (Revisionen R01, R02 …), Einsatzart Abnahme, interne Aufträge und Folgeschritte im selben Auftrag, EP-Positionen, Reiter der Auftragsseite, Pläne als PDF,
-    Mail-Versand mit Versandnachweis, Codes live scannen, Datenumfang je Gerät, Tätigkeiten je Hersteller und Fabrikat, Android-App und Geräte-Dienst.</li></ul>
+    Mail-Versand mit Versandnachweis, Codes live scannen, Datenumfang je Gerät, Tätigkeiten je Hersteller und Fabrikat, Android-App.</li>
+    <li>Neu in 1.5: Geräte koppeln mit Einmal-Code des Administrators (wie im Service Assistant), Bindung des Geräts an ein Konto, die App mit eigener Datenbank – vollständig ohne Verbindung nutzbar, Abgleich von selbst –, lokale Datenbank bereinigen.</li></ul>
     <p class="mut">${esc(F.KAT.stand)}</p>`;
 }

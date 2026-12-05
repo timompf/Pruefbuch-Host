@@ -263,3 +263,22 @@ Nicht übernommen: siehe „LIES MICH.txt“, Abschnitt Grenzen.
                                 Akku-/Meldertausch, Prüfmarken aus dem Prüfbuch, EMA, Gerät leeren
 Nicht geprüft: echte Zentralen und Herstellerdateien, echte Prüfbuch-Sicherungen, Windows-Server und Autostart,
 https im Firmennetz, iPhone/Android.
+
+
+VERSION 1.5.0 – KOPPLUNG, GERÄTE OHNE VERBINDUNG (05.12.2026)
+--------------------------------------------------------------
+Geprüft mit zwei laufenden Programmen (Server und Gerät, wie in der App gestartet):
+  tests/kopplung_test.py        89 Prüfungen: Einmal-Code (nur Administrator, einmal gültig, falscher Code gebremst), Koppeln per QR-Inhalt,
+                                Bindung an ein Konto, Geräte-Kennwort nur für den Abgleich, Passwort ändern über den Server, Abgleich in beide
+                                Richtungen ohne Scheinkonflikte, Dateien (neu, Angaben, Löschen), Server aus → anmelden, Prüfung anlegen,
+                                abschließen, Revision R02 → Server an → alles nachgetragen wie am Gerät, Kennung nachladen, Umfang, Bereinigen
+                                (auch verweigert ohne Verbindung), Offline-Frist, Sperren, Umbinden, Fernlöschung, Gerät leeren, eigenständig
+                                einrichten und später koppeln, Mail-Einstellungen ohne Passwort
+  tests/browser_kopplung.py     33 Prüfungen in der Oberfläche: Koppelseite, Code und QR beim Administrator, Anmelden am Gerät, Daten da,
+                                Server aus → Oberfläche lädt, Änderung vorgemerkt → Server an → nachgetragen, Bereinigen mit Nachfrage,
+                                Umfang, gekoppelte Geräte beim Administrator, Leeren, 390 px
+  android/ci/smoke.py           Start wie in der App: Oberfläche, eigene Datenbank, Koppel-Schnittstelle
+Unverändert bestanden: tests/server_test.py (110), tests/server_test_v14.py (69), Fachlogik (26), Kundenliste (49), Leser (20), die acht
+bisherigen Browserabläufe. ESLint ohne Fehler.
+Nicht geprüft: die App auf einem echten Android-Gerät (Start des Servicebuchs in der App, Kamera, lange Offline-Zeiten, Abgleich über
+Mobilfunk/VPN), https mit eigenem Zertifikat zwischen Gerät und Server, sehr große Bestände (Dauer des ersten Abgleichs).

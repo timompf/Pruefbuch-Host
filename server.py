@@ -36,7 +36,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from logging.handlers import RotatingFileHandler
 from urllib.parse import parse_qs, quote, unquote, urlparse
 
-VERSION = "1.4.0"
+VERSION = "1.5.0"
 BASIS = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(BASIS, "lib"))
 
@@ -76,6 +76,8 @@ TYPEN_WEB = {".html": "text/html; charset=utf-8", ".js": "text/javascript; chars
              ".wasm": "application/wasm", ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document", ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}
 INLINE = {"pdf": "application/pdf", "jpg": "image/jpeg", "jpeg": "image/jpeg", "png": "image/png", "gif": "image/gif",
           "webp": "image/webp", "txt": "text/plain; charset=utf-8", "csv": "text/plain; charset=utf-8"}
+
+import kopplung as K      # noqa: E402  Kopplung von Geräten (Einmal-Code, Gerätebindung, Abgleich Gerät ↔ Server)
 
 cfg = {}
 log = logging.getLogger("servicebuch")
@@ -144,6 +146,7 @@ def db_start():
         os.makedirs(os.path.join(pfad(cfg["daten"]), u), exist_ok=True)
     d = db()
     d.executescript(SCHEMA)
+    d.executescript(K.SCHEMA)
     if not d.execute("SELECT v FROM meta WHERE k='seq'").fetchone():
         d.execute("INSERT INTO meta VALUES('seq','0')")
         d.execute("INSERT INTO meta VALUES('kennung',?)", (secrets.token_hex(8),))
@@ -556,6 +559,8 @@ def zusammenfuehren(d, wer, aend, ich):
         anlage = dd.get("anlage") if art != "anlage" else rid
         d.execute("INSERT INTO daten(id,art,d,v,fv,weg,anlage,von,zeit) VALUES(?,?,?,?,?,?,?,?,?)",
                   (rid, art, json.dumps(dd, ensure_ascii=False), seq, json.dumps(fv), 1 if weg else 0, anlage, wer, jetzt()))
+    if cfg.get("geraet"):
+        K.merken(d, aend)          # gekoppeltes Gerät: dieselbe Änderung später dem Server vorlegen
     return {"id": rid, "v": seq, "d": dd, "weg": weg, "konflikt": konflikt}
 
 
@@ -566,6 +571,9 @@ class Fehler(Exception):
 
 
 # ---------------------------------------------------------------- Sicherung und Aufräumen
+K.S, K.Fehler = sys.modules[__name__], Fehler
+
+
 def sicherung_machen():
     with sicherung_sperre:
         ziel_dir = os.path.join(pfad(cfg["daten"]), "sicherung")
@@ -673,7 +681,7 @@ def hintergrund():
             log.exception("Fehler im Postausgang")
         try:
             heute = datetime.date.today().isoformat()
-            if datetime.datetime.now().strftime("%H:%M") >= cfg["sicherung_uhrzeit"] and zuletzt != heute:
+            if datetime.datetime.now().strftime("%H:%M") >= cfg["sicherung_uhrzeit"] and zuletzt != heute and not cfg.get("geraet"):
                 zuletzt = heute
                 sicherung_machen()
                 papierkorb_leeren()
@@ -739,6 +747,10 @@ class Handler(BaseHTTPRequestHandler):
     # --- Anmeldung
     def ich(self, pflicht=True):
         t = self.headers.get("Authorization", "")
+        if t.startswith("Geraet ") and not cfg.get("geraet"):
+            return K.geraet_ich(db(), t[7:].strip())      # gekoppeltes Gerät: gilt wie das gebundene Konto, aber nur für den Abgleich (siehe api)
+        if t.startswith("Bearer ") and pflicht and cfg.get("geraet") and K.frist_abgelaufen():
+            raise Fehler(401, "Die Offline-Frist ist abgelaufen: Seit dem letzten Kontakt mit dem Server ist zu viel Zeit vergangen. Bitte mit Verbindung zum Server neu anmelden.", {"frist": True})
         if t.startswith("Bearer "):
             h = hashlib.sha256(t[7:].strip().encode()).hexdigest()
             d = db()
@@ -779,10 +791,14 @@ class Handler(BaseHTTPRequestHandler):
         u = urlparse(self.path)
         p, q = unquote(u.path), parse_qs(u.query)
         try:
+            if cfg.get("geraet") and (self.headers.get("Host") or "").split(":")[0] not in ("127.0.0.1", "localhost", "[::1]"):
+                raise Fehler(403, "Dieses Servicebuch ist nur auf dem Gerät selbst erreichbar.")      # schützt vor Aufrufen fremder Webseiten über einen Namen
             if p.startswith("/api/"):
                 self.api(m, p[5:].strip("/"), q)
+            elif p.startswith("/geraet/") and cfg.get("geraet"):
+                K.geraet_offen(self, m, p[8:].strip("/"))   # Status und Koppeln – nur auf dem Gerät selbst erreichbar (127.0.0.1)
             elif m == "GET" and p == "/geraet/status":
-                self.antwort(200, {"geraet": False})      # die Oberfläche fragt, ob sie über den Geräte-Dienst (geraet.py, Android-App) läuft
+                self.antwort(200, {"geraet": False})      # die Oberfläche fragt, ob sie auf einem gekoppelten Gerät läuft (geraet.py, Android-App)
             elif m == "GET":
                 self.statisch(p)
             else:
@@ -829,7 +845,13 @@ class Handler(BaseHTTPRequestHandler):
         a = teile[0]
         if a == "status" and m == "GET":
             n = db().execute("SELECT COUNT(*) FROM benutzer").fetchone()[0]
-            return self.antwort(200, {"app": "BMA Servicebuch", "version": VERSION, "eingerichtet": n > 0, "kennung": meta("kennung"), "registrierung": bool(vorgaben_server(db()).get("registrierung"))})
+            return self.antwort(200, {"app": "BMA Servicebuch", "version": VERSION, "eingerichtet": n > 0, "kennung": meta("kennung"),
+                                      "registrierung": bool(vorgaben_server(db()).get("registrierung")) and not cfg.get("geraet"), "geraet": bool(cfg.get("geraet"))})
+        ger = bool(cfg.get("geraet"))
+        if ger and (a in ("hub", "kopplung", "registrieren") or (a == "einrichten" and K.gekoppelt())):
+            raise Fehler(409, "Das geht nur am Server, nicht auf einem gekoppelten Gerät.")
+        if a == "hub" and teile[1:] == ["koppeln"] and m == "POST":
+            return K.host_koppeln(self)
         if a == "registrieren" and m == "POST":
             return self.registrieren()
         if a == "einrichten" and m == "POST":
@@ -837,13 +859,26 @@ class Handler(BaseHTTPRequestHandler):
         if a == "anmelden" and m == "POST":
             return self.anmelden()
         ich = self.ich()
+        if ich.get("hub"):         # Anfrage eines gekoppelten Geräts: nur Abgleich, Dateien, Kennungssuche und die Geräte-Schnittstellen
+            if a == "hub":
+                return K.host_hub(self, m, teile[1:], q, ich)
+            if a not in ("sync", "dateien", "qr", "daten"):
+                raise Fehler(403, "Für gekoppelte Geräte nicht vorgesehen.")
+        elif a == "hub":
+            raise Fehler(403, "Nur für gekoppelte Geräte.")
+        if a == "kopplung":
+            return K.host_kopplung(self, m, teile[1:], q, ich)
+        if a == "geraet" and ger:
+            return K.geraet_api(self, m, teile[1:], q, ich)
+        if ger and K.gekoppelt() and ((a == "benutzer" and m != "GET") or a == "import"):
+            raise Fehler(409, "Benutzer, Rollen und Übernahmen aus anderen Programmen führt der Server. Bitte dort ändern – dieses Gerät übernimmt es beim nächsten Abgleich.")
         if a == "abmelden" and m == "POST":
             db().execute("DELETE FROM sitzungen WHERE h=?", (ich["h"],))
             return self.antwort(200, {"ok": True})
         if a == "ich" and m == "GET":
             import pdfwandler
             return self.antwort(200, {"benutzer": benutzer_info(ich), "offline_tage": int(cfg.get("offline_tage", 14) or 0), "taetigkeiten": TAETIGKEITEN,
-                                      "server": {"pdf": bool(pdfwandler.verfuegbar()), "pdf_klein": bool(pdfwandler.gs_pfad()), "rev_gruende": REV_GRUENDE}})
+                                      "server": {"pdf": bool(pdfwandler.verfuegbar()), "pdf_klein": bool(pdfwandler.gs_pfad()), "rev_gruende": REV_GRUENDE, "geraet": ger}})
         if a == "passwort" and m == "POST":
             return self.passwort(ich)
         if ich["wechseln"]:
@@ -952,6 +987,18 @@ class Handler(BaseHTTPRequestHandler):
             if bis > time.time():
                 raise Fehler(429, "Zu viele Fehlversuche. Bitte in einer Minute erneut versuchen.")
         d = db()
+        if cfg.get("geraet") and K.gekoppelt():
+            if K.frist_abgelaufen() or not d.execute("SELECT 1 FROM benutzer WHERE login=? AND hash IS NOT NULL", (login,)).fetchone():
+                try:
+                    K.stamm_holen(timeout=8)      # Frist abgelaufen oder Konto (noch) ohne Prüfwert: frischen Stand vom Server holen, wenn er erreichbar ist
+                except (K.Netz, K.HostFehler):
+                    pass
+            if K.frist_abgelaufen():
+                raise Fehler(403, "Die Offline-Frist ist abgelaufen: Seit dem letzten Kontakt mit dem Server ist zu viel Zeit vergangen. Anmelden geht erst wieder mit Verbindung zum Server (WLAN bzw. VPN).")
+            g = d.execute("SELECT id,name FROM benutzer WHERE id=?", (K.m_hol("hub_gebunden"),)).fetchone()
+            r = d.execute("SELECT id FROM benutzer WHERE login=?", (login,)).fetchone()
+            if r and g and r["id"] != g["id"]:
+                raise Fehler(403, "Dieses Gerät ist an das Konto von %s gebunden. Ein anderes Konto ordnet der Administrator am Server zu (Einstellungen › Benutzer › Gekoppelte Geräte)." % g["name"])
         r = d.execute("SELECT * FROM benutzer WHERE login=?", (login,)).fetchone()
         if r and not r["aktiv"] and r["antrag"] and pw_pruefen(r, pw):
             raise Fehler(403, "Deine Registrierung ist noch nicht freigegeben. Ein Administrator muss sie bestätigen.")
@@ -964,6 +1011,8 @@ class Handler(BaseHTTPRequestHandler):
         with versuche_sperre:
             versuche.pop(key, None)
         verlauf(r["name"], "Anmeldung", str(x.get("geraet", ""))[:80])
+        if cfg.get("geraet") and K.gekoppelt():
+            K.anstossen()
         return self.antwort(200, self.sitzung(d, r["id"], str(x.get("geraet", ""))))
 
     def passwort(self, ich):
@@ -977,6 +1026,16 @@ class Handler(BaseHTTPRequestHandler):
             raise Fehler(400, "Das neue Passwort braucht mindestens 8 Zeichen und muss sich vom bisherigen unterscheiden.")
         if neu.strip().lower() == (r["login"] or "").lower():
             raise Fehler(400, "Das Passwort darf nicht dem Anmeldenamen entsprechen.")
+        if cfg.get("geraet") and K.gekoppelt():      # der Server führt die Konten: dort ändern, dann hier übernehmen
+            try:
+                hs = K.anfrage("POST", "/api/hub/passwort", {"alt": alt, "neu": neu}, timeout=15)
+            except K.Netz:
+                raise Fehler(503, "Das Passwort lässt sich nur mit Verbindung zum Server ändern.")
+            except K.HostFehler as e:
+                raise Fehler(400 if e.code < 500 else 502, e.text)
+            d.execute("UPDATE benutzer SET salz=?, hash=?, wechseln=0, geaendert=? WHERE id=?", (hs["salz"], hs["hash"], jetzt(), ich["id"]))
+            d.execute("DELETE FROM sitzungen WHERE benutzer=?", (ich["id"],))
+            return self.antwort(200, self.sitzung(d, ich["id"], str(x.get("geraet", ""))))
         pw_setzen(d, ich["id"], neu, False)
         verlauf(ich["name"], "Passwort geändert")
         return self.antwort(200, self.sitzung(d, ich["id"], str(x.get("geraet", ""))))
@@ -999,6 +1058,8 @@ class Handler(BaseHTTPRequestHandler):
         geraet = {"umfang": "zugewiesen", "plus": plus} if (q.get("umfang") or [""])[0] == "zugewiesen" else None
         V = sicht(d, ich, geraet)
         sig = "alle" if V is None else hashlib.sha1(",".join(sorted(V)).encode()).hexdigest()[:16]
+        if cfg.get("geraet"):
+            sig += ":" + meta("hub_runde", "0")      # nach dem Bereinigen bzw. geändertem Umfang lädt die Oberfläche neu und entfernt, was fehlt
         if V is not None:
             ob, ku = sicht_filter(d, V)
         gezaehlt, zuletzt_v = 0, seit
@@ -1229,6 +1290,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.antwort(200, dict({"id": nid}, **plan))
         if not ID_OK.match(fid or "-"):
             raise Fehler(400, "Ungültige Kennung.")
+        if m in ("PUT", "DELETE"):
+            K.zustand["dateien"] = True          # am Gerät: Angaben bzw. Löschung beim nächsten Abgleich an den Server geben
         r = d.execute("SELECT * FROM dateien WHERE id=?", (fid,)).fetchone()
         if not r or (V is not None and r["anlage"] not in allgemein and r["anlage"] not in V):
             raise Fehler(404, "Datei nicht gefunden.")
@@ -1236,8 +1299,8 @@ class Handler(BaseHTTPRequestHandler):
             self.darf(ich, 3)
         if m == "GET":
             p = datei_pfad(fid)
-            if not os.path.exists(p):
-                raise Fehler(404, "Die Datei fehlt auf dem Server.")
+            if not os.path.exists(p) and not (cfg.get("geraet") and K.datei_nachladen(fid)):
+                raise Fehler(404, "Die Datei liegt noch nicht auf diesem Gerät und der Server ist nicht erreichbar." if cfg.get("geraet") else "Die Datei fehlt auf dem Server.")
             with open(p, "rb") as f:
                 inhalt = f.read()
             typ = INLINE.get(r["endung"], "application/octet-stream")
@@ -1273,7 +1336,11 @@ class Handler(BaseHTTPRequestHandler):
         for r in d.execute("SELECT id,d FROM daten WHERE art='anlage' AND weg=0"):
             if _json(r["d"], {}).get("qr") == m.group(0) and (V is None or r["id"] in V):
                 return self.antwort(200, {"anlage": r["id"]})
-        raise Fehler(404, "Zu dieser Kennung gibt es keine Anlage (unbekannt oder für dich nicht freigegeben).")
+        if cfg.get("geraet") and not ich.get("hub"):
+            aid = K.qr_nachladen(m.group(0))      # liegt nicht auf dem Gerät: beim Server nachfragen und die Anlage holen
+            if aid:
+                return self.antwort(200, {"anlage": aid, "nachgeladen": True})
+        raise Fehler(404, "Zu dieser Kennung gibt es keine Anlage (unbekannt oder für dich nicht freigegeben)." + (" Ohne Verbindung zum Server findet das Gerät nur Anlagen, die es schon geladen hat." if cfg.get("geraet") and not K.zustand["netz"] else ""))
 
     def zugang(self, ich):
         """Adressen dieses Servers für den Zugangs-QR-Code (Einstellungen › Benutzer): neue Geräte scannen ihn statt die Adresse zu tippen."""
@@ -1330,6 +1397,8 @@ class Handler(BaseHTTPRequestHandler):
             if x.get("passwort_loeschen"):
                 pw = ""
             d.execute("INSERT INTO kontomail(benutzer,d,pw) VALUES(?,?,?) ON CONFLICT(benutzer) DO UPDATE SET d=excluded.d, pw=excluded.pw", (ich["id"], json.dumps(c, ensure_ascii=False), pw))
+            if cfg.get("geraet"):
+                K.m_setz("hub_mail_lokal", "1")
             return self.antwort(200, {"ok": True})
         if a == "versand" and m == "GET":
             anlage = (q.get("anlage") or [""])[0]
@@ -1689,16 +1758,39 @@ def admin_cli():
         print("Administrator %s angelegt." % login)
 
 
-def main():
+def vorbereiten(c):
+    """Einstellungen übernehmen, Datenbank und Protokolldatei öffnen (Server und Gerät)."""
     global cfg
-    cfg = einstellungen_laden()
+    cfg = c
     import pdfwandler
     pdfwandler.EIGEN.update(browser=str(cfg.get("pdf_browser") or ""), gs=str(cfg.get("ghostscript") or ""))
     db_start()
-    hd = RotatingFileHandler(os.path.join(pfad(cfg["daten"]), "server.log"), maxBytes=2_000_000, backupCount=3, encoding="utf-8")
-    hd.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
-    log.addHandler(hd)
-    log.setLevel(logging.INFO)
+    if not log.handlers:
+        hd = RotatingFileHandler(os.path.join(pfad(cfg["daten"]), "server.log"), maxBytes=2_000_000, backupCount=3, encoding="utf-8")
+        hd.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
+        log.addHandler(hd)
+        log.setLevel(logging.INFO)
+    if cfg.get("geraet"):
+        K.cfg_anwenden()
+
+
+def geraet_start(daten, web, port, app=False, takt=10):
+    """Vollständiges Servicebuch auf dem Gerät starten (Android-App, geraet.py): eigene Datenbank, nur über 127.0.0.1 erreichbar, gleicht mit dem
+    gekoppelten Server ab. Liefert (Server-Objekt, Port)."""
+    c = dict(STANDARD)
+    c.update(adresse="127.0.0.1", port=int(port), daten=os.path.abspath(daten), web=os.path.abspath(web), geraet=True, app=bool(app), hub_takt=takt)
+    vorbereiten(c)
+    srv = Server(("127.0.0.1", int(port)), Handler)
+    cfg["port"] = srv.server_address[1]
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    threading.Thread(target=hintergrund, daemon=True).start()
+    threading.Thread(target=K.schleife, daemon=True).start()
+    log.info("Start %s als Gerät auf Port %s", VERSION, cfg["port"])
+    return srv, cfg["port"]
+
+
+def main():
+    vorbereiten(einstellungen_laden())
     if "--entschluesseln" in sys.argv:   # verschlüsselte Sicherung lesbar machen: python server.py --entschluesseln datei.db.enc
         import getpass
         import sa_import as SA

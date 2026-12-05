@@ -71,17 +71,19 @@ function sperreStarten() {
 }
 
 // ---------------------------------------------------------------- Anmeldung
-async function anmeldung(meldung = '') {
+async function anmeldung(meldung = '', ohneServer = false) {
   try { const h = sessionStorage.getItem('servicebuch-hinweis'); if (h) { meldung = meldung || h; sessionStorage.removeItem('servicebuch-hinweis'); } } catch (e) { }
   let status = null;
-  const g = await SP.geraetStatus();            // Android-App oder geraet.py: die Oberfläche läuft auf dem Gerät, der Server ist eingetragen
-  if (g && !g.server) return serverVerbinden(g, meldung);
+  const g = await SP.geraetStatus();            // Android-App oder geraet.py: das Servicebuch läuft vollständig auf diesem Gerät und ist mit dem Server gekoppelt
+  if (g && !g.eingerichtet && (S.kennung || S.token)) await SP.lokalVerwerfen();      // Gerät wurde geleert (auch aus der Ferne): alte Kopie der Oberfläche verwerfen
+  if (g && !g.eingerichtet && !ohneServer) return koppelSeite(g, meldung);
   try { const r = await fetch('/api/status', { cache: 'no-store' }); if (r.ok) status = await r.json(); } catch (e) { }
   document.body.className = 'anmeldeseite';
   if (status && !status.eingerichtet) {
-    document.body.innerHTML = `<main class="anmelden"><h1>BMA Servicebuch</h1><p>Erster Start: Lege den ersten Administrator an. Weitere Personen legt der Administrator danach unter Einstellungen › Benutzer an.</p>
+    document.body.innerHTML = `<main class="anmelden"><h1>BMA Servicebuch</h1><p>${g ? 'Dieses Gerät ohne Server verwenden: Lege ein Konto für dieses Gerät an. Alle Daten bleiben dann nur hier. Später lässt es sich mit einem Server koppeln – der vorhandene Bestand geht dabei an den Server, die Konten kommen von dort.' : 'Erster Start: Lege den ersten Administrator an. Weitere Personen legt der Administrator danach unter Einstellungen › Benutzer an.'}</p>
       <form id="einr">${felder([['name', 'Vollständiger Name', 'text', { pflicht: true }], ['login', 'Anmeldename', 'text', { pflicht: true }], ['passwort', 'Passwort (mindestens 8 Zeichen)', 'text', { pflicht: true }], ['geraet', 'Name dieses Geräts', 'text', { std: geraetName() }]])}
-      <p class="fehler"></p><button class="b primaer">Einrichten</button></form></main>`;
+      <p class="fehler"></p><div class="knopfreihe">${g ? '<button type="button" class="b" id="einr-zur">Zurück zum Koppeln</button>' : ''}<button class="b primaer">Einrichten</button></div></form></main>`;
+    $('#einr-zur')?.addEventListener('click', () => anmeldung());
     $('#f-passwort').type = 'password';
     $('#einr').addEventListener('submit', async e => {
       e.preventDefault(); const x = lesen(e.target), f = $('.fehler');
@@ -93,9 +95,10 @@ async function anmeldung(meldung = '') {
   document.body.innerHTML = `<main class="anmelden"><h1>BMA Servicebuch</h1>${meldung ? `<p class="hinweis">${esc(meldung)}</p>` : ''}
     <form id="anm">${felder([['login', 'Anmeldename', 'text', { pflicht: true }], ['passwort', 'Passwort', 'text', { pflicht: true }]])}
     <p class="fehler" aria-live="polite"></p><button class="b primaer">Anmelden</button></form>
-    <p class="mut klein">${status ? 'Server erreichbar.' : 'Keine Verbindung zum Server – Anmeldung ist nur möglich, wenn sich dieser Benutzer auf diesem Gerät schon einmal mit Verbindung angemeldet hat.'}</p>
+    <p class="mut klein">${g ? (g.frist ? 'Die Offline-Frist ist abgelaufen: Anmelden geht erst wieder mit Verbindung zum Server (WLAN bzw. VPN).' : 'Anmelden und Arbeiten gehen auch ohne Verbindung zum Server.') : status ? 'Server erreichbar.' : 'Keine Verbindung zum Server – Anmeldung ist nur möglich, wenn sich dieser Benutzer auf diesem Gerät schon einmal mit Verbindung angemeldet hat.'}</p>
     ${status?.registrierung ? '<p><button type="button" class="b" data-a="registrieren">Noch kein Zugang? Registrieren</button></p>' : ''}
-    ${g ? `<p class="mut klein" id="geraetserver">Server: ${esc(g.server)} <button type="button" class="b mini" data-a="serverAendern">Ändern</button></p>` : ''}</main>`;
+    ${g ? `<p class="mut klein" id="geraetserver">${g.gekoppelt ? `Dieses Gerät ist an das Konto von <b>${esc(g.gebunden || '?')}</b> gebunden und mit ${esc(g.server)} gekoppelt${g.zuletzt ? ` (letzter Abgleich ${esc(de(g.zuletzt))})` : ''}.${g.fehler ? ` <span class="fehler">${esc(g.fehler)}</span>` : ''}` : 'Dieses Gerät arbeitet ohne Server.'} <button type="button" class="b mini" data-a="geraetKoppeln">${g.gekoppelt ? 'Neu koppeln' : 'Mit Server koppeln'}</button></p>` : ''}</main>`;
+  if (g?.login && !$('#f-login').value) $('#f-login').value = g.login;
   $('#f-passwort').type = 'password'; $('#f-passwort').autocomplete = 'current-password'; $('#f-login').autocomplete = 'username';
   $('#f-login').focus();
   $('#anm').addEventListener('submit', async e => {
@@ -116,38 +119,41 @@ async function anmeldung(meldung = '') {
     } catch (err) { f.textContent = err.message; }
   });
 }
-/** Geräte-Dienst (Android-App, geraet.py): Adresse des Servers eintragen oder als QR-Code scannen (Einstellungen › Benutzer › „Zugangs-QR“) */
-async function serverVerbinden(g, meldung = '') {
+/** Gerät (Android-App, geraet.py) mit dem Server koppeln: Kopplungs-QR des Administrators scannen oder Adresse und Einmal-Code eintippen.
+ *  Der Code gilt einmal und 15 Minuten; das Gerät ist danach an das Konto gebunden, für das der Administrator ihn erzeugt hat. */
+async function koppelSeite(g, meldung = '', zurueck = false) {
   document.body.className = 'anmeldeseite';
-  document.body.innerHTML = `<main class="anmelden"><h1>BMA Servicebuch</h1>${meldung ? `<p class="hinweis">${esc(meldung)}</p>` : ''}<p>Mit welchem Server soll dieses Gerät arbeiten? Die Adresse nennt dir dein Administrator –
-    oder du scannst den <b>Zugangs-QR</b>, den er unter Einstellungen › Benutzer anzeigt.</p>
-    <form id="srv">${felder([['url', 'Adresse des Servers', 'text', { pflicht: true, platz: 'z. B. http://servicebuch:8080', std: g.server || '' }]])}
-    <p class="fehler" aria-live="polite"></p><div class="knopfreihe"><button type="button" class="b" id="srv-qr">Server-QR scannen</button><button class="b primaer">Verbinden</button></div></form>
-    <p class="mut klein">Die Verbindung braucht das Firmennetz (WLAN) oder das VPN. Kundendaten liegen danach auch auf diesem Gerät, damit ohne Verbindung weitergearbeitet werden kann.</p>
-    ${g.server ? '<p><button type="button" class="b" id="srv-zur">Abbrechen</button></p>' : ''}</main>`;
-  const f = $('.fehler'), verbinden = async (daten) => {
-    f.textContent = 'Verbinde …';
+  document.body.innerHTML = `<main class="anmelden"><h1>BMA Servicebuch</h1>${meldung ? `<p class="hinweis">${esc(meldung)}</p>` : ''}<p><b>Gerät mit dem Server koppeln.</b> Dein Administrator erzeugt dafür am Server unter
+    Einstellungen › Benutzer › „Gerät koppeln“ einen Code für dein Konto. Scanne den angezeigten QR-Code – oder tippe Adresse und Code ein.</p>
+    <form id="kop">${felder([['url', 'Adresse des Servers', 'text', { pflicht: true, platz: 'z. B. http://servicebuch:8080', std: g.server || '' }], ['code', 'Kopplungscode (8 Zeichen)', 'text', { pflicht: true, platz: 'ABCD-2345' }], ['name', 'Name dieses Geräts', 'text', { std: geraetName() }]])}
+    <p class="fehler" aria-live="polite"></p><div class="knopfreihe"><button type="button" class="b" id="kop-qr">Kopplungs-QR scannen</button><button class="b primaer">Koppeln</button></div></form>
+    <p class="mut klein">Zum Koppeln braucht das Gerät das Firmennetz (WLAN) oder das VPN. Danach liegen Konto, Kundendaten und Dokumente auch auf diesem Gerät: Es lässt sich ohne Verbindung in vollem Umfang nutzen und gleicht von selbst ab, sobald der Server erreichbar ist.</p>
+    <p>${zurueck ? '<button type="button" class="b" id="kop-zur">Abbrechen</button> ' : ''}${g.eingerichtet ? '' : '<button type="button" class="b" id="kop-ohne">Ohne Server verwenden</button>'}</p></main>`;
+  $('#f-code').autocapitalize = 'characters'; $('#f-code').autocomplete = 'off';
+  const f = $('.fehler'), koppeln = async (daten) => {
+    f.textContent = 'Kopple …';
     try {
-      const x = await SP.geraetServer(daten);
-      if (x.gewechselt) toast('Anderer Server: Die Daten des bisherigen Servers werden bei der Anmeldung von diesem Gerät entfernt.');
-      anmeldung(x.eingerichtet ? '' : 'Verbunden. Dieser Server ist noch nicht eingerichtet.');
+      const x = await SP.geraetKoppeln({ name: $('#f-name').value, ...daten });
+      await SP.lokalVerwerfen();
+      anmeldung(`Gekoppelt. Dieses Gerät gehört jetzt zum Konto von ${x.benutzer.name} – bitte mit dessen Passwort anmelden. Die Daten werden im Hintergrund geladen.`);
     } catch (e) {
       if (e.extra?.zertifikat && e.extra.fingerabdruck) {
         const fp = e.extra.fingerabdruck.replace(/(..)(?=.)/g, '$1:').toUpperCase();
         f.textContent = '';
-        if (await frage('Zertifikat des Servers', `${e.message} Fingerabdruck (SHA-256): ${fp}. Diesem Server dauerhaft vertrauen?`, 'Vertrauen')) return verbinden({ ...daten, vertrauen: true, fingerabdruck: e.extra.fingerabdruck });
+        if (await frage('Zertifikat des Servers', `${e.message} Fingerabdruck (SHA-256): ${fp}. Diesem Server dauerhaft vertrauen?`, 'Vertrauen')) return koppeln({ ...daten, vertrauen: true, fingerabdruck: e.extra.fingerabdruck });
       } else f.textContent = e.message;
     }
   };
-  $('#srv').addEventListener('submit', e => { e.preventDefault(); verbinden({ url: $('#f-url').value }); });
-  $('#srv-zur')?.addEventListener('click', () => anmeldung());
-  $('#srv-qr').addEventListener('click', async () => {
+  $('#kop').addEventListener('submit', e => { e.preventDefault(); try { pflicht(e.target); koppeln({ adresse: $('#f-url').value, code: $('#f-code').value }); } catch (err) { f.textContent = err.message; } });
+  $('#kop-zur')?.addEventListener('click', () => anmeldung());
+  $('#kop-ohne')?.addEventListener('click', () => anmeldung('', true));
+  $('#kop-qr').addEventListener('click', async () => {
     const { codeScan } = await import('./scan.js');
-    const u = await codeScan({ titel: 'Server-QR scannen', hinweis: 'Den Zugangs-QR des Administrators in das Bild halten (Einstellungen › Benutzer › „Zugangs-QR für neue Geräte“).', pruef: t => /^https?:\/\/[^\s/#]+/i.test(t.trim()) ? t.trim().match(/^https?:\/\/[^\s/#]+/i)[0] : null, hand: { name: 'Adresse des Servers', platz: 'http://servicebuch:8080' } });
-    if (u) { $('#f-url').value = u; verbinden({ url: u }); }
+    const u = await codeScan({ titel: 'Kopplungs-QR scannen', hinweis: 'Den QR-Code in das Bild halten, den der Administrator unter Einstellungen › Benutzer › „Gerät koppeln“ anzeigt.', pruef: t => /^https?:\/\/[^\s#]+#k=[A-Za-z0-9-]{8,9}$/.test(t.trim()) ? t.trim() : null });
+    if (u) { $('#f-url').value = u.replace(/\/?#k=.*$/, ''); $('#f-code').value = u.replace(/^.*#k=/, ''); koppeln({ qr: u }); }
   });
 }
-A.serverAendern = async () => { const g = await SP.geraetStatus(); if (g) serverVerbinden(g); };
+A.geraetKoppeln = async () => { const g = await SP.geraetStatus(); if (g) koppelSeite(g, '', true); };
 function geraetName() { const u = navigator.userAgent; return (/(iPhone|iPad|Android|Windows|Macintosh|Linux)/.exec(u) || ['Gerät'])[0] + ' · ' + (/(Edg|Chrome|Firefox|Safari)\//.exec(u) || ['Browser', 'Browser'])[1]; }
 async function passwortPflicht() {
   document.body.className = 'anmeldeseite';

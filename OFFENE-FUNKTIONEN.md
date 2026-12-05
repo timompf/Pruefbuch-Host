@@ -1,4 +1,4 @@
-# BMA Servicebuch 1.4.0 – offene Funktionen (Stand 05.12.2026)
+# BMA Servicebuch 1.5.0 – offene Funktionen (Stand 05.12.2026)
 
 Grundlage: Vergleich des Servicebuchs 1.3.1 mit dem Service Assistant v89 und der Nachbau-Anleitung „seit v86“ (v87, v88, v89, Abschlussdurchsicht, „Noch nicht gebaut“).
 
@@ -9,6 +9,14 @@ Grundlage: Vergleich des Servicebuchs 1.3.1 mit dem Service Assistant v89 und de
 Aufwand: klein = bis etwa ein halber Tag, mittel = ein bis zwei Tage, groß = mehrere Tage (jeweils Bau und Test in einer Sitzung wie dieser).
 
 ---
+
+## Neu in 1.5.0
+
+- **Kopplung wie im Service Assistant:** Einmal-Code vom Administrator (QR = Adresse + Code), Gerät an ein Konto gebunden (vom Administrator änderbar), Sperren, Fernlöschung, Kopplung aufheben.
+- **App vollständig ohne Verbindung nutzbar:** Das ganze Servicebuch läuft auf dem Gerät (eigene Datenbank, Dateien, Anmeldung, Postausgang); Abgleich mit dem Server von selbst.
+- **Lokale Datenbank bereinigen** mit Nachfrage, was danach geladen wird (alles / nur eigene Anlagen / vorerst nichts).
+- **„Einweisung“ → „Unterweisung“** auch in Katalogen und Wiki.
+- **Nicht umgesetzt:** Verschlüsselung der Daten am Server – siehe D8 (Entscheidung nötig).
 
 ## Was in 1.4.0 umgesetzt ist (zur Einordnung)
 
@@ -119,18 +127,16 @@ Aufwand: klein = bis etwa ein halber Tag, mittel = ein bis zwei Tage, groß = me
 - **Stand:** Steuergruppen haben das Feld „Art“ (entspricht dem Steuerungstyp) und Einheiten mit Ergebnis je Einheit; bedient wird über Auswahlfelder, nicht über anklickbare Felder.
 - **Aufwand:** mittel.
 
-### B7. Geräte einem Benutzer von Hand zuordnen (89.2) – nicht nötig
-- **Warum:** Im Servicebuch meldet sich jedes Gerät mit einem Konto an und gehört damit zu diesem Konto. Eine Zuordnung von Hand hätte nichts zuzuordnen.
+### B7. Geräte einem Benutzer von Hand zuordnen (89.2) – umgesetzt in 1.5
+- Gekoppelte Geräte sind an ein Konto gebunden; der Administrator ändert die Zuordnung unter Einstellungen › Benutzer › Gekoppelte Geräte.
 
-### B8. „Einweisung“ in den Katalogen der Inbetriebnahme – Entscheidung nötig
-- **Stand:** Die Inbetriebnahme-Kataloge stammen aus dem Prüfbuch und nennen z. B. „Einweisung durch …“ und „Einweisungsprotokoll“. Sie sind Fachinhalt des Prüfbuchs und wurden nicht umbenannt.
-- **Aufwand:** klein (Texte in `web/katalog.json`), wenn gewünscht.
+### B8. „Einweisung“ in den Katalogen der Inbetriebnahme – umgesetzt in 1.5
+- „Einweisung durchgeführt“ → „Unterweisung durchgeführt“, „Eingewiesene Personen (Namen)“ → „Unterwiesene Personen (Namen)“ (7 Kataloge), Wiki-Abschnitt „Unterweisung des Betreibers“.
+- **Bewusst unverändert:** die Quellenangabe „Einweisungsprotokoll (Jockel)“ (Name eines Formulars) und der Normbegriff „eingewiesene Person“ im Wiki und in der Übergabe-Checkliste. Auf Wunsch ebenfalls änderbar (Aufwand klein).
 
-### B9. Postausgang auf dem Gerät – offen
-- **Was:** Im Service Assistant wartet eine Mail auf dem Gerät, bis es wieder Verbindung hat.
-- **Stand:** Im Servicebuch sendet der Server; ohne Verbindung zum Server lässt sich keine Mail absenden. Der Postausgang am Server fängt nur den Ausfall des Mail-Servers ab.
-- **Voraussetzungen:** Warteschlange auf dem Gerät (wie bei Dateien).
-- **Aufwand:** klein bis mittel.
+### B9. Postausgang auf dem Gerät – umgesetzt in 1.5
+- Jedes gekoppelte Gerät sendet selbst und hat einen eigenen Postausgang. Das Passwort des Mail-Kontos wird am Gerät einmal eingegeben (es verlässt den Server nicht).
+- **Offen:** Protokolle als PDF-Anhang gibt es am Handy nicht (kein Edge/Chrome für die Umwandlung) – dort „Drucken › Als PDF speichern“ und die Datei anhängen. Abhilfe wäre, solche Mails über den Server zu senden, wenn er erreichbar ist (Aufwand klein bis mittel).
 
 ### B10. Kundenimport: einzelne Änderungen abwählen
 - **Stand:** Abwählen geht je Zeile, nicht je Änderung innerhalb einer Zeile.
@@ -145,16 +151,13 @@ Aufwand: klein = bis etwa ein halber Tag, mittel = ein bis zwei Tage, groß = me
 
 ## C. Punkte „Noch nicht gebaut“ der Nachbau-Anleitung – umgesetzt, mit Abweichungen
 
-### C1. Kopplung per QR-Code, Freigabe durch den Administrator
-- **Umgesetzt:** Zugangs-QR (Einstellungen › Benutzer) mit der Adresse des Servers; die App und der Browser lesen ihn. Zugang über Anmeldung oder Registrierung mit Freigabe (war vorhanden). Das Gerät gehört danach zum Konto.
-- **Abweichung:** Der QR enthält keinen Einmal-Code und keinen Fingerabdruck. Ein Code, der die Registrierung gleich einem bestimmten Konto zuordnet, fehlt.
-- **Warum:** Das Servicebuch kennt keine Kopplung wie der Service Assistant; Geräte melden sich am Server an.
-- **Aufwand für den Einmal-Code:** klein bis mittel. **Entscheidung nötig.**
+### C1. Kopplung per QR-Code, Freigabe durch den Administrator – umgesetzt in 1.5
+- Einmal-Code je Konto (8 Zeichen, 15 Minuten, einmal gültig), QR-Code mit Adresse und Code, nur der Administrator erzeugt ihn. Das Gerät ist danach an das Konto gebunden.
+- **Abweichung:** Der QR enthält keinen Fingerabdruck des Zertifikats. Bei https mit eigenem Zertifikat zeigt das Gerät den Fingerabdruck beim Koppeln und merkt ihn sich nach Bestätigung.
 
-### C2. Lokale Datenbank bereinigen, Auswahl was neu synchronisiert wird
-- **Umgesetzt:** Einstellungen › Dieses Gerät: „alles“ oder „nur meine Anlagen“, nachgeladene Anlagen behalten oder nicht.
-- **Offen:** feinere Auswahl (einzelne Kunden oder Anlagen je Gerät).
-- **Aufwand:** klein bis mittel.
+### C2. Lokale Datenbank bereinigen, Auswahl was neu synchronisiert wird – umgesetzt in 1.5
+- Einstellungen › Dieses Gerät › „Lokale Datenbank bereinigen …“: leert Daten und Dokumente des Geräts, fragt: alles / nur meine Anlagen / vorerst nichts; nachgeladene Anlagen behalten oder nicht. Nicht gesendete Änderungen gehen vorher an den Server; ohne Verbindung wird nicht bereinigt.
+- **Offen:** feinere Auswahl (einzelne Kunden oder Anlagen je Gerät von Hand). Aufwand klein bis mittel.
 
 ### C3. Rechte: neue Tätigkeiten, je Hersteller und Fabrikat – umgesetzt
 ### C4. Scan der Kennung einer nicht synchronisierten Anlage – umgesetzt
@@ -164,8 +167,9 @@ Aufwand: klein = bis etwa ein halber Tag, mittel = ein bis zwei Tage, groß = me
 ## D. Offen wegen technischer Abhängigkeiten oder fehlender Prüfmöglichkeit
 
 ### D1. Android-App: nicht auf einem Gerät ausprobiert
-- **Stand:** Das Projekt liegt unter `android/`, der Geräte-Dienst ist am PC getestet. Ob der Build auf GitHub durchläuft, steht im Abschlussbericht dieser Sitzung. Auf einem Handy geprüft wurde nichts: Start des Dienstes, Kamera-Berechtigung, Druckdialog, Speichern in „Downloads“, Verhalten im Hintergrund.
-- **Fehlt gegenüber der App des Service Assistant:** Abgleich im Hintergrund bei geschlossener App; Öffnen der App durch den QR-Code des Anlagenschilds (der QR enthält die Adresse des Servers und öffnet den Browser – in der App „QR scannen“ benutzen).
+- **Stand:** Die App enthält seit 1.5 das ganze Servicebuch. Kopplung und Abgleich sind am PC mit demselben Programm (geraet.py) getestet, der Build läuft über GitHub. Auf einem Handy geprüft wurde nichts: Start, Kamera-Berechtigung, Druckdialog, Speichern in „Downloads“, Abgleich über Mobilfunk/VPN, Dauer des ersten Abgleichs bei großem Bestand.
+- **Fehlt gegenüber der App des Service Assistant:** Abgleich bei geschlossener App (er läuft, solange die App offen ist); Öffnen der App durch den QR-Code des Anlagenschilds (in der App „QR scannen“ benutzen); Bluetooth-Brücke.
+- **Wer die App 1.4.0 benutzt hat:** nach dem Update neu koppeln; nicht abgeglichene Änderungen der 1.4.0 vorher am Server abgleichen.
 - **Voraussetzungen:** Test auf einem Android-Gerät; für den Hintergrund-Abgleich eigener Android-Code (WorkManager).
 - **Aufwand:** Gerätetest durch Sie; Hintergrund-Abgleich mittel.
 
@@ -176,14 +180,28 @@ Aufwand: klein = bis etwa ein halber Tag, mittel = ein bis zwei Tage, groß = me
 - **Abhängigkeit:** Ghostscript am Server. In dieser Umgebung war keines installiert; geprüft ist deshalb nur der Weg ohne Verkleinerung (Datei bleibt unverändert, Hinweis ab 5 MB). Der Code für das Verkleinern stammt unverändert aus dem Service Assistant.
 
 ### D4. Mail-Passwörter
-- **Stand:** unverschlüsselt in der Datenbank des Servers (wie alle Daten des Servicebuchs); sie werden nie an ein Gerät ausgeliefert.
-- **Entscheidung nötig**, ob das reicht oder ein Schlüssel am Server eingeführt werden soll (Aufwand mittel).
+- **Stand:** unverschlüsselt in der Datenbank des Servers bzw. des Geräts, auf dem sie eingegeben wurden; sie werden nicht zwischen Server und Geräten übertragen. Siehe D8.
 
-### D5. To-Do.txt nicht einsehbar
-- Der Zugriff auf `Schreibtisch/Claude` wurde in dieser Sitzung abgelehnt. Punkte, die nur in der To-Do.txt stehen, sind nicht berücksichtigt.
+### D5. To-Do.txt
+- Seit dieser Sitzung einsehbar. Offen daraus waren nur die Punkte Koppeln (jetzt 1.5), Bereinigen (jetzt 1.5), Rechte je Hersteller und Kennung nachladen (beide seit 1.4).
 
 ### D6. Revision übernommener Protokolle
 - Aus dem Prüfbuch oder dem Service Assistant übernommene Protokolle lassen sich nicht nachträglich bearbeiten (es fehlen die Einzelergebnisse). Bewusst so gelassen.
 
 ### D7. Nicht geprüft (wie bisher)
 - Echter Windows-Server und Autostart, https im Firmennetz, echte Zentralen, echte Herstellerdateien, iPhone. Neu: echter Mail-Server (geprüft mit einem Testserver ohne Verschlüsselung und Anmeldung).
+
+### D8. Daten verschlüsselt am Server ablegen – nicht gebaut, Entscheidung nötig
+- **Was:** Datenbank, Dateien und Mail-Passwörter liegen am Server im Klartext (Sicherungen lassen sich schon verschlüsseln: `sicherung_passwort`). Gewünscht ist, dass nach Möglichkeit alles verschlüsselt liegt.
+- **Warum noch nicht:** Es greift in die gesamte Datenhaltung ein und verändert den Betrieb. Drei Wege, die sich deutlich unterscheiden:
+  1. **Festplatte bzw. Datenordner vom Betriebssystem verschlüsseln** (BitLocker, LUKS, verschlüsseltes NAS-Volume). Kein Eingriff ins Programm, Standardverfahren, schützt bei Diebstahl des Rechners oder der Platte. Android verschlüsselt den Speicher der App bereits von sich aus.
+  2. **Im Programm, Schlüssel je Konto** (wie im Service Assistant „jedes Konto kann die Datenbank öffnen“): Der Schlüssel ist mit den Passwörtern der Konten und den Kennwörtern der Geräte eingepackt. Folge: Nach jedem Neustart ist der Server gesperrt, bis sich jemand anmeldet oder ein Gerät abgleicht; nächtlicher Mail-Versand und Abgleich ruhen so lange. Geht ein Wiederherstellungsschlüssel verloren und alle Passwörter werden zurückgesetzt, sind die Daten weg.
+  3. **Im Programm, Schlüsseldatei neben dem Programm:** Server startet ohne Eingabe; schützt Sicherungen und Kopien des Datenordners, nicht den Diebstahl des ganzen Rechners.
+- **Technische Abhängigkeit bei 2 und 3:** Python bringt kein AES mit. Entweder das Paket `cryptography` zulassen (AES-256-GCM, Standard; bisher kommt der Server ohne Zusatzpakete aus) oder ein eigenes Verfahren aus Bausteinen der Standardbibliothek (SHAKE-256 als Schlüsselstrom, HMAC-SHA-256 als Prüfwert) – technisch vorbereitet und schnell genug (5 MB in 0,1 s), aber kein genormtes Verfahren.
+- **Bleibt in jedem Fall lesbar:** Dateinamen, Zeitpunkte, Verlauf, welche Datensätze zu welcher Anlage gehören.
+- **Aufwand:** Weg 1 keiner im Programm; Weg 3 mittel; Weg 2 groß (Sperrzustand in Oberfläche und Geräten, Wiederherstellung, Umstellung des Bestands).
+
+### D9. Auf gekoppelten Geräten nur am Server möglich
+- Benutzer, Rollen, Rechte anlegen und ändern; Registrierung; Übernahmen aus Prüfbuch, Service Assistant und Servicebuch-Export; Kopplungscodes. Bewusst so: Der Server führt die Konten.
+- An einem Gerät meldet sich nur das gebundene Konto an. Mehrere Konten auf einem Gerät (Wechselschicht) gibt es nicht – Entscheidung nötig, falls gewünscht (Aufwand mittel).
+- Versandnachweise von Mails anderer Geräte und des Servers erscheinen auf einem Gerät nicht (umgekehrt schon).

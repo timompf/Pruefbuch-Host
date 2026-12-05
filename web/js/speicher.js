@@ -179,12 +179,20 @@ export async function bereinigen(umfang, plusBehalten) {
   if (S.fehler) throw new Error('Neu laden fehlgeschlagen: ' + S.fehler);
   return n;
 }
-/** Läuft die Oberfläche über den Geräte-Dienst (Android-App oder geraet.py)? → {geraet, server, …} oder null */
+/** Läuft die Oberfläche auf einem Gerät mit eigenem Servicebuch (Android-App oder geraet.py)? → Status {geraet, gekoppelt, server, gebunden, offen, …} oder null */
 export async function geraetStatus() { try { const r = await fetch('/geraet/status', { cache: 'no-store' }); if (!r.ok) return null; const x = await r.json(); return x?.geraet ? x : null; } catch (e) { return null; } }
-export async function geraetServer(daten) {
-  const r = await fetch('/geraet/server', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(daten) }); let x = {}; try { x = await r.json(); } catch (e) { /* kein JSON */ }
+/** Gerät mit dem Server koppeln: Einmal-Code des Administrators einlösen ({qr} oder {adresse, code}, dazu name) */
+export async function geraetKoppeln(daten) {
+  const h = { 'Content-Type': 'application/json' }; if (S.token) h.Authorization = 'Bearer ' + S.token;
+  const r = await fetch('/geraet/koppeln', { method: 'POST', headers: h, body: JSON.stringify(daten) }); let x = {}; try { x = await r.json(); } catch (e) { /* kein JSON */ }
   if (!r.ok) { const err = new Error(x.fehler || `Fehler ${r.status}`); err.code = r.status; err.extra = x; throw err; }
   return x;
+}
+/** Auf einem Gerät: die Kopie der Oberfläche verwerfen (Sitzung, Daten, wartende Dateien) – nach dem Koppeln bzw. wenn das Gerät geleert wurde */
+export async function lokalVerwerfen() {
+  await allesLeeren(); await req(tx('warteschlange', 'readwrite').clear());
+  Object.assign(S, { token: '', benutzer: null, kennung: '', sicht: null, umfang: '', plus: [], offen: 0, warte: 0 });
+  for (const k of ['sitzung', 'offline', 'sicht', 'umfang', 'plus']) await metaSetz(k, null);
 }
 export async function serverMerken(x) { S.server = x || {}; await metaSetz('server', S.server); }
 /** Läuft die Offline-Frist während der Sitzung ab (kein Kontakt zum Server seit n Tagen), endet die Sitzung; neu anmelden geht dann nur mit Verbindung. */

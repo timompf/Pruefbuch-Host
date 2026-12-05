@@ -34,8 +34,8 @@ jobs:
       - name: Rauchtest mit Python 3.11 (wie in der App) und Servertests
         run: |
           python -m py_compile ../server.py ../geraet.py ../lib/*.py app/src/main/python/*.py
-          PYTHONPATH=..:app/src/main/python python ci/smoke.py
-          (cd .. && python tests/server_test.py && python tests/server_test_v14.py)
+          PYTHONPATH=..:../lib:app/src/main/python python ci/smoke.py
+          (cd .. && python tests/server_test.py && python tests/server_test_v14.py && python tests/kopplung_test.py)
       - name: APK bauen
         run: gradle --no-daemon --stacktrace assembleRelease 2>&1 | tee ../build.log; test ${PIPESTATUS[0]} -eq 0
       - name: Programm als ZIP packen (Server, Oberfläche, Tests, Android-Projekt)
