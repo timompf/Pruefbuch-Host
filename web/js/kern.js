@@ -172,3 +172,17 @@ export function herunterladen(name, inhalt, typ = 'application/json') {
 /** Design je Gerät: Farbmodus (auto/hell/dunkel), Farbe, Form – gespeichert im Browser */
 export function designAnwenden() { let d = {}; try { d = JSON.parse(localStorage.getItem('servicebuch-design') || '{}'); } catch (e) { /* Standard */ } const h = document.documentElement; for (const k of ['modus', 'farbe', 'form']) { if (d[k]) h.dataset[k] = d[k]; else delete h.dataset[k]; } return d; }
 designAnwenden();
+
+// ---------- Bluetooth (nur in der Android-App): Auswahl des PCs für den Abgleich ohne Netzwerk
+/** In Android gekoppelte Bluetooth-Geräte (nur in der App) → {geraete:[{name, adresse}]} | {fehler} | null (kein Bluetooth-Weg, z. B. am Laptop) */
+export function btListe() { try { return window.SBAndroid?.btGeraete ? JSON.parse(window.SBAndroid.btGeraete()) : null; } catch (e) { return { fehler: 'Bluetooth nicht verfügbar.' }; } }
+/** Auswahlfeld für den PC; fehlt die Berechtigung „Geräte in der Nähe“, wird sie erfragt und die Liste danach neu aufgebaut */
+export function btAuswahl(id, gewaehlt = '') {
+  const l = btListe(); if (!l) return '';
+  if (l.fehler === 'berechtigung') return `<span id="${id}-ber">Die App braucht dafür die Berechtigung „Geräte in der Nähe“. <button type="button" class="b mini" data-a="btBerechtigung">Erlauben</button></span>`;
+  if (l.fehler) return `<span class="fehler">${esc(l.fehler)}</span> <button type="button" class="b mini" data-a="btEinst">Bluetooth-Einstellungen</button>`;
+  return `<select id="${id}" aria-label="PC für Bluetooth"><option value="">– PC wählen –</option>${l.geraete.map(d => `<option value="${esc(d.adresse)}" ${d.adresse === gewaehlt ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select> <button type="button" class="b mini" data-a="btEinst">PC fehlt? Bluetooth-Einstellungen</button>`;
+}
+export const btGewaehlt = id => { const el = $('#' + id); return el?.value ? { adresse: el.value, name: el.selectedOptions[0].textContent, kanal: parseInt($('#' + id + '-kanal')?.value, 10) || 22 } : null; };
+A.btEinst = () => window.SBAndroid?.btEinstellungen?.();
+A.btBerechtigung = () => { window.btBerErgebnis = () => { if (document.body.classList.contains('anmeldeseite')) A.geraetKoppeln(); else UI.neuZeichnen(); }; window.SBAndroid?.btBerechtigung?.(); };

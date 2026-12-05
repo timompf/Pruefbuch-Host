@@ -49,7 +49,10 @@ chaquopy {
     }
     defaultConfig {
         version = "3.11"
-        buildPython("python3.11")   // gleiche Version zum Vorübersetzen (.pyc, schnellerer Start); keine Zusatzpakete nötig
+        buildPython("python3.11")   // gleiche Version zum Vorübersetzen (.pyc, schnellerer Start)
+        pip {
+            install("cryptography")  // AES-256-GCM für die verschlüsselten Daten des Geräts (lib/tresor.py); der Server selbst braucht keine Zusatzpakete
+        }
     }
 }
 

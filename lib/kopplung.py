@@ -24,6 +24,8 @@ import threading
 import time
 from urllib.parse import quote, urlencode, urlparse
 
+import tresor as T
+
 S = None                # Modul server.py (setzt es beim Start)
 Fehler = None           # dessen Fehlerklasse
 ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"     # ohne 0/O und 1/I
@@ -37,7 +39,53 @@ CREATE TABLE IF NOT EXISTS hub_basis(id TEXT PRIMARY KEY, hv INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS hub_aus(n INTEGER PRIMARY KEY, id TEXT NOT NULL, art TEXT NOT NULL, felder TEXT NOT NULL, weg INTEGER NOT NULL DEFAULT 0);
 CREATE INDEX IF NOT EXISTS hub_aus_id ON hub_aus(id);
 CREATE TABLE IF NOT EXISTS hub_datei(id TEXT PRIMARY KEY, fp TEXT);
+CREATE TABLE IF NOT EXISTS tresor(benutzer TEXT PRIMARY KEY, paket TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS kopplung_anfragen(id TEXT PRIMARY KEY, benutzer TEXT NOT NULL, geraet TEXT, bemerkung TEXT, zeit TEXT, status TEXT NOT NULL,
+  von TEXT, entschieden TEXT, abhol TEXT);
 """
+BT_DATEI_MAX = 100 * 1024          # über Bluetooth gehen nur Dateien bis zu dieser Größe; Bilder und PDFs darüber nur über das Netzwerk
+STAMM_ARTEN = ("kunde", "objekt", "anlage", "einstellung")     # Stammdaten: das überträgt Bluetooth von selbst, alles andere auf Anforderung
+# Inhalte, die auf einem Gerät verschlüsselt in der Datenbank liegen (Tabelle → Spalten); gelesen und geschrieben wird über gleichnamige Sichten
+GEHEIM = {"daten": ("d",), "konflikte": ("verworfen", "behalten"), "dateien": ("name", "meta"), "postausgang": ("d", "fehler"),
+          "mailversand": ("an", "betreff", "anhaenge"), "kontomail": ("d", "pw"), "verlauf": ("ziel",), "hub_aus": ("felder",)}
+
+
+def schema_nach(d):
+    sp = [r[1] for r in d.execute("PRAGMA table_info(hubgeraete)")]
+    if "schluessel" not in sp:
+        d.execute("ALTER TABLE hubgeraete ADD COLUMN schluessel TEXT")     # Geheimnis, mit dem das Gerät seinen Schlüssel eingepackt hat (nur der Server kennt es)
+    if "frist" not in sp:
+        d.execute("ALTER TABLE hubgeraete ADD COLUMN frist INTEGER")       # eigene Sperrfrist dieses Geräts in Tagen (leer = Vorgabe)
+
+
+def sichten(d):
+    """Gerät: Für jede Tabelle mit geheimen Spalten eine gleichnamige Sicht (nur für diese Verbindung), die beim Lesen entschlüsselt und beim
+    Schreiben verschlüsselt. Der übrige Code arbeitet dadurch unverändert; ohne geöffneten Schlüssel schlagen Zugriffe auf die Inhalte fehl."""
+    d.create_function("sb_enc", 1, T.enc_text)
+    d.create_function("sb_dec", 1, T.dec_text)
+    for t, geheim in GEHEIM.items():
+        sp = d.execute("PRAGMA main.table_info(%s)" % t).fetchall()
+        namen, pk = [x[1] for x in sp], [x[1] for x in sp if x[5]][0]
+        d.execute("CREATE TEMP VIEW IF NOT EXISTS %s AS SELECT %s FROM main.%s" % (t, ", ".join("sb_dec(%s) AS %s" % (n, n) if n in geheim else n for n in namen), t))
+        neu = lambda x: ("COALESCE(NEW.%s, %s)" % (x[1], x[4]) if x[4] is not None else "NEW.%s" % x[1])      # ausgelassene Spalten: Vorgabewert der Tabelle
+        d.execute("CREATE TEMP TRIGGER IF NOT EXISTS %s_ti INSTEAD OF INSERT ON %s BEGIN INSERT INTO main.%s(%s) VALUES(%s); END"
+                  % (t, t, t, ", ".join(namen), ", ".join("sb_enc(%s)" % neu(x) if x[1] in geheim else neu(x) for x in sp)))
+        d.execute("CREATE TEMP TRIGGER IF NOT EXISTS %s_tu INSTEAD OF UPDATE ON %s BEGIN UPDATE main.%s SET %s WHERE %s=OLD.%s; END"
+                  % (t, t, t, ", ".join("%s=%s" % (n, "sb_enc(NEW.%s)" % n if n in geheim else "NEW.%s" % n) for n in namen), pk, pk))
+        d.execute("CREATE TEMP TRIGGER IF NOT EXISTS %s_td INSTEAD OF DELETE ON %s BEGIN DELETE FROM main.%s WHERE %s=OLD.%s; END" % (t, t, t, pk, pk))
+
+
+def bt_starten():
+    """Server: Bluetooth-Brücke starten, wenn sie eingeschaltet ist. → (ok, Text)"""
+    import btbruecke
+    adr = str(S.cfg.get("adresse") or "")
+    return btbruecke.start(int(S.cfg["port"]), int(m_zahl("bt_kanal", 22)), "127.0.0.1" if adr in ("", "0.0.0.0", "::") else adr)
+
+
+def bt_status():
+    import btbruecke
+    ok, grund = btbruecke.verfuegbar()
+    return dict(btbruecke.ZUSTAND, moeglich=ok, grund=grund, an=m_hol("bt_an") == "1", kanal=int(m_zahl("bt_kanal", 22)), pc=socket.gethostname())
 sync_sperre = threading.Lock()
 zustand = {"laeuft": False, "versuch": 0.0, "netz": True}
 koppel_versuche = {}
@@ -110,8 +158,10 @@ def host_koppeln(h):
     if not b:
         raise Fehler(403, "Das Konto zu diesem Code ist gesperrt.")
     token = secrets.token_urlsafe(32)
-    d.execute("INSERT OR REPLACE INTO hubgeraete(id,name,benutzer,th,angelegt,zuletzt,gesperrt,loeschen,info) VALUES(?,?,?,?,?,?,0,0,'')",
-              (gid, name, b["id"], th(token), S.jetzt(), S.jetzt()))
+    if d.execute("SELECT 1 FROM hubgeraete WHERE id=?", (gid,)).fetchone():      # dasselbe Gerät koppelt neu: hinterlegter Schlüssel und Frist bleiben
+        d.execute("UPDATE hubgeraete SET name=?, benutzer=?, th=?, zuletzt=?, gesperrt=0, loeschen=0, info='' WHERE id=?", (name, b["id"], th(token), S.jetzt(), gid))
+    else:
+        d.execute("INSERT INTO hubgeraete(id,name,benutzer,th,angelegt,zuletzt,gesperrt,loeschen,info) VALUES(?,?,?,?,?,?,0,0,'')", (gid, name, b["id"], th(token), S.jetzt(), S.jetzt()))
     S.verlauf(b["name"], "Gerät gekoppelt", name)
     return h.antwort(200, {"token": token, "kennung": S.meta("kennung"), "version": S.VERSION, "benutzer": {"id": b["id"], "login": b["login"], "name": b["name"]}})
 
@@ -134,7 +184,7 @@ def geraet_ich(d, token):
     if (g["zuletzt"] or "")[:16] != S.jetzt()[:16]:
         d.execute("UPDATE hubgeraete SET zuletzt=? WHERE id=?", (S.jetzt(), g["id"]))
     ich = dict(b)
-    ich.update(h="geraet:" + g["id"], hub=g["id"], hub_name=g["name"] or "Gerät", loeschen=0, wechseln=0)
+    ich.update(h="geraet:" + g["id"], hub=g["id"], hub_name=g["name"] or "Gerät", hub_frist=g["frist"], loeschen=0, wechseln=0)
     return ich
 
 
@@ -151,11 +201,37 @@ def host_hub(h, m, t, q, ich):
             ben.append(x)
         km = d.execute("SELECT d FROM kontomail WHERE benutzer=?", (ich["id"],)).fetchone()
         return h.antwort(200, {"benutzer": ben, "gebunden": ich["id"], "geraet": ich["hub_name"], "kennung": S.meta("kennung"), "version": S.VERSION,
-                               "cfg": {k: S.cfg.get(k) for k in HUB_CFG}, "kontomail": {"d": km["d"]} if km else None})      # Mail-Einstellungen ohne Passwort: es verlässt den Server nicht
+                               "cfg": dict({k: S.cfg.get(k) for k in HUB_CFG}, offline_tage=ich["hub_frist"] if ich.get("hub_frist") is not None else S.offline_tage()), "kontomail": {"d": km["d"]} if km else None})      # Mail-Einstellungen ohne Passwort: es verlässt den Server nicht
     if a == "dateien" and m == "GET":
         plus = {x for x in (q.get("plus") or [""])[0].split(",") if S.ID_OK.match(x)}
         V = S.sicht(d, ich, {"umfang": "zugewiesen", "plus": plus} if (q.get("umfang") or [""])[0] == "zugewiesen" else None)
-        return h.antwort(200, {"liste": [dict(r) for r in d.execute("SELECT * FROM dateien") if V is None or (r["anlage"] or "") in ("", "vorlagen", "wiki") or r["anlage"] in V]})
+        nur = {x for x in (q.get("anlagen") or [""])[0].split(",") if S.ID_OK.match(x)} if "anlagen" in q else None      # Bluetooth: nur angeforderte Anlagen
+        return h.antwort(200, {"liste": [dict(r) for r in d.execute("SELECT * FROM dateien") if (V is None or (r["anlage"] or "") in ("", "vorlagen", "wiki") or r["anlage"] in V)
+                                         and (nur is None or r["anlage"] in nur)]})
+    if a == "schluessel" and m == "POST":      # Geheimnis zum Öffnen der Gerätedaten: nur gegen das Passwort des gebundenen Kontos (und nie für ein gesperrtes Gerät)
+        x = h.json_body(4096)
+        key = ("hub", ich["hub"])
+        with S.versuche_sperre:
+            n, bis = S.versuche.get(key, (0, 0))
+            if bis > time.time():
+                raise Fehler(429, "Zu viele Fehlversuche. Bitte in einer Minute erneut versuchen.")
+        g = d.execute("SELECT schluessel FROM hubgeraete WHERE id=?", (ich["hub"],)).fetchone()
+        if not S.pw_pruefen(ich, str(x.get("passwort", ""))):
+            with S.versuche_sperre:
+                S.versuche[key] = (0, time.time() + 60) if n + 1 >= 5 else (n + 1, 0)
+            raise Fehler(401, "Anmeldename oder Passwort ist falsch.")
+        with S.versuche_sperre:
+            S.versuche.pop(key, None)
+        if not g or not g["schluessel"]:
+            raise Fehler(404, "Für dieses Gerät ist am Server kein Schlüssel hinterlegt. Bitte das Gerät leeren und neu koppeln.")
+        S.verlauf(ich["name"], "Gerätedaten geöffnet (Schlüssel vom Server)", ich["hub_name"])
+        return h.antwort(200, {"r": g["schluessel"]})
+    if a == "schluessel_setzen" and m == "POST":
+        r_ = str(h.json_body(4096).get("r") or "")
+        if not re.fullmatch(r"[0-9a-f]{64}", r_):
+            raise Fehler(422, "Ungültiger Schlüssel.")
+        d.execute("UPDATE hubgeraete SET schluessel=? WHERE id=?", (r_, ich["hub"]))
+        return h.antwort(200, {"ok": True})
     if a == "versand" and m == "POST":
         for v in (h.json_body().get("liste") or [])[:500]:
             if isinstance(v, dict):
@@ -167,7 +243,10 @@ def host_hub(h, m, t, q, ich):
         if x.get("d") is None:
             d.execute("DELETE FROM kontomail WHERE benutzer=?", (ich["id"],))
         else:
-            d.execute("INSERT INTO kontomail(benutzer,d,pw) VALUES(?,?,'') ON CONFLICT(benutzer) DO UPDATE SET d=excluded.d", (ich["id"], str(x["d"])[:20000]))      # das Passwort bleibt je Gerät bzw. am Server
+            if d.execute("SELECT 1 FROM kontomail WHERE benutzer=?", (ich["id"],)).fetchone():      # das Passwort bleibt je Gerät bzw. am Server
+                d.execute("UPDATE kontomail SET d=? WHERE benutzer=?", (str(x["d"])[:20000], ich["id"]))
+            else:
+                d.execute("INSERT INTO kontomail(benutzer,d,pw) VALUES(?,?,'')", (ich["id"], str(x["d"])[:20000]))
         return h.antwort(200, {"ok": True})
     if a == "passwort" and m == "POST":      # Passwort am Gerät geändert: der Server führt die Konten
         x = h.json_body(65536)
@@ -197,15 +276,44 @@ def host_kopplung(h, m, t, q, ich):
         code, b = code_neu(d, h.json_body(4096).get("benutzer"), ich["name"])
         S.verlauf(ich["name"], "Kopplungscode erzeugt", b["name"])
         return h.antwort(200, {"code": code, "gueltig_min": CODE_MIN, "benutzer": {"id": b["id"], "name": b["name"], "login": b["login"]}})
+    if t and t[0] == "anfragen":
+        return host_anfragen(h, m, t[1:], ich)
+    if t and t[0] == "bluetooth":
+        h.darf(ich, 3)
+        if m == "POST":
+            import btbruecke
+            x = h.json_body(4096)
+            k = x.get("kanal", 22)
+            if not (isinstance(k, int) and not isinstance(k, bool) and 1 <= k <= 30):
+                raise Fehler(422, "Der Kanal muss eine ganze Zahl von 1 bis 30 sein.")
+            m_setz("bt_an", "1" if x.get("an") else "")
+            m_setz("bt_kanal", k)
+            if btbruecke.ZUSTAND["laeuft"] and (not x.get("an") or btbruecke.ZUSTAND["kanal"] != k):
+                btbruecke.stop()
+                time.sleep(0.3)
+            if x.get("an"):
+                ok, txt = bt_starten()
+                if not ok:
+                    m_setz("bt_an", "")
+                    raise Fehler(409, txt)
+            S.verlauf(ich["name"], "Bluetooth-Abgleich " + ("eingeschaltet" if x.get("an") else "ausgeschaltet"), "")
+        return h.antwort(200, bt_status())
     if t and t[0] == "geraete":
         if m == "GET" and len(t) == 1:
-            rows = d.execute("SELECT g.id,g.name,g.benutzer,g.angelegt,g.zuletzt,g.gesperrt,g.loeschen,g.info,b.name AS benutzer_name FROM hubgeraete g LEFT JOIN benutzer b ON b.id=g.benutzer"
+            rows = d.execute("SELECT g.id,g.name,g.benutzer,g.angelegt,g.zuletzt,g.gesperrt,g.loeschen,g.info,g.frist,b.name AS benutzer_name FROM hubgeraete g LEFT JOIN benutzer b ON b.id=g.benutzer"
                              + ("" if admin else " WHERE g.benutzer=?") + " ORDER BY g.angelegt", () if admin else (ich["id"],)).fetchall()
-            return h.antwort(200, {"liste": [dict(r) for r in rows], "admin": admin})
-        h.darf(ich, 3)
+            return h.antwort(200, {"liste": [dict(r) for r in rows], "admin": admin, "sperrfrist": S.offline_tage()})
         g = d.execute("SELECT * FROM hubgeraete WHERE id=?", (t[1] if len(t) > 1 else "",)).fetchone()
-        if not g:
+        if not g or (not admin and g["benutzer"] != ich["id"]):
             raise Fehler(404, "Das Gerät gibt es nicht (mehr).")
+        if m == "PUT" and not admin:               # das eigene Gerät sperren oder entsperren darf jeder selbst (z. B. bei Verlust)
+            x = h.json_body(4096)
+            if set(x) != {"gesperrt"}:
+                raise Fehler(403, "Dafür brauchst du die Rolle Administrator.")
+            d.execute("UPDATE hubgeraete SET gesperrt=? WHERE id=?", (1 if x["gesperrt"] else 0, g["id"]))
+            S.verlauf(ich["name"], "Eigenes Gerät gesperrt" if x["gesperrt"] else "Eigenes Gerät entsperrt", g["name"] or "")
+            return h.antwort(200, {"ok": True})
+        h.darf(ich, 3)
         if m == "DELETE":
             d.execute("DELETE FROM hubgeraete WHERE id=?", (g["id"],))
             S.verlauf(ich["name"], "Kopplung aufgehoben", g["name"] or "")
@@ -223,10 +331,103 @@ def host_kopplung(h, m, t, q, ich):
             if "gesperrt" in x:
                 d.execute("UPDATE hubgeraete SET gesperrt=? WHERE id=?", (1 if x["gesperrt"] else 0, g["id"]))
                 S.verlauf(ich["name"], "Gerät gesperrt" if x["gesperrt"] else "Gerät entsperrt", g["name"] or "")
+            if "frist" in x:             # eigene Sperrfrist dieses Geräts (Tage); leer = Vorgabe
+                f_ = x["frist"]
+                d.execute("UPDATE hubgeraete SET frist=? WHERE id=?", (max(0, min(3650, int(f_))) if isinstance(f_, (int, float)) and not isinstance(f_, bool) else None, g["id"]))
             if "loeschen" in x:          # Fernlöschung: beim nächsten Kontakt löscht das Gerät seine Daten; zurücknehmbar, solange es sich nicht gemeldet hat
                 d.execute("UPDATE hubgeraete SET loeschen=?, info=? WHERE id=?", (1 if x["loeschen"] else 0, "Löschung angeordnet am " + S.jetzt()[:16].replace("T", " ") if x["loeschen"] else "", g["id"]))
                 S.verlauf(ich["name"], "Fernlöschung angeordnet" if x["loeschen"] else "Fernlöschung zurückgenommen", g["name"] or "")
             return h.antwort(200, {"ok": True})
+    raise Fehler(404, "Unbekannte Anfrage.")
+
+
+# ================================================================ Server: Kopplungscode anfordern – Freigabe durch Administrator oder Projektleiter
+def anfrage_neu(d, b, name, bemerkung, abhol=""):
+    d.execute("DELETE FROM kopplung_anfragen WHERE zeit<?", ((S.datetime.datetime.now() - S.datetime.timedelta(days=14)).isoformat(timespec="seconds"),))
+    if d.execute("SELECT 1 FROM kopplung_anfragen WHERE benutzer=? AND status IN ('offen','frei')", (b["id"],)).fetchone():
+        raise Fehler(409, "Für dieses Konto gibt es schon eine Anfrage. Sie wartet auf die Freigabe bzw. auf das Abholen des Codes.")
+    aid = "q" + secrets.token_hex(8)
+    d.execute("INSERT INTO kopplung_anfragen(id,benutzer,geraet,bemerkung,zeit,status,abhol) VALUES(?,?,?,?,?,'offen',?)",
+              (aid, b["id"], " ".join(str(name or "").split())[:60] or "Gerät", str(bemerkung or "")[:300], S.jetzt(), th(abhol) if abhol else ""))
+    S.verlauf(b["name"], "Kopplungscode angefordert", " ".join(str(name or "").split())[:60])
+    return aid
+
+
+def anfrage_code(d, r):
+    """Freigegebene Anfrage einlösen: genau einmal einen Einmal-Code ausgeben."""
+    code, b = code_neu(d, r["benutzer"], r["von"] or "")
+    d.execute("UPDATE kopplung_anfragen SET status='abgeholt', entschieden=? WHERE id=?", (S.jetzt(), r["id"]))
+    S.verlauf(b["name"], "Kopplungscode abgeholt", r["geraet"] or "")
+    return {"status": "frei", "code": code, "gueltig_min": CODE_MIN, "benutzer": {"id": b["id"], "name": b["name"], "login": b["login"]}}
+
+
+def host_anfragen(h, m, t, ich):
+    """Angemeldet am Server: eigene Anfrage stellen und den Code einmal abholen; Administrator und Projektleiter geben frei oder lehnen ab."""
+    d = S.db()
+    darf = S.STUFE[ich["rolle"]] >= 2
+    if not t and m == "GET":
+        rows = d.execute("SELECT a.id,a.benutzer,a.geraet,a.bemerkung,a.zeit,a.status,a.von,a.entschieden,b.name AS benutzer_name FROM kopplung_anfragen a LEFT JOIN benutzer b ON b.id=a.benutzer"
+                         + ("" if darf else " WHERE a.benutzer=?") + " ORDER BY a.zeit DESC LIMIT 100", () if darf else (ich["id"],)).fetchall()
+        return h.antwort(200, {"liste": [dict(r, eigen=r["benutzer"] == ich["id"]) for r in rows], "darf": darf})
+    if not t and m == "POST":
+        x = h.json_body(4096)
+        with S.schreib_sperre:
+            return h.antwort(200, {"id": anfrage_neu(d, ich, x.get("name"), x.get("bemerkung"))})
+    r = d.execute("SELECT * FROM kopplung_anfragen WHERE id=?", (t[0] if t else "",)).fetchone()
+    if not r or m != "POST" or (not darf and r["benutzer"] != ich["id"]):
+        raise Fehler(404, "Die Anfrage gibt es nicht (mehr).")
+    aktion = h.json_body(4096).get("aktion")
+    with S.schreib_sperre:
+        r = d.execute("SELECT * FROM kopplung_anfragen WHERE id=?", (r["id"],)).fetchone()
+        if aktion in ("frei", "ablehnen"):
+            h.darf(ich, 2)
+            if r["status"] != "offen":
+                raise Fehler(409, "Über diese Anfrage ist schon entschieden.")
+            d.execute("UPDATE kopplung_anfragen SET status=?, von=?, entschieden=? WHERE id=?", ("frei" if aktion == "frei" else "abgelehnt", ich["name"], S.jetzt(), r["id"]))
+            b = d.execute("SELECT name FROM benutzer WHERE id=?", (r["benutzer"],)).fetchone()
+            S.verlauf(ich["name"], "Kopplungsanfrage freigegeben" if aktion == "frei" else "Kopplungsanfrage abgelehnt", "%s (%s)" % (b["name"] if b else "?", r["geraet"] or "Gerät"))
+            return h.antwort(200, {"ok": True})
+        if aktion == "abholen":
+            if r["benutzer"] != ich["id"]:
+                raise Fehler(403, "Den Code holt nur das Konto ab, für das er freigegeben wurde.")
+            if r["status"] != "frei":
+                raise Fehler(409, "Die Anfrage ist noch nicht freigegeben." if r["status"] == "offen" else "Der Code wurde schon abgeholt bzw. die Anfrage abgelehnt. Bitte neu anfordern.")
+            return h.antwort(200, anfrage_code(d, r))
+        if aktion == "zurueck":
+            d.execute("DELETE FROM kopplung_anfragen WHERE id=?", (r["id"],))
+            return h.antwort(200, {"ok": True})
+    raise Fehler(400, "Unbekannte Aktion.")
+
+
+def host_offen(h, m, was):
+    """Ohne Anmeldung, für ein noch nicht gekoppeltes Gerät: Code mit Anmeldename und Passwort anfordern, später mit dem Abholschein abholen."""
+    d = S.db()
+    x = h.json_body(8192)
+    if was == "anfrage" and m == "POST":
+        login, pw = str(x.get("login", "")).strip(), str(x.get("passwort", ""))
+        key = (h.ip(), "anfrage:" + login.lower())
+        with S.versuche_sperre:
+            n, bis = S.versuche.get(key, (0, 0))
+            if bis > time.time():
+                raise Fehler(429, "Zu viele Fehlversuche. Bitte in einer Minute erneut versuchen.")
+        b = d.execute("SELECT * FROM benutzer WHERE login=?", (login,)).fetchone()
+        if not b or not b["aktiv"] or not S.pw_pruefen(b, pw):
+            with S.versuche_sperre:
+                S.versuche[key] = (0, time.time() + 60) if n + 1 >= 5 else (n + 1, 0)
+            raise Fehler(401, "Anmeldename oder Passwort ist falsch.")
+        abhol = secrets.token_urlsafe(24)
+        with S.schreib_sperre:
+            aid = anfrage_neu(d, b, x.get("name"), x.get("bemerkung"), abhol)
+        return h.antwort(200, {"id": aid, "abhol": abhol, "benutzer": {"name": b["name"], "login": b["login"]}})
+    if was == "abholen" and m == "POST":
+        with S.schreib_sperre:
+            r = d.execute("SELECT * FROM kopplung_anfragen WHERE id=?", (str(x.get("id") or ""),)).fetchone()
+            if not r or not r["abhol"] or not S.hmac.compare_digest(r["abhol"], th(str(x.get("abhol") or ""))):
+                time.sleep(0.5)
+                raise Fehler(404, "Die Anfrage gibt es nicht (mehr).")
+            if r["status"] == "frei":
+                return h.antwort(200, anfrage_code(d, r))
+            return h.antwort(200, {"status": r["status"], "von": r["von"] or ""})
     raise Fehler(404, "Unbekannte Anfrage.")
 
 
@@ -314,9 +515,11 @@ def server_pruefen(basis, fingerabdruck=""):
 
 
 def anfrage(m, p, daten=None, roh=None, timeout=30, basis=None, fp=None, token=None):
-    """Anfrage an den gekoppelten Server. Netz = nicht erreichbar, HostFehler = der Server hat abgelehnt."""
-    basis = basis or m_hol("hub_adresse")
-    fp = m_hol("hub_fp") if fp is None else fp
+    """Anfrage an den gekoppelten Server – über das Netzwerk oder über Bluetooth (ziel). Netz = nicht erreichbar, HostFehler = der Server hat abgelehnt."""
+    if not basis:
+        w, basis, fp0 = ziel()
+        fp = fp0 if fp is None else fp
+    fp = fp or ""
     tok = m_hol("hub_token") if token is None else token
     kopf, body = {"Accept": "application/json"}, None
     if tok:
@@ -344,6 +547,177 @@ def anfrage(m, p, daten=None, roh=None, timeout=30, basis=None, fp=None, token=N
     if code >= 400:
         raise HostFehler(code, (x.get("fehler") if isinstance(x, dict) else "") or "Fehler %d" % code, x if isinstance(x, dict) else {})
     return x
+
+
+# ================================================================ Gerät: Weg zum Server (Netzwerk, Bluetooth)
+def bt_cfg():
+    c = S._json(m_hol("hub_bt"), {})
+    return c if c.get("adresse") else {}
+
+
+def bt_rein(x):
+    """Auswahl des PCs aus den gekoppelten Bluetooth-Geräten prüfen → {adresse, name, kanal} oder None."""
+    if not isinstance(x, dict) or not x.get("adresse"):
+        return None
+    adr = str(x.get("adresse") or "").strip().upper()
+    if not re.fullmatch(r"[0-9A-F]{2}(:[0-9A-F]{2}){5}", adr):
+        raise Fehler(422, "Bitte den PC aus der Liste der gekoppelten Bluetooth-Geräte wählen.")
+    k = x.get("kanal", 22)
+    return {"adresse": adr, "name": str(x.get("name") or "")[:80], "kanal": k if isinstance(k, int) and not isinstance(k, bool) and 1 <= k <= 30 else 22}
+
+
+def bt_basis(c=None, schema=None):
+    """Adresse des Servers über Bluetooth: Die App (BtTunnel.kt) öffnet einen Port auf dem Gerät und reicht jede Verbindung als serielle
+    Bluetooth-Verbindung an den PC weiter. Für Tests ersetzt SB_BT_TEST (Adresse des Servers) den Funkweg."""
+    c = c or bt_cfg()
+    if not c:
+        raise Netz("Bluetooth ist für dieses Gerät nicht eingerichtet.")
+    test = os.environ.get("SB_BT_TEST")
+    if test:
+        return test
+    try:
+        from java import jclass
+    except ImportError:
+        raise Netz("Bluetooth gibt es nur in der Android-App.")
+    try:
+        port = int(jclass("de.servicebuch.BtTunnel").start(str(c["adresse"]), int(c.get("kanal") or 22)))
+    except Exception as e:
+        raise Netz("Keine Bluetooth-Verbindung zum PC (%s)." % e)
+    if port <= 0:
+        raise Netz("Bluetooth ist ausgeschaltet oder die Berechtigung fehlt.")
+    return "%s://127.0.0.1:%d" % (schema or m_hol("hub_bt_schema") or "http", port)
+
+
+def ziel(frisch=False):
+    """Weg zum Server → (weg, Adresse, Fingerabdruck). weg = 'netz' oder 'bt'. Einstellung hub_weg: auto (Netzwerk, sonst Bluetooth), netz, bt."""
+    modus, adr, bt = m_hol("hub_weg") or "auto", m_hol("hub_adresse"), bool(bt_cfg())
+    if not adr and not bt:
+        raise Netz("Für dieses Gerät ist kein Weg zum Server eingerichtet.")
+    if bt and (modus == "bt" or not adr):
+        w = "bt"
+    elif modus == "netz" or not bt:
+        w = "netz"
+    elif not frisch and zustand.get("weg") and time.time() - zustand.get("weg_zeit", 0) < 30:
+        w = zustand["weg"]
+    else:
+        try:
+            verbinden(adr, m_hol("hub_fp"), timeout=4).close()
+            w = "netz"
+        except (OSError, http.client.HTTPException):
+            w = "bt"
+    zustand.update(weg=w, weg_zeit=time.time())
+    return (w, adr, m_hol("hub_fp")) if w == "netz" else (w, bt_basis(), m_hol("hub_bt_fp"))
+
+
+def bt_geladen():
+    return [x for x in S._json(m_hol("hub_bt_geladen"), []) if isinstance(x, str) and S.ID_OK.match(x)]
+
+
+# ================================================================ Gerät: Schlüssel und Sperre
+def tresor_vorhanden():
+    return bool(m_hol("tresor_srv")) or S.db().execute("SELECT 1 FROM tresor LIMIT 1").fetchone() is not None
+
+
+def konto_merken(bid, pw):
+    """Den geöffneten Schlüssel für dieses Konto mit dessen Passwort einpacken (Anmeldung ohne Verbindung innerhalb der Sperrfrist)."""
+    if T.offen():
+        S.db().execute("INSERT OR REPLACE INTO tresor(benutzer,paket) VALUES(?,?)", (bid, T.einpacken(pw)))
+
+
+def sperren_lokal(grund=""):
+    """Daten des Geräts verschließen: Schlüssel aus dem Speicher, die mit Passwörtern eingepackten Fassungen löschen, alle abmelden.
+    Danach öffnet nur noch der Server (Anmeldung mit Verbindung)."""
+    d = S.db()
+    war = T.offen() or d.execute("SELECT 1 FROM tresor LIMIT 1").fetchone() is not None
+    T.schluessel = None
+    d.execute("DELETE FROM tresor")
+    d.execute("DELETE FROM sitzungen")
+    if war:
+        S.log.warning("Gerätedaten verschlossen: %s", grund)
+    if grund:
+        m_setz("hub_fehler", grund)
+
+
+def frist_pruefen():
+    """Sperrfrist abgelaufen → verschließen. Gilt nur für gekoppelte Geräte, die ihren Schlüssel am Server hinterlegt haben."""
+    if gekoppelt() and m_hol("tresor_srv") and frist_abgelaufen() and (T.offen() or S.db().execute("SELECT 1 FROM tresor LIMIT 1").fetchone()):
+        sperren_lokal("Die Sperrfrist ist abgelaufen. Die Daten dieses Geräts bleiben verschlüsselt, bis es sich wieder mit dem Server verbindet.")
+
+
+def schluessel_hinterlegen():
+    """Den geöffneten Geräteschlüssel zusätzlich mit einem Geheimnis einpacken, das nur der Server aufbewahrt."""
+    if not gekoppelt() or not T.offen() or m_hol("tresor_srv"):
+        return
+    r = os.urandom(32)
+    anfrage("POST", "/api/hub/schluessel_setzen", {"r": r.hex()}, timeout=15)
+    m_setz("tresor_srv", T.einpacken_roh(r))
+
+
+def umschluesseln():
+    """Bestand aus einer Version ohne Verschlüsselung (1.5.0): einmal alles durch die Sichten schreiben, Dateien verschlüsseln."""
+    d = S.db()
+    with S.schreib_sperre:
+        d.execute("BEGIN IMMEDIATE")
+        try:
+            for t, geheim in GEHEIM.items():
+                d.execute("UPDATE %s SET %s" % (t, ", ".join("%s=%s" % (n, n) for n in geheim)))
+            m_setz("tresor_bestand", "1")
+            d.execute("COMMIT")
+        except Exception:
+            d.execute("ROLLBACK")
+            raise
+    wurzel = os.path.join(S.pfad(S.cfg["daten"]), "dateien")
+    for ordner, _, namen in os.walk(wurzel):
+        for n in namen:
+            p = os.path.join(ordner, n)
+            try:
+                with open(p, "rb") as f:
+                    b = f.read()
+                if b[:4] != T.VOR_DATEI:
+                    S.datei_schreiben(p, b)
+            except OSError:
+                pass
+
+
+def entsperren(b, pw):
+    """Bei der Anmeldung (Passwort ist geprüft): den Schlüssel des Geräts öffnen – mit dem Passwort oder, nach Ablauf der Sperrfrist bzw. nach
+    einer Sperre, mit dem Geheimnis des Servers. Ohne Schlüssel keine Anmeldung."""
+    d = S.db()
+    if not T.offen():
+        p = d.execute("SELECT paket FROM tresor WHERE benutzer=?", (b["id"],)).fetchone()
+        key = T.auspacken(pw, p["paket"]) if p else None
+        if key is None and gekoppelt() and m_hol("tresor_srv"):
+            try:
+                x = anfrage("POST", "/api/hub/schluessel", {"passwort": pw}, timeout=15)
+            except Netz:
+                raise Fehler(503, "Die Daten dieses Geräts sind verschlüsselt und lassen sich gerade nur mit dem Server öffnen (Sperrfrist abgelaufen, Gerät war gesperrt, "
+                                  "erste Anmeldung oder Passwort am Server geändert). Bitte mit Verbindung zum Server anmelden – Netzwerk, VPN oder Bluetooth.", {"gesperrt": True})
+            except HostFehler as e:
+                raise Fehler(403, e.text, {"gesperrt": True})
+            key = T.auspacken_roh(bytes.fromhex(x["r"]), m_hol("tresor_srv"))
+            if key is None:
+                raise Fehler(409, "Der am Server hinterlegte Schlüssel passt nicht zu diesem Gerät. Bitte das Gerät neu koppeln.")
+            m_setz("hub_kontakt", time.time())
+            m_setz("hub_fehler", "")
+        if key is None:
+            if tresor_vorhanden():
+                raise Fehler(403, "Die Daten dieses Geräts lassen sich mit diesem Konto nicht öffnen.")
+            key = os.urandom(32)          # erstes Konto eines eigenständigen Geräts bzw. erste Anmeldung nach dem Update von 1.5.0
+        T.schluessel = key
+    konto_merken(b["id"], pw)
+    if m_hol("tresor_bestand") != "1":
+        umschluesseln()
+    if gekoppelt():
+        try:
+            schluessel_hinterlegen()
+        except (Netz, HostFehler):
+            pass
+
+
+def abgemeldet():
+    """Nach dem Abmelden: ist niemand mehr angemeldet, verschwindet der Schlüssel aus dem Arbeitsspeicher."""
+    if not S.db().execute("SELECT 1 FROM sitzungen LIMIT 1").fetchone():
+        T.schluessel = None
 
 
 # ================================================================ Gerät: Zustand
@@ -380,6 +754,8 @@ def status():
             "gebunden": b["name"] if b else "", "login": b["login"] if b else "", "eingerichtet": d.execute("SELECT COUNT(*) FROM benutzer").fetchone()[0] > 0,
             "zuletzt": m_hol("hub_zuletzt"), "kontakt": m_zahl("hub_kontakt"), "offline_tage": tage, "frist": frist_abgelaufen(), "fehler": m_hol("hub_fehler"),
             "offen": offen(), "laeuft": zustand["laeuft"], "netz": zustand["netz"], "umfang": m_hol("hub_umfang"), "plus": len(plus_liste()),
+            "weg": zustand.get("weg") or "", "wahl": m_hol("hub_weg") or "auto", "bt": bt_cfg(), "bt_geladen": bt_geladen(), "bt_max_kb": BT_DATEI_MAX // 1024,
+            "offen_daten": T.offen(), "verfahren": "AES-256-GCM" if T.AES else "SHAKE-256 mit HMAC-SHA-256", "anfrage": bool(m_hol("hub_anfrage")),
             "datensaetze": d.execute("SELECT COUNT(*) FROM daten WHERE weg=0").fetchone()[0],
             "dateien": d.execute("SELECT COUNT(*) FROM dateien WHERE weg=0").fetchone()[0], "runde": m_hol("hub_runde", "0")}
 
@@ -399,28 +775,60 @@ def cfg_anwenden():
 
 
 # ================================================================ Gerät: koppeln, leeren
-def geraet_koppeln(x, sitzung=None):
-    """Einmal-Code beim Server einlösen. x = {qr | adresse, code, name, vertrauen, fingerabdruck}."""
-    d = S.db()
+def ziel_aus(x):
+    """Angaben der Koppelseite → (Adresse für diese Anfrage, Fingerabdruck, Netzwerkadresse oder '', Bluetooth-Auswahl oder None, Code).
+    x = {qr | adresse, code, bt: {adresse, name, kanal}, vertrauen, fingerabdruck}. Ohne Netzwerkadresse läuft alles über Bluetooth."""
     roh, code = str(x.get("qr") or x.get("adresse") or x.get("url") or "").strip(), str(x.get("code") or "")
     mm = re.match(r"^(.*?)/?#k=([A-Za-z0-9\-]+)\s*$", roh)
     if mm:
         roh, code = mm.group(1), code or mm.group(2)
-    try:
-        basis = adresse_rein(roh)
-    except ValueError as e:
-        raise Fehler(422, str(e))
+    bt = bt_rein(x.get("bt"))
+    netz = ""
+    if roh:
+        try:
+            netz = adresse_rein(roh)
+        except ValueError as e:
+            raise Fehler(422, str(e))
+    if not netz and not bt:
+        raise Fehler(422, "Bitte die Adresse des Servers angeben oder den PC für die Bluetooth-Verbindung wählen.")
+    fp = str(x.get("fingerabdruck") or "").lower().replace(":", "") if x.get("vertrauen") else ""
+    if netz and x.get("weg") != "bt":
+        fp = fp or (m_hol("hub_fp") if netz == m_hol("hub_adresse") else "")
+        server_pruefen(netz, fp)          # verständliche Fehler: nicht erreichbar, kein Servicebuch, Zertifikat unbekannt
+        return netz, fp, netz, bt, code
+    letzter = None
+    for schema in ([m_hol("hub_bt_schema")] if m_hol("hub_bt_schema") and bt == bt_cfg() else []) + ["http", "https"]:
+        try:
+            basis = bt_basis(bt, schema)
+            server_pruefen(basis, fp or (m_hol("hub_bt_fp") if bt == bt_cfg() else ""))
+            m_setz("hub_bt_schema", schema)
+            return basis, fp or (m_hol("hub_bt_fp") if bt == bt_cfg() else ""), netz, bt, code
+        except Netz as e:
+            raise Fehler(502, str(e))
+        except Fehler as e:
+            if e.extra.get("zertifikat"):
+                raise
+            letzter = e
+    raise Fehler(502, "Der Server antwortet über Bluetooth nicht. Am PC muss das Servicebuch laufen und dort der Bluetooth-Abgleich eingeschaltet sein "
+                      "(Einstellungen › Benutzer); PC und Gerät müssen in Android per Bluetooth gekoppelt sein. (%s)" % (letzter.text if letzter else ""))
+
+
+def geraet_koppeln(x, sitzung=None):
+    """Einmal-Code beim Server einlösen – über das Netzwerk oder über Bluetooth."""
+    d = S.db()
+    basis, fp, netz, bt, code = ziel_aus(x)
     code = re.sub(r"[^A-Z0-9]", "", code.upper())
     if len(code) != 8:
-        raise Fehler(422, "Bitte den achtstelligen Kopplungscode eingeben, den der Administrator anzeigt (Einstellungen › Benutzer › „Gerät koppeln“).")
+        raise Fehler(422, "Bitte den achtstelligen Kopplungscode eingeben, den der Administrator anzeigt bzw. den du nach der Freigabe abgeholt hast.")
     benutzer = d.execute("SELECT COUNT(*) FROM benutzer").fetchone()[0]
-    if (benutzer or gekoppelt()) and not sitzung and basis != m_hol("hub_adresse"):
+    bekannt = (netz and netz == m_hol("hub_adresse")) or (bt and bt.get("adresse") == bt_cfg().get("adresse"))
+    if (benutzer or gekoppelt()) and not sitzung and not bekannt:
         # ein benutztes Gerät an einen anderen Server hängen darf nur, wer am Gerät angemeldet ist (sonst könnte man seine Daten umleiten)
         raise Fehler(403, "Dieses Gerät ist schon eingerichtet. Zum Koppeln mit einem anderen Server bitte anmelden (Einstellungen › Dieses Gerät) oder das Gerät dort leeren.")
     if sitzung and not gekoppelt() and S.STUFE[sitzung["rolle"]] < 3:
         raise Fehler(403, "Ein eigenständig eingerichtetes Gerät koppelt nur ein Administrator dieses Geräts.")
-    fp = str(x.get("fingerabdruck") or "").lower().replace(":", "") if x.get("vertrauen") else (m_hol("hub_fp") if basis == m_hol("hub_adresse") else "")
-    server_pruefen(basis, fp)          # verständliche Fehler: nicht erreichbar, kein Servicebuch, Zertifikat unbekannt
+    if tresor_vorhanden() and not T.offen() and not m_hol("tresor_srv"):
+        raise Fehler(403, "Die Daten dieses Geräts sind verschlossen. Bitte zuerst anmelden.")
     gid = m_hol("hub_id") or secrets.token_hex(12)
     name = " ".join(str(x.get("name") or "").split())[:60] or socket.gethostname()[:60] or "Gerät"
     try:
@@ -433,20 +841,79 @@ def geraet_koppeln(x, sitzung=None):
         raise Fehler(422, "Das ist dieses Gerät selbst – bitte die Adresse des Servers angeben.")
     if m_hol("hub_kennung") and m_hol("hub_kennung") != r.get("kennung"):
         daten_leeren(alles=True)       # anderer Server: die Daten des bisherigen bleiben nicht auf dem Gerät
+    if not tresor_vorhanden() and not T.offen():
+        T.schluessel = os.urandom(32)  # neues Gerät: Schlüssel entsteht jetzt; er wird gleich am Server hinterlegt und bei der ersten Anmeldung mit dem Passwort eingepackt
+        m_setz("tresor_bestand", "1" if not d.execute("SELECT 1 FROM daten LIMIT 1").fetchone() else "")
+    ueber_bt = basis != netz
     with S.schreib_sperre:
-        if not gekoppelt():        # bisher eigenständig genutzt: der vorhandene Bestand geht an den Server (soweit das gebundene Konto es darf)
+        if not gekoppelt() and T.offen():        # bisher eigenständig genutzt: der vorhandene Bestand geht an den Server (soweit das gebundene Konto es darf)
             for r0 in d.execute("SELECT id,art,d,weg FROM daten ORDER BY v").fetchall():
                 d.execute("INSERT INTO hub_aus(id,art,felder,weg) VALUES(?,?,?,?)", (r0["id"], r0["art"], r0["d"], r0["weg"]))
-        for k, v in (("hub_id", gid), ("hub_name", name), ("hub_adresse", basis), ("hub_fp", fp), ("hub_token", r["token"]), ("hub_kennung", r.get("kennung") or ""),
-                     ("hub_seit", 0), ("hub_sicht", ""), ("hub_kontakt", time.time()), ("hub_gebunden", r["benutzer"]["id"]), ("hub_fehler", ""), ("hub_zuletzt", "")):
+        for k, v in (("hub_id", gid), ("hub_name", name), ("hub_token", r["token"]), ("hub_kennung", r.get("kennung") or ""), ("hub_seit", 0), ("hub_seit_bt", 0),
+                     ("hub_sicht", ""), ("hub_kontakt", time.time()), ("hub_gebunden", r["benutzer"]["id"]), ("hub_fehler", ""), ("hub_zuletzt", ""), ("hub_anfrage", "")):
             m_setz(k, v)
+        if netz:
+            m_setz("hub_adresse", netz)
+            m_setz("hub_fp", fp if not ueber_bt else m_hol("hub_fp"))
+        elif not bekannt:
+            m_setz("hub_adresse", "")
+        if bt:
+            m_setz("hub_bt", json.dumps(bt))
+            if ueber_bt:
+                m_setz("hub_bt_fp", fp)
         d.execute("DELETE FROM sitzungen")
+        d.execute("DELETE FROM tresor")          # Passwort-Fassungen gehören zu den bisherigen Konten
+    zustand.update(weg="bt" if ueber_bt else "netz", weg_zeit=time.time())
     try:
         stamm_holen()
+        if T.offen():
+            m_setz("tresor_srv", "")
+            schluessel_hinterlegen()
     except (Netz, HostFehler) as e:
-        raise Fehler(502, "Gekoppelt, aber die Konten ließen sich nicht laden: %s" % e)
+        raise Fehler(502, "Gekoppelt, aber Konten und Schlüssel ließen sich nicht abgleichen: %s Bitte erneut koppeln." % e)
     anstossen()
-    return {"ok": True, "server": basis, "benutzer": r["benutzer"]}
+    return {"ok": True, "server": netz or ("Bluetooth: " + (bt or {}).get("name", "")), "weg": "bt" if ueber_bt else "netz", "benutzer": r["benutzer"]}
+
+
+def anfrage_stellen(x):
+    """Kopplungscode vom noch nicht gekoppelten Gerät aus anfordern (Anmeldename und Passwort des eigenen Kontos). Nach der Freigabe durch
+    Administrator oder Projektleiter holt das Gerät den Code ab und koppelt sich damit selbst."""
+    basis, fp, netz, bt, _ = ziel_aus(x)
+    name = " ".join(str(x.get("name") or "").split())[:60] or socket.gethostname()[:60] or "Gerät"
+    try:
+        r = anfrage("POST", "/api/hub/anfrage", {"login": str(x.get("login") or ""), "passwort": str(x.get("passwort") or ""), "name": name, "bemerkung": str(x.get("bemerkung") or "")[:300]},
+                    basis=basis, fp=fp, token="")
+    except Netz as e:
+        raise Fehler(502, str(e))
+    except HostFehler as e:
+        raise Fehler(e.code if e.code in (401, 403, 409, 429) else 502, e.text)
+    m_setz("hub_anfrage", json.dumps({"id": r["id"], "abhol": r["abhol"], "adresse": netz, "bt": bt, "weg": "bt" if basis != netz else "", "fp": fp, "name": name,
+                                      "benutzer": r["benutzer"]["name"], "zeit": S.jetzt()}))
+    return {"status": "offen", "benutzer": r["benutzer"]["name"]}
+
+
+def anfrage_pruefen(sitzung=None):
+    """Stand der eigenen Anfrage beim Server erfragen; ist sie freigegeben, den Code abholen und sofort koppeln."""
+    a = S._json(m_hol("hub_anfrage"), {})
+    if not a.get("id"):
+        return {"status": "keine"}
+    ang = {"adresse": a.get("adresse") or "", "bt": a.get("bt"), "weg": a.get("weg") or "", "vertrauen": bool(a.get("fp")), "fingerabdruck": a.get("fp") or "", "name": a.get("name")}
+    basis, fp, _, _, _ = ziel_aus(ang)
+    try:
+        r = anfrage("POST", "/api/hub/abholen", {"id": a["id"], "abhol": a["abhol"]}, basis=basis, fp=fp, token="")
+    except Netz as e:
+        raise Fehler(502, str(e))
+    except HostFehler as e:
+        if e.code == 404:
+            m_setz("hub_anfrage", "")
+            return {"status": "abgelehnt", "hinweis": "Die Anfrage gibt es am Server nicht mehr."}
+        raise Fehler(502, e.text)
+    if r.get("status") == "frei":
+        erg = geraet_koppeln(dict(ang, code=r["code"]), sitzung)
+        return dict(erg, status="gekoppelt")
+    if r.get("status") != "offen":
+        m_setz("hub_anfrage", "")
+    return {"status": r.get("status"), "benutzer": a.get("benutzer"), "zeit": a.get("zeit"), "von": r.get("von") or ""}
 
 
 def daten_leeren(alles=False, aus=True):
@@ -456,13 +923,16 @@ def daten_leeren(alles=False, aus=True):
         d.execute("BEGIN IMMEDIATE")
         try:
             for t in ("daten", "dateien", "konflikte", "hub_basis", "hub_datei", "mailversand") + (("hub_aus",) if aus or alles else ()) \
-                    + (("benutzer", "sitzungen", "kontomail", "postausgang", "verlauf") if alles else ()):
-                d.execute("DELETE FROM %s" % t)
+                    + (("benutzer", "sitzungen", "kontomail", "postausgang", "verlauf", "tresor") if alles else ()):
+                d.execute("DELETE FROM main.%s" % t)       # an den Sichten vorbei: geht auch, wenn die Daten verschlossen sind
             if alles:
-                d.execute("DELETE FROM meta WHERE k LIKE 'hub_%' AND k NOT IN ('hub_id','hub_runde')")
+                d.execute("DELETE FROM meta WHERE (k LIKE 'hub_%' OR k LIKE 'tresor_%') AND k NOT IN ('hub_id','hub_runde')")
+                T.schluessel = None
                 d.execute("UPDATE meta SET v=? WHERE k='kennung'", (secrets.token_hex(8),))     # die Oberfläche erkennt daran: anderer Bestand
             else:
                 m_setz("hub_seit", 0)
+                m_setz("hub_seit_bt", 0)
+                m_setz("hub_bt_geladen", "[]")
                 m_setz("hub_sicht", "")
                 m_setz("hub_versand", 0)
             m_setz("hub_runde", int(m_zahl("hub_runde")) + 1)
@@ -502,13 +972,16 @@ def stamm_holen(timeout=20):
                     d.execute("DELETE FROM sitzungen WHERE benutzer=?", (b["id"],))      # Passwort geändert oder Gerät umgebunden: neu anmelden
             d.execute("DELETE FROM benutzer WHERE id NOT IN (%s)" % ",".join("?" * len(ids)), ids)
             d.execute("DELETE FROM sitzungen WHERE benutzer<>?", (x.get("gebunden") or "",))
-            if m_hol("hub_mail_lokal") != "1":
-                d.execute("DELETE FROM kontomail WHERE benutzer<>?", (x.get("gebunden") or "",))
+            d.execute("DELETE FROM tresor WHERE benutzer<>?", (x.get("gebunden") or "",))
+            if m_hol("hub_mail_lokal") != "1" and T.offen():
+                d.execute("DELETE FROM main.kontomail WHERE benutzer<>?", (x.get("gebunden") or "",))
                 km = x.get("kontomail")
-                if km:
-                    d.execute("INSERT INTO kontomail(benutzer,d,pw) VALUES(?,?,'') ON CONFLICT(benutzer) DO UPDATE SET d=excluded.d", (x["gebunden"], km["d"]))      # Passwort des Mail-Kontos gibt man am Gerät einmal selbst ein
+                if km and d.execute("SELECT 1 FROM main.kontomail WHERE benutzer=?", (x["gebunden"],)).fetchone():
+                    d.execute("UPDATE kontomail SET d=? WHERE benutzer=?", (km["d"], x["gebunden"]))
+                elif km:
+                    d.execute("INSERT INTO kontomail(benutzer,d,pw) VALUES(?,?,'')", (x["gebunden"], km["d"]))      # Passwort des Mail-Kontos gibt man am Gerät einmal selbst ein
                 else:
-                    d.execute("DELETE FROM kontomail WHERE benutzer=?", (x.get("gebunden") or "",))
+                    d.execute("DELETE FROM main.kontomail WHERE benutzer=?", (x.get("gebunden") or "",))
             m_setz("hub_cfg", json.dumps(x.get("cfg") or {}))
             m_setz("hub_gebunden", x.get("gebunden") or "")
             m_setz("hub_name", x.get("geraet") or m_hol("hub_name"))
@@ -617,6 +1090,57 @@ def senden():
                     raise
 
 
+def holen_bt(anlage=None):
+    """Über Bluetooth: von selbst nur Stammdaten (Kunden, Objekte, Anlagen, Vorgaben) und die Daten der Anlagen, die am Gerät angefordert
+    wurden. anlage = alles zu dieser einen Anlage jetzt holen. Der Stand des Netzwerk-Abgleichs bleibt davon unberührt – er holt später alles nach."""
+    d = S.db()
+    seit = 0 if anlage else int(max(m_zahl("hub_seit_bt"), m_zahl("hub_seit")))
+    for i in range(5000):
+        q = dict({"seit": seit, "kennung": m_hol("hub_kennung"), "nur": "keine" if anlage else "stamm", "voll": anlage or ",".join(bt_geladen())}, **umfang_q())
+        x = anfrage("GET", "/api/sync?" + urlencode(q), timeout=180)
+        with S.schreib_sperre:
+            d.execute("BEGIN IMMEDIATE")
+            try:
+                for e in x.get("eintraege") or []:
+                    lokal_setzen(d, e)
+                seit = int(x.get("bis") or seit)
+                if not anlage:
+                    m_setz("hub_seit_bt", seit)
+                d.execute("COMMIT")
+            except Exception:
+                d.execute("ROLLBACK")
+                raise
+        if not x.get("mehr"):
+            break
+
+
+def anlage_laden(aid):
+    """Am Gerät angefordert: alle Daten einer Anlage holen (über Bluetooth; im Netzwerk kommt ohnehin alles)."""
+    if not S.ID_OK.match(str(aid or "")):
+        raise Fehler(400, "Ungültige Kennung.")
+    if not sync_sperre.acquire(timeout=300):
+        raise Fehler(503, "Der Abgleich läuft noch. Bitte gleich noch einmal versuchen.")
+    try:
+        w = ziel(frisch=True)[0]
+        if m_hol("hub_umfang") == "zugewiesen" and aid not in plus_liste():
+            m_setz("hub_plus", json.dumps((plus_liste() + [aid])[-200:]))
+        if w == "bt":
+            holen_bt(aid)
+            if aid not in bt_geladen():
+                m_setz("hub_bt_geladen", json.dumps((bt_geladen() + [aid])[-500:]))
+            dateien_abgleichen(bt=True)
+        else:
+            holen(m_hol("hub_umfang") == "zugewiesen")
+            dateien_abgleichen()
+    except Netz as e:
+        raise Fehler(503, str(e))
+    except HostFehler as e:
+        raise Fehler(502, e.text)
+    finally:
+        sync_sperre.release()
+    return status()
+
+
 def holen(voll=False):
     """Änderungen des Servers holen (im gewählten Umfang). voll bzw. geänderte Freigaben: alles neu und Entferntes vom Gerät nehmen."""
     d = S.db()
@@ -662,6 +1186,7 @@ def holen(voll=False):
                 d.execute("DELETE FROM hub_basis WHERE id IN (%s)" % ",".join("?" * len(teil)), teil)
             if weg:
                 m_setz("hub_runde", int(m_zahl("hub_runde")) + 1)     # die Oberfläche lädt daraufhin neu und entfernt, was fehlt
+    m_setz("hub_seit_bt", int(m_zahl("hub_seit")))
 
 
 def datei_fp(r):
@@ -673,26 +1198,28 @@ def datei_laden(fid):
     inhalt = anfrage("GET", "/api/dateien/%s?download=1" % quote(fid), timeout=300)
     if not isinstance(inhalt, (bytes, bytearray)):
         raise HostFehler(502, "Unerwartete Antwort beim Laden einer Datei.")
-    ziel = S.datei_pfad(fid)
-    os.makedirs(os.path.dirname(ziel), exist_ok=True)
-    with open(ziel + ".tmp", "wb") as f:
-        f.write(inhalt)
-    os.replace(ziel + ".tmp", ziel)
+    S.datei_schreiben(S.datei_pfad(fid), bytes(inhalt))
 
 
 def datei_nachladen(fid):
-    """Datei, deren Inhalt (noch) nicht auf dem Gerät liegt, bei Bedarf vom Server holen. → True, wenn sie jetzt da ist."""
+    """Datei, deren Inhalt (noch) nicht auf dem Gerät liegt, bei Bedarf vom Server holen. → True, wenn sie jetzt da ist.
+    Über Bluetooth nur kleine Dateien – Bilder und PDFs darüber kommen erst mit dem Netzwerk."""
     if not gekoppelt():
         return False
     try:
+        if ziel()[0] == "bt":
+            r = S.db().execute("SELECT groesse FROM main.dateien WHERE id=?", (fid,)).fetchone()
+            if not r or int(r["groesse"] or 0) > BT_DATEI_MAX:
+                return False
         datei_laden(fid)
         return True
     except (Netz, HostFehler):
         return False
 
 
-def dateien_abgleichen():
-    """Dateien (Fotos, Dokumente, Pläne) in beide Richtungen: neue des Geräts hochladen, die des Servers laden, Angaben und Löschungen abgleichen."""
+def dateien_abgleichen(bt=False):
+    """Dateien (Fotos, Dokumente, Pläne) in beide Richtungen: neue des Geräts hochladen, die des Servers laden, Angaben und Löschungen abgleichen.
+    bt = über Bluetooth: nur Dateien bis BT_DATEI_MAX und nur zu den angeforderten Anlagen; alles Größere wartet auf das Netzwerk."""
     d = S.db()
     setz = lambda fid, fp: d.execute("INSERT INTO hub_datei(id,fp) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET fp=excluded.fp", (fid, fp))
     stand = {r["id"]: r["fp"] for r in d.execute("SELECT id,fp FROM hub_datei")}
@@ -703,8 +1230,9 @@ def dateien_abgleichen():
         if r["weg"] or not os.path.exists(p):
             setz(r["id"], "lokal")
             continue
-        with open(p, "rb") as f:
-            inhalt = f.read()
+        if bt and int(r["groesse"] or 0) > BT_DATEI_MAX:
+            continue                   # bleibt vorgemerkt, bis das Netzwerk erreichbar ist
+        inhalt = S.datei_lesen(p)
         q = {"id": r["id"], "anlage": r["anlage"] or "", "name": r["name"], "kat": r["kat"] or "", "bezug": r["bezug"] or "", "meta": r["meta"] or "{}"}
         try:
             anfrage("POST", "/api/dateien?" + urlencode(q), roh=inhalt, timeout=600)
@@ -714,9 +1242,9 @@ def dateien_abgleichen():
                 raise
             setz(r["id"], "abgelehnt")
             S.verlauf("Abgleich", "Datei vom Server nicht übernommen", "%s: %s" % (r["name"], e.text))
-    if m_hol("hub_umfang") == "nichts":
+    if m_hol("hub_umfang") == "nichts" or (bt and not bt_geladen()):
         return
-    x = anfrage("GET", "/api/hub/dateien?" + urlencode(umfang_q()), timeout=120)
+    x = anfrage("GET", "/api/hub/dateien?" + urlencode(dict(umfang_q(), **({"anlagen": ",".join(bt_geladen())} if bt else {}))), timeout=120)
     host = {f["id"]: f for f in x.get("liste") or []}
     stand = {r["id"]: r["fp"] for r in d.execute("SELECT id,fp FROM hub_datei")}
     grenze = int(m_zahl("hub_gross_mb")) * 1048576
@@ -746,13 +1274,15 @@ def dateien_abgleichen():
                         raise
                     d.execute("UPDATE dateien SET kat=?, meta=?, weg=?, weg_am=? WHERE id=?", (f.get("kat"), f.get("meta"), 1 if f.get("weg") else 0, f.get("weg_am"), fid))
             setz(fid, hf)
+        if bt:
+            grenze = BT_DATEI_MAX
         if not f.get("weg") and not os.path.exists(S.datei_pfad(fid)) and (not grenze or int(f.get("groesse") or 0) <= grenze):
             try:
                 datei_laden(fid)
             except HostFehler as e:
                 if e.code != 404:
                     raise
-    for fid, fp in stand.items():                                   # 3. am Server nicht mehr vorhanden bzw. nicht mehr im Umfang
+    for fid, fp in ({} if bt else stand).items():                   # 3. am Server nicht mehr vorhanden bzw. nicht mehr im Umfang (über Bluetooth ist die Liste unvollständig)
         if fid not in host and fp not in ("lokal", "abgelehnt"):
             d.execute("DELETE FROM dateien WHERE id=?", (fid,))
             d.execute("DELETE FROM hub_datei WHERE id=?", (fid,))
@@ -777,20 +1307,28 @@ def nebenbei():
 
 
 def sync(voll=False):
-    """Ein vollständiger Abgleich mit dem Server. Gibt den Status zurück; ohne Verbindung arbeitet das Gerät einfach weiter."""
+    """Ein Abgleich mit dem Server über den gerade erreichbaren Weg. Über das Netzwerk alles; über Bluetooth Stammdaten, die eigenen Änderungen
+    und angeforderte Anlagen. Sind die Daten verschlossen (niemand angemeldet), werden nur Konten und Sperren abgefragt."""
     if not gekoppelt():
         return status()
     if not sync_sperre.acquire(timeout=600):
         return status()
     zustand.update(laeuft=True, versuch=time.time(), dateien=False)
     try:
+        frist_pruefen()
+        bt = ziel(frisch=True)[0] == "bt"
         stamm_holen()
         zustand["netz"] = True
-        senden()
-        holen(voll)
-        dateien_abgleichen()
-        nebenbei()
-        m_setz("hub_zuletzt", S.jetzt())
+        if T.offen():
+            schluessel_hinterlegen()
+            senden()
+            if bt:
+                holen_bt()
+            else:
+                holen(voll)
+            dateien_abgleichen(bt=bt)
+            nebenbei()
+            m_setz("hub_zuletzt", S.jetzt())
         m_setz("hub_kontakt", time.time())
         m_setz("hub_fehler", "")
     except Netz:
@@ -800,9 +1338,13 @@ def sync(voll=False):
         if e.code == 410:                     # Fernlöschung durch den Administrator
             S.log.warning("Fernlöschung: Daten dieses Geräts werden entfernt")
             daten_leeren(alles=True)
+        elif e.extra.get("kopplung") in ("gesperrt", "ohne-konto"):      # am Server gesperrt (Administrator oder eigenes Konto): Daten verschließen
+            sperren_lokal(e.text)
         else:
             m_setz("hub_fehler", e.text)
             S.log.warning("Abgleich mit dem Server: %s %s", e.code, e.text)
+    except T.TresorZu:
+        pass
     except Exception:
         S.log.exception("Fehler beim Abgleich mit dem Server")
         m_setz("hub_fehler", "Interner Fehler beim Abgleich (siehe server.log auf dem Gerät).")
@@ -823,6 +1365,7 @@ def schleife():
         try:
             if not gekoppelt() or zustand["laeuft"]:
                 continue
+            frist_pruefen()
             alt, takt = time.time() - zustand["versuch"], float(S.cfg.get("hub_takt", 10))
             if ((offen() or zustand.get("dateien")) and alt >= (1.5 if zustand["netz"] else 6) * takt) or alt >= (12 if zustand["netz"] else 6) * takt:
                 sync()
@@ -837,6 +1380,15 @@ def geraet_offen(h, m, was):
         return h.antwort(200, status())
     if was == "koppeln" and m == "POST":
         return h.antwort(200, geraet_koppeln(h.json_body(8192), h.ich(pflicht=False)))
+    if was == "anfragen" and m == "POST":      # Kopplungscode anfordern (wartet auf Freigabe)
+        if gekoppelt() and not h.ich(pflicht=False):
+            raise Fehler(403, "Dieses Gerät ist schon gekoppelt.")
+        return h.antwort(200, anfrage_stellen(h.json_body(8192)))
+    if was == "anfrage" and m == "GET":        # Stand der Anfrage; nach der Freigabe koppelt das Gerät sich selbst
+        return h.antwort(200, anfrage_pruefen(h.ich(pflicht=False)))
+    if was == "anfrage" and m == "DELETE":
+        m_setz("hub_anfrage", "")
+        return h.antwort(200, {"status": "keine"})
     raise Fehler(404, "Unbekannte Anfrage.")
 
 
@@ -850,6 +1402,17 @@ def geraet_api(h, m, t, q, ich):
     x = h.json_body(8192)
     if a == "jetzt":
         return h.antwort(200, sync(bool(x.get("voll"))))
+    if a == "laden":           # Daten einer Anlage anfordern (Bluetooth überträgt von selbst nur Stammdaten)
+        return h.antwort(200, anlage_laden(x.get("anlage")))
+    if a == "weg":             # Weg zum Server: auto (Netzwerk, sonst Bluetooth), netz, bt; dazu Auswahl des PCs für Bluetooth
+        if "bt" in x:
+            b = bt_rein(x["bt"])
+            m_setz("hub_bt", json.dumps(b) if b else "")
+            if not b or b != bt_cfg():
+                m_setz("hub_bt_schema", "")
+        m_setz("hub_weg", x.get("wahl") if x.get("wahl") in ("netz", "bt") else "")
+        zustand["weg_zeit"] = 0
+        return h.antwort(200, sync())
     if a == "umfang":
         u = x.get("umfang") if x.get("umfang") in ("", "zugewiesen", "nichts") else ""
         m_setz("hub_umfang", u)
@@ -891,6 +1454,7 @@ def geraet_api(h, m, t, q, ich):
             raise Fehler(422, str(e))
         fp = str(x.get("fingerabdruck") or "").lower().replace(":", "") if x.get("vertrauen") else ""
         st = server_pruefen(basis, fp)
+        zustand["weg_zeit"] = 0
         if m_hol("hub_kennung") and st.get("kennung") != m_hol("hub_kennung"):
             raise Fehler(409, "Unter dieser Adresse antwortet ein anderer Server. Für einen anderen Server das Gerät leeren und neu koppeln.")
         m_setz("hub_adresse", basis)
@@ -912,7 +1476,8 @@ def qr_nachladen(k):
         return None
     if m_hol("hub_umfang") == "nichts":
         m_setz("hub_umfang", "zugewiesen")
-    if m_hol("hub_umfang") == "zugewiesen":
-        m_setz("hub_plus", json.dumps((plus_liste() + [aid])[-200:] if aid not in plus_liste() else plus_liste()))
-    sync(True)
+    try:
+        anlage_laden(aid)
+    except Fehler:
+        return None
     return aid

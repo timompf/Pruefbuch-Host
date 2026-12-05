@@ -1,5 +1,5 @@
 // BMA Servicebuch – Start, Anmeldung, Navigation, Übersicht (Wartungsverzeichnis), Kunden/Objekte/Anlagen, Termine, Mängel
-import { A, UI, $, $$, esc, de, heute, dialog, frage, felder, lesen, pflicht, toast, klein, sortDe, jahrVon, quartalVon, mehrzahl } from './kern.js';
+import { A, UI, $, $$, esc, de, heute, dialog, frage, felder, lesen, pflicht, toast, klein, sortDe, jahrVon, quartalVon, mehrzahl, btListe, btAuswahl, btGewaehlt } from './kern.js';
 import * as SP from './speicher.js';
 import { S, hol, liste, speichere, loesche, api, beobachte } from './speicher.js';
 import * as F from './fach.js';
@@ -46,7 +46,23 @@ async function appStarten() {
   zeigen();
   SP.abgleich();
   technikerHolen();
+  // Administrator und Projektleiter: auf wartende Kopplungsanfragen hinweisen (Freigabe unter Einstellungen › Dieses Gerät bzw. Benutzer)
+  if (!S.geraet && F.ROLLEN.indexOf(S.benutzer?.rolle) >= 2) api('kopplung/anfragen').then(r => { const n = r.liste.filter(a => a.status === 'offen').length; if (n) toast(`${mehrzahl(n, 'Kopplungsanfrage wartet', 'Kopplungsanfragen warten')} auf deine Freigabe (Einstellungen › Dieses Gerät).`); }).catch(() => {});
 }
+/** Gerät im Abgleich über Bluetooth: von selbst kommen nur Stammdaten – die übrigen Daten einer Anlage lädt man hier nach. */
+async function btHinweis(el, aid) {
+  if (!S.geraet) return;
+  const st = await SP.geraetStatus(); if (!st || haupt() !== el || !location.hash.startsWith('#/anlage/' + encodeURIComponent(aid))) return;
+  $('#bt-hinweis')?.remove();
+  if (!st.gekoppelt || st.weg !== 'bt' || st.bt_geladen.includes(aid)) return;
+  el.insertAdjacentHTML('afterbegin', `<div class="karte hinweis" id="bt-hinweis"><b>Abgleich über Bluetooth:</b> Von dieser Anlage sind nur die Stammdaten auf dem Gerät. Prüfungen, Mängel, Einsätze und kleine Dokumente (bis ${st.bt_max_kb} KB) werden auf Anforderung geladen; größere Bilder und PDFs kommen erst über das Netzwerk.
+    <button class="b" data-a="btLaden" data-id="${esc(aid)}">Daten dieser Anlage laden</button></div>`);
+}
+A.btLaden = async el => {
+  el.disabled = true; el.textContent = 'Lade über Bluetooth …';
+  try { await api('geraet/laden', { methode: 'POST', daten: { anlage: el.dataset.id } }); await SP.abgleich(); toast('Daten der Anlage geladen.'); } catch (e) { toast(e.message, 'fehler'); }
+  neuZeichnen();
+};
 async function technikerHolen() {
   try { const i = await api('ich'); if (i.benutzer) { S.benutzer = { ...S.benutzer, ...i.benutzer }; await SP.metaSetz('sitzung', { token: S.token, benutzer: S.benutzer, kennung: S.kennung }); } if (i.server) await SP.serverMerken(i.server); } catch (e) { /* offline */ }
   try { const x = await api('techniker'); F.technikerSetzen(x.liste); await SP.metaSetz('techniker', x.liste); }
@@ -61,7 +77,7 @@ function sperreStarten() {
     let min = 0; try { min = +localStorage.getItem('servicebuch-sperre') || 0; } catch (e) { }
     // Offline-Frist: läuft sie während der Sitzung ab, endet die Sitzung (Service Assistant v87); Anmelden geht dann nur mit Verbindung zum Server
     if (S.token && !document.body.classList.contains('anmeldeseite') && !S.laeuft && await SP.fristAbgelaufen()) {
-      await SP.abgleich(); if (await SP.fristAbgelaufen()) { await SP.abmelden(); $$('dialog[open]').forEach(d => d.close()); location.hash = '#/'; anmeldung('Die Offline-Frist ist abgelaufen: Seit dem letzten Kontakt mit dem Server ist zu viel Zeit vergangen. Bitte mit Verbindung zum Server neu anmelden. Nicht abgeglichene Änderungen bleiben auf diesem Gerät gespeichert.'); return; }
+      await SP.abgleich(); if (await SP.fristAbgelaufen()) { await SP.abmelden(); $$('dialog[open]').forEach(d => d.close()); location.hash = '#/'; anmeldung('Die Sperrfrist ist abgelaufen: Seit dem letzten Kontakt mit dem Server ist zu viel Zeit vergangen. Bitte mit Verbindung zum Server neu anmelden. Nicht abgeglichene Änderungen bleiben auf diesem Gerät gespeichert.'); return; }
     }
     if (!min || !S.token || document.body.classList.contains('anmeldeseite') || Date.now() - letzteEingabe < min * 60000) return;
     if (document.activeElement?.closest?.('dialog[open]') && $('dialog[open] canvas')) return;     // nicht mitten in einer Unterschrift
@@ -95,7 +111,7 @@ async function anmeldung(meldung = '', ohneServer = false) {
   document.body.innerHTML = `<main class="anmelden"><h1>BMA Servicebuch</h1>${meldung ? `<p class="hinweis">${esc(meldung)}</p>` : ''}
     <form id="anm">${felder([['login', 'Anmeldename', 'text', { pflicht: true }], ['passwort', 'Passwort', 'text', { pflicht: true }]])}
     <p class="fehler" aria-live="polite"></p><button class="b primaer">Anmelden</button></form>
-    <p class="mut klein">${g ? (g.frist ? 'Die Offline-Frist ist abgelaufen: Anmelden geht erst wieder mit Verbindung zum Server (WLAN bzw. VPN).' : 'Anmelden und Arbeiten gehen auch ohne Verbindung zum Server.') : status ? 'Server erreichbar.' : 'Keine Verbindung zum Server – Anmeldung ist nur möglich, wenn sich dieser Benutzer auf diesem Gerät schon einmal mit Verbindung angemeldet hat.'}</p>
+    <p class="mut klein">${g ? (g.frist ? 'Die Sperrfrist ist abgelaufen: Die Daten bleiben verschlüsselt, bis du dich mit Verbindung zum Server anmeldest (Netzwerk, VPN oder Bluetooth).' : `Anmelden und Arbeiten gehen auch ohne Verbindung zum Server${g.gekoppelt && g.offline_tage ? ` – bis ${g.offline_tage} Tage nach dem letzten Kontakt (Sperrfrist)` : ''}. Die Daten liegen verschlüsselt auf dem Gerät.`) : status ? 'Server erreichbar.' : 'Keine Verbindung zum Server – Anmeldung ist nur möglich, wenn sich dieser Benutzer auf diesem Gerät schon einmal mit Verbindung angemeldet hat.'}</p>
     ${status?.registrierung ? '<p><button type="button" class="b" data-a="registrieren">Noch kein Zugang? Registrieren</button></p>' : ''}
     ${g ? `<p class="mut klein" id="geraetserver">${g.gekoppelt ? `Dieses Gerät ist an das Konto von <b>${esc(g.gebunden || '?')}</b> gebunden und mit ${esc(g.server)} gekoppelt${g.zuletzt ? ` (letzter Abgleich ${esc(de(g.zuletzt))})` : ''}.${g.fehler ? ` <span class="fehler">${esc(g.fehler)}</span>` : ''}` : 'Dieses Gerät arbeitet ohne Server.'} <button type="button" class="b mini" data-a="geraetKoppeln">${g.gekoppelt ? 'Neu koppeln' : 'Mit Server koppeln'}</button></p>` : ''}</main>`;
   if (g?.login && !$('#f-login').value) $('#f-login').value = g.login;
@@ -119,39 +135,90 @@ async function anmeldung(meldung = '', ohneServer = false) {
     } catch (err) { f.textContent = err.message; }
   });
 }
-/** Gerät (Android-App, geraet.py) mit dem Server koppeln: Kopplungs-QR des Administrators scannen oder Adresse und Einmal-Code eintippen.
- *  Der Code gilt einmal und 15 Minuten; das Gerät ist danach an das Konto gebunden, für das der Administrator ihn erzeugt hat. */
+/** Gerät (Android-App, geraet.py) mit dem Server koppeln – über das Netzwerk oder über Bluetooth: Kopplungs-QR scannen oder Adresse bzw. PC und
+ *  Einmal-Code eintippen. Wer noch keinen Code hat, fordert ihn hier mit seinem Konto an; nach der Freigabe koppelt sich das Gerät selbst. */
 async function koppelSeite(g, meldung = '', zurueck = false) {
   document.body.className = 'anmeldeseite';
-  document.body.innerHTML = `<main class="anmelden"><h1>BMA Servicebuch</h1>${meldung ? `<p class="hinweis">${esc(meldung)}</p>` : ''}<p><b>Gerät mit dem Server koppeln.</b> Dein Administrator erzeugt dafür am Server unter
-    Einstellungen › Benutzer › „Gerät koppeln“ einen Code für dein Konto. Scanne den angezeigten QR-Code – oder tippe Adresse und Code ein.</p>
-    <form id="kop">${felder([['url', 'Adresse des Servers', 'text', { pflicht: true, platz: 'z. B. http://servicebuch:8080', std: g.server || '' }], ['code', 'Kopplungscode (8 Zeichen)', 'text', { pflicht: true, platz: 'ABCD-2345' }], ['name', 'Name dieses Geräts', 'text', { std: geraetName() }]])}
-    <p class="fehler" aria-live="polite"></p><div class="knopfreihe"><button type="button" class="b" id="kop-qr">Kopplungs-QR scannen</button><button class="b primaer">Koppeln</button></div></form>
-    <p class="mut klein">Zum Koppeln braucht das Gerät das Firmennetz (WLAN) oder das VPN. Danach liegen Konto, Kundendaten und Dokumente auch auf diesem Gerät: Es lässt sich ohne Verbindung in vollem Umfang nutzen und gleicht von selbst ab, sobald der Server erreichbar ist.</p>
+  if (g.anfrage) return anfrageSeite(g, meldung);
+  const bt = btListe();
+  document.body.innerHTML = `<main class="anmelden"><h1>BMA Servicebuch</h1>${meldung ? `<p class="hinweis">${esc(meldung)}</p>` : ''}<p><b>Gerät mit dem Server koppeln.</b> Dafür brauchst du einen Einmal-Code für dein Konto:
+    Dein Administrator zeigt ihn als QR-Code (Einstellungen › Benutzer › „Gerät koppeln“) – oder du forderst ihn unten selbst an.</p>
+    <form id="kop">${bt ? `<fieldset class="feld"><legend>Verbindung zum Server</legend><label class="radio"><input type="radio" name="weg" value="netz" checked> Netzwerk (WLAN, VPN)</label> <label class="radio"><input type="radio" name="weg" value="bt"> Bluetooth (PC in der Nähe, ohne Netzwerk)</label></fieldset>` : ''}
+    <div data-weg="netz">${felder([['url', 'Adresse des Servers', 'text', { platz: 'z. B. http://servicebuch:8080', std: g.server && !g.server.startsWith('Bluetooth') ? g.server : '' }]])}</div>
+    ${bt ? `<div data-weg="bt" hidden><label class="feld"><span>PC mit dem Servicebuch (in Android per Bluetooth gekoppelt)</span>${btAuswahl('kop-bt', g.bt?.adresse)}</label></div>` : ''}
+    ${felder([['code', 'Kopplungscode (8 Zeichen)', 'text', { platz: 'ABCD-2345' }], ['name', 'Name dieses Geräts', 'text', { std: geraetName() }]])}
+    <p class="fehler" aria-live="polite"></p><div class="knopfreihe"><button type="button" class="b" id="kop-qr">Kopplungs-QR scannen</button><button class="b primaer">Koppeln</button></div>
+    <details id="kop-anf"><summary>Noch keinen Code? Code anfordern</summary><p class="mut">Mit Anmeldename und Passwort deines Kontos. Administrator oder Projektleiter geben die Anfrage frei – danach erhält dieses Gerät einmalig einen Einmal-Code und koppelt sich damit von selbst.</p>
+    ${felder([['alogin', 'Anmeldename', 'text'], ['apw', 'Passwort', 'text']])}<button type="button" class="b" id="kop-anfordern">Code anfordern</button></details></form>
+    <p class="mut klein">Nach dem Koppeln liegen Konto, Kundendaten und Dokumente verschlüsselt auf diesem Gerät: Es lässt sich ohne Verbindung in vollem Umfang nutzen und gleicht von selbst ab, sobald der Server erreichbar ist.
+    Über Bluetooth kommen von selbst nur Stammdaten; alles Weitere wird je Anlage angefordert, größere Bilder und PDFs kommen über das Netzwerk.</p>
     <p>${zurueck ? '<button type="button" class="b" id="kop-zur">Abbrechen</button> ' : ''}${g.eingerichtet ? '' : '<button type="button" class="b" id="kop-ohne">Ohne Server verwenden</button>'}</p></main>`;
-  $('#f-code').autocapitalize = 'characters'; $('#f-code').autocomplete = 'off';
-  const f = $('.fehler'), koppeln = async (daten) => {
-    f.textContent = 'Kopple …';
-    try {
-      const x = await SP.geraetKoppeln({ name: $('#f-name').value, ...daten });
-      await SP.lokalVerwerfen();
-      anmeldung(`Gekoppelt. Dieses Gerät gehört jetzt zum Konto von ${x.benutzer.name} – bitte mit dessen Passwort anmelden. Die Daten werden im Hintergrund geladen.`);
-    } catch (e) {
-      if (e.extra?.zertifikat && e.extra.fingerabdruck) {
-        const fp = e.extra.fingerabdruck.replace(/(..)(?=.)/g, '$1:').toUpperCase();
-        f.textContent = '';
-        if (await frage('Zertifikat des Servers', `${e.message} Fingerabdruck (SHA-256): ${fp}. Diesem Server dauerhaft vertrauen?`, 'Vertrauen')) return koppeln({ ...daten, vertrauen: true, fingerabdruck: e.extra.fingerabdruck });
-      } else f.textContent = e.message;
+  $('#f-code').autocapitalize = 'characters'; $('#f-code').autocomplete = 'off'; $('#f-apw').type = 'password';
+  const weg = () => $('#kop [name=weg]:checked')?.value || 'netz';
+  $$('#kop [name=weg]').forEach(r => r.addEventListener('change', () => $$('#kop [data-weg]').forEach(d => { d.hidden = d.dataset.weg !== weg(); })));
+  /** Angaben zur Verbindung: Netzwerkadresse und/oder gewählter PC; über welchen Weg jetzt */
+  const verbindung = () => {
+    const x = { name: $('#f-name').value, weg: weg() === 'bt' ? 'bt' : '' };
+    if (weg() === 'bt') { x.bt = btGewaehlt('kop-bt'); if (!x.bt) throw new Error('Bitte den PC wählen. Er muss in den Bluetooth-Einstellungen von Android gekoppelt sein.'); }
+    else { x.adresse = $('#f-url').value.trim(); if (!x.adresse) throw new Error('Bitte die Adresse des Servers angeben.'); }
+    return x;
+  };
+  const f = $('#kop > .fehler'), mitZertifikat = async (tun, daten) => {
+    try { return await tun(daten); }
+    catch (e) {
+      if (!(e.extra?.zertifikat && e.extra.fingerabdruck)) throw e;
+      const fp = e.extra.fingerabdruck.replace(/(..)(?=.)/g, '$1:').toUpperCase();
+      f.textContent = '';
+      if (await frage('Zertifikat des Servers', `${e.message} Fingerabdruck (SHA-256): ${fp}. Diesem Server dauerhaft vertrauen?`, 'Vertrauen')) return tun({ ...daten, vertrauen: true, fingerabdruck: e.extra.fingerabdruck });
+      return null;
     }
   };
-  $('#kop').addEventListener('submit', e => { e.preventDefault(); try { pflicht(e.target); koppeln({ adresse: $('#f-url').value, code: $('#f-code').value }); } catch (err) { f.textContent = err.message; } });
+  const koppeln = async daten => {
+    f.textContent = 'Kopple …';
+    try {
+      const x = await mitZertifikat(SP.geraetKoppeln, daten); if (!x) return;
+      await SP.lokalVerwerfen();
+      anmeldung(`Gekoppelt${x.weg === 'bt' ? ' über Bluetooth' : ''}. Dieses Gerät gehört jetzt zum Konto von ${x.benutzer.name} – bitte mit dessen Passwort anmelden. Die Daten werden im Hintergrund geladen.`);
+    } catch (e) { f.textContent = e.message; }
+  };
+  $('#kop').addEventListener('submit', e => { e.preventDefault(); try { if (!$('#f-code').value.trim()) throw new Error('Bitte den Kopplungscode eingeben.'); koppeln({ ...verbindung(), code: $('#f-code').value }); } catch (err) { f.textContent = err.message; } });
+  $('#kop-anfordern').addEventListener('click', async () => {
+    try {
+      if (!$('#f-alogin').value.trim() || !$('#f-apw').value) throw new Error('Bitte Anmeldename und Passwort angeben.');
+      f.textContent = 'Fordere an …';
+      const x = await mitZertifikat(SP.geraetAnfragen, { ...verbindung(), login: $('#f-alogin').value.trim(), passwort: $('#f-apw').value }); if (!x) return;
+      anfrageSeite(await SP.geraetStatus() || g);
+    } catch (err) { f.textContent = err.message; }
+  });
   $('#kop-zur')?.addEventListener('click', () => anmeldung());
   $('#kop-ohne')?.addEventListener('click', () => anmeldung('', true));
   $('#kop-qr').addEventListener('click', async () => {
     const { codeScan } = await import('./scan.js');
     const u = await codeScan({ titel: 'Kopplungs-QR scannen', hinweis: 'Den QR-Code in das Bild halten, den der Administrator unter Einstellungen › Benutzer › „Gerät koppeln“ anzeigt.', pruef: t => /^https?:\/\/[^\s#]+#k=[A-Za-z0-9-]{8,9}$/.test(t.trim()) ? t.trim() : null });
-    if (u) { $('#f-url').value = u.replace(/\/?#k=.*$/, ''); $('#f-code').value = u.replace(/^.*#k=/, ''); koppeln({ qr: u }); }
+    if (u) { $('#f-url').value = u.replace(/\/?#k=.*$/, ''); $('#f-code').value = u.replace(/^.*#k=/, ''); koppeln({ name: $('#f-name').value, qr: u }); }
   });
+}
+/** Die Anfrage wartet auf die Freigabe: regelmäßig nachfragen; ist sie freigegeben, hat sich das Gerät schon selbst gekoppelt */
+let anfrageTakt = null;
+async function anfrageSeite(g, meldung = '') {
+  clearInterval(anfrageTakt);
+  document.body.className = 'anmeldeseite';
+  document.body.innerHTML = `<main class="anmelden"><h1>BMA Servicebuch</h1>${meldung ? `<p class="hinweis">${esc(meldung)}</p>` : ''}<p><b>Kopplungscode angefordert.</b> <span id="anf-text">Die Anfrage wartet auf die Freigabe durch Administrator oder Projektleiter.</span></p>
+    <p class="mut">Sobald sie freigegeben ist, holt dieses Gerät den Einmal-Code ab und koppelt sich von selbst. Die Seite fragt alle paar Sekunden nach – das Gerät muss den Server dafür erreichen.</p>
+    <p class="fehler" aria-live="polite"></p><div class="knopfreihe"><button type="button" class="b" id="anf-weg">Anfrage zurückziehen</button><button type="button" class="b primaer" id="anf-jetzt">Jetzt prüfen</button></div></main>`;
+  const pruefen = async () => {
+    if (!$('#anf-jetzt')) return clearInterval(anfrageTakt);
+    try {
+      const x = await SP.geraetAnfrage(); $('.fehler').textContent = '';
+      if (x.status === 'gekoppelt') { clearInterval(anfrageTakt); await SP.lokalVerwerfen(); return anmeldung(`Freigegeben und gekoppelt. Dieses Gerät gehört jetzt zum Konto von ${x.benutzer.name} – bitte mit dessen Passwort anmelden.`); }
+      if (x.status === 'offen') { $('#anf-text').textContent = `Die Anfrage${x.benutzer ? ' für ' + x.benutzer : ''} wartet auf die Freigabe durch Administrator oder Projektleiter.`; return; }
+      clearInterval(anfrageTakt);
+      koppelSeite(await SP.geraetStatus() || { ...g, anfrage: false }, x.status === 'abgelehnt' ? `Die Anfrage wurde abgelehnt${x.von ? ' (' + x.von + ')' : ''}.` : 'Die Anfrage gibt es nicht mehr. Bitte neu anfordern.');
+    } catch (e) { $('.fehler').textContent = e.message; }
+  };
+  $('#anf-jetzt').addEventListener('click', pruefen);
+  $('#anf-weg').addEventListener('click', async () => { clearInterval(anfrageTakt); try { await SP.geraetAnfrageWeg(); } catch (e) { /* bleibt am Server bis zur Ablehnung */ } koppelSeite(await SP.geraetStatus() || { ...g, anfrage: false }); });
+  anfrageTakt = setInterval(pruefen, 8000); pruefen();
 }
 A.geraetKoppeln = async () => { const g = await SP.geraetStatus(); if (g) koppelSeite(g, '', true); };
 function geraetName() { const u = navigator.userAgent; return (/(iPhone|iPad|Android|Windows|Macintosh|Linux)/.exec(u) || ['Gerät'])[0] + ' · ' + (/(Edg|Chrome|Firefox|Safari)\//.exec(u) || ['Browser', 'Browser'])[1]; }
@@ -215,7 +282,7 @@ function zeigen(still = false) {
   const pos = still ? scrollY : 0;
   try {
     if (!seite) uebersicht(el);
-    else if (seite === 'anlage') anlageAnsicht(el, id, unter || 'uebersicht', teile[3]);
+    else if (seite === 'anlage') { anlageAnsicht(el, id, unter || 'uebersicht', teile[3]); btHinweis(el, id); }
     else if (seite === 'pruefung') pruefungAnsicht(el, id, unter);
     else if (seite === 'ibn') ibnAnsicht(el, id, unter);
     else if (seite === 'einsatz') einsatzAnsicht(el, id);

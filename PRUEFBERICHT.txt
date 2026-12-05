@@ -282,3 +282,23 @@ Unverändert bestanden: tests/server_test.py (110), tests/server_test_v14.py (69
 bisherigen Browserabläufe. ESLint ohne Fehler.
 Nicht geprüft: die App auf einem echten Android-Gerät (Start des Servicebuchs in der App, Kamera, lange Offline-Zeiten, Abgleich über
 Mobilfunk/VPN), https mit eigenem Zertifikat zwischen Gerät und Server, sehr große Bestände (Dauer des ersten Abgleichs).
+
+
+VERSION 1.5.1 – NETZWERK UND BLUETOOTH, VERSCHLÜSSELTE GERÄTEDATEN, SPERRFRIST, CODE ANFORDERN (05.12.2026)
+-----------------------------------------------------------------------------------------------------------
+  tests/kopplung_test.py        155 Prüfungen (Server und Gerät als zwei Programme), neu gegenüber 1.5:
+                                Inhalte der Gerätedatenbank, Dateinamen und Dateien liegen verschlüsselt; Neustart → verschlossen bis zur
+                                Anmeldung; Sperrfrist abgelaufen → Passwort-Fassung des Schlüssels gelöscht, auch nach Neustart keine Daten,
+                                mit Verbindung und richtigem Passwort wieder offen; Sperrfrist über Vorgaben und je Gerät; eigenes Gerät
+                                sperren/entsperren (und nichts sonst); Code anfordern im Browser (eine Anfrage je Konto, Freigabe nur durch
+                                Projektleiter/Administrator, Code genau einmal) und vom Gerät aus (koppelt sich nach der Freigabe selbst);
+                                Bluetooth: Koppeln ohne Netzwerkadresse, nur Stammdaten von selbst, Anlage anfordern, kleine Datei ja, großes
+                                Bild nein (beide Richtungen), Wechsel ins Netzwerk holt alles nach, Weg von Hand; Brücke des Servers reicht
+                                eine Verbindung unverändert durch. Gelaufen mit AES-256-GCM und mit dem Verfahren aus der Standardbibliothek.
+  tests/browser_kopplung.py     58 Prüfungen in der Oberfläche, neu: Code in der App anfordern → Freigabe unter Benutzer → Gerät koppelt sich,
+                                keine Klartext-Kopie im Speicher der Oberfläche, Sperrfrist in den Vorgaben, eigenes Gerät sperren, Code im
+                                Browser anfordern und einmalig anzeigen, Koppeln über Bluetooth mit Auswahl des PCs, Daten einer Anlage nachladen
+Unverändert bestanden: alle übrigen Server-, Fach- und Browsertests. ESLint ohne Fehler.
+Nicht geprüft: Bluetooth mit echter Funkverbindung (Brücke unter Windows/Linux, Tunnel und Berechtigung in Android – der Funkweg war im
+Test durch eine direkte Verbindung ersetzt; der Kotlin-Teil ist nur übersetzt), die App auf einem echten Gerät, AES aus dem Paket
+„cryptography“ innerhalb der App (am PC geprüft), sehr große Bestände.

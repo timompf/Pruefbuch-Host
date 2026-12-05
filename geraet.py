@@ -5,7 +5,10 @@
 Startet ein vollständiges Servicebuch auf dem Gerät selbst (in der Android-App oder auf einem Laptop): Oberfläche, Datenbank und Dateien liegen
 auf dem Gerät, erreichbar nur über http://127.0.0.1:<Port>. Damit ist das Servicebuch ohne jede Verbindung in vollem Umfang nutzbar – Anmeldung,
 Prüfungen, Einsätze, Dokumente, Auswertungen. Mit dem Server wird das Gerät einmal gekoppelt (Einmal-Code des Administrators, Einstellungen ›
-Benutzer › „Gerät koppeln“) und gleicht danach selbsttätig ab, sobald der Server erreichbar ist (siehe lib/kopplung.py).
+Benutzer › „Gerät koppeln“, oder am Gerät angefordert und freigegeben) und gleicht danach selbsttätig ab, sobald der Server erreichbar ist –
+über das Netzwerk, in der Android-App auch über Bluetooth (siehe lib/kopplung.py). Die Inhalte der Datenbank und alle Dateien liegen auf dem
+Gerät verschlüsselt (lib/tresor.py): AES-256-GCM mit dem Paket „cryptography“ (pip install cryptography), sonst ein Verfahren aus der
+Standardbibliothek. Nach Ablauf der Sperrfrist öffnet sie nur eine Anmeldung mit Verbindung zum Server.
 
 Start am Laptop:  python geraet.py            (danach http://127.0.0.1:48715 öffnen)
                   python geraet.py --port 48715 --daten ORDNER
@@ -15,7 +18,7 @@ import os
 import sys
 import time
 
-VERSION = "1.5.0"
+VERSION = "1.5.1"
 PORT = 48715          # fest: Der Speicher der Oberfläche hängt an Adresse und Port – ein wechselnder Port ergäbe jedes Mal ein leeres Gerät
 BASIS = os.path.dirname(os.path.abspath(__file__))
 

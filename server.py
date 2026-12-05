@@ -36,7 +36,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from logging.handlers import RotatingFileHandler
 from urllib.parse import parse_qs, quote, unquote, urlparse
 
-VERSION = "1.5.0"
+VERSION = "1.5.1"
 BASIS = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(BASIS, "lib"))
 
@@ -78,8 +78,10 @@ INLINE = {"pdf": "application/pdf", "jpg": "image/jpeg", "jpeg": "image/jpeg", "
           "webp": "image/webp", "txt": "text/plain; charset=utf-8", "csv": "text/plain; charset=utf-8"}
 
 import kopplung as K      # noqa: E402  Kopplung von Geräten (Einmal-Code, Gerätebindung, Abgleich Gerät ↔ Server)
+import tresor as T        # noqa: E402  Verschlüsselung der Daten auf Geräten
 
 cfg = {}
+SCHEMA_FERTIG = False     # erst danach hängt db() auf einem Gerät die verschlüsselnden Sichten ein
 log = logging.getLogger("servicebuch")
 lokal = threading.local()
 schreib_sperre = threading.Lock()        # Abgleich-Schreibvorgänge nacheinander (Folgenummern lückenlos)
@@ -136,6 +138,8 @@ def db():
         d.execute("PRAGMA journal_mode=WAL")
         d.execute("PRAGMA synchronous=NORMAL")
         d.execute("PRAGMA busy_timeout=60000")
+        if SCHEMA_FERTIG and cfg.get("geraet"):
+            K.sichten(d)
         lokal.db = d
     return d
 
@@ -145,8 +149,10 @@ def db_start():
     for u in ("dateien", "sicherung", "postausgang"):
         os.makedirs(os.path.join(pfad(cfg["daten"]), u), exist_ok=True)
     d = db()
+    global SCHEMA_FERTIG
     d.executescript(SCHEMA)
     d.executescript(K.SCHEMA)
+    K.schema_nach(d)
     if not d.execute("SELECT v FROM meta WHERE k='seq'").fetchone():
         d.execute("INSERT INTO meta VALUES('seq','0')")
         d.execute("INSERT INTO meta VALUES('kennung',?)", (secrets.token_hex(8),))
@@ -159,6 +165,9 @@ def db_start():
         d.execute("ALTER TABLE dateien ADD COLUMN meta TEXT")   # Dokumentangaben: Titel, Revision, Datum, gültig, ersetzt (Service Assistant v84)
     if "loeschen" not in [r[1] for r in d.execute("PRAGMA table_info(sitzungen)")]:
         d.execute("ALTER TABLE sitzungen ADD COLUMN loeschen INTEGER NOT NULL DEFAULT 0")   # 1 = Gerät soll beim nächsten Kontakt seine Daten löschen
+    SCHEMA_FERTIG = True
+    if cfg.get("geraet"):
+        K.sichten(d)
 
 
 def meta(k, std=""):
@@ -188,6 +197,8 @@ def pw_setzen(d, bid, pw, wechseln):
     salz = secrets.token_hex(16)
     d.execute("UPDATE benutzer SET salz=?, hash=?, wechseln=?, geaendert=? WHERE id=?", (salz, pw_hash(pw, salz), 1 if wechseln else 0, jetzt(), bid))
     d.execute("DELETE FROM sitzungen WHERE benutzer=?", (bid,))   # alte Anmeldungen enden
+    if cfg.get("geraet"):
+        K.konto_merken(bid, pw)        # Gerät: Schlüssel der Daten auch mit dem neuen Passwort einpacken
 
 
 def pw_pruefen(row, pw):
@@ -235,6 +246,30 @@ TEXT_MAX = 20000
 def vorgaben_server(d):
     r = d.execute("SELECT d FROM daten WHERE id='vorgaben' AND art='einstellung' AND weg=0").fetchone()
     return _json(r["d"], {}) if r else {}
+
+
+def offline_tage():
+    """Sperrfrist in Tagen: so lange nach dem letzten Kontakt mit dem Server arbeitet ein Gerät ohne Verbindung (0 = unbegrenzt).
+    Einstellbar unter Einstellungen › Vorgaben; sonst der Wert aus einstellungen.json. Ein Gerät kennt die Frist, die ihm der Server genannt hat."""
+    if not cfg.get("geraet"):
+        v = vorgaben_server(db()).get("sperrfristTage")
+        if isinstance(v, (int, float)) and not isinstance(v, bool) and 0 <= v <= 3650:
+            return int(v)
+    return int(cfg.get("offline_tage", 14) or 0)
+
+
+def datei_schreiben(ziel, inhalt):
+    """Datei ablegen (erst vollständig schreiben, dann umbenennen); auf einem Gerät verschlüsselt."""
+    os.makedirs(os.path.dirname(ziel), exist_ok=True)
+    with open(ziel + ".tmp", "wb") as f:
+        f.write(T.enc_bytes(inhalt) if cfg.get("geraet") else inhalt)
+    os.replace(ziel + ".tmp", ziel)
+
+
+def datei_lesen(p):
+    with open(p, "rb") as f:
+        b = f.read()
+    return T.dec_bytes(b) if cfg.get("geraet") else b
 
 
 def sicht(d, ich, geraet=None):
@@ -649,11 +684,9 @@ def postausgang_senden(nur=None):
             ordner = os.path.join(pfad(cfg["daten"]), "postausgang", str(r["id"]))
             anh = []
             try:
-                with open(os.path.join(ordner, "anhaenge.json"), encoding="utf-8") as f:
-                    for i, (n, mime) in enumerate(json.load(f)):
-                        with open(os.path.join(ordner, "%d.bin" % i), "rb") as g2:
-                            anh.append((n, mime, g2.read()))
-            except (OSError, ValueError):
+                for i, (n, mime) in enumerate(json.loads(datei_lesen(os.path.join(ordner, "anhaenge.json")).decode("utf-8"))):
+                    anh.append((n, mime, datei_lesen(os.path.join(ordner, "%d.bin" % i))))
+            except (OSError, ValueError, T.TresorFehler):
                 anh = []
             try:
                 post.senden_roh(c, a.get("an") or [], a.get("kopie") or [], a.get("betreff") or "", a.get("text") or "", anh, [c["absender"]] if c.get("kopie_an_mich") else [])
@@ -675,7 +708,7 @@ def hintergrund():
         try:
             if time.time() - mail_zuletzt >= max(1, int(cfg.get("mail_takt_min", 5) or 5)) * 60:
                 mail_zuletzt = time.time()
-                if db().execute("SELECT 1 FROM postausgang LIMIT 1").fetchone():
+                if db().execute("SELECT 1 FROM postausgang LIMIT 1").fetchone() and (not cfg.get("geraet") or T.offen()):
                     postausgang_senden()
         except Exception:
             log.exception("Fehler im Postausgang")
@@ -749,8 +782,14 @@ class Handler(BaseHTTPRequestHandler):
         t = self.headers.get("Authorization", "")
         if t.startswith("Geraet ") and not cfg.get("geraet"):
             return K.geraet_ich(db(), t[7:].strip())      # gekoppeltes Gerät: gilt wie das gebundene Konto, aber nur für den Abgleich (siehe api)
-        if t.startswith("Bearer ") and pflicht and cfg.get("geraet") and K.frist_abgelaufen():
-            raise Fehler(401, "Die Offline-Frist ist abgelaufen: Seit dem letzten Kontakt mit dem Server ist zu viel Zeit vergangen. Bitte mit Verbindung zum Server neu anmelden.", {"frist": True})
+        if t.startswith("Bearer ") and cfg.get("geraet"):
+            K.frist_pruefen()
+            if not T.offen():         # Daten verschlossen (Sperrfrist, Sperre, Neustart): Sitzungen gelten nicht mehr
+                db().execute("DELETE FROM sitzungen")
+                if pflicht:
+                    raise Fehler(401, "Die Sperrfrist ist abgelaufen: Seit dem letzten Kontakt mit dem Server ist zu viel Zeit vergangen. Die Daten bleiben verschlüsselt, bis du dich "
+                                      "mit Verbindung zum Server neu anmeldest." if K.frist_abgelaufen() else "Bitte anmelden.", {"frist": K.frist_abgelaufen()})
+                return None
         if t.startswith("Bearer "):
             h = hashlib.sha256(t[7:].strip().encode()).hexdigest()
             d = db()
@@ -807,6 +846,11 @@ class Handler(BaseHTTPRequestHandler):
             self.antwort(e.code, dict({"fehler": e.text}, **e.extra))
         except (BrokenPipeError, ConnectionResetError):
             pass
+        except (T.TresorZu, sqlite3.OperationalError) as e:
+            if cfg.get("geraet") and not T.offen():      # Zugriff auf verschlüsselte Inhalte ohne geöffneten Schlüssel
+                return self.antwort(401, {"fehler": "Die Daten dieses Geräts sind verschlossen. Bitte anmelden."})
+            log.exception("Fehler bei %s %s", m, p)
+            self.antwort(500, {"fehler": "Interner Fehler am Server (siehe daten/server.log)." if not isinstance(e, T.TresorZu) else str(e)})
         except Exception:
             log.exception("Fehler bei %s %s", m, p)
             try:
@@ -846,12 +890,14 @@ class Handler(BaseHTTPRequestHandler):
         if a == "status" and m == "GET":
             n = db().execute("SELECT COUNT(*) FROM benutzer").fetchone()[0]
             return self.antwort(200, {"app": "BMA Servicebuch", "version": VERSION, "eingerichtet": n > 0, "kennung": meta("kennung"),
-                                      "registrierung": bool(vorgaben_server(db()).get("registrierung")) and not cfg.get("geraet"), "geraet": bool(cfg.get("geraet"))})
+                                      "registrierung": not cfg.get("geraet") and bool(vorgaben_server(db()).get("registrierung")), "geraet": bool(cfg.get("geraet"))})
         ger = bool(cfg.get("geraet"))
         if ger and (a in ("hub", "kopplung", "registrieren") or (a == "einrichten" and K.gekoppelt())):
             raise Fehler(409, "Das geht nur am Server, nicht auf einem gekoppelten Gerät.")
         if a == "hub" and teile[1:] == ["koppeln"] and m == "POST":
             return K.host_koppeln(self)
+        if a == "hub" and teile[1:] in (["anfrage"], ["abholen"]):
+            return K.host_offen(self, m, teile[1])
         if a == "registrieren" and m == "POST":
             return self.registrieren()
         if a == "einrichten" and m == "POST":
@@ -874,10 +920,12 @@ class Handler(BaseHTTPRequestHandler):
             raise Fehler(409, "Benutzer, Rollen und Übernahmen aus anderen Programmen führt der Server. Bitte dort ändern – dieses Gerät übernimmt es beim nächsten Abgleich.")
         if a == "abmelden" and m == "POST":
             db().execute("DELETE FROM sitzungen WHERE h=?", (ich["h"],))
+            if ger:
+                K.abgemeldet()
             return self.antwort(200, {"ok": True})
         if a == "ich" and m == "GET":
             import pdfwandler
-            return self.antwort(200, {"benutzer": benutzer_info(ich), "offline_tage": int(cfg.get("offline_tage", 14) or 0), "taetigkeiten": TAETIGKEITEN,
+            return self.antwort(200, {"benutzer": benutzer_info(ich), "offline_tage": offline_tage(), "taetigkeiten": TAETIGKEITEN,
                                       "server": {"pdf": bool(pdfwandler.verfuegbar()), "pdf_klein": bool(pdfwandler.gs_pfad()), "rev_gruende": REV_GRUENDE, "geraet": ger}})
         if a == "passwort" and m == "POST":
             return self.passwort(ich)
@@ -968,6 +1016,8 @@ class Handler(BaseHTTPRequestHandler):
             if d.execute("SELECT COUNT(*) FROM benutzer").fetchone()[0]:
                 raise Fehler(409, "Der Server ist schon eingerichtet.")
             bid = benutzer_anlegen(d, login, name, "Administrator", pw, wechseln=False)
+        if cfg.get("geraet"):
+            K.entsperren({"id": bid}, pw)      # eigenständiges Gerät: Schlüssel der Daten entsteht mit dem ersten Konto
         verlauf(name, "Einrichtung", "erster Administrator")
         return self.antwort(200, self.sitzung(d, bid, str(x.get("geraet", ""))))
 
@@ -976,7 +1026,7 @@ class Handler(BaseHTTPRequestHandler):
         d.execute("INSERT INTO sitzungen(h,benutzer,geraet,angelegt,zuletzt,ablauf) VALUES(?,?,?,?,?,?)",
                   (hashlib.sha256(token.encode()).hexdigest(), bid, geraet[:80], jetzt(), jetzt(), time.time() + int(cfg["sitzung_tage"]) * 86400))
         r = d.execute("SELECT * FROM benutzer WHERE id=?", (bid,)).fetchone()
-        return {"token": token, "benutzer": benutzer_info(r), "kennung": meta("kennung"), "offline_tage": int(cfg.get("offline_tage", 14) or 0)}
+        return {"token": token, "benutzer": benutzer_info(r), "kennung": meta("kennung"), "offline_tage": offline_tage()}
 
     def anmelden(self):
         x = self.json_body(65536)
@@ -993,8 +1043,10 @@ class Handler(BaseHTTPRequestHandler):
                     K.stamm_holen(timeout=8)      # Frist abgelaufen oder Konto (noch) ohne Prüfwert: frischen Stand vom Server holen, wenn er erreichbar ist
                 except (K.Netz, K.HostFehler):
                     pass
+            K.frist_pruefen()
             if K.frist_abgelaufen():
-                raise Fehler(403, "Die Offline-Frist ist abgelaufen: Seit dem letzten Kontakt mit dem Server ist zu viel Zeit vergangen. Anmelden geht erst wieder mit Verbindung zum Server (WLAN bzw. VPN).")
+                raise Fehler(403, "Die Sperrfrist ist abgelaufen: Seit dem letzten Kontakt mit dem Server ist zu viel Zeit vergangen. Die Daten bleiben verschlüsselt; "
+                                  "anmelden geht erst wieder mit Verbindung zum Server (Netzwerk, VPN oder Bluetooth).", {"frist": True})
             g = d.execute("SELECT id,name FROM benutzer WHERE id=?", (K.m_hol("hub_gebunden"),)).fetchone()
             r = d.execute("SELECT id FROM benutzer WHERE login=?", (login,)).fetchone()
             if r and g and r["id"] != g["id"]:
@@ -1010,6 +1062,8 @@ class Handler(BaseHTTPRequestHandler):
             raise Fehler(401, "Anmeldename oder Passwort ist falsch.")
         with versuche_sperre:
             versuche.pop(key, None)
+        if cfg.get("geraet"):
+            K.entsperren(r, pw)          # Schlüssel der Gerätedaten öffnen – mit dem Passwort, nach Ablauf der Sperrfrist nur mit dem Server
         verlauf(r["name"], "Anmeldung", str(x.get("geraet", ""))[:80])
         if cfg.get("geraet") and K.gekoppelt():
             K.anstossen()
@@ -1035,6 +1089,7 @@ class Handler(BaseHTTPRequestHandler):
                 raise Fehler(400 if e.code < 500 else 502, e.text)
             d.execute("UPDATE benutzer SET salz=?, hash=?, wechseln=0, geaendert=? WHERE id=?", (hs["salz"], hs["hash"], jetzt(), ich["id"]))
             d.execute("DELETE FROM sitzungen WHERE benutzer=?", (ich["id"],))
+            K.konto_merken(ich["id"], neu)
             return self.antwort(200, self.sitzung(d, ich["id"], str(x.get("geraet", ""))))
         pw_setzen(d, ich["id"], neu, False)
         verlauf(ich["name"], "Passwort geändert")
@@ -1063,9 +1118,14 @@ class Handler(BaseHTTPRequestHandler):
         if V is not None:
             ob, ku = sicht_filter(d, V)
         gezaehlt, zuletzt_v = 0, seit
+        # Abgleich über Bluetooth: nur=stamm → Stammdaten und die Daten der Anlagen in „voll“; nur=keine → nur die Anlagen in „voll“ (Anforderung am Gerät)
+        nur = (q.get("nur") or [""])[0]
+        voll = {x for x in (q.get("voll") or [""])[0].split(",") if ID_OK.match(x)}
         for r in d.execute("SELECT id,art,d,v,weg,anlage FROM daten WHERE v>? AND v<=? ORDER BY v LIMIT 5000", (seit, stand)):
             gezaehlt += 1
             zuletzt_v = r["v"]
+            if nur and not ((nur == "stamm" and r["art"] in K.STAMM_ARTEN) or r["anlage"] in voll or (r["art"] == "anlage" and r["id"] in voll)):
+                continue
             if V is not None:
                 a = r["art"]
                 if (a == "anlage" and r["id"] not in V) or (a == "objekt" and r["id"] not in ob) or (a == "kunde" and r["id"] not in ku) \
@@ -1270,12 +1330,8 @@ class Handler(BaseHTTPRequestHandler):
                 plan = {"vorher": len(inhalt), "nachher": len(kleiner) if kleiner else len(inhalt)}
                 if kleiner:
                     inhalt = kleiner
-            ziel = datei_pfad(nid)
-            os.makedirs(os.path.dirname(ziel), exist_ok=True)
-            tmp = ziel + ".tmp"
-            with open(tmp, "wb") as f:
-                f.write(inhalt)
-            os.replace(tmp, ziel)
+            datei_schreiben(datei_pfad(nid), inhalt)
+            K.zustand["dateien"] = True
             kat = g("kat") if g("kat") in KATEGORIEN else "Sonstiges"
             meta = {k: str(v)[:300] if not isinstance(v, bool) else v for k, v in meta.items() if k in ("titel", "rev", "datum", "notiz", "ersetzt", "gueltig", "planart")}
             meta.update(plan)
@@ -1301,8 +1357,7 @@ class Handler(BaseHTTPRequestHandler):
             p = datei_pfad(fid)
             if not os.path.exists(p) and not (cfg.get("geraet") and K.datei_nachladen(fid)):
                 raise Fehler(404, "Die Datei liegt noch nicht auf diesem Gerät und der Server ist nicht erreichbar." if cfg.get("geraet") else "Die Datei fehlt auf dem Server.")
-            with open(p, "rb") as f:
-                inhalt = f.read()
+            inhalt = datei_lesen(p)
             typ = INLINE.get(r["endung"], "application/octet-stream")
             art = "inline" if r["endung"] in INLINE and g("download") != "1" else "attachment"
             return self.antwort(200, inhalt, typ, {"Content-Disposition": "%s; filename*=UTF-8''%s" % (art, quote(r["name"])),
@@ -1396,7 +1451,7 @@ class Handler(BaseHTTPRequestHandler):
             pw = str(x["passwort"])[:500] if isinstance(x.get("passwort"), str) and x["passwort"] != "" else (alt["pw"] if alt else "")
             if x.get("passwort_loeschen"):
                 pw = ""
-            d.execute("INSERT INTO kontomail(benutzer,d,pw) VALUES(?,?,?) ON CONFLICT(benutzer) DO UPDATE SET d=excluded.d, pw=excluded.pw", (ich["id"], json.dumps(c, ensure_ascii=False), pw))
+            d.execute("INSERT OR REPLACE INTO kontomail(benutzer,d,pw) VALUES(?,?,?)", (ich["id"], json.dumps(c, ensure_ascii=False), pw))
             if cfg.get("geraet"):
                 K.m_setz("hub_mail_lokal", "1")
             return self.antwort(200, {"ok": True})
@@ -1468,8 +1523,7 @@ class Handler(BaseHTTPRequestHandler):
                 r = d.execute("SELECT * FROM dateien WHERE id=? AND weg=0", (str(fid),)).fetchone() if isinstance(fid, str) and ID_OK.match(fid) else None
                 if not r or (V is not None and r["anlage"] not in ("", "vorlagen", "wiki") and r["anlage"] not in V) or not os.path.exists(datei_pfad(r["id"])):
                     raise Fehler(404, "Ein gewähltes Dokument gibt es nicht (mehr).")
-                with open(datei_pfad(r["id"]), "rb") as f:
-                    anh.append((r["name"], INLINE.get(r["endung"], mimetypes.guess_type(r["name"])[0] or "application/octet-stream").split(";")[0], f.read()))
+                anh.append((r["name"], INLINE.get(r["endung"], mimetypes.guess_type(r["name"])[0] or "application/octet-stream").split(";")[0], datei_lesen(datei_pfad(r["id"]))))
                 ids.append(r["id"])
             for pr in x.get("protokolle") if isinstance(x.get("protokolle"), list) else []:
                 if not isinstance(pr, dict) or not isinstance(pr.get("html"), str) or not pr["html"].strip():
@@ -1493,17 +1547,16 @@ class Handler(BaseHTTPRequestHandler):
                 if not e.netz:
                     raise Fehler(502, e.text)
                 # keine Verbindung zum Ausgangsserver: in den Postausgang, der Server versucht es alle paar Minuten erneut
-                cur = d.execute("INSERT INTO postausgang(benutzer,wer,anlage,d,zeit,versuche,fehler) VALUES(?,?,?,?,?,1,?)", (ich["id"], ich["name"], anlage, json.dumps(auftrag, ensure_ascii=False), jetzt(), e.text))
-                ordner = os.path.join(pfad(cfg["daten"]), "postausgang", str(cur.lastrowid))
-                os.makedirs(ordner, exist_ok=True)
+                with schreib_sperre:      # Nummer selbst vergeben (auf einem Gerät läuft das Einfügen über eine Sicht)
+                    pid = d.execute("SELECT COALESCE(MAX(id),0)+1 FROM postausgang").fetchone()[0]
+                    d.execute("INSERT INTO postausgang(id,benutzer,wer,anlage,d,zeit,versuche,fehler) VALUES(?,?,?,?,?,?,1,?)", (pid, ich["id"], ich["name"], anlage, json.dumps(auftrag, ensure_ascii=False), jetzt(), e.text))
+                ordner = os.path.join(pfad(cfg["daten"]), "postausgang", str(pid))
                 merk = []
                 for i, (n, mime, b) in enumerate(anh):
-                    with open(os.path.join(ordner, "%d.bin" % i), "wb") as f:
-                        f.write(b)
+                    datei_schreiben(os.path.join(ordner, "%d.bin" % i), b)
                     merk.append([n, mime])
-                with open(os.path.join(ordner, "anhaenge.json"), "w", encoding="utf-8") as f:
-                    json.dump(merk, f)
-                return self.antwort(202, {"wartet": True, "id": cur.lastrowid, "hinweis": e.text + " Die Mail liegt im Postausgang und wird automatisch erneut gesendet."})
+                datei_schreiben(os.path.join(ordner, "anhaenge.json"), json.dumps(merk).encode("utf-8"))
+                return self.antwort(202, {"wartet": True, "id": pid, "hinweis": e.text + " Die Mail liegt im Postausgang und wird automatisch erneut gesendet."})
             mail_nachweis(d, anlage, ich["name"], auftrag, "gesendet")
             verlauf(ich["name"], "Mail gesendet", "%s → %s" % (betreff, ", ".join(an)))
             return self.antwort(200, {"ok": True})
@@ -1550,10 +1603,7 @@ class Handler(BaseHTTPRequestHandler):
                 d.execute("ROLLBACK")
                 raise
         for f in dateien:
-            ziel = datei_pfad(f["id"])
-            os.makedirs(os.path.dirname(ziel), exist_ok=True)
-            with open(ziel, "wb") as fh:
-                fh.write(f["inhalt"])
+            datei_schreiben(datei_pfad(f["id"]), f["inhalt"])
             d.execute("INSERT OR REPLACE INTO dateien(id,anlage,name,endung,kat,bezug,groesse,sha,von,zeit) VALUES(?,?,?,?,?,?,?,?,?,?)",
                       (f["id"], f["anlage"], f["name"], f["endung"], f["kat"], f["bezug"], len(f["inhalt"]),
                        hashlib.sha256(f["inhalt"]).hexdigest(), ich["name"], jetzt()))
@@ -1624,10 +1674,7 @@ class Handler(BaseHTTPRequestHandler):
             if endung not in ENDUNGEN:
                 continue
             inhalt = base64.b64decode(str(f.get("inhalt", "")))
-            ziel = datei_pfad(f["id"])
-            os.makedirs(os.path.dirname(ziel), exist_ok=True)
-            with open(ziel, "wb") as fh:
-                fh.write(inhalt)
+            datei_schreiben(datei_pfad(f["id"]), inhalt)
             d.execute("INSERT INTO dateien(id,anlage,name,endung,kat,bezug,groesse,sha,von,zeit,meta) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
                       (f["id"], str(f.get("anlage") or "")[:64], name, endung, f.get("kat") if f.get("kat") in KATEGORIEN else "Sonstiges", str(f.get("bezug") or "")[:120],
                        len(inhalt), hashlib.sha256(inhalt).hexdigest(), wer, jetzt(), json.dumps(f.get("meta") or {}, ensure_ascii=False)))
@@ -1682,10 +1729,7 @@ class Handler(BaseHTTPRequestHandler):
         for f in dateien:
             if f["endung"] not in ENDUNGEN or d.execute("SELECT 1 FROM dateien WHERE id=?", (f["id"],)).fetchone():
                 continue
-            ziel = datei_pfad(f["id"])
-            os.makedirs(os.path.dirname(ziel), exist_ok=True)
-            with open(ziel, "wb") as fh:
-                fh.write(f["inhalt"])
+            datei_schreiben(datei_pfad(f["id"]), f["inhalt"])
             d.execute("INSERT INTO dateien(id,anlage,name,endung,kat,bezug,groesse,sha,von,zeit) VALUES(?,?,?,?,?,?,?,?,?,?)",
                       (f["id"], f["anlage"], f["name"], f["endung"], f["kat"] if f["kat"] in KATEGORIEN else "Sonstiges", "", len(f["inhalt"]), hashlib.sha256(f["inhalt"]).hexdigest(), ich["name"], jetzt()))
         verlauf(ich["name"], "Service-Assistant-Datenbank übernommen", json.dumps(bericht["anzahl"], ensure_ascii=False))
@@ -1772,6 +1816,7 @@ def vorbereiten(c):
         log.setLevel(logging.INFO)
     if cfg.get("geraet"):
         K.cfg_anwenden()
+        K.frist_pruefen()               # Sperrfrist schon beim Start abgelaufen: Passwort-Fassungen des Schlüssels löschen
 
 
 def geraet_start(daten, web, port, app=False, takt=10):
@@ -1817,6 +1862,10 @@ def main():
         ctx.load_cert_chain(pfad(cfg["zertifikat"]), pfad(cfg["schluessel"]))
         srv.socket = ctx.wrap_socket(srv.socket, server_side=True)
     threading.Thread(target=hintergrund, daemon=True).start()
+    if meta("bt_an") == "1":            # Abgleich der App über Bluetooth (Einstellungen › Benutzer)
+        ok_bt, txt_bt = K.bt_starten()
+        log.info("Bluetooth: %s", txt_bt)
+        print("  Bluetooth-Abgleich: %s" % txt_bt)
     eingerichtet = db().execute("SELECT COUNT(*) FROM benutzer").fetchone()[0] > 0
     print("BMA Servicebuch %s – Server läuft" % VERSION)
     print("  Im Browser öffnen: %s://localhost:%s  (von anderen Geräten: Rechnername oder IP-Adresse statt localhost)"

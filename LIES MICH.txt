@@ -1,4 +1,4 @@
-BMA Servicebuch – Version 1.5.0
+BMA Servicebuch – Version 1.5.1
 ================================
 
 Neu aufgebaute Zusammenführung von „BMA Prüfbuch“ (Server-Hosting V 0.0.9.7 / Version 97) und
@@ -121,6 +121,24 @@ Neu in Version 1.3 (die zuvor weggelassenen Funktionen beider Programme, Importe
   verschlüsselte Sicherungen.
 
 
+Neu in Version 1.5.1 (Kopplung überarbeitet: Netzwerk und Bluetooth, verschlüsselte Gerätedaten, Sperrfrist, Code anfordern)
+- Netzwerk und Bluetooth: Ein Gerät koppelt und gleicht über das Netzwerk ab oder – ohne Netzwerk – über Bluetooth mit dem Rechner des
+  Servers. Von selbst wählt es das Netzwerk und weicht auf Bluetooth aus; unter Einstellungen › Dieses Gerät lässt sich der Weg festlegen.
+- Bluetooth überträgt von selbst nur Stammdaten (Konten, Kunden, Objekte, Anlagen, Vorgaben) und die Änderungen des Geräts. Prüfungen,
+  Mängel, Einsätze, Notizen und Dokumente einer Anlage lädt man am Gerät je Anlage nach („Daten dieser Anlage laden“ bzw. Scan der Kennung).
+  Dateien über 100 KB (Bilder, PDFs) gehen nur über das Netzwerk – in beide Richtungen; sie warten, bis das Netzwerk erreichbar ist.
+- Daten auf dem Gerät verschlüsselt: Inhalte der Datenbank und alle Dateien liegen verschlüsselt im Speicher des Geräts und sind nur
+  geöffnet, solange jemand angemeldet ist. Die Oberfläche legt auf dem Gerät keine eigene Kopie mehr ab.
+- Sperrfrist (bisher „Offline-Frist“), einstellbar unter Einstellungen › Vorgaben und je Gerät: So viele Tage ohne Kontakt zum Server ist
+  ein Gerät nutzbar. Danach löscht es den mit dem Passwort eingepackten Schlüssel – die Daten bleiben verschlüsselt, bis sich das Konto mit
+  Verbindung zum Server anmeldet (der Server gibt den Schlüssel nur gegen das Passwort heraus).
+- Gerät sperren: durch den Administrator oder durch das gebundene Konto selbst (im Browser: Einstellungen › Dieses Gerät › Meine gekoppelten
+  Geräte). Ein gesperrtes Gerät verschließt seine Daten beim nächsten Kontakt; der Server gibt ihm keinen Schlüssel mehr.
+- Kopplungscode anfordern: Benutzer fordern einen Code an – im Browser (Einstellungen › Dieses Gerät) oder direkt in der App mit Anmeldename
+  und Passwort. Administrator oder Projektleiter geben frei; danach gibt es genau einmal einen Einmal-Code (in der App koppelt sich das
+  Gerät damit von selbst). Der Administrator kann weiterhin direkt einen Code erzeugen.
+
+
 Neu in Version 1.5 (Kopplung wie im Service Assistant – Geräte arbeiten vollständig ohne Verbindung)
 - Gekoppelte Geräte: Die Android-App (und geraet.py auf einem Laptop) enthält jetzt das ganze Servicebuch mit eigener Datenbank. Anmelden,
   prüfen, Einsätze, Dokumente, Importe von Zentralendaten, Auswertungen – alles geht ohne Verbindung. Sobald der Server erreichbar ist,
@@ -174,35 +192,41 @@ Neu in Version 1.4 (Nachbau der Neuerungen des Service Assistant v87 bis v89, An
 Noch nicht übernommen (bewusst zurückgestellt bzw. offen): siehe OFFENE-FUNKTIONEN.md.
 
 
-ANDROID-APP UND GERÄTE (seit 1.5: vollständig ohne Verbindung nutzbar)
----------------------------------------------------------------------
+ANDROID-APP UND GERÄTE (seit 1.5: vollständig ohne Verbindung nutzbar; seit 1.5.1: Bluetooth, Verschlüsselung, Sperrfrist)
+-----------------------------------------------------------------------------------------------------------------------
 - Die Android-App (Ordner android\, gebaut über GitHub Actions) enthält das ganze Servicebuch: Oberfläche, Datenbank und Dateien liegen im
-  privaten Speicher der App. Sie ist nur auf dem Gerät selbst erreichbar (127.0.0.1) und braucht zum Arbeiten keinen Server.
-- Koppeln: Am Server unter Einstellungen › Benutzer › „Gerät koppeln …“ das Konto wählen und „Code erzeugen“. In der App „Kopplungs-QR
-  scannen“ (oder Adresse und Code eintippen). Dazu muss das Gerät den Server erreichen (WLAN der Firma oder VPN). Danach mit dem Passwort
-  des Kontos anmelden; die Daten werden im Hintergrund geladen.
+  privaten Speicher der App, die Inhalte verschlüsselt. Sie ist nur auf dem Gerät selbst erreichbar (127.0.0.1) und braucht zum Arbeiten
+  keinen Server.
+- Koppeln: Einmal-Code für das eigene Konto besorgen – der Administrator erzeugt ihn (Einstellungen › Benutzer › „Gerät koppeln …“), oder man
+  fordert ihn an (im Browser unter Einstellungen › Dieses Gerät, oder in der App unter „Noch keinen Code? Code anfordern“) und wartet auf
+  die Freigabe durch Administrator oder Projektleiter. In der App „Kopplungs-QR scannen“ bzw. Adresse und Code eintippen; über Bluetooth
+  den PC wählen und den Code eintippen. Danach mit dem Passwort des Kontos anmelden.
+- Bluetooth einrichten: (1) PC und Handy im Betriebssystem koppeln (Windows/Linux und Android). (2) Am Server: Einstellungen › Benutzer ›
+  „Abgleich über Bluetooth annehmen“ (Kanal 22; Windows und Linux, nicht macOS). (3) In der App beim Koppeln „Bluetooth“ wählen oder später
+  unter Einstellungen › Dieses Gerät › „PC wählen …“. Android fragt einmal nach der Berechtigung „Geräte in der Nähe“.
+  Läuft der Server ohne https, schützt nur die Bluetooth-Verbindung der gekoppelten Geräte die Übertragung – für vertrauliche Umgebungen https.
 - Abgleich: von selbst, sobald der Server erreichbar ist – nach jeder Änderung binnen Sekunden, sonst alle zwei Minuten; von Hand unter
-  Einstellungen › Dieses Gerät › „Jetzt mit dem Server abgleichen“. Dort steht auch, wie viel noch nicht am Server ist. Der Abgleich läuft,
-  solange die App geöffnet ist. Am Server gelten für die Änderungen eines Geräts dieselben Regeln und Rechte wie für das gebundene Konto.
-- Bindung: An einem gekoppelten Gerät meldet sich nur das gebundene Konto an (nur dessen Passwort-Prüfwert liegt auf dem Gerät). Ordnet der
-  Administrator das Gerät einem anderen Konto zu, gilt das nach dem nächsten Abgleich; das Gerät lädt dann, was für dieses Konto freigegeben ist.
-- Offline-Frist: So viele Tage nach dem letzten Kontakt mit dem Server (Vorgabe „offline_tage“, 14) lässt sich das Gerät ohne Verbindung
-  nutzen; danach erst wieder nach einem Kontakt. Passwort ändern geht nur mit Verbindung (der Server führt die Konten).
+  Einstellungen › Dieses Gerät. Er läuft, solange die App geöffnet und jemand angemeldet ist (nur dann sind die Daten geöffnet).
+  Am Server gelten für die Änderungen eines Geräts dieselben Regeln und Rechte wie für das gebundene Konto.
+- Bindung: An einem gekoppelten Gerät meldet sich nur das gebundene Konto an. Ordnet der Administrator das Gerät einem anderen Konto zu,
+  gilt das nach dem nächsten Abgleich; die erste Anmeldung des neuen Kontos braucht Verbindung zum Server (Schlüssel).
+- Sperrfrist und Schlüssel: Der Schlüssel der Gerätedaten liegt nie offen auf dem Gerät. Innerhalb der Sperrfrist öffnet ihn das Passwort
+  des Kontos (auch ohne Verbindung). Nach Ablauf, nach einer Sperre, nach einem am Server geänderten Passwort oder für ein neu zugeordnetes
+  Konto öffnet nur der Server – also eine Anmeldung mit Verbindung (Netzwerk, VPN oder Bluetooth). Passwort ändern geht nur mit Verbindung.
 - Benutzer, Rollen, Rechte und Übernahmen aus anderen Programmen werden am Server gepflegt; das Gerät übernimmt sie.
-- Verlust eines Geräts: am Server „Daten löschen“ beim Gerät wählen und das Passwort des Kontos ändern. Beim nächsten Kontakt löscht das
-  Gerät alle Daten, Dateien und Konten.
+- Verlust eines Geräts: sofort sperren (das Konto selbst oder der Administrator), Passwort ändern; der Administrator kann „Daten löschen“
+  anordnen. Ohne Kontakt zum Server greift die Sperrfrist.
 - Datenumfang und Bereinigen: Einstellungen › Dieses Gerät. „Lokale Datenbank bereinigen …“ leert die Datenbank des Geräts und fragt, was
   danach wieder geladen wird. Eine Anlage außerhalb des Umfangs holt der Scan ihrer Kennung nach (mit Verbindung).
-- Ohne Server: Die App lässt sich auch eigenständig einrichten („Ohne Server verwenden“). Beim späteren Koppeln geht der Bestand an den
-  Server (soweit das gebundene Konto es darf), die Konten kommen dann vom Server.
-- Mail vom Gerät: Jedes Gerät sendet selbst (eigener Postausgang, wartet bei fehlender Verbindung). Die Mail-Einstellungen des Kontos kommen
-  vom Server, das Passwort des Mail-Kontos nicht – es wird am Gerät einmal eingegeben. Protokolle als PDF-Anhang erzeugt nur ein Rechner mit
-  Edge/Chrome; am Handy über „Drucken › Als PDF speichern“.
+- Ohne Server: Die App lässt sich auch eigenständig einrichten („Ohne Server verwenden“); die Daten sind dann mit dem Passwort des Kontos
+  verschlüsselt (ohne Sperrfrist – und ohne Weg zurück, wenn das Passwort verloren geht). Beim späteren Koppeln geht der Bestand an den Server.
+- Mail vom Gerät: Jedes Gerät sendet selbst (eigener Postausgang). Die Mail-Einstellungen des Kontos kommen vom Server, das Passwort des
+  Mail-Kontos nicht – es wird am Gerät einmal eingegeben. Protokolle als PDF-Anhang erzeugt nur ein Rechner mit Edge/Chrome.
 - Drucken öffnet den Druckdialog von Android („Als PDF speichern“), Downloads landen im Ordner „Downloads“.
-- APK: Jeder Stand im Repository wird gebaut; das Ergebnis steht dort unter „Releases“ (BMA-Servicebuch-x.y.z.apk, dazu das Programm als ZIP).
-  Aufs Handy laden, „Installation aus dieser Quelle erlauben“, installieren. Updates einfach darüber installieren – die Daten bleiben.
-  Wer die App 1.4.0 benutzt hat: nach dem Update einmal koppeln (die 1.4.0 hielt nur eine Kopie im Speicher der Oberfläche).
-- Laptop: „python geraet.py“ starten und http://127.0.0.1:48715 öffnen – dasselbe wie in der App (Daten im Ordner geraet-daten).
+- APK: Jeder Stand im Repository wird gebaut; das Ergebnis steht dort unter „Releases“. Updates einfach darüber installieren. Wer 1.5.0
+  gekoppelt hatte: Beim ersten Anmelden mit 1.5.1 wird der Bestand verschlüsselt und der Schlüssel am Server hinterlegt (mit Verbindung).
+- Laptop: „python geraet.py“ starten und http://127.0.0.1:48715 öffnen – dasselbe wie in der App, aber ohne Bluetooth. Für AES-256-GCM
+  „pip install cryptography“; ohne das Paket verschlüsselt ein Verfahren aus der Python-Standardbibliothek.
 - https mit eigenem Zertifikat: Kennt das Gerät den Aussteller nicht, zeigt es den Fingerabdruck und merkt sich das Zertifikat nach Bestätigung.
 - Nicht auf einem Gerät geprüft: Die App wurde gebaut, aber hier nicht auf einem Handy ausprobiert (siehe GRENZEN).
 
@@ -294,8 +318,10 @@ GRENZEN UND HINWEISE (bitte lesen)
   per VPN. Sicherungen lassen sich verschlüsseln (siehe SICHERUNG). Auf den Geräten liegen die Daten im Speicher
   des Browsers (Schutz: automatisch abmelden, Offline-Frist, Fernlöschung).
 - Mail-Passwörter liegen wie alle Daten unverschlüsselt in der Datenbank des Servers; sie werden nie an ein Gerät ausgeliefert.
-- Die Daten liegen am Server und auf den Geräten unverschlüsselt in der Datenbank (Android verschlüsselt den Speicher der App von sich aus).
-  Eine eigene Verschlüsselung am Server ist noch nicht gebaut – siehe OFFENE-FUNKTIONEN.md, D8.
+- Auf gekoppelten Geräten liegen die Inhalte seit 1.5.1 verschlüsselt. Am Server liegen Datenbank und Dateien weiterhin unverschlüsselt
+  (dort den Datenträger mit BitLocker/LUKS schützen) – siehe OFFENE-FUNKTIONEN.md, D8. Sichtbar bleiben auch auf dem Gerät: Namen und
+  Anmeldenamen der Konten, Kennungen, Zeitpunkte und Größen (nicht: Kundendaten, Texte, Dateinamen, Dateiinhalte).
+- Bluetooth ist hier nur mit nachgebildetem Funkweg getestet (Brücke am PC und Tunnel der App stammen aus dem Service Assistant).
 - Die Android-App ist hier nur gebaut, nicht auf einem Gerät ausprobiert worden (Kamera-Berechtigung, Druckdialog, Speichern in „Downloads“,
   Start des Servicebuchs in der App). Kopplung und Abgleich sind am PC mit geraet.py getestet (tests\kopplung_test.py, tests\browser_kopplung.py).
 - In anderer Form enthalten: die
@@ -322,7 +348,9 @@ INHALT
 ------
 server.py                     Der Server
 geraet.py                     Start auf dem Gerät: vollständiges Servicebuch mit eigener Datenbank (Laptop, Grundlage der Android-App)
-lib\kopplung.py               Kopplung: Einmal-Code, gekoppelte Geräte, Abgleich Gerät ↔ Server
+lib\kopplung.py               Kopplung: Einmal-Code, Anfragen, gekoppelte Geräte, Abgleich Gerät ↔ Server über Netzwerk und Bluetooth
+lib\tresor.py                 Verschlüsselung der Daten auf Geräten (Schlüssel, Sperrfrist)
+lib\btbruecke.py              Bluetooth-Brücke des Servers (RFCOMM → Server), aus dem Service Assistant
 android\                      Android-App (Chaquopy + WebView), gebaut über .github\workflows\android.yml
 Dockerfile, docker-compose.yml  Server im Container (NAS), mit Chromium und Ghostscript
 OFFENE-FUNKTIONEN.md         Was aus dem Service Assistant noch fehlt bzw. zu entscheiden ist
