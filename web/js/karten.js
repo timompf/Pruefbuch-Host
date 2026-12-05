@@ -1,6 +1,6 @@
 // BMA Servicebuch – Listen am Handy als Karten (seit 1.5.3). Jede Zelle einer Tabelle „liste“ trägt die Überschrift ihrer Spalte als data-l;
 // app.css zeigt damit bis 700 px Breite jede Zeile als Karte mit festem Raster (Beschriftung über dem Wert, leere Angabe „–“ an ihrem Platz).
-// Zellen unter einer leeren Überschrift (Knöpfe) erhalten die Klasse „aktion“, Zellen über mehrere Spalten „voll“.
+// Zellen unter einer leeren Überschrift (Knöpfe) erhalten die Klasse „aktion“, Zellen über mehrere Spalten „voll“, Zellen ohne Inhalt „ohne“.
 // Ausnahmen (Matrizen, Wiki, Import-Vorschauen) tragen die Klasse „breit“ und bleiben Tabellen, die in ihrem Rahmen scrollen.
 
 /** Tabellen unter wurzel (oder wurzel selbst) beschriften */
@@ -19,6 +19,7 @@ export function beschriften(wurzel = document) {
         if (td.dataset.l !== n) td.dataset.l = n;
         td.classList.toggle('aktion', !n && td.colSpan <= 1);
         td.classList.toggle('voll', td.colSpan > 1);
+        td.classList.toggle('ohne', !td.textContent.trim() && !td.querySelector('img,input,select,textarea,button,svg,canvas,a'));
         s += td.colSpan || 1;
       }
     }

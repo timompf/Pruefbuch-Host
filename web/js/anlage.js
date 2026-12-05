@@ -132,7 +132,7 @@ function gruppen(z, a) {
   z.innerHTML = `<div class="titelzeile"><h2>Meldegruppen <small class="mut">${mehrzahl(G.length, 'Gruppe', 'Gruppen')}, ${mehrzahl(alle.length, 'Melder', 'Melder')}${ema ? '' : ` (${auto} automatisch)`}</small></h2>
     ${ed ? `<div class="knopfreihe"><button class="b primaer" data-a="gruppeNeu">＋ Meldegruppe</button>${ema ? '' : '<button class="b" data-a="gruppenSchnell">Mehrere anlegen</button><button class="b" data-a="melderImport">Melder importieren</button>'}${G.length && !ema ? '<button class="b" data-a="zwStart">Zuweisen-Modus</button><button class="b" data-a="ringeSchnell">Primärleitungen zuordnen</button><button class="b" data-a="alterSchnell">Melderalter eintragen</button>' : ''}${G.length ? '<button class="b" data-a="mgWord">Meldegruppenverzeichnis (Word)</button>' : ''}</div>` : ''}</div>
     ${ZW.ring && ed ? `<div class="karte hinweis zwleiste">Zuweisen-Modus: Ein Klick auf eine Meldegruppe ordnet sie der Primärleitung <b>${esc(ZW.ring)}</b> zu. <button class="b mini" data-a="zwStart">Andere Primärleitung</button> <button class="b mini primaer" data-a="zwEnde">Beenden</button></div>` : ''}
-    <div class="tabelle-rahmen"><table class="liste"><thead><tr><th>MG</th><th>Art</th><th>Meldertyp</th><th>Melder</th><th>Text / Bereich</th><th>Primärleitung</th><th>Melderalter</th><th></th></tr></thead><tbody>
+    <div class="tabelle-rahmen"><table class="liste k-mg"><thead><tr><th>MG</th><th>Art</th><th>Meldertyp</th><th>Melder</th><th>Text / Bereich</th><th>Primärleitung</th><th>Melderalter</th><th></th></tr></thead><tbody>
     ${G.map(g => { const n = (g.melder || []).length, zu = !ema && n > F.grenzeMG(g), typen = [...new Set((g.melder || []).map(m => m.art || g.art).filter(Boolean))];
       return `<tr class="${zu ? 'warn' : ''}${ZW.ring ? ' zwzeile' : ''}" ${ZW.ring && ed ? `data-a="zwZuweisen" data-mg="${g.mg}" title="Zu ${esc(ZW.ring)} zuordnen"` : ''}><td><b>${g.mg}</b></td><td>${ema ? 'Einbruch' : g.typ === 'hand' ? 'nicht automatisch' : g.typ === 'tech' ? 'technisch' : 'automatisch'}</td><td title="${esc(typen.map(F.melderTypName).join(', '))}">${esc(typen.join(', ') || '–')}</td>
       <td>${n}${zu ? ` <span class="marke rot" title="Normgrenze: höchstens ${F.grenzeMG(g)} Melder je Gruppe">über ${F.grenzeMG(g)}</span>` : ''}<br><small class="mut">${esc(bereiche((g.melder || []).map(m => m.nr)))}</small></td>
@@ -468,7 +468,7 @@ A.matrixDruck = () => matrixDrucken(hol(AID));
 function pruefungen(c, a) {
   const L = F.pruefungenVon(a.id), ed = F.darf(1);
   c.innerHTML = `<div class="titelzeile"><h2>Prüfungen und Protokolle</h2>${ed ? `<div class="knopfreihe"><button class="b primaer" data-a="pruefungNeu" data-id="${a.id}" data-art="Wartung">Wartung / Inspektion</button><button class="b" data-a="pruefungNeu" data-id="${a.id}" data-art="Inbetriebnahme">Inbetriebnahme</button></div>` : ''}</div>
-    <table class="liste"><thead><tr><th>Art</th><th>Quartal</th><th>Datum</th><th>Techniker</th><th>Stand</th><th></th></tr></thead><tbody>
+    <table class="liste k-pruef"><thead><tr><th>Art</th><th>Quartal</th><th>Datum</th><th>Techniker</th><th>Stand</th><th></th></tr></thead><tbody>
     ${L.map(p => `<tr class="${p.storno ? 'storno' : ''}"><td>${esc(p.art)}${p.importiert ? ' <small class="mut">(übernommen)</small>' : ''}</td><td>${p.quartal ? `Q${p.quartal}/${p.jahr}` : ''}</td><td>${de(p.datum || p.tage?.[0])}</td>
       <td>${esc(Array.isArray(p.techniker) ? p.techniker.join(', ') : p.techniker || '')}</td><td>${p.storno ? '<span class="marke grau">storniert</span>' : p.status === 'abgeschlossen' ? '<span class="marke gruen">abgeschlossen</span>' + revMarke(p) : p.status === 'abgebrochen' ? '<span class="marke grau">abgebrochen</span>' : inRev(p) ? revMarke(p) : '<span class="marke gelb">läuft</span>'}</td>
       <td><a class="b mini" href="#/${p.art === 'Inbetriebnahme' ? 'ibn' : 'pruefung'}/${p.id}">${p.status === 'laufend' ? 'Weiter' : 'Ansehen'}</a></td></tr>`).join('')}</tbody></table>${L.length ? '' : '<p class="leer">Noch keine Prüfungen.</p>'}`;
@@ -479,7 +479,7 @@ function maengel(c, a) {
   const L = liste('mangel', m => m.anlage === a.id).sort((x, y) => (!F.istOffen(x)) - (!F.istOffen(y)) || sortDe(x.datum, y.datum)), ed = F.darf(1);
   c.innerHTML = `<div class="titelzeile"><h2>Mängel</h2>${ed ? '<button class="b primaer" data-a="mangelNeu">＋ Mangel</button>' : ''}</div>
     <p class="mut">Offene Mängel erscheinen in jeder neuen Prüfung, bis sie als abgestellt gekennzeichnet sind. Eine Fehleingabe wird nicht entfernt, sondern mit Grund als „gelöscht“ vermerkt.</p>
-    <table class="liste"><thead><tr><th>Ort</th><th>Mangel</th><th>Art</th><th>Festgestellt</th><th>Fotos</th><th>Status</th><th></th></tr></thead><tbody>
+    <table class="liste k-mangel"><thead><tr><th>Ort</th><th>Mangel</th><th>Art</th><th>Festgestellt</th><th>Fotos</th><th>Status</th><th></th></tr></thead><tbody>
     ${L.map(m => `<tr class="${F.istOffen(m) ? '' : 'erledigt'}"><td>${esc(F.mangelOrt(m))}</td><td>${esc(m.text)}</td><td>${esc(m.art || '')}${m.quelle && m.quelle !== 'Eigene Prüfung' ? `<br><small class="marke blau">${esc(m.quelle)}</small>` : ''}</td><td>${de(m.datum)}<br><small class="mut">${esc(m.von || '')}</small></td>
       <td>${(m.fotos || []).map(f => `<button class="b mini" data-a="fotoZeigen" data-id="${f}">Foto</button>`).join(' ')}</td>
       <td>${F.mangelStatusHtml(m, true)}</td>
@@ -532,7 +532,7 @@ A.fotoZeigen = async el => { try { const u = await dateiUrl(el.dataset.id); dial
 function termine(c, a) {
   const L = liste('termin', t => t.anlage === a.id).sort((x, y) => sortDe(y.datum || y.jahr, x.datum || x.jahr)), ed = F.darf(1);
   c.innerHTML = `<div class="titelzeile"><h2>Termine</h2>${ed ? `<button class="b primaer" data-a="terminPlanen" data-id="${a.id}">Termin planen</button>` : ''}</div>
-    <table class="liste"><thead><tr><th>Datum</th><th>Quartal</th><th>Art</th><th>Techniker</th><th>Notiz</th><th></th></tr></thead><tbody>
+    <table class="liste k-termin"><thead><tr><th>Datum</th><th>Quartal</th><th>Art</th><th>Techniker</th><th>Notiz</th><th></th></tr></thead><tbody>
     ${L.map(t => `<tr class="${t.erledigt ? 'erledigt' : ''}"><td>${t.datum ? de(t.datum) : '<i class="mut">ohne Datum</i>'} ${esc(t.zeit || '')}</td><td>${t.quartal ? `Q${t.quartal}/${t.jahr}` : ''}</td><td>${esc(t.art || t.titel || '')}</td><td>${esc(t.techniker || '')}</td><td>${esc(t.notiz || '')}</td>
     <td class="aktionen">${ed ? `<button class="b mini" data-a="terminBearbeiten" data-id="${t.id}">Bearbeiten</button>${t.erledigt ? '' : `<button class="b mini" data-a="terminErledigt" data-id="${t.id}">Erledigt</button>`}` : ''}</td></tr>`).join('')}</tbody></table>${L.length ? '' : '<p class="leer">Keine Termine.</p>'}`;
 }
@@ -543,7 +543,7 @@ function einsaetze(c, a) {
   const L = liste('einsatz', e => e.anlage === a.id).sort((x, y) => sortDe(y.datum, x.datum));
   c.innerHTML = `<div class="titelzeile"><h2>Einsätze</h2>${F.darf(1) ? `<button class="b primaer" data-a="einsatzNeu" data-id="${a.id}">＋ Einsatz</button>` : ''}</div>
     <p class="mut">Instandsetzung, Störungseinsatz, Errichtung mit Montageplanung, Abnahme, Übergabe an den Betreiber und Unterweisung – mit Unterschrift. Jeder Einsatz hängt an einem Auftrag; ohne Auftrag entsteht ein interner Auftrag.</p>
-    <table class="liste"><thead><tr><th>Datum</th><th>Art</th><th>Titel</th><th>Auftrag</th><th>Techniker</th><th>Stand</th></tr></thead><tbody>
+    <table class="liste k-einsatz"><thead><tr><th>Datum</th><th>Art</th><th>Titel</th><th>Auftrag</th><th>Techniker</th><th>Stand</th></tr></thead><tbody>
     ${L.map(e => `<tr><td>${de(e.datum)}</td><td>${esc(e.artName || e.art)}</td><td><a href="#/einsatz/${e.id}">${esc(e.titel || '(ohne Titel)')}</a></td><td>${esc(hol(e.auftrag)?.nummer || '')}</td><td>${esc(e.techniker || '')}</td><td>${e.status === 'abgeschlossen' ? '<span class="marke gruen">abgeschlossen</span>' + revMarke(e) : inRev(e) ? revMarke(e) : '<span class="marke gelb">offen</span>'}</td></tr>`).join('')}</tbody></table>${L.length ? '' : '<p class="leer">Keine Einsätze.</p>'}`;
 }
 
@@ -553,7 +553,7 @@ function notizen(c, a) {
   c.innerHTML = `<div class="titelzeile"><h2>Notizen und Bemerkungen</h2>${ed ? '<button class="b" data-a="notizNeu">＋ Notiz</button>' : ''}</div>
     <ul class="notizen">${N.map(n => `<li><small class="mut">${de(n.datum)} · ${esc(n.von || '')} · ${esc(n.art || 'Notiz')}</small><p>${esc(n.text)}</p>${ed ? `<button class="b mini" data-a="notizWeg" data-id="${n.id}">Entfernen</button>` : ''}</li>`).join('') || '<li class="leer">Keine Notizen.</li>'}</ul>
     <div class="titelzeile"><h2>Aufträge</h2>${ed ? '<button class="b" data-a="auftragNeu">＋ Auftrag</button>' : ''}</div>
-    <table class="liste"><thead><tr><th>Datum</th><th>Nummer</th><th>Titel</th><th>Status</th><th></th></tr></thead><tbody>
+    <table class="liste k-auftrag"><thead><tr><th>Datum</th><th>Nummer</th><th>Titel</th><th>Status</th><th></th></tr></thead><tbody>
     ${AU.map(x => `<tr><td>${de(x.datum)}</td><td>${esc(x.nummer || '')}${x.intern ? ' <span class="marke grau">intern</span>' : ''}</td><td>${esc(x.titel || '')}<br><small class="mut">${esc((x.text || '').slice(0, 140))}</small>${(x.positionen || []).length ? `<br><small>${posText(x)}</small>` : ''}</td><td>${esc(x.status || '')}${x.archiv ? ' <small class="mut">(Archiv)</small>' : ''}</td><td>${ed ? `<button class="b mini" data-a="auftragBearb" data-id="${x.id}">Bearbeiten</button> ` : ''}<button class="b mini" data-a="laufzettelWord" data-id="${x.id}">Laufzettel</button></td></tr>`).join('')}</tbody></table>${AU.length ? '' : '<p class="leer">Keine Aufträge.</p>'}`;
 }
 A.notizNeu = async () => { if (await dialog('Notiz', felder([['art', 'Art', 'wahl', { werte: ['Notiz', 'Bemerkung'], std: 'Notiz' }], ['text', 'Text', 'textlang', { pflicht: true, zeilen: 4 }]]), { beiOk: d => { pflicht(d); speichere('notiz', null, { anlage: AID, ...lesen(d), datum: heute(), von: S.benutzer.name }); } })) UI.neuZeichnen(); };
@@ -645,7 +645,7 @@ async function dokumente(c, a) {
   $('#dokl').innerHTML = `${wartet}
     ${alt ? `<label class="check"><input type="checkbox" data-c="dokAlte" ${DOK.alte ? 'checked' : ''}> ${mehrzahl(alt, 'ältere Version', 'ältere Versionen')} zeigen</label>` : ''}
     ${L.length && F.darfTaetig('mail', a) ? '<p><button class="b klein" data-a="dokMailWahl">Ausgewählte per Mail …</button> <small class="mut">Dokumente links ankreuzen.</small></p>' : ''}
-    ${gruppen.map(([k, l]) => `<h3>${esc(k)}</h3><table class="liste"><thead><tr><th></th><th>Titel / Datei</th><th>Revision</th><th>Stand</th><th>Größe</th><th>Hochgeladen</th><th></th></tr></thead><tbody>
+    ${gruppen.map(([k, l]) => `<h3>${esc(k)}</h3><table class="liste k-dok"><thead><tr><th></th><th>Titel / Datei</th><th>Revision</th><th>Stand</th><th>Größe</th><th>Hochgeladen</th><th></th></tr></thead><tbody>
     ${l.map(f => `<tr class="${gilt(f) ? '' : 'erledigt'}"><td><input type="checkbox" class="dokwahl" data-id="${f.id}" data-name="${esc(f.name)}" aria-label="${esc(f.name)} auswählen"></td><td>${f.meta?.titel ? `<b>${esc(f.meta.titel)}</b><br>` : ''}<a href="#" data-a="dokOeffnen" data-id="${f.id}" data-name="${esc(f.name)}">${esc(f.name)}</a>${gilt(f) ? '' : ` <span class="marke grau">ersetzt</span>`}${f.meta?.notiz ? `<br><small class="mut">${esc(f.meta.notiz)}</small>` : ''}${versandInfo(f)}</td>
       <td>${esc(f.meta?.rev || '')}</td><td>${de(f.meta?.datum || '')}</td><td>${komma(f.groesse / 1048576, 2)} MB</td><td>${de(f.zeit)}<br><small class="mut">${esc(f.von || '')}</small></td>
       <td class="aktionen">${F.darf(1) ? `<button class="b mini" data-a="dokMeta" data-w='${esc(JSON.stringify({ id: f.id, kat: f.kat, ...(f.meta || {}) }))}'>Angaben</button>${gilt(f) ? ` <button class="b mini" data-a="dokVersion" data-id="${f.id}" data-kat="${esc(f.kat)}" data-titel="${esc(f.meta?.titel || f.name)}">Neue Version</button>` : ''}` : ''}${mail(f)}
@@ -657,7 +657,7 @@ function plaene(a, L, gilt, wartet, mail) {
   const sicht = L.filter(f => DOK.alte || gilt(f)).sort((x, y) => sortDe(x.kat, y.kat) || sortDe(x.meta?.titel || x.name, y.meta?.titel || y.name)), alt = L.length - L.filter(gilt).length;
   $('#dokl').innerHTML = `${wartet}<p class="mut">Pläne und Feuerwehrlaufkarten als PDF. Eine neue Version ersetzt die bisherige; die alte bleibt erhalten.${S.server?.pdf_klein ? ' Große Dateien lassen sich beim Hochladen am Server verkleinern.' : ''}</p>
     ${alt ? `<label class="check"><input type="checkbox" data-c="dokAlte" ${DOK.alte ? 'checked' : ''}> ${mehrzahl(alt, 'ersetzte Version', 'ersetzte Versionen')} zeigen</label>` : ''}
-    <table class="liste" id="plal"><thead><tr><th>Bezeichnung</th><th>Planart</th><th>Stand</th><th>Datum</th><th>Größe</th><th>Hochgeladen</th><th></th></tr></thead><tbody>
+    <table class="liste k-dok" id="plal"><thead><tr><th>Bezeichnung</th><th>Planart</th><th>Stand</th><th>Datum</th><th>Größe</th><th>Hochgeladen</th><th></th></tr></thead><tbody>
     ${sicht.map(f => `<tr class="${gilt(f) ? '' : 'erledigt'}"><td><a href="#" data-a="dokOeffnen" data-id="${f.id}" data-name="${esc(f.name)}"><b>${esc(f.meta?.titel || f.name)}</b></a>${gilt(f) ? '' : ` <span class="marke grau">ersetzt</span>`}<br><small class="mut">${esc(f.name)}</small>${f.meta?.notiz ? `<br><small class="mut">${esc(f.meta.notiz)}</small>` : ''}${versandInfo(f)}</td>
       <td>${esc(f.meta?.planart || f.kat)}</td><td>${esc(String(f.meta?.rev || ''))}</td><td>${de(f.meta?.datum || '')}</td>
       <td>${mb(f.groesse)}${+f.meta?.vorher > +f.meta?.nachher ? `<br><small class="mut">verkleinert von ${mb(+f.meta.vorher)}</small>` : ''}</td><td>${de(f.zeit)}<br><small class="mut">${esc(f.von || '')}</small></td>

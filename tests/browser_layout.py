@@ -95,6 +95,7 @@ def a_navigation(ctx, ids):
     pruef([x.strip() for x in pg.locator("#vgtab a").all_inner_texts()] == VGTAB, "sechs Unterreiter", pg.locator("#vgtab a").all_inner_texts())
     pruef(pg.locator('#vgtab a[aria-current="page"]').inner_text().strip() == "Aufträge", "Aufträge als aktiv markiert")
     pruef(pg.locator(".kopf nav a.aktiv").inner_text().strip() == "Vorgänge", "Menüpunkt Vorgänge aktiv")
+    pruef(pg.evaluate("getComputedStyle(document.querySelector('#vgtab a')).textDecorationLine") == "none", "Unterreiter sehen aus wie Reiter (nicht unterstrichen)")
     pruef(pg.locator("table.liste", has_text="2026-7777").count() == 1, "Aufträge-Liste zeigt den Testauftrag")
     gehe(pg, "#/vorgaenge/instandsetzung")
     pruef(pg.locator("table.liste tr", has_text="Instandsetzung Test").count() == 1, "Instandsetzung listet den Test-Einsatz")
@@ -155,11 +156,12 @@ def a_karten(ctx, ids):
         pruef(not r, "Karten am Handy: " + h, r)
     gehe(pg, "#/vorgaenge/auftraege"); pg.fill("#au-suche", "7777"); pg.wait_for_timeout(600)
     pruef(not pg.evaluate(KARTEN_JS) and pg.locator("table.liste tbody tr").count() >= 1, "nach dem Suchen (Teil-Neuzeichnen) wieder Karten")
-    pg.evaluate("""() => document.querySelector('#haupt').insertAdjacentHTML('beforeend', '<table class="liste" id="t-test"><thead><tr><th>Alpha</th><th>Beta</th><th></th></tr></thead><tbody><tr><td>1</td><td></td><td><button class="b">x</button></td></tr><tr><td colspan="3">Keine Einträge</td></tr></tbody></table>')""")
+    pg.evaluate("""() => document.querySelector('#haupt').insertAdjacentHTML('beforeend', '<table class="liste" id="t-test"><thead><tr><th>Alpha</th><th>Beta</th><th></th></tr></thead><tbody><tr><td>1</td><td></td><td><button class="b">x</button></td></tr><tr><td>2</td><td><small></small></td><td></td></tr><tr><td colspan="3">Keine Einträge</td></tr></tbody></table>')""")
     pg.wait_for_timeout(200)
     z = pg.evaluate("""() => { const t = document.querySelector('#t-test'), c = t.tBodies[0].rows[0].cells, v = t.tBodies[0].rows[1].cells[0];
-      return { l: [c[0].dataset.l, c[1].dataset.l], aktion: c[2].classList.contains('aktion'), voll: v.classList.contains('voll'), leer: getComputedStyle(c[1], '::after').content }; }""")
-    pruef(z["l"] == ["Alpha", "Beta"] and z["aktion"] and z["voll"] and "–" in z["leer"], "eingefügte Tabelle: Beschriftung, Aktionszelle, volle Zeile, leere Zelle zeigt –", z)
+      const w = t.tBodies[0].rows[1].cells[1], v2 = t.tBodies[0].rows[2].cells[0];
+      return { l: [c[0].dataset.l, c[1].dataset.l], aktion: c[2].classList.contains('aktion'), voll: v2.classList.contains('voll'), leer: getComputedStyle(c[1], '::after').content, leer2: getComputedStyle(w, '::after').content }; }""")
+    pruef(z["l"] == ["Alpha", "Beta"] and z["aktion"] and z["voll"] and "–" in z["leer"] and "–" in z["leer2"], "eingefügte Tabelle: Beschriftung, Aktionszelle, volle Zeile, leere Zelle (auch mit leerem Element) zeigt –", z)
     pg.close()
 
 
@@ -174,8 +176,39 @@ def a_bilder(ctx, ids):
     pg.close()
 
 
+RASTER_JS = """k => { const t = document.querySelector('#haupt table.liste.' + k); if (!t) return { fehlt: true };
+  const pos = {}, abw = [];
+  for (const tr of t.tBodies[0].rows) {
+    const tops = [...new Set([...tr.cells].filter(c => c.offsetParent).map(c => c.offsetTop))].sort((a, b) => a - b);
+    for (const c of tr.cells) { if (!c.offsetParent || c.classList.contains('voll')) continue;
+      const p = Math.round(c.offsetLeft) + '/' + tops.indexOf(c.offsetTop), l = c.dataset.l || '#' + c.cellIndex;
+      if (l in pos && pos[l] !== p) abw.push(l + ': ' + pos[l] + ' ≠ ' + p); else pos[l] = p; } }
+  return { zeilen: t.tBodies[0].rows.length, abw }; }"""
+
+
+def a_raster(ctx, ids):
+    pg = seite(ctx); pg.set_viewport_size({"width": 390, "height": 844})
+    aid = ids["aid"]
+    for h, k in (("#/", "k-ue"), ("#/termine", "k-termin"), ("#/anlage/%s/termine" % aid, "k-termin"), ("#/anlage/a1/maengel", "k-mangel"),
+                 ("#/vorgaenge/instandsetzung", "k-einsatz"), ("#/anlage/%s/einsaetze" % aid, "k-einsatz"), ("#/vorgaenge/auftraege", "k-auftrag"),
+                 ("#/anlage/%s/notizen" % aid, "k-auftrag"), ("#/anlage/a1/pruefungen", "k-pruef"), ("#/anlage/a1/technik", "k-mg"), ("#/einstellungen/benutzer", "k-benutzer")):
+        gehe(pg, h, 0.6)
+        r = pg.evaluate(RASTER_JS, k)
+        pruef(not r.get("fehlt") and not r["abw"], "eigenes Raster %s auf %s: gleiche Angabe an gleicher Stelle (%s Karten)" % (k, h, r.get("zeilen")), r)
+    gehe(pg, "#/", 0.6)
+    q = pg.evaluate("""() => [...document.querySelectorAll('table.liste.k-ue tbody tr')].map(tr => { const c = [...tr.querySelectorAll('td.q')];
+      return { n: c.length, tops: new Set(c.map(x => x.offsetTop)).size, breiten: new Set(c.map(x => Math.round(x.offsetWidth))).size }; })""")
+    pruef(q and all(x["n"] == 4 and x["tops"] == 1 and x["breiten"] == 1 for x in q), "Übersicht: Q1–Q4 als Leiste mit vier gleich breiten Feldern", q)
+    bg = pg.evaluate("getComputedStyle(document.querySelector('table.k-ue td.q.ok')).backgroundColor")
+    pruef(bg not in ("rgba(0, 0, 0, 0)", "transparent"), "Quartalsfelder behalten ihre Farbe", bg)
+    gehe(pg, "#/anlage/a1/dokumente", 0.6)
+    if pg.locator("table.liste").count():
+        r = pg.evaluate(RASTER_JS, "k-dok"); pruef(not r.get("fehlt") and not r["abw"], "eigenes Raster k-dok", r)
+    pg.close()
+
+
 NUR_AUF_WUNSCH = {"bilder": a_bilder}
-ABSCHNITTE = {"start": a_start, "kopplung": a_kopplung, "navigation": a_navigation, "meinegeraete": a_meinegeraete, "karten": a_karten}
+ABSCHNITTE = {"start": a_start, "kopplung": a_kopplung, "navigation": a_navigation, "meinegeraete": a_meinegeraete, "karten": a_karten, "raster": a_raster}
 
 if __name__ == "__main__":
     with sync_playwright() as p:
