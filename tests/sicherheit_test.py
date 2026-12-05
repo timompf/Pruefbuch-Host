@@ -50,7 +50,11 @@ class Umgebung:
 
     # --- Prozesse
     def start_host(self):
-        self.procs["host"] = subprocess.Popen([sys.executable, "server.py"], cwd=self.tmp, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        if not hasattr(self, "bp"):
+            self.bp = frei()          # Bluetooth-Brücke des Servers, Funkweg durch TCP ersetzt (SB_BT_BRUECKE_TEST)
+        self.bruecke = "http://127.0.0.1:%d" % self.bp
+        self.procs["host"] = subprocess.Popen([sys.executable, "server.py"], cwd=self.tmp, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                              env=dict(os.environ, SB_BT_BRUECKE_TEST=str(self.bp)))
         self._warte(self.host)
 
     def start_geraet(self, name, offset=0, bt=False, app=False):
@@ -59,7 +63,7 @@ class Umgebung:
         g = self.ger[name]
         env = dict(os.environ, SB_ZEIT_OFFSET=str(offset))
         if bt:
-            env["SB_BT_TEST"] = self.host
+            env["SB_BT_TEST"] = self.bruecke if bt == "bruecke" else self.host
         if app:
             env["SB_APP_TEST"] = "1"
         self.procs[name] = subprocess.Popen([sys.executable, "zeit_hilfe.py", "geraet.py", "--port", str(g["port"]), "--daten", g["daten"], "--takt", "0.5"],
@@ -713,6 +717,104 @@ def geraet_mit_stand_ueber_dem_server_laedt_neu():
         U.sync(U.host, U.A, {"id": "r9", "art": "notiz", "basis": 0, "felder": {"anlage": "a1", "text": "neu am Server"}})
         U.jetzt("G1", T); U.jetzt("G1", T)
         pruefe(U.hol(U.url("G1"), T, "r9").get("d"), "Stand des Geräts über dem des Servers: Gerät lädt neu")
+    finally:
+        U.ende()
+
+
+def roh_anfrage(port, daten, halb=False, timeout=10):
+    """HTTP-Anfrage als Bytes an einen Port (Brücke), Antwort als (Status, Kopf, Körper)."""
+    with socket.create_connection(("127.0.0.1", port), timeout=timeout) as c:
+        c.sendall(daten)
+        if halb:
+            c.shutdown(socket.SHUT_WR)
+        out = b""
+        try:
+            while True:
+                t = c.recv(65536)
+                if not t:
+                    break
+                out += t
+        except socket.timeout:
+            pass
+    kopf, _, koerper = out.partition(b"\r\n\r\n")
+    try:
+        status = int(kopf.split(b" ")[1])
+    except (IndexError, ValueError):
+        status = 0
+    return status, kopf, koerper
+
+
+def http(methode, pfad, kopf=None, body=b""):
+    z = ["%s %s HTTP/1.1" % (methode, pfad), "Host: x", "Connection: close", "Content-Length: %d" % len(body)] + ["%s: %s" % kv for kv in (kopf or {}).items()]
+    return ("\r\n".join(z) + "\r\n\r\n").encode() + body
+
+
+@fall
+def bruecke_nur_geraete_schnittstellen():
+    U = Umgebung()
+    try:
+        U.start_host(); U.einrichten(("tom",)); T = U.koppeln("G1", "tom"); U.jetzt("G1", T)
+        body = json.dumps({"login": "admin", "passwort": PW["admin"]}).encode()
+        s, _, x = roh_anfrage(U.bp, http("POST", "/api/anmelden", {"Content-Type": "application/json", "X-SB-Weg": "netz"}, body))
+        pruefe(s == 403, "über Bluetooth keine Anmeldung im Browser-Sinn (auch nicht mit gefälschtem Kopf)", (s, x[:120]))
+        s, _, x = roh_anfrage(U.bp, http("GET", "/api/benutzer", {"Authorization": "Bearer " + U.A}))
+        pruefe(s == 403, "über Bluetooth keine Verwaltung", (s, x[:120]))
+        s, _, x = roh_anfrage(U.bp, http("GET", "/api/status")); pruefe(s == 200, "Status über Bluetooth", s)
+        s, _, x = roh_anfrage(U.bp, http("POST", "/api/hub/koppeln", {"Content-Type": "application/json"}, json.dumps({"code": "ZZZZZZZZ"}).encode()))
+        pruefe(s == 403 and "ungültig" in x.decode("utf-8", "replace"), "Koppeln über Bluetooth erreichbar", (s, x[:120]))
+        s, _, x = roh_anfrage(U.bp, http("GET", "/api/status"), halb=True); pruefe(s == 200, "Antwort auch nach halbseitigem Schließen", s)
+    finally:
+        U.ende()
+
+
+@fall
+def bruecke_dateigrenze_und_stammdaten():
+    U = Umgebung()
+    try:
+        U.start_host(); U.einrichten(("tom",))
+        F = {}
+        for k, n in (("genau", 102400), ("drueber", 102401), ("gross", 500000)):
+            F[k] = req(U.host, "/api/dateien?anlage=a1&name=%s.pdf&kat=Plan" % k, None, U.A, "POST", roh=b"%PDF" + os.urandom(n - 4))[1]["id"]
+        x = req(U.host, "/api/hub/koppeln", {"code": U.code("tom"), "name": "roh"})[1]
+        dat, sta = {"Authorization": "Geraet " + x["dtoken"]}, {"Authorization": "Geraet " + x["token"]}
+        s, _, b = roh_anfrage(U.bp, http("GET", "/api/dateien/%s?download=1" % F["genau"], dat)); pruefe(s == 200 and len(b) == 102400, "Datei mit genau 100 KB über Bluetooth", (s, len(b)))
+        for k in ("drueber", "gross"):
+            s, _, b = roh_anfrage(U.bp, http("GET", "/api/dateien/%s?download=1" % F[k], dat))
+            pruefe(s == 413 and "Netzwerk" in b.decode("utf-8", "replace"), "Datei über 100 KB nur über das Netzwerk (%s)" % k, (s, len(b)))
+        s, _, b = roh_anfrage(U.bp, http("POST", "/api/dateien?anlage=a1&name=x.jpg&kat=Foto", dict(dat, **{"Content-Type": "application/octet-stream"}), os.urandom(200000)))
+        pruefe(s == 413, "Hochladen über 100 KB über Bluetooth abgelehnt", s)
+        s, _, b = roh_anfrage(U.bp, http("GET", "/api/sync?seit=0", dat)); arten = {e["art"] for e in json.loads(b)["eintraege"]}
+        pruefe(s == 200 and arten <= {"kunde", "objekt", "anlage", "einstellung"}, "Abgleich über Bluetooth ohne Angabe: nur Stammdaten", arten)
+        s, _, b = roh_anfrage(U.bp, http("GET", "/api/sync?seit=0&nur=keine&voll=a1", dat)); ids = {e["id"] for e in json.loads(b)["eintraege"]}
+        pruefe("n1" in ids and "n2" not in ids, "auf Anforderung: Daten der angeforderten Anlage", ids)
+        s, _, _ = roh_anfrage(U.bp, http("GET", "/api/sync?seit=0", sta)); pruefe(s == 403, "Status-Kennwort auch über Bluetooth ohne Daten", s)
+        s, x = req(U.host, "/api/dateien/%s?download=1" % F["gross"], None, x["dtoken"], art="Geraet"); pruefe(s == 200, "im Netzwerk auch große Dateien", s)
+    finally:
+        U.ende()
+
+
+@fall
+def geraet_abgleich_ueber_bruecke():
+    U = Umgebung()
+    try:
+        U.start_host(); U.einrichten(("tom",))
+        U.sync(U.host, U.A, {"id": "m1", "art": "mangel", "basis": 0, "felder": {"anlage": "a1", "text": "Mangel a1", "status": "offen"}})
+        F = {}
+        for k, n in (("genau", 102400), ("drueber", 102401)):
+            F[k] = req(U.host, "/api/dateien?anlage=a1&name=%s.pdf&kat=Plan" % k, None, U.A, "POST", roh=b"%PDF" + os.urandom(n - 4))[1]["id"]
+        U.start_geraet("B1", bt="bruecke")
+        s, x = req(U.url("B1"), "/geraet/koppeln", {"bt": {"adresse": "00:11:22:33:44:55", "name": "PC", "kanal": 22}, "code": U.code("tom"), "name": "Handy BT"})
+        pruefe(s == 200 and x.get("weg") == "bt", "über die Brücke gekoppelt", (s, x))
+        T = U.anmelden("B1", "tom"); st = U.jetzt("B1", T)
+        c = U.db("B1"); arten = {r[0] for r in c.execute("SELECT art FROM g_daten")}; c.close()
+        pruefe(st.get("weg") == "bt" and not st.get("fehler") and arten <= {"kunde", "objekt", "anlage", "einstellung"}, "über Bluetooth von selbst nur Stammdaten", (st.get("fehler"), arten))
+        req(U.url("B1"), "/api/geraet/laden", {"anlage": "a1"}, T)
+        c = U.db("B1"); arten = {r[0] for r in c.execute("SELECT art FROM g_daten")}; c.close()
+        da = lambda f: os.path.exists(os.path.join(U.ger["B1"]["daten"], "dateien", f[:2], f))
+        pruefe("mangel" in arten and da(F["genau"]) and not da(F["drueber"]), "auf Anforderung: Daten der Anlage, Datei bis 100 KB (Variante A)", (arten, da(F["genau"]), da(F["drueber"])))
+        s, x = req(U.url("B1"), "/api/dateien?anlage=a1&name=neu.jpg&kat=Foto", None, T, "POST", roh=b"\xff\xd8" + os.urandom(150000)); fg = x.get("id")
+        U.jetzt("B1", T)
+        pruefe(req(U.host, "/api/dateien/" + fg, None, U.A)[0] == 404, "großes Foto wartet auf das Netzwerk")
     finally:
         U.ende()
 

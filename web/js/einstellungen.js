@@ -79,7 +79,7 @@ async function hubBt() {
   const z = $('#hubbt'); if (!z) return;
   let b; try { b = await api('kopplung/bluetooth'); } catch (e) { z.innerHTML = `<p class="mut">${esc(e.message)}</p>`; return; }
   z.innerHTML = b.moeglich ? `<p><label class="check"><input type="checkbox" id="bt-an" ${b.an ? 'checked' : ''} data-c="hubBtSetzen"> Abgleich über Bluetooth annehmen</label> · Kanal <input id="bt-kanal" class="kurz" inputmode="numeric" value="${b.kanal}" data-c="hubBtSetzen" aria-label="RFCOMM-Kanal"> ·
-    ${b.laeuft ? `<span class="marke gruen">bereit auf Kanal ${b.kanal}</span>` : b.an ? '<span class="marke rot">läuft nicht</span>' : '<span class="marke">aus</span>'} · dieser Rechner heißt „${esc(b.pc)}“${b.verbindungen ? ` · ${b.verbindungen} Verbindungen, zuletzt ${de(b.zuletzt)}` : ''}</p>${b.fehler ? `<p class="fehler">${esc(b.fehler)}</p>` : ''}`
+    ${b.laeuft ? `<span class="marke gruen">bereit auf Kanal ${b.kanal}</span>` : b.an ? '<span class="marke rot">läuft nicht</span>' : '<span class="marke">aus</span>'} · dieser Rechner heißt „${esc(b.pc)}“${b.laeuft && b.sicherheit ? ` · ${b.sicherheit === 'gesichert' ? 'nur gekoppelte Geräte, verschlüsselt' : esc(b.sicherheit)}` : ''}${b.verbindungen ? ` · ${b.verbindungen} Verbindungen, zuletzt ${de(b.zuletzt)}` : ''}</p>${b.fehler ? `<p class="fehler">${esc(b.fehler)}</p>` : ''}`
     : `<p class="mut">Auf diesem Rechner nicht möglich: ${esc(b.grund)}</p>`;
 }
 A.hubBtSetzen = async () => { try { await api('kopplung/bluetooth', { methode: 'POST', daten: { an: $('#bt-an').checked, kanal: parseInt($('#bt-kanal').value, 10) || 22 } }); } catch (e) { toast(e.message, 'fehler'); } hubBt(); };

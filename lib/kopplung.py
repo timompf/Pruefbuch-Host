@@ -124,7 +124,8 @@ def bt_starten():
     """Server: Bluetooth-Brücke starten, wenn sie eingeschaltet ist. → (ok, Text)"""
     import btbruecke
     adr = str(S.cfg.get("adresse") or "")
-    return btbruecke.start(int(S.cfg["port"]), int(m_zahl("bt_kanal", 22)), "127.0.0.1" if adr in ("", "0.0.0.0", "::") else adr)
+    return btbruecke.start(int(S.cfg["port"]), int(m_zahl("bt_kanal", 22)), "127.0.0.1" if adr in ("", "0.0.0.0", "::") else adr,
+                           tls=bool(S.cfg.get("zertifikat") and S.cfg.get("schluessel")))
 
 
 def bt_status():

@@ -79,6 +79,7 @@ INLINE = {"pdf": "application/pdf", "jpg": "image/jpeg", "jpeg": "image/jpeg", "
 
 import kopplung as K      # noqa: E402  Kopplung von Geräten (Einmal-Code, Gerätebindung, Abgleich Gerät ↔ Server)
 import tresor as T        # noqa: E402  Verschlüsselung der Daten auf Geräten
+import btbruecke           # noqa: E402  Bluetooth-Brücke (Kennzeichnung der Anfragen über Bluetooth)
 
 cfg = {}
 log = logging.getLogger("servicebuch")
@@ -888,6 +889,7 @@ class Handler(BaseHTTPRequestHandler):
     def tun(self, m):
         u = urlparse(self.path)
         p, q = unquote(u.path), parse_qs(u.query)
+        self.bt = not cfg.get("geraet") and btbruecke.ueber_bluetooth(self.headers.get("X-SB-Weg"))      # Anfrage kam über die Bluetooth-Brücke
         try:
             if cfg.get("geraet") and (self.headers.get("Host") or "").split(":")[0] not in ("127.0.0.1", "localhost", "[::1]"):
                 raise Fehler(403, "Dieses Servicebuch ist nur auf dem Gerät selbst erreichbar.")      # schützt vor Aufrufen fremder Webseiten über einen Namen
@@ -916,6 +918,27 @@ class Handler(BaseHTTPRequestHandler):
                 self.antwort(500, {"fehler": "Interner Fehler am Server (siehe daten/server.log)."})
             except Exception:
                 pass
+
+    def bt_grenzen(self, m, a, teile, q):
+        """Grenzen für Anfragen über die Bluetooth-Brücke (seit 1.5.2 am Server durchgesetzt): Status und Koppeln; sonst nur gekoppelte Geräte
+        auf ihren Schnittstellen; der Abgleich liefert von selbst nur Stammdaten (sonst je Anlage auf Anforderung); Dateien bis 100 KB."""
+        if a == "status" or (a == "hub" and teile[1:] in (["koppeln"], ["anfrage"], ["abholen"])):
+            return
+        if not self.headers.get("Authorization", "").startswith("Geraet ") or a not in ("hub", "sync", "dateien", "qr", "daten"):
+            raise Fehler(403, "Über Bluetooth nur für gekoppelte Geräte und ihren Abgleich.")
+        if a == "sync" and m == "GET" and (q.get("nur") or [""])[0] not in ("stamm", "keine"):
+            q["nur"] = ["stamm"]
+        groesse = 0
+        if a == "dateien" and m == "POST":
+            try:
+                groesse = int(self.headers.get("Content-Length") or 0)
+            except ValueError:
+                groesse = 0
+        elif a == "dateien" and m == "GET" and len(teile) > 1 and ID_OK.match(teile[1]):
+            r = db().execute("SELECT groesse FROM dateien WHERE id=?", (teile[1],)).fetchone()
+            groesse = int(r["groesse"] or 0) if r else 0
+        if groesse > K.BT_DATEI_MAX:
+            raise Fehler(413, "Dateien über %d KB (Bilder, PDFs) gehen nur über das Netzwerk." % (K.BT_DATEI_MAX // 1024))
 
     def statisch(self, p):
         web = os.path.realpath(pfad(cfg["web"]))
@@ -951,6 +974,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.antwort(200, {"app": "BMA Servicebuch", "version": VERSION, "eingerichtet": n > 0, "kennung": meta("kennung"),
                                       "registrierung": not cfg.get("geraet") and bool(vorgaben_server(db()).get("registrierung")), "geraet": bool(cfg.get("geraet"))})
         ger = bool(cfg.get("geraet"))
+        if getattr(self, "bt", False):
+            self.bt_grenzen(m, a, teile, q)
         if ger and (a in ("hub", "kopplung", "registrieren") or (a == "einrichten" and K.gekoppelt())):
             raise Fehler(409, "Das geht nur am Server, nicht auf einem gekoppelten Gerät.")
         if a == "hub" and teile[1:] == ["koppeln"] and m == "POST":
@@ -1956,6 +1981,8 @@ def main():
     threading.Thread(target=hintergrund, daemon=True).start()
     stand_pruefen()
     stand_merken()
+    if os.environ.get("SB_BT_BRUECKE_TEST"):     # Tests: Bluetooth-Brücke mit TCP statt Funk
+        btbruecke.start_tcp(int(os.environ["SB_BT_BRUECKE_TEST"]), int(cfg["port"]), tls=https)
     threading.Thread(target=stand_takt, daemon=True).start()
     if meta("bt_an") == "1":            # Abgleich der App über Bluetooth (Einstellungen › Benutzer)
         ok_bt, txt_bt = K.bt_starten()
