@@ -1403,6 +1403,9 @@ def holen_bt(anlage=None):
     for i in range(5000):
         q = dict({"seit": seit, "kennung": m_hol("hub_kennung"), "nur": "keine" if anlage else "stamm", "voll": anlage or ",".join(bt_geladen())}, **umfang_q())
         x = anfrage("GET", "/api/sync?" + urlencode(q), timeout=180)
+        if not anlage and seit > 0 and not x.get("mehr") and int(x.get("bis") or 0) < seit:      # Server liegt hinter dem Stand des Geräts
+            seit = 0
+            continue
         with S.schreib_sperre:
             d.execute("BEGIN IMMEDIATE")
             try:
@@ -1464,6 +1467,10 @@ def holen(voll=False):
             continue
         if sig and alt and sig != alt and seit > 0:
             m_setz("hub_sicht", sig)
+            seit, bereinigen = 0, True
+            continue
+        if seit > 0 and not x.get("mehr") and int(x.get("bis") or 0) < seit:      # Server liegt hinter dem Stand des Geräts (Sicherung zurückgespielt)
+            d.execute("UPDATE hub_basis SET hv=0")
             seit, bereinigen = 0, True
             continue
         if sig != alt:
