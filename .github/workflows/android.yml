@@ -14,7 +14,11 @@ jobs:
       run:
         working-directory: android
     steps:
-      - uses: actions/checkout@v5
+      # Das Repository nutzt das SHA-256-Objektformat; actions/checkout legt ein SHA-1-Repository an und findet den Stand dann nicht → selbst klonen
+      - name: Quelltext holen
+        working-directory: ${{ github.workspace }}
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: git clone --depth 1 --branch "${{ github.ref_name }}" "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" .
       - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: "17" }
       # Android-SDK ist auf den GitHub-Runnern vorinstalliert (ANDROID_HOME); fehlende Plattformen lädt das Build-Plugin selbst
@@ -41,7 +45,7 @@ jobs:
           git archive HEAD -- . ':!android' ':!.github' ':!.gitignore' | tar -x -C paket/BMA-Servicebuch
           (cd paket && zip -qr "../BMA-Servicebuch-${{ steps.v.outputs.ver }}.zip" BMA-Servicebuch)
       - name: APK und ZIP bereitstellen (Release)
-        env: { GH_TOKEN: "${{ github.token }}" }
+        env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
         run: |
           cp app/build/outputs/apk/release/app-release.apk "../BMA-Servicebuch-${{ steps.v.outputs.ver }}.apk"
           cd ..
@@ -49,8 +53,9 @@ jobs:
           gh release create "v${{ steps.v.outputs.ver }}" "BMA-Servicebuch-${{ steps.v.outputs.ver }}.apk" "BMA-Servicebuch-${{ steps.v.outputs.ver }}.zip" --title "BMA Servicebuch ${{ steps.v.outputs.ver }}" --notes "APK aufs Handy laden und installieren (Installation aus dieser Quelle erlauben). ZIP: Server und Oberfläche für den PC bzw. das NAS." --latest
       - name: Fehlerprotokoll als Issue
         if: failure()
-        env: { GH_TOKEN: "${{ github.token }}" }
+        working-directory: ${{ github.workspace }}
+        env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
         run: |
-          cd ..
+          touch build.log
           { echo '```'; sed -n '/What went wrong/,/Try:/p' build.log | head -n 80; echo '---'; grep -nE "^e: |ERROR|error:|FAILED|Exception:" build.log | grep -v "^\s*at " | head -n 60; echo '---'; grep -v "^\s*at " build.log | tail -n 60; echo '```'; } > fehler.md || true
           gh issue create --title "Build fehlgeschlagen ${{ github.sha }}" --body-file fehler.md || true
