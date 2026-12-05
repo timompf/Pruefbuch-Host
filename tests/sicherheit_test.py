@@ -2,7 +2,7 @@
 abgelehnte Änderungen, Verschlüsselung am Gerät, Sperrfrist, Wiederherstellung, Bluetooth-Brücke, https, lokale Schnittstellen.
 Jeder Fall arbeitet in einer eigenen Kopie des Programms mit eigenem Server und eigenen Geräten (geraet.py), nur mit Testdaten.
 Aufruf: python tests/sicherheit_test.py [Name eines Falls …]"""
-import json, os, secrets, shutil, socket, sqlite3, subprocess, sys, tempfile, threading, time, traceback, urllib.request, urllib.error
+import json, os, re, secrets, shutil, socket, sqlite3, subprocess, sys, tempfile, threading, time, traceback, urllib.request, urllib.error
 
 HIER = os.path.dirname(os.path.abspath(__file__))
 BASIS = os.path.dirname(HIER)
@@ -202,12 +202,13 @@ def pruefe(bed, text, zeig=None):
 
 # ====================================================================== Fälle
 @fall
-def version_152():
+def version_aktuell():
     U = Umgebung()
     try:
         U.start_host()
         s, x = req(U.host, "/api/status")
-        pruefe(s == 200 and x["version"] == "1.5.2", "Server meldet Version 1.5.2", x)
+        v = re.search(r'^VERSION = "([^"]+)"', open(os.path.join(BASIS, "server.py"), encoding="utf-8").read(), re.M).group(1)
+        pruefe(s == 200 and x["version"] == v and v >= "1.5.3", "Server meldet Version " + v, x)
     finally:
         U.ende()
 
