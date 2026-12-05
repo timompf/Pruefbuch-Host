@@ -1,3 +1,29 @@
+BMA Servicebuch – Prüfbericht Version 1.5.3 (Oberfläche, Reiter, Vorgänge, Kopplungscode für Administratoren, 05.12.2026)
+====================================================================================================================
+
+A. VORGEHEN
+-----------
+Grundlage: Lastenhefte\To-Do.txt (alle Punkte außer Lagerverwaltung), Entwurf docs\superpowers\specs\2026-12-05-oberflaeche-1.5.3-design.md,
+Plan docs\superpowers\plans\2026-12-05-oberflaeche-1.5.3.md. Jede Änderung testgetrieben (Test zuerst, Fehlschlag gesehen, dann Änderung).
+Neu: tests\browser_layout.py (Hauptmenü, Vorgänge, Meine Geräte, Karten, feste Raster, Datenblöcke, Überlauf bei 360/390/768/1024/1400 px
+auf 45 Seiten, Menü und Kalender am Handy, Wischen) und tests\mit_server.py (startet jeden Browsertest mit frischem Server).
+
+B. ERGEBNIS
+-----------
+- Servertests 110, Servertests 1.4 69, Kopplung 155, Sicherheit 136 (neu: Administrator koppelt ohne Freigabe), Fachlogik 26, Leser 20,
+  Kundenlisten 49, Rauchtest der App: bestanden.
+- Browser: browser_layout 116 Prüfungen; browser_ablauf, browser_weitere, browser_pruefung2, browser_kundenimport, browser_neu12, browser_v13,
+  browser_v131, browser_v14, browser_v151, browser_v152 (13), browser_kopplung (58): ohne Fehler.
+- Angepasste Bestandstests: browser_v14 (Unterreiter jetzt unter Vorgänge, IBN/Errichtung/Übergabe getrennt), sicherheit_test (Versionsprüfung
+  liest die Version aus server.py).
+- Beobachtung: browser_neu12 schlug in einem Lauf zeitabhängig fehl (Fernlöschung des Testgeräts) und lief danach sowie auf dem Stand vor
+  1.5.3 ohne Fehler – keine Folge der Änderungen.
+
+C. NICHT GEPRÜFT
+----------------
+- Echte Android-Geräte (Wischen mit dem Finger, WebView-Version), Windows-Server.
+
+
 BMA Servicebuch – Prüfbericht Version 1.5.2 (Korrekturen aus dem Prüfbericht 1.5.1, 05.12.2026)
 =================================================================================================
 
