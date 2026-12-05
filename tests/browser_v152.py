@@ -32,6 +32,11 @@ try:
         expect(pg.locator("dialog[open]")).to_contain_text("Gerät leeren und neu koppeln", timeout=10000); gut("Rückfrage „Gerät leeren“ beim Neu koppeln ohne Anmeldung")
         ok(pg)
         expect(pg.locator("main.anmelden")).to_contain_text("Gekoppelt", timeout=15000); gut("nach dem Leeren als neues Gerät gekoppelt")
+        # ---------------- Gerät: Hinweis auf eine nicht übernommene Änderung
+        U.setmeta("G1", "hub_abgelehnt", 1); U.setmeta("G1", "hub_hinweis", "Nicht übernommen (notiz): Diese Anlage ist für dich nicht freigegeben.")
+        pg.goto(U.url("G1")); pg.fill("#f-login", "tom"); pg.fill("#f-passwort", PW["tom"]); pg.click("#anm button.primaer"); pg.wait_for_selector("#haupt")
+        pg.goto(U.url("G1") + "/#/einstellungen/geraet"); expect(pg.locator("#gt-abgelehnt")).to_contain_text("nicht freigegeben"); gut("„Dieses Gerät“ nennt die nicht übernommene Änderung")
+        pg.locator('[data-a="gtHinweisWeg"]').click(); expect(pg.locator("#gt-abgelehnt")).to_have_count(0); gut("Hinweis lässt sich als gelesen markieren")
         # ---------------- Administrator: Stand der Sperre und angeordnetes Umbinden
         req(U.host, "/api/benutzer", {"login": "bob", "name": "Bob Bau", "rolle": "Techniker", "passwort": "start12345"}, U.A)
         bob = [x for x in req(U.host, "/api/benutzer", None, U.A)[1]["liste"] if x["login"] == "bob"][0]["id"]
@@ -43,6 +48,7 @@ try:
         ph.goto(U.host + "/#/einstellungen/benutzer"); z = ph.locator('#hubgeraete tr[data-hub="%s"]' % gid)
         expect(z).to_contain_text("gesperrt (selbst)"); gut("Liste: Sperre durch das Konto selbst")
         expect(z).to_contain_text("Bob Bau (wartet auf das Gerät)"); gut("Liste: Umbinden wartet auf das Gerät")
+        ph.close()
         b.close()
 finally:
     U.ende()

@@ -935,7 +935,7 @@ def status():
             "zuletzt": m_hol("hub_zuletzt"), "kontakt": m_zahl("hub_kontakt"), "offline_tage": tage, "frist": frist_abgelaufen(), "fehler": m_hol("hub_fehler"),
             "offen": offen(), "laeuft": zustand["laeuft"], "netz": zustand["netz"], "umfang": m_hol("hub_umfang"), "plus": len(plus_liste()),
             "weg": zustand.get("weg") or "", "wahl": m_hol("hub_weg") or "auto", "bt": bt_cfg(), "bt_geladen": bt_geladen(), "bt_max_kb": BT_DATEI_MAX // 1024,
-            "offen_daten": T.offen(), "verfahren": "AES-256-GCM" if T.AES else "SHAKE-256 mit HMAC-SHA-256", "anfrage": bool(m_hol("hub_anfrage")),
+            "abgelehnt": int(m_zahl("hub_abgelehnt")), "hinweis": m_hol("hub_hinweis"), "offen_daten": T.offen(), "verfahren": "AES-256-GCM" if T.AES else "SHAKE-256 mit HMAC-SHA-256", "anfrage": bool(m_hol("hub_anfrage")),
             "datensaetze": d.execute("SELECT COUNT(*) FROM daten WHERE weg=0").fetchone()[0],
             "dateien": d.execute("SELECT COUNT(*) FROM dateien WHERE weg=0").fetchone()[0], "runde": m_hol("hub_runde", "0")}
 
@@ -1284,7 +1284,9 @@ def senden():
                     elif p["id"] in abg:
                         nach.append(p["id"])
                         S.verlauf("Abgleich", "Vom Server nicht übernommen", "%s: %s" % (p["art"], abg[p["id"]].get("fehler") or "")[:300])
-                        m_setz("hub_hinweis", "Nicht übernommen (%s): %s" % (p["art"], abg[p["id"]].get("fehler") or ""))
+                        m_setz("hub_abgelehnt", int(m_zahl("hub_abgelehnt")) + 1)
+                        m_setz("hub_hinweis", "Nicht übernommen (%s): %s Die Fassung dieses Geräts liegt am Server bei den gleichzeitigen Änderungen "
+                                              "(Einstellungen › Server)." % (p["art"], abg[p["id"]].get("fehler") or ""))
                 d.execute("COMMIT")
             except Exception:
                 d.execute("ROLLBACK")
@@ -1632,6 +1634,10 @@ def geraet_api(h, m, t, q, ich):
     x = h.json_body(8192)
     if a == "jetzt":
         return h.antwort(200, sync(bool(x.get("voll"))))
+    if a == "hinweis":         # Hinweis auf nicht übernommene Änderungen gelesen
+        m_setz("hub_abgelehnt", 0)
+        m_setz("hub_hinweis", "")
+        return h.antwort(200, status())
     if a == "laden":           # Daten einer Anlage anfordern (Bluetooth überträgt von selbst nur Stammdaten)
         return h.antwort(200, anlage_laden(x.get("anlage")))
     if a == "weg":             # Weg zum Server: auto (Netzwerk, sonst Bluetooth), netz, bt; dazu Auswahl des PCs für Bluetooth

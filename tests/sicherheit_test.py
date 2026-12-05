@@ -495,6 +495,29 @@ def umbinden_sofort_wenn_bisheriges_konto_gesperrt():
         U.ende()
 
 
+@fall
+def abgelehnte_offline_aenderung_wird_konflikt():
+    U = Umgebung()
+    try:
+        U.start_host(); U.einrichten(("bob",)); req(U.host, "/api/benutzer/" + U.id["bob"], {"rechte": {"zugewiesen": True}}, U.A, "PUT")
+        T = U.koppeln("G3", "bob"); U.jetzt("G3", T)
+        U.stopp("host")
+        U.sync(U.url("G3"), T, {"id": "nbob", "art": "notiz", "basis": 0, "felder": {"anlage": "a3", "text": "Bob offline: Melder 2/4 verschmutzt"}})
+        U.stopp("G3"); U.start_host(); U.admin_neu()
+        U.sync(U.host, U.A, {"id": "a3", "art": "anlage", "basis": U.hol(U.host, U.A, "a3")["v"], "felder": {"techniker": "Tom Tech"}})
+        U.start_geraet("G3"); T = U.anmelden("G3", "bob"); U.jetzt("G3", T); U.jetzt("G3", T)
+        k = [x for x in req(U.host, "/api/konflikte", None, U.A)[1]["liste"] if x["datensatz"] == "nbob"]
+        f = {x["feld"]: x for x in k}
+        pruefe("text" in f and "verschmutzt" in f["text"]["verworfen"] and "Bob Bau" in f["text"]["von"] and "nicht übernommen" in f["text"]["von"],
+               "abgelehnte Änderung liegt als Konflikt am Server (alle Felder, Verfasser, Grund)", k)
+        st = req(U.url("G3"), "/geraet/status")[1]
+        pruefe(st.get("abgelehnt", 0) >= 1 and "nicht übernommen" in (st.get("hinweis") or "").lower(), "Gerät meldet die abgelehnte Änderung", (st.get("abgelehnt"), st.get("hinweis")))
+        s, _ = req(U.url("G3"), "/api/geraet/hinweis", {}, T); st = req(U.url("G3"), "/geraet/status")[1]
+        pruefe(s == 200 and not st.get("abgelehnt") and not st.get("hinweis"), "Hinweis als gelesen markieren", st.get("abgelehnt"))
+    finally:
+        U.ende()
+
+
 # ====================================================================== Ablauf
 if __name__ == "__main__":
     wahl = set(sys.argv[1:])
