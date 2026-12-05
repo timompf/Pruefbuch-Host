@@ -58,7 +58,8 @@ def einrichten(pg):
       const au = m.speichere('auftrag', null, { anlage: aid, nummer: '2026-7777', datum: h, titel: 'Auftrag ' + wort, status: 'offen', positionen: [], verlauf: [] });
       const eid = m.speichere('einsatz', null, { anlage: aid, art: 'instandsetzung', titel: 'Instandsetzung Test', datum: h, techniker: 'Anna Admin', auftrag: au, status: 'offen' });
       await m.abgleich?.();
-      return { kid, oid, aid, tid, au, eid };
+      const pid = (m.liste('pruefung')[0] || {}).id || '';
+      return { kid, oid, aid, tid, au, eid, pid };
     }""", [LANG, WORT])
     pg.wait_for_timeout(1500)
     return ids
@@ -122,15 +123,67 @@ def a_meinegeraete(ctx, ids):
     pg.close()
 
 
-ABSCHNITTE = {"start": a_start, "kopplung": a_kopplung, "navigation": a_navigation, "meinegeraete": a_meinegeraete}
+EINST = ["", "mail", "benutzer", "listen", "anlagentypen", "vorgaben", "importvorlagen", "server", "uebernahme", "geraet", "info"]
+REITER = ["uebersicht", "technik", "matrix", "pruefungen", "maengel", "termine", "einsaetze", "notizen", "dokumente", "ereignisse"]
+
+
+def seiten(ids):
+    l = ["#/kalender", "#/termine", "#/", "#/wiki", "#/listen", "#/statistik"] + ["#/vorgaenge/" + k for k in ("auftraege", "instandsetzung", "errichtung", "ibn", "abnahme", "uebergabe")]
+    l += ["#/einstellungen/" + k for k in EINST] + ["#/anlage/a1/" + r for r in REITER] + ["#/anlage/%s/%s" % (ids["aid"], r) for r in REITER]
+    l += ["#/einsatz/" + ids["eid"]] + (["#/pruefung/" + ids["pid"]] if ids.get("pid") else [])
+    return l
+
+
+KARTEN_JS = """() => { const r = [];
+  for (const t of document.querySelectorAll('#haupt table.liste:not(.breit), dialog[open] table.liste:not(.breit)')) {
+    if (!t.offsetParent || !t.tHead) continue;
+    const name = (t.id || t.className) + ' [' + [...t.tHead.querySelectorAll('th')].map(x => x.textContent.trim()).join('|').slice(0, 60) + ']';
+    if (t.scrollWidth > t.clientWidth + 1) r.push(name + ' scrollt seitlich ' + t.scrollWidth + '/' + t.clientWidth);
+    for (const tr of t.tBodies[0]?.rows || []) {
+      if (!tr.cells.length) continue;
+      if (getComputedStyle(tr).display !== 'grid') { r.push(name + ' Zeile nicht als Karte'); break; }
+      const ohne = [...tr.cells].filter(td => !td.hasAttribute('data-l')); if (ohne.length) { r.push(name + ' Zelle ohne Beschriftung'); break; }
+    } }
+  return r; }"""
+
+
+def a_karten(ctx, ids):
+    pg = seite(ctx); pg.set_viewport_size({"width": 390, "height": 844})
+    for h in seiten(ids):
+        gehe(pg, h, 0.6)
+        r = pg.evaluate(KARTEN_JS)
+        pruef(not r, "Karten am Handy: " + h, r)
+    gehe(pg, "#/vorgaenge/auftraege"); pg.fill("#au-suche", "7777"); pg.wait_for_timeout(600)
+    pruef(not pg.evaluate(KARTEN_JS) and pg.locator("table.liste tbody tr").count() >= 1, "nach dem Suchen (Teil-Neuzeichnen) wieder Karten")
+    pg.evaluate("""() => document.querySelector('#haupt').insertAdjacentHTML('beforeend', '<table class="liste" id="t-test"><thead><tr><th>Alpha</th><th>Beta</th><th></th></tr></thead><tbody><tr><td>1</td><td></td><td><button class="b">x</button></td></tr><tr><td colspan="3">Keine Einträge</td></tr></tbody></table>')""")
+    pg.wait_for_timeout(200)
+    z = pg.evaluate("""() => { const t = document.querySelector('#t-test'), c = t.tBodies[0].rows[0].cells, v = t.tBodies[0].rows[1].cells[0];
+      return { l: [c[0].dataset.l, c[1].dataset.l], aktion: c[2].classList.contains('aktion'), voll: v.classList.contains('voll'), leer: getComputedStyle(c[1], '::after').content }; }""")
+    pruef(z["l"] == ["Alpha", "Beta"] and z["aktion"] and z["voll"] and "–" in z["leer"], "eingefügte Tabelle: Beschriftung, Aktionszelle, volle Zeile, leere Zelle zeigt –", z)
+    pg.close()
+
+
+def a_bilder(ctx, ids):
+    """Kein Test: Bildschirmfotos zur Sichtprüfung nach /tmp/sb_bilder (nur auf Anforderung: Abschnitt „bilder“)."""
+    os.makedirs("/tmp/sb_bilder", exist_ok=True)
+    pg = seite(ctx)
+    for w in (390, 1024):
+        pg.set_viewport_size({"width": w, "height": 844})
+        for h in ["#/", "#/vorgaenge/auftraege", "#/termine", "#/anlage/a1/maengel", "#/anlage/a1/technik", "#/anlage/%s/uebersicht" % ids["aid"], "#/kalender", "#/einstellungen/benutzer", "#/listen"]:
+            gehe(pg, h, 0.6); pg.screenshot(path="/tmp/sb_bilder/%d_%s.png" % (w, h.strip("#/").replace("/", "_")[:40] or "start"), full_page=True)
+    pg.close()
+
+
+NUR_AUF_WUNSCH = {"bilder": a_bilder}
+ABSCHNITTE = {"start": a_start, "kopplung": a_kopplung, "navigation": a_navigation, "meinegeraete": a_meinegeraete, "karten": a_karten}
 
 if __name__ == "__main__":
     with sync_playwright() as p:
         b = p.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--no-sandbox"])
         ctx = b.new_context(viewport={"width": 1400, "height": 900}, has_touch=True)
         pg = seite(ctx, "einrichten"); ids = einrichten(pg); pg.close()
-        for name, f in ABSCHNITTE.items():
-            if WAHL and name not in WAHL:
+        for name, f in list(ABSCHNITTE.items()) + list(NUR_AUF_WUNSCH.items()):
+            if (WAHL and name not in WAHL) or (not WAHL and name in NUR_AUF_WUNSCH):
                 continue
             print("[%s]" % name, flush=True)
             try:

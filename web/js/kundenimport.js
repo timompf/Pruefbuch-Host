@@ -51,7 +51,7 @@ export function kundenImportAnsicht(el) {
       <td><select data-c="kiTech" data-t="${esc(t.text.toLowerCase())}"><option value="">als Text „${esc(t.als)}“</option>${F.technikerListe().map(b => `<option ${o.technikerWahl[t.text.toLowerCase()] === b.name ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table></div>`;
     const Z = P.zeilen.filter(z => KI.filter === 'alle' || (KI.filter === 'meldung' ? z.m.some(([s]) => s !== 'info') : z.status === KI.filter));
     h += `<div class="titelzeile"><h2>Zeilen</h2><select data-c="kiFilter" aria-label="Filter">${[['alle', 'Alle Zeilen'], ['fehler', 'Mit Fehler'], ['meldung', 'Mit Fehler oder Warnung'], ['neu', 'Neu'], ['geaendert', 'Ergänzt/geändert'], ['vorhanden', 'Unverändert'], ['doppelt', 'Doppelt']].map(([v, t]) => `<option value="${v}" ${KI.filter === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
-      <div class="tabelle-rahmen"><table class="liste kitab"><thead><tr><th>Zeile</th><th>Übernehmen</th><th>Kunde</th><th>Objekt</th><th>Anlagen</th><th>Meldungen</th><th></th></tr></thead><tbody>
+      <div class="tabelle-rahmen"><table class="liste kitab breit"><thead><tr><th>Zeile</th><th>Übernehmen</th><th>Kunde</th><th>Objekt</th><th>Anlagen</th><th>Meldungen</th><th></th></tr></thead><tbody>
       ${Z.slice(0, KI.max || 300).map(z => { const [f, t] = ST[z.status]; const kann = z.status === 'neu' || z.status === 'geaendert';
         const diffs = [...z.kdiff.map(d => ({ ...d, wo: 'Kunde' })), ...z.ob.flatMap(ob => ob.diff.map(d => ({ ...d, wo: ob.typName })))];
         const mf = z.m.filter(([s]) => s !== 'info'), mi = z.m.filter(([s]) => s === 'info');

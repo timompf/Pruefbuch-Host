@@ -212,7 +212,7 @@ textarea{resize:vertical;max-width:100%;min-width:0;box-sizing:border-box}.raste
   .knopfreihe{display:flex;flex-wrap:wrap;gap:6px;width:100%}.knopfreihe>.b{align-self:stretch;flex:1 1 calc(50% - 6px);min-width:0;display:inline-flex;align-items:center;justify-content:center;text-align:center}
   .werkzeug{flex-wrap:wrap}.werkzeug>input[type=search]{flex:1 1 100%}.werkzeug>select{flex:1 1 calc(50% - 6px);min-width:0}
   .reiterleiste{flex-wrap:nowrap;overflow-x:auto}.reiterleiste button{white-space:nowrap}
-  .tabelle-rahmen,.inhalt{max-width:100%}table.liste{display:block;overflow-x:auto;max-width:100%}
+  .tabelle-rahmen,.inhalt{max-width:100%}table.breit{display:block;overflow-x:auto;max-width:100%}
   dialog.dlg{max-width:100vw}.dlg footer{flex-wrap:wrap}.dlg footer .b{flex:1 1 calc(50% - 6px)}
   .sigs{flex-wrap:wrap}.sigflaeche{max-width:100%;height:auto}
 }
@@ -230,3 +230,24 @@ input.kurz{width:4.5em}
 .knopfreihe.links{justify-content:flex-start;margin:6px 0 0;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .vgmat{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 5rem auto;gap:6px;margin:4px 0}
 @media (max-width:700px){.vgmat{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 4rem auto}}
+/* Version 1.5.3: Listen am Handy als Karten mit festem Raster (Beschriftung data-l aus js/karten.js); Ausnahmen tragen die Klasse „breit“ */
+@media (max-width:700px){
+  .tabelle-rahmen.kartenrahmen{border:0;background:none;overflow:visible}
+  table.liste:not(.breit){display:block;width:100%;background:none;border:0}
+  table.liste:not(.breit)>thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  table.liste:not(.breit)>tbody{display:block}
+  table.liste:not(.breit)>tbody>tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 12px;align-items:start;background:var(--flaeche);
+    border:1px solid var(--linie);border-radius:var(--radius);padding:10px 12px;margin:0 0 8px;box-shadow:var(--schatten)}
+  table.liste:not(.breit)>tbody>tr>td,table.liste:not(.breit)>tbody>tr>th{display:block;padding:0;border:0;min-width:0;text-align:left;overflow-wrap:anywhere;background:none}
+  table.liste:not(.breit)>tbody>tr>:first-child,table.liste:not(.breit) .aktion,table.liste:not(.breit) .voll{grid-column:1/-1}
+  table.liste:not(.breit)>tbody>tr>:first-child{font-weight:600}
+  table.liste:not(.breit) td[data-l]:not([data-l=""]):not(.voll):not(:first-child)::before{content:attr(data-l);display:block;font-size:.78rem;font-weight:600;color:var(--mut);margin-bottom:1px}
+  table.liste:not(.breit) td:empty::after{content:'–';color:var(--mut)}
+  table.liste:not(.breit) td.aktion:empty{display:none}
+  table.liste:not(.breit) .aktion{display:flex;flex-wrap:wrap;gap:6px;white-space:normal}
+  table.liste:not(.breit) .aktion>.b{flex:1 1 calc(50% - 6px);margin:0;justify-content:center;text-align:center;white-space:normal}
+  table.liste:not(.breit) tr:hover td{background:none}
+  table.liste:not(.breit) tr.erledigt,table.liste:not(.breit) tr.storno{opacity:.6}table.liste:not(.breit) tr.erledigt td,table.liste:not(.breit) tr.storno td{opacity:1}
+  table.liste:not(.breit) tr.warn{background:var(--rot-h)}table.liste:not(.breit) tr.gewaehlt{background:var(--blau-h)}
+  table.liste:not(.breit) td input:not([type=checkbox]):not([type=radio]),table.liste:not(.breit) td select,table.liste:not(.breit) td textarea{width:100%;min-width:0}
+}

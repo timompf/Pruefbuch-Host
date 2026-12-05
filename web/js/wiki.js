@@ -30,7 +30,7 @@ export function markdown(t) {
     if ((m = z.match(/^(#{1,4})\s+(.*)$/))) { const n = Math.min(6, m[1].length + 2); out.push(`<h${n}>${inline(m[2])}</h${n}>`); i++; continue; }
     if (/^---+$/.test(z.trim())) { out.push('<hr>'); i++; continue; }
     if (z.trim().startsWith('|')) { const T = []; while (i < Z.length && Z[i].trim().startsWith('|')) T.push(Z[i++]); const zeilen = T.filter(r => !/^\s*\|[\s:\-|]+\|\s*$/.test(r)).map(r => r.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim()));
-      out.push(`<table class="liste eng"><thead><tr>${zeilen[0].map(c => `<th>${inline(c)}</th>`).join('')}</tr></thead><tbody>${zeilen.slice(1).map(r => `<tr>${r.map(c => `<td>${inline(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`); continue; }
+      out.push(`<table class="liste eng breit"><thead><tr>${zeilen[0].map(c => `<th>${inline(c)}</th>`).join('')}</tr></thead><tbody>${zeilen.slice(1).map(r => `<tr>${r.map(c => `<td>${inline(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`); continue; }
     if (/^\s*([-*]|\d+\.)\s+/.test(z)) { const nr = /^\s*\d+\./.test(z), L = []; while (i < Z.length && /^\s*([-*]|\d+\.)\s+/.test(Z[i])) { let e = Z[i++].replace(/^\s*([-*]|\d+\.)\s+/, ''); while (i < Z.length && /^\s{2,}\S/.test(Z[i]) && !/^\s*([-*]|\d+\.)\s+/.test(Z[i])) e += ' ' + Z[i++].trim(); L.push(`<li>${inline(e)}</li>`); } out.push(nr ? `<ol>${L.join('')}</ol>` : `<ul>${L.join('')}</ul>`); continue; }
     if (z.startsWith('>')) { const L = []; while (i < Z.length && Z[i].startsWith('>')) L.push(Z[i++].replace(/^>\s?/, '')); out.push(`<blockquote>${inline(L.join(' '))}</blockquote>`); continue; }
     if (/^!\[.*\]\(datei:/.test(z.trim())) { out.push(`<p>${inline(z.trim())}</p>`); i++; continue; }
