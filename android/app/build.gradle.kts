@@ -1,4 +1,5 @@
 import org.gradle.api.tasks.Copy
+import java.util.Properties
 
 plugins {
     id("com.android.application")
@@ -8,6 +9,8 @@ plugins {
 
 // Version aus server.py (eine Quelle für Server, Oberfläche und App): 1.4.0 → versionCode 10400
 val sbQuelle: File = rootProject.projectDir.parentFile
+// Bisheriger Signaturschlüssel ohne Kennwort im Quelltext: Angaben aus keystore/signatur.properties (nicht in der ZIP), falls keine Secrets gesetzt sind
+val sbSignatur = Properties().also { p -> rootProject.file("keystore/signatur.properties").takeIf { it.exists() }?.inputStream()?.use { p.load(it) } }
 val sbVersion: String = Regex("""VERSION = "([0-9.]+)"""").find(File(sbQuelle, "server.py").readText())?.groupValues?.get(1) ?: "0.0.0"
 val sbCode: Int = sbVersion.split(".").map { it.toIntOrNull() ?: 0 }.let { (it.getOrElse(0) { 0 }) * 10000 + (it.getOrElse(1) { 0 }) * 100 + it.getOrElse(2) { 0 } }
 
@@ -27,11 +30,10 @@ android {
         // SB_KEY_PW); fehlen sie, der bisherige Schlüssel aus keystore/ mit den Angaben aus keystore/signatur.properties (nicht in der ZIP).
         // Ein fester Schlüssel ist nötig, damit jede neue APK die installierte App ohne Datenverlust aktualisiert.
         create("sb") {
-            val alt = java.util.Properties().apply { val f = file("../keystore/signatur.properties"); if (f.exists()) f.inputStream().use { load(it) } }
             storeFile = file(System.getenv("SB_KEYSTORE") ?: "../keystore/servicebuch.jks")
-            storePassword = System.getenv("SB_KEYSTORE_PW") ?: alt.getProperty("storePassword", "")
-            keyAlias = System.getenv("SB_KEY_ALIAS") ?: alt.getProperty("keyAlias", "servicebuch")
-            keyPassword = System.getenv("SB_KEY_PW") ?: alt.getProperty("keyPassword", "")
+            storePassword = System.getenv("SB_KEYSTORE_PW") ?: sbSignatur.getProperty("storePassword", "")
+            keyAlias = System.getenv("SB_KEY_ALIAS") ?: sbSignatur.getProperty("keyAlias", "servicebuch")
+            keyPassword = System.getenv("SB_KEY_PW") ?: sbSignatur.getProperty("keyPassword", "")
         }
     }
     buildTypes {
