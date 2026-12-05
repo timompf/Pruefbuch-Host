@@ -194,6 +194,87 @@ def version_152():
         U.ende()
 
 
+def geraete(U, tok):
+    return {g["id"]: g for g in req(U.host, "/api/kopplung/geraete", None, tok)[1]["liste"]}
+
+
+@fall
+def sperre_admin_bleibt_bestehen():
+    U = Umgebung()
+    try:
+        U.start_host(); U.einrichten(("tom",)); T = U.koppeln("G1", "tom"); gid = U.meta("G1", "hub_id")
+        s, _ = req(U.host, "/api/kopplung/geraete/" + gid, {"gesperrt": True}, U.A, "PUT"); pruefe(s == 200, "Administrator sperrt")
+        s, x = req(U.host, "/api/kopplung/geraete/" + gid, {"gesperrt": False}, U.tok["tom"], "PUT")
+        pruefe(s == 403, "Benutzer kann die Sperre des Administrators nicht aufheben", (s, x))
+        g = geraete(U, U.A)[gid]; pruefe(g["gesperrt"] == 1 and g["gesperrt_selbst"] == 0, "Liste: Sperre durch Administrator", g)
+        U.jetzt("G1", T); s, _ = req(U.url("G1"), "/api/anmelden", {"login": "tom", "passwort": PW["tom"]})
+        pruefe(s >= 400, "gesperrtes Gerät: keine Anmeldung", s)
+        s, x = req(U.host, "/api/kopplung/geraete", None, U.tok["tom"]); eig = [g for g in x["liste"] if g["id"] == gid][0]
+        pruefe(eig["gesperrt"] == 1, "Benutzer sieht die Sperre des Administrators", eig)
+    finally:
+        U.ende()
+
+
+@fall
+def sperre_eigene_und_admin_entsperrt_alles():
+    U = Umgebung()
+    try:
+        U.start_host(); U.einrichten(("tom",)); T = U.koppeln("G1", "tom"); gid = U.meta("G1", "hub_id")
+        s, _ = req(U.host, "/api/kopplung/geraete/" + gid, {"gesperrt": True}, U.tok["tom"], "PUT")
+        g = geraete(U, U.A)[gid]; pruefe(s == 200 and g["gesperrt_selbst"] == 1 and g["gesperrt"] == 0, "eigene Sperre im eigenen Feld", g)
+        U.jetzt("G1", T); pruefe(req(U.url("G1"), "/api/ich", None, T)[0] == 401, "eigene Sperre wirkt am Gerät")
+        s, _ = req(U.host, "/api/kopplung/geraete/" + gid, {"gesperrt": False}, U.tok["tom"], "PUT"); pruefe(s == 200, "eigene Sperre selbst lösen")
+        pruefe(U.anmelden("G1", "tom"), "nach dem Lösen wieder nutzbar")
+        req(U.host, "/api/kopplung/geraete/" + gid, {"gesperrt": True}, U.tok["tom"], "PUT")
+        req(U.host, "/api/kopplung/geraete/" + gid, {"gesperrt": True}, U.A, "PUT")
+        req(U.host, "/api/kopplung/geraete/" + gid, {"gesperrt": False}, U.A, "PUT")
+        g = geraete(U, U.A)[gid]; pruefe(g["gesperrt"] == 0 and g["gesperrt_selbst"] == 0, "Administrator entsperrt beide Sperren", g)
+    finally:
+        U.ende()
+
+
+@fall
+def vier_augen_bei_kopplungsantrag():
+    U = Umgebung()
+    try:
+        U.start_host(); U.einrichten(("paula",))
+        q = req(U.host, "/api/kopplung/anfragen", {"name": "Handy Paula"}, U.tok["paula"])[1]["id"]
+        s, x = req(U.host, "/api/kopplung/anfragen/" + q, {"aktion": "frei"}, U.tok["paula"])
+        pruefe(s == 403, "eigenen Antrag gibt eine andere Person frei", (s, x))
+        s, _ = req(U.host, "/api/kopplung/anfragen/" + q, {"aktion": "frei"}, U.A); pruefe(s == 200, "Administrator gibt frei")
+    finally:
+        U.ende()
+
+
+@fall
+def bremse_kopplungscode_parallel():
+    U = Umgebung()
+    try:
+        U.start_host(); U.einrichten(())
+        res = []
+        def versuch(i):
+            res.append(req(U.host, "/api/hub/koppeln", {"code": "%08d" % i, "geraet": secrets.token_hex(12), "name": "x"})[0])
+        th = [threading.Thread(target=versuch, args=(i,)) for i in range(40)]
+        [t.start() for t in th]; [t.join() for t in th]
+        pruefe(res.count(403) <= 5 and res.count(429) >= 35, "40 parallele Fehlversuche: höchstens 5 bearbeitet", (res.count(403), res.count(429)))
+    finally:
+        U.ende()
+
+
+@fall
+def protokoll_fehlversuch_und_zurueckziehen():
+    U = Umgebung()
+    try:
+        U.start_host(); U.einrichten(("tom",))
+        req(U.host, "/api/hub/koppeln", {"code": "ZZZZZZZZ", "geraet": secrets.token_hex(12), "name": "x"})
+        q = req(U.host, "/api/kopplung/anfragen", {"name": "Tablet"}, U.tok["tom"])[1]["id"]
+        req(U.host, "/api/kopplung/anfragen/" + q, {"aktion": "zurueck"}, U.tok["tom"])
+        c = U.hostdb(); akt = [r[0] for r in c.execute("SELECT aktion FROM verlauf")]; c.close()
+        pruefe("Kopplungscode ungültig" in akt and "Kopplungsanfrage zurückgezogen" in akt, "Fehlversuch und Zurückziehen protokolliert", akt[-6:])
+    finally:
+        U.ende()
+
+
 # ====================================================================== Ablauf
 if __name__ == "__main__":
     wahl = set(sys.argv[1:])

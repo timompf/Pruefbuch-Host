@@ -89,8 +89,8 @@ async function meineHub() {
   let r; try { r = await api('kopplung/geraete'); } catch (e) { z.innerHTML = `<p class="mut">${esc(e.message)}</p>`; return; }
   const L = r.liste.filter(g => g.benutzer === S.benutzer?.id);
   z.innerHTML = L.length ? `<table class="liste eng"><thead><tr><th>Gerät</th><th>Gekoppelt seit</th><th>Letzter Abgleich</th><th>Stand</th><th></th></tr></thead><tbody>${L.map(g => `<tr><td>${esc(g.name || 'Gerät')}</td><td>${de(g.angelegt)}</td><td>${de(g.zuletzt)}</td>
-    <td>${g.loeschen ? `<span class="marke rot">${esc(g.info || 'wird gelöscht')}</span>` : g.gesperrt ? '<span class="marke gelb">gesperrt</span>' : '<span class="marke gruen">aktiv</span>'}</td>
-    <td class="aktionen">${g.loeschen ? '' : `<button class="b mini ${g.gesperrt ? '' : 'gefahr'}" data-a="hubSperren" data-id="${esc(g.id)}" data-an="${g.gesperrt ? '' : '1'}">${g.gesperrt ? 'Entsperren' : 'Sperren'}</button>`}</td></tr>`).join('')}</tbody></table>
+    <td>${hubStand(g)}</td>
+    <td class="aktionen">${g.loeschen ? '' : g.gesperrt ? '<small class="mut">Entsperren nur durch den Administrator</small>' : `<button class="b mini ${g.gesperrt_selbst ? '' : 'gefahr'}" data-a="hubSperren" data-id="${esc(g.id)}" data-an="${g.gesperrt_selbst ? '' : '1'}">${g.gesperrt_selbst ? 'Entsperren' : 'Sperren'}</button>`}</td></tr>`).join('')}</tbody></table>
     <p class="mut klein">Gerät verloren oder verlegt? „Sperren“ verschließt seine Daten beim nächsten Kontakt mit dem Server; ohne Kontakt greift die Sperrfrist (${r.sperrfrist ? r.sperrfrist + ' Tage' : 'nicht begrenzt'}). Bitte zusätzlich das Passwort ändern und den Administrator verständigen.</p>` : '<p class="mut">Mit deinem Konto ist noch kein Gerät gekoppelt.</p>';
 }
 async function hubGeraete(konten) {
@@ -101,11 +101,14 @@ async function hubGeraete(konten) {
   z.innerHTML = r.liste.length ? `<table class="liste eng"><thead><tr><th>Gerät</th><th>Gebunden an</th><th>Gekoppelt seit</th><th>Letzter Abgleich</th><th>Sperrfrist (Tage)</th><th>Stand</th><th></th></tr></thead><tbody>${r.liste.map(g => `<tr data-hub="${esc(g.id)}"><td>${esc(g.name || 'Gerät')}</td>
     <td><select data-c="hubBenutzer" data-id="${esc(g.id)}" aria-label="Konto dieses Geräts">${g.benutzer && hubKonten.some(b => b.id === g.benutzer) ? '' : '<option value="">– niemand –</option>'}${hubKonten.map(b => `<option value="${esc(b.id)}" ${b.id === g.benutzer ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}</select></td>
     <td>${de(g.angelegt)}</td><td>${de(g.zuletzt)}</td><td><input class="kurz" inputmode="numeric" data-c="hubFrist" data-id="${esc(g.id)}" value="${g.frist ?? ''}" placeholder="${r.sperrfrist}" aria-label="Sperrfrist dieses Geräts in Tagen (leer = Vorgabe)"></td>
-    <td>${g.loeschen ? `<span class="marke rot">${esc(g.info || 'wird gelöscht')}</span>` : g.gesperrt ? '<span class="marke gelb">gesperrt</span>' : '<span class="marke gruen">aktiv</span>'}</td>
-    <td class="aktionen"><button class="b mini" data-a="hubSperren" data-id="${esc(g.id)}" data-an="${g.gesperrt ? '' : '1'}">${g.gesperrt ? 'Entsperren' : 'Sperren'}</button> <button class="b mini gefahr" data-a="hubLoeschen" data-id="${esc(g.id)}" data-an="${g.loeschen ? '' : '1'}">${g.loeschen ? 'Löschung zurücknehmen' : 'Daten löschen'}</button>
+    <td>${hubStand(g)}</td>
+    <td class="aktionen"><button class="b mini" data-a="hubSperren" data-id="${esc(g.id)}" data-an="${g.gesperrt || g.gesperrt_selbst ? '' : '1'}">${g.gesperrt || g.gesperrt_selbst ? 'Entsperren' : 'Sperren'}</button> <button class="b mini gefahr" data-a="hubLoeschen" data-id="${esc(g.id)}" data-an="${g.loeschen ? '' : '1'}">${g.loeschen ? 'Löschung zurücknehmen' : 'Daten löschen'}</button>
     <button class="b mini" data-a="hubWeg" data-id="${esc(g.id)}">Kopplung aufheben</button></td></tr>`).join('')}</tbody></table>` : '<p class="mut">Noch kein Gerät gekoppelt. Über „Gerät koppeln …“ erhält ein Konto einen Einmal-Code für die App.</p>';
 }
 let hubKonten = [];
+/** Stand eines gekoppelten Geräts: wer gesperrt hat (Administrator oder das Konto selbst), Löschung, Umbinden */
+const hubStand = g => g.loeschen ? `<span class="marke rot">${esc(g.info || 'wird gelöscht')}</span>`
+  : g.gesperrt ? '<span class="marke gelb">gesperrt (Administrator)</span>' : g.gesperrt_selbst ? '<span class="marke gelb">gesperrt (selbst)</span>' : '<span class="marke gruen">aktiv</span>';
 const hubTun = async (id, daten, methode = 'PUT') => { try { await api('kopplung/geraete/' + encodeURIComponent(id), { methode, daten }); } catch (e) { toast(e.message, 'fehler'); } hubGeraete(); meineHub(); };
 A.hubFrist = el => { const n = parseInt(el.value, 10); hubTun(el.dataset.id, { frist: el.value.trim() === '' || !(n >= 0) ? null : n }); };
 A.hubBenutzer = async el => { const n = el.selectedOptions[0]?.textContent || ''; if (!await frage('Gerät zuordnen', `Dieses Gerät an das Konto von ${n} binden? Das bisherige Konto kann sich dort nach dem nächsten Abgleich nicht mehr anmelden; das Gerät lädt dann die Daten, die für ${n} freigegeben sind.`, 'Zuordnen')) return hubGeraete(); hubTun(el.dataset.id, { benutzer: el.value }); };
