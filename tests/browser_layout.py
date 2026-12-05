@@ -161,6 +161,13 @@ def a_karten(ctx, ids):
     z = pg.evaluate("""() => { const t = document.querySelector('#t-test'), c = t.tBodies[0].rows[0].cells, v = t.tBodies[0].rows[1].cells[0];
       const w = t.tBodies[0].rows[1].cells[1], v2 = t.tBodies[0].rows[2].cells[0];
       return { l: [c[0].dataset.l, c[1].dataset.l], aktion: c[2].classList.contains('aktion'), voll: v2.classList.contains('voll'), leer: getComputedStyle(c[1], '::after').content, leer2: getComputedStyle(w, '::after').content }; }""")
+    pg.set_viewport_size({"width": 1400, "height": 900}); gehe(pg, "#/", 0.6)
+    pruef(pg.evaluate("!document.querySelector('table.k-ue').classList.contains('karten')"), "am PC bleibt die Übersicht eine Tabelle")
+    pg.set_viewport_size({"width": 1024, "height": 900}); gehe(pg, "#/anlage/a1/maengel", 0.6)
+    pg.evaluate("""() => document.querySelector('#haupt').insertAdjacentHTML('beforeend', '<table class="liste" id="t-breit"><thead><tr>' + 'x'.repeat(12).split('').map((_, i) => '<th>Spalte ' + i + '</th>').join('') + '</tr></thead><tbody><tr>' + 'x'.repeat(12).split('').map(() => '<td>Brandmeldeanlagenhauptverteilerschrank</td>').join('') + '</tr></tbody></table>')""")
+    pg.wait_for_timeout(200)
+    pruef(pg.evaluate("document.querySelector('#t-breit').classList.contains('karten') && document.documentElement.scrollWidth <= document.documentElement.clientWidth"), "Tablet: zu breite Tabelle wird zu Karten, Seite scrollt nicht")
+    pg.set_viewport_size({"width": 390, "height": 844}); gehe(pg, "#/vorgaenge/auftraege", 0.4)
     pruef(z["l"] == ["Alpha", "Beta"] and z["aktion"] and z["voll"] and "–" in z["leer"] and "–" in z["leer2"], "eingefügte Tabelle: Beschriftung, Aktionszelle, volle Zeile, leere Zelle (auch mit leerem Element) zeigt –", z)
     pg.close()
 
@@ -207,8 +214,50 @@ def a_raster(ctx, ids):
     pg.close()
 
 
+UEBERLAUF_JS = """() => { const D = document.documentElement, W = D.clientWidth, r = [];
+  if (D.scrollWidth > W + 1) r.push('Seite scrollt seitlich +' + (D.scrollWidth - W));
+  const name = e => e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + (e.className && typeof e.className === 'string' ? '.' + e.className.trim().split(/\\s+/)[0] : '') + ' „' + (e.textContent || '').trim().slice(0, 30) + '“';
+  const rollt = e => { for (let p = e.parentElement; p && p !== document.body; p = p.parentElement) { const o = getComputedStyle(p).overflowX; if (o === 'auto' || o === 'scroll' || o === 'hidden') return true; } return false; };
+  for (const e of document.querySelectorAll('#haupt *, .kopf *, dialog[open] *')) {
+    if (e.children.length || !e.offsetParent || e.closest('.breit, table.matrix, .mzeile, option, select, svg, .sigflaeche, canvas')) continue;
+    const cs = getComputedStyle(e), b = e.getBoundingClientRect();
+    if (cs.overflowX === 'visible' && e.clientWidth > 0 && e.scrollWidth > e.clientWidth + 1 && !rollt(e)) r.push('Schrift ragt heraus: ' + name(e) + ' ' + e.scrollWidth + '>' + e.clientWidth);
+    if (b.width > 0 && b.right > W + 1 && !rollt(e)) r.push('ragt über den Rand: ' + name(e) + ' rechts ' + Math.round(b.right));
+  }
+  return [...new Set(r)].slice(0, 8); }"""
+
+
+def a_ueberlauf(ctx, ids):
+    pg = seite(ctx)
+    for w in (360, 390, 768, 1024, 1400):
+        pg.set_viewport_size({"width": w, "height": 900})
+        schlecht = {}
+        for h in seiten(ids):
+            gehe(pg, h, 0.45)
+            r = pg.evaluate(UEBERLAUF_JS)
+            if r:
+                schlecht[h] = r
+        if schlecht:
+            json.dump(schlecht, open("/tmp/sb_ueberlauf_%d.json" % w, "w"), ensure_ascii=False, indent=1)
+        pruef(not schlecht, "keine überstehende Schrift, nichts über den Rand bei %d px" % w, sorted(schlecht))
+    pg.close()
+
+
+def a_datenblock(ctx, ids):
+    pg = seite(ctx)
+    karte = """t => { const k = [...document.querySelectorAll('#haupt .karte')].find(x => x.querySelector('h2')?.textContent.trim() === t); const dl = k && k.querySelector('dl.daten');
+      return dl ? [...dl.querySelectorAll('dt')].map(dt => [dt.textContent.trim(), dt.nextElementSibling?.textContent.trim()]) : null; }"""
+    gehe(pg, "#/anlage/a1/uebersicht", 0.6); a1 = {t: pg.evaluate(karte, t) for t in ("Kunde", "Objekt", "Anlage und Vertrag")}
+    gehe(pg, "#/anlage/%s/uebersicht" % ids["aid"], 0.6); te = {t: pg.evaluate(karte, t) for t in ("Kunde", "Objekt", "Anlage und Vertrag")}
+    for t in a1:
+        pruef(a1[t] and te[t] and [x[0] for x in a1[t]] == [x[0] for x in te[t]], "Datenblock „%s“: gleiche Zeilen bei beiden Anlagen" % t, [a1[t], te[t]])
+    o = dict(te["Objekt"] or [])
+    pruef(o.get("Straße") == "–" and o.get("Fahrzone") == "–", "fehlende Angaben zeigen „–“ an ihrem Platz", o)
+    pg.close()
+
+
 NUR_AUF_WUNSCH = {"bilder": a_bilder}
-ABSCHNITTE = {"start": a_start, "kopplung": a_kopplung, "navigation": a_navigation, "meinegeraete": a_meinegeraete, "karten": a_karten, "raster": a_raster}
+ABSCHNITTE = {"start": a_start, "kopplung": a_kopplung, "navigation": a_navigation, "meinegeraete": a_meinegeraete, "karten": a_karten, "raster": a_raster, "datenblock": a_datenblock, "ueberlauf": a_ueberlauf}
 
 if __name__ == "__main__":
     with sync_playwright() as p:

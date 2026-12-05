@@ -1,14 +1,30 @@
-// BMA Servicebuch – Listen am Handy als Karten (seit 1.5.3). Jede Zelle einer Tabelle „liste“ trägt die Überschrift ihrer Spalte als data-l;
-// app.css zeigt damit bis 700 px Breite jede Zeile als Karte mit festem Raster (Beschriftung über dem Wert, leere Angabe „–“ an ihrem Platz).
+// BMA Servicebuch – Listen als Karten (seit 1.5.3). Jede Zelle einer Tabelle „liste“ trägt die Überschrift ihrer Spalte als data-l;
+// mit der Klasse „karten“ zeigt app.css jede Zeile als Karte mit festem Raster (Beschriftung über dem Wert, leere Angabe „–“ an ihrem Platz).
+// Karten gibt es am Handy (bis 700 px) immer, sonst nur, wenn die Tabelle nicht in ihren Platz passt (z. B. Tablet mit Seitenmenü).
 // Zellen unter einer leeren Überschrift (Knöpfe) erhalten die Klasse „aktion“, Zellen über mehrere Spalten „voll“, Zellen ohne Inhalt „ohne“.
 // Ausnahmen (Matrizen, Wiki, Import-Vorschauen) tragen die Klasse „breit“ und bleiben Tabellen, die in ihrem Rahmen scrollen.
 
-/** Tabellen unter wurzel (oder wurzel selbst) beschriften */
+const HANDY = matchMedia('(max-width:700px)');
+const tabellen = w => w.matches?.('table.liste') ? [w] : w.querySelectorAll ? [...w.querySelectorAll('table.liste')] : [];
+
+/** Karte oder Tabelle: am Handy immer Karten; sonst nur, wenn die Tabelle breiter wäre als ihr Platz (gemessen ohne Kartenansicht) */
+export function einordnen(t) {
+  let k = false;
+  if (!t.classList.contains('breit')) {
+    k = HANDY.matches;
+    if (!k && t.offsetParent && t.parentElement) {
+      t.classList.remove('karten'); t.parentElement.classList.remove('kartenrahmen');
+      k = t.offsetWidth > t.parentElement.clientWidth + 1;
+    }
+  }
+  t.classList.toggle('karten', k);
+  if (t.parentElement?.classList.contains('tabelle-rahmen')) t.parentElement.classList.toggle('kartenrahmen', k);
+}
+
+/** Tabellen unter wurzel (oder wurzel selbst) beschriften und einordnen */
 export function beschriften(wurzel = document) {
-  const T = wurzel.matches?.('table.liste') ? [wurzel] : wurzel.querySelectorAll ? wurzel.querySelectorAll('table.liste') : [];
-  for (const t of T) {
-    const r = t.parentElement;
-    if (r?.classList.contains('tabelle-rahmen')) r.classList.toggle('kartenrahmen', !t.classList.contains('breit'));
+  for (const t of tabellen(wurzel)) {
+    einordnen(t);
     const kopf = t.tHead?.rows[0]; if (!kopf) continue;
     const namen = [];
     for (const th of kopf.cells) for (let i = 0; i < (th.colSpan || 1); i++) namen.push(th.textContent.trim());
@@ -39,3 +55,9 @@ new MutationObserver(liste => {
   if (offen.size && !geplant) { geplant = true; queueMicrotask(abarbeiten); }
 }).observe(document.documentElement, { childList: true, subtree: true });
 beschriften(document);
+// Breite geändert (Drehen, Fenster) oder aufgeklappter Abschnitt: neu einordnen
+let takt = 0;
+const alleNeu = () => { clearTimeout(takt); takt = setTimeout(() => tabellen(document).forEach(einordnen), 120); };
+addEventListener('resize', alleNeu);
+HANDY.addEventListener?.('change', alleNeu);
+document.addEventListener('toggle', e => tabellen(e.target).forEach(einordnen), true);

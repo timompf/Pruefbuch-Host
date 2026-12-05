@@ -46,18 +46,18 @@ function uebersicht(c, a) {
       ${ne.map(h => plausHtml([h], (a.netz || []).find(n => n.id === h.netz)?.abw, `n:${a.id}:${h.netz}`, !ed)).join('')}</details>`; })()}
     <div class="spalten">
     <div class="karte"><div class="titelzeile"><h2>Kunde</h2>${ed && k ? `<button class="b klein" data-a="kundeBearb" data-id="${k.id}">Bearbeiten</button>` : ''}</div>
-      <p><b>${esc(k?.name || '–')}</b> <span class="mut">${esc(k?.nr || '')}</span><br>${esc(F.anschrift(k))}</p>${k?.notiz ? `<p class="notiz">${esc(k.notiz)}</p>` : ''}
+      <dl class="daten">${[['Name', k?.name], ['Kundennummer', k?.nr], ['Anschrift', F.anschrift(k)]].map(([t, v]) => `<dt>${t}</dt><dd>${esc(v || '–')}</dd>`).join('')}</dl>${k?.notiz ? `<p class="notiz">${esc(k.notiz)}</p>` : ''}
       ${F.darf(2) && k ? `<button class="b mini gefahr" data-a="kundeLoeschen" data-id="${k.id}">Kunde löschen</button>` : ''}</div>
     <div class="karte"><div class="titelzeile"><h2>Objekt</h2>${ed && o ? `<button class="b klein" data-a="objektBearb" data-id="${o.id}">Bearbeiten</button>` : ''}</div>
-      <p><b>${esc(o?.name || '–')}</b><br>${esc(F.anschrift(o))}${o?.zone ? `<br>Fahrzone ${esc(o.zone)}` : ''}</p>
-      <h3>Ansprechpartner</h3><ul class="schlicht">${(o?.kontakte || []).map((x, i) => `<li>${x.haupt ? '★ ' : ''}<b>${esc(x.name)}</b>${x.funktion ? ', ' + esc(x.funktion) : ''} ${x.telefon ? `· <a href="tel:${esc(x.telefon)}">${esc(x.telefon)}</a>` : ''} ${x.email ? `· <a href="mailto:${esc(x.email)}">${esc(x.email)}</a>` : ''} ${ed ? `<button class="b mini" data-a="kontaktBearb" data-o="${o.id}" data-i="${i}">Bearbeiten</button>` : ''}</li>`).join('') || '<li class="mut">keine</li>'}</ul>
+      <dl class="daten">${[['Name', o?.name], ['Straße', o?.strasse], ['PLZ / Ort', [o?.plz, o?.ort].filter(Boolean).join(' ')], ['Fahrzone', o?.zone]].map(([t, v]) => `<dt>${t}</dt><dd>${esc(v || '–')}</dd>`).join('')}</dl>
+      <h3>Ansprechpartner</h3><ul class="kontakte">${(o?.kontakte || []).filter(x => x.name || x.telefon || x.email).map((x, i) => `<li><span><b>${x.haupt ? '★ ' : ''}${esc(x.name || '')}</b></span><span>${esc(x.funktion || '')}</span><span>${x.telefon ? `<a href="tel:${esc(x.telefon)}">${esc(x.telefon)}</a>` : ''}</span><span>${x.email ? `<a href="mailto:${esc(x.email)}">${esc(x.email)}</a>` : ''}</span><span>${ed ? `<button class="b mini" data-a="kontaktBearb" data-o="${o.id}" data-i="${(o.kontakte || []).indexOf(x)}">Bearbeiten</button>` : ''}</span></li>`).join('') || '<li class="mut">keine</li>'}</ul>
       ${ed && o ? `<button class="b klein" data-a="kontaktNeu" data-o="${o.id}">＋ Ansprechpartner</button>` : ''}${o?.notiz ? `<p class="notiz">${esc(o.notiz)}</p>` : ''}
       ${F.darf(2) && o ? ` <button class="b mini gefahr" data-a="objektLoeschen" data-id="${o.id}">Objekt löschen</button>` : ''}</div>
     <div class="karte"><div class="titelzeile"><h2>Anlage und Vertrag</h2><div class="knopfreihe"><button class="b klein" data-a="qrSchild" data-id="${a.id}" title="Anlagenkennung als QR-Code">QR-Kennung</button>${ed ? `<button class="b klein" data-a="anlageBearb">Bearbeiten</button>` : ''}</div></div>
       <dl class="daten">${[['Typ', F.typName(a.typ)], ['Anlagennummer', a.anr], ['Vertragsart', a.vertrag], ['Wartungsquartale', (a.soll || []).map((x, i) => x ? 'Q' + (i + 1) : '').filter(Boolean).join(', ') || 'keine'],
       ['Wartungszeit im Jahr', a.zeit ? komma(a.zeit) + ' h' : ''], ['Techniker', a.techniker], ['Zentrale', [a.hersteller, a.modell].filter(Boolean).join(' ')], ['Standort', a.standort], ['Bemerkung zur Zentrale', a.zbem], ['Firmware', a.firmware],
       ['Übertragungseinrichtung', F.typInfo(a.typ).ue ? (F.ueDa(a) ? 'vorhanden' : 'keine') : ''], ['Notstromversorgung', F.notstromDa(a) ? 'vorhanden' : 'keine'],
-      ['Fremdgeräte-Schnittstelle', a.schnittstelle], ['Abgesetzte Bedienfelder', a.bedienfelder], ['Schnittstellenprofil', a.profil]].filter(x => x[1]).map(([t, v]) => `<dt>${t}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
+      ['Fremdgeräte-Schnittstelle', a.schnittstelle], ['Abgesetzte Bedienfelder', a.bedienfelder], ['Schnittstellenprofil', a.profil]].map(([t, v]) => `<dt>${t}</dt><dd>${esc(v || '–')}</dd>`).join('')}</dl>
       ${a.notiz ? `<p class="notiz">${esc(a.notiz)}</p>` : ''}${F.darf(2) ? `<p><button class="b klein gefahr" data-a="anlageLoeschen">Anlage löschen</button></p>` : ''}</div></div>`;
 }
 A.kundeBearb = el => import('./app.js').then(m => m.kundeBearbeiten(el.dataset.id));

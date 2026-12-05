@@ -82,7 +82,7 @@ table.liste{width:100%;border-collapse:collapse;background:var(--flaeche)}
 .liste.eng th,.liste.eng td{padding:4px 7px}
 .liste tr:hover td{background:color-mix(in srgb,var(--grund) 60%,transparent)}
 .liste tr.erledigt td,.liste tr.storno td{opacity:.6}.liste tr.warn td{background:var(--rot-h)}.liste tr.gewaehlt td{background:var(--blau-h)}
-.aktionen{white-space:nowrap;text-align:right}.aktionen .b{margin-left:3px}
+.aktionen{text-align:right}.aktionen .b{margin:2px 0 2px 3px;white-space:nowrap}
 
 /* Übersicht: Quartale */
 .q{text-align:center;font-weight:700;font-size:.82rem;min-width:52px}
@@ -230,110 +230,123 @@ input.kurz{width:4.5em}
 .knopfreihe.links{justify-content:flex-start;margin:6px 0 0;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .vgmat{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 5rem auto;gap:6px;margin:4px 0}
 @media (max-width:700px){.vgmat{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 4rem auto}}
-/* Version 1.5.3: Listen am Handy als Karten mit festem Raster (Beschriftung data-l aus js/karten.js); Ausnahmen tragen die Klasse „breit“ */
-@media (max-width:700px){
+/* Version 1.5.3: Listen als Karten mit festem Raster – am Handy immer, sonst wenn die Tabelle nicht in ihren Platz passt (Klasse „karten“ und Beschriftung data-l aus js/karten.js); Ausnahmen tragen die Klasse „breit“ */
   .tabelle-rahmen.kartenrahmen{border:0;background:none;overflow:visible}
-  table.liste:not(.breit){display:block;width:100%;background:none;border:0}
-  table.liste:not(.breit)>thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-  table.liste:not(.breit)>tbody{display:block}
-  table.liste:not(.breit)>tbody>tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 12px;align-items:start;background:var(--flaeche);
+  table.liste.karten{display:block;width:100%;background:none;border:0}
+  table.liste.karten>thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  table.liste.karten>tbody{display:block}
+  table.liste.karten>tbody>tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 12px;align-items:start;background:var(--flaeche);
     border:1px solid var(--linie);border-radius:var(--radius);padding:10px 12px;margin:0 0 8px;box-shadow:var(--schatten)}
-  table.liste:not(.breit)>tbody>tr>td,table.liste:not(.breit)>tbody>tr>th{display:block;padding:0;border:0;min-width:0;text-align:left;overflow-wrap:anywhere;background:none}
-  table.liste:not(.breit)>tbody>tr>:first-child,table.liste:not(.breit) .aktion,table.liste:not(.breit) .voll{grid-column:1/-1}
-  table.liste:not(.breit)>tbody>tr>:first-child{font-weight:600}
-  table.liste:not(.breit) td[data-l]:not([data-l=""]):not(.voll):not(:first-child)::before{content:attr(data-l);display:block;font-size:.78rem;font-weight:600;color:var(--mut);margin-bottom:1px}
-  table.liste:not(.breit) td:empty::after,table.liste:not(.breit) td.ohne::after{content:'–';color:var(--mut)}
-  table.liste:not(.breit) td.aktion:empty,table.liste:not(.breit) td.aktion.ohne{display:none}
-  table.liste:not(.breit) .aktion{display:flex;flex-wrap:wrap;gap:6px;white-space:normal}
-  table.liste:not(.breit) .aktion>.b{flex:1 1 calc(50% - 6px);margin:0;justify-content:center;text-align:center;white-space:normal}
-  table.liste:not(.breit) tr:hover td{background:none}
-  table.liste:not(.breit) tr.erledigt,table.liste:not(.breit) tr.storno{opacity:.6}table.liste:not(.breit) tr.erledigt td,table.liste:not(.breit) tr.storno td{opacity:1}
-  table.liste:not(.breit) tr.warn{background:var(--rot-h)}table.liste:not(.breit) tr.gewaehlt{background:var(--blau-h)}
-  table.liste:not(.breit) td input:not([type=checkbox]):not([type=radio]),table.liste:not(.breit) td select,table.liste:not(.breit) td textarea{width:100%;min-width:0}
-}
-/* Version 1.5.3: eigene Raster der Hauptlisten am Handy – jede Angabe hat in jeder Karte ihren festen Platz (Reihenfolge per order, volle Breite wo nötig) */
+  table.liste.karten>tbody>tr>td,table.liste.karten>tbody>tr>th{display:block;padding:0;border:0;min-width:0;text-align:left;overflow-wrap:anywhere;background:none}
+  table.liste.karten>tbody>tr>:first-child,table.liste.karten .aktion,table.liste.karten .voll{grid-column:1/-1}
+  table.liste.karten>tbody>tr>:first-child{font-weight:600}
+  table.liste.karten td[data-l]:not([data-l=""]):not(.voll):not(:first-child)::before{content:attr(data-l);display:block;font-size:.78rem;font-weight:600;color:var(--mut);margin-bottom:1px}
+  table.liste.karten td:empty::after,table.liste.karten td.ohne::after{content:'–';color:var(--mut)}
+  table.liste.karten td.aktion:empty,table.liste.karten td.aktion.ohne{display:none}
+  table.liste.karten .aktion{display:flex;flex-wrap:wrap;gap:6px;white-space:normal}
+  table.liste.karten .aktion>.b{flex:1 1 calc(50% - 6px);margin:0;justify-content:center;text-align:center;white-space:normal}
+  table.liste.karten tr:hover td{background:none}
+  table.liste.karten tr.erledigt,table.liste.karten tr.storno{opacity:.6}table.liste.karten tr.erledigt td,table.liste.karten tr.storno td{opacity:1}
+  table.liste.karten tr.warn{background:var(--rot-h)}table.liste.karten tr.gewaehlt{background:var(--blau-h)}
+  table.liste.karten td input:not([type=checkbox]):not([type=radio]),table.liste.karten td select,table.liste.karten td textarea{width:100%;min-width:0}
+/* Version 1.5.3: eigene Raster der Hauptlisten in der Kartenansicht – jede Angabe hat in jeder Karte ihren festen Platz (Reihenfolge per order, volle Breite wo nötig) */
+  table.liste.karten.k-termin>tbody>tr>td:first-child,table.liste.karten.k-mangel>tbody>tr>td:first-child,table.liste.karten.k-einsatz>tbody>tr>td:first-child,table.liste.karten.k-auftrag>tbody>tr>td:first-child,table.liste.karten.k-pruef>tbody>tr>td:first-child,table.liste.karten.k-mg>tbody>tr>td:first-child,table.liste.karten.k-benutzer>tbody>tr>td:first-child,table.liste.karten.k-dok>tbody>tr>td:first-child{grid-column:auto;font-weight:400}
+  table.liste.karten.k-termin>tbody>tr>td:first-child:not(.aktion):not([data-l=""])::before,table.liste.karten.k-mangel>tbody>tr>td:first-child:not(.aktion):not([data-l=""])::before,table.liste.karten.k-einsatz>tbody>tr>td:first-child:not(.aktion):not([data-l=""])::before,table.liste.karten.k-auftrag>tbody>tr>td:first-child:not(.aktion):not([data-l=""])::before,table.liste.karten.k-pruef>tbody>tr>td:first-child:not(.aktion):not([data-l=""])::before,table.liste.karten.k-mg>tbody>tr>td:first-child:not(.aktion):not([data-l=""])::before,table.liste.karten.k-benutzer>tbody>tr>td:first-child:not(.aktion):not([data-l=""])::before,table.liste.karten.k-dok>tbody>tr>td:first-child:not(.aktion):not([data-l=""])::before{content:attr(data-l);display:block;font-size:.78rem;font-weight:600;color:var(--mut);margin-bottom:1px}
+  table.liste.karten.k-termin>tbody>tr>td.aktion,table.liste.karten.k-mangel>tbody>tr>td.aktion,table.liste.karten.k-einsatz>tbody>tr>td.aktion,table.liste.karten.k-auftrag>tbody>tr>td.aktion,table.liste.karten.k-pruef>tbody>tr>td.aktion,table.liste.karten.k-mg>tbody>tr>td.aktion,table.liste.karten.k-benutzer>tbody>tr>td.aktion{order:20;grid-column:1/-1}
+  table.liste.karten.k-termin>tbody>tr>td[data-l="Datum"]{order:1;font-weight:600}
+  table.liste.karten.k-termin>tbody>tr>td[data-l="Datum"]::before{display:none!important}
+  table.liste.karten.k-termin>tbody>tr>td[data-l="Quartal"]{order:2}
+  table.liste.karten.k-termin>tbody>tr>td[data-l="Anlage"]{order:3;grid-column:1/-1}
+  table.liste.karten.k-termin>tbody>tr>td[data-l="Art"]{order:4}
+  table.liste.karten.k-termin>tbody>tr>td[data-l="Techniker"]{order:5}
+  table.liste.karten.k-termin>tbody>tr>td[data-l="Notiz"]{order:6;grid-column:1/-1}
+  table.liste.karten.k-mangel>tbody>tr>td[data-l="Ort"]{order:1;font-weight:600}
+  table.liste.karten.k-mangel>tbody>tr>td[data-l="Ort"]::before{display:none!important}
+  table.liste.karten.k-mangel>tbody>tr>td[data-l="Status"]{order:2}
+  table.liste.karten.k-mangel>tbody>tr>td[data-l="Mangel"]{order:3;grid-column:1/-1}
+  table.liste.karten.k-mangel>tbody>tr>td[data-l="Art"]{order:4}
+  table.liste.karten.k-mangel>tbody>tr>td[data-l="Festgestellt"]{order:5}
+  table.liste.karten.k-mangel>tbody>tr>td[data-l="Fotos"]{order:6}
+  table.liste.karten.k-einsatz>tbody>tr>td[data-l="Titel"]{order:1;grid-column:1/-1;font-weight:600}
+  table.liste.karten.k-einsatz>tbody>tr>td[data-l="Titel"]::before{display:none!important}
+  table.liste.karten.k-einsatz>tbody>tr>td[data-l="Datum"]{order:2}
+  table.liste.karten.k-einsatz>tbody>tr>td[data-l="Stand"]{order:3}
+  table.liste.karten.k-einsatz>tbody>tr>td[data-l="Art"]{order:4}
+  table.liste.karten.k-einsatz>tbody>tr>td[data-l="Auftrag"]{order:5}
+  table.liste.karten.k-einsatz>tbody>tr>td[data-l="Anlage"]{order:6;grid-column:1/-1}
+  table.liste.karten.k-einsatz>tbody>tr>td[data-l="Techniker"]{order:7}
+  table.liste.karten.k-auftrag>tbody>tr>td[data-l="Nummer"]{order:1;font-weight:600}
+  table.liste.karten.k-auftrag>tbody>tr>td[data-l="Nummer"]::before{display:none!important}
+  table.liste.karten.k-auftrag>tbody>tr>td[data-l="Stand"]{order:2}
+  table.liste.karten.k-auftrag>tbody>tr>td[data-l="Status"]{order:2}
+  table.liste.karten.k-auftrag>tbody>tr>td[data-l="Titel"]{order:3;grid-column:1/-1}
+  table.liste.karten.k-auftrag>tbody>tr>td[data-l="Datum"]{order:4}
+  table.liste.karten.k-auftrag>tbody>tr>td[data-l="Vorgänge"]{order:5}
+  table.liste.karten.k-auftrag>tbody>tr>td[data-l="Anlage"]{order:6;grid-column:1/-1}
+  table.liste.karten.k-auftrag>tbody>tr>td[data-l="Positionen"]{order:7;grid-column:1/-1}
+  table.liste.karten.k-pruef>tbody>tr>td[data-l="Anlage"]{order:0;grid-column:1/-1;font-weight:600}
+  table.liste.karten.k-pruef>tbody>tr>td[data-l="Anlage"]::before{display:none!important}
+  table.liste.karten.k-pruef>tbody>tr>td[data-l="Art"]{order:1;font-weight:600}
+  table.liste.karten.k-pruef>tbody>tr>td[data-l="Art"]::before{display:none!important}
+  table.liste.karten.k-pruef>tbody>tr>td[data-l="Stand"]{order:2}
+  table.liste.karten.k-pruef>tbody>tr>td[data-l="Quartal"]{order:3}
+  table.liste.karten.k-pruef>tbody>tr>td[data-l="Datum"]{order:4}
+  table.liste.karten.k-pruef>tbody>tr>td[data-l="Techniker"]{order:5}
+  table.liste.karten.k-mg>tbody>tr>td[data-l="MG"]{order:1;font-weight:600}
+  table.liste.karten.k-mg>tbody>tr>td[data-l="MG"]::before{display:none!important}
+  table.liste.karten.k-mg>tbody>tr>td[data-l="Art"]{order:2}
+  table.liste.karten.k-mg>tbody>tr>td[data-l="Meldertyp"]{order:3}
+  table.liste.karten.k-mg>tbody>tr>td[data-l="Melder"]{order:4}
+  table.liste.karten.k-mg>tbody>tr>td[data-l="Text / Bereich"]{order:5;grid-column:1/-1}
+  table.liste.karten.k-mg>tbody>tr>td[data-l="Primärleitung"]{order:6}
+  table.liste.karten.k-mg>tbody>tr>td[data-l="Melderalter"]{order:7}
+  table.liste.karten.k-benutzer>tbody>tr>td[data-l="Name"]{order:1;font-weight:600}
+  table.liste.karten.k-benutzer>tbody>tr>td[data-l="Name"]::before{display:none!important}
+  table.liste.karten.k-benutzer>tbody>tr>td[data-l="Stand"]{order:2}
+  table.liste.karten.k-benutzer>tbody>tr>td[data-l="Kürzel"]{order:3}
+  table.liste.karten.k-benutzer>tbody>tr>td[data-l="Anmeldename"]{order:4}
+  table.liste.karten.k-benutzer>tbody>tr>td[data-l="Rolle"]{order:5}
+  table.liste.karten.k-benutzer>tbody>tr>td[data-l="Einschränkungen"]{order:6;grid-column:1/-1}
+  table.liste.karten.k-ue>tbody>tr{grid-template-columns:repeat(4,minmax(0,1fr));grid-template-areas:"ku ku ku ku" "ob ob an an" "q1 q2 q3 q4" "iv iv te te" "mg mg au au" "ak ak ak ak"}
+  table.liste.karten.k-ue>tbody>tr>td[data-l="Kunde"]{grid-area:ku}
+  table.liste.karten.k-ue>tbody>tr>td[data-l="Objekt"]{grid-area:ob}
+  table.liste.karten.k-ue>tbody>tr>td[data-l="Anlage"]{grid-area:an}
+  table.liste.karten.k-ue>tbody>tr>td[data-l="Q1"]{grid-area:q1}
+  table.liste.karten.k-ue>tbody>tr>td[data-l="Q2"]{grid-area:q2}
+  table.liste.karten.k-ue>tbody>tr>td[data-l="Q3"]{grid-area:q3}
+  table.liste.karten.k-ue>tbody>tr>td[data-l="Q4"]{grid-area:q4}
+  table.liste.karten.k-ue>tbody>tr>td[data-l="Intervall"]{grid-area:iv}
+  table.liste.karten.k-ue>tbody>tr>td[data-l="Techniker"]{grid-area:te}
+  table.liste.karten.k-ue>tbody>tr>td[data-l="Mängel"]{grid-area:mg}
+  table.liste.karten.k-ue>tbody>tr>td[data-l="Aufträge"]{grid-area:au}
+  table.liste.karten.k-ue>tbody>tr>td.aktion{grid-area:ak}
+  table.liste.karten.k-ue>tbody>tr>td.q.ok{background:var(--gruen-h)}table.liste.karten.k-ue>tbody>tr>td.q.plan{background:var(--gelb-h)}table.liste.karten.k-ue>tbody>tr>td.q.offen{background:var(--rot-h)}
+  table.liste.karten.k-ue>tbody>tr>td.q{text-align:center;border-radius:6px;padding:3px 2px 4px;font-weight:600}table.liste.karten.k-ue>tbody>tr>td.q::before{text-align:center;color:inherit;opacity:.8}
+  table.liste.karten.k-dok>tbody>tr{grid-template-columns:auto minmax(0,1fr) minmax(0,1fr)}
+  table.liste.karten.k-dok>tbody>tr>td.aktion:first-child{grid-column:1;order:0}table.liste.karten.k-dok>tbody>tr>td.aktion:last-child{grid-column:1/-1;order:20}
+  table.liste.karten.k-dok>tbody>tr>td[data-l="Titel / Datei"]{grid-column:2/-1;order:1}
+  table.liste.karten.k-dok>tbody>tr>td[data-l="Bezeichnung"]{grid-column:1/-1;order:1}
+  table.liste.karten.k-dok>tbody>tr>td[data-l="Revision"]{grid-column:2;order:2}
+  table.liste.karten.k-dok>tbody>tr>td[data-l="Planart"]{grid-column:2;order:2}
+  table.liste.karten.k-dok>tbody>tr>td[data-l="Stand"]{grid-column:3;order:3}
+  table.liste.karten.k-dok>tbody>tr>td[data-l="Datum"]{grid-column:2;order:4}
+  table.liste.karten.k-dok>tbody>tr>td[data-l="Größe"]{grid-column:2;order:5}
+  table.liste.karten.k-dok>tbody>tr>td[data-l="Hochgeladen"]{grid-column:3;order:6}
+  table.liste.karten.k-dok>tbody>tr>td[data-l="Titel / Datei"],table.liste.karten.k-dok>tbody>tr>td[data-l="Bezeichnung"]{font-weight:600}table.liste.karten.k-dok>tbody>tr>td[data-l="Titel / Datei"]::before,table.liste.karten.k-dok>tbody>tr>td[data-l="Bezeichnung"]::before{display:none!important}
+/* Version 1.5.3: Schrift bleibt im Kasten, nichts verrutscht – Tabellen am PC/Tablet brechen um statt über die Seite zu ragen */
+.liste td{overflow-wrap:break-word}dd,.karte,.kachel,h1,h2,h3,.daten dt{overflow-wrap:anywhere}
+.liste th{overflow-wrap:normal;hyphens:auto}
+.b:not(.mini):not(.chip){white-space:normal;text-align:center}
+.marke,.chip{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle}
+.kacheln{align-items:stretch}.kachel{display:flex;flex-direction:column;justify-content:flex-start}
+.daten{grid-template-columns:minmax(7rem,max-content) minmax(0,1fr)}
+.daten dd:empty::after{content:'–';color:var(--mut)}
+.titelzeile{display:grid;grid-auto-flow:column;grid-template-columns:minmax(0,1fr);grid-auto-columns:auto;align-items:center}
+ul.kontakte{list-style:none;padding:0;margin:4px 0}ul.kontakte li{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1.4fr) auto;gap:2px 10px;padding:3px 0;border-bottom:1px solid var(--linie);align-items:start}
+ul.kontakte li>span:empty::after{content:'–';color:var(--mut)}
+table.liste.karten td.aktionen{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;white-space:normal;text-align:left}
+table.liste.karten td.aktionen>.b{flex:1 1 calc(50% - 6px);margin:0;justify-content:center}
 @media (max-width:700px){
-  table.liste.k-termin>tbody>tr>td:first-child,table.liste.k-mangel>tbody>tr>td:first-child,table.liste.k-einsatz>tbody>tr>td:first-child,table.liste.k-auftrag>tbody>tr>td:first-child,table.liste.k-pruef>tbody>tr>td:first-child,table.liste.k-mg>tbody>tr>td:first-child,table.liste.k-benutzer>tbody>tr>td:first-child,table.liste.k-dok>tbody>tr>td:first-child{grid-column:auto;font-weight:400}
-  table.liste.k-termin>tbody>tr>td:first-child:not(.aktion):not([data-l=""])::before,table.liste.k-mangel>tbody>tr>td:first-child:not(.aktion):not([data-l=""])::before,table.liste.k-einsatz>tbody>tr>td:first-child:not(.aktion):not([data-l=""])::before,table.liste.k-auftrag>tbody>tr>td:first-child:not(.aktion):not([data-l=""])::before,table.liste.k-pruef>tbody>tr>td:first-child:not(.aktion):not([data-l=""])::before,table.liste.k-mg>tbody>tr>td:first-child:not(.aktion):not([data-l=""])::before,table.liste.k-benutzer>tbody>tr>td:first-child:not(.aktion):not([data-l=""])::before,table.liste.k-dok>tbody>tr>td:first-child:not(.aktion):not([data-l=""])::before{content:attr(data-l);display:block;font-size:.78rem;font-weight:600;color:var(--mut);margin-bottom:1px}
-  table.liste.k-termin>tbody>tr>td.aktion,table.liste.k-mangel>tbody>tr>td.aktion,table.liste.k-einsatz>tbody>tr>td.aktion,table.liste.k-auftrag>tbody>tr>td.aktion,table.liste.k-pruef>tbody>tr>td.aktion,table.liste.k-mg>tbody>tr>td.aktion,table.liste.k-benutzer>tbody>tr>td.aktion{order:20;grid-column:1/-1}
-  table.liste.k-termin>tbody>tr>td[data-l="Datum"]{order:1;font-weight:600}
-  table.liste.k-termin>tbody>tr>td[data-l="Datum"]::before{display:none!important}
-  table.liste.k-termin>tbody>tr>td[data-l="Quartal"]{order:2}
-  table.liste.k-termin>tbody>tr>td[data-l="Anlage"]{order:3;grid-column:1/-1}
-  table.liste.k-termin>tbody>tr>td[data-l="Art"]{order:4}
-  table.liste.k-termin>tbody>tr>td[data-l="Techniker"]{order:5}
-  table.liste.k-termin>tbody>tr>td[data-l="Notiz"]{order:6;grid-column:1/-1}
-  table.liste.k-mangel>tbody>tr>td[data-l="Ort"]{order:1;font-weight:600}
-  table.liste.k-mangel>tbody>tr>td[data-l="Ort"]::before{display:none!important}
-  table.liste.k-mangel>tbody>tr>td[data-l="Status"]{order:2}
-  table.liste.k-mangel>tbody>tr>td[data-l="Mangel"]{order:3;grid-column:1/-1}
-  table.liste.k-mangel>tbody>tr>td[data-l="Art"]{order:4}
-  table.liste.k-mangel>tbody>tr>td[data-l="Festgestellt"]{order:5}
-  table.liste.k-mangel>tbody>tr>td[data-l="Fotos"]{order:6}
-  table.liste.k-einsatz>tbody>tr>td[data-l="Titel"]{order:1;grid-column:1/-1;font-weight:600}
-  table.liste.k-einsatz>tbody>tr>td[data-l="Titel"]::before{display:none!important}
-  table.liste.k-einsatz>tbody>tr>td[data-l="Datum"]{order:2}
-  table.liste.k-einsatz>tbody>tr>td[data-l="Stand"]{order:3}
-  table.liste.k-einsatz>tbody>tr>td[data-l="Art"]{order:4}
-  table.liste.k-einsatz>tbody>tr>td[data-l="Auftrag"]{order:5}
-  table.liste.k-einsatz>tbody>tr>td[data-l="Anlage"]{order:6;grid-column:1/-1}
-  table.liste.k-einsatz>tbody>tr>td[data-l="Techniker"]{order:7}
-  table.liste.k-auftrag>tbody>tr>td[data-l="Nummer"]{order:1;font-weight:600}
-  table.liste.k-auftrag>tbody>tr>td[data-l="Nummer"]::before{display:none!important}
-  table.liste.k-auftrag>tbody>tr>td[data-l="Stand"]{order:2}
-  table.liste.k-auftrag>tbody>tr>td[data-l="Status"]{order:2}
-  table.liste.k-auftrag>tbody>tr>td[data-l="Titel"]{order:3;grid-column:1/-1}
-  table.liste.k-auftrag>tbody>tr>td[data-l="Datum"]{order:4}
-  table.liste.k-auftrag>tbody>tr>td[data-l="Vorgänge"]{order:5}
-  table.liste.k-auftrag>tbody>tr>td[data-l="Anlage"]{order:6;grid-column:1/-1}
-  table.liste.k-auftrag>tbody>tr>td[data-l="Positionen"]{order:7;grid-column:1/-1}
-  table.liste.k-pruef>tbody>tr>td[data-l="Anlage"]{order:0;grid-column:1/-1;font-weight:600}
-  table.liste.k-pruef>tbody>tr>td[data-l="Anlage"]::before{display:none!important}
-  table.liste.k-pruef>tbody>tr>td[data-l="Art"]{order:1;font-weight:600}
-  table.liste.k-pruef>tbody>tr>td[data-l="Art"]::before{display:none!important}
-  table.liste.k-pruef>tbody>tr>td[data-l="Stand"]{order:2}
-  table.liste.k-pruef>tbody>tr>td[data-l="Quartal"]{order:3}
-  table.liste.k-pruef>tbody>tr>td[data-l="Datum"]{order:4}
-  table.liste.k-pruef>tbody>tr>td[data-l="Techniker"]{order:5}
-  table.liste.k-mg>tbody>tr>td[data-l="MG"]{order:1;font-weight:600}
-  table.liste.k-mg>tbody>tr>td[data-l="MG"]::before{display:none!important}
-  table.liste.k-mg>tbody>tr>td[data-l="Art"]{order:2}
-  table.liste.k-mg>tbody>tr>td[data-l="Meldertyp"]{order:3}
-  table.liste.k-mg>tbody>tr>td[data-l="Melder"]{order:4}
-  table.liste.k-mg>tbody>tr>td[data-l="Text / Bereich"]{order:5;grid-column:1/-1}
-  table.liste.k-mg>tbody>tr>td[data-l="Primärleitung"]{order:6}
-  table.liste.k-mg>tbody>tr>td[data-l="Melderalter"]{order:7}
-  table.liste.k-benutzer>tbody>tr>td[data-l="Name"]{order:1;font-weight:600}
-  table.liste.k-benutzer>tbody>tr>td[data-l="Name"]::before{display:none!important}
-  table.liste.k-benutzer>tbody>tr>td[data-l="Stand"]{order:2}
-  table.liste.k-benutzer>tbody>tr>td[data-l="Kürzel"]{order:3}
-  table.liste.k-benutzer>tbody>tr>td[data-l="Anmeldename"]{order:4}
-  table.liste.k-benutzer>tbody>tr>td[data-l="Rolle"]{order:5}
-  table.liste.k-benutzer>tbody>tr>td[data-l="Einschränkungen"]{order:6;grid-column:1/-1}
-  table.liste.k-ue>tbody>tr{grid-template-columns:repeat(4,minmax(0,1fr));grid-template-areas:"ku ku ku ku" "ob ob an an" "q1 q2 q3 q4" "iv iv te te" "mg mg au au" "ak ak ak ak"}
-  table.liste.k-ue>tbody>tr>td[data-l="Kunde"]{grid-area:ku}
-  table.liste.k-ue>tbody>tr>td[data-l="Objekt"]{grid-area:ob}
-  table.liste.k-ue>tbody>tr>td[data-l="Anlage"]{grid-area:an}
-  table.liste.k-ue>tbody>tr>td[data-l="Q1"]{grid-area:q1}
-  table.liste.k-ue>tbody>tr>td[data-l="Q2"]{grid-area:q2}
-  table.liste.k-ue>tbody>tr>td[data-l="Q3"]{grid-area:q3}
-  table.liste.k-ue>tbody>tr>td[data-l="Q4"]{grid-area:q4}
-  table.liste.k-ue>tbody>tr>td[data-l="Intervall"]{grid-area:iv}
-  table.liste.k-ue>tbody>tr>td[data-l="Techniker"]{grid-area:te}
-  table.liste.k-ue>tbody>tr>td[data-l="Mängel"]{grid-area:mg}
-  table.liste.k-ue>tbody>tr>td[data-l="Aufträge"]{grid-area:au}
-  table.liste.k-ue>tbody>tr>td.aktion{grid-area:ak}
-  table.liste.k-ue>tbody>tr>td.q.ok{background:var(--gruen-h)}table.liste.k-ue>tbody>tr>td.q.plan{background:var(--gelb-h)}table.liste.k-ue>tbody>tr>td.q.offen{background:var(--rot-h)}
-  table.liste.k-ue>tbody>tr>td.q{text-align:center;border-radius:6px;padding:3px 2px 4px;font-weight:600}table.liste.k-ue>tbody>tr>td.q::before{text-align:center;color:inherit;opacity:.8}
-  table.liste.k-dok>tbody>tr{grid-template-columns:auto minmax(0,1fr) minmax(0,1fr)}
-  table.liste.k-dok>tbody>tr>td.aktion:first-child{grid-column:1;order:0}table.liste.k-dok>tbody>tr>td.aktion:last-child{grid-column:1/-1;order:20}
-  table.liste.k-dok>tbody>tr>td[data-l="Titel / Datei"]{grid-column:2/-1;order:1}
-  table.liste.k-dok>tbody>tr>td[data-l="Bezeichnung"]{grid-column:1/-1;order:1}
-  table.liste.k-dok>tbody>tr>td[data-l="Revision"]{grid-column:2;order:2}
-  table.liste.k-dok>tbody>tr>td[data-l="Planart"]{grid-column:2;order:2}
-  table.liste.k-dok>tbody>tr>td[data-l="Stand"]{grid-column:3;order:3}
-  table.liste.k-dok>tbody>tr>td[data-l="Datum"]{grid-column:2;order:4}
-  table.liste.k-dok>tbody>tr>td[data-l="Größe"]{grid-column:2;order:5}
-  table.liste.k-dok>tbody>tr>td[data-l="Hochgeladen"]{grid-column:3;order:6}
-  table.liste.k-dok>tbody>tr>td[data-l="Titel / Datei"],table.liste.k-dok>tbody>tr>td[data-l="Bezeichnung"]{font-weight:600}table.liste.k-dok>tbody>tr>td[data-l="Titel / Datei"]::before,table.liste.k-dok>tbody>tr>td[data-l="Bezeichnung"]::before{display:none!important}
+  .titelzeile{grid-auto-flow:row;grid-template-columns:minmax(0,1fr) auto}.titelzeile>.knopfreihe,.titelzeile>.werkzeug{grid-column:1/-1}.titelzeile>h1,.titelzeile>h2,.titelzeile>h3{grid-column:1}
+  ul.kontakte li{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 }
