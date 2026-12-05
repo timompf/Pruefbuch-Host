@@ -19,7 +19,7 @@ def frei():
 
 
 HP, GP = frei(), frei()
-json.dump({"adresse": "127.0.0.1", "port": HP}, open(os.path.join(tmp, "einstellungen.json"), "w"))
+json.dump({"adresse": "127.0.0.1", "port": HP, "https_port": 0}, open(os.path.join(tmp, "einstellungen.json"), "w"))
 HOST, GER = "http://127.0.0.1:%d" % HP, "http://127.0.0.1:%d" % GP
 GDATEN = os.path.join(tmp, "gd")
 ok = 0

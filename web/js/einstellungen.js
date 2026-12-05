@@ -159,7 +159,9 @@ document.addEventListener('click', e => {
 /** Gerät koppeln: Einmal-Code für ein Konto erzeugen und als QR-Code (Adresse des Servers + Code) anzeigen. Der Code gilt einmal und 15 Minuten. */
 A.bnZugang = async () => {
   let z, B; try { z = await api('zugang'); B = (await api('benutzer')).liste.filter(b => b.aktiv && !b.antrag); } catch (e) { toast(e.message, 'fehler'); return; }
-  const adr = [...new Set([location.origin, ...z.adressen])].filter(a => new TextEncoder().encode(a).length <= 48 && !/^https?:\/\/(127\.|localhost)/.test(a));   // der QR-Code fasst 62 Zeichen (Adresse + „/#k=“ + Code)
+  // der QR-Code fasst 62 Zeichen: Adresse + „/#k=“ + Code, bei https dazu „&f=“ + 16 Zeichen des Fingerabdrucks (das Gerät legt das Zertifikat damit fest)
+  const qrText = (a, code) => { const t = a + '/#k=' + code, f = z.https && a.startsWith('https://') && a.endsWith(':' + z.https.port) ? '&f=' + z.https.fp.slice(0, 16) : ''; return new TextEncoder().encode(t + f).length <= 62 ? t + f : t; };
+  const adr = [...new Set([...z.adressen, location.origin])].filter(a => new TextEncoder().encode(a + '/#k=XXXXXXXX').length <= 62 && !/^https?:\/\/(127\.|localhost)/.test(a));
   await dialog('Gerät koppeln', `<p>Für die Android-App (oder geraet.py auf einem Laptop): Das Gerät erhält eine eigene Kopie der Daten und arbeitet damit auch ohne Verbindung. Der Code bindet es an das gewählte Konto –
     nur dieses Konto kann sich dort anmelden. Er gilt <b>einmal</b> und <b>15 Minuten</b>. Im Browser ist kein Koppeln nötig: dort einfach anmelden.</p>
     <div class="raster"><label class="feld"><span>Konto für das Gerät</span><select id="kp-b">${B.map(b => `<option value="${esc(b.id)}">${esc(b.name)} (${esc(b.rolle)})</option>`).join('')}</select></label>
@@ -170,7 +172,7 @@ A.bnZugang = async () => {
       try {
         const x = await api('kopplung', { methode: 'POST', daten: { benutzer: d.querySelector('#kp-b').value } }), c = x.code.slice(0, 4) + '-' + x.code.slice(4);
         aus.innerHTML = `<p>Code für <b>${esc(x.benutzer.name)}</b>: <b class="kpcode" id="kp-code">${esc(c)}</b> – gültig bis ${new Date(Date.now() + x.gueltig_min * 60000).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} Uhr.</p>
-          ${adr.length ? `<div class="zugangqr">${adr.map(a => `<figure>${qrSvg(a + '/#k=' + x.code, '', 46)}<figcaption>${esc(a)}${a === location.origin ? ' <span class="marke blau">diese Adresse</span>' : ''}</figcaption></figure>`).join('')}</div>
+          ${adr.length ? `<div class="zugangqr">${adr.map(a => `<figure>${qrSvg(qrText(a, x.code), '', 46)}<figcaption>${esc(a)}${a === location.origin ? ' <span class="marke blau">diese Adresse</span>' : ''}${qrText(a, x.code).includes('&f=') ? ' <span class="marke gruen">https, Zertifikat fest</span>' : ''}</figcaption></figure>`).join('')}</div>
           <p class="mut klein">In der App „Kopplungs-QR scannen“ wählen. Mehrere Codes: derselbe Code mit verschiedenen Adressen des Servers (${esc(z.name)}) – die nehmen, unter der das Gerät den Server erreicht.</p>`
     : '<p class="hinweis">Für diese Adresse lässt sich kein QR-Code erzeugen (zu lang oder nur auf diesem Rechner gültig). Bitte Adresse des Servers und Code in der App eintippen.</p>'}`;
         hubGeraete();

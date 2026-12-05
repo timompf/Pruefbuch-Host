@@ -16,7 +16,7 @@ def frei():
 
 
 PORT, SMTP_PORT = frei(), frei()
-json.dump({"adresse": "127.0.0.1", "port": PORT, "mail_takt_min": 1}, open(os.path.join(tmp, "einstellungen.json"), "w"))
+json.dump({"adresse": "127.0.0.1", "port": PORT, "https_port": 0, "mail_takt_min": 1}, open(os.path.join(tmp, "einstellungen.json"), "w"))
 proc = subprocess.Popen([sys.executable, "server.py"], cwd=tmp, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 URL = "http://127.0.0.1:%d" % PORT
 ok = 0
