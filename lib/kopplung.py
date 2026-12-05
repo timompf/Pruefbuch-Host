@@ -56,7 +56,7 @@ def schema_nach(d):
         d.execute("ALTER TABLE hubgeraete ADD COLUMN schluessel TEXT")     # Geheimnis, mit dem das Gerät seinen Schlüssel eingepackt hat (nur der Server kennt es)
     if "frist" not in sp:
         d.execute("ALTER TABLE hubgeraete ADD COLUMN frist INTEGER")       # eigene Sperrfrist dieses Geräts in Tagen (leer = Vorgabe)
-    for neu_sp in ("th2", "th_neu", "th2_neu"):      # seit 1.5.2: Daten-Kennwort (th2) neben dem Status-Kennwort (th); _neu = Tausch, gilt ab der ersten Verwendung
+    for neu_sp in ("th2", "th_neu", "th2_neu", "neu_benutzer"):      # neu_benutzer: angeordnetes Umbinden, wartet auf das Gerät (seit 1.5.2)      # seit 1.5.2: Daten-Kennwort (th2) neben dem Status-Kennwort (th); _neu = Tausch, gilt ab der ersten Verwendung
         if neu_sp not in sp:
             d.execute("ALTER TABLE hubgeraete ADD COLUMN %s TEXT" % neu_sp)
     if "gesperrt_selbst" not in sp:      # seit 1.5.2: Sperre durch das gebundene Konto selbst; "gesperrt" ist die Sperre des Administrators
@@ -241,7 +241,7 @@ def geraet_ich(d, token):
     if g and h_ in (g["th_neu"], g["th2_neu"]):
         d.execute("UPDATE hubgeraete SET th=th_neu, th2=th2_neu, th_neu=NULL, th2_neu=NULL WHERE id=?", (g["id"],))
         g = d.execute("SELECT * FROM hubgeraete WHERE id=?", (g["id"],)).fetchone()
-    art = "daten" if g and h_ == g["th2"] else ("status" if g and g["th2"] else "voll")
+    art = "daten" if g and g["th2"] and h_ == g["th2"] else ("voll" if g and g["th2"] is None else "status")      # th2 NULL = Bestand 1.5.1, '' = (noch) kein Daten-Kennwort
     if not g:
         raise Fehler(401, "Dieses Gerät ist am Server nicht (mehr) gekoppelt.", {"kopplung": "fehlt"})
     if g["loeschen"]:
@@ -259,6 +259,12 @@ def geraet_ich(d, token):
     ich = dict(b)
     ich.update(h="geraet:" + g["id"], hub=g["id"], hub_name=g["name"] or "Gerät", hub_frist=g["frist"], hub_art=art, loeschen=0, wechseln=0)
     return ich
+
+
+def umbinden_ausfuehren(d, gid, bid):
+    """Gerät an ein anderes Konto binden: hinterlegtes Geheimnis und Daten-Kennwort verfallen – das neue Konto meldet sich mit Verbindung an und
+    bekommt beides neu; das Gerät verwirft vorher alle Daten des bisherigen Kontos."""
+    d.execute("UPDATE hubgeraete SET benutzer=?, neu_benutzer=NULL, schluessel=NULL, th2='', th2_neu=NULL WHERE id=?", (bid, gid))
 
 
 def kennwoerter_neu(d, gid, sofort=True):
@@ -283,6 +289,9 @@ def host_hub(h, m, t, q, ich):
             ben.append(x)
         aus = {"benutzer": ben, "gebunden": ich["id"], "geraet": ich["hub_name"], "kennung": S.meta("kennung"), "version": S.VERSION, "art": ich["hub_art"],
                "cfg": dict({k: S.cfg.get(k) for k in HUB_CFG}, offline_tage=ich["hub_frist"] if ich.get("hub_frist") is not None else S.offline_tage())}
+        g = d.execute("SELECT n.name FROM hubgeraete g JOIN benutzer n ON n.id=g.neu_benutzer WHERE g.id=?", (ich["hub"],)).fetchone()
+        if g:
+            aus["umbinden"] = {"an": g["name"]}
         if ich["hub_art"] != "status":      # Mail-Einstellungen ohne Passwort (es verlässt den Server nicht), nur mit dem Daten-Kennwort
             km = d.execute("SELECT d FROM kontomail WHERE benutzer=?", (ich["id"],)).fetchone()
             aus["kontomail"] = {"d": km["d"]} if km else None
@@ -292,6 +301,14 @@ def host_hub(h, m, t, q, ich):
             raise Fehler(403, "Mit dem Status-Kennwort des Geräts nicht erlaubt.")
         tok, dtok = kennwoerter_neu(d, ich["hub"], sofort=False)
         return h.antwort(200, {"token": tok, "dtoken": dtok})
+    if a == "umbunden" and m == "POST":      # das Gerät hat die offenen Änderungen des bisherigen Kontos abgegeben: jetzt umbinden
+        with S.schreib_sperre:
+            g = d.execute("SELECT g.neu_benutzer, n.name FROM hubgeraete g JOIN benutzer n ON n.id=g.neu_benutzer WHERE g.id=?", (ich["hub"],)).fetchone()
+            if not g:
+                raise Fehler(409, "Für dieses Gerät ist kein Umbinden angeordnet.")
+            umbinden_ausfuehren(d, ich["hub"], g["neu_benutzer"])
+        S.verlauf(ich["name"], "Gerät umgebunden", "%s → %s" % (ich["hub_name"], g["name"]))
+        return h.antwort(200, {"ok": True})
     if a not in ("schluessel",) and ich["hub_art"] == "status":
         raise Fehler(403, "Mit dem Status-Kennwort des Geräts nicht erlaubt.")
     if a == "dateien" and m == "GET":
@@ -397,7 +414,8 @@ def host_kopplung(h, m, t, q, ich):
         return h.antwort(200, bt_status())
     if t and t[0] == "geraete":
         if m == "GET" and len(t) == 1:
-            rows = d.execute("SELECT g.id,g.name,g.benutzer,g.angelegt,g.zuletzt,g.gesperrt,g.gesperrt_selbst,g.loeschen,g.info,g.frist,b.name AS benutzer_name FROM hubgeraete g LEFT JOIN benutzer b ON b.id=g.benutzer"
+            rows = d.execute("SELECT g.id,g.name,g.benutzer,g.angelegt,g.zuletzt,g.gesperrt,g.gesperrt_selbst,g.loeschen,g.info,g.frist,g.neu_benutzer,b.name AS benutzer_name,"
+                             "n.name AS neu_name FROM hubgeraete g LEFT JOIN benutzer b ON b.id=g.benutzer LEFT JOIN benutzer n ON n.id=g.neu_benutzer"
                              + ("" if admin else " WHERE g.benutzer=?") + " ORDER BY g.angelegt", () if admin else (ich["id"],)).fetchall()
             return h.antwort(200, {"liste": [dict(r) for r in rows], "admin": admin, "sperrfrist": S.offline_tage()})
         g = d.execute("SELECT * FROM hubgeraete WHERE id=?", (t[1] if len(t) > 1 else "",)).fetchone()
@@ -423,8 +441,15 @@ def host_kopplung(h, m, t, q, ich):
                 b = d.execute("SELECT id,name FROM benutzer WHERE id=? AND aktiv=1", (str(x["benutzer"] or ""),)).fetchone()
                 if x["benutzer"] and not b:
                     raise Fehler(422, "Dieses Konto gibt es nicht oder es ist gesperrt.")
-                d.execute("UPDATE hubgeraete SET benutzer=? WHERE id=?", (b["id"] if b else "", g["id"]))
-                S.verlauf(ich["name"], "Gerät zugeordnet", "%s → %s" % (g["name"] or "Gerät", b["name"] if b else "niemand"))
+                alt = d.execute("SELECT id FROM benutzer WHERE id=? AND aktiv=1", (g["benutzer"] or "",)).fetchone()
+                if b and alt and b["id"] == alt["id"]:
+                    d.execute("UPDATE hubgeraete SET neu_benutzer=NULL WHERE id=?", (g["id"],))      # Umbinden zurückgenommen
+                elif b and alt:          # seit 1.5.2: erst gibt das Gerät die offenen Änderungen des bisherigen Kontos ab, dann wird es umgebunden
+                    d.execute("UPDATE hubgeraete SET neu_benutzer=? WHERE id=?", (b["id"], g["id"]))
+                    S.verlauf(ich["name"], "Umbinden angeordnet", "%s → %s (wartet auf das Gerät)" % (g["name"] or "Gerät", b["name"]))
+                else:                    # bisher niemand bzw. ein gesperrtes Konto: sofort; das Gerät leert sich beim nächsten Kontakt
+                    umbinden_ausfuehren(d, g["id"], b["id"] if b else "")
+                    S.verlauf(ich["name"], "Gerät zugeordnet", "%s → %s" % (g["name"] or "Gerät", b["name"] if b else "niemand"))
             if "name" in x:
                 d.execute("UPDATE hubgeraete SET name=? WHERE id=?", (" ".join(str(x["name"]).split())[:60] or "Gerät", g["id"]))
             if "gesperrt" in x:                # Administrator: sperren; entsperren hebt auch die Sperre des Kontos selbst auf
@@ -1083,8 +1108,13 @@ def anfrage_pruefen(sitzung=None):
     return {"status": r.get("status"), "benutzer": a.get("benutzer"), "zeit": a.get("zeit"), "von": r.get("von") or ""}
 
 
-def daten_leeren(alles=False, aus=True):
-    """Lokale Datenbank bereinigen. alles = auch Konten, Kopplung, Mail-Einstellungen (Gerät wie neu); aus = auch vorgemerkte Änderungen verwerfen."""
+KOPPLUNG_META = ("hub_id", "hub_runde", "hub_token", "hub_name", "hub_kennung", "hub_adresse", "hub_fp", "hub_bt", "hub_bt_fp", "hub_bt_schema", "hub_weg",
+                 "hub_kontakt", "hub_cfg", "hub_umfang")
+
+
+def daten_leeren(alles=False, aus=True, kopplung=False):
+    """Lokale Datenbank bereinigen. alles = auch Konten, Kopplung, Mail-Einstellungen (Gerät wie neu); aus = auch vorgemerkte Änderungen verwerfen;
+    kopplung = mit alles: Weg, Adresse und Status-Kennwort zum Server bleiben (Umbinden an ein anderes Konto)."""
     d = S.db()
     with S.schreib_sperre:
         d.execute("BEGIN IMMEDIATE")
@@ -1093,7 +1123,8 @@ def daten_leeren(alles=False, aus=True):
                     + (("benutzer", "sitzungen", "kontomail", "postausgang", "verlauf", "tresor") if alles else ()):
                 d.execute("DELETE FROM %s" % roh(t))       # an den Sichten vorbei: geht auch, wenn die Daten verschlossen sind
             if alles:
-                d.execute("DELETE FROM meta WHERE (k LIKE 'hub_%' OR k LIKE 'tresor_%') AND k NOT IN ('hub_id','hub_runde')")
+                bleibt = KOPPLUNG_META if kopplung else ("hub_id", "hub_runde")
+                d.execute("DELETE FROM meta WHERE (k LIKE 'hub_%%' OR k LIKE 'tresor_%%') AND k NOT IN (%s)" % ",".join("?" * len(bleibt)), bleibt)
                 T.schluessel = None
                 d.execute("UPDATE meta SET v=? WHERE k='kennung'", (secrets.token_hex(8),))     # die Oberfläche erkennt daran: anderer Bestand
             else:
@@ -1122,7 +1153,16 @@ def stamm_holen(timeout=20):
     """Konten, Rollen, Rechte und Vorgaben des Servers übernehmen. Anmelden kann sich am Gerät nur das gebundene Konto; Prüfwerte von Passwörtern
     kommen seit 1.5.2 nicht mehr aufs Gerät – nur der Passwortstand (pwv): Ändert er sich, verfallen Schlüsselpaket und Sitzungen dieses Kontos.
     Bei verschlossenen Daten genügt das Status-Kennwort (dann ohne Mail-Einstellungen)."""
-    x = anfrage("GET", "/api/hub/stamm", timeout=timeout, token=daten_token() if T.offen() else m_hol("hub_token"))
+    try:
+        x = anfrage("GET", "/api/hub/stamm", timeout=timeout, token=daten_token() if T.offen() else m_hol("hub_token"))
+    except HostFehler as e:
+        if e.code != 401 or not T.offen():
+            raise
+        x = anfrage("GET", "/api/hub/stamm", timeout=timeout, token=m_hol("hub_token"))      # Daten-Kennwort verfallen (z. B. umgebunden): mit dem Status-Kennwort
+    if m_hol("hub_gebunden") and x.get("gebunden") and x["gebunden"] != m_hol("hub_gebunden"):
+        # am Server an ein anderes Konto gebunden: nichts vom bisherigen Konto bleibt auf dem Gerät (Daten, Schlüssel, Mail, Postausgang)
+        S.log.warning("Gerät an ein anderes Konto gebunden: lokale Daten werden verworfen")
+        daten_leeren(alles=True, kopplung=True)
     d = S.db()
     with S.schreib_sperre:
         d.execute("BEGIN IMMEDIATE")
@@ -1489,8 +1529,11 @@ def sync(voll=False):
     try:
         frist_pruefen()
         bt = ziel(frisch=True)[0] == "bt"
-        stamm_holen()
+        st = stamm_holen()
         zustand["netz"] = True
+        if st.get("umbinden"):
+            umbinden_abgeben(st["umbinden"].get("an") or "?", bt)
+            st = stamm_holen()
         if T.offen():
             kennwort_tauschen()
             schluessel_hinterlegen()
@@ -1525,6 +1568,20 @@ def sync(voll=False):
         zustand["laeuft"] = False
         sync_sperre.release()
     return status()
+
+
+def umbinden_abgeben(an, bt=False):
+    """Am Server ist Umbinden an ein anderes Konto angeordnet: zuerst die offenen Änderungen und neuen Dateien des bisherigen Kontos abgeben
+    (unter dessen Namen), dann umbinden lassen; danach leert sich das Gerät (stamm_holen). Sind die Daten verschlossen, wartet es auf dessen Anmeldung."""
+    if T.offen():
+        senden()
+        dateien_abgleichen(bt=bt)
+    n = offen()
+    if n:
+        b = S.db().execute("SELECT name FROM benutzer WHERE id=?", (m_hol("hub_gebunden"),)).fetchone()
+        raise HostFehler(409, "Dieses Gerät wird an %s übergeben. Bitte noch einmal als %s anmelden, damit %d nicht gesendete Änderungen übertragen werden – "
+                              "oder das Gerät leeren (sie gehen dann verloren)." % (an, b["name"] if b else "bisheriges Konto", n))
+    anfrage("POST", "/api/hub/umbunden", {}, timeout=15)
 
 
 def anstossen(voll=False):
