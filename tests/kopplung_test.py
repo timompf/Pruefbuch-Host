@@ -1,6 +1,8 @@
-"""Tests Version 1.5: Kopplung eines Geräts (Android-App, geraet.py) mit dem Server und Arbeiten ohne Verbindung.
+"""Tests Version 1.5 / 1.5.1: Kopplung eines Geräts (Android-App, geraet.py) mit dem Server und Arbeiten ohne Verbindung.
 Einmal-Code, Bindung an ein Konto, Abgleich in beide Richtungen (Daten, Dateien), Server aus → weiterarbeiten → Server an → nachtragen,
-Revision ohne Verbindung, Umbinden, Sperren, Bereinigen, Fernlöschung, Offline-Frist.
+Revision ohne Verbindung, Umbinden, Sperren (Administrator und eigenes Konto), Bereinigen, Fernlöschung, Sperrfrist (einstellbar; danach bleiben die
+Daten verschlüsselt, bis der Server erreichbar ist), Verschlüsselung der Gerätedaten, Code anfordern mit Freigabe, Abgleich über Bluetooth
+(Stammdaten, Nachladen auf Anforderung, große Dateien nur über das Netzwerk; der Funkweg ist durch SB_BT_TEST ersetzt).
 Aufruf: python tests/kopplung_test.py"""
 import json, os, shutil, socket, sqlite3, subprocess, sys, tempfile, time, urllib.request, urllib.error
 
@@ -26,7 +28,7 @@ procs = {}
 
 def start(wer):
     cmd = [sys.executable, "server.py"] if wer == "host" else [sys.executable, "geraet.py", "--port", str(GP), "--daten", GDATEN, "--takt", "0.5"]
-    procs[wer] = subprocess.Popen(cmd, cwd=tmp, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    procs[wer] = subprocess.Popen(cmd, cwd=tmp, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=dict(os.environ, SB_BT_TEST=HOST))
     for _ in range(100):
         try:
             urllib.request.urlopen((HOST if wer == "host" else GER) + "/api/status", timeout=1).read(); return
@@ -147,12 +149,26 @@ try:
     pruefe(hol(GER, T, "a1")["d"]["name"] == "BMZ Halle" and hol(GER, T, "n1")["d"]["text"] == "vom Server" and hol(GER, T, "k1")["d"]["nr"] == "1001", "Daten des Servers liegen auf dem Gerät")
     s, x = req(GER, "/api/dateien/" + F1, None, T); pruefe(s == 200 and x == b"%PDF-1.4 Serverdatei", "Datei des Servers liegt auf dem Gerät")
     s, x = req(GER, "/api/techniker", None, T); pruefe({"Ada Admin", "Tom Tech"} <= {b["name"] for b in x["liste"]}, "Namen aller Konten für die Auswahl")
+    roh = [r[0] for r in con.execute("SELECT d FROM daten")]
+    pruefe(roh and all(v.startswith("sbv:") for v in roh) and not any("Kunde Eins" in v or "BMZ" in v for v in roh), "Gerät: Inhalte der Datenbank liegen verschlüsselt", roh[:1])
+    with open(os.path.join(GDATEN, "dateien", F1[:2], F1), "rb") as fh:
+        b = fh.read()
+    pruefe(b[:4] == b"SBT\x01" and b"Serverdatei" not in b, "Gerät: Dateien liegen verschlüsselt")
+    pruefe(not con.execute("SELECT name FROM dateien").fetchone()[0].startswith("plan"), "Gerät: auch Dateinamen sind verschlüsselt")
+    s, st = req(GER, "/geraet/status"); pruefe(st["offen_daten"] and st["verfahren"].startswith(("AES", "SHAKE")), "Status nennt das Verfahren", st.get("verfahren"))
+    pruefe(con.execute("SELECT COUNT(*) FROM tresor").fetchone()[0] == 1 and con.execute("SELECT v FROM meta WHERE k='tresor_srv'").fetchone()[0], "Schlüssel: mit dem Passwort eingepackt und am Server hinterlegt")
+    hroh = sqlite3.connect(os.path.join(tmp, "daten", "servicebuch.db"), timeout=30).execute("SELECT d FROM daten WHERE id='k1'").fetchone()[0]
+    pruefe("Kunde Eins" in hroh, "am Server bleibt die Datenbank wie bisher (unverschlüsselt)")
+    # Neustart des Geräts: Daten sind verschlossen, bis sich das Konto anmeldet (ohne Server möglich, solange die Sperrfrist läuft)
+    stopp("geraet"); start("geraet")
+    pruefe(req(GER, "/api/ich", None, T)[0] == 401 and not req(GER, "/geraet/status")[1]["offen_daten"], "nach dem Neustart des Geräts sind die Daten verschlossen")
+    s, x = req(GER, "/api/anmelden", {"login": "tom", "passwort": "tomgeheim1"}); T = x["token"]; pruefe(s == 200 and hol(GER, T, "k1")["d"]["nr"] == "1001", "Anmelden öffnet sie wieder", x)
     sync(HOST, A, {"id": "n1", "art": "notiz", "basis": hol(HOST, A, "n1")["v"], "felder": {"text": "am Server geändert"}})
     jetzt(T); pruefe(hol(GER, T, "n1")["d"]["text"] == "am Server geändert", "Änderung des Servers kommt an")
 
     s, x = req(HOST, "/api/mail/einstellungen", {"server": "smtp.example.org", "port": 587, "sicherheit": "starttls", "benutzer": "tom@example.org", "passwort": "mailgeheim", "absender": "tom@example.org"}, T_HOST, "PUT"); pruefe(s == 200, "Mail-Einstellungen am Server", x)
     jetzt(T); s, x = req(GER, "/api/mail/einstellungen", None, T); pruefe(s == 200 and x.get("server") == "smtp.example.org" and not x["pw_gesetzt"], "Mail-Einstellungen kommen aufs Gerät – ohne das Passwort", x)
-    pruefe(con.execute("SELECT pw FROM kontomail").fetchone()[0] == "", "… es steht nicht in der Datenbank des Geräts")
+    pruefe("mailgeheim" not in str(con.execute("SELECT d,pw FROM kontomail").fetchone()[:]) and con.execute("SELECT d FROM kontomail").fetchone()[0].startswith("sbv:"), "… und die Einstellungen liegen dort verschlüsselt")
 
     # ---------------------------------------------------------------- Abgleich Gerät → Server (von selbst, im Hintergrund)
     sync(GER, T, {"id": "m1", "art": "mangel", "basis": 0, "felder": {"anlage": "a1", "text": "Melder 3/2 defekt", "status": "offen"}})
@@ -213,20 +229,42 @@ try:
     sync(GER, T, {"id": "n4", "art": "notiz", "basis": 0, "felder": {"anlage": "a1", "text": "wartet"}})
     s, x = req(GER, "/api/geraet/leeren", {}, T); pruefe(s == 409 and x.get("offen") == 1, "Leeren warnt vor nicht gesendeten Änderungen", x)
 
-    # ---------------------------------------------------------------- Offline-Frist
+    # ---------------------------------------------------------------- Sperrfrist: einstellbar; danach bleiben die Daten verschlüsselt, bis der Server erreichbar ist
     con.execute("UPDATE meta SET v=? WHERE k='hub_kontakt'", (str(time.time() - 15 * 86400),)); con.commit()
-    s, x = req(GER, "/api/ich", None, T); pruefe(s == 401 and x.get("frist"), "Offline-Frist abgelaufen: Sitzung endet", x)
-    s, x = req(GER, "/api/anmelden", {"login": "tom", "passwort": "tomgeheim1"}); pruefe(s == 403 and "Offline-Frist" in x["fehler"], "… und Anmelden geht nur mit Verbindung", x)
+    s, x = req(GER, "/api/ich", None, T); pruefe(s == 401 and x.get("frist"), "Sperrfrist abgelaufen: Sitzung endet", x)
+    pruefe(con.execute("SELECT COUNT(*) FROM tresor").fetchone()[0] == 0 and not req(GER, "/geraet/status")[1]["offen_daten"], "… der mit dem Passwort eingepackte Schlüssel ist gelöscht")
+    s, x = req(GER, "/api/anmelden", {"login": "tom", "passwort": "tomgeheim1"}); pruefe(s == 403 and "Sperrfrist" in x["fehler"] and "verschlüsselt" in x["fehler"], "… und Anmelden geht nur mit Verbindung", x)
+    stopp("geraet"); start("geraet")
+    s, x = req(GER, "/api/anmelden", {"login": "tom", "passwort": "tomgeheim1"}); pruefe(s == 403, "auch nach einem Neustart: ohne Server keine Daten", x)
+    pruefe(all(r[0].startswith("sbv:") for r in con.execute("SELECT d FROM daten")), "die Daten liegen weiter verschlüsselt auf dem Gerät")
     start("host")
-    s, x = req(GER, "/api/anmelden", {"login": "tom", "passwort": "tomgeheim1"}); T = x.get("token"); pruefe(s == 200, "mit Verbindung wieder anmelden", x)
+    s, x = req(GER, "/api/anmelden", {"login": "tom", "passwort": "falsch"}); pruefe(s == 401, "mit Verbindung, aber falschem Passwort: kein Schlüssel")
+    s, x = req(GER, "/api/anmelden", {"login": "tom", "passwort": "tomgeheim1"}); T = x.get("token"); pruefe(s == 200, "mit Verbindung öffnet der Server die Daten wieder", x)
+    pruefe(hol(GER, T, "k1")["d"]["nr"] == "1001" and con.execute("SELECT COUNT(*) FROM tresor").fetchone()[0] == 1, "Daten lesbar, Schlüssel wieder mit dem Passwort eingepackt")
     s, x = req(HOST, "/api/anmelden", {"login": "admin", "passwort": "geheim123"}); A = x["token"]
     warte(lambda: hol(HOST, A, "n4").get("d", {}).get("text") == "wartet", "wartende Änderung kommt nach")
+    sync(HOST, A, {"id": "vorgaben", "art": "einstellung", "basis": hol(HOST, A, "vorgaben").get("v", 0), "felder": {"sperrfristTage": 3}})
+    st = jetzt(T); pruefe(st["offline_tage"] == 3, "Sperrfrist am Server eingestellt (Vorgaben): Gerät übernimmt 3 Tage", st["offline_tage"])
+    s, x = req(HOST, "/api/kopplung/geraete/" + G["id"], {"frist": 30}, A, "PUT"); st = jetzt(T); pruefe(s == 200 and st["offline_tage"] == 30, "eigene Sperrfrist für dieses Gerät: 30 Tage", st["offline_tage"])
+    s, x = req(HOST, "/api/kopplung/geraete/" + G["id"], {"frist": None}, A, "PUT"); st = jetzt(T); pruefe(st["offline_tage"] == 3, "… und wieder die Vorgabe")
+
+    # ---------------------------------------------------------------- eigenes Gerät sperren (z. B. bei Verlust)
+    s, x = req(HOST, "/api/anmelden", {"login": "tom", "passwort": "tomgeheim1"}); T_HOST = x["token"]
+    s, x = req(HOST, "/api/kopplung/geraete/" + G["id"], {"benutzer": ADMIN}, T_HOST, "PUT"); pruefe(s == 403, "eigenes Gerät: zuordnen darf nur der Administrator", x)
+    s, x = req(HOST, "/api/kopplung/geraete/" + G["id"], {"gesperrt": True}, T_HOST, "PUT"); pruefe(s == 200, "Tom sperrt sein eigenes Gerät", x)
+    req(GER, "/api/geraet/jetzt", {}, T)
+    warte(lambda: not req(GER, "/geraet/status")[1]["offen_daten"] and con.execute("SELECT COUNT(*) FROM tresor").fetchone()[0] == 0, "gesperrtes Gerät verschließt seine Daten beim nächsten Kontakt")
+    s, x = req(GER, "/api/anmelden", {"login": "tom", "passwort": "tomgeheim1"}); pruefe(s == 403 and "gesperrt" in x["fehler"], "Anmelden am gesperrten Gerät: abgewiesen", x)
+    s, x = req(HOST, "/api/kopplung/geraete/" + G["id"], {"gesperrt": False}, T_HOST, "PUT"); pruefe(s == 200, "Tom entsperrt es wieder")
+    s, x = req(GER, "/api/anmelden", {"login": "tom", "passwort": "tomgeheim1"}); T = x.get("token"); pruefe(s == 200 and hol(GER, T, "a1")["d"]["name"] == "BMZ Halle", "entsperrt: Anmelden mit Verbindung öffnet die Daten", x)
 
     # ---------------------------------------------------------------- Administrator: sperren, umbinden, Fernlöschung
     s, x = req(HOST, "/api/kopplung/geraete/" + G["id"], {"gesperrt": True}, A, "PUT"); assert s == 200, x
-    st = jetzt(T); pruefe("gesperrt" in st["fehler"], "gesperrtes Gerät gleicht nicht mehr ab", st)
+    req(GER, "/api/geraet/jetzt", {}, T)
+    warte(lambda: "gesperrt" in req(GER, "/geraet/status")[1]["fehler"] and not req(GER, "/geraet/status")[1]["offen_daten"], "vom Administrator gesperrtes Gerät gleicht nicht mehr ab und verschließt seine Daten")
     req(HOST, "/api/kopplung/geraete/" + G["id"], {"gesperrt": False}, A, "PUT")
-    st = jetzt(T); pruefe(not st["fehler"], "entsperrt: Abgleich läuft wieder", st)
+    s, x = req(GER, "/api/anmelden", {"login": "tom", "passwort": "tomgeheim1"}); T = x.get("token"); pruefe(s == 200, "entsperrt: Anmelden geht wieder", x)
+    st = jetzt(T); pruefe(not st["fehler"], "… und der Abgleich läuft", st)
     s, x = req(HOST, "/api/kopplung/geraete/" + G["id"], {"benutzer": ADMIN, "name": "Tablet Admin"}, A, "PUT"); pruefe(s == 200, "Administrator bindet das Gerät an ein anderes Konto")
     req(GER, "/api/geraet/jetzt", {}, T)
     warte(lambda: req(GER, "/geraet/status")[1]["gebunden"] == "Ada Admin", "Gerät übernimmt die neue Bindung")
@@ -250,6 +288,82 @@ try:
     s, st = req(GER, "/geraet/status"); pruefe(not st["gekoppelt"] and not st["eingerichtet"] and st["datensaetze"] == 0, "Gerät wie neu", st)
     pruefe(not req(HOST, "/api/kopplung/geraete", None, A)[1]["liste"], "… und am Server ausgetragen")
 
+    # ---------------------------------------------------------------- Kopplungscode anfordern: Freigabe durch Administrator oder Projektleiter
+    req(HOST, "/api/benutzer", {"login": "paula", "name": "Paula Projekt", "rolle": "Projektleiter", "passwort": "start12345"}, A)
+    s, x = req(HOST, "/api/anmelden", {"login": "paula", "passwort": "start12345"}); s, x = req(HOST, "/api/passwort", {"alt": "start12345", "neu": "paulageheim1"}, x["token"]); P_ = x["token"]
+    s, x = req(HOST, "/api/kopplung/anfragen", {"name": "Handy Tom", "bemerkung": "neues Diensthandy"}, T_HOST); Q1 = x.get("id"); pruefe(s == 200 and Q1, "Tom fordert im Browser einen Kopplungscode an", x)
+    s, x = req(HOST, "/api/kopplung/anfragen", {"name": "noch eins"}, T_HOST); pruefe(s == 409, "nur eine offene Anfrage je Konto")
+    s, x = req(HOST, "/api/kopplung/anfragen/" + Q1, {"aktion": "abholen"}, T_HOST); pruefe(s == 409, "ohne Freigabe kein Code", x)
+    s, x = req(HOST, "/api/kopplung/anfragen/" + Q1, {"aktion": "frei"}, T_HOST); pruefe(s == 403, "sich selbst freigeben geht nicht (Techniker)", x)
+    s, x = req(HOST, "/api/kopplung/anfragen", None, P_); pruefe(x["darf"] and [a for a in x["liste"] if a["id"] == Q1 and a["status"] == "offen" and a["benutzer_name"] == "Tom Tech"], "Projektleiterin sieht die offene Anfrage")
+    s, x = req(HOST, "/api/kopplung/anfragen/" + Q1, {"aktion": "frei"}, P_); pruefe(s == 200, "Projektleiterin gibt frei", x)
+    s, x = req(HOST, "/api/kopplung/anfragen/" + Q1, {"aktion": "abholen"}, P_); pruefe(s == 403, "den Code holt nur das Konto selbst ab", x)
+    s, x = req(HOST, "/api/kopplung/anfragen/" + Q1, {"aktion": "abholen"}, T_HOST); CODE = x.get("code"); pruefe(s == 200 and len(CODE or "") == 8, "Tom erhält den Einmal-Code", x)
+    s, x = req(HOST, "/api/kopplung/anfragen/" + Q1, {"aktion": "abholen"}, T_HOST); pruefe(s == 409, "… genau einmal", x)
+
+    # ---------------------------------------------------------------- Koppeln und Abgleich über Bluetooth (Funkweg durch SB_BT_TEST ersetzt)
+    BT = {"adresse": "AA:BB:CC:DD:EE:FF", "name": "Büro-PC", "kanal": 22}
+    s, x = req(GER, "/geraet/koppeln", {"bt": {"adresse": "kaputt"}, "code": CODE}); pruefe(s == 422, "Bluetooth: ungültige Auswahl des PCs", x)
+    s, x = req(GER, "/geraet/koppeln", {"bt": BT, "code": CODE, "name": "Handy Tom"}); pruefe(s == 200 and x["weg"] == "bt", "Koppeln über Bluetooth, ohne Netzwerkadresse", x)
+    s, x = req(GER, "/api/anmelden", {"login": "tom", "passwort": "tomgeheim1"}); T = x["token"]; pruefe(s == 200, "Anmelden nach dem Koppeln über Bluetooth", x)
+    gross, klein = b"\xff\xd8" + os.urandom(150 * 1024), b"\xff\xd8kleines Bild"
+    s, x = req(HOST, "/api/dateien?anlage=a1&name=gross.jpg&kat=Foto", None, A, "POST", roh=gross); FG = x["id"]
+    s, x = req(HOST, "/api/dateien?anlage=a1&name=klein.jpg&kat=Foto", None, A, "POST", roh=klein); FK = x["id"]
+    st = jetzt(T); pruefe(st["weg"] == "bt" and not st["fehler"] and st["netz"], "Abgleich läuft über Bluetooth", st)
+    pruefe(hol(GER, T, "k1")["d"]["nr"] == "1001" and hol(GER, T, "a1")["d"]["name"] == "BMZ Halle", "Bluetooth: Stammdaten (Kunde, Objekt, Anlage) sind da")
+    pruefe(hol(GER, T, "n1").get("fehlt") and hol(GER, T, "p1").get("fehlt") and hol(GER, T, "m1").get("fehlt"), "Bluetooth: Notizen, Prüfungen, Mängel kommen nicht von selbst")
+    pruefe(not req(GER, "/api/dateien?anlage=a1", None, T)[1]["liste"], "Bluetooth: keine Dateien von selbst")
+    sync(GER, T, {"id": "m7", "art": "mangel", "basis": 0, "felder": {"anlage": "a1", "text": "über Bluetooth gemeldet", "status": "offen"}})
+    warte(lambda: hol(HOST, A, "m7").get("d", {}).get("text") == "über Bluetooth gemeldet", "Bluetooth: eigene Änderungen gehen an den Server")
+    s, st = req(GER, "/api/geraet/laden", {"anlage": "a1"}, T); pruefe(s == 200 and "a1" in st["bt_geladen"], "Anlage am Gerät anfordern", st)
+    pruefe(hol(GER, T, "n1")["d"]["text"] == "am Gerät geändert" and hol(GER, T, "p1")["d"]["rev_nr"] == 2 and hol(GER, T, "m1")["d"]["text"] == "Melder 3/2 defekt", "Bluetooth: Daten der angeforderten Anlage sind nachgeladen")
+    lst = {f["id"]: f for f in req(GER, "/api/dateien?anlage=a1", None, T)[1]["liste"]}
+    pruefe(FG in lst and FK in lst, "Bluetooth: Dateiliste der angeforderten Anlage")
+    pruefe(req(GER, "/api/dateien/" + FK, None, T)[1] == klein, "Bluetooth: kleine Datei wird übertragen")
+    s, x = req(GER, "/api/dateien/" + FG, None, T); pruefe(s == 404, "Bluetooth: großes Bild nicht (nur über das Netzwerk)", s)
+    sync(HOST, A, {"id": "n9", "art": "notiz", "basis": 0, "felder": {"anlage": "a1", "text": "neu am Server"}}, {"id": "n8", "art": "notiz", "basis": 0, "felder": {"anlage": "a2", "text": "andere Anlage"}})
+    jetzt(T); pruefe(hol(GER, T, "n9")["d"]["text"] == "neu am Server" and hol(GER, T, "n8").get("fehlt"), "Bluetooth: angeforderte Anlage bleibt aktuell, andere nicht")
+    s, x = req(GER, "/api/dateien?anlage=a1&name=vomgeraet.jpg&kat=Foto", None, T, "POST", roh=b"\xff\xd8" + os.urandom(200 * 1024)); FGG = x["id"]
+    s, x = req(GER, "/api/dateien?anlage=a1&name=mini.jpg&kat=Foto", None, T, "POST", roh=b"\xff\xd8mini"); FGK = x["id"]
+    st = jetzt(T); pruefe(req(HOST, "/api/dateien/" + FGK, None, A)[1] == b"\xff\xd8mini" and req(HOST, "/api/dateien/" + FGG, None, A)[0] == 404 and st["offen"] == 1, "Bluetooth: kleines Foto geht hoch, das große wartet auf das Netzwerk", st["offen"])
+    s, st = req(GER, "/api/geraet/server", {"adresse": HOST}, T); pruefe(s == 200 and st["weg"] == "netz" and st["server"] == HOST, "Netzwerkadresse nachgetragen: Abgleich wechselt von selbst ins Netzwerk", st)
+    warte(lambda: req(GER, "/geraet/status")[1]["offen"] == 0 and req(HOST, "/api/dateien/" + FGG, None, A)[0] == 200, "Netzwerk: das große Foto des Geräts kommt nach")
+    jetzt(T); pruefe(hol(GER, T, "n8")["d"]["text"] == "andere Anlage" and req(GER, "/api/dateien/" + FG, None, T)[1] == gross, "Netzwerk: alles Übrige und das große Bild sind da")
+    s, st = req(GER, "/api/geraet/weg", {"wahl": "bt"}, T); pruefe(s == 200 and st["weg"] == "bt" and st["wahl"] == "bt", "Weg von Hand auf Bluetooth gestellt", st)
+    s, st = req(GER, "/api/geraet/weg", {"wahl": ""}, T); pruefe(st["weg"] == "netz", "… und zurück auf automatisch")
+    s, x = req(GER, "/api/geraet/leeren", {}, T); pruefe(s == 200, "Gerät leeren", x)
+
+    # ---------------------------------------------------------------- Code vom Gerät aus anfordern: nach der Freigabe koppelt es sich selbst
+    s, x = req(GER, "/geraet/anfragen", {"adresse": HOST, "login": "tom", "passwort": "falsch"}); pruefe(s == 401, "Anfordern nur mit dem eigenen Passwort", x)
+    s, x = req(GER, "/geraet/anfragen", {"adresse": HOST, "login": "tom", "passwort": "tomgeheim1", "name": "Tablet 9"}); pruefe(s == 200 and x["status"] == "offen", "Gerät fordert einen Code an", x)
+    s, x = req(GER, "/geraet/anfrage"); pruefe(s == 200 and x["status"] == "offen" and not req(GER, "/geraet/status")[1]["gekoppelt"], "wartet auf die Freigabe", x)
+    Q2 = [a for a in req(HOST, "/api/kopplung/anfragen", None, A)[1]["liste"] if a["status"] == "offen"][0]
+    pruefe(Q2["geraet"] == "Tablet 9" and Q2["benutzer_name"] == "Tom Tech", "Administrator sieht die Anfrage des Geräts", Q2)
+    s, x = req(HOST, "/api/kopplung/anfragen/" + Q2["id"], {"aktion": "frei"}, A); pruefe(s == 200, "Administrator gibt frei")
+    s, x = req(GER, "/geraet/anfrage"); pruefe(s == 200 and x["status"] == "gekoppelt" and req(GER, "/geraet/status")[1]["gebunden"] == "Tom Tech", "Gerät holt den Code ab und koppelt sich selbst", x)
+    s, x = req(GER, "/api/anmelden", {"login": "tom", "passwort": "tomgeheim1"}); T = x["token"]; jetzt(T); pruefe(hol(GER, T, "m7")["d"]["text"] == "über Bluetooth gemeldet", "… Daten sind da")
+    s, x = req(GER, "/geraet/anfragen", {"adresse": HOST, "login": "tom", "passwort": "tomgeheim1"}); s2, x2 = req(HOST, "/api/kopplung/anfragen", {"name": "x"}, T_HOST)
+    q3 = [a for a in req(HOST, "/api/kopplung/anfragen", None, A)[1]["liste"] if a["status"] == "offen"]
+    if q3:
+        req(HOST, "/api/kopplung/anfragen/" + q3[0]["id"], {"aktion": "ablehnen"}, A)
+        pruefe([a for a in req(HOST, "/api/kopplung/anfragen", None, T_HOST)[1]["liste"] if a["id"] == q3[0]["id"]][0]["status"] == "abgelehnt", "Ablehnen: der Anfragende sieht es")
+    s, x = req(GER, "/api/geraet/leeren", {}, T); pruefe(s == 200, "Gerät leeren", x)
+
+    # ---------------------------------------------------------------- Bluetooth-Brücke des Servers: reicht eine Verbindung unverändert an den Server weiter
+    sys.path.insert(0, os.path.join(BASIS, "lib"))
+    import btbruecke, threading
+    a_, b_ = socket.socketpair()
+    threading.Thread(target=btbruecke._verbindung, args=(b_, HP), daemon=True).start()
+    a_.sendall(b"GET /api/status HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n"); a_.settimeout(10); antw = b""
+    while True:
+        teil = a_.recv(65536)
+        if not teil:
+            break
+        antw += teil
+    pruefe(antw.startswith(b"HTTP/1.") and b"BMA Servicebuch" in antw and btbruecke.ZUSTAND["verbindungen"] == 1, "Brücke: Anfrage kommt beim Server an, Antwort zurück", antw[:60])
+    s, x = req(HOST, "/api/kopplung/bluetooth", None, A); pruefe(s == 200 and "moeglich" in x and not x["an"] and x["kanal"] == 22, "Bluetooth-Abgleich am Server: Status", x)
+    s, x = req(HOST, "/api/kopplung/bluetooth", None, T_HOST); pruefe(s == 403, "… schaltet nur der Administrator")
+
     # ---------------------------------------------------------------- eigenständig nutzen, später koppeln
     s, x = req(GER, "/api/einrichten", {"login": "lokal", "name": "Lena Lokal", "passwort": "lokal12345"}); TL = x["token"]; pruefe(s == 200, "Gerät ohne Server einrichten")
     sync(GER, TL, {"id": "k9", "art": "kunde", "basis": 0, "felder": {"name": "Kunde vom Gerät", "nr": "9009"}})
@@ -258,6 +372,7 @@ try:
     s, x = req(GER, "/geraet/koppeln", {"adresse": HOST, "code": CODE}, TL); pruefe(s == 200, "eigenständiges Gerät nachträglich koppeln", x)
     warte(lambda: hol(HOST, A, "k9").get("d", {}).get("name") == "Kunde vom Gerät", "vorhandener Bestand des Geräts geht an den Server")
     s, x = req(GER, "/api/anmelden", {"login": "lokal", "passwort": "lokal12345"}); pruefe(s == 401, "lokales Konto gibt es nach dem Koppeln nicht mehr")
+    s, x = req(GER, "/api/anmelden", {"login": "admin", "passwort": "geheim123"}); pruefe(s == 200 and hol(GER, x["token"], "k9")["d"]["nr"] == "9009", "gebundenes Konto öffnet den Bestand (Schlüssel über den Server)", x)
     print("Kopplung: %d Prüfungen bestanden" % ok)
 finally:
     for p in procs.values():

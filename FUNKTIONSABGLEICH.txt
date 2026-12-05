@@ -279,3 +279,18 @@ Zufallswerte), Abgleich bei geschlossener App.
 Tests zu Version 1.5: tests/kopplung_test.py (Server und Gerät als zwei Programme: Code, Bindung, Abgleich, Server aus/an, Revision ohne
 Verbindung, Dateien, Umfang, Bereinigen, Offline-Frist, Sperren, Umbinden, Fernlöschung, eigenständig → koppeln),
 tests/browser_kopplung.py (dieselben Abläufe in der Oberfläche). Ergebnisse: PRUEFBERICHT.txt.
+
+
+H. VERSION 1.5.1 – KOPPLUNG ÜBERARBEITET
+----------------------------------------
+Vorgabe                                                                          Servicebuch 1.5.1
+◆ Netzwerk und Bluetooth ........................................................ Weg automatisch (Netzwerk, sonst Bluetooth) oder fest; Koppeln über beide
+◆ Bluetooth überträgt nur Stammdaten, Weiteres auf Anforderung .................. Konten, Kunden, Objekte, Anlagen, Vorgaben; je Anlage „Daten laden“
+◆ Größere Dateien (Bilder, PDFs) nur über das Netzwerk .......................... Grenze 100 KB, in beide Richtungen; wartet auf das Netzwerk
+◆ Gekoppelte Geräte an Benutzer binden .......................................... wie 1.5 (Administrator ändert die Zuordnung)
+◆ Sperren durch Administrator oder eigenes Konto ................................ Benutzer bzw. Dieses Gerät › Meine gekoppelten Geräte
+◆ Nach der Sperrfrist zwingend Verbindung zum Server, sonst verschlüsselt ....... Gerätedaten verschlüsselt; Schlüssel danach nur vom Server
+◆ Sperrfrist einstellbar ........................................................ Einstellungen › Vorgaben, dazu je Gerät
+◆ Kopplungscode anfordern, Freigabe durch Administrator oder Projektleiter ...... Browser und App; danach einmalig ein Einmal-Code
+Aus dem Service Assistant übernommen: Bluetooth-Brücke des PCs (btbruecke.py) und Tunnel der App (BtTunnel.kt), jeweils angepasst.
+Tests: tests/kopplung_test.py (155 Prüfungen), tests/browser_kopplung.py (58 Prüfungen). Ergebnisse: PRUEFBERICHT.txt.

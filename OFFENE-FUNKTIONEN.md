@@ -1,4 +1,4 @@
-# BMA Servicebuch 1.5.0 – offene Funktionen (Stand 05.12.2026)
+# BMA Servicebuch 1.5.1 – offene Funktionen (Stand 05.12.2026)
 
 Grundlage: Vergleich des Servicebuchs 1.3.1 mit dem Service Assistant v89 und der Nachbau-Anleitung „seit v86“ (v87, v88, v89, Abschlussdurchsicht, „Noch nicht gebaut“).
 
@@ -10,13 +10,22 @@ Aufwand: klein = bis etwa ein halber Tag, mittel = ein bis zwei Tage, groß = me
 
 ---
 
+## Neu in 1.5.1 (Kopplung überarbeitet)
+
+- **Netzwerk und Bluetooth:** Koppeln und Abgleich über beide Wege; von selbst Netzwerk, sonst Bluetooth; festlegbar am Gerät.
+- **Bluetooth nur Stammdaten:** Konten, Kunden, Objekte, Anlagen, Vorgaben und die Änderungen des Geräts; alles Weitere je Anlage auf Anforderung. Dateien über 100 KB nur über das Netzwerk.
+- **Gerätedaten verschlüsselt, Sperrfrist:** Nach Ablauf öffnet nur eine Anmeldung mit Verbindung zum Server; die Frist ist unter Vorgaben und je Gerät einstellbar.
+- **Sperren** durch Administrator oder das eigene Konto.
+- **Kopplungscode anfordern** (Browser oder App) mit Freigabe durch Administrator oder Projektleiter; danach einmalig ein Einmal-Code.
+- **Eigene Festlegungen dabei** (bitte prüfen): siehe D10.
+
 ## Neu in 1.5.0
 
 - **Kopplung wie im Service Assistant:** Einmal-Code vom Administrator (QR = Adresse + Code), Gerät an ein Konto gebunden (vom Administrator änderbar), Sperren, Fernlöschung, Kopplung aufheben.
 - **App vollständig ohne Verbindung nutzbar:** Das ganze Servicebuch läuft auf dem Gerät (eigene Datenbank, Dateien, Anmeldung, Postausgang); Abgleich mit dem Server von selbst.
 - **Lokale Datenbank bereinigen** mit Nachfrage, was danach geladen wird (alles / nur eigene Anlagen / vorerst nichts).
 - **„Einweisung“ → „Unterweisung“** auch in Katalogen und Wiki.
-- **Nicht umgesetzt:** Verschlüsselung der Daten am Server – siehe D8 (Entscheidung nötig).
+- **Verschlüsselung:** seit 1.5.1 auf den Geräten; am Server weiter offen – siehe D8.
 
 ## Was in 1.4.0 umgesetzt ist (zur Einordnung)
 
@@ -166,12 +175,12 @@ Aufwand: klein = bis etwa ein halber Tag, mittel = ein bis zwei Tage, groß = me
 
 ## D. Offen wegen technischer Abhängigkeiten oder fehlender Prüfmöglichkeit
 
-### D1. Android-App: nicht auf einem Gerät ausprobiert
-- **Stand:** Die App enthält seit 1.5 das ganze Servicebuch. Kopplung und Abgleich sind am PC mit demselben Programm (geraet.py) getestet, der Build läuft über GitHub. Auf einem Handy geprüft wurde nichts: Start, Kamera-Berechtigung, Druckdialog, Speichern in „Downloads“, Abgleich über Mobilfunk/VPN, Dauer des ersten Abgleichs bei großem Bestand.
-- **Fehlt gegenüber der App des Service Assistant:** Abgleich bei geschlossener App (er läuft, solange die App offen ist); Öffnen der App durch den QR-Code des Anlagenschilds (in der App „QR scannen“ benutzen); Bluetooth-Brücke.
-- **Wer die App 1.4.0 benutzt hat:** nach dem Update neu koppeln; nicht abgeglichene Änderungen der 1.4.0 vorher am Server abgleichen.
-- **Voraussetzungen:** Test auf einem Android-Gerät; für den Hintergrund-Abgleich eigener Android-Code (WorkManager).
-- **Aufwand:** Gerätetest durch Sie; Hintergrund-Abgleich mittel.
+### D1. Android-App und Bluetooth: nicht auf echten Geräten ausprobiert
+- **Stand:** Die App enthält das ganze Servicebuch. Kopplung, Abgleich, Verschlüsselung und Sperrfrist sind am PC mit demselben Programm (geraet.py) getestet, der Build läuft über GitHub. Auf einem Handy geprüft wurde nichts: Start, Kamera-Berechtigung, Druckdialog, Speichern in „Downloads“, Abgleich über Mobilfunk/VPN, Dauer des ersten Abgleichs bei großem Bestand.
+- **Bluetooth:** Die Brücke des PCs und der Tunnel der App sind aus dem Service Assistant übernommen und angepasst. Getestet ist alles oberhalb des Funkwegs (er war im Test durch eine direkte Verbindung ersetzt). Nicht getestet: echte RFCOMM-Verbindung unter Windows und Linux, Dienstanmeldung unter Windows, Berechtigung „Geräte in der Nähe“, Verhalten bei Funkabbruch. macOS als Server kann kein Bluetooth. Am Laptop (geraet.py) gibt es den Bluetooth-Weg nicht.
+- **Fehlt gegenüber der App des Service Assistant:** Abgleich bei geschlossener App bzw. ohne Anmeldung (die Daten sind nur geöffnet, solange jemand angemeldet ist); Vordergrunddienst während des Bluetooth-Abgleichs (bei gesperrtem Bildschirm kann Android die Verbindung beenden); Öffnen der App durch den QR-Code des Anlagenschilds.
+- **Voraussetzungen:** Test auf einem Android-Gerät mit einem Windows- und einem Linux-PC.
+- **Aufwand:** Gerätetest durch Sie; Vordergrunddienst klein bis mittel; Hintergrund-Abgleich mittel (braucht einen Weg, den Schlüssel ohne Anmeldung zu öffnen, z. B. Android Keystore – Entscheidung nötig).
 
 ### D2. Protokolle als PDF im Mail-Versand
 - **Abhängigkeit:** Am Server muss Edge, Chrome oder Chromium installiert sein (Windows hat Edge; das Docker-Image bringt Chromium mit). Ohne Browser gehen nur Dokumente der Ablage.
@@ -191,17 +200,24 @@ Aufwand: klein = bis etwa ein halber Tag, mittel = ein bis zwei Tage, groß = me
 ### D7. Nicht geprüft (wie bisher)
 - Echter Windows-Server und Autostart, https im Firmennetz, echte Zentralen, echte Herstellerdateien, iPhone. Neu: echter Mail-Server (geprüft mit einem Testserver ohne Verschlüsselung und Anmeldung).
 
-### D8. Daten verschlüsselt am Server ablegen – nicht gebaut, Entscheidung nötig
-- **Was:** Datenbank, Dateien und Mail-Passwörter liegen am Server im Klartext (Sicherungen lassen sich schon verschlüsseln: `sicherung_passwort`). Gewünscht ist, dass nach Möglichkeit alles verschlüsselt liegt.
-- **Warum noch nicht:** Es greift in die gesamte Datenhaltung ein und verändert den Betrieb. Drei Wege, die sich deutlich unterscheiden:
-  1. **Festplatte bzw. Datenordner vom Betriebssystem verschlüsseln** (BitLocker, LUKS, verschlüsseltes NAS-Volume). Kein Eingriff ins Programm, Standardverfahren, schützt bei Diebstahl des Rechners oder der Platte. Android verschlüsselt den Speicher der App bereits von sich aus.
-  2. **Im Programm, Schlüssel je Konto** (wie im Service Assistant „jedes Konto kann die Datenbank öffnen“): Der Schlüssel ist mit den Passwörtern der Konten und den Kennwörtern der Geräte eingepackt. Folge: Nach jedem Neustart ist der Server gesperrt, bis sich jemand anmeldet oder ein Gerät abgleicht; nächtlicher Mail-Versand und Abgleich ruhen so lange. Geht ein Wiederherstellungsschlüssel verloren und alle Passwörter werden zurückgesetzt, sind die Daten weg.
-  3. **Im Programm, Schlüsseldatei neben dem Programm:** Server startet ohne Eingabe; schützt Sicherungen und Kopien des Datenordners, nicht den Diebstahl des ganzen Rechners.
-- **Technische Abhängigkeit bei 2 und 3:** Python bringt kein AES mit. Entweder das Paket `cryptography` zulassen (AES-256-GCM, Standard; bisher kommt der Server ohne Zusatzpakete aus) oder ein eigenes Verfahren aus Bausteinen der Standardbibliothek (SHAKE-256 als Schlüsselstrom, HMAC-SHA-256 als Prüfwert) – technisch vorbereitet und schnell genug (5 MB in 0,1 s), aber kein genormtes Verfahren.
-- **Bleibt in jedem Fall lesbar:** Dateinamen, Zeitpunkte, Verlauf, welche Datensätze zu welcher Anlage gehören.
-- **Aufwand:** Weg 1 keiner im Programm; Weg 3 mittel; Weg 2 groß (Sperrzustand in Oberfläche und Geräten, Wiederherstellung, Umstellung des Bestands).
+### D8. Verschlüsselung: auf den Geräten umgesetzt (1.5.1), am Server offen – Entscheidung nötig
+- **Geräte (umgesetzt):** Inhalte der Datenbank (Kundendaten, Protokolle, Mängel, Mail-Einstellungen, Verlaufsziele, Dateinamen) und alle Dateien liegen verschlüsselt. AES-256-GCM in der App (Paket `cryptography`), sonst ein Verfahren aus der Standardbibliothek (SHAKE-256 als Schlüsselstrom, HMAC-SHA-256 als Prüfwert; kein genormtes Verfahren). Der Schlüssel ist mit dem Passwort des Kontos eingepackt und zusätzlich mit einem Geheimnis, das nur der Server aufbewahrt und nur gegen das Passwort herausgibt.
+- **Auf dem Gerät weiter lesbar:** Namen und Anmeldenamen der Konten samt Passwort-Prüfwert des gebundenen Kontos, Kennungen und Zuordnung der Datensätze, Zeitpunkte, Dateigrößen, das Geräte-Kennwort für den Abgleich, die Protokolldatei.
+- **Grenze der Sperrfrist:** Das Gerät löscht die Passwort-Fassung des Schlüssels, sobald es den Ablauf bemerkt (beim Start, bei jeder Anfrage, im Takt). Wer den Speicher eines Geräts kopiert, *bevor* es den Ablauf bemerkt hat, kann mit dem Passwort des Kontos weiter entschlüsseln. Technisch zwingend wäre die Frist nur mit einem Schlüssel, den es ausschließlich am Server gibt – dann ginge ohne Verbindung gar nichts.
+- **Server (offen):** Datenbank und Dateien liegen dort im Klartext (Sicherungen lassen sich verschlüsseln: `sicherung_passwort`). Empfehlung: Datenträger bzw. Datenordner vom Betriebssystem verschlüsseln (BitLocker, LUKS, verschlüsseltes NAS-Volume) – kein Eingriff ins Programm, Standardverfahren. Die Technik der Geräte ließe sich auf den Server übertragen (Aufwand mittel); Folge wäre ein nach jedem Neustart gesperrter Server, bis sich jemand anmeldet. **Entscheidung nötig.**
 
 ### D9. Auf gekoppelten Geräten nur am Server möglich
 - Benutzer, Rollen, Rechte anlegen und ändern; Registrierung; Übernahmen aus Prüfbuch, Service Assistant und Servicebuch-Export; Kopplungscodes. Bewusst so: Der Server führt die Konten.
 - An einem Gerät meldet sich nur das gebundene Konto an. Mehrere Konten auf einem Gerät (Wechselschicht) gibt es nicht – Entscheidung nötig, falls gewünscht (Aufwand mittel).
+- Abgleich über Bluetooth gibt es nur in der Android-App, nicht am Laptop (geraet.py).
 - Versandnachweise von Mails anderer Geräte und des Servers erscheinen auf einem Gerät nicht (umgekehrt schon).
+
+### D10. Eigene Festlegungen in 1.5.1 – bitte prüfen
+- **Was „Stammdaten“ sind:** Konten mit Rollen und Rechten, Vorgaben, Kunden, Objekte, Anlagen (samt Meldegruppen und Geräten der Anlage). Nicht dazu zählen Prüfungen, Mängel, Einsätze, Aufträge, Termine, Notizen, Wiki und Dokumente. Änderbar in einer Zeile (`STAMM_ARTEN`).
+- **Grenze für Dateien über Bluetooth:** 100 KB (`BT_DATEI_MAX`).
+- **Eigene Änderungen gehen auch über Bluetooth** an den Server (sonst lägen sie nur auf dem Gerät), einschließlich abgeschlossener Protokolle mit Unterschriften.
+- **Wer sperrt, darf entsperren:** Das eigene Konto kann sein Gerät auch wieder entsperren (das Öffnen der Daten braucht danach trotzdem das Passwort und den Server).
+- **Freigabe:** Administrator und Projektleiter; eine offene Anfrage je Konto; der Code gilt 15 Minuten ab dem Abholen. Der Administrator kann weiterhin ohne Anfrage einen Code erzeugen.
+- **Daten nur geöffnet, solange jemand angemeldet ist** – Abmelden (auch das automatische) beendet den Abgleich bis zur nächsten Anmeldung.
+- **Bluetooth ohne https:** Über Bluetooth läuft dasselbe wie im Netzwerk. Ist der Server ohne https eingerichtet, schützt nur die Bluetooth-Verbindung der gekoppelten Geräte die Übertragung (die App versucht zuerst die gesicherte Verbindung).
+- **Server unverändert unverschlüsselt** (siehe D8).

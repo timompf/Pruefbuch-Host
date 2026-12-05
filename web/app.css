@@ -221,3 +221,6 @@ textarea{resize:vertical;max-width:100%;min-width:0;box-sizing:border-box}.raste
 /* Version 1.5: Kopplung */
 .kpcode{font-family:ui-monospace,Consolas,monospace;font-size:1.5rem;letter-spacing:.12em;padding:2px 10px;border:1px solid var(--rand,#bbb);border-radius:6px;white-space:nowrap}
 #gt-hub dd.fehler{color:var(--rot,#b3261e)}
+input.kurz{width:4.5em}
+#kop-anf{margin-top:14px}#kop-anf summary{cursor:pointer}
+#bt-hinweis{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}

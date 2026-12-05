@@ -1,7 +1,9 @@
 """Browsertest 9 (Version 1.5): Gerät koppeln und ohne Verbindung arbeiten – in der Oberfläche.
 Administrator erzeugt den Einmal-Code samt QR, das Gerät (geraet.py wie in der App) koppelt, das gebundene Konto meldet sich an, Daten sind da,
 Server aus → weiterarbeiten → Server an → Abgleich, lokale Datenbank bereinigen (mit Nachfrage, was neu geladen wird), gekoppelte Geräte
-beim Administrator, Handy-Breite. Startet Server und Gerät selbst.
+beim Administrator, Handy-Breite. Seit 1.5.1: Code vom Gerät aus anfordern und Freigabe, Code im Browser anfordern und einmalig abholen,
+eigenes Gerät sperren, Sperrfrist in den Vorgaben, keine Klartext-Kopie im Speicher der Oberfläche, Koppeln über Bluetooth mit Nachladen je Anlage
+(Funkweg durch SB_BT_TEST ersetzt, Liste der gekoppelten PCs nachgebildet). Startet Server und Gerät selbst.
 Aufruf: python tests/browser_kopplung.py"""
 import json, os, shutil, socket, subprocess, sys, tempfile, time, urllib.request, urllib.error
 from playwright.sync_api import sync_playwright, expect
@@ -25,7 +27,7 @@ procs, fehler, n = {}, [], 0
 
 def start(wer):
     cmd = [sys.executable, "server.py"] if wer == "host" else [sys.executable, "geraet.py", "--port", str(GP), "--daten", os.path.join(T, "gd"), "--takt", "0.5"]
-    procs[wer] = subprocess.Popen(cmd, cwd=T, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    procs[wer] = subprocess.Popen(cmd, cwd=T, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=dict(os.environ, SB_BT_TEST=HOST))
     for _ in range(100):
         try:
             urllib.request.urlopen((HOST if wer == "host" else GER) + "/api/status", timeout=1).read(); return
@@ -143,6 +145,57 @@ try:
         pg.set_viewport_size({"width": 390, "height": 800}); pg.reload(); pg.wait_for_selector("#kop")
         assert pg.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"); gut("Koppelseite passt auf 390 px")
         pg.click("#kop-ohne"); expect(pg.locator("#einr")).to_be_visible(); expect(pg.locator("main.anmelden")).to_contain_text("ohne Server"); pg.click("#einr-zur"); expect(pg.locator("#kop")).to_be_visible(); gut("„Ohne Server verwenden“ und zurück")
+        # ================================================================ Version 1.5.1
+        pg.set_viewport_size({"width": 1280, "height": 900})
+        idb = "async () => { const d = await new Promise(r => { const q = indexedDB.open('bma-servicebuch', 1); q.onsuccess = () => r(q.result); }); return await new Promise(r => { const q = d.transaction('daten').objectStore('daten').count(); q.onsuccess = () => r(q.result); }); }"
+        # ---- Code vom Gerät aus anfordern → Freigabe durch den Administrator → Gerät koppelt sich selbst
+        pg.locator("#kop-anf summary").click(); pg.fill("#f-url", HOST); pg.fill("#f-alogin", "tom"); pg.fill("#f-apw", "falsch"); pg.click("#kop-anfordern")
+        expect(pg.locator("#kop > .fehler")).to_contain_text("falsch", timeout=10000); gut("Code anfordern: nur mit dem eigenen Passwort")
+        pg.fill("#f-apw", "tomgeheim1"); pg.fill("#f-name", "Handy Tom"); pg.click("#kop-anfordern")
+        expect(pg.locator("main.anmelden")).to_contain_text("Kopplungscode angefordert", timeout=10000); expect(pg.locator("#anf-text")).to_contain_text("wartet auf die Freigabe"); gut("Gerät: Anfrage gestellt, wartet auf Freigabe")
+        ph.reload(); z = ph.locator("#ka-offen tr", has_text="Handy Tom"); expect(z).to_contain_text("Tom Tech"); gut("Administrator sieht die Anfrage unter Benutzer")
+        z.locator('[data-w="frei"]').click(); expect(ph.locator("#hubanfragen")).to_contain_text("Keine offenen Anfragen"); gut("Administrator gibt frei")
+        expect(pg.locator(".hinweis")).to_contain_text("Freigegeben und gekoppelt", timeout=20000); assert pg.input_value("#f-login") == "tom"; gut("Gerät hat den Code abgeholt und sich selbst gekoppelt")
+        pg.fill("#f-passwort", "tomgeheim1"); pg.click("#anm button.primaer"); pg.wait_for_selector("#haupt")
+        warte(lambda: anz(pg, "anlage") == 2, "Daten sind auf dem Gerät")
+        assert pg.evaluate(idb) == 0; gut("die Oberfläche des Geräts legt keine unverschlüsselte Kopie ab (Speicher der Oberfläche leer)")
+        pg.goto(GER + "/#/einstellungen/geraet"); h = pg.locator("#gt-hub"); expect(h).to_contain_text("verschlüsselt auf dem Gerät"); expect(h).to_contain_text("Sperrfrist"); expect(h).to_contain_text("nur in der Android-App"); gut("Geräteseite: Verschlüsselung, Sperrfrist, Weg zum Server")
+
+        # ---- Sperrfrist in den Vorgaben (Administrator)
+        ph.goto(HOST + "/#/einstellungen/vorgaben"); ph.fill("#vg-frist", "5"); ph.locator('[data-a="vgSpeichern"]').click()
+        warte(lambda: req(GER, "/api/geraet/jetzt", {}, pg.evaluate("async () => (await import('./js/speicher.js')).S.token"))[1]["offline_tage"] == 5, "Sperrfrist unter Vorgaben auf 5 Tage gestellt: Gerät übernimmt sie")
+
+        # ---- Tom im Browser: eigenes Gerät sperren und entsperren; Code anfordern und einmalig abholen
+        ct = br.new_context(viewport={"width": 1280, "height": 900}); pt = ct.new_page()
+        pt.on("pageerror", lambda e: fehler.append("pageerror: %s" % e))
+        pt.goto(HOST); pt.fill("#f-login", "tom"); pt.fill("#f-passwort", "tomgeheim1"); pt.click("#anm button.primaer"); pt.wait_for_selector("#haupt")
+        pt.goto(HOST + "/#/einstellungen/geraet"); z = pt.locator("#meinehub tr", has_text="Handy Tom"); expect(z).to_contain_text("aktiv"); gut("Tom sieht sein gekoppeltes Gerät")
+        z.locator('[data-a="hubSperren"]').click(); expect(pt.locator("#meinehub tr", has_text="Handy Tom")).to_contain_text("gesperrt"); gut("Tom sperrt sein Gerät selbst")
+        warte(lambda: not req(GER, "/geraet/status")[1]["offen_daten"], "das Gerät verschließt seine Daten beim nächsten Kontakt")
+        pg.reload(); pg.wait_for_selector("#anm"); pg.fill("#f-passwort", "tomgeheim1"); pg.click("#anm button.primaer"); expect(pg.locator("#anm .fehler")).to_contain_text("gesperrt", timeout=15000); gut("Anmelden am gesperrten Gerät wird abgewiesen")
+        pt.locator("#meinehub tr", has_text="Handy Tom").locator('[data-a="hubSperren"]').click(); expect(pt.locator("#meinehub tr", has_text="Handy Tom")).to_contain_text("aktiv")
+        pg.click("#anm button.primaer"); pg.wait_for_selector("#haupt"); gut("entsperrt: Anmelden öffnet die Daten wieder")
+        pt.locator('[data-a="kcNeu"]').click(); pt.fill("dialog[open] #f-name", "Zweithandy"); pt.locator("dialog[open] button[value=ok]").click(); expect(pt.locator("#ka-eigen")).to_contain_text("wartet auf die Freigabe"); gut("Tom fordert im Browser einen Code an")
+        assert pt.locator('#hubanfragen [data-w="frei"]').count() == 0; gut("… freigeben kann er ihn nicht selbst")
+        ph.goto(HOST + "/#/einstellungen/benutzer"); ph.reload(); ph.locator("#ka-offen tr", has_text="Zweithandy").locator('[data-w="frei"]').click(); expect(ph.locator("#hubanfragen")).to_contain_text("Keine offenen Anfragen")
+        pt.reload(); pt.locator('[data-a="kcAbholen"]').click(); pt.locator("dialog[open] button[value=ok]").click(); expect(pt.locator("#kp-code")).to_be_visible(); code2 = pt.locator("#kp-code").text_content().strip()
+        assert len(code2) == 9; pt.locator("dialog[open] button[value=ok]").click(); expect(pt.locator("#ka-eigen")).to_contain_text("anfordern"); gut("nach der Freigabe: Code einmalig angezeigt")
+
+        # ---- Koppeln über Bluetooth (in der App): PC wählen, Code eintippen; Daten einer Anlage nachladen
+        pg.goto(GER + "/#/einstellungen/geraet"); pg.locator('[data-a="gtLeeren"]').click(); pg.locator("dialog[open] button[value=ok]").click()
+        expect(pg.locator("main.anmelden")).to_contain_text("Gerät mit dem Server koppeln", timeout=20000)
+        cb = br.new_context(viewport={"width": 1280, "height": 900})
+        cb.add_init_script("window.SBAndroid = { btGeraete: () => JSON.stringify({ geraete: [{ name: 'Büro-PC', adresse: 'AA:BB:CC:DD:EE:FF' }, { name: 'Kopfhörer', adresse: '11:22:33:44:55:66' }] }), btBerechtigt: () => true, btEinstellungen: () => {} };")
+        pb = cb.new_page(); pb.on("pageerror", lambda e: fehler.append("pageerror: %s" % e))
+        pb.goto(GER); expect(pb.locator('#kop input[name=weg][value=bt]')).to_be_visible(); gut("App: Verbindung über Netzwerk oder Bluetooth wählbar")
+        pb.check('#kop input[name=weg][value=bt]'); expect(pb.locator("#f-url")).to_be_hidden(); pb.fill("#f-code", code2); pb.click("#kop button.primaer"); expect(pb.locator("#kop > .fehler")).to_contain_text("PC wählen"); gut("Bluetooth: ohne PC keine Kopplung")
+        pb.select_option("#kop-bt", label="Büro-PC"); pb.click("#kop button.primaer"); expect(pb.locator(".hinweis")).to_contain_text("Gekoppelt über Bluetooth", timeout=20000); gut("über Bluetooth gekoppelt (ohne Netzwerkadresse)")
+        pb.fill("#f-passwort", "tomgeheim1"); pb.click("#anm button.primaer"); pb.wait_for_selector("#haupt")
+        warte(lambda: anz(pb, "anlage") == 2 and anz(pb, "kunde") == 1 and anz(pb, "notiz") == 0, "Bluetooth: Stammdaten da, Notizen der Anlagen nicht")
+        pb.goto(GER + "/#/anlage/a1"); expect(pb.locator("#bt-hinweis")).to_contain_text("nur die Stammdaten", timeout=10000); gut("Anlage zeigt den Hinweis zum Nachladen")
+        pb.locator('[data-a="btLaden"]').click(); toast(pb, "Daten der Anlage geladen"); warte(lambda: anz(pb, "notiz") >= 1 and pb.locator("#bt-hinweis").count() == 0, "angefordert: Daten der Anlage sind da, Hinweis verschwindet")
+        pb.goto(GER + "/#/einstellungen/geraet"); h = pb.locator("#gt-hub"); expect(h).to_contain_text("Büro-PC"); expect(h).to_contain_text("zuletzt über Bluetooth"); expect(h).to_contain_text("1 Anlage(n) vollständig geladen"); gut("Geräteseite: Bluetooth-PC und Stand")
+        pb.locator('[data-a="gtBt"]').click(); expect(pb.locator("dialog[open] #gt-btpc")).to_have_value("AA:BB:CC:DD:EE:FF"); pb.locator("dialog[open] [data-zu]").first.click(); gut("PC für Bluetooth lässt sich ändern")
         br.close()
     if fehler:
         print("Konsolenfehler:", fehler[:5]); sys.exit(1)

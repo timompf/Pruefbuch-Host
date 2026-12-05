@@ -137,6 +137,7 @@ class MainActivity : AppCompatActivity() {
             if (a != null) { if (ok) a.grant(arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE)) else a.deny() }
         }
         if (rq == 83) { val p = auswahlWartet; auswahlWartet = null; if (p != null) auswahlStarten(p) else { chooser?.onReceiveValue(null); chooser = null } }
+        if (rq == 81) web.evaluateJavascript("window.btBerErgebnis&&window.btBerErgebnis(${BtTunnel.berechtigt()})", null)   // Bluetooth („Geräte in der Nähe“)
     }
 
     private fun meldung(text: String) { runOnUiThread { Toast.makeText(this, text, Toast.LENGTH_LONG).show() } }
@@ -188,5 +189,18 @@ class MainActivity : AppCompatActivity() {
 
         /** Version der App (Einstellungen › Über) */
         @JavascriptInterface fun version(): String = try { packageManager.getPackageInfo(packageName, 0).versionName ?: "" } catch (e: Exception) { "" }
+
+        /** Seit 1.5.1: Bluetooth – in Android gekoppelte Geräte (JSON) für die Auswahl des PCs, Berechtigung „Geräte in der Nähe“ (Android 12+). */
+        @JavascriptInterface fun btGeraete(): String = BtTunnel.geraete()
+        @JavascriptInterface fun btBerechtigt(): Boolean = BtTunnel.berechtigt()
+        /** Berechtigung erfragen; das Ergebnis geht an window.btBerErgebnis(true|false). */
+        @JavascriptInterface fun btBerechtigung() {
+            runOnUiThread {
+                if (android.os.Build.VERSION.SDK_INT >= 31 && !BtTunnel.berechtigt()) requestPermissions(arrayOf(android.Manifest.permission.BLUETOOTH_CONNECT), 81)
+                else web.evaluateJavascript("window.btBerErgebnis&&window.btBerErgebnis(${BtTunnel.berechtigt()})", null)
+            }
+        }
+        /** Bluetooth-Einstellungen von Android öffnen (PC koppeln). */
+        @JavascriptInterface fun btEinstellungen() { runOnUiThread { try { startActivity(Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS)) } catch (_: Exception) {} } }
     }
 }

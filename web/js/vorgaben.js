@@ -16,6 +16,7 @@ export function vorgabenAnsicht(c) {
       <label class="feld breit"><span>Übergabe-Checkliste (je Zeile ein Punkt; gilt für neue Übergaben)</span><textarea id="vg-ueb" rows="8">${esc(v.uebergabe.join('\n'))}</textarea></label>
       <label class="feld"><span>Daten auf den Geräten der Techniker</span><select id="vg-umfang"><option value="alles" ${v.umfang !== 'zugewiesen' ? 'selected' : ''}>alle Anlagen</option><option value="zugewiesen" ${v.umfang === 'zugewiesen' ? 'selected' : ''}>nur zugewiesene Anlagen (und mit eigenem Termin)</option></select><small class="mut">Gilt für Techniker und Benutzer ohne eigene Einstellung unter Benutzer › Rechte.</small></label>
       <label class="feld"><span>Termin-Vorschau für „zugewiesen“ (Tage)</span><input id="vg-vorschau" inputmode="numeric" value="${esc(v.vorschauTage)}"></label>
+      <label class="feld"><span>Sperrfrist gekoppelter Geräte (Tage ohne Kontakt zum Server; 0 = unbegrenzt)</span><input id="vg-frist" inputmode="numeric" value="${esc(v.sperrfristTage ?? 14)}"></label>
       <label class="check breit"><input type="checkbox" id="vg-reg" ${v.registrierung ? 'checked' : ''}> Neue Kolleginnen und Kollegen dürfen sich auf der Anmeldeseite selbst registrieren (ein Administrator gibt den Zugang frei)</label>
     </div>`;
 }
@@ -28,7 +29,7 @@ A.vgSpeichern = () => {
     leb.push({ typ: typ.toUpperCase(), her, j: n });
   }
   speichere('einstellung', 'vorgaben', { firma: $('#vg-firma').value.trim().slice(0, 60), akkuJahre: zahl('#vg-akku', 1, 20, 4), ohneKomp: zahl('#vg-ohne', 1, 20, 5), lebensdauer: leb,
-    uebergabe: $('#vg-ueb').value.split(/\r?\n/).map(x => x.trim()).filter(Boolean), umfang: $('#vg-umfang').value, vorschauTage: zahl('#vg-vorschau', 1, 60, 14), registrierung: $('#vg-reg').checked });
+    uebergabe: $('#vg-ueb').value.split(/\r?\n/).map(x => x.trim()).filter(Boolean), umfang: $('#vg-umfang').value, vorschauTage: zahl('#vg-vorschau', 1, 60, 14), sperrfristTage: zahl('#vg-frist', 0, 3650, 14), registrierung: $('#vg-reg').checked });
   toast('Vorgaben gespeichert.'); UI.neuZeichnen();
 };
 

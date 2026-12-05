@@ -9,7 +9,7 @@ const alle = new Map();                // id -> {id, art, d, v, weg, dirty:{feld
 const nachArt = new Map();             // art -> Set(id)
 const hoerer = new Set();
 export const S = { token: '', benutzer: null, kennung: '', seq: 0, online: navigator.onLine, laeuft: false, fehler: '', zuletzt: '', offen: 0, warte: 0, nurLokal: false,
-  umfang: '', plus: [], server: {} };     // umfang: '' = alles, was die Rechte erlauben · 'zugewiesen' = nur eigene Anlagen (+ plus: einzeln nachgeladene); server: Fähigkeiten des Servers
+  umfang: '', plus: [], server: {}, geraet: null };     // geraet: Status, wenn die Oberfläche auf einem Gerät mit eigenem (verschlüsseltem) Servicebuch läuft     // umfang: '' = alles, was die Rechte erlauben · 'zugewiesen' = nur eigene Anlagen (+ plus: einzeln nachgeladene); server: Fähigkeiten des Servers
 
 // ---------- IndexedDB
 function oeffnen() {
@@ -26,7 +26,7 @@ const req = r => new Promise((res, rej) => { r.onsuccess = () => res(r.result); 
 export const metaHol = k => req(tx('meta').get(k));
 export const metaSetz = (k, v) => req(tx('meta', 'readwrite').put(v, k));
 function persist(recs) {
-  if (!recs.length) return Promise.resolve();
+  if (!recs.length || S.geraet) return Promise.resolve();      // auf einem Gerät liegen die Daten verschlüsselt im Servicebuch des Geräts – die Oberfläche hält sie nur im Arbeitsspeicher
   return new Promise((res, rej) => {
     const t = idb.transaction('daten', 'readwrite'), s = t.objectStore('daten');
     for (const r of recs) s.put({ id: r.id, art: r.art, d: r.d, v: r.v, weg: r.weg, dirty: r.dirty, wegDirty: r.wegDirty || false });
@@ -37,14 +37,16 @@ function persist(recs) {
 export async function start() {
   idb = await oeffnen();
   if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});
-  const recs = await req(tx('daten').getAll());
-  for (const r of recs) einsetzen(r);
+  S.geraet = await geraetStatus();
+  if (S.geraet) { await req(tx('daten', 'readwrite').clear()); await metaSetz('seq', 0); await metaSetz('sicht', null); await metaSetz('offline', null); }   // keine unverschlüsselte Kopie im Speicher der Oberfläche
+  else { const recs = await req(tx('daten').getAll()); for (const r of recs) einsetzen(r); }
   const sitz = await metaHol('sitzung');
   if (sitz) Object.assign(S, { token: sitz.token, benutzer: sitz.benutzer, kennung: sitz.kennung || '' });
   S.seq = (await metaHol('seq')) || 0;
   S.zuletzt = (await metaHol('zuletzt')) || '';
   S.umfang = (await metaHol('umfang')) || ''; S.plus = (await metaHol('plus')) || []; S.server = (await metaHol('server')) || {};
   zaehlen();
+  addEventListener('pagehide', () => { abgleich(); });
   addEventListener('online', () => { S.online = true; abgleich(); });
   addEventListener('offline', () => { S.online = false; melden(); });
   setInterval(() => abgleich(), TAKT);
@@ -130,7 +132,7 @@ export async function sitzungSetzen(x, login, passwort) {
   if (S.kennung && x.kennung && S.kennung !== x.kennung) await allesLeeren();   // anderer Server: lokale Daten verwerfen
   Object.assign(S, { token: x.token, benutzer: x.benutzer, kennung: x.kennung || S.kennung });
   await metaSetz('sitzung', { token: S.token, benutzer: S.benutzer, kennung: S.kennung });
-  if (login && passwort) {           // Offline-Anmeldung vorbereiten (Prüfsumme, nie das Passwort)
+  if (login && passwort && !S.geraet) {           // Offline-Anmeldung im Browser vorbereiten (Prüfsumme, nie das Passwort); auf einem Gerät prüft dessen Servicebuch selbst
     const salz = uid('s');
     let h = salz + passwort; for (let i = 0; i < 3000; i++) h = sha256(h + salz);
     const off = (await metaHol('offline')) || {};
@@ -188,6 +190,16 @@ export async function geraetKoppeln(daten) {
   if (!r.ok) { const err = new Error(x.fehler || `Fehler ${r.status}`); err.code = r.status; err.extra = x; throw err; }
   return x;
 }
+const geraetRuf = async (pfad, methode, daten) => {
+  const h = { 'Content-Type': 'application/json' }; if (S.token) h.Authorization = 'Bearer ' + S.token;
+  const r = await fetch('/geraet/' + pfad, { method: methode, headers: h, body: daten ? JSON.stringify(daten) : undefined, cache: 'no-store' }); let x = {}; try { x = await r.json(); } catch (e) { /* kein JSON */ }
+  if (!r.ok) { const err = new Error(x.fehler || `Fehler ${r.status}`); err.code = r.status; err.extra = x; throw err; }
+  return x;
+};
+/** Kopplungscode vom Gerät aus anfordern ({adresse | bt, login, passwort, name}); Stand abfragen (koppelt nach der Freigabe von selbst); zurückziehen */
+export const geraetAnfragen = daten => geraetRuf('anfragen', 'POST', daten);
+export const geraetAnfrage = () => geraetRuf('anfrage', 'GET');
+export const geraetAnfrageWeg = () => geraetRuf('anfrage', 'DELETE');
 /** Auf einem Gerät: die Kopie der Oberfläche verwerfen (Sitzung, Daten, wartende Dateien) – nach dem Koppeln bzw. wenn das Gerät geleert wurde */
 export async function lokalVerwerfen() {
   await allesLeeren(); await req(tx('warteschlange', 'readwrite').clear());
