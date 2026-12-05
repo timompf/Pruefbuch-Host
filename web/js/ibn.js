@@ -1,0 +1,184 @@
+// BMA Servicebuch – Inbetriebnahme nach den Katalogen des BMA Prüfbuchs (BMA, EMA, SAA/ELA, RWA, Feststellanlage, Sicherheitsbeleuchtung)
+// Jeder Abschnitt ist eine eigene Seite. „Nicht OK“, Messwerte außerhalb der Grenze, zu kurze Überbrückungszeit und zu leise Räume
+// werden beim Abschließen als Mangel angelegt. Danach ist das Protokoll unveränderlich (Storno möglich).
+import { A, UI, $, $$, esc, de, heute, jetztIso, dialog, frage, felder, lesen, pflicht, toast, zahl, komma, mehrzahl } from './kern.js';
+import { S, hol, liste, speichere, loesche } from './speicher.js';
+import * as F from './fach.js';
+import { ibnHtml, pruefungDrucken } from './protokoll.js';
+import { inRev, revZeile, revKnopf, revFassungen, revSigFehlt, revAbschlussFelder, revSigBlock, sigAlt } from './revision.js';
+
+let PID = '';
+// ohne Notstromversorgung entfällt der Abschnitt „Netzteile und Akkus“ (wie in der Wartung)
+export const katalog = a => { const K = F.KAT.ibn[a.typ] || F.KAT.ibn.ALLG; return F.notstromDa(a) ? K : { ...K, abschnitte: K.abschnitte.filter(s => s.liste !== 'netzteile') }; };
+
+export async function ibnStarten(aid) {
+  const a = hol(aid);
+  const ok = await dialog('Inbetriebnahme starten', `<p class="mut">${esc(F.anlageTitel(a))}<br>Katalog: ${esc(katalog(a).form)}</p><div class="raster">${felder([['datum', 'Datum', 'datum', { pflicht: true }], ['techniker', 'Techniker (Vor- und Nachname)', 'liste', { werte: F.techniker, pflicht: true }]], { datum: heute(), techniker: S.benutzer.name })}</div>
+    <p class="mut klein">Die Prüfpunkte stammen aus dem BMA Prüfbuch V95–V97; laut Quelle sind sie fachlich noch nicht freigegeben und nicht gegen die Normtexte geprüft.</p>`, {
+    okText: 'Starten', beiOk: d => {
+      pflicht(d); const x = lesen(d), G = F.gruppenVon(a);
+      // Vorbelegung aus den Anlagendaten wird gespeichert, damit sie auch im Protokoll steht
+      const vor = { zentrale: [a.hersteller, a.modell].filter(Boolean).join(' '), gruppen: G.length ? `${G.filter(g => g.typ !== 'hand').length} automatisch / ${G.filter(g => g.typ === 'hand').length} Handfeuermelder` : '' };
+      const ibk = {}; for (const k of katalog(a).kopf) if (k[3]?.aus && vor[k[3].aus]) ibk[k[0]] = vor[k[3].aus];
+      if (a.firmware) for (const k of katalog(a).kopf) if (/firmware/i.test(k[1]) && !ibk[k[0]]) ibk[k[0]] = a.firmware;
+      return speichere('pruefung', null, { anlage: aid, art: 'Inbetriebnahme', jahr: +x.datum.slice(0, 4), tage: [x.datum], datum: x.datum, techniker: [x.techniker], status: 'laufend', begonnen: jetztIso(), ibk });
+    }
+  });
+  if (ok) location.hash = `#/ibn/${ok}/kopf`;
+}
+
+/** Einträge einer Anlage für einen Listenabschnitt: [{key, name}] */
+export function listenEintraege(a, liste_) {
+  if (liste_ === 'netzteile') return (a.netz || []).map(n => ({ key: n.id, name: n.ort, n }));
+  if (liste_ === 'gruppen') return F.gruppenVon(a).map(g => ({ key: 'g' + g.mg, name: `MG ${g.mg} ${g.text || ''}`.trim() }));
+  if (liste_ === 'steuer') return (a.steuer || []).map(s => ({ key: s.id, name: s.gruppe }));
+  if (liste_?.startsWith('seite:')) { const sid = liste_.slice(6), t = F.typInfo(a.typ), h = t.felder.find(f => f.bereich === sid && f.haupt) || t.felder.find(f => f.bereich === sid); return ((a.geraete || {})[sid] || []).map(r => ({ key: r.id, name: r[h?.id] || '?' })); }
+  return [];
+}
+const feld = id => 'i_' + id;
+
+export function ibnAnsicht(el, id, seite) {
+  const p = hol(id); PID = id;
+  if (!p) { el.innerHTML = '<h1>Inbetriebnahme nicht gefunden</h1>'; return; }
+  const a = hol(p.anlage);
+  if (p.status !== 'laufend') return abgeschlossen(el, p, a);
+  const K = katalog(a), L = [['kopf', 'Angaben zur Anlage'], ...K.abschnitte.map(s => [s.id, s.t]), ['abschluss', 'Abschluss']];
+  const akt = L.find(x => x[0] === seite) ? seite : 'kopf', ix = L.findIndex(x => x[0] === akt);
+  el.innerHTML = `<p class="pfad"><a href="#/">Übersicht</a> › <a href="#/anlage/${a.id}">${esc(F.anlageTitel(a))}</a> › Inbetriebnahme</p>
+    <div class="titelzeile"><h1>Inbetriebnahme <small class="mut">${esc(F.anlageTitel(a, true))} · ${de(p.datum)}</small></h1><div class="knopfreihe"><button class="b" data-a="ibVorschau">Protokoll ansehen</button>${inRev(p) ? '' : '<button class="b gefahr" data-a="ibVerwerfen">Abbrechen</button>'}</div></div>
+    ${revZeile('pruefung', p)}<div class="seitenlayout"><nav class="seitenmenue">${L.map(([k, n], i) => { const o = offen(p, a, k); return `<a href="#/ibn/${id}/${k}" class="${k === akt ? 'aktiv' : ''}">${n}<span class="stand">${o === null ? '' : o ? ` · ${o} offen` : ' ✓'}</span></a>`; }).join('')}</nav><section class="inhalt" id="iinhalt"></section></div>
+    <div class="weiterleiste">${ix > 0 ? `<a class="b" href="#/ibn/${id}/${L[ix - 1][0]}">← Zurück</a>` : '<span></span>'}${ix < L.length - 1 ? `<a class="b primaer" href="#/ibn/${id}/${L[ix + 1][0]}">Weiter →</a>` : ''}</div>`;
+  const c = $('#iinhalt');
+  if (akt === 'kopf') kopf(c, p, a, K); else if (akt === 'abschluss') abschluss(c, p, a, K); else abschnitt(c, p, a, K.abschnitte.find(s => s.id === akt));
+}
+function beantwortet(x, w) { if (!w) return false; if (x[2] === 'w' || x[2] === 't' || x[2] === 'x') return String(w.wert ?? w.e ?? '').trim() !== ''; return !!String(w.e || '').trim(); }
+function offen(p, a, k) {
+  const K = katalog(a);
+  if (k === 'kopf') return K.kopf.filter(x => x[3]?.pf && !String((p.ibk || {})[x[0]] ?? '').trim()).length;
+  if (k === 'abschluss') return p.ergebnis ? 0 : 1;
+  const s = K.abschnitte.find(x => x.id === k); if (!s) return null;
+  const W = p[feld(k)] || {};
+  if (s.liste === 'schall') return null;
+  if (s.liste) return listenEintraege(a, s.liste).reduce((n, e) => n + s.p.filter(x => !beantwortet(x, W[e.key]?.[x[0]])).length, 0);
+  return s.p.filter(x => !beantwortet(x, W[x[0]])).length;
+}
+
+function kopf(c, p, a, K) {
+  const W = p.ibk || {};
+  const vor = { zentrale: [a.hersteller, a.modell].filter(Boolean).join(' '), gruppen: (() => { const G = F.gruppenVon(a); return G.length ? `${G.filter(g => g.typ !== 'hand').length} automatisch / ${G.filter(g => g.typ === 'hand').length} Handfeuermelder` : ''; })() };
+  c.innerHTML = `<h2>Angaben zur Anlage</h2><p class="mut">${esc(K.form)}</p><div class="karte">${K.kopf.map(x => {
+    const [id, t, art, o = {}] = x, v = W[id] ?? (o.aus ? vor[o.aus] || '' : '');
+    let f;
+    if (art === 'x') f = `<select data-c="ibKopf" data-id="${id}"><option value="">–</option>${o.o.map(w => `<option ${v === w ? 'selected' : ''}>${esc(w)}</option>`).join('')}</select>`;
+    else if (art === 'm') f = o.o.map(w => `<label class="check"><input type="checkbox" data-c="ibKopfM" data-id="${id}" value="${esc(w)}" ${(Array.isArray(v) ? v : []).includes(w) ? 'checked' : ''}> ${esc(w)}</label>`).join(' ');
+    else f = `<input value="${esc(v)}" data-c="ibKopf" data-id="${id}">`;
+    return `<div class="ibzeile"><div class="pname">${esc(t)}${o.pf ? ' *' : ''}${o.h ? `<small class="mut">${esc(o.h)}</small>` : ''}${o.q ? `<small class="quelle">${esc(o.q)}</small>` : ''}</div><div>${f}</div></div>`; }).join('')}</div>`;
+}
+A.ibKopf = el => { const W = { ...(hol(PID).ibk || {}) }; W[el.dataset.id] = el.value; speichere('pruefung', PID, { ibk: W }); };
+A.ibKopfM = el => { const W = { ...(hol(PID).ibk || {}) }, id = el.dataset.id; W[id] = $$(`[data-c="ibKopfM"][data-id="${id}"]:checked`).map(i => i.value); speichere('pruefung', PID, { ibk: W }); };
+
+function punktHtml(x, w = {}, pfad) {
+  const [id, t, art, o = {}] = x, d = `data-p="${esc(pfad)}" data-id="${id}"`;
+  let f = '';
+  if (art === 'p' || art === 'a') f = `${art === 'a' ? `<input class="anz" inputmode="numeric" placeholder="Anzahl" value="${esc(w.anz || '')}" data-c="ibWert" data-f="anz" ${d}>` : ''}
+    ${['OK', 'Nicht OK'].map(e => `<button class="b mini ${w.e === e ? (e === 'OK' ? 'gruen' : 'rot') : ''}" data-a="ibOk" data-e="${e}" ${d}>${e}</button>`).join('')}
+    <input class="anders" placeholder="anderes Ergebnis (z. B. entfällt)" value="${esc(w.e && !['OK', 'Nicht OK'].includes(w.e) ? w.e : '')}" data-c="ibWert" data-f="e" ${d}>`;
+  else if (art === 'w') f = `<input class="wert ${aussen(x, w.wert) ? 'rot' : ''}" inputmode="decimal" value="${esc(w.wert || '')}" data-c="ibWert" data-f="wert" ${d}> ${esc(o.e || '')}${o.min != null || o.max != null ? ` <small class="mut">(${o.min != null ? '≥ ' + o.min : ''}${o.min != null && o.max != null ? ', ' : ''}${o.max != null ? '≤ ' + o.max : ''})</small>` : ''}`;
+  else if (art === 'x') f = `<select data-c="ibWert" data-f="wert" ${d}><option value="">–</option>${o.o.map(v => `<option ${w.wert === v ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select>`;
+  else f = `<input value="${esc(w.wert || '')}" data-c="ibWert" data-f="wert" ${d}>`;
+  return `<div class="ibzeile ${w.e === 'Nicht OK' || aussen(x, w.wert) ? 'mangel' : beantwortet(x, w) ? 'ok' : ''}"><div class="pname">${esc(t)}${o.h ? `<small class="mut">${esc(o.h)}</small>` : ''}${o.q ? `<small class="quelle">${esc(o.q)}</small>` : ''}</div>
+    <div class="ibfeld">${f}<input class="pbem" placeholder="Bemerkung" value="${esc(w.bem || '')}" data-c="ibWert" data-f="bem" ${d}></div></div>`;
+}
+const aussen = (x, v) => { const o = x[3] || {}, z = zahl(v); return x[2] === 'w' && isFinite(z) && ((o.min != null && z < o.min) || (o.max != null && z > o.max)); };
+function abschnitt(c, p, a, s) {
+  const W = p[feld(s.id)] || {};
+  let html = `<h2>${esc(s.t)}</h2>${s.h ? `<p class="mut">${esc(s.h)}</p>` : ''}`;
+  if (s.liste === 'schall') {
+    const R = W.raeume || [];
+    html += `<table class="liste eng"><thead><tr><th>Raum</th><th>Soll dB(A)</th><th>Gemessen dB(A)</th><th>Bemerkung</th><th></th></tr></thead><tbody>${R.map((r, i) => `<tr class="${zahl(r.ist) < zahl(r.soll) ? 'warn' : ''}"><td><input value="${esc(r.raum || '')}" data-c="ibSchall" data-i="${i}" data-f="raum"></td>
+      <td><input inputmode="decimal" size="5" value="${esc(r.soll || '65')}" data-c="ibSchall" data-i="${i}" data-f="soll"></td><td><input inputmode="decimal" size="5" value="${esc(r.ist || '')}" data-c="ibSchall" data-i="${i}" data-f="ist"></td>
+      <td><input value="${esc(r.bem || '')}" data-c="ibSchall" data-i="${i}" data-f="bem"></td><td><button class="b mini" data-a="ibSchallWeg" data-i="${i}">×</button></td></tr>`).join('')}</tbody></table>
+      <button class="b klein" data-a="ibSchallNeu" data-s="${s.id}">＋ Raum</button><p class="mut klein">Mindestens 65 dB(A) bzw. 10 dB(A) über dem Umgebungsgeräusch (DIN VDE 0833-2); Schlafräume 75 dB(A) am Kopfende.</p>`;
+  } else if (s.liste) {
+    const E = listenEintraege(a, s.liste);
+    html += E.length ? E.map(e => `<details class="block" open><summary>${esc(e.name)}${e.n ? ` <small class="mut">${esc(e.n.akku || '')} ${e.n.anz ? e.n.anz + ' × ' : ''}${e.n.ah ? e.n.ah + ' Ah' : ''}</small>` : ''}</summary>${s.p.map(x => punktHtml(x, W[e.key]?.[x[0]], `${s.id}|${e.key}`)).join('')}
+      ${s.liste === 'netzteile' ? netzRechnung(e.n, W[e.key]) : ''}</details>`).join('') : `<p class="leer">Keine Einträge – bitte zuerst unter Anlagentechnik erfassen.</p>`;
+  } else html += s.p.map(x => punktHtml(x, W[x[0]], s.id)).join('') + `<button class="b klein" data-a="ibAlleOk" data-s="${s.id}">Alle offenen Prüfpunkte: OK</button>`;
+  c.innerHTML = html;
+  c.dataset.s = s.id;
+}
+function netzRechnung(n, w = {}) {
+  const nn = { ...n, ul: w.ul?.wert || n.ul, ir: w.ir?.wert || n.ir, ia: w.ia?.wert || n.ia }, h = F.stunden(nn);
+  return `<p class="${h !== null && zahl(n.din) && h < zahl(n.din) ? 'rot' : 'mut'}">Überbrückungszeit: ${h === null ? 'nicht berechenbar (Akku, Ruhe- und Alarmstrom nötig)' : komma(h, 1) + ' h'} · gefordert ${esc(n.din || '–')} h</p>`;
+}
+function setzeWert(pfad, id, f, v) {
+  const [sid, key] = pfad.split('|'), p = hol(PID), W = JSON.parse(JSON.stringify(p[feld(sid)] || {}));
+  const ziel = key ? (W[key] = W[key] || {}) : W;
+  ziel[id] = { ...(ziel[id] || {}), [f]: v };
+  speichere('pruefung', PID, { [feld(sid)]: W });
+}
+A.ibOk = el => { const p = hol(PID), [sid, key] = el.dataset.p.split('|'), W = p[feld(sid)] || {}, cur = (key ? W[key]?.[el.dataset.id] : W[el.dataset.id])?.e; setzeWert(el.dataset.p, el.dataset.id, 'e', cur === el.dataset.e ? '' : el.dataset.e); UI.neuZeichnen(); };
+A.ibWert = el => { setzeWert(el.dataset.p, el.dataset.id, el.dataset.f, el.value.trim()); if (el.dataset.f !== 'bem') UI.neuZeichnen(); };
+A.ibAlleOk = el => { const p = hol(PID), a = hol(p.anlage), s = katalog(a).abschnitte.find(x => x.id === el.dataset.s), W = { ...(p[feld(s.id)] || {}) }; for (const x of s.p) if ((x[2] === 'p' || x[2] === 'a') && !W[x[0]]?.e) W[x[0]] = { ...(W[x[0]] || {}), e: 'OK' }; speichere('pruefung', PID, { [feld(s.id)]: W }); UI.neuZeichnen(); };
+const schallFeld = () => { const sid = $('#iinhalt').dataset.s; return [sid, JSON.parse(JSON.stringify(hol(PID)[feld(sid)] || {}))]; };
+A.ibSchallNeu = () => { const [sid, W] = schallFeld(); W.raeume = [...(W.raeume || []), { raum: '', soll: '65', ist: '' }]; speichere('pruefung', PID, { [feld(sid)]: W }); UI.neuZeichnen(); };
+A.ibSchall = el => { const [sid, W] = schallFeld(); W.raeume[+el.dataset.i][el.dataset.f] = el.value; speichere('pruefung', PID, { [feld(sid)]: W }); };
+A.ibSchallWeg = el => { const [sid, W] = schallFeld(); W.raeume.splice(+el.dataset.i, 1); speichere('pruefung', PID, { [feld(sid)]: W }); UI.neuZeichnen(); };
+
+/** Mängel, die beim Abschließen entstehen: [{text, bezug}] */
+export function ibnMaengel(p, a) {
+  const K = katalog(a), out = [];
+  for (const s of K.abschnitte) {
+    const W = p[feld(s.id)] || {};
+    if (s.liste === 'schall') { for (const r of W.raeume || []) if (zahl(r.ist) < zahl(r.soll)) out.push({ text: `Schallpegel zu gering: ${r.raum || 'Raum'} ${r.ist} dB(A), gefordert ${r.soll} dB(A)`, bezug: { typ: 'frei', label: 'Schallmessung' } }); continue; }
+    const pruefe = (w, x, wo) => { if (!w) return; if (w.e === 'Nicht OK') out.push({ text: `${x[1]}: Nicht OK${w.bem ? ' – ' + w.bem : ''}`, bezug: { typ: 'frei', label: wo } }); if (aussen(x, w.wert)) out.push({ text: `${x[1]}: Messwert ${w.wert} ${x[3]?.e || ''} außerhalb der Grenze`, bezug: { typ: 'frei', label: wo } }); };
+    if (s.liste) for (const e of listenEintraege(a, s.liste)) {
+      for (const x of s.p) pruefe(W[e.key]?.[x[0]], x, `${s.t} – ${e.name}`);
+      if (s.liste === 'netzteile') { const w = W[e.key] || {}, nn = { ...e.n, ul: w.ul?.wert || e.n.ul, ir: w.ir?.wert || e.n.ir, ia: w.ia?.wert || e.n.ia }, h = F.stunden(nn); if (h !== null && zahl(e.n.din) && h < zahl(e.n.din)) out.push({ text: `Überbrückungszeit ${komma(h, 1)} h unter gefordert ${e.n.din} h`, bezug: { typ: 'netz', id: e.key, label: 'Netzteil ' + e.name } }); }
+    }
+    else for (const x of s.p) pruefe(W[x[0]], x, s.t);
+  }
+  return out;
+}
+function abschluss(c, p, a, K) {
+  const M = ibnMaengel(p, a), off = K.abschnitte.map(s => [s.t, offen(p, a, s.id)]).filter(x => x[1]);
+  c.innerHTML = `<h2>Abschluss</h2><div class="karte raster" id="ibab">${felder([['ergebnis', 'Ergebnis', 'wahl', { werte: F.KAT.ibnErgebnis, pflicht: true }], ['bem', 'Bemerkungen', 'textlang']], { ergebnis: p.ergebnis, bem: p.bem }, 'ia-')}</div>
+    <h3>Mängel, die beim Abschließen angelegt werden (${M.length})</h3>${M.length ? `<ul>${M.map(m => `<li>${esc(m.text)}</li>`).join('')}</ul>` : '<p class="mut">keine</p>'}
+    ${off.length ? `<div class="hinweis"><b>Unbeantwortete Punkte:</b> ${off.map(([t, n]) => `${esc(t)} (${n})`).join(', ')}</div>` : ''}
+    ${revSigBlock('pruefung', p)}<div class="knopfreihe"><button class="b" data-a="ibVorschau">Protokoll ansehen</button><button class="b primaer" data-a="ibAbschliessen">Inbetriebnahme abschließen</button></div>`;
+  $$('#ibab [data-k]').forEach(i => i.addEventListener('change', () => speichere('pruefung', PID, { [i.dataset.k]: i.value })));
+}
+A.ibVorschau = () => pruefungDrucken(hol(PID), false);
+A.ibVerwerfen = async () => {
+  const g = await dialog('Inbetriebnahme abbrechen', `<p>Der Stand bleibt als „abgebrochen“ zur Ansicht erhalten und lässt sich nicht fortsetzen.</p>${felder([['grund', 'Grund (freiwillig)', 'text']])}`, { okText: 'Abbrechen', abbrechen: 'Zurück', beiOk: d => lesen(d).grund || '–' });
+  if (!g) return; const p = hol(PID);
+  speichere('pruefung', PID, { status: 'abgebrochen', abgebrochen: { grund: g, zeit: jetztIso(), von: S.benutzer.name } }); location.hash = `#/anlage/${p.anlage}/pruefungen`;
+};
+A.ibAbschliessen = async () => {
+  const p = hol(PID), a = hol(p.anlage);
+  if (!p.ergebnis) { toast('Bitte zuerst das Ergebnis wählen.', 'fehler'); return; }
+  if (revSigFehlt(p)) { toast('Die Revision braucht eine neue Unterschrift des Technikers.', 'fehler'); return; }
+  const offenM = liste('mangel', m => m.anlage === a.id && F.istOffen(m));
+  const M = ibnMaengel(p, a).filter(m => !(inRev(p) && offenM.some(o => o.pruefung === p.id && o.text === m.text)));   // in der Revision keine Mängel doppelt anlegen
+  if (!await frage('Inbetriebnahme abschließen', `${M.length ? mehrzahl(M.length, 'Mangel wird', 'Mängel werden') + ' angelegt. ' : ''}Danach steht das Protokoll fest und lässt sich nur noch stornieren.`, 'Abschließen')) return;
+  const neu = M.map(m => speichere('mangel', null, { anlage: a.id, pruefung: p.id, datum: p.datum, von: (p.techniker || [S.benutzer.name])[0], text: m.text, art: 'Defekt', bezug: m.bezug, status: 'offen', fotos: [] }));
+  const s = katalog(a).abschnitte.find(x => x.liste === 'netzteile');
+  if (s) { const W = p[feld(s.id)] || {}; speichere('anlage', a.id, { netz: (a.netz || []).map(n => { const w = W[n.id] || {}, z = {}; for (const k of ['ul', 'ir', 'ia']) if (w[k]?.wert) z[k] = w[k].wert; return Object.keys(z).length ? { ...n, ...z, ref: { ...z, datum: p.datum || p.tage?.[0] || heute(), pruefung: p.id } } : n; }) }); }   // Referenzwerte für spätere Wartungen
+  if (p.ibk?.k08 && !a.firmware) speichere('anlage', a.id, { firmware: p.ibk.k08 });
+  const revF = revAbschlussFelder(p);
+  if (inRev(p)) { const U = { ...(p.unterschriften || {}) }; for (const r of Object.keys(U)) if (sigAlt(p, U[r])) delete U[r]; revF.unterschriften = U; }
+  speichere('pruefung', p.id, { ...revF, status: 'abgeschlossen', abgeschlossen: jetztIso(), neueMaengel: [...(inRev(p) ? p.neueMaengel || [] : []), ...neu] });
+  speichere('pruefung', p.id, { protokoll: ibnHtml(hol(p.id)) });
+  toast('Inbetriebnahme abgeschlossen.'); UI.neuZeichnen();
+};
+function abgeschlossen(el, p, a) {
+  el.innerHTML = `<p class="pfad"><a href="#/">Übersicht</a> › <a href="#/anlage/${a.id}/pruefungen">${esc(F.anlageTitel(a))}</a> › Inbetriebnahme</p>
+    <div class="titelzeile"><h1>Inbetriebnahme <small class="mut">${de(p.datum)}</small></h1><div class="knopfreihe"><button class="b primaer" data-a="ibDruck">Drucken / PDF</button><button class="b" data-a="mailProtokoll" data-art="pruefung" data-id="${p.id}">Per E-Mail …</button>${revKnopf('pruefung', p)}${F.darf(2) && !p.storno && !p.importiert && p.status === 'abgeschlossen' ? '<button class="b gefahr" data-a="ibStorno">Stornieren</button>' : ''}</div></div>
+    ${revFassungen('pruefung', p)}    ${p.status === 'abgebrochen' ? `<p class="hinweis">Abgebrochen: ${esc(p.abgebrochen?.grund || '')}</p>` : ''}${p.storno ? `<p class="hinweis">Storniert am ${de(p.storno.datum)} von ${esc(p.storno.von)}: ${esc(p.storno.grund)}</p>` : ''}<iframe class="protokoll" title="Protokoll" sandbox="allow-same-origin"></iframe>`;
+  $('iframe.protokoll').srcdoc = p.protokoll || ibnHtml(p);
+}
+A.ibDruck = () => pruefungDrucken(hol(PID), true);
+A.ibStorno = async () => {
+  const g = await dialog('Inbetriebnahme stornieren', `<p>Das Protokoll bleibt erhalten, gilt aber nicht mehr. Angelegte Mängel bleiben und sollten geprüft werden.</p>${felder([['grund', 'Begründung', 'textlang', { pflicht: true }]])}`, { okText: 'Stornieren', beiOk: d => { pflicht(d); return lesen(d).grund; } });
+  if (g) { speichere('pruefung', PID, { storno: { grund: g, datum: heute(), von: S.benutzer.name } }); UI.neuZeichnen(); }
+};

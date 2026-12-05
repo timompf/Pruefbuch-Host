@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Die Oberfläche (WebView) spricht nur mit dem Geräte-Dienst auf diesem Gerät (127.0.0.1). Die Verbindung zum Servicebuch-Server baut der
+     Geräte-Dienst (Python) auf: http im Firmennetz/VPN oder https, auf Wunsch mit festgelegtem Fingerabdruck. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">127.0.0.1</domain>
+        <domain includeSubdomains="false">localhost</domain>
+    </domain-config>
+</network-security-config>

@@ -1,0 +1,56 @@
+name: Android-APK bauen
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+  issues: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: "17" }
+      # Android-SDK ist auf den GitHub-Runnern vorinstalliert (ANDROID_HOME); fehlende Plattformen lädt das Build-Plugin selbst
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.11" }
+      - name: SDK-Lizenzen
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "8.14.3" }
+      - name: Version lesen
+        id: v
+        run: echo "ver=$(grep -oP '^VERSION = "\K[^"]+' ../server.py)" >> "$GITHUB_OUTPUT"
+      - name: Rauchtest mit Python 3.11 (wie in der App) und Servertests
+        run: |
+          python -m py_compile ../server.py ../geraet.py ../lib/*.py app/src/main/python/*.py
+          PYTHONPATH=..:app/src/main/python python ci/smoke.py
+          (cd .. && python tests/server_test.py && python tests/server_test_v14.py)
+      - name: APK bauen
+        run: gradle --no-daemon --stacktrace assembleRelease 2>&1 | tee ../build.log; test ${PIPESTATUS[0]} -eq 0
+      - name: Programm als ZIP packen (Server, Oberfläche, Tests – ohne Android-Projekt)
+        run: |
+          cd ..
+          mkdir -p paket/BMA-Servicebuch
+          git archive HEAD -- . ':!android' ':!.github' ':!.gitignore' | tar -x -C paket/BMA-Servicebuch
+          (cd paket && zip -qr "../BMA-Servicebuch-${{ steps.v.outputs.ver }}.zip" BMA-Servicebuch)
+      - name: APK und ZIP bereitstellen (Release)
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk "../BMA-Servicebuch-${{ steps.v.outputs.ver }}.apk"
+          cd ..
+          gh release delete "v${{ steps.v.outputs.ver }}" --yes --cleanup-tag 2>/dev/null || true
+          gh release create "v${{ steps.v.outputs.ver }}" "BMA-Servicebuch-${{ steps.v.outputs.ver }}.apk" "BMA-Servicebuch-${{ steps.v.outputs.ver }}.zip" --title "BMA Servicebuch ${{ steps.v.outputs.ver }}" --notes "APK aufs Handy laden und installieren (Installation aus dieser Quelle erlauben). ZIP: Server und Oberfläche für den PC bzw. das NAS." --latest
+      - name: Fehlerprotokoll als Issue
+        if: failure()
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          cd ..
+          { echo '```'; sed -n '/What went wrong/,/Try:/p' build.log | head -n 80; echo '---'; grep -nE "^e: |ERROR|error:|FAILED|Exception:" build.log | grep -v "^\s*at " | head -n 60; echo '---'; grep -v "^\s*at " build.log | tail -n 60; echo '```'; } > fehler.md || true
+          gh issue create --title "Build fehlgeschlagen ${{ github.sha }}" --body-file fehler.md || true

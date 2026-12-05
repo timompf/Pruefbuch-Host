@@ -1,0 +1,502 @@
+// BMA Servicebuch – Kundenliste (Wartungsplan) einlesen: reine Planungslogik ohne Oberfläche (auch in Node testbar).
+// Grundlage: Kundenimport des Service Assistant (v63–v73) und „Kundenübersicht abgleichen“ des BMA Prüfbuchs (Servex-Kundenliste):
+//   Wt-Intervall in Monaten, Zeiten in Minuten (wählbar), Techniker als „NACHNAME VORNAME“, zweite Spalte „Typ“ = Typ der Zentrale,
+//   mehrere Anlagentypen in einer Zelle, ähnliche Schreibweisen, gleiche Kunden-Nr. bei verschiedenen Namen, Abgleich mit dem Bestand.
+
+export const MAX_ZEILEN = 5000;
+const UML = s => String(s ?? '').toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss');
+export const norm = h => UML(h).replace(/[^0-9a-z]/g, '');
+export const txt = v => String(v ?? '').replace(/\s+/g, ' ').trim();
+const ganzText = v => { const t = txt(v); return /^\d+[.,]0+$/.test(t) ? t.replace(/[.,]0+$/, '') : t; };   // Excel: 10001.0 → 10001
+
+export const KOPF = {   // Feld: Überschriften (normalisiert)
+  kz: ['kunde', 'kuerzel', 'kundenkuerzel', 'kdkuerzel', 'suchname', 'matchcode'],
+  name: ['kdname', 'kundenname', 'name', 'firma', 'kundenbezeichnung'],
+  ortplz: ['ortplz', 'plzort', 'kdort', 'kundenort', 'kdplzort', 'kundenplzort'],
+  plz: ['plz', 'kdplz', 'postleitzahl', 'kundenplz'],
+  ort: ['ort', 'stadt'],
+  str: ['strasse', 'kdstrasse', 'kundenstrasse', 'strassehausnummer', 'strassenr'],
+  nr: ['kundennr', 'kundennummer', 'kdnr', 'knr', 'debitor', 'debitornr', 'debitorennummer'],
+  fz: ['zone', 'fahrzone'],
+  wint: ['wtintervall', 'wartungsintervall', 'intervall', 'wintervall', 'intervallmonate', 'intervallinmonaten'],
+  wpj: ['wartungenprojahr', 'wartungenjahr', 'anzahlwartungen', 'wartungen'],
+  aart: ['anlagenart', 'art', 'anlagentyp'],
+  bez: ['adname', 'anlagenname', 'objektname', 'objekt', 'bezeichnung', 'anlage', 'objektanlage', 'liegenschaft'],
+  sstr: ['standortstr', 'standortstrasse', 'objektstrasse', 'anlagenstrasse', 'objektstr'],
+  sort: ['standortort', 'objektort', 'anlagenort', 'standortplzort', 'objektplzort'],
+  splz: ['standortplz', 'objektplz'],
+  tech: ['techniker', 'zustaendigertechniker', 'technikerzustaendig', 'servicetechniker', 'zustaendig'],
+  wtyp: ['vertrag', 'wartungstyp', 'wartungsvertrag', 'vertragsart', 'instandhaltungsvertrag'],
+  wzj: ['zeitprojahr', 'wartungszeitprojahr', 'zeitjahr', 'zeit', 'geszeit', 'gesamtzeit'],
+  wz: ['zeitprowartung', 'wartungszeit', 'zeitwartung', 'zeitjewartung'],
+  anr: ['anlagennummer', 'anlagennr', 'anlnr'],
+  her: ['fabrikat', 'hersteller'],
+  typ: ['zentralentyp', 'typderzentrale', 'modell'],
+  ap: ['ansprechpartner', 'kontakt', 'kontaktperson'],
+  aptel: ['telefon', 'tel', 'telefonnummer'],
+  apmail: ['email', 'mail', 'emailadresse'],
+};
+export const NAMEN = { kz: 'Kunde (Kürzel)', name: 'KdName', ortplz: 'Ort/PLZ', plz: 'PLZ', ort: 'Ort', str: 'Straße', nr: 'Kunden-Nr.', fz: 'Zone', wint: 'Wt-Intervall (Monate)', wpj: 'Wartungen pro Jahr',
+  aart: 'Typ (Anlagenart)', bez: 'AdName (Objekt)', sstr: 'Standort-Str.', sort: 'Standort-Ort', splz: 'Standort-PLZ', tech: 'Techniker', wtyp: 'Vertrag', wzj: 'Zeit pro Jahr', wz: 'Zeit pro Wartung',
+  anr: 'Anlagennummer', her: 'Fabrikat', typ: 'Typ (der Zentrale)', ap: 'Ansprechpartner', aptel: 'Telefon', apmail: 'E-Mail' };
+export const FELDER_EDIT = ['name', 'kz', 'nr', 'str', 'ortplz', 'bez', 'aart', 'sstr', 'sort', 'anr', 'her', 'typ', 'tech', 'wtyp', 'wint', 'wpj', 'fz', 'wzj', 'wz'];
+const RECHTSFORM = new Set(['gmbh', 'mbh', 'ag', 'kg', 'ohg', 'ug', 'co', 'eg', 'ev', 'gbr', 'se', 'inc', 'ltd', 'haftungsbeschraenkt', 'und', 'u', 'e', 'v', 'kgaa', 'cokg']);
+export const SOLL_AUS = { 1: [false, false, false, true], 2: [false, true, false, true], 3: [true, true, true, false], 4: [true, true, true, true] };   // wie im BMA Prüfbuch
+
+/** Schlüssel für ähnliche Schreibweisen: ohne Groß-/Kleinschreibung, Umlaute, Satzzeichen und Rechtsformen */
+export const nkey = n => (UML(n).replace(/&/g, ' und ').replace(/\./g, '').match(/[a-z0-9]+/g) || []).filter(w => !RECHTSFORM.has(w)).join('');
+function aehnlichkeit(a, b) {   // 1 − Editierabstand / Länge
+  if (a === b) return 1;
+  const m = a.length, n = b.length; if (!m || !n) return 0;
+  let v = Array.from({ length: n + 1 }, (_, j) => j);
+  for (let i = 1; i <= m; i++) { const w = [i]; for (let j = 1; j <= n; j++) w[j] = Math.min(v[j] + 1, w[j - 1] + 1, v[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); v = w; }
+  return 1 - v[n] / Math.max(m, n);
+}
+export const aehnlichJa = (a, b) => !!a && !!b && (a === b || (Math.min(a.length, b.length) >= 5 && Math.abs(a.length - b.length) <= 4 && aehnlichkeit(a, b) >= 0.9));
+
+/** „PLZ Ort“ tolerant zerlegen → [plz, ort, art] mit art '' (korrekt), korr, vier (führende Null fehlte), nurplz, unklar */
+export function plzOrt(o) {
+  o = txt(o); if (!o) return ['', '', ''];
+  let m = o.match(/^(?:[A-Za-z]{1,2}\s*-\s*)?(\d{5})\s*[,;]?\s*(\D.*)$/);
+  if (m) return [m[1], txt(m[2]), o === `${m[1]} ${txt(m[2])}` ? '' : 'korr'];
+  if ((m = o.match(/^(\D.*?)[\s,;]+(\d{5})$/))) return [m[2], txt(m[1]), 'korr'];
+  if ((m = o.match(/^(\d{4})\s+(\D.*)$/))) return [m[1].padStart(5, '0'), txt(m[2]), 'vier'];
+  if (/^\d{5}$/.test(o)) return [o, '', 'nurplz'];
+  if (/^\d{4}$/.test(o)) return [o.padStart(5, '0'), '', 'nurplz'];
+  return ['', o, 'unklar'];
+}
+function anschrift(s, o, m, pf) {
+  s = txt(s); let raw = txt(o);
+  const mm = !raw && s.match(/^(.+?)[,;]\s*(?:[A-Za-z]{1,2}\s*-\s*)?(\d{4,5}\s+\D.*)$/);
+  if (mm) { s = txt(mm[1]); raw = txt(mm[2]); m.push(['info', `${pf}: Straße und „PLZ Ort“ standen in einer Zelle und wurden getrennt.`]); }
+  if (!s && !raw) return null;
+  const [plz, ort, art] = plzOrt(raw);
+  if (art === 'korr') m.push(['info', `${pf}: „${raw}“ → „${plz} ${ort}“ (Format korrigiert).`]);
+  else if (art === 'vier') m.push(['warnung', `${pf}: Die PLZ in „${raw}“ hat nur 4 Ziffern (Excel lässt die führende Null weg); als ${plz} übernommen. Bitte prüfen.`]);
+  else if (art === 'nurplz') m.push(['warnung', `${pf}: Zur PLZ ${plz} fehlt der Ort; so übernommen.`]);
+  else if (art === 'unklar') m.push(['warnung', `${pf}: „${raw}“ ist nicht im Format „PLZ Ort“ und wird als Ort übernommen.`]);
+  else if (!raw) m.push(['warnung', `${pf}: PLZ/Ort fehlt; nur die Straße wird übernommen.`]);
+  if (!s) m.push(['warnung', `${pf}: Die Straße fehlt; nur PLZ/Ort wird übernommen.`]);
+  else if (!/\d/.test(s)) m.push(['warnung', `${pf}: Die Hausnummer fehlt („${s}“); die Anschrift wird so übernommen.`]);
+  return { strasse: s, plz, ort };
+}
+const adrText = a => a ? [a.strasse, [a.plz, a.ort].filter(Boolean).join(' ')].filter(Boolean).join(', ') : '';
+/** gleich | ergaenzbar (eine Seite hat nur Teile, die passen) | widerspruch */
+function adrVergleich(a, b) {
+  if (!a || !b) return 'ergaenzbar';
+  const f = ['strasse', 'plz', 'ort'], n = x => norm(x).replace(/strasse$/, 'str');
+  let gleich = true;
+  for (const k of f) { const x = n(a[k]), y = n(b[k]); if (x && y && x !== y) return 'widerspruch'; if (x !== y) gleich = false; }
+  return gleich ? 'gleich' : 'ergaenzbar';
+}
+export const suchname = s => txt(s).toUpperCase().replace(/Ä/g, 'AE').replace(/Ö/g, 'OE').replace(/Ü/g, 'UE').replace(/ß/g, 'SS').slice(0, 18);
+const zahl = v => { const t = txt(v).replace(/\s/g, ''); if (!t) return null; const x = Number(/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(t) ? t.replace(/\./g, '').replace(',', '.') : t.replace(',', '.')); return isFinite(x) ? x : NaN; };
+const stunden = x => Math.round(x * 100) / 100;
+
+// ---------- Anlagentypen
+const TYP_TRENNER = /\s*[;,+&\n]\s*|\s+\/\s+|(?<!-)\s+und\s+/i;
+const TYPREGELN = [
+  ['BMA', /brandmelde|^bma\b|^bmz\b|^bma$|^bmz$|brandmeldeanl/],
+  ['EMA', /einbruch|^ema\b|^ema$|ueberfall|^uema|^uma\b|^ema\/uema/],
+  ['RWA', /^rwa|rauchundwaermeabzug|rauchwaermeabzug|rauchabzug|^nra\b/],
+  ['SAA', /sprachalarm|^saa|^ela\b|^ela$|elektroakust|^ens\b|^ens$|beschallung/],
+  ['FSA', /feststell|^fsa\b|^fsa$/],
+  ['SIBE', /sicherheitsbeleucht|notbeleucht|notlicht|^sibe|^sib\b|^sib$|fluchtweg(?:beleucht|leucht)/],
+];
+const UNKONKRET = /^(sicherheit(?!sbeleuchtung)\w*|sonstig\w*|divers\w*|allgemein\w*|anlagen?|technik|haustechnik|gebaeudetechnik|gefahrenmeld\w*|gma|gewerke|systeme?)$/;
+export function typenVon(zelle) {
+  const out = [], gesehen = new Set();
+  let teile = String(zelle ?? '').split(TYP_TRENNER).map(txt).filter(Boolean);
+  teile = teile.flatMap(t => { const s = t.split('/').map(txt).filter(Boolean); return s.length > 1 && s.every(x => typBekannt(x)) ? s : [t]; });   // „BMA/EMA“
+  for (const t of teile) if (!gesehen.has(t.toLowerCase())) { gesehen.add(t.toLowerCase()); out.push(t); }
+  return out;
+}
+const typKurz = t => { const m = txt(t).match(/^([A-ZÄÖÜ]{2,6})[\s-]+anlagen?$/i); return m && m[1] === m[1].toUpperCase() ? m[1] : txt(t); };
+const typSchluessel = t => { const k = UML(typKurz(t)).replace(/[^a-z0-9/]/g, ''); return k; };
+export function typBekannt(t) { const k = typSchluessel(t); for (const [c, re] of TYPREGELN) if (re.test(k)) return c; return ''; }
+/** Typ-Text → {key, name, eigen, vag}; eigene Typen (vorhanden oder neu) werden über Name/Kürzel erkannt */
+export function typZuordnen(t, typen, extra = {}) {
+  for (const [k, w] of Object.entries(extra)) if (typen[k] && (w || []).some(x => norm(x) && (norm(t) === norm(x) || norm(t).includes(norm(x))))) return { key: k, name: typen[k].name, eigen: !!typen[k].eigen };
+  const b = typBekannt(t); if (b) return { key: b, name: typen[b]?.name || b, eigen: false };
+  const name = typKurz(t), n = norm(name);
+  for (const [k, v] of Object.entries(typen || {})) if (norm(v.name) === n || norm(v.kurz) === n || norm(k) === n) return { key: k, name: v.name, eigen: !!v.eigen };
+  return { key: '', name, eigen: true, neu: true, vag: UNKONKRET.test(n) };
+}
+export function typKey(name, belegt) {
+  const b = (UML(name).toUpperCase().replace(/[^A-Z0-9]/g, '') || 'TYP').replace(/^\d+/, '');
+  let k = ('X' + b).slice(0, 6); let i = 2;
+  while (belegt.has(k)) k = ('X' + b).slice(0, 5) + i++;
+  return k;
+}
+
+// ---------- Verträge und Techniker
+const vKey = x => norm(String(x ?? '').replace(/\+/g, ' mit ')).replace(/vertrag/g, '');
+export function vertragZuordnen(v, liste, extra = {}) { const n = vKey(v); if (!n) return ''; for (const [w, l] of Object.entries(extra)) if ((l || []).some(x => vKey(x) === n)) return w; if (/^(kein|ohne|keiner|keinwartungsvertrag|ohnevertrag)$/.test(n)) return liste.find(x => /kein/i.test(x)) || 'Kein Wartungsvertrag'; return liste.find(x => vKey(x) === n) || ''; }
+const ersterGross = s => s.split(/(\s+|-)/).map(x => x && /\S/.test(x) && x !== '-' ? x[0].toUpperCase() + x.slice(1).toLowerCase() : x).join('');
+const tokens = s => UML(s).replace(/[^a-z\s-]/g, ' ').split(/[\s-]+/).filter(Boolean);
+/** Benutzer zu einem Techniker-Text: Name (Reihenfolge egal, Umlaute als ae/oe/ue), Kürzel, eindeutiger Nachname */
+export function technikerFinden(t, benutzer) {
+  const T = tokens(t).sort().join(' '); if (!T) return null;
+  let b = benutzer.find(u => tokens(u.name).sort().join(' ') === T); if (b) return b;
+  b = benutzer.filter(u => u.kuerzel && norm(u.kuerzel) === norm(t)); if (b.length === 1) return b[0];
+  const tt = tokens(t);
+  if (tt.length === 1) { b = benutzer.filter(u => tokens(u.name).slice(-1)[0] === tt[0] || tokens(u.name)[0] === tt[0]); if (b.length === 1) return b[0]; }
+  if (tt.length >= 2) { b = benutzer.filter(u => { const ut = tokens(u.name); return ut.length >= 2 && tt.includes(ut.at(-1)) && tt.some(x => x[0] === ut[0][0]); }); if (b.length === 1) return b[0]; }
+  return null;
+}
+/** „NACHNAME VORNAME“ (Servex-Kundenliste) → „Vorname Nachname“ */
+export const technikerLesbar = (t, format) => {
+  t = txt(t); if (!t) return '';
+  const gross = t === t.toUpperCase() && /[A-Z]/.test(t), l = t.split(/\s+/);
+  if (format === 'nachname-vorname' || (format !== 'vorname-nachname' && gross && l.length > 1)) return ersterGross(l.length > 1 ? [l.at(-1), ...l.slice(0, -1)].join(' ') : t);
+  return gross ? ersterGross(t) : t;
+};
+export const technikerFuerListe = t => { t = txt(t); if (!t) return ''; const l = t.split(/\s+/); return (l.length > 1 ? [l.at(-1), ...l.slice(0, -1)].join(' ') : t).toUpperCase().replace(/Ä/g, 'AE').replace(/Ö/g, 'OE').replace(/Ü/g, 'UE').replace(/ß/g, 'SS'); };
+
+// ---------- Kopfzeile
+export function kopfFinden(rows, extra = {}) {
+  const KP = Object.fromEntries(Object.entries(KOPF).map(([f, l]) => [f, [...(extra[f] || []).map(norm), ...l]]));
+  for (let i = 0; i < Math.min(rows.length, 30); i++) {
+    const hit = {}, r = rows[i] || [];
+    r.forEach((h, c) => {
+      const n = norm(h); if (!n) return;
+      let f = Object.keys(KP).find(k => KP[k].includes(n));
+      if (n === 'typ') f = 'aart' in hit ? 'typ' : 'aart';   // zwei Spalten „Typ“: Anlagentyp, dann Typ der Zentrale
+      if (f && !(f in hit)) hit[f] = c;
+    });
+    if (hit.ort !== undefined && hit.plz === undefined && hit.ortplz === undefined) { hit.ortplz = hit.ort; delete hit.ort; }   // „Ort“ allein = „PLZ Ort“
+    if (Object.keys(hit).length >= 3) return { k0: i, hit, unbekannt: r.map((h, c) => [c, txt(h)]).filter(([c, h]) => h && !Object.values(hit).includes(c)) };
+  }
+  return null;
+}
+
+/**
+ * Plan erstellen. rows: Tabelle (Zeilen × Zellen). opt: {einheit:'min'|'h', techniker:'auto'|'vorname-nachname'|'nachname-vorname', unbekannteTypen:'eigen'|'auslassen',
+ *   korrekturen:{Zeile:{Feld:Wert}}, zusammen:[{namen:[…], ziel}], technikerWahl:{Name klein: Benutzername | ''}}
+ * db: {kunden, objekte, anlagen, benutzer:[{name,kuerzel}], vertraege:[…], hersteller:[…], typen:{key:{name,kurz,eigen}}}
+ */
+export function kundenPlanen(rows, opt = {}, db = {}) {
+  const fehler = t => { const e = new Error(t); e.planFehler = true; throw e; };
+  if (!Array.isArray(rows) || !rows.length) fehler('Die Tabelle ist leer.');
+  const einheit = opt.einheit === 'h' ? 'h' : 'min', fak = einheit === 'h' ? 1 : 60;
+  const typen = db.typen || {}, vertraege = db.vertraege || [], benutzer = db.benutzer || [];
+  const glob = [];
+  const VL = db.vorlagen || {};
+  const kp = kopfFinden(rows, VL.kopf || {});
+  if (!kp) fehler('Es wurde keine Kopfzeile erkannt (erwartet z. B. Kunde, KdName, Ort/PlZ, Straße, Kunden-Nr., AdName, Typ …).');
+  const { k0, hit, unbekannt } = kp;
+  const fehlen = ['name'].filter(f => !(f in hit)).map(f => NAMEN[f]);
+  if (fehlen.length) fehler('Es fehlt die Spalte ' + fehlen.join(', ') + '.');
+  if (!('nr' in hit)) glob.push(['warnung', 'Die Spalte „Kunden-Nr.“ fehlt: Kunden werden nur am Namen erkannt; neue Kunden brauchen eine Kunden-Nr. (über „Korrigieren“ eintragen).']);
+  if (!('aart' in hit)) glob.push(['warnung', 'Die Spalte „Typ“ (Anlagenart) fehlt: Alle Anlagen werden als Brandmeldeanlage angelegt.']);
+  if (('sstr' in hit) !== ('sort' in hit)) glob.push(['warnung', 'Standort-Str. und Standort-Ort gehören zusammen; es ist nur eine der beiden Spalten vorhanden.']);
+  if ('wint' in hit && 'wpj' in hit) glob.push(['info', 'Es gibt „Wt-Intervall“ (Monate) und „Wartungen pro Jahr“; die Wartungen pro Jahr gehen vor.']);
+  if (rows.length >= MAX_ZEILEN) glob.push(['warnung', `Es werden höchstens ${MAX_ZEILEN} Zeilen gelesen; die Datei hat mehr. Bitte aufteilen.`]);
+  const spalten = Object.entries(hit).sort((a, b) => a[1] - b[1]).map(([f, c]) => ({ spalte: c + 1, text: txt(rows[k0][c]), feld: NAMEN[f] }))
+    .concat(unbekannt.map(([c, t]) => ({ spalte: c + 1, text: t, feld: '→ Notiz des Objekts' })));
+
+  // --- Zeilen lesen, Korrekturen und Zusammenführungen anwenden
+  const korr = opt.korrekturen || {}, zmap = {}, ohneDaten = [];
+  for (const e of opt.zusammen || []) for (const n of e.namen || []) if (txt(n)) zmap[txt(n).toLowerCase()] = txt(e.ziel);
+  const Z = [];
+  for (let i = k0 + 1; i < Math.min(rows.length, MAX_ZEILEN + k0 + 1); i++) {
+    const r = rows[i] || []; if (!r.some(c => txt(c))) continue;
+    const g = f => f in hit && hit[f] < r.length ? txt(r[hit[f]]) : '';
+    const z = { zeile: i + 1, m: [], w: {} };
+    for (const f of Object.keys(KOPF)) if (f in hit) z.w[f] = g(f);
+    if ('plz' in hit) { z.w.ortplz = txt(`${z.w.plz || ''} ${z.w.ort || z.w.ortplz || ''}`); delete z.w.plz; delete z.w.ort; }
+    if ('splz' in hit) { z.w.sort = txt(`${z.w.splz || ''} ${z.w.sort || ''}`); delete z.w.splz; }
+    z.zusatz = unbekannt.filter(([c]) => c < r.length && txt(r[c])).map(([c, t]) => [t, txt(r[c])]);
+    const k = korr[String(z.zeile)];
+    if (k && typeof k === 'object' && Object.keys(k).length) { for (const [f, v] of Object.entries(k)) if (FELDER_EDIT.includes(f)) z.w[f] = txt(v); z.m.push(['info', 'Diese Zeile wurde in der Vorschau korrigiert.']); z.korrigiert = true; }
+    z.w.nr = ganzText(z.w.nr); z.w.anr = ganzText(z.w.anr);
+    // Summen- und Zwischenzeilen (weder Kunde noch Kunden-Nr. noch Objekt- oder Anlagendaten) sind keine Fehler: mit Hinweis überspringen.
+    // Eine Zeile ohne Kunde, aber mit Anlagendaten bleibt eine Fehlerzeile.
+    if (!z.korrigiert && !['name', 'nr', 'bez', 'anr', 'aart', 'her', 'typ', 'sstr', 'sort', 'tech', 'wtyp'].some(f => z.w[f])) { ohneDaten.push(z.zeile); continue; }
+    z.roh = Object.fromEntries(FELDER_EDIT.map(f => [f, z.w[f] || '']));
+    const nm = z.w.name || '';
+    if (nm && zmap[nm.toLowerCase()] && zmap[nm.toLowerCase()] !== nm) { z.m.push(['info', `Kunde „${nm}“ wird mit „${zmap[nm.toLowerCase()]}“ zusammengeführt.`]); z.w.name = zmap[nm.toLowerCase()]; }
+    Z.push(z);
+  }
+  if (!Z.length) fehler('Die Tabelle enthält keine Datenzeilen.');
+  if (ohneDaten.length) glob.push(['info', `${ohneDaten.length === 1 ? 'Zeile' : 'Zeilen'} ${ohneDaten.slice(0, 20).join(', ')}${ohneDaten.length > 20 ? ' …' : ''} ohne Kunden- und Anlagendaten (z. B. Summen- oder Zwischenzeilen) ${ohneDaten.length === 1 ? 'wurde' : 'wurden'} übersprungen.`]);
+
+  // --- Zeilen prüfen
+  const neueTypen = {};   // Name klein → {name, key}
+  const belegt = new Set(Object.keys(typen));
+  const tn = {};
+  for (const z of Z) {
+    const w = z.w, m = z.m;
+    if (!w.name) m.push(['fehler', 'KdName (Kundenname) fehlt.']);
+    else if ((w.name.match(/\p{L}/gu) || []).length < 2) m.push(['fehler', `Kundenname „${w.name}“ ist unplausibel.`]);
+    if (w.name && (w.bez || '').length < 2) { m.push(['warnung', (w.bez ? `Bezeichnung (AdName) „${w.bez}“ ist zu kurz` : 'Bezeichnung (AdName) fehlt') + `: Der Kundenname wird als Objektbezeichnung übernommen.`]); w.bez = w.name; }
+    if (w.nr && !/^[\w\-./ ]{1,20}$/u.test(w.nr)) m.push(['fehler', `Kunden-Nr. „${w.nr}“ ist unplausibel (Buchstaben, Ziffern, - . /, höchstens 20 Zeichen).`]);
+    if (!w.str && !w.ortplz) { z.adr = null; z.adrLeer = true; } else z.adr = anschrift(w.str, w.ortplz, m, 'Kundenanschrift');
+    z.stand = (w.sstr || w.sort) ? anschrift(w.sstr, w.sort, m, 'Standort') : null;
+    z.standRoh = z.stand ? { ...z.stand } : null;
+    // Wartungen pro Jahr aus „Wartungen pro Jahr“ oder Wt-Intervall (Monate)
+    z.wpj = null;
+    const wp = zahl(w.wpj), wi = zahl(w.wint);
+    if (w.wpj) {
+      if (!(Number.isInteger(wp) && wp >= 0 && wp <= 52)) m.push(['fehler', `Wartungen pro Jahr „${w.wpj}“: bitte eine ganze Zahl von 0 bis 52.`]);
+      else { z.wpj = wp; if (wp > 0 && Number.isInteger(12 / wp)) z.intervall = 12 / wp; }
+    } else if (w.wint) {
+      if (!(Number.isInteger(wi) && wi >= 1 && wi <= 120)) m.push(['fehler', `Wt-Intervall „${w.wint}“: bitte eine ganze Zahl von 1 bis 120 (Monate) angeben.`]);
+      else {
+        z.wpj = 12 / wi; z.intervall = wi;
+        if (12 % wi && wi < 12) m.push(['warnung', `Wt-Intervall ${wi} Monate ist ungewöhnlich (üblich: 1, 2, 3, 4, 6, 12).`]);
+        if (wi > 12) m.push(['warnung', `Wt-Intervall ${wi} Monate (seltener als jährlich): Im Jahresplan wird die Anlage als jährlich (Q4) geführt; bitte die Quartale prüfen.`]);
+      }
+    }
+    if (z.wpj !== null && z.wpj > 4) m.push(['info', `${stunden(z.wpj)} Wartungen pro Jahr: Im Quartalsplan sind alle vier Quartale vorgesehen.`]);
+    z.nq = z.wpj === null ? null : z.wpj === 0 ? 0 : Math.min(4, Math.max(1, Math.round(z.wpj)));
+    // Zeiten (gespeichert: Stunden pro Jahr)
+    let wz = zahl(w.wz), wzj = zahl(w.wzj);
+    for (const [f, x, n] of [['wz', wz, 'Zeit pro Wartung'], ['wzj', wzj, 'Zeit pro Jahr']]) {
+      if (w[f] && (x === null || isNaN(x) || x < 0)) { m.push(['fehler', `${n} „${w[f]}“: bitte eine Zahl ab 0 angeben.`]); if (f === 'wz') wz = null; else wzj = null; }
+      else if (x !== null && !isNaN(x) && x / fak > (f === 'wz' ? 999 : 9999)) { m.push(['fehler', `${n} ${w[f]} ergibt ${stunden(x / fak)} h. Stimmt die gewählte Einheit (${einheit === 'h' ? 'Stunden' : 'Minuten'})?`]); if (f === 'wz') wz = null; else wzj = null; }
+    }
+    if (wz !== null && isNaN(wz)) wz = null;
+    if (wzj !== null && isNaN(wzj)) wzj = null;
+    if (wz !== null && wzj !== null && z.wpj) {
+      const soll = wz * z.wpj;
+      if (Math.abs(soll - wzj) > Math.max(0.01 * wzj, 0.01)) m.push(['warnung', `Zeit pro Jahr (${w.wzj}) passt nicht zu Zeit pro Wartung × Wartungen pro Jahr (${w.wz} × ${stunden(z.wpj)} = ${stunden(soll)}); übernommen wird die Zeit pro Jahr.`]);
+    }
+    z.zeit = wzj !== null ? stunden(wzj / fak) : wz !== null && z.wpj ? stunden(wz * z.wpj / fak) : null;
+    if (wz !== null && wzj === null && !z.wpj) m.push(['warnung', 'Zeit pro Wartung ohne Wt-Intervall: Die Zeit pro Jahr lässt sich nicht berechnen.']);
+    if (einheit === 'min' && z.zeit !== null && z.zeit > 0 && z.zeit < 0.25) m.push(['warnung', `Wartungszeit ${w.wzj || w.wz} Minuten ist sehr kurz. Sind Stunden gemeint? Dann oben die Einheit „Stunden“ wählen.`]);
+    if (z.zeit !== null && z.zeit > 500) m.push(['warnung', `Wartungszeit ${z.zeit} h im Jahr ist sehr hoch. Stimmt die Einheit?`]);
+    if (z.zeit === 0) m.push(['warnung', 'Wartungszeit ist 0.']);
+    // Zone: Ziffern ohne führende Nullen (wie die Auswahlliste)
+    if (/^\d+$/.test(w.fz || '')) { const v = String(+w.fz); if (v !== w.fz) m.push(['info', `Zone ${w.fz} → ${v}.`]); w.fz = v; }
+    for (const [f, n, lg] of [['fz', 'Zone', 20], ['anr', 'Anlagennummer', 40], ['wtyp', 'Vertrag', 60], ['typ', 'Typ der Zentrale', 60], ['her', 'Fabrikat', 60], ['kz', 'Kunde (Kürzel)', 30], ['tech', 'Techniker', 60], ['bez', 'Objekt', 150], ['name', 'Kundenname', 150]])
+      if ((w[f] || '').length > lg) m.push(['fehler', `${n}: höchstens ${lg} Zeichen.`]);
+    // Vertrag
+    z.vertrag = '';
+    if (w.wtyp) {
+      z.vertrag = vertragZuordnen(w.wtyp, vertraege, VL.vertraege || {});
+      if (!z.vertrag) { z.vertrag = w.wtyp; m.push(['info', `Vertrag „${w.wtyp}“ steht nicht in der Auswahlliste; er wird so übernommen.`]); }
+      else if (z.vertrag !== w.wtyp) m.push(['info', `Vertrag „${w.wtyp}“ → „${z.vertrag}“.`]);
+    }
+    if (z.nq === null) z.soll = /kein/i.test(z.vertrag) ? [false, false, false, false] : null;
+    else z.soll = z.nq === 0 ? [false, false, false, false] : SOLL_AUS[z.nq];
+    if (z.nq === 0 && z.vertrag && !/kein/i.test(z.vertrag)) m.push(['warnung', `0 Wartungen pro Jahr bei Vertrag „${z.vertrag}“.`]);
+    // Techniker
+    z.techniker = '';
+    if (w.tech) {
+      const b = technikerFinden(w.tech, benutzer) || technikerFinden(technikerLesbar(w.tech, opt.techniker), benutzer);
+      const wahl = (opt.technikerWahl || {})[w.tech.toLowerCase()];
+      if (b) { z.techniker = b.name; if (norm(b.name) !== norm(w.tech)) m.push(['info', `Techniker „${w.tech}“ → „${b.name}“.`]); }
+      else if (wahl) { z.techniker = wahl; m.push(['info', `Techniker „${w.tech}“ → „${wahl}“ (in der Vorschau gewählt).`]); }
+      else { z.techniker = technikerLesbar(w.tech, opt.techniker); z.techUnbekannt = true; m.push(['warnung', `Techniker „${w.tech}“ ist kein Benutzer; übernommen als „${z.techniker}“. Er lässt sich unten einem Benutzer zuordnen.`]); }
+      const key = tokens(w.tech).sort().join(' '); (tn[key] = tn[key] || new Set()).add(w.tech);
+    }
+    // Anlagentypen: mehrere in einer Zelle = mehrere Anlagen
+    z.ob = [];
+    const roh = 'aart' in hit ? typenVon(w.aart) : [];
+    for (const t of roh) {
+      const tz = typZuordnen(t, typen, VL.typen || {});
+      if (tz.neu) {
+        if (opt.unbekannteTypen === 'auslassen') { m.push(['warnung', `Anlagentyp „${t}“ ist unbekannt und wird ausgelassen (Einstellung oben).`]); continue; }
+        const nk = tz.name.toLowerCase();
+        if (!neueTypen[nk]) { const key = typKey(tz.name, belegt); belegt.add(key); neueTypen[nk] = { key, name: tz.name, vag: tz.vag }; }
+        tz.key = neueTypen[nk].key;
+        m.push([tz.vag ? 'warnung' : 'info', tz.vag ? `Anlagentyp „${t}“ ist unkonkret: Er wird als eigener Anlagentyp angelegt; die Anlage sollte später einem konkreten Typ zugeordnet werden.`
+          : `Anlagentyp „${t}“ gibt es noch nicht: Er wird als eigener Anlagentyp „${tz.name}“ angelegt (Prüfpunkte unter Einstellungen › Anlagentypen ergänzen).`]);
+      } else if (norm(t) !== norm(tz.name) && norm(t) !== norm(tz.key)) m.push(['info', `Typ „${t}“ → „${tz.name}“.`]);
+      if (!z.ob.some(o => o.typ === tz.key)) z.ob.push({ typ: tz.key, typName: tz.name, neuerTyp: !!tz.neu });
+    }
+    if (roh.length > 1 && z.ob.length > 1) m.push(['info', `Die Typ-Angabe enthält ${z.ob.length} Typen: Es werden ${z.ob.length} Anlagen angelegt (${z.ob.map(o => o.typName).join(', ')}); die Anlagennummer steht bei der ersten.`]);
+    if (!z.ob.length) { if (roh.length) { z.entfaellt = true; } else z.ob.push({ typ: 'BMA', typName: typen.BMA?.name || 'Brandmeldeanlage' }); if (!roh.length && 'aart' in hit) m.push(['warnung', 'Kein Anlagentyp angegeben: Brandmeldeanlage angenommen.']); }
+    z.ob.forEach((o, i) => { o.anr = i === 0 ? (w.anr || '') : ''; });
+    if (w.her && (db.hersteller || []).length && !(db.hersteller || []).some(h => norm(h) === norm(w.her))) m.push(['info', `Fabrikat „${w.her}“ steht nicht in der Herstellerliste; es wird so übernommen.`]);
+  }
+  for (const z of Z) { const t = z.w.tech; if (t) { const s = tn[tokens(t).sort().join(' ')]; if (s && s.size > 1) z.m.push(['warnung', `Techniker „${t}“ kommt in verschiedenen Schreibweisen vor: ${[...s].sort().join(', ')}.`]); } }
+
+  // --- Kunden: gleicher Name = ein Kunde; Kunden-Nr. eindeutig; Abgleich mit dem Bestand
+  const dbK = db.kunden || [], dbNr = {}, dbName = {};
+  for (const k of dbK) { for (const n of [k.nr, ...(k.nrs || [])]) if (txt(n)) dbNr[txt(n).toLowerCase()] = dbNr[txt(n).toLowerCase()] || k; (dbName[txt(k.name).toLowerCase()] = dbName[txt(k.name).toLowerCase()] || []).push(k); }
+  const dbZiel = {};   // Zusammenführen mit vorhandenem Kunden: Name klein → Kunde
+  for (const e of opt.zusammen || []) { const zl = dbName[txt(e.ziel).toLowerCase()]; if (zl && zl.length === 1) for (const n of e.namen || []) dbZiel[txt(n).toLowerCase()] = zl[0]; }
+  const G = {};
+  for (const z of Z) { z.gk = txt(z.w.name).toLowerCase(); if (z.gk) (G[z.gk] = G[z.gk] || []).push(z); }
+  const konflikte = [], nrGruppen = {}, umbenannt = new Set();
+  for (const [nk, L] of Object.entries(G)) {
+    const nrs = []; for (const z of L) { const n = z.w.nr; if (n && !nrs.some(x => x.toLowerCase() === n.toLowerCase())) nrs.push(n); }
+    let nr = nrs[0] || '', k = null;
+    const treffer = nrs.find(x => dbNr[x.toLowerCase()]);
+    if (treffer) {
+      k = dbNr[treffer.toLowerCase()]; nr = treffer;
+      if (txt(k.name).toLowerCase() !== nk) {
+        // gleiche Kunden-Nr., ähnlicher Name (Rechtsform, Schreibweise): Umbenennung als Änderung vorschlagen; ein ganz anderer Name bleibt ein Konflikt
+        if (aehnlichJa(nkey(L[0].w.name), nkey(k.name)) || nkey(L[0].w.name) === nkey(k.name)) { for (const z of L) z.umbenannt = { alt: k.name, neu: L[0].w.name }; umbenannt.add(k.id); L[0].m.push(['warnung', `Kunden-Nr. ${nr}: Der Kundenname hat sich geändert („${k.name}“ → „${L[0].w.name}“). Die Änderung wird mit dieser Zeile übernommen.`]); }
+        else { konflikte.push({ art: 'nr_db', nr, namen: [L[0].w.name, k.name], dbName: k.name }); L[0].m.push(['warnung', `Kunden-Nr. ${nr} gibt es schon als „${k.name}“ (Datei: „${L[0].w.name}“); die Anlagen kommen zu diesem Kunden, sein Name bleibt.`]); }
+      }
+    }
+    else if (dbZiel[nk]) { k = dbZiel[nk]; L[0].m.push(['info', `Kunde „${L[0].w.name}“ wird mit dem vorhandenen Kunden „${k.name}“ zusammengeführt.`]); }
+    else if (dbName[nk]?.length === 1) { k = dbName[nk][0]; L[0].m.push([nr && k.nr && nr.toLowerCase() !== String(k.nr).toLowerCase() ? 'warnung' : 'info', `Kunde „${L[0].w.name}“ gibt es schon${k.nr ? ` (Kunden-Nr. ${k.nr}${nr && nr.toLowerCase() !== String(k.nr).toLowerCase() ? `, Datei: ${nr}` : ''})` : ''}: Die Anlagen werden mit ihm verknüpft.`]); }
+    else if (dbName[nk]?.length > 1) for (const z of L) z.m.push(['fehler', `Es gibt ${dbName[nk].length} Kunden mit dem Namen „${z.w.name}“. Bitte eine eindeutige Kunden-Nr. angeben.`]);
+    if (k) nr = k.nr || nr;
+    for (const z of L) { z.kundeDb = k?.id || null; z.knr = z.w.nr || nr; z.nrs = nrs; z.w.nr = nr; }
+    if (nrs.length > 1) L[0].m.push(['info', `Der Kunde „${L[0].w.name}“ hat mehrere Kunden-Nrn. (${nrs.join(', ')}): Sie werden beim Kunden aufgeführt und den jeweiligen Anlagen zugeordnet.`]);
+    if (!nr && !k) for (const z of L) z.m.push(['fehler', 'Kunden-Nr. fehlt.']);
+    if (!k) for (const x of nrs) (nrGruppen[x.toLowerCase()] = nrGruppen[x.toLowerCase()] || []).push(nk);
+    const kz = L.map(z => z.w.kz).find(Boolean) || '';
+    for (const z of L) { if (z.w.kz && kz && z.w.kz.toLowerCase() !== kz.toLowerCase()) z.m.push(['warnung', `Kürzel „${z.w.kz}“ weicht vom Kürzel „${kz}“ desselben Kunden ab (das erste gilt).`]); z.w.kz = kz; }
+    if (L.length > 1) L[0].m.push(['info', `Der Kunde „${L[0].w.name}“ kommt in ${L.length} Zeilen vor und wird einmal angelegt.`]);
+  }
+  for (const [nr, nks0] of Object.entries(nrGruppen)) {
+    const nks = [...new Set(nks0)]; if (nks.length < 2) continue;
+    konflikte.push({ art: 'nr', nr: G[nks[0]][0].nrs.find(x => x.toLowerCase() === nr) || nr, namen: nks.map(x => G[x][0].w.name), zeilen: Object.fromEntries(nks.map(x => [G[x][0].w.name, G[x].map(z => z.zeile)])) });
+    for (const nk of nks.slice(1)) for (const z of G[nk]) z.m.push(['fehler', `Kunden-Nr. ${nr} gehört schon zu „${G[nks[0]][0].w.name}“ (Zeile ${G[nks[0]][0].zeile}); Kundennummern müssen eindeutig sein.`]);
+  }
+  const kzn = {}; for (const [nk, L] of Object.entries(G)) if (L[0].w.kz) (kzn[L[0].w.kz.toLowerCase()] = kzn[L[0].w.kz.toLowerCase()] || []).push(nk);
+  for (const nks of Object.values(kzn)) if (nks.length > 1) for (const nk of nks) G[nk][0].m.push(['warnung', `Kürzel „${G[nk][0].w.kz}“ gehört zu ${nks.length} verschiedenen Kunden.`]);
+  // ähnliche Schreibweisen (Datei untereinander und gegen den Bestand)
+  const pool = {};
+  for (const [nk, L] of Object.entries(G)) pool[nk] = { name: L[0].w.name, quelle: 'Datei', nrs: [...L[0].nrs], zeilen: L.map(z => z.zeile), db: L[0].kundeDb, key: nkey(nk) };
+  for (const k of dbK) { if (umbenannt.has(k.id)) continue; const nk = txt(k.name).toLowerCase(); if (pool[nk]) { pool[nk].quelle = 'Datei und Bestand'; pool[nk].db = k.id; } else pool[nk] = { name: k.name, quelle: 'Bestand', nrs: [k.nr, ...(k.nrs || [])].filter(Boolean), zeilen: [], db: k.id, key: nkey(nk) }; }
+  const keys = Object.keys(pool), eltern = Object.fromEntries(keys.map(x => [x, x]));
+  const wurzel = x => { while (eltern[x] !== x) { eltern[x] = eltern[eltern[x]]; x = eltern[x]; } return x; };
+  const eimer = {}; for (const x of keys) (eimer[pool[x].key.slice(0, 2)] = eimer[pool[x].key.slice(0, 2)] || []).push(x);
+  for (const L of Object.values(eimer)) for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++)
+    if ((pool[L[i]].quelle !== 'Bestand' || pool[L[j]].quelle !== 'Bestand') && aehnlichJa(pool[L[i]].key, pool[L[j]].key)) eltern[wurzel(L[i])] = wurzel(L[j]);
+  const cl = {}; for (const x of keys) (cl[wurzel(x)] = cl[wurzel(x)] || []).push(x);
+  const aehnlich = [];
+  for (const L of Object.values(cl)) {
+    if (L.length < 2 || !L.some(x => pool[x].quelle !== 'Bestand')) continue;
+    const dbn = L.filter(x => pool[x].db).map(x => pool[x].name);
+    aehnlich.push({ namen: L.map(x => ({ name: pool[x].name, quelle: pool[x].quelle, nrs: pool[x].nrs, zeilen: pool[x].zeilen })), ziele: dbn.length ? dbn : L.map(x => pool[x].name) });
+    for (const x of L) if (pool[x].zeilen.length) G[x][0].m.push(['warnung', `Kunde „${pool[x].name}“ kommt in ähnlicher Schreibweise vor: ${L.filter(y => y !== x).map(y => `„${pool[y].name}“`).join(', ')}. Bitte prüfen und ggf. zusammenführen.`]);
+  }
+  // Kundenanschrift ergänzen
+  for (const L of Object.values(G)) {
+    const mit = L.find(z => z.adr);
+    for (const z of L) {
+      if (!z.adrLeer) continue;
+      if (mit) { z.adr = mit.adr; z.m.push(['info', `Keine Kundenanschrift angegeben: Es gilt die Anschrift aus Zeile ${mit.zeile}.`]); }
+      else if (z.kundeDb) z.m.push(['info', 'Keine Kundenanschrift angegeben: Der Kunde ist schon angelegt, seine Anschrift bleibt.']);
+      else { const st = L.map(x => x.stand).find(Boolean); if (st) { z.adr = { ...st }; z.m.push(['warnung', 'Keine Kundenanschrift angegeben: Die Objektanschrift (Standort) wird als Kundenanschrift übernommen.']); } else z.m.push(['warnung', 'Weder Kundenanschrift noch Standort angegeben: Die Anschrift bleibt leer.']); }
+    }
+  }
+  for (const z of Z) {   // Objektanschrift
+    const kAdr = z.adr || (z.kundeDb ? (({ strasse, plz, ort }) => ({ strasse, plz, ort }))(dbK.find(k => k.id === z.kundeDb) || {}) : null);
+    if (z.stand && kAdr && adrVergleich(z.stand, kAdr) === 'gleich') z.m.push(['info', 'Standort entspricht der Kundenanschrift.']);
+    if (!z.stand) { z.objAdr = kAdr ? { ...kAdr } : null; if (!z.w.sstr && !z.w.sort) z.m.push(['info', 'Kein Standort angegeben: Das Objekt erhält die Kundenanschrift.']); }
+    else z.objAdr = z.stand;
+  }
+  // doppelte Anlagennummern in der Datei
+  const anrGes = {};
+  for (const z of Z) if (z.w.anr) { const k = z.w.anr.toLowerCase(); if (anrGes[k]) z.m.push(['warnung', `Anlagennummer ${z.w.anr} steht schon in Zeile ${anrGes[k]}.`]); else anrGes[k] = z.zeile; }
+
+  // --- Abgleich mit dem Bestand: 1. Anlagennummer beim selben Kunden, 2. Objekt + Typ (+ passende/leere Anlagennummer)
+  const dbO = db.objekte || [], dbA = (db.anlagen || []).map(a => { const o = dbO.find(x => x.id === a.objekt) || {}; return { ...a, _o: o, _kunde: o.kunde, _ok: norm(o.name) }; });
+  const benutzt = {}, eigene = z => z.kundeDb ? dbA.filter(a => a._kunde === z.kundeDb) : [];
+  const nt = s => norm(s);
+  for (const z of Z) for (const ob of z.ob) Object.assign(ob, { vorhanden: false, diff: [], dbId: null, doppelt: null, imObjekt: false, perAnr: false });
+  for (const z of Z) for (const ob of z.ob) if (ob.anr && z.kundeDb) { const t = eigene(z).find(a => !benutzt[a.id] && nt(a.anr) === nt(ob.anr)); if (t) { ob.dbId = t.id; ob.perAnr = true; benutzt[t.id] = z.zeile; } }
+  for (const z of Z) {
+    const ok = norm(z.w.bez);
+    for (const ob of z.ob) {
+      if (ob.dbId || !z.kundeDb) continue;
+      const kand = eigene(z).filter(a => !benutzt[a.id] && a._ok === ok && (!a.typ || a.typ === ob.typ) && (!ob.anr || !nt(a.anr) || nt(a.anr) === nt(ob.anr)))
+        .sort((a, b) => (z.objAdr && adrVergleich(z.objAdr, a._o) === 'widerspruch') - (z.objAdr && adrVergleich(z.objAdr, b._o) === 'widerspruch') || (!!nt(a.anr) !== !!ob.anr) - (!!nt(b.anr) !== !!ob.anr));
+      const c = kand[0];
+      if (c && !(z.objAdr && adrVergleich(z.objAdr, c._o) === 'widerspruch' && eigene(z).some(a => a._ok === ok && adrVergleich(z.objAdr, a._o) !== 'widerspruch'))) { ob.dbId = c.id; benutzt[c.id] = z.zeile; }
+    }
+  }
+  // 3. geänderte Anlagennummer: gleiches Objekt und gleicher Typ, beide Seiten haben eine (andere) Nummer – nur wenn die Zuordnung eindeutig ist
+  //    (genau eine noch nicht zugeordnete Anlage im Bestand und genau eine solche Zeile in der Datei); sonst bleibt es „neu“ + „nicht mehr in der Liste“.
+  const offenZ = []; for (const z of Z) for (const ob of z.ob) if (!ob.dbId && z.kundeDb && ob.anr) offenZ.push({ z, ob, ok: norm(z.w.bez) });
+  for (const { z, ob, ok } of offenZ) {
+    if (ob.dbId) continue;
+    const kand = eigene(z).filter(a => !benutzt[a.id] && a._ok === ok && (!a.typ || a.typ === ob.typ) && nt(a.anr) && nt(a.anr) !== nt(ob.anr));
+    const gleich = offenZ.filter(x => !x.ob.dbId && x.z.kundeDb === z.kundeDb && x.ok === ok && x.ob.typ === ob.typ);
+    if (kand.length === 1 && gleich.length === 1) { ob.dbId = kand[0].id; ob.anrNeu = true; benutzt[kand[0].id] = z.zeile; }
+  }
+  const neuInDatei = [], anrDb = {}; for (const a of dbA) if (txt(a.anr)) anrDb[nt(a.anr)] = a;
+  for (const z of Z) {
+    const w = z.w, ok = norm(w.bez);
+    z.kdiff = [];
+    for (const ob of z.ob) {
+      const nm = `„${w.bez}“ (${ob.typName}${ob.anr ? ', Anl.-Nr. ' + ob.anr : ''})`;
+      if (ob.dbId) {
+        const a = dbA.find(x => x.id === ob.dbId); ob.vorhanden = true;
+        const add = (k, feld, alt, neu, wert = neu, ziel = 'anlage') => ob.diff.push({ k, feld, alt: txt(alt), neu: txt(neu), wert, ziel, art: txt(alt) ? 'geaendert' : 'ergaenzt' });
+        if (z.techniker && norm(a.techniker) !== norm(z.techniker)) add('techniker', 'Techniker', a.techniker, z.techniker);
+        if (z.vertrag && norm(a.vertrag) !== norm(z.vertrag)) add('vertrag', 'Vertrag', a.vertrag, z.vertrag);
+        if (z.zeit !== null && Math.abs((+a.zeit || 0) - z.zeit) > 0.009) add('zeit', 'Wartungszeit im Jahr (h)', a.zeit ? String(a.zeit).replace('.', ',') : '', String(z.zeit).replace('.', ','), z.zeit);
+        if (z.soll && JSON.stringify(a.soll || [true, true, true, true]) !== JSON.stringify(z.soll)) add('soll', 'Wartungsquartale', (a.soll || [true, true, true, true]).map((x, i) => x ? 'Q' + (i + 1) : '').filter(Boolean).join(' ') || 'keine', z.soll.map((x, i) => x ? 'Q' + (i + 1) : '').filter(Boolean).join(' ') || 'keine', z.soll);
+        if (z.intervall && +a.intervall !== z.intervall && !(!a.intervall && z.soll && z.intervall === Math.round(12 / Math.max(1, z.soll.filter(Boolean).length)) && JSON.stringify(a.soll || [true, true, true, true]) === JSON.stringify(z.soll)))
+          add('intervall', 'Wt-Intervall (Monate)', a.intervall || '', String(z.intervall), z.intervall);
+        if (w.her && norm(a.hersteller) !== norm(w.her)) add('hersteller', 'Fabrikat', a.hersteller, w.her);
+        if (w.typ && norm(a.modell) !== norm(w.typ)) add('modell', 'Typ der Zentrale', a.modell, w.typ);
+        if (ob.anr && !txt(a.anr)) add('anr', 'Anlagennummer', '', ob.anr);
+        if (ob.anrNeu) add('anr', 'Anlagennummer', a.anr, ob.anr);
+        if (z.knr && norm(a.knr) !== norm(z.knr) && z.nrs.length > 1) add('knr', 'Kunden-Nr. der Anlage', a.knr, z.knr);
+        if (w.fz && norm(a._o.zone) !== norm(w.fz)) add('zone', 'Zone', a._o.zone, w.fz, w.fz, 'objekt');
+        if (ob.perAnr && w.bez && norm(a._o.name) !== ok) add('oname', 'Objektbezeichnung', a._o.name, w.bez, w.bez, 'objekt');
+        if (z.stand) { const v = adrVergleich(z.stand, a._o); if (v === 'widerspruch' || (v === 'ergaenzbar' && adrText(z.stand) !== adrText(a._o) && (!txt(a._o.strasse) || !txt(a._o.ort)))) add('oadr', 'Objektanschrift', adrText(a._o), adrText(z.stand), z.stand, 'objekt'); }
+        if (ob.diff.length) { const ne = ob.diff.filter(d => d.art === 'ergaenzt').length, ng = ob.diff.length - ne; z.m.push([ng ? 'warnung' : 'info', `Anlage ${nm} gibt es schon (erkannt über ${ob.perAnr ? 'die Anlagennummer' : ob.anrNeu ? 'Objekt und Typ, die Anlagennummer hat sich geändert' : 'Objekt und Typ'}): ${[ne ? `${ne} Ergänzung(en)` : '', ng ? `${ng} Änderung(en)` : ''].filter(Boolean).join(' und ')}.`]); }
+        else z.m.push(['info', `Anlage ${nm} gibt es schon; keine Änderungen.`]);
+        if (a.ehemalig) z.m.push(['warnung', `Anlage ${nm} ist als ehemalig gekennzeichnet; sie wird wieder als betreut geführt.`]), ob.diff.push({ k: 'ehemalig', feld: 'Ehemalig', alt: 'ja', neu: 'nein', wert: false, ziel: 'anlage', art: 'geaendert' });
+        continue;
+      }
+      let dup = neuInDatei.find(x => x.gk === z.gk && x.ok === ok && x.typ === ob.typ && nt(x.anr) === nt(ob.anr) && adrVergleich(z.objAdr, x.adr) !== 'widerspruch');
+      if (!dup && z.kundeDb) { const d = eigene(z).find(a => a._ok === ok && a.typ === ob.typ && nt(a.anr) === nt(ob.anr)); if (d) dup = { zeile: benutzt[d.id] || '–' }; }
+      if (dup) { ob.doppelt = dup.zeile; z.m.push(['warnung', `Anlage ${nm} steht schon in Zeile ${dup.zeile} (gleiches Objekt, gleicher Typ, ${ob.anr ? 'gleiche' : 'keine'} Anlagennummer) und wird nicht doppelt angelegt. Ist es eine weitere Anlage, bitte über „Korrigieren“ eine eigene Anlagennummer eintragen.`]); continue; }
+      neuInDatei.push({ zeile: z.zeile, gk: z.gk, ok, typ: ob.typ, anr: ob.anr, adr: z.objAdr });
+      if (z.kundeDb && dbO.some(o => o.kunde === z.kundeDb && norm(o.name) === ok)) { ob.imObjekt = true; z.m.push(['info', `Neue Anlage ${nm} im vorhandenen Objekt „${w.bez}“.`]); }
+      if (ob.anr && anrDb[nt(ob.anr)] && anrDb[nt(ob.anr)]._kunde !== z.kundeDb) z.m.push(['warnung', `Die Anlagennummer ${ob.anr} gehört schon zu einer Anlage eines anderen Kunden; sie wird trotzdem übernommen.`]);
+    }
+    if (z.kundeDb) {   // Kundendaten ergänzen
+      const k = dbK.find(x => x.id === z.kundeDb) || {};
+      if (z.umbenannt) z.kdiff.push({ k: 'kname', feld: 'Kundenname', alt: z.umbenannt.alt, neu: z.umbenannt.neu, wert: z.umbenannt.neu, art: 'geaendert' });
+      if (w.kz && norm(k.kz) !== norm(w.kz) && norm(w.kz) !== norm(suchname(k.name))) z.kdiff.push({ k: 'kz', feld: 'Kürzel des Kunden', alt: txt(k.kz), neu: w.kz, wert: w.kz, art: txt(k.kz) ? 'geaendert' : 'ergaenzt' });
+      if (z.adr && !z.adrLeer) { const v = adrVergleich(z.adr, k); if (v === 'widerspruch' || (v === 'ergaenzbar' && (!txt(k.strasse) || !txt(k.ort) || !txt(k.plz)))) z.kdiff.push({ k: 'kadr', feld: 'Kundenanschrift', alt: adrText(k), neu: adrText(z.adr), wert: z.adr, art: adrText(k) ? 'geaendert' : 'ergaenzt' }); }
+      const fehltNr = z.nrs.filter(x => norm(x) !== norm(k.nr) && !(k.nrs || []).some(y => norm(y) === norm(x)));
+      if (fehltNr.length) z.kdiff.push({ k: 'nrs', feld: 'Weitere Kunden-Nrn.', alt: (k.nrs || []).join(', '), neu: [...(k.nrs || []), ...fehltNr].join(', '), wert: [...(k.nrs || []), ...fehltNr], art: 'ergaenzt' });
+    }
+    const aktiv = z.ob.filter(o => !o.doppelt);
+    z.status = z.entfaellt ? 'entfaellt' : aktiv.some(o => !o.vorhanden) ? 'neu' : aktiv.some(o => o.diff.length) || z.kdiff.length ? 'geaendert' : !aktiv.length ? 'doppelt' : 'vorhanden';
+  }
+  const gesK = new Set();   // gleiche Kundenänderung nur einmal
+  for (const z of Z) { z.kdiff = z.kdiff.filter(d => { const k = `${z.gk}|${d.k}|${d.neu.toLowerCase()}`; if (gesK.has(k)) return false; gesK.add(k); return true; }); if (z.status === 'geaendert' && !z.kdiff.length && !z.ob.some(o => !o.doppelt && o.diff.length)) z.status = 'vorhanden'; }
+  for (const z of Z) if (z.m.some(([s]) => s === 'fehler') && ['neu', 'geaendert', 'doppelt', 'vorhanden'].includes(z.status)) z.status = 'fehler';
+  if (konflikte.some(k => k.art === 'nr')) glob.push(['fehler', 'Mindestens eine Kunden-Nr. gehört in der Datei zu verschiedenen Kundennamen. Die betroffenen Zeilen werden erst nach dem Zusammenführen oder einer Korrektur übernommen.']);
+  // vorhandene Anlagen, die in der Liste fehlen (Vorschlag: als ehemalig kennzeichnen)
+  const kDa = new Set(Z.filter(z => z.kundeDb && z.status !== 'fehler').map(z => z.kundeDb)), aDa = new Set(Z.filter(z => z.status !== 'fehler').flatMap(z => z.ob.map(o => o.dbId).filter(Boolean)));
+  const fehlend = dbA.filter(a => !a.ehemalig && !aDa.has(a.id)).map(a => ({ id: a.id, bez: a.bez, typ: a.typ, anr: a.anr || '', objekt: a._o.name || '', kunde: (dbK.find(k => k.id === a._kunde) || {}).name || '', kundeInListe: kDa.has(a._kunde) }));
+  // Techniker ohne Benutzer
+  const tech = {};
+  for (const z of Z) if (z.techUnbekannt && z.status !== 'fehler') { const k = z.w.tech.toLowerCase(); (tech[k] = tech[k] || { text: z.w.tech, als: z.techniker, zeilen: [] }).zeilen.push(z.zeile); }
+  const summe = { zeilen: Z.length, fehler: Z.filter(z => z.status === 'fehler').length, warnungen: Z.reduce((s, z) => s + z.m.filter(([x]) => x === 'warnung').length, 0),
+    kundenNeu: new Set(Z.filter(z => !z.kundeDb && z.status !== 'fehler' && z.status !== 'entfaellt').map(z => z.gk)).size, kundenVorhanden: new Set(Z.filter(z => z.kundeDb && z.status !== 'fehler').map(z => z.gk)).size,
+    anlagenNeu: Z.filter(z => z.status !== 'fehler').reduce((s, z) => s + z.ob.filter(o => !o.vorhanden && !o.doppelt).length, 0),
+    anlagenGeaendert: Z.filter(z => z.status !== 'fehler').reduce((s, z) => s + z.ob.filter(o => o.diff.length).length, 0),
+    anlagenVorhanden: Z.filter(z => z.status !== 'fehler').reduce((s, z) => s + z.ob.filter(o => o.vorhanden && !o.diff.length).length, 0),
+    doppelt: Z.reduce((s, z) => s + z.ob.filter(o => o.doppelt).length, 0), ohneDaten: ohneDaten.length,
+    kundenUmbenannt: new Set(Z.filter(z => z.umbenannt && z.status !== 'fehler').map(z => z.kundeDb)).size, reaktivieren: Z.filter(z => z.status !== 'fehler').reduce((s, z) => s + z.ob.filter(o => o.diff.some(d => d.k === 'ehemalig')).length, 0), entfaellt: Z.filter(z => z.status === 'entfaellt').length, neueTypen: Object.values(neueTypen).length };
+  return { zeilen: Z, spalten, glob, kopfzeile: k0 + 1, konflikte, aehnlich, fehlend, techniker: Object.values(tech), neueTypen: Object.values(neueTypen), summe, optionen: { einheit, techniker: opt.techniker || 'auto', unbekannteTypen: opt.unbekannteTypen || 'eigen' } };
+}
+
+/** Kundenliste im Format der Servex-Kundenliste (wie die Ausgabe des BMA Prüfbuchs): eine Zeile je Anlage */
+export const LISTE_KOPF = ['Kunde', 'KdName', 'Ort/PlZ', 'Straße', 'Kunden-Nr.', 'Zone', 'Wt-Intervall', 'Typ', 'AdName', 'Standort-Str.', 'Standort-Ort', 'Techniker', 'Vertrag', 'Zeit pro Jahr', 'Zeit pro Wartung', 'Anlagennummer', 'Fabrikat', 'Typ'];
+/** Wt-Intervall in Monaten: das beim Import gemerkte, solange es zu den Wartungsquartalen passt (sonst aus den Quartalen) */
+export function intervallVon(a) {
+  const nq = (a.soll || [true, true, true, true]).filter(Boolean).length, i = +a.intervall;
+  if (i >= 1 && (nq ? Math.min(4, Math.max(1, Math.round(12 / i))) === nq : false)) return i;
+  return nq ? Math.round(12 / nq) : 0;
+}
+export function kundenlisteZeilen(db, { minuten = true, zoneStellen = 4 } = {}) {
+  const out = [], vText = v => { const n = vKey(v); const m = { basis: 'Basisvertrag', premium: 'Premiumvertrag', premiumplus: 'Premium Plus', basismitbegehung: 'Basisvertrag mit Begehung', premiummitbegehung: 'Premiumvertrag mit Begehung' }; return m[n] || v || ''; };
+    for (const a of db.anlagen || []) {
+    if (a.ehemalig) continue;
+    const o = (db.objekte || []).find(x => x.id === a.objekt) || {}, k = (db.kunden || []).find(x => x.id === o.kunde) || {};
+    const nq = (a.soll || [true, true, true, true]).filter(Boolean).length, mj = (+a.zeit || 0) * (minuten ? 60 : 1);
+    out.push([k.kz || suchname(k.name), k.name || '', [k.plz, k.ort].filter(Boolean).join(' '), k.strasse || '', a.knr || k.nr || '', /^\d+$/.test(o.zone || '') ? String(o.zone).padStart(zoneStellen, '0') : (o.zone || ''),
+      intervallVon(a) || '', db.typen?.[a.typ]?.name || a.typ || '', o.name || '', o.strasse || '', [o.plz, o.ort].filter(Boolean).join(' '), technikerFuerListe(a.techniker), vText(a.vertrag),
+      mj ? Math.round(mj * 100) / 100 : '', mj && nq ? Math.round(mj / nq * 100) / 100 : '', a.anr || '', a.hersteller || '', a.modell || '']);
+  }
+  return out.sort((x, y) => String(x[1]).localeCompare(String(y[1]), 'de') || String(x[8]).localeCompare(String(y[8]), 'de'));
+}
