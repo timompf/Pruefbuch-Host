@@ -138,6 +138,7 @@ def db():
         d.execute("PRAGMA synchronous=NORMAL")
         d.execute("PRAGMA busy_timeout=60000")
         if cfg.get("geraet"):
+            d.execute("PRAGMA secure_delete=ON")     # gelöschte Inhalte (Schlüsselpakete, Sitzungen) werden überschrieben
             K.funktionen(d)          # ver- und entschlüsseln in den Sichten (siehe kopplung.sichten)
         lokal.db = d
     return d
@@ -1080,13 +1081,16 @@ class Handler(BaseHTTPRequestHandler):
     def anmelden_geraet(self, d, x, login, pw, key, n):
         """Anmeldung an einem gekoppelten Gerät (seit 1.5.2 ohne Passwort-Prüfwert): Das Passwort gilt als richtig, wenn es das Schlüsselpaket des
         gebundenen Kontos öffnet – oder, ohne Paket (erste Anmeldung, Sperrfrist abgelaufen, Passwort geändert), wenn der Server es bestätigt."""
+        server_da = False
         if K.frist_abgelaufen() or not d.execute("SELECT 1 FROM benutzer WHERE login=?", (login,)).fetchone():
             try:
                 K.stamm_holen(timeout=8)      # Frist abgelaufen oder Konto noch unbekannt: frischen Stand vom Server holen, wenn er erreichbar ist
+                server_da = True
             except (K.Netz, K.HostFehler):
                 pass
         K.frist_pruefen()
-        if K.frist_abgelaufen():
+        frist = K.frist_abgelaufen()
+        if frist and not server_da:
             raise Fehler(403, "Die Sperrfrist ist abgelaufen: Seit dem letzten Kontakt mit dem Server ist zu viel Zeit vergangen. Die Daten bleiben verschlüsselt; "
                               "anmelden geht erst wieder mit Verbindung zum Server (Netzwerk, VPN oder Bluetooth).", {"frist": True})
         g = d.execute("SELECT id,name FROM benutzer WHERE id=?", (K.m_hol("hub_gebunden"),)).fetchone()
@@ -1096,7 +1100,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if not r or not r["aktiv"]:
                 raise Fehler(401, "Anmeldename oder Passwort ist falsch.")
-            K.entsperren(r, pw)
+            K.entsperren(r, pw, ueber_server=frist)        # Frist abgelaufen, Server erreichbar: nur der Server öffnet
         except Fehler as e:
             if e.code == 401:
                 with versuche_sperre:
