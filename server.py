@@ -1196,14 +1196,19 @@ class Handler(BaseHTTPRequestHandler):
                         fehler.append({"id": a.get("id") if isinstance(a, dict) else None, "code": e.code, "fehler": e.text})
                         # Revision und Abgleich: Hat ein Gerät an einem Protokoll weitergearbeitet, das am Server inzwischen abgeschlossen ist
                         # (oder umgekehrt), bleibt der Stand des Servers; die Fassung des Geräts wird als Konflikt aufgehoben statt verworfen.
-                        if e.code == 409 and isinstance(a, dict) and a.get("art") in ("pruefung", "einsatz") and isinstance(a.get("felder"), dict) and isinstance(a.get("id"), str) and ID_OK.match(a["id"]):
+                        # Seit 1.5.2 gilt das für jede abgelehnte Änderung eines gekoppelten Geräts (z. B. Rechte inzwischen geändert): nichts geht verloren.
+                        protokoll_konflikt = e.code == 409 and isinstance(a, dict) and a.get("art") in ("pruefung", "einsatz")
+                        geraet = bool(ich.get("hub")) and e.code in (403, 409, 422)
+                        if (protokoll_konflikt or geraet) and isinstance(a, dict) and isinstance(a.get("felder"), dict) and isinstance(a.get("id"), str) and ID_OK.match(a["id"]):
                             alt = d.execute("SELECT d FROM daten WHERE id=?", (a["id"],)).fetchone()
-                            if alt:
-                                dd = _json(alt["d"], {})
-                                for k, v in list(a["felder"].items())[:200]:
+                            if alt or geraet:
+                                dd = _json(alt["d"], {}) if alt else {}
+                                von = ich["name"] if not geraet else ("%s · %s (nicht übernommen: %s)" % (ich["name"], ich.get("hub_name") or "Gerät", e.text))[:300]
+                                felder = dict(a["felder"], **({"weg": True} if a.get("weg") else {}))
+                                for k, v in list(felder.items())[:200]:
                                     if FELD_OK.match(str(k)) and k not in REV_FELDER and k != "protokoll" and dd.get(k) != v:
                                         d.execute("INSERT INTO konflikte(datensatz,art,feld,verworfen,behalten,von,zeit) VALUES(?,?,?,?,?,?,?)",
-                                                  (a["id"], a["art"], k, json.dumps(v, ensure_ascii=False)[:200000], json.dumps(dd.get(k), ensure_ascii=False)[:200000], ich["name"], jetzt()))
+                                                  (a["id"], a.get("art"), k, json.dumps(v, ensure_ascii=False)[:200000], json.dumps(dd.get(k), ensure_ascii=False)[:200000], von, jetzt()))
                 d.execute("COMMIT")
             except Exception:
                 d.execute("ROLLBACK")
