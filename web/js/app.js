@@ -1,6 +1,7 @@
 // BMA Servicebuch – Start, Anmeldung, Navigation, Übersicht (Wartungsverzeichnis), Kunden/Objekte/Anlagen, Termine, Vorgänge (Aufträge und Einsätze)
 import { A, UI, $, $$, esc, de, heute, fristRest, dialog, frage, felder, lesen, pflicht, toast, klein, sortDe, jahrVon, quartalVon, mehrzahl, btListe, btAuswahl, btGewaehlt } from './kern.js';
 import * as SP from './speicher.js';
+import './karten.js';      // Listen am Handy als Karten (seit 1.5.3)
 import { S, hol, liste, speichere, loesche, api, beobachte } from './speicher.js';
 import * as F from './fach.js';
 import { anlageAnsicht, posText } from './anlage.js';

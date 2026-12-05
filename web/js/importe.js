@@ -389,7 +389,7 @@ function vorschau(d, P, fehler) {
     <label class="check"><input type="checkbox" id="mi-ersetzen"> Alle vorhandenen Meldegruppen ersetzen</label>
     ${nGeaendert ? `<label class="check"><input type="checkbox" id="mi-aendern"> ${mehrzahl(nGeaendert, 'Gruppe weicht', 'Gruppen weichen')} vom Bestand ab: aus der Datei neu aufbauen (sonst werden nur fehlende Melder ergänzt)</label>` : ''}
     <p>${mehrzahl(gr.size, 'Gruppe', 'Gruppen')}, ${[...gr.values()].reduce((s, g) => s + g.n, 0)} Melder</p>
-    <div class="tabelle-rahmen klein"><table class="liste eng"><thead><tr><th></th><th>MG</th><th>Melder</th><th>Typ</th><th>Text</th><th>Ring</th><th>Bestand</th></tr></thead><tbody>
+    <div class="tabelle-rahmen klein"><table class="liste eng breit"><thead><tr><th></th><th>MG</th><th>Melder</th><th>Typ</th><th>Text</th><th>Ring</th><th>Bestand</th></tr></thead><tbody>
     ${[...gr.entries()].sort((x, y) => x[0] - y[0]).slice(0, 600).map(([mg, g]) => `<tr><td><input type="checkbox" data-miaus="${mg}" checked aria-label="MG ${mg} übernehmen"></td><td>${mg}</td><td>${g.n}${P.einz ? `<br><small class="mut">${esc(bereiche(g.nrs))}</small>` : ''}</td><td>${esc([...g.typen].map(t => typNorm(t) || t + ' (?)').join(', '))}</td><td>${esc(g.text || '')}</td><td>${esc(g.ring || '')}</td>
       <td>${alt.has(mg) ? (d._diff[mg] ? `<span class="marke gelb">${esc(d._diff[mg])}</span>` : '<span class="marke grau">gleich</span>') : '<span class="marke blau">neu</span>'}</td></tr>`).join('')}</tbody></table></div>`;
 }
