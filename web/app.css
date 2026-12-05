@@ -337,7 +337,7 @@ input.kurz{width:4.5em}
 .liste td{overflow-wrap:break-word}dd,.karte,.kachel,h1,h2,h3,.daten dt{overflow-wrap:anywhere}
 .liste th{overflow-wrap:normal;hyphens:auto}
 .b:not(.mini):not(.chip){white-space:normal;text-align:center}
-.marke,.chip{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle}
+.marke{display:inline-block;max-width:100%;white-space:normal;overflow-wrap:anywhere;vertical-align:middle}.chip{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle}
 .kacheln{align-items:stretch}.kachel{display:flex;flex-direction:column;justify-content:flex-start}
 .daten{grid-template-columns:minmax(7rem,max-content) minmax(0,1fr)}
 .daten dd:empty::after{content:'–';color:var(--mut)}
