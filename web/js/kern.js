@@ -8,6 +8,13 @@ export const $$ = (s, w = document) => [...w.querySelectorAll(s)];
 export const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const pad = n => String(n).padStart(2, '0');
 export const uid = (p = '') => p + (crypto.randomUUID ? crypto.randomUUID().replace(/-/g, '').slice(0, 20) : Date.now().toString(36) + Math.random().toString(36).slice(2, 12));
+/** Restzeit der Sperrfrist (Sekunden) → „noch 9 Tage“, „noch 1 Tag und 5 Std.“, „noch 7 Std.“; unter 2 Tagen als Warnung (rot) */
+export const fristRest = sek => {
+  if (sek == null) return '';
+  const t = Math.floor(sek / 86400), h = Math.floor((sek % 86400) / 3600);
+  const txt = sek <= 0 ? 'abgelaufen' : t >= 2 ? `noch ${t} Tage` : t === 1 ? `noch 1 Tag und ${h} Std.` : `noch ${Math.max(1, h)} Std.`;
+  return sek < 2 * 86400 ? `<span class="fehler">${txt} ohne Server</span>` : `${txt} ohne Server`;
+};
 export const heute = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 export const jetztIso = () => { const d = new Date(); return `${heute()} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; };
 export const de = s => { const m = String(s || '').match(/^(\d{4})-(\d\d)-(\d\d)(?:[ T](\d\d:\d\d))?/); return m ? `${m[3]}.${m[2]}.${m[1]}${m[4] ? ' ' + m[4] : ''}` : (s || ''); };

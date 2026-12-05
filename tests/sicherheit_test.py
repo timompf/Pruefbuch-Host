@@ -902,6 +902,17 @@ def app_dienst_nur_fuer_die_app():
         U.ende()
 
 
+@fall
+def restzeit_der_sperrfrist_im_status():
+    U = Umgebung()
+    try:
+        U.start_host(); U.einrichten(("tom",)); T = U.koppeln("G1", "tom"); U.jetzt("G1", T)
+        st = req(U.url("G1"), "/geraet/status")[1]
+        pruefe(isinstance(st.get("frist_rest"), int) and 13 * 86400 < st["frist_rest"] <= 14 * 86400, "Status nennt die Restzeit der Sperrfrist", st.get("frist_rest"))
+    finally:
+        U.ende()
+
+
 # ====================================================================== Ablauf
 if __name__ == "__main__":
     wahl = set(sys.argv[1:])
