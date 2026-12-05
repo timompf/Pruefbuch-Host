@@ -742,6 +742,45 @@ def hintergrund():
             log.exception("Fehler bei der nächtlichen Sicherung")
 
 
+def stand_pfad():
+    return os.path.join(pfad(cfg["daten"]), "stand.json")
+
+
+def stand_merken():
+    """Kennung und erreichten Stand (seq) neben der Datenbank festhalten – nur bereits gespeicherte Stände, daher nie höher als die Datenbank."""
+    try:
+        x = {"kennung": meta("kennung"), "seq": int(meta("seq", "0"))}
+        with open(stand_pfad() + ".tmp", "w", encoding="utf-8") as f:
+            json.dump(x, f)
+        os.replace(stand_pfad() + ".tmp", stand_pfad())
+    except (OSError, ValueError, sqlite3.Error):
+        log.exception("Stand nicht gemerkt")
+
+
+def stand_pruefen():
+    """Beim Start des Servers: Liegt die Datenbank hinter dem zuletzt gemerkten Stand, wurde eine Sicherung zurückgespielt. Dann bekommt der Server
+    eine neue Kennung – gekoppelte Geräte und Browser laden daraufhin seinen Stand vollständig neu, statt an einem höheren Stand weiterzumachen."""
+    try:
+        with open(stand_pfad(), encoding="utf-8") as f:
+            x = json.load(f)
+    except (OSError, ValueError):
+        return False
+    seq = int(meta("seq", "0"))
+    if x.get("kennung") == meta("kennung") and seq < int(x.get("seq") or 0):
+        neu = secrets.token_hex(8)
+        db().execute("UPDATE meta SET v=? WHERE k='kennung'", (neu,))
+        verlauf("Server", "Wiederherstellung erkannt", "Stand %d statt %d – neue Serverkennung, Geräte laden den Stand neu" % (seq, int(x["seq"])))
+        log.warning("Datenbank liegt hinter dem gemerkten Stand (%s < %s): Sicherung zurückgespielt, neue Kennung %s", seq, x["seq"], neu)
+        return True
+    return False
+
+
+def stand_takt():
+    while True:
+        time.sleep(5)
+        stand_merken()
+
+
 def datei_pfad(fid):
     return os.path.join(pfad(cfg["daten"]), "dateien", fid[:2], fid)
 
@@ -1915,6 +1954,9 @@ def main():
         ctx.load_cert_chain(pfad(cfg["zertifikat"]), pfad(cfg["schluessel"]))
         srv.socket = ctx.wrap_socket(srv.socket, server_side=True)
     threading.Thread(target=hintergrund, daemon=True).start()
+    stand_pruefen()
+    stand_merken()
+    threading.Thread(target=stand_takt, daemon=True).start()
     if meta("bt_an") == "1":            # Abgleich der App über Bluetooth (Einstellungen › Benutzer)
         ok_bt, txt_bt = K.bt_starten()
         log.info("Bluetooth: %s", txt_bt)

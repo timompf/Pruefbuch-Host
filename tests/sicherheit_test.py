@@ -675,6 +675,48 @@ def sperrfrist_altes_paket_getilgt():
         U.ende()
 
 
+@fall
+def wiederherstellung_einer_sicherung_erkannt():
+    import glob
+    U = Umgebung()
+    try:
+        U.start_host(); U.einrichten(())
+        T = U.koppeln("G1", "admin"); U.jetzt("G1", T)
+        kennung = req(U.host, "/api/status")[1]["kennung"]
+        datei = req(U.host, "/api/sicherung", {}, U.A)[1]["datei"]
+        U.sync(U.host, U.A, {"id": "r1", "art": "notiz", "basis": 0, "felder": {"anlage": "a1", "text": "nach der Sicherung"}})
+        U.jetzt("G1", T); pruefe(U.hol(U.url("G1"), T, "r1").get("d"), "Gerät hat r1")
+        time.sleep(11)                    # der Server merkt sich seinen Stand regelmäßig
+        U.stopp("host")
+        sd = os.path.join(U.tmp, "daten")
+        quelle = [q for q in glob.glob(os.path.join(sd, "sicherung", "*")) if os.path.basename(q) == os.path.basename(datei)][0]
+        shutil.copy(quelle, os.path.join(sd, "servicebuch.db"))
+        for e in ("-wal", "-shm"):
+            if os.path.exists(os.path.join(sd, "servicebuch.db" + e)):
+                os.remove(os.path.join(sd, "servicebuch.db" + e))
+        U.start_host(); U.admin_neu()
+        pruefe(req(U.host, "/api/status")[1]["kennung"] != kennung, "Server erkennt die Wiederherstellung (neue Kennung)")
+        U.sync(U.host, U.A, {"id": "r3", "art": "notiz", "basis": 0, "felder": {"anlage": "a1", "text": "nach der Wiederherstellung"}})
+        U.jetzt("G1", T); U.jetzt("G1", T)
+        pruefe(U.hol(U.url("G1"), T, "r3").get("d") and U.hol(U.url("G1"), T, "r1").get("fehlt"), "Gerät folgt dem wiederhergestellten Stand")
+    finally:
+        U.ende()
+
+
+@fall
+def geraet_mit_stand_ueber_dem_server_laedt_neu():
+    U = Umgebung()
+    try:
+        U.start_host(); U.einrichten(())
+        T = U.koppeln("G1", "admin"); U.jetzt("G1", T)
+        U.setmeta("G1", "hub_seit", 99999)
+        U.sync(U.host, U.A, {"id": "r9", "art": "notiz", "basis": 0, "felder": {"anlage": "a1", "text": "neu am Server"}})
+        U.jetzt("G1", T); U.jetzt("G1", T)
+        pruefe(U.hol(U.url("G1"), T, "r9").get("d"), "Stand des Geräts über dem des Servers: Gerät lädt neu")
+    finally:
+        U.ende()
+
+
 # ====================================================================== Ablauf
 if __name__ == "__main__":
     wahl = set(sys.argv[1:])
