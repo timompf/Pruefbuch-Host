@@ -913,6 +913,17 @@ def restzeit_der_sperrfrist_im_status():
         U.ende()
 
 
+@fall
+def paket_ohne_signaturschluessel():
+    g = open(os.path.join(BASIS, "android", "app", "build.gradle.kts"), encoding="utf-8").read()
+    import re
+    pruefe(not re.search(r'(storePassword|keyPassword)\s*=\s*"', g), "kein Kennwort des Signaturschlüssels in build.gradle.kts")
+    a = open(os.path.join(BASIS, ".gitattributes"), encoding="utf-8").read()
+    pruefe("android/keystore/ export-ignore" in a, "Signaturschlüssel nicht in der ZIP (export-ignore)")
+    w = open(os.path.join(BASIS, ".github", "workflows", "android.yml"), encoding="utf-8").read()
+    pruefe("SB_KEYSTORE_B64" in w and "secrets." in w, "Lauf auf GitHub nimmt den Schlüssel aus den Secrets")
+
+
 # ====================================================================== Ablauf
 if __name__ == "__main__":
     wahl = set(sys.argv[1:])
