@@ -180,6 +180,8 @@ def a_bilder(ctx, ids):
         pg.set_viewport_size({"width": w, "height": 844})
         for h in ["#/", "#/vorgaenge/auftraege", "#/termine", "#/anlage/a1/maengel", "#/anlage/a1/technik", "#/anlage/%s/uebersicht" % ids["aid"], "#/kalender", "#/einstellungen/benutzer", "#/listen"]:
             gehe(pg, h, 0.6); pg.screenshot(path="/tmp/sb_bilder/%d_%s.png" % (w, h.strip("#/").replace("/", "_")[:40] or "start"), full_page=True)
+    pg.set_viewport_size({"width": 390, "height": 844}); gehe(pg, "#/termine"); pg.click("#menue-knopf"); pg.wait_for_timeout(200)
+    pg.screenshot(path="/tmp/sb_bilder/390_menue_offen.png")
     pg.close()
 
 
@@ -256,8 +258,43 @@ def a_datenblock(ctx, ids):
     pg.close()
 
 
+def a_menue(ctx, ids):
+    pg = seite(ctx); pg.set_viewport_size({"width": 390, "height": 844}); gehe(pg, "#/")
+    k = pg.locator("#menue-knopf")
+    pruef(k.count() == 1 and k.is_visible() and not pg.locator(".kopf nav").is_visible(), "Handy: Menü-Knopf statt Menüleiste")
+    pruef(k.get_attribute("aria-expanded") == "false", "Menü zu (aria-expanded=false)")
+    k.click(); pg.wait_for_timeout(200)
+    sp = pg.evaluate("getComputedStyle(document.querySelector('.kopf nav')).gridTemplateColumns.split(' ').length")
+    pruef(pg.locator(".kopf nav").is_visible() and pg.locator(".kopf nav a").count() == 8 and sp == 3 and k.get_attribute("aria-expanded") == "true", "Menü offen: 8 Einträge im Raster mit 3 Spalten", sp)
+    pruef(not pg.evaluate(UEBERLAUF_JS), "offenes Menü ragt nicht über den Rand", pg.evaluate(UEBERLAUF_JS))
+    pg.locator(".kopf nav a", has_text="Vorgänge").click(); pg.wait_for_timeout(400)
+    pruef(pg.evaluate("location.hash").startswith("#/vorgaenge") and not pg.locator(".kopf nav").is_visible(), "Auswahl führt zur Seite und schließt das Menü")
+    k.click(); pg.keyboard.press("Escape"); pg.wait_for_timeout(200)
+    pruef(not pg.locator(".kopf nav").is_visible(), "Escape schließt das Menü")
+    k.click(); pg.mouse.click(200, 700); pg.wait_for_timeout(200)
+    pruef(not pg.locator(".kopf nav").is_visible(), "Tippen daneben schließt das Menü")
+    pg.set_viewport_size({"width": 1400, "height": 900}); pg.wait_for_timeout(200)
+    pruef(not k.is_visible() and pg.locator(".kopf nav").is_visible(), "PC: Menüleiste, kein Menü-Knopf")
+    pg.close()
+
+
+def a_kalender(ctx, ids):
+    pg = seite(ctx); pg.set_viewport_size({"width": 390, "height": 844}); gehe(pg, "#/kalender", 0.6)
+    w = pg.evaluate("(() => { const t = document.querySelector('table.kalender'); return [t.scrollWidth, t.parentElement.clientWidth, document.documentElement.scrollWidth, document.documentElement.clientWidth]; })()")
+    pruef(w[0] <= w[1] + 1 and w[2] <= w[3], "Handy: Monat passt in sieben Spalten", w)
+    heute = time.strftime("%Y-%m-%d")
+    tag = pg.locator('.kaltag[data-d="%s"]' % heute)
+    pruef(tag.count() == 1 and tag.locator(".kpunkt").count() >= 1, "Tag mit Termin zeigt eine Markierung")
+    pruef(pg.locator("table.kalender .kterm").first.is_visible() is False, "Handy: Terminknöpfe nicht im Monatsraster")
+    tag.click(); pg.wait_for_timeout(300)
+    pruef(pg.locator("#ka-tag .kterm", has_text=WORT[:20]).count() >= 1, "Antippen des Tages zeigt seine Termine darunter")
+    pg.set_viewport_size({"width": 1400, "height": 900}); gehe(pg, "#/kalender", 0.6)
+    pruef(pg.locator("table.kalender .kterm", has_text=WORT[:20]).first.is_visible() and not pg.locator(".kaltag").first.is_visible() and not pg.locator("#ka-tag").is_visible(), "PC: Termine stehen wie bisher im Tag")
+    pg.close()
+
+
 NUR_AUF_WUNSCH = {"bilder": a_bilder}
-ABSCHNITTE = {"start": a_start, "kopplung": a_kopplung, "navigation": a_navigation, "meinegeraete": a_meinegeraete, "karten": a_karten, "raster": a_raster, "datenblock": a_datenblock, "ueberlauf": a_ueberlauf}
+ABSCHNITTE = {"start": a_start, "kopplung": a_kopplung, "navigation": a_navigation, "meinegeraete": a_meinegeraete, "karten": a_karten, "raster": a_raster, "datenblock": a_datenblock, "ueberlauf": a_ueberlauf, "menue": a_menue, "kalender": a_kalender}
 
 if __name__ == "__main__":
     with sync_playwright() as p:
