@@ -293,8 +293,37 @@ def a_kalender(ctx, ids):
     pg.close()
 
 
+def wisch(pg, sel, dx, dy=0):
+    """Wischgeste (Touch-Ereignisse) auf dem ersten passenden Element; dx < 0 = nach links."""
+    pg.evaluate("""([sel, dx, dy]) => { const el = document.querySelector(sel); const b = el.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + Math.min(b.height / 2, 40);
+      const t = (cx, cy) => new Touch({ identifier: 7, target: el, clientX: cx, clientY: cy });
+      el.dispatchEvent(new TouchEvent('touchstart', { touches: [t(x, y)], changedTouches: [t(x, y)], bubbles: true, cancelable: true }));
+      el.dispatchEvent(new TouchEvent('touchend', { touches: [], changedTouches: [t(x + dx, y + dy)], bubbles: true, cancelable: true })); }""", [sel, dx, dy])
+    pg.wait_for_timeout(450)
+
+
+def a_wischen(ctx, ids):
+    pg = seite(ctx); pg.set_viewport_size({"width": 390, "height": 844})
+    gehe(pg, "#/anlage/a1/uebersicht", 0.6)
+    wisch(pg, "#haupt .kacheln", -120); pruef(pg.evaluate("location.hash") == "#/anlage/a1/technik", "nach links wischen: nächster Reiter", pg.evaluate("location.hash"))
+    wisch(pg, "#haupt h1", 120); pruef(pg.evaluate("location.hash") == "#/anlage/a1/uebersicht", "nach rechts wischen: vorheriger Reiter", pg.evaluate("location.hash"))
+    wisch(pg, "#haupt h1", 120); pruef(pg.evaluate("location.hash") == "#/anlage/a1/uebersicht", "am ersten Reiter: kein Umlauf")
+    wisch(pg, "#haupt h1", -30, 200); pruef(pg.evaluate("location.hash") == "#/anlage/a1/uebersicht", "senkrechte Bewegung wechselt nicht")
+    wisch(pg, "#haupt h1", -40); pruef(pg.evaluate("location.hash") == "#/anlage/a1/uebersicht", "kurze Bewegung wechselt nicht")
+    gehe(pg, "#/anlage/a1/matrix", 0.6)
+    if pg.locator("table.matrix").count():
+        wisch(pg, "table.matrix", -120); pruef(pg.evaluate("location.hash") == "#/anlage/a1/matrix", "Wischen auf der Steuermatrix wechselt nicht")
+    gehe(pg, "#/anlage/a1/uebersicht", 0.6)
+    wisch(pg, "#haupt input, #haupt select", -120); pruef(pg.evaluate("location.hash") == "#/anlage/a1/uebersicht" or pg.locator("#haupt input, #haupt select").count() == 0, "Wischen in einem Eingabefeld wechselt nicht")
+    gehe(pg, "#/vorgaenge/auftraege", 0.5)
+    wisch(pg, "#haupt h1", -120); pruef(pg.evaluate("location.hash") == "#/vorgaenge/instandsetzung", "Vorgänge: Wischen wechselt den Unterreiter", pg.evaluate("location.hash"))
+    gehe(pg, "#/einstellungen/geraet", 0.8)
+    wisch(pg, "#haupt h2", -120); pruef(pg.evaluate("location.hash") == "#/einstellungen/info", "Einstellungen: Wischen wechselt den Tab", pg.evaluate("location.hash"))
+    pg.close()
+
+
 NUR_AUF_WUNSCH = {"bilder": a_bilder}
-ABSCHNITTE = {"start": a_start, "kopplung": a_kopplung, "navigation": a_navigation, "meinegeraete": a_meinegeraete, "karten": a_karten, "raster": a_raster, "datenblock": a_datenblock, "ueberlauf": a_ueberlauf, "menue": a_menue, "kalender": a_kalender}
+ABSCHNITTE = {"start": a_start, "kopplung": a_kopplung, "navigation": a_navigation, "meinegeraete": a_meinegeraete, "karten": a_karten, "raster": a_raster, "datenblock": a_datenblock, "ueberlauf": a_ueberlauf, "menue": a_menue, "kalender": a_kalender, "wischen": a_wischen}
 
 if __name__ == "__main__":
     with sync_playwright() as p:
