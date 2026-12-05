@@ -361,11 +361,10 @@ table.liste.karten td.aktionen>.b{flex:1 1 calc(50% - 6px);margin:0;justify-cont
   .kopf.offen .menueknopf{background:var(--akzent-h);border-color:var(--akzent);color:var(--akzent)}
 }
 /* Version 1.5.3: Kalender am Handy – Monat in sieben Spalten, Termine als Punkte, gewählter Tag als Liste darunter */
-.kaltag,.ka-tagliste{display:none}
 @media (max-width:700px){
   .tabelle-rahmen:has(>.kalender){overflow:visible}
   .kalender{min-width:0}.kalender th{padding:3px 0;font-size:.8rem}
-  .kalender td{height:auto;padding:0}.kalender td>.tag,.kalender td>.kterm{display:none}
+  .kalender td{height:auto;padding:0}
   .kaltag{display:flex;flex-direction:column;align-items:center;gap:3px;width:100%;min-height:3rem;padding:5px 0;border:0;background:none;font:inherit;color:var(--text);cursor:pointer}
   .kaltag .kz{font-weight:600;font-size:.9rem}.kaltag .kpunkte{display:flex;gap:3px;align-items:center;min-height:8px}.kaltag small{font-size:.7rem;color:var(--mut)}
   .kpunkt{width:7px;height:7px;border-radius:50%;background:var(--blau)}.kpunkt.eigen{background:var(--gelb)}.kpunkt.erledigt{opacity:.4}
