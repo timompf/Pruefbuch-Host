@@ -55,11 +55,12 @@ def einrichten(pg):
       const aid = m.speichere('anlage', null, { objekt: oid, kunde: kid, typ: 'bma', bez: wort, soll: [1, 1, 1, 1], gruppen: [], netz: [], steuer: [], seiten: {}, angelegt: h });
       const tid = m.speichere('termin', null, { anlage: aid, jahr: +h.slice(0, 4), quartal: Math.ceil(+h.slice(5, 7) / 3), datum: h, art: 'Wartung', techniker: 'Anna Admin', notiz: wort, erledigt: false });
       m.speichere('mangel', null, { anlage: aid, datum: h, von: 'Anna Admin', text: 'Mangel mit ' + wort, art: 'Defekt', status: 'offen' });
+      m.speichere('mangel', null, { anlage: aid, datum: h, von: 'Anna Admin', text: 'Mangel aus dem Bericht', art: 'Defekt', status: 'offen', quelle: 'Sachverständigenprüfung durch die Prüforganisation Nord' });
       const au = m.speichere('auftrag', null, { anlage: aid, nummer: '2026-7777', datum: h, titel: 'Auftrag ' + wort, status: 'offen', positionen: [], verlauf: [] });
       const eid = m.speichere('einsatz', null, { anlage: aid, art: 'instandsetzung', titel: 'Instandsetzung Test', datum: h, techniker: 'Anna Admin', auftrag: au, status: 'offen' });
       await m.abgleich?.();
       const pid = (m.liste('pruefung')[0] || {}).id || '';
-      return { kid, oid, aid, tid, au, eid, pid };
+      return { kid, oid, aid, tid, au, eid, pid, tag: h };
     }""", [LANG, WORT])
     pg.wait_for_timeout(1500)
     return ids
@@ -225,6 +226,7 @@ UEBERLAUF_JS = """() => { const D = document.documentElement, W = D.clientWidth,
     const cs = getComputedStyle(e), b = e.getBoundingClientRect();
     if (cs.overflowX === 'visible' && e.clientWidth > 0 && e.scrollWidth > e.clientWidth + 1 && !rollt(e)) r.push('Schrift ragt heraus: ' + name(e) + ' ' + e.scrollWidth + '>' + e.clientWidth);
     if (b.width > 0 && b.right > W + 1 && !rollt(e)) r.push('ragt über den Rand: ' + name(e) + ' rechts ' + Math.round(b.right));
+    if (cs.textOverflow === 'ellipsis' && e.scrollWidth > e.clientWidth + 1 && !e.closest('.kopf')) r.push('Text abgeschnitten: ' + name(e));
   }
   return [...new Set(r)].slice(0, 8); }"""
 
@@ -282,8 +284,7 @@ def a_kalender(ctx, ids):
     pg = seite(ctx); pg.set_viewport_size({"width": 390, "height": 844}); gehe(pg, "#/kalender", 0.6)
     w = pg.evaluate("(() => { const t = document.querySelector('table.kalender'); return [t.scrollWidth, t.parentElement.clientWidth, document.documentElement.scrollWidth, document.documentElement.clientWidth]; })()")
     pruef(w[0] <= w[1] + 1 and w[2] <= w[3], "Handy: Monat passt in sieben Spalten", w)
-    heute = time.strftime("%Y-%m-%d")
-    tag = pg.locator('.kaltag[data-d="%s"]' % heute)
+    tag = pg.locator('.kaltag[data-d="%s"]' % ids["tag"])      # Tag des Testtermins (nicht „heute“: Lauf über Mitternacht)
     pruef(tag.count() == 1 and tag.locator(".kpunkt").count() >= 1, "Tag mit Termin zeigt eine Markierung")
     pruef(pg.locator("table.kalender .kterm").first.is_visible() is False, "Handy: Terminknöpfe nicht im Monatsraster")
     tag.click(); pg.wait_for_timeout(300)
