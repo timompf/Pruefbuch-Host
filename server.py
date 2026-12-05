@@ -2044,6 +2044,8 @@ def main():
         ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         ctx.minimum_version = ssl.TLSVersion.TLSv1_2
         ctx.load_cert_chain(z[0], z[1])
+    if https and not z:
+        raise SystemExit("Das Zertifikat aus einstellungen.json (zertifikat/schluessel) lässt sich nicht lesen.")
     if https:
         srv.socket = ctx.wrap_socket(srv.socket, server_side=True)
         HTTPS.update(port=int(cfg["port"]), fp=z[2])

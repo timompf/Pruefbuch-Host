@@ -10,6 +10,16 @@ Aufwand: klein = bis etwa ein halber Tag, mittel = ein bis zwei Tage, groß = me
 
 ---
 
+## Offen nach 1.5.2 (aus dem Prüfbericht 1.5.1)
+
+- **Daten am Server verschlüsseln** (Bericht M8 / Vorschlag 20): eigener Ausbauschritt. Zu entscheiden: Paket „cryptography“ am Server (bisher
+  „nur Python“), wie der Server ohne angemeldetes Konto arbeitet (nächtliche Sicherung, Postausgang, Bluetooth-Abgleich), Schlüssel je Konto
+  eingepackt (Entscheidung „jedes Konto öffnet“ steht), Umgang mit Sicherungen und dem Export.
+- **Echte Hardware**: Android-Gerät (Keystore, FLAG_SECURE, Zugangswert der Oberfläche, Kamera, Druck) und Bluetooth (Windows- und
+  Linux-PC, gesicherte RFCOMM-Verbindung, Abbruch und Wiederaufnahme) – Testanleitung in „Änderungen ab 1.5.1.md“.
+- **Signaturschlüssel wechseln**: neuen Schlüssel als GitHub-Secrets hinterlegen (android/keystore/LIES-MICH.txt), danach Neuinstallation der
+  App auf allen Handys.
+
 ## Neu in 1.5.1 (Kopplung überarbeitet)
 
 - **Netzwerk und Bluetooth:** Koppeln und Abgleich über beide Wege; von selbst Netzwerk, sonst Bluetooth; festlegbar am Gerät.

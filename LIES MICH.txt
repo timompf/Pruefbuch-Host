@@ -1,4 +1,4 @@
-BMA Servicebuch – Version 1.5.1
+BMA Servicebuch – Version 1.5.2
 ================================
 
 Neu aufgebaute Zusammenführung von „BMA Prüfbuch“ (Server-Hosting V 0.0.9.7 / Version 97) und
@@ -121,6 +121,46 @@ Neu in Version 1.3 (die zuvor weggelassenen Funktionen beider Programme, Importe
   verschlüsselte Sicherungen.
 
 
+Neu in Version 1.5.2 (Korrekturen aus dem Prüfbericht 1.5.1: Kopplung, Gerätesperre, Bluetooth, Verschlüsselung, Sperrfrist)
+- Gerätesperre in zwei Stufen: Die Sperre des Administrators hebt nur ein Administrator auf; die eigene Sperre setzt und löst das Konto selbst.
+  Die Geräteliste zeigt, wer gesperrt hat. Neu koppeln hebt eine Sperre nicht mehr auf.
+- Kopplung: Die Gerätekennung vergibt der Server. Ein schon eingerichtetes Gerät koppelt neu nur angemeldet mit dem gebundenen Konto – oder
+  nach „Gerät leeren“ (Rückfrage mit der Zahl nicht gesendeter Änderungen); es koppelt dann als neues Gerät. Ein fremdes Gerät lässt sich
+  damit nicht mehr mit dem Code des eigenen Kontos übernehmen. Ein Code eines anderen Kontos wird abgelehnt, ohne verbraucht zu werden.
+- Kopplungsanträge: Den eigenen Antrag gibt eine andere Person frei (Vier-Augen). Fehlversuche mit Codes werden gebremst (auch bei
+  gleichzeitigen Versuchen) und wie zurückgezogene Anträge im Verlauf vermerkt.
+- Geräte-Kennwörter: Ein Gerät hat zwei – das Status-Kennwort (liegt im Klartext, erlaubt nur Stammdaten, Sperren und den Schlüssel gegen das
+  Passwort) und das Daten-Kennwort (liegt verschlüsselt). Wer die Datenbankdatei eines Geräts kopiert, kommt damit nicht an Daten des Servers.
+  Geräte aus 1.5.1 tauschen beim ersten Abgleich von selbst.
+- Kein Passwort-Prüfwert mehr auf Geräten: Das Passwort gilt am Gerät als richtig, wenn es das Schlüsselpaket öffnet – sonst bestätigt es der
+  Server. Ändert sich das Passwort am Server, verfällt das alte Schlüsselpaket am Gerät. Passwörter am Server mit PBKDF2 und 600 000 Runden
+  (bestehende werden bei der nächsten Anmeldung aufgewertet).
+- Umbinden eines Geräts an ein anderes Konto: Das Gerät gibt zuerst die offenen Änderungen des bisherigen Kontos ab (unter dessen Namen),
+  dann wird es umgebunden und geleert; das neue Konto meldet sich mit Verbindung an und sieht nur seine Daten. Bis dahin steht in der
+  Geräteliste „→ Name (wartet auf das Gerät)“.
+- Nichts geht mehr verloren: Lehnt der Server eine Offline-Änderung eines Geräts ab (z. B. weil sich Rechte geändert haben), liegt sie als
+  Konflikt unter Einstellungen › Server (mit Verfasser und Grund) und lässt sich dort übernehmen. Das Gerät zeigt einen Hinweis.
+- Verschlüsselung am Gerät: AES-256-GCM mit Bindung an den Platz jedes Werts (Tabelle, Spalte, Datensatz; bei Dateien der Pfad).
+  Vertauschte oder eingeschleuste Werte und Dateien werden erkannt. Nach der Umschlüsselung gilt Klartext als Manipulation.
+  Das Paket „cryptography“ ist Pflicht (das frühere Verfahren aus der Standardbibliothek entfällt). Schlüsselpaket mit scrypt N=2^16,
+  in der App zusätzlich im Android Keystore eingepackt.
+- Sperrfrist: Wird die Uhr des Geräts hinter die zuletzt gesehene Zeit zurückgestellt (mehr als 10 Minuten), gilt die Frist als abgelaufen.
+  Der Zeitpunkt des letzten Kontakts liegt zusätzlich verschlüsselt vor; ein veränderter Klartext fällt auf. Gelöschte Schlüsselpakete werden
+  in der Datenbankdatei überschrieben. „Dieses Gerät“ und die Anmeldeseite zeigen die Restzeit (unter 2 Tagen rot).
+- Wiederherstellung einer Server-Sicherung wird erkannt: neue Serverkennung, Geräte laden den Stand vollständig neu (keine Lücken mehr).
+- Bluetooth (Vorgabe Variante A): Stammdaten von selbst, Weiteres je Anlage auf Anforderung, Dateien bis 100 KB. Die Grenzen setzt jetzt der
+  Server durch – die Brücke kennzeichnet jede Anfrage; über Bluetooth sind nur die Schnittstellen der gekoppelten Geräte erreichbar.
+  Nur gesicherte (authentifizierte, verschlüsselte) Bluetooth-Verbindungen gekoppelter Geräte.
+- https für Geräte: Der Server erzeugt beim ersten Start ein eigenes Zertifikat (mit dem Paket cryptography oder dem Programm openssl) und
+  bietet https zusätzlich auf Port 8443 an. Der Kopplungs-QR enthält den Fingerabdruck; schon gekoppelte Geräte wechseln von selbst auf https.
+- Android-App: Der Dienst auf dem Handy antwortet nur der eigenen Oberfläche (andere Apps auf dem Handy erreichen ihn nicht); keine
+  Bildschirmfotos der App (Kundendaten).
+- Signaturschlüssel der App nicht mehr in der ZIP und ohne Kennwort im Quelltext; GitHub nimmt ihn aus den Repository-Secrets
+  (Anleitung: android\keystore\LIES-MICH.txt).
+- Hinweise beim Sperren eines Geräts und beim Deaktivieren eines Kontos: Die Sperre greift beim nächsten Kontakt mit dem Server.
+- Alle Änderungen ab 1.5.1: Datei „Änderungen ab 1.5.1.md“. Prüfprotokoll: tests\sicherheit_test.py (Sicherheit und Integrität).
+
+
 Neu in Version 1.5.1 (Kopplung überarbeitet: Netzwerk und Bluetooth, verschlüsselte Gerätedaten, Sperrfrist, Code anfordern)
 - Netzwerk und Bluetooth: Ein Gerät koppelt und gleicht über das Netzwerk ab oder – ohne Netzwerk – über Bluetooth mit dem Rechner des
   Servers. Von selbst wählt es das Netzwerk und weicht auf Bluetooth aus; unter Einstellungen › Dieses Gerät lässt sich der Weg festlegen.
@@ -210,12 +250,13 @@ ANDROID-APP UND GERÄTE (seit 1.5: vollständig ohne Verbindung nutzbar; seit 1.
 - Bluetooth einrichten: (1) PC und Handy im Betriebssystem koppeln (Windows/Linux und Android). (2) Am Server: Einstellungen › Benutzer ›
   „Abgleich über Bluetooth annehmen“ (Kanal 22; Windows und Linux, nicht macOS). (3) In der App beim Koppeln „Bluetooth“ wählen oder später
   unter Einstellungen › Dieses Gerät › „PC wählen …“. Android fragt einmal nach der Berechtigung „Geräte in der Nähe“.
-  Läuft der Server ohne https, schützt nur die Bluetooth-Verbindung der gekoppelten Geräte die Übertragung – für vertrauliche Umgebungen https.
+  Die Brücke nimmt nur gesicherte Verbindungen gekoppelter Geräte an; über Bluetooth sind nur die Geräte-Schnittstellen erreichbar (seit 1.5.2).
 - Abgleich: von selbst, sobald der Server erreichbar ist – nach jeder Änderung binnen Sekunden, sonst alle zwei Minuten; von Hand unter
   Einstellungen › Dieses Gerät. Er läuft, solange die App geöffnet und jemand angemeldet ist (nur dann sind die Daten geöffnet).
   Am Server gelten für die Änderungen eines Geräts dieselben Regeln und Rechte wie für das gebundene Konto.
 - Bindung: An einem gekoppelten Gerät meldet sich nur das gebundene Konto an. Ordnet der Administrator das Gerät einem anderen Konto zu,
-  gilt das nach dem nächsten Abgleich; die erste Anmeldung des neuen Kontos braucht Verbindung zum Server (Schlüssel).
+  gibt das Gerät beim nächsten Kontakt zuerst die offenen Änderungen des bisherigen Kontos ab, wird dann umgebunden und geleert; die erste
+  Anmeldung des neuen Kontos braucht Verbindung zum Server. Neu koppeln geht nur angemeldet – oder nach „Gerät leeren“.
 - Sperrfrist und Schlüssel: Der Schlüssel der Gerätedaten liegt nie offen auf dem Gerät. Innerhalb der Sperrfrist öffnet ihn das Passwort
   des Kontos (auch ohne Verbindung). Nach Ablauf, nach einer Sperre, nach einem am Server geänderten Passwort oder für ein neu zugeordnetes
   Konto öffnet nur der Server – also eine Anmeldung mit Verbindung (Netzwerk, VPN oder Bluetooth). Passwort ändern geht nur mit Verbindung.
@@ -231,9 +272,11 @@ ANDROID-APP UND GERÄTE (seit 1.5: vollständig ohne Verbindung nutzbar; seit 1.
 - Drucken öffnet den Druckdialog von Android („Als PDF speichern“), Downloads landen im Ordner „Downloads“.
 - APK: Jeder Stand im Repository wird gebaut; das Ergebnis steht dort unter „Releases“. Updates einfach darüber installieren. Wer 1.5.0
   gekoppelt hatte: Beim ersten Anmelden mit 1.5.1 wird der Bestand verschlüsselt und der Schlüssel am Server hinterlegt (mit Verbindung).
-- Laptop: „python geraet.py“ starten und http://127.0.0.1:48715 öffnen – dasselbe wie in der App, aber ohne Bluetooth. Für AES-256-GCM
-  „pip install cryptography“; ohne das Paket verschlüsselt ein Verfahren aus der Python-Standardbibliothek.
-- https mit eigenem Zertifikat: Kennt das Gerät den Aussteller nicht, zeigt es den Fingerabdruck und merkt sich das Zertifikat nach Bestätigung.
+- Laptop: „python geraet.py“ starten und http://127.0.0.1:48715 öffnen – dasselbe wie in der App, aber ohne Bluetooth. Vorher einmal
+  „pip install cryptography“ (seit 1.5.2 Pflicht; ohne das Paket startet geraet.py nicht).
+- https: Bietet der Server https an (seit 1.5.2 von selbst auf Port 8443), koppelt das Gerät über den QR-Code mit festem Fingerabdruck bzw.
+  wechselt beim Abgleich selbst auf https. Bei Eingabe von Hand: Kennt das Gerät den Aussteller nicht, zeigt es den Fingerabdruck und merkt sich
+  das Zertifikat nach Bestätigung.
 - Nicht auf einem Gerät geprüft: Die App wurde gebaut, aber hier nicht auf einem Handy ausprobiert (siehe GRENZEN).
 
 
@@ -274,7 +317,11 @@ Python bitte „für alle Benutzer“ installieren (nicht die Microsoft-Store-Fa
 
 HTTPS
 -----
-Zertifikat und Schlüssel (PEM) in den Programmordner legen und in einstellungen.json eintragen:
+Seit 1.5.2 für gekoppelte Geräte von selbst: Der Server erzeugt beim ersten Start ein eigenes Zertifikat in daten\zertifikat (mit dem
+Python-Paket cryptography – „py -3 -m pip install cryptography“ – oder dem Programm openssl; im Docker-Container immer) und nimmt https
+zusätzlich auf Port 8443 an („https_port“, 0 = aus; „Autostart einrichten.cmd“ gibt den Port in der Firewall frei). Browser bleiben bei http
+auf dem Hauptport. Ist weder cryptography noch openssl vorhanden, bleibt es bei http (Hinweis in daten\server.log).
+Für Browser mit https: Zertifikat und Schlüssel (PEM) in den Programmordner legen und in einstellungen.json eintragen:
   "zertifikat": "server.crt", "schluessel": "server.key", "port": 8443
 Das Zertifikat muss auf den Geräten als vertrauenswürdig gelten (Firmen-Zertifizierungsstelle oder öffentliches
 Zertifikat). Alternativ einen Reverse-Proxy (IIS, nginx, Caddy) davorstellen.
@@ -297,7 +344,8 @@ SICHERUNG
 - Fotos und Dokumente liegen in daten\dateien. Bitte den GANZEN Ordner „daten“ in die Datensicherung der Firma.
 - Gelöschte Dokumente bleiben 30 Tage im Papierkorb des Servers.
 - Wiederherstellen: Server beenden, gesicherte .db nach daten\servicebuch.db kopieren (servicebuch.db-wal und
-  -shm löschen), Server starten. Die Geräte laden danach den Stand des Servers neu.
+  -shm löschen), Server starten. Der Server erkennt die Wiederherstellung (daten\stand.json) und bekommt eine neue Kennung;
+  Geräte und Browser laden danach den Stand des Servers vollständig neu.
 - Einstellungen › Server: „Jetzt sichern“ und „Alle Daten als JSON exportieren“.
 - Verschlüsselte Sicherung: in einstellungen.json "sicherung_passwort": "…" eintragen. Die Sicherungen heißen dann
   .db.enc. Lesbar machen: Server beenden, „python server.py --entschluesseln daten\sicherung\DATEI.db.enc“
@@ -312,7 +360,8 @@ adresse, port, daten (Datenordner, z. B. "D:\\Servicebuch-Daten"), zertifikat, s
 sicherung_uhrzeit ("02:00"), sicherung_tage (14), papierkorb_tage (30), sitzung_tage (30 – so lange bleibt ein
 Gerät angemeldet, auch ohne Verbindung), max_antwort_mb (16), offline_tage (14 – so lange nach dem letzten
 Kontakt mit dem Server ist eine Anmeldung ohne Verbindung möglich; 0 = ohne Frist), aufbewahrung_jahre (10 – so
-lange sind Anlagen mit Protokollen vor dem Löschen geschützt), sicherung_passwort (leer = unverschlüsselt).
+lange sind Anlagen mit Protokollen vor dem Löschen geschützt), sicherung_passwort (leer = unverschlüsselt), https_port (8443 – https für
+gekoppelte Geräte mit eigenem Zertifikat; 0 = aus).
 
 
 GRENZEN UND HINWEISE (bitte lesen)
@@ -327,7 +376,10 @@ GRENZEN UND HINWEISE (bitte lesen)
 - Auf gekoppelten Geräten liegen die Inhalte seit 1.5.1 verschlüsselt. Am Server liegen Datenbank und Dateien weiterhin unverschlüsselt
   (dort den Datenträger mit BitLocker/LUKS schützen) – siehe OFFENE-FUNKTIONEN.md, D8. Sichtbar bleiben auch auf dem Gerät: Namen und
   Anmeldenamen der Konten, Kennungen, Zeitpunkte und Größen (nicht: Kundendaten, Texte, Dateinamen, Dateiinhalte).
-- Bluetooth ist hier nur mit nachgebildetem Funkweg getestet (Brücke am PC und Tunnel der App stammen aus dem Service Assistant).
+- Bluetooth ist hier nur mit nachgebildetem Funkweg getestet (die Brücke selbst läuft im Test unverändert, nur der Funk ist durch TCP ersetzt).
+  Vor dem Einsatz auf echter Hardware prüfen (Testanleitung in „Änderungen ab 1.5.1.md“).
+- Grenze der Sperrfrist: Wer ein Gerät mit Root-Zugriff und eigener Uhr bedient, kann die Frist nicht beliebig, aber in Grenzen umgehen
+  (z. B. eine ältere Kopie der Daten zurückspielen). Wirksam bleiben Gerätesperre und Fernlöschung beim nächsten Kontakt und der Keystore.
 - Die Android-App ist hier nur gebaut, nicht auf einem Gerät ausprobiert worden (Kamera-Berechtigung, Druckdialog, Speichern in „Downloads“,
   Start des Servicebuchs in der App). Kopplung und Abgleich sind am PC mit geraet.py getestet (tests\kopplung_test.py, tests\browser_kopplung.py).
 - In anderer Form enthalten: die

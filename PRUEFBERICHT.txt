@@ -1,3 +1,34 @@
+BMA Servicebuch – Prüfbericht Version 1.5.2 (Korrekturen aus dem Prüfbericht 1.5.1, 05.12.2026)
+=================================================================================================
+
+A. VORGEHEN
+-----------
+Grundlage: Prüfbericht 1.5.1 (Abschnitte C und H), Entscheidung Bluetooth „Variante A“. Jede Korrektur testgetrieben: zuerst ein Test, der den
+Befund aus 1.5.1 nachstellt und fehlschlägt, dann die Änderung. Neue Testsätze: tests\sicherheit_test.py (38 Fälle, 130 Prüfungen, Server und
+Geräte als eigene Prozesse, Bluetooth-Brücke im Serverprozess mit TCP statt Funk) und tests\browser_v152.py (13 Prüfungen).
+
+B. ERGEBNIS
+-----------
+- Servertests 110, Servertests 1.4 69, Kopplung 155, Sicherheit 130, Fachlogik 26, Leser 20, Kundenlisten 49, Rauchtest der App 13,
+  elf Browsertests (darunter Kopplung 58, 1.5.1 25, 1.5.2 13) – alle ohne Fehler.
+- Prüfskripte des Testlaufs 1.5.1 gegen 1.5.2: alle Befunde der Gerätesperre, Kopplung, Geräte-Kennwörter, Verschlüsselung, Sperrfrist,
+  abgelehnten Änderungen und Wiederherstellung bestehen; Update 1.5.0 → 1.5.2 und 1.5.1 → 1.5.2 ohne Datenverlust (offene Änderungen,
+  Dateien, Kopplung erhalten; Bestand danach im neuen Format verschlüsselt).
+- Bluetooth nach Variante A: Stammdaten von selbst, Weiteres je Anlage auf Anforderung, Dateien bis 100 KB (102 400 Byte) – am Server erzwungen.
+
+C. WÄHREND DER ARBEIT GEFUNDEN (behoben)
+----------------------------------------
+- Nach dem Umbinden hätte das Status-Kennwort volle Rechte bekommen (leeres Daten-Kennwort sah aus wie Bestand 1.5.1) – jetzt eigenes Kennzeichen.
+- Serverkontakt bei verschlossenen Daten verschob den Klartext-Zeitstempel und löste danach einen Fehlalarm „Zeitangaben verändert“ aus.
+- Bei laufender App hätte ein im Klartext veränderter Zeitstempel in die verschlüsselte Fassung übernommen werden können.
+- Abholen eines Kopplungscodes: zwei gleichzeitige Abholungen hätten zwei Codes liefern können (Prüfung jetzt in einer Sperre).
+
+D. NICHT GEPRÜFT
+----------------
+Echtes Android-Gerät (Keystore, FLAG_SECURE, Zugangswert der Oberfläche, Kamera, Druck), echte Bluetooth-Verbindung (Windows/Linux),
+Windows-Server mit Autostart und Firewall-Regel für 8443. Testanleitung: „Änderungen ab 1.5.1.md“.
+
+
 BMA Servicebuch – Prüfbericht Version 1.4.0 (Nachbau Service Assistant v87–v89, Android-App, 05.12.2026)
 =====================================================================================================
 
