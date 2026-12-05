@@ -46,8 +46,8 @@ async function appStarten() {
   zeigen();
   SP.abgleich();
   technikerHolen();
-  // Administrator und Projektleiter: auf wartende Kopplungsanfragen hinweisen (Freigabe unter Einstellungen › Dieses Gerät bzw. Benutzer)
-  if (!S.geraet && F.ROLLEN.indexOf(S.benutzer?.rolle) >= 2) api('kopplung/anfragen').then(r => { const n = r.liste.filter(a => a.status === 'offen').length; if (n) toast(`${mehrzahl(n, 'Kopplungsanfrage wartet', 'Kopplungsanfragen warten')} auf deine Freigabe (Einstellungen › Dieses Gerät).`); }).catch(() => {});
+  // Administrator und Projektleiter: auf wartende Kopplungsanfragen hinweisen (Freigabe unter Einstellungen › Meine Geräte bzw. Benutzer)
+  if (!S.geraet && F.ROLLEN.indexOf(S.benutzer?.rolle) >= 2) api('kopplung/anfragen').then(r => { const n = r.liste.filter(a => a.status === 'offen').length; if (n) toast(`${mehrzahl(n, 'Kopplungsanfrage wartet', 'Kopplungsanfragen warten')} auf deine Freigabe (Einstellungen › Meine Geräte).`); }).catch(() => {});
 }
 /** Gerät im Abgleich über Bluetooth: von selbst kommen nur Stammdaten – die übrigen Daten einer Anlage lädt man hier nach. */
 async function btHinweis(el, aid) {
@@ -69,7 +69,7 @@ async function technikerHolen() {
   catch (e) { F.technikerSetzen((await SP.metaHol('techniker')) || []); }
 }
 
-// Automatisch abmelden nach einer einstellbaren Zeit ohne Eingabe (je Gerät, Einstellungen › Dieses Gerät; wie im Service Assistant)
+// Automatisch abmelden nach einer einstellbaren Zeit ohne Eingabe (je Gerät, Einstellungen › Meine Geräte; wie im Service Assistant)
 let letzteEingabe = Date.now();
 function sperreStarten() {
   for (const ev of ['pointerdown', 'keydown', 'wheel', 'touchstart']) addEventListener(ev, () => { letzteEingabe = Date.now(); }, { passive: true, capture: true });

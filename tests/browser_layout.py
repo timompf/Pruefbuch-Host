@@ -110,7 +110,19 @@ def a_navigation(ctx, ids):
     pg.close()
 
 
-ABSCHNITTE = {"start": a_start, "kopplung": a_kopplung, "navigation": a_navigation}
+def a_meinegeraete(ctx, ids):
+    pg = seite(ctx); gehe(pg, "#/einstellungen/geraet", 1)
+    pruef(pg.locator(".seitenmenue a.aktiv").inner_text().strip() == "Meine Geräte", "Tab heißt „Meine Geräte“")
+    pruef(pg.locator(".seitenmenue a", has_text="Dieses Gerät").count() == 0, "kein Tab „Dieses Gerät“ mehr")
+    h2 = [x.strip() for x in pg.locator("#haupt h2").all_inner_texts()]
+    pruef(h2[:2] == ["Meine Geräte", "Dieses Gerät"], "Reihenfolge: Meine Geräte, dann Dieses Gerät", h2)
+    reihe = pg.evaluate("""() => { const r = {}; let k = ''; for (const e of document.querySelectorAll('#haupt h2, #haupt h3')) { if (e.tagName === 'H2') { k = e.textContent.trim(); r[k] = []; } else if (k) r[k].push(e.textContent.trim()); } return r; }""")
+    pruef(all(x in reihe.get("Meine Geräte", []) for x in ("Meine gekoppelten Geräte", "Meine angemeldeten Geräte", "Android-App koppeln")), "unter „Meine Geräte“: gekoppelte, angemeldete Geräte, App koppeln", reihe)
+    pruef(all(x in reihe.get("Dieses Gerät", []) for x in ("Darstellung", "Automatisch abmelden", "Gerät weitergeben")), "unter „Dieses Gerät“: Darstellung, Abmelden, Weitergeben", reihe)
+    pg.close()
+
+
+ABSCHNITTE = {"start": a_start, "kopplung": a_kopplung, "navigation": a_navigation, "meinegeraete": a_meinegeraete}
 
 if __name__ == "__main__":
     with sync_playwright() as p:

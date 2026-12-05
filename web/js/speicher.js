@@ -162,7 +162,7 @@ export async function geraetLeeren(ohneServer = false) {
   await new Promise(res => { const r = indexedDB.deleteDatabase(DBNAME); r.onsuccess = r.onerror = r.onblocked = () => res(); });
   if (self.caches) for (const k of await caches.keys()) await caches.delete(k);
 }
-/** Auswahl dieses Geräts für den Abgleich (Einstellungen › Dieses Gerät): '' = alles, 'zugewiesen' = nur eigene Anlagen und nachgeladene.
+/** Auswahl dieses Geräts für den Abgleich (Einstellungen › Meine Geräte): '' = alles, 'zugewiesen' = nur eigene Anlagen und nachgeladene.
  *  Danach lädt das Gerät neu und entfernt, was nicht mehr dazugehört (nicht abgeglichene Änderungen bleiben). */
 export async function umfangSetzen(u) { await ruhe(); S.umfang = u === 'zugewiesen' ? 'zugewiesen' : ''; if (!S.umfang) S.plus = []; await metaSetz('umfang', S.umfang); await metaSetz('plus', S.plus); return abgleich(true); }
 /** eine Anlage zusätzlich auf das Gerät holen (z. B. nach dem Scan ihrer Kennung) */
