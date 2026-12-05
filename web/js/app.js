@@ -253,12 +253,23 @@ A.abmelden = async () => { if (S.offen && !await frage('Abmelden', `${mehrzahl(S
 const MENUE = [['#/kalender', 'Kalender'], ['#/termine', 'Termine'], ['#/', 'Übersicht'], ['#/vorgaenge', 'Vorgänge'], ['#/wiki', 'Wiki'], ['#/listen', 'Listen'], ['#/statistik', 'Statistik'], ['#/einstellungen', 'Einstellungen']];
 function rahmen() {
   document.body.innerHTML = `<a class="sprung" href="#haupt">Zum Inhalt</a><header class="kopf"><a class="marke" href="#/">BMA Servicebuch</a>
-    <nav aria-label="Hauptmenü">${MENUE.map(([h, t]) => `<a href="${h}" data-nav="${h}">${t}</a>`).join('')}</nav>
+    <button type="button" class="b menueknopf" id="menue-knopf" aria-expanded="false" aria-controls="hauptmenue" data-a="menueUmschalten">Menü</button>
+    <nav aria-label="Hauptmenü" id="hauptmenue">${MENUE.map(([h, t]) => `<a href="${h}" data-nav="${h}">${t}</a>`).join('')}</nav>
     <button class="chip" id="chip" data-a="syncJetzt" title="Abgleich mit dem Server"></button>
     <span class="wer">${esc(S.benutzer.name)} <small>${esc(S.benutzer.rolle)}</small></span><button class="b klein" data-a="abmelden">Abmelden</button></header>
     <main id="haupt" tabindex="-1"></main>`;
   chip();
 }
+// Hauptmenü am Handy (seit 1.5.3): Knopf „Menü“ öffnet alle Einträge im Raster; schließt bei Auswahl, Escape oder Tippen daneben
+function menue(auf) {
+  const k = $('.kopf'), b = $('#menue-knopf'); if (!k || !b) return;
+  k.classList.toggle('offen', auf); b.setAttribute('aria-expanded', String(auf));
+}
+A.menueUmschalten = () => menue(!$('.kopf')?.classList.contains('offen'));
+addEventListener('hashchange', () => menue(false));
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('.kopf.offen')) menue(false); });
+document.addEventListener('click', e => { if ($('.kopf.offen') && !e.target.closest('.kopf')) menue(false); }, true);
+document.addEventListener('click', e => { if (e.target.closest('.kopf.offen nav a')) menue(false); });
 function chip() {
   const c = $('#chip'); if (!c) return;
   let t, k;

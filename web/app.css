@@ -350,3 +350,25 @@ table.liste.karten td.aktionen>.b{flex:1 1 calc(50% - 6px);margin:0;justify-cont
   .titelzeile{grid-auto-flow:row;grid-template-columns:minmax(0,1fr) auto}.titelzeile>.knopfreihe,.titelzeile>.werkzeug{grid-column:1/-1}.titelzeile>h1,.titelzeile>h2,.titelzeile>h3{grid-column:1}
   ul.kontakte li{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 }
+/* Version 1.5.3: Hauptmenü am Handy hinter dem Knopf „Menü“ (Raster mit drei Spalten) */
+.menueknopf{display:none}
+@media (max-width:700px){
+  .kopf{grid-template-columns:minmax(0,1fr) auto auto auto}
+  .kopf .menueknopf{display:inline-flex;height:2.25rem;align-items:center}
+  .kopf nav{display:none}
+  .kopf.offen nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:6px 0 4px}
+  .kopf.offen nav a{display:flex;align-items:center;justify-content:center;text-align:center;min-height:2.75rem;padding:6px 4px;border:1px solid var(--linie);border-radius:7px;overflow-wrap:anywhere}
+  .kopf.offen .menueknopf{background:var(--akzent-h);border-color:var(--akzent);color:var(--akzent)}
+}
+/* Version 1.5.3: Kalender am Handy – Monat in sieben Spalten, Termine als Punkte, gewählter Tag als Liste darunter */
+.kaltag,.ka-tagliste{display:none}
+@media (max-width:700px){
+  .tabelle-rahmen:has(>.kalender){overflow:visible}
+  .kalender{min-width:0}.kalender th{padding:3px 0;font-size:.8rem}
+  .kalender td{height:auto;padding:0}.kalender td>.tag,.kalender td>.kterm{display:none}
+  .kaltag{display:flex;flex-direction:column;align-items:center;gap:3px;width:100%;min-height:3rem;padding:5px 0;border:0;background:none;font:inherit;color:var(--text);cursor:pointer}
+  .kaltag .kz{font-weight:600;font-size:.9rem}.kaltag .kpunkte{display:flex;gap:3px;align-items:center;min-height:8px}.kaltag small{font-size:.7rem;color:var(--mut)}
+  .kpunkt{width:7px;height:7px;border-radius:50%;background:var(--blau)}.kpunkt.eigen{background:var(--gelb)}.kpunkt.erledigt{opacity:.4}
+  .kalender td.gewaehlt{background:var(--akzent-h)}.kalender td.gewaehlt .kz{color:var(--akzent)}
+  .ka-tagliste{display:block;margin-top:10px}.ka-tagliste .kterm{font-size:.9rem;padding:6px 8px;margin:4px 0}
+}
