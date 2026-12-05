@@ -306,7 +306,7 @@ A.steuerNeu = () => listenDialog('steuer', 'Steuergruppe anlegen', SFELD, -1);
 A.steuerBearb = el => listenDialog('steuer', 'Steuergruppe bearbeiten', SFELD, +el.dataset.i);
 
 // --- Netzteile
-export const NFELD = () => [['ort', 'Standort / Bezeichnung', 'text', { pflicht: true }], ['einbau', 'Einbaudatum Akku', 'datum'], ['akku', 'Akkutyp', 'liste', { werte: F.listen().akku }], ['ah', 'Nennkapazität je Akku (Ah)', 'zahl'],
+export const NFELD = () => [['ort', 'Standort / Bezeichnung', 'text', { pflicht: true }], ['einbau', 'Einbaudatum Akku', 'datum'], ['akku', 'Akku-Hersteller', 'liste', { werte: F.akkuListe().map(h => h.n) }], ['akkutyp', 'Akkutyp', 'liste', { werte: [...new Set(F.akkuListe().flatMap(h => h.t.map(x => x.t)))] }], ['ah', 'Nennkapazität je Akku (Ah)', 'zahl'],
   ['anz', 'Anzahl Akkus', 'zahl'], ['ub', 'Betriebsspannung (V)', 'wahl', { werte: ['12', '24'] }], ['bf', 'Bemessungsfaktor', 'wahl', { werte: ['1', '1,25'] }],
   ['din', 'Geforderte Überbrückungszeit (h)', 'wahl', { werte: hol(AID)?.typ === 'EMA' ? F.listen().emaDin : F.listen().din }], ['ul', 'Ladespannung (V)', 'zahl'], ['ua', 'Akkuspannung (V)', 'zahl'], ['ir', 'Ruhestrom (mA)', 'zahl'], ['ia', 'Alarmstrom (mA)', 'zahl'],
   ['temp', 'Temperatur (°C)', 'zahl'], ['sich', 'Sicherungsbezeichnung', 'text'], ['bem', 'Bemerkung', 'text']];
@@ -316,7 +316,7 @@ function netz(z, a) {
     ${!F.notstromDa(a) ? '<p class="hinweis">Laut Anlagendaten keine Notstromversorgung – Akkupunkte entfallen in der Prüfung.</p>' : ''}
     <table class="liste"><thead><tr><th>Standort</th><th>Akku</th><th>Einbau / Tausch</th><th>Messwerte</th><th>Überbrückung</th><th>Hinweise</th><th></th></tr></thead><tbody>
     ${L.map((n, i) => { const h = F.stunden(n), t = F.tauschAm(n.einbau);
-      return `<tr><td><b>${esc(n.ort)}</b><br><small class="mut">${esc(n.sich || '')}</small></td><td>${esc(n.akku || '')} ${n.anz ? esc(n.anz) + ' × ' : ''}${n.ah ? esc(n.ah) + ' Ah' : ''}<br><small class="mut">${esc(n.ub || '')} V</small></td>
+      return `<tr><td><b>${esc(n.ort)}</b><br><small class="mut">${esc(n.sich || '')}</small></td><td>${esc(F.akkuName(n))} ${n.anz ? esc(n.anz) + ' × ' : ''}${n.ah ? esc(n.ah) + ' Ah' : ''}<br><small class="mut">${esc(n.ub || '')} V</small></td>
       <td>${de(n.einbau)}<br><small class="${t && t <= heute() ? 'rot' : 'mut'}">Tausch ${de(t)}</small></td><td><small>U<sub>L</sub> ${esc(n.ul || '–')} V · U<sub>A</sub> ${esc(n.ua || '–')} V<br>I<sub>R</sub> ${esc(n.ir || '–')} mA · I<sub>A</sub> ${esc(n.ia || '–')} mA</small></td>
       <td>${h === null ? '<span class="mut">nicht berechenbar</span>' : `<b class="${zahl(n.din) && h < zahl(n.din) ? 'rot' : ''}">${komma(h, 1)} h</b>`}<br><small class="mut">gefordert ${esc(n.din || '–')} h</small></td>
       <td><small>${F.messHinweise(n).map(esc).join('<br>')}</small></td><td>${ed ? `<button class="b mini" data-a="netzBearb" data-i="${i}">Bearbeiten</button>` : ''}</td></tr>
@@ -730,3 +730,15 @@ A.ereignisImport = () => ereignisImportDialog(AID, null);
 A.ereignisCsv = el => import('./listen.js').then(m => { const e = hol(el.dataset.id), a = hol(AID); herunterladen(`ereignisse-${(a?.anr || a?.bez || 'anlage').replace(/[^\w.-]+/g, '_')}-${(e.zeit || heute()).slice(0, 10)}.csv`, m.csvText(['Zeit', 'Ereignis', 'MG', 'Melder', 'Zeile'], (e.ev || []).map(x => [x.ts || '', x.st || x.typ || '', x.mg ?? '', x.nr ?? '', x.zeile || x.roh || ''])), 'text/csv;charset=utf-8'); });
 A.ereignisWeg = async el => { if (await frage('Ereignisse entfernen', 'Diesen Import bzw. Mitschnitt entfernen?', 'Entfernen')) { loesche(el.dataset.id); UI.neuZeichnen(); } };
 A.einsatzNeu = el => import('./einsatz.js').then(m => m.einsatzNeu(el.dataset.id));
+// Netzteil-Dialog: Der gewählte Akkutyp setzt Hersteller und Kapazität (Liste unter Einstellungen › Auswahllisten › Akkus), solange dort nichts anderes steht
+document.addEventListener('change', e => {
+  if (e.target.id !== 'f-akkutyp' || !e.target.closest('dialog')) return;
+  const d = e.target.closest('dialog'), t = klein(e.target.value);
+  for (const h of F.akkuListe()) {
+    const x = h.t.find(y => klein(y.t) === t); if (!x) continue;
+    const he = d.querySelector('#f-akku'), ah = d.querySelector('#f-ah');
+    if (he && !he.value) he.value = h.n;
+    if (ah && x.kap && (!ah.value || ah.dataset.auto)) { ah.value = String(x.kap).replace('.', ','); ah.dataset.auto = '1'; }
+    break;
+  }
+});

@@ -224,3 +224,9 @@ textarea{resize:vertical;max-width:100%;min-width:0;box-sizing:border-box}.raste
 input.kurz{width:4.5em}
 #kop-anf{margin-top:14px}#kop-anf summary{cursor:pointer}
 #bt-hinweis{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+/* Version 1.5.1: Auswahllisten und Vorgaben in der Form des Service Assistant */
+.hed{display:grid;grid-template-columns:1fr 1fr;gap:12px}.hed select{width:100%}.hed label{display:block;font-weight:600;margin-bottom:3px}
+@media (max-width:600px){.hed{grid-template-columns:1fr}}
+.knopfreihe.links{justify-content:flex-start;margin:6px 0 0;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.vgmat{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 5rem auto;gap:6px;margin:4px 0}
+@media (max-width:700px){.vgmat{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 4rem auto}}

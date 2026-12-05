@@ -17,6 +17,8 @@ Aufwand: klein = bis etwa ein halber Tag, mittel = ein bis zwei Tage, groß = me
 - **Gerätedaten verschlüsselt, Sperrfrist:** Nach Ablauf öffnet nur eine Anmeldung mit Verbindung zum Server; die Frist ist unter Vorgaben und je Gerät einstellbar.
 - **Sperren** durch Administrator oder das eigene Konto.
 - **Kopplungscode anfordern** (Browser oder App) mit Freigabe durch Administrator oder Projektleiter; danach einmalig ein Einmal-Code.
+- **Auswahllisten und Vorgaben** in der Form des Service Assistant (Hersteller | Typen, Akkus mit Kapazität, Lebensdauer als Zeilen).
+- **Bedienung:** Reiterleiste bleibt beim Wechsel an ihrer Stelle; Popups und Reiter springen nicht ins Textfeld.
 - **Eigene Festlegungen dabei** (bitte prüfen): siehe D10.
 
 ## Neu in 1.5.0
@@ -221,3 +223,5 @@ Aufwand: klein = bis etwa ein halber Tag, mittel = ein bis zwei Tage, groß = me
 - **Daten nur geöffnet, solange jemand angemeldet ist** – Abmelden (auch das automatische) beendet den Abgleich bis zur nächsten Anmeldung.
 - **Bluetooth ohne https:** Über Bluetooth läuft dasselbe wie im Netzwerk. Ist der Server ohne https eingerichtet, schützt nur die Bluetooth-Verbindung der gekoppelten Geräte die Übertragung (die App versucht zuerst die gesicherte Verbindung).
 - **Server unverändert unverschlüsselt** (siehe D8).
+- **Auswahllisten:** Auch die übrigen Listen (Wartungsarten, Prüfergebnisse, Vertragsarten …) haben die Form mit Liste und Knöpfen bekommen; die Hersteller der Einbruchmeldeanlagen und Übertragungseinrichtungen sind jetzt ebenfalls änderbar. Beim Netzteil gibt es zusätzlich das Feld „Akkutyp“; das bisherige Feld heißt „Akku-Hersteller“. Die Akkutypen stammen aus dem Service Assistant (Long WP, Sun Battery, Yuasa NP); „Multi Power“ bleibt ohne Typen.
+- **Fokus:** Auf der Anmeldeseite steht der Cursor nur noch am PC (Maus) im Anmeldenamen, am Handy nicht. Suchfelder behalten den Fokus beim Tippen.

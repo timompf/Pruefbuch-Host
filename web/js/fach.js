@@ -53,6 +53,25 @@ export function darfTaetig(t, anlage = null) {
 
 /** Auswahllisten: Auslieferungsstand, überschrieben durch die Einstellungen des Administrators */
 export function listen() { const e = hol('listen') || {}; const l = { ...KAT.listen }; for (const [k, v] of Object.entries(e)) if (Array.isArray(v)) l[k] = v; return l; }
+/** Kapazität (Ah) aus der Typbezeichnung gängiger Serien: WP7.2-12, NP7-12, SB12-7.2V0 */
+export const akKap = t => { const m = String(t || '').match(/^(?:WP|NP)(\d+(?:\.\d+)?)-12|^SB12-(\d+(?:\.\d+)?)/i); return m ? (m[1] || m[2]) : ''; };
+const AKT = l => l.map(t => ({ t, kap: akKap(t) }));
+/** Mitgelieferte Akkuliste (Service Assistant seit v77): die für unsere Anlagen üblichen Serien */
+export const AKKUS_STD = [
+  { n: 'Long', t: AKT(['WP0.8-12', 'WP1.2-12', 'WP2.6-12', 'WP4-12', 'WP5-12', 'WP7.2-12', 'WP12-12', 'WP17-12', 'WP26-12', 'WP38-12', 'WP65-12', 'WP100-12']) },
+  { n: 'Sun Battery', t: AKT(['SB12-2.3V0', 'SB12-3.4V0', 'SB12-7.2V0', 'SB12-7.2LV0', 'SB12-12LV0', 'SB12-18V0', 'SB12-24V0', 'SB12-26V0', 'SB12-38V0', 'SB12-40V0', 'SB12-45V0', 'SB12-65SV0', 'SB12-65V0', 'SB12-100V0']) },
+  { n: 'Yuasa', t: AKT(['NP0.8-12', 'NP1.2-12', 'NP2.1-12', 'NP2.3-12', 'NP3.2-12', 'NP4-12', 'NP7-12', 'NP12-12', 'NP17-12', 'NP24-12', 'NP38-12', 'NP65-12']) }];
+/** Akkus: Hersteller mit Typen und Kapazität je Akku → [{n, t: [{t, kap}]}]. Eigene Liste aus den Einstellungen; sonst die mitgelieferte,
+ *  ergänzt um Hersteller der bisherigen einfachen Liste (bis 1.5) */
+export function akkuListe() {
+  const e = hol('listen') || {};
+  if (Array.isArray(e.akkus)) return e.akkus.map(h => ({ n: String(h.n || ''), t: (h.t || []).map(x => ({ t: String(x.t || ''), kap: String(x.kap || '') })) })).filter(h => h.n);
+  const L = AKKUS_STD.map(h => ({ n: h.n, t: h.t.map(x => ({ ...x })) }));
+  for (const n of listen().akku || []) if (!L.some(h => klein(h.n) === klein(n))) L.push({ n, t: [] });
+  return L;
+}
+/** Anzeige eines Akkus am Netzteil: Hersteller und Typ */
+export const akkuName = n => [n?.akku, n?.akkutyp].filter(Boolean).join(' ');
 export const herstellerListe = () => listen().hersteller.map(x => x[0]);
 export const modelleVon = h => (listen().hersteller.find(x => x[0] === h) || [0, []])[1];
 

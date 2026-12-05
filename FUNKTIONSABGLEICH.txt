@@ -292,5 +292,10 @@ Vorgabe                                                                         
 ◆ Nach der Sperrfrist zwingend Verbindung zum Server, sonst verschlüsselt ....... Gerätedaten verschlüsselt; Schlüssel danach nur vom Server
 ◆ Sperrfrist einstellbar ........................................................ Einstellungen › Vorgaben, dazu je Gerät
 ◆ Kopplungscode anfordern, Freigabe durch Administrator oder Projektleiter ...... Browser und App; danach einmalig ein Einmal-Code
+◆ Auswahllisten in der Form des Service Assistant (Administrator › Anlagen) ..... Einstellungen › Auswahllisten: Hersteller | Typen, „Liste speichern“
+◆ Akkus: Hersteller und Typen mit Kapazität (Service Assistant v77) ............. ebenso; mitgelieferte Typen Long WP, Sun Battery, Yuasa NP
+◆ Vorgaben in der Form des Service Assistant ..................................... Lebensdauer als Zeilen, Checkliste wiederherstellen
+◆ Reiterleiste springt beim Wechsel nicht an den Anfang .......................... alle waagerecht scrollenden Leisten
+◆ Popup/Reiter öffnen ohne Sprung ins Textfeld ................................... Dialoge, Seitenwechsel
 Aus dem Service Assistant übernommen: Bluetooth-Brücke des PCs (btbruecke.py) und Tunnel der App (BtTunnel.kt), jeweils angepasst.
-Tests: tests/kopplung_test.py (155 Prüfungen), tests/browser_kopplung.py (58 Prüfungen). Ergebnisse: PRUEFBERICHT.txt.
+Tests: tests/kopplung_test.py (155 Prüfungen), tests/browser_kopplung.py (58 Prüfungen), tests/browser_v151.py (25 Prüfungen). Ergebnisse: PRUEFBERICHT.txt.

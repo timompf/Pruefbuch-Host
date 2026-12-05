@@ -68,9 +68,9 @@ export function dialog(titel, inhalt, { breit = false, knoepfe = null, beiOk = n
       try { const r = await beiOk(d); if (r === false) return; fertig(r === undefined ? true : r); }
       catch (err) { f.textContent = err.message || String(err); }
     });
+    d.setAttribute('tabindex', '-1');
     d.showModal();
-    const erst = d.querySelector('[autofocus]') || d.querySelector('.dlg-inhalt input:not([type=hidden]):not([type=checkbox]),.dlg-inhalt select,.dlg-inhalt textarea');
-    erst?.focus();
+    d.focus({ preventScroll: true });      // nicht ins erste Textfeld springen (am Handy ginge sofort die Tastatur auf); Tab bzw. Antippen führt hinein
     d._fertig = fertig;
     if (nachOeffnen) nachOeffnen(d);
   });
@@ -186,3 +186,20 @@ export function btAuswahl(id, gewaehlt = '') {
 export const btGewaehlt = id => { const el = $('#' + id); return el?.value ? { adresse: el.value, name: el.selectedOptions[0].textContent, kanal: parseInt($('#' + id + '-kanal')?.value, 10) || 22 } : null; };
 A.btEinst = () => window.SBAndroid?.btEinstellungen?.();
 A.btBerechtigung = () => { window.btBerErgebnis = () => { if (document.body.classList.contains('anmeldeseite')) A.geraetKoppeln(); else UI.neuZeichnen(); }; window.SBAndroid?.btBerechtigung?.(); };
+
+// ---------- Reiterleisten: beim Wechsel des Reiters bleibt die Leiste an ihrer Stelle (statt an den Anfang zu springen), der gewählte Reiter bleibt sichtbar
+const LEISTEN = '.seitenmenue, .reiterleiste, .unterreiter, .kopf nav', leistenStand = new Map();
+const leistenKey = e => (location.hash.split('/')[1] || '') + '|' + (e.id || e.className);
+document.addEventListener('scroll', e => { const t = e.target; if (t instanceof Element && t.matches(LEISTEN)) leistenStand.set(leistenKey(t), t.scrollLeft); }, true);
+function leistenRichten() {
+  for (const e of document.querySelectorAll(LEISTEN)) {
+    if (e.dataset.sl) continue;
+    e.dataset.sl = '1';
+    if (e.scrollWidth <= e.clientWidth) continue;
+    const x = leistenStand.get(leistenKey(e)); if (x) e.scrollLeft = x;
+    const a = e.querySelector('.aktiv, [aria-current]'); if (!a) continue;
+    const r = a.getBoundingClientRect(), R = e.getBoundingClientRect();
+    if (r.left < R.left) e.scrollLeft -= R.left - r.left + 12; else if (r.right > R.right) e.scrollLeft += r.right - R.right + 12;
+  }
+}
+new MutationObserver(leistenRichten).observe(document.documentElement, { childList: true, subtree: true });

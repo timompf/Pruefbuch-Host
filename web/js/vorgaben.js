@@ -5,32 +5,53 @@ import * as F from './fach.js';
 import { KOPF, NAMEN } from './kundenplan.js';
 import { VORLAGEN } from './word.js';
 
+// Form wie im Service Assistant (Administrator › Vorgaben): Felder in Reihen, Lebensdauer der Melder als Zeilen (Typ, Hersteller, Jahre, ✕)
+// mit „＋ Zeile“, Checkliste mit „Vorgabe wiederherstellen“, unten „Vorgaben speichern“ mit Rückmeldung daneben.
+let VG = null;
+addEventListener('hashchange', () => { VG = null; });
+const vgZeilen = () => {
+  const H = [...new Set([...F.anlagen().map(a => a.hersteller), ...F.herstellerListe()].filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
+  return (VG.ml.length ? VG.ml.map((m, i) => `<div class="vgmat"><select data-c="vgMl" data-i="vgMl" data-n="${i}" data-f="typ" aria-label="Meldertyp">${[...new Set([...F.MELDERTYPEN.map(t => t[0]), m.typ].filter(Boolean))].map(t => `<option ${t === m.typ ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>
+    <input data-i="vgMl" data-n="${i}" data-f="her" list="vg-hl" value="${esc(m.her || '')}" placeholder="alle Hersteller" maxlength="40" aria-label="Hersteller">
+    <input data-i="vgMl" data-n="${i}" data-f="j" type="number" min="1" max="40" step="1" inputmode="numeric" value="${esc(m.j)}" aria-label="Jahre">
+    <button type="button" class="b mini" data-a="vgMlWeg" data-n="${i}" aria-label="Zeile entfernen">✕</button></div>`).join('') : '<p class="mut">Keine Lebensdauer hinterlegt – es gilt nur die Frist der Meldegruppe.</p>')
+    + `<datalist id="vg-hl">${H.map(h => `<option value="${esc(h)}">`).join('')}</datalist>`;
+};
 export function vorgabenAnsicht(c) {
   const v = F.vorgaben();
-  c.innerHTML = `<div class="titelzeile"><h2>Vorgaben</h2><button class="b primaer" data-a="vgSpeichern">Speichern</button></div>
-    <div class="raster">
-      <label class="feld breit"><span>Firmenname (für Anlagenschilder mit QR-Code und den Fuß der Protokolle)</span><input id="vg-firma" maxlength="60" value="${esc(v.firma)}"></label>
-      <label class="feld"><span>Akkutausch nach (Jahren)</span><input id="vg-akku" inputmode="numeric" value="${esc(v.akkuJahre)}"></label>
-      <label class="feld"><span>Lebensdauer Melder ohne Verschmutzungskompensation (Jahre)</span><input id="vg-ohne" inputmode="numeric" value="${esc(v.ohneKomp)}"></label>
-      <label class="feld breit"><span>Lebensdauer der Melder (je Zeile: Meldertyp; Hersteller (leer = alle); Jahre) – gilt, wenn bei der Meldegruppe keine Frist eingetragen ist</span><textarea id="vg-leb" rows="5">${esc(v.lebensdauer.map(e => [e.typ, e.her, e.j].join('; ')).join('\n'))}</textarea></label>
-      <label class="feld breit"><span>Übergabe-Checkliste (je Zeile ein Punkt; gilt für neue Übergaben)</span><textarea id="vg-ueb" rows="8">${esc(v.uebergabe.join('\n'))}</textarea></label>
-      <label class="feld"><span>Daten auf den Geräten der Techniker</span><select id="vg-umfang"><option value="alles" ${v.umfang !== 'zugewiesen' ? 'selected' : ''}>alle Anlagen</option><option value="zugewiesen" ${v.umfang === 'zugewiesen' ? 'selected' : ''}>nur zugewiesene Anlagen (und mit eigenem Termin)</option></select><small class="mut">Gilt für Techniker und Benutzer ohne eigene Einstellung unter Benutzer › Rechte.</small></label>
-      <label class="feld"><span>Termin-Vorschau für „zugewiesen“ (Tage)</span><input id="vg-vorschau" inputmode="numeric" value="${esc(v.vorschauTage)}"></label>
-      <label class="feld"><span>Sperrfrist gekoppelter Geräte (Tage ohne Kontakt zum Server; 0 = unbegrenzt)</span><input id="vg-frist" inputmode="numeric" value="${esc(v.sperrfristTage ?? 14)}"></label>
-      <label class="check breit"><input type="checkbox" id="vg-reg" ${v.registrierung ? 'checked' : ''}> Neue Kolleginnen und Kollegen dürfen sich auf der Anmeldeseite selbst registrieren (ein Administrator gibt den Zugang frei)</label>
-    </div>`;
+  if (!VG) VG = { ml: v.lebensdauer.map(m => ({ ...m })), m: '' };
+  c.innerHTML = `<h2>Vorgaben</h2><p class="mut klein">Firmenname (Anlagenschild), Geräte der Techniker, Lebensdauer für die Austauschplanung und Übergabe-Checkliste. Wird mit den Geräten abgeglichen.</p>
+    <div class="karte" id="vgbc"><div class="raster">
+      <label class="feld"><span>Firmenname</span><input id="vg-firma" maxlength="60" value="${esc(v.firma)}"><small class="mut">für Anlagenschilder mit QR-Code und den Fuß der Protokolle</small></label>
+      <label class="feld"><span>Sperrfrist der Geräte (Tage; 0 = unbegrenzt)</span><input id="vg-frist" type="number" min="0" max="3650" step="1" inputmode="numeric" value="${esc(v.sperrfristTage ?? 14)}"><small class="mut">so lange ohne Kontakt zum Server nutzbar; danach bleiben die Daten verschlüsselt</small></label>
+      <label class="feld"><span>Daten auf den Geräten</span><select id="vg-umfang"><option value="alles" ${v.umfang !== 'zugewiesen' ? 'selected' : ''}>Alle Anlagen</option><option value="zugewiesen" ${v.umfang === 'zugewiesen' ? 'selected' : ''}>Zugewiesene Anlagen und Anlagen mit Termin in der Vorschau</option></select><small class="mut">gilt für Techniker und Benutzer ohne eigene Einstellung unter Benutzer › Rechte</small></label>
+      <label class="feld"><span>Termin-Vorschau (Tage)</span><input id="vg-vorschau" type="number" min="1" max="60" step="1" inputmode="numeric" value="${esc(v.vorschauTage)}"></label>
+      <label class="check breit"><input type="checkbox" id="vg-reg" ${v.registrierung ? 'checked' : ''}> Neue Kolleginnen und Kollegen dürfen sich auf der Anmeldeseite selbst registrieren (ein Administrator gibt den Zugang frei)</label></div>
+    <h3>Lebensdauer der Melder</h3><p class="mut klein">Je Meldertyp, auf Wunsch je Hersteller (leer = alle Hersteller). Gilt, wenn bei der Meldegruppe keine Frist eingetragen ist.</p>
+    <div id="vg-ml">${vgZeilen()}</div><p><button type="button" class="b mini" data-a="vgMlNeu">＋ Zeile</button></p>
+    <div class="raster"><label class="feld"><span>Rauchmelder ohne Verschmutzungskompensation (Jahre)</span><input id="vg-ohne" type="number" min="1" max="40" step="1" inputmode="numeric" value="${esc(v.ohneKomp)}"></label>
+      <label class="feld"><span>Akkus ab Einbau (Jahre)</span><input id="vg-akku" type="number" min="1" max="20" step="1" inputmode="numeric" value="${esc(v.akkuJahre)}"></label></div>
+    <h3>Übergabe-Checkliste</h3><p class="mut klein">Ein Punkt je Zeile. Gilt für neue Übergaben.</p>
+    <textarea id="vg-ueb" rows="8">${esc(v.uebergabe.join('\n'))}</textarea>
+    <p class="knopfreihe links"><button class="b primaer" data-a="vgSpeichern">Vorgaben speichern</button><button type="button" class="b" data-a="vgUebStd">Checkliste: Vorgabe wiederherstellen</button> <span id="vg-m" class="mut">${esc(VG.m)}</span></p></div>`;
+  VG.m = '';
 }
+A.vgMl = el => { const m = VG.ml[+el.dataset.n]; if (m) m[el.dataset.f] = el.value; };
+A.vgMlNeu = () => { VG.ml.push({ typ: F.MELDERTYPEN[0][0], her: '', j: 8 }); $('#vg-ml').innerHTML = vgZeilen(); };
+A.vgMlWeg = el => { VG.ml.splice(+el.dataset.n, 1); $('#vg-ml').innerHTML = vgZeilen(); };
+A.vgUebStd = () => { $('#vg-ueb').value = F.UEBERGABE_STD.join('\n'); $('#vg-m').textContent = 'Vorgabe eingesetzt – mit „Vorgaben speichern“ übernehmen.'; };
 A.vgSpeichern = () => {
   const zahl = (id, min, max, std) => { const n = parseInt($(id).value, 10); return n >= min && n <= max ? n : std; };
   const leb = [];
-  for (const [i, z] of $('#vg-leb').value.split(/\r?\n/).entries()) {
-    if (!z.trim()) continue; const [typ, her, j] = z.split(';').map(x => (x || '').trim());
-    const n = parseInt(j, 10); if (!typ || !(n >= 1 && n <= 40)) { toast(`Lebensdauer Zeile ${i + 1}: bitte „Meldertyp; Hersteller; Jahre“ (1 bis 40 Jahre).`, 'fehler'); return; }
-    leb.push({ typ: typ.toUpperCase(), her, j: n });
+  for (const [i, m] of VG.ml.entries()) {
+    const n = parseInt(m.j, 10), typ = String(m.typ || '').trim();
+    if (!typ || !(n >= 1 && n <= 40)) { toast(`Lebensdauer, Zeile ${i + 1}: bitte Meldertyp und 1 bis 40 Jahre angeben.`, 'fehler'); return; }
+    if (leb.some(x => x.typ === typ.toUpperCase() && (x.her || '').toLowerCase() === String(m.her || '').trim().toLowerCase())) { toast(`Lebensdauer, Zeile ${i + 1}: ${typ}${m.her ? ' / ' + m.her : ''} steht doppelt in der Liste.`, 'fehler'); return; }
+    leb.push({ typ: typ.toUpperCase(), her: String(m.her || '').trim().slice(0, 40), j: n });
   }
-  speichere('einstellung', 'vorgaben', { firma: $('#vg-firma').value.trim().slice(0, 60), akkuJahre: zahl('#vg-akku', 1, 20, 4), ohneKomp: zahl('#vg-ohne', 1, 20, 5), lebensdauer: leb,
+  speichere('einstellung', 'vorgaben', { firma: $('#vg-firma').value.trim().slice(0, 60), akkuJahre: zahl('#vg-akku', 1, 20, 4), ohneKomp: zahl('#vg-ohne', 1, 40, 5), lebensdauer: leb,
     uebergabe: $('#vg-ueb').value.split(/\r?\n/).map(x => x.trim()).filter(Boolean), umfang: $('#vg-umfang').value, vorschauTage: zahl('#vg-vorschau', 1, 60, 14), sperrfristTage: zahl('#vg-frist', 0, 3650, 14), registrierung: $('#vg-reg').checked });
-  toast('Vorgaben gespeichert.'); UI.neuZeichnen();
+  toast('Vorgaben gespeichert.'); VG = null; UI.neuZeichnen(); const z = $('#vg-m'); if (z) z.textContent = 'Gespeichert.';
 };
 
 // ---------- Importvorlagen: Begriffe für die Importe und eigene Word-Vorlagen

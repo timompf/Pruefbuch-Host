@@ -1,5 +1,5 @@
 // BMA Servicebuch – Einstellungen: Konto, E-Mail, Benutzer und Rollen, Auswahllisten, Server, Datenübernahme, dieses Gerät
-import { A, UI, $, $$, esc, de, dialog, frage, felder, lesen, pflicht, toast, komma, herunterladen, dateiWahl, designAnwenden, btListe, btAuswahl, btGewaehlt } from './kern.js';
+import { A, UI, $, $$, esc, de, dialog, frage, felder, lesen, pflicht, toast, komma, herunterladen, dateiWahl, designAnwenden, btListe, btAuswahl, btGewaehlt, klein, mehrzahl } from './kern.js';
 import * as SP from './speicher.js';
 import { S, hol, liste, speichere, api } from './speicher.js';
 import * as F from './fach.js';
@@ -204,19 +204,98 @@ A.rgAb = async el => { if (!await frage('Registrierung ablehnen', 'Den Antrag l�
 A.bnNeu = () => bnDialog(null);
 A.bnBearb = el => bnDialog(JSON.parse(el.dataset.w));
 
-function listen(c) {
-  const L = F.listen(), NAMEN = { art: 'Wartungsarten', punkt: 'Prüfergebnisse', zustand: 'Anlagenzustände', akku: 'Akkutypen', din: 'Geforderte Überbrückungszeiten BMA (h)', faktor: 'Bemessungsfaktor (Vorbelegung)', emaDin: 'Überbrückungszeiten EMA (h)', frist: 'Austauschfristen Melder (Jahre)', auftragstatus: 'Auftragsstatus', vertrag: 'Vertragsarten', zone: 'Fahrzonen', emaAlarm: 'EMA Alarmtypen', emaMelder: 'EMA Meldertypen' };
-  c.innerHTML = `<div class="titelzeile"><h2>Auswahllisten</h2><button class="b primaer" data-a="lsSpeichern">Speichern</button></div><p class="mut">Je Zeile ein Eintrag. Die Ergebnisse „Defekt“, „Eingeschränkt funktionsfähig“ und „Austausch erforderlich“ legen Mängel an und sollten erhalten bleiben.</p>
-    <div class="raster">${Object.entries(NAMEN).map(([k, n]) => `<label class="feld"><span>${esc(n)}</span><textarea rows="5" data-liste="${k}">${esc((L[k] || []).join('\n'))}</textarea></label>`).join('')}
-    <label class="feld breit"><span>Hersteller und Zentralentypen (je Zeile: Hersteller: Typ, Typ, …)</span><textarea rows="8" data-liste="hersteller">${esc(L.hersteller.map(([h, t]) => `${h}: ${t.join(', ')}`).join('\n'))}</textarea></label></div>`;
+// ---------- Auswahllisten in der Form des Service Assistant (Administrator › Anlagen, Akkus): links die Hersteller bzw. Listen, rechts die
+// Typen bzw. Einträge, darunter Neu / Umbenennen / Entfernen; geändert wird eine Arbeitskopie, übernommen mit „Liste speichern“.
+const LISTEN_NAMEN = { art: 'Wartungsarten', punkt: 'Prüfergebnisse', zustand: 'Anlagenzustände', din: 'Geforderte Überbrückungszeiten BMA (h)', faktor: 'Bemessungsfaktor (erster Eintrag = Vorbelegung)',
+  emaDin: 'Überbrückungszeiten EMA (h)', frist: 'Austauschfristen Melder (Jahre)', auftragstatus: 'Auftragsstatus (letzter Eintrag = erledigt)', vertrag: 'Vertragsarten', zone: 'Fahrzonen', emaAlarm: 'EMA Alarmtypen', emaMelder: 'EMA Meldertypen' };
+const HGRUPPEN = { hersteller: 'Brandmeldeanlagen', emaHersteller: 'Einbruchmeldeanlagen', ueHersteller: 'Übertragungseinrichtungen' };
+let LE = null;
+addEventListener('hashchange', () => { LE = null; });
+function leStart() {
+  const L = F.listen();
+  LE = { h: Object.fromEntries(Object.keys(HGRUPPEN).map(k => [k, (L[k] || []).map(([n, t]) => ({ n, t: [...(t || [])] }))])), ak: F.akkuListe(), l: Object.fromEntries(Object.keys(LISTEN_NAMEN).map(k => [k, [...(L[k] || [])]])),
+    gruppe: 'hersteller', hs: 0, as: 0, ls: 'art', m: {} };
 }
-A.lsSpeichern = () => {
-  const o = {};
-  for (const t of $$('[data-liste]')) {
-    const z = t.value.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
-    o[t.dataset.liste] = t.dataset.liste === 'hersteller' ? z.map(s => { const [h, r = ''] = s.split(':'); return [h.trim(), r.split(',').map(x => x.trim()).filter(Boolean)]; }) : z;
+const leBenutzt = n => LE.gruppe === 'hersteller' ? F.anlagen(a => klein(a.hersteller) === klein(n) && a.typ !== 'EMA').length : LE.gruppe === 'emaHersteller' ? F.anlagen(a => klein(a.hersteller) === klein(n) && a.typ === 'EMA').length : 0;
+function listen(c) {
+  if (!LE) leStart();
+  const H = LE.h[LE.gruppe]; LE.hs = Math.max(0, Math.min(LE.hs, H.length - 1)); const x = H[LE.hs];
+  LE.as = Math.max(0, Math.min(LE.as, LE.ak.length - 1)); const y = LE.ak[LE.as], E = LE.l[LE.ls];
+  const knopf = (akt, w, text, an = true) => `<button type="button" class="b mini" data-a="${akt}" data-w="${w}" ${an ? '' : 'disabled'}>${text}</button>`;
+  const fuss = k => `<p class="knopfreihe links"><button class="b primaer" data-a="leSpeichern" data-k="${k}">Liste speichern</button> <span class="mut" id="le-m-${k}">${esc(LE.m[k] || '')}</span></p>`;
+  c.innerHTML = `<h2>Auswahllisten</h2>
+    <div class="karte" id="le-h"><h3>Anlagen: Hersteller und Typen</h3><p class="mut klein">Auswahl „Hersteller“ und „Typ“ bei den Anlagen. (n) = Anzahl Anlagen. Vorhandene Anlagen bleiben unverändert.
+      <select data-c="leGruppe" aria-label="Art der Anlagen">${Object.entries(HGRUPPEN).map(([k, n]) => `<option value="${k}" ${k === LE.gruppe ? 'selected' : ''}>${n}</option>`).join('')}</select></p>
+      <div class="hed"><div><label for="le-hh">Hersteller</label><select id="le-hh" size="8" data-c="leWahl" data-w="hs">${H.map((h, i) => `<option value="${i}" ${i === LE.hs ? 'selected' : ''}>${esc(h.n)}${leBenutzt(h.n) ? ` (${leBenutzt(h.n)})` : ''}</option>`).join('')}</select>
+        <p class="knopfreihe links">${knopf('leH', 'neu', 'Neu')}${knopf('leH', 'um', 'Umbenennen', !!x)}${knopf('leH', 'weg', 'Entfernen', !!x)}</p></div>
+      <div><label for="le-ht">Typen${x ? ' von ' + esc(x.n) : ''}</label><select id="le-ht" size="8">${(x ? x.t : []).map((t, i) => `<option value="${i}">${esc(t)}</option>`).join('')}</select>
+        <p class="knopfreihe links">${knopf('leH', 'tneu', 'Neu', !!x)}${knopf('leH', 'tum', 'Umbenennen', !!(x && x.t.length))}${knopf('leH', 'tweg', 'Entfernen', !!(x && x.t.length))}</p></div></div>${fuss('h')}</div>
+    <div class="karte" id="le-a"><h3>Akkus: Hersteller und Typen</h3><p class="mut klein">Auswahl bei den Akkus eines Netzteils. Kapazität je Akku in Ah – der gewählte Typ trägt sie beim Netzteil ein.</p>
+      <div class="hed"><div><label for="le-ah">Hersteller</label><select id="le-ah" size="7" data-c="leWahl" data-w="as">${LE.ak.map((h, i) => `<option value="${i}" ${i === LE.as ? 'selected' : ''}>${esc(h.n)}</option>`).join('')}</select>
+        <p class="knopfreihe links">${knopf('leA', 'neu', 'Neu')}${knopf('leA', 'um', 'Umbenennen', !!y)}${knopf('leA', 'weg', 'Entfernen', !!y)}</p></div>
+      <div><label for="le-at">Typen${y ? ' von ' + esc(y.n) : ''}</label><select id="le-at" size="7">${(y ? y.t : []).map((t, i) => `<option value="${i}">${esc(t.t)}${t.kap ? ' – ' + esc(String(t.kap).replace('.', ',')) + ' Ah' : ''}</option>`).join('')}</select>
+        <p class="knopfreihe links">${knopf('leA', 'tneu', 'Neu', !!y)}${knopf('leA', 'tum', 'Ändern', !!(y && y.t.length))}${knopf('leA', 'tweg', 'Entfernen', !!(y && y.t.length))}</p></div></div>${fuss('a')}</div>
+    <div class="karte" id="le-l"><h3>Weitere Auswahllisten</h3><p class="mut klein">Die Ergebnisse „Defekt“, „Eingeschränkt funktionsfähig“ und „Austausch erforderlich“ legen Mängel an und sollten erhalten bleiben. Die Reihenfolge gilt in den Auswahlfeldern.</p>
+      <div class="hed"><div><label for="le-ll">Liste</label><select id="le-ll" size="8" data-c="leWahl" data-w="ls">${Object.entries(LISTEN_NAMEN).map(([k, n]) => `<option value="${k}" ${k === LE.ls ? 'selected' : ''}>${esc(n)} (${LE.l[k].length})</option>`).join('')}</select></div>
+      <div><label for="le-le">Einträge</label><select id="le-le" size="8">${E.map((t, i) => `<option value="${i}">${esc(t)}</option>`).join('')}</select>
+        <p class="knopfreihe links">${knopf('leL', 'neu', 'Neu')}${knopf('leL', 'um', 'Umbenennen', !!E.length)}${knopf('leL', 'weg', 'Entfernen', !!E.length)}${knopf('leL', 'auf', '▲', E.length > 1)}${knopf('leL', 'ab', '▼', E.length > 1)}</p></div></div>${fuss('l')}</div>`;
+}
+const leNeu = (m = {}) => { LE.m = m; listen($('.inhalt')); };
+const leIdx = id => { const s = $('#' + id); return s && s.value !== '' ? +s.value : -1; };
+/** Name erfragen: nicht leer, höchstens 60 Zeichen, noch nicht in der Liste */
+async function leName(titel, alt, liste, feld = 'Name') {
+  return dialog(titel, felder([['n', feld, 'text', { pflicht: true, std: alt || '' }]]), { okText: 'Übernehmen', beiOk: d => {
+    const n = lesen(d.querySelector('form')).n.trim(); if (!n) throw new Error('Bitte einen Namen eingeben.');
+    if (n.length > 60) throw new Error('Höchstens 60 Zeichen.');
+    if (liste.some(y => klein(y) === klein(n) && y !== alt)) throw new Error(`„${n}“ steht schon in der Liste.`);
+    return n; } });
+}
+A.leGruppe = el => { LE.gruppe = el.value; LE.hs = 0; leNeu(); };
+A.leWahl = el => { LE[el.dataset.w] = el.dataset.w === 'ls' ? el.value : +el.value; leNeu(); };
+A.leH = async el => {
+  const H = LE.h[LE.gruppe], x = H[LE.hs], w = el.dataset.w, i = leIdx('le-ht');
+  if (w === 'neu') { const n = await leName('Hersteller hinzufügen', '', H.map(h => h.n)); if (!n) return; H.push({ n, t: [] }); LE.hs = H.length - 1; }
+  else if (w === 'um') { const u = leBenutzt(x.n), n = await leName('Hersteller umbenennen', x.n, H.map(h => h.n)); if (!n) return; if (u && n !== x.n) toast(`${mehrzahl(u, 'Anlage behält', 'Anlagen behalten')} den bisherigen Eintrag „${x.n}“.`); x.n = n; }
+  else if (w === 'weg') { const u = leBenutzt(x.n); if (!await frage('Hersteller entfernen', `„${x.n}“ samt ${x.t.length} Typ(en) aus der Liste entfernen?${u ? ` ${mehrzahl(u, 'Anlage behält', 'Anlagen behalten')} den Eintrag.` : ''}`, 'Entfernen')) return; H.splice(LE.hs, 1); }
+  else if (w === 'tneu') { const n = await leName('Typ hinzufügen', '', x.t); if (!n) return; x.t.push(n); }
+  else { if (i < 0) { toast('Bitte zuerst einen Typ in der Liste anklicken.', 'fehler'); return; } if (w === 'tum') { const n = await leName('Typ umbenennen', x.t[i], x.t); if (!n) return; x.t[i] = n; } else x.t.splice(i, 1); }
+  leNeu();
+};
+A.leA = async el => {
+  const y = LE.ak[LE.as], w = el.dataset.w, i = leIdx('le-at');
+  if (w === 'neu') { const n = await leName('Akku-Hersteller hinzufügen', '', LE.ak.map(h => h.n)); if (!n) return; LE.ak.push({ n, t: [] }); LE.as = LE.ak.length - 1; }
+  else if (w === 'um') { const n = await leName('Akku-Hersteller umbenennen', y.n, LE.ak.map(h => h.n)); if (!n) return; y.n = n; }
+  else if (w === 'weg') { if (!await frage('Entfernen', `„${y.n}“ mit ${y.t.length} Typ(en) aus der Liste entfernen? Vorhandene Akkus bleiben unverändert.`, 'Entfernen')) return; LE.ak.splice(LE.as, 1); }
+  else if (w === 'tweg') { if (i < 0) { toast('Bitte zuerst einen Typ wählen.', 'fehler'); return; } y.t.splice(i, 1); }
+  else {
+    if (w === 'tum' && i < 0) { toast('Bitte zuerst einen Typ wählen.', 'fehler'); return; }
+    const alt = w === 'tum' ? y.t[i] : { t: '', kap: '' };
+    const r = await dialog(w === 'tum' ? 'Typ ändern' : 'Typ hinzufügen', `<div class="raster">${felder([['t', 'Bezeichnung (z. B. WP7.2-12)', 'text', { pflicht: true, std: alt.t }], ['kap', 'Kapazität je Akku (Ah)', 'text', { std: String(alt.kap || '').replace('.', ',') }]])}</div>`, { okText: 'Übernehmen', beiOk: d => {
+      const v = lesen(d.querySelector('form')), t = v.t.trim().slice(0, 60), kap = String(v.kap || '').trim().replace(',', '.') || F.akKap(t);
+      if (!t) throw new Error('Bitte eine Bezeichnung eingeben.');
+      if (y.t.some((z, k) => k !== (w === 'tum' ? i : -1) && klein(z.t) === klein(t))) throw new Error(`„${t}“ steht schon in der Liste.`);
+      if (kap && !/^\d{1,4}(\.\d{1,2})?$/.test(kap)) throw new Error('Kapazität bitte als Zahl in Ah eintragen (z. B. 7,2).');
+      return { t, kap }; } });
+    if (!r) return; if (w === 'tum') y.t[i] = r; else y.t.push(r);
   }
-  speichere('einstellung', 'listen', o); toast('Auswahllisten gespeichert.');
+  leNeu();
+};
+A.leL = async el => {
+  const E = LE.l[LE.ls], w = el.dataset.w, i = leIdx('le-le');
+  if (w === 'neu') { const n = await leName('Eintrag hinzufügen', '', E, 'Eintrag'); if (!n) return; E.push(n); }
+  else {
+    if (i < 0) { toast('Bitte zuerst einen Eintrag in der Liste anklicken.', 'fehler'); return; }
+    if (w === 'um') { const n = await leName('Eintrag umbenennen', E[i], E, 'Eintrag'); if (!n) return; E[i] = n; }
+    else if (w === 'weg') E.splice(i, 1);
+    else { const j = i + (w === 'auf' ? -1 : 1); if (j < 0 || j >= E.length) return; [E[i], E[j]] = [E[j], E[i]]; leNeu(); const s = $('#le-le'); if (s) s.value = String(j); return; }
+  }
+  leNeu();
+};
+A.leSpeichern = el => {
+  if (!LE.h.hersteller.length) { toast('Die Herstellerliste der Brandmeldeanlagen darf nicht leer sein.', 'fehler'); return; }
+  for (const [k, n] of Object.entries(LISTEN_NAMEN)) if (!LE.l[k].length && ['art', 'punkt', 'zustand', 'auftragstatus', 'faktor'].includes(k)) { toast(`Die Liste „${n}“ darf nicht leer sein.`, 'fehler'); return; }
+  speichere('einstellung', 'listen', { ...LE.l, ...Object.fromEntries(Object.entries(LE.h).map(([k, H]) => [k, H.map(h => [h.n, h.t])])), akkus: LE.ak, akku: LE.ak.map(h => h.n) });
+  toast('Auswahllisten gespeichert.'); leNeu({ [el.dataset.k]: 'Gespeichert.' });
 };
 
 async function server(c) {

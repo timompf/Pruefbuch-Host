@@ -254,7 +254,7 @@ function netz(c, p, a) {
   const L = a.netz || [];
   c.innerHTML = `<h2>Netzteile und Akkus</h2><p class="mut">Akku-Einbaudatum zuerst (bearbeitbar), Temperatur zuletzt. Die Überbrückungszeit wird berechnet; reicht sie nicht, wird beim Abschließen ein Mangel angelegt.</p>
     ${L.map(n => { const w = { einbau: n.einbau, ...(p.netz?.[n.id] || {}) }, nn = { ...n, ...w }, h = F.stunden(nn), hin = F.messHinweise(nn);
-      return `<div class="karte netzteil"><h3>${esc(n.ort)} <small class="mut">${esc(n.akku || '')} ${n.anz ? esc(n.anz) + ' × ' : ''}${n.ah ? esc(n.ah) + ' Ah' : ''} · ${esc(n.ub || '')} V · gefordert ${esc(n.din || '–')} h</small></h3>
+      return `<div class="karte netzteil"><h3>${esc(n.ort)} <small class="mut">${esc(F.akkuName(n))} ${n.anz ? esc(n.anz) + ' × ' : ''}${n.ah ? esc(n.ah) + ' Ah' : ''} · ${esc(n.ub || '')} V · gefordert ${esc(n.din || '–')} h</small></h3>
       <div class="raster">${felder([['einbau', 'Einbaudatum Akku', 'datum'], ...MESS.map(([k, t]) => [k, t, 'zahl'])], w, `nt-${n.id}-`)}
       <label class="feld"><span>Überbrückung (h, berechnet)</span><output class="${h !== null && zahl(n.din) && h < zahl(n.din) ? 'rot' : ''}">${h === null ? '–' : komma(h, 1)}</output></label></div>
       ${(() => { const v = F.netzVergleich(a, n, p.id), z = (o, t) => o ? `<span>${t} ${de(o.datum)}: ${['ul', 'ua', 'ir', 'ia'].filter(k => String(o[k] ?? '').trim()).map(k => `${{ ul: 'U<sub>L</sub>', ua: 'U<sub>A</sub>', ir: 'I<sub>R</sub>', ia: 'I<sub>A</sub>' }[k]} ${esc(o[k])} ${k[0] === 'u' ? 'V' : 'mA'}`).join(' · ')}</span>` : ''; const ab = F.netzAbweichung(n, nn);

@@ -81,7 +81,6 @@ import kopplung as K      # noqa: E402  Kopplung von Geräten (Einmal-Code, Ger�
 import tresor as T        # noqa: E402  Verschlüsselung der Daten auf Geräten
 
 cfg = {}
-SCHEMA_FERTIG = False     # erst danach hängt db() auf einem Gerät die verschlüsselnden Sichten ein
 log = logging.getLogger("servicebuch")
 lokal = threading.local()
 schreib_sperre = threading.Lock()        # Abgleich-Schreibvorgänge nacheinander (Folgenummern lückenlos)
@@ -138,8 +137,8 @@ def db():
         d.execute("PRAGMA journal_mode=WAL")
         d.execute("PRAGMA synchronous=NORMAL")
         d.execute("PRAGMA busy_timeout=60000")
-        if SCHEMA_FERTIG and cfg.get("geraet"):
-            K.sichten(d)
+        if cfg.get("geraet"):
+            K.funktionen(d)          # ver- und entschlüsseln in den Sichten (siehe kopplung.sichten)
         lokal.db = d
     return d
 
@@ -149,9 +148,11 @@ def db_start():
     for u in ("dateien", "sicherung", "postausgang"):
         os.makedirs(os.path.join(pfad(cfg["daten"]), u), exist_ok=True)
     d = db()
-    global SCHEMA_FERTIG
-    d.executescript(SCHEMA)
-    d.executescript(K.SCHEMA)
+    if cfg.get("geraet"):
+        K.schema_geraet(d, SCHEMA + K.SCHEMA)
+    else:
+        d.executescript(SCHEMA)
+        d.executescript(K.SCHEMA)
     K.schema_nach(d)
     if not d.execute("SELECT v FROM meta WHERE k='seq'").fetchone():
         d.execute("INSERT INTO meta VALUES('seq','0')")
@@ -165,7 +166,6 @@ def db_start():
         d.execute("ALTER TABLE dateien ADD COLUMN meta TEXT")   # Dokumentangaben: Titel, Revision, Datum, gültig, ersetzt (Service Assistant v84)
     if "loeschen" not in [r[1] for r in d.execute("PRAGMA table_info(sitzungen)")]:
         d.execute("ALTER TABLE sitzungen ADD COLUMN loeschen INTEGER NOT NULL DEFAULT 0")   # 1 = Gerät soll beim nächsten Kontakt seine Daten löschen
-    SCHEMA_FERTIG = True
     if cfg.get("geraet"):
         K.sichten(d)
 
