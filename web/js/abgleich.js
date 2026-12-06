@@ -8,8 +8,8 @@ const alnum = s => UML(s).replace(/[^0-9a-z]/g, '');
 export const WOERTERBUCH = {
   // Anlagenarten (Typkennung): Kennung → Schreibweisen; Wörter ab 8 Zeichen gelten auch als Wortteil („brandmeldeanlagegebaeudea“)
   typen: {
-    BMA: ['bma', 'brandmeldeanlage', 'brandmelderanlage', 'brandmeldetechnik'],
-    EMA: ['ema', 'uema', 'uma', 'emauema', 'emauma', 'einbruchmeldeanlage', 'einbruchmeldetechnik', 'ueberfallmeldeanlage'],
+    BMA: ['bma', 'brandmelde', 'brandmeldeanlage', 'brandmelderanlage', 'brandmeldetechnik'],
+    EMA: ['ema', 'uema', 'uma', 'emauema', 'emauma', 'einbruchmelde', 'einbruchmeldeanlage', 'einbruchmeldetechnik', 'ueberfallmelde', 'ueberfallmeldeanlage'],
     RWA: ['rwa', 'nrwg', 'rauchwaermeabzug', 'rauchundwaermeabzug', 'rauchabzug', 'rauchabzugsanlage'],
     SAA: ['saa', 'ela', 'ens', 'sprachalarmierung', 'sprachalarmierungsanlage', 'elektroakustischeanlage', 'beschallungsanlage'],
     FSA: ['fsa', 'feststellanlage'],
@@ -18,7 +18,7 @@ export const WOERTERBUCH = {
   // BMZ ist die Zentrale, nicht die Anlage: im Typ-Feld → BMA mit Hinweis, als Bezeichnung nie gleich der Anlage
   zentrale: { BMA: ['bmz', 'brandmeldezentrale', 'brandmelderzentrale'] },
   // nur vorgemerkt: kein Typ, aber als Bezeichnung erkannt (bezVergleich)
-  vorgemerkt: { RLT: ['rlt', 'raumlufttechnischeanlage'], AUFZUG: ['aufzug', 'aufzugsanlage'], GLT: ['glt'], LOESCH: ['loeschanlage'] },
+  vorgemerkt: { RLT: ['rlt', 'raumlufttechnischeanlage'], AUFZUG: ['aufzug', 'aufzugs', 'aufzugsanlage'], GLT: ['glt'], LOESCH: ['loeschanlage'] },
   // Ortsbegriffe in Objekt-/Anlagenbezeichnungen: Begriff → Schreibweisen
   orte: { geb: ['geb', 'gebaeude'], haus: ['hs', 'haus'], bau: ['bau'], flur: ['flur', 'flurbereich'], tg: ['tg', 'tiefgarage'], eg: ['eg'], og: ['og'], ug: ['ug'], kg: ['kg'], whg: ['whg', 'wohnung'], halle: ['halle'] },
   // Rechtsformen (als eigenes Merkmal, nicht Teil des Namensschlüssels)
@@ -72,13 +72,19 @@ export function adresse(strasse, plz, ort) {
   const p = String(plz ?? '').replace(/\D/g, '');
   return { str: alnum(s).replace(/(strasse|str)$/, 'str'), nr, plz: p.length === 4 ? '0' + p : p, ort: alnum(ort) };
 }
-/** gleich · ergaenzbar (eine Seite hat Angaben, die der anderen fehlen) · widerspruch (ein Teil auf beiden Seiten, aber verschieden) */
+/** gleich · ergaenzbar (eine Seite leer, oder gemeinsame Angaben stimmen überein und eine Seite hat mehr) · widerspruch (ein Teil auf beiden
+ *  Seiten verschieden, oder beide Seiten befüllt ohne ein gemeinsames Feld: nicht belegt, daher nie automatisch ergänzt) */
 export function adrVergleich(a, b) {
-  let ergaenzbar = false;
-  for (const f of ['str', 'nr', 'plz', 'ort']) {
-    if (a[f] && b[f]) { if (a[f] !== b[f]) return 'widerspruch'; } else if (a[f] || b[f]) ergaenzbar = true;
+  const F = ['str', 'nr', 'plz', 'ort'];
+  const leerA = !F.some(f => a[f]), leerB = !F.some(f => b[f]);
+  if (leerA && leerB) return 'gleich';
+  if (leerA || leerB) return 'ergaenzbar';
+  let gemeinsam = 0, einseitig = false;
+  for (const f of F) {
+    if (a[f] && b[f]) { if (a[f] !== b[f]) return 'widerspruch'; gemeinsam++; } else if (a[f] || b[f]) einseitig = true;
   }
-  return ergaenzbar ? 'ergaenzbar' : 'gleich';
+  if (!gemeinsam) return 'widerspruch';
+  return einseitig ? 'ergaenzbar' : 'gleich';
 }
 
 // ---------- Anlagennummer
@@ -93,15 +99,17 @@ export function anrVergleich(a, b) {
 }
 
 // ---------- Typkennung
-const trifft = (n, w) => n === w || (w.length >= 8 && n.includes(w));
-const trifftEine = (n, liste) => liste.some(w => trifft(n, w));
+const trifft = (n, w, einzel = true) => n === w || (einzel && w.length >= 8 && n.includes(w));
+const trifftEine = (n, liste, einzel = true) => liste.some(w => trifft(n, w, einzel));
+const TEIL_TRENNER = /\s+und\s+|\s*[,;/&+\n]\s*/i;
 /**
  * Typ-Text → { key, name, synonym, hinweis? } oder null. `typen` = { KEY: { name, kurz } }, `extra` = { KEY: [Alias, …] } (Importvorlagen).
  * synonym = der Text ist weder Name noch Kürzel noch Schlüssel des Typs (z. B. „Notbeleuchtung“ → SIBE). BMZ/Brandmeldezentrale → BMA mit `hinweis`.
+ * Trifft der Text mehrere verschiedene Typen („Brandmeldeanlage und Einbruchmeldeanlage“), ist das Ergebnis null (nur Typen aus `typen` zählen).
  */
 export function typAus(text, typen, extra = {}) {
   const n = alnum(text); if (!n || !typen) return null;
-  const nS = n.replace(/anlagen?$/, '');
+  const nS = n.replace(/s?anlagen?$/, '');
   const treffer = (key, hinweis) => {
     const t = typen[key]; if (!t) return null;
     const eigen = [alnum(t.name), alnum(t.kurz), alnum(key)];
@@ -111,50 +119,65 @@ export function typAus(text, typen, extra = {}) {
   };
   for (const [k, t] of Object.entries(typen)) if ([alnum(t.name), alnum(t.kurz), alnum(k)].some(x => x && (x === n || x === nS))) return treffer(k);
   for (const [k, l] of Object.entries(extra || {})) if (typen[k] && (l || []).some(x => { const a = alnum(x); return a && (a === n || (a.length >= 4 && n.includes(a))); })) return treffer(k);
-  for (const [k, l] of Object.entries(WOERTERBUCH.zentrale)) if (trifftEine(n, l)) return treffer(k, 'Zentrale, nicht die Anlage');
-  for (const [k, l] of Object.entries(WOERTERBUCH.typen)) if (trifftEine(n, l) || trifftEine(nS, l)) return treffer(k);
-  return null;
+  const keys = new Set(); let zentrale = false;
+  for (const teil of new Set([String(text ?? ''), ...String(text ?? '').split(TEIL_TRENNER)])) {
+    const m = alnum(teil); if (!m) continue;
+    const mS = m.replace(/s?anlagen?$/, '');
+    for (const [k, l] of Object.entries(WOERTERBUCH.zentrale)) if (typen[k] && (trifftEine(m, l) || trifftEine(mS, l))) { keys.add(k); zentrale = true; }
+    for (const [k, l] of Object.entries(WOERTERBUCH.typen)) if (typen[k] && (trifftEine(m, l) || trifftEine(mS, l))) keys.add(k);
+  }
+  if (keys.size !== 1) return null;
+  const [k] = keys;
+  return treffer(k, zentrale && !trifftEine(n, WOERTERBUCH.typen[k] || []) ? 'Zentrale, nicht die Anlage' : '');
 }
 
 // ---------- Bezeichnung (Objekt/Anlage)
-const BEZ_TYPEN = [   // Phrasen → Typwort (auf normalisiertem Text mit Leerzeichen)
-  [/\bbrandmelder? ?zentrale\w*|\bbmz\b/g, 'bmz'], [/\bbrandmelder? ?anlage\w*|\bbma\b/g, 'bma'],
-  [/\beinbruch ?melde ?anlage\w*|\bueberfall ?melde ?anlage\w*|\buema\b|\buma\b|\bema\b/g, 'ema'],
-  [/\brauch (?:und )?waerme ?abzug\w*|\brauch ?abzug\w*|\bnrwg\b|\brwa\b/g, 'rwa'],
-  [/\bsprachalarm\w*|\belektroakustisch\w*( anlage)?|\bela\b|\bsaa\b/g, 'saa'], [/\bfeststell ?anlage\w*|\bfsa\b/g, 'fsa'],
-  [/\bsicherheits ?beleuchtung\w*|\bnotbeleuchtung\w*|\bsibe\b/g, 'sibe'],
-  [/\braumlufttechnisch\w*( anlage\w*)?|\brlt\b/g, 'rlt'], [/\baufzug\w*/g, 'aufzug'],
-];
-const TYPWORTE = new Set(['bma', 'bmz', 'ema', 'rwa', 'saa', 'fsa', 'sibe', 'rlt', 'aufzug']);
 const OBEN = /^(haupt|gesamt)(anlage|zentrale)?$/, UNTEN = /^(unter|teil|einzel)(anlage|zentrale)?$/;
+/** Wörterbuch-Wort zu einem normalisierten Textstück (Typ klein, Zentrale „<typ>z“, vorgemerkte Anlagenart klein) oder '' */
+function typWort(n, einzel) {
+  const kand = [n, n.replace(/anlagen?$/, ''), n.replace(/sanlagen?$/, '')].filter(Boolean);
+  for (const [k, l] of Object.entries(WOERTERBUCH.zentrale)) if (kand.some(c => trifftEine(c, l, einzel))) return k.toLowerCase() + 'z';
+  for (const [k, l] of Object.entries(WOERTERBUCH.typen)) if (kand.some(c => trifftEine(c, l, einzel))) return k.toLowerCase();
+  for (const [k, l] of Object.entries(WOERTERBUCH.vorgemerkt)) if (kand.some(c => trifftEine(c, l, einzel))) return k.toLowerCase();
+  return '';
+}
 function bezTeile(s) {
-  let x = UML(s).replace(/[&+]/g, ' und ').replace(/[^0-9a-z]+/g, ' ');
-  for (const [re, w] of BEZ_TYPEN) x = x.replace(re, ' ' + w + ' ');
+  const t = UML(s).replace(/[&+]/g, ' und ').replace(/[^0-9a-z]+/g, ' ').split(' ').filter(Boolean);
   const typ = new Set(), stufe = new Set(), rest = [];
   const ort = new Map(); for (const [k, l] of Object.entries(WOERTERBUCH.orte)) for (const w of l) ort.set(w, k);
-  for (const t of x.split(' ').filter(Boolean)) {
-    if (TYPWORTE.has(t)) typ.add(t);
-    else if (OBEN.test(t)) stufe.add('oben'); else if (UNTEN.test(t)) stufe.add('unten');
-    else if (t !== 'anlage' && t !== 'anlagen') rest.push(t);
+  for (let i = 0; i < t.length;) {
+    let w = '', len = Math.min(4, t.length - i);
+    for (; len >= 1; len--) { w = typWort(alnum(t.slice(i, i + len).join('')), len === 1); if (w) break; }
+    if (w) { typ.add(w); i += len; continue; }
+    if (OBEN.test(t[i])) stufe.add('oben'); else if (UNTEN.test(t[i])) stufe.add('unten');
+    else if (t[i] !== 'anlage' && t[i] !== 'anlagen') rest.push(t[i]);
+    i++;
   }
-  const roh = [...rest].sort(), kanon = rest.map(t => ort.get(t) || t).sort();
-  return { typ: [...typ].sort().join('+'), stufe: [...stufe].sort().join('+'), roh: roh.join(' '), kanon: kanon.join(' '), strikt: kanon.filter(t => t.length === 1 || /\d/.test(t)).join(' ') };
+  const kanon = rest.map(w => ort.get(w) || w).sort();
+  return { typ: [...typ].sort().join('+'), stufe: [...stufe].sort().join('+'), roh: [...rest].sort().join(' '), kanon: kanon.join(' '), strikt: kanon.filter(w => w.length === 1 || /\d/.test(w)).join(' ') };
 }
-/** Bezeichnungen vergleichen: Typwörter und Ortsabkürzungen werden normalisiert; harte Unterschiede (Typ, Haupt-/Unteranlage, Nummern/Buchstaben) → verschieden */
+/** Bezeichnungen vergleichen: Typwörter (Wörterbuch) und Ortsabkürzungen werden normalisiert; harte Unterschiede (Typ, Haupt-/Unteranlage,
+ *  Nummern/Kennbuchstaben, andere Wörter wie Nord/Süd) → verschieden. Haupt-/Unterkennzeichnung nur auf einer Seite: höchstens ähnlich. */
 export function bezVergleich(a, b) {
   const x = bezTeile(a), y = bezTeile(b);
-  if (!x.typ && !x.roh && !x.stufe) return y.typ || y.roh || y.stufe ? { stufe: 'verschieden', grund: 'eine Bezeichnung leer' } : { stufe: 'gleich', grund: 'beide leer' };
-  if (!y.typ && !y.roh && !y.stufe) return { stufe: 'verschieden', grund: 'eine Bezeichnung leer' };
+  const leer = z => !z.typ && !z.roh && !z.stufe;
+  if (leer(x) || leer(y)) return leer(x) && leer(y) ? { stufe: 'gleich', grund: 'beide leer' } : { stufe: 'verschieden', grund: 'eine Bezeichnung leer' };
   if (x.typ && y.typ && x.typ !== y.typ) return { stufe: 'verschieden', grund: `Typ verschieden (${x.typ} ≠ ${y.typ})` };
   if (x.stufe && y.stufe && x.stufe !== y.stufe) return { stufe: 'verschieden', grund: 'Haupt-/Gesamtanlage ≠ Unter-/Teil-/Einzelanlage' };
   if (x.strikt !== y.strikt) return { stufe: 'verschieden', grund: 'Nummer oder Kennbuchstabe weicht ab' };
-  const typLuecke = x.typ !== y.typ;   // Typwort nur auf einer Seite
+  let r;
   if (x.kanon !== y.kanon) {
-    const ca = x.kanon.replace(/ /g, ''), cb = y.kanon.replace(/ /g, '');
-    if (!ca || !cb || editAehnlich(ca, cb) < 0.85) return { stufe: 'verschieden', grund: 'Bezeichnungen unterscheiden sich' };
-    return { stufe: 'aehnlich', grund: 'Schreibweise ähnlich' };
-  }
-  if (typLuecke) return { stufe: x.kanon ? 'aehnlich' : 'verschieden', grund: x.kanon ? 'Typwort nur auf einer Seite' : 'Typ nur auf einer Seite' };
-  if (x.roh !== y.roh) return { stufe: 'aehnlich', grund: 'Abkürzung oder Schreibweise (Ortsbegriff)' };
-  return { stufe: 'gleich', grund: 'gleiche Bezeichnung' };
+    const tx = x.kanon.split(' ').filter(Boolean), ty = y.kanon.split(' ').filter(Boolean);
+    const buchst = l => [...l.join('')].sort().join('');
+    if (buchst(tx) === buchst(ty)) r = { stufe: 'aehnlich', grund: 'zusammen-/getrennt geschrieben' };
+    else {   // nur Tippfehler in längeren Wörtern; andere Wörter (Nord/Süd, Alt/Neu) sind harte Unterschiede
+      const nurX = tx.filter(w => !ty.includes(w)), nurY = ty.filter(w => !tx.includes(w)), frei = [...nurY];
+      const ok = nurX.length && nurX.length === nurY.length && nurX.every(w => { const i = frei.findIndex(v => w.length >= 5 && v.length >= 5 && editAehnlich(w, v) >= 0.85); if (i < 0) return false; frei.splice(i, 1); return true; });
+      r = ok ? { stufe: 'aehnlich', grund: 'Schreibweise ähnlich' } : { stufe: 'verschieden', grund: 'Bezeichnungen unterscheiden sich' };
+    }
+  } else if (x.typ !== y.typ) r = x.kanon ? { stufe: 'aehnlich', grund: 'Typwort nur auf einer Seite' } : { stufe: 'verschieden', grund: 'Typ nur auf einer Seite' };
+  else if (x.roh !== y.roh) r = { stufe: 'aehnlich', grund: 'Abkürzung oder Schreibweise (Ortsbegriff)' };
+  else r = { stufe: 'gleich', grund: 'gleiche Bezeichnung' };
+  if (r.stufe === 'gleich' && x.stufe !== y.stufe) r = { stufe: 'aehnlich', grund: 'Haupt-/Unterkennzeichnung nur auf einer Seite' };
+  return r;
 }
