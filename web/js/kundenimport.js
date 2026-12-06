@@ -143,7 +143,7 @@ export function kundenUebernehmen(P, zeilen, kuendigen = [], { rueckfragen = {},
   const gewaehlt = new Set(zeilen.map(z => z.zeile));
   const wahl = { aus: new Set(P.zeilen.filter(z => (z.status === 'neu' || z.status === 'geaendert') && !gewaehlt.has(z.zeile)).map(z => z.zeile)), rueckfragen, kuendigen: new Set(kuendigen), aenderungAus };
   const L = aenderungenAus(P, wahl, { hol, alle: SPEICHER.alle, uid: art => uid(art[0]), datei: KI.datei, datum: heute(), zeit: new Date().toISOString(), von: S.benutzer?.name || '',
-    typen: F.KAT.typen, eigenerTyp: F.eigenerTyp, darfTypen: F.darf(3), protokoll: F.darf(3), version: id => KI.versionen?.get(id) });
+    typen: F.KAT.typen, eigenerTyp: F.eigenerTyp, darfTypen: F.darf(3), protokoll: F.darf(2), version: id => KI.versionen?.get(id) });
   const r = stapel(() => anwenden(L.ops, SPEICHER, { stand: L.stand }));   // synchron: kein Abgleich dazwischen; gebündelt geschrieben (eine Transaktion, eine Meldung)
   if (!r.ok) return r;
   if (L.ops.some(o => o.id === 'katalog')) F.katalogAnwenden();

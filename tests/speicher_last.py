@@ -62,6 +62,14 @@ with sync_playwright() as p:
     pg.reload(); expect(pg.locator("h1", has_text="Kalender")).to_be_visible(); time.sleep(1)
     n = pg.evaluate("async () => { const SP = await import('/js/speicher.js'); return [SP.liste('anlage').length, SP.hol('kl7').name, SP.istLokal('kl7'), SP.hol('lb17')?.bez, SP.S.offen]; }")
     pruefe(n == [5000, "Kunde 7", False, "BMA 17", 5000], f"nach Neuladen: Stand wie vor der Ausnahme ({n})")
+    # Task 6: Abbruch der Transaktion – ein synchroner Fehler mitten im Schreiben (put wirft beim 16. Datensatz, wie DataCloneError) darf nichts teilweise schreiben
+    e = pg.evaluate("""async () => { const SP = await import('/js/speicher.js'); let meld = 0; const aus = [];
+      const put = IDBObjectStore.prototype.put; let n = 0; IDBObjectStore.prototype.put = function (...a) { if (a[0]?.id?.startsWith('ab') && ++n === 16) throw new DOMException('Test: nicht speicherbar', 'DataCloneError'); return put.apply(this, a); };
+      try { SP.stapel(() => { for (let i = 0; i < 20; i++) SP.speichere('anlage', 'ab' + i, { bez: 'Abbruch ' + i, objekt: 'olast', typ: 'BMA' }); }); } catch (x) { aus.push('wurf ' + x.message); }
+      await new Promise(r => setTimeout(r, 500)); IDBObjectStore.prototype.put = put;
+      const keys = await new Promise(res => { const q = indexedDB.open('bma-servicebuch'); q.onsuccess = () => { const r = q.result.transaction('daten').objectStore('daten').getAllKeys(); r.onsuccess = () => { q.result.close(); res(r.result); }; }; });
+      return { inIdb: keys.filter(k => k.startsWith('ab')).length, imSpeicher: SP.liste('anlage').filter(a => a.id.startsWith('ab')).length, toast: document.body.innerText.includes('Speichern auf dem Gerät fehlgeschlagen'), aus }; }""")
+    pruefe(e["inIdb"] == 0 and e["toast"], f"Abbruch: nichts teilweise in IndexedDB, Fehlermeldung sichtbar ({e})")
     b.close()
 print(f"Speicher-Last: {ok[0]} bestanden, {len(fehler)} fehlgeschlagen")
 sys.exit(1 if fehler else 0)

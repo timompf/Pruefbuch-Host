@@ -958,6 +958,46 @@ def paket_ohne_signaturschluessel():
     pruefe("SB_KEYSTORE_B64" in w and "secrets." in w, "Lauf auf GitHub nimmt den Schlüssel aus den Secrets")
 
 
+@fall
+def klaerung_rechte():
+    """Art „klaerung“ (Import 1.6.0): ab Projektleiter schreib- und löschbar; Importprotokoll (einstellung/importlog) ab Projektleiter;
+    ein Paket mit einer ungültigen Änderung: nur diese wird einzeln abgelehnt, der Rest wird übernommen (Verhalten von sync_senden)."""
+    U = Umgebung()
+    try:
+        U.start_host(); U.einrichten(("tom", "paula"))
+        kf = {"status": "offen", "grund": "Name ähnlich", "art": "kunde", "schluessel": "k|1"}
+        s, x = req(U.host, "/api/sync", {"aenderungen": [{"id": "kl1", "art": "klaerung", "basis": 0, "felder": kf}]}, U.tok["paula"])
+        pruefe(s == 200 and not x["fehler"] and U.hol(U.host, U.A, "kl1")["d"].get("grund") == "Name ähnlich", "Projektleiter schreibt Klärungsfall", x)
+        s, x = req(U.host, "/api/sync", {"aenderungen": [{"id": "kl2", "art": "klaerung", "basis": 0, "felder": kf}]}, U.tok["tom"])
+        pruefe(s == 200 and len(x["fehler"]) == 1 and x["fehler"][0]["code"] == 403, "Techniker: Klärungsfall abgelehnt", x)
+        r2 = req(U.host, "/api/daten/kl2", None, U.A); pruefe(r2[0] >= 400 or not (isinstance(r2[1], dict) and r2[1].get("d")), "abgelehnter Klärungsfall nicht angelegt", r2)
+        v = U.hol(U.host, U.A, "kl1")["v"]
+        s, x = req(U.host, "/api/sync", {"aenderungen": [{"id": "kl1", "art": "klaerung", "basis": v, "felder": {}, "weg": True}]}, U.tok["tom"])
+        pruefe(len(x["fehler"]) == 1 and x["fehler"][0]["code"] == 403, "Techniker darf Klärungsfall nicht löschen", x)
+        s, x = req(U.host, "/api/sync", {"aenderungen": [{"id": "kl1", "art": "klaerung", "basis": v, "felder": {}, "weg": True}]}, U.tok["paula"])
+        pruefe(s == 200 and not x["fehler"], "Projektleiter löscht Klärungsfall", x)
+        # Importprotokoll
+        prot = {"protokoll": [{"datum": "2026-12-06", "datei": "t.csv", "von": "Paula Projekt"}]}
+        s, x = req(U.host, "/api/sync", {"aenderungen": [{"id": "importlog", "art": "einstellung", "basis": 0, "felder": prot}]}, U.tok["paula"])
+        pruefe(s == 200 and not x["fehler"], "Projektleiter schreibt Importprotokoll", x)
+        s, x = req(U.host, "/api/sync", {"aenderungen": [{"id": "katalog", "art": "einstellung", "basis": 0, "felder": {"x": 1}}]}, U.tok["paula"])
+        pruefe(len(x["fehler"]) == 1 and x["fehler"][0]["code"] == 403, "Projektleiter: andere Einstellung bleibt abgelehnt", x)
+        s, x = req(U.host, "/api/sync", {"aenderungen": [{"id": "importlog", "art": "einstellung", "basis": 0, "felder": prot}]}, U.tok["tom"])
+        pruefe(len(x["fehler"]) == 1 and x["fehler"][0]["code"] == 403, "Techniker: Importprotokoll abgelehnt", x)
+        v = U.hol(U.host, U.A, "importlog")["v"]
+        s, x = req(U.host, "/api/sync", {"aenderungen": [{"id": "importlog", "art": "einstellung", "basis": v, "felder": {}, "weg": True}]}, U.tok["paula"])
+        pruefe(len(x["fehler"]) == 1 and x["fehler"][0]["code"] == 403, "Projektleiter darf das Importprotokoll nicht löschen", x)
+        # Paket mit 200 Änderungen, eine ungültig: einzeln abgelehnt, Rest übernommen (heutiges Verhalten, kein Alles-oder-nichts am Server)
+        paket = [{"id": "pn%d" % i, "art": "notiz", "basis": 0, "felder": {"anlage": "a1", "text": "Paket %d" % i}} for i in range(199)]
+        paket.insert(77, {"id": "pbad", "art": "gibtesnicht", "basis": 0, "felder": {}})
+        s, x = req(U.host, "/api/sync", {"aenderungen": paket}, U.tok["paula"])
+        pruefe(s == 200 and len(x["ergebnisse"]) == 199 and len(x["fehler"]) == 1 and x["fehler"][0]["id"] == "pbad" and x["fehler"][0]["code"] == 400,
+               "Paket 200 Änderungen: nur die ungültige abgelehnt", (s, len(x.get("ergebnisse", [])), x.get("fehler")))
+        pruefe(U.hol(U.host, U.A, "pn0")["d"]["text"] == "Paket 0" and U.hol(U.host, U.A, "pn198")["d"]["text"] == "Paket 198", "Rest des Pakets übernommen (kein Alles-oder-nichts am Server)")
+    finally:
+        U.ende()
+
+
 # ====================================================================== Ablauf
 if __name__ == "__main__":
     wahl = set(sys.argv[1:])

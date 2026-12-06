@@ -29,9 +29,11 @@ function persist(recs, weg = []) {
   if ((!recs.length && !weg.length) || S.geraet || !idb) return Promise.resolve();      // auf einem Gerät liegen die Daten verschlüsselt im Servicebuch des Geräts – die Oberfläche hält sie nur im Arbeitsspeicher
   return new Promise((res, rej) => {
     const t = idb.transaction('daten', 'readwrite'), s = t.objectStore('daten');
-    for (const r of recs) s.put({ id: r.id, art: r.art, d: r.d, v: r.v, weg: r.weg, dirty: r.dirty, wegDirty: r.wegDirty || false });
-    for (const id of weg) s.delete(id);
-    t.oncomplete = res; t.onerror = () => rej(t.error);
+    t.oncomplete = res; t.onerror = () => rej(t.error); t.onabort = () => rej(t.error || new Error('Speichern abgebrochen'));      // nie halb geschrieben: ein Abbruch verwirft die ganze Transaktion
+    try {
+      for (const r of recs) s.put({ id: r.id, art: r.art, d: r.d, v: r.v, weg: r.weg, dirty: r.dirty, wegDirty: r.wegDirty || false });
+      for (const id of weg) s.delete(id);
+    } catch (e) { try { t.abort(); } catch { /* schon beendet */ } rej(e); }
   });
 }
 

@@ -435,5 +435,16 @@ const anlagenVon = (s, kid) => { const o = s.alle('objekt').filter(x => x.kunde 
   pruefe(A6.ops.some(o => o.art === 'klaerung' && o.felder.verlauf?.length === 2), 'andere Daten: offener Fall aktualisiert', A6.ops.filter(o => o.art === 'klaerung'));
 }
 
+// ---------- 14. Task 6: nie ein Objekt/eine Anlage ohne Kunde (objekt { kunde: undefined }), auch wenn der Plan inkonsistent ist
+{
+  const s = speicherNeu([]);
+  const P = planen(s, [z('Neu GmbH', '900', 'Haus N', { anr: '1' })]);
+  const zl = P.zeilen[0]; let n = 0;
+  Object.defineProperty(zl, 'gk', { get() { return n++ ? 'andere' : 'ursprung'; } });   // Kundenschlüssel „wackelt“: neuNoetig kennt ihn beim Schreiben nicht mehr
+  const A = aenderungenAus(P, wahlStandard(P), ctxFuer(s));
+  pruefe(!A.ops.some(o => o.art === 'objekt' || o.art === 'anlage'), 'ohne Kunde keine Objekt-/Anlagen-op', A.ops.map(o => o.art));
+  pruefe(!A.ops.some(o => o.art === 'objekt' && o.felder.kunde === undefined), 'kein objekt { kunde: undefined }');
+}
+
 console.log(`Übernahme: ${ok} bestanden, ${nok} fehlgeschlagen`);
 process.exit(nok ? 1 : 0);

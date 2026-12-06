@@ -163,6 +163,7 @@ export function aenderungenAus(P, wahl = {}, ctx = {}) {
       const okey = `${kid}|${normO(w.bez)}`;
       let oid = objekte[okey];
       if (!oid && z.kundeDb) { oid = objektVon(kid, w.bez); if (oid) braucht(oid); }
+      if (!kid) return;   // ohne Kunde nie ein Objekt/eine Anlage schreiben (kein objekt { kunde: undefined })
       if (!oid) {
         const ap = w.ap ? [{ name: w.ap, telefon: w.aptel || '', email: w.apmail || '', haupt: true }] : [];
         const notiz = (z.zusatz || []).map(([t, v]) => `${t}: ${v}`).join('\n');
