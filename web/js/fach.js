@@ -199,6 +199,43 @@ export function melderTauschFaellig(a, stichtag) {
   return out;
 }
 
+// ---------- Wartungsintervall (seit 1.5.4 statt der vier Quartalshaken; gerechnet wird weiter mit den Soll-Quartalen „soll“)
+export const MONATSNAMEN = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+/** Soll-Quartale aus Intervall (Monate) und Monat der ersten Wartung im Jahr */
+export function sollAus(iv, start = 1) {
+  const s = [false, false, false, false]; iv = +iv || 0; start = Math.min(12, Math.max(1, +start || 1));
+  if (!iv) return s;
+  if (iv <= 3) return [true, true, true, true];
+  if (iv >= 12) { s[Math.ceil(start / 3) - 1] = true; return s; }
+  for (let m = start; m <= 12; m += iv) s[Math.ceil(m / 3) - 1] = true;
+  return s;
+}
+/** Intervall und Startmonat einer Anlage; ohne gespeicherten Startmonat aus den Soll-Quartalen (Bestand vor 1.5.4) */
+export function planVon(a) {
+  const soll = a.soll || [true, true, true, true], n = soll.filter(Boolean).length, i = +a.intervall;
+  if (!n) return { iv: 0, start: 1 };
+  const iv = i >= 1 && Math.min(4, Math.max(1, Math.round(12 / i))) === n ? i : Math.round(12 / n);
+  const start = +a.start >= 1 && +a.start <= 12 && soll[Math.ceil(+a.start / 3) - 1] ? +a.start : soll.findIndex(Boolean) * 3 + 1;
+  return { iv, start };
+}
+/** true, wenn die Soll-Quartale genau dem Plan entsprechen (sonst unregelmäßiger Bestand, z. B. Q1 und Q2) */
+export const planPasst = a => { const p = planVon(a); return JSON.stringify(sollAus(p.iv, p.start)) === JSON.stringify((a.soll || [true, true, true, true]).map(Boolean)); };
+export function planText(a) {
+  const p = planVon(a), soll = a.soll || [true, true, true, true];
+  if (!p.iv) return 'keine Wartung';
+  if (!planPasst(a)) return `${soll.filter(Boolean).length}× im Jahr (${soll.map((x, i) => x ? 'Q' + (i + 1) : '').filter(Boolean).join(', ')})`;
+  if (p.iv <= 3) return p.iv === 1 ? 'jeden Monat' : `alle ${p.iv} Monate`;
+  const mon = []; if (p.iv >= 12) mon.push(p.start); else for (let m = p.start; m <= 12; m += p.iv) mon.push(m);
+  return `alle ${p.iv} Monate (${mon.map(m => MONATSNAMEN[m - 1]).join(', ')})`;
+}
+/** Felder der Übersicht: zwei Halbjahre bei halbjährlicher, ein Jahresfeld bei jährlicher oder seltenerer Wartung, sonst Q1–Q4. q = das Soll-Quartal im Feld */
+export function felderVon(a) {
+  const soll = a.soll || [true, true, true, true], q = soll.map((x, i) => x ? i + 1 : 0).filter(Boolean);
+  if (q.length === 1) return [{ t: 'Jahr', von: 1, bis: 4, q: q[0] }];
+  if (q.length === 2 && q[0] <= 2 && q[1] >= 3) return [{ t: '1. Hj', von: 1, bis: 2, q: q[0] }, { t: '2. Hj', von: 3, bis: 4, q: q[1] }];
+  return [1, 2, 3, 4].map(i => ({ t: 'Q' + i, von: i, bis: i, q: i }));
+}
+
 // ---------- Prüfungen, Quartale, Jahresstand
 export const pruefungenVon = aid => liste('pruefung', p => p.anlage === aid).sort((a, b) => sortDe(b.datum || b.tage?.[0], a.datum || a.tage?.[0]));
 /** abgeschlossen und nicht storniert; eine Prüfung in Revision zählt weiter als durchgeführt (bis zum erneuten Abschluss gilt die bisherige Fassung) */
