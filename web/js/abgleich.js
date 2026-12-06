@@ -94,9 +94,10 @@ export function anrVergleich(a, b) {
   const x = anrRein(a), y = anrRein(b);
   if (!x || !y) return 'leer';
   if (x === y) return 'gleich';
-  const k = s => s.replace(/[^0-9a-z]/g, '').replace(/(^|\D)0+(?=\d)/g, '$1');
-  return k(x) === k(y) ? 'aehnlich' : 'verschieden';
+  return anrKern(x) === anrKern(y) ? 'aehnlich' : 'verschieden';
 }
+/** Kern der Anlagennummer ohne Trennzeichen und führende Nullen: gleicher Kern bei verschiedener Nummer = „ähnlich“ */
+export const anrKern = s => anrRein(s).replace(/[^0-9a-z]/g, '').replace(/(^|\D)0+(?=\d)/g, '$1');
 
 // ---------- Typkennung
 const trifft = (n, w, einzel = true) => n === w || (einzel && w.length >= 8 && n.includes(w));
@@ -152,7 +153,15 @@ function typWort(n, einzel) {
   for (const [k, l] of Object.entries(WOERTERBUCH.vorgemerkt)) if (kand.some(c => trifftEine(c, l, einzel))) return k.toLowerCase();
   return '';
 }
+const BEZ_CACHE = new Map();   // Zerlegung je Text nur einmal (große Importe vergleichen dieselben Bezeichnungen sehr oft)
 function bezTeile(s) {
+  const k = String(s ?? ''); let r = BEZ_CACHE.get(k);
+  if (!r) { if (BEZ_CACHE.size > 50000) BEZ_CACHE.clear(); r = bezTeileRoh(k); BEZ_CACHE.set(k, r); }
+  return r;
+}
+/** Nummern und Kennbuchstaben einer Bezeichnung („Haus A“ → „a“): verschiedene Werte sind immer „verschieden“ (Vorauswahl für große Bestände) */
+export const bezStrikt = s => bezTeile(s).strikt;
+function bezTeileRoh(s) {
   const t = UML(s).replace(/[&+]/g, ' und ').replace(/[^0-9a-z]+/g, ' ').split(' ').filter(Boolean);
   const typ = new Set(), stufe = new Set(), rest = [];
   const ort = new Map(); for (const [k, l] of Object.entries(WOERTERBUCH.orte)) for (const w of l) ort.set(w, k);
@@ -165,7 +174,8 @@ function bezTeile(s) {
     i++;
   }
   const kanon = rest.map(w => ort.get(w) || w).sort();
-  return { typ: [...typ].sort().join('+'), stufe: [...stufe].sort().join('+'), roh: [...rest].sort().join(' '), kanon: kanon.join(' '), strikt: kanon.filter(w => w.length === 1 || /\d/.test(w)).join(' ') };
+  return { typ: [...typ].sort().join('+'), stufe: [...stufe].sort().join('+'), roh: [...rest].sort().join(' '), kanon: kanon.join(' '), strikt: kanon.filter(w => w.length === 1 || /\d/.test(w)).join(' '),
+    kw: kanon, buchst: [...kanon.join('')].sort().join('') };
 }
 /** Bezeichnungen vergleichen: Typwörter (Wörterbuch) und Ortsabkürzungen werden normalisiert; harte Unterschiede (Typ, Haupt-/Unteranlage,
  *  Nummern/Kennbuchstaben, andere Wörter wie Nord/Süd) → verschieden. Haupt-/Unterkennzeichnung nur auf einer Seite: höchstens ähnlich. */
@@ -178,9 +188,8 @@ export function bezVergleich(a, b) {
   if (x.strikt !== y.strikt) return { stufe: 'verschieden', grund: 'Nummer oder Kennbuchstabe weicht ab' };
   let r;
   if (x.kanon !== y.kanon) {
-    const tx = x.kanon.split(' ').filter(Boolean), ty = y.kanon.split(' ').filter(Boolean);
-    const buchst = l => [...l.join('')].sort().join('');
-    if (buchst(tx) === buchst(ty)) r = { stufe: 'aehnlich', grund: 'zusammen-/getrennt geschrieben' };
+    const tx = x.kw, ty = y.kw;
+    if (x.buchst === y.buchst) r = { stufe: 'aehnlich', grund: 'zusammen-/getrennt geschrieben' };
     else {   // nur Tippfehler in längeren Wörtern; andere Wörter (Nord/Süd, Alt/Neu) sind harte Unterschiede
       const nurX = tx.filter(w => !ty.includes(w)), nurY = ty.filter(w => !tx.includes(w)), frei = [...nurY];
       const ok = nurX.length && nurX.length === nurY.length && nurX.every(w => { const i = frei.findIndex(v => w.length >= 5 && v.length >= 5 && editAehnlich(w, v) >= 0.85); if (i < 0) return false; frei.splice(i, 1); return true; });

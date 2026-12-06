@@ -4,7 +4,7 @@
 //   mehrere Anlagentypen in einer Zelle, ähnliche Schreibweisen, gleiche Kunden-Nr. bei verschiedenen Namen, Abgleich mit dem Bestand.
 // Seit 1.6.0: Kundenerkennung nach Tabelle 4.3 der Spec (abgleich.js) mit Klärungsfällen; vorhandene Anschriften werden nie geändert.
 // Anlagenerkennung nach Tabelle 4.4 (anlagenabgleich.js); doppelte Anlagennummern werden zur Rückfrage (P.rueckfragen), nie zusammengeführt.
-import { nameSchluessel, nameVergleich, adresse, adrVergleich as adrVergleichN } from './abgleich.js';
+import { nameSchluessel, nameVergleich, adresse, adrVergleich as adrVergleichN, anrKern } from './abgleich.js';
 import { anlagenErkennen, anrRein } from './anlagenabgleich.js';
 
 export const MAX_ZEILEN = 5000;
@@ -466,12 +466,17 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
     else z.objAdr = z.stand;
   }
   // doppelte Anlagennummern in der Datei
-  const anrGes = {};
-  for (const z of Z) if (z.w.anr) { const k = anrRein(z.w.anr); if (anrGes[k]) z.m.push(['warnung', `Anlagennummer ${z.w.anr} steht schon in Zeile ${anrGes[k]}.`]); else anrGes[k] = z.zeile; }
+  const anrGes = {}, anrKernGes = {};
+  for (const z of Z) if (z.w.anr) {
+    const k = anrRein(z.w.anr), kk = anrKern(z.w.anr), f = anrKernGes[kk];
+    if (anrGes[k]) z.m.push(['warnung', `Anlagennummer ${z.w.anr} steht schon in Zeile ${anrGes[k]}.`]); else anrGes[k] = z.zeile;
+    if (f && anrRein(f.anr) !== k) z.m.push(['info', `Anlagennummer ${z.w.anr} ähnelt ${f.anr} aus Zeile ${f.zeile} (führende Nullen/Trennzeichen); bitte prüfen.`]); else if (!f) anrKernGes[kk] = { anr: z.w.anr, zeile: z.zeile };
+  }
 
   // --- Abgleich mit dem Bestand (Tabelle 4.4): anlagenabgleich.js ordnet je Anlage zu (sicher/klaerung/neu), hier folgen Änderungen,
   //     Meldungen und Rückfragen zu doppelten Anlagennummern (Bestand oder Datei; Standard „zusätzliche Anlage“, nie zusammengeführt)
-  const dbO = db.objekte || [], dbA = (db.anlagen || []).map(a => { const o = dbO.find(x => x.id === a.objekt) || {}; return { ...a, _o: o, _kunde: o.kunde, _ok: norm(o.name) }; });
+  const dbO = db.objekte || [], oIdx = new Map(dbO.map(o => [o.id, o]));
+  const dbA = (db.anlagen || []).map(a => { const o = oIdx.get(a.objekt) || {}; return { ...a, _o: o, _kunde: o.kunde, _ok: norm(o.name) }; }), aIdx = new Map(dbA.map(a => [a.id, a]));
   const proK = new Map(); for (const a of dbA) { if (!proK.has(a._kunde)) proK.set(a._kunde, []); proK.get(a._kunde).push(a); }
   const eigene = z => z.kundeDb ? proK.get(z.kundeDb) || [] : [];
   for (const z of Z) for (const ob of z.ob) Object.assign(ob, { vorhanden: false, diff: [], dbId: null, doppelt: null, imObjekt: false, perAnr: false });
@@ -479,7 +484,29 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
   const tName = k => typen[k]?.name || k || '';
   const kName = id => (dbK.find(k => k.id === id) || {}).name || '';
   const kundeTeil = z => z.nrs.length ? z.nrs.map(x => x.toLowerCase()).sort().join('/') : nameSchluessel(z.w.name).schluessel || '-';
-  const anrIdx = new Map(); for (const a of dbA) { const k = anrRein(a.anr); if (k) { if (!anrIdx.has(k)) anrIdx.set(k, []); anrIdx.get(k).push(a); } }
+  const anrIdx = new Map(), kernIdx = new Map(); for (const a of dbA) { const k = anrRein(a.anr); if (k) { if (!anrIdx.has(k)) anrIdx.set(k, []); anrIdx.get(k).push(a); const kk = anrKern(a.anr); if (!kernIdx.has(kk)) kernIdx.set(kk, []); kernIdx.get(kk).push(a); } }
+  /** Rückfrage doppelte ANr. fall 'neu': Anlage wird neu angelegt (wahl 'zusaetzlich' | 'spaeter'); fall 'ergaenzen': Anlage ist zugeordnet (dbId),
+   *  die ANr aus der Datei gehört im Bestand einem anderen Kunden (wahl 'ohne_anr' | 'anr_ergaenzen'). Standard nie „zusammenführen“. */
+  const rueckfrage = (z, i, ob, fall, b, fr, dbId) => {
+    const w = z.w, ok = norm(w.bez), ak = anrRein(ob.anr);
+    const imp = { anr: ob.anr, bez: `${typen[ob.typ]?.kurz || ob.typ} ${ob.anr}`, typ: ob.typ, kunde: w.name, objekt: w.bez };
+    const vorh = b ? { id: b.id, anr: b.anr, bez: b.bez || '', typ: b.typ || '', kunde: kName(b._kunde), objekt: b._o.name || '' }
+      : { id: null, zeile: fr.z.zeile, anr: fr.ob.anr, bez: `${typen[fr.ob.typ]?.kurz || fr.ob.typ} ${fr.ob.anr}`, typ: fr.ob.typ, kunde: fr.z.w.name, objekt: fr.z.w.bez };
+    const andererKunde = b ? b._kunde !== z.kundeDb || !z.kundeDb : fr.z.gk !== z.gk;
+    const unterschiede = [andererKunde ? `Kunde: „${vorh.kunde}“ ↔ „${imp.kunde}“` : '', norm(vorh.objekt) !== ok || andererKunde ? `Objekt: „${vorh.objekt}“ ↔ „${imp.objekt}“` : '',
+      vorh.typ !== imp.typ ? `Typ: ${tName(vorh.typ)} ↔ ${tName(imp.typ)}` : ''].filter(Boolean);
+    let schluessel = ['anr_doppelt', kundeTeil(z), ok || '-', ak, ob.typ].join('|'); if (rfSchl.has(schluessel)) schluessel += '|' + z.zeile; rfSchl.add(schluessel);
+    rueckfragen.push({ schluessel, zeile: z.zeile, ob: i, art: 'anr_doppelt', fall, ...(dbId ? { dbId } : {}), quelle: b ? 'bestand' : 'datei', vorhanden: vorh, importiert: imp, unterschiede, wahl: fall === 'ergaenzen' ? 'ohne_anr' : 'zusaetzlich' });
+    ob.rueckfrage = schluessel;
+    z.m.push(['warnung', `Anlagennummer ${ob.anr} gibt es schon: ${b ? `${aText(b)} von „${vorh.kunde}“` : `Zeile ${vorh.zeile} (${tName(vorh.typ)}, Objekt „${vorh.objekt}“)`}. Rückfrage: Standard ist ${fall === 'ergaenzen'
+      ? '„ohne Anlagennummer“ (die Anlage wird zugeordnet, die Nummer nicht ergänzt)' : '„zusätzliche Anlage“ (eigene Anlage mit derselben Nummer)'}; nie zusammengeführt.`]);
+  };
+  const bestMit = (z, ak, ohne) => ak ? (anrIdx.get(ak) || []).filter(a => a.id !== ohne).sort((x, y) => (x._kunde !== z.kundeDb) - (y._kunde !== z.kundeDb) || String(x.id).localeCompare(String(y.id))) : [];
+  const aehnlicheAnr = (z, ob) => {   // Spec 4.2: ähnliche Anlagennummer im Bestand (führende Nullen/Trennzeichen) nur als Hinweis
+    const ak = anrRein(ob.anr); if (!ak) return;
+    const L = (kernIdx.get(anrKern(ob.anr)) || []).filter(a => anrRein(a.anr) !== ak && a.id !== ob.dbId);
+    if (L.length) z.m.push(['info', `Ähnliche Anlagennummer im Bestand: ${L.slice(0, 3).map(a => `${aText(a)} von „${kName(a._kunde)}“`).join(', ')} (führende Nullen/Trennzeichen); keine Zuordnung.`]);
+  };
   const anrDatei = new Map(), rueckfragen = [], rfSchl = new Set();
   const aText = a => `„${a.bez || tName(a.typ)}“ (${tName(a.typ)}, ${txt(a.anr) ? 'Anl.-Nr. ' + a.anr : 'ohne Anl.-Nr.'}, Objekt „${a._o.name || ''}“)`;
   const kKonflikt = new Set();
@@ -492,11 +519,11 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
       const merkeAnr = () => { if (ak && !anrDatei.has(ak)) anrDatei.set(ak, { z, ob }); };
       if (z.kunde.stufe === 'klaerung') { merkeAnr(); return; }   // Teil des Kunden-Klärungsfalls: keine Anlagenerkennung, keine Rückfrage
       if (zo.stufe === 'klaerung') {
-        z.m.push(['warnung', `Zurückgestellt – Klärungsfall „${zo.grund}“: Anlage ${nm}. Mögliche ${zo.kandidaten.length === 1 ? 'Anlage' : 'Anlagen'} im Bestand: ${zo.kandidaten.map(id => aText(dbA.find(a => a.id === id))).join(', ')}. Die Anlage wird nicht übernommen; die Entscheidung fällt später in der Klärungsliste.`]);
+        z.m.push(['warnung', `Zurückgestellt – Klärungsfall „${zo.grund}“: Anlage ${nm}. Mögliche ${zo.kandidaten.length === 1 ? 'Anlage' : 'Anlagen'} im Bestand: ${zo.kandidaten.map(id => aText(aIdx.get(id))).join(', ')}. Die Anlage wird nicht übernommen; die Entscheidung fällt später in der Klärungsliste.`]);
         merkeAnr(); return;
       }
       if (ob.dbId) {
-        const a = dbA.find(x => x.id === ob.dbId); ob.vorhanden = true;
+        const a = aIdx.get(ob.dbId); ob.vorhanden = true;
         const add = (k, feld, alt, neu, wert = neu, ziel = 'anlage') => ob.diff.push({ k, feld, alt: txt(alt), neu: txt(neu), wert, ziel, art: txt(alt) ? 'geaendert' : 'ergaenzt' });
         if (z.techniker && norm(a.techniker) !== norm(z.techniker)) add('techniker', 'Techniker', a.techniker, z.techniker);
         if (z.vertrag && norm(a.vertrag) !== norm(z.vertrag)) add('vertrag', 'Vertrag', a.vertrag, z.vertrag);
@@ -506,7 +533,7 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
           add('intervall', 'Wt-Intervall (Monate)', a.intervall || '', String(z.intervall), z.intervall);
         if (w.her && norm(a.hersteller) !== norm(w.her)) add('hersteller', 'Fabrikat', a.hersteller, w.her);
         if (w.typ && norm(a.modell) !== norm(w.typ)) add('modell', 'Typ der Zentrale', a.modell, w.typ);
-        if (ob.anr && !txt(a.anr)) add('anr', 'Anlagennummer', '', ob.anr);
+        if (ob.anr && !txt(a.anr) && !zo.anrAnderswo) add('anr', 'Anlagennummer', '', ob.anr);
         if (z.knr && norm(a.knr) !== norm(z.knr) && z.nrs.length > 1) add('knr', 'Kunden-Nr. der Anlage', a.knr, z.knr);
         if (w.fz && norm(a._o.zone) !== norm(w.fz)) add('zone', 'Zone', a._o.zone, w.fz, w.fz, 'objekt');
         if (ob.perAnr && w.bez && norm(a._o.name) !== ok) add('oname', 'Objektbezeichnung', a._o.name, w.bez, w.bez, 'objekt');
@@ -518,28 +545,16 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
         else z.m.push(['info', `Anlage ${nm} gibt es schon; keine Änderungen.`]);
         if (a.ehemalig) z.m.push(['warnung', `Anlage ${nm} ist als ehemalig gekennzeichnet; sie wird wieder als betreut geführt.`]), ob.diff.push({ k: 'ehemalig', feld: 'Ehemalig', alt: 'ja', neu: 'nein', wert: false, ziel: 'anlage', art: 'geaendert' });
         for (const h of zo.hinweise) if (h === 'Typbezeichnung anders geschrieben') z.m.push(['info', `Anlage ${nm}: Typbezeichnung anders geschrieben (vorhanden „${zo.typBestand}“, Datei „${ob.typText}“).`]);
-        const anderswo = ak && !txt(a.anr) ? (anrIdx.get(ak) || []).filter(b => b.id !== a.id) : [];   // ANr wird ergänzt, gibt es aber schon
-        if (anderswo.length) z.m.push(['warnung', `Anlagennummer ${ob.anr} wird bei dieser Anlage ergänzt; im Bestand hat sie schon ${anderswo.map(b => `${aText(b)} von „${kName(b._kunde)}“`).join(', ')}. Bitte prüfen.`]);
-        merkeAnr(); return;
+        if (zo.anrAnderswo) rueckfrage(z, i, ob, 'ergaenzen', bestMit(z, ak, a.id)[0], null, a.id);   // ANr gehört einem anderen Kunden: nicht ergänzen
+        aehnlicheAnr(z, ob); merkeAnr(); return;
       }
       const d = z.kundeDb && eigene(z).find(a => a._ok === ok && a.typ === ob.typ && anrRein(a.anr) === ak && benutzt.has(a.id));   // vorhandene Anlage steht schon in einer anderen Zeile
       if (d) { ob.doppelt = benutzt.get(d.id); z.m.push(['warnung', `Anlage ${nm} steht schon in Zeile ${ob.doppelt} (gleiches Objekt, gleicher Typ, ${ob.anr ? 'gleiche' : 'keine'} Anlagennummer) und wird nicht doppelt angelegt. Ist es eine weitere Anlage, bitte über „Korrigieren“ eine eigene Anlagennummer eintragen.`]); return; }
       if (z.kundeDb && dbO.some(o => o.kunde === z.kundeDb && norm(o.name) === ok)) { ob.imObjekt = true; z.m.push(['info', `Neue Anlage ${nm} im vorhandenen Objekt „${w.bez}“.`]); }
       // Rückfrage bei doppelter Anlagennummer (anderer Kunde, anderes Objekt, andere Anlage – im Bestand oder weiter oben in der Datei)
-      const imp = { anr: ob.anr, bez: `${typen[ob.typ]?.kurz || ob.typ} ${ob.anr}`, typ: ob.typ, kunde: w.name, objekt: w.bez };
-      const best = ak ? (anrIdx.get(ak) || []).slice().sort((x, y) => (x._kunde !== z.kundeDb) - (y._kunde !== z.kundeDb) || String(x.id).localeCompare(String(y.id))) : [];
-      const fr = !best.length && ak ? anrDatei.get(ak) : null;
-      if (best.length || fr) {
-        const b = best[0], vorh = b ? { id: b.id, anr: b.anr, bez: b.bez || '', typ: b.typ || '', kunde: kName(b._kunde), objekt: b._o.name || '' }
-          : { id: null, zeile: fr.z.zeile, anr: fr.ob.anr, bez: `${typen[fr.ob.typ]?.kurz || fr.ob.typ} ${fr.ob.anr}`, typ: fr.ob.typ, kunde: fr.z.w.name, objekt: fr.z.w.bez };
-        const andererKunde = b ? b._kunde !== z.kundeDb || !z.kundeDb : fr.z.gk !== z.gk;
-        const unterschiede = [andererKunde ? `Kunde: „${vorh.kunde}“ ↔ „${imp.kunde}“` : '', norm(vorh.objekt) !== ok || andererKunde ? `Objekt: „${vorh.objekt}“ ↔ „${imp.objekt}“` : '',
-          vorh.typ !== imp.typ ? `Typ: ${tName(vorh.typ)} ↔ ${tName(imp.typ)}` : ''].filter(Boolean);
-        let schluessel = ['anr_doppelt', kundeTeil(z), ok || '-', ak, ob.typ].join('|'); if (rfSchl.has(schluessel)) schluessel += '|' + z.zeile; rfSchl.add(schluessel);
-        rueckfragen.push({ schluessel, zeile: z.zeile, ob: i, art: 'anr_doppelt', quelle: b ? 'bestand' : 'datei', vorhanden: vorh, importiert: imp, unterschiede, wahl: 'zusaetzlich' });
-        ob.rueckfrage = schluessel;
-        z.m.push(['warnung', `Anlagennummer ${ob.anr} gibt es schon: ${b ? `${aText(b)} von „${vorh.kunde}“` : `Zeile ${vorh.zeile} (${tName(vorh.typ)}, Objekt „${vorh.objekt}“)`}. Rückfrage: Standard ist „zusätzliche Anlage“ (eigene Anlage mit derselben Nummer); nie zusammengeführt.`]);
-      }
+      const best = bestMit(z, ak), fr = !best.length && ak ? anrDatei.get(ak) : null;
+      if (best.length || fr) rueckfrage(z, i, ob, 'neu', best[0], fr);
+      else aehnlicheAnr(z, ob);
       merkeAnr();
     });
     if (z.kundeDb) {   // Kundendaten ergänzen
@@ -597,6 +612,7 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
   // vorhandene Anlagen, die in der Liste fehlen (Vorschlag: als ehemalig kennzeichnen)
   const kDa = new Set(Z.filter(z => z.kundeDb && z.status !== 'fehler').map(z => z.kundeDb)), aDa = new Set(Z.filter(z => z.status !== 'fehler').flatMap(z => z.ob.map(o => o.dbId).filter(Boolean)));
   for (const k of klaerungen) if (k.art === 'anlage') for (const id of k.kandidaten) aDa.add(id);   // Gegenstück eines zurückgestellten Falls: nicht vorschlagen (Spec 4.5)
+  for (const r of rueckfragen) if (r.vorhanden.id) aDa.add(r.vorhanden.id);   // Gegenstück einer Rückfrage (doppelte ANr): nicht vorschlagen
   const fehlend = dbA.filter(a => !a.ehemalig && !aDa.has(a.id)).map(a => ({ id: a.id, bez: a.bez, typ: a.typ, anr: a.anr || '', objekt: a._o.name || '', kunde: (dbK.find(k => k.id === a._kunde) || {}).name || '', kundeInListe: kDa.has(a._kunde) }));
   // Techniker ohne Benutzer
   const tech = {};
