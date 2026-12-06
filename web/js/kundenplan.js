@@ -234,6 +234,7 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
   const tn = {};
   for (const z of Z) {
     const w = z.w, m = z.m;
+    if (w.anr && !anrKern(w.anr)) { m.push(['info', `Anlagennummer „${w.anr}“ ist ein Platzhalter; die Zeile wird wie ohne Anlagennummer behandelt.`]); w.anr = ''; }
     if (!w.name) m.push(['fehler', 'KdName (Kundenname) fehlt.']);
     else if ((w.name.match(/\p{L}/gu) || []).length < 2) m.push(['fehler', `Kundenname „${w.name}“ ist unplausibel.`]);
     if (w.name && (w.bez || '').length < 2) { m.push(['warnung', (w.bez ? `Bezeichnung (AdName) „${w.bez}“ ist zu kurz` : 'Bezeichnung (AdName) fehlt') + `: Der Kundenname wird als Objektbezeichnung übernommen.`]); w.bez = w.name; }
@@ -399,7 +400,8 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
     return [e.adrKonflikt ? 'konflikt' : 'warnung', `Zurückgestellt – Klärungsfall „${e.grund}“: ${d} Die Zeile wird nicht übernommen; die Entscheidung fällt später in der Klärungsliste.`];
   }
   const G = {};
-  for (const z of Z) { z.kunde = { stufe: 'neu', kandidaten: [], grund: '', erkanntUeber: '' }; z.gk = txt(z.w.name).toLowerCase(); if (z.gk) (G[z.gk] = G[z.gk] || []).push(z); }
+  // z.nrs/z.knr vorbelegen: Zeilen ohne Kundennamen gehören zu keiner Gruppe
+  for (const z of Z) { z.kunde = { stufe: 'neu', kandidaten: [], grund: '', erkanntUeber: '' }; z.nrs = []; z.knr = z.w.nr || ''; z.gk = txt(z.w.name).toLowerCase(); if (z.gk) (G[z.gk] = G[z.gk] || []).push(z); }
   const konflikte = [], nrGruppen = {}, umbenannt = new Set(), klaerG = [];
   for (const [nk, L] of Object.entries(G)) {
     const nrs = []; for (const z of L) { const n = z.w.nr; if (n && !nrs.some(x => x.toLowerCase() === n.toLowerCase())) nrs.push(n); }
@@ -476,14 +478,14 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
   // --- Abgleich mit dem Bestand (Tabelle 4.4): anlagenabgleich.js ordnet je Anlage zu (sicher/klaerung/neu), hier folgen Änderungen,
   //     Meldungen und Rückfragen zu doppelten Anlagennummern (Bestand oder Datei; Standard „zusätzliche Anlage“, nie zusammengeführt)
   const dbO = db.objekte || [], oIdx = new Map(dbO.map(o => [o.id, o]));
-  const dbA = (db.anlagen || []).map(a => { const o = oIdx.get(a.objekt) || {}; return { ...a, _o: o, _kunde: o.kunde, _ok: norm(o.name) }; }), aIdx = new Map(dbA.map(a => [a.id, a]));
+  const dbA = (db.anlagen || []).map(a => { const o = oIdx.get(a.objekt) || {}; return { ...a, anr: anrKern(a.anr) ? a.anr : '', _o: o, _kunde: o.kunde, _ok: norm(o.name) }; }), aIdx = new Map(dbA.map(a => [a.id, a]));
   const proK = new Map(); for (const a of dbA) { if (!proK.has(a._kunde)) proK.set(a._kunde, []); proK.get(a._kunde).push(a); }
   const eigene = z => z.kundeDb ? proK.get(z.kundeDb) || [] : [];
   for (const z of Z) for (const ob of z.ob) Object.assign(ob, { vorhanden: false, diff: [], dbId: null, doppelt: null, imObjekt: false, perAnr: false });
   const { benutzt } = anlagenErkennen(Z, dbA, { typen, extra: VL.typen || {} });
   const tName = k => typen[k]?.name || k || '';
   const kName = id => (dbK.find(k => k.id === id) || {}).name || '';
-  const kundeTeil = z => z.nrs.length ? z.nrs.map(x => x.toLowerCase()).sort().join('/') : nameSchluessel(z.w.name).schluessel || '-';
+  const kundeTeil = z => z.nrs?.length ? z.nrs.map(x => x.toLowerCase()).sort().join('/') : nameSchluessel(z.w.name).schluessel || '-';
   const anrIdx = new Map(), kernIdx = new Map(); for (const a of dbA) { const k = anrRein(a.anr); if (k) { if (!anrIdx.has(k)) anrIdx.set(k, []); anrIdx.get(k).push(a); const kk = anrKern(a.anr); if (!kernIdx.has(kk)) kernIdx.set(kk, []); kernIdx.get(kk).push(a); } }
   /** Rückfrage doppelte ANr. fall 'neu': Anlage wird neu angelegt (wahl 'zusaetzlich' | 'spaeter'); fall 'ergaenzen': Anlage ist zugeordnet (dbId),
    *  die ANr aus der Datei gehört im Bestand einem anderen Kunden (wahl 'ohne_anr' | 'anr_ergaenzen'). Standard nie „zusammenführen“. */
@@ -613,6 +615,9 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
   const kDa = new Set(Z.filter(z => z.kundeDb && z.status !== 'fehler').map(z => z.kundeDb)), aDa = new Set(Z.filter(z => z.status !== 'fehler').flatMap(z => z.ob.map(o => o.dbId).filter(Boolean)));
   for (const k of klaerungen) if (k.art === 'anlage') for (const id of k.kandidaten) aDa.add(id);   // Gegenstück eines zurückgestellten Falls: nicht vorschlagen (Spec 4.5)
   for (const r of rueckfragen) if (r.vorhanden.id) aDa.add(r.vorhanden.id);   // Gegenstück einer Rückfrage (doppelte ANr): nicht vorschlagen
+  // Anlagen mit derselben (oder ähnlichen) ANr wie eine zurückgestellte Anlage oder eine Anlage mit Rückfrage: nicht vorschlagen
+  const kerne = new Set(Z.flatMap(z => z.ob.filter(o => o.anr && (o.zuordnung?.stufe === 'klaerung' || o.rueckfrage)).map(o => anrKern(o.anr))).filter(Boolean));
+  for (const a of dbA) if (a.anr && kerne.has(anrKern(a.anr))) aDa.add(a.id);
   const fehlend = dbA.filter(a => !a.ehemalig && !aDa.has(a.id)).map(a => ({ id: a.id, bez: a.bez, typ: a.typ, anr: a.anr || '', objekt: a._o.name || '', kunde: (dbK.find(k => k.id === a._kunde) || {}).name || '', kundeInListe: kDa.has(a._kunde) }));
   // Techniker ohne Benutzer
   const tech = {};

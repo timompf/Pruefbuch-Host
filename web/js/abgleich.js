@@ -89,10 +89,10 @@ export function adrVergleich(a, b) {
 
 // ---------- Anlagennummer
 const anrRein = s => String(s ?? '').replace(/\s+/g, '').toLowerCase();
-/** gleich · aehnlich (führende Nullen/Trennzeichen) · verschieden · leer (eine Seite ohne Nummer) */
+/** gleich · aehnlich (führende Nullen/Trennzeichen) · verschieden · leer (eine Seite ohne Nummer oder nur Platzhalter) */
 export function anrVergleich(a, b) {
   const x = anrRein(a), y = anrRein(b);
-  if (!x || !y) return 'leer';
+  if (!anrKern(x) || !anrKern(y)) return 'leer';   // auch Platzhalter wie „-“, „/“, „—“ gelten als keine Nummer
   if (x === y) return 'gleich';
   return anrKern(x) === anrKern(y) ? 'aehnlich' : 'verschieden';
 }
