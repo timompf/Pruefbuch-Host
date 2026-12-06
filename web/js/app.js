@@ -1,6 +1,7 @@
 // BMA Servicebuch – Start, Anmeldung, Navigation, Übersicht (Wartungsverzeichnis), Kunden/Objekte/Anlagen, Termine, Vorgänge (Aufträge und Einsätze)
 import { A, UI, $, $$, esc, de, heute, fristRest, dialog, frage, felder, lesen, pflicht, toast, klein, sortDe, jahrVon, quartalVon, mehrzahl, btListe, btAuswahl, btGewaehlt } from './kern.js';
 import * as SP from './speicher.js';
+import { wahlFeld, waehle, setze as wahlSetzen } from './suchwahl.js';
 import './karten.js';      // Listen am Handy als Karten (seit 1.5.3)
 import './wischen.js';     // Reiterwechsel per Wischen (seit 1.5.3)
 import { S, hol, liste, speichere, loesche, api, beobachte } from './speicher.js';
@@ -376,9 +377,9 @@ A.ueFilter = el => { UE.filter = el.value; uebersicht(haupt()); };
 A.ueSort = el => { UE.sort = el.value; uebersicht(haupt()); };
 
 // ---------------------------------------------------------------- Termin planen
-export async function terminDialog(aid, t = null) {
+export async function terminDialog(aid, t = null, datum = '') {
   const a = hol(aid), jj = new Date().getFullYear();
-  const w = t || { jahr: UE.jahr, quartal: quartalVon(heute()), art: 'Wartung', techniker: a.techniker || S.benutzer.name };
+  const w = t || (datum ? { jahr: jahrVon(datum), quartal: quartalVon(datum), datum, art: 'Wartung', techniker: a.techniker || S.benutzer.name } : { jahr: UE.jahr, quartal: quartalVon(heute()), art: 'Wartung', techniker: a.techniker || S.benutzer.name });
   const ok = await dialog(t ? 'Termin bearbeiten' : 'Termin planen', `<p class="mut">${esc(F.anlageTitel(a))}</p><div class="raster">${felder([
     ['jahr', 'Jahr', 'wahl', { werte: [jj - 1, jj, jj + 1, jj + 2].map(String), pflicht: true }],
     ['quartal', 'Quartal (manuell wählbar)', 'wahl', { werte: [['1', 'Q1'], ['2', 'Q2'], ['3', 'Q3'], ['4', 'Q4']], pflicht: true }],
@@ -431,9 +432,8 @@ export const sollLesen = (d, a = {}) => {
 };
 
 A.neueAnlage = async () => {
-  const kunden = liste('kunde').sort((a, b) => sortDe(a.name, b.name));
-  const html = `<div class="schritt"><h3>1. Kunde</h3><label class="feld breit"><span>Kunde</span><select id="nk-k" data-c="nkKunde"><option value="">＋ Neuer Kunde</option>${kunden.map(k => `<option value="${k.id}">${esc(k.name)} (${esc(k.nr || '')})</option>`).join('')}</select></label><div class="raster" id="nk-kf">${felder(KFELD, {}, 'k-')}</div></div>
-    <div class="schritt"><h3>2. Objekt und Ansprechpartner</h3><label class="feld breit"><span>Objekt</span><select id="nk-o" data-c="nkObjekt"><option value="">＋ Neues Objekt</option></select></label><div class="raster" id="nk-of">${felder(OFELD(), {}, 'o-')}${felder(HFELD, {}, 'o-')}</div></div>
+  const html = `<div class="schritt"><h3>1. Kunde</h3><div class="feld breit"><span>Kunde</span>${wahlFeld('nk-k', 'kunde', '', { leer: 'Neuer Kunde', aktion: 'nkKunde', knopf: 'Vorhandenen Kunden auswählen' })}</div><div class="raster" id="nk-kf">${felder(KFELD, {}, 'k-')}</div></div>
+    <div class="schritt"><h3>2. Objekt und Ansprechpartner</h3><div class="feld breit" id="nk-ow" hidden><span>Objekt</span>${wahlFeld('nk-o', 'objekt', '', { leer: 'Neues Objekt', aktion: 'nkObjekt', knopf: 'Vorhandenes Objekt auswählen' })}</div><div class="raster" id="nk-of"><div class="feld breit"><button type="button" class="b klein" data-a="wieKunde">wie Kunde</button> <small class="mut">übernimmt Name und Anschrift des Kunden</small></div>${felder(OFELD(), {}, 'o-')}${felder(HFELD, {}, 'o-')}</div></div>
     <div class="schritt"><h3>3. Anlage und Vertrag</h3><div class="raster" id="nk-af">${felder(AFELD('BMA'), { typ: 'BMA', techniker: S.benutzer.name }, 'a-')}${sollFeld({})}</div></div>
     <p class="mut">Bitte alle Pflichtfelder ausfüllen. Wenn es nichts gibt, „keine“ eintragen.</p>`;
   const ok = await dialog('Neuer Kunde / neue Anlage', html, {
@@ -453,11 +453,15 @@ A.neueAnlage = async () => {
   if (ok) { toast('Anlage angelegt.'); location.hash = `#/anlage/${ok}/technik`; }
 };
 A.nkKunde = el => {
-  const d = el.closest('dialog'), kid = el.value;
+  const d = el.closest('dialog'), kid = el.value, of = $('#nk-o', d).closest('.suchwahl');
   $('#nk-kf', d).hidden = !!kid;
-  const ob = kid ? liste('objekt', o => o.kunde === kid).sort((a, b) => sortDe(a.name, b.name)) : [];
-  $('#nk-o', d).innerHTML = '<option value="">＋ Neues Objekt</option>' + ob.map(o => `<option value="${o.id}">${esc(o.name)} – ${esc(F.anschrift(o))}</option>`).join('');
-  $('#nk-of', d).hidden = false;
+  of.dataset.kunde = kid; $('#nk-ow', d).hidden = !kid || !liste('objekt', o => o.kunde === kid).length;
+  wahlSetzen(of, '');
+};
+/** Objekt „wie Kunde“: Name und Anschrift des gewählten bzw. gerade eingegebenen Kunden übernehmen */
+A.wieKunde = el => {
+  const d = el.closest('dialog'), k = hol($('#nk-k', d)?.value || d.dataset.kunde || '') || Object.fromEntries(['name', 'strasse', 'plz', 'ort'].map(f => [f, $('#k-' + f, d)?.value || '']));
+  for (const f of ['name', 'strasse', 'plz', 'ort']) { const i = $('#o-' + f, d) || $('#f-' + f, d); if (i && k[f]) { i.value = k[f]; i.dispatchEvent(new Event('input', { bubbles: true })); } }
 };
 A.nkObjekt = el => { $('#nk-of', el.closest('dialog')).hidden = !!el.value; };
 
@@ -469,7 +473,7 @@ export async function kundeBearbeiten(kid) {
 }
 export async function objektBearbeiten(oid) {
   const o = hol(oid);
-  if (await dialog('Objekt bearbeiten', `<div class="raster">${felder([...OFELD(), ['notiz', 'Notiz (nur hier sichtbar)', 'textlang']], o)}</div>`, { beiOk: d => { pflicht(d); speichere('objekt', oid, lesen(d)); } })) neuZeichnen();
+  if (await dialog('Objekt bearbeiten', `<div class="raster"><div class="feld breit"><button type="button" class="b klein" data-a="wieKunde">wie Kunde</button> <small class="mut">übernimmt Name und Anschrift des Kunden</small></div>${felder([...OFELD(), ['notiz', 'Notiz (nur hier sichtbar)', 'textlang']], o)}</div>`, { beiOk: d => { pflicht(d); speichere('objekt', oid, lesen(d)); } }, d => { d.dataset.kunde = o.kunde; })) neuZeichnen();
 }
 export async function kontaktDialog(oid, i = -1) {
   const o = hol(oid), l = [...(o.kontakte || [])], c0 = i >= 0 ? l[i] : { haupt: !l.length };
@@ -494,7 +498,7 @@ const TE = { ab: heute().slice(0, 8) + '01', tech: '', erledigt: false };
 function termineListe(el) {
   const l = liste('termin', t => (TE.erledigt || !t.erledigt) && (!TE.tech || t.techniker === TE.tech) && (!t.datum || t.datum >= TE.ab)).sort((a, b) => sortDe(a.datum || `${a.jahr}-${(a.quartal || 1) * 3 - 2}`, b.datum || `${b.jahr}-${(b.quartal || 1) * 3 - 2}`));
   const tech = [...new Set(liste('termin').map(t => t.techniker).filter(Boolean))].sort(sortDe);
-  el.innerHTML = `<div class="titelzeile"><h1>Termine</h1><div class="knopfreihe">${F.darf(1) ? '<button class="b" data-a="kaNeu">＋ Eigener Termin</button>' : ''}<a class="b" href="#/kalender">Kalender</a></div></div><div class="werkzeug"><label>ab <input type="date" value="${TE.ab}" data-c="teAb"></label>
+  el.innerHTML = `<div class="titelzeile"><h1>Termine</h1><div class="knopfreihe">${F.darf(1) ? '<button class="b" data-a="kaNeu">＋ Termin</button>' : ''}<a class="b" href="#/kalender">Kalender</a></div></div><div class="werkzeug"><label>ab <input type="date" value="${TE.ab}" data-c="teAb"></label>
     <select data-c="teTech"><option value="">Alle Techniker</option>${tech.map(t => `<option ${t === TE.tech ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>
     <label class="check"><input type="checkbox" data-c="teErl" ${TE.erledigt ? 'checked' : ''}> erledigte zeigen</label></div>
     <table class="liste k-termin"><thead><tr><th>Datum</th><th>Quartal</th><th>Art</th><th>Anlage</th><th>Techniker</th><th>Notiz</th><th></th></tr></thead><tbody>

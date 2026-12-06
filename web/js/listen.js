@@ -3,6 +3,7 @@
 import { A, UI, $, esc, de, heute, dialog, felder, lesen, pflicht, toast, sortDe, bereiche, mehrzahl, herunterladen, pad, frage } from './kern.js';
 import { hol, liste, speichere, loesche, S } from './speicher.js';
 import * as F from './fach.js';
+import { wahlFeld } from './suchwahl.js';
 import { seite, drucken, pruefungHtml, ibnHtml, einsatzHtml } from './protokoll.js';
 
 const jj = () => new Date().getFullYear();
@@ -93,7 +94,7 @@ export function listenAnsicht(el) {
       : LI.bericht === 'protokolle' ? `<label>von <input type="date" value="${LI.von}" data-c="liVon"></label><label>bis <input type="date" value="${LI.bis}" data-c="liBis"></label>` : '';
   el.innerHTML = `<div class="titelzeile"><h1>Listen und Auswertungen</h1><div class="knopfreihe"><button class="b" data-a="liCsv">CSV-Datei</button><button class="b" data-a="liDruck">Drucken</button>${LI.bericht === 'protokolle' && r.zeilen.length ? '<button class="b primaer" data-a="liAlle">Alle Protokolle drucken</button>' : ''}</div></div>
     <div class="werkzeug"><select data-c="liBericht" aria-label="Liste">${BERICHTE.map(([v, t]) => `<option value="${v}" ${v === LI.bericht ? 'selected' : ''}>${t}</option>`).join('')}</select>
-    <select data-c="liKunde" aria-label="Kunde"><option value="">Alle Kunden</option>${kunden.map(k => `<option value="${k.id}" ${k.id === LI.kunde ? 'selected' : ''}>${esc(k.name)}</option>`).join('')}</select>
+    ${wahlFeld('li-kunde', 'kunde', LI.kunde, { leer: 'Alle Kunden', aktion: 'liKunde', knopf: 'Kunde auswählen' })}
     <select data-c="liTech" aria-label="Techniker"><option value="">Alle Techniker</option>${tech.map(t => `<option ${t === LI.tech ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>${extra}</div>
     <p class="mut">${esc(titel)} · ${mehrzahl(r.zeilen.length, 'Eintrag', 'Einträge')}</p>
     <div class="tabelle-rahmen">${tabelle(r.kopf, r.zeilen, r.links)}</div>${r.zeilen.length ? '' : '<p class="leer">Keine Einträge.</p>'}
@@ -150,7 +151,7 @@ export function kalenderAnsicht(el) {
   }
   while (zellen.length % 7) zellen.push('<td class="leer"></td>');
   const wochen = []; for (let i = 0; i < zellen.length; i += 7) wochen.push(`<tr>${zellen.slice(i, i + 7).join('')}</tr>`);
-  el.innerHTML = `<div class="titelzeile"><h1>Kalender</h1><div class="knopfreihe">${ed ? '<button class="b primaer" data-a="kaNeu">＋ Eigener Termin</button>' : ''}<a class="b" href="#/termine">Terminliste</a></div></div>
+  el.innerHTML = `<div class="titelzeile"><h1>Kalender</h1><div class="knopfreihe">${ed ? '<button class="b primaer" data-a="kaNeu">＋ Termin</button>' : ''}<a class="b" href="#/termine">Terminliste</a></div></div>
     <div class="werkzeug"><button class="b" data-a="kaMonat" data-s="-1" aria-label="Vormonat">‹</button><b class="monat">${MONATE[m - 1]} ${y}</b><button class="b" data-a="kaMonat" data-s="1" aria-label="Nächster Monat">›</button>
     <button class="b klein" data-a="kaMonat" data-s="0">Heute</button><select data-c="kaTech" aria-label="Techniker"><option value="">Alle Techniker</option>${tech.map(t => `<option ${t === KA.tech ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></div>
     <div class="tabelle-rahmen"><table class="kalender"><thead><tr>${['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map(t => `<th>${t}</th>`).join('')}</tr></thead><tbody>${wochen.join('')}</tbody></table></div>
@@ -166,7 +167,7 @@ A.kaTech = el => { KA.tech = el.value; kalenderAnsicht($('#haupt')); };
 A.kaTag = el => { KA.tag = el.dataset.d; kalenderAnsicht($('#haupt')); $('#ka-tag')?.scrollIntoView({ block: 'nearest' }); };
 export async function eigenerTermin(t = null, datum = '') {
   const w = t || { datum: datum || heute(), techniker: S.benutzer.name, art: 'Sonstiges' };
-  const ok = await dialog(t ? 'Eigenen Termin bearbeiten' : 'Eigener Termin', `<p class="mut">Ein Termin ohne Anlage, z. B. Schulung, Besprechung, Urlaub oder Werkstatt.</p><div class="raster">${felder([
+  const ok = await dialog(t ? 'Eigenen Termin bearbeiten' : 'Eigener Termin', `${t ? '' : `<div class="feld breit"><span>Termin an einer Anlage (Wartung, Instandsetzung …)</span>${wahlFeld('et-anlage', 'anlage', '', { aktion: 'etAnlage' })}</div>`}<p class="mut">${t ? 'Ein' : 'Oder ein'} Termin ohne Anlage, z. B. Schulung, Besprechung, Urlaub oder Werkstatt:</p><div class="raster">${felder([
     ['titel', 'Titel', 'text', { pflicht: true, max: 120 }], ['datum', 'Datum', 'datum', { pflicht: true }], ['zeit', 'Uhrzeit', 'zeit'],
     ['art', 'Art', 'wahl', { werte: ['Sonstiges', 'Besprechung', 'Schulung', 'Urlaub / Abwesenheit', 'Werkstatt', 'Angebot / Begehung'] }], ['techniker', 'Techniker', 'liste', { werte: F.techniker }],
     ['notiz', 'Notiz', 'textlang', { zeilen: 2 }]], w)}</div>`, {
@@ -177,6 +178,8 @@ export async function eigenerTermin(t = null, datum = '') {
   if (ok) UI.neuZeichnen();
 }
 A.kaNeu = el => eigenerTermin(null, el.dataset.d || '');
+// Anlage im Termin-Dialog gewählt: weiter mit dem Termin der Anlage (Datum bleibt)
+A.etAnlage = el => { const d = el.closest('dialog'), aid = el.value, datum = $('#f-datum', d)?.value || ''; if (!aid) return; d._fertig(null); import('./app.js').then(m => m.terminDialog(aid, null, datum)); };
 A.kaTermin = el => { const t = hol(el.dataset.id); if (!t) return; if (!F.darf(1)) return; if (t.anlage) A.terminBearbeiten(el); else eigenerTermin(t); };
 
 // ---------------------------------------------------------------- Statistik

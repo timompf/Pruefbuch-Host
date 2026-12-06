@@ -363,8 +363,58 @@ def a_intervall(ctx, ids):
     pg.close()
 
 
+def suche(pg, text, klick=True):
+    """Suchfenster (oberster Dialog): Text eingeben, ersten Treffer wählen."""
+    d = pg.locator("dialog[open]").last
+    d.locator("#sw-suche").fill(text); pg.wait_for_timeout(250)
+    n = d.locator(".sw-treffer").count()
+    if klick and n: d.locator(".sw-treffer").first.click(); pg.wait_for_timeout(300)
+    return n
+
+
+def a_suchwahl(ctx, ids):
+    pg = seite(ctx); gehe(pg, "#/kalender", 0.6)
+    n0 = pg.evaluate("async id => (await import('/js/speicher.js')).liste('termin', t => t.anlage === id).length", ids["aid"])
+    pg.locator('.titelzeile [data-a="kaNeu"]').click()
+    d = pg.locator("dialog[open]").last
+    pruef(d.locator('[data-a="swWahl"]', has_text="Anlage auswählen").count() == 1, "Termin: Knopf „Anlage auswählen“")
+    d.locator('[data-a="swWahl"]').click(); pg.wait_for_timeout(300)
+    pruef(suche(pg, "gibtesnicht", False) == 0 and pg.locator("dialog[open] .sw-leer").last.is_visible(), "Suchfenster: Hinweis bei keinem Treffer")
+    pruef(suche(pg, "kartenansicht BRANDMELDE") == 1, "Suchfenster: alle Wörter, Groß-/Kleinschreibung egal → ein Treffer")
+    d = pg.locator("dialog[open]").last
+    pruef(WORT in d.inner_text() and pg.locator("dialog[open]").count() == 1, "nach der Wahl: Termin für die gewählte Anlage planen", d.inner_text()[:120])
+    d.evaluate("d => d.querySelectorAll('[required]').forEach(e => { if (!e.value) { if (e.tagName === 'SELECT') e.selectedIndex = 1; else e.value = 'keine'; } })")
+    d.locator("button[value=ok]").last.click(); pg.wait_for_timeout(500)
+    n1 = pg.evaluate("async id => (await import('/js/speicher.js')).liste('termin', t => t.anlage === id).length", ids["aid"])
+    pruef(n1 == n0 + 1, "Termin mit Anlage gespeichert", [n0, n1])
+    # Neuer Kunde / neue Anlage: Kunde und Objekt über das Suchfenster, „wie Kunde“
+    gehe(pg, "#/", 0.5); pg.locator('[data-a="neueAnlage"]').click()
+    d = pg.locator("dialog[open]").last
+    pruef(d.locator("select#nk-k, select#nk-o").count() == 0 and d.locator('[data-a="swWahl"]').count() == 2, "Neue Anlage: Kunde und Objekt über Suchfenster statt Liste")
+    d.locator("#k-name").fill("Neu AG"); d.locator("#k-strasse").fill("Weg 1"); d.locator("#k-plz").fill("30159"); d.locator("#k-ort").fill("Hannover")
+    d.locator('[data-a="wieKunde"]').click()
+    w = [d.locator("#o-" + f).input_value() for f in ("name", "strasse", "plz", "ort")]
+    pruef(w == ["Neu AG", "Weg 1", "30159", "Hannover"], "„wie Kunde“ übernimmt Name und Anschrift", w)
+    d.locator('.suchwahl[data-art="kunde"] [data-a="swWahl"]').click(); pg.wait_for_timeout(300)
+    n = suche(pg, "99001"); d = pg.locator("dialog[open]").last
+    pruef(n == 1 and d.locator("#nk-k").input_value() == ids["kid"] and not d.locator("#nk-kf").is_visible(), "Kunde über Kundennummer gefunden und gewählt", [n, d.locator("#nk-k").input_value(), ids["kid"], d.evaluate("d => [d.querySelector('#nk-kf').hidden, getComputedStyle(d.querySelector('#nk-kf')).display, d.querySelector('#nk-ow').hidden]")])
+    d.locator('.suchwahl[data-art="objekt"] [data-a="swWahl"]').click(); pg.wait_for_timeout(300)
+    pruef(suche(pg, "ohne straße") == 1 and d.locator("#nk-o").input_value() == ids["oid"], "Objekt: nur Objekte des gewählten Kunden")
+    pg.keyboard.press("Escape")
+    # Auftrag anlegen (Vorgänge) und Listenfilter
+    gehe(pg, "#/vorgaenge/auftraege", 0.5); pg.locator('[data-a="auftragNeuGlobal"]').click()
+    d = pg.locator("dialog[open]").last; d.locator('[data-a="swWahl"]').click(); pg.wait_for_timeout(300)
+    pruef(suche(pg, "kartenansicht") == 1 and d.locator("#au-anlage").input_value() == ids["aid"], "Auftrag: Anlage über Suchfenster")
+    pg.keyboard.press("Escape")
+    gehe(pg, "#/listen", 0.5)
+    pruef(pg.locator('select[data-c="liKunde"]').count() == 0 and pg.locator('.suchwahl[data-art="kunde"]').count() == 1, "Listen: Kundenfilter über Suchfenster")
+    pg.set_viewport_size({"width": 390, "height": 844}); pg.locator('.suchwahl [data-a="swWahl"]').click(); pg.wait_for_timeout(300)
+    pruef(not pg.evaluate(UEBERLAUF_JS), "Suchfenster am Handy ohne Überlauf", pg.evaluate(UEBERLAUF_JS))
+    pg.close()
+
+
 NUR_AUF_WUNSCH = {"bilder": a_bilder}
-ABSCHNITTE = {"start": a_start, "kopplung": a_kopplung, "navigation": a_navigation, "meinegeraete": a_meinegeraete, "karten": a_karten, "raster": a_raster, "datenblock": a_datenblock, "ueberlauf": a_ueberlauf, "menue": a_menue, "kalender": a_kalender, "wischen": a_wischen, "intervall": a_intervall}
+ABSCHNITTE = {"start": a_start, "kopplung": a_kopplung, "navigation": a_navigation, "meinegeraete": a_meinegeraete, "karten": a_karten, "raster": a_raster, "datenblock": a_datenblock, "ueberlauf": a_ueberlauf, "menue": a_menue, "kalender": a_kalender, "wischen": a_wischen, "intervall": a_intervall, "suchwahl": a_suchwahl}
 
 if __name__ == "__main__":
     with sync_playwright() as p:

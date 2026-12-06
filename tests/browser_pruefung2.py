@@ -78,7 +78,8 @@ with sync_playwright() as p:
 
     # EMA anlegen, Übertragungsgerät, Melderangaben
     pg.goto(URL + "/#/"); pg.click("text=＋ Neuer Kunde / neue Anlage"); d = pg.locator("dialog[open]")
-    d.locator("#nk-k").select_option(index=1); time.sleep(0.2); d.locator("#nk-o").select_option(index=1); time.sleep(0.2)
+    for art in ("kunde", "objekt"):      # seit 1.5.4: Kunde und Objekt über das Suchfenster
+        d.locator(f'.suchwahl[data-art="{art}"] [data-a="swWahl"]').click(); pg.locator(".sw-treffer").first.click(); time.sleep(0.3)
     d.locator("#a-typ").select_option("EMA"); d.locator("#a-bez").fill("EMA Haus A"); d.locator("#a-vertrag").select_option("Basis"); ok(pg)
     expect(pg.locator("h1", has_text="EMA Haus A")).to_be_visible()
     pg.click("text=＋ Meldegruppe"); d = pg.locator("dialog[open]")
