@@ -86,6 +86,15 @@ with sync_playwright() as p:
     zeilen = [[c.value for c in r] for r in ws.iter_rows(min_row=2)]
     bma = [r for r in zeilen if r[15] == "10357"][0]
     assert bma[6] == 6 and bma[11] == "ADMIN ANNA" and bma[13] == 240 and bma[5] == "0001", bma
+    # 1.6.0: gleiche Kunden-Nr., andere Kundenanschrift → Klärungsfall, Zeile zurückgestellt (wird nicht übernommen), Anschrift bleibt
+    csv3 = "Kunde;KdName;Ort/PlZ;Straße;Kunden-Nr.;Typ;AdName;Anlagennummer\nSTADTWERKE;Stadtwerke Hannover AG;31134 Hildesheim;Am Markt 5;10001;Brandmeldeanlage;Neubau Markt;20001\n"
+    open("/tmp/dritt.csv", "w", encoding="cp1252").write(csv3)
+    pg.goto(URL + "/#/kundenimport")
+    pg.locator("#ki-datei").set_input_files("/tmp/dritt.csv")
+    expect(pg.locator("tr", has_text="Neubau Markt").locator(".marke", has_text="Zurückgestellt")).to_be_visible()
+    expect(pg.locator("td.meld", has_text="Anschrift weicht ab").first).to_be_visible()
+    expect(pg.locator('[data-a="kiImport"]')).to_be_disabled()
+    pg.locator('[data-a="kiVerwerfen"]').click()
     b.close()
 print("Fehler:", "keine" if not fehler else "\n".join(fehler))
 sys.exit(1 if fehler else 0)
