@@ -52,7 +52,7 @@ t(ta('ELA')?.key === 'SAA' && ta('Sprachalarmierungsanlage')?.key === 'SAA' && t
 t(ta('BMZ')?.key === 'BMA' && ta('BMZ').synonym === true && ta('BMZ').hinweis, 'BMZ → BMA mit Hinweis', ta('BMZ'));
 t(ta('Beleuchtung') === null && ta('Lüftungsanlage') === null && ta('') === null && ta('Fantasie') === null, 'unbekannt → null');
 t(A.typAus('Zutritt', { ...TYPEN, ZUT: { name: 'Zutrittskontrolle', kurz: 'ZK' } }, { ZUT: ['Zutritt'] })?.key === 'ZUT', 'extra-Alias');
-t(ta('BMA') && ta('BMA') !== ta('EMA') && ta('BMA').key !== ta('EMA').key, 'BMA ≠ EMA');
+t(ta('BMA').key !== ta('EMA').key, 'BMA ≠ EMA');
 t(A.typAus('SIBE', { BMA: TYPEN.BMA }, {}) === null, 'Typ nicht in typen → null');
 
 // Bezeichnungen
@@ -68,6 +68,25 @@ for (const [a, b] of [['BMA', 'EMA'], ['Sicherheitsbeleuchtung', 'Beleuchtung'],
   ['Brandmeldeanlage Hauptanlage', 'Brandmeldeanlage Unterzentrale'], ['RWA', 'RLT']])
   t(bz(a, b) === 'verschieden' && bz(b, a) === 'verschieden', `Bez verschieden: ${a} / ${b}`, A.bezVergleich(a, b));
 t(A.bezVergleich('BMA', 'EMA').grund && typeof A.bezVergleich('BMA', 'BMA').grund === 'string', 'Bez Grund vorhanden');
+
+// Nachbesserung (Review)
+t(bz('Brandmeldeanlage Hauptanlage', 'Brandmeldeanlage') === 'aehnlich' && bz('Brandmeldeanlage', 'Brandmeldeanlage Hauptanlage') === 'aehnlich', 'Hauptanlage einseitig höchstens ähnlich', A.bezVergleich('Brandmeldeanlage Hauptanlage', 'Brandmeldeanlage'));
+t(bz('Brandmeldeanlage Unterzentrale', 'Brandmeldeanlage') === 'aehnlich' && bz('Brandmeldeanlage', 'Brandmeldeanlage Unterzentrale') === 'aehnlich', 'Unterzentrale einseitig höchstens ähnlich', A.bezVergleich('Brandmeldeanlage Unterzentrale', 'Brandmeldeanlage'));
+for (const [a, b] of [['Verwaltungsgebäude Nord', 'Verwaltungsgebäude Süd'], ['Gebäude Ost', 'Gebäude West'], ['Verwaltungsgebäude Alt', 'Verwaltungsgebäude Neu'], ['Verwaltungsgebäude Links', 'Verwaltungsgebäude Rechts']])
+  t(bz(a, b) === 'verschieden' && bz(b, a) === 'verschieden', `Bez verschieden (Richtung): ${a} / ${b}`, A.bezVergleich(a, b));
+t(bz('Lagerhalle', 'Lagerhale') === 'aehnlich', 'Tippfehler in langem Wort ähnlich', A.bezVergleich('Lagerhalle', 'Lagerhale'));
+t(bz('Lagerhalle', 'Lager Halle') === 'aehnlich', 'zusammengeschrieben ähnlich', A.bezVergleich('Lagerhalle', 'Lager Halle'));
+t(ta('Brandmeldeanlage und Einbruchmeldeanlage') === null && ta('Brandmelde- und Einbruchmeldeanlage') === null && ta('Brandmeldeanlage und EMA') === null, 'mehrere Typen → null', [ta('Brandmeldeanlage und Einbruchmeldeanlage'), ta('Brandmelde- und Einbruchmeldeanlage')]);
+t(ta('Rauch- und Wärmeabzugsanlage')?.key === 'RWA' && ta('EMA/ÜMA')?.key === 'EMA' && ta('Brandmeldeanlage und Brandmeldezentrale')?.key === 'BMA', 'ein Typ mit Trennwörtern bleibt erkannt');
+t(A.typAus('Brandmeldeanlage und Einbruchmeldeanlage', { EMA: TYPEN.EMA }, {})?.key === 'EMA', 'nur Typen aus typen zählen', A.typAus('Brandmeldeanlage und Einbruchmeldeanlage', { EMA: TYPEN.EMA }, {}));
+t(A.typAus('Brandmeldeanlage', { EMA: TYPEN.EMA }, {}) === null, 'Typ fehlt in typen → null (keine Ausnahme)');
+t(ad('Hauptstr. 12', '', '', '', '30159', 'Hannover') === 'widerspruch', 'kein gemeinsames Feld → widerspruch', ad('Hauptstr. 12', '', '', '', '30159', 'Hannover'));
+t(ad('', '30159', 'Hannover', 'Hauptstr. 12', '', '') === 'widerspruch', 'kein gemeinsames Feld (umgekehrt)');
+t(ad('Hauptstr.', '', '', 'Hauptstr. 12', '', '') === 'ergaenzbar', 'gemeinsames Feld + Ergänzung');
+t(bz('Notlicht', 'SIBE') === 'gleich' && ta('Notlicht')?.key === 'SIBE', 'Notlicht: typAus und bezVergleich einig', A.bezVergleich('Notlicht', 'SIBE'));
+t(bz('Notbeleuchtung', 'Sicherheitsbeleuchtung') === 'gleich' && bz('Brandmelderanlage', 'BMA') === 'gleich' && bz('Sprachalarmierungsanlage', 'ELA') === 'gleich', 'Bez nutzt Wörterbuch');
+t(A.anrVergleich(1001, '1001') === 'gleich' && A.anrVergleich(1001, 1002) === 'verschieden' && A.anrVergleich(null, 5) === 'leer', 'ANr numerisch/null');
+t(A.nameVergleich(null, 'X').stufe === 'verschieden' && A.nameVergleich(undefined, undefined).stufe === 'verschieden', 'nameVergleich null sicher');
 
 // Wörterbuch
 t(A.WOERTERBUCH && typeof A.WOERTERBUCH === 'object' && A.WOERTERBUCH.typen?.BMA && A.WOERTERBUCH.vorgemerkt?.RLT, 'WOERTERBUCH exportiert');
