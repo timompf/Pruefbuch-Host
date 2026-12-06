@@ -389,5 +389,65 @@ pruefe(!rf(p).length && !p.zeilen.some(x => x.m.some(([, t]) => /steht schon in 
   `Platzhalter-ANr wie keine ANr (${JSON.stringify([rf(p), p.zeilen.map(x => [x.status, x.ob[0].anr, x.m.map(m => m[1])])])})`);
 p = kundenPlanen([H, zA('Haus A', 'Brandmeldeanlage', '1005')], {}, dbAn([{ ...BMA5, anr: '-' }]));
 pruefe(zu(p).stufe === 'sicher' && zu(p).dbId === 'a5', `Bestand mit Platzhalter-ANr gilt als ohne ANr (${JSON.stringify(zu(p))})`);
+// ---- Task 4 (1.6.0, Spec 4.6): Kündigung je Anlage nur mit „Liste vollständig“, Reaktivierung, Sichtbarkeit (nur Testdaten)
+const KW = 'Kein Wartungsvertrag';
+const K1 = { id: 'a1', objekt: 'oA', typ: 'BMA', anr: '1001', bez: 'BMA 1001', vertrag: 'Basis' }, K2 = { id: 'a2', objekt: 'oA', typ: 'EMA', anr: '1002', bez: 'EMA 1002', vertrag: 'Premium' };
+const K3 = { id: 'a3', objekt: 'oA', typ: 'RWA', anr: '1003', bez: 'RWA 1003', vertrag: KW, soll: [false, false, false, false], gekuendigt: { datum: '2026-01-10', datei: 'alt.xlsx', von: 'Anna Admin', vorher: { vertrag: 'Premium', soll: [false, true, false, true], intervall: 6, start: 4 } } };
+const K4 = { id: 'a4', objekt: 'oA', typ: 'SIBE', anr: '1004', bez: 'SIBE 1004', vertrag: '' }, K5 = { id: 'a5', objekt: 'oA', typ: 'FSA', anr: '1005', bez: 'FSA 1005', vertrag: 'Basis', ehemalig: true };
+const KB = { id: 'b1', objekt: 'oW', typ: 'BMA', anr: '2001', bez: 'BMA 2001', vertrag: 'Basis' };
+const dbV = (extra = []) => dbAn([K1, K2, K3, K4, K5, KB, ...extra]);
+const ids = L => (L || []).map(x => x.id).sort().join();
+const R1 = [H, zA('Haus A', 'Brandmeldeanlage', '1001', { vertrag: 'Basisvertrag' })];
+p = kundenPlanen(R1, {}, dbV());
+pruefe(Array.isArray(p.kuendigen) && !p.kuendigen.length && p.nichtInListe === 3, `ohne „vollständig“: nichts zur Kündigung, nur gezählt (${JSON.stringify([p.kuendigen, p.nichtInListe])})`);
+p = kundenPlanen(R1, { vollstaendig: true }, dbV());
+pruefe(ids(p.kuendigen) === 'a2,a4,b1' && p.nichtInListe === 3, `mit „vollständig“: nur Anlagen mit Vertrag (leer zählt mit), nicht zugeordnet, nicht gekündigt, nicht ehemalig (${ids(p.kuendigen)})`);
+let kE = (p.kuendigen || []).find(x => x.id === 'a2') || {}, kB = (p.kuendigen || []).find(x => x.id === 'b1') || {};
+pruefe(kE.kunde === 'Müller GmbH' && kE.kundeInListe === true && kE.objekt === 'Haus A' && kE.anr === '1002' && kE.typ === 'EMA' && kE.vertrag === 'Premium' && kB.kundeInListe === false && kB.kunde === 'Schmidt Bau AG',
+  `Kündigungseinträge mit Kunde, Objekt, ANr, Typ, Vertrag und Gruppe „Kunde in der Datei“ (${JSON.stringify([kE, kB])})`);
+pruefe(!p.zeilen.some(x => x.ob.some(o => o.diff.some(d => d.k === 'ehemalig' || d.k === 'reaktivieren'))), 'Kündigung schreibt nie „ehemalig“ in den Plan');
+// Kandidat eines Klärungsfalls (Anlage) wird nicht vorgeschlagen
+p = kundenPlanen([...R1, zA('Haus A', 'Einbruchmeldeanlage', '1092')], { vollstaendig: true }, dbV());
+pruefe(zu(p, 1).stufe === 'klaerung' && zu(p, 1).kandidaten.includes('a2') && !(p.kuendigen || []).some(x => x.id === 'a2') && (p.kuendigen || []).some(x => x.id === 'b1'), `Kandidat a2 eines Anlagen-Klärungsfalls nicht zur Kündigung (${JSON.stringify([zu(p, 1), ids(p.kuendigen)])})`);
+// Kandidat eines Kunden-Klärungsfalls: keine seiner Anlagen wird vorgeschlagen
+p = kundenPlanen([H, z('Zeppelin Technik KG', '700', 'Haus A', { ...LIN, anr: '1001' })], { vollstaendig: true }, dbV());
+pruefe(kd(p).stufe === 'klaerung' && kd(p).kandidaten.includes('k1') && ids(p.kuendigen) === 'b1', `Kunden-Klärungsfall: Anlagen des Kandidaten k1 nicht zur Kündigung (${JSON.stringify([kd(p), ids(p.kuendigen)])})`);
+// Zeile mit Fehler, die einer Anlage zugeordnet ist: Anlage steht in der Liste → nicht vorschlagen
+p = kundenPlanen([...R1, zA('Haus A', 'Einbruchmeldeanlage', '1002', { wint: '999' })], { vollstaendig: true }, dbV());
+pruefe(p.zeilen[1].status === 'fehler' && ids(p.kuendigen) === 'a4,b1' && !p.fehlend.some(x => x.id === 'a2'), `Fehlerzeile mit zugeordneter Anlage a2: nicht zur Kündigung (${p.zeilen[1].status} ${ids(p.kuendigen)})`);
+// Zeile, deren Anlagentyp ausgelassen wird: Anlagen im selben Objekt des Kunden nicht vorschlagen (unsicheres Gegenstück)
+p = kundenPlanen([...R1, zA('Haus A', 'Videoüberwachung', '')], { vollstaendig: true, unbekannteTypen: 'auslassen' }, dbV());
+pruefe(p.zeilen[1].status === 'entfaellt' && ids(p.kuendigen) === 'b1', `ausgelassener Typ: Anlagen im Objekt „Haus A“ nicht zur Kündigung (${p.zeilen[1].status} ${ids(p.kuendigen)})`);
+// Reaktivierung: gekündigte Anlage taucht wieder auf → Vertrag/Intervall aus gekuendigt.vorher, keine Einzeländerungen an Vertrag/Quartalen
+const rk = (p, i = 0) => p.zeilen[i].ob[0].diff.find(d => d.k === 'reaktivieren');
+p = kundenPlanen([H, zA('Haus A', 'RWA', '1003')], {}, dbV());
+let rw = rk(p)?.wert || {};
+pruefe(p.zeilen[0].ob[0].dbId === 'a3' && rw.vertrag === 'Premium' && JSON.stringify(rw.soll) === '[false,true,false,true]' && rw.intervall === 6 && rw.start === 4 && p.zeilen[0].status === 'geaendert' && p.summe.reaktivieren === 1
+  && !p.zeilen[0].ob[0].diff.some(d => ['vertrag', 'soll', 'intervall'].includes(d.k)), `Reaktivierung aus gekuendigt.vorher (${JSON.stringify([p.zeilen[0].ob[0].diff, p.summe.reaktivieren])})`);
+p = kundenPlanen([H, zA('Haus A', 'RWA', '1003', { vertrag: 'Basisvertrag', wint: '12' })], {}, dbV());
+rw = rk(p)?.wert || {};
+pruefe(rw.vertrag === 'Basis' && JSON.stringify(rw.soll) === '[false,false,false,true]' && rw.intervall === 12 && !rw.start, `Reaktivierung: Vertrag und Intervall aus der Datei (${JSON.stringify(rw)})`);
+p = kundenPlanen([H, zA('Haus A', 'RWA', '1003', { vertrag: 'Basisvertrag' })], {}, dbV());
+rw = rk(p)?.wert || {};
+pruefe(rw.vertrag === 'Basis' && JSON.stringify(rw.soll) === '[false,true,false,true]' && rw.intervall === 6 && rw.start === 4, `Reaktivierung: Vertrag aus der Datei, Intervall aus gekuendigt.vorher (${JSON.stringify(rw)})`);
+p = kundenPlanen([H, zA('Haus A', 'RWA', '1003', { vertrag: 'ohne' })], {}, dbV());
+pruefe(!rk(p), 'Datei sagt „ohne Vertrag“: keine Reaktivierung');
+const K3alt = { ...K3, gekuendigt: undefined };   // „Kein Wartungsvertrag“ ohne Kündigungsvermerk (Bestand vor 1.6.0) = gekündigt
+p = kundenPlanen([H, zA('Haus A', 'RWA', '1003', { vertrag: 'Premiumvertrag', wint: '3' })], {}, dbAn([K1, K3alt]));
+rw = rk(p)?.wert || {};
+pruefe(rw.vertrag === 'Premium' && JSON.stringify(rw.soll) === '[true,true,true,true]' && rw.intervall === 3, `Reaktivierung ohne Vermerk: Werte aus der Datei (${JSON.stringify(rw)})`);
+p = kundenPlanen([H, zA('Haus A', 'RWA', '1003')], {}, dbAn([K1, K3alt]));
+pruefe(!rk(p) && hatM(p, 'warnung', /ohne Wartungsvertrag.*Vertrag.*unbekannt/), `ohne Vertrag in Datei und Vermerk: keine Reaktivierung, Hinweis (${JSON.stringify(p.zeilen[0].m)})`);
+// Hinweis, wenn der Kunde dadurch wieder sichtbar wird (nur, wenn er keine Anlage mit Vertrag mehr hat)
+const KBk = { ...KB, vertrag: KW, gekuendigt: { datum: '2026-01-10', datei: 'alt.xlsx', von: 'Anna Admin', vorher: { vertrag: 'Basis', soll: [false, false, false, true], intervall: 12, start: 11 } } };
+p = kundenPlanen([H, z('Schmidt Bau AG', '710', 'Werk', { ort: '31134 Hildesheim', str: 'Am Markt 5', anr: '2001' })], {}, dbAn([K1, KBk]));
+pruefe(rk(p)?.wert?.vertrag === 'Basis' && hatM(p, 'info', /Schmidt Bau AG.*wieder sichtbar/) && (p.wiederSichtbar || []).join() === 'k2', `Hinweis: Kunde wird wieder sichtbar (${JSON.stringify([p.zeilen[0].m, p.wiederSichtbar])})`);
+p = kundenPlanen([H, zA('Haus A', 'RWA', '1003')], {}, dbV());
+pruefe(!hatM(p, 'info', /wieder sichtbar/) && !(p.wiederSichtbar || []).length, 'kein Hinweis, wenn der Kunde schon Anlagen mit Vertrag hat');
+p = kundenPlanen([H, z('Schmidt Bau AG', '710', 'Lager', { ort: '31134 Hildesheim', str: 'Am Markt 5', anr: '2077', vertrag: 'Basisvertrag' })], {}, dbAn([K1, KBk]));
+pruefe(p.zeilen[0].status === 'neu' && (p.wiederSichtbar || []).join() === 'k2', `neue Anlage mit Vertrag macht den Kunden ebenfalls wieder sichtbar (${JSON.stringify(p.wiederSichtbar)})`);
+// „Ehemalig“ bleibt unverändert: ehemalige Anlage mit Vertrag → nur die bisherige Änderung „ehemalig: nein“, keine Reaktivierung
+p = kundenPlanen([H, zA('Haus A', 'Feststellanlage', '1005')], {}, dbV());
+pruefe(p.zeilen[0].ob[0].diff.some(d => d.k === 'ehemalig' && d.wert === false) && !rk(p) && p.summe.reaktivieren === 1, `ehemalig unverändert (${JSON.stringify(p.zeilen[0].ob[0].diff)})`);
 console.log(`Kundenlisten-Tests: ${ok} bestanden, ${nok} fehlgeschlagen`);
 process.exit(nok ? 1 : 0);

@@ -376,7 +376,10 @@ function uebersicht(el) {
   const jq = quartalVon(heute()), jj = new Date().getFullYear();
   const s = klein(UE.suche);
   const zeilen = [];
-  for (const a of F.anlagen(a => UE.filter === 'ehemalig' ? a.ehemalig : !a.ehemalig)) {
+  // Anlagen ohne Wartungsvertrag (gekündigt, Spec 4.6) nur unter dem Filter „Ohne Wartungsvertrag“; ehemalige wie bisher nur unter „Ehemalige Anlagen“
+  const passt = a => UE.filter === 'ehemalig' ? a.ehemalig : UE.filter === 'ohnevertrag' ? !a.ehemalig && a.vertrag === F.OHNE_VERTRAG : F.mitVertrag(a);
+  let ohneV = 0;
+  for (const a of F.anlagen(a => { if (passt(a)) return true; if (!a.ehemalig && a.vertrag === F.OHNE_VERTRAG) ohneV++; return false; })) {
     const o = F.objektVon(a), k = o && hol(o.kunde);
     const text = klein([k?.name, k?.nr, o?.name, F.anschrift(o), a.bez, a.anr, a.techniker, F.typName(a.typ), a.hersteller].join(' '));
     if (s && !s.split(/\s+/).every(w => text.includes(w))) continue;
@@ -397,10 +400,10 @@ function uebersicht(el) {
         <div class="werkzeug"><input type="search" id="ue-suche" placeholder="Suchen: Kunde, Objekt, Ort, Anlage, Techniker …" value="${esc(UE.suche)}" data-i="ueSuche" aria-label="Suchen">
     <select data-c="ueJahr" aria-label="Jahr">${[jj - 2, jj - 1, jj, jj + 1].map(j => `<option ${j === UE.jahr ? 'selected' : ''}>${j}</option>`).join('')}</select>
     <select data-c="ueTech" aria-label="Techniker"><option value="">Alle Techniker</option>${tech.map(t => `<option ${t === UE.tech ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>
-    <select data-c="ueFilter" aria-label="Filter">${[['', 'Alle Anlagen'], ['ueber', 'Überfällig'], ['f30', 'Fällig in 30 Tagen'], ['f90', 'Fällig in 90 Tagen'], ['offen', 'Mit offener Wartung im Jahr'], ['jetzt', `Jetzt fällig (Q${jq})`], ['ehemalig', 'Ehemalige Anlagen']].map(([v, t]) => `<option value="${v}" ${UE.filter === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
+    <select data-c="ueFilter" aria-label="Filter">${[['', 'Alle Anlagen'], ['ueber', 'Überfällig'], ['f30', 'Fällig in 30 Tagen'], ['f90', 'Fällig in 90 Tagen'], ['offen', 'Mit offener Wartung im Jahr'], ['jetzt', `Jetzt fällig (Q${jq})`], ['ohnevertrag', 'Ohne Wartungsvertrag'], ['ehemalig', 'Ehemalige Anlagen']].map(([v, t]) => `<option value="${v}" ${UE.filter === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
     <select data-c="ueSort" aria-label="Sortieren" title="Sortieren">${[['kunde', 'Kunde'], ['nr', 'Kundennummer'], ['ort', 'PLZ/Ort'], ['typ', 'Anlagentyp'], ['tech', 'Techniker'], ['faellig', 'Offene Wartungen'], ['maengel', 'Offene Mängel'], ['auftraege', 'Offene Aufträge']].map(([v, t]) => `<option value="${v}" ${UE.sort === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
 ${lauf.length ? `<div class="karte hinweis"><b>Laufende Prüfungen:</b> ${lauf.map(p => `<a href="#/${p.art === 'Inbetriebnahme' ? 'ibn' : 'pruefung'}/${p.id}">${hol(p.anlage) ? esc(F.anlageTitel(hol(p.anlage))) : 'Anlage gelöscht'} (${esc(p.art)})</a>`).join(' · ')}</div>` : ''}
-    <p class="legende"><span class="q ok">Q</span> durchgeführt <span class="q plan">Q</span> Termin geplant <span class="q offen">Q</span> offen ohne Termin <span class="q strich">–</span> nicht erforderlich · ${mehrzahl(zeilen.length, 'Anlage', 'Anlagen')}</p>
+    <p class="legende"><span class="q ok">Q</span> durchgeführt <span class="q plan">Q</span> Termin geplant <span class="q offen">Q</span> offen ohne Termin <span class="q strich">–</span> nicht erforderlich · ${mehrzahl(zeilen.length, 'Anlage', 'Anlagen')}${ohneV && UE.filter !== 'ehemalig' ? ` <span class="mut">(${ohneV} ohne Wartungsvertrag ausgeblendet – Filter „Ohne Wartungsvertrag“)</span>` : ''}</p>
     <div class="tabelle-rahmen"><table class="liste ue k-ue"><thead><tr><th>Kunde</th><th>Objekt</th><th>Anlage</th><th>Wartung ${UE.jahr}</th><th>Intervall</th><th>Techniker</th><th>Mängel</th><th>Aufträge</th><th></th></tr></thead><tbody>
     ${zeilen.map(({ a, o, k, qs, mg, au }) => `<tr data-anlage="${a.id}" data-a="ueZeile"><td><b>${k ? `<a href="#/kunde/${k.id}" class="kundelink">${esc(k.name || '–')}</a>` : '–'}</b><br><small class="mut">${esc(k?.nr || '')}</small></td><td>${esc(o?.name || '')}<br><small class="mut">${esc(F.anschrift(o))}</small>${o?.hname && klein(o.hname) !== 'keine' ? `<br><small>${esc(o.hname)}${o.htel ? ' · <a href="tel:' + esc(o.htel.replace(/[^\d+]/g, '')) + '">' + esc(o.htel) + '</a>' : ''}</small>` : ''}</td>
       <td><a href="#/anlage/${a.id}">${esc(a.bez || F.typName(a.typ))}</a><br><small class="mut">${esc(F.typName(a.typ))}${a.vertrag ? ' · ' + esc(a.vertrag) : ''}</small></td>

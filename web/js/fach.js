@@ -101,6 +101,19 @@ export function anlageTitel(a, kurz = false) {
   return kurz ? t : [k?.name, o?.name, t].filter(Boolean).join(' › ');
 }
 export const anlagen = (filter) => liste('anlage', filter).sort((a, b) => sortDe(anlageTitel(a), anlageTitel(b)));
+// ---------- Wartungsvertrag (1.6.0, Spec 4.6): gekündigt = „Kein Wartungsvertrag“ (mit oder ohne Vermerk a.gekuendigt); Kunden werden nie gekündigt
+export const OHNE_VERTRAG = 'Kein Wartungsvertrag';
+/** Anlage mit Vertrag: Vertrag nicht „Kein Wartungsvertrag“ und nicht ehemalig; ein leerer Vertrag zählt als „mit Vertrag“ */
+export const mitVertrag = a => !!a && !a.ehemalig && a.vertrag !== OHNE_VERTRAG;
+/** Kunden mit Anlagen → Map Kennung → true, wenn mindestens eine Anlage mit Vertrag (einmal rechnen, für viele Kunden verwenden) */
+export function kundenVertrag(objekte = liste('objekt'), anlagen = liste('anlage')) {
+  const ok = new Map(objekte.map(o => [o.id, o.kunde])), m = new Map();
+  for (const a of anlagen) { const k = ok.get(a.objekt) || a.kunde; if (k) m.set(k, m.get(k) === true || mitVertrag(a)); }
+  return m;
+}
+/** Kunde in Übersicht und Suchfenster sichtbar: mindestens eine Anlage mit Vertrag. Ein Kunde ganz ohne Anlagen bleibt sichtbar
+ *  (er ist nicht gekündigt, z. B. frisch angelegt). m: Ergebnis von kundenVertrag() bei vielen Abfragen */
+export const kundeSichtbar = (kid, m = kundenVertrag()) => !m.has(kid) || m.get(kid) === true;
 export const anschrift = x => [x?.strasse, [x?.plz, x?.ort].filter(Boolean).join(' ')].filter(Boolean).join(', ');
 
 export function notstromDa(a) {

@@ -22,6 +22,7 @@ export function kundeAnsicht(el, kid) {
   const AD = k.adressen || [], KO = k.kontakte || [];
   el.innerHTML = `<p class="pfad"><a href="#/">Übersicht</a> › Kunde</p>
     <div class="titelzeile"><h1>${esc(k.name || '–')} <small class="mut">${esc(k.nr || '')}</small></h1>${ed ? `<div class="knopfreihe"><button class="b primaer" data-a="neueAnlage" data-kunde="${kid}">＋ Objekt / Anlage</button></div>` : ''}</div>
+    ${F.kundeSichtbar(kid) ? '' : '<p class="hinweis" id="kd-ohne-vertrag">Kunde ohne Wartungsvertrag: Keine seiner Anlagen hat einen Wartungsvertrag. Er erscheint deshalb nicht in der Übersicht und im Suchfenster (dort über den Filter „Ohne Wartungsvertrag“ bzw. den Schalter „auch ohne Vertrag“).</p>'}
     <div class="spalten">
     <section class="karte"><div class="titelzeile"><h2>Stammdaten</h2>${ed ? `<button class="b klein" data-a="kundeBearb" data-id="${kid}">Bearbeiten</button>` : ''}</div>
       <dl class="daten">${[['Name', k.name], ['Kundennummer', k.nr], ['Anschrift', F.anschrift(k)]].map(([t, v]) => `<dt>${t}</dt><dd>${esc(v || '–')}</dd>`).join('')}</dl>${k.notiz ? `<p class="notiz">${esc(k.notiz)}</p>` : ''}</section>
@@ -34,7 +35,7 @@ export function kundeAnsicht(el, kid) {
     <h2>Objekte und Anlagen <span class="mut">(${Ob.length})</span></h2>
     ${Ob.map(o => { const An = F.anlagen(a => a.objekt === o.id && !a.ehemalig);
       return `<section class="karte kd-objekt"><div class="titelzeile"><h3>${esc(o.name || '–')}</h3>${ed ? `<button class="b klein" data-a="objektBearb" data-id="${o.id}">Bearbeiten</button>` : ''}</div><p class="mut">${esc(F.anschrift(o)) || '–'}</p>
-        ${An.length ? `<ul class="schlicht kd-anlagen">${An.map(a => { const qs = [1, 2, 3, 4].map(q => F.quartalStatus(a, jj, q)); return `<li><a href="#/anlage/${a.id}"><b>${esc(a.bez || F.typName(a.typ))}</b> <small class="mut">${esc(F.typName(a.typ))} · ${esc(F.planText(a))}</small></a><div class="qfelder" style="--n:${F.felderVon(a).length}">${F.felderVon(a).map(f => UI.qFeld ? UI.qFeld(f, qs, jj) : '').join('')}</div></li>`; }).join('')}</ul>` : '<p class="leer">Keine Anlagen.</p>'}</section>`; }).join('') || '<p class="leer">Keine Objekte.</p>'}`;
+        ${An.length ? `<ul class="schlicht kd-anlagen">${An.map(a => { const qs = [1, 2, 3, 4].map(q => F.quartalStatus(a, jj, q)); return `<li><a href="#/anlage/${a.id}"><b>${esc(a.bez || F.typName(a.typ))}</b> <small class="mut">${esc(F.typName(a.typ))} · ${esc(F.planText(a))}${a.vertrag === F.OHNE_VERTRAG ? ' · ohne Wartungsvertrag' : ''}</small></a><div class="qfelder" style="--n:${F.felderVon(a).length}">${F.felderVon(a).map(f => UI.qFeld ? UI.qFeld(f, qs, jj) : '').join('')}</div></li>`; }).join('')}</ul>` : '<p class="leer">Keine Anlagen.</p>'}</section>`; }).join('') || '<p class="leer">Keine Objekte.</p>'}`;
 }
 
 A.kdAdresse = async el => {

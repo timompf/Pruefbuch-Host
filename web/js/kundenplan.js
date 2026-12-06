@@ -46,6 +46,10 @@ export const NAMEN = { kz: 'Kunde (Kürzel)', name: 'KdName', ortplz: 'Ort/PLZ',
 export const FELDER_EDIT = ['name', 'kz', 'nr', 'str', 'ortplz', 'bez', 'aart', 'sstr', 'sort', 'anr', 'her', 'typ', 'tech', 'wtyp', 'wint', 'wpj', 'fz', 'wzj', 'wz'];
 const RECHTSFORM = new Set(['gmbh', 'mbh', 'ag', 'kg', 'ohg', 'ug', 'co', 'eg', 'ev', 'gbr', 'se', 'inc', 'ltd', 'haftungsbeschraenkt', 'und', 'u', 'e', 'v', 'kgaa', 'cokg']);
 export const SOLL_AUS = { 1: [false, false, false, true], 2: [false, true, false, true], 3: [true, true, true, false], 4: [true, true, true, true] };   // wie im BMA Prüfbuch
+/** Spec 4.6: gekündigt = „Kein Wartungsvertrag“; „mit Vertrag“ = nicht „Kein Wartungsvertrag“ und nicht ehemalig, leer zählt mit (wie F.mitVertrag) */
+export const OHNE_VERTRAG = 'Kein Wartungsvertrag';
+const mitVertrag = a => !!a && !a.ehemalig && a.vertrag !== OHNE_VERTRAG;
+const qText = s => (s || []).map((x, i) => x ? 'Q' + (i + 1) : '').filter(Boolean).join(' ') || 'keine';
 
 /** Schlüssel für ähnliche Schreibweisen: ohne Groß-/Kleinschreibung, Umlaute, Satzzeichen und Rechtsformen */
 export const nkey = n => (UML(n).replace(/&/g, ' und ').replace(/\./g, '').match(/[a-z0-9]+/g) || []).filter(w => !RECHTSFORM.has(w)).join('');
@@ -179,7 +183,9 @@ export function kopfFinden(rows, extra = {}) {
 
 /**
  * Plan erstellen. rows: Tabelle (Zeilen × Zellen). opt: {einheit:'min'|'h', techniker:'auto'|'vorname-nachname'|'nachname-vorname', unbekannteTypen:'eigen'|'auslassen',
- *   korrekturen:{Zeile:{Feld:Wert}}, zusammen:[{namen:[…], ziel}], technikerWahl:{Name klein: Benutzername | ''}}
+ *   korrekturen:{Zeile:{Feld:Wert}}, zusammen:[{namen:[…], ziel}], technikerWahl:{Name klein: Benutzername | ''}, vollstaendig: Liste enthält alle Anlagen mit Vertrag}
+ * Ergebnis u. a.: kuendigen [{id, kunde, kundeInListe, objekt, anr, typ, vertrag, bez}] (nur mit vollstaendig, Spec 4.6), nichtInListe (Anzahl),
+ *   wiederSichtbar [Kunden-Kennungen], je Anlage ggf. Änderung k 'reaktivieren' mit wert {vertrag, soll, intervall, start}
  * db: {kunden, objekte, anlagen, benutzer:[{name,kuerzel}], vertraege:[…], hersteller:[…], typen:{key:{name,kurz,eigen}}}
  */
 export function kundenPlanen(rows, opt = {}, db = {}) {
@@ -527,11 +533,22 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
       if (ob.dbId) {
         const a = aIdx.get(ob.dbId); ob.vorhanden = true;
         const add = (k, feld, alt, neu, wert = neu, ziel = 'anlage') => ob.diff.push({ k, feld, alt: txt(alt), neu: txt(neu), wert, ziel, art: txt(alt) ? 'geaendert' : 'ergaenzt' });
+        // Reaktivierung (Spec 4.6): gekündigte Anlage („Kein Wartungsvertrag“, mit oder ohne Vermerk) steht sicher zugeordnet wieder in der Liste →
+        // eine Änderung „wieder unter Vertrag“ mit Vertrag/Intervall aus der Datei, sonst aus gekuendigt.vorher; ohne beides bleibt sie ohne Vertrag
+        let reakt = null;
+        if (a.vertrag === OHNE_VERTRAG && !/kein/i.test(z.vertrag)) {
+          const v = a.gekuendigt?.vorher, ausDatei = z.nq !== null, vertrag = z.vertrag || (v ? txt(v.vertrag) : null);
+          if (vertrag !== null && vertrag !== OHNE_VERTRAG) {
+            reakt = { vertrag, soll: ausDatei ? z.soll : (v?.soll || [true, true, true, true]), intervall: ausDatei ? (z.intervall ?? null) : (v?.intervall ?? null), start: ausDatei ? null : (v?.start ?? null) };
+            ob.diff.push({ k: 'reaktivieren', feld: 'Wieder unter Vertrag', alt: OHNE_VERTRAG, neu: `${vertrag || 'Vertrag leer'}, Wartungsquartale ${qText(reakt.soll)}${reakt.intervall ? `, ${reakt.intervall} Monate` : ''}`, wert: reakt, ziel: 'anlage', art: 'geaendert' });
+            z.m.push(['warnung', `Anlage ${nm} war ohne Wartungsvertrag (gekündigt) und steht wieder in der Liste: Sie wird wieder unter Vertrag geführt (${z.vertrag ? 'Vertrag aus der Datei' : 'Vertrag wie vor der Kündigung'}, ${ausDatei ? 'Intervall aus der Datei' : 'Intervall wie vor der Kündigung'}).`]);
+          } else z.m.push(['warnung', `Anlage ${nm} ist ohne Wartungsvertrag (gekündigt) und steht in der Liste; der Vertrag ist unbekannt (weder in der Datei angegeben noch bei der Kündigung gemerkt). Sie bleibt ohne Vertrag; bitte prüfen.`]);
+        }
         if (z.techniker && norm(a.techniker) !== norm(z.techniker)) add('techniker', 'Techniker', a.techniker, z.techniker);
-        if (z.vertrag && norm(a.vertrag) !== norm(z.vertrag)) add('vertrag', 'Vertrag', a.vertrag, z.vertrag);
+        if (!reakt && z.vertrag && norm(a.vertrag) !== norm(z.vertrag)) add('vertrag', 'Vertrag', a.vertrag, z.vertrag);
         if (z.zeit !== null && Math.abs((+a.zeit || 0) - z.zeit) > 0.009) add('zeit', 'Wartungszeit im Jahr (h)', a.zeit ? String(a.zeit).replace('.', ',') : '', String(z.zeit).replace('.', ','), z.zeit);
-        if (z.soll && JSON.stringify(a.soll || [true, true, true, true]) !== JSON.stringify(z.soll)) add('soll', 'Wartungsquartale', (a.soll || [true, true, true, true]).map((x, i) => x ? 'Q' + (i + 1) : '').filter(Boolean).join(' ') || 'keine', z.soll.map((x, i) => x ? 'Q' + (i + 1) : '').filter(Boolean).join(' ') || 'keine', z.soll);
-        if (z.intervall && +a.intervall !== z.intervall && !(!a.intervall && z.soll && z.intervall === Math.round(12 / Math.max(1, z.soll.filter(Boolean).length)) && JSON.stringify(a.soll || [true, true, true, true]) === JSON.stringify(z.soll)))
+        if (!reakt && z.soll && JSON.stringify(a.soll || [true, true, true, true]) !== JSON.stringify(z.soll)) add('soll', 'Wartungsquartale', qText(a.soll || [true, true, true, true]), qText(z.soll), z.soll);
+        if (!reakt && z.intervall && +a.intervall !== z.intervall && !(!a.intervall && z.soll && z.intervall === Math.round(12 / Math.max(1, z.soll.filter(Boolean).length)) && JSON.stringify(a.soll || [true, true, true, true]) === JSON.stringify(z.soll)))
           add('intervall', 'Wt-Intervall (Monate)', a.intervall || '', String(z.intervall), z.intervall);
         if (w.her && norm(a.hersteller) !== norm(w.her)) add('hersteller', 'Fabrikat', a.hersteller, w.her);
         if (w.typ && norm(a.modell) !== norm(w.typ)) add('modell', 'Typ der Zentrale', a.modell, w.typ);
@@ -579,6 +596,17 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
   for (const z of [...Z].sort((a, b) => schreibt(b) - schreibt(a))) { z.kdiff = z.kdiff.filter(d => { const k = `${z.gk}|${d.k}|${d.neu.toLowerCase()}`; if (gesK.has(k)) return false; gesK.add(k); return true; }); if (z.status === 'geaendert' && !z.kdiff.length && !z.ob.some(o => !o.doppelt && o.diff.length)) z.status = 'vorhanden'; }
   for (const z of Z) if (z.m.some(([s]) => s === 'fehler') && ['neu', 'geaendert', 'doppelt', 'vorhanden', 'klaerung'].includes(z.status)) z.status = 'fehler';
   for (const z of Z) if (z.kunde.stufe === 'klaerung' && ['neu', 'geaendert', 'doppelt', 'vorhanden'].includes(z.status)) z.status = 'klaerung';   // zurückgestellt, wird nicht übernommen
+  // Kunde ohne Anlage mit Vertrag (ausgeblendet) bekommt durch eine übernommene Zeile wieder eine (Reaktivierung, neue Anlage mit Vertrag): Hinweis
+  const vorherSichtbar = new Map(); for (const a of dbA) if (a._kunde) vorherSichtbar.set(a._kunde, vorherSichtbar.get(a._kunde) === true || mitVertrag(a));
+  const nachher = (z, o) => { if (!o.vorhanden) return { vertrag: z.vertrag }; const a = aIdx.get(o.dbId), r = o.diff.find(d => d.k === 'reaktivieren'), v = o.diff.find(d => d.k === 'vertrag');
+    return { vertrag: r ? r.wert.vertrag : v ? v.wert : a.vertrag, ehemalig: a.ehemalig && !o.diff.some(d => d.k === 'ehemalig') }; };
+  const wiederSichtbar = [];
+  for (const z of Z) {
+    if (!z.kundeDb || !schreibt(z) || vorherSichtbar.get(z.kundeDb) !== false || wiederSichtbar.includes(z.kundeDb)) continue;
+    if (!z.ob.some(o => !o.doppelt && o.zuordnung?.stufe !== 'klaerung' && mitVertrag(nachher(z, o)))) continue;
+    wiederSichtbar.push(z.kundeDb);
+    z.m.push(['info', `Kunde „${kName(z.kundeDb)}“ hat bisher keine Anlage mit Wartungsvertrag und ist deshalb ausgeblendet; er wird dadurch wieder sichtbar (Übersicht und Suchfenster).`]);
+  }
   // Klärungsfälle: Schlüssel nur aus Kunden-Nrn. und Namensschlüssel (Spec 4.5; ohne Kandidaten, damit ein geänderter Bestand keinen zweiten
   // Fall erzeugt). Kunden der Datei mit gleichem Schlüssel (z. B. „Müller GmbH“/„Mueller GmbH“) werden zu einem Fall zusammengefasst.
   const klMap = new Map();
@@ -611,14 +639,28 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
   }
   const klaerungen = [...klMap.values()];
   if (konflikte.some(k => k.art === 'nr')) glob.push(['fehler', 'Mindestens eine Kunden-Nr. gehört in der Datei zu verschiedenen Kundennamen. Die betroffenen Zeilen werden erst nach dem Zusammenführen oder einer Korrektur übernommen.']);
-  // vorhandene Anlagen, die in der Liste fehlen (Vorschlag: als ehemalig kennzeichnen)
-  const kDa = new Set(Z.filter(z => z.kundeDb && z.status !== 'fehler').map(z => z.kundeDb)), aDa = new Set(Z.filter(z => z.status !== 'fehler').flatMap(z => z.ob.map(o => o.dbId).filter(Boolean)));
+  // vorhandene Anlagen, die in der Liste fehlen (Spec 4.5/4.6). Nie vorgeschlagen: zugeordnete Anlagen (auch aus Zeilen mit Fehler), Gegenstücke
+  // zurückgestellter Fälle (Anlage: Kandidaten; Kunde: alle Anlagen der Kandidaten), Gegenstücke von Rückfragen, Anlagen mit gleicher/ähnlicher ANr
+  // einer unsicheren Zeile und Anlagen im Objekt einer Zeile, deren Anlagentyp ausgelassen wurde
+  const kDa = new Set(Z.filter(z => z.kundeDb).map(z => z.kundeDb)), aDa = new Set(Z.flatMap(z => z.ob.map(o => o.dbId).filter(Boolean)));
   for (const k of klaerungen) if (k.art === 'anlage') for (const id of k.kandidaten) aDa.add(id);   // Gegenstück eines zurückgestellten Falls: nicht vorschlagen (Spec 4.5)
+  for (const z of Z) {
+    if (z.kunde.stufe === 'klaerung') for (const kid of z.kunde.kandidaten) for (const a of proK.get(kid) || []) aDa.add(a.id);   // Kandidaten eines Kunden-Klärungsfalls
+    for (const o of z.ob) if (o.zuordnung?.stufe === 'klaerung') for (const id of o.zuordnung.kandidaten) aDa.add(id);   // auch bei Zeilen mit Fehler
+    if (z.entfaellt && z.kundeDb) for (const a of proK.get(z.kundeDb) || []) if (a._ok === norm(z.w.bez)) aDa.add(a.id);   // Typ ausgelassen: Gegenstück unsicher
+  }
   for (const r of rueckfragen) if (r.vorhanden.id) aDa.add(r.vorhanden.id);   // Gegenstück einer Rückfrage (doppelte ANr): nicht vorschlagen
-  // Anlagen mit derselben (oder ähnlichen) ANr wie eine zurückgestellte Anlage oder eine Anlage mit Rückfrage: nicht vorschlagen
-  const kerne = new Set(Z.flatMap(z => z.ob.filter(o => o.anr && (o.zuordnung?.stufe === 'klaerung' || o.rueckfrage)).map(o => anrKern(o.anr))).filter(Boolean));
+  // Anlagen mit derselben (oder ähnlichen) ANr wie eine zurückgestellte Anlage, eine Anlage mit Rückfrage oder eine Zeile mit Fehler/ausgelassenem Typ: nicht vorschlagen
+  const unsicher = z => z.kunde.stufe === 'klaerung' || z.status === 'fehler';
+  const kerne = new Set(Z.flatMap(z => [...z.ob.filter(o => o.anr && (o.zuordnung?.stufe === 'klaerung' || o.rueckfrage || unsicher(z))).map(o => anrKern(o.anr)), ...(z.entfaellt || unsicher(z) ? [anrKern(z.w.anr)] : [])]).filter(Boolean));
   for (const a of dbA) if (a.anr && kerne.has(anrKern(a.anr))) aDa.add(a.id);
-  const fehlend = dbA.filter(a => !a.ehemalig && !aDa.has(a.id)).map(a => ({ id: a.id, bez: a.bez, typ: a.typ, anr: a.anr || '', objekt: a._o.name || '', kunde: (dbK.find(k => k.id === a._kunde) || {}).name || '', kundeInListe: kDa.has(a._kunde) }));
+  const kIdx = new Map(dbK.map(k => [k.id, k])), kNameV = id => kIdx.get(id)?.name || '';
+  const fehlend = dbA.filter(a => !a.ehemalig && !aDa.has(a.id)).map(a => ({ id: a.id, bez: a.bez, typ: a.typ, anr: a.anr || '', objekt: a._o.name || '', kunde: kNameV(a._kunde), kundeInListe: kDa.has(a._kunde), vertrag: a.vertrag || '' }));
+  // Kündigung je Anlage (Spec 4.6): nur Anlagen mit Vertrag; vorgeschlagen nur, wenn die Liste als vollständig gilt (sonst nur gezählt)
+  const ohneZeile = fehlend.filter(a => mitVertrag(a)).map(({ id, kunde, kundeInListe, objekt, anr, typ, vertrag, bez }) => ({ id, kunde, kundeInListe, objekt, anr, typ, vertrag, bez: bez || '' }))
+    .sort((x, y) => (x.kundeInListe - y.kundeInListe) || x.kunde.localeCompare(y.kunde, 'de') || x.objekt.localeCompare(y.objekt, 'de') || x.anr.localeCompare(y.anr, 'de') || String(x.id).localeCompare(String(y.id)));
+  const kuendigen = opt.vollstaendig ? ohneZeile : [];
+  if (opt.vollstaendig && Z.some(z => z.status === 'fehler')) glob.push(['warnung', 'Die Liste ist als vollständig markiert, enthält aber Zeilen mit Fehler: Anlagen, die erkennbar zu diesen Zeilen gehören, werden nicht zur Kündigung vorgeschlagen. Bitte die Fehler zuerst beheben.']);
   // Techniker ohne Benutzer
   const tech = {};
   for (const z of Z) if (z.techUnbekannt && z.status !== 'fehler') { const k = z.w.tech.toLowerCase(); (tech[k] = tech[k] || { text: z.w.tech, als: z.techniker, zeilen: [] }).zeilen.push(z.zeile); }
@@ -632,8 +674,9 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
     anlagenGeaendert: Z.filter(zaehlt).reduce((s, z) => s + z.ob.filter(o => o.diff.length).length, 0),
     anlagenVorhanden: Z.filter(zaehlt).reduce((s, z) => s + z.ob.filter(o => o.vorhanden && !o.diff.length).length, 0),
     doppelt: Z.reduce((s, z) => s + z.ob.filter(o => o.doppelt).length, 0), ohneDaten: ohneDaten.length,
-    kundenUmbenannt: new Set(Z.filter(z => z.umbenannt && z.status !== 'fehler').map(z => z.kundeDb)).size, reaktivieren: Z.filter(z => z.status !== 'fehler').reduce((s, z) => s + z.ob.filter(o => o.diff.some(d => d.k === 'ehemalig')).length, 0), entfaellt: Z.filter(z => z.status === 'entfaellt').length, neueTypen: Object.values(neueTypen).length };
-  return { zeilen: Z, spalten, glob, kopfzeile: k0 + 1, konflikte, klaerungen, rueckfragen, aehnlich, fehlend, techniker: Object.values(tech), neueTypen: Object.values(neueTypen), summe, optionen: { einheit, techniker: opt.techniker || 'auto', unbekannteTypen: opt.unbekannteTypen || 'eigen' } };
+    kundenUmbenannt: new Set(Z.filter(z => z.umbenannt && z.status !== 'fehler').map(z => z.kundeDb)).size, reaktivieren: Z.filter(z => z.status !== 'fehler').reduce((s, z) => s + z.ob.filter(o => o.diff.some(d => d.k === 'ehemalig' || d.k === 'reaktivieren')).length, 0), kuendigen: kuendigen.length, nichtInListe: ohneZeile.length, entfaellt: Z.filter(z => z.status === 'entfaellt').length, neueTypen: Object.values(neueTypen).length };
+  return { zeilen: Z, spalten, glob, kopfzeile: k0 + 1, konflikte, klaerungen, rueckfragen, aehnlich, fehlend, kuendigen, nichtInListe: ohneZeile.length, wiederSichtbar, techniker: Object.values(tech), neueTypen: Object.values(neueTypen), summe,
+    optionen: { einheit, techniker: opt.techniker || 'auto', unbekannteTypen: opt.unbekannteTypen || 'eigen', vollstaendig: !!opt.vollstaendig } };
 }
 
 /** Kundenliste im Format der Servex-Kundenliste (wie die Ausgabe des BMA Prüfbuchs): eine Zeile je Anlage */
