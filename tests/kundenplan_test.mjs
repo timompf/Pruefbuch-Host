@@ -196,6 +196,28 @@ pruefe(p.zeilen[0].ob[0].dbId === 'a1' && !p.zeilen[0].ob[0].diff.some(d => d.k 
 p = kundenPlanen([H, z('Müller GmbH', '700', 'Halle', { ...LIN, anr: 'A1', sstr: 'Industriestr. 4', sort: '30179 Hannover' })], {}, dbO({ strasse: '', plz: '', ort: '' }));
 const od = p.zeilen[0].ob[0].diff.find(d => d.k === 'oadr');
 pruefe(od && od.art === 'ergaenzt' && od.wert.strasse === 'Industriestr. 4' && od.ziel === 'objekt', `leere Objektanschrift → oadr ergänzt (${JSON.stringify(od)})`);
+// Fix-Runde 1: Klärungsfall-Schlüssel eindeutig im Plan (gleicher Schlüssel → ein Fall), ohne Kandidaten; Hinweise nur bei „neu“
+const schl = p => kl(p).map(x => x.schluessel);
+p = kundenPlanen([H, z('Müller GmbH', '', 'Halle', AND), z('Mueller GmbH', '', 'Lager', AND)], {}, dbK(KM));
+pruefe(kl(p).length === 1 && new Set(schl(p)).size === schl(p).length && kl(p)[0]?.zeilen.join() === '2,3' && kl(p)[0]?.import.zeilen.map(x => x.zeile).join() === '2,3' && p.zeilen.every(x => x.status === 'klaerung'),
+  `„Müller GmbH“ + „Mueller GmbH“ → ein Klärungsfall mit beiden Zeilen (${JSON.stringify(kl(p).map(x => [x.schluessel, x.zeilen]))})`);
+p = kundenPlanen([H, z('Müller, Hans', '', 'Halle', AND), z('Hans Müller', '', 'Lager', AND)], {}, dbK({ ...KM, name: 'Hans Müller' }));
+pruefe(kl(p).length === 1 && kl(p)[0]?.zeilen.join() === '2,3', `Wortreihenfolge „Müller, Hans“ / „Hans Müller“ → ein Klärungsfall (${JSON.stringify(kl(p).map(x => [x.schluessel, x.zeilen]))})`);
+p = kundenPlanen([H, z('Müller GmbH', '', 'Halle', AND), z('Mueller GmbH', '801', 'Lager', AND)], {}, dbK({ ...KM, nr: '' }));
+pruefe(new Set(schl(p)).size === schl(p).length, `Schlüssel im Plan eindeutig (${JSON.stringify(schl(p))})`);
+p = kundenPlanen([H, z('Müller GmbH', '', 'Halle', AND)], {}, dbK(KM));
+const p2 = kundenPlanen([H, z('Müller GmbH', '', 'Halle', AND)], {}, dbK(KM, { id: 'k2', name: 'Müller Bau GmbH', nr: '', strasse: '', plz: '', ort: '' }));
+pruefe(kl(p).length === 1 && kl(p2).length === 1 && kl(p2)[0].kandidaten.length === 2 && kl(p)[0].schluessel === kl(p2)[0].schluessel && !/k1/.test(kl(p)[0].schluessel),
+  `Schlüssel ohne Kandidaten: weiterer ähnlicher Bestandskunde ändert ihn nicht (${schl(p)} / ${schl(p2)})`);
+p = kundenPlanen([H, z('Müller GmbH', '800', 'Halle', LIN)], {}, dbK(KM, { ...KM, id: 'k2', nr: '701', strasse: 'Am Markt 5', plz: '31134', ort: 'Hildesheim' }));
+pruefe(kd(p).stufe === 'sicher' && kd(p).dbId === 'k1' && !p.zeilen[0].m.some(([, t]) => /ähnlicher Kunde vorhanden/.test(t)), `Hinweis „ähnlicher Kunde vorhanden“ nur bei neuem Kunden (${JSON.stringify(p.zeilen[0].m)})`);
+p = kundenPlanen([H, z('Müller GmbH', '999', 'Halle', LIN)], {}, dbK({ ...KM, strasse: '', plz: '', ort: '' }));
+pruefe(kd(p).grund === 'gleicher Name, Anschrift nicht belegt' && p.zeilen[0].m.some(([, t]) => /Gleichnamiger Bestandskunde/.test(t) && !/Ähnlicher Bestandskunde/.test(t)), `eigener Text für „gleicher Name, Anschrift nicht belegt“ (${JSON.stringify(p.zeilen[0].m)})`);
+// Tabelle 4.3 Zeile 2 wörtlich: Nr gleich + Name ähnlich + Widerspruch; Vorauswahl zusammengeschrieben: „Musterfirma“ = „Muster Firma“
+p = kundenPlanen([H, z('Müler Haustechnik GmbH', '700', 'Halle', AND)], {}, dbK({ ...KM, name: 'Müller Haustechnik GmbH' }));
+pruefe(kd(p).stufe === 'klaerung' && kd(p).grund === 'Anschrift weicht ab' && p.zeilen[0].status === 'klaerung', `T4.3/2 Nr gleich + Name ähnlich + Widerspruch → Klärung (${JSON.stringify(kd(p))})`);
+p = kundenPlanen([H, z('Muster Firma GmbH', '', 'Halle', LIN)], {}, dbK({ ...KM, name: 'Musterfirma GmbH' }));
+pruefe(kd(p).stufe === 'sicher' && kd(p).dbId === 'k1', `„Muster Firma GmbH“ = „Musterfirma GmbH“ + gleiche Anschrift, ohne Nr → sicher (${JSON.stringify(kd(p))})`);
 
 console.log(`Kundenlisten-Tests: ${ok} bestanden, ${nok} fehlgeschlagen`);
 process.exit(nok ? 1 : 0);
