@@ -208,7 +208,7 @@ def a_raster(ctx, ids):
     gehe(pg, "#/", 0.6)
     q = pg.evaluate("""() => [...document.querySelectorAll('table.liste.k-ue tbody tr')].map(tr => { const c = [...tr.querySelectorAll('td.q')];
       return { n: c.length, tops: new Set(c.map(x => x.offsetTop)).size, breiten: new Set(c.map(x => Math.round(x.offsetWidth))).size }; })""")
-    pruef(q and all(x["n"] == 4 and x["tops"] == 1 and x["breiten"] == 1 for x in q), "Übersicht: Q1–Q4 als Leiste mit vier gleich breiten Feldern", q)
+    pruef(q and all(x["tops"] == 1 and (x["n"] != 4 or x["breiten"] == 1) for x in q) and any(x["n"] == 4 for x in q), "Übersicht: Q1–Q4 als Leiste mit vier gleich breiten Feldern", q)
     bg = pg.evaluate("getComputedStyle(document.querySelector('table.k-ue td.q.ok')).backgroundColor")
     pruef(bg not in ("rgba(0, 0, 0, 0)", "transparent"), "Quartalsfelder behalten ihre Farbe", bg)
     gehe(pg, "#/anlage/a1/dokumente", 0.6)
@@ -323,8 +323,48 @@ def a_wischen(ctx, ids):
     pg.close()
 
 
+def anlage(pg, aid):
+    return pg.evaluate("async id => { const m = await import('/js/speicher.js'); return m.hol(id); }", aid)
+
+
+def a_intervall(ctx, ids):
+    """Wartungsintervall statt Quartalshaken; Übersicht zeigt je Intervall 4, 2 oder 1 Feld."""
+    pg = seite(ctx); aid = ids["aid"]
+    def bearbeiten(iv=None, start=None):
+        gehe(pg, "#/anlage/%s/uebersicht" % aid, 0.5); pg.locator('[data-a="anlageBearb"]').click()
+        d = pg.locator("dialog[open]")
+        d.evaluate("d => d.querySelectorAll('[required]').forEach(e => { if (!e.value) { if (e.tagName === 'SELECT') e.selectedIndex = 1; else e.value = 'keine'; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); } })")
+        if iv is not None: d.locator('[data-plan="iv"]').select_option(iv)
+        if start is not None: d.locator('[data-plan="start"]').select_option(start)
+        return d
+    d = bearbeiten()
+    pruef(d.locator("[data-soll]").count() == 0 and d.locator('[data-plan="iv"]').input_value() == "3", "Dialog: keine Quartalshaken, Bestand vierteljährlich = alle 3 Monate")
+    d.locator("button[value=ok]").last.click(); pg.wait_for_timeout(400)
+    pruef(anlage(pg, aid)["soll"] == [True] * 4, "Speichern ohne Änderung lässt die Soll-Quartale gleich", anlage(pg, aid)["soll"])
+    bearbeiten("6", "4").locator("button[value=ok]").last.click(); pg.wait_for_timeout(400)
+    a = anlage(pg, aid)
+    pruef(a["soll"] == [False, True, False, True] and a["intervall"] == 6 and a["start"] == 4, "6 Monate ab April → Q2 und Q4", a.get("soll"))
+    pruef("alle 6 Monate (April, Oktober)" in pg.locator("#haupt").inner_text(), "Anzeige an der Anlage: alle 6 Monate (April, Oktober)")
+    zeile = lambda: pg.locator("table.k-ue tbody tr", has_text=WORT)
+    def felder_ue():
+        gehe(pg, "#/", 0.6)
+        return pg.evaluate("""w => { const tr = [...document.querySelectorAll('table.k-ue tbody tr')].find(r => r.textContent.includes(w)); const c = [...tr.querySelectorAll('td.q')];
+          return { l: c.map(x => x.dataset.l), span: c.map(x => x.colSpan), tops: new Set(c.map(x => x.offsetTop)).size, breiten: new Set(c.map(x => Math.round(x.offsetWidth / 4))).size, zellen: [...tr.cells].reduce((n, x) => n + x.colSpan, 0) }; }""", WORT)
+    f = felder_ue(); pruef(f["l"] == ["1. Hj", "2. Hj"] and f["span"] == [2, 2] and f["zellen"] == 12, "Übersicht PC: zwei Halbjahresfelder über je zwei Spalten", f)
+    pg.set_viewport_size({"width": 390, "height": 844}); f = felder_ue()
+    pruef(f["l"] == ["1. Hj", "2. Hj"] and f["tops"] == 1 and f["breiten"] == 1, "Übersicht Handy: zwei gleich breite Felder in einer Zeile", f)
+    pg.set_viewport_size({"width": 1400, "height": 900})
+    bearbeiten("12", "7").locator("button[value=ok]").last.click(); pg.wait_for_timeout(400)
+    f = felder_ue(); pruef(anlage(pg, aid)["soll"] == [False, False, True, False] and f["l"] == ["Jahr"] and f["span"] == [4], "12 Monate ab Juli → ein Feld „Jahr“", f)
+    d = bearbeiten("x"); d.locator('[data-plan="eigen"]').fill("24"); d.locator("button[value=ok]").last.click(); pg.wait_for_timeout(400)
+    a = anlage(pg, aid); pruef(a["intervall"] == 24 and a["soll"] == [False, False, True, False], "eigenes Intervall 24 Monate", [a["intervall"], a["soll"]])
+    bearbeiten("3").locator("button[value=ok]").last.click(); pg.wait_for_timeout(400)
+    f = felder_ue(); pruef(f["l"] == ["Q1", "Q2", "Q3", "Q4"], "alle 3 Monate → vier Felder", f)
+    pg.close()
+
+
 NUR_AUF_WUNSCH = {"bilder": a_bilder}
-ABSCHNITTE = {"start": a_start, "kopplung": a_kopplung, "navigation": a_navigation, "meinegeraete": a_meinegeraete, "karten": a_karten, "raster": a_raster, "datenblock": a_datenblock, "ueberlauf": a_ueberlauf, "menue": a_menue, "kalender": a_kalender, "wischen": a_wischen}
+ABSCHNITTE = {"start": a_start, "kopplung": a_kopplung, "navigation": a_navigation, "meinegeraete": a_meinegeraete, "karten": a_karten, "raster": a_raster, "datenblock": a_datenblock, "ueberlauf": a_ueberlauf, "menue": a_menue, "kalender": a_kalender, "wischen": a_wischen, "intervall": a_intervall}
 
 if __name__ == "__main__":
     with sync_playwright() as p:

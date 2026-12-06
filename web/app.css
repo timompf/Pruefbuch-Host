@@ -320,6 +320,7 @@ input.kurz{width:4.5em}
   table.liste.karten.k-ue>tbody>tr>td[data-l="Mängel"]{grid-area:mg}
   table.liste.karten.k-ue>tbody>tr>td[data-l="Aufträge"]{grid-area:au}
   table.liste.karten.k-ue>tbody>tr>td.aktion{grid-area:ak}
+  table.liste.karten.k-ue>tbody>tr>td.q12{grid-area:q1/q1/q1/q2}table.liste.karten.k-ue>tbody>tr>td.q34{grid-area:q3/q3/q3/q4}table.liste.karten.k-ue>tbody>tr>td.q14{grid-area:q1/q1/q1/q4}
   table.liste.karten.k-ue>tbody>tr>td.q.ok{background:var(--gruen-h)}table.liste.karten.k-ue>tbody>tr>td.q.plan{background:var(--gelb-h)}table.liste.karten.k-ue>tbody>tr>td.q.offen{background:var(--rot-h)}
   table.liste.karten.k-ue>tbody>tr>td.q{text-align:center;border-radius:6px;padding:3px 2px 4px;font-weight:600}table.liste.karten.k-ue>tbody>tr>td.q::before{text-align:center;color:inherit;opacity:.8}
   table.liste.karten.k-dok>tbody>tr{grid-template-columns:auto minmax(0,1fr) minmax(0,1fr)}

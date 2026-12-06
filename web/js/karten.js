@@ -31,10 +31,10 @@ export function beschriften(wurzel = document) {
     for (const tb of t.tBodies) for (const tr of tb.rows) {
       let s = 0;
       for (const td of tr.cells) {
-        const n = namen[s] || '';
+        const n = td.dataset.lf || namen[s] || '';       // data-lf: eigene Beschriftung (z. B. „1. Hj“ über zwei Quartalsspalten)
         if (td.dataset.l !== n) td.dataset.l = n;
         td.classList.toggle('aktion', !n && td.colSpan <= 1);
-        td.classList.toggle('voll', td.colSpan > 1);
+        td.classList.toggle('voll', td.colSpan > 1 && !td.dataset.lf);
         td.classList.toggle('ohne', !td.textContent.trim() && !td.querySelector('img,input,select,textarea,button,svg,canvas,a'));
         s += td.colSpan || 1;
       }
