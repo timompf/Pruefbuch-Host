@@ -95,6 +95,18 @@ with sync_playwright() as p:
     expect(pg.locator("td.meld", has_text="Anschrift weicht ab").first).to_be_visible()
     expect(pg.locator('[data-a="kiImport"]')).to_be_disabled()
     pg.locator('[data-a="kiVerwerfen"]').click()
+    # 1.6.0 (Tabelle 4.4): „EMA, SIBE“ mit ANr 10357 – EMA hat die ANr der vorhandenen BMA → nur diese Anlage zurückgestellt, die SIBE wird übernommen
+    csv4 = "Kunde;KdName;Ort/PlZ;Straße;Kunden-Nr.;Typ;AdName;Anlagennummer\nSTADTWERKE;Stadtwerke Hannover AG;30169 Hannover;Ihmeplatz 2;10001;EMA, SIBE;Verwaltung Ihmeplatz;10357\n"
+    open("/tmp/viert.csv", "w", encoding="cp1252").write(csv4)
+    pg.goto(URL + "/#/kundenimport")
+    pg.locator("#ki-datei").set_input_files("/tmp/viert.csv")
+    expect(pg.locator(".marke", has_text="(zurückgestellt)")).to_contain_text("Einbruchmeldeanlage 10357")
+    expect(pg.locator("td.meld", has_text="gleiche Anlagennummer, anderer Typ").first).to_be_visible()
+    expect(kachel(pg, "neue Anlagen")).to_contain_text("1")
+    pg.locator('[data-a="kiImport"]').click(); ok(pg)
+    expect(pg.locator(".karte.ok")).to_contain_text(re.compile(r"\b1 neue Anlage(?!n)"))
+    pg.goto(URL + "/#/")
+    expect(pg.locator("a", has_text="EMA 10357")).to_have_count(0)
     b.close()
 print("Fehler:", "keine" if not fehler else "\n".join(fehler))
 sys.exit(1 if fehler else 0)

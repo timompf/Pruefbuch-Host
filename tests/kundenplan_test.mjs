@@ -232,7 +232,7 @@ const rf = p => p.rueckfragen || [];
 const klA = p => kl(p).filter(x => x.art === 'anlage');
 const ohneUebernommen = p => !p.zeilen.some(x => x.m.some(([, t]) => /trotzdem übernommen|wird trotzdem/.test(t)));
 // Zeile 1: ANr gleich, Typ gleich, Objekt gleich → sicher (gleiche Schreibweise: kein Hinweis)
-p = kundenPlanen([H, zA('Haus A', 'Brandmeldeanlage', '1000')], {}, dbAn([{ id: 'a1', objekt: 'oA', typ: 'BMA', anr: '1000', bez: 'BMA 1000' }]));
+p = kundenPlanen([H, zA('Haus A', 'Brandmeldeanlage', '1000')], {}, dbAn([{ id: 'a1', objekt: 'oA', typ: 'BMA', anr: '1000', bez: 'Brandmeldeanlage 1000' }]));
 pruefe(zu(p).stufe === 'sicher' && zu(p).dbId === 'a1' && p.zeilen[0].ob[0].dbId === 'a1' && zu(p).kandidaten.join() === 'a1' && /Anlagennummer/.test(zu(p).erkanntUeber) && !(zu(p).hinweise || []).length && !rf(p).length && !klA(p).length,
   `T4.4/1 ANr + Typ + Objekt gleich → sicher (${JSON.stringify(zu(p))})`);
 p = kundenPlanen([H, zA('Haus A', 'BMA', '1000')], {}, dbAn([{ id: 'a1', objekt: 'oA', typ: 'BMA', anr: '1000', bez: 'BMA 1000' }]));
@@ -332,10 +332,43 @@ pruefe(!!s1 && s1 === s2 && !/a3|a9/.test(s1), `Anlagen-Klärungsfall-Schlüssel
 // Fehlerzeile: keine Rückfrage; ANr nur ergänzt, gibt es aber bei anderem Kunden → Warnung (keine Zuordnung zu dessen Anlage)
 p = kundenPlanen([H, z('Neukunde Elektro KG', '', 'Halle', { typ: 'Brandmeldeanlage', anr: '1003' })], {}, dbAn([W3]));
 pruefe(p.zeilen[0].status === 'fehler' && !rf(p).length && !p.summe.rueckfragen, `Fehlerzeile erzeugt keine Rückfrage (${p.zeilen[0].status} ${JSON.stringify(rf(p))})`);
-p = kundenPlanen([H, zA('Haus A', 'Brandmeldeanlage', '1003')], {}, dbAn([{ ...BMA5, anr: '' }, W3]));
-pruefe(zu(p).dbId === 'a5' && !rf(p).length && hatM(p, 'warnung', /1003 wird bei dieser Anlage ergänzt.*Schmidt Bau AG/), `ANr ergänzt, im Bestand bei anderem Kunden vorhanden → Warnung (${JSON.stringify(p.zeilen[0].m)})`);
 // Kundenänderung (Anschrift ergänzt) landet bei einer Zeile, die übernommen wird, nicht bei der zurückgestellten
 p = kundenPlanen([H, zA('Haus A', 'Einbruchmeldeanlage', '1002'), zA('Lager', 'Brandmeldeanlage', '')], {}, DB({ kunden: [{ ...KM, strasse: '', plz: '', ort: '' }], objekte: [{ ...OA }], anlagen: [{ ...BMA2 }] }));
 pruefe(p.zeilen[0].status === 'klaerung' && p.zeilen[1].status === 'neu' && !p.zeilen[0].kdiff.length && p.zeilen[1].kdiff.some(d => d.k === 'kadr'), `Kundenänderung bei der übernommenen Zeile (${JSON.stringify(p.zeilen.map(x => [x.status, x.kdiff.map(d => d.k)]))})`);
+// Fix-Runde 1 (Review Task 3)
+const OB = { id: 'oB', kunde: 'k1', name: 'Haus B', strasse: 'Lindenweg 3', plz: '30161', ort: 'Hannover' };
+const A9 = { id: 'a9', objekt: 'oB', typ: 'BMA', anr: '', bez: 'BMA' };
+// 2. ANr nur in der Datei, gehört im Bestand aber einer anderen Anlage: desselben Kunden → Klärungsfall; anderer Kunde → Zuordnung ohne ANr + Rückfrage
+p = kundenPlanen([H, zA('Haus B', 'Brandmeldeanlage', '1000')], {}, dbAn([{ id: 'a1', objekt: 'oA', typ: 'BMA', anr: '1000', bez: 'BMA 1000' }, A9], [OA, OB, OW]));
+pruefe(zu(p).stufe === 'klaerung' && zu(p).grund === 'Anlagennummer gehört zu anderer Anlage' && zu(p).kandidaten.join() === 'a1,a9' && !p.zeilen[0].ob[0].dbId && !p.zeilen[0].ob[0].diff.length
+  && !p.fehlend.some(a => a.id === 'a1' || a.id === 'a9'), `P2: ANr einer anderen Anlage desselben Kunden wird nicht ergänzt → Klärungsfall (${JSON.stringify(zu(p))} ${JSON.stringify(p.fehlend.map(a => a.id))})`);
+p = kundenPlanen([H, zA('Haus B', 'Brandmeldeanlage', '1003')], {}, dbAn([A9, W3], [OA, OB, OW]));
+r = rf(p)[0] || {};
+pruefe(zu(p).stufe === 'sicher' && zu(p).dbId === 'a9' && !p.zeilen[0].ob[0].diff.some(d => d.k === 'anr') && p.zeilen[0].status === 'vorhanden' && rf(p).length === 1 && r.art === 'anr_doppelt' && r.fall === 'ergaenzen'
+  && r.dbId === 'a9' && r.vorhanden?.id === 'b3' && r.wahl === 'ohne_anr' && !p.fehlend.some(a => a.id === 'b3'), `P2b: ANr eines anderen Kunden: Zuordnung bleibt, ANr nicht ergänzt, Rückfrage (${JSON.stringify([zu(p), p.zeilen[0].ob[0].diff, rf(p)])})`);
+// 3. Kandidaten offener Klärungsfälle sind reserviert
+p = kundenPlanen([H, zA('Haus A', 'Brandmeldeanlage', '01005'), zA('Haus A', 'Brandmeldeanlage', '')], {}, dbAn([BMA5]));
+pruefe(zu(p, 0).stufe === 'klaerung' && zu(p, 1).stufe === 'klaerung' && zu(p, 1).grund === 'mehrere Zeilen zu einer Anlage' && zu(p, 1).kandidaten.join() === 'a5' && !p.fehlend.some(a => a.id === 'a5'),
+  `P1: Kandidat eines Klärungsfalls wird keiner anderen Zeile sicher zugeordnet (${JSON.stringify([zu(p, 0), zu(p, 1)])})`);
+p = kundenPlanen([H, zA('Haus A', 'BMA, EMA', '1002')], {}, dbAn([{ id: 'e2', objekt: 'oA', typ: 'EMA', anr: '1002', bez: 'EMA 1002' }]));
+pruefe(zu(p, 0, 0).grund === 'gleiche Anlagennummer, anderer Typ' && zu(p, 0, 1).stufe === 'klaerung' && zu(p, 0, 1).kandidaten.join() === 'e2' && !p.zeilen[0].ob[1].dbId,
+  `P7: „BMA, EMA“ ANr 1002 ↔ EMA 1002: EMA nicht sicher, solange die BMA mit e2 in Klärung ist (${JSON.stringify(p.zeilen[0].ob.map(o => o.zuordnung))})`);
+// 4. Hinweis Typbezeichnung in beiden Richtungen, nicht bei gleicher Schreibweise
+p = kundenPlanen([H, zA('Haus A', 'Sicherheitsbeleuchtung', '1001')], {}, dbAn([{ ...SIBE1, bez: 'SIBE 1001' }]));
+pruefe(zu(p).stufe === 'sicher' && (zu(p).hinweise || []).includes('Typbezeichnung anders geschrieben'), `Beispiel 1 wörtlich: Bestand „SIBE 1001“ ↔ Datei „Sicherheitsbeleuchtung“ → Hinweis (${JSON.stringify(zu(p))})`);
+p = kundenPlanen([H, zA('Haus A', 'Brandmeldeanlage', '1000')], {}, dbAn([{ id: 'a1', objekt: 'oA', typ: 'BMA', anr: '1000', bez: 'BMA 1000' }]));
+pruefe((zu(p).hinweise || []).includes('Typbezeichnung anders geschrieben'), 'Bestand „BMA 1000“ ↔ Datei „Brandmeldeanlage“ → Hinweis');
+p = kundenPlanen([H, zA('Haus A', 'sibe', '1001')], {}, dbAn([{ ...SIBE1, bez: 'SIBE 1001' }]));
+pruefe(zu(p).stufe === 'sicher' && !(zu(p).hinweise || []).length, 'gleiche Schreibweise (normalisiert) „sibe“ ↔ „SIBE 1001“ → kein Hinweis');
+// 5. Gegenstücke von Rückfragen nie „nicht in der Liste“
+p = kundenPlanen([H, zA('Lager', 'Brandmeldeanlage', '1004')], {}, dbAn([BMA4]));
+pruefe(rf(p).length === 1 && !p.fehlend.some(a => a.id === 'a4'), `Rückfrage-Gegenstück a4 nicht in fehlend (${JSON.stringify(p.fehlend.map(a => a.id))})`);
+p = kundenPlanen([H, zA('Haus A', 'Brandmeldeanlage', '1003')], {}, dbAn([W3]));
+pruefe(rf(p).length === 1 && !p.fehlend.some(a => a.id === 'b3'), `Rückfrage-Gegenstück b3 (anderer Kunde) nicht in fehlend (${JSON.stringify(p.fehlend.map(a => a.id))})`);
+// 6. ähnliche Anlagennummern: Hinweis (Datei untereinander, Bestand bei anderem Kunden)
+p = kundenPlanen([H, zA('Haus A', 'Brandmeldeanlage', '1010'), zA('Lager', 'Einbruchmeldeanlage', '01010')], {}, dbAn([]));
+pruefe(!rf(p).length && hatM(p, 'info', /01010.*ähnelt.*1010.*Zeile 2/, 1), `Datei: ANr 01010 ähnelt 1010 → Hinweis (${JSON.stringify(p.zeilen[1].m)})`);
+p = kundenPlanen([H, zA('Haus A', 'Brandmeldeanlage', '01003')], {}, dbAn([W3]));
+pruefe(zu(p).stufe === 'neu' && !rf(p).length && hatM(p, 'info', /Ähnliche Anlagennummer im Bestand: .*1003.*Schmidt Bau AG/), `Bestand: ANr 1003 bei anderem Kunden ähnelt 01003 → Hinweis (${JSON.stringify(p.zeilen[0].m)})`);
 console.log(`Kundenlisten-Tests: ${ok} bestanden, ${nok} fehlgeschlagen`);
 process.exit(nok ? 1 : 0);
