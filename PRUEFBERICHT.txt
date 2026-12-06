@@ -1,3 +1,14 @@
+BMA Servicebuch – Prüfbericht Version 1.5.5 (Nachtrag zur Liste vom 06.12.2026)
+==============================================================================
+
+Grundlage: Lastenhefte\To-Do.txt (Nachtrag), Entwurf docs\superpowers\specs\2026-12-06-nachtrag-1.5.5-design.md.
+Ergebnis: Servertests 110 und 69 (Serveradressen zum Koppeln jetzt für jedes Konto – Test angepasst), Kopplung 155, Sicherheit 138,
+Fachlogik 53 (neu: Felder je Intervall, Fälligkeit), Leser 20, Kundenlisten 50, Rauchtest der App: bestanden. Browser: browser_layout 225
+Prüfungen (neu: Felder je Intervall, Filter fällig/überfällig, Kundenseite, Kopfzeile/Menü am Handy, Tasten zum Reiterwechsel,
+Smartphone koppeln, Abstände und überlappende Kästen); alle übrigen Browsertests ohne Fehler.
+Nicht geprüft: echte Android-Geräte (Gedrückthalten, Tasten, Menü), Windows-Server.
+
+
 BMA Servicebuch – Prüfbericht Version 1.5.4 (Liste vom 06.12.2026)
 ==================================================================
 
