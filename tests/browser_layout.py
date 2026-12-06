@@ -73,13 +73,27 @@ def a_start(ctx, ids):
 
 
 def a_kopplung(ctx, ids):
-    """Administrator fordert einen Kopplungscode an: ohne Freigabe sofort der Code."""
-    pg = seite(ctx); gehe(pg, "#/einstellungen/geraet", 1)
+    """Smartphone koppeln (1.5.5): Abschnitt mit Schritten und Verbindungswegen; Code immer mit QR-Code; Adresse und Port wählbar."""
+    pg = seite(ctx); gehe(pg, "#/einstellungen", 1.2)
+    sk = pg.locator("#sm-koppeln")
+    pruef(sk.count() == 1 and pg.locator("#einh h3", has_text="Smartphone koppeln").count() == 1, "Konto & Geräte: Abschnitt „Smartphone koppeln“")
+    t = sk.inner_text() if sk.count() else ""
+    pruef(all(w in t for w in ("Adresse", "Port", "QR-Code scannen", "15 Minuten")), "Schritte, Adresse, Port, Gültigkeit beschrieben", t[:300])
+    pruef(sk.locator('select[data-k="adresse"] option').count() >= 1 and sk.locator('select[data-k="port"] option').count() >= 2, "Adresse und Port auswählbar")
     pg.locator('[data-a="kcNeu"]').click()
     pg.locator("dialog[open] input").first.fill("Testhandy"); pg.locator("dialog[open] button[value=ok]").last.click()
     pg.locator("dialog[open] button[value=ok]", has_text="Anzeigen").click()
     expect(pg.locator("#kp-code")).to_be_visible(timeout=5000)
     pruef(len(pg.locator("#kp-code").inner_text().replace("-", "")) == 8, "Administrator erhält den Kopplungscode sofort")
+    d = pg.locator("dialog[open]").last
+    pruef(d.locator(".zugangqr svg").count() == 1, "Kopplungscode mit QR-Code (auch am Server-PC über localhost)")
+    d.locator('select[data-k="port"]').select_option("eigen"); d.locator('input[data-k="eigen"]').fill("9443"); d.locator('input[data-k="eigen"]').dispatch_event("input"); pg.wait_for_timeout(200)
+    url = d.locator(".koppel-url").inner_text()
+    pruef(url.endswith(":9443") and d.locator(".zugangqr svg").count() == 1, "eigener Port: Adresse im QR-Code folgt", url)
+    pg.keyboard.press("Escape")
+    gehe(pg, "#/einstellungen/benutzer", 1); pg.locator('[data-a="bnZugang"]').click(); pg.locator("#kp-los").click(); pg.wait_for_timeout(500)
+    d = pg.locator("dialog[open]").last
+    pruef(d.locator("#kp-code").count() == 1 and d.locator(".zugangqr svg").count() >= 1 and d.locator('select[data-k="port"]').count() == 1, "Administrator-Dialog „Gerät koppeln“ mit gleichen Angaben")
     pg.keyboard.press("Escape"); pg.close()
 
 
@@ -122,7 +136,7 @@ def a_meinegeraete(ctx, ids):
     gehe(pg, "#/einstellungen", 0.6)
     t = [x.strip() for x in pg.locator(".seitenmenue a").all_inner_texts()]
     pruef(t == ["Konto & Geräte", "E-Mail", "Synchronisierung", "Benutzer", "Auswahllisten", "Anlagentypen", "Vorgaben", "Importvorlagen", "Server und Sicherung", "Datenübernahme", "Darstellung", "Über"], "Reiter der Einstellungen in neuer Ordnung", t)
-    k = kopf(""); pruef(k[:3] == ["Mein Konto", "Passwort ändern", "Automatisch abmelden"] and all(x in k for x in ("Meine Geräte", "Android-App koppeln", "Meine gekoppelten Geräte", "Meine angemeldeten Geräte", "Dieses Gerät", "Gerät weitergeben")), "Konto & Geräte: Konto, Passwort, Abmelden, Geräte", k)
+    k = kopf(""); pruef(k[:3] == ["Mein Konto", "Passwort ändern", "Automatisch abmelden"] and all(x in k for x in ("Meine Geräte", "Smartphone koppeln", "Meine gekoppelten Geräte", "Meine angemeldeten Geräte", "Dieses Gerät", "Gerät weitergeben")), "Konto & Geräte: Konto, Passwort, Abmelden, Geräte", k)
     gehe(pg, "#/einstellungen/geraet", 0.8); pruef(pg.locator(".seitenmenue a.aktiv").inner_text().strip() == "Konto & Geräte" and pg.locator("#einh h2", has_text="Meine Geräte").count() == 1, "alte Adresse …/geraet zeigt Konto & Geräte")
     k = kopf("darstellung"); pruef(k == ["Darstellung"] and pg.locator('#einh [data-c="gtDesign"]').count() == 3 and pg.locator("#einh select, #einh input, #einh button").count() == 3, "Darstellung: nur Farbmodus, Design, Form", k)
     k = kopf("abgleich"); pruef(k[:5] == ["Synchronisierung", "Stand auf diesem Gerät", "Datenumfang dieses Geräts", "Abgleich ohne Netz", "Sperrfrist der Geräte"] and "Abgleich über Bluetooth" in k and any(x.startswith("Gleichzeitige Änderungen") for x in k), "Synchronisierung: Stand, Umfang, ohne Netz, Sperrfrist, Bluetooth, gleichzeitige Änderungen", k)

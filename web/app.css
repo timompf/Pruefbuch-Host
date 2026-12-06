@@ -452,3 +452,5 @@ main#haupt{padding:var(--a4) var(--a4) var(--a5)}
 h2{margin:var(--a4) 0 var(--a2)}h3{margin:var(--a3) 0 var(--a2)}
 .karte>h2:first-child,.karte>h3:first-child,.karte>.titelzeile:first-child,.karte>.titelzeile:first-child>h2,.karte>.titelzeile:first-child>h3{margin-top:0}
 @media (max-width:700px){main#haupt{padding:var(--a3) var(--a3) var(--a5)}.karte{padding:var(--a3)}}
+/* Version 1.5.5: Smartphone koppeln */
+.koppelinfo{margin:8px 0}.koppel-url{overflow-wrap:anywhere}ol.schritte{padding-left:1.3rem;margin:6px 0 10px}ol.schritte li{margin:4px 0}small.fp{font-family:inherit;letter-spacing:.02em;overflow-wrap:anywhere}

@@ -272,6 +272,20 @@ def admin_koppelt_ohne_freigabe():
 
 
 @fall
+def zugang_fuer_alle_konten():
+    """Serveradressen zum Koppeln (1.5.5): jedes angemeldete Konto; Ports dabei; ohne Anmeldung nicht."""
+    U = Umgebung()
+    try:
+        U.start_host(); U.einrichten(("paula",))
+        s, x = req(U.host, "/api/zugang", None, U.tok["paula"])
+        pruefe(s == 200 and x.get("ports", {}).get("http") and isinstance(x.get("ips"), list), "Projektleiterin bekommt Adressen und Ports", x)
+        s, x = req(U.host, "/api/zugang")
+        pruefe(s == 401, "ohne Anmeldung keine Adressen", x)
+    finally:
+        U.ende()
+
+
+@fall
 def vier_augen_bei_kopplungsantrag():
     U = Umgebung()
     try:

@@ -7,6 +7,7 @@ import { anlagentypenAnsicht } from './katalogeditor.js';
 import { vorgabenAnsicht, importvorlagenAnsicht } from './vorgaben.js';
 import { mailEinstellungen } from './mail.js';
 import { qrSvg } from './qr.js';
+import { zugang, koppelnHtml, koppelnZeichnen, koppelnHinweise } from './koppeln.js';
 
 const TABS = [['', 'Konto & Geräte', 0], ['mail', 'E-Mail', 1], ['abgleich', 'Synchronisierung', 0], ['benutzer', 'Benutzer', 3], ['listen', 'Auswahllisten', 3], ['anlagentypen', 'Anlagentypen', 3], ['vorgaben', 'Vorgaben', 3], ['importvorlagen', 'Importvorlagen', 3], ['server', 'Server und Sicherung', 3], ['uebernahme', 'Datenübernahme', 3], ['darstellung', 'Darstellung', 0], ['info', 'Über', 0]];
 
@@ -76,9 +77,9 @@ A.kcAbholen = el => codeAbholen(el.dataset.id);
 async function codeAbholen(id) {
   if (!await frage('Code anzeigen', 'Der Einmal-Code wird genau einmal angezeigt und gilt 15 Minuten. Hast du die App zum Koppeln bereit?', 'Anzeigen')) return hubAnfragen();
   let x; try { x = await api('kopplung/anfragen/' + encodeURIComponent(id), { methode: 'POST', daten: { aktion: 'abholen' } }); } catch (e) { toast(e.message, 'fehler'); return hubAnfragen(); }
-  const c = x.code.slice(0, 4) + '-' + x.code.slice(4), a = location.origin, qr = new TextEncoder().encode(a).length <= 48 && !/^https?:\/\/(127\.|localhost)/.test(a);
+  const c = x.code.slice(0, 4) + '-' + x.code.slice(4); let z = null; try { z = await zugang(); } catch (e) { }
   await dialog('Dein Kopplungscode', `<p>Code: <b class="kpcode" id="kp-code">${esc(c)}</b> – gültig bis ${new Date(Date.now() + x.gueltig_min * 60000).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} Uhr, einmal verwendbar.</p>
-    ${qr ? `<div class="zugangqr"><figure>${qrSvg(a + '/#k=' + x.code, '', 46)}<figcaption>${esc(a)}</figcaption></figure></div><p class="mut klein">In der App „Kopplungs-QR scannen“ – oder Adresse und Code eintippen; über Bluetooth: PC wählen und Code eintippen.</p>` : '<p class="mut">In der App die Adresse des Servers (oder über Bluetooth den PC) und diesen Code eingeben.</p>'}`, { knoepfe: '<button class="b primaer" value="ok">Schließen</button>' });
+    ${z ? koppelnHtml(z, x.code) : '<p class="mut">In der App die Adresse des Servers (oder über Bluetooth den PC) und diesen Code eingeben.</p>'}`, { breit: true, knoepfe: '<button class="b primaer" value="ok">Schließen</button>' }, d => koppelnZeichnen($('.koppelinfo', d)));
   hubAnfragen(); hubGeraete(); meineHub();
 }
 /** Bluetooth-Brücke des Servers ein- und ausschalten (nur Administrator) */
@@ -170,10 +171,7 @@ document.addEventListener('click', e => {
 });
 /** Gerät koppeln: Einmal-Code für ein Konto erzeugen und als QR-Code (Adresse des Servers + Code) anzeigen. Der Code gilt einmal und 15 Minuten. */
 A.bnZugang = async () => {
-  let z, B; try { z = await api('zugang'); B = (await api('benutzer')).liste.filter(b => b.aktiv && !b.antrag); } catch (e) { toast(e.message, 'fehler'); return; }
-  // der QR-Code fasst 62 Zeichen: Adresse + „/#k=“ + Code, bei https dazu „&f=“ + 16 Zeichen des Fingerabdrucks (das Gerät legt das Zertifikat damit fest)
-  const qrText = (a, code) => { const t = a + '/#k=' + code, f = z.https && a.startsWith('https://') && a.endsWith(':' + z.https.port) ? '&f=' + z.https.fp.slice(0, 16) : ''; return new TextEncoder().encode(t + f).length <= 62 ? t + f : t; };
-  const adr = [...new Set([...z.adressen, location.origin])].filter(a => new TextEncoder().encode(a + '/#k=XXXXXXXX').length <= 62 && !/^https?:\/\/(127\.|localhost)/.test(a));
+  let z, B; try { z = await zugang(); B = (await api('benutzer')).liste.filter(b => b.aktiv && !b.antrag); } catch (e) { toast(e.message, 'fehler'); return; }
   await dialog('Gerät koppeln', `<p>Für die Android-App (oder geraet.py auf einem Laptop): Das Gerät erhält eine eigene Kopie der Daten und arbeitet damit auch ohne Verbindung. Der Code bindet es an das gewählte Konto –
     nur dieses Konto kann sich dort anmelden. Er gilt <b>einmal</b> und <b>15 Minuten</b>. Im Browser ist kein Koppeln nötig: dort einfach anmelden.</p>
     <div class="raster"><label class="feld"><span>Konto für das Gerät</span><select id="kp-b">${B.map(b => `<option value="${esc(b.id)}">${esc(b.name)} (${esc(b.rolle)})</option>`).join('')}</select></label>
@@ -183,11 +181,8 @@ A.bnZugang = async () => {
       const aus = d.querySelector('#kp-aus');
       try {
         const x = await api('kopplung', { methode: 'POST', daten: { benutzer: d.querySelector('#kp-b').value } }), c = x.code.slice(0, 4) + '-' + x.code.slice(4);
-        aus.innerHTML = `<p>Code für <b>${esc(x.benutzer.name)}</b>: <b class="kpcode" id="kp-code">${esc(c)}</b> – gültig bis ${new Date(Date.now() + x.gueltig_min * 60000).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} Uhr.</p>
-          ${adr.length ? `<div class="zugangqr">${adr.map(a => `<figure>${qrSvg(qrText(a, x.code), '', 46)}<figcaption>${esc(a)}${a === location.origin ? ' <span class="marke blau">diese Adresse</span>' : ''}${qrText(a, x.code).includes('&f=') ? ' <span class="marke gruen">https, Zertifikat fest</span>' : ''}</figcaption></figure>`).join('')}</div>
-          <p class="mut klein">In der App „QR-Code scannen“ wählen. Mehrere Codes: derselbe Code mit verschiedenen Adressen des Servers (${esc(z.name)}) – die nehmen, unter der das Gerät den Server erreicht.</p>`
-    : '<p class="hinweis">Für diese Adresse lässt sich kein QR-Code erzeugen (zu lang oder nur auf diesem Rechner gültig). Bitte Adresse des Servers und Code in der App eintippen.</p>'}`;
-        hubGeraete();
+        aus.innerHTML = `<p>Code für <b>${esc(x.benutzer.name)}</b>: <b class="kpcode" id="kp-code">${esc(c)}</b> – gültig bis ${new Date(Date.now() + x.gueltig_min * 60000).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} Uhr.</p>${koppelnHtml(z, x.code)}`;
+        koppelnZeichnen($('.koppelinfo', aus)); hubGeraete();
       } catch (e) { aus.innerHTML = `<p class="fehler">${esc(e.message)}</p>`; }
     });
   });
@@ -411,7 +406,7 @@ A.saProbe = async () => {
 async function geraetTeile() {
   const w = await SP.warteschlange(), gd = await SP.geraetStatus();
   const T = {
-    app: `${gd ? '' : `<h3>Android-App koppeln</h3><p class="mut">Die App arbeitet mit einer eigenen, verschlüsselten Kopie der Daten – auch ohne Verbindung. Zum Koppeln brauchst du einen Einmal-Code: hier anfordern, nach der Freigabe einmalig abholen und in der App eingeben (oder dort direkt anfordern).</p>
+    app: `${gd ? '' : `<h3>Smartphone koppeln</h3><div id="sm-koppeln"><p class="mut">Die App arbeitet mit einer eigenen, verschlüsselten Kopie der Daten – auch ohne Verbindung. Zum Koppeln brauchst du einen Einmal-Code.</p><p class="mut">${S.online ? 'Lade Adressen des Servers …' : 'Adressen nur mit Verbindung zum Server sichtbar.'}</p></div>
     <div id="hubanfragen"><p class="mut">${S.online ? 'Lade …' : 'Nur mit Verbindung zum Server sichtbar.'}</p></div><h3>Meine gekoppelten Geräte</h3><div id="meinehub"><p class="mut">${S.online ? 'Lade …' : 'Nur mit Verbindung zum Server sichtbar.'}</p></div>`}`,
     angemeldet: `<h3>Meine angemeldeten Geräte</h3><div id="meinegeraete"><p class="mut">${S.online ? 'Lade …' : 'Nur mit Verbindung zum Server sichtbar.'}</p></div>`,
     stand: `<h3>Stand auf diesem Gerät</h3><dl class="daten"><dt>Verbindung</dt><dd>${S.online ? 'online' : 'offline'}</dd><dt>Letzter Abgleich</dt><dd>${esc(S.zuletzt || 'noch keiner')}</dd><dt>Ausstehende Änderungen</dt><dd>${S.offen}</dd>
@@ -444,6 +439,12 @@ async function geraetTeile() {
 function geraetNach(gd) {
   if (S.online && !S.nurLokal) api('geraete').then(r => { const z = $('#meinegeraete'); if (z) z.innerHTML = geraeteTabelle(r.liste, false); }).catch(() => {});
   if (S.online && !S.nurLokal && !gd) { if ($('#hubanfragen')) hubAnfragen(); if ($('#meinehub')) meineHub(); }
+  const sk = $('#sm-koppeln');
+  if (sk && S.online && !S.nurLokal && !gd) zugang().then(async z => {
+    const bt = F.darf(3) ? await api('kopplung/bluetooth').catch(() => null) : null;
+    if (!$('#sm-koppeln')) return;
+    sk.innerHTML = koppelnHinweise(z, bt) + `<h4>Adresse und Port für die App</h4>${koppelnHtml(z)}`; koppelnZeichnen($('.koppelinfo', sk));
+  }).catch(e => { sk.insertAdjacentHTML('beforeend', `<p class="mut">${esc(e.message)}</p>`); });
 }
 async function geraet(c, teile = null) {
   const { T, gd } = teile || await geraetTeile();

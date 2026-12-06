@@ -1575,8 +1575,8 @@ class Handler(BaseHTTPRequestHandler):
         raise Fehler(404, "Zu dieser Kennung gibt es keine Anlage (unbekannt oder für dich nicht freigegeben)." + (" Ohne Verbindung zum Server findet das Gerät nur Anlagen, die es schon geladen hat." if cfg.get("geraet") and not K.zustand["netz"] else ""))
 
     def zugang(self, ich):
-        """Adressen dieses Servers für den Zugangs-QR-Code (Einstellungen › Benutzer): neue Geräte scannen ihn statt die Adresse zu tippen."""
-        self.darf(ich, 3)
+        """Adressen dieses Servers zum Koppeln (QR-Code, Adresse und Port wählbar): seit 1.5.5 für jedes angemeldete Konto, das seinen
+        eigenen Kopplungscode abholt; Benutzerliste und Bluetooth bleiben dem Administrator vorbehalten."""
         import socket as so
         adr = []
         try:
@@ -1597,7 +1597,8 @@ class Handler(BaseHTTPRequestHandler):
         adressen = ["%s://%s:%s" % (schema, a_, cfg["port"]) for a_ in adr]
         if HTTPS and schema == "http":         # gekoppelte Geräte zuerst über https (Fingerabdruck kommt mit in den QR-Code)
             adressen = ["https://%s:%s" % (a_, HTTPS["port"]) for a_ in adr] + adressen
-        return self.antwort(200, {"adressen": adressen, "host": host, "name": so.gethostname(), "kennung": meta("kennung"),
+        return self.antwort(200, {"adressen": adressen, "host": host, "name": so.gethostname(), "kennung": meta("kennung"), "ips": adr,
+                                  "ports": {"http": cfg["port"], "https": HTTPS["port"] if HTTPS else None, "schema": schema},
                                   "https": dict(HTTPS) if HTTPS else None, "registrierung": bool(vorgaben_server(db()).get("registrierung"))})
 
     # --- Mail-Versand (Service Assistant v87): eigener Ausgangsserver je Benutzer, Anhänge als PDF, Postausgang, Versandnachweis
