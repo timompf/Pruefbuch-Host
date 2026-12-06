@@ -51,11 +51,21 @@ export async function pruefungStarten(aid, art) {
 }
 
 // ---------------------------------------------------------------- Ansicht
+/** Prüfung, deren Anlage gelöscht wurde (auf einem anderen Gerät oder vor 1.5.5): erklären und als „abgebrochen“ beenden lassen */
+export function verwaist(el, p) {
+  el.innerHTML = `<h1>${esc(p.art || 'Prüfung')} ohne Anlage</h1><p class="hinweis">Die Anlage dieser ${p.status === 'laufend' ? 'laufenden ' : ''}Prüfung wurde gelöscht${p.quartal ? ` (Q${p.quartal}/${p.jahr})` : ''}. Die Prüfung lässt sich nicht mehr fortsetzen.</p>
+    ${p.status === 'laufend' && F.darf(1) ? '<p><button class="b primaer" data-a="prVerwaistBeenden">Prüfung beenden (als abgebrochen)</button></p><p class="mut klein">Der Stand bleibt als „abgebrochen“ erhalten und zählt nicht als Wartung.</p>' : ''}<p><a href="#/">Zur Übersicht</a></p>`;
+  PID = p.id;
+}
+A.prVerwaistBeenden = async () => {
+  if (!await frage('Prüfung beenden', 'Die Prüfung ohne Anlage als „abgebrochen“ beenden?', 'Beenden')) return;
+  speichere('pruefung', PID, { status: 'abgebrochen', abgebrochen: { grund: 'Anlage gelöscht', zeit: jetztIso(), von: S.benutzer.name } }); location.hash = '#/';
+};
 export function pruefungAnsicht(el, id, schritt) {
   const p = hol(id); PID = id;
   if (!p) { el.innerHTML = '<h1>Prüfung nicht gefunden</h1>'; return; }
   const a = hol(p.anlage);
-  if (!a) { el.innerHTML = '<h1>Die Anlage dieser Prüfung fehlt</h1>'; return; }
+  if (!a) return verwaist(el, p);
   if (p.status !== 'laufend') return abgeschlossenAnsicht(el, p, a);
   const L = schritte(p, a), akt = L.find(s => s[0] === schritt) ? schritt : L[0][0], ix = L.findIndex(s => s[0] === akt);
   const nurLesen = !F.darf(1);

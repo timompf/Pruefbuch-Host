@@ -687,8 +687,32 @@ def a_abstaende(ctx, ids):
     pg.close()
 
 
+def a_verwaist(ctx, ids):
+    """To-Do-Fehler: Kunde/Anlage während einer laufenden Prüfung gelöscht → „Laufende Prüfung: Unbekannte Anlage“ ließ sich nicht beenden."""
+    pg = seite(ctx); gehe(pg, "#/", 0.5)
+    # 1. Löschen der Anlage mit laufender Prüfung wird verhindert
+    aid = pg.evaluate("""async () => { const m = await import('/js/speicher.js'), h = new Date().toISOString().slice(0, 10);
+      const k = m.speichere('kunde', null, { name: 'Löschkunde', nr: '99777' }), o = m.speichere('objekt', null, { kunde: k, name: 'Löschobjekt', plz: '1', ort: 'X', kontakte: [] });
+      return m.speichere('anlage', null, { objekt: o, kunde: k, typ: 'BMA', bez: 'Löschanlage', soll: [true, true, true, true], gruppen: [], netz: [], steuer: [], seiten: {}, angelegt: h }); }""")
+    pid = pruefung_starten(pg, aid)
+    gehe(pg, "#/anlage/%s/uebersicht" % aid, 0.5); pg.locator('[data-a="anlageLoeschen"]').click(); pg.wait_for_timeout(400)
+    pruef(pg.locator("dialog[open]").count() == 0 and pg.evaluate("async id => !!(await import('/js/speicher.js')).hol(id)", aid) and "läuft noch" in pg.locator("#toasts, .toast").last.inner_text(), "Anlage mit laufender Prüfung lässt sich nicht löschen")
+    # 2. Bestand: Anlage und Kunde schon gelöscht (z. B. auf einem anderen Gerät oder vor 1.5.5) → Prüfung lässt sich beenden
+    pg.evaluate("""async id => { const m = await import('/js/speicher.js'), a = m.hol(id); m.loesche(id); m.loesche(a.objekt); m.loesche(a.kunde); }""", aid)
+    gehe(pg, "#/", 0.6)
+    h = pg.locator("#haupt .karte.hinweis", has_text="Laufende Prüfungen")
+    pruef(h.count() == 1 and "Anlage gelöscht" in h.inner_text(), "Übersicht: verwaiste Prüfung als „Anlage gelöscht“ gekennzeichnet", h.inner_text() if h.count() else "")
+    h.locator("a", has_text="Anlage gelöscht").click(); pg.wait_for_timeout(500)
+    pruef(pg.locator('[data-a="prVerwaistBeenden"]').count() == 1, "Prüfung ohne Anlage: Knopf zum Beenden")
+    pg.locator('[data-a="prVerwaistBeenden"]').click(); pg.locator("dialog[open] button[value=ok]").last.click(); pg.wait_for_timeout(500)
+    st = pg.evaluate("async id => (await import('/js/speicher.js')).hol(id)", pid)
+    pruef(st["status"] == "abgebrochen" and "gelöscht" in st["abgebrochen"]["grund"], "Prüfung als abgebrochen beendet (nachvollziehbar)", st.get("status"))
+    gehe(pg, "#/", 0.6); pruef(pg.locator("#haupt .karte.hinweis", has_text="Löschanlage").count() + pg.locator("#haupt .karte.hinweis", has_text="Anlage gelöscht").count() == 0, "Hinweis „Laufende Prüfungen“ verschwindet")
+    pg.close()
+
+
 NUR_AUF_WUNSCH = {"bilder": a_bilder}
-ABSCHNITTE = {"start": a_start, "kopplung": a_kopplung, "navigation": a_navigation, "meinegeraete": a_meinegeraete, "karten": a_karten, "raster": a_raster, "datenblock": a_datenblock, "ueberlauf": a_ueberlauf, "menue": a_menue, "kalender": a_kalender, "wischen": a_wischen, "intervall": a_intervall, "suchwahl": a_suchwahl, "navigation2": a_navigation2, "ohne": a_ohne, "position": a_position, "dialoge": a_dialoge, "uebersicht2": a_uebersicht2, "tasten": a_tasten, "kunde": a_kunde, "abstaende": a_abstaende}
+ABSCHNITTE = {"start": a_start, "kopplung": a_kopplung, "navigation": a_navigation, "meinegeraete": a_meinegeraete, "karten": a_karten, "raster": a_raster, "datenblock": a_datenblock, "ueberlauf": a_ueberlauf, "menue": a_menue, "kalender": a_kalender, "wischen": a_wischen, "intervall": a_intervall, "suchwahl": a_suchwahl, "navigation2": a_navigation2, "ohne": a_ohne, "position": a_position, "dialoge": a_dialoge, "uebersicht2": a_uebersicht2, "tasten": a_tasten, "kunde": a_kunde, "abstaende": a_abstaende, "verwaist": a_verwaist}
 
 if __name__ == "__main__":
     with sync_playwright() as p:
