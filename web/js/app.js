@@ -50,8 +50,8 @@ async function appStarten() {
   zeigen();
   SP.abgleich();
   technikerHolen();
-  // Administrator und Projektleiter: auf wartende Kopplungsanfragen hinweisen (Freigabe unter Einstellungen › Meine Geräte bzw. Benutzer)
-  if (!S.geraet && F.ROLLEN.indexOf(S.benutzer?.rolle) >= 2) api('kopplung/anfragen').then(r => { const n = r.liste.filter(a => a.status === 'offen').length; if (n) toast(`${mehrzahl(n, 'Kopplungsanfrage wartet', 'Kopplungsanfragen warten')} auf deine Freigabe (Einstellungen › Meine Geräte).`); }).catch(() => {});
+  // Administrator und Projektleiter: auf wartende Kopplungsanfragen hinweisen (Freigabe unter Einstellungen › Konto & Geräte bzw. Benutzer)
+  if (!S.geraet && F.ROLLEN.indexOf(S.benutzer?.rolle) >= 2) api('kopplung/anfragen').then(r => { const n = r.liste.filter(a => a.status === 'offen').length; if (n) toast(`${mehrzahl(n, 'Kopplungsanfrage wartet', 'Kopplungsanfragen warten')} auf deine Freigabe (Einstellungen › Konto & Geräte).`); }).catch(() => {});
 }
 /** Gerät im Abgleich über Bluetooth: von selbst kommen nur Stammdaten – die übrigen Daten einer Anlage lädt man hier nach. */
 async function btHinweis(el, aid) {
@@ -73,7 +73,7 @@ async function technikerHolen() {
   catch (e) { F.technikerSetzen((await SP.metaHol('techniker')) || []); }
 }
 
-// Automatisch abmelden nach einer einstellbaren Zeit ohne Eingabe (je Gerät, Einstellungen › Meine Geräte; wie im Service Assistant)
+// Automatisch abmelden nach einer einstellbaren Zeit ohne Eingabe (je Gerät, Einstellungen › Konto & Geräte; wie im Service Assistant)
 let letzteEingabe = Date.now();
 function sperreStarten() {
   for (const ev of ['pointerdown', 'keydown', 'wheel', 'touchstart']) addEventListener(ev, () => { letzteEingabe = Date.now(); }, { passive: true, capture: true });
@@ -281,7 +281,7 @@ addEventListener('popstate', () => { const f = $('#menue-feld'); if (f && !f.hid
 addEventListener('hashchange', () => { const f = $('#menue-feld'); if (f && !f.hidden) { f.hidden = true; document.body.style.overflow = ''; $('#menue-knopf')?.setAttribute('aria-expanded', 'false'); } });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#menue-feld:not([hidden])')) menue(false); });
 document.addEventListener('click', e => { if (e.target.id === 'menue-feld') menue(false); });
-// Abgleich-Punkt gedrückt halten (oder Rechtsklick): Einstellungen › Abgleich zur Fehlerdiagnose (seit 1.5.5)
+// Abgleich-Punkt gedrückt halten (oder Rechtsklick): Einstellungen › Synchronisierung zur Fehlerdiagnose (seit 1.5.5)
 let chipHalten = 0, chipLang = false;
 document.addEventListener('pointerdown', e => { if (!e.target.closest('#chip')) return; chipLang = false; clearTimeout(chipHalten); chipHalten = setTimeout(() => { chipLang = true; location.hash = '#/einstellungen/abgleich'; }, 600); });
 ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => document.addEventListener(t, e => { if (e.target.closest?.('#chip')) clearTimeout(chipHalten); }));
@@ -298,7 +298,7 @@ function chip() {
   else if (S.fehler) { t = 'Fehler beim Abgleich'; k = 'rot'; z = '⚠'; }
   else if (n) { t = `${n} ausstehend`; k = 'gelb'; z = zahl; }
   else { t = 'Abgeglichen'; k = 'gruen'; z = '✓'; }
-  c.innerHTML = `<span class="lang">${esc(t)}</span><span class="kurz" aria-hidden="true">${z}</span>`; c.className = 'chip ' + k; c.setAttribute('aria-label', t + ' – antippen: jetzt abgleichen, gedrückt halten: Einstellungen › Abgleich');
+  c.innerHTML = `<span class="lang">${esc(t)}</span><span class="kurz" aria-hidden="true">${z}</span>`; c.className = 'chip ' + k; c.setAttribute('aria-label', t + ' – antippen: jetzt abgleichen, gedrückt halten: Einstellungen › Synchronisierung');
   c.title = (S.fehler ? S.fehler + '\n' : '') + (S.zuletzt ? 'Zuletzt abgeglichen: ' + S.zuletzt : 'Noch nicht abgeglichen') + (S.warte ? `\n${S.warte} Datei(en) warten auf das Hochladen` : '');
 }
 A.syncJetzt = () => SP.abgleich();
