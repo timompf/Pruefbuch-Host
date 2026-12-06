@@ -123,9 +123,19 @@ export function typAus(text, typen, extra = {}) {
   for (const teil of new Set([String(text ?? ''), ...String(text ?? '').split(TEIL_TRENNER)])) {
     const m = alnum(teil); if (!m) continue;
     const mS = m.replace(/s?anlagen?$/, '');
-    const zKeys = new Set();   // Zentrale getroffen: das Teil zählt nicht zusätzlich als Anlagenwort (Stamm „brandmelde“ steckt auch in „brandmeldezentrale“)
+    const zKeys = new Set();   // Zentrale getroffen (Stamm „brandmelde“ steckt auch in „brandmeldezentrale“): Zentralenwörter zählen nicht als Anlagenwort
     for (const [k, l] of Object.entries(WOERTERBUCH.zentrale)) if (typen[k] && (trifftEine(m, l) || trifftEine(mS, l))) { keys.add(k); zKeys.add(k); zentrale = true; }
-    for (const [k, l] of Object.entries(WOERTERBUCH.typen)) if (typen[k] && !zKeys.has(k) && (trifftEine(m, l) || trifftEine(mS, l))) { keys.add(k); typHit.add(k); }
+    const woerter = String(teil).split(/[\s-]+/).map(alnum).filter(Boolean);
+    const istZ = w => Object.entries(WOERTERBUCH.zentrale).some(([k, l]) => typen[k] && trifftEine(w, l));
+    for (const w of woerter) for (const [k, l] of Object.entries(WOERTERBUCH.zentrale)) if (typen[k] && trifftEine(w, l)) { keys.add(k); zKeys.add(k); zentrale = true; }
+    const rest = woerter.filter(w => !istZ(w));   // Wörter, die selbst keine Zentrale sind
+    const wasZ = woerter.length - rest.length;     // 0: Zentrale nur über das ganze Teil („Brandmelde-Zentrale“)
+    const pruef = [...rest, rest.join('')].filter(Boolean).flatMap(w => [w, w.replace(/s?anlagen?$/, '')]);
+    for (const [k, l] of Object.entries(WOERTERBUCH.typen)) {
+      if (!typen[k]) continue;
+      if (zKeys.has(k) && !wasZ) continue;
+      if (zKeys.has(k) ? pruef.some(w => trifftEine(w, l)) : (trifftEine(m, l) || trifftEine(mS, l))) { keys.add(k); typHit.add(k); }
+    }
   }
   if (keys.size !== 1) return null;
   const [k] = keys;
