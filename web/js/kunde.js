@@ -14,6 +14,8 @@ const datumHtml = d => d.art === 'E-Mail' ? `<a href="mailto:${esc(d.wert)}">${e
 export const kontaktText = c => `${c.name}${c.firma || c.position ? ` (${[c.firma, c.position].filter(Boolean).join(', ')})` : ''}${(c.daten || []).length ? ' · ' + c.daten.map(d => `${d.art} ${d.wert}`).join(' · ') : ''}`;
 export const adressText = (x, mitName = true) => [mitName ? x.name : '', x.strasse, [x.plz, x.ort].filter(Boolean).join(' ')].filter(Boolean).join(', ');
 
+/** nur ehemalige Anlagen (keine gekündigte): der Filter „Ohne Wartungsvertrag“ zeigt sie nicht, wohl aber „Ehemalige Anlagen“ */
+const nurEhemalig = kid => { const o = new Set(liste('objekt', x => x.kunde === kid).map(x => x.id)); return !liste('anlage', a => (o.has(a.objekt) || a.kunde === kid) && !a.ehemalig).length; };
 export function kundeAnsicht(el, kid) {
   const k = hol(kid);
   if (!k) { el.innerHTML = '<h1>Kunde nicht gefunden</h1><p><a href="#/">Zur Übersicht</a></p>'; return; }
@@ -22,7 +24,7 @@ export function kundeAnsicht(el, kid) {
   const AD = k.adressen || [], KO = k.kontakte || [];
   el.innerHTML = `<p class="pfad"><a href="#/">Übersicht</a> › Kunde</p>
     <div class="titelzeile"><h1>${esc(k.name || '–')} <small class="mut">${esc(k.nr || '')}</small></h1>${ed ? `<div class="knopfreihe"><button class="b primaer" data-a="neueAnlage" data-kunde="${kid}">＋ Objekt / Anlage</button></div>` : ''}</div>
-    ${F.kundeSichtbar(kid) ? '' : '<p class="hinweis" id="kd-ohne-vertrag">Kunde ohne Wartungsvertrag: Keine seiner Anlagen hat einen Wartungsvertrag. Er erscheint deshalb nicht in der Übersicht und im Suchfenster (dort über den Filter „Ohne Wartungsvertrag“ bzw. den Schalter „auch ohne Vertrag“).</p>'}
+    ${F.kundeSichtbar(kid) ? '' : `<p class="hinweis" id="kd-ohne-vertrag">Kunde ohne Wartungsvertrag: Keine seiner Anlagen hat einen Wartungsvertrag. Er erscheint deshalb nicht in der Übersicht und im Suchfenster (dort über den Filter ${nurEhemalig(kid) ? '„Ehemalige Anlagen“' : '„Ohne Wartungsvertrag“'} bzw. den Schalter „auch ohne Vertrag“).</p>`}
     <div class="spalten">
     <section class="karte"><div class="titelzeile"><h2>Stammdaten</h2>${ed ? `<button class="b klein" data-a="kundeBearb" data-id="${kid}">Bearbeiten</button>` : ''}</div>
       <dl class="daten">${[['Name', k.name], ['Kundennummer', k.nr], ['Anschrift', F.anschrift(k)]].map(([t, v]) => `<dt>${t}</dt><dd>${esc(v || '–')}</dd>`).join('')}</dl>${k.notiz ? `<p class="notiz">${esc(k.notiz)}</p>` : ''}</section>

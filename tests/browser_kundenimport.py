@@ -134,7 +134,10 @@ with sync_playwright() as p:
     pg.goto(URL + "/#/")
     expect(pg.locator("a", has_text="EMA 10357")).to_have_count(0)
     # 1.6.0: gekündigte Anlage steht wieder in einer Liste → „wieder unter Vertrag“ mit dem Vertrag von vor der Kündigung, Hinweis „wieder sichtbar“
-    csv5 = "Kunde;KdName;Ort/PlZ;Straße;Kunden-Nr.;Typ;AdName\nDOPPELT;Doppelt KG;30159 Hannover;Weg 1;10005;Brandmeldeanlage;Halle\n"
+    # Intervall aus der Datei: Startmonat wird geleert (nicht der alte behalten); Vertrag wie vor der Kündigung
+    pg.evaluate("""async () => { const m = await import('/js/speicher.js'), k = m.liste('kunde', x => x.name === 'Doppelt KG')[0].id, o = m.liste('objekt', x => x.kunde === k).map(x => x.id);
+      m.speichere('anlage', m.liste('anlage', a => o.includes(a.objekt))[0].id, { start: 11 }); }""")
+    csv5 = "Kunde;KdName;Ort/PlZ;Straße;Kunden-Nr.;Wt-Intervall;Typ;AdName\nDOPPELT;Doppelt KG;30159 Hannover;Weg 1;10005;6;Brandmeldeanlage;Halle\n"
     open("/tmp/fuenft.csv", "w", encoding="cp1252").write(csv5)
     pg.goto(URL + "/#/kundenimport")
     pg.locator("#ki-datei").set_input_files("/tmp/fuenft.csv")
@@ -145,9 +148,22 @@ with sync_playwright() as p:
     time.sleep(0.5)
     d = pg.evaluate("""async () => { const m = await import('/js/speicher.js'), k = m.liste('kunde', x => x.name === 'Doppelt KG')[0].id, o = m.liste('objekt', x => x.kunde === k).map(x => x.id);
       return m.liste('anlage', a => o.includes(a.objekt))[0]; }""")
-    assert d["vertrag"] == "Basis" and d["soll"] == [False, False, False, True] and d["gekuendigt"]["vorher"]["vertrag"] == "Basis", d
+    assert d["vertrag"] == "Basis" and d["soll"] == [False, True, False, True] and d["intervall"] == 6 and d.get("start") is None and "start" in d and d["gekuendigt"]["vorher"]["vertrag"] == "Basis", d
     pg.goto(URL + "/#/"); time.sleep(0.5)
     expect(pg.locator("table.k-ue a", has_text="Doppelt KG")).to_have_count(1)
+    # Fix-Runde 1: Datei setzt eine Anlage mit Vertrag auf „Keine Wartung“ → Kündigung mit Vermerk (bisheriger Stand gemerkt), Warnung in der Zeile
+    csv6 = "Kunde;KdName;Ort/PlZ;Straße;Kunden-Nr.;Typ;AdName;Anlagennummer;Vertrag\nSTADTWERKE;Stadtwerke Hannover AG;30169 Hannover;Ihmeplatz 2;10001;RWA-Anlage;Verwaltung Ihmeplatz;10358;Keine Wartung\n"
+    open("/tmp/sechst.csv", "w", encoding="cp1252").write(csv6)
+    pg.goto(URL + "/#/kundenimport")
+    pg.locator("#ki-datei").set_input_files("/tmp/sechst.csv")
+    expect(pg.locator("td.meld", has_text="wird laut Datei gekündigt (ausgeblendet)").first).to_be_visible()
+    pg.locator('[data-a="kiImport"]').click(); ok(pg)
+    expect(pg.locator(".karte.ok", has_text="Übernommen")).to_be_visible(); time.sleep(0.5)
+    r = pg.evaluate("""async () => { const m = await import('/js/speicher.js'), k = m.liste('kunde', x => x.name === 'Stadtwerke Hannover AG')[0].id, o = m.liste('objekt', x => x.kunde === k).map(x => x.id);
+      return m.liste('anlage', a => o.includes(a.objekt) && a.anr === '10358')[0]; }""")
+    g = r.get("gekuendigt") or {}
+    assert r["vertrag"] == "Kein Wartungsvertrag" and r["soll"] == [False] * 4 and not r.get("ehemalig") and g.get("datei") == "sechst.csv" and g.get("von") == "Anna Admin" and g.get("datum") \
+        and g["vorher"]["vertrag"] == "Basis" and g["vorher"]["soll"] == [False, False, False, True] and g["vorher"]["intervall"] == 12, r
     b.close()
 print("Fehler:", "keine" if not fehler else "\n".join(fehler))
 sys.exit(1 if fehler else 0)

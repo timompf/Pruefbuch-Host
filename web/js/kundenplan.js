@@ -142,7 +142,7 @@ export function typKey(name, belegt) {
 
 // ---------- Verträge und Techniker
 const vKey = x => norm(String(x ?? '').replace(/\+/g, ' mit ')).replace(/vertrag/g, '');
-export function vertragZuordnen(v, liste, extra = {}) { const n = vKey(v); if (!n) return ''; for (const [w, l] of Object.entries(extra)) if ((l || []).some(x => vKey(x) === n)) return w; if (/^(kein|ohne|keiner|keinwartungsvertrag|ohnevertrag)$/.test(n)) return liste.find(x => /kein/i.test(x)) || 'Kein Wartungsvertrag'; return liste.find(x => vKey(x) === n) || ''; }
+export function vertragZuordnen(v, liste, extra = {}) { const n = vKey(v); if (!n) return ''; for (const [w, l] of Object.entries(extra)) if ((l || []).some(x => vKey(x) === n)) return w; if (/^(kein|keine|keiner|keinen|ohne)(wartung|wartungs|wartungen)?$/.test(n)) return OHNE_VERTRAG; /* „kein/keine/ohne (Wartung/Vertrag)“: genau der Wert, den F.mitVertrag kennt */ return liste.find(x => vKey(x) === n) || ''; }
 const ersterGross = s => s.split(/(\s+|-)/).map(x => x && /\S/.test(x) && x !== '-' ? x[0].toUpperCase() + x.slice(1).toLowerCase() : x).join('');
 const tokens = s => UML(s).replace(/[^a-z\s-]/g, ' ').split(/[\s-]+/).filter(Boolean);
 /** Benutzer zu einem Techniker-Text: Name (Reihenfolge egal, Umlaute als ae/oe/ue), Kürzel, eindeutiger Nachname */
@@ -292,9 +292,9 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
       if (!z.vertrag) { z.vertrag = w.wtyp; m.push(['info', `Vertrag „${w.wtyp}“ steht nicht in der Auswahlliste; er wird so übernommen.`]); }
       else if (z.vertrag !== w.wtyp) m.push(['info', `Vertrag „${w.wtyp}“ → „${z.vertrag}“.`]);
     }
-    if (z.nq === null) z.soll = /kein/i.test(z.vertrag) ? [false, false, false, false] : null;
+    if (z.nq === null) z.soll = z.vertrag === OHNE_VERTRAG ? [false, false, false, false] : null;
     else z.soll = z.nq === 0 ? [false, false, false, false] : SOLL_AUS[z.nq];
-    if (z.nq === 0 && z.vertrag && !/kein/i.test(z.vertrag)) m.push(['warnung', `0 Wartungen pro Jahr bei Vertrag „${z.vertrag}“.`]);
+    if (z.nq === 0 && z.vertrag && z.vertrag !== OHNE_VERTRAG) m.push(['warnung', `0 Wartungen pro Jahr bei Vertrag „${z.vertrag}“.`]);
     // Techniker
     z.techniker = '';
     if (w.tech) {
@@ -536,7 +536,7 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
         // Reaktivierung (Spec 4.6): gekündigte Anlage („Kein Wartungsvertrag“, mit oder ohne Vermerk) steht sicher zugeordnet wieder in der Liste →
         // eine Änderung „wieder unter Vertrag“ mit Vertrag/Intervall aus der Datei, sonst aus gekuendigt.vorher; ohne beides bleibt sie ohne Vertrag
         let reakt = null;
-        if (a.vertrag === OHNE_VERTRAG && !/kein/i.test(z.vertrag)) {
+        if (a.vertrag === OHNE_VERTRAG && z.vertrag !== OHNE_VERTRAG) {
           const v = a.gekuendigt?.vorher, ausDatei = z.nq !== null, vertrag = z.vertrag || (v ? txt(v.vertrag) : null);
           if (vertrag !== null && vertrag !== OHNE_VERTRAG) {
             reakt = { vertrag, soll: ausDatei ? z.soll : (v?.soll || [true, true, true, true]), intervall: ausDatei ? (z.intervall ?? null) : (v?.intervall ?? null), start: ausDatei ? null : (v?.start ?? null) };
@@ -545,7 +545,13 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
           } else z.m.push(['warnung', `Anlage ${nm} ist ohne Wartungsvertrag (gekündigt) und steht in der Liste; der Vertrag ist unbekannt (weder in der Datei angegeben noch bei der Kündigung gemerkt). Sie bleibt ohne Vertrag; bitte prüfen.`]);
         }
         if (z.techniker && norm(a.techniker) !== norm(z.techniker)) add('techniker', 'Techniker', a.techniker, z.techniker);
-        if (!reakt && z.vertrag && norm(a.vertrag) !== norm(z.vertrag)) add('vertrag', 'Vertrag', a.vertrag, z.vertrag);
+        if (!reakt && z.vertrag && norm(a.vertrag) !== norm(z.vertrag)) {
+          add('vertrag', 'Vertrag', a.vertrag, z.vertrag);
+          if (z.vertrag === OHNE_VERTRAG) {   // Kündigung über die Datei: beim Übernehmen mit Vermerk gekuendigt { …, vorher } (Review Task 4)
+            ob.diff.at(-1).kuendigung = true;
+            z.m.push(['warnung', `Anlage ${nm} (Vertrag „${txt(a.vertrag) || 'leer'}“) wird laut Datei gekündigt (ausgeblendet): Vertrag „${OHNE_VERTRAG}“; der bisherige Stand wird gemerkt.`]);
+          }
+        }
         if (z.zeit !== null && Math.abs((+a.zeit || 0) - z.zeit) > 0.009) add('zeit', 'Wartungszeit im Jahr (h)', a.zeit ? String(a.zeit).replace('.', ',') : '', String(z.zeit).replace('.', ','), z.zeit);
         if (!reakt && z.soll && JSON.stringify(a.soll || [true, true, true, true]) !== JSON.stringify(z.soll)) add('soll', 'Wartungsquartale', qText(a.soll || [true, true, true, true]), qText(z.soll), z.soll);
         if (!reakt && z.intervall && +a.intervall !== z.intervall && !(!a.intervall && z.soll && z.intervall === Math.round(12 / Math.max(1, z.soll.filter(Boolean).length)) && JSON.stringify(a.soll || [true, true, true, true]) === JSON.stringify(z.soll)))

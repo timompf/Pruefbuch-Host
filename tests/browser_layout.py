@@ -721,7 +721,9 @@ def a_vertrag(ctx, ids):
       const k2 = m.speichere('kunde', null, { name: 'Teilvertrag Testbau KG', nr: '99301' }), o2 = m.speichere('objekt', null, { kunde: k2, name: 'Halle Teilvertrag', plz: '30159', ort: 'Hannover', kontakte: [] });
       const a2 = A(o2, k2, 'BMA Teilvertrag mit', 'Basis'), a3 = A(o2, k2, 'BMA Teilvertrag ohne', 'Kein Wartungsvertrag');
       const k3 = m.speichere('kunde', null, { name: 'Ohneanlage Testbau AG', nr: '99302' });
-      return { k1, a1, k2, a2, a3, k3 }; }""")
+      const k4 = m.speichere('kunde', null, { name: 'Nurehemalig Testbau GmbH', nr: '99303' }), o4 = m.speichere('objekt', null, { kunde: k4, name: 'Halle Nurehemalig', plz: '30159', ort: 'Hannover', kontakte: [] });
+      A(o4, k4, 'BMA Nurehemalig', 'Basis', { ehemalig: true });
+      return { k1, a1, k2, a2, a3, k3, k4 }; }""")
     gehe(pg, "#/x", 0.05); gehe(pg, "#/", 0.6)
     da = lambda: set(pg.evaluate("[...document.querySelectorAll('table.k-ue tbody tr[data-anlage]')].map(t => t.dataset.anlage)"))
     d0 = da()
@@ -754,6 +756,10 @@ def a_vertrag(ctx, ids):
     pruef(pg.locator("#haupt .hinweis", has_text="ohne Wartungsvertrag").count() == 1, "Kundenseite: Hinweis „ohne Wartungsvertrag“")
     gehe(pg, "#/kunde/" + v["k2"], 0.6)
     pruef(pg.locator("#haupt .hinweis", has_text="ohne Wartungsvertrag").count() == 0, "Kundenseite mit Vertrag: kein Hinweis")
+    gehe(pg, "#/kunde/" + v["k4"], 0.6); t4 = pg.evaluate("document.querySelector('#kd-ohne-vertrag')?.textContent || ''")
+    pruef("„Ehemalige Anlagen“" in t4 and "„Ohne Wartungsvertrag“" not in t4, "Kundenseite nur mit ehemaligen Anlagen: Hinweis auf den Filter „Ehemalige Anlagen“", t4)
+    gehe(pg, "#/kunde/" + v["k1"], 0.6); t1 = pg.evaluate("document.querySelector('#kd-ohne-vertrag')?.textContent || ''")
+    pruef("„Ohne Wartungsvertrag“" in t1, "Kundenseite mit gekündigten Anlagen: Hinweis auf den Filter „Ohne Wartungsvertrag“", t1)
     for w in (390, 1400):
         pg.set_viewport_size({"width": w, "height": 900}); gehe(pg, "#/kunde/" + v["k1"], 0.5)
         pruef(not pg.evaluate(UEBERLAUF_JS) and not pg.evaluate(ABSTAND_JS), "Kundenseite mit Hinweis ohne Überlauf, Abstände nach Skala bei %d px" % w, [pg.evaluate(UEBERLAUF_JS), pg.evaluate(ABSTAND_JS)])

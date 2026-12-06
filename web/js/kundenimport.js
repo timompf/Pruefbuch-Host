@@ -128,6 +128,8 @@ A.kiImport = async () => {
   toast('Kundenliste übernommen.'); kundenImportAnsicht($('#haupt'));
 };
 
+/** Kündigungsvermerk (Spec 4.6): wann, aus welcher Datei, von wem, bisheriger Stand */
+const kuendigVermerk = a => ({ datum: heute(), datei: KI.datei, von: S.benutzer?.name || '', vorher: { vertrag: a.vertrag || '', soll: a.soll || [true, true, true, true], intervall: a.intervall ?? null, start: a.start ?? null } });
 /** Plan in Datensätze umsetzen; kuendigen: angekreuzte Kennungen aus P.kuendigen (Spec 4.6). Liefert einen Satz für die Anzeige */
 export function kundenUebernehmen(P, zeilen, kuendigen = []) {
   const n = { k: 0, kg: 0, ku: 0, o: 0, a: 0, ag: 0, t: 0, g: 0, r: 0 };
@@ -160,9 +162,10 @@ export function kundenUebernehmen(P, zeilen, kuendigen = []) {
         for (const d of ob.diff) {
           if (d.ziel === 'objekt') { if (d.k === 'zone') fo.zone = d.wert; if (d.k === 'oname') fo.name = d.wert; if (d.k === 'oadr') Object.assign(fo, { strasse: d.wert.strasse, plz: d.wert.plz, ort: d.wert.ort }); }
           else if (d.k === 'reaktivieren') {   // wieder unter Vertrag (Spec 4.6); der Kündigungsvermerk bleibt als Verlauf erhalten
-            Object.assign(fa, { vertrag: d.wert.vertrag, soll: d.wert.soll }); if (d.wert.intervall != null) fa.intervall = d.wert.intervall; if (d.wert.start != null) fa.start = d.wert.start; n.r++;
+            Object.assign(fa, { vertrag: d.wert.vertrag, soll: d.wert.soll, intervall: d.wert.intervall ?? null, start: d.wert.start ?? null }); n.r++;   // null: planVon rechnet aus soll
           } else fa[d.k] = d.wert;
         }
+        if (fa.vertrag === OHNE_VERTRAG && a.vertrag !== OHNE_VERTRAG) { fa.gekuendigt = kuendigVermerk(a); n.g++; }   // Kündigung laut Datei: bisherigen Stand merken
         if (Object.keys(fa).length) speichere('anlage', a.id, fa);
         if (Object.keys(fo).length && a.objekt) speichere('objekt', a.objekt, fo);
         n.ag++; continue;
@@ -187,8 +190,7 @@ export function kundenUebernehmen(P, zeilen, kuendigen = []) {
   const vorgeschlagen = new Set((P.kuendigen || []).map(a => a.id));
   for (const id of kuendigen) {
     const a = hol(id); if (!a || !vorgeschlagen.has(id) || !F.mitVertrag(a)) continue;
-    speichere('anlage', id, { vertrag: OHNE_VERTRAG, soll: [false, false, false, false],
-      gekuendigt: { datum: heute(), datei: KI.datei, von: S.benutzer?.name || '', vorher: { vertrag: a.vertrag || '', soll: a.soll || [true, true, true, true], intervall: a.intervall ?? null, start: a.start ?? null } } });
+    speichere('anlage', id, { vertrag: OHNE_VERTRAG, soll: [false, false, false, false], gekuendigt: kuendigVermerk(a) });
     n.g++;
   }
   UI.neuZeichnen?.();
