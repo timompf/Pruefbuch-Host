@@ -90,6 +90,9 @@ t(A.nameVergleich(null, 'X').stufe === 'verschieden' && A.nameVergleich(undefine
 
 t(ta('Brandmeldezentrale')?.key === 'BMA' && ta('Brandmeldezentrale').hinweis && ta('BMZ').hinweis && !ta('Brandmeldeanlage').hinweis && !ta('BMA').hinweis, 'hinweis nur bei Zentrale', [ta('Brandmeldezentrale'), ta('Brandmeldeanlage')]);
 
+t(ta('Brandmeldezentrale Brandmeldeanlage')?.key === 'BMA' && !ta('Brandmeldezentrale Brandmeldeanlage').hinweis && ta('Brandmeldezentrale BMA')?.key === 'BMA' && !ta('Brandmeldezentrale BMA').hinweis && !ta('Brandmeldezentrale Gebäude BMA').hinweis, 'Zentrale + Anlagenwort → kein Hinweis', [ta('Brandmeldezentrale Brandmeldeanlage'), ta('Brandmeldezentrale BMA')]);
+t(ta('Brandmeldezentrale Gebäude A').hinweis && ta('BMZ Haus 2').hinweis && ta('Brandmelde-Zentrale').hinweis, 'Zentrale mit Zusatz → Hinweis', [ta('Brandmeldezentrale Gebäude A'), ta('Brandmelde-Zentrale')]);
+
 // Wörterbuch
 t(A.WOERTERBUCH && typeof A.WOERTERBUCH === 'object' && A.WOERTERBUCH.typen?.BMA && A.WOERTERBUCH.vorgemerkt?.RLT, 'WOERTERBUCH exportiert');
 
