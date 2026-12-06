@@ -21,7 +21,7 @@ export function anlageAnsicht(el, id, reiter, unter) {
   if (reiter === 'einsaetze' || reiter === 'notizen') reiter = 'vorgaenge';      // alte Adressen (bis 1.5.3)
   const t = F.typInfo(a.typ), mg = F.offeneMaengel(id).length;
   const reiterListe = REITER.filter(([k]) => k !== 'matrix' || t.steuer);
-  el.innerHTML = `<p class="pfad"><a href="#/">Übersicht</a> › ${a.kunde && hol(a.kunde) ? `<a href="#/kunde/${a.kunde}">${esc(hol(a.kunde).name)}</a> › ` : ''}${esc(a.bez || F.typName(a.typ))}</p>
+  el.innerHTML = `<p class="pfad"><a href="#/">Übersicht</a> › ${a.kunde && hol(a.kunde) ? `<a href="#/kunde/${a.kunde}">${esc(hol(a.kunde).name)}</a> › ` : ''}${F.objektVon(a)?.name ? esc(F.objektVon(a).name) + ' › ' : ''}${esc(a.bez || F.typName(a.typ))}</p>
     <div class="titelzeile"><h1>${esc(a.bez || F.typName(a.typ))} <small class="mut">${esc(F.typName(a.typ))}</small></h1>
     <div class="knopfreihe">${F.darf(1) ? `<button class="b primaer" data-a="pruefungNeu" data-id="${id}" data-art="Wartung">Wartung / Inspektion starten</button>
       <button class="b" data-a="pruefungNeu" data-id="${id}" data-art="Inbetriebnahme">Inbetriebnahme</button><button class="b" data-a="einsatzNeu" data-id="${id}">Einsatz</button>` : ''}</div></div>
