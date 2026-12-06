@@ -571,7 +571,7 @@ export async function auftragDialog(id, aid = AID, vorgabe = null) {
   // Vorgänge im Auftrag: verknüpfte Einsätze öffnen, weitere im selben Auftrag anlegen (Folgeschritte entstehen hier, nicht als neuer Auftrag)
   const vorgaenge = !id ? '' : `<h3>Vorgänge</h3><div id="auvg">${VG.length ? `<ul class="schlicht">${VG.map(e => `<li><a href="#/einsatz/${e.id}" data-zu>${de(e.datum)} · ${esc(E.EARTEN[e.art] || e.art)}: ${esc(e.titel || '')}</a> <span class="marke ${e.status === 'abgeschlossen' ? 'gruen' : 'gelb'}">${e.status === 'abgeschlossen' ? 'abgeschlossen' : 'offen'}</span></li>`).join('')}</ul>` : '<p class="mut">Noch keine Vorgänge in diesem Auftrag.</p>'}
     ${anlVg && F.darf(1) ? `<div class="knopfreihe">${['errichtung', 'unterweisung', 'abnahme', 'uebergabe', 'instandsetzung'].filter(k => F.darfTaetig(F.EINSATZ_TAET[k], anlVg)).map(k => `<button type="button" class="b klein" data-auvgneu="${k}">＋ ${esc(E.EARTEN[k])}</button>`).join('')}</div>` : ''}</div>`;
-  const anl = !aid ? `<label class="feld breit"><span>Anlage</span><input id="au-anlage" list="au-anl" required><datalist id="au-anl">${F.anlagen().map(a => `<option value="${esc(F.anlageTitel(a))}">`).join('')}</datalist></label>` : '';
+  const anl = !aid ? `<div class="feld breit"><span>Anlage</span>${(await import('./suchwahl.js')).wahlFeld('au-anlage', 'anlage', '')}</div>` : '';
   const ok = await dialog(id ? (w.intern ? 'Interner Auftrag' : 'Auftrag bearbeiten') : 'Auftrag anlegen', `${w.intern ? `<p class="hinweis" id="auintern">Interner Auftrag zu einem Einsatz ohne Auftrag. Er steht nicht im Reiter „Aufträge“. Mit einer echten Auftragsnummer wird er zu einem normalen Auftrag: <button type="button" class="b klein" data-a="auUmwandeln" data-id="${id}">In Auftrag umwandeln</button></p>` : ''}<div class="raster">${anl}${felder([['nummer', w.intern ? 'Interne Nummer' : 'Auftragsnummer', 'text', { pflicht: true, max: 32, nurLesen: !!w.intern }], ['datum', 'Datum', 'datum', { pflicht: true }], ['titel', 'Titel', 'text', { pflicht: true, max: 150 }], ['status', 'Stand', 'wahl', { werte: F.listen().auftragstatus }],
     ['prioritaet', 'Priorität', 'wahl', { werte: ['Niedrig', 'Mittel', 'Hoch'] }], ['massnahme', 'Grund der Maßnahme', 'textlang', { zeilen: 2 }],
     ['text', 'Beschreibung / Leistung', 'textlang', { zeilen: 3 }], ['zeit', 'Zeitaufwand', 'text'], ['besonderheiten', 'Besonderheiten', 'text'], ['techniker', 'Techniker', 'liste', { werte: F.techniker }], ['notiz', 'Notiz (nur im Auftrag sichtbar)', 'text']], w)}
@@ -585,7 +585,7 @@ export async function auftragDialog(id, aid = AID, vorgabe = null) {
       if (x.datum > `${+heute().slice(0, 4) + 5}${heute().slice(4)}` || x.datum < '2000-01-01') throw new Error('Das Datum muss zwischen 2000 und fünf Jahren in der Zukunft liegen.');
       if (liste('auftrag', y => y.id !== id && klein(y.nummer) === klein(x.nummer)).length) throw new Error(`Die Auftragsnummer ${x.nummer} gibt es schon.`);
       let ziel = aid;
-      if (!aid) { const t = $('#au-anlage', d).value.trim(), a = F.anlagen().find(y => F.anlageTitel(y) === t); if (!a) throw new Error('Bitte eine Anlage aus der Liste wählen.'); ziel = a.id; }
+      if (!aid) { const a = hol($('#au-anlage', d).value); if (!a) throw new Error('Bitte eine Anlage auswählen.'); ziel = a.id; }
       const pos = [];
       for (const tr of $$('#au-pos tr', d)) {
         const g = f => tr.querySelector(`[data-f="${f}"]`).value.trim(), anz = g('anz'), art = g('artikel');
