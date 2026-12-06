@@ -294,12 +294,15 @@ def a_kalender(ctx, ids):
     pg.close()
 
 
-def wisch(pg, sel, dx, dy=0):
-    """Wischgeste (Touch-Ereignisse) auf dem ersten passenden Element; dx < 0 = nach links."""
-    pg.evaluate("""([sel, dx, dy]) => { const el = document.querySelector(sel); const b = el.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + Math.min(b.height / 2, 40);
+def wisch(pg, sel, dx, dy=0, dauer=120):
+    """Wischgeste (Touch-Ereignisse mit Zwischenschritten) auf dem ersten passenden Element; dx < 0 = nach links."""
+    pg.evaluate("""async ([sel, dx, dy, dauer]) => { const el = document.querySelector(sel); el.scrollIntoView({ block: 'center' }); await new Promise(r => setTimeout(r, 60));
+      const b = el.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + Math.min(b.height / 2, 40);
       const t = (cx, cy) => new Touch({ identifier: 7, target: el, clientX: cx, clientY: cy });
       el.dispatchEvent(new TouchEvent('touchstart', { touches: [t(x, y)], changedTouches: [t(x, y)], bubbles: true, cancelable: true }));
-      el.dispatchEvent(new TouchEvent('touchend', { touches: [], changedTouches: [t(x + dx, y + dy)], bubbles: true, cancelable: true })); }""", [sel, dx, dy])
+      for (let i = 1; i <= 4; i++) { await new Promise(r => setTimeout(r, dauer / 5)); el.dispatchEvent(new TouchEvent('touchmove', { touches: [t(x + dx * i / 5, y + dy * i / 5)], changedTouches: [t(x + dx * i / 5, y + dy * i / 5)], bubbles: true, cancelable: true })); }
+      await new Promise(r => setTimeout(r, dauer / 5));
+      el.dispatchEvent(new TouchEvent('touchend', { touches: [], changedTouches: [t(x + dx, y + dy)], bubbles: true, cancelable: true })); }""", [sel, dx, dy, dauer])
     pg.wait_for_timeout(450)
 
 
@@ -318,6 +321,17 @@ def a_wischen(ctx, ids):
     wisch(pg, "#haupt input, #haupt select", -120); pruef(pg.evaluate("location.hash") == "#/anlage/a1/uebersicht" or pg.locator("#haupt input, #haupt select").count() == 0, "Wischen in einem Eingabefeld wechselt nicht")
     gehe(pg, "#/vorgaenge/auftraege", 0.5)
     wisch(pg, "#haupt h1", -120); pruef(pg.evaluate("location.hash") == "#/vorgaenge/instandsetzung", "Vorgänge: Wischen wechselt den Unterreiter", pg.evaluate("location.hash"))
+    gehe(pg, "#/anlage/a1/uebersicht", 0.5); wisch(pg, "#haupt h1", -110, 70, dauer=850)
+    pruef(pg.evaluate("location.hash") == "#/anlage/a1/technik", "langsame, schräge Geste (0,85 s, 110/70 px) zählt", pg.evaluate("location.hash"))
+    gehe(pg, "#/anlage/a1/maengel", 0.5); wisch(pg, "#ainhalt table.liste tbody tr td", -120)
+    pruef(pg.evaluate("location.hash") == "#/anlage/a1/termine", "Start auf einer Karte der Liste zählt", pg.evaluate("location.hash"))
+    pid = pruefung_starten(pg, "a1"); gehe(pg, "#/pruefung/%s/kopf" % pid, 0.6)
+    h0 = pg.evaluate("location.hash"); wisch(pg, "#haupt #kopff select", -120)
+    pruef(pg.evaluate("location.hash") != h0, "Prüfung: Start auf einer Auswahlliste zählt (Schritt wechselt)", [h0, pg.evaluate("location.hash")])
+    gehe(pg, "#/pruefung/%s/kopf" % pid, 0.5); pg.locator("#haupt #kopff input:not([type=checkbox])").first.focus(); wisch(pg, "#haupt #kopff input:not([type=checkbox])", -120)
+    pruef(pg.evaluate("location.hash") == h0, "Start im Eingabefeld mit Schreibmarke wechselt nicht")
+    pg.evaluate("document.activeElement.blur()"); wisch(pg, "#haupt .seitenmenue", -120)
+    pruef(pg.evaluate("location.hash") == h0 or pg.evaluate("(() => { const l = document.querySelector('#haupt .seitenmenue'); return l.scrollWidth <= l.clientWidth + 1; })()"), "Start auf der scrollenden Reiterleiste wechselt nicht")
     gehe(pg, "#/einstellungen/geraet", 0.8)
     wisch(pg, "#haupt h2", -120); pruef(pg.evaluate("location.hash") == "#/einstellungen/info", "Einstellungen: Wischen wechselt den Tab", pg.evaluate("location.hash"))
     pg.close()
@@ -479,8 +493,23 @@ def a_ohne(ctx, ids):
     pg.close()
 
 
+def a_position(ctx, ids):
+    """Die Ansicht springt nicht nach oben: Neuzeichnen (auch mit nachgeladenen Abschnitten) und Wechsel des Unterreiters halten die Position."""
+    pg = seite(ctx); pg.set_viewport_size({"width": 390, "height": 700})
+    for h in ("#/einstellungen/geraet", "#/einstellungen/server", "#/einstellungen/benutzer", "#/anlage/a1/maengel", "#/"):
+        gehe(pg, h, 0.9)
+        y = pg.evaluate("async () => { scrollTo(0, Math.min(500, document.documentElement.scrollHeight - innerHeight)); await new Promise(r => setTimeout(r, 100)); const y0 = scrollY; (await import('/js/kern.js')).UI.neuZeichnen(); await new Promise(r => setTimeout(r, 60)); const y1 = scrollY; await new Promise(r => setTimeout(r, 1900)); return [y0, y1, scrollY]; }")
+        pruef(y[0] > 100 and abs(y[1] - y[0]) <= 2 and abs(y[2] - y[0]) <= 2, "Position bleibt beim Neuzeichnen: " + h, y)
+    gehe(pg, "#/anlage/a1/technik", 0.6)
+    y = pg.evaluate("async () => { const l = [...document.querySelectorAll('.unterreiter a')]; l[0].scrollIntoView({ block: 'start' }); await new Promise(r => setTimeout(r, 100)); const y0 = scrollY; l[1].click(); await new Promise(r => setTimeout(r, 400)); return [y0, scrollY, location.hash]; }")
+    pruef(y[0] > 50 and abs(y[1] - y[0]) <= 2, "Wechsel des Unterreiters (Anlagentechnik) hält die Position", y)
+    gehe(pg, "#/anlage/a1/maengel", 0.5); pg.evaluate("scrollTo(0, 300)"); pg.wait_for_timeout(150); pg.evaluate("document.querySelector('.seitenmenue a[href$=\"/termine\"]').click()"); pg.wait_for_timeout(400)
+    pruef(pg.evaluate("scrollY") == 0, "Wechsel des Reiters beginnt oben", pg.evaluate("[scrollY, location.hash]"))
+    pg.close()
+
+
 NUR_AUF_WUNSCH = {"bilder": a_bilder}
-ABSCHNITTE = {"start": a_start, "kopplung": a_kopplung, "navigation": a_navigation, "meinegeraete": a_meinegeraete, "karten": a_karten, "raster": a_raster, "datenblock": a_datenblock, "ueberlauf": a_ueberlauf, "menue": a_menue, "kalender": a_kalender, "wischen": a_wischen, "intervall": a_intervall, "suchwahl": a_suchwahl, "navigation2": a_navigation2, "ohne": a_ohne}
+ABSCHNITTE = {"start": a_start, "kopplung": a_kopplung, "navigation": a_navigation, "meinegeraete": a_meinegeraete, "karten": a_karten, "raster": a_raster, "datenblock": a_datenblock, "ueberlauf": a_ueberlauf, "menue": a_menue, "kalender": a_kalender, "wischen": a_wischen, "intervall": a_intervall, "suchwahl": a_suchwahl, "navigation2": a_navigation2, "ohne": a_ohne, "position": a_position}
 
 if __name__ == "__main__":
     with sync_playwright() as p:

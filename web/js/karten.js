@@ -13,8 +13,10 @@ export function einordnen(t) {
   if (!t.classList.contains('breit')) {
     k = HANDY.matches;
     if (!k && t.offsetParent && t.parentElement) {
+      const y = scrollY, war = t.classList.contains('karten');
       t.classList.remove('karten'); t.parentElement.classList.remove('kartenrahmen');
       k = t.offsetWidth > t.parentElement.clientWidth + 1;
+      if (war && k) { t.classList.add('karten'); if (scrollY !== y) scrollTo(0, y); }      // Messen darf die Ansicht nicht verschieben
     }
   }
   t.classList.toggle('karten', k);

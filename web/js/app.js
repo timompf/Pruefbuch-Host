@@ -2,14 +2,14 @@
 import { A, UI, $, $$, esc, de, heute, fristRest, dialog, frage, felder, lesen, pflicht, toast, klein, sortDe, jahrVon, quartalVon, mehrzahl, btListe, btAuswahl, btGewaehlt } from './kern.js';
 import * as SP from './speicher.js';
 import { wahlFeld, waehle, setze as wahlSetzen } from './suchwahl.js';
-import './karten.js';      // Listen am Handy als Karten (seit 1.5.3)
+import { beschriften } from './karten.js';      // Listen am Handy als Karten (seit 1.5.3)
 import './wischen.js';     // Reiterwechsel per Wischen (seit 1.5.3)
 import { S, hol, liste, speichere, loesche, api, beobachte } from './speicher.js';
 import * as F from './fach.js';
 import { anlageAnsicht, posText } from './anlage.js';
 import { pruefungAnsicht, pruefungStarten } from './pruefung.js';
 import { ibnAnsicht } from './ibn.js';
-import { einsatzAnsicht, einsaetzeTabelle, einsatzNeu, EARTEN } from './einsatz.js';
+import { einsatzAnsicht, einsaetzeTabelle, einsatzNeu } from './einsatz.js';
 import { einstellungenAnsicht } from './einstellungen.js';
 import { kundenImportAnsicht } from './kundenimport.js';
 import { wikiAnsicht, wikiLaden } from './wiki.js';
@@ -19,6 +19,7 @@ import { intervallVon } from './kundenplan.js';
 
 const haupt = () => $('#haupt');
 let aktuelleAnsicht = null;
+let letzterPfad = '', hoeheTimer = 0;
 
 // ---------------------------------------------------------------- Start
 async function boot() {
@@ -31,7 +32,7 @@ async function boot() {
     if (ids?.includes?.('katalog')) F.katalogAnwenden();
     if (quelle === 'server' || quelle === 'abgleich') neuZeichnenBald();
   });
-  addEventListener('hashchange', zeigen);
+  addEventListener('hashchange', () => zeigen());      // ohne Ereignis als Argument: Seitenwechsel beginnt oben (bis 1.5.3 blieb die alte Position stehen)
   document.addEventListener('click', klick);
   document.addEventListener('change', e => { const a = e.target.closest('[data-c]'); if (a && A[a.dataset.c]) A[a.dataset.c](a, e); });
   document.addEventListener('input', e => { const a = e.target.closest('[data-i]'); if (a && A[a.dataset.i]) A[a.dataset.i](a, e); });
@@ -308,7 +309,13 @@ function zeigen(still = false) {
   if (seite === 'vorgaenge' && !VG_ARTEN.hasOwnProperty(id || '')) { location.replace('#/vorgaenge/' + AU.tab); return; }
   const navZiel = '#/' + ({ einsatz: 'vorgaenge' }[seite] || seite || '');
   $$('[data-nav]').forEach(a => a.classList.toggle('aktiv', a.dataset.nav === navZiel));
+  // Wechsel nur des Unterreiters einer Anlage (z. B. Anlagentechnik › Netzteile): Position halten wie beim Neuzeichnen (seit 1.5.4)
+  const pfad = [seite, id, unter].join('/');
+  if (!still && seite === 'anlage' && pfad === letzterPfad && teile[3] !== undefined) still = true;
+  letzterPfad = pfad;
   const pos = still ? scrollY : 0;
+  // Höhe festhalten, solange neu gezeichnet wird und Abschnitte nachladen – sonst rutscht die Ansicht an den Seitenanfang (seit 1.5.4)
+  clearTimeout(hoeheTimer); if (still) el.style.minHeight = el.offsetHeight + 'px'; else el.style.minHeight = '';
   if (!still) { const ae = document.activeElement; if (ae && /INPUT|TEXTAREA/.test(ae.tagName)) ae.blur(); }      // beim Wechsel der Seite bzw. des Reiters bleibt kein Textfeld aktiv (keine Tastatur am Handy)
   try {
     if (!seite) uebersicht(el);
@@ -327,7 +334,8 @@ function zeigen(still = false) {
     else if (seite === 'einstellungen') einstellungenAnsicht(el, id || '');
     else el.innerHTML = '<h1>Seite nicht gefunden</h1>';
   } catch (e) { console.error(e); el.innerHTML = `<h1>Fehler</h1><p class="fehler">${esc(e.message)}</p>`; }
-  if (still) scrollTo(0, pos); else { scrollTo(0, 0); }
+  beschriften(el);      // Karten sofort einordnen (nicht erst nach dem Zeichnen), damit die Seitenhöhe stimmt
+  if (still) { scrollTo(0, pos); hoeheTimer = setTimeout(() => { el.style.minHeight = ''; }, 2500); } else { scrollTo(0, 0); }
   aktuelleAnsicht = seite;
 }
 
@@ -516,6 +524,7 @@ A.teErl = el => { TE.erledigt = el.checked; termineListe(haupt()); };
 const AU = { suche: '', filter: 'offen', tab: 'auftraege' };
 const VGTAB = [['auftraege', 'Aufträge'], ['instandsetzung', 'Instandsetzung'], ['errichtung', 'Errichtung'], ['ibn', 'Inbetriebnahme'], ['abnahme', 'Abnahme / SV'], ['uebergabe', 'Übergabe / Unterweisung']];
 const VG_ARTEN = { auftraege: null, instandsetzung: ['instandsetzung', 'stoerung'], errichtung: ['errichtung'], ibn: [], abnahme: ['abnahme', 'sv'], uebergabe: ['uebergabe', 'unterweisung'] };
+const VG_KURZ = { instandsetzung: 'Instandsetzung', stoerung: 'Störungseinsatz', errichtung: 'Errichtung', abnahme: 'Abnahme', sv: 'SV-Begleitung', uebergabe: 'Übergabe', unterweisung: 'Unterweisung' };
 const IBN_STAND = p => p.status === 'abgeschlossen' ? '<span class="marke gruen">abgeschlossen</span>' : p.status === 'abgebrochen' ? '<span class="marke grau">abgebrochen</span>' : '<span class="marke gelb">läuft</span>';
 function vorgaengeAnsicht(el, unter) {
   if (AU.tab !== unter) AU.suche = '';
@@ -524,7 +533,7 @@ function vorgaengeAnsicht(el, unter) {
   const reiter = `<nav class="reiterleiste" id="vgtab" aria-label="Vorgänge">${VGTAB.map(([k, t]) => `<a href="#/vorgaenge/${k}" data-t="${k}" class="${AU.tab === k ? 'aktiv' : ''}"${AU.tab === k ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>`;
   const neu = !ed ? '' : AU.tab === 'auftraege' ? '<button class="b" data-a="laufzettelEinlesen">Laufzettel (Word) einlesen</button><button class="b primaer" data-a="auftragNeuGlobal">＋ Auftrag</button>'
     : AU.tab === 'ibn' ? '<button class="b primaer" data-a="vgIbn">Inbetriebnahme starten</button>'
-    : VG_ARTEN[AU.tab].map((k, i) => `<button class="b ${i ? '' : 'primaer'}" data-a="vgNeu" data-art="${k}">＋ ${esc(EARTEN[k].replace(/ \(.*| \/ .*| an den .*/, ''))}</button>`).join('');
+    : VG_ARTEN[AU.tab].map((k, i) => `<button class="b ${i ? '' : 'primaer'}" data-a="vgNeu" data-art="${k}">＋ ${VG_KURZ[k]}</button>`).join('');
   const kopf = `<div class="titelzeile"><h1>Vorgänge</h1>${neu ? `<div class="knopfreihe">${neu}</div>` : ''}</div>${reiter}`;
   if (AU.tab === 'ibn') {
     const ibn = liste('pruefung', p => p.art === 'Inbetriebnahme').map(p => ({ p, a: hol(p.anlage) })).filter(({ p, a }) => !s || s.split(/\s+/).every(w => klein(['Inbetriebnahme', F.anlageTitel(a), (p.techniker || []).join(' ')].join(' ')).includes(w))).sort((x, y) => sortDe(y.p.datum, x.p.datum));
