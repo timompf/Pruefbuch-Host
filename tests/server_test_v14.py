@@ -202,7 +202,7 @@ try:
     s, x = req("/api/qr/ABCDEFGH234567AB", token=E); pruefe(s == 404, "Kennung einer nicht freigegebenen Anlage bleibt unbekannt")
     s, x = req("/api/sync?seit=0&umfang=zugewiesen&plus=a1", token=E); pruefe("a1" not in {e["id"] for e in x["eintraege"]}, "„plus“ erweitert die Rechte nicht")
     s, x = req("/api/zugang", token=A); pruefe(s == 200 and isinstance(x["adressen"], list) and x["kennung"], "Zugangsdaten für den QR-Code")
-    s, x = req("/api/zugang", token=T); pruefe(s == 403, "Zugangs-QR nur für Administratoren")
+    s, x = req("/api/zugang", token=T); pruefe(s == 200 and "ports" in x, "Serveradressen zum Koppeln für jedes Konto (seit 1.5.5)")
 
     # ---------------------------------------------------------------- Pläne als PDF
     PDF = b"%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj 3 0 obj<</Type/Page/MediaBox[0 0 200 200]/Parent 2 0 R>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF"
