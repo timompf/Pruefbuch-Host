@@ -119,16 +119,17 @@ export function typAus(text, typen, extra = {}) {
   };
   for (const [k, t] of Object.entries(typen)) if ([alnum(t.name), alnum(t.kurz), alnum(k)].some(x => x && (x === n || x === nS))) return treffer(k);
   for (const [k, l] of Object.entries(extra || {})) if (typen[k] && (l || []).some(x => { const a = alnum(x); return a && (a === n || (a.length >= 4 && n.includes(a))); })) return treffer(k);
-  const keys = new Set(); let zentrale = false;
+  const keys = new Set(), typHit = new Set(); let zentrale = false;
   for (const teil of new Set([String(text ?? ''), ...String(text ?? '').split(TEIL_TRENNER)])) {
     const m = alnum(teil); if (!m) continue;
     const mS = m.replace(/s?anlagen?$/, '');
-    for (const [k, l] of Object.entries(WOERTERBUCH.zentrale)) if (typen[k] && (trifftEine(m, l) || trifftEine(mS, l))) { keys.add(k); zentrale = true; }
-    for (const [k, l] of Object.entries(WOERTERBUCH.typen)) if (typen[k] && (trifftEine(m, l) || trifftEine(mS, l))) keys.add(k);
+    const zKeys = new Set();   // Zentrale getroffen: das Teil zählt nicht zusätzlich als Anlagenwort (Stamm „brandmelde“ steckt auch in „brandmeldezentrale“)
+    for (const [k, l] of Object.entries(WOERTERBUCH.zentrale)) if (typen[k] && (trifftEine(m, l) || trifftEine(mS, l))) { keys.add(k); zKeys.add(k); zentrale = true; }
+    for (const [k, l] of Object.entries(WOERTERBUCH.typen)) if (typen[k] && !zKeys.has(k) && (trifftEine(m, l) || trifftEine(mS, l))) { keys.add(k); typHit.add(k); }
   }
   if (keys.size !== 1) return null;
   const [k] = keys;
-  return treffer(k, zentrale && !trifftEine(n, WOERTERBUCH.typen[k] || []) ? 'Zentrale, nicht die Anlage' : '');
+  return treffer(k, zentrale && !typHit.has(k) ? 'Zentrale, nicht die Anlage' : '');
 }
 
 // ---------- Bezeichnung (Objekt/Anlage)

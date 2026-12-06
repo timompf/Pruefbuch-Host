@@ -88,6 +88,8 @@ t(bz('Notbeleuchtung', 'Sicherheitsbeleuchtung') === 'gleich' && bz('Brandmelder
 t(A.anrVergleich(1001, '1001') === 'gleich' && A.anrVergleich(1001, 1002) === 'verschieden' && A.anrVergleich(null, 5) === 'leer', 'ANr numerisch/null');
 t(A.nameVergleich(null, 'X').stufe === 'verschieden' && A.nameVergleich(undefined, undefined).stufe === 'verschieden', 'nameVergleich null sicher');
 
+t(ta('Brandmeldezentrale')?.key === 'BMA' && ta('Brandmeldezentrale').hinweis && ta('BMZ').hinweis && !ta('Brandmeldeanlage').hinweis && !ta('BMA').hinweis, 'hinweis nur bei Zentrale', [ta('Brandmeldezentrale'), ta('Brandmeldeanlage')]);
+
 // Wörterbuch
 t(A.WOERTERBUCH && typeof A.WOERTERBUCH === 'object' && A.WOERTERBUCH.typen?.BMA && A.WOERTERBUCH.vorgemerkt?.RLT, 'WOERTERBUCH exportiert');
 
