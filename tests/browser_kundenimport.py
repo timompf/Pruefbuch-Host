@@ -73,9 +73,35 @@ with sync_playwright() as p:
     expect(kachel(pg, "geänderte Anlagen")).to_contain_text("1")
     expect(kachel(pg, "neue Anlagen")).to_contain_text("1")
     expect(pg.locator("li", has_text="Techniker:").first).to_contain_text("Anna Admin")
-    expect(pg.locator("summary", has_text="nicht in der Liste")).to_be_visible()
+    # 1.6.0 (Spec 4.6): Teilimport zählt fehlende Anlagen nur; „Diese Liste ist vollständig“ schlägt sie zur Kündigung vor (nichts angekreuzt)
+    expect(pg.locator("#ki-nicht-in-liste")).to_contain_text(re.compile(r"nicht in dieser Liste: \d+"))
+    expect(pg.locator("#ki-kuendigen")).to_have_count(0)
+    pg.locator("#ki-voll").check()
+    expect(pg.locator("#ki-kuendigen")).to_contain_text("Sollen sie auf gekündigt (Kein Wartungsvertrag) gesetzt werden?")
+    expect(pg.locator("#ki-nicht-in-liste")).to_have_count(0)
+    expect(pg.locator("#ki-kuendigen th", has_text="Kunden ohne Zeile in der Datei")).to_have_count(1)
+    expect(pg.locator("#ki-kuendigen th", has_text="Kunden in der Datei")).to_have_count(1)
+    assert pg.locator('#ki-kuendigen input[data-c="kiKuend"]').count() >= 2 and pg.locator('#ki-kuendigen input[data-c="kiKuend"]:checked').count() == 0
+    pg.locator('[data-a="kiKuendAlle"]').click(); assert pg.locator('#ki-kuendigen input[data-c="kiKuend"]:not(:checked)').count() == 0
+    pg.locator('[data-a="kiKuendKeine"]').click(); assert pg.locator('#ki-kuendigen input[data-c="kiKuend"]:checked').count() == 0
+    pg.locator("#ki-kuendigen tr", has_text="Doppelt KG").locator("input").check()
+    expect(pg.locator('[data-a="kiImport"]')).to_contain_text("1 gekündigt")
     pg.locator('[data-a="kiImport"]').click(); ok(pg)
     expect(pg.locator(".karte.ok")).to_contain_text("1 neue Anlage")
+    expect(pg.locator(".karte.ok")).to_contain_text("1 Anlage gekündigt")
+    time.sleep(0.5)
+    st = pg.evaluate("""async () => { const m = await import('/js/speicher.js'), o = m.liste('objekt'), k = n => m.liste('kunde', x => x.name === n)[0].id;
+      const an = n => m.liste('anlage', a => o.find(x => x.id === a.objekt)?.kunde === k(n)); return { d: an('Doppelt KG')[0], s: an('Stadtwerke Hannover AG').find(a => a.typ === 'RWA') }; }""")
+    d = st["d"]
+    assert d["vertrag"] == "Kein Wartungsvertrag" and d["soll"] == [False] * 4 and not d.get("ehemalig") and d["gekuendigt"]["vorher"]["vertrag"] == "Basis" \
+        and d["gekuendigt"]["vorher"]["soll"] == [False, False, False, True] and d["gekuendigt"]["datei"] == "zweit.csv" and d["gekuendigt"]["von"] == "Anna Admin", d
+    assert st["s"]["vertrag"] == "Basis", st["s"]   # nicht angekreuzt: unverändert
+    pg.goto(URL + "/#/"); time.sleep(0.5)
+    expect(pg.locator("table.k-ue a", has_text="Doppelt KG")).to_have_count(0)
+    pg.locator('select[data-c="ueFilter"]').select_option("ohnevertrag")
+    expect(pg.locator("table.k-ue a", has_text="Doppelt KG")).to_have_count(1)
+    pg.locator('select[data-c="ueFilter"]').select_option("")
+    pg.goto(URL + "/#/kundenimport")
     # Ausgabe als Excel
     with pg.expect_download() as dl: pg.click("text=Kundenliste als Excel-Datei ausgeben")
     pfad = "/tmp/ausgabe_kl.xlsx"; dl.value.save_as(pfad)
@@ -107,6 +133,21 @@ with sync_playwright() as p:
     expect(pg.locator(".karte.ok")).to_contain_text(re.compile(r"\b1 neue Anlage(?!n)"))
     pg.goto(URL + "/#/")
     expect(pg.locator("a", has_text="EMA 10357")).to_have_count(0)
+    # 1.6.0: gekündigte Anlage steht wieder in einer Liste → „wieder unter Vertrag“ mit dem Vertrag von vor der Kündigung, Hinweis „wieder sichtbar“
+    csv5 = "Kunde;KdName;Ort/PlZ;Straße;Kunden-Nr.;Typ;AdName\nDOPPELT;Doppelt KG;30159 Hannover;Weg 1;10005;Brandmeldeanlage;Halle\n"
+    open("/tmp/fuenft.csv", "w", encoding="cp1252").write(csv5)
+    pg.goto(URL + "/#/kundenimport")
+    pg.locator("#ki-datei").set_input_files("/tmp/fuenft.csv")
+    expect(pg.locator("li", has_text="Wieder unter Vertrag")).to_contain_text("Basis")
+    expect(pg.locator("td.meld", has_text="wieder sichtbar").first).to_be_attached()
+    pg.locator('[data-a="kiImport"]').click(); ok(pg)
+    expect(pg.locator(".karte.ok")).to_contain_text("1 Anlage wieder unter Vertrag")
+    time.sleep(0.5)
+    d = pg.evaluate("""async () => { const m = await import('/js/speicher.js'), k = m.liste('kunde', x => x.name === 'Doppelt KG')[0].id, o = m.liste('objekt', x => x.kunde === k).map(x => x.id);
+      return m.liste('anlage', a => o.includes(a.objekt))[0]; }""")
+    assert d["vertrag"] == "Basis" and d["soll"] == [False, False, False, True] and d["gekuendigt"]["vorher"]["vertrag"] == "Basis", d
+    pg.goto(URL + "/#/"); time.sleep(0.5)
+    expect(pg.locator("table.k-ue a", has_text="Doppelt KG")).to_have_count(1)
     b.close()
 print("Fehler:", "keine" if not fehler else "\n".join(fehler))
 sys.exit(1 if fehler else 0)

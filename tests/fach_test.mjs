@@ -5,12 +5,12 @@ const BASIS = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 let src = fs.readFileSync(BASIS + '/web/js/fach.js', 'utf8').replace(/^import .*$/gm, '');
 const kern = fs.readFileSync(BASIS + '/web/js/kern.js', 'utf8');
 const zahlSrc = kern.match(/export (const zahl[^\n]*|function zahl[\s\S]*?\n})/);
-const pre = `const VG = {}; const hol = id => id === 'vorgaben' ? VG : null; const liste = () => []; const S = { benutzer: { rolle: 'Administrator' } };
+const pre = `const VG = {}; const DBT = { objekt: [], anlage: [] }; const hol = id => id === 'vorgaben' ? VG : null; const liste = (art, f) => (DBT[art] || []).filter(x => !f || f(x)); const S = { benutzer: { rolle: 'Administrator' } };
 const sortDe = (a, b) => String(a||'').localeCompare(String(b||'')); const klein = s => String(s||'').toLowerCase(); const heute = () => '2026-12-04';
 const jahrVon = d => +String(d).slice(0,4); const quartalVon = d => Math.ceil(+String(d).slice(5,7)/3); const esc = s => s; const de = s => s;
 ${zahlSrc ? zahlSrc[0].replace(/^export /, '') : 'const zahl = v => parseFloat(String(v).replace(",", "."));'}
 `;
-const MOD = path.join(BASIS, 'tests', '.fach_mod.mjs'); fs.writeFileSync(MOD, pre + src + '\nexport { VG };');
+const MOD = path.join(BASIS, 'tests', '.fach_mod.mjs'); fs.writeFileSync(MOD, pre + src + '\nexport { VG, DBT };');
 globalThis.fetch = async () => ({ json: async () => JSON.parse(fs.readFileSync(BASIS + '/web/katalog.json', 'utf8')) });
 const F = await import(pathToFileURL(MOD).href + '?' + Date.now()); await F.katalogLaden();
 let ok = 0, nok = 0; const t = (b, n, x) => { if (b) ok++; else { nok++; console.log('FEHLER', n, x ?? ''); } };
@@ -81,6 +81,18 @@ fz = FA({ soll: B([0, 0, 0, 0]) }, '2026-12-04'); t(!fz.ueber.length && !fz.naec
 // Prüfpunkte nicht vorhandener Geräte (1.5.4)
 t(F.istUePunkt({ n: 'Übertragungseinheit' }) && F.istUePunkt({ n: 'Übertragung Störung' }) && F.istUePunkt({ n: 'Sonstige Übertragungen' }) && F.istUePunkt({ n: 'ÜE: Leitungsüberwachung' }) && !F.istUePunkt({ n: 'Übertragungswege (Ringe, Stichleitungen) einzeln geprüft' }) && !F.istUePunkt({ n: 'Betriebsbuch' }), 'Punkte zur Übertragungseinrichtung erkannt');
 t(F.punktFehlt({ typ: 'BMA', ohne: ['p1'] }, { id: 'p1', n: 'FAT' }) === 'ohne' && F.punktFehlt({ typ: 'BMA', ue: false }, { id: 'p2', n: 'Übertragung Feuer' }) === 'ue' && F.punktFehlt({ typ: 'BMA' }, { id: 'p2', n: 'Übertragung Feuer' }) === '' && F.punktFehlt({ typ: 'BMA' }, { id: 'p3', n: 'FBF' }) === '', 'Punkt fehlt an der Anlage: gemerkt / keine ÜE / vorhanden');
+// Kündigung je Anlage (1.6.0, Spec 4.6): „mit Vertrag“ = Vertrag nicht „Kein Wartungsvertrag“ und nicht ehemalig (leer = mit Vertrag)
+t(F.mitVertrag({ vertrag: '' }) && F.mitVertrag({}) && F.mitVertrag({ vertrag: 'Basis' }) && !F.mitVertrag({ vertrag: 'Kein Wartungsvertrag' }) && !F.mitVertrag({ vertrag: 'Basis', ehemalig: true }) && !F.mitVertrag({ vertrag: 'Kein Wartungsvertrag', gekuendigt: { datum: '2026-12-01' } }), 'mitVertrag: leer/Basis ja, Kein Wartungsvertrag/ehemalig nein');
+F.DBT.objekt.push({ id: 'o1', kunde: 'k1' }, { id: 'o2', kunde: 'k2' }, { id: 'o3', kunde: 'k3' }, { id: 'o4', kunde: 'k4' }, { id: 'o5', kunde: 'k5' });
+F.DBT.anlage.push({ id: 'a1', objekt: 'o1', vertrag: 'Kein Wartungsvertrag', gekuendigt: { datum: '2026-12-01' } }, { id: 'a2', objekt: 'o1', vertrag: 'Kein Wartungsvertrag' },
+  { id: 'a3', objekt: 'o2', vertrag: 'Kein Wartungsvertrag' }, { id: 'a4', objekt: 'o2', vertrag: '' }, { id: 'a5', objekt: 'o3', vertrag: 'Basis', ehemalig: true }, { id: 'a6', objekt: 'o5', vertrag: 'Premium' });
+t(!F.kundeSichtbar('k1'), 'kundeSichtbar: nur gekündigte Anlagen → ausgeblendet');
+t(F.kundeSichtbar('k2'), 'kundeSichtbar: eine Anlage mit (leerem) Vertrag genügt');
+t(!F.kundeSichtbar('k3'), 'kundeSichtbar: nur ehemalige Anlagen → ausgeblendet');
+t(F.kundeSichtbar('k4') && F.kundeSichtbar('k9'), 'kundeSichtbar: Kunde ohne Anlagen bleibt sichtbar (nicht gekündigt, z. B. frisch angelegt)');
+t(F.kundeSichtbar('k5'), 'kundeSichtbar: Anlage mit Vertrag');
+const KV = F.kundenVertrag(); t(KV.get('k1') === false && KV.get('k2') === true && !KV.has('k4') && F.kundeSichtbar('k1', KV) === false && F.kundeSichtbar('k4', KV) === true, 'kundenVertrag: einmal gerechnet, für viele Kunden wiederverwendbar');
+F.DBT.objekt.length = 0; F.DBT.anlage.length = 0;
 console.log(`Fachlogik: ${ok} bestanden, ${nok} fehlgeschlagen`);
 fs.unlinkSync(MOD);
 process.exit(nok ? 1 : 0);
