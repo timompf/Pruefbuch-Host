@@ -474,5 +474,30 @@ const anlagenVon = (s, kid) => { const o = s.alle('objekt').filter(x => x.kunde 
   const A2 = aenderungenAus(P, wahlStandard(P, { aenderungAus: new Set([`${z0.zeile}|0|vertrag`]) }), ctxFuer(s));
   pruefe(!A2.ops.some(o => o.id === 'a1'), 'Kündigung abgewählt: Anlage unverändert (Quartale bleiben)', A2.ops.map(o => o.id));
 }
+// ---------- Task 7 Fix-Runde 2: Träger einer Objekt-/Kundenänderung nie eine Fehlerzeile; Kündigung mit Intervall vollständig abwählbar
+{
+  const s = speicherNeu([{ id: 'k1', art: 'kunde', d: { name: 'Epsilon GmbH', nr: '500', strasse: '', plz: '', ort: '' } },
+    { id: 'o1', art: 'objekt', d: { kunde: 'k1', name: 'Halle', strasse: '', plz: '', ort: '' } },
+    { id: 'a1', art: 'anlage', d: { objekt: 'o1', typ: 'BMA', anr: '701', bez: 'BMA 701', vertrag: 'Basis', soll: [true, true, true, true] } },
+    { id: 'a2', art: 'anlage', d: { objekt: 'o1', typ: 'EMA', anr: '702', bez: 'EMA 702', vertrag: 'Basis', soll: [true, true, true, true] } }]);
+  const rows = [z('Epsilon GmbH', '500', 'Halle', { anr: '701', vertrag: 'Basis', wint: '999', str: 'Ring 9', ort: '30159 Hannover', sstr: 'Werkstr. 7', sort: '30159 Hannover' }),
+    z('Epsilon GmbH', '500', 'Halle', { typ: 'Einbruchmeldeanlage', anr: '702', vertrag: 'Basis', str: 'Ring 9', ort: '30159 Hannover', sstr: 'Werkstr. 7', sort: '30159 Hannover' })];
+  const P = planen(s, rows), st = P.zeilen.map(z => [z.zeile, z.status, z.kdiff.map(d => d.k), z.ob.flatMap(o => o.diff.map(d => d.k))]);
+  pruefe(P.zeilen[0].status === 'fehler' && P.zeilen[1].ob[0].diff.some(d => d.k === 'oadr') && P.zeilen[1].kdiff.some(d => d.k === 'kadr'), 'Fehlerzeile zuerst: Objekt- und Kundenänderung bei der gültigen Zeile', st);
+  const A = aenderungenAus(P, wahlStandard(P), ctxFuer(s));
+  pruefe(A.ops.filter(o => o.id === 'o1').length === 1 && A.ops.find(o => o.id === 'o1').felder.strasse === 'Werkstr. 7', 'genau eine Objekt-op (Anschrift ergänzt)', A.ops.map(o => o.id));
+  pruefe(A.ops.filter(o => o.id === 'k1').length === 1 && A.ops.find(o => o.id === 'k1').felder.strasse === 'Ring 9', 'genau eine Kunden-op (Anschrift ergänzt)', A.ops.map(o => o.id));
+}
+{
+  const s = speicherNeu([{ id: 'k1', art: 'kunde', d: { name: 'Zeta GmbH', nr: '600', strasse: 'Weg 1', plz: '30159', ort: 'Hannover' } },
+    { id: 'o1', art: 'objekt', d: { kunde: 'k1', name: 'Lager', strasse: 'Weg 1', plz: '30159', ort: 'Hannover' } },
+    { id: 'a1', art: 'anlage', d: { objekt: 'o1', typ: 'BMA', anr: '801', bez: 'BMA 801', vertrag: 'Basis', soll: [true, true, true, true], intervall: 3 } }]);
+  const P = planen(s, [z('Zeta GmbH', '600', 'Lager', { anr: '801', vertrag: OHNE, wint: '12' })]), z0 = P.zeilen[0];
+  pruefe(z0.ob[0].diff.some(d => d.k === 'vertrag' && d.kuendigung) && z0.ob[0].diff.some(d => d.k === 'soll') && z0.ob[0].diff.some(d => d.k === 'intervall'), 'Kündigung mit Wt-Intervall: soll und intervall im Plan', z0.ob[0].diff.map(d => d.k));
+  const A = aenderungenAus(P, wahlStandard(P, { aenderungAus: new Set([`${z0.zeile}|0|vertrag`]) }), ctxFuer(s));
+  pruefe(!A.ops.some(o => o.id === 'a1'), 'Kündigung abgewählt: weder Quartale noch Intervall geschrieben', A.ops.filter(o => o.id === 'a1').map(o => o.felder));
+  const A2 = aenderungenAus(P, wahlStandard(P), ctxFuer(s)), f = A2.ops.find(o => o.id === 'a1')?.felder || {};
+  pruefe(f.vertrag === OHNE && JSON.stringify(f.soll) === '[false,false,false,false]' && f.intervall === 12 && f.gekuendigt, 'Kündigung angenommen: Quartale aus, Intervall aus der Datei mit der Kündigung', f);
+}
 console.log(`Übernahme: ${ok} bestanden, ${nok} fehlgeschlagen`);
 process.exit(nok ? 1 : 0);

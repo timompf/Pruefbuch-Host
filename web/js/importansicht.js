@@ -76,7 +76,7 @@ function gegenueber(z) {
     if (!o.diff.length) { const a = hol(o.dbId) || {}; L.push({ feld: vor + 'Anlage', alt: [a.bez || o.typName, a.vertrag].filter(Boolean).join(' · '), neu: 'unverändert', art: 'gleich' }); }
     const kuend = o.diff.some(d => d.k === 'vertrag' && d.kuendigung);
     for (const d of o.diff) {
-      if (kuend && d.k === 'soll') { L.push({ feld: vor + d.feld, alt: d.alt, neu: d.neu, art: 'kuendigung', label: 'mit der Kündigung (folgt dem Häkchen „wird gekündigt“)' }); continue; }   // Quartale gehören zur Kündigung laut Datei
+      if (kuend && (d.k === 'soll' || d.k === 'intervall')) { L.push({ feld: vor + d.feld, alt: d.alt, neu: d.k === 'soll' ? 'keine' : d.neu, art: 'kuendigung', label: 'mit der Kündigung (folgt dem Häkchen „wird gekündigt“)' }); continue; }   // Quartale (immer aus) und Intervall gehören zur Kündigung laut Datei
       const label = d.k === 'reaktivieren' ? 'wieder unter Vertrag' : d.k === 'vertrag' && d.kuendigung ? 'wird gekündigt (laut Datei)' : `${d.feld} ${d.art === 'ergaenzt' ? 'ergänzt' : 'geändert'}`;
       L.push({ feld: vor + d.feld, alt: d.alt, neu: d.neu, art: d.k === 'vertrag' && d.kuendigung ? 'kuendigung' : d.art, key: `${z.zeile}|${i}|${d.k}`, label, marke: d.k === 'vertrag' && d.kuendigung ? 'dunkel' : d.k === 'reaktivieren' ? 'blau' : '' });
     }
@@ -103,7 +103,7 @@ export function zeileHtml(z, W, P) {
     ...(z.kunde.stufe === 'klaerung' ? [] : z.ob.filter(o => !o.doppelt).map(o => `<div><small class="mut">${esc(kurz(o))}${o.anr ? ' ' + esc(o.anr) : ''}</small> ${zuordText(o.zuordnung?.stufe || 'neu', o.zuordnung?.erkanntUeber, o.zuordnung?.grund)}</div>`))].join('');
   const obMarke = o => `<span class="marke ${o.doppelt ? 'grau' : zurueck(o) ? 'lila' : o.vorhanden ? (o.diff.length ? 'gelb' : 'grau') : 'blau'}" title="${esc(o.typName)}">${esc(kurz(o))}${o.anr ? ' ' + esc(o.anr) : ''}${zurueck(o) && z.status !== 'klaerung' ? ' (zurückgestellt)' : ''}</span>`;
   return `<tr data-zeile="${z.zeile}" class="${z.status === 'fehler' ? 'warn' : ''}${an || !schreibt(z) ? '' : ' aus'}">
-    <td class="ki-status"><span class="marke ${f}"${z.status === 'klaerung' ? ' title="zurückgestellt: Klärungsfall"' : ''}>${t}</span>${konf ? ' <span class="marke rot">Konflikt</span>' : ''}${rf.length ? ' <span class="marke gelb">Rückfrage</span>' : ''}${kuendDatei(z) ? ' <span class="marke dunkel">wird gekündigt</span>' : ''}<br><small class="mut">Zeile ${z.zeile}</small>${z.status === 'klaerung' ? '<br><small class="mut">zurückgestellt</small>' : ''}</td>
+    <td class="ki-status"><span class="marke ${f}"${z.status === 'klaerung' ? ' title="zurückgestellt: Klärungsfall"' : ''}>${t}</span>${konf ? ' <span class="marke rot">Konflikt</span>' : ''}${rf.length ? ' <span class="marke gelb">Rückfrage</span>' : ''}${kuendDatei(z) ? ' <span class="marke dunkel nowrap">wird gekündigt</span>' : ''}<br><small class="mut">Zeile ${z.zeile}</small>${z.status === 'klaerung' ? '<br><small class="mut">zurückgestellt</small>' : ''}</td>
     <td><b>${esc(z.w.name || '–')}</b><br><small class="mut">${esc(z.knr || '')}${z.kundeDb ? ' · vorhanden' : ''}</small></td>
     <td>${esc(z.w.bez || '')}<br><small class="mut">${adr(z.objAdr)}</small></td>
     <td>${z.ob.map(o => `<div>${esc(o.anr || '–')}</div>`).join('')}</td>
