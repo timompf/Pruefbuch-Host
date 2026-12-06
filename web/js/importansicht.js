@@ -14,6 +14,9 @@ const kurz = o => F.KAT.typen[o.typ]?.kurz || o.typName || o.typ;   // Kurzzeich
 const schreibt = z => z.status === 'neu' || z.status === 'geaendert';
 const kuendDatei = z => z.status !== 'fehler' && z.ob.some(o => o.diff.some(d => d.k === 'vertrag' && d.kuendigung));
 const warnt = z => z.status !== 'fehler' && z.m.some(([s]) => s === 'warnung' || s === 'konflikt');
+const KURZ = 120;   // lange Meldungen (Warnungen, Hinweise) in der Zeile gekürzt, ganz zum Aufklappen; Fehler und Konflikte immer ganz
+const meldung = (s, x) => s === 'fehler' || s === 'konflikt' || x.length <= KURZ + 20 ? `<div class="${s}">${STUFE[s]} ${esc(x)}</div>`
+  : `<details class="${s} lang"><summary>${STUFE[s]} ${esc(x.slice(0, x.lastIndexOf(' ', KURZ) > 60 ? x.lastIndexOf(' ', KURZ) : KURZ))} …</summary>${esc(x)}</details>`;
 
 /** Kacheln (Spec 4.8): [Schlüssel, Beschriftung, Statusfarbe, Zähler(P, zahlen), Filter(z)] – Zähler aus der Änderungsliste, wo sie vom Plan abweichen */
 export const KACHELN = [
@@ -71,7 +74,9 @@ function gegenueber(z) {
       return;
     }
     if (!o.diff.length) { const a = hol(o.dbId) || {}; L.push({ feld: vor + 'Anlage', alt: [a.bez || o.typName, a.vertrag].filter(Boolean).join(' · '), neu: 'unverändert', art: 'gleich' }); }
+    const kuend = o.diff.some(d => d.k === 'vertrag' && d.kuendigung);
     for (const d of o.diff) {
+      if (kuend && d.k === 'soll') { L.push({ feld: vor + d.feld, alt: d.alt, neu: d.neu, art: 'kuendigung', label: 'mit der Kündigung (folgt dem Häkchen „wird gekündigt“)' }); continue; }   // Quartale gehören zur Kündigung laut Datei
       const label = d.k === 'reaktivieren' ? 'wieder unter Vertrag' : d.k === 'vertrag' && d.kuendigung ? 'wird gekündigt (laut Datei)' : `${d.feld} ${d.art === 'ergaenzt' ? 'ergänzt' : 'geändert'}`;
       L.push({ feld: vor + d.feld, alt: d.alt, neu: d.neu, art: d.k === 'vertrag' && d.kuendigung ? 'kuendigung' : d.art, key: `${z.zeile}|${i}|${d.k}`, label, marke: d.k === 'vertrag' && d.kuendigung ? 'dunkel' : d.k === 'reaktivieren' ? 'blau' : '' });
     }
@@ -104,7 +109,7 @@ export function zeileHtml(z, W, P) {
     <td>${z.ob.map(o => `<div>${esc(o.anr || '–')}</div>`).join('')}</td>
     <td>${z.ob.map(o => `<div>${obMarke(o)}<br><small class="mut">${esc(o.typName)}${o.vorhanden && hol(o.dbId)?.bez ? ' · ' + esc(hol(o.dbId).bez) : ''}</small></div>`).join('')}${z.techniker ? `<small class="mut">Techniker: ${esc(z.techniker)}</small>` : ''}</td>
     <td class="ki-vorh">${vorh}</td><td class="ki-imp">${imp}</td>
-    <td class="ki-abw meld">${abw}${zeigeM.map(([s, x]) => `<div class="${s === 'konflikt' ? 'konflikt' : s}">${STUFE[s]} ${esc(x)}</div>`).join('')}${mi.length ? `<details><summary>${mehrzahl(mi.length, 'Hinweis', 'Hinweise')}</summary>${mi.map(([, x]) => `<div class="mut">${esc(x)}</div>`).join('')}</details>` : ''}</td>
+    <td class="ki-abw meld">${abw}${zeigeM.map(([s, x]) => meldung(s, x)).join('')}${mi.length ? `<details><summary>${mehrzahl(mi.length, 'Hinweis', 'Hinweise')}</summary>${mi.map(([, x]) => `<div class="mut">${esc(x)}</div>`).join('')}</details>` : ''}</td>
     <td class="ki-aktion">${aktion}${rf.map(o => `<div>${rfWahl(o)}</div>`).join('')}<div><button class="b mini" data-a="kiKorr" data-z="${z.zeile}">Korrigieren</button></div></td>
     <td class="ki-zuord">${zuord}</td></tr>`;
 }
@@ -113,7 +118,7 @@ export const tabelleHtml = (Z, W, P) => `<div class="tabelle-rahmen"><table clas
   ${Z.length ? Z.map(z => zeileHtml(z, W, P)).join('') : `<tr><td colspan="${KOPF.length}" class="leer">Keine Zeile passt zu Filter und Suche.</td></tr>`}</tbody></table></div>`;
 
 const RF_TEXT = { zusaetzlich: 'zusätzliche Anlage (eigene Anlage mit derselben Nummer)', spaeter: 'später klären (Klärungsfall, Anlage nicht anlegen)', ohne_anr: 'ohne Anlagennummer zuordnen', anr_ergaenzen: 'Anlagennummer trotzdem ergänzen' };
-const RF_KURZ = { zusaetzlich: 'zusätzliche Anlage', spaeter: 'später klären', ohne_anr: 'ohne Anl.-Nr.', anr_ergaenzen: 'Anl.-Nr. ergänzen' };
+const RF_KURZ = { zusaetzlich: 'zusätzlich', spaeter: 'später klären', ohne_anr: 'ohne Anl.-Nr.', anr_ergaenzen: 'Anl.-Nr. ergänzen' };
 const rfSelect = (r, w, label, kurz = false) => `<select data-c="kiRf" data-s="${esc(r.schluessel)}" aria-label="${esc(label)}" title="${esc(RF_TEXT[w])}">${(r.fall === 'ergaenzen' ? ['ohne_anr', 'anr_ergaenzen'] : ['zusaetzlich', 'spaeter']).map(v => `<option value="${v}" ${w === v ? 'selected' : ''}>${(kurz ? RF_KURZ : RF_TEXT)[v]}</option>`).join('')}</select>`;
 const seiteA = (a, quelle) => `<div><small class="mut">Kunde:</small> ${esc(a.kunde || '–')}</div><div><small class="mut">Objekt:</small> ${esc(a.objekt || '–')}</div><div><small class="mut">Anlage:</small> ${esc(a.bez || '–')} (${esc(F.typName(a.typ))})</div><div><small class="mut">Anl.-Nr.:</small> ${esc(a.anr || '–')}</div>${quelle ? `<small class="mut">${esc(quelle)}</small>` : ''}`;
 /** Rückfragen doppelte Anlagennummer (beide Arten) mit Vorhanden, Importiert, Unterschieden und Wahl */
@@ -122,7 +127,7 @@ export function rueckfragenHtml(P, wahl) {
   return `<div class="karte" id="ki-rueckfragen"><h2>Doppelte Anlagennummern <span class="mut">(${P.rueckfragen.length})</span></h2>
     <p class="mut">Nie zusammengeführt. „Neu“: Die Anlage würde mit einer schon vergebenen Nummer angelegt. „Ergänzen“: Die Anlage ist zugeordnet, ihre Nummer aus der Datei gehört im Bestand einer anderen Anlage.</p>
     <div class="tabelle-rahmen"><table class="liste k-rf"><thead><tr><th>Zeile</th><th>Vorhanden</th><th>Importiert</th><th>Unterschiede</th><th>Entscheidung</th></tr></thead><tbody>
-    ${P.rueckfragen.map(r => `<tr data-rf="${esc(r.schluessel)}" data-zeile="${r.zeile}"><td>Zeile ${r.zeile}<br><span class="marke gelb">${r.fall === 'ergaenzen' ? 'ergänzen' : 'neu'}</span></td>
+    ${P.rueckfragen.map(r => `<tr data-rf="${esc(r.schluessel)}" data-zeile="${r.zeile}"><td>Zeile ${r.zeile}<br><span class="marke gelb nowrap">${r.fall === 'ergaenzen' ? 'ergänzen' : 'neu'}</span></td>
       <td>${seiteA(r.vorhanden, r.quelle === 'datei' ? `Zeile ${r.vorhanden.zeile} dieser Datei` : 'im Bestand')}</td><td>${seiteA(r.importiert, `Zeile ${r.zeile}`)}</td>
       <td>${r.unterschiede.length ? `<ul class="schlicht">${r.unterschiede.map(u => `<li>${esc(u)}</li>`).join('')}</ul>` : '<span class="mut">keine</span>'}</td>
       <td>${rfSelect(r, wahl[r.schluessel] || r.wahl, `Rückfrage Zeile ${r.zeile}`)}</td></tr>`).join('')}</tbody></table></div></div>`;
@@ -151,7 +156,7 @@ export const AKTIONEN = [['kundenNeu', 'Neue Kunden'], ['kundenGeaendert', 'Kund
 export const NICHT = [['fehler', 'Zeilen mit Fehler (nicht übernommen)'], ['aus', 'Zeilen abgewählt'], ['klaerung', 'Zeilen zurückgestellt (Klärung)']];
 export function zahlenHtml(n, nicht = null, id = '') {
   const zeile = ([k, t]) => `<tr data-z="${k}" class="${n[k] || nicht?.[k] ? '' : 'null'}"><td>${t}</td><td class="zahl">${n[k] ?? nicht?.[k] ?? 0}</td></tr>`;
-  return `<table class="liste eng k-zahlen"${id ? ` id="${id}"` : ''}><thead><tr><th>Aktion</th><th>Anzahl</th></tr></thead><tbody>${AKTIONEN.map(zeile).join('')}${nicht ? NICHT.map(([k, t]) => zeile([k, t])).join('') : ''}</tbody></table>`;
+  return `<table class="liste eng k-zahlen breit"${id ? ` id="${id}"` : ''}><thead><tr><th>Aktion</th><th>Anzahl</th></tr></thead><tbody>${AKTIONEN.map(zeile).join('')}${nicht ? NICHT.map(([k, t]) => zeile([k, t])).join('') : ''}</tbody></table>`;
 }
 
 /** Importprotokoll (einstellung „importlog“): letzte Importe */

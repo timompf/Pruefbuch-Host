@@ -142,7 +142,7 @@ export function aenderungenAus(P, wahl = {}, ctx = {}) {
           else fa[d.k] = d.wert;
         }
         if (rf && rf.fall === 'ergaenzen' && rw === 'anr_ergaenzen' && ob.anr && !anrKern(a.anr)) fa.anr = ob.anr;   // Rückfrage: ANr trotz anderem Kunden ergänzen
-        if (fa.vertrag === OHNE_VERTRAG && a.vertrag !== OHNE_VERTRAG) { fa.gekuendigt = kuendigVermerk(a); zl.kuendigungen = 1; }   // Kündigung laut Datei: bisherigen Stand merken
+        if (fa.vertrag === OHNE_VERTRAG && a.vertrag !== OHNE_VERTRAG) { fa.gekuendigt = kuendigVermerk(a); fa.soll = [false, false, false, false]; zl.kuendigungen = 1; }   // Kündigung laut Datei: bisherigen Stand merken, Quartale immer aus
         if (Object.keys(fa).length) {
           fa.importiert = { ...(a.importiert && typeof a.importiert === 'object' ? a.importiert : {}), zuletzt: { datei, datum, zeile: z.zeile } };
           op('anlage', a.id, fa, `Anlage ${a.bez || a.anr || a.id} (Zeile ${z.zeile})`, { anlagenGeaendert: 1, ...zl });

@@ -71,8 +71,9 @@ ZEILEN = [   # Zeile 2 … 14 der Datei; erwartetes Ergebnis je Zeile im Komment
     ["Dietrich Metallbau GmbH & Co. KG", "30419 Hannover", "Industrieweg 12", "7020", "Brandmeldeanlage", "Halle Neu", "", "", "", "Basis", "9200"],             # 13 neu, ähnlicher Kunde
     ["Jacobs Kunststoff GmbH", "30880 Laatzen", "Werkstr. 8", "7008", "Einbruchmeldeanlage", "Spritzerei", "", "", "", "Basis", "8300"],                           # 14 Klärung Anlage
 ]
-# erwartete Zähler der Kacheln für diese Datei (Teilimport, Standardauswahl) – aus dem Plan bzw. aus der Änderungsliste (zahlen)
-SOLL = {"alle": 13, "kundenNeu": 3, "kundenVorhanden": 5, "kundenGeaendert": 2, "kundenKlaerung": 1, "anlagenNeu": 4, "anlagenVorhanden": 1, "anlagenGeaendert": 3,
+# erwartete Zähler der Kacheln für diese Datei (Teilimport, Standardauswahl) – aus dem Plan bzw. aus der Änderungsliste (zahlen).
+# Vorhandene Anlagen 2: Zeile 3 und Zeile 5 (deren Objektanschrift steht schon bei Zeile 4 – je Objekt nur einmal, Fix-Runde 1)
+SOLL = {"alle": 13, "kundenNeu": 3, "kundenVorhanden": 5, "kundenGeaendert": 2, "kundenKlaerung": 1, "anlagenNeu": 4, "anlagenVorhanden": 2, "anlagenGeaendert": 3,
         "anlagenKlaerung": 1, "anrDoppelt": 2, "adrKonflikt": 1, "reaktivierungen": 1, "fehler": 1, "kuendigung": 1}
 SPALTEN = ["Status", "Kunde", "Objekt", "ANr", "Anlage", "Vorhanden", "Importiert", "Abweichung", "Aktion", "Zuordnung"]
 
@@ -269,6 +270,7 @@ def a_layout(ctx, st):
     pg.locator("#ki-voll").check()
     for w in (390, 820, 1440):
         pg.set_viewport_size({"width": w, "height": 900}); pg.wait_for_timeout(500)
+        pg.evaluate("document.querySelector('#haupt').style.minHeight = ''")   # gehaltene Höhe eines vorigen Neuzeichnens (app.js) nicht mitfotografieren
         u, a = pg.evaluate(UEBERLAUF_JS), pg.evaluate(ABSTAND_JS)
         pruef(not u, "Importübersicht ohne Überlauf bei %d px" % w, u)
         pruef(not a, "Importübersicht: Abstände nach Skala, nichts überlappt bei %d px" % w, a)
@@ -393,8 +395,55 @@ def a_gross(ctx, st):
     pg.close()
 
 
+def a_fix1(ctx, st):
+    """Fix-Runde 1: Objektänderung bei zwei Anlagen eines Objekts nur einmal und wirklich abwählbar; Kündigung laut Datei ohne eigenes Häkchen
+    für die Quartale (immer aus); Korrigieren setzt die Abwahl der Zeile zurück; Neuplanung, wenn die Technikerliste nachkommt; kompakte Zusammenfassung am Handy."""
+    pg = seite(ctx); pg.goto(URL + "/#/"); pg.wait_for_timeout(400)
+    pg.evaluate("""async () => { const m = await import('/js/speicher.js'), alle = [true, true, true, true];
+      m.speichere('kunde', 'fk1', { name: 'Krüger Anlagenbau GmbH', nr: '7050', strasse: 'Ostring 1', plz: '30627', ort: 'Hannover' }); m.speichere('objekt', 'fo1', { kunde: 'fk1', name: 'Werk Ost', strasse: '', plz: '', ort: '', kontakte: [] });
+      for (const [id, typ, anr] of [['fa1', 'BMA', '7501'], ['fa2', 'EMA', '7502']]) m.speichere('anlage', id, { objekt: 'fo1', typ, anr, bez: typ + ' ' + anr, vertrag: 'Basis', techniker: 'Jörg Müller', soll: alle, gruppen: [], netz: [], steuer: [], seiten: {} });
+      m.speichere('kunde', 'fk2', { name: 'Lange Lager GmbH', nr: '7051', strasse: 'Hafenweg 3', plz: '30179', ort: 'Hannover' }); m.speichere('objekt', 'fo2', { kunde: 'fk2', name: 'Lager West', strasse: 'Hafenweg 3', plz: '30179', ort: 'Hannover', kontakte: [] });
+      m.speichere('anlage', 'fa3', { objekt: 'fo2', typ: 'BMA', anr: '7601', bez: 'BMA 7601', vertrag: 'Basis', techniker: 'Jörg Müller', soll: alle, gruppen: [], netz: [], steuer: [], seiten: {} }); }""")
+    pg.wait_for_timeout(500); pg.close()
+    p = os.path.join(TMP, "fix1.csv")
+    open(p, "w", encoding="utf-8").write("KdName;Kunden-Nr.;Ort/PlZ;Straße;Typ;AdName;Standort-Str.;Standort-Ort;Techniker;Vertrag;Anlagennummer\n"
+        "Krüger Anlagenbau GmbH;7050;30627 Hannover;Ostring 1;Brandmeldeanlage;Werk Ost;Werkstr. 5;30627 Hannover;Jörg Müller;Basis;7501\n"
+        "Krüger Anlagenbau GmbH;7050;30627 Hannover;Ostring 1;Einbruchmeldeanlage;Werk Ost;Werkstr. 5;30627 Hannover;Jörg Müller;Basis;7502\n"
+        "Lange Lager GmbH;7051;30179 Hannover;Hafenweg 3;Brandmeldeanlage;Lager West;;;Jörg Müller;Kein Wartungsvertrag;7601\n")
+    pg = oeffnen(ctx, p)
+    o = pg.locator('input[data-c="kiAend"][data-k$="|oadr"]')
+    pruef(o.count() == 1, "Objektanschrift bei zwei Anlagen desselben Objekts nur einmal zur Wahl", o.count())
+    pruef(pg.locator('input[data-c="kiAend"][data-k="4|0|soll"]').count() == 0 and pg.locator('input[data-c="kiAend"][data-k="4|0|vertrag"]').count() == 1
+          and "mit der Kündigung" in pg.locator('table.k-imp tr[data-zeile="4"] td.ki-abw').inner_text(), "Kündigung laut Datei: Quartale ohne eigenes Häkchen (gehören zur Kündigung)")
+    # Korrigieren setzt die Abwahl der Zeile zurück (Schlüssel hängen an der Anlagenposition)
+    k = o.get_attribute("data-k"); z = k.split("|")[0]
+    o.uncheck(); pruef(not pg.locator('input[data-k="%s"]' % k).is_checked(), "abgewählt")
+    pg.locator('table.k-imp tr[data-zeile="%s"] [data-a="kiKorr"]' % z).click(); pg.locator("dialog[open] button[value=ok]").last.click(); pg.wait_for_timeout(400)
+    pruef(pg.locator('input[data-k="%s"]' % k).is_checked(), "nach „Korrigieren“ ist die Abwahl der Zeile zurückgesetzt")
+    pg.locator('input[data-k="%s"]' % k).uncheck()
+    # Zusammenfassung am Handy kompakt (Tabelle, keine Karten)
+    pg.set_viewport_size({"width": 390, "height": 844}); pg.wait_for_timeout(300)
+    pg.locator('[data-a="kiImport"]').click(); pg.wait_for_timeout(300)
+    pruef(not pg.evaluate("document.querySelector('#ki-zusammenfassung').classList.contains('karten')") and pg.evaluate("document.querySelector('#ki-zusammenfassung tbody tr').getBoundingClientRect().height") < 60,
+          "Zusammenfassung am Handy als kompakte Tabelle", pg.evaluate("document.querySelector('#ki-zusammenfassung').className"))
+    pg.screenshot(path="%s/zusammenfassung_390.png" % SHOTS)
+    pg.locator("dialog[open] button[value=ok]").last.click(); expect(pg.locator("#ki-ergebnis")).to_be_visible(); pg.wait_for_timeout(500)
+    b = json.loads(bestand(pg)); ob = [x for x in b["o"] if x["id"] == "fo1"][0]; a3 = [x for x in b["a"] if x["id"] == "fa3"][0]
+    pruef(not ob.get("strasse") and not ob.get("plz"), "abgewählte Objektanschrift nicht geschrieben (zwei Anlagen im Objekt)", ob)
+    pruef(a3["vertrag"] == KW and a3["soll"] == [False] * 4 and a3.get("gekuendigt"), "Kündigung laut Datei: Quartale aus", a3)
+    pg.close()
+    # Technikerliste kommt nach dem Planen: beim nächsten Zeichnen neu geplant, keine falschen „kein Benutzer“-Warnungen
+    pg = oeffnen(ctx, p)
+    pg.evaluate("async () => { const F = await import('/js/fach.js'); window.__t = F.technikerListe(); F.technikerSetzen([]); }")
+    pg.locator("#ki-datei").set_input_files(p); pg.wait_for_timeout(500)
+    pruef("kein Benutzer" in pg.locator("table.k-imp").inner_text(), "ohne Technikerliste: Warnung „kein Benutzer“ (Ausgangslage)")
+    pg.evaluate("async () => { const F = await import('/js/fach.js'); F.technikerSetzen(window.__t); (await import('/js/kern.js')).UI.neuZeichnen(); }"); pg.wait_for_timeout(600)
+    pruef("kein Benutzer" not in pg.locator("table.k-imp").inner_text(), "Technikerliste nachgekommen: neu geplant, Warnung weg")
+    pg.close()
+
+
 ABSCHNITTE = {"kacheln": a_kacheln, "filter": a_filter, "spalten": a_spalten, "aenderungen": a_aenderungen, "rueckfragen": a_rueckfragen, "kuendigung": a_kuendigung,
-              "layout": a_layout, "uebernahme": a_uebernahme, "nurklaerung": a_nurklaerung, "uebersicht": a_uebersicht, "gross": a_gross}
+              "layout": a_layout, "uebernahme": a_uebernahme, "nurklaerung": a_nurklaerung, "uebersicht": a_uebersicht, "fix1": a_fix1, "gross": a_gross}
 
 if __name__ == "__main__":
     with sync_playwright() as p:

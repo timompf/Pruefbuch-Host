@@ -71,7 +71,7 @@ A.btLaden = async el => {
 };
 async function technikerHolen() {
   try { const i = await api('ich'); if (i.benutzer) { S.benutzer = { ...S.benutzer, ...i.benutzer }; await SP.metaSetz('sitzung', { token: S.token, benutzer: S.benutzer, kennung: S.kennung }); } if (i.server) await SP.serverMerken(i.server); } catch (e) { /* offline */ }
-  try { const x = await api('techniker'); F.technikerSetzen(x.liste); await SP.metaSetz('techniker', x.liste); }
+  try { const x = await api('techniker'); F.technikerSetzen(x.liste); await SP.metaSetz('techniker', x.liste); if (aktuelleAnsicht === 'kundenimport') neuZeichnenBald(); }   // offene Importvorschau neu planen
   catch (e) { F.technikerSetzen((await SP.metaHol('techniker')) || []); }
 }
 

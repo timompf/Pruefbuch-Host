@@ -1,7 +1,7 @@
 // BMA Servicebuch – Kundenliste importieren (Vorschau mit Prüfung je Zeile, Korrigieren, Zusammenführen) und als Excel-Datei ausgeben.
 // Zustand, Lesen/Zuordnen und Übernahme; die Darstellung der Importübersicht (Spec 4.8) steht in importansicht.js
 import { A, UI, $, esc, dialog, felder, lesen, toast, mehrzahl, heute, herunterladen, uid, klein } from './kern.js';
-import { hol, liste, speichere, S, schnappschuss, zuruecksetzen, verwerfeNeu, stapel } from './speicher.js';
+import { hol, liste, speichere, S, schnappschuss, zuruecksetzen, verwerfeNeu, stapel, beobachte } from './speicher.js';
 import * as F from './fach.js';
 import { tabelleLesen } from './importe.js';
 import { kundenPlanen, NAMEN, FELDER_EDIT, LISTE_KOPF, kundenlisteZeilen } from './kundenplan.js';
@@ -26,8 +26,12 @@ function dbStand() {
 function planen() {
   KI.fehler = ''; KI.plan = null;
   if (!KI.rows) return;
+  KI.planTech = techStand(); KI.veraltet = false;
   try { KI.plan = kundenPlanen(KI.rows, KI.opt, dbStand()); } catch (e) { if (!e.planFehler) console.error(e); KI.fehler = e.message; }
 }
+const techStand = () => JSON.stringify(F.technikerListe());
+// Bestand geändert (Abgleich, andere Ansicht) oder Technikerliste nachgeladen: beim nächsten Zeichnen neu planen (sonst falsche „kein Benutzer“-Warnungen bzw. veraltete Vorschau)
+beobachte((ids, quelle) => { if (quelle !== 'status' && KI.rows && ids?.length) KI.veraltet = true; });
 /** Auswahl für aenderungenAus (Spec 4.6/4.9): abgewählte Zeilen, Rückfragen, angekreuzte Kündigungen (nur mit „vollständig“), abgewählte Einzeländerungen */
 const wahl = P => ({ aus: new Set(P.zeilen.filter(z => (z.status === 'neu' || z.status === 'geaendert') && KI.aus.has(z.zeile)).map(z => z.zeile)), rueckfragen: { ...KI.rueckfragen }, kuendigen: new Set(kuendigWahl(P)), aenderungAus: new Set(KI.aenderungAus) });
 const ctxAus = (vorschau = false) => { let n = 0; return { hol, alle: art => liste(art), uid: vorschau ? art => `vorschau-${art}-${++n}` : art => uid(art[0]), datei: KI.datei, datum: heute(), zeit: new Date().toISOString(), von: S.benutzer?.name || '',
@@ -43,6 +47,7 @@ const klaerungLink = () => `<a id="ki-klaerung-link" href="#/vorgaenge/klaerung"
 export function kundenImportAnsicht(el = $('#haupt')) {
   if (!F.darf(3)) KI.opt.unbekannteTypen = 'auslassen';   // Anlagentypen (Einstellungen) schreibt nur der Administrator
   if (!F.darf(2)) { el.innerHTML = '<h1>Kundenliste importieren</h1><p class="hinweis">Dafür ist die Rolle Projektleiter nötig.</p>'; return; }
+  if (KI.rows && (KI.veraltet || (KI.plan && KI.planTech !== techStand()))) planen();
   const P = KI.plan, o = KI.opt;
   const opt = (k, werte, t) => `<label>${t} <select data-c="kiOpt" data-k="${k}">${werte.map(([v, x]) => `<option value="${v}" ${o[k] === v ? 'selected' : ''}>${x}</option>`).join('')}</select></label>`;
   let h = `<p class="pfad"><a href="#/">Übersicht</a> › Kundenliste importieren</p><div class="titelzeile"><h1>Kundenliste importieren</h1><div class="knopfreihe"><button class="b" data-a="kiAusgabe">Kundenliste als Excel-Datei ausgeben</button></div></div>
@@ -127,7 +132,7 @@ A.kiKorr = async el => {
   const ok = await dialog(`Zeile ${z.zeile} korrigieren`, `<p class="mut">Die Korrektur gilt nur für diesen Import; die Datei bleibt unverändert.</p><div class="raster">${felder(FELDER_EDIT.map(f => [f, NAMEN[f], 'text', { max: 200 }]), z.roh, 'kk-')}</div>`, {
     breit: true, okText: 'Übernehmen', beiOk: d => { const x = lesen(d), k = {}; for (const f of FELDER_EDIT) if ((x[f] || '') !== (z.roh[f] || '')) k[f] = x[f]; if (Object.keys(k).length) KI.opt.korrekturen[z.zeile] = { ...(KI.opt.korrekturen[z.zeile] || {}), ...k }; }
   });
-  if (ok) neu();
+  if (ok) { for (const k of [...KI.aenderungAus]) if (k.startsWith(z.zeile + '|')) KI.aenderungAus.delete(k); neu(); }   // Schlüssel hängen an der Anlagenposition: nach der Korrektur neu wählen
 };
 /** Importieren: neu planen (Bestand seit der Vorschau geändert?), Zusammenfassung mit genauen Zahlen; erst nach „Importieren“ wird geschrieben (Spec 4.8/4.9) */
 A.kiImport = async () => {

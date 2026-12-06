@@ -471,9 +471,9 @@ button.kachel>span{font-size:.86rem;line-height:1.25}
 .ki-datei{display:flex;flex-wrap:wrap;gap:var(--a2) var(--a3);align-items:center}
 .ki-klaerung{margin:0}.ki-seiten{justify-content:space-between}.ki-seiten>span{color:var(--mut)}
 table.k-imp{table-layout:fixed;min-width:64rem}table.liste.karten.k-imp{min-width:0;table-layout:auto}
-table.k-imp th:nth-child(1){width:8.5%}table.k-imp th:nth-child(2){width:10%}table.k-imp th:nth-child(3){width:9%}table.k-imp th:nth-child(4){width:5%}table.k-imp th:nth-child(5){width:10%}
-table.k-imp th:nth-child(6),table.k-imp th:nth-child(7){width:12%}table.k-imp th:nth-child(8){width:14.5%}table.k-imp th:nth-child(9){width:10%}table.k-imp th:nth-child(10){width:9%}
-table.k-imp td{overflow-wrap:break-word;hyphens:auto}table.k-imp select{width:100%;min-width:0;margin-bottom:var(--a1)}
+table.k-imp th:nth-child(1){width:8%}table.k-imp th:nth-child(2){width:9%}table.k-imp th:nth-child(3){width:8%}table.k-imp th:nth-child(4){width:5%}table.k-imp th:nth-child(5){width:8%}
+table.k-imp th:nth-child(6),table.k-imp th:nth-child(7){width:11%}table.k-imp th:nth-child(8){width:18%}table.k-imp th:nth-child(9){width:11%}table.k-imp th:nth-child(10){width:11%}
+table.k-imp td{overflow-wrap:break-word;hyphens:auto}table.k-imp select{width:100%;min-width:0;margin-bottom:var(--a1);font-size:.86rem;padding-left:4px;padding-right:2px}
 table.k-imp tr.aus>td{opacity:.6}
 .k-imp .dz{min-height:2.7em;padding:var(--a1) 0;border-top:1px dashed var(--linie)}.k-imp .dz:first-child{border-top:0;padding-top:0}
 .k-imp .dz>small{display:block;font-size:.75rem;line-height:1.2}.k-imp .dz .check{margin:0;align-items:flex-start}
@@ -495,3 +495,7 @@ table.liste.karten.k-rf select{width:100%}
 table.liste.karten.k-imp>tbody>tr,table.liste.karten.k-rf>tbody>tr,table.liste.karten.k-kuend>tbody>tr{align-items:start}
 #ki-kopf>p:first-child{margin-top:0}
 @media (max-width:700px){.ki-kacheln{grid-template-columns:repeat(2,minmax(0,1fr))}button.kachel>b{font-size:1.35rem}}
+/* 1.6.0 Fix-Runde 1: lange Meldungen gekürzt (aufklappbar), Marken ohne Umbruch im Wort, Zahlentabelle kompakt */
+.k-imp .meld details.lang{font-size:.85rem;margin:var(--a1) 0}.k-imp .meld details.lang>summary{cursor:pointer;list-style-position:inside}.k-imp .meld details.warnung{color:var(--gelb)}.k-imp .meld details.info{color:var(--mut)}
+.marke.nowrap{white-space:nowrap;overflow-wrap:normal}
+table.k-zahlen.breit{display:table;width:100%;overflow:visible}table.k-zahlen td{padding:3px 7px}
