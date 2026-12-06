@@ -370,5 +370,24 @@ p = kundenPlanen([H, zA('Haus A', 'Brandmeldeanlage', '1010'), zA('Lager', 'Einb
 pruefe(!rf(p).length && hatM(p, 'info', /01010.*ähnelt.*1010.*Zeile 2/, 1), `Datei: ANr 01010 ähnelt 1010 → Hinweis (${JSON.stringify(p.zeilen[1].m)})`);
 p = kundenPlanen([H, zA('Haus A', 'Brandmeldeanlage', '01003')], {}, dbAn([W3]));
 pruefe(zu(p).stufe === 'neu' && !rf(p).length && hatM(p, 'info', /Ähnliche Anlagennummer im Bestand: .*1003.*Schmidt Bau AG/), `Bestand: ANr 1003 bei anderem Kunden ähnelt 01003 → Hinweis (${JSON.stringify(p.zeilen[0].m)})`);
+// Fix-Runde 2 (Review Task 3)
+// 1. Zeile ohne Kundennamen, deren ANr es schon gibt: kein Absturz des ganzen Plans, nur diese Zeile ist fehlerhaft
+let absturz = '';
+try { p = kundenPlanen([H, ['', '', '', '', '', '', '', 'Brandmeldeanlage', 'Halle', '', '', '', '', '', '', '1003', '', ''], zA('Haus A', 'Brandmeldeanlage', '1000')], {}, dbAn([W3, { id: 'a1', objekt: 'oA', typ: 'BMA', anr: '1000', bez: 'BMA 1000' }])); } catch (e) { absturz = e.message; }
+pruefe(!absturz && p.zeilen[0].status === 'fehler' && hatM(p, 'fehler', /KdName/) && zu(p, 1).dbId === 'a1' && !rf(p).length, `Zeile ohne Kundennamen mit vorhandener ANr: kein Absturz (${absturz})`);
+absturz = '';
+try { p = kundenPlanen([H, zA('Haus A', 'Brandmeldeanlage', '1010'), ['', '', '', '', '', '', '', 'Einbruchmeldeanlage', 'Halle', '', '', '', '', '', '', '1010', '', '']], {}, dbAn([])); } catch (e) { absturz = e.message; }
+pruefe(!absturz && p.zeilen[1].status === 'fehler' && p.zeilen[0].status === 'neu', `Zeile ohne Kundennamen mit ANr einer früheren Zeile: kein Absturz (${absturz})`);
+// 2. P3: Anlage, die die ANr einer zurückgestellten Anlage trägt, wird nicht „nicht in der Liste“ vorgeschlagen
+p = kundenPlanen([H, zA('Haus B', 'Brandmeldeanlage', '1000')], {}, dbAn([{ id: 'a9', objekt: 'oB', typ: 'BMA', anr: '2000', bez: 'BMA 2000' }, { id: 'a1', objekt: 'oA', typ: 'BMA', anr: '1000', bez: 'BMA 1000' }], [OA, OB, OW]));
+pruefe(zu(p).stufe === 'klaerung' && zu(p).grund === 'neue Anlagennummer?' && !p.fehlend.some(a => a.id === 'a1' || a.id === 'a9'), `P3: ANr-Träger a1 einer zurückgestellten Anlage nicht in fehlend (${JSON.stringify(zu(p))} ${JSON.stringify(p.fehlend.map(a => a.id))})`);
+p = kundenPlanen([H, zA('Haus B', 'Brandmeldeanlage', '01000'), zA('Haus B', 'Brandmeldeanlage', '')], {}, dbAn([{ id: 'a9', objekt: 'oB', typ: 'BMA', anr: '', bez: 'BMA' }, { id: 'a8', objekt: 'oB', typ: 'BMA', anr: '', bez: 'BMA' }, { id: 'a1', objekt: 'oA', typ: 'BMA', anr: '1000', bez: 'BMA 1000' }], [OA, OB, OW]));
+pruefe(zu(p).stufe === 'klaerung' && !p.fehlend.some(a => a.id === 'a1'), `ANr-Träger mit ähnlicher ANr (Kern gleich) einer zurückgestellten Anlage nicht in fehlend (${JSON.stringify(p.fehlend.map(a => a.id))})`);
+// 3. Platzhalter als ANr („-“, „/“, „—“) = keine ANr: keine Doppel-/Rückfrage-/Ähnlichkeitslogik
+p = kundenPlanen([H, zA('Haus A', 'Brandmeldeanlage', '-'), zA('Lager', 'Einbruchmeldeanlage', '-'), zA('Halle', 'Brandmeldeanlage', '/'), zA('Keller', 'Brandmeldeanlage', '—')], {}, dbAn([{ ...W3, anr: '-' }]));
+pruefe(!rf(p).length && !p.zeilen.some(x => x.m.some(([, t]) => /steht schon in Zeile|ähnelt|Ähnliche Anlagennummer|gibt es schon/.test(t))) && p.zeilen.every(x => x.status === 'neu' && x.ob[0].anr === '') && hatM(p, 'info', /Platzhalter/),
+  `Platzhalter-ANr wie keine ANr (${JSON.stringify([rf(p), p.zeilen.map(x => [x.status, x.ob[0].anr, x.m.map(m => m[1])])])})`);
+p = kundenPlanen([H, zA('Haus A', 'Brandmeldeanlage', '1005')], {}, dbAn([{ ...BMA5, anr: '-' }]));
+pruefe(zu(p).stufe === 'sicher' && zu(p).dbId === 'a5', `Bestand mit Platzhalter-ANr gilt als ohne ANr (${JSON.stringify(zu(p))})`);
 console.log(`Kundenlisten-Tests: ${ok} bestanden, ${nok} fehlgeschlagen`);
 process.exit(nok ? 1 : 0);
