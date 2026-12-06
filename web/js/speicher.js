@@ -29,7 +29,8 @@ function persist(recs, weg = []) {
   if ((!recs.length && !weg.length) || S.geraet || !idb) return Promise.resolve();      // auf einem Gerät liegen die Daten verschlüsselt im Servicebuch des Geräts – die Oberfläche hält sie nur im Arbeitsspeicher
   return new Promise((res, rej) => {
     const t = idb.transaction('daten', 'readwrite'), s = t.objectStore('daten');
-    t.oncomplete = res; t.onerror = () => rej(t.error); t.onabort = () => rej(t.error || new Error('Speichern abgebrochen'));      // nie halb geschrieben: ein Abbruch verwirft die ganze Transaktion
+    const fehl = e => new Error((e?.target?.error || t.error || {}).message || 'Speichern abgebrochen');   // im onerror ist t.error noch leer: der Fehler steckt im Ereignis
+    t.oncomplete = res; t.onerror = e => rej(e?.target?.error || t.error || fehl(e)); t.onabort = e => rej(t.error || e?.target?.error || fehl(e));      // nie halb geschrieben: ein Abbruch verwirft die ganze Transaktion
     try {
       for (const r of recs) s.put({ id: r.id, art: r.art, d: r.d, v: r.v, weg: r.weg, dirty: r.dirty, wegDirty: r.wegDirty || false });
       for (const id of weg) s.delete(id);
@@ -95,7 +96,7 @@ export function loesche(id) {
   geschrieben(r, true);
 }
 function bald() { clearTimeout(timer); timer = setTimeout(abgleich, VERZUG); }
-const fehlerMelden = e => toast('Speichern auf dem Gerät fehlgeschlagen: ' + e.message, 'fehler');
+const fehlerMelden = e => toast('Speichern auf dem Gerät fehlgeschlagen: ' + (e?.message || 'unbekannter Fehler'), 'fehler');
 // Gebündeltes Schreiben (große Importe): während stapel(fn) merken speichere/loesche/zuruecksetzen/verwerfeNeu nur, was zu schreiben ist;
 // am Ende eine IndexedDB-Transaktion, ein zaehlen, eine Meldung mit allen Kennungen, ein bald() – auch nach einer Ausnahme in fn (nach dem Rücksetzen)
 let offenerStapel = null;   // { recs: Map(id → Datensatz), weg: Set(id), ids: Set(id), bald }

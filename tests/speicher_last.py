@@ -64,12 +64,20 @@ with sync_playwright() as p:
     pruefe(n == [5000, "Kunde 7", False, "BMA 17", 5000], f"nach Neuladen: Stand wie vor der Ausnahme ({n})")
     # Task 6: Abbruch der Transaktion – ein synchroner Fehler mitten im Schreiben (put wirft beim 16. Datensatz, wie DataCloneError) darf nichts teilweise schreiben
     e = pg.evaluate("""async () => { const SP = await import('/js/speicher.js'); let meld = 0; const aus = [];
-      const put = IDBObjectStore.prototype.put; let n = 0; IDBObjectStore.prototype.put = function (...a) { if (a[0]?.id?.startsWith('ab') && ++n === 16) throw new DOMException('Test: nicht speicherbar', 'DataCloneError'); return put.apply(this, a); };
+      window.__ur = 0; addEventListener('unhandledrejection', () => window.__ur++); const put = IDBObjectStore.prototype.put; let n = 0; IDBObjectStore.prototype.put = function (...a) { if (a[0]?.id?.startsWith('ab') && ++n === 16) throw new DOMException('Test: nicht speicherbar', 'DataCloneError'); return put.apply(this, a); };
       try { SP.stapel(() => { for (let i = 0; i < 20; i++) SP.speichere('anlage', 'ab' + i, { bez: 'Abbruch ' + i, objekt: 'olast', typ: 'BMA' }); }); } catch (x) { aus.push('wurf ' + x.message); }
       await new Promise(r => setTimeout(r, 500)); IDBObjectStore.prototype.put = put;
       const keys = await new Promise(res => { const q = indexedDB.open('bma-servicebuch'); q.onsuccess = () => { const r = q.result.transaction('daten').objectStore('daten').getAllKeys(); r.onsuccess = () => { q.result.close(); res(r.result); }; }; });
-      return { inIdb: keys.filter(k => k.startsWith('ab')).length, imSpeicher: SP.liste('anlage').filter(a => a.id.startsWith('ab')).length, toast: document.body.innerText.includes('Speichern auf dem Gerät fehlgeschlagen'), aus }; }""")
-    pruefe(e["inIdb"] == 0 and e["toast"], f"Abbruch: nichts teilweise in IndexedDB, Fehlermeldung sichtbar ({e})")
+      return { inIdb: keys.filter(k => k.startsWith('ab')).length, imSpeicher: SP.liste('anlage').filter(a => a.id.startsWith('ab')).length, toast: document.body.innerText.includes('Speichern auf dem Gerät fehlgeschlagen'), anzToast: (document.body.innerText.match(/Speichern auf dem Gerät fehlgeschlagen/g) || []).length, ur: window.__ur, aus }; }""")
+    pruefe(e["inIdb"] == 0 and e["toast"] and e["anzToast"] == 1 and e["ur"] == 0, f"Abbruch: nichts teilweise in IndexedDB, Fehlermeldung sichtbar ({e})")
+    # asynchroner Fehler (Request scheitert mit ConstraintError → t.error ist im onerror noch leer): genau eine Meldung, keine unbehandelte Ablehnung
+    e2 = pg.evaluate("""async () => { const SP = await import('/js/speicher.js'); window.__ur = 0;
+      const put = IDBObjectStore.prototype.put; IDBObjectStore.prototype.put = function (...a) { if (a[0]?.id === 'as3') { this.add(a[0]); this.add(a[0]); return put.apply(this, a); } return put.apply(this, a); };
+      const vor = (document.body.innerText.match(/Speichern auf dem Gerät fehlgeschlagen/g) || []).length;
+      SP.speichere('anlage', 'as3', { bez: 'Async', objekt: 'olast', typ: 'BMA' });
+      await new Promise(r => setTimeout(r, 600)); IDBObjectStore.prototype.put = put;
+      return { neu: (document.body.innerText.match(/Speichern auf dem Gerät fehlgeschlagen/g) || []).length - vor, ur: window.__ur }; }""")
+    pruefe(e2["ur"] == 0 and e2["neu"] == 1, f"asynchroner Fehler: genau eine Meldung, keine unbehandelte Ablehnung ({e2})")
     b.close()
 print(f"Speicher-Last: {ok[0]} bestanden, {len(fehler)} fehlgeschlagen")
 sys.exit(1 if fehler else 0)
