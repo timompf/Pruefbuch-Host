@@ -1,0 +1,75 @@
+// Abgleich-Grundlagen (Namen, Anschriften, Anlagennummern, Fachwörterbuch). Aufruf: node tests/abgleich_test.mjs
+import path from 'path'; import { fileURLToPath, pathToFileURL } from 'url';
+const BASIS = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+const A = await import(pathToFileURL(BASIS + '/web/js/abgleich.js').href);
+let ok = 0, nok = 0; const t = (b, n, x) => { if (b) ok++; else { nok++; console.log('FEHLER', n, x ?? ''); } };
+
+// Namen
+const n = (a, b) => A.nameVergleich(a, b).stufe;
+for (const [a, b] of [['Müller GmbH', 'MÜLLER GMBH'], ['Elektro Schmidt GmbH', 'Elektro-Schmidt GmbH'], ['Beispiel & Partner GmbH', 'Beispiel und Partner GmbH'],
+  ['Hans Müller GmbH', 'Müller, Hans GmbH'], ['Musterfirma GmbH', 'Muster Firma GmbH'], ['Elektro Müller GmbH', 'Elektro Mueller GmbH'], ['Beispiel u. Partner GmbH', 'Beispiel & Partner GmbH']])
+  t(n(a, b) === 'gleich' && n(b, a) === 'gleich', `Name gleich: ${a} / ${b}`, A.nameVergleich(a, b));
+for (const [a, b] of [['Schmidt Gebäudeservice', 'Schmidt Gebäudeservcie'], ['ABC Gebäudetechnik', 'ABC Gebäudetechnik GmbH'], ['Beispiel Elektrotechnik GmbH', 'Beispiel Elektrotechnik']])
+  t(n(a, b) === 'aehnlich' && n(b, a) === 'aehnlich', `Name ähnlich: ${a} / ${b}`, A.nameVergleich(a, b));
+t(n('Müller GmbH', 'Meyer GmbH') === 'verschieden', 'Müller/Meyer verschieden', A.nameVergleich('Müller GmbH', 'Meyer GmbH'));
+t(n('Elektro Müller GmbH', 'Heizung Becker GmbH') === 'verschieden', 'ganz anders verschieden');
+t(n('', 'Müller') === 'verschieden', 'leerer Name verschieden');
+const k = A.nameSchluessel('Müller, Hans GmbH');
+t(k.rf === 'gmbh' && k.woerter.join(' ') === 'hans mueller' && k.schluessel === 'hans mueller', 'nameSchluessel', k);
+t(A.nameSchluessel('Beispiel GmbH & Co. KG').rf === 'gmbh co kg' && A.nameSchluessel('Beispiel GmbH & Co. KG').woerter.join(' ') === 'beispiel', 'GmbH & Co. KG', A.nameSchluessel('Beispiel GmbH & Co. KG'));
+t(A.nameSchluessel('Meier e.K.').rf === 'ek' && A.nameSchluessel('Meier e.K.').schluessel === 'meier', 'e.K.');
+t(A.nameSchluessel('Test').rf === '', 'ohne Rechtsform');
+
+// Anschrift
+const ad = (s1, p1, o1, s2, p2, o2) => A.adrVergleich(A.adresse(s1, p1, o1), A.adresse(s2, p2, o2));
+t(ad('Hauptstr. 12a', '30159', 'Hannover', 'Hauptstraße 12 a', '30159', 'Hannover') === 'gleich', 'Hauptstr. 12a = Hauptstraße 12 a');
+t(ad('Haupt-Strasse 3', '30159', 'Hannover', 'Hauptstr 3', '30159', 'hannover') === 'gleich', 'strasse = str');
+t(ad('Hauptstr. 12', '', '', 'Hauptstr. 12', '30159', 'Hannover') === 'ergaenzbar', 'leere Seite ergänzbar');
+t(ad('', '', '', 'Hauptstr. 12', '30159', 'Hannover') === 'ergaenzbar', 'alles leer ergänzbar');
+t(ad('Hauptstr. 12', '30159', 'Hannover', 'Hauptstr. 12', '30161', 'Hannover') === 'widerspruch', 'andere PLZ widerspruch');
+t(ad('Hauptstr. 12', '30159', 'Hannover', 'Hauptstr. 14', '30159', 'Hannover') === 'widerspruch', 'andere Hausnummer widerspruch');
+t(ad('', '', '', '', '', '') === 'gleich', 'beide leer gleich');
+const a1 = A.adresse('Hauptstraße 12 a', '3159', 'Hannover');
+t(a1.str === 'hauptstr' && a1.nr === '12a' && a1.plz === '03159' && a1.ort === 'hannover', 'adresse zerlegt', a1);
+
+// Anlagennummer
+const an = A.anrVergleich;
+t(an('1001', '1001') === 'gleich' && an(' 1001 ', '1001') === 'gleich' && an('a-1', 'A-1') === 'gleich', 'ANr gleich');
+t(an('01001', '1001') === 'aehnlich' && an('A-1001', 'A1001') === 'aehnlich' && an('1-001', '1001') === 'aehnlich', 'ANr ähnlich');
+t(an('1001', '1002') === 'verschieden', 'ANr verschieden');
+t(an('', '1001') === 'leer' && an('1001', ' ') === 'leer' && an('', '') === 'leer', 'ANr leer');
+
+// Typen
+const TYPEN = { BMA: { name: 'Brandmeldeanlage', kurz: 'BMA' }, EMA: { name: 'Einbruchmeldeanlage', kurz: 'EMA' }, RWA: { name: 'Rauch- und Wärmeabzugsanlage', kurz: 'RWA' },
+  SAA: { name: 'Sprachalarmierungsanlage', kurz: 'SAA' }, FSA: { name: 'Feststellanlage', kurz: 'FSA' }, SIBE: { name: 'Sicherheitsbeleuchtung', kurz: 'SiBe' } };
+const ta = x => A.typAus(x, TYPEN, {});
+t(ta('SIBE')?.key === 'SIBE' && ta('Sicherheitsbeleuchtung')?.key === 'SIBE' && ta('Notbeleuchtung')?.key === 'SIBE', 'SIBE-Synonyme');
+t(ta('Sicherheitsbeleuchtung').synonym === false && ta('Notbeleuchtung').synonym === true, 'synonym-Flag', [ta('Sicherheitsbeleuchtung'), ta('Notbeleuchtung')]);
+t(ta('Brandmeldeanlage')?.key === 'BMA' && ta('BMA')?.key === 'BMA' && ta('Brandmelderanlage')?.key === 'BMA', 'BMA');
+t(ta('Einbruchmeldeanlage')?.key === 'EMA' && ta('EMA/ÜMA')?.key === 'EMA' && ta('Überfallmeldeanlage')?.key === 'EMA', 'EMA');
+t(ta('Rauch- und Wärmeabzugsanlage')?.key === 'RWA' && ta('Rauchabzug')?.key === 'RWA' && ta('NRWG')?.key === 'RWA', 'RWA');
+t(ta('ELA')?.key === 'SAA' && ta('Sprachalarmierungsanlage')?.key === 'SAA' && ta('Feststellanlage')?.key === 'FSA', 'SAA/FSA');
+t(ta('BMZ')?.key === 'BMA' && ta('BMZ').synonym === true && ta('BMZ').hinweis, 'BMZ → BMA mit Hinweis', ta('BMZ'));
+t(ta('Beleuchtung') === null && ta('Lüftungsanlage') === null && ta('') === null && ta('Fantasie') === null, 'unbekannt → null');
+t(A.typAus('Zutritt', { ...TYPEN, ZUT: { name: 'Zutrittskontrolle', kurz: 'ZK' } }, { ZUT: ['Zutritt'] })?.key === 'ZUT', 'extra-Alias');
+t(ta('BMA') && ta('BMA') !== ta('EMA') && ta('BMA').key !== ta('EMA').key, 'BMA ≠ EMA');
+t(A.typAus('SIBE', { BMA: TYPEN.BMA }, {}) === null, 'Typ nicht in typen → null');
+
+// Bezeichnungen
+const bz = (a, b) => A.bezVergleich(a, b).stufe;
+for (const [a, b] of [['SIBE', 'Sicherheitsbeleuchtung'], ['BMA', 'Brandmeldeanlage'], ['EMA', 'Einbruchmeldeanlage'], ['RWA', 'Rauch- und Wärmeabzugsanlage'], ['RWA', 'Rauchabzug'],
+  ['BMZ', 'Brandmeldezentrale'], ['Aufzug', 'Aufzugsanlage'], ['RLT', 'Raumlufttechnische Anlage'], ['Brandmeldeanlage Gebäude A', 'Brandmeldeanlage - Gebäude A']])
+  t(bz(a, b) === 'gleich' && bz(b, a) === 'gleich', `Bez gleich: ${a} / ${b}`, A.bezVergleich(a, b));
+for (const [a, b] of [['Brandmeldeanlage Gebäude A', 'BMA Geb. A'], ['Sicherheitsbeleuchtung Flur', 'SIBE Flurbereich']])
+  t(bz(a, b) !== 'verschieden' && bz(b, a) !== 'verschieden', `Bez ähnlich/gleich: ${a} / ${b}`, A.bezVergleich(a, b));
+t(bz('Brandmeldeanlage Gebäude A', 'BMA Geb. A') === 'aehnlich', 'Abkürzung = ähnlich');
+for (const [a, b] of [['BMA', 'EMA'], ['Sicherheitsbeleuchtung', 'Beleuchtung'], ['Sicherheitsbeleuchtung', 'Allgemeinbeleuchtung'], ['Rauchabzug', 'Lüftungsanlage'],
+  ['Brandmeldezentrale', 'Brandmeldeanlage'], ['Hauptanlage', 'Unteranlage'], ['Gesamtanlage', 'Einzelanlage'], ['Brandmeldeanlage Gebäude A', 'Brandmeldeanlage Gebäude B'],
+  ['Brandmeldeanlage Hauptanlage', 'Brandmeldeanlage Unterzentrale'], ['RWA', 'RLT']])
+  t(bz(a, b) === 'verschieden' && bz(b, a) === 'verschieden', `Bez verschieden: ${a} / ${b}`, A.bezVergleich(a, b));
+t(A.bezVergleich('BMA', 'EMA').grund && typeof A.bezVergleich('BMA', 'BMA').grund === 'string', 'Bez Grund vorhanden');
+
+// Wörterbuch
+t(A.WOERTERBUCH && typeof A.WOERTERBUCH === 'object' && A.WOERTERBUCH.typen?.BMA && A.WOERTERBUCH.vorgemerkt?.RLT, 'WOERTERBUCH exportiert');
+
+console.log(`Abgleich: ${ok} bestanden, ${nok} fehlgeschlagen`); process.exit(nok ? 1 : 0);
