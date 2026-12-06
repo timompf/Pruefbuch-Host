@@ -143,7 +143,7 @@ REITER = ["uebersicht", "technik", "matrix", "pruefungen", "maengel", "termine",
 def seiten(ids):
     l = ["#/kalender", "#/termine", "#/", "#/wiki", "#/listen", "#/statistik"] + ["#/vorgaenge/" + k for k in ("auftraege", "instandsetzung", "errichtung", "ibn", "abnahme", "uebergabe")]
     l += ["#/einstellungen/" + k for k in EINST] + ["#/anlage/a1/" + r for r in REITER] + ["#/anlage/%s/%s" % (ids["aid"], r) for r in REITER]
-    l += ["#/einsatz/" + ids["eid"]] + (["#/pruefung/" + ids["pid"]] if ids.get("pid") else [])
+    l += ["#/kunde/" + ids["kid"], "#/einsatz/" + ids["eid"]] + (["#/pruefung/" + ids["pid"]] if ids.get("pid") else [])
     return l
 
 
@@ -608,8 +608,43 @@ def a_tasten(ctx, ids):
     pruef(p2.locator("h1").count() and p2.locator("#wechsel").is_hidden(), "PC mit Maus: keine Leiste"); c2.close()
 
 
+def a_kunde(ctx, ids):
+    """Kundenseite (1.5.5): Stammdaten, weitere Adressen, Ansprechpartner (Firma, Position, Kontaktdaten), Objekte und Anlagen; Nutzung im Auftrag."""
+    pg = seite(ctx); gehe(pg, "#/kunde/" + ids["kid"], 0.7)
+    h = [x.strip() for x in pg.locator("#haupt h1, #haupt h2").all_inner_texts()]
+    pruef(h[0].startswith("Kunde mit einem sehr langen") and [x.split(" (")[0] for x in h[1:5]] == ["Stammdaten", "Weitere Adressen", "Ansprechpartner", "Objekte und Anlagen"] and "Mängel" not in " ".join(h), "Kundenseite: Stammdaten, Adressen, Ansprechpartner, Objekte und Anlagen – keine Mängel", h)
+    pruef(pg.locator("#haupt .kd-objekt", has_text="Objekt ohne Straße").locator("a", has_text=WORT).count() == 1, "Objekt mit seiner Anlage aufgelistet")
+    pruef(pg.locator("#haupt .kd-objekt .qfelder .q").count() >= 1, "Anlage mit Wartungsfeldern")
+    pg.locator('[data-a="kdAdresse"]').first.click(); d = pg.locator("dialog[open]").last
+    d.locator("#f-art").select_option("Rechnungsadresse"); d.locator("#f-name").fill("Buchhaltung Langname GmbH"); d.locator("#f-strasse").fill("Postfach 12"); d.locator("#f-plz").fill("30001"); d.locator("#f-ort").fill("Hannover")
+    d.locator("button[value=ok]").last.click(); pg.wait_for_timeout(400)
+    pruef(pg.locator("#kd-adressen li", has_text="Postfach 12").count() == 1, "Rechnungsadresse angelegt")
+    pg.locator('[data-a="kdKontakt"]').first.click(); d = pg.locator("dialog[open]").last
+    d.locator("#f-name").fill("Peter Projekt"); d.locator("#f-firma").fill("Elektro Nord GmbH"); d.locator("#f-position").fill("Projektleiter")
+    d.locator('[data-a="kdDatumNeu"]').click(); d.locator('[data-a="kdDatumNeu"]').click()
+    z = d.locator(".kd-daten li"); z.nth(0).locator("select").select_option("Mobil"); z.nth(0).locator("input").fill("0171 1234567")
+    z.nth(1).locator("select").select_option("E-Mail"); z.nth(1).locator("input").fill("p.projekt@example.org")
+    d.locator("button[value=ok]").last.click(); pg.wait_for_timeout(400)
+    k = pg.locator("#kd-kontakte li", has_text="Peter Projekt")
+    pruef(k.count() == 1 and "Elektro Nord GmbH" in k.inner_text() and "Projektleiter" in k.inner_text() and k.locator('a[href^="tel:"]').count() == 1 and k.locator('a[href^="mailto:"]').count() == 1, "Ansprechpartner mit Firma, Position und Kontaktdaten (antippbar)")
+    kd = pg.evaluate("async id => (await import('/js/speicher.js')).hol(id)", ids["kid"])
+    pruef(kd["kontakte"][0]["daten"] == [{"art": "Mobil", "wert": "0171 1234567"}, {"art": "E-Mail", "wert": "p.projekt@example.org"}] and kd["adressen"][0]["art"] == "Rechnungsadresse", "gespeichert am Kunden", [kd.get("kontakte"), kd.get("adressen")])
+    gehe(pg, "#/anlage/%s/vorgaenge" % ids["aid"], 0.6); pg.locator('[data-a="auftragNeu"]').click(); pg.locator("dialog[open] #f-nummer").wait_for(); d = pg.locator("dialog[open]").last
+    pruef(d.locator("#f-ansprechpartner").count() == 1 and pg.evaluate("[...document.querySelectorAll('dialog[open] #au-ap option')].some(o => o.value.includes('Peter Projekt'))"), "Auftrag: Ansprechpartner aus dem Kunden vorgeschlagen", pg.evaluate("[...document.querySelectorAll('dialog[open]')].map(x => x.querySelector('h2')?.textContent + ':' + x.querySelectorAll('#f-rechnung option').length)"))
+    o = [x.strip() for x in d.locator("#f-rechnung option").all_inner_texts()]
+    pruef(any("Postfach 12" in x for x in o), "Auftrag: Rechnungsadresse auswählbar", o)
+    d.locator("#f-nummer").fill("2026-5555"); d.locator("#f-titel").fill("Erweiterung"); d.locator("#f-ansprechpartner").fill(pg.evaluate("[...document.querySelectorAll('dialog[open] #au-ap option')].find(o => o.value.includes('Peter Projekt')).value"))
+    d.locator("#f-rechnung").select_option(index=[i for i, x in enumerate(o) if "Postfach 12" in x][0]); d.locator("button[value=ok]").last.click(); pg.wait_for_timeout(500)
+    au = pg.evaluate("async () => (await import('/js/speicher.js')).liste('auftrag', a => a.nummer === '2026-5555')[0]")
+    pruef("Peter Projekt" in (au.get("ansprechpartner") or "") and "Postfach 12" in (au.get("rechnung") or ""), "Auftrag speichert Ansprechpartner und Rechnungsadresse", au)
+    gehe(pg, "#/anlage/%s/uebersicht" % ids["aid"], 0.5); pruef(pg.locator('#haupt a[href="#/kunde/%s"]' % ids["kid"]).count() >= 1, "Anlage verlinkt die Kundenseite")
+    pg.set_viewport_size({"width": 390, "height": 844}); gehe(pg, "#/kunde/" + ids["kid"], 0.6)
+    pruef(not pg.evaluate(UEBERLAUF_JS), "Kundenseite am Handy ohne Überlauf", pg.evaluate(UEBERLAUF_JS))
+    pg.close()
+
+
 NUR_AUF_WUNSCH = {"bilder": a_bilder}
-ABSCHNITTE = {"start": a_start, "kopplung": a_kopplung, "navigation": a_navigation, "meinegeraete": a_meinegeraete, "karten": a_karten, "raster": a_raster, "datenblock": a_datenblock, "ueberlauf": a_ueberlauf, "menue": a_menue, "kalender": a_kalender, "wischen": a_wischen, "intervall": a_intervall, "suchwahl": a_suchwahl, "navigation2": a_navigation2, "ohne": a_ohne, "position": a_position, "dialoge": a_dialoge, "uebersicht2": a_uebersicht2, "tasten": a_tasten}
+ABSCHNITTE = {"start": a_start, "kopplung": a_kopplung, "navigation": a_navigation, "meinegeraete": a_meinegeraete, "karten": a_karten, "raster": a_raster, "datenblock": a_datenblock, "ueberlauf": a_ueberlauf, "menue": a_menue, "kalender": a_kalender, "wischen": a_wischen, "intervall": a_intervall, "suchwahl": a_suchwahl, "navigation2": a_navigation2, "ohne": a_ohne, "position": a_position, "dialoge": a_dialoge, "uebersicht2": a_uebersicht2, "tasten": a_tasten, "kunde": a_kunde}
 
 if __name__ == "__main__":
     with sync_playwright() as p:

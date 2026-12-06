@@ -431,3 +431,10 @@ table.k-ue tbody tr[data-anlage]{cursor:pointer}table.k-ue tbody tr[data-anlage]
 #wechsel .b{pointer-events:auto;max-width:48%;min-height:2.25rem;padding:4px 12px;font-size:.85rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:inline-block}
 #wechsel .wz-vor{margin-left:auto}#wechsel .b[hidden]{display:none}
 body.mit-wechsel main#haupt{padding-bottom:calc(56px + env(safe-area-inset-bottom))}
+/* Version 1.5.5: Kundenseite */
+ul.kd-liste li,ul.kd-anlagen li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:start;padding:8px 0;border-bottom:1px solid var(--linie);overflow-wrap:anywhere}
+ul.kd-liste li:last-child,ul.kd-anlagen li:last-child{border-bottom:0}
+ul.kd-anlagen li{grid-template-columns:minmax(0,1fr) minmax(10rem,16rem);align-items:center}ul.kd-anlagen a{text-decoration:none;color:var(--text)}ul.kd-anlagen a b{color:var(--akzent)}
+.kd-objekt{margin-bottom:12px}
+ul.kd-daten li{display:grid;grid-template-columns:8rem minmax(0,1fr) auto;gap:6px;align-items:center;margin-bottom:6px}
+@media (max-width:700px){ul.kd-anlagen li{grid-template-columns:minmax(0,1fr)}ul.kd-daten li{grid-template-columns:6.5rem minmax(0,1fr) auto}}
