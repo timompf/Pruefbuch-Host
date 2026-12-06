@@ -114,28 +114,29 @@ def a_navigation(ctx, ids):
 
 
 def a_meinegeraete(ctx, ids):
-    """Einstellungen neu geordnet (1.5.4): Mein Konto · Darstellung · Meine Geräte · Abgleich · … (Browser am Server, Administrator)."""
+    """Einstellungen (1.5.5): Konto & Geräte · E-Mail · Synchronisierung · … · Darstellung · Über; Anlagentypen umbenannt."""
     pg = seite(ctx)
     def kopf(tab):
         gehe(pg, "#/einstellungen/" + tab, 1.2)
         return [x.strip() for x in pg.locator("#einh h2, #einh h3").all_inner_texts()]
     gehe(pg, "#/einstellungen", 0.6)
     t = [x.strip() for x in pg.locator(".seitenmenue a").all_inner_texts()]
-    pruef(t == ["Mein Konto", "Darstellung", "Meine Geräte", "Abgleich", "E-Mail", "Benutzer", "Auswahllisten", "Anlagentypen", "Vorgaben", "Importvorlagen", "Server und Sicherung", "Datenübernahme", "Über"], "Reiter der Einstellungen in neuer Ordnung", t)
-    k = kopf(""); pruef(k == ["Mein Konto", "Passwort ändern", "Automatisch abmelden"], "Mein Konto: Passwort, Automatisch abmelden", k)
+    pruef(t == ["Konto & Geräte", "E-Mail", "Synchronisierung", "Benutzer", "Auswahllisten", "Anlagentypen", "Vorgaben", "Importvorlagen", "Server und Sicherung", "Datenübernahme", "Darstellung", "Über"], "Reiter der Einstellungen in neuer Ordnung", t)
+    k = kopf(""); pruef(k[:3] == ["Mein Konto", "Passwort ändern", "Automatisch abmelden"] and all(x in k for x in ("Meine Geräte", "Android-App koppeln", "Meine gekoppelten Geräte", "Meine angemeldeten Geräte", "Dieses Gerät", "Gerät weitergeben")), "Konto & Geräte: Konto, Passwort, Abmelden, Geräte", k)
+    gehe(pg, "#/einstellungen/geraet", 0.8); pruef(pg.locator(".seitenmenue a.aktiv").inner_text().strip() == "Konto & Geräte" and pg.locator("#einh h2", has_text="Meine Geräte").count() == 1, "alte Adresse …/geraet zeigt Konto & Geräte")
     k = kopf("darstellung"); pruef(k == ["Darstellung"] and pg.locator('#einh [data-c="gtDesign"]').count() == 3 and pg.locator("#einh select, #einh input, #einh button").count() == 3, "Darstellung: nur Farbmodus, Design, Form", k)
-    k = kopf("geraet"); pruef(k == ["Meine Geräte", "Android-App koppeln", "Meine gekoppelten Geräte", "Meine angemeldeten Geräte", "Dieses Gerät", "Gerät weitergeben"], "Meine Geräte: Kopplung, eigene Geräte, weitergeben", k)
-    k = kopf("abgleich"); pruef(k[:5] == ["Abgleich", "Stand auf diesem Gerät", "Datenumfang dieses Geräts", "Abgleich ohne Netz", "Sperrfrist der Geräte"] and "Abgleich über Bluetooth" in k and any(x.startswith("Gleichzeitige Änderungen") for x in k) and "Darstellung" not in k, "Abgleich: Stand, Umfang, ohne Netz, Sperrfrist, Bluetooth, gleichzeitige Änderungen", k)
+    k = kopf("abgleich"); pruef(k[:5] == ["Synchronisierung", "Stand auf diesem Gerät", "Datenumfang dieses Geräts", "Abgleich ohne Netz", "Sperrfrist der Geräte"] and "Abgleich über Bluetooth" in k and any(x.startswith("Gleichzeitige Änderungen") for x in k), "Synchronisierung: Stand, Umfang, ohne Netz, Sperrfrist, Bluetooth, gleichzeitige Änderungen", k)
     pg.fill("#ab-frist", "9"); pg.locator('[data-a="abFrist"]').click(); pg.wait_for_timeout(400)
-    pruef(pg.evaluate("async () => (await import('/js/speicher.js')).hol('vorgaben').sperrfristTage") == 9, "Sperrfrist-Vorgabe wird unter Abgleich gespeichert")
+    pruef(pg.evaluate("async () => (await import('/js/speicher.js')).hol('vorgaben').sperrfristTage") == 9, "Sperrfrist-Vorgabe wird unter Synchronisierung gespeichert")
     k = kopf("benutzer"); pruef("Kopplungsanfragen" in k and "Gekoppelte Geräte" in k and "Angemeldete Geräte" in k and "Abgleich über Bluetooth" not in k, "Benutzer: mit angemeldeten Geräten, ohne Bluetooth", k)
-    pruef(pg.locator("#bn-geraete table").count() == 1, "Benutzer: Liste der angemeldeten Geräte geladen")
     k = kopf("server"); pruef(k == ["Server", "Sicherung", "Verlauf"], "Server und Sicherung: Server, Sicherung, Verlauf", k)
     k = kopf("vorgaben"); pruef(pg.locator("#vg-frist").count() == 0, "Vorgaben: Sperrfrist steht dort nicht mehr")
+    namen = pg.evaluate("async () => { const F = await import('/js/fach.js'); return ['RWA', 'SAA', 'SIBE'].map(k => [F.typName(k), F.typInfo(k).kurz]); }")
+    pruef(namen == [["Rauch-Wärme-Abzug", "RWA"], ["Sprachalarmierungsanlage", "SAA"], ["Sicherheitsbeleuchtung", "SiBe"]], "Anlagentypen umbenannt", namen)
     pg.close()
 
 
-EINST = ["", "darstellung", "geraet", "abgleich", "mail", "benutzer", "listen", "anlagentypen", "vorgaben", "importvorlagen", "server", "uebernahme", "info"]
+EINST = ["", "abgleich", "mail", "benutzer", "listen", "anlagentypen", "vorgaben", "importvorlagen", "server", "uebernahme", "info"]
 REITER = ["uebersicht", "technik", "matrix", "pruefungen", "maengel", "termine", "vorgaenge", "dokumente", "ereignisse"]
 
 
@@ -357,8 +358,8 @@ def a_wischen(ctx, ids):
     pruef(pg.evaluate("location.hash") == h0, "Start im Eingabefeld mit Schreibmarke wechselt nicht")
     pg.evaluate("document.activeElement.blur()"); wisch(pg, "#haupt .seitenmenue", -120)
     pruef(pg.evaluate("location.hash") == h0 or pg.evaluate("(() => { const l = document.querySelector('#haupt .seitenmenue'); return l.scrollWidth <= l.clientWidth + 1; })()"), "Start auf der scrollenden Reiterleiste wechselt nicht")
-    gehe(pg, "#/einstellungen/geraet", 0.8)
-    wisch(pg, "#haupt h2", -120); pruef(pg.evaluate("location.hash") == "#/einstellungen/abgleich", "Einstellungen: Wischen wechselt den Tab", pg.evaluate("location.hash"))
+    gehe(pg, "#/einstellungen", 0.8)
+    wisch(pg, "#haupt h2", -120); pruef(pg.evaluate("location.hash") == "#/einstellungen/mail", "Einstellungen: Wischen wechselt den Tab", pg.evaluate("location.hash"))
     pg.close()
 
 

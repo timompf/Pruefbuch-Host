@@ -14,6 +14,9 @@ pruefe(plzOrt('D-30159 Hannover')[2] === 'korr' && plzOrt('Hannover 30159')[0] =
 pruefe(plzOrt('1067 Dresden').join('|') === '01067|Dresden|vier', 'vierstellige PLZ aus Excel');
 pruefe(typenVon('BMA, EMA').length === 2 && typenVon('BMA/EMA').length === 2 && typenVon('RWA-Anlage').length === 1 && typenVon('Rauch- und Wärmeabzug').length === 1, 'Typen teilen');
 pruefe(typZuordnen('RWA-Anlage', TYPEN).key === 'RWA' && typZuordnen('Einbruchmeldeanlage', TYPEN).key === 'EMA' && typZuordnen('ELA', TYPEN).key === 'SAA' && typZuordnen('Notbeleuchtung', TYPEN).key === 'SIBE', 'Typen erkennen');
+// Namen seit 1.5.5: Rauch-Wärme-Abzug, Sprachalarmierungsanlage, Kürzel SiBe – alte Bezeichnungen in Importen passen weiter
+const TYPEN2 = { ...TYPEN, RWA: { name: 'Rauch-Wärme-Abzug', kurz: 'RWA' }, SAA: { name: 'Sprachalarmierungsanlage', kurz: 'SAA' }, SIBE: { name: 'Sicherheitsbeleuchtung', kurz: 'SiBe' } };
+pruefe(typZuordnen('RWA-Anlage', TYPEN2).key === 'RWA' && typZuordnen('Rauch-Wärme-Abzug', TYPEN2).key === 'RWA' && typZuordnen('SAA/ELA-Anlage', TYPEN2).key === 'SAA' && typZuordnen('Sprachalarmierungsanlage', TYPEN2).key === 'SAA' && typZuordnen('SiBe', TYPEN2).key === 'SIBE' && typZuordnen('SIBE', TYPEN2).key === 'SIBE', 'neue Typnamen und alte Bezeichnungen werden zugeordnet');
 pruefe(typZuordnen('Videoüberwachung', TYPEN).neu && typZuordnen('Sicherheitstechnik', TYPEN).vag, 'unbekannte/unkonkrete Typen');
 const B = DB().benutzer;
 pruefe(technikerFinden('MUELLER JOERG', B)?.name === 'Jörg Müller' && technikerFinden('Müller', B)?.name === 'Jörg Müller' && technikerFinden('AF', B)?.name === 'Anna Fischer' && !technikerFinden('Max Unbekannt', B), 'Techniker finden');

@@ -8,27 +8,30 @@ import { vorgabenAnsicht, importvorlagenAnsicht } from './vorgaben.js';
 import { mailEinstellungen } from './mail.js';
 import { qrSvg } from './qr.js';
 
-const TABS = [['', 'Mein Konto', 0], ['darstellung', 'Darstellung', 0], ['geraet', 'Meine Geräte', 0], ['abgleich', 'Abgleich', 0], ['mail', 'E-Mail', 1], ['benutzer', 'Benutzer', 3], ['listen', 'Auswahllisten', 3], ['anlagentypen', 'Anlagentypen', 3], ['vorgaben', 'Vorgaben', 3], ['importvorlagen', 'Importvorlagen', 3], ['server', 'Server und Sicherung', 3], ['uebernahme', 'Datenübernahme', 3], ['info', 'Über', 0]];
+const TABS = [['', 'Konto & Geräte', 0], ['mail', 'E-Mail', 1], ['abgleich', 'Synchronisierung', 0], ['benutzer', 'Benutzer', 3], ['listen', 'Auswahllisten', 3], ['anlagentypen', 'Anlagentypen', 3], ['vorgaben', 'Vorgaben', 3], ['importvorlagen', 'Importvorlagen', 3], ['server', 'Server und Sicherung', 3], ['uebernahme', 'Datenübernahme', 3], ['darstellung', 'Darstellung', 0], ['info', 'Über', 0]];
 
 export function einstellungenAnsicht(el, tab) {
   const T = TABS.filter(t => F.darf(t[2]));
+  if (tab === 'geraet') tab = '';      // „Meine Geräte“ gehört seit 1.5.5 zu „Konto & Geräte“
   const akt = T.find(t => t[0] === tab) ? tab : '';
   el.innerHTML = `<h1>Einstellungen</h1><div class="seitenlayout"><nav class="seitenmenue">${T.map(([k, n]) => `<a href="#/einstellungen/${k}" class="${k === akt ? 'aktiv' : ''}">${n}</a>`).join('')}</nav><section class="inhalt" id="einh"></section></div>`;
-  ({ '': konto, mail: mailEinstellungen, benutzer, listen, anlagentypen: anlagentypenAnsicht, vorgaben: vorgabenAnsicht, importvorlagen: importvorlagenAnsicht, server, uebernahme, geraet, darstellung, abgleich, info }[akt])($('#einh'));
+  ({ '': konto, mail: mailEinstellungen, benutzer, listen, anlagentypen: anlagentypenAnsicht, vorgaben: vorgabenAnsicht, importvorlagen: importvorlagenAnsicht, server, uebernahme, darstellung, abgleich, info }[akt])($('#einh'));
 }
 
 async function konto(c) {
-  const { T } = await geraetTeile();
+  const { T, gd } = await geraetTeile();
   c.innerHTML = `<h2>Mein Konto</h2><dl class="daten"><dt>Name</dt><dd>${esc(S.benutzer.name)}</dd><dt>Anmeldename</dt><dd>${esc(S.benutzer.login)}</dd><dt>Rolle</dt><dd>${esc(S.benutzer.rolle)}</dd></dl>
     <h3>Passwort ändern</h3><form id="pwf" class="raster karte">${felder([['alt', 'Bisheriges Passwort', 'text', { pflicht: true }], ['neu', 'Neues Passwort (mindestens 8 Zeichen)', 'text', { pflicht: true }], ['neu2', 'Neues Passwort wiederholen', 'text', { pflicht: true }]])}<p class="fehler"></p><button class="b primaer">Ändern</button></form>
     <p class="mut klein">Rollen: Benutzer (lesen), Techniker (prüfen, Mängel, Einsätze, Anlagen pflegen), Projektleiter (zusätzlich löschen, stornieren, Konflikte), Administrator (Benutzer, Auswahllisten, Sicherung, Datenübernahme).</p>
-    ${T.abmelden}`;
+    ${T.abmelden}
+    <div id="kg-geraete"></div>`;
   $$('#pwf input').forEach(i => { i.type = 'password'; });
   $('#pwf').addEventListener('submit', async e => {
     e.preventDefault(); const x = lesen(e.target), f = $('#pwf .fehler');
     try { pflicht(e.target); if (x.neu !== x.neu2) throw new Error('Die neuen Passwörter stimmen nicht überein.'); const r = await api('passwort', { methode: 'POST', daten: { alt: x.alt, neu: x.neu } }); await SP.sitzungSetzen(r, S.benutzer.login, x.neu); toast('Passwort geändert.'); UI.neuZeichnen(); }
     catch (err) { f.textContent = err.message; }
   });
+  await geraet($('#kg-geraete'), { T, gd });
 }
 
 async function benutzer(c) {
@@ -41,10 +44,10 @@ async function benutzer(c) {
     <table class="liste k-benutzer"><thead><tr><th>Name</th><th>Kürzel</th><th>Anmeldename</th><th>Rolle</th><th>Einschränkungen</th><th>Stand</th><th></th></tr></thead><tbody>
     ${x.liste.filter(b => !b.antrag).map(b => `<tr class="${b.aktiv ? '' : 'erledigt'}"><td>${esc(b.name)}</td><td>${esc(b.kuerzel)}</td><td>${esc(b.login)}</td><td>${esc(b.rolle)}</td><td><small>${esc(rechteText(b))}</small></td><td>${b.aktiv ? (b.wechseln ? 'Startpasswort' : 'aktiv') : 'gesperrt'}</td>
     <td><button class="b mini" data-a="bnBearb" data-id="${b.id}" data-w='${esc(JSON.stringify(b))}'>Bearbeiten</button> ${b.rolle !== 'Administrator' ? `<button class="b mini" data-a="bnRechte" data-w='${esc(JSON.stringify(b))}'>Rechte</button>` : ''}</td></tr>`).join('')}</tbody></table>
-    <h3>Kopplungsanfragen</h3><p class="mut">Benutzer fordern einen Kopplungscode für die App an (im Browser unter Einstellungen › Meine Geräte oder direkt in der App). Nach der Freigabe durch Administrator oder Projektleiter erhalten sie einmalig einen Einmal-Code.</p><div id="hubanfragen"><p class="mut">Lade …</p></div>
+    <h3>Kopplungsanfragen</h3><p class="mut">Benutzer fordern einen Kopplungscode für die App an (im Browser unter Einstellungen › Konto & Geräte oder direkt in der App). Nach der Freigabe durch Administrator oder Projektleiter erhalten sie einmalig einen Einmal-Code.</p><div id="hubanfragen"><p class="mut">Lade …</p></div>
     <h3>Gekoppelte Geräte</h3><p class="mut">Geräte mit der Android-App (oder geraet.py) arbeiten mit einer eigenen, verschlüsselten Kopie der Daten und sind an ein Konto gebunden: Nur dieses Konto kann sich dort anmelden. Die Zuordnung lässt sich hier ändern –
     das Gerät übernimmt sie beim nächsten Abgleich. „Sperren“ (auch durch das Konto selbst) verschließt die Daten des Geräts beim nächsten Kontakt, bis es entsperrt ist; „Daten löschen“ leert es (Verlust, Ausscheiden).
-    Sperrfrist: so viele Tage ohne Kontakt zum Server bleibt ein Gerät nutzbar – danach bleiben seine Daten verschlüsselt, bis es den Server wieder erreicht. Vorgabe unter Einstellungen › Abgleich; je Gerät abweichend einstellbar.</p><div id="hubgeraete"><p class="mut">Lade …</p></div>
+    Sperrfrist: so viele Tage ohne Kontakt zum Server bleibt ein Gerät nutzbar – danach bleiben seine Daten verschlüsselt, bis es den Server wieder erreicht. Vorgabe unter Einstellungen › Synchronisierung; je Gerät abweichend einstellbar.</p><div id="hubgeraete"><p class="mut">Lade …</p></div>
     <h3>Angemeldete Geräte</h3><p class="mut">Browser und Geräte mit laufender Anmeldung. „Abmelden“ beendet die Anmeldung; „Daten löschen“ leert das Gerät beim nächsten Kontakt mit dem Server – z. B. bei Verlust oder Ausscheiden eines Mitarbeiters. Zusätzlich das Passwort des Benutzers ändern.</p><div id="bn-geraete"><p class="mut">Lade …</p></div>`;
   hubGeraete(x.liste.filter(b => b.aktiv && !b.antrag)); hubAnfragen();
   api('geraete').then(g => { const z = $('#bn-geraete'); if (z) z.innerHTML = geraeteTabelle(g.liste, true); }).catch(() => {});
@@ -87,7 +90,7 @@ async function hubBt() {
     : `<p class="mut">Auf diesem Rechner nicht möglich: ${esc(b.grund)}</p>`;
 }
 A.hubBtSetzen = async () => { try { await api('kopplung/bluetooth', { methode: 'POST', daten: { an: $('#bt-an').checked, kanal: parseInt($('#bt-kanal').value, 10) || 22 } }); } catch (e) { toast(e.message, 'fehler'); } hubBt(); };
-/** Eigene gekoppelte Geräte (Einstellungen › Meine Geräte): sperren und entsperren darf jedes Konto selbst */
+/** Eigene gekoppelte Geräte (Einstellungen › Konto & Geräte): sperren und entsperren darf jedes Konto selbst */
 async function meineHub() {
   const z = $('#meinehub'); if (!z) return;
   let r; try { r = await api('kopplung/geraete'); } catch (e) { z.innerHTML = `<p class="mut">${esc(e.message)}</p>`; return; }
@@ -442,9 +445,9 @@ function geraetNach(gd) {
   if (S.online && !S.nurLokal) api('geraete').then(r => { const z = $('#meinegeraete'); if (z) z.innerHTML = geraeteTabelle(r.liste, false); }).catch(() => {});
   if (S.online && !S.nurLokal && !gd) { if ($('#hubanfragen')) hubAnfragen(); if ($('#meinehub')) meineHub(); }
 }
-async function geraet(c) {
-  const { T, gd } = await geraetTeile();
-  c.innerHTML = `<h2>Meine Geräte</h2>${T.app}${T.angemeldet}<h2>Dieses Gerät</h2>${gd ? `<p class="mut">Verbindung zum Server, Abgleich und Sperrfrist stehen unter <a href="#/einstellungen/abgleich">Einstellungen › Abgleich</a>.</p><p><button class="b" data-a="geraetKoppeln">${gd.gekoppelt ? 'Neu koppeln …' : 'Mit Server koppeln …'}</button></p>` : ''}${T.weitergeben}`;
+async function geraet(c, teile = null) {
+  const { T, gd } = teile || await geraetTeile();
+  c.innerHTML = `<h2>Meine Geräte</h2>${T.app}${T.angemeldet}<h2>Dieses Gerät</h2>${gd ? `<p class="mut">Verbindung zum Server, Abgleich und Sperrfrist stehen unter <a href="#/einstellungen/abgleich">Einstellungen › Synchronisierung</a>.</p><p><button class="b" data-a="geraetKoppeln">${gd.gekoppelt ? 'Neu koppeln …' : 'Mit Server koppeln …'}</button></p>` : ''}${T.weitergeben}`;
   geraetNach(gd);
 }
 async function darstellung(c) {
@@ -454,7 +457,7 @@ async function darstellung(c) {
 /** Abgleich (Synchronisierung): Stand und Umfang auf diesem Gerät, Sperrfrist, Bluetooth, gleichzeitige Änderungen */
 async function abgleich(c) {
   const { T, gd } = await geraetTeile(), admin = F.darf(3) && !gd, pl = F.darf(2) && !gd;
-  c.innerHTML = `<h2>Abgleich</h2>${T.stand}${T.hub}${T.umfang}${T.ohnenetz}
+  c.innerHTML = `<h2>Synchronisierung</h2>${T.stand}${T.hub}${T.umfang}${T.ohnenetz}
     ${admin ? `<h3>Sperrfrist der Geräte</h3><p class="mut">So viele Tage ohne Kontakt zum Server bleibt ein gekoppeltes Gerät nutzbar – danach bleiben seine Daten verschlüsselt, bis es den Server wieder erreicht. Je Gerät abweichend einstellbar unter Einstellungen › Benutzer › Gekoppelte Geräte.</p>
       <p><label>Vorgabe: <input id="ab-frist" class="kurz" type="number" min="0" max="3650" step="1" inputmode="numeric" value="${esc(hol('vorgaben')?.sperrfristTage ?? 14)}"> Tage (0 = unbegrenzt)</label> <button class="b" data-a="abFrist">Speichern</button></p>
       <h3>Abgleich über Bluetooth</h3><p class="mut">Für Geräte ohne Netzwerk: Die App verbindet sich über Bluetooth mit diesem Rechner (vorher in Windows bzw. Linux und in Android koppeln). Über Bluetooth gehen von selbst nur Stammdaten und die Änderungen des Geräts;
