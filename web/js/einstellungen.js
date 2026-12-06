@@ -8,19 +8,21 @@ import { vorgabenAnsicht, importvorlagenAnsicht } from './vorgaben.js';
 import { mailEinstellungen } from './mail.js';
 import { qrSvg } from './qr.js';
 
-const TABS = [['', 'Mein Konto', 0], ['mail', 'E-Mail', 1], ['benutzer', 'Benutzer', 3], ['listen', 'Auswahllisten', 3], ['anlagentypen', 'Anlagentypen', 3], ['vorgaben', 'Vorgaben', 3], ['importvorlagen', 'Importvorlagen', 3], ['server', 'Server und Sicherung', 3], ['uebernahme', 'Datenübernahme', 3], ['geraet', 'Meine Geräte', 0], ['info', 'Über', 0]];
+const TABS = [['', 'Mein Konto', 0], ['darstellung', 'Darstellung', 0], ['geraet', 'Meine Geräte', 0], ['abgleich', 'Abgleich', 0], ['mail', 'E-Mail', 1], ['benutzer', 'Benutzer', 3], ['listen', 'Auswahllisten', 3], ['anlagentypen', 'Anlagentypen', 3], ['vorgaben', 'Vorgaben', 3], ['importvorlagen', 'Importvorlagen', 3], ['server', 'Server und Sicherung', 3], ['uebernahme', 'Datenübernahme', 3], ['info', 'Über', 0]];
 
 export function einstellungenAnsicht(el, tab) {
   const T = TABS.filter(t => F.darf(t[2]));
   const akt = T.find(t => t[0] === tab) ? tab : '';
   el.innerHTML = `<h1>Einstellungen</h1><div class="seitenlayout"><nav class="seitenmenue">${T.map(([k, n]) => `<a href="#/einstellungen/${k}" class="${k === akt ? 'aktiv' : ''}">${n}</a>`).join('')}</nav><section class="inhalt" id="einh"></section></div>`;
-  ({ '': konto, mail: mailEinstellungen, benutzer, listen, anlagentypen: anlagentypenAnsicht, vorgaben: vorgabenAnsicht, importvorlagen: importvorlagenAnsicht, server, uebernahme, geraet, info }[akt])($('#einh'));
+  ({ '': konto, mail: mailEinstellungen, benutzer, listen, anlagentypen: anlagentypenAnsicht, vorgaben: vorgabenAnsicht, importvorlagen: importvorlagenAnsicht, server, uebernahme, geraet, darstellung, abgleich, info }[akt])($('#einh'));
 }
 
-function konto(c) {
+async function konto(c) {
+  const { T } = await geraetTeile();
   c.innerHTML = `<h2>Mein Konto</h2><dl class="daten"><dt>Name</dt><dd>${esc(S.benutzer.name)}</dd><dt>Anmeldename</dt><dd>${esc(S.benutzer.login)}</dd><dt>Rolle</dt><dd>${esc(S.benutzer.rolle)}</dd></dl>
     <h3>Passwort ändern</h3><form id="pwf" class="raster karte">${felder([['alt', 'Bisheriges Passwort', 'text', { pflicht: true }], ['neu', 'Neues Passwort (mindestens 8 Zeichen)', 'text', { pflicht: true }], ['neu2', 'Neues Passwort wiederholen', 'text', { pflicht: true }]])}<p class="fehler"></p><button class="b primaer">Ändern</button></form>
-    <p class="mut klein">Rollen: Benutzer (lesen), Techniker (prüfen, Mängel, Einsätze, Anlagen pflegen), Projektleiter (zusätzlich löschen, stornieren, Konflikte), Administrator (Benutzer, Auswahllisten, Sicherung, Datenübernahme).</p>`;
+    <p class="mut klein">Rollen: Benutzer (lesen), Techniker (prüfen, Mängel, Einsätze, Anlagen pflegen), Projektleiter (zusätzlich löschen, stornieren, Konflikte), Administrator (Benutzer, Auswahllisten, Sicherung, Datenübernahme).</p>
+    ${T.abmelden}`;
   $$('#pwf input').forEach(i => { i.type = 'password'; });
   $('#pwf').addEventListener('submit', async e => {
     e.preventDefault(); const x = lesen(e.target), f = $('#pwf .fehler');
@@ -42,10 +44,10 @@ async function benutzer(c) {
     <h3>Kopplungsanfragen</h3><p class="mut">Benutzer fordern einen Kopplungscode für die App an (im Browser unter Einstellungen › Meine Geräte oder direkt in der App). Nach der Freigabe durch Administrator oder Projektleiter erhalten sie einmalig einen Einmal-Code.</p><div id="hubanfragen"><p class="mut">Lade …</p></div>
     <h3>Gekoppelte Geräte</h3><p class="mut">Geräte mit der Android-App (oder geraet.py) arbeiten mit einer eigenen, verschlüsselten Kopie der Daten und sind an ein Konto gebunden: Nur dieses Konto kann sich dort anmelden. Die Zuordnung lässt sich hier ändern –
     das Gerät übernimmt sie beim nächsten Abgleich. „Sperren“ (auch durch das Konto selbst) verschließt die Daten des Geräts beim nächsten Kontakt, bis es entsperrt ist; „Daten löschen“ leert es (Verlust, Ausscheiden).
-    Sperrfrist: so viele Tage ohne Kontakt zum Server bleibt ein Gerät nutzbar – danach bleiben seine Daten verschlüsselt, bis es den Server wieder erreicht. Vorgabe unter Einstellungen › Vorgaben; je Gerät abweichend einstellbar.</p><div id="hubgeraete"><p class="mut">Lade …</p></div>
-    <h3>Abgleich über Bluetooth</h3><p class="mut">Für Geräte ohne Netzwerk: Die App verbindet sich über Bluetooth mit diesem Rechner (vorher in Windows bzw. Linux und in Android koppeln). Über Bluetooth gehen von selbst nur Stammdaten und die Änderungen des Geräts;
-    weitere Daten lädt das Gerät je Anlage nach, größere Bilder und PDFs kommen über das Netzwerk.</p><div id="hubbt"><p class="mut">Lade …</p></div>`;
-  hubGeraete(x.liste.filter(b => b.aktiv && !b.antrag)); hubAnfragen(); hubBt();
+    Sperrfrist: so viele Tage ohne Kontakt zum Server bleibt ein Gerät nutzbar – danach bleiben seine Daten verschlüsselt, bis es den Server wieder erreicht. Vorgabe unter Einstellungen › Abgleich; je Gerät abweichend einstellbar.</p><div id="hubgeraete"><p class="mut">Lade …</p></div>
+    <h3>Angemeldete Geräte</h3><p class="mut">Browser und Geräte mit laufender Anmeldung. „Abmelden“ beendet die Anmeldung; „Daten löschen“ leert das Gerät beim nächsten Kontakt mit dem Server – z. B. bei Verlust oder Ausscheiden eines Mitarbeiters. Zusätzlich das Passwort des Benutzers ändern.</p><div id="bn-geraete"><p class="mut">Lade …</p></div>`;
+  hubGeraete(x.liste.filter(b => b.aktiv && !b.antrag)); hubAnfragen();
+  api('geraete').then(g => { const z = $('#bn-geraete'); if (z) z.innerHTML = geraeteTabelle(g.liste, true); }).catch(() => {});
 }
 /** Kopplungsanfragen: eigene Anfrage (anfordern, Code einmal abholen); Administrator und Projektleiter geben frei oder lehnen ab */
 async function hubAnfragen() {
@@ -313,18 +315,20 @@ A.leSpeichern = el => {
 
 async function server(c) {
   c.innerHTML = '<h2>Server und Sicherung</h2><p class="mut">Lade …</p>';
-  let x, k, s, g; try { [x, k, s, g] = await Promise.all([api('serverinfo'), api('konflikte'), api('sicherung'), api('geraete')]); x.geraete = g.liste; } catch (e) { c.innerHTML = `<h2>Server</h2><p class="hinweis">${esc(e.message)}</p>`; return; }
+  let x, s; try { [x, s] = await Promise.all([api('serverinfo'), api('sicherung')]); } catch (e) { c.innerHTML = `<h2>Server</h2><p class="hinweis">${esc(e.message)}</p>`; return; }
   c.innerHTML = `<h2>Server</h2><dl class="daten"><dt>Version</dt><dd>${esc(x.version)}</dd><dt>Datensätze</dt><dd>${x.datensaetze}</dd><dt>Dateien</dt><dd>${x.dateien[0]} (${komma(x.dateien[1] / 1073741824, 2)} GB)</dd><dt>Freier Platz</dt><dd>${komma(x.frei / 1073741824, 1)} GB</dd><dt>Änderungsstand</dt><dd>${x.seq}</dd></dl>
     <h3>Sicherung</h3><p class="mut">Der Server sichert die Datenbank jede Nacht (Ordner daten/sicherung). Dateien liegen in daten/dateien – bitte den ganzen Ordner „daten“ in die Datensicherung der Firma aufnehmen.</p>
     <p><button class="b" data-a="svSichern">Jetzt sichern</button> <button class="b" data-a="svExport">Alle Daten als JSON exportieren</button></p>
     <table class="liste eng"><tbody>${s.liste.slice(0, 10).map(f => `<tr><td>${esc(f.name)}</td><td>${komma(f.groesse / 1048576, 1)} MB</td></tr>`).join('')}</tbody></table>
-    <h3>Gleichzeitige Änderungen (${k.liste.length})</h3><p class="mut">Haben zwei Geräte dasselbe Feld geändert, gilt die spätere Änderung. Der verworfene Wert steht hier und lässt sich übernehmen.</p>
+    <h3>Verlauf</h3><table class="liste eng"><tbody>${x.verlauf.map(v => `<tr><td>${de(v.zeit)}</td><td>${esc(v.wer)}</td><td>${esc(v.aktion)}</td><td><small>${esc(v.ziel || '')}</small></td></tr>`).join('')}</tbody></table>`;
+}
+/** Gleichzeitige Änderungen (seit 1.5.4 unter Abgleich) */
+async function konflikte(c) {
+  let k; try { k = await api('konflikte'); } catch (e) { c.innerHTML = ''; return; }
+  c.innerHTML = `<h3>Gleichzeitige Änderungen (${k.liste.length})</h3><p class="mut">Haben zwei Geräte dasselbe Feld geändert, gilt die spätere Änderung. Der verworfene Wert steht hier und lässt sich übernehmen.</p>
     <table class="liste eng"><thead><tr><th>Zeit</th><th>Datensatz</th><th>Feld</th><th>Verworfen</th><th>Behalten</th><th></th></tr></thead><tbody>
     ${k.liste.map(z => `<tr><td>${de(z.zeit)}</td><td>${esc(z.art)} ${esc(titelVon(z))}</td><td>${esc(z.feld)}</td><td><small>${esc(String(z.verworfen).slice(0, 120))}</small></td><td><small>${esc(String(z.behalten).slice(0, 120))}</small></td>
-    <td><button class="b mini" data-a="kfUebernehmen" data-z='${esc(JSON.stringify(z))}'>Verworfenen übernehmen</button> <button class="b mini" data-a="kfErledigt" data-id="${z.id}">Erledigt</button></td></tr>`).join('')}</tbody></table>
-    <h3>Angemeldete Geräte</h3><p class="mut">„Abmelden“ beendet die Anmeldung (die Daten bleiben auf dem Gerät, ohne Verbindung ist bis zur Offline-Frist noch eine Anmeldung möglich). „Daten löschen“ leert das Gerät beim nächsten Kontakt mit dem Server – z. B. bei Verlust oder Ausscheiden eines Mitarbeiters. Zusätzlich das Passwort des Benutzers ändern.</p>
-    ${geraeteTabelle(x.geraete, true)}
-    <h3>Verlauf</h3><table class="liste eng"><tbody>${x.verlauf.map(v => `<tr><td>${de(v.zeit)}</td><td>${esc(v.wer)}</td><td>${esc(v.aktion)}</td><td><small>${esc(v.ziel || '')}</small></td></tr>`).join('')}</tbody></table>`;
+    <td><button class="b mini" data-a="kfUebernehmen" data-z='${esc(JSON.stringify(z))}'>Verworfenen übernehmen</button> <button class="b mini" data-a="kfErledigt" data-id="${z.id}">Erledigt</button></td></tr>`).join('')}</tbody></table>`;
 }
 const geraeteTabelle = (L, admin) => `<table class="liste eng"><thead><tr>${admin ? '<th>Benutzer</th>' : ''}<th>Gerät</th><th>Angemeldet seit</th><th>Zuletzt</th><th></th></tr></thead><tbody>${L.map(g => `<tr><td>${admin ? esc(g.name) + '</td><td>' : ''}${esc(g.geraet || 'Gerät')}${g.dieses ? ' <span class="marke blau">dieses Gerät</span>' : ''}</td><td>${de(g.angelegt)}</td><td>${de(g.zuletzt)}</td>
   <td class="aktionen">${g.loeschen ? '<span class="marke rot">wird gelöscht</span>' : `${g.dieses ? '' : `<button class="b mini" data-a="gtAbmelden" data-k="${esc(g.k)}">Abmelden</button>`}${admin && !g.dieses ? ` <button class="b mini gefahr" data-a="gtFernLoeschen" data-k="${esc(g.k)}">Daten löschen</button>` : ''}`}</td></tr>`).join('')}</tbody></table>`;
@@ -400,38 +404,70 @@ A.saProbe = async () => {
     $('#sajetzt').onclick = async () => { try { $('#sajetzt').disabled = true; info.insertAdjacentHTML('beforeend', '<p class="mut">Übernehme …</p>'); const x = await api('import/serviceassistant', { methode: 'POST', daten }); info.innerHTML = `<p class="ok">Übernommen: ${Object.entries(x.bericht.anzahl).map(([k, v]) => `${v} ${N[k] || k}`).join(', ')}.</p>`; SP.abgleich(true); } catch (e) { info.insertAdjacentHTML('beforeend', `<p class="fehler">${esc(e.message)}</p>`); } };
   } catch (e) { info.innerHTML = `<p class="fehler">${esc(e.message)}</p>`; }
 };
-async function geraet(c) {
+/** Bausteine der gerätebezogenen Einstellungen; seit 1.5.4 auf die Reiter Mein Konto, Darstellung, Meine Geräte und Abgleich verteilt */
+async function geraetTeile() {
   const w = await SP.warteschlange(), gd = await SP.geraetStatus();
-  c.innerHTML = `<h2>Meine Geräte</h2>
-    ${gd ? '' : `<h3>Android-App koppeln</h3><p class="mut">Die App arbeitet mit einer eigenen, verschlüsselten Kopie der Daten – auch ohne Verbindung. Zum Koppeln brauchst du einen Einmal-Code: hier anfordern, nach der Freigabe einmalig abholen und in der App eingeben (oder dort direkt anfordern).</p>
-    <div id="hubanfragen"><p class="mut">${S.online ? 'Lade …' : 'Nur mit Verbindung zum Server sichtbar.'}</p></div><h3>Meine gekoppelten Geräte</h3><div id="meinehub"><p class="mut">${S.online ? 'Lade …' : 'Nur mit Verbindung zum Server sichtbar.'}</p></div>`}
-    <h3>Meine angemeldeten Geräte</h3><div id="meinegeraete"><p class="mut">${S.online ? 'Lade …' : 'Nur mit Verbindung zum Server sichtbar.'}</p></div>
-    <h2>Dieses Gerät</h2><dl class="daten"><dt>Verbindung</dt><dd>${S.online ? 'online' : 'offline'}</dd><dt>Letzter Abgleich</dt><dd>${esc(S.zuletzt || 'noch keiner')}</dd><dt>Ausstehende Änderungen</dt><dd>${S.offen}</dd>
+  const T = {
+    app: `${gd ? '' : `<h3>Android-App koppeln</h3><p class="mut">Die App arbeitet mit einer eigenen, verschlüsselten Kopie der Daten – auch ohne Verbindung. Zum Koppeln brauchst du einen Einmal-Code: hier anfordern, nach der Freigabe einmalig abholen und in der App eingeben (oder dort direkt anfordern).</p>
+    <div id="hubanfragen"><p class="mut">${S.online ? 'Lade …' : 'Nur mit Verbindung zum Server sichtbar.'}</p></div><h3>Meine gekoppelten Geräte</h3><div id="meinehub"><p class="mut">${S.online ? 'Lade …' : 'Nur mit Verbindung zum Server sichtbar.'}</p></div>`}`,
+    angemeldet: `<h3>Meine angemeldeten Geräte</h3><div id="meinegeraete"><p class="mut">${S.online ? 'Lade …' : 'Nur mit Verbindung zum Server sichtbar.'}</p></div>`,
+    stand: `<h3>Stand auf diesem Gerät</h3><dl class="daten"><dt>Verbindung</dt><dd>${S.online ? 'online' : 'offline'}</dd><dt>Letzter Abgleich</dt><dd>${esc(S.zuletzt || 'noch keiner')}</dd><dt>Ausstehende Änderungen</dt><dd>${S.offen}</dd>
     <dt>Wartende Dateien</dt><dd>${w.length}</dd><dt>Offline-Start</dt><dd>${isSecureContext && 'serviceWorker' in navigator ? 'möglich (https bzw. localhost)' : 'nicht möglich – dafür muss der Server über https erreichbar sein'}</dd></dl>
-    <p><button class="b" data-a="syncJetzt">Jetzt abgleichen</button> <button class="b" data-a="gtVoll">Alles neu vom Server laden</button> <button class="b" data-a="gtInstall" ${window._installEvt ? '' : 'hidden'}>Als App installieren</button></p>
-    ${gd ? `<h3>${gd.app ? 'Android-App' : 'Servicebuch auf diesem Gerät'}</h3><p class="mut">Das Servicebuch läuft vollständig auf diesem Gerät, mit eigener Datenbank – alles geht auch ohne Verbindung. Mit dem Server gleicht es von selbst ab, sobald er erreichbar ist.</p>
+    <p><button class="b" data-a="syncJetzt">Jetzt abgleichen</button> <button class="b" data-a="gtVoll">Alles neu vom Server laden</button> <button class="b" data-a="gtInstall" ${window._installEvt ? '' : 'hidden'}>Als App installieren</button></p>`,
+    hub: `${gd ? `<h3>${gd.app ? 'Android-App' : 'Servicebuch auf diesem Gerät'}</h3><p class="mut">Das Servicebuch läuft vollständig auf diesem Gerät, mit eigener Datenbank – alles geht auch ohne Verbindung. Mit dem Server gleicht es von selbst ab, sobald er erreichbar ist.</p>
     <dl class="daten" id="gt-hub"><dt>Server</dt><dd>${gd.gekoppelt ? esc(gd.server) + (gd.fingerabdruck ? ' (Zertifikat fest hinterlegt)' : '') : '– (ohne Server, eigenständig)'}</dd>${gd.gekoppelt ? `<dt>Gebunden an</dt><dd>${esc(gd.gebunden || '–')}</dd>
     <dt>Letzter Abgleich mit dem Server</dt><dd>${gd.zuletzt ? de(gd.zuletzt) : 'noch keiner'}${gd.netz ? '' : ' · Server zurzeit nicht erreichbar'}${gd.laeuft ? ' · läuft gerade' : ''}</dd><dt>Noch nicht am Server</dt><dd>${gd.offen} Änderungen bzw. Dateien</dd>${gd.abgelehnt ? `<dt>Nicht übernommen</dt><dd class="fehler" id="gt-abgelehnt">${gd.abgelehnt} Änderung${gd.abgelehnt === 1 ? '' : 'en'} hat der Server nicht übernommen. ${esc(gd.hinweis || '')} <button class="b mini" data-a="gtHinweisWeg">Gelesen</button></dd>` : ''}
     <dt>Weg zum Server</dt><dd><select data-c="gtWeg" id="gt-weg" aria-label="Weg zum Server"><option value="">automatisch (Netzwerk, sonst Bluetooth)</option><option value="netz" ${gd.wahl === 'netz' ? 'selected' : ''}>nur Netzwerk</option><option value="bt" ${gd.wahl === 'bt' ? 'selected' : ''}>nur Bluetooth</option></select>${gd.weg ? ` · zuletzt über ${gd.weg === 'bt' ? 'Bluetooth' : 'das Netzwerk'}` : ''}</dd>
     <dt>Bluetooth</dt><dd>${gd.bt?.adresse ? `PC „${esc(gd.bt.name || gd.bt.adresse)}“, Kanal ${gd.bt.kanal || 22}` : 'nicht eingerichtet'}${btListe() ? ' <button class="b mini" data-a="gtBt">PC wählen …</button>' : ' (nur in der Android-App)'}${gd.weg === 'bt' ? ` · ${gd.bt_geladen.length} Anlage(n) vollständig geladen` : ''}</dd>
     <dt>Sperrfrist</dt><dd id="gt-frist">${gd.offline_tage ? `${fristRest(gd.frist_rest)} · ${gd.offline_tage} Tage nach dem letzten Kontakt mit dem Server – danach bleiben die Daten verschlüsselt, bis das Gerät den Server wieder erreicht` : 'keine'}</dd>` : ''}
     <dt>Schutz der Daten</dt><dd>verschlüsselt auf dem Gerät (${esc(gd.verfahren)}); geöffnet nur, solange jemand angemeldet ist</dd><dt>Auf dem Gerät</dt><dd>${gd.datensaetze} Datensätze, ${gd.dateien} Dateien</dd>${gd.fehler ? `<dt>Hinweis</dt><dd class="fehler">${esc(gd.fehler)}</dd>` : ''}</dl>
-    <p>${gd.gekoppelt ? '<button class="b" data-a="gtHubJetzt">Jetzt mit dem Server abgleichen</button> <button class="b" data-a="gtHubAdresse">Adresse des Servers ändern</button> ' : ''}<button class="b" data-a="geraetKoppeln">${gd.gekoppelt ? 'Neu koppeln …' : 'Mit Server koppeln …'}</button></p>` : ''}
-    <h3>Datenumfang dieses Geräts</h3><p><label>Auf dieses Gerät laden: <select data-c="gtUmfang" id="gt-umfang" aria-label="Datenumfang"><option value="">alles, was für mich freigegeben ist</option>${gd ? `<option value="nichts" ${gd.umfang === 'nichts' ? 'selected' : ''}>vorerst nichts (nur was ich hier anlege oder per Kennung hole)</option>` : ''}<option value="zugewiesen" ${(gd ? gd.umfang : S.umfang) === 'zugewiesen' ? 'selected' : ''}>nur meine Anlagen (zuständiger Techniker, dazu Anlagen mit eigenem Termin in den nächsten Tagen)</option></select></label></p>
+    <p>${gd.gekoppelt ? '<button class="b" data-a="gtHubJetzt">Jetzt mit dem Server abgleichen</button> <button class="b" data-a="gtHubAdresse">Adresse des Servers ändern</button> ' : ''}<button class="b" data-a="geraetKoppeln">${gd.gekoppelt ? 'Neu koppeln …' : 'Mit Server koppeln …'}</button></p>` : ''}`,
+    umfang: `<h3>Datenumfang dieses Geräts</h3><p><label>Auf dieses Gerät laden: <select data-c="gtUmfang" id="gt-umfang" aria-label="Datenumfang"><option value="">alles, was für mich freigegeben ist</option>${gd ? `<option value="nichts" ${gd.umfang === 'nichts' ? 'selected' : ''}>vorerst nichts (nur was ich hier anlege oder per Kennung hole)</option>` : ''}<option value="zugewiesen" ${(gd ? gd.umfang : S.umfang) === 'zugewiesen' ? 'selected' : ''}>nur meine Anlagen (zuständiger Techniker, dazu Anlagen mit eigenem Termin in den nächsten Tagen)</option></select></label></p>
     <p class="mut klein">${(gd ? gd.umfang : S.umfang) === 'zugewiesen' ? `Zusätzlich nachgeladen: ${gd ? gd.plus : S.plus.length} Anlage(n) – z. B. durch den Scan einer Anlagenkennung. ` : ''}Weniger Daten bedeuten schnelleren Abgleich und weniger Kundendaten auf dem Gerät. Eine andere Anlage holt der Scan ihrer Kennung (Übersicht › „QR scannen“) nach, soweit sie für dich freigegeben ist.</p>
     <p><button class="b" data-a="gtBereinigen">Lokale Datenbank bereinigen …</button></p>
     <p class="mut klein">Alle Daten liegen zusätzlich auf diesem Gerät, damit ohne Verbindung weitergearbeitet werden kann. iPhone: nur die App auf dem Home-Bildschirm behält die Daten dauerhaft.
-    Jede Adresse des Servers (Name oder IP-Adresse) hat im Browser einen eigenen Speicher – bitte immer dieselbe Adresse verwenden.</p>
-    <h3>Darstellung</h3><div class="raster">${(() => { const d = designAnwenden(); const w = (k, t, L) => `<label class="feld"><span>${t}</span><select data-c="gtDesign" data-k="${k}">${L.map(([v, x]) => `<option value="${v}" ${(d[k] || '') === v ? 'selected' : ''}>${x}</option>`).join('')}</select></label>`;
-      return w('modus', 'Farbmodus', [['', 'Automatisch (wie das Gerät)'], ['hell', 'Hell'], ['dunkel', 'Dunkel']]) + w('farbe', 'Design', [['', 'Standard (Mattrot)'], ['marine', 'Marine (Mattblau)'], ['gruen', 'Mattgrün'], ['apricot', 'Apricot']]) + w('form', 'Form', [['', 'Wie das Design'], ['rund', 'Rund'], ['eckig', 'Eckig']]); })()}</div><p class="mut klein">Gilt für dieses Gerät.</p>
-    <h3>Automatisch abmelden</h3><p><label>Nach <select data-c="gtSperre" aria-label="Automatisch abmelden">${[[0, 'nie'], [5, '5 Minuten'], [15, '15 Minuten'], [30, '30 Minuten'], [60, '1 Stunde'], [240, '4 Stunden']].map(([v, t]) => `<option value="${v}" ${v === sperreMin() ? 'selected' : ''}>${t}</option>`).join('')}</select> ohne Eingabe abmelden</label> <small class="mut">(gilt nur für dieses Gerät, empfohlen für gemeinsam genutzte Tablets)</small></p>
-    ${gd ? '' : `<h3>Abgleich ohne Netz</h3><p class="mut">Ohne Verbindung zum Server lassen sich die noch nicht abgeglichenen Änderungen (${S.offen}) und wartenden Dateien als Datei speichern und z. B. per USB-Stick, E-Mail oder Bluetooth-Dateiübertragung an ein Gerät mit Verbindung geben. Dort unter „Abgleichsdatei einlesen“ übernehmen. Die Änderungen bleiben hier gespeichert und werden beim nächsten Abgleich ohne Doppelungen gesendet.</p>
-    <p><button class="b" data-a="gtDateiAus">Änderungen als Datei speichern</button> <button class="b" data-a="gtDateiEin">Abgleichsdatei einlesen</button></p>`}
-    <h3>Gerät weitergeben</h3><p class="mut">Löscht alle Kunden-, Anlagen- und Prüfdaten auf diesem Gerät. Was noch nicht abgeglichen ist, geht dabei verloren.</p>
-    <button class="b gefahr" data-a="gtLeeren">Abmelden und Daten auf diesem Gerät löschen</button>`;
-  if (S.online && !S.nurLokal) api('geraete').then(r => { const z = $('#meinegeraete'); if (z) z.innerHTML = geraeteTabelle(r.liste, false); }).catch(() => {});
-  if (S.online && !S.nurLokal && !gd) { hubAnfragen(); meineHub(); }
+    Jede Adresse des Servers (Name oder IP-Adresse) hat im Browser einen eigenen Speicher – bitte immer dieselbe Adresse verwenden.</p>`,
+    darstellung: `<h3>Darstellung</h3><div class="raster">${(() => { const d = designAnwenden(); const w = (k, t, L) => `<label class="feld"><span>${t}</span><select data-c="gtDesign" data-k="${k}">${L.map(([v, x]) => `<option value="${v}" ${(d[k] || '') === v ? 'selected' : ''}>${x}</option>`).join('')}</select></label>`;
+      return w('modus', 'Farbmodus', [['', 'Automatisch (wie das Gerät)'], ['hell', 'Hell'], ['dunkel', 'Dunkel']]) + w('farbe', 'Design', [['', 'Standard (Mattrot)'], ['marine', 'Marine (Mattblau)'], ['gruen', 'Mattgrün'], ['apricot', 'Apricot']]) + w('form', 'Form', [['', 'Wie das Design'], ['rund', 'Rund'], ['eckig', 'Eckig']]); })()}</div><p class="mut klein">Gilt für dieses Gerät.</p>`,
+    abmelden: `<h3>Automatisch abmelden</h3><p><label>Nach <select data-c="gtSperre" aria-label="Automatisch abmelden">${[[0, 'nie'], [5, '5 Minuten'], [15, '15 Minuten'], [30, '30 Minuten'], [60, '1 Stunde'], [240, '4 Stunden']].map(([v, t]) => `<option value="${v}" ${v === sperreMin() ? 'selected' : ''}>${t}</option>`).join('')}</select> ohne Eingabe abmelden</label> <small class="mut">(gilt nur für dieses Gerät, empfohlen für gemeinsam genutzte Tablets)</small></p>`,
+    ohnenetz: `${gd ? '' : `<h3>Abgleich ohne Netz</h3><p class="mut">Ohne Verbindung zum Server lassen sich die noch nicht abgeglichenen Änderungen (${S.offen}) und wartenden Dateien als Datei speichern und z. B. per USB-Stick, E-Mail oder Bluetooth-Dateiübertragung an ein Gerät mit Verbindung geben. Dort unter „Abgleichsdatei einlesen“ übernehmen. Die Änderungen bleiben hier gespeichert und werden beim nächsten Abgleich ohne Doppelungen gesendet.</p>
+    <p><button class="b" data-a="gtDateiAus">Änderungen als Datei speichern</button> <button class="b" data-a="gtDateiEin">Abgleichsdatei einlesen</button></p>`}`,
+    weitergeben: `<h3>Gerät weitergeben</h3><p class="mut">Löscht alle Kunden-, Anlagen- und Prüfdaten auf diesem Gerät. Was noch nicht abgeglichen ist, geht dabei verloren.</p>
+    <button class="b gefahr" data-a="gtLeeren">Abmelden und Daten auf diesem Gerät löschen</button>`
+  };
+  return { T, gd };
 }
+/** nachgeladene Listen der Bausteine füllen (nur was auf der Seite steht) */
+function geraetNach(gd) {
+  if (S.online && !S.nurLokal) api('geraete').then(r => { const z = $('#meinegeraete'); if (z) z.innerHTML = geraeteTabelle(r.liste, false); }).catch(() => {});
+  if (S.online && !S.nurLokal && !gd) { if ($('#hubanfragen')) hubAnfragen(); if ($('#meinehub')) meineHub(); }
+}
+async function geraet(c) {
+  const { T, gd } = await geraetTeile();
+  c.innerHTML = `<h2>Meine Geräte</h2>${T.app}${T.angemeldet}<h2>Dieses Gerät</h2>${gd ? `<p class="mut">Verbindung zum Server, Abgleich und Sperrfrist stehen unter <a href="#/einstellungen/abgleich">Einstellungen › Abgleich</a>.</p><p><button class="b" data-a="geraetKoppeln">${gd.gekoppelt ? 'Neu koppeln …' : 'Mit Server koppeln …'}</button></p>` : ''}${T.weitergeben}`;
+  geraetNach(gd);
+}
+async function darstellung(c) {
+  const { T } = await geraetTeile();
+  c.innerHTML = `<h2>Darstellung</h2><p class="mut">Gilt für dieses Gerät bzw. diesen Browser.</p>${T.darstellung.replace('<h3>Darstellung</h3>', '')}`;
+}
+/** Abgleich (Synchronisierung): Stand und Umfang auf diesem Gerät, Sperrfrist, Bluetooth, gleichzeitige Änderungen */
+async function abgleich(c) {
+  const { T, gd } = await geraetTeile(), admin = F.darf(3) && !gd, pl = F.darf(2) && !gd;
+  c.innerHTML = `<h2>Abgleich</h2>${T.stand}${T.hub}${T.umfang}${T.ohnenetz}
+    ${admin ? `<h3>Sperrfrist der Geräte</h3><p class="mut">So viele Tage ohne Kontakt zum Server bleibt ein gekoppeltes Gerät nutzbar – danach bleiben seine Daten verschlüsselt, bis es den Server wieder erreicht. Je Gerät abweichend einstellbar unter Einstellungen › Benutzer › Gekoppelte Geräte.</p>
+      <p><label>Vorgabe: <input id="ab-frist" class="kurz" type="number" min="0" max="3650" step="1" inputmode="numeric" value="${esc(hol('vorgaben')?.sperrfristTage ?? 14)}"> Tage (0 = unbegrenzt)</label> <button class="b" data-a="abFrist">Speichern</button></p>
+      <h3>Abgleich über Bluetooth</h3><p class="mut">Für Geräte ohne Netzwerk: Die App verbindet sich über Bluetooth mit diesem Rechner (vorher in Windows bzw. Linux und in Android koppeln). Über Bluetooth gehen von selbst nur Stammdaten und die Änderungen des Geräts;
+      weitere Daten lädt das Gerät je Anlage nach, größere Bilder und PDFs kommen über das Netzwerk.</p><div id="hubbt"><p class="mut">Lade …</p></div>` : ''}
+    ${pl ? '<div id="ab-konflikte"></div>' : ''}`;
+  geraetNach(gd);
+  if (admin) hubBt();
+  if (pl) konflikte($('#ab-konflikte'));
+}
+A.abFrist = async () => {
+  const n = Math.round(+$('#ab-frist').value); if (!(n >= 0 && n <= 3650)) return toast('Sperrfrist: 0 bis 3650 Tage.', 'fehler');
+  speichere('einstellung', 'vorgaben', { sperrfristTage: n }); toast('Sperrfrist gespeichert. Gekoppelte Geräte übernehmen sie beim nächsten Abgleich.');
+};
 /** Auf einem Gerät (App, geraet.py) liegt die Datenbank im Servicebuch des Geräts; die Oberfläche hält davon nur ihre Arbeitskopie. */
 const hubFrage = async (pfad, daten, titel) => {      // 409 mit „offen“: nicht gesendete Änderungen – nachfragen, dann verwerfen
   try { return await api(pfad, { methode: 'POST', daten }); }

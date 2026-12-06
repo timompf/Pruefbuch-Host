@@ -35,10 +35,10 @@ try:
         # ---------------- Gerät: Hinweis auf eine nicht übernommene Änderung
         U.setmeta("G1", "hub_abgelehnt", 1); U.setmeta("G1", "hub_hinweis", "Nicht übernommen (notiz): Diese Anlage ist für dich nicht freigegeben.")
         pg.goto(U.url("G1")); pg.fill("#f-login", "tom"); pg.fill("#f-passwort", PW["tom"]); pg.click("#anm button.primaer"); pg.wait_for_selector("#haupt")
-        pg.goto(U.url("G1") + "/#/einstellungen/geraet"); expect(pg.locator("#gt-abgelehnt")).to_contain_text("nicht freigegeben"); gut("„Dieses Gerät“ nennt die nicht übernommene Änderung")
+        pg.goto(U.url("G1") + "/#/einstellungen/abgleich"); expect(pg.locator("#gt-abgelehnt")).to_contain_text("nicht freigegeben"); gut("„Dieses Gerät“ nennt die nicht übernommene Änderung")
         pg.locator('[data-a="gtHinweisWeg"]').click(); expect(pg.locator("#gt-abgelehnt")).to_have_count(0); gut("Hinweis lässt sich als gelesen markieren")
         # ---------------- Restzeit der Sperrfrist (Warnung unter 2 Tagen)
-        pg.goto(U.url("G1") + "/#/einstellungen/geraet"); expect(pg.locator("#gt-frist")).to_contain_text("noch 1"); gut("„Dieses Gerät“ zeigt die Restzeit der Sperrfrist")
+        pg.goto(U.url("G1") + "/#/einstellungen/abgleich"); expect(pg.locator("#gt-frist")).to_contain_text("noch 1"); gut("„Dieses Gerät“ zeigt die Restzeit der Sperrfrist")
         U.setmeta("G1", "hub_kontakt", __import__("time").time() - 13 * 86400 - 3600); U.setmeta("G1", "hub_uhr", __import__("time").time())
         pg.reload(); expect(pg.locator("#gt-frist .fehler")).to_contain_text("Std."); gut("weniger als 2 Tage: als Warnung")
         U.setmeta("G1", "hub_kontakt", __import__("time").time())

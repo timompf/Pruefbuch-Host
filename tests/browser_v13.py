@@ -39,7 +39,7 @@ with sync_playwright() as p:
     s, x = api("anmelden", {"login": "anna", "passwort": "geheim123"}); T = x["token"]
     s, x = api("daten/a1", token=T)
     api("sync", {"aenderungen": [{"id": "a1", "art": "anlage", "basis": 0, "felder": {"steuer": [{"id": "s1", "gruppe": "Lüftung", "art": "Lüftung", "anz": "1"}, {"id": "s2", "gruppe": "FSE", "art": "Feuerwehrperipherie", "anz": "1"}], "matrix": {"s1": [1, 2]}}}]}, T)
-    pg.goto(URL + "/#/einstellungen/geraet"); pg.click("text=Alles neu vom Server laden"); time.sleep(1.5)
+    pg.goto(URL + "/#/einstellungen/abgleich"); pg.click("text=Alles neu vom Server laden"); time.sleep(1.5)
 
     # --- Wiki
     pg.goto(URL + "/#/wiki")
@@ -146,10 +146,10 @@ with sync_playwright() as p:
     # --- Rechte: Nina sieht nur zugewiesene Anlagen
     api("sync", {"aenderungen": [{"id": "a1", "art": "anlage", "basis": 0, "felder": {"techniker": "Nina Neu"}}]}, T)
     pg.goto(URL + "/#/einstellungen/benutzer"); time.sleep(0.5)
-    pg.locator("tr", has_text="Nina Neu").locator('[data-a="bnRechte"]').click()
+    pg.locator("table.k-benutzer tr", has_text="Nina Neu").locator('[data-a="bnRechte"]').click()
     pg.locator("#rc-zug").check(); pg.locator("#rc-alle").uncheck(); pg.locator('[data-rct="auftraege"]').uncheck(); ok(pg); time.sleep(0.5)
-    expect(pg.locator("tr", has_text="Nina Neu")).to_contain_text("nur zugewiesene Anlagen")
-    pg2.goto(URL + "/#/einstellungen/geraet"); pg2.click("text=Jetzt abgleichen"); time.sleep(2); pg2.goto(URL + "/#/")
+    expect(pg.locator("table.k-benutzer tr", has_text="Nina Neu")).to_contain_text("nur zugewiesene Anlagen")
+    pg2.goto(URL + "/#/einstellungen/abgleich"); pg2.click("text=Jetzt abgleichen"); time.sleep(2); pg2.goto(URL + "/#/")
     expect(pg2.locator("a", has_text="BMA Haus A")).to_be_visible()
     expect(pg2.locator("a", has_text="RWA")).to_have_count(0)
     pg2.goto(URL + "/#/auftraege"); pg2.click("text=＋ Auftrag")
@@ -181,7 +181,7 @@ with sync_playwright() as p:
     expect(pg.locator(".marke", has_text="ersetzt")).to_be_visible()
 
     # --- Design
-    pg.goto(URL + "/#/einstellungen/geraet")
+    pg.goto(URL + "/#/einstellungen/darstellung")
     pg.locator('[data-c="gtDesign"][data-k="modus"]').select_option("dunkel")
     assert pg.evaluate("document.documentElement.dataset.modus") == "dunkel"
     pg.locator('[data-c="gtDesign"][data-k="modus"]').select_option("")

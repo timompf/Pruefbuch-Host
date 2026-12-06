@@ -228,12 +228,12 @@ with sync_playwright() as p:
     ok(pg)
 
     # ------------------------------------------------ Datenumfang, Kennung nachladen, Bereinigen
-    pg.goto(URL + "/#/einstellungen/geraet"); pg.select_option("#gt-umfang", "zugewiesen"); toast(pg, "nur deine Anlagen"); pg.wait_for_timeout(800)
+    pg.goto(URL + "/#/einstellungen/abgleich"); pg.select_option("#gt-umfang", "zugewiesen"); toast(pg, "nur deine Anlagen"); pg.wait_for_timeout(800)
     n = js(pg, "async () => { const S = await import('./js/speicher.js'); return [!!S.hol('a1'), !!S.hol('a2')]; }"); assert n == [True, False], f"Datenumfang: {n}"
     pg.goto(URL + "/#/"); pg.locator('[data-a="qrScannen"]').click(); d = pg.locator("dialog[open]"); d.locator("#sc-hand").fill("serviceassistant://a/" + KENN2); ok(pg)
     expect(pg.locator("h1", has_text="BMA Halle")).to_be_visible(); toast(pg, "nachgeladen")
     pg.goto(URL + "/#/qr/ZZZZZZZZ22222222"); expect(pg.locator("#haupt")).to_contain_text("unbekannt oder für dich nicht freigegeben")
-    pg.goto(URL + "/#/einstellungen/geraet"); expect(pg.locator("#haupt")).to_contain_text("Zusätzlich nachgeladen: 1 Anlage")
+    pg.goto(URL + "/#/einstellungen/abgleich"); expect(pg.locator("#haupt")).to_contain_text("Zusätzlich nachgeladen: 1 Anlage")
     pg.locator('[data-a="gtBereinigen"]').click(); d = pg.locator("dialog[open]"); d.locator('[name="bu"][value=""]').check(); ok(pg); toast(pg, "Bereinigt"); pg.wait_for_timeout(500)
     n = js(pg, "async () => { const S = await import('./js/speicher.js'); return [!!S.hol('a1'), !!S.hol('a2'), S.S.umfang, S.S.plus.length, S.liste('einsatz').length]; }"); assert n == [True, True, "", 0, 5], f"nach Bereinigen: {n}"
 
