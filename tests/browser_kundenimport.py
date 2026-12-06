@@ -61,8 +61,8 @@ with sync_playwright() as p:
     # Übersicht: Anlagen sichtbar, Intervall
     pg.goto(URL + "/#/")
     expect(pg.locator("a", has_text="BMA 10357")).to_be_visible()
-    expect(pg.locator("tr", has=pg.locator("a", has_text="RWA 10358")).locator("td", has_text="alle 12 Monate")).to_be_visible()
-    expect(pg.locator("tr", has=pg.locator("a", has_text="BMA 10357")).locator("td", has_text="alle 3 Monate")).to_be_visible()
+    expect(pg.locator("tr", has=pg.locator("a", has_text="RWA 10358")).locator("td", has_text="12 Monate")).to_be_visible()
+    expect(pg.locator("tr", has=pg.locator("a", has_text="BMA 10357")).locator("td", has_text="3 Monate")).to_be_visible()
     # Zweitimport mit Änderungen (CSV): Techniker und Intervall geändert, neue Anlage
     csv = "Kunde;KdName;Ort/PlZ;Straße;Kunden-Nr.;Zone;Wt-Intervall;Typ;AdName;Standort-Str.;Standort-Ort;Techniker;Vertrag;Zeit pro Jahr;Zeit pro Wartung;Anlagennummer;Fabrikat;Typ\n" \
           "STADTWERKE;Stadtwerke Hannover AG;30169 Hannover;Ihmeplatz 2;10001;0001;6;Brandmeldeanlage;Verwaltung Ihmeplatz;Ihmeplatz 2;30169 Hannover;ADMIN ANNA;Premiumvertrag;240;120;10357;Esser;IQ8Control M\n" \

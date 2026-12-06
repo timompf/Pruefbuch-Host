@@ -57,10 +57,27 @@ t(eq(F.planVon({ soll: B([0, 1, 0, 1]) }), { iv: 6, start: 4 }) && eq(F.planVon(
 t(eq(F.planVon({ soll: B([0, 0, 1, 0]), intervall: 24 }), { iv: 24, start: 7 }) && eq(F.planVon({ soll: B([0, 0, 0, 0]) }), { iv: 0, start: 1 }), 'Plan: 24 Monate, ohne Wartung');
 t(eq(F.planVon({ soll: B([0, 1, 0, 1]), intervall: 6, start: 5 }), { iv: 6, start: 5 }), 'Plan: gespeicherter Startmonat');
 for (const a of [{ soll: B([0, 1, 0, 1]) }, { soll: B([1, 1, 1, 1]) }, { soll: B([0, 0, 1, 0]), intervall: 24 }, { soll: B([1, 0, 0, 0]) }, { soll: B([1, 1, 1, 0]) }]) { const p = F.planVon(a); t(eq(F.sollAus(p.iv, p.start), a.soll), 'Bestand bleibt beim Speichern gleich: ' + JSON.stringify(a.soll)); }
-t(eq(F.felderVon({ soll: B([0, 1, 0, 1]) }).map(f => [f.t, f.von, f.bis, f.q]), [['1. Hj', 1, 2, 2], ['2. Hj', 3, 4, 4]]), 'Übersicht: Halbjahresfelder');
-t(eq(F.felderVon({ soll: B([0, 0, 1, 0]) }).map(f => [f.t, f.von, f.bis, f.q]), [['Jahr', 1, 4, 3]]), 'Übersicht: ein Jahresfeld');
-t(F.felderVon({ soll: B([1, 1, 1, 1]) }).length === 4 && F.felderVon({ soll: B([1, 1, 0, 0]) }).length === 4 && F.felderVon({ soll: B([0, 0, 0, 0]) }).length === 4, 'Übersicht: sonst vier Felder');
-t(F.planText({ soll: B([0, 1, 0, 1]) }) === 'alle 6 Monate (April, Oktober)' && F.planText({ soll: B([1, 1, 1, 1]) }) === 'alle 3 Monate' && F.planText({ soll: B([0, 0, 0, 0]) }) === 'keine Wartung' && F.planText({ soll: B([0, 0, 1, 0]), intervall: 24 }) === 'alle 24 Monate (Juli)', 'Text zum Wartungsintervall');
+// Felder je Intervall (1.5.5)
+const FL = a => F.felderVon(a).map(f => [f.t, f.q]);
+t(eq(FL({ soll: B([1, 1, 1, 1]), intervall: 1, start: 1 }), [['monatlich', 0]]), '1 Monat: ein Feld „monatlich“');
+t(eq(FL({ soll: B([1, 1, 1, 1]) }), [['Q1', 1], ['Q2', 2], ['Q3', 3], ['Q4', 4]]), '3 Monate: Q1–Q4');
+t(eq(FL({ soll: B([1, 1, 1, 0]), intervall: 4, start: 1 }), [['Jan–Apr', 1], ['Mai–Aug', 2], ['Sep–Dez', 3]]), '4 Monate ab Januar: drei Felder');
+t(eq(FL({ soll: B([1, 0, 1, 1]), intervall: 4, start: 3 }), [['Jan–Apr', 1], ['Mai–Aug', 3], ['Sep–Dez', 4]]), '4 Monate ab März: Quartale der Wartungsmonate');
+t(eq(FL({ soll: B([0, 1, 0, 1]) }), [['1. Halbjahr', 2], ['2. Halbjahr', 4]]), '6 Monate: zwei Halbjahre');
+t(eq(FL({ soll: B([0, 0, 1, 0]) }), [['jährlich', 3]]) && eq(FL({ soll: B([0, 0, 1, 0]), intervall: 24 }), [['2-jährlich', 3]]) && eq(FL({ soll: B([1, 0, 0, 0]), intervall: 36 }), [['3-jährlich', 1]]), '12/24/36 Monate: ein Feld');
+t(eq(FL({ soll: B([1, 1, 0, 0]) }).map(x => x[0]), ['Q1', 'Q2', 'Q3', 'Q4']) && F.felderVon({ soll: B([0, 0, 0, 0]) }).length === 4, 'unregelmäßig / ohne: Q1–Q4');
+t(F.planText({ soll: B([0, 1, 0, 1]) }) === '6 Monate' && F.planText({ soll: B([1, 1, 1, 1]) }) === '3 Monate' && F.planText({ soll: B([1, 1, 1, 1]), intervall: 1 }) === '1 Monat' && F.planText({ soll: B([0, 0, 0, 0]) }) === 'keine Wartung' && F.planText({ soll: B([0, 0, 1, 0]), intervall: 24 }) === '24 Monate', 'Text zum Wartungsintervall ohne „alle“');
+// Fälligkeit (1.5.5, Variante A: Termin, sonst 1. des Wartungsmonats; überfällig, wenn Monat vorbei bzw. Termin vor heute)
+const FA = (a, h) => F.faelligVon({ id: 'x', ...a }, h);
+let fz = FA({ soll: B([0, 1, 0, 1]), intervall: 6, start: 4, stand: { 2025: ['', '2025-04-02', '', '2025-10-05'], 2026: ['', '2026-04-10', '', ''] } }, '2026-12-04');
+t(fz.ueber.length === 1 && fz.ueber[0] === '2026-10-01' && fz.naechste === '2027-04-01', 'Halbjahr: Oktober offen = überfällig, nächste April 2027', fz);
+fz = FA({ soll: B([0, 0, 0, 1]), intervall: 12, start: 12, stand: { 2025: ['', '', '', '2025-12-01'] } }, '2026-12-04');
+t(!fz.ueber.length && fz.naechste === '2026-12-01' && F.faelligIn(fz, '2026-12-04', 30) && F.faelligIn(fz, '2026-12-04', 90), 'Wartungsmonat läuft noch: nicht überfällig, fällig in 30 Tagen', fz);
+fz = FA({ soll: B([1, 0, 0, 0]), intervall: 12, start: 1, stand: { 2025: ['2025-01-03', '', '', ''], 2026: ['2026-01-07', '', '', ''] } }, '2026-12-04');
+t(!fz.ueber.length && fz.naechste === '2027-01-01' && F.faelligIn(fz, '2026-12-04', 30) && !F.faelligIn(fz, '2026-12-04', 20), 'über den Jahreswechsel: Januar 2027 in 30 Tagen', fz);
+fz = FA({ soll: B([0, 1, 0, 0]), intervall: 12, start: 5, stand: { 2025: ['', '2025-05-02', '', ''], 2026: ['', '2026-05-03', '', ''] } }, '2026-12-04');
+t(!fz.ueber.length && fz.naechste === '2027-05-01' && !F.faelligIn(fz, '2026-12-04', 90), 'Mai 2027: nicht in 90 Tagen', fz);
+fz = FA({ soll: B([0, 0, 0, 0]) }, '2026-12-04'); t(!fz.ueber.length && !fz.naechste, 'ohne Wartung: nie fällig');
 // Prüfpunkte nicht vorhandener Geräte (1.5.4)
 t(F.istUePunkt({ n: 'Übertragungseinheit' }) && F.istUePunkt({ n: 'Übertragung Störung' }) && F.istUePunkt({ n: 'Sonstige Übertragungen' }) && F.istUePunkt({ n: 'ÜE: Leitungsüberwachung' }) && !F.istUePunkt({ n: 'Übertragungswege (Ringe, Stichleitungen) einzeln geprüft' }) && !F.istUePunkt({ n: 'Betriebsbuch' }), 'Punkte zur Übertragungseinrichtung erkannt');
 t(F.punktFehlt({ typ: 'BMA', ohne: ['p1'] }, { id: 'p1', n: 'FAT' }) === 'ohne' && F.punktFehlt({ typ: 'BMA', ue: false }, { id: 'p2', n: 'Übertragung Feuer' }) === 'ue' && F.punktFehlt({ typ: 'BMA' }, { id: 'p2', n: 'Übertragung Feuer' }) === '' && F.punktFehlt({ typ: 'BMA' }, { id: 'p3', n: 'FBF' }) === '', 'Punkt fehlt an der Anlage: gemerkt / keine ÜE / vorhanden');

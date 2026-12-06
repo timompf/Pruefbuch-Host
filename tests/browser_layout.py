@@ -216,10 +216,10 @@ def a_raster(ctx, ids):
         r = pg.evaluate(RASTER_JS, k)
         pruef(not r.get("fehlt") and not r["abw"], "eigenes Raster %s auf %s: gleiche Angabe an gleicher Stelle (%s Karten)" % (k, h, r.get("zeilen")), r)
     gehe(pg, "#/", 0.6)
-    q = pg.evaluate("""() => [...document.querySelectorAll('table.liste.k-ue tbody tr')].map(tr => { const c = [...tr.querySelectorAll('td.q')];
+    q = pg.evaluate("""() => [...document.querySelectorAll('table.liste.k-ue tbody tr')].map(tr => { const c = [...tr.querySelectorAll('.qfelder .q')];
       return { n: c.length, tops: new Set(c.map(x => x.offsetTop)).size, breiten: new Set(c.map(x => Math.round(x.offsetWidth))).size }; })""")
     pruef(q and all(x["tops"] == 1 and (x["n"] != 4 or x["breiten"] == 1) for x in q) and any(x["n"] == 4 for x in q), "Übersicht: Q1–Q4 als Leiste mit vier gleich breiten Feldern", q)
-    bg = pg.evaluate("getComputedStyle(document.querySelector('table.k-ue td.q.ok')).backgroundColor")
+    bg = pg.evaluate("getComputedStyle(document.querySelector('table.k-ue .q.ok')).backgroundColor")
     pruef(bg not in ("rgba(0, 0, 0, 0)", "transparent"), "Quartalsfelder behalten ihre Farbe", bg)
     gehe(pg, "#/anlage/a1/dokumente", 0.6)
     if pg.locator("table.liste").count():
@@ -353,7 +353,7 @@ def anlage(pg, aid):
 
 
 def a_intervall(ctx, ids):
-    """Wartungsintervall statt Quartalshaken; Übersicht zeigt je Intervall 4, 2 oder 1 Feld."""
+    """Wartungsintervall (1.5.4) und Felder je Intervall in der Übersicht (1.5.5)."""
     pg = seite(ctx); aid = ids["aid"]
     def bearbeiten(iv=None, start=None):
         gehe(pg, "#/anlage/%s/uebersicht" % aid, 0.5); pg.locator('[data-a="anlageBearb"]').click()
@@ -363,28 +363,56 @@ def a_intervall(ctx, ids):
         if start is not None: d.locator('[data-plan="start"]').select_option(start)
         return d
     d = bearbeiten()
-    pruef(d.locator("[data-soll]").count() == 0 and d.locator('[data-plan="iv"]').input_value() == "3", "Dialog: keine Quartalshaken, Bestand vierteljährlich = alle 3 Monate")
+    pruef(d.locator("[data-soll]").count() == 0 and d.locator('[data-plan="iv"]').input_value() == "3", "Dialog: keine Quartalshaken, Bestand vierteljährlich = 3 Monate")
+    pruef("alle" not in " ".join(d.locator('[data-plan="iv"] option').all_inner_texts()), "Auswahl ohne „alle“")
     d.locator("button[value=ok]").last.click(); pg.wait_for_timeout(400)
     pruef(anlage(pg, aid)["soll"] == [True] * 4, "Speichern ohne Änderung lässt die Soll-Quartale gleich", anlage(pg, aid)["soll"])
-    bearbeiten("6", "4").locator("button[value=ok]").last.click(); pg.wait_for_timeout(400)
-    a = anlage(pg, aid)
-    pruef(a["soll"] == [False, True, False, True] and a["intervall"] == 6 and a["start"] == 4, "6 Monate ab April → Q2 und Q4", a.get("soll"))
-    pruef("alle 6 Monate (April, Oktober)" in pg.locator("#haupt").inner_text(), "Anzeige an der Anlage: alle 6 Monate (April, Oktober)")
-    zeile = lambda: pg.locator("table.k-ue tbody tr", has_text=WORT)
     def felder_ue():
         gehe(pg, "#/", 0.6)
-        return pg.evaluate("""w => { const tr = [...document.querySelectorAll('table.k-ue tbody tr')].find(r => r.textContent.includes(w)); const c = [...tr.querySelectorAll('td.q')];
-          return { l: c.map(x => x.dataset.l), span: c.map(x => x.colSpan), tops: new Set(c.map(x => x.offsetTop)).size, breiten: new Set(c.map(x => Math.round(x.offsetWidth / 4))).size, zellen: [...tr.cells].reduce((n, x) => n + x.colSpan, 0) }; }""", WORT)
-    f = felder_ue(); pruef(f["l"] == ["1. Hj", "2. Hj"] and f["span"] == [2, 2] and f["zellen"] == 12, "Übersicht PC: zwei Halbjahresfelder über je zwei Spalten", f)
+        return pg.evaluate("""w => { const tr = [...document.querySelectorAll('table.k-ue tbody tr')].find(r => r.textContent.includes(w)); const c = [...tr.querySelectorAll('.qfelder .q')];
+          return { l: c.map(x => x.dataset.lf), tops: new Set(c.map(x => x.offsetTop)).size, breiten: new Set(c.map(x => Math.round(x.offsetWidth / 3))).size,
+                   iv: tr.querySelector('td[data-l="Intervall"]')?.textContent.trim() }; }""", WORT)
+    for iv, start, l, txt in (("6", "4", ["1. Halbjahr", "2. Halbjahr"], "6 Monate"), ("12", "7", ["jährlich"], "12 Monate"), ("1", None, ["monatlich"], "1 Monat"),
+                              ("4", "1", ["Jan–Apr", "Mai–Aug", "Sep–Dez"], "4 Monate"), ("24", "10", ["2-jährlich"], "24 Monate"), ("36", "2", ["3-jährlich"], "36 Monate"), ("3", None, ["Q1", "Q2", "Q3", "Q4"], "3 Monate")):
+        bearbeiten(iv, start).locator("button[value=ok]").last.click(); pg.wait_for_timeout(400)
+        f = felder_ue(); pruef(f["l"] == l and f["tops"] == 1 and f["breiten"] == 1 and f["iv"].startswith(txt), "Intervall %s Monate → Felder %s, gleich breit in einer Zeile" % (iv, l), f)
+    a = anlage(pg, aid); pruef(a["soll"] == [True] * 4, "zurück auf 3 Monate")
+    gehe(pg, "#/anlage/%s/uebersicht" % aid, 0.5)
+    pruef("3 Monate" in pg.locator("#haupt dl.daten").first.inner_text() + pg.locator("#haupt").inner_text() and "alle 3 Monate" not in pg.locator("#haupt").inner_text(), "Anlage: Intervall ohne „alle“")
     pg.set_viewport_size({"width": 390, "height": 844}); f = felder_ue()
-    pruef(f["l"] == ["1. Hj", "2. Hj"] and f["tops"] == 1 and f["breiten"] == 1, "Übersicht Handy: zwei gleich breite Felder in einer Zeile", f)
-    pg.set_viewport_size({"width": 1400, "height": 900})
-    bearbeiten("12", "7").locator("button[value=ok]").last.click(); pg.wait_for_timeout(400)
-    f = felder_ue(); pruef(anlage(pg, aid)["soll"] == [False, False, True, False] and f["l"] == ["Jahr"] and f["span"] == [4], "12 Monate ab Juli → ein Feld „Jahr“", f)
-    d = bearbeiten("x"); d.locator('[data-plan="eigen"]').fill("24"); d.locator("button[value=ok]").last.click(); pg.wait_for_timeout(400)
-    a = anlage(pg, aid); pruef(a["intervall"] == 24 and a["soll"] == [False, False, True, False], "eigenes Intervall 24 Monate", [a["intervall"], a["soll"]])
-    bearbeiten("3").locator("button[value=ok]").last.click(); pg.wait_for_timeout(400)
-    f = felder_ue(); pruef(f["l"] == ["Q1", "Q2", "Q3", "Q4"], "alle 3 Monate → vier Felder", f)
+    pruef(f["l"] == ["Q1", "Q2", "Q3", "Q4"] and f["tops"] == 1 and f["breiten"] == 1, "Handy: Felder gleich breit in einer Zeile", f)
+    pg.close()
+
+
+def a_uebersicht2(ctx, ids):
+    """Kundenliste: Filter fällig/überfällig, Sortieren ohne „nach“, ganze Zeile anklickbar, Kundenname → Kundenseite; Titelzeilen wie im Kalender."""
+    pg = seite(ctx); gehe(pg, "#/", 0.6)
+    o = [x.strip() for x in pg.locator('select[data-c="ueFilter"] option').all_inner_texts()]
+    pruef(o[:4] == ["Alle Anlagen", "Überfällig", "Fällig in 30 Tagen", "Fällig in 90 Tagen"], "Filter: überfällig, fällig in 30/90 Tagen", o)
+    so = [x.strip() for x in pg.locator('select[data-c="ueSort"] option').all_inner_texts()]
+    pruef(so and not any(x.lower().startswith(("nach", "sortiert")) for x in so) and so[0] == "Kunde", "Sortieren ohne „nach“", so)
+    pruef(pg.locator('select[data-c="ueSort"]').get_attribute("aria-label") == "Sortieren", "Feld beschriftet „Sortieren“")
+    erwartet = pg.evaluate("""async () => { const F = await import('/js/fach.js'), h = new Date().toISOString().slice(0, 10), r = {};
+      for (const a of F.anlagen(a => !a.ehemalig)) { const f = F.faelligVon(a, h); r[a.id] = [f.ueber.length > 0, F.faelligIn(f, h, 30), F.faelligIn(f, h, 90)]; } return r; }""")
+    for i, (wert, name) in enumerate((("ueber", "Überfällig"), ("f30", "Fällig in 30 Tagen"), ("f90", "Fällig in 90 Tagen"))):
+        pg.locator('select[data-c="ueFilter"]').select_option(wert); pg.wait_for_timeout(400)
+        da = set(pg.evaluate("[...document.querySelectorAll('table.k-ue tbody tr[data-anlage]')].map(t => t.dataset.anlage)"))
+        soll = {k for k, v in erwartet.items() if v[i]}
+        pruef(da == soll, "Filter „%s“ zeigt genau die passenden Anlagen" % name, [sorted(da), sorted(soll)])
+    pg.locator('select[data-c="ueFilter"]').select_option(""); pg.wait_for_timeout(300)
+    z = pg.locator('table.k-ue tbody tr[data-anlage="%s"]' % ids["aid"])
+    z.locator('td[data-l="Techniker"]').click(); pg.wait_for_timeout(400)
+    pruef(pg.evaluate("location.hash").startswith("#/anlage/%s" % ids["aid"]), "Klick auf die Zeile öffnet die Anlage", pg.evaluate("location.hash"))
+    gehe(pg, "#/", 0.6); z.locator('a[href^="#/kunde/"]').click(); pg.wait_for_timeout(400)
+    pruef(pg.evaluate("location.hash") == "#/kunde/" + ids["kid"], "Klick auf den Kundennamen öffnet die Kundenseite", pg.evaluate("location.hash"))
+    def kopf(h):
+        gehe(pg, h, 0.6)
+        return pg.evaluate("""() => { const t = document.querySelector('#haupt .titelzeile'), w = t.nextElementSibling, fs = [...w.querySelectorAll('input, select, .b')].filter(e => e.offsetParent);
+          return { w: w.className, hoehen: [...new Set(fs.map(e => Math.round(e.getBoundingClientRect().height)))], letzter: [...t.querySelectorAll('.knopfreihe > .b')].pop()?.classList.contains('primaer') }; }""")
+    for w in (1400, 390):
+        pg.set_viewport_size({"width": w, "height": 900})
+        ue, ka = kopf("#/"), kopf("#/kalender")
+        pruef(ue["w"] == ka["w"] == "werkzeug" and len(ue["hoehen"]) == 1 and ue["hoehen"] == ka["hoehen"] and ue["letzter"] and ka["letzter"], "Übersicht und Kalender: gleiche Titel- und Werkzeugzeile bei %d px" % w, [ue, ka])
     pg.close()
 
 
@@ -545,7 +573,7 @@ def a_dialoge(ctx, ids):
 
 
 NUR_AUF_WUNSCH = {"bilder": a_bilder}
-ABSCHNITTE = {"start": a_start, "kopplung": a_kopplung, "navigation": a_navigation, "meinegeraete": a_meinegeraete, "karten": a_karten, "raster": a_raster, "datenblock": a_datenblock, "ueberlauf": a_ueberlauf, "menue": a_menue, "kalender": a_kalender, "wischen": a_wischen, "intervall": a_intervall, "suchwahl": a_suchwahl, "navigation2": a_navigation2, "ohne": a_ohne, "position": a_position, "dialoge": a_dialoge}
+ABSCHNITTE = {"start": a_start, "kopplung": a_kopplung, "navigation": a_navigation, "meinegeraete": a_meinegeraete, "karten": a_karten, "raster": a_raster, "datenblock": a_datenblock, "ueberlauf": a_ueberlauf, "menue": a_menue, "kalender": a_kalender, "wischen": a_wischen, "intervall": a_intervall, "suchwahl": a_suchwahl, "navigation2": a_navigation2, "ohne": a_ohne, "position": a_position, "dialoge": a_dialoge, "uebersicht2": a_uebersicht2}
 
 if __name__ == "__main__":
     with sync_playwright() as p:

@@ -93,7 +93,7 @@ with sync_playwright() as p:
     pg.screenshot(path="/tmp/sb_protokoll.png", full_page=True)
     # Übersicht: Quartal grün
     pg.goto(URL + "/#/")
-    expect(pg.locator("td.q.ok").first).to_be_visible()
+    expect(pg.locator("table.k-ue .q.ok").first).to_be_visible()
     pg.screenshot(path="/tmp/sb_uebersicht.png")
     # Mängel
     pg.goto(URL + "/#/maengel")                       # seit 1.5.3: weiter zu Listen › Offene Mängel

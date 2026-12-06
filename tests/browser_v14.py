@@ -166,7 +166,7 @@ with sync_playwright() as p:
     pg.locator('[data-a="prAbschliessen"]').click(); ok(pg); toast(pg, "Prüfung abgeschlossen"); pg.wait_for_timeout(1800)
     expect(pg.locator('[data-a="revStart"]')).to_be_visible(); pg.locator('[data-a="revStart"]').click(); d = pg.locator("dialog[open]"); d.locator("#rv-grund").select_option("Nachprüfung"); ok(pg)
     expect(pg.locator("#revbar")).to_contain_text("Revision R02"); expect(pg.locator('[data-a="prAbbrechen"]')).to_have_count(0)
-    pg.goto(URL + "/#/"); expect(pg.locator("td.q.ok").first).to_be_visible()                      # zählt weiter als durchgeführt
+    pg.goto(URL + "/#/"); expect(pg.locator("table.k-ue .q.ok").first).to_be_visible()                      # zählt weiter als durchgeführt
     pg.goto(URL + f"/#/pruefung/{pid}/abschluss"); pg.fill("#ab-notiz", "MG 1 nachgeprüft"); pg.locator("#ab-notiz").dispatch_event("change")
     pg.locator('[data-a="prAbschliessen"]').click(); toast(pg, "neue Unterschrift")
     pg.locator('[data-a="prSign"][data-r="techniker"]').click(); sign(pg)

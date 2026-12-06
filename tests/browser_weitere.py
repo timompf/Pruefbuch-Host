@@ -43,7 +43,7 @@ with sync_playwright() as p:
     time.sleep(2)
     pg.goto(URL + "/#/")
     expect(pg.locator("a", has_text="BMA Haus A")).to_be_visible()
-    expect(pg.locator("td.q.ok").first).to_be_visible()          # Q1 aus dem Quartalsstand
+    expect(pg.locator("table.k-ue .q.ok").first).to_be_visible()          # Q1 aus dem Quartalsstand
     pg.goto(URL + "/#/anlage/a1/maengel")
     expect(pg.locator("td", has_text="Melder verschmutzt")).to_be_visible()
     pg.click('[data-a="fotoZeigen"]'); expect(pg.locator("dialog[open] img.foto-gross")).to_be_visible(); pg.keyboard.press("Escape")
