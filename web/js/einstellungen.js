@@ -442,7 +442,7 @@ A.gtLeeren = async () => {
   if (!await frage('Daten auf diesem Gerät löschen', gd ? 'Alle Daten, Dokumente und Konten auf diesem Gerät löschen und die Kopplung mit dem Server aufheben? Das Gerät steht danach wie neu da und muss neu gekoppelt werden.' : `${S.offen || S.warte ? `Achtung: ${S.offen + S.warte} Änderungen bzw. Dateien sind noch nicht abgeglichen und gehen verloren. ` : ''}Alle Daten dieses Geräts löschen und abmelden?`, 'Löschen')) return;
   if (gd) { try { await SP.abgleich(); if (!await hubFrage('geraet/leeren', {}, 'Gerät leeren')) return; } catch (e) { toast(e.message, 'fehler'); return; } await SP.geraetLeeren(true); }
   else await SP.geraetLeeren();
-  location.hash = '#/'; location.reload();
+  location.hash = ''; location.reload();
 };
 A.gtVoll = async () => { if (await SP.geraetStatus()) { try { await api('geraet/jetzt', { methode: 'POST', daten: { voll: true } }); } catch (e) { toast(e.message, 'fehler'); return; } } await SP.abgleich(true); toast('Neu geladen.'); UI.neuZeichnen(); };
 A.gtHubJetzt = async () => { try { await SP.abgleich(); const st = await api('geraet/jetzt', { methode: 'POST', daten: {} }); await SP.abgleich(); toast(st.fehler ? st.fehler : st.abgelehnt ? `Abgeglichen – ${st.abgelehnt} Änderung(en) hat der Server nicht übernommen (siehe unten).` : st.netz ? 'Mit dem Server abgeglichen.' : 'Der Server ist zurzeit nicht erreichbar – die Änderungen bleiben vorgemerkt.', st.fehler || st.abgelehnt ? 'fehler' : undefined); } catch (e) { toast(e.message, 'fehler'); } UI.neuZeichnen(); };

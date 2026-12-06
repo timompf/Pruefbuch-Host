@@ -11,13 +11,14 @@ const PLAUS_AUF = new Set();
 document.addEventListener('toggle', e => { const d = e.target; if (d.dataset?.plaus) d.open ? PLAUS_AUF.add(d.dataset.plaus) : PLAUS_AUF.delete(d.dataset.plaus); }, true);
 
 const REITER = [['uebersicht', 'Übersicht'], ['technik', 'Anlagentechnik'], ['matrix', 'Steuermatrix'], ['pruefungen', 'Prüfungen'], ['maengel', 'Mängel'], ['termine', 'Termine'],
-  ['einsaetze', 'Einsätze'], ['notizen', 'Notizen und Aufträge'], ['dokumente', 'Dokumente'], ['ereignisse', 'Ereignisse']];
+  ['vorgaenge', 'Vorgänge'], ['dokumente', 'Dokumente'], ['ereignisse', 'Ereignisse']];      // Vorgänge = Notizen, Aufträge, Einsätze (seit 1.5.4 ein Reiter)
 let AID = '';
 
 export function anlageAnsicht(el, id, reiter, unter) {
   const a = hol(id);
   if (!a) { el.innerHTML = '<h1>Anlage nicht gefunden</h1><p><a href="#/">Zur Übersicht</a></p>'; return; }
   AID = id;
+  if (reiter === 'einsaetze' || reiter === 'notizen') reiter = 'vorgaenge';      // alte Adressen (bis 1.5.3)
   const t = F.typInfo(a.typ), mg = F.offeneMaengel(id).length;
   const reiterListe = REITER.filter(([k]) => k !== 'matrix' || t.steuer);
   el.innerHTML = `<p class="pfad"><a href="#/">Übersicht</a> › ${esc(F.anlageTitel(a))}</p>
@@ -27,7 +28,7 @@ export function anlageAnsicht(el, id, reiter, unter) {
     <div class="seitenlayout"><nav class="seitenmenue" aria-label="Bereiche der Anlage">${reiterListe.map(([k, n]) => `<a href="#/anlage/${id}/${k}" class="${k === reiter ? 'aktiv' : ''}">${n}${k === 'maengel' && mg ? ` <span class="marke rot">${mg}</span>` : ''}</a>`).join('')}</nav>
     <section class="inhalt" id="ainhalt"></section></div>`;
   const c = $('#ainhalt');
-  ({ uebersicht, technik, matrix, pruefungen, maengel, termine, einsaetze, notizen, dokumente, ereignisse }[reiter] || uebersicht)(c, a, unter);
+  ({ uebersicht, technik, matrix, pruefungen, maengel, termine, vorgaenge, dokumente, ereignisse }[reiter] || uebersicht)(c, a, unter);
 }
 
 // ---------------------------------------------------------------- Übersicht
@@ -535,6 +536,11 @@ function termine(c, a) {
 }
 A.terminErledigt = el => { speichere('termin', el.dataset.id, { erledigt: true }); UI.neuZeichnen(); };
 
+// ---------------------------------------------------------------- Vorgänge: Notizen, Aufträge, Einsätze in einem Reiter
+function vorgaenge(c, a) {
+  c.innerHTML = '<div id="vg-notizen"></div><div id="vg-einsaetze"></div>';
+  notizen($('#vg-notizen', c), a); einsaetze($('#vg-einsaetze', c), a);
+}
 // ---------------------------------------------------------------- Einsätze
 function einsaetze(c, a) {
   const L = liste('einsatz', e => e.anlage === a.id).sort((x, y) => sortDe(y.datum, x.datum));

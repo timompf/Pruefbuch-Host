@@ -30,7 +30,7 @@ with sync_playwright() as p:
     pg = neue_seite(ctx, "admin")
     pg.goto(URL)
     pg.fill("#f-name", "Anna Admin"); pg.fill("#f-login", "anna"); pg.fill("#f-passwort", "geheim123"); pg.click("text=Einrichten")
-    expect(pg.locator("h1", has_text="Übersicht")).to_be_visible()
+    expect(pg.locator("h1", has_text="Kalender")).to_be_visible()
     pg.goto(URL + "/#/einstellungen/uebernahme")
     with pg.expect_file_chooser() as fc: pg.click("text=Sicherung wählen …")
     fc.value.set_files(os.path.join(BSP, "pruefbuch_sicherung.json"))
@@ -50,7 +50,7 @@ with sync_playwright() as p:
     # Übersicht: Ansprechpartner, Intervall, offene Aufträge, Sortierung
     pg.goto(URL + "/#/")
     expect(pg.locator("th", has_text="Intervall")).to_be_visible()
-    expect(pg.locator("td", has_text="im Jahr").first).to_be_visible()
+    expect(pg.locator("td", has_text="Monate").first).to_be_visible()
     pg.locator('select[data-c="ueSort"]').select_option("faellig"); time.sleep(0.3)
     expect(pg.locator('select[data-c="ueSort"]')).to_have_value("faellig")
 
@@ -92,7 +92,7 @@ with sync_playwright() as p:
 
     # Kalender mit eigenem Termin
     pg.goto(URL + "/#/kalender")
-    pg.click("text=＋ Eigener Termin"); d = pg.locator("dialog[open]")
+    pg.click(".titelzeile >> text=＋ Termin"); d = pg.locator("dialog[open]")
     d.locator("#f-titel").fill("Schulung Hekatron"); ok(pg)
     expect(pg.locator(".kterm.eigen", has_text="Schulung Hekatron")).to_be_visible()
     pg.goto(URL + "/#/termine")
@@ -176,7 +176,7 @@ with sync_playwright() as p:
     ctx2 = b.new_context(viewport={"width": 1200, "height": 900})
     pg2 = neue_seite(ctx2, "tablet")
     pg2.goto(URL); pg2.fill("#f-login", "anna"); pg2.fill("#f-passwort", "geheim123"); pg2.locator("form button.primaer").click()
-    expect(pg2.locator("h1", has_text="Übersicht")).to_be_visible(); time.sleep(2)
+    expect(pg2.locator("h1", has_text="Kalender")).to_be_visible(); time.sleep(2)
     pg.goto(URL + "/#/einstellungen/server")
     expect(pg.locator("h3", has_text="Angemeldete Geräte")).to_be_visible()
     n = pg.locator('[data-a="gtFernLoeschen"]').count()

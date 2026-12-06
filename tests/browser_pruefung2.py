@@ -16,7 +16,7 @@ with sync_playwright() as p:
     pg.on("pageerror", lambda e: fehler.append("pageerror: " + str(e)))
     pg.goto(URL)
     pg.fill("#f-name", "Paula Prüfer"); pg.fill("#f-login", "paula"); pg.fill("#f-passwort", "geheim123"); pg.click("text=Einrichten")
-    expect(pg.locator("h1", has_text="Übersicht")).to_be_visible()
+    expect(pg.locator("h1", has_text="Kalender")).to_be_visible()
     # Übernahme mit Prüfmarken
     pg.goto(URL + "/#/einstellungen/uebernahme")
     with pg.expect_file_chooser() as fc: pg.click("text=Sicherung wählen …")

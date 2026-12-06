@@ -16,9 +16,9 @@ with sync_playwright() as p:
     # Einrichtung
     pg.fill("#f-name", "Erika Muster"); pg.fill("#f-login", "admin"); pg.fill("#f-passwort", "geheim123")
     pg.click("text=Einrichten")
-    expect(pg.locator("h1", has_text="Übersicht")).to_be_visible()
+    expect(pg.locator("h1", has_text="Kalender")).to_be_visible()
     # Kunde / Anlage
-    pg.click("text=＋ Neuer Kunde / neue Anlage")
+    pg.goto(URL + "/#/"); pg.click("text=＋ Neuer Kunde / neue Anlage")
     d = pg.locator("dialog[open]")
     for k, v in {"k-name": "Stadtwerke Muster", "k-nr": "10001", "k-strasse": "Hauptstr. 1", "k-plz": "30159", "k-ort": "Hannover",
                  "o-name": "Verwaltung", "o-strasse": "Hauptstr. 1", "o-plz": "30159", "o-ort": "Hannover", "o-hname": "Herr Meier", "o-htel": "0511 123",
