@@ -376,11 +376,12 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
       } else if (nv.stufe === 'gleich' && av === 'gleich') moeglich.push({ k, sicher: true });
       else moeglich.push({ k, grund: nv.stufe === 'gleich' ? 'gleicher Name, Anschrift nicht belegt' : 'ähnlicher Name' });
     }
-    if (moeglich.length > 1) return { stufe: 'klaerung', kandidaten: moeglich.map(m => m.k), grund: 'mehrere mögliche Bestandskunden', erkanntUeber: 'Name und Anschrift', hinweise };
+    // Hinweise (ähnlicher Kunde mit anderer Anschrift) nur, wenn der Kunde neu angelegt wird
+    if (moeglich.length > 1) return { stufe: 'klaerung', kandidaten: moeglich.map(m => m.k), grund: 'mehrere mögliche Bestandskunden', erkanntUeber: 'Name und Anschrift', hinweise: [] };
     if (moeglich.length === 1) {
       const m = moeglich[0];
-      return m.sicher ? { stufe: 'sicher', k: m.k, kandidaten: [m.k], grund: 'Name und Anschrift gleich', erkanntUeber: 'Name und Anschrift gleich', hinweise }
-        : { stufe: 'klaerung', k: m.k, kandidaten: [m.k], grund: m.grund, erkanntUeber: 'Name', adrKonflikt: !!m.adrKonflikt, hinweise };
+      return m.sicher ? { stufe: 'sicher', k: m.k, kandidaten: [m.k], grund: 'Name und Anschrift gleich', erkanntUeber: 'Name und Anschrift gleich', hinweise: [] }
+        : { stufe: 'klaerung', k: m.k, kandidaten: [m.k], grund: m.grund, erkanntUeber: 'Name', adrKonflikt: !!m.adrKonflikt, hinweise: [] };
     }
     const gleicheAdr = new Set(); for (const x of fAdr) for (const k of adrIdx.get(adrSchl(adrN(x))) || []) gleicheAdr.add(k);
     for (const k of gleicheAdr) hinweise.push(['info', `Neuer Kunde: gleiche Anschrift wie „${k.name}“${nrText(k)}, aber anderer Name.`]);
@@ -391,6 +392,7 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
     const d = e.grund === 'gleiche Kunden-Nr., anderer Name' ? `Kunden-Nr. ${e.nrT} gehört im Bestand zu „${e.k.name}“ (Datei: „${name}“).`
       : e.grund === 'Anschrift weicht ab' ? `Kundenanschrift weicht ab: „${e.k.name}“${nrText(e.k)} hat „${adrText(e.k)}“, die Datei „${adrText(fa)}“.`
       : e.grund === 'mehrere mögliche Bestandskunden' ? `Mögliche Bestandskunden: ${e.kandidaten.map(k => `„${k.name}“${nrText(k)}`).join(', ')}.`
+      : e.grund === 'gleicher Name, Anschrift nicht belegt' ? `Gleichnamiger Bestandskunde „${e.k.name}“${nrText(e.k)}; die Anschrift lässt sich nicht vergleichen (fehlt auf einer Seite) und die Kunden-Nr. passt nicht.`
       : `Ähnlicher Bestandskunde: „${e.k.name}“${nrText(e.k)}.`;
     return [e.adrKonflikt ? 'konflikt' : 'warnung', `Zurückgestellt – Klärungsfall „${e.grund}“: ${d} Die Zeile wird nicht übernommen; die Entscheidung fällt später in der Klärungsliste.`];
   }
@@ -546,14 +548,23 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
   for (const z of Z) { z.kdiff = z.kdiff.filter(d => { const k = `${z.gk}|${d.k}|${d.neu.toLowerCase()}`; if (gesK.has(k)) return false; gesK.add(k); return true; }); if (z.status === 'geaendert' && !z.kdiff.length && !z.ob.some(o => !o.doppelt && o.diff.length)) z.status = 'vorhanden'; }
   for (const z of Z) if (z.m.some(([s]) => s === 'fehler') && ['neu', 'geaendert', 'doppelt', 'vorhanden'].includes(z.status)) z.status = 'fehler';
   for (const z of Z) if (z.kunde.stufe === 'klaerung' && ['neu', 'geaendert', 'doppelt', 'vorhanden'].includes(z.status)) z.status = 'klaerung';   // zurückgestellt, wird nicht übernommen
-  const klaerungen = [];   // je Kunde der Datei höchstens ein Klärungsfall; Schlüssel aus Kunden-Nrn., Namensschlüssel und Kandidaten (stabil bei wiederholtem Import)
+  // Klärungsfälle: Schlüssel nur aus Kunden-Nrn. und Namensschlüssel (Spec 4.5; ohne Kandidaten, damit ein geänderter Bestand keinen zweiten
+  // Fall erzeugt). Kunden der Datei mit gleichem Schlüssel (z. B. „Müller GmbH“/„Mueller GmbH“) werden zu einem Fall zusammengefasst.
+  const klMap = new Map();
   for (const { L, kunde, nrs, adr } of klaerG) {
     const zl = L.filter(z => z.status === 'klaerung'); if (!zl.length) continue;
     const ns = nameSchluessel(L[0].w.name);
-    klaerungen.push({ schluessel: ['kunde', nrs.map(x => x.toLowerCase()).sort().join('/') || '-', ns.schluessel + (ns.rf ? ' ' + ns.rf : ''), kunde.kandidaten.join(',')].join('|'), art: 'kunde', grund: kunde.grund,
-      zeilen: zl.map(z => z.zeile), kandidaten: [...kunde.kandidaten],
-      import: { kunde: { name: L[0].w.name, nr: nrs[0] || '', nrs: [...nrs], kz: L[0].w.kz || '', strasse: adr?.strasse || '', plz: adr?.plz || '', ort: adr?.ort || '' }, zeilen: zl.map(z => ({ zeile: z.zeile, ...z.roh })) } });
+    const schluessel = ['kunde', nrs.map(x => x.toLowerCase()).sort().join('/') || '-', ns.schluessel + (ns.rf ? ' ' + ns.rf : '')].join('|');
+    const imp = zl.map(z => ({ zeile: z.zeile, ...z.roh })), f = klMap.get(schluessel);
+    if (!f) { klMap.set(schluessel, { schluessel, art: 'kunde', grund: kunde.grund, zeilen: zl.map(z => z.zeile), kandidaten: [...kunde.kandidaten],
+      import: { kunde: { name: L[0].w.name, nr: nrs[0] || '', nrs: [...nrs], kz: L[0].w.kz || '', strasse: adr?.strasse || '', plz: adr?.plz || '', ort: adr?.ort || '' }, zeilen: imp } }); continue; }
+    if (!f.grund.split(' / ').includes(kunde.grund)) f.grund += ' / ' + kunde.grund;
+    f.zeilen.push(...zl.map(z => z.zeile)); f.zeilen.sort((a, b) => a - b);
+    f.import.zeilen.push(...imp); f.import.zeilen.sort((a, b) => a.zeile - b.zeile);
+    f.kandidaten = [...new Set([...f.kandidaten, ...kunde.kandidaten])].sort();
+    for (const n of nrs) if (!f.import.kunde.nrs.some(x => x.toLowerCase() === n.toLowerCase())) f.import.kunde.nrs.push(n);
   }
+  const klaerungen = [...klMap.values()];
   if (konflikte.some(k => k.art === 'nr')) glob.push(['fehler', 'Mindestens eine Kunden-Nr. gehört in der Datei zu verschiedenen Kundennamen. Die betroffenen Zeilen werden erst nach dem Zusammenführen oder einer Korrektur übernommen.']);
   // vorhandene Anlagen, die in der Liste fehlen (Vorschlag: als ehemalig kennzeichnen)
   const kDa = new Set(Z.filter(z => z.kundeDb && z.status !== 'fehler').map(z => z.kundeDb)), aDa = new Set(Z.filter(z => z.status !== 'fehler').flatMap(z => z.ob.map(o => o.dbId).filter(Boolean)));
