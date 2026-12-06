@@ -336,20 +336,19 @@ input.kurz{width:4.5em}
   table.liste.karten.k-dok>tbody>tr>td[data-l="Titel / Datei"],table.liste.karten.k-dok>tbody>tr>td[data-l="Bezeichnung"]{font-weight:600}table.liste.karten.k-dok>tbody>tr>td[data-l="Titel / Datei"]::before,table.liste.karten.k-dok>tbody>tr>td[data-l="Bezeichnung"]::before{display:none!important}
 /* Version 1.5.3: Schrift bleibt im Kasten, nichts verrutscht – Tabellen am PC/Tablet brechen um statt über die Seite zu ragen */
 .liste td{overflow-wrap:break-word}dd,.karte,.kachel,h1,h2,h3,.daten dt{overflow-wrap:anywhere}
-.liste th{overflow-wrap:normal;hyphens:auto}
+.liste th{overflow-wrap:normal;hyphens:manual;white-space:nowrap}
 .b:not(.mini):not(.chip){white-space:normal;text-align:center}
 .marke{display:inline-block;max-width:100%;white-space:normal;overflow-wrap:anywhere;vertical-align:middle}.chip{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle}
 .kacheln{align-items:stretch}.kachel{display:flex;flex-direction:column;justify-content:flex-start}
 .daten{grid-template-columns:minmax(7rem,max-content) minmax(0,1fr)}
 .daten dd:empty::after{content:'–';color:var(--mut)}
-.titelzeile{display:grid;grid-auto-flow:column;grid-template-columns:minmax(0,1fr);grid-auto-columns:auto;align-items:center}
-ul.kontakte{list-style:none;padding:0;margin:4px 0}ul.kontakte li{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1.4fr) auto;gap:2px 10px;padding:3px 0;border-bottom:1px solid var(--linie);align-items:start}
+.titelzeile{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px 10px}.titelzeile>h1,.titelzeile>h2,.titelzeile>h3{flex:1 1 14rem;min-width:min(100%,14rem);margin-bottom:0}
+ul.kontakte{list-style:none;padding:0;margin:4px 0}ul.kontakte li{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5rem,1fr));gap:2px 10px;padding:3px 0;border-bottom:1px solid var(--linie);align-items:start}
 ul.kontakte li>span:empty::after{content:'–';color:var(--mut)}
 table.liste.karten td.aktionen{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;white-space:normal;text-align:left}
 table.liste.karten td.aktionen>.b{flex:1 1 calc(50% - 6px);margin:0;justify-content:center}
 @media (max-width:700px){
-  .titelzeile{grid-auto-flow:row;grid-template-columns:minmax(0,1fr) auto}.titelzeile>.knopfreihe,.titelzeile>.werkzeug{grid-column:1/-1}.titelzeile>h1,.titelzeile>h2,.titelzeile>h3{grid-column:1}
-  ul.kontakte li{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .titelzeile>.knopfreihe,.titelzeile>.werkzeug{flex:1 1 100%}.titelzeile>h1,.titelzeile>h2,.titelzeile>h3{flex:1 1 8rem;min-width:8rem}
 }
 /* Version 1.5.3: Hauptmenü am Handy hinter dem Knopf „Menü“ (Raster mit drei Spalten) */
 .menueknopf{display:none}
@@ -385,3 +384,26 @@ table.liste.karten td.aktionen>.b{flex:1 1 calc(50% - 6px);margin:0;justify-cont
 [hidden]{display:none!important}
 /* Version 1.5.4: Prüfpunkte nicht vorhandener Geräte */
 ul.fehlend li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:5px 0;border-bottom:1px solid var(--linie)}
+/* Version 1.5.4: Kopplungs- und Anmeldeseite der App – keine Lücke über den Knöpfen, Knöpfe gleich breit und mittig beschriftet */
+.anmelden .b{justify-content:center;text-align:center}
+.anmelden .fehler:empty{display:none}
+.anmelden .knopfreihe{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:10px}.anmelden .knopfreihe>.b{margin-top:0;width:auto}
+.anmelden fieldset.feld{border:0;padding:0;margin:0 0 10px;display:grid;gap:4px}.anmelden fieldset.feld legend{font-weight:600;font-size:.85rem;color:var(--mut);padding:0;margin-bottom:2px}.anmelden .radio{display:flex;align-items:flex-start;margin:0}
+.anmelden details{margin:12px 0 4px}.anmelden details summary{cursor:pointer;padding:6px 0}
+@media (max-width:700px){.anmelden{margin:3vh 8px;padding:18px}}
+/* Version 1.5.4: Formatierung – Haken in Feldgruppen linksbündig untereinander (z. B. „Grund des Besuches“), Karten mit Eingabefeldern beschriftet,
+   Datum-mit-Uhrzeit-Felder über die volle Kartenbreite (z. B. Ab- und Anmeldung der ÜE), einzelner Entfernen-Knopf klein und rechts */
+fieldset.feld .check,fieldset.feld .radio{justify-content:flex-start}
+fieldset.feld .check input,fieldset.feld .radio input,.check input[type=checkbox],.radio input[type=radio]{width:auto;flex:0 0 auto}
+@media (max-width:700px){fieldset.feld{display:grid;gap:6px;justify-items:start}fieldset.feld .check,fieldset.feld .radio{display:flex;margin:0}}
+table.liste.karten>tbody>tr>td:first-child:has(input,select,textarea):not(.aktion):not([data-l=""])::before{content:attr(data-l);display:block;font-size:.78rem;font-weight:600;color:var(--mut);margin-bottom:1px}
+table.liste.karten>tbody>tr>td:first-child:has(input,select,textarea){font-weight:400}
+table.liste.karten>tbody>tr>td:has(input[type=datetime-local]){grid-column:1/-1}
+table.liste.karten .aktion>.b.mini:only-child{flex:0 0 auto;margin-left:auto;min-width:2.5rem}
+table.liste.karten>tbody>tr:has(>td>input,>td>select){align-items:end}
+[data-a="prUeNeu"]{margin:2px 0 10px}
+.fehler:empty{display:none}
+ul.kontakte li a{overflow-wrap:anywhere}
+.kterm{overflow-wrap:anywhere}
+@media (min-width:701px) and (max-width:1250px){.kopf nav a{padding-left:8px;padding-right:8px}.kopf nav{gap:0}}
+@media (min-width:701px) and (max-width:1300px){.kopf .wer small{display:none}}

@@ -238,12 +238,13 @@ UEBERLAUF_JS = """() => { const D = document.documentElement, W = D.clientWidth,
     if (b.width > 0 && b.right > W + 1 && !rollt(e)) r.push('ragt über den Rand: ' + name(e) + ' rechts ' + Math.round(b.right));
     if (cs.textOverflow === 'ellipsis' && e.scrollWidth > e.clientWidth + 1 && !e.closest('.kopf')) r.push('Text abgeschnitten: ' + name(e));
   }
+  for (const e of document.querySelectorAll('#haupt h1, #haupt h2, #haupt h3, dialog[open] h2, dialog[open] h3')) { if (e.offsetParent && (e.textContent || '').trim().length > 10 && e.offsetWidth < 70) r.push('Überschrift zusammengedrückt: ' + name(e) + ' ' + e.offsetWidth + ' px'); }
   return [...new Set(r)].slice(0, 8); }"""
 
 
 def a_ueberlauf(ctx, ids):
     pg = seite(ctx)
-    for w in (360, 390, 768, 1024, 1400):
+    for w in (360, 390, 768, 820, 1024, 1180, 1400):
         pg.set_viewport_size({"width": w, "height": 900})
         schlecht = {}
         for h in seiten(ids):
@@ -518,8 +519,33 @@ def a_position(ctx, ids):
     pg.close()
 
 
+DIALOGE = [("#/", '[data-a="neueAnlage"]'), ("#/kalender", '.titelzeile [data-a="kaNeu"]'), ("#/vorgaenge/auftraege", '[data-a="auftragNeuGlobal"]'), ("#/vorgaenge/instandsetzung", '[data-a="vgNeu"]'),
+           ("#/anlage/a1/uebersicht", '[data-a="anlageBearb"]'), ("#/anlage/a1/uebersicht", '[data-a="objektBearb"]'), ("#/anlage/a1/maengel", '#ainhalt .titelzeile [data-a]'),
+           ("#/anlage/a1/termine", '#ainhalt .titelzeile [data-a]'), ("#/anlage/a1/vorgaenge", '[data-a="notizNeu"]'), ("#/anlage/a1/vorgaenge", '[data-a="auftragNeu"]'), ("#/anlage/a1/vorgaenge", '[data-a="einsatzNeu"]'),
+           ("#/anlage/a1/technik", '#tinhalt .titelzeile [data-a], #tinhalt [data-a]'), ("#/einstellungen/benutzer", '[data-a="bnNeu"]'), ("#/einstellungen/benutzer", '[data-a="bnBearb"]'), ("#/einstellungen/geraet", '[data-a="kcNeu"]')]
+
+
+def a_dialoge(ctx, ids):
+    """Dialoge ohne Überlauf und innerhalb des Fensters – Handy, Tablet, Desktop."""
+    pg = seite(ctx)
+    for w in (390, 820, 1440):
+        pg.set_viewport_size({"width": w, "height": 900}); schlecht = {}
+        for h, sel in DIALOGE:
+            gehe(pg, "#/x", 0.05); gehe(pg, h, 0.8)
+            if not pg.locator(sel).count(): schlecht[h + " " + sel] = ["Knopf fehlt"]; continue
+            pg.locator(sel).first.click(); pg.wait_for_timeout(350)
+            if pg.locator("#sw-suche").count(): suche(pg, "klinik"); pg.wait_for_timeout(300)
+            r = pg.evaluate(UEBERLAUF_JS) if pg.locator("dialog[open]").count() else ["kein Dialog"]
+            r += pg.evaluate("(() => { const d = [...document.querySelectorAll('dialog[open]')].pop(); if (!d) return []; const b = d.getBoundingClientRect(); return b.left < -1 || b.right > innerWidth + 1 || b.top < -1 || b.bottom > innerHeight + 1 ? ['Dialog ragt aus dem Fenster ' + [b.left, b.right, b.top, b.bottom].map(Math.round)] : []; })()")
+            if r: schlecht[h + " " + sel] = r
+            pg.evaluate("document.querySelectorAll('dialog[open]').forEach(d => d._fertig ? d._fertig(null) : d.close())")
+        if schlecht: json.dump(schlecht, open("/tmp/sb_dialoge_%d.json" % w, "w"), ensure_ascii=False, indent=1)
+        pruef(not schlecht, "Dialoge ohne Überlauf bei %d px" % w, sorted(schlecht))
+    pg.close()
+
+
 NUR_AUF_WUNSCH = {"bilder": a_bilder}
-ABSCHNITTE = {"start": a_start, "kopplung": a_kopplung, "navigation": a_navigation, "meinegeraete": a_meinegeraete, "karten": a_karten, "raster": a_raster, "datenblock": a_datenblock, "ueberlauf": a_ueberlauf, "menue": a_menue, "kalender": a_kalender, "wischen": a_wischen, "intervall": a_intervall, "suchwahl": a_suchwahl, "navigation2": a_navigation2, "ohne": a_ohne, "position": a_position}
+ABSCHNITTE = {"start": a_start, "kopplung": a_kopplung, "navigation": a_navigation, "meinegeraete": a_meinegeraete, "karten": a_karten, "raster": a_raster, "datenblock": a_datenblock, "ueberlauf": a_ueberlauf, "menue": a_menue, "kalender": a_kalender, "wischen": a_wischen, "intervall": a_intervall, "suchwahl": a_suchwahl, "navigation2": a_navigation2, "ohne": a_ohne, "position": a_position, "dialoge": a_dialoge}
 
 if __name__ == "__main__":
     with sync_playwright() as p:
