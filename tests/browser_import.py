@@ -406,15 +406,17 @@ def a_fix1(ctx, st):
       m.speichere('anlage', 'fa3', { objekt: 'fo2', typ: 'BMA', anr: '7601', bez: 'BMA 7601', vertrag: 'Basis', techniker: 'Jörg Müller', soll: alle, gruppen: [], netz: [], steuer: [], seiten: {} }); }""")
     pg.wait_for_timeout(500); pg.close()
     p = os.path.join(TMP, "fix1.csv")
-    open(p, "w", encoding="utf-8").write("KdName;Kunden-Nr.;Ort/PlZ;Straße;Typ;AdName;Standort-Str.;Standort-Ort;Techniker;Vertrag;Anlagennummer\n"
-        "Krüger Anlagenbau GmbH;7050;30627 Hannover;Ostring 1;Brandmeldeanlage;Werk Ost;Werkstr. 5;30627 Hannover;Jörg Müller;Basis;7501\n"
-        "Krüger Anlagenbau GmbH;7050;30627 Hannover;Ostring 1;Einbruchmeldeanlage;Werk Ost;Werkstr. 5;30627 Hannover;Jörg Müller;Basis;7502\n"
-        "Lange Lager GmbH;7051;30179 Hannover;Hafenweg 3;Brandmeldeanlage;Lager West;;;Jörg Müller;Kein Wartungsvertrag;7601\n")
+    open(p, "w", encoding="utf-8").write("KdName;Kunden-Nr.;Ort/PlZ;Straße;Typ;AdName;Standort-Str.;Standort-Ort;Techniker;Vertrag;Anlagennummer;Wt-Intervall\n"
+        "Krüger Anlagenbau GmbH;7050;30627 Hannover;Ostring 1;Brandmeldeanlage;Werk Ost;Werkstr. 5;30627 Hannover;Jörg Müller;Basis;7501;\n"
+        "Krüger Anlagenbau GmbH;7050;30627 Hannover;Ostring 1;Einbruchmeldeanlage;Werk Ost;Werkstr. 5;30627 Hannover;Jörg Müller;Basis;7502;\n"
+        "Lange Lager GmbH;7051;30179 Hannover;Hafenweg 3;Brandmeldeanlage;Lager West;;;Jörg Müller;Kein Wartungsvertrag;7601;12\n")
     pg = oeffnen(ctx, p)
     o = pg.locator('input[data-c="kiAend"][data-k$="|oadr"]')
     pruef(o.count() == 1, "Objektanschrift bei zwei Anlagen desselben Objekts nur einmal zur Wahl", o.count())
     pruef(pg.locator('input[data-c="kiAend"][data-k="4|0|soll"]').count() == 0 and pg.locator('input[data-c="kiAend"][data-k="4|0|vertrag"]').count() == 1
-          and "mit der Kündigung" in pg.locator('table.k-imp tr[data-zeile="4"] td.ki-abw').inner_text(), "Kündigung laut Datei: Quartale ohne eigenes Häkchen (gehören zur Kündigung)")
+          and pg.locator('input[data-c="kiAend"][data-k="4|0|intervall"]').count() == 0 and "mit der Kündigung" in pg.locator('table.k-imp tr[data-zeile="4"] td.ki-abw').inner_text()
+          and "keine" in pg.locator('table.k-imp tr[data-zeile="4"] td.ki-imp .dz', has_text="Wartungsquartale").inner_text(),
+          "Kündigung laut Datei: Quartale („keine“) und Intervall ohne eigenes Häkchen (gehören zur Kündigung)")
     # Korrigieren setzt die Abwahl der Zeile zurück (Schlüssel hängen an der Anlagenposition)
     k = o.get_attribute("data-k"); z = k.split("|")[0]
     o.uncheck(); pruef(not pg.locator('input[data-k="%s"]' % k).is_checked(), "abgewählt")

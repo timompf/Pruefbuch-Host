@@ -624,6 +624,9 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
     const aktiv = z.ob.filter(o => !o.doppelt && o.zuordnung?.stufe !== 'klaerung'), inKl = z.ob.some(o => !o.doppelt && o.zuordnung?.stufe === 'klaerung');
     z.status = z.entfaellt ? 'entfaellt' : !aktiv.length && inKl ? 'klaerung' : aktiv.some(o => !o.vorhanden) ? 'neu' : aktiv.some(o => o.diff.length) || z.kdiff.length ? 'geaendert' : !aktiv.length ? 'doppelt' : 'vorhanden';
   }
+  // Fehler und zurückgestellte Kunden vor der Entdoppelung: Träger einer Kunden-/Objektänderung ist immer eine Zeile, die übernommen wird
+  for (const z of Z) if (z.m.some(([s]) => s === 'fehler') && ['neu', 'geaendert', 'doppelt', 'vorhanden', 'klaerung'].includes(z.status)) z.status = 'fehler';
+  for (const z of Z) if (z.kunde.stufe === 'klaerung' && ['neu', 'geaendert', 'doppelt', 'vorhanden'].includes(z.status)) z.status = 'klaerung';   // zurückgestellt, wird nicht übernommen
   const gesK = new Set();   // gleiche Kundenänderung nur einmal
   const schreibt = z => z.status === 'neu' || z.status === 'geaendert';   // Kundenänderung bei einer Zeile, die übernommen wird
   const gesO = new Set();   // gleiche Objektänderung (Anschrift, Zone, Bezeichnung) nur einmal je Objekt – bei mehreren Anlagen eines Objekts sonst nicht abwählbar
@@ -632,8 +635,6 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
     for (const o of z.ob) if (o.vorhanden && o.diff.length) { const oid = aIdx.get(o.dbId)?.objekt; o.diff = o.diff.filter(d => { if (d.ziel !== 'objekt') return true; const k = `${oid}|${d.k}|${String(d.neu).toLowerCase()}`; if (gesO.has(k)) return false; gesO.add(k); return true; }); }
     if (z.status === 'geaendert' && !z.kdiff.length && !z.ob.some(o => !o.doppelt && o.diff.length)) z.status = 'vorhanden';
   }
-  for (const z of Z) if (z.m.some(([s]) => s === 'fehler') && ['neu', 'geaendert', 'doppelt', 'vorhanden', 'klaerung'].includes(z.status)) z.status = 'fehler';
-  for (const z of Z) if (z.kunde.stufe === 'klaerung' && ['neu', 'geaendert', 'doppelt', 'vorhanden'].includes(z.status)) z.status = 'klaerung';   // zurückgestellt, wird nicht übernommen
   // Kunde ohne Anlage mit Vertrag (ausgeblendet) bekommt durch eine übernommene Zeile wieder eine (Reaktivierung, neue Anlage mit Vertrag): Hinweis
   const vorherSichtbar = new Map(); for (const a of dbA) if (a._kunde) vorherSichtbar.set(a._kunde, vorherSichtbar.get(a._kunde) === true || mitVertrag(a));
   const nachher = (z, o) => { if (!o.vorhanden) return { vertrag: z.vertrag }; const a = aIdx.get(o.dbId), r = o.diff.find(d => d.k === 'reaktivieren'), v = o.diff.find(d => d.k === 'vertrag');

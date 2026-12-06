@@ -136,7 +136,7 @@ export function aenderungenAus(P, wahl = {}, ctx = {}) {
         const kuendDatei = ob.diff.find(d => d.k === 'vertrag' && d.kuendigung);
         for (const d of ob.diff) {
           if (aus1(d.k)) continue;
-          if (d.k === 'soll' && kuendDatei && aus1('vertrag') && Array.isArray(d.wert) && d.wert.every(x => !x)) continue;   // Quartale aus wegen Kündigung laut Datei: mit ihr abgewählt
+          if ((d.k === 'soll' || d.k === 'intervall') && kuendDatei && aus1('vertrag')) continue;   // Quartale und Intervall gehören zur Kündigung laut Datei: mit ihr abgewählt
           if (d.ziel === 'objekt') { if (d.k === 'zone') fo.zone = d.wert; if (d.k === 'oname') fo.name = d.wert; if (d.k === 'oadr') Object.assign(fo, { strasse: d.wert.strasse, plz: d.wert.plz, ort: d.wert.ort }); }
           else if (d.k === 'reaktivieren') { Object.assign(fa, { vertrag: d.wert.vertrag, soll: d.wert.soll, intervall: d.wert.intervall ?? null, start: d.wert.start ?? null }); zl.reaktivierungen = 1; }   // Kündigungsvermerk bleibt als Verlauf
           else fa[d.k] = d.wert;
