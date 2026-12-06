@@ -140,6 +140,9 @@ Neu in Version 1.5.5 (Nachtrag zur Liste vom 06.12.2026)
   Server und Sicherung · Datenübernahme · Darstellung · Über.
 - Anlagentypen heißen „Rauch-Wärme-Abzug“ (RWA), „Sprachalarmierungsanlage“, Sicherheitsbeleuchtung mit Kürzel „SiBe“.
 - Feste Abstandsskala; automatische Prüfung auf überlappende Kästen und unregelmäßige Abstände.
+- Fehler behoben: Wurde eine Anlage (und danach ihr Kunde) während einer laufenden Prüfung gelöscht, blieb „Laufende Prüfung: Unbekannte
+  Anlage“ stehen und ließ sich nicht beenden. Jetzt lässt sich eine Anlage mit laufender Prüfung nicht löschen; eine Prüfung, deren Anlage
+  schon fehlt (z. B. auf einem anderen Gerät gelöscht), heißt „Anlage gelöscht“ und lässt sich als „abgebrochen“ beenden.
 
 
 Neu in Version 1.5.4 (Liste vom 06.12.2026: Intervall, Suchfenster, Vorgänge, Prüfpunkte, Einstellungen, Formatierung)
