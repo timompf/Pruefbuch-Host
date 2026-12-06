@@ -116,6 +116,11 @@ export function kundenVertrag(objekte = liste('objekt'), anlagen = liste('anlage
 export const kundeSichtbar = (kid, m = kundenVertrag(), k = hol(kid)) => !k?.zusammengefuehrt && (m.has(kid) ? m.get(kid) === true : !k?.ausgeblendet);
 /** Kunde nicht in einen anderen zusammengeführt (Klärungsliste): nur solche erscheinen in Auswahl-, Rechte- und Zähllisten */
 export const kundeAktiv = k => !!k && !k.zusammengefuehrt;
+/** Kunde zu Kunden-Nr. (Haupt- oder weitere Nr.) bzw. Name, z. B. beim Einlesen eines Laufzettels; zusammengeführte Kunden nie (ihre Nrn. stehen beim Ziel) */
+export function kundeFinden(knr = '', name = '') {
+  knr = String(knr || '').trim(); const n = String(name || '').trim().toLowerCase();
+  return liste('kunde', k => kundeAktiv(k) && !!knr && (String(k.nr) === knr || (k.nrs || []).includes(knr)))[0] || liste('kunde', k => kundeAktiv(k) && !!n && String(k.name || '').toLowerCase() === n)[0] || null;
+}
 export const anschrift = x => [x?.strasse, [x?.plz, x?.ort].filter(Boolean).join(' ')].filter(Boolean).join(', ');
 
 export function notstromDa(a) {

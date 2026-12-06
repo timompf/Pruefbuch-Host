@@ -723,7 +723,7 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
     doppelt: Z.reduce((s, z) => s + z.ob.filter(o => o.doppelt).length, 0), ohneDaten: ohneDaten.length,
     kundenUmbenannt: new Set(Z.filter(z => z.umbenannt && z.status !== 'fehler').map(z => z.kundeDb)).size, reaktivieren: Z.filter(z => z.status !== 'fehler').reduce((s, z) => s + z.ob.filter(o => o.diff.some(d => d.k === 'ehemalig' || d.k === 'reaktivieren')).length, 0), kuendigen: kuendigen.length, nichtInListe: ohneZeile.length, entfaellt: Z.filter(z => z.status === 'entfaellt').length, neueTypen: Object.values(neueTypen).length };
   return { zeilen: Z, spalten, glob, kopfzeile: k0 + 1, konflikte, klaerungen, rueckfragen, aehnlich, fehlend, kuendigen, nichtInListe: ohneZeile.length, wiederSichtbar, techniker: Object.values(tech), neueTypen: Object.values(neueTypen), summe,
-    optionen: { einheit, techniker: opt.techniker || 'auto', unbekannteTypen: opt.unbekannteTypen || 'eigen', vollstaendig: !!opt.vollstaendig } };
+    optionen: { einheit, techniker: opt.techniker || 'auto', technikerWahl: { ...(opt.technikerWahl || {}) }, unbekannteTypen: opt.unbekannteTypen || 'eigen', vollstaendig: !!opt.vollstaendig } };
 }
 
 /** Kundenliste im Format der Servex-Kundenliste (wie die Ausgabe des BMA Prüfbuchs): eine Zeile je Anlage */

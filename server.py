@@ -621,9 +621,12 @@ def zusammenfuehren(d, wer, aend, ich):
                   (rid, art, json.dumps(dd, ensure_ascii=False), seq, json.dumps(fv), 1 if weg else 0, anlage, wer, jetzt()))
     if art == "klaerung" and not weg and isinstance(felder.get("verlauf"), list):
         # Klärungsliste (1.6.0, Spec 4.5): jede Entscheidung (Eintrag mit „aktion“) auch im Verlauf des Servers – wer, wann, was; nur neue Einträge
-        alt_n = len(_json(row["d"], {}).get("verlauf") or []) if row else 0
-        for e in felder["verlauf"][alt_n:]:
-            if isinstance(e, dict) and e.get("aktion"):
+        # neu = Einträge, die im bisherigen Stand noch nicht stehen (Vergleich der Einträge, nicht der Position: Geräte mit älterem Stand)
+        schl = lambda e: json.dumps([e.get("datum"), e.get("von"), e.get("was"), e.get("aktion")], ensure_ascii=False) if isinstance(e, dict) else ""
+        alt = {schl(e) for e in (_json(row["d"], {}).get("verlauf") or [])} if row else set()
+        for e in felder["verlauf"]:
+            if isinstance(e, dict) and e.get("aktion") and schl(e) not in alt:
+                alt.add(schl(e))
                 d.execute("INSERT INTO verlauf(zeit,wer,aktion,ziel) VALUES(?,?,?,?)",
                           (jetzt(), wer, "Klärungsfall", ("%s: %s" % (dd.get("grund") or rid, str(e.get("was") or "")))[:300]))
     if cfg.get("geraet"):

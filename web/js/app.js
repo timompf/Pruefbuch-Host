@@ -378,9 +378,9 @@ function uebersicht(el) {
   const s = klein(UE.suche);
   const zeilen = [];
   // Anlagen ohne Wartungsvertrag (gekündigt, Spec 4.6) nur unter dem Filter „Ohne Wartungsvertrag“; ehemalige wie bisher nur unter „Ehemalige Anlagen“
-  const passt = a => UE.filter === 'ehemalig' ? a.ehemalig : UE.filter === 'ohnevertrag' ? !a.ehemalig && a.vertrag === F.OHNE_VERTRAG : F.mitVertrag(a);
+  const passt = a => a.zusammengefuehrt ? false : UE.filter === 'ehemalig' ? a.ehemalig : UE.filter === 'ohnevertrag' ? !a.ehemalig && a.vertrag === F.OHNE_VERTRAG : F.mitVertrag(a);
   let ohneV = 0;   // ausgeblendete Anlagen ohne Wartungsvertrag, die zu Suche und Technikerfilter passen (Legende, Leertext)
-  const ausgeblendet = a => !a.ehemalig && a.vertrag === F.OHNE_VERTRAG;
+  const ausgeblendet = a => !a.ehemalig && !a.zusammengefuehrt && a.vertrag === F.OHNE_VERTRAG;
   for (const a of F.anlagen(a => passt(a) || ausgeblendet(a))) {
     const o = F.objektVon(a), k = o && hol(o.kunde);
     const text = klein([k?.name, k?.nr, o?.name, F.anschrift(o), a.bez, a.anr, a.techniker, F.typName(a.typ), a.hersteller].join(' '));
@@ -611,7 +611,7 @@ A.laufzettelEinlesen = async () => {
   try {
     const r = await (await import('./word.js')).wordLesen(await f.arrayBuffer());
     if (r.art !== 'laufzettel') throw new Error('Das ist kein Laufzettel (erwartet: „Grund des Besuches“, „Was soll ausgeführt werden“).');
-    const knr = (r.kopf.knr || '').trim(), kd = liste('kunde', k => knr && (String(k.nr) === knr || (k.nrs || []).includes(knr)))[0] || liste('kunde', k => r.kunde && k.name.toLowerCase() === r.kunde.toLowerCase())[0];
+    const knr = (r.kopf.knr || '').trim(), kd = F.kundeFinden(knr, r.kunde);   // zusammengeführte Kunden nie (1.6.0)
     const A_ = kd ? F.anlagen(a => F.objektVon(a)?.kunde === kd.id) : [];
     const anl = A_.find(a => r.objekt && (r.objekt.includes(a.anr || '§') || r.objekt.toLowerCase().includes((F.objektVon(a)?.name || '§').toLowerCase()))) || A_[0];
     const m = await import('./anlage.js');

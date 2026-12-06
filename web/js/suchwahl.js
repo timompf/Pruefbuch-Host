@@ -13,7 +13,7 @@ function eintraege(art, kunde = '') {
   const KV = F.kundenVertrag(), ohne = kid => !F.kundeSichtbar(kid, KV), OV = ' · ohne Wartungsvertrag';
   if (art === 'kunde') return liste('kunde', F.kundeAktiv).map(k => ({ id: k.id, titel: k.name || '–', unter: [k.nr, F.anschrift(k)].filter(Boolean).join(' · ') + (ohne(k.id) ? OV : ''), such: [k.name, k.nr, ...(k.nrs || []), F.anschrift(k)].join(' '), ohne: ohne(k.id) }));
   if (art === 'objekt') return liste('objekt', o => !kunde || o.kunde === kunde).map(o => { const k = hol(o.kunde); return { id: o.id, titel: o.name || '–', unter: [kunde ? '' : k?.name, F.anschrift(o)].filter(Boolean).join(' · ') + (ohne(o.kunde) ? OV : ''), such: [o.name, F.anschrift(o), k?.name, k?.nr].join(' '), ohne: ohne(o.kunde) }; });
-  return F.anlagen().map(a => { const o = hol(a.objekt), kid = o?.kunde || a.kunde; return { a, o, kid }; }).filter(x => !kunde || x.kid === kunde).map(({ a, o, kid }) => { const k = hol(kid);
+  return F.anlagen(a => !a.zusammengefuehrt).map(a => { const o = hol(a.objekt), kid = o?.kunde || a.kunde; return { a, o, kid }; }).filter(x => !kunde || x.kid === kunde).map(({ a, o, kid }) => { const k = hol(kid);
     return { id: a.id, titel: k?.name || '–', unter: [o?.name, F.anschrift(o), a.bez || F.typName(a.typ), a.anr].filter(Boolean).join(' · ') + (ohne(kid) ? OV : ''), such: [k?.name, k?.nr, o?.name, F.anschrift(o), a.bez, F.typName(a.typ), a.anr, a.techniker].join(' '), ohne: ohne(kid) }; });
 }
 export function text(art, id) {

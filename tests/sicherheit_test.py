@@ -984,6 +984,12 @@ def klaerung_rechte():
         s, x = req(U.host, "/api/sync", {"aenderungen": [{"id": "kl1", "art": "klaerung", "basis": v, "felder": {"verlauf": ver}}]}, U.tok["paula"])
         s, info = req(U.host, "/api/serverinfo", None, U.A)
         pruefe(len([e for e in info.get("verlauf", []) if e.get("aktion") == "Klärungsfall"]) == 1, "gleicher Verlauf erneut gesendet: kein zweiter Eintrag", info.get("verlauf"))
+        # zweites Gerät, offline auf altem Stand: sein Verlauf ist kürzer bzw. anders gemischt – seine neue Entscheidung darf im Server-Verlauf nicht fehlen
+        ver2 = [ver[0], {"datum": "2026-12-06T12:00:00Z", "von": "Paula Projekt", "was": "Später entscheiden (Fall bleibt offen)", "aktion": "spaeter"}]
+        s, x = req(U.host, "/api/sync", {"aenderungen": [{"id": "kl1", "art": "klaerung", "basis": 1, "felder": {"verlauf": ver2}}]}, U.tok["paula"])
+        s, info = req(U.host, "/api/serverinfo", None, U.A)
+        kl = [e for e in info.get("verlauf", []) if e.get("aktion") == "Klärungsfall"]
+        pruefe(len(kl) == 2 and any("Später entscheiden" in e["ziel"] for e in kl), "Entscheidung eines Geräts mit älterem Stand im Server-Verlauf (Vergleich der Einträge, nicht der Position)", kl)
         v = U.hol(U.host, U.A, "kl1")["v"]
         s, x = req(U.host, "/api/sync", {"aenderungen": [{"id": "kl1", "art": "klaerung", "basis": v, "felder": {}, "weg": True}]}, U.tok["tom"])
         pruefe(len(x["fehler"]) == 1 and x["fehler"][0]["code"] == 403, "Techniker darf Klärungsfall nicht löschen", x)
