@@ -59,7 +59,7 @@ export function kundenImportAnsicht(el) {
           <td>${kann ? `<input type="checkbox" data-c="kiAus" data-z="${z.zeile}" ${KI.aus.has(z.zeile) ? '' : 'checked'} aria-label="Zeile ${z.zeile} übernehmen">` : ''}</td>
           <td><b>${esc(z.w.name || '–')}</b><br><small class="mut">${esc(z.knr || '')}${z.kundeDb ? ' · vorhanden' : ''}</small></td>
           <td>${esc(z.w.bez || '')}<br><small class="mut">${esc([z.objAdr?.strasse, [z.objAdr?.plz, z.objAdr?.ort].filter(Boolean).join(' ')].filter(Boolean).join(', '))}</small></td>
-          <td>${z.ob.map(ob => `<span class="marke ${ob.doppelt ? 'grau' : ob.vorhanden ? (ob.diff.length ? 'gelb' : 'grau') : 'blau'}">${esc(ob.typName)}${ob.anr ? ' ' + esc(ob.anr) : ''}</span>`).join(' ')}
+          <td>${z.ob.map(ob => `<span class="marke ${ob.doppelt ? 'grau' : ob.zuordnung?.stufe === 'klaerung' ? 'gelb' : ob.vorhanden ? (ob.diff.length ? 'gelb' : 'grau') : 'blau'}">${esc(ob.typName)}${ob.anr ? ' ' + esc(ob.anr) : ''}${ob.zuordnung?.stufe === 'klaerung' && z.status !== 'klaerung' ? ' (zurückgestellt)' : ''}</span>`).join(' ')}
             ${z.techniker ? `<br><small>${esc(z.techniker)}</small>` : ''}${diffs.length ? `<ul class="schlicht klein">${diffs.map(d => `<li>${esc(d.wo)} · ${esc(d.feld)}: ${d.alt ? `<s>${esc(d.alt)}</s> → ` : ''}<b>${esc(d.neu)}</b></li>`).join('')}</ul>` : ''}</td>
           <td class="meld">${mf.map(([s, x]) => `<div class="${s === 'konflikt' ? 'warnung' : s}">${STUFE[s]} ${esc(x)}</div>`).join('')}${mi.length ? `<details><summary>${mehrzahl(mi.length, 'Hinweis', 'Hinweise')}</summary>${mi.map(([, x]) => `<div class="mut">${esc(x)}</div>`).join('')}</details>` : ''}</td>
           <td><button class="b mini" data-a="kiKorr" data-z="${z.zeile}">Korrigieren</button></td></tr>`; }).join('')}</tbody></table></div>${Z.length > (KI.max || 300) ? `<p class="mut">Angezeigt werden ${KI.max || 300} von ${Z.length} Zeilen (Filter und Übernahme gelten für alle). <button class="b klein" data-a="kiMehr">Weitere 500 anzeigen</button></p>` : ''}`;
@@ -118,7 +118,8 @@ A.kiImport = async () => {
 export function kundenUebernehmen(P, zeilen, ehemalig = new Set()) {
   const n = { k: 0, kg: 0, ku: 0, o: 0, a: 0, ag: 0, t: 0, e: 0 };
   // eigene Anlagentypen zuerst
-  const brauch = new Set(zeilen.flatMap(z => z.ob.filter(o => o.neuerTyp && !o.doppelt).map(o => o.typ)));
+  const zurueck = o => o.zuordnung?.stufe === 'klaerung';   // Anlage in Klärung (1.6.0, Tabelle 4.4): wird nicht übernommen
+  const brauch = new Set(zeilen.flatMap(z => z.ob.filter(o => o.neuerTyp && !o.doppelt && !zurueck(o)).map(o => o.typ)));
   if (brauch.size && F.darf(3)) {
     const kat = hol('katalog') || {}, typen = { ...(kat.typen || {}) };
     for (const t of P.neueTypen) if (brauch.has(t.key) && !typen[t.key]) { typen[t.key] = F.eigenerTyp(t.name); n.t++; }
@@ -138,7 +139,7 @@ export function kundenUebernehmen(P, zeilen, ehemalig = new Set()) {
       speichere('kunde', kid, f); n.kg++;
     }
     for (const ob of z.ob) {
-      if (ob.doppelt) continue;
+      if (ob.doppelt || zurueck(ob)) continue;
       if (ob.vorhanden) {
         if (!ob.diff.length) continue;
         const a = hol(ob.dbId), fa = {}, fo = {};

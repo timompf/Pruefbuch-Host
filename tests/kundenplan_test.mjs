@@ -106,9 +106,11 @@ p = kundenPlanen([H, z('Zebra Bau AG', '100', 'Haus A', { anr: '10357' })], {}, 
 // 1.6.0 (Spec 4.3): früher Konflikt „nr_db“ mit Zuordnung zum Bestandskunden; jetzt Klärungsfall, Zeile zurückgestellt
 pruefe(kl(p).length === 1 && kl(p)[0]?.grund === 'gleiche Kunden-Nr., anderer Name' && p.zeilen[0].status === 'klaerung' && !p.zeilen[0].kdiff.some(d => d.k === 'kname'), 'ganz anderer Name wird ein Klärungsfall');
 p = kundenPlanen([H, z('Alpha GmbH', '100', 'Haus A', { anr: '20999' })], {}, dbS());
-pruefe(p.zeilen[0].status === 'geaendert' && p.zeilen[0].ob[0].dbId === 'a1' && p.zeilen[0].ob[0].diff.some(d => d.k === 'anr' && d.alt === '10357' && d.neu === '20999') && !p.fehlend.length && p.summe.anlagenNeu === 0, `geänderte Anlagennummer ist eine Änderung (${p.zeilen[0].status}, fehlend ${p.fehlend.length})`);
+// 1.6.0 (Spec 4.4 Zeile 5): früher automatisch als geänderte Anlagennummer übernommen; jetzt Klärungsfall „neue Anlagennummer?“, Anlage zurückgestellt
+pruefe(p.zeilen[0].status === 'klaerung' && !p.zeilen[0].ob[0].dbId && p.zeilen[0].ob[0].zuordnung?.grund === 'neue Anlagennummer?' && p.zeilen[0].ob[0].zuordnung?.kandidaten.join() === 'a1' && !p.fehlend.length && p.summe.anlagenNeu === 0, `geänderte Anlagennummer ist ein Klärungsfall (${p.zeilen[0].status}, fehlend ${p.fehlend.length})`);
 p = kundenPlanen([H, z('Alpha GmbH', '100', 'Haus A', { anr: '20999' }), z('Alpha GmbH', '100', 'Haus A', { anr: '21000' })], {}, dbS());
-pruefe(p.summe.anlagenNeu === 2 && p.fehlend.length === 1, 'nicht eindeutig (zwei neue Nummern): nichts geraten');
+// 1.6.0 (Spec 4.4 Zeile 5): früher zwei neue Anlagen + Vorschlag „nicht in der Liste“; jetzt zwei Klärungsfälle, a1 wird nicht vorgeschlagen
+pruefe(p.summe.anlagenNeu === 0 && p.zeilen.every(x => x.ob[0].zuordnung?.grund === 'neue Anlagennummer?') && !p.fehlend.length, 'nicht eindeutig (zwei neue Nummern): nichts geraten, Klärungsfälle');
 p = kundenPlanen([H, z('Alpha GmbH', '100', 'Haus A', { anr: '10357' }), z('Alpha GmbH', '100', 'Haus A', { anr: '20999' })], {}, dbS());
 pruefe(p.zeilen[0].status === 'vorhanden' && p.zeilen[1].status === 'neu', 'alte Nummer steht noch in der Liste: zweite Anlage ist neu');
 p = kundenPlanen([H, z('Alpha GmbH', '100', 'Haus A', {})], {}, dbS());
@@ -219,5 +221,121 @@ pruefe(kd(p).stufe === 'klaerung' && kd(p).grund === 'Anschrift weicht ab' && p.
 p = kundenPlanen([H, z('Muster Firma GmbH', '', 'Halle', LIN)], {}, dbK({ ...KM, name: 'Musterfirma GmbH' }));
 pruefe(kd(p).stufe === 'sicher' && kd(p).dbId === 'k1', `„Muster Firma GmbH“ = „Musterfirma GmbH“ + gleiche Anschrift, ohne Nr → sicher (${JSON.stringify(kd(p))})`);
 
+
+// ---- Version 1.6.0: Anlagenerkennung nach Tabelle 4.4 der Spec, Rückfragen bei doppelter Anlagennummer (nur Testdaten)
+const KS = { id: 'k2', name: 'Schmidt Bau AG', nr: '710', strasse: 'Am Markt 5', plz: '31134', ort: 'Hildesheim' };
+const OA = { id: 'oA', kunde: 'k1', name: 'Haus A', strasse: 'Lindenweg 3', plz: '30161', ort: 'Hannover' }, OW = { id: 'oW', kunde: 'k2', name: 'Werk', strasse: 'Am Markt 5', plz: '31134', ort: 'Hildesheim' };
+const dbAn = (anlagen, objekte = [OA, OW]) => DB({ kunden: [{ ...KM }, { ...KS }], objekte: objekte.map(o => ({ ...o })), anlagen: anlagen.map(a => ({ ...a })) });
+const zA = (bez, typ, anr, o = {}) => z('Müller GmbH', '700', bez, { ...LIN, typ, anr, ...o });
+const zu = (p, i = 0, j = 0) => p.zeilen[i].ob[j]?.zuordnung || { kandidaten: [] };
+const rf = p => p.rueckfragen || [];
+const klA = p => kl(p).filter(x => x.art === 'anlage');
+const ohneUebernommen = p => !p.zeilen.some(x => x.m.some(([, t]) => /trotzdem übernommen|wird trotzdem/.test(t)));
+// Zeile 1: ANr gleich, Typ gleich, Objekt gleich → sicher (gleiche Schreibweise: kein Hinweis)
+p = kundenPlanen([H, zA('Haus A', 'Brandmeldeanlage', '1000')], {}, dbAn([{ id: 'a1', objekt: 'oA', typ: 'BMA', anr: '1000', bez: 'BMA 1000' }]));
+pruefe(zu(p).stufe === 'sicher' && zu(p).dbId === 'a1' && p.zeilen[0].ob[0].dbId === 'a1' && zu(p).kandidaten.join() === 'a1' && /Anlagennummer/.test(zu(p).erkanntUeber) && !(zu(p).hinweise || []).length && !rf(p).length && !klA(p).length,
+  `T4.4/1 ANr + Typ + Objekt gleich → sicher (${JSON.stringify(zu(p))})`);
+p = kundenPlanen([H, zA('Haus A', 'BMA', '1000')], {}, dbAn([{ id: 'a1', objekt: 'oA', typ: 'BMA', anr: '1000', bez: 'BMA 1000' }]));
+pruefe(zu(p).stufe === 'sicher' && !(zu(p).hinweise || []).length && !p.zeilen[0].m.some(([, t]) => /Typbezeichnung/.test(t)), 'T4.4/1 Typ „BMA“ wie in der Bezeichnung „BMA 1000“ → kein Hinweis');
+// Zeile 2 (Beispiel 1): ANr gleich, Typ über Synonym gleich → sicher + Hinweis „Typbezeichnung anders geschrieben“
+const SIBE1 = { id: 'a1', objekt: 'oA', typ: 'SIBE', anr: '1001', bez: 'Sicherheitsbeleuchtung' };
+p = kundenPlanen([H, zA('Haus A', 'SIBE', '1001')], {}, dbAn([SIBE1]));
+pruefe(zu(p).stufe === 'sicher' && zu(p).dbId === 'a1' && (zu(p).hinweise || []).includes('Typbezeichnung anders geschrieben') && hatM(p, 'info', /Typbezeichnung anders geschrieben/),
+  `T4.4/2 Beispiel 1: 1001 Sicherheitsbeleuchtung ↔ 1001 SIBE → sicher + Hinweis (${JSON.stringify(zu(p))})`);
+p = kundenPlanen([H, zA('Haus A', 'Notbeleuchtung', '1001')], {}, dbAn([SIBE1]));
+pruefe(zu(p).stufe === 'sicher' && (zu(p).hinweise || []).includes('Typbezeichnung anders geschrieben'), 'T4.4/2 „Notbeleuchtung“ → sicher + Hinweis');
+// Zeile 3 (Beispiel 2): ANr gleich, Typ verschieden → Klärungsfall „gleiche Anlagennummer, anderer Typ“; nichts zugeordnet, nichts geschrieben
+const BMA2 = { id: 'a2', objekt: 'oA', typ: 'BMA', anr: '1002', bez: 'BMA 1002', vertrag: 'Premium' };
+p = kundenPlanen([H, zA('Haus A', 'Einbruchmeldeanlage', '1002')], {}, dbAn([BMA2]));
+pruefe(zu(p).stufe === 'klaerung' && zu(p).grund === 'gleiche Anlagennummer, anderer Typ' && zu(p).kandidaten.join() === 'a2' && !p.zeilen[0].ob[0].dbId && !p.zeilen[0].ob[0].diff.length && p.zeilen[0].status === 'klaerung',
+  `T4.4/3 Beispiel 2: 1002 BMA ↔ 1002 EMA → Klärungsfall (${JSON.stringify(zu(p))} ${p.zeilen[0].status})`);
+pruefe(klA(p).length === 1 && klA(p)[0].grund === 'gleiche Anlagennummer, anderer Typ' && klA(p)[0].kandidaten.join() === 'a2' && klA(p)[0].zeilen.join() === '2' && klA(p)[0].schluessel === 'anlage|700|hausa|1002|EMA'
+  && klA(p)[0].import?.anlage?.typ === 'EMA' && klA(p)[0].import?.zeilen?.[0]?.zeile === 2, `T4.4/3 Klärungsfall art „anlage“ im Plan (${JSON.stringify(klA(p))})`);
+pruefe(p.summe.anlagenNeu === 0 && p.summe.anlagenKlaerung === 1 && !p.fehlend.some(a => a.id === 'a2') && hatM(p, 'warnung', /Zurückgestellt.*gleiche Anlagennummer, anderer Typ/) && ohneUebernommen(p),
+  `T4.4/3 zurückgestellt: zählt nicht als neu, Kandidat nicht „nicht in der Liste“ (${JSON.stringify(p.summe)} ${JSON.stringify(p.fehlend)})`);
+// Zeile 4: ANr gleich bei anderem Kunden → Rückfrage „anr_doppelt“ (Standard: zusätzliche Anlage), nie zusammengeführt
+const W3 = { id: 'b3', objekt: 'oW', typ: 'BMA', anr: '1003', bez: 'BMA 1003' };
+p = kundenPlanen([H, zA('Haus A', 'Brandmeldeanlage', '1003')], {}, dbAn([W3]));
+let r = rf(p)[0] || {};
+pruefe(zu(p).stufe === 'neu' && !p.zeilen[0].ob[0].dbId && p.zeilen[0].status === 'neu' && rf(p).length === 1 && r.art === 'anr_doppelt' && r.wahl === 'zusaetzlich' && r.zeile === 2 && r.ob === 0
+  && r.vorhanden?.id === 'b3' && r.vorhanden?.kunde === 'Schmidt Bau AG' && r.vorhanden?.objekt === 'Werk' && r.vorhanden?.anr === '1003' && r.vorhanden?.typ === 'BMA'
+  && r.importiert?.kunde === 'Müller GmbH' && r.importiert?.objekt === 'Haus A' && r.importiert?.anr === '1003' && (r.unterschiede || []).some(t => /Kunde/.test(t)) && typeof r.schluessel === 'string' && !/b3/.test(r.schluessel),
+  `T4.4/4 ANr gleich bei anderem Kunden → Rückfrage (${JSON.stringify(rf(p))} ${JSON.stringify(zu(p))})`);
+pruefe(ohneUebernommen(p) && hatM(p, 'warnung', /Anlagennummer 1003.*Schmidt Bau AG/) && p.summe.rueckfragen === 1, `T4.4/4 Meldung ohne „wird trotzdem übernommen“ (${JSON.stringify(p.zeilen[0].m)})`);
+p = kundenPlanen([H, z('Neukunde Elektro KG', '990', 'Halle', { typ: 'Brandmeldeanlage', anr: '1003' })], {}, dbAn([W3]));
+pruefe(zu(p).stufe === 'neu' && rf(p).length === 1 && rf(p)[0].vorhanden?.id === 'b3', `T4.4/4 neuer Kunde mit vorhandener ANr → Rückfrage (${JSON.stringify(rf(p))})`);
+p = kundenPlanen([H, z('Zebra Bau AG', '700', 'Halle', { ...LIN, typ: 'Brandmeldeanlage', anr: '1003' })], {}, dbAn([W3]));
+pruefe(p.zeilen[0].status === 'klaerung' && !rf(p).length && !klA(p).length && ohneUebernommen(p), `Kunde in Klärung: Anlage bleibt Teil des Kundenfalls, keine Rückfrage, kein „wird übernommen“ (${JSON.stringify(p.zeilen[0].m)})`);
+// Zeile 4: ANr gleich bei anderem Objekt desselben Kunden → Rückfrage
+const BMA4 = { id: 'a4', objekt: 'oA', typ: 'BMA', anr: '1004', bez: 'BMA 1004' };
+p = kundenPlanen([H, zA('Lager', 'Brandmeldeanlage', '1004')], {}, dbAn([BMA4]));
+r = rf(p)[0] || {};
+pruefe(zu(p).stufe === 'neu' && !p.zeilen[0].ob[0].dbId && rf(p).length === 1 && r.vorhanden?.id === 'a4' && r.vorhanden?.objekt === 'Haus A' && (r.unterschiede || []).some(t => /Objekt/.test(t)) && r.wahl === 'zusaetzlich',
+  `T4.4/4 ANr gleich, anderes Objekt desselben Kunden → Rückfrage (${JSON.stringify(rf(p))} ${JSON.stringify(zu(p))})`);
+// Zeile 5 (Beispiel 3): ANr verschieden, Typ gleich, Objekt gleich, sonst keine passende Anlage → Klärungsfall „neue Anlagennummer?“
+p = kundenPlanen([H, zA('Haus A', 'SIBE', '1004')], {}, dbAn([{ id: 'a3', objekt: 'oA', typ: 'SIBE', anr: '1003', bez: 'Sicherheitsbeleuchtung 1003' }]));
+pruefe(zu(p).stufe === 'klaerung' && zu(p).grund === 'neue Anlagennummer?' && zu(p).kandidaten.join() === 'a3' && !p.zeilen[0].ob[0].dbId && klA(p).length === 1 && p.zeilen[0].status === 'klaerung',
+  `T4.4/5 Beispiel 3: 1003 Sicherheitsbeleuchtung ↔ 1004 SIBE → Klärungsfall (${JSON.stringify(zu(p))})`);
+// Zeile 6: keine ANr, Typ gleich, Objekt gleich → sicher bei genau einer solchen Anlage, sonst Klärungsfall mit Auswahl
+const BMA5 = { id: 'a5', objekt: 'oA', typ: 'BMA', anr: '1005', bez: 'BMA 1005' }, BMA6 = { id: 'a6', objekt: 'oA', typ: 'BMA', anr: '1006', bez: 'BMA 1006' };
+p = kundenPlanen([H, zA('Haus A', 'Brandmeldeanlage', '')], {}, dbAn([BMA5]));
+pruefe(zu(p).stufe === 'sicher' && zu(p).dbId === 'a5' && /Objekt und Typ/.test(zu(p).erkanntUeber), `T4.4/6 ohne ANr, eine passende Anlage → sicher (${JSON.stringify(zu(p))})`);
+p = kundenPlanen([H, zA('Haus A', 'Brandmeldeanlage', '')], {}, dbAn([BMA5, BMA6]));
+pruefe(zu(p).stufe === 'klaerung' && zu(p).grund === 'mehrere mögliche Anlagen' && zu(p).kandidaten.join() === 'a5,a6' && !p.zeilen[0].ob[0].dbId, `T4.4/6 ohne ANr, zwei passende Anlagen → Klärungsfall mit Auswahl (${JSON.stringify(zu(p))})`);
+p = kundenPlanen([H, zA('Haus A', 'Brandmeldeanlage', '1005')], {}, dbAn([{ ...BMA5, anr: '' }]));
+pruefe(zu(p).stufe === 'sicher' && zu(p).dbId === 'a5' && p.zeilen[0].ob[0].diff.some(d => d.k === 'anr' && d.art === 'ergaenzt' && d.neu === '1005'), `T4.4/6 ANr nur in der Datei, eine passende Anlage → sicher, ANr ergänzt (${JSON.stringify(p.zeilen[0].ob[0].diff)})`);
+// Zeile 7 (Beispiel 4): Objekt ähnlich („Brandmeldeanlage Gebäude A“ ↔ „BMA Geb. A“), Typ gleich: gleiche ANr → sicher, sonst Klärungsfall
+const OG = { id: 'oG', kunde: 'k1', name: 'Brandmeldeanlage Gebäude A', strasse: '', plz: '', ort: '' };
+const G7 = { id: 'a7', objekt: 'oG', typ: 'BMA', anr: '1007', bez: 'BMA 1007' }, G8 = { id: 'a8', objekt: 'oG', typ: 'BMA', anr: '1008', bez: 'BMA 1008' };
+p = kundenPlanen([H, zA('BMA Geb. A', 'Brandmeldeanlage', '1007')], {}, dbAn([G7], [OG]));
+pruefe(zu(p).stufe === 'sicher' && zu(p).dbId === 'a7', `T4.4/7 Beispiel 4: Objekt ähnlich + gleiche ANr → sicher (${JSON.stringify(zu(p))})`);
+p = kundenPlanen([H, zA('BMA Geb. A', 'Brandmeldeanlage', '')], {}, dbAn([G7, G8], [OG]));
+pruefe(zu(p).stufe === 'klaerung' && zu(p).kandidaten.join() === 'a7,a8' && !p.zeilen[0].ob[0].dbId, `T4.4/7 Beispiel 4: ohne ANr, mehrere BMA im Objekt → Klärungsfall (${JSON.stringify(zu(p))})`);
+p = kundenPlanen([H, zA('BMA Geb. A', 'Brandmeldeanlage', '')], {}, dbAn([G7], [OG]));
+pruefe(zu(p).stufe === 'klaerung' && zu(p).grund === 'Objekt ähnlich' && zu(p).kandidaten.join() === 'a7', `T4.4/7 Objekt ähnlich, ANr leer, eine Anlage → Klärungsfall (nicht sicher) (${JSON.stringify(zu(p))})`);
+// Zeile 8: nichts davon → neu
+p = kundenPlanen([H, zA('Halle', 'Brandmeldeanlage', '1009')], {}, dbAn([{ id: 'a1', objekt: 'oA', typ: 'BMA', anr: '1000', bez: 'BMA 1000' }]));
+pruefe(zu(p).stufe === 'neu' && !zu(p).kandidaten.length && !rf(p).length && !klA(p).length && p.zeilen[0].status === 'neu', `T4.4/8 nichts davon → neu (${JSON.stringify(zu(p))})`);
+// Anlagennummer „01001“ ↔ „1001“: nur ähnlich – nie allein sicher
+p = kundenPlanen([H, zA('Haus A', 'Brandmeldeanlage', '01001')], {}, dbAn([{ id: 'a1', objekt: 'oA', typ: 'BMA', anr: '1001', bez: 'BMA 1001' }]));
+pruefe(zu(p).stufe === 'klaerung' && zu(p).grund === 'Anlagennummer ähnlich' && !p.zeilen[0].ob[0].dbId, `ANr 01001 ↔ 1001 bei gleichem Objekt/Typ → Klärungsfall, nicht sicher (${JSON.stringify(zu(p))})`);
+p = kundenPlanen([H, zA('Haus A', 'Brandmeldeanlage', '01003')], {}, dbAn([W3]));
+pruefe(zu(p).stufe === 'neu' && !p.zeilen[0].ob[0].dbId && !rf(p).length, `ANr 01003 ↔ 1003 bei anderem Kunden: keine Zuordnung, keine Rückfrage (${JSON.stringify(zu(p))} ${JSON.stringify(rf(p))})`);
+// Doppelte ANr in der Datei: dieselbe Anlage zweimal → einmal; zwei Anlagen (verschiedene Typen) → Rückfrage
+p = kundenPlanen([H, zA('Haus A', 'Brandmeldeanlage', '1010'), zA('Haus A', 'Brandmeldeanlage', '1010')], {}, dbAn([]));
+pruefe(p.zeilen[1].status === 'doppelt' && p.summe.anlagenNeu === 1 && !rf(p).length && hatM(p, 'warnung', /steht schon in Zeile 2/, 1), `Datei: dieselbe Anlage zweimal → einmal (${p.zeilen[1].status} ${JSON.stringify(rf(p))})`);
+p = kundenPlanen([H, zA('Haus A', 'Brandmeldeanlage', '1010'), zA('Haus A', 'Einbruchmeldeanlage', '1010')], {}, dbAn([]));
+r = rf(p)[0] || {};
+pruefe(p.summe.anlagenNeu === 2 && rf(p).length === 1 && r.zeile === 3 && r.vorhanden?.zeile === 2 && !r.vorhanden?.id && r.vorhanden?.typ === 'BMA' && r.importiert?.typ === 'EMA' && r.wahl === 'zusaetzlich' && (r.unterschiede || []).some(t => /Typ/.test(t)),
+  `Datei: gleiche ANr, verschiedene Typen → Rückfrage (${JSON.stringify(rf(p))})`);
+p = kundenPlanen([H, zA('Haus A', 'Brandmeldeanlage', '1000'), zA('Haus A', 'Brandmeldeanlage', '1000')], {}, dbAn([{ id: 'a1', objekt: 'oA', typ: 'BMA', anr: '1000', bez: 'BMA 1000' }]));
+pruefe(zu(p).dbId === 'a1' && p.zeilen[1].status === 'doppelt' && !rf(p).length, `Datei: vorhandene Anlage zweimal → einmal (${p.zeilen[1].status})`);
+// Reihenfolge egal: BMA 1002 und EMA 1002 im selben Objekt, Bestand BMA 1002 → BMA sicher, EMA Rückfrage
+for (const reihe of [[zA('Haus A', 'Brandmeldeanlage', '1002'), zA('Haus A', 'Einbruchmeldeanlage', '1002')], [zA('Haus A', 'Einbruchmeldeanlage', '1002'), zA('Haus A', 'Brandmeldeanlage', '1002')]]) {
+  p = kundenPlanen([H, ...reihe], {}, dbAn([BMA2]));
+  const ib = p.zeilen.findIndex(x => x.ob[0].typ === 'BMA'), ie = 1 - ib;
+  pruefe(zu(p, ib).stufe === 'sicher' && zu(p, ib).dbId === 'a2' && zu(p, ie).stufe === 'neu' && rf(p).length === 1 && rf(p)[0].zeile === p.zeilen[ie].zeile && rf(p)[0].vorhanden?.id === 'a2',
+    `Reihenfolge egal (BMA in Zeile ${ib + 2}): BMA sicher, EMA mit Rückfrage (${JSON.stringify([zu(p, 0), zu(p, 1), rf(p)])})`);
+}
+// Zwei verschiedene Zeilen passen zu einer einzigen Anlage → im Zweifel Klärung, keine Reihenfolgeabhängigkeit
+p = kundenPlanen([H, zA('Haus A', 'Brandmeldeanlage', '1005'), zA('Haus A', 'Brandmeldeanlage', '')], {}, dbAn([{ ...BMA5, anr: '' }]));
+pruefe(zu(p, 0).stufe === 'klaerung' && zu(p, 1).stufe === 'klaerung' && !p.zeilen.some(x => x.ob[0].dbId), `zwei Zeilen, eine passende Anlage → beide Klärungsfall (${JSON.stringify([zu(p, 0), zu(p, 1)])})`);
+// Eine Zeile mit mehreren Typen: nur die betroffene Anlage wird zurückgestellt
+p = kundenPlanen([H, zA('Haus A', 'EMA, RWA', '1002')], {}, dbAn([BMA2]));
+pruefe(zu(p, 0, 0).stufe === 'klaerung' && zu(p, 0, 1).stufe === 'neu' && p.zeilen[0].status === 'neu' && p.summe.anlagenNeu === 1 && p.summe.anlagenKlaerung === 1 && klA(p).length === 1,
+  `mehrere Typen: nur die Anlage in Klärung wird zurückgestellt (${p.zeilen[0].status} ${JSON.stringify(p.summe)})`);
+// Klärungsfall-Schlüssel stabil (ohne Kandidaten): weitere Bestandsanlage ändert ihn nicht
+const s1 = klA(kundenPlanen([H, zA('Haus A', 'SIBE', '1004')], {}, dbAn([{ id: 'a3', objekt: 'oA', typ: 'SIBE', anr: '1003' }])))[0]?.schluessel;
+const s2 = klA(kundenPlanen([H, zA('Haus A', 'SIBE', '1004')], {}, dbAn([{ id: 'a3', objekt: 'oA', typ: 'SIBE', anr: '1003' }, { id: 'a9', objekt: 'oA', typ: 'SIBE', anr: '1099' }])))[0]?.schluessel;
+pruefe(!!s1 && s1 === s2 && !/a3|a9/.test(s1), `Anlagen-Klärungsfall-Schlüssel ohne Kandidaten (${s1} / ${s2})`);
+
+// Fehlerzeile: keine Rückfrage; ANr nur ergänzt, gibt es aber bei anderem Kunden → Warnung (keine Zuordnung zu dessen Anlage)
+p = kundenPlanen([H, z('Neukunde Elektro KG', '', 'Halle', { typ: 'Brandmeldeanlage', anr: '1003' })], {}, dbAn([W3]));
+pruefe(p.zeilen[0].status === 'fehler' && !rf(p).length && !p.summe.rueckfragen, `Fehlerzeile erzeugt keine Rückfrage (${p.zeilen[0].status} ${JSON.stringify(rf(p))})`);
+p = kundenPlanen([H, zA('Haus A', 'Brandmeldeanlage', '1003')], {}, dbAn([{ ...BMA5, anr: '' }, W3]));
+pruefe(zu(p).dbId === 'a5' && !rf(p).length && hatM(p, 'warnung', /1003 wird bei dieser Anlage ergänzt.*Schmidt Bau AG/), `ANr ergänzt, im Bestand bei anderem Kunden vorhanden → Warnung (${JSON.stringify(p.zeilen[0].m)})`);
+// Kundenänderung (Anschrift ergänzt) landet bei einer Zeile, die übernommen wird, nicht bei der zurückgestellten
+p = kundenPlanen([H, zA('Haus A', 'Einbruchmeldeanlage', '1002'), zA('Lager', 'Brandmeldeanlage', '')], {}, DB({ kunden: [{ ...KM, strasse: '', plz: '', ort: '' }], objekte: [{ ...OA }], anlagen: [{ ...BMA2 }] }));
+pruefe(p.zeilen[0].status === 'klaerung' && p.zeilen[1].status === 'neu' && !p.zeilen[0].kdiff.length && p.zeilen[1].kdiff.some(d => d.k === 'kadr'), `Kundenänderung bei der übernommenen Zeile (${JSON.stringify(p.zeilen.map(x => [x.status, x.kdiff.map(d => d.k)]))})`);
 console.log(`Kundenlisten-Tests: ${ok} bestanden, ${nok} fehlgeschlagen`);
 process.exit(nok ? 1 : 0);
