@@ -205,7 +205,8 @@ export function kopfFinden(rows, extra = {}) {
 
 /**
  * Plan erstellen. rows: Tabelle (Zeilen × Zellen). opt: {einheit:'min'|'h', techniker:'auto'|'vorname-nachname'|'nachname-vorname', unbekannteTypen:'eigen'|'auslassen',
- *   korrekturen:{Zeile:{Feld:Wert}}, zusammen:[{namen:[…], ziel}], technikerWahl:{Name klein: Benutzername | ''}, vollstaendig: Liste enthält alle Anlagen mit Vertrag}
+ *   korrekturen:{Zeile:{Feld:Wert}}, zusammen:[{namen:[…], ziel}], technikerWahl:{Name klein: Benutzername | ''}, vollstaendig: Liste enthält alle Anlagen mit Vertrag,
+ *   kundeFest: Kunden-Kennung | 'neu' und anlageFest: 'neu' – nur für die Klärungsliste (Entscheidung steht fest, keine Erkennung)}
  * Ergebnis u. a.: kuendigen [{id, kunde, kundeInListe, objekt, anr, typ, vertrag, bez}] (nur mit vollstaendig, Spec 4.6), nichtInListe (Anzahl),
  *   wiederSichtbar [Kunden-Kennungen], je Anlage ggf. Änderung k 'reaktivieren' mit wert {vertrag, soll, intervall, start}
  * db: {kunden, objekte, anlagen, benutzer:[{name,kuerzel}], vertraege:[…], hersteller:[…], typen:{key:{name,kurz,eigen}}}
@@ -375,6 +376,11 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
   const nrText = k => k.nr ? ` (Kunden-Nr. ${k.nr})` : '';
   /** Ein Kunde der Datei (Zeilen L, Kunden-Nrn. nrs) gegen den Bestand: {stufe: sicher|klaerung|neu, k?, kandidaten:[Kunde], grund, erkanntUeber, nrT?, hinweise, adrKonflikt?} */
   function kundeErkennen(L, nrs) {
+    if (opt.kundeFest) {   // Klärungsliste (Spec 4.5): Entscheidung steht fest – vorhandener Kunde (Kennung) oder 'neu'
+      if (opt.kundeFest === 'neu') return { stufe: 'neu', kandidaten: [], grund: '', erkanntUeber: '', hinweise: [] };
+      const k = dbK.find(x => x.id === opt.kundeFest); if (!k) fehler('Der gewählte Kunde ist nicht mehr vorhanden.');
+      return { stufe: 'sicher', k, kandidaten: [k], grund: 'in der Klärungsliste entschieden', erkanntUeber: 'Entscheidung in der Klärungsliste', hinweise: [] };
+    }
     const name = L[0].w.name, fAdr = L.map(z => z.adr).filter(Boolean);
     const adrGegen = k => {   // Anschrift ohne Angabe auf einer Seite gilt als ergänzbar (nicht belegt), nie als gleich
       if (!fAdr.length || kInfo.get(k).leer) return 'ergaenzbar';
@@ -515,7 +521,7 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
   const proK = new Map(); for (const a of dbA) { if (!proK.has(a._kunde)) proK.set(a._kunde, []); proK.get(a._kunde).push(a); }
   const eigene = z => z.kundeDb ? proK.get(z.kundeDb) || [] : [];
   for (const z of Z) for (const ob of z.ob) Object.assign(ob, { vorhanden: false, diff: [], dbId: null, doppelt: null, imObjekt: false, perAnr: false });
-  const { benutzt } = anlagenErkennen(Z, dbA, { typen, extra: VL.typen || {} });
+  const { benutzt } = anlagenErkennen(Z, dbA, { typen, extra: VL.typen || {}, fest: opt.anlageFest });
   const tName = k => typen[k]?.name || k || '';
   const kName = id => (dbK.find(k => k.id === id) || {}).name || '';
   const kundeTeil = z => z.nrs?.length ? z.nrs.map(x => x.toLowerCase()).sort().join('/') : nameSchluessel(z.w.name).schluessel || '-';

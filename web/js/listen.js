@@ -199,7 +199,7 @@ export function statistikAnsicht(el) {
   const balken = (wert, max) => `<span class="balken"><i style="width:${max ? Math.round(wert / max * 100) : 0}%"></i></span>`;
   const maxT = Math.max(0, ...Object.values(typen));
   el.innerHTML = `<div class="titelzeile"><h1>Statistik</h1><select data-c="stJahr" aria-label="Jahr">${[jj() - 3, jj() - 2, jj() - 1, jj()].map(x => `<option ${x === j ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
-    <div class="kacheln">${kachel(liste('kunde').length, 'Kunden')}${kachel(liste('objekt').length, 'Objekte')}${kachel(AL.length, 'Anlagen')}${kachel(melder, 'Melder')}
+    <div class="kacheln">${kachel(liste('kunde', F.kundeAktiv).length, 'Kunden')}${kachel(liste('objekt').length, 'Objekte')}${kachel(AL.length, 'Anlagen')}${kachel(melder, 'Melder')}
     ${kachel(liste('mangel', F.istOffen).length, 'offene Mängel')}${kachel(F.offeneAuftraege().length, 'offene Aufträge')}</div>
     <div class="spalten"><div class="karte"><h2>Anlagen nach Typ</h2><table class="liste eng">${Object.entries(typen).sort((a, b) => b[1] - a[1]).map(([t, n]) => `<tr><td>${esc(F.typName(t))}</td><td class="zahl">${n}</td><td>${balken(n, maxT)}</td></tr>`).join('') || '<tr><td class="leer">Keine Anlagen</td></tr>'}</table></div>
     <div class="karte"><h2>Wartungen ${j}</h2><table class="liste eng"><thead><tr><th>Quartal</th><th>Erledigt / Soll</th><th></th><th>Protokolle</th></tr></thead>${proQ.map(x => `<tr><td>Q${x.q}</td><td class="zahl">${x.ist} / ${x.soll}</td><td>${balken(x.ist, x.soll)}</td><td class="zahl">${x.pr}</td></tr>`).join('')}</table>

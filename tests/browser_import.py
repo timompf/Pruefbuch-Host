@@ -444,8 +444,199 @@ def a_fix1(ctx, st):
     pg.close()
 
 
+# ---------------------------------------------------------------- Klärungsliste (Spec 4.5): Liste, Fallansicht, Feldwahl, fünf Aktionen, Doppelsuche, Bearbeiten, Layout
+KL_SHOTS = "/tmp/klaerung-shots"; os.makedirs(KL_SHOTS, exist_ok=True)
+KL_BESTAND = """async () => { const m = await import('/js/speicher.js'), alle = [true, true, true, true];
+  const K = (id, name, nr, strasse, plz, ort) => m.speichere('kunde', id, { name, nr, strasse, plz, ort });
+  const O = (id, kunde, name, strasse, plz, ort) => m.speichere('objekt', id, { kunde, name, strasse, plz, ort, kontakte: [] });
+  const A = (id, objekt, typ, anr, x = {}) => m.speichere('anlage', id, { objekt, typ, anr, bez: typ + (anr ? ' ' + anr : ''), vertrag: 'Basis', techniker: 'Jörg Müller', soll: alle, gruppen: [], netz: [], steuer: [], seiten: {}, ...x });
+  K('kk1', 'Klaus Kälte GmbH', '8101', 'Lindenallee 5', '30159', 'Hannover'); O('ko1', 'kk1', 'Kühlhaus', 'Lindenallee 5', '30159', 'Hannover'); A('ka1', 'ko1', 'BMA', '8111');
+  K('kk2', 'Kranich Bau GmbH', '8102', 'Am Markt 1', '31134', 'Hildesheim'); O('ko2', 'kk2', 'Bauhof', 'Am Markt 1', '31134', 'Hildesheim'); A('ka2', 'ko2', 'BMA', '8121');
+  K('kk3', 'Kolbe Logistik GmbH', '8103', 'Hafenstr. 2', '30179', 'Hannover'); O('ko3', 'kk3', 'Lager', 'Hafenstr. 2', '30179', 'Hannover'); A('ka3', 'ko3', 'BMA', '8131');
+  K('kk4', 'Kemper Druck GmbH', '8104', 'Papierstr. 4', '30519', 'Hannover'); O('ko4', 'kk4', 'Druckerei', 'Papierstr. 4', '30519', 'Hannover'); A('ka4', 'ko4', 'BMA', '8141');
+  K('kk9', 'Kuhn Bäckerei GmbH', '8109', 'Mühlenweg 9', '30625', 'Hannover'); O('ko9', 'kk9', 'Backstube', 'Mühlenweg 9', '30625', 'Hannover'); A('ka9', 'ko9', 'BMA', '8191');
+  K('kk5', 'Kröger Elektro GmbH', '8105', 'Brunnenweg 7', '30851', 'Langenhagen'); O('ko5', 'kk5', 'Werkstatt', 'Brunnenweg 7', '30851', 'Langenhagen'); A('ka5', 'ko5', 'BMA', '8151');
+  m.speichere('mangel', 'km5', { anlage: 'ka5', datum: '2026-11-01', von: 'Anna Admin', text: 'Melder verschmutzt', art: 'Verschmutzt', status: 'offen' });
+  K('kk6', 'Kroeger Elektro', '8106', 'Brunnenweg 7', '30851', 'Langenhagen'); O('ko6', 'kk6', 'Lager Kröger', 'Brunnenweg 7', '30851', 'Langenhagen'); A('ka6', 'ko6', 'RWA', '8161');
+  K('kk7', 'Kunze Metall GmbH', '8107', 'Gießereiweg 3', '30453', 'Hannover'); O('ko7', 'kk7', 'Halle', 'Gießereiweg 3', '30453', 'Hannover'); A('ka7', 'ko7', 'BMA', '8171'); A('ka7b', 'ko7', 'BMA', '8171', { bez: 'BMA Halle' });
+  m.speichere('termin', 'kt7', { anlage: 'ka7', jahr: 2026, quartal: 4, datum: '2026-12-20', art: 'Wartung', techniker: 'Jörg Müller', erledigt: false });
+  m.speichere('mangel', 'km7', { anlage: 'ka7b', datum: '2026-11-02', von: 'Anna Admin', text: 'Akku alt', art: 'Überaltert', status: 'offen' });
+  K('kk8', 'Kaiser Textil GmbH', '8108', 'Webergasse 1', '30161', 'Hannover'); O('ko8', 'kk8', 'Weberei', 'Webergasse 1', '30161', 'Hannover'); A('ka8', 'ko8', 'BMA', '8181'); A('ka8b', 'ko8', 'BMA', '', { bez: 'BMA', hersteller: 'Esser' });
+  m.speichere('termin', 'kt8', { anlage: 'ka8', jahr: 2026, quartal: 4, datum: '2026-12-21', art: 'Wartung', techniker: 'Jörg Müller', erledigt: false });
+  await m.abgleich?.(); }"""
+KL_CSV = ("KdName;Kunden-Nr.;Ort/PlZ;Straße;Typ;AdName;Techniker;Vertrag;Anlagennummer;Wt-Intervall\n"
+    "Klaus Kälte GmbH;8101;31785 Hameln;Weserstr. 8;Brandmeldeanlage;Kühlhaus;Anna Admin;Basis;8111;\n"            # 2 Kunde: Anschrift weicht ab
+    "Kranich Bau;8192;31134 Hildesheim;Am Markt 1;Brandmeldeanlage;Bauhof Süd;Anna Admin;Premium;8291;\n"           # 3 Kunde: ähnlicher Name
+    "Kolbe Logistik GmbH;8103;30179 Hannover;Hafenstr. 2;Einbruchmeldeanlage;Lager;Anna Admin;Basis;8131;6\n"       # 4 Anlage: gleiche ANr, anderer Typ
+    "Kemper Druck GmbH;8104;30519 Hannover;Papierstr. 4;Brandmeldeanlage;Druckerei;Jörg Müller;Basis;08141;\n"      # 5 Anlage: ANr ähnlich
+    "Kuhn Bäckerei GmbH;8109;30625 Hannover;Mühlenweg 9;Brandmeldeanlage;Backstube;Jörg Müller;Basis;8199;\n")     # 6 Anlage: neue Anlagennummer?
+
+
+def kl_daten(pg):
+    return json.loads(pg.evaluate("""async () => { const m = await import('/js/speicher.js'), s = L => Object.fromEntries(L.map(x => { const { _v, ...r } = x; return [x.id, r]; }));
+      return JSON.stringify({ k: s(m.liste('kunde')), o: s(m.liste('objekt')), a: s(m.liste('anlage')), kl: s(m.liste('klaerung')) }); }"""))
+
+
+def kl_fall(pg, kand):
+    """Kennung des Falls, dessen Kandidaten genau `kand` sind (Reihenfolge egal)"""
+    for f in kl_daten(pg)["kl"].values():
+        if sorted(f.get("kandidaten") or []) == sorted(kand):
+            return f
+    return None
+
+
+def kl_aktion(pg, k, erwarte=None):
+    """Aktion auslösen, „Das passiert“ prüfen und bestätigen → Text der Zusammenfassung"""
+    pg.locator('#kl-aktionen [data-a="klAktion"][data-k="%s"]' % k).click()
+    d = pg.locator("dialog[open]"); expect(d.locator("#kl-passiert")).to_be_visible()
+    t = d.locator("#kl-passiert").inner_text()
+    if erwarte:
+        pruef(all(w in t for w in erwarte), "„Das passiert“ vor „%s“ nennt %s" % (k, ", ".join(erwarte)), t)
+    d.locator("button[value=ok]").click(); pg.wait_for_timeout(500)
+    return t
+
+
+def kl_layout(pg, name, tabelle):
+    for w in (390, 820, 1440):
+        pg.set_viewport_size({"width": w, "height": 900}); pg.wait_for_timeout(450)
+        pg.evaluate("document.querySelector('#haupt').style.minHeight = ''")
+        u, a = pg.evaluate(UEBERLAUF_JS), pg.evaluate(ABSTAND_JS)
+        pruef(not u, "%s ohne Überlauf bei %d px" % (name, w), u)
+        pruef(not a, "%s: Abstände nach Skala bei %d px" % (name, w), a)
+        if w == 390:
+            k = pg.evaluate(KARTEN_JS); pruef(not k and pg.evaluate("document.querySelector('table.%s').classList.contains('karten')" % tabelle), "%s am Handy: Karten mit Beschriftung" % name, k)
+            r = pg.evaluate(RASTER_JS, tabelle); pruef(not r.get("fehlt") and not r["abw"], "%s am Handy: festes Raster" % name, r)
+        if w == 1440:
+            pruef(not pg.evaluate("document.querySelector('table.%s').classList.contains('karten')" % tabelle), "%s am PC: Tabelle" % name)
+        pg.screenshot(path="%s/%s_%d.png" % (KL_SHOTS, name, w), full_page=True)
+    pg.set_viewport_size({"width": 1440, "height": 900}); pg.wait_for_timeout(300)
+
+
+def a_klaerung(ctx, st):
+    """Klärungsliste: Liste mit Filtern/Suche/Zähler, Fallansicht links vorhanden ↔ rechts importiert mit markierten Unterschieden, Feldwahl ändert die
+    Ergebnis-Vorschau, alle fünf Aktionen mit Datenwirkung und Verlauf, Bearbeiten-Dialog, „Mögliche Doppel suchen“ (Kunden und Anlagen),
+    Historie sperrt das Zusammenführen, Link aus Einstellungen › Datenübernahme, Layout 390/820/1440."""
+    pg = seite(ctx); pg.goto(URL + "/#/"); pg.wait_for_timeout(500); pg.evaluate(KL_BESTAND); pg.wait_for_timeout(800); pg.close()
+    p = os.path.join(TMP, "klaerung.csv"); open(p, "w", encoding="utf-8").write(KL_CSV)
+    pg = oeffnen(ctx, p)
+    pg.locator('[data-a="kiImport"]').click(); pg.locator("dialog[open] button[value=ok]").last.click(); expect(pg.locator("#ki-ergebnis")).to_be_visible(); pg.wait_for_timeout(500)
+    F = {n: kl_fall(pg, [k]) for n, k in (("kaelte", "kk1"), ("kranich", "kk2"), ("kolbe", "ka3"), ("kemper", "ka4"), ("kuhn", "ka9"))}
+    pruef(all(F.values()) and all(f["status"] == "offen" for f in F.values()), "Import legt fünf Klärungsfälle an", {k: (v or {}).get("grund") for k, v in F.items()})
+    # --- Liste
+    pg.goto(URL + "/#/vorgaenge/klaerung"); pg.wait_for_timeout(600)
+    n_off = sum(1 for f in kl_daten(pg)["kl"].values() if f["status"] != "erledigt")
+    pruef(pg.locator("#kl-offen").inner_text().strip() == str(n_off) and pg.locator("#vg-kl-zaehler").inner_text().strip() == str(n_off), "Zähler offener Fälle in Liste und Unterreiter", [pg.locator("#kl-offen").inner_text(), n_off])
+    for f in F.values():
+        pruef(pg.locator('table.k-klaer tr[data-fall="%s"]' % f["id"]).count() == 1, "Liste zeigt Fall „%s“" % f["grund"])
+    k = [x.strip() for x in pg.locator("table.k-klaer thead th").all_inner_texts()]
+    pruef(k[:6] == ["Status", "Art", "Grund", "Vorhanden", "Importiert / zweiter Datensatz", "Quelle"], "feste Spalten der Liste", k)
+    r = pg.locator('table.k-klaer tr[data-fall="%s"]' % F["kolbe"]["id"])
+    pruef("BMA" in r.locator("td").nth(3).inner_text() and "Einbruchmeldeanlage" in r.locator("td").nth(4).inner_text() and "klaerung.csv" in r.inner_text(), "Zeile: vorhanden ↔ importiert, Quelle", r.inner_text())
+    pg.locator('select[data-c="klArt"]').select_option("anlage"); pg.wait_for_timeout(300)
+    pruef(pg.locator('table.k-klaer tr[data-fall="%s"]' % F["kaelte"]["id"]).count() == 0 and pg.locator('table.k-klaer tr[data-fall="%s"]' % F["kolbe"]["id"]).count() == 1, "Filter Anlagen")
+    pg.locator('select[data-c="klArt"]').select_option(""); pg.locator('select[data-c="klGrund"]').select_option("Anschrift weicht ab"); pg.wait_for_timeout(300)
+    pruef(pg.locator('table.k-klaer tr[data-fall="%s"]' % F["kaelte"]["id"]).count() == 1 and pg.locator('table.k-klaer tr[data-fall="%s"]' % F["kolbe"]["id"]).count() == 0, "Filter Grund")
+    pg.locator('select[data-c="klGrund"]').select_option(""); pg.fill("#kl-suche", "Kemper"); pg.wait_for_timeout(500)
+    pruef([x.get_attribute("data-fall") for x in pg.locator("table.k-klaer tbody tr").all()] == [F["kemper"]["id"]] and pg.evaluate("document.activeElement.id") == "kl-suche", "Suche (Fokus bleibt)")
+    pg.fill("#kl-suche", ""); pg.wait_for_timeout(400)
+    kl_layout(pg, "liste", "k-klaer")
+    # --- Fall 1: Kunde „Anschrift weicht ab“ – Gegenüberstellung, Feldwahl, Zusammenführen ohne Anschriftwahl
+    pg.locator('table.k-klaer tr[data-fall="%s"] a' % F["kaelte"]["id"]).click(); pg.wait_for_timeout(500)
+    zl = lambda key: pg.locator('#kl-felder tr[data-k="%s"]' % key)
+    pruef([x.strip() for x in pg.locator("#kl-felder thead th").all_inner_texts()] == ["Feld", "Vorhanden", "Importiert", "Übernehmen"], "Fallansicht: Feld · Vorhanden · Importiert · Übernehmen")
+    pruef("Hannover" in zl("kunde.ort").locator("td.kl-l").inner_text() and "Hameln" in zl("kunde.ort").locator("td.kl-r").inner_text() and "diff" in (zl("kunde.ort").get_attribute("class") or "")
+          and zl("kunde.ort").locator("mark.ki-diff").count() == 2 and "diff" not in (zl("kunde.nr").get_attribute("class") or ""), "links vorhanden, rechts importiert, Unterschied markiert (Ort), Kunden-Nr. gleich")
+    bl, br = zl("kunde.strasse").locator("td.kl-l").bounding_box(), zl("kunde.strasse").locator("td.kl-r").bounding_box()
+    pruef(abs(bl["y"] - br["y"]) < 2 and br["x"] > bl["x"], "nebeneinander am PC", [bl, br])
+    erg = lambda key: pg.locator('#kl-ergebnis dd[data-k="%s"]' % key).inner_text().strip()
+    pruef(erg("kunde.strasse") == "Lindenallee 5" and zl("kunde.strasse").locator('input[value="links"]').is_checked(), "Anschrift standardmäßig „vorhanden“", erg("kunde.strasse"))
+    zl("kunde.strasse").locator('input[value="rechts"]').check(); pg.wait_for_timeout(400)
+    pruef(erg("kunde.strasse") == "Weserstr. 8" and pg.locator('#kl-ergebnis dd[data-k="kunde.strasse"] mark').count() == 1, "Feldwahl rechts ändert die Ergebnis-Vorschau", erg("kunde.strasse"))
+    zl("kunde.strasse").locator('input[value="links"]').check(); pg.wait_for_timeout(400)
+    pruef(erg("kunde.strasse") == "Lindenallee 5", "zurück auf vorhanden", erg("kunde.strasse"))
+    pruef(not zl("kunde.kz").locator("input.kl-eigen").is_visible(), "Eingabe „eigener Wert“ erst nach Wahl sichtbar")
+    zl("kunde.kz").locator('input[value="eigen"]').check(); pg.wait_for_timeout(400)
+    zl("kunde.kz").locator("input.kl-eigen").fill("KLK"); pg.wait_for_timeout(500)
+    pruef(erg("kunde.kz") == "KLK" and zl("kunde.kz").locator('input[value="eigen"]').is_checked() and pg.evaluate("document.activeElement.classList.contains('kl-eigen')"), "eigener Wert: Vorschau folgt beim Tippen, Fokus bleibt", erg("kunde.kz"))
+    kl_layout(pg, "fall", "kl-feld")
+    t = kl_aktion(pg, "zusammen", ["Anschrift bleibt", "Kürzel", "Techniker"])
+    D = kl_daten(pg); f = D["kl"][F["kaelte"]["id"]]
+    pruef(D["k"]["kk1"]["strasse"] == "Lindenallee 5" and D["k"]["kk1"]["ort"] == "Hannover" and D["k"]["kk1"].get("kz") == "KLK", "Zusammenführen: Anschrift ohne ausdrückliche Wahl unverändert, Kürzel (eigener Wert) übernommen", D["k"]["kk1"])
+    pruef(D["a"]["ka1"]["techniker"] == "Anna Admin" and len([a for a in D["a"].values() if D["o"].get(a.get("objekt"), {}).get("kunde") == "kk1"]) == 1, "Zeile beim vorhandenen Kunden übernommen (Techniker), keine zweite Anlage", D["a"]["ka1"])
+    pruef(f["status"] == "erledigt" and f["entscheidung"]["aktion"] == "zusammen" and f["verlauf"][-1]["von"] == "Anna Admin" and "Zusammengeführt" in f["verlauf"][-1]["was"], "Fall erledigt, Verlauf (wer, was)", f["verlauf"][-1])
+    pruef(pg.locator("#kl-entschieden").count() == 1 and "Zusammengeführt" in pg.locator("#kl-verlauf").inner_text() and pg.locator("#kl-aktionen").count() == 0, "Fallansicht zeigt Entscheidung und Verlauf")
+    # --- Fall 2: Kunde „ähnlicher Name“ – Nur Import übernehmen
+    pg.goto(URL + "/#/vorgaenge/klaerung/" + F["kranich"]["id"]); pg.wait_for_timeout(500)
+    kl_aktion(pg, "rechts", ["Neuer Kunde", "ausgeblendet", "gekündigt"])
+    D = kl_daten(pg); kn = [k for k in D["k"].values() if k["name"] == "Kranich Bau"]
+    pruef(len(kn) == 1 and kn[0]["nr"] == "8192" and any(a.get("anr") == "8291" and D["o"][a["objekt"]]["kunde"] == kn[0]["id"] for a in D["a"].values()), "Nur Import übernehmen: neuer Kunde mit Anlage", kn)
+    pruef(D["k"]["kk2"].get("ausgeblendet", {}).get("behalten") == (kn[0]["id"] if kn else None) and D["a"]["ka2"]["vertrag"] == KW and D["a"]["ka2"].get("gekuendigt", {}).get("vorher", {}).get("vertrag") == "Basis", "vorhandener Kunde ausgeblendet, Anlage gekündigt mit Vermerk", [D["k"]["kk2"].get("ausgeblendet"), D["a"]["ka2"]["vertrag"]])
+    pruef(not pg.evaluate("async () => (await import('/js/fach.js')).kundeSichtbar('kk2')"), "ausgeblendeter Kunde nicht in Übersicht/Suchfenster")
+    # --- Fall 3: Anlage „gleiche ANr, anderer Typ“ – Bearbeiten-Dialog aus der Fallansicht, dann Beide behalten
+    pg.goto(URL + "/#/vorgaenge/klaerung/" + F["kolbe"]["id"]); pg.wait_for_timeout(500)
+    pruef(zl("anlage.typ").locator("td.kl-l").inner_text().strip() == "Brandmeldeanlage" and "Einbruchmeldeanlage" in zl("anlage.typ").locator("td.kl-r").inner_text() and "diff" in (zl("anlage.typ").get_attribute("class") or ""), "Anlage: Typ links/rechts, markiert")
+    pruef("6" in zl("anlage.intervall").locator("td.kl-r").inner_text() and "Anna Admin" in zl("anlage.techniker").locator("td.kl-r").inner_text(), "Anlage: Intervall und Techniker der Datei rechts")
+    pg.locator('[data-a="klBearb"][data-art="kunde"]').click()
+    d = pg.locator("dialog[open]"); expect(d.locator("h2", has_text="Kunde bearbeiten")).to_be_visible()
+    d.locator("#f-name").fill("Kolbe Logistik GmbH & Co. KG"); d.locator("button[value=ok]").click(); pg.wait_for_timeout(600)
+    pruef("Kolbe Logistik GmbH & Co. KG" in zl("kunde.name").locator("td.kl-l").inner_text() and "/vorgaenge/klaerung/" in pg.evaluate("location.hash"), "Bearbeiten-Dialog aus der Fallansicht, Ansicht danach aktuell", zl("kunde.name").inner_text())
+    kl_aktion(pg, "beide", ["Neue Anlage"])
+    D = kl_daten(pg); ema = [a for a in D["a"].values() if a.get("objekt") == "ko3" and a.get("typ") == "EMA"]
+    pruef(len(ema) == 1 and ema[0]["anr"] == "8131" and D["a"]["ka3"]["typ"] == "BMA" and D["a"]["ka3"]["vertrag"] == "Basis" and D["kl"][F["kolbe"]["id"]]["status"] == "erledigt", "Beide behalten: zusätzliche EMA, BMA unverändert", ema)
+    # --- Fall 4: Anlage „ANr ähnlich“ – Später, dann Nur vorhanden behalten
+    pg.goto(URL + "/#/vorgaenge/klaerung/" + F["kemper"]["id"]); pg.wait_for_timeout(500)
+    vor = kl_daten(pg)
+    kl_aktion(pg, "spaeter", ["bleibt offen"])
+    D = kl_daten(pg); f = D["kl"][F["kemper"]["id"]]
+    pruef(f["status"] == "offen" and len(f["verlauf"]) == len(vor["kl"][F["kemper"]["id"]]["verlauf"]) + 1 and "Später" in f["verlauf"][-1]["was"] and pg.locator("#kl-aktionen").count() == 1, "Später: offen, Verlaufseintrag", f["verlauf"][-1])
+    kl_aktion(pg, "links", ["verworfen"])
+    D = kl_daten(pg)
+    pruef(D["kl"][F["kemper"]["id"]]["status"] == "erledigt" and D["a"]["ka4"] == vor["a"]["ka4"] and len(D["a"]) == len(vor["a"]), "Nur vorhanden behalten: Bestand unverändert", D["a"]["ka4"])
+    # --- Fall 5: Anlage „neue Anlagennummer?“ – Zusammenführen mit ANr rechts
+    pg.goto(URL + "/#/vorgaenge/klaerung/" + F["kuhn"]["id"]); pg.wait_for_timeout(500)
+    zl("anlage.anr").locator('input[value="rechts"]').check(); pg.wait_for_timeout(400)
+    kl_aktion(pg, "zusammen", ["Anlagennummer", "8199"])
+    D = kl_daten(pg)
+    pruef(D["a"]["ka9"]["anr"] == "8199" and len([a for a in D["a"].values() if a.get("objekt") == "ko9"]) == 1, "Zusammenführen Anlage: Anlagennummer übernommen, keine zweite Anlage", D["a"]["ka9"])
+    # --- Mögliche Doppel suchen (Bestand)
+    pg.goto(URL + "/#/vorgaenge/klaerung"); pg.wait_for_timeout(500)
+    pg.locator('[data-a="klDoppel"]').click(); pg.wait_for_timeout(600)
+    pruef(pg.locator("#kl-meldung").count() == 1, "Meldung der Doppelsuche", pg.locator("#haupt").inner_text()[:300])
+    fk, f7, f8 = kl_fall(pg, ["kk5", "kk6"]), kl_fall(pg, ["ka7", "ka7b"]), kl_fall(pg, ["ka8", "ka8b"])
+    pruef(fk and fk.get("bestand") and fk["art"] == "kunde", "„Mögliche Doppel suchen“ findet die zwei ähnlichen Bestandskunden", fk)
+    pruef(f7 and f8 and f7["art"] == "anlage", "Anlagen-Doppel innerhalb eines Kunden gefunden", [f7, f8])
+    pg.locator('[data-a="klDoppel"]').click(); pg.wait_for_timeout(500)
+    pruef(len([f for f in kl_daten(pg)["kl"].values() if f.get("bestand")]) == len([f for f in kl_daten(pg)["kl"].values() if f.get("bestand")]) and kl_fall(pg, ["kk5", "kk6"])["id"] == fk["id"] and "keine neuen" in pg.locator("#kl-meldung").inner_text(), "zweite Suche: keine neuen Fälle")
+    pg.goto(URL + "/#/vorgaenge/klaerung/" + fk["id"]); pg.wait_for_timeout(500)
+    pruef([x.strip() for x in pg.locator("#kl-felder thead th").all_inner_texts()] == ["Feld", "Links (vorhanden)", "Rechts (vorhanden)", "Übernehmen"], "zwei vorhandene: links/rechts")
+    L, R = fk["kandidaten"]
+    kl_aktion(pg, "zusammen", ["zusammengeführt in", "Objekt"])
+    D = kl_daten(pg)
+    pruef(D["k"][R].get("zusammengefuehrt", {}).get("in") == L and not any(o["kunde"] == R for o in D["o"].values()) and D["k"][R]["nr"] in D["k"][L].get("nrs", []), "Bestandskunden zusammengeführt: Objekte übergegangen, Nr. übernommen, Quelle markiert", [D["k"][L], D["k"][R]])
+    pruef(R in D["k"] and not pg.evaluate("async ([r]) => (await import('/js/fach.js')).kundeSichtbar(r)", [R]), "zusammengeführter Kunde erhalten, aber ausgeblendet")
+    pg.goto(URL + "/#/kunde/" + R); pg.wait_for_timeout(400)
+    pruef(pg.locator("#kd-zusammengefuehrt a").count() == 1, "Kundenseite des zusammengeführten Kunden verweist auf das Ziel")
+    # Anlagen mit Historie auf beiden Seiten: Zusammenführen gesperrt
+    pg.goto(URL + "/#/vorgaenge/klaerung/" + f7["id"]); pg.wait_for_timeout(1200)
+    b = pg.locator('#kl-aktionen [data-a="klAktion"][data-k="zusammen"]')
+    pruef(b.is_disabled() and "Historie" in pg.locator("#kl-sperre").inner_text() and "Termin" in pg.locator("#kl-sperre").inner_text() and "Mangel" in pg.locator("#kl-sperre").inner_text(), "Historie auf beiden Seiten: Zusammenführen ausgegraut mit Erklärung", pg.locator("#kl-sperre").inner_text() if pg.locator("#kl-sperre").count() else None)
+    # nur eine Seite mit Historie: Ziel ist die Anlage mit Historie
+    pg.goto(URL + "/#/vorgaenge/klaerung/" + f8["id"]); pg.wait_for_timeout(1200)
+    pruef(pg.locator('#kl-aktionen [data-a="klAktion"][data-k="zusammen"]').is_enabled() and pg.locator("#kl-zielfest").count() == 1, "eine Seite mit Historie: Zusammenführen möglich, Ziel festgelegt")
+    kl_aktion(pg, "zusammen", ["ehemalig"])
+    D = kl_daten(pg)
+    pruef(D["a"]["ka8b"].get("zusammengefuehrt", {}).get("in") == "ka8" and D["a"]["ka8b"].get("ehemalig") and D["a"]["ka8"].get("hersteller") == "Esser", "historienlose Anlage in die mit Historie zusammengeführt", [D["a"]["ka8"], D["a"]["ka8b"]])
+    # Einstellungen › Datenübernahme verlinkt die Klärungsliste
+    pg.goto(URL + "/#/einstellungen/uebernahme"); pg.wait_for_timeout(600)
+    pruef(pg.locator('#ub-klaerung a[href="#/vorgaenge/klaerung"]').count() == 1, "Einstellungen › Datenübernahme verlinkt die Klärungsliste")
+    # Fallansicht eines zweiten Kunden-Falls (zwei vorhandene) und eines Anlagen-Falls: Layout
+    pg.goto(URL + "/#/vorgaenge/klaerung/" + f7["id"]); pg.wait_for_timeout(1200)
+    kl_layout(pg, "fall_anlage", "kl-feld")
+    pg.close()
+
+
 ABSCHNITTE = {"kacheln": a_kacheln, "filter": a_filter, "spalten": a_spalten, "aenderungen": a_aenderungen, "rueckfragen": a_rueckfragen, "kuendigung": a_kuendigung,
-              "layout": a_layout, "uebernahme": a_uebernahme, "nurklaerung": a_nurklaerung, "uebersicht": a_uebersicht, "fix1": a_fix1, "gross": a_gross}
+              "layout": a_layout, "uebernahme": a_uebernahme, "nurklaerung": a_nurklaerung, "uebersicht": a_uebersicht, "fix1": a_fix1, "gross": a_gross, "klaerung": a_klaerung}
 
 if __name__ == "__main__":
     with sync_playwright() as p:

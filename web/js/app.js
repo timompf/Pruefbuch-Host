@@ -14,6 +14,7 @@ import { ibnAnsicht } from './ibn.js';
 import { einsatzAnsicht, einsaetzeTabelle, einsatzNeu } from './einsatz.js';
 import { einstellungenAnsicht } from './einstellungen.js';
 import { kundenImportAnsicht } from './kundenimport.js';
+import { klaerungAnsicht, offeneKlaerungen } from './klaerungsansicht.js';
 import { wikiAnsicht, wikiLaden } from './wiki.js';
 import { qrOeffnen } from './qr.js';
 import { listenAnsicht, kalenderAnsicht, statistikAnsicht, eigenerTermin, berichtWaehlen } from './listen.js';
@@ -342,7 +343,7 @@ function zeigen(still = false) {
     else if (seite === 'pruefung') pruefungAnsicht(el, id, unter);
     else if (seite === 'ibn') ibnAnsicht(el, id, unter);
     else if (seite === 'einsatz') einsatzAnsicht(el, id);
-    else if (seite === 'vorgaenge') vorgaengeAnsicht(el, id);
+    else if (seite === 'vorgaenge') vorgaengeAnsicht(el, id, unter);
     else if (seite === 'kunde') kundeAnsicht(el, id);
     else if (seite === 'listen') listenAnsicht(el);
     else if (seite === 'kundenimport') kundenImportAnsicht(el);
@@ -486,9 +487,9 @@ A.neueAnlage = async el => {
       const kid0 = $('#nk-k', d).value, oid0 = $('#nk-o', d).value;
       if (!kid0) pflicht($('#nk-kf', d)); if (!oid0) pflicht($('#nk-of', d)); pflicht($('#nk-af', d));
       const k = lesen($('#nk-kf', d)), o = lesen($('#nk-of', d)), a = lesen($('#nk-af', d)), plan = sollLesen(d), soll = plan.soll;
-      if (!kid0 && liste('kunde', x => klein(x.nr) === klein(k.nr)).length && !d._doppelt) { d._doppelt = true; throw new Error(`Die Kundennummer ${k.nr} gibt es schon. Ist das richtig, noch einmal auf „Speichern“ klicken.`); }
+      if (!kid0 && liste('kunde', x => F.kundeAktiv(x) && klein(x.nr) === klein(k.nr)).length && !d._doppelt) { d._doppelt = true; throw new Error(`Die Kundennummer ${k.nr} gibt es schon. Ist das richtig, noch einmal auf „Speichern“ klicken.`); }
       if (!soll.some(Boolean) && a.vertrag !== 'Kein Wartungsvertrag') throw new Error('Wähle ein Wartungsintervall (ohne Wartungsvertrag: „keine Wartung“ möglich).');
-      if (a.anr && liste('anlage', x => x.anr && klein(x.anr) === klein(a.anr)).length) throw new Error('Diese Anlagennummer gibt es schon.');
+      if (a.anr && liste('anlage', x => !x.zusammengefuehrt && x.anr && klein(x.anr) === klein(a.anr)).length) throw new Error('Diese Anlagennummer gibt es schon.');
       const kid = kid0 || speichere('kunde', null, k);
       const oid = oid0 || speichere('objekt', null, { kunde: kid, name: o.name, strasse: o.strasse, plz: o.plz, ort: o.ort, zone: o.zone, kontakte: [{ name: o.hname, telefon: o.htel, email: o.hmail, haupt: true }] });
       const aid = speichere('anlage', null, { ...a, zeit: a.zeit ? +a.zeit.replace(',', '.') : null, objekt: oid, kunde: kid, soll, intervall: plan.intervall, start: plan.start, gruppen: [], netz: [], steuer: [], seiten: {}, angelegt: heute() });
@@ -513,7 +514,7 @@ A.nkObjekt = el => { $('#nk-of', el.closest('dialog')).hidden = !!el.value; };
 export async function kundeBearbeiten(kid) {
   const k = hol(kid);
   if (await dialog('Kunde bearbeiten', `<div class="raster">${felder([...KFELD, ['notiz', 'Notiz (nur hier sichtbar)', 'textlang']], k)}</div>`, {
-    beiOk: d => { pflicht(d); const x = lesen(d); if (liste('kunde', y => y.id !== kid && klein(y.nr) === klein(x.nr)).length && !d._dp) { d._dp = 1; throw new Error('Diese Kundennummer gibt es schon. Noch einmal speichern, wenn das richtig ist.'); } speichere('kunde', kid, x); }
+    beiOk: d => { pflicht(d); const x = lesen(d); if (liste('kunde', y => y.id !== kid && F.kundeAktiv(y) && klein(y.nr) === klein(x.nr)).length && !d._dp) { d._dp = 1; throw new Error('Diese Kundennummer gibt es schon. Noch einmal speichern, wenn das richtig ist.'); } speichere('kunde', kid, x); }
   })) neuZeichnen();
 }
 export async function objektBearbeiten(oid) {
@@ -562,16 +563,17 @@ const VGTAB = [['auftraege', 'Aufträge'], ['instandsetzung', 'Instandsetzung'],
 const VG_ARTEN = { auftraege: null, instandsetzung: ['instandsetzung', 'stoerung'], errichtung: ['errichtung'], ibn: [], abnahme: ['abnahme', 'sv'], uebergabe: ['uebergabe', 'unterweisung'], klaerung: [] };
 const VG_KURZ = { instandsetzung: 'Instandsetzung', stoerung: 'Störungseinsatz', errichtung: 'Errichtung', abnahme: 'Abnahme', sv: 'SV-Begleitung', uebergabe: 'Übergabe', unterweisung: 'Unterweisung' };
 const IBN_STAND = p => p.status === 'abgeschlossen' ? '<span class="marke gruen">abgeschlossen</span>' : p.status === 'abgebrochen' ? '<span class="marke grau">abgebrochen</span>' : '<span class="marke gelb">läuft</span>';
-function vorgaengeAnsicht(el, unter) {
+function vorgaengeAnsicht(el, unter, fall = '') {
   if (AU.tab !== unter) AU.suche = '';
   AU.tab = unter;
   const s = klein(AU.suche), ed = F.darf(1);
-  const reiter = `<nav class="reiterleiste" id="vgtab" aria-label="Vorgänge">${VGTAB.filter(([k]) => k !== 'klaerung' || F.darf(2)).map(([k, t]) => `<a href="#/vorgaenge/${k}" data-t="${k}" class="${AU.tab === k ? 'aktiv' : ''}"${AU.tab === k ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>`;
+  const nKl = F.darf(2) ? offeneKlaerungen() : 0;   // Zähler offener Klärungsfälle am Unterreiter (Spec 4.5)
+  const reiter = `<nav class="reiterleiste" id="vgtab" aria-label="Vorgänge">${VGTAB.filter(([k]) => k !== 'klaerung' || F.darf(2)).map(([k, t]) => `<a href="#/vorgaenge/${k}" data-t="${k}" class="${AU.tab === k ? 'aktiv' : ''}"${AU.tab === k ? ' aria-current="page"' : ''}>${t}${k === 'klaerung' && nKl ? ` <span class="zaehler" id="vg-kl-zaehler" aria-label="${nKl} offen">${nKl}</span>` : ''}</a>`).join('')}</nav>`;
   const neu = !ed ? '' : AU.tab === 'auftraege' ? '<button class="b" data-a="laufzettelEinlesen">Laufzettel (Word) einlesen</button><button class="b primaer" data-a="auftragNeuGlobal">＋ Auftrag</button>'
     : AU.tab === 'ibn' ? '<button class="b primaer" data-a="vgIbn">Inbetriebnahme starten</button>'
     : VG_ARTEN[AU.tab].map((k, i) => `<button class="b ${i ? '' : 'primaer'}" data-a="vgNeu" data-art="${k}">＋ ${VG_KURZ[k]}</button>`).join('');
   const kopf = `<div class="titelzeile"><h1>Vorgänge</h1>${neu ? `<div class="knopfreihe">${neu}</div>` : ''}</div>${reiter}`;
-  if (AU.tab === 'klaerung') { el.innerHTML = kopf + klaerungPlatzhalter(); return; }
+  if (AU.tab === 'klaerung') { klaerungAnsicht(el, kopf, fall); return; }
   if (AU.tab === 'ibn') {
     const ibn = liste('pruefung', p => p.art === 'Inbetriebnahme').map(p => ({ p, a: hol(p.anlage) })).filter(({ p, a }) => !s || s.split(/\s+/).every(w => klein(['Inbetriebnahme', F.anlageTitel(a), (p.techniker || []).join(' ')].join(' ')).includes(w))).sort((x, y) => sortDe(y.p.datum, x.p.datum));
     el.innerHTML = `${kopf}<div class="werkzeug"><input type="search" id="au-suche" placeholder="Suchen: Anlage, Techniker …" value="${esc(AU.suche)}" data-i="auSuche" aria-label="Suchen"></div>
@@ -597,14 +599,6 @@ function vorgaengeAnsicht(el, unter) {
       <td>${esc(x.titel || '')}</td><td><small>${posText(x, '<br>')}</small></td><td>${vg(x) || ''}</td>
       <td>${esc(x.status || '')}${x.archiv ? ' <small class="mut">(Archiv)</small>' : ''}${(x.verlauf || []).length ? `<br><small class="mut">seit ${de(x.verlauf.at(-1).zeit.slice(0, 10))}</small>` : ''}</td>
       <td class="aktionen">${ed ? `<button class="b klein" data-a="auftragBearb" data-id="${x.id}">${x.intern ? 'Öffnen' : 'Bearbeiten'}</button> ${x.intern ? `<button class="b klein" data-a="auUmwandeln" data-id="${x.id}">In Auftrag umwandeln</button>` : `<button class="b klein" data-a="auftragArchiv" data-id="${x.id}">${x.archiv ? 'Zurückholen' : 'Archivieren'}</button>`}` : ''} ${x.intern ? '' : `<button class="b klein" data-a="laufzettelWord" data-id="${x.id}">Laufzettel</button>`}</td></tr>`).join('')}</tbody></table>${l.length ? '' : `<p class="leer">${AU.filter === 'intern' ? 'Keine internen Aufträge.' : 'Keine Aufträge.'}</p>`}`;
-}
-/** Klärungsliste (Spec 4.5, Unterreiter „Klärung“ ab Projektleiter): vorerst nur Zähler und Liste der offenen Fälle; Bearbeitung folgt (1.6.0, Task 8) */
-function klaerungPlatzhalter() {
-  if (!F.darf(2)) return '<p class="hinweis">Die Klärungsliste ist ab der Rolle Projektleiter sichtbar.</p>';
-  const L = liste('klaerung', k => k.status !== 'erledigt').sort((x, y) => sortDe(y.quelle?.datum, x.quelle?.datum));
-  return `<h2>Klärungsliste</h2><p>Offene Klärungsfälle: <b id="kl-offen">${L.length}</b></p><p class="mut">Entstanden beim Kundenlisten-Import; die Bearbeitung (Gegenüberstellung, Entscheidung) folgt. Bis dahin bleiben die Fälle offen gespeichert.</p>
-    ${L.length ? `<table class="liste k-klaer"><thead><tr><th>Grund</th><th>Kunde</th><th>Art</th><th>Datei</th><th>Zeilen</th></tr></thead><tbody>${L.map(k => `<tr><td>${esc(k.grund || '')}</td><td>${esc(k.import?.kunde?.name || '')}</td><td>${k.art === 'kunde' ? 'Kunde' : 'Anlage'}</td>
-      <td>${esc(k.quelle?.datei || '')}<br><small class="mut">${de(k.quelle?.datum || '')}</small></td><td>${esc((k.zeilen || []).join(', '))}</td></tr>`).join('')}</tbody></table>` : '<p class="leer">Keine offenen Klärungsfälle.</p>'}`;
 }
 // Anlegen aus dem Unterreiter (seit 1.5.4): erst die Anlage über das Suchfenster, dann der gewohnte Dialog
 A.vgNeu = async el => { const aid = await waehle('anlage'); if (aid) einsatzNeu(aid, { art: el.dataset.art }); };

@@ -189,7 +189,7 @@ A.bnZugang = async () => {
   hubGeraete();
 };
 A.bnRechte = async el => {
-  const b = JSON.parse(el.dataset.w), r = b.rechte || {}, K = liste('kunde').sort((x, y) => x.name.localeCompare(y.name, 'de')), An = F.anlagen(), H = [...new Set(F.anlagen().map(a => a.hersteller).filter(Boolean))].sort();
+  const b = JSON.parse(el.dataset.w), r = b.rechte || {}, K = liste('kunde', F.kundeAktiv).sort((x, y) => x.name.localeCompare(y.name, 'de')), An = F.anlagen(), H = [...new Set(F.anlagen().map(a => a.hersteller).filter(Boolean))].sort();
   const mehr = (id, werte, gew) => `<select multiple size="6" id="${id}" class="voll">${werte.map(([v, t]) => `<option value="${esc(v)}" ${(gew || []).includes(v) ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
   const ok = await dialog(`Rechte: ${b.name}`, `<p class="mut">Wie im Service Assistant: Leere Auswahl = keine Einschränkung. Eine Anlage ist sichtbar, wenn ihr Kunde oder sie selbst freigegeben ist (oder beides leer) und Anlagentyp bzw. Hersteller passen.
     Nicht freigegebene Daten kommen gar nicht erst auf das Gerät. Mehrfachauswahl mit Strg bzw. Umschalt.</p>
@@ -344,7 +344,9 @@ A.kfUebernehmen = async el => {
 };
 
 function uebernahme(c) {
-  c.innerHTML = `<h2>Datenübernahme aus dem BMA Prüfbuch</h2>
+  const nKl = liste('klaerung', k => k.status !== 'erledigt').length;   // Klärungsliste des Kundenlisten-Imports (Spec 4.5): auch hier verlinkt
+  c.innerHTML = `<p class="hinweis" id="ub-klaerung">Kundenlisten-Import: Unklare Kunden und Anlagen stehen in der <a href="#/vorgaenge/klaerung">Klärungsliste (${nKl} offen)</a>; dort lassen sich auch mögliche Doppel im Bestand suchen.</p>
+    <h2>Datenübernahme aus dem BMA Prüfbuch</h2>
     <p>Im BMA Prüfbuch unter „Datensicherung“ eine Sicherung erzeugen (Datei .json) und hier einlesen. Übernommen werden Kunden, Objekte, Anlagen mit Zentrale, Meldegruppen, Netzteilen und Steuergruppen,
     Mängel mit Fotos, Protokolle (schreibgeschützt), Termine, Aufträge, Bemerkungen, Notizen, Quartalsstände und Auswahllisten. Benutzer müssen neu angelegt werden.</p>
     <p class="mut">Vorhandene Daten bleiben erhalten; gleiche Einträge (gleiche Kennung) werden aktualisiert. Zuerst wird eine Probe angezeigt.</p>

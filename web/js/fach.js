@@ -111,8 +111,11 @@ export function kundenVertrag(objekte = liste('objekt'), anlagen = liste('anlage
   return m;
 }
 /** Kunde in Übersicht und Suchfenster sichtbar: mindestens eine Anlage mit Vertrag. Ein Kunde ganz ohne Anlagen bleibt sichtbar
- *  (er ist nicht gekündigt, z. B. frisch angelegt). m: Ergebnis von kundenVertrag() bei vielen Abfragen */
-export const kundeSichtbar = (kid, m = kundenVertrag()) => !m.has(kid) || m.get(kid) === true;
+ *  (er ist nicht gekündigt, z. B. frisch angelegt) – außer er wurde in der Klärungsliste ausgeblendet. Zusammengeführte Kunden (1.6.0) sind nie sichtbar.
+ *  m: Ergebnis von kundenVertrag() bei vielen Abfragen */
+export const kundeSichtbar = (kid, m = kundenVertrag(), k = hol(kid)) => !k?.zusammengefuehrt && (m.has(kid) ? m.get(kid) === true : !k?.ausgeblendet);
+/** Kunde nicht in einen anderen zusammengeführt (Klärungsliste): nur solche erscheinen in Auswahl-, Rechte- und Zähllisten */
+export const kundeAktiv = k => !!k && !k.zusammengefuehrt;
 export const anschrift = x => [x?.strasse, [x?.plz, x?.ort].filter(Boolean).join(' ')].filter(Boolean).join(', ');
 
 export function notstromDa(a) {
