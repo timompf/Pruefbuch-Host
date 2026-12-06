@@ -62,9 +62,11 @@ SCHREIBEN = {
     "kunde": 1, "objekt": 1, "anlage": 1, "termin": 1, "auftrag": 1, "notiz": 1,
     "pruefung": 1, "mangel": 1, "einsatz": 1, "ereignisse": 1,
     "wiki": 2, "wikivorschlag": 1,
+    "klaerung": 2,                    # Klärungsfälle des Kundenimports (1.6.0)
     "einstellung": 3,
 }
-LOESCHEN = {"kunde": 2, "objekt": 2, "anlage": 2, "pruefung": 2, "mangel": 2, "wiki": 2, "einstellung": 3}   # Mängel werden als „gelöscht“ vermerkt, nicht entfernt
+IMPORTPROTOKOLL = "importlog"         # Einstellung „Importprotokoll“: schreibt schon der Projektleiter (Import ab Projektleiter), löschen nur der Administrator
+LOESCHEN = {"kunde": 2, "objekt": 2, "anlage": 2, "pruefung": 2, "mangel": 2, "wiki": 2, "klaerung": 2, "einstellung": 3}   # Mängel werden als „gelöscht“ vermerkt, nicht entfernt
 ARTEN = set(SCHREIBEN)
 ID_OK = re.compile(r"^[A-Za-z0-9_\-]{1,64}$")
 FELD_OK = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,39}$")     # keine internen Felder mit „_“ am Anfang
@@ -527,7 +529,8 @@ def zusammenfuehren(d, wer, aend, ich):
     noetig = LOESCHEN.get(art, SCHREIBEN[art])
     if weg and art == "pruefung" and row and json.loads(row["d"]).get("status") == "laufend":
         noetig = SCHREIBEN[art]          # eine laufende Prüfung darf verwerfen, wer prüfen darf
-    if stufe < SCHREIBEN[art] or (weg and stufe < noetig):
+    schreib = 2 if (art == "einstellung" and rid == IMPORTPROTOKOLL) else SCHREIBEN[art]
+    if stufe < schreib or (weg and stufe < noetig):
         raise Fehler(403, "Dafür fehlt die Berechtigung (Rolle %s)." % ich["rolle"])
     V = sicht(d, ich)
     if V is not None and row and not row["weg"]:
