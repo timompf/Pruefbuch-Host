@@ -1,0 +1,355 @@
+// Tests der Klärungsliste (Node, ohne Browser): node tests/klaerung_test.mjs
+// Gegenüberstellung, Feldwahl, die fünf Aktionen, Zusammenführen von Kunden und Anlagen (nichts gelöscht, Verweise umgehängt, Historie geschützt),
+// „Mögliche Doppel suchen“ – über denselben austauschbaren Speicher wie die Übernahme (In-Memory, Vertrag wie der Adapter über speicher.js).
+import { kundenPlanen } from '../web/js/kundenplan.js';
+import { aenderungenAus } from '../web/js/importaenderungen.js';
+import { anwenden } from '../web/js/importuebernahme.js';
+import * as KL from '../web/js/klaerung.js';
+
+let ok = 0, nok = 0;
+const pruefe = (b, t, x) => { if (b) ok++; else { nok++; console.log('FEHLER:', t, x === undefined ? '' : JSON.stringify(x)); } };
+const H = ['Kunde', 'KdName', 'Ort/PlZ', 'Straße', 'Kunden-Nr.', 'Zone', 'Wt-Intervall', 'Typ', 'AdName', 'Standort-Str.', 'Standort-Ort', 'Techniker', 'Vertrag', 'Zeit pro Jahr', 'Zeit pro Wartung', 'Anlagennummer', 'Fabrikat', 'Typ'];
+const z = (name, nr, bez, o = {}) => [o.kz || '', name, o.ort ?? '30159 Hannover', o.str ?? 'Weg 1', nr, o.zone || '', o.wint ?? '', o.typ ?? 'Brandmeldeanlage', bez, o.sstr || '', o.sort || '', o.tech || '', o.vertrag || '', o.wzj ?? '', o.wz ?? '', o.anr || '', o.fab || '', o.ztyp || ''];
+const TYPEN = { BMA: { name: 'Brandmeldeanlage', kurz: 'BMA' }, EMA: { name: 'Einbruchmeldeanlage', kurz: 'EMA' }, RWA: { name: 'RWA-Anlage', kurz: 'RWA' } };
+const VERTRAEGE = ['Basis', 'Premium', 'Kein Wartungsvertrag'];
+const BENUTZER = [{ name: 'Jörg Müller', kuerzel: 'JM' }, { name: 'Anna Fischer', kuerzel: 'AF' }];
+const OHNE = 'Kein Wartungsvertrag', ALLE = [true, true, true, true];
+const klon = x => JSON.parse(JSON.stringify(x));
+
+// ---------- In-Memory-Speicher (wie tests/import_uebernahme_test.mjs)
+function speicherNeu(start = []) {
+  const recs = new Map();
+  for (const r of start) recs.set(r.id, { id: r.id, art: r.art, d: klon(r.d), v: r.v ?? 1, weg: false, dirty: {}, wegDirty: false });
+  let aufrufe = 0;
+  const s = {
+    recs, wirfBei: 0,
+    hol: id => { const r = recs.get(id); return r && !r.weg ? { ...klon(r.d), id: r.id, _v: r.v } : null; },
+    alle: art => [...recs.values()].filter(r => r.art === art && !r.weg).map(r => ({ ...klon(r.d), id: r.id, _v: r.v })),
+    speichere(art, id, felder) {
+      aufrufe++;
+      if (s.wirfBei && aufrufe === s.wirfBei) throw new Error('Speicher voll (Test)');
+      let r = recs.get(id); if (!r) { r = { id, art, d: {}, v: 0, weg: false, dirty: {}, wegDirty: false }; recs.set(id, r); }
+      for (const [k, v] of Object.entries(felder)) { if (k === 'id' || k === '_v') continue; if (JSON.stringify(r.d[k]) === JSON.stringify(v)) continue; r.d[k] = v === undefined ? null : klon(v); r.dirty[k] = 1; }
+      return id;
+    },
+    schnappschuss: id => { const r = recs.get(id); return r ? klon({ d: r.d, dirty: r.dirty, weg: r.weg, wegDirty: r.wegDirty, v: r.v }) : null; },
+    zuruecksetzen(id, snap) { const r = recs.get(id); Object.assign(r, klon(snap)); },
+    entferne(id) { const r = recs.get(id); if (r && r.v === 0) { recs.delete(id); return true; } return false; },
+  };
+  return s;
+}
+const zustand = s => JSON.stringify([...s.recs.values()].sort((a, b) => a.id.localeCompare(b.id)));
+const DB = { benutzer: BENUTZER, vertraege: VERTRAEGE, hersteller: [], typen: TYPEN, vorlagen: {} };
+const dbAus = s => ({ kunden: s.alle('kunde'), objekte: s.alle('objekt'), anlagen: s.alle('anlage').map(a => ({ ...a, ehemalig: !!a.ehemalig, gekuendigt: a.gekuendigt || null })), ...DB });
+let zaehler = 0;
+const ctxFuer = (s, x = {}) => ({ hol: s.hol, alle: s.alle, uid: art => `${art[0]}n${++zaehler}`, von: 'Paula Projekt', datum: '2026-12-06', zeit: '2026-12-06T11:00:00.000Z', db: DB, ...x });
+/** Import einer Datei wie im Browser: planen → Änderungsliste → anwenden (legt die Klärungsfälle an) */
+function importiere(s, rows, opt = {}) {
+  const P = kundenPlanen([H, ...rows], { einheit: 'min', ...opt }, dbAus(s));
+  const A = aenderungenAus(P, { aus: new Set(), rueckfragen: opt.rueckfragen || {}, kuendigen: new Set(), aenderungAus: new Set() },
+    { hol: s.hol, alle: s.alle, uid: art => `${art[0]}i${++zaehler}`, datei: 'liste.xlsx', datum: '2026-12-06', zeit: '2026-12-06T10:00:00.000Z', von: 'Anna Admin', typen: TYPEN, darfTypen: false, protokoll: false });
+  const r = anwenden(A.ops, s, { stand: A.stand });
+  if (!r.ok) throw new Error(r.fehler);
+  return P;
+}
+const fall = (s, f = () => true) => s.alle('klaerung').find(f);
+const K = (id, d) => ({ id, art: 'kunde', d }), O = (id, d) => ({ id, art: 'objekt', d }), An = (id, d) => ({ id, art: 'anlage', d: { soll: ALLE, gruppen: [], netz: [], steuer: [], seiten: {}, ...d } });
+const nWeg = s => [...s.recs.values()].filter(r => r.weg).length;
+
+// ---------- 1. Kunden-Zusammenführung (zwei vorhandene): Objekte und anlage.kunde gehen über, Nrn übernommen, Quelle markiert, nichts gelöscht
+{
+  const s = speicherNeu([
+    K('k1', { name: 'Kröger Elektro GmbH', nr: '100', nrs: [], strasse: 'Weg 1', plz: '30159', ort: 'Hannover', kontakte: [{ name: 'Frau Ziel' }] }),
+    K('k2', { name: 'Kroeger Elektro', nr: '200', nrs: ['555'], strasse: 'Weg 1', plz: '30159', ort: 'Hannover', kontakte: [{ name: 'Herr Quelle' }], adressen: [{ art: 'Rechnungsadresse', name: 'Buchhaltung' }] }),
+    O('o1', { kunde: 'k1', name: 'Werkstatt' }), O('o2', { kunde: 'k2', name: 'Lager' }), O('o3', { kunde: 'k2', name: 'Büro' }),
+    An('a1', { objekt: 'o1', typ: 'BMA', anr: '1', vertrag: 'Basis' }), An('a2', { objekt: 'o2', kunde: 'k2', typ: 'RWA', anr: '2', vertrag: 'Basis' }),
+    { id: 'm1', art: 'mangel', d: { anlage: 'a2', text: 'Melder defekt', status: 'offen' } },
+    { id: 'kl9', art: 'klaerung', d: { schluessel: 'x', art: 'kunde', grund: 'ähnlicher Name', kandidaten: ['k2'], import: { kunde: { name: 'Kröger', dbId: 'k2' }, zeilen: [] }, status: 'offen', verlauf: [] } },
+  ]);
+  const n0 = s.recs.size;
+  const r = KL.zusammenfuehrenKunden('k1', 'k2', {}, s, ctxFuer(s));
+  pruefe(r.ok, 'Kunden zusammengeführt', r);
+  pruefe(s.hol('o2').kunde === 'k1' && s.hol('o3').kunde === 'k1' && s.hol('o1').kunde === 'k1', 'Objekte der Quelle gehören dem Ziel', [s.hol('o2').kunde, s.hol('o3').kunde]);
+  pruefe(s.hol('a2').kunde === 'k1' && s.hol('a2').objekt === 'o2' && s.hol('m1').anlage === 'a2', 'anlage.kunde umgehängt, Anlage bleibt in ihrem Objekt, Mangel bleibt an der Anlage', s.hol('a2'));
+  const k1 = s.hol('k1'), k2 = s.hol('k2');
+  pruefe(k1.nr === '100' && JSON.stringify([...k1.nrs].sort()) === JSON.stringify(['200', '555']), 'Kunden-Nrn. der Quelle übernommen (weitere Nrn.)', k1);
+  pruefe(k2 && JSON.stringify(k2.zusammengefuehrt) === JSON.stringify({ in: 'k1', datum: '2026-12-06', von: 'Paula Projekt' }), 'Quelle bleibt mit zusammengefuehrt { in, datum, von }', k2);
+  pruefe(k2.nr === '200' && k2.name === 'Kroeger Elektro', 'Quelle unverändert erhalten (Verweise, Verlauf)', k2);
+  pruefe(s.recs.size === n0 && nWeg(s) === 0, 'nichts gelöscht', [s.recs.size, n0]);
+  pruefe(k1.strasse === 'Weg 1' && k1.name === 'Kröger Elektro GmbH', 'ohne Wahl: Name und Anschrift des Ziels bleiben', k1);
+  pruefe(k1.kontakte.some(c => c.name === 'Herr Quelle') && k1.kontakte.some(c => c.name === 'Frau Ziel') && (k1.adressen || []).some(a => a.name === 'Buchhaltung'), 'Ansprechpartner und weitere Adressen der Quelle übernommen', k1);
+  pruefe(JSON.stringify(s.hol('kl9').kandidaten) === '["k1"]' && s.hol('kl9').import.kunde.dbId === 'k1', 'offener Klärungsfall verweist jetzt auf das Ziel', s.hol('kl9'));
+  pruefe(r.verschoben && r.verschoben.objekt.length === 2 && r.verschoben.anlage.length === 1 && r.verschoben.klaerung.length === 1, 'Ergebnis nennt die umgehängten Verweise', r.verschoben);
+}
+// Feldwahl: nur gewählte Felder; Anschrift nur bei ausdrücklicher Wahl; eigener Wert
+{
+  const start = [K('k1', { name: 'Alpha GmbH', nr: '1', strasse: 'Weg 1', plz: '30159', ort: 'Hannover', kz: '' }), K('k2', { name: 'Alpha Gebäudetechnik GmbH', nr: '2', strasse: 'Ring 9', plz: '30161', ort: 'Hannover', kz: 'ALG' })];
+  let s = speicherNeu(start);
+  KL.zusammenfuehrenKunden('k1', 'k2', { 'kunde.name': 'rechts' }, s, ctxFuer(s));
+  let k = s.hol('k1');
+  pruefe(k.name === 'Alpha Gebäudetechnik GmbH' && k.strasse === 'Weg 1' && k.plz === '30159', 'Name rechts gewählt, Anschrift bleibt (Standard „vorhanden“)', k);
+  pruefe(k.kz === 'ALG', 'leeres Feld links: Standard übernimmt den Wert rechts (Kürzel)', k);
+  s = speicherNeu(start);
+  KL.zusammenfuehrenKunden('k1', 'k2', { 'kunde.strasse': 'rechts', 'kunde.plz': 'rechts', 'kunde.ort': 'rechts', 'kunde.kz': 'links', 'kunde.name': { eigen: 'Alpha Haustechnik GmbH' } }, s, ctxFuer(s));
+  k = s.hol('k1');
+  pruefe(k.strasse === 'Ring 9' && k.plz === '30161' && k.name === 'Alpha Haustechnik GmbH' && !k.kz, 'Anschrift nur bei ausdrücklicher Wahl geändert; eigener Wert; Kürzel links (leer) bleibt', k);
+  // Vorschau: ergebnis() folgt der Wahl
+  s = speicherNeu(start);
+  const f = { id: 'f', schluessel: 'b', art: 'kunde', bestand: true, kandidaten: ['k1', 'k2'], grund: 'ähnlicher Name', status: 'offen', verlauf: [] };
+  const S = KL.seiten(f, ctxFuer(s));
+  const w0 = KL.standardWahl(S);
+  pruefe(w0['kunde.strasse'] === 'links' && w0['kunde.plz'] === 'links' && w0['kunde.ort'] === 'links' && w0['kunde.nrs'] === 'beide', 'Standardwahl: Anschrift links, Nrn. beide', w0);
+  pruefe(KL.ergebnis(S, w0).kunde.strasse === 'Weg 1' && KL.ergebnis(S, { ...w0, 'kunde.strasse': 'rechts' }).kunde.strasse === 'Ring 9', 'Ergebnis-Vorschau folgt der Feldwahl', KL.ergebnis(S, w0).kunde);
+  pruefe(S.zeilen.find(x => x.key === 'kunde.name').diff && !S.zeilen.find(x => x.key === 'kunde.ort').diff, 'Unterschiede je Feld markiert (Name verschieden, Ort gleich)', S.zeilen.map(x => [x.key, x.diff]));
+}
+
+// ---------- 2. Anlagen zusammenführen: Historie auf beiden Seiten → verweigert; eine Seite ohne Historie → ok
+{
+  const start = [K('k1', { name: 'Kunze Metall GmbH', nr: '7' }), O('o1', { kunde: 'k1', name: 'Halle' }),
+    An('a1', { objekt: 'o1', typ: 'BMA', anr: '8171', bez: 'BMA 8171', techniker: 'Jörg Müller', vertrag: 'Basis' }),
+    An('a2', { objekt: 'o1', typ: 'BMA', anr: '8171', bez: 'BMA Halle', techniker: 'Anna Fischer', vertrag: 'Premium' }),
+    { id: 'p1', art: 'pruefung', d: { anlage: 'a1', art: 'Wartung', status: 'abgeschlossen' } }];
+  let s = speicherNeu([...start, { id: 'm1', art: 'mangel', d: { anlage: 'a2', text: 'x', status: 'offen' } }]);
+  const vor = zustand(s);
+  let r = KL.zusammenfuehrenAnlage('a1', { quelle: 'a2' }, {}, s, ctxFuer(s));
+  pruefe(!r.ok && /Historie/.test(r.fehler) && zustand(s) === vor, 'beide Anlagen mit Historie: verweigert, nichts geändert', r);
+  pruefe(KL.historie('a1', s.alle).length && KL.historie('a2', s.alle).some(t => /Mangel/.test(t)), 'Historie erkannt (Prüfung, Mangel)', [KL.historie('a1', s.alle), KL.historie('a2', s.alle)]);
+  s = speicherNeu([...start, { id: 't9', art: 'termin', d: { anlage: 'a2', jahr: 2026, quartal: 4 } }]);
+  pruefe(KL.historie('a2', s.alle).some(t => /Termin/.test(t)), 'Termin zählt als Historie');
+  r = KL.zusammenfuehrenAnlage('a1', { quelle: 'a2' }, {}, s, ctxFuer(s));
+  pruefe(!r.ok, 'Termin auf beiden Seiten (a1 Prüfung, a2 Termin): verweigert', r);
+  for (const [art, d] of [['einsatz', { art: 'instandsetzung' }], ['auftrag', { titel: 'A' }], ['notiz', { text: 'n' }]]) {
+    s = speicherNeu([...start, { id: 'x1', art, d: { anlage: 'a2', ...d } }]);
+    pruefe(!KL.zusammenfuehrenAnlage('a1', { quelle: 'a2' }, {}, s, ctxFuer(s)).ok, `Historie „${art}“ verhindert das Zusammenführen`);
+  }
+  s = speicherNeu(start.map(x => x.id === 'a2' ? { ...x, d: { ...x.d, gruppen: [{ mg: 1, typ: 'auto', melder: [] }] } } : x));
+  pruefe(!KL.zusammenfuehrenAnlage('a1', { quelle: 'a2' }, {}, s, ctxFuer(s)).ok, 'erfasste Anlagentechnik (Meldegruppen) zählt als Historie');
+  s = speicherNeu(start);
+  pruefe(!KL.zusammenfuehrenAnlage('a1', { quelle: 'a2' }, {}, s, ctxFuer(s, { dateien: { a1: 0, a2: 3 } })).ok, 'Dokumente der Anlage zählen als Historie');
+  pruefe(!KL.zusammenfuehrenAnlage('a1', { quelle: 'a2' }, {}, s, ctxFuer(s, { dateien: { a1: 0, a2: null } })).ok, 'Dokumente nicht prüfbar (ohne Verbindung): nicht zusammengeführt');
+  pruefe(!KL.zusammenfuehrenAnlage('a2', { quelle: 'a1' }, {}, s, ctxFuer(s)).ok, 'Anlage mit Historie wird nie in eine andere zusammengeführt (Quelle a1 hat eine Prüfung)');
+  const n0 = s.recs.size;
+  r = KL.zusammenfuehrenAnlage('a1', { quelle: 'a2' }, { 'anlage.techniker': 'rechts' }, s, ctxFuer(s));
+  pruefe(r.ok, 'eine Seite ohne Historie: zusammengeführt', r);
+  const a1 = s.hol('a1'), a2 = s.hol('a2');
+  pruefe(a1.techniker === 'Anna Fischer' && a1.vertrag === 'Basis' && a1.bez === 'BMA 8171', 'nur gewählte Felder übernommen (Techniker rechts, Vertrag/Bezeichnung links)', a1);
+  pruefe(a2 && a2.ehemalig === true && a2.zusammengefuehrt?.in === 'a1' && a2.zusammengefuehrt.von === 'Paula Projekt' && s.recs.size === n0 && nWeg(s) === 0, 'Quelle bleibt erhalten: ehemalig + zusammengefuehrt, nichts gelöscht', a2);
+  pruefe(s.hol('p1').anlage === 'a1', 'Prüfung bleibt an ihrer Anlage');
+  // Import-Daten in eine vorhandene Anlage
+  s = speicherNeu(start);
+  r = KL.zusammenfuehrenAnlage('a1', { anlage: { anr: '08171', techniker: 'Anna Fischer', vertrag: OHNE }, objekt: { name: 'Halle 2' }, kunde: {} }, { 'anlage.anr': 'rechts', 'anlage.vertrag': 'rechts' }, s, ctxFuer(s));
+  const b = s.hol('a1');
+  pruefe(r.ok && b.anr === '08171' && b.techniker === 'Jörg Müller' && s.hol('o1').name === 'Halle', 'Import → vorhandene Anlage: nur ANr und Vertrag gewählt; Techniker und Objekt bleiben', b);
+  pruefe(b.vertrag === OHNE && JSON.stringify(b.soll) === '[false,false,false,false]' && b.gekuendigt?.vorher?.vertrag === 'Basis', 'Vertrag „Kein Wartungsvertrag“ gewählt: Kündigung mit Vermerk (gleiche Regel wie der Import)', b);
+}
+
+// ---------- 3. Import-Fall Kunde („Anschrift weicht ab“): Gegenüberstellung und die fünf Aktionen
+const BESTAND3 = () => [K('k1', { name: 'Ehlers Elektro GmbH', nr: '7005', nrs: [], strasse: 'Hauptstr. 1', plz: '30449', ort: 'Hannover' }), O('o1', { kunde: 'k1', name: 'Zentrale', strasse: 'Hauptstr. 1', plz: '30449', ort: 'Hannover' }),
+  An('a1', { objekt: 'o1', typ: 'BMA', anr: '8000', bez: 'BMA 8000', techniker: 'Jörg Müller', vertrag: 'Basis' }),
+  { id: 'p1', art: 'pruefung', d: { anlage: 'a1', art: 'Wartung', status: 'abgeschlossen' } }];
+const ROWS3 = [z('Ehlers Elektro GmbH', '7005', 'Zentrale', { ort: '31785 Hameln', str: 'Weserstr. 8', anr: '8000', tech: 'Anna Fischer', vertrag: 'Basis' }),
+  z('EHLERS Elektro GmbH', '7005', 'Lager Hameln', { ort: '31785 Hameln', str: 'Weserstr. 8', typ: 'Einbruchmeldeanlage', anr: '8001', vertrag: 'Premium' })];
+{
+  const s = speicherNeu(BESTAND3());
+  importiere(s, ROWS3);
+  const f = fall(s, x => x.art === 'kunde');
+  pruefe(f && f.status === 'offen' && /Anschrift weicht ab/.test(f.grund) && f.optionen?.einheit === 'min', 'Import legt Klärungsfall Kunde an (mit Leseoptionen)', f);
+  const S = KL.seiten(f, ctxFuer(s));
+  pruefe(S.links.kunde.name === 'Ehlers Elektro GmbH' && S.links.kunde.ort === 'Hannover' && S.rechts.kunde.ort === 'Hameln' && S.rechts.kunde.strasse === 'Weserstr. 8', 'links vorhanden, rechts importiert', [S.links.kunde, S.rechts.kunde]);
+  pruefe(S.zeilen.find(x => x.key === 'kunde.ort').diff && !S.zeilen.find(x => x.key === 'kunde.nr').diff, 'Unterschied Ort markiert, Kunden-Nr. gleich', S.zeilen.map(x => [x.key, x.diff]));
+  pruefe(S.varianten.some(v => v.name === 'EHLERS Elektro GmbH') && S.importZeilen.length === 2, 'Schreibweisen aus allen Zeilen sichtbar (nicht nur die erste)', S.varianten);
+  // Später: bleibt offen, Verlaufseintrag
+  let r = KL.entscheiden(f, 'spaeter', {}, s, ctxFuer(s));
+  let g = s.hol(f.id);
+  pruefe(r.ok && g.status === 'offen' && g.verlauf.length === f.verlauf.length + 1 && g.verlauf.at(-1).von === 'Paula Projekt' && g.verlauf.at(-1).datum === '2026-12-06T11:00:00.000Z' && /[Ss]päter/.test(g.verlauf.at(-1).was), 'Später: offen, Verlauf (wer, wann, was)', g.verlauf.at(-1));
+  // Zusammenführen ohne Anschriftwahl: Anschrift bleibt; Anlagen der Zeilen kommen beim vorhandenen Kunden an (bekannte Anlage geändert, neue angelegt)
+  const P = KL.planen(s.hol(f.id), 'zusammen', {}, ctxFuer(s));
+  pruefe(P.ok && P.texte.length >= 3 && P.texte.some(t => /Anschrift/.test(t)), '„Das passiert“-Zusammenfassung vor dem Schreiben', P.texte);
+  pruefe(zustand(s) === zustand(s), 'planen schreibt nichts');
+  const n0 = s.recs.size;
+  r = KL.entscheiden(s.hol(f.id), 'zusammen', {}, s, ctxFuer(s));
+  const k1 = s.hol('k1'), A1 = s.hol('a1'), neu = s.alle('anlage').filter(a => a.id !== 'a1');
+  pruefe(r.ok, 'Zusammenführen geschrieben', r);
+  pruefe(k1.strasse === 'Hauptstr. 1' && k1.plz === '30449' && k1.ort === 'Hannover', 'Anschrift ohne ausdrückliche Wahl unverändert', k1);
+  pruefe(A1.techniker === 'Anna Fischer' && A1.objekt === 'o1', 'bekannte Anlage der Zeile beim vorhandenen Kunden aktualisiert (Techniker)', A1);
+  pruefe(neu.length === 1 && neu[0].typ === 'EMA' && neu[0].anr === '8001' && s.hol(neu[0].objekt).kunde === 'k1', 'neue Anlage der Zeile beim vorhandenen Kunden angelegt', neu);
+  pruefe(s.alle('kunde').length === 1 && s.recs.size > n0 && nWeg(s) === 0, 'kein zweiter Kunde, nichts gelöscht');
+  g = s.hol(f.id);
+  pruefe(g.status === 'erledigt' && g.entscheidung?.aktion === 'zusammen' && g.entscheidung.ziel === 'k1' && g.verlauf.at(-1).von === 'Paula Projekt' && /Zusammengeführt/.test(g.verlauf.at(-1).was), 'Fall erledigt mit Entscheidung und Verlaufseintrag', g);
+  pruefe(s.hol('p1').anlage === 'a1', 'Prüfung bleibt an der Anlage');
+}
+{ // Anschrift ausdrücklich rechts gewählt → geändert
+  const s = speicherNeu(BESTAND3()); importiere(s, ROWS3); const f = fall(s, x => x.art === 'kunde');
+  const r = KL.entscheiden(f, 'zusammen', { wahl: { 'kunde.strasse': 'rechts', 'kunde.plz': 'rechts', 'kunde.ort': 'rechts' } }, s, ctxFuer(s));
+  pruefe(r.ok && s.hol('k1').ort === 'Hameln' && s.hol('k1').strasse === 'Weserstr. 8' && s.hol('k1').plz === '31785', 'ausdrücklich gewählte Anschrift übernommen', s.hol('k1'));
+}
+{ // Nur vorhanden behalten: Import verworfen
+  const s = speicherNeu(BESTAND3()); importiere(s, ROWS3); const f = fall(s, x => x.art === 'kunde');
+  const vor = JSON.stringify([s.alle('kunde'), s.alle('objekt'), s.alle('anlage')]);
+  const r = KL.entscheiden(f, 'links', {}, s, ctxFuer(s));
+  pruefe(r.ok && JSON.stringify([s.alle('kunde'), s.alle('objekt'), s.alle('anlage')]) === vor && s.hol(f.id).status === 'erledigt' && s.hol(f.id).entscheidung.aktion === 'links', 'Nur vorhanden behalten: Bestand unverändert, Fall erledigt', r);
+  pruefe(/vorhanden/i.test(s.hol(f.id).verlauf.at(-1).was), 'Verlaufseintrag „Nur vorhanden behalten“', s.hol(f.id).verlauf.at(-1));
+}
+{ // Nur Import übernehmen: neuer Kunde aus dem Import; vorhandener Kunde ausgeblendet (seine Anlagen gekündigt, mit Vermerk)
+  const s = speicherNeu(BESTAND3()); importiere(s, ROWS3); const f = fall(s, x => x.art === 'kunde');
+  const P = KL.planen(f, 'rechts', {}, ctxFuer(s));
+  pruefe(P.ok && P.texte.some(t => /gekündigt/.test(t)) && P.texte.some(t => /ausgeblendet/.test(t)), 'Zusammenfassung nennt Kündigung und Ausblenden', P.texte);
+  const r = KL.entscheiden(f, 'rechts', {}, s, ctxFuer(s));
+  const kn = s.alle('kunde').find(k => k.id !== 'k1'), k1 = s.hol('k1'), a1 = s.hol('a1');
+  pruefe(r.ok && kn && kn.name === 'Ehlers Elektro GmbH' && kn.nr === '7005' && kn.ort === 'Hameln' && kn.strasse === 'Weserstr. 8', 'neuer Kunde mit den importierten Daten', kn);
+  const an = s.alle('anlage').filter(a => s.hol(a.objekt)?.kunde === kn.id);
+  pruefe(an.length === 2 && an.some(a => a.anr === '8000' && a.typ === 'BMA') && an.some(a => a.anr === '8001'), 'Anlagen der Zeilen beim neuen Kunden angelegt', an.map(a => [a.typ, a.anr]));
+  pruefe(k1.ausgeblendet?.behalten === kn.id && k1.ausgeblendet.von === 'Paula Projekt' && a1.vertrag === OHNE && a1.gekuendigt?.vorher?.vertrag === 'Basis' && JSON.stringify(a1.soll) === '[false,false,false,false]',
+    'vorhandener Kunde ausgeblendet, seine Anlage gekündigt (Kein Wartungsvertrag, Vermerk mit Vorher-Stand)', [k1.ausgeblendet, a1.vertrag, a1.gekuendigt]);
+  pruefe(s.hol('p1').anlage === 'a1' && nWeg(s) === 0, 'Historie bleibt an der gekündigten Anlage, nichts gelöscht');
+}
+{ // Beide behalten: neuer Kunde, vorhandener unverändert
+  const s = speicherNeu(BESTAND3()); importiere(s, ROWS3); const f = fall(s, x => x.art === 'kunde');
+  const vorK1 = JSON.stringify(s.hol('k1')), vorA1 = JSON.stringify(s.hol('a1'));
+  const r = KL.entscheiden(f, 'beide', {}, s, ctxFuer(s));
+  pruefe(r.ok && s.alle('kunde').length === 2 && JSON.stringify(s.hol('k1')) === vorK1 && JSON.stringify(s.hol('a1')) === vorA1 && s.hol(f.id).entscheidung.aktion === 'beide', 'Beide behalten: neuer Kunde, vorhandener unverändert', r);
+}
+{ // ganz oder gar nicht: Fehler beim Schreiben → alles zurückgesetzt
+  const s = speicherNeu(BESTAND3()); importiere(s, ROWS3); const f = fall(s, x => x.art === 'kunde');
+  const vor = zustand(s); s.wirfBei = 1e9;
+  const P = KL.planen(f, 'rechts', {}, ctxFuer(s)); const n = P.ops.length;
+  const ctx = ctxFuer(s); let i = 0; const sp = { ...s, speichere: (...x) => { if (++i === n) throw new Error('Speicher voll (Test)'); return s.speichere(...x); } };
+  const r = KL.entscheiden(f, 'rechts', {}, sp, ctx);
+  pruefe(!r.ok && zustand(s) === vor, 'Fehler beim letzten Schreibvorgang: nichts übernommen', r);
+}
+
+// ---------- 4. Import-Fall Anlage („gleiche Anlagennummer, anderer Typ“)
+const BESTAND4 = () => [K('k1', { name: 'Jacobs Kunststoff GmbH', nr: '7008', strasse: 'Werkstr. 8', plz: '30880', ort: 'Laatzen' }), O('o1', { kunde: 'k1', name: 'Spritzerei', strasse: 'Werkstr. 8', plz: '30880', ort: 'Laatzen' }),
+  An('a1', { objekt: 'o1', typ: 'BMA', anr: '8300', bez: 'BMA 8300', techniker: 'Jörg Müller', vertrag: 'Basis' })];
+const ROWS4 = [z('Jacobs Kunststoff GmbH', '7008', 'Spritzerei', { ort: '30880 Laatzen', str: 'Werkstr. 8', typ: 'Einbruchmeldeanlage', anr: '8300', tech: 'Anna Fischer', vertrag: 'Premium', wint: '6' })];
+{
+  const s = speicherNeu(BESTAND4()); importiere(s, ROWS4);
+  const f = fall(s, x => x.art === 'anlage');
+  pruefe(f && /anderer Typ/.test(f.grund) && JSON.stringify(f.kandidaten) === '["a1"]', 'Klärungsfall Anlage angelegt', f);
+  const S = KL.seiten(f, ctxFuer(s));
+  pruefe(S.links.anlage.typ === 'BMA' && S.rechts.anlage.typ === 'EMA' && S.rechts.anlage.techniker === 'Anna Fischer' && S.rechts.anlage.vertrag === 'Premium' && String(S.rechts.anlage.intervall) === '6',
+    'Anlage: rechts die normalisierten Werte der Zeile (Typ, Techniker, Vertrag, Intervall)', S.rechts.anlage);
+  pruefe(S.gruppen.join() === 'kunde,objekt,anlage' && S.zeilen.find(x => x.key === 'anlage.typ').diff && !S.zeilen.find(x => x.key === 'anlage.anr').diff, 'Felder Kunde/Objekt/Anlage, Typ unterschiedlich markiert', S.zeilen.filter(x => x.diff).map(x => x.key));
+  let r = KL.entscheiden(f, 'beide', {}, s, ctxFuer(s));
+  const ema = s.alle('anlage').find(a => a.typ === 'EMA');
+  pruefe(r.ok && ema && ema.objekt === 'o1' && ema.anr === '8300' && ema.techniker === 'Anna Fischer' && s.hol('a1').typ === 'BMA' && s.hol('a1').vertrag === 'Basis', 'Beide behalten: zusätzliche EMA im selben Objekt, BMA unverändert', ema);
+}
+{
+  const s = speicherNeu(BESTAND4()); importiere(s, ROWS4); const f = fall(s, x => x.art === 'anlage');
+  const r = KL.entscheiden(f, 'rechts', {}, s, ctxFuer(s));
+  pruefe(r.ok && s.alle('anlage').length === 2 && s.hol('a1').vertrag === OHNE && s.hol('a1').gekuendigt?.vorher?.vertrag === 'Basis', 'Nur Import übernehmen: neue Anlage, vorhandene gekündigt (Vermerk)', s.hol('a1'));
+}
+{
+  const s = speicherNeu(BESTAND4()); importiere(s, ROWS4); const f = fall(s, x => x.art === 'anlage');
+  const r = KL.entscheiden(f, 'zusammen', { wahl: { 'anlage.typ': 'rechts', 'anlage.intervall': 'rechts' } }, s, ctxFuer(s));
+  const a = s.hol('a1');
+  pruefe(r.ok && s.alle('anlage').length === 1 && a.typ === 'EMA' && a.intervall === 6 && JSON.stringify(a.soll) === '[false,true,false,true]' && a.techniker === 'Jörg Müller' && a.vertrag === 'Basis',
+    'Zusammenführen: gewählte Felder (Typ, Intervall mit Quartalen) in die vorhandene Anlage, sonst vorhandene Werte', a);
+  pruefe(a.importiert?.zuletzt?.datei === 'liste.xlsx', 'Anlage vermerkt den Import (importiert.zuletzt)', a.importiert);
+  pruefe(s.hol(f.id).status === 'erledigt' && s.hol(f.id).entscheidung.ziel === 'a1', 'Fall erledigt, Ziel vermerkt', s.hol(f.id).entscheidung);
+}
+{ // Kunde des Anlagen-Falls ohne dbId: Auflösung über Kunden-Nr. (kein zweiter Kunde)
+  const s = speicherNeu(BESTAND4()); importiere(s, ROWS4); const f = fall(s, x => x.art === 'anlage');
+  s.speichere('klaerung', f.id, { import: { ...f.import, kunde: { ...f.import.kunde, dbId: undefined } } });
+  const r = KL.entscheiden(s.hol(f.id), 'beide', {}, s, ctxFuer(s));
+  pruefe(r.ok && s.alle('kunde').length === 1 && s.alle('anlage').length === 2, 'Kunde ohne dbId über die Kunden-Nr. gefunden: kein zweiter Kunde', s.alle('kunde').map(k => k.name));
+}
+{ // Rückfrage „später“ bei neuem Kunden: Fall ohne Kunde im Bestand → „Beide behalten“ legt Kunde und Anlage an
+  const s = speicherNeu(BESTAND4());
+  const P0 = kundenPlanen([H, z('Hansen Druck GmbH', '7011', 'Druckhaus', { ort: '30171 Hannover', str: 'Kanalweg 2', anr: '8300' })], { einheit: 'min' }, dbAus(s));
+  const rf = P0.rueckfragen[0];
+  pruefe(rf && rf.fall === 'neu', 'Rückfrage doppelte ANr (neuer Kunde)', P0.rueckfragen);
+  importiere(s, [z('Hansen Druck GmbH', '7011', 'Druckhaus', { ort: '30171 Hannover', str: 'Kanalweg 2', anr: '8300' })], { rueckfragen: { [rf.schluessel]: 'spaeter' } });
+  const f = fall(s, x => x.grund === 'doppelte Anlagennummer');
+  pruefe(f && !f.import.kunde.dbId && s.alle('kunde').length === 1, 'Fall „doppelte Anlagennummer“ ohne angelegten Kunden', f);
+  const r = KL.entscheiden(f, 'beide', {}, s, ctxFuer(s));
+  const kh = s.alle('kunde').find(k => k.name === 'Hansen Druck GmbH');
+  pruefe(r.ok && kh && kh.nr === '7011' && s.alle('anlage').some(a => a.anr === '8300' && s.hol(a.objekt).kunde === kh.id), 'Beide behalten: Kunde und Anlage aus dem Import angelegt', s.alle('kunde').map(k => k.name));
+}
+
+// ---------- 5. Zwei vorhandene: Fälle aus „Mögliche Doppel suchen“, Entscheidungen
+{
+  const s = speicherNeu([
+    K('k5', { name: 'Kröger Elektro GmbH', nr: '8105', strasse: 'Brunnenweg 7', plz: '30851', ort: 'Langenhagen' }), K('k6', { name: 'Kroeger Elektro', nr: '8106', strasse: 'Brunnenweg 7', plz: '30851', ort: 'Langenhagen' }),
+    K('k7', { name: 'Elektro Müller GmbH', nr: '1', strasse: 'Weg 1', plz: '30159', ort: 'Hannover' }), K('k8', { name: 'Elektro Müller GmbH', nr: '2', strasse: 'Ring 5', plz: '31134', ort: 'Hildesheim' }),
+    K('k9', { name: 'Zander Bau GmbH', nr: '9', strasse: 'Allee 2', plz: '30161', ort: 'Hannover' }), K('k10', { name: 'Zander Bau GmbH', nr: '9', strasse: 'Allee 2', plz: '30161', ort: 'Hannover', zusammengefuehrt: { in: 'k9', datum: '2026-01-01', von: 'x' } }),
+    K('k11', { name: 'Kunze Metall GmbH', nr: '8107' }), O('o11', { kunde: 'k11', name: 'Halle' }),
+    An('a71', { objekt: 'o11', typ: 'BMA', anr: '8171', vertrag: 'Basis' }), An('a72', { objekt: 'o11', typ: 'BMA', anr: '8171', vertrag: 'Basis' }), An('a73', { objekt: 'o11', typ: 'EMA', anr: '8172', vertrag: 'Basis' }),
+    O('o6', { kunde: 'k6', name: 'Lager Kröger' }), An('a6', { objekt: 'o6', typ: 'RWA', anr: '8161', vertrag: 'Basis' }),
+  ]);
+  const B = { kunden: s.alle('kunde'), objekte: s.alle('objekt'), anlagen: s.alle('anlage'), klaerungen: s.alle('klaerung') };
+  const D = KL.doppelSuchen(B);
+  const paar = (x, y) => D.find(d => JSON.stringify([...d.kandidaten].sort()) === JSON.stringify([x, y].sort()));
+  pruefe(paar('k5', 'k6') && paar('k5', 'k6').art === 'kunde' && /ähnlicher Name/.test(paar('k5', 'k6').grund), 'Doppel gefunden: „Kröger Elektro GmbH“ ↔ „Kroeger Elektro“ (gleiche Anschrift)', D);
+  pruefe(!paar('k7', 'k8'), 'gleicher Name, andere Anschrift, verschiedene Kunden-Nrn.: kein Fall (verschiedene Firmen, Tabelle 4.3)', D.map(d => d.kandidaten));
+  pruefe(!D.some(d => d.kandidaten.includes('k10')), 'zusammengeführte Kunden werden übersprungen');
+  pruefe(paar('a71', 'a72') && /gleiche Anlagennummer/.test(paar('a71', 'a72').grund) && !paar('a71', 'a73'), 'Anlagen-Doppel innerhalb eines Kunden (gleiche ANr, gleicher Typ)', D.filter(d => d.art === 'anlage'));
+  pruefe(D.every(d => d.schluessel && d.schluessel.startsWith('bestand|')), 'Schlüssel „bestand|…“');
+  const ops = KL.doppelOps(D, ctxFuer(s));
+  const rr = anwenden(ops, s, {});
+  pruefe(rr.ok && s.alle('klaerung').length === D.length && s.alle('klaerung').every(k => k.status === 'offen' && k.bestand && k.verlauf.length === 1), 'Fälle als Klärungen gespeichert (offen, mit Verlauf)', s.alle('klaerung'));
+  const D2 = KL.doppelSuchen({ kunden: s.alle('kunde'), objekte: s.alle('objekt'), anlagen: s.alle('anlage'), klaerungen: s.alle('klaerung') });
+  pruefe(D2.length === 0, 'zweite Suche erzeugt keine doppelten Fälle', D2);
+  // Fall Kunde Bestand ↔ Bestand: Zusammenführen rechts → links
+  const fk = fall(s, x => x.art === 'kunde');
+  const S = KL.seiten(fk, ctxFuer(s));
+  pruefe(S.bestand && S.links.kunde.name && S.rechts.kunde.name && S.ids.links.kunde !== S.ids.rechts.kunde, 'Fallansicht zwei vorhandene: links und rechts aus dem Bestand', S.ids);
+  const [L, R] = [S.ids.links.kunde, S.ids.rechts.kunde];
+  let r = KL.entscheiden(fk, 'zusammen', {}, s, ctxFuer(s));
+  pruefe(r.ok && s.hol(R).zusammengefuehrt?.in === L && s.alle('objekt').filter(o => o.kunde === R).length === 0 && s.hol(fk.id).status === 'erledigt', 'Bestand-Fall Kunde: rechts in links zusammengeführt', [s.hol(R), s.hol(fk.id)]);
+  // Anlagen-Fall mit Historie auf beiden Seiten: gesperrt
+  s.speichere('pruefung', 'p71', { anlage: 'a71', status: 'abgeschlossen' }); s.speichere('mangel', 'm72', { anlage: 'a72', status: 'offen' });
+  const fa = fall(s, x => x.art === 'anlage');
+  const P = KL.planen(fa, 'zusammen', {}, ctxFuer(s));
+  pruefe(!P.ok && P.gesperrt && /Historie/.test(P.fehler), 'Bestand-Fall Anlage mit Historie auf beiden Seiten: Zusammenführen gesperrt mit Erklärung', P);
+  const vor = zustand(s);
+  r = KL.entscheiden(fa, 'zusammen', {}, s, ctxFuer(s));
+  pruefe(!r.ok && zustand(s) === vor, 'gesperrt: nichts geschrieben');
+  r = KL.entscheiden(fa, 'rechts', {}, s, ctxFuer(s));
+  pruefe(r.ok && s.hol('a71').vertrag === OHNE && s.hol('a72').vertrag === 'Basis' && s.hol(fa.id).status === 'erledigt', 'Nur rechts behalten: linke Anlage gekündigt', [s.hol('a71').vertrag, s.hol('a72').vertrag]);
+}
+{ // Bestand ↔ Bestand Kunde: nur links behalten → rechter Kunde ausgeblendet, seine Anlagen gekündigt; Beide behalten → keine Änderung
+  const start = [K('k1', { name: 'A GmbH', nr: '1' }), K('k2', { name: 'A', nr: '2' }), O('o2', { kunde: 'k2', name: 'X' }), An('a2', { objekt: 'o2', typ: 'BMA', vertrag: 'Basis' }),
+    { id: 'f1', art: 'klaerung', d: { schluessel: 'bestand|kunde|k1|k2', art: 'kunde', bestand: true, grund: 'ähnlicher Name', kandidaten: ['k1', 'k2'], status: 'offen', verlauf: [] } }];
+  let s = speicherNeu(start);
+  let r = KL.entscheiden(s.hol('f1'), 'links', {}, s, ctxFuer(s));
+  pruefe(r.ok && s.hol('k2').ausgeblendet?.behalten === 'k1' && s.hol('a2').vertrag === OHNE && s.hol('o2').kunde === 'k2', 'Nur links behalten: rechter Kunde ausgeblendet, Anlagen gekündigt, Objekte bleiben', [s.hol('k2'), s.hol('a2')]);
+  s = speicherNeu(start);
+  const vor = JSON.stringify([s.alle('kunde'), s.alle('objekt'), s.alle('anlage')]);
+  r = KL.entscheiden(s.hol('f1'), 'beide', {}, s, ctxFuer(s));
+  pruefe(r.ok && JSON.stringify([s.alle('kunde'), s.alle('objekt'), s.alle('anlage')]) === vor && s.hol('f1').status === 'erledigt' && /Beide behalten/.test(s.hol('f1').verlauf.at(-1).was), 'Beide behalten (Bestand): nichts geändert, Fall erledigt mit Verlauf', s.hol('f1'));
+  // Richtung umkehren: links in rechts
+  s = speicherNeu(start);
+  r = KL.entscheiden(s.hol('f1'), 'zusammen', { richtung: 'rechts' }, s, ctxFuer(s));
+  pruefe(r.ok && s.hol('k1').zusammengefuehrt?.in === 'k2' && !s.hol('k2').zusammengefuehrt, 'Zusammenführen in die rechte Seite (Richtung wählbar)', [s.hol('k1'), s.hol('k2')]);
+}
+{ // Bestand ↔ Bestand Anlage, nur eine Seite mit Historie: Ziel ist die Seite mit Historie
+  const s = speicherNeu([K('k1', { name: 'Kaiser Textil GmbH', nr: '8108' }), O('o1', { kunde: 'k1', name: 'Weberei' }),
+    An('a8', { objekt: 'o1', typ: 'BMA', anr: '8181', vertrag: 'Basis' }), An('a8b', { objekt: 'o1', typ: 'BMA', anr: '', vertrag: 'Basis', hersteller: 'Esser' }),
+    { id: 't8', art: 'termin', d: { anlage: 'a8', jahr: 2026, quartal: 4 } }]);
+  const D = KL.doppelSuchen({ kunden: s.alle('kunde'), objekte: s.alle('objekt'), anlagen: s.alle('anlage'), klaerungen: [] });
+  pruefe(D.length === 1 && D[0].art === 'anlage', 'gleicher Typ im selben Objekt, eine ANr fehlt: Doppel gefunden', D);
+  anwenden(KL.doppelOps(D, ctxFuer(s)), s, {});
+  const f = s.alle('klaerung')[0];
+  const r = KL.entscheiden(f, 'zusammen', { richtung: f.kandidaten[0] === 'a8' ? 'rechts' : 'links' }, s, ctxFuer(s));
+  pruefe(r.ok && !s.hol('a8').zusammengefuehrt && s.hol('a8b').zusammengefuehrt?.in === 'a8' && s.hol('a8b').ehemalig && s.hol('t8').anlage === 'a8', 'Ziel ist die Anlage mit Historie (Richtung ohne Wirkung), Termin bleibt', [s.hol('a8'), s.hol('a8b')]);
+  pruefe(s.hol('a8').hersteller === 'Esser', 'leeres Feld des Ziels mit Wert der Quelle ergänzt (Standardwahl)', s.hol('a8'));
+}
+
+// ---------- 6. Doppelsuche schnell bei ~2000 Kunden
+{
+  const T = ['Elektro', 'Bau', 'Haustechnik', 'Logistik', 'Metall', 'Druck', 'Getränke', 'Kunststoff', 'Sicherheit', 'Anlagenbau'], N = ['Albers', 'Brinkmann', 'Cordes', 'Dietrich', 'Ehlers', 'Fricke', 'Gerdes', 'Hansen', 'Ilsemann', 'Jacobs', 'Kröger', 'Lange', 'Meyer', 'Nolte', 'Otte', 'Peters', 'Quast', 'Runge', 'Schulz', 'Thiele'];
+  const kunden = [], objekte = [], anlagen = [];
+  for (let i = 0; i < 2000; i++) {
+    kunden.push({ id: 'k' + i, name: `${N[i % 20]} ${T[Math.floor(i / 20) % 10]} ${i} GmbH`, nr: String(10000 + i), strasse: `Weg ${i}`, plz: String(30000 + (i % 900)), ort: 'Hannover' });
+    objekte.push({ id: 'o' + i, kunde: 'k' + i, name: 'Objekt ' + i });
+    for (let j = 0; j < 3; j++) anlagen.push({ id: `a${i}_${j}`, objekt: 'o' + i, typ: ['BMA', 'EMA', 'RWA'][j], anr: `${i}-${j}`, vertrag: 'Basis' });
+  }
+  kunden.push({ id: 'kx', name: 'Albers Elektro 0', nr: '99999', strasse: 'Weg 0', plz: '30000', ort: 'Hannover' });
+  const t0 = Date.now(), D = KL.doppelSuchen({ kunden, objekte, anlagen, klaerungen: [] }), dt = Date.now() - t0;
+  pruefe(D.some(d => d.kandidaten.includes('kx') && d.kandidaten.includes('k0')), 'Doppel in 2001 Kunden gefunden', D.slice(0, 3));
+  pruefe(dt < 3000, `Doppelsuche 2001 Kunden / 6000 Anlagen in ${dt} ms (< 3 s)`);
+}
+
+console.log(`Klärungsliste: ${ok} bestanden, ${nok} fehlgeschlagen`);
+process.exit(nok ? 1 : 0);

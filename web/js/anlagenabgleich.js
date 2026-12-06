@@ -23,7 +23,7 @@ const mehr = (m, k, v) => { if (!m.has(k)) m.set(k, []); m.get(k).push(v); };
  * Anlagen aus mehreren Zeilen oder ist sie Kandidat eines offenen Klärungsfalls, wird sie nicht zugeordnet (Klärungsfall).
  * Liefert { benutzt: Map(Anlage-ID → Zeile) }.
  */
-export function anlagenErkennen(Z, dbA, { typen = {}, extra = {} } = {}) {
+export function anlagenErkennen(Z, dbA, { typen = {}, extra = {}, fest = '' } = {}) {   // fest 'neu': Entscheidung der Klärungsliste „als neue Anlage“
   // Indexe: Anlagen je Objekt, Objekte je Kunde und Kennbuchstaben/Nummern der Bezeichnung (nur dort kann ein Objekt gleich/ähnlich sein), ANr
   const proObj = new Map(), objIdx = new Map(), anrIdx = new Map();
   for (const a of dbA) {
@@ -38,7 +38,7 @@ export function anlagenErkennen(Z, dbA, { typen = {}, extra = {} } = {}) {
     const id = `${z.gk}|${alnum(z.w.bez)}|${ob.typ}|${anrRein(ob.anr)}`, f = erst.get(id);
     if (f && adrV(z.objAdr, f.z.objAdr) !== 'widerspruch') { ob.doppelt = f.z.zeile; kopien.push([ob, f.ob]); return; }
     if (!f) erst.set(id, { z, ob });
-    if (!z.kundeDb) { ob.zuordnung = zuo('neu'); return; }   // neuer Kunde: alle Anlagen neu
+    if (!z.kundeDb || fest === 'neu') { ob.zuordnung = zuo('neu'); return; }   // neuer Kunde (bzw. in der Klärungsliste entschieden): alle Anlagen neu
     offen.push({ z, ob, k: z.kundeDb, ak: anrRein(ob.anr) });
   });
   // Objekt: Bezeichnung gleich/ähnlich (Wörterbuch, Ortsabkürzungen); Standort-Widerspruch macht ein ähnliches Objekt verschieden und ein

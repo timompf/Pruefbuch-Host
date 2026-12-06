@@ -58,9 +58,15 @@ def einrichten(pg):
       m.speichere('mangel', null, { anlage: aid, datum: h, von: 'Anna Admin', text: 'Mangel aus dem Bericht', art: 'Defekt', status: 'offen', quelle: 'Sachverständigenprüfung durch die Prüforganisation Nord' });
       const au = m.speichere('auftrag', null, { anlage: aid, nummer: '2026-7777', datum: h, titel: 'Auftrag ' + wort, status: 'offen', positionen: [], verlauf: [] });
       const eid = m.speichere('einsatz', null, { anlage: aid, art: 'instandsetzung', titel: 'Instandsetzung Test', datum: h, techniker: 'Anna Admin', auftrag: au, status: 'offen' });
+      // 1.6.0: ein offener Klärungsfall (Import, Kunde mit langem Namen) für die Fallansicht der Klärungsliste
+      const klid = m.speichere('klaerung', 'kllayout', { schluessel: 'kunde|99001|layout', art: 'kunde', grund: 'Anschrift weicht ab', status: 'offen', zeilen: [2], kandidaten: [kid],
+        quelle: { datei: 'kundenliste-layout.xlsx', datum: h, zeile: 2, von: 'Anna Admin' }, optionen: { einheit: 'min', techniker: 'auto' },
+        import: { kunde: { name: lang, nr: '99001', nrs: [], kz: '', strasse: 'Langer Straßenname für die Prüfung 123', plz: '30159', ort: 'Hannover' },
+          zeilen: [{ zeile: 2, name: lang, kz: '', nr: '99001', str: 'Langer Straßenname für die Prüfung 123', ortplz: '30159 Hannover', bez: wort, aart: 'Brandmeldeanlage', sstr: '', sort: '', anr: '', her: '', typ: '', tech: '', wtyp: '', wint: '', wpj: '', fz: '', wzj: '', wz: '' }] },
+        verlauf: [{ datum: h, von: 'Anna Admin', was: 'angelegt beim Import' }] });
       await m.abgleich?.();
       const pid = (m.liste('pruefung')[0] || {}).id || '';
-      return { kid, oid, aid, tid, au, eid, pid, tag: h };
+      return { kid, oid, aid, tid, au, eid, pid, klid, tag: h };
     }""", [LANG, WORT])
     pg.wait_for_timeout(1500)
     return ids
@@ -107,7 +113,7 @@ def a_navigation(ctx, ids):
     pruef(t == MENUE, "Hauptmenü in neuer Reihenfolge, ohne Mängel", t)
     gehe(pg, "#/vorgaenge")
     pruef(pg.evaluate("location.hash").startswith("#/vorgaenge/auftraege"), "Vorgänge öffnet den Unterreiter Aufträge", pg.evaluate("location.hash"))
-    pruef([x.strip() for x in pg.locator("#vgtab a").all_inner_texts()] == VGTAB, "Unterreiter (sechs Vorgangsarten + Klärung)", pg.locator("#vgtab a").all_inner_texts())
+    pruef([re.sub(r"\s*\d+$", "", x.strip()) for x in pg.locator("#vgtab a").all_inner_texts()] == VGTAB, "Unterreiter (sechs Vorgangsarten + Klärung mit Zähler)", pg.locator("#vgtab a").all_inner_texts())
     pruef(pg.locator('#vgtab a[aria-current="page"]').inner_text().strip() == "Aufträge", "Aufträge als aktiv markiert")
     pruef(pg.locator(".kopf nav a.aktiv").inner_text().strip() == "Vorgänge", "Menüpunkt Vorgänge aktiv")
     pruef(pg.evaluate("getComputedStyle(document.querySelector('#vgtab a')).textDecorationLine") == "none", "Unterreiter sehen aus wie Reiter (nicht unterstrichen)")
@@ -155,7 +161,8 @@ REITER = ["uebersicht", "technik", "matrix", "pruefungen", "maengel", "termine",
 
 
 def seiten(ids):
-    l = ["#/kalender", "#/termine", "#/", "#/wiki", "#/listen", "#/statistik"] + ["#/vorgaenge/" + k for k in ("auftraege", "instandsetzung", "errichtung", "ibn", "abnahme", "uebergabe")]
+    l = ["#/kalender", "#/termine", "#/", "#/wiki", "#/listen", "#/statistik"] + ["#/vorgaenge/" + k for k in ("auftraege", "instandsetzung", "errichtung", "ibn", "abnahme", "uebergabe", "klaerung")]
+    l += ["#/vorgaenge/klaerung/" + ids["klid"]] if ids.get("klid") else []   # 1.6.0: Klärungsliste und Fallansicht
     l += ["#/einstellungen/" + k for k in EINST] + ["#/anlage/a1/" + r for r in REITER] + ["#/anlage/%s/%s" % (ids["aid"], r) for r in REITER]
     l += ["#/kunde/" + ids["kid"], "#/einsatz/" + ids["eid"]] + (["#/pruefung/" + ids["pid"]] if ids.get("pid") else [])
     return l

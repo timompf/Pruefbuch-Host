@@ -499,3 +499,40 @@ table.liste.karten.k-imp>tbody>tr,table.liste.karten.k-rf>tbody>tr,table.liste.k
 .k-imp .meld details.lang{font-size:.85rem;margin:var(--a1) 0}.k-imp .meld details.lang>summary{cursor:pointer;list-style-position:inside}.k-imp .meld details.warnung{color:var(--gelb)}.k-imp .meld details.info{color:var(--mut)}
 .marke.nowrap{white-space:nowrap;overflow-wrap:normal}
 table.k-zahlen.breit{display:table;width:100%;overflow:visible}table.k-zahlen td{padding:3px 7px}
+/* Version 1.6.0: Klärungsliste – Liste (Tabelle am PC, Karten mit festem Raster am Handy/Tablet), Fallansicht vorhanden ↔ importiert nebeneinander mit
+   Feldwahl je Zeile, Ergebnis-Vorschau, Entscheidungen; Statusfarben wie in der Importübersicht (Klärung violett), Abstände aus der Skala 1.5.5 */
+.reiterleiste .zaehler{display:inline-block;min-width:1.5em;padding:0 var(--a1);margin-left:var(--a1);border-radius:99px;background:var(--lila-h);color:var(--lila);font-size:.78rem;font-weight:600;text-align:center;line-height:1.5}
+.kl-erklaerung{margin-top:0}
+table.k-klaer{table-layout:fixed}table.k-klaer td{overflow-wrap:anywhere}
+table.k-klaer th:nth-child(1){width:7.5rem}table.k-klaer th:nth-child(2){width:7rem}table.k-klaer th:nth-child(3){width:16%}table.k-klaer th:nth-child(6){width:15%}table.k-klaer th:nth-child(7){width:6.5rem}
+table.liste.karten.k-klaer{table-layout:auto}
+table.liste.karten.k-klaer>tbody>tr{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"st ar" "gr gr" "vo im" "qu qu" "ak ak"}
+table.liste.karten.k-klaer>tbody>tr>td[data-l="Status"]{grid-area:st}table.liste.karten.k-klaer>tbody>tr>td[data-l="Art"]{grid-area:ar}table.liste.karten.k-klaer>tbody>tr>td[data-l="Grund"]{grid-area:gr}
+table.liste.karten.k-klaer>tbody>tr>td[data-l="Vorhanden"]{grid-area:vo}table.liste.karten.k-klaer>tbody>tr>td[data-l="Importiert / zweiter Datensatz"]{grid-area:im}
+table.liste.karten.k-klaer>tbody>tr>td[data-l="Quelle"]{grid-area:qu}table.liste.karten.k-klaer>tbody>tr>td.aktion{grid-area:ak}
+table.liste.karten.k-klaer>tbody>tr>td[data-l="Status"]::before{display:none}
+.kl-kopf .daten{margin-top:0}.kl-optionen{margin-top:var(--a2)}.kl-optionen select{width:100%}
+fieldset.kl-richtung{display:grid;gap:var(--a1);justify-items:start}fieldset.kl-richtung .radio{margin:0}
+table.kl-feld{table-layout:fixed}
+table.kl-feld th:nth-child(1){width:16%}table.kl-feld th:nth-child(2),table.kl-feld th:nth-child(3){width:24%}table.kl-feld th:nth-child(4){width:36%}
+table.kl-feld td{overflow-wrap:anywhere}
+table.kl-feld tr.kl-gruppe>td{background:var(--grau-h);padding-top:var(--a2);padding-bottom:var(--a2)}
+.kl-gruppe td>b{margin-right:var(--a3)}.kl-bearb{display:inline-flex;flex-wrap:wrap;gap:var(--a2);vertical-align:middle}
+table.kl-feld tr.diff>td.kl-feldname{box-shadow:inset 3px 0 0 var(--lila)}
+.kl-wahl-in{display:flex;flex-wrap:wrap;gap:var(--a1) var(--a3);align-items:center}.kl-wahl .radio{margin:0;white-space:nowrap}
+.kl-wahl input.kl-eigen{flex:1 1 9rem;min-width:0;max-width:100%;padding-top:3px;padding-bottom:3px}
+.kl-erg{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,21rem),1fr));gap:var(--a3)}.kl-erg h4{margin:0 0 var(--a1);font-size:.92rem}
+.kl-erg .daten dd{overflow-wrap:break-word;min-width:0}.kl-wahl input.kl-eigen[hidden]{display:none}
+.kl-objekte .karte ul{margin:0}
+.kl-aktionen .knopfreihe{margin-bottom:var(--a2)}#kl-sperre{margin:var(--a2) 0}
+ul.kl-verlauf li{padding:var(--a1) 0;border-bottom:1px solid var(--linie)}ul.kl-verlauf li:last-child{border-bottom:0}
+ul.kl-passiert{margin:0 0 var(--a2);padding-left:1.2rem}ul.kl-passiert li{margin:var(--a1) 0}
+#kl-naechster{margin-left:auto}
+table.liste.karten.kl-feld{table-layout:auto}
+table.liste.karten.kl-feld>tbody>tr{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"fe fe" "li re" "wa wa";padding:var(--a2) var(--a3);gap:var(--a1) var(--a3)}
+table.liste.karten.kl-feld>tbody>tr>td.kl-feldname{grid-area:fe}table.liste.karten.kl-feld>tbody>tr>td.kl-l{grid-area:li}table.liste.karten.kl-feld>tbody>tr>td.kl-r{grid-area:re}table.liste.karten.kl-feld>tbody>tr>td.kl-wahl{grid-area:wa}
+table.liste.karten.kl-feld>tbody>tr.kl-gruppe{grid-template-columns:minmax(0,1fr);grid-template-areas:none;background:var(--grau-h);box-shadow:none}
+table.liste.karten.kl-feld>tbody>tr.kl-gruppe>td{background:none;padding:0}
+table.liste.karten.kl-feld>tbody>tr.diff{box-shadow:inset 3px 0 0 var(--lila),var(--schatten)}
+table.liste.karten.k-klzeilen>tbody>tr{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media (max-width:700px){.kl-erg{grid-template-columns:minmax(0,1fr)}.weiterleiste{flex-wrap:wrap;gap:var(--a2)}}

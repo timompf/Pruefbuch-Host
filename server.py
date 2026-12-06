@@ -619,6 +619,13 @@ def zusammenfuehren(d, wer, aend, ich):
         anlage = dd.get("anlage") if art != "anlage" else rid
         d.execute("INSERT INTO daten(id,art,d,v,fv,weg,anlage,von,zeit) VALUES(?,?,?,?,?,?,?,?,?)",
                   (rid, art, json.dumps(dd, ensure_ascii=False), seq, json.dumps(fv), 1 if weg else 0, anlage, wer, jetzt()))
+    if art == "klaerung" and not weg and isinstance(felder.get("verlauf"), list):
+        # Klärungsliste (1.6.0, Spec 4.5): jede Entscheidung (Eintrag mit „aktion“) auch im Verlauf des Servers – wer, wann, was; nur neue Einträge
+        alt_n = len(_json(row["d"], {}).get("verlauf") or []) if row else 0
+        for e in felder["verlauf"][alt_n:]:
+            if isinstance(e, dict) and e.get("aktion"):
+                d.execute("INSERT INTO verlauf(zeit,wer,aktion,ziel) VALUES(?,?,?,?)",
+                          (jetzt(), wer, "Klärungsfall", ("%s: %s" % (dd.get("grund") or rid, str(e.get("was") or "")))[:300]))
     if cfg.get("geraet"):
         K.merken(d, aend)          # gekoppeltes Gerät: dieselbe Änderung später dem Server vorlegen
     return {"id": rid, "v": seq, "d": dd, "weg": weg, "konflikt": konflikt}

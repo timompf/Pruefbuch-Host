@@ -972,6 +972,19 @@ def klaerung_rechte():
         pruefe(s == 200 and len(x["fehler"]) == 1 and x["fehler"][0]["code"] == 403, "Techniker: Klärungsfall abgelehnt", x)
         r2 = req(U.host, "/api/daten/kl2", None, U.A); pruefe(r2[0] >= 400 or not (isinstance(r2[1], dict) and r2[1].get("d")), "abgelehnter Klärungsfall nicht angelegt", r2)
         v = U.hol(U.host, U.A, "kl1")["v"]
+        # Entscheidung in der Klärungsliste: Verlaufseintrag im Fall → auch im Verlauf des Servers (wer, wann, was); Anlage-Einträge des Imports nicht
+        ver = [{"datum": "2026-12-06T10:00:00Z", "von": "Paula Projekt", "was": "angelegt beim Import"}, {"datum": "2026-12-06T11:00:00Z", "von": "Paula Projekt", "was": "Zusammengeführt mit „Test GmbH“", "aktion": "zusammen"}]
+        s, x = req(U.host, "/api/sync", {"aenderungen": [{"id": "kl1", "art": "klaerung", "basis": v, "felder": {"status": "erledigt", "verlauf": ver}}]}, U.tok["paula"])
+        pruefe(s == 200 and not x["fehler"], "Projektleiter entscheidet Klärungsfall", x)
+        s, info = req(U.host, "/api/serverinfo", None, U.A)
+        ein = [e for e in info.get("verlauf", []) if e.get("aktion") == "Klärungsfall"]
+        pruefe(len(ein) == 1 and "Zusammengeführt mit „Test GmbH“" in ein[0]["ziel"] and "Name ähnlich" in ein[0]["ziel"] and ein[0]["wer"] == "Paula Projekt" and ein[0]["zeit"],
+               "Entscheidung im Verlauf des Servers (wer, wann, was), Anlage-Eintrag nicht", info.get("verlauf"))
+        v = U.hol(U.host, U.A, "kl1")["v"]
+        s, x = req(U.host, "/api/sync", {"aenderungen": [{"id": "kl1", "art": "klaerung", "basis": v, "felder": {"verlauf": ver}}]}, U.tok["paula"])
+        s, info = req(U.host, "/api/serverinfo", None, U.A)
+        pruefe(len([e for e in info.get("verlauf", []) if e.get("aktion") == "Klärungsfall"]) == 1, "gleicher Verlauf erneut gesendet: kein zweiter Eintrag", info.get("verlauf"))
+        v = U.hol(U.host, U.A, "kl1")["v"]
         s, x = req(U.host, "/api/sync", {"aenderungen": [{"id": "kl1", "art": "klaerung", "basis": v, "felder": {}, "weg": True}]}, U.tok["tom"])
         pruefe(len(x["fehler"]) == 1 and x["fehler"][0]["code"] == 403, "Techniker darf Klärungsfall nicht löschen", x)
         s, x = req(U.host, "/api/sync", {"aenderungen": [{"id": "kl1", "art": "klaerung", "basis": v, "felder": {}, "weg": True}]}, U.tok["paula"])

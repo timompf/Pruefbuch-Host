@@ -7,7 +7,7 @@
 //   Kundenänderung:  `${zeile}|kunde|${k}`  mit k aus z.kdiff (kname, kz, nrs, kadr)
 //   Anlagenänderung: `${zeile}|${obIndex}|${k}` mit k aus ob.diff (techniker, vertrag – auch Kündigung laut Datei –, zeit, soll, intervall, hersteller, modell, anr,
 //                    knr, ehemalig, reaktivieren, zone, oname, oadr)
-import { OHNE_VERTRAG, mitVertrag } from './vertrag.js';
+import { OHNE_VERTRAG, mitVertrag, kuendigVermerk as vermerk, kuendigung } from './vertrag.js';
 import { anrKern } from './abgleich.js';
 
 export const WAHL_KUNDE = 'kunde';
@@ -18,7 +18,7 @@ const normO = s => String(s ?? '').toLowerCase().replace(/[^0-9a-zäöüß]/g, '
 const ADR = ['strasse', 'plz', 'ort'];
 const klon = x => x === undefined ? undefined : JSON.parse(JSON.stringify(x));
 /** stabile Kennung eines Klärungsfalls aus seinem Schlüssel (FNV-1a, 2 × 32 Bit) */
-function klId(s) {
+export function klId(s) {
   let a = 0x811c9dc5, b = 0x01000193 ^ 0x5bd1e995;
   for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 0x01000193) >>> 0; b = Math.imul(b ^ c, 0x5bd1e995) >>> 0; }
   return 'kl' + a.toString(36) + b.toString(36);
@@ -55,7 +55,7 @@ export function aenderungenAus(P, wahl = {}, ctx = {}) {
     for (const [k, n] of Object.entries(zaehlt)) o.zaehlt[k] = Math.max(o.zaehlt[k] || 0, n);
     return o;
   };
-  const kuendigVermerk = a => ({ datum, datei, von, vorher: { vertrag: a.vertrag || '', soll: a.soll || [true, true, true, true], intervall: a.intervall ?? null, start: a.start ?? null } });
+  const kuendigVermerk = a => vermerk(a, { datum, datei, von });
   const zurueck = o => o.zuordnung?.stufe === 'klaerung';
   const spaeter = o => o.rueckfrage && rfNach.get(o.rueckfrage)?.fall === 'neu' && rfWahl[o.rueckfrage] === 'spaeter';
   const zeilen = (P.zeilen || []).filter(z => ['neu', 'geaendert', 'vorhanden'].includes(z.status) && !aus.has(z.zeile));
@@ -76,24 +76,25 @@ export function aenderungenAus(P, wahl = {}, ctx = {}) {
    *  Regel: offen + gleiche Daten (ohne Zeilennummern) → nichts; offen + andere Daten → aktualisiert (Quelle, Grund, Zeilen, Import neu; Kandidaten vereinigt; Verlauf +1);
    *  erledigt + gleicher Inhalt (ohne Zeilennummern) → nichts; erledigt + anderer Inhalt → wieder offen (bisherige Entscheidung im Verlauf). */
   let klIdx = null, objIdx = null;   // einmal gelesen (große Bestände)
+  const optionen = { einheit: P.optionen?.einheit || 'min', techniker: P.optionen?.techniker || 'auto' };   // Leseoptionen des Imports: die Klärungsliste liest die Zeilen später genauso
   const klaerung = k => {
     if (!klIdx) { klIdx = new Map(); for (const x of alle('klaerung')) if (x.schluessel) klIdx.set(x.schluessel, x); }
     const vorh = klIdx.get(k.schluessel);
     const quelle = { datei, datum, zeile: k.zeilen[0] ?? null, von }, kand = [...new Set(k.kandidaten || [])].sort();
     if (!vorh) {
       let id = klId(k.schluessel); const belegt = hol(id); if (belegt && belegt.schluessel !== k.schluessel) id = uid('klaerung');
-      const felder = { schluessel: k.schluessel, quelle, art: k.art, grund: k.grund, zeilen: [...k.zeilen], import: klon(k.import), kandidaten: kand, status: 'offen', entscheidung: null,
+      const felder = { schluessel: k.schluessel, quelle, art: k.art, grund: k.grund, zeilen: [...k.zeilen], import: klon(k.import), optionen, kandidaten: kand, status: 'offen', entscheidung: null,
         verlauf: [{ datum: zeit, von, was: `angelegt beim Import von „${datei}“` }] };
       op('klaerung', id, felder, `Klärungsfall „${k.grund}“`, { klaerungenNeu: 1 }, true); klaerungen.push({ id, ...felder }); return;
     }
     const kandAlle = [...new Set([...(vorh.kandidaten || []), ...kand])].sort();
     if (vorh.status !== 'erledigt') {
       if (vorh.grund === k.grund && inhalt(vorh.import) === inhalt(k.import) && gleich(vorh.kandidaten || [], kandAlle)) return;   // nur umsortiert: kein Verlaufseintrag
-      const felder = { quelle, grund: k.grund, zeilen: [...k.zeilen], import: klon(k.import), kandidaten: kandAlle, verlauf: [...(vorh.verlauf || []), { datum: zeit, von, was: `erneut importiert aus „${datei}“, Daten aktualisiert` }] };
+      const felder = { quelle, grund: k.grund, zeilen: [...k.zeilen], import: klon(k.import), optionen, kandidaten: kandAlle, verlauf: [...(vorh.verlauf || []), { datum: zeit, von, was: `erneut importiert aus „${datei}“, Daten aktualisiert` }] };
       op('klaerung', vorh.id, felder, `Klärungsfall „${k.grund}“ aktualisiert`, { klaerungenAktualisiert: 1 }); klaerungen.push({ ...vorh, ...felder }); return;
     }
     if (inhalt(vorh.import) === inhalt(k.import)) return;
-    const felder = { quelle, grund: k.grund, zeilen: [...k.zeilen], import: klon(k.import), kandidaten: kandAlle, status: 'offen', entscheidung: null,
+    const felder = { quelle, grund: k.grund, zeilen: [...k.zeilen], import: klon(k.import), optionen, kandidaten: kandAlle, status: 'offen', entscheidung: null,
       verlauf: [...(vorh.verlauf || []), { datum: zeit, von, was: `erneut importiert aus „${datei}“ mit abweichenden Daten – wieder offen`, entscheidung: vorh.entscheidung ?? null }] };
     op('klaerung', vorh.id, felder, `Klärungsfall „${k.grund}“ wieder offen`, { klaerungenAktualisiert: 1 }); klaerungen.push({ ...vorh, ...felder });
   };
@@ -184,7 +185,7 @@ export function aenderungenAus(P, wahl = {}, ctx = {}) {
   for (const id of kWahl) {
     if (!vorgeschlagen.has(id) || P.optionen?.vollstaendig !== true) continue;   // nur mit Schalter „Diese Liste ist vollständig“
     const a = hol(id); if (!mitVertrag(a)) continue;
-    op('anlage', id, { vertrag: OHNE_VERTRAG, soll: [false, false, false, false], gekuendigt: kuendigVermerk(a) }, `Anlage ${a.bez || a.anr || id} gekündigt (fehlt in der vollständigen Liste)`, { kuendigungen: 1 });
+    op('anlage', id, kuendigung(a, { datum, datei, von }), `Anlage ${a.bez || a.anr || id} gekündigt (fehlt in der vollständigen Liste)`, { kuendigungen: 1 });
   }
   // Klärungsfälle des Plans: Kunden-Fälle immer, Anlagen-Fälle nur, wenn nicht alle ihre Zeilen abgewählt sind
   for (const k of P.klaerungen || []) { if (k.art === 'anlage' && k.zeilen.every(x => aus.has(x))) continue; klaerung(k); }
