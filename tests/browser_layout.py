@@ -114,18 +114,28 @@ def a_navigation(ctx, ids):
 
 
 def a_meinegeraete(ctx, ids):
-    pg = seite(ctx); gehe(pg, "#/einstellungen/geraet", 1)
-    pruef(pg.locator(".seitenmenue a.aktiv").inner_text().strip() == "Meine Geräte", "Tab heißt „Meine Geräte“")
-    pruef(pg.locator(".seitenmenue a", has_text="Dieses Gerät").count() == 0, "kein Tab „Dieses Gerät“ mehr")
-    h2 = [x.strip() for x in pg.locator("#haupt h2").all_inner_texts()]
-    pruef(h2[:2] == ["Meine Geräte", "Dieses Gerät"], "Reihenfolge: Meine Geräte, dann Dieses Gerät", h2)
-    reihe = pg.evaluate("""() => { const r = {}; let k = ''; for (const e of document.querySelectorAll('#haupt h2, #haupt h3')) { if (e.tagName === 'H2') { k = e.textContent.trim(); r[k] = []; } else if (k) r[k].push(e.textContent.trim()); } return r; }""")
-    pruef(all(x in reihe.get("Meine Geräte", []) for x in ("Meine gekoppelten Geräte", "Meine angemeldeten Geräte", "Android-App koppeln")), "unter „Meine Geräte“: gekoppelte, angemeldete Geräte, App koppeln", reihe)
-    pruef(all(x in reihe.get("Dieses Gerät", []) for x in ("Darstellung", "Automatisch abmelden", "Gerät weitergeben")), "unter „Dieses Gerät“: Darstellung, Abmelden, Weitergeben", reihe)
+    """Einstellungen neu geordnet (1.5.4): Mein Konto · Darstellung · Meine Geräte · Abgleich · … (Browser am Server, Administrator)."""
+    pg = seite(ctx)
+    def kopf(tab):
+        gehe(pg, "#/einstellungen/" + tab, 1.2)
+        return [x.strip() for x in pg.locator("#einh h2, #einh h3").all_inner_texts()]
+    gehe(pg, "#/einstellungen", 0.6)
+    t = [x.strip() for x in pg.locator(".seitenmenue a").all_inner_texts()]
+    pruef(t == ["Mein Konto", "Darstellung", "Meine Geräte", "Abgleich", "E-Mail", "Benutzer", "Auswahllisten", "Anlagentypen", "Vorgaben", "Importvorlagen", "Server und Sicherung", "Datenübernahme", "Über"], "Reiter der Einstellungen in neuer Ordnung", t)
+    k = kopf(""); pruef(k == ["Mein Konto", "Passwort ändern", "Automatisch abmelden"], "Mein Konto: Passwort, Automatisch abmelden", k)
+    k = kopf("darstellung"); pruef(k == ["Darstellung"] and pg.locator('#einh [data-c="gtDesign"]').count() == 3 and pg.locator("#einh select, #einh input, #einh button").count() == 3, "Darstellung: nur Farbmodus, Design, Form", k)
+    k = kopf("geraet"); pruef(k == ["Meine Geräte", "Android-App koppeln", "Meine gekoppelten Geräte", "Meine angemeldeten Geräte", "Dieses Gerät", "Gerät weitergeben"], "Meine Geräte: Kopplung, eigene Geräte, weitergeben", k)
+    k = kopf("abgleich"); pruef(k[:5] == ["Abgleich", "Stand auf diesem Gerät", "Datenumfang dieses Geräts", "Abgleich ohne Netz", "Sperrfrist der Geräte"] and "Abgleich über Bluetooth" in k and any(x.startswith("Gleichzeitige Änderungen") for x in k) and "Darstellung" not in k, "Abgleich: Stand, Umfang, ohne Netz, Sperrfrist, Bluetooth, gleichzeitige Änderungen", k)
+    pg.fill("#ab-frist", "9"); pg.locator('[data-a="abFrist"]').click(); pg.wait_for_timeout(400)
+    pruef(pg.evaluate("async () => (await import('/js/speicher.js')).hol('vorgaben').sperrfristTage") == 9, "Sperrfrist-Vorgabe wird unter Abgleich gespeichert")
+    k = kopf("benutzer"); pruef("Kopplungsanfragen" in k and "Gekoppelte Geräte" in k and "Angemeldete Geräte" in k and "Abgleich über Bluetooth" not in k, "Benutzer: mit angemeldeten Geräten, ohne Bluetooth", k)
+    pruef(pg.locator("#bn-geraete table").count() == 1, "Benutzer: Liste der angemeldeten Geräte geladen")
+    k = kopf("server"); pruef(k == ["Server", "Sicherung", "Verlauf"], "Server und Sicherung: Server, Sicherung, Verlauf", k)
+    k = kopf("vorgaben"); pruef(pg.locator("#vg-frist").count() == 0, "Vorgaben: Sperrfrist steht dort nicht mehr")
     pg.close()
 
 
-EINST = ["", "mail", "benutzer", "listen", "anlagentypen", "vorgaben", "importvorlagen", "server", "uebernahme", "geraet", "info"]
+EINST = ["", "darstellung", "geraet", "abgleich", "mail", "benutzer", "listen", "anlagentypen", "vorgaben", "importvorlagen", "server", "uebernahme", "info"]
 REITER = ["uebersicht", "technik", "matrix", "pruefungen", "maengel", "termine", "vorgaenge", "dokumente", "ereignisse"]
 
 
@@ -333,7 +343,7 @@ def a_wischen(ctx, ids):
     pg.evaluate("document.activeElement.blur()"); wisch(pg, "#haupt .seitenmenue", -120)
     pruef(pg.evaluate("location.hash") == h0 or pg.evaluate("(() => { const l = document.querySelector('#haupt .seitenmenue'); return l.scrollWidth <= l.clientWidth + 1; })()"), "Start auf der scrollenden Reiterleiste wechselt nicht")
     gehe(pg, "#/einstellungen/geraet", 0.8)
-    wisch(pg, "#haupt h2", -120); pruef(pg.evaluate("location.hash") == "#/einstellungen/info", "Einstellungen: Wischen wechselt den Tab", pg.evaluate("location.hash"))
+    wisch(pg, "#haupt h2", -120); pruef(pg.evaluate("location.hash") == "#/einstellungen/abgleich", "Einstellungen: Wischen wechselt den Tab", pg.evaluate("location.hash"))
     pg.close()
 
 

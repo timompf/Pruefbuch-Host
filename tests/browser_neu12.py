@@ -45,7 +45,7 @@ with sync_playwright() as p:
         "steuer": [{"id": "s1", "gruppe": "SG 1", "art": "Brandschutzklappe", "anz": "3", "orte": "Klappe Flur\nKlappe Treppe\nKlappe Keller"}],
         "netz": netz}}]}, T)
     assert not x["fehler"], x
-    pg.goto(URL + "/#/einstellungen/geraet"); pg.click("text=Alles neu vom Server laden"); time.sleep(2)
+    pg.goto(URL + "/#/einstellungen/abgleich"); pg.click("text=Alles neu vom Server laden"); time.sleep(2)
 
     # Übersicht: Ansprechpartner, Intervall, offene Aufträge, Sortierung
     pg.goto(URL + "/#/")
@@ -161,7 +161,7 @@ with sync_playwright() as p:
     expect(pg.locator("tr", has_text="Laufkarte MG 2 veraltet").locator(".marke.blau", has_text="Sachverständigenprüfung")).to_be_visible()
 
     # Automatisch abmelden ist je Gerät einstellbar
-    pg.goto(URL + "/#/einstellungen/geraet")
+    pg.goto(URL + "/#/einstellungen")
     pg.locator('select[data-c="gtSperre"]').select_option("15")
     assert pg.evaluate("() => localStorage.getItem('servicebuch-sperre')") == "15"
     pg.locator('select[data-c="gtSperre"]').select_option("0")
@@ -177,7 +177,7 @@ with sync_playwright() as p:
     pg2 = neue_seite(ctx2, "tablet")
     pg2.goto(URL); pg2.fill("#f-login", "anna"); pg2.fill("#f-passwort", "geheim123"); pg2.locator("form button.primaer").click()
     expect(pg2.locator("h1", has_text="Kalender")).to_be_visible(); time.sleep(2)
-    pg.goto(URL + "/#/einstellungen/server")
+    pg.goto(URL + "/#/einstellungen/benutzer")
     expect(pg.locator("h3", has_text="Angemeldete Geräte")).to_be_visible()
     n = pg.locator('[data-a="gtFernLoeschen"]').count()
     assert n >= 2, n

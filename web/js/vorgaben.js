@@ -23,7 +23,6 @@ export function vorgabenAnsicht(c) {
   c.innerHTML = `<h2>Vorgaben</h2><p class="mut klein">Firmenname (Anlagenschild), Geräte der Techniker, Lebensdauer für die Austauschplanung und Übergabe-Checkliste. Wird mit den Geräten abgeglichen.</p>
     <div class="karte" id="vgbc"><div class="raster">
       <label class="feld"><span>Firmenname</span><input id="vg-firma" maxlength="60" value="${esc(v.firma)}"><small class="mut">für Anlagenschilder mit QR-Code und den Fuß der Protokolle</small></label>
-      <label class="feld"><span>Sperrfrist der Geräte (Tage; 0 = unbegrenzt)</span><input id="vg-frist" type="number" min="0" max="3650" step="1" inputmode="numeric" value="${esc(v.sperrfristTage ?? 14)}"><small class="mut">so lange ohne Kontakt zum Server nutzbar; danach bleiben die Daten verschlüsselt</small></label>
       <label class="feld"><span>Daten auf den Geräten</span><select id="vg-umfang"><option value="alles" ${v.umfang !== 'zugewiesen' ? 'selected' : ''}>Alle Anlagen</option><option value="zugewiesen" ${v.umfang === 'zugewiesen' ? 'selected' : ''}>Zugewiesene Anlagen und Anlagen mit Termin in der Vorschau</option></select><small class="mut">gilt für Techniker und Benutzer ohne eigene Einstellung unter Benutzer › Rechte</small></label>
       <label class="feld"><span>Termin-Vorschau (Tage)</span><input id="vg-vorschau" type="number" min="1" max="60" step="1" inputmode="numeric" value="${esc(v.vorschauTage)}"></label>
       <label class="check breit"><input type="checkbox" id="vg-reg" ${v.registrierung ? 'checked' : ''}> Neue Kolleginnen und Kollegen dürfen sich auf der Anmeldeseite selbst registrieren (ein Administrator gibt den Zugang frei)</label></div>
@@ -50,7 +49,7 @@ A.vgSpeichern = () => {
     leb.push({ typ: typ.toUpperCase(), her: String(m.her || '').trim().slice(0, 40), j: n });
   }
   speichere('einstellung', 'vorgaben', { firma: $('#vg-firma').value.trim().slice(0, 60), akkuJahre: zahl('#vg-akku', 1, 20, 4), ohneKomp: zahl('#vg-ohne', 1, 40, 5), lebensdauer: leb,
-    uebergabe: $('#vg-ueb').value.split(/\r?\n/).map(x => x.trim()).filter(Boolean), umfang: $('#vg-umfang').value, vorschauTage: zahl('#vg-vorschau', 1, 60, 14), sperrfristTage: zahl('#vg-frist', 0, 3650, 14), registrierung: $('#vg-reg').checked });
+    uebergabe: $('#vg-ueb').value.split(/\r?\n/).map(x => x.trim()).filter(Boolean), umfang: $('#vg-umfang').value, vorschauTage: zahl('#vg-vorschau', 1, 60, 14), registrierung: $('#vg-reg').checked });
   toast('Vorgaben gespeichert.'); VG = null; UI.neuZeichnen(); const z = $('#vg-m'); if (z) z.textContent = 'Gespeichert.';
 };
 

@@ -165,7 +165,7 @@ with sync_playwright() as p:
     ctx2.set_offline(False); pg2.evaluate("dispatchEvent(new Event('online'))"); time.sleep(2.5)
     pg.click("#chip"); time.sleep(2)
     expect(pg.locator("dd", has_text="Keller rechts")).to_be_visible(timeout=10000)      # spätere Änderung gewinnt
-    pg.goto(URL + "/#/einstellungen/server")
+    pg.goto(URL + "/#/einstellungen/abgleich")
     expect(pg.locator("td", has_text="standort")).to_be_visible()
     pg.screenshot(path="/tmp/sb_server.png", full_page=True)
 
