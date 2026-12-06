@@ -98,6 +98,8 @@ A.objektLoeschen = async el => {
   if (await frage('Objekt löschen', `Objekt „${o.name}“ löschen?`, 'Löschen')) { loesche(o.id); location.hash = '#/'; }
 };
 A.anlageLoeschen = async () => {
+  const lauf = F.laufende().find(p => p.anlage === AID);      // sonst bliebe die Prüfung ohne Anlage zurück und ließe sich nicht mehr beenden (To-Do 06.12.2026)
+  if (lauf) { toast(`Für diese Anlage läuft noch eine Prüfung (${lauf.art}). Bitte sie zuerst abschließen oder abbrechen.`, 'fehler'); return; }
   const a = hol(AID), n = F.pruefungenVon(AID).length, bis = F.aufbewahrtBis(AID);
   if (bis) { await hinweis('Anlage kann nicht gelöscht werden', `<p>Prüf- und Einsatzprotokolle werden 10 Jahre aufbewahrt. Diese Anlage kann frühestens am <b>${de(bis)}</b> gelöscht werden.</p><p>Wird die Anlage nicht mehr betreut, kennzeichne sie unter „Anlage bearbeiten“ als <b>ehemalig</b>: Sie verschwindet dann aus der Übersicht, die Protokolle bleiben erhalten.</p>`); return; }
   if (!await frage('Anlage löschen', `„${F.anlageTitel(a)}“ wirklich löschen?${n ? ` Sie hat ${mehrzahl(n, 'Prüfung', 'Prüfungen')}; diese bleiben im Archiv des Servers.` : ''}`, 'Löschen')) return;

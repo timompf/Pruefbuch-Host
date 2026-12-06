@@ -41,6 +41,7 @@ export function ibnAnsicht(el, id, seite) {
   const p = hol(id); PID = id;
   if (!p) { el.innerHTML = '<h1>Inbetriebnahme nicht gefunden</h1>'; return; }
   const a = hol(p.anlage);
+  if (!a) return import('./pruefung.js').then(m => m.verwaist(el, p));      // Anlage gelöscht: beenden lassen statt Fehler
   if (p.status !== 'laufend') return abgeschlossen(el, p, a);
   const K = katalog(a), L = [['kopf', 'Angaben zur Anlage'], ...K.abschnitte.map(s => [s.id, s.t]), ['abschluss', 'Abschluss']];
   const akt = L.find(x => x[0] === seite) ? seite : 'kopf', ix = L.findIndex(x => x[0] === akt);
