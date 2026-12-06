@@ -626,6 +626,19 @@ def a_klaerung(ctx, st):
     kl_aktion(pg, "zusammen", ["ehemalig"])
     D = kl_daten(pg)
     pruef(D["a"]["ka8b"].get("zusammengefuehrt", {}).get("in") == "ka8" and D["a"]["ka8b"].get("ehemalig") and D["a"]["ka8"].get("hersteller") == "Esser", "historienlose Anlage in die mit Historie zusammengeführt", [D["a"]["ka8"], D["a"]["ka8b"]])
+    # Fix-Runde 1: zusammengeführte Anlage nicht mehr wählbar (Suchfenster, Übersicht „Ehemalige Anlagen“), ihre Seite verweist auf das Ziel
+    pg.goto(URL + "/#/"); pg.wait_for_timeout(500)
+    pg.evaluate("() => { import('/js/suchwahl.js').then(m => { window.__sw = m.waehle('anlage'); }); }"); pg.wait_for_timeout(500)
+    pg.locator("#sw-suche").fill("Kaiser Textil"); pg.wait_for_timeout(300)
+    pruef(pg.locator(".sw-treffer").count() == 1, "Suchfenster: zusammengeführte Anlage nicht wählbar", pg.locator(".sw-treffer").all_inner_texts())
+    pg.keyboard.press("Escape"); pg.wait_for_timeout(200)
+    pg.locator('select[data-c="ueFilter"]').select_option("ehemalig"); pg.wait_for_timeout(400)
+    pruef(pg.locator('tr[data-anlage="ka8b"]').count() == 0, "Übersicht „Ehemalige Anlagen“ ohne zusammengeführte Anlage")
+    pg.locator('select[data-c="ueFilter"]').select_option(""); pg.wait_for_timeout(300)
+    pg.goto(URL + "/#/anlage/ka8b"); pg.wait_for_timeout(500)
+    pruef(pg.locator('#an-zusammengefuehrt a[href="#/anlage/ka8"]').count() == 1, "Seite der zusammengeführten Anlage verweist auf das Ziel")
+    pruef(pg.evaluate("async ([l]) => (await import('/js/fach.js')).kundeFinden('8106')?.id === l", [L]) and pg.evaluate("async () => (await import('/js/fach.js')).kundeFinden('', 'Kroeger Elektro') === null"),
+          "Kunde zum Laufzettel: zusammengeführter Kunde nie getroffen (Nr. führt zum Ziel)")
     # Einstellungen › Datenübernahme verlinkt die Klärungsliste
     pg.goto(URL + "/#/einstellungen/uebernahme"); pg.wait_for_timeout(600)
     pruef(pg.locator('#ub-klaerung a[href="#/vorgaenge/klaerung"]').count() == 1, "Einstellungen › Datenübernahme verlinkt die Klärungsliste")

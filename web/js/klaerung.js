@@ -82,7 +82,9 @@ function zeilenPlanen(fall, ctx, { kundeFest, nurAnlage = false, name = '' }) {
   const rows = [KOPFZEILE];
   Z.forEach((r, i) => { const n = Number.isInteger(r.zeile) && r.zeile > 1 && r.zeile <= 5001 ? r.zeile : i + 2; rows[n - 1] = FELDER_EDIT.map(f => f === 'name' && name ? name : String(r[f] ?? '')); });
   for (let i = 0; i < rows.length; i++) if (!rows[i]) rows[i] = [];
-  return kundenPlanen(rows, { einheit: fall.optionen?.einheit || 'min', techniker: fall.optionen?.techniker || 'auto', unbekannteTypen: 'auslassen', kundeFest, ...(nurAnlage ? { anlageFest: 'neu' } : {}) }, dbAus(ctx));
+  const o = fall.optionen || {};   // Leseoptionen des Imports (Einheit, Technikerformat und -zuordnung, unbekannte Typen – eigene Typen nur, wer Einstellungen schreiben darf)
+  return kundenPlanen(rows, { einheit: o.einheit || 'min', techniker: o.techniker || 'auto', technikerWahl: o.technikerWahl || {}, unbekannteTypen: o.unbekannteTypen === 'eigen' && ctx.darfTypen ? 'eigen' : 'auslassen',
+    kundeFest, ...(nurAnlage ? { anlageFest: 'neu' } : {}) }, dbAus(ctx));
 }
 /** Normalisierte Werte der Anlage eines Import-Falls (rechte Seite): wie sie der Import schreiben würde */
 function importAnlage(fall, ctx) {
@@ -123,16 +125,19 @@ export function seiten(fall, ctx, { links = '' } = {}) {
     S.rechts.kunde = importKunde(fall.import?.kunde);
     if (art === 'anlage') { const m = importAnlage(fall, ctx); Object.assign(S.rechts, m.werte); S.kid = m.kid; S.soll = m.soll; S.meldungen = m.meldungen; S.ids.rechts.kunde = m.kid || ''; }
   }
+  // Anlagen-Fall mit zwei verschiedenen Kunden (z. B. doppelte Anlagennummer bei einer anderen Firma): Kundengruppe nie standardmäßig gemischt
+  if (art === 'anlage') S.kundeVerschieden = bestand ? S.ids.links.kunde !== S.ids.rechts.kunde : !S.kid || S.kid !== S.ids.links.kunde;
   S.zeilen = gruppen.flatMap(g => FELDER[g].map(([f, label, adr]) => {
     const l = S.links[g]?.[f], r = S.rechts[g]?.[f];
     return { key: `${g}.${f}`, gruppe: g, feld: f, label, adr: !!adr, links: l ?? '', rechts: r ?? '', diff: !gleich(l, r) };
   }));
   return S;
 }
-/** Standardwahl: Anschriften immer von der Zielseite („vorhanden“), weitere Kunden-Nrn. vereinigt, sonst Zielseite – ein leeres Feld der Zielseite übernimmt den Wert der anderen */
+/** Standardwahl: Anschriften immer von der Zielseite („vorhanden“), weitere Kunden-Nrn. vereinigt, sonst Zielseite – ein leeres Feld der Zielseite übernimmt den Wert der anderen.
+ *  Gehören die Seiten eines Anlagen-Falls zu verschiedenen Kunden (S.kundeVerschieden), kommt die ganze Kundengruppe von der Zielseite (keine fremde Kunden-Nr., kein fremdes Kürzel). */
 export function standardWahl(S, { ziel = 'links' } = {}) {
   const andere = ziel === 'links' ? 'rechts' : 'links', w = {};
-  for (const z of S.zeilen) w[z.key] = z.feld === 'nrs' && z.gruppe === 'kunde' ? 'beide' : z.adr ? ziel : (!wertText(z[ziel]) && wertText(z[andere]) ? andere : ziel);
+  for (const z of S.zeilen) w[z.key] = z.gruppe === 'kunde' && S.kundeVerschieden ? ziel : z.feld === 'nrs' && z.gruppe === 'kunde' ? 'beide' : z.adr ? ziel : (!wertText(z[ziel]) && wertText(z[andere]) ? andere : ziel);
   return w;
 }
 /** Ergebnis (Vorschau) zur Feldwahl → { kunde: {…}, objekt: {…}, anlage: {…} } (nur die Gruppen des Falls) */
@@ -293,7 +298,7 @@ function zeilenUebernehmen(B, fall, ctx, opt, neuerKunde = null) {
   const aus = new Set();
   for (const z of P.zeilen) { for (const d of z.kdiff || []) aus.add(`${z.zeile}|kunde|${d.k}`); z.ob.forEach((ob, i) => { for (const d of ob.diff || []) if (d.k === 'oadr' || d.k === 'oname') aus.add(`${z.zeile}|${i}|${d.k}`); }); }
   const L = aenderungenAus(P, { aus: new Set(), rueckfragen: {}, kuendigen: new Set(), aenderungAus: aus },
-    { hol: ctx.hol, alle: ctx.alle, uid: ctx.uid, datei: fall.quelle?.datei || 'Klärungsliste', datum: ctx.datum, zeit: ctx.zeit, von: ctx.von, typen: ctx.db?.typen || {}, darfTypen: false, protokoll: false });
+    { hol: ctx.hol, alle: ctx.alle, uid: ctx.uid, datei: fall.quelle?.datei || 'Klärungsliste', datum: ctx.datum, zeit: ctx.zeit, von: ctx.von, typen: ctx.db?.typen || {}, darfTypen: !!ctx.darfTypen, eigenerTyp: ctx.eigenerTyp, protokoll: false });
   let neuKunde = '', anlagenNeu = 0;
   for (const o of L.ops) {
     let felder = o.felder;
@@ -432,6 +437,8 @@ export function zusammenfuehrenAnlage(zielId, importDaten, felderWahl, speicher,
     quelleAnlage(B, q, zielId, c, null);
   } else {
     const ids = idsVon('anlage', zielId, c.hol), S = { gruppen: ['kunde', 'objekt', 'anlage'], links: werteVon(ids, c.hol), rechts: { kunde: importDaten?.kunde || {}, objekt: importDaten?.objekt || {}, anlage: importDaten?.anlage || {} } };
+    const ik = kNrs(importDaten?.kunde).map(x => x.toLowerCase());   // Importdaten einer anderen Firma (keine gemeinsame Kunden-Nr.): Kundengruppe nur bei ausdrücklicher Wahl
+    S.kundeVerschieden = !!importDaten?.kunde && Object.keys(importDaten.kunde).length > 0 && !kNrs(S.links.kunde).some(n => ik.includes(n.toLowerCase()));
     S.zeilen = S.gruppen.flatMap(g => FELDER[g].map(([f, label, adr]) => ({ key: `${g}.${f}`, gruppe: g, feld: f, label, adr: !!adr, links: S.links[g][f] ?? '', rechts: S.rechts[g][f] ?? '' })));
     anlageZielOps(B, zielId, ergebnis(S, felderWahl || {}), S.gruppen, c, { andere: S.rechts, importiert: importDaten?.importiert || null });
   }
@@ -448,7 +455,7 @@ function kundenPaar(a, b) {
   const nv = nameVergleich(a.name, b.name), av = adrLeer(a) || adrLeer(b) ? 'ergaenzbar' : adrVergleich(adrN(a), adrN(b));
   if (gemeinsam) return nv.stufe === 'verschieden' ? 'gleiche Kunden-Nr., anderer Name' : av === 'widerspruch' ? 'gleiche Kunden-Nr., Anschrift weicht ab' : 'gleiche Kunden-Nr.';
   if (nv.stufe === 'verschieden') return null;
-  if (av === 'widerspruch') return na.length && nb.length ? null : 'ähnlicher Name, Anschrift weicht ab';
+  if (av === 'widerspruch') return na.length && nb.length ? null : `${nv.stufe === 'gleich' ? 'gleicher' : 'ähnlicher'} Name, Anschrift weicht ab`;
   if (nv.stufe === 'gleich') return av === 'gleich' ? 'gleicher Name und Anschrift' : 'gleicher Name, Anschrift nicht belegt';
   return 'ähnlicher Name';
 }
@@ -467,7 +474,12 @@ function anlagenPaar(a, b, oa, ob) {
  */
 export function doppelSuchen(bestand) {
   const vorhanden = new Set((bestand.klaerungen || []).map(k => k.schluessel).filter(Boolean)), out = [];
-  const K = (bestand.kunden || []).filter(k => !k.zusammengefuehrt && txt(k.name)), n = K.length, paare = new Set();
+  for (const k of bestand.klaerungen || []) {   // entschiedene Fälle: jedes Paar aus Kandidaten und Ziel gilt als schon geklärt (z. B. „Beide behalten“ beim Import)
+    if (k.status !== 'erledigt') continue;
+    const ids = [...new Set([...(k.kandidaten || []), k.entscheidung?.ziel].filter(Boolean))].sort();
+    for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) for (const art of ['kunde', 'anlage']) vorhanden.add(`bestand|${art}|${ids[i]}|${ids[j]}`);
+  }
+  const K = (bestand.kunden || []).filter(k => !k.zusammengefuehrt && !k.ausgeblendet && txt(k.name)), n = K.length, paare = new Set();
   const add = (i, j) => { if (i !== j) paare.add(Math.min(i, j) * n + Math.max(i, j)); };
   const gruppe = (m, key, i) => { if (!key) return; if (!m.has(key)) m.set(key, []); m.get(key).push(i); };
   const nrIdx = new Map(), wIdx = new Map(), NS = K.map(k => nameSchluessel(k.name));

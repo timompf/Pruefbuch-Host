@@ -351,5 +351,42 @@ const ROWS4 = [z('Jacobs Kunststoff GmbH', '7008', 'Spritzerei', { ort: '30880 L
   pruefe(dt < 3000, `Doppelsuche 2001 Kunden / 6000 Anlagen in ${dt} ms (< 3 s)`);
 }
 
+// ---------- Fix-Runde 1
+{ // 1. Anlagen-Fall mit fremdem Kunden (Rückfrage „später“, doppelte ANr): Kunden-Nr./Kürzel der anderen Firma nie im Standard übernommen
+  const s = speicherNeu([K('k1', { name: 'Albers Haustechnik GmbH', nr: '7001', nrs: [], kz: '', strasse: 'Lindenweg 3', plz: '30159', ort: 'Hannover' }), O('o1', { kunde: 'k1', name: 'Werk Nord' }),
+    An('a1', { objekt: 'o1', typ: 'BMA', anr: '4711', bez: 'BMA 4711', vertrag: 'Basis', techniker: 'Jörg Müller' })]);
+  const row = z('Hansen Druck GmbH', '7010', 'Druckhaus', { kz: 'HAD', ort: '30171 Hannover', str: 'Kanalweg 2', anr: '4711' });
+  const P0 = kundenPlanen([H, row], { einheit: 'min' }, dbAus(s));
+  importiere(s, [row], { rueckfragen: { [P0.rueckfragen[0].schluessel]: 'spaeter' } });
+  const f = fall(s, x => x.grund === 'doppelte Anlagennummer');
+  const S = KL.seiten(f, ctxFuer(s)), E = KL.ergebnis(S, {});
+  pruefe(S.kundeVerschieden && JSON.stringify(E.kunde.nrs) === '[]' && E.kunde.kz === '' && E.kunde.nr === '7001' && E.kunde.name === 'Albers Haustechnik GmbH', 'anderer Kunde: Kundengruppe standardmäßig ganz vom Ziel (keine fremde Nr., kein fremdes Kürzel)', E.kunde);
+  pruefe(KL.standardWahl(S)['kunde.nrs'] === 'links' && KL.standardWahl(S)['kunde.kz'] === 'links', 'Standardwahl Kunde: links', KL.standardWahl(S));
+  const r = KL.entscheiden(f, 'zusammen', {}, s, ctxFuer(s));
+  pruefe(r.ok && JSON.stringify(s.hol('k1').nrs) === '[]' && !s.hol('k1').kz, 'Zusammenführen ohne Wahl: Kunde der vorhandenen Anlage unverändert', s.hol('k1'));
+  const s2 = speicherNeu([K('k1', { name: 'A GmbH', nr: '1', kz: '' }), O('o1', { kunde: 'k1', name: 'X' }), An('a1', { objekt: 'o1', typ: 'BMA', anr: '9' })]);
+  KL.zusammenfuehrenAnlage('a1', { kunde: { name: 'B GmbH', nr: '2', kz: 'BB' }, objekt: {}, anlage: { anr: '9' } }, {}, s2, ctxFuer(s2));
+  pruefe(!s2.hol('k1').kz && JSON.stringify(s2.hol('k1').nrs || []) === '[]', 'zusammenfuehrenAnlage mit Importdaten anderer Firma: Kunde unverändert', s2.hol('k1'));
+}
+{ // 3./9. Doppelsuche: ausgeblendete Kunden übersprungen; entschiedene Fälle (Kandidaten + Ziel) zählen als vorhanden; gleicher Name → „gleicher Name, Anschrift weicht ab“
+  const kunden = [{ id: 'k1', name: 'Meyer Bau GmbH', nr: '1', strasse: 'A 1', plz: '30159', ort: 'Hannover' }, { id: 'k2', name: 'Meyer Bau GmbH', nr: '', strasse: 'B 2', plz: '31134', ort: 'Hildesheim' },
+    { id: 'k3', name: 'Otte Glas GmbH', nr: '3', strasse: 'C 3', plz: '30161', ort: 'Hannover' }, { id: 'k4', name: 'Otte Glas', nr: '4', strasse: 'C 3', plz: '30161', ort: 'Hannover', ausgeblendet: { behalten: 'k3' } },
+    { id: 'k5', name: 'Runge Holz GmbH', nr: '5', strasse: 'D 4', plz: '30161', ort: 'Hannover' }, { id: 'k6', name: 'Runge Holz', nr: '6', strasse: 'D 4', plz: '30161', ort: 'Hannover' }];
+  const kl = [{ id: 'x', schluessel: 'kunde|6|runge holz', art: 'kunde', status: 'erledigt', kandidaten: ['k5'], entscheidung: { aktion: 'beide', ziel: 'k6' } }];
+  const D = KL.doppelSuchen({ kunden, objekte: [], anlagen: [], klaerungen: kl });
+  const g = D.find(d => d.kandidaten.includes('k1') && d.kandidaten.includes('k2'));
+  pruefe(g && g.grund === 'gleicher Name, Anschrift weicht ab', 'gleicher Name, Anschrift weicht ab (nicht „ähnlicher Name“)', D);
+  pruefe(!D.some(d => d.kandidaten.includes('k4')), 'ausgeblendeter Kunde übersprungen', D);
+  pruefe(!D.some(d => d.kandidaten.includes('k5') && d.kandidaten.includes('k6')), 'entschiedenes Paar (Kandidat + Ziel) nicht wieder vorgeschlagen', D);
+}
+{ // 5. Leseoptionen des Imports: Technikerzuordnung aus der Vorschau gilt auch in der Klärungsliste
+  const s = speicherNeu(BESTAND4());
+  importiere(s, [z('Jacobs Kunststoff GmbH', '7008', 'Spritzerei', { ort: '30880 Laatzen', str: 'Werkstr. 8', typ: 'Einbruchmeldeanlage', anr: '8300', tech: 'MAYER KARL' })], { technikerWahl: { 'mayer karl': 'Anna Fischer' } });
+  const f = fall(s, x => x.art === 'anlage');
+  pruefe(f.optionen?.technikerWahl?.['mayer karl'] === 'Anna Fischer' && f.optionen?.unbekannteTypen, 'Klärungsfall speichert Technikerwahl und Umgang mit unbekannten Typen', f.optionen);
+  const r = KL.entscheiden(f, 'beide', {}, s, ctxFuer(s));
+  pruefe(r.ok && s.alle('anlage').find(a => a.typ === 'EMA')?.techniker === 'Anna Fischer', 'Technikerwahl beim Übernehmen angewandt', s.alle('anlage').map(a => a.techniker));
+}
+
 console.log(`Klärungsliste: ${ok} bestanden, ${nok} fehlgeschlagen`);
 process.exit(nok ? 1 : 0);

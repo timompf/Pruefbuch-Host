@@ -10,7 +10,7 @@ const Z = { suche: '', art: '', grund: '', status: 'offen', fall: {}, dok: {}, m
 /** Speicher für anwenden() über speicher.js (wie beim Import): Rücksetzen mit Schnappschuss, neue Datensätze spurlos verwerfen */
 const SPEICHER = { hol, speichere, alle: art => liste(art), schnappschuss, zuruecksetzen, entferne: verwerfeNeu };
 const ctx = (extra = {}) => ({ hol, alle: art => liste(art), uid: art => uid(art[0]), von: S.benutzer?.name || '', datum: heute(), zeit: jetztIso(),   // Ortszeit für den Verlauf
-  db: { benutzer: F.technikerListe(), vertraege: F.listen().vertrag, hersteller: F.herstellerListe(), typen: F.KAT.typen, vorlagen: hol('importvorlagen') || {} }, ...extra });
+  db: { benutzer: F.technikerListe(), vertraege: F.listen().vertrag, hersteller: F.herstellerListe(), typen: F.KAT.typen, vorlagen: hol('importvorlagen') || {} }, darfTypen: F.darf(3), eigenerTyp: F.eigenerTyp, ...extra });
 export const offeneKlaerungen = () => liste('klaerung', k => k.status !== 'erledigt').length;
 const zustand = fid => (Z.fall[fid] = Z.fall[fid] || { wahl: {}, links: '', richtung: 'links' });
 const typName = k => F.KAT?.typen?.[k]?.name || k || '';
@@ -31,8 +31,8 @@ function seitenText(f) {   // [vorhanden, importiert/zweiter] je Fall für die L
     : `${esc(an?.typName || typName(an?.typ))}${an?.anr ? ' · ' + esc(an.anr) : ''}<br><small class="mut">${esc([ik.name, an?.objekt].filter(Boolean).join(' › '))}</small>`;
   return [links, rechts];
 }
-const quelleText = f => f.bestand ? `Bestand (Doppelsuche)<br><small class="mut">${de(f.quelle?.datum || '')}</small>`
-  : `${esc(f.quelle?.datei || '')}<br><small class="mut">${de(f.quelle?.datum || '')}${(f.zeilen || []).length ? ` · Zeile ${esc(f.zeilen.join(', '))}` : ''}</small>`;
+const quelleText = f => f.bestand ? `Bestand (Doppelsuche)<br><small class="mut">${esc(de(f.quelle?.datum || ''))}</small>`
+  : `${esc(f.quelle?.datei || '')}<br><small class="mut">${esc(de(f.quelle?.datum || ''))}${(f.zeilen || []).length ? ` · Zeile ${esc(f.zeilen.join(', '))}` : ''}</small>`;
 const statusMarke = f => f.status === 'erledigt' ? '<span class="marke grau">entschieden</span>' : '<span class="marke lila">offen</span>';
 function listeHtml() {
   const alle = liste('klaerung'), n = alle.filter(k => k.status !== 'erledigt').length, s = klein(Z.suche).trim();
@@ -52,7 +52,7 @@ function listeHtml() {
       <select data-c="klStatus" aria-label="Status">${opt('offen', 'Offene', Z.status)}${opt('erledigt', 'Entschiedene', Z.status)}${opt('alle', 'Alle', Z.status)}</select></div>
     ${L.length ? `<div class="tabelle-rahmen"><table class="liste k-klaer"><thead><tr><th>Status</th><th>Art</th><th>Grund</th><th>Vorhanden</th><th>Importiert / zweiter Datensatz</th><th>Quelle</th><th></th></tr></thead><tbody>
       ${L.map(f => { const [l, r] = seitenText(f); return `<tr data-fall="${esc(f.id)}"><td>${statusMarke(f)}</td><td>${f.art === 'anlage' ? 'Anlage' : 'Kunde'}${f.bestand ? ' <small class="mut">(Bestand)</small>' : ''}</td>
-        <td>${esc(f.grund || '')}</td><td>${l}</td><td>${r}</td><td>${quelleText(f)}</td><td class="aktionen"><a class="b klein" href="#/vorgaenge/klaerung/${encodeURIComponent(f.id)}">Öffnen</a></td></tr>`; }).join('')}</tbody></table></div>`
+        <td>${esc(f.grund || '')}</td><td>${l}</td><td>${r}</td><td>${quelleText(f)}</td><td class="aktion"><a class="b klein" href="#/vorgaenge/klaerung/${encodeURIComponent(f.id)}">Öffnen</a></td></tr>`; }).join('')}</tbody></table></div>`
       : `<p class="leer">${alle.length ? 'Kein Fall passt zu Filter und Suche.' : 'Keine Klärungsfälle.'}</p>`}`;
 }
 
@@ -170,6 +170,7 @@ A.klAktion = async el => {
   if (!ok) return;
   const r = stapel(() => KL.entscheiden(hol(fid), k, opt, SPEICHER, ctx({ dateien: c.dateien })));
   if (!r.ok) { toast(r.fehler, 'fehler'); still(); return; }
+  if (P.ops.some(o => o.id === 'katalog')) F.katalogAnwenden();   // eigener Anlagentyp aus den Zeilen angelegt
   delete Z.fall[fid]; delete Z.dok[fid];
   toast(k === 'spaeter' ? 'Zurückgestellt – der Fall bleibt offen.' : `${titel}: entschieden.`);
   still();

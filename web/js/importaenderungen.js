@@ -76,7 +76,7 @@ export function aenderungenAus(P, wahl = {}, ctx = {}) {
    *  Regel: offen + gleiche Daten (ohne Zeilennummern) → nichts; offen + andere Daten → aktualisiert (Quelle, Grund, Zeilen, Import neu; Kandidaten vereinigt; Verlauf +1);
    *  erledigt + gleicher Inhalt (ohne Zeilennummern) → nichts; erledigt + anderer Inhalt → wieder offen (bisherige Entscheidung im Verlauf). */
   let klIdx = null, objIdx = null;   // einmal gelesen (große Bestände)
-  const optionen = { einheit: P.optionen?.einheit || 'min', techniker: P.optionen?.techniker || 'auto' };   // Leseoptionen des Imports: die Klärungsliste liest die Zeilen später genauso
+  const optionen = { einheit: P.optionen?.einheit || 'min', techniker: P.optionen?.techniker || 'auto', technikerWahl: { ...(P.optionen?.technikerWahl || {}) }, unbekannteTypen: P.optionen?.unbekannteTypen || 'eigen' };   // Leseoptionen des Imports: die Klärungsliste liest die Zeilen später genauso
   const klaerung = k => {
     if (!klIdx) { klIdx = new Map(); for (const x of alle('klaerung')) if (x.schluessel) klIdx.set(x.schluessel, x); }
     const vorh = klIdx.get(k.schluessel);
