@@ -63,7 +63,7 @@ with sync_playwright() as p:
     pg.on("pageerror", lambda e: fehler.append(f"pageerror: {e}"))
     pg.on("console", lambda m: fehler.append("console: " + m.text) if m.type == "error" and "Failed to load resource" not in m.text else None)
     pg.goto(URL); pg.fill("#f-name", "Anna Admin"); pg.fill("#f-login", "anna"); pg.fill("#f-passwort", "geheim123"); pg.click("text=Einrichten")
-    expect(pg.locator("h1", has_text="Übersicht")).to_be_visible()
+    expect(pg.locator("h1", has_text="Kalender")).to_be_visible()
     js(pg, """async ([k1, k2]) => { const S = await import('./js/speicher.js');
       S.speichere('kunde', 'k1', { name: 'Zeta GmbH', nr: '600', strasse: 'Weg 1', plz: '30159', ort: 'Hannover' });
       S.speichere('objekt', 'o1', { kunde: 'k1', name: 'Lager', strasse: 'Weg 1', plz: '30159', ort: 'Hannover', kontakte: [{ name: 'Herr Meier', email: 'meier@zeta.example', haupt: true }] });
@@ -260,8 +260,8 @@ with sync_playwright() as p:
         b2 = p.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--no-sandbox", "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", "--use-file-for-fake-video-capture=" + os.path.join(TMP, "kamera.mjpeg")])
         c2 = b2.new_context(viewport={"width": 1200, "height": 900}, permissions=["camera"]); s2 = c2.new_page()
         s2.on("pageerror", lambda e: fehler.append(f"pageerror (Scan): {e}")); s2.on("console", lambda m: fehler.append("console (Scan): " + m.text) if m.type == "error" and "Failed to load resource" not in m.text else None)
-        s2.goto(URL); s2.fill("#f-login", "anna"); s2.fill("#f-passwort", "geheim123"); s2.click("#anm button.primaer"); expect(s2.locator("h1", has_text="Übersicht")).to_be_visible(); s2.wait_for_timeout(1200)
-        s2.locator('[data-a="qrScannen"]').click(); expect(s2.locator("#sc-v")).to_be_visible()
+        s2.goto(URL); s2.fill("#f-login", "anna"); s2.fill("#f-passwort", "geheim123"); s2.click("#anm button.primaer"); expect(s2.locator("h1", has_text="Kalender")).to_be_visible(); s2.wait_for_timeout(1200)
+        s2.goto(URL + "/#/"); s2.locator('[data-a="qrScannen"]').click(); expect(s2.locator("#sc-v")).to_be_visible()
         try: expect(s2.locator("h1", has_text="BMA Lager")).to_be_visible(timeout=20000)                 # Code erkannt → Anlage geöffnet
         except AssertionError: raise AssertionError("Live-Scan: " + s2.url + " | " + (s2.locator("#sc-st").text_content() if s2.locator("#sc-st").count() else s2.locator("#haupt").inner_text()[:300]))
         b2.close(); print("Live-Scan: Code aus dem Kamerabild gelesen")

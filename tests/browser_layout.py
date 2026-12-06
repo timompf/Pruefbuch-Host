@@ -41,7 +41,7 @@ def einrichten(pg):
     """Administrator, Datenübernahme der Beispieldaten und eigene Testdaten mit langen Namen und leeren Feldern."""
     pg.goto(URL)
     pg.fill("#f-name", "Anna Admin"); pg.fill("#f-login", "anna"); pg.fill("#f-passwort", "geheim123"); pg.click("text=Einrichten")
-    expect(pg.locator("h1", has_text="Übersicht")).to_be_visible()
+    expect(pg.locator("h1", has_text="Kalender")).to_be_visible()
     pg.goto(URL + "/#/einstellungen/uebernahme")
     with pg.expect_file_chooser() as fc:
         pg.click("text=Sicherung wählen …")
@@ -126,7 +126,7 @@ def a_meinegeraete(ctx, ids):
 
 
 EINST = ["", "mail", "benutzer", "listen", "anlagentypen", "vorgaben", "importvorlagen", "server", "uebernahme", "geraet", "info"]
-REITER = ["uebersicht", "technik", "matrix", "pruefungen", "maengel", "termine", "einsaetze", "notizen", "dokumente", "ereignisse"]
+REITER = ["uebersicht", "technik", "matrix", "pruefungen", "maengel", "termine", "vorgaenge", "dokumente", "ereignisse"]
 
 
 def seiten(ids):
@@ -413,8 +413,40 @@ def a_suchwahl(ctx, ids):
     pg.close()
 
 
+def a_navigation2(ctx, ids):
+    """Kalender als Startseite, Anlage-Reiter Vorgänge, Anlegen in den Unterreitern von Vorgänge."""
+    c2 = ctx.browser.new_context(viewport={"width": 1400, "height": 900}); pg = seite(c2, "start")
+    pg.goto(URL); pg.fill("#f-login", "anna"); pg.fill("#f-passwort", "geheim123"); pg.click("#anm button.primaer")
+    expect(pg.locator("h1", has_text="Kalender")).to_be_visible()
+    pruef(pg.evaluate("location.hash") == "#/kalender", "nach der Anmeldung: Kalender", pg.evaluate("location.hash"))
+    gehe(pg, "#/", 0.4); pruef(pg.locator("h1", has_text="Übersicht").is_visible(), "#/ bleibt die Übersicht")
+    pg.locator(".kopf a.marke").click(); pg.wait_for_timeout(300); pruef(pg.evaluate("location.hash") == "#/kalender", "Klick auf „BMA Servicebuch“ → Kalender")
+    c2.close()
+    pg = seite(ctx); gehe(pg, "#/anlage/%s/vorgaenge" % ids["aid"], 0.6)
+    t = [x.strip().split("\n")[0] for x in pg.locator(".seitenmenue a").all_inner_texts()]
+    pruef("Vorgänge" in t and "Einsätze" not in t and "Notizen und Aufträge" not in t, "Anlage: ein Reiter „Vorgänge“", t)
+    h2 = [x.strip() for x in pg.locator("#ainhalt h2").all_inner_texts()]
+    pruef(h2 == ["Notizen und Bemerkungen", "Aufträge", "Einsätze"], "Reiter Vorgänge: Notizen, Aufträge, Einsätze", h2)
+    for alt in ("einsaetze", "notizen"):
+        gehe(pg, "#/anlage/%s/%s" % (ids["aid"], alt), 0.4)
+        pruef(pg.locator(".seitenmenue a.aktiv").inner_text().strip().startswith("Vorgänge") and pg.locator("#ainhalt h2").count() == 3, "alte Adresse …/%s zeigt den Reiter Vorgänge" % alt)
+    gehe(pg, "#/vorgaenge/instandsetzung", 0.5)
+    k = [x.strip() for x in pg.locator('.titelzeile [data-a="vgNeu"]').all_inner_texts()]
+    pruef(k == ["＋ Instandsetzung", "＋ Störungseinsatz"], "Vorgänge › Instandsetzung: Knöpfe zum Anlegen", k)
+    pg.locator('[data-a="vgNeu"][data-art="stoerung"]').click(); pg.wait_for_timeout(300)
+    suche(pg, "kartenansicht"); d = pg.locator("dialog[open]").last
+    pruef(d.locator("#f-art").input_value() == "stoerung", "nach der Anlagenwahl: Dialog mit vorgewählter Art")
+    d.locator("#f-titel").fill("Störung aus Vorgänge"); d.locator("button[value=ok]").last.click(); pg.wait_for_timeout(600)
+    pruef(pg.evaluate("location.hash").startswith("#/einsatz/"), "Einsatz angelegt und geöffnet", pg.evaluate("location.hash"))
+    gehe(pg, "#/vorgaenge/instandsetzung", 0.5); pruef(pg.locator("table.liste tr", has_text="Störung aus Vorgänge").count() == 1, "neuer Einsatz steht in der Liste")
+    gehe(pg, "#/vorgaenge/abnahme", 0.4); k = [x.strip() for x in pg.locator('.titelzeile [data-a="vgNeu"]').all_inner_texts()]
+    pruef(len(k) == 2 and k[0].startswith("＋ Abnahme"), "Vorgänge › Abnahme / SV: zwei Knöpfe", k)
+    gehe(pg, "#/vorgaenge/ibn", 0.4); pruef(pg.locator('.titelzeile [data-a="vgIbn"]').count() == 1, "Vorgänge › Inbetriebnahme: „Inbetriebnahme starten“")
+    pg.close()
+
+
 NUR_AUF_WUNSCH = {"bilder": a_bilder}
-ABSCHNITTE = {"start": a_start, "kopplung": a_kopplung, "navigation": a_navigation, "meinegeraete": a_meinegeraete, "karten": a_karten, "raster": a_raster, "datenblock": a_datenblock, "ueberlauf": a_ueberlauf, "menue": a_menue, "kalender": a_kalender, "wischen": a_wischen, "intervall": a_intervall, "suchwahl": a_suchwahl}
+ABSCHNITTE = {"start": a_start, "kopplung": a_kopplung, "navigation": a_navigation, "meinegeraete": a_meinegeraete, "karten": a_karten, "raster": a_raster, "datenblock": a_datenblock, "ueberlauf": a_ueberlauf, "menue": a_menue, "kalender": a_kalender, "wischen": a_wischen, "intervall": a_intervall, "suchwahl": a_suchwahl, "navigation2": a_navigation2}
 
 if __name__ == "__main__":
     with sync_playwright() as p:

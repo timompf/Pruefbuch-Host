@@ -73,7 +73,7 @@ export function einsatzAnsicht(el, id) {
   const e = hol(id); EID = id;
   if (!e) { el.innerHTML = '<h1>Einsatz nicht gefunden</h1>'; return; }
   const a = hol(e.anlage), fertig = e.status === 'abgeschlossen', ed = F.darf(1) && !fertig, au = e.auftrag && hol(e.auftrag);
-  const kopf = `<p class="pfad"><a href="#/">Übersicht</a> › <a href="#/anlage/${a?.id}/einsaetze">${esc(F.anlageTitel(a))}</a> › Einsatz</p>
+  const kopf = `<p class="pfad"><a href="#/">Übersicht</a> › <a href="#/anlage/${a?.id}/vorgaenge">${esc(F.anlageTitel(a))}</a> › Einsatz</p>
     <div class="titelzeile"><h1>${esc(EARTEN[e.art] || e.art)} <small class="mut">${esc(e.titel || '')}</small></h1><div class="knopfreihe"><button class="b" data-a="esDruck">Protokoll ansehen / drucken</button>${fertig ? `<button class="b" data-a="mailProtokoll" data-art="einsatz" data-id="${e.id}">Per E-Mail …</button>${revKnopf('einsatz', e)}` : ''}
     ${ed ? `${inRev(e) ? '' : '<button class="b gefahr" data-a="esWeg">Löschen</button>'}<button class="b primaer" data-a="esAbschluss">Abschließen</button>` : ''}</div></div>
     <dl class="daten esauftrag"><dt>Auftrag</dt><dd>${au ? `<b>${esc(auftragText(au))}</b> · ${esc(au.titel || '')}${F.darf(1) && !au.intern ? ` <button class="b mini" data-a="auftragBearb" data-id="${au.id}">Auftrag öffnen</button>` : ''}${F.darf(1) && au.intern ? ` <button class="b mini" data-a="auUmwandeln" data-id="${au.id}">In Auftrag umwandeln</button>` : ''}` : '<span class="mut">ohne Auftrag (vor Version 1.4 angelegt)</span>'}</dd></dl>
@@ -161,7 +161,7 @@ async function signieren(titel, name) {
 A.esPersonSign = async el => { const L = [...(hol(EID).personen || [])], p = L[+el.dataset.i], s = await signieren('Unterschrift ' + p.name, p.name); if (s) { L[+el.dataset.i] = { ...p, bild: s.bild, ts: s.ts, sid: s.sid }; setz({ personen: L }); UI.neuZeichnen(); } };
 A.esSign = async el => { const r = el.dataset.r, s = await signieren(r === 'techniker' ? 'Unterschrift Techniker' : 'Unterschrift Betreiber', r === 'techniker' ? S.benutzer.name : ''); if (s) { setz({ unterschriften: { ...(hol(EID).unterschriften || {}), [r]: s } }); UI.neuZeichnen(); } };
 A.esDruck = () => { const e = hol(EID); drucken((e.status === 'abgeschlossen' && e.protokoll) || einsatzHtml(e)); };
-A.esWeg = async () => { const e = hol(EID); if (e.rev || e.rev_nr) { toast('Ein schon einmal abgeschlossener Einsatz wird nicht gelöscht.', 'fehler'); return; } if (await frage('Einsatz löschen', 'Diesen Einsatz löschen?', 'Löschen')) { loesche(EID); const au = e.auftrag && hol(e.auftrag); if (au?.intern && !liste('einsatz', x => x.auftrag === au.id && x.id !== e.id).length) loesche(au.id); location.hash = `#/anlage/${e.anlage}/einsaetze`; } };
+A.esWeg = async () => { const e = hol(EID); if (e.rev || e.rev_nr) { toast('Ein schon einmal abgeschlossener Einsatz wird nicht gelöscht.', 'fehler'); return; } if (await frage('Einsatz löschen', 'Diesen Einsatz löschen?', 'Löschen')) { loesche(EID); const au = e.auftrag && hol(e.auftrag); if (au?.intern && !liste('einsatz', x => x.auftrag === au.id && x.id !== e.id).length) loesche(au.id); location.hash = `#/anlage/${e.anlage}/vorgaenge`; } };
 A.esAbschluss = async () => {
   const e = hol(EID);
   const fehlt = [];

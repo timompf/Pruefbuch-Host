@@ -23,12 +23,12 @@ with sync_playwright() as p:
     pg.on("pageerror", lambda e: fehler.append("pageerror: " + str(e)))
     pg.goto(URL)
     pg.fill("#f-name", "Anna Admin"); pg.fill("#f-login", "anna"); pg.fill("#f-passwort", "geheim123"); pg.click("text=Einrichten")
-    expect(pg.locator("h1", has_text="Übersicht")).to_be_visible()
+    expect(pg.locator("h1", has_text="Kalender")).to_be_visible()
     T = api("anmelden", {"login": "anna", "passwort": "geheim123"})["token"]
     api("benutzer", {"login": "joerg", "name": "Jörg Müller", "rolle": "Techniker", "passwort": "start1234", "kuerzel": "JM"}, T)
     pg.reload(); time.sleep(1.5)
 
-    pg.click("text=Kundenliste importieren")
+    pg.goto(URL + "/#/"); pg.click("text=Kundenliste importieren")
     expect(pg.locator("h1", has_text="Kundenliste importieren")).to_be_visible()
     pg.locator("#ki-datei").set_input_files(os.path.join(BSP, "servex_kundenliste.xlsx"))
     expect(kachel(pg, "Zeilen")).to_contain_text("8")

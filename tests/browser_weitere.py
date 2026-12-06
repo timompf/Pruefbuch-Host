@@ -31,7 +31,7 @@ with sync_playwright() as p:
     pg = seite(ctx, "admin")
     pg.goto(URL)
     pg.fill("#f-name", "Anna Admin"); pg.fill("#f-login", "anna"); pg.fill("#f-passwort", "geheim123"); pg.click("text=Einrichten")
-    expect(pg.locator("h1", has_text="Übersicht")).to_be_visible()
+    expect(pg.locator("h1", has_text="Kalender")).to_be_visible()
 
     # --- Datenübernahme
     pg.goto(URL + "/#/einstellungen/uebernahme")
@@ -148,7 +148,7 @@ with sync_playwright() as p:
     # --- Offline und gleichzeitige Änderung (zwei Geräte)
     ctx2 = b.new_context(viewport={"width": 1200, "height": 850})
     pg2 = seite(ctx2, "tom")
-    pg2.goto(URL); pg2.fill("#f-login", "tom"); pg2.fill("#f-passwort", "tomtom123"); pg2.click("button:has-text('Anmelden')")
+    pg2.goto(URL); pg2.fill("#f-login", "tom"); pg2.fill("#f-passwort", "tomtom123"); pg2.click("button:has-text('Anmelden')"); pg2.locator("h1", has_text="Kalender").wait_for(); pg2.goto(URL + "/#/")
     expect(pg2.locator("a", has_text="BMA Haus A")).to_be_visible()
     expect(pg2.locator('[data-a="neueAnlage"]')).to_be_visible()
     time.sleep(1.5)
@@ -172,7 +172,7 @@ with sync_playwright() as p:
     # --- Mobil
     m = b.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
     pm = seite(m, "mobil")
-    pm.goto(URL); pm.fill("#f-login", "tom"); pm.fill("#f-passwort", "tomtom123"); pm.click("button:has-text('Anmelden')")
+    pm.goto(URL); pm.fill("#f-login", "tom"); pm.fill("#f-passwort", "tomtom123"); pm.click("button:has-text('Anmelden')"); pm.locator("h1", has_text="Kalender").wait_for(); pm.goto(URL + "/#/")
     expect(pm.locator("a", has_text="BMA Haus A")).to_be_visible()
     pm.goto(URL + "/#/anlage/a1/technik"); time.sleep(0.5)
     pm.screenshot(path="/tmp/sb_mobil.png", full_page=False)
