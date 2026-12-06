@@ -25,11 +25,12 @@ const tx = (store, modus = 'readonly') => geschlossen ? leer : idb.transaction(s
 const req = r => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
 export const metaHol = k => req(tx('meta').get(k));
 export const metaSetz = (k, v) => req(tx('meta', 'readwrite').put(v, k));
-function persist(recs) {
-  if (!recs.length || S.geraet) return Promise.resolve();      // auf einem Gerät liegen die Daten verschlüsselt im Servicebuch des Geräts – die Oberfläche hält sie nur im Arbeitsspeicher
+function persist(recs, weg = []) {
+  if ((!recs.length && !weg.length) || S.geraet || !idb) return Promise.resolve();      // auf einem Gerät liegen die Daten verschlüsselt im Servicebuch des Geräts – die Oberfläche hält sie nur im Arbeitsspeicher
   return new Promise((res, rej) => {
     const t = idb.transaction('daten', 'readwrite'), s = t.objectStore('daten');
     for (const r of recs) s.put({ id: r.id, art: r.art, d: r.d, v: r.v, weg: r.weg, dirty: r.dirty, wegDirty: r.wegDirty || false });
+    for (const id of weg) s.delete(id);
     t.oncomplete = res; t.onerror = () => rej(t.error);
   });
 }
@@ -83,28 +84,47 @@ export function speichere(art, id, felder) {
     r.dirty[k] = 1;
   }
   if (r.weg && Object.keys(felder).length) { r.weg = false; r.wegDirty = false; }
-  persist([r]).catch(e => toast('Speichern auf dem Gerät fehlgeschlagen: ' + e.message, 'fehler'));
-  zaehlen(); geaendert([id]); bald();
+  geschrieben(r, true);
   return id;
 }
 export function loesche(id) {
   const r = alle.get(id); if (!r) return;
   r.weg = true; r.wegDirty = true;
-  persist([r]); zaehlen(); geaendert([id]); bald();
+  geschrieben(r, true);
 }
 function bald() { clearTimeout(timer); timer = setTimeout(abgleich, VERZUG); }
+const fehlerMelden = e => toast('Speichern auf dem Gerät fehlgeschlagen: ' + e.message, 'fehler');
+// Gebündeltes Schreiben (große Importe): während stapel(fn) merken speichere/loesche/zuruecksetzen/verwerfeNeu nur, was zu schreiben ist;
+// am Ende eine IndexedDB-Transaktion, ein zaehlen, eine Meldung mit allen Kennungen, ein bald() – auch nach einer Ausnahme in fn (nach dem Rücksetzen)
+let offenerStapel = null;   // { recs: Map(id → Datensatz), weg: Set(id), ids: Set(id), bald }
+function geschrieben(r, abgleichen) {
+  const st = offenerStapel;
+  if (!st) { persist([r]).catch(fehlerMelden); zaehlen(); geaendert([r.id]); if (abgleichen) bald(); return; }
+  st.recs.set(r.id, r); st.weg.delete(r.id); st.ids.add(r.id); if (abgleichen) st.bald = true;
+}
+/** fn (synchron) mit gebündeltem Schreiben ausführen; gibt das Ergebnis von fn zurück. Verschachtelt: der äußere Stapel schreibt. */
+export function stapel(fn) {
+  if (offenerStapel) return fn();
+  const st = offenerStapel = { recs: new Map(), weg: new Set(), ids: new Set(), bald: false };
+  try { return fn(); }
+  finally {
+    offenerStapel = null;
+    persist([...st.recs.values()], [...st.weg]).catch(fehlerMelden);
+    zaehlen(); if (st.ids.size) geaendert([...st.ids]); if (st.bald) bald();
+  }
+}
 // Rücksetzen einer Übernahme (importuebernahme.js, Spec 4.9): Stand eines Datensatzes merken und genau so wiederherstellen (Felder und ausstehende Änderungen)
 export const schnappschuss = id => { const r = alle.get(id); return r ? JSON.parse(JSON.stringify({ d: r.d, dirty: r.dirty, weg: r.weg, wegDirty: r.wegDirty || false, v: r.v })) : null; };
 export function zuruecksetzen(id, s) {
   const r = alle.get(id); if (!r || !s) return;
   Object.assign(r, { d: JSON.parse(JSON.stringify(s.d)), dirty: { ...s.dirty }, weg: s.weg, wegDirty: s.wegDirty });
-  persist([r]).catch(e => toast('Speichern auf dem Gerät fehlgeschlagen: ' + e.message, 'fehler'));
-  zaehlen(); geaendert([id]);
+  geschrieben(r, false);
 }
 /** neu angelegten, nie abgeglichenen Datensatz spurlos verwerfen (kein Löschvermerk, nichts zum Abgleichen). false, wenn er schon abgeglichen ist */
 export function verwerfeNeu(id) {
   const r = alle.get(id); if (!r || r.v > 0) return false;
   alle.delete(id); nachArt.get(r.art)?.delete(id);
+  if (offenerStapel) { offenerStapel.recs.delete(id); offenerStapel.weg.add(id); offenerStapel.ids.add(id); return true; }
   if (idb && !S.geraet) req(tx('daten', 'readwrite').delete(id)).catch(() => {});
   zaehlen(); geaendert([id]);
   return true;

@@ -86,8 +86,11 @@ const anlagenVon = (s, kid) => { const o = s.alle('objekt').filter(x => x.kunde 
     z('Alpha GmbH', '100', 'Haus A', { wint: '12', wzj: '120', tech: 'MUELLER JOERG', vertrag: 'Basis', anr: '10357', fab: 'Esser', ztyp: 'IQ8' }),
     z('Beta AG', '200', 'Werk', { str: 'Ring 2', typ: 'BMA, Videoüberwachung', anr: '20001', vertrag: 'Premium' })]);
   const A2 = aenderungenAus(P2, wahlStandard(P2), ctxFuer(s, { protokoll: true }));
-  pruefe(A2.ops.length === 0, 'Wiederholung derselben Liste: ops leer (auch kein Protokoll)', A2.ops.map(o => [o.op, o.art, o.felder]));
+  pruefe(A2.ops.length === 1 && A2.ops[0].art === 'einstellung' && A2.ops[0].id === 'importlog' && A2.ops[0].protokoll, 'Wiederholung derselben Liste: keine Daten-ops, nur das Importprotokoll (Spec 4.8)', A2.ops.map(o => [o.op, o.art, o.id, o.felder]));
   pruefe(Object.values(A2.zahlen).every(n => n === 0), 'Wiederholung: alle Zahlen 0', A2.zahlen);
+  const sP = speicherNeu([...s.recs.values()].map(r => ({ ...r, d: r.d })));
+  const rP = anwenden(A2.ops, sP, { stand: A2.stand }), logP = sP.hol('importlog')?.liste;
+  pruefe(rP.ok && logP?.length === 1 && logP[0].datei === 'liste.xlsx' && Object.values(logP[0].zahlen).every(n => n === 0), 'Import ohne Datenänderung: Protokolleintrag mit Zahlen 0', logP);
   // dieselbe Änderungsliste ein zweites Mal anwenden → abgelehnt, nichts geschrieben
   const r3 = anwenden(A.ops, s, { stand: A.stand });
   pruefe(!r3.ok && r3.fehler === FEHLER_STAND && zustand(s) === vorher, 'gleiche Änderungsliste zweimal: abgelehnt, nichts geschrieben', r3);
@@ -138,7 +141,18 @@ const anlagenVon = (s, kid) => { const o = s.alle('objekt').filter(x => x.kunde 
   pruefe(adrOps.every(o => o.felder.strasse === undefined || o.felder.strasse === 'Weg 1'), 'Straße (vorhanden) nie geändert', adrOps);
   pruefe(!A2.ops.some(o => o.id === 'o1' && ['strasse', 'plz', 'ort'].some(f => f in o.felder)), 'vorhandene Objektanschrift nie geändert', A2.ops);
   const kOp = A2.ops.find(o => o.id === 'k1');
-  pruefe(kOp && kOp.felder.plz === '99999' && kOp.felder.ort === 'Anderswo' && !('strasse' in kOp.felder), 'nur leere Felder dürfen gefüllt werden', kOp);
+  pruefe(!kOp || !['strasse', 'plz', 'ort'].some(f => f in kOp.felder), 'vorhandene Anschrift weicht ab: alle drei Anschriftsfelder verworfen (keine Mischanschrift)', kOp);
+  // teilweise befüllte Anschrift, eine abweichende Angabe (PLZ) → auch die sonst ergänzbare Angabe (Ort) wird nicht geschrieben
+  s = speicherNeu([{ id: 'k1', art: 'kunde', d: { name: 'Alpha GmbH', nr: '100', strasse: 'Weg 1', plz: '30159', ort: '' } }, ...start.slice(1)]);
+  const P3 = planen(s, rows), z3 = P3.zeilen[0];
+  z3.kdiff = [{ k: 'kadr', feld: 'Kundenanschrift', wert: { strasse: 'Weg 1', plz: '30160', ort: 'Hannover' }, art: 'ergaenzt' }];
+  z3.ob[0].diff.push({ k: 'oadr', feld: 'Objektanschrift', wert: { strasse: 'Weg 1', plz: '30159', ort: 'Linden' }, ziel: 'objekt', art: 'ergaenzt' });
+  const A3 = aenderungenAus(P3, wahlStandard(P3), ctxFuer(s)), k3 = A3.ops.find(o => o.id === 'k1'), o3 = A3.ops.find(o => o.id === 'o1');
+  pruefe((!k3 || !['strasse', 'plz', 'ort'].some(f => f in k3.felder)) && (!o3 || !['strasse', 'plz', 'ort'].some(f => f in o3.felder)), 'eine Angabe weicht ab: keine der drei Angaben geschrieben (Kunde und Objekt)', [k3, o3]);
+  // gleiche Angaben + leere ergänzen bleibt erlaubt
+  z3.kdiff = [{ k: 'kadr', feld: 'Kundenanschrift', wert: { strasse: 'Weg 1', plz: '30159', ort: 'Hannover' }, art: 'ergaenzt' }];
+  const k4 = aenderungenAus(P3, wahlStandard(P3), ctxFuer(s)).ops.find(o => o.id === 'k1');
+  pruefe(k4 && k4.felder.ort === 'Hannover' && k4.felder.plz === '30159', 'gleiche Angaben, leerer Ort: Ort ergänzt', k4);
   // Widerspruch in der Anschrift → Klärungsfall, Anschrift bleibt
   s = speicherNeu([{ id: 'k1', art: 'kunde', d: { name: 'Alpha GmbH', nr: '100', strasse: 'Weg 1', plz: '30159', ort: 'Hannover' } }]);
   const vor = s.hol('k1');
@@ -329,7 +343,7 @@ const anlagenVon = (s, kid) => { const o = s.alle('objekt').filter(x => x.kunde 
 {
   let src = fs.readFileSync(BASIS + '/web/js/speicher.js', 'utf8').replace(/^import .*$/gm, '');
   const pre = `let __n = 0; const sha256 = x => x, toast = () => {}, uid = p => p + 'u' + (++__n);\n`;
-  const MOD = path.join(BASIS, 'tests', '.speicher_mod.mjs'); fs.writeFileSync(MOD, pre + src);
+  const MOD = path.join(BASIS, 'tests', '.speicher_mod.mjs'); fs.writeFileSync(MOD, pre + src + '\nexport const __version = (id, v) => { alle.get(id).v = v; };   // nur im Test: Datensatz als abgeglichen kennzeichnen\n');
   if (!globalThis.navigator) globalThis.navigator = { onLine: false };
   let SP; try { SP = await import(pathToFileURL(MOD).href + '?' + Date.now()); } finally { fs.unlinkSync(MOD); }
   SP.S.geraet = { geraet: true };   // ohne IndexedDB (wie auf einem Gerät: nur Arbeitsspeicher)
@@ -352,6 +366,73 @@ const anlagenVon = (s, kid) => { const o = s.alle('objekt').filter(x => x.kunde 
   // verwerfeNeu nur für nie abgeglichene Datensätze
   pruefe(SP.verwerfeNeu('a1') === true && SP.hol('a1') === null, 'verwerfeNeu entfernt nie abgeglichenen Datensatz');
   pruefe(SP.verwerfeNeu('gibtsnicht') === false, 'verwerfeNeu ohne Datensatz: false');
+  SP.speichere('anlage', 'av', { objekt: 'o1', typ: 'EMA' }); SP.__version('av', 3);
+  pruefe(SP.verwerfeNeu('av') === false && SP.hol('av')?.typ === 'EMA', 'verwerfeNeu: abgeglichener Datensatz (v > 0) bleibt erhalten, false');
+  // stapel: eine Meldung mit allen Kennungen; auch bei Ausnahme (nach dem Rücksetzen) gebündelt
+  const meld = []; const ab = SP.beobachte((ids, q) => { if (q === 'lokal') meld.push([...ids]); });
+  const A2 = aenderungenAus(kundenPlanen([H, z('Epsilon SE', '500', 'Turm', { anr: '9' }), z('Zeta AG', '600', 'Bau', { anr: '8' })], { einheit: 'min' }, { kunden: SP.liste('kunde'), objekte: SP.liste('objekt'), anlagen: SP.liste('anlage'), benutzer: BENUTZER, vertraege: VERTRAEGE, typen: TYPEN }),
+    wahlStandard(), { ...ctxFuer(speicherNeu()), hol: SP.hol, alle: art => SP.liste(art) });
+  const offen1 = SP.S.offen, r3 = SP.stapel(() => anwenden(A2.ops, adapter, { stand: A2.stand }));
+  pruefe(r3.ok && meld.length === 1 && meld[0].length === A2.ops.length && A2.ops.every(o => meld[0].includes(o.id)) && SP.S.offen === offen1 + A2.ops.length,
+    'stapel: eine Meldung mit allen Kennungen, offen gezählt', [meld, SP.S.offen]);
+  meld.length = 0; const offen2 = SP.S.offen, vorher2 = JSON.stringify(SP.liste('kunde'));
+  let m = 0; const wirft2 = { ...adapter, speichere: (...x) => { if (++m === 4) throw new Error('kaputt'); return SP.speichere(...x); } };
+  const A3 = aenderungenAus(kundenPlanen([H, z('Eta KG', '700', 'Hof', { anr: '7' }), z('Theta AG', '800', 'Feld', { anr: '6' })], { einheit: 'min' }, { kunden: SP.liste('kunde'), objekte: SP.liste('objekt'), anlagen: SP.liste('anlage'), benutzer: BENUTZER, vertraege: VERTRAEGE, typen: TYPEN }),
+    wahlStandard(), { ...ctxFuer(speicherNeu()), hol: SP.hol, alle: art => SP.liste(art) });
+  const r4 = SP.stapel(() => anwenden(A3.ops, wirft2, { stand: A3.stand }));
+  pruefe(!r4.ok && meld.length === 1 && SP.S.offen === offen2 && JSON.stringify(SP.liste('kunde')) === vorher2 && A3.ops.every(o => SP.hol(o.id) === null), 'stapel mit Ausnahme: zurückgesetzt, eine Meldung', [meld, SP.S.offen, offen2]);
+  pruefe(SP.stapel(() => SP.stapel(() => 42)) === 42, 'stapel: Ergebnis von fn, verschachtelt');
+  ab();
+}
+
+// ---------- 13. Task 5b: Kündigungsgate, kein leerer Neukunde, offene Klärungsfälle ohne Zeilennummern
+{
+  // Kündigung nur mit P.optionen.vollstaendig === true (Plan mit kuendigen, Option fehlt oder false → keine Kündigungs-op)
+  const start = [
+    { id: 'k1', art: 'kunde', d: { name: 'Alpha GmbH', nr: '100', strasse: 'Weg 1', plz: '30159', ort: 'Hannover' } },
+    { id: 'o1', art: 'objekt', d: { kunde: 'k1', name: 'Haus A' } },
+    { id: 'a1', art: 'anlage', d: { objekt: 'o1', typ: 'BMA', anr: '1', vertrag: 'Basis' } }, { id: 'a2', art: 'anlage', d: { objekt: 'o1', typ: 'EMA', anr: '2', vertrag: 'Basis' } }];
+  let s = speicherNeu(start);
+  const P = planen(s, [z('Alpha GmbH', '100', 'Haus A', { anr: '1' })], { vollstaendig: true });
+  pruefe(P.kuendigen.map(a => a.id).join() === 'a2' && P.optionen.vollstaendig === true, 'Plan schlägt a2 zur Kündigung vor', P.kuendigen);
+  const kW = wahlStandard(P, { kuendigen: new Set(['a2']) });
+  pruefe(aenderungenAus(P, kW, ctxFuer(s)).ops.some(o => o.id === 'a2' && o.felder.gekuendigt), 'mit vollstaendig: Kündigung');
+  for (const opt of [undefined, {}, { vollstaendig: false }, { vollstaendig: 'ja' }]) {
+    const Px = { ...P, optionen: opt };
+    pruefe(!aenderungenAus(Px, kW, ctxFuer(s)).ops.some(o => o.id === 'a2'), `ohne optionen.vollstaendig === true keine Kündigung (${JSON.stringify(opt)})`);
+  }
+  // Neuer Kunde, dessen einzige Anlage auf „später“ steht: kein Kunde, Klärungsfall trägt die Importdaten
+  const st2 = [{ id: 'kB', art: 'kunde', d: { name: 'Beta AG', nr: '200', strasse: 'Ring 2', plz: '30161', ort: 'Hannover' } }, { id: 'oB', art: 'objekt', d: { kunde: 'kB', name: 'Werk' } },
+    { id: 'aB', art: 'anlage', d: { objekt: 'oB', typ: 'BMA', anr: '555', vertrag: 'Basis' } }];
+  s = speicherNeu(st2);
+  let P2 = planen(s, [z('Neu GmbH', '900', 'Halle', { str: 'Allee 3', anr: '555' })]);
+  let rf = P2.rueckfragen[0];
+  pruefe(rf?.fall === 'neu' && P2.zeilen[0].status === 'neu' && !P2.zeilen[0].kundeDb, 'neuer Kunde mit Rückfrage doppelte ANr', P2.rueckfragen);
+  let A2 = aenderungenAus(P2, wahlStandard(P2, { rueckfragen: { [rf.schluessel]: 'spaeter' } }), ctxFuer(s));
+  let kl = A2.ops.find(o => o.art === 'klaerung');
+  pruefe(!A2.ops.some(o => o.art === 'kunde' || o.art === 'objekt' || o.art === 'anlage') && A2.zahlen.kundenNeu === 0, 'alle Anlagen zurückgestellt: kein leerer Neukunde', A2.ops.map(o => o.op + ':' + o.art));
+  pruefe(kl && kl.felder.import.kunde.name === 'Neu GmbH' && kl.felder.import.kunde.nr === '900' && kl.felder.import.kunde.strasse === 'Allee 3' && !kl.felder.import.kunde.dbId && kl.felder.import.zeilen[0].name === 'Neu GmbH',
+    'Klärungsfall trägt die Importdaten (Kunde ohne Kennung)', kl?.felder.import);
+  const rN = anwenden(A2.ops, s, { stand: A2.stand });
+  pruefe(rN.ok && s.alle('kunde').length === 1 && s.alle('klaerung').length === 1, 'angewendet: nur der Klärungsfall', rN);
+  // derselbe neue Kunde mit einer weiteren, übernommenen Anlage: Kunde wird angelegt, der Klärungsfall verweist auf ihn
+  s = speicherNeu(st2);
+  P2 = planen(s, [z('Neu GmbH', '900', 'Halle', { str: 'Allee 3', anr: '555' }), z('Neu GmbH', '900', 'Halle', { str: 'Allee 3', typ: 'EMA', anr: '901' })]);
+  rf = P2.rueckfragen[0];
+  A2 = aenderungenAus(P2, wahlStandard(P2, { rueckfragen: { [rf.schluessel]: 'spaeter' } }), ctxFuer(s));
+  const kop = A2.ops.filter(o => o.art === 'kunde'); kl = A2.ops.find(o => o.art === 'klaerung');
+  pruefe(kop.length === 1 && kop[0].op === 'neu' && kl?.felder.import.kunde.dbId === kop[0].id && A2.ops.filter(o => o.art === 'anlage').length === 1, 'Kunde mit übernommener Anlage: angelegt, Klärungsfall verweist auf ihn', A2.ops.map(o => [o.op, o.art, o.id, o.felder.import?.kunde?.dbId]));
+  // offener Klärungsfall: umsortierte Datei (nur andere Zeilennummern) → keine op, kein neuer Verlaufseintrag
+  s = speicherNeu([{ id: 'k1', art: 'kunde', d: { name: 'Alpha GmbH', nr: '100', strasse: 'Weg 1', plz: '30159', ort: 'Hannover' } }, { id: 'k5', art: 'kunde', d: { name: 'Omega KG', nr: '555', strasse: 'Weg 5', plz: '30159', ort: 'Hannover' } }]);
+  const fall = (anr, typ = 'Brandmeldeanlage') => z('Alpha GmbH', '100', 'Haus A', { str: 'Markt 5', ort: '31134 Hildesheim', anr, typ });
+  const andere = z('Omega KG', '555', 'Lager', { str: 'Weg 5' });
+  let x = importiere(s, [andere, fall('20001'), fall('20002', 'EMA')]);
+  const K = s.alle('klaerung');
+  pruefe(x.r.ok && K.length === 1 && K[0].zeilen.join() === '3,4' && K[0].verlauf.length === 1, 'offener Fall aus Zeilen 3 und 4', K);
+  const P5 = planen(s, [fall('20002', 'EMA'), fall('20001'), andere]), A5 = aenderungenAus(P5, wahlStandard(P5), ctxFuer(s));
+  pruefe(P5.klaerungen[0]?.schluessel === K[0].schluessel && P5.klaerungen[0].zeilen.join() === '2,3' && !A5.ops.some(o => o.art === 'klaerung'), 'umsortierte Datei: offener Fall unverändert (keine op, kein Verlaufseintrag)', A5.ops.filter(o => o.art === 'klaerung'));
+  const P6 = planen(s, [fall('20002', 'EMA'), fall('20009'), andere]), A6 = aenderungenAus(P6, wahlStandard(P6), ctxFuer(s));
+  pruefe(A6.ops.some(o => o.art === 'klaerung' && o.felder.verlauf?.length === 2), 'andere Daten: offener Fall aktualisiert', A6.ops.filter(o => o.art === 'klaerung'));
 }
 
 console.log(`Übernahme: ${ok} bestanden, ${nok} fehlgeschlagen`);

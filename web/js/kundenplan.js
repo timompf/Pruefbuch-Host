@@ -6,6 +6,7 @@
 // Anlagenerkennung nach Tabelle 4.4 (anlagenabgleich.js); doppelte Anlagennummern werden zur Rückfrage (P.rueckfragen), nie zusammengeführt.
 import { nameSchluessel, nameVergleich, adresse, adrVergleich as adrVergleichN, anrKern } from './abgleich.js';
 import { anlagenErkennen, anrRein } from './anlagenabgleich.js';
+import { OHNE_VERTRAG, mitVertrag } from './vertrag.js';
 
 export const MAX_ZEILEN = 5000;
 const UML = s => String(s ?? '').toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss');
@@ -46,9 +47,8 @@ export const NAMEN = { kz: 'Kunde (Kürzel)', name: 'KdName', ortplz: 'Ort/PLZ',
 export const FELDER_EDIT = ['name', 'kz', 'nr', 'str', 'ortplz', 'bez', 'aart', 'sstr', 'sort', 'anr', 'her', 'typ', 'tech', 'wtyp', 'wint', 'wpj', 'fz', 'wzj', 'wz'];
 const RECHTSFORM = new Set(['gmbh', 'mbh', 'ag', 'kg', 'ohg', 'ug', 'co', 'eg', 'ev', 'gbr', 'se', 'inc', 'ltd', 'haftungsbeschraenkt', 'und', 'u', 'e', 'v', 'kgaa', 'cokg']);
 export const SOLL_AUS = { 1: [false, false, false, true], 2: [false, true, false, true], 3: [true, true, true, false], 4: [true, true, true, true] };   // wie im BMA Prüfbuch
-/** Spec 4.6: gekündigt = „Kein Wartungsvertrag“; „mit Vertrag“ = nicht „Kein Wartungsvertrag“ und nicht ehemalig, leer zählt mit (wie F.mitVertrag) */
-export const OHNE_VERTRAG = 'Kein Wartungsvertrag';
-const mitVertrag = a => !!a && !a.ehemalig && a.vertrag !== OHNE_VERTRAG;
+/** Spec 4.6: gekündigt = „Kein Wartungsvertrag“; „mit Vertrag“ = nicht „Kein Wartungsvertrag“ und nicht ehemalig, leer zählt mit (vertrag.js, wie F.mitVertrag) */
+export { OHNE_VERTRAG };
 const qText = s => (s || []).map((x, i) => x ? 'Q' + (i + 1) : '').filter(Boolean).join(' ') || 'keine';
 
 /** Schlüssel für ähnliche Schreibweisen: ohne Groß-/Kleinschreibung, Umlaute, Satzzeichen und Rechtsformen */
@@ -61,6 +61,27 @@ function aehnlichkeit(a, b) {   // 1 − Editierabstand / Länge
   return 1 - v[n] / Math.max(m, n);
 }
 export const aehnlichJa = (a, b) => !!a && !!b && (a === b || (Math.min(a.length, b.length) >= 5 && Math.abs(a.length - b.length) <= 4 && aehnlichkeit(a, b) >= 0.9));
+/**
+ * Alle Paare [i, j] (i < j, Reihenfolge wie die verschachtelte Schleife) mit aehnlichJa(keys[i], keys[j]), ohne Paare, bei denen beide `ohne[i]` sind.
+ * Gleiches Ergebnis wie der Vergleich jedes Paares, aber ohne quadratischen Editierabstand: nur Schlüssel ähnlicher Länge werden betrachtet
+ * (Längenunterschied und Zeichenhäufigkeit sind untere Schranken des Editierabstands); erst danach entscheidet aehnlichJa.
+ */
+export function aehnlichePaare(keys, ohne = []) {
+  const n = keys.length, len = keys.map(k => k.length), ord = [...keys.keys()].sort((a, b) => len[a] - len[b] || a - b), out = [];
+  const hist = keys.map(k => { const h = new Int16Array(37); for (let i = 0; i < k.length; i++) { const c = k.charCodeAt(i); h[c >= 97 && c <= 122 ? c - 87 : c >= 48 && c <= 57 ? c - 48 : 36]++; } return h; });
+  const abstand = (a, b, grenze) => { let p = 0, m = 0; for (let i = 0; i < 37; i++) { const d = a[i] - b[i]; if (d > 0) { if ((p += d) > grenze) return false; } else if ((m -= d) > grenze) return false; } return true; };
+  for (let x = 0; x < n; x++) {
+    const i = ord[x], li = len[i]; if (!li) continue;
+    for (let y = x + 1; y < n; y++) {
+      const j = ord[y], lj = len[j];
+      if (lj - li > Math.min(4, 0.1 * lj + 1e-9)) break;   // lj ≥ li: Längenunterschied ≤ Editierabstand ≤ 10 % der längeren (wächst mit lj nicht mehr zurück)
+      if (ohne[i] && ohne[j]) continue;
+      if (keys[i] !== keys[j] && (li < 5 || !abstand(hist[i], hist[j], 0.1 * lj + 1e-9))) continue;
+      if (aehnlichJa(keys[i], keys[j])) out.push(i < j ? [i, j] : [j, i]);
+    }
+  }
+  return out.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+}
 
 /** „PLZ Ort“ tolerant zerlegen → [plz, ort, art] mit art '' (korrekt), korr, vier (führende Null fehlte), nurplz, unklar */
 export function plzOrt(o) {
@@ -447,15 +468,15 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
   const keys = Object.keys(pool), eltern = Object.fromEntries(keys.map(x => [x, x]));
   const wurzel = x => { while (eltern[x] !== x) { eltern[x] = eltern[eltern[x]]; x = eltern[x]; } return x; };
   const eimer = {}; for (const x of keys) (eimer[pool[x].key.slice(0, 2)] = eimer[pool[x].key.slice(0, 2)] || []).push(x);
-  for (const L of Object.values(eimer)) for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++)
-    if ((pool[L[i]].quelle !== 'Bestand' || pool[L[j]].quelle !== 'Bestand') && aehnlichJa(pool[L[i]].key, pool[L[j]].key)) eltern[wurzel(L[i])] = wurzel(L[j]);
+  for (const L of Object.values(eimer)) for (const [i, j] of aehnlichePaare(L.map(x => pool[x].key), L.map(x => pool[x].quelle === 'Bestand'))) eltern[wurzel(L[i])] = wurzel(L[j]);
   const cl = {}; for (const x of keys) (cl[wurzel(x)] = cl[wurzel(x)] || []).push(x);
   const aehnlich = [];
   for (const L of Object.values(cl)) {
     if (L.length < 2 || !L.some(x => pool[x].quelle !== 'Bestand')) continue;
     const dbn = L.filter(x => pool[x].db).map(x => pool[x].name);
     aehnlich.push({ namen: L.map(x => ({ name: pool[x].name, quelle: pool[x].quelle, nrs: pool[x].nrs, zeilen: pool[x].zeilen })), ziele: dbn.length ? dbn : L.map(x => pool[x].name) });
-    for (const x of L) if (pool[x].zeilen.length) G[x][0].m.push(['warnung', `Kunde „${pool[x].name}“ kommt in ähnlicher Schreibweise vor: ${L.filter(y => y !== x).map(y => `„${pool[y].name}“`).join(', ')}. Bitte prüfen und ggf. zusammenführen.`]);
+    const qn = L.map(y => `„${pool[y].name}“`);   // einmal je Gruppe (große Gruppen: nicht je Mitglied neu)
+    L.forEach((x, i) => { if (pool[x].zeilen.length) G[x][0].m.push(['warnung', `Kunde „${pool[x].name}“ kommt in ähnlicher Schreibweise vor: ${qn.filter((_, j) => j !== i).join(', ')}. Bitte prüfen und ggf. zusammenführen.`]); });
   }
   // Kundenanschrift ergänzen
   for (const L of Object.values(G)) {
