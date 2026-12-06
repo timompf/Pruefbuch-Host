@@ -1,0 +1,358 @@
+// Tests der Übernahme eines Kundenlisten-Imports (Node, ohne Browser): node tests/import_uebernahme_test.mjs
+// Änderungsliste (aenderungenAus, rein) und Anwenden über einen austauschbaren Speicher (anwenden) – ganz oder gar nicht, mit Rücksetzen.
+// Geprüft auch gegen die echten Hilfen aus speicher.js (schnappschuss, zuruecksetzen, verwerfeNeu), ohne IndexedDB.
+import fs from 'fs'; import path from 'path'; import { fileURLToPath, pathToFileURL } from 'url';
+import { kundenPlanen } from '../web/js/kundenplan.js';
+import { aenderungenAus, WAHL_KUNDE } from '../web/js/importaenderungen.js';
+import { anwenden, FEHLER_STAND } from '../web/js/importuebernahme.js';
+
+const BASIS = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+let ok = 0, nok = 0;
+const pruefe = (b, t, x) => { if (b) ok++; else { nok++; console.log('FEHLER:', t, x === undefined ? '' : JSON.stringify(x)); } };
+const H = ['Kunde', 'KdName', 'Ort/PlZ', 'Straße', 'Kunden-Nr.', 'Zone', 'Wt-Intervall', 'Typ', 'AdName', 'Standort-Str.', 'Standort-Ort', 'Techniker', 'Vertrag', 'Zeit pro Jahr', 'Zeit pro Wartung', 'Anlagennummer', 'Fabrikat', 'Typ'];
+const z = (name, nr, bez, o = {}) => [o.kz || '', name, o.ort ?? '30159 Hannover', o.str ?? 'Weg 1', nr, o.zone || '', o.wint ?? '', o.typ ?? 'Brandmeldeanlage', bez, o.sstr || '', o.sort || '', o.tech || '', o.vertrag || '', o.wzj ?? '', o.wz ?? '', o.anr || '', o.fab || '', o.ztyp || ''];
+const TYPEN = { BMA: { name: 'Brandmeldeanlage', kurz: 'BMA' }, EMA: { name: 'Einbruchmeldeanlage', kurz: 'EMA' }, RWA: { name: 'RWA-Anlage', kurz: 'RWA' }, SIBE: { name: 'Sicherheitsbeleuchtung', kurz: 'SIBE' } };
+const VERTRAEGE = ['Basis', 'Premium', 'Kein Wartungsvertrag'];
+const BENUTZER = [{ name: 'Jörg Müller', kuerzel: 'JM' }, { name: 'Anna Fischer', kuerzel: 'AF' }];
+const OHNE = 'Kein Wartungsvertrag';
+const klon = x => JSON.parse(JSON.stringify(x));
+
+// ---------- In-Memory-Speicher mit demselben Vertrag wie der Adapter über speicher.js (Felder, Versionen, „dirty“, Löschvermerk)
+function speicherNeu(start = []) {
+  const recs = new Map();
+  for (const r of start) recs.set(r.id, { id: r.id, art: r.art, d: klon(r.d), v: r.v ?? 1, weg: !!r.weg, dirty: klon(r.dirty || {}), wegDirty: false });
+  let aufrufe = 0;
+  const s = {
+    recs, wirfBei: 0, schreibAufrufe: () => aufrufe,
+    hol: id => { const r = recs.get(id); return r && !r.weg ? { ...klon(r.d), id: r.id, _v: r.v } : null; },
+    alle: art => [...recs.values()].filter(r => r.art === art && !r.weg).map(r => ({ ...klon(r.d), id: r.id, _v: r.v })),
+    speichere(art, id, felder) {
+      aufrufe++;
+      if (s.wirfBei && aufrufe === s.wirfBei) throw new Error('Speicher voll (Test)');
+      let r = recs.get(id); if (!r) { r = { id, art, d: {}, v: 0, weg: false, dirty: {}, wegDirty: false }; recs.set(id, r); }
+      for (const [k, v] of Object.entries(felder)) { if (k === 'id' || k === '_v') continue; if (JSON.stringify(r.d[k]) === JSON.stringify(v)) continue; r.d[k] = v === undefined ? null : klon(v); r.dirty[k] = 1; }
+      if (r.weg && Object.keys(felder).length) { r.weg = false; r.wegDirty = false; }
+      return id;
+    },
+    schnappschuss: id => { const r = recs.get(id); return r ? klon({ d: r.d, dirty: r.dirty, weg: r.weg, wegDirty: r.wegDirty, v: r.v }) : null; },
+    zuruecksetzen(id, snap) { const r = recs.get(id); Object.assign(r, klon(snap)); },
+    entferne(id) { const r = recs.get(id); if (r && r.v === 0) { recs.delete(id); return true; } return false; },
+  };
+  return s;
+}
+const zustand = s => JSON.stringify([...s.recs.values()].sort((a, b) => a.id.localeCompare(b.id)));
+/** Bestand für kundenPlanen wie dbStand() in kundenimport.js */
+const dbAus = (s, typen = TYPEN) => ({
+  kunden: s.alle('kunde'), objekte: s.alle('objekt'), anlagen: s.alle('anlage').map(a => ({ ...a, ehemalig: !!a.ehemalig, gekuendigt: a.gekuendigt || null })),
+  benutzer: BENUTZER, vertraege: VERTRAEGE, hersteller: [], typen: { ...typen, ...((s.hol('katalog') || {}).typen || {}) },
+});
+let zaehler = 0;
+const ctxFuer = (s, x = {}) => ({ hol: s.hol, alle: s.alle, uid: art => `${art[0]}${++zaehler}`, datei: 'liste.xlsx', datum: '2026-12-06', zeit: '2026-12-06T10:00:00.000Z', von: 'Anna Admin',
+  typen: { ...TYPEN, ...((s.hol('katalog') || {}).typen || {}) }, eigenerTyp: name => ({ name, kurz: name.slice(0, 12), eigen: true, bloecke: [] }), darfTypen: true, protokoll: false, ...x });
+const wahlStandard = (P, x = {}) => ({ aus: new Set(), rueckfragen: {}, kuendigen: new Set(), aenderungAus: new Set(), ...x });
+const planen = (s, rows, opt = {}) => kundenPlanen([H, ...rows], { einheit: 'min', ...opt }, dbAus(s));
+/** planen + Änderungsliste + anwenden */
+function importiere(s, rows, { opt = {}, wahl = {}, ctx = {} } = {}) {
+  const P = planen(s, rows, opt), A = aenderungenAus(P, wahlStandard(P, wahl), ctxFuer(s, ctx));
+  return { P, A, r: anwenden(A.ops, s, { stand: A.stand }) };
+}
+const anlagenVon = (s, kid) => { const o = s.alle('objekt').filter(x => x.kunde === kid).map(x => x.id); return s.alle('anlage').filter(a => o.includes(a.objekt)); };
+
+// ---------- 1. Neue Kunden/Objekte/Anlagen entstehen; neuer eigener Typ; IDs aus dem eingespeisten Erzeuger
+{
+  const s = speicherNeu();
+  const { A, r } = importiere(s, [
+    z('Alpha GmbH', '100', 'Haus A', { wint: '12', wzj: '120', tech: 'MUELLER JOERG', vertrag: 'Basis', anr: '10357', fab: 'Esser', ztyp: 'IQ8' }),
+    z('Beta AG', '200', 'Werk', { str: 'Ring 2', typ: 'BMA, Videoüberwachung', anr: '20001', vertrag: 'Premium' })]);
+  pruefe(r.ok, 'Import 1 ok', r);
+  pruefe(s.alle('kunde').length === 2 && s.alle('objekt').length === 2 && s.alle('anlage').length === 3, 'zwei Kunden, zwei Objekte, drei Anlagen', [s.alle('kunde').length, s.alle('objekt').length, s.alle('anlage').length]);
+  pruefe(A.ops.every(o => o.op === 'neu' || o.id === 'katalog'), 'nur neue Datensätze (und Katalog)', A.ops.map(o => o.op + ':' + o.art));
+  pruefe(A.ops.every(o => o.op && o.art && o.id && o.felder && typeof o.grund === 'string'), 'op-Format {op, art, id, felder, grund}');
+  const kat = s.hol('katalog');
+  const xk = Object.keys(kat?.typen || {})[0];
+  pruefe(xk && kat.typen[xk].name === 'Videoüberwachung' && kat.typen[xk].eigen, 'eigener Anlagentyp im Katalog', kat);
+  const alpha = s.alle('kunde').find(k => k.name === 'Alpha GmbH'), aA = anlagenVon(s, alpha.id)[0];
+  pruefe(alpha.nr === '100' && alpha.strasse === 'Weg 1' && alpha.plz === '30159' && alpha.ort === 'Hannover', 'Kunde mit Anschrift', alpha);
+  pruefe(aA.anr === '10357' && aA.bez === 'BMA 10357' && aA.techniker === 'Jörg Müller' && aA.vertrag === 'Basis' && aA.zeit === 2 && aA.hersteller === 'Esser' && aA.modell === 'IQ8'
+    && JSON.stringify(aA.importiert) === JSON.stringify({ datei: 'liste.xlsx', datum: '2026-12-06', zeile: 2 }), 'Anlage mit Feldern und importiert {datei, datum, zeile}', aA);
+  const vid = s.alle('anlage').find(a => a.typ === xk);
+  pruefe(vid && vid.bez === 'Videoüberwac' && vid.anr === '' , 'Bezeichnung der Anlage aus dem Kürzel des neuen Typs', vid);
+  pruefe(JSON.stringify(r.zahlen) === JSON.stringify({ ...r.zahlen, kundenNeu: 2, objekteNeu: 2, anlagenNeu: 3, typen: 1, kundenGeaendert: 0, anlagenGeaendert: 0 }), 'zahlen = geschriebene Datensätze', r.zahlen);
+  pruefe(JSON.stringify(A.zahlen) === JSON.stringify(r.zahlen), 'vorhergesagte Zahlen = geschriebene', [A.zahlen, r.zahlen]);
+  pruefe(s.alle('kunde').every(k => /^k\d+$/.test(k.id)) && s.alle('anlage').every(a => /^a\d+$/.test(a.id)), 'Kennungen aus dem eingespeisten uid');
+  // 2. zweimal dieselbe Liste → zweites Mal keine Änderungen
+  const vorher = zustand(s);
+  const P2 = planen(s, [
+    z('Alpha GmbH', '100', 'Haus A', { wint: '12', wzj: '120', tech: 'MUELLER JOERG', vertrag: 'Basis', anr: '10357', fab: 'Esser', ztyp: 'IQ8' }),
+    z('Beta AG', '200', 'Werk', { str: 'Ring 2', typ: 'BMA, Videoüberwachung', anr: '20001', vertrag: 'Premium' })]);
+  const A2 = aenderungenAus(P2, wahlStandard(P2), ctxFuer(s, { protokoll: true }));
+  pruefe(A2.ops.length === 0, 'Wiederholung derselben Liste: ops leer (auch kein Protokoll)', A2.ops.map(o => [o.op, o.art, o.felder]));
+  pruefe(Object.values(A2.zahlen).every(n => n === 0), 'Wiederholung: alle Zahlen 0', A2.zahlen);
+  // dieselbe Änderungsliste ein zweites Mal anwenden → abgelehnt, nichts geschrieben
+  const r3 = anwenden(A.ops, s, { stand: A.stand });
+  pruefe(!r3.ok && r3.fehler === FEHLER_STAND && zustand(s) === vorher, 'gleiche Änderungsliste zweimal: abgelehnt, nichts geschrieben', r3);
+}
+
+// ---------- 3. Vorhandene nur geändert; importiert.zuletzt; Objekt nach Name wiederverwendet; nichts gelöscht
+{
+  const s = speicherNeu([
+    { id: 'k1', art: 'kunde', d: { name: 'Alpha GmbH', nr: '100', nrs: [], kz: '', strasse: 'Weg 1', plz: '30159', ort: 'Hannover' } },
+    { id: 'o1', art: 'objekt', d: { kunde: 'k1', name: 'Haus A', strasse: 'Weg 1', plz: '30159', ort: 'Hannover', zone: '' } },
+    { id: 'a1', art: 'anlage', d: { objekt: 'o1', typ: 'BMA', anr: '10357', bez: 'BMA 10357', techniker: 'Anna Fischer', vertrag: 'Basis', soll: [true, true, true, true], zeit: 2, importiert: { datei: 'alt.xlsx', datum: '2026-01-01', zeile: 2 } } },
+    { id: 'a9', art: 'anlage', d: { objekt: 'o1', typ: 'RWA', anr: '', bez: 'RWA', vertrag: 'Basis' } }]);
+  const ids = [...s.recs.keys()];
+  const { A, r } = importiere(s, [z('Alpha GmbH', '100', 'Haus A', { tech: 'MUELLER JOERG', wzj: '120', anr: '10357', zone: '7' }), z('Alpha GmbH', '100', 'haus a.', { typ: 'EMA', anr: '30001' })]);
+  pruefe(r.ok, 'Import 3 ok', r);
+  pruefe(s.alle('kunde').length === 1 && s.alle('objekt').length === 1, 'kein neuer Kunde, Objekt „haus a.“ = „Haus A“ wiederverwendet', s.alle('objekt'));
+  const a1 = s.hol('a1');
+  pruefe(a1.techniker === 'Jörg Müller' && a1.importiert.datei === 'alt.xlsx' && JSON.stringify(a1.importiert.zuletzt) === JSON.stringify({ datei: 'liste.xlsx', datum: '2026-12-06', zeile: 2 }), 'vorhandene Anlage geändert, importiert.zuletzt ergänzt', a1);
+  pruefe(s.hol('o1').zone === '7', 'Zone am vorhandenen Objekt', s.hol('o1'));
+  pruefe(A.ops.filter(o => o.op === 'aendern').map(o => o.id).sort().join() === 'a1,o1', 'geändert nur a1 und o1', A.ops.map(o => o.op + ':' + o.id));
+  pruefe(Object.keys(A.stand).sort().join() === 'a1,k1,o1', 'stand: berührte und vorausgesetzte Datensätze (Kunde, Objekt, Anlage)', A.stand);
+  pruefe(ids.every(id => s.hol(id)), 'nichts aus dem Bestand gelöscht');
+  pruefe(r.zahlen.anlagenGeaendert === 1 && r.zahlen.objekteGeaendert === 1 && r.zahlen.anlagenNeu === 1 && r.zahlen.objekteNeu === 0 && r.zahlen.kundenNeu === 0, 'zahlen bei Änderungen', r.zahlen);
+}
+
+// ---------- 4. Anschriften: vorhandene nie geändert, leere ergänzt (abwählbar); Schutz auch bei manipuliertem Plan
+{
+  const start = [
+    { id: 'k1', art: 'kunde', d: { name: 'Alpha GmbH', nr: '100', nrs: [], kz: '', strasse: 'Weg 1', plz: '', ort: '' } },
+    { id: 'o1', art: 'objekt', d: { kunde: 'k1', name: 'Haus A', strasse: 'Weg 1', plz: '30159', ort: 'Hannover', zone: '' } },
+    { id: 'a1', art: 'anlage', d: { objekt: 'o1', typ: 'BMA', anr: '10357', vertrag: 'Basis' } }];
+  let s = speicherNeu(start);
+  const rows = [z('Alpha GmbH', '100', 'Haus A', { anr: '10357', sstr: 'Weg 1', sort: '30159 Hannover' })];
+  const { r } = importiere(s, rows);
+  const k = s.hol('k1');
+  pruefe(r.ok && k.strasse === 'Weg 1' && k.plz === '30159' && k.ort === 'Hannover', 'leere Kundenanschrift ergänzt, Straße unverändert', k);
+  s = speicherNeu(start);
+  const P = planen(s, rows);
+  importiere(s, rows, { wahl: { aenderungAus: new Set([`${P.zeilen[0].zeile}|${WAHL_KUNDE}|kadr`]) } });
+  pruefe(s.hol('k1').plz === '', 'Ergänzung der Anschrift abwählbar', s.hol('k1'));
+  // manipulierter Plan: Änderung einer vorhandenen Anschrift darf nie als op entstehen
+  s = speicherNeu(start);
+  const P2 = planen(s, rows), z0 = P2.zeilen[0];
+  z0.kdiff.push({ k: 'kadr', feld: 'Kundenanschrift', wert: { strasse: 'Andere Str. 9', plz: '99999', ort: 'Anderswo' }, art: 'ergaenzt' });
+  z0.ob[0].diff.push({ k: 'oadr', feld: 'Objektanschrift', wert: { strasse: 'Andere Str. 9', plz: '99999', ort: 'Anderswo' }, ziel: 'objekt', art: 'ergaenzt' });
+  const A2 = aenderungenAus(P2, wahlStandard(P2), ctxFuer(s));
+  const adrOps = A2.ops.filter(o => (o.art === 'kunde' || o.art === 'objekt') && o.op === 'aendern');
+  pruefe(adrOps.every(o => o.felder.strasse === undefined || o.felder.strasse === 'Weg 1'), 'Straße (vorhanden) nie geändert', adrOps);
+  pruefe(!A2.ops.some(o => o.id === 'o1' && ['strasse', 'plz', 'ort'].some(f => f in o.felder)), 'vorhandene Objektanschrift nie geändert', A2.ops);
+  const kOp = A2.ops.find(o => o.id === 'k1');
+  pruefe(kOp && kOp.felder.plz === '99999' && kOp.felder.ort === 'Anderswo' && !('strasse' in kOp.felder), 'nur leere Felder dürfen gefüllt werden', kOp);
+  // Widerspruch in der Anschrift → Klärungsfall, Anschrift bleibt
+  s = speicherNeu([{ id: 'k1', art: 'kunde', d: { name: 'Alpha GmbH', nr: '100', strasse: 'Weg 1', plz: '30159', ort: 'Hannover' } }]);
+  const vor = s.hol('k1');
+  const x = importiere(s, [z('Alpha GmbH', '100', 'Haus A', { str: 'Markt 5', ort: '31134 Hildesheim' })], { opt: {} });
+  pruefe(x.r.ok && JSON.stringify(s.hol('k1')) === JSON.stringify(vor) && s.alle('klaerung').length === 1, 'Anschrift-Widerspruch: Klärungsfall, Kunde unverändert', s.alle('klaerung'));
+}
+
+// ---------- 5. Fehler bei op 7 von 10 (Speicher wirft) → alles zurück, Bestand identisch (auch „dirty“), neue Datensätze spurlos weg
+{
+  const s = speicherNeu([
+    { id: 'k1', art: 'kunde', d: { name: 'Alpha GmbH', nr: '100', nrs: [], kz: '', strasse: 'Weg 1', plz: '30159', ort: 'Hannover' }, dirty: { name: 1 } },
+    { id: 'o1', art: 'objekt', d: { kunde: 'k1', name: 'Haus A', zone: '' } },
+    { id: 'a1', art: 'anlage', d: { objekt: 'o1', typ: 'BMA', anr: '1', techniker: 'Anna Fischer', vertrag: 'Basis' }, dirty: { vertrag: 1 } },
+    { id: 'a2', art: 'anlage', d: { objekt: 'o1', typ: 'EMA', anr: '2', techniker: 'Anna Fischer', vertrag: 'Basis' } },
+    { id: 'a3', art: 'anlage', d: { objekt: 'o1', typ: 'RWA', anr: '3', techniker: 'Anna Fischer', vertrag: 'Basis' } }]);
+  const rows = [z('Alpha GmbH', '100', 'Haus A', { kz: 'ALPHA', anr: '1', tech: 'JM' }), z('Alpha GmbH', '100', 'Haus A', { typ: 'EMA', anr: '2', tech: 'JM' }), z('Alpha GmbH', '100', 'Haus A', { typ: 'RWA', anr: '3', tech: 'JM' }),
+    z('Gamma KG', '300', 'Halle', { anr: '4' }), z('Delta OHG', '400', 'Lager', { str: 'Allee 3', anr: '5' })];
+  const P = planen(s, rows), A = aenderungenAus(P, wahlStandard(P), ctxFuer(s));
+  pruefe(A.ops.length === 10, 'Plan mit 10 Änderungen', A.ops.map(o => o.op + ':' + o.art + ':' + o.id));
+  const vorher = zustand(s);
+  s.wirfBei = 7;
+  const r = anwenden(A.ops, s, { stand: A.stand });
+  pruefe(!r.ok && /Speicher voll/.test(r.fehler) && /nichts/.test(r.fehler), 'Fehler gemeldet', r);
+  pruefe(zustand(s) === vorher, 'Bestand nach Rücksetzen identisch (Tiefenvergleich inkl. dirty)', [JSON.parse(zustand(s)).length, JSON.parse(vorher).length]);
+  pruefe(s.schreibAufrufe() === 7, 'nach dem Fehler nichts weiter geschrieben', s.schreibAufrufe());
+  // ohne Fehler: alle 10
+  s.wirfBei = 0;
+  const r2 = anwenden(A.ops, s, { stand: A.stand });
+  pruefe(r2.ok && s.alle('kunde').length === 3 && s.hol('a1').techniker === 'Jörg Müller', 'danach ohne Fehler vollständig übernommen', r2);
+}
+
+// ---------- 6. Geänderter Stand → ok:false, nichts geschrieben; fehlender Datensatz ebenso
+{
+  const s = speicherNeu([
+    { id: 'k1', art: 'kunde', d: { name: 'Alpha GmbH', nr: '100', strasse: 'Weg 1', plz: '30159', ort: 'Hannover' } },
+    { id: 'o1', art: 'objekt', d: { kunde: 'k1', name: 'Haus A' } },
+    { id: 'a1', art: 'anlage', d: { objekt: 'o1', typ: 'BMA', anr: '1', techniker: 'Anna Fischer', vertrag: 'Basis' } }]);
+  const P = planen(s, [z('Alpha GmbH', '100', 'Haus A', { anr: '1', tech: 'JM' }), z('Alpha GmbH', '100', 'Haus B', { anr: '2' })]);
+  const A = aenderungenAus(P, wahlStandard(P), ctxFuer(s));
+  s.recs.get('a1').v = 2;   // inzwischen vom Server geändert
+  const vorher = zustand(s);
+  const r = anwenden(A.ops, s, { stand: A.stand });
+  pruefe(!r.ok && r.fehler === 'Daten haben sich geändert, bitte neu prüfen' && zustand(s) === vorher && s.schreibAufrufe() === 0, 'geänderter Stand: abgelehnt, nichts geschrieben', r);
+  s.recs.get('a1').v = 1; s.recs.get('k1').weg = true;   // Kunde inzwischen gelöscht (neues Objekt hängt an ihm)
+  const r2 = anwenden(A.ops, s, { stand: A.stand });
+  pruefe(!r2.ok && r2.fehler === FEHLER_STAND && s.schreibAufrufe() === 0, 'vorausgesetzter Datensatz fehlt: abgelehnt', r2);
+  // Version aus der Planung (ctx.version) zählt, nicht die beim Erzeugen der Änderungsliste
+  s.recs.get('k1').weg = false;
+  const A3 = aenderungenAus(P, wahlStandard(P), ctxFuer(s, { version: id => id === 'a1' ? 0 : undefined }));
+  pruefe(A3.stand.a1 === 0 && !anwenden(A3.ops, s, { stand: A3.stand }).ok, 'Stand aus der Planung', A3.stand);
+}
+
+// ---------- 7. Klärungsfall: stabiler Schlüssel, zweiter Import aktualisiert statt neu; erledigt nur bei abweichenden Daten wieder offen
+{
+  const s = speicherNeu([{ id: 'k1', art: 'kunde', d: { name: 'Alpha GmbH', nr: '100', strasse: 'Weg 1', plz: '30159', ort: 'Hannover' } }]);
+  const zeile = (o = {}) => z('Alpha GmbH', '100', 'Haus A', { str: 'Markt 5', ort: '31134 Hildesheim', anr: '20001', ...o });
+  let x = importiere(s, [zeile()]);
+  const K = () => s.alle('klaerung');
+  pruefe(x.r.ok && K().length === 1 && x.r.zahlen.klaerungenNeu === 1, 'Klärungsfall angelegt', x.r);
+  const f = K()[0];
+  pruefe(f.status === 'offen' && f.art === 'kunde' && f.schluessel === x.P.klaerungen[0].schluessel && f.grund === 'Anschrift weicht ab' && f.kandidaten.join() === 'k1'
+    && JSON.stringify(f.quelle) === JSON.stringify({ datei: 'liste.xlsx', datum: '2026-12-06', zeile: 2, von: 'Anna Admin' }) && f.import.kunde.strasse === 'Markt 5' && f.verlauf.length === 1 && f.entscheidung === null,
+  'Klärungsfall {quelle, art, grund, import, kandidaten, status, entscheidung, verlauf}', f);
+  const id = f.id;
+  // gleiche Zeile noch einmal: keine op
+  let P = planen(s, [zeile()]); let A = aenderungenAus(P, wahlStandard(P), ctxFuer(s));
+  pruefe(A.ops.length === 0, 'gleicher Klärungsfall erneut: keine op', A.ops);
+  // andere Werte, gleicher Schlüssel: vorhandenen Fall aktualisieren
+  x = importiere(s, [zeile({ anr: '20002' })], { ctx: { datei: 'liste2.xlsx' } });
+  pruefe(x.r.ok && K().length === 1 && K()[0].id === id && K()[0].verlauf.length === 2 && K()[0].quelle.datei === 'liste2.xlsx' && K()[0].import.zeilen[0].anr === '20002' && x.r.zahlen.klaerungenAktualisiert === 1 && x.r.zahlen.klaerungenNeu === 0,
+    'zweiter Import aktualisiert den Fall (kein zweiter)', K());
+  // erledigt: gleiche Daten (auch andere Zeilennummer) → nichts; abweichende Daten → wieder offen, derselbe Datensatz
+  s.speichere('klaerung', id, { status: 'erledigt', entscheidung: { aktion: 'vorhanden', von: 'Anna Admin' } });
+  P = planen(s, [z('Andere', '999', 'X'), zeile({ anr: '20002' })]); A = aenderungenAus(P, wahlStandard(P, { aus: new Set([2]) }), ctxFuer(s));
+  pruefe(!A.ops.some(o => o.art === 'klaerung'), 'erledigter Fall mit gleichen Daten wird nicht wieder geöffnet', A.ops.filter(o => o.art === 'klaerung'));
+  x = importiere(s, [zeile({ anr: '20003' })]);
+  pruefe(x.r.ok && K().length === 1 && K()[0].status === 'offen' && K()[0].entscheidung === null && K()[0].verlauf.at(-1).entscheidung?.aktion === 'vorhanden', 'erledigter Fall mit neuen Daten wieder offen (Entscheidung im Verlauf)', K()[0]);
+}
+
+// ---------- 8. Kündigung: Schreib-Gate (nur vorgeschlagen, nur mit „vollständig“, inzwischen gekündigt → übersprungen), Vermerk
+{
+  const start = [
+    { id: 'k1', art: 'kunde', d: { name: 'Alpha GmbH', nr: '100', strasse: 'Weg 1', plz: '30159', ort: 'Hannover' } },
+    { id: 'k2', art: 'kunde', d: { name: 'Beta AG', nr: '200', strasse: 'Ring 2', plz: '30161', ort: 'Hannover' } },
+    { id: 'o1', art: 'objekt', d: { kunde: 'k1', name: 'Haus A' } }, { id: 'o2', art: 'objekt', d: { kunde: 'k2', name: 'Werk' } },
+    { id: 'a1', art: 'anlage', d: { objekt: 'o1', typ: 'BMA', anr: '1', vertrag: 'Basis' } },
+    { id: 'a2', art: 'anlage', d: { objekt: 'o2', typ: 'BMA', anr: '2', vertrag: 'Premium', soll: [false, true, false, true], intervall: 6, start: 3 } },
+    { id: 'a3', art: 'anlage', d: { objekt: 'o2', typ: 'EMA', anr: '3', vertrag: 'Basis' } }];
+  const rows = [z('Alpha GmbH', '100', 'Haus A', { anr: '1' })];
+  let s = speicherNeu(start);
+  let P = planen(s, rows, { vollstaendig: true });
+  pruefe(P.kuendigen.map(a => a.id).sort().join() === 'a2,a3', 'vorgeschlagen a2, a3', P.kuendigen);
+  let A = aenderungenAus(P, wahlStandard(P, { kuendigen: new Set(['a2', 'a1', 'fremd']) }), ctxFuer(s));
+  pruefe(A.ops.filter(o => o.felder.gekuendigt).map(o => o.id).join() === 'a2', 'nur angekreuzte und vorgeschlagene Anlage (nicht a1, nicht fremde Kennung)', A.ops);
+  let r = anwenden(A.ops, s, { stand: A.stand });
+  const a2 = s.hol('a2');
+  pruefe(r.ok && a2.vertrag === OHNE && JSON.stringify(a2.soll) === '[false,false,false,false]' && !a2.ehemalig
+    && JSON.stringify(a2.gekuendigt) === JSON.stringify({ datum: '2026-12-06', datei: 'liste.xlsx', von: 'Anna Admin', vorher: { vertrag: 'Premium', soll: [false, true, false, true], intervall: 6, start: 3 } }) && s.hol('a3').vertrag === 'Basis',
+  'Kündigung mit Vermerk {datum, datei, von, vorher}', a2);
+  pruefe(r.zahlen.kuendigungen === 1, 'zahlen.kuendigungen', r.zahlen);
+  // Schalter aus → kuendigen leer, nichts gekündigt
+  s = speicherNeu(start);
+  P = planen(s, rows, { vollstaendig: false });
+  A = aenderungenAus(P, wahlStandard(P, { kuendigen: new Set(['a2', 'a3']) }), ctxFuer(s));
+  pruefe(P.kuendigen.length === 0 && !A.ops.some(o => o.felder.gekuendigt), 'ohne „vollständig“: keine Kündigung', A.ops);
+  // inzwischen gekündigt → übersprungen
+  s = speicherNeu(start);
+  P = planen(s, rows, { vollstaendig: true });
+  s.recs.get('a2').d.vertrag = OHNE; s.recs.get('a3').d.ehemalig = true;
+  A = aenderungenAus(P, wahlStandard(P, { kuendigen: new Set(['a2', 'a3']) }), ctxFuer(s));
+  pruefe(!A.ops.some(o => o.felder.gekuendigt), 'inzwischen gekündigte/ehemalige Anlage übersprungen', A.ops);
+  // Kündigung laut Datei (Vertrag „Kein Wartungsvertrag“): Vermerk; abwählbar
+  s = speicherNeu(start);
+  P = planen(s, [z('Beta AG', '200', 'Werk', { str: 'Ring 2', ort: '30161 Hannover', anr: '2', vertrag: 'ohne' })]);
+  const zl = P.zeilen[0].zeile;
+  A = aenderungenAus(P, wahlStandard(P), ctxFuer(s));
+  const kop = A.ops.find(o => o.id === 'a2');
+  pruefe(kop && kop.felder.vertrag === OHNE && kop.felder.gekuendigt?.vorher?.vertrag === 'Premium' && A.zahlen.kuendigungen === 1, 'Kündigung laut Datei mit Vermerk', kop);
+  A = aenderungenAus(P, wahlStandard(P, { aenderungAus: new Set([`${zl}|0|vertrag`]) }), ctxFuer(s));
+  pruefe(!A.ops.some(o => o.id === 'a2' && (o.felder.gekuendigt || o.felder.vertrag || o.felder.soll)), 'Kündigung laut Datei abwählbar (auch die abgeschalteten Wartungsquartale)', A.ops);
+}
+
+// ---------- 9. Reaktivierung (abwählbar), einzelne Änderung abwählbar
+{
+  const start = [
+    { id: 'k1', art: 'kunde', d: { name: 'Alpha GmbH', nr: '100', strasse: 'Weg 1', plz: '30159', ort: 'Hannover' } },
+    { id: 'o1', art: 'objekt', d: { kunde: 'k1', name: 'Haus A' } },
+    { id: 'a1', art: 'anlage', d: { objekt: 'o1', typ: 'BMA', anr: '1', vertrag: OHNE, soll: [false, false, false, false], techniker: 'Anna Fischer',
+      gekuendigt: { datum: '2026-01-01', datei: 'x', von: 'y', vorher: { vertrag: 'Basis', soll: [false, false, false, true], intervall: 12, start: 5 } } } }];
+  let s = speicherNeu(start);
+  const rows = [z('Alpha GmbH', '100', 'Haus A', { anr: '1', tech: 'JM' })];
+  let { r, P } = importiere(s, rows);
+  const a = s.hol('a1');
+  pruefe(r.ok && a.vertrag === 'Basis' && JSON.stringify(a.soll) === '[false,false,false,true]' && a.intervall === 12 && a.start === 5 && a.gekuendigt?.vorher && r.zahlen.reaktivierungen === 1 && a.techniker === 'Jörg Müller', 'Reaktivierung aus gekuendigt.vorher', [a, r.zahlen]);
+  s = speicherNeu(start);
+  P = planen(s, rows); const zl = P.zeilen[0].zeile;
+  ({ r } = importiere(s, rows, { wahl: { aenderungAus: new Set([`${zl}|0|reaktivieren`]) } }));
+  pruefe(r.ok && s.hol('a1').vertrag === OHNE && s.hol('a1').techniker === 'Jörg Müller' && r.zahlen.reaktivierungen === 0, 'Reaktivierung einzeln abwählbar, Techniker trotzdem', s.hol('a1'));
+  s = speicherNeu(start);
+  ({ r } = importiere(s, rows, { wahl: { aenderungAus: new Set([`${zl}|0|techniker`]) } }));
+  pruefe(r.ok && s.hol('a1').techniker === 'Anna Fischer' && s.hol('a1').vertrag === 'Basis', 'Techniker einzeln abwählbar', s.hol('a1'));
+  // abgewählte Zeile: nichts
+  s = speicherNeu(start);
+  const A = aenderungenAus(P, wahlStandard(P, { aus: new Set([zl]) }), ctxFuer(s));
+  pruefe(A.ops.length === 0, 'abgewählte Zeile erzeugt keine op', A.ops);
+}
+
+// ---------- 10. Rückfragen doppelte ANr: neu (zusätzlich | später), ergänzen (ohne_anr | anr_ergaenzen)
+{
+  const start = [
+    { id: 'kA', art: 'kunde', d: { name: 'Alpha GmbH', nr: '100', strasse: 'Weg 1', plz: '30159', ort: 'Hannover' } },
+    { id: 'kB', art: 'kunde', d: { name: 'Beta AG', nr: '200', strasse: 'Ring 2', plz: '30161', ort: 'Hannover' } },
+    { id: 'oA', art: 'objekt', d: { kunde: 'kA', name: 'Haus A' } }, { id: 'oB', art: 'objekt', d: { kunde: 'kB', name: 'Werk' } },
+    { id: 'aA', art: 'anlage', d: { objekt: 'oA', typ: 'BMA', anr: '', vertrag: 'Basis' } }, { id: 'aB', art: 'anlage', d: { objekt: 'oB', typ: 'BMA', anr: '555', vertrag: 'Basis' } }];
+  const rows = [z('Alpha GmbH', '100', 'Haus A', { anr: '555' }), z('Alpha GmbH', '100', 'Haus B', { anr: '555', typ: 'EMA' })];
+  let s = speicherNeu(start);
+  const P = planen(s, rows), rfE = P.rueckfragen.find(x => x.fall === 'ergaenzen'), rfN = P.rueckfragen.find(x => x.fall === 'neu');
+  pruefe(rfE && rfN, 'Rückfragen ergänzen und neu vorhanden', P.rueckfragen);
+  let A = aenderungenAus(P, wahlStandard(P), ctxFuer(s));
+  pruefe(!A.ops.some(o => o.id === 'aA') && A.ops.some(o => o.op === 'neu' && o.art === 'anlage' && o.felder.anr === '555' && o.felder.typ === 'EMA'), 'Standard: ANr nicht ergänzt, zusätzliche Anlage', A.ops);
+  A = aenderungenAus(P, wahlStandard(P, { rueckfragen: { [rfE.schluessel]: 'anr_ergaenzen', [rfN.schluessel]: 'spaeter' } }), ctxFuer(s));
+  pruefe(A.ops.some(o => o.id === 'aA' && o.felder.anr === '555'), 'anr_ergaenzen schreibt die ANr', A.ops);
+  pruefe(!A.ops.some(o => o.op === 'neu' && o.art === 'anlage') && !A.ops.some(o => o.op === 'neu' && o.art === 'objekt'), 'später: keine Anlage, kein leeres Objekt', A.ops);
+  const kop = A.ops.find(o => o.art === 'klaerung');
+  pruefe(kop && kop.felder.schluessel === rfN.schluessel && kop.felder.art === 'anlage' && kop.felder.kandidaten.join() === 'aB' && kop.felder.status === 'offen' && kop.felder.import.anlage?.anr === '555', 'später: Klärungsfall mit Schlüssel der Rückfrage', kop);
+  const r = anwenden(A.ops, s, { stand: A.stand });
+  pruefe(r.ok && s.hol('aA').anr === '555' && s.alle('klaerung').length === 1 && r.zahlen.klaerungenNeu === 1, 'Rückfragen angewendet', r);
+}
+
+// ---------- 11. zahlen = tatsächlich geschriebene Datensätze (op ohne Wirkung zählt nicht); Importprotokoll (letzte 50)
+{
+  const s = speicherNeu([{ id: 'a1', art: 'anlage', d: { techniker: 'X' } }, { id: 'importlog', art: 'einstellung', d: { liste: Array.from({ length: 50 }, (_, i) => ({ datum: 'alt' + i })) } }]);
+  const ops = [
+    { op: 'aendern', art: 'anlage', id: 'a1', felder: { techniker: 'X' }, grund: 'gleich', zaehlt: { anlagenGeaendert: 1 } },
+    { op: 'neu', art: 'kunde', id: 'kn', felder: { name: 'N' }, grund: 'neu', zaehlt: { kundenNeu: 1 } },
+    { op: 'aendern', art: 'einstellung', id: 'importlog', felder: {}, grund: 'Importprotokoll', protokoll: { datum: '2026-12-06T10:00:00.000Z', datei: 'liste.xlsx', von: 'Anna Admin' } }];
+  const r = anwenden(ops, s, { stand: { a1: 1 } });
+  pruefe(r.ok && r.zahlen.anlagenGeaendert === 0 && r.zahlen.kundenNeu === 1, 'op ohne Wirkung zählt nicht', r.zahlen);
+  const L = s.hol('importlog').liste;
+  pruefe(L.length === 50 && L[0].datum === 'alt1' && L.at(-1).datei === 'liste.xlsx' && L.at(-1).von === 'Anna Admin' && L.at(-1).zahlen.kundenNeu === 1, 'Importprotokoll: letzte 50, mit tatsächlichen Zahlen', L.at(-1));
+  // Protokoll über aenderungenAus
+  const s2 = speicherNeu();
+  const { A, r: r2 } = importiere(s2, [z('Alpha GmbH', '100', 'Haus A')], { ctx: { protokoll: true } });
+  pruefe(A.ops.at(-1).id === 'importlog' && A.ops.at(-1).art === 'einstellung' && r2.ok && s2.hol('importlog').liste.length === 1 && s2.hol('importlog').liste[0].zahlen.anlagenNeu === 1, 'Importprotokoll als letzte op', A.ops.at(-1));
+}
+
+// ---------- 12. echte Hilfen aus speicher.js (schnappschuss, zuruecksetzen, verwerfeNeu) – Rücksetzen hinterlässt nichts zum Abgleichen
+{
+  let src = fs.readFileSync(BASIS + '/web/js/speicher.js', 'utf8').replace(/^import .*$/gm, '');
+  const pre = `let __n = 0; const sha256 = x => x, toast = () => {}, uid = p => p + 'u' + (++__n);\n`;
+  const MOD = path.join(BASIS, 'tests', '.speicher_mod.mjs'); fs.writeFileSync(MOD, pre + src);
+  if (!globalThis.navigator) globalThis.navigator = { onLine: false };
+  let SP; try { SP = await import(pathToFileURL(MOD).href + '?' + Date.now()); } finally { fs.unlinkSync(MOD); }
+  SP.S.geraet = { geraet: true };   // ohne IndexedDB (wie auf einem Gerät: nur Arbeitsspeicher)
+  pruefe(typeof SP.schnappschuss === 'function' && typeof SP.zuruecksetzen === 'function' && typeof SP.verwerfeNeu === 'function', 'speicher.js: schnappschuss, zuruecksetzen, verwerfeNeu');
+  SP.speichere('kunde', 'k1', { name: 'Alpha GmbH', nr: '100', strasse: 'Weg 1', plz: '30159', ort: 'Hannover' });   // noch nicht abgeglichen (dirty)
+  SP.speichere('objekt', 'o1', { kunde: 'k1', name: 'Haus A' });
+  SP.speichere('anlage', 'a1', { objekt: 'o1', typ: 'BMA', anr: '1', techniker: 'Anna Fischer', vertrag: 'Basis' });
+  const adapter = { hol: SP.hol, alle: art => SP.liste(art), speichere: SP.speichere, schnappschuss: SP.schnappschuss, zuruecksetzen: SP.zuruecksetzen, entferne: SP.verwerfeNeu };
+  const P = kundenPlanen([H, z('Alpha GmbH', '100', 'Haus A', { anr: '1', tech: 'JM' }), z('Gamma KG', '300', 'Halle', { anr: '4' })], { einheit: 'min' },
+    { kunden: SP.liste('kunde'), objekte: SP.liste('objekt'), anlagen: SP.liste('anlage'), benutzer: BENUTZER, vertraege: VERTRAEGE, typen: TYPEN });
+  const A = aenderungenAus(P, wahlStandard(P), { ...ctxFuer(speicherNeu()), hol: SP.hol, alle: art => SP.liste(art) });
+  const bild = () => JSON.stringify(['k1', 'o1', 'a1', ...A.ops.map(o => o.id)].map(id => [id, SP.schnappschuss(id)]));
+  const vorher = bild(), offen = SP.S.offen;
+  let n = 0; const wirft = { ...adapter, speichere: (...x) => { if (++n === 3) throw new Error('kaputt'); return SP.speichere(...x); } };
+  const r = anwenden(A.ops, wirft, { stand: A.stand });
+  pruefe(!r.ok && bild() === vorher && SP.S.offen === offen, 'speicher.js: Rücksetzen stellt d und dirty wieder her, neue Datensätze verworfen', [bild(), vorher]);
+  pruefe(A.ops.filter(o => o.op === 'neu').every(o => SP.hol(o.id) === null && !SP.istLokal(o.id)), 'verworfene neue Datensätze stehen nicht zum Abgleich an');
+  const r2 = anwenden(A.ops, adapter, { stand: A.stand });
+  pruefe(r2.ok && SP.hol('a1').techniker === 'Jörg Müller', 'speicher.js: Übernahme ohne Fehler', r2);
+  // verwerfeNeu nur für nie abgeglichene Datensätze
+  pruefe(SP.verwerfeNeu('a1') === true && SP.hol('a1') === null, 'verwerfeNeu entfernt nie abgeglichenen Datensatz');
+  pruefe(SP.verwerfeNeu('gibtsnicht') === false, 'verwerfeNeu ohne Datensatz: false');
+}
+
+console.log(`Übernahme: ${ok} bestanden, ${nok} fehlgeschlagen`);
+process.exit(nok ? 1 : 0);

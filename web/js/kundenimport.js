@@ -1,19 +1,23 @@
 // BMA Servicebuch – Kundenliste importieren (Vorschau mit Prüfung je Zeile, Korrigieren, Zusammenführen) und als Excel-Datei ausgeben
-import { A, UI, $, esc, dialog, felder, lesen, toast, mehrzahl, heute, herunterladen } from './kern.js';
-import { hol, liste, speichere, S } from './speicher.js';
+import { A, UI, $, esc, dialog, felder, lesen, toast, mehrzahl, heute, herunterladen, uid } from './kern.js';
+import { hol, liste, speichere, S, schnappschuss, zuruecksetzen, verwerfeNeu } from './speicher.js';
 import * as F from './fach.js';
 import { tabelleLesen } from './importe.js';
-import { kundenPlanen, NAMEN, FELDER_EDIT, LISTE_KOPF, kundenlisteZeilen, OHNE_VERTRAG } from './kundenplan.js';
+import { kundenPlanen, NAMEN, FELDER_EDIT, LISTE_KOPF, kundenlisteZeilen } from './kundenplan.js';
 import { xlsxErzeugen } from './dateien.js';
+import { aenderungenAus } from './importaenderungen.js';
+import { anwenden } from './importuebernahme.js';
 
 const KI = { rows: null, blaetter: [], blatt: 0, datei: '', opt: { einheit: 'min', techniker: 'auto', unbekannteTypen: 'eigen', korrekturen: {}, zusammen: [], technikerWahl: {}, vollstaendig: false }, plan: null, fehler: '', filter: 'alle', aus: new Set(), kuendigen: new Set(), ergebnis: null };
 const ST = { neu: ['blau', 'neu'], geaendert: ['gelb', 'wird ergänzt/geändert'], vorhanden: ['grau', 'schon vorhanden'], doppelt: ['grau', 'doppelt'], fehler: ['rot', 'Fehler'], entfaellt: ['grau', 'entfällt'], klaerung: ['gelb', 'Zurückgestellt'] };
 const STUFE = { fehler: '⛔', warnung: '⚠️', konflikt: '⚠️', info: 'ℹ️' };
 
 function dbStand() {
-  const kunden = liste('kunde').map(k => ({ id: k.id, name: k.name, nr: k.nr, nrs: k.nrs || [], kz: k.kz || '', strasse: k.strasse, plz: k.plz, ort: k.ort }));
-  const objekte = liste('objekt').map(o => ({ id: o.id, kunde: o.kunde, name: o.name, strasse: o.strasse, plz: o.plz, ort: o.ort, zone: o.zone }));
-  const anlagen = liste('anlage').map(a => ({ id: a.id, objekt: a.objekt, typ: a.typ, anr: a.anr, bez: a.bez, knr: a.knr, techniker: a.techniker, vertrag: a.vertrag, soll: a.soll, intervall: a.intervall, start: a.start, gekuendigt: a.gekuendigt || null, zeit: a.zeit, hersteller: a.hersteller, modell: a.modell, ehemalig: !!a.ehemalig }));
+  const V = new Map(), v = x => { V.set(x.id, x._v); return x; };   // Versionsstempel zur Zeit der Planung (Spec 4.9: Bestand seit dem Planen unverändert)
+  KI.versionen = V;
+  const kunden = liste('kunde').map(v).map(k => ({ id: k.id, name: k.name, nr: k.nr, nrs: k.nrs || [], kz: k.kz || '', strasse: k.strasse, plz: k.plz, ort: k.ort }));
+  const objekte = liste('objekt').map(v).map(o => ({ id: o.id, kunde: o.kunde, name: o.name, strasse: o.strasse, plz: o.plz, ort: o.ort, zone: o.zone }));
+  const anlagen = liste('anlage').map(v).map(a => ({ id: a.id, objekt: a.objekt, typ: a.typ, anr: a.anr, bez: a.bez, knr: a.knr, techniker: a.techniker, vertrag: a.vertrag, soll: a.soll, intervall: a.intervall, start: a.start, gekuendigt: a.gekuendigt || null, zeit: a.zeit, hersteller: a.hersteller, modell: a.modell, ehemalig: !!a.ehemalig }));
   return { kunden, objekte, anlagen, benutzer: F.technikerListe(), vertraege: F.listen().vertrag, hersteller: F.herstellerListe(), typen: F.KAT.typen, vorlagen: hol('importvorlagen') || {} };
 }
 function planen() {
@@ -123,79 +127,33 @@ A.kiImport = async () => {
   const zeilen = P.zeilen.filter(z => (z.status === 'neu' || z.status === 'geaendert') && !KI.aus.has(z.zeile));
   const fz = P.zeilen.filter(z => z.status === 'fehler').length, kw = kuendigWahl(P);
   if (!await dialog('Kundenliste importieren', `<p>${mehrzahl(zeilen.length, 'Zeile wird', 'Zeilen werden')} übernommen${kw.length ? `, ${mehrzahl(kw.length, 'Anlage wird', 'Anlagen werden')} gekündigt (Kein Wartungsvertrag)` : ''}.${fz ? ` ${mehrzahl(fz, 'Zeile mit Fehler wird', 'Zeilen mit Fehler werden')} nicht übernommen.` : ''}</p>`, { okText: 'Importieren' })) return;
-  KI.ergebnis = kundenUebernehmen(P, zeilen, kw);
+  const r = kundenUebernehmen(P, zeilen, kw);
+  if (!r.ok) { toast(r.fehler, 'fehler'); neu(); KI.fehler = r.fehler; kundenImportAnsicht($('#haupt')); return; }   // nichts übernommen: neu prüfen
+  KI.ergebnis = r.text;
   Object.assign(KI, { rows: null, blaetter: [], plan: null, datei: '' }); KI.aus.clear(); KI.kuendigen.clear(); KI.opt.vollstaendig = false; KI.opt.korrekturen = {}; KI.opt.zusammen = []; KI.opt.technikerWahl = {};
   toast('Kundenliste übernommen.'); kundenImportAnsicht($('#haupt'));
 };
 
-/** Kündigungsvermerk (Spec 4.6): wann, aus welcher Datei, von wem, bisheriger Stand */
-const kuendigVermerk = a => ({ datum: heute(), datei: KI.datei, von: S.benutzer?.name || '', vorher: { vertrag: a.vertrag || '', soll: a.soll || [true, true, true, true], intervall: a.intervall ?? null, start: a.start ?? null } });
-/** Plan in Datensätze umsetzen; kuendigen: angekreuzte Kennungen aus P.kuendigen (Spec 4.6). Liefert einen Satz für die Anzeige */
-export function kundenUebernehmen(P, zeilen, kuendigen = []) {
-  const n = { k: 0, kg: 0, ku: 0, o: 0, a: 0, ag: 0, t: 0, g: 0, r: 0 };
-  // eigene Anlagentypen zuerst
-  const zurueck = o => o.zuordnung?.stufe === 'klaerung';   // Anlage in Klärung (1.6.0, Tabelle 4.4): wird nicht übernommen
-  const brauch = new Set(zeilen.flatMap(z => z.ob.filter(o => o.neuerTyp && !o.doppelt && !zurueck(o)).map(o => o.typ)));
-  if (brauch.size && F.darf(3)) {
-    const kat = hol('katalog') || {}, typen = { ...(kat.typen || {}) };
-    for (const t of P.neueTypen) if (brauch.has(t.key) && !typen[t.key]) { typen[t.key] = F.eigenerTyp(t.name); n.t++; }
-    speichere('einstellung', 'katalog', { typen, entfernt: kat.entfernt || [] }); F.katalogAnwenden();
-  }
-  const kunden = {}, objekte = {};
-  const norm = s => String(s ?? '').toLowerCase().replace(/[^0-9a-zäöüß]/g, '');
-  for (const z of zeilen) {
-    const w = z.w;
-    let kid = z.kundeDb || kunden[z.gk];
-    if (!kid) {
-      kid = speichere('kunde', null, { name: w.name, nr: w.nr, nrs: z.nrs.filter(x => x.toLowerCase() !== String(w.nr).toLowerCase()), kz: w.kz || '', strasse: z.adr?.strasse || '', plz: z.adr?.plz || '', ort: z.adr?.ort || '' });
-      kunden[z.gk] = kid; n.k++;
-    } else if (z.kdiff.length) {
-      const f = {};
-      for (const d of z.kdiff) { if (d.k === 'kname') { f.name = d.wert; n.ku++; } if (d.k === 'kz') f.kz = d.wert; if (d.k === 'nrs') f.nrs = d.wert; if (d.k === 'kadr') Object.assign(f, { strasse: d.wert.strasse, plz: d.wert.plz, ort: d.wert.ort }); }
-      speichere('kunde', kid, f); n.kg++;
-    }
-    for (const ob of z.ob) {
-      if (ob.doppelt || zurueck(ob)) continue;
-      if (ob.vorhanden) {
-        if (!ob.diff.length) continue;
-        const a = hol(ob.dbId), fa = {}, fo = {};
-        for (const d of ob.diff) {
-          if (d.ziel === 'objekt') { if (d.k === 'zone') fo.zone = d.wert; if (d.k === 'oname') fo.name = d.wert; if (d.k === 'oadr') Object.assign(fo, { strasse: d.wert.strasse, plz: d.wert.plz, ort: d.wert.ort }); }
-          else if (d.k === 'reaktivieren') {   // wieder unter Vertrag (Spec 4.6); der Kündigungsvermerk bleibt als Verlauf erhalten
-            Object.assign(fa, { vertrag: d.wert.vertrag, soll: d.wert.soll, intervall: d.wert.intervall ?? null, start: d.wert.start ?? null }); n.r++;   // null: planVon rechnet aus soll
-          } else fa[d.k] = d.wert;
-        }
-        if (fa.vertrag === OHNE_VERTRAG && a.vertrag !== OHNE_VERTRAG) { fa.gekuendigt = kuendigVermerk(a); n.g++; }   // Kündigung laut Datei: bisherigen Stand merken
-        if (Object.keys(fa).length) speichere('anlage', a.id, fa);
-        if (Object.keys(fo).length && a.objekt) speichere('objekt', a.objekt, fo);
-        n.ag++; continue;
-      }
-      const okey = `${kid}|${norm(w.bez)}`;
-      let oid = objekte[okey] || liste('objekt', o => o.kunde === kid && norm(o.name) === norm(w.bez))[0]?.id;
-      if (!oid) {
-        const ap = w.ap ? [{ name: w.ap, telefon: w.aptel || '', email: w.apmail || '', haupt: true }] : [];
-        const notiz = (z.zusatz || []).map(([t, v]) => `${t}: ${v}`).join('\n');
-        oid = speichere('objekt', null, { kunde: kid, name: w.bez, strasse: z.objAdr?.strasse || '', plz: z.objAdr?.plz || '', ort: z.objAdr?.ort || '', zone: w.fz || '', kontakte: ap,
-          ...(w.ap ? { hname: w.ap, htel: w.aptel || '', hmail: w.apmail || '' } : {}), ...(notiz ? { notiz } : {}) });
-        n.o++;
-      }
-      objekte[okey] = oid;
-      const kurz = F.KAT.typen[ob.typ]?.kurz || ob.typ;
-      speichere('anlage', null, { objekt: oid, typ: ob.typ, bez: `${kurz}${ob.anr ? ' ' + ob.anr : ''}`, anr: ob.anr, knr: z.knr || '', techniker: z.techniker, vertrag: z.vertrag || '', soll: z.soll || [true, true, true, true],
-        ...(z.intervall ? { intervall: z.intervall } : {}), zeit: z.zeit, hersteller: w.her || '', modell: w.typ || '', gruppen: [], netz: [], steuer: [], seiten: {}, importiert: { datei: KI.datei, datum: heute(), zeile: z.zeile } });
-      n.a++;
-    }
-  }
-  // Kündigung je Anlage (Spec 4.6): nur vorgeschlagene, noch mit Vertrag geführte Anlagen; nie „ehemalig“, nichts gelöscht, bisheriger Stand gemerkt
-  const vorgeschlagen = new Set((P.kuendigen || []).map(a => a.id));
-  for (const id of kuendigen) {
-    const a = hol(id); if (!a || !vorgeschlagen.has(id) || !F.mitVertrag(a)) continue;
-    speichere('anlage', id, { vertrag: OHNE_VERTRAG, soll: [false, false, false, false], gekuendigt: kuendigVermerk(a) });
-    n.g++;
-  }
+/** Speicher für die Übernahme (importuebernahme.js) über speicher.js: Rücksetzen mit Schnappschuss, neue Datensätze spurlos verwerfen */
+const SPEICHER = { hol, speichere, alle: art => liste(art), schnappschuss, zuruecksetzen, entferne: verwerfeNeu };
+/** Plan übernehmen – ganz oder gar nicht (Spec 4.9): Änderungsliste (importaenderungen.js) prüfen und schreiben (importuebernahme.js).
+ *  zeilen: gewählte Zeilen (neu/geändert); kuendigen: angekreuzte Kennungen aus P.kuendigen (Spec 4.6); rueckfragen: {schluessel: wahl} (Standard aus P);
+ *  aenderungAus: abgewählte Einzeländerungen (Kennungen siehe importaenderungen.js). → { ok: true, text, zahlen } | { ok: false, fehler } */
+export function kundenUebernehmen(P, zeilen, kuendigen = [], { rueckfragen = {}, aenderungAus = new Set() } = {}) {
+  const gewaehlt = new Set(zeilen.map(z => z.zeile));
+  const wahl = { aus: new Set(P.zeilen.filter(z => (z.status === 'neu' || z.status === 'geaendert') && !gewaehlt.has(z.zeile)).map(z => z.zeile)), rueckfragen, kuendigen: new Set(kuendigen), aenderungAus };
+  const L = aenderungenAus(P, wahl, { hol, alle: SPEICHER.alle, uid: art => uid(art[0]), datei: KI.datei, datum: heute(), zeit: new Date().toISOString(), von: S.benutzer?.name || '',
+    typen: F.KAT.typen, eigenerTyp: F.eigenerTyp, darfTypen: F.darf(3), protokoll: F.darf(3), version: id => KI.versionen?.get(id) });
+  const r = anwenden(L.ops, SPEICHER, { stand: L.stand });   // synchron: kein Abgleich dazwischen
+  if (!r.ok) return r;
+  if (L.ops.some(o => o.id === 'katalog')) F.katalogAnwenden();
   UI.neuZeichnen?.();
-  return [`${mehrzahl(n.k, 'neuer Kunde', 'neue Kunden')}`, `${mehrzahl(n.o, 'neues Objekt', 'neue Objekte')}`, `${mehrzahl(n.a, 'neue Anlage', 'neue Anlagen')}`,
-    n.kg ? `${n.kg}× Kundendaten ergänzt` : '', n.ku ? `${mehrzahl(n.ku, 'Kunde', 'Kunden')} umbenannt` : '', n.ag ? `${mehrzahl(n.ag, 'Anlage', 'Anlagen')} ergänzt/geändert` : '', n.t ? `${mehrzahl(n.t, 'eigener Anlagentyp', 'eigene Anlagentypen')} angelegt` : '', n.r ? `${mehrzahl(n.r, 'Anlage', 'Anlagen')} wieder unter Vertrag` : '', n.g ? `${mehrzahl(n.g, 'Anlage', 'Anlagen')} gekündigt` : ''].filter(Boolean).join(', ') + '.';
+  const n = r.zahlen;
+  return { ok: true, zahlen: n, text: [`${mehrzahl(n.kundenNeu, 'neuer Kunde', 'neue Kunden')}`, `${mehrzahl(n.objekteNeu, 'neues Objekt', 'neue Objekte')}`, `${mehrzahl(n.anlagenNeu, 'neue Anlage', 'neue Anlagen')}`,
+    n.kundenGeaendert ? `${n.kundenGeaendert}× Kundendaten ergänzt` : '', n.kundenUmbenannt ? `${mehrzahl(n.kundenUmbenannt, 'Kunde', 'Kunden')} umbenannt` : '', n.anlagenGeaendert ? `${mehrzahl(n.anlagenGeaendert, 'Anlage', 'Anlagen')} ergänzt/geändert` : '',
+    n.objekteGeaendert ? `${mehrzahl(n.objekteGeaendert, 'Objekt', 'Objekte')} ergänzt/geändert` : '', n.typen ? `${mehrzahl(n.typen, 'eigener Anlagentyp', 'eigene Anlagentypen')} angelegt` : '',
+    n.reaktivierungen ? `${mehrzahl(n.reaktivierungen, 'Anlage', 'Anlagen')} wieder unter Vertrag` : '', n.kuendigungen ? `${mehrzahl(n.kuendigungen, 'Anlage', 'Anlagen')} gekündigt` : '',
+    n.klaerungenNeu ? `${mehrzahl(n.klaerungenNeu, 'Klärungsfall', 'Klärungsfälle')} angelegt` : '', n.klaerungenAktualisiert ? `${mehrzahl(n.klaerungenAktualisiert, 'Klärungsfall', 'Klärungsfälle')} aktualisiert` : ''].filter(Boolean).join(', ') + '.' };
 }
 
 A.kiAusgabe = async () => {

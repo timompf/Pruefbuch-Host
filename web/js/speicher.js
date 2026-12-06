@@ -93,6 +93,22 @@ export function loesche(id) {
   persist([r]); zaehlen(); geaendert([id]); bald();
 }
 function bald() { clearTimeout(timer); timer = setTimeout(abgleich, VERZUG); }
+// Rücksetzen einer Übernahme (importuebernahme.js, Spec 4.9): Stand eines Datensatzes merken und genau so wiederherstellen (Felder und ausstehende Änderungen)
+export const schnappschuss = id => { const r = alle.get(id); return r ? JSON.parse(JSON.stringify({ d: r.d, dirty: r.dirty, weg: r.weg, wegDirty: r.wegDirty || false, v: r.v })) : null; };
+export function zuruecksetzen(id, s) {
+  const r = alle.get(id); if (!r || !s) return;
+  Object.assign(r, { d: JSON.parse(JSON.stringify(s.d)), dirty: { ...s.dirty }, weg: s.weg, wegDirty: s.wegDirty });
+  persist([r]).catch(e => toast('Speichern auf dem Gerät fehlgeschlagen: ' + e.message, 'fehler'));
+  zaehlen(); geaendert([id]);
+}
+/** neu angelegten, nie abgeglichenen Datensatz spurlos verwerfen (kein Löschvermerk, nichts zum Abgleichen). false, wenn er schon abgeglichen ist */
+export function verwerfeNeu(id) {
+  const r = alle.get(id); if (!r || r.v > 0) return false;
+  alle.delete(id); nachArt.get(r.art)?.delete(id);
+  if (idb && !S.geraet) req(tx('daten', 'readwrite').delete(id)).catch(() => {});
+  zaehlen(); geaendert([id]);
+  return true;
+}
 
 // ---------- Änderungsmeldungen an die Oberfläche
 export const beobachte = f => { hoerer.add(f); return () => hoerer.delete(f); };
