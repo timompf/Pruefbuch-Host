@@ -62,6 +62,7 @@ function uebersicht(c, a) {
       ${a.notiz ? `<p class="notiz">${esc(a.notiz)}</p>` : ''}${F.darf(2) ? `<p><button class="b klein gefahr" data-a="anlageLoeschen">Anlage löschen</button></p>` : ''}</div></div>`;
 }
 A.kundeBearb = el => import('./app.js').then(m => m.kundeBearbeiten(el.dataset.id));
+A.anlOhneWeg = el => { const a = hol(AID); speichere('anlage', AID, { ohne: (a.ohne || []).filter(x => x !== el.dataset.id) }); UI.neuZeichnen(); };
 A.objektBearb = el => import('./app.js').then(m => m.objektBearbeiten(el.dataset.id));
 A.kontaktBearb = el => import('./app.js').then(m => m.kontaktDialog(el.dataset.o, +el.dataset.i));
 A.kontaktNeu = el => import('./app.js').then(m => m.kontaktDialog(el.dataset.o));
@@ -114,10 +115,13 @@ function technik(c, a, unter) {
   for (const s of t.seiten) teile.push(['s:' + s.id, s.titel]);
   teile.push(['bereiche', 'Bereiche']);
   teile.push(['geraeteliste', 'Geräteaufstellung']);
+  if (F.fehlendePunkte(a, 'Wartung').length) teile.push(['ohne', 'Nicht vorhandene Prüfpunkte']);
   const akt = teile.find(x => x[0] === unter) ? unter : teile[0]?.[0];
   c.innerHTML = `<div class="unterreiter">${teile.map(([k, n]) => `<a href="#/anlage/${a.id}/technik/${encodeURIComponent(k)}" class="${k === akt ? 'aktiv' : ''}">${esc(n)}</a>`).join('')}</div><div id="tinhalt"></div>`;
   const z = $('#tinhalt');
-  if (akt === 'geraeteliste') geraeteliste(z, a);
+  if (akt === 'ohne') z.innerHTML = `<h2>Nicht vorhandene Prüfpunkte</h2><p class="mut">Diese Prüfpunkte erscheinen bei Wartung und Inspektion dieser Anlage nicht in der Liste; im Protokoll stehen sie als „Nicht vorhanden“. Ein Punkt kommt hierher, wenn er in einer Prüfung auf „Nicht vorhanden“ gesetzt wird.</p>
+    <ul class="schlicht fehlend">${F.fehlendePunkte(a, 'Wartung').map(x => `<li><span>${esc(x.n)}</span>${x.grund === 'ue' ? '<small class="mut">keine Übertragungseinrichtung</small>' : F.darf(1) ? `<button class="b mini" data-a="anlOhneWeg" data-id="${x.id}">wieder einblenden</button>` : ''}</li>`).join('')}</ul>`;
+  else if (akt === 'geraeteliste') geraeteliste(z, a);
   else if (akt === 'bereiche') bereicheSeite(z, a, t);
   else if (akt === 'gruppen') gruppen(z, a); else if (akt === 'steuer') steuer(z, a); else if (akt === 'netz') netz(z, a); else if (akt === 'ue') ueGeraete(z, a, t);
   else if (akt?.startsWith('s:')) seite(z, a, t.seiten.find(s => s.id === akt.slice(2)), t);

@@ -383,3 +383,5 @@ table.liste.karten td.aktionen>.b{flex:1 1 calc(50% - 6px);margin:0;justify-cont
 .sw-treffer:hover,.sw-treffer:focus-visible{border-color:var(--akzent);background:var(--akzent-h)}.sw-treffer small{color:var(--mut)}
 @media (max-width:700px){.suchwahl{grid-template-columns:minmax(0,1fr) auto}.suchwahl .sw-anzeige{grid-column:1/-1}}
 [hidden]{display:none!important}
+/* Version 1.5.4: Prüfpunkte nicht vorhandener Geräte */
+ul.fehlend li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:5px 0;border-bottom:1px solid var(--linie)}

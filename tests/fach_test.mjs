@@ -61,6 +61,9 @@ t(eq(F.felderVon({ soll: B([0, 1, 0, 1]) }).map(f => [f.t, f.von, f.bis, f.q]), 
 t(eq(F.felderVon({ soll: B([0, 0, 1, 0]) }).map(f => [f.t, f.von, f.bis, f.q]), [['Jahr', 1, 4, 3]]), 'Übersicht: ein Jahresfeld');
 t(F.felderVon({ soll: B([1, 1, 1, 1]) }).length === 4 && F.felderVon({ soll: B([1, 1, 0, 0]) }).length === 4 && F.felderVon({ soll: B([0, 0, 0, 0]) }).length === 4, 'Übersicht: sonst vier Felder');
 t(F.planText({ soll: B([0, 1, 0, 1]) }) === 'alle 6 Monate (April, Oktober)' && F.planText({ soll: B([1, 1, 1, 1]) }) === 'alle 3 Monate' && F.planText({ soll: B([0, 0, 0, 0]) }) === 'keine Wartung' && F.planText({ soll: B([0, 0, 1, 0]), intervall: 24 }) === 'alle 24 Monate (Juli)', 'Text zum Wartungsintervall');
+// Prüfpunkte nicht vorhandener Geräte (1.5.4)
+t(F.istUePunkt({ n: 'Übertragungseinheit' }) && F.istUePunkt({ n: 'Übertragung Störung' }) && F.istUePunkt({ n: 'Sonstige Übertragungen' }) && F.istUePunkt({ n: 'ÜE: Leitungsüberwachung' }) && !F.istUePunkt({ n: 'Übertragungswege (Ringe, Stichleitungen) einzeln geprüft' }) && !F.istUePunkt({ n: 'Betriebsbuch' }), 'Punkte zur Übertragungseinrichtung erkannt');
+t(F.punktFehlt({ typ: 'BMA', ohne: ['p1'] }, { id: 'p1', n: 'FAT' }) === 'ohne' && F.punktFehlt({ typ: 'BMA', ue: false }, { id: 'p2', n: 'Übertragung Feuer' }) === 'ue' && F.punktFehlt({ typ: 'BMA' }, { id: 'p2', n: 'Übertragung Feuer' }) === '' && F.punktFehlt({ typ: 'BMA' }, { id: 'p3', n: 'FBF' }) === '', 'Punkt fehlt an der Anlage: gemerkt / keine ÜE / vorhanden');
 console.log(`Fachlogik: ${ok} bestanden, ${nok} fehlgeschlagen`);
 fs.unlinkSync(MOD);
 process.exit(nok ? 1 : 0);

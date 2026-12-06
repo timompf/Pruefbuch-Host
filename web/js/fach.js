@@ -116,11 +116,18 @@ export function ueDa(a) {
   if (a.typ === 'EMA') return (a.uegeraete || []).length > 0;          // wie im Prüfbuch: nach den erfassten Übertragungsgeräten
   return a.ue === true;
 }
-/** Prüfpunkte einer Anlage für eine Prüfart (Inspektion blendet reine Wartungspunkte aus, ohne Notstrom die Akkupunkte) */
-export function bloecke(a, art) {
+/** Prüfpunkt zur Übertragungseinrichtung (entfällt ohne ÜE); „Übertragungswege (Ringe …)“ meint die Ringleitungen und zählt nicht dazu */
+export const istUePunkt = x => /^Übertragungseinheit|^Übertragung (Feuer|Störung|Sabotage|Alarm)|^Sonstige Übertragungen|(^|[^A-Za-zÄÖÜäöü])ÜE([^A-Za-zÄÖÜäöü]|$)/.test(x.n || '');
+/** Warum ein Prüfpunkt an dieser Anlage entfällt: 'ohne' = als „Nicht vorhanden“ gemerkt (a.ohne), 'ue' = keine Übertragungseinrichtung, '' = vorhanden */
+export const punktFehlt = (a, x) => (a.ohne || []).includes(x.id) ? 'ohne' : istUePunkt(x) && !ueDa(a) ? 'ue' : '';
+/** Prüfpunkte einer Anlage für eine Prüfart (Inspektion blendet reine Wartungspunkte aus, ohne Notstrom die Akkupunkte; seit 1.5.4 auch Punkte
+ *  nicht vorhandener Geräte – mit alle: true bleiben diese enthalten, z. B. für das Protokoll) */
+export function bloecke(a, art, { alle = false } = {}) {
   const ns = notstromDa(a), insp = art === 'Inspektion';
-  return typInfo(a.typ).bloecke.map(b => ({ titel: b.titel, punkte: b.punkte.filter(p => !(p.nur?.includes('W') && insp) && !(p.nur?.includes('N') && !ns)) })).filter(b => b.punkte.length);
+  return typInfo(a.typ).bloecke.map(b => ({ titel: b.titel, punkte: b.punkte.filter(p => !(p.nur?.includes('W') && insp) && !(p.nur?.includes('N') && !ns) && (alle || !punktFehlt(a, p))) })).filter(b => b.punkte.length);
 }
+/** Punkte, die an dieser Anlage entfallen: [{ ...punkt, grund: 'ohne' | 'ue' }] */
+export const fehlendePunkte = (a, art) => bloecke(a, art, { alle: true }).flatMap(b => b.punkte).map(x => ({ ...x, grund: punktFehlt(a, x) })).filter(x => x.grund);
 
 // ---------- Meldegruppen und Melder
 export const gruppenVon = a => [...(a.gruppen || [])].sort((x, y) => x.mg - y.mg);
