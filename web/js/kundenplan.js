@@ -9,6 +9,7 @@ import { anlagenErkennen, anrRein } from './anlagenabgleich.js';
 import { OHNE_VERTRAG, mitVertrag } from './vertrag.js';
 
 export const MAX_ZEILEN = 5000;
+export const MAX_AEHNLICH = 5;   // höchstens so viele ähnliche Namen je Meldung, dahinter „und n weitere“
 const UML = s => String(s ?? '').toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss');
 export const norm = h => UML(h).replace(/[^0-9a-z]/g, '');
 export const txt = v => String(v ?? '').replace(/\s+/g, ' ').trim();
@@ -393,7 +394,7 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
     if (zk) return { stufe: 'sicher', k: zk, kandidaten: [zk], grund: 'in der Vorschau zusammengeführt', erkanntUeber: 'Zusammenführung in der Vorschau', hinweise: [] };
     // Vorauswahl (notwendige Bedingungen von nameVergleich, damit große Bestände schnell bleiben): gemeinsame Wörter reichen für Teilmenge oder
     // Wortmenge ≥ 0,75, oder gleicher Anfang des zusammengeschriebenen Schlüssels und Zeichenabstand ≤ 15 % (Schreibweise ähnlich)
-    const ns = nameSchluessel(name), qw = new Set(ns.woerter), ql = ns.woerter.join('').length, qh = zeichen(ns.woerter.join('')), gem = new Map(), kand = new Set(), moeglich = [], hinweise = [];
+    const ns = nameSchluessel(name), qw = new Set(ns.woerter), ql = ns.woerter.join('').length, qh = zeichen(ns.woerter.join('')), gem = new Map(), kand = new Set(), moeglich = [], hinweise = [], aehnlichDb = [];
     for (const w of qw) for (const k of nameIdx.get('w:' + w) || []) gem.set(k, (gem.get(k) || 0) + 1);
     for (const [k, c] of gem) { const n = kInfo.get(k).nw; if (c === n || c === qw.size || c / (n + qw.size - c) >= 0.75) kand.add(k); }
     for (const c of [ns.woerter.join(''), ns.reihe.join('')]) for (const k of nameIdx.get('p:' + c.slice(0, 3)) || []) { const i = kInfo.get(k); if (zeichenAbstand(i.zh, qh) <= 0.15 * Math.max(i.kl, ql)) kand.add(k); }
@@ -401,7 +402,7 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
       const nv = nameVergleich(name, k.name); if (nv.stufe === 'verschieden') continue;
       const av = adrGegen(k);
       if (av === 'widerspruch') {
-        if (nrs.length && kNrs(k).length) hinweise.push(['warnung', `Neuer Kunde, ähnlicher Kunde vorhanden: „${k.name}“${nrText(k)} mit anderer Anschrift („${adrText(k)}“). Sind es dieselben, bitte später in der Klärungsliste zusammenführen.`]);
+        if (nrs.length && kNrs(k).length) { hinweise.push(['warnung', `Neuer Kunde, ähnlicher Kunde vorhanden: „${k.name}“${nrText(k)} mit anderer Anschrift („${adrText(k)}“). Sind es dieselben, bitte später in der Klärungsliste zusammenführen.`]); aehnlichDb.push(k.id); }
         else moeglich.push({ k, grund: 'Anschrift weicht ab', adrKonflikt: true });
       } else if (nv.stufe === 'gleich' && av === 'gleich') moeglich.push({ k, sicher: true });
       else moeglich.push({ k, grund: nv.stufe === 'gleich' ? 'gleicher Name, Anschrift nicht belegt' : 'ähnlicher Name' });
@@ -415,7 +416,7 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
     }
     const gleicheAdr = new Set(); for (const x of fAdr) for (const k of adrIdx.get(adrSchl(adrN(x))) || []) gleicheAdr.add(k);
     for (const k of gleicheAdr) hinweise.push(['info', `Neuer Kunde: gleiche Anschrift wie „${k.name}“${nrText(k)}, aber anderer Name.`]);
-    return { stufe: 'neu', kandidaten: [], grund: '', erkanntUeber: '', hinweise };
+    return { stufe: 'neu', kandidaten: [], grund: '', erkanntUeber: '', hinweise, aehnlichDb };
   }
   function klaerungText(e, L) {
     const name = L[0].w.name, fa = L.map(z => z.adr).find(x => x && e.k && adrVergleich(x, e.k) === 'widerspruch') || L.map(z => z.adr).find(Boolean);
@@ -430,6 +431,7 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
   // z.nrs/z.knr vorbelegen: Zeilen ohne Kundennamen gehören zu keiner Gruppe
   for (const z of Z) { z.kunde = { stufe: 'neu', kandidaten: [], grund: '', erkanntUeber: '' }; z.nrs = []; z.knr = z.w.nr || ''; z.gk = txt(z.w.name).toLowerCase(); if (z.gk) (G[z.gk] = G[z.gk] || []).push(z); }
   const konflikte = [], nrGruppen = {}, umbenannt = new Set(), klaerG = [];
+  const aehnlichVon = new Map(), aehnlichMerk = (kid, n) => { const l = aehnlichVon.get(kid) || []; if (!l.includes(n)) l.push(n); aehnlichVon.set(kid, l); };   // Bestandskunde → Kunden der Datei, nur per Hinweis verbunden
   for (const [nk, L] of Object.entries(G)) {
     const nrs = []; for (const z of L) { const n = z.w.nr; if (n && !nrs.some(x => x.toLowerCase() === n.toLowerCase())) nrs.push(n); }
     let nr = nrs[0] || '';
@@ -437,6 +439,7 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
     const kunde = { stufe: e.stufe, ...(k ? { dbId: k.id } : {}), kandidaten: e.kandidaten.map(x => x.id).sort(), grund: e.grund, erkanntUeber: e.erkanntUeber };
     if (e.nrT) nr = e.nrT;
     for (const h of e.hinweise) L[0].m.push(h);
+    for (const kid of e.aehnlichDb || []) aehnlichMerk(kid, L[0].w.name);
     if (e.stufe === 'klaerung') { const t = klaerungText(e, L); for (const z of L) z.m.push(t); klaerG.push({ L, kunde, nrs, adr: L.map(z => z.adr).find(Boolean) || null }); }
     else if (k && e.nrT && txt(k.name) !== txt(L[0].w.name)) {   // Umbenennung nur bei gleicher Kunden-Nr. (und passender Anschrift): einzeln abwählbare Änderung
       for (const z of L) z.umbenannt = { alt: k.name, neu: L[0].w.name }; umbenannt.add(k.id);
@@ -475,8 +478,11 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
     if (L.length < 2 || !L.some(x => pool[x].quelle !== 'Bestand')) continue;
     const dbn = L.filter(x => pool[x].db).map(x => pool[x].name);
     aehnlich.push({ namen: L.map(x => ({ name: pool[x].name, quelle: pool[x].quelle, nrs: pool[x].nrs, zeilen: pool[x].zeilen })), ziele: dbn.length ? dbn : L.map(x => pool[x].name) });
-    const qn = L.map(y => `„${pool[y].name}“`);   // einmal je Gruppe (große Gruppen: nicht je Mitglied neu)
-    L.forEach((x, i) => { if (pool[x].zeilen.length) G[x][0].m.push(['warnung', `Kunde „${pool[x].name}“ kommt in ähnlicher Schreibweise vor: ${qn.filter((_, j) => j !== i).join(', ')}. Bitte prüfen und ggf. zusammenführen.`]); });
+    const qn = L.slice(0, MAX_AEHNLICH + 1).map(y => `„${pool[y].name}“`), weitere = L.length - 1 - MAX_AEHNLICH;   // Meldung je Zeile gekappt (große Gruppen)
+    const andere = i => qn.filter((_, j) => j !== i).slice(0, MAX_AEHNLICH).join(', ') + (weitere > 0 ? ` und ${weitere} weitere` : '');
+    L.forEach((x, i) => { if (pool[x].zeilen.length) G[x][0].m.push(['warnung', `Kunde „${pool[x].name}“ kommt in ähnlicher Schreibweise vor: ${andere(i)}. Bitte prüfen und ggf. zusammenführen.`]); });
+    const dateiNamenG = L.filter(x => pool[x].quelle === 'Datei').map(x => pool[x].name);
+    for (const x of L) if (pool[x].quelle === 'Bestand' && pool[x].db) for (const n of dateiNamenG) aehnlichMerk(pool[x].db, n);
   }
   // Kundenanschrift ergänzen
   for (const L of Object.values(G)) {
@@ -684,7 +690,9 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
   const kIdx = new Map(dbK.map(k => [k.id, k])), kNameV = id => kIdx.get(id)?.name || '';
   const fehlend = dbA.filter(a => !a.ehemalig && !aDa.has(a.id)).map(a => ({ id: a.id, bez: a.bez, typ: a.typ, anr: a.anr || '', objekt: a._o.name || '', kunde: kNameV(a._kunde), kundeInListe: kDa.has(a._kunde), vertrag: a.vertrag || '' }));
   // Kündigung je Anlage (Spec 4.6): nur Anlagen mit Vertrag; vorgeschlagen nur, wenn die Liste als vollständig gilt (sonst nur gezählt)
-  const ohneZeile = fehlend.filter(a => mitVertrag(a)).map(({ id, kunde, kundeInListe, objekt, anr, typ, vertrag, bez }) => ({ id, kunde, kundeInListe, objekt, anr, typ, vertrag, bez: bez || '' }))
+  const kVon = new Map(dbA.map(a => [a.id, a._kunde]));
+  const ohneZeile = fehlend.filter(a => mitVertrag(a)).map(({ id, kunde, kundeInListe, objekt, anr, typ, vertrag, bez }) => ({ id, kunde, kundeInListe, objekt, anr, typ, vertrag, bez: bez || '',
+    ...(!kundeInListe && aehnlichVon.has(kVon.get(id)) ? { aehnlich: [...aehnlichVon.get(kVon.get(id))] } : {}) }))
     .sort((x, y) => (x.kundeInListe - y.kundeInListe) || x.kunde.localeCompare(y.kunde, 'de') || x.objekt.localeCompare(y.objekt, 'de') || x.anr.localeCompare(y.anr, 'de') || String(x.id).localeCompare(String(y.id)));
   const kuendigen = opt.vollstaendig ? ohneZeile : [];
   if (opt.vollstaendig && Z.some(z => z.status === 'fehler')) glob.push(['warnung', 'Die Liste ist als vollständig markiert, enthält aber Zeilen mit Fehler: Anlagen, die erkennbar zu diesen Zeilen gehören, werden nicht zur Kündigung vorgeschlagen. Bitte die Fehler zuerst beheben.']);

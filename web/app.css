@@ -455,3 +455,43 @@ h2{margin:var(--a4) 0 var(--a2)}h3{margin:var(--a3) 0 var(--a2)}
 @media (max-width:700px){main#haupt{padding:var(--a3) var(--a3) var(--a5)}.karte{padding:var(--a3)}}
 /* Version 1.5.5: Smartphone koppeln */
 .koppelinfo{margin:8px 0}.koppel-url{overflow-wrap:anywhere}ol.schritte{padding-left:1.3rem;margin:6px 0 10px}ol.schritte li{margin:4px 0}small.fp{font-family:inherit;letter-spacing:.02em;overflow-wrap:anywhere}
+/* Version 1.6.0: Importübersicht – Statusfarben neu blau · vorhanden grau · geändert gelb · Klärung violett · Konflikt rot · gekündigt/ohne Vertrag dunkelgrau;
+   Kacheln als Filter, feste Spalten (Tabelle am PC, Karten mit festem Raster am Handy/Tablet), Abstände aus der Skala 1.5.5 */
+:root{--lila:#6a3d9a;--lila-h:#efe6f8}
+@media (prefers-color-scheme:dark){:root:not([data-modus=hell]){--lila:#c3a5ec;--lila-h:#2e2340}}
+:root[data-modus=dunkel]{--lila:#c3a5ec;--lila-h:#2e2340}
+.marke.lila{background:var(--lila-h);color:var(--lila)}.marke.dunkel{background:var(--mut);color:var(--flaeche)}
+.ki-kacheln{grid-template-columns:repeat(auto-fill,minmax(10.5rem,1fr))}
+button.kachel{font:inherit;color:var(--text);text-align:left;cursor:pointer;border-left-width:4px;gap:var(--a1);margin:0}
+button.kachel:hover{border-color:var(--mut)}button.kachel.null{opacity:.6}
+button.kachel.aktiv{background:var(--akzent-h);border-color:var(--akzent);box-shadow:inset 0 0 0 1px var(--akzent)}
+.kachel.st-blau{border-left-color:var(--blau)}.kachel.st-grau{border-left-color:var(--linie)}.kachel.st-gelb{border-left-color:var(--gelb)}
+.kachel.st-lila{border-left-color:var(--lila)}.kachel.st-rot{border-left-color:var(--rot)}.kachel.st-dunkel{border-left-color:var(--mut)}
+button.kachel>span{font-size:.86rem;line-height:1.25}
+.ki-datei{display:flex;flex-wrap:wrap;gap:var(--a2) var(--a3);align-items:center}
+.ki-klaerung{margin:0}.ki-seiten{justify-content:space-between}.ki-seiten>span{color:var(--mut)}
+table.k-imp{table-layout:fixed;min-width:64rem}table.liste.karten.k-imp{min-width:0;table-layout:auto}
+table.k-imp th:nth-child(1){width:8.5%}table.k-imp th:nth-child(2){width:10%}table.k-imp th:nth-child(3){width:9%}table.k-imp th:nth-child(4){width:5%}table.k-imp th:nth-child(5){width:10%}
+table.k-imp th:nth-child(6),table.k-imp th:nth-child(7){width:12%}table.k-imp th:nth-child(8){width:14.5%}table.k-imp th:nth-child(9){width:10%}table.k-imp th:nth-child(10){width:9%}
+table.k-imp td{overflow-wrap:break-word;hyphens:auto}table.k-imp select{width:100%;min-width:0;margin-bottom:var(--a1)}
+table.k-imp tr.aus>td{opacity:.6}
+.k-imp .dz{min-height:2.7em;padding:var(--a1) 0;border-top:1px dashed var(--linie)}.k-imp .dz:first-child{border-top:0;padding-top:0}
+.k-imp .dz>small{display:block;font-size:.75rem;line-height:1.2}.k-imp .dz .check{margin:0;align-items:flex-start}
+.k-imp .meld>div:not(.dz){font-size:.85rem;margin:var(--a1) 0}.k-imp .meld .fehler{color:var(--rot);min-height:0}.k-imp .meld .warnung{color:var(--gelb)}.k-imp .meld .konflikt{color:var(--rot);font-weight:600}
+.k-imp .ki-zuord>div+div,.k-imp .ki-aktion>div{margin-top:var(--a1)}
+mark.ki-diff{background:var(--gelb-h);color:var(--text);border-radius:3px;padding:0 3px}
+mark.ki-diff.neu,mark.ki-diff.ergaenzt{background:var(--blau-h)}mark.ki-diff.klaerung{background:var(--lila-h)}mark.ki-diff.kuendigung{background:var(--mut);color:var(--flaeche)}
+table.k-zahlen tr.null td{color:var(--mut)}table.k-zahlen td.zahl{width:6rem}
+table.liste.karten.k-imp>tbody>tr{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"st st" "ku ob" "an nr" "vo im" "ab ab" "ak zu"}
+table.liste.karten.k-imp>tbody>tr>td[data-l="Status"]{grid-area:st}table.liste.karten.k-imp>tbody>tr>td[data-l="Kunde"]{grid-area:ku}table.liste.karten.k-imp>tbody>tr>td[data-l="Objekt"]{grid-area:ob}
+table.liste.karten.k-imp>tbody>tr>td[data-l="ANr"]{grid-area:nr}table.liste.karten.k-imp>tbody>tr>td[data-l="Anlage"]{grid-area:an}
+table.liste.karten.k-imp>tbody>tr>td[data-l="Vorhanden"]{grid-area:vo}table.liste.karten.k-imp>tbody>tr>td[data-l="Importiert"]{grid-area:im}
+table.liste.karten.k-imp>tbody>tr>td[data-l="Abweichung"]{grid-area:ab}table.liste.karten.k-imp>tbody>tr>td[data-l="Aktion"]{grid-area:ak}table.liste.karten.k-imp>tbody>tr>td[data-l="Zuordnung"]{grid-area:zu}
+table.liste.karten.k-imp>tbody>tr>td.voll{grid-area:auto;grid-column:1/-1}
+table.liste.karten.k-rf>tbody>tr{grid-template-areas:"ze ze" "vo im" "un un" "en en"}
+table.liste.karten.k-rf>tbody>tr>td[data-l="Zeile"]{grid-area:ze}table.liste.karten.k-rf>tbody>tr>td[data-l="Vorhanden"]{grid-area:vo}table.liste.karten.k-rf>tbody>tr>td[data-l="Importiert"]{grid-area:im}
+table.liste.karten.k-rf>tbody>tr>td[data-l="Unterschiede"]{grid-area:un}table.liste.karten.k-rf>tbody>tr>td[data-l="Entscheidung"]{grid-area:en}
+table.liste.karten.k-rf select{width:100%}
+table.liste.karten.k-imp>tbody>tr,table.liste.karten.k-rf>tbody>tr,table.liste.karten.k-kuend>tbody>tr{align-items:start}
+#ki-kopf>p:first-child{margin-top:0}
+@media (max-width:700px){.ki-kacheln{grid-template-columns:repeat(2,minmax(0,1fr))}button.kachel>b{font-size:1.35rem}}

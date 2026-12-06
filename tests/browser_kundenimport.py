@@ -31,12 +31,12 @@ with sync_playwright() as p:
     pg.goto(URL + "/#/"); pg.click("text=Kundenliste importieren")
     expect(pg.locator("h1", has_text="Kundenliste importieren")).to_be_visible()
     pg.locator("#ki-datei").set_input_files(os.path.join(BSP, "servex_kundenliste.xlsx"))
-    expect(kachel(pg, "Zeilen")).to_contain_text("8")
+    expect(kachel(pg, "Alle Zeilen")).to_contain_text("8")   # 1.6.0: Kacheln der neuen Importübersicht
     # Erkennung: Intervall in Monaten, Minuten, Techniker, Typen
     zeile2 = pg.locator("tr", has=pg.locator("td", has_text="Verwaltung Ihmeplatz")).first
     expect(zeile2).to_contain_text("Jörg Müller")
-    expect(pg.locator(".marke", has_text="Brandmeldeanlage 10357")).to_be_visible()
-    expect(pg.locator("tr", has_text="Haus C").locator(".marke", has_text="Einbruchmeldeanlage")).to_be_visible()
+    expect(pg.locator(".marke", has_text="BMA 10357")).to_be_visible()   # 1.6.0: Kurzzeichen in der Marke, Typname darunter
+    expect(pg.locator("tr", has_text="Haus C").locator(".marke", has_text="EMA")).to_be_visible()
     expect(pg.locator("td.meld", has_text="nur 4 Ziffern").first).to_be_visible()                  # 1067 Dresden
     expect(pg.locator("td.meld", has_text="KdName (Kundenname) fehlt")).to_be_visible()
     expect(pg.locator("td.meld", has_text="Wt-Intervall 7 Monate")).to_be_visible()
@@ -70,9 +70,9 @@ with sync_playwright() as p:
     open("/tmp/zweit.csv", "w", encoding="cp1252").write(csv)
     pg.goto(URL + "/#/kundenimport")
     pg.locator("#ki-datei").set_input_files("/tmp/zweit.csv")
-    expect(kachel(pg, "geänderte Anlagen")).to_contain_text("1")
-    expect(kachel(pg, "neue Anlagen")).to_contain_text("1")
-    expect(pg.locator("li", has_text="Techniker:").first).to_contain_text("Anna Admin")
+    expect(kachel(pg, "Anlagen mit Änderungen")).to_contain_text("1")
+    expect(kachel(pg, "Neue Anlagen")).to_contain_text("1")
+    expect(pg.locator("td.ki-imp .dz", has_text="Techniker").first).to_contain_text("Anna Admin")   # 1.6.0: Importiert-Spalte statt Änderungsliste
     # 1.6.0 (Spec 4.6): Teilimport zählt fehlende Anlagen nur; „Diese Liste ist vollständig“ schlägt sie zur Kündigung vor (nichts angekreuzt)
     expect(pg.locator("#ki-nicht-in-liste")).to_contain_text(re.compile(r"nicht in dieser Liste: \d+"))
     expect(pg.locator("#ki-kuendigen")).to_have_count(0)
@@ -117,18 +117,18 @@ with sync_playwright() as p:
     open("/tmp/dritt.csv", "w", encoding="cp1252").write(csv3)
     pg.goto(URL + "/#/kundenimport")
     pg.locator("#ki-datei").set_input_files("/tmp/dritt.csv")
-    expect(pg.locator("tr", has_text="Neubau Markt").locator(".marke", has_text="Zurückgestellt")).to_be_visible()
+    expect(pg.locator("tr", has_text="Neubau Markt").locator(".marke", has_text="Klärung")).to_be_visible()   # 1.6.0: Status „Klärung“ (zurückgestellt)
     expect(pg.locator("td.meld", has_text="Anschrift weicht ab").first).to_be_visible()
-    expect(pg.locator('[data-a="kiImport"]')).to_be_disabled()
+    expect(pg.locator('[data-a="kiImport"]')).to_be_enabled()   # 1.6.0: auch ein Import nur mit Klärungsfall ist ein Import (Klärungsfall wird angelegt)
     pg.locator('[data-a="kiVerwerfen"]').click()
     # 1.6.0 (Tabelle 4.4): „EMA, SIBE“ mit ANr 10357 – EMA hat die ANr der vorhandenen BMA → nur diese Anlage zurückgestellt, die SIBE wird übernommen
     csv4 = "Kunde;KdName;Ort/PlZ;Straße;Kunden-Nr.;Typ;AdName;Anlagennummer\nSTADTWERKE;Stadtwerke Hannover AG;30169 Hannover;Ihmeplatz 2;10001;EMA, SIBE;Verwaltung Ihmeplatz;10357\n"
     open("/tmp/viert.csv", "w", encoding="cp1252").write(csv4)
     pg.goto(URL + "/#/kundenimport")
     pg.locator("#ki-datei").set_input_files("/tmp/viert.csv")
-    expect(pg.locator(".marke", has_text="(zurückgestellt)")).to_contain_text("Einbruchmeldeanlage 10357")
+    expect(pg.locator(".marke", has_text="(zurückgestellt)")).to_contain_text("EMA 10357")
     expect(pg.locator("td.meld", has_text="gleiche Anlagennummer, anderer Typ").first).to_be_visible()
-    expect(kachel(pg, "neue Anlagen")).to_contain_text("1")
+    expect(kachel(pg, "Neue Anlagen")).to_contain_text("1")
     pg.locator('[data-a="kiImport"]').click(); ok(pg)
     expect(pg.locator(".karte.ok")).to_contain_text(re.compile(r"\b1 neue Anlage(?!n)"))
     pg.goto(URL + "/#/")
@@ -141,7 +141,7 @@ with sync_playwright() as p:
     open("/tmp/fuenft.csv", "w", encoding="cp1252").write(csv5)
     pg.goto(URL + "/#/kundenimport")
     pg.locator("#ki-datei").set_input_files("/tmp/fuenft.csv")
-    expect(pg.locator("li", has_text="Wieder unter Vertrag")).to_contain_text("Basis")
+    expect(pg.locator("td.ki-imp .dz", has_text="Wieder unter Vertrag")).to_contain_text("Basis")   # 1.6.0: Importiert-Spalte
     expect(pg.locator("td.meld", has_text="wieder sichtbar").first).to_be_attached()
     pg.locator('[data-a="kiImport"]').click(); ok(pg)
     expect(pg.locator(".karte.ok")).to_contain_text("1 Anlage wieder unter Vertrag")

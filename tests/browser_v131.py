@@ -53,9 +53,12 @@ with sync_playwright() as p:
     # große Kundenliste: seitenweise
     open("/tmp/gross.csv", "w", encoding="utf-8").write("KdName;Kunden-Nr.;AdName;Typ;Ort/PlZ;Straße\n" + "".join(f"Kunde {i};{5000+i};Objekt {i};BMA;30159 Hannover;Weg {i}\n" for i in range(900)))
     pg.goto(URL + "/#/kundenimport"); pg.locator("#ki-datei").set_input_files("/tmp/gross.csv"); pg.wait_for_timeout(2500)
-    expect(pg.locator("text=Angezeigt werden 300 von 900 Zeilen")).to_be_visible()
-    pg.click("text=Weitere 500 anzeigen"); pg.wait_for_timeout(1500)
-    expect(pg.locator("text=Angezeigt werden 800 von 900 Zeilen")).to_be_visible()
+    # 1.6.0 (Spec 4.8): seitenweise 300 je Seite statt „Weitere 500 anzeigen“
+    expect(pg.locator("#ki-seiten")).to_contain_text("Seite 1 von 3 · 900 Zeilen")
+    assert pg.locator("table.k-imp tbody tr[data-zeile]").count() == 300
+    pg.click("#ki-seiten >> text=Weiter"); pg.wait_for_timeout(800)
+    expect(pg.locator("#ki-seiten")).to_contain_text("Seite 2 von 3")
+    assert pg.locator("table.k-imp tbody tr[data-zeile]").count() == 300
     b.close()
 print("Fehler:", "keine" if not fehler else "\n".join(fehler))
 sys.exit(1 if fehler else 0)
