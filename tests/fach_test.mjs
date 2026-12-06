@@ -47,6 +47,20 @@ t(F.steuerEinheiten({ anz: '0' }).length === 1 && F.steuerEinheiten({ anz: '9999
 // Ruhestrom-Abweichung
 t(F.netzAbweichung({ ref: { ir: '100' } }, { ir: '121' }).includes('21 %') && F.netzAbweichung({ ref: { ir: '100' } }, { ir: '119' }) === '', '20-%-Grenze');
 t(F.netzAbweichung({ ref: { ir: '0' } }, { ir: '50' }) === '', 'Referenz 0 ohne Division');
+// Wartungsintervall statt Quartalshaken (1.5.4)
+const B = l => l.map(x => !!x), eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+t(eq(F.sollAus(3, 1), B([1, 1, 1, 1])) && eq(F.sollAus(1, 5), B([1, 1, 1, 1])), 'Intervall bis 3 Monate: alle Quartale');
+t(eq(F.sollAus(6, 4), B([0, 1, 0, 1])) && eq(F.sollAus(6, 1), B([1, 0, 1, 0])), 'Intervall 6 Monate: zwei Quartale ab Startmonat');
+t(eq(F.sollAus(12, 7), B([0, 0, 1, 0])) && eq(F.sollAus(24, 2), B([1, 0, 0, 0])), 'ab 12 Monaten: nur das Startquartal');
+t(eq(F.sollAus(4, 1), B([1, 1, 1, 0])) && eq(F.sollAus(0, 1), B([0, 0, 0, 0])), '4 Monate: drei Quartale; ohne Intervall keines');
+t(eq(F.planVon({ soll: B([0, 1, 0, 1]) }), { iv: 6, start: 4 }) && eq(F.planVon({ soll: B([1, 1, 1, 1]) }), { iv: 3, start: 1 }), 'Plan aus Bestand (Soll-Quartale)');
+t(eq(F.planVon({ soll: B([0, 0, 1, 0]), intervall: 24 }), { iv: 24, start: 7 }) && eq(F.planVon({ soll: B([0, 0, 0, 0]) }), { iv: 0, start: 1 }), 'Plan: 24 Monate, ohne Wartung');
+t(eq(F.planVon({ soll: B([0, 1, 0, 1]), intervall: 6, start: 5 }), { iv: 6, start: 5 }), 'Plan: gespeicherter Startmonat');
+for (const a of [{ soll: B([0, 1, 0, 1]) }, { soll: B([1, 1, 1, 1]) }, { soll: B([0, 0, 1, 0]), intervall: 24 }, { soll: B([1, 0, 0, 0]) }, { soll: B([1, 1, 1, 0]) }]) { const p = F.planVon(a); t(eq(F.sollAus(p.iv, p.start), a.soll), 'Bestand bleibt beim Speichern gleich: ' + JSON.stringify(a.soll)); }
+t(eq(F.felderVon({ soll: B([0, 1, 0, 1]) }).map(f => [f.t, f.von, f.bis, f.q]), [['1. Hj', 1, 2, 2], ['2. Hj', 3, 4, 4]]), 'Übersicht: Halbjahresfelder');
+t(eq(F.felderVon({ soll: B([0, 0, 1, 0]) }).map(f => [f.t, f.von, f.bis, f.q]), [['Jahr', 1, 4, 3]]), 'Übersicht: ein Jahresfeld');
+t(F.felderVon({ soll: B([1, 1, 1, 1]) }).length === 4 && F.felderVon({ soll: B([1, 1, 0, 0]) }).length === 4 && F.felderVon({ soll: B([0, 0, 0, 0]) }).length === 4, 'Übersicht: sonst vier Felder');
+t(F.planText({ soll: B([0, 1, 0, 1]) }) === 'alle 6 Monate (April, Oktober)' && F.planText({ soll: B([1, 1, 1, 1]) }) === 'alle 3 Monate' && F.planText({ soll: B([0, 0, 0, 0]) }) === 'keine Wartung' && F.planText({ soll: B([0, 0, 1, 0]), intervall: 24 }) === 'alle 24 Monate (Juli)', 'Text zum Wartungsintervall');
 console.log(`Fachlogik: ${ok} bestanden, ${nok} fehlgeschlagen`);
 fs.unlinkSync(MOD);
 process.exit(nok ? 1 : 0);

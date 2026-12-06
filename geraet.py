@@ -18,7 +18,7 @@ import os
 import sys
 import time
 
-VERSION = "1.5.3"
+VERSION = "1.5.4"
 PORT = 48715          # fest: Der Speicher der Oberfläche hängt an Adresse und Port – ein wechselnder Port ergäbe jedes Mal ein leeres Gerät
 BASIS = os.path.dirname(os.path.abspath(__file__))
 
