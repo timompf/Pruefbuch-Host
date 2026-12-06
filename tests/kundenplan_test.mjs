@@ -449,5 +449,20 @@ pruefe(p.zeilen[0].status === 'neu' && (p.wiederSichtbar || []).join() === 'k2',
 // „Ehemalig“ bleibt unverändert: ehemalige Anlage mit Vertrag → nur die bisherige Änderung „ehemalig: nein“, keine Reaktivierung
 p = kundenPlanen([H, zA('Haus A', 'Feststellanlage', '1005')], {}, dbV());
 pruefe(p.zeilen[0].ob[0].diff.some(d => d.k === 'ehemalig' && d.wert === false) && !rk(p) && p.summe.reaktivieren === 1, `ehemalig unverändert (${JSON.stringify(p.zeilen[0].ob[0].diff)})`);
+// Fix-Runde 1 (Review Task 4)
+// 1. Datei setzt den Vertrag einer Anlage mit Vertrag auf „Kein Wartungsvertrag“: Änderung als Kündigung gekennzeichnet, Warnung „ausgeblendet“
+p = kundenPlanen([H, zA('Haus A', 'Brandmeldeanlage', '1001', { vertrag: 'ohne' })], {}, dbV());
+let dv = p.zeilen[0].ob[0].diff.find(d => d.k === 'vertrag'), ds = p.zeilen[0].ob[0].diff.find(d => d.k === 'soll');
+pruefe(dv?.wert === KW && dv?.kuendigung === true && JSON.stringify(ds?.wert) === '[false,false,false,false]' && p.zeilen[0].status === 'geaendert' && hatM(p, 'warnung', /wird laut Datei gekündigt \(ausgeblendet\)/),
+  `Datei „ohne“ bei Anlage mit Vertrag: Kündigung über die Datei mit Warnung (${JSON.stringify([p.zeilen[0].ob[0].diff, p.zeilen[0].m])})`);
+p = kundenPlanen([H, zA('Haus A', 'RWA', '1003', { vertrag: 'Kein Wartungsvertrag' })], {}, dbV());
+pruefe(!p.zeilen[0].ob[0].diff.some(d => d.k === 'vertrag' || d.k === 'reaktivieren') && !hatM(p, 'warnung', /laut Datei gekündigt/), 'schon gekündigt + Datei „Kein Wartungsvertrag“: keine Änderung, keine Warnung');
+// 3. „kein“-Erkennung einheitlich: Schreibweisen ohne Eintrag in der Auswahlliste → „Kein Wartungsvertrag“
+pruefe(['Keine Wartung', 'keine', 'ohne Wartung', 'Kein Wartungsvertrag', 'ohne Vertrag', 'KEIN'].every(x => vertragZuordnen(x, DB().vertraege) === KW) && vertragZuordnen('Keine Wartung', ['Basis']) === KW && vertragZuordnen('Keinerlei Extras', DB().vertraege) === '',
+  `„kein“-Schreibweisen → Kein Wartungsvertrag (${['Keine Wartung', 'keine', 'ohne Wartung'].map(x => vertragZuordnen(x, DB().vertraege))})`);
+p = kundenPlanen([H, zA('Haus A', 'Brandmeldeanlage', '1077', { vertrag: 'Keine Wartung' })], {}, dbV());
+pruefe(p.zeilen[0].vertrag === KW && JSON.stringify(p.zeilen[0].soll) === '[false,false,false,false]', `„Keine Wartung“ → Vertrag „Kein Wartungsvertrag“, keine Quartale (${p.zeilen[0].vertrag} ${p.zeilen[0].soll})`);
+p = kundenPlanen([H, zA('Haus A', 'RWA', '1003', { vertrag: 'keine' })], {}, dbV());
+pruefe(!rk(p), '„keine“ bei gekündigter Anlage: keine Reaktivierung');
 console.log(`Kundenlisten-Tests: ${ok} bestanden, ${nok} fehlgeschlagen`);
 process.exit(nok ? 1 : 0);
