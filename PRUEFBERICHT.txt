@@ -1,3 +1,16 @@
+BMA Servicebuch – Prüfbericht Version 1.5.4 (Liste vom 06.12.2026)
+==================================================================
+
+Grundlage: Lastenhefte\To-Do.txt (Liste vom 06.12.2026), Entwurf docs\superpowers\specs\2026-12-06-liste-1.5.4-design.md.
+Ergebnis: Servertests 110 und 69, Kopplung 155, Sicherheit 136, Fachlogik 44 (neu: Wartungsintervall, Prüfpunkte nicht vorhandener Geräte),
+Leser 20, Kundenlisten 49, Rauchtest der App: bestanden. Browser: browser_layout 179 Prüfungen (neu: Intervall, Suchfenster, Navigation,
+Prüfpunkte, Position der Ansicht, Einstellungen, Dialoge bei 390/820/1440 px, Überlauf bei 360–1400 px in sieben Breiten); alle übrigen
+Browsertests ohne Fehler (an die neue Startseite, das Suchfenster und die neuen Reiter der Einstellungen angepasst).
+Gefundene und behobene Fehler aus 1.5.3: Ansicht sprang beim Neuzeichnen am Handy (Karten wurden zu spät eingeordnet); Titelzeilen mit
+vielen Knöpfen drückten die Überschrift am Tablet auf null Breite; Seitenwechsel behielt die alte Position.
+Nicht geprüft: echte Android-Geräte (Wischen mit dem Finger), Windows-Server.
+
+
 BMA Servicebuch – Prüfbericht Version 1.5.3 (Oberfläche, Reiter, Vorgänge, Kopplungscode für Administratoren, 05.12.2026)
 ====================================================================================================================
 
