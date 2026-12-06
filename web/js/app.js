@@ -341,6 +341,15 @@ function zeigen(still = false) {
 
 // ---------------------------------------------------------------- Übersicht (Wartungsverzeichnis)
 const UE = { suche: '', jahr: new Date().getFullYear(), tech: '', filter: '', sort: 'kunde' };
+/** Feld der Übersicht (seit 1.5.5 je Intervall 1–4 Felder): Zustand des Soll-Quartals; „monatlich“ = laufendes Quartal, in Vorjahren alle vier */
+function qFeld(f, qs, jahr) {
+  let q = qs[f.q - 1];
+  if (!f.q) { const jj = new Date().getFullYear(); q = jahr === jj ? qs[quartalVon(heute()) - 1] : jahr < jj ? (qs.every(x => x.s === 'ok' || x.s === '-') ? { s: 'ok' } : { s: 'offen' }) : (qs.find(x => x.s === 'plan') || qs[0]); }
+  const s = q.s === '-' ? 'strich' : q.s;
+  return `<span class="q ${s}" data-lf="${f.t}" title="${esc(f.t)}${f.q && !/^Q\d$/.test(f.t) ? ' (Q' + f.q + ')' : ''}: ${QTEXT[q.s]}${q.t ? ': ' + de(q.t.datum) : ''}${q.hinweis ? ' – ' + q.hinweis : ''}"><small>${esc(f.t)}</small><b>${q.s === '-' ? '–' : q.t?.datum ? de(q.t.datum).slice(0, 6) : q.s === 'ok' ? '✓' : '&nbsp;'}</b></span>`;
+}
+// ganze Zeile bzw. Karte der Übersicht öffnet die Anlage; eigene Ziele in der Zeile (Kunde, Marken, Knöpfe, Telefon) haben Vorrang
+A.ueZeile = (el, e) => { if (e?.target.closest('a, button, input, select')) { const z = e.target.closest('a[href], button[data-a]'); if (z?.dataset.a && A[z.dataset.a]) A[z.dataset.a](z, e); else if (z?.href) location.href = z.href; return; } location.hash = '#/anlage/' + el.dataset.anlage; };
 const QTEXT = { ok: 'Wartung durchgeführt', plan: 'Termin geplant', offen: 'Offen, ohne Termin', '-': 'Nicht erforderlich' };
 function uebersicht(el) {
   const jq = quartalVon(heute()), jj = new Date().getFullYear();
@@ -354,6 +363,7 @@ function uebersicht(el) {
     const qs = [1, 2, 3, 4].map(q => F.quartalStatus(a, UE.jahr, q));
     if (UE.filter === 'offen' && !qs.some(q => q.s === 'offen')) continue;
     if (UE.filter === 'jetzt' && !(UE.jahr === jj && qs[jq - 1].s === 'offen')) continue;
+    if (['ueber', 'f30', 'f90'].includes(UE.filter)) { const f = F.faelligVon(a, heute()); if (UE.filter === 'ueber' ? !f.ueber.length : !F.faelligIn(f, heute(), UE.filter === 'f30' ? 30 : 90)) continue; }
     zeilen.push({ a, o, k, qs, mg: F.offeneMaengel(a.id).length, au: F.offeneAuftraege(a.id).length, off: qs.filter(q => q.s === 'offen').length });
   }
   const grund = (x, y) => sortDe(x.k?.name, y.k?.name) || sortDe(x.o?.name, y.o?.name) || sortDe(x.a.bez, y.a.bez);
@@ -363,18 +373,18 @@ function uebersicht(el) {
   const tech = [...new Set(F.anlagen().map(a => a.techniker).filter(Boolean))].sort(sortDe);
   const lauf = F.laufende();
   el.innerHTML = `<div class="titelzeile"><h1>Übersicht</h1><div class="knopfreihe"><button class="b" data-a="qrScannen">QR scannen</button>${F.darf(2) ? '<button class="b" data-a="kundenImport">Kundenliste importieren</button>' : ''}${F.darf(1) ? '<button class="b primaer" data-a="neueAnlage">＋ Neuer Kunde / neue Anlage</button>' : ''}</div></div>
-    ${lauf.length ? `<div class="karte hinweis"><b>Laufende Prüfungen:</b> ${lauf.map(p => `<a href="#/${p.art === 'Inbetriebnahme' ? 'ibn' : 'pruefung'}/${p.id}">${esc(F.anlageTitel(hol(p.anlage)))} (${esc(p.art)})</a>`).join(' · ')}</div>` : ''}
-    <div class="werkzeug"><input type="search" id="ue-suche" placeholder="Suchen: Kunde, Objekt, Ort, Anlage, Techniker …" value="${esc(UE.suche)}" data-i="ueSuche" aria-label="Suchen">
+        <div class="werkzeug"><input type="search" id="ue-suche" placeholder="Suchen: Kunde, Objekt, Ort, Anlage, Techniker …" value="${esc(UE.suche)}" data-i="ueSuche" aria-label="Suchen">
     <select data-c="ueJahr" aria-label="Jahr">${[jj - 2, jj - 1, jj, jj + 1].map(j => `<option ${j === UE.jahr ? 'selected' : ''}>${j}</option>`).join('')}</select>
     <select data-c="ueTech" aria-label="Techniker"><option value="">Alle Techniker</option>${tech.map(t => `<option ${t === UE.tech ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>
-    <select data-c="ueFilter" aria-label="Filter"><option value="">Alle Anlagen</option><option value="offen" ${UE.filter === 'offen' ? 'selected' : ''}>Mit offenem Quartal</option><option value="jetzt" ${UE.filter === 'jetzt' ? 'selected' : ''}>Jetzt fällig (Q${jq})</option><option value="ehemalig" ${UE.filter === 'ehemalig' ? 'selected' : ''}>Ehemalige Anlagen</option></select>
-    <select data-c="ueSort" aria-label="Sortierung">${[['kunde', 'Sortiert nach Kunde'], ['nr', 'nach Kundennummer'], ['ort', 'nach PLZ/Ort'], ['typ', 'nach Anlagentyp'], ['tech', 'nach Techniker'], ['faellig', 'nach offenen Quartalen'], ['maengel', 'nach offenen Mängeln'], ['auftraege', 'nach offenen Aufträgen']].map(([v, t]) => `<option value="${v}" ${UE.sort === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+    <select data-c="ueFilter" aria-label="Filter">${[['', 'Alle Anlagen'], ['ueber', 'Überfällig'], ['f30', 'Fällig in 30 Tagen'], ['f90', 'Fällig in 90 Tagen'], ['offen', 'Mit offener Wartung im Jahr'], ['jetzt', `Jetzt fällig (Q${jq})`], ['ehemalig', 'Ehemalige Anlagen']].map(([v, t]) => `<option value="${v}" ${UE.filter === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
+    <select data-c="ueSort" aria-label="Sortieren" title="Sortieren">${[['kunde', 'Kunde'], ['nr', 'Kundennummer'], ['ort', 'PLZ/Ort'], ['typ', 'Anlagentyp'], ['tech', 'Techniker'], ['faellig', 'Offene Wartungen'], ['maengel', 'Offene Mängel'], ['auftraege', 'Offene Aufträge']].map(([v, t]) => `<option value="${v}" ${UE.sort === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+${lauf.length ? `<div class="karte hinweis"><b>Laufende Prüfungen:</b> ${lauf.map(p => `<a href="#/${p.art === 'Inbetriebnahme' ? 'ibn' : 'pruefung'}/${p.id}">${esc(F.anlageTitel(hol(p.anlage)))} (${esc(p.art)})</a>`).join(' · ')}</div>` : ''}
     <p class="legende"><span class="q ok">Q</span> durchgeführt <span class="q plan">Q</span> Termin geplant <span class="q offen">Q</span> offen ohne Termin <span class="q strich">–</span> nicht erforderlich · ${mehrzahl(zeilen.length, 'Anlage', 'Anlagen')}</p>
-    <div class="tabelle-rahmen"><table class="liste ue k-ue"><thead><tr><th>Kunde</th><th>Objekt</th><th>Anlage</th><th>Q1</th><th>Q2</th><th>Q3</th><th>Q4</th><th>Intervall</th><th>Techniker</th><th>Mängel</th><th>Aufträge</th><th></th></tr></thead><tbody>
-    ${zeilen.map(({ a, o, k, qs, mg, au }) => `<tr><td><b>${esc(k?.name || '–')}</b><br><small class="mut">${esc(k?.nr || '')}</small></td><td>${esc(o?.name || '')}<br><small class="mut">${esc(F.anschrift(o))}</small>${o?.hname && klein(o.hname) !== 'keine' ? `<br><small>${esc(o.hname)}${o.htel ? ' · <a href="tel:' + esc(o.htel.replace(/[^\d+]/g, '')) + '">' + esc(o.htel) + '</a>' : ''}</small>` : ''}</td>
+    <div class="tabelle-rahmen"><table class="liste ue k-ue"><thead><tr><th>Kunde</th><th>Objekt</th><th>Anlage</th><th>Wartung ${UE.jahr}</th><th>Intervall</th><th>Techniker</th><th>Mängel</th><th>Aufträge</th><th></th></tr></thead><tbody>
+    ${zeilen.map(({ a, o, k, qs, mg, au }) => `<tr data-anlage="${a.id}" data-a="ueZeile"><td><b>${k ? `<a href="#/kunde/${k.id}" class="kundelink">${esc(k.name || '–')}</a>` : '–'}</b><br><small class="mut">${esc(k?.nr || '')}</small></td><td>${esc(o?.name || '')}<br><small class="mut">${esc(F.anschrift(o))}</small>${o?.hname && klein(o.hname) !== 'keine' ? `<br><small>${esc(o.hname)}${o.htel ? ' · <a href="tel:' + esc(o.htel.replace(/[^\d+]/g, '')) + '">' + esc(o.htel) + '</a>' : ''}</small>` : ''}</td>
       <td><a href="#/anlage/${a.id}">${esc(a.bez || F.typName(a.typ))}</a><br><small class="mut">${esc(F.typName(a.typ))}${a.vertrag ? ' · ' + esc(a.vertrag) : ''}</small></td>
-      ${F.felderVon(a).map(f => { const q = qs[f.q - 1]; return `<td class="q ${q.s === '-' ? 'strich' : q.s} ${f.von === f.bis ? '' : 'q' + f.von + f.bis}" colspan="${f.bis - f.von + 1}" data-lf="${f.t}" title="${f.von === f.bis ? '' : f.t + ' (Q' + f.q + '): '}${QTEXT[q.s]}${q.t ? ': ' + de(q.t.datum) : ''}${q.hinweis ? ' – ' + q.hinweis : ''}">${q.s === '-' ? '–' : q.t?.datum ? de(q.t.datum).slice(0, 6) : q.s === 'ok' ? '✓' : ''}</td>`; }).join('')}
-      <td><small>${esc(F.planText(a).replace(/ \(.*/, ''))}${a.zeit ? '<br>' + esc(String(a.zeit).replace('.', ',')) + ' h' : ''}</small></td>
+      <td class="qzelle"><div class="qfelder" style="--n:${F.felderVon(a).length}">${F.felderVon(a).map(f => qFeld(f, qs, UE.jahr)).join('')}</div></td>
+      <td><small>${esc(F.planText(a))}${a.zeit ? '<br>' + esc(String(a.zeit).replace('.', ',')) + ' h' : ''}</small></td>
       <td>${esc(a.techniker || '')}</td><td>${mg ? `<a class="marke rot" href="#/anlage/${a.id}/maengel">${mg}</a>` : ''}</td><td>${au ? `<a class="marke gelb" href="#/anlage/${a.id}/vorgaenge" title="offene Aufträge">${au}</a>` : ''}</td>
       <td class="aktionen">${F.darf(1) ? `<button class="b klein" data-a="terminPlanen" data-id="${a.id}">Termin planen</button>` : ''}</td></tr>`).join('')}
     </tbody></table></div>${zeilen.length ? '' : `<p class="leer">${F.anlagen().length ? 'Keine Anlage passt zur Suche.' : 'Noch keine Anlagen. Lege mit „Neuer Kunde / neue Anlage“ die erste an oder übernimm unter Einstellungen › Datenübernahme eine Sicherung des BMA Prüfbuchs.'}</p>`}`;
@@ -424,7 +434,7 @@ export function sollFeld(a = {}) {
   const p = F.planVon(a), alt = !F.planPasst(a), fest = [1, 3, 4, 6, 12, 24, 36], eigen = !!p.iv && !fest.includes(p.iv);
   const wahl = alt ? 'alt' : eigen ? 'x' : String(p.iv);
   const o = (v, t) => `<option value="${v}" ${wahl === String(v) ? 'selected' : ''}>${t}</option>`;
-  return `<label class="feld"><span>Wartungsintervall</span><select data-plan="iv" data-c="planWahl">${alt ? o('alt', 'wie bisher: ' + esc(F.planText(a))) : ''}${o(0, 'keine Wartung')}${fest.map(m => o(m, m === 1 ? 'jeden Monat' : `alle ${m} Monate`)).join('')}${o('x', 'anderes Intervall …')}</select></label>
+  return `<label class="feld"><span>Wartungsintervall</span><select data-plan="iv" data-c="planWahl">${alt ? o('alt', 'wie bisher: ' + esc(F.planText(a))) : ''}${o(0, 'keine Wartung')}${fest.map(m => o(m, m === 1 ? '1 Monat' : `${m} Monate`)).join('')}${o('x', 'anderes Intervall …')}</select></label>
     <label class="feld" ${eigen ? '' : 'hidden'}><span>Intervall in Monaten</span><input data-plan="eigen" inputmode="numeric" value="${eigen ? p.iv : ''}"></label>
     <label class="feld"><span>Erste Wartung im Jahr</span><select data-plan="start" ${p.iv > 3 && !alt ? '' : 'disabled'}>${F.MONATSNAMEN.map((m, n) => `<option value="${n + 1}" ${p.start === n + 1 ? 'selected' : ''}>${m}</option>`).join('')}</select><small class="mut">Die weiteren Wartungen folgen im gewählten Abstand.</small></label>`;
 }
@@ -507,7 +517,7 @@ const TE = { ab: heute().slice(0, 8) + '01', tech: '', erledigt: false };
 function termineListe(el) {
   const l = liste('termin', t => (TE.erledigt || !t.erledigt) && (!TE.tech || t.techniker === TE.tech) && (!t.datum || t.datum >= TE.ab)).sort((a, b) => sortDe(a.datum || `${a.jahr}-${(a.quartal || 1) * 3 - 2}`, b.datum || `${b.jahr}-${(b.quartal || 1) * 3 - 2}`));
   const tech = [...new Set(liste('termin').map(t => t.techniker).filter(Boolean))].sort(sortDe);
-  el.innerHTML = `<div class="titelzeile"><h1>Termine</h1><div class="knopfreihe">${F.darf(1) ? '<button class="b" data-a="kaNeu">＋ Termin</button>' : ''}<a class="b" href="#/kalender">Kalender</a></div></div><div class="werkzeug"><label>ab <input type="date" value="${TE.ab}" data-c="teAb"></label>
+  el.innerHTML = `<div class="titelzeile"><h1>Termine</h1><div class="knopfreihe"><a class="b" href="#/kalender">Kalender</a>${F.darf(1) ? '<button class="b primaer" data-a="kaNeu">＋ Termin</button>' : ''}</div></div><div class="werkzeug"><label>ab <input type="date" value="${TE.ab}" data-c="teAb"></label>
     <select data-c="teTech"><option value="">Alle Techniker</option>${tech.map(t => `<option ${t === TE.tech ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>
     <label class="check"><input type="checkbox" data-c="teErl" ${TE.erledigt ? 'checked' : ''}> erledigte zeigen</label></div>
     <table class="liste k-termin"><thead><tr><th>Datum</th><th>Quartal</th><th>Art</th><th>Anlage</th><th>Techniker</th><th>Notiz</th><th></th></tr></thead><tbody>

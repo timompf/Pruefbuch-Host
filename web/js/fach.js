@@ -231,16 +231,26 @@ export function planText(a) {
   const p = planVon(a), soll = a.soll || [true, true, true, true];
   if (!p.iv) return 'keine Wartung';
   if (!planPasst(a)) return `${soll.filter(Boolean).length}× im Jahr (${soll.map((x, i) => x ? 'Q' + (i + 1) : '').filter(Boolean).join(', ')})`;
-  if (p.iv <= 3) return p.iv === 1 ? 'jeden Monat' : `alle ${p.iv} Monate`;
-  const mon = []; if (p.iv >= 12) mon.push(p.start); else for (let m = p.start; m <= 12; m += p.iv) mon.push(m);
-  return `alle ${p.iv} Monate (${mon.map(m => MONATSNAMEN[m - 1]).join(', ')})`;
+  return p.iv === 1 ? '1 Monat' : `${p.iv} Monate`;
 }
-/** Felder der Übersicht: zwei Halbjahre bei halbjährlicher, ein Jahresfeld bei jährlicher oder seltenerer Wartung, sonst Q1–Q4. q = das Soll-Quartal im Feld */
+/** Wartungsmonate eines Jahres (1–12) nach Plan */
+export function wartungsMonate(a) {
+  const p = planVon(a); if (!p.iv) return [];
+  if (!planPasst(a)) return (a.soll || [true, true, true, true]).map((x, i) => x ? i * 3 + 1 : 0).filter(Boolean);
+  if (p.iv >= 12) return [p.start];
+  const m = []; for (let x = ((p.start - 1) % p.iv) + 1; x <= 12; x += p.iv) m.push(x); return m;
+}
+/** Felder der Übersicht je Intervall (seit 1.5.5): monatlich 1 · 3 Monate Q1–Q4 · 4 Monate drei Felder · 6 Monate zwei Halbjahre ·
+ *  12/24/36 Monate ein Feld; sonst Q1–Q4. q = Soll-Quartal im Feld (0 = alle Quartale, „monatlich“) */
 export function felderVon(a) {
-  const soll = a.soll || [true, true, true, true], q = soll.map((x, i) => x ? i + 1 : 0).filter(Boolean);
-  if (q.length === 1) return [{ t: 'Jahr', von: 1, bis: 4, q: q[0] }];
-  if (q.length === 2 && q[0] <= 2 && q[1] >= 3) return [{ t: '1. Hj', von: 1, bis: 2, q: q[0] }, { t: '2. Hj', von: 3, bis: 4, q: q[1] }];
-  return [1, 2, 3, 4].map(i => ({ t: 'Q' + i, von: i, bis: i, q: i }));
+  const soll = a.soll || [true, true, true, true], q = soll.map((x, i) => x ? i + 1 : 0).filter(Boolean), p = planVon(a), passt = planPasst(a);
+  const vier = () => [1, 2, 3, 4].map(i => ({ t: 'Q' + i, q: i }));
+  if (!q.length || !passt) return vier();
+  if (p.iv === 1 || p.iv === 2) return [{ t: 'monatlich', q: 0 }];
+  if (p.iv >= 12) return [{ t: p.iv >= 24 && p.iv % 12 === 0 ? `${p.iv / 12}-jährlich` : p.iv === 12 ? 'jährlich' : `${p.iv} Monate`, q: q[0] }];
+  if (p.iv === 6 && q.length === 2) return [{ t: '1. Halbjahr', q: q[0] }, { t: '2. Halbjahr', q: q[1] }];
+  if (p.iv === 4) { const m = wartungsMonate(a); if (m.length === 3) return ['Jan–Apr', 'Mai–Aug', 'Sep–Dez'].map((t, i) => ({ t, q: Math.ceil(m[i] / 3) })); }
+  return vier();
 }
 
 // ---------- Prüfungen, Quartale, Jahresstand
@@ -276,6 +286,28 @@ export function quartalStatus(a, j, q) {
   }
   return soll ? { s: 'offen' } : { s: '-' };
 }
+/** Fälligkeit (seit 1.5.5, Variante A): je nicht durchgeführte Soll-Wartung im Vorjahr, laufenden und nächsten Jahr gilt der geplante
+ *  Termin, sonst der 1. des Wartungsmonats. Überfällig: Termin vor heute bzw. Wartungsmonat vorbei. → { ueber: [Daten], naechste: Datum|null } */
+export function faelligVon(a, h = heute()) {
+  const y = +h.slice(0, 4), ueber = []; let naechste = null;
+  const monate = wartungsMonate(a), pad = n => String(n).padStart(2, '0');
+  for (const j of [y - 1, y, y + 1]) {
+    const status = {};
+    for (const m of monate) {
+      const q = Math.ceil(m / 3), st = status[q] ??= quartalStatus(a, j, q);
+      if (st.s === 'ok' || st.s === '-') continue;
+      if (st.t?.datum && status['t' + q]) continue;            // ein Termin gilt für das ganze Quartal
+      const ende = `${j}-${pad(m)}-${pad(new Date(j, m, 0).getDate())}`;
+      let d = `${j}-${pad(m)}-01`, vorbei = ende < h;
+      if (st.t?.datum) { status['t' + q] = 1; d = st.t.datum; vorbei = d < h; }
+      if (vorbei) { if (j >= y - 1) ueber.push(d); }
+      else if (!naechste || d < naechste) naechste = d;
+    }
+  }
+  return { ueber, naechste };
+}
+/** fällig innerhalb von n Tagen ab heute (Überfällige nicht mitgezählt) */
+export const faelligIn = (f, h, n) => { if (!f.naechste) return false; const g = new Date(h + 'T12:00:00'); g.setDate(g.getDate() + n); return f.naechste <= g.toISOString().slice(0, 10); };
 /** offen = weder abgestellt noch als Fehleingabe gelöscht (gelöschte bleiben mit Vermerk im Verlauf, wie im Service Assistant) */
 export const istOffen = m => m.status !== 'behoben' && m.status !== 'geloescht';
 export function mangelStatusHtml(m, lang = false) {

@@ -307,22 +307,16 @@ input.kurz{width:4.5em}
   table.liste.karten.k-benutzer>tbody>tr>td[data-l="Anmeldename"]{order:4}
   table.liste.karten.k-benutzer>tbody>tr>td[data-l="Rolle"]{order:5}
   table.liste.karten.k-benutzer>tbody>tr>td[data-l="Einschränkungen"]{order:6;grid-column:1/-1}
-  table.liste.karten.k-ue>tbody>tr{grid-template-columns:repeat(4,minmax(0,1fr));grid-template-areas:"ku ku ku ku" "ob ob an an" "q1 q2 q3 q4" "iv iv te te" "mg mg au au" "ak ak ak ak"}
+  table.liste.karten.k-ue>tbody>tr{grid-template-columns:repeat(4,minmax(0,1fr));grid-template-areas:"ku ku ku ku" "ob ob an an" "wa wa wa wa" "iv iv te te" "mg mg au au" "ak ak ak ak"}
+  table.liste.karten.k-ue>tbody>tr>td.qzelle{grid-area:wa}table.liste.karten.k-ue>tbody>tr>td.qzelle::before{display:none!important}
   table.liste.karten.k-ue>tbody>tr>td[data-l="Kunde"]{grid-area:ku}
   table.liste.karten.k-ue>tbody>tr>td[data-l="Objekt"]{grid-area:ob}
   table.liste.karten.k-ue>tbody>tr>td[data-l="Anlage"]{grid-area:an}
-  table.liste.karten.k-ue>tbody>tr>td[data-l="Q1"]{grid-area:q1}
-  table.liste.karten.k-ue>tbody>tr>td[data-l="Q2"]{grid-area:q2}
-  table.liste.karten.k-ue>tbody>tr>td[data-l="Q3"]{grid-area:q3}
-  table.liste.karten.k-ue>tbody>tr>td[data-l="Q4"]{grid-area:q4}
   table.liste.karten.k-ue>tbody>tr>td[data-l="Intervall"]{grid-area:iv}
   table.liste.karten.k-ue>tbody>tr>td[data-l="Techniker"]{grid-area:te}
   table.liste.karten.k-ue>tbody>tr>td[data-l="Mängel"]{grid-area:mg}
   table.liste.karten.k-ue>tbody>tr>td[data-l="Aufträge"]{grid-area:au}
   table.liste.karten.k-ue>tbody>tr>td.aktion{grid-area:ak}
-  table.liste.karten.k-ue>tbody>tr>td.q12{grid-area:q1/q1/q1/q2}table.liste.karten.k-ue>tbody>tr>td.q34{grid-area:q3/q3/q3/q4}table.liste.karten.k-ue>tbody>tr>td.q14{grid-area:q1/q1/q1/q4}
-  table.liste.karten.k-ue>tbody>tr>td.q.ok{background:var(--gruen-h)}table.liste.karten.k-ue>tbody>tr>td.q.plan{background:var(--gelb-h)}table.liste.karten.k-ue>tbody>tr>td.q.offen{background:var(--rot-h)}
-  table.liste.karten.k-ue>tbody>tr>td.q{text-align:center;border-radius:6px;padding:3px 2px 4px;font-weight:600}table.liste.karten.k-ue>tbody>tr>td.q::before{text-align:center;color:inherit;opacity:.8}
   table.liste.karten.k-dok>tbody>tr{grid-template-columns:auto minmax(0,1fr) minmax(0,1fr)}
   table.liste.karten.k-dok>tbody>tr>td.aktion:first-child{grid-column:1;order:0}table.liste.karten.k-dok>tbody>tr>td.aktion:last-child{grid-column:1/-1;order:20}
   table.liste.karten.k-dok>tbody>tr>td[data-l="Titel / Datei"]{grid-column:2/-1;order:1}
@@ -407,3 +401,15 @@ ul.kontakte li a{overflow-wrap:anywhere}
 .kterm{overflow-wrap:anywhere}
 @media (min-width:701px) and (max-width:1250px){.kopf nav a{padding-left:8px;padding-right:8px}.kopf nav{gap:0}}
 @media (min-width:701px) and (max-width:1300px){.kopf .wer small{display:none}}
+/* Version 1.5.5: Wartungsfelder je Intervall (1–4 Felder in einer Zelle), ganze Zeile der Übersicht anklickbar */
+td.qzelle{min-width:13rem;padding-top:6px;padding-bottom:6px}
+.qfelder{display:grid;grid-template-columns:repeat(var(--n,4),minmax(0,1fr));gap:4px}
+.qfelder .q{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-width:0;min-height:2.6rem;padding:3px 2px;border-radius:6px;font-weight:600;line-height:1.15}
+.qfelder .q small{font-size:.68rem;font-weight:600;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.qfelder .q b{font-size:.8rem}
+table.k-ue tbody tr[data-anlage]{cursor:pointer}table.k-ue tbody tr[data-anlage]:hover>td{background:var(--akzent-h)}
+.kundelink{color:inherit}
+/* Version 1.5.5: Werkzeugzeilen einheitlich hoch (Übersicht, Kalender, Termine, Vorgänge, Listen) */
+.werkzeug>input,.werkzeug>select,.werkzeug>.b,.werkzeug>label>input,.werkzeug>label>select{height:2.5rem;box-sizing:border-box;padding-top:0;padding-bottom:0}
+.werkzeug>.b{display:inline-flex;align-items:center;justify-content:center}
+.werkzeug .monat{min-width:9rem;text-align:center}

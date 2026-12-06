@@ -151,9 +151,9 @@ export function kalenderAnsicht(el) {
   }
   while (zellen.length % 7) zellen.push('<td class="leer"></td>');
   const wochen = []; for (let i = 0; i < zellen.length; i += 7) wochen.push(`<tr>${zellen.slice(i, i + 7).join('')}</tr>`);
-  el.innerHTML = `<div class="titelzeile"><h1>Kalender</h1><div class="knopfreihe">${ed ? '<button class="b primaer" data-a="kaNeu">＋ Termin</button>' : ''}<a class="b" href="#/termine">Terminliste</a></div></div>
+  el.innerHTML = `<div class="titelzeile"><h1>Kalender</h1><div class="knopfreihe"><a class="b" href="#/termine">Terminliste</a>${ed ? '<button class="b primaer" data-a="kaNeu">＋ Termin</button>' : ''}</div></div>
     <div class="werkzeug"><button class="b" data-a="kaMonat" data-s="-1" aria-label="Vormonat">‹</button><b class="monat">${MONATE[m - 1]} ${y}</b><button class="b" data-a="kaMonat" data-s="1" aria-label="Nächster Monat">›</button>
-    <button class="b klein" data-a="kaMonat" data-s="0">Heute</button><select data-c="kaTech" aria-label="Techniker"><option value="">Alle Techniker</option>${tech.map(t => `<option ${t === KA.tech ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></div>
+    <button class="b" data-a="kaMonat" data-s="0">Heute</button><select data-c="kaTech" aria-label="Techniker"><option value="">Alle Techniker</option>${tech.map(t => `<option ${t === KA.tech ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></div>
     <div class="tabelle-rahmen"><table class="kalender"><thead><tr>${['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map(t => `<th>${t}</th>`).join('')}</tr></thead><tbody>${wochen.join('')}</tbody></table></div>
     ${handy ? `<div id="ka-tag" class="ka-tagliste"><h2>Termine am ${de(KA.tag)}</h2>${T.filter(t => t.datum === KA.tag).map(kterm).join('') || '<p class="leer">Keine Termine.</p>'}${ed ? `<p><button class="b" data-a="kaNeu" data-d="${KA.tag}">＋ Termin an diesem Tag</button></p>` : ''}</div>` : ''}
     ${ohneDatum.length ? `<h2>Im Quartal geplant, noch ohne Datum</h2><ul class="schlicht">${ohneDatum.map(t => `<li><button class="b mini" data-a="kaTermin" data-id="${t.id}">Öffnen</button> ${esc(F.anlageTitel(hol(t.anlage)) || t.titel || '')} · ${esc(t.art || '')} · ${esc(t.techniker || '')}</li>`).join('')}</ul>` : ''}`;
