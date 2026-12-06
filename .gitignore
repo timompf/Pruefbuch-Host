@@ -3,6 +3,7 @@ __pycache__/
 daten/
 geraet.json
 tests/.fach_mod.mjs
+tests/.speicher_mod.mjs
 android/.gradle/
 android/build/
 android/app/build/

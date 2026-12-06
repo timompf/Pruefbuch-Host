@@ -1,0 +1,191 @@
+// BMA Servicebuch – Änderungsliste eines Kundenlisten-Imports (Spec 4.9): aus Plan (kundenPlanen) und Entscheidungen entsteht rein und prüfbar
+// eine vollständige Liste von Schreibvorgängen. Keine Oberfläche, kein Speicher: gelesen wird nur über ctx.hol/ctx.alle (auch in Node testbar).
+// Geschrieben wird mit anwenden() aus importuebernahme.js (ganz oder gar nicht).
+//
+// op = { op: 'neu'|'aendern', art, id, felder, grund, zaehlt: {Zahl: 1}, protokoll? }   (je Datensatz höchstens eine op; Reihenfolge = Schreibreihenfolge)
+// Kennungen der Auswahl wahl.aenderungAus (einzelne Änderung abwählen):
+//   Kundenänderung:  `${zeile}|kunde|${k}`  mit k aus z.kdiff (kname, kz, nrs, kadr)
+//   Anlagenänderung: `${zeile}|${obIndex}|${k}` mit k aus ob.diff (techniker, vertrag – auch Kündigung laut Datei –, zeit, soll, intervall, hersteller, modell, anr,
+//                    knr, ehemalig, reaktivieren, zone, oname, oadr)
+import { OHNE_VERTRAG } from './kundenplan.js';
+import { anrKern } from './abgleich.js';
+
+export const WAHL_KUNDE = 'kunde';
+export const ZAHLEN = ['kundenNeu', 'kundenGeaendert', 'kundenUmbenannt', 'objekteNeu', 'objekteGeaendert', 'anlagenNeu', 'anlagenGeaendert', 'kuendigungen', 'reaktivierungen', 'klaerungenNeu', 'klaerungenAktualisiert', 'typen'];
+export const leereZahlen = () => Object.fromEntries(ZAHLEN.map(k => [k, 0]));
+const txt = v => String(v ?? '').replace(/\s+/g, ' ').trim();
+const normO = s => String(s ?? '').toLowerCase().replace(/[^0-9a-zäöüß]/g, '');   // Objektname wie bisher in kundenUebernehmen
+const mitVertrag = a => !!a && !a.ehemalig && a.vertrag !== OHNE_VERTRAG;
+const ADR = ['strasse', 'plz', 'ort'];
+const klon = x => x === undefined ? undefined : JSON.parse(JSON.stringify(x));
+/** stabile Kennung eines Klärungsfalls aus seinem Schlüssel (FNV-1a, 2 × 32 Bit) */
+function klId(s) {
+  let a = 0x811c9dc5, b = 0x01000193 ^ 0x5bd1e995;
+  for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 0x01000193) >>> 0; b = Math.imul(b ^ c, 0x5bd1e995) >>> 0; }
+  return 'kl' + a.toString(36) + b.toString(36);
+}
+/** Inhalt eines Imports ohne Zeilennummern (Reihenfolge der Datei ändert nichts am Fall) */
+const ohneZeile = x => Array.isArray(x) ? x.map(ohneZeile) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).filter(([k]) => k !== 'zeile' && k !== 'ob').map(([k, v]) => [k, ohneZeile(v)])) : x;
+const gleich = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * Änderungsliste aus Plan und Entscheidungen.
+ * P: Ergebnis von kundenPlanen. Verarbeitet werden Zeilen mit Status neu/geaendert/vorhanden (vorhanden nur wegen Rückfragen), die nicht in wahl.aus stehen.
+ * wahl = { aus: Set<zeile>, rueckfragen: {schluessel: wahl} (Standard: wahl aus P.rueckfragen), kuendigen: Set<id>, aenderungAus: Set<string>, klaerungEntscheidung? (ungenutzt, Task 8) }
+ * ctx = { hol(id), alle(art), uid(art), datei, datum (JJJJ-MM-TT), zeit (ISO), von, typen (Katalog), eigenerTyp(name), darfTypen, protokoll (Importprotokoll schreiben),
+ *         version?(id) – Versionsstempel zur Zeit der Planung (sonst ctx.hol(id)._v) }
+ * Ergebnis: { ops, zahlen (vorhergesagt), klaerungen (geschriebene/aktualisierte Fälle), stand: {id: Version} der berührten und vorausgesetzten Bestandsdatensätze }
+ */
+export function aenderungenAus(P, wahl = {}, ctx = {}) {
+  const aus = wahl.aus || new Set(), abgewaehlt = wahl.aenderungAus || new Set(), kWahl = wahl.kuendigen || new Set();
+  const rfWahl = Object.fromEntries((P.rueckfragen || []).map(r => [r.schluessel, (wahl.rueckfragen || {})[r.schluessel] || r.wahl]));
+  const rfNach = new Map((P.rueckfragen || []).map(r => [r.schluessel, r]));
+  const hol = id => ctx.hol ? ctx.hol(id) : null, alle = art => ctx.alle ? ctx.alle(art) : [];
+  const uid = ctx.uid || (art => art[0] + Math.random().toString(36).slice(2, 12));
+  const datei = ctx.datei || '', datum = ctx.datum || '', zeit = ctx.zeit || datum, von = ctx.von || '';
+  const ops = new Map(), stand = {}, klaerungen = [];
+  const version = id => { const v = ctx.version ? ctx.version(id) : undefined; return v !== undefined ? v : (hol(id)?._v ?? 0); };
+  const braucht = id => { if (id && !(id in stand)) stand[id] = version(id); };   // vorausgesetzter oder berührter Bestandsdatensatz
+  const op = (art, id, felder, grund, zaehlt = {}, neu = false) => {
+    let o = ops.get(id);
+    if (!o) { o = { op: neu ? 'neu' : 'aendern', art, id, felder: {}, grund, zaehlt: {} }; ops.set(id, o); if (!neu) braucht(id); }
+    else if (grund && !o.grund.split('; ').includes(grund)) o.grund += '; ' + grund;
+    Object.assign(o.felder, felder);
+    for (const [k, n] of Object.entries(zaehlt)) o.zaehlt[k] = Math.max(o.zaehlt[k] || 0, n);
+    return o;
+  };
+  const kuendigVermerk = a => ({ datum, datei, von, vorher: { vertrag: a.vertrag || '', soll: a.soll || [true, true, true, true], intervall: a.intervall ?? null, start: a.start ?? null } });
+  const zurueck = o => o.zuordnung?.stufe === 'klaerung';
+  const spaeter = o => o.rueckfrage && rfNach.get(o.rueckfrage)?.fall === 'neu' && rfWahl[o.rueckfrage] === 'spaeter';
+  const zeilen = (P.zeilen || []).filter(z => ['neu', 'geaendert', 'vorhanden'].includes(z.status) && !aus.has(z.zeile));
+
+  // eigene Anlagentypen zuerst (nur wer Einstellungen schreiben darf)
+  const typen = { ...(ctx.typen || {}) };
+  const brauch = new Set(zeilen.flatMap(z => z.ob.filter(o => o.neuerTyp && !o.vorhanden && !o.doppelt && !zurueck(o) && !spaeter(o)).map(o => o.typ)));
+  if (brauch.size && ctx.darfTypen) {
+    const kat = hol('katalog') || {}, kt = { ...(kat.typen || {}) }; let n = 0;
+    for (const t of P.neueTypen || []) if (brauch.has(t.key) && !kt[t.key]) { kt[t.key] = ctx.eigenerTyp ? ctx.eigenerTyp(t.name) : { name: t.name, kurz: t.name.slice(0, 12), eigen: true }; typen[t.key] = kt[t.key]; n++; }
+    if (n) op('einstellung', 'katalog', { typen: kt, entfernt: kat.entfernt || [] }, `${n} eigene Anlagentypen`, { typen: n }, !hol('katalog'));
+  }
+
+  /** Klärungsfall schreiben: vorhandenen (gleicher Schlüssel) aktualisieren statt neu anlegen.
+   *  Regel: offen + gleiche Daten → nichts; offen + andere Daten → aktualisiert (Quelle, Grund, Zeilen, Import neu; Kandidaten vereinigt; Verlauf +1);
+   *  erledigt + gleicher Inhalt (ohne Zeilennummern) → nichts; erledigt + anderer Inhalt → wieder offen (bisherige Entscheidung im Verlauf). */
+  let klIdx = null, objIdx = null;   // einmal gelesen (große Bestände)
+  const klaerung = k => {
+    if (!klIdx) { klIdx = new Map(); for (const x of alle('klaerung')) if (x.schluessel) klIdx.set(x.schluessel, x); }
+    const vorh = klIdx.get(k.schluessel);
+    const quelle = { datei, datum, zeile: k.zeilen[0] ?? null, von }, kand = [...new Set(k.kandidaten || [])].sort();
+    if (!vorh) {
+      let id = klId(k.schluessel); const belegt = hol(id); if (belegt && belegt.schluessel !== k.schluessel) id = uid('klaerung');
+      const felder = { schluessel: k.schluessel, quelle, art: k.art, grund: k.grund, zeilen: [...k.zeilen], import: klon(k.import), kandidaten: kand, status: 'offen', entscheidung: null,
+        verlauf: [{ datum: zeit, von, was: `angelegt beim Import von „${datei}“` }] };
+      op('klaerung', id, felder, `Klärungsfall „${k.grund}“`, { klaerungenNeu: 1 }, true); klaerungen.push({ id, ...felder }); return;
+    }
+    const kandAlle = [...new Set([...(vorh.kandidaten || []), ...kand])].sort();
+    if (vorh.status !== 'erledigt') {
+      if (vorh.grund === k.grund && gleich(vorh.zeilen, k.zeilen) && gleich(vorh.import, k.import) && gleich(vorh.kandidaten || [], kandAlle)) return;
+      const felder = { quelle, grund: k.grund, zeilen: [...k.zeilen], import: klon(k.import), kandidaten: kandAlle, verlauf: [...(vorh.verlauf || []), { datum: zeit, von, was: `erneut importiert aus „${datei}“, Daten aktualisiert` }] };
+      op('klaerung', vorh.id, felder, `Klärungsfall „${k.grund}“ aktualisiert`, { klaerungenAktualisiert: 1 }); klaerungen.push({ ...vorh, ...felder }); return;
+    }
+    if (gleich(ohneZeile(vorh.import), ohneZeile(k.import))) return;
+    const felder = { quelle, grund: k.grund, zeilen: [...k.zeilen], import: klon(k.import), kandidaten: kandAlle, status: 'offen', entscheidung: null,
+      verlauf: [...(vorh.verlauf || []), { datum: zeit, von, was: `erneut importiert aus „${datei}“ mit abweichenden Daten – wieder offen`, entscheidung: vorh.entscheidung ?? null }] };
+    op('klaerung', vorh.id, felder, `Klärungsfall „${k.grund}“ wieder offen`, { klaerungenAktualisiert: 1 }); klaerungen.push({ ...vorh, ...felder });
+  };
+
+  const kunden = {}, objekte = {};
+  const objektVon = (kid, bez) => {   // vorhandenes Objekt des Kunden mit gleichem Namen (wie bisher: ohne Satzzeichen, klein)
+    if (!objIdx) { objIdx = new Map(); for (const o of alle('objekt')) { const k = `${o.kunde}|${normO(o.name)}`; if (!objIdx.has(k)) objIdx.set(k, o.id); } }
+    return objIdx.get(`${kid}|${normO(bez)}`);
+  };
+  /** Anschriften des Bestands: nur leere Felder dürfen gefüllt werden (Spec 4.7) – Schutz unabhängig vom Plan */
+  const adrSchutz = (alt, f) => { for (const k of ADR) if (k in f && txt(alt?.[k]) && f[k] !== alt[k]) delete f[k]; return f; };
+
+  for (const z of zeilen) {
+    const w = z.w, schreibt = z.status === 'neu' || z.status === 'geaendert';
+    let kid = z.kundeDb || kunden[z.gk];
+    if (!kid) {
+      if (!schreibt) continue;
+      kid = uid('kunde'); kunden[z.gk] = kid;
+      op('kunde', kid, { name: w.name, nr: w.nr, nrs: z.nrs.filter(x => x.toLowerCase() !== String(w.nr).toLowerCase()), kz: w.kz || '', strasse: z.adr?.strasse || '', plz: z.adr?.plz || '', ort: z.adr?.ort || '' },
+        `neuer Kunde „${w.name}“ (Zeile ${z.zeile})`, { kundenNeu: 1 }, true);
+    } else if (z.kundeDb && z.kdiff.length) {
+      const f = {}, zl = {}, k = hol(kid) || {};
+      for (const d of z.kdiff) {
+        if (abgewaehlt.has(`${z.zeile}|${WAHL_KUNDE}|${d.k}`)) continue;
+        if (d.k === 'kname') { f.name = d.wert; zl.kundenUmbenannt = 1; }
+        if (d.k === 'kz') f.kz = d.wert;
+        if (d.k === 'nrs') f.nrs = d.wert;
+        if (d.k === 'kadr') Object.assign(f, { strasse: d.wert.strasse, plz: d.wert.plz, ort: d.wert.ort });
+      }
+      adrSchutz(k, f);
+      if (Object.keys(f).length) op('kunde', kid, f, `Kundendaten (Zeile ${z.zeile})`, { kundenGeaendert: 1, ...zl });
+    }
+    z.ob.forEach((ob, i) => {
+      if (ob.doppelt || zurueck(ob)) return;
+      const rf = ob.rueckfrage ? rfNach.get(ob.rueckfrage) : null, rw = rf ? rfWahl[rf.schluessel] : '';
+      if (ob.vorhanden) {
+        const a = hol(ob.dbId); if (!a) { braucht(ob.dbId); return; }   // inzwischen gelöscht: anwenden lehnt über stand ab
+        const fa = {}, fo = {}, zl = {}, aus1 = k => abgewaehlt.has(`${z.zeile}|${i}|${k}`);
+        const kuendDatei = ob.diff.find(d => d.k === 'vertrag' && d.kuendigung);
+        for (const d of ob.diff) {
+          if (aus1(d.k)) continue;
+          if (d.k === 'soll' && kuendDatei && aus1('vertrag') && Array.isArray(d.wert) && d.wert.every(x => !x)) continue;   // Quartale aus wegen Kündigung laut Datei: mit ihr abgewählt
+          if (d.ziel === 'objekt') { if (d.k === 'zone') fo.zone = d.wert; if (d.k === 'oname') fo.name = d.wert; if (d.k === 'oadr') Object.assign(fo, { strasse: d.wert.strasse, plz: d.wert.plz, ort: d.wert.ort }); }
+          else if (d.k === 'reaktivieren') { Object.assign(fa, { vertrag: d.wert.vertrag, soll: d.wert.soll, intervall: d.wert.intervall ?? null, start: d.wert.start ?? null }); zl.reaktivierungen = 1; }   // Kündigungsvermerk bleibt als Verlauf
+          else fa[d.k] = d.wert;
+        }
+        if (rf && rf.fall === 'ergaenzen' && rw === 'anr_ergaenzen' && ob.anr && !anrKern(a.anr)) fa.anr = ob.anr;   // Rückfrage: ANr trotz anderem Kunden ergänzen
+        if (fa.vertrag === OHNE_VERTRAG && a.vertrag !== OHNE_VERTRAG) { fa.gekuendigt = kuendigVermerk(a); zl.kuendigungen = 1; }   // Kündigung laut Datei: bisherigen Stand merken
+        if (Object.keys(fa).length) {
+          fa.importiert = { ...(a.importiert && typeof a.importiert === 'object' ? a.importiert : {}), zuletzt: { datei, datum, zeile: z.zeile } };
+          op('anlage', a.id, fa, `Anlage ${a.bez || a.anr || a.id} (Zeile ${z.zeile})`, { anlagenGeaendert: 1, ...zl });
+        }
+        if (Object.keys(fo).length && a.objekt) { adrSchutz(hol(a.objekt), fo); if (Object.keys(fo).length) op('objekt', a.objekt, fo, `Objekt (Zeile ${z.zeile})`, { objekteGeaendert: 1 }); }
+        return;
+      }
+      if (!schreibt) return;
+      if (rf && rf.fall === 'neu' && rw === 'spaeter') {   // Rückfrage doppelte ANr „später“: Anlage nicht anlegen, Klärungsfall
+        if (z.kundeDb) braucht(z.kundeDb);
+        klaerung({ schluessel: rf.schluessel, art: 'anlage', grund: 'doppelte Anlagennummer', zeilen: [z.zeile], kandidaten: rf.vorhanden?.id ? [rf.vorhanden.id] : [],
+          import: { kunde: { name: w.name, nr: w.nr || '', nrs: [...z.nrs], kz: w.kz || '', strasse: z.adr?.strasse || '', plz: z.adr?.plz || '', ort: z.adr?.ort || '', dbId: kid },
+            zeilen: [{ zeile: z.zeile, ...z.roh }], anlage: { zeile: z.zeile, ob: i, typ: ob.typ, typName: ob.typName, anr: ob.anr, objekt: w.bez },
+            rueckfrage: { vorhanden: klon(rf.vorhanden), importiert: klon(rf.importiert), unterschiede: [...(rf.unterschiede || [])] } } });
+        return;
+      }
+      if (z.kundeDb) braucht(z.kundeDb);
+      const okey = `${kid}|${normO(w.bez)}`;
+      let oid = objekte[okey];
+      if (!oid && z.kundeDb) { oid = objektVon(kid, w.bez); if (oid) braucht(oid); }
+      if (!oid) {
+        const ap = w.ap ? [{ name: w.ap, telefon: w.aptel || '', email: w.apmail || '', haupt: true }] : [];
+        const notiz = (z.zusatz || []).map(([t, v]) => `${t}: ${v}`).join('\n');
+        oid = uid('objekt');
+        op('objekt', oid, { kunde: kid, name: w.bez, strasse: z.objAdr?.strasse || '', plz: z.objAdr?.plz || '', ort: z.objAdr?.ort || '', zone: w.fz || '', kontakte: ap,
+          ...(w.ap ? { hname: w.ap, htel: w.aptel || '', hmail: w.apmail || '' } : {}), ...(notiz ? { notiz } : {}) }, `neues Objekt „${w.bez}“ (Zeile ${z.zeile})`, { objekteNeu: 1 }, true);
+      }
+      objekte[okey] = oid;
+      const kurz = typen[ob.typ]?.kurz || ob.typ;
+      op('anlage', uid('anlage'), { objekt: oid, typ: ob.typ, bez: `${kurz}${ob.anr ? ' ' + ob.anr : ''}`, anr: ob.anr, knr: z.knr || '', techniker: z.techniker, vertrag: z.vertrag || '', soll: z.soll || [true, true, true, true],
+        ...(z.intervall ? { intervall: z.intervall } : {}), zeit: z.zeit, hersteller: w.her || '', modell: w.typ || '', gruppen: [], netz: [], steuer: [], seiten: {}, importiert: { datei, datum, zeile: z.zeile } },
+      `neue Anlage ${ob.typName}${ob.anr ? ' ' + ob.anr : ''} (Zeile ${z.zeile})`, { anlagenNeu: 1 }, true);
+    });
+  }
+
+  // Kündigung je Anlage (Spec 4.6): nur angekreuzte, im Plan vorgeschlagene (also nur mit „vollständig“), noch mit Vertrag geführte Anlagen
+  const vorgeschlagen = new Set((P.kuendigen || []).map(a => a.id));
+  for (const id of kWahl) {
+    if (!vorgeschlagen.has(id) || P.optionen?.vollstaendig === false) continue;
+    const a = hol(id); if (!mitVertrag(a)) continue;
+    op('anlage', id, { vertrag: OHNE_VERTRAG, soll: [false, false, false, false], gekuendigt: kuendigVermerk(a) }, `Anlage ${a.bez || a.anr || id} gekündigt (fehlt in der vollständigen Liste)`, { kuendigungen: 1 });
+  }
+  // Klärungsfälle des Plans: Kunden-Fälle immer, Anlagen-Fälle nur, wenn nicht alle ihre Zeilen abgewählt sind
+  for (const k of P.klaerungen || []) { if (k.art === 'anlage' && k.zeilen.every(x => aus.has(x))) continue; klaerung(k); }
+
+  const liste = [...ops.values()];
+  const zahlen = leereZahlen(); for (const o of liste) for (const [k, n] of Object.entries(o.zaehlt)) zahlen[k] += n;
+  // Importprotokoll (Spec 4.8): letzte 50 Importe; die Zahlen setzt anwenden() aus den tatsächlich geschriebenen Datensätzen. Ohne Änderungen kein Eintrag.
+  if (liste.length && ctx.protokoll) liste.push({ op: hol('importlog') ? 'aendern' : 'neu', art: 'einstellung', id: 'importlog', felder: {}, grund: 'Importprotokoll', zaehlt: {}, protokoll: { datum: zeit, datei, von } });
+  return { ops: liste, zahlen, klaerungen, stand };
+}
