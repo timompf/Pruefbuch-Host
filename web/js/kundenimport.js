@@ -1,6 +1,6 @@
 // BMA Servicebuch – Kundenliste importieren (Vorschau mit Prüfung je Zeile, Korrigieren, Zusammenführen) und als Excel-Datei ausgeben
 import { A, UI, $, esc, dialog, felder, lesen, toast, mehrzahl, heute, herunterladen, uid } from './kern.js';
-import { hol, liste, speichere, S, schnappschuss, zuruecksetzen, verwerfeNeu } from './speicher.js';
+import { hol, liste, speichere, S, schnappschuss, zuruecksetzen, verwerfeNeu, stapel } from './speicher.js';
 import * as F from './fach.js';
 import { tabelleLesen } from './importe.js';
 import { kundenPlanen, NAMEN, FELDER_EDIT, LISTE_KOPF, kundenlisteZeilen } from './kundenplan.js';
@@ -144,7 +144,7 @@ export function kundenUebernehmen(P, zeilen, kuendigen = [], { rueckfragen = {},
   const wahl = { aus: new Set(P.zeilen.filter(z => (z.status === 'neu' || z.status === 'geaendert') && !gewaehlt.has(z.zeile)).map(z => z.zeile)), rueckfragen, kuendigen: new Set(kuendigen), aenderungAus };
   const L = aenderungenAus(P, wahl, { hol, alle: SPEICHER.alle, uid: art => uid(art[0]), datei: KI.datei, datum: heute(), zeit: new Date().toISOString(), von: S.benutzer?.name || '',
     typen: F.KAT.typen, eigenerTyp: F.eigenerTyp, darfTypen: F.darf(3), protokoll: F.darf(3), version: id => KI.versionen?.get(id) });
-  const r = anwenden(L.ops, SPEICHER, { stand: L.stand });   // synchron: kein Abgleich dazwischen
+  const r = stapel(() => anwenden(L.ops, SPEICHER, { stand: L.stand }));   // synchron: kein Abgleich dazwischen; gebündelt geschrieben (eine Transaktion, eine Meldung)
   if (!r.ok) return r;
   if (L.ops.some(o => o.id === 'katalog')) F.katalogAnwenden();
   UI.neuZeichnen?.();

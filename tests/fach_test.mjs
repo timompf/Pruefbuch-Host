@@ -3,6 +3,7 @@
 import fs from 'fs'; import path from 'path'; import { fileURLToPath, pathToFileURL } from 'url';
 const BASIS = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 let src = fs.readFileSync(BASIS + '/web/js/fach.js', 'utf8').replace(/^import .*$/gm, '');
+src = fs.readFileSync(BASIS + '/web/js/vertrag.js', 'utf8').replace(/^export /gm, '') + '\n' + src;   // reine Regeln aus vertrag.js (fach.js importiert sie)
 const kern = fs.readFileSync(BASIS + '/web/js/kern.js', 'utf8');
 const zahlSrc = kern.match(/export (const zahl[^\n]*|function zahl[\s\S]*?\n})/);
 const pre = `const VG = {}; const DBT = { objekt: [], anlage: [] }; const hol = id => id === 'vorgaben' ? VG : null; const liste = (art, f) => (DBT[art] || []).filter(x => !f || f(x)); const S = { benutzer: { rolle: 'Administrator' } };

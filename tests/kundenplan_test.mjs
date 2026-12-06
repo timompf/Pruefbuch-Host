@@ -1,5 +1,5 @@
 // Tests der Kundenlisten-Planung (Node, ohne Browser): node tests/kundenplan_test.mjs
-import { kundenPlanen, plzOrt, typenVon, typZuordnen, technikerFinden, technikerLesbar, vertragZuordnen, nkey, aehnlichJa, kundenlisteZeilen, LISTE_KOPF, intervallVon } from '../web/js/kundenplan.js';
+import { kundenPlanen, plzOrt, typenVon, typZuordnen, technikerFinden, technikerLesbar, vertragZuordnen, nkey, aehnlichJa, aehnlichePaare, kundenlisteZeilen, LISTE_KOPF, intervallVon } from '../web/js/kundenplan.js';
 
 let ok = 0, nok = 0;
 const pruefe = (b, t) => { if (b) ok++; else { nok++; console.log('FEHLER:', t); } };
@@ -464,5 +464,20 @@ p = kundenPlanen([H, zA('Haus A', 'Brandmeldeanlage', '1077', { vertrag: 'Keine 
 pruefe(p.zeilen[0].vertrag === KW && JSON.stringify(p.zeilen[0].soll) === '[false,false,false,false]', `„Keine Wartung“ → Vertrag „Kein Wartungsvertrag“, keine Quartale (${p.zeilen[0].vertrag} ${p.zeilen[0].soll})`);
 p = kundenPlanen([H, zA('Haus A', 'RWA', '1003', { vertrag: 'keine' })], {}, dbV());
 pruefe(!rk(p), '„keine“ bei gekündigter Anlage: keine Reaktivierung');
+// Task 5b: aehnlichePaare liefert genau die Paare des vollständigen Paarvergleichs (aehnlichJa), in Schleifenreihenfolge, ohne Bestand↔Bestand
+{
+  let sd = 3; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647, Zc = 'abcdeklmnorstu0123456789';
+  const keys = [];
+  for (let i = 0; i < 400; i++) {
+    if (keys.length && r() < 0.35) { let k = keys[Math.floor(r() * keys.length)].split(''); const op = r(), p = Math.floor(r() * (k.length + 1)), c = Zc[Math.floor(r() * Zc.length)];
+      if (op < 0.33) k.splice(p, 0, c); else if (op < 0.66) k.splice(p, 1); else k[Math.min(p, k.length - 1)] = c; keys.push(k.join('')); }
+    else keys.push(Array.from({ length: Math.floor(r() * 26) }, () => Zc[Math.floor(r() * Zc.length)]).join(''));
+  }
+  keys.push('', '', 'abcd', 'abcd', 'kunde1', 'kunde1');
+  const ohne = keys.map(() => r() < 0.3), soll = [];
+  for (let i = 0; i < keys.length; i++) for (let j = i + 1; j < keys.length; j++) if (!(ohne[i] && ohne[j]) && aehnlichJa(keys[i], keys[j])) soll.push([i, j]);
+  const ist = aehnlichePaare(keys, ohne);
+  pruefe(soll.length > 20 && JSON.stringify(ist) === JSON.stringify(soll), `aehnlichePaare = vollständiger Paarvergleich (${ist.length}/${soll.length})`);
+}
 console.log(`Kundenlisten-Tests: ${ok} bestanden, ${nok} fehlgeschlagen`);
 process.exit(nok ? 1 : 0);

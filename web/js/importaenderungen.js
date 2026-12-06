@@ -7,7 +7,7 @@
 //   Kundenänderung:  `${zeile}|kunde|${k}`  mit k aus z.kdiff (kname, kz, nrs, kadr)
 //   Anlagenänderung: `${zeile}|${obIndex}|${k}` mit k aus ob.diff (techniker, vertrag – auch Kündigung laut Datei –, zeit, soll, intervall, hersteller, modell, anr,
 //                    knr, ehemalig, reaktivieren, zone, oname, oadr)
-import { OHNE_VERTRAG } from './kundenplan.js';
+import { OHNE_VERTRAG, mitVertrag } from './vertrag.js';
 import { anrKern } from './abgleich.js';
 
 export const WAHL_KUNDE = 'kunde';
@@ -15,7 +15,6 @@ export const ZAHLEN = ['kundenNeu', 'kundenGeaendert', 'kundenUmbenannt', 'objek
 export const leereZahlen = () => Object.fromEntries(ZAHLEN.map(k => [k, 0]));
 const txt = v => String(v ?? '').replace(/\s+/g, ' ').trim();
 const normO = s => String(s ?? '').toLowerCase().replace(/[^0-9a-zäöüß]/g, '');   // Objektname wie bisher in kundenUebernehmen
-const mitVertrag = a => !!a && !a.ehemalig && a.vertrag !== OHNE_VERTRAG;
 const ADR = ['strasse', 'plz', 'ort'];
 const klon = x => x === undefined ? undefined : JSON.parse(JSON.stringify(x));
 /** stabile Kennung eines Klärungsfalls aus seinem Schlüssel (FNV-1a, 2 × 32 Bit) */
@@ -27,6 +26,8 @@ function klId(s) {
 /** Inhalt eines Imports ohne Zeilennummern (Reihenfolge der Datei ändert nichts am Fall) */
 const ohneZeile = x => Array.isArray(x) ? x.map(ohneZeile) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).filter(([k]) => k !== 'zeile' && k !== 'ob').map(([k, v]) => [k, ohneZeile(v)])) : x;
 const gleich = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+/** Vergleichsform eines Imports: ohne Zeilennummern, Zeilen als Menge (umsortierte Datei = gleicher Inhalt) */
+const inhalt = imp => { const x = ohneZeile(imp); if (x && Array.isArray(x.zeilen)) x.zeilen = x.zeilen.map(r => JSON.stringify(r)).sort(); return JSON.stringify(x); };
 
 /**
  * Änderungsliste aus Plan und Entscheidungen.
@@ -58,6 +59,9 @@ export function aenderungenAus(P, wahl = {}, ctx = {}) {
   const zurueck = o => o.zuordnung?.stufe === 'klaerung';
   const spaeter = o => o.rueckfrage && rfNach.get(o.rueckfrage)?.fall === 'neu' && rfWahl[o.rueckfrage] === 'spaeter';
   const zeilen = (P.zeilen || []).filter(z => ['neu', 'geaendert', 'vorhanden'].includes(z.status) && !aus.has(z.zeile));
+  // neuer Kunde nur, wenn mindestens eine seiner Anlagen angelegt wird (nicht alle zurückgestellt: Klärungsfall, Rückfrage „später“, doppelt)
+  const legtAn = (z, ob) => !ob.vorhanden && !ob.doppelt && !zurueck(ob) && !spaeter(ob);
+  const neuNoetig = new Set(zeilen.filter(z => !z.kundeDb && (z.status === 'neu' || z.status === 'geaendert') && z.ob.some(ob => legtAn(z, ob))).map(z => z.gk));
 
   // eigene Anlagentypen zuerst (nur wer Einstellungen schreiben darf)
   const typen = { ...(ctx.typen || {}) };
@@ -69,7 +73,7 @@ export function aenderungenAus(P, wahl = {}, ctx = {}) {
   }
 
   /** Klärungsfall schreiben: vorhandenen (gleicher Schlüssel) aktualisieren statt neu anlegen.
-   *  Regel: offen + gleiche Daten → nichts; offen + andere Daten → aktualisiert (Quelle, Grund, Zeilen, Import neu; Kandidaten vereinigt; Verlauf +1);
+   *  Regel: offen + gleiche Daten (ohne Zeilennummern) → nichts; offen + andere Daten → aktualisiert (Quelle, Grund, Zeilen, Import neu; Kandidaten vereinigt; Verlauf +1);
    *  erledigt + gleicher Inhalt (ohne Zeilennummern) → nichts; erledigt + anderer Inhalt → wieder offen (bisherige Entscheidung im Verlauf). */
   let klIdx = null, objIdx = null;   // einmal gelesen (große Bestände)
   const klaerung = k => {
@@ -84,11 +88,11 @@ export function aenderungenAus(P, wahl = {}, ctx = {}) {
     }
     const kandAlle = [...new Set([...(vorh.kandidaten || []), ...kand])].sort();
     if (vorh.status !== 'erledigt') {
-      if (vorh.grund === k.grund && gleich(vorh.zeilen, k.zeilen) && gleich(vorh.import, k.import) && gleich(vorh.kandidaten || [], kandAlle)) return;
+      if (vorh.grund === k.grund && inhalt(vorh.import) === inhalt(k.import) && gleich(vorh.kandidaten || [], kandAlle)) return;   // nur umsortiert: kein Verlaufseintrag
       const felder = { quelle, grund: k.grund, zeilen: [...k.zeilen], import: klon(k.import), kandidaten: kandAlle, verlauf: [...(vorh.verlauf || []), { datum: zeit, von, was: `erneut importiert aus „${datei}“, Daten aktualisiert` }] };
       op('klaerung', vorh.id, felder, `Klärungsfall „${k.grund}“ aktualisiert`, { klaerungenAktualisiert: 1 }); klaerungen.push({ ...vorh, ...felder }); return;
     }
-    if (gleich(ohneZeile(vorh.import), ohneZeile(k.import))) return;
+    if (inhalt(vorh.import) === inhalt(k.import)) return;
     const felder = { quelle, grund: k.grund, zeilen: [...k.zeilen], import: klon(k.import), kandidaten: kandAlle, status: 'offen', entscheidung: null,
       verlauf: [...(vorh.verlauf || []), { datum: zeit, von, was: `erneut importiert aus „${datei}“ mit abweichenden Daten – wieder offen`, entscheidung: vorh.entscheidung ?? null }] };
     op('klaerung', vorh.id, felder, `Klärungsfall „${k.grund}“ wieder offen`, { klaerungenAktualisiert: 1 }); klaerungen.push({ ...vorh, ...felder });
@@ -99,18 +103,19 @@ export function aenderungenAus(P, wahl = {}, ctx = {}) {
     if (!objIdx) { objIdx = new Map(); for (const o of alle('objekt')) { const k = `${o.kunde}|${normO(o.name)}`; if (!objIdx.has(k)) objIdx.set(k, o.id); } }
     return objIdx.get(`${kid}|${normO(bez)}`);
   };
-  /** Anschriften des Bestands: nur leere Felder dürfen gefüllt werden (Spec 4.7) – Schutz unabhängig vom Plan */
-  const adrSchutz = (alt, f) => { for (const k of ADR) if (k in f && txt(alt?.[k]) && f[k] !== alt[k]) delete f[k]; return f; };
+  /** Anschriften des Bestands: nur leere Felder dürfen gefüllt werden (Spec 4.7) – Schutz unabhängig vom Plan. Weicht eine vorhandene Angabe ab,
+   *  werden alle drei Anschriftsfelder verworfen (keine Mischanschrift aus Bestand und Datei) */
+  const adrSchutz = (alt, f) => { if (ADR.some(k => k in f && txt(alt?.[k]) && f[k] !== alt[k])) for (const k of ADR) delete f[k]; return f; };
 
   for (const z of zeilen) {
     const w = z.w, schreibt = z.status === 'neu' || z.status === 'geaendert';
     let kid = z.kundeDb || kunden[z.gk];
-    if (!kid) {
-      if (!schreibt) continue;
+    if (!kid && schreibt && neuNoetig.has(z.gk)) {
       kid = uid('kunde'); kunden[z.gk] = kid;
       op('kunde', kid, { name: w.name, nr: w.nr, nrs: z.nrs.filter(x => x.toLowerCase() !== String(w.nr).toLowerCase()), kz: w.kz || '', strasse: z.adr?.strasse || '', plz: z.adr?.plz || '', ort: z.adr?.ort || '' },
         `neuer Kunde „${w.name}“ (Zeile ${z.zeile})`, { kundenNeu: 1 }, true);
-    } else if (z.kundeDb && z.kdiff.length) {
+    } else if (!kid && !schreibt) continue;
+    else if (z.kundeDb && z.kdiff.length) {
       const f = {}, zl = {}, k = hol(kid) || {};
       for (const d of z.kdiff) {
         if (abgewaehlt.has(`${z.zeile}|${WAHL_KUNDE}|${d.k}`)) continue;
@@ -149,7 +154,7 @@ export function aenderungenAus(P, wahl = {}, ctx = {}) {
       if (rf && rf.fall === 'neu' && rw === 'spaeter') {   // Rückfrage doppelte ANr „später“: Anlage nicht anlegen, Klärungsfall
         if (z.kundeDb) braucht(z.kundeDb);
         klaerung({ schluessel: rf.schluessel, art: 'anlage', grund: 'doppelte Anlagennummer', zeilen: [z.zeile], kandidaten: rf.vorhanden?.id ? [rf.vorhanden.id] : [],
-          import: { kunde: { name: w.name, nr: w.nr || '', nrs: [...z.nrs], kz: w.kz || '', strasse: z.adr?.strasse || '', plz: z.adr?.plz || '', ort: z.adr?.ort || '', dbId: kid },
+          import: { kunde: { name: w.name, nr: w.nr || '', nrs: [...z.nrs], kz: w.kz || '', strasse: z.adr?.strasse || '', plz: z.adr?.plz || '', ort: z.adr?.ort || '', dbId: kid || null },
             zeilen: [{ zeile: z.zeile, ...z.roh }], anlage: { zeile: z.zeile, ob: i, typ: ob.typ, typName: ob.typName, anr: ob.anr, objekt: w.bez },
             rueckfrage: { vorhanden: klon(rf.vorhanden), importiert: klon(rf.importiert), unterschiede: [...(rf.unterschiede || [])] } } });
         return;
@@ -176,7 +181,7 @@ export function aenderungenAus(P, wahl = {}, ctx = {}) {
   // Kündigung je Anlage (Spec 4.6): nur angekreuzte, im Plan vorgeschlagene (also nur mit „vollständig“), noch mit Vertrag geführte Anlagen
   const vorgeschlagen = new Set((P.kuendigen || []).map(a => a.id));
   for (const id of kWahl) {
-    if (!vorgeschlagen.has(id) || P.optionen?.vollstaendig === false) continue;
+    if (!vorgeschlagen.has(id) || P.optionen?.vollstaendig !== true) continue;   // nur mit Schalter „Diese Liste ist vollständig“
     const a = hol(id); if (!mitVertrag(a)) continue;
     op('anlage', id, { vertrag: OHNE_VERTRAG, soll: [false, false, false, false], gekuendigt: kuendigVermerk(a) }, `Anlage ${a.bez || a.anr || id} gekündigt (fehlt in der vollständigen Liste)`, { kuendigungen: 1 });
   }
@@ -185,7 +190,7 @@ export function aenderungenAus(P, wahl = {}, ctx = {}) {
 
   const liste = [...ops.values()];
   const zahlen = leereZahlen(); for (const o of liste) for (const [k, n] of Object.entries(o.zaehlt)) zahlen[k] += n;
-  // Importprotokoll (Spec 4.8): letzte 50 Importe; die Zahlen setzt anwenden() aus den tatsächlich geschriebenen Datensätzen. Ohne Änderungen kein Eintrag.
-  if (liste.length && ctx.protokoll) liste.push({ op: hol('importlog') ? 'aendern' : 'neu', art: 'einstellung', id: 'importlog', felder: {}, grund: 'Importprotokoll', zaehlt: {}, protokoll: { datum: zeit, datei, von } });
+  // Importprotokoll (Spec 4.8): letzte 50 Importe; die Zahlen setzt anwenden() aus den tatsächlich geschriebenen Datensätzen. Auch ohne Datenänderung ein Eintrag.
+  if (ctx.protokoll) liste.push({ op: hol('importlog') ? 'aendern' : 'neu', art: 'einstellung', id: 'importlog', felder: {}, grund: 'Importprotokoll', zaehlt: {}, protokoll: { datum: zeit, datei, von } });
   return { ops: liste, zahlen, klaerungen, stand };
 }
