@@ -587,8 +587,29 @@ def a_dialoge(ctx, ids):
     pg.close()
 
 
+def a_tasten(ctx, ids):
+    """Tasten unten zum Wechseln des Reiters (1.5.5): nur am Handy/Touch, mit Namen der Nachbarn, verdecken nichts, aus bei offener Tastatur."""
+    pg = seite(ctx); pg.set_viewport_size({"width": 390, "height": 844})
+    gehe(pg, "#/anlage/a1/uebersicht", 0.7); w = pg.locator("#wechsel")
+    pruef(w.is_visible() and pg.locator("#wechsel .wz-zurueck").is_hidden() and "Anlagentechnik" in pg.locator("#wechsel .wz-vor").inner_text(), "erster Reiter: nur „Anlagentechnik ›“")
+    pg.locator("#wechsel .wz-vor").click(); pg.wait_for_timeout(500)
+    pruef(pg.evaluate("location.hash") == "#/anlage/a1/technik" and "Übersicht" in pg.locator("#wechsel .wz-zurueck").inner_text(), "Taste wechselt den Reiter, links steht der vorherige", pg.evaluate("location.hash"))
+    pg.locator("#wechsel .wz-zurueck").click(); pg.wait_for_timeout(500); pruef(pg.evaluate("location.hash") == "#/anlage/a1/uebersicht", "zurück zum vorherigen Reiter")
+    frei = pg.evaluate("(() => { const b = document.querySelector('#wechsel').getBoundingClientRect(); scrollTo(0, document.documentElement.scrollHeight); const l = [...document.querySelectorAll('#haupt *')].filter(e => e.offsetParent && !e.children.length).pop(); return [b.height, l.getBoundingClientRect().bottom <= b.top + 1, b.height <= 52]; })()")
+    pg.wait_for_timeout(200)
+    pruef(frei[1] and frei[2], "Leiste ist schmal und verdeckt am Seitenende nichts", frei)
+    gehe(pg, "#/vorgaenge/instandsetzung", 0.6); pruef(w.is_visible() and "Aufträge" in pg.locator("#wechsel .wz-zurueck").inner_text(), "auch unter Vorgänge")
+    pg.locator("#au-suche").focus(); pg.wait_for_timeout(250); pruef(w.is_hidden(), "bei offener Tastatur ausgeblendet")
+    pg.evaluate("document.activeElement.blur()"); pg.wait_for_timeout(250); pruef(w.is_visible(), "danach wieder da")
+    gehe(pg, "#/kalender", 0.5); pruef(w.is_hidden(), "Seite ohne Reiter: keine Leiste")
+    pg.close()
+    c2 = ctx.browser.new_context(viewport={"width": 1400, "height": 900}, storage_state=ctx.storage_state()); p2 = seite(c2, "pc")
+    p2.goto(URL + "/#/anlage/a1/uebersicht"); p2.wait_for_timeout(1500)
+    pruef(p2.locator("h1").count() and p2.locator("#wechsel").is_hidden(), "PC mit Maus: keine Leiste"); c2.close()
+
+
 NUR_AUF_WUNSCH = {"bilder": a_bilder}
-ABSCHNITTE = {"start": a_start, "kopplung": a_kopplung, "navigation": a_navigation, "meinegeraete": a_meinegeraete, "karten": a_karten, "raster": a_raster, "datenblock": a_datenblock, "ueberlauf": a_ueberlauf, "menue": a_menue, "kalender": a_kalender, "wischen": a_wischen, "intervall": a_intervall, "suchwahl": a_suchwahl, "navigation2": a_navigation2, "ohne": a_ohne, "position": a_position, "dialoge": a_dialoge, "uebersicht2": a_uebersicht2}
+ABSCHNITTE = {"start": a_start, "kopplung": a_kopplung, "navigation": a_navigation, "meinegeraete": a_meinegeraete, "karten": a_karten, "raster": a_raster, "datenblock": a_datenblock, "ueberlauf": a_ueberlauf, "menue": a_menue, "kalender": a_kalender, "wischen": a_wischen, "intervall": a_intervall, "suchwahl": a_suchwahl, "navigation2": a_navigation2, "ohne": a_ohne, "position": a_position, "dialoge": a_dialoge, "uebersicht2": a_uebersicht2, "tasten": a_tasten}
 
 if __name__ == "__main__":
     with sync_playwright() as p:

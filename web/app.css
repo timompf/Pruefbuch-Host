@@ -425,3 +425,9 @@ table.k-ue tbody tr[data-anlage]{cursor:pointer}table.k-ue tbody tr[data-anlage]
   .menuefeld .mf-fuss{display:grid;grid-template-columns:1fr 1fr;gap:8px}.menuefeld .mf-fuss .b{min-height:3rem;justify-content:center}
 }
 @media (min-width:701px){.menuefeld{display:none!important}}
+/* Version 1.5.5: Tasten zum Reiterwechsel unten (Handy/Touch) */
+#wechsel{position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;justify-content:space-between;gap:8px;padding:6px 10px max(6px,env(safe-area-inset-bottom));background:color-mix(in srgb,var(--grund) 88%,transparent);backdrop-filter:blur(4px);border-top:1px solid var(--linie);pointer-events:none}
+#wechsel[hidden]{display:none!important}
+#wechsel .b{pointer-events:auto;max-width:48%;min-height:2.25rem;padding:4px 12px;font-size:.85rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:inline-block}
+#wechsel .wz-vor{margin-left:auto}#wechsel .b[hidden]{display:none}
+body.mit-wechsel main#haupt{padding-bottom:calc(56px + env(safe-area-inset-bottom))}
