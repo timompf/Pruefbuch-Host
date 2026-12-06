@@ -21,7 +21,7 @@ export function anlageAnsicht(el, id, reiter, unter) {
   if (reiter === 'einsaetze' || reiter === 'notizen') reiter = 'vorgaenge';      // alte Adressen (bis 1.5.3)
   const t = F.typInfo(a.typ), mg = F.offeneMaengel(id).length;
   const reiterListe = REITER.filter(([k]) => k !== 'matrix' || t.steuer);
-  el.innerHTML = `<p class="pfad"><a href="#/">Übersicht</a> › ${esc(F.anlageTitel(a))}</p>
+  el.innerHTML = `<p class="pfad"><a href="#/">Übersicht</a> › ${a.kunde && hol(a.kunde) ? `<a href="#/kunde/${a.kunde}">${esc(hol(a.kunde).name)}</a> › ` : ''}${esc(a.bez || F.typName(a.typ))}</p>
     <div class="titelzeile"><h1>${esc(a.bez || F.typName(a.typ))} <small class="mut">${esc(F.typName(a.typ))}</small></h1>
     <div class="knopfreihe">${F.darf(1) ? `<button class="b primaer" data-a="pruefungNeu" data-id="${id}" data-art="Wartung">Wartung / Inspektion starten</button>
       <button class="b" data-a="pruefungNeu" data-id="${id}" data-art="Inbetriebnahme">Inbetriebnahme</button><button class="b" data-a="einsatzNeu" data-id="${id}">Einsatz</button>` : ''}</div></div>
@@ -47,7 +47,7 @@ function uebersicht(c, a) {
       ${ne.map(h => plausHtml([h], (a.netz || []).find(n => n.id === h.netz)?.abw, `n:${a.id}:${h.netz}`, !ed)).join('')}</details>`; })()}
     <div class="spalten">
     <div class="karte"><div class="titelzeile"><h2>Kunde</h2>${ed && k ? `<button class="b klein" data-a="kundeBearb" data-id="${k.id}">Bearbeiten</button>` : ''}</div>
-      <dl class="daten">${[['Name', k?.name], ['Kundennummer', k?.nr], ['Anschrift', F.anschrift(k)]].map(([t, v]) => `<dt>${t}</dt><dd>${esc(v || '–')}</dd>`).join('')}</dl>${k?.notiz ? `<p class="notiz">${esc(k.notiz)}</p>` : ''}
+      <dl class="daten">${[['Name', k?.name], ['Kundennummer', k?.nr], ['Anschrift', F.anschrift(k)]].map(([t, v]) => `<dt>${t}</dt><dd>${esc(v || '–')}</dd>`).join('')}</dl>${k ? `<p><a href="#/kunde/${k.id}">Kundenseite: alle Objekte, Adressen und Ansprechpartner</a></p>` : ''}${k?.notiz ? `<p class="notiz">${esc(k.notiz)}</p>` : ''}
       ${F.darf(2) && k ? `<button class="b mini gefahr" data-a="kundeLoeschen" data-id="${k.id}">Kunde löschen</button>` : ''}</div>
     <div class="karte"><div class="titelzeile"><h2>Objekt</h2>${ed && o ? `<button class="b klein" data-a="objektBearb" data-id="${o.id}">Bearbeiten</button>` : ''}</div>
       <dl class="daten">${[['Name', o?.name], ['Straße', o?.strasse], ['PLZ / Ort', [o?.plz, o?.ort].filter(Boolean).join(' ')], ['Fahrzone', o?.zone]].map(([t, v]) => `<dt>${t}</dt><dd>${esc(v || '–')}</dd>`).join('')}</dl>
@@ -578,6 +578,7 @@ export async function auftragDialog(id, aid = AID, vorgabe = null) {
   const w = id ? hol(id) : { datum: heute(), status: F.listen().auftragstatus[0], positionen: [], ...(vorgabe || {}) };
   const VG = id ? liste('einsatz', e => e.auftrag === id).sort((x, y) => sortDe(x.datum, y.datum)) : [], anlVg = id && hol(w.anlage);
   const E = await import('./einsatz.js');
+  const KD = await import('./kunde.js');
   // Vorgänge im Auftrag: verknüpfte Einsätze öffnen, weitere im selben Auftrag anlegen (Folgeschritte entstehen hier, nicht als neuer Auftrag)
   const vorgaenge = !id ? '' : `<h3>Vorgänge</h3><div id="auvg">${VG.length ? `<ul class="schlicht">${VG.map(e => `<li><a href="#/einsatz/${e.id}" data-zu>${de(e.datum)} · ${esc(E.EARTEN[e.art] || e.art)}: ${esc(e.titel || '')}</a> <span class="marke ${e.status === 'abgeschlossen' ? 'gruen' : 'gelb'}">${e.status === 'abgeschlossen' ? 'abgeschlossen' : 'offen'}</span></li>`).join('')}</ul>` : '<p class="mut">Noch keine Vorgänge in diesem Auftrag.</p>'}
     ${anlVg && F.darf(1) ? `<div class="knopfreihe">${['errichtung', 'unterweisung', 'abnahme', 'uebergabe', 'instandsetzung'].filter(k => F.darfTaetig(F.EINSATZ_TAET[k], anlVg)).map(k => `<button type="button" class="b klein" data-auvgneu="${k}">＋ ${esc(E.EARTEN[k])}</button>`).join('')}</div>` : ''}</div>`;
@@ -585,6 +586,8 @@ export async function auftragDialog(id, aid = AID, vorgabe = null) {
   const ok = await dialog(id ? (w.intern ? 'Interner Auftrag' : 'Auftrag bearbeiten') : 'Auftrag anlegen', `${w.intern ? `<p class="hinweis" id="auintern">Interner Auftrag zu einem Einsatz ohne Auftrag. Er steht nicht im Reiter „Aufträge“. Mit einer echten Auftragsnummer wird er zu einem normalen Auftrag: <button type="button" class="b klein" data-a="auUmwandeln" data-id="${id}">In Auftrag umwandeln</button></p>` : ''}<div class="raster">${anl}${felder([['nummer', w.intern ? 'Interne Nummer' : 'Auftragsnummer', 'text', { pflicht: true, max: 32, nurLesen: !!w.intern }], ['datum', 'Datum', 'datum', { pflicht: true }], ['titel', 'Titel', 'text', { pflicht: true, max: 150 }], ['status', 'Stand', 'wahl', { werte: F.listen().auftragstatus }],
     ['prioritaet', 'Priorität', 'wahl', { werte: ['Niedrig', 'Mittel', 'Hoch'] }], ['massnahme', 'Grund der Maßnahme', 'textlang', { zeilen: 2 }],
     ['text', 'Beschreibung / Leistung', 'textlang', { zeilen: 3 }], ['zeit', 'Zeitaufwand', 'text'], ['besonderheiten', 'Besonderheiten', 'text'], ['techniker', 'Techniker', 'liste', { werte: F.techniker }], ['notiz', 'Notiz (nur im Auftrag sichtbar)', 'text']], w)}
+    ${(() => { const v = KD.auftragAuswahl(aid || w.anlage); return `<label class="feld"><span>Ansprechpartner</span><input id="f-ansprechpartner" data-f="ansprechpartner" list="au-ap" value="${esc(w.ansprechpartner || '')}" maxlength="250"><datalist id="au-ap">${v.ap.map(x => `<option value="${esc(x)}">`).join('')}</datalist><small class="mut">aus Kunde und Objekt oder frei</small></label>
+      <label class="feld"><span>Rechnungsadresse</span><select id="f-rechnung" data-f="rechnung"><option value="">– wie Kunde / keine Angabe –</option>${[...new Set([...v.re, ...(w.rechnung ? [w.rechnung] : [])])].map(x => `<option value="${esc(x)}" ${x === w.rechnung ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label>`; })()}
     <fieldset class="feld breit"><legend>Grund des Besuches</legend>${['Inspektion/Wartung', 'Störungsbeseitigung', 'Weitere'].map(g => `<label class="check"><input type="checkbox" data-augrund="${g}" ${(w.grund || []).includes(g) ? 'checked' : ''}> ${g}</label>`).join(' ')}</fieldset></div>
     <h3>Positionen</h3><table class="liste eng"><thead><tr><th>Anzahl</th><th>Einheit</th><th>Artikel / Leistung</th><th>Art</th><th></th></tr></thead><tbody id="au-pos">${(w.positionen || []).map(posZeile).join('')}</tbody></table>
     <button type="button" class="b klein" id="au-posneu">＋ Position</button>${w.material ? `<p class="mut">Material (übernommen): ${esc(w.material)}</p>` : ''}${vorgaenge}
@@ -606,7 +609,7 @@ export async function auftragDialog(id, aid = AID, vorgabe = null) {
       }
       const verlauf = [...(w.verlauf || [])];
       if (!id || x.status !== w.status) verlauf.push({ stand: x.status, zeit: jetztIso(), von: S.benutzer.name });
-      speichere('auftrag', id, { anlage: ziel, ...x, positionen: pos, verlauf, grund: $$('[data-augrund]', d).filter(c => c.checked).map(c => c.dataset.augrund) });
+      speichere('auftrag', id, { anlage: ziel, ...x, ansprechpartner: $('#f-ansprechpartner', d).value.trim(), rechnung: $('#f-rechnung', d).value, positionen: pos, verlauf, grund: $$('[data-augrund]', d).filter(c => c.checked).map(c => c.dataset.augrund) });
     }
   }, d => { if (id) d.dataset.auftrag = id; });
   if (ok) UI.neuZeichnen();

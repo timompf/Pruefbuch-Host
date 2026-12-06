@@ -2,6 +2,7 @@
 import { A, UI, $, $$, esc, de, heute, fristRest, dialog, frage, felder, lesen, pflicht, toast, klein, sortDe, jahrVon, quartalVon, mehrzahl, btListe, btAuswahl, btGewaehlt } from './kern.js';
 import * as SP from './speicher.js';
 import { wahlFeld, waehle, setze as wahlSetzen } from './suchwahl.js';
+import { kundeAnsicht } from './kunde.js';
 import { beschriften } from './karten.js';      // Listen am Handy als Karten (seit 1.5.3)
 import './wischen.js';     // Reiterwechsel per Wischen (seit 1.5.3)
 import './tasten.js';      // Tasten zum Reiterwechsel unten (seit 1.5.5)
@@ -325,7 +326,7 @@ function zeigen(still = false) {
   const weiter = { auftraege: '#/vorgaenge/auftraege', einsaetze: '#/vorgaenge/instandsetzung', maengel: '#/listen' };      // alte Lesezeichen (bis 1.5.2)
   if (weiter[seite]) { if (seite === 'maengel') berichtWaehlen('maengel'); location.replace(weiter[seite]); return; }
   if (seite === 'vorgaenge' && !VG_ARTEN.hasOwnProperty(id || '')) { location.replace('#/vorgaenge/' + AU.tab); return; }
-  const navZiel = '#/' + ({ einsatz: 'vorgaenge' }[seite] || seite || '');
+  const navZiel = '#/' + ({ einsatz: 'vorgaenge', kunde: '' }[seite] ?? seite ?? '');
   $$('[data-nav]').forEach(a => a.classList.toggle('aktiv', a.dataset.nav === navZiel));
   // Wechsel nur des Unterreiters einer Anlage (z. B. Anlagentechnik › Netzteile): Position halten wie beim Neuzeichnen (seit 1.5.4)
   const pfad = [seite, id, unter].join('/');
@@ -342,6 +343,7 @@ function zeigen(still = false) {
     else if (seite === 'ibn') ibnAnsicht(el, id, unter);
     else if (seite === 'einsatz') einsatzAnsicht(el, id);
     else if (seite === 'vorgaenge') vorgaengeAnsicht(el, id);
+    else if (seite === 'kunde') kundeAnsicht(el, id);
     else if (seite === 'listen') listenAnsicht(el);
     else if (seite === 'kundenimport') kundenImportAnsicht(el);
     else if (seite === 'wiki') wikiAnsicht(el, id);
@@ -360,7 +362,8 @@ function zeigen(still = false) {
 // ---------------------------------------------------------------- Übersicht (Wartungsverzeichnis)
 const UE = { suche: '', jahr: new Date().getFullYear(), tech: '', filter: '', sort: 'kunde' };
 /** Feld der Übersicht (seit 1.5.5 je Intervall 1–4 Felder): Zustand des Soll-Quartals; „monatlich“ = laufendes Quartal, in Vorjahren alle vier */
-function qFeld(f, qs, jahr) {
+UI.qFeld = (...x) => qFeld(...x);
+export function qFeld(f, qs, jahr) {
   let q = qs[f.q - 1];
   if (!f.q) { const jj = new Date().getFullYear(); q = jahr === jj ? qs[quartalVon(heute()) - 1] : jahr < jj ? (qs.every(x => x.s === 'ok' || x.s === '-') ? { s: 'ok' } : { s: 'offen' }) : (qs.find(x => x.s === 'plan') || qs[0]); }
   const s = q.s === '-' ? 'strich' : q.s;
@@ -468,7 +471,7 @@ export const sollLesen = (d, a = {}) => {
   return { soll: F.sollAus(iv, start), intervall: iv || null, start: iv ? start : null };
 };
 
-A.neueAnlage = async () => {
+A.neueAnlage = async el => {
   const html = `<div class="schritt"><h3>1. Kunde</h3><div class="feld breit"><span>Kunde</span>${wahlFeld('nk-k', 'kunde', '', { leer: 'Neuer Kunde', aktion: 'nkKunde', knopf: 'Vorhandenen Kunden auswählen' })}</div><div class="raster" id="nk-kf">${felder(KFELD, {}, 'k-')}</div></div>
     <div class="schritt"><h3>2. Objekt und Ansprechpartner</h3><div class="feld breit" id="nk-ow" hidden><span>Objekt</span>${wahlFeld('nk-o', 'objekt', '', { leer: 'Neues Objekt', aktion: 'nkObjekt', knopf: 'Vorhandenes Objekt auswählen' })}</div><div class="raster" id="nk-of"><div class="feld breit"><button type="button" class="b klein" data-a="wieKunde">wie Kunde</button> <small class="mut">übernimmt Name und Anschrift des Kunden</small></div>${felder(OFELD(), {}, 'o-')}${felder(HFELD, {}, 'o-')}</div></div>
     <div class="schritt"><h3>3. Anlage und Vertrag</h3><div class="raster" id="nk-af">${felder(AFELD('BMA'), { typ: 'BMA', techniker: S.benutzer.name }, 'a-')}${sollFeld({})}</div></div>
@@ -486,7 +489,7 @@ A.neueAnlage = async () => {
       const aid = speichere('anlage', null, { ...a, zeit: a.zeit ? +a.zeit.replace(',', '.') : null, objekt: oid, kunde: kid, soll, intervall: plan.intervall, start: plan.start, gruppen: [], netz: [], steuer: [], seiten: {}, angelegt: heute() });
       return aid;
     }
-  });
+  }, d => { if (el?.dataset?.kunde) wahlSetzen($('#nk-k', d).closest('.suchwahl'), el.dataset.kunde); });      // von der Kundenseite: Kunde vorgewählt
   if (ok) { toast('Anlage angelegt.'); location.hash = `#/anlage/${ok}/technik`; }
 };
 A.nkKunde = el => {
