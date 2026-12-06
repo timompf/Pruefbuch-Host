@@ -64,9 +64,9 @@ export function pruefungHtml(p) {
   if (ue.ohne) h += '<h2>Ab- und Anmeldung der Übertragungseinrichtung</h2><p>Die ÜE wurde nicht abgeschaltet.</p>';
   else if ((p.ueab || []).length) h += `<h2>Ab- und Anmeldung der Übertragungseinrichtung</h2><table><tr><th>Abgemeldet</th><th>Angemeldet</th><th>bei</th><th>Bemerkung</th></tr>${p.ueab.map(z => `<tr><td>${de(z.ab?.replace('T', ' '))}</td><td>${de(z.an?.replace('T', ' ')) || '<span class="rot">nicht angemeldet</span>'}</td><td>${esc(z.stelle || '–')}</td><td>${esc(z.bem || z.ersatz || '')}</td></tr>`).join('')}</table>
     <p>Ersatzmaßnahme: ${esc(ue.ersatz || '–')} · Zustimmung des Betreibers: ${ue.zustimmung ? 'ja' : 'nein'}</p>`;
-  const B = p.bloeckeListe || (p.punkteListe ? null : F.bloecke(a, p.art));
+  const B = p.bloeckeListe || (p.punkteListe ? null : F.bloecke(a, p.art, { alle: true }));      // mit den Punkten nicht vorhandener Geräte (stehen als „Nicht vorhanden“ im Protokoll)
   h += '<h2>Prüfpunkte</h2>';
-  const zeile = (x) => { const e = p.punkte?.[x.id] || {}; return `<tr><td>${esc(x.n)}</td><td class="${F.KAT.mangelstatus.includes(e.e) ? 'rot' : ''}">${esc(e.e || 'nicht beantwortet')}</td><td>${esc(e.bem || '')}</td></tr>`; };
+  const zeile = (x) => { const e = p.punkte?.[x.id]?.e ? p.punkte[x.id] : F.punktFehlt(a, x) ? { e: 'Nicht vorhanden' } : p.punkte?.[x.id] || {}; return `<tr><td>${esc(x.n)}</td><td class="${F.KAT.mangelstatus.includes(e.e) ? 'rot' : ''}">${esc(e.e || 'nicht beantwortet')}</td><td>${esc(e.bem || '')}</td></tr>`; };
   if (B) h += B.map(b => `<h3>${esc(b.titel)}</h3><table><tr><th style="width:55%">Prüfpunkt</th><th style="width:18%">Ergebnis</th><th>Bemerkung</th></tr>${b.punkte.map(zeile).join('')}</table>`).join('');
   else h += `<table><tr><th style="width:55%">Prüfpunkt</th><th style="width:18%">Ergebnis</th><th>Bemerkung</th></tr>${p.punkteListe.map(zeile).join('')}</table>`;
   h += zeigeZusatz('w3');

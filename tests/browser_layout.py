@@ -1,7 +1,7 @@
 """Browsertest 1.5.3: Oberfläche – Hauptmenü, Vorgänge, Meine Geräte, Karten am Handy, feste Raster, keine überstehende Schrift,
 Menü und Kalender am Handy, Wischen. Aufruf: python tests/mit_server.py tests/browser_layout.py [abschnitt …]
 (ohne Abschnitt: alle). Server mit leerem Datenordner."""
-import os, sys, time, json
+import os, sys, time, json, re
 from playwright.sync_api import sync_playwright, expect
 
 URL = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8092"
@@ -52,7 +52,7 @@ def einrichten(pg):
       const m = await import('/js/speicher.js'), h = new Date().toISOString().slice(0, 10);
       const kid = m.speichere('kunde', null, { name: lang, nr: '99001' });
       const oid = m.speichere('objekt', null, { kunde: kid, name: 'Objekt ohne Straße', plz: '30159', ort: 'Hannover', kontakte: [] });
-      const aid = m.speichere('anlage', null, { objekt: oid, kunde: kid, typ: 'bma', bez: wort, soll: [1, 1, 1, 1], gruppen: [], netz: [], steuer: [], seiten: {}, angelegt: h });
+      const aid = m.speichere('anlage', null, { objekt: oid, kunde: kid, typ: 'BMA', bez: wort, soll: [1, 1, 1, 1], gruppen: [], netz: [], steuer: [], seiten: {}, angelegt: h });
       const tid = m.speichere('termin', null, { anlage: aid, jahr: +h.slice(0, 4), quartal: Math.ceil(+h.slice(5, 7) / 3), datum: h, art: 'Wartung', techniker: 'Anna Admin', notiz: wort, erledigt: false });
       m.speichere('mangel', null, { anlage: aid, datum: h, von: 'Anna Admin', text: 'Mangel mit ' + wort, art: 'Defekt', status: 'offen' });
       m.speichere('mangel', null, { anlage: aid, datum: h, von: 'Anna Admin', text: 'Mangel aus dem Bericht', art: 'Defekt', status: 'offen', quelle: 'Sachverständigenprüfung durch die Prüforganisation Nord' });
@@ -445,8 +445,42 @@ def a_navigation2(ctx, ids):
     pg.close()
 
 
+def pruefung_starten(pg, aid):
+    gehe(pg, "#/anlage/%s/uebersicht" % aid, 0.5); pg.locator('[data-a="pruefungNeu"][data-art="Wartung"]').click()
+    d = pg.locator("dialog[open]").last
+    d.evaluate("d => d.querySelectorAll('[required]').forEach(e => { if (!e.value) { if (e.tagName === 'SELECT') e.selectedIndex = 1; else e.value = 'keine'; } })")
+    d.locator("button[value=ok]").last.click(); pg.wait_for_timeout(700)
+    while pg.locator("dialog[open]").count(): pg.locator("dialog[open] button[value=ok]").last.click(); pg.wait_for_timeout(400)
+    return pg.evaluate("location.hash").split("/")[2]
+
+
+def a_ohne(ctx, ids):
+    """Prüfpunkte nicht vorhandener Geräte: einmal „Nicht vorhanden“ → künftig ausgeblendet, im Protokoll weiter genannt."""
+    pg = seite(ctx); aid = ids["aid"]
+    pid = pruefung_starten(pg, aid); gehe(pg, "#/pruefung/%s/punkte" % pid, 0.6)
+    fat = pg.locator(".punkt", has=pg.locator(".pname", has_text=re.compile(r"^FAT")))
+    offen0 = pg.evaluate("document.querySelectorAll('#haupt .punkt select').length")
+    pruef(fat.count() == 1 and pg.locator("#pr-fehlend").count() == 0, "neue Prüfung: FAT in der Liste, nichts ausgeblendet")
+    fat.locator("select").select_option("Nicht vorhanden"); pg.wait_for_timeout(500)
+    a = anlage(pg, aid); pruef(len(a.get("ohne") or []) == 1, "Anlage merkt sich den Punkt", a.get("ohne"))
+    pruef(fat.count() == 0 and pg.locator("#pr-fehlend li", has_text="FAT").count() == 1 and pg.evaluate("document.querySelectorAll('#haupt .punkt select').length") == offen0 - 1, "Punkt steht jetzt eingeklappt unter „Nicht vorhanden an dieser Anlage“")
+    pid2 = pruefung_starten(pg, aid) if False else pid
+    html = pg.evaluate("""async id => { const P = await import('/js/protokoll.js'), S = await import('/js/speicher.js'); return P.pruefungHtml(S.hol(id)); }""", pid)
+    pruef(re.search(r"<td>FAT</td><td[^>]*>Nicht vorhanden</td>", html) is not None, "Protokoll nennt den Punkt mit „Nicht vorhanden“")
+    gehe(pg, "#/anlage/%s/technik/ohne" % aid, 0.5)
+    pruef(pg.locator("#tinhalt li", has_text="FAT").count() == 1, "Anlage › Technik: Liste der nicht vorhandenen Prüfpunkte")
+    gehe(pg, "#/pruefung/%s/punkte" % pid, 0.6); pg.locator("#pr-fehlend summary").click(); pg.locator('#pr-fehlend [data-a="prEinblenden"]').click(); pg.wait_for_timeout(400)
+    pruef(fat.count() == 1 and fat.locator("select").input_value() == "" and not (anlage(pg, aid).get("ohne") or []), "„wieder einblenden“ holt den Punkt zurück (offen)")
+    ue = pg.locator(".punkt .pname", has_text=re.compile(r"^Übertragung Feuer")).count()
+    pg.evaluate("async id => { const S = await import('/js/speicher.js'); S.speichere('anlage', id, { ue: false }); }", aid)
+    gehe(pg, "#/", 0.3); gehe(pg, "#/pruefung/%s/punkte" % pid, 0.6)
+    pruef(ue == 1 and pg.locator(".punkt .pname", has_text=re.compile(r"^Übertragung Feuer")).count() == 0 and pg.locator("#pr-fehlend li", has_text="Übertragung Feuer").count() == 1 and pg.locator(".punkt .pname", has_text="Übertragungswege").count() == 1, "ohne ÜE entfallen die Punkte zur Übertragung, die Ringleitungen bleiben", [ue, pg.locator(".punkt .pname", has_text=re.compile(r"^Übertragung Feuer")).count(), pg.locator("#pr-fehlend li", has_text="Übertragung Feuer").count(), pg.locator(".punkt .pname", has_text="Übertragungswege").count()])
+    pg.evaluate("async id => { const S = await import('/js/speicher.js'); S.speichere('anlage', id, { ue: true }); }", aid)
+    pg.close()
+
+
 NUR_AUF_WUNSCH = {"bilder": a_bilder}
-ABSCHNITTE = {"start": a_start, "kopplung": a_kopplung, "navigation": a_navigation, "meinegeraete": a_meinegeraete, "karten": a_karten, "raster": a_raster, "datenblock": a_datenblock, "ueberlauf": a_ueberlauf, "menue": a_menue, "kalender": a_kalender, "wischen": a_wischen, "intervall": a_intervall, "suchwahl": a_suchwahl, "navigation2": a_navigation2}
+ABSCHNITTE = {"start": a_start, "kopplung": a_kopplung, "navigation": a_navigation, "meinegeraete": a_meinegeraete, "karten": a_karten, "raster": a_raster, "datenblock": a_datenblock, "ueberlauf": a_ueberlauf, "menue": a_menue, "kalender": a_kalender, "wischen": a_wischen, "intervall": a_intervall, "suchwahl": a_suchwahl, "navigation2": a_navigation2, "ohne": a_ohne}
 
 if __name__ == "__main__":
     with sync_playwright() as p:

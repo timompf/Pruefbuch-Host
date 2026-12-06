@@ -182,10 +182,25 @@ function punkte(c, p, a) {
         return `<div class="punkt ${m ? 'mangel' : e.e ? 'ok' : ''}"><div class="pname">${esc(x.n)}${x.nur ? ` <span class="marke grau">${esc(F.KAT.nurText[x.nur] || '')}</span>` : ''}${x.h && x.h !== 'T' ? ` <span class="herkunft" title="${esc(H[x.h] || '')}">${esc(x.h)}</span>` : ''}${artikelZuPunkt(x.id).length ? ` <button class="b mini wikiknopf" data-a="wkZeigen" data-p="${x.id}" title="Wissen zu diesem Prüfpunkt im Wiki" aria-label="Wiki">📖</button>` : ''}${x.hin ? `<small class="mut">${esc(x.hin)}</small>` : ''}</div>
         <select data-c="prPunkt" data-id="${x.id}" aria-label="Ergebnis"><option value="">– offen –</option>${W.map(w => `<option ${e.e === w ? 'selected' : ''}>${esc(w)}</option>`).join('')}</select>
         <input class="pbem" placeholder="Bemerkung" value="${esc(e.bem || '')}" data-c="prPunktBem" data-id="${x.id}" aria-label="Bemerkung"></div>`; }).join('')}</div>
-      <button class="b klein" data-a="prBlockOk" data-b="${bi}">Alle offenen: Geprüft</button></details>`).join('')}${zusatzHtml(p, a, 'w3')}`;
+      <button class="b klein" data-a="prBlockOk" data-b="${bi}">Alle offenen: Geprüft</button></details>`).join('')}${fehlendHtml(p, a)}${zusatzHtml(p, a, 'w3')}`;
   zusatzBinden(c);
 }
-A.prPunkt = el => { const P = { ...(hol(PID).punkte || {}) }; P[el.dataset.id] = { ...(P[el.dataset.id] || {}), e: el.value }; setze({ punkte: P }); const r = el.closest('.punkt'); r.className = 'punkt ' + (F.KAT.mangelstatus.includes(el.value) ? 'mangel' : el.value ? 'ok' : ''); };
+/** Punkte nicht vorhandener Geräte (seit 1.5.4): eingeklappt am Ende, mit „wieder einblenden“; sie zählen nicht als offen und stehen im Protokoll als „Nicht vorhanden“ */
+function fehlendHtml(p, a) {
+  const L = F.fehlendePunkte(a, p.art); if (!L.length) return '';
+  return `<details class="block" id="pr-fehlend"><summary>Nicht vorhanden an dieser Anlage <span class="mut">${L.length}</span></summary>
+    <p class="mut klein">Diese Prüfpunkte erscheinen bei dieser Anlage nicht mehr in der Liste. Im Protokoll stehen sie als „Nicht vorhanden“.</p>
+    <ul class="schlicht fehlend">${L.map(x => `<li><span>${esc(x.n)}</span>${x.grund === 'ue' ? '<small class="mut">keine Übertragungseinrichtung (Anlage bearbeiten)</small>' : `<button class="b mini" data-a="prEinblenden" data-id="${x.id}">wieder einblenden</button>`}</li>`).join('')}</ul></details>`;
+}
+/** „Nicht vorhanden“ merkt sich die Anlage; jedes andere Ergebnis hebt das wieder auf */
+function ohneMerken(id, fehlt) {
+  const a = hol(hol(PID).anlage), o = new Set(a.ohne || []);
+  if (fehlt === o.has(id)) return false;
+  fehlt ? o.add(id) : o.delete(id); speichere('anlage', a.id, { ohne: [...o] }); return true;
+}
+A.prEinblenden = el => { const P = { ...(hol(PID).punkte || {}) }; delete P[el.dataset.id]; setze({ punkte: P }); ohneMerken(el.dataset.id, false); UI.neuZeichnen(); };
+A.prPunkt = el => { const P = { ...(hol(PID).punkte || {}) }; P[el.dataset.id] = { ...(P[el.dataset.id] || {}), e: el.value }; setze({ punkte: P });
+  if (ohneMerken(el.dataset.id, el.value === 'Nicht vorhanden') && el.value === 'Nicht vorhanden') { toast('Gemerkt: Dieser Punkt erscheint bei dieser Anlage künftig unter „Nicht vorhanden an dieser Anlage“.'); UI.neuZeichnen(); return; } const r = el.closest('.punkt'); r.className = 'punkt ' + (F.KAT.mangelstatus.includes(el.value) ? 'mangel' : el.value ? 'ok' : ''); };
 A.prPunktBem = el => { const P = { ...(hol(PID).punkte || {}) }; P[el.dataset.id] = { ...(P[el.dataset.id] || {}), bem: el.value }; setze({ punkte: P }); };
 A.prBlockOk = el => { const p = hol(PID), a = hol(p.anlage), b = F.bloecke(a, p.art)[+el.dataset.b], P = { ...(p.punkte || {}) }; for (const x of b.punkte) if (!P[x.id]?.e) P[x.id] = { ...(P[x.id] || {}), e: 'Geprüft' }; setze({ punkte: P }); UI.neuZeichnen(); };
 
@@ -439,6 +454,7 @@ A.prAbschliessen = async () => {
   const schonOffen = (bezug, art) => bezug.typ !== 'frei' && offen.some(m => m.bezug?.typ === bezug.typ && m.bezug?.id === bezug.id && (!art || !m.art || m.art === art));
   const mangel = (text, bezug, art = 'Defekt') => { if (schonOffen(bezug, art)) return; const id = speichere('mangel', null, { anlage: a.id, pruefung: p.id, datum, von: (p.techniker || [S.benutzer.name])[0], text, art: art || 'Defekt', bezug, status: 'offen', fotos: [] }); neu.push(id); offen.push({ ...hol(id) }); };
   const B = F.bloecke(a, p.art).flatMap(b => b.punkte);
+  const fehlend = Object.fromEntries(F.fehlendePunkte(a, p.art).map(x => [x.id, { e: 'Nicht vorhanden', auto: true }]));      // im Protokoll nachvollziehbar
   for (const x of B) { const e = p.punkte?.[x.id]; if (e && F.KAT.mangelstatus.includes(e.e)) mangel(`${x.n}: ${e.e}${e.bem ? ' – ' + e.bem : ''}`, { typ: 'punkt', id: x.id, label: 'Prüfpunkt' }, e.e); }
   for (const s of a.steuer || []) { const e = p.steuer?.[s.id]; const ein = e && F.steuerEinheiten(s).filter(u => F.KAT.mangelstatus.includes(e.einheiten?.[u.n])).map(u => `Einheit ${u.n}${u.ort ? ' (' + u.ort + ')' : ''}: ${e.einheiten[u.n]}`); if (e && F.KAT.mangelstatus.includes(F.steuerGesamt(s, e))) mangel(`Steuergruppe ${s.gruppe}${s.art ? ' (' + s.art + ')' : ''}: ${ein?.length ? ein.join('; ') : e.e}${e.bem ? ' – ' + e.bem : ''}`, { typ: 'steuer', id: s.id, label: 'Steuergruppe ' + s.gruppe }, e.e); }
   for (const b of a.bereiche || []) { const e = p.bau?.[b.id]; if (e?.e === 'm') mangel(`Bauliche Änderung im Bereich ${b.name}${e.n ? ': ' + e.n : ''}`, { typ: 'bereich', id: b.id, label: 'Bereich ' + b.name }, 'Sonstiges'); }
@@ -461,7 +477,7 @@ A.prAbschliessen = async () => {
   for (const [k] of zusatzFelder(a, 'w3')) if (zusatzEnde[k] == null) { const v = k === 'schnittstelle' ? a.schnittstelle : k === 'standorte' ? a.bedienfelder : ''; if (v) zusatzEnde[k] = v; }
   const revF = revAbschlussFelder(p);
   if (inRev(p)) { const U = { ...(p.unterschriften || {}) }; for (const r of Object.keys(U)) if (sigAlt(p, U[r])) delete U[r]; revF.unterschriften = U; }   // Unterschriften der früheren Fassung gelten nicht für die neue
-  speichere('pruefung', p.id, { ...revF, status: 'abgeschlossen', abgeschlossen: jetztIso(), datum, neueMaengel: [...(inRev(p) ? p.neueMaengel || [] : []), ...neu], plaus: plausEnde, hinweise: hw, zusatz: zusatzEnde, abgleich: ab ? { zahl: ab.zahl, ereignisse: ab.ereignisse } : null, bloeckeListe: F.bloecke(a, p.art).map(b => ({ titel: b.titel, punkte: b.punkte.map(x => ({ id: x.id, n: x.n })) })) });
+  speichere('pruefung', p.id, { ...revF, punkte: { ...fehlend, ...(p.punkte || {}) }, status: 'abgeschlossen', abgeschlossen: jetztIso(), datum, neueMaengel: [...(inRev(p) ? p.neueMaengel || [] : []), ...neu], plaus: plausEnde, hinweise: hw, zusatz: zusatzEnde, abgleich: ab ? { zahl: ab.zahl, ereignisse: ab.ereignisse } : null, bloeckeListe: F.bloecke(a, p.art).map(b => ({ titel: b.titel, punkte: b.punkte.map(x => ({ id: x.id, n: x.n })) })) });
   speichere('pruefung', p.id, { protokoll: pruefungHtml(hol(p.id)) });     // unveränderliche Fassung des Protokolls
   if (p.termin && hol(p.termin)) speichere('termin', p.termin, { erledigt: true });
   for (const t of liste('termin', t => t.anlage === a.id && !t.erledigt && +t.jahr === +p.jahr && +t.quartal === +p.quartal)) speichere('termin', t.id, { erledigt: true });
