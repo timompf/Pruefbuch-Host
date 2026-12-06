@@ -626,7 +626,12 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
   }
   const gesK = new Set();   // gleiche Kundenänderung nur einmal
   const schreibt = z => z.status === 'neu' || z.status === 'geaendert';   // Kundenänderung bei einer Zeile, die übernommen wird
-  for (const z of [...Z].sort((a, b) => schreibt(b) - schreibt(a))) { z.kdiff = z.kdiff.filter(d => { const k = `${z.gk}|${d.k}|${d.neu.toLowerCase()}`; if (gesK.has(k)) return false; gesK.add(k); return true; }); if (z.status === 'geaendert' && !z.kdiff.length && !z.ob.some(o => !o.doppelt && o.diff.length)) z.status = 'vorhanden'; }
+  const gesO = new Set();   // gleiche Objektänderung (Anschrift, Zone, Bezeichnung) nur einmal je Objekt – bei mehreren Anlagen eines Objekts sonst nicht abwählbar
+  for (const z of [...Z].sort((a, b) => schreibt(b) - schreibt(a))) {
+    z.kdiff = z.kdiff.filter(d => { const k = `${z.gk}|${d.k}|${d.neu.toLowerCase()}`; if (gesK.has(k)) return false; gesK.add(k); return true; });
+    for (const o of z.ob) if (o.vorhanden && o.diff.length) { const oid = aIdx.get(o.dbId)?.objekt; o.diff = o.diff.filter(d => { if (d.ziel !== 'objekt') return true; const k = `${oid}|${d.k}|${String(d.neu).toLowerCase()}`; if (gesO.has(k)) return false; gesO.add(k); return true; }); }
+    if (z.status === 'geaendert' && !z.kdiff.length && !z.ob.some(o => !o.doppelt && o.diff.length)) z.status = 'vorhanden';
+  }
   for (const z of Z) if (z.m.some(([s]) => s === 'fehler') && ['neu', 'geaendert', 'doppelt', 'vorhanden', 'klaerung'].includes(z.status)) z.status = 'fehler';
   for (const z of Z) if (z.kunde.stufe === 'klaerung' && ['neu', 'geaendert', 'doppelt', 'vorhanden'].includes(z.status)) z.status = 'klaerung';   // zurückgestellt, wird nicht übernommen
   // Kunde ohne Anlage mit Vertrag (ausgeblendet) bekommt durch eine übernommene Zeile wieder eine (Reaktivierung, neue Anlage mit Vertrag): Hinweis

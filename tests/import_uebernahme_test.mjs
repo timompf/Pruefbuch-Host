@@ -446,5 +446,33 @@ const anlagenVon = (s, kid) => { const o = s.alle('objekt').filter(x => x.kunde 
   pruefe(!A.ops.some(o => o.art === 'objekt' && o.felder.kunde === undefined), 'kein objekt { kunde: undefined }');
 }
 
+// ---------- Task 7 Fix-Runde 1: Objektänderung bei mehreren Anlagen eines Objekts einzeln abwählbar; Kündigung laut Datei immer ohne Wartungsquartale
+{
+  const s = speicherNeu([{ id: 'k1', art: 'kunde', d: { name: 'Gamma GmbH', nr: '300', strasse: 'Weg 1', plz: '30159', ort: 'Hannover' } },
+    { id: 'o1', art: 'objekt', d: { kunde: 'k1', name: 'Halle', strasse: '', plz: '', ort: '' } },
+    { id: 'a1', art: 'anlage', d: { objekt: 'o1', typ: 'BMA', anr: '501', bez: 'BMA 501', vertrag: 'Basis', soll: [true, true, true, true] } },
+    { id: 'a2', art: 'anlage', d: { objekt: 'o1', typ: 'EMA', anr: '502', bez: 'EMA 502', vertrag: 'Basis', soll: [true, true, true, true] } }]);
+  const rows = [z('Gamma GmbH', '300', 'Halle', { anr: '501', vertrag: 'Basis', sstr: 'Werkstr. 5', sort: '30159 Hannover' }),
+    z('Gamma GmbH', '300', 'Halle', { typ: 'Einbruchmeldeanlage', anr: '502', vertrag: 'Basis', sstr: 'Werkstr. 5', sort: '30159 Hannover' })];
+  const P = planen(s, rows), oadr = P.zeilen.flatMap(z => z.ob.flatMap((o, i) => o.diff.filter(d => d.k === 'oadr').map(() => `${z.zeile}|${i}|oadr`)));
+  pruefe(oadr.length === 1, 'Objektanschrift bei zwei Anlagen desselben Objekts nur einmal vorgeschlagen', oadr);
+  const A = aenderungenAus(P, wahlStandard(P, { aenderungAus: new Set(oadr) }), ctxFuer(s));
+  pruefe(!A.ops.some(o => o.id === 'o1'), 'abgewählte Objektanschrift wird nicht geschrieben', A.ops.map(o => o.id + ':' + JSON.stringify(o.felder)));
+  const A2 = aenderungenAus(P, wahlStandard(P), ctxFuer(s));
+  pruefe(A2.ops.filter(o => o.id === 'o1').length === 1 && A2.ops.find(o => o.id === 'o1').felder.strasse === 'Werkstr. 5', 'nicht abgewählt: Objektanschrift einmal ergänzt', A2.ops.filter(o => o.id === 'o1'));
+}
+{
+  const s = speicherNeu([{ id: 'k1', art: 'kunde', d: { name: 'Delta GmbH', nr: '400', strasse: 'Weg 1', plz: '30159', ort: 'Hannover' } },
+    { id: 'o1', art: 'objekt', d: { kunde: 'k1', name: 'Lager', strasse: 'Weg 1', plz: '30159', ort: 'Hannover' } },
+    { id: 'a1', art: 'anlage', d: { objekt: 'o1', typ: 'BMA', anr: '601', bez: 'BMA 601', vertrag: 'Basis', soll: [true, true, true, true] } }]);
+  const P = planen(s, [z('Delta GmbH', '400', 'Lager', { anr: '601', vertrag: OHNE })]);
+  const z0 = P.zeilen[0], sollD = z0.ob[0].diff.find(d => d.k === 'soll');
+  pruefe(z0.ob[0].diff.some(d => d.k === 'vertrag' && d.kuendigung) && sollD, 'Kündigung laut Datei mit Quartals-Änderung im Plan', z0.ob[0].diff);
+  const A = aenderungenAus(P, wahlStandard(P, { aenderungAus: new Set([`${z0.zeile}|0|soll`]) }), ctxFuer(s));
+  const op = A.ops.find(o => o.id === 'a1');
+  pruefe(op && op.felder.vertrag === OHNE && op.felder.gekuendigt && JSON.stringify(op.felder.soll) === JSON.stringify([false, false, false, false]), 'Kündigung laut Datei: Wartungsquartale immer aus, auch wenn „soll“ abgewählt', op && op.felder);
+  const A2 = aenderungenAus(P, wahlStandard(P, { aenderungAus: new Set([`${z0.zeile}|0|vertrag`]) }), ctxFuer(s));
+  pruefe(!A2.ops.some(o => o.id === 'a1'), 'Kündigung abgewählt: Anlage unverändert (Quartale bleiben)', A2.ops.map(o => o.id));
+}
 console.log(`Übernahme: ${ok} bestanden, ${nok} fehlgeschlagen`);
 process.exit(nok ? 1 : 0);
