@@ -272,22 +272,36 @@ def a_datenblock(ctx, ids):
 
 
 def a_menue(ctx, ids):
+    """Handy (1.5.5): Abgleich-Punkt links (gleich groß, gedrückt halten → Einstellungen › Abgleich), Menü-Knopf rechts, Menü als Überlagerung mit Abmelden."""
     pg = seite(ctx); pg.set_viewport_size({"width": 390, "height": 844}); gehe(pg, "#/")
-    k = pg.locator("#menue-knopf")
-    pruef(k.count() == 1 and k.is_visible() and not pg.locator(".kopf nav").is_visible(), "Handy: Menü-Knopf statt Menüleiste")
-    pruef(k.get_attribute("aria-expanded") == "false", "Menü zu (aria-expanded=false)")
-    k.click(); pg.wait_for_timeout(200)
-    sp = pg.evaluate("getComputedStyle(document.querySelector('.kopf nav')).gridTemplateColumns.split(' ').length")
-    pruef(pg.locator(".kopf nav").is_visible() and pg.locator(".kopf nav a").count() == 8 and sp == 3 and k.get_attribute("aria-expanded") == "true", "Menü offen: 8 Einträge im Raster mit 3 Spalten", sp)
-    pruef(not pg.evaluate(UEBERLAUF_JS), "offenes Menü ragt nicht über den Rand", pg.evaluate(UEBERLAUF_JS))
-    pg.locator(".kopf nav a", has_text="Vorgänge").click(); pg.wait_for_timeout(400)
-    pruef(pg.evaluate("location.hash").startswith("#/vorgaenge") and not pg.locator(".kopf nav").is_visible(), "Auswahl führt zur Seite und schließt das Menü")
-    k.click(); pg.keyboard.press("Escape"); pg.wait_for_timeout(200)
-    pruef(not pg.locator(".kopf nav").is_visible(), "Escape schließt das Menü")
-    k.click(); pg.mouse.click(200, 700); pg.wait_for_timeout(200)
-    pruef(not pg.locator(".kopf nav").is_visible(), "Tippen daneben schließt das Menü")
-    pg.set_viewport_size({"width": 1400, "height": 900}); pg.wait_for_timeout(200)
-    pruef(not k.is_visible() and pg.locator(".kopf nav").is_visible(), "PC: Menüleiste, kein Menü-Knopf")
+    k, c = pg.locator("#menue-knopf"), pg.locator("#chip")
+    lage = pg.evaluate("(() => { const r = e => document.querySelector(e).getBoundingClientRect(); return { chip: r('#chip').left, marke: r('.kopf .marke').left, knopf: r('#menue-knopf').right, W: innerWidth }; })()")
+    pruef(lage["chip"] < lage["marke"] and lage["knopf"] > lage["W"] - 20, "Kopfzeile Handy: Abgleich links, Menü-Knopf rechts", lage)
+    pruef(not pg.locator('.kopf [data-a="abmelden"]').is_visible() and not pg.locator(".kopf nav").is_visible(), "Abmelden und Menüleiste nicht in der Kopfzeile")
+    groessen = set()
+    for zustand in ("{laeuft:true}", "{online:false, offen:3}", "{fehler:'x'}", "{offen:1234}", "{}"):
+        groessen.add(tuple(pg.evaluate("""async z => { const S = (await import('/js/speicher.js')).S, alt = { laeuft: S.laeuft, online: S.online, offen: S.offen, fehler: S.fehler, warte: S.warte };
+          Object.assign(S, { laeuft: false, online: true, offen: 0, fehler: '', warte: 0 }, z); window.dispatchEvent(new Event('sb-status')); (await import('/js/app.js')).chipNeu?.();
+          const b = document.querySelector('#chip').getBoundingClientRect(), t = document.querySelector('#chip .kurz').textContent.trim(); Object.assign(S, alt); return [Math.round(b.width), Math.round(b.height), t.length <= 3]; }""", zustand)))
+    pruef(len(groessen) == 1 and list(groessen)[0][2], "Abgleich-Punkt bei jedem Zustand gleich groß, Kurzzeichen", sorted(groessen))
+    k.click(); pg.wait_for_timeout(250)
+    m = pg.locator("#menue-feld")
+    box = pg.evaluate("(() => { const b = document.querySelector('#menue-feld').getBoundingClientRect(); const l = [...document.querySelectorAll('#menue-feld nav a')].map(a => a.getBoundingClientRect()); return { w: b.width, h: b.height, min: Math.min(...l.map(x => x.height)), oben: Math.min(...l.map(x => x.top)), sp: getComputedStyle(document.querySelector('#menue-feld nav')).gridTemplateColumns.split(' ').length }; })()")
+    pruef(m.is_visible() and box["w"] >= 389 and box["h"] >= 843 and k.get_attribute("aria-expanded") == "true", "Menü legt sich über den ganzen Bildschirm", box)
+    pruef(pg.locator("#menue-feld nav a").count() == 8 and box["min"] >= 48 and box["oben"] > 844 * 0.3 and box["sp"] == 2, "große Einträge in 2 Spalten im unteren Bereich", box)
+    pruef(pg.locator('#menue-feld [data-a="abmelden"]').is_visible() and "Anna Admin" in m.inner_text(), "Menü: Name und Abmelden")
+    pruef(pg.evaluate("getComputedStyle(document.body).overflow") == "hidden", "Seite dahinter scrollt nicht")
+    pg.locator("#menue-feld nav a", has_text="Vorgänge").click(); pg.wait_for_timeout(400)
+    pruef(pg.evaluate("location.hash").startswith("#/vorgaenge") and not m.is_visible(), "Auswahl führt zur Seite und schließt das Menü")
+    k.click(); pg.keyboard.press("Escape"); pg.wait_for_timeout(200); pruef(not m.is_visible(), "Escape schließt das Menü")
+    k.click(); pg.locator('#menue-feld [data-a="menueZu"]').click(); pg.wait_for_timeout(200); pruef(not m.is_visible(), "„Schließen“ schließt das Menü")
+    gehe(pg, "#/", 0.4)
+    pg.evaluate("""async () => { const c = document.querySelector('#chip'), b = c.getBoundingClientRect(), o = { bubbles: true, pointerType: 'touch', clientX: b.x + 5, clientY: b.y + 5, pointerId: 3 };
+      c.dispatchEvent(new PointerEvent('pointerdown', o)); await new Promise(r => setTimeout(r, 750)); c.dispatchEvent(new PointerEvent('pointerup', o)); c.click(); }""")
+    pg.wait_for_timeout(500)
+    pruef(pg.evaluate("location.hash") == "#/einstellungen/abgleich", "Abgleich-Punkt gedrückt halten → Einstellungen › Abgleich", pg.evaluate("location.hash"))
+    pg.set_viewport_size({"width": 1400, "height": 900}); gehe(pg, "#/", 0.4)
+    pruef(not k.is_visible() and pg.locator(".kopf nav").is_visible() and pg.locator('.kopf [data-a="abmelden"]').is_visible() and "Abgeglichen" in c.inner_text() + (c.get_attribute("title") or ""), "PC: Menüleiste, Abmelden und Abgleich-Text wie bisher")
     pg.close()
 
 

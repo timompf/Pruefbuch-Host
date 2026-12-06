@@ -347,12 +347,8 @@ table.liste.karten td.aktionen>.b{flex:1 1 calc(50% - 6px);margin:0;justify-cont
 /* Version 1.5.3: Hauptmenü am Handy hinter dem Knopf „Menü“ (Raster mit drei Spalten) */
 .menueknopf{display:none}
 @media (max-width:700px){
-  .kopf{grid-template-columns:minmax(0,1fr) auto auto auto}
   .kopf .menueknopf{display:inline-flex;height:2.25rem;align-items:center}
   .kopf nav{display:none}
-  .kopf.offen nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:6px 0 4px}
-  .kopf.offen nav a{display:flex;align-items:center;justify-content:center;text-align:center;min-height:2.75rem;padding:6px 4px;border:1px solid var(--linie);border-radius:7px;overflow-wrap:anywhere}
-  .kopf.offen .menueknopf{background:var(--akzent-h);border-color:var(--akzent);color:var(--akzent)}
 }
 /* Version 1.5.3: Kalender am Handy – Monat in sieben Spalten, Termine als Punkte, gewählter Tag als Liste darunter */
 @media (max-width:700px){
@@ -413,3 +409,19 @@ table.k-ue tbody tr[data-anlage]{cursor:pointer}table.k-ue tbody tr[data-anlage]
 .werkzeug>input,.werkzeug>select,.werkzeug>.b,.werkzeug>label>input,.werkzeug>label>select{height:2.5rem;box-sizing:border-box;padding-top:0;padding-bottom:0}
 .werkzeug>.b{display:inline-flex;align-items:center;justify-content:center}
 .werkzeug .monat{min-width:9rem;text-align:center}
+/* Version 1.5.5: Kopfzeile am Handy – Abgleich-Punkt links (fest 2,25 rem, Kurzzeichen), Name, Menü-Knopf rechts; Menü als Überlagerung */
+.chip .kurz{display:none}.menuefeld[hidden]{display:none!important}
+@media (max-width:700px){
+  .kopf{grid-template-columns:auto minmax(0,1fr) auto;gap:8px}
+  .kopf .chip{order:-1;width:2.25rem;height:2.25rem;padding:0;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:.85rem;flex:0 0 auto}
+  .kopf .chip .lang{display:none}.kopf .chip .kurz{display:inline}
+  .kopf .abmelden,.kopf .wer,.kopf nav{display:none!important}
+  .kopf .menueknopf{order:9;font-size:1.25rem;width:2.75rem;height:2.25rem;padding:0}.nurpc{display:none}
+  .menuefeld{position:fixed;inset:0;z-index:60;background:var(--grund);display:flex;flex-direction:column;justify-content:flex-end;gap:12px;padding:16px 12px max(16px,env(safe-area-inset-bottom))}
+  .menuefeld .mf-kopf{margin-bottom:auto;padding:8px 4px;font-size:1.05rem}
+  .menuefeld nav{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .menuefeld nav a{display:flex;align-items:center;justify-content:center;min-height:3.5rem;border:1px solid var(--linie);border-radius:var(--radius);background:var(--flaeche);color:var(--text);text-decoration:none;font-weight:600;font-size:1.02rem}
+  .menuefeld nav a.aktiv{border-color:var(--akzent);background:var(--akzent-h);color:var(--akzent)}
+  .menuefeld .mf-fuss{display:grid;grid-template-columns:1fr 1fr;gap:8px}.menuefeld .mf-fuss .b{min-height:3rem;justify-content:center}
+}
+@media (min-width:701px){.menuefeld{display:none!important}}

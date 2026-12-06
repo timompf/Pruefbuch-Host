@@ -256,32 +256,49 @@ A.abmelden = async () => { if (S.offen && !await frage('Abmelden', `${mehrzahl(S
 const MENUE = [['#/kalender', 'Kalender'], ['#/termine', 'Termine'], ['#/', 'Übersicht'], ['#/vorgaenge', 'Vorgänge'], ['#/wiki', 'Wiki'], ['#/listen', 'Listen'], ['#/statistik', 'Statistik'], ['#/einstellungen', 'Einstellungen']];
 function rahmen() {
   document.body.innerHTML = `<a class="sprung" href="#haupt">Zum Inhalt</a><header class="kopf"><a class="marke" href="#/kalender">BMA Servicebuch</a>
-    <button type="button" class="b menueknopf" id="menue-knopf" aria-expanded="false" aria-controls="hauptmenue" data-a="menueUmschalten">Menü</button>
+    <button type="button" class="b menueknopf" id="menue-knopf" aria-expanded="false" aria-controls="menue-feld" aria-label="Menü" data-a="menueUmschalten">☰<span class="nurpc"> Menü</span></button>
     <nav aria-label="Hauptmenü" id="hauptmenue">${MENUE.map(([h, t]) => `<a href="${h}" data-nav="${h}">${t}</a>`).join('')}</nav>
     <button class="chip" id="chip" data-a="syncJetzt" title="Abgleich mit dem Server"></button>
-    <span class="wer">${esc(S.benutzer.name)} <small>${esc(S.benutzer.rolle)}</small></span><button class="b klein" data-a="abmelden">Abmelden</button></header>
+    <span class="wer">${esc(S.benutzer.name)} <small>${esc(S.benutzer.rolle)}</small></span><button class="b klein abmelden" data-a="abmelden">Abmelden</button></header>
+    <div id="menue-feld" class="menuefeld" role="dialog" aria-modal="true" aria-label="Menü" hidden><div class="mf-kopf"><b>${esc(S.benutzer.name)}</b> <small class="mut">${esc(S.benutzer.rolle)}</small></div>
+      <nav aria-label="Hauptmenü (Handy)">${MENUE.map(([h, t]) => `<a href="${h}" data-nav="${h}">${t}</a>`).join('')}</nav>
+      <div class="mf-fuss"><button type="button" class="b" data-a="abmelden">Abmelden</button><button type="button" class="b primaer" data-a="menueZu">Schließen</button></div></div>
     <main id="haupt" tabindex="-1"></main>`;
   chip();
 }
-// Hauptmenü am Handy (seit 1.5.3): Knopf „Menü“ öffnet alle Einträge im Raster; schließt bei Auswahl, Escape oder Tippen daneben
+// Hauptmenü am Handy (seit 1.5.5 als Überlagerung): Knopf „☰“ rechts öffnet ein Feld über dem ganzen Bildschirm, Einträge groß im Daumenbereich;
+// schließt bei Auswahl, Escape, „Schließen“ und Zurück-Taste. Die Seite dahinter scrollt nicht.
 function menue(auf) {
-  const k = $('.kopf'), b = $('#menue-knopf'); if (!k || !b) return;
-  k.classList.toggle('offen', auf); b.setAttribute('aria-expanded', String(auf));
+  const f = $('#menue-feld'), b = $('#menue-knopf'); if (!f || !b) return;
+  if (auf === !f.hidden) return;
+  f.hidden = !auf; b.setAttribute('aria-expanded', String(auf)); document.body.style.overflow = auf ? 'hidden' : '';
+  if (auf) { history.pushState({ menue: 1 }, ''); $('#menue-feld nav a.aktiv, #menue-feld nav a')?.focus({ preventScroll: true }); }
+  else { if (history.state?.menue) history.back(); b.focus({ preventScroll: true }); }
 }
-A.menueUmschalten = () => menue(!$('.kopf')?.classList.contains('offen'));
-addEventListener('hashchange', () => menue(false));
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('.kopf.offen')) menue(false); });
-document.addEventListener('click', e => { if ($('.kopf.offen') && !e.target.closest('.kopf')) menue(false); }, true);
-document.addEventListener('click', e => { if (e.target.closest('.kopf.offen nav a')) menue(false); });
+A.menueUmschalten = () => menue($('#menue-feld')?.hidden ?? false);
+A.menueZu = () => menue(false);
+addEventListener('popstate', () => { const f = $('#menue-feld'); if (f && !f.hidden) { f.hidden = true; document.body.style.overflow = ''; $('#menue-knopf')?.setAttribute('aria-expanded', 'false'); } });
+addEventListener('hashchange', () => { const f = $('#menue-feld'); if (f && !f.hidden) { f.hidden = true; document.body.style.overflow = ''; $('#menue-knopf')?.setAttribute('aria-expanded', 'false'); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#menue-feld:not([hidden])')) menue(false); });
+document.addEventListener('click', e => { if (e.target.id === 'menue-feld') menue(false); });
+// Abgleich-Punkt gedrückt halten (oder Rechtsklick): Einstellungen › Abgleich zur Fehlerdiagnose (seit 1.5.5)
+let chipHalten = 0, chipLang = false;
+document.addEventListener('pointerdown', e => { if (!e.target.closest('#chip')) return; chipLang = false; clearTimeout(chipHalten); chipHalten = setTimeout(() => { chipLang = true; location.hash = '#/einstellungen/abgleich'; }, 600); });
+['pointerup', 'pointercancel', 'pointerleave'].forEach(t => document.addEventListener(t, e => { if (e.target.closest?.('#chip')) clearTimeout(chipHalten); }));
+document.addEventListener('click', e => { if (chipLang && e.target.closest('#chip')) { e.stopImmediatePropagation(); e.preventDefault(); chipLang = false; } }, true);
+document.addEventListener('contextmenu', e => { if (e.target.closest('#chip')) { e.preventDefault(); location.hash = '#/einstellungen/abgleich'; } });
+export function chipNeu() { chip(); }
 function chip() {
   const c = $('#chip'); if (!c) return;
   let t, k;
-  if (S.laeuft) { t = 'Abgleich läuft …'; k = 'blau'; }
-  else if (!S.online) { t = `Offline${S.offen ? ' · ' + S.offen + ' ausstehend' : ''}`; k = 'grau'; }
-  else if (S.fehler) { t = 'Fehler beim Abgleich'; k = 'rot'; }
-  else if (S.offen || S.warte) { t = `${S.offen + S.warte} ausstehend`; k = 'gelb'; }
-  else { t = 'Abgeglichen'; k = 'gruen'; }
-  c.textContent = t; c.className = 'chip ' + k;
+  let z;      // Kurzzeichen für den Abgleich-Punkt am Handy (immer gleich groß)
+  const n = S.offen + S.warte, zahl = n > 99 ? '99+' : String(n);
+  if (S.laeuft) { t = 'Abgleich läuft …'; k = 'blau'; z = '↻'; }
+  else if (!S.online) { t = `Offline${S.offen ? ' · ' + S.offen + ' ausstehend' : ''}`; k = 'grau'; z = '⦸'; }
+  else if (S.fehler) { t = 'Fehler beim Abgleich'; k = 'rot'; z = '⚠'; }
+  else if (n) { t = `${n} ausstehend`; k = 'gelb'; z = zahl; }
+  else { t = 'Abgeglichen'; k = 'gruen'; z = '✓'; }
+  c.innerHTML = `<span class="lang">${esc(t)}</span><span class="kurz" aria-hidden="true">${z}</span>`; c.className = 'chip ' + k; c.setAttribute('aria-label', t + ' – antippen: jetzt abgleichen, gedrückt halten: Einstellungen › Abgleich');
   c.title = (S.fehler ? S.fehler + '\n' : '') + (S.zuletzt ? 'Zuletzt abgeglichen: ' + S.zuletzt : 'Noch nicht abgeglichen') + (S.warte ? `\n${S.warte} Datei(en) warten auf das Hochladen` : '');
 }
 A.syncJetzt = () => SP.abgleich();
