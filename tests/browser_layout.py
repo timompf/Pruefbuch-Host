@@ -643,8 +643,38 @@ def a_kunde(ctx, ids):
     pg.close()
 
 
+ABSTAND_JS = """() => { const r = [], SK = [0, 4, 8, 12, 16, 24], sicht = e => e.offsetParent && e.getBoundingClientRect().width > 0 && getComputedStyle(e).visibility !== 'hidden';
+  const name = e => e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + (typeof e.className === 'string' && e.className.trim() ? '.' + e.className.trim().split(/\\s+/).slice(0, 2).join('.') : '') + ' „' + (e.textContent || '').trim().slice(0, 18) + '“';
+  const KASTEN = '.karte, .kachel, .b, input:not([type=checkbox]):not([type=radio]):not([type=hidden]), select, textarea, .reiterleiste, .unterreiter, .seitenmenue, table, .qfelder .q, .chip, .suchwahl, .werkzeug, .titelzeile, details.block';
+  const alle = [...document.querySelectorAll('#haupt :is(' + KASTEN + '), .kopf :is(' + KASTEN + ')')].filter(sicht);
+  const eltern = new Map(); for (const e of alle) { const p = e.parentElement; if (!eltern.has(p)) eltern.set(p, []); eltern.get(p).push(e); }
+  for (const [p, L] of eltern) for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
+    const a = L[i].getBoundingClientRect(), b = L[j].getBoundingClientRect(), x = Math.min(a.right, b.right) - Math.max(a.left, b.left), y = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+    if (x > 1.5 && y > 1.5) r.push('überlappt: ' + name(L[i]) + ' / ' + name(L[j]) + ' ' + Math.round(x) + '×' + Math.round(y)); }
+  for (const p of document.querySelectorAll('#haupt, #haupt .inhalt, #haupt .spalten > *, #einh, #ainhalt, #tinhalt')) {
+    const V = [...p.children].filter(sicht), ist = e => e.matches('.karte, section, .kachel, details.block, .tabelle-rahmen');
+    for (let i = 1; i < V.length; i++) { if (!ist(V[i]) || !ist(V[i - 1])) continue; const K = V, a = K[i - 1].getBoundingClientRect(), b = K[i].getBoundingClientRect();
+      if (Math.abs(a.left - b.left) > 1 || b.top < a.bottom - 1) continue; const g = Math.round(b.top - a.bottom);
+      if (!SK.some(s => Math.abs(s - g) <= 1)) r.push('Abstand ' + g + ' px zwischen ' + name(K[i - 1]) + ' und ' + name(K[i])); } }
+  return [...new Set(r)].slice(0, 6); }"""
+
+
+def a_abstaende(ctx, ids):
+    """Keine Kästen übereinander, Abstände zwischen Karten/Abschnitten nur aus der Skala 0/4/8/12/16/24 px (1.5.5)."""
+    pg = seite(ctx)
+    for w in (390, 820, 1440):
+        pg.set_viewport_size({"width": w, "height": 900}); schlecht = {}
+        for h in seiten(ids):
+            gehe(pg, "#/x", 0.05); gehe(pg, h, 0.5)
+            r = pg.evaluate(ABSTAND_JS)
+            if r: schlecht[h] = r
+        if schlecht: json.dump(schlecht, open("/tmp/sb_abstand_%d.json" % w, "w"), ensure_ascii=False, indent=1)
+        pruef(not schlecht, "keine überlappenden Kästen, regelmäßige Abstände bei %d px" % w, sorted(schlecht))
+    pg.close()
+
+
 NUR_AUF_WUNSCH = {"bilder": a_bilder}
-ABSCHNITTE = {"start": a_start, "kopplung": a_kopplung, "navigation": a_navigation, "meinegeraete": a_meinegeraete, "karten": a_karten, "raster": a_raster, "datenblock": a_datenblock, "ueberlauf": a_ueberlauf, "menue": a_menue, "kalender": a_kalender, "wischen": a_wischen, "intervall": a_intervall, "suchwahl": a_suchwahl, "navigation2": a_navigation2, "ohne": a_ohne, "position": a_position, "dialoge": a_dialoge, "uebersicht2": a_uebersicht2, "tasten": a_tasten, "kunde": a_kunde}
+ABSCHNITTE = {"start": a_start, "kopplung": a_kopplung, "navigation": a_navigation, "meinegeraete": a_meinegeraete, "karten": a_karten, "raster": a_raster, "datenblock": a_datenblock, "ueberlauf": a_ueberlauf, "menue": a_menue, "kalender": a_kalender, "wischen": a_wischen, "intervall": a_intervall, "suchwahl": a_suchwahl, "navigation2": a_navigation2, "ohne": a_ohne, "position": a_position, "dialoge": a_dialoge, "uebersicht2": a_uebersicht2, "tasten": a_tasten, "kunde": a_kunde, "abstaende": a_abstaende}
 
 if __name__ == "__main__":
     with sync_playwright() as p:
