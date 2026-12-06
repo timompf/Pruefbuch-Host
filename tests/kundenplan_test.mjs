@@ -479,5 +479,24 @@ pruefe(!rk(p), '„keine“ bei gekündigter Anlage: keine Reaktivierung');
   const ist = aehnlichePaare(keys, ohne);
   pruefe(soll.length > 20 && JSON.stringify(ist) === JSON.stringify(soll), `aehnlichePaare = vollständiger Paarvergleich (${ist.length}/${soll.length})`);
 }
+// Task 7: Ähnlichkeitsmeldung je Zeile gekappt (höchstens 5 Namen + „und n weitere“), Gruppenbildung unverändert
+{
+  const L = Array.from({ length: 8 }, (_, i) => z(`Mustermann Gebäudetechnik ${i + 1} GmbH`, String(500 + i), 'Haus ' + i, { str: 'Weg ' + (i + 1) }));
+  const p7 = kundenPlanen([H, ...L], {}, DB());
+  const m7 = p7.zeilen[0].m.find(([, t]) => /ähnlicher Schreibweise/.test(t))?.[1] || '';
+  pruefe(p7.aehnlich.length === 1 && p7.aehnlich[0].namen.length === 8, `Gruppe ähnlicher Namen unverändert (8) (${p7.aehnlich.map(a => a.namen.length)})`);
+  pruefe((m7.match(/„/g) || []).length === 6 && /und 2 weitere/.test(m7), `Meldung gekappt: 5 Namen + „und 2 weitere“ (${m7})`);
+  const p8 = kundenPlanen([H, ...L.slice(0, 3)], {}, DB());
+  pruefe(!/weitere/.test(p8.zeilen[0].m.find(([, t]) => /ähnlicher Schreibweise/.test(t))?.[1] || 'x weitere'), 'kleine Gruppe: alle Namen, kein „weitere“');
+}
+// Task 7: Kündigungsvorschlag eines Bestandskunden, der nur per Hinweis „ähnlicher Kunde“ mit einem neuen Kunden der Datei verbunden ist, wird gekennzeichnet
+{
+  const db7 = DB({ kunden: [{ id: 'k4', name: 'Dietrich Metallbau GmbH', nr: '7004', strasse: 'Ringstr. 4', plz: '31134', ort: 'Hildesheim' }, { id: 'k7', name: 'Ilsemann Druck GmbH', nr: '7007', strasse: 'Papierweg 1', plz: '30519', ort: 'Hannover' }],
+    objekte: [{ id: 'o4', kunde: 'k4', name: 'Halle 1' }, { id: 'o7', kunde: 'k7', name: 'Druckerei' }],
+    anlagen: [{ id: 'd2', objekt: 'o4', typ: 'EMA', anr: '7101', vertrag: 'Premium' }, { id: 'g1', objekt: 'o7', typ: 'BMA', anr: '8200', vertrag: 'Basis' }] });
+  const p9 = kundenPlanen([H, z('Dietrich Metallbau GmbH & Co. KG', '7020', 'Halle Neu', { ort: '30419 Hannover', str: 'Industrieweg 12', anr: '9200' })], { vollstaendig: true }, db7);
+  const d2 = p9.kuendigen.find(a => a.id === 'd2'), g1 = p9.kuendigen.find(a => a.id === 'g1');
+  pruefe(d2 && JSON.stringify(d2.aehnlich) === JSON.stringify(['Dietrich Metallbau GmbH & Co. KG']) && g1 && !(g1.aehnlich || []).length, `Kündigungsliste: „ähnlicher Kunde“ gekennzeichnet (${JSON.stringify(p9.kuendigen)})`);
+}
 console.log(`Kundenlisten-Tests: ${ok} bestanden, ${nok} fehlgeschlagen`);
 process.exit(nok ? 1 : 0);
