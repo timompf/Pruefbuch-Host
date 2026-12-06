@@ -54,7 +54,7 @@ function uebersicht(c, a) {
       ${ed && o ? `<button class="b klein" data-a="kontaktNeu" data-o="${o.id}">＋ Ansprechpartner</button>` : ''}${o?.notiz ? `<p class="notiz">${esc(o.notiz)}</p>` : ''}
       ${F.darf(2) && o ? ` <button class="b mini gefahr" data-a="objektLoeschen" data-id="${o.id}">Objekt löschen</button>` : ''}</div>
     <div class="karte"><div class="titelzeile"><h2>Anlage und Vertrag</h2><div class="knopfreihe"><button class="b klein" data-a="qrSchild" data-id="${a.id}" title="Anlagenkennung als QR-Code">QR-Kennung</button>${ed ? `<button class="b klein" data-a="anlageBearb">Bearbeiten</button>` : ''}</div></div>
-      <dl class="daten">${[['Typ', F.typName(a.typ)], ['Anlagennummer', a.anr], ['Vertragsart', a.vertrag], ['Wartungsquartale', (a.soll || []).map((x, i) => x ? 'Q' + (i + 1) : '').filter(Boolean).join(', ') || 'keine'],
+      <dl class="daten">${[['Typ', F.typName(a.typ)], ['Anlagennummer', a.anr], ['Vertragsart', a.vertrag], ['Wartungsintervall', F.planText(a)],
       ['Wartungszeit im Jahr', a.zeit ? komma(a.zeit) + ' h' : ''], ['Techniker', a.techniker], ['Zentrale', [a.hersteller, a.modell].filter(Boolean).join(' ')], ['Standort', a.standort], ['Bemerkung zur Zentrale', a.zbem], ['Firmware', a.firmware],
       ['Übertragungseinrichtung', F.typInfo(a.typ).ue ? (F.ueDa(a) ? 'vorhanden' : 'keine') : ''], ['Notstromversorgung', F.notstromDa(a) ? 'vorhanden' : 'keine'],
       ['Fremdgeräte-Schnittstelle', a.schnittstelle], ['Abgesetzte Bedienfelder', a.bedienfelder], ['Schnittstellenprofil', a.profil]].map(([t, v]) => `<dt>${t}</dt><dd>${esc(v || '–')}</dd>`).join('')}</dl>
@@ -68,22 +68,19 @@ A.anlageBearb = async () => {
   const a = hol(AID), app = await import('./app.js');
   const ti = F.typInfo(a.typ);
   // Übertragungseinrichtung: bei der EMA bestimmen die erfassten Übertragungsgeräte; Notstrom: bei BMA/EMA immer vorhanden
-  const zus = [['intervall', 'Wt-Intervall in Monaten (nur nötig bei seltener als jährlich, z. B. 24)', 'zahl'], ['zbem', 'Bemerkung zur Zentrale', 'text'], ...(a.typ === 'EMA' ? [] : [['ue', 'Übertragungseinrichtung vorhanden', 'check']]),
+  const zus = [['zbem', 'Bemerkung zur Zentrale', 'text'], ...(a.typ === 'EMA' ? [] : [['ue', 'Übertragungseinrichtung vorhanden', 'check']]),
     ...(ti.notstrom === 'immer' ? [] : [['notstrom', 'Notstromversorgung (Akkus) vorhanden', 'check']]), ['schnittstelle', 'Art der Fremdgeräte-Schnittstelle (falls vorhanden)', 'text'],
     ['bedienfelder', 'Standorte abgesetzter Bedienfelder', 'textlang', { zeilen: 2 }], ['profil', 'Schnittstellenprofil (Mitlesen)', 'text', { platz: 'beispiel' }], ['notiz', 'Notiz (nur hier sichtbar)', 'textlang'],
     ['ehemalig', 'Ehemalige Anlage – nicht mehr betreut (verschwindet aus Übersicht und Listen; Protokolle bleiben erhalten)', 'check', { breit: true }]];
-  const w = { ...a, ue: F.ueDa(a), notstrom: F.notstromDa(a), zeit: a.zeit ? komma(a.zeit) : '', intervall: a.intervall ? String(a.intervall) : '' };
-  if (await dialog('Anlage bearbeiten', `<div class="raster">${felder(app.AFELD(a.typ), w)}${app.sollFeld(a.soll)}${felder(zus, w)}</div>`, {
+  const w = { ...a, ue: F.ueDa(a), notstrom: F.notstromDa(a), zeit: a.zeit ? komma(a.zeit) : '' };
+  if (await dialog('Anlage bearbeiten', `<div class="raster">${felder(app.AFELD(a.typ), w)}${app.sollFeld(a)}${felder(zus, w)}</div>`, {
     breit: true, beiOk: d => {
-      pflicht(d); const x = lesen(d), soll = app.sollLesen(d);
-      if (!soll.some(Boolean) && x.vertrag !== 'Kein Wartungsvertrag') throw new Error('Wähle mindestens ein Wartungsquartal.');
+      pflicht(d); const x = lesen(d), plan = app.sollLesen(d, a), soll = plan.soll || [true, true, true, true];
+      if (!soll.some(Boolean) && x.vertrag !== 'Kein Wartungsvertrag') throw new Error('Wähle ein Wartungsintervall (ohne Wartungsvertrag: „keine Wartung“ möglich).');
       if (x.anr && liste('anlage', y => y.id !== AID && y.anr && klein(y.anr) === klein(x.anr)).length) throw new Error('Diese Anlagennummer gibt es schon.');
       if (ti.notstromFeld && 'notstrom' in x) x.seiten = { ...(a.seiten || {}), [ti.notstromFeld]: x.notstrom ? 'Ja' : 'Nein' };   // eine Angabe, nicht zwei
       if (x.typ !== a.typ && ((a.gruppen || []).length || F.pruefungenVon(AID).length) && !d._typ) { d._typ = 1; throw new Error('Der Anlagentyp ändert Prüfpunkte und Seiten; vorhandene Prüfungen behalten ihren Stand. Zum Bestätigen noch einmal klicken.'); }
-      const iv = x.intervall ? parseInt(x.intervall, 10) : null;
-      if (x.intervall && !(iv >= 1 && iv <= 120)) throw new Error('Wt-Intervall: 1 bis 120 Monate.');
-      if (iv > 12 && soll.filter(Boolean).length !== 1) throw new Error('Bei einem Intervall über 12 Monaten bitte genau ein Wartungsquartal wählen.');
-      speichere('anlage', AID, { ...x, intervall: iv, zeit: x.zeit ? zahl(x.zeit) : null, soll });
+      speichere('anlage', AID, { ...x, intervall: plan.intervall, start: plan.start, zeit: x.zeit ? zahl(x.zeit) : null, soll });
     }
   })) UI.neuZeichnen();
 };

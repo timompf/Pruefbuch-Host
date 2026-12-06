@@ -21,15 +21,12 @@ with sync_playwright() as p:
     pg.wait_for_timeout(500)
     # Intervall im Anlagendialog
     pg.goto(URL + "/#/anlage/a1"); pg.locator("[data-a=anlageBearb]").first.click()
-    d = pg.locator("dialog[open]"); d.locator("#f-intervall").fill("24"); ok(pg)
-    pg.wait_for_timeout(300)
-    expect(pg.locator("dialog[open] .fehler", has_text="genau ein Wartungsquartal")).to_be_visible()
-    for q in (1, 2, 3): d.locator(f'[data-soll="{q}"]').uncheck()
+    d = pg.locator("dialog[open]"); d.locator('[data-plan="iv"]').select_option("24"); d.locator('[data-plan="start"]').select_option("10")     # seit 1.5.4: Intervall + erste Wartung (Oktober = Q4)
     ok(pg); pg.wait_for_timeout(300)
     pg.goto(URL + "/#/")
     zeile = pg.locator("tr", has_text="BMA Lager")
     expect(zeile).to_contain_text("alle 24 Monate")
-    expect(zeile.locator("td.q").nth(3)).to_have_attribute("title", f"Nicht erforderlich – nächste Wartung {jahr + 1} (alle 24 Monate)")
+    expect(zeile.locator("td.q").first).to_have_attribute("title", f"Jahr (Q4): Nicht erforderlich – nächste Wartung {jahr + 1} (alle 24 Monate)")
     # Kundenliste gibt 24 aus
     pg.goto(URL + "/#/kundenimport")
     with pg.expect_download() as dl: pg.click("text=Kundenliste als Excel-Datei ausgeben")

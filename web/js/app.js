@@ -363,8 +363,8 @@ function uebersicht(el) {
     <div class="tabelle-rahmen"><table class="liste ue k-ue"><thead><tr><th>Kunde</th><th>Objekt</th><th>Anlage</th><th>Q1</th><th>Q2</th><th>Q3</th><th>Q4</th><th>Intervall</th><th>Techniker</th><th>Mängel</th><th>Aufträge</th><th></th></tr></thead><tbody>
     ${zeilen.map(({ a, o, k, qs, mg, au }) => `<tr><td><b>${esc(k?.name || '–')}</b><br><small class="mut">${esc(k?.nr || '')}</small></td><td>${esc(o?.name || '')}<br><small class="mut">${esc(F.anschrift(o))}</small>${o?.hname && klein(o.hname) !== 'keine' ? `<br><small>${esc(o.hname)}${o.htel ? ' · <a href="tel:' + esc(o.htel.replace(/[^\d+]/g, '')) + '">' + esc(o.htel) + '</a>' : ''}</small>` : ''}</td>
       <td><a href="#/anlage/${a.id}">${esc(a.bez || F.typName(a.typ))}</a><br><small class="mut">${esc(F.typName(a.typ))}${a.vertrag ? ' · ' + esc(a.vertrag) : ''}</small></td>
-      ${qs.map((q, i) => `<td class="q ${q.s === '-' ? 'strich' : q.s}" title="${QTEXT[q.s]}${q.t ? ': ' + de(q.t.datum) : ''}${q.hinweis ? ' – ' + q.hinweis : ''}">${q.s === '-' ? '–' : q.t?.datum ? de(q.t.datum).slice(0, 6) : q.s === 'ok' ? '✓' : ''}</td>`).join('')}
-      <td><small>${+a.intervall > 12 && intervallVon(a) === +a.intervall ? `alle ${a.intervall} Monate` : `${(a.soll || [1, 1, 1, 1]).filter(Boolean).length}× im Jahr`}${a.zeit ? '<br>' + esc(String(a.zeit).replace('.', ',')) + ' h' : ''}</small></td>
+      ${F.felderVon(a).map(f => { const q = qs[f.q - 1]; return `<td class="q ${q.s === '-' ? 'strich' : q.s} ${f.von === f.bis ? '' : 'q' + f.von + f.bis}" colspan="${f.bis - f.von + 1}" data-lf="${f.t}" title="${f.von === f.bis ? '' : f.t + ' (Q' + f.q + '): '}${QTEXT[q.s]}${q.t ? ': ' + de(q.t.datum) : ''}${q.hinweis ? ' – ' + q.hinweis : ''}">${q.s === '-' ? '–' : q.t?.datum ? de(q.t.datum).slice(0, 6) : q.s === 'ok' ? '✓' : ''}</td>`; }).join('')}
+      <td><small>${esc(F.planText(a).replace(/ \(.*/, ''))}${a.zeit ? '<br>' + esc(String(a.zeit).replace('.', ',')) + ' h' : ''}</small></td>
       <td>${esc(a.techniker || '')}</td><td>${mg ? `<a class="marke rot" href="#/anlage/${a.id}/maengel">${mg}</a>` : ''}</td><td>${au ? `<a class="marke gelb" href="#/anlage/${a.id}/notizen" title="offene Aufträge">${au}</a>` : ''}</td>
       <td class="aktionen">${F.darf(1) ? `<button class="b klein" data-a="terminPlanen" data-id="${a.id}">Termin planen</button>` : ''}</td></tr>`).join('')}
     </tbody></table></div>${zeilen.length ? '' : `<p class="leer">${F.anlagen().length ? 'Keine Anlage passt zur Suche.' : 'Noch keine Anlagen. Lege mit „Neuer Kunde / neue Anlage“ die erste an oder übernimm unter Einstellungen › Datenübernahme eine Sicherung des BMA Prüfbuchs.'}</p>`}`;
@@ -409,28 +409,44 @@ export const AFELD = (typ) => [['typ', 'Anlagentyp', 'wahl', { werte: Object.ent
   ['techniker', 'Zuständiger Techniker (Vor- und Nachname)', 'liste', { werte: F.techniker }],
   ['hersteller', 'Hersteller der Zentrale', 'liste', { werte: () => (typ === 'EMA' ? F.listen().emaHersteller : F.listen().hersteller).map(x => x[0]) }],
   ['modell', 'Typ der Zentrale', 'liste', { werte: () => (typ === 'EMA' ? F.listen().emaHersteller : F.listen().hersteller).flatMap(x => x[1]) }], ['standort', 'Standort der Zentrale', 'text'], ['firmware', 'Firmware-/Softwarestand', 'text']];
-export function sollFeld(soll = [true, true, true, true]) {
-  return `<fieldset class="feld breit"><legend>Wartungsquartale (Soll)</legend>${[1, 2, 3, 4].map(q => `<label class="check"><input type="checkbox" data-soll="${q}" ${soll[q - 1] ? 'checked' : ''}> Q${q}</label>`).join(' ')}<small class="mut">Ohne Wartungsvertrag ist keines nötig.</small></fieldset>`;
+/** Wartungsintervall und Monat der ersten Wartung im Jahr (seit 1.5.4 statt der vier Quartalshaken; daraus werden die Soll-Quartale berechnet) */
+export function sollFeld(a = {}) {
+  const p = F.planVon(a), alt = !F.planPasst(a), fest = [1, 3, 4, 6, 12, 24, 36], eigen = !!p.iv && !fest.includes(p.iv);
+  const wahl = alt ? 'alt' : eigen ? 'x' : String(p.iv);
+  const o = (v, t) => `<option value="${v}" ${wahl === String(v) ? 'selected' : ''}>${t}</option>`;
+  return `<label class="feld"><span>Wartungsintervall</span><select data-plan="iv" data-c="planWahl">${alt ? o('alt', 'wie bisher: ' + esc(F.planText(a))) : ''}${o(0, 'keine Wartung')}${fest.map(m => o(m, m === 1 ? 'jeden Monat' : `alle ${m} Monate`)).join('')}${o('x', 'anderes Intervall …')}</select></label>
+    <label class="feld" ${eigen ? '' : 'hidden'}><span>Intervall in Monaten</span><input data-plan="eigen" inputmode="numeric" value="${eigen ? p.iv : ''}"></label>
+    <label class="feld"><span>Erste Wartung im Jahr</span><select data-plan="start" ${p.iv > 3 && !alt ? '' : 'disabled'}>${F.MONATSNAMEN.map((m, n) => `<option value="${n + 1}" ${p.start === n + 1 ? 'selected' : ''}>${m}</option>`).join('')}</select><small class="mut">Die weiteren Wartungen folgen im gewählten Abstand.</small></label>`;
 }
-export const sollLesen = d => [1, 2, 3, 4].map(q => $(`[data-soll="${q}"]`, d).checked);
+A.planWahl = el => { const d = el.closest('dialog, .raster'), v = el.value, e = $('[data-plan="eigen"]', d);
+  e.closest('label').hidden = v !== 'x'; $('[data-plan="start"]', d).disabled = v === 'alt' || (v !== 'x' && +v <= 3); if (v === 'x') e.focus(); };
+/** → { soll, intervall, start } aus dem Dialog; „wie bisher“ lässt einen unregelmäßigen Bestand unverändert */
+export const sollLesen = (d, a = {}) => {
+  const v = $('[data-plan="iv"]', d).value;
+  if (v === 'alt') return { soll: a.soll, intervall: a.intervall ?? null, start: a.start ?? null };
+  const iv = v === 'x' ? parseInt($('[data-plan="eigen"]', d).value, 10) : +v;
+  if (v === 'x' && !(iv >= 1 && iv <= 120)) throw new Error('Wartungsintervall: 1 bis 120 Monate.');
+  const start = iv > 3 ? +$('[data-plan="start"]', d).value : 1;
+  return { soll: F.sollAus(iv, start), intervall: iv || null, start: iv ? start : null };
+};
 
 A.neueAnlage = async () => {
   const kunden = liste('kunde').sort((a, b) => sortDe(a.name, b.name));
   const html = `<div class="schritt"><h3>1. Kunde</h3><label class="feld breit"><span>Kunde</span><select id="nk-k" data-c="nkKunde"><option value="">＋ Neuer Kunde</option>${kunden.map(k => `<option value="${k.id}">${esc(k.name)} (${esc(k.nr || '')})</option>`).join('')}</select></label><div class="raster" id="nk-kf">${felder(KFELD, {}, 'k-')}</div></div>
     <div class="schritt"><h3>2. Objekt und Ansprechpartner</h3><label class="feld breit"><span>Objekt</span><select id="nk-o" data-c="nkObjekt"><option value="">＋ Neues Objekt</option></select></label><div class="raster" id="nk-of">${felder(OFELD(), {}, 'o-')}${felder(HFELD, {}, 'o-')}</div></div>
-    <div class="schritt"><h3>3. Anlage und Vertrag</h3><div class="raster" id="nk-af">${felder(AFELD('BMA'), { typ: 'BMA', techniker: S.benutzer.name }, 'a-')}${sollFeld()}</div></div>
+    <div class="schritt"><h3>3. Anlage und Vertrag</h3><div class="raster" id="nk-af">${felder(AFELD('BMA'), { typ: 'BMA', techniker: S.benutzer.name }, 'a-')}${sollFeld({})}</div></div>
     <p class="mut">Bitte alle Pflichtfelder ausfüllen. Wenn es nichts gibt, „keine“ eintragen.</p>`;
   const ok = await dialog('Neuer Kunde / neue Anlage', html, {
     breit: true, beiOk: d => {
       const kid0 = $('#nk-k', d).value, oid0 = $('#nk-o', d).value;
       if (!kid0) pflicht($('#nk-kf', d)); if (!oid0) pflicht($('#nk-of', d)); pflicht($('#nk-af', d));
-      const k = lesen($('#nk-kf', d)), o = lesen($('#nk-of', d)), a = lesen($('#nk-af', d)), soll = sollLesen(d);
+      const k = lesen($('#nk-kf', d)), o = lesen($('#nk-of', d)), a = lesen($('#nk-af', d)), plan = sollLesen(d), soll = plan.soll;
       if (!kid0 && liste('kunde', x => klein(x.nr) === klein(k.nr)).length && !d._doppelt) { d._doppelt = true; throw new Error(`Die Kundennummer ${k.nr} gibt es schon. Ist das richtig, noch einmal auf „Speichern“ klicken.`); }
-      if (!soll.some(Boolean) && a.vertrag !== 'Kein Wartungsvertrag') throw new Error('Wähle mindestens ein Wartungsquartal (ohne Wartungsvertrag: keines nötig).');
+      if (!soll.some(Boolean) && a.vertrag !== 'Kein Wartungsvertrag') throw new Error('Wähle ein Wartungsintervall (ohne Wartungsvertrag: „keine Wartung“ möglich).');
       if (a.anr && liste('anlage', x => x.anr && klein(x.anr) === klein(a.anr)).length) throw new Error('Diese Anlagennummer gibt es schon.');
       const kid = kid0 || speichere('kunde', null, k);
       const oid = oid0 || speichere('objekt', null, { kunde: kid, name: o.name, strasse: o.strasse, plz: o.plz, ort: o.ort, zone: o.zone, kontakte: [{ name: o.hname, telefon: o.htel, email: o.hmail, haupt: true }] });
-      const aid = speichere('anlage', null, { ...a, zeit: a.zeit ? +a.zeit.replace(',', '.') : null, objekt: oid, kunde: kid, soll, gruppen: [], netz: [], steuer: [], seiten: {}, angelegt: heute() });
+      const aid = speichere('anlage', null, { ...a, zeit: a.zeit ? +a.zeit.replace(',', '.') : null, objekt: oid, kunde: kid, soll, intervall: plan.intervall, start: plan.start, gruppen: [], netz: [], steuer: [], seiten: {}, angelegt: heute() });
       return aid;
     }
   });
