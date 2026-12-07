@@ -613,7 +613,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     tab.push([sd, ...POLITIKEN.map(p => l[p] ? `${l[p].summe.fpKunden}/${l[p].summe.fpAnlagen}/${l[p].summe.fnKunden}/${l[p].summe.fnAnlagen}` : '-'), E.reihenfolge.gleich ?? '-', E.ergebnis.integritaetsfehler, E.ergebnis.wiederholungKlaerungsfaelle, E.ergebnis.dauerMs]);
     console.log(`Seed ${sd}${gross ? ' (groß)' : ''}: ${E.welt.kunden} Kunden, ${E.welt.anlagen} Anlagen, ${E.listen.length} Listen (${E.listen.reduce((a, x) => a + x.zeilen, 0)} Zeilen) | `
       + POLITIKEN.map(p => l[p] ? `${p}: FP K/A ${l[p].summe.fpKunden}/${l[p].summe.fpAnlagen}, FN K/A ${l[p].summe.fnKunden}/${l[p].summe.fnAnlagen}, Wdh ${l[p].summe.wiederholungOps}+Kl ${l[p].summe.wiederholungKlaerungOps}, Fehler ${l[p].fehler.length}` : '').join(' · ')
-      + ` | Reihenfolge ${E.reihenfolge.gleich ?? '–'} | ${E.ergebnis.bestanden ? 'BESTANDEN' : 'NICHT BESTANDEN'} (${E.ergebnis.dauerMs} ms)`);
+      + ` | Reihenfolge ${E.reihenfolge.gleich ?? '–'}${E.reihenfolge.politiken ? ` [ausgewiesen, nicht verglichen: ${Object.entries(E.reihenfolge.politiken).map(([p, x]) => `${p} offen-fehlend ${x.fehlendBeiOffenenFaellen.anlagen.length}/Fehlerzeilen-Felder ${x.feldUnterschiedeBeiFehlerzeilen.length}`).join(', ')}]` : ''}`
+      + ` | ${E.ergebnis.bestanden ? 'BESTANDEN' : 'NICHT BESTANDEN'} (${E.ergebnis.dauerMs} ms)`);
     if (E.testaufbauFehler) console.log(`   TESTAUFBAU: ${E.testaufbauFehler}`);
     if (!E.ergebnis.bestanden) { schlecht++; for (const p of POLITIKEN) for (const f of (l[p]?.fehler || []).slice(0, 6)) console.log(`   ${p}: ${f.slice(0, 400)}`); if (E.reihenfolge.unterschiede?.length) console.log('   Reihenfolge:', E.reihenfolge.unterschiede.slice(0, 4).join(' | ')); }
   }
