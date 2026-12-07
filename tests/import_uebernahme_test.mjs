@@ -629,5 +629,25 @@ const anlagenVon = (s, kid) => { const o = s.alle('objekt').filter(x => x.kunde 
   const P2 = planen(s, rows), A2 = aenderungenAus(P2, wahlStandard(P2), ctxFuer(s));
   pruefe(s.hol('a3') && P2.zeilen[0].ob[0].zuordnung.kandidaten.includes('a3') && !A2.ops.some(o => o.art === 'klaerung'), 'D7 Kandidat aus derselben Datei: Klärungsfall unverändert', [P2.zeilen[0].ob[0].zuordnung, A2.ops.map(o => o.grund)]);
 }
+// ---------- Runde 4, C1 (Ruling: Datenfelder entscheiden nie; Wiederholung trotzdem ohne Änderung): zwei Zeilen eines neuen Kunden mit gleichem Objekt, Typ und ANr,
+// aber verschiedenen Daten (Simulator 102 Liste 1 Z. 2054/2055). Erster Import: Rückfrage „doppelte ANr“ (Standard zusätzlich bzw. später). Wiederholung derselben Datei
+// am selben Tag: Herkunft (Datei, Importdatum, Zeile) der aus genau dieser Zeile angelegten Anlage bestimmt sie – 0 Änderungen. Andere Datei/anderer Tag: Klärungsfall.
+{
+  const rows = [z('Alpha GmbH', '100', 'Haus 3', { anr: '31420', tech: 'MUELLER JOERG', wint: '12' }), z('Alpha GmbH', '100', 'Haus 3', { anr: '31420', tech: 'FISCHER ANNA', wint: '6' })];
+  for (const rw of ['zusaetzlich', 'spaeter']) {
+    const s = speicherNeu([]), ctx = { datei: 'c1.xlsx', datum: '2026-12-07' }, opt = { herkunft: { datei: 'c1.xlsx', datum: '2026-12-07' } };
+    const wahlRf = P => ({ rueckfragen: Object.fromEntries(P.rueckfragen.map(r => [r.schluessel, rw])) });
+    let P = planen(s, rows, opt), A = aenderungenAus(P, wahlStandard(P, wahlRf(P)), ctxFuer(s, ctx)); const r = anwenden(A.ops, s, { stand: A.stand });
+    pruefe(r.ok && s.alle('anlage').length === (rw === 'zusaetzlich' ? 2 : 1), `C1 ${rw}: erster Import legt an`, s.alle('anlage').length);
+    P = planen(s, rows, opt); A = aenderungenAus(P, wahlStandard(P, wahlRf(P)), ctxFuer(s, ctx));
+    pruefe(!A.ops.length, `C1 ${rw}: Wiederholung derselben Datei ohne Änderung`, [A.ops.map(o => `${o.op} ${o.art}: ${o.grund}`), P.zeilen.map(x => x.ob[0].zuordnung)]);
+    // andere Datei (oder anderer Tag): keine Herkunft → mehrdeutig bleibt Klärungsfall
+    for (const h of [{ datei: 'c2.xlsx', datum: '2026-12-07' }, { datei: 'c1.xlsx', datum: '2026-12-08' }]) {
+      P = planen(s, rows, { herkunft: h });
+      const st = P.zeilen.map(x => x.ob[0].zuordnung.stufe);
+      pruefe(rw === 'zusaetzlich' ? st.every(x => x === 'klaerung') : st.every(x => x === 'klaerung'), `C1 ${rw}: ohne passende Herkunft (${h.datei}, ${h.datum}) Klärungsfall`, P.zeilen.map(x => x.ob[0].zuordnung));
+    }
+  }
+}
 console.log(`Übernahme: ${ok} bestanden, ${nok} fehlgeschlagen`);
 process.exit(nok ? 1 : 0);

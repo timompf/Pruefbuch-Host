@@ -29,7 +29,11 @@ export const datenWiderspruch = (a, b) => DATEN.some(f => { const x = dw(f(a)), 
  * Anlagen aus mehreren Zeilen oder ist sie Kandidat eines offenen Klärungsfalls, wird sie nicht zugeordnet (Klärungsfall).
  * Liefert { benutzt: Map(Anlage-ID → Zeile) }.
  */
-export function anlagenErkennen(Z, dbA, { typen = {}, extra = {}, fest = '' } = {}) {   // fest 'neu': Entscheidung der Klärungsliste „als neue Anlage“
+export function anlagenErkennen(Z, dbA, { typen = {}, extra = {}, fest = '', herkunft = null } = {}) {   // fest 'neu': Entscheidung der Klärungsliste „als neue Anlage“
+  // Runde 4 (C1): Herkunft (Datei + Importdatum + Zeile) – eine Anlage, die aus genau dieser Zeile derselben Datei am selben Tag angelegt bzw. zuletzt geändert wurde,
+  // ist bei gleichwertigen Kandidaten diese Zeile (Wiederholung desselben Imports ohne Änderung); keine Datenfelder, sonst bleibt der Klärungsfall
+  const herk = (x, a) => { if (!herkunft?.datei || !herkunft?.datum || a.typ !== x.ob.typ) return false; const i = a.importiert; return !!i && typeof i === 'object' && [i, i.zuletzt].some(q => q && q.datei === herkunft.datei && q.datum === herkunft.datum && q.zeile === x.z.zeile); };
+  const nurHerk = (x, L) => { const h = L.filter(a => herk(x, a)); return h.length === 1 ? h[0] : null; };
   // Indexe: Anlagen je Objekt, Objekte je Kunde und Kennbuchstaben/Nummern der Bezeichnung (nur dort kann ein Objekt gleich/ähnlich sein), ANr
   const proObj = new Map(), objIdx = new Map(), anrIdx = new Map();
   for (const a of dbA) {
@@ -108,8 +112,11 @@ export function anlagenErkennen(Z, dbA, { typen = {}, extra = {}, fest = '' } = 
   const zuteilen = (L, perAnr, reserviert = new Set()) => {
     const je = new Map(); for (const x of L) mehr(je, x.vorschlag.a.id, x);
     for (const [aid, xs] of je) {
-      // Runde 4 (C1): Datenfelder entscheiden nie zwischen mehreren Zeilen – mehrdeutig bleibt Klärungsfall
-      if (xs.length > 1 || reserviert.has(aid)) { for (const x of xs) klaerung(x, 'mehrere Zeilen zu einer Anlage', [x.vorschlag.a]); continue; }
+      // Runde 4 (C1): Datenfelder entscheiden nie zwischen mehreren Zeilen – mehrdeutig bleibt Klärungsfall; nur die Herkunft (Anlage aus genau einer dieser Zeilen
+      // derselben Datei am selben Tag angelegt) bestimmt die Zeile, die übrigen bleiben ohne Vorschlag (neu bzw. Rückfrage wie im ersten Import)
+      const hz = xs.length > 1 && !reserviert.has(aid) ? xs.filter(x => herk(x, x.vorschlag.a)) : [];
+      if (hz.length === 1) { for (const x of xs) if (x !== hz[0]) delete x.vorschlag; xs.splice(0, xs.length, hz[0]); }
+      else if (xs.length > 1 || reserviert.has(aid)) { for (const x of xs) klaerung(x, 'mehrere Zeilen zu einer Anlage', [x.vorschlag.a]); continue; }
       const [x] = xs, { a, ueber, grund, anrAnderswo } = x.vorschlag;
       x.ob.zuordnung = zuo('sicher', [a], grund, ueber, { dbId: aid, ...(anrAnderswo ? { anrAnderswo: true } : {}) }); x.ob.dbId = aid; x.ob.perAnr = perAnr; benutzt.set(aid, x.z.zeile);
       if (x.ob.typText && a.typ === x.ob.typ) {   // gleicher Typ, aber anders geschrieben (Synonym/Abkürzung, beide Richtungen): Hinweis
@@ -130,7 +137,9 @@ export function anlagenErkennen(Z, dbA, { typen = {}, extra = {}, fest = '' } = 
     const passt = mitAnr(x).filter(a => typOk(a, x.ob) && GA.has(objStufe(x, a)) && !standWid(x, a));   // Objekt mit widersprechendem Standort: „ANr gleich bei anderem Objekt“ → Rückfrage (Spec 4.4)
     if (!passt.length) continue;
     const g = passt.filter(a => objStufe(x, a) === 'gleich'), w = g.length === 1 ? g[0] : !g.length && passt.length === 1 ? passt[0] : null;
-    // mehrere gleiche Kandidaten (gleiches Objekt, Typ, ANr): Datenfelder entscheiden nie (Runde 4, C1) → Klärungsfall
+    // mehrere gleiche Kandidaten (gleiches Objekt, Typ, ANr): Datenfelder entscheiden nie (Runde 4, C1) → Klärungsfall; nur die Herkunft bestimmt (Wiederholung)
+    const wh = !w && g.length > 1 ? nurHerk(x, g) : null;
+    if (wh) { x.vorschlag = { a: wh, grund: 'Anlagennummer', ueber: 'Anlagennummer, Typ, Objekt und Herkunft (diese Zeile derselben Datei)' }; v1.push(x); continue; }
     if (!w) { klaerung(x, 'mehrere mögliche Anlagen', passt); continue; }
     const ae = objStufe(x, w) === 'aehnlich';
     x.vorschlag = { a: w, grund: 'Anlagennummer', ueber: `Anlagennummer, Typ und Objekt${ae ? ' (Objekt ähnlich geschrieben)' : ''}` }; v1.push(x);
@@ -155,6 +164,7 @@ export function anlagenErkennen(Z, dbA, { typen = {}, extra = {}, fest = '' } = 
     if (Mo.length) { klaerung(x, 'mehrere mögliche Objekte', Mo.flatMap(oid => proObj.get(oid) || [])); continue; }
     if (!x.ak) {   // keine ANr: genau eine solche Anlage im gleichen Objekt → sicher; mehrere → Auswahl; nur ähnliches Objekt → Klärungsfall
       if (Kg.length === 1) vor(Kg[0], 'Objekt und Typ');
+      else if (Kg.length > 1 && nurHerk(x, Kg)) vor(nurHerk(x, Kg), 'Objekt, Typ und Herkunft (diese Zeile derselben Datei)');   // Runde 4 (C1)
       else if (Kg.length > 1) klaerung(x, 'mehrere mögliche Anlagen', Kg);
       else if (Ka.length) klaerung(x, 'Objekt ähnlich', Ka);
       else if (Kc.length) klaerung(x, 'Objekt ähnlich', Kc);   // Rückfall: Objekt mit anderem Standort
