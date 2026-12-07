@@ -59,13 +59,22 @@ export function anlagenErkennen(Z, dbA, { typen = {}, extra = {}, fest = '' } = 
     m = new Map();
     // Ruling A (Fix-Runde 2): mehrere gleichnamige Objekte – nur ein Standort, der genau eines davon zulässt, bestimmt das Objekt; sonst 'mehrdeutig'
     // (Klärungsfall „mehrere mögliche Objekte“, auch bei ANr-Treffer). Abgeleitete Anschrift (Kundenanschrift) lässt jeden Standort zu.
-    const Lg = L.filter(([, s]) => s === 'gleich');
-    if (Lg.length > 1) {
+    const Lg = L.filter(([, s]) => s === 'gleich'), sz = staende.get(`${x.k}|${alnum(x.z.w.bez)}`) || [];
+    // Standorte der Datei, an denen ein weiteres gleichnamiges Objekt entsteht: Zeile mit ANr ohne Treffer in diesen Objekten, Standort passt zu keinem
+    // (alle mit eigener Anschrift); sie zählen wie Objekte mit (sonst wäre eine Zeile ohne Standort jetzt sicher und bei der Wiederholung mehrdeutig)
+    const virt = [];
+    if (Lg.length && !Lg.some(([o]) => o.adresseVomKunden)) for (const z2 of sz) {
+      const anrs = z2.ob.map(o => anrRein(o.anr)).filter(Boolean); if (!anrs.length) continue;
+      if (anrs.some(k => (anrIdx.get(k) || []).some(a => Lg.some(([o]) => o.id === a.objekt)))) continue;
+      if (Lg.some(([o]) => adrV(z2.stand, o) !== 'widerspruch') || virt.some(v => adrV(v, z2.stand) !== 'widerspruch')) continue;
+      virt.push(z2.stand);
+    }
+    if (Lg.length + virt.length > 1) {
       // abgeleitete Anschrift: nennt eine andere Zeile derselben Datei einen anderen Standort, den kein gleichnamiges Objekt mit eigener Anschrift hat,
       // gehört dieser dem abgeleiteten Objekt – es steht dann nicht am Standort dieser Zeile (sonst entschiede die Wiederholung anders)
-      const sonstwo = o => o.adresseVomKunden && (staende.get(`${x.k}|${alnum(x.z.w.bez)}`) || []).some(z2 => z2 !== x.z && adrV(z2.stand, x.z.stand) === 'widerspruch' && !Lg.some(([b]) => !b.adresseVomKunden && adrV(z2.stand, b) === 'gleich'));
-      const ok = x.z.stand ? Lg.filter(([o]) => pass(o) && !sonstwo(o)) : [];
-      for (const [o] of Lg) m.set(o.id, ok.length !== 1 ? 'mehrdeutig' : ok[0][0] === o ? 'gleich' : 'gleich-konflikt');
+      const sonstwo = o => o.adresseVomKunden && sz.some(z2 => z2 !== x.z && adrV(z2.stand, x.z.stand) === 'widerspruch' && !Lg.some(([b]) => !b.adresseVomKunden && adrV(z2.stand, b) === 'gleich'));
+      const ok = x.z.stand ? Lg.filter(([o]) => pass(o) && !sonstwo(o)) : [], vOk = x.z.stand ? virt.filter(v => adrV(v, x.z.stand) !== 'widerspruch') : virt;
+      for (const [o] of Lg) m.set(o.id, ok.length === 1 && !vOk.length ? (ok[0][0] === o ? 'gleich' : 'gleich-konflikt') : x.z.stand && !ok.length && vOk.length === 1 ? 'gleich-konflikt' : 'mehrdeutig');
     }
     for (const [o, s] of L) {
       if (m.has(o.id)) continue;
