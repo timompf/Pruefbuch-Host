@@ -516,11 +516,13 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
     for (const c of [ns.woerter.join(''), ns.reihe.join('')]) merke(nameIdx, 'p:' + c.slice(0, 3), k);
   }
   for (const [nk, L] of Object.entries(G)) {
-    let nrs = nrsVon(L);
+    const nrs = nrsVon(L);
     const e = vorab.get(nk) || kundeErkennen(L, nrs), k = e.stufe === 'sicher' ? e.k : null;
-    // Runde 4 (I2): ein neuer Kunde übernimmt keine Nr., die im Bestand einem anderen Kunden gehört (sie gehört erkennbar einer anderen Gruppe der Datei)
-    if (e.stufe === 'neu' && !opt.kundeFest) { const fremd = nrs.filter(n => dbNr[n.toLowerCase()]); if (fremd.length) { nrs = nrs.filter(n => !fremd.includes(n)); L[0].m.push(['warnung', `Kunden-Nr. ${fremd.join(', ')} gehört im Bestand zu ${fremd.map(n => [...dbNr[n.toLowerCase()]].map(x => `„${x.name}“`).join(', ')).join(', ')} und wird beim neuen Kunden „${L[0].w.name}“ nicht übernommen.`]); } }
-    let nr = nrs[0] || '';
+    // Runde 4 (I2): ein neuer Kunde übernimmt keine Nr., die im Bestand einem anderen Kunden gehört (sie gehört erkennbar einer anderen Gruppe der Datei);
+    // z.nrs bleibt vollständig (Schlüssel der Klärungsfälle/Rückfragen gleich vor und nach dem Anlegen), z.nrsNeu = Nrn. des neuen Kunden
+    let nrsNeu = null;
+    if (e.stufe === 'neu' && !opt.kundeFest) { const fremd = nrs.filter(n => dbNr[n.toLowerCase()]); if (fremd.length) { nrsNeu = nrs.filter(n => !fremd.includes(n)); L[0].m.push(['warnung', `Kunden-Nr. ${fremd.join(', ')} gehört im Bestand zu ${fremd.map(n => [...dbNr[n.toLowerCase()]].map(x => `„${x.name}“`).join(', ')).join(', ')} und wird beim neuen Kunden „${L[0].w.name}“ nicht übernommen.`]); } }
+    let nr = (nrsNeu || nrs)[0] || '';
     const kunde = { stufe: e.stufe, ...(k ? { dbId: k.id } : {}), kandidaten: e.kandidaten.map(x => x.id).sort(), grund: e.grund, erkanntUeber: e.erkanntUeber };
     if (e.nrT) nr = e.nrT;
     for (const h of e.hinweise) L[0].m.push(h);
@@ -534,10 +536,10 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
       L[0].m.push([andereNr ? 'warnung' : 'info', `Kunde „${L[0].w.name}“ gibt es schon${k.nr ? ` (Kunden-Nr. ${k.nr}${andereNr ? `, Datei: ${nr}` : ''})` : ''}, erkannt über ${e.erkanntUeber === 'Zusammenführung in der Vorschau' ? 'die Zusammenführung in der Vorschau' : 'Name und Anschrift'}: Die Anlagen werden mit ihm verknüpft.`]);
     }
     if (k) nr = k.nr || nr;
-    for (const z of L) { z.kunde = kunde; z.kundeDb = k?.id || null; z.knr = z.w.nr || nr; z.nrs = nrs; z.w.nr = nr; }
+    for (const z of L) { z.kunde = kunde; z.kundeDb = k?.id || null; z.knr = z.w.nr || nr; z.nrs = nrs; if (nrsNeu) z.nrsNeu = nrsNeu; z.w.nr = nr; }
     if (nrs.length > 1) L[0].m.push(['info', `Der Kunde „${L[0].w.name}“ hat mehrere Kunden-Nrn. (${nrs.join(', ')}): Sie werden beim Kunden aufgeführt und den jeweiligen Anlagen zugeordnet.`]);
     if (!nr && !k && e.stufe !== 'klaerung') for (const z of L) z.m.push(['fehler', 'Kunden-Nr. fehlt.']);
-    if (!k) for (const x of nrs) (nrGruppen[x.toLowerCase()] = nrGruppen[x.toLowerCase()] || []).push(nk);
+    if (!k) for (const x of nrsNeu || nrs) (nrGruppen[x.toLowerCase()] = nrGruppen[x.toLowerCase()] || []).push(nk);
     const kz = L.map(z => z.w.kz).find(Boolean) || '';
     for (const z of L) { if (z.w.kz && kz && z.w.kz.toLowerCase() !== kz.toLowerCase()) z.m.push(['warnung', `Kürzel „${z.w.kz}“ weicht vom Kürzel „${kz}“ desselben Kunden ab (das erste gilt).`]); z.w.kz = kz; }
     if (L.length > 1) L[0].m.push(['info', `Der Kunde „${L[0].w.name}“ kommt in ${L.length} Zeilen vor und wird einmal angelegt.`]);

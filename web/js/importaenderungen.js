@@ -122,7 +122,7 @@ export function aenderungenAus(P, wahl = {}, ctx = {}) {
     let kid = z.kundeDb || kunden[z.gk];
     if (!kid && schreibt && neuNoetig.has(z.gk)) {
       kid = uid('kunde'); kunden[z.gk] = kid;
-      op('kunde', kid, { name: w.name, nr: w.nr, nrs: z.nrs.filter(x => x.toLowerCase() !== String(w.nr).toLowerCase()), kz: w.kz || '', strasse: z.adr?.strasse || '', plz: z.adr?.plz || '', ort: z.adr?.ort || '' },
+      op('kunde', kid, { name: w.name, nr: w.nr, nrs: (z.nrsNeu || z.nrs).filter(x => x.toLowerCase() !== String(w.nr).toLowerCase()), kz: w.kz || '', strasse: z.adr?.strasse || '', plz: z.adr?.plz || '', ort: z.adr?.ort || '' },
         `neuer Kunde „${w.name}“ (Zeile ${z.zeile})`, { kundenNeu: 1 }, true);
     } else if (!kid && !schreibt) continue;
     else if (z.kundeDb && z.kdiff.length) {

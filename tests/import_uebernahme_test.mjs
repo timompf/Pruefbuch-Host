@@ -649,5 +649,19 @@ const anlagenVon = (s, kid) => { const o = s.alle('objekt').filter(x => x.kunde 
     }
   }
 }
+// ---------- Runde 4, I2 (Simulator Seed 11 Liste 3 Zeile 96): neuer Kunde mit eigener Nr. 73999 und der Nr. 22502 eines Bestandskunden (die die Datei auch dort führt) –
+// der neue Kunde erhält nur 73999, die Schlüssel (Rückfrage „später“ → Klärungsfall) bleiben vor und nach dem Anlegen gleich: Wiederholung ohne Änderung
+{
+  const s = speicherNeu([{ id: 'kM', art: 'kunde', d: { name: 'Kunststofftechnik Mahnke UG', nr: '22502', strasse: 'Ringstraße 173', plz: '49074', ort: 'Osnabrück' } }]);
+  const DM = { str: 'Bahnhofstraße 59', ort: '31134 Hildesheim' };
+  const rows = [z('Steinkamp Logistik GmbH', '24667', 'Werkstatt', { str: 'Wiesenweg 75', ort: '30173 Hannover', anr: '29721' }), z('Kunststofftechnik Mahnke UG', '22502', 'Seniorenwohnen', { str: 'Ringstraße 173', ort: '49074 Osnabrück', anr: '31103' }),
+    z('Druckerei Meinecke e.V.', '22502', 'Druckerei', { ...DM, typ: 'SIBE', anr: '77233' }), z('Druckerei Meinecke e.V.', '73999', 'Druckerei', { ...DM, anr: '29721' })];
+  const wahlS = P => ({ rueckfragen: Object.fromEntries(P.rueckfragen.map(r => [r.schluessel, 'spaeter'])) });
+  let P = planen(s, rows), A = aenderungenAus(P, wahlStandard(P, wahlS(P)), ctxFuer(s)); const r = anwenden(A.ops, s, { stand: A.stand });
+  const kD = s.alle('kunde').find(k => /Meinecke/.test(k.name));
+  pruefe(r.ok && kD && kD.nr === '73999' && !(kD.nrs || []).includes('22502'), 'I2 neuer Kunde ohne die Nr. des Bestandskunden', kD);
+  P = planen(s, rows); A = aenderungenAus(P, wahlStandard(P, wahlS(P)), ctxFuer(s));
+  pruefe(!A.ops.length, 'I2 Wiederholung ohne Änderung (Schlüssel mit allen Nrn. der Zeile)', A.ops.map(o => `${o.op} ${o.art}: ${o.grund} ${o.felder?.schluessel || ''}`));
+}
 console.log(`Übernahme: ${ok} bestanden, ${nok} fehlgeschlagen`);
 process.exit(nok ? 1 : 0);
