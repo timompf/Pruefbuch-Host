@@ -748,6 +748,15 @@ pruefe(!rk(p), '„keine“ bei gekündigter Anlage: keine Reaktivierung');
   p = kundenPlanen([H, zA('Haus 2', 'Einbruchmeldeanlage', 'BMA-74360', NEU), zA('Haus 2', 'Sprachalarmierungsanlage', '', NEU)], {}, dbAn([{ id: 'm2', objekt: 'o2m', typ: 'EMA', anr: 'BMA-74360' }], [O2]));
   pruefe(p.zeilen[0].ob[0].dbId === 'm2' && p.zeilen[1].ob[0].objektDb === 'o2m' && !p.zeilen[1].ob[0].objektNeu, `D Objekt umgezogen: neue Anlage ins selbe Objekt wie die zugeordnete (${JSON.stringify([p.zeilen[0].ob[0].dbId, p.zeilen[1].ob[0].objektDb, p.zeilen[1].ob[0].objektNeu])})`);
 }
+// Fix-Runde 2, Punkt D (Simulator Seed 20, Liste 3, Konvergenz): Kunden-Nr., die in derselben Datei auch ein anderer Kundenname führt (fremde Nr.),
+// zählt bei der Erkennung nicht, wenn die Gruppe eine eigene Nr. hat – sonst „mehrere mögliche Bestandskunden“, sobald die andere Firma angelegt ist
+{
+  const KV = { id: 'kv', name: 'Karin Vogt KG', nr: '45237', strasse: 'Brückenstraße 177', plz: '31832', ort: 'Springe' }, KO = { id: 'ko', name: 'Bäckerei Ohm GmbH', nr: '73570', strasse: 'Weg 9', plz: '30159', ort: 'Hannover' };
+  const SP = { str: 'Brückenstraße 177', ort: '31832 Springe' };
+  const rV = [H, z('Karin Vogt KG', '73570', 'Halle', { ...SP, anr: 'V1' }), z('Karin Vogt KG', '45237', 'Halle', { ...SP, anr: 'V2' }), z('Bäckerei Ohm GmbH', '73570', 'Laden', { str: 'Weg 9', ort: '30159 Hannover', anr: 'O1' })];
+  p = kundenPlanen(rV, {}, DB({ kunden: [KV] })); const p2 = kundenPlanen(rV, {}, DB({ kunden: [KV, KO] }));
+  pruefe(kd(p, 0).stufe === 'sicher' && kd(p, 0).dbId === 'kv' && kd(p2, 0).stufe === 'sicher' && kd(p2, 0).dbId === 'kv', `D fremde Nr. aus der Datei zählt nicht bei der Erkennung (${JSON.stringify([kd(p, 0), kd(p2, 0)])})`);
+}
 // Fix-Runde 2, Ruling B: unbekannte weitere Kunden-Nr. – nie sicher nur über den Namen; sicher nur bei gleichem Namen UND gleicher, beidseitig befüllter Anschrift
 {
   const dbZ = DB({ kunden: [{ id: 'z8', name: 'Spedition Ohlendorf e.K.', nr: '21834', strasse: 'Eichenweg 163', plz: '26121', ort: 'Oldenburg' }] });

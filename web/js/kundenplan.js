@@ -379,6 +379,7 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
     if (zl && zl.length === 1 && (e.namen || []).some(n => txt(n) && !dateiNamen.has(txt(n).toLowerCase()))) for (const n of [...(e.namen || []), e.ziel]) if (txt(n)) dbZiel[txt(n).toLowerCase()] = zl[0];
   }
   const nrText = k => k.nr ? ` (Kunden-Nr. ${k.nr})` : '';
+  const nrNamenDatei = new Map(); for (const z of Z) { const n = txt(z.w.nr).toLowerCase(), nm = txt(z.w.name).toLowerCase(); if (n && nm) { if (!nrNamenDatei.has(n)) nrNamenDatei.set(n, new Set()); nrNamenDatei.get(n).add(nm); } }
   /** Ein Kunde der Datei (Zeilen L, Kunden-Nrn. nrs) gegen den Bestand: {stufe: sicher|klaerung|neu, k?, kandidaten:[Kunde], grund, erkanntUeber, nrT?, hinweise, adrKonflikt?} */
   function kundeErkennen(L, nrs) {
     if (opt.kundeFest) {   // Klärungsliste (Spec 4.5): Entscheidung steht fest – vorhandener Kunde (Kennung) oder 'neu'
@@ -392,7 +393,9 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
       const v = fAdr.map(x => adrVergleichN(adrN(x), kInfo.get(k).an));
       return v.includes('widerspruch') ? 'widerspruch' : v.every(x => x === 'gleich') ? 'gleich' : 'ergaenzbar';
     };
-    const nrK = new Set(); for (const n of nrs) for (const k of dbNr[n.toLowerCase()] || []) nrK.add(k);
+    // Nr., die in derselben Datei auch ein anderer Kundenname führt (fremde Nr., z. B. Tippfehler): zählt nicht, wenn die Gruppe eine eigene Nr. hat (Fix-Runde 2)
+    const eigeneNrs = nrs.filter(n => (nrNamenDatei.get(n.toLowerCase()) || new Set()).size < 2), nrsK = eigeneNrs.length ? eigeneNrs : nrs;
+    const nrK = new Set(); for (const n of nrsK) for (const k of dbNr[n.toLowerCase()] || []) nrK.add(k);
     if (nrK.size > 1) return { stufe: 'klaerung', kandidaten: [...nrK], grund: 'mehrere mögliche Bestandskunden', erkanntUeber: 'Kunden-Nr.', hinweise: [] };
     if (nrK.size === 1) {
       const [k] = nrK, nrT = nrs.find(n => kNrs(k).some(x => x.toLowerCase() === n.toLowerCase())), nv = nameVergleich(name, k.name), av = adrGegen(k);
