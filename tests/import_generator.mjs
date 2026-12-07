@@ -69,7 +69,8 @@ const typWahl = r => { let x = r() * 100; for (const [t, g] of TYP_GEWICHT) { if
 export function erzeugeGrundbestand(seed = STANDARD_SEED, { kunden: nK = 60, anlagenJeKunde = 3, grossKunde = 0 } = {}) {
   const r = zufall(seed * 7919 + 13);
   const M = { zwillinge: 0, fastZwillinge: 0, mehrereNrn: 0, hauptUnter: 0, anrAndererKunde: 0, anrAnderesObjekt: 0, bmaEmaGleicheAnr: 0, zusammenZeile: 0, anrFuehrendeNull: 0,
-    ohneAnr: 0, bestandOhneAdrKunde: 0, bestandOhneAdrObjekt: 0, bestandOhneAnr: 0, bestandGekuendigt: 0, bestandAndereSchreibweise: 0, zweiGleicheTypenImObjekt: 0 };
+    ohneAnr: 0, bestandOhneAdrKunde: 0, bestandOhneAdrObjekt: 0, bestandOhneAnr: 0, bestandGekuendigt: 0, bestandAndereSchreibweise: 0, zweiGleicheTypenImObjekt: 0,
+    adresszwillingAehnlich: 0, adresszwillingAnders: 0, teilmengenFirma: 0, gleichnamigeObjekteGleicheAnr: 0, beleuchtungPaar: 0, hauptUnterImObjekt: 0 };
   const kunden = [], objekte = [], anlagen = [], namen = new Set(), adressen = new Set(), nrs = new Set(), anrs = new Set();
   const neueAdr = (ort = wahl(r, ORTE)) => { let s; do s = `${wahl(r, STRASSEN)} ${zahlZw(r, 1, 180)}${r() < 0.1 ? wahl(r, ['a', 'b', 'c']) : ''}`; while (adressen.has(s + ort[0])); adressen.add(s + ort[0]); return { strasse: s, plz: ort[0], ort: ort[1] }; };
   const neueNr = () => { let n; do n = String(zahlZw(r, 10000, 99999)); while (nrs.has(n)); nrs.add(n); return n; };
@@ -95,6 +96,22 @@ export function erzeugeGrundbestand(seed = STANDARD_SEED, { kunden: nK = 60, anl
       const ersetz = [['Müller', 'Möller'], ['Meinecke', 'Meinicke'], ['Brandt', 'Brand'], ['Lange', 'Lang'], ['Heine', 'Heise'], ['Kruse', 'Krause'], ['Bode', 'Boden'], ['Pape', 'Pabst'], ['Rohde', 'Rode']];
       const e = ersetz.find(([a]) => name.includes(a)), n2 = e ? name.replace(e[0], e[1]) : name.replace(/(\w)(\w)$/u, '$2$1');
       if (n2 !== name && !namen.has(schl(n2))) { namen.add(schl(n2)); const z = kundeNeu(n2); z.fastZwilling = k.id; M.fastZwillinge++; i++; }
+    }
+  }
+  // Fix-Runde 1: weitere FP-relevante Klassen (verschiedene Firmen): gleiche Anschrift mit ähnlichem bzw. anderem Namen, Name als Wort-Teilmenge
+  const r2 = zufall(seed * 6151 + 29);
+  for (const k of [...kunden]) {
+    const ohneRf = k.name.replace(/\s+(GmbH & Co\. KG|GmbH|AG|KG|e\.K\.|OHG|UG \(haftungsbeschränkt\)|e\.V\.)$/, '');
+    const x = r2();
+    if (x < 0.03) {   // ähnlicher Name, gleiche Anschrift, andere Nr. (z. B. Schwesterfirma im selben Haus)
+      const n2 = `${ohneRf} ${wahl(r2, ZUSATZ)} ${wahl(r2, ['GmbH', 'KG', 'GmbH & Co. KG'])}`; if (namen.has(schl(n2))) continue; namen.add(schl(n2));
+      const z = kundeNeu(n2); Object.assign(z, { strasse: k.strasse, plz: k.plz, ort: k.ort, adresszwilling: k.id }); M.adresszwillingAehnlich++;
+    } else if (x < 0.05) {   // anderer Name, gleiche Anschrift, andere Nr. (Bürogemeinschaft)
+      let n2; do n2 = nameBauen(); while (namen.has(schl(n2))); namen.add(schl(n2));
+      const z = kundeNeu(n2); Object.assign(z, { strasse: k.strasse, plz: k.plz, ort: k.ort, adresszwilling: k.id }); M.adresszwillingAnders++;
+    } else if (x < 0.07 && ohneRf.split(' ').length >= 2) {   // Name = Teilmenge (anderer Ort, andere Nr.)
+      const n2 = `${ohneRf} ${wahl(r2, ['Nord', 'Süd', 'Service', 'Technik'])}`; if (namen.has(schl(n2))) continue; namen.add(schl(n2));
+      const z = kundeNeu(n2); z.teilmengeVon = k.id; M.teilmengenFirma++;
     }
   }
   const groß = grossKunde > 0 ? kundeNeu('Mittelland Liegenschaften GmbH') : null;
@@ -146,8 +163,22 @@ export function erzeugeGrundbestand(seed = STANDARD_SEED, { kunden: nK = 60, anl
       if (!viele && ersteAnr.length >= 2 && r() < 0.06) { const [a1, a2] = ersteAnr; if (a1.typ !== a2.typ && a1.anr && !a2.zusammenMit) { a2.anr = ''; a2.zusammenMit = a1.id; a2.imBestand = a1.imBestand; M.zusammenZeile++; } }
     }
   }
+  // Fix-Runde 1: Objekt-/Anlagenklassen innerhalb eines Kunden
+  for (const k of kunden) {
+    if (k === groß) continue;
+    const x = r2(), objNeu = (name, adr) => { const o = { id: 'O' + String(objekte.length + 1).padStart(5, '0'), kunde: k.id, name, ...adr, zone: String(zahlZw(r2, 1, 12)), bestandOhneAdr: false }; objekte.push(o); return o; };
+    if (x < 0.03) {   // zwei gleichnamige Objekte an verschiedenen Standorten, je eine BMA mit derselben ANr (verschiedene Anlagen)
+      const n = `Haus ${zahlZw(r2, 1, 9)}`; if (objekte.some(o => o.kunde === k.id && o.name === n)) continue;
+      const a1 = anlageNeu(objNeu(n, neueAdr(ORTE.find(o => o[1] === k.ort))), k, 'BMA', neueAnr('zahl')), a2 = anlageNeu(objNeu(n, neueAdr()), k, 'BMA', a1.anr);
+      a1.gleichnamig = a2.id; a2.gleichnamig = a1.id; M.gleichnamigeObjekteGleicheAnr++;
+    } else if (x < 0.05) {   // „Beleuchtung Nord“ ≠ „Sicherheitsbeleuchtung Nord“ (je SIBE ohne ANr)
+      const adr = neueAdr(); anlageNeu(objNeu('Beleuchtung Nord', adr), k, 'SIBE', ''); anlageNeu(objNeu('Sicherheitsbeleuchtung Nord', adr), k, 'SIBE', ''); M.beleuchtungPaar++;
+    } else if (x < 0.07) {   // Haupt-/Unteranlage als Anlagenbezeichnung in einem Objekt (AdName „Klinikum Hauptanlage“/„… Unteranlage“), beide BMA mit ANr
+      const o = objNeu('Klinikum', neueAdr()); anlageNeu(o, k, 'BMA', neueAnr('zahl'), { bezZusatz: 'Hauptanlage' }); anlageNeu(o, k, 'BMA', neueAnr('zahl'), { bezZusatz: 'Unteranlage' }); M.hauptUnterImObjekt++;
+    }
+  }
   // doppelte Anlagennummern: gleiche ANr bei anderem Kunden bzw. anderem Objekt desselben Kunden
-  const mitAnr = anlagen.filter(a => a.anr && !a.zusammenMit && !anlagen.some(b => b.zusammenMit === a.id));
+  const mitAnr = anlagen.filter(a => a.anr && !a.zusammenMit && !a.gleichnamig && !anlagen.some(b => b.zusammenMit === a.id));
   for (const a of mitAnr) {
     if (r() < 0.03) { const b = wahl(r, mitAnr); if (b.kunde !== a.kunde && b.typ !== a.typ) { a.anr = b.anr; M.anrAndererKunde++; } }
     else if (r() < 0.02) { const b = mitAnr.find(x => x.kunde === a.kunde && x.objekt !== a.objekt && x.anr !== a.anr); if (b) { a.anr = b.anr; M.anrAnderesObjekt++; } }
@@ -202,11 +233,15 @@ function verlauf(welt, seed, n) {
     let t0 = 0;
     if (r() < 0.07 && n >= 4) { t0 = zahlZw(r, Math.max(2, ab + 1), n - 1); for (let t = t0; t <= n; t++) aktiv[t] = false; V.zaehler.kuendigungen++;
       if (r() < 0.35 && t0 + 2 <= n) { const t1 = zahlZw(r, t0 + 2, n); for (let t = t1; t <= n; t++) aktiv[t] = true; V.zaehler.wiederauftauchen++; } }
+    let anrNeu = null;
+    if (a.anr && !a.gleichnamig && !a.zusammenMit && r() < 0.02 && n >= 3) { anrNeu = { t: zahlZw(r, 2, n), anr: a.anr + String(zahlZw(r, 1, 9)) }; V.zaehler.anrWechsel = (V.zaehler.anrWechsel || 0) + 1; }
     const tech = [], vertrag = [];
     let tc = a.techniker, vc = a.vertrag;
     for (let t = 1; t <= n; t++) { if (t > 1 && r() < 0.02) { tc = wahl(r, BENUTZER).name; V.zaehler.technikerwechsel++; } if (t > 1 && r() < 0.01 && vc) { vc = wahl(r, ['Basisvertrag', 'Premiumvertrag', 'Premium Plus']); V.zaehler.vertragswechsel++; } tech[t] = tc; vertrag[t] = vc; }
-    V.anlage.set(a.id, { ab, aktiv, tech, vertrag, t0 });
+    V.anlage.set(a.id, { ab, aktiv, tech, vertrag, t0, anrNeu });
   }
+  V.objekt = new Map();
+  for (const o of welt.objekte) if (r() < 0.02 && n >= 3) { V.objekt.set(o.id, { t: zahlZw(r, 2, n), strasse: `${wahl(r, STRASSEN)} ${zahlZw(r, 241, 299)}` }); V.zaehler.objektUmzuege = (V.zaehler.objektUmzuege || 0) + 1; }
   // zusammengefasste Zeilen: zweite Anlage folgt der ersten
   for (const a of welt.anlagen) if (a.zusammenMit) { const v1 = V.anlage.get(a.zusammenMit), v2 = V.anlage.get(a.id); v2.ab = v1.ab; v2.aktiv = [...v1.aktiv]; }
   return V;
@@ -215,7 +250,9 @@ function verlauf(welt, seed, n) {
 export function zustandZu(welt, V, t) {
   const kunde = k => { const e = V.kunde.get(k.id); return { ...k, name: e.umbenennung && t >= e.umbenennung.t ? e.umbenennung.name : k.name, strasse: e.umzug && t >= e.umzug.t ? e.umzug.strasse : k.strasse }; };
   const existiert = a => t >= V.anlage.get(a.id).ab && t >= V.kunde.get(a.kunde).ab;
-  return { kunde, existiert, aktiv: a => existiert(a) && V.anlage.get(a.id).aktiv[t], technik: a => V.anlage.get(a.id).tech[t], vertrag: a => V.anlage.get(a.id).vertrag[t] };
+  const objekt = o => { const u = V.objekt?.get(o.id); return u && t >= u.t ? { ...o, strasse: u.strasse } : o; };
+  const anr = a => { const w = V.anlage.get(a.id).anrNeu; return w && t >= w.t ? w.anr : a.anr; };
+  return { kunde, objekt, anr, existiert, aktiv: a => existiert(a) && V.anlage.get(a.id).aktiv[t], technik: a => V.anlage.get(a.id).tech[t], vertrag: a => V.anlage.get(a.id).vertrag[t] };
 }
 
 // Abweichungen (Schreibweisen usw.): je Kunde und Liste einheitlich bzw. je Zeile
@@ -231,6 +268,9 @@ function nameVariante(r, name, festOnly) {
     if (w.length >= 3 && VORNAMEN.includes(w[0])) opts.push(['reihenfolge', n => { const x = n.split(' '); return `${x[1]}, ${x[0]} ${x.slice(2).join(' ')}`; }]);
     const lang = w.filter(x => x.length >= 8 && !/^(GmbH|haftungsbeschränkt\))/.test(x));
     if (lang.length) opts.push(['tippfehler', n => { const x = wahl(r, lang), i = zahlZw(r, 2, x.length - 3); const y = x.slice(0, i) + x[i + 1] + x[i] + x.slice(i + 2); return n.replace(x, y); }]);
+    const kern = name.replace(/\s+(GmbH & Co\. KG|GmbH|AG|KG|e\.K\.|OHG|UG \(haftungsbeschränkt\)|e\.V\.)$/, '').split(' ');
+    if (kern.length >= 2 && /^\p{Lu}/u.test(kern[1])) opts.push(['zusammengeschrieben', n => n.replace(`${kern[0]} ${kern[1]}`, kern[0] + kern[1].toLowerCase())]);
+    if (kern.length >= 3) opts.push(['wort_fehlt', n => n.replace(` ${kern[kern.length - 1]}`, '')]);
     opts.push(['rechtsform_fehlt', n => n.replace(/\s+(GmbH & Co\. KG|GmbH|AG|KG|e\.K\.|OHG|UG \(haftungsbeschränkt\)|e\.V\.)$/, '')]);
   }
   const [art, f] = wahl(r, opts), v = f(name);
@@ -272,7 +312,8 @@ function listeBauen(welt, V, t, seed, opt) {
       if (!aktiv) { gekuendigt.push(a.id); if (zweite && !Z.aktiv(zweite)) gekuendigt.push(zweite.id); if (!fest && r() < 0.2) { lautDatei = true; zaehle('kuendigung_laut_datei'); } else { zaehle('wegfall'); continue; } }
       else if (V.anlage.get(a.id).t0 && t > V.anlage.get(a.id).t0) zaehle('wiederauftauchen');
       const ids = [a.id]; if (zweite && Z.aktiv(zweite) === aktiv) { ids.push(zweite.id); zaehle('mehrere_typen_in_zeile'); }
-      const o = oIdx.get(a.objekt), abw = [];
+      const o = Z.objekt(oIdx.get(a.objekt)), abw = [];
+      if (V.objekt?.get(o.id) && t >= V.objekt.get(o.id).t) abw.push('objekt_umzug');
       let kStr = k.strasse, kOrt = `${k.plz} ${k.ort}`, sStr = o.strasse, sOrt = `${o.plz} ${o.ort}`;
       if (r() < 0.15 * pf) { const [s, art] = strAbk(r, kStr); if (art) { kStr = s; abw.push(art); } }
       if (r() < 0.1 * pf) { const [s, art] = strAbk(r, sStr); if (art) { sStr = s; abw.push(art + '_standort'); } }
@@ -280,8 +321,10 @@ function listeBauen(welt, V, t, seed, opt) {
       if (!fest && r() < 0.03 * pf) { kStr = ''; kOrt = ''; abw.push('kundenanschrift_leer'); }
       if (!fest && r() < 0.05 * pf) { sStr = ''; sOrt = ''; abw.push('standort_leer'); }
       let oname = o.name; if (r() < 0.12 * pf) { const x = objAbk(oname); if (x) { oname = x; abw.push('objekt_abk'); } }
-      const typT = ids.map(id => { const b = welt.anlagen.find(x => x.id === id); const tt = r() < 0.3 * pf ? wahl(r, TYP_TEXTE[b.typ]) : TYPEN[b.typ].name; if (tt !== TYPEN[b.typ].name) abw.push('typ_synonym'); return tt; }).join(', ');
-      let anr = a.anr;
+      if (a.bezZusatz) { oname = `${oname} ${a.bezZusatz}`; abw.push('haupt_unter_bezeichnung'); }
+      const typT = ids.map(id => { const b = welt.anlagen.find(x => x.id === id); if (b.typ === 'BMA' && ids.length === 1 && r() < 0.03 * pf) { abw.push('typ_bmz'); return wahl(r, ['BMZ', 'Brandmeldezentrale']); }
+        const tt = r() < 0.3 * pf ? wahl(r, TYP_TEXTE[b.typ]) : TYPEN[b.typ].name; if (tt !== TYPEN[b.typ].name) abw.push('typ_synonym'); return tt; }).join(', ');
+      let anr = Z.anr(a); if (anr !== a.anr) abw.push('anr_gewechselt');
       if (anr && /^0\d+$/.test(anr) && r() < 0.5) { anr = anr.replace(/^0+/, ''); abw.push('anr_ohne_fuehrende_null'); }
       else if (anr && /^\d+$/.test(anr) && r() < 0.02 * pf) { anr = '0' + anr; abw.push('anr_fuehrende_null'); }
       else if (anr && r() < 0.02 * pf) { anr = ` ${anr} `; abw.push('anr_leerzeichen'); }
@@ -294,7 +337,8 @@ function listeBauen(welt, V, t, seed, opt) {
       const vertrT = lautDatei ? wahl(r, [OHNE, 'kein Wartungsvertrag', 'Kein Vertrag']) : wahl(r, VERTRAG_TEXTE[vertr] || [vertr]);
       let zone = o.zone; if (zone && r() < 0.05 * pf) { zone = ''; abw.push('zone_leer'); } else if (zone && r() < 0.1) zone = zone.padStart(4, '0');
       const her = r() < 0.1 * pf ? (abw.push('fabrikat_leer'), '') : a.hersteller, mod = r() < 0.1 * pf ? (abw.push('zentrale_leer'), '') : a.modell;
-      const knr = kv.nrLeer ? '' : a.knr;
+      let knr = kv.nrLeer ? '' : a.knr;
+      if (!fest && knr && r() < 0.003 * pf) { const f = wahl(r, welt.kunden); if (f.id !== k0.id && f.nr) { knr = f.nr; abw.push('nr_fremd'); } }   // Kunden-Nr. einer anderen Firma (Tippfehler in der Liste)
       const row = [knr, k.kz || '', kv.name, kOrt, kStr, zone, String(iv), typT, oname, sStr, sOrt, techT, vertrT, String(a.zeitJahr), String(proW), anr, her, mod];
       zeilen.push(row); soll.push({ kundeId: k0.id, anlageIds: ids, abw, ...(lautDatei ? { lautDatei: true } : {}) });
     }
