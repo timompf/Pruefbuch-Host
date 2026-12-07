@@ -198,7 +198,7 @@ pruefe(dk && dk.art === 'ergaenzt' && dk.wert.strasse === 'Lindenweg 3' && dk.we
 // Objektanschrift: Widerspruch → Konflikt (keine Änderung), leer → ergänzt
 const dbO = (o = {}) => DB({ kunden: [{ ...KM }], objekte: [{ id: 'o1', kunde: 'k1', name: 'Halle', strasse: 'Lindenweg 3', plz: '30161', ort: 'Hannover', ...o }], anlagen: [{ id: 'a1', objekt: 'o1', typ: 'BMA', anr: 'A1' }] });
 p = kundenPlanen([H, z('Müller GmbH', '700', 'Halle', { ...LIN, anr: 'A1', sstr: 'Industriestr. 4', sort: '30179 Hannover' })], {}, dbO());
-pruefe(p.zeilen[0].ob[0].dbId === 'a1' && !p.zeilen[0].ob[0].diff.some(d => d.k === 'oadr') && hatM(p, 'konflikt', /Objektanschrift/), `Objektanschrift Widerspruch → Konflikt (${JSON.stringify(p.zeilen[0].ob[0].diff)})`);
+pruefe(!p.zeilen[0].ob[0].dbId && !!p.zeilen[0].ob[0].rueckfrage, `Runde-3-Ruling 2: ANr gleich, Objektname gleich, Objektanschrift widerspricht → Rückfrage statt sicher (${JSON.stringify([p.zeilen[0].ob[0].zuordnung, p.zeilen[0].ob[0].rueckfrage])})`);
 p = kundenPlanen([H, z('Müller GmbH', '700', 'Halle', { ...LIN, anr: 'A1', sstr: 'Industriestr. 4', sort: '30179 Hannover' })], {}, dbO({ strasse: '', plz: '', ort: '' }));
 const od = p.zeilen[0].ob[0].diff.find(d => d.k === 'oadr');
 pruefe(od && od.art === 'ergaenzt' && od.wert.strasse === 'Industriestr. 4' && od.ziel === 'objekt', `leere Objektanschrift → oadr ergänzt (${JSON.stringify(od)})`);
@@ -666,7 +666,7 @@ pruefe(!rk(p), '„keine“ bei gekündigter Anlage: keine Reaktivierung');
   p = kundenPlanen([H, rG, rB], {}, dbAn(A1, [O1]));
   pruefe(p.zeilen[0].ob[0].dbId !== 'a1', `andere Zeile nennt das Objekt mit passendem Standort: keine Zuordnung (${JSON.stringify([zu(p, 0), p.zeilen[0].ob[0].rueckfrage])})`);
   p = kundenPlanen([H, rG], {}, dbAn(A1, [O1]));
-  pruefe(p.zeilen[0].ob[0].dbId === 'a1' && hatM(p, 'konflikt', /Objektanschrift/), `einzelne Zeile: wie Spec 4.7 zugeordnet, Anschrift bleibt (${JSON.stringify(zu(p))})`);
+  pruefe(!p.zeilen[0].ob[0].dbId && !!p.zeilen[0].ob[0].rueckfrage, `einzelne Zeile, ANr gleich, Standort widerspricht: Rückfrage (Runde-3-Ruling 2 statt Spec 4.7) (${JSON.stringify(zu(p))})`);
 }
 // Fix-Runde 1: (a) keine Umbenennung auf eine gemerkte Schreibweise (Alias) des Objekts; (b) Objekt ähnlich, Typ gleich, ANr verschieden → Klärungsfall „neue Anlagennummer?“
 {
@@ -712,7 +712,7 @@ pruefe(!rk(p), '„keine“ bei gekündigter Anlage: keine Reaktivierung');
   pruefe(zu(p, 0).stufe === 'klaerung' && zu(p, 0).grund === 'mehrere mögliche Objekte' && !p.zeilen[1].ob[0].dbId, `A zweites gleichnamiges Objekt entsteht in dieser Datei: Zeile ohne Standort mehrdeutig (${JSON.stringify([zu(p, 0), zu(p, 1)])})`);
   // Gegenprobe (Simulator Seed 5, Liste 8): umgezogenes Objekt – Zeilen mit dem neuen Standort tragen die ANr ohne führende Null bzw. genau: kein zweites Objekt
   p = kundenPlanen([H, zA('Haus 1', 'Brandmeldeanlage', '0100', AM), zA('Haus 1', 'Einbruchmeldeanlage', '0100', AM)], {}, dbAn([AA[0], { id: 'x5', objekt: 'h1', typ: 'EMA', anr: '0100' }], [H1]));
-  pruefe(p.zeilen[1].ob[0].dbId === 'x5', `A umgezogenes Objekt (ANr ähnlich/gleich am neuen Standort): weiter Spec 4.7 (${JSON.stringify([zu(p, 0), zu(p, 1)])})`);
+  pruefe(!p.zeilen[1].ob[0].dbId && !!p.zeilen[1].ob[0].rueckfrage, `A umgezogenes Objekt, ANr gleich am neuen Standort: Rückfrage (Runde-3-Ruling 2) (${JSON.stringify([zu(p, 0), zu(p, 1)])})`);
   // neue Anlage (anderer Typ) ohne Standort bei zwei gleichnamigen Objekten: nie automatisch in eines davon (Simulator Seed 2, zufällig: Wiederholung)
   p = kundenPlanen([H, zA('Haus 1', 'RWA-Anlage', '300')], {}, dbAn(AU, [H1, H2]));
   pruefe(zu(p).stufe === 'klaerung' && zu(p).grund === 'mehrere mögliche Objekte' && !p.zeilen[0].ob[0].objektDb, `A neue Anlage, Objekt nicht eindeutig → Klärungsfall (${JSON.stringify([zu(p), p.zeilen[0].ob[0].objektDb])})`);
@@ -722,7 +722,10 @@ pruefe(!rk(p), '„keine“ bei gekündigter Anlage: keine Reaktivierung');
   pruefe(!p.zeilen[1].ob[0].dbId, `A zweite Zeile gleichen Typs mit anderem Standort: nicht sicher (${JSON.stringify([zu(p, 0), zu(p, 1)])})`);
   // nur ein Objekt dieses Namens: unverändert (Spec 4.7: sicher, Anschrift bleibt)
   p = kundenPlanen([H, zA('Haus 1', 'Brandmeldeanlage', '100', { sstr: 'Am Markt 5', sort: '31134 Hildesheim' })], {}, dbAn([AA[0]], [H1]));
-  pruefe(zu(p).stufe === 'sicher' && p.zeilen[0].ob[0].dbId === 'x1', `A nur ein gleichnamiges Objekt: Spec 4.7 unverändert (${JSON.stringify(zu(p))})`);
+  pruefe(!p.zeilen[0].ob[0].dbId && !!p.zeilen[0].ob[0].rueckfrage, `A nur ein gleichnamiges Objekt, ANr gleich, Standort widerspricht: Rückfrage (Runde-3-Ruling 2) (${JSON.stringify(zu(p))})`);
+  // ohne ANr bleibt Spec 4.7 (Objekt und Typ, Anschrift bleibt)
+  p = kundenPlanen([H, zA('Haus 1', 'Brandmeldeanlage', '', { sstr: 'Am Markt 5', sort: '31134 Hildesheim' })], {}, dbAn([AA[0]], [H1]));
+  pruefe(p.zeilen[0].ob[0].dbId === 'x1', `ohne ANr: Spec 4.7 unverändert (${JSON.stringify(zu(p))})`);
 }
 // Fix-Runde 2, Punkt D: Objektumbenennung über die ANr nur bei wirklich anderer Bezeichnung – Schreibvarianten (Abkürzung, Zusatz „Unteranlage“) nie
 {
@@ -764,7 +767,7 @@ pruefe(!rk(p), '„keine“ bei gekündigter Anlage: keine Reaktivierung');
 {
   const O2 = { id: 'o2m', kunde: 'k1', name: 'Haus 2', strasse: 'Mittelweg 13', plz: '31134', ort: 'Hildesheim' }, NEU = { sstr: 'Mittelweg 267', sort: '31134 Hildesheim' };
   p = kundenPlanen([H, zA('Haus 2', 'Einbruchmeldeanlage', 'BMA-74360', NEU), zA('Haus 2', 'Sprachalarmierungsanlage', '', NEU)], {}, dbAn([{ id: 'm2', objekt: 'o2m', typ: 'EMA', anr: 'BMA-74360' }], [O2]));
-  pruefe(p.zeilen[0].ob[0].dbId === 'm2' && p.zeilen[1].ob[0].objektDb === 'o2m' && !p.zeilen[1].ob[0].objektNeu, `D Objekt umgezogen: neue Anlage ins selbe Objekt wie die zugeordnete (${JSON.stringify([p.zeilen[0].ob[0].dbId, p.zeilen[1].ob[0].objektDb, p.zeilen[1].ob[0].objektNeu])})`);
+  pruefe(!p.zeilen[0].ob[0].dbId && !!p.zeilen[0].ob[0].rueckfrage && p.zeilen[1].ob[0].objektNeu, `D/R3-2 Objekt umgezogen: ANr-Zeile Rückfrage, neue Anlage in weiteres Objekt (${JSON.stringify([p.zeilen[0].ob[0].dbId, p.zeilen[1].ob[0].objektDb, p.zeilen[1].ob[0].objektNeu])})`);
 }
 // Fix-Runde 2, Punkt D (Simulator Seed 20, Liste 3, Konvergenz): Kunden-Nr., die in derselben Datei auch ein anderer Kundenname führt (fremde Nr.),
 // zählt bei der Erkennung nicht, wenn die Gruppe eine eigene Nr. hat – sonst „mehrere mögliche Bestandskunden“, sobald die andere Firma angelegt ist

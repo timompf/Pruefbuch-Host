@@ -114,7 +114,10 @@ export function anlagenErkennen(Z, dbA, { typen = {}, extra = {}, fest = '' } = 
   for (const x of offen) {
     const md = mitAnr(x).filter(a => typOk(a, x.ob) && objStufe(x, a) === 'mehrdeutig');   // ANr-Treffer in einem von mehreren gleichnamigen Objekten (Ruling A)
     if (md.length) { klaerung(x, 'mehrere mögliche Objekte', imObjekt(x).filter(a => typOk(a, x.ob) && objStufe(x, a) === 'mehrdeutig')); continue; }
-    const passt = mitAnr(x).filter(a => typOk(a, x.ob) && GA.has(objStufe(x, a)));   // Objekt mit widersprechendem Standort: „ANr gleich bei anderem Objekt“ → Rückfrage (Spec 4.4)
+    // Runde-3-Ruling 2: ANr gleich + Objektname gleich + Standort widerspricht (beide befüllt, eigene Objektanschrift) → nie sicher, Rückfrage (umgezogenes und
+    // zweites gleichnamiges Objekt sind nicht unterscheidbar; der Benutzer entscheidet)
+    const standWid = a => x.z.stand && !a._o.adresseVomKunden && adrV(x.z.stand, a._o) === 'widerspruch';
+    const passt = mitAnr(x).filter(a => typOk(a, x.ob) && GA.has(objStufe(x, a)) && !standWid(a));   // Objekt mit widersprechendem Standort: „ANr gleich bei anderem Objekt“ → Rückfrage (Spec 4.4)
     if (!passt.length) continue;
     const g = passt.filter(a => objStufe(x, a) === 'gleich'), w = g.length === 1 ? g[0] : !g.length && passt.length === 1 ? passt[0] : null;
     if (!w) { klaerung(x, 'mehrere mögliche Anlagen', passt); continue; }
