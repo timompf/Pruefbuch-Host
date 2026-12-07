@@ -57,7 +57,15 @@ export function anlagenErkennen(Z, dbA, { typen = {}, extra = {}, fest = '' } = 
     const L = [...new Set(objIdx.get(x.k)?.get(bezStrikt(x.z.w.bez)) || [])].map(o => [o, stufeVon(o)]).filter(([, s]) => s !== 'verschieden');
     const pass = o => !x.z.stand || o.adresseVomKunden || adrV(x.z.stand, o) !== 'widerspruch';   // abgeleitete Anschrift (Kundenanschrift) belegt keinen Standort
     m = new Map();
+    // Ruling A (Fix-Runde 2): mehrere gleichnamige Objekte – nur ein Standort, der genau eines davon zulässt, bestimmt das Objekt; sonst 'mehrdeutig'
+    // (Klärungsfall „mehrere mögliche Objekte“, auch bei ANr-Treffer). Abgeleitete Anschrift (Kundenanschrift) lässt jeden Standort zu.
+    const Lg = L.filter(([, s]) => s === 'gleich');
+    if (Lg.length > 1) {
+      const ok = x.z.stand ? Lg.filter(([o]) => pass(o)) : [];
+      for (const [o] of Lg) m.set(o.id, ok.length !== 1 ? 'mehrdeutig' : ok[0][0] === o ? 'gleich' : 'gleich-konflikt');
+    }
     for (const [o, s] of L) {
+      if (m.has(o.id)) continue;
       if (pass(o)) m.set(o.id, s);
       else if (s === 'gleich' && !L.some(([b]) => b !== o && pass(b)) && !(staende.get(`${x.k}|${alnum(x.z.w.bez)}`) || []).some(z2 => z2 !== x.z && adrV(z2.stand, o) !== 'widerspruch')) m.set(o.id, s);
       else m.set(o.id, s === 'gleich' ? 'gleich-konflikt' : 'konflikt');   // Standort widerspricht (ähnlich, oder gleich bei passendem anderem Objekt): nie Zuordnung, nur Rückfall-Kandidat eines Klärungsfalls
@@ -86,6 +94,8 @@ export function anlagenErkennen(Z, dbA, { typen = {}, extra = {}, fest = '' } = 
   // 1a. ANr gleich, Typ gleich, Objekt gleich/ähnlich → sicher (bei mehreren: gleiches Objekt vor ähnlichem, sonst Klärungsfall)
   const v1 = [];
   for (const x of offen) {
+    const md = mitAnr(x).filter(a => typOk(a, x.ob) && objStufe(x, a) === 'mehrdeutig');   // ANr-Treffer in einem von mehreren gleichnamigen Objekten (Ruling A)
+    if (md.length) { klaerung(x, 'mehrere mögliche Objekte', imObjekt(x).filter(a => typOk(a, x.ob) && objStufe(x, a) === 'mehrdeutig')); continue; }
     const passt = mitAnr(x).filter(a => typOk(a, x.ob) && GA.has(objStufe(x, a)));   // Objekt mit widersprechendem Standort: „ANr gleich bei anderem Objekt“ → Rückfrage (Spec 4.4)
     if (!passt.length) continue;
     const g = passt.filter(a => objStufe(x, a) === 'gleich'), w = g.length === 1 ? g[0] : !g.length && passt.length === 1 ? passt[0] : null;
@@ -104,6 +114,8 @@ export function anlagenErkennen(Z, dbA, { typen = {}, extra = {}, fest = '' } = 
   for (const x of unentschieden()) {
     const C = imObjekt(x).filter(a => !benutzt.has(a.id) && typOk(a, x.ob)), Kg = C.filter(a => objStufe(x, a) === 'gleich'), Ka = C.filter(a => objStufe(x, a) === 'aehnlich'), Kc = C.filter(a => objStufe(x, a) === 'konflikt' || objStufe(x, a) === 'gleich-konflikt');
     const vor = (a, ueber, anrAnderswo = false) => { x.vorschlag = { a, grund: 'Objekt und Typ', ueber, anrAnderswo }; v2.push(x); };
+    const Km = C.filter(a => objStufe(x, a) === 'mehrdeutig');   // Ruling A: gleichnamige Objekte, Standort entscheidet nicht → nie automatisch
+    if (Km.length) { klaerung(x, 'mehrere mögliche Objekte', Km); continue; }
     if (!x.ak) {   // keine ANr: genau eine solche Anlage im gleichen Objekt → sicher; mehrere → Auswahl; nur ähnliches Objekt → Klärungsfall
       if (Kg.length === 1) vor(Kg[0], 'Objekt und Typ');
       else if (Kg.length > 1) klaerung(x, 'mehrere mögliche Anlagen', Kg);
