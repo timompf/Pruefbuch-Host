@@ -812,6 +812,15 @@ pruefe(!rk(p), '„keine“ bei gekündigter Anlage: keine Reaktivierung');
   p = kundenPlanen([H, z('Spedition Ohlendorf e.K.', '', 'Halle 3', { ...OL, anr: 'B1' })], {}, dbZ);
   pruefe(kd(p).stufe === 'sicher' && kd(p).dbId === 'z8', `R3-1: Zeile ohne Nr., Name+Anschrift gleich → sicher (${JSON.stringify(kd(p))})`);
 }
+// Runde 3, Punkt 4 (Simulator Seed 8, Liste 12, Konvergenz): ein Bestandskunde, dessen Kunden-Nr. dieselbe Datei bei einem anderen Namen führt, ist der Kunde
+// jener Zeilen und kein Namens-Kandidat für andere Gruppen (sonst „mehrere mögliche Bestandskunden“, sobald der Import ihn angelegt hat)
+{
+  const BA = { str: 'Birkenallee 82', ort: '31134 Hildesheim' };
+  const k87 = { id: 'k87', name: 'Immobilien Pieper OHG', nr: '27026', strasse: 'Birkenallee 82', plz: '31134', ort: 'Hildesheim' }, k11 = { id: 'k11', name: 'Immobilien Pieper Betrieb GmbH', nr: '93005', strasse: 'Birkenallee 82', plz: '31134', ort: 'Hildesheim' };
+  const rP = [H, z('Immobilien Pieper Betrieb GmbH', '93005', 'Lager', { ...BA, anr: 'P1' }), z('Immobilien Pieper OHG', '', 'Gebäude B', { ...BA, anr: 'P2' })];
+  p = kundenPlanen(rP, {}, DB({ kunden: [k87] })); const p2 = kundenPlanen(rP, {}, DB({ kunden: [k87, k11] }));
+  pruefe(kd(p, 1).stufe === 'sicher' && kd(p, 1).dbId === 'k87' && kd(p2, 1).stufe === 'sicher' && kd(p2, 1).dbId === 'k87' && kd(p2, 0).dbId === 'k11', `R3-4 Kunde mit Nr. einer anderen Gruppe der Datei ist kein Namens-Kandidat (${JSON.stringify([kd(p, 1), kd(p2, 1), kd(p2, 0)])})`);
+}
 // Fix-Runde 1 (Simulator, große Läufe): Datei über MAX_ZEILEN wird abgeschnitten – die nicht gelesenen Zeilen dürfen keine Kündigung auslösen
 {
   const { MAX_ZEILEN } = await import('../web/js/kundenplan.js');
