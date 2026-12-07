@@ -248,7 +248,9 @@ function entscheidenAlle(s, T, L, politik, r, M, F, ctxK) {
         const kand = (f.kandidaten || []).filter(id => s.hol(id) && !s.hol(id).zusammengefuehrt);
         links = kand.length ? kand[Math.floor(r() * kand.length)] : '';
       }
-      const nutzerFalsch = politik === 'zufaellig' && !(aktion === o.aktion && (aktion !== 'zusammen' || links === o.links)) && aktion !== 'spaeter' && aktion !== 'links';
+      // Fehlentscheidung: andere Aktion/anderer Kandidat als das Orakel – oder dessen nötige Feldwahl (fremde Kunden-Nr. abwählen) nicht getroffen
+      const nutzerFalsch = politik === 'zufaellig' && ((!(aktion === o.aktion && (aktion !== 'zusammen' || links === o.links)) && aktion !== 'spaeter' && aktion !== 'links') || (aktion === 'zusammen' && !!o.wahl) || (aktion !== 'links' && aktion !== 'spaeter' && o.grund === 'Kunden-Nr. einer anderen Firma in der Datei'));
+      if (nutzerFalsch && f.art === 'kunde' && links) T.nutzerKunden.add(links);
       // Bewertung der automatischen Zuordnung bei „Zusammenführen“ eines Kunden-Falls (Zeilen werden mit dem gewählten Kunden geplant)
       if (aktion === 'zusammen' && f.art === 'kunde' && links) {
         try { const P = fallZeilenPlanen(f, s, links); const M2 = neueKennzahlen(); bewerten(P, { name: f.quelle.datei }, T, M2, 'klaerung');
@@ -339,7 +341,7 @@ function pruefen(s, T, L, F, M, ADR, HIST, stufe) {
   for (const k of alle('kunde')) {
     if (!aktivK(k)) continue;
     const S = [...(T.K.get(k.id)?.keys() || [])], erlaubt = new Set(S.flatMap(x => [T.wK.get(x)?.nr, ...(T.wK.get(x)?.nrs || [])]).filter(Boolean).map(x => x.toLowerCase()));
-    if ([...(T.K.get(k.id)?.values() || [])].includes('nutzer')) continue;
+    if ([...(T.K.get(k.id)?.values() || [])].includes('nutzer') || T.nutzerKunden?.has(k.id)) continue;
     for (const n of [k.nr, ...(k.nrs || [])].filter(Boolean)) if (!erlaubt.has(String(n).toLowerCase())) if (T.fremdNr?.get(String(n).toLowerCase()) === false) { (M.nrAusDateifehler = M.nrAusDateifehler || new Set()).add(`${k.id}:${n}`); } else F.push(`${stufe}: Kunde ${k.id} „${k.name}“ hat fremde/ungültige Kunden-Nr. „${n}“ (Soll ${S.join('/')})`);
   }
   // Doppel (gleiche Soll-Identität mehrfach aktiv)
@@ -364,7 +366,7 @@ const opDiff = (s, o) => o.op === 'neu' ? JSON.stringify(o.felder).slice(0, 200)
 // ---------------------------------------------------------------- ein Lauf (eine Politik über alle Listen)
 function lauf(welt, listen, politik, seed, { injektion = false, still = true } = {}) {
   const s = speicherNeu(G.bestandDatensaetze(welt), { schnell: true }), T = new Soll(welt, s), r = G.zufall(seed * 4099 + POLITIKEN.indexOf(politik));
-  T.erlaubtKuendigung = new Set(); T.fremdNr = new Map();
+  T.erlaubtKuendigung = new Set(); T.fremdNr = new Map(); T.nutzerKunden = new Set();
   for (const L of listen) T.listen.set(L.name, new Map(L.soll.map(x => [x.zeile, x])));
   const ADR = new Map(), HIST = new Map();
   for (const art of ['pruefung', 'mangel']) for (const x of s.alle(art)) HIST.set(x.id, { json: JSON.stringify({ ...x, _v: 0 }), objekt: s.hol(x.anlage)?.objekt });
