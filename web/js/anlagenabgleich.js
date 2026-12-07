@@ -64,12 +64,10 @@ export function anlagenErkennen(Z, dbA, { typen = {}, extra = {}, fest = '' } = 
     // Standorte der Datei, an denen ein weiteres gleichnamiges Objekt entsteht: Zeile mit ANr ohne Treffer in diesen Objekten, Standort passt zu keinem
     // (alle mit eigener Anschrift); sie zählen wie Objekte mit (sonst wäre eine Zeile ohne Standort jetzt sicher und bei der Wiederholung mehrdeutig)
     const virt = [];
-    // (eine Zeile mit diesem Standort, deren ANr genau einer Anlage dieser Objekte gehört, zeigt dagegen ein umgezogenes Objekt: kein neues)
-    const treffer = z3 => z3.ob.some(o => anrRein(o.anr) && (anrIdx.get(anrRein(o.anr)) || []).some(a => Lg.some(([b]) => b.id === a.objekt)));
+    // (Runde 3: auch eine Zeile mit genauem ANr-Treffer am neuen Standort zählt – nach Ruling 2 ist sie eine Rückfrage, deren Standard ein weiteres Objekt anlegt)
     if (Lg.length && !Lg.some(([o]) => o.adresseVomKunden)) for (const z2 of sz) {
       if (!z2.ob.some(o => anrRein(o.anr))) continue;
       if (Lg.some(([o]) => adrV(z2.stand, o) !== 'widerspruch') || virt.some(v => adrV(v, z2.stand) !== 'widerspruch')) continue;
-      if (sz.some(z3 => adrV(z3.stand, z2.stand) !== 'widerspruch' && treffer(z3))) continue;
       virt.push(z2.stand);
     }
     if (Lg.length + virt.length > 1) {
