@@ -1010,6 +1010,16 @@ pruefe(!rk(p), '„keine“ bei gekündigter Anlage: keine Reaktivierung');
   const p2 = kundenPlanen(rM, {}, DB({ kunden: [KMa, KDr] })), p1 = kundenPlanen(rM, {}, DB({ kunden: [KDr] }));
   pruefe(kd(p2, 1).stufe === 'klaerung' && JSON.stringify(kd(p2, 1).kandidaten) === '["kD"]' && sig(kd(p1, 1)) === sig(kd(p2, 1)), `M-1 fremde Nr. + Bestandskunde ohne Nr.: Klärungsfall, Import 1 = Import 2 (${sig(kd(p1, 1))} / ${sig(kd(p2, 1))})`);
 }
+// Runde 5 (Endlauf 102 Liste 2, gleiche Datei umsortiert): doppelte Zeile wird gegen alle früheren Zeilen mit gleichem Schlüssel geprüft, nicht nur die erste –
+// sonst hängt „doppelte Zeile“ von der Reihenfolge ab (zwei gleichnamige Objekte an verschiedenen Standorten, gleiche ANr)
+{
+  const zX = zA('Haus 8', 'Brandmeldeanlage', '35648', { sstr: 'Hafenstraße 147', sort: '31515 Wunstorf', tech: 'KROEGER SABINE' }), zY = zA('Haus 8', 'Brandmeldeanlage', '35648', { sstr: 'Ringstraße 2', sort: '31515 Wunstorf', tech: 'FISCHER ANNA' });
+  for (const rows of [[zX, zY, zX], [zY, zX, zX]]) {
+    p = kundenPlanen([H, ...rows], {}, DB());
+    const dz = p.zeilen.filter(x => x.ob[0].doppelt);
+    pruefe(dz.length === 1 && dz[0].zeile === 4, `R5 doppelte Zeile unabhängig von der Reihenfolge (${JSON.stringify(p.zeilen.map(x => [x.zeile, x.ob[0].doppelt]))})`);
+  }
+}
 // Fix-Runde 1 (Simulator, große Läufe): Datei über MAX_ZEILEN wird abgeschnitten – die nicht gelesenen Zeilen dürfen keine Kündigung auslösen
 {
   const { MAX_ZEILEN } = await import('../web/js/kundenplan.js');
