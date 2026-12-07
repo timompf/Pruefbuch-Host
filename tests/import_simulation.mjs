@@ -388,7 +388,7 @@ function lauf(welt, listen, politik, seed, { injektion = false, still = true } =
     for (const zs of L.soll) if (zs.abw?.includes('nr_fremd')) { const n = String(L.zeilen[zs.zeile - 2][0]).toLowerCase(), X = welt.kunden.find(k => [k.nr, ...k.nrs].some(x => String(x).toLowerCase() === n));
       const erkennbar = !!X && (T.istK(X.id).length > 0 || L.soll.some(r => r.kundeId === X.id && !r.abw?.includes('nr_fremd'))); T.fremdNr.set(n, (T.fremdNr.get(n) || false) || erkennbar); }
     let t0 = performance.now();
-    if (process.env.SIM_DUMP) { const [ds, dp, dl, datei] = process.env.SIM_DUMP.split(':'); if (+ds === seed && dp === politik && +dl === i + 1) fs.writeFileSync(datei || '/tmp/sim_dump.json', JSON.stringify({ rows: G.tabelle(L), opt, db: dbAus(s) })); }   // Fehlersuche: Bestand vor dem Planen
+    if (process.env.SIM_DUMP) { const [ds, dp, dl, datei] = process.env.SIM_DUMP.split(':'); if (+ds === seed && dp === politik && +dl === i + 1 && /^Liste/.test(L.name)) fs.writeFileSync(datei || '/tmp/sim_dump.json', JSON.stringify({ rows: G.tabelle(L), opt, db: dbAus(s) })); }   // Fehlersuche: Bestand vor dem Planen
     const P = kundenPlanen(G.tabelle(L), opt, dbAus(s)); Z.planen = ms(t0);
     if (!L.vollstaendig && P.kuendigen.length) F.push(`Teilliste schlägt ${P.kuendigen.length} Kündigungen vor`);
     bewerten(P, L, T, M, 'import');
@@ -431,7 +431,7 @@ function lauf(welt, listen, politik, seed, { injektion = false, still = true } =
     const gleicheWahl = P_ => ({ ...rueckfrageWahl(P_, L, T, politik, G.zufall(seed + i)), ...Object.fromEntries(P_.rueckfragen.filter(x => x.schluessel in wahl.rueckfragen).map(x => [x.schluessel, wahl.rueckfragen[x.schluessel]])) });
     const P2 = kundenPlanen(G.tabelle(L), opt, dbAus(s)), w2 = { aus: new Set(), rueckfragen: gleicheWahl(P2), kuendigen: new Set([...wahl.kuendigen].filter(id => P2.kuendigen.some(a => a.id === id))), aenderungAus: new Set() };
     const A2 = aenderungenAus(P2, w2, { ...ctx, uid: art => `w${art[0]}${++zaehler}` });
-    if (process.env.SIM_DEBUG) { const [ds, dp, dl, ...dz] = process.env.SIM_DEBUG.split(':'); if (+ds === seed && dp === politik && +dl === i + 1) for (const [tag, PP] of [['ERST', P], ['WDH ', P2]]) for (const z of PP.zeilen.filter(z => dz.map(Number).includes(z.zeile)))
+    if (process.env.SIM_DEBUG) { const [ds, dp, dl, ...dz] = process.env.SIM_DEBUG.split(':'); if (+ds === seed && dp === politik && +dl === i + 1 && /^Liste/.test(L.name)) for (const [tag, PP] of [['ERST', P], ['WDH ', P2]]) for (const z of PP.zeilen.filter(z => dz.map(Number).includes(z.zeile)))
       console.log(tag, z.zeile, z.status, z.w.bez, z.w.name, JSON.stringify([...(T.K.get(z.kundeDb) || new Map())]), JSON.stringify(z.stand), JSON.stringify(z.ob.map(o => o.dbId && s.hol(s.hol(o.dbId)?.objekt))), JSON.stringify(z.kunde), z.kundeDb, JSON.stringify(z.ob.map(o => ({ typ: o.typ, anr: o.anr, dbId: o.dbId, zu: o.zuordnung && [o.zuordnung.stufe, o.zuordnung.grund, o.zuordnung.kandidaten.map(id => `${id}:${s.hol(id)?.objekt}:${s.hol(s.hol(id)?.objekt)?.name}:${s.hol(id)?.anr}`)] }))), JSON.stringify(T.listen.get(L.name).get(z.zeile))); }
     // Wiederholung: Stammdaten (Kunde, Objekt, Anlage, Katalog) müssen unverändert bleiben (Integritätsfehler); Änderungen nur an Klärungsfällen
     // werden getrennt als nicht bestandene Teilprüfung „Wiederholung Klärungsfälle“ gezählt (kein Programm- oder Datenfehler, siehe Bericht)

@@ -179,7 +179,7 @@ export function aenderungenAus(P, wahl = {}, ctx = {}) {
       const passendO = id => { if (!z.stand) return true; const f = neuO.has(id) ? ops.get(id)?.felder : hol(id); if (!f || f.adresseVomKunden || !ADR.some(k => txt(f[k]))) return true;
         return adrVergleich(adresse(z.stand.strasse, z.stand.plz, z.stand.ort), adresse(f.strasse, f.plz, f.ort)) !== 'widerspruch'; };
       let oid = (objekte[okey] || []).find(passendO);
-      if (!oid && z.kundeDb) { oid = ob.objektDb && hol(ob.objektDb)?.kunde === kid ? ob.objektDb : ob.objektNeu ? undefined : objektVon(kid, w.bez); if (oid && !passendO(oid)) oid = undefined; if (oid) braucht(oid); }
+      if (!oid && z.kundeDb) { oid = ob.objektDb && hol(ob.objektDb)?.kunde === kid ? ob.objektDb : ob.objektNeu ? undefined : objektVon(kid, w.bez); if (oid && oid !== ob.objektDb && !passendO(oid)) oid = undefined; if (oid) braucht(oid); }   // objektDb: Entscheidung der Planung (auch umgezogenes Objekt, Fix-Runde 2)
       if (!kid) return;   // ohne Kunde nie ein Objekt/eine Anlage schreiben (kein objekt { kunde: undefined })
       if (oid && !neuO.has(oid)) {   // vorhandenes Objekt: Zone und leere Anschrift aus der Zeile (Spec 4.7: nur leere Felder, einzeln abwählbar)
         const fo = {};

@@ -684,6 +684,9 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
       const gleichN = z.kundeDb ? dbO.filter(o => o.kunde === z.kundeDb && oNamenVon(o).some(n => norm(n) === ok)) : [];
       const vertraeglichO = o => !z.stand || o.adresseVomKunden || adrVergleich(z.stand, o) !== 'widerspruch';
       let oV = gleichN.find(o => z.stand && !o.adresseVomKunden && adrVergleich(z.stand, o) === 'gleich') || gleichN.find(vertraeglichO) || null;
+      // Objekt umgezogen: eine Zeile derselben Datei mit gleichem Objektnamen und gleichem Standort ist einer Anlage dieses Objekts sicher zugeordnet
+      // (Spec 4.7, Anschrift bleibt) → die neue Anlage kommt ebenfalls dorthin statt in ein weiteres Objekt (Fix-Runde 2)
+      if (!oV && z.stand) oV = gleichN.find(o => Z.some(z2 => z2 !== z && z2.kundeDb === z.kundeDb && norm(z2.w.bez) === ok && z2.stand && adrVergleich(z2.stand, z.stand) === 'gleich' && z2.ob.some(o2 => o2.dbId && aIdx.get(o2.dbId)?.objekt === o.id))) || null;
       // gleicher Typ mit derselben ANr gibt es dort schon (z. B. Entscheidung „neu“ bei zwei gleichnamigen Objekten): nicht in dieses Objekt (Fix-Runde 2)
       const gleicheImObjekt = o => ak && dbA.some(a => a.objekt === o.id && a.typ === ob.typ && anrRein(a.anr) === ak);
       if (oV && gleicheImObjekt(oV)) { ob.objektNeu = true; z.m.push(['warnung', `Neue Anlage ${nm}: Im Objekt „${oV.name}“ gibt es schon eine ${ob.typName} mit dieser Anlagennummer; es wird ein weiteres Objekt „${w.bez}“ angelegt.`]); oV = null; }

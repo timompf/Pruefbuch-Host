@@ -736,6 +736,13 @@ pruefe(!rk(p), '„keine“ bei gekündigter Anlage: keine Reaktivierung');
   p = kundenPlanen([H, zA('Haus 9', 'Einbruchmeldeanlage', '')], { anlageFest: 'neu' }, dbAn([{ id: 'n9', objekt: 'o9', typ: 'BMA', anr: '13619' }], [O9]));
   pruefe(p.zeilen[0].ob[0].objektDb === 'o9', `D andere Anlage ohne ANr: weiter ins gleichnamige Objekt (${JSON.stringify([p.zeilen[0].ob[0].objektDb])})`);
 }
+// Fix-Runde 2, Punkt D (Simulator Seed 9, Liste 7, Konvergenz): Objekt umgezogen – vorhandene Anlage bleibt laut Spec 4.7 im Objekt (Anschrift bleibt);
+// eine neue Anlage derselben Datei mit demselben Objektnamen und neuen Standort kommt ebenfalls dorthin (sonst zweites Objekt, Wiederholung entscheidet anders)
+{
+  const O2 = { id: 'o2m', kunde: 'k1', name: 'Haus 2', strasse: 'Mittelweg 13', plz: '31134', ort: 'Hildesheim' }, NEU = { sstr: 'Mittelweg 267', sort: '31134 Hildesheim' };
+  p = kundenPlanen([H, zA('Haus 2', 'Einbruchmeldeanlage', 'BMA-74360', NEU), zA('Haus 2', 'Sprachalarmierungsanlage', '', NEU)], {}, dbAn([{ id: 'm2', objekt: 'o2m', typ: 'EMA', anr: 'BMA-74360' }], [O2]));
+  pruefe(p.zeilen[0].ob[0].dbId === 'm2' && p.zeilen[1].ob[0].objektDb === 'o2m' && !p.zeilen[1].ob[0].objektNeu, `D Objekt umgezogen: neue Anlage ins selbe Objekt wie die zugeordnete (${JSON.stringify([p.zeilen[0].ob[0].dbId, p.zeilen[1].ob[0].objektDb, p.zeilen[1].ob[0].objektNeu])})`);
+}
 // Fix-Runde 2, Ruling B: unbekannte weitere Kunden-Nr. – nie sicher nur über den Namen; sicher nur bei gleichem Namen UND gleicher, beidseitig befüllter Anschrift
 {
   const dbZ = DB({ kunden: [{ id: 'z8', name: 'Spedition Ohlendorf e.K.', nr: '21834', strasse: 'Eichenweg 163', plz: '26121', ort: 'Oldenburg' }] });
