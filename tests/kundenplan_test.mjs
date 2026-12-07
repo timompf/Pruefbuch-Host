@@ -545,7 +545,7 @@ pruefe(!rk(p), '„keine“ bei gekündigter Anlage: keine Reaktivierung');
   const rU = [H, z('Harzrand Lebensmittel OHG', '32331', 'Lager', { str: 'Bahnhofstraße 25', ort: '37081 Göttingen', anr: '7701' }), z('Hartmann Lebensmittel KG', '', 'Halle', { str: 'Mühlenweg 21', ort: '38106 Braunschweig', anr: '7702' })];
   p = kundenPlanen(rU, {}, dbU);
   const nachher = DB({ kunden: dbU.kunden.map(k => k.id === 'u1' ? { ...k, name: 'Harzrand Lebensmittel OHG' } : k) }), p2 = kundenPlanen(rU, {}, nachher);
-  pruefe(kd(p, 0).dbId === 'u1' && p.zeilen[0].umbenannt && JSON.stringify(kd(p, 1)) === JSON.stringify(kd(p2, 1)) && kd(p, 1).stufe === 'klaerung',
+  pruefe(kd(p, 0).dbId === 'u1' && p.zeilen[0].umbenannt && JSON.stringify(kd(p, 1)) === JSON.stringify(kd(p2, 1)) && kd(p, 1).stufe === 'sicher' && kd(p, 1).dbId === 'u2',   // Fix-Runde 1: Kandidat mit anderer Anschrift stuft nicht herab
     `B6 Namenssuche mit dem Namen nach der Umbenennung (${JSON.stringify([kd(p, 1), kd(p2, 1)])})`);
 }
 // B7: keine Umbenennung des Objekts, solange eine Zeile der Datei ein Klärungsfall in diesem Objekt ist oder eine neue Anlage dort anlegt
@@ -628,6 +628,15 @@ pruefe(!rk(p), '„keine“ bei gekündigter Anlage: keine Reaktivierung');
     p = kundenPlanen([H, rP], {}, dbAn(A12, [O1, o2]));
     pruefe(!p.zeilen[0].ob[0].dbId && (p.zeilen[0].ob[0].rueckfrage || zu(p).stufe === 'klaerung'), `${t}: gleiche ANr bei Objekt mit anderem Standort nie automatisch (${JSON.stringify([zu(p), p.zeilen[0].ob[0].rueckfrage])})`);
   }
+}
+// Fix-Runde 1 (Review Task 9, Punkt 2): Name und Anschrift gleich = sicher; ein weiterer Kandidat mit widersprechender Anschrift (anderer Kunde, Tabelle 4.3)
+// macht daraus keinen Klärungsfall (sonst kippt die Zuordnung, sobald der Import einen solchen Kunden angelegt hat)
+{
+  const ku = [{ id: 'u1', name: 'Gebäudetechnik Kuhlmann UG', nr: '20100', strasse: 'Am Markt 5', plz: '38640', ort: 'Goslar' }, { id: 'u2', name: 'Gebäudetechnik Kuhlmann OHG', nr: '41831', strasse: 'Weg 7', plz: '30159', ort: 'Hannover' }];
+  p = kundenPlanen([H, z('Gebäudetechnik Kuhlmann UG', '', 'Halle', { str: 'Am Markt 5', ort: '38640 Goslar', anr: '9101' })], {}, DB({ kunden: ku }));
+  pruefe(kd(p).stufe === 'sicher' && kd(p).dbId === 'u1', `Name+Anschrift gleich bleibt sicher trotz Kandidat mit anderer Anschrift (${JSON.stringify(kd(p))})`);
+  p = kundenPlanen([H, z('Gebäudetechnik Kuhlmann UG', '', 'Halle', { str: 'Am Markt 5', ort: '38640 Goslar', anr: '9101' })], {}, DB({ kunden: [ku[0], { ...ku[1], strasse: 'Am Markt 5', plz: '38640', ort: 'Goslar' }] }));
+  pruefe(kd(p).stufe === 'klaerung', `aber zweiter Kandidat mit gleicher Anschrift: Klärungsfall (${JSON.stringify(kd(p))})`);
 }
 console.log(`Kundenlisten-Tests: ${ok} bestanden, ${nok} fehlgeschlagen`);
 process.exit(nok ? 1 : 0);

@@ -416,6 +416,10 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
       } else if (nv.stufe === 'gleich' && av === 'gleich') moeglich.push({ k, sicher: true });
       else moeglich.push({ k, grund: nv.stufe === 'gleich' ? 'gleicher Name, Anschrift nicht belegt' : 'ähnlicher Name' });
     }
+    // Name und Anschrift gleich (sicher) bei genau einem Kunden: Kandidaten mit widersprechender Anschrift sind andere Kunden (Tabelle 4.3) und kein Grund
+    // für einen Klärungsfall – sonst kippt die sichere Zuordnung, sobald ein solcher Kunde (z. B. vom Import selbst) angelegt ist
+    const sich = moeglich.filter(m => m.sicher);
+    if (sich.length === 1 && moeglich.every(m => m.sicher || m.adrKonflikt)) moeglich.splice(0, moeglich.length, sich[0]);
     // Hinweise (ähnlicher Kunde mit anderer Anschrift) nur, wenn der Kunde neu angelegt wird
     if (moeglich.length > 1) return { stufe: 'klaerung', kandidaten: moeglich.map(m => m.k), grund: 'mehrere mögliche Bestandskunden', erkanntUeber: 'Name und Anschrift', hinweise: [] };
     if (moeglich.length === 1) {
