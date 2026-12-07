@@ -45,7 +45,8 @@ const istTeilmenge = (k, g) => k.length > 0 && k.length < g.length && k.every(w 
 // ---------- Namen
 /** Name → Wortmenge ohne Rechtsform. `woerter` sortiert, `reihe` in Originalreihenfolge, `rf` die erkannte Rechtsform, `schluessel` = woerter verbunden. */
 export function nameSchluessel(s) {
-  const x = UML(s).replace(/\b[a-z](?:\.\s?[a-z]\b)+\.?/g, m => ' ' + m.replace(/[.\s]/g, '') + ' ')   // Buchstabenkürzel „G.m.b.H.“, „A. B. C.“ zusammenziehen
+  const x = UML(s).replace(/\bu\.(?=\s|$)/g, ' und ')   // „u.“ = „und“ (vor dem Zusammenziehen der Buchstabenkürzel: „H. u. K.“ = „H & K“)
+    .replace(/\b[a-z](?:\.\s?[a-z]\b)+\.?/g, m => ' ' + m.replace(/[.\s]/g, '') + ' ')   // Buchstabenkürzel „G.m.b.H.“, „A. B. C.“ zusammenziehen
     .replace(/\be\.\s?k\b\.?/g, ' ek ').replace(/\be\.\s?v\b\.?/g, ' ev ').replace(/[&+]/g, ' und ').replace(/\bu\.(?=\s|$)/g, ' und ').replace(/[^0-9a-z]+/g, ' ');
   let w = x.split(' ').filter(Boolean);
   w = w.filter((t, i) => !(t === 'und' && w[i + 1] === 'co'));   // „GmbH & Co. KG“

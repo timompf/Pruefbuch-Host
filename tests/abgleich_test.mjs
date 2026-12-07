@@ -102,5 +102,7 @@ t(A.nameSchluessel('A. B. C. Bau GmbH').schluessel === A.nameSchluessel('ABC Bau
 // Task 9 (Kalibrierung C1): Vertauschung zweier benachbarter Buchstaben zählt als ein Schreibfehler (Damerau), kurze Namen bleiben „ähnlich“
 t(['Autohaus Lange|Auothaus Lange', 'Ute Lindemann|Ute Lindemnan', 'Nordlicht Bau|Nordlihct Bau', 'Ute Oltmanns e.K.|Ute Oltamnns e.K.'].every(x => { const [a, b] = x.split('|'); return A.nameVergleich(a, b).stufe === 'aehnlich'; }), 'C1 Buchstabendreher → ähnlich', ['Autohaus Lange|Auothaus Lange', 'Ute Oltmanns e.K.|Ute Oltamnns e.K.'].map(x => A.nameVergleich(...x.split('|'))));
 t(A.nameVergleich('Müller GmbH', 'Meyer GmbH').stufe === 'verschieden' && A.nameVergleich('Hartmann Logistik', 'Hartwig Logistik').stufe === 'verschieden' && A.nameVergleich('Lindemann Bau', 'Lindner Bau').stufe === 'verschieden', 'C1 andere Namen bleiben verschieden', [A.nameVergleich('Hartmann Logistik', 'Hartwig Logistik'), A.nameVergleich('Lindemann Bau', 'Lindner Bau')]);
+// Fix-Runde 1 (Review Task 9, Punkt 5): „u.“ bleibt „und“ (Spec 4.2), auch zwischen Buchstabenkürzeln
+t(A.nameVergleich('H. u. K. Bau GmbH', 'H & K Bau GmbH').stufe === 'gleich' && A.nameVergleich('H. u. K. Bau GmbH', 'H und K Bau GmbH').stufe === 'gleich' && A.nameVergleich('A. u. B. Elektro', 'A & B Elektro').stufe === 'gleich' && A.nameSchluessel('Alpha G.m.b.H.').rf === 'gmbh', 'N1b „u.“ zwischen Kürzeln = und', ['H. u. K. Bau GmbH', 'A. u. B. Elektro'].map(A.nameSchluessel));
 
 console.log(`Abgleich: ${ok} bestanden, ${nok} fehlgeschlagen`); process.exit(nok ? 1 : 0);
