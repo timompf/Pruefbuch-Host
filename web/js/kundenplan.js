@@ -885,6 +885,13 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
   // (falscher Kündigungsvorschlag wiegt wie eine Falschzusammenführung; Doppel-ANr. ist nach Spec 4.4 ohnehin Rückfrage-Fall)
   const zwilling = new Set(); for (const id of Z.flatMap(z => z.ob.map(o => o.dbId).filter(Boolean))) { const a = aIdx.get(id); if (a && anrRein(a.anr)) zwilling.add(`${a.typ}|${anrRein(a.anr)}`); }
   for (const a of dbA) if (anrRein(a.anr) && zwilling.has(`${a.typ}|${anrRein(a.anr)}`)) aDa.add(a.id);
+  // Runde 4: eine Zeile desselben Kunden mit gleichem Typ und gleich benanntem, aber anderem Objekt gilt einer anderen bzw. einer neuen Anlage (z. B. Objekt
+  // umgezogen, Rückfrage „zusätzliche Anlage“ hat es am neuen Standort angelegt, ANr gewechselt) – die Anlage im bisherigen Objekt ist ein mögliches Gegenstück
+  const zeilenK = new Map(); for (const z of Z) if (z.kundeDb && z.status !== 'fehler' && z.kunde.stufe !== 'klaerung') { if (!zeilenK.has(z.kundeDb)) zeilenK.set(z.kundeDb, []); zeilenK.get(z.kundeDb).push(z); }
+  for (const a of dbA) {
+    if (aDa.has(a.id) || a.ehemalig || !zeilenK.has(a._kunde)) continue;
+    if (zeilenK.get(a._kunde).some(z => z.ob.some(o => !o.doppelt && o.typ === a.typ && o.dbId !== a.id && (o.dbId ? aIdx.get(o.dbId)?.objekt : o.objektDb) !== a.objekt && bezVergleich(a._o.name || '', z.w.bez).stufe !== 'verschieden'))) aDa.add(a.id);
+  }
   const kIdx = new Map(dbK.map(k => [k.id, k])), kNameV = id => kIdx.get(id)?.name || '';
   const fehlend = dbA.filter(a => !a.ehemalig && !aDa.has(a.id)).map(a => ({ id: a.id, bez: a.bez, typ: a.typ, anr: a.anr || '', objekt: a._o.name || '', kunde: kNameV(a._kunde), kundeInListe: kDa.has(a._kunde), vertrag: a.vertrag || '' }));
   // Kündigung je Anlage (Spec 4.6): nur Anlagen mit Vertrag; vorgeschlagen nur, wenn die Liste als vollständig gilt (sonst nur gezählt)
