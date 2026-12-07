@@ -672,6 +672,35 @@ pruefe(!rk(p), '„keine“ bei gekündigter Anlage: keine Reaktivierung');
   p = kundenPlanen([H, zA('Geb. C', 'Brandmeldeanlage', '50014')], {}, dbAn([{ id: 'g1', objekt: 'oa', typ: 'BMA', anr: '5001' }], [{ ...OA, aliase: [] }]));
   pruefe(zu(p).stufe === 'klaerung' && zu(p).grund === 'neue Anlagennummer?' && zu(p).kandidaten.join() === 'g1', `(b) Objekt ähnlich + andere ANr → Klärungsfall (${JSON.stringify(zu(p))})`);
 }
+// Fix-Runde 2, Ruling A: mehrere gleichnamige Objekte des Kunden – nur der Standort entscheidet; ohne Standort oder nicht eindeutig → Klärungsfall
+// „mehrere mögliche Objekte“ (auch bei ANr-Treffer), nie automatisch (Spec 4.4 „im Zweifel Klärung“)
+{
+  const H1 = { id: 'h1', kunde: 'k1', name: 'Haus 1', strasse: 'Lindenweg 3', plz: '30161', ort: 'Hannover' }, H2 = { id: 'h2', kunde: 'k1', name: 'Haus 1', strasse: 'Am Markt 5', plz: '31134', ort: 'Hildesheim' };
+  const AA = [{ id: 'x1', objekt: 'h1', typ: 'BMA', anr: '100' }, { id: 'x2', objekt: 'h2', typ: 'BMA', anr: '100' }];
+  const AU = [{ id: 'x1', objekt: 'h1', typ: 'BMA', anr: '100' }, { id: 'x2', objekt: 'h2', typ: 'BMA', anr: '200' }];
+  const AL = [{ id: 'x1', objekt: 'h1', typ: 'BMA', anr: '' }, { id: 'x2', objekt: 'h2', typ: 'BMA', anr: '' }];
+  // ohne Standort, gleiche ANr in beiden Objekten
+  p = kundenPlanen([H, zA('Haus 1', 'Brandmeldeanlage', '100')], {}, dbAn(AA, [H1, H2]));
+  pruefe(zu(p).stufe === 'klaerung' && zu(p).grund === 'mehrere mögliche Objekte' && zu(p).kandidaten.join() === 'x1,x2', `A ohne Standort, ANr in beiden gleichnamigen Objekten → Klärungsfall (${JSON.stringify(zu(p))})`);
+  // ohne Standort, ANr nur in einem der gleichnamigen Objekte: trotzdem nicht sicher (Standort bestimmt das Objekt nicht)
+  p = kundenPlanen([H, zA('Haus 1', 'Brandmeldeanlage', '100')], {}, dbAn(AU, [H1, H2]));
+  pruefe(zu(p).stufe === 'klaerung' && zu(p).grund === 'mehrere mögliche Objekte' && !p.zeilen[0].ob[0].dbId, `A ohne Standort, ANr nur in einem gleichnamigen Objekt → Klärungsfall (${JSON.stringify(zu(p))})`);
+  // ohne Standort und ohne ANr
+  p = kundenPlanen([H, zA('Haus 1', 'Brandmeldeanlage', '')], {}, dbAn(AL, [H1, H2]));
+  pruefe(zu(p).stufe === 'klaerung' && zu(p).grund === 'mehrere mögliche Objekte' && zu(p).kandidaten.join() === 'x1,x2', `A ohne Standort, ohne ANr → Klärungsfall (${JSON.stringify(zu(p))})`);
+  // Standort bestimmt genau eines der Objekte → sicher in diesem
+  p = kundenPlanen([H, zA('Haus 1', 'Brandmeldeanlage', '100', { sstr: 'Am Markt 5', sort: '31134 Hildesheim' })], {}, dbAn(AA, [H1, H2]));
+  pruefe(zu(p).stufe === 'sicher' && p.zeilen[0].ob[0].dbId === 'x2', `A Standort bestimmt das Objekt eindeutig → sicher (${JSON.stringify(zu(p))})`);
+  // Standort passt zu keinem der gleichnamigen Objekte → nie automatisch
+  p = kundenPlanen([H, zA('Haus 1', 'Brandmeldeanlage', '100', { sstr: 'Gartenstraße 9', sort: '21680 Stade' })], {}, dbAn(AA, [H1, H2]));
+  pruefe(!p.zeilen[0].ob[0].dbId && (zu(p).stufe === 'klaerung' || p.zeilen[0].ob[0].rueckfrage), `A Standort passt zu keinem gleichnamigen Objekt → nie automatisch (${JSON.stringify([zu(p), p.zeilen[0].ob[0].rueckfrage])})`);
+  // zweites Objekt mit abgeleiteter Anschrift (unbelegt): Standort bestimmt nicht eindeutig → Klärungsfall
+  p = kundenPlanen([H, zA('Haus 1', 'Brandmeldeanlage', '100', { sstr: 'Am Markt 5', sort: '31134 Hildesheim' })], {}, dbAn(AA, [{ ...H1, adresseVomKunden: true }, H2]));
+  pruefe(zu(p).stufe === 'klaerung' && zu(p).grund === 'mehrere mögliche Objekte', `A anderes gleichnamiges Objekt mit abgeleiteter Anschrift → Klärungsfall (${JSON.stringify(zu(p))})`);
+  // nur ein Objekt dieses Namens: unverändert (Spec 4.7: sicher, Anschrift bleibt)
+  p = kundenPlanen([H, zA('Haus 1', 'Brandmeldeanlage', '100', { sstr: 'Am Markt 5', sort: '31134 Hildesheim' })], {}, dbAn([AA[0]], [H1]));
+  pruefe(zu(p).stufe === 'sicher' && p.zeilen[0].ob[0].dbId === 'x1', `A nur ein gleichnamiges Objekt: Spec 4.7 unverändert (${JSON.stringify(zu(p))})`);
+}
 // Fix-Runde 2, Ruling B: unbekannte weitere Kunden-Nr. – nie sicher nur über den Namen; sicher nur bei gleichem Namen UND gleicher, beidseitig befüllter Anschrift
 {
   const dbZ = DB({ kunden: [{ id: 'z8', name: 'Spedition Ohlendorf e.K.', nr: '21834', strasse: 'Eichenweg 163', plz: '26121', ort: 'Oldenburg' }] });
