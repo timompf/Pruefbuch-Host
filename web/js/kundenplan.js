@@ -791,7 +791,10 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
   const ohneZeile = fehlend.filter(a => mitVertrag(a)).map(({ id, kunde, kundeInListe, objekt, anr, typ, vertrag, bez }) => ({ id, kunde, kundeInListe, objekt, anr, typ, vertrag, bez: bez || '',
     ...(!kundeInListe && aehnlichVon.has(kVon.get(id)) ? { aehnlich: [...aehnlichVon.get(kVon.get(id))] } : {}) }))
     .sort((x, y) => (x.kundeInListe - y.kundeInListe) || x.kunde.localeCompare(y.kunde, 'de') || x.objekt.localeCompare(y.objekt, 'de') || x.anr.localeCompare(y.anr, 'de') || String(x.id).localeCompare(String(y.id)));
-  const kuendigen = opt.vollstaendig ? ohneZeile : [];
+  // Datei über MAX_ZEILEN: die nicht gelesenen Zeilen können zu Bestandsanlagen gehören – dann keine Kündigungsvorschläge (Liste gilt nicht als vollständig gelesen)
+  const abgeschnitten = rows.length > MAX_ZEILEN + k0 + 1;
+  if (opt.vollstaendig && abgeschnitten) glob.push(['warnung', `Die Datei wurde nach ${MAX_ZEILEN} Zeilen abgeschnitten: Es werden keine Kündigungen vorgeschlagen.`]);
+  const kuendigen = opt.vollstaendig && !abgeschnitten ? ohneZeile : [];
   if (opt.vollstaendig && Z.some(z => z.status === 'fehler')) glob.push(['warnung', 'Die Liste ist als vollständig markiert, enthält aber Zeilen mit Fehler: Anlagen, die erkennbar zu diesen Zeilen gehören, werden nicht zur Kündigung vorgeschlagen. Bitte die Fehler zuerst beheben.']);
   // Techniker ohne Benutzer
   const tech = {};

@@ -672,5 +672,13 @@ pruefe(!rk(p), '„keine“ bei gekündigter Anlage: keine Reaktivierung');
   p = kundenPlanen([H, zA('Geb. C', 'Brandmeldeanlage', '50014')], {}, dbAn([{ id: 'g1', objekt: 'oa', typ: 'BMA', anr: '5001' }], [{ ...OA, aliase: [] }]));
   pruefe(zu(p).stufe === 'klaerung' && zu(p).grund === 'neue Anlagennummer?' && zu(p).kandidaten.join() === 'g1', `(b) Objekt ähnlich + andere ANr → Klärungsfall (${JSON.stringify(zu(p))})`);
 }
+// Fix-Runde 1 (Simulator, große Läufe): Datei über MAX_ZEILEN wird abgeschnitten – die nicht gelesenen Zeilen dürfen keine Kündigung auslösen
+{
+  const { MAX_ZEILEN } = await import('../web/js/kundenplan.js');
+  const fuell = Array.from({ length: MAX_ZEILEN }, (_, i) => z('Füll GmbH ' + i, String(90000 + i), 'Halle', { anr: 'F' + i }));
+  p = kundenPlanen([H, ...fuell, zA('Haus A', 'Brandmeldeanlage', '1001', { vertrag: 'Basisvertrag' })], { vollstaendig: true }, dbV());
+  pruefe(!(p.kuendigen || []).length && p.glob.some(([s, t]) => s === 'warnung' && /höchstens/.test(t)) && p.glob.some(([s, t]) => /Kündigung/.test(t)),
+    `abgeschnittene Datei („vollständig“): keine Kündigungsvorschläge, Hinweis (${(p.kuendigen || []).length} ${JSON.stringify(p.glob.filter(([s]) => s !== 'info'))})`);
+}
 console.log(`Kundenlisten-Tests: ${ok} bestanden, ${nok} fehlgeschlagen`);
 process.exit(nok ? 1 : 0);
