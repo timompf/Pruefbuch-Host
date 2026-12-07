@@ -396,7 +396,7 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
     for (const [g, c] of gem) { const n = I.info.get(g).nw; if (c === n || c === qw.size || c / (n + qw.size - c) >= 0.75) kd.add(g); }
     for (const c of [ns.woerter.join(''), ns.reihe.join('')]) for (const g of I.p.get(c.slice(0, 3)) || []) { const i = I.info.get(g); if (zeichenAbstand(i.zh, qh) <= 0.15 * Math.max(i.kl, ql)) kd.add(g); }
     kd.delete(eigen);
-    return [...kd].map(g => ({ gk: g, ...I.info.get(g) })).filter(g => g.nrs.length && nameVergleich(name, g.name).stufe !== 'verschieden' && (!g.adr || !fAdr.length || fAdr.every(a => adrVergleich(a, g.adr) !== 'widerspruch')));
+    return [...kd].map(g => ({ gk: g, ...I.info.get(g) })).filter(g => g.nrs.length && (!g.adr || !fAdr.length || fAdr.every(a => adrVergleich(a, g.adr) !== 'widerspruch')) && nameVergleich(name, g.name).stufe !== 'verschieden');
   };
   // Kunde, dessen Anlagen alle aus den genannten Zeilen dieser Datei am selben Tag angelegt wurden (Herkunft, opt.herkunft) – die Realisierung jener Gruppe
   let kAnl = null;
@@ -447,7 +447,7 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
     // Runde 3/4 (I1): ein Bestandskunde, dessen Nr. dieselbe Datei bei einem anderen Namen führt, scheidet als Namens-Kandidat nur aus, wenn seine Anschrift
     // widerspricht – sonst bleibt er Kandidat (Zwillinge an derselben Anschrift: „Wort fehlt“ ist nicht von einem anderen Kunden zu unterscheiden)
     const vergeben = k => kNrs(k).some(n => { const s = nrNamenDatei.get(n.toLowerCase()); return s && !s.has(name.toLowerCase()); });
-    const geschw = geschwister(L, name, fAdr), geschwZ = new Set(geschw.flatMap(g => g.zeilen));
+    const geschw = kand.size ? geschwister(L, name, fAdr) : [], geschwZ = new Set(geschw.flatMap(g => g.zeilen));   // nur nötig, wenn es Namens-Kandidaten gibt (Laufzeit)
     for (const k of kand) {
       if (ausZeilen(k, geschwZ)) continue;   // Runde 4 (I1): Kunde einer ähnlichen Gruppe dieser Datei (heute aus ihr angelegt) – zählt als jene Gruppe (unten)
       const nv = nameVergleich(name, nachName.get(k) ?? k.name); if (nv.stufe === 'verschieden') continue;
