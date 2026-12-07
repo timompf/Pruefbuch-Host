@@ -727,6 +727,15 @@ pruefe(!rk(p), '„keine“ bei gekündigter Anlage: keine Reaktivierung');
   p = kundenPlanen([H, zA('Hs. 1', 'Brandmeldeanlage', '833023', { sstr: 'Wiesenweg 271', sort: '21335 Lüneburg', vertrag: 'Basisvertrag' })], { vollstaendig: true }, dbAn([{ id: 'u1', objekt: 'oh1', typ: 'BMA', anr: '83302', vertrag: 'Basis' }], [OH1]));
   pruefe(zu(p).stufe === 'klaerung' && zu(p).kandidaten.join() === 'u1' && !(p.kuendigen || []).some(a => a.id === 'u1'), `C/D Objekt umgezogen + ANr gewechselt: Klärungsfall, keine Kündigung (${JSON.stringify([zu(p), (p.kuendigen || []).map(a => a.id)])})`);
 }
+// Fix-Runde 2, Punkt D (Simulator Seed 9, FN Liste 5): neue Anlage, deren Typ und ANr im gleichnamigen Objekt schon eine Anlage hat (Entscheidung „neu“,
+// Zeile ohne Standort) kommt nicht in dieses Objekt (zwei gleiche Anlagen mit derselben Nummer in einem Objekt), sondern in ein weiteres Objekt
+{
+  const O9 = { id: 'o9', kunde: 'k1', name: 'Haus 9', strasse: 'Hauptstraße 29a', plz: '31515', ort: 'Wunstorf' };
+  p = kundenPlanen([H, zA('Haus 9', 'Brandmeldeanlage', '13619')], { anlageFest: 'neu' }, dbAn([{ id: 'n9', objekt: 'o9', typ: 'BMA', anr: '13619' }], [O9]));
+  pruefe(zu(p).stufe === 'neu' && p.zeilen[0].ob[0].objektNeu && p.zeilen[0].ob[0].objektDb !== 'o9', `D neue Anlage mit Typ+ANr wie im gleichnamigen Objekt → weiteres Objekt (${JSON.stringify([zu(p), p.zeilen[0].ob[0].objektDb, p.zeilen[0].ob[0].objektNeu])})`);
+  p = kundenPlanen([H, zA('Haus 9', 'Einbruchmeldeanlage', '')], { anlageFest: 'neu' }, dbAn([{ id: 'n9', objekt: 'o9', typ: 'BMA', anr: '13619' }], [O9]));
+  pruefe(p.zeilen[0].ob[0].objektDb === 'o9', `D andere Anlage ohne ANr: weiter ins gleichnamige Objekt (${JSON.stringify([p.zeilen[0].ob[0].objektDb])})`);
+}
 // Fix-Runde 2, Ruling B: unbekannte weitere Kunden-Nr. – nie sicher nur über den Namen; sicher nur bei gleichem Namen UND gleicher, beidseitig befüllter Anschrift
 {
   const dbZ = DB({ kunden: [{ id: 'z8', name: 'Spedition Ohlendorf e.K.', nr: '21834', strasse: 'Eichenweg 163', plz: '26121', ort: 'Oldenburg' }] });
