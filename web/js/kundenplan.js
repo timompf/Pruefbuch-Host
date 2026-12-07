@@ -382,19 +382,28 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
   const nrNamenDatei = new Map(); for (const z of Z) { const n = txt(z.w.nr).toLowerCase(), nm = txt(z.w.name).toLowerCase(); if (n && nm) { if (!nrNamenDatei.has(n)) nrNamenDatei.set(n, new Set()); nrNamenDatei.get(n).add(nm); } }
   // Runde 4 (I1, Simulator Seed 8): andere Gruppen derselben Datei mit ähnlichem Namen (Vorauswahl wie beim Bestand: gemeinsame Wörter bzw. gleicher Anfang)
   let gIdx = null;
+  // Index (Laufzeit): Gruppen nach normalisierter Straße der Kundenanschrift – eine verträgliche Anschrift hat dieselbe oder keine Straße; Gruppen ohne Straße
+  // zusätzlich nach Namenswörtern/-anfang (wie beim Bestand)
   const gruppenIdx = () => {
     if (gIdx) return gIdx;
-    gIdx = { w: new Map(), p: new Map(), info: new Map() };
+    gIdx = { str: new Map(), strNr: new Map(), w: new Map(), p: new Map(), info: new Map() };
     for (const [gk, L_] of Object.entries(G)) { const nm = L_[0].w.name, ns = nameSchluessel(nm); if (!ns.woerter.length) continue;
-      gIdx.info.set(gk, { name: nm, nw: new Set(ns.woerter).size, kl: ns.woerter.join('').length, zh: zeichen(ns.woerter.join('')), adr: L_.map(z => z.adr).find(Boolean) || null, nrs: nrsVon(L_), zeilen: L_.map(z => z.zeile) });
-      for (const w of ns.woerter) merke(gIdx.w, w, gk); for (const c of [ns.woerter.join(''), ns.reihe.join('')]) merke(gIdx.p, c.slice(0, 3), gk); }
+      const adr = L_.map(z => z.adr).find(Boolean) || null, an = adr ? adrN(adr) : null, st = an?.str || '';
+      gIdx.info.set(gk, { name: nm, nw: new Set(ns.woerter).size, kl: ns.woerter.join('').length, zh: zeichen(ns.woerter.join('')), adr, nrs: nrsVon(L_), zeilen: L_.map(z => z.zeile) });
+      merke(gIdx.str, st, gk); merke(gIdx.strNr, `${st}|${an?.nr || ''}`, gk);
+      if (!st) { for (const w of ns.woerter) merke(gIdx.w, w, gk); for (const c of [ns.woerter.join(''), ns.reihe.join('')]) merke(gIdx.p, c.slice(0, 3), gk); } }
     return gIdx;
   };
   const geschwister = (L, name, fAdr) => {
-    const I = gruppenIdx(), ns = nameSchluessel(name), qw = new Set(ns.woerter), ql = ns.woerter.join('').length, qh = zeichen(ns.woerter.join('')), gem = new Map(), kd = new Set(), eigen = L[0].gk;
-    for (const w of qw) for (const g of I.w.get(w) || []) gem.set(g, (gem.get(g) || 0) + 1);
-    for (const [g, c] of gem) { const n = I.info.get(g).nw; if (c === n || c === qw.size || c / (n + qw.size - c) >= 0.75) kd.add(g); }
-    for (const c of [ns.woerter.join(''), ns.reihe.join('')]) for (const g of I.p.get(c.slice(0, 3)) || []) { const i = I.info.get(g); if (zeichenAbstand(i.zh, qh) <= 0.15 * Math.max(i.kl, ql)) kd.add(g); }
+    const I = gruppenIdx(), eigen = L[0].gk, an0 = fAdr.length ? adrN(fAdr[0]) : null, st = an0?.str || '', hn = an0?.nr || '', kd = new Set();
+    const vorauswahl = (wIdx, pIdx) => {   // Namens-Vorauswahl wie beim Bestand (gemeinsame Wörter bzw. gleicher Anfang)
+      const ns = nameSchluessel(name), qw = new Set(ns.woerter), ql = ns.woerter.join('').length, qh = zeichen(ns.woerter.join('')), gem = new Map();
+      for (const w of qw) for (const g of wIdx.get(w) || []) gem.set(g, (gem.get(g) || 0) + 1);
+      for (const [g, c] of gem) { const n = I.info.get(g).nw; if (c === n || c === qw.size || c / (n + qw.size - c) >= 0.75) kd.add(g); }
+      for (const c of [ns.woerter.join(''), ns.reihe.join('')]) for (const g of pIdx.get(c.slice(0, 3)) || []) { const i = I.info.get(g); if (zeichenAbstand(i.zh, qh) <= 0.15 * Math.max(i.kl, ql)) kd.add(g); }
+    };
+    if (st) { for (const g of hn ? [...(I.strNr.get(`${st}|${hn}`) || []), ...(I.strNr.get(`${st}|`) || [])] : I.str.get(st) || []) kd.add(g); vorauswahl(I.w, I.p); }   // gleiche Straße und Hausnr. bzw. ohne Hausnr. (direkt), Gruppen ohne Straße (über den Namen)
+    else { const W = new Map(), Pp = new Map(); for (const [g, i] of I.info) { const ns = nameSchluessel(i.name); for (const w of ns.woerter) merke(W, w, g); for (const c of [ns.woerter.join(''), ns.reihe.join('')]) merke(Pp, c.slice(0, 3), g); } vorauswahl(W, Pp); }   // ohne eigene Straße: alle (selten)
     kd.delete(eigen);
     return [...kd].map(g => ({ gk: g, ...I.info.get(g) })).filter(g => g.nrs.length && (!g.adr || !fAdr.length || fAdr.every(a => adrVergleich(a, g.adr) !== 'widerspruch')) && nameVergleich(name, g.name).stufe !== 'verschieden');
   };
