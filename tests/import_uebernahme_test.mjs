@@ -603,5 +603,16 @@ const anlagenVon = (s, kid) => { const o = s.alle('objekt').filter(x => x.kunde 
   const ob2 = s2.alle('objekt');
   pruefe(ob2.length === 2 && ob2.map(o => o.zone).sort().join() === '1,5', 'F3 zwei gleichnamige neue Objekte an verschiedenen Standorten', ob2);
 }
+// ---------- Fix-Runde 2 (Simulator Seed 9, Liste 7): Objekt umgezogen – neue Anlage kommt ins Objekt der zugeordneten Anlage (Plan: objektDb), Wiederholung ohne Änderung
+{
+  const s = speicherNeu([{ id: 'k1', art: 'kunde', d: { name: 'Alpha GmbH', nr: '100', strasse: 'Weg 1', plz: '30159', ort: 'Hannover' } },
+    { id: 'o1', art: 'objekt', d: { kunde: 'k1', name: 'Haus 2', strasse: 'Mittelweg 13', plz: '31134', ort: 'Hildesheim', zone: '1' } }, { id: 'a1', art: 'anlage', d: { objekt: 'o1', typ: 'EMA', anr: 'X1', vertrag: 'Basis' } }]);
+  const NEU = { sstr: 'Mittelweg 267', sort: '31134 Hildesheim', zone: '1' };
+  const rows = [z('Alpha GmbH', '100', 'Haus 2', { typ: 'EMA', anr: 'X1', ...NEU }), z('Alpha GmbH', '100', 'Haus 2', { typ: 'RWA', anr: '', ...NEU })];
+  const { r } = importiere(s, rows), rwa = s.alle('anlage').find(a => a.typ === 'RWA');
+  pruefe(r.ok && rwa?.objekt === 'o1' && s.alle('objekt').length === 1, 'D Objekt umgezogen: neue Anlage im selben Objekt', [rwa, s.alle('objekt')]);
+  const P2 = planen(s, rows), A2 = aenderungenAus(P2, wahlStandard(P2), ctxFuer(s));
+  pruefe(!A2.ops.length, 'D Objekt umgezogen: Wiederholung ohne Änderung', A2.ops.map(o => o.grund));
+}
 console.log(`Übernahme: ${ok} bestanden, ${nok} fehlgeschlagen`);
 process.exit(nok ? 1 : 0);
