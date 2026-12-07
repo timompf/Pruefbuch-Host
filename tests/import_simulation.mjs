@@ -432,6 +432,7 @@ function lauf(welt, listen, politik, seed, { injektion = false, still = true } =
     // Wiederholung derselben Liste unmittelbar danach: keine Datenänderung
     t0 = performance.now();
     const gleicheWahl = P_ => ({ ...rueckfrageWahl(P_, L, T, politik, G.zufall(seed + i)), ...Object.fromEntries(P_.rueckfragen.filter(x => x.schluessel in wahl.rueckfragen).map(x => [x.schluessel, wahl.rueckfragen[x.schluessel]])) });
+    if (process.env.SIM_DUMP_WDH) { const [ds, dp, dl, datei] = process.env.SIM_DUMP_WDH.split(':'); if (+ds === seed && dp === politik && listeTrifft(dl, L, i)) fs.writeFileSync(datei || '/tmp/sim_dump_wdh.json', JSON.stringify({ rows: G.tabelle(L), opt, db: dbAus(s) })); }   // Fehlersuche: Bestand vor der Wiederholung
     const P2 = kundenPlanen(G.tabelle(L), opt, dbAus(s)), w2 = { aus: new Set(), rueckfragen: gleicheWahl(P2), kuendigen: new Set([...wahl.kuendigen].filter(id => P2.kuendigen.some(a => a.id === id))), aenderungAus: new Set() };
     const A2 = aenderungenAus(P2, w2, { ...ctx, uid: art => `w${art[0]}${++zaehler}` });
     if (process.env.SIM_DEBUG) { const [ds, dp, dl, ...dz] = process.env.SIM_DEBUG.split(':'); if (+ds === seed && dp === politik && listeTrifft(dl, L, i)) for (const [tag, PP] of [['ERST', P], ['WDH ', P2]]) for (const z of PP.zeilen.filter(z => dz.map(Number).includes(z.zeile)))

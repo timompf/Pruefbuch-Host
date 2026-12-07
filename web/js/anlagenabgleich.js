@@ -131,6 +131,9 @@ export function anlagenErkennen(Z, dbA, { typen = {}, extra = {}, fest = '' } = 
     const vor = (a, ueber, anrAnderswo = false) => { x.vorschlag = { a, grund: 'Objekt und Typ', ueber, anrAnderswo }; v2.push(x); };
     const Km = C.filter(a => objStufe(x, a) === 'mehrdeutig');   // Ruling A: gleichnamige Objekte, Standort entscheidet nicht → nie automatisch
     if (Km.length) { klaerung(x, 'mehrere mögliche Objekte', Km); continue; }
+    // auch ohne gleichtypige Anlage dort: eine neue Anlage käme sonst automatisch in eines der Objekte (Wiederholung entschiede dann anders)
+    const Mo = [...objekte(x)].filter(([, st]) => st === 'mehrdeutig').map(([oid]) => oid);
+    if (Mo.length) { klaerung(x, 'mehrere mögliche Objekte', Mo.flatMap(oid => proObj.get(oid) || [])); continue; }
     if (!x.ak) {   // keine ANr: genau eine solche Anlage im gleichen Objekt → sicher; mehrere → Auswahl; nur ähnliches Objekt → Klärungsfall
       if (Kg.length === 1) vor(Kg[0], 'Objekt und Typ');
       else if (Kg.length > 1) klaerung(x, 'mehrere mögliche Anlagen', Kg);
