@@ -231,10 +231,6 @@ function orakel(f, T, s) {
   const c = kand.find(hat);
   // Zeile mit der Kunden-Nr. einer anderen Firma (Fehler in der Liste): Kunden-Nrn. nicht übernehmen bzw. Importdaten verwerfen
   const LS = T.listen.get(f.quelle?.datei), fremd = (f.zeilen || []).some(z => LS?.get(z)?.abw?.includes('nr_fremd'));
-  // Runde 4: Anlage im Objekt mit abgeleiteter Anschrift (Kundenanschrift, objekt.adresseVomKunden), die Zeile nennt den echten Standort – der richtig entscheidende
-  // Benutzer wählt die Objektanschrift ausdrücklich aus dem Import (Spec 4.5: Anschrift nur durch ausdrückliche Feldwahl; wie beim Import, Fix-Runde-1-Ruling)
-  if (c && fs_.art === 'anlage') { const o = s.hol(s.hol(c)?.objekt), an = f.import?.anlage || {}, r0 = (f.import?.zeilen || []).find(r => r.zeile === an.zeile) || {};
-    if (o?.adresseVomKunden && (txt(r0.sstr) || txt(r0.sort))) return { aktion: 'zusammen', links: c, S: fs_.S, wahl: { 'objekt.strasse': 'rechts', 'objekt.plz': 'rechts', 'objekt.ort': 'rechts' } }; }
   if (c) return { aktion: 'zusammen', links: c, S: fs_.S, ...(fremd && fs_.art === 'kunde' ? { wahl: { 'kunde.nrs': 'links' } } : {}) };
   if (fremd) return { aktion: 'links', grund: 'Kunden-Nr. einer anderen Firma in der Datei', S: fs_.S };
   const vorh = fs_.art === 'kunde' ? T.istK(fs_.S) : T.istA(fs_.S);
@@ -283,10 +279,11 @@ function entscheidenAlle(s, T, L, politik, r, M, F, ctxK) {
       const e = KL.entscheiden(f, aktion, { links, ...(politik !== 'zufaellig' && o.wahl ? { wahl: o.wahl } : {}) }, s, ctxK);
       if (process.env.SIM_FALL && f.zeilen?.includes(+process.env.SIM_FALL)) console.log('FALL', f.quelle?.datei, f.art, f.grund, JSON.stringify(f.kandidaten), aktion, links, JSON.stringify(o), e.ok, e.fehler || '', (e.texte || []).join(' / ').slice(0, 600));
       if (!e.ok) { M.entscheidungen.nichtAusfuehrbar.push({ fall: f.id, art: f.art, grund: f.grund, aktion, fehler: e.fehler });
-        // Runde 4 (I3): scheitert die Entscheidung an Fehlerzeilen des Falls (z. B. „Zeile 68: Kunden-Nr. fehlt.“ bei „Beide behalten“), sind diese Zeilen wie Fehlerzeilen
-        // des Imports nicht übernehmbar – genehmigte Reihenfolge-Ausnahme (b): Feldwerte ihrer Soll-Anlagen dürfen abweichen, die Identität wird verglichen
-        const LSf = T.listen.get(f.quelle?.datei);
-        if (/^Zeile \d+: /.test(e.fehler || '') && LSf) for (const zn of [...(e.fehler.matchAll(/Zeile (\d+): /g))].map(m => +m[1])) for (const id of LSf.get(zn)?.anlageIds || []) T.fehlerzeilenSoll.add(id);
+        // Runde 4/5 (I3, M-3): scheitert eine Entscheidung nur an „Kunden-Nr. fehlt.“ in Zeilen des Falls (z. B. „Beide behalten“ für einen neuen Kunden ohne Nr.), sind diese
+        // Zeilen wie Fehlerzeilen des Imports nicht übernehmbar – genehmigte Reihenfolge-Ausnahme (b). Jeder andere Fehler einer Entscheidung der Politik „richtig“ ist ein Fehler.
+        const LSf = T.listen.get(f.quelle?.datei), teile = String(e.fehler || '').split(/(?=Zeile \d+: )/).map(t => t.trim()).filter(Boolean);
+        if (LSf && teile.length && teile.every(t => /^Zeile \d+: Kunden-Nr\. fehlt\.$/.test(t))) { for (const t of teile) for (const id of LSf.get(+t.match(/^Zeile (\d+)/)[1])?.anlageIds || []) T.fehlerzeilenSoll.add(id); }
+        else if (politik === 'richtig') F.push(`Entscheidung „${aktion}“ für Fall ${f.id} („${f.grund}“) nicht ausführbar: ${e.fehler}`);
         continue; }
       M.entscheidungen[aktion]++;
       if (nutzerFalsch) { M.entscheidungen.nutzerFalsch++; if (aktion === 'zusammen') M.entscheidungen.nutzerFalschZusammen++; }
