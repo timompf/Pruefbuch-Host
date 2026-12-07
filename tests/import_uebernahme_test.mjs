@@ -538,5 +538,28 @@ const anlagenVon = (s, kid) => { const o = s.alle('objekt').filter(x => x.kunde 
   A = aenderungenAus(P, wahlStandard(P, { rueckfragen: rf2 ? { [rf2.schluessel]: 'spaeter' } : {} }), ctxFuer(s));
   pruefe(!A.ops.length, 'B10b Wiederholung: Klärungsfall unverändert', A.ops.map(o => `${o.op} ${o.art}: ${o.grund}`));
 }
+// ---------- Fix-Runde 1 (Review Task 9, Punkt 3): Objektanschrift von der Kundenanschrift abgeleitet (objekt.adresseVomKunden)
+{
+  const s = speicherNeu([]);
+  const r1 = importiere(s, [z('Alpha GmbH', '100', 'Halle', { anr: '1' })]).r;   // kein Standort → Kundenanschrift, als abgeleitet markiert
+  const o = s.alle('objekt')[0];
+  pruefe(r1.ok && o.strasse === 'Weg 1' && o.adresseVomKunden === true, 'abgeleitete Objektanschrift markiert', o);
+  const rows2 = [z('Alpha GmbH', '100', 'Halle', { anr: '1', sstr: 'Gartenweg 4', sort: '30449 Hannover' })];
+  let P = planen(s, rows2), d = P.zeilen[0].ob[0].diff.find(x => x.k === 'oadr');
+  pruefe(P.zeilen[0].ob[0].dbId && d && d.art === 'ergaenzt' && d.wert.strasse === 'Gartenweg 4' && !P.zeilen[0].m.some(([t]) => t === 'konflikt'), 'echter Standort ersetzt abgeleitete Anschrift (ergänzt, kein Konflikt)', [P.zeilen[0].ob[0].diff, P.zeilen[0].m]);
+  const Aab = aenderungenAus(P, wahlStandard(P, { aenderungAus: new Set([`${P.zeilen[0].zeile}|0|oadr`]) }), ctxFuer(s));
+  pruefe(!Aab.ops.some(x => x.art === 'objekt'), 'Ersetzen abwählbar', Aab.ops);
+  const r2 = importiere(s, rows2).r, o2 = s.hol(o.id);
+  pruefe(r2.ok && o2.strasse === 'Gartenweg 4' && o2.plz === '30449' && o2.adresseVomKunden === false, 'nach Übernahme: echte Anschrift, nicht mehr abgeleitet', o2);
+  P = planen(s, rows2); const A3 = aenderungenAus(P, wahlStandard(P), ctxFuer(s));
+  pruefe(!A3.ops.length, 'Wiederholung: keine Änderung', A3.ops);
+  P = planen(s, [z('Alpha GmbH', '100', 'Halle', { anr: '1', sstr: 'Ring 9', sort: '30449 Hannover' })]);
+  pruefe(!P.zeilen[0].ob[0].diff.some(x => x.k === 'oadr') && P.zeilen[0].m.some(([t]) => t === 'konflikt'), 'eigene (nicht abgeleitete) Anschrift wird nie überschrieben', P.zeilen[0].m);
+  // neues Objekt: erste Zeile ohne Standort, spätere Zeile desselben Objekts mit Standort → echte Anschrift, nicht abgeleitet
+  const s2 = speicherNeu([]);
+  importiere(s2, [z('Beta AG', '200', 'Werk', { anr: '21' }), z('Beta AG', '200', 'Werk', { typ: 'EMA', anr: '22', sstr: 'Ring 2', sort: '30161 Hannover' })]);
+  const w = s2.alle('objekt')[0];
+  pruefe(w.strasse === 'Ring 2' && w.plz === '30161' && !w.adresseVomKunden, 'neues Objekt: Standort aus späterer Zeile ersetzt abgeleitete Anschrift', w);
+}
 console.log(`Übernahme: ${ok} bestanden, ${nok} fehlgeschlagen`);
 process.exit(nok ? 1 : 0);

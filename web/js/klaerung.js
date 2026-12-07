@@ -279,6 +279,7 @@ function anlageZielOps(B, aid, erg, gruppen, ctx, { importiert = null, andere = 
   }
   if (gruppen.includes('objekt') && erg.objekt && o) {
     const { f, t } = feldDiff(objektWerte(o), erg.objekt, FELDER.objekt);
+    if (o.adresseVomKunden && ['strasse', 'plz', 'ort'].some(k => k in f)) f.adresseVomKunden = false;   // ausdrücklich gewählte Anschrift ist nicht mehr abgeleitet
     if (Object.keys(f).length) { B.op('objekt', o.id, f, 'Klärung: Objekt'); B.texte.push(`Objekt „${o.name || '–'}“ erhält: ${t.join(', ')}.`); }
     const ab = adrBleibt(objektWerte(o), erg.objekt, andere?.objekt); if (ab) B.texte.push('Objekt: ' + ab);
   }

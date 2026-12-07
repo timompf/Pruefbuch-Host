@@ -7,7 +7,7 @@
 // bestandDatensaetze(welt) → Startdatensätze des Speichers [{ id, art, d }] inkl. simulierter Historie (pruefung, mangel)
 // erzeugeListen(welt, seed, n = 12) → [{ name, t, vollstaendig, zeilen: [[18 Spalten]], soll: [{ zeile, kundeId, anlageIds, defekt?, abw }], gekuendigt, abweichungen }]
 //   zeilen ohne Kopfzeile; soll.zeile = Zeilennummer in der Datei (Kopfzeile = Zeile 1, erste Datenzeile = 2). tabelle(liste) = [KOPF18, ...zeilen].
-// erzeugeReihenfolgeListen(welt, seed) → [A, B, C]: drei Teillisten desselben Zeitpunkts (t = 1) nur mit normalisierungsfesten Abweichungen
+// erzeugeReihenfolgeListen(welt, seed) → [A, B, C]: drei überlappende Teillisten desselben Zeitpunkts (t = 1) mit allen Abweichungen (Fix-Runde 1)
 // Aufruf als Skript: node tests/import_generator.mjs [seed] [--json Datei] → Übersicht (bzw. JSON der Welt und Listen für Task 10)
 
 export const KOPF18 = ['Kunden-Nr.', 'Kunde', 'KdName', 'Ort/PlZ', 'Straße', 'Zone', 'Wt-Intervall', 'Typ', 'AdName', 'Standort-Str.', 'Standort-Ort', 'Techniker', 'Vertrag', 'Zeit pro Jahr', 'Zeit pro Wartung', 'Anlagennummer', 'Fabrikat', 'Typ'];
@@ -278,7 +278,7 @@ function listeBauen(welt, V, t, seed, opt) {
       if (r() < 0.1 * pf) { const [s, art] = strAbk(r, sStr); if (art) { sStr = s; abw.push(art + '_standort'); } }
       if (kv.nrLeer) abw.push('kundennr_leer');
       if (!fest && r() < 0.03 * pf) { kStr = ''; kOrt = ''; abw.push('kundenanschrift_leer'); }
-      if (!fest && r() < 0.05 * pf) { sStr = ''; sOrt = ''; abw.push('standort_leer'); }   // nicht im Reihenfolgetest: fehlender Standort ist fehlende Information (Objekt erhält einmalig die Kundenanschrift)
+      if (!fest && r() < 0.05 * pf) { sStr = ''; sOrt = ''; abw.push('standort_leer'); }
       let oname = o.name; if (r() < 0.12 * pf) { const x = objAbk(oname); if (x) { oname = x; abw.push('objekt_abk'); } }
       const typT = ids.map(id => { const b = welt.anlagen.find(x => x.id === id); const tt = r() < 0.3 * pf ? wahl(r, TYP_TEXTE[b.typ]) : TYPEN[b.typ].name; if (tt !== TYPEN[b.typ].name) abw.push('typ_synonym'); return tt; }).join(', ');
       let anr = a.anr;
@@ -335,12 +335,12 @@ export function erzeugeListen(welt, seed = welt.seed, n = 12) {
   out.verlauf = V.zaehler;
   return out;
 }
-/** Reihenfolgetest: drei überlappende Teillisten desselben Zeitpunkts (t = 1), nur normalisierungsfeste Abweichungen */
+/** Reihenfolgetest: drei überlappende Teillisten desselben Zeitpunkts (t = 1) mit allen Abweichungen (Tippfehler, leerer Standort, Defekte …) */
 export function erzeugeReihenfolgeListen(welt, seed = welt.seed) {
   const V = verlauf(welt, seed, 12), r = zufall(seed * 97 + 5), ids = welt.kunden.map(k => k.id);
   const teil = (a, b) => new Set(ids.filter((_, i) => { const x = (i * 0.618 + r() * 0.01) % 1; return x >= a && x < b; }));
   const T = [[0, 0.6], [0.3, 0.9], [0.5, 1.01]];
-  return T.map(([a, b], i) => { const s = teil(a, b); if (i === 2) for (const id of teil(0, 0.1)) s.add(id); return listeBauen(welt, V, 1, seed * 1000 + 900 + i, { name: `Reihenfolge-${'ABC'[i]}.xlsx`, vollstaendig: false, kunden: s, ordnungsfest: true }); });
+  return T.map(([a, b], i) => { const s = teil(a, b); if (i === 2) for (const id of teil(0, 0.1)) s.add(id); return listeBauen(welt, V, 1, seed * 1000 + 900 + i, { name: `Reihenfolge-${'ABC'[i]}.xlsx`, vollstaendig: false, kunden: s }); });
 }
 export const tabelle = L => [KOPF18, ...L.zeilen];
 
