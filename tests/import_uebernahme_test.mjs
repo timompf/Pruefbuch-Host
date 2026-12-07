@@ -5,6 +5,7 @@ import fs from 'fs'; import path from 'path'; import { fileURLToPath, pathToFile
 import { kundenPlanen } from '../web/js/kundenplan.js';
 import { aenderungenAus, WAHL_KUNDE } from '../web/js/importaenderungen.js';
 import { anwenden, FEHLER_STAND } from '../web/js/importuebernahme.js';
+import { speicherNeu, zustand } from './helfer/speicher.mjs';
 
 const BASIS = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 let ok = 0, nok = 0;
@@ -17,30 +18,7 @@ const BENUTZER = [{ name: 'Jörg Müller', kuerzel: 'JM' }, { name: 'Anna Fische
 const OHNE = 'Kein Wartungsvertrag';
 const klon = x => JSON.parse(JSON.stringify(x));
 
-// ---------- In-Memory-Speicher mit demselben Vertrag wie der Adapter über speicher.js (Felder, Versionen, „dirty“, Löschvermerk)
-function speicherNeu(start = []) {
-  const recs = new Map();
-  for (const r of start) recs.set(r.id, { id: r.id, art: r.art, d: klon(r.d), v: r.v ?? 1, weg: !!r.weg, dirty: klon(r.dirty || {}), wegDirty: false });
-  let aufrufe = 0;
-  const s = {
-    recs, wirfBei: 0, schreibAufrufe: () => aufrufe,
-    hol: id => { const r = recs.get(id); return r && !r.weg ? { ...klon(r.d), id: r.id, _v: r.v } : null; },
-    alle: art => [...recs.values()].filter(r => r.art === art && !r.weg).map(r => ({ ...klon(r.d), id: r.id, _v: r.v })),
-    speichere(art, id, felder) {
-      aufrufe++;
-      if (s.wirfBei && aufrufe === s.wirfBei) throw new Error('Speicher voll (Test)');
-      let r = recs.get(id); if (!r) { r = { id, art, d: {}, v: 0, weg: false, dirty: {}, wegDirty: false }; recs.set(id, r); }
-      for (const [k, v] of Object.entries(felder)) { if (k === 'id' || k === '_v') continue; if (JSON.stringify(r.d[k]) === JSON.stringify(v)) continue; r.d[k] = v === undefined ? null : klon(v); r.dirty[k] = 1; }
-      if (r.weg && Object.keys(felder).length) { r.weg = false; r.wegDirty = false; }
-      return id;
-    },
-    schnappschuss: id => { const r = recs.get(id); return r ? klon({ d: r.d, dirty: r.dirty, weg: r.weg, wegDirty: r.wegDirty, v: r.v }) : null; },
-    zuruecksetzen(id, snap) { const r = recs.get(id); Object.assign(r, klon(snap)); },
-    entferne(id) { const r = recs.get(id); if (r && r.v === 0) { recs.delete(id); return true; } return false; },
-  };
-  return s;
-}
-const zustand = s => JSON.stringify([...s.recs.values()].sort((a, b) => a.id.localeCompare(b.id)));
+// ---------- In-Memory-Speicher mit demselben Vertrag wie der Adapter über speicher.js (gemeinsam mit dem Simulator: tests/helfer/speicher.mjs)
 /** Bestand für kundenPlanen wie dbStand() in kundenimport.js */
 const dbAus = (s, typen = TYPEN) => ({
   kunden: s.alle('kunde'), objekte: s.alle('objekt'), anlagen: s.alle('anlage').map(a => ({ ...a, ehemalig: !!a.ehemalig, gekuendigt: a.gekuendigt || null })),
@@ -498,6 +476,67 @@ const anlagenVon = (s, kid) => { const o = s.alle('objekt').filter(x => x.kunde 
   pruefe(!A.ops.some(o => o.id === 'a1'), 'Kündigung abgewählt: weder Quartale noch Intervall geschrieben', A.ops.filter(o => o.id === 'a1').map(o => o.felder));
   const A2 = aenderungenAus(P, wahlStandard(P), ctxFuer(s)), f = A2.ops.find(o => o.id === 'a1')?.felder || {};
   pruefe(f.vertrag === OHNE && JSON.stringify(f.soll) === '[false,false,false,false]' && f.intervall === 12 && f.gekuendigt, 'Kündigung angenommen: Quartale aus, Intervall aus der Datei mit der Kündigung', f);
+}
+// ---------- Task 9 (Simulator-Befund B5): Klärungsfall aus Rückfrage „später“ bleibt bei Wiederholung unverändert, auch wenn sich nur die
+// Anzeigeangaben des Gegenstücks (Kunden-/Objektname im Bestand) geändert haben – entscheidend sind die Zeilen der Datei
+{
+  const s = speicherNeu([
+    { id: 'k1', art: 'kunde', d: { name: 'Alpha GmbH', nr: '100', strasse: 'Weg 1', plz: '30159', ort: 'Hannover' } }, { id: 'o1', art: 'objekt', d: { kunde: 'k1', name: 'Haus A' } },
+    { id: 'a1', art: 'anlage', d: { objekt: 'o1', typ: 'BMA', anr: '777', vertrag: 'Basis' } },
+    { id: 'k2', art: 'kunde', d: { name: 'Beta AG', nr: '200', strasse: 'Ring 2', plz: '30159', ort: 'Hannover' } }, { id: 'o2', art: 'objekt', d: { kunde: 'k2', name: 'Werk' } },
+    { id: 'a2', art: 'anlage', d: { objekt: 'o2', typ: 'EMA', anr: '201', vertrag: 'Basis' } }]);
+  const rows = [z('Beta AG', '200', 'Werk', { str: 'Ring 2', typ: 'EMA', anr: '201' }), z('Beta AG', '200', 'Werk', { str: 'Ring 2', anr: '777' })];
+  let P = planen(s, rows); const rf = P.rueckfragen.find(r => r.fall === 'neu');
+  let A = aenderungenAus(P, wahlStandard(P, { rueckfragen: { [rf.schluessel]: 'spaeter' } }), ctxFuer(s));
+  const r = anwenden(A.ops, s, { stand: A.stand });
+  pruefe(r.ok && s.alle('klaerung').length === 1, 'B5 Rückfrage „später“ → Klärungsfall', r);
+  s.speichere('objekt', 'o1', { name: 'Haus A (Altbau)' }); s.speichere('kunde', 'k1', { name: 'Alpha Gebäudetechnik GmbH' });
+  P = planen(s, rows); const rf2 = P.rueckfragen.find(r => r.fall === 'neu');
+  A = aenderungenAus(P, wahlStandard(P, { rueckfragen: { [rf2.schluessel]: 'spaeter' } }), ctxFuer(s));
+  pruefe(!A.ops.length, 'B5 Wiederholung: Gegenstück nur umbenannt → keine Änderung am Klärungsfall', A.ops.map(o => `${o.op} ${o.art}: ${o.grund}`));
+}
+// ---------- Task 9 (B8/B9): Objektangaben aus allen Zeilen – Wiederholung ändert nichts
+{
+  const start = () => speicherNeu([
+    { id: 'k1', art: 'kunde', d: { name: 'Alpha GmbH', nr: '100', strasse: 'Weg 1', plz: '30159', ort: 'Hannover' } }, { id: 'o1', art: 'objekt', d: { kunde: 'k1', name: 'Haus A', strasse: '', plz: '', ort: '', zone: '' } },
+    { id: 'a1', art: 'anlage', d: { objekt: 'o1', typ: 'BMA', anr: '1', vertrag: 'Basis' } }]);
+  const s = start();
+  const rows = [z('Alpha GmbH', '100', 'Haus A', { typ: 'EMA', anr: '2', sstr: 'Gartenweg 4', sort: '30159 Hannover', zone: '4' }),
+    z('Beta AG', '200', 'Werk', { str: 'Ring 2', anr: '21' }), z('Beta AG', '200', 'Werk', { str: 'Ring 2', typ: 'EMA', anr: '22', zone: '7', sstr: 'Ring 2', sort: '30159 Hannover' })];
+  const { r } = importiere(s, rows);
+  const o1 = s.hol('o1'), werk = s.alle('objekt').find(o => o.name === 'Werk');
+  pruefe(r.ok && o1.strasse === 'Gartenweg 4' && o1.zone === '4' && werk?.zone === '7', 'B8/B9 Objekt: leere Anschrift/Zone aus der Zeile der neuen Anlage bzw. aus späterer Zeile ergänzt', [o1, werk]);
+  const P = planen(s, rows), A = aenderungenAus(P, wahlStandard(P), ctxFuer(s));
+  pruefe(!A.ops.length, 'B8/B9 Wiederholung: keine Änderung', A.ops.map(o => `${o.op} ${o.art} ${o.id}: ${JSON.stringify(o.felder)}`));
+  const s2 = start(), P2 = planen(s2, [rows[0]]);
+  const A2 = aenderungenAus(P2, wahlStandard(P2, { aenderungAus: new Set([`${P2.zeilen[0].zeile}|0|oadr`, `${P2.zeilen[0].zeile}|0|zone`]) }), ctxFuer(s2));
+  const A3 = aenderungenAus(P2, wahlStandard(P2, { aenderungAus: new Set([`${P2.zeilen[0].zeile}|0|zone`]) }), ctxFuer(s2)), fo = A3.ops.find(o => o.id === 'o1')?.felder || {};
+  pruefe(!A2.ops.some(o => o.art === 'objekt') && fo.strasse === 'Gartenweg 4' && !('zone' in fo), 'B8 Ergänzung einzeln abwählbar', [A2.ops, fo]);
+}
+// ---------- Task 9 (B10): Rückfrage „später“ zu einer ANr, die weiter oben in derselben Datei neu angelegt wird: Kandidat ist die neue Anlage
+{
+  const s = speicherNeu([]);
+  const rows = [z('Gamma KG', '300', 'Halle', { str: 'Allee 3', anr: '555' }), z('Delta OHG', '400', 'Lager', { str: 'Ring 4', typ: 'EMA', anr: '555' })];
+  let P = planen(s, rows); const rf = P.rueckfragen[0];
+  let A = aenderungenAus(P, wahlStandard(P, { rueckfragen: { [rf.schluessel]: 'spaeter' } }), ctxFuer(s));
+  const r = anwenden(A.ops, s, { stand: A.stand }), neu555 = s.alle('anlage').find(a => a.anr === '555'), f = s.alle('klaerung')[0];
+  pruefe(r.ok && rf.quelle === 'datei' && neu555 && JSON.stringify(f?.kandidaten) === JSON.stringify([neu555.id]), 'B10 Kandidat = in diesem Import angelegte Anlage', [rf.quelle, f?.kandidaten, neu555?.id]);
+  P = planen(s, rows); const rf2 = P.rueckfragen.find(x => x.fall === 'neu');
+  A = aenderungenAus(P, wahlStandard(P, { rueckfragen: rf2 ? { [rf2.schluessel]: 'spaeter' } : {} }), ctxFuer(s));
+  pruefe(!A.ops.length, 'B10 Wiederholung: Klärungsfall unverändert', A.ops.map(o => `${o.op} ${o.art}: ${o.grund}`));
+}
+// B10b: dasselbe, wenn die obere Zeile einer vorhandenen Anlage ohne ANr zugeordnet wird (ANr wird ergänzt)
+{
+  const s = speicherNeu([{ id: 'k1', art: 'kunde', d: { name: 'Alpha GmbH', nr: '100', strasse: 'Weg 1', plz: '30159', ort: 'Hannover' } }, { id: 'o1', art: 'objekt', d: { kunde: 'k1', name: 'Haus A' } },
+    { id: 'a1', art: 'anlage', d: { objekt: 'o1', typ: 'BMA', anr: '', vertrag: 'Basis' } }]);
+  const rows = [z('Alpha GmbH', '100', 'Haus A', { anr: '555' }), z('Delta OHG', '400', 'Lager', { str: 'Ring 4', typ: 'EMA', anr: '555' })];
+  let P = planen(s, rows); const rf = P.rueckfragen.find(x => x.fall === 'neu');
+  let A = aenderungenAus(P, wahlStandard(P, { rueckfragen: { [rf.schluessel]: 'spaeter' } }), ctxFuer(s));
+  const r = anwenden(A.ops, s, { stand: A.stand }), f = s.alle('klaerung')[0];
+  pruefe(r.ok && s.hol('a1').anr === '555' && JSON.stringify(f?.kandidaten) === '["a1"]', 'B10b Kandidat = zugeordnete Anlage der oberen Zeile', [s.hol('a1').anr, f?.kandidaten]);
+  P = planen(s, rows); const rf2 = P.rueckfragen.find(x => x.fall === 'neu');
+  A = aenderungenAus(P, wahlStandard(P, { rueckfragen: rf2 ? { [rf2.schluessel]: 'spaeter' } : {} }), ctxFuer(s));
+  pruefe(!A.ops.length, 'B10b Wiederholung: Klärungsfall unverändert', A.ops.map(o => `${o.op} ${o.art}: ${o.grund}`));
 }
 console.log(`Übernahme: ${ok} bestanden, ${nok} fehlgeschlagen`);
 process.exit(nok ? 1 : 0);

@@ -26,8 +26,9 @@ export function klId(s) {
 /** Inhalt eines Imports ohne Zeilennummern (Reihenfolge der Datei ändert nichts am Fall) */
 const ohneZeile = x => Array.isArray(x) ? x.map(ohneZeile) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).filter(([k]) => k !== 'zeile' && k !== 'ob').map(([k, v]) => [k, ohneZeile(v)])) : x;
 const gleich = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-/** Vergleichsform eines Imports: ohne Zeilennummern, Zeilen als Menge (umsortierte Datei = gleicher Inhalt) */
-const inhalt = imp => { const x = ohneZeile(imp); if (x && Array.isArray(x.zeilen)) x.zeilen = x.zeilen.map(r => JSON.stringify(r)).sort(); return JSON.stringify(x); };
+/** Vergleichsform eines Imports: ohne Zeilennummern, Zeilen als Menge (umsortierte Datei = gleicher Inhalt); ohne die Anzeigeangaben des Gegenstücks
+ *  einer Rückfrage (`rueckfrage`: Kunden-/Objektname aus dem Bestand) – sie ändern sich mit dem Bestand, nicht mit der Datei (Wiederholung ändert nichts) */
+const inhalt = imp => { const x = ohneZeile(imp); if (x && typeof x === 'object') delete x.rueckfrage; if (x && Array.isArray(x.zeilen)) x.zeilen = x.zeilen.map(r => JSON.stringify(r)).sort(); return JSON.stringify(x); };
 
 /**
  * Änderungsliste aus Plan und Entscheidungen.
@@ -99,7 +100,7 @@ export function aenderungenAus(P, wahl = {}, ctx = {}) {
     op('klaerung', vorh.id, felder, `Klärungsfall „${k.grund}“ wieder offen`, { klaerungenAktualisiert: 1 }); klaerungen.push({ ...vorh, ...felder });
   };
 
-  const kunden = {}, objekte = {};
+  const kunden = {}, objekte = {}, neuO = new Set(), neuAnlage = new Map();   // neuAnlage: `${zeile}|${typ}` → Kennung der in diesem Import angelegten Anlage
   const objektVon = (kid, bez) => {   // vorhandenes Objekt des Kunden mit gleichem Namen (wie bisher: ohne Satzzeichen, klein)
     if (!objIdx) { objIdx = new Map(); for (const o of alle('objekt')) { const k = `${o.kunde}|${normO(o.name)}`; if (!objIdx.has(k)) objIdx.set(k, o.id); } }
     return objIdx.get(`${kid}|${normO(bez)}`);
@@ -154,7 +155,9 @@ export function aenderungenAus(P, wahl = {}, ctx = {}) {
       if (!schreibt) return;
       if (rf && rf.fall === 'neu' && rw === 'spaeter') {   // Rückfrage doppelte ANr „später“: Anlage nicht anlegen, Klärungsfall
         if (z.kundeDb) braucht(z.kundeDb);
-        klaerung({ schluessel: rf.schluessel, art: 'anlage', grund: 'doppelte Anlagennummer', zeilen: [z.zeile], kandidaten: rf.vorhanden?.id ? [rf.vorhanden.id] : [],
+        // Gegenstück aus derselben Datei, das dieser Import neu anlegt: dessen neue Kennung ist der Kandidat (sonst fände erst die Wiederholung ihn)
+        const gegen = rf.vorhanden?.id || rf.vorhanden?.dbId || neuAnlage.get(`${rf.vorhanden?.zeile}|${rf.vorhanden?.typ}`) || '';
+        klaerung({ schluessel: rf.schluessel, art: 'anlage', grund: 'doppelte Anlagennummer', zeilen: [z.zeile], kandidaten: gegen ? [gegen] : [],
           import: { kunde: { name: w.name, nr: w.nr || '', nrs: [...z.nrs], kz: w.kz || '', strasse: z.adr?.strasse || '', plz: z.adr?.plz || '', ort: z.adr?.ort || '', dbId: kid || null },
             zeilen: [{ zeile: z.zeile, ...z.roh }], anlage: { zeile: z.zeile, ob: i, typ: ob.typ, typName: ob.typName, anr: ob.anr, objekt: w.bez },
             rueckfrage: { vorhanden: klon(rf.vorhanden), importiert: klon(rf.importiert), unterschiede: [...(rf.unterschiede || [])] } } });
@@ -163,18 +166,28 @@ export function aenderungenAus(P, wahl = {}, ctx = {}) {
       if (z.kundeDb) braucht(z.kundeDb);
       const okey = `${kid}|${normO(w.bez)}`;
       let oid = objekte[okey];
-      if (!oid && z.kundeDb) { oid = objektVon(kid, w.bez); if (oid) braucht(oid); }
+      if (!oid && z.kundeDb) { oid = ob.objektDb && hol(ob.objektDb)?.kunde === kid ? ob.objektDb : objektVon(kid, w.bez); if (oid) braucht(oid); }
       if (!kid) return;   // ohne Kunde nie ein Objekt/eine Anlage schreiben (kein objekt { kunde: undefined })
+      if (oid && !neuO.has(oid)) {   // vorhandenes Objekt: Zone und leere Anschrift aus der Zeile (Spec 4.7: nur leere Felder, einzeln abwählbar)
+        const fo = {};
+        for (const d of ob.diff || []) { if (d.ziel !== 'objekt' || abgewaehlt.has(`${z.zeile}|${i}|${d.k}`)) continue; if (d.k === 'zone') fo.zone = d.wert; if (d.k === 'oadr') Object.assign(fo, { strasse: d.wert.strasse, plz: d.wert.plz, ort: d.wert.ort }); }
+        if (Object.keys(fo).length) { adrSchutz(hol(oid), fo); if (Object.keys(fo).length) op('objekt', oid, fo, `Objekt (Zeile ${z.zeile})`, { objekteGeaendert: 1 }); }
+      } else if (oid) {   // in diesem Import neu angelegtes Objekt: leere Zone und leere Anschrift aus späteren Zeilen desselben Objekts (sonst ergänzt erst die Wiederholung)
+        const f = ops.get(oid).felder;
+        if (!txt(f.zone) && w.fz) f.zone = w.fz;
+        if (!ADR.some(k => txt(f[k])) && ADR.some(k => txt(z.objAdr?.[k]))) for (const k of ADR) f[k] = z.objAdr?.[k] || '';
+      }
       if (!oid) {
         const ap = w.ap ? [{ name: w.ap, telefon: w.aptel || '', email: w.apmail || '', haupt: true }] : [];
         const notiz = (z.zusatz || []).map(([t, v]) => `${t}: ${v}`).join('\n');
-        oid = uid('objekt');
+        oid = uid('objekt'); neuO.add(oid);
         op('objekt', oid, { kunde: kid, name: w.bez, strasse: z.objAdr?.strasse || '', plz: z.objAdr?.plz || '', ort: z.objAdr?.ort || '', zone: w.fz || '', kontakte: ap,
           ...(w.ap ? { hname: w.ap, htel: w.aptel || '', hmail: w.apmail || '' } : {}), ...(notiz ? { notiz } : {}) }, `neues Objekt „${w.bez}“ (Zeile ${z.zeile})`, { objekteNeu: 1 }, true);
       }
       objekte[okey] = oid;
       const kurz = typen[ob.typ]?.kurz || ob.typ;
-      op('anlage', uid('anlage'), { objekt: oid, typ: ob.typ, bez: `${kurz}${ob.anr ? ' ' + ob.anr : ''}`, anr: ob.anr, knr: z.knr || '', techniker: z.techniker, vertrag: z.vertrag || '', soll: z.soll || [true, true, true, true],
+      const aid = uid('anlage'); neuAnlage.set(`${z.zeile}|${ob.typ}`, aid);
+      op('anlage', aid, { objekt: oid, typ: ob.typ, bez: `${kurz}${ob.anr ? ' ' + ob.anr : ''}`, anr: ob.anr, knr: z.knr || '', techniker: z.techniker, vertrag: z.vertrag || '', soll: z.soll || [true, true, true, true],
         ...(z.intervall ? { intervall: z.intervall } : {}), zeit: z.zeit, hersteller: w.her || '', modell: w.typ || '', gruppen: [], netz: [], steuer: [], seiten: {}, importiert: { datei, datum, zeile: z.zeile } },
       `neue Anlage ${ob.typName}${ob.anr ? ' ' + ob.anr : ''} (Zeile ${z.zeile})`, { anlagenNeu: 1 }, true);
     });
