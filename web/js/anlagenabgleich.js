@@ -49,9 +49,10 @@ export function anlagenErkennen(Z, dbA, { typen = {}, extra = {}, fest = '' } = 
   // Ergebnis je Kunde, Bezeichnung und Standort einmal: Map(Objekt-ID → 'gleich'|'aehnlich'|'konflikt')
   // Standorte je Kunde und Objektbezeichnung aus allen Zeilen der Datei (Hinweis auf zwei gleichnamige Objekte an verschiedenen Standorten)
   const staende = new Map(); for (const z of Z) if (z.kundeDb && z.stand) { const k = `${z.kundeDb}|${alnum(z.w.bez)}`; if (!staende.has(k)) staende.set(k, []); staende.get(k).push(z); }
+  const ohneStand = new Map(); for (const z of Z) if (z.kundeDb && !z.stand) for (const o of z.ob) { const k = `${z.kundeDb}|${alnum(z.w.bez)}|${o.typ}`; if (!ohneStand.has(k)) ohneStand.set(k, []); ohneStand.get(k).push(z); }
   const oCache = new Map();
   const objekte = x => {
-    const key = `${x.k}|${x.z.w.bez}|${adrKey(x.z.stand)}`; let m = oCache.get(key); if (m) return m;
+    const key = `${x.k}|${x.z.w.bez}|${adrKey(x.z.stand)}|${x.ob.typ}`; let m = oCache.get(key); if (m) return m;
     // Bezeichnung oder ein gemerkter Alias (objekt.aliase: Schreibweise einer früheren Datei, unter der dort eine neue Anlage angelegt wurde) gleich → gleich
     const stufeVon = o => (o.aliase || []).some(n => bezVergleich(x.z.w.bez, n).stufe === 'gleich') ? 'gleich' : bezVergleich(x.z.w.bez, o.name || '').stufe;
     const L = [...new Set(objIdx.get(x.k)?.get(bezStrikt(x.z.w.bez)) || [])].map(o => [o, stufeVon(o)]).filter(([, s]) => s !== 'verschieden');
@@ -81,7 +82,10 @@ export function anlagenErkennen(Z, dbA, { typen = {}, extra = {}, fest = '' } = 
     for (const [o, s] of L) {
       if (m.has(o.id)) continue;
       if (pass(o)) m.set(o.id, s);
-      else if (s === 'gleich' && !L.some(([b]) => b !== o && pass(b)) && !(staende.get(`${x.k}|${alnum(x.z.w.bez)}`) || []).some(z2 => z2 !== x.z && adrV(z2.stand, o) !== 'widerspruch')) m.set(o.id, s);
+      // Spec 4.7 (einziges gleichnamiges Objekt, Standort widerspricht: zuordnen, Anschrift bleibt) – nicht, wenn eine andere Zeile derselben Datei das Objekt
+      // mit passendem Standort nennt oder (Fix-Runde 2) eine andere Zeile gleichen Typs dafür ohne Standort hat: dann gibt es zwei solche Anlagen
+      else if (s === 'gleich' && !L.some(([b]) => b !== o && pass(b)) && !(staende.get(`${x.k}|${alnum(x.z.w.bez)}`) || []).some(z2 => z2 !== x.z && adrV(z2.stand, o) !== 'widerspruch')
+        && !(ohneStand.get(`${x.k}|${alnum(x.z.w.bez)}|${x.ob.typ}`) || []).some(z2 => z2 !== x.z)) m.set(o.id, s);
       else m.set(o.id, s === 'gleich' ? 'gleich-konflikt' : 'konflikt');   // Standort widerspricht (ähnlich, oder gleich bei passendem anderem Objekt): nie Zuordnung, nur Rückfall-Kandidat eines Klärungsfalls
     }
     oCache.set(key, m); return m;
