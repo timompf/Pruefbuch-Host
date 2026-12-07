@@ -394,8 +394,10 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
       return v.includes('widerspruch') ? 'widerspruch' : v.every(x => x === 'gleich') ? 'gleich' : 'ergaenzbar';
     };
     // Nr., die in derselben Datei auch ein anderer Kundenname führt (fremde Nr., z. B. Tippfehler): zählt nicht, wenn die Gruppe eine eigene Nr. hat (Fix-Runde 2)
-    const eigeneNrs = nrs.filter(n => (nrNamenDatei.get(n.toLowerCase()) || new Set()).size < 2), nrsK = eigeneNrs.length ? eigeneNrs : nrs;
-    const nrK = new Set(); for (const n of nrsK) for (const k of dbNr[n.toLowerCase()] || []) nrK.add(k);
+    // – nur wenn die eigenen Nrn. einen Bestandskunden treffen; sonst wie bisher alle Nrn. (fremde Nr. → Klärungsfall „gleiche Kunden-Nr., anderer Name“)
+    const nrKvon = L_ => { const s = new Set(); for (const n of L_) for (const k of dbNr[n.toLowerCase()] || []) s.add(k); return s; };
+    const eigeneNrs = nrs.filter(n => (nrNamenDatei.get(n.toLowerCase()) || new Set()).size < 2);
+    let nrK = nrKvon(eigeneNrs); if (!nrK.size) nrK = nrKvon(nrs);
     if (nrK.size > 1) return { stufe: 'klaerung', kandidaten: [...nrK], grund: 'mehrere mögliche Bestandskunden', erkanntUeber: 'Kunden-Nr.', hinweise: [] };
     if (nrK.size === 1) {
       const [k] = nrK, nrT = nrs.find(n => kNrs(k).some(x => x.toLowerCase() === n.toLowerCase())), nv = nameVergleich(name, k.name), av = adrGegen(k);

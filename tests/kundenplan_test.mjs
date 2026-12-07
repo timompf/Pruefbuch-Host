@@ -756,6 +756,11 @@ pruefe(!rk(p), '„keine“ bei gekündigter Anlage: keine Reaktivierung');
   const rV = [H, z('Karin Vogt KG', '73570', 'Halle', { ...SP, anr: 'V1' }), z('Karin Vogt KG', '45237', 'Halle', { ...SP, anr: 'V2' }), z('Bäckerei Ohm GmbH', '73570', 'Laden', { str: 'Weg 9', ort: '30159 Hannover', anr: 'O1' })];
   p = kundenPlanen(rV, {}, DB({ kunden: [KV] })); const p2 = kundenPlanen(rV, {}, DB({ kunden: [KV, KO] }));
   pruefe(kd(p, 0).stufe === 'sicher' && kd(p, 0).dbId === 'kv' && kd(p2, 0).stufe === 'sicher' && kd(p2, 0).dbId === 'kv', `D fremde Nr. aus der Datei zählt nicht bei der Erkennung (${JSON.stringify([kd(p, 0), kd(p2, 0)])})`);
+  // Gegenprobe (Simulator Seeds 6/11/17): neue Firma mit eigener, unbekannter Nr. und der Nr. eines Bestandskunden anderen Namens, die die Datei auch dort führt →
+  // bleibt Klärungsfall „gleiche Kunden-Nr., anderer Name“ (keine neue Firma mit fremder Nr.)
+  const rS = [H, z('Steinkamp Betrieb GmbH', '55501', 'Werk', { str: 'Weg 4', ort: '30159 Hannover', anr: 'S1' }), z('Steinkamp Betrieb GmbH', '45237', 'Werk', { str: 'Weg 4', ort: '30159 Hannover', anr: 'S2' }), z('Karin Vogt KG', '45237', 'Halle', { ...SP, anr: 'V2' })];
+  p = kundenPlanen(rS, {}, DB({ kunden: [KV] }));
+  pruefe(kd(p, 0).stufe === 'klaerung' && kd(p, 0).grund === 'gleiche Kunden-Nr., anderer Name', `D neue Firma mit fremder Nr. eines Bestandskunden: Klärungsfall (${JSON.stringify([kd(p, 0), p.zeilen[0].nrs])})`);
 }
 // Fix-Runde 2, Punkt D (Simulator Seed 1, Liste 11, FN): doppelte, gekürzte Zeile ohne ANr (gleicher Kunde, gleiches Objekt, gleicher Typ), deren Anlage
 // schon eine andere Zeile der Datei über die ANr hat → „steht schon in Zeile …“ statt neuer Anlage
