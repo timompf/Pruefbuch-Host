@@ -906,20 +906,24 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
   // Runde 4: Anlage mit derselben ANr und demselben Typ wie eine dieser Liste zugeordnete Anlage (beim selben oder einem anderen Kunden) – mögliches Doppel
   // (Rückfrage „zusätzliche Anlage“ bei umgezogenem Objekt bzw. bei einem aus fremder Kunden-Nr. neu angelegten Kunden), kein Wegfall: nicht vorschlagen
   // (falscher Kündigungsvorschlag wiegt wie eine Falschzusammenführung; Doppel-ANr. ist nach Spec 4.4 ohnehin Rückfrage-Fall)
-  const zwilling = new Set(); for (const id of Z.flatMap(z => z.ob.map(o => o.dbId).filter(Boolean))) { const a = aIdx.get(id); if (a && anrRein(a.anr)) zwilling.add(`${a.typ}|${anrRein(a.anr)}`); }
-  for (const a of dbA) if (anrRein(a.anr) && zwilling.has(`${a.typ}|${anrRein(a.anr)}`)) aDa.add(a.id);
+  // Runde 5 (I-2): diese möglichen Doppel werden nicht vorgeschlagen, aber sichtbar aufgeführt (moeglichDoppel: id → Grund) und in „nicht in dieser Liste“ gezählt
+  const moeglichDoppel = new Map();
+  const zwilling = new Map(); for (const id of Z.flatMap(z => z.ob.map(o => o.dbId).filter(Boolean))) { const a = aIdx.get(id); if (a && anrRein(a.anr) && !zwilling.has(`${a.typ}|${anrRein(a.anr)}`)) zwilling.set(`${a.typ}|${anrRein(a.anr)}`, a); }
+  for (const a of dbA) { const t = anrRein(a.anr) && zwilling.get(`${a.typ}|${anrRein(a.anr)}`); if (t && t.id !== a.id && !aDa.has(a.id)) moeglichDoppel.set(a.id, `mögliches Doppel (ANr ${a.anr} bei „${kName(t._kunde)}“, Objekt „${t._o.name || ''}“ in dieser Liste)`); }
   // Runde 4: eine Zeile desselben Kunden mit gleichem Typ und gleich benanntem, aber anderem Objekt gilt einer anderen bzw. einer neuen Anlage (z. B. Objekt
   // umgezogen, Rückfrage „zusätzliche Anlage“ hat es am neuen Standort angelegt, ANr gewechselt) – die Anlage im bisherigen Objekt ist ein mögliches Gegenstück
   const zeilenK = new Map(); for (const z of Z) if (z.kundeDb && z.status !== 'fehler' && z.kunde.stufe !== 'klaerung') { if (!zeilenK.has(z.kundeDb)) zeilenK.set(z.kundeDb, []); zeilenK.get(z.kundeDb).push(z); }
   for (const a of dbA) {
-    if (aDa.has(a.id) || a.ehemalig || !zeilenK.has(a._kunde)) continue;
-    if (zeilenK.get(a._kunde).some(z => z.ob.some(o => !o.doppelt && o.typ === a.typ && o.dbId !== a.id && (o.dbId ? aIdx.get(o.dbId)?.objekt : o.objektDb) !== a.objekt && bezVergleich(a._o.name || '', z.w.bez).stufe !== 'verschieden'))) aDa.add(a.id);
+    if (aDa.has(a.id) || moeglichDoppel.has(a.id) || a.ehemalig || !zeilenK.has(a._kunde)) continue;
+    const zz = zeilenK.get(a._kunde).find(z => z.ob.some(o => !o.doppelt && o.typ === a.typ && o.dbId !== a.id && (o.dbId ? aIdx.get(o.dbId)?.objekt : o.objektDb) !== a.objekt && bezVergleich(a._o.name || '', z.w.bez).stufe !== 'verschieden'));
+    if (zz) moeglichDoppel.set(a.id, `mögliches Doppel (gleichnamiges Objekt „${zz.w.bez}“ mit ${tName(a.typ)} in Zeile ${zz.zeile}, z. B. umgezogen)`);
   }
   const kIdx = new Map(dbK.map(k => [k.id, k])), kNameV = id => kIdx.get(id)?.name || '';
   const fehlend = dbA.filter(a => !a.ehemalig && !aDa.has(a.id)).map(a => ({ id: a.id, bez: a.bez, typ: a.typ, anr: a.anr || '', objekt: a._o.name || '', kunde: kNameV(a._kunde), kundeInListe: kDa.has(a._kunde), vertrag: a.vertrag || '' }));
   // Kündigung je Anlage (Spec 4.6): nur Anlagen mit Vertrag; vorgeschlagen nur, wenn die Liste als vollständig gilt (sonst nur gezählt)
   const kVon = new Map(dbA.map(a => [a.id, a._kunde]));
-  const ohneZeile = fehlend.filter(a => mitVertrag(a)).map(({ id, kunde, kundeInListe, objekt, anr, typ, vertrag, bez }) => ({ id, kunde, kundeInListe, objekt, anr, typ, vertrag, bez: bez || '',
+  const nichtVorgeschlagen = fehlend.filter(a => mitVertrag(a) && moeglichDoppel.has(a.id)).map(({ id, kunde, kundeInListe, objekt, anr, typ, vertrag, bez }) => ({ id, kunde, kundeInListe, objekt, anr, typ, vertrag, bez: bez || '', grund: moeglichDoppel.get(id) }));
+  const ohneZeile = fehlend.filter(a => mitVertrag(a) && !moeglichDoppel.has(a.id)).map(({ id, kunde, kundeInListe, objekt, anr, typ, vertrag, bez }) => ({ id, kunde, kundeInListe, objekt, anr, typ, vertrag, bez: bez || '',
     ...(!kundeInListe && aehnlichVon.has(kVon.get(id)) ? { aehnlich: [...aehnlichVon.get(kVon.get(id))] } : {}) }))
     .sort((x, y) => (x.kundeInListe - y.kundeInListe) || x.kunde.localeCompare(y.kunde, 'de') || x.objekt.localeCompare(y.objekt, 'de') || x.anr.localeCompare(y.anr, 'de') || String(x.id).localeCompare(String(y.id)));
   // Datei über MAX_ZEILEN: die nicht gelesenen Zeilen können zu Bestandsanlagen gehören – dann keine Kündigungsvorschläge (Liste gilt nicht als vollständig gelesen)
@@ -940,8 +944,8 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
     anlagenGeaendert: Z.filter(zaehlt).reduce((s, z) => s + z.ob.filter(o => o.vorhanden && o.diff.length).length, 0),
     anlagenVorhanden: Z.filter(zaehlt).reduce((s, z) => s + z.ob.filter(o => o.vorhanden && !o.diff.length).length, 0),
     doppelt: Z.reduce((s, z) => s + z.ob.filter(o => o.doppelt).length, 0), ohneDaten: ohneDaten.length,
-    kundenUmbenannt: new Set(Z.filter(z => z.umbenannt && z.status !== 'fehler').map(z => z.kundeDb)).size, reaktivieren: Z.filter(z => z.status !== 'fehler').reduce((s, z) => s + z.ob.filter(o => o.diff.some(d => d.k === 'ehemalig' || d.k === 'reaktivieren')).length, 0), kuendigen: kuendigen.length, nichtInListe: ohneZeile.length, entfaellt: Z.filter(z => z.status === 'entfaellt').length, neueTypen: Object.values(neueTypen).length };
-  return { zeilen: Z, spalten, glob, kopfzeile: k0 + 1, konflikte, klaerungen, rueckfragen, aehnlich, fehlend, kuendigen, nichtInListe: ohneZeile.length, wiederSichtbar, techniker: Object.values(tech), neueTypen: Object.values(neueTypen), summe,
+    kundenUmbenannt: new Set(Z.filter(z => z.umbenannt && z.status !== 'fehler').map(z => z.kundeDb)).size, reaktivieren: Z.filter(z => z.status !== 'fehler').reduce((s, z) => s + z.ob.filter(o => o.diff.some(d => d.k === 'ehemalig' || d.k === 'reaktivieren')).length, 0), kuendigen: kuendigen.length, nichtInListe: ohneZeile.length + nichtVorgeschlagen.length, entfaellt: Z.filter(z => z.status === 'entfaellt').length, neueTypen: Object.values(neueTypen).length };
+  return { zeilen: Z, spalten, glob, kopfzeile: k0 + 1, konflikte, klaerungen, rueckfragen, aehnlich, fehlend, kuendigen, nichtVorgeschlagen, nichtInListe: ohneZeile.length + nichtVorgeschlagen.length, wiederSichtbar, techniker: Object.values(tech), neueTypen: Object.values(neueTypen), summe,
     optionen: { einheit, techniker: opt.techniker || 'auto', technikerWahl: { ...(opt.technikerWahl || {}) }, unbekannteTypen: opt.unbekannteTypen || 'eigen', vollstaendig: !!opt.vollstaendig } };
 }
 
