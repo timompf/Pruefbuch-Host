@@ -397,5 +397,21 @@ const ROWS4 = [z('Jacobs Kunststoff GmbH', '7008', 'Spritzerei', { ort: '30880 L
   pruefe(!S.kundeVerschieden && JSON.stringify(E.kunde.nrs) === '[]' && KL.standardWahl(S)['kunde.nrs'] === 'links', 'Anlagen-Fall: Kunden-Nrn. standardmäßig vom vorhandenen Kunden', [S.kundeVerschieden, E.kunde.nrs, KL.standardWahl(S)['kunde.nrs']]);
 }
 
+// ---------- Runde 5, M-2: abgeleitete Objektanschrift (objekt.adresseVomKunden) – Standardwahl übernimmt die echte Anschrift aus dem Import (wie der Import selbst)
+{
+  const s = speicherNeu([K('k1', { name: 'Alpha GmbH', nr: '100', strasse: 'Weg 1', plz: '30159', ort: 'Hannover' }), O('o1', { kunde: 'k1', name: 'Haus 3', strasse: 'Weg 1', plz: '30159', ort: 'Hannover', adresseVomKunden: true }),
+    An('a1', { objekt: 'o1', typ: 'BMA', anr: '777', vertrag: 'Basis' }), An('a2', { objekt: 'o1', typ: 'BMA', anr: '777', vertrag: 'Basis' })]);
+  importiere(s, [z('Alpha GmbH', '100', 'Haus 3', { anr: '777', sstr: 'Lindenweg 9', sort: '30161 Hannover' })]);
+  const f = fall(s, x => x.art === 'anlage'), S = KL.seiten(f, ctxFuer(s), { links: 'a1' }), w = KL.standardWahl(S);
+  pruefe(f && w['objekt.strasse'] === 'rechts' && w['objekt.ort'] === 'rechts', 'M-2 Standardwahl: abgeleitete Objektanschrift → Anschrift aus dem Import', [f?.grund, w]);
+  const r = KL.entscheiden(f, 'zusammen', { links: 'a1' }, s, ctxFuer(s)), o = s.hol('o1');
+  pruefe(r.ok && o.strasse === 'Lindenweg 9' && o.adresseVomKunden === false, 'M-2 Zusammenführen: echte Anschrift übernommen, nicht mehr abgeleitet', [r.fehler, o]);
+  // eigene (nicht abgeleitete) Objektanschrift bleibt Standard „vorhanden“
+  const s2 = speicherNeu([K('k1', { name: 'Alpha GmbH', nr: '100', strasse: 'Weg 1', plz: '30159', ort: 'Hannover' }), O('o1', { kunde: 'k1', name: 'Haus 3', strasse: 'Weg 1', plz: '30159', ort: 'Hannover' }),
+    An('a1', { objekt: 'o1', typ: 'BMA', anr: '777', vertrag: 'Basis' }), An('a2', { objekt: 'o1', typ: 'BMA', anr: '777', vertrag: 'Basis' })]);
+  importiere(s2, [z('Alpha GmbH', '100', 'Haus 3', { anr: '777' })]);
+  const f2 = fall(s2, x => x.art === 'anlage'), w2 = f2 ? KL.standardWahl(KL.seiten(f2, ctxFuer(s2), { links: 'a1' })) : {};
+  pruefe(f2 && w2['objekt.strasse'] === 'links', 'M-2 eigene Objektanschrift: Standard bleibt „vorhanden“', w2);
+}
 console.log(`Klärungsliste: ${ok} bestanden, ${nok} fehlgeschlagen`);
 process.exit(nok ? 1 : 0);
