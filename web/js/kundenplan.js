@@ -380,6 +380,32 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
   }
   const nrText = k => k.nr ? ` (Kunden-Nr. ${k.nr})` : '';
   const nrNamenDatei = new Map(); for (const z of Z) { const n = txt(z.w.nr).toLowerCase(), nm = txt(z.w.name).toLowerCase(); if (n && nm) { if (!nrNamenDatei.has(n)) nrNamenDatei.set(n, new Set()); nrNamenDatei.get(n).add(nm); } }
+  // Runde 4 (I1, Simulator Seed 8): andere Gruppen derselben Datei mit ähnlichem Namen (Vorauswahl wie beim Bestand: gemeinsame Wörter bzw. gleicher Anfang)
+  let gIdx = null;
+  const gruppenIdx = () => {
+    if (gIdx) return gIdx;
+    gIdx = { w: new Map(), p: new Map(), info: new Map() };
+    for (const [gk, L_] of Object.entries(G)) { const nm = L_[0].w.name, ns = nameSchluessel(nm); if (!ns.woerter.length) continue;
+      gIdx.info.set(gk, { name: nm, nw: new Set(ns.woerter).size, kl: ns.woerter.join('').length, zh: zeichen(ns.woerter.join('')), adr: L_.map(z => z.adr).find(Boolean) || null, nrs: nrsVon(L_), zeilen: L_.map(z => z.zeile) });
+      for (const w of ns.woerter) merke(gIdx.w, w, gk); for (const c of [ns.woerter.join(''), ns.reihe.join('')]) merke(gIdx.p, c.slice(0, 3), gk); }
+    return gIdx;
+  };
+  const geschwister = (L, name, fAdr) => {
+    const I = gruppenIdx(), ns = nameSchluessel(name), qw = new Set(ns.woerter), ql = ns.woerter.join('').length, qh = zeichen(ns.woerter.join('')), gem = new Map(), kd = new Set(), eigen = L[0].gk;
+    for (const w of qw) for (const g of I.w.get(w) || []) gem.set(g, (gem.get(g) || 0) + 1);
+    for (const [g, c] of gem) { const n = I.info.get(g).nw; if (c === n || c === qw.size || c / (n + qw.size - c) >= 0.75) kd.add(g); }
+    for (const c of [ns.woerter.join(''), ns.reihe.join('')]) for (const g of I.p.get(c.slice(0, 3)) || []) { const i = I.info.get(g); if (zeichenAbstand(i.zh, qh) <= 0.15 * Math.max(i.kl, ql)) kd.add(g); }
+    kd.delete(eigen);
+    return [...kd].map(g => ({ gk: g, ...I.info.get(g) })).filter(g => g.nrs.length && nameVergleich(name, g.name).stufe !== 'verschieden' && (!g.adr || !fAdr.length || fAdr.every(a => adrVergleich(a, g.adr) !== 'widerspruch')));
+  };
+  // Kunde, dessen Anlagen alle aus den genannten Zeilen dieser Datei am selben Tag angelegt wurden (Herkunft, opt.herkunft) – die Realisierung jener Gruppe
+  let kAnl = null;
+  const ausZeilen = (k, zeilen) => {
+    const h = opt.herkunft; if (!h?.datei || !h?.datum || !zeilen.size) return false;
+    if (!kAnl) { kAnl = new Map(); const oK = new Map((db.objekte || []).map(o => [o.id, o.kunde])); for (const a of db.anlagen || []) { const kk = oK.get(a.objekt); if (!kk) continue; if (!kAnl.has(kk)) kAnl.set(kk, []); kAnl.get(kk).push(a); } }
+    const A_ = kAnl.get(k.id) || [];
+    return A_.length > 0 && A_.every(a => a.importiert && a.importiert.datei === h.datei && a.importiert.datum === h.datum && zeilen.has(a.importiert.zeile));
+  };
   /** Ein Kunde der Datei (Zeilen L, Kunden-Nrn. nrs) gegen den Bestand: {stufe: sicher|klaerung|neu, k?, kandidaten:[Kunde], grund, erkanntUeber, nrT?, hinweise, adrKonflikt?} */
   function kundeErkennen(L, nrs) {
     if (opt.kundeFest) {   // Klärungsliste (Spec 4.5): Entscheidung steht fest – vorhandener Kunde (Kennung) oder 'neu'
@@ -421,7 +447,9 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
     // Runde 3/4 (I1): ein Bestandskunde, dessen Nr. dieselbe Datei bei einem anderen Namen führt, scheidet als Namens-Kandidat nur aus, wenn seine Anschrift
     // widerspricht – sonst bleibt er Kandidat (Zwillinge an derselben Anschrift: „Wort fehlt“ ist nicht von einem anderen Kunden zu unterscheiden)
     const vergeben = k => kNrs(k).some(n => { const s = nrNamenDatei.get(n.toLowerCase()); return s && !s.has(name.toLowerCase()); });
+    const geschw = geschwister(L, name, fAdr), geschwZ = new Set(geschw.flatMap(g => g.zeilen));
     for (const k of kand) {
+      if (ausZeilen(k, geschwZ)) continue;   // Runde 4 (I1): Kunde einer ähnlichen Gruppe dieser Datei (heute aus ihr angelegt) – zählt als jene Gruppe (unten)
       const nv = nameVergleich(name, nachName.get(k) ?? k.name); if (nv.stufe === 'verschieden') continue;
       const av = adrGegen(k);
       if (av === 'widerspruch' && vergeben(k)) continue;
@@ -440,6 +468,13 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
     }
     // Name und Anschrift gleich (sicher) bei genau einem Kunden: Kandidaten mit widersprechender Anschrift sind andere Kunden (Tabelle 4.3) und kein Grund
     // für einen Klärungsfall – sonst kippt die sichere Zuordnung, sobald ein solcher Kunde (z. B. vom Import selbst) angelegt ist
+    // Runde 4 (I1, Simulator Seed 8): eine ähnlich benannte andere Gruppe derselben Datei an verträglicher Anschrift mit eigener Nr. (keine Nr. eines Kandidaten)
+    // ist ein weiterer möglicher Kunde – wie ein Bestandskunde nach Ruling I1; schon im ersten Import Klärungsfall (sonst ist die Wiederholung anders, sobald jener angelegt ist)
+    const realK = new Set(moeglich.map(m => m.k)), nrL = new Set(nrs.map(n => n.toLowerCase()));
+    const sib = geschw.filter(g => g.nrs.some(n => !nrL.has(n.toLowerCase()) && ![...(dbNr[n.toLowerCase()] || [])].some(k => realK.has(k))));
+    const kdS = moeglich.filter(m => !m.adrKonflikt).map(m => m.k);
+    if (sib.length && kdS.length) return { stufe: 'klaerung', kandidaten: kdS, grund: 'mehrere mögliche Bestandskunden', erkanntUeber: 'Name und Anschrift',
+      hinweise: [['warnung', `Ähnlicher Kunde in derselben Datei an verträglicher Anschrift: ${sib.slice(0, 3).map(g => `„${g.name}“ (Kunden-Nr. ${g.nrs.join(', ')}, Zeile ${g.zeilen[0]})`).join(', ')} – die Zuordnung zu „${kdS[0].name}“ ist nicht sicher.`]] };
     const sich = moeglich.filter(m => m.sicher);
     if (sich.length === 1 && moeglich.every(m => m.sicher || m.adrKonflikt)) moeglich.splice(0, moeglich.length, sich[0]);
     // Hinweise (ähnlicher Kunde mit anderer Anschrift) nur, wenn der Kunde neu angelegt wird

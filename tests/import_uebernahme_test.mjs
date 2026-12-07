@@ -663,5 +663,18 @@ const anlagenVon = (s, kid) => { const o = s.alle('objekt').filter(x => x.kunde 
   P = planen(s, rows); A = aenderungenAus(P, wahlStandard(P, wahlS(P)), ctxFuer(s));
   pruefe(!A.ops.length, 'I2 Wiederholung ohne Änderung (Schlüssel mit allen Nrn. der Zeile)', A.ops.map(o => `${o.op} ${o.art}: ${o.grund} ${o.felder?.schluessel || ''}`));
 }
+// ---------- Runde 4, I1 (Simulator Seed 8 Liste 12): Zeile ohne Nr. „Immobilien Pieper OHG“ (Name+Anschrift = Bestandskunde k87) neben einer ähnlich benannten Gruppe
+// derselben Datei an derselben Anschrift mit eigener, neuer Nr. („Immobilien Pieper Betrieb GmbH“ 93005). Nach Ruling I1 ist der Kunde dieser Gruppe – sobald er im
+// Bestand ist – Kandidat; damit Import 1 und Wiederholung gleich sind, ist die Zeile schon im ersten Import Klärungsfall (ähnlicher Kunde in derselben Datei);
+// der aus dieser Datei am selben Tag angelegte Kunde der anderen Gruppe ändert den Fall nicht.
+{
+  const s = speicherNeu([{ id: 'k87', art: 'kunde', d: { name: 'Immobilien Pieper OHG', nr: '27026', strasse: 'Birkenallee 82', plz: '31134', ort: 'Hildesheim' } }]);
+  const BA = { str: 'Birkenallee 82', ort: '31134 Hildesheim' }, opt = { herkunft: { datei: 'liste.xlsx', datum: '2026-12-06' } };
+  const rows = [z('Immobilien Pieper Betrieb GmbH', '93005', 'Lager', { ...BA, anr: 'P1' }), z('Immobilien Pieper OHG', '', 'Gebäude B', { ...BA, anr: 'P2' })];
+  let P = planen(s, rows, opt), A = aenderungenAus(P, wahlStandard(P), ctxFuer(s)); const r = anwenden(A.ops, s, { stand: A.stand });
+  pruefe(r.ok && P.zeilen[1].kunde.stufe === 'klaerung' && JSON.stringify(P.zeilen[1].kunde.kandidaten) === '["k87"]', 'I1/Seed 8: ähnliche Gruppe derselben Datei an derselben Anschrift → Klärungsfall schon im ersten Import', P.zeilen[1].kunde);
+  P = planen(s, rows, opt); A = aenderungenAus(P, wahlStandard(P), ctxFuer(s));
+  pruefe(!A.ops.length && P.zeilen[0].kunde.stufe === 'sicher', 'I1/Seed 8: Wiederholung ohne Änderung', [A.ops.map(o => `${o.op} ${o.art}: ${o.grund} ${JSON.stringify(o.felder?.kandidaten)}`), P.zeilen.map(x => x.kunde)]);
+}
 console.log(`Übernahme: ${ok} bestanden, ${nok} fehlgeschlagen`);
 process.exit(nok ? 1 : 0);
