@@ -253,6 +253,7 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
     // Eine Zeile ohne Kunde, aber mit Anlagendaten bleibt eine Fehlerzeile.
     if (!z.korrigiert && !['name', 'nr', 'bez', 'anr', 'aart', 'her', 'typ', 'sstr', 'sort', 'tech', 'wtyp'].some(f => z.w[f])) { ohneDaten.push(z.zeile); continue; }
     z.roh = Object.fromEntries(FELDER_EDIT.map(f => [f, z.w[f] || '']));
+    z.fp = zeilenFp(z);   // Runde 5 (C-1): Inhalts-Fingerabdruck der Zeile (Herkunft)
     const nm = z.w.name || '';
     if (nm && zmap[nm.toLowerCase()] && zmap[nm.toLowerCase()] !== nm) { z.m.push(['info', `Kunde „${nm}“ wird mit „${zmap[nm.toLowerCase()]}“ zusammengeführt.`]); z.w.name = zmap[nm.toLowerCase()]; }
     Z.push(z);
@@ -389,7 +390,7 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
     gIdx = { str: new Map(), strNr: new Map(), w: new Map(), p: new Map(), info: new Map() };
     for (const [gk, L_] of Object.entries(G)) { const nm = L_[0].w.name, ns = nameSchluessel(nm); if (!ns.woerter.length) continue;
       const adr = L_.map(z => z.adr).find(Boolean) || null, an = adr ? adrN(adr) : null, st = an?.str || '';
-      gIdx.info.set(gk, { name: nm, nw: new Set(ns.woerter).size, kl: ns.woerter.join('').length, zh: zeichen(ns.woerter.join('')), adr, nrs: nrsVon(L_), zeilen: L_.map(z => z.zeile) });
+      gIdx.info.set(gk, { name: nm, nw: new Set(ns.woerter).size, kl: ns.woerter.join('').length, zh: zeichen(ns.woerter.join('')), adr, nrs: nrsVon(L_), zeilen: L_.map(z => z.zeile), fps: L_.map(z => z.fp) });
       merke(gIdx.str, st, gk); merke(gIdx.strNr, `${st}|${an?.nr || ''}`, gk);
       if (!st) { for (const w of ns.woerter) merke(gIdx.w, w, gk); for (const c of [ns.woerter.join(''), ns.reihe.join('')]) merke(gIdx.p, c.slice(0, 3), gk); } }
     return gIdx;
@@ -407,13 +408,13 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
     kd.delete(eigen);
     return [...kd].map(g => ({ gk: g, ...I.info.get(g) })).filter(g => g.nrs.length && (!g.adr || !fAdr.length || fAdr.every(a => adrVergleich(a, g.adr) !== 'widerspruch')) && nameVergleich(name, g.name).stufe !== 'verschieden');
   };
-  // Kunde, dessen Anlagen alle aus den genannten Zeilen dieser Datei am selben Tag angelegt wurden (Herkunft, opt.herkunft) – die Realisierung jener Gruppe
+  // Kunde, dessen Anlagen alle aus Zeilen mit den genannten Inhalts-Fingerabdrücken dieser Datei am selben Tag angelegt wurden (Herkunft) – die Realisierung jener Gruppe
   let kAnl = null;
   const ausZeilen = (k, zeilen) => {
     const h = opt.herkunft; if (!h?.datei || !h?.datum || !zeilen.size) return false;
     if (!kAnl) { kAnl = new Map(); const oK = new Map((db.objekte || []).map(o => [o.id, o.kunde])); for (const a of db.anlagen || []) { const kk = oK.get(a.objekt); if (!kk) continue; if (!kAnl.has(kk)) kAnl.set(kk, []); kAnl.get(kk).push(a); } }
     const A_ = kAnl.get(k.id) || [];
-    return A_.length > 0 && A_.every(a => a.importiert && a.importiert.datei === h.datei && a.importiert.datum === h.datum && zeilen.has(a.importiert.zeile));
+    return A_.length > 0 && A_.every(a => a.importiert && a.importiert.datei === h.datei && a.importiert.datum === h.datum && zeilen.has(a.importiert.fp));   // Runde 5: über den Inhalt (fp), nicht die Zeilennummer
   };
   /** Ein Kunde der Datei (Zeilen L, Kunden-Nrn. nrs) gegen den Bestand: {stufe: sicher|klaerung|neu, k?, kandidaten:[Kunde], grund, erkanntUeber, nrT?, hinweise, adrKonflikt?} */
   function kundeErkennen(L, nrs) {
@@ -456,7 +457,7 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
     // Runde 3/4 (I1): ein Bestandskunde, dessen Nr. dieselbe Datei bei einem anderen Namen führt, scheidet als Namens-Kandidat nur aus, wenn seine Anschrift
     // widerspricht – sonst bleibt er Kandidat (Zwillinge an derselben Anschrift: „Wort fehlt“ ist nicht von einem anderen Kunden zu unterscheiden)
     const vergeben = k => kNrs(k).some(n => { const s = nrNamenDatei.get(n.toLowerCase()); return s && !s.has(name.toLowerCase()); });
-    const geschw = kand.size ? geschwister(L, name, fAdr) : [], geschwZ = new Set(geschw.flatMap(g => g.zeilen));   // nur nötig, wenn es Namens-Kandidaten gibt (Laufzeit)
+    const geschw = kand.size ? geschwister(L, name, fAdr) : [], geschwZ = new Set(geschw.flatMap(g => g.fps));   // nur nötig, wenn es Namens-Kandidaten gibt (Laufzeit)
     for (const k of kand) {
       if (ausZeilen(k, geschwZ)) continue;   // Runde 4 (I1): Kunde einer ähnlichen Gruppe dieser Datei (heute aus ihr angelegt) – zählt als jene Gruppe (unten)
       const nv = nameVergleich(name, nachName.get(k) ?? k.name); if (nv.stufe === 'verschieden') continue;
@@ -651,7 +652,6 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
   const proK = new Map(); for (const a of dbA) { if (!proK.has(a._kunde)) proK.set(a._kunde, []); proK.get(a._kunde).push(a); }
   const eigene = z => z.kundeDb ? proK.get(z.kundeDb) || [] : [];
   for (const z of Z) for (const ob of z.ob) Object.assign(ob, { vorhanden: false, diff: [], dbId: null, doppelt: null, imObjekt: false, perAnr: false });
-  for (const z of Z) z.fp = zeilenFp(z);   // Runde 5 (C-1): Inhalts-Fingerabdruck der Zeile (Herkunft)
   const { benutzt } = anlagenErkennen(Z, dbA, { typen, extra: VL.typen || {}, fest: opt.anlageFest, herkunft: opt.herkunft || null });
   const tName = k => typen[k]?.name || k || '';
   const kName = id => (dbK.find(k => k.id === id) || {}).name || '';

@@ -29,7 +29,10 @@ const gleich = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 /** Vergleichsform eines Imports: ohne Zeilennummern, Zeilen als Menge (umsortierte Datei = gleicher Inhalt); ohne die Anzeigeangaben des Gegenstücks
  *  einer Rückfrage (`rueckfrage`: Kunden-/Objektname aus dem Bestand) – sie ändern sich mit dem Bestand, nicht mit der Datei (Wiederholung ändert nichts) */
 const inhalt = imp => { const x = ohneZeile(imp); if (x && typeof x === 'object') delete x.rueckfrage; if (x && Array.isArray(x.zeilen)) x.zeilen = x.zeilen.map(r => JSON.stringify(r)).sort();
-  if (x?.kunde && Array.isArray(x.kunde.nrs)) { x.kunde.nrs = x.kunde.nrs.map(n => String(n).toLowerCase()).sort(); x.kunde.nr = ''; }   // Runde 5: Reihenfolge der Nrn. folgt der Zeilenfolge (erste Nr. = nrs[0])
+  // Runde 5: die Kundenangaben (Name, Nrn., Kürzel, Anschrift) und die Objektbezeichnung stammen aus der ersten Zeile des Falls – sie folgen der Zeilenfolge und sind in
+  // den Zeilen (als Menge verglichen) vollständig enthalten; verglichen wird davon nur der zugeordnete Bestandskunde
+  if (x?.kunde && typeof x.kunde === 'object') x.kunde = { dbId: x.kunde.dbId ?? null };
+  if (x?.anlage && typeof x.anlage === 'object') delete x.anlage.objekt;
   return JSON.stringify(x); };
 
 /**
