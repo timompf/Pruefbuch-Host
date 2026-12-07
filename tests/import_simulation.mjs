@@ -111,7 +111,7 @@ function bewerten(P, L, T, M, quelle) {
     const zs = LS.get(z.zeile);
     if (z.status === 'fehler') {
       const fm = z.m.filter(([s]) => s === 'fehler').map(([, t]) => t);
-      if (quelle === 'import') { M.fehlerzeilen.gesamt++; if (zs?.defekt) M.fehlerzeilen.absichtlich++; else if (zs?.abw?.includes('kundennr_leer') && fm.every(t => t === 'Kunden-Nr. fehlt.')) M.fehlerzeilen.ohneNrNeu++; else M.fehlerzeilen.unerwartet.push({ zeile: z.zeile, meldung: z.m.filter(([s]) => s === 'fehler').map(([, t]) => t).join(' ') }); }
+      if (quelle === 'import') { for (const id of zs?.anlageIds || []) T.fehlerzeilenSoll.add(id); M.fehlerzeilen.gesamt++; if (zs?.defekt) M.fehlerzeilen.absichtlich++; else if (zs?.abw?.includes('kundennr_leer') && fm.every(t => t === 'Kunden-Nr. fehlt.')) M.fehlerzeilen.ohneNrNeu++; else M.fehlerzeilen.unerwartet.push({ zeile: z.zeile, meldung: z.m.filter(([s]) => s === 'fehler').map(([, t]) => t).join(' ') }); }
       continue;
     }
     if (zs?.defekt && quelle === 'import') M.fehlerzeilen.unerwartet.push({ zeile: z.zeile, meldung: `absichtlich defekte Zeile (${zs.defekt}) nicht als Fehler erkannt` });
@@ -374,7 +374,7 @@ const listeTrifft = (dl, L, i) => dl.includes('@') ? dl === `${L.name.replace(/\
 // ---------------------------------------------------------------- ein Lauf (eine Politik über alle Listen)
 function lauf(welt, listen, politik, seed, { injektion = false, still = true } = {}) {
   const s = speicherNeu(G.bestandDatensaetze(welt), { schnell: true }), T = new Soll(welt, s), r = G.zufall(seed * 4099 + POLITIKEN.indexOf(politik));
-  T.erlaubtKuendigung = new Set(); T.fremdNr = new Map(); T.nutzerKunden = new Set();
+  T.erlaubtKuendigung = new Set(); T.fremdNr = new Map(); T.nutzerKunden = new Set(); T.fehlerzeilenSoll = new Set();
   for (const L of listen) T.listen.set(L.name, new Map(L.soll.map(x => [x.zeile, x])));
   const ADR = new Map(), HIST = new Map();
   for (const art of ['pruefung', 'mangel']) for (const x of s.alle(art)) HIST.set(x.id, { json: JSON.stringify({ ...x, _v: 0 }), objekt: s.hol(x.anlage)?.objekt });
@@ -481,6 +481,7 @@ function lauf(welt, listen, politik, seed, { injektion = false, still = true } =
   }
   ergebnis.endbestand = kanon(s, T);
   // Soll-Anlagen, die ein offener Klärungsfall betrifft (Zeile des Falls oder Kandidat): ihre Felder können je nach Reihenfolge aus verschiedenen Listen stammen
+  ergebnis.fehlerzeilenSoll = [...T.fehlerzeilenSoll];   // Soll-Anlagen mit einer Fehlerzeile (nicht übernommen) in diesem Lauf
   ergebnis.offen = [...new Set(s.alle('klaerung').filter(k => k.status !== 'erledigt').flatMap(k => { const f = fallSoll(k, T); return [...(f?.art === 'anlage' && f.S ? [f.S] : []),
     ...(k.art === 'kunde' ? (k.zeilen || []).flatMap(z => T.listen.get(k.quelle?.datei)?.get(z)?.anlageIds || []) : []), ...(k.kandidaten || []).flatMap(id => [...(T.A.get(id)?.keys() || [])])]; }))];
   ergebnis.summe = summe(ergebnis.listen);
@@ -531,20 +532,23 @@ function reihenfolge(welt, seed) {
   const [A, B, C] = G.erzeugeReihenfolgeListen(welt, seed), ord = { 'A-B-C': [A, B, C], 'C-A-B': [C, A, B], 'B-C-A': [B, C, A] }, out = { zeilen: [A, B, C].map(l => l.zeilen.length), politiken: {} };
   for (const pol of ['richtig', 'spaeter']) {
     const erg = {};
-    for (const [n, L] of Object.entries(ord)) { ordnungJetzt = n; const e = lauf(welt, L, pol, seed); erg[n] = { kanon: e.endbestand, offen: e.offen, fehler: e.fehler, fp: e.summe.fpKunden + e.summe.fpAnlagen, fn: e.summe.fnKunden + e.summe.fnAnlagen }; }
+    for (const [n, L] of Object.entries(ord)) { ordnungJetzt = n; const e = lauf(welt, L, pol, seed); erg[n] = { kanon: e.endbestand, offen: e.offen, fehlerzeilenSoll: e.fehlerzeilenSoll, fehler: e.fehler, fp: e.summe.fpKunden + e.summe.fpAnlagen, fn: e.summe.fnKunden + e.summe.fnAnlagen }; }
     // Felder von Anlagen mit offenem Klärungsfall (nur „spaeter“) dürfen abweichen: die zurückgestellte Zeile ist je nach Reihenfolge eine andere.
     // Identität (Anzahl, Typ, Kunde, Objekt) muss immer gleich sein.
     // Fix-Runde 2: eine Soll-Anlage, deren Zeile in einer Ordnung zurückgestellt ist (offener Fall), fehlt dort noch ganz – welche von zwei Zeilen mit
     // derselben ANr zurückgestellt wird, hängt bei „spaeter“ von der Reihenfolge ab. Sie (und ein Kunde, der nur über solche Anlagen besteht) wird dann nicht
     // verglichen; gezählt als fehlendBeiOffenenFaellen. In allen Ordnungen vorhandene Anlagen werden weiter mit Identität verglichen.
-    const offen = new Set(Object.values(erg).flatMap(x => x.offen)), feldfrei = new Set();
+    // Fehlerzeile (Spec: z. B. „Kunden-Nr. fehlt“ bei noch unbekanntem Kunden) wird nicht übernommen; ist sie in einer anderen Ordnung übernehmbar (Kunde
+    // inzwischen angelegt), fehlen nur ihre Feldwerte – Felder dieser Soll-Anlagen dürfen abweichen (Identität wird verglichen), gezählt als feldUnterschiedeBeiFehlerzeilen
+    const fz = new Set(Object.values(erg).flatMap(x => x.fehlerzeilenSoll || []));
+    const offen = new Set([...Object.values(erg).flatMap(x => x.offen), ...fz]), feldfrei = new Set();
     const fehltIrgendwo = S => Object.values(erg).some(x => !x.kanon.anlagen[S]), ausgelassen = new Set([...offen].filter(fehltIrgendwo));
     const kundeNurOffen = new Set(Object.values(erg).flatMap(x => Object.keys(x.kanon.kunden)).filter(K => Object.values(erg).some(x => !x.kanon.kunden[K]) &&
       Object.values(erg).every(x => Object.entries(x.kanon.anlagen).filter(([, L]) => L.some(a => a.kunde.split('/').includes(K))).every(([S]) => ausgelassen.has(S)))));
     const vgl = k => JSON.stringify({ kunden: Object.fromEntries(Object.entries(k.kunden).filter(([K]) => !kundeNurOffen.has(K))), anlagen: Object.fromEntries(Object.entries(k.anlagen).filter(([S]) => !ausgelassen.has(S)).map(([S, L]) => [S, offen.has(S) ? L.map(a => ({ n: 1, typ: a.typ, kunde: a.kunde, objekt: a.objekt })) : L])) });
     const ref = vgl(erg['A-B-C'].kanon), gleich = Object.values(erg).every(x => vgl(x.kanon) === ref);
     for (const S of offen) { const v = Object.values(erg).map(x => JSON.stringify(x.kanon.anlagen[S])); if (new Set(v).size > 1) feldfrei.add(S); }
-    out.politiken[pol] = { gleich, feldUnterschiedeBeiOffenenFaellen: feldfrei.size, fehlendBeiOffenenFaellen: { anlagen: [...ausgelassen], kunden: [...kundeNurOffen] }, unterschiede: gleich ? [] : [...unterschiede(erg['A-B-C'].kanon, erg['C-A-B'].kanon), ...unterschiede(erg['A-B-C'].kanon, erg['B-C-A'].kanon)],
+    out.politiken[pol] = { gleich, feldUnterschiedeBeiOffenenFaellen: [...feldfrei].filter(S => !fz.has(S)).length, feldUnterschiedeBeiFehlerzeilen: [...feldfrei].filter(S => fz.has(S)), fehlendBeiOffenenFaellen: { anlagen: [...ausgelassen], kunden: [...kundeNurOffen] }, unterschiede: gleich ? [] : [...unterschiede(erg['A-B-C'].kanon, erg['C-A-B'].kanon), ...unterschiede(erg['A-B-C'].kanon, erg['B-C-A'].kanon)],
       kunden: Object.keys(erg['A-B-C'].kanon.kunden).length, anlagen: Object.keys(erg['A-B-C'].kanon.anlagen).length, fehler: Object.fromEntries(Object.entries(erg).map(([n, x]) => [n, x.fehler])), fpfn: Object.fromEntries(Object.entries(erg).map(([n, x]) => [n, { fp: x.fp, fn: x.fn }])) };
   }
   out.gleich = Object.values(out.politiken).every(x => x.gleich);
@@ -583,7 +587,9 @@ export function seedLaufen(seed, { gross = false, nListen, still = true, politik
   for (const p of politiken) { const e = lauf(welt, listen, p, seed, { injektion: p === 'richtig', still }); delete e.endbestand; E.laeufe[p] = e; }
   E.reihenfolge = gross ? { nichtDurchgefuehrt: 'nur bei normalen Seeds' } : reihenfolge(welt, seed);
   E.abgeschnitten = szenarioAbgeschnitten(welt, listen);
-  const sys = Object.values(E.laeufe).reduce((a, l) => a + l.summe.fpKunden + l.summe.fpAnlagen, 0);
+  // Fix-Runde 2: Falschzusammenführungen der Reihenfolgeläufe zählen mit (vorher nur ausgewiesen)
+  const sysRf = E.reihenfolge.politiken ? Object.values(E.reihenfolge.politiken).reduce((a, p) => a + Object.values(p.fpfn).reduce((b, v) => b + v.fp, 0), 0) : 0;
+  const sys = Object.values(E.laeufe).reduce((a, l) => a + l.summe.fpKunden + l.summe.fpAnlagen, 0) + sysRf;
   if (!E.abgeschnitten.bestanden) E.testaufbauFehler = `Szenario „Datei über ${MAX_ZEILEN} Zeilen“ nicht bestanden: ${JSON.stringify(E.abgeschnitten)}`;
   if (zuLang.length) E.testaufbauFehler = `Liste(n) über ${MAX_ZEILEN} Zeilen: ${zuLang.join(', ')}`;
   const integ = Object.values(E.laeufe).reduce((a, l) => a + l.fehler.filter(x => !/FALSCHZUSAMMENFÜHRUNG/.test(x)).length, 0) + (E.reihenfolge.gleich === false ? 1 : 0) + (zuLang.length ? 1 : 0) + (E.abgeschnitten.bestanden ? 0 : 1);
