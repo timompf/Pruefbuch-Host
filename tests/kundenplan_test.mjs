@@ -961,6 +961,11 @@ pruefe(!rk(p), '„keine“ bei gekündigter Anlage: keine Reaktivierung');
   p = kundenPlanen([H, zA('Werk 2', 'Einbruchmeldeanlage', '31787', { sstr: 'Lange Straße 289', sort: '21680 Stade', vertrag: 'Premium' })], { vollstaendig: true },
     dbAn([{ id: 'w1', objekt: 'ow1', typ: 'EMA', anr: '31787', vertrag: 'Premium' }, { id: 'w2', objekt: 'ow2', typ: 'EMA', anr: '31787', vertrag: 'Premium' }], [OA2, ON2]));
   pruefe(p.zeilen[0].ob[0].dbId === 'w2' && !(p.kuendigen || []).some(x => x.id === 'w1'), `R4 Zwilling gleicher ANr/Typ einer zugeordneten Anlage nicht zur Kündigung (${JSON.stringify([zu(p), (p.kuendigen || []).map(x => x.id)])})`);
+  // Seed 7 zufällig Liste 4: der Zwilling hängt an einem anderen Kunden (neuer Kunde aus einer Zeile mit fremder Kunden-Nr., Rückfrage mit Standard „zusätzliche Anlage“)
+  const OS2 = { id: 'os2', kunde: 'k2', name: 'Werk 2', strasse: 'Lange Straße 289', plz: '21680', ort: 'Stade' };
+  p = kundenPlanen([H, zA('Werk 2', 'Einbruchmeldeanlage', '31787', { sstr: 'Lange Straße 289', sort: '21680 Stade', vertrag: 'Premium' })], { vollstaendig: true },
+    dbAn([{ id: 'w2', objekt: 'ow2', typ: 'EMA', anr: '31787', vertrag: 'Premium' }, { id: 'w3', objekt: 'os2', typ: 'EMA', anr: '31787', vertrag: 'Premium' }], [ON2, OS2]));
+  pruefe(p.zeilen[0].ob[0].dbId === 'w2' && !(p.kuendigen || []).some(x => x.id === 'w3'), `R4 Zwilling bei anderem Kunden nicht zur Kündigung (${JSON.stringify([zu(p), (p.kuendigen || []).map(x => x.id)])})`);
 }
 // Fix-Runde 1 (Simulator, große Läufe): Datei über MAX_ZEILEN wird abgeschnitten – die nicht gelesenen Zeilen dürfen keine Kündigung auslösen
 {
