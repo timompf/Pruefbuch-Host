@@ -107,7 +107,8 @@ export function anlagenErkennen(Z, dbA, { typen = {}, extra = {}, fest = '' } = 
   // 1b. ANr gleich, Typ verschieden, Objekt gleich/ähnlich → Klärungsfall „gleiche Anlagennummer, anderer Typ“
   for (const x of unentschieden()) {
     const k = mitAnr(x).filter(a => !benutzt.has(a.id) && !typOk(a, x.ob) && GA.has(objStufe(x, a)));
-    if (k.length) klaerung(x, 'gleiche Anlagennummer, anderer Typ', k);
+    // gleichtypige Anlage ohne ANr im selben Objekt ist ebenfalls Kandidat (BMA ohne ANr neben EMA mit der ANr; Fix-Runde 2: sonst Kündigungsvorschlag)
+    if (k.length) klaerung(x, 'gleiche Anlagennummer, anderer Typ', [...k, ...imObjekt(x).filter(a => !benutzt.has(a.id) && typOk(a, x.ob) && objStufe(x, a) === 'gleich' && !anrRein(a.anr))]);
   }
   // 2. Objekt + Typ (ANr gleich bei anderem Objekt/Kunden ist keine Zuordnung, sondern eine Rückfrage in der Planung)
   const v2 = [];

@@ -712,6 +712,14 @@ pruefe(!rk(p), '„keine“ bei gekündigter Anlage: keine Reaktivierung');
   p = kundenPlanen([H, zA('Logistikzentrum', 'Brandmeldeanlage', '902')], {}, dbAn([{ id: 'l9', objekt: 'oh', typ: 'BMA', anr: '902' }], [{ ...OH, name: 'Lager Nord' }]));
   pruefe(!p.zeilen[0].ob[0].dbId || onm(p), `D wirklich andere Bezeichnung: Umbenennung bleibt möglich (${JSON.stringify([zu(p), p.zeilen[0].ob[0].diff])})`);
 }
+// Fix-Runde 2, Ruling C (Simulator Seed 13, Liste 1): ANr gleich bei Anlage anderen Typs im Objekt, gleichtypige Anlage dort ohne ANr →
+// Klärungsfall mit beiden als Kandidaten; die gleichtypige Anlage wird nicht zur Kündigung vorgeschlagen
+{
+  const OL = { id: 'oL', kunde: 'k1', name: 'Lager Nord', strasse: 'Lindenweg 3', plz: '30161', ort: 'Hannover' };
+  p = kundenPlanen([H, zA('Lager Nord', 'Brandmeldeanlage', '04458', { vertrag: 'Basisvertrag' })], { vollstaendig: true }, dbAn([{ id: 'lb', objekt: 'oL', typ: 'BMA', anr: '', vertrag: 'Basis' }, { id: 'le', objekt: 'oL', typ: 'EMA', anr: '04458', vertrag: 'Basis' }], [OL]));
+  pruefe(zu(p).stufe === 'klaerung' && zu(p).kandidaten.join() === 'le,lb'.split(',').sort().join() && !(p.kuendigen || []).some(a => a.id === 'lb'),
+    `C gleiche ANr bei anderem Typ + gleichtypige Anlage ohne ANr: beide Kandidaten, keine Kündigung (${JSON.stringify([zu(p), (p.kuendigen || []).map(a => a.id)])})`);
+}
 // Fix-Runde 2, Ruling B: unbekannte weitere Kunden-Nr. – nie sicher nur über den Namen; sicher nur bei gleichem Namen UND gleicher, beidseitig befüllter Anschrift
 {
   const dbZ = DB({ kunden: [{ id: 'z8', name: 'Spedition Ohlendorf e.K.', nr: '21834', strasse: 'Eichenweg 163', plz: '26121', ort: 'Oldenburg' }] });
