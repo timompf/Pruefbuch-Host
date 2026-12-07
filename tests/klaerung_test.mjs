@@ -387,6 +387,15 @@ const ROWS4 = [z('Jacobs Kunststoff GmbH', '7008', 'Spritzerei', { ort: '30880 L
   const r = KL.entscheiden(f, 'beide', {}, s, ctxFuer(s));
   pruefe(r.ok && s.alle('anlage').find(a => a.typ === 'EMA')?.techniker === 'Anna Fischer', 'Technikerwahl beim Übernehmen angewandt', s.alle('anlage').map(a => a.techniker));
 }
+// Fix-Runde 1 (Simulator Seed 2): Anlagen-Fall desselben Kunden – Kundengruppe standardmäßig „vorhanden“ (die Nrn. der Importzeile, z. B. die Nr. einer anderen
+// Firma aus einer fehlerhaften Zeile, gehen nicht per Standard in den Kunden)
+{
+  const fallA = { id: 'kfa', art: 'anlage', status: 'offen', kandidaten: ['a1'], quelle: { datei: 'x.xlsx' }, verlauf: [],
+    import: { kunde: { name: 'Müller GmbH', nr: '700', nrs: ['700', '32331'], dbId: 'k1', strasse: 'Weg 1', plz: '30159', ort: 'Hannover' }, zeilen: [{ zeile: 2, name: 'Müller GmbH', nr: '32331', bez: 'Haus A', aart: 'Brandmeldeanlage', anr: '01001' }], anlage: { zeile: 2, ob: 0, typ: 'BMA', typName: 'Brandmeldeanlage', anr: '01001', objekt: 'Haus A' } } };
+  const s = speicherNeu([K('k1', { name: 'Müller GmbH', nr: '700', nrs: [], strasse: 'Weg 1', plz: '30159', ort: 'Hannover' }), O('o1', { kunde: 'k1', name: 'Haus A' }), An('a1', { objekt: 'o1', typ: 'BMA', anr: '1001' })]);
+  const S = KL.seiten(fallA, ctxFuer(s)), E = KL.ergebnis(S, {});
+  pruefe(!S.kundeVerschieden && JSON.stringify(E.kunde.nrs) === '[]' && KL.standardWahl(S)['kunde.nrs'] === 'links', 'Anlagen-Fall: Kunden-Nrn. standardmäßig vom vorhandenen Kunden', [S.kundeVerschieden, E.kunde.nrs, KL.standardWahl(S)['kunde.nrs']]);
+}
 
 console.log(`Klärungsliste: ${ok} bestanden, ${nok} fehlgeschlagen`);
 process.exit(nok ? 1 : 0);

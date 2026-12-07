@@ -588,5 +588,20 @@ const anlagenVon = (s, kid) => { const o = s.alle('objekt').filter(x => x.kunde 
   const x = importiere(s2, rows2);
   pruefe(x.r.ok && s2.alle('objekt').length === 2 && x.P.zeilen[0].m.some(([t, m]) => t === 'warnung' && /ähnliches Objekt/.test(m)), 'P6 anderer Standort: neues Objekt mit Hinweis', x.P.zeilen[0].m);
 }
+// ---------- Fix-Runde 1 (F3, Klasse „gleichnamige Objekte“): neue Anlage nie in ein gleichnamiges Objekt mit eigener, widersprechender Anschrift
+{
+  const s = speicherNeu([{ id: 'k1', art: 'kunde', d: { name: 'Alpha GmbH', nr: '100', strasse: 'Weg 1', plz: '30159', ort: 'Hannover' } },
+    { id: 'o1', art: 'objekt', d: { kunde: 'k1', name: 'Haus 4', strasse: 'Birkenallee 27c', plz: '30890', ort: 'Barsinghausen', zone: '2' } }, { id: 'a1', art: 'anlage', d: { objekt: 'o1', typ: 'BMA', anr: '1', vertrag: 'Basis' } }]);
+  const rows = [z('Alpha GmbH', '100', 'Haus 4', { typ: 'EMA', anr: '2', sstr: 'Gartenstraße 32', sort: '31515 Wunstorf', zone: '8' })];
+  const { r, P } = importiere(s, rows), ema = s.alle('anlage').find(a => a.typ === 'EMA');
+  pruefe(r.ok && ema && ema.objekt !== 'o1' && s.hol('o1').zone === '2' && s.hol(ema.objekt)?.strasse === 'Gartenstraße 32', 'F3 anderer Standort: neues Objekt, Zone des vorhandenen bleibt', [ema?.objekt, s.hol('o1'), P.zeilen[0].m]);
+  const P2 = planen(s, rows), A2 = aenderungenAus(P2, wahlStandard(P2), ctxFuer(s));
+  pruefe(!A2.ops.length, 'F3 Wiederholung: keine Änderung', A2.ops.map(o => o.grund));
+  // im selben Import: zwei gleichnamige neue Objekte an verschiedenen Standorten
+  const s2 = speicherNeu([]);
+  importiere(s2, [z('Beta AG', '200', 'Haus 4', { anr: '21', sstr: 'Ring 2', sort: '30161 Hannover', zone: '1' }), z('Beta AG', '200', 'Haus 4', { anr: '22', sstr: 'Gartenstraße 32', sort: '31515 Wunstorf', zone: '5' })]);
+  const ob2 = s2.alle('objekt');
+  pruefe(ob2.length === 2 && ob2.map(o => o.zone).sort().join() === '1,5', 'F3 zwei gleichnamige neue Objekte an verschiedenen Standorten', ob2);
+}
 console.log(`Übernahme: ${ok} bestanden, ${nok} fehlgeschlagen`);
 process.exit(nok ? 1 : 0);

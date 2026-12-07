@@ -137,7 +137,9 @@ export function seiten(fall, ctx, { links = '' } = {}) {
  *  Gehören die Seiten eines Anlagen-Falls zu verschiedenen Kunden (S.kundeVerschieden), kommt die ganze Kundengruppe von der Zielseite (keine fremde Kunden-Nr., kein fremdes Kürzel). */
 export function standardWahl(S, { ziel = 'links' } = {}) {
   const andere = ziel === 'links' ? 'rechts' : 'links', w = {};
-  for (const z of S.zeilen) w[z.key] = z.gruppe === 'kunde' && S.kundeVerschieden ? ziel : z.feld === 'nrs' && z.gruppe === 'kunde' ? 'beide' : z.adr ? ziel : (!wertText(z[ziel]) && wertText(z[andere]) ? andere : ziel);
+  // Anlagen-Fall: die Kundengruppe ist nicht Gegenstand der Entscheidung – standardmäßig ganz von der Zielseite (Kunden-Nrn. der Importzeile, ggf. die einer
+  // anderen Firma aus einer fehlerhaften Zeile, nur durch ausdrückliche Feldwahl; Fix-Runde 1)
+  for (const z of S.zeilen) w[z.key] = z.gruppe === 'kunde' && (S.kundeVerschieden || S.art === 'anlage') ? ziel : z.feld === 'nrs' && z.gruppe === 'kunde' ? 'beide' : z.adr ? ziel : (!wertText(z[ziel]) && wertText(z[andere]) ? andere : ziel);
   return w;
 }
 /** Ergebnis (Vorschau) zur Feldwahl → { kunde: {…}, objekt: {…}, anlage: {…} } (nur die Gruppen des Falls) */

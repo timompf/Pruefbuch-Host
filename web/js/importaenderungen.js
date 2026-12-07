@@ -8,7 +8,7 @@
 //   Anlagenänderung: `${zeile}|${obIndex}|${k}` mit k aus ob.diff (techniker, vertrag – auch Kündigung laut Datei –, zeit, soll, intervall, hersteller, modell, anr,
 //                    knr, ehemalig, reaktivieren, zone, oname, oadr)
 import { OHNE_VERTRAG, mitVertrag, kuendigVermerk as vermerk, kuendigung } from './vertrag.js';
-import { anrKern } from './abgleich.js';
+import { anrKern, adresse, adrVergleich } from './abgleich.js';
 
 export const WAHL_KUNDE = 'kunde';
 export const ZAHLEN = ['kundenNeu', 'kundenGeaendert', 'kundenUmbenannt', 'objekteNeu', 'objekteGeaendert', 'anlagenNeu', 'anlagenGeaendert', 'kuendigungen', 'reaktivierungen', 'klaerungenNeu', 'klaerungenAktualisiert', 'typen'];
@@ -175,8 +175,11 @@ export function aenderungenAus(P, wahl = {}, ctx = {}) {
       }
       if (z.kundeDb) braucht(z.kundeDb);
       const okey = `${kid}|${normO(w.bez)}`;
-      let oid = objekte[okey];
-      if (!oid && z.kundeDb) { oid = ob.objektDb && hol(ob.objektDb)?.kunde === kid ? ob.objektDb : objektVon(kid, w.bez); if (oid) braucht(oid); }
+      // gleichnamige Objekte dieses Imports: nur eines mit verträglichem Standort wiederverwenden (eigene Anschrift; leer/abgeleitet passt immer)
+      const passendO = id => { if (!z.stand) return true; const f = neuO.has(id) ? ops.get(id)?.felder : hol(id); if (!f || f.adresseVomKunden || !ADR.some(k => txt(f[k]))) return true;
+        return adrVergleich(adresse(z.stand.strasse, z.stand.plz, z.stand.ort), adresse(f.strasse, f.plz, f.ort)) !== 'widerspruch'; };
+      let oid = (objekte[okey] || []).find(passendO);
+      if (!oid && z.kundeDb) { oid = ob.objektDb && hol(ob.objektDb)?.kunde === kid ? ob.objektDb : ob.objektNeu ? undefined : objektVon(kid, w.bez); if (oid && !passendO(oid)) oid = undefined; if (oid) braucht(oid); }
       if (!kid) return;   // ohne Kunde nie ein Objekt/eine Anlage schreiben (kein objekt { kunde: undefined })
       if (oid && !neuO.has(oid)) {   // vorhandenes Objekt: Zone und leere Anschrift aus der Zeile (Spec 4.7: nur leere Felder, einzeln abwählbar)
         const fo = {};
@@ -198,7 +201,7 @@ export function aenderungenAus(P, wahl = {}, ctx = {}) {
         op('objekt', oid, { kunde: kid, name: w.bez, strasse: z.objAdr?.strasse || '', plz: z.objAdr?.plz || '', ort: z.objAdr?.ort || '', ...(z.objAdrVomKunde ? { adresseVomKunden: true } : {}), zone: w.fz || '', kontakte: ap,
           ...(w.ap ? { hname: w.ap, htel: w.aptel || '', hmail: w.apmail || '' } : {}), ...(notiz ? { notiz } : {}) }, `neues Objekt „${w.bez}“ (Zeile ${z.zeile})`, { objekteNeu: 1 }, true);
       }
-      objekte[okey] = oid;
+      if (!(objekte[okey] || []).includes(oid)) (objekte[okey] = objekte[okey] || []).push(oid);
       const kurz = typen[ob.typ]?.kurz || ob.typ;
       const aid = uid('anlage'); neuAnlage.set(`${z.zeile}|${ob.typ}`, aid);
       if (anrKern(ob.anr)) { const k = anrR(ob.anr); if (!neuMitAnr.has(k)) neuMitAnr.set(k, []); neuMitAnr.get(k).push(aid); }
