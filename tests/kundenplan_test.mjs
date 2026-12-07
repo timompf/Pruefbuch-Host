@@ -565,7 +565,7 @@ pruefe(!rk(p), '„keine“ bei gekündigter Anlage: keine Reaktivierung');
   pruefe(p.zeilen[0].ob[0].imObjekt && !p.zeilen[0].ob[0].vorhanden && d8.some(d => d.k === 'oadr' && d.ziel === 'objekt' && d.art === 'ergaenzt' && d.wert.strasse === 'Weg 9') && d8.some(d => d.k === 'zone' && d.wert === '4') && p.summe.anlagenGeaendert === 0 && p.summe.anlagenNeu === 1,
     `B8 Objektangaben bei neuer Anlage im vorhandenen Objekt ergänzt (${JSON.stringify([d8, p.summe.anlagenGeaendert])})`);
   p = kundenPlanen([H, zA('Haus 3', 'Einbruchmeldeanlage', '4102', { sstr: 'Ring 1', sort: '30159 Hannover' })], {}, dbAn([{ id: 'i1', objekt: 'o3', typ: 'BMA', anr: '4101' }], [{ ...O3, strasse: 'Weg 9', plz: '30159', ort: 'Hannover' }]));
-  pruefe(!p.zeilen[0].ob[0].diff.some(d => d.k === 'oadr') && hatM(p, 'konflikt', /Objektanschrift.*weicht ab/), `B8 vorhandene Objektanschrift bleibt (Konflikt) (${JSON.stringify(p.zeilen[0].m)})`);
+  pruefe(!p.zeilen[0].ob[0].diff.some(d => d.k === 'oadr') && p.zeilen[0].ob[0].objektNeu && hatM(p, 'warnung', /weiteres Objekt/), `B8/F3 vorhandene Objektanschrift bleibt; anderer Standort → weiteres Objekt (${JSON.stringify(p.zeilen[0].m)})`);
 }
 // B7c: keine Umbenennung auf den Namen eines anderen Objekts desselben Kunden (danach wären zwei Objekte gleich benannt; die Wiederholung fände beide)
 {
@@ -645,6 +645,14 @@ pruefe(!rk(p), '„keine“ bei gekündigter Anlage: keine Reaktivierung');
   pruefe(zu(p).stufe === 'klaerung' && zu(p).grund === 'Objekt ähnlich' && zu(p).kandidaten.join() === 'r9', `abgeleitete Anschrift: Objekt ähnlich, kein Konflikt (${JSON.stringify(zu(p))})`);
   p = kundenPlanen([H, zA('Tiefgarage', 'RWA-Anlage', '', { sstr: 'Gewerbering 40b', sort: '30159 Hannover' })], {}, dbAn([{ id: 'r9', objekt: 'oA2', typ: 'RWA', anr: '' }, { id: 'x9', objekt: 'oX', typ: 'SIBE', anr: '' }], [OA, { id: 'oX', kunde: 'k1', name: 'TG', strasse: 'Gewerbering 40b', plz: '30159', ort: 'Hannover' }]));
   pruefe(p.zeilen[0].ob[0].dbId === 'r9', `abgeleitete Anschrift zählt nicht gegen das gleichnamige Objekt (${JSON.stringify(zu(p))})`);
+}
+// Fix-Runde 1 (Klasse „Kunden-Nr. einer anderen Firma in einer Zeile“): eine Nr., die in derselben Datei zu einem anderen Kundennamen oder im Bestand zu einem
+// anderen Kunden gehört, wird nicht als weitere Kunden-Nr. (bzw. Kunden-Nr. der Anlage) übernommen
+{
+  const dbF = DB({ kunden: [{ id: 'b1', name: 'Bergkamp Verwaltung OHG', nr: '200', strasse: 'Weg 2', plz: '30159', ort: 'Hannover' }], objekte: [{ id: 'ob', kunde: 'b1', name: 'Werk' }], anlagen: [{ id: 'x1', objekt: 'ob', typ: 'BMA', anr: '2001', knr: '200' }, { id: 'x2', objekt: 'ob', typ: 'EMA', anr: '2002', knr: '200' }] });
+  const BW = { str: 'Weg 2', ort: '30159 Hannover' };
+  p = kundenPlanen([H, z('Bergkamp Verwaltung OHG', '200', 'Werk', { ...BW, anr: '2001' }), z('Bergkamp Verwaltung OHG', '300', 'Werk', { ...BW, typ: 'Einbruchmeldeanlage', anr: '2002' }), z('Harzrand Technik GmbH', '300', 'Halle', { str: 'Ring 9', ort: '37073 Göttingen', anr: '3001' })], {}, dbF);
+  pruefe(kd(p, 0).dbId === 'b1' && !p.zeilen.some(x => x.kdiff.some(d => d.k === 'nrs')) && !p.zeilen[1].ob[0].diff.some(d => d.k === 'knr'), `Nr. 300 gehört in der Datei zu „Harzrand Technik“: nicht bei Bergkamp übernommen (${JSON.stringify(p.zeilen.slice(0, 2).map(x => [x.kunde.stufe, x.kdiff, x.ob[0].diff]))})`);
 }
 console.log(`Kundenlisten-Tests: ${ok} bestanden, ${nok} fehlgeschlagen`);
 process.exit(nok ? 1 : 0);
