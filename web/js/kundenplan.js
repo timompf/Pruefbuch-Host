@@ -662,7 +662,9 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
         if (ob.anr && !txt(a.anr) && !zo.anrAnderswo) add('anr', 'Anlagennummer', '', ob.anr);
         if (z.knr && norm(a.knr) !== norm(z.knr) && z.nrs.length > 1 && !nrFremd(z.knr, z)) add('knr', 'Kunden-Nr. der Anlage', a.knr, z.knr);
         if (w.fz && norm(a._o.zone) !== norm(w.fz)) add('zone', 'Zone', a._o.zone, w.fz, w.fz, 'objekt');
-        if (ob.perAnr && w.bez && norm(a._o.name) !== ok && oNamen.get(a.objekt)?.size === 1 && !dbO.some(o => o.kunde === a._kunde && o.id !== a.objekt && norm(o.name) === ok) && !(a._o.aliase || []).some(n => norm(n) === ok)) add('oname', 'Objektbezeichnung', a._o.name, w.bez, w.bez, 'objekt');
+        // Umbenennung nur bei wirklich anderer Bezeichnung: Schreibvarianten desselben Namens (Abkürzung „Hs. 9“ ↔ „Haus 9“, Zusatz „Klinikum Unteranlage“
+        // ↔ „Klinikum“) benennen nie um (Fix-Runde 2, Punkt D: sonst je nach Reihenfolge der Listen andere Objektnamen bzw. Umbenennung hin und her)
+        if (ob.perAnr && w.bez && norm(a._o.name) !== ok && bezVergleich(a._o.name || '', w.bez).stufe === 'verschieden' && oNamen.get(a.objekt)?.size === 1 && !dbO.some(o => o.kunde === a._kunde && o.id !== a.objekt && norm(o.name) === ok) && !(a._o.aliase || []).some(n => norm(n) === ok)) add('oname', 'Objektbezeichnung', a._o.name, w.bez, w.bez, 'objekt');
         if (z.stand && a._o.adresseVomKunden && !adrLeer(z.stand)) { if (adrVergleich(z.stand, a._o) !== 'gleich') ob.diff.push(ersetzeAbgeleitet(a._o, z.stand)); }   // abgeleitete Anschrift: echter Standort ersetzt sie
         else if (z.stand) {   // vorhandene Objektanschrift bleibt: Widerspruch = Konflikt, nur leere Felder werden ergänzt
           if (adrVergleich(z.stand, a._o) === 'widerspruch') { const t = `Objektanschrift von „${a._o.name || w.bez}“ weicht ab (vorhanden: „${adrText(a._o)}“, Datei: „${adrText(z.stand)}“): Die vorhandene Anschrift bleibt.`; if (!z.m.some(x => x[1] === t)) z.m.push(['konflikt', t]); }

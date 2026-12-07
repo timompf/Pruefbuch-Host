@@ -518,7 +518,7 @@ pruefe(!rk(p), '„keine“ bei gekündigter Anlage: keine Reaktivierung');
   p = kundenPlanen([H, zA('Gebäude A', 'Einbruchmeldeanlage', '3002'), zA('Geb. A', 'Brandmeldeanlage', '3001')], {}, dbAn(AG, [OG]));
   pruefe(!p.zeilen.some(x => x.ob.some(o => o.diff.some(d => d.k === 'oname'))), 'B2 andere Reihenfolge: keine Umbenennung');
   p = kundenPlanen([H, zA('Geb. A', 'Brandmeldeanlage', '3001'), zA('Geb. A', 'Einbruchmeldeanlage', '3002')], {}, dbAn(AG, [OG]));
-  pruefe(p.zeilen.filter(x => x.ob[0].diff.some(d => d.k === 'oname' && d.wert === 'Geb. A')).length === 1, `B2 alle Zeilen einig: Umbenennung bleibt (einmal je Objekt) (${JSON.stringify(p.zeilen.map(x => x.ob[0].diff))})`);
+  pruefe(!p.zeilen.some(x => x.ob.some(o => o.diff.some(d => d.k === 'oname'))), `B2 alle Zeilen einig auf Abkürzung „Geb. A“: keine Umbenennung (Fix-Runde 2: Schreibvariante benennt nie um) (${JSON.stringify(p.zeilen.map(x => x.ob[0].diff))})`);
 }
 // B3: unplausible Kunden-Nr. einer Fehlerzeile wird nicht als weitere Kunden-Nr. übernommen
 {
@@ -700,6 +700,17 @@ pruefe(!rk(p), '„keine“ bei gekündigter Anlage: keine Reaktivierung');
   // nur ein Objekt dieses Namens: unverändert (Spec 4.7: sicher, Anschrift bleibt)
   p = kundenPlanen([H, zA('Haus 1', 'Brandmeldeanlage', '100', { sstr: 'Am Markt 5', sort: '31134 Hildesheim' })], {}, dbAn([AA[0]], [H1]));
   pruefe(zu(p).stufe === 'sicher' && p.zeilen[0].ob[0].dbId === 'x1', `A nur ein gleichnamiges Objekt: Spec 4.7 unverändert (${JSON.stringify(zu(p))})`);
+}
+// Fix-Runde 2, Punkt D: Objektumbenennung über die ANr nur bei wirklich anderer Bezeichnung – Schreibvarianten (Abkürzung, Zusatz „Unteranlage“) nie
+{
+  const OH = { id: 'oh', kunde: 'k1', name: 'Haus 9', strasse: 'Lindenweg 3', plz: '30161', ort: 'Hannover' }, OK = { id: 'ok', kunde: 'k1', name: 'Klinikum', strasse: 'Lindenweg 3', plz: '30161', ort: 'Hannover' };
+  const onm = p => p.zeilen.some(x => x.ob.some(o => o.diff.some(d => d.k === 'oname')));
+  p = kundenPlanen([H, zA('Hs. 9', 'Brandmeldeanlage', '900')], {}, dbAn([{ id: 'h9', objekt: 'oh', typ: 'BMA', anr: '900' }], [OH]));
+  pruefe(p.zeilen[0].ob[0].dbId === 'h9' && !onm(p), `D Abkürzung „Hs. 9“: keine Umbenennung von „Haus 9“ (${JSON.stringify(p.zeilen[0].ob[0].diff)})`);
+  p = kundenPlanen([H, zA('Klinikum Unteranlage', 'Brandmeldeanlage', '901')], {}, dbAn([{ id: 'k9', objekt: 'ok', typ: 'BMA', anr: '901' }], [OK]));
+  pruefe(p.zeilen[0].ob[0].dbId === 'k9' && !onm(p), `D Zusatz „Klinikum Unteranlage“: keine Umbenennung von „Klinikum“ (${JSON.stringify([zu(p), p.zeilen[0].ob[0].diff])})`);
+  p = kundenPlanen([H, zA('Logistikzentrum', 'Brandmeldeanlage', '902')], {}, dbAn([{ id: 'l9', objekt: 'oh', typ: 'BMA', anr: '902' }], [{ ...OH, name: 'Lager Nord' }]));
+  pruefe(!p.zeilen[0].ob[0].dbId || onm(p), `D wirklich andere Bezeichnung: Umbenennung bleibt möglich (${JSON.stringify([zu(p), p.zeilen[0].ob[0].diff])})`);
 }
 // Fix-Runde 2, Ruling B: unbekannte weitere Kunden-Nr. – nie sicher nur über den Namen; sicher nur bei gleichem Namen UND gleicher, beidseitig befüllter Anschrift
 {
