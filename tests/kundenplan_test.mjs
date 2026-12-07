@@ -824,6 +824,13 @@ pruefe(!rk(p), '„keine“ bei gekündigter Anlage: keine Reaktivierung');
   p = kundenPlanen(rP, {}, DB({ kunden: [k87] })); const p2 = kundenPlanen(rP, {}, DB({ kunden: [k87, k11] }));
   pruefe(kd(p, 1).stufe === 'sicher' && kd(p, 1).dbId === 'k87' && kd(p2, 1).stufe === 'sicher' && kd(p2, 1).dbId === 'k87' && kd(p2, 0).dbId === 'k11', `R3-4 Kunde mit Nr. einer anderen Gruppe der Datei ist kein Namens-Kandidat (${JSON.stringify([kd(p, 1), kd(p2, 1), kd(p2, 0)])})`);
 }
+// Runde 3 (Simulator Seed 1, Liste 7): Rückfrage „doppelte ANr“ zeigt als vorhandene Anlage die im gleichnamigen Objekt (nicht die erste nach Kennung)
+{
+  const OH = { id: 'oh2', kunde: 'k1', name: 'Halle 2', strasse: 'Wiesenweg 146a', plz: '31515', ort: 'Wunstorf' }, OW = { id: 'ow', kunde: 'k1', name: 'Werkstatt', strasse: 'Hauptstraße 144', plz: '31515', ort: 'Wunstorf' };
+  p = kundenPlanen([H, zA('Werkstatt', 'Sicherheitsbeleuchtung', 'A43353', { sstr: 'Lange Straße 294', sort: '31515 Wunstorf' })], {}, dbAn([{ id: 'A1', objekt: 'oh2', typ: 'SIBE', anr: 'A43353' }, { id: 'b9', objekt: 'ow', typ: 'SIBE', anr: 'A43353' }], [OH, OW]));
+  const rf = (p.rueckfragen || [])[0];
+  pruefe(rf && rf.vorhanden.id === 'b9', `R3 Rückfrage zeigt die Anlage im gleichnamigen Objekt (${JSON.stringify(rf?.vorhanden)})`);
+}
 // Fix-Runde 1 (Simulator, große Läufe): Datei über MAX_ZEILEN wird abgeschnitten – die nicht gelesenen Zeilen dürfen keine Kündigung auslösen
 {
   const { MAX_ZEILEN } = await import('../web/js/kundenplan.js');
