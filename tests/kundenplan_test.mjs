@@ -654,5 +654,15 @@ pruefe(!rk(p), '„keine“ bei gekündigter Anlage: keine Reaktivierung');
   p = kundenPlanen([H, z('Bergkamp Verwaltung OHG', '200', 'Werk', { ...BW, anr: '2001' }), z('Bergkamp Verwaltung OHG', '300', 'Werk', { ...BW, typ: 'Einbruchmeldeanlage', anr: '2002' }), z('Harzrand Technik GmbH', '300', 'Halle', { str: 'Ring 9', ort: '37073 Göttingen', anr: '3001' })], {}, dbF);
   pruefe(kd(p, 0).dbId === 'b1' && !p.zeilen.some(x => x.kdiff.some(d => d.k === 'nrs')) && !p.zeilen[1].ob[0].diff.some(d => d.k === 'knr'), `Nr. 300 gehört in der Datei zu „Harzrand Technik“: nicht bei Bergkamp übernommen (${JSON.stringify(p.zeilen.slice(0, 2).map(x => [x.kunde.stufe, x.kdiff, x.ob[0].diff]))})`);
 }
+// Fix-Runde 1 (Klasse „gleichnamige Objekte mit gleicher ANr“, Seeds 9/10/18): gleichnamiges Objekt mit widersprechendem Standort wird (Spec 4.7) nur dann
+// trotzdem zugeordnet, wenn nicht eine andere Zeile derselben Datei dasselbe Objekt mit passendem Standort nennt – dann sind es zwei Objekte → Rückfrage
+{
+  const O1 = { id: 'o1', kunde: 'k1', name: 'Haus 4', strasse: 'Birkenallee 27c', plz: '30890', ort: 'Barsinghausen' }, A1 = [{ id: 'a1', objekt: 'o1', typ: 'BMA', anr: '82394' }];
+  const rG = zA('Haus 4', 'Brandmeldeanlage', '82394', { sstr: 'Gartenstraße 32', sort: '31515 Wunstorf' }), rB = zA('Haus 4', 'Brandmeldeanlage', '082394', { sstr: 'Birkenallee 27c', sort: '30890 Barsinghausen' });
+  p = kundenPlanen([H, rG, rB], {}, dbAn(A1, [O1]));
+  pruefe(p.zeilen[0].ob[0].dbId !== 'a1', `andere Zeile nennt das Objekt mit passendem Standort: keine Zuordnung (${JSON.stringify([zu(p, 0), p.zeilen[0].ob[0].rueckfrage])})`);
+  p = kundenPlanen([H, rG], {}, dbAn(A1, [O1]));
+  pruefe(p.zeilen[0].ob[0].dbId === 'a1' && hatM(p, 'konflikt', /Objektanschrift/), `einzelne Zeile: wie Spec 4.7 zugeordnet, Anschrift bleibt (${JSON.stringify(zu(p))})`);
+}
 console.log(`Kundenlisten-Tests: ${ok} bestanden, ${nok} fehlgeschlagen`);
 process.exit(nok ? 1 : 0);
