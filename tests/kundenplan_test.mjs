@@ -953,6 +953,15 @@ pruefe(!rk(p), '„keine“ bei gekündigter Anlage: keine Reaktivierung');
   p = kundenPlanen([H, z('Müller GmbH', '700', 'Haus 1', { ...LIN, anr: 'M1' }), z('Müler GmbH', '700', 'Haus 2', { ...LIN, anr: 'M2' })], {}, DB({ kunden: [KA] }));
   pruefe(kd(p, 0).dbId === 'k1' && kd(p, 1).dbId === 'k1', `I2 Schreibvariante derselben Firma mit derselben Nr.: beide sicher (${JSON.stringify([kd(p, 0), kd(p, 1)])})`);
 }
+// Runde 4 (Simulator Seed 10 zufällig Liste 7, nach Punkt 5: Standardantwort = Programmentscheidung): Objekt umgezogen, Rückfrage (Ruling 2) mit Standard
+// „zusätzliche Anlage“ hat eine zweite EMA 31787 im neuen „Werk 2“ angelegt; die vollständige Liste ordnet sie zu – die alte Anlage mit derselben ANr, demselben Typ
+// beim selben Kunden ist ein mögliches Doppel, kein Wegfall → nicht zur Kündigung vorschlagen
+{
+  const OA2 = { id: 'ow1', kunde: 'k1', name: 'Werk 2', strasse: 'Ringstraße 92', plz: '21680', ort: 'Stade' }, ON2 = { id: 'ow2', kunde: 'k1', name: 'Werk 2', strasse: 'Lange Straße 289', plz: '21680', ort: 'Stade' };
+  p = kundenPlanen([H, zA('Werk 2', 'Einbruchmeldeanlage', '31787', { sstr: 'Lange Straße 289', sort: '21680 Stade', vertrag: 'Premium' })], { vollstaendig: true },
+    dbAn([{ id: 'w1', objekt: 'ow1', typ: 'EMA', anr: '31787', vertrag: 'Premium' }, { id: 'w2', objekt: 'ow2', typ: 'EMA', anr: '31787', vertrag: 'Premium' }], [OA2, ON2]));
+  pruefe(p.zeilen[0].ob[0].dbId === 'w2' && !(p.kuendigen || []).some(x => x.id === 'w1'), `R4 Zwilling gleicher ANr/Typ einer zugeordneten Anlage nicht zur Kündigung (${JSON.stringify([zu(p), (p.kuendigen || []).map(x => x.id)])})`);
+}
 // Fix-Runde 1 (Simulator, große Läufe): Datei über MAX_ZEILEN wird abgeschnitten – die nicht gelesenen Zeilen dürfen keine Kündigung auslösen
 {
   const { MAX_ZEILEN } = await import('../web/js/kundenplan.js');
