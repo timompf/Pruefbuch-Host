@@ -414,7 +414,10 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
     for (const w of qw) for (const k of nameIdx.get('w:' + w) || []) gem.set(k, (gem.get(k) || 0) + 1);
     for (const [k, c] of gem) { const n = kInfo.get(k).nw; if (c === n || c === qw.size || c / (n + qw.size - c) >= 0.75) kand.add(k); }
     for (const c of [ns.woerter.join(''), ns.reihe.join('')]) for (const k of nameIdx.get('p:' + c.slice(0, 3)) || []) { const i = kInfo.get(k); if (zeichenAbstand(i.zh, qh) <= 0.15 * Math.max(i.kl, ql)) kand.add(k); }
+    // Runde 3: ein Bestandskunde, dessen Nr. dieselbe Datei bei einem anderen Namen führt, gehört zu jenen Zeilen – kein Namens-Kandidat dieser Gruppe
+    const vergeben = k => kNrs(k).some(n => { const s = nrNamenDatei.get(n.toLowerCase()); return s && !s.has(name.toLowerCase()); });
     for (const k of kand) {
+      if (vergeben(k)) continue;
       const nv = nameVergleich(name, nachName.get(k) ?? k.name); if (nv.stufe === 'verschieden') continue;
       const av = adrGegen(k);
       // Runde-3-Ruling 1 (Tabelle 4.3 Zeile 5): Kunden-Nrn. auf beiden Seiten befüllt und verschieden (die Nr. der Zeile ist im Bestand unbekannt) → nie sicher;
