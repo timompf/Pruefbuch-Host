@@ -88,7 +88,10 @@ export function aenderungenAus(P, wahl = {}, ctx = {}) {
         verlauf: [{ datum: zeit, von, was: `angelegt beim Import von „${datei}“` }] };
       op('klaerung', id, felder, `Klärungsfall „${k.grund}“`, { klaerungenNeu: 1 }, true); klaerungen.push({ id, ...felder }); return;
     }
-    const kandAlle = [...new Set([...(vorh.kandidaten || []), ...kand])].sort();
+    // Runde 3 (D7): ein Kandidat, der aus derselben Datei angelegt wurde (z. B. bei der ersten Übernahme dieser Liste), ändert einen vorhandenen Fall nicht –
+    // beim ersten Import gab es ihn noch nicht; sonst wäre die Wiederholung nie ohne Änderung
+    const ausDieserDatei = id => !(vorh.kandidaten || []).includes(id) && hol(id)?.importiert?.datei === datei;
+    const kandAlle = [...new Set([...(vorh.kandidaten || []), ...kand.filter(id => !ausDieserDatei(id))])].sort();
     if (vorh.status !== 'erledigt') {
       if (vorh.grund === k.grund && inhalt(vorh.import) === inhalt(k.import) && gleich(vorh.kandidaten || [], kandAlle)) return;   // nur umsortiert: kein Verlaufseintrag
       const felder = { quelle, grund: k.grund, zeilen: [...k.zeilen], import: klon(k.import), optionen, kandidaten: kandAlle, verlauf: [...(vorh.verlauf || []), { datum: zeit, von, was: `erneut importiert aus „${datei}“, Daten aktualisiert` }] };

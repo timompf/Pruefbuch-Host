@@ -615,5 +615,19 @@ const anlagenVon = (s, kid) => { const o = s.alle('objekt').filter(x => x.kunde 
   const P2 = planen(s, rows), A2 = aenderungenAus(P2, wahlStandard(P2), ctxFuer(s));
   pruefe(!A2.ops.length, 'D Objekt umgezogen: Wiederholung ohne Änderung', A2.ops.map(o => o.grund));
 }
+// ---------- Runde 3, D7 (Simulator 101/102 Liste 4: Wiederholung): Kandidaten eines offenen Klärungsfalls, die aus derselben Datei angelegt wurden, ändern den Fall nicht
+{
+  const s = speicherNeu([{ id: 'k1', art: 'kunde', d: { name: 'Alpha GmbH', nr: '100', strasse: 'Weg 1', plz: '30159', ort: 'Hannover' } },
+    { id: 'o1', art: 'objekt', d: { kunde: 'k1', name: 'Haus 1', strasse: 'Ring 1', plz: '30159', ort: 'Hannover' } }, { id: 'o2', art: 'objekt', d: { kunde: 'k1', name: 'Haus 1', strasse: 'Ring 2', plz: '30159', ort: 'Hannover' } },
+    { id: 'a1', art: 'anlage', d: { objekt: 'o1', typ: 'BMA', anr: '100', vertrag: 'Basis' } }, { id: 'a2', art: 'anlage', d: { objekt: 'o2', typ: 'BMA', anr: '100', vertrag: 'Basis' } }]);
+  const rows = [z('Alpha GmbH', '100', 'Haus 1', { anr: '100' })];
+  const { r, P } = importiere(s, rows);
+  pruefe(r.ok && P.zeilen[0].ob[0].zuordnung.stufe === 'klaerung' && s.alle('klaerung').length === 1, 'D7 Vorbedingung: Klärungsfall angelegt', P.zeilen[0].ob[0].zuordnung);
+  // dieselbe Datei hat (in einer anderen Zeile) eine weitere BMA 100 in „Haus 1“ angelegt
+  s.speichere?.('anlage', 'a3', { objekt: 'o1', typ: 'BMA', anr: '100', importiert: { datei: 'liste.xlsx', zeile: 9 } }) ?? null;
+  if (!s.hol('a3')) { const A0 = { ops: [{ op: 'neu', art: 'anlage', id: 'a3', felder: { objekt: 'o1', typ: 'BMA', anr: '100', importiert: { datei: 'liste.xlsx', zeile: 9 } } }], stand: {} }; anwenden(A0.ops, s, { stand: {} }); }
+  const P2 = planen(s, rows), A2 = aenderungenAus(P2, wahlStandard(P2), ctxFuer(s));
+  pruefe(s.hol('a3') && P2.zeilen[0].ob[0].zuordnung.kandidaten.includes('a3') && !A2.ops.some(o => o.art === 'klaerung'), 'D7 Kandidat aus derselben Datei: Klärungsfall unverändert', [P2.zeilen[0].ob[0].zuordnung, A2.ops.map(o => o.grund)]);
+}
 console.log(`Übernahme: ${ok} bestanden, ${nok} fehlgeschlagen`);
 process.exit(nok ? 1 : 0);
