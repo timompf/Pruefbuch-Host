@@ -4,7 +4,7 @@ Aufruf: python3 tests/testlisten_erzeugen.py [--seed N] [--ziel ORDNER] [--json 
 Schreibt in den Zielordner (Standard tests/ergebnisse/testlisten):
   00 Grundbestand Servicebuch-Export.json   Bestand vor dem ersten Import (Import über Einstellungen › Datenübernahme)
   01 … 12 Wartungsplan Test.xlsx            Blatt „Wartungsplan“, Kopfzeile mit den 18 Spalten (8. „Typ“ = Anlagentyp, 18. „Typ“ = Typ der Zentrale)
-  LIES MICH.txt                             Zweck, Reihenfolge, Inhalt je Liste, erwartete Zahlen (aus dem Simulatorlauf)"""
+  LIES MICH.txt                             Zweck, Reihenfolge, Inhalt je Liste, erwartete Zahlen (aus dem Referenzlauf)"""
 import json, os, subprocess, sys, datetime
 
 BASIS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -68,8 +68,7 @@ def schreibe(E, ziel):
          "4. Nach Liste 12: unter Vorgänge › Klärungsliste sind die offenen Fälle zu sehen; sie dürfen beliebig entschieden werden (Zusammenführen, Später …).",
          "Andere Reihenfolge, andere Entscheidungen oder eine Echtinstallation führen zu anderen Zahlen – die Erwartung gilt nur für genau diesen Ablauf.",
          "Ohne den Grundbestand (leere Installation, Liste 01 zuerst) ist alles aus Liste 01 „neu“; die Zahlen unten gelten dann nicht.", "",
-         "Erwartete Zahlen (aus dem Simulatorlauf, Politik „spaeter“ – so wie oben beschrieben)", "-------------------------------------------------------------------------------",
-         "Befehl: node tests/import_simulation.mjs --seed %d --politik spaeter   (Datenexport: %s)" % (E["seed"], E["befehl"].replace("<datei>", "export.json")),
+         "Erwartete Zahlen (aus dem Referenzlauf der Entwicklung – Ablauf wie oben beschrieben)", "--------------------------------------------------------------------------",
          "Spalten: Zeilen | neue Kunden | neue Objekte | neue Anlagen | geänderte Anlagen | Reaktivierungen | neue Klärungsfälle | Rückfragen | Kündigungsvorschläge zum Ankreuzen | Kündigungen laut Datei | Fehlerzeilen", ""]
     for i, L in enumerate(E["listen"], 1):
         w = L["erwartet"]
@@ -82,14 +81,24 @@ def schreibe(E, ziel):
         T += ["    - %s: %d" % (ABW.get(k, k), v) for k, v in sorted(L["abweichungen"].items(), key=lambda kv: (-kv[1], kv[0]))]
         T.append("")
     b = E["endbestand"]; aktiv = lambda x: not x.get("zusammengefuehrt")
-    T += ["Erwarteter Endbestand nach Liste 12 (aus dem Simulatorlauf)", "-----------------------------------------------------",
-          "  %d Kunden (aktiv), %d Objekte, %d Anlagen, davon %d gekündigt (Vertrag „Kein Wartungsvertrag“ mit Kündigungsvermerk), %d offene Klärungsfälle." % (
-              len([x for x in b["kunde"] if aktiv(x)]), len(b["objekt"]), len([x for x in b["anlage"] if aktiv(x)]),
-              len([x for x in b["anlage"] if aktiv(x) and x.get("gekuendigt")]), len([x for x in b["klaerung"] if x.get("status") != "erledigt"])), ""]
-    T += ["Hinweise", "--------",
-          "- „Kündigung laut Datei“ heißt: Vertrag „Kein Wartungsvertrag“ steht in der Liste; das ist keine Kündigung per Vorschlag und braucht keine Auswahl.",
-          "- Fehlerzeilen (z. B. ohne Kundenname, negative Zeit) werden nicht übernommen und in der Vorschau gemeldet – das ist gewollt.",
-          "- Der automatische Browsertest (python3 tests/mit_server.py tests/browser_import.py testlisten) führt genau diesen Ablauf aus und vergleicht den Endbestand mit dem des Simulators.", ""]
+    ak = [x for x in b["anlage"] if aktiv(x)]
+    ohne = [x for x in ak if x.get("vertrag") == "Kein Wartungsvertrag"]
+    wieder = [x for x in ak if x.get("gekuendigt") and x.get("vertrag") != "Kein Wartungsvertrag"]
+    T += ["Erwarteter Endbestand nach Liste 12 (aus dem Referenzlauf der Entwicklung)", "-----------------------------------------------------------------------",
+          "  %d Kunden (aktiv), %d Objekte, %d Anlagen, %d offene Klärungsfälle." % (len([x for x in b["kunde"] if aktiv(x)]), len([x for x in b["objekt"] if aktiv(x)]), len(ak), len([x for x in b["klaerung"] if x.get("status") != "erledigt"])),
+          "  Anlagen mit Kündigungsvermerk: %d. Davon stehen aktuell auf „Kein Wartungsvertrag“: %d; %d sind mit Kündigungsvermerk wieder unter Vertrag (Reaktivierung, der Vermerk bleibt erhalten)." % (len(ohne) + len(wieder), len(ohne), len(wieder)), ""]
+    T += ["Begriffe", "--------",
+          "- Klärungsfall: Zeile, bei der das Programm nicht sicher ist, zu welchem vorhandenen Kunden bzw. welcher Anlage sie gehört. Es legt nichts Neues an und führt nichts zusammen; der Fall steht in der Klärungsliste, bis ihn jemand entscheidet.",
+          "- Rückfrage: Frage bei doppelter Anlagennummer (zusätzliche Anlage, später klären, ohne Anlagennummer zuordnen).",
+          "- Reaktivierung: eine zuvor gekündigte Anlage steht wieder mit Vertrag in der Liste und wird wieder unter Vertrag geführt.",
+          "- Fehlerzeile: Zeile mit einem Fehler (z. B. ohne Kundenname, unplausible Zahl); wird nicht übernommen und in der Vorschau gemeldet – das ist gewollt.",
+          "- Vollständige Liste / Teilliste: Eine vollständige Liste enthält alle Anlagen mit Vertrag; nur dann dürfen fehlende Anlagen zur Kündigung vorgeschlagen werden (Schalter „Diese Liste ist vollständig“). Eine Teilliste enthält nur einen Teil der Kunden; fehlende Anlagen bleiben unverändert.",
+          "- Kündigungsvorschlag: Anlage mit Vertrag, die in einer vollständigen Liste fehlt. Sie wird nur gekündigt, wenn man sie ausdrücklich ankreuzt; in diesem Test wird nichts angekreuzt.",
+          "- Kündigung laut Datei: In der Liste steht bei der Anlage der Vertrag „Kein Wartungsvertrag“. Das braucht keine Auswahl und wird mit dem Import übernommen.", "",
+          "Nur für Entwickler", "-----------------",
+          "- Erzeugen der Dateien: python3 tests/testlisten_erzeugen.py [--seed N]   (Seed %d; Datenexport: %s)" % (E["seed"], E["befehl"].replace("<datei>", "export.json")),
+          "- Referenzlauf: node tests/import_simulation.mjs --seed %d --politik spaeter" % E["seed"],
+          "- Automatischer Browsertest (führt diesen Ablauf aus und vergleicht Zahlen und Endbestand mit dem Referenzlauf): python3 tests/mit_server.py tests/browser_import.py testlisten", ""]
     with open(os.path.join(ziel, "LIES MICH.txt"), "w", encoding="utf-8", newline="\r\n") as f: f.write("\n".join(T))
     return dateien + [gb, os.path.join(ziel, "LIES MICH.txt")]
 
