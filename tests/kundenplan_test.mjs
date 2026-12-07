@@ -868,6 +868,16 @@ pruefe(!rk(p), '„keine“ bei gekündigter Anlage: keine Reaktivierung');
   const rf = (p.rueckfragen || [])[0];
   pruefe(rf && rf.vorhanden.id === 'ne', `D6 Rückfrage zeigt die Anlage gleichen Typs (${JSON.stringify(rf?.vorhanden)})`);
 }
+// Runde 3, D7 (Simulator 102 Liste 1, 103 Liste 3: Wiederholung): zwei Anlagen gleichen Typs mit derselben ANr im selben Objekt (vom ersten Import aus zwei
+// Zeilen mit verschiedenen Daten angelegt) – passt eine Zeile in allen befüllten Datenfeldern zu genau einer davon, ist sie dieser sicher zugeordnet
+{
+  const O3 = { id: 'o3d', kunde: 'k1', name: 'Haus 3', strasse: 'Lindenweg 3', plz: '30161', ort: 'Hannover' };
+  const A3 = [{ id: 'd1', objekt: 'o3d', typ: 'BMA', anr: '31420', techniker: 'Jörg Müller', intervall: 12 }, { id: 'd2', objekt: 'o3d', typ: 'BMA', anr: '31420', techniker: 'Anna Fischer', intervall: 6 }];
+  p = kundenPlanen([H, zA('Haus 3', 'Brandmeldeanlage', '31420', { tech: 'MUELLER JOERG', wint: '12' }), zA('Haus 3', 'Brandmeldeanlage', '31420', { tech: 'FISCHER ANNA', wint: '6' })], {}, dbAn(A3, [O3]));
+  pruefe(p.zeilen[0].ob[0].dbId === 'd1' && p.zeilen[1].ob[0].dbId === 'd2', `D7 Daten bestimmen die Anlage eindeutig (${JSON.stringify([zu(p, 0), zu(p, 1)])})`);
+  p = kundenPlanen([H, zA('Haus 3', 'Brandmeldeanlage', '31420', { tech: '', wint: '' })], {}, dbAn(A3, [O3]));
+  pruefe(zu(p).stufe === 'klaerung', `D7 ohne unterscheidende Daten: weiter Klärungsfall (${JSON.stringify(zu(p))})`);
+}
 // Runde 3 (Simulator Seed 1, Liste 7): Rückfrage „doppelte ANr“ zeigt als vorhandene Anlage die im gleichnamigen Objekt (nicht die erste nach Kennung)
 {
   const OH = { id: 'oh2', kunde: 'k1', name: 'Halle 2', strasse: 'Wiesenweg 146a', plz: '31515', ort: 'Wunstorf' }, OW = { id: 'ow', kunde: 'k1', name: 'Werkstatt', strasse: 'Hauptstraße 144', plz: '31515', ort: 'Wunstorf' };
