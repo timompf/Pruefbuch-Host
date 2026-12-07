@@ -100,7 +100,7 @@ class Soll {
 function neueKennzahlen() {
   const k = () => ({ verarbeitet: 0, sicher: 0, sicherRichtig: 0, neu: 0, neuRichtig: 0, klaerung: 0, klaerungRichtig: 0, klaerungUnnoetig: 0, klaerungFalsch: 0, klaerungGemischt: 0, fp: 0, fn: 0 });
   return { kunden: k(), anlagen: { ...k(), fnFolge: 0, fnKlaerung: 0, rueckfragen: 0, rueckfragenRichtig: 0, dateiDoppelt: 0 }, fehlerzeilen: { gesamt: 0, absichtlich: 0, ohneNrNeu: 0, unerwartet: [] },
-    fpKunde: [], fpAnlage: [], fnKunde: [], fnAnlage: [], fnKundeIds: new Set(), doppelEntstanden: [], kuendigung: { vorgeschlagen: 0, bestaetigt: 0, falschVorgeschlagen: [], lautDatei: 0, ausEntscheidung: 0 },
+    fpKunde: [], fpAnlage: [], fnKunde: [], fnAnlage: [], fnKundeIds: new Set(), doppelEntstanden: [], kuendigung: { vorgeschlagen: 0, bestaetigt: 0, falschVorgeschlagen: [], falschSystem: [], lautDatei: 0, ausEntscheidung: 0 },
     gruende: { kunde: {}, anlage: {} }, reaktivierungen: 0, entscheidungen: { zusammen: 0, links: 0, rechts: 0, beide: 0, spaeter: 0, nichtAusfuehrbar: [], nutzerFalsch: 0, nutzerFalschZusammen: 0 }, ergaenzt: { kunde: 0, objekt: 0 } };
 }
 /** P bewerten (vor dem Schreiben). quelle: 'import' | 'klaerung' (Zeilen eines Kunden-Falls, Kunde fest entschieden) */
@@ -199,7 +199,11 @@ function kuendigWahl(P, L, T, politik, r, M) {
   M.kuendigung.vorgeschlagen += P.kuendigen.length;
   for (const a of P.kuendigen) {
     const S = [...(T.A.get(a.id)?.keys() || [])], wirklich = S.length > 0 && S.every(x => gek.has(x));
-    if (!wirklich) M.kuendigung.falschVorgeschlagen.push({ liste: L.name, ist: a.id, soll: S, inListe: S.some(x => inListe.has(x)) });
+    // Fix-Runde 2 (Ruling C): falscher Kündigungsvorschlag zählt wie eine Falschzusammenführung – außer als Folge einer früheren falschen Benutzerentscheidung
+    // (Ist-Datensatz oder ein Gegenstück derselben Soll-Anlage nur durch eine Entscheidung „nutzer“ entstanden/zugeordnet)
+    const nutzerFolge = S.some(x => T.A.get(a.id)?.get(x) === 'nutzer' || T.istA(x).some(id => T.A.get(id)?.get(x) === 'nutzer'));
+    if (!wirklich) { M.kuendigung.falschVorgeschlagen.push({ liste: L.name, ist: a.id, soll: S, inListe: S.some(x => inListe.has(x)), nutzerFolge });
+      if (!nutzerFolge) M.kuendigung.falschSystem.push({ ist: a.id, soll: S, inListe: S.some(x => inListe.has(x)), objekt: a.objekt, anr: a.anr, typ: a.typ }); }
     if (politik === 'richtig' && wirklich) wahl.add(a.id);
     if (politik === 'zufaellig' && wirklich && r() < 0.5) wahl.add(a.id);
   }
@@ -384,6 +388,7 @@ function lauf(welt, listen, politik, seed, { injektion = false, still = true } =
     for (const zs of L.soll) if (zs.abw?.includes('nr_fremd')) { const n = String(L.zeilen[zs.zeile - 2][0]).toLowerCase(), X = welt.kunden.find(k => [k.nr, ...k.nrs].some(x => String(x).toLowerCase() === n));
       const erkennbar = !!X && (T.istK(X.id).length > 0 || L.soll.some(r => r.kundeId === X.id && !r.abw?.includes('nr_fremd'))); T.fremdNr.set(n, (T.fremdNr.get(n) || false) || erkennbar); }
     let t0 = performance.now();
+    if (process.env.SIM_DUMP) { const [ds, dp, dl, datei] = process.env.SIM_DUMP.split(':'); if (+ds === seed && dp === politik && +dl === i + 1) fs.writeFileSync(datei || '/tmp/sim_dump.json', JSON.stringify({ rows: G.tabelle(L), opt, db: dbAus(s) })); }   // Fehlersuche: Bestand vor dem Planen
     const P = kundenPlanen(G.tabelle(L), opt, dbAus(s)); Z.planen = ms(t0);
     if (!L.vollstaendig && P.kuendigen.length) F.push(`Teilliste schlägt ${P.kuendigen.length} Kündigungen vor`);
     bewerten(P, L, T, M, 'import');
@@ -460,6 +465,7 @@ function lauf(welt, listen, politik, seed, { injektion = false, still = true } =
     const sysFp = { kunden: M.fpKunde.filter(x => x.quelle !== 'nutzer').length, anlagen: M.fpAnlage.length };
     for (const x of M.fpKunde) F.push(`FALSCHZUSAMMENFÜHRUNG Kunde (${x.quelle}): ${JSON.stringify(x)}`);
     for (const x of M.fpAnlage) F.push(`FALSCHZUSAMMENFÜHRUNG Anlage (${x.quelle}): ${JSON.stringify(x)}`);
+    for (const x of M.kuendigung.falschSystem) F.push(`KÜNDIGUNG FALSCH VORGESCHLAGEN (Programm): ${JSON.stringify(x)}`);
     const zeile = { liste: L.name, vollstaendig: L.vollstaendig, zeilen: L.zeilen.length, ops: datenOps, zahlen: R.zahlen, kunden: M.kunden, anlagen: M.anlagen, fpKunden: sysFp.kunden, fpAnlagen: sysFp.anlagen,
       fnKunden: M.kunden.fn, fnAnlagen: M.anlagen.fn, fnDetails: { kunden: M.fnKunde, anlagen: M.fnAnlage }, fehlerzeilen: M.fehlerzeilen, kuendigung: M.kuendigung, reaktivierungen: M.reaktivierungen,
       entscheidungen: M.entscheidungen, klaerungGruende: M.gruende, doppelEntstanden: M.doppelEntstanden, doppel, offeneKlaerungen: { kunde: offen.filter(k => k.art === 'kunde').length, anlage: offen.filter(k => k.art === 'anlage').length },
@@ -486,7 +492,7 @@ function summe(L) {
     S.zeilen += x.zeilen; add(S.kunden, x.kunden); add(S.anlagen, x.anlagen);
     S.fpKunden += x.fpKunden; S.fpAnlagen += x.fpAnlagen; S.fnKunden += x.fnKunden; S.fnAnlagen += x.fnAnlagen; S.fnAnlagenFolge += x.anlagen.fnFolge; S.fnAnlagenKlaerung += x.anlagen.fnKlaerung;
     S.fehlerzeilenAbsichtlich += x.fehlerzeilen.absichtlich; S.fehlerzeilenOhneNrNeu += x.fehlerzeilen.ohneNrNeu; S.fehlerzeilenUnerwartet += x.fehlerzeilen.unerwartet.length;
-    S.kuendigungVorgeschlagen += x.kuendigung.vorgeschlagen; S.kuendigungBestaetigt += x.kuendigung.bestaetigt; S.kuendigungFalschVorgeschlagen += x.kuendigung.falschVorgeschlagen.length; S.kuendigungLautDatei += x.kuendigung.lautDatei;
+    S.kuendigungVorgeschlagen += x.kuendigung.vorgeschlagen; S.kuendigungBestaetigt += x.kuendigung.bestaetigt; S.kuendigungFalschVorgeschlagen += x.kuendigung.falschVorgeschlagen.length; S.kuendigungFalschSystem = (S.kuendigungFalschSystem || 0) + x.kuendigung.falschSystem.length; S.kuendigungLautDatei += x.kuendigung.lautDatei;
     for (const a of ['kunde', 'anlage']) add(S.klaerungGruende[a], x.klaerungGruende[a]);
     S.reaktivierungen += x.reaktivierungen; S.wiederholungOps += x.wiederholungOps; S.wiederholungKlaerungOps += x.wiederholungKlaerungOps; S.wiederholungNachKlaerungOps += x.wiederholungNachKlaerungOps;
     add(S.entscheidungen, { ...x.entscheidungen, nichtAusfuehrbar: x.entscheidungen.nichtAusfuehrbar.length }); S.doppelEntstanden += x.doppelEntstanden.length;
@@ -535,6 +541,21 @@ function reihenfolge(welt, seed) {
   return out;
 }
 
+// ---------------------------------------------------------------- Szenario: vollständige Datei über MAX_ZEILEN (Fix-Runde 2, Punkt E; Defekt behoben in c21eec9)
+// Vor die erste vollständige Liste kommen MAX_ZEILEN Füllzeilen erfundener Firmen; die echten Zeilen werden abgeschnitten. Erwartet: keine
+// Kündigungsvorschläge und der Hinweis „abgeschnitten“. Vergleich: dieselbe Datei ohne Füllzeilen (zeigt, dass die Liste sonst Vorschläge hätte).
+function szenarioAbgeschnitten(welt, listen) {
+  const L = listen.find(x => x.vollstaendig); if (!L) return { bestanden: false, grund: 'keine vollständige Liste' };
+  const db = dbAus(speicherNeu(G.bestandDatensaetze(welt), { schnell: true }));
+  const fuell = Array.from({ length: MAX_ZEILEN }, (_, i) => { const r = [...L.zeilen[i % L.zeilen.length]]; r[0] = String(900000 + i); r[1] = ''; r[2] = `Füllfirma ${i} GmbH`; r[15] = `F-${i}`; return r; });
+  const P = kundenPlanen([G.KOPF18, ...fuell, ...L.zeilen], { einheit: 'min', vollstaendig: true }, db);
+  const Pv = kundenPlanen(G.tabelle(L), { einheit: 'min', vollstaendig: true }, db);
+  const hinweis = P.glob.some(([s, t]) => s === 'warnung' && /abgeschnitten/.test(t));
+  // ohne die Korrektur würden alle Bestandsanlagen mit Vertrag vorgeschlagen (keine echte Zeile gelesen): P.nichtInListe zeigt diese Zahl
+  return { liste: L.name, zeilen: fuell.length + L.zeilen.length, kuendigen: P.kuendigen.length, nichtInListe: P.nichtInListe, kuendigenOhneFuellzeilen: Pv.kuendigen.length, hinweis,
+    bestanden: P.kuendigen.length === 0 && hinweis && P.nichtInListe > Pv.kuendigen.length };
+}
+
 // ---------------------------------------------------------------- Seed
 export function seedLaufen(seed, { gross = false, nListen, still = true, politiken = POLITIKEN, bis = 0 } = {}) {
   const t0 = performance.now();
@@ -550,9 +571,11 @@ export function seedLaufen(seed, { gross = false, nListen, still = true, politik
     listen: listen.map(L => ({ name: L.name, vollstaendig: L.vollstaendig, zeilen: L.zeilen.length })), abweichungen: abw, verlauf: listen.verlauf, laeufe: {} };
   for (const p of politiken) { const e = lauf(welt, listen, p, seed, { injektion: p === 'richtig', still }); delete e.endbestand; E.laeufe[p] = e; }
   E.reihenfolge = gross ? { nichtDurchgefuehrt: 'nur bei normalen Seeds' } : reihenfolge(welt, seed);
+  E.abgeschnitten = szenarioAbgeschnitten(welt, listen);
   const sys = Object.values(E.laeufe).reduce((a, l) => a + l.summe.fpKunden + l.summe.fpAnlagen, 0);
+  if (!E.abgeschnitten.bestanden) E.testaufbauFehler = `Szenario „Datei über ${MAX_ZEILEN} Zeilen“ nicht bestanden: ${JSON.stringify(E.abgeschnitten)}`;
   if (zuLang.length) E.testaufbauFehler = `Liste(n) über ${MAX_ZEILEN} Zeilen: ${zuLang.join(', ')}`;
-  const integ = Object.values(E.laeufe).reduce((a, l) => a + l.fehler.filter(x => !/FALSCHZUSAMMENFÜHRUNG/.test(x)).length, 0) + (E.reihenfolge.gleich === false ? 1 : 0) + (zuLang.length ? 1 : 0);
+  const integ = Object.values(E.laeufe).reduce((a, l) => a + l.fehler.filter(x => !/FALSCHZUSAMMENFÜHRUNG/.test(x)).length, 0) + (E.reihenfolge.gleich === false ? 1 : 0) + (zuLang.length ? 1 : 0) + (E.abgeschnitten.bestanden ? 0 : 1);
   const wdhKl = Object.values(E.laeufe).reduce((a, l) => a + l.summe.wiederholungKlaerungOps, 0);
   E.ergebnis = { falschzusammenfuehrungen: sys, integritaetsfehler: integ, bestanden: sys === 0 && integ === 0, wiederholungKlaerungsfaelle: wdhKl, dauerMs: Math.round(performance.now() - t0) };
   return E;
