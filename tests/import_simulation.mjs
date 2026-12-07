@@ -6,7 +6,7 @@
 //   ohne Angaben: Seeds 1–20 (Standard-Seed 1, 20 Läufe); --seed N allein: nur Seed N; --seed N --laeufe K: Seeds N … N+K−1
 //   --politik: nur diese Politiken; --bis k: nur die ersten k Listen (Fehlersuche; Umgebungsvariable SIM_DEBUG=seed:politik:liste:zeile[:zeile…] zeigt Zeilen)
 //   Konvergenz: jede Liste wird ein zweites Mal übernommen (0 Änderungen einschl. Klärungsfälle, nur Importprotokoll) und ein drittes Mal geplant (0).
-//   --gross: drei große Läufe (Seeds 101–103; 1 650 Kunden, vollständige Listen ≈ 4 500–4 950 Zeilen, ein Kunde mit 100 Anlagen); --listen n: Listen je Lauf (Standard 12, groß 4)
+//   --gross: drei große Läufe (Seeds 101–103; 1 450 Kunden + Klassen, vollständige Listen ≈ 4 500–4 950 Zeilen, ein Kunde mit 100 Anlagen); --listen n: Listen je Lauf (Standard 12, groß 4)
 // Ergebnis je Seed: tests/ergebnisse/import-<seed>.json; Ausgabe je Liste und Summe. Exit 1 bei Falschzusammenführung (durch das Programm)
 // oder Integritätsfehler; Fehlentscheidungen der Zufallspolitik werden getrennt gezählt (Benutzerfehler, kein Programmfehler).
 //
@@ -18,7 +18,7 @@
 // Zusätzlich je Seed: Wiederholung jeder Liste (0 Datenänderungen), Fehlerinjektion beim Schreiben (Bestand unverändert), veralteter Stand,
 // Reihenfolgetest A-B-C / C-A-B / B-C-A (gleicher Endbestand bis auf IDs).
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
-import { kundenPlanen, FELDER_EDIT, KOPF } from '../web/js/kundenplan.js';
+import { kundenPlanen, FELDER_EDIT, KOPF, MAX_ZEILEN } from '../web/js/kundenplan.js';
 import { aenderungenAus } from '../web/js/importaenderungen.js';
 import { anwenden, FEHLER_STAND } from '../web/js/importuebernahme.js';
 import * as KL from '../web/js/klaerung.js';
@@ -30,6 +30,7 @@ const BASIS = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const OHNE = G.OHNE;
 const DB = { benutzer: G.BENUTZER, vertraege: G.VERTRAEGE, hersteller: G.HERSTELLER, typen: G.TYPEN, vorlagen: {} };
 const POLITIKEN = ['richtig', 'spaeter', 'zufaellig'];
+const GROSS_KUNDEN = 1450;   // große Läufe: vollständige Listen bleiben auch nach 12 Listen unter MAX_ZEILEN (bei 1 650 Kunden und den Klassen aus Fix-Runde 1 bis 5 557 Zeilen)
 const ms = t0 => Math.round((performance.now() - t0) * 10) / 10;
 const txt = v => String(v ?? '').replace(/\s+/g, ' ').trim();
 
@@ -537,9 +538,11 @@ function reihenfolge(welt, seed) {
 // ---------------------------------------------------------------- Seed
 export function seedLaufen(seed, { gross = false, nListen, still = true, politiken = POLITIKEN, bis = 0 } = {}) {
   const t0 = performance.now();
-  const welt = gross ? G.erzeugeGrundbestand(seed, { kunden: 1650, anlagenJeKunde: 3, grossKunde: 100 }) : G.erzeugeGrundbestand(seed);
+  const welt = gross ? G.erzeugeGrundbestand(seed, { kunden: GROSS_KUNDEN, anlagenJeKunde: 3, grossKunde: 100 }) : G.erzeugeGrundbestand(seed);
   const n = nListen || (gross ? 4 : 12), alleListen = G.erzeugeListen(welt, seed, n), listen = bis ? alleListen.slice(0, bis) : alleListen;
   listen.verlauf = alleListen.verlauf;
+  // Testaufbau: eine Liste über MAX_ZEILEN würde vom Programm abgeschnitten – die Kennzahlen gälten dann nicht für die ganze Liste
+  const zuLang = listen.filter(L => L.zeilen.length + 1 > MAX_ZEILEN).map(L => `${L.name} (${L.zeilen.length} Zeilen)`);
   const abw = {}; for (const L of listen) for (const [k, v] of Object.entries(L.abweichungen)) abw[k] = (abw[k] || 0) + v;
   const E = { seed, gross, befehl: `node tests/import_simulation.mjs --seed ${seed}${gross ? ' --gross' : ''}${nListen ? ' --listen ' + nListen : ''}`,
     welt: { kunden: welt.kunden.length, objekte: welt.objekte.length, anlagen: welt.anlagen.length, imBestand: { kunden: welt.kunden.filter(k => k.imBestand).length, anlagen: welt.anlagen.filter(a => a.imBestand).length },
@@ -548,7 +551,8 @@ export function seedLaufen(seed, { gross = false, nListen, still = true, politik
   for (const p of politiken) { const e = lauf(welt, listen, p, seed, { injektion: p === 'richtig', still }); delete e.endbestand; E.laeufe[p] = e; }
   E.reihenfolge = gross ? { nichtDurchgefuehrt: 'nur bei normalen Seeds' } : reihenfolge(welt, seed);
   const sys = Object.values(E.laeufe).reduce((a, l) => a + l.summe.fpKunden + l.summe.fpAnlagen, 0);
-  const integ = Object.values(E.laeufe).reduce((a, l) => a + l.fehler.filter(x => !/FALSCHZUSAMMENFÜHRUNG/.test(x)).length, 0) + (E.reihenfolge.gleich === false ? 1 : 0);
+  if (zuLang.length) E.testaufbauFehler = `Liste(n) über ${MAX_ZEILEN} Zeilen: ${zuLang.join(', ')}`;
+  const integ = Object.values(E.laeufe).reduce((a, l) => a + l.fehler.filter(x => !/FALSCHZUSAMMENFÜHRUNG/.test(x)).length, 0) + (E.reihenfolge.gleich === false ? 1 : 0) + (zuLang.length ? 1 : 0);
   const wdhKl = Object.values(E.laeufe).reduce((a, l) => a + l.summe.wiederholungKlaerungOps, 0);
   E.ergebnis = { falschzusammenfuehrungen: sys, integritaetsfehler: integ, bestanden: sys === 0 && integ === 0, wiederholungKlaerungsfaelle: wdhKl, dauerMs: Math.round(performance.now() - t0) };
   return E;
@@ -569,6 +573,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     console.log(`Seed ${sd}${gross ? ' (groß)' : ''}: ${E.welt.kunden} Kunden, ${E.welt.anlagen} Anlagen, ${E.listen.length} Listen (${E.listen.reduce((a, x) => a + x.zeilen, 0)} Zeilen) | `
       + POLITIKEN.map(p => l[p] ? `${p}: FP K/A ${l[p].summe.fpKunden}/${l[p].summe.fpAnlagen}, FN K/A ${l[p].summe.fnKunden}/${l[p].summe.fnAnlagen}, Wdh ${l[p].summe.wiederholungOps}+Kl ${l[p].summe.wiederholungKlaerungOps}, Fehler ${l[p].fehler.length}` : '').join(' · ')
       + ` | Reihenfolge ${E.reihenfolge.gleich ?? '–'} | ${E.ergebnis.bestanden ? 'BESTANDEN' : 'NICHT BESTANDEN'} (${E.ergebnis.dauerMs} ms)`);
+    if (E.testaufbauFehler) console.log(`   TESTAUFBAU: ${E.testaufbauFehler}`);
     if (!E.ergebnis.bestanden) { schlecht++; for (const p of POLITIKEN) for (const f of (l[p]?.fehler || []).slice(0, 6)) console.log(`   ${p}: ${f.slice(0, 400)}`); if (E.reihenfolge.unterschiede?.length) console.log('   Reihenfolge:', E.reihenfolge.unterschiede.slice(0, 4).join(' | ')); }
   }
   console.log(`\nSumme: ${tab.length} Seeds, ${tab.length - schlecht} bestanden, ${schlecht} nicht bestanden. Spalten: Seed | FP K/A/FN K/A je Politik ${POLITIKEN.join(', ')} | Reihenfolge gleich | Integritätsfehler | Wiederholung: Klärungsfall-Änderungen | Dauer ms`);
