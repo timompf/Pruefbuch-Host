@@ -137,7 +137,12 @@ export function rueckfragenHtml(P, wahl) {
 /** Kündigungsliste (Spec 4.6): nur mit „vollständig“, Standard ohne Haken; Hinweis bei Fehlerzeilen; nur per Hinweis „ähnlicher Kunde“ verbundene markiert */
 export function kuendigungHtml(P, gewaehlt, vollstaendig) {
   if (!vollstaendig) return P.nichtInListe ? `<p class="hinweis" id="ki-nicht-in-liste">ℹ️ nicht in dieser Liste: ${P.nichtInListe} <small class="mut">(vorhandene Anlagen mit Vertrag; zur Kündigung nur bei vollständiger Liste)</small></p>` : '';
-  if (!P.kuendigen.length) return '<p class="mut" id="ki-kuendigen-leer">Vollständige Liste: Es fehlen keine bisherigen Anlagen mit Vertrag.</p>';
+  // Runde 5 (I-2): mögliche Doppel (gleiche ANr/gleichnamiges Objekt in dieser Liste) – sichtbar, ohne Ankreuzfeld, nicht vorgeschlagen
+  const nv = P.nichtVorgeschlagen || [];
+  const nvHtml = nv.length ? `<div class="karte" id="ki-nicht-vorgeschlagen"><h2>Nicht vorgeschlagen – mögliches Doppel <span class="mut">(${nv.length})</span></h2>
+    <p class="mut">Diese bisherigen Anlagen fehlen in der Liste, gehören aber möglicherweise zu einer Anlage dieser Liste. Sie werden nicht zur Kündigung vorgeschlagen; bitte prüfen und ggf. von Hand kündigen.</p>
+    <div class="tabelle-rahmen"><table class="liste eng k-kuend-nv"><thead><tr><th>Kunde</th><th>Objekt</th><th>ANr</th><th>Typ</th><th>Grund</th></tr></thead><tbody>${nv.map(a => `<tr><td>${esc(a.kunde)}</td><td>${esc(a.objekt)}</td><td>${esc(a.anr || '–')}</td><td>${esc(F.typName(a.typ))}</td><td><small>${esc(a.grund)}</small></td></tr>`).join('')}</tbody></table></div></div>` : '';
+  if (!P.kuendigen.length) return (nv.length ? '' : '<p class="mut" id="ki-kuendigen-leer">Vollständige Liste: Es fehlen keine bisherigen Anlagen mit Vertrag.</p>') + nvHtml;
   const gruppe = (t, L) => L.length ? `<tr><th colspan="6">${t}</th></tr>${L.map(a => `<tr><td><input type="checkbox" data-c="kiKuend" data-id="${esc(a.id)}" ${gewaehlt.has(a.id) ? 'checked' : ''} aria-label="${esc(a.kunde)} ${esc(a.anr)} kündigen"></td>
     <td>${esc(a.kunde)}${(a.aehnlich || []).length ? `<br><span class="marke gelb">ähnlicher Kunde in der Datei</span> <small>${a.aehnlich.map(n => `„${esc(n)}“`).join(', ')}</small>` : ''}</td><td>${esc(a.objekt)}</td><td>${esc(a.anr || '–')}</td>
     <td>${esc(F.typName(a.typ))}${a.bez ? `<br><small class="mut">${esc(a.bez)}</small>` : ''}</td><td>${esc(a.vertrag || '–')}</td></tr>`).join('')}` : '';
@@ -147,7 +152,7 @@ export function kuendigungHtml(P, gewaehlt, vollstaendig) {
     <p class="mut">Nur angekreuzte Anlagen werden gekündigt (Vertrag „Kein Wartungsvertrag“, keine Wartungsquartale; der bisherige Vertrag wird gemerkt). Protokolle und Verlauf bleiben erhalten.</p>
     <div class="knopfreihe links"><button class="b klein" data-a="kiKuendAlle">alle</button><button class="b klein" data-a="kiKuendKeine">keine</button><small class="mut">${gewaehlt.size ? `${gewaehlt.size} angekreuzt` : 'nichts angekreuzt'}</small></div>
     <div class="tabelle-rahmen"><table class="liste eng k-kuend"><thead><tr><th></th><th>Kunde</th><th>Objekt</th><th>ANr</th><th>Typ</th><th>Vertrag</th></tr></thead><tbody>
-    ${gruppe('Kunden ohne Zeile in der Datei', P.kuendigen.filter(a => !a.kundeInListe))}${gruppe('Kunden in der Datei', P.kuendigen.filter(a => a.kundeInListe))}</tbody></table></div></div>`;
+    ${gruppe('Kunden ohne Zeile in der Datei', P.kuendigen.filter(a => !a.kundeInListe))}${gruppe('Kunden in der Datei', P.kuendigen.filter(a => a.kundeInListe))}</tbody></table></div></div>${nvHtml}`;
 }
 
 /** Zahlen je Aktion (Zusammenfassung vor und Ergebnis nach der Übernahme, gleiche Zeilen) */

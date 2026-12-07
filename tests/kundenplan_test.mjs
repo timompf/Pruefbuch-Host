@@ -990,6 +990,17 @@ pruefe(!rk(p), '„keine“ bei gekündigter Anlage: keine Reaktivierung');
   p = kundenPlanen([H, zA('Werk', 'Brandmeldeanlage', '118198', { sstr: 'Bahnhofstraße 248', sort: '30823 Garbsen', vertrag: 'Basis' })], { vollstaendig: true }, dbAn(AH, [OA2, ON2]));
   pruefe((p.kuendigen || []).some(x => x.id === 'b1'), `R4 Gegenprobe: anders benanntes Objekt → Kündigungsvorschlag bleibt (${JSON.stringify((p.kuendigen || []).map(x => x.id))})`);
 }
+// Runde 5, I-2 (Sonde c_kuend): die nicht vorgeschlagenen möglichen Doppel bleiben sichtbar – Liste „nicht vorgeschlagen – mögliches Doppel“ mit Grund, gezählt in nichtInListe
+{
+  const OA2 = { id: 'oA2', kunde: 'k1', name: 'Haus 1', strasse: 'Lindenweg 3', plz: '30161', ort: 'Hannover' }, OB2 = { id: 'oB2', kunde: 'k2', name: 'Halle', strasse: 'Am Markt 5', plz: '31134', ort: 'Hildesheim' };
+  p = kundenPlanen([H, z('Schmidt Bau AG', '710', 'Halle', { ...AND, anr: '1', vertrag: 'Basis' })], { vollstaendig: true },
+    dbAn([{ id: 'aA', objekt: 'oA2', typ: 'BMA', anr: '1', vertrag: 'Basis' }, { id: 'aB', objekt: 'oB2', typ: 'BMA', anr: '1', vertrag: 'Basis' }], [OA2, OB2]));
+  const nv = (p.nichtVorgeschlagen || []).find(x => x.id === 'aA');
+  pruefe(!(p.kuendigen || []).some(x => x.id === 'aA') && nv && /mögliches Doppel/.test(nv.grund) && p.nichtInListe === 1, `I-2 Zwilling: nicht vorgeschlagen, aber sichtbar und gezählt (${JSON.stringify([p.kuendigen, p.nichtVorgeschlagen, p.nichtInListe])})`);
+  p = kundenPlanen([H, z('Schmidt Bau AG', '710', 'Halle', { ...AND, anr: '1', vertrag: 'Basis' })], {},
+    dbAn([{ id: 'aA', objekt: 'oA2', typ: 'BMA', anr: '1', vertrag: 'Basis' }, { id: 'aB', objekt: 'oB2', typ: 'BMA', anr: '1', vertrag: 'Basis' }], [OA2, OB2]));
+  pruefe(p.nichtInListe === 1, `I-2 Teilliste: mögliches Doppel in „nicht in dieser Liste“ gezählt (${p.nichtInListe})`);
+}
 // Fix-Runde 1 (Simulator, große Läufe): Datei über MAX_ZEILEN wird abgeschnitten – die nicht gelesenen Zeilen dürfen keine Kündigung auslösen
 {
   const { MAX_ZEILEN } = await import('../web/js/kundenplan.js');
