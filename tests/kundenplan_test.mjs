@@ -179,7 +179,8 @@ pruefe(kd(p).stufe === 'neu' && p.zeilen[0].status === 'neu' && !kl(p).length &&
 p = kundenPlanen([H, z('Müller GmbH', '', 'Halle', LIN)], {}, dbK(KM, { ...KM, id: 'k2', nr: '701' }));
 pruefe(kd(p).stufe === 'klaerung' && kd(p).kandidaten.slice().sort().join() === 'k1,k2' && kl(p)[0]?.kandidaten.slice().sort().join() === 'k1,k2' && p.zeilen[0].status === 'klaerung', `T4.3/8 zwei mögliche Bestandskunden → klaerung mit 2 Kandidaten (${JSON.stringify(kd(p))})`);
 p = kundenPlanen([H, z('Müller GmbH', '700', 'Halle', LIN), z('Müller GmbH', '702', 'Lager', LIN)], {}, dbK(KM, { ...KM, id: 'k3', nr: '702' }));
-pruefe(kd(p).stufe === 'klaerung' && kd(p).kandidaten.slice().sort().join() === 'k1,k3' && p.zeilen.every(x => x.status === 'klaerung') && kl(p).length === 1 && kl(p)[0]?.zeilen.join() === '2,3', `T4.3/8 Kunden-Nrn. zweier Bestandskunden → ein Klärungsfall (${JSON.stringify(kl(p))})`);
+// Runde 3 (Konvergenz Seed 7): jede Nr. bestimmt ihren Bestandskunden – zwei Nrn. verschiedener Bestandskunden werden nicht zu einer Gruppe zusammengelegt
+pruefe(kd(p, 0).stufe === 'sicher' && kd(p, 0).dbId === 'k1' && kd(p, 1).stufe === 'sicher' && kd(p, 1).dbId === 'k3' && !kl(p).length, `T4.3/8 Kunden-Nrn. zweier Bestandskunden → je sicher zum eigenen Kunden (${JSON.stringify([kd(p, 0), kd(p, 1)])})`);
 // Zeile 9: nichts davon → neu
 p = kundenPlanen([H, z('Weber Sicherheitstechnik', '910', 'Halle', AND)], {}, dbK(KM));
 pruefe(kd(p).stufe === 'neu' && kd(p).kandidaten.length === 0 && p.zeilen[0].status === 'neu' && !kl(p).length, 'T4.3/9 nichts davon → neu');

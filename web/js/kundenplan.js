@@ -471,9 +471,10 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
     const streng = !!(dbName[nk] || []).length || teile.some(t => dbNr[t.n]);
     const nrVertraeglich = (a, b) => {
       if (!vertraeglich(a, b)) return false;
-      if (!streng || !a.n || !b.n || a.n === b.n || (dbNr[a.n] && dbNr[b.n])) return true;
       const fremd = n => (nrNamenDatei.get(n) || new Set()).size > 1;   // Nr. führt in der Datei auch ein anderer Name (fremde Nr.): kein Unterscheidungsmerkmal
-      if (!!dbNr[a.n] !== !!dbNr[b.n] && !fremd(a.n) && !fremd(b.n)) return false;   // Runde-3-Ruling 1: unbekannte neben bekannter Nr. – nie derselbe Kunde (Nrn. verschieden), eigene Gruppe
+      if (!streng || !a.n || !b.n || a.n === b.n || fremd(a.n) || fremd(b.n)) return true;
+      if (dbNr[a.n] && dbNr[b.n]) return [...dbNr[a.n]].some(k => dbNr[b.n].has(k));   // Runde 3: Nrn. verschiedener Bestandskunden – jede bestimmt ihren Kunden
+      if (!!dbNr[a.n] !== !!dbNr[b.n]) return false;   // Runde-3-Ruling 1: unbekannte neben bekannter Nr. – nie derselbe Kunde (Nrn. verschieden), eigene Gruppe
       return !!(a.adr && b.adr) && adrVergleich(a.adr, b.adr) === 'gleich';
     };
     const C = [];
