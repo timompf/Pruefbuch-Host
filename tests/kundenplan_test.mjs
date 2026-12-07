@@ -706,6 +706,9 @@ pruefe(!rk(p), '„keine“ bei gekündigter Anlage: keine Reaktivierung');
   // entsteht ein zweites gleichnamiges Objekt: die Zeile ohne Standort ist schon jetzt mehrdeutig (sonst Klärungsfall erst bei der Wiederholung, Simulator Seed 18)
   p = kundenPlanen([H, zA('Haus 1', 'Brandmeldeanlage', '100'), zA('Haus 1', 'Brandmeldeanlage', '0100', AM)], {}, dbAn([AA[0]], [H1]));
   pruefe(zu(p, 0).stufe === 'klaerung' && zu(p, 0).grund === 'mehrere mögliche Objekte' && !p.zeilen[1].ob[0].dbId, `A zweites gleichnamiges Objekt entsteht in dieser Datei: Zeile ohne Standort mehrdeutig (${JSON.stringify([zu(p, 0), zu(p, 1)])})`);
+  // Gegenprobe (Simulator Seed 5, Liste 8): umgezogenes Objekt – Zeilen mit dem neuen Standort tragen die ANr ohne führende Null bzw. genau: kein zweites Objekt
+  p = kundenPlanen([H, zA('Haus 1', 'Brandmeldeanlage', '0100', AM), zA('Haus 1', 'Einbruchmeldeanlage', '0100', AM)], {}, dbAn([AA[0], { id: 'x5', objekt: 'h1', typ: 'EMA', anr: '0100' }], [H1]));
+  pruefe(p.zeilen[1].ob[0].dbId === 'x5', `A umgezogenes Objekt (ANr ähnlich/gleich am neuen Standort): weiter Spec 4.7 (${JSON.stringify([zu(p, 0), zu(p, 1)])})`);
   // nur ein Objekt dieses Namens: unverändert (Spec 4.7: sicher, Anschrift bleibt)
   p = kundenPlanen([H, zA('Haus 1', 'Brandmeldeanlage', '100', { sstr: 'Am Markt 5', sort: '31134 Hildesheim' })], {}, dbAn([AA[0]], [H1]));
   pruefe(zu(p).stufe === 'sicher' && p.zeilen[0].ob[0].dbId === 'x1', `A nur ein gleichnamiges Objekt: Spec 4.7 unverändert (${JSON.stringify(zu(p))})`);
