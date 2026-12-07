@@ -967,6 +967,21 @@ pruefe(!rk(p), '„keine“ bei gekündigter Anlage: keine Reaktivierung');
     dbAn([{ id: 'w2', objekt: 'ow2', typ: 'EMA', anr: '31787', vertrag: 'Premium' }, { id: 'w3', objekt: 'os2', typ: 'EMA', anr: '31787', vertrag: 'Premium' }], [ON2, OS2]));
   pruefe(p.zeilen[0].ob[0].dbId === 'w2' && !(p.kuendigen || []).some(x => x.id === 'w3'), `R4 Zwilling bei anderem Kunden nicht zur Kündigung (${JSON.stringify([zu(p), (p.kuendigen || []).map(x => x.id)])})`);
 }
+// Runde 4 (Simulator 104 zufällig Liste 8/10/11): Objekt „Halle 2“ umgezogen; eine Rückfrage (Standard „zusätzliche Anlage“) hat „Halle 2“ am neuen Standort angelegt;
+// die BMA mit gewechselter ANr kommt dort als neue Anlage an bzw. ist dort zugeordnet – die alte BMA im gleichnamigen Objekt desselben Kunden ist ein mögliches
+// Gegenstück (umgezogen/umnummeriert), kein Wegfall → nicht zur Kündigung vorschlagen
+{
+  const OA2 = { id: 'oh1', kunde: 'k1', name: 'Halle 2', strasse: 'Am Markt 81', plz: '30823', ort: 'Garbsen' }, ON2 = { id: 'oh2', kunde: 'k1', name: 'Halle 2', strasse: 'Bahnhofstraße 248', plz: '30823', ort: 'Garbsen' };
+  const AH = [{ id: 'b1', objekt: 'oh1', typ: 'BMA', anr: '11819', vertrag: 'Basis' }, { id: 's1', objekt: 'oh1', typ: 'SIBE', anr: '42468', vertrag: 'Basis' }, { id: 's2', objekt: 'oh2', typ: 'SIBE', anr: '42468', vertrag: 'Basis' }];
+  const rH = [H, zA('Halle 2', 'Brandmeldeanlage', '118198', { sstr: 'Bahnhofstraße 248', sort: '30823 Garbsen', vertrag: 'Basis' }), zA('Halle 2', 'Sicherheitsbeleuchtung', '42468', { sstr: 'Bahnhofstraße 248', sort: '30823 Garbsen', vertrag: 'Basis' })];
+  p = kundenPlanen(rH, { vollstaendig: true }, dbAn(AH, [OA2, ON2]));
+  pruefe(!(p.kuendigen || []).some(x => x.id === 'b1'), `R4 alte Anlage gleichen Typs im gleichnamigen Objekt (neue Anlage dort) nicht zur Kündigung (${JSON.stringify([zu(p), (p.kuendigen || []).map(x => x.id)])})`);
+  p = kundenPlanen(rH, { vollstaendig: true }, dbAn([...AH, { id: 'b2', objekt: 'oh2', typ: 'BMA', anr: '118198', vertrag: 'Basis' }], [OA2, ON2]));
+  pruefe(p.zeilen[0].ob[0].dbId === 'b2' && !(p.kuendigen || []).some(x => x.id === 'b1'), `R4 … auch wenn die Zeile dort schon zugeordnet ist (${JSON.stringify([zu(p), (p.kuendigen || []).map(x => x.id)])})`);
+  // Gegenprobe: anderer Typ bzw. anders benanntes Objekt → weiter vorgeschlagen
+  p = kundenPlanen([H, zA('Werk', 'Brandmeldeanlage', '118198', { sstr: 'Bahnhofstraße 248', sort: '30823 Garbsen', vertrag: 'Basis' })], { vollstaendig: true }, dbAn(AH, [OA2, ON2]));
+  pruefe((p.kuendigen || []).some(x => x.id === 'b1'), `R4 Gegenprobe: anders benanntes Objekt → Kündigungsvorschlag bleibt (${JSON.stringify((p.kuendigen || []).map(x => x.id))})`);
+}
 // Fix-Runde 1 (Simulator, große Läufe): Datei über MAX_ZEILEN wird abgeschnitten – die nicht gelesenen Zeilen dürfen keine Kündigung auslösen
 {
   const { MAX_ZEILEN } = await import('../web/js/kundenplan.js');
