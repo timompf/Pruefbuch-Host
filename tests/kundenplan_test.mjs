@@ -949,6 +949,14 @@ pruefe(!rk(p), '„keine“ bei gekündigter Anlage: keine Reaktivierung');
   const p1 = kundenPlanen(rS, {}, DB({ kunden: [KS] })), p2 = kundenPlanen(rS, {}, DB({ kunden: [KS, KH] }));
   const sig = x => JSON.stringify({ stufe: x.stufe, grund: x.grund, kandidaten: x.kandidaten });
   pruefe(kd(p1, 0).stufe === 'klaerung' && sig(kd(p1, 0)) === sig(kd(p2, 0)) && kd(p2, 1).dbId === 'kH', `I2 Z1082: Import 1 = Import 2 (${sig(kd(p1, 0))} / ${sig(kd(p2, 0))} / ${JSON.stringify(kd(p2, 1))})`);
+  // Endlauf 104 Liste 2: die Zeilen von „Bauunternehmen Hartmann GmbH“ (neuer Kunde, eigene Nr. 33063) werden keine Fehlerzeilen, weil die Klärungsgruppe
+  // „Steinkamp Technik KG“ dieselbe Nr. führt – eine Gruppe im Klärungsfall legt nichts an und belegt keine Nr.
+  pruefe(p1.zeilen[1].status !== 'fehler' && kd(p1, 1).stufe === 'neu' && p1.zeilen[1].w.nr === '33063', `I2 Klärungsgruppe belegt keine Nr. (neuer Eigentümer keine Fehlerzeile) (${JSON.stringify([p1.zeilen[1].status, kd(p1, 1), p1.zeilen[1].m.filter(([t]) => t === 'fehler')])})`);
+  // Endlauf 102 Liste 2 Zeile 816: neue Firma, deren einzige Nr. einem Bestandskunden gehört, den eine andere Gruppe der Datei führt – ohne Nr. bliebe nur
+  // „Kunden-Nr. fehlt“; stattdessen wie bisher Klärungsfall „gleiche Kunden-Nr., anderer Name“ (gleich in Import 1 und 2, der Eigentümer ist im Bestand)
+  const KMB = { id: 'kMB', name: 'Steinkamp Metallbau GmbH', nr: '25526', strasse: 'Ringstraße 180', plz: '30177', ort: 'Hannover' };
+  p = kundenPlanen([H, z('Steinkamp Metallbau GmbH', '25526', 'Kita', { str: 'Ringstraße 180', ort: '30177 Hannover', anr: 'M1' }), z('Weserbogen Partner e.K.', '25526', 'Seniorenwohnen', { str: 'Industriestraße 12', ort: '30173 Hannover', anr: 'W1' })], {}, DB({ kunden: [KMB] }));
+  pruefe(p.zeilen[1].status !== 'fehler' && kd(p, 1).stufe === 'klaerung' && kd(p, 1).grund === 'gleiche Kunden-Nr., anderer Name' && JSON.stringify(kd(p, 1).kandidaten) === '["kMB"]', `I2 einzige Nr. fremd: Klärungsfall statt „Kunden-Nr. fehlt“ (${JSON.stringify([p.zeilen[1].status, kd(p, 1)])})`);
   // unverändert: dieselbe Firma in zwei Schreibweisen mit derselben Nr. (beide Namen ähnlich zum Bestandskunden) → beide über die Nr. sicher
   p = kundenPlanen([H, z('Müller GmbH', '700', 'Haus 1', { ...LIN, anr: 'M1' }), z('Müler GmbH', '700', 'Haus 2', { ...LIN, anr: 'M2' })], {}, DB({ kunden: [KA] }));
   pruefe(kd(p, 0).dbId === 'k1' && kd(p, 1).dbId === 'k1', `I2 Schreibvariante derselben Firma mit derselben Nr.: beide sicher (${JSON.stringify([kd(p, 0), kd(p, 1)])})`);
