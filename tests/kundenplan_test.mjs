@@ -885,6 +885,15 @@ pruefe(!rk(p), '„keine“ bei gekündigter Anlage: keine Reaktivierung');
   p = kundenPlanen([H, zA('Halle 1', 'Brandmeldeanlage', '8334'), zA('Halle 1', 'RWA-Anlage', '', { sstr: 'Ringstraße 9', sort: '30974 Wennigsen' })], {}, dbAn([{ id: 'h8', objekt: 'oh1', typ: 'BMA', anr: '8334' }], [OH]));
   pruefe(zu(p, 0).stufe === 'klaerung' && zu(p, 0).grund === 'mehrere mögliche Objekte', `D7 Zeile ohne ANr mit widersprechendem Standort: Zeile ohne Standort mehrdeutig (${JSON.stringify([zu(p, 0), zu(p, 1)])})`);
 }
+// Runde 3, D8 (Simulator 102 Liste 1, 103 Liste 3: Zone hin und her): verschiedene Zonen für dasselbe Objekt in einer Datei → keine Zonenänderung
+{
+  const OZ = { id: 'oz', kunde: 'k1', name: 'Haus 3', strasse: 'Lindenweg 3', plz: '30161', ort: 'Hannover', zone: '2' };
+  const AZ = [{ id: 'z1', objekt: 'oz', typ: 'BMA', anr: '1' }, { id: 'z2', objekt: 'oz', typ: 'EMA', anr: '2' }];
+  p = kundenPlanen([H, zA('Haus 3', 'Brandmeldeanlage', '1', { zone: '2' }), zA('Haus 3', 'Einbruchmeldeanlage', '2', { zone: '4' })], {}, dbAn(AZ, [OZ]));
+  pruefe(!p.zeilen.some(x => x.ob.some(o => o.diff.some(d => d.k === 'zone'))), `D8 verschiedene Zonen eines Objekts in der Datei: keine Zonenänderung (${JSON.stringify(p.zeilen.map(x => x.ob[0].diff))})`);
+  p = kundenPlanen([H, zA('Haus 3', 'Brandmeldeanlage', '1', { zone: '4' }), zA('Haus 3', 'Einbruchmeldeanlage', '2', { zone: '4' })], {}, dbAn(AZ, [OZ]));
+  pruefe(p.zeilen.filter(x => x.ob.some(o => o.diff.some(d => d.k === 'zone' && d.wert === '4'))).length >= 1, `D8 alle Zeilen einig: Zonenänderung bleibt (${JSON.stringify(p.zeilen.map(x => x.ob[0].diff))})`);
+}
 // Runde 3 (Simulator Seed 1, Liste 7): Rückfrage „doppelte ANr“ zeigt als vorhandene Anlage die im gleichnamigen Objekt (nicht die erste nach Kennung)
 {
   const OH = { id: 'oh2', kunde: 'k1', name: 'Halle 2', strasse: 'Wiesenweg 146a', plz: '31515', ort: 'Wunstorf' }, OW = { id: 'ow', kunde: 'k1', name: 'Werkstatt', strasse: 'Hauptstraße 144', plz: '31515', ort: 'Wunstorf' };

@@ -640,6 +640,10 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
     else if (ob.zuordnung?.stufe === 'klaerung') for (const id of ob.zuordnung.kandidaten) { const a = aIdx.get(id); if (a) { oMerk(a.objekt, norm(z.w.bez)); oMerk(a.objekt, norm(a._o.name)); } }
     else if (z.kundeDb) for (const o of dbO) if (o.kunde === z.kundeDb && [o.name, ...(o.aliase || [])].some(n => norm(n) === norm(z.w.bez))) oMerk(o.id, norm(z.w.bez));
   }
+  // Runde 3 (D8): Zonen je Objekt (Kennung bzw. Kunde + Bezeichnung) aus allen Zeilen – verschiedene Zonen für dasselbe Objekt in einer Datei ändern die Zone nicht
+  const zonenId = new Map(), zonenName = new Map(), zMerk = (m, k, v) => { if (!v) return; if (!m.has(k)) m.set(k, new Set()); m.get(k).add(norm(v)); };
+  for (const z of Z) { zMerk(zonenName, `${z.kundeDb}|${norm(z.w.bez)}`, z.w.fz); for (const ob of z.ob) if (ob.dbId) zMerk(zonenId, aIdx.get(ob.dbId)?.objekt, z.w.fz); }
+  const zoneEinig = (z, oid) => (zonenName.get(`${z.kundeDb}|${norm(z.w.bez)}`)?.size || 0) <= 1 && (zonenId.get(oid)?.size || 0) <= 1;
   for (const z of Z) {
     const w = z.w, ok = norm(w.bez);
     z.kdiff = [];
@@ -682,7 +686,7 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
         if (w.typ && norm(a.modell) !== norm(w.typ)) add('modell', 'Typ der Zentrale', a.modell, w.typ);
         if (ob.anr && !txt(a.anr) && !zo.anrAnderswo) add('anr', 'Anlagennummer', '', ob.anr);
         if (z.knr && norm(a.knr) !== norm(z.knr) && z.nrs.length > 1 && !nrFremd(z.knr, z)) add('knr', 'Kunden-Nr. der Anlage', a.knr, z.knr);
-        if (w.fz && norm(a._o.zone) !== norm(w.fz)) add('zone', 'Zone', a._o.zone, w.fz, w.fz, 'objekt');
+        if (w.fz && norm(a._o.zone) !== norm(w.fz) && zoneEinig(z, a.objekt)) add('zone', 'Zone', a._o.zone, w.fz, w.fz, 'objekt');
         // Umbenennung nur bei wirklich anderer Bezeichnung: Schreibvarianten desselben Namens (Abkürzung „Hs. 9“ ↔ „Haus 9“, Zusatz „Klinikum Unteranlage“
         // ↔ „Klinikum“) benennen nie um (Fix-Runde 2, Punkt D: sonst je nach Reihenfolge der Listen andere Objektnamen bzw. Umbenennung hin und her)
         if (ob.perAnr && w.bez && norm(a._o.name) !== ok && bezVergleich(a._o.name || '', w.bez).stufe === 'verschieden' && oNamen.get(a.objekt)?.size === 1 && !dbO.some(o => o.kunde === a._kunde && o.id !== a.objekt && norm(o.name) === ok) && !(a._o.aliase || []).some(n => norm(n) === ok)) add('oname', 'Objektbezeichnung', a._o.name, w.bez, w.bez, 'objekt');
@@ -724,7 +728,7 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
       }
       if (oV) {   // neue Anlage im vorhandenen Objekt: Zone und leere Objektanschrift wie bei einer vorhandenen Anlage (sonst ergänzt erst die Wiederholung)
         ob.imObjekt = true; ob.objektDb = oV.id; z.m.push(['info', ob.objektAlias ? `Neue Anlage ${nm} im vorhandenen Objekt „${oV.name}“ (in der Datei „${w.bez}“; die Schreibweise wird beim Objekt gemerkt).` : `Neue Anlage ${nm} im vorhandenen Objekt „${w.bez}“.`]);
-        if (w.fz && norm(oV.zone) !== norm(w.fz)) ob.diff.push({ k: 'zone', feld: 'Zone', alt: txt(oV.zone), neu: w.fz, wert: w.fz, ziel: 'objekt', art: txt(oV.zone) ? 'geaendert' : 'ergaenzt' });
+        if (w.fz && norm(oV.zone) !== norm(w.fz) && zoneEinig(z, oV.id)) ob.diff.push({ k: 'zone', feld: 'Zone', alt: txt(oV.zone), neu: w.fz, wert: w.fz, ziel: 'objekt', art: txt(oV.zone) ? 'geaendert' : 'ergaenzt' });
         if (z.stand && oV.adresseVomKunden && !adrLeer(z.stand)) { if (adrVergleich(z.stand, oV) !== 'gleich') ob.diff.push(ersetzeAbgeleitet(oV, z.stand)); }
         else if (z.stand) {
           if (adrVergleich(z.stand, oV) === 'widerspruch') { const t = `Objektanschrift von „${oV.name || w.bez}“ weicht ab (vorhanden: „${adrText(oV)}“, Datei: „${adrText(z.stand)}“): Die vorhandene Anschrift bleibt.`; if (!z.m.some(x => x[1] === t)) z.m.push(['konflikt', t]); }
