@@ -54,14 +54,15 @@ def schreibe(E, ziel):
          "Die Listen bilden einen Zeitverlauf: neue Kunden und Anlagen, Kündigungen, Wiederauftauchen, Umzüge, Techniker- und Vertragswechsel, Schreibfehler und Lücken.",
          "Jede dritte Liste (03, 06, 09, 12) ist eine Teilliste, alle anderen sind vollständig.", "",
          "So wird getestet (empfohlen)", "----------------------------",
-         "1. Frische Test-Installation (nicht die Echtinstallation!). Unter Einstellungen › Benutzer diese Techniker anlegen (Rolle Techniker; die Namen müssen genau so lauten):",
+         "1. Frische Test-Installation (nicht die Echtinstallation!). Unter Einstellungen › Benutzer diese Techniker anlegen (Rolle „Techniker“, beliebiges Passwort, mindestens 8 Zeichen; die Namen müssen genau so lauten):",
          "   " + "; ".join("%s (%s)" % (u["name"], u["kuerzel"]) for u in E["benutzer"]) + ".",
          "2. Einstellungen › Datenübernahme › „Export eines anderen BMA-Servicebuch-Servers“: „00 Grundbestand Servicebuch-Export.json“ einlesen und „Jetzt übernehmen“.",
          "   Mit übernommen wird die Auswahlliste „Vertrag“ (%s) – sie muss so lauten, sonst würde jeder „Basisvertrag“ als Änderung zu „Basis“ erscheinen." % vertr,
          "   Das ist der Bestand vor dem ersten Import (%d Kunden, %d Objekte, %d Anlagen, %d Prüfungen, %d Mängel – alles erfunden)." % (n["kunde"], n["objekt"], n["anlage"], n["pruefung"], n["mangel"]),
          "3. Kundenimport: die Listen der Reihe nach 01 → 12 einlesen. Je Liste:",
          "   - Bei den Listen 01, 02, 04, 05, 07, 08, 10, 11 den Schalter „Diese Liste ist vollständig“ anhaken; bei 03, 06, 09, 12 (Teillisten) nicht.",
-         "   - Rückfragen zur Anlagennummer: Standard „ohne Anlagennummer“ bei ergänzbaren Anlagen, sonst „später“ wählen.",
+         "   - Rückfragen zur doppelten Anlagennummer: Bei „zusätzliche Anlage …“ (Standard bei neuen Anlagen) umstellen auf „später klären“; Rückfragen mit „ohne Anlagennummer zuordnen“ so lassen.",
+         "     Der Standard „zusätzlich“ würde andere Zahlen ergeben als unten angegeben.",
          "   - Klärungsfälle nicht entscheiden (bleiben offen), Kündigungsvorschläge NICHT ankreuzen.",
          "   - Vorschau mit den Zahlen unten vergleichen, dann „Importieren“.",
          "4. Nach Liste 12: unter Vorgänge › Klärungsliste sind die offenen Fälle zu sehen; sie dürfen beliebig entschieden werden (Zusammenführen, Später …).",
@@ -69,17 +70,22 @@ def schreibe(E, ziel):
          "Ohne den Grundbestand (leere Installation, Liste 01 zuerst) ist alles aus Liste 01 „neu“; die Zahlen unten gelten dann nicht.", "",
          "Erwartete Zahlen (aus dem Simulatorlauf, Politik „spaeter“ – so wie oben beschrieben)", "-------------------------------------------------------------------------------",
          "Befehl: node tests/import_simulation.mjs --seed %d --politik spaeter   (Datenexport: %s)" % (E["seed"], E["befehl"].replace("<datei>", "export.json")),
-         "Spalten: Zeilen | neue Kunden | neue Objekte | neue Anlagen | geänderte Anlagen | Reaktivierungen | neue Klärungsfälle | Rückfragen | vorgeschlagene Kündigungen | Fehlerzeilen", ""]
+         "Spalten: Zeilen | neue Kunden | neue Objekte | neue Anlagen | geänderte Anlagen | Reaktivierungen | neue Klärungsfälle | Rückfragen | Kündigungsvorschläge zum Ankreuzen | Kündigungen laut Datei | Fehlerzeilen", ""]
     for i, L in enumerate(E["listen"], 1):
         w = L["erwartet"]
         T += ["Liste %02d – %s" % (i, "vollständig" if L["vollstaendig"] else "Teilliste (nicht vollständig)"),
               "  Datei: %02d Wartungsplan Test.xlsx" % i,
-              "  Erwartung: %d Zeilen | %d neue Kunden | %d neue Objekte | %d neue Anlagen | %d geänderte Anlagen | %d Reaktivierungen | %d neue Klärungsfälle | %d Rückfragen | %d Kündigungsvorschläge (davon %d laut Datei) | %d Fehlerzeilen"
+              "  Erwartung: %d Zeilen | %d neue Kunden | %d neue Objekte | %d neue Anlagen | %d geänderte Anlagen | %d Reaktivierungen | %d neue Klärungsfälle | %d Rückfragen | %d Kündigungsvorschläge zum Ankreuzen; zusätzlich %d Kündigungen laut Datei (Vertrag „Kein Wartungsvertrag“) | %d Fehlerzeilen"
               % (w["zeilen"], w["kundenNeu"], w["objekteNeu"], w["anlagenNeu"], w["anlagenGeaendert"], w["reaktivierungen"], w["klaerungenNeu"], w["rueckfragen"], w["kuendigungVorgeschlagen"], w["kuendigungLautDatei"], w["fehlerzeilen"]),
               "  Kündigungsvorschläge erscheinen nur bei angehaktem „vollständig“ – sie bleiben unangekreuzt." if L["vollstaendig"] else "  Teilliste: keine Kündigungsliste (Anlagen, die nicht in der Liste stehen, bleiben unverändert).",
               "  Enthaltene Abweichungen (Anzahl Zeilen/Fälle):"]
         T += ["    - %s: %d" % (ABW.get(k, k), v) for k, v in sorted(L["abweichungen"].items(), key=lambda kv: (-kv[1], kv[0]))]
         T.append("")
+    b = E["endbestand"]; aktiv = lambda x: not x.get("zusammengefuehrt")
+    T += ["Erwarteter Endbestand nach Liste 12 (aus dem Simulatorlauf)", "-----------------------------------------------------",
+          "  %d Kunden (aktiv), %d Objekte, %d Anlagen, davon %d gekündigt (Vertrag „Kein Wartungsvertrag“ mit Kündigungsvermerk), %d offene Klärungsfälle." % (
+              len([x for x in b["kunde"] if aktiv(x)]), len(b["objekt"]), len([x for x in b["anlage"] if aktiv(x)]),
+              len([x for x in b["anlage"] if aktiv(x) and x.get("gekuendigt")]), len([x for x in b["klaerung"] if x.get("status") != "erledigt"])), ""]
     T += ["Hinweise", "--------",
           "- „Kündigung laut Datei“ heißt: Vertrag „Kein Wartungsvertrag“ steht in der Liste; das ist keine Kündigung per Vorschlag und braucht keine Auswahl.",
           "- Fehlerzeilen (z. B. ohne Kundenname, negative Zeit) werden nicht übernommen und in der Vorschau gemeldet – das ist gewollt.",
