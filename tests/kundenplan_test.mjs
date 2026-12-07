@@ -831,6 +831,15 @@ pruefe(!rk(p), '„keine“ bei gekündigter Anlage: keine Reaktivierung');
   p = kundenPlanen([H, zA('Ärztehaus', 'Sicherheitsbeleuchtung', '39240', BR), zA('Ärztehaus', 'Brandmeldeanlage', '', BR)], {}, dbAn([{ id: 'ab', objekt: 'oae', typ: 'BMA', anr: '' }, { id: 'as', objekt: 'oae', typ: 'SIBE', anr: '39240' }], [OA]));
   pruefe(!!p.zeilen[0].ob[0].rueckfrage && zu(p, 1).stufe === 'klaerung' && zu(p, 1).kandidaten.join() === 'ab', `R3 Zeile ohne ANr am neuen Standort neben ANr-Rückfrage → Klärungsfall (${JSON.stringify([zu(p, 0), zu(p, 1)])})`);
 }
+// Runde 3 (Simulator Seeds 4/9: falsche Kündigung): zwei gleichnamige Objekte mit derselben ANr, eines umgezogen – die Zeile mit dem neuen Standort ist keine
+// „doppelte Zeile“ der anderen (Standorte widersprechen), sondern eine Rückfrage; die Anlage des umgezogenen Objekts wird nicht zur Kündigung vorgeschlagen
+{
+  const M1 = { id: 'm1o', kunde: 'k1', name: 'Haus 2', strasse: 'Mühlenweg 68', plz: '21680', ort: 'Stade' }, M2 = { id: 'm2o', kunde: 'k1', name: 'Haus 2', strasse: 'Gewerbering 166', plz: '38100', ort: 'Braunschweig' };
+  p = kundenPlanen([H, zA('Haus 2', 'Brandmeldeanlage', '62624', { sstr: 'Dorfstraße 286', sort: '21680 Stade', vertrag: 'Basisvertrag' }), zA('Haus 2', 'Brandmeldeanlage', '62624', { sstr: 'Gewerbering 166', sort: '38100 Braunschweig', vertrag: 'Basisvertrag' })], { vollstaendig: true },
+    dbAn([{ id: 'w1', objekt: 'm1o', typ: 'BMA', anr: '62624', vertrag: 'Basis' }, { id: 'w2', objekt: 'm2o', typ: 'BMA', anr: '62624', vertrag: 'Basis' }], [M1, M2]));
+  pruefe(p.zeilen[1].ob[0].dbId === 'w2' && !p.zeilen[0].ob[0].doppelt && !!p.zeilen[0].ob[0].rueckfrage && !(p.kuendigen || []).some(a => a.id === 'w1'),
+    `R3 umgezogenes gleichnamiges Objekt: Rückfrage statt Doppelzeile, keine Kündigung (${JSON.stringify([p.zeilen[0].ob[0].doppelt, p.zeilen[0].ob[0].rueckfrage, zu(p, 0), (p.kuendigen || []).map(a => a.id)])})`);
+}
 // Runde 3 (Simulator Seed 1, Liste 7): Rückfrage „doppelte ANr“ zeigt als vorhandene Anlage die im gleichnamigen Objekt (nicht die erste nach Kennung)
 {
   const OH = { id: 'oh2', kunde: 'k1', name: 'Halle 2', strasse: 'Wiesenweg 146a', plz: '31515', ort: 'Wunstorf' }, OW = { id: 'ow', kunde: 'k1', name: 'Werkstatt', strasse: 'Hauptstraße 144', plz: '31515', ort: 'Wunstorf' };
