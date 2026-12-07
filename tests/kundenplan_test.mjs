@@ -1020,6 +1020,13 @@ pruefe(!rk(p), '„keine“ bei gekündigter Anlage: keine Reaktivierung');
     pruefe(dz.length === 1 && dz[0].zeile === 4, `R5 doppelte Zeile unabhängig von der Reihenfolge (${JSON.stringify(p.zeilen.map(x => [x.zeile, x.ob[0].doppelt]))})`);
   }
 }
+// Runde 5 (Endlauf 101 Liste 4, gleiche Datei umsortiert): zwei verträgliche Zeilen derselben Anlage in verschiedener Schreibweise („SIBE“/„Sicherheitsbeleuchtung“) –
+// welche übernommen wird (und einen Klärungsfall trägt), hängt nicht von der Zeilenfolge ab
+{
+  const zS = zA('Kantine', 'SIBE', '3040'), zL = zA('Kantine', 'Sicherheitsbeleuchtung', '3040');
+  const rep = rows => { const p_ = kundenPlanen([H, ...rows], {}, DB()); return p_.zeilen.find(x => !x.ob[0].doppelt).w.aart; };
+  pruefe(rep([zS, zL]) === rep([zL, zS]), `R5 übernommene von zwei gleichwertigen Zeilen unabhängig von der Reihenfolge (${rep([zS, zL])} / ${rep([zL, zS])})`);
+}
 // Fix-Runde 1 (Simulator, große Läufe): Datei über MAX_ZEILEN wird abgeschnitten – die nicht gelesenen Zeilen dürfen keine Kündigung auslösen
 {
   const { MAX_ZEILEN } = await import('../web/js/kundenplan.js');
