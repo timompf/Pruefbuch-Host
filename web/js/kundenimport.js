@@ -27,7 +27,8 @@ function planen() {
   KI.fehler = ''; KI.plan = null;
   if (!KI.rows) return;
   KI.planTech = techStand(); KI.veraltet = false;
-  try { KI.plan = kundenPlanen(KI.rows, { ...KI.opt, herkunft: { datei: KI.datei, datum: heute() } }, dbStand()); }   // herkunft: Wiederholung desselben Imports (Runde 4, C1) catch (e) { if (!e.planFehler) console.error(e); KI.fehler = e.message; }
+  // herkunft (Datei, Importdatum): Wiederholung desselben Imports erkennt die aus genau einer Zeile angelegte Anlage (Runde 4, C1)
+  try { KI.plan = kundenPlanen(KI.rows, { ...KI.opt, herkunft: { datei: KI.datei, datum: heute() } }, dbStand()); } catch (e) { if (!e.planFehler) console.error(e); KI.fehler = e.message; }
 }
 const techStand = () => JSON.stringify(F.technikerListe());
 // Bestand geändert (Abgleich, andere Ansicht) oder Technikerliste nachgeladen: beim nächsten Zeichnen neu planen (sonst falsche „kein Benutzer“-Warnungen bzw. veraltete Vorschau)
