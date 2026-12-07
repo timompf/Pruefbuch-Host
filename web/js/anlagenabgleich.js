@@ -56,7 +56,7 @@ export function anlagenErkennen(Z, dbA, { typen = {}, extra = {}, fest = '' } = 
     for (const [o, s] of L) {
       if (pass(o)) m.set(o.id, s);
       else if (s === 'gleich' && !L.some(([b]) => b !== o && pass(b))) m.set(o.id, s);
-      else m.set(o.id, 'konflikt');   // Standort widerspricht (ähnlich, oder gleich bei passendem anderem Objekt): nie Zuordnung, nur Rückfall-Kandidat eines Klärungsfalls
+      else m.set(o.id, s === 'gleich' ? 'gleich-konflikt' : 'konflikt');   // Standort widerspricht (ähnlich, oder gleich bei passendem anderem Objekt): nie Zuordnung, nur Rückfall-Kandidat eines Klärungsfalls
     }
     oCache.set(key, m); return m;
   };
@@ -82,9 +82,12 @@ export function anlagenErkennen(Z, dbA, { typen = {}, extra = {}, fest = '' } = 
   // 1a. ANr gleich, Typ gleich, Objekt gleich/ähnlich → sicher (bei mehreren: gleiches Objekt vor ähnlichem, sonst Klärungsfall)
   const v1 = [];
   for (const x of offen) {
-    const passt = mitAnr(x).filter(a => typOk(a, x.ob) && GA.has(objStufe(x, a)));
+    let passt = mitAnr(x).filter(a => typOk(a, x.ob) && GA.has(objStufe(x, a)));
+    // gleiche ANr + gleicher Typ + gleicher Objektname, nur der Standort widerspricht (z. B. Objekt einst mit der Kundenanschrift angelegt) und ein anderes,
+    // ähnliches Objekt passt zum Standort: dieselbe Anlage, wenn es genau eine solche gibt (sonst entstünde eine zweite Anlage)
+    if (!passt.length) { const gk = mitAnr(x).filter(a => typOk(a, x.ob) && objStufe(x, a) === 'gleich-konflikt'); if (gk.length === 1) passt = gk; }
     if (!passt.length) continue;
-    const g = passt.filter(a => objStufe(x, a) === 'gleich'), w = g.length === 1 ? g[0] : !g.length && passt.length === 1 ? passt[0] : null;
+    const g = passt.filter(a => objStufe(x, a) === 'gleich' || objStufe(x, a) === 'gleich-konflikt'), w = g.length === 1 ? g[0] : !g.length && passt.length === 1 ? passt[0] : null;
     if (!w) { klaerung(x, 'mehrere mögliche Anlagen', passt); continue; }
     const ae = objStufe(x, w) === 'aehnlich';
     x.vorschlag = { a: w, grund: 'Anlagennummer', ueber: `Anlagennummer, Typ und Objekt${ae ? ' (Objekt ähnlich geschrieben)' : ''}` }; v1.push(x);
@@ -98,7 +101,7 @@ export function anlagenErkennen(Z, dbA, { typen = {}, extra = {}, fest = '' } = 
   // 2. Objekt + Typ (ANr gleich bei anderem Objekt/Kunden ist keine Zuordnung, sondern eine Rückfrage in der Planung)
   const v2 = [];
   for (const x of unentschieden()) {
-    const C = imObjekt(x).filter(a => !benutzt.has(a.id) && typOk(a, x.ob)), Kg = C.filter(a => objStufe(x, a) === 'gleich'), Ka = C.filter(a => objStufe(x, a) === 'aehnlich'), Kc = C.filter(a => objStufe(x, a) === 'konflikt');
+    const C = imObjekt(x).filter(a => !benutzt.has(a.id) && typOk(a, x.ob)), Kg = C.filter(a => objStufe(x, a) === 'gleich'), Ka = C.filter(a => objStufe(x, a) === 'aehnlich'), Kc = C.filter(a => objStufe(x, a) === 'konflikt' || objStufe(x, a) === 'gleich-konflikt');
     const vor = (a, ueber, anrAnderswo = false) => { x.vorschlag = { a, grund: 'Objekt und Typ', ueber, anrAnderswo }; v2.push(x); };
     if (!x.ak) {   // keine ANr: genau eine solche Anlage im gleichen Objekt → sicher; mehrere → Auswahl; nur ähnliches Objekt → Klärungsfall
       if (Kg.length === 1) vor(Kg[0], 'Objekt und Typ');
