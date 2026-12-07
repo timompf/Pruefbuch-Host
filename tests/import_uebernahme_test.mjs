@@ -561,5 +561,18 @@ const anlagenVon = (s, kid) => { const o = s.alle('objekt').filter(x => x.kunde 
   const w = s2.alle('objekt')[0];
   pruefe(w.strasse === 'Ring 2' && w.plz === '30161' && !w.adresseVomKunden, 'neues Objekt: Standort aus späterer Zeile ersetzt abgeleitete Anschrift', w);
 }
+// ---------- Fix-Runde 1 (B10c, Simulator Seed 101 groß): Klärungsfall „doppelte Anlagennummer“ führt alle Anlagen mit dieser ANr als Kandidaten –
+// auch die, die derselbe Import (andere Zeile, „zusätzliche Anlage“) anlegt; sonst wechselt der Kandidat bei der Wiederholung
+{
+  const s = speicherNeu([{ id: 'k1', art: 'kunde', d: { name: 'Alpha GmbH', nr: '100', strasse: 'Weg 1', plz: '30159', ort: 'Hannover' } }, { id: 'o1', art: 'objekt', d: { kunde: 'k1', name: 'Haus A' } },
+    { id: 'a1', art: 'anlage', d: { objekt: 'o1', typ: 'BMA', anr: '555', vertrag: 'Basis' } }]);
+  const rows = [z('Delta OHG', '400', 'Lager', { str: 'Ring 4', typ: 'EMA', anr: '555' }), z('Delta OHG', '400', 'Lager', { str: 'Ring 4', typ: 'Feststellanlage', anr: '555' })];
+  const wahlV = P => Object.fromEntries(P.rueckfragen.map(r => [r.schluessel, P.zeilen.find(x => x.zeile === r.zeile).ob[r.ob].typ === 'EMA' ? 'spaeter' : 'zusaetzlich']));
+  let P = planen(s, rows), A = aenderungenAus(P, wahlStandard(P, { rueckfragen: wahlV(P) }), ctxFuer(s));
+  const r = anwenden(A.ops, s, { stand: A.stand }), f = s.alle('klaerung')[0], neu = s.alle('anlage').find(a => a.typ === 'FSA');
+  pruefe(r.ok && f && neu && JSON.stringify(f.kandidaten) === JSON.stringify(['a1', neu.id].sort()), 'B10c Kandidaten = alle Anlagen mit der ANr (auch neu angelegte)', [f?.kandidaten, neu?.id]);
+  P = planen(s, rows); A = aenderungenAus(P, wahlStandard(P, { rueckfragen: wahlV(P) }), ctxFuer(s));
+  pruefe(!A.ops.length, 'B10c Wiederholung: Klärungsfall unverändert', A.ops.map(o => `${o.op} ${o.art}: ${o.grund} ${JSON.stringify(o.felder.kandidaten)}`));
+}
 console.log(`Übernahme: ${ok} bestanden, ${nok} fehlgeschlagen`);
 process.exit(nok ? 1 : 0);

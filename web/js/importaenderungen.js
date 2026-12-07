@@ -100,7 +100,10 @@ export function aenderungenAus(P, wahl = {}, ctx = {}) {
     op('klaerung', vorh.id, felder, `Klärungsfall „${k.grund}“ wieder offen`, { klaerungenAktualisiert: 1 }); klaerungen.push({ ...vorh, ...felder });
   };
 
-  const kunden = {}, objekte = {}, neuO = new Set(), neuAnlage = new Map();   // neuAnlage: `${zeile}|${typ}` → Kennung der in diesem Import angelegten Anlage   // neuAnlage: `${zeile}|${typ}` → Kennung der in diesem Import angelegten Anlage
+  const kunden = {}, objekte = {}, neuO = new Set(), neuAnlage = new Map(), neuMitAnr = new Map(), spaeterFaelle = [];
+  const anrR = x => String(x ?? '').replace(/\s+/g, '').toLowerCase();
+  let anrIdx = null;   // Bestandsanlagen je ANr (einmal gelesen)
+  const bestandMitAnr = k => { if (!anrIdx) { anrIdx = new Map(); for (const a of alle('anlage')) { if (a.zusammengefuehrt || !anrKern(a.anr)) continue; const x = anrR(a.anr); if (!anrIdx.has(x)) anrIdx.set(x, []); anrIdx.get(x).push(a.id); } } return k ? anrIdx.get(k) || [] : []; };   // neuAnlage: `${zeile}|${typ}` → Kennung der in diesem Import angelegten Anlage
   const objektVon = (kid, bez) => {   // vorhandenes Objekt des Kunden mit gleichem Namen (wie bisher: ohne Satzzeichen, klein)
     if (!objIdx) { objIdx = new Map(); for (const o of alle('objekt')) { const k = `${o.kunde}|${normO(o.name)}`; if (!objIdx.has(k)) objIdx.set(k, o.id); } }
     return objIdx.get(`${kid}|${normO(bez)}`);
@@ -157,12 +160,17 @@ export function aenderungenAus(P, wahl = {}, ctx = {}) {
       if (!schreibt) return;
       if (rf && rf.fall === 'neu' && rw === 'spaeter') {   // Rückfrage doppelte ANr „später“: Anlage nicht anlegen, Klärungsfall
         if (z.kundeDb) braucht(z.kundeDb);
-        // Gegenstück aus derselben Datei, das dieser Import neu anlegt: dessen neue Kennung ist der Kandidat (sonst fände erst die Wiederholung ihn)
-        const gegen = rf.vorhanden?.id || rf.vorhanden?.dbId || neuAnlage.get(`${rf.vorhanden?.zeile}|${rf.vorhanden?.typ}`) || '';
-        klaerung({ schluessel: rf.schluessel, art: 'anlage', grund: 'doppelte Anlagennummer', zeilen: [z.zeile], kandidaten: gegen ? [gegen] : [],
-          import: { kunde: { name: w.name, nr: w.nr || '', nrs: [...z.nrs], kz: w.kz || '', strasse: z.adr?.strasse || '', plz: z.adr?.plz || '', ort: z.adr?.ort || '', dbId: kid || null },
-            zeilen: [{ zeile: z.zeile, ...z.roh }], anlage: { zeile: z.zeile, ob: i, typ: ob.typ, typName: ob.typName, anr: ob.anr, objekt: w.bez },
-            rueckfrage: { vorhanden: klon(rf.vorhanden), importiert: klon(rf.importiert), unterschiede: [...(rf.unterschiede || [])] } } });
+        // Klärungsfall erst nach allen Zeilen schreiben: Kandidaten sind alle Anlagen mit dieser ANr – im Bestand, der zugeordneten Anlage der oberen Zeile
+        // und den in diesem Import neu angelegten (sonst fände erst die Wiederholung sie, und der Fall änderte sich)
+        spaeterFaelle.push(() => {
+          const ak = anrR(ob.anr), mit = new Set([rf.vorhanden?.id, rf.vorhanden?.dbId, neuAnlage.get(`${rf.vorhanden?.zeile}|${rf.vorhanden?.typ}`)].filter(Boolean));
+          for (const id of bestandMitAnr(ak)) mit.add(id);
+          for (const id of neuMitAnr.get(ak) || []) mit.add(id);
+          klaerung({ schluessel: rf.schluessel, art: 'anlage', grund: 'doppelte Anlagennummer', zeilen: [z.zeile], kandidaten: [...mit],
+            import: { kunde: { name: w.name, nr: w.nr || '', nrs: [...z.nrs], kz: w.kz || '', strasse: z.adr?.strasse || '', plz: z.adr?.plz || '', ort: z.adr?.ort || '', dbId: kid || kunden[z.gk] || null },
+              zeilen: [{ zeile: z.zeile, ...z.roh }], anlage: { zeile: z.zeile, ob: i, typ: ob.typ, typName: ob.typName, anr: ob.anr, objekt: w.bez },
+              rueckfrage: { vorhanden: klon(rf.vorhanden), importiert: klon(rf.importiert), unterschiede: [...(rf.unterschiede || [])] } } });
+        });
         return;
       }
       if (z.kundeDb) braucht(z.kundeDb);
@@ -192,11 +200,14 @@ export function aenderungenAus(P, wahl = {}, ctx = {}) {
       objekte[okey] = oid;
       const kurz = typen[ob.typ]?.kurz || ob.typ;
       const aid = uid('anlage'); neuAnlage.set(`${z.zeile}|${ob.typ}`, aid);
+      if (anrKern(ob.anr)) { const k = anrR(ob.anr); if (!neuMitAnr.has(k)) neuMitAnr.set(k, []); neuMitAnr.get(k).push(aid); }
       op('anlage', aid, { objekt: oid, typ: ob.typ, bez: `${kurz}${ob.anr ? ' ' + ob.anr : ''}`, anr: ob.anr, knr: z.knr || '', techniker: z.techniker, vertrag: z.vertrag || '', soll: z.soll || [true, true, true, true],
         ...(z.intervall ? { intervall: z.intervall } : {}), zeit: z.zeit, hersteller: w.her || '', modell: w.typ || '', gruppen: [], netz: [], steuer: [], seiten: {}, importiert: { datei, datum, zeile: z.zeile } },
       `neue Anlage ${ob.typName}${ob.anr ? ' ' + ob.anr : ''} (Zeile ${z.zeile})`, { anlagenNeu: 1 }, true);
     });
   }
+
+  for (const f of spaeterFaelle) f();   // Klärungsfälle aus Rückfragen „später“ (nach allen Zeilen, siehe oben)
 
   // Kündigung je Anlage (Spec 4.6): nur angekreuzte, im Plan vorgeschlagene (also nur mit „vollständig“), noch mit Vertrag geführte Anlagen
   const vorgeschlagen = new Set((P.kuendigen || []).map(a => a.id));
