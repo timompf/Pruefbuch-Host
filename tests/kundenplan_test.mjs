@@ -861,6 +861,13 @@ pruefe(!rk(p), '„keine“ bei gekündigter Anlage: keine Reaktivierung');
   p = kundenPlanen([H, zA('Haus 4', 'Brandmeldeanlage', '', { sstr: 'Gewerbering 4', sort: '38640 Goslar' }), zA('Hs. 4', 'Einbruchmeldeanlage', '', { sstr: 'Mittelweg 93', sort: '21680 Stade' })], {}, dbAn([{ id: 'v4b', objekt: 'o4b', typ: 'BMA', anr: '' }], [O4]));
   pruefe(p.zeilen[0].ob[0].dbId !== 'v4b', `D4 „Hs. 4“ mit passendem Standort nennt das Objekt: Zeile mit anderem Standort nicht über Spec 4.7 (${JSON.stringify([zu(p, 0), zu(p, 1)])})`);
 }
+// Runde 3, D6 (Simulator 103 Liste 4 Zeile 761: FN): BMA und EMA mit derselben ANr im umgezogenen Objekt – die Rückfrage der EMA-Zeile zeigt die EMA
+{
+  const ON = { id: 'onw', kunde: 'k1', name: 'Neubau West', strasse: 'Feldweg 157', plz: '30823', ort: 'Garbsen' };
+  p = kundenPlanen([H, zA('Neubau West', 'Einbruchmeldeanlage', 'BMA-11447', { sstr: 'Ringstraße 5', sort: '30823 Garbsen' })], {}, dbAn([{ id: 'nb', objekt: 'onw', typ: 'BMA', anr: 'BMA-11447' }, { id: 'ne', objekt: 'onw', typ: 'EMA', anr: 'BMA-11447' }], [ON]));
+  const rf = (p.rueckfragen || [])[0];
+  pruefe(rf && rf.vorhanden.id === 'ne', `D6 Rückfrage zeigt die Anlage gleichen Typs (${JSON.stringify(rf?.vorhanden)})`);
+}
 // Runde 3 (Simulator Seed 1, Liste 7): Rückfrage „doppelte ANr“ zeigt als vorhandene Anlage die im gleichnamigen Objekt (nicht die erste nach Kennung)
 {
   const OH = { id: 'oh2', kunde: 'k1', name: 'Halle 2', strasse: 'Wiesenweg 146a', plz: '31515', ort: 'Wunstorf' }, OW = { id: 'ow', kunde: 'k1', name: 'Werkstatt', strasse: 'Hauptstraße 144', plz: '31515', ort: 'Wunstorf' };

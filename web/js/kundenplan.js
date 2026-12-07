@@ -616,7 +616,7 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
   };
   // vorhandene Anlage der Rückfrage: eigener Kunde vor fremdem, gleich/ähnlich benanntes Objekt vor anderem (Runde 3: sonst zeigt die Rückfrage die falsche Anlage)
   const objFern = (z, a) => bezVergleich(a._o.name || '', z.w.bez).stufe === 'verschieden';
-  const bestMit = (z, ak, ohne) => ak ? (anrIdx.get(ak) || []).filter(a => a.id !== ohne).sort((x, y) => (x._kunde !== z.kundeDb) - (y._kunde !== z.kundeDb) || objFern(z, x) - objFern(z, y) || benutzt.has(x.id) - benutzt.has(y.id) || String(x.id).localeCompare(String(y.id))) : [];
+  const bestMit = (z, ak, ohne, typ = '') => ak ? (anrIdx.get(ak) || []).filter(a => a.id !== ohne).sort((x, y) => (x._kunde !== z.kundeDb) - (y._kunde !== z.kundeDb) || objFern(z, x) - objFern(z, y) || (!!typ && x.typ !== typ) - (!!typ && y.typ !== typ) || benutzt.has(x.id) - benutzt.has(y.id) || String(x.id).localeCompare(String(y.id))) : [];   // … gleicher Typ vor anderem (Runde 3, D6)
   const aehnlicheAnr = (z, ob) => {   // Spec 4.2: ähnliche Anlagennummer im Bestand (führende Nullen/Trennzeichen) nur als Hinweis
     const ak = anrRein(ob.anr); if (!ak) return;
     const L = (kernIdx.get(anrKern(ob.anr)) || []).filter(a => anrRein(a.anr) !== ak && a.id !== ob.dbId);
@@ -732,7 +732,7 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
         }
       }
       // Rückfrage bei doppelter Anlagennummer (anderer Kunde, anderes Objekt, andere Anlage – im Bestand oder weiter oben in der Datei)
-      const best = bestMit(z, ak), fr = !best.length && ak ? anrDatei.get(ak) : null;
+      const best = bestMit(z, ak, undefined, ob.typ), fr = !best.length && ak ? anrDatei.get(ak) : null;
       if (best.length || fr) rueckfrage(z, i, ob, 'neu', best[0], fr);
       else aehnlicheAnr(z, ob);
       merkeAnr();
