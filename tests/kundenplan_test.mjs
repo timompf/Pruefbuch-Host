@@ -782,7 +782,7 @@ pruefe(!rk(p), '„keine“ bei gekündigter Anlage: keine Reaktivierung');
   // neuer Kunde nur mit der eigenen Nr. 55501 (vorher Klärungsfall „gleiche Kunden-Nr., anderer Name“, der bei unbekanntem Eigentümer nicht entstand)
   const rS = [H, z('Steinkamp Betrieb GmbH', '55501', 'Werk', { str: 'Weg 4', ort: '30159 Hannover', anr: 'S1' }), z('Steinkamp Betrieb GmbH', '45237', 'Werk', { str: 'Weg 4', ort: '30159 Hannover', anr: 'S2' }), z('Karin Vogt KG', '45237', 'Halle', { ...SP, anr: 'V2' })];
   p = kundenPlanen(rS, {}, DB({ kunden: [KV] }));
-  pruefe(kd(p, 0).stufe === 'neu' && JSON.stringify(p.zeilen[0].nrs) === '["55501"]' && p.zeilen[0].w.nr === '55501', `D/I2 neue Firma mit fremder Nr. eines Bestandskunden: neu ohne die fremde Nr. (${JSON.stringify([kd(p, 0), p.zeilen[0].nrs])})`);
+  pruefe(kd(p, 0).stufe === 'neu' && JSON.stringify(p.zeilen[0].nrsNeu) === '["55501"]' && JSON.stringify(p.zeilen[0].nrs) === '["55501","45237"]' && p.zeilen[0].w.nr === '55501', `D/I2 neue Firma mit fremder Nr. eines Bestandskunden: neu ohne die fremde Nr.; Schlüssel-Nrn. vollständig (${JSON.stringify([kd(p, 0), p.zeilen[0].nrs, p.zeilen[0].nrsNeu])})`);
 }
 // Fix-Runde 2, Punkt D (Simulator Seed 1, Liste 11, FN): doppelte, gekürzte Zeile ohne ANr (gleicher Kunde, gleiches Objekt, gleicher Typ), deren Anlage
 // schon eine andere Zeile der Datei über die ANr hat → „steht schon in Zeile …“ statt neuer Anlage
