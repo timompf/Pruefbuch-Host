@@ -902,6 +902,13 @@ pruefe(!rk(p), '„keine“ bei gekündigter Anlage: keine Reaktivierung');
     dbAn([{ id: 'e1', objekt: 'o3e', typ: 'BMA', anr: '31420', techniker: 'Jörg Müller', intervall: 12 }], [O3]));
   pruefe(p.zeilen[0].ob[0].dbId === 'e1' && !p.zeilen[1].ob[0].dbId && !!p.zeilen[1].ob[0].rueckfrage && zu(p, 1).stufe !== 'klaerung', `D7 eine von zwei Zeilen passt in den Daten: sicher, die andere Rückfrage (${JSON.stringify([zu(p, 0), zu(p, 1), p.zeilen[1].ob[0].rueckfrage])})`);
 }
+// Runde 3, Punkt 6 (Simulator 102 zufällig Liste 2 Zeile 1199): Zeile mit zwei Typen („FSA, Brandmeldeanlage“), FSA mit ANr am widersprechenden Standort (Rückfrage,
+// Standard legt ein weiteres Objekt an) – die BMA derselben Zeile ohne ANr ist dann nicht über Spec 4.7 sicher (sonst Wiederholung anders, wenn der Standard gilt)
+{
+  const OH = { id: 'oh1z', kunde: 'k1', name: 'Halle 1', strasse: 'Bahnhofstraße 34', plz: '30890', ort: 'Barsinghausen' };
+  p = kundenPlanen([H, zA('Halle 1', 'Feststellanlage, Brandmeldeanlage', '69326', { sstr: 'Gewerbering 283', sort: '30890 Barsinghausen' })], {}, dbAn([{ id: 'hf', objekt: 'oh1z', typ: 'FSA', anr: '69326' }, { id: 'hb', objekt: 'oh1z', typ: 'BMA', anr: '' }], [OH]));
+  pruefe(!!p.zeilen[0].ob[0].rueckfrage && !p.zeilen[0].ob[1].dbId, `R3-6 zweiter Typ derselben Zeile neben ANr-Rückfrage: nicht über Spec 4.7 (${JSON.stringify(p.zeilen[0].ob.map(o => [o.typ, o.zuordnung, o.rueckfrage]))})`);
+}
 // Runde 3 (Simulator Seed 1, Liste 7): Rückfrage „doppelte ANr“ zeigt als vorhandene Anlage die im gleichnamigen Objekt (nicht die erste nach Kennung)
 {
   const OH = { id: 'oh2', kunde: 'k1', name: 'Halle 2', strasse: 'Wiesenweg 146a', plz: '31515', ort: 'Wunstorf' }, OW = { id: 'ow', kunde: 'k1', name: 'Werkstatt', strasse: 'Hauptstraße 144', plz: '31515', ort: 'Wunstorf' };

@@ -80,7 +80,7 @@ export function anlagenErkennen(Z, dbA, { typen = {}, extra = {}, fest = '' } = 
     // (Runde 3: auch eine Zeile mit genauem ANr-Treffer am neuen Standort zählt – nach Ruling 2 ist sie eine Rückfrage, deren Standard ein weiteres Objekt anlegt)
     if (Lg.length && !Lg.some(([o]) => o.adresseVomKunden)) for (const z2 of sz) {
       // (Runde 3, D7: auch Zeilen ohne ANr – deren neue Anlage käme sonst in ein weiteres Objekt; die Zeile selbst zählt nicht, sonst entfiele Spec 4.7 ohne ANr)
-      if (z2 === x.z) continue;
+      if (z2 === x.z && !z2.ob.some(o => o !== x.ob && anrRein(o.anr))) continue;   // dieselbe Zeile zählt nur, wenn ein anderer Typ darin eine ANr hat (Rückfrage, Runde 3)
       if (Lg.some(([o]) => adrV(z2.stand, o) !== 'widerspruch') || virt.some(v => adrV(v, z2.stand) !== 'widerspruch')) continue;
       virt.push(z2.stand);
     }
