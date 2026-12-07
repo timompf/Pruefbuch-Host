@@ -757,6 +757,13 @@ pruefe(!rk(p), '„keine“ bei gekündigter Anlage: keine Reaktivierung');
   p = kundenPlanen(rV, {}, DB({ kunden: [KV] })); const p2 = kundenPlanen(rV, {}, DB({ kunden: [KV, KO] }));
   pruefe(kd(p, 0).stufe === 'sicher' && kd(p, 0).dbId === 'kv' && kd(p2, 0).stufe === 'sicher' && kd(p2, 0).dbId === 'kv', `D fremde Nr. aus der Datei zählt nicht bei der Erkennung (${JSON.stringify([kd(p, 0), kd(p2, 0)])})`);
 }
+// Fix-Runde 2, Punkt D (Simulator Seed 1, Liste 11, FN): doppelte, gekürzte Zeile ohne ANr (gleicher Kunde, gleiches Objekt, gleicher Typ), deren Anlage
+// schon eine andere Zeile der Datei über die ANr hat → „steht schon in Zeile …“ statt neuer Anlage
+{
+  const O2 = { id: 'oq', kunde: 'k1', name: 'Haus 2', strasse: 'Lindenweg 3', plz: '30161', ort: 'Hannover' };
+  p = kundenPlanen([H, zA('Haus 2', 'RWA-Anlage', ''), zA('Haus 2', 'RWA-Anlage', 'BMA-7173')], {}, dbAn([{ id: 'q1', objekt: 'oq', typ: 'RWA', anr: 'BMA-7173' }], [O2]));
+  pruefe(p.zeilen[1].ob[0].dbId === 'q1' && p.zeilen[0].ob[0].doppelt === 3 && !p.zeilen[0].ob[0].dbId, `D gekürzte Doppelzeile ohne ANr: steht schon in Zeile 3 (${JSON.stringify([p.zeilen[0].ob[0].doppelt, zu(p, 0), p.zeilen[0].status])})`);
+}
 // Fix-Runde 2, Ruling B: unbekannte weitere Kunden-Nr. – nie sicher nur über den Namen; sicher nur bei gleichem Namen UND gleicher, beidseitig befüllter Anschrift
 {
   const dbZ = DB({ kunden: [{ id: 'z8', name: 'Spedition Ohlendorf e.K.', nr: '21834', strasse: 'Eichenweg 163', plz: '26121', ort: 'Oldenburg' }] });

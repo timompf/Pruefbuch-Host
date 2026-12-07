@@ -680,7 +680,9 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
         if (zo.anrAnderswo) rueckfrage(z, i, ob, 'ergaenzen', bestMit(z, ak, a.id)[0], null, a.id);   // ANr gehört einem anderen Kunden: nicht ergänzen
         aehnlicheAnr(z, ob); merkeAnr(); return;
       }
-      const d = z.kundeDb && eigene(z).find(a => a._ok === ok && a.typ === ob.typ && anrRein(a.anr) === ak && benutzt.has(a.id));   // vorhandene Anlage steht schon in einer anderen Zeile
+      // vorhandene Anlage steht schon in einer anderen Zeile (gleiche ANr; oder Zeile ohne ANr und keine andere freie Anlage dieses Typs im Objekt: gekürzte Doppelzeile, Fix-Runde 2)
+      const frei = !ak && z.kundeDb && eigene(z).some(a => a._ok === ok && a.typ === ob.typ && !benutzt.has(a.id));
+      const d = z.kundeDb && eigene(z).find(a => a._ok === ok && a.typ === ob.typ && (anrRein(a.anr) === ak || (!ak && !frei)) && benutzt.has(a.id));
       if (d) { ob.doppelt = benutzt.get(d.id); z.m.push(['warnung', `Anlage ${nm} steht schon in Zeile ${ob.doppelt} (gleiches Objekt, gleicher Typ, ${ob.anr ? 'gleiche' : 'keine'} Anlagennummer) und wird nicht doppelt angelegt. Ist es eine weitere Anlage, bitte über „Korrigieren“ eine eigene Anlagennummer eintragen.`]); return; }
       const oNamenVon = o => [o.name, ...(o.aliase || [])];
       // gleichnamiges Objekt nur, wenn der Standort nicht widerspricht (eigene Anschrift; abgeleitete zählt nicht) – sonst weiteres Objekt mit Hinweis (Fix-Runde 1)
