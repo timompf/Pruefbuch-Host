@@ -676,5 +676,19 @@ const anlagenVon = (s, kid) => { const o = s.alle('objekt').filter(x => x.kunde 
   P = planen(s, rows, opt); A = aenderungenAus(P, wahlStandard(P), ctxFuer(s));
   pruefe(!A.ops.length && P.zeilen[0].kunde.stufe === 'sicher', 'I1/Seed 8: Wiederholung ohne Änderung', [A.ops.map(o => `${o.op} ${o.art}: ${o.grund} ${JSON.stringify(o.felder?.kandidaten)}`), P.zeilen.map(x => x.kunde)]);
 }
+// ---------- Runde 4 (Simulator 101 Liste 4 Zeile 2853, Standardantwort = Programmentscheidung): Objekt „Werk 2“ umgezogen; SiBe-Zeile mit gleicher ANr am neuen Standort →
+// Rückfrage (Ruling 2), Standard „zusätzliche Anlage“ legt „Werk 2“ am neuen Standort an; BMA-Zeile mit gewechselter ANr am neuen Standort → Klärungsfall „Objekt ähnlich“.
+// Wiederholung: das heute aus dieser Datei angelegte Objekt ist kein Grund, die BMA-Zeile als neue Anlage anzulegen – Klärungsfall unverändert, 0 Änderungen.
+{
+  const s = speicherNeu([{ id: 'k1', art: 'kunde', d: { name: 'Bergkamp Gebäudeservice GmbH', nr: '59753', strasse: 'Hauptstraße 115', plz: '30173', ort: 'Hannover' } },
+    { id: 'o1', art: 'objekt', d: { kunde: 'k1', name: 'Werk 2', strasse: 'Hauptstraße 115', plz: '30173', ort: 'Hannover' } },
+    { id: 'a1', art: 'anlage', d: { objekt: 'o1', typ: 'BMA', anr: 'A14659', vertrag: 'Basis' } }, { id: 'a2', art: 'anlage', d: { objekt: 'o1', typ: 'SIBE', anr: 'A38117', vertrag: 'Basis' } }]);
+  const WW = { str: 'Hauptstraße 115', ort: '30173 Hannover', sstr: 'Wiesenweg 246', sort: '30173 Hannover' }, opt = { herkunft: { datei: 'liste.xlsx', datum: '2026-12-06' } };
+  const rows = [z('Bergkamp Gebäudeservice GmbH', '59753', 'Werk 2', { ...WW, typ: 'Sicherheitsbeleuchtung', anr: 'A38117' }), z('Bergkamp Gebäudeservice GmbH', '59753', 'Werk 2', { ...WW, anr: 'A146598' })];
+  let P = planen(s, rows, opt), A = aenderungenAus(P, wahlStandard(P), ctxFuer(s)); const r = anwenden(A.ops, s, { stand: A.stand });
+  pruefe(r.ok && P.zeilen[1].ob[0].zuordnung.stufe === 'klaerung' && s.alle('objekt').length === 2, 'R4/101-2853 erster Import: Klärungsfall, Objekt am neuen Standort aus der Rückfrage', [P.zeilen.map(x => x.ob[0].zuordnung), s.alle('objekt').length]);
+  P = planen(s, rows, opt); A = aenderungenAus(P, wahlStandard(P), ctxFuer(s));
+  pruefe(!A.ops.length, 'R4/101-2853 Wiederholung ohne Änderung', [A.ops.map(o => `${o.op} ${o.art}: ${o.grund}`), P.zeilen.map(x => x.ob[0].zuordnung)]);
+}
 console.log(`Übernahme: ${ok} bestanden, ${nok} fehlgeschlagen`);
 process.exit(nok ? 1 : 0);

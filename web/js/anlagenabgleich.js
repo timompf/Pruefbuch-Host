@@ -185,7 +185,10 @@ export function anlagenErkennen(Z, dbA, { typen = {}, extra = {}, fest = '', her
     else if (La.length) klaerung(x, 'Objekt ähnlich', La);
     else if (Ka.some(a => rel(a) === 'verschieden')) klaerung(x, 'neue Anlagennummer?', Ka.filter(a => rel(a) === 'verschieden'));   // Objekt ähnlich, Typ gleich, ANr verschieden: nie stillschweigend neu (Fix-Runde 1)
     else {   // Rückfall wie oben; andere ANr nur, wenn kein Objekt zum Standort passt (Objekt umgezogen und ANr gewechselt: im Zweifel Klärung, Fix-Runde 2)
-      const Lc = Kc.filter(a => ['leer', 'aehnlich'].includes(rel(a))), keinPassendes = ![...objekte(x).values()].some(s => GA.has(s));
+      // (Runde 4: ein Objekt, dessen Anlagen alle heute aus dieser Datei angelegt wurden – Herkunft, z. B. über eine Rückfrage „zusätzliche Anlage“ einer anderen Zeile –,
+      // zählt hier nicht als passendes Objekt: im ersten Import gab es es noch nicht; sonst wäre die Wiederholung eine neue Anlage statt des Klärungsfalls)
+      const heuteAngelegt = oid => !!herkunft?.datei && !!herkunft?.datum && (proObj.get(oid) || []).length > 0 && proObj.get(oid).every(a => a.importiert && a.importiert.datei === herkunft.datei && a.importiert.datum === herkunft.datum);
+      const Lc = Kc.filter(a => ['leer', 'aehnlich'].includes(rel(a))), keinPassendes = ![...objekte(x)].some(([oid, s]) => GA.has(s) && !heuteAngelegt(oid));
       if (Lc.length) klaerung(x, 'Objekt ähnlich', Lc);
       else if (keinPassendes && Kc.some(a => rel(a) === 'verschieden')) klaerung(x, 'Objekt ähnlich', Kc.filter(a => rel(a) === 'verschieden'));
     }
