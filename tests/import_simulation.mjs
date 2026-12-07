@@ -489,6 +489,8 @@ function lauf(welt, listen, politik, seed, { injektion = false, still = true } =
         gleicheDatei[art] = { fp: Mv.fpKunde.length + Mv.fpAnlage.length, ops: ops.length, stamm: stamm.length };
         for (const x of [...Mv.fpKunde, ...Mv.fpAnlage]) (x.ist && Mv.fpKunde.includes(x) ? M.fpKunde : M.fpAnlage).push({ ...x, quelle: `gleiche Datei (${art})` });
         if (art === 'umsortiert' && ops.length) F.push(`Gleiche Datei umsortiert: ${ops.length} Änderungen (${wdhText(ops)})`);
+        if (art === 'umsortiert' && ops.length && process.env.SIM_GLEICH) for (const o of ops) { console.log('GLEICH', JSON.stringify(o.felder).slice(0, 3000)); console.log('ALT', JSON.stringify(s.hol(o.id) || null).slice(0, 3000));
+          for (const zn of o.felder?.zeilen || []) { const zz = Pv.zeilen.find(x => x.zeile === zn); console.log('ZEILE', zn, JSON.stringify(zz?.ob.map(ob => [ob.typ, ob.anr, ob.dbId, ob.zuordnung?.stufe, ob.zuordnung?.grund, ob.zuordnung?.kandidaten, ob.doppelt]))); } }
       }
     }
     const F1 = []; pruefen(s, T, L, F1, M, ADR, HIST, 'nach Import'); F.push(...F1);
