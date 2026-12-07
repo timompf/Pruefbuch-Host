@@ -61,7 +61,10 @@ export function anlagenErkennen(Z, dbA, { typen = {}, extra = {}, fest = '' } = 
     // (Klärungsfall „mehrere mögliche Objekte“, auch bei ANr-Treffer). Abgeleitete Anschrift (Kundenanschrift) lässt jeden Standort zu.
     const Lg = L.filter(([, s]) => s === 'gleich');
     if (Lg.length > 1) {
-      const ok = x.z.stand ? Lg.filter(([o]) => pass(o)) : [];
+      // abgeleitete Anschrift: nennt eine andere Zeile derselben Datei einen anderen Standort, den kein gleichnamiges Objekt mit eigener Anschrift hat,
+      // gehört dieser dem abgeleiteten Objekt – es steht dann nicht am Standort dieser Zeile (sonst entschiede die Wiederholung anders)
+      const sonstwo = o => o.adresseVomKunden && (staende.get(`${x.k}|${alnum(x.z.w.bez)}`) || []).some(z2 => z2 !== x.z && adrV(z2.stand, x.z.stand) === 'widerspruch' && !Lg.some(([b]) => !b.adresseVomKunden && adrV(z2.stand, b) === 'gleich'));
+      const ok = x.z.stand ? Lg.filter(([o]) => pass(o) && !sonstwo(o)) : [];
       for (const [o] of Lg) m.set(o.id, ok.length !== 1 ? 'mehrdeutig' : ok[0][0] === o ? 'gleich' : 'gleich-konflikt');
     }
     for (const [o, s] of L) {

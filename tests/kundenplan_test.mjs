@@ -697,6 +697,11 @@ pruefe(!rk(p), '„keine“ bei gekündigter Anlage: keine Reaktivierung');
   // zweites Objekt mit abgeleiteter Anschrift (unbelegt): Standort bestimmt nicht eindeutig → Klärungsfall
   p = kundenPlanen([H, zA('Haus 1', 'Brandmeldeanlage', '100', { sstr: 'Am Markt 5', sort: '31134 Hildesheim' })], {}, dbAn(AA, [{ ...H1, adresseVomKunden: true }, H2]));
   pruefe(zu(p).stufe === 'klaerung' && zu(p).grund === 'mehrere mögliche Objekte', `A anderes gleichnamiges Objekt mit abgeleiteter Anschrift → Klärungsfall (${JSON.stringify(zu(p))})`);
+  // abgeleitete Anschrift, aber eine andere Zeile derselben Datei nennt einen zweiten Standort, den kein Objekt mit eigener Anschrift hat: der gehört dem
+  // abgeleiteten Objekt – damit bestimmt der Standort eindeutig (sonst entschiede die Wiederholung anders, Simulator Seed 9 zufällig)
+  const HS = { sstr: 'Lindenweg 3', sort: '30161 Hannover' }, AM = { sstr: 'Am Markt 5', sort: '31134 Hildesheim' };
+  p = kundenPlanen([H, zA('Haus 1', 'Brandmeldeanlage', '100', HS), zA('Haus 1', 'Brandmeldeanlage', '100', AM)], {}, dbAn(AA, [H1, { ...H2, strasse: 'Lindenweg 3', plz: '30161', ort: 'Hannover', adresseVomKunden: true }]));
+  pruefe(p.zeilen[0].ob[0].dbId === 'x1' && p.zeilen[1].ob[0].dbId === 'x2', `A abgeleitetes Objekt, zweiter Standort in der Datei: beide eindeutig (${JSON.stringify([zu(p, 0), zu(p, 1)])})`);
   // nur ein Objekt dieses Namens: unverändert (Spec 4.7: sicher, Anschrift bleibt)
   p = kundenPlanen([H, zA('Haus 1', 'Brandmeldeanlage', '100', { sstr: 'Am Markt 5', sort: '31134 Hildesheim' })], {}, dbAn([AA[0]], [H1]));
   pruefe(zu(p).stufe === 'sicher' && p.zeilen[0].ob[0].dbId === 'x1', `A nur ein gleichnamiges Objekt: Spec 4.7 unverändert (${JSON.stringify(zu(p))})`);
