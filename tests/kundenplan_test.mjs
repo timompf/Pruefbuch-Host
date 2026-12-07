@@ -824,6 +824,13 @@ pruefe(!rk(p), '„keine“ bei gekündigter Anlage: keine Reaktivierung');
   p = kundenPlanen(rP, {}, DB({ kunden: [k87] })); const p2 = kundenPlanen(rP, {}, DB({ kunden: [k87, k11] }));
   pruefe(kd(p, 1).stufe === 'sicher' && kd(p, 1).dbId === 'k87' && kd(p2, 1).stufe === 'sicher' && kd(p2, 1).dbId === 'k87' && kd(p2, 0).dbId === 'k11', `R3-4 Kunde mit Nr. einer anderen Gruppe der Datei ist kein Namens-Kandidat (${JSON.stringify([kd(p, 1), kd(p2, 1), kd(p2, 0)])})`);
 }
+// Runde 3 (Simulator Seed 9, zufällig, Liste 4: Konvergenz): Objekt umgezogen oder zweites Objekt – die ANr-Zeile am neuen Standort ist eine Rückfrage (Ruling 2),
+// deren Standard ein weiteres Objekt anlegt; eine Zeile ohne ANr am selben neuen Standort wird deshalb schon im ersten Import Klärungsfall (nicht Spec 4.7)
+{
+  const OA = { id: 'oae', kunde: 'k1', name: 'Ärztehaus', strasse: 'Heideweg 92', plz: '38640', ort: 'Goslar' }, BR = { sstr: 'Brückenstraße 268', sort: '38640 Goslar' };
+  p = kundenPlanen([H, zA('Ärztehaus', 'Sicherheitsbeleuchtung', '39240', BR), zA('Ärztehaus', 'Brandmeldeanlage', '', BR)], {}, dbAn([{ id: 'ab', objekt: 'oae', typ: 'BMA', anr: '' }, { id: 'as', objekt: 'oae', typ: 'SIBE', anr: '39240' }], [OA]));
+  pruefe(!!p.zeilen[0].ob[0].rueckfrage && zu(p, 1).stufe === 'klaerung' && zu(p, 1).kandidaten.join() === 'ab', `R3 Zeile ohne ANr am neuen Standort neben ANr-Rückfrage → Klärungsfall (${JSON.stringify([zu(p, 0), zu(p, 1)])})`);
+}
 // Runde 3 (Simulator Seed 1, Liste 7): Rückfrage „doppelte ANr“ zeigt als vorhandene Anlage die im gleichnamigen Objekt (nicht die erste nach Kennung)
 {
   const OH = { id: 'oh2', kunde: 'k1', name: 'Halle 2', strasse: 'Wiesenweg 146a', plz: '31515', ort: 'Wunstorf' }, OW = { id: 'ow', kunde: 'k1', name: 'Werkstatt', strasse: 'Hauptstraße 144', plz: '31515', ort: 'Wunstorf' };
