@@ -46,7 +46,10 @@ export function anlagenErkennen(Z, dbA, { typen = {}, extra = {}, fest = '', her
     const k = anrRein(a.anr); if (k) mehr(anrIdx, k, a);
   }
   const benutzt = new Map(), offen = [], erst = new Map(), kopien = [];
-  for (const z of Z) z.ob.forEach(ob => {
+  // Runde 5: Reihenfolge für die Doppelzeilen-Prüfung nach Inhalt (Fingerabdruck), nicht nach Dateizeile – welche von zwei verträglichen Zeilen derselben Anlage
+  // die übernommene ist (und den Klärungsfall trägt), hängt so nicht von der Zeilenfolge der Datei ab (gleiche Datei umsortiert → gleiches Ergebnis)
+  const ZS = [...Z].sort((a, b) => (a.fp || '') < (b.fp || '') ? -1 : (a.fp || '') > (b.fp || '') ? 1 : a.zeile - b.zeile);
+  for (const z of ZS) z.ob.forEach(ob => {
     if (z.kunde?.stufe === 'klaerung') { ob.zuordnung = zuo('klaerung', [], 'Kunde in Klärung'); return; }
     // dieselbe Anlage (gleicher Kunde, gleiches Objekt, gleicher Typ, gleiche/keine ANr, Standort ohne Widerspruch) ein zweites Mal → einmal
     // Runde 5: gegen alle früheren (nicht doppelten) Zeilen mit gleichem Schlüssel prüfen, nicht nur die erste – sonst hängt „doppelt“ von der Reihenfolge ab
