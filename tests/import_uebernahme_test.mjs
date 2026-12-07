@@ -554,7 +554,7 @@ const anlagenVon = (s, kid) => { const o = s.alle('objekt').filter(x => x.kunde 
   P = planen(s, rows2); const A3 = aenderungenAus(P, wahlStandard(P), ctxFuer(s));
   pruefe(!A3.ops.length, 'Wiederholung: keine Änderung', A3.ops);
   P = planen(s, [z('Alpha GmbH', '100', 'Halle', { anr: '1', sstr: 'Ring 9', sort: '30449 Hannover' })]);
-  pruefe(!P.zeilen[0].ob[0].diff.some(x => x.k === 'oadr') && P.zeilen[0].m.some(([t]) => t === 'konflikt'), 'eigene (nicht abgeleitete) Anschrift wird nie überschrieben', P.zeilen[0].m);
+  pruefe(!P.zeilen[0].ob[0].diff.some(x => x.k === 'oadr') && !P.zeilen[0].ob[0].dbId && !!P.zeilen[0].ob[0].rueckfrage, 'eigene (nicht abgeleitete) Anschrift wird nie überschrieben (Runde-3-Ruling 2: ANr gleich, Standort widerspricht → Rückfrage)', P.zeilen[0].m);
   // neues Objekt: erste Zeile ohne Standort, spätere Zeile desselben Objekts mit Standort → echte Anschrift, nicht abgeleitet
   const s2 = speicherNeu([]);
   importiere(s2, [z('Beta AG', '200', 'Werk', { anr: '21' }), z('Beta AG', '200', 'Werk', { typ: 'EMA', anr: '22', sstr: 'Ring 2', sort: '30161 Hannover' })]);
@@ -610,7 +610,8 @@ const anlagenVon = (s, kid) => { const o = s.alle('objekt').filter(x => x.kunde 
   const NEU = { sstr: 'Mittelweg 267', sort: '31134 Hildesheim', zone: '1' };
   const rows = [z('Alpha GmbH', '100', 'Haus 2', { typ: 'EMA', anr: 'X1', ...NEU }), z('Alpha GmbH', '100', 'Haus 2', { typ: 'RWA', anr: '', ...NEU })];
   const { r } = importiere(s, rows), rwa = s.alle('anlage').find(a => a.typ === 'RWA');
-  pruefe(r.ok && rwa?.objekt === 'o1' && s.alle('objekt').length === 1, 'D Objekt umgezogen: neue Anlage im selben Objekt', [rwa, s.alle('objekt')]);
+  const ema2 = s.alle('anlage').find(a => a.typ === 'EMA' && a.id !== 'a1');   // Runde-3-Ruling 2: ANr gleich + Standort widerspricht → Rückfrage (Standard „zusätzliche Anlage“)
+  pruefe(r.ok && rwa && ema2 && rwa.objekt === ema2.objekt && rwa.objekt !== 'o1' && s.hol('o1').strasse === 'Mittelweg 13', 'D/R3-2 Objekt umgezogen: Rückfrage, Standard legt beide im weiteren Objekt an', [rwa, ema2, s.alle('objekt')]);
   const P2 = planen(s, rows), A2 = aenderungenAus(P2, wahlStandard(P2), ctxFuer(s));
   pruefe(!A2.ops.length, 'D Objekt umgezogen: Wiederholung ohne Änderung', A2.ops.map(o => o.grund));
 }
