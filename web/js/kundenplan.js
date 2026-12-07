@@ -616,7 +616,7 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
   };
   // vorhandene Anlage der Rückfrage: eigener Kunde vor fremdem, gleich/ähnlich benanntes Objekt vor anderem (Runde 3: sonst zeigt die Rückfrage die falsche Anlage)
   const objFern = (z, a) => bezVergleich(a._o.name || '', z.w.bez).stufe === 'verschieden';
-  const bestMit = (z, ak, ohne) => ak ? (anrIdx.get(ak) || []).filter(a => a.id !== ohne).sort((x, y) => (x._kunde !== z.kundeDb) - (y._kunde !== z.kundeDb) || objFern(z, x) - objFern(z, y) || String(x.id).localeCompare(String(y.id))) : [];
+  const bestMit = (z, ak, ohne) => ak ? (anrIdx.get(ak) || []).filter(a => a.id !== ohne).sort((x, y) => (x._kunde !== z.kundeDb) - (y._kunde !== z.kundeDb) || objFern(z, x) - objFern(z, y) || benutzt.has(x.id) - benutzt.has(y.id) || String(x.id).localeCompare(String(y.id))) : [];
   const aehnlicheAnr = (z, ob) => {   // Spec 4.2: ähnliche Anlagennummer im Bestand (führende Nullen/Trennzeichen) nur als Hinweis
     const ak = anrRein(ob.anr); if (!ak) return;
     const L = (kernIdx.get(anrKern(ob.anr)) || []).filter(a => anrRein(a.anr) !== ak && a.id !== ob.dbId);
@@ -700,7 +700,9 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
       }
       // vorhandene Anlage steht schon in einer anderen Zeile (gleiche ANr; oder Zeile ohne ANr und keine andere freie Anlage dieses Typs im Objekt: gekürzte Doppelzeile, Fix-Runde 2)
       const frei = !ak && z.kundeDb && eigene(z).some(a => a._ok === ok && a.typ === ob.typ && !benutzt.has(a.id));
-      const d = z.kundeDb && eigene(z).find(a => a._ok === ok && a.typ === ob.typ && (anrRein(a.anr) === ak || (!ak && !frei)) && benutzt.has(a.id));
+      // … nicht, wenn der Standort der Zeile der eigenen Anschrift jenes Objekts widerspricht (zweites gleichnamiges bzw. umgezogenes Objekt, Runde 3)
+      const standPasst = a => !z.stand || a._o.adresseVomKunden || adrVergleich(z.stand, a._o) !== 'widerspruch';
+      const d = z.kundeDb && eigene(z).find(a => a._ok === ok && a.typ === ob.typ && (anrRein(a.anr) === ak || (!ak && !frei)) && benutzt.has(a.id) && standPasst(a));
       if (d) { ob.doppelt = benutzt.get(d.id); z.m.push(['warnung', `Anlage ${nm} steht schon in Zeile ${ob.doppelt} (gleiches Objekt, gleicher Typ, ${ob.anr ? 'gleiche' : 'keine'} Anlagennummer) und wird nicht doppelt angelegt. Ist es eine weitere Anlage, bitte über „Korrigieren“ eine eigene Anlagennummer eintragen.`]); return; }
       const oNamenVon = o => [o.name, ...(o.aliase || [])];
       // gleichnamiges Objekt nur, wenn der Standort nicht widerspricht (eigene Anschrift; abgeleitete zählt nicht) – sonst weiteres Objekt mit Hinweis (Fix-Runde 1)
