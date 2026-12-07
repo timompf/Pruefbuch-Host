@@ -111,7 +111,11 @@ export function anlagenErkennen(Z, dbA, { typen = {}, extra = {}, fest = '' } = 
   const zuteilen = (L, perAnr, reserviert = new Set()) => {
     const je = new Map(); for (const x of L) mehr(je, x.vorschlag.a.id, x);
     for (const [aid, xs] of je) {
-      if (xs.length > 1 || reserviert.has(aid)) { for (const x of xs) klaerung(x, 'mehrere Zeilen zu einer Anlage', [x.vorschlag.a]); continue; }
+      // Runde 3 (D7): passt genau eine der Zeilen in den Datenfeldern zur Anlage und widersprechen die übrigen, gehört sie dieser Zeile; die übrigen bleiben offen
+      // (danach neu bzw. Rückfrage „doppelte Anlagennummer“ – wie im ersten Import, als die Anlage noch nicht bestand)
+      const dpz = xs.length > 1 && !reserviert.has(aid) ? xs.filter(x => DATEN.some(f => dw(f(x.z))) && datenPasst(x.z, x.vorschlag.a)) : [];
+      if (dpz.length === 1 && xs.every(x => x === dpz[0] || !datenPasst(x.z, x.vorschlag.a))) { for (const x of xs) if (x !== dpz[0]) delete x.vorschlag; xs.splice(0, xs.length, dpz[0]); }
+      else if (xs.length > 1 || reserviert.has(aid)) { for (const x of xs) klaerung(x, 'mehrere Zeilen zu einer Anlage', [x.vorschlag.a]); continue; }
       const [x] = xs, { a, ueber, grund, anrAnderswo } = x.vorschlag;
       x.ob.zuordnung = zuo('sicher', [a], grund, ueber, { dbId: aid, ...(anrAnderswo ? { anrAnderswo: true } : {}) }); x.ob.dbId = aid; x.ob.perAnr = perAnr; benutzt.set(aid, x.z.zeile);
       if (x.ob.typText && a.typ === x.ob.typ) {   // gleicher Typ, aber anders geschrieben (Synonym/Abkürzung, beide Richtungen): Hinweis

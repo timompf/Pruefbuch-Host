@@ -640,6 +640,7 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
     else if (ob.zuordnung?.stufe === 'klaerung') for (const id of ob.zuordnung.kandidaten) { const a = aIdx.get(id); if (a) { oMerk(a.objekt, norm(z.w.bez)); oMerk(a.objekt, norm(a._o.name)); } }
     else if (z.kundeDb) for (const o of dbO) if (o.kunde === z.kundeDb && [o.name, ...(o.aliase || [])].some(n => norm(n) === norm(z.w.bez))) oMerk(o.id, norm(z.w.bez));
   }
+  const zNr = new Map(Z.map(x => [x.zeile, x]));   // Zeile nach Nummer (Doppelzeilen-Prüfung)
   // Runde 3 (D8): Zonen je Objekt (Kennung bzw. Kunde + Bezeichnung) aus allen Zeilen – verschiedene Zonen für dasselbe Objekt in einer Datei ändern die Zone nicht
   const zonenId = new Map(), zonenName = new Map(), zMerk = (m, k, v) => { if (!v) return; if (!m.has(k)) m.set(k, new Set()); m.get(k).add(norm(v)); };
   for (const z of Z) { zMerk(zonenName, `${z.kundeDb}|${norm(z.w.bez)}`, z.w.fz); for (const ob of z.ob) if (ob.dbId) zMerk(zonenId, aIdx.get(ob.dbId)?.objekt, z.w.fz); }
@@ -706,7 +707,8 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
       const frei = !ak && z.kundeDb && eigene(z).some(a => a._ok === ok && a.typ === ob.typ && !benutzt.has(a.id));
       // … nicht, wenn der Standort der Zeile der eigenen Anschrift jenes Objekts widerspricht (zweites gleichnamiges bzw. umgezogenes Objekt, Runde 3)
       const standPasst = a => !z.stand || a._o.adresseVomKunden || adrVergleich(z.stand, a._o) !== 'widerspruch';
-      const d = z.kundeDb && eigene(z).find(a => a._ok === ok && a.typ === ob.typ && (anrRein(a.anr) === ak || (!ak && !frei)) && benutzt.has(a.id) && standPasst(a));
+      const datenGleich = a => !datenWiderspruch(z, zNr.get(benutzt.get(a.id)) || z);   // Runde 3: andere Daten → keine Doppelzeile
+      const d = z.kundeDb && eigene(z).find(a => a._ok === ok && a.typ === ob.typ && (anrRein(a.anr) === ak || (!ak && !frei)) && benutzt.has(a.id) && standPasst(a) && datenGleich(a));
       if (d) { ob.doppelt = benutzt.get(d.id); z.m.push(['warnung', `Anlage ${nm} steht schon in Zeile ${ob.doppelt} (gleiches Objekt, gleicher Typ, ${ob.anr ? 'gleiche' : 'keine'} Anlagennummer) und wird nicht doppelt angelegt. Ist es eine weitere Anlage, bitte über „Korrigieren“ eine eigene Anlagennummer eintragen.`]); return; }
       const oNamenVon = o => [o.name, ...(o.aliase || [])];
       // gleichnamiges Objekt nur, wenn der Standort nicht widerspricht (eigene Anschrift; abgeleitete zählt nicht) – sonst weiteres Objekt mit Hinweis (Fix-Runde 1)

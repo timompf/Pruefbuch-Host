@@ -894,6 +894,14 @@ pruefe(!rk(p), '„keine“ bei gekündigter Anlage: keine Reaktivierung');
   p = kundenPlanen([H, zA('Haus 3', 'Brandmeldeanlage', '1', { zone: '4' }), zA('Haus 3', 'Einbruchmeldeanlage', '2', { zone: '4' })], {}, dbAn(AZ, [OZ]));
   pruefe(p.zeilen.filter(x => x.ob.some(o => o.diff.some(d => d.k === 'zone' && d.wert === '4'))).length >= 1, `D8 alle Zeilen einig: Zonenänderung bleibt (${JSON.stringify(p.zeilen.map(x => x.ob[0].diff))})`);
 }
+// Runde 3, D7 (Simulator 102 Liste 1, 103 Liste 3, spaeter): zwei Zeilen schlagen dieselbe Anlage vor; nur eine passt in den Datenfeldern → diese ist sicher,
+// die andere wird wie im ersten Import (Anlage noch nicht vorhanden) zur Rückfrage „doppelte Anlagennummer“ statt Klärungsfall „mehrere Zeilen zu einer Anlage“
+{
+  const O3 = { id: 'o3e', kunde: 'k1', name: 'Haus 3', strasse: 'Lindenweg 3', plz: '30161', ort: 'Hannover' };
+  p = kundenPlanen([H, zA('Haus 3', 'Brandmeldeanlage', '31420', { tech: 'MUELLER JOERG', wint: '12' }), zA('Haus 3', 'Brandmeldeanlage', '31420', { tech: 'FISCHER ANNA', wint: '6' })], {},
+    dbAn([{ id: 'e1', objekt: 'o3e', typ: 'BMA', anr: '31420', techniker: 'Jörg Müller', intervall: 12 }], [O3]));
+  pruefe(p.zeilen[0].ob[0].dbId === 'e1' && !p.zeilen[1].ob[0].dbId && !!p.zeilen[1].ob[0].rueckfrage && zu(p, 1).stufe !== 'klaerung', `D7 eine von zwei Zeilen passt in den Daten: sicher, die andere Rückfrage (${JSON.stringify([zu(p, 0), zu(p, 1), p.zeilen[1].ob[0].rueckfrage])})`);
+}
 // Runde 3 (Simulator Seed 1, Liste 7): Rückfrage „doppelte ANr“ zeigt als vorhandene Anlage die im gleichnamigen Objekt (nicht die erste nach Kennung)
 {
   const OH = { id: 'oh2', kunde: 'k1', name: 'Halle 2', strasse: 'Wiesenweg 146a', plz: '31515', ort: 'Wunstorf' }, OW = { id: 'ow', kunde: 'k1', name: 'Werkstatt', strasse: 'Hauptstraße 144', plz: '31515', ort: 'Wunstorf' };
