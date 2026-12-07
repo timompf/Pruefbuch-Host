@@ -11,6 +11,12 @@ const adrKey = a => a ? `${a.strasse}|${a.plz}|${a.ort}` : '';
 const typOk = (a, ob) => !a.typ || a.typ === ob.typ;   // Bestandsanlage ohne Typ widerspricht nicht
 const zuo = (stufe, kand = [], grund = '', erkanntUeber = '', extra = {}) => ({ stufe, kandidaten: [...new Set(kand.map(a => a.id))].sort(), grund, erkanntUeber, hinweise: [], ...extra });
 const mehr = (m, k, v) => { if (!m.has(k)) m.set(k, []); m.get(k).push(v); };
+/** Datenfelder einer Zeile (Techniker, Vertrag, Intervall, Zeit, Fabrikat, Zentrale); zwei Zeilen widersprechen sich, wenn ein Feld auf beiden Seiten befüllt und verschieden ist
+ *  (Runde 3, D3: dann keine „doppelte Zeile“, sondern zwei Anlagen oder unklare Daten → Klärungsfall) */
+const DATEN = [z => z.techniker, z => z.vertrag, z => z.intervall, z => z.zeit, z => z.w?.her, z => z.w?.typ];
+const dw = v => String(v ?? '').trim().toLowerCase();
+export const datenFp = z => DATEN.map(f => dw(f(z))).join('/');
+export const datenWiderspruch = (a, b) => DATEN.some(f => { const x = dw(f(a)), y = dw(f(b)); return x && y && x !== y; });
 
 /**
  * Z: Zeilen nach der Kundenerkennung (z.kunde, z.kundeDb, z.gk, z.w.bez, z.stand, z.objAdr, z.ob[{typ, typText, anr}]).
@@ -36,7 +42,7 @@ export function anlagenErkennen(Z, dbA, { typen = {}, extra = {}, fest = '' } = 
     if (z.kunde?.stufe === 'klaerung') { ob.zuordnung = zuo('klaerung', [], 'Kunde in Klärung'); return; }
     // dieselbe Anlage (gleicher Kunde, gleiches Objekt, gleicher Typ, gleiche/keine ANr, Standort ohne Widerspruch) ein zweites Mal → einmal
     const id = `${z.gk}|${alnum(z.w.bez)}|${ob.typ}|${anrRein(ob.anr)}`, f = erst.get(id);
-    if (f && adrV(z.objAdr, f.z.objAdr) !== 'widerspruch') { ob.doppelt = f.z.zeile; kopien.push([ob, f.ob]); return; }
+    if (f && adrV(z.objAdr, f.z.objAdr) !== 'widerspruch' && !datenWiderspruch(z, f.z)) { ob.doppelt = f.z.zeile; kopien.push([ob, f.ob]); return; }
     if (!f) erst.set(id, { z, ob });
     if (!z.kundeDb || fest === 'neu') { ob.zuordnung = zuo('neu'); return; }   // neuer Kunde (bzw. in der Klärungsliste entschieden): alle Anlagen neu
     offen.push({ z, ob, k: z.kundeDb, ak: anrRein(ob.anr) });
@@ -48,8 +54,12 @@ export function anlagenErkennen(Z, dbA, { typen = {}, extra = {}, fest = '' } = 
   // Kundenanschrift angelegt, oder als Abkürzung „Geb. C“ neben „Gebäude C“).
   // Ergebnis je Kunde, Bezeichnung und Standort einmal: Map(Objekt-ID → 'gleich'|'aehnlich'|'konflikt')
   // Standorte je Kunde und Objektbezeichnung aus allen Zeilen der Datei (Hinweis auf zwei gleichnamige Objekte an verschiedenen Standorten)
-  const staende = new Map(); for (const z of Z) if (z.kundeDb && z.stand) { const k = `${z.kundeDb}|${alnum(z.w.bez)}`; if (!staende.has(k)) staende.set(k, []); staende.get(k).push(z); }
-  const ohneStand = new Map(); for (const z of Z) if (z.kundeDb && !z.stand) for (const o of z.ob) { const k = `${z.kundeDb}|${alnum(z.w.bez)}|${o.typ}`; if (!ohneStand.has(k)) ohneStand.set(k, []); ohneStand.get(k).push(z); }
+  // Runde 3, D4: Zeilen desselben Kunden mit gleicher oder ähnlicher Objektbezeichnung (bezVergleich: „Hs. 4“ ↔ „Haus 4“), mit bzw. ohne Standort
+  // Index je Kunde und bezStrikt (notwendige Bedingung für gleich/ähnlich, wie objIdx), getrennt nach Zeilen mit und ohne Standort (Laufzeit)
+  const mitStandZ = new Map(), ohneStandZ = new Map(); for (const z of Z) if (z.kundeDb) mehr(z.stand ? mitStandZ : ohneStandZ, `${z.kundeDb}|${bezStrikt(z.w.bez)}`, z);
+  const gleichBez = new Map(), zeilenGleicherBez = (idx, tag, k, bez) => { const key = `${tag}|${k}|${bez}`; if (!gleichBez.has(key)) gleichBez.set(key, (idx.get(`${k}|${bezStrikt(bez)}`) || []).filter(z2 => bezVergleich(z2.w.bez, bez).stufe !== 'verschieden')); return gleichBez.get(key); };
+  const staende = { get: key => { const i = key.indexOf('|'); return zeilenGleicherBez(mitStandZ, 'm', key.slice(0, i), key.slice(i + 1)); } };
+  const ohneStand = { get: key => { const [k, bez, typ] = key.split('\u0001'); return zeilenGleicherBez(ohneStandZ, 'o', k, bez).filter(z2 => z2.ob.some(o => o.typ === typ)); } };
   const oCache = new Map();
   const objekte = x => {
     const key = `${x.k}|${x.z.w.bez}|${adrKey(x.z.stand)}|${x.ob.typ}`; let m = oCache.get(key); if (m) return m;
@@ -60,7 +70,7 @@ export function anlagenErkennen(Z, dbA, { typen = {}, extra = {}, fest = '' } = 
     m = new Map();
     // Ruling A (Fix-Runde 2): mehrere gleichnamige Objekte – nur ein Standort, der genau eines davon zulässt, bestimmt das Objekt; sonst 'mehrdeutig'
     // (Klärungsfall „mehrere mögliche Objekte“, auch bei ANr-Treffer). Abgeleitete Anschrift (Kundenanschrift) lässt jeden Standort zu.
-    const Lg = L.filter(([, s]) => s === 'gleich'), sz = staende.get(`${x.k}|${alnum(x.z.w.bez)}`) || [];
+    const Lg = L.filter(([, s]) => s === 'gleich'), sz = Lg.length ? staende.get(`${x.k}|${x.z.w.bez}`) || [] : [];   // nur bei gleichnamigem Objekt nötig (Laufzeit)
     // Standorte der Datei, an denen ein weiteres gleichnamiges Objekt entsteht: Zeile mit ANr ohne Treffer in diesen Objekten, Standort passt zu keinem
     // (alle mit eigener Anschrift); sie zählen wie Objekte mit (sonst wäre eine Zeile ohne Standort jetzt sicher und bei der Wiederholung mehrdeutig)
     const virt = [];
@@ -82,8 +92,8 @@ export function anlagenErkennen(Z, dbA, { typen = {}, extra = {}, fest = '' } = 
       if (pass(o)) m.set(o.id, s);
       // Spec 4.7 (einziges gleichnamiges Objekt, Standort widerspricht: zuordnen, Anschrift bleibt) – nicht, wenn eine andere Zeile derselben Datei das Objekt
       // mit passendem Standort nennt oder (Fix-Runde 2) eine andere Zeile gleichen Typs dafür ohne Standort hat: dann gibt es zwei solche Anlagen
-      else if (s === 'gleich' && !L.some(([b]) => b !== o && pass(b)) && !(staende.get(`${x.k}|${alnum(x.z.w.bez)}`) || []).some(z2 => z2 !== x.z && adrV(z2.stand, o) !== 'widerspruch')
-        && !(ohneStand.get(`${x.k}|${alnum(x.z.w.bez)}|${x.ob.typ}`) || []).some(z2 => z2 !== x.z)) m.set(o.id, s);
+      else if (s === 'gleich' && !L.some(([b]) => b !== o && pass(b)) && !(staende.get(`${x.k}|${x.z.w.bez}`) || []).some(z2 => z2 !== x.z && adrV(z2.stand, o) !== 'widerspruch')
+        && !(ohneStand.get(`${x.k}\u0001${x.z.w.bez}\u0001${x.ob.typ}`) || []).some(z2 => z2 !== x.z)) m.set(o.id, s);
       else m.set(o.id, s === 'gleich' ? 'gleich-konflikt' : 'konflikt');   // Standort widerspricht (ähnlich, oder gleich bei passendem anderem Objekt): nie Zuordnung, nur Rückfall-Kandidat eines Klärungsfalls
     }
     oCache.set(key, m); return m;

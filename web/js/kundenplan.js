@@ -5,7 +5,7 @@
 // Seit 1.6.0: Kundenerkennung nach Tabelle 4.3 der Spec (abgleich.js) mit Klärungsfällen; vorhandene Anschriften werden nie geändert.
 // Anlagenerkennung nach Tabelle 4.4 (anlagenabgleich.js); doppelte Anlagennummern werden zur Rückfrage (P.rueckfragen), nie zusammengeführt.
 import { nameSchluessel, nameVergleich, adresse, adrVergleich as adrVergleichN, anrKern, bezVergleich } from './abgleich.js';
-import { anlagenErkennen, anrRein } from './anlagenabgleich.js';
+import { anlagenErkennen, anrRein, datenFp, datenWiderspruch } from './anlagenabgleich.js';
 import { OHNE_VERTRAG, mitVertrag } from './vertrag.js';
 
 export const MAX_ZEILEN = 5000;
@@ -791,11 +791,15 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
     for (const n of nrs) if (!f.import.kunde.nrs.some(x => x.toLowerCase() === n.toLowerCase())) f.import.kunde.nrs.push(n);
   }
   // Anlagen-Klärungsfälle (Spec 4.5): Schlüssel aus Kunden-Nrn. bzw. Namensschlüssel, Objekt, ANr und Typ (ohne Kandidaten)
+  // Runde 3, D3: Zeilen mit gleichem Schlüssel, aber widersprechenden Daten (keine doppelte Zeile) bekommen je einen eigenen Fall (Schlüssel + Daten-Fingerabdruck)
+  const basisSchl = (z, ob) => ['anlage', kundeTeil(z), norm(z.w.bez) || '-', anrRein(ob.anr) || '-', ob.typ].join('|'), schlZeilen = new Map();
+  for (const z of Z) if (z.status !== 'fehler' && z.kunde.stufe !== 'klaerung') for (const ob of z.ob) if (!ob.doppelt && ob.zuordnung?.stufe === 'klaerung') { const k = basisSchl(z, ob); if (!schlZeilen.has(k)) schlZeilen.set(k, []); schlZeilen.get(k).push(z); }
+  const datenGetrennt = k => { const L = schlZeilen.get(k) || []; return L.some((a, i) => L.some((b, j) => j > i && datenWiderspruch(a, b))); };
   for (const z of Z) {
     if (z.status === 'fehler' || z.kunde.stufe === 'klaerung') continue;
     z.ob.forEach((ob, i) => {
       const zo = ob.zuordnung; if (ob.doppelt || zo?.stufe !== 'klaerung') return;
-      const schluessel = ['anlage', kundeTeil(z), norm(z.w.bez) || '-', anrRein(ob.anr) || '-', ob.typ].join('|'), f = klMap.get(schluessel), adr = z.adr;
+      const basis = basisSchl(z, ob), schluessel = datenGetrennt(basis) ? `${basis}|d:${datenFp(z)}` : basis, f = klMap.get(schluessel), adr = z.adr;
       if (!f) { klMap.set(schluessel, { schluessel, art: 'anlage', grund: zo.grund, zeilen: [z.zeile], kandidaten: [...zo.kandidaten],
         import: { kunde: { name: z.w.name, nr: z.w.nr || '', nrs: [...z.nrs], kz: z.w.kz || '', strasse: adr?.strasse || '', plz: adr?.plz || '', ort: adr?.ort || '', dbId: z.kundeDb },
           zeilen: [{ zeile: z.zeile, ...z.roh }], anlage: { zeile: z.zeile, ob: i, typ: ob.typ, typName: ob.typName, anr: ob.anr, objekt: z.w.bez } } }); return; }
