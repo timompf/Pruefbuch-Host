@@ -868,13 +868,16 @@ pruefe(!rk(p), '„keine“ bei gekündigter Anlage: keine Reaktivierung');
   const rf = (p.rueckfragen || [])[0];
   pruefe(rf && rf.vorhanden.id === 'ne', `D6 Rückfrage zeigt die Anlage gleichen Typs (${JSON.stringify(rf?.vorhanden)})`);
 }
-// Runde 3, D7 (Simulator 102 Liste 1, 103 Liste 3: Wiederholung): zwei Anlagen gleichen Typs mit derselben ANr im selben Objekt (vom ersten Import aus zwei
-// Zeilen mit verschiedenen Daten angelegt) – passt eine Zeile in allen befüllten Datenfeldern zu genau einer davon, ist sie dieser sicher zugeordnet
+// Runde 4, C1 (Ruling, ersetzt Runde 3 D7 „Daten bestimmen die Anlage“): zwei Anlagen gleichen Typs mit derselben ANr im selben Objekt – Datenfelder
+// (Techniker, Vertrag, Intervall, Zeit, Fabrikat, Zentrale) entscheiden die Mehrdeutigkeit nie; jede Zeile bleibt Klärungsfall „mehrere mögliche Anlagen“
 {
   const O3 = { id: 'o3d', kunde: 'k1', name: 'Haus 3', strasse: 'Lindenweg 3', plz: '30161', ort: 'Hannover' };
   const A3 = [{ id: 'd1', objekt: 'o3d', typ: 'BMA', anr: '31420', techniker: 'Jörg Müller', intervall: 12 }, { id: 'd2', objekt: 'o3d', typ: 'BMA', anr: '31420', techniker: 'Anna Fischer', intervall: 6 }];
   p = kundenPlanen([H, zA('Haus 3', 'Brandmeldeanlage', '31420', { tech: 'MUELLER JOERG', wint: '12' }), zA('Haus 3', 'Brandmeldeanlage', '31420', { tech: 'FISCHER ANNA', wint: '6' })], {}, dbAn(A3, [O3]));
-  pruefe(p.zeilen[0].ob[0].dbId === 'd1' && p.zeilen[1].ob[0].dbId === 'd2', `D7 Daten bestimmen die Anlage eindeutig (${JSON.stringify([zu(p, 0), zu(p, 1)])})`);
+  pruefe([0, 1].every(i => !p.zeilen[i].ob[0].dbId && zu(p, i).stufe === 'klaerung' && zu(p, i).grund === 'mehrere mögliche Anlagen'), `C1 Daten bestimmen die Anlage nicht: beide Zeilen Klärungsfall (${JSON.stringify([zu(p, 0), zu(p, 1)])})`);
+  // Sonde D7a des Re-Reviews: Techniker der Zeile gewechselt, gleicht jetzt dem der Geschwisteranlage → nicht sicher die Geschwisteranlage
+  p = kundenPlanen([H, zA('Haus 3', 'Brandmeldeanlage', '31420', { tech: 'FISCHER ANNA' })], {}, dbAn(A3, [O3]));
+  pruefe(!p.zeilen[0].ob[0].dbId && zu(p).stufe === 'klaerung' && zu(p).grund === 'mehrere mögliche Anlagen', `C1 D7a Technikerwechsel entscheidet nicht (${JSON.stringify(zu(p))})`);
   p = kundenPlanen([H, zA('Haus 3', 'Brandmeldeanlage', '31420', { tech: '', wint: '' })], {}, dbAn(A3, [O3]));
   pruefe(zu(p).stufe === 'klaerung', `D7 ohne unterscheidende Daten: weiter Klärungsfall (${JSON.stringify(zu(p))})`);
 }
@@ -894,13 +897,16 @@ pruefe(!rk(p), '„keine“ bei gekündigter Anlage: keine Reaktivierung');
   p = kundenPlanen([H, zA('Haus 3', 'Brandmeldeanlage', '1', { zone: '4' }), zA('Haus 3', 'Einbruchmeldeanlage', '2', { zone: '4' })], {}, dbAn(AZ, [OZ]));
   pruefe(p.zeilen.filter(x => x.ob.some(o => o.diff.some(d => d.k === 'zone' && d.wert === '4'))).length >= 1, `D8 alle Zeilen einig: Zonenänderung bleibt (${JSON.stringify(p.zeilen.map(x => x.ob[0].diff))})`);
 }
-// Runde 3, D7 (Simulator 102 Liste 1, 103 Liste 3, spaeter): zwei Zeilen schlagen dieselbe Anlage vor; nur eine passt in den Datenfeldern → diese ist sicher,
-// die andere wird wie im ersten Import (Anlage noch nicht vorhanden) zur Rückfrage „doppelte Anlagennummer“ statt Klärungsfall „mehrere Zeilen zu einer Anlage“
+// Runde 4, C1 (Ruling, ersetzt Runde 3 D7 „die in den Daten passende Zeile ist sicher“): zwei Zeilen schlagen dieselbe Anlage vor – Datenfelder entscheiden nicht;
+// beide Zeilen Klärungsfall „mehrere Zeilen zu einer Anlage“ (Sonden D7b mit ANr, D7c ohne ANr)
 {
   const O3 = { id: 'o3e', kunde: 'k1', name: 'Haus 3', strasse: 'Lindenweg 3', plz: '30161', ort: 'Hannover' };
   p = kundenPlanen([H, zA('Haus 3', 'Brandmeldeanlage', '31420', { tech: 'MUELLER JOERG', wint: '12' }), zA('Haus 3', 'Brandmeldeanlage', '31420', { tech: 'FISCHER ANNA', wint: '6' })], {},
     dbAn([{ id: 'e1', objekt: 'o3e', typ: 'BMA', anr: '31420', techniker: 'Jörg Müller', intervall: 12 }], [O3]));
-  pruefe(p.zeilen[0].ob[0].dbId === 'e1' && !p.zeilen[1].ob[0].dbId && !!p.zeilen[1].ob[0].rueckfrage && zu(p, 1).stufe !== 'klaerung', `D7 eine von zwei Zeilen passt in den Daten: sicher, die andere Rückfrage (${JSON.stringify([zu(p, 0), zu(p, 1), p.zeilen[1].ob[0].rueckfrage])})`);
+  pruefe([0, 1].every(i => !p.zeilen[i].ob[0].dbId && zu(p, i).stufe === 'klaerung' && zu(p, i).grund === 'mehrere Zeilen zu einer Anlage'), `C1 D7b Daten entscheiden nicht zwischen zwei Zeilen (${JSON.stringify([zu(p, 0), zu(p, 1)])})`);
+  p = kundenPlanen([H, zA('Haus 3', 'Brandmeldeanlage', '', { tech: 'FISCHER ANNA' }), zA('Haus 3', 'Brandmeldeanlage', '', { tech: 'MUELLER JOERG' })], {},
+    dbAn([{ id: 'e2', objekt: 'o3e', typ: 'BMA', anr: '', techniker: 'Jörg Müller' }], [O3]));
+  pruefe([0, 1].every(i => !p.zeilen[i].ob[0].dbId && zu(p, i).stufe === 'klaerung' && zu(p, i).grund === 'mehrere Zeilen zu einer Anlage'), `C1 D7c ohne ANr: Daten entscheiden nicht (${JSON.stringify([zu(p, 0), zu(p, 1)])})`);
 }
 // Runde 3, Punkt 6 (Simulator 102 zufällig Liste 2 Zeile 1199): Zeile mit zwei Typen („FSA, Brandmeldeanlage“), FSA mit ANr am widersprechenden Standort (Rückfrage,
 // Standard legt ein weiteres Objekt an) – die BMA derselben Zeile ohne ANr ist dann nicht über Spec 4.7 sicher (sonst Wiederholung anders, wenn der Standard gilt)

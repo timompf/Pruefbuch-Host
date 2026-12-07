@@ -17,9 +17,6 @@ const DATEN = [z => z.techniker, z => z.vertrag, z => z.intervall, z => z.zeit, 
 const dw = v => String(v ?? '').trim().toLowerCase();
 export const datenFp = z => DATEN.map(f => dw(f(z))).join('/');
 export const datenWiderspruch = (a, b) => DATEN.some(f => { const x = dw(f(a)), y = dw(f(b)); return x && y && x !== y; });
-/** Zeile gegen Bestandsanlage: widerspricht ein auf beiden Seiten befülltes Datenfeld? (Runde 3, D7) */
-const ANL = [a => a.techniker, a => a.vertrag, a => a.intervall, a => a.zeit, a => a.hersteller, a => a.modell];
-const datenPasst = (z, a) => !DATEN.some((f, i) => { const x = dw(f(z)), y = dw(ANL[i](a)); return x && y && x !== y; });
 
 /**
  * Z: Zeilen nach der Kundenerkennung (z.kunde, z.kundeDb, z.gk, z.w.bez, z.stand, z.objAdr, z.ob[{typ, typText, anr}]).
@@ -111,11 +108,8 @@ export function anlagenErkennen(Z, dbA, { typen = {}, extra = {}, fest = '' } = 
   const zuteilen = (L, perAnr, reserviert = new Set()) => {
     const je = new Map(); for (const x of L) mehr(je, x.vorschlag.a.id, x);
     for (const [aid, xs] of je) {
-      // Runde 3 (D7): passt genau eine der Zeilen in den Datenfeldern zur Anlage und widersprechen die übrigen, gehört sie dieser Zeile; die übrigen bleiben offen
-      // (danach neu bzw. Rückfrage „doppelte Anlagennummer“ – wie im ersten Import, als die Anlage noch nicht bestand)
-      const dpz = xs.length > 1 && !reserviert.has(aid) ? xs.filter(x => DATEN.some(f => dw(f(x.z))) && datenPasst(x.z, x.vorschlag.a)) : [];
-      if (dpz.length === 1 && xs.every(x => x === dpz[0] || !datenPasst(x.z, x.vorschlag.a))) { for (const x of xs) if (x !== dpz[0]) delete x.vorschlag; xs.splice(0, xs.length, dpz[0]); }
-      else if (xs.length > 1 || reserviert.has(aid)) { for (const x of xs) klaerung(x, 'mehrere Zeilen zu einer Anlage', [x.vorschlag.a]); continue; }
+      // Runde 4 (C1): Datenfelder entscheiden nie zwischen mehreren Zeilen – mehrdeutig bleibt Klärungsfall
+      if (xs.length > 1 || reserviert.has(aid)) { for (const x of xs) klaerung(x, 'mehrere Zeilen zu einer Anlage', [x.vorschlag.a]); continue; }
       const [x] = xs, { a, ueber, grund, anrAnderswo } = x.vorschlag;
       x.ob.zuordnung = zuo('sicher', [a], grund, ueber, { dbId: aid, ...(anrAnderswo ? { anrAnderswo: true } : {}) }); x.ob.dbId = aid; x.ob.perAnr = perAnr; benutzt.set(aid, x.z.zeile);
       if (x.ob.typText && a.typ === x.ob.typ) {   // gleicher Typ, aber anders geschrieben (Synonym/Abkürzung, beide Richtungen): Hinweis
@@ -136,9 +130,7 @@ export function anlagenErkennen(Z, dbA, { typen = {}, extra = {}, fest = '' } = 
     const passt = mitAnr(x).filter(a => typOk(a, x.ob) && GA.has(objStufe(x, a)) && !standWid(x, a));   // Objekt mit widersprechendem Standort: „ANr gleich bei anderem Objekt“ → Rückfrage (Spec 4.4)
     if (!passt.length) continue;
     const g = passt.filter(a => objStufe(x, a) === 'gleich'), w = g.length === 1 ? g[0] : !g.length && passt.length === 1 ? passt[0] : null;
-    // mehrere gleiche Kandidaten (gleiches Objekt, Typ, ANr): passt die Zeile in den Datenfeldern zu genau einem, ist es dieser (Runde 3, D7)
-    const dp = !w && g.length > 1 ? g.filter(a => datenPasst(x.z, a)) : [];
-    if (!w && dp.length === 1 && DATEN.some(f => dw(f(x.z)))) { x.vorschlag = { a: dp[0], grund: 'Anlagennummer', ueber: 'Anlagennummer, Typ, Objekt und Daten' }; v1.push(x); continue; }
+    // mehrere gleiche Kandidaten (gleiches Objekt, Typ, ANr): Datenfelder entscheiden nie (Runde 4, C1) → Klärungsfall
     if (!w) { klaerung(x, 'mehrere mögliche Anlagen', passt); continue; }
     const ae = objStufe(x, w) === 'aehnlich';
     x.vorschlag = { a: w, grund: 'Anlagennummer', ueber: `Anlagennummer, Typ und Objekt${ae ? ' (Objekt ähnlich geschrieben)' : ''}` }; v1.push(x);
