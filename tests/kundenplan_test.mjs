@@ -778,10 +778,11 @@ pruefe(!rk(p), '„keine“ bei gekündigter Anlage: keine Reaktivierung');
   p = kundenPlanen(rV, {}, DB({ kunden: [KV] })); const p2 = kundenPlanen(rV, {}, DB({ kunden: [KV, KO] }));
   pruefe(kd(p, 0).stufe === 'sicher' && kd(p, 0).dbId === 'kv' && kd(p2, 0).stufe === 'sicher' && kd(p2, 0).dbId === 'kv', `D fremde Nr. aus der Datei zählt nicht bei der Erkennung (${JSON.stringify([kd(p, 0), kd(p2, 0)])})`);
   // Gegenprobe (Simulator Seeds 6/11/17): neue Firma mit eigener, unbekannter Nr. und der Nr. eines Bestandskunden anderen Namens, die die Datei auch dort führt →
-  // bleibt Klärungsfall „gleiche Kunden-Nr., anderer Name“ (keine neue Firma mit fremder Nr.)
+  // keine neue Firma mit fremder Nr. Runde 4 (I2): die Nr. gehört erkennbar der anderen Gruppe („Karin Vogt KG“) und führt nicht zum Bestandskunden →
+  // neuer Kunde nur mit der eigenen Nr. 55501 (vorher Klärungsfall „gleiche Kunden-Nr., anderer Name“, der bei unbekanntem Eigentümer nicht entstand)
   const rS = [H, z('Steinkamp Betrieb GmbH', '55501', 'Werk', { str: 'Weg 4', ort: '30159 Hannover', anr: 'S1' }), z('Steinkamp Betrieb GmbH', '45237', 'Werk', { str: 'Weg 4', ort: '30159 Hannover', anr: 'S2' }), z('Karin Vogt KG', '45237', 'Halle', { ...SP, anr: 'V2' })];
   p = kundenPlanen(rS, {}, DB({ kunden: [KV] }));
-  pruefe(kd(p, 0).stufe === 'klaerung' && kd(p, 0).grund === 'gleiche Kunden-Nr., anderer Name', `D neue Firma mit fremder Nr. eines Bestandskunden: Klärungsfall (${JSON.stringify([kd(p, 0), p.zeilen[0].nrs])})`);
+  pruefe(kd(p, 0).stufe === 'neu' && JSON.stringify(p.zeilen[0].nrs) === '["55501"]' && p.zeilen[0].w.nr === '55501', `D/I2 neue Firma mit fremder Nr. eines Bestandskunden: neu ohne die fremde Nr. (${JSON.stringify([kd(p, 0), p.zeilen[0].nrs])})`);
 }
 // Fix-Runde 2, Punkt D (Simulator Seed 1, Liste 11, FN): doppelte, gekürzte Zeile ohne ANr (gleicher Kunde, gleiches Objekt, gleicher Typ), deren Anlage
 // schon eine andere Zeile der Datei über die ANr hat → „steht schon in Zeile …“ statt neuer Anlage
@@ -934,6 +935,23 @@ pruefe(!rk(p), '„keine“ bei gekündigter Anlage: keine Reaktivierung');
   p = kundenPlanen([H, zA('Werkstatt', 'Sicherheitsbeleuchtung', 'A43353', { sstr: 'Lange Straße 294', sort: '31515 Wunstorf' })], {}, dbAn([{ id: 'A1', objekt: 'oh2', typ: 'SIBE', anr: 'A43353' }, { id: 'b9', objekt: 'ow', typ: 'SIBE', anr: 'A43353' }], [OH, OW]));
   const rf = (p.rueckfragen || [])[0];
   pruefe(rf && rf.vorhanden.id === 'b9', `R3 Rückfrage zeigt die Anlage im gleichnamigen Objekt (${JSON.stringify(rf?.vorhanden)})`);
+}
+// Runde 4, I2 (Ruling): Runde-3-Ruling 1 („Nrn. beidseitig belegt und verschieden → nie sicher“) gilt mit allen Nrn. der Zeile – auch einer Nr., die dieselbe Datei
+// bei einem anderen Namen führt, gleich ob deren Eigentümer schon im Bestand ist; Import 1 und Import 2 ergeben dasselbe (Simulator 104 Liste 2 Zeile 1082)
+{
+  const KA = { id: 'k1', name: 'Müller GmbH', nr: '700', ...{ strasse: 'Lindenweg 3', plz: '30161', ort: 'Hannover' } };
+  // Sonde R1gap: „Müller GmbH“ Nr. 999, Nr. 999 führt die Datei auch bei „Schmidt KG“ → nicht sicher k1 (Nr. 700)
+  p = kundenPlanen([H, z('Müller GmbH', '999', 'Haus 1', { ...LIN, anr: 'M1' }), z('Schmidt KG', '999', 'Halle', { str: 'Bahnhofstr. 9', ort: '30159 Hannover', anr: 'S1' })], {}, DB({ kunden: [KA] }));
+  pruefe(kd(p, 0).stufe === 'klaerung' && kd(p, 0).grund === 'gleicher Name und Anschrift, andere Kunden-Nr.' && JSON.stringify(kd(p, 0).kandidaten) === '["k1"]', `I2 R1gap: fremde Nr. zählt für Ruling 1 (${JSON.stringify(kd(p, 0))})`);
+  // 104 L2 Z1082: „Steinkamp Technik KG“ mit der Nr. 33063 von „Bauunternehmen Hartmann GmbH“; Import 1 (Hartmann neu) und Import 2 (Hartmann im Bestand) gleich
+  const KS = { id: 'kS', name: 'Steinkamp Technik KG', nr: '81477', strasse: 'Feldweg 25', plz: '31134', ort: 'Hildesheim' }, KH = { id: 'kH', name: 'Bauunternehmen Hartmann GmbH', nr: '33063', strasse: 'Mittelweg 23', plz: '38640', ort: 'Goslar' };
+  const rS = [H, z('Steinkamp Technik KG', '33063', 'Halle', { str: 'Feldweg 25', ort: '31134 Hildesheim', anr: 'S1' }), z('Bauunternehmen Hartmann GmbH', '33063', 'Lager', { str: 'Mittelweg 23', ort: '38640 Goslar', anr: 'B1' })];
+  const p1 = kundenPlanen(rS, {}, DB({ kunden: [KS] })), p2 = kundenPlanen(rS, {}, DB({ kunden: [KS, KH] }));
+  const sig = x => JSON.stringify({ stufe: x.stufe, grund: x.grund, kandidaten: x.kandidaten });
+  pruefe(kd(p1, 0).stufe === 'klaerung' && sig(kd(p1, 0)) === sig(kd(p2, 0)) && kd(p2, 1).dbId === 'kH', `I2 Z1082: Import 1 = Import 2 (${sig(kd(p1, 0))} / ${sig(kd(p2, 0))} / ${JSON.stringify(kd(p2, 1))})`);
+  // unverändert: dieselbe Firma in zwei Schreibweisen mit derselben Nr. (beide Namen ähnlich zum Bestandskunden) → beide über die Nr. sicher
+  p = kundenPlanen([H, z('Müller GmbH', '700', 'Haus 1', { ...LIN, anr: 'M1' }), z('Müler GmbH', '700', 'Haus 2', { ...LIN, anr: 'M2' })], {}, DB({ kunden: [KA] }));
+  pruefe(kd(p, 0).dbId === 'k1' && kd(p, 1).dbId === 'k1', `I2 Schreibvariante derselben Firma mit derselben Nr.: beide sicher (${JSON.stringify([kd(p, 0), kd(p, 1)])})`);
 }
 // Fix-Runde 1 (Simulator, große Läufe): Datei über MAX_ZEILEN wird abgeschnitten – die nicht gelesenen Zeilen dürfen keine Kündigung auslösen
 {
