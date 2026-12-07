@@ -574,5 +574,19 @@ const anlagenVon = (s, kid) => { const o = s.alle('objekt').filter(x => x.kunde 
   P = planen(s, rows); A = aenderungenAus(P, wahlStandard(P, { rueckfragen: wahlV(P) }), ctxFuer(s));
   pruefe(!A.ops.length, 'B10c Wiederholung: Klärungsfall unverändert', A.ops.map(o => `${o.op} ${o.art}: ${o.grund} ${JSON.stringify(o.felder.kandidaten)}`));
 }
+// ---------- Fix-Runde 1 (Punkt 6): neue Anlage ohne ANr unter abgekürzter Objektbezeichnung kommt ins einzige ähnliche Objekt des Kunden (kein Objektdoppel);
+// die Schreibweise der Datei wird als Alias gemerkt (objekt.aliase), damit die Wiederholung nichts ändert; anderer Standort → neues Objekt mit Hinweis
+{
+  const start = () => speicherNeu([{ id: 'k1', art: 'kunde', d: { name: 'Alpha GmbH', nr: '100', strasse: 'Weg 1', plz: '30159', ort: 'Hannover' } },
+    { id: 'o1', art: 'objekt', d: { kunde: 'k1', name: 'Gebäude C', strasse: 'Gartenstraße 17b', plz: '21680', ort: 'Stade' } }, { id: 'a1', art: 'anlage', d: { objekt: 'o1', typ: 'BMA', anr: '1', vertrag: 'Basis' } }]);
+  const s = start(), rows = [z('Alpha GmbH', '100', 'Geb. C', { typ: 'Sicherheitsbeleuchtung', sstr: 'Gartenstraße 17b', sort: '21680 Stade' })];
+  const { r, P } = importiere(s, rows), neu = s.alle('anlage').find(a => a.typ === 'SIBE');
+  pruefe(r.ok && s.alle('objekt').length === 1 && neu?.objekt === 'o1' && JSON.stringify(s.hol('o1').aliase) === '["Geb. C"]', 'P6 neue Anlage im ähnlichen Objekt, Alias gemerkt', [s.alle('objekt').map(o => o.name), neu?.objekt, s.hol('o1').aliase, P.zeilen[0].m]);
+  const P2 = planen(s, rows), A2 = aenderungenAus(P2, wahlStandard(P2), ctxFuer(s));
+  pruefe(!A2.ops.length && P2.zeilen[0].ob[0].dbId === neu?.id, 'P6 Wiederholung: Anlage erkannt, keine Änderung', [A2.ops.map(o => o.grund), P2.zeilen[0].ob[0].zuordnung]);
+  const s2 = start(), rows2 = [z('Alpha GmbH', '100', 'Geb. C', { typ: 'Sicherheitsbeleuchtung', sstr: 'Ring 9', sort: '30159 Hannover' })];
+  const x = importiere(s2, rows2);
+  pruefe(x.r.ok && s2.alle('objekt').length === 2 && x.P.zeilen[0].m.some(([t, m]) => t === 'warnung' && /ähnliches Objekt/.test(m)), 'P6 anderer Standort: neues Objekt mit Hinweis', x.P.zeilen[0].m);
+}
 console.log(`Übernahme: ${ok} bestanden, ${nok} fehlgeschlagen`);
 process.exit(nok ? 1 : 0);

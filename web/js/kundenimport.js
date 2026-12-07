@@ -19,7 +19,7 @@ function dbStand() {
   const V = new Map(), v = x => { V.set(x.id, x._v); return x; };   // Versionsstempel zur Zeit der Planung (Spec 4.9: Bestand seit dem Planen unverändert)
   KI.versionen = V;
   const kunden = liste('kunde').map(v).map(k => ({ id: k.id, name: k.name, nr: k.nr, nrs: k.nrs || [], kz: k.kz || '', strasse: k.strasse, plz: k.plz, ort: k.ort, zusammengefuehrt: k.zusammengefuehrt || null }));   // zusammengeführte nehmen an der Erkennung nicht teil
-  const objekte = liste('objekt').map(v).map(o => ({ id: o.id, kunde: o.kunde, name: o.name, strasse: o.strasse, plz: o.plz, ort: o.ort, zone: o.zone, adresseVomKunden: !!o.adresseVomKunden }));
+  const objekte = liste('objekt').map(v).map(o => ({ id: o.id, kunde: o.kunde, name: o.name, strasse: o.strasse, plz: o.plz, ort: o.ort, zone: o.zone, adresseVomKunden: !!o.adresseVomKunden, aliase: o.aliase || [] }));
   const anlagen = liste('anlage', a => !a.zusammengefuehrt).map(v).map(a => ({ id: a.id, objekt: a.objekt, typ: a.typ, anr: a.anr, bez: a.bez, knr: a.knr, techniker: a.techniker, vertrag: a.vertrag, soll: a.soll, intervall: a.intervall, start: a.start, gekuendigt: a.gekuendigt || null, zeit: a.zeit, hersteller: a.hersteller, modell: a.modell, ehemalig: !!a.ehemalig }));
   return { kunden, objekte, anlagen, benutzer: F.technikerListe(), vertraege: F.listen().vertrag, hersteller: F.herstellerListe(), typen: F.KAT.typen, vorlagen: hol('importvorlagen') || {} };
 }

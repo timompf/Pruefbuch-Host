@@ -180,6 +180,7 @@ export function aenderungenAus(P, wahl = {}, ctx = {}) {
       if (!kid) return;   // ohne Kunde nie ein Objekt/eine Anlage schreiben (kein objekt { kunde: undefined })
       if (oid && !neuO.has(oid)) {   // vorhandenes Objekt: Zone und leere Anschrift aus der Zeile (Spec 4.7: nur leere Felder, einzeln abwählbar)
         const fo = {};
+        if (ob.objektAlias && oid === ob.objektDb) { const o0 = hol(oid), al = o0?.aliase || [], lp = x => normO(x); if (!al.some(x => lp(x) === lp(ob.objektAlias)) && lp(o0?.name) !== lp(ob.objektAlias)) fo.aliase = [...al, ob.objektAlias]; }   // Schreibweise merken (Fix-Runde 1)
         for (const d of ob.diff || []) { if (d.ziel !== 'objekt' || abgewaehlt.has(`${z.zeile}|${i}|${d.k}`)) continue; if (d.k === 'zone') fo.zone = d.wert; if (d.k === 'oadr') { Object.assign(fo, { strasse: d.wert.strasse, plz: d.wert.plz, ort: d.wert.ort }); if (d.ersetzt) fo.adresseVomKunden = false; } }
         if (Object.keys(fo).length) { schutz(hol(oid), fo); if (Object.keys(fo).length) op('objekt', oid, fo, `Objekt (Zeile ${z.zeile})`, { objekteGeaendert: 1 }); }
       } else if (oid) {   // in diesem Import neu angelegtes Objekt: leere Zone und leere Anschrift aus späteren Zeilen desselben Objekts (sonst ergänzt erst die Wiederholung)

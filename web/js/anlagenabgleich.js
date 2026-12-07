@@ -27,7 +27,7 @@ export function anlagenErkennen(Z, dbA, { typen = {}, extra = {}, fest = '' } = 
   // Indexe: Anlagen je Objekt, Objekte je Kunde und Kennbuchstaben/Nummern der Bezeichnung (nur dort kann ein Objekt gleich/ähnlich sein), ANr
   const proObj = new Map(), objIdx = new Map(), anrIdx = new Map();
   for (const a of dbA) {
-    if (!proObj.has(a.objekt)) { proObj.set(a.objekt, []); if (!objIdx.has(a._kunde)) objIdx.set(a._kunde, new Map()); mehr(objIdx.get(a._kunde), bezStrikt(a._o.name || ''), a._o); }
+    if (!proObj.has(a.objekt)) { proObj.set(a.objekt, []); if (!objIdx.has(a._kunde)) objIdx.set(a._kunde, new Map()); for (const k of new Set([a._o.name || '', ...(a._o.aliase || [])].map(bezStrikt))) mehr(objIdx.get(a._kunde), k, a._o); }
     proObj.get(a.objekt).push(a);
     const k = anrRein(a.anr); if (k) mehr(anrIdx, k, a);
   }
@@ -50,7 +50,9 @@ export function anlagenErkennen(Z, dbA, { typen = {}, extra = {}, fest = '' } = 
   const oCache = new Map();
   const objekte = x => {
     const key = `${x.k}|${x.z.w.bez}|${adrKey(x.z.stand)}`; let m = oCache.get(key); if (m) return m;
-    const L = (objIdx.get(x.k)?.get(bezStrikt(x.z.w.bez)) || []).map(o => [o, bezVergleich(x.z.w.bez, o.name || '').stufe]).filter(([, s]) => s !== 'verschieden');
+    // Bezeichnung oder ein gemerkter Alias (objekt.aliase: Schreibweise einer früheren Datei, unter der dort eine neue Anlage angelegt wurde) gleich → gleich
+    const stufeVon = o => (o.aliase || []).some(n => bezVergleich(x.z.w.bez, n).stufe === 'gleich') ? 'gleich' : bezVergleich(x.z.w.bez, o.name || '').stufe;
+    const L = [...new Set(objIdx.get(x.k)?.get(bezStrikt(x.z.w.bez)) || [])].map(o => [o, stufeVon(o)]).filter(([, s]) => s !== 'verschieden');
     const pass = o => !x.z.stand || o.adresseVomKunden || adrV(x.z.stand, o) !== 'widerspruch';   // abgeleitete Anschrift (Kundenanschrift) belegt keinen Standort
     m = new Map();
     for (const [o, s] of L) {
