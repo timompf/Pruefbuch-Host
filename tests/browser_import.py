@@ -451,7 +451,7 @@ KL_BESTAND = """async () => { const m = await import('/js/speicher.js'), alle = 
   const O = (id, kunde, name, strasse, plz, ort) => m.speichere('objekt', id, { kunde, name, strasse, plz, ort, kontakte: [] });
   const A = (id, objekt, typ, anr, x = {}) => m.speichere('anlage', id, { objekt, typ, anr, bez: typ + (anr ? ' ' + anr : ''), vertrag: 'Basis', techniker: 'Jörg Müller', soll: alle, gruppen: [], netz: [], steuer: [], seiten: {}, ...x });
   K('kk1', 'Klaus Kälte GmbH', '8101', 'Lindenallee 5', '30159', 'Hannover'); O('ko1', 'kk1', 'Kühlhaus', 'Lindenallee 5', '30159', 'Hannover'); A('ka1', 'ko1', 'BMA', '8111');
-  K('kk2', 'Kranich Bau GmbH', '8102', 'Am Markt 1', '31134', 'Hildesheim'); O('ko2', 'kk2', 'Bauhof', 'Am Markt 1', '31134', 'Hildesheim'); A('ka2', 'ko2', 'BMA', '8121');
+  K('kk2', 'Kranich Bau GmbH', '', 'Am Markt 1', '31134', 'Hildesheim'); O('ko2', 'kk2', 'Bauhof', 'Am Markt 1', '31134', 'Hildesheim'); A('ka2', 'ko2', 'BMA', '8121');   // Runde-3-Ruling 1: Bestandskunde ohne Nr. – sonst wäre „Kranich Bau“ (Nr. 8192) neu mit Hinweis statt Klärungsfall „ähnlicher Name“
   K('kk3', 'Kolbe Logistik GmbH', '8103', 'Hafenstr. 2', '30179', 'Hannover'); O('ko3', 'kk3', 'Lager', 'Hafenstr. 2', '30179', 'Hannover'); A('ka3', 'ko3', 'BMA', '8131');
   K('kk4', 'Kemper Druck GmbH', '8104', 'Papierstr. 4', '30519', 'Hannover'); O('ko4', 'kk4', 'Druckerei', 'Papierstr. 4', '30519', 'Hannover'); A('ka4', 'ko4', 'BMA', '8141');
   K('kk9', 'Kuhn Bäckerei GmbH', '8109', 'Mühlenweg 9', '30625', 'Hannover'); O('ko9', 'kk9', 'Backstube', 'Mühlenweg 9', '30625', 'Hannover'); A('ka9', 'ko9', 'BMA', '8191');
