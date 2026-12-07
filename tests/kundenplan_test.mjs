@@ -822,7 +822,20 @@ pruefe(!rk(p), '„keine“ bei gekündigter Anlage: keine Reaktivierung');
   const k87 = { id: 'k87', name: 'Immobilien Pieper OHG', nr: '27026', strasse: 'Birkenallee 82', plz: '31134', ort: 'Hildesheim' }, k11 = { id: 'k11', name: 'Immobilien Pieper Betrieb GmbH', nr: '93005', strasse: 'Birkenallee 82', plz: '31134', ort: 'Hildesheim' };
   const rP = [H, z('Immobilien Pieper Betrieb GmbH', '93005', 'Lager', { ...BA, anr: 'P1' }), z('Immobilien Pieper OHG', '', 'Gebäude B', { ...BA, anr: 'P2' })];
   p = kundenPlanen(rP, {}, DB({ kunden: [k87] })); const p2 = kundenPlanen(rP, {}, DB({ kunden: [k87, k11] }));
-  pruefe(kd(p, 1).stufe === 'sicher' && kd(p, 1).dbId === 'k87' && kd(p2, 1).stufe === 'sicher' && kd(p2, 1).dbId === 'k87' && kd(p2, 0).dbId === 'k11', `R3-4 Kunde mit Nr. einer anderen Gruppe der Datei ist kein Namens-Kandidat (${JSON.stringify([kd(p, 1), kd(p2, 1), kd(p2, 0)])})`);
+  // Runde 4, I1 (Ruling): „Nr. steht in der Datei unter anderem Namen“ allein schließt einen Namens-Kandidaten nicht aus (nur widersprechende Anschrift) →
+  // bei bekanntem k11 (gleiche Anschrift, ähnlicher Name) Klärungsfall mit beiden
+  pruefe(kd(p2, 1).stufe === 'klaerung' && JSON.stringify(kd(p2, 1).kandidaten) === '["k11","k87"]' && kd(p2, 0).dbId === 'k11', `R3-4/I1 Kunde mit Nr. einer anderen Gruppe bleibt Kandidat bei gleicher Anschrift (${JSON.stringify([kd(p, 1), kd(p2, 1), kd(p2, 0)])})`);
+}
+// Runde 4, I1 (Sonde twinWF des Re-Reviews): Adresszwillinge k1 „Heiko Hartmann Service GmbH“ 700 / k2 „Heiko Hartmann GmbH“ 800; Datei führt Nr 700 bei k1s Namen,
+// eine zweite Zeile „Heiko Hartmann GmbH“ ohne Nr (Soll k1, Wort fehlt) → nicht sicher k2, sondern Klärungsfall (k1, k2)
+{
+  const K1 = { id: 'k1', name: 'Heiko Hartmann Service GmbH', nr: '700', strasse: 'Lindenweg 3', plz: '30161', ort: 'Hannover' }, K2 = { id: 'k2', name: 'Heiko Hartmann GmbH', nr: '800', strasse: 'Lindenweg 3', plz: '30161', ort: 'Hannover' };
+  p = kundenPlanen([H, z('Heiko Hartmann Service GmbH', '700', 'Haus 1', { ...LIN, anr: 'H1' }), z('Heiko Hartmann GmbH', '', 'Haus 2', { ...LIN, anr: 'H2' })], {}, DB({ kunden: [K1, K2] }));
+  pruefe(kd(p, 0).dbId === 'k1' && kd(p, 1).stufe === 'klaerung' && JSON.stringify(kd(p, 1).kandidaten) === '["k1","k2"]', `I1 twinWF: Zwilling ohne Nr. → Klärungsfall (${JSON.stringify([kd(p, 0), kd(p, 1)])})`);
+  // widerspricht die Anschrift des Kunden mit der vergebenen Nr., scheidet er weiter aus
+  const K1b = { ...K1, strasse: 'Bahnhofstraße 9', plz: '30159' };
+  p = kundenPlanen([H, z('Heiko Hartmann Service GmbH', '700', 'Haus 1', { str: 'Bahnhofstraße 9', ort: '30159 Hannover', anr: 'H1' }), z('Heiko Hartmann GmbH', '', 'Haus 2', { ...LIN, anr: 'H2' })], {}, DB({ kunden: [K1b, K2] }));
+  pruefe(kd(p, 1).stufe === 'sicher' && kd(p, 1).dbId === 'k2', `I1 vergebene Nr. und widersprechende Anschrift: kein Kandidat (${JSON.stringify(kd(p, 1))})`);
 }
 // Runde 3 (Simulator Seed 9, zufällig, Liste 4: Konvergenz): Objekt umgezogen oder zweites Objekt – die ANr-Zeile am neuen Standort ist eine Rückfrage (Ruling 2),
 // deren Standard ein weiteres Objekt anlegt; eine Zeile ohne ANr am selben neuen Standort wird deshalb schon im ersten Import Klärungsfall (nicht Spec 4.7)
