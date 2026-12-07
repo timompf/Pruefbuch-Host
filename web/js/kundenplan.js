@@ -606,7 +606,7 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
     if (ob.doppelt) continue;
     if (ob.dbId) oMerk(aIdx.get(ob.dbId)?.objekt, norm(z.w.bez));
     else if (ob.zuordnung?.stufe === 'klaerung') for (const id of ob.zuordnung.kandidaten) { const a = aIdx.get(id); if (a) { oMerk(a.objekt, norm(z.w.bez)); oMerk(a.objekt, norm(a._o.name)); } }
-    else if (z.kundeDb) for (const o of dbO) if (o.kunde === z.kundeDb && norm(o.name) === norm(z.w.bez)) oMerk(o.id, norm(z.w.bez));
+    else if (z.kundeDb) for (const o of dbO) if (o.kunde === z.kundeDb && [o.name, ...(o.aliase || [])].some(n => norm(n) === norm(z.w.bez))) oMerk(o.id, norm(z.w.bez));
   }
   for (const z of Z) {
     const w = z.w, ok = norm(w.bez);
@@ -666,9 +666,16 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
       }
       const d = z.kundeDb && eigene(z).find(a => a._ok === ok && a.typ === ob.typ && anrRein(a.anr) === ak && benutzt.has(a.id));   // vorhandene Anlage steht schon in einer anderen Zeile
       if (d) { ob.doppelt = benutzt.get(d.id); z.m.push(['warnung', `Anlage ${nm} steht schon in Zeile ${ob.doppelt} (gleiches Objekt, gleicher Typ, ${ob.anr ? 'gleiche' : 'keine'} Anlagennummer) und wird nicht doppelt angelegt. Ist es eine weitere Anlage, bitte über „Korrigieren“ eine eigene Anlagennummer eintragen.`]); return; }
-      const oV = z.kundeDb ? dbO.find(o => o.kunde === z.kundeDb && norm(o.name) === ok) : null;
+      const oNamenVon = o => [o.name, ...(o.aliase || [])];
+      let oV = z.kundeDb ? dbO.find(o => o.kunde === z.kundeDb && oNamenVon(o).some(n => norm(n) === ok)) : null;
+      if (!oV && z.kundeDb) {   // Fix-Runde 1: einziges ähnlich benanntes Objekt des Kunden („Geb. C“ ↔ „Gebäude C“), Standort gleich/ergänzbar/abgeleitet → dorthin (kein Objektdoppel)
+        const aeh = dbO.filter(o => o.kunde === z.kundeDb && bezVergleich(o.name || '', w.bez).stufe !== 'verschieden');
+        const passt = aeh.filter(o => !z.stand || o.adresseVomKunden || adrVergleich(z.stand, o) !== 'widerspruch');
+        if (passt.length === 1 && aeh.length === 1) { oV = passt[0]; ob.objektAlias = w.bez; }
+        else if (aeh.length) z.m.push(['warnung', `Neue Anlage ${nm}: ähnliches Objekt vorhanden (${aeh.slice(0, 3).map(o => `„${o.name}“, ${adrText(o) || 'ohne Anschrift'}`).join('; ')}), ${passt.length > 1 ? 'nicht eindeutig' : 'anderer Standort'} – es wird ein neues Objekt „${w.bez}“ angelegt. Ist es dasselbe, bitte die Bezeichnung korrigieren.`]);
+      }
       if (oV) {   // neue Anlage im vorhandenen Objekt: Zone und leere Objektanschrift wie bei einer vorhandenen Anlage (sonst ergänzt erst die Wiederholung)
-        ob.imObjekt = true; ob.objektDb = oV.id; z.m.push(['info', `Neue Anlage ${nm} im vorhandenen Objekt „${w.bez}“.`]);
+        ob.imObjekt = true; ob.objektDb = oV.id; z.m.push(['info', ob.objektAlias ? `Neue Anlage ${nm} im vorhandenen Objekt „${oV.name}“ (in der Datei „${w.bez}“; die Schreibweise wird beim Objekt gemerkt).` : `Neue Anlage ${nm} im vorhandenen Objekt „${w.bez}“.`]);
         if (w.fz && norm(oV.zone) !== norm(w.fz)) ob.diff.push({ k: 'zone', feld: 'Zone', alt: txt(oV.zone), neu: w.fz, wert: w.fz, ziel: 'objekt', art: txt(oV.zone) ? 'geaendert' : 'ergaenzt' });
         if (z.stand && oV.adresseVomKunden && !adrLeer(z.stand)) { if (adrVergleich(z.stand, oV) !== 'gleich') ob.diff.push(ersetzeAbgeleitet(oV, z.stand)); }
         else if (z.stand) {
