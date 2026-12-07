@@ -457,6 +457,8 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
     // Runde 3/4 (I1): ein Bestandskunde, dessen Nr. dieselbe Datei bei einem anderen Namen führt, scheidet als Namens-Kandidat nur aus, wenn seine Anschrift
     // widerspricht – sonst bleibt er Kandidat (Zwillinge an derselben Anschrift: „Wort fehlt“ ist nicht von einem anderen Kunden zu unterscheiden)
     const vergeben = k => kNrs(k).some(n => { const s = nrNamenDatei.get(n.toLowerCase()); return s && !s.has(name.toLowerCase()); });
+    // Runde 5 (M-1): Nr. der Zeile, die dieselbe Datei bei einem anders benannten Kunden führt – kein sicherer Treffer über Name+Anschrift bei einem Kunden ohne Nr.
+    const nrFremdDatei = nrs.some(n => [...(nrNamenDatei.get(n.toLowerCase()) || [])].some(m => m !== selbst && nameVergleich(m, name).stufe === 'verschieden'));
     const geschw = kand.size ? geschwister(L, name, fAdr) : [], geschwZ = new Set(geschw.flatMap(g => g.fps));   // nur nötig, wenn es Namens-Kandidaten gibt (Laufzeit)
     for (const k of kand) {
       if (ausZeilen(k, geschwZ)) continue;   // Runde 4 (I1): Kunde einer ähnlichen Gruppe dieser Datei (heute aus ihr angelegt) – zählt als jene Gruppe (unten)
@@ -473,7 +475,8 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
       if (av === 'widerspruch') {
         if (nrs.length && kNrs(k).length) { hinweise.push(['warnung', `Neuer Kunde, ähnlicher Kunde vorhanden: „${k.name}“${nrText(k)} mit anderer Anschrift („${adrText(k)}“). Sind es dieselben, bitte später in der Klärungsliste zusammenführen.`]); aehnlichDb.push(k.id); }
         else moeglich.push({ k, grund: 'Anschrift weicht ab', adrKonflikt: true });
-      } else if (nv.stufe === 'gleich' && av === 'gleich') moeglich.push({ k, sicher: true });
+      } else if (nv.stufe === 'gleich' && av === 'gleich' && nrFremdDatei && !kNrs(k).length) moeglich.push({ k, grund: 'gleicher Name und Anschrift, Kunden-Nr. einer anderen Firma' });   // Runde 5 (M-1)
+      else if (nv.stufe === 'gleich' && av === 'gleich') moeglich.push({ k, sicher: true });
       else moeglich.push({ k, grund: nv.stufe === 'gleich' ? 'gleicher Name, Anschrift nicht belegt' : 'ähnlicher Name' });
     }
     // Name und Anschrift gleich (sicher) bei genau einem Kunden: Kandidaten mit widersprechender Anschrift sind andere Kunden (Tabelle 4.3) und kein Grund
@@ -504,6 +507,7 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
       : e.grund === 'Anschrift weicht ab' ? `Kundenanschrift weicht ab: „${e.k.name}“${nrText(e.k)} hat „${adrText(e.k)}“, die Datei „${adrText(fa)}“.`
       : e.grund === 'mehrere mögliche Bestandskunden' ? `Mögliche Bestandskunden: ${e.kandidaten.map(k => `„${k.name}“${nrText(k)}`).join(', ')}.`
       : e.grund === 'gleicher Name und Anschrift, andere Kunden-Nr.' ? `Gleichnamiger Bestandskunde „${e.k.name}“${nrText(e.k)} mit gleicher Anschrift, aber anderer Kunden-Nr. (Datei: ${(L.map(z => z.w.nr).filter(Boolean)[0]) || '–'}).`
+      : e.grund === 'gleicher Name und Anschrift, Kunden-Nr. einer anderen Firma' ? `Gleichnamiger Bestandskunde „${e.k.name}“ (ohne Kunden-Nr.) mit gleicher Anschrift; die Kunden-Nr. der Datei (${(L.map(z => z.w.nr).filter(Boolean)[0]) || '–'}) führt dieselbe Datei auch bei einer anderen Firma.`
       : e.grund === 'gleicher Name, Anschrift nicht belegt' ? `Gleichnamiger Bestandskunde „${e.k.name}“${nrText(e.k)}; die Anschrift lässt sich nicht vergleichen (fehlt auf einer Seite) und die Kunden-Nr. passt nicht.`
       : `Ähnlicher Bestandskunde: „${e.k.name}“${nrText(e.k)}.`;
     return [e.adrKonflikt ? 'konflikt' : 'warnung', `Zurückgestellt – Klärungsfall „${e.grund}“: ${d} Die Zeile wird nicht übernommen; die Entscheidung fällt später in der Klärungsliste.`];

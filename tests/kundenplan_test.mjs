@@ -1001,6 +1001,15 @@ pruefe(!rk(p), '„keine“ bei gekündigter Anlage: keine Reaktivierung');
     dbAn([{ id: 'aA', objekt: 'oA2', typ: 'BMA', anr: '1', vertrag: 'Basis' }, { id: 'aB', objekt: 'oB2', typ: 'BMA', anr: '1', vertrag: 'Basis' }], [OA2, OB2]));
   pruefe(p.nichtInListe === 1, `I-2 Teilliste: mögliches Doppel in „nicht in dieser Liste“ gezählt (${p.nichtInListe})`);
 }
+// Runde 5, M-1 (Sonde I2a): Zeile mit einer Nr., die dieselbe Datei bei einem anders benannten Kunden führt, und Bestandskunde ohne Nr. mit gleichem Name und Anschrift →
+// nicht sicher, Klärungsfall (Tabelle 4.3 Zeile 3, FP-Vorrang) – gleich, ob der Eigentümer der Nr. schon im Bestand ist (Import 1 = Import 2)
+{
+  const KMa = { id: 'kM', name: 'Kunststofftechnik Mahnke UG', nr: '22502', strasse: 'Ringstraße 173', plz: '49074', ort: 'Osnabrück' }, KDr = { id: 'kD', name: 'Druckerei Meinecke e.V.', nr: '', strasse: 'Bahnhofstraße 59', plz: '31134', ort: 'Hildesheim' };
+  const rM = [H, z('Kunststofftechnik Mahnke UG', '22502', 'Seniorenwohnen', { str: 'Ringstraße 173', ort: '49074 Osnabrück', anr: '31103' }), z('Druckerei Meinecke e.V.', '22502', 'Druckerei', { str: 'Bahnhofstraße 59', ort: '31134 Hildesheim', anr: '77233' })];
+  const sig = x => JSON.stringify({ stufe: x.stufe, grund: x.grund, kandidaten: x.kandidaten });
+  const p2 = kundenPlanen(rM, {}, DB({ kunden: [KMa, KDr] })), p1 = kundenPlanen(rM, {}, DB({ kunden: [KDr] }));
+  pruefe(kd(p2, 1).stufe === 'klaerung' && JSON.stringify(kd(p2, 1).kandidaten) === '["kD"]' && sig(kd(p1, 1)) === sig(kd(p2, 1)), `M-1 fremde Nr. + Bestandskunde ohne Nr.: Klärungsfall, Import 1 = Import 2 (${sig(kd(p1, 1))} / ${sig(kd(p2, 1))})`);
+}
 // Fix-Runde 1 (Simulator, große Läufe): Datei über MAX_ZEILEN wird abgeschnitten – die nicht gelesenen Zeilen dürfen keine Kündigung auslösen
 {
   const { MAX_ZEILEN } = await import('../web/js/kundenplan.js');
