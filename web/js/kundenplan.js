@@ -417,6 +417,13 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
     for (const k of kand) {
       const nv = nameVergleich(name, nachName.get(k) ?? k.name); if (nv.stufe === 'verschieden') continue;
       const av = adrGegen(k);
+      // Runde-3-Ruling 1 (Tabelle 4.3 Zeile 5): Kunden-Nrn. auf beiden Seiten befüllt und verschieden (die Nr. der Zeile ist im Bestand unbekannt) → nie sicher;
+      // Name und Anschrift gleich → Klärungsfall, sonst neuer Kunde mit Hinweis
+      if (eigeneNrs.length && kNrs(k).length && av !== 'widerspruch') {
+        if (nv.stufe === 'gleich' && av === 'gleich') moeglich.push({ k, grund: 'gleicher Name und Anschrift, andere Kunden-Nr.' });
+        else { hinweise.push(['warnung', `Neuer Kunde, ähnlicher Kunde vorhanden: „${k.name}“${nrText(k)} mit anderer Kunden-Nr. (Datei: ${nrs.join(', ')}). Sind es dieselben, bitte später in der Klärungsliste zusammenführen.`]); aehnlichDb.push(k.id); }
+        continue;
+      }
       if (av === 'widerspruch') {
         if (nrs.length && kNrs(k).length) { hinweise.push(['warnung', `Neuer Kunde, ähnlicher Kunde vorhanden: „${k.name}“${nrText(k)} mit anderer Anschrift („${adrText(k)}“). Sind es dieselben, bitte später in der Klärungsliste zusammenführen.`]); aehnlichDb.push(k.id); }
         else moeglich.push({ k, grund: 'Anschrift weicht ab', adrKonflikt: true });
@@ -443,6 +450,7 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
     const d = e.grund === 'gleiche Kunden-Nr., anderer Name' ? `Kunden-Nr. ${e.nrT} gehört im Bestand zu „${e.k.name}“ (Datei: „${name}“).`
       : e.grund === 'Anschrift weicht ab' ? `Kundenanschrift weicht ab: „${e.k.name}“${nrText(e.k)} hat „${adrText(e.k)}“, die Datei „${adrText(fa)}“.`
       : e.grund === 'mehrere mögliche Bestandskunden' ? `Mögliche Bestandskunden: ${e.kandidaten.map(k => `„${k.name}“${nrText(k)}`).join(', ')}.`
+      : e.grund === 'gleicher Name und Anschrift, andere Kunden-Nr.' ? `Gleichnamiger Bestandskunde „${e.k.name}“${nrText(e.k)} mit gleicher Anschrift, aber anderer Kunden-Nr. (Datei: ${(L.map(z => z.w.nr).filter(Boolean)[0]) || '–'}).`
       : e.grund === 'gleicher Name, Anschrift nicht belegt' ? `Gleichnamiger Bestandskunde „${e.k.name}“${nrText(e.k)}; die Anschrift lässt sich nicht vergleichen (fehlt auf einer Seite) und die Kunden-Nr. passt nicht.`
       : `Ähnlicher Bestandskunde: „${e.k.name}“${nrText(e.k)}.`;
     return [e.adrKonflikt ? 'konflikt' : 'warnung', `Zurückgestellt – Klärungsfall „${e.grund}“: ${d} Die Zeile wird nicht übernommen; die Entscheidung fällt später in der Klärungsliste.`];
@@ -464,6 +472,8 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
     const nrVertraeglich = (a, b) => {
       if (!vertraeglich(a, b)) return false;
       if (!streng || !a.n || !b.n || a.n === b.n || (dbNr[a.n] && dbNr[b.n])) return true;
+      const fremd = n => (nrNamenDatei.get(n) || new Set()).size > 1;   // Nr. führt in der Datei auch ein anderer Name (fremde Nr.): kein Unterscheidungsmerkmal
+      if (!!dbNr[a.n] !== !!dbNr[b.n] && !fremd(a.n) && !fremd(b.n)) return false;   // Runde-3-Ruling 1: unbekannte neben bekannter Nr. – nie derselbe Kunde (Nrn. verschieden), eigene Gruppe
       return !!(a.adr && b.adr) && adrVergleich(a.adr, b.adr) === 'gleich';
     };
     const C = [];
