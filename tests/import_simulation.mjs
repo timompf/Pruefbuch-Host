@@ -216,7 +216,10 @@ function orakel(f, T, s) {
   const kand = (f.kandidaten || []).filter(id => { const x = s.hol(id); return x && !x.zusammengefuehrt; });
   const hat = fs_.art === 'kunde' ? id => T.hatK(id, fs_.S) : id => T.hatA(id, fs_.S);
   const c = kand.find(hat);
-  if (c) return { aktion: 'zusammen', links: c, S: fs_.S };
+  // Zeile mit der Kunden-Nr. einer anderen Firma (Fehler in der Liste): Kunden-Nrn. nicht übernehmen bzw. Importdaten verwerfen
+  const LS = T.listen.get(f.quelle?.datei), fremd = (f.zeilen || []).some(z => LS?.get(z)?.abw?.includes('nr_fremd'));
+  if (c) return { aktion: 'zusammen', links: c, S: fs_.S, ...(fremd && fs_.art === 'kunde' ? { wahl: { 'kunde.nrs': 'links' } } : {}) };
+  if (fremd) return { aktion: 'links', grund: 'Kunden-Nr. einer anderen Firma in der Datei', S: fs_.S };
   const vorh = fs_.art === 'kunde' ? T.istK(fs_.S) : T.istA(fs_.S);
   if (!vorh.length) return { aktion: 'beide', S: fs_.S };
   return { aktion: 'spaeter', grund: 'richtiger Datensatz nicht unter den Kandidaten', S: fs_.S };
@@ -258,7 +261,8 @@ function entscheidenAlle(s, T, L, politik, r, M, F, ctxK) {
       // bleibt der Fall ohne Aufruf offen (gleiche Datenwirkung, spart bei großen Läufen viel Zeit)
       if (aktion === 'spaeter' && (politik === 'spaeter' || f.verlauf?.at(-1)?.aktion === 'spaeter')) { M.entscheidungen.spaeter++; continue; }
       const vorher = new Map(s.alle('anlage').map(a => [a.id, a.vertrag]));
-      const e = KL.entscheiden(f, aktion, { links }, s, ctxK);
+      const e = KL.entscheiden(f, aktion, { links, ...(politik !== 'zufaellig' && o.wahl ? { wahl: o.wahl } : {}) }, s, ctxK);
+      if (process.env.SIM_FALL && f.zeilen?.includes(+process.env.SIM_FALL)) console.log('FALL', f.quelle?.datei, f.art, f.grund, JSON.stringify(f.kandidaten), aktion, links, JSON.stringify(o), e.ok, (e.texte || []).join(' / ').slice(0, 600));
       if (!e.ok) { M.entscheidungen.nichtAusfuehrbar.push({ fall: f.id, art: f.art, grund: f.grund, aktion, fehler: e.fehler }); continue; }
       M.entscheidungen[aktion]++;
       if (nutzerFalsch) { M.entscheidungen.nutzerFalsch++; if (aktion === 'zusammen') M.entscheidungen.nutzerFalschZusammen++; }
@@ -336,7 +340,7 @@ function pruefen(s, T, L, F, M, ADR, HIST, stufe) {
     if (!aktivK(k)) continue;
     const S = [...(T.K.get(k.id)?.keys() || [])], erlaubt = new Set(S.flatMap(x => [T.wK.get(x)?.nr, ...(T.wK.get(x)?.nrs || [])]).filter(Boolean).map(x => x.toLowerCase()));
     if ([...(T.K.get(k.id)?.values() || [])].includes('nutzer')) continue;
-    for (const n of [k.nr, ...(k.nrs || [])].filter(Boolean)) if (!erlaubt.has(String(n).toLowerCase())) F.push(`${stufe}: Kunde ${k.id} „${k.name}“ hat fremde/ungültige Kunden-Nr. „${n}“ (Soll ${S.join('/')})`);
+    for (const n of [k.nr, ...(k.nrs || [])].filter(Boolean)) if (!erlaubt.has(String(n).toLowerCase())) if (T.fremdNr?.get(String(n).toLowerCase()) === false) { (M.nrAusDateifehler = M.nrAusDateifehler || new Set()).add(`${k.id}:${n}`); } else F.push(`${stufe}: Kunde ${k.id} „${k.name}“ hat fremde/ungültige Kunden-Nr. „${n}“ (Soll ${S.join('/')})`);
   }
   // Doppel (gleiche Soll-Identität mehrfach aktiv)
   const doppel = { kunden: 0, anlagen: 0 };
@@ -360,7 +364,7 @@ const opDiff = (s, o) => o.op === 'neu' ? JSON.stringify(o.felder).slice(0, 200)
 // ---------------------------------------------------------------- ein Lauf (eine Politik über alle Listen)
 function lauf(welt, listen, politik, seed, { injektion = false, still = true } = {}) {
   const s = speicherNeu(G.bestandDatensaetze(welt), { schnell: true }), T = new Soll(welt, s), r = G.zufall(seed * 4099 + POLITIKEN.indexOf(politik));
-  T.erlaubtKuendigung = new Set();
+  T.erlaubtKuendigung = new Set(); T.fremdNr = new Map();
   for (const L of listen) T.listen.set(L.name, new Map(L.soll.map(x => [x.zeile, x])));
   const ADR = new Map(), HIST = new Map();
   for (const art of ['pruefung', 'mangel']) for (const x of s.alle(art)) HIST.set(x.id, { json: JSON.stringify({ ...x, _v: 0 }), objekt: s.hol(x.anlage)?.objekt });
@@ -373,6 +377,9 @@ function lauf(welt, listen, politik, seed, { injektion = false, still = true } =
     const ctx = { hol: s.hol, alle: s.alle, uid, datei: L.name, datum, zeit: `${datum}T10:00:00.000Z`, von: 'Simulator', typen: G.TYPEN, eigenerTyp: n => ({ name: n, kurz: n.slice(0, 12), eigen: true }), darfTypen: false, protokoll: true };
     const ctxK = { uid, von: 'Simulator', datum, zeit: `${datum}T11:00:00.000Z`, db: DB, darfTypen: false };
     const opt = { einheit: 'min', vollstaendig: L.vollstaendig };
+    // Zeilen mit der Kunden-Nr. einer anderen Firma: erkennbar nur, wenn diese Firma im Bestand oder (mit eigener Zeile) in derselben Datei steht
+    for (const zs of L.soll) if (zs.abw?.includes('nr_fremd')) { const n = String(L.zeilen[zs.zeile - 2][0]).toLowerCase(), X = welt.kunden.find(k => [k.nr, ...k.nrs].some(x => String(x).toLowerCase() === n));
+      const erkennbar = !!X && (T.istK(X.id).length > 0 || L.soll.some(r => r.kundeId === X.id && !r.abw?.includes('nr_fremd'))); T.fremdNr.set(n, (T.fremdNr.get(n) || false) || erkennbar); }
     let t0 = performance.now();
     const P = kundenPlanen(G.tabelle(L), opt, dbAus(s)); Z.planen = ms(t0);
     if (!L.vollstaendig && P.kuendigen.length) F.push(`Teilliste schlägt ${P.kuendigen.length} Kündigungen vor`);
@@ -453,7 +460,7 @@ function lauf(welt, listen, politik, seed, { injektion = false, still = true } =
     const zeile = { liste: L.name, vollstaendig: L.vollstaendig, zeilen: L.zeilen.length, ops: datenOps, zahlen: R.zahlen, kunden: M.kunden, anlagen: M.anlagen, fpKunden: sysFp.kunden, fpAnlagen: sysFp.anlagen,
       fnKunden: M.kunden.fn, fnAnlagen: M.anlagen.fn, fnDetails: { kunden: M.fnKunde, anlagen: M.fnAnlage }, fehlerzeilen: M.fehlerzeilen, kuendigung: M.kuendigung, reaktivierungen: M.reaktivierungen,
       entscheidungen: M.entscheidungen, klaerungGruende: M.gruende, doppelEntstanden: M.doppelEntstanden, doppel, offeneKlaerungen: { kunde: offen.filter(k => k.art === 'kunde').length, anlage: offen.filter(k => k.art === 'anlage').length },
-      klaerungenGesamt: s.alle('klaerung').length, ergaenzt: M.ergaenzt, wiederholungOps: wdhStamm.length, wiederholungKlaerungOps: wdhKl.length, wiederholungKlaerung: wdhKlaerung, dritteUebernahmeOps: dritte, wiederholungNachKlaerungOps: wdh3.length,
+      nrAusDateifehler: [...(M.nrAusDateifehler || [])], klaerungenGesamt: s.alle('klaerung').length, ergaenzt: M.ergaenzt, wiederholungOps: wdhStamm.length, wiederholungKlaerungOps: wdhKl.length, wiederholungKlaerung: wdhKlaerung, dritteUebernahmeOps: dritte, wiederholungNachKlaerungOps: wdh3.length,
       wiederholungNachKlaerung: wdh3.slice(0, 5).map(o => `${o.op} ${o.art} ${o.id}: ${o.grund}`), fehlerinjektion: inj, veralteterStand: stand, zeitenMs: Z, fehler: F };
     ergebnis.listen.push(zeile);
     ergebnis.fehler.push(...F.map(x => `${L.name}: ${x}`));
