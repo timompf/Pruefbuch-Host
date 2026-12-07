@@ -82,12 +82,9 @@ export function anlagenErkennen(Z, dbA, { typen = {}, extra = {}, fest = '' } = 
   // 1a. ANr gleich, Typ gleich, Objekt gleich/ähnlich → sicher (bei mehreren: gleiches Objekt vor ähnlichem, sonst Klärungsfall)
   const v1 = [];
   for (const x of offen) {
-    let passt = mitAnr(x).filter(a => typOk(a, x.ob) && GA.has(objStufe(x, a)));
-    // gleiche ANr + gleicher Typ + gleicher Objektname, nur der Standort widerspricht (z. B. Objekt einst mit der Kundenanschrift angelegt) und ein anderes,
-    // ähnliches Objekt passt zum Standort: dieselbe Anlage, wenn es genau eine solche gibt (sonst entstünde eine zweite Anlage)
-    if (!passt.length) { const gk = mitAnr(x).filter(a => typOk(a, x.ob) && objStufe(x, a) === 'gleich-konflikt'); if (gk.length === 1) passt = gk; }
+    const passt = mitAnr(x).filter(a => typOk(a, x.ob) && GA.has(objStufe(x, a)));   // Objekt mit widersprechendem Standort: „ANr gleich bei anderem Objekt“ → Rückfrage (Spec 4.4)
     if (!passt.length) continue;
-    const g = passt.filter(a => objStufe(x, a) === 'gleich' || objStufe(x, a) === 'gleich-konflikt'), w = g.length === 1 ? g[0] : !g.length && passt.length === 1 ? passt[0] : null;
+    const g = passt.filter(a => objStufe(x, a) === 'gleich'), w = g.length === 1 ? g[0] : !g.length && passt.length === 1 ? passt[0] : null;
     if (!w) { klaerung(x, 'mehrere mögliche Anlagen', passt); continue; }
     const ae = objStufe(x, w) === 'aehnlich';
     x.vorschlag = { a: w, grund: 'Anlagennummer', ueber: `Anlagennummer, Typ und Objekt${ae ? ' (Objekt ähnlich geschrieben)' : ''}` }; v1.push(x);

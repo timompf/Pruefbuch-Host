@@ -619,12 +619,15 @@ pruefe(!rk(p), '„keine“ bei gekündigter Anlage: keine Reaktivierung');
   p = kundenPlanen([H, zA('Gebäude C', 'Sicherheitsbeleuchtung', '49852', { sstr: 'Gartenstraße 17b', sort: '21680 Stade' })], {}, dbAn([{ id: 'c1', objekt: 'oC', typ: 'BMA', anr: '1' }, { id: 's1', objekt: 'oD', typ: 'SIBE', anr: '777' }], [OC, OD]));
   pruefe(zu(p).stufe === 'neu', `C2b andere ANr im Rückfall-Objekt: neue Anlage (${JSON.stringify(zu(p))})`);
 }
-// C2c (Simulator-Befund Seed 103 groß): gleichnamiges Objekt mit widersprechendem Standort, daneben ein ähnliches passendes Objekt („TG“):
-// gleiche ANr + gleicher Typ + gleicher Objektname bleibt die Anlage (sonst entsteht bei der Wiederholung eine zweite)
+// Fix-Runde 1 (Review Task 9, Punkt 1): gleiche ANr bei einem Objekt mit anderem Standort ist „ANr gleich bei anderem Objekt“ (Spec 4.4) –
+// nie automatisch zugeordnet (Rückfrage oder Klärungsfall), auch wenn das Objekt gleich oder ähnlich heißt und ein anderes Objekt zum Standort passt
 {
-  const OT = { id: 'oT', kunde: 'k1', name: 'Tiefgarage', strasse: 'Lindenweg 3', plz: '30161', ort: 'Hannover' }, OG = { id: 'oG', kunde: 'k1', name: 'TG', strasse: 'Industriestraße 122', plz: '30890', ort: 'Barsinghausen' };
-  p = kundenPlanen([H, zA('Tiefgarage', 'RWA-Anlage', '98275', { sstr: 'Industriestraße 122', sort: '30890 Barsinghausen' })], {}, dbAn([{ id: 'r1', objekt: 'oT', typ: 'RWA', anr: '98275' }, { id: 'g1', objekt: 'oG', typ: 'SIBE', anr: '1' }], [OT, OG]));
-  pruefe(p.zeilen[0].ob[0].dbId === 'r1' && zu(p).stufe === 'sicher', `C2c gleiche ANr/Typ/Objektname trotz Standortkonflikt → dieselbe Anlage (${JSON.stringify([zu(p), p.zeilen[0].ob[0].rueckfrage])})`);
+  const O1 = { id: 'o1', kunde: 'k1', name: 'Haus 1', strasse: 'Lindenweg 3', plz: '30161', ort: 'Hannover' }, A12 = [{ id: 'a1', objekt: 'o1', typ: 'BMA', anr: '100' }, { id: 'a2', objekt: 'o2', typ: 'EMA', anr: '200' }];
+  const rP = zA('Haus 1', 'Brandmeldeanlage', '100', { sstr: 'Am Markt 5', sort: '31134 Hildesheim' });
+  for (const [t, o2] of [['P1 zwei Objekte „Haus 1“', { id: 'o2', kunde: 'k1', name: 'Haus 1', strasse: 'Am Markt 5', plz: '31134', ort: 'Hildesheim' }], ['P2 „Haus 1“ und „Hs. 1“', { id: 'o2', kunde: 'k1', name: 'Hs. 1', strasse: 'Am Markt 5', plz: '31134', ort: 'Hildesheim' }]]) {
+    p = kundenPlanen([H, rP], {}, dbAn(A12, [O1, o2]));
+    pruefe(!p.zeilen[0].ob[0].dbId && (p.zeilen[0].ob[0].rueckfrage || zu(p).stufe === 'klaerung'), `${t}: gleiche ANr bei Objekt mit anderem Standort nie automatisch (${JSON.stringify([zu(p), p.zeilen[0].ob[0].rueckfrage])})`);
+  }
 }
 console.log(`Kundenlisten-Tests: ${ok} bestanden, ${nok} fehlgeschlagen`);
 process.exit(nok ? 1 : 0);
