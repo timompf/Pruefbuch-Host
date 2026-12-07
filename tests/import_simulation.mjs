@@ -229,6 +229,10 @@ function orakel(f, T, s) {
   const c = kand.find(hat);
   // Zeile mit der Kunden-Nr. einer anderen Firma (Fehler in der Liste): Kunden-Nrn. nicht übernehmen bzw. Importdaten verwerfen
   const LS = T.listen.get(f.quelle?.datei), fremd = (f.zeilen || []).some(z => LS?.get(z)?.abw?.includes('nr_fremd'));
+  // Runde 4: Anlage im Objekt mit abgeleiteter Anschrift (Kundenanschrift, objekt.adresseVomKunden), die Zeile nennt den echten Standort – der richtig entscheidende
+  // Benutzer wählt die Objektanschrift ausdrücklich aus dem Import (Spec 4.5: Anschrift nur durch ausdrückliche Feldwahl; wie beim Import, Fix-Runde-1-Ruling)
+  if (c && fs_.art === 'anlage') { const o = s.hol(s.hol(c)?.objekt), an = f.import?.anlage || {}, r0 = (f.import?.zeilen || []).find(r => r.zeile === an.zeile) || {};
+    if (o?.adresseVomKunden && (txt(r0.sstr) || txt(r0.sort))) return { aktion: 'zusammen', links: c, S: fs_.S, wahl: { 'objekt.strasse': 'rechts', 'objekt.plz': 'rechts', 'objekt.ort': 'rechts' } }; }
   if (c) return { aktion: 'zusammen', links: c, S: fs_.S, ...(fremd && fs_.art === 'kunde' ? { wahl: { 'kunde.nrs': 'links' } } : {}) };
   if (fremd) return { aktion: 'links', grund: 'Kunden-Nr. einer anderen Firma in der Datei', S: fs_.S };
   const vorh = fs_.art === 'kunde' ? T.istK(fs_.S) : T.istA(fs_.S);
@@ -275,8 +279,13 @@ function entscheidenAlle(s, T, L, politik, r, M, F, ctxK) {
       if (aktion === 'spaeter' && (politik === 'spaeter' || f.verlauf?.at(-1)?.aktion === 'spaeter')) { M.entscheidungen.spaeter++; continue; }
       const vorher = new Map(s.alle('anlage').map(a => [a.id, a.vertrag]));
       const e = KL.entscheiden(f, aktion, { links, ...(politik !== 'zufaellig' && o.wahl ? { wahl: o.wahl } : {}) }, s, ctxK);
-      if (process.env.SIM_FALL && f.zeilen?.includes(+process.env.SIM_FALL)) console.log('FALL', f.quelle?.datei, f.art, f.grund, JSON.stringify(f.kandidaten), aktion, links, JSON.stringify(o), e.ok, (e.texte || []).join(' / ').slice(0, 600));
-      if (!e.ok) { M.entscheidungen.nichtAusfuehrbar.push({ fall: f.id, art: f.art, grund: f.grund, aktion, fehler: e.fehler }); continue; }
+      if (process.env.SIM_FALL && f.zeilen?.includes(+process.env.SIM_FALL)) console.log('FALL', f.quelle?.datei, f.art, f.grund, JSON.stringify(f.kandidaten), aktion, links, JSON.stringify(o), e.ok, e.fehler || '', (e.texte || []).join(' / ').slice(0, 600));
+      if (!e.ok) { M.entscheidungen.nichtAusfuehrbar.push({ fall: f.id, art: f.art, grund: f.grund, aktion, fehler: e.fehler });
+        // Runde 4 (I3): scheitert die Entscheidung an Fehlerzeilen des Falls (z. B. „Zeile 68: Kunden-Nr. fehlt.“ bei „Beide behalten“), sind diese Zeilen wie Fehlerzeilen
+        // des Imports nicht übernehmbar – genehmigte Reihenfolge-Ausnahme (b): Feldwerte ihrer Soll-Anlagen dürfen abweichen, die Identität wird verglichen
+        const LSf = T.listen.get(f.quelle?.datei);
+        if (/^Zeile \d+: /.test(e.fehler || '') && LSf) for (const zn of [...(e.fehler.matchAll(/Zeile (\d+): /g))].map(m => +m[1])) for (const id of LSf.get(zn)?.anlageIds || []) T.fehlerzeilenSoll.add(id);
+        continue; }
       M.entscheidungen[aktion]++;
       if (nutzerFalsch) { M.entscheidungen.nutzerFalsch++; if (aktion === 'zusammen') M.entscheidungen.nutzerFalschZusammen++; }
       const fs_ = fallSoll(f, T);
@@ -561,13 +570,17 @@ function reihenfolge(welt, seed) {
     // verschieden (alle Abweichungen, Fix-Runde 1); gezählt als namenSchreibweiseAbweichend
     const ohneName = L => L.map(x => ({ ...x, name: '' })).sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
     const namenNach = (k, K) => [...(k.kunden[K] || [])].sort((a, b) => JSON.stringify({ ...a, name: '' }).localeCompare(JSON.stringify({ ...b, name: '' }))).map(x => x.name);
+    // Schreibweisen je Soll-Kunde aus den drei Listen und dem Bestand: zwei verschiedene Tippfehler derselben Firma (z. B. „Logitsik“/„Loigstik“) sind nach nameVergleich
+    // „verschieden“, stammen aber beide aus den Listen dieser Firma (letzte Schreibweise gilt) – das ist keine Falschumbenennung
+    const sw = new Map(); for (const L of [A, B, C]) for (const x of L.soll) { if (!sw.has(x.kundeId)) sw.set(x.kundeId, new Set()); sw.get(x.kundeId).add(txt(L.zeilen[x.zeile - 2]?.[2])); }
+    for (const k of welt.kunden) { if (!sw.has(k.id)) sw.set(k.id, new Set()); sw.get(k.id).add(txt(k.bestandName)); sw.get(k.id).add(txt(k.name)); }
     const namenUnterschiede = [], namenSchreibweise = new Set(), E0 = Object.values(erg);
     for (const K of new Set(E0.flatMap(x => Object.keys(x.kanon.kunden)))) { if (kundeNurOffen.has(K)) continue; const N = E0.map(x => namenNach(x.kanon, K));
-      for (let i = 1; i < N.length; i++) for (let j = 0; j < Math.min(N[0].length, N[i].length); j++) { if (N[0][j] === N[i][j]) continue; namenSchreibweise.add(K); if (nameVergleich(N[0][j], N[i][j]).stufe === 'verschieden') namenUnterschiede.push(`kunden ${K}: Name „${N[0][j]}“ ≠ „${N[i][j]}“`); } }
-    const vgl = k => JSON.stringify({ kunden: Object.fromEntries(Object.entries(k.kunden).filter(([K]) => !kundeNurOffen.has(K)).map(([K, L]) => [K, ohneName(L)])), anlagen: Object.fromEntries(Object.entries(k.anlagen).filter(([S]) => !ausgelassen.has(S)).map(([S, L]) => [S, offen.has(S) ? L.map(a => ({ n: 1, typ: a.typ, kunde: a.kunde, objekt: a.objekt })) : L])) });
+      for (let i = 1; i < N.length; i++) for (let j = 0; j < Math.min(N[0].length, N[i].length); j++) { if (N[0][j] === N[i][j]) continue; namenSchreibweise.add(K); if (nameVergleich(N[0][j], N[i][j]).stufe === 'verschieden' && !(sw.get(K)?.has(N[0][j]) && sw.get(K)?.has(N[i][j]))) namenUnterschiede.push(`kunden ${K}: Name „${N[0][j]}“ ≠ „${N[i][j]}“`); } }
+    const vgl = k => JSON.stringify(vglO(k)), vglO = k => ({ kunden: Object.fromEntries(Object.entries(k.kunden).filter(([K]) => !kundeNurOffen.has(K)).map(([K, L]) => [K, ohneName(L)])), anlagen: Object.fromEntries(Object.entries(k.anlagen).filter(([S]) => !ausgelassen.has(S)).map(([S, L]) => [S, offen.has(S) ? L.map(a => ({ n: 1, typ: a.typ, kunde: a.kunde, objekt: a.objekt })) : L])) });
     const ref = vgl(erg['A-B-C'].kanon), gleich = Object.values(erg).every(x => vgl(x.kanon) === ref) && !namenUnterschiede.length;
     for (const S of offen) { const v = Object.values(erg).map(x => JSON.stringify(x.kanon.anlagen[S])); if (new Set(v).size > 1) feldfrei.add(S); }
-    out.politiken[pol] = { gleich, namenSchreibweiseAbweichend: namenSchreibweise.size, namenUnterschiede, feldUnterschiedeBeiOffenenFaellen: [...feldfrei].filter(S => !fz.has(S)).length, feldUnterschiedeBeiFehlerzeilen: [...feldfrei].filter(S => fz.has(S)), fehlendBeiOffenenFaellen: { anlagen: [...ausgelassen], kunden: [...kundeNurOffen] }, unterschiede: gleich ? [] : [...namenUnterschiede, ...unterschiede(erg['A-B-C'].kanon, erg['C-A-B'].kanon), ...unterschiede(erg['A-B-C'].kanon, erg['B-C-A'].kanon)].slice(0, 16),
+    out.politiken[pol] = { gleich, namenSchreibweiseAbweichend: namenSchreibweise.size, namenUnterschiede, feldUnterschiedeBeiOffenenFaellen: [...feldfrei].filter(S => !fz.has(S)).length, feldUnterschiedeBeiFehlerzeilen: [...feldfrei].filter(S => fz.has(S)), fehlendBeiOffenenFaellen: { anlagen: [...ausgelassen], kunden: [...kundeNurOffen] }, unterschiede: gleich ? [] : [...namenUnterschiede, ...unterschiede(vglO(erg['A-B-C'].kanon), vglO(erg['C-A-B'].kanon)), ...unterschiede(vglO(erg['A-B-C'].kanon), vglO(erg['B-C-A'].kanon))].slice(0, 16),
       kunden: Object.keys(erg['A-B-C'].kanon.kunden).length, anlagen: Object.keys(erg['A-B-C'].kanon.anlagen).length, fehler: Object.fromEntries(Object.entries(erg).map(([n, x]) => [n, x.fehler])), fpfn: Object.fromEntries(Object.entries(erg).map(([n, x]) => [n, { fp: x.fp, fn: x.fn }])) };
   }
   out.gleich = Object.values(out.politiken).every(x => x.gleich);
