@@ -720,6 +720,13 @@ pruefe(!rk(p), '„keine“ bei gekündigter Anlage: keine Reaktivierung');
   pruefe(zu(p).stufe === 'klaerung' && zu(p).kandidaten.join() === 'le,lb'.split(',').sort().join() && !(p.kuendigen || []).some(a => a.id === 'lb'),
     `C gleiche ANr bei anderem Typ + gleichtypige Anlage ohne ANr: beide Kandidaten, keine Kündigung (${JSON.stringify([zu(p), (p.kuendigen || []).map(a => a.id)])})`);
 }
+// Fix-Runde 2, Punkt C/D (Simulator Seed 13, Liste 10): einziges ähnliches Objekt mit anderem Standort (umgezogen), gleicher Typ, andere ANr (gewechselt),
+// kein passendes Objekt → Klärungsfall statt neuer Anlage und Kündigungsvorschlag; C2b (passendes anderes Objekt vorhanden) bleibt neu
+{
+  const OH1 = { id: 'oh1', kunde: 'k1', name: 'Haus 1', strasse: 'Ringstraße 88', plz: '21335', ort: 'Lüneburg' };
+  p = kundenPlanen([H, zA('Hs. 1', 'Brandmeldeanlage', '833023', { sstr: 'Wiesenweg 271', sort: '21335 Lüneburg', vertrag: 'Basisvertrag' })], { vollstaendig: true }, dbAn([{ id: 'u1', objekt: 'oh1', typ: 'BMA', anr: '83302', vertrag: 'Basis' }], [OH1]));
+  pruefe(zu(p).stufe === 'klaerung' && zu(p).kandidaten.join() === 'u1' && !(p.kuendigen || []).some(a => a.id === 'u1'), `C/D Objekt umgezogen + ANr gewechselt: Klärungsfall, keine Kündigung (${JSON.stringify([zu(p), (p.kuendigen || []).map(a => a.id)])})`);
+}
 // Fix-Runde 2, Ruling B: unbekannte weitere Kunden-Nr. – nie sicher nur über den Namen; sicher nur bei gleichem Namen UND gleicher, beidseitig befüllter Anschrift
 {
   const dbZ = DB({ kunden: [{ id: 'z8', name: 'Spedition Ohlendorf e.K.', nr: '21834', strasse: 'Eichenweg 163', plz: '26121', ort: 'Oldenburg' }] });
