@@ -734,5 +734,21 @@ const anlagenVon = (s, kid) => { const o = s.alle('objekt').filter(x => x.kunde 
   const P = planen(s, [rows[1], rows[0]]), A = aenderungenAus(P, wahlStandard(P), ctxFuer(s));
   pruefe(s.alle('klaerung').length === 1 && !A.ops.length, 'R5 umsortierte Datei: Fall mit Anschrift in zwei Schreibweisen unverändert', A.ops.map(o => `${o.op} ${o.art}: ${o.grund}`));
 }
+// ---------- Runde 5, I-1 (Sonde i2c): Klärungsgruppe „Alpah Bau GmbH“ 555 und neuer Kunde „Zeta Handel AG“ 555 in derselben Datei – Hinweis auf die mehrfach vergebene Nr.
+// (nicht blockierend), und die Klärung übernimmt die Nr. nie (sonst zwei Kunden mit Nr. 555)
+{
+  const KL = await import('../web/js/klaerung.js'); let n = 0;
+  for (const umgekehrt of [false, true]) {
+    const s = speicherNeu([{ id: 'k9', art: 'kunde', d: { name: 'Alpha Bau GmbH', nr: '', strasse: 'Weg 1', plz: '30159', ort: 'Hannover' } }]);
+    let rows = [z('Alpah Bau GmbH', '555', 'Halle', { anr: 'X1' }), z('Zeta Handel AG', '555', 'Lager', { str: 'Allee 7', ort: '31134 Hildesheim', anr: 'Y1' })]; if (umgekehrt) rows = rows.reverse();
+    const P = planen(s, rows), zA = P.zeilen.find(x => /Alpah/.test(x.w.name)), zZ = P.zeilen.find(x => /Zeta/.test(x.w.name));
+    pruefe(P.konflikte.some(k => k.nr === '555') && zA.m.some(([t, m]) => t === 'warnung' && /555/.test(m)) && zZ.status === 'neu' && !P.glob.some(([t]) => t === 'fehler'), `I-1 mehrfach vergebene Nr. mit Klärungsgruppe: Hinweis, nicht blockierend (${umgekehrt ? 'umgekehrt' : 'vorwärts'})`, [P.konflikte, zA.m, zZ.status, P.glob]);
+    const A = aenderungenAus(P, wahlStandard(P), ctxFuer(s)); anwenden(A.ops, s, { stand: A.stand });
+    const f = s.alle('klaerung').find(x => x.art === 'kunde');
+    const e = KL.entscheiden(f, 'zusammen', { links: 'k9' }, s, { uid: a => `${a[0]}x${++n}`, von: 'T', datum: '2026-12-07', zeit: '2026-12-07T10:00:00Z', db: { benutzer: BENUTZER, vertraege: VERTRAEGE, hersteller: [], typen: TYPEN, vorlagen: {} }, darfTypen: false });
+    const mit555 = s.alle('kunde').filter(k => [k.nr, ...(k.nrs || [])].includes('555'));
+    pruefe(e.ok && mit555.length === 1 && mit555[0].name === 'Zeta Handel AG', `I-1 Klärung übernimmt die mehrfach vergebene Nr. nicht (${umgekehrt ? 'umgekehrt' : 'vorwärts'})`, [e.fehler, s.alle('kunde').map(k => [k.name, k.nr, k.nrs])]);
+  }
+}
 console.log(`Übernahme: ${ok} bestanden, ${nok} fehlgeschlagen`);
 process.exit(nok ? 1 : 0);
