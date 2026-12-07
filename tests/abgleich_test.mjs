@@ -96,4 +96,11 @@ t(ta('Brandmeldezentrale Gebäude A').hinweis && ta('BMZ Haus 2').hinweis && ta(
 // Wörterbuch
 t(A.WOERTERBUCH && typeof A.WOERTERBUCH === 'object' && A.WOERTERBUCH.typen?.BMA && A.WOERTERBUCH.vorgemerkt?.RLT, 'WOERTERBUCH exportiert');
 
+// Task 9 (Simulator-Befund N1): „G.m.b.H.“ ist die Rechtsform GmbH (gleicher Name, nicht nur ähnlich)
+t(A.nameVergleich('Bauunternehmen Tegtmeyer G.m.b.H.', 'Bauunternehmen Tegtmeyer GmbH').stufe === 'gleich' && A.nameSchluessel('Alpha G.m.b.H').rf === 'gmbh' && A.nameSchluessel('Beta m.b.H.').rf === 'mbh' && A.nameSchluessel('Gamma e. K.').rf === 'ek', 'N1 G.m.b.H./m.b.H. als Rechtsform', [A.nameVergleich('Bauunternehmen Tegtmeyer G.m.b.H.', 'Bauunternehmen Tegtmeyer GmbH'), A.nameSchluessel('Alpha G.m.b.H')]);
+t(A.nameSchluessel('A. B. C. Bau GmbH').schluessel === A.nameSchluessel('ABC Bau GmbH').schluessel && A.nameSchluessel('H. Müller GmbH').woerter.includes('h'), 'N1 Buchstabenkürzel zusammengezogen, einzelne Initiale bleibt', [A.nameSchluessel('A. B. C. Bau GmbH'), A.nameSchluessel('H. Müller GmbH')]);
+// Task 9 (Kalibrierung C1): Vertauschung zweier benachbarter Buchstaben zählt als ein Schreibfehler (Damerau), kurze Namen bleiben „ähnlich“
+t(['Autohaus Lange|Auothaus Lange', 'Ute Lindemann|Ute Lindemnan', 'Nordlicht Bau|Nordlihct Bau', 'Ute Oltmanns e.K.|Ute Oltamnns e.K.'].every(x => { const [a, b] = x.split('|'); return A.nameVergleich(a, b).stufe === 'aehnlich'; }), 'C1 Buchstabendreher → ähnlich', ['Autohaus Lange|Auothaus Lange', 'Ute Oltmanns e.K.|Ute Oltamnns e.K.'].map(x => A.nameVergleich(...x.split('|'))));
+t(A.nameVergleich('Müller GmbH', 'Meyer GmbH').stufe === 'verschieden' && A.nameVergleich('Hartmann Logistik', 'Hartwig Logistik').stufe === 'verschieden' && A.nameVergleich('Lindemann Bau', 'Lindner Bau').stufe === 'verschieden', 'C1 andere Namen bleiben verschieden', [A.nameVergleich('Hartmann Logistik', 'Hartwig Logistik'), A.nameVergleich('Lindemann Bau', 'Lindner Bau')]);
+
 console.log(`Abgleich: ${ok} bestanden, ${nok} fehlgeschlagen`); process.exit(nok ? 1 : 0);

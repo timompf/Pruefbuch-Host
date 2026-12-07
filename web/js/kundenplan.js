@@ -4,7 +4,7 @@
 //   mehrere Anlagentypen in einer Zelle, ähnliche Schreibweisen, gleiche Kunden-Nr. bei verschiedenen Namen, Abgleich mit dem Bestand.
 // Seit 1.6.0: Kundenerkennung nach Tabelle 4.3 der Spec (abgleich.js) mit Klärungsfällen; vorhandene Anschriften werden nie geändert.
 // Anlagenerkennung nach Tabelle 4.4 (anlagenabgleich.js); doppelte Anlagennummern werden zur Rückfrage (P.rueckfragen), nie zusammengeführt.
-import { nameSchluessel, nameVergleich, adresse, adrVergleich as adrVergleichN, anrKern } from './abgleich.js';
+import { nameSchluessel, nameVergleich, adresse, adrVergleich as adrVergleichN, anrKern, bezVergleich } from './abgleich.js';
 import { anlagenErkennen, anrRein } from './anlagenabgleich.js';
 import { OHNE_VERTRAG, mitVertrag } from './vertrag.js';
 
@@ -50,6 +50,7 @@ const RECHTSFORM = new Set(['gmbh', 'mbh', 'ag', 'kg', 'ohg', 'ug', 'co', 'eg', 
 export const SOLL_AUS = { 1: [false, false, false, true], 2: [false, true, false, true], 3: [true, true, true, false], 4: [true, true, true, true] };   // wie im BMA Prüfbuch
 /** Spec 4.6: gekündigt = „Kein Wartungsvertrag“; „mit Vertrag“ = nicht „Kein Wartungsvertrag“ und nicht ehemalig, leer zählt mit (vertrag.js, wie F.mitVertrag) */
 export { OHNE_VERTRAG };
+const NR_OK = /^[\w\-./ ]{1,20}$/u;   // plausible Kunden-Nr.: Buchstaben, Ziffern, - . /, höchstens 20 Zeichen
 const qText = s => (s || []).map((x, i) => x ? 'Q' + (i + 1) : '').filter(Boolean).join(' ') || 'keine';
 
 /** Schlüssel für ähnliche Schreibweisen: ohne Groß-/Kleinschreibung, Umlaute, Satzzeichen und Rechtsformen */
@@ -267,7 +268,7 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
     if (!w.name) m.push(['fehler', 'KdName (Kundenname) fehlt.']);
     else if ((w.name.match(/\p{L}/gu) || []).length < 2) m.push(['fehler', `Kundenname „${w.name}“ ist unplausibel.`]);
     if (w.name && (w.bez || '').length < 2) { m.push(['warnung', (w.bez ? `Bezeichnung (AdName) „${w.bez}“ ist zu kurz` : 'Bezeichnung (AdName) fehlt') + `: Der Kundenname wird als Objektbezeichnung übernommen.`]); w.bez = w.name; }
-    if (w.nr && !/^[\w\-./ ]{1,20}$/u.test(w.nr)) m.push(['fehler', `Kunden-Nr. „${w.nr}“ ist unplausibel (Buchstaben, Ziffern, - . /, höchstens 20 Zeichen).`]);
+    if (w.nr && !NR_OK.test(w.nr)) m.push(['fehler', `Kunden-Nr. „${w.nr}“ ist unplausibel (Buchstaben, Ziffern, - . /, höchstens 20 Zeichen).`]);
     if (!w.str && !w.ortplz) { z.adr = null; z.adrLeer = true; } else z.adr = anschrift(w.str, w.ortplz, m, 'Kundenanschrift');
     z.stand = (w.sstr || w.sort) ? anschrift(w.sstr, w.sort, m, 'Standort') : null;
     z.standRoh = z.stand ? { ...z.stand } : null;
@@ -315,7 +316,9 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
       if (!z.vertrag) { z.vertrag = w.wtyp; m.push(['info', `Vertrag „${w.wtyp}“ steht nicht in der Auswahlliste; er wird so übernommen.`]); }
       else if (z.vertrag !== w.wtyp) m.push(['info', `Vertrag „${w.wtyp}“ → „${z.vertrag}“.`]);
     }
-    if (z.nq === null) z.soll = z.vertrag === OHNE_VERTRAG ? [false, false, false, false] : null;
+    // ohne Wartungsvertrag (Spec 4.6): keine Wartungsquartale, auch wenn die Datei ein Intervall nennt (sonst bekäme eine gekündigte Anlage wieder Fälligkeiten)
+    if (z.vertrag === OHNE_VERTRAG) z.soll = [false, false, false, false];
+    else if (z.nq === null) z.soll = null;
     else z.soll = z.nq === 0 ? [false, false, false, false] : SOLL_AUS[z.nq];
     if (z.nq === 0 && z.vertrag && z.vertrag !== OHNE_VERTRAG) m.push(['warnung', `0 Wartungen pro Jahr bei Vertrag „${z.vertrag}“.`]);
     // Techniker
@@ -352,7 +355,7 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
 
   // --- Kunden: gleicher Name = ein Kunde (Datei); Kunden-Nr. eindeutig; Erkennung gegen den Bestand nach Tabelle 4.3 der Spec
   const dbK = db.kunden || [], aktivK = dbK.filter(k => !k.zusammengefuehrt), dbNr = {}, dbName = {};
-  const kInfo = new Map(), nameIdx = new Map(), adrIdx = new Map();
+  const kInfo = new Map(), nameIdx = new Map(), adrIdx = new Map(), nachName = new Map();   // nachName: Bestandskunde → Name nach der Umbenennung in diesem Import
   const merke = (m, t, k) => { if (!t) return; if (!m.has(t)) m.set(t, new Set()); m.get(t).add(k); };
   const kNrs = k => [k.nr, ...(k.nrs || [])].map(txt).filter(Boolean);
   const zeichen = s => { const h = new Int16Array(36); for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); h[c >= 97 ? c - 87 : c - 48]++; } return h; };
@@ -405,7 +408,7 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
     for (const [k, c] of gem) { const n = kInfo.get(k).nw; if (c === n || c === qw.size || c / (n + qw.size - c) >= 0.75) kand.add(k); }
     for (const c of [ns.woerter.join(''), ns.reihe.join('')]) for (const k of nameIdx.get('p:' + c.slice(0, 3)) || []) { const i = kInfo.get(k); if (zeichenAbstand(i.zh, qh) <= 0.15 * Math.max(i.kl, ql)) kand.add(k); }
     for (const k of kand) {
-      const nv = nameVergleich(name, k.name); if (nv.stufe === 'verschieden') continue;
+      const nv = nameVergleich(name, nachName.get(k) ?? k.name); if (nv.stufe === 'verschieden') continue;
       const av = adrGegen(k);
       if (av === 'widerspruch') {
         if (nrs.length && kNrs(k).length) { hinweise.push(['warnung', `Neuer Kunde, ähnlicher Kunde vorhanden: „${k.name}“${nrText(k)} mit anderer Anschrift („${adrText(k)}“). Sind es dieselben, bitte später in der Klärungsliste zusammenführen.`]); aehnlichDb.push(k.id); }
@@ -436,12 +439,47 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
   const G = {};
   // z.nrs/z.knr vorbelegen: Zeilen ohne Kundennamen gehören zu keiner Gruppe
   for (const z of Z) { z.kunde = { stufe: 'neu', kandidaten: [], grund: '', erkanntUeber: '' }; z.nrs = []; z.knr = z.w.nr || ''; z.gk = txt(z.w.name).toLowerCase(); if (z.gk) (G[z.gk] = G[z.gk] || []).push(z); }
+  // gleicher Name, verschiedene Kunden-Nrn. und widersprüchliche Anschriften = verschiedene Firmen (Spec 4.3, z. B. zwei „Elektro Müller GmbH“):
+  // Gruppe nach Kunden-Nr. teilen und Teile mit verträglicher Anschrift wieder vereinen (ein Kunde mit mehreren Nrn. bleibt ein Kunde);
+  // Zeilen ohne Nr. gehören zum ersten Teil mit verträglicher Anschrift, sonst bilden sie (nach Anschrift) eigene Teile
+  for (const [nk, L] of Object.entries(G)) {
+    const teile = [], nrTeil = new Map(), ohne = [];
+    for (const z of L) { const n = z.w.nr && NR_OK.test(z.w.nr) ? z.w.nr.toLowerCase() : ''; if (!n) { ohne.push(z); continue; } if (!nrTeil.has(n)) { nrTeil.set(n, { zeilen: [], adr: null }); teile.push(nrTeil.get(n)); } const t = nrTeil.get(n); t.zeilen.push(z); t.adr = t.adr || z.adr; }
+    if (!teile.length) continue;   // ganz ohne Kunden-Nr.: Gruppe nur über den Namen (wie bisher)
+    const vertraeglich = (a, b) => !a.adr || !b.adr || adrVergleich(a.adr, b.adr) !== 'widerspruch';
+    const C = [];
+    for (const t of teile) { const c = C.find(c => c.every(x => vertraeglich(x, t))); if (c) c.push(t); else C.push([t]); }
+    for (const z of ohne.filter(z => z.adr)) {   // mit Anschrift: zum einzigen verträglichen Teil, sonst eigener Teil
+      const t = { zeilen: [z], adr: z.adr }, passt = C.filter(c => c.every(x => vertraeglich(x, t)));
+      if (passt.length === 1) passt[0].push(t); else if (!passt.length) C.push([t]); else (C.unklar = C.unklar || []).push(z);
+    }
+    const unklar = [...(C.unklar || []), ...ohne.filter(z => !z.adr)];   // ohne Nr. und ohne (eindeutige) Anschrift
+    if (C.length < 2) { if (unklar.length) C[0].push({ zeilen: unklar, adr: null }); if (C.length < 2) continue; }
+    else if (unklar.length) C.push([{ zeilen: unklar, adr: null }]);   // bei mehreren Firmen gleichen Namens keiner zuordnen (eigene Gruppe, Erkennung über den Namen)
+    delete G[nk];
+    C.forEach((c, i) => { const key = i ? `${nk}#${i + 1}` : nk, zl = c.flatMap(t => t.zeilen).sort((a, b) => a.zeile - b.zeile); for (const z of zl) z.gk = key; G[key] = zl; });
+  }
   const konflikte = [], nrGruppen = {}, umbenannt = new Set(), klaerG = [];
   const aehnlichVon = new Map(), aehnlichMerk = (kid, n) => { const l = aehnlichVon.get(kid) || []; if (!l.includes(n)) l.push(n); aehnlichVon.set(kid, l); };   // Bestandskunde → Kunden der Datei, nur per Hinweis verbunden
+  const nrsVon = L => { const nrs = []; for (const z of L) { const n = z.w.nr; if (n && NR_OK.test(n) && !nrs.some(x => x.toLowerCase() === n.toLowerCase())) nrs.push(n); } return nrs; };   // unplausible Nr. (Fehlerzeile) nie übernehmen
+  // Zwei Schritte, damit eine Wiederholung dasselbe Ergebnis hat: erst die Kunden mit Treffer über die Kunden-Nr. (hängen von keiner anderen Gruppe ab);
+  // deren Umbenennungen gelten dann schon für die Namenssuche der übrigen Gruppen (Name nach der Übernahme; Vorauswahl um die neuen Wörter ergänzt)
+  const vorab = new Map();
+  for (const [nk, L] of Object.entries(G)) { const nrs = nrsVon(L); if (opt.kundeFest || nrs.some(n => dbNr[n.toLowerCase()])) vorab.set(nk, kundeErkennen(L, nrs)); }
+  for (const [nk, e] of vorab) {
+    if (e.stufe !== 'sicher' || !e.nrT) continue;
+    const ka = G[nk].map(z => z.adr).find(Boolean), erg = ka && adrErgaenzt(e.k, ka);   // leere Felder der Anschrift werden ergänzt (Standard): gilt schon jetzt
+    if (erg) kInfo.set(e.k, { ...kInfo.get(e.k), an: adrN(erg), leer: adrLeer(erg) });
+    if (txt(e.k.name) === txt(G[nk][0].w.name)) continue;
+    const k = e.k, n = G[nk][0].w.name, ns = nameSchluessel(n);
+    nachName.set(k, n); kInfo.set(k, { ...kInfo.get(k), nw: new Set(ns.woerter).size, kl: ns.woerter.join('').length, zh: zeichen(ns.woerter.join('')) });
+    for (const w of ns.woerter) merke(nameIdx, 'w:' + w, k);
+    for (const c of [ns.woerter.join(''), ns.reihe.join('')]) merke(nameIdx, 'p:' + c.slice(0, 3), k);
+  }
   for (const [nk, L] of Object.entries(G)) {
-    const nrs = []; for (const z of L) { const n = z.w.nr; if (n && !nrs.some(x => x.toLowerCase() === n.toLowerCase())) nrs.push(n); }
+    const nrs = nrsVon(L);
     let nr = nrs[0] || '';
-    const e = kundeErkennen(L, nrs), k = e.stufe === 'sicher' ? e.k : null;
+    const e = vorab.get(nk) || kundeErkennen(L, nrs), k = e.stufe === 'sicher' ? e.k : null;
     const kunde = { stufe: e.stufe, ...(k ? { dbId: k.id } : {}), kandidaten: e.kandidaten.map(x => x.id).sort(), grund: e.grund, erkanntUeber: e.erkanntUeber };
     if (e.nrT) nr = e.nrT;
     for (const h of e.hinweise) L[0].m.push(h);
@@ -472,7 +510,7 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
   for (const nks of Object.values(kzn)) if (nks.length > 1) for (const nk of nks) G[nk][0].m.push(['warnung', `Kürzel „${G[nk][0].w.kz}“ gehört zu ${nks.length} verschiedenen Kunden.`]);
   // ähnliche Schreibweisen (Datei untereinander und gegen den Bestand)
   const pool = {};
-  for (const [nk, L] of Object.entries(G)) pool[nk] = { name: L[0].w.name, quelle: 'Datei', nrs: [...L[0].nrs], zeilen: L.map(z => z.zeile), db: L[0].kundeDb, key: nkey(nk) };
+  for (const [nk, L] of Object.entries(G)) pool[nk] = { name: L[0].w.name, quelle: 'Datei', nrs: [...L[0].nrs], zeilen: L.map(z => z.zeile), db: L[0].kundeDb, key: nkey(L[0].w.name) };   // Schlüssel aus dem Namen (geteilte Gruppen: „name#2“)
   for (const k of aktivK) { if (umbenannt.has(k.id)) continue; const nk = txt(k.name).toLowerCase(); if (pool[nk]) { pool[nk].quelle = 'Datei und Bestand'; pool[nk].db = k.id; } else pool[nk] = { name: k.name, quelle: 'Bestand', nrs: [k.nr, ...(k.nrs || [])].filter(Boolean), zeilen: [], db: k.id, key: nkey(nk) }; }
   const keys = Object.keys(pool), eltern = Object.fromEntries(keys.map(x => [x, x]));
   const wurzel = x => { while (eltern[x] !== x) { eltern[x] = eltern[eltern[x]]; x = eltern[x]; } return x; };
@@ -532,7 +570,7 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
     const w = z.w, ok = norm(w.bez), ak = anrRein(ob.anr);
     const imp = { anr: ob.anr, bez: `${typen[ob.typ]?.kurz || ob.typ} ${ob.anr}`, typ: ob.typ, kunde: w.name, objekt: w.bez };
     const vorh = b ? { id: b.id, anr: b.anr, bez: b.bez || '', typ: b.typ || '', kunde: kName(b._kunde), objekt: b._o.name || '' }
-      : { id: null, zeile: fr.z.zeile, anr: fr.ob.anr, bez: `${typen[fr.ob.typ]?.kurz || fr.ob.typ} ${fr.ob.anr}`, typ: fr.ob.typ, kunde: fr.z.w.name, objekt: fr.z.w.bez };
+      : { id: null, zeile: fr.z.zeile, anr: fr.ob.anr, bez: `${typen[fr.ob.typ]?.kurz || fr.ob.typ} ${fr.ob.anr}`, typ: fr.ob.typ, kunde: fr.z.w.name, objekt: fr.z.w.bez, ...(fr.ob.dbId ? { dbId: fr.ob.dbId } : {}) };   // dbId: die obere Zeile ist einer vorhandenen Anlage zugeordnet
     const andererKunde = b ? b._kunde !== z.kundeDb || !z.kundeDb : fr.z.gk !== z.gk;
     const unterschiede = [andererKunde ? `Kunde: „${vorh.kunde}“ ↔ „${imp.kunde}“` : '', norm(vorh.objekt) !== ok || andererKunde ? `Objekt: „${vorh.objekt}“ ↔ „${imp.objekt}“` : '',
       vorh.typ !== imp.typ ? `Typ: ${tName(vorh.typ)} ↔ ${tName(imp.typ)}` : ''].filter(Boolean);
@@ -551,6 +589,18 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
   const anrDatei = new Map(), rueckfragen = [], rfSchl = new Set();
   const aText = a => `„${a.bez || tName(a.typ)}“ (${tName(a.typ)}, ${txt(a.anr) ? 'Anl.-Nr. ' + a.anr : 'ohne Anl.-Nr.'}, Objekt „${a._o.name || ''}“)`;
   const kKonflikt = new Set();
+  // Bezeichnungen je zugeordnetem Objekt aus allen Zeilen: umbenannt wird nur, wenn alle Zeilen dieselbe neue Bezeichnung tragen
+  // (verschiedene Schreibweisen desselben Objekts in einer Datei würden es sonst bei jeder Wiederholung hin- und herbenennen)
+  const oNamen = new Map();
+  // Ein Klärungsfall in diesem Objekt oder eine neue Anlage, die über den bisherigen Namen ins Objekt kommt, verhindert die Umbenennung ebenfalls
+  // (die Wiederholung sähe sonst ein umbenanntes Objekt und entschiede anders)
+  const oMerk = (oid, n) => { if (!oid) return; if (!oNamen.has(oid)) oNamen.set(oid, new Set()); oNamen.get(oid).add(n); };
+  for (const z of Z) for (const ob of z.ob) {
+    if (ob.doppelt) continue;
+    if (ob.dbId) oMerk(aIdx.get(ob.dbId)?.objekt, norm(z.w.bez));
+    else if (ob.zuordnung?.stufe === 'klaerung') for (const id of ob.zuordnung.kandidaten) { const a = aIdx.get(id); if (a) { oMerk(a.objekt, norm(z.w.bez)); oMerk(a.objekt, norm(a._o.name)); } }
+    else if (z.kundeDb) for (const o of dbO) if (o.kunde === z.kundeDb && norm(o.name) === norm(z.w.bez)) oMerk(o.id, norm(z.w.bez));
+  }
   for (const z of Z) {
     const w = z.w, ok = norm(w.bez);
     z.kdiff = [];
@@ -594,7 +644,7 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
         if (ob.anr && !txt(a.anr) && !zo.anrAnderswo) add('anr', 'Anlagennummer', '', ob.anr);
         if (z.knr && norm(a.knr) !== norm(z.knr) && z.nrs.length > 1) add('knr', 'Kunden-Nr. der Anlage', a.knr, z.knr);
         if (w.fz && norm(a._o.zone) !== norm(w.fz)) add('zone', 'Zone', a._o.zone, w.fz, w.fz, 'objekt');
-        if (ob.perAnr && w.bez && norm(a._o.name) !== ok) add('oname', 'Objektbezeichnung', a._o.name, w.bez, w.bez, 'objekt');
+        if (ob.perAnr && w.bez && norm(a._o.name) !== ok && oNamen.get(a.objekt)?.size === 1 && !dbO.some(o => o.kunde === a._kunde && o.id !== a.objekt && norm(o.name) === ok)) add('oname', 'Objektbezeichnung', a._o.name, w.bez, w.bez, 'objekt');
         if (z.stand) {   // vorhandene Objektanschrift bleibt: Widerspruch = Konflikt, nur leere Felder werden ergänzt
           if (adrVergleich(z.stand, a._o) === 'widerspruch') { const t = `Objektanschrift von „${a._o.name || w.bez}“ weicht ab (vorhanden: „${adrText(a._o)}“, Datei: „${adrText(z.stand)}“): Die vorhandene Anschrift bleibt.`; if (!z.m.some(x => x[1] === t)) z.m.push(['konflikt', t]); }
           else { const e = adrErgaenzt(a._o, z.stand); if (e) ob.diff.push({ k: 'oadr', feld: 'Objektanschrift', alt: adrText(a._o), neu: adrText(e), wert: e, ziel: 'objekt', art: 'ergaenzt' }); }
@@ -608,7 +658,15 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
       }
       const d = z.kundeDb && eigene(z).find(a => a._ok === ok && a.typ === ob.typ && anrRein(a.anr) === ak && benutzt.has(a.id));   // vorhandene Anlage steht schon in einer anderen Zeile
       if (d) { ob.doppelt = benutzt.get(d.id); z.m.push(['warnung', `Anlage ${nm} steht schon in Zeile ${ob.doppelt} (gleiches Objekt, gleicher Typ, ${ob.anr ? 'gleiche' : 'keine'} Anlagennummer) und wird nicht doppelt angelegt. Ist es eine weitere Anlage, bitte über „Korrigieren“ eine eigene Anlagennummer eintragen.`]); return; }
-      if (z.kundeDb && dbO.some(o => o.kunde === z.kundeDb && norm(o.name) === ok)) { ob.imObjekt = true; z.m.push(['info', `Neue Anlage ${nm} im vorhandenen Objekt „${w.bez}“.`]); }
+      const oV = z.kundeDb ? dbO.find(o => o.kunde === z.kundeDb && norm(o.name) === ok) : null;
+      if (oV) {   // neue Anlage im vorhandenen Objekt: Zone und leere Objektanschrift wie bei einer vorhandenen Anlage (sonst ergänzt erst die Wiederholung)
+        ob.imObjekt = true; ob.objektDb = oV.id; z.m.push(['info', `Neue Anlage ${nm} im vorhandenen Objekt „${w.bez}“.`]);
+        if (w.fz && norm(oV.zone) !== norm(w.fz)) ob.diff.push({ k: 'zone', feld: 'Zone', alt: txt(oV.zone), neu: w.fz, wert: w.fz, ziel: 'objekt', art: txt(oV.zone) ? 'geaendert' : 'ergaenzt' });
+        if (z.stand) {
+          if (adrVergleich(z.stand, oV) === 'widerspruch') { const t = `Objektanschrift von „${oV.name || w.bez}“ weicht ab (vorhanden: „${adrText(oV)}“, Datei: „${adrText(z.stand)}“): Die vorhandene Anschrift bleibt.`; if (!z.m.some(x => x[1] === t)) z.m.push(['konflikt', t]); }
+          else { const e = adrErgaenzt(oV, z.stand); if (e) ob.diff.push({ k: 'oadr', feld: 'Objektanschrift', alt: adrText(oV), neu: adrText(e), wert: e, ziel: 'objekt', art: 'ergaenzt' }); }
+        }
+      }
       // Rückfrage bei doppelter Anlagennummer (anderer Kunde, anderes Objekt, andere Anlage – im Bestand oder weiter oben in der Datei)
       const best = bestMit(z, ak), fr = !best.length && ak ? anrDatei.get(ak) : null;
       if (best.length || fr) rueckfrage(z, i, ob, 'neu', best[0], fr);
@@ -638,7 +696,7 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
   const gesO = new Set();   // gleiche Objektänderung (Anschrift, Zone, Bezeichnung) nur einmal je Objekt – bei mehreren Anlagen eines Objekts sonst nicht abwählbar
   for (const z of [...Z].sort((a, b) => schreibt(b) - schreibt(a))) {
     z.kdiff = z.kdiff.filter(d => { const k = `${z.gk}|${d.k}|${d.neu.toLowerCase()}`; if (gesK.has(k)) return false; gesK.add(k); return true; });
-    for (const o of z.ob) if (o.vorhanden && o.diff.length) { const oid = aIdx.get(o.dbId)?.objekt; o.diff = o.diff.filter(d => { if (d.ziel !== 'objekt') return true; const k = `${oid}|${d.k}|${String(d.neu).toLowerCase()}`; if (gesO.has(k)) return false; gesO.add(k); return true; }); }
+    for (const o of z.ob) if ((o.vorhanden || o.objektDb) && o.diff.length) { const oid = o.vorhanden ? aIdx.get(o.dbId)?.objekt : o.objektDb; o.diff = o.diff.filter(d => { if (d.ziel !== 'objekt') return true; const k = `${oid}|${d.k}|${String(d.neu).toLowerCase()}`; if (gesO.has(k)) return false; gesO.add(k); return true; }); }
     if (z.status === 'geaendert' && !z.kdiff.length && !z.ob.some(o => !o.doppelt && o.diff.length)) z.status = 'vorhanden';
   }
   // Kunde ohne Anlage mit Vertrag (ausgeblendet) bekommt durch eine übernommene Zeile wieder eine (Reaktivierung, neue Anlage mit Vertrag): Hinweis
@@ -693,6 +751,10 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
     if (z.kunde.stufe === 'klaerung') for (const kid of z.kunde.kandidaten) for (const a of proK.get(kid) || []) aDa.add(a.id);   // Kandidaten eines Kunden-Klärungsfalls
     for (const o of z.ob) if (o.zuordnung?.stufe === 'klaerung') for (const id of o.zuordnung.kandidaten) aDa.add(id);   // auch bei Zeilen mit Fehler
     if (z.entfaellt && z.kundeDb) for (const a of proK.get(z.kundeDb) || []) if (a._ok === norm(z.w.bez)) aDa.add(a.id);   // Typ ausgelassen: Gegenstück unsicher
+    if (z.status === 'fehler' && !z.kundeDb && z.w.nr) {   // Fehlerzeile ohne Kundenzuordnung (z. B. Name fehlt), aber mit Kunden-Nr.: Anlagen gleichen Objekts und Typs sind erkennbar zugehörig
+      const typen = new Set(z.ob.map(o => o.typ));
+      for (const k of dbNr[String(z.w.nr).toLowerCase()] || []) for (const a of proK.get(k.id) || []) if ((a._ok === norm(z.w.bez) || bezVergleich(a._o.name || '', z.w.bez).stufe !== 'verschieden') && (!typen.size || typen.has(a.typ))) aDa.add(a.id);
+    }
   }
   for (const r of rueckfragen) if (r.vorhanden.id) aDa.add(r.vorhanden.id);   // Gegenstück einer Rückfrage (doppelte ANr): nicht vorschlagen
   // Anlagen mit derselben (oder ähnlichen) ANr wie eine zurückgestellte Anlage, eine Anlage mit Rückfrage oder eine Zeile mit Fehler/ausgelassenem Typ: nicht vorschlagen
@@ -718,7 +780,7 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
     kundenNeu: new Set(Z.filter(z => !z.kundeDb && !['fehler', 'entfaellt', 'klaerung'].includes(z.status)).map(z => z.gk)).size, kundenVorhanden: new Set(Z.filter(z => z.kundeDb && z.status !== 'fehler').map(z => z.gk)).size,
     anlagenNeu: Z.filter(zaehlt).reduce((s, z) => s + z.ob.filter(o => !o.vorhanden && !o.doppelt && o.zuordnung?.stufe !== 'klaerung').length, 0),
     anlagenKlaerung: Z.filter(z => z.status !== 'fehler' && z.kunde.stufe !== 'klaerung').reduce((s, z) => s + z.ob.filter(o => !o.doppelt && o.zuordnung?.stufe === 'klaerung').length, 0), rueckfragen: rueckfragen.length,
-    anlagenGeaendert: Z.filter(zaehlt).reduce((s, z) => s + z.ob.filter(o => o.diff.length).length, 0),
+    anlagenGeaendert: Z.filter(zaehlt).reduce((s, z) => s + z.ob.filter(o => o.vorhanden && o.diff.length).length, 0),
     anlagenVorhanden: Z.filter(zaehlt).reduce((s, z) => s + z.ob.filter(o => o.vorhanden && !o.diff.length).length, 0),
     doppelt: Z.reduce((s, z) => s + z.ob.filter(o => o.doppelt).length, 0), ohneDaten: ohneDaten.length,
     kundenUmbenannt: new Set(Z.filter(z => z.umbenannt && z.status !== 'fehler').map(z => z.kundeDb)).size, reaktivieren: Z.filter(z => z.status !== 'fehler').reduce((s, z) => s + z.ob.filter(o => o.diff.some(d => d.k === 'ehemalig' || d.k === 'reaktivieren')).length, 0), kuendigen: kuendigen.length, nichtInListe: ohneZeile.length, entfaellt: Z.filter(z => z.status === 'entfaellt').length, neueTypen: Object.values(neueTypen).length };

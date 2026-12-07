@@ -25,11 +25,18 @@ export const WOERTERBUCH = {
   rechtsformen: ['gmbh', 'mbh', 'ag', 'kg', 'kgaa', 'co', 'ohg', 'ug', 'ek', 'ev', 'gbr', 'haftungsbeschraenkt'],
 };
 
-function editAehnlich(a, b) {   // 1 − Editierabstand / Länge
+function editAehnlich(a, b) {   // 1 − Editierabstand / Länge; Editierabstand mit Vertauschung benachbarter Zeichen als einem Schritt (Damerau, „Auothaus“ = „Autohaus“ + 1)
   if (a === b) return 1;
   const m = a.length, n = b.length; if (!m || !n) return 0;
-  let v = Array.from({ length: n + 1 }, (_, j) => j);
-  for (let i = 1; i <= m; i++) { const w = [i]; for (let j = 1; j <= n; j++) w[j] = Math.min(v[j] + 1, w[j - 1] + 1, v[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); v = w; }
+  let u = null, v = Array.from({ length: n + 1 }, (_, j) => j);
+  for (let i = 1; i <= m; i++) {
+    const w = [i];
+    for (let j = 1; j <= n; j++) {
+      w[j] = Math.min(v[j] + 1, w[j - 1] + 1, v[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (u && i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) w[j] = Math.min(w[j], u[j - 2] + 1);
+    }
+    u = v; v = w;
+  }
   return 1 - v[n] / Math.max(m, n);
 }
 const jaccard = (a, b) => { const A = new Set(a), B = new Set(b); const s = [...A].filter(x => B.has(x)).length; const u = new Set([...A, ...B]).size; return u ? s / u : 0; };
@@ -38,7 +45,8 @@ const istTeilmenge = (k, g) => k.length > 0 && k.length < g.length && k.every(w 
 // ---------- Namen
 /** Name → Wortmenge ohne Rechtsform. `woerter` sortiert, `reihe` in Originalreihenfolge, `rf` die erkannte Rechtsform, `schluessel` = woerter verbunden. */
 export function nameSchluessel(s) {
-  const x = UML(s).replace(/\be\.\s?k\b\.?/g, ' ek ').replace(/\be\.\s?v\b\.?/g, ' ev ').replace(/[&+]/g, ' und ').replace(/\bu\.(?=\s|$)/g, ' und ').replace(/[^0-9a-z]+/g, ' ');
+  const x = UML(s).replace(/\b[a-z](?:\.\s?[a-z]\b)+\.?/g, m => ' ' + m.replace(/[.\s]/g, '') + ' ')   // Buchstabenkürzel „G.m.b.H.“, „A. B. C.“ zusammenziehen
+    .replace(/\be\.\s?k\b\.?/g, ' ek ').replace(/\be\.\s?v\b\.?/g, ' ev ').replace(/[&+]/g, ' und ').replace(/\bu\.(?=\s|$)/g, ' und ').replace(/[^0-9a-z]+/g, ' ');
   let w = x.split(' ').filter(Boolean);
   w = w.filter((t, i) => !(t === 'und' && w[i + 1] === 'co'));   // „GmbH & Co. KG“
   const rf = [], reihe = [];

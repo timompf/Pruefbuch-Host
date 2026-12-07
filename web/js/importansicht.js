@@ -71,6 +71,7 @@ function gegenueber(z) {
       if (z.kunde.stufe === 'klaerung' || z.status === 'entfaellt') return;
       L.push({ feld: vor + 'Neue Anlage', alt: '', neu: [`${o.typName}${o.anr ? ' ' + o.anr : ''}`, z.vertrag, z.techniker, z.intervall ? `${z.intervall} Monate` : ''].filter(Boolean).join(' · '), art: 'neu',
         label: z.status === 'fehler' ? 'nicht übernommen (Fehler)' : o.rueckfrage ? 'Anlagennummer gibt es schon' : 'wird angelegt' });
+      for (const d of o.diff) if (d.ziel === 'objekt') L.push({ feld: vor + d.feld, alt: d.alt, neu: d.neu, art: d.art, key: `${z.zeile}|${i}|${d.k}`, label: `${d.feld} ${d.art === 'ergaenzt' ? 'ergänzt' : 'geändert'}` });   // vorhandenes Objekt der neuen Anlage
       return;
     }
     if (!o.diff.length) { const a = hol(o.dbId) || {}; L.push({ feld: vor + 'Anlage', alt: [a.bez || o.typName, a.vertrag].filter(Boolean).join(' · '), neu: 'unverändert', art: 'gleich' }); }
