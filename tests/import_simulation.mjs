@@ -533,10 +533,17 @@ function reihenfolge(welt, seed) {
     for (const [n, L] of Object.entries(ord)) { ordnungJetzt = n; const e = lauf(welt, L, pol, seed); erg[n] = { kanon: e.endbestand, offen: e.offen, fehler: e.fehler, fp: e.summe.fpKunden + e.summe.fpAnlagen, fn: e.summe.fnKunden + e.summe.fnAnlagen }; }
     // Felder von Anlagen mit offenem Klärungsfall (nur „spaeter“) dürfen abweichen: die zurückgestellte Zeile ist je nach Reihenfolge eine andere.
     // Identität (Anzahl, Typ, Kunde, Objekt) muss immer gleich sein.
-    const offen = new Set(Object.values(erg).flatMap(x => x.offen)), feldfrei = new Set(), vgl = k => JSON.stringify({ kunden: k.kunden, anlagen: Object.fromEntries(Object.entries(k.anlagen).map(([S, L]) => [S, offen.has(S) ? L.map(a => ({ n: 1, typ: a.typ, kunde: a.kunde, objekt: a.objekt })) : L])) });
+    // Fix-Runde 2: eine Soll-Anlage, deren Zeile in einer Ordnung zurückgestellt ist (offener Fall), fehlt dort noch ganz – welche von zwei Zeilen mit
+    // derselben ANr zurückgestellt wird, hängt bei „spaeter“ von der Reihenfolge ab. Sie (und ein Kunde, der nur über solche Anlagen besteht) wird dann nicht
+    // verglichen; gezählt als fehlendBeiOffenenFaellen. In allen Ordnungen vorhandene Anlagen werden weiter mit Identität verglichen.
+    const offen = new Set(Object.values(erg).flatMap(x => x.offen)), feldfrei = new Set();
+    const fehltIrgendwo = S => Object.values(erg).some(x => !x.kanon.anlagen[S]), ausgelassen = new Set([...offen].filter(fehltIrgendwo));
+    const kundeNurOffen = new Set(Object.values(erg).flatMap(x => Object.keys(x.kanon.kunden)).filter(K => Object.values(erg).some(x => !x.kanon.kunden[K]) &&
+      Object.values(erg).every(x => Object.entries(x.kanon.anlagen).filter(([, L]) => L.some(a => a.kunde.split('/').includes(K))).every(([S]) => ausgelassen.has(S)))));
+    const vgl = k => JSON.stringify({ kunden: Object.fromEntries(Object.entries(k.kunden).filter(([K]) => !kundeNurOffen.has(K))), anlagen: Object.fromEntries(Object.entries(k.anlagen).filter(([S]) => !ausgelassen.has(S)).map(([S, L]) => [S, offen.has(S) ? L.map(a => ({ n: 1, typ: a.typ, kunde: a.kunde, objekt: a.objekt })) : L])) });
     const ref = vgl(erg['A-B-C'].kanon), gleich = Object.values(erg).every(x => vgl(x.kanon) === ref);
     for (const S of offen) { const v = Object.values(erg).map(x => JSON.stringify(x.kanon.anlagen[S])); if (new Set(v).size > 1) feldfrei.add(S); }
-    out.politiken[pol] = { gleich, feldUnterschiedeBeiOffenenFaellen: feldfrei.size, unterschiede: gleich ? [] : [...unterschiede(erg['A-B-C'].kanon, erg['C-A-B'].kanon), ...unterschiede(erg['A-B-C'].kanon, erg['B-C-A'].kanon)],
+    out.politiken[pol] = { gleich, feldUnterschiedeBeiOffenenFaellen: feldfrei.size, fehlendBeiOffenenFaellen: { anlagen: [...ausgelassen], kunden: [...kundeNurOffen] }, unterschiede: gleich ? [] : [...unterschiede(erg['A-B-C'].kanon, erg['C-A-B'].kanon), ...unterschiede(erg['A-B-C'].kanon, erg['B-C-A'].kanon)],
       kunden: Object.keys(erg['A-B-C'].kanon.kunden).length, anlagen: Object.keys(erg['A-B-C'].kanon.anlagen).length, fehler: Object.fromEntries(Object.entries(erg).map(([n, x]) => [n, x.fehler])), fpfn: Object.fromEntries(Object.entries(erg).map(([n, x]) => [n, { fp: x.fp, fn: x.fn }])) };
   }
   out.gleich = Object.values(out.politiken).every(x => x.gleich);
