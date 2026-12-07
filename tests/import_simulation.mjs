@@ -44,7 +44,8 @@ class Soll {
   constructor(welt, s) {
     this.welt = welt; this.s = s;
     this.wA = new Map(welt.anlagen.map(a => [a.id, a])); this.wK = new Map(welt.kunden.map(k => [k.id, k]));
-    this.K = new Map(); this.A = new Map(); this.nutzerDoppel = new Set();   // Soll-Anlagen mit einem Doppel aus falscher Benutzerentscheidung          // ist → Map(soll → Herkunft 'bestand'|'system'|'nutzer')
+    this.K = new Map(); this.A = new Map();          // ist → Map(soll → Herkunft 'bestand'|'system'|'nutzer')
+    this.nutzerDoppel = new Map();                   // Soll-Anlage → Set(Ist-Datensätze, die als Doppel durch eine falsche Benutzerentscheidung entstanden sind)
     this.rK = new Map(); this.rA = new Map();        // soll → Set(ist)
     this.listen = new Map();                         // Dateiname → Map(zeile → soll)
     this.ursache = new Map();                        // `${datei}|${zeile}|${typ}` → Einordnung beim Planen ('FN', 'neu', 'rueckfrage-nutzer', …)
@@ -62,6 +63,9 @@ class Soll {
   /** wie istK/istA, ohne Zuordnungen, die nur durch eine falsche Benutzerentscheidung (Politik zufällig) entstanden sind */
   istKsys(soll) { return this.istK(soll).filter(id => this.K.get(id)?.get(soll) !== 'nutzer'); }
   istAsys(soll) { return this.istA(soll).filter(id => this.A.get(id)?.get(soll) !== 'nutzer'); }
+  /** Runde 4 (Punkt 5): Benutzerfolge nur, solange der durch die Fehlentscheidung entstandene Doppel-Datensatz besteht (aktiv ist) */
+  merkeNutzerDoppel(S, ids) { if (!this.nutzerDoppel.has(S)) this.nutzerDoppel.set(S, new Set()); for (const id of ids) this.nutzerDoppel.get(S).add(id); }
+  nutzerDoppelAktiv(S) { return [...(this.nutzerDoppel.get(S) || [])].some(id => aktivA(this.s.hol(id))); }
   /** Kunde einer Anlage im Bestand (über Objekt, zusammengeführte Kunden verfolgt) */
   kundeVon(aid) { const a = this.s.hol(aid); const o = a?.objekt ? this.s.hol(a.objekt) : null; let k = this.s.hol(o?.kunde || a?.kunde), n = 0; while (k?.zusammengefuehrt && n++ < 10) k = this.s.hol(k.zusammengefuehrt.in); return k; }
   /** Soll-Anlage zu Zeile und Typ */
@@ -77,8 +81,8 @@ class Soll {
       if (vorher.length) {
         const u = kontext === 'entscheidung' ? (her === 'nutzer' ? 'entscheidung-nutzer' : 'entscheidung') : this.ursache.get(`${q.datei}|${q.zeile}|${a.typ}`) || 'unbekannt';
         M.doppelEntstanden.push({ art: 'anlage', soll: S, ist: a.id, ursache: u, datei: q.datei, zeile: q.zeile });
-        if (/nutzer/.test(u)) this.nutzerDoppel.add(S);   // Runde 3: Doppel aus einer falschen Benutzerentscheidung (z. B. Rückfrage „zusätzliche Anlage“ bei derselben Anlage)
-        if ((u === 'unbekannt' || u === 'neu') && !this.istAsys(S).filter(id => id !== a.id).length) { M.doppelEntstanden.at(-1).ursache = 'frueher-nutzer'; this.nutzerDoppel.add(S); }   // Gegenstück nur durch frühere Fehlentscheidung
+        if (/nutzer/.test(u)) this.merkeNutzerDoppel(S, [a.id]);   // Doppel aus einer ausdrücklich zufällig gewählten, falschen Benutzerentscheidung (Runde 4: Standardantworten zählen nicht)
+        if ((u === 'unbekannt' || u === 'neu') && !this.istAsys(S).filter(id => id !== a.id).length) { M.doppelEntstanden.at(-1).ursache = 'frueher-nutzer'; this.merkeNutzerDoppel(S, vorher.filter(id => this.A.get(id)?.get(S) === 'nutzer')); }   // Gegenstück nur durch frühere Fehlentscheidung
         else if (u === 'unbekannt' || u === 'neu') F.push(`Doppel Anlage ${S} (${a.id} neben ${vorher.join(', ')}) ohne erkannten Grund (Datei ${q.datei}, Zeile ${q.zeile}, Einordnung ${u})`);
       }
     }
@@ -91,7 +95,8 @@ class Soll {
       for (const x of S) this.setzK(k.id, x, her);
       if (S.size > 1) { M.fpKunde.push({ quelle: her === 'nutzer' ? 'nutzer' : kontext, ist: k.id, soll: [...S], grund: 'neuer Kunde aus Zeilen verschiedener Firmen' }); }
       if (vorher.length) { let u = kontext === 'entscheidung' ? (her === 'nutzer' ? 'entscheidung-nutzer' : 'entscheidung') : (M.fnKundeIds.has([...S][0]) ? 'FN' : 'unbekannt');
-        if (u === 'unbekannt' && ![...S].flatMap(x => this.istKsys(x)).filter(id => id !== k.id).length) u = 'frueher-nutzer';   // Gegenstück nur durch frühere Fehlentscheidung M.doppelEntstanden.push({ art: 'kunde', soll: [...S], ist: k.id, ursache: u });
+        if (u === 'unbekannt' && ![...S].flatMap(x => this.istKsys(x)).filter(id => id !== k.id).length) u = 'frueher-nutzer';   // Gegenstück nur durch frühere Fehlentscheidung
+        M.doppelEntstanden.push({ art: 'kunde', soll: [...S], ist: k.id, ursache: u });   // Runde 4 (Punkt 5): wieder wirksam (stand im Kommentar)
         if (u === 'unbekannt') F.push(`Doppel Kunde ${[...S].join('/')} (${k.id} neben ${vorher.join(', ')}) ohne erkannten Grund`); }
     }
   }
@@ -202,7 +207,7 @@ function kuendigWahl(P, L, T, politik, r, M) {
     const S = [...(T.A.get(a.id)?.keys() || [])], wirklich = S.length > 0 && S.every(x => gek.has(x));
     // Fix-Runde 2 (Ruling C): falscher Kündigungsvorschlag zählt wie eine Falschzusammenführung – außer als Folge einer früheren falschen Benutzerentscheidung
     // (Ist-Datensatz oder ein Gegenstück derselben Soll-Anlage nur durch eine Entscheidung „nutzer“ entstanden/zugeordnet)
-    const nutzerFolge = S.some(x => T.nutzerDoppel.has(x) || T.A.get(a.id)?.get(x) === 'nutzer' || T.istA(x).some(id => T.A.get(id)?.get(x) === 'nutzer'));
+    const nutzerFolge = S.some(x => T.nutzerDoppelAktiv(x) || T.A.get(a.id)?.get(x) === 'nutzer' || T.istA(x).some(id => T.A.get(id)?.get(x) === 'nutzer'));
     if (!wirklich) { M.kuendigung.falschVorgeschlagen.push({ liste: L.name, ist: a.id, soll: S, inListe: S.some(x => inListe.has(x)), nutzerFolge });
       if (!nutzerFolge) M.kuendigung.falschSystem.push({ ist: a.id, soll: S, inListe: S.some(x => inListe.has(x)), objekt: a.objekt, anr: a.anr, typ: a.typ }); }
     if (politik === 'richtig' && wirklich) wahl.add(a.id);
@@ -400,7 +405,9 @@ function lauf(welt, listen, politik, seed, { injektion = false, still = true } =
     const zurueck = new Set(P.zeilen.flatMap(z => [...(z.kunde.stufe === 'klaerung' ? z.kunde.kandidaten.flatMap(kid => s.alle('objekt').filter(o => o.kunde === kid).flatMap(o => s.alle('anlage').filter(a => a.objekt === o.id).map(a => a.id))) : []), ...z.ob.flatMap(o => o.zuordnung?.stufe === 'klaerung' ? o.zuordnung.kandidaten : [])]));
     for (const a of P.kuendigen) if (zurueck.has(a.id)) F.push(`Kündigung vorgeschlagen für Gegenstück eines zurückgestellten Falls: ${a.id}`);
     const wahl = { aus: new Set(), rueckfragen: rueckfrageWahl(P, L, T, politik, r), kuendigen: kuendigWahl(P, L, T, politik, r, M), aenderungAus: new Set() };
-    for (const rf of P.rueckfragen) if (wahl.rueckfragen[rf.schluessel] === 'zusaetzlich') { const z = P.zeilen.find(x => x.zeile === rf.zeile); const key = `${L.name}|${rf.zeile}|${z.ob[rf.ob].typ}`; if (T.ursache.get(key) === 'rueckfrage-gleich') T.ursache.set(key, 'rueckfrage-nutzer'); }
+    // Runde 4 (Punkt 5): eine Rückfrage-Antwort zählt nur als Benutzerentscheidung, wenn sie ausdrücklich zufällig vom Standard abweicht; der Standard
+    // („zusätzliche Anlage“ bzw. „ohne Anlagennummer“) ist eine Programmentscheidung – ein daraus entstehendes Doppel ist ein Programmfehler (einheitlich, auch 102 Z1199)
+    for (const rf of P.rueckfragen) if (politik === 'zufaellig' && wahl.rueckfragen[rf.schluessel] === 'zusaetzlich' && rf.wahl !== 'zusaetzlich') { const z = P.zeilen.find(x => x.zeile === rf.zeile); const key = `${L.name}|${rf.zeile}|${z.ob[rf.ob].typ}`; if (T.ursache.get(key) === 'rueckfrage-gleich') T.ursache.set(key, 'rueckfrage-nutzer'); }
     t0 = performance.now();
     const A = aenderungenAus(P, wahl, ctx); Z.aenderungen = ms(t0);
     const datenOps = A.ops.filter(o => !o.protokoll).length;
