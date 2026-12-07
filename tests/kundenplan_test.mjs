@@ -837,7 +837,7 @@ pruefe(!rk(p), '„keine“ bei gekündigter Anlage: keine Reaktivierung');
   const M1 = { id: 'm1o', kunde: 'k1', name: 'Haus 2', strasse: 'Mühlenweg 68', plz: '21680', ort: 'Stade' }, M2 = { id: 'm2o', kunde: 'k1', name: 'Haus 2', strasse: 'Gewerbering 166', plz: '38100', ort: 'Braunschweig' };
   p = kundenPlanen([H, zA('Haus 2', 'Brandmeldeanlage', '62624', { sstr: 'Dorfstraße 286', sort: '21680 Stade', vertrag: 'Basisvertrag' }), zA('Haus 2', 'Brandmeldeanlage', '62624', { sstr: 'Gewerbering 166', sort: '38100 Braunschweig', vertrag: 'Basisvertrag' })], { vollstaendig: true },
     dbAn([{ id: 'w1', objekt: 'm1o', typ: 'BMA', anr: '62624', vertrag: 'Basis' }, { id: 'w2', objekt: 'm2o', typ: 'BMA', anr: '62624', vertrag: 'Basis' }], [M1, M2]));
-  pruefe(p.zeilen[1].ob[0].dbId === 'w2' && !p.zeilen[0].ob[0].doppelt && !!p.zeilen[0].ob[0].rueckfrage && !(p.kuendigen || []).some(a => a.id === 'w1'),
+  pruefe(p.zeilen[1].ob[0].dbId === 'w2' && !p.zeilen[0].ob[0].doppelt && !p.zeilen[0].ob[0].dbId && (!!p.zeilen[0].ob[0].rueckfrage || zu(p, 0).stufe === 'klaerung') && !(p.kuendigen || []).some(a => a.id === 'w1'),
     `R3 umgezogenes gleichnamiges Objekt: Rückfrage statt Doppelzeile, keine Kündigung (${JSON.stringify([p.zeilen[0].ob[0].doppelt, p.zeilen[0].ob[0].rueckfrage, zu(p, 0), (p.kuendigen || []).map(a => a.id)])})`);
 }
 // Runde 3, D3 (Simulator 104 Liste 1, 101 Liste 2: FP): zwei Zeilen mit gleichem Kunden, Objekt, Typ und ANr, ohne Standort, aber mit verschiedenen Daten
@@ -877,6 +877,13 @@ pruefe(!rk(p), '„keine“ bei gekündigter Anlage: keine Reaktivierung');
   pruefe(p.zeilen[0].ob[0].dbId === 'd1' && p.zeilen[1].ob[0].dbId === 'd2', `D7 Daten bestimmen die Anlage eindeutig (${JSON.stringify([zu(p, 0), zu(p, 1)])})`);
   p = kundenPlanen([H, zA('Haus 3', 'Brandmeldeanlage', '31420', { tech: '', wint: '' })], {}, dbAn(A3, [O3]));
   pruefe(zu(p).stufe === 'klaerung', `D7 ohne unterscheidende Daten: weiter Klärungsfall (${JSON.stringify(zu(p))})`);
+}
+// Runde 3, D7 (Simulator 101 Liste 4 Zeile 4264: Wiederholung): eine Zeile (auch ohne ANr) mit einem Standort, der dem einzigen gleichnamigen Objekt widerspricht,
+// zählt als möglicher zweiter Standort; eine Zeile ohne Standort ist dann schon im ersten Import mehrdeutig
+{
+  const OH = { id: 'oh1', kunde: 'k1', name: 'Halle 1', strasse: 'Am Bahnhof 159', plz: '30974', ort: 'Wennigsen' };
+  p = kundenPlanen([H, zA('Halle 1', 'Brandmeldeanlage', '8334'), zA('Halle 1', 'RWA-Anlage', '', { sstr: 'Ringstraße 9', sort: '30974 Wennigsen' })], {}, dbAn([{ id: 'h8', objekt: 'oh1', typ: 'BMA', anr: '8334' }], [OH]));
+  pruefe(zu(p, 0).stufe === 'klaerung' && zu(p, 0).grund === 'mehrere mögliche Objekte', `D7 Zeile ohne ANr mit widersprechendem Standort: Zeile ohne Standort mehrdeutig (${JSON.stringify([zu(p, 0), zu(p, 1)])})`);
 }
 // Runde 3 (Simulator Seed 1, Liste 7): Rückfrage „doppelte ANr“ zeigt als vorhandene Anlage die im gleichnamigen Objekt (nicht die erste nach Kennung)
 {

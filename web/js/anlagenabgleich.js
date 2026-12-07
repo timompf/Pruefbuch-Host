@@ -79,7 +79,8 @@ export function anlagenErkennen(Z, dbA, { typen = {}, extra = {}, fest = '' } = 
     const virt = [];
     // (Runde 3: auch eine Zeile mit genauem ANr-Treffer am neuen Standort zählt – nach Ruling 2 ist sie eine Rückfrage, deren Standard ein weiteres Objekt anlegt)
     if (Lg.length && !Lg.some(([o]) => o.adresseVomKunden)) for (const z2 of sz) {
-      if (!z2.ob.some(o => anrRein(o.anr))) continue;
+      // (Runde 3, D7: auch Zeilen ohne ANr – deren neue Anlage käme sonst in ein weiteres Objekt; die Zeile selbst zählt nicht, sonst entfiele Spec 4.7 ohne ANr)
+      if (z2 === x.z) continue;
       if (Lg.some(([o]) => adrV(z2.stand, o) !== 'widerspruch') || virt.some(v => adrV(v, z2.stand) !== 'widerspruch')) continue;
       virt.push(z2.stand);
     }
@@ -122,13 +123,13 @@ export function anlagenErkennen(Z, dbA, { typen = {}, extra = {}, fest = '' } = 
   const unentschieden = () => offen.filter(x => !x.ob.zuordnung);
   // 1a. ANr gleich, Typ gleich, Objekt gleich/ähnlich → sicher (bei mehreren: gleiches Objekt vor ähnlichem, sonst Klärungsfall)
   const v1 = [];
+  const standWid = (x, a) => x.z.stand && !a._o.adresseVomKunden && adrV(x.z.stand, a._o) === 'widerspruch';
   for (const x of offen) {
     const md = mitAnr(x).filter(a => typOk(a, x.ob) && objStufe(x, a) === 'mehrdeutig');   // ANr-Treffer in einem von mehreren gleichnamigen Objekten (Ruling A)
     if (md.length) { klaerung(x, 'mehrere mögliche Objekte', imObjekt(x).filter(a => typOk(a, x.ob) && objStufe(x, a) === 'mehrdeutig')); continue; }
     // Runde-3-Ruling 2: ANr gleich + Objektname gleich + Standort widerspricht (beide befüllt, eigene Objektanschrift) → nie sicher, Rückfrage (umgezogenes und
     // zweites gleichnamiges Objekt sind nicht unterscheidbar; der Benutzer entscheidet)
-    const standWid = a => x.z.stand && !a._o.adresseVomKunden && adrV(x.z.stand, a._o) === 'widerspruch';
-    const passt = mitAnr(x).filter(a => typOk(a, x.ob) && GA.has(objStufe(x, a)) && !standWid(a));   // Objekt mit widersprechendem Standort: „ANr gleich bei anderem Objekt“ → Rückfrage (Spec 4.4)
+    const passt = mitAnr(x).filter(a => typOk(a, x.ob) && GA.has(objStufe(x, a)) && !standWid(x, a));   // Objekt mit widersprechendem Standort: „ANr gleich bei anderem Objekt“ → Rückfrage (Spec 4.4)
     if (!passt.length) continue;
     const g = passt.filter(a => objStufe(x, a) === 'gleich'), w = g.length === 1 ? g[0] : !g.length && passt.length === 1 ? passt[0] : null;
     // mehrere gleiche Kandidaten (gleiches Objekt, Typ, ANr): passt die Zeile in den Datenfeldern zu genau einem, ist es dieser (Runde 3, D7)
@@ -141,6 +142,7 @@ export function anlagenErkennen(Z, dbA, { typen = {}, extra = {}, fest = '' } = 
   zuteilen(v1, true);
   // 1b. ANr gleich, Typ verschieden, Objekt gleich/ähnlich → Klärungsfall „gleiche Anlagennummer, anderer Typ“
   for (const x of unentschieden()) {
+    if (mitAnr(x).some(a => typOk(a, x.ob) && GA.has(objStufe(x, a)) && standWid(x, a))) continue;   // gleicher Typ nur wegen Standort ausgeschlossen → Rückfrage (Ruling 2), nicht 1b
     const k = mitAnr(x).filter(a => !benutzt.has(a.id) && !typOk(a, x.ob) && GA.has(objStufe(x, a)));
     // gleichtypige Anlage ohne ANr im selben Objekt ist ebenfalls Kandidat (BMA ohne ANr neben EMA mit der ANr; Fix-Runde 2: sonst Kündigungsvorschlag)
     if (k.length) klaerung(x, 'gleiche Anlagennummer, anderer Typ', [...k, ...imObjekt(x).filter(a => !benutzt.has(a.id) && typOk(a, x.ob) && objStufe(x, a) === 'gleich' && !anrRein(a.anr))]);
