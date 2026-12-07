@@ -120,7 +120,8 @@ def einrichten(pg):
     T = api("anmelden", {"login": "anna", "passwort": "geheim123"})["token"]
     api("benutzer", {"login": "joerg", "name": "Jörg Müller", "rolle": "Techniker", "passwort": "start1234", "kuerzel": "JM"}, T)   # erfundener Techniker
     pg.reload(); pg.wait_for_timeout(1500)
-    n = pg.evaluate(BESTAND); pg.wait_for_timeout(800)
+    n = 0 if WAHL == ["testlisten"] else pg.evaluate(BESTAND)   # Abschnitt testlisten: leerer Bestand (Grundbestand kommt aus der Testlisten-Datei)
+    pg.wait_for_timeout(800)
     return {"anlagen": n}
 
 
@@ -697,7 +698,7 @@ def a_testlisten(ctx, st):
     for i, f in enumerate(dateien):   # Dateien = Generatorlisten (Kopfzeile, Blattname, Zeilen)
         ws = openpyxl.load_workbook(f).active
         rows = [[("" if c is None else str(c)) for c in z] for z in ws.iter_rows(values_only=True)]
-        pruef(ws.title == "Wartungsplan" and rows[0] == E["kopf"] and len(rows[0]) == 18 and rows[0][7] == "Typ" and rows[0][17] == "Typ" and rows[1:] == E["listen"][i]["zeilen"],
+        pruef(ws.title == "Wartungsplan" and rows[0] == E["kopf"] and len(rows[0]) == 18 and rows[0][7] == "Typ" and rows[0][17] == "Typ" and rows[1:] == [(z + [""] * 18)[:18] for z in E["listen"][i]["zeilen"]],
               "Datei %02d: Blatt „Wartungsplan“, 18 Spalten (zwei „Typ“), Zeilen wie im Generator" % (i + 1), [ws.title, rows[0], len(rows)])
     pg = seite(ctx, "testlisten"); pg.set_viewport_size({"width": 1440, "height": 950})
     pg.goto(URL); pg.wait_for_timeout(1500)
@@ -707,7 +708,6 @@ def a_testlisten(ctx, st):
         if token: rq.add_header("Authorization", "Bearer " + token)
         with urllib.request.urlopen(rq) as x: return json.loads(x.read())
     T = api("anmelden", {"login": "anna", "passwort": "geheim123"})["token"]
-    vorhanden = {u["name"] for u in api("benutzer", None, T).get("benutzer", api("benutzer", None, T)) } if False else set()
     for n, u in enumerate(E["benutzer"]):
         try: api("benutzer", {"login": "tl%d" % n, "name": u["name"], "rolle": "Techniker", "passwort": "start1234", "kuerzel": u["kuerzel"]}, T)
         except Exception as e: print("  (Benutzer %s: %s)" % (u["name"], e))
@@ -734,13 +734,14 @@ def a_testlisten(ctx, st):
         if not gewaehlt: break
         expect(pg.locator("table.k-imp")).to_be_visible()
         if L["vollstaendig"]: pg.locator("#ki-voll").check()
-        plan = pg.evaluate("async () => { const k = (await import('/js/kundenimport.js')).kiZustand().plan; return { rf: k.rueckfragen.map(r => ({ s: r.schluessel, fall: r.fall })), kuend: k.kuendigen.length }; }")
+        plan = pg.evaluate("async () => { const k = (await import('/js/kundenimport.js')).kiZustand().plan; return { rf: k.rueckfragen.map(r => ({ s: r.schluessel, fall: r.fall })), kuend: k.kuendigen.map(a => a.id) }; }")
         for rf in plan["rf"]:   # Politik „spaeter“ des Simulators
             pg.evaluate("([s, v]) => { const e = [...document.querySelectorAll('select[data-c=kiRf]')].find(x => x.dataset.s === s); e.value = v; e.dispatchEvent(new Event('change', { bubbles: true })); }", [rf["s"], "ohne_anr" if rf["fall"] == "ergaenzen" else "spaeter"])
-        z = pg.evaluate("async () => { const m = await import('/js/kundenimport.js'), s = m.kiZustand(); return { zahlen: s.zahlen, rf: s.plan.rueckfragen.length, kuend: s.plan.kuendigen.length, zeilen: s.plan.zeilen.length, fehler: s.plan.zeilen.filter(x => x.status === 'fehler').length }; }")
+        z = pg.evaluate("async () => { const m = await import('/js/kundenimport.js'), s = m.kiZustand(); return { zahlen: s.zahlen, rf: s.plan.rueckfragen.length, kuend: s.plan.kuendigen.map(a => a.id), zeilen: s.plan.zeilen.length, fehler: s.plan.zeilen.filter(x => x.status === 'fehler').length }; }")
         W = L["erwartet"]; zz = z["zahlen"]
         beob = {"kundenNeu": zz["kundenNeu"], "objekteNeu": zz["objekteNeu"], "anlagenNeu": zz["anlagenNeu"], "anlagenGeaendert": zz["anlagenGeaendert"], "kundenGeaendert": zz["kundenGeaendert"], "reaktivierungen": zz["reaktivierungen"],
-                "klaerungenNeu": zz["klaerungenNeu"], "rueckfragen": z["rf"], "kuendigungVorgeschlagen": z["kuend"], "fehlerzeilen": z["fehler"]}
+                "klaerungenNeu": zz["klaerungenNeu"], "rueckfragen": z["rf"], "kuendigungVorgeschlagen": len([x for x in z["kuend"] if x not in vorher]),   # Anlagen aus früheren Abschnitten (vorher) zählen nicht
+                 "fehlerzeilen": z["fehler"]}
         soll = {k: W[k] for k in beob}
         pruef(beob == soll, "%s: Zahlen der Vorschau = Simulator (neue Kunden/Anlagen, Klärungsfälle, Rückfragen, Kündigungsvorschläge)" % name, [beob, soll])
         erg.append({"liste": name, "erwartet": soll, "beobachtet": beob})

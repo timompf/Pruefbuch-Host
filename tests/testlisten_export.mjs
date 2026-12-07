@@ -12,7 +12,8 @@ const ids = Object.fromEntries(['kunde', 'objekt', 'anlage'].map(a => [a, new Ma
 const frei = x => { const { _v, ...r } = x; return r; };
 const out = {
   seed, kopf: G.KOPF18, politik: 'spaeter', befehl: `node tests/testlisten_export.mjs <datei> --seed ${seed}`,
-  benutzer: G.BENUTZER, grundbestand: G.bestandDatensaetze(welt),
+  benutzer: G.BENUTZER, // Auswahlliste „Vertrag“ der Testinstallation = Vertragsnamen des Generators (sonst liest der Import „Basisvertrag“ als Änderung zu „Basis“)
+  grundbestand: [...G.bestandDatensaetze(welt), { id: 'listen', art: 'einstellung', d: { vertrag: G.VERTRAEGE } }],
   listen: listen.map((l, i) => {
     const z = lauf.listen[i];
     return { name: l.name, vollstaendig: l.vollstaendig, zeilen: l.zeilen, abweichungen: l.abweichungen,
