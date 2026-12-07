@@ -684,7 +684,10 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
       const gleichN = z.kundeDb ? dbO.filter(o => o.kunde === z.kundeDb && oNamenVon(o).some(n => norm(n) === ok)) : [];
       const vertraeglichO = o => !z.stand || o.adresseVomKunden || adrVergleich(z.stand, o) !== 'widerspruch';
       let oV = gleichN.find(o => z.stand && !o.adresseVomKunden && adrVergleich(z.stand, o) === 'gleich') || gleichN.find(vertraeglichO) || null;
-      if (!oV && gleichN.length) { ob.objektNeu = true; z.m.push(['warnung', `Neue Anlage ${nm}: Es gibt schon ein Objekt „${gleichN[0].name}“ mit anderer Anschrift („${adrText(gleichN[0])}“); es wird ein weiteres Objekt „${w.bez}“ angelegt. Ist es dasselbe, bitte die Anschrift prüfen.`]); }
+      // gleicher Typ mit derselben ANr gibt es dort schon (z. B. Entscheidung „neu“ bei zwei gleichnamigen Objekten): nicht in dieses Objekt (Fix-Runde 2)
+      const gleicheImObjekt = o => ak && dbA.some(a => a.objekt === o.id && a.typ === ob.typ && anrRein(a.anr) === ak);
+      if (oV && gleicheImObjekt(oV)) { ob.objektNeu = true; z.m.push(['warnung', `Neue Anlage ${nm}: Im Objekt „${oV.name}“ gibt es schon eine ${ob.typName} mit dieser Anlagennummer; es wird ein weiteres Objekt „${w.bez}“ angelegt.`]); oV = null; }
+      else if (!oV && gleichN.length) { ob.objektNeu = true; z.m.push(['warnung', `Neue Anlage ${nm}: Es gibt schon ein Objekt „${gleichN[0].name}“ mit anderer Anschrift („${adrText(gleichN[0])}“); es wird ein weiteres Objekt „${w.bez}“ angelegt. Ist es dasselbe, bitte die Anschrift prüfen.`]); }
       if (!oV && !gleichN.length && z.kundeDb) {   // Fix-Runde 1: einziges ähnlich benanntes Objekt des Kunden („Geb. C“ ↔ „Gebäude C“), Standort gleich/ergänzbar/abgeleitet → dorthin (kein Objektdoppel)
         const aeh = dbO.filter(o => o.kunde === z.kundeDb && bezVergleich(o.name || '', w.bez).stufe !== 'verschieden');
         const passt = aeh.filter(o => !z.stand || o.adresseVomKunden || adrVergleich(z.stand, o) !== 'widerspruch');
