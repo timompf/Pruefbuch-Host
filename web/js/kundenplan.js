@@ -584,6 +584,12 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
     else if (k && e.nrT && txt(k.name) !== txt(L[0].w.name)) {   // Umbenennung nur bei gleicher Kunden-Nr. (und passender Anschrift): einzeln abwählbare Änderung
       for (const z of L) z.umbenannt = { alt: k.name, neu: L[0].w.name }; umbenannt.add(k.id);
       L[0].m.push(['warnung', `Kunden-Nr. ${nr}: Der Kundenname ist anders geschrieben („${k.name}“ → „${L[0].w.name}“); Kunden-Nr. und Anschrift passen. Die Umbenennung ist als Änderung vorgeschlagen.`]);
+    } else if (k && !e.nrT && !kNrs(k).length && txt(k.name) !== txt(L[0].w.name) && e.erkanntUeber === 'Name und Anschrift gleich'
+      && nrs.some(n => !dbNr[n.toLowerCase()] && (nrNamenDatei.get(n.toLowerCase()) || new Set()).size < 2)) {
+      // Runde 5: Bestandskunde ohne Nr., sicher über Name (gleicher Schlüssel) + Anschrift; die Nr. der Datei wird ergänzt – die Wiederholung erkennt ihn dann über
+      // die Nr. und würde erst dann umbenennen. Deshalb gilt die Umbenennung (nur Schreibweise) schon jetzt als abwählbare Änderung (wie bei gleicher Nr.)
+      for (const z of L) z.umbenannt = { alt: k.name, neu: L[0].w.name }; umbenannt.add(k.id);
+      L[0].m.push(['warnung', `Kunde „${k.name}“ (ohne Kunden-Nr.) erkannt über Name und Anschrift; die Kunden-Nr. ${nrs.join(', ')} wird ergänzt und der Name in der Schreibweise der Datei („${L[0].w.name}“) übernommen – beides als Änderung vorgeschlagen.`]);
     } else if (k && !e.nrT) {
       const andereNr = nr && k.nr && nr.toLowerCase() !== String(k.nr).toLowerCase();
       L[0].m.push([andereNr ? 'warnung' : 'info', `Kunde „${L[0].w.name}“ gibt es schon${k.nr ? ` (Kunden-Nr. ${k.nr}${andereNr ? `, Datei: ${nr}` : ''})` : ''}, erkannt über ${e.erkanntUeber === 'Zusammenführung in der Vorschau' ? 'die Zusammenführung in der Vorschau' : 'Name und Anschrift'}: Die Anlagen werden mit ihm verknüpft.`]);

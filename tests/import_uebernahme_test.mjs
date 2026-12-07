@@ -750,5 +750,14 @@ const anlagenVon = (s, kid) => { const o = s.alle('objekt').filter(x => x.kunde 
     pruefe(e.ok && mit555.length === 1 && mit555[0].name === 'Zeta Handel AG', `I-1 Klärung übernimmt die mehrfach vergebene Nr. nicht (${umgekehrt ? 'umgekehrt' : 'vorwärts'})`, [e.fehler, s.alle('kunde').map(k => [k.name, k.nr, k.nrs])]);
   }
 }
+// ---------- Runde 5 (Endlauf 102 zufällig Liste 4 Zeile 319): Bestandskunde ohne Nr., Zeile mit eigener Nr. und anderer Schreibweise desselben Namens (gleicher Schlüssel),
+// gleiche Anschrift → sicher über Name+Anschrift, die Nr. wird ergänzt; die Wiederholung (jetzt über die Nr.) darf nicht erst dann umbenennen → Umbenennung schon im ersten Import
+{
+  const s = speicherNeu([{ id: 'kw', art: 'kunde', d: { name: 'Weserbogen Partner e.K.', nr: '', strasse: 'Industriestraße 12', plz: '30173', ort: 'Hannover' } }]);
+  const rows = [z('Weserbogenpartner e.K.', '18291', 'Seniorenwohnen', { str: 'Industriestraße 12', ort: '30173 Hannover', anr: 'W1' })];
+  const { r } = importiere(s, rows), k = s.hol('kw');
+  const P = planen(s, rows), A = aenderungenAus(P, wahlStandard(P), ctxFuer(s));
+  pruefe(r.ok && [k.nr, ...(k.nrs || [])].includes('18291') && !A.ops.length, 'R5 Nr. ergänzt bei Name+Anschrift-Treffer: Wiederholung ohne Änderung', [k, A.ops.map(o => `${o.op} ${o.art}: ${o.grund} ${JSON.stringify(o.felder)}`)]);
+}
 console.log(`Übernahme: ${ok} bestanden, ${nok} fehlgeschlagen`);
 process.exit(nok ? 1 : 0);
