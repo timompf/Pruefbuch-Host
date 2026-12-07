@@ -124,6 +124,7 @@ export function anlagenErkennen(Z, dbA, { typen = {}, extra = {}, fest = '' } = 
     else if (Lg.length) klaerung(x, 'mehrere mögliche Anlagen', [...Lg, ...Vg]);
     else if (Vg.length) klaerung(x, 'neue Anlagennummer?', Vg);
     else if (La.length) klaerung(x, 'Objekt ähnlich', La);
+    else if (Ka.some(a => rel(a) === 'verschieden')) klaerung(x, 'neue Anlagennummer?', Ka.filter(a => rel(a) === 'verschieden'));   // Objekt ähnlich, Typ gleich, ANr verschieden: nie stillschweigend neu (Fix-Runde 1)
     else { const Lc = Kc.filter(a => ['leer', 'aehnlich'].includes(rel(a))); if (Lc.length) klaerung(x, 'Objekt ähnlich', Lc); }   // Rückfall wie oben
   }
   const reserviert = new Set(offen.flatMap(x => x.ob.zuordnung?.stufe === 'klaerung' ? x.ob.zuordnung.kandidaten : []));

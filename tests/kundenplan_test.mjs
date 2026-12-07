@@ -664,5 +664,13 @@ pruefe(!rk(p), '„keine“ bei gekündigter Anlage: keine Reaktivierung');
   p = kundenPlanen([H, rG], {}, dbAn(A1, [O1]));
   pruefe(p.zeilen[0].ob[0].dbId === 'a1' && hatM(p, 'konflikt', /Objektanschrift/), `einzelne Zeile: wie Spec 4.7 zugeordnet, Anschrift bleibt (${JSON.stringify(zu(p))})`);
 }
+// Fix-Runde 1: (a) keine Umbenennung auf eine gemerkte Schreibweise (Alias) des Objekts; (b) Objekt ähnlich, Typ gleich, ANr verschieden → Klärungsfall „neue Anlagennummer?“
+{
+  const OA = { id: 'oa', kunde: 'k1', name: 'Gebäude C', strasse: 'Lindenweg 3', plz: '30161', ort: 'Hannover', aliase: ['Geb. C'] };
+  p = kundenPlanen([H, zA('Geb. C', 'Brandmeldeanlage', '5001')], {}, dbAn([{ id: 'g1', objekt: 'oa', typ: 'BMA', anr: '5001' }], [OA]));
+  pruefe(p.zeilen[0].ob[0].dbId === 'g1' && !p.zeilen[0].ob[0].diff.some(d => d.k === 'oname'), `(a) Alias: keine Umbenennung (${JSON.stringify(p.zeilen[0].ob[0].diff)})`);
+  p = kundenPlanen([H, zA('Geb. C', 'Brandmeldeanlage', '50014')], {}, dbAn([{ id: 'g1', objekt: 'oa', typ: 'BMA', anr: '5001' }], [{ ...OA, aliase: [] }]));
+  pruefe(zu(p).stufe === 'klaerung' && zu(p).grund === 'neue Anlagennummer?' && zu(p).kandidaten.join() === 'g1', `(b) Objekt ähnlich + andere ANr → Klärungsfall (${JSON.stringify(zu(p))})`);
+}
 console.log(`Kundenlisten-Tests: ${ok} bestanden, ${nok} fehlgeschlagen`);
 process.exit(nok ? 1 : 0);
