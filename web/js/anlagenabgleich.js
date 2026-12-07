@@ -47,6 +47,8 @@ export function anlagenErkennen(Z, dbA, { typen = {}, extra = {}, fest = '' } = 
   // „Objekt ähnlich“, wenn sonst keine Anlage passt – statt stillschweigend eine zweite Anlage anzulegen (z. B. Objekt einst ohne Standort mit der
   // Kundenanschrift angelegt, oder als Abkürzung „Geb. C“ neben „Gebäude C“).
   // Ergebnis je Kunde, Bezeichnung und Standort einmal: Map(Objekt-ID → 'gleich'|'aehnlich'|'konflikt')
+  // Standorte je Kunde und Objektbezeichnung aus allen Zeilen der Datei (Hinweis auf zwei gleichnamige Objekte an verschiedenen Standorten)
+  const staende = new Map(); for (const z of Z) if (z.kundeDb && z.stand) { const k = `${z.kundeDb}|${alnum(z.w.bez)}`; if (!staende.has(k)) staende.set(k, []); staende.get(k).push(z); }
   const oCache = new Map();
   const objekte = x => {
     const key = `${x.k}|${x.z.w.bez}|${adrKey(x.z.stand)}`; let m = oCache.get(key); if (m) return m;
@@ -57,7 +59,7 @@ export function anlagenErkennen(Z, dbA, { typen = {}, extra = {}, fest = '' } = 
     m = new Map();
     for (const [o, s] of L) {
       if (pass(o)) m.set(o.id, s);
-      else if (s === 'gleich' && !L.some(([b]) => b !== o && pass(b))) m.set(o.id, s);
+      else if (s === 'gleich' && !L.some(([b]) => b !== o && pass(b)) && !(staende.get(`${x.k}|${alnum(x.z.w.bez)}`) || []).some(z2 => z2 !== x.z && adrV(z2.stand, o) !== 'widerspruch')) m.set(o.id, s);
       else m.set(o.id, s === 'gleich' ? 'gleich-konflikt' : 'konflikt');   // Standort widerspricht (ähnlich, oder gleich bei passendem anderem Objekt): nie Zuordnung, nur Rückfall-Kandidat eines Klärungsfalls
     }
     oCache.set(key, m); return m;
