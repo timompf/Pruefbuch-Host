@@ -840,6 +840,27 @@ pruefe(!rk(p), '„keine“ bei gekündigter Anlage: keine Reaktivierung');
   pruefe(p.zeilen[1].ob[0].dbId === 'w2' && !p.zeilen[0].ob[0].doppelt && !!p.zeilen[0].ob[0].rueckfrage && !(p.kuendigen || []).some(a => a.id === 'w1'),
     `R3 umgezogenes gleichnamiges Objekt: Rückfrage statt Doppelzeile, keine Kündigung (${JSON.stringify([p.zeilen[0].ob[0].doppelt, p.zeilen[0].ob[0].rueckfrage, zu(p, 0), (p.kuendigen || []).map(a => a.id)])})`);
 }
+// Runde 3, D3 (Simulator 104 Liste 1, 101 Liste 2: FP): zwei Zeilen mit gleichem Kunden, Objekt, Typ und ANr, ohne Standort, aber mit verschiedenen Daten
+// (Techniker, Intervall …) sind keine doppelte Zeile – beide werden Klärungsfall „mehrere Zeilen zu einer Anlage“ (je eigener Fall), keine sichere Zuordnung.
+// Eine wörtlich gleiche (oder nur gekürzte) Zeile bleibt „steht schon in Zeile …“.
+{
+  const O4 = { id: 'o4', kunde: 'k1', name: 'Haus 4', strasse: 'Mittelweg 93', plz: '21680', ort: 'Stade' };
+  const db4 = () => dbAn([{ id: 'v4', objekt: 'o4', typ: 'BMA', anr: '91052' }], [O4]);
+  p = kundenPlanen([H, zA('Haus 4', 'Brandmeldeanlage', '91052', { tech: 'BRANDT KLAUS', wint: '12' }), zA('Haus 4', 'Brandmeldeanlage', '91052', { tech: 'MUELLER JOERG', wint: '6' })], {}, db4());
+  const kl4 = kl(p).filter(k => k.art === 'anlage');
+  pruefe(!p.zeilen.some(x => x.ob[0].dbId) && !p.zeilen.some(x => x.ob[0].doppelt) && zu(p, 0).grund === 'mehrere Zeilen zu einer Anlage' && zu(p, 1).grund === 'mehrere Zeilen zu einer Anlage' && kl4.length === 2 && new Set(kl4.map(k => k.schluessel)).size === 2,
+    `D3 gleiche Schlüssel, verschiedene Daten → zwei Klärungsfälle (${JSON.stringify([zu(p, 0), zu(p, 1), kl4.map(k => [k.schluessel, k.zeilen])])})`);
+  p = kundenPlanen([H, zA('Haus 4', 'Brandmeldeanlage', '91052', { tech: 'BRANDT KLAUS', wint: '12' }), zA('Haus 4', 'Brandmeldeanlage', '91052', { tech: 'BRANDT KLAUS', wint: '12' })], {}, db4());
+  pruefe(p.zeilen[0].ob[0].dbId === 'v4' && p.zeilen[1].ob[0].doppelt === 2, `D3 wörtlich gleiche Zeile: weiter doppelte Zeile (${JSON.stringify([zu(p, 0), p.zeilen[1].ob[0].doppelt])})`);
+  p = kundenPlanen([H, zA('Haus 4', 'Brandmeldeanlage', '91052', { tech: 'BRANDT KLAUS', wint: '12' }), zA('Haus 4', 'Brandmeldeanlage', '91052', { tech: '', wint: '12' })], {}, db4());
+  pruefe(p.zeilen[0].ob[0].dbId === 'v4' && p.zeilen[1].ob[0].doppelt === 2, `D3 Zeile mit leerem Feld (gekürzt): weiter doppelte Zeile (${JSON.stringify([zu(p, 0), p.zeilen[1].ob[0].doppelt])})`);
+}
+// Runde 3, D4: „eine andere Zeile nennt das Objekt mit passendem Standort“ vergleicht die Bezeichnung über bezVergleich („Hs. 4“ nennt „Haus 4“)
+{
+  const O4 = { id: 'o4b', kunde: 'k1', name: 'Haus 4', strasse: 'Mittelweg 93', plz: '21680', ort: 'Stade' };
+  p = kundenPlanen([H, zA('Haus 4', 'Brandmeldeanlage', '', { sstr: 'Gewerbering 4', sort: '38640 Goslar' }), zA('Hs. 4', 'Einbruchmeldeanlage', '', { sstr: 'Mittelweg 93', sort: '21680 Stade' })], {}, dbAn([{ id: 'v4b', objekt: 'o4b', typ: 'BMA', anr: '' }], [O4]));
+  pruefe(p.zeilen[0].ob[0].dbId !== 'v4b', `D4 „Hs. 4“ mit passendem Standort nennt das Objekt: Zeile mit anderem Standort nicht über Spec 4.7 (${JSON.stringify([zu(p, 0), zu(p, 1)])})`);
+}
 // Runde 3 (Simulator Seed 1, Liste 7): Rückfrage „doppelte ANr“ zeigt als vorhandene Anlage die im gleichnamigen Objekt (nicht die erste nach Kennung)
 {
   const OH = { id: 'oh2', kunde: 'k1', name: 'Halle 2', strasse: 'Wiesenweg 146a', plz: '31515', ort: 'Wunstorf' }, OW = { id: 'ow', kunde: 'k1', name: 'Werkstatt', strasse: 'Hauptstraße 144', plz: '31515', ort: 'Wunstorf' };
