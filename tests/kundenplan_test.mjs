@@ -702,6 +702,10 @@ pruefe(!rk(p), '„keine“ bei gekündigter Anlage: keine Reaktivierung');
   const HS = { sstr: 'Lindenweg 3', sort: '30161 Hannover' }, AM = { sstr: 'Am Markt 5', sort: '31134 Hildesheim' };
   p = kundenPlanen([H, zA('Haus 1', 'Brandmeldeanlage', '100', HS), zA('Haus 1', 'Brandmeldeanlage', '100', AM)], {}, dbAn(AA, [H1, { ...H2, strasse: 'Lindenweg 3', plz: '30161', ort: 'Hannover', adresseVomKunden: true }]));
   pruefe(p.zeilen[0].ob[0].dbId === 'x1' && p.zeilen[1].ob[0].dbId === 'x2', `A abgeleitetes Objekt, zweiter Standort in der Datei: beide eindeutig (${JSON.stringify([zu(p, 0), zu(p, 1)])})`);
+  // ein gleichnamiges Objekt im Bestand, eine andere Zeile derselben Datei (mit ANr, ohne Treffer dort) nennt einen Standort, zu dem es nicht passt → dort
+  // entsteht ein zweites gleichnamiges Objekt: die Zeile ohne Standort ist schon jetzt mehrdeutig (sonst Klärungsfall erst bei der Wiederholung, Simulator Seed 18)
+  p = kundenPlanen([H, zA('Haus 1', 'Brandmeldeanlage', '100'), zA('Haus 1', 'Brandmeldeanlage', '0100', AM)], {}, dbAn([AA[0]], [H1]));
+  pruefe(zu(p, 0).stufe === 'klaerung' && zu(p, 0).grund === 'mehrere mögliche Objekte' && !p.zeilen[1].ob[0].dbId, `A zweites gleichnamiges Objekt entsteht in dieser Datei: Zeile ohne Standort mehrdeutig (${JSON.stringify([zu(p, 0), zu(p, 1)])})`);
   // nur ein Objekt dieses Namens: unverändert (Spec 4.7: sicher, Anschrift bleibt)
   p = kundenPlanen([H, zA('Haus 1', 'Brandmeldeanlage', '100', { sstr: 'Am Markt 5', sort: '31134 Hildesheim' })], {}, dbAn([AA[0]], [H1]));
   pruefe(zu(p).stufe === 'sicher' && p.zeilen[0].ob[0].dbId === 'x1', `A nur ein gleichnamiges Objekt: Spec 4.7 unverändert (${JSON.stringify(zu(p))})`);
