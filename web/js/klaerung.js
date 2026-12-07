@@ -291,6 +291,17 @@ function anlageZielOps(B, aid, erg, gruppen, ctx, { importiert = null, andere = 
     const ab = adrBleibt(kundeWerte(k), erg.kunde, andere?.kunde); if (ab) B.texte.push('Kunde: ' + ab);
   }
 }
+/** Runde 5 (I-1): eine Kunden-Nr., die die Datei mehrfach vergibt (import.kunde.nrsMehrfach) oder die im Bestand einem anderen Kunden gehört, übernimmt die
+ *  Klärung nie – die Nr. bleibt wie beim Zielkunden (alt); Hinweis in „Das passiert“ */
+function nrSchutz(werte, alt, kid, fall, ctx, B) {
+  if (!werte) return;
+  const mehr = new Set((fall.import?.kunde?.nrsMehrfach || []).map(n => txt(n).toLowerCase())), eigene = new Set(kNrs(alt).map(n => n.toLowerCase()));
+  const fremd = n => { const x = txt(n).toLowerCase(); if (!x || eigene.has(x)) return false; return mehr.has(x) || ctx.alle('kunde').some(k => k.id !== kid && !k.zusammengefuehrt && kNrs(k).some(y => y.toLowerCase() === x)); };
+  const weg = [];
+  if (fremd(werte.nr)) { weg.push(werte.nr); werte.nr = txt(alt?.nr); }
+  const nrs = Array.isArray(werte.nrs) ? werte.nrs : nrListe(werte.nrs || ''); werte.nrs = nrs.filter(n => { if (fremd(n)) { weg.push(n); return false; } return true; });
+  if (weg.length) B.texte.push(`Kunden-Nr. ${[...new Set(weg)].join(', ')} wird nicht übernommen (in der Datei mehrfach vergeben bzw. im Bestand bei einem anderen Kunden).`);
+}
 /** Zeilen eines Import-Falls übernehmen (Änderungsliste wie beim Import, Kunde/Anlage fest entschieden) → Schreibvorgänge in B; Kunden- und
  *  Objektanschriften/-namen des Bestands werden dabei nie geändert (nur über die Feldwahl). → { neuKunde, anlagenNeu, fehler } */
 function zeilenUebernehmen(B, fall, ctx, opt, neuerKunde = null) {
@@ -356,7 +367,7 @@ export function planen(fall, aktion, { wahl = {}, links = '', richtung = 'links'
     const kid = L.kunde, ik = S.rechts.kunde;
     if (aktion === 'zusammen') {
       if (!kid) return { ok: false, fehler: 'Der vorhandene Kunde ist nicht mehr vorhanden – bitte „Nur Import übernehmen“ oder „Beide behalten“ wählen.' };
-      const erg = ergebnis(S, wahl);
+      const erg = ergebnis(S, wahl); nrSchutz(erg.kunde, S.links.kunde, kid, fall, ctx, B);
       const { f, t } = feldDiff(S.links.kunde, erg.kunde, FELDER.kunde);
       if (Object.keys(f).length) { B.op('kunde', kid, f, 'Klärung: Kunde zusammengeführt'); B.texte.push(`Kunde ${kname(hol(kid))} erhält: ${t.join(', ')}.`); }
       else B.texte.push(`Kunde ${kname(hol(kid))} behält seine Angaben.`);
@@ -365,7 +376,9 @@ export function planen(fall, aktion, { wahl = {}, links = '', richtung = 'links'
       ziel = kid; was = `Zusammengeführt mit ${kname(hol(kid))}`;
     } else if (aktion === 'links') { was = 'Nur vorhanden behalten – importierte Daten verworfen'; B.texte.push('Die importierten Daten dieses Falls werden verworfen; am Bestand ändert sich nichts.'); ziel = kid || ''; }
     else {
-      const r = zeilenUebernehmen(B, fall, ctx, { kundeFest: 'neu', name: ik.name }, ik);
+      // („Nur Import übernehmen“ ersetzt den vorhandenen Kunden – dessen Nr. darf der neue tragen; „Beide behalten“: nie eine Nr. eines anderen Kunden)
+      const ikS = { ...ik, nrs: [...kNrs({ nrs: ik.nrs })] }; nrSchutz(ikS, { nr: '', nrs: [] }, aktion === 'rechts' ? kid : '', fall, ctx, B);
+      const r = zeilenUebernehmen(B, fall, ctx, { kundeFest: 'neu', name: ik.name }, ikS);
       if (r.fehler) fehler = r.fehler; else if (!r.neuKunde) fehler = 'Aus den Zeilen entsteht kein neuer Kunde (keine Anlage zum Anlegen).';
       ziel = r.neuKunde || '';
       B.texte.unshift(`Neuer Kunde ${kname(ik)} aus der Datei: ${adrText(ik) || 'ohne Anschrift'}.`);

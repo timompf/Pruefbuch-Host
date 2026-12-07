@@ -598,6 +598,14 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
     konflikte.push({ art: 'nr', nr: G[nks[0]][0].nrs.find(x => x.toLowerCase() === nr) || nr, namen: nks.map(x => G[x][0].w.name), zeilen: Object.fromEntries(nks.map(x => [G[x][0].w.name, G[x].map(z => z.zeile)])) });
     for (const nk of nks.slice(1)) for (const z of G[nk]) z.m.push(['fehler', `Kunden-Nr. ${nr} gehört schon zu „${G[nks[0]][0].w.name}“ (Zeile ${G[nks[0]][0].zeile}); Kundennummern müssen eindeutig sein.`]);
   }
+  // Runde 5 (I-1): Nr. einer Klärungsgruppe, die die Datei auch bei einer anderen Gruppe führt – nicht blockierender Hinweis; die Klärung übernimmt sie nie (nrsMehrfach)
+  const alleNr = new Map(); for (const [nk, L] of Object.entries(G)) for (const n of L[0].nrs || []) { const x = n.toLowerCase(); if (!alleNr.has(x)) alleNr.set(x, new Set()); alleNr.get(x).add(nk); }
+  const nrHinweis = new Set();
+  for (const e of klaerG) { const nk = e.L[0].gk; e.nrsMehrfach = [];
+    for (const n of e.nrs) { const andere = [...(alleNr.get(n.toLowerCase()) || [])].filter(x => x !== nk); if (!andere.length) continue; e.nrsMehrfach.push(n);
+      const t = `Kunden-Nr. ${n} steht in der Datei auch bei ${andere.map(x => `„${G[x][0].w.name}“ (Zeile ${G[x][0].zeile})`).join(', ')}; sie wird bei der Klärung nicht übernommen.`;
+      for (const z of e.L) z.m.push(['warnung', t]);
+      if (!nrHinweis.has(n.toLowerCase())) { nrHinweis.add(n.toLowerCase()); const nks = [nk, ...andere]; konflikte.push({ art: 'nr_klaerung', nr: n, namen: nks.map(x => G[x][0].w.name), zeilen: Object.fromEntries(nks.map(x => [G[x][0].w.name, G[x].map(z => z.zeile)])) }); } } }
   const kzn = {}; for (const [nk, L] of Object.entries(G)) if (L[0].w.kz) (kzn[L[0].w.kz.toLowerCase()] = kzn[L[0].w.kz.toLowerCase()] || []).push(nk);
   for (const nks of Object.values(kzn)) if (nks.length > 1) for (const nk of nks) G[nk][0].m.push(['warnung', `Kürzel „${G[nk][0].w.kz}“ gehört zu ${nks.length} verschiedenen Kunden.`]);
   // ähnliche Schreibweisen (Datei untereinander und gegen den Bestand)
@@ -842,13 +850,13 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
   // Klärungsfälle: Schlüssel nur aus Kunden-Nrn. und Namensschlüssel (Spec 4.5; ohne Kandidaten, damit ein geänderter Bestand keinen zweiten
   // Fall erzeugt). Kunden der Datei mit gleichem Schlüssel (z. B. „Müller GmbH“/„Mueller GmbH“) werden zu einem Fall zusammengefasst.
   const klMap = new Map();
-  for (const { L, kunde, nrs, adr } of klaerG) {
+  for (const { L, kunde, nrs, adr, nrsMehrfach } of klaerG) {
     const zl = L.filter(z => z.status === 'klaerung'); if (!zl.length) continue;
     const ns = nameSchluessel(L[0].w.name);
     const schluessel = ['kunde', nrs.map(x => x.toLowerCase()).sort().join('/') || '-', ns.schluessel + (ns.rf ? ' ' + ns.rf : '')].join('|');
     const imp = zl.map(z => ({ zeile: z.zeile, ...z.roh })), f = klMap.get(schluessel);
     if (!f) { klMap.set(schluessel, { schluessel, art: 'kunde', grund: kunde.grund, zeilen: zl.map(z => z.zeile), kandidaten: [...kunde.kandidaten],
-      import: { kunde: { name: L[0].w.name, nr: nrs[0] || '', nrs: [...nrs], kz: L[0].w.kz || '', strasse: adr?.strasse || '', plz: adr?.plz || '', ort: adr?.ort || '' }, zeilen: imp } }); continue; }
+      import: { kunde: { name: L[0].w.name, nr: nrs[0] || '', nrs: [...nrs], ...(nrsMehrfach?.length ? { nrsMehrfach: [...nrsMehrfach] } : {}), kz: L[0].w.kz || '', strasse: adr?.strasse || '', plz: adr?.plz || '', ort: adr?.ort || '' }, zeilen: imp } }); continue; }
     if (!f.grund.split(' / ').includes(kunde.grund)) f.grund += ' / ' + kunde.grund;
     f.zeilen.push(...zl.map(z => z.zeile)); f.zeilen.sort((a, b) => a - b);
     f.import.zeilen.push(...imp); f.import.zeilen.sort((a, b) => a.zeile - b.zeile);
