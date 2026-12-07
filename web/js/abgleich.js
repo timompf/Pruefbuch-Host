@@ -63,7 +63,8 @@ export function nameVergleich(a, b) {
   const gleichSchl = ka.schluessel === kb.schluessel || kompakt(ka).some(c => kompakt(kb).includes(c));
   if (gleichSchl) return ka.rf === kb.rf ? { stufe: 'gleich', wert: 1, grund: 'gleicher Name' } : { stufe: 'aehnlich', wert: 0.95, grund: 'gleicher Name, Rechtsform fehlt oder weicht ab' };
   const ca = ka.woerter.join(''), cb = kb.woerter.join('');
-  const jac = jaccard(ka.woerter, kb.woerter), edit = editAehnlich(ca, cb);
+  // Schreibweise auch in Lesereihenfolge vergleichen (zusammengeschrieben + Tippfehler: „Wohnbau Kuhmlann“ ↔ „Wohnbaukuhlmann“; sortiert stünde „kuhmlann“ vorn)
+  const jac = jaccard(ka.woerter, kb.woerter), edit = Math.max(editAehnlich(ca, cb), editAehnlich(ka.reihe.join(''), kb.reihe.join('')));
   const teil = (istTeilmenge(ka.woerter, kb.woerter) && ca.length >= 4) || (istTeilmenge(kb.woerter, ka.woerter) && cb.length >= 4);
   const wert = Math.max(jac, edit, teil ? 0.8 : 0);
   if (edit >= 0.85) return { stufe: 'aehnlich', wert, grund: 'Schreibweise ähnlich' };
