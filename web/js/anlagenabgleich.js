@@ -49,9 +49,10 @@ export function anlagenErkennen(Z, dbA, { typen = {}, extra = {}, fest = '', her
   for (const z of Z) z.ob.forEach(ob => {
     if (z.kunde?.stufe === 'klaerung') { ob.zuordnung = zuo('klaerung', [], 'Kunde in Klärung'); return; }
     // dieselbe Anlage (gleicher Kunde, gleiches Objekt, gleicher Typ, gleiche/keine ANr, Standort ohne Widerspruch) ein zweites Mal → einmal
-    const id = `${z.gk}|${alnum(z.w.bez)}|${ob.typ}|${anrRein(ob.anr)}`, f = erst.get(id);
-    if (f && adrV(z.objAdr, f.z.objAdr) !== 'widerspruch' && !datenWiderspruch(z, f.z)) { ob.doppelt = f.z.zeile; kopien.push([ob, f.ob]); return; }
-    if (!f) erst.set(id, { z, ob });
+    // Runde 5: gegen alle früheren (nicht doppelten) Zeilen mit gleichem Schlüssel prüfen, nicht nur die erste – sonst hängt „doppelt“ von der Reihenfolge ab
+    const id = `${z.gk}|${alnum(z.w.bez)}|${ob.typ}|${anrRein(ob.anr)}`, fs = erst.get(id) || [], f = fs.find(f => adrV(z.objAdr, f.z.objAdr) !== 'widerspruch' && !datenWiderspruch(z, f.z));
+    if (f) { ob.doppelt = f.z.zeile; kopien.push([ob, f.ob]); return; }
+    if (!erst.has(id)) erst.set(id, fs); fs.push({ z, ob });
     if (!z.kundeDb || fest === 'neu') { ob.zuordnung = zuo('neu'); return; }   // neuer Kunde (bzw. in der Klärungsliste entschieden): alle Anlagen neu
     offen.push({ z, ob, k: z.kundeDb, ak: anrRein(ob.anr) });
   });
