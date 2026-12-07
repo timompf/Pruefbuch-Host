@@ -28,7 +28,9 @@ const ohneZeile = x => Array.isArray(x) ? x.map(ohneZeile) : x && typeof x === '
 const gleich = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 /** Vergleichsform eines Imports: ohne Zeilennummern, Zeilen als Menge (umsortierte Datei = gleicher Inhalt); ohne die Anzeigeangaben des Gegenstücks
  *  einer Rückfrage (`rueckfrage`: Kunden-/Objektname aus dem Bestand) – sie ändern sich mit dem Bestand, nicht mit der Datei (Wiederholung ändert nichts) */
-const inhalt = imp => { const x = ohneZeile(imp); if (x && typeof x === 'object') delete x.rueckfrage; if (x && Array.isArray(x.zeilen)) x.zeilen = x.zeilen.map(r => JSON.stringify(r)).sort(); return JSON.stringify(x); };
+const inhalt = imp => { const x = ohneZeile(imp); if (x && typeof x === 'object') delete x.rueckfrage; if (x && Array.isArray(x.zeilen)) x.zeilen = x.zeilen.map(r => JSON.stringify(r)).sort();
+  if (x?.kunde && Array.isArray(x.kunde.nrs)) { x.kunde.nrs = x.kunde.nrs.map(n => String(n).toLowerCase()).sort(); x.kunde.nr = ''; }   // Runde 5: Reihenfolge der Nrn. folgt der Zeilenfolge (erste Nr. = nrs[0])
+  return JSON.stringify(x); };
 
 /**
  * Änderungsliste aus Plan und Entscheidungen.

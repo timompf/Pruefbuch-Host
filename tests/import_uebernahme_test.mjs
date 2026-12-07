@@ -713,5 +713,15 @@ const anlagenVon = (s, kid) => { const o = s.alle('objekt').filter(x => x.kunde 
     }
   }
 }
+// ---------- Runde 5 (Simulator-Szenario „gleiche Datei umsortiert“, Seed 1 Liste 2/4): die Reihenfolge der Kunden-Nrn. im Import eines Klärungsfalls folgt der Zeilenfolge –
+// umsortierte Datei darf den Fall nicht ändern
+{
+  const s = speicherNeu([{ id: 'k1', art: 'kunde', d: { name: 'Müller GmbH', nr: '100', nrs: ['200'], strasse: 'Weg 1', plz: '30159', ort: 'Hannover' } }]);
+  const rows = [z('Müller GmbH', '100', 'Haus A', { str: 'Allee 9', ort: '31134 Hildesheim', anr: '1' }), z('Müller GmbH', '200', 'Haus B', { str: 'Allee 9', ort: '31134 Hildesheim', anr: '2' })];
+  const r = importiere(s, rows).r;
+  pruefe(r.ok && s.alle('klaerung').length === 1, 'R5 Vorbedingung: Klärungsfall mit zwei Nrn.', s.alle('klaerung').map(k => k.grund));
+  const P = planen(s, [rows[1], rows[0]]), A = aenderungenAus(P, wahlStandard(P), ctxFuer(s));
+  pruefe(!A.ops.length, 'R5 umsortierte Datei: Klärungsfall mit mehreren Nrn. unverändert', A.ops.map(o => `${o.op} ${o.art}: ${o.grund}`));
+}
 console.log(`Übernahme: ${ok} bestanden, ${nok} fehlgeschlagen`);
 process.exit(nok ? 1 : 0);
