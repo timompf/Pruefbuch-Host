@@ -397,7 +397,11 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
     // – nur wenn die eigenen Nrn. einen Bestandskunden treffen; sonst wie bisher alle Nrn. (fremde Nr. → Klärungsfall „gleiche Kunden-Nr., anderer Name“)
     const nrKvon = L_ => { const s = new Set(); for (const n of L_) for (const k of dbNr[n.toLowerCase()] || []) s.add(k); return s; };
     const eigeneNrs = nrs.filter(n => (nrNamenDatei.get(n.toLowerCase()) || new Set()).size < 2);
-    let nrK = nrKvon(eigeneNrs); if (!nrK.size) nrK = nrKvon(nrs);
+    // Runde 4 (I2): eine fremde Nr. führt nicht zu ihrem Bestandskunden, wenn dessen Name anders ist und eine andere Gruppe der Datei mit dieser Nr. zu ihm passt –
+    // die Nr. gehört erkennbar jener Gruppe (sonst hinge das Ergebnis davon ab, ob jener Kunde schon im Bestand ist: Import 1 ≠ Import 2)
+    const nmK = k => nachName.get(k) ?? k.name, selbst = txt(name).toLowerCase();
+    const erklaert = (n, k) => { const s = nrNamenDatei.get(n.toLowerCase()); return !!s && s.size > 1 && nameVergleich(name, nmK(k)).stufe === 'verschieden' && [...s].some(m => m !== selbst && nameVergleich(m, nmK(k)).stufe !== 'verschieden'); };
+    let nrK = nrKvon(eigeneNrs); if (!nrK.size) for (const n of nrs) for (const k of dbNr[n.toLowerCase()] || []) if (!erklaert(n, k)) nrK.add(k);
     if (nrK.size > 1) return { stufe: 'klaerung', kandidaten: [...nrK], grund: 'mehrere mögliche Bestandskunden', erkanntUeber: 'Kunden-Nr.', hinweise: [] };
     if (nrK.size === 1) {
       const [k] = nrK, nrT = nrs.find(n => kNrs(k).some(x => x.toLowerCase() === n.toLowerCase())), nv = nameVergleich(name, k.name), av = adrGegen(k);
@@ -423,7 +427,7 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
       if (av === 'widerspruch' && vergeben(k)) continue;
       // Runde-3-Ruling 1 (Tabelle 4.3 Zeile 5): Kunden-Nrn. auf beiden Seiten befüllt und verschieden (die Nr. der Zeile ist im Bestand unbekannt) → nie sicher;
       // Name und Anschrift gleich → Klärungsfall, sonst neuer Kunde mit Hinweis
-      if (eigeneNrs.length && kNrs(k).length && av !== 'widerspruch') {
+      if (nrs.length && kNrs(k).length && !nrs.some(n => kNrs(k).some(x => x.toLowerCase() === n.toLowerCase())) && av !== 'widerspruch') {   // Runde 4 (I2): alle Nrn. der Zeile
         if (nv.stufe === 'gleich' && av === 'gleich') moeglich.push({ k, grund: 'gleicher Name und Anschrift, andere Kunden-Nr.' });
         else { hinweise.push(['warnung', `Neuer Kunde, ähnlicher Kunde vorhanden: „${k.name}“${nrText(k)} mit anderer Kunden-Nr. (Datei: ${nrs.join(', ')}). Sind es dieselben, bitte später in der Klärungsliste zusammenführen.`]); aehnlichDb.push(k.id); }
         continue;
@@ -499,7 +503,8 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
   // Zwei Schritte, damit eine Wiederholung dasselbe Ergebnis hat: erst die Kunden mit Treffer über die Kunden-Nr. (hängen von keiner anderen Gruppe ab);
   // deren Umbenennungen gelten dann schon für die Namenssuche der übrigen Gruppen (Name nach der Übernahme; Vorauswahl um die neuen Wörter ergänzt)
   const vorab = new Map();
-  for (const [nk, L] of Object.entries(G)) { const nrs = nrsVon(L); if (opt.kundeFest || nrs.some(n => dbNr[n.toLowerCase()])) vorab.set(nk, kundeErkennen(L, nrs)); }
+  // (Runde 4, I2: nur Ergebnisse über die Kunden-Nr. – führt die Nr. erkennbar zu einer anderen Gruppe, folgt die Namenssuche im zweiten Schritt wie ohne bekannte Nr.)
+  for (const [nk, L] of Object.entries(G)) { const nrs = nrsVon(L); if (opt.kundeFest || nrs.some(n => dbNr[n.toLowerCase()])) { const e = kundeErkennen(L, nrs); if (opt.kundeFest || /^Kunden-Nr/.test(e.erkanntUeber || '')) vorab.set(nk, e); } }
   for (const [nk, e] of vorab) {
     if (e.stufe !== 'sicher' || !e.nrT) continue;
     const ka = G[nk].map(z => z.adr).find(Boolean), erg = ka && adrErgaenzt(e.k, ka);   // leere Felder der Anschrift werden ergänzt (Standard): gilt schon jetzt
@@ -511,9 +516,11 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
     for (const c of [ns.woerter.join(''), ns.reihe.join('')]) merke(nameIdx, 'p:' + c.slice(0, 3), k);
   }
   for (const [nk, L] of Object.entries(G)) {
-    const nrs = nrsVon(L);
-    let nr = nrs[0] || '';
+    let nrs = nrsVon(L);
     const e = vorab.get(nk) || kundeErkennen(L, nrs), k = e.stufe === 'sicher' ? e.k : null;
+    // Runde 4 (I2): ein neuer Kunde übernimmt keine Nr., die im Bestand einem anderen Kunden gehört (sie gehört erkennbar einer anderen Gruppe der Datei)
+    if (e.stufe === 'neu' && !opt.kundeFest) { const fremd = nrs.filter(n => dbNr[n.toLowerCase()]); if (fremd.length) { nrs = nrs.filter(n => !fremd.includes(n)); L[0].m.push(['warnung', `Kunden-Nr. ${fremd.join(', ')} gehört im Bestand zu ${fremd.map(n => [...dbNr[n.toLowerCase()]].map(x => `„${x.name}“`).join(', ')).join(', ')} und wird beim neuen Kunden „${L[0].w.name}“ nicht übernommen.`]); } }
+    let nr = nrs[0] || '';
     const kunde = { stufe: e.stufe, ...(k ? { dbId: k.id } : {}), kandidaten: e.kandidaten.map(x => x.id).sort(), grund: e.grund, erkanntUeber: e.erkanntUeber };
     if (e.nrT) nr = e.nrT;
     for (const h of e.hinweise) L[0].m.push(h);
