@@ -470,6 +470,28 @@ function lauf(welt, listen, politik, seed, { injektion = false, still = true } =
       if (dritte) F.push(`Dritte Übernahme: ${dritte} Änderungen (${wdhText(A3x.ops.filter(o => !o.protokoll))})`);
     }
     Z.wiederholung = ms(t0);
+    // Runde 5 (C-1): dieselbe Datei am selben Tag erneut – (1) umsortiert: 0 Datenänderungen, keine Falschzuordnung; (2) mit einer eingefügten Zeile (Kopie einer
+    // Zeile mit anderem Techniker, oben eingefügt – alle Zeilennummern verschieben sich): keine Falschzuordnung (Soll der Kopie = Soll der Vorlage). Nur Politik „richtig“.
+    let gleicheDatei = null;
+    if (injektion) {
+      const LS0 = T.listen.get(L.name), idx = L.zeilen.map((_, j) => j), rg = G.zufall(seed * 7919 + i);
+      for (let j = idx.length - 1; j > 0; j--) { const k = Math.floor(rg() * (j + 1)); [idx[j], idx[k]] = [idx[k], idx[j]]; }
+      const varianten = [['umsortiert', idx.map(j => L.zeilen[j]), idx.map(j => LS0.get(j + 2))]];
+      const kand = L.soll.filter(x => !x.defekt && !x.leer && x.anlageIds?.length && (L.zeilen[x.zeile - 2] || []).length >= 18);
+      if (kand.length) { const q = kand[Math.floor(rg() * kand.length)], roh = [...L.zeilen[q.zeile - 2]]; roh[11] = /SCHULZE/.test(roh[11]) ? 'BRANDT KLAUS' : 'SCHULZE PETER';
+        varianten.push(['eingefügt', [roh, ...L.zeilen], [q, ...L.zeilen.map((_, j) => LS0.get(j + 2))]]); }
+      gleicheDatei = {};
+      for (const [art, zeilen, soll] of varianten) {
+        const Lv = { ...L, zeilen }, LSv = new Map(soll.map((x, j) => [j + 2, x ? { ...x, zeile: j + 2 } : undefined]).filter(([, x]) => x));
+        const Pv = kundenPlanen(G.tabelle(Lv), opt, dbAus(s)), Mv = neueKennzahlen();
+        T.listen.set(L.name, LSv); try { bewerten(Pv, L, T, Mv, 'klaerung'); } finally { T.listen.set(L.name, LS0); }
+        const Av = aenderungenAus(Pv, { aus: new Set(), rueckfragen: gleicheWahl(Pv), kuendigen: new Set(), aenderungAus: new Set() }, { ...ctx, uid: art2 => `g${art2[0]}${++zaehler}` });
+        const ops = Av.ops.filter(o => !o.protokoll), stamm = ops.filter(o => o.art !== 'klaerung');
+        gleicheDatei[art] = { fp: Mv.fpKunde.length + Mv.fpAnlage.length, ops: ops.length, stamm: stamm.length };
+        for (const x of [...Mv.fpKunde, ...Mv.fpAnlage]) (x.ist && Mv.fpKunde.includes(x) ? M.fpKunde : M.fpAnlage).push({ ...x, quelle: `gleiche Datei (${art})` });
+        if (art === 'umsortiert' && ops.length) F.push(`Gleiche Datei umsortiert: ${ops.length} Änderungen (${wdhText(ops)})`);
+      }
+    }
     const F1 = []; pruefen(s, T, L, F1, M, ADR, HIST, 'nach Import'); F.push(...F1);
     // Klärungsfälle entscheiden
     t0 = performance.now();
@@ -491,7 +513,7 @@ function lauf(welt, listen, politik, seed, { injektion = false, still = true } =
       fnKunden: M.kunden.fn, fnAnlagen: M.anlagen.fn, fnDetails: { kunden: M.fnKunde, anlagen: M.fnAnlage }, fehlerzeilen: M.fehlerzeilen, kuendigung: M.kuendigung, reaktivierungen: M.reaktivierungen,
       entscheidungen: M.entscheidungen, klaerungGruende: M.gruende, doppelEntstanden: M.doppelEntstanden, doppel, offeneKlaerungen: { kunde: offen.filter(k => k.art === 'kunde').length, anlage: offen.filter(k => k.art === 'anlage').length },
       nrAusDateifehler: [...(M.nrAusDateifehler || [])], klaerungenGesamt: s.alle('klaerung').length, ergaenzt: M.ergaenzt, wiederholungOps: wdhStamm.length, wiederholungKlaerungOps: wdhKl.length, wiederholungKlaerung: wdhKlaerung, dritteUebernahmeOps: dritte, wiederholungNachKlaerungOps: wdh3.length,
-      wiederholungNachKlaerung: wdh3.slice(0, 5).map(o => `${o.op} ${o.art} ${o.id}: ${o.grund}`), fehlerinjektion: inj, veralteterStand: stand, zeitenMs: Z, fehler: F };
+      wiederholungNachKlaerung: wdh3.slice(0, 5).map(o => `${o.op} ${o.art} ${o.id}: ${o.grund}`), gleicheDatei, fehlerinjektion: inj, veralteterStand: stand, zeitenMs: Z, fehler: F };
     ergebnis.listen.push(zeile);
     ergebnis.fehler.push(...F.map(x => `${L.name}: ${x}`));
     if (!still) console.log(`  ${politik.padEnd(9)} ${L.name.padEnd(28)} Zeilen ${String(L.zeilen.length).padStart(4)} | K sicher ${M.kunden.sicher}/neu ${M.kunden.neu}/kl ${M.kunden.klaerung} FP ${sysFp.kunden} FN ${M.kunden.fn} | A sicher ${M.anlagen.sicher}/neu ${M.anlagen.neu}/kl ${M.anlagen.klaerung}/rf ${M.anlagen.rueckfragen} FP ${sysFp.anlagen} FN ${M.anlagen.fn} | Fehler ${F.length} | ${Z.planen} ms`);
