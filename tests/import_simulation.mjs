@@ -44,7 +44,7 @@ class Soll {
   constructor(welt, s) {
     this.welt = welt; this.s = s;
     this.wA = new Map(welt.anlagen.map(a => [a.id, a])); this.wK = new Map(welt.kunden.map(k => [k.id, k]));
-    this.K = new Map(); this.A = new Map();          // ist → Map(soll → Herkunft 'bestand'|'system'|'nutzer')
+    this.K = new Map(); this.A = new Map(); this.nutzerDoppel = new Set();   // Soll-Anlagen mit einem Doppel aus falscher Benutzerentscheidung          // ist → Map(soll → Herkunft 'bestand'|'system'|'nutzer')
     this.rK = new Map(); this.rA = new Map();        // soll → Set(ist)
     this.listen = new Map();                         // Dateiname → Map(zeile → soll)
     this.ursache = new Map();                        // `${datei}|${zeile}|${typ}` → Einordnung beim Planen ('FN', 'neu', 'rueckfrage-nutzer', …)
@@ -77,7 +77,8 @@ class Soll {
       if (vorher.length) {
         const u = kontext === 'entscheidung' ? (her === 'nutzer' ? 'entscheidung-nutzer' : 'entscheidung') : this.ursache.get(`${q.datei}|${q.zeile}|${a.typ}`) || 'unbekannt';
         M.doppelEntstanden.push({ art: 'anlage', soll: S, ist: a.id, ursache: u, datei: q.datei, zeile: q.zeile });
-        if ((u === 'unbekannt' || u === 'neu') && !this.istAsys(S).filter(id => id !== a.id).length) M.doppelEntstanden.at(-1).ursache = 'frueher-nutzer';   // Gegenstück nur durch frühere Fehlentscheidung
+        if (/nutzer/.test(u)) this.nutzerDoppel.add(S);   // Runde 3: Doppel aus einer falschen Benutzerentscheidung (z. B. Rückfrage „zusätzliche Anlage“ bei derselben Anlage)
+        if ((u === 'unbekannt' || u === 'neu') && !this.istAsys(S).filter(id => id !== a.id).length) { M.doppelEntstanden.at(-1).ursache = 'frueher-nutzer'; this.nutzerDoppel.add(S); }   // Gegenstück nur durch frühere Fehlentscheidung
         else if (u === 'unbekannt' || u === 'neu') F.push(`Doppel Anlage ${S} (${a.id} neben ${vorher.join(', ')}) ohne erkannten Grund (Datei ${q.datei}, Zeile ${q.zeile}, Einordnung ${u})`);
       }
     }
@@ -201,7 +202,7 @@ function kuendigWahl(P, L, T, politik, r, M) {
     const S = [...(T.A.get(a.id)?.keys() || [])], wirklich = S.length > 0 && S.every(x => gek.has(x));
     // Fix-Runde 2 (Ruling C): falscher Kündigungsvorschlag zählt wie eine Falschzusammenführung – außer als Folge einer früheren falschen Benutzerentscheidung
     // (Ist-Datensatz oder ein Gegenstück derselben Soll-Anlage nur durch eine Entscheidung „nutzer“ entstanden/zugeordnet)
-    const nutzerFolge = S.some(x => T.A.get(a.id)?.get(x) === 'nutzer' || T.istA(x).some(id => T.A.get(id)?.get(x) === 'nutzer'));
+    const nutzerFolge = S.some(x => T.nutzerDoppel.has(x) || T.A.get(a.id)?.get(x) === 'nutzer' || T.istA(x).some(id => T.A.get(id)?.get(x) === 'nutzer'));
     if (!wirklich) { M.kuendigung.falschVorgeschlagen.push({ liste: L.name, ist: a.id, soll: S, inListe: S.some(x => inListe.has(x)), nutzerFolge });
       if (!nutzerFolge) M.kuendigung.falschSystem.push({ ist: a.id, soll: S, inListe: S.some(x => inListe.has(x)), objekt: a.objekt, anr: a.anr, typ: a.typ }); }
     if (politik === 'richtig' && wirklich) wahl.add(a.id);
