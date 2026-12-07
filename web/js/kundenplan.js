@@ -880,6 +880,10 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
   const unsicher = z => z.kunde.stufe === 'klaerung' || z.status === 'fehler';
   const kerne = new Set(Z.flatMap(z => [...z.ob.filter(o => o.anr && (o.zuordnung?.stufe === 'klaerung' || o.rueckfrage || unsicher(z))).map(o => anrKern(o.anr)), ...(z.entfaellt || unsicher(z) ? [anrKern(z.w.anr)] : [])]).filter(Boolean));
   for (const a of dbA) if (a.anr && kerne.has(anrKern(a.anr))) aDa.add(a.id);
+  // Runde 4: Anlage mit derselben ANr und demselben Typ beim selben Kunden wie eine dieser Liste zugeordnete Anlage – mögliches Doppel (z. B. Rückfrage
+  // „zusätzliche Anlage“ bei einem umgezogenen Objekt), kein Wegfall: nicht vorschlagen (falscher Kündigungsvorschlag wiegt wie eine Falschzusammenführung)
+  const zwilling = new Set(); for (const id of Z.flatMap(z => z.ob.map(o => o.dbId).filter(Boolean))) { const a = aIdx.get(id); if (a && anrRein(a.anr)) zwilling.add(`${a._kunde}|${a.typ}|${anrRein(a.anr)}`); }
+  for (const a of dbA) if (anrRein(a.anr) && zwilling.has(`${a._kunde}|${a.typ}|${anrRein(a.anr)}`)) aDa.add(a.id);
   const kIdx = new Map(dbK.map(k => [k.id, k])), kNameV = id => kIdx.get(id)?.name || '';
   const fehlend = dbA.filter(a => !a.ehemalig && !aDa.has(a.id)).map(a => ({ id: a.id, bez: a.bez, typ: a.typ, anr: a.anr || '', objekt: a._o.name || '', kunde: kNameV(a._kunde), kundeInListe: kDa.has(a._kunde), vertrag: a.vertrag || '' }));
   // Kündigung je Anlage (Spec 4.6): nur Anlagen mit Vertrag; vorgeschlagen nur, wenn die Liste als vollständig gilt (sonst nur gezählt)
