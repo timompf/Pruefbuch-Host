@@ -154,7 +154,7 @@ export function aenderungenAus(P, wahl = {}, ctx = {}) {
         if (rf && rf.fall === 'ergaenzen' && rw === 'anr_ergaenzen' && ob.anr && !anrKern(a.anr)) fa.anr = ob.anr;   // Rückfrage: ANr trotz anderem Kunden ergänzen
         if (fa.vertrag === OHNE_VERTRAG && a.vertrag !== OHNE_VERTRAG) { fa.gekuendigt = kuendigVermerk(a); fa.soll = [false, false, false, false]; zl.kuendigungen = 1; }   // Kündigung laut Datei: bisherigen Stand merken, Quartale immer aus
         if (Object.keys(fa).length) {
-          fa.importiert = { ...(a.importiert && typeof a.importiert === 'object' ? a.importiert : {}), zuletzt: { datei, datum, zeile: z.zeile } };
+          fa.importiert = { ...(a.importiert && typeof a.importiert === 'object' ? a.importiert : {}), zuletzt: { datei, datum, zeile: z.zeile, ...(z.fp ? { fp: z.fp } : {}) } };
           op('anlage', a.id, fa, `Anlage ${a.bez || a.anr || a.id} (Zeile ${z.zeile})`, { anlagenGeaendert: 1, ...zl });
         }
         if (Object.keys(fo).length && a.objekt) { schutz(hol(a.objekt), fo); if (Object.keys(fo).length) op('objekt', a.objekt, fo, `Objekt (Zeile ${z.zeile})`, { objekteGeaendert: 1 }); }
@@ -209,7 +209,7 @@ export function aenderungenAus(P, wahl = {}, ctx = {}) {
       const aid = uid('anlage'); neuAnlage.set(`${z.zeile}|${ob.typ}`, aid);
       if (anrKern(ob.anr)) { const k = anrR(ob.anr); if (!neuMitAnr.has(k)) neuMitAnr.set(k, []); neuMitAnr.get(k).push(aid); }
       op('anlage', aid, { objekt: oid, typ: ob.typ, bez: `${kurz}${ob.anr ? ' ' + ob.anr : ''}`, anr: ob.anr, knr: z.knr || '', techniker: z.techniker, vertrag: z.vertrag || '', soll: z.soll || [true, true, true, true],
-        ...(z.intervall ? { intervall: z.intervall } : {}), zeit: z.zeit, hersteller: w.her || '', modell: w.typ || '', gruppen: [], netz: [], steuer: [], seiten: {}, importiert: { datei, datum, zeile: z.zeile } },
+        ...(z.intervall ? { intervall: z.intervall } : {}), zeit: z.zeit, hersteller: w.her || '', modell: w.typ || '', gruppen: [], netz: [], steuer: [], seiten: {}, importiert: { datei, datum, zeile: z.zeile, ...(z.fp ? { fp: z.fp } : {}) } },
       `neue Anlage ${ob.typName}${ob.anr ? ' ' + ob.anr : ''} (Zeile ${z.zeile})`, { anlagenNeu: 1 }, true);
     });
   }

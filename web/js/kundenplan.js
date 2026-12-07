@@ -5,7 +5,7 @@
 // Seit 1.6.0: Kundenerkennung nach Tabelle 4.3 der Spec (abgleich.js) mit Klärungsfällen; vorhandene Anschriften werden nie geändert.
 // Anlagenerkennung nach Tabelle 4.4 (anlagenabgleich.js); doppelte Anlagennummern werden zur Rückfrage (P.rueckfragen), nie zusammengeführt.
 import { nameSchluessel, nameVergleich, adresse, adrVergleich as adrVergleichN, anrKern, bezVergleich } from './abgleich.js';
-import { anlagenErkennen, anrRein, datenFp, datenWiderspruch } from './anlagenabgleich.js';
+import { anlagenErkennen, anrRein, datenFp, datenWiderspruch, zeilenFp } from './anlagenabgleich.js';
 import { OHNE_VERTRAG, mitVertrag } from './vertrag.js';
 
 export const MAX_ZEILEN = 5000;
@@ -651,6 +651,7 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
   const proK = new Map(); for (const a of dbA) { if (!proK.has(a._kunde)) proK.set(a._kunde, []); proK.get(a._kunde).push(a); }
   const eigene = z => z.kundeDb ? proK.get(z.kundeDb) || [] : [];
   for (const z of Z) for (const ob of z.ob) Object.assign(ob, { vorhanden: false, diff: [], dbId: null, doppelt: null, imObjekt: false, perAnr: false });
+  for (const z of Z) z.fp = zeilenFp(z);   // Runde 5 (C-1): Inhalts-Fingerabdruck der Zeile (Herkunft)
   const { benutzt } = anlagenErkennen(Z, dbA, { typen, extra: VL.typen || {}, fest: opt.anlageFest, herkunft: opt.herkunft || null });
   const tName = k => typen[k]?.name || k || '';
   const kName = id => (dbK.find(k => k.id === id) || {}).name || '';
@@ -863,7 +864,8 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
     if (z.status === 'fehler' || z.kunde.stufe === 'klaerung') continue;
     z.ob.forEach((ob, i) => {
       const zo = ob.zuordnung; if (ob.doppelt || zo?.stufe !== 'klaerung') return;
-      const basis = basisSchl(z, ob), schluessel = datenGetrennt(basis) ? `${basis}|d:${datenFp(z)}` : basis, f = klMap.get(schluessel), adr = z.adr;
+      // Runde 5 (C-1): Zeile ohne Herkunft neben einer Zeile mit Herkunft (gleiche ANr) – Schlüssel wie die Rückfrage „doppelte ANr“ („später“) des ersten Imports
+      const basis = basisSchl(z, ob), schluessel = zo.rfSchluessel ? ['anr_doppelt', kundeTeil(z), norm(z.w.bez) || '-', anrRein(ob.anr), ob.typ].join('|') : datenGetrennt(basis) ? `${basis}|d:${datenFp(z)}` : basis, f = klMap.get(schluessel), adr = z.adr;
       if (!f) { klMap.set(schluessel, { schluessel, art: 'anlage', grund: zo.grund, zeilen: [z.zeile], kandidaten: [...zo.kandidaten],
         import: { kunde: { name: z.w.name, nr: z.w.nr || '', nrs: [...z.nrs], kz: z.w.kz || '', strasse: adr?.strasse || '', plz: adr?.plz || '', ort: adr?.ort || '', dbId: z.kundeDb },
           zeilen: [{ zeile: z.zeile, ...z.roh }], anlage: { zeile: z.zeile, ob: i, typ: ob.typ, typName: ob.typName, anr: ob.anr, objekt: z.w.bez } } }); return; }

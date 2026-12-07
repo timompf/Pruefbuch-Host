@@ -15,6 +15,8 @@ const mehr = (m, k, v) => { if (!m.has(k)) m.set(k, []); m.get(k).push(v); };
  *  (Runde 3, D3: dann keine „doppelte Zeile“, sondern zwei Anlagen oder unklare Daten → Klärungsfall) */
 const DATEN = [z => z.techniker, z => z.vertrag, z => z.intervall, z => z.zeit, z => z.w?.her, z => z.w?.typ];
 const dw = v => String(v ?? '').trim().toLowerCase();
+/** Runde 5 (C-1): Fingerabdruck des normalisierten Zeileninhalts (alle gelesenen Felder, ohne Zeilennummer) – gespeichert in importiert.fp */
+export const zeilenFp = z => { const s = Object.keys(z.roh || {}).sort().map(k => `${k}=${String(z.roh[k] ?? '').replace(/\s+/g, ' ').trim().toLowerCase()}`).join('\u0001'); let a = 0x811c9dc5, b = 0x5bd1e995; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 0x01000193) >>> 0; b = Math.imul(b ^ c, 0x5bd1e995) >>> 0; } return a.toString(36) + b.toString(36); };
 export const datenFp = z => DATEN.map(f => dw(f(z))).join('/');
 export const datenWiderspruch = (a, b) => DATEN.some(f => { const x = dw(f(a)), y = dw(f(b)); return x && y && x !== y; });
 
@@ -30,10 +32,12 @@ export const datenWiderspruch = (a, b) => DATEN.some(f => { const x = dw(f(a)), 
  * Liefert { benutzt: Map(Anlage-ID → Zeile) }.
  */
 export function anlagenErkennen(Z, dbA, { typen = {}, extra = {}, fest = '', herkunft = null } = {}) {   // fest 'neu': Entscheidung der Klärungsliste „als neue Anlage“
-  // Runde 4 (C1): Herkunft (Datei + Importdatum + Zeile) – eine Anlage, die aus genau dieser Zeile derselben Datei am selben Tag angelegt bzw. zuletzt geändert wurde,
-  // ist bei gleichwertigen Kandidaten diese Zeile (Wiederholung desselben Imports ohne Änderung); keine Datenfelder, sonst bleibt der Klärungsfall
-  const herk = (x, a) => { if (!herkunft?.datei || !herkunft?.datum || a.typ !== x.ob.typ) return false; const i = a.importiert; return !!i && typeof i === 'object' && [i, i.zuletzt].some(q => q && q.datei === herkunft.datei && q.datum === herkunft.datum && q.zeile === x.z.zeile); };
-  const nurHerk = (x, L) => { const h = L.filter(a => herk(x, a)); return h.length === 1 ? h[0] : null; };
+  // Runde 4/5 (C1, C-1): Herkunft – eine Anlage, die am selben Tag aus derselben Datei aus einer Zeile mit genau diesem Inhalt (Fingerabdruck importiert.fp bzw.
+  // importiert.zuletzt.fp) angelegt bzw. zuletzt geändert wurde, ist bei gleichwertigen Kandidaten diese Zeile (Wiederholung, auch umsortiert, ohne Änderung).
+  // Die Zeilennummer entscheidet nur zwischen mehreren Anlagen mit gleichem Fingerabdruck. Keine Datenfelder; sonst (eingefügte/geänderte Zeile) Klärungsfall.
+  const herkQ = (x, a) => { if (!herkunft?.datei || !herkunft?.datum || !x.z.fp || a.typ !== x.ob.typ) return []; const i = a.importiert; return i && typeof i === 'object' ? [i, i.zuletzt].filter(q => q && q.datei === herkunft.datei && q.datum === herkunft.datum && q.fp === x.z.fp) : []; };
+  const herk = (x, a) => herkQ(x, a).length > 0, herkZeile = (x, a) => herkQ(x, a).some(q => q.zeile === x.z.zeile);
+  const nurHerk = (x, L) => { const h = L.filter(a => herk(x, a)); if (h.length === 1) return h[0]; const hz = h.filter(a => herkZeile(x, a)); return hz.length === 1 ? hz[0] : null; };
   // Indexe: Anlagen je Objekt, Objekte je Kunde und Kennbuchstaben/Nummern der Bezeichnung (nur dort kann ein Objekt gleich/ähnlich sein), ANr
   const proObj = new Map(), objIdx = new Map(), anrIdx = new Map();
   for (const a of dbA) {
@@ -112,10 +116,12 @@ export function anlagenErkennen(Z, dbA, { typen = {}, extra = {}, fest = '', her
   const zuteilen = (L, perAnr, reserviert = new Set()) => {
     const je = new Map(); for (const x of L) mehr(je, x.vorschlag.a.id, x);
     for (const [aid, xs] of je) {
-      // Runde 4 (C1): Datenfelder entscheiden nie zwischen mehreren Zeilen – mehrdeutig bleibt Klärungsfall; nur die Herkunft (Anlage aus genau einer dieser Zeilen
-      // derselben Datei am selben Tag angelegt) bestimmt die Zeile, die übrigen bleiben ohne Vorschlag (neu bzw. Rückfrage wie im ersten Import)
-      const hz = xs.length > 1 && !reserviert.has(aid) ? xs.filter(x => herk(x, x.vorschlag.a)) : [];
-      if (hz.length === 1) { for (const x of xs) if (x !== hz[0]) delete x.vorschlag; xs.splice(0, xs.length, hz[0]); }
+      // Runde 4/5 (C1, C-1): Datenfelder entscheiden nie zwischen mehreren Zeilen – mehrdeutig bleibt Klärungsfall; nur die Herkunft (Anlage aus genau einer dieser
+      // Zeilen – gleicher Inhalt – derselben Datei am selben Tag) bestimmt die Zeile. Die übrigen sind Klärungsfälle (eingefügte/geänderte Zeile): mit ANr „doppelte
+      // Anlagennummer“ (Schlüssel wie die Rückfrage „später“ des ersten Imports), ohne ANr „mehrere Zeilen zu einer Anlage“ – nie stilles Doppel
+      let hz = xs.length > 1 && !reserviert.has(aid) ? xs.filter(x => herk(x, x.vorschlag.a)) : [];
+      if (hz.length > 1) hz = hz.filter(x => herkZeile(x, x.vorschlag.a));
+      if (hz.length === 1) { for (const x of xs) if (x !== hz[0]) { if (x.ak) { klaerung(x, 'doppelte Anlagennummer', [x.vorschlag.a]); x.ob.zuordnung.rfSchluessel = true; } else klaerung(x, 'mehrere Zeilen zu einer Anlage', [x.vorschlag.a]); delete x.vorschlag; } xs.splice(0, xs.length, hz[0]); }
       else if (xs.length > 1 || reserviert.has(aid)) { for (const x of xs) klaerung(x, 'mehrere Zeilen zu einer Anlage', [x.vorschlag.a]); continue; }
       const [x] = xs, { a, ueber, grund, anrAnderswo } = x.vorschlag;
       x.ob.zuordnung = zuo('sicher', [a], grund, ueber, { dbId: aid, ...(anrAnderswo ? { anrAnderswo: true } : {}) }); x.ob.dbId = aid; x.ob.perAnr = perAnr; benutzt.set(aid, x.z.zeile);

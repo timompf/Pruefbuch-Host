@@ -52,7 +52,7 @@ const anlagenVon = (s, kid) => { const o = s.alle('objekt').filter(x => x.kunde 
   const alpha = s.alle('kunde').find(k => k.name === 'Alpha GmbH'), aA = anlagenVon(s, alpha.id)[0];
   pruefe(alpha.nr === '100' && alpha.strasse === 'Weg 1' && alpha.plz === '30159' && alpha.ort === 'Hannover', 'Kunde mit Anschrift', alpha);
   pruefe(aA.anr === '10357' && aA.bez === 'BMA 10357' && aA.techniker === 'Jörg Müller' && aA.vertrag === 'Basis' && aA.zeit === 2 && aA.hersteller === 'Esser' && aA.modell === 'IQ8'
-    && JSON.stringify(aA.importiert) === JSON.stringify({ datei: 'liste.xlsx', datum: '2026-12-06', zeile: 2 }), 'Anlage mit Feldern und importiert {datei, datum, zeile}', aA);
+    && JSON.stringify({ ...aA.importiert, fp: undefined }) === JSON.stringify({ datei: 'liste.xlsx', datum: '2026-12-06', zeile: 2 }) && /^[0-9a-z]+$/.test(aA.importiert.fp || ''), 'Anlage mit Feldern und importiert {datei, datum, zeile, fp (Runde 5: Inhalts-Fingerabdruck)}', aA);
   const vid = s.alle('anlage').find(a => a.typ === xk);
   pruefe(vid && vid.bez === 'Videoüberwac' && vid.anr === '' , 'Bezeichnung der Anlage aus dem Kürzel des neuen Typs', vid);
   pruefe(JSON.stringify(r.zahlen) === JSON.stringify({ ...r.zahlen, kundenNeu: 2, objekteNeu: 2, anlagenNeu: 3, typen: 1, kundenGeaendert: 0, anlagenGeaendert: 0 }), 'zahlen = geschriebene Datensätze', r.zahlen);
@@ -86,7 +86,7 @@ const anlagenVon = (s, kid) => { const o = s.alle('objekt').filter(x => x.kunde 
   pruefe(r.ok, 'Import 3 ok', r);
   pruefe(s.alle('kunde').length === 1 && s.alle('objekt').length === 1, 'kein neuer Kunde, Objekt „haus a.“ = „Haus A“ wiederverwendet', s.alle('objekt'));
   const a1 = s.hol('a1');
-  pruefe(a1.techniker === 'Jörg Müller' && a1.importiert.datei === 'alt.xlsx' && JSON.stringify(a1.importiert.zuletzt) === JSON.stringify({ datei: 'liste.xlsx', datum: '2026-12-06', zeile: 2 }), 'vorhandene Anlage geändert, importiert.zuletzt ergänzt', a1);
+  pruefe(a1.techniker === 'Jörg Müller' && a1.importiert.datei === 'alt.xlsx' && JSON.stringify({ ...a1.importiert.zuletzt, fp: undefined }) === JSON.stringify({ datei: 'liste.xlsx', datum: '2026-12-06', zeile: 2 }) && !!a1.importiert.zuletzt.fp, 'vorhandene Anlage geändert, importiert.zuletzt ergänzt (mit fp, Runde 5)', a1);
   pruefe(s.hol('o1').zone === '7', 'Zone am vorhandenen Objekt', s.hol('o1'));
   pruefe(A.ops.filter(o => o.op === 'aendern').map(o => o.id).sort().join() === 'a1,o1', 'geändert nur a1 und o1', A.ops.map(o => o.op + ':' + o.id));
   pruefe(Object.keys(A.stand).sort().join() === 'a1,k1,o1', 'stand: berührte und vorausgesetzte Datensätze (Kunde, Objekt, Anlage)', A.stand);
@@ -689,6 +689,29 @@ const anlagenVon = (s, kid) => { const o = s.alle('objekt').filter(x => x.kunde 
   pruefe(r.ok && P.zeilen[1].ob[0].zuordnung.stufe === 'klaerung' && s.alle('objekt').length === 2, 'R4/101-2853 erster Import: Klärungsfall, Objekt am neuen Standort aus der Rückfrage', [P.zeilen.map(x => x.ob[0].zuordnung), s.alle('objekt').length]);
   P = planen(s, rows, opt); A = aenderungenAus(P, wahlStandard(P), ctxFuer(s));
   pruefe(!A.ops.length, 'R4/101-2853 Wiederholung ohne Änderung', [A.ops.map(o => `${o.op} ${o.art}: ${o.grund}`), P.zeilen.map(x => x.ob[0].zuordnung)]);
+}
+// ---------- Runde 5, C-1 (Sonden a_herk/a2 des Re-Reviews): Herkunft nur mit gleichem Inhalts-Fingerabdruck der Zeile (importiert.fp); Zeilennummer nachrangig.
+// Dieselbe Datei am selben Tag umsortiert → 0 Änderungen; eingefügte bzw. geänderte Zeile → Klärungsfall, nie eine fremde Anlage überschreiben, kein stilles Doppel.
+{
+  const opt = { herkunft: { datei: 'c1.xlsx', datum: '2026-12-07' } }, ctx = { datei: 'c1.xlsx', datum: '2026-12-07' };
+  const wahlRf = P => ({ rueckfragen: Object.fromEntries(P.rueckfragen.map(r => [r.schluessel, 'zusaetzlich'])) });
+  const tech = s => s.alle('anlage').map(a => `${a.techniker}/${a.intervall}`).sort().join(',');
+  for (const anr of ['31420', '']) {
+    const r1 = z('Alpha GmbH', '100', 'Haus 3', { anr, tech: 'MUELLER JOERG', wint: '12' }), r2 = z('Alpha GmbH', '100', 'Haus 3', { anr, tech: 'FISCHER ANNA', wint: '6' }), r0 = z('Alpha GmbH', '100', 'Haus 3', { anr, tech: 'SCHULZ PETER', wint: '3' });
+    const basis = rows => { const s = speicherNeu([]); const P = planen(s, rows, opt), A = aenderungenAus(P, wahlStandard(P, wahlRf(P)), ctxFuer(s, ctx)); anwenden(A.ops, s, { stand: A.stand }); return s; };
+    let s = basis([r1, r2]); const vor = tech(s);
+    let P = planen(s, [r2, r1], opt), A = aenderungenAus(P, wahlStandard(P, wahlRf(P)), ctxFuer(s, ctx));
+    pruefe(!A.ops.length, `C-1 anr='${anr}' umsortiert: 0 Änderungen`, [A.ops.map(o => `${o.op} ${o.art}: ${o.grund}`), P.zeilen.map(x => x.ob[0].zuordnung)]);
+    s = basis([r1, r2]);
+    P = planen(s, [r0, r1, r2], opt); A = aenderungenAus(P, wahlStandard(P, wahlRf(P)), ctxFuer(s, ctx)); anwenden(A.ops, s, { stand: A.stand });
+    pruefe(tech(s) === vor && s.alle('anlage').length === 2 && P.zeilen[0].ob[0].zuordnung.stufe === 'klaerung', `C-1 anr='${anr}' Zeile davor eingefügt: keine Anlage überschrieben, eingefügte Zeile Klärungsfall`, [tech(s), vor, P.zeilen.map(x => x.ob[0].zuordnung)]);
+    for (const rows of [[r1, r0], [r0, r1]]) {   // Sonde a2: eine Anlage (aus r1), eine weitere Zeile r0 eingefügt
+      s = basis([r1]); const v1 = tech(s);
+      P = planen(s, rows, opt); A = aenderungenAus(P, wahlStandard(P, wahlRf(P)), ctxFuer(s, ctx)); anwenden(A.ops, s, { stand: A.stand });
+      const z0 = P.zeilen.find(x => x.w.tech === 'SCHULZ PETER');
+      pruefe(tech(s) === v1 && s.alle('anlage').length === 1 && z0.ob[0].zuordnung.stufe === 'klaerung', `C-1 anr='${anr}' eine Anlage + eingefügte Zeile (${rows[0] === r1 ? 'danach' : 'davor'}): weder überschrieben noch stilles Doppel`, [tech(s), v1, s.alle('anlage').length, P.zeilen.map(x => x.ob[0].zuordnung)]);
+    }
+  }
 }
 console.log(`Übernahme: ${ok} bestanden, ${nok} fehlgeschlagen`);
 process.exit(nok ? 1 : 0);
