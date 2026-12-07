@@ -104,5 +104,7 @@ t(['Autohaus Lange|Auothaus Lange', 'Ute Lindemann|Ute Lindemnan', 'Nordlicht Ba
 t(A.nameVergleich('Müller GmbH', 'Meyer GmbH').stufe === 'verschieden' && A.nameVergleich('Hartmann Logistik', 'Hartwig Logistik').stufe === 'verschieden' && A.nameVergleich('Lindemann Bau', 'Lindner Bau').stufe === 'verschieden', 'C1 andere Namen bleiben verschieden', [A.nameVergleich('Hartmann Logistik', 'Hartwig Logistik'), A.nameVergleich('Lindemann Bau', 'Lindner Bau')]);
 // Fix-Runde 1 (Review Task 9, Punkt 5): „u.“ bleibt „und“ (Spec 4.2), auch zwischen Buchstabenkürzeln
 t(A.nameVergleich('H. u. K. Bau GmbH', 'H & K Bau GmbH').stufe === 'gleich' && A.nameVergleich('H. u. K. Bau GmbH', 'H und K Bau GmbH').stufe === 'gleich' && A.nameVergleich('A. u. B. Elektro', 'A & B Elektro').stufe === 'gleich' && A.nameSchluessel('Alpha G.m.b.H.').rf === 'gmbh', 'N1b „u.“ zwischen Kürzeln = und', ['H. u. K. Bau GmbH', 'A. u. B. Elektro'].map(A.nameSchluessel));
+// Fix-Runde 2 (Simulator Seed 2, Liste 8): zusammengeschrieben + Tippfehler („Wohnbau Kuhmlann“ ↔ „Wohnbaukuhlmann“) ist ähnlich (Vergleich in Lesereihenfolge)
+t(A.nameVergleich('Wohnbau Kuhmlann e.V.', 'Wohnbaukuhlmann e.V.').stufe === 'aehnlich' && A.nameVergleich('Bau Meyer GmbH', 'Meyerbau GmbH').stufe === 'verschieden', 'N2 zusammengeschrieben mit Tippfehler ähnlich', [A.nameVergleich('Wohnbau Kuhmlann e.V.', 'Wohnbaukuhlmann e.V.'), A.nameVergleich('Bau Meyer GmbH', 'Meyerbau GmbH')]);
 
 console.log(`Abgleich: ${ok} bestanden, ${nok} fehlgeschlagen`); process.exit(nok ? 1 : 0);
