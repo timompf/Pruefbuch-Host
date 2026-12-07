@@ -614,7 +614,9 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
     z.m.push(['warnung', `Anlagennummer ${ob.anr} gibt es schon: ${b ? `${aText(b)} von „${vorh.kunde}“` : `Zeile ${vorh.zeile} (${tName(vorh.typ)}, Objekt „${vorh.objekt}“)`}. Rückfrage: Standard ist ${fall === 'ergaenzen'
       ? '„ohne Anlagennummer“ (die Anlage wird zugeordnet, die Nummer nicht ergänzt)' : '„zusätzliche Anlage“ (eigene Anlage mit derselben Nummer)'}; nie zusammengeführt.`]);
   };
-  const bestMit = (z, ak, ohne) => ak ? (anrIdx.get(ak) || []).filter(a => a.id !== ohne).sort((x, y) => (x._kunde !== z.kundeDb) - (y._kunde !== z.kundeDb) || String(x.id).localeCompare(String(y.id))) : [];
+  // vorhandene Anlage der Rückfrage: eigener Kunde vor fremdem, gleich/ähnlich benanntes Objekt vor anderem (Runde 3: sonst zeigt die Rückfrage die falsche Anlage)
+  const objFern = (z, a) => bezVergleich(a._o.name || '', z.w.bez).stufe === 'verschieden';
+  const bestMit = (z, ak, ohne) => ak ? (anrIdx.get(ak) || []).filter(a => a.id !== ohne).sort((x, y) => (x._kunde !== z.kundeDb) - (y._kunde !== z.kundeDb) || objFern(z, x) - objFern(z, y) || String(x.id).localeCompare(String(y.id))) : [];
   const aehnlicheAnr = (z, ob) => {   // Spec 4.2: ähnliche Anlagennummer im Bestand (führende Nullen/Trennzeichen) nur als Hinweis
     const ak = anrRein(ob.anr); if (!ak) return;
     const L = (kernIdx.get(anrKern(ob.anr)) || []).filter(a => anrRein(a.anr) !== ak && a.id !== ob.dbId);
