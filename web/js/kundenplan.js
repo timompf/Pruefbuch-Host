@@ -450,11 +450,19 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
   // Zeilen ohne Nr. gehören zum ersten Teil mit verträglicher Anschrift, sonst bilden sie (nach Anschrift) eigene Teile
   for (const [nk, L] of Object.entries(G)) {
     const teile = [], nrTeil = new Map(), ohne = [];
-    for (const z of L) { const n = z.w.nr && NR_OK.test(z.w.nr) ? z.w.nr.toLowerCase() : ''; if (!n) { ohne.push(z); continue; } if (!nrTeil.has(n)) { nrTeil.set(n, { zeilen: [], adr: null }); teile.push(nrTeil.get(n)); } const t = nrTeil.get(n); t.zeilen.push(z); t.adr = t.adr || z.adr; }
+    for (const z of L) { const n = z.w.nr && NR_OK.test(z.w.nr) ? z.w.nr.toLowerCase() : ''; if (!n) { ohne.push(z); continue; } if (!nrTeil.has(n)) { nrTeil.set(n, { zeilen: [], adr: null, n }); teile.push(nrTeil.get(n)); } const t = nrTeil.get(n); t.zeilen.push(z); t.adr = t.adr || z.adr; }
     if (!teile.length) continue;   // ganz ohne Kunden-Nr.: Gruppe nur über den Namen (wie bisher)
     const vertraeglich = (a, b) => !a.adr || !b.adr || adrVergleich(a.adr, b.adr) !== 'widerspruch';
+    // Ruling B (Fix-Runde 2, Tabelle 4.3): eine im Bestand unbekannte Kunden-Nr. gehört nur dann zum selben Kunden wie eine andere Nr. der Gruppe,
+    // wenn beide Anschriften befüllt und gleich sind – sofern der Bestand den Namen oder eine der Nrn. kennt (sonst z. B. gleichnamiger Zwilling ohne Anschrift)
+    const streng = !!(dbName[nk] || []).length || teile.some(t => dbNr[t.n]);
+    const nrVertraeglich = (a, b) => {
+      if (!vertraeglich(a, b)) return false;
+      if (!streng || !a.n || !b.n || a.n === b.n || (dbNr[a.n] && dbNr[b.n])) return true;
+      return !!(a.adr && b.adr) && adrVergleich(a.adr, b.adr) === 'gleich';
+    };
     const C = [];
-    for (const t of teile) { const c = C.find(c => c.every(x => vertraeglich(x, t))); if (c) c.push(t); else C.push([t]); }
+    for (const t of teile) { const c = C.find(c => c.every(x => nrVertraeglich(x, t))); if (c) c.push(t); else C.push([t]); }
     for (const z of ohne.filter(z => z.adr)) {   // mit Anschrift: zum einzigen verträglichen Teil, sonst eigener Teil
       const t = { zeilen: [z], adr: z.adr }, passt = C.filter(c => c.every(x => vertraeglich(x, t)));
       if (passt.length === 1) passt[0].push(t); else if (!passt.length) C.push([t]); else (C.unklar = C.unklar || []).push(z);

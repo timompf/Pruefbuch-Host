@@ -672,6 +672,24 @@ pruefe(!rk(p), '„keine“ bei gekündigter Anlage: keine Reaktivierung');
   p = kundenPlanen([H, zA('Geb. C', 'Brandmeldeanlage', '50014')], {}, dbAn([{ id: 'g1', objekt: 'oa', typ: 'BMA', anr: '5001' }], [{ ...OA, aliase: [] }]));
   pruefe(zu(p).stufe === 'klaerung' && zu(p).grund === 'neue Anlagennummer?' && zu(p).kandidaten.join() === 'g1', `(b) Objekt ähnlich + andere ANr → Klärungsfall (${JSON.stringify(zu(p))})`);
 }
+// Fix-Runde 2, Ruling B: unbekannte weitere Kunden-Nr. – nie sicher nur über den Namen; sicher nur bei gleichem Namen UND gleicher, beidseitig befüllter Anschrift
+{
+  const dbZ = DB({ kunden: [{ id: 'z8', name: 'Spedition Ohlendorf e.K.', nr: '21834', strasse: 'Eichenweg 163', plz: '26121', ort: 'Oldenburg' }] });
+  const OL = { str: 'Eichenweg 163', ort: '26121 Oldenburg' };
+  // gleichnamiger Zwilling ohne Anschrift mit unbekannter Nr. + Zeile des Bestandskunden: nicht zusammenlegen, Zwilling nicht sicher zum Bestandskunden
+  p = kundenPlanen([H, z('Spedition Ohlendorf e.K.', '49798', 'Halle 3', { str: '', ort: '', anr: 'B1' }), z('Spedition Ohlendorf e.K.', '21834', 'Lager', { ...OL, anr: 'B2' })], {}, dbZ);
+  pruefe(kd(p, 1).stufe === 'sicher' && kd(p, 1).dbId === 'z8' && kd(p, 0).stufe !== 'sicher' && p.zeilen[0].gk !== p.zeilen[1].gk && !p.zeilen.some(x => (x.kdiff || []).some(d => d.k === 'nrs')),
+    `B: Zwilling ohne Anschrift mit unbekannter Nr. nicht in den Bestandskunden (${JSON.stringify(p.zeilen.map(x => [x.gk, x.kunde, x.kdiff]))})`);
+  // dieselbe Zeile allein (nur Name gleich, Anschrift fehlt): Klärungsfall
+  p = kundenPlanen([H, z('Spedition Ohlendorf e.K.', '49798', 'Halle 3', { str: '', ort: '', anr: 'B1' })], {}, dbZ);
+  pruefe(kd(p).stufe === 'klaerung' && kd(p).kandidaten.join() === 'z8', `B: unbekannte Nr., nur Name gleich → Klärungsfall (${JSON.stringify(kd(p))})`);
+  // unbekannte Nr. mit gleichem Namen und gleicher, beidseitig befüllter Anschrift: weiterhin ein Kunde (mehrere Nrn.)
+  p = kundenPlanen([H, z('Spedition Ohlendorf e.K.', '49798', 'Halle 3', { ...OL, anr: 'B1' }), z('Spedition Ohlendorf e.K.', '21834', 'Lager', { ...OL, anr: 'B2' })], {}, dbZ);
+  pruefe(kd(p, 0).stufe === 'sicher' && kd(p, 0).dbId === 'z8' && p.zeilen[0].gk === p.zeilen[1].gk, `B: unbekannte Nr. mit gleicher Anschrift → ein Kunde (${JSON.stringify(p.zeilen.map(x => [x.gk, x.kunde]))})`);
+  // unbekannte Nr. mit Anschrift „ergänzbar“ (nur Ort) neben bekannter Nr.: nicht sicher zusammenlegen
+  p = kundenPlanen([H, z('Spedition Ohlendorf e.K.', '49798', 'Halle 3', { str: '', ort: '26121 Oldenburg', anr: 'B1' }), z('Spedition Ohlendorf e.K.', '21834', 'Lager', { ...OL, anr: 'B2' })], {}, dbZ);
+  pruefe(kd(p, 0).stufe !== 'sicher' && p.zeilen[0].gk !== p.zeilen[1].gk, `B: unbekannte Nr., Anschrift nur ergänzbar → kein sicherer Kunde (${JSON.stringify(p.zeilen.map(x => [x.gk, x.kunde]))})`);
+}
 // Fix-Runde 1 (Simulator, große Läufe): Datei über MAX_ZEILEN wird abgeschnitten – die nicht gelesenen Zeilen dürfen keine Kündigung auslösen
 {
   const { MAX_ZEILEN } = await import('../web/js/kundenplan.js');
