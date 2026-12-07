@@ -138,7 +138,11 @@ export function anlagenErkennen(Z, dbA, { typen = {}, extra = {}, fest = '' } = 
     else if (Vg.length) klaerung(x, 'neue Anlagennummer?', Vg);
     else if (La.length) klaerung(x, 'Objekt ähnlich', La);
     else if (Ka.some(a => rel(a) === 'verschieden')) klaerung(x, 'neue Anlagennummer?', Ka.filter(a => rel(a) === 'verschieden'));   // Objekt ähnlich, Typ gleich, ANr verschieden: nie stillschweigend neu (Fix-Runde 1)
-    else { const Lc = Kc.filter(a => ['leer', 'aehnlich'].includes(rel(a))); if (Lc.length) klaerung(x, 'Objekt ähnlich', Lc); }   // Rückfall wie oben
+    else {   // Rückfall wie oben; andere ANr nur, wenn kein Objekt zum Standort passt (Objekt umgezogen und ANr gewechselt: im Zweifel Klärung, Fix-Runde 2)
+      const Lc = Kc.filter(a => ['leer', 'aehnlich'].includes(rel(a))), keinPassendes = ![...objekte(x).values()].some(s => GA.has(s));
+      if (Lc.length) klaerung(x, 'Objekt ähnlich', Lc);
+      else if (keinPassendes && Kc.some(a => rel(a) === 'verschieden')) klaerung(x, 'Objekt ähnlich', Kc.filter(a => rel(a) === 'verschieden'));
+    }
   }
   const reserviert = new Set(offen.flatMap(x => x.ob.zuordnung?.stufe === 'klaerung' ? x.ob.zuordnung.kandidaten : []));
   zuteilen(v2, false, reserviert);
