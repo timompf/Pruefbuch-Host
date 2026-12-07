@@ -741,7 +741,7 @@ def a_testlisten(ctx, st):
         W = L["erwartet"]; zz = z["zahlen"]
         beob = {"kundenNeu": zz["kundenNeu"], "objekteNeu": zz["objekteNeu"], "anlagenNeu": zz["anlagenNeu"], "anlagenGeaendert": zz["anlagenGeaendert"], "kundenGeaendert": zz["kundenGeaendert"], "reaktivierungen": zz["reaktivierungen"],
                 "klaerungenNeu": zz["klaerungenNeu"], "rueckfragen": z["rf"], "kuendigungVorgeschlagen": len([x for x in z["kuend"] if x not in vorher]),   # Anlagen aus früheren Abschnitten (vorher) zählen nicht
-                 "fehlerzeilen": z["fehler"]}
+                 "kuendigungLautDatei": zz["kuendigungen"], "fehlerzeilen": z["fehler"]}
         soll = {k: W[k] for k in beob}
         pruef(beob == soll, "%s: Zahlen der Vorschau = Simulator (neue Kunden/Anlagen, Klärungsfälle, Rückfragen, Kündigungsvorschläge)" % name, [beob, soll])
         erg.append({"liste": name, "erwartet": soll, "beobachtet": beob})
