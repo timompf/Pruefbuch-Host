@@ -111,6 +111,8 @@ function anschrift(s, o, m, pf) {
   else if (!/\d/.test(s)) m.push(['warnung', `${pf}: Die Hausnummer fehlt („${s}“); die Anschrift wird so übernommen.`]);
   return { strasse: s, plz, ort };
 }
+/** Änderung „abgeleitete Objektanschrift (Kundenanschrift) durch echten Standort ersetzen“: art 'ergaenzt', einzeln abwählbar (Controller-Ruling Fix-Runde 1) */
+const ersetzeAbgeleitet = (o, st) => ({ k: 'oadr', feld: 'Objektanschrift (bisher von der Kundenanschrift übernommen)', alt: adrText(o), neu: adrText(st), wert: { strasse: txt(st.strasse), plz: txt(st.plz), ort: txt(st.ort) }, ziel: 'objekt', art: 'ergaenzt', ersetzt: true });
 const adrText = a => a ? [a.strasse, [a.plz, a.ort].filter(Boolean).join(' ')].filter(Boolean).join(', ') : '';
 const adrN = a => adresse(a?.strasse, a?.plz, a?.ort);
 const adrSchl = n => `${n.str}|${n.nr}|${n.plz}|${n.ort}`;
@@ -545,7 +547,8 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
   for (const z of Z) {   // Objektanschrift
     const kAdr = z.adr || (z.kundeDb ? (({ strasse, plz, ort }) => ({ strasse, plz, ort }))(dbK.find(k => k.id === z.kundeDb) || {}) : null);
     if (z.stand && kAdr && adrVergleich(z.stand, kAdr) === 'gleich') z.m.push(['info', 'Standort entspricht der Kundenanschrift.']);
-    if (!z.stand) { z.objAdr = kAdr ? { ...kAdr } : null; if (!z.w.sstr && !z.w.sort) z.m.push(['info', 'Kein Standort angegeben: Das Objekt erhält die Kundenanschrift.']); }
+    // ohne Standort erhält ein neues Objekt die Kundenanschrift, gekennzeichnet als abgeleitet (objekt.adresseVomKunden): ein späterer echter Standort ersetzt sie
+    if (!z.stand) { z.objAdr = kAdr ? { ...kAdr } : null; z.objAdrVomKunde = !!kAdr && !adrLeer(kAdr); if (!z.w.sstr && !z.w.sort) z.m.push(['info', 'Kein Standort angegeben: Das Objekt erhält die Kundenanschrift.']); }
     else z.objAdr = z.stand;
   }
   // doppelte Anlagennummern in der Datei
@@ -649,7 +652,8 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
         if (z.knr && norm(a.knr) !== norm(z.knr) && z.nrs.length > 1) add('knr', 'Kunden-Nr. der Anlage', a.knr, z.knr);
         if (w.fz && norm(a._o.zone) !== norm(w.fz)) add('zone', 'Zone', a._o.zone, w.fz, w.fz, 'objekt');
         if (ob.perAnr && w.bez && norm(a._o.name) !== ok && oNamen.get(a.objekt)?.size === 1 && !dbO.some(o => o.kunde === a._kunde && o.id !== a.objekt && norm(o.name) === ok)) add('oname', 'Objektbezeichnung', a._o.name, w.bez, w.bez, 'objekt');
-        if (z.stand) {   // vorhandene Objektanschrift bleibt: Widerspruch = Konflikt, nur leere Felder werden ergänzt
+        if (z.stand && a._o.adresseVomKunden && !adrLeer(z.stand)) { if (adrVergleich(z.stand, a._o) !== 'gleich') ob.diff.push(ersetzeAbgeleitet(a._o, z.stand)); }   // abgeleitete Anschrift: echter Standort ersetzt sie
+        else if (z.stand) {   // vorhandene Objektanschrift bleibt: Widerspruch = Konflikt, nur leere Felder werden ergänzt
           if (adrVergleich(z.stand, a._o) === 'widerspruch') { const t = `Objektanschrift von „${a._o.name || w.bez}“ weicht ab (vorhanden: „${adrText(a._o)}“, Datei: „${adrText(z.stand)}“): Die vorhandene Anschrift bleibt.`; if (!z.m.some(x => x[1] === t)) z.m.push(['konflikt', t]); }
           else { const e = adrErgaenzt(a._o, z.stand); if (e) ob.diff.push({ k: 'oadr', feld: 'Objektanschrift', alt: adrText(a._o), neu: adrText(e), wert: e, ziel: 'objekt', art: 'ergaenzt' }); }
         }
@@ -666,7 +670,8 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
       if (oV) {   // neue Anlage im vorhandenen Objekt: Zone und leere Objektanschrift wie bei einer vorhandenen Anlage (sonst ergänzt erst die Wiederholung)
         ob.imObjekt = true; ob.objektDb = oV.id; z.m.push(['info', `Neue Anlage ${nm} im vorhandenen Objekt „${w.bez}“.`]);
         if (w.fz && norm(oV.zone) !== norm(w.fz)) ob.diff.push({ k: 'zone', feld: 'Zone', alt: txt(oV.zone), neu: w.fz, wert: w.fz, ziel: 'objekt', art: txt(oV.zone) ? 'geaendert' : 'ergaenzt' });
-        if (z.stand) {
+        if (z.stand && oV.adresseVomKunden && !adrLeer(z.stand)) { if (adrVergleich(z.stand, oV) !== 'gleich') ob.diff.push(ersetzeAbgeleitet(oV, z.stand)); }
+        else if (z.stand) {
           if (adrVergleich(z.stand, oV) === 'widerspruch') { const t = `Objektanschrift von „${oV.name || w.bez}“ weicht ab (vorhanden: „${adrText(oV)}“, Datei: „${adrText(z.stand)}“): Die vorhandene Anschrift bleibt.`; if (!z.m.some(x => x[1] === t)) z.m.push(['konflikt', t]); }
           else { const e = adrErgaenzt(oV, z.stand); if (e) ob.diff.push({ k: 'oadr', feld: 'Objektanschrift', alt: adrText(oV), neu: adrText(e), wert: e, ziel: 'objekt', art: 'ergaenzt' }); }
         }

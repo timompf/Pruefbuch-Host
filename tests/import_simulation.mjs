@@ -5,6 +5,7 @@
 // Aufruf: node tests/import_simulation.mjs [--seed N] [--laeufe K] [--gross] [--listen n] [--still] [--politik richtig,spaeter,zufaellig] [--bis k]
 //   ohne Angaben: Seeds 1–20 (Standard-Seed 1, 20 Läufe); --seed N allein: nur Seed N; --seed N --laeufe K: Seeds N … N+K−1
 //   --politik: nur diese Politiken; --bis k: nur die ersten k Listen (Fehlersuche; Umgebungsvariable SIM_DEBUG=seed:politik:liste:zeile[:zeile…] zeigt Zeilen)
+//   Konvergenz: jede Liste wird ein zweites Mal übernommen (0 Änderungen einschl. Klärungsfälle, nur Importprotokoll) und ein drittes Mal geplant (0).
 //   --gross: drei große Läufe (Seeds 101–103; 1 650 Kunden, vollständige Listen ≈ 4 500–4 950 Zeilen, ein Kunde mit 100 Anlagen); --listen n: Listen je Lauf (Standard 12, groß 4)
 // Ergebnis je Seed: tests/ergebnisse/import-<seed>.json; Ausgabe je Liste und Summe. Exit 1 bei Falschzusammenführung (durch das Programm)
 // oder Integritätsfehler; Fehlentscheidungen der Zufallspolitik werden getrennt gezählt (Benutzerfehler, kein Programmfehler).
@@ -21,7 +22,7 @@ import { kundenPlanen, FELDER_EDIT, KOPF } from '../web/js/kundenplan.js';
 import { aenderungenAus } from '../web/js/importaenderungen.js';
 import { anwenden, FEHLER_STAND } from '../web/js/importuebernahme.js';
 import * as KL from '../web/js/klaerung.js';
-import { nameSchluessel, adresse, anrKern } from '../web/js/abgleich.js';
+import { nameSchluessel, nameVergleich, adresse, anrKern } from '../web/js/abgleich.js';
 import * as G from './import_generator.mjs';
 import { speicherNeu, zustand } from './helfer/speicher.mjs';
 
@@ -87,7 +88,8 @@ class Soll {
       const vorher = [...S].flatMap(x => this.istK(x)).filter(id => id !== k.id);
       for (const x of S) this.setzK(k.id, x, her);
       if (S.size > 1) { M.fpKunde.push({ quelle: her === 'nutzer' ? 'nutzer' : kontext, ist: k.id, soll: [...S], grund: 'neuer Kunde aus Zeilen verschiedener Firmen' }); }
-      if (vorher.length) { const u = kontext === 'entscheidung' ? (her === 'nutzer' ? 'entscheidung-nutzer' : 'entscheidung') : (M.fnKundeIds.has([...S][0]) ? 'FN' : 'unbekannt'); M.doppelEntstanden.push({ art: 'kunde', soll: [...S], ist: k.id, ursache: u });
+      if (vorher.length) { let u = kontext === 'entscheidung' ? (her === 'nutzer' ? 'entscheidung-nutzer' : 'entscheidung') : (M.fnKundeIds.has([...S][0]) ? 'FN' : 'unbekannt');
+        if (u === 'unbekannt' && ![...S].flatMap(x => this.istKsys(x)).filter(id => id !== k.id).length) u = 'frueher-nutzer';   // Gegenstück nur durch frühere Fehlentscheidung M.doppelEntstanden.push({ art: 'kunde', soll: [...S], ist: k.id, ursache: u });
         if (u === 'unbekannt') F.push(`Doppel Kunde ${[...S].join('/')} (${k.id} neben ${vorher.join(', ')}) ohne erkannten Grund`); }
     }
   }
@@ -284,7 +286,12 @@ function pruefen(s, T, L, F, M, ADR, HIST, stufe) {
   // Anschriften: vorhandene Angaben bleiben, leere dürfen ergänzt werden
   for (const art of ['kunde', 'objekt']) for (const x of alle(art)) {
     const alt = ADR.get(x.id);
-    if (!alt) { ADR.set(x.id, { strasse: x.strasse || '', plz: x.plz || '', ort: x.ort || '' }); continue; }
+    if (!alt) { ADR.set(x.id, { strasse: x.strasse || '', plz: x.plz || '', ort: x.ort || '', abgeleitet: !!x.adresseVomKunden }); continue; }
+    if (alt.abgeleitet) {   // abgeleitete Objektanschrift (Kundenanschrift) darf durch den echten Standort ersetzt werden; danach gilt sie als eigene
+      if (['strasse', 'plz', 'ort'].some(f => (x[f] || '') !== alt[f])) M.ergaenzt.ersetzt = (M.ergaenzt.ersetzt || 0) + 1;
+      ADR.set(x.id, { strasse: x.strasse || '', plz: x.plz || '', ort: x.ort || '', abgeleitet: !!x.adresseVomKunden }); continue;
+    }
+    if (x.adresseVomKunden) F.push(`${stufe}: ${art} ${x.id} mit eigener Anschrift wurde als abgeleitet markiert`);
     for (const f of ['strasse', 'plz', 'ort']) {
       const n = x[f] || '';
       if (alt[f] && n !== alt[f]) F.push(`${stufe}: Anschrift ${art} ${x.id} geändert: ${f} „${alt[f]}“ → „${n}“`);
@@ -416,7 +423,16 @@ function lauf(welt, listen, politik, seed, { injektion = false, still = true } =
     const wdh = A2.ops.filter(o => !o.protokoll), wdhStamm = wdh.filter(o => o.art !== 'klaerung'), wdhKl = wdh.filter(o => o.art === 'klaerung');
     const wdhText = L_ => L_.slice(0, 5).map(o => `${o.op} ${o.art} ${o.id}: ${o.grund} ${opDiff(s, o)}`).join(' | ');
     if (wdhStamm.length) F.push(`Wiederholung: ${wdhStamm.length} Stammdatenänderungen (${wdhText(wdhStamm)})`);
+    if (wdhKl.length) F.push(`Wiederholung: ${wdhKl.length} Klärungsfall-Änderungen (${wdhText(wdhKl)})`);   // Fix-Runde 1: Konvergenz einschließlich Klärungsfälle
     const wdhKlaerung = wdhKl.map(o => `${o.op} ${o.grund}: ${opDiff(s, o)}`.slice(0, 300));
+    // Konvergenz: die zweite Übernahme wird angewendet (falls sie doch etwas enthält), eine dritte muss ebenfalls 0 Änderungen ergeben
+    let dritte = 0;
+    if (wdh.length) {
+      const R2 = anwenden(A2.ops, s, { stand: A2.stand }); if (!R2.ok) F.push(`zweite Übernahme fehlgeschlagen: ${R2.fehler}`); else T.registrieren('import', F, M);
+      const P3x = kundenPlanen(G.tabelle(L), opt, dbAus(s)), A3x = aenderungenAus(P3x, { ...w2, rueckfragen: gleicheWahl(P3x), kuendigen: new Set() }, { ...ctx, uid: art => `w${art[0]}${++zaehler}` });
+      dritte = A3x.ops.filter(o => !o.protokoll).length;
+      if (dritte) F.push(`Dritte Übernahme: ${dritte} Änderungen (${wdhText(A3x.ops.filter(o => !o.protokoll))})`);
+    }
     Z.wiederholung = ms(t0);
     const F1 = []; pruefen(s, T, L, F1, M, ADR, HIST, 'nach Import'); F.push(...F1);
     // Klärungsfälle entscheiden
@@ -437,13 +453,16 @@ function lauf(welt, listen, politik, seed, { injektion = false, still = true } =
     const zeile = { liste: L.name, vollstaendig: L.vollstaendig, zeilen: L.zeilen.length, ops: datenOps, zahlen: R.zahlen, kunden: M.kunden, anlagen: M.anlagen, fpKunden: sysFp.kunden, fpAnlagen: sysFp.anlagen,
       fnKunden: M.kunden.fn, fnAnlagen: M.anlagen.fn, fnDetails: { kunden: M.fnKunde, anlagen: M.fnAnlage }, fehlerzeilen: M.fehlerzeilen, kuendigung: M.kuendigung, reaktivierungen: M.reaktivierungen,
       entscheidungen: M.entscheidungen, klaerungGruende: M.gruende, doppelEntstanden: M.doppelEntstanden, doppel, offeneKlaerungen: { kunde: offen.filter(k => k.art === 'kunde').length, anlage: offen.filter(k => k.art === 'anlage').length },
-      klaerungenGesamt: s.alle('klaerung').length, ergaenzt: M.ergaenzt, wiederholungOps: wdhStamm.length, wiederholungKlaerungOps: wdhKl.length, wiederholungKlaerung: wdhKlaerung, wiederholungNachKlaerungOps: wdh3.length,
+      klaerungenGesamt: s.alle('klaerung').length, ergaenzt: M.ergaenzt, wiederholungOps: wdhStamm.length, wiederholungKlaerungOps: wdhKl.length, wiederholungKlaerung: wdhKlaerung, dritteUebernahmeOps: dritte, wiederholungNachKlaerungOps: wdh3.length,
       wiederholungNachKlaerung: wdh3.slice(0, 5).map(o => `${o.op} ${o.art} ${o.id}: ${o.grund}`), fehlerinjektion: inj, veralteterStand: stand, zeitenMs: Z, fehler: F };
     ergebnis.listen.push(zeile);
     ergebnis.fehler.push(...F.map(x => `${L.name}: ${x}`));
     if (!still) console.log(`  ${politik.padEnd(9)} ${L.name.padEnd(28)} Zeilen ${String(L.zeilen.length).padStart(4)} | K sicher ${M.kunden.sicher}/neu ${M.kunden.neu}/kl ${M.kunden.klaerung} FP ${sysFp.kunden} FN ${M.kunden.fn} | A sicher ${M.anlagen.sicher}/neu ${M.anlagen.neu}/kl ${M.anlagen.klaerung}/rf ${M.anlagen.rueckfragen} FP ${sysFp.anlagen} FN ${M.anlagen.fn} | Fehler ${F.length} | ${Z.planen} ms`);
   }
   ergebnis.endbestand = kanon(s, T);
+  // Soll-Anlagen, die ein offener Klärungsfall betrifft (Zeile des Falls oder Kandidat): ihre Felder können je nach Reihenfolge aus verschiedenen Listen stammen
+  ergebnis.offen = [...new Set(s.alle('klaerung').filter(k => k.status !== 'erledigt').flatMap(k => { const f = fallSoll(k, T); return [...(f?.art === 'anlage' && f.S ? [f.S] : []),
+    ...(k.art === 'kunde' ? (k.zeilen || []).flatMap(z => T.listen.get(k.quelle?.datei)?.get(z)?.anlageIds || []) : []), ...(k.kandidaten || []).flatMap(id => [...(T.A.get(id)?.keys() || [])])]; }))];
   ergebnis.summe = summe(ergebnis.listen);
   return ergebnis;
 }
@@ -473,7 +492,8 @@ function UMLk(s) { return String(s ?? '').toLowerCase().replace(/ä/g, 'ae').rep
 const adrK = x => { const a = adresse(x?.strasse, x?.plz, x?.ort); return `${a.str}|${a.nr}|${a.plz}|${a.ort}`; };
 function kanon(s, T) {
   const K = {}, A = {};
-  for (const [S] of T.rK) { const ist = T.istK(S); if (!ist.length) continue; K[S] = ist.map(id => { const k = s.hol(id), ns = nameSchluessel(k.name); return { name: `${ns.schluessel}|${ns.rf}`, nrs: [k.nr, ...(k.nrs || [])].filter(Boolean).map(x => String(x).toLowerCase()).sort().join(','), adr: adrK(k) }; }).sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b))); }
+  // Kundenname: Umbenennung über die Kunden-Nr. ist gewollt (letzte Schreibweise gilt, Spec 4.3) – verglichen wird, ob der Name zur Soll-Firma passt
+  for (const [S] of T.rK) { const ist = T.istK(S); if (!ist.length) continue; K[S] = ist.map(id => { const k = s.hol(id), wn = T.wK.get(S)?.name || ''; return { name: nameVergleich(k.name, wn).stufe !== 'verschieden' ? 'passt' : k.name, nrs: [k.nr, ...(k.nrs || [])].filter(Boolean).map(x => String(x).toLowerCase()).sort().join(','), adr: adrK(k) }; }).sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b))); }
   for (const [S] of T.rA) { const ist = T.istA(S); if (!ist.length) continue; A[S] = ist.map(id => { const a = s.hol(id), o = s.hol(a.objekt) || {}, k = T.kundeVon(id);
     return { typ: a.typ, anr: anrKern(a.anr), vertrag: a.vertrag || '', techniker: a.techniker || '', intervall: a.intervall ?? null, zeit: a.zeit ?? null, soll: (a.soll || []).join(''), hersteller: a.hersteller || '', modell: a.modell || '',
       kunde: [...(T.K.get(k?.id)?.keys() || [])].sort().join('/'), objekt: objKanon(o.name), objektAdr: adrK(o) }; }).sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b))); }
@@ -488,11 +508,21 @@ function unterschiede(a, b, max = 8) {
 
 // ---------------------------------------------------------------- Reihenfolgetest
 function reihenfolge(welt, seed) {
-  const [A, B, C] = G.erzeugeReihenfolgeListen(welt, seed), ord = { 'A-B-C': [A, B, C], 'C-A-B': [C, A, B], 'B-C-A': [B, C, A] }, erg = {};
-  for (const [n, L] of Object.entries(ord)) { const e = lauf(welt, L, 'richtig', seed); erg[n] = { kanon: e.endbestand, fehler: e.fehler, fp: e.summe.fpKunden + e.summe.fpAnlagen, fn: e.summe.fnKunden + e.summe.fnAnlagen }; }
-  const ref = JSON.stringify(erg['A-B-C'].kanon), gleich = Object.values(erg).every(x => JSON.stringify(x.kanon) === ref);
-  return { zeilen: [A, B, C].map(l => l.zeilen.length), gleich, unterschiede: gleich ? [] : [...unterschiede(erg['A-B-C'].kanon, erg['C-A-B'].kanon), ...unterschiede(erg['A-B-C'].kanon, erg['B-C-A'].kanon)],
-    kunden: Object.keys(erg['A-B-C'].kanon.kunden).length, anlagen: Object.keys(erg['A-B-C'].kanon.anlagen).length, fehler: Object.fromEntries(Object.entries(erg).map(([n, x]) => [n, x.fehler])), fpfn: Object.fromEntries(Object.entries(erg).map(([n, x]) => [n, { fp: x.fp, fn: x.fn }])) };
+  const [A, B, C] = G.erzeugeReihenfolgeListen(welt, seed), ord = { 'A-B-C': [A, B, C], 'C-A-B': [C, A, B], 'B-C-A': [B, C, A] }, out = { zeilen: [A, B, C].map(l => l.zeilen.length), politiken: {} };
+  for (const pol of ['richtig', 'spaeter']) {
+    const erg = {};
+    for (const [n, L] of Object.entries(ord)) { const e = lauf(welt, L, pol, seed); erg[n] = { kanon: e.endbestand, offen: e.offen, fehler: e.fehler, fp: e.summe.fpKunden + e.summe.fpAnlagen, fn: e.summe.fnKunden + e.summe.fnAnlagen }; }
+    // Felder von Anlagen mit offenem Klärungsfall (nur „spaeter“) dürfen abweichen: die zurückgestellte Zeile ist je nach Reihenfolge eine andere.
+    // Identität (Anzahl, Typ, Kunde, Objekt) muss immer gleich sein.
+    const offen = new Set(Object.values(erg).flatMap(x => x.offen)), feldfrei = new Set(), vgl = k => JSON.stringify({ kunden: k.kunden, anlagen: Object.fromEntries(Object.entries(k.anlagen).map(([S, L]) => [S, offen.has(S) ? L.map(a => ({ n: 1, typ: a.typ, kunde: a.kunde, objekt: a.objekt })) : L])) });
+    const ref = vgl(erg['A-B-C'].kanon), gleich = Object.values(erg).every(x => vgl(x.kanon) === ref);
+    for (const S of offen) { const v = Object.values(erg).map(x => JSON.stringify(x.kanon.anlagen[S])); if (new Set(v).size > 1) feldfrei.add(S); }
+    out.politiken[pol] = { gleich, feldUnterschiedeBeiOffenenFaellen: feldfrei.size, unterschiede: gleich ? [] : [...unterschiede(erg['A-B-C'].kanon, erg['C-A-B'].kanon), ...unterschiede(erg['A-B-C'].kanon, erg['B-C-A'].kanon)],
+      kunden: Object.keys(erg['A-B-C'].kanon.kunden).length, anlagen: Object.keys(erg['A-B-C'].kanon.anlagen).length, fehler: Object.fromEntries(Object.entries(erg).map(([n, x]) => [n, x.fehler])), fpfn: Object.fromEntries(Object.entries(erg).map(([n, x]) => [n, { fp: x.fp, fn: x.fn }])) };
+  }
+  out.gleich = Object.values(out.politiken).every(x => x.gleich);
+  out.unterschiede = Object.entries(out.politiken).flatMap(([p, x]) => x.unterschiede.map(u => `${p}: ${u}`));
+  return out;
 }
 
 // ---------------------------------------------------------------- Seed

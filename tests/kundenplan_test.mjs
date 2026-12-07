@@ -638,5 +638,13 @@ pruefe(!rk(p), '„keine“ bei gekündigter Anlage: keine Reaktivierung');
   p = kundenPlanen([H, z('Gebäudetechnik Kuhlmann UG', '', 'Halle', { str: 'Am Markt 5', ort: '38640 Goslar', anr: '9101' })], {}, DB({ kunden: [ku[0], { ...ku[1], strasse: 'Am Markt 5', plz: '38640', ort: 'Goslar' }] }));
   pruefe(kd(p).stufe === 'klaerung', `aber zweiter Kandidat mit gleicher Anschrift: Klärungsfall (${JSON.stringify(kd(p))})`);
 }
+// Fix-Runde 1 (Punkt 3): abgeleitete Objektanschrift ist kein Standortwiderspruch bei der Anlagenerkennung
+{
+  const OA = { id: 'oA2', kunde: 'k1', name: 'Tiefgarage', strasse: 'Lindenweg 3', plz: '30161', ort: 'Hannover', adresseVomKunden: true };
+  p = kundenPlanen([H, zA('TG', 'RWA-Anlage', '', { sstr: 'Gewerbering 40b', sort: '30159 Hannover' })], {}, dbAn([{ id: 'r9', objekt: 'oA2', typ: 'RWA', anr: '' }], [OA]));
+  pruefe(zu(p).stufe === 'klaerung' && zu(p).grund === 'Objekt ähnlich' && zu(p).kandidaten.join() === 'r9', `abgeleitete Anschrift: Objekt ähnlich, kein Konflikt (${JSON.stringify(zu(p))})`);
+  p = kundenPlanen([H, zA('Tiefgarage', 'RWA-Anlage', '', { sstr: 'Gewerbering 40b', sort: '30159 Hannover' })], {}, dbAn([{ id: 'r9', objekt: 'oA2', typ: 'RWA', anr: '' }, { id: 'x9', objekt: 'oX', typ: 'SIBE', anr: '' }], [OA, { id: 'oX', kunde: 'k1', name: 'TG', strasse: 'Gewerbering 40b', plz: '30159', ort: 'Hannover' }]));
+  pruefe(p.zeilen[0].ob[0].dbId === 'r9', `abgeleitete Anschrift zählt nicht gegen das gleichnamige Objekt (${JSON.stringify(zu(p))})`);
+}
 console.log(`Kundenlisten-Tests: ${ok} bestanden, ${nok} fehlgeschlagen`);
 process.exit(nok ? 1 : 0);

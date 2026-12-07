@@ -100,13 +100,15 @@ export function aenderungenAus(P, wahl = {}, ctx = {}) {
     op('klaerung', vorh.id, felder, `Klärungsfall „${k.grund}“ wieder offen`, { klaerungenAktualisiert: 1 }); klaerungen.push({ ...vorh, ...felder });
   };
 
-  const kunden = {}, objekte = {}, neuO = new Set(), neuAnlage = new Map();   // neuAnlage: `${zeile}|${typ}` → Kennung der in diesem Import angelegten Anlage
+  const kunden = {}, objekte = {}, neuO = new Set(), neuAnlage = new Map();   // neuAnlage: `${zeile}|${typ}` → Kennung der in diesem Import angelegten Anlage   // neuAnlage: `${zeile}|${typ}` → Kennung der in diesem Import angelegten Anlage
   const objektVon = (kid, bez) => {   // vorhandenes Objekt des Kunden mit gleichem Namen (wie bisher: ohne Satzzeichen, klein)
     if (!objIdx) { objIdx = new Map(); for (const o of alle('objekt')) { const k = `${o.kunde}|${normO(o.name)}`; if (!objIdx.has(k)) objIdx.set(k, o.id); } }
     return objIdx.get(`${kid}|${normO(bez)}`);
   };
   /** Anschriften des Bestands: nur leere Felder dürfen gefüllt werden (Spec 4.7) – Schutz unabhängig vom Plan. Weicht eine vorhandene Angabe ab,
    *  werden alle drei Anschriftsfelder verworfen (keine Mischanschrift aus Bestand und Datei) */
+  /** wie adrSchutz, aber eine als abgeleitet markierte Objektanschrift (adresseVomKunden) darf durch den echten Standort ersetzt werden (Fix-Runde 1) */
+  const schutz = (alt, f) => (f.adresseVomKunden === false && alt?.adresseVomKunden) ? f : adrSchutz(alt, f);
   const adrSchutz = (alt, f) => { if (ADR.some(k => k in f && txt(alt?.[k]) && f[k] !== alt[k])) for (const k of ADR) delete f[k]; return f; };
 
   for (const z of zeilen) {
@@ -139,7 +141,7 @@ export function aenderungenAus(P, wahl = {}, ctx = {}) {
         for (const d of ob.diff) {
           if (aus1(d.k)) continue;
           if ((d.k === 'soll' || d.k === 'intervall') && kuendDatei && aus1('vertrag')) continue;   // Quartale und Intervall gehören zur Kündigung laut Datei: mit ihr abgewählt
-          if (d.ziel === 'objekt') { if (d.k === 'zone') fo.zone = d.wert; if (d.k === 'oname') fo.name = d.wert; if (d.k === 'oadr') Object.assign(fo, { strasse: d.wert.strasse, plz: d.wert.plz, ort: d.wert.ort }); }
+          if (d.ziel === 'objekt') { if (d.k === 'zone') fo.zone = d.wert; if (d.k === 'oname') fo.name = d.wert; if (d.k === 'oadr') { Object.assign(fo, { strasse: d.wert.strasse, plz: d.wert.plz, ort: d.wert.ort }); if (d.ersetzt) fo.adresseVomKunden = false; } }
           else if (d.k === 'reaktivieren') { Object.assign(fa, { vertrag: d.wert.vertrag, soll: d.wert.soll, intervall: d.wert.intervall ?? null, start: d.wert.start ?? null }); zl.reaktivierungen = 1; }   // Kündigungsvermerk bleibt als Verlauf
           else fa[d.k] = d.wert;
         }
@@ -149,7 +151,7 @@ export function aenderungenAus(P, wahl = {}, ctx = {}) {
           fa.importiert = { ...(a.importiert && typeof a.importiert === 'object' ? a.importiert : {}), zuletzt: { datei, datum, zeile: z.zeile } };
           op('anlage', a.id, fa, `Anlage ${a.bez || a.anr || a.id} (Zeile ${z.zeile})`, { anlagenGeaendert: 1, ...zl });
         }
-        if (Object.keys(fo).length && a.objekt) { adrSchutz(hol(a.objekt), fo); if (Object.keys(fo).length) op('objekt', a.objekt, fo, `Objekt (Zeile ${z.zeile})`, { objekteGeaendert: 1 }); }
+        if (Object.keys(fo).length && a.objekt) { schutz(hol(a.objekt), fo); if (Object.keys(fo).length) op('objekt', a.objekt, fo, `Objekt (Zeile ${z.zeile})`, { objekteGeaendert: 1 }); }
         return;
       }
       if (!schreibt) return;
@@ -170,18 +172,21 @@ export function aenderungenAus(P, wahl = {}, ctx = {}) {
       if (!kid) return;   // ohne Kunde nie ein Objekt/eine Anlage schreiben (kein objekt { kunde: undefined })
       if (oid && !neuO.has(oid)) {   // vorhandenes Objekt: Zone und leere Anschrift aus der Zeile (Spec 4.7: nur leere Felder, einzeln abwählbar)
         const fo = {};
-        for (const d of ob.diff || []) { if (d.ziel !== 'objekt' || abgewaehlt.has(`${z.zeile}|${i}|${d.k}`)) continue; if (d.k === 'zone') fo.zone = d.wert; if (d.k === 'oadr') Object.assign(fo, { strasse: d.wert.strasse, plz: d.wert.plz, ort: d.wert.ort }); }
-        if (Object.keys(fo).length) { adrSchutz(hol(oid), fo); if (Object.keys(fo).length) op('objekt', oid, fo, `Objekt (Zeile ${z.zeile})`, { objekteGeaendert: 1 }); }
+        for (const d of ob.diff || []) { if (d.ziel !== 'objekt' || abgewaehlt.has(`${z.zeile}|${i}|${d.k}`)) continue; if (d.k === 'zone') fo.zone = d.wert; if (d.k === 'oadr') { Object.assign(fo, { strasse: d.wert.strasse, plz: d.wert.plz, ort: d.wert.ort }); if (d.ersetzt) fo.adresseVomKunden = false; } }
+        if (Object.keys(fo).length) { schutz(hol(oid), fo); if (Object.keys(fo).length) op('objekt', oid, fo, `Objekt (Zeile ${z.zeile})`, { objekteGeaendert: 1 }); }
       } else if (oid) {   // in diesem Import neu angelegtes Objekt: leere Zone und leere Anschrift aus späteren Zeilen desselben Objekts (sonst ergänzt erst die Wiederholung)
         const f = ops.get(oid).felder;
         if (!txt(f.zone) && w.fz) f.zone = w.fz;
-        if (!ADR.some(k => txt(f[k])) && ADR.some(k => txt(z.objAdr?.[k]))) for (const k of ADR) f[k] = z.objAdr?.[k] || '';
+        if ((!ADR.some(k => txt(f[k])) || (f.adresseVomKunden && !z.objAdrVomKunde)) && ADR.some(k => txt(z.objAdr?.[k]))) {   // leer oder nur abgeleitet: Anschrift dieser Zeile
+          for (const k of ADR) f[k] = z.objAdr?.[k] || '';
+          if (z.objAdrVomKunde) f.adresseVomKunden = true; else delete f.adresseVomKunden;
+        }
       }
       if (!oid) {
         const ap = w.ap ? [{ name: w.ap, telefon: w.aptel || '', email: w.apmail || '', haupt: true }] : [];
         const notiz = (z.zusatz || []).map(([t, v]) => `${t}: ${v}`).join('\n');
         oid = uid('objekt'); neuO.add(oid);
-        op('objekt', oid, { kunde: kid, name: w.bez, strasse: z.objAdr?.strasse || '', plz: z.objAdr?.plz || '', ort: z.objAdr?.ort || '', zone: w.fz || '', kontakte: ap,
+        op('objekt', oid, { kunde: kid, name: w.bez, strasse: z.objAdr?.strasse || '', plz: z.objAdr?.plz || '', ort: z.objAdr?.ort || '', ...(z.objAdrVomKunde ? { adresseVomKunden: true } : {}), zone: w.fz || '', kontakte: ap,
           ...(w.ap ? { hname: w.ap, htel: w.aptel || '', hmail: w.apmail || '' } : {}), ...(notiz ? { notiz } : {}) }, `neues Objekt „${w.bez}“ (Zeile ${z.zeile})`, { objekteNeu: 1 }, true);
       }
       objekte[okey] = oid;

@@ -51,7 +51,7 @@ export function anlagenErkennen(Z, dbA, { typen = {}, extra = {}, fest = '' } = 
   const objekte = x => {
     const key = `${x.k}|${x.z.w.bez}|${adrKey(x.z.stand)}`; let m = oCache.get(key); if (m) return m;
     const L = (objIdx.get(x.k)?.get(bezStrikt(x.z.w.bez)) || []).map(o => [o, bezVergleich(x.z.w.bez, o.name || '').stufe]).filter(([, s]) => s !== 'verschieden');
-    const pass = o => !x.z.stand || adrV(x.z.stand, o) !== 'widerspruch';
+    const pass = o => !x.z.stand || o.adresseVomKunden || adrV(x.z.stand, o) !== 'widerspruch';   // abgeleitete Anschrift (Kundenanschrift) belegt keinen Standort
     m = new Map();
     for (const [o, s] of L) {
       if (pass(o)) m.set(o.id, s);
