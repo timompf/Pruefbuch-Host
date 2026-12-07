@@ -387,7 +387,7 @@ function lauf(welt, listen, politik, seed, { injektion = false, still = true } =
     const M = neueKennzahlen(), F = [], Z = {}, datum = `2027-${String(1 + Math.floor(i / 28)).padStart(2, '0')}-${String(1 + (i % 28)).padStart(2, '0')}`;
     const ctx = { hol: s.hol, alle: s.alle, uid, datei: L.name, datum, zeit: `${datum}T10:00:00.000Z`, von: 'Simulator', typen: G.TYPEN, eigenerTyp: n => ({ name: n, kurz: n.slice(0, 12), eigen: true }), darfTypen: false, protokoll: true };
     const ctxK = { uid, von: 'Simulator', datum, zeit: `${datum}T11:00:00.000Z`, db: DB, darfTypen: false };
-    const opt = { einheit: 'min', vollstaendig: L.vollstaendig };
+    const opt = { einheit: 'min', vollstaendig: L.vollstaendig, herkunft: { datei: L.name, datum } };   // herkunft wie kundenimport.js (Runde 4, C1)
     // Zeilen mit der Kunden-Nr. einer anderen Firma: erkennbar nur, wenn diese Firma im Bestand oder (mit eigener Zeile) in derselben Datei steht
     for (const zs of L.soll) if (zs.abw?.includes('nr_fremd')) { const n = String(L.zeilen[zs.zeile - 2][0]).toLowerCase(), X = welt.kunden.find(k => [k.nr, ...k.nrs].some(x => String(x).toLowerCase() === n));
       const erkennbar = !!X && (T.istK(X.id).length > 0 || L.soll.some(r => r.kundeId === X.id && !r.abw?.includes('nr_fremd'))); T.fremdNr.set(n, (T.fremdNr.get(n) || false) || erkennbar); }
