@@ -95,7 +95,7 @@ function importAnlage(fall, ctx) {
     const z = P.zeilen[0], ob = z?.ob?.[0];
     if (z && ob) return { kid, werte: { objekt: { name: z.w.bez || '', strasse: z.objAdr?.strasse || '', plz: z.objAdr?.plz || '', ort: z.objAdr?.ort || '', zone: z.w.fz || '' },
       anlage: { anr: ob.anr || '', typ: ob.typ || '', bez: `${typen[ob.typ]?.kurz || ob.typ}${ob.anr ? ' ' + ob.anr : ''}`, techniker: z.techniker || '', vertrag: z.vertrag || '', intervall: z.intervall ?? '', zeit: z.zeit ?? '', hersteller: z.w.her || '', modell: z.w.typ || '' } },
-      soll: z.soll, meldungen: z.m.filter(([s]) => s === 'fehler').map(([, t]) => t) };
+      soll: z.soll, meldungen: z.m.filter(([s]) => s === 'fehler').map(([, t]) => t), abgeleitet: !!z.objAdrVomKunde };
   } catch (e) { /* unten: Rohwerte */ }
   return { kid, werte: { objekt: { name: r0.bez || an.objekt || '', strasse: r0.sstr || '', plz: '', ort: r0.sort || '', zone: r0.fz || '' },
     anlage: { anr: an.anr || '', typ: an.typ || '', bez: `${typen[an.typ]?.kurz || an.typ || ''}${an.anr ? ' ' + an.anr : ''}`, techniker: r0.tech || '', vertrag: r0.wtyp || '', intervall: r0.wint || '', zeit: '', hersteller: r0.her || '', modell: r0.typ || '' } }, soll: null, meldungen: [] };
@@ -123,7 +123,7 @@ export function seiten(fall, ctx, { links = '' } = {}) {
     const seen = new Set();
     for (const r of S.importZeilen) { const k = [r.name, r.nr, r.str, r.ortplz].map(txt).join('|'); if (!seen.has(k)) { seen.add(k); S.varianten.push({ name: txt(r.name), nr: txt(r.nr), anschrift: [txt(r.str), txt(r.ortplz)].filter(Boolean).join(', '), zeile: r.zeile }); } }
     S.rechts.kunde = importKunde(fall.import?.kunde);
-    if (art === 'anlage') { const m = importAnlage(fall, ctx); Object.assign(S.rechts, m.werte); S.kid = m.kid; S.soll = m.soll; S.meldungen = m.meldungen; S.ids.rechts.kunde = m.kid || ''; }
+    if (art === 'anlage') { const m = importAnlage(fall, ctx); Object.assign(S.rechts, m.werte); S.kid = m.kid; S.soll = m.soll; S.meldungen = m.meldungen; S.ids.rechts.kunde = m.kid || ''; S.objAbgeleitet = { links: !!(S.ids.links.objekt && hol(S.ids.links.objekt)?.adresseVomKunden), rechts: !!m.abgeleitet }; }
   }
   // Anlagen-Fall mit zwei verschiedenen Kunden (z. B. doppelte Anlagennummer bei einer anderen Firma): Kundengruppe nie standardmäßig gemischt
   if (art === 'anlage') S.kundeVerschieden = bestand ? S.ids.links.kunde !== S.ids.rechts.kunde : !S.kid || S.kid !== S.ids.links.kunde;
@@ -139,7 +139,10 @@ export function standardWahl(S, { ziel = 'links' } = {}) {
   const andere = ziel === 'links' ? 'rechts' : 'links', w = {};
   // Anlagen-Fall: die Kundengruppe ist nicht Gegenstand der Entscheidung – standardmäßig ganz von der Zielseite (Kunden-Nrn. der Importzeile, ggf. die einer
   // anderen Firma aus einer fehlerhaften Zeile, nur durch ausdrückliche Feldwahl; Fix-Runde 1)
-  for (const z of S.zeilen) w[z.key] = z.gruppe === 'kunde' && (S.kundeVerschieden || S.art === 'anlage') ? ziel : z.feld === 'nrs' && z.gruppe === 'kunde' ? 'beide' : z.adr ? ziel : (!wertText(z[ziel]) && wertText(z[andere]) ? andere : ziel);
+  // Runde 5 (M-2): abgeleitete Objektanschrift der Zielseite (Kundenanschrift, objekt.adresseVomKunden) gilt wie leer – die echte Anschrift der anderen Seite ist Standard
+  // (wie beim Import: ein echter Standort ersetzt die abgeleitete Anschrift als „ergänzt“); abwählbar
+  const objAndere = !!S.objAbgeleitet?.[ziel] && !S.objAbgeleitet?.[andere] && S.zeilen.some(z => z.gruppe === 'objekt' && z.adr && wertText(z[andere]));
+  for (const z of S.zeilen) w[z.key] = z.gruppe === 'kunde' && (S.kundeVerschieden || S.art === 'anlage') ? ziel : z.feld === 'nrs' && z.gruppe === 'kunde' ? 'beide' : z.adr ? (z.gruppe === 'objekt' && objAndere ? andere : ziel) : (!wertText(z[ziel]) && wertText(z[andere]) ? andere : ziel);
   return w;
 }
 /** Ergebnis (Vorschau) zur Feldwahl → { kunde: {…}, objekt: {…}, anlage: {…} } (nur die Gruppen des Falls) */
