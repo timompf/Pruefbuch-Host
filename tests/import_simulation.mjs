@@ -386,7 +386,7 @@ const opDiff = (s, o) => o.op === 'neu' ? JSON.stringify(o.felder).slice(0, 200)
 let ordnungJetzt = '';
 const listeTrifft = (dl, L, i) => dl.includes('@') ? dl === `${L.name.replace(/\.xlsx$/, '')}@${ordnungJetzt}` : +dl === i + 1 && /^Liste/.test(L.name);
 // ---------------------------------------------------------------- ein Lauf (eine Politik über alle Listen)
-function lauf(welt, listen, politik, seed, { injektion = false, still = true } = {}) {
+function lauf(welt, listen, politik, seed, { injektion = false, still = true, roh = false } = {}) {
   const s = speicherNeu(G.bestandDatensaetze(welt), { schnell: true }), T = new Soll(welt, s), r = G.zufall(seed * 4099 + POLITIKEN.indexOf(politik));
   T.erlaubtKuendigung = new Set(); T.fremdNr = new Map(); T.nutzerKunden = new Set(); T.fehlerzeilenSoll = new Set();
   for (const L of listen) T.listen.set(L.name, new Map(L.soll.map(x => [x.zeile, x])));
@@ -520,6 +520,7 @@ function lauf(welt, listen, politik, seed, { injektion = false, still = true } =
     if (!still) console.log(`  ${politik.padEnd(9)} ${L.name.padEnd(28)} Zeilen ${String(L.zeilen.length).padStart(4)} | K sicher ${M.kunden.sicher}/neu ${M.kunden.neu}/kl ${M.kunden.klaerung} FP ${sysFp.kunden} FN ${M.kunden.fn} | A sicher ${M.anlagen.sicher}/neu ${M.anlagen.neu}/kl ${M.anlagen.klaerung}/rf ${M.anlagen.rueckfragen} FP ${sysFp.anlagen} FN ${M.anlagen.fn} | Fehler ${F.length} | ${Z.planen} ms`);
   }
   ergebnis.endbestand = kanon(s, T);
+  if (roh) ergebnis.roh = Object.fromEntries(['kunde', 'objekt', 'anlage', 'klaerung'].map(a => [a, s.alle(a)]));   // Rohdatensätze für den Browsertest „testlisten“ (Vergleich ohne IDs)
   // Soll-Anlagen, die ein offener Klärungsfall betrifft (Zeile des Falls oder Kandidat): ihre Felder können je nach Reihenfolge aus verschiedenen Listen stammen
   ergebnis.fehlerzeilenSoll = [...T.fehlerzeilenSoll];   // Soll-Anlagen mit einer Fehlerzeile (nicht übernommen) in diesem Lauf
   ergebnis.offen = [...new Set(s.alle('klaerung').filter(k => k.status !== 'erledigt').flatMap(k => { const f = fallSoll(k, T); return [...(f?.art === 'anlage' && f.S ? [f.S] : []),
@@ -627,6 +628,11 @@ function szenarioAbgeschnitten(welt, listen) {
 }
 
 // ---------------------------------------------------------------- Seed
+/** Lauf mit Politik „spaeter“ (Klärungsfälle später, Rückfragen später bzw. „ohne Anlagennummer“, nie eine Kündigung bestätigen) für Testlisten (tests/testlisten_erzeugen.py, Browsertest „testlisten“) */
+export function testlistenLauf(seed = G.STANDARD_SEED, n = 12) {
+  const welt = G.erzeugeGrundbestand(seed), listen = G.erzeugeListen(welt, seed, n), e = lauf(welt, listen, 'spaeter', seed, { roh: true });
+  return { welt, listen, lauf: e };
+}
 export function seedLaufen(seed, { gross = false, nListen, still = true, politiken = POLITIKEN, bis = 0 } = {}) {
   const t0 = performance.now();
   const welt = gross ? G.erzeugeGrundbestand(seed, { kunden: GROSS_KUNDEN, anlagenJeKunde: 3, grossKunde: 100 }) : G.erzeugeGrundbestand(seed);

@@ -648,8 +648,119 @@ def a_klaerung(ctx, st):
     pg.close()
 
 
+# ---------------------------------------------------------------- Abschnitt testlisten (Task 10)
+TL_ORDNER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ergebnisse", "testlisten")
+TL_BASIS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def tl_warte_ruhe(pg):
+    """Hintergrund-Abgleich und Neuzeichnen abwarten (bekannte Harness-Race: #ki-datei wird sonst vor set_input_files ersetzt)."""
+    for _ in range(100):
+        if pg.evaluate("async () => { const s = (await import('/js/speicher.js')).S; return !s.laeuft && s.offen === 0; }"): break
+        pg.wait_for_timeout(100)
+    pg.wait_for_timeout(400)
+
+
+def tl_kanon(b, ohne):
+    """Kanonische Form eines Bestands ohne IDs: Kunden, Objekte, Anlagen (Kunde, Objekt, ANr, Typ, Vertrag, …), Kündigungen, offene Klärungsfälle.
+    ohne = IDs, die nicht zum Testbestand gehören (vorher vorhanden)."""
+    K = {x["id"]: x for x in b["k"] if x["id"] not in ohne}; O = {x["id"]: x for x in b["o"] if x["id"] not in ohne}
+    A = [x for x in b["a"] if x["id"] not in ohne and not x.get("zusammengefuehrt")]
+    def kunde(i):
+        n = 0
+        while i in K and K[i].get("zusammengefuehrt") and n < 10: i = K[i]["zusammengefuehrt"]["in"]; n += 1
+        return K[i]["name"] if i in K else "?" + str(i)
+    ks = sorted((x["name"], str(x.get("nr") or ""), ",".join(sorted(map(str, x.get("nrs") or []))), x.get("strasse") or "", x.get("plz") or "", x.get("ort") or "") for x in K.values() if not x.get("zusammengefuehrt"))
+    os_ = sorted((kunde(x["kunde"]), x["name"], x.get("strasse") or "", x.get("plz") or "", x.get("ort") or "") for x in O.values())
+    an = sorted((kunde(O[x["objekt"]]["kunde"]) if x.get("objekt") in O else "?", O.get(x.get("objekt"), {}).get("name", "?"), str(x.get("anr") or ""), x["typ"], x.get("vertrag") or "",
+                 bool(x.get("ehemalig")), bool(x.get("gekuendigt")), x.get("techniker") or "", str(x.get("intervall"))) for x in A)
+    kl = sorted((x.get("art") or "", x.get("grund") or "", x.get("status") or "") for x in b["kl"] if x["id"] not in ohne and x.get("status") != "erledigt")
+    return {"kunden": ks, "objekte": os_, "anlagen": an, "kuendigungen": len([x for x in A if x.get("gekuendigt")]), "klaerung": kl}
+
+
+def a_testlisten(ctx, st):
+    """Alle 12 Testlisten (Schema Wartungsplan_test.xlsx, 18 Spalten mit doppeltem „Typ“) nacheinander über die Oberfläche in einen mit dem Grundbestand
+    gefüllten Bestand importieren (Politik des Simulators „spaeter“: Klärungsfälle bleiben offen, Rückfragen „später“ bzw. „ohne Anlagennummer“, keine Kündigung
+    bestätigt, „vollständig“ nach Liste) und den Endbestand mit dem des Simulators (gleicher Seed) vergleichen."""
+    import subprocess, urllib.request
+    dateien = [os.path.join(TL_ORDNER, "%02d Wartungsplan Test.xlsx" % i) for i in range(1, 13)]
+    grund = os.path.join(TL_ORDNER, "00 Grundbestand Servicebuch-Export.json")
+    fehlt = [os.path.basename(f) for f in dateien + [grund] if not os.path.exists(f)]
+    pruef(not fehlt, "Testlisten vorhanden (12 Listen + Grundbestand) – erzeugen mit: python3 tests/testlisten_erzeugen.py", fehlt)
+    if fehlt: return
+    # Erwartung aus einem echten Simulatorlauf (gleicher Seed, Politik „spaeter“)
+    ex = os.path.join(TMP, "testlisten-export.json")
+    r = subprocess.run(["node", os.path.join(TL_BASIS, "tests", "testlisten_export.mjs"), ex], capture_output=True, text=True, cwd=TL_BASIS)
+    pruef(r.returncode == 0, "Simulatorlauf für die Erwartung", r.stderr[-400:])
+    E = json.load(open(ex, encoding="utf-8"))
+    import openpyxl
+    for i, f in enumerate(dateien):   # Dateien = Generatorlisten (Kopfzeile, Blattname, Zeilen)
+        ws = openpyxl.load_workbook(f).active
+        rows = [[("" if c is None else str(c)) for c in z] for z in ws.iter_rows(values_only=True)]
+        pruef(ws.title == "Wartungsplan" and rows[0] == E["kopf"] and len(rows[0]) == 18 and rows[0][7] == "Typ" and rows[0][17] == "Typ" and rows[1:] == E["listen"][i]["zeilen"],
+              "Datei %02d: Blatt „Wartungsplan“, 18 Spalten (zwei „Typ“), Zeilen wie im Generator" % (i + 1), [ws.title, rows[0], len(rows)])
+    pg = seite(ctx, "testlisten"); pg.set_viewport_size({"width": 1440, "height": 950})
+    pg.goto(URL); pg.wait_for_timeout(1500)
+    def api(pfad, daten=None, token=None):
+        rq = urllib.request.Request(URL + "/api/" + pfad, data=json.dumps(daten).encode() if daten is not None else None, method="POST" if daten is not None else "GET")
+        rq.add_header("Content-Type", "application/json")
+        if token: rq.add_header("Authorization", "Bearer " + token)
+        with urllib.request.urlopen(rq) as x: return json.loads(x.read())
+    T = api("anmelden", {"login": "anna", "passwort": "geheim123"})["token"]
+    vorhanden = {u["name"] for u in api("benutzer", None, T).get("benutzer", api("benutzer", None, T)) } if False else set()
+    for n, u in enumerate(E["benutzer"]):
+        try: api("benutzer", {"login": "tl%d" % n, "name": u["name"], "rolle": "Techniker", "passwort": "start1234", "kuerzel": u["kuerzel"]}, T)
+        except Exception as e: print("  (Benutzer %s: %s)" % (u["name"], e))
+    vorher = {x["id"] for art in ("k", "o", "a", "kl") for x in json.loads(bestand(pg))[art]}
+    # Grundbestand wie für den Anwender: Export-Datei über „Datenübernahme › Export eines anderen Servers“ (Server-Schnittstelle)
+    rb = api("import/servicebuch", json.load(open(grund, encoding="utf-8")), T)
+    pruef(rb["bericht"]["anzahl"].get("kunde", 0) > 0, "Grundbestand übernommen", rb["bericht"]["anzahl"])
+    pg.reload(); pg.wait_for_timeout(1500)
+    for _ in range(100):
+        if pg.evaluate("async () => (await import('/js/speicher.js')).liste('anlage').length") >= rb["bericht"]["anzahl"].get("anlage", 0) and pg.evaluate("async () => (await import('/js/fach.js')).techniker().length >= 5"): break
+        pg.wait_for_timeout(200)
+    erg = []
+    for i, f in enumerate(dateien):
+        L = E["listen"][i]; name = os.path.basename(f)
+        pg.goto(URL + "/#/x"); pg.goto(URL + "/#/kundenimport"); expect(pg.locator("h1", has_text="Kundenliste importieren")).to_be_visible()
+        gewaehlt = False
+        for versuch in range(4):
+            tl_warte_ruhe(pg)
+            pg.locator("#ki-datei").set_input_files(f)
+            try:
+                expect(pg.locator(".ki-datei span", has_text="Datei: " + name)).to_be_visible(timeout=4000); gewaehlt = True; break
+            except Exception: pass
+        pruef(gewaehlt, "%s: Datei gewählt („Datei: …“ sichtbar)" % name)
+        if not gewaehlt: break
+        expect(pg.locator("table.k-imp")).to_be_visible()
+        if L["vollstaendig"]: pg.locator("#ki-voll").check()
+        plan = pg.evaluate("async () => { const k = (await import('/js/kundenimport.js')).kiZustand().plan; return { rf: k.rueckfragen.map(r => ({ s: r.schluessel, fall: r.fall })), kuend: k.kuendigen.length }; }")
+        for rf in plan["rf"]:   # Politik „spaeter“ des Simulators
+            pg.evaluate("([s, v]) => { const e = [...document.querySelectorAll('select[data-c=kiRf]')].find(x => x.dataset.s === s); e.value = v; e.dispatchEvent(new Event('change', { bubbles: true })); }", [rf["s"], "ohne_anr" if rf["fall"] == "ergaenzen" else "spaeter"])
+        z = pg.evaluate("async () => { const m = await import('/js/kundenimport.js'), s = m.kiZustand(); return { zahlen: s.zahlen, rf: s.plan.rueckfragen.length, kuend: s.plan.kuendigen.length, zeilen: s.plan.zeilen.length, fehler: s.plan.zeilen.filter(x => x.status === 'fehler').length }; }")
+        W = L["erwartet"]; zz = z["zahlen"]
+        beob = {"kundenNeu": zz["kundenNeu"], "objekteNeu": zz["objekteNeu"], "anlagenNeu": zz["anlagenNeu"], "anlagenGeaendert": zz["anlagenGeaendert"], "kundenGeaendert": zz["kundenGeaendert"], "reaktivierungen": zz["reaktivierungen"],
+                "klaerungenNeu": zz["klaerungenNeu"], "rueckfragen": z["rf"], "kuendigungVorgeschlagen": z["kuend"], "fehlerzeilen": z["fehler"]}
+        soll = {k: W[k] for k in beob}
+        pruef(beob == soll, "%s: Zahlen der Vorschau = Simulator (neue Kunden/Anlagen, Klärungsfälle, Rückfragen, Kündigungsvorschläge)" % name, [beob, soll])
+        erg.append({"liste": name, "erwartet": soll, "beobachtet": beob})
+        pg.locator('[data-a="kiImport"]').click(); pg.locator("dialog[open] button[value=ok]").last.click()
+        expect(pg.locator("#ki-ergebnis")).to_be_visible(timeout=20000)
+        tl_warte_ruhe(pg)
+        pruef(not [m for m in fehler if "console" in m or "pageerror" in m], "%s: übernommen ohne Konsolenfehler" % name, fehler[-2:])
+    json.dump(erg, open(os.path.join(TMP, "testlisten-zahlen.json"), "w"), ensure_ascii=False, indent=1)
+    nach = tl_kanon(json.loads(bestand(pg)), vorher)
+    sim = tl_kanon({"k": E["endbestand"]["kunde"], "o": E["endbestand"]["objekt"], "a": E["endbestand"]["anlage"], "kl": E["endbestand"]["klaerung"]}, set())
+    for teil in ("kunden", "objekte", "anlagen", "kuendigungen", "klaerung"):
+        a, b = nach[teil], sim[teil]
+        diff = ([x for x in a if x not in b][:3], [x for x in b if x not in a][:3]) if isinstance(a, list) else (a, b)
+        pruef(a == b, "Endbestand %s: Oberfläche = Simulator (%s)" % (teil, len(a) if isinstance(a, list) else a), diff)
+    print("  Endbestand: %d Kunden, %d Objekte, %d Anlagen, %d Kündigungen, %d offene Klärungsfälle" % (len(nach["kunden"]), len(nach["objekte"]), len(nach["anlagen"]), nach["kuendigungen"], len(nach["klaerung"])))
+    pg.close()
+
+
 ABSCHNITTE = {"kacheln": a_kacheln, "filter": a_filter, "spalten": a_spalten, "aenderungen": a_aenderungen, "rueckfragen": a_rueckfragen, "kuendigung": a_kuendigung,
-              "layout": a_layout, "uebernahme": a_uebernahme, "nurklaerung": a_nurklaerung, "uebersicht": a_uebersicht, "fix1": a_fix1, "gross": a_gross, "klaerung": a_klaerung}
+              "layout": a_layout, "uebernahme": a_uebernahme, "nurklaerung": a_nurklaerung, "uebersicht": a_uebersicht, "fix1": a_fix1, "gross": a_gross, "klaerung": a_klaerung, "testlisten": a_testlisten}
 
 if __name__ == "__main__":
     with sync_playwright() as p:
