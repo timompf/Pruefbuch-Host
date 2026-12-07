@@ -675,6 +675,8 @@ const anlagenVon = (s, kid) => { const o = s.alle('objekt').filter(x => x.kunde 
   pruefe(r.ok && P.zeilen[1].kunde.stufe === 'klaerung' && JSON.stringify(P.zeilen[1].kunde.kandidaten) === '["k87"]', 'I1/Seed 8: ähnliche Gruppe derselben Datei an derselben Anschrift → Klärungsfall schon im ersten Import', P.zeilen[1].kunde);
   P = planen(s, rows, opt); A = aenderungenAus(P, wahlStandard(P), ctxFuer(s));
   pruefe(!A.ops.length && P.zeilen[0].kunde.stufe === 'sicher', 'I1/Seed 8: Wiederholung ohne Änderung', [A.ops.map(o => `${o.op} ${o.art}: ${o.grund} ${JSON.stringify(o.felder?.kandidaten)}`), P.zeilen.map(x => x.kunde)]);
+  P = planen(s, [rows[1], rows[0]], opt); A = aenderungenAus(P, wahlStandard(P), ctxFuer(s));   // Runde 5: dieselbe Datei umsortiert
+  pruefe(!A.ops.length, 'I1/Seed 8: umsortierte Wiederholung ohne Änderung (Herkunft der Geschwistergruppe über den Inhalt)', A.ops.map(o => `${o.op} ${o.art}: ${o.grund} ${JSON.stringify(o.felder?.kandidaten)}`));
 }
 // ---------- Runde 4 (Simulator 101 Liste 4 Zeile 2853, Standardantwort = Programmentscheidung): Objekt „Werk 2“ umgezogen; SiBe-Zeile mit gleicher ANr am neuen Standort →
 // Rückfrage (Ruling 2), Standard „zusätzliche Anlage“ legt „Werk 2“ am neuen Standort an; BMA-Zeile mit gewechselter ANr am neuen Standort → Klärungsfall „Objekt ähnlich“.
@@ -722,6 +724,15 @@ const anlagenVon = (s, kid) => { const o = s.alle('objekt').filter(x => x.kunde 
   pruefe(r.ok && s.alle('klaerung').length === 1, 'R5 Vorbedingung: Klärungsfall mit zwei Nrn.', s.alle('klaerung').map(k => k.grund));
   const P = planen(s, [rows[1], rows[0]]), A = aenderungenAus(P, wahlStandard(P), ctxFuer(s));
   pruefe(!A.ops.length, 'R5 umsortierte Datei: Klärungsfall mit mehreren Nrn. unverändert', A.ops.map(o => `${o.op} ${o.art}: ${o.grund}`));
+}
+// ---------- Runde 5 (Szenario „gleiche Datei umsortiert“): Kundenangaben eines Falls (Anschrift, Name) stammen aus der ersten Zeile – verschiedene Schreibweisen
+// derselben Anschrift in mehreren Zeilen dürfen den Fall bei umsortierter Datei nicht ändern
+{
+  const s = speicherNeu([{ id: 'k1', art: 'kunde', d: { name: 'Logistik Sander KG', nr: '92763', strasse: 'Weg 1', plz: '30159', ort: 'Hannover' } }]);
+  const rows = [z('Logistik Sander KG', '92763', 'Haus A', { str: 'Hauptstraße 183', ort: '31134 Hildesheim', anr: '1' }), z('Logistik Sander KG', '92763', 'Haus B', { str: 'Hauptstr. 183', ort: '31134 Hildesheim', anr: '2' })];
+  importiere(s, rows);
+  const P = planen(s, [rows[1], rows[0]]), A = aenderungenAus(P, wahlStandard(P), ctxFuer(s));
+  pruefe(s.alle('klaerung').length === 1 && !A.ops.length, 'R5 umsortierte Datei: Fall mit Anschrift in zwei Schreibweisen unverändert', A.ops.map(o => `${o.op} ${o.art}: ${o.grund}`));
 }
 console.log(`Übernahme: ${ok} bestanden, ${nok} fehlgeschlagen`);
 process.exit(nok ? 1 : 0);
