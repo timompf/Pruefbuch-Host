@@ -89,7 +89,7 @@ export function kundenImportAnsicht(el = $('#haupt')) {
       ${tabelleHtml(Z.slice(KI.seite * JE_SEITE, (KI.seite + 1) * JE_SEITE), { aus: KI.aus, aenderungAus: KI.aenderungAus, kuendDatei: KI.kuendDatei, rueckfragen: KI.rueckfragen }, P)}
       <div class="werkzeug ki-seiten" id="ki-seiten"><button class="b" data-a="kiSeite" data-s="-1" ${KI.seite ? '' : 'disabled'}>‹ Zurück</button><span>Seite ${KI.seite + 1} von ${seiten} · ${mehrzahl(Z.length, 'Zeile', 'Zeilen')}</span><button class="b" data-a="kiSeite" data-s="1" ${KI.seite < seiten - 1 ? '' : 'disabled'}>Weiter ›</button></div>`;
     const nz = P.zeilen.filter(z => (z.status === 'neu' || z.status === 'geaendert') && !KI.aus.has(z.zeile)).length, kl = n.klaerungenNeu + n.klaerungenAktualisiert;
-    h += `<div class="weiterleiste"><button class="b" data-a="kiVerwerfen">Verwerfen</button><button class="b primaer" data-a="kiImport" ${L.ops.length ? '' : 'disabled'}>Importieren (${mehrzahl(nz, 'Zeile', 'Zeilen')}${n.kuendigungenDatei + n.kuendigungenVorschlag ? `, ${n.kuendigungenDatei + n.kuendigungenVorschlag} gekündigt` : ''}${kl ? `, ${mehrzahl(kl, 'Klärungsfall', 'Klärungsfälle')}` : ''})</button></div>`;
+    h += `<div class="weiterleiste"><button class="b" data-a="kiVerwerfen">Verwerfen</button><button class="b primaer" data-a="kiImport" ${L.ops.length || F.darf(2) ? '' : 'disabled'}>Importieren (${L.ops.length ? '' : 'keine Änderungen – nur Protokolleintrag, '}${mehrzahl(nz, 'Zeile', 'Zeilen')}${n.kuendigungenDatei + n.kuendigungenVorschlag ? `, ${n.kuendigungenDatei + n.kuendigungenVorschlag} gekündigt` : ''}${kl ? `, ${mehrzahl(kl, 'Klärungsfall', 'Klärungsfälle')}` : ''})</button></div>`;
   }
   h += protokollHtml(!P);
   el.innerHTML = h;
@@ -143,8 +143,10 @@ A.kiKorr = async el => {
 A.kiImport = async () => {
   planen(); const P = KI.plan; if (!P) { zeichnen(); return; }
   const L = vorschau(P);
-  if (!L.ops.length) { toast('Dieser Import ändert nichts.'); zeichnen(); return; }
+  // Punkt 10: auch ohne Datenänderung ein Import – es wird nur der Eintrag im Importprotokoll („keine Änderungen“) geschrieben
+  if (!L.ops.length && !F.darf(2)) { toast('Dieser Import ändert nichts.'); zeichnen(); return; }
   const ok = await dialog('Zusammenfassung vor der Übernahme', `<p>Datei <b>${esc(KI.datei)}</b>${KI.opt.vollstaendig ? ' (vollständige Liste)' : ''}. Es wird erst nach „Importieren“ geschrieben, ganz oder gar nicht.</p>
+    ${L.ops.length ? '' : '<p class="hinweis" id="ki-keine-aenderung">Dieser Import ändert keine Daten; es wird nur ein Eintrag im Importprotokoll („keine Änderungen“) geschrieben.</p>'}
     ${zahlenHtml(L.zahlen, nicht(P), 'ki-zusammenfassung')}${P.wiederSichtbar.length ? `<p class="mut">${mehrzahl(P.wiederSichtbar.length, 'Kunde wird', 'Kunden werden')} wieder sichtbar (wieder eine Anlage mit Vertrag).</p>` : ''}`, { okText: 'Importieren' });
   if (!ok) { zeichnen(); return; }   // Abbrechen: nichts geschrieben, Vorschau bleibt
   const zeilen = P.zeilen.filter(z => (z.status === 'neu' || z.status === 'geaendert') && !KI.aus.has(z.zeile));
@@ -169,6 +171,7 @@ export function kundenUebernehmen(P, zeilen, kuendigen = [], { rueckfragen = {},
   if (L.ops.some(o => o.id === 'katalog')) F.katalogAnwenden();
   UI.neuZeichnen?.();
   const n = r.zahlen;
+  if (!Object.values(n).some(Boolean)) return { ok: true, zahlen: n, text: 'Keine Änderungen – der Import ist im Importprotokoll vermerkt.' };
   return { ok: true, zahlen: n, text: [`${mehrzahl(n.kundenNeu, 'neuer Kunde', 'neue Kunden')}`, `${mehrzahl(n.objekteNeu, 'neues Objekt', 'neue Objekte')}`, `${mehrzahl(n.anlagenNeu, 'neue Anlage', 'neue Anlagen')}`,
     n.kundenGeaendert ? `${n.kundenGeaendert}× Kundendaten ergänzt` : '', n.kundenUmbenannt ? `${mehrzahl(n.kundenUmbenannt, 'Kunde', 'Kunden')} umbenannt` : '', n.anlagenGeaendert ? `${mehrzahl(n.anlagenGeaendert, 'Anlage', 'Anlagen')} ergänzt/geändert` : '',
     n.objekteGeaendert ? `${mehrzahl(n.objekteGeaendert, 'Objekt', 'Objekte')} ergänzt/geändert` : '', n.typen ? `${mehrzahl(n.typen, 'eigener Anlagentyp', 'eigene Anlagentypen')} angelegt` : '',
