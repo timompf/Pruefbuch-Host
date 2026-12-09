@@ -491,6 +491,7 @@ A.neueAnlage = async el => {
       if (!soll.some(Boolean) && a.vertrag !== 'Kein Wartungsvertrag') throw new Error('Wähle ein Wartungsintervall (ohne Wartungsvertrag: „keine Wartung“ möglich).');
       if (a.anr && liste('anlage', x => !x.zusammengefuehrt && x.anr && klein(x.anr) === klein(a.anr)).length) throw new Error('Diese Anlagennummer gibt es schon.');
       const kid = kid0 || speichere('kunde', null, k);
+      if (!kid0) F.NEU_IN_SITZUNG.add(kid);   // neu angelegter Kunde bleibt in dieser Sitzung erreichbar, auch wenn er (noch) keine Anlage hat
       const oid = oid0 || speichere('objekt', null, { kunde: kid, name: o.name, strasse: o.strasse, plz: o.plz, ort: o.ort, zone: o.zone, kontakte: [{ name: o.hname, telefon: o.htel, email: o.hmail, haupt: true }] });
       const aid = speichere('anlage', null, { ...a, zeit: a.zeit ? +a.zeit.replace(',', '.') : null, objekt: oid, kunde: kid, soll, intervall: plan.intervall, start: plan.start, gruppen: [], netz: [], steuer: [], seiten: {}, angelegt: heute() });
       if (kid0 && F.ausblendungAufheben(hol(kid0), hol(aid))) speichere('kunde', kid0, { ausgeblendet: null });   // bewusst neue Anlage mit Vertrag: Kunde nicht mehr ausgeblendet

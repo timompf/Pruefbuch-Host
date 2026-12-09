@@ -90,9 +90,11 @@ F.DBT.anlage.push({ id: 'a1', objekt: 'o1', vertrag: 'Kein Wartungsvertrag', gek
 t(!F.kundeSichtbar('k1'), 'kundeSichtbar: nur gekündigte Anlagen → ausgeblendet');
 t(F.kundeSichtbar('k2'), 'kundeSichtbar: eine Anlage mit (leerem) Vertrag genügt');
 t(!F.kundeSichtbar('k3'), 'kundeSichtbar: nur ehemalige Anlagen → ausgeblendet');
-t(F.kundeSichtbar('k4') && F.kundeSichtbar('k9'), 'kundeSichtbar: Kunde ohne Anlagen bleibt sichtbar (nicht gekündigt, z. B. frisch angelegt)');
+t(!F.kundeSichtbar('k4') && !F.kundeSichtbar('k9'), 'kundeSichtbar: Kunde ganz ohne Anlagen ausgeblendet wie ohne Vertrag (Abschluss 1.6.0, Punkt 5)');
+F.NEU_IN_SITZUNG?.add('k9'); t(F.kundeSichtbar('k9') && !F.kundeSichtbar('k4'), 'kundeSichtbar: in dieser Sitzung neu angelegter Kunde ohne Anlage bleibt erreichbar'); F.NEU_IN_SITZUNG?.delete('k9');
+t(typeof F.ohneAnlage === 'function' && F.ohneAnlage('k4') && !F.ohneAnlage('k1'), 'ohneAnlage: Kunde ohne jede Anlage');
 t(F.kundeSichtbar('k5'), 'kundeSichtbar: Anlage mit Vertrag');
-const KV = F.kundenVertrag(); t(KV.get('k1') === false && KV.get('k2') === true && !KV.has('k4') && F.kundeSichtbar('k1', KV) === false && F.kundeSichtbar('k4', KV) === true, 'kundenVertrag: einmal gerechnet, für viele Kunden wiederverwendbar');
+const KV = F.kundenVertrag(); t(KV.get('k1') === false && KV.get('k2') === true && !KV.has('k4') && F.kundeSichtbar('k1', KV) === false && F.kundeSichtbar('k4', KV) === false, 'kundenVertrag: einmal gerechnet, für viele Kunden wiederverwendbar');
 F.DBT.objekt.length = 0; F.DBT.anlage.length = 0;
 // Abschluss 1.6.0 (Punkt 2): ausgeblendete Kunden – kundeFinden bevorzugt den behaltenen; bewusste Reaktivierung hebt die Ausblendung auf
 F.DBT.kunde = [{ id: 'kh', name: 'Otte Glas', nr: '4', nrs: [], ausgeblendet: { behalten: 'kb' } }, { id: 'kb', name: 'Otte Glas GmbH', nr: '3', nrs: [] }, { id: 'kz', name: 'Solo', nr: '9', nrs: [], ausgeblendet: { behalten: '' } }, { id: 'kz2', name: 'Solo', nr: '', nrs: [] }];
