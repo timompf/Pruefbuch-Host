@@ -741,13 +741,14 @@ def a_vertrag(ctx, ids):
     d1 = da(); soll = set(pg.evaluate("async () => (await import('/js/speicher.js')).liste('anlage', a => a.vertrag === 'Kein Wartungsvertrag' && !a.ehemalig).map(a => a.id)"))
     pruef(d1 == soll and v["a1"] in d1 and v["a3"] in d1 and v["a2"] not in d1, "Filter „Ohne Wartungsvertrag“ zeigt genau diese Anlagen", [sorted(d1), sorted(soll)])
     pg.locator('select[data-c="ueFilter"]').select_option(""); pg.wait_for_timeout(300)
-    # Suchfenster (Kunde): ausgeblendet, Schalter „auch ohne Vertrag“ zeigt den Kunden; Kunde ohne Anlagen bleibt auffindbar
+    # Suchfenster (Kunde): ausgeblendet, Schalter „auch ohne Vertrag“ zeigt den Kunden; Kunde ohne Anlagen ebenso (seit Punkt 5 nur mit Schalter)
     gehe(pg, "#/listen", 0.5); pg.locator('.suchwahl[data-art="kunde"] [data-a="swWahl"]').click(); pg.wait_for_timeout(300)
     d = pg.locator("dialog[open]").last
     pruef(d.locator("#sw-ohne").count() == 1 and not d.locator("#sw-ohne").is_checked() and "auch ohne Vertrag" in d.inner_text(), "Suchfenster: Schalter „auch ohne Vertrag“, Standard aus")
     pruef(suche(pg, "99300", False) == 0, "Suchfenster: Kunde nur mit Anlagen ohne Vertrag ausgeblendet")
-    pruef(suche(pg, "99301", False) == 1 and suche(pg, "99302", False) == 1, "Suchfenster: Kunde mit einer Anlage mit Vertrag und Kunde ohne Anlagen sichtbar")
+    pruef(suche(pg, "99301", False) == 1 and suche(pg, "99302", False) == 0, "Suchfenster: Kunde mit einer Anlage mit Vertrag sichtbar, Kunde ohne Anlagen ausgeblendet (Abschluss 1.6.0, Punkt 5)")
     d.locator("#sw-ohne").check(); pg.wait_for_timeout(250)
+    pruef(suche(pg, "99302", False) == 1 and "ohne Anlage" in d.locator(".sw-treffer").first.inner_text(), "Schalter an: Kunde ohne Anlagen erscheint, gekennzeichnet „ohne Anlage“", d.locator("#sw-treffer").inner_text()[:200])
     pruef(suche(pg, "99300", False) == 1 and "ohne Wartungsvertrag" in d.locator(".sw-treffer").first.inner_text(), "Schalter an: Kunde erscheint, gekennzeichnet „ohne Wartungsvertrag“", d.locator("#sw-treffer").inner_text()[:200])
     d.locator("[data-zu]").last.click(); pg.wait_for_timeout(200)
     # Suchfenster (Anlage): Anlagen des ausgeblendeten Kunden ebenfalls erst mit dem Schalter
