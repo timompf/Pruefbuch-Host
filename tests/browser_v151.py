@@ -69,8 +69,19 @@ with sync_playwright() as p:
     v = fa(pg, "JSON.stringify(F.vorgaben())"); assert '"typ":"TDM","her":"Esser","j":12' in v and '"akkuJahre":5' in v and '"firma":"Servex"' in v and v.count('"typ"') == 4, v; gut("„Vorgaben speichern“ übernimmt alles")
     pg.locator('[data-a="vgMlNeu"]').click(); pg.locator("#vg-ml .vgmat").last.locator('input[data-f="j"]').fill("99"); pg.locator('[data-a="vgSpeichern"]').click(); toast(pg, "1 bis 40 Jahre"); gut("unzulässige Jahre werden gemeldet")
 
+    # ---- T11 Fix-Runde 1: Hintergrund-Neuzeichnen während Konto & Geräte bzw. E-Mail noch lädt – kein Seitenfehler, genau ein Formular
+    for hash_, form in (("/#/einstellungen", "#pwf"), ("/#/einstellungen/mail", "#mlf")):
+        pg.goto(URL + hash_); expect(pg.locator(form)).to_be_visible(); n0 = len(fehler)
+        pg.evaluate("async () => { const A = await import('./js/app.js'); A.neuZeichnen(); A.neuZeichnen(); }"); pg.wait_for_timeout(1500)
+        assert len(fehler) == n0 and pg.locator(form).count() == 1, (hash_, fehler[n0:]); gut("doppeltes Neuzeichnen von %s: kein Seitenfehler, ein Formular" % hash_)
+
     # ---- Handy: Reiterleiste bleibt an ihrer Stelle, kein Textfeld aktiv
-    pg.set_viewport_size({"width": 390, "height": 800}); pg.goto(URL + "/#/einstellungen"); m = pg.locator(".seitenmenue")
+    pg.set_viewport_size({"width": 390, "height": 800}); pg.goto(URL + "/#/einstellungen")
+    # T11 Fix-Runde 1: erst warten, bis Abgleich und Hintergrund-Neuzeichnen fertig sind (sonst ersetzt ein Neuzeichnen die Leiste während des Scrollens)
+    for _ in range(100):
+        if pg.evaluate("async () => { const s = (await import('./js/speicher.js')).S; return !s.laeuft && s.offen === 0; }"): break
+        pg.wait_for_timeout(100)
+    pg.wait_for_timeout(500); expect(pg.locator("#pwf")).to_be_visible(); m = pg.locator(".seitenmenue")
     assert m.evaluate("e => e.scrollWidth > e.clientWidth + 50"); letzte = m.locator("a").last; letzte.scroll_into_view_if_needed(); vor = m.evaluate("e => e.scrollLeft"); assert vor > 50
     letzte.click(); pg.wait_for_timeout(400); m = pg.locator(".seitenmenue"); nach = m.evaluate("e => e.scrollLeft")
     assert abs(nach - vor) < 30, (vor, nach); gut("Reiter gewählt: die Reiterleiste springt nicht an den Anfang (%d → %d)" % (vor, nach))
