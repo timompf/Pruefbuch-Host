@@ -11,7 +11,7 @@ const sortDe = (a, b) => String(a||'').localeCompare(String(b||'')); const klein
 const jahrVon = d => +String(d).slice(0,4); const quartalVon = d => Math.ceil(+String(d).slice(5,7)/3); const esc = s => s; const de = s => s;
 ${zahlSrc ? zahlSrc[0].replace(/^export /, '') : 'const zahl = v => parseFloat(String(v).replace(",", "."));'}
 `;
-const MOD = path.join(BASIS, 'tests', '.fach_mod.mjs'); fs.writeFileSync(MOD, pre + src + '\nexport { VG, DBT };');
+const MOD = path.join(BASIS, 'tests', '.fach_mod.mjs'); fs.writeFileSync(MOD, pre + src + '\nexport { VG, DBT, S };');
 globalThis.fetch = async () => ({ json: async () => JSON.parse(fs.readFileSync(BASIS + '/web/katalog.json', 'utf8')) });
 const F = await import(pathToFileURL(MOD).href + '?' + Date.now()); await F.katalogLaden();
 let ok = 0, nok = 0; const t = (b, n, x) => { if (b) ok++; else { nok++; console.log('FEHLER', n, x ?? ''); } };
@@ -108,6 +108,19 @@ t(typeof F.kundeWaehlbar === 'function' && !F.kundeWaehlbar(F.DBT.kunde[0]) && F
 t(!F.kundeSichtbar('kh'), 'kundeSichtbar: ausgeblendeter Kunde nie sichtbar, auch mit Anlage mit Vertrag');
 F.DBT.objekt.length = 0; F.DBT.anlage.length = 0;
 F.DBT.kunde = [];
+// Abschluss 1.6.0 (Vorbedingung T11, I1): Kundenimport und Klärungsliste nur mit uneingeschränkter Sicht (wie der Server: Rolle ≥ Projektleiter, keine Freigabeliste, nicht „zugewiesen“, Gerät mit vollem Umfang)
+{
+  const vs = (benutzer, mehr = {}) => { Object.assign(F.S, { benutzer, umfang: '', geraet: null }, mehr); const r = F.volleSicht(); Object.assign(F.S, { benutzer: { rolle: 'Administrator' }, umfang: '', geraet: null }); return r; };
+  t(vs({ rolle: 'Administrator' }) === true, 'volleSicht: Administrator');
+  t(vs({ rolle: 'Projektleiter', rechte: {} }) === true, 'volleSicht: Projektleiter ohne Einschränkung');
+  t(vs({ rolle: 'Techniker' }) === false, 'volleSicht: Techniker nein');
+  t(vs({ rolle: 'Projektleiter', rechte: { kunden: ['k1'] } }) === false, 'volleSicht: Projektleiter mit Kundenfreigabe nein');
+  t(vs({ rolle: 'Projektleiter', rechte: { typen: ['bma'] } }) === false && vs({ rolle: 'Projektleiter', rechte: { zugewiesen: true } }) === false, 'volleSicht: Typfreigabe / zugewiesen nein');
+  t(vs({ rolle: 'Projektleiter', rechte: { kunden: [] } }) === true, 'volleSicht: leere Freigabeliste = keine Einschränkung');
+  t(vs({ rolle: 'Administrator' }, { umfang: 'zugewiesen' }) === false, 'volleSicht: Browser mit Umfang „zugewiesen“ nein');
+  t(vs({ rolle: 'Administrator' }, { geraet: { geraet: true, umfang: 'zugewiesen' } }) === false && vs({ rolle: 'Administrator' }, { geraet: { geraet: true, umfang: 'nichts' } }) === false, 'volleSicht: Gerät mit eingeschränktem Umfang nein');
+  t(vs({ rolle: 'Administrator' }, { geraet: { geraet: true, umfang: '' } }) === true, 'volleSicht: Gerät mit vollem Umfang');
+}
 console.log(`Fachlogik: ${ok} bestanden, ${nok} fehlgeschlagen`);
 fs.unlinkSync(MOD);
 process.exit(nok ? 1 : 0);

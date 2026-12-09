@@ -49,6 +49,7 @@ const klaerungLink = () => `<a id="ki-klaerung-link" href="#/vorgaenge/klaerung"
 export function kundenImportAnsicht(el = $('#haupt')) {
   if (!F.darf(3)) KI.opt.unbekannteTypen = 'auslassen';   // Anlagentypen (Einstellungen) schreibt nur der Administrator
   if (!F.darf(2)) { el.innerHTML = '<h1>Kundenliste importieren</h1><p class="hinweis">Dafür ist die Rolle Projektleiter nötig.</p>'; return; }
+  if (!F.volleSicht()) { el.innerHTML = `<h1>Kundenliste importieren</h1><p class="hinweis" id="ki-nur-voll">${F.NUR_VOLLE_SICHT}</p>`; return; }   // Server nimmt Klärungsfälle sonst nicht an
   if (KI.rows && (KI.veraltet || (KI.plan && KI.planTech !== techStand()))) planen();
   const P = KI.plan, o = KI.opt;
   const opt = (k, werte, t) => `<label>${t} <select data-c="kiOpt" data-k="${k}">${werte.map(([v, x]) => `<option value="${v}" ${o[k] === v ? 'selected' : ''}>${x}</option>`).join('')}</select></label>`;

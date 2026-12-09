@@ -192,6 +192,23 @@ with sync_playwright() as p:
     g = r.get("gekuendigt") or {}
     assert r["vertrag"] == "Kein Wartungsvertrag" and r["soll"] == [False] * 4 and not r.get("ehemalig") and g.get("datei") == "sechst.csv" and g.get("von") == "Anna Admin" and g.get("datum") \
         and g["vorher"]["vertrag"] == "Basis" and g["vorher"]["soll"] == [False, False, False, True] and g["vorher"]["intervall"] == 12, r
+    # Abschluss 1.6.0 (Vorbedingung T11, I1): eingeschränkte Projektleiterin – Kundenimport und Klärungsliste nicht angeboten, Hinweis „nur mit uneingeschränkter Sicht“
+    kid = pg.evaluate("async () => (await import('/js/speicher.js')).liste('kunde', x => x.name === 'Stadtwerke Hannover AG')[0].id")
+    pid = api("benutzer", {"login": "petra", "name": "Petra Plan", "rolle": "Projektleiter", "passwort": "start1234"}, T)["id"]
+    rq = urllib.request.Request(URL + "/api/benutzer/" + pid, data=json.dumps({"rechte": {"kunden": [kid]}}).encode(), method="PUT")
+    rq.add_header("Content-Type", "application/json"); rq.add_header("Authorization", "Bearer " + T); urllib.request.urlopen(rq).read()
+    tp = api("anmelden", {"login": "petra", "passwort": "start1234"})["token"]; api("passwort", {"alt": "start1234", "neu": "petra12345"}, tp)
+    ctx2 = b.new_context(viewport={"width": 1500, "height": 950}); p2 = ctx2.new_page()
+    p2.on("pageerror", lambda e: fehler.append("pageerror (petra): " + str(e)))
+    p2.goto(URL); p2.fill("#f-login", "petra"); p2.fill("#f-passwort", "petra12345"); p2.locator("form button.primaer").click()
+    expect(p2.locator("h1", has_text="Kalender")).to_be_visible(); time.sleep(1)
+    p2.goto(URL + "/#/"); expect(p2.locator("h1", has_text="Übersicht")).to_be_visible()
+    expect(p2.locator('[data-a="kundenImport"]')).to_have_count(0)
+    p2.goto(URL + "/#/kundenimport"); expect(p2.locator("#ki-nur-voll")).to_contain_text("nur mit uneingeschränkter Sicht"); expect(p2.locator("#ki-datei")).to_have_count(0)
+    p2.goto(URL + "/#/vorgaenge/auftraege"); expect(p2.locator("#vgtab")).to_be_visible(); expect(p2.locator('#vgtab a[data-t="klaerung"]')).to_have_count(0)
+    p2.goto(URL + "/#/vorgaenge/klaerung"); expect(p2.locator("#kl-nur-voll")).to_contain_text("nur mit uneingeschränkter Sicht")
+    ctx2.close()
+    pg.goto(URL + "/#/"); expect(pg.locator('[data-a="kundenImport"]')).to_have_count(1)   # Administratorin weiter mit Import
     b.close()
 print("Fehler:", "keine" if not fehler else "\n".join(fehler))
 sys.exit(1 if fehler else 0)

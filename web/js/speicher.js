@@ -298,7 +298,7 @@ async function senden() {
       if (paket.length >= 300) break;
     }
     if (!paket.length) return;
-    const x = await api('sync', { methode: 'POST', daten: { aenderungen: paket.map(({ _snap, ...p }) => p) } });
+    const x = await api(S.umfang === 'zugewiesen' ? 'sync?umfang=zugewiesen' : 'sync', { methode: 'POST', daten: { aenderungen: paket.map(({ _snap, ...p }) => p) } });   // Umfang nennen: Server nimmt dann keine Klärungsfälle an
     const snap = new Map(paket.map(p => [p.id, p])), geaenderte = [];
     for (const e of x.ergebnisse) {
       const r = alle.get(e.id), p = snap.get(e.id); if (!r) continue;

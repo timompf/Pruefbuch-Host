@@ -1038,6 +1038,56 @@ def klaerung_nur_projektleiter_mit_voller_sicht():
     finally:
         U.ende()
 
+
+@fall
+def klaerung_schreiben_nur_mit_voller_sicht():
+    """Abschluss 1.6.0 (Vorbedingung T11, I1): Klärungsfälle schreiben nur Rolle ≥ Projektleiter mit uneingeschränkter Sicht – wie das Lesen.
+    Ein eingeschränkter Projektleiter (sein Gerät kennt den entschiedenen Fall nicht und legt beim Import denselben Schlüssel neu an) darf den
+    entschiedenen Fall nicht zurücksetzen und bekommt keinen Fallinhalt zurück; ebenso Geräte mit Umfang „zugewiesen“ (Abfrage umfang=zugewiesen
+    bzw. gekoppeltes Gerät mit diesem Umfang)."""
+    U = Umgebung()
+    try:
+        U.start_host(); U.einrichten(("tom", "paula"))
+        kf = {"status": "erledigt", "grund": "Name ähnlich", "art": "kunde", "schluessel": "k|1", "kandidaten": ["k1"], "entscheidung": {"aktion": "beide", "ziel": "kn1"},
+              "realisiert": "kn1", "verlauf": [{"was": "angelegt"}, {"was": "Beide behalten", "aktion": "beide"}], "import": {"kunde": {"name": "Fremd GmbH"}}}
+        U.sync(U.host, U.A, {"id": "kl1", "art": "klaerung", "basis": 0, "felder": kf})
+        req(U.host, "/api/benutzer/" + U.id["paula"], {"rechte": {"kunden": ["k1"]}}, U.A, "PUT")
+        neu = {"status": "offen", "entscheidung": None, "kandidaten": ["k1"], "verlauf": [{"was": "angelegt beim Import"}], "schluessel": "k|1", "art": "kunde",
+               "grund": "Name ähnlich", "import": {"kunde": {"name": "Fremd GmbH"}}}
+        s, x = req(U.host, "/api/sync", {"aenderungen": [{"id": "kl1", "art": "klaerung", "basis": 0, "felder": neu}]}, U.tok["paula"])
+        pruefe(s == 200 and not x.get("ergebnisse") and len(x.get("fehler") or []) == 1 and x["fehler"][0]["code"] == 403,
+               "eingeschränkter Projektleiter: Schreiben eines Klärungsfalls mit 403 abgelehnt", x)
+        roh = json.dumps(x, ensure_ascii=False)
+        pruefe(not any(w in roh for w in ("Fremd GmbH", "erledigt", "kn1", "Beide behalten", "Name ähnlich")), "Antwort enthält keinen Fallinhalt", roh[:300])
+        d = U.hol(U.host, U.A, "kl1")["d"]
+        pruefe(d.get("status") == "erledigt" and d.get("realisiert") == "kn1" and (d.get("entscheidung") or {}).get("aktion") == "beide" and len(d.get("verlauf") or []) == 2,
+               "entschiedener Fall am Server unverändert", d)
+        s, x = req(U.host, "/api/sync", {"aenderungen": [{"id": "kl9", "art": "klaerung", "basis": 0, "felder": neu}]}, U.tok["paula"])
+        pruefe(len(x.get("fehler") or []) == 1 and x["fehler"][0]["code"] == 403, "eingeschränkter Projektleiter: neuer Klärungsfall abgelehnt", x)
+        pruefe(U.hol(U.host, U.A, "kl9").get("fehlt") is True, "abgelehnter neuer Fall nicht angelegt", U.hol(U.host, U.A, "kl9"))
+        v = U.hol(U.host, U.A, "kl1")["v"]
+        s, x = req(U.host, "/api/sync", {"aenderungen": [{"id": "kl1", "art": "klaerung", "basis": v, "felder": {}, "weg": True}]}, U.tok["paula"])
+        pruefe(len(x.get("fehler") or []) == 1 and x["fehler"][0]["code"] == 403 and U.hol(U.host, U.A, "kl1")["weg"] is False, "eingeschränkter Projektleiter: Löschen abgelehnt", x)
+        # Projektleiter ohne Einschränkung, aber Gerät mit Umfang „zugewiesen“
+        req(U.host, "/api/benutzer/" + U.id["paula"], {"rechte": {}}, U.A, "PUT")
+        s, x = req(U.host, "/api/sync?umfang=zugewiesen", {"aenderungen": [{"id": "kl9", "art": "klaerung", "basis": 0, "felder": neu}]}, U.tok["paula"])
+        pruefe(len(x.get("fehler") or []) == 1 and x["fehler"][0]["code"] == 403 and U.hol(U.host, U.A, "kl9").get("fehlt") is True,
+               "Umfang „zugewiesen“: Klärungsfall abgelehnt", x)
+        s, x = req(U.host, "/api/sync", {"aenderungen": [{"id": "kl9", "art": "klaerung", "basis": 0, "felder": neu}]}, U.tok["paula"])
+        pruefe(s == 200 and not x["fehler"] and U.hol(U.host, U.A, "kl9")["d"].get("status") == "offen", "Projektleiter mit voller Sicht schreibt den Klärungsfall", x)
+        # gekoppeltes Gerät mit Umfang „zugewiesen“: lehnt schon am Gerät ab; mit vollem Umfang kommt der Fall beim Server an
+        T = U.koppeln("G1", "paula"); U.jetzt("G1", T)
+        s, x = req(U.url("G1"), "/api/geraet/umfang", {"umfang": "zugewiesen"}, T)
+        pruefe(s == 200 and U.meta("G1", "hub_umfang") == "zugewiesen", "Gerät auf Umfang „zugewiesen“", (s, x))
+        s, x = req(U.url("G1"), "/api/sync", {"aenderungen": [{"id": "klg1", "art": "klaerung", "basis": 0, "felder": dict(neu, schluessel="k|g1")}]}, T)
+        pruefe(len(x.get("fehler") or []) == 1 and x["fehler"][0]["code"] == 403 and "Fremd GmbH" not in json.dumps(x, ensure_ascii=False),
+               "Gerät mit Umfang „zugewiesen“ lehnt Klärungsfall ab (ohne Inhalt)", x)
+        s, x = req(U.url("G1"), "/api/geraet/umfang", {"umfang": ""}, T)
+        U.sync(U.url("G1"), T, {"id": "klg2", "art": "klaerung", "basis": 0, "felder": dict(neu, schluessel="k|g2")}); U.jetzt("G1", T)
+        pruefe(U.hol(U.host, U.A, "klg2")["d"].get("schluessel") == "k|g2", "Gerät mit vollem Umfang: Klärungsfall beim Server angekommen", U.hol(U.host, U.A, "klg2"))
+    finally:
+        U.ende()
+
 # ====================================================================== Ablauf
 if __name__ == "__main__":
     wahl = set(sys.argv[1:])
