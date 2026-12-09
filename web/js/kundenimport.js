@@ -21,7 +21,9 @@ function dbStand() {
   const kunden = liste('kunde').map(v).map(k => ({ id: k.id, name: k.name, nr: k.nr, nrs: k.nrs || [], kz: k.kz || '', strasse: k.strasse, plz: k.plz, ort: k.ort, zusammengefuehrt: k.zusammengefuehrt || null, ausgeblendet: k.ausgeblendet || null }));   // zusammengeführte nehmen an der Erkennung nicht teil, ausgeblendete nur als Hinweis auf den behaltenen
   const objekte = liste('objekt').map(v).map(o => ({ id: o.id, kunde: o.kunde, name: o.name, strasse: o.strasse, plz: o.plz, ort: o.ort, zone: o.zone, adresseVomKunden: !!o.adresseVomKunden, aliase: o.aliase || [] }));
   const anlagen = liste('anlage', a => !a.zusammengefuehrt).map(v).map(a => ({ id: a.id, objekt: a.objekt, typ: a.typ, anr: a.anr, bez: a.bez, knr: a.knr, techniker: a.techniker, vertrag: a.vertrag, soll: a.soll, intervall: a.intervall, start: a.start, gekuendigt: a.gekuendigt || null, zeit: a.zeit, hersteller: a.hersteller, modell: a.modell, ehemalig: !!a.ehemalig }));
-  return { kunden, objekte, anlagen, benutzer: F.technikerListe(), vertraege: F.listen().vertrag, hersteller: F.herstellerListe(), typen: F.KAT.typen, vorlagen: hol('importvorlagen') || {} };
+  // gespeicherte Klärungsfälle (Punkt 1): Ziel einer Entscheidung bleibt Kandidat, Zeilen eines entschiedenen Falls mit gleichem Inhalt gelten als „bereits entschieden“
+  const klaerungen = liste('klaerung').map(k => ({ id: k.id, schluessel: k.schluessel, art: k.art, status: k.status, entscheidung: k.entscheidung || null, realisiert: k.realisiert || '', vorschlag: k.vorschlag || '', import: k.import || null }));
+  return { kunden, objekte, anlagen, klaerungen, benutzer: F.technikerListe(), vertraege: F.listen().vertrag, hersteller: F.herstellerListe(), typen: F.KAT.typen, vorlagen: hol('importvorlagen') || {} };
 }
 function planen() {
   KI.fehler = ''; KI.plan = null;

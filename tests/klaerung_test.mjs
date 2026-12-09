@@ -40,7 +40,7 @@ function speicherNeu(start = []) {
 }
 const zustand = s => JSON.stringify([...s.recs.values()].sort((a, b) => a.id.localeCompare(b.id)));
 const DB = { benutzer: BENUTZER, vertraege: VERTRAEGE, hersteller: [], typen: TYPEN, vorlagen: {} };
-const dbAus = s => ({ kunden: s.alle('kunde'), objekte: s.alle('objekt'), anlagen: s.alle('anlage').map(a => ({ ...a, ehemalig: !!a.ehemalig, gekuendigt: a.gekuendigt || null })), ...DB });
+const dbAus = s => ({ kunden: s.alle('kunde'), objekte: s.alle('objekt'), anlagen: s.alle('anlage').map(a => ({ ...a, ehemalig: !!a.ehemalig, gekuendigt: a.gekuendigt || null })), klaerungen: s.alle('klaerung'), ...DB });   // wie dbStand im Browser (mit Klärungsfällen)
 let zaehler = 0;
 const ctxFuer = (s, x = {}) => ({ hol: s.hol, alle: s.alle, uid: art => `${art[0]}n${++zaehler}`, von: 'Paula Projekt', datum: '2026-12-06', zeit: '2026-12-06T11:00:00.000Z', db: DB, ...x });
 /** Import einer Datei wie im Browser: planen → Änderungsliste → anwenden (legt die Klärungsfälle an) */
@@ -437,6 +437,39 @@ const BESTAND_AUSG = () => [K('k1', { name: 'Otte Glas GmbH', nr: '3', nrs: [], 
   const s = speicherNeu([...BESTAND_AUSG().filter(r => r.id !== 'k1' && r.id !== 'o1' && r.id !== 'a1'), K('k1', { name: 'Otte Glas', nr: '4', nrs: [], strasse: 'Weg 1', plz: '30159', ort: 'Hannover' }), O('o1', { kunde: 'k1', name: 'Lager' }), An('a1', { objekt: 'o1', typ: 'EMA', anr: '502', bez: 'EMA 502', vertrag: 'Basis' })]);
   const P = kundenPlanen([H, z('Otte Glas', '4', 'Lager', { typ: 'Einbruchmeldeanlage', anr: '502', vertrag: 'Basis' })], { einheit: 'min' }, dbAus(s));
   pruefe(P.zeilen[0].kunde.stufe === 'sicher' && P.zeilen[0].kundeDb === 'k1' && P.zeilen[0].ob[0].dbId === 'a1', 'P2: gleiche Nr. bei ausgeblendetem und behaltenem Kunden → der behaltene (sicher)', [P.zeilen[0].kunde, P.zeilen[0].ob[0].dbId]);
+}
+
+// ---------- Abschluss-Korrekturwelle 1.6.0, Punkt 1: eine entschiedene Kunden-Klärung wird erinnert
+{ // (b) Nr.-Treffer + gleichnamiger Kunde ohne Nr. an der Anschrift der Datei → „mehrere mögliche“, beide Kandidaten
+  const s = speicherNeu([...BESTAND3(), K('kx', { name: 'Ehlers Elektro GmbH', nr: '', nrs: [], strasse: 'Weserstr. 8', plz: '31785', ort: 'Hameln' })]);
+  const P = kundenPlanen([H, ...ROWS3], { einheit: 'min' }, dbAus(s));
+  pruefe(P.zeilen.every(x => x.kunde.stufe === 'klaerung' && x.kunde.grund === 'mehrere mögliche Bestandskunden' && x.kunde.kandidaten.includes('k1') && x.kunde.kandidaten.includes('kx')), 'P1b: Nr.-Treffer nimmt gleichnamigen Kunden ohne Nr. mit gleicher Anschrift als Kandidaten auf', P.zeilen.map(x => x.kunde));
+  const s2 = speicherNeu([K('k1', { name: 'Ehlers Elektro GmbH', nr: '7005', nrs: [], strasse: 'Weserstr. 8', plz: '31785', ort: 'Hameln' }), K('kx', { name: 'Ehlers Elektro GmbH', nr: '', nrs: [], strasse: 'Weserstr. 8', plz: '31785', ort: 'Hameln' })]);
+  const P2 = kundenPlanen([H, ...ROWS3], { einheit: 'min' }, dbAus(s2));
+  pruefe(P2.zeilen.every(x => x.kunde.stufe === 'klaerung' && x.kunde.kandidaten.join() === 'k1,kx'), 'P1b: auch bei sicherem Nr.-Treffer (Anschrift gleich) – möglicher Doppelkunde ohne Nr. → Klärungsfall', P2.zeilen.map(x => x.kunde));
+}
+const ROWS3b = ROWS3.map(r => { const x = [...r]; x[11] = 'Jörg Müller'; return x; });   // Techniker geändert
+const aktivK = s => s.alle('kunde').filter(k => !k.zusammengefuehrt);
+for (const [akt, ohneNr] of ['zusammen', 'links', 'rechts', 'beide'].flatMap(a => a === 'zusammen' || a === 'links' ? [[a, false], [a, true]] : [[a, false]])) { // (a)/(c)/(e) – auch ohne Kunden-Nr. (ein neuer Kunde braucht eine Nr.) entscheiden, Zeilen ändern, erneut importieren, gleich entscheiden → kein neuer Kunde, keine doppelten Anlagen
+  const ohne = r => { const x = [...r]; x[4] = ''; return x; }, R3 = ohneNr ? ROWS3.map(ohne) : ROWS3, R3b = ohneNr ? ROWS3b.map(ohne) : ROWS3b, akt_ = akt + (ohneNr ? ' ohne Nr.' : '');
+  const s = speicherNeu(BESTAND3().map(r => ohneNr && r.id === 'k1' ? { ...r, d: { ...r.d, nr: '' } } : r)); importiere(s, R3); const f = fall(s, x => x.art === 'kunde');
+  const r1 = KL.entscheiden(f, akt, {}, s, ctxFuer(s)), ziel = s.hol(f.id).entscheidung?.ziel;
+  const nK = aktivK(s).length, nA = s.alle('anlage').length;
+  // (d) gleicher Inhalt: Zeilen als „bereits entschieden“ gekennzeichnet (kein neuer Fall, keine Änderung)
+  const Pd = kundenPlanen([H, ...R3], { einheit: 'min' }, dbAus(s)), zd = Pd.zeilen.filter(x => x.status === 'klaerung');
+  pruefe(zd.every(x => x.kunde.entschieden?.aktion === akt) && (akt === 'rechts' || zd.length === 2), `P1d ${akt_}: Wiederholung – Zeilen eines entschiedenen Falls als „bereits entschieden“ gekennzeichnet`, Pd.zeilen.map(x => [x.status, x.kunde]));
+  importiere(s, R3b);
+  let g = s.hol(f.id);
+  if (g.status === 'offen') {
+    pruefe(!ziel || (g.kandidaten.includes(ziel) && g.vorschlag === ziel && KL.seiten(g, ctxFuer(s)).linksId === ziel), `P1a ${akt_}: wieder offen – Ziel der Entscheidung ist Kandidat und vorgewählt`, [ziel, g.kandidaten, g.vorschlag]);
+    const r2 = KL.entscheiden(g, akt, {}, s, ctxFuer(s));
+    pruefe(r1.ok && r2.ok, `P1e ${akt_}: beide Entscheidungen ausführbar`, [r1.fehler, r2.fehler]);
+  }
+  pruefe(aktivK(s).length === nK && s.alle('anlage').length === nA, `P1e ${akt_}: erneut entschieden – kein neuer Kunde, keine doppelte Anlage`, [aktivK(s).map(k => `${k.id}:${k.nr || '-'}${k.ausgeblendet ? ':ausgeblendet' : ''}`), nK, s.alle('anlage').length, nA]);
+  if (akt !== 'links') { const a8000 = s.alle('anlage').filter(a => a.anr === '8000' && s.hol(a.objekt)?.kunde === ziel); pruefe(a8000.length === 1 && a8000[0].techniker === 'Jörg Müller', `P1e ${akt_}: geänderte Zeile kommt bei der entschiedenen Anlage an`, a8000.map(a => [a.id, a.techniker])); }
+  const P3 = kundenPlanen([H, ...R3b], { einheit: 'min' }, dbAus(s));
+  const A3 = aenderungenAus(P3, { aus: new Set(), rueckfragen: {}, kuendigen: new Set(), aenderungAus: new Set() }, { hol: s.hol, alle: s.alle, uid: art => `${art[0]}w${++zaehler}`, datei: 'liste.xlsx', datum: '2026-12-08', zeit: '2026-12-08T10:00:00.000Z', von: 'Anna Admin', typen: TYPEN, darfTypen: false, protokoll: false });
+  pruefe(A3.ops.length === 0, `P1e ${akt_}: Wiederholung danach ohne Änderung`, A3.ops.map(o => o.art + ':' + o.grund));
 }
 
 console.log(`Klärungsliste: ${ok} bestanden, ${nok} fehlgeschlagen`);

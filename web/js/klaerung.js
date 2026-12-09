@@ -118,7 +118,7 @@ export function seiten(fall, ctx, { links = '' } = {}) {
     S.links = werteVon(S.ids.links, hol); S.rechts = werteVon(S.ids.rechts, hol); S.linksId = a || '';
   } else {
     S.kandidaten = (fall.kandidaten || []).filter(id => { const x = hol(id); return x && !x.zusammengefuehrt; }).map(id => ({ id, text: art === 'kunde' ? kname(hol(id)) : `${aname(hol(id))} · ${hol(hol(id).objekt)?.name || ''}` }));
-    S.linksId = S.kandidaten.some(k => k.id === links) ? links : S.kandidaten[0]?.id || '';
+    S.linksId = S.kandidaten.some(k => k.id === links) ? links : S.kandidaten.some(k => k.id === fall.vorschlag) ? fall.vorschlag : S.kandidaten[0]?.id || '';   // vorschlag: Ziel der früheren Entscheidung (Punkt 1a)
     S.ids.links = idsVon(art, S.linksId, hol); S.links = werteVon(S.ids.links, hol);
     S.importZeilen = fall.import?.zeilen || [];
     const seen = new Set();
@@ -381,6 +381,15 @@ export function planen(fall, aktion, { wahl = {}, links = '', richtung = 'links'
     } else if (aktion === 'links') { was = 'Nur vorhanden behalten – importierte Daten verworfen'; B.texte.push('Die importierten Daten dieses Falls werden verworfen; am Bestand ändert sich nichts.'); ziel = kid || ''; }
     else {
       // („Nur Import übernehmen“ ersetzt den vorhandenen Kunden – dessen Nr. darf der neue tragen; „Beide behalten“: nie eine Nr. eines anderen Kunden)
+      // Abschluss 1.6.0 (Punkt 1c): bei einer früheren Entscheidung dieses Falls („Beide behalten“/„Nur Import übernehmen“) angelegter Kunde – die Zeilen gehen an ihn, kein weiterer Kunde
+      const rz = (x => x && !x.zusammengefuehrt && !x.ausgeblendet ? x.id : '')(fall.realisiert && hol(fall.realisiert));
+      if (rz) {
+        const r = zeilenUebernehmen(B, fall, ctx, { kundeFest: rz }); if (r.fehler) fehler = r.fehler;
+        ziel = rz;
+        B.texte.unshift(`Die Zeilen gehen an den bei der früheren Entscheidung angelegten Kunden ${kname(hol(rz))} – es wird kein weiterer Kunde angelegt.`);
+        if (aktion === 'rechts' && kid && kid !== rz && !hol(kid).ausgeblendet && !fehler) ausblenden(B, kid, rz, ctx, fall.id);
+        was = aktion === 'rechts' ? `Nur Import übernommen: Kunde ${kname(hol(rz))} (früher angelegt)${kid && kid !== rz ? `; ${kname(hol(kid))} ausgeblendet` : ''}` : `Beide behalten: Kunde ${kname(hol(rz))} (früher angelegt)`;
+      } else {
       const ikS = { ...ik, nrs: [...kNrs({ nrs: ik.nrs })] }; nrSchutz(ikS, { nr: '', nrs: [] }, aktion === 'rechts' ? kid : '', fall, ctx, B);
       const r = zeilenUebernehmen(B, fall, ctx, { kundeFest: 'neu', name: ik.name }, ikS);
       if (r.fehler) fehler = r.fehler; else if (!r.neuKunde) fehler = 'Aus den Zeilen entsteht kein neuer Kunde (keine Anlage zum Anlegen).';
@@ -388,6 +397,7 @@ export function planen(fall, aktion, { wahl = {}, links = '', richtung = 'links'
       B.texte.unshift(`Neuer Kunde ${kname(ik)} aus der Datei: ${adrText(ik) || 'ohne Anschrift'}.`);
       if (aktion === 'rechts' && kid && !fehler) ausblenden(B, kid, r.neuKunde, ctx, fall.id);
       was = aktion === 'rechts' ? `Nur Import übernommen: neuer Kunde ${kname(ik)}${kid ? `; ${kname(hol(kid))} ausgeblendet` : ''}` : `Beide behalten: neuer Kunde ${kname(ik)}`;
+      }
     }
   } else {
     const aid = L.anlage;
@@ -413,7 +423,8 @@ export function planen(fall, aktion, { wahl = {}, links = '', richtung = 'links'
   B.braucht(fall.id);
   const eintrag = { datum: ctx.zeit || ctx.datum, von: ctx.von || '', was, aktion };
   B.op('klaerung', fall.id, aktion === 'spaeter' ? { verlauf: [...(fall.verlauf || []), eintrag] }
-    : { status: 'erledigt', entscheidung: { aktion, datum: ctx.zeit || ctx.datum, von: ctx.von || '', ziel, text: was }, verlauf: [...(fall.verlauf || []), eintrag] }, `Klärungsfall: ${was}`);
+    : { status: 'erledigt', entscheidung: { aktion, datum: ctx.zeit || ctx.datum, von: ctx.von || '', ziel, text: was }, verlauf: [...(fall.verlauf || []), eintrag],
+      ...(!S.bestand && S.art === 'kunde' && (aktion === 'beide' || aktion === 'rechts') && ziel ? { realisiert: ziel } : {}) }, `Klärungsfall: ${was}`);   // Punkt 1c: angelegter Kunde gemerkt
   if (aktion !== 'spaeter') B.texte.push(`Der Fall wird als entschieden vermerkt (Verlauf: ${ctx.von || '–'}, ${was}).`);
   return { ok: true, ops: B.liste(), stand: B.stand, texte: B.texte, ziel, was };
 }
