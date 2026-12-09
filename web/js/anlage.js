@@ -85,6 +85,7 @@ export async function anlageBearbeiten(id = AID) {
       if (ti.notstromFeld && 'notstrom' in x) x.seiten = { ...(a.seiten || {}), [ti.notstromFeld]: x.notstrom ? 'Ja' : 'Nein' };   // eine Angabe, nicht zwei
       if (x.typ !== a.typ && ((a.gruppen || []).length || F.pruefungenVon(id).length) && !d._typ) { d._typ = 1; throw new Error('Der Anlagentyp ändert Prüfpunkte und Seiten; vorhandene Prüfungen behalten ihren Stand. Zum Bestätigen noch einmal klicken.'); }
       speichere('anlage', id, { ...x, intervall: plan.intervall, start: plan.start, zeit: x.zeit ? zahl(x.zeit) : null, soll });
+      const kd = F.kundeVon(hol(id)); if (F.ausblendungAufheben(kd, hol(id))) speichere('kunde', kd.id, { ausgeblendet: null });   // bewusst wieder unter Vertrag: Kunde nicht mehr ausgeblendet
     }
   })) UI.neuZeichnen();
 }

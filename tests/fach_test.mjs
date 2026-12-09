@@ -6,7 +6,7 @@ let src = fs.readFileSync(BASIS + '/web/js/fach.js', 'utf8').replace(/^import .*
 src = fs.readFileSync(BASIS + '/web/js/vertrag.js', 'utf8').replace(/^export /gm, '') + '\n' + src;   // reine Regeln aus vertrag.js (fach.js importiert sie)
 const kern = fs.readFileSync(BASIS + '/web/js/kern.js', 'utf8');
 const zahlSrc = kern.match(/export (const zahl[^\n]*|function zahl[\s\S]*?\n})/);
-const pre = `const VG = {}; const DBT = { objekt: [], anlage: [] }; const hol = id => id === 'vorgaben' ? VG : null; const liste = (art, f) => (DBT[art] || []).filter(x => !f || f(x)); const S = { benutzer: { rolle: 'Administrator' } };
+const pre = `const VG = {}; const DBT = { objekt: [], anlage: [] }; const hol = id => id === 'vorgaben' ? VG : (DBT.kunde || []).find(x => x.id === id) || null; const liste = (art, f) => (DBT[art] || []).filter(x => !f || f(x)); const S = { benutzer: { rolle: 'Administrator' } };
 const sortDe = (a, b) => String(a||'').localeCompare(String(b||'')); const klein = s => String(s||'').toLowerCase(); const heute = () => '2026-12-04';
 const jahrVon = d => +String(d).slice(0,4); const quartalVon = d => Math.ceil(+String(d).slice(5,7)/3); const esc = s => s; const de = s => s;
 ${zahlSrc ? zahlSrc[0].replace(/^export /, '') : 'const zahl = v => parseFloat(String(v).replace(",", "."));'}
@@ -94,6 +94,13 @@ t(F.kundeSichtbar('k4') && F.kundeSichtbar('k9'), 'kundeSichtbar: Kunde ohne Anl
 t(F.kundeSichtbar('k5'), 'kundeSichtbar: Anlage mit Vertrag');
 const KV = F.kundenVertrag(); t(KV.get('k1') === false && KV.get('k2') === true && !KV.has('k4') && F.kundeSichtbar('k1', KV) === false && F.kundeSichtbar('k4', KV) === true, 'kundenVertrag: einmal gerechnet, für viele Kunden wiederverwendbar');
 F.DBT.objekt.length = 0; F.DBT.anlage.length = 0;
+// Abschluss 1.6.0 (Punkt 2): ausgeblendete Kunden – kundeFinden bevorzugt den behaltenen; bewusste Reaktivierung hebt die Ausblendung auf
+F.DBT.kunde = [{ id: 'kh', name: 'Otte Glas', nr: '4', nrs: [], ausgeblendet: { behalten: 'kb' } }, { id: 'kb', name: 'Otte Glas GmbH', nr: '3', nrs: [] }, { id: 'kz', name: 'Solo', nr: '9', nrs: [], ausgeblendet: { behalten: '' } }, { id: 'kz2', name: 'Solo', nr: '', nrs: [] }];
+t(F.kundeFinden('4')?.id === 'kb', 'kundeFinden: Nr. eines ausgeblendeten Kunden → der behaltene', F.kundeFinden('4')?.id);
+t(F.kundeFinden('', 'Otte Glas')?.id === 'kb', 'kundeFinden: Name eines ausgeblendeten Kunden → der behaltene', F.kundeFinden('', 'Otte Glas')?.id);
+t(F.kundeFinden('9', 'Solo')?.id === 'kz2', 'kundeFinden: ausgeblendet ohne behaltenen → nicht gefunden über die Nr., gleichnamiger sichtbarer über den Namen', F.kundeFinden('9', 'Solo')?.id);
+t(typeof F.ausblendungAufheben === "function" && F.ausblendungAufheben(F.DBT.kunde[0], { vertrag: 'Basis' }) && !F.ausblendungAufheben(F.DBT.kunde[0], { vertrag: 'Kein Wartungsvertrag' }) && !F.ausblendungAufheben(F.DBT.kunde[1], { vertrag: 'Basis' }), 'ausblendungAufheben: nur ausgeblendeter Kunde und Anlage wieder mit Vertrag');
+F.DBT.kunde = [];
 console.log(`Fachlogik: ${ok} bestanden, ${nok} fehlgeschlagen`);
 fs.unlinkSync(MOD);
 process.exit(nok ? 1 : 0);

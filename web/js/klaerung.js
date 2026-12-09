@@ -60,8 +60,9 @@ const dbAus = ctx => ({ kunden: ctx.alle('kunde'), objekte: ctx.alle('objekt'), 
  *  wenn der Kunde erst durch eine andere Zeile angelegt wurde). null = nicht im Bestand */
 export function kundeAufloesen(fall, ctx) {
   const ik = fall?.import?.kunde || {}, hol = ctx.hol;
-  const aktiv = k => k && !k.zusammengefuehrt;
-  if (ik.dbId && aktiv(hol(ik.dbId))) return ik.dbId;
+  const aktiv = k => k && !k.zusammengefuehrt && !k.ausgeblendet;   // Abschluss 1.6.0: ausgeblendete Kunden nie (statt ihrer der behaltene)
+  const ersatz = k => { let x = k; for (let i = 0; x && (x.ausgeblendet || x.zusammengefuehrt) && i < 10; i++) x = hol(x.zusammengefuehrt?.in || x.ausgeblendet?.behalten || ''); return aktiv(x) ? x.id : null; };
+  if (ik.dbId && hol(ik.dbId)) { if (aktiv(hol(ik.dbId))) return ik.dbId; if (hol(ik.dbId).ausgeblendet) return ersatz(hol(ik.dbId)); }
   const K = ctx.alle('kunde').filter(aktiv), nrs = kNrs(ik).map(x => x.toLowerCase());
   const perNr = nrs.length ? K.filter(k => kNrs(k).some(n => nrs.includes(n.toLowerCase()))) : [];
   if (perNr.length === 1) return perNr[0].id;

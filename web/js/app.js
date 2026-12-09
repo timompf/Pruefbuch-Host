@@ -493,6 +493,7 @@ A.neueAnlage = async el => {
       const kid = kid0 || speichere('kunde', null, k);
       const oid = oid0 || speichere('objekt', null, { kunde: kid, name: o.name, strasse: o.strasse, plz: o.plz, ort: o.ort, zone: o.zone, kontakte: [{ name: o.hname, telefon: o.htel, email: o.hmail, haupt: true }] });
       const aid = speichere('anlage', null, { ...a, zeit: a.zeit ? +a.zeit.replace(',', '.') : null, objekt: oid, kunde: kid, soll, intervall: plan.intervall, start: plan.start, gruppen: [], netz: [], steuer: [], seiten: {}, angelegt: heute() });
+      if (kid0 && F.ausblendungAufheben(hol(kid0), hol(aid))) speichere('kunde', kid0, { ausgeblendet: null });   // bewusst neue Anlage mit Vertrag: Kunde nicht mehr ausgeblendet
       return aid;
     }
   }, d => { if (el?.dataset?.kunde) wahlSetzen($('#nk-k', d).closest('.suchwahl'), el.dataset.kunde); });      // von der Kundenseite: Kunde vorgewählt

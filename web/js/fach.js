@@ -116,11 +116,20 @@ export function kundenVertrag(objekte = liste('objekt'), anlagen = liste('anlage
 export const kundeSichtbar = (kid, m = kundenVertrag(), k = hol(kid)) => !k?.zusammengefuehrt && (m.has(kid) ? m.get(kid) === true : !k?.ausgeblendet);
 /** Kunde nicht in einen anderen zusammengeführt (Klärungsliste): nur solche erscheinen in Auswahl-, Rechte- und Zähllisten */
 export const kundeAktiv = k => !!k && !k.zusammengefuehrt;
-/** Kunde zu Kunden-Nr. (Haupt- oder weitere Nr.) bzw. Name, z. B. beim Einlesen eines Laufzettels; zusammengeführte Kunden nie (ihre Nrn. stehen beim Ziel) */
+/** In der Klärungsliste ausgeblendeter Kunde → der dort behaltene (Kette über ausgeblendet.behalten bzw. zusammengefuehrt.in); null, wenn keiner (mehr) aktiv ist */
+export function behaltenerKunde(k) {
+  let x = k; for (let i = 0; x && (x.ausgeblendet || x.zusammengefuehrt) && i < 10; i++) x = hol(x.zusammengefuehrt?.in || x.ausgeblendet?.behalten || '');
+  return x && kundeAktiv(x) && !x.ausgeblendet ? x : null;
+}
+/** Kunde zu Kunden-Nr. (Haupt- oder weitere Nr.) bzw. Name, z. B. beim Einlesen eines Laufzettels; zusammengeführte Kunden nie (ihre Nrn. stehen beim Ziel),
+ *  in der Klärungsliste ausgeblendete nie – statt ihrer der dort behaltene Kunde (Abschluss 1.6.0) */
 export function kundeFinden(knr = '', name = '') {
   knr = String(knr || '').trim(); const n = String(name || '').trim().toLowerCase();
-  return liste('kunde', k => kundeAktiv(k) && !!knr && (String(k.nr) === knr || (k.nrs || []).includes(knr)))[0] || liste('kunde', k => kundeAktiv(k) && !!n && String(k.name || '').toLowerCase() === n)[0] || null;
+  const wahl = L => L.find(k => !k.ausgeblendet) || L.map(behaltenerKunde).find(Boolean) || null;
+  return (knr && wahl(liste('kunde', k => kundeAktiv(k) && (String(k.nr) === knr || (k.nrs || []).includes(knr))))) || (n && wahl(liste('kunde', k => kundeAktiv(k) && String(k.name || '').toLowerCase() === n))) || null;
 }
+/** Bewusste Reaktivierung (Anlage des ausgeblendeten Kunden wieder mit Vertrag, von Hand bearbeitet oder angelegt): Ausblendung aufheben */
+export const ausblendungAufheben = (k, a) => !!k?.ausgeblendet && !k.zusammengefuehrt && mitVertrag(a);
 export const anschrift = x => [x?.strasse, [x?.plz, x?.ort].filter(Boolean).join(' ')].filter(Boolean).join(', ');
 
 export function notstromDa(a) {
