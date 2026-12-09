@@ -1,6 +1,6 @@
 // BMA Servicebuch – Kundenliste importieren (Vorschau mit Prüfung je Zeile, Korrigieren, Zusammenführen) und als Excel-Datei ausgeben.
 // Zustand, Lesen/Zuordnen und Übernahme; die Darstellung der Importübersicht (Spec 4.8) steht in importansicht.js
-import { A, UI, $, esc, dialog, felder, lesen, toast, mehrzahl, heute, herunterladen, uid, klein } from './kern.js';
+import { A, UI, $, esc, dialog, felder, lesen, toast, mehrzahl, heute, jetztIso, herunterladen, uid, klein } from './kern.js';
 import { hol, liste, speichere, S, schnappschuss, zuruecksetzen, verwerfeNeu, stapel, beobachte } from './speicher.js';
 import * as F from './fach.js';
 import { tabelleLesen } from './importe.js';
@@ -37,7 +37,7 @@ const techStand = () => JSON.stringify(F.technikerListe());
 beobachte((ids, quelle) => { if (quelle !== 'status' && KI.rows && ids?.length) KI.veraltet = true; });
 /** Auswahl für aenderungenAus (Spec 4.6/4.9): abgewählte Zeilen, Rückfragen, angekreuzte Kündigungen (nur mit „vollständig“), abgewählte Einzeländerungen */
 const wahl = P => ({ aus: new Set(P.zeilen.filter(z => (z.status === 'neu' || z.status === 'geaendert') && KI.aus.has(z.zeile)).map(z => z.zeile)), rueckfragen: { ...KI.rueckfragen }, kuendigen: new Set(kuendigWahl(P)), aenderungAus: new Set(KI.aenderungAus), kuendigungDatei: new Set(KI.kuendDatei) });
-const ctxAus = (vorschau = false) => { let n = 0; return { hol, alle: art => liste(art), uid: vorschau ? art => `vorschau-${art}-${++n}` : art => uid(art[0]), datei: KI.datei, datum: heute(), zeit: new Date().toISOString(), von: S.benutzer?.name || '',
+const ctxAus = (vorschau = false) => { let n = 0; return { hol, alle: art => liste(art), uid: vorschau ? art => `vorschau-${art}-${++n}` : art => uid(art[0]), datei: KI.datei, datum: heute(), zeit: jetztIso(),   /* Ortszeit wie im Klärungsverlauf (Punkt 9) */ von: S.benutzer?.name || '',
   typen: F.KAT.typen, eigenerTyp: F.eigenerTyp, darfTypen: F.darf(3), protokoll: !vorschau && F.darf(2), version: id => KI.versionen?.get(id) }; };
 /** Änderungsliste zur aktuellen Auswahl ohne zu schreiben (Zähler der Kacheln und der Zusammenfassung) */
 const vorschau = P => aenderungenAus(P, wahl(P), ctxAus(true));
