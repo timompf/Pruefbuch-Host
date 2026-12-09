@@ -58,9 +58,15 @@ def einrichten(pg):
       m.speichere('mangel', null, { anlage: aid, datum: h, von: 'Anna Admin', text: 'Mangel aus dem Bericht', art: 'Defekt', status: 'offen', quelle: 'Sachverständigenprüfung durch die Prüforganisation Nord' });
       const au = m.speichere('auftrag', null, { anlage: aid, nummer: '2026-7777', datum: h, titel: 'Auftrag ' + wort, status: 'offen', positionen: [], verlauf: [] });
       const eid = m.speichere('einsatz', null, { anlage: aid, art: 'instandsetzung', titel: 'Instandsetzung Test', datum: h, techniker: 'Anna Admin', auftrag: au, status: 'offen' });
+      // 1.6.0: ein offener Klärungsfall (Import, Kunde mit langem Namen) für die Fallansicht der Klärungsliste
+      const klid = m.speichere('klaerung', 'kllayout', { schluessel: 'kunde|99001|layout', art: 'kunde', grund: 'Anschrift weicht ab', status: 'offen', zeilen: [2], kandidaten: [kid],
+        quelle: { datei: 'kundenliste-layout.xlsx', datum: h, zeile: 2, von: 'Anna Admin' }, optionen: { einheit: 'min', techniker: 'auto' },
+        import: { kunde: { name: lang, nr: '99001', nrs: [], kz: '', strasse: 'Langer Straßenname für die Prüfung 123', plz: '30159', ort: 'Hannover' },
+          zeilen: [{ zeile: 2, name: lang, kz: '', nr: '99001', str: 'Langer Straßenname für die Prüfung 123', ortplz: '30159 Hannover', bez: wort, aart: 'Brandmeldeanlage', sstr: '', sort: '', anr: '', her: '', typ: '', tech: '', wtyp: '', wint: '', wpj: '', fz: '', wzj: '', wz: '' }] },
+        verlauf: [{ datum: h, von: 'Anna Admin', was: 'angelegt beim Import' }] });
       await m.abgleich?.();
       const pid = (m.liste('pruefung')[0] || {}).id || '';
-      return { kid, oid, aid, tid, au, eid, pid, tag: h };
+      return { kid, oid, aid, tid, au, eid, pid, klid, tag: h };
     }""", [LANG, WORT])
     pg.wait_for_timeout(1500)
     return ids
@@ -98,7 +104,7 @@ def a_kopplung(ctx, ids):
 
 
 MENUE = ["Kalender", "Termine", "Übersicht", "Vorgänge", "Wiki", "Listen", "Statistik", "Einstellungen"]
-VGTAB = ["Aufträge", "Instandsetzung", "Errichtung", "Inbetriebnahme", "Abnahme / SV", "Übergabe / Unterweisung"]
+VGTAB = ["Aufträge", "Instandsetzung", "Errichtung", "Inbetriebnahme", "Abnahme / SV", "Übergabe / Unterweisung", "Klärung"]   # 1.6.0: Unterreiter „Klärung“ (Spec 4.5/6, ab Projektleiter)
 
 
 def a_navigation(ctx, ids):
@@ -107,7 +113,7 @@ def a_navigation(ctx, ids):
     pruef(t == MENUE, "Hauptmenü in neuer Reihenfolge, ohne Mängel", t)
     gehe(pg, "#/vorgaenge")
     pruef(pg.evaluate("location.hash").startswith("#/vorgaenge/auftraege"), "Vorgänge öffnet den Unterreiter Aufträge", pg.evaluate("location.hash"))
-    pruef([x.strip() for x in pg.locator("#vgtab a").all_inner_texts()] == VGTAB, "sechs Unterreiter", pg.locator("#vgtab a").all_inner_texts())
+    pruef([re.sub(r"\s*\d+$", "", x.strip()) for x in pg.locator("#vgtab a").all_inner_texts()] == VGTAB, "Unterreiter (sechs Vorgangsarten + Klärung mit Zähler)", pg.locator("#vgtab a").all_inner_texts())
     pruef(pg.locator('#vgtab a[aria-current="page"]').inner_text().strip() == "Aufträge", "Aufträge als aktiv markiert")
     pruef(pg.locator(".kopf nav a.aktiv").inner_text().strip() == "Vorgänge", "Menüpunkt Vorgänge aktiv")
     pruef(pg.evaluate("getComputedStyle(document.querySelector('#vgtab a')).textDecorationLine") == "none", "Unterreiter sehen aus wie Reiter (nicht unterstrichen)")
@@ -155,7 +161,8 @@ REITER = ["uebersicht", "technik", "matrix", "pruefungen", "maengel", "termine",
 
 
 def seiten(ids):
-    l = ["#/kalender", "#/termine", "#/", "#/wiki", "#/listen", "#/statistik"] + ["#/vorgaenge/" + k for k in ("auftraege", "instandsetzung", "errichtung", "ibn", "abnahme", "uebergabe")]
+    l = ["#/kalender", "#/termine", "#/", "#/wiki", "#/listen", "#/statistik"] + ["#/vorgaenge/" + k for k in ("auftraege", "instandsetzung", "errichtung", "ibn", "abnahme", "uebergabe", "klaerung")]
+    l += ["#/vorgaenge/klaerung/" + ids["klid"]] if ids.get("klid") else []   # 1.6.0: Klärungsliste und Fallansicht
     l += ["#/einstellungen/" + k for k in EINST] + ["#/anlage/a1/" + r for r in REITER] + ["#/anlage/%s/%s" % (ids["aid"], r) for r in REITER]
     l += ["#/kunde/" + ids["kid"], "#/einsatz/" + ids["eid"]] + (["#/pruefung/" + ids["pid"]] if ids.get("pid") else [])
     return l
@@ -711,8 +718,66 @@ def a_verwaist(ctx, ids):
     pg.close()
 
 
+def a_vertrag(ctx, ids):
+    """1.6.0 (Spec 4.6): Kunde nur mit Anlagen „Kein Wartungsvertrag“ fehlt in Übersicht und Suchfenster; Filter „Ohne Wartungsvertrag“ bzw. Schalter
+    „auch ohne Vertrag“ zeigen ihn; Kundenseite mit Hinweis; Kunde ohne Anlagen bleibt auffindbar."""
+    pg = seite(ctx); gehe(pg, "#/", 0.5)
+    v = pg.evaluate("""async () => { const m = await import('/js/speicher.js'), h = new Date().toISOString().slice(0, 10), A = (o, k, bez, vertrag, x = {}) => m.speichere('anlage', null, { objekt: o, kunde: k, typ: 'BMA', bez, vertrag, soll: vertrag === 'Kein Wartungsvertrag' ? [false, false, false, false] : [true, true, true, true], gruppen: [], netz: [], steuer: [], seiten: {}, angelegt: h, ...x });
+      const k1 = m.speichere('kunde', null, { name: 'Nurinstand Testbau GmbH', nr: '99300' }), o1 = m.speichere('objekt', null, { kunde: k1, name: 'Halle Nurinstand', plz: '30159', ort: 'Hannover', kontakte: [] });
+      const a1 = A(o1, k1, 'BMA Nurinstand', 'Kein Wartungsvertrag', { gekuendigt: { datum: h, datei: 'test.xlsx', von: 'Anna Admin', vorher: { vertrag: 'Basis', soll: [true, true, true, true], intervall: 3, start: 1 } } });
+      const k2 = m.speichere('kunde', null, { name: 'Teilvertrag Testbau KG', nr: '99301' }), o2 = m.speichere('objekt', null, { kunde: k2, name: 'Halle Teilvertrag', plz: '30159', ort: 'Hannover', kontakte: [] });
+      const a2 = A(o2, k2, 'BMA Teilvertrag mit', 'Basis'), a3 = A(o2, k2, 'BMA Teilvertrag ohne', 'Kein Wartungsvertrag');
+      const k3 = m.speichere('kunde', null, { name: 'Ohneanlage Testbau AG', nr: '99302' });
+      const k4 = m.speichere('kunde', null, { name: 'Nurehemalig Testbau GmbH', nr: '99303' }), o4 = m.speichere('objekt', null, { kunde: k4, name: 'Halle Nurehemalig', plz: '30159', ort: 'Hannover', kontakte: [] });
+      A(o4, k4, 'BMA Nurehemalig', 'Basis', { ehemalig: true });
+      return { k1, a1, k2, a2, a3, k3, k4 }; }""")
+    gehe(pg, "#/x", 0.05); gehe(pg, "#/", 0.6)
+    da = lambda: set(pg.evaluate("[...document.querySelectorAll('table.k-ue tbody tr[data-anlage]')].map(t => t.dataset.anlage)"))
+    d0 = da()
+    pruef(v["a2"] in d0 and v["a1"] not in d0 and v["a3"] not in d0, "Übersicht: Anlagen ohne Wartungsvertrag standardmäßig ausgeblendet", sorted(d0))
+    o = [x.strip() for x in pg.locator('select[data-c="ueFilter"] option').all_inner_texts()]
+    pruef("Ohne Wartungsvertrag" in o, "Filter „Ohne Wartungsvertrag“ vorhanden", o)
+    pg.locator('select[data-c="ueFilter"]').select_option(label="Ohne Wartungsvertrag"); pg.wait_for_timeout(400)
+    d1 = da(); soll = set(pg.evaluate("async () => (await import('/js/speicher.js')).liste('anlage', a => a.vertrag === 'Kein Wartungsvertrag' && !a.ehemalig).map(a => a.id)"))
+    pruef(d1 == soll and v["a1"] in d1 and v["a3"] in d1 and v["a2"] not in d1, "Filter „Ohne Wartungsvertrag“ zeigt genau diese Anlagen", [sorted(d1), sorted(soll)])
+    pg.locator('select[data-c="ueFilter"]').select_option(""); pg.wait_for_timeout(300)
+    # Suchfenster (Kunde): ausgeblendet, Schalter „auch ohne Vertrag“ zeigt den Kunden; Kunde ohne Anlagen ebenso (seit Punkt 5 nur mit Schalter)
+    gehe(pg, "#/listen", 0.5); pg.locator('.suchwahl[data-art="kunde"] [data-a="swWahl"]').click(); pg.wait_for_timeout(300)
+    d = pg.locator("dialog[open]").last
+    pruef(d.locator("#sw-ohne").count() == 1 and not d.locator("#sw-ohne").is_checked() and "auch ohne Vertrag" in d.inner_text(), "Suchfenster: Schalter „auch ohne Vertrag“, Standard aus")
+    pruef(suche(pg, "99300", False) == 0, "Suchfenster: Kunde nur mit Anlagen ohne Vertrag ausgeblendet")
+    pruef(suche(pg, "99301", False) == 1 and suche(pg, "99302", False) == 0, "Suchfenster: Kunde mit einer Anlage mit Vertrag sichtbar, Kunde ohne Anlagen ausgeblendet (Abschluss 1.6.0, Punkt 5)")
+    d.locator("#sw-ohne").check(); pg.wait_for_timeout(250)
+    pruef(suche(pg, "99302", False) == 1 and "ohne Anlage" in d.locator(".sw-treffer").first.inner_text(), "Schalter an: Kunde ohne Anlagen erscheint, gekennzeichnet „ohne Anlage“", d.locator("#sw-treffer").inner_text()[:200])
+    pruef(suche(pg, "99300", False) == 1 and "ohne Wartungsvertrag" in d.locator(".sw-treffer").first.inner_text(), "Schalter an: Kunde erscheint, gekennzeichnet „ohne Wartungsvertrag“", d.locator("#sw-treffer").inner_text()[:200])
+    d.locator("[data-zu]").last.click(); pg.wait_for_timeout(200)
+    # Suchfenster (Anlage): Anlagen des ausgeblendeten Kunden ebenfalls erst mit dem Schalter
+    gehe(pg, "#/vorgaenge/auftraege", 0.5); pg.locator('[data-a="auftragNeuGlobal"]').click()
+    d = pg.locator("dialog[open]").last; d.locator('[data-a="swWahl"]').click(); pg.wait_for_timeout(300)
+    d = pg.locator("dialog[open]").last
+    pruef(suche(pg, "Nurinstand", False) == 0, "Suchfenster (Anlage): Anlage des ausgeblendeten Kunden standardmäßig nicht gelistet")
+    d.locator("#sw-ohne").check(); pg.wait_for_timeout(250)
+    pruef(suche(pg, "Nurinstand", False) == 1, "Suchfenster (Anlage): mit Schalter gelistet")
+    d.locator("[data-zu]").last.click(); pg.wait_for_timeout(200); pg.locator("dialog[open] [data-zu]").last.click(); pg.wait_for_timeout(200)
+    # Kundenseite: Hinweis „ohne Wartungsvertrag“ nur beim ausgeblendeten Kunden
+    gehe(pg, "#/kunde/" + v["k1"], 0.6)
+    pruef(pg.locator("#haupt .hinweis", has_text="ohne Wartungsvertrag").count() == 1, "Kundenseite: Hinweis „ohne Wartungsvertrag“")
+    gehe(pg, "#/kunde/" + v["k2"], 0.6)
+    pruef(pg.locator("#haupt .hinweis", has_text="ohne Wartungsvertrag").count() == 0, "Kundenseite mit Vertrag: kein Hinweis")
+    gehe(pg, "#/kunde/" + v["k4"], 0.6); t4 = pg.evaluate("document.querySelector('#kd-ohne-vertrag')?.textContent || ''")
+    pruef("„Ehemalige Anlagen“" in t4 and "„Ohne Wartungsvertrag“" not in t4, "Kundenseite nur mit ehemaligen Anlagen: Hinweis auf den Filter „Ehemalige Anlagen“", t4)
+    gehe(pg, "#/kunde/" + v["k1"], 0.6); t1 = pg.evaluate("document.querySelector('#kd-ohne-vertrag')?.textContent || ''")
+    pruef("„Ohne Wartungsvertrag“" in t1, "Kundenseite mit gekündigten Anlagen: Hinweis auf den Filter „Ohne Wartungsvertrag“", t1)
+    for w in (390, 1400):
+        pg.set_viewport_size({"width": w, "height": 900}); gehe(pg, "#/kunde/" + v["k1"], 0.5)
+        pruef(not pg.evaluate(UEBERLAUF_JS) and not pg.evaluate(ABSTAND_JS), "Kundenseite mit Hinweis ohne Überlauf, Abstände nach Skala bei %d px" % w, [pg.evaluate(UEBERLAUF_JS), pg.evaluate(ABSTAND_JS)])
+    pg.set_viewport_size({"width": 390, "height": 844}); gehe(pg, "#/listen", 0.5); pg.locator('.suchwahl [data-a="swWahl"]').click(); pg.wait_for_timeout(300)
+    pruef(not pg.evaluate(UEBERLAUF_JS), "Suchfenster mit Schalter am Handy ohne Überlauf", pg.evaluate(UEBERLAUF_JS))
+    pg.close()
+
+
 NUR_AUF_WUNSCH = {"bilder": a_bilder}
-ABSCHNITTE = {"start": a_start, "kopplung": a_kopplung, "navigation": a_navigation, "meinegeraete": a_meinegeraete, "karten": a_karten, "raster": a_raster, "datenblock": a_datenblock, "ueberlauf": a_ueberlauf, "menue": a_menue, "kalender": a_kalender, "wischen": a_wischen, "intervall": a_intervall, "suchwahl": a_suchwahl, "navigation2": a_navigation2, "ohne": a_ohne, "position": a_position, "dialoge": a_dialoge, "uebersicht2": a_uebersicht2, "tasten": a_tasten, "kunde": a_kunde, "abstaende": a_abstaende, "verwaist": a_verwaist}
+ABSCHNITTE = {"start": a_start, "kopplung": a_kopplung, "navigation": a_navigation, "meinegeraete": a_meinegeraete, "karten": a_karten, "raster": a_raster, "datenblock": a_datenblock, "ueberlauf": a_ueberlauf, "menue": a_menue, "kalender": a_kalender, "wischen": a_wischen, "intervall": a_intervall, "suchwahl": a_suchwahl, "navigation2": a_navigation2, "ohne": a_ohne, "position": a_position, "dialoge": a_dialoge, "uebersicht2": a_uebersicht2, "tasten": a_tasten, "kunde": a_kunde, "abstaende": a_abstaende, "verwaist": a_verwaist, "vertrag": a_vertrag}
 
 if __name__ == "__main__":
     with sync_playwright() as p:

@@ -1,4 +1,4 @@
-BMA Servicebuch – Version 1.5.5
+BMA Servicebuch – Version 1.6.0
 ================================
 
 Neu aufgebaute Zusammenführung von „BMA Prüfbuch“ (Server-Hosting V 0.0.9.7 / Version 97) und
@@ -119,6 +119,53 @@ Neu in Version 1.3 (die zuvor weggelassenen Funktionen beider Programme, Importe
 - Dokumentversionen (Revision, Gültig ab, ersetzte Versionen), Vorgaben (Firma im Protokoll, Akkutausch-Jahre …),
   Ansprechpartner mit Vor- und Nachname, Designs je Gerät, „Abgleich per Datei“ für Geräte ohne Netz,
   verschlüsselte Sicherungen.
+
+
+Neu in Version 1.6.0 (Kundenlisten-Import und Anlagenabgleich, Klärungsliste)
+- Kundenliste importieren (Übersicht › „Kundenliste importieren“, Servex-Kundenliste .xlsx/.csv) neu: Jeder Import erkennt, was vorhanden,
+  neu, geändert, gekündigt oder unklar ist. Kunden werden über Kunden-Nr. (auch weitere Nummern), Name und Anschrift erkannt, Anlagen
+  innerhalb des erkannten Kunden über Anlagennummer, Anlagentyp und Objekt. Andere Schreibweisen (Großbuchstaben, Umlaute, Rechtsform,
+  Wortreihenfolge, „Str.“/„Straße“, „Geb. A“/„Gebäude A“, Typ-Synonyme wie SIBE/Sicherheitsbeleuchtung) werden erkannt; fachliche
+  Unterschiede (BMA ≠ EMA, BMA ≠ BMZ, Haupt- ≠ Unteranlage) nie gleichgesetzt. Anlagennummern mit/ohne führende Nullen gelten nur als
+  „ähnlich“ (Klärungsfall), nicht als gleich.
+- Drei Stufen: sicher (wird zugeordnet), neu (wird angelegt), Klärungsfall (wird zurückgestellt – nichts angelegt, nichts zusammengeführt).
+  Im Zweifel entscheidet immer der Mensch: Zwei verschiedene Firmen oder Anlagen werden nie ohne Bestätigung zusammengeführt.
+- Importübersicht neu: Kacheln mit Zählern (zugleich Filter), feste Spalten „Vorhanden“ ↔ „Importiert“ nebeneinander, Unterschiede farbig,
+  je Änderung ein Häkchen zum Abwählen, Suche und Seiten mit 300 Zeilen. Vor dem Übernehmen eine Zusammenfassung mit genauen Zahlen,
+  danach das Ergebnis aus den tatsächlich geschriebenen Datensätzen. Jeder Import (auch ohne Änderung) steht im Importprotokoll.
+- Übernahme ganz oder gar nicht: Tritt beim Schreiben ein Fehler auf, wird alles dieses Imports zurückgesetzt. Haben sich die Daten seit
+  dem Prüfen geändert, kommt „Daten haben sich geändert, bitte neu prüfen“. Der Abgleich mit dem Server läuft wie bisher in Paketen.
+- Anschriften: Vorhandene Kunden- und Objektanschriften ändert der Import nie. Eine abweichende Anschrift ist ein Konflikt (Hinweis bzw.
+  Klärungsfall); eine leere Anschrift darf ergänzt werden (abwählbar, gekennzeichnet „ergänzt“).
+- Doppelte Anlagennummern sind erlaubt, aber immer mit Rückfrage: „zusätzliche Anlage“ (Standard bei neuen Anlagen) / „später klären“;
+  passt die Zeile zu einer vorhandenen Anlage ohne Nummer und gehört die Nummer der Datei schon einer anderen Anlage, zusätzlich
+  „ohne Anlagennummer zuordnen“.
+- Klärungsliste (Vorgänge › Klärung, mit Zähler; auch unter Einstellungen › Datenübernahme verlinkt): links vorhanden, rechts importiert,
+  je Feld wählbar (links / rechts / eigener Wert), darunter das Ergebnis. Aktionen: Zusammenführen · Nur vorhanden behalten · Nur Import
+  übernehmen (bei Kunden: der vorhandene Kunde wird ausgeblendet und alle seine Anlagen mit Vertrag werden gekündigt, mit Kündigungsvermerk;
+  bei Anlagen: die vorhandene Anlage wird gekündigt) · Beide behalten · Später – vorher eine
+  Zusammenfassung „Das passiert“. Jede Entscheidung steht im Verlauf des Falls und des Servers. „Mögliche Doppel suchen“ findet Doppel,
+  die schon im Bestand stehen. Zusammengeführte Kunden bleiben als „zusammengeführt in …“ erhalten (nichts wird gelöscht); zwei Anlagen,
+  die beide eigene Prüfungen, Mängel oder Aufträge haben, werden nicht zusammengeführt. Ein entschiedener Fall wird beim nächsten Import
+  wiedererkannt: Steht dieselbe Zeile unverändert in der Datei, heißt es „bereits entschieden“ und es wird nichts übernommen; stehen andere
+  Daten darin (z. B. ein anderer Techniker), öffnet sich der Fall wieder („wieder offen (andere Daten)“) – auch nach „Beide behalten“. Der
+  damals angelegte bzw. gewählte Kunde wird dabei als Kandidat vorgeschlagen und bei gleicher Entscheidung weiterverwendet.
+- Kündigung je Anlage: Nur wenn vor dem Übernehmen „Diese Liste ist vollständig (alle Anlagen mit Vertrag)“ angehakt ist, werden fehlende
+  Anlagen mit Vertrag zur Kündigung vorgeschlagen – getrennt nach Kunden ohne und mit Zeilen in der Datei, Standard: nichts angekreuzt.
+  Steht in der Datei bei einer Anlage „Kein Wartungsvertrag“, wird die Kündigung – auch ohne den Schalter „vollständig“ – nur vorgeschlagen
+  (Häkchen in der Zeile, Standard aus). Gekündigt heißt:
+  Vertrag „Kein Wartungsvertrag“, keine Wartungsfelder mehr; der Stand davor wird als Kündigungsvermerk gemerkt. Taucht eine gekündigte
+  Anlage wieder mit Vertrag auf, schlägt der Import „wieder unter Vertrag“ vor (Vertrag aus der Datei, sonst der gemerkte).
+  Anlagen in zurückgestellten Zeilen (Klärungsfall, „später“) werden nie zur Kündigung vorgeschlagen.
+- Sichtbarkeit: Anlagen ohne Wartungsvertrag und Kunden ohne Anlage mit Vertrag (auch Kunden ganz ohne Anlage) stehen in Übersicht und
+  Suchfenster nur unter dem Filter „Ohne Wartungsvertrag“ bzw. mit dem Schalter „auch ohne Vertrag“. In der Klärungsliste ausgeblendete
+  Kunden erscheinen nur mit „auch ohne Vertrag“ (gekennzeichnet). Berichte und Excel-Ausgabe enthalten weiterhin alle Anlagen.
+- Rechte: Kundenimport und Klärungsliste gibt es nur für Projektleiter und Administratoren mit uneingeschränkter Sicht (keine
+  Einschränkung auf Kunden, Anlagen, Typen, Hersteller oder „zugewiesen“, Gerät mit vollem Datenumfang). Der Server gibt Klärungsfälle
+  nur an diese Personen heraus und nimmt sie nur von ihnen an – ein Klärungsfall enthält Zeilen beliebiger Kunden.
+- Geprüft mit einem Generator für erfundene Kundenlisten und einem Simulator, der Liste für Liste importiert und gegen die wahre Identität
+  jeder Zeile prüft; Ergebnis und nicht geprüfte Punkte: docs\pruefbericht-import-1.6.0.md. Testlisten zum Nachprüfen von Hand
+  (12 Listen, nur erfundene Daten) erzeugt tests\testlisten_erzeugen.py.
 
 
 Neu in Version 1.5.5 (Nachtrag zur Liste vom 06.12.2026)
@@ -489,6 +536,7 @@ lib\                          Leser für Ereignisspeicher/Notifier (aus dem Serv
 web\                          Die Oberfläche (Web-App), katalog.json mit Prüfpunkten, wiki.json, vorlagen\ (Word/Excel),
                               profile\ für die Schnittstelle
 tests\                        Automatische Tests und Beispieldateien
-PRUEFBERICHT.txt              Testlauf, Konsistenz- und Plausibilitätsprüfung (Version 1.3.1 und 1.1)
+PRUEFBERICHT.txt              Testlauf, Konsistenz- und Plausibilitätsprüfung (je Version, ab 1.6.0 Verweis)
+docs\pruefbericht-import-1.6.0.md  Prüfbericht zum Kundenlisten-Import 1.6.0 (Abschnitte A–J)
 FUNKTIONSABGLEICH.txt         Welche Funktion der beiden Programme wo zu finden ist (Version 1.3)
 daten\                        entsteht beim ersten Start: Datenbank, Dateien, Sicherungen, server.log

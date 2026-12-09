@@ -8,6 +8,7 @@ import * as F from './fach.js';
 export async function mailEinstellungen(c) {
   c.innerHTML = '<h2>E-Mail</h2><p class="mut">Lade …</p>';
   let e, p; try { [e, p] = await Promise.all([api('mail/einstellungen'), api('mail/postausgang')]); } catch (err) { c.innerHTML = `<h2>E-Mail</h2><p class="hinweis">${esc(err.message)} – die E-Mail-Einstellungen liegen am Server und brauchen eine Verbindung.</p>`; return; }
+  if (!c.isConnected) return;   // inzwischen neu gezeichnet (Hintergrund-Abgleich): diese Fassung verwerfen
   c.innerHTML = `<h2>E-Mail</h2><p class="mut">Dein eigener Ausgangsserver (SMTP) für den Versand von Dokumenten und Protokollen. Die Einstellungen gelten für dein Konto auf allen Geräten. Das Passwort wird am Server gespeichert und nie wieder angezeigt.</p>
     <form id="mlf" class="raster karte">${felder([['absender', 'Absenderadresse', 'email', { pflicht: true }], ['absender_name', 'Absendername', 'text', { max: 100 }], ['server', 'Ausgangsserver (SMTP)', 'text', { pflicht: true, platz: 'z. B. smtp.firma.de' }], ['port', 'Port', 'zahl', { platz: '587' }],
       ['sicherheit', 'Verschlüsselung', 'wahl', { werte: [['starttls', 'STARTTLS (üblich, Port 587)'], ['ssl', 'SSL/TLS (Port 465)'], ['keine', 'keine (nur im eigenen Netz)']] }], ['benutzer', 'Benutzername', 'text'],
@@ -18,9 +19,9 @@ export async function mailEinstellungen(c) {
     <h3>Postausgang (${p.liste.length})</h3><p class="mut">Ist der Ausgangsserver nicht erreichbar, bleibt die Mail hier liegen; der Server versucht es alle paar Minuten erneut.</p>
     ${p.liste.length ? `<table class="liste eng" id="mlpost"><thead><tr><th>Zeit</th><th>An</th><th>Betreff</th><th>Anhänge</th><th>Letzter Fehler</th><th></th></tr></thead><tbody>${p.liste.map(m => `<tr><td>${de(m.zeit)}</td><td>${esc((m.an || []).join(', '))}</td><td>${esc(m.betreff || '')}</td><td><small>${esc((m.namen || []).join(', '))}</small></td><td><small class="rot">${esc(m.fehler)}</small> <small class="mut">(${m.versuche}×)</small></td>
       <td><button class="b mini" data-a="mlPostWeg" data-id="${m.id}">Löschen</button></td></tr>`).join('')}</tbody></table><p><button class="b" data-a="mlPostSenden">Jetzt senden</button></p>` : '<p class="leer">Der Postausgang ist leer.</p>'}`;
-  $('#ml-passwort').type = 'password'; $('#ml-passwort').autocomplete = 'new-password';
-  $('#mlf').addEventListener('submit', async ev => {
-    ev.preventDefault(); const f = $('#mlf .fehler'); f.textContent = '';
+  const pw = c.querySelector('#ml-passwort'); pw.type = 'password'; pw.autocomplete = 'new-password';
+  c.querySelector('#mlf').addEventListener('submit', async ev => {
+    ev.preventDefault(); const f = ev.target.querySelector('.fehler'); f.textContent = '';
     try { pflicht(ev.target); const x = lesen(ev.target); await api('mail/einstellungen', { methode: 'PUT', daten: x }); toast('E-Mail-Einstellungen gespeichert.'); UI.neuZeichnen(); } catch (err) { f.textContent = err.message; }
   });
 }

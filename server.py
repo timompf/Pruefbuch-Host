@@ -36,7 +36,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from logging.handlers import RotatingFileHandler
 from urllib.parse import parse_qs, quote, unquote, urlparse
 
-VERSION = "1.5.5"
+VERSION = "1.6.0"
 BASIS = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(BASIS, "lib"))
 
@@ -62,9 +62,11 @@ SCHREIBEN = {
     "kunde": 1, "objekt": 1, "anlage": 1, "termin": 1, "auftrag": 1, "notiz": 1,
     "pruefung": 1, "mangel": 1, "einsatz": 1, "ereignisse": 1,
     "wiki": 2, "wikivorschlag": 1,
+    "klaerung": 2,                    # Klärungsfälle des Kundenimports (1.6.0)
     "einstellung": 3,
 }
-LOESCHEN = {"kunde": 2, "objekt": 2, "anlage": 2, "pruefung": 2, "mangel": 2, "wiki": 2, "einstellung": 3}   # Mängel werden als „gelöscht“ vermerkt, nicht entfernt
+IMPORTPROTOKOLL = "importlog"         # Einstellung „Importprotokoll“: schreibt schon der Projektleiter (Import ab Projektleiter), löschen nur der Administrator
+LOESCHEN = {"kunde": 2, "objekt": 2, "anlage": 2, "pruefung": 2, "mangel": 2, "wiki": 2, "klaerung": 2, "einstellung": 3}   # Mängel werden als „gelöscht“ vermerkt, nicht entfernt
 ARTEN = set(SCHREIBEN)
 ID_OK = re.compile(r"^[A-Za-z0-9_\-]{1,64}$")
 FELD_OK = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,39}$")     # keine internen Felder mit „_“ am Anfang
@@ -294,6 +296,24 @@ def datei_lesen(p):
     return T.dec_bytes(b, datei_aad(p)) if cfg.get("geraet") else b
 
 
+def klaerung_sichtbar(ich, V):
+    """Klärungsfälle des Kundenimports (1.6.0) nur für Rolle ≥ Projektleiter mit uneingeschränkter Sicht: ein Fall enthält Import-Zeilen beliebiger Kunden
+    und seine Entscheidung wirkt auf den ganzen Bestand (Zusammenführen, Ausblenden, Doppelsuche) – mit eingeschränkten Rechten weder sinnvoll noch zulässig."""
+    return STUFE[ich["rolle"]] >= 2 and V is None
+
+
+def klaerung_schreibbar(d, ich, V, geraet=None):
+    """Klärungsfälle schreiben bzw. löschen nur, wer sie auch lesen darf (klaerung_sichtbar) – und nicht von einem Gerät mit eingeschränktem Umfang
+    („zugewiesen“ bzw. „nichts“: Abfrage umfang=zugewiesen beim Senden; auf einem gekoppelten Gerät dessen eigener Umfang)."""
+    if not klaerung_sichtbar(ich, V):
+        return False
+    if geraet and geraet.get("umfang") == "zugewiesen":
+        return False
+    if cfg.get("geraet") and meta("hub_umfang", "") in ("zugewiesen", "nichts"):
+        return False
+    return True
+
+
 def sicht(d, ich, geraet=None):
     """Sichtbare Anlagen eines Benutzers: None = alle (Administrator, keine Einschränkung), sonst Menge der Anlagen-Kennungen.
     geraet = {"umfang": "zugewiesen", "plus": {Anlagen}}: Auswahl des Geräts beim Abgleich (seit 1.4) – schränkt nur weiter ein, nie mehr als die Rechte erlauben."""
@@ -501,7 +521,7 @@ def storno_pruefen(alt, felder, text):
         raise Fehler(409, "Ein Storno braucht eine Begründung.")
 
 
-def zusammenfuehren(d, wer, aend, ich):
+def zusammenfuehren(d, wer, aend, ich, geraet=None):
     """Eine Änderung einarbeiten. aend = {id, art, basis, felder:{…}, weg?}.
     Je Feld gilt: wurde es seit dem Stand des Geräts (basis) am Server nicht geändert, wird es übernommen.
     Wurde dasselbe Feld inzwischen auch am Server geändert, gewinnt die spätere Änderung (dieses Gerät);
@@ -527,9 +547,14 @@ def zusammenfuehren(d, wer, aend, ich):
     noetig = LOESCHEN.get(art, SCHREIBEN[art])
     if weg and art == "pruefung" and row and json.loads(row["d"]).get("status") == "laufend":
         noetig = SCHREIBEN[art]          # eine laufende Prüfung darf verwerfen, wer prüfen darf
-    if stufe < SCHREIBEN[art] or (weg and stufe < noetig):
+    schreib = 2 if (art == "einstellung" and rid == IMPORTPROTOKOLL) else SCHREIBEN[art]
+    if stufe < schreib or (weg and stufe < noetig):
         raise Fehler(403, "Dafür fehlt die Berechtigung (Rolle %s)." % ich["rolle"])
     V = sicht(d, ich)
+    if art == "klaerung" and not klaerung_schreibbar(d, ich, V, geraet):
+        # wie beim Lesen: nur Projektleiter mit uneingeschränkter Sicht (Abschluss 1.6.0) – sonst setzte ein Gerät, das den entschiedenen Fall nicht kennt,
+        # ihn beim Import zurück; die Antwort nennt keinen Inhalt des Falls
+        raise Fehler(403, "Klärungsfälle sind nur mit uneingeschränkter Sicht freigegeben.")
     if V is not None and row and not row["weg"]:
         ziel = rid if art == "anlage" else row["anlage"]
         if art in ("kunde", "objekt"):
@@ -616,6 +641,16 @@ def zusammenfuehren(d, wer, aend, ich):
         anlage = dd.get("anlage") if art != "anlage" else rid
         d.execute("INSERT INTO daten(id,art,d,v,fv,weg,anlage,von,zeit) VALUES(?,?,?,?,?,?,?,?,?)",
                   (rid, art, json.dumps(dd, ensure_ascii=False), seq, json.dumps(fv), 1 if weg else 0, anlage, wer, jetzt()))
+    if art == "klaerung" and not weg and isinstance(felder.get("verlauf"), list):
+        # Klärungsliste (1.6.0, Spec 4.5): jede Entscheidung (Eintrag mit „aktion“) auch im Verlauf des Servers – wer, wann, was; nur neue Einträge
+        # neu = Einträge, die im bisherigen Stand noch nicht stehen (Vergleich der Einträge, nicht der Position: Geräte mit älterem Stand)
+        schl = lambda e: json.dumps([e.get("datum"), e.get("von"), e.get("was"), e.get("aktion")], ensure_ascii=False) if isinstance(e, dict) else ""
+        alt = {schl(e) for e in (_json(row["d"], {}).get("verlauf") or [])} if row else set()
+        for e in felder["verlauf"]:
+            if isinstance(e, dict) and e.get("aktion") and schl(e) not in alt:
+                alt.add(schl(e))
+                d.execute("INSERT INTO verlauf(zeit,wer,aktion,ziel) VALUES(?,?,?,?)",
+                          (jetzt(), wer, "Klärungsfall", ("%s: %s" % (dd.get("grund") or rid, str(e.get("was") or "")))[:300]))
     if cfg.get("geraet"):
         K.merken(d, aend)          # gekoppeltes Gerät: dieselbe Änderung später dem Server vorlegen
     return {"id": rid, "v": seq, "d": dd, "weg": weg, "konflikt": konflikt}
@@ -1080,13 +1115,15 @@ class Handler(BaseHTTPRequestHandler):
         if ich["wechseln"]:
             raise Fehler(403, "Bitte zuerst ein eigenes Passwort festlegen.", {"wechseln": True})
         if a == "sync":
-            return self.sync_holen(q, ich) if m == "GET" else self.sync_senden(ich)
+            return self.sync_holen(q, ich) if m == "GET" else self.sync_senden(ich, q)
         if a == "daten" and m == "GET" and len(teile) > 1 and ID_OK.match(teile[1]):
             d = db()
             r = d.execute("SELECT id,art,d,v,weg,anlage FROM daten WHERE id=?", (teile[1],)).fetchone()
             if r:
                 V = sicht(d, ich)   # Einschränkungen wie im Abgleich: Unsichtbares gilt als nicht vorhanden
-                if V is not None:
+                if r["art"] == "klaerung" and not klaerung_sichtbar(ich, V):
+                    r = None
+                elif V is not None:
                     ob, ku = sicht_filter(d, V)
                     a = r["art"]
                     if (a == "anlage" and r["id"] not in V) or (a == "objekt" and r["id"] not in ob) or (a == "kunde" and r["id"] not in ku) \
@@ -1290,6 +1327,7 @@ class Handler(BaseHTTPRequestHandler):
         if V is not None:
             ob, ku = sicht_filter(d, V)
         gezaehlt, zuletzt_v = 0, seit
+        kl_ok = klaerung_sichtbar(ich, V)   # Klärungsfälle nur ab Projektleiter mit voller Sicht (Abschluss 1.6.0)
         # Abgleich über Bluetooth: nur=stamm → Stammdaten und die Daten der Anlagen in „voll“; nur=keine → nur die Anlagen in „voll“ (Anforderung am Gerät)
         nur = (q.get("nur") or [""])[0]
         voll = {x for x in (q.get("voll") or [""])[0].split(",") if ID_OK.match(x)}
@@ -1297,6 +1335,8 @@ class Handler(BaseHTTPRequestHandler):
             gezaehlt += 1
             zuletzt_v = r["v"]
             if nur and not ((nur == "stamm" and r["art"] in K.STAMM_ARTEN) or r["anlage"] in voll or (r["art"] == "anlage" and r["id"] in voll)):
+                continue
+            if r["art"] == "klaerung" and not kl_ok:
                 continue
             if V is not None:
                 a = r["art"]
@@ -1314,8 +1354,10 @@ class Handler(BaseHTTPRequestHandler):
         bis = zuletzt_v if mehr else stand
         return self.antwort(200, {"eintraege": aus, "bis": bis, "mehr": mehr, "kennung": meta("kennung"), "sicht": sig, "rechte": _json(ich.get("rechte"), {}), "rolle": ich["rolle"]})
 
-    def sync_senden(self, ich):
+    def sync_senden(self, ich, q=None):
         x = self.json_body()
+        # Umfang des sendenden Geräts (wie beim Holen): „zugewiesen“ schränkt Klärungsfälle ein
+        geraet = {"umfang": "zugewiesen"} if ((q or {}).get("umfang") or [""])[0] == "zugewiesen" else None
         aend = x.get("aenderungen")
         if not isinstance(aend, list) or len(aend) > 2000:
             raise Fehler(400, "Ungültige Daten.")
@@ -1326,19 +1368,19 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 for a in aend:
                     try:
-                        erg.append(zusammenfuehren(d, ich["name"], a, ich))
+                        erg.append(zusammenfuehren(d, ich["name"], a, ich, geraet))
                     except Fehler as e:
                         fehler.append({"id": a.get("id") if isinstance(a, dict) else None, "code": e.code, "fehler": e.text})
                         # Revision und Abgleich: Hat ein Gerät an einem Protokoll weitergearbeitet, das am Server inzwischen abgeschlossen ist
                         # (oder umgekehrt), bleibt der Stand des Servers; die Fassung des Geräts wird als Konflikt aufgehoben statt verworfen.
                         # Seit 1.5.2 gilt das für jede abgelehnte Änderung eines gekoppelten Geräts (z. B. Rechte inzwischen geändert): nichts geht verloren.
                         protokoll_konflikt = e.code == 409 and isinstance(a, dict) and a.get("art") in ("pruefung", "einsatz")
-                        geraet = bool(ich.get("hub")) and e.code in (403, 409, 422)
-                        if (protokoll_konflikt or geraet) and isinstance(a, dict) and isinstance(a.get("felder"), dict) and isinstance(a.get("id"), str) and ID_OK.match(a["id"]):
+                        vom_hub = bool(ich.get("hub")) and e.code in (403, 409, 422)      # eigener Name: „geraet“ ist der Umfang des sendenden Geräts (gilt für das ganze Paket)
+                        if (protokoll_konflikt or vom_hub) and isinstance(a, dict) and isinstance(a.get("felder"), dict) and isinstance(a.get("id"), str) and ID_OK.match(a["id"]):
                             alt = d.execute("SELECT d FROM daten WHERE id=?", (a["id"],)).fetchone()
-                            if alt or geraet:
+                            if alt or vom_hub:
                                 dd = _json(alt["d"], {}) if alt else {}
-                                von = ich["name"] if not geraet else ("%s · %s (nicht übernommen: %s)" % (ich["name"], ich.get("hub_name") or "Gerät", e.text))[:300]
+                                von = ich["name"] if not vom_hub else ("%s · %s (nicht übernommen: %s)" % (ich["name"], ich.get("hub_name") or "Gerät", e.text))[:300]
                                 felder = dict(a["felder"], **({"weg": True} if a.get("weg") else {}))
                                 for k, v in list(felder.items())[:200]:
                                     if FELD_OK.match(str(k)) and k not in REV_FELDER and k != "protokoll" and dd.get(k) != v:

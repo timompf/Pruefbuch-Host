@@ -1,3 +1,16 @@
+BMA Servicebuch – Prüfbericht Version 1.6.0 (Kundenlisten-Import und Anlagenabgleich, Klärungsliste, 09.12.2026)
+===============================================================================================================
+
+Ausführlicher Prüfbericht mit Abschnitten A–J (Bewertung, Testdaten, Erkennungsgenauigkeit, Reihenfolge/Wiederholung, Last und Fehler,
+Oberfläche, Datenschutz/Rechte, offene Punkte und nicht durchgeführte Tests): docs\pruefbericht-import-1.6.0.md.
+Grundlage: Spec docs\superpowers\specs\2026-12-06-kundenimport-1.6.0-design.md (Abschnitt 8). Nur erfundene Testdaten.
+Kurzfassung: Bewertung BEDINGT FREIGEGEBEN (nicht auf echter Hardware geprüft; Abgleich mit dem Server in Paketen). Node-, Server-, Sicherheits-,
+Kopplungs- und Import-Browsertests bestanden; browser_kopplung und browser_v151 im ersten Durchlauf fehlgeschlagen – Ursachen (Neuzeichnen in
+Einstellungen › Konto & Geräte/E-Mail, Zeitablauf im Test) behoben, danach je 3 × bestanden; in der Prüfrunde zusätzlich behoben: Umfangsprüfung
+im Sende-Paket (Server) und Kündigungsschutz für Zeilen im Kunden-Klärungsfall (Planung); Simulator (Seeds 1–20, große Läufe 101–103 und 104 mit 12 Listen, je drei Benutzerpolitiken): Falschzusammenführungen 0,
+übersehene Treffer 14 Zählungen aus 7 Zeilen (einzeln mit Ursache im Bericht), Wiederholung derselben Liste 0 Änderungen.
+
+
 BMA Servicebuch – Prüfbericht Version 1.5.5 (Nachtrag zur Liste vom 06.12.2026)
 ==============================================================================
 

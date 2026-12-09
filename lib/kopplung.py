@@ -1386,7 +1386,9 @@ def senden():
             dabei[rid] = len(paket) - 1
             if heikel:
                 zu[rid] = True
-        x = anfrage("POST", "/api/sync", {"aenderungen": [{k: v for k, v in p.items() if k != "_n"} for p in paket]}, timeout=120)
+        # eingeschränkter Umfang des Geräts auch beim Senden nennen: der Server nimmt dann keine Klärungsfälle an (Abschluss 1.6.0)
+        x = anfrage("POST", "/api/sync" + ("?umfang=zugewiesen" if m_hol("hub_umfang") in ("zugewiesen", "nichts") else ""),
+                    {"aenderungen": [{k: v for k, v in p.items() if k != "_n"} for p in paket]}, timeout=120)
         nach = []
         with S.schreib_sperre:
             d.execute("BEGIN IMMEDIATE")
