@@ -9,6 +9,20 @@ BSP = os.path.join(os.path.dirname(os.path.abspath(__file__)), "beispieldaten")
 fehler = []
 def kachel(pg, t): return pg.locator(".kachel", has=pg.locator("span", has_text=re.compile("^" + t + "$")))
 def ok(pg): pg.locator("dialog[open] button[value=ok]").last.click()
+def datei(pg, pfad):
+    """Datei wählen ohne Zeitrennen (Abschluss 1.6.0, Punkt 7): erst Hintergrund-Abgleich und Neuzeichnen abwarten (sonst ersetzt ein Neuzeichnen
+    #ki-datei vor set_input_files), dann prüfen, dass die Vorschau „Datei: …“ zeigt; sonst erneut wählen."""
+    name = os.path.basename(pfad)
+    for _ in range(4):
+        for _ in range(100):
+            if pg.evaluate("async () => { const s = (await import('/js/speicher.js')).S; return !s.laeuft && s.offen === 0; }"): break
+            pg.wait_for_timeout(100)
+        pg.wait_for_timeout(300)
+        pg.locator("#ki-datei").set_input_files(pfad)
+        try:
+            expect(pg.locator(".ki-datei span", has_text="Datei: " + name)).to_be_visible(timeout=4000); return
+        except Exception: pass
+    raise AssertionError("Datei %s nicht gewählt („Datei: …“ fehlt)" % name)
 def api(pfad, daten=None, token=None):
     r = urllib.request.Request(URL + "/api/" + pfad, data=json.dumps(daten).encode() if daten is not None else None, method="POST" if daten is not None else "GET")
     r.add_header("Content-Type", "application/json")
@@ -30,7 +44,7 @@ with sync_playwright() as p:
 
     pg.goto(URL + "/#/"); pg.click("text=Kundenliste importieren")
     expect(pg.locator("h1", has_text="Kundenliste importieren")).to_be_visible()
-    pg.locator("#ki-datei").set_input_files(os.path.join(BSP, "servex_kundenliste.xlsx"))
+    datei(pg, os.path.join(BSP, "servex_kundenliste.xlsx"))
     expect(kachel(pg, "Alle Zeilen")).to_contain_text("8")   # 1.6.0: Kacheln der neuen Importübersicht
     # Erkennung: Intervall in Monaten, Minuten, Techniker, Typen
     zeile2 = pg.locator("tr", has=pg.locator("td", has_text="Verwaltung Ihmeplatz")).first
@@ -69,7 +83,7 @@ with sync_playwright() as p:
           "STADTWERKE;Stadtwerke Hannover AG;30169 Hannover;Ihmeplatz 2;10001;0001;12;Feststellanlage;Verwaltung Ihmeplatz;Ihmeplatz 2;30169 Hannover;MUELLER JOERG;Basisvertrag;30;30;10359;GEZE;\n"
     open("/tmp/zweit.csv", "w", encoding="cp1252").write(csv)
     pg.goto(URL + "/#/kundenimport")
-    pg.locator("#ki-datei").set_input_files("/tmp/zweit.csv")
+    datei(pg, "/tmp/zweit.csv")
     expect(kachel(pg, "Anlagen mit Änderungen")).to_contain_text("1")
     expect(kachel(pg, "Neue Anlagen")).to_contain_text("1")
     expect(pg.locator("td.ki-imp .dz", has_text="Techniker").first).to_contain_text("Anna Admin")   # 1.6.0: Importiert-Spalte statt Änderungsliste
@@ -116,7 +130,7 @@ with sync_playwright() as p:
     csv3 = "Kunde;KdName;Ort/PlZ;Straße;Kunden-Nr.;Typ;AdName;Anlagennummer\nSTADTWERKE;Stadtwerke Hannover AG;31134 Hildesheim;Am Markt 5;10001;Brandmeldeanlage;Neubau Markt;20001\n"
     open("/tmp/dritt.csv", "w", encoding="cp1252").write(csv3)
     pg.goto(URL + "/#/kundenimport")
-    pg.locator("#ki-datei").set_input_files("/tmp/dritt.csv")
+    datei(pg, "/tmp/dritt.csv")
     expect(pg.locator("tr", has_text="Neubau Markt").locator(".marke", has_text="Klärung")).to_be_visible()   # 1.6.0: Status „Klärung“ (zurückgestellt)
     expect(pg.locator("td.meld", has_text="Anschrift weicht ab").first).to_be_visible()
     expect(pg.locator('[data-a="kiImport"]')).to_be_enabled()   # 1.6.0: auch ein Import nur mit Klärungsfall ist ein Import (Klärungsfall wird angelegt)
@@ -125,7 +139,7 @@ with sync_playwright() as p:
     csv4 = "Kunde;KdName;Ort/PlZ;Straße;Kunden-Nr.;Typ;AdName;Anlagennummer\nSTADTWERKE;Stadtwerke Hannover AG;30169 Hannover;Ihmeplatz 2;10001;EMA, SIBE;Verwaltung Ihmeplatz;10357\n"
     open("/tmp/viert.csv", "w", encoding="cp1252").write(csv4)
     pg.goto(URL + "/#/kundenimport")
-    pg.locator("#ki-datei").set_input_files("/tmp/viert.csv")
+    datei(pg, "/tmp/viert.csv")
     expect(pg.locator(".marke", has_text="(zurückgestellt)")).to_contain_text("EMA 10357")
     expect(pg.locator("td.meld", has_text="gleiche Anlagennummer, anderer Typ").first).to_be_visible()
     expect(kachel(pg, "Neue Anlagen")).to_contain_text("1")
@@ -140,7 +154,7 @@ with sync_playwright() as p:
     csv5 = "Kunde;KdName;Ort/PlZ;Straße;Kunden-Nr.;Wt-Intervall;Typ;AdName\nDOPPELT;Doppelt KG;30159 Hannover;Weg 1;10005;6;Brandmeldeanlage;Halle\n"
     open("/tmp/fuenft.csv", "w", encoding="cp1252").write(csv5)
     pg.goto(URL + "/#/kundenimport")
-    pg.locator("#ki-datei").set_input_files("/tmp/fuenft.csv")
+    datei(pg, "/tmp/fuenft.csv")
     expect(pg.locator("td.ki-imp .dz", has_text="Wieder unter Vertrag")).to_contain_text("Basis")   # 1.6.0: Importiert-Spalte
     expect(pg.locator("td.meld", has_text="wieder sichtbar").first).to_be_attached()
     pg.locator('[data-a="kiImport"]').click(); ok(pg)
@@ -155,8 +169,11 @@ with sync_playwright() as p:
     csv6 = "Kunde;KdName;Ort/PlZ;Straße;Kunden-Nr.;Typ;AdName;Anlagennummer;Vertrag\nSTADTWERKE;Stadtwerke Hannover AG;30169 Hannover;Ihmeplatz 2;10001;RWA-Anlage;Verwaltung Ihmeplatz;10358;Keine Wartung\n"
     open("/tmp/sechst.csv", "w", encoding="cp1252").write(csv6)
     pg.goto(URL + "/#/kundenimport")
-    pg.locator("#ki-datei").set_input_files("/tmp/sechst.csv")
+    datei(pg, "/tmp/sechst.csv")
     expect(pg.locator("td.meld", has_text="wird laut Datei gekündigt (ausgeblendet)").first).to_be_visible()
+    kd = pg.locator('input[data-c="kiAend"][data-kd="1"]')   # Abschluss 1.6.0 (Punkt 4): Kündigung laut Datei vorgeschlagen, aber nicht angehakt
+    expect(kd).to_have_count(1); expect(kd).not_to_be_checked(); expect(pg.locator('[data-a="kiImport"]')).to_be_disabled()
+    kd.check(); expect(pg.locator('[data-a="kiImport"]')).to_be_enabled()
     pg.locator('[data-a="kiImport"]').click(); ok(pg)
     expect(pg.locator(".karte.ok", has_text="Übernommen")).to_be_visible(); time.sleep(0.5)
     r = pg.evaluate("""async () => { const m = await import('/js/speicher.js'), k = m.liste('kunde', x => x.name === 'Stadtwerke Hannover AG')[0].id, o = m.liste('objekt', x => x.kunde === k).map(x => x.id);
