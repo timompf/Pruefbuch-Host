@@ -1,6 +1,7 @@
 # Prüfbericht 1.6.0 – Kundenlisten-Import und Anlagenabgleich, Klärungsliste
 
-Stand 09.12.2026 · Branch `v1.6.0` · geprüfter Code-Stand `47a7ed3` (Seed 104: `5ed4050`, gleicher Code für Planung/Übernahme/Simulator) ·
+Stand 09.12.2026 · Branch `v1.6.0` · Gesamtlauf auf `47a7ed3`, nach den Korrekturen der Prüfrunde wiederholt auf `a7e1b44` (Server, Sicherheit,
+Oberfläche) und `49dd064` (Planung, Simulator, Import-Browsertests) – Einzelheiten in A.3 ·
 Spec `docs/superpowers/specs/2026-12-06-kundenimport-1.6.0-design.md` (Abschnitt 8).
 
 Grundsätze dieses Berichts:
@@ -16,17 +17,43 @@ Grundsätze dieses Berichts:
 
 ## A. Zusammenfassung und Bewertung
 
+### In Kürze
+Der neue Kundenlisten-Import wurde mit erfundenen Kundenlisten sehr oft automatisch durchgespielt – kleine Listen mit etwa 60 Kunden
+(20 verschiedene Testwelten mit je 12 Listen hintereinander) und große Listen mit rund 1 550 Kunden und bis zu 4 700 Zeilen. Dabei hat das
+Programm **nie zwei verschiedene Kunden oder Anlagen zusammengeführt**. Auf dem geprüften Endstand hat es auch **nie von sich aus eine Anlage
+falsch zur Kündigung vorgeschlagen**; ein solcher Fehler (zwei Vorschläge in einer großen Testreihe) wurde in der Prüfrunde gefunden und behoben.
+Falsche Vorschläge gab es sonst nur nach absichtlich falschen Entscheidungen der Zufallsstrategie (E.4). In wenigen
+Fällen hat es einen vorhandenen Kunden bzw. eine Anlage nicht wiedererkannt und neu angelegt – immer mit Hinweis, und immer in Lagen, in denen
+sich Kunden-Nr. und Anschrift bzw. Anlagennummer und Standort gleichzeitig geändert hatten. Derselbe Import zweimal ändert nichts, ein Fehler
+beim Speichern lässt den Bestand unverändert, Anschriften und Prüfhistorie bleiben erhalten. Die Oberfläche wurde in Chrome bei Handy-, Tablet-
+und PC-Breite geprüft. **Nicht** geprüft wurde auf einem echten Android-Gerät und mit echten Kundenlisten. Bewertung: **bedingt freigegeben**.
+
+### Begriffe
+| Begriff | Bedeutung |
+|---|---|
+| Seed | Startzahl des Zufallsgenerators. Gleicher Seed = genau dieselbe erfundene Testwelt und dieselben Listen; so ist jeder Lauf wiederholbar. |
+| Politik (Entscheidungsstrategie) | Wie der Simulator anstelle des Menschen Klärungsfälle und Rückfragen beantwortet: „richtig“ (wie ein Kenner der wahren Daten), „später“ (alles offen lassen), „zufällig“ (beliebig, auch falsch – prüft, ob Fehlbedienung das Programm aus dem Tritt bringt). |
+| FP (falsch positiv) | Falschzusammenführung: Das Programm ordnet eine Zeile einem falschen Kunden bzw. einer falschen Anlage zu. Schwerster Fehler. |
+| FN (falsch negativ) | Übersehener Treffer: Ein Kunde bzw. eine Anlage steht schon im Bestand, wird aber als neu angelegt (Doppel). |
+| Klärungsfall | Zeile, bei der das Programm unsicher ist; sie wird nicht übernommen, sondern in der Klärungsliste vom Menschen entschieden. |
+| Benutzerfolge | Folge einer absichtlich falschen Entscheidung der Politik „zufällig“; wird getrennt gezählt, nicht als Programmfehler (Regeln in J.3). |
+| Herkunft / Fingerabdruck | An jeder importierten Anlage merkt sich das Programm Datei, Tag, Zeile und einen Fingerabdruck des Zeileninhalts. Wird dieselbe Datei am selben Tag erneut eingelesen, erkennt es seine eigenen Zeilen daran wieder – nur bei gleichem Inhalt. |
+| Commit | Ein gespeicherter Stand des Programmcodes mit Kennung (z. B. `4edfed5`); damit ist genau festgelegt, welcher Code geprüft wurde. |
+
 ### A.1 Bewertung: **BEDINGT FREIGEGEBEN**
 
 Begründung:
 - Node-, Server-, Sicherheits- und Kopplungstests ohne Fehler; Simulator 23 von 23 Seeds bestanden (Seeds 1–20 und 101–103 mit je drei
   Benutzerpolitiken) und Seed 104 mit 12 großen Listen in allen drei Politiken bestanden; die import-spezifischen Browsertests
   (browser_import 262 ok, browser_kundenimport, browser_layout 249 ok) ohne Fehler (Tabelle A.3).
-- **Zwei Browsertests waren im ersten Durchlauf nicht stabil** (browser_kopplung: ein Seitenfehler bei 58 bestandenen Prüfungen; browser_v151:
-  eine Layout-Zusicherung der Einstellungs-Reiterleiste am Handy); beide in je drei Wiederholungen bestanden, Ursache nicht ermittelt (H.3).
-  Beide betreffen nicht den Import, werden hier aber als fehlgeschlagen geführt.
+- **Zwei Browsertests scheiterten im ersten Gesamtlauf** (browser_kopplung, browser_v151). Ursachen gefunden und behoben: ein vorbestehender
+  Fehler in Einstellungen › Konto & Geräte bzw. E-Mail (Neuzeichnen während des Ladens) und ein Zeitablauf im Test; danach je 3 × bestanden (H.3).
 - **Falschzusammenführungen durch das Programm: 0** in allen Läufen (Kunden und Anlagen, alle Politiken, auch in den Szenarien gleiche Datei,
-  Reihenfolge, Wiederholung). Falsche Kündigungsvorschläge durch das Programm: 0.
+  Reihenfolge, Wiederholung). **Falsche Kündigungsvorschläge durch das Programm: 0** auf dem Endstand `49dd064` (in Wiederholung 1: 2, behoben). Unter der Zufallspolitik gab es falsche
+  Kündigungsvorschläge als Folge absichtlich falscher Entscheidungen (Seeds 1–20: 1 848; 101: 187; 102: 156; 103: 223; 104: 2 042); sie zählen
+  nicht als Programmfehler. Diese Ausnahme war in der ersten Fassung des Simulators zu weit gefasst und wurde in der Prüfrunde eingeengt; alle
+  Fälle erfüllen auch die engere Regel; dabei wurden in Seed 104 zwei Vorschläge sichtbar, die das Programm selbst verursacht hatte (Anlage eines
+  ausgeblendeten Kunden mit der Nr. einer zurückgestellten Zeile) – behoben in `49dd064` (E.4, J.3).
 - **Übersehene Treffer (FN):** 14 Zählungen in 72 Politik-Läufen (Kunden 11, Anlagen 3) aus 7 verschiedenen Zeilen, jede einzeln in E.3 mit
   Ursache. Sie entstehen dort, wo die Regeln bewusst „neu + Hinweis“ bzw. eine Rückfrage vorsehen (Kunden-Nr. verschieden und Anschrift
   fehlt/widerspricht; Objekt umgezogen), oder als Folge früherer Zufallsentscheidungen. Keine verliert Daten; es entsteht ein Doppel mit
@@ -42,7 +69,8 @@ Bedingungen (warum nicht „FREIGEGEBEN“):
 3. **Abgleich mit dem Server in Paketen** (Abweichung S1): Der Server kann kurzzeitig einen Teil eines Imports halten, bis alle Pakete
    angekommen sind; auf dem Gerät gilt „ganz oder gar nicht“.
 4. Die ersten echten Importe sollten in der Vorschau sorgfältig angesehen werden (echte Servex-Listen mit Sonderfällen sind absichtlich nicht geprüft).
-5. Die zwei nicht stabilen Browsertests (H.3) sollten vor der Auslieferung geklärt oder wenigstens erneut ausgeführt werden.
+5. Die Tests, die nach den Korrekturen der Prüfrunde nicht erneut liefen (kopplung_test, Android-Rauchtest, Browsertests ablauf, neu12, pruefung2,
+   v13, v131, v14, v152, weitere, speicher_last), stammen vom Stand `47a7ed3`; die Korrekturen danach betreffen sie nicht unmittelbar, ein erneuter Lauf vor der Auslieferung wird empfohlen.
 
 ### A.2 Was wurde geprüft (Kurzfassung)
 Planung (Erkennung), Änderungsliste und Übernahme laufen im Simulator mit **demselben Code wie im Browser** (Speicher austauschbar). Der Generator
@@ -50,37 +78,42 @@ erzeugt erfundene Welten mit Soll-Identität jeder Zeile; der Simulator importie
 (richtig / später / zufällig) und vergleicht nach jedem Schritt Soll und Ist. Dazu Unit-Tests, Server- und Sicherheitstests (neue Art `klaerung`
 mit Rechten) und Browsertests der Oberfläche bei 390/820/1440 px.
 
-### A.3 Ergebnisübersicht des Gesamtlaufs (09.12.2026, Code-Stand `47a7ed3`)
+### A.3 Ergebnisübersicht (09.12.2026)
+
+Drei Durchgänge: der **Gesamtlauf** auf `47a7ed3` (Ausgaben direkt in `tests/ergebnisse/gesamtlauf-1.6.0/`), nach den Korrekturen der
+Prüfrunde die **Wiederholung 1** auf `a7e1b44` (`…/fix1/`: Server, Sicherheit, browser_kopplung, browser_v151, browser_layout) und nach der
+Korrektur der Planung (`49dd064`) die **Wiederholung 2** (`…/fix2/`: alle Node-Tests, Lasttests, Simulator vollständig, browser_import,
+browser_kundenimport). Es gilt jeweils der letzte Durchgang; Zeilen mit „Gesamtlauf“ wurden nach den Korrekturen nicht erneut ausgeführt.
 
 | Bereich | Befehl | Ausgabedatei | Ergebnis |
 |---|---|---|---|
-| Abgleich (Normalisierung, Wörterbuch) | `node tests/abgleich_test.mjs` | node-abgleich_test.txt | 92 bestanden, 0 fehlgeschlagen |
-| Fachlogik | `node tests/fach_test.mjs` | node-fach_test.txt | 77 / 0 |
-| Kundenplanung | `node tests/kundenplan_test.mjs` | node-kundenplan_test.txt | 267 / 0 |
-| Klärungsliste | `node tests/klaerung_test.mjs` | node-klaerung_test.txt | 146 / 0 |
-| Übernahme | `node tests/import_uebernahme_test.mjs` | node-import_uebernahme_test.txt | 174 / 0 |
-| Leser | `node tests/leser_test.mjs` | node-leser_test.txt | 20 / 0 |
-| Last Planung 5 000 Zeilen | `node tests/import_last.mjs` | node-import_last.txt | Exit 0: a 1,11 s · b 0,46 s · c 4,43 s · d 7,83 s (Grenze je 10 s) |
-| Last Anlagen (1 Kunde, viele Anlagen) | `node tests/anlagen_last.mjs` | node-anlagen_last.txt | Exit 0: 4,19 s (Grenze 15 s) |
-| Server | `python3 tests/server_test.py` | py-server_test.txt | 110 Prüfungen bestanden |
-| Server 1.4 | `python3 tests/server_test_v14.py` | py-server_test_v14.txt | 69 Prüfungen bestanden |
-| Sicherheit | `python3 tests/sicherheit_test.py` | py-sicherheit_test.txt | 170 Prüfungen bestanden (43 Fälle) |
-| Kopplung | `python3 tests/kopplung_test.py` | py-kopplung_test.txt | 155 Prüfungen bestanden |
-| Rauchtest Android-Start (am PC) | `cd android && PYTHONPATH=..:../lib:app/src/main/python python3 ci/smoke.py` | py-android-smoke.txt | Exit 0, alle Punkte „ok“ |
-| Simulator Seeds 1–20 | `node tests/import_simulation.mjs --seed 1 --laeufe 20` | sim-seeds-1-20.txt, sim-json/import-1…20.json | 20/20 bestanden |
-| Simulator groß 101–103 | `node tests/import_simulation.mjs --gross --seed 101` (102, 103) | sim-gross-10x.txt, sim-json/import-10x.json | 3/3 bestanden |
-| Simulator groß 104, 12 Listen | `node tests/import_simulation.mjs --gross --seed 104 --listen 12 --politik richtig` (spaeter, zufaellig) | v2-sim-104-<politik>.txt/.json | 3/3 Politiken bestanden |
-| Testlisten erzeugen | `python3 tests/testlisten_erzeugen.py` | testlisten-erzeugen.txt | Exit 0, 14 Dateien |
-| Browser: Import (inkl. Testlisten) | `python3 tests/mit_server.py tests/browser_import.py` | browser_import.txt | 262 ok, 0 Fehler |
-| Browser: Kundenimport | `python3 tests/mit_server.py tests/browser_kundenimport.py` | browser_kundenimport.txt | „Fehler: keine“ |
-| Browser: Layout (Übersicht, Suchfenster, Dialoge, Abstände, 360–1440 px) | `python3 tests/mit_server.py tests/browser_layout.py` | browser_layout.txt | 249 ok, 0 Fehler |
-| Browser: Kopplung | `python3 tests/browser_kopplung.py` | browser_kopplung.txt, browser_kopplung-wdh1…3.txt | **1. Lauf fehlgeschlagen** (alle 58 Prüfungen ok, aber 1 Konsolenfehler, Exit 1); 3 Wiederholungen bestanden (58 Prüfungen) – siehe H.3 |
-| Browser: Ablauf, neu12, Prüfung 2, v13, v131, v14, Weitere | `python3 tests/mit_server.py tests/<name>.py` | browser_<name>.txt | je „Fehler: keine“ |
-| Browser: v151 | `python3 tests/mit_server.py tests/browser_v151.py` | browser_v151.txt, browser_v151-wdh1…3.txt | **1. Lauf fehlgeschlagen** (19 Prüfungen ok, dann AssertionError Reiterleiste am Handy); 3 Wiederholungen bestanden (25 Prüfungen) – siehe H.3 |
-| Browser: v152 (App-Zugang) | `python3 tests/browser_v152.py` | browser_v152.txt | 13 Prüfungen, „Fehler: keine“ |
-| Gebündeltes Schreiben (IndexedDB) | `python3 tests/mit_server.py tests/speicher_last.py` | speicher_last.txt | 8 bestanden |
+| Abgleich (Normalisierung, Wörterbuch) | `node tests/abgleich_test.mjs` | fix2/node-abgleich_test.txt | 92 bestanden, 0 fehlgeschlagen |
+| Fachlogik | `node tests/fach_test.mjs` | fix2/node-fach_test.txt | 77 / 0 |
+| Kundenplanung | `node tests/kundenplan_test.mjs` | fix2/node-kundenplan_test.txt | 269 / 0 |
+| Klärungsliste | `node tests/klaerung_test.mjs` | fix2/node-klaerung_test.txt | 146 / 0 |
+| Übernahme | `node tests/import_uebernahme_test.mjs` | fix2/node-import_uebernahme_test.txt | 174 / 0 |
+| Leser | `node tests/leser_test.mjs` | fix2/node-leser_test.txt | 20 / 0 |
+| Last Planung 5 000 Zeilen | `node tests/import_last.mjs` | fix2/node-import_last.txt | Exit 0: a 1,11 s · b 0,46 s · c 4,11 s · d 7,82 s (Grenze je 10 s); Fingerabdrücke der Pläne in allen drei Durchgängen gleich |
+| Last Anlagen (1 Kunde, viele Anlagen) | `node tests/anlagen_last.mjs` | fix2/node-anlagen_last.txt | Exit 0: 4,55 s (Grenze 15 s) |
+| Server | `python3 tests/server_test.py` | fix1/py-server_test.txt | 110 Prüfungen bestanden |
+| Server 1.4 | `python3 tests/server_test_v14.py` | fix1/py-server_test_v14.txt | 69 Prüfungen bestanden |
+| Sicherheit | `python3 tests/sicherheit_test.py` | fix1/py-sicherheit_test.txt | 174 Prüfungen bestanden (44 Fälle; neu: gemischtes Paket) |
+| Kopplung | `python3 tests/kopplung_test.py` | py-kopplung_test.txt (Gesamtlauf) | 155 Prüfungen bestanden |
+| Rauchtest Android-Start (am PC) | `cd android && PYTHONPATH=..:../lib:app/src/main/python python3 ci/smoke.py` | py-android-smoke.txt (Gesamtlauf) | Exit 0, alle Punkte „ok“ |
+| Simulator Seeds 1–20 | `node tests/import_simulation.mjs --seed 1 --laeufe 20` | fix2/sim-seeds-1-20.txt, fix2/sim-json/import-1…20.json | 20/20 bestanden (FP/FN je Seed wie im Gesamtlauf) |
+| Simulator groß 101–103 | `node tests/import_simulation.mjs --gross --seed 101` (102, 103) | fix2/sim-gross-101.txt, fix2/sim-gross-102.txt, fix2/sim-gross-103.txt; fix2/sim-json/import-101.json … import-103.json | 3/3 bestanden |
+| Simulator groß 104, 12 Listen | `node tests/import_simulation.mjs --gross --seed 104 --listen 12 --politik richtig` (spaeter, zufaellig) | fix2/sim-104-<politik>.txt, fix2/sim-json/v2-sim-104-<politik>.json | 3/3 Politiken bestanden. Wiederholung 1 (auf `a7e1b44`, eingeengte Regel): zufaellig **NICHT BESTANDEN** (2 falsche Kündigungsvorschläge durch das Programm, fix1/sim-104-zufaellig.txt) → behoben in `49dd064` |
+| Testlisten erzeugen | `python3 tests/testlisten_erzeugen.py` | testlisten-erzeugen.txt (Gesamtlauf) | Exit 0, 14 Dateien |
+| Browser: Import (inkl. Testlisten) | `python3 tests/mit_server.py tests/browser_import.py` | fix2/browser_import.txt | 262 ok, 0 Fehler (Gesamtlauf und Wiederholung 1 ebenso) |
+| Browser: Kundenimport | `python3 tests/mit_server.py tests/browser_kundenimport.py` | fix2/browser_kundenimport.txt | „Fehler: keine“ (Gesamtlauf und Wiederholung 1 ebenso) |
+| Browser: Layout (Übersicht, Suchfenster, Dialoge, Abstände, 360–1440 px) | `python3 tests/mit_server.py tests/browser_layout.py` | fix1/browser_layout.txt | 249 ok, 0 Fehler (Gesamtlauf ebenso) |
+| Browser: Kopplung | `python3 tests/browser_kopplung.py` | fix1/browser_kopplung-1…3.txt | nach der Korrektur 3 × bestanden (je 58 Prüfungen). Gesamtlauf: **fehlgeschlagen** (Seitenfehler, Exit 1), Ursache in H.3 |
+| Browser: Ablauf, neu12, Prüfung 2, v13, v131, v14, Weitere | `python3 tests/mit_server.py tests/<name>.py` | browser_<name>.txt (Gesamtlauf) | je „Fehler: keine“ |
+| Browser: v151 | `python3 tests/mit_server.py tests/browser_v151.py` | fix1/browser_v151-1…3.txt | nach der Korrektur 3 × bestanden (je 27 Prüfungen, neu: doppeltes Neuzeichnen). Gesamtlauf: **fehlgeschlagen** (Reiterleiste am Handy), Ursache in H.3 |
+| Browser: v152 (App-Zugang) | `python3 tests/browser_v152.py` | browser_v152.txt (Gesamtlauf) | 13 Prüfungen, „Fehler: keine“ |
+| Gebündeltes Schreiben (IndexedDB) | `python3 tests/mit_server.py tests/speicher_last.py` | speicher_last.txt (Gesamtlauf) | 8 bestanden |
 
-Fehlgeschlagen: **zwei Browsertests im ersten Durchlauf** (browser_kopplung: ein Konsolenfehler; browser_v151: eine Layout-Zusicherung), beide in je drei Wiederholungen bestanden, Ursache nicht ermittelt (H.3). Alle übrigen Läufe bestanden. Nicht durchgeführt: siehe J.4.
+Fehlgeschlagen: im Gesamtlauf **browser_kopplung** und **browser_v151** (Ursachen gefunden und behoben, H.3); in Wiederholung 1 **Simulator Seed 104 zufällig** (Programmfehler beim Kündigungsschutz, behoben, E.4); in Wiederholung 2 **keine**. Nicht durchgeführt: siehe J.4.
 
 ---
 
@@ -89,7 +122,7 @@ Fehlgeschlagen: **zwei Browsertests im ersten Durchlauf** (browser_kopplung: ein
 | | |
 |---|---|
 | Programm | BMA Servicebuch 1.6.0 (`server.py`/`geraet.py` VERSION 1.6.0, `web/sw.js` STAND servicebuch-1.6.0) |
-| Branch / Commit | `v1.6.0`, geprüfter Stand `47a7ed3` (130 Commits seit `main` = 1.5.5 `bf46a32`); Seed-104-Läufe auf `5ed4050` (danach nur Texte in LIES MICH, Über-Seite und Testlisten-Generator geändert) |
+| Branch / Commit | `v1.6.0`; Gesamtlauf auf `47a7ed3` (130 Commits seit `main` = 1.5.5 `bf46a32`); Korrekturen der Prüfrunde `8a708e9`, `39b81d1`, `4edfed5`, `a7e1b44`, `49dd064`; Wiederholungen auf `a7e1b44` bzw. `49dd064` (A.3) |
 | Datum | 09.12.2026 |
 | Umgebung | Linux (Cloud-Arbeitsumgebung), Node v22.23.5, Python 3.13.18, Playwright 1.63.0 mit Google Chrome for Testing 158, openpyxl 3.1.5 |
 | Nicht in der Umgebung | Android-Gerät, Windows-Server, iPhone, echte Servex-Kundenlisten |
@@ -102,6 +135,17 @@ Vorbedingungen, in diesem Schritt test-first umgesetzt (aus der letzten Prüfrun
 - `5ed4050` – genau ein Treffer im gleichnamigen Objekt neben einer Anlage mit gleicher ANr + Typ in einem ähnlichen Objekt („Haus 6“ ↔
   „Hs. 6“) wird nicht mehr sicher zugeordnet, sondern Klärungsfall „mehrere mögliche Anlagen“ (vorher „sicher“: v2-uebernahme-RED.txt);
   Bewertungsregel des Simulators für Benutzerfolgen eingeengt (J.3).
+
+Korrekturen aus der Prüfrunde nach dem Gesamtlauf (je test-first):
+- `8a708e9` – Server: Die Einschränkung „Umfang zugewiesen“ galt nach der ersten abgelehnten Änderung eines Pakets nicht mehr, und bei einem
+  gekoppelten Gerät führte ein folgender Klärungsfall zu einem Serverfehler, der das ganze Paket zurückrollte (Variable in der Fehlerbehandlung
+  überschrieben). Test `klaerung_gemischtes_paket` (vorher fehlgeschlagen: fix1/sicherheit-RED.txt).
+- `39b81d1` – Simulator: Ausnahme für falsche Kündigungsvorschläge als Benutzerfolge eingeengt (E.4).
+- `49dd064` – Planung: Eine Zeile im Kunden-Klärungsfall schützt Anlagen gleichen Objekts und Typs **aller** Kunden mit ihrer Kunden-Nr. vor dem
+  Kündigungsvorschlag (vorher nur die der Kandidaten; durch die engere Regel in Seed 104 sichtbar geworden). Test kundenplan_test „Fix-Runde 1“
+  (vorher 268/1: fix1/kundenplan-RED.txt).
+- `4edfed5` – Oberfläche: Einstellungen › Konto & Geräte und E-Mail beim Hintergrund-Neuzeichnen (H.3).
+- `a7e1b44` – LIES MICH und „Neu in 1.6.0“ berichtigt.
 
 ---
 
@@ -204,7 +248,7 @@ Begriffe: **FP** (falsch positiv) = zwei verschiedene Kunden/Anlagen werden durc
 Anlage zugeordnet. **FN** (falsch negativ) = eine Zeile, deren Kunde/Anlage schon im Bestand steht, wird als „neu“ geplant (ohne Klärungsfall und
 ohne Rückfrage zum richtigen Gegenstück). Ein Klärungsfall ist weder FP noch FN; gezählt wird, ob der richtige Kandidat angeboten wurde.
 
-### E.1 Seeds 1–20 (je 12 Listen, ca. 60 Kunden; `node tests/import_simulation.mjs --seed 1 --laeufe 20`, sim-seeds-1-20.txt, Summen aus sim-json/import-1…20.json)
+### E.1 Seeds 1–20 (je 12 Listen, ca. 60 Kunden; `node tests/import_simulation.mjs --seed 1 --laeufe 20`, fix2/sim-seeds-1-20.txt, Summen aus fix2/sim-json/import-1…20.json; im Gesamtlauf identisch)
 
 | Politik | Zeilen | Kunden verarb. | sicher | neu | Klärung | **FP K** | **FN K** | Anlagen verarb. | sicher | neu | Klärung | Rückfragen | **FP A** | **FN A** |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -220,21 +264,22 @@ Wiederholung Klärungsfall-Änderungen 0 (sim-seeds-1-20.txt, Summenzeilen). Vol
 
 | Seed (Listen) | Politik | Zeilen | K sicher / neu / Klärung | FP K | FN K | A sicher / neu / Klärung / Rückfragen | FP A | FN A | Dauer |
 |---|---|---|---|---|---|---|---|---|---|
-| 101 (4) | richtig | 16 176 | 4 762 / 320 / 82 | 0 | 0 | 13 483 / 1 423 / 978 / 159 | 0 | 0 | 314 s gesamt (3 Politiken) |
+| 101 (4) | richtig | 16 176 | 4 762 / 320 / 82 | 0 | 0 | 13 483 / 1 423 / 978 / 159 | 0 | 0 | 327 s gesamt (3 Politiken) |
 | 101 (4) | später | 16 176 | 4 762 / 320 / 83 | 0 | 0 | 13 346 / 1 531 / 1 006 / 259 | 0 | 0 | |
 | 101 (4) | zufällig | 16 176 | 4 764 / 318 / 83 | 0 | 0 | 13 545 / 1 423 / 911 / 161 | 0 | 0 | |
-| 102 (4) | richtig | 15 589 | 4 665 / 312 / 78 | 0 | 1 | 12 976 / 1 359 / 905 / 154 | 0 | 0 | 300 s gesamt |
+| 102 (4) | richtig | 15 589 | 4 665 / 312 / 78 | 0 | 1 | 12 976 / 1 359 / 905 / 154 | 0 | 0 | 313 s gesamt |
 | 102 (4) | später | 15 589 | 4 664 / 313 / 78 | 0 | 1 | 12 887 / 1 439 / 914 / 223 | 0 | 0 | |
 | 102 (4) | zufällig | 15 589 | 4 668 / 311 / 76 | 0 | 1 | 13 052 / 1 347 / 847 / 144 | 0 | 0 | |
-| 103 (4) | richtig | 16 423 | 4 943 / 320 / 83 | 0 | 0 | 13 712 / 1 453 / 986 / 214 | 0 | 1 | 286 s gesamt |
+| 103 (4) | richtig | 16 423 | 4 943 / 320 / 83 | 0 | 0 | 13 712 / 1 453 / 986 / 214 | 0 | 1 | 305 s gesamt |
 | 103 (4) | später | 16 423 | 4 939 / 324 / 83 | 0 | 0 | 13 591 / 1 547 / 1 013 / 299 | 0 | 0 | |
 | 103 (4) | zufällig | 16 423 | 4 946 / 318 / 82 | 0 | 0 | 13 859 / 1 404 / 885 / 173 | 0 | 0 | |
-| 104 (12) | richtig | 46 536 | 14 617 / 285 / 301 | 0 | 1 | 41 267 / 1 476 / 2 922 / 323 | 0 | 0 | 410 s |
-| 104 (12) | später | 46 536 | 14 600 / 301 / 323 | 0 | 1 | 40 791 / 1 812 / 3 031 / 641 | 0 | 0 | 39 s |
-| 104 (12) | zufällig | 46 536 | 14 634 / 284 / 297 | 0 | 1 | 42 332 / 1 305 / 2 105 / 156 | 0 | 1 | 429 s |
+| 104 (12) | richtig | 46 536 | 14 617 / 285 / 301 | 0 | 1 | 41 267 / 1 476 / 2 922 / 323 | 0 | 0 | 436 s |
+| 104 (12) | später | 46 536 | 14 600 / 301 / 323 | 0 | 1 | 40 791 / 1 812 / 3 031 / 641 | 0 | 0 | 48 s |
+| 104 (12) | zufällig | 46 536 | 14 634 / 284 / 297 | 0 | 1 | 42 332 / 1 305 / 2 105 / 156 | 0 | 1 | 438 s |
 
-Befehle: `node tests/import_simulation.mjs --gross --seed 101` (102, 103; sim-gross-10x.txt) und
-`node tests/import_simulation.mjs --gross --seed 104 --listen 12 --politik <p>` (v2-sim-104-<p>.txt). Alle bestanden, Integritätsfehler 0.
+Befehle: `node tests/import_simulation.mjs --gross --seed 101` (102, 103; Ausgaben fix2/sim-gross-101.txt, fix2/sim-gross-102.txt, fix2/sim-gross-103.txt) und
+`node tests/import_simulation.mjs --gross --seed 104 --listen 12 --politik <p>` (fix2/sim-104-<p>.txt), Wiederholung 2 auf `49dd064`; Zahlen wie im Gesamtlauf
+(Dauer aus Wiederholung 2). Alle bestanden, Integritätsfehler 0.
 
 ### E.3 Jeder übersehene Treffer (FN) einzeln
 
@@ -255,8 +300,34 @@ Zusammen: 14 FN-Zählungen (Kunden 11, Anlagen 3) aus 7 verschiedenen Zeilen in 
 
 ### E.4 Falschzusammenführungen (FP) einzeln
 **Keine** – weder Kunden noch Anlagen, in keinem Lauf und keiner Politik (Felder `fpKunden`/`fpAnlagen` aller Listen = 0; ausgewiesene
-Benutzerfolgen der Zufallspolitik in diesem Gesamtlauf ebenfalls 0). Ebenso **keine falschen Kündigungsvorschläge** durch das Programm
+Benutzerfolgen der Zufallspolitik in allen Durchgängen ebenfalls 0). Ebenso **keine falschen Kündigungsvorschläge** durch das Programm
 (`kuendigungFalschSystem` = 0 in allen Läufen).
+
+**Ausgenommene falsche Kündigungsvorschläge (nur Politik „zufällig“).** Ein falscher Vorschlag zählt nicht als Programmfehler, wenn er auf eine
+absichtlich falsche Entscheidung zurückgeht. Erste Fassung (Gesamtlauf auf `47a7ed3`): ausgenommen, sobald irgendeine Zuordnung der Soll-Anlage
+aus einer Benutzerentscheidung stammte – zu weit. Nach der Prüfrunde (Commit `39b81d1`) nur noch, wenn (a) die vorgeschlagene Anlage selbst ein
+vermerktes Doppel aus einer falschen Entscheidung ist (gleiche Soll-Anlage oder Zwilling mit gleichem ANr-Kern und Typ) oder (b) die Zeile der
+Soll-Anlage in diesem Import einem solchen aktiven Doppel zugeordnet wurde.
+
+| Lauf (zufällig) | ausgenommen vorher (alte Regel) | nachher: falsche Vorschläge | davon Programmfehler | (a) Anlage selbst Doppel | (b) Zeile beim Doppel | nur über Zwilling |
+|---|---|---|---|---|---|---|
+| Seeds 1–20 | 1 848 | 1 848 | 0 | 1 231 | 617 | 0 |
+| Seed 101 | 187 | 187 | 0 | 124 | 63 | 0 |
+| Seed 102 | 156 | 156 | 0 | 113 | 43 | 0 |
+| Seed 103 | 223 | 223 | 0 | 140 | 83 | 0 |
+| Seed 104 (12 Listen) | 2 044 | 2 042 | 0 | 1 391 | 651 | 0 |
+
+Quellen: vorher sim-json/*.json des Gesamtlaufs (Summen `kuendigungFalschVorgeschlagen` − `kuendigungFalschSystem`), nachher fix2/sim-json/*.json
+(Kennzahlen `kuendigungNutzerFolgeSelbst`/`-Zugeordnet`/`-NurZwilling`; Auswertung fix1/kue.js). Unter „richtig“ und „später“ gab es keine
+falschen Kündigungsvorschläge.
+
+**Dabei gefundener Programmfehler (behoben):** Mit der engeren Regel blieb in Seed 104 (zufällig) die Anlage A03887 übrig, die in Liste 10 und 11
+falsch zur Kündigung vorgeschlagen wurde (Wiederholung 1, fix1/sim-104-zufaellig.txt: NICHT BESTANDEN, 2 Fehler). Ihre Zeile (Liste 10, Z. 3474)
+war als Kunden-Klärungsfall „mehrere mögliche Bestandskunden“ zurückgestellt; die Kunden-Nr. der Zeile gehörte auch dem ursprünglichen Kunden,
+der nach einer (zufällig falschen) Entscheidung „Nur Import übernehmen“ ausgeblendet und daher kein Kandidat war – seine Anlage stand wieder
+unter Vertrag und war nicht geschützt. Seit `49dd064` schützt eine solche Zeile die Anlagen gleichen Objekts und Typs aller Kunden mit ihrer Nr.
+(wie schon bei Fehlerzeilen). Danach Seed 104 zufällig bestanden (fix2/sim-104-zufaellig.txt); 2 044 − 2 = 2 042 verbleibende falsche Vorschläge,
+alle nach (a) oder (b) als Benutzerfolge nachgewiesen. Alle übrigen Kennzahlen aller Läufe blieben gleich (fix2/auswertung-simulator.md).
 
 ### E.5 Klärungsfälle: richtiger Kandidat angeboten?
 Je Lauf zählt der Simulator Klärungsfälle mit richtigem Kandidaten („richtig“), ohne vorhandenes Gegenstück („unnötig“: die Zeile wäre neu
@@ -277,7 +348,7 @@ Kandidaten-Vorfilter über die ersten Buchstaben (Entscheidung J.2 Nr. 7).
 
 ## F. Reihenfolge, Wiederholung, gleiche Datei am selben Tag
 
-Quelle: alle Simulator-Ergebnisdateien (sim-json/, v2-sim-104-*.json), ausgewertet in auswertung-simulator.md (792 Liste-×-Politik-Läufe).
+Quelle: alle Simulator-Ergebnisdateien der Wiederholung 2 (fix2/sim-json/), ausgewertet in fix2/auswertung-simulator.md (792 Liste-×-Politik-Läufe; im Gesamtlauf dieselben Zahlen).
 
 | Prüfung | Ergebnis |
 |---|---|
@@ -335,15 +406,17 @@ der Abschlusswelle auch auf dem Stand vor ihr); in diesem Gesamtlauf 7,83 s. Das
 Geprüft in Chrome (Playwright) bei 390 px (Handy), 820 px (Tablet) und 1440 px (PC), im Layouttest zusätzlich 360–1400 px in mehreren Breiten.
 Nicht geprüft auf echten Geräten (J.4 N1, N7).
 
-### H.3 Fehlgeschlagen im ersten Durchlauf, in Wiederholungen bestanden (Ursache nicht ermittelt)
-- **browser_kopplung** (browser_kopplung.txt): alle 58 Prüfungen „ok“, aber ein Seitenfehler „Cannot read properties of null (reading
-  'addEventListener')“ → Exit 1. Drei Wiederholungen ohne Fehler (browser_kopplung-wdh1…3.txt). Die Meldung passt zu Masken, die nach dem
-  Zeichnen Ereignisse an Elemente hängen (z. B. Anmelde-/Koppelmasken in `web/js/app.js`), die durch ein gleichzeitiges Neuzeichnen schon
-  ersetzt sind – das ist eine Vermutung, nicht nachgewiesen. Diese Masken wurden bei den Vorbedingungen dieses Gesamtlaufs nicht geändert.
-- **browser_v151** (browser_v151.txt): 19 Prüfungen „ok“, dann scheiterte die Zusicherung, dass sich die Reiterleiste der Einstellungen
-  am Handy (390 px) zum letzten Reiter scrollen lässt (`scrollLeft > 50`). Drei Wiederholungen mit 25 Prüfungen ohne Fehler
-  (browser_v151-wdh1…3.txt). Vermutlich zeitabhängig (Scrollen vor dem fertigen Zeichnen); nicht nachgewiesen.
-Beide gelten in diesem Bericht als **fehlgeschlagen (nicht stabil)**, nicht als bestanden.
+### H.3 Im ersten Gesamtlauf fehlgeschlagen – Ursachen gefunden und behoben
+- **browser_kopplung** (Gesamtlauf: browser_kopplung.txt): alle 58 Prüfungen „ok“, aber ein Seitenfehler „Cannot read properties of null
+  (reading 'addEventListener')“ → Exit 1. **Ursache (Produktfehler, vorbestehend seit 1.5.5):** Einstellungen › Konto & Geräte (`konto()` in
+  `web/js/einstellungen.js`) wartet auf den Gerätestatus und hängt danach Ereignisse an `#pwf`; zeichnet der Hintergrund-Abgleich die Seite in
+  dieser Zeit neu, gibt es das Element des ersten Durchgangs nicht mehr. Dasselbe Muster in `web/js/mail.js` (E-Mail-Einstellungen).
+  Nachgestellt mit doppeltem Neuzeichnen (Sonde des Reviews und neue Prüfung in browser_v151, vor der Korrektur fehlgeschlagen:
+  fix1/browser_v151-RED.txt). **Behoben** in `4edfed5` (verwerfen, wenn der Bereich nicht mehr im Dokument hängt; Elemente im eigenen Bereich
+  suchen). Danach browser_kopplung 3 × bestanden (fix1/browser_kopplung-1…3.txt, je 58 Prüfungen).
+- **browser_v151** (Gesamtlauf: browser_v151.txt): Prüfung der Reiterleiste der Einstellungen am Handy scheiterte einmal (`scrollLeft > 50`).
+  **Ursache (Zeitablauf im Test):** Der Test scrollte, während der Abgleich die Seite noch neu zeichnete. **Behoben** in `4edfed5`: Der Test wartet
+  auf das Ende von Abgleich und Neuzeichnen. Danach 3 × bestanden (fix1/browser_v151-1…3.txt, je 27 Prüfungen).
 
 ---
 
@@ -368,7 +441,9 @@ werden nicht zusammengeführt (klaerung_test, browser_import [klaerung]).
 - Oberfläche: eingeschränkte Projektleiterin sieht weder den Knopf „Kundenliste importieren“ noch den Reiter „Klärung“; die Seiten zeigen den
   Hinweis „nur mit uneingeschränkter Sicht“ (browser_kundenimport, bestanden).
 - Importprotokoll (`einstellung` `importlog`) schreibt ein Projektleiter, löschen darf er es nicht (sicherheit_test).
-- Ein Import-Paket am Server: ungültige Änderung wird einzeln abgelehnt, der Rest übernommen (festgelegtes Verhalten, siehe S1).
+- Ein Import-Paket am Server: ungültige Änderung wird einzeln abgelehnt, der Rest übernommen (festgelegtes Verhalten, siehe S1). Seit `8a708e9`
+  gilt die Umfangsbeschränkung für das ganze Paket, auch nach einer abgelehnten Änderung; ein gekoppeltes Gerät erhält dabei keinen Serverfehler
+  (`klaerung_gemischtes_paket`, fix1/py-sicherheit_test.txt).
 
 ### I.4 Zugangsdaten und Schlüssel (Sicherheitshinweis, ohne Inhalte)
 - Im Repository sind auf `main` (vorbestehend, nicht durch 1.6.0) die Dateien `android/keystore/servicebuch.jks` und
@@ -389,7 +464,7 @@ werden nicht zusammengeführt (klaerung_test, browser_import [klaerung]).
 | S2 | Umbenennung eines Kunden **ohne** Kunden-Nr. bei gleichem Namensschlüssel + gleicher Anschrift, Nr. der Datei neu: standardmäßig an (abwählbar, Warnung) – Spec 4.3: „Umbenennung ohne gleiche Kunden-Nr. geschieht nie automatisch“ | nimmt nur die Umbenennung vorweg, die der nächste Import über die nun ergänzte Nr. ohnehin vorschlägt (sonst Wiederholung ≠ 0 Änderungen); Nutzerentscheidung 07.12.2026: bleibt angehakt | Name ändert sich, wenn der Nutzer die angehakte Änderung übersieht |
 | S3 | Kunden ganz ohne Anlagen werden ausgeblendet (wie Kunden ohne Anlage mit Vertrag) | Nutzerentscheidung 07.12.2026 (ersetzt Ruling T4 „bleiben sichtbar“); in derselben Sitzung neu angelegte Kunden bleiben sichtbar | ein Kunde ohne Anlage ist nur mit „auch ohne Vertrag“ auffindbar |
 | S4 | Kündigung laut Datei („Kein Wartungsvertrag“ in der Zeile) nur vorgeschlagen, Häkchen standardmäßig aus – auch bei vollständiger Liste | Nutzerentscheidung 07.12.2026 (ersetzt Ruling T4 Option a) | eine gewollte Kündigung unterbleibt, wenn das Häkchen nicht gesetzt wird |
-| S5 | „Nur Import übernehmen“ blendet bei Kundenfällen den vorhandenen Kunden aus bzw. kündigt die vorhandene Anlage | Nutzerentscheidung 07.12.2026 („nur einen … zur Liste hinzufügen“); umkehrbar über den Kündigungsvermerk, in „Das passiert“ sichtbar | ungewollte Kündigung/Ausblendung, falls der Nutzer es anders meint |
+| S5 | „Nur Import übernehmen“ blendet bei Kundenfällen den vorhandenen Kunden aus **und kündigt alle seine Anlagen mit Vertrag** (mit Kündigungsvermerk); bei Anlagenfällen wird die vorhandene Anlage gekündigt | Nutzerentscheidung 07.12.2026 („nur einen … zur Liste hinzufügen“); umkehrbar über den Kündigungsvermerk, in „Das passiert“ sichtbar | ungewollte Kündigung/Ausblendung, falls der Nutzer es anders meint |
 | S6 | Kündigungsvorschläge für Anlagen, die nur per Hinweis „ähnlicher Kunde“ mit der Zeile verbunden sind, bleiben in der Liste (ohne Haken) | Spec 4.6 schließt nur Gegenstücke zurückgestellter Fälle aus | ein Nutzer könnte eine solche Anlage ankreuzen |
 | S7 | Klärung in der Klärungsliste führt eine Kündigung laut Datei nie aus (kein Häkchen dort) | FP-sicher | Kündigung muss beim nächsten Import bestätigt werden |
 | S8 | Kundenimport und Klärungsliste nur mit uneingeschränkter Sicht (statt „ab Projektleiter“ allein, Spec 3/4.5) | ein Klärungsfall enthält Import-Zeilen beliebiger Kunden; Entscheidungen wirken auf den ganzen Bestand (Befund der letzten Prüfrunde, Vorbedingung dieses Gesamtlaufs) | eingeschränkte Projektleiter können keine Kundenlisten importieren |
@@ -454,7 +529,7 @@ Format: Entscheidung – Begründung – Kosten, falls falsch („keine“ = im 
 **Server, Klärungsliste (Task 6/8)**
 39. `klaerung` nicht in den Stammdaten-Arten der Kopplung – siehe S10.
 40. Ablehnung bei onerror ohne Fehlerobjekt hochgestuft und behoben – –.
-41. „Nur Import übernehmen“ kündigt/blendet das Gegenstück aus – siehe S5.
+41. „Nur Import übernehmen“ blendet den vorhandenen Kunden aus und kündigt alle seine Anlagen mit Vertrag bzw. kündigt die vorhandene Anlage – siehe S5.
 42. Kundenfreigaben beim Zusammenführen nicht umgestellt – siehe S9.
 43. Doppelsuche schlägt entschiedene/ausgeblendete Paare nicht erneut vor; Laufzettel findet keinen zusammengeführten Kunden; Techniker/unbekannte Typen in der Klärung erhalten; Server-Verlauf per Eintragsvergleich; Texte escaped; gleicher Name → Grund „gleicher Name …“ – Datenrichtigkeit/Sicherheit – ein Durchgang.
 
@@ -493,10 +568,16 @@ Format: Entscheidung – Begründung – Kosten, falls falsch („keine“ = im 
 **Abschluss (Final-Review)**
 72. Eingeschränkter Projektleiter darf Klärungsfälle nicht schreiben (403 ohne Inhalt), Kundenimport/Klärungsliste nur bei voller Sicht – siehe S8 (umgesetzt in Commit 46f469d).
 73. Exakter Objekttreffer neben Kandidaten mit gleicher ANr + Typ in ähnlichem Objekt → Klärung „mehrere mögliche Anlagen“ (Herkunft entscheidet Wiederholungen); Simulator-Benutzerfolge eingeengt – FP-Vorrang – mehr Klärungsfälle (umgesetzt in Commit 5ed4050).
+74. Simulator: falscher Kündigungsvorschlag gilt nur als Benutzerfolge, wenn die Anlage selbst ein vermerktes Fehlentscheidungs-Doppel ist oder die
+    Zeile ihrer Soll-Anlage in diesem Import einem solchen Doppel zugeordnet wurde (Prüfrunde) – sonst würden Programmfehler verdeckt – Kosten: keine;
+    machte einen Programmfehler sichtbar (Nr. 75).
+75. Zeile im Kunden-Klärungsfall schützt Anlagen gleichen Objekts und Typs aller Kunden mit ihrer Kunden-Nr. vor dem Kündigungsvorschlag – Spec 4.5
+    (Gegenstück eines zurückgestellten Falls), wie bei Fehlerzeilen – Kosten: solche Anlagen erscheinen in diesem Import nicht in der Kündigungsliste.
+76. Server: Umfangsbeschränkung gilt für das ganze Sende-Paket (Variable der Fehlerbehandlung umbenannt) – Sicherheit – Kosten: keine.
 
 **Nutzerentscheidungen 07.12.2026**
 - Anlagennummern mit/ohne führende Nullen (Excel) bleiben Klärungsfall „Anlagennummer ähnlich“ (keine Änderung). Kosten: viele Klärungsfälle bei Excel-Listen (in diesem Gesamtlauf, Seeds 1–20, Politik richtig: 2 048 Zeilen mit Grund „Anlagennummer ähnlich“, über alle Listen summiert; im Entwicklungsprotokoll zu Task 9: 1 677 Fälle in 240 Listen).
-- „Nur Import übernehmen“ blendet den vorhandenen Kunden aus und kündigt (S5).
+- „Nur Import übernehmen“ blendet den vorhandenen Kunden aus und kündigt alle seine Anlagen mit Vertrag (S5).
 - Kündigung laut Datei ohne „vollständig“: vorschlagen, nicht angehakt (S4).
 - Umbenennung 9741bd0 angehakt (S2).
 - Kunden ganz ohne Anlagen ausblenden (S3).
@@ -507,7 +588,9 @@ Format: Entscheidung – Begründung – Kosten, falls falsch („keine“ = im 
   Datensatzes „Benutzer“ sind, er aktiv ist, als Doppel einer falschen Entscheidung vermerkt ist **und** sein Soll mit dem Soll der Zeile in
   Anlagennummer und Typ übereinstimmt (Zwillinge). Standardantworten (z. B. „zusätzliche Anlage“) zählen als Programmentscheidung. In diesem
   Gesamtlauf wurde keine Benutzerfolge ausgewiesen.
-- **Falsche Kündigungsvorschläge** als Folge einer früheren Benutzer-Fehlentscheidung werden nicht als Programmfehler gezählt (Kennzahl).
+- **Falsche Kündigungsvorschläge** als Folge einer früheren Benutzer-Fehlentscheidung werden nicht als Programmfehler gezählt – seit `39b81d1`
+  nur, wenn die Anlage selbst ein vermerktes Fehlentscheidungs-Doppel ist oder die Zeile ihrer Soll-Anlage in diesem Import einem solchen Doppel
+  zugeordnet wurde (vorher: jede Zuordnung mit Herkunft „Benutzer“; Zahlen vorher/nachher in E.4).
 - **Reihenfolge-Ausnahmen** siehe F.
 - **Generator:** Abweichungen sind die eingebauten Klassen (D.2); echte Listen können Sonderfälle enthalten, die der Generator nicht kennt.
 - **Speicher:** Der Simulator nutzt einen In-Memory-Speicher mit demselben Übernahme-Code; IndexedDB/Abbruch im Browser prüfen
@@ -545,3 +628,5 @@ Format: Entscheidung – Begründung – Kosten, falls falsch („keine“ = im 
 - Hinweistext an der Kundenseite für neu angelegte Kunden ohne Schreibrecht ungenau.
 - Größen-/Feldgrenze für `klaerung`/`importlog` fehlt (Härtung); Speicherfehler beim Hintergrundabgleich nur im Fehlerfeld, kein Toast.
 - `klaerung.js` mit sehr dichten Einzeilern (Wartbarkeit).
+- Simulator: Die Variable `still` im Szenario „eingefügte Kopie“ (`tests/import_simulation.mjs`, Z. 526; im Review „:504“) verdeckt die gleichnamige Option für
+  stille Ausgabe (nur Lesbarkeit; die Option wird in diesem Block nicht gelesen).
