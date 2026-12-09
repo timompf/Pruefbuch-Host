@@ -586,8 +586,8 @@ Format: Entscheidung – Begründung – Kosten, falls falsch („keine“ = im 
 - **Bewertung der Zufallspolitik:** Fehlentscheidungen der Politik „zufällig“ sind Benutzerfehler und zählen getrennt. Eine Zuordnung auf
   einen Datensatz, der nur durch eine solche Fehlentscheidung entstanden ist, gilt als Benutzerfolge, wenn (seit `5ed4050`) alle Herkünfte des
   Datensatzes „Benutzer“ sind, er aktiv ist, als Doppel einer falschen Entscheidung vermerkt ist **und** sein Soll mit dem Soll der Zeile in
-  Anlagennummer und Typ übereinstimmt (Zwillinge). Standardantworten (z. B. „zusätzliche Anlage“) zählen als Programmentscheidung. In diesem
-  Gesamtlauf wurde keine Benutzerfolge ausgewiesen.
+  Anlagennummer und Typ übereinstimmt (Zwillinge). Standardantworten (z. B. „zusätzliche Anlage“) zählen als Programmentscheidung. In keinem
+  Durchgang wurde eine solche Benutzerfolge (Zuordnung) ausgewiesen.
 - **Falsche Kündigungsvorschläge** als Folge einer früheren Benutzer-Fehlentscheidung werden nicht als Programmfehler gezählt – seit `39b81d1`
   nur, wenn die Anlage selbst ein vermerktes Fehlentscheidungs-Doppel ist oder die Zeile ihrer Soll-Anlage in diesem Import einem solchen Doppel
   zugeordnet wurde (vorher: jede Zuordnung mit Herkunft „Benutzer“; Zahlen vorher/nachher in E.4).
