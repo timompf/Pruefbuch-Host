@@ -1375,12 +1375,12 @@ class Handler(BaseHTTPRequestHandler):
                         # (oder umgekehrt), bleibt der Stand des Servers; die Fassung des Geräts wird als Konflikt aufgehoben statt verworfen.
                         # Seit 1.5.2 gilt das für jede abgelehnte Änderung eines gekoppelten Geräts (z. B. Rechte inzwischen geändert): nichts geht verloren.
                         protokoll_konflikt = e.code == 409 and isinstance(a, dict) and a.get("art") in ("pruefung", "einsatz")
-                        geraet = bool(ich.get("hub")) and e.code in (403, 409, 422)
-                        if (protokoll_konflikt or geraet) and isinstance(a, dict) and isinstance(a.get("felder"), dict) and isinstance(a.get("id"), str) and ID_OK.match(a["id"]):
+                        vom_hub = bool(ich.get("hub")) and e.code in (403, 409, 422)      # eigener Name: „geraet“ ist der Umfang des sendenden Geräts (gilt für das ganze Paket)
+                        if (protokoll_konflikt or vom_hub) and isinstance(a, dict) and isinstance(a.get("felder"), dict) and isinstance(a.get("id"), str) and ID_OK.match(a["id"]):
                             alt = d.execute("SELECT d FROM daten WHERE id=?", (a["id"],)).fetchone()
-                            if alt or geraet:
+                            if alt or vom_hub:
                                 dd = _json(alt["d"], {}) if alt else {}
-                                von = ich["name"] if not geraet else ("%s · %s (nicht übernommen: %s)" % (ich["name"], ich.get("hub_name") or "Gerät", e.text))[:300]
+                                von = ich["name"] if not vom_hub else ("%s · %s (nicht übernommen: %s)" % (ich["name"], ich.get("hub_name") or "Gerät", e.text))[:300]
                                 felder = dict(a["felder"], **({"weg": True} if a.get("weg") else {}))
                                 for k, v in list(felder.items())[:200]:
                                     if FELD_OK.match(str(k)) and k not in REV_FELDER and k != "protokoll" and dd.get(k) != v:
