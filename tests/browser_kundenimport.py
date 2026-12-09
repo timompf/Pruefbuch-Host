@@ -165,6 +165,17 @@ with sync_playwright() as p:
     assert d["vertrag"] == "Basis" and d["soll"] == [False, True, False, True] and d["intervall"] == 6 and d.get("start") is None and "start" in d and d["gekuendigt"]["vorher"]["vertrag"] == "Basis", d
     pg.goto(URL + "/#/"); time.sleep(0.5)
     expect(pg.locator("table.k-ue a", has_text="Doppelt KG")).to_have_count(1)
+    # Abschluss 1.6.0 (Punkt 10): dieselbe Datei noch einmal – keine Datenänderung, Importieren trotzdem möglich: nur Protokolleintrag „keine Änderungen“
+    n_log = pg.evaluate("async () => ((await import('/js/speicher.js')).hol('importlog')?.liste || []).length")
+    pg.goto(URL + "/#/kundenimport")
+    datei(pg, "/tmp/fuenft.csv")
+    expect(pg.locator('[data-a="kiImport"]')).to_be_enabled(); expect(pg.locator('[data-a="kiImport"]')).to_contain_text("keine Änderungen")
+    pg.locator('[data-a="kiImport"]').click()
+    expect(pg.locator("dialog[open]", has_text="nur ein Eintrag im Importprotokoll")).to_be_visible(); ok(pg)
+    expect(pg.locator(".karte.ok", has_text="Übernommen")).to_be_visible(); time.sleep(0.5)
+    lg = pg.evaluate("async () => (await import('/js/speicher.js')).hol('importlog')?.liste || []")
+    assert len(lg) == n_log + 1 and lg[-1]["datei"] == "fuenft.csv" and not any(lg[-1]["zahlen"].values()), lg[-1:]
+    expect(pg.locator("#ki-protokoll")).to_contain_text("keine Änderungen")
     # Fix-Runde 1: Datei setzt eine Anlage mit Vertrag auf „Keine Wartung“ → Kündigung mit Vermerk (bisheriger Stand gemerkt), Warnung in der Zeile
     csv6 = "Kunde;KdName;Ort/PlZ;Straße;Kunden-Nr.;Typ;AdName;Anlagennummer;Vertrag\nSTADTWERKE;Stadtwerke Hannover AG;30169 Hannover;Ihmeplatz 2;10001;RWA-Anlage;Verwaltung Ihmeplatz;10358;Keine Wartung\n"
     open("/tmp/sechst.csv", "w", encoding="cp1252").write(csv6)
@@ -172,7 +183,7 @@ with sync_playwright() as p:
     datei(pg, "/tmp/sechst.csv")
     expect(pg.locator("td.meld", has_text="wird laut Datei gekündigt (ausgeblendet)").first).to_be_visible()
     kd = pg.locator('input[data-c="kiAend"][data-kd="1"]')   # Abschluss 1.6.0 (Punkt 4): Kündigung laut Datei vorgeschlagen, aber nicht angehakt
-    expect(kd).to_have_count(1); expect(kd).not_to_be_checked(); expect(pg.locator('[data-a="kiImport"]')).to_be_disabled()
+    expect(kd).to_have_count(1); expect(kd).not_to_be_checked(); expect(pg.locator('[data-a="kiImport"]')).to_contain_text("keine Änderungen")
     kd.check(); expect(pg.locator('[data-a="kiImport"]')).to_be_enabled()
     pg.locator('[data-a="kiImport"]').click(); ok(pg)
     expect(pg.locator(".karte.ok", has_text="Übernommen")).to_be_visible(); time.sleep(0.5)
