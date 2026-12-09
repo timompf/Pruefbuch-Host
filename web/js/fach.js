@@ -110,10 +110,14 @@ export function kundenVertrag(objekte = liste('objekt'), anlagen = liste('anlage
   for (const a of anlagen) { const k = ok.get(a.objekt) || a.kunde; if (k) m.set(k, m.get(k) === true || mitVertrag(a)); }
   return m;
 }
-/** Kunde in Übersicht und Suchfenster sichtbar: mindestens eine Anlage mit Vertrag. Ein Kunde ganz ohne Anlagen bleibt sichtbar
- *  (er ist nicht gekündigt, z. B. frisch angelegt) – außer er wurde in der Klärungsliste ausgeblendet. Zusammengeführte Kunden (1.6.0) sind nie sichtbar.
- *  m: Ergebnis von kundenVertrag() bei vielen Abfragen */
-export const kundeSichtbar = (kid, m = kundenVertrag(), k = hol(kid)) => !k?.zusammengefuehrt && (m.has(kid) ? m.get(kid) === true : !k?.ausgeblendet);
+/** In dieser Sitzung über den Dialog „Neuer Kunde / neue Anlage“ angelegte Kunden: bleiben auch ohne Anlage erreichbar (Arbeit geht nicht verloren) */
+export const NEU_IN_SITZUNG = new Set();
+/** Kunde ganz ohne Anlage (auch ohne ehemalige/gekündigte); m: Ergebnis von kundenVertrag() */
+export const ohneAnlage = (kid, m = kundenVertrag()) => !m.has(kid);
+/** Kunde in Übersicht und Suchfenster sichtbar: mindestens eine Anlage mit Vertrag. Seit Abschluss 1.6.0 (Nutzerentscheidung 07.12.) ist auch ein Kunde
+ *  ganz ohne Anlagen ausgeblendet (wie ohne Wartungsvertrag; Schalter „auch ohne Vertrag“) – außer er wurde in dieser Sitzung neu angelegt.
+ *  Zusammengeführte Kunden (1.6.0) sind nie sichtbar. m: Ergebnis von kundenVertrag() bei vielen Abfragen */
+export const kundeSichtbar = (kid, m = kundenVertrag(), k = hol(kid)) => !k?.zusammengefuehrt && (m.has(kid) ? m.get(kid) === true : NEU_IN_SITZUNG.has(kid));
 /** Kunde nicht in einen anderen zusammengeführt (Klärungsliste): nur solche erscheinen in Auswahl-, Rechte- und Zähllisten */
 export const kundeAktiv = k => !!k && !k.zusammengefuehrt;
 /** In der Klärungsliste ausgeblendeter Kunde → der dort behaltene (Kette über ausgeblendet.behalten bzw. zusammengefuehrt.in); null, wenn keiner (mehr) aktiv ist */

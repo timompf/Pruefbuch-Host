@@ -92,7 +92,7 @@ with sync_playwright() as p:
     expect(pg.locator("h2", has_text="Unterwiesene Personen")).to_be_visible()
     assert pg.locator("text=Einweisung / Unterweisung").count() == 0
     # Auftragsseite: Reiter
-    pg.goto(URL + "/#/auftraege"); expect(pg.locator("#vgtab a")).to_have_count(6)              # seit 1.5.3: Vorgänge mit sechs Unterreitern
+    pg.goto(URL + "/#/auftraege"); expect(pg.locator("#vgtab a")).to_have_count(7)              # seit 1.5.3: Vorgänge mit sechs Unterreitern, seit 1.6.0 dazu „Klärungsliste“ (ab Projektleiter)
     expect(pg.locator("p.leer", has_text="Keine Aufträge")).to_be_visible()                      # interne stehen nicht bei den Aufträgen
     pg.locator('[data-c="auFilter"]').select_option("intern"); expect(pg.locator("tr", has_text=au["nummer"])).to_be_visible()
     pg.locator('#vgtab [data-t="errichtung"]').click(); expect(pg.locator("tr", has_text="Neubau Halle 2")).to_be_visible(); expect(pg.locator("table.liste").first.locator("tbody tr")).to_have_count(1)
