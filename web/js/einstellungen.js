@@ -21,18 +21,19 @@ export function einstellungenAnsicht(el, tab) {
 
 async function konto(c) {
   const { T, gd } = await geraetTeile();
+  if (!c.isConnected) return;   // inzwischen neu gezeichnet (Hintergrund-Abgleich): diese Fassung verwerfen
   c.innerHTML = `<h2>Mein Konto</h2><dl class="daten"><dt>Name</dt><dd>${esc(S.benutzer.name)}</dd><dt>Anmeldename</dt><dd>${esc(S.benutzer.login)}</dd><dt>Rolle</dt><dd>${esc(S.benutzer.rolle)}</dd></dl>
     <h3>Passwort ändern</h3><form id="pwf" class="raster karte">${felder([['alt', 'Bisheriges Passwort', 'text', { pflicht: true }], ['neu', 'Neues Passwort (mindestens 8 Zeichen)', 'text', { pflicht: true }], ['neu2', 'Neues Passwort wiederholen', 'text', { pflicht: true }]])}<p class="fehler"></p><button class="b primaer">Ändern</button></form>
     <p class="mut klein">Rollen: Benutzer (lesen), Techniker (prüfen, Mängel, Einsätze, Anlagen pflegen), Projektleiter (zusätzlich löschen, stornieren, Konflikte), Administrator (Benutzer, Auswahllisten, Sicherung, Datenübernahme).</p>
     ${T.abmelden}
     <div id="kg-geraete"></div>`;
-  $$('#pwf input').forEach(i => { i.type = 'password'; });
-  $('#pwf').addEventListener('submit', async e => {
-    e.preventDefault(); const x = lesen(e.target), f = $('#pwf .fehler');
+  c.querySelectorAll('#pwf input').forEach(i => { i.type = 'password'; });
+  c.querySelector('#pwf').addEventListener('submit', async e => {
+    e.preventDefault(); const x = lesen(e.target), f = e.target.querySelector('.fehler');
     try { pflicht(e.target); if (x.neu !== x.neu2) throw new Error('Die neuen Passwörter stimmen nicht überein.'); const r = await api('passwort', { methode: 'POST', daten: { alt: x.alt, neu: x.neu } }); await SP.sitzungSetzen(r, S.benutzer.login, x.neu); toast('Passwort geändert.'); UI.neuZeichnen(); }
     catch (err) { f.textContent = err.message; }
   });
-  await geraet($('#kg-geraete'), { T, gd });
+  await geraet(c.querySelector('#kg-geraete'), { T, gd });
 }
 
 async function benutzer(c) {
