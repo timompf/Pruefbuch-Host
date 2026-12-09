@@ -1017,6 +1017,27 @@ def klaerung_rechte():
         U.ende()
 
 
+
+@fall
+def klaerung_nur_projektleiter_mit_voller_sicht():
+    """Abschluss 1.6.0 (Punkt 3): Klärungsfälle (Import-Zeilen beliebiger Kunden, Entscheidungen über den ganzen Bestand) gehen beim Abgleich und über
+    /api/daten nur an Rolle ≥ Projektleiter ohne Einschränkung der Sicht (V is None); Techniker und eingeschränkte Projektleiter erhalten keine."""
+    U = Umgebung()
+    try:
+        U.start_host(); U.einrichten(("tom", "paula"))
+        kf = {"status": "offen", "grund": "Name ähnlich", "art": "kunde", "schluessel": "k|1", "kandidaten": ["k1"], "import": {"kunde": {"name": "Fremd GmbH"}, "zeilen": [{"zeile": 2, "name": "Fremd GmbH"}]}}
+        U.sync(U.host, U.A, {"id": "kl1", "art": "klaerung", "basis": 0, "felder": kf})
+        hat = lambda tok: any(e["id"] == "kl1" for e in req(U.host, "/api/sync?seit=0", None, tok)[1]["eintraege"])
+        pruefe(hat(U.A) and hat(U.tok["paula"]), "Administrator und Projektleiter ohne Einschränkung erhalten den Klärungsfall")
+        pruefe(not hat(U.tok["tom"]), "Techniker erhält keinen Klärungsfall beim Abgleich")
+        pruefe(U.hol(U.host, U.tok["tom"], "kl1").get("fehlt") is True, "Techniker: /api/daten/kl1 gilt als nicht vorhanden", U.hol(U.host, U.tok["tom"], "kl1"))
+        req(U.host, "/api/benutzer/" + U.id["paula"], {"rechte": {"kunden": ["k1"]}}, U.A, "PUT")
+        pruefe(not hat(U.tok["paula"]), "eingeschränkter Projektleiter (Kundenfreigabe) erhält keinen Klärungsfall")
+        pruefe(U.hol(U.host, U.tok["paula"], "kl1").get("fehlt") is True, "eingeschränkter Projektleiter: /api/daten/kl1 nicht vorhanden")
+        pruefe(any(e["id"] == "k1" for e in req(U.host, "/api/sync?seit=0", None, U.tok["paula"])[1]["eintraege"]), "eingeschränkter Projektleiter sieht seinen freigegebenen Kunden weiter")
+    finally:
+        U.ende()
+
 # ====================================================================== Ablauf
 if __name__ == "__main__":
     wahl = set(sys.argv[1:])

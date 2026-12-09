@@ -296,6 +296,12 @@ def datei_lesen(p):
     return T.dec_bytes(b, datei_aad(p)) if cfg.get("geraet") else b
 
 
+def klaerung_sichtbar(ich, V):
+    """Klärungsfälle des Kundenimports (1.6.0) nur für Rolle ≥ Projektleiter mit uneingeschränkter Sicht: ein Fall enthält Import-Zeilen beliebiger Kunden
+    und seine Entscheidung wirkt auf den ganzen Bestand (Zusammenführen, Ausblenden, Doppelsuche) – mit eingeschränkten Rechten weder sinnvoll noch zulässig."""
+    return STUFE[ich["rolle"]] >= 2 and V is None
+
+
 def sicht(d, ich, geraet=None):
     """Sichtbare Anlagen eines Benutzers: None = alle (Administrator, keine Einschränkung), sonst Menge der Anlagen-Kennungen.
     geraet = {"umfang": "zugewiesen", "plus": {Anlagen}}: Auswahl des Geräts beim Abgleich (seit 1.4) – schränkt nur weiter ein, nie mehr als die Rechte erlauben."""
@@ -1099,7 +1105,9 @@ class Handler(BaseHTTPRequestHandler):
             r = d.execute("SELECT id,art,d,v,weg,anlage FROM daten WHERE id=?", (teile[1],)).fetchone()
             if r:
                 V = sicht(d, ich)   # Einschränkungen wie im Abgleich: Unsichtbares gilt als nicht vorhanden
-                if V is not None:
+                if r["art"] == "klaerung" and not klaerung_sichtbar(ich, V):
+                    r = None
+                elif V is not None:
                     ob, ku = sicht_filter(d, V)
                     a = r["art"]
                     if (a == "anlage" and r["id"] not in V) or (a == "objekt" and r["id"] not in ob) or (a == "kunde" and r["id"] not in ku) \
@@ -1303,6 +1311,7 @@ class Handler(BaseHTTPRequestHandler):
         if V is not None:
             ob, ku = sicht_filter(d, V)
         gezaehlt, zuletzt_v = 0, seit
+        kl_ok = klaerung_sichtbar(ich, V)   # Klärungsfälle nur ab Projektleiter mit voller Sicht (Abschluss 1.6.0)
         # Abgleich über Bluetooth: nur=stamm → Stammdaten und die Daten der Anlagen in „voll“; nur=keine → nur die Anlagen in „voll“ (Anforderung am Gerät)
         nur = (q.get("nur") or [""])[0]
         voll = {x for x in (q.get("voll") or [""])[0].split(",") if ID_OK.match(x)}
@@ -1310,6 +1319,8 @@ class Handler(BaseHTTPRequestHandler):
             gezaehlt += 1
             zuletzt_v = r["v"]
             if nur and not ((nur == "stamm" and r["art"] in K.STAMM_ARTEN) or r["anlage"] in voll or (r["art"] == "anlage" and r["id"] in voll)):
+                continue
+            if r["art"] == "klaerung" and not kl_ok:
                 continue
             if V is not None:
                 a = r["art"]
