@@ -8,7 +8,7 @@ import * as F from './fach.js';
 
 export const JE_SEITE = 300;
 const ST = { neu: ['blau', 'neu'], geaendert: ['gelb', 'geändert'], vorhanden: ['grau', 'vorhanden'], doppelt: ['grau', 'doppelt'], fehler: ['rot', 'Fehler'], entfaellt: ['grau', 'entfällt'], klaerung: ['lila', 'Klärung'] };
-const STUFE = { fehler: '⛔', warnung: '⚠️', konflikt: '⚠️', info: 'ℹ️' };
+export const STUFE = { fehler: '⛔', warnung: '⚠️', konflikt: '⚠️', info: 'ℹ️' };   // Zeichen je Meldungsstufe (auch kundenimport.js)
 const zurueck = o => o.zuordnung?.stufe === 'klaerung';
 const ENTSCHIEDEN = { zusammen: 'zusammengeführt', links: 'nur vorhanden behalten', rechts: 'nur Import übernommen', beide: 'beide behalten' };
 /** Zeile eines schon entschiedenen Klärungsfalls mit gleichem Inhalt (Abschluss 1.6.0, Punkt 1d) */
@@ -74,7 +74,7 @@ function gegenueber(z) {
     if (z.kunde.stufe === 'klaerung') { L.push({ feld: vor + 'Anlage', alt: '', neu: `${o.typName}${o.anr ? ', ' + o.anr : ''}`, art: 'klaerung' }); return; }   // Teil des Kunden-Klärungsfalls
     if (zurueck(o)) { L.push({ feld: vor + 'Anlage', alt: o.zuordnung.kandidaten.map(id => hol(id)).filter(Boolean).map(a => `${a.bez || F.typName(a.typ)} (${F.typName(a.typ)}${a.anr ? ', ' + a.anr : ''})`).join(' · '), neu: `${o.typName}${o.anr ? ', ' + o.anr : ''}`, art: 'klaerung', label: `Klärung: ${o.zuordnung.grund}` }); return; }
     if (!o.vorhanden) {
-      if (z.kunde.stufe === 'klaerung' || z.status === 'entfaellt') return;
+      if (z.status === 'entfaellt') return;   // (Kunden-Klärungsfall ist oben schon behandelt)
       L.push({ feld: vor + 'Neue Anlage', alt: '', neu: [`${o.typName}${o.anr ? ' ' + o.anr : ''}`, z.vertrag, z.techniker, z.intervall ? `${z.intervall} Monate` : ''].filter(Boolean).join(' · '), art: 'neu',
         label: z.status === 'fehler' ? 'nicht übernommen (Fehler)' : o.rueckfrage ? 'Anlagennummer gibt es schon' : 'wird angelegt' });
       for (const d of o.diff) if (d.ziel === 'objekt') L.push({ feld: vor + d.feld, alt: d.alt, neu: d.neu, art: d.art, key: `${z.zeile}|${i}|${d.k}`, label: `${d.feld} ${d.art === 'ergaenzt' ? 'ergänzt' : 'geändert'}` });   // vorhandenes Objekt der neuen Anlage
