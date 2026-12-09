@@ -495,7 +495,13 @@ function lauf(welt, listen, politik, seed, { injektion = false, still = true, ro
         T.listen.set(L.name, LSv); try { bewerten(Pv, L, T, Mv, 'klaerung'); } finally { T.listen.set(L.name, LS0); }
         const Av = aenderungenAus(Pv, { aus: new Set(), rueckfragen: gleicheWahl(Pv), kuendigen: new Set(), aenderungAus: new Set() }, { ...ctx, uid: art2 => `g${art2[0]}${++zaehler}` });
         const ops = Av.ops.filter(o => !o.protokoll), stamm = ops.filter(o => o.art !== 'klaerung');
-        gleicheDatei[art] = { fp: Mv.fpKunde.length + Mv.fpAnlage.length, ops: ops.length, stamm: stamm.length };
+        // Abschluss 1.6.0 (Punkt 8): eingefügte Kopie – keine stille Dublette: die Kopie (Zeile 2) legt keine Anlage an, ohne als doppelt, Rückfrage oder Klärungsfall
+        // gekennzeichnet zu sein (eine stillschweigend neu angelegte zweite Anlage wäre eine Falschanlage ohne Hinweis)
+        let still = 0;
+        if (art === 'eingefügt') { const zc = Pv.zeilen.find(x => x.zeile === 2);
+          if (zc && zc.status !== 'fehler' && zc.status !== 'klaerung') still = zc.ob.filter(o => !o.vorhanden && !o.doppelt && !o.rueckfrage && o.zuordnung?.stufe !== 'klaerung').length;
+          if (still) F.push(`Gleiche Datei mit eingefügter Kopie: stille Dublette – Zeile 2 legt ${still} Anlage(n) ohne Kennzeichnung an (${JSON.stringify(zc.ob.map(o => [o.typ, o.anr, o.zuordnung?.stufe, o.zuordnung?.grund]))})`); }
+        gleicheDatei[art] = { fp: Mv.fpKunde.length + Mv.fpAnlage.length, ops: ops.length, stamm: stamm.length, ...(art === 'eingefügt' ? { stilleDublette: still } : {}) };
         for (const x of [...Mv.fpKunde, ...Mv.fpAnlage]) (x.ist && Mv.fpKunde.includes(x) ? M.fpKunde : M.fpAnlage).push({ ...x, quelle: `gleiche Datei (${art})` });
         if (art === 'umsortiert' && ops.length) F.push(`Gleiche Datei umsortiert: ${ops.length} Änderungen (${wdhText(ops)})`);
         if (art === 'umsortiert' && ops.length && process.env.SIM_GLEICH) for (const o of ops) { console.log('GLEICH', JSON.stringify(o.felder).slice(0, 3000)); console.log('ALT', JSON.stringify(s.hol(o.id) || null).slice(0, 3000));
