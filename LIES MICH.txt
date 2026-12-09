@@ -137,17 +137,23 @@ Neu in Version 1.6.0 (Kundenlisten-Import und Anlagenabgleich, Klärungsliste)
   dem Prüfen geändert, kommt „Daten haben sich geändert, bitte neu prüfen“. Der Abgleich mit dem Server läuft wie bisher in Paketen.
 - Anschriften: Vorhandene Kunden- und Objektanschriften ändert der Import nie. Eine abweichende Anschrift ist ein Konflikt (Hinweis bzw.
   Klärungsfall); eine leere Anschrift darf ergänzt werden (abwählbar, gekennzeichnet „ergänzt“).
-- Doppelte Anlagennummern sind erlaubt, aber immer mit Rückfrage (zusätzliche Anlage / später klären).
+- Doppelte Anlagennummern sind erlaubt, aber immer mit Rückfrage: „zusätzliche Anlage“ (Standard bei neuen Anlagen) / „später klären“;
+  passt die Zeile zu einer vorhandenen Anlage ohne Nummer und gehört die Nummer der Datei schon einer anderen Anlage, zusätzlich
+  „ohne Anlagennummer zuordnen“.
 - Klärungsliste (Vorgänge › Klärung, mit Zähler; auch unter Einstellungen › Datenübernahme verlinkt): links vorhanden, rechts importiert,
   je Feld wählbar (links / rechts / eigener Wert), darunter das Ergebnis. Aktionen: Zusammenführen · Nur vorhanden behalten · Nur Import
-  übernehmen (der vorhandene Kunde wird dann ausgeblendet bzw. die vorhandene Anlage gekündigt) · Beide behalten · Später – vorher eine
+  übernehmen (bei Kunden: der vorhandene Kunde wird ausgeblendet und alle seine Anlagen mit Vertrag werden gekündigt, mit Kündigungsvermerk;
+  bei Anlagen: die vorhandene Anlage wird gekündigt) · Beide behalten · Später – vorher eine
   Zusammenfassung „Das passiert“. Jede Entscheidung steht im Verlauf des Falls und des Servers. „Mögliche Doppel suchen“ findet Doppel,
   die schon im Bestand stehen. Zusammengeführte Kunden bleiben als „zusammengeführt in …“ erhalten (nichts wird gelöscht); zwei Anlagen,
   die beide eigene Prüfungen, Mängel oder Aufträge haben, werden nicht zusammengeführt. Ein entschiedener Fall wird beim nächsten Import
-  wiedererkannt („bereits entschieden“) und nicht erneut gestellt.
+  wiedererkannt: Steht dieselbe Zeile unverändert in der Datei, heißt es „bereits entschieden“ und es wird nichts übernommen; stehen andere
+  Daten darin (z. B. ein anderer Techniker), öffnet sich der Fall wieder („wieder offen (andere Daten)“) – auch nach „Beide behalten“. Der
+  damals angelegte bzw. gewählte Kunde wird dabei als Kandidat vorgeschlagen und bei gleicher Entscheidung weiterverwendet.
 - Kündigung je Anlage: Nur wenn vor dem Übernehmen „Diese Liste ist vollständig (alle Anlagen mit Vertrag)“ angehakt ist, werden fehlende
   Anlagen mit Vertrag zur Kündigung vorgeschlagen – getrennt nach Kunden ohne und mit Zeilen in der Datei, Standard: nichts angekreuzt.
-  Steht in der Datei „Kein Wartungsvertrag“, wird die Kündigung nur vorgeschlagen (Häkchen in der Zeile, Standard aus). Gekündigt heißt:
+  Steht in der Datei bei einer Anlage „Kein Wartungsvertrag“, wird die Kündigung – auch ohne den Schalter „vollständig“ – nur vorgeschlagen
+  (Häkchen in der Zeile, Standard aus). Gekündigt heißt:
   Vertrag „Kein Wartungsvertrag“, keine Wartungsfelder mehr; der Stand davor wird als Kündigungsvermerk gemerkt. Taucht eine gekündigte
   Anlage wieder mit Vertrag auf, schlägt der Import „wieder unter Vertrag“ vor (Vertrag aus der Datei, sonst der gemerkte).
   Anlagen in zurückgestellten Zeilen (Klärungsfall, „später“) werden nie zur Kündigung vorgeschlagen.
