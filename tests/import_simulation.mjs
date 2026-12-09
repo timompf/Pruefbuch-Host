@@ -217,6 +217,15 @@ function kuendigWahl(P, L, T, politik, r, M) {
   }
   return wahl;
 }
+/** Kündigungen laut Datei (Abschluss 1.6.0, Punkt 4: vorgeschlagen, Standard nicht angehakt) – Politik: „richtig“ bestätigt alle (die Datei sagt „Kein Wartungsvertrag“,
+ *  das ist der Wille des Nutzers), „zufaellig“ jede zweite (Zufall), „spaeter“ keine (bewusst nicht bestätigt: Anlage bleibt unter Vertrag, kein Fehler) */
+function kuendDateiWahl(P, politik, r, M) {
+  const w = new Set();
+  for (const z of P.zeilen) { if (z.status === 'fehler' || z.status === 'klaerung') continue; z.ob.forEach((o, i) => { if (!o.dbId || !o.diff?.some(d => d.k === 'vertrag' && d.kuendigung)) return;
+    if (politik === 'richtig' || (politik === 'zufaellig' && r() < 0.5)) w.add(`${z.zeile}|${i}|vertrag`); }); }
+  M.kuendigung.lautDateiBestaetigt = (M.kuendigung.lautDateiBestaetigt || 0) + w.size;
+  return w;
+}
 /** Soll eines Klärungsfalls: { art, S (Soll-ID), gemischt } */
 function fallSoll(f, T) {
   const LS = T.listen.get(f.quelle?.datei);
@@ -412,7 +421,7 @@ function lauf(welt, listen, politik, seed, { injektion = false, still = true, ro
     // Kündigungsvorschläge dürfen keine Gegenstücke zurückgestellter Zeilen enthalten (Spec 4.5)
     const zurueck = new Set(P.zeilen.flatMap(z => [...(z.kunde.stufe === 'klaerung' ? z.kunde.kandidaten.flatMap(kid => s.alle('objekt').filter(o => o.kunde === kid).flatMap(o => s.alle('anlage').filter(a => a.objekt === o.id).map(a => a.id))) : []), ...z.ob.flatMap(o => o.zuordnung?.stufe === 'klaerung' ? o.zuordnung.kandidaten : [])]));
     for (const a of P.kuendigen) if (zurueck.has(a.id)) F.push(`Kündigung vorgeschlagen für Gegenstück eines zurückgestellten Falls: ${a.id}`);
-    const wahl = { aus: new Set(), rueckfragen: rueckfrageWahl(P, L, T, politik, r), kuendigen: kuendigWahl(P, L, T, politik, r, M), aenderungAus: new Set() };
+    const wahl = { aus: new Set(), rueckfragen: rueckfrageWahl(P, L, T, politik, r), kuendigen: kuendigWahl(P, L, T, politik, r, M), aenderungAus: new Set(), kuendigungDatei: kuendDateiWahl(P, politik, r, M) };
     // Runde 4 (Punkt 5): eine Rückfrage-Antwort zählt nur als Benutzerentscheidung, wenn sie ausdrücklich zufällig vom Standard abweicht; der Standard
     // („zusätzliche Anlage“ bzw. „ohne Anlagennummer“) ist eine Programmentscheidung – ein daraus entstehendes Doppel ist ein Programmfehler (einheitlich, auch 102 Z1199)
     for (const rf of P.rueckfragen) if (politik === 'zufaellig' && wahl.rueckfragen[rf.schluessel] === 'zusaetzlich' && rf.wahl !== 'zusaetzlich') { const z = P.zeilen.find(x => x.zeile === rf.zeile); const key = `${L.name}|${rf.zeile}|${z.ob[rf.ob].typ}`; if (T.ursache.get(key) === 'rueckfrage-gleich') T.ursache.set(key, 'rueckfrage-nutzer'); }

@@ -230,7 +230,7 @@ const anlagenVon = (s, kid) => { const o = s.alle('objekt').filter(x => x.kunde 
   pruefe(r.ok && a2.vertrag === OHNE && JSON.stringify(a2.soll) === '[false,false,false,false]' && !a2.ehemalig
     && JSON.stringify(a2.gekuendigt) === JSON.stringify({ datum: '2026-12-06', datei: 'liste.xlsx', von: 'Anna Admin', vorher: { vertrag: 'Premium', soll: [false, true, false, true], intervall: 6, start: 3 } }) && s.hol('a3').vertrag === 'Basis',
   'Kündigung mit Vermerk {datum, datei, von, vorher}', a2);
-  pruefe(r.zahlen.kuendigungen === 1, 'zahlen.kuendigungen', r.zahlen);
+  pruefe(r.zahlen.kuendigungenVorschlag === 1 && r.zahlen.kuendigungenDatei === 0 && !('kuendigungen' in r.zahlen), 'zahlen.kuendigungenVorschlag (angekreuzte Vorschläge) getrennt von „laut Datei“', r.zahlen);
   // Schalter aus → kuendigen leer, nichts gekündigt
   s = speicherNeu(start);
   P = planen(s, rows, { vollstaendig: false });
@@ -246,11 +246,18 @@ const anlagenVon = (s, kid) => { const o = s.alle('objekt').filter(x => x.kunde 
   s = speicherNeu(start);
   P = planen(s, [z('Beta AG', '200', 'Werk', { str: 'Ring 2', ort: '30161 Hannover', anr: '2', vertrag: 'ohne' })]);
   const zl = P.zeilen[0].zeile;
+  // Abschluss 1.6.0 (Punkt 4, Nutzerentscheidung 07.12.): vorgeschlagen, aber NICHT angehakt – erst die ausdrückliche Bestätigung (wahl.kuendigungDatei) kündigt
   A = aenderungenAus(P, wahlStandard(P), ctxFuer(s));
+  pruefe(!A.ops.some(o => o.id === 'a2' && (o.felder.gekuendigt || o.felder.vertrag || o.felder.soll)) && A.zahlen.kuendigungenDatei === 0, 'P4: Kündigung laut Datei ohne Bestätigung nicht ausgeführt (Standard: nicht angehakt)', A.ops);
+  A = aenderungenAus(P, wahlStandard(P, { kuendigungDatei: new Set([`${zl}|0|vertrag`]) }), ctxFuer(s));
   const kop = A.ops.find(o => o.id === 'a2');
-  pruefe(kop && kop.felder.vertrag === OHNE && kop.felder.gekuendigt?.vorher?.vertrag === 'Premium' && A.zahlen.kuendigungen === 1, 'Kündigung laut Datei mit Vermerk', kop);
-  A = aenderungenAus(P, wahlStandard(P, { aenderungAus: new Set([`${zl}|0|vertrag`]) }), ctxFuer(s));
+  pruefe(kop && kop.felder.vertrag === OHNE && kop.felder.gekuendigt?.vorher?.vertrag === 'Premium' && A.zahlen.kuendigungenDatei === 1 && A.zahlen.kuendigungenVorschlag === 0, 'P4: bestätigte Kündigung laut Datei mit Vermerk, eigene Kennzahl', [kop, A.zahlen]);
+  A = aenderungenAus(P, wahlStandard(P, { kuendigungDatei: new Set([`${zl}|0|vertrag`]), aenderungAus: new Set([`${zl}|0|vertrag`]) }), ctxFuer(s));
   pruefe(!A.ops.some(o => o.id === 'a2' && (o.felder.gekuendigt || o.felder.vertrag || o.felder.soll)), 'Kündigung laut Datei abwählbar (auch die abgeschalteten Wartungsquartale)', A.ops);
+  // auch mit „vollständig“ nicht vorausgewählt
+  P = planen(s, [z('Beta AG', '200', 'Werk', { str: 'Ring 2', ort: '30161 Hannover', anr: '2', vertrag: 'ohne' })], { vollstaendig: true });
+  A = aenderungenAus(P, wahlStandard(P), ctxFuer(s));
+  pruefe(!A.ops.some(o => o.id === 'a2' && (o.felder.gekuendigt || o.felder.vertrag)), 'P4: mit „vollständig“ ebenfalls nicht vorausgewählt', A.ops);
 }
 
 // ---------- 9. Reaktivierung (abwählbar), einzelne Änderung abwählbar
@@ -446,7 +453,7 @@ const anlagenVon = (s, kid) => { const o = s.alle('objekt').filter(x => x.kunde 
   const P = planen(s, [z('Delta GmbH', '400', 'Lager', { anr: '601', vertrag: OHNE })]);
   const z0 = P.zeilen[0], sollD = z0.ob[0].diff.find(d => d.k === 'soll');
   pruefe(z0.ob[0].diff.some(d => d.k === 'vertrag' && d.kuendigung) && sollD, 'Kündigung laut Datei mit Quartals-Änderung im Plan', z0.ob[0].diff);
-  const A = aenderungenAus(P, wahlStandard(P, { aenderungAus: new Set([`${z0.zeile}|0|soll`]) }), ctxFuer(s));
+  const A = aenderungenAus(P, wahlStandard(P, { aenderungAus: new Set([`${z0.zeile}|0|soll`]), kuendigungDatei: new Set([`${z0.zeile}|0|vertrag`]) }), ctxFuer(s));   // Punkt 4: bestätigt
   const op = A.ops.find(o => o.id === 'a1');
   pruefe(op && op.felder.vertrag === OHNE && op.felder.gekuendigt && JSON.stringify(op.felder.soll) === JSON.stringify([false, false, false, false]), 'Kündigung laut Datei: Wartungsquartale immer aus, auch wenn „soll“ abgewählt', op && op.felder);
   const A2 = aenderungenAus(P, wahlStandard(P, { aenderungAus: new Set([`${z0.zeile}|0|vertrag`]) }), ctxFuer(s));
@@ -474,7 +481,7 @@ const anlagenVon = (s, kid) => { const o = s.alle('objekt').filter(x => x.kunde 
   pruefe(z0.ob[0].diff.some(d => d.k === 'vertrag' && d.kuendigung) && z0.ob[0].diff.some(d => d.k === 'soll') && z0.ob[0].diff.some(d => d.k === 'intervall'), 'Kündigung mit Wt-Intervall: soll und intervall im Plan', z0.ob[0].diff.map(d => d.k));
   const A = aenderungenAus(P, wahlStandard(P, { aenderungAus: new Set([`${z0.zeile}|0|vertrag`]) }), ctxFuer(s));
   pruefe(!A.ops.some(o => o.id === 'a1'), 'Kündigung abgewählt: weder Quartale noch Intervall geschrieben', A.ops.filter(o => o.id === 'a1').map(o => o.felder));
-  const A2 = aenderungenAus(P, wahlStandard(P), ctxFuer(s)), f = A2.ops.find(o => o.id === 'a1')?.felder || {};
+  const A2 = aenderungenAus(P, wahlStandard(P, { kuendigungDatei: new Set([`${z0.zeile}|0|vertrag`]) }), ctxFuer(s)), f = A2.ops.find(o => o.id === 'a1')?.felder || {};   // Punkt 4: bestätigt
   pruefe(f.vertrag === OHNE && JSON.stringify(f.soll) === '[false,false,false,false]' && f.intervall === 12 && f.gekuendigt, 'Kündigung angenommen: Quartale aus, Intervall aus der Datei mit der Kündigung', f);
 }
 // ---------- Task 9 (Simulator-Befund B5): Klärungsfall aus Rückfrage „später“ bleibt bei Wiederholung unverändert, auch wenn sich nur die

@@ -36,7 +36,9 @@ export const KACHELN = [
   ['adrKonflikt', 'Anschriftenkonflikte', 'rot', P => P.zeilen.filter(z => z.m.some(([s]) => s === 'konflikt')).length, z => z.m.some(([s]) => s === 'konflikt')],
   ['reaktivierungen', 'Reaktivierungen', 'blau', (P, n) => n.reaktivierungen, z => z.status !== 'fehler' && z.ob.some(o => o.diff.some(d => d.k === 'reaktivieren'))],
   ['fehler', 'Fehler', 'rot', P => P.summe.fehler, z => z.status === 'fehler'],
-  ['kuendigung', 'Zur Kündigung vorgeschlagen', 'dunkel', P => P.kuendigen.length + P.zeilen.filter(kuendDatei).reduce((s, z) => s + z.ob.filter(o => o.diff.some(d => d.k === 'vertrag' && d.kuendigung)).length, 0), kuendDatei],
+  // Abschluss 1.6.0 (Punkt 4): Kündigungen laut Datei (vorgeschlagen, erst nach Bestätigung je Zeile) und angekreuzte Kündigungsvorschläge (vollständige Liste) getrennt
+  ['kuendigungDatei', 'Kündigungen laut Datei (zu bestätigen)', 'dunkel', P => P.zeilen.filter(kuendDatei).reduce((s, z) => s + z.ob.filter(o => o.diff.some(d => d.k === 'vertrag' && d.kuendigung)).length, 0), kuendDatei],
+  ['kuendigung', 'Kündigungsvorschläge angekreuzt', 'dunkel', (P, n) => n.kuendigungenVorschlag, () => false],
   ['warnungen', 'Mit Warnung', 'gelb', P => P.zeilen.filter(warnt).length, warnt]
 ];
 export const filterVon = k => (KACHELN.find(x => x[0] === k) || KACHELN[0])[4];
@@ -80,15 +82,15 @@ function gegenueber(z) {
     if (!o.diff.length) { const a = hol(o.dbId) || {}; L.push({ feld: vor + 'Anlage', alt: [a.bez || o.typName, a.vertrag].filter(Boolean).join(' · '), neu: 'unverändert', art: 'gleich' }); }
     const kuend = o.diff.some(d => d.k === 'vertrag' && d.kuendigung);
     for (const d of o.diff) {
-      if (kuend && (d.k === 'soll' || d.k === 'intervall')) { L.push({ feld: vor + d.feld, alt: d.alt, neu: d.k === 'soll' ? 'keine' : d.neu, art: 'kuendigung', label: 'mit der Kündigung (folgt dem Häkchen „wird gekündigt“)' }); continue; }   // Quartale (immer aus) und Intervall gehören zur Kündigung laut Datei
-      const label = d.k === 'reaktivieren' ? 'wieder unter Vertrag' : d.k === 'vertrag' && d.kuendigung ? 'wird gekündigt (laut Datei)' : `${d.feld} ${d.art === 'ergaenzt' ? 'ergänzt' : 'geändert'}`;
+      if (kuend && (d.k === 'soll' || d.k === 'intervall')) { L.push({ feld: vor + d.feld, alt: d.alt, neu: d.k === 'soll' ? 'keine' : d.neu, art: 'kuendigung', label: 'mit der Kündigung (folgt dem Häkchen „Kündigung laut Datei“)' }); continue; }   // Quartale (immer aus) und Intervall gehören zur Kündigung laut Datei
+      const label = d.k === 'reaktivieren' ? 'wieder unter Vertrag' : d.k === 'vertrag' && d.kuendigung ? 'Kündigung laut Datei – nur angehakt ausgeführt' : `${d.feld} ${d.art === 'ergaenzt' ? 'ergänzt' : 'geändert'}`;
       L.push({ feld: vor + d.feld, alt: d.alt, neu: d.neu, art: d.k === 'vertrag' && d.kuendigung ? 'kuendigung' : d.art, key: `${z.zeile}|${i}|${d.k}`, label, marke: d.k === 'vertrag' && d.kuendigung ? 'dunkel' : d.k === 'reaktivieren' ? 'blau' : '' });
     }
   });
   return L;
 }
 
-/** Eine Zeile der Übersicht. W = { aus:Set, aenderungAus:Set, rueckfragen:{} } */
+/** Eine Zeile der Übersicht. W = { aus:Set, aenderungAus:Set, kuendDatei:Set (bestätigte Kündigungen laut Datei), rueckfragen:{} } */
 export function zeileHtml(z, W, P) {
   const [f, t] = ST[z.status] || ['grau', z.status], an = schreibt(z) && !W.aus.has(z.zeile), G = gegenueber(z);
   const konf = z.m.some(([s]) => s === 'konflikt'), rf = z.ob.filter(o => o.rueckfrage && z.status !== 'fehler');
@@ -97,7 +99,8 @@ export function zeileHtml(z, W, P) {
   const dz = (x, inhalt) => `<div class="dz${x.art ? ' ' + x.art : ''}">${inhalt}</div>`;
   const vorh = G.map(x => dz(x, `<small class="mut">${esc(x.feld)}</small>${x.alt ? `<span>${esc(x.alt)}</span>` : '<span class="mut">–</span>'}`)).join('');
   const imp = G.map(x => dz(x, `<small class="mut">${esc(x.feld)}</small>${x.art === 'gleich' ? `<span class="mut">${esc(x.neu)}</span>` : `<mark class="ki-diff ${x.art}">${esc(x.neu)}</mark>`}`)).join('');
-  const abw = G.map(x => dz(x, x.key ? `<label class="check"><input type="checkbox" data-c="kiAend" data-k="${esc(x.key)}" ${W.aenderungAus.has(x.key) ? '' : 'checked'} ${an ? '' : 'disabled'}> ${x.marke ? `<span class="marke ${x.marke}">${esc(x.label)}</span>` : esc(x.label)}</label>`
+  const an1 = x => x.art === 'kuendigung' ? !!W.kuendDatei?.has(x.key) && !W.aenderungAus.has(x.key) : !W.aenderungAus.has(x.key);   // Kündigung laut Datei: Standard nicht angehakt
+  const abw = G.map(x => dz(x, x.key ? `<label class="check"><input type="checkbox" data-c="kiAend" data-k="${esc(x.key)}"${x.art === 'kuendigung' ? ' data-kd="1"' : ''} ${an1(x) ? 'checked' : ''} ${an ? '' : 'disabled'}> ${x.marke ? `<span class="marke ${x.marke}">${esc(x.label)}</span>` : esc(x.label)}</label>`
     : x.label ? `<span class="mut">${esc(x.label)}</span>` : '')).join('');
   const rfWahl = o => { const r = P.rueckfragen.find(x => x.schluessel === o.rueckfrage); if (!r) return ''; return rfSelect(r, W.rueckfragen[r.schluessel] || r.wahl, `Zeile ${z.zeile} Anlagennummer ${o.anr}`, true); };
   const aktion = z.status === 'fehler' ? '<span class="rot">nicht übernommen – bitte korrigieren</span>' : z.status === 'klaerung' ? (z.kunde.entschieden ? `<span class="mut ki-entschieden">${esc(entschiedenText(z.kunde.entschieden))} – nicht übernommen</span>` : 'Klärungsfall anlegen') : z.status === 'vorhanden' ? '<span class="mut">keine Änderung</span>'
@@ -107,7 +110,7 @@ export function zeileHtml(z, W, P) {
     ...(z.kunde.stufe === 'klaerung' ? [] : z.ob.filter(o => !o.doppelt).map(o => `<div><small class="mut">${esc(kurz(o))}${o.anr ? ' ' + esc(o.anr) : ''}</small> ${zuordText(o.zuordnung?.stufe || 'neu', o.zuordnung?.erkanntUeber, o.zuordnung?.grund)}</div>`))].join('');
   const obMarke = o => `<span class="marke ${o.doppelt ? 'grau' : zurueck(o) ? 'lila' : o.vorhanden ? (o.diff.length ? 'gelb' : 'grau') : 'blau'}" title="${esc(o.typName)}">${esc(kurz(o))}${o.anr ? ' ' + esc(o.anr) : ''}${zurueck(o) && z.status !== 'klaerung' ? ' (zurückgestellt)' : ''}</span>`;
   return `<tr data-zeile="${z.zeile}" class="${z.status === 'fehler' ? 'warn' : ''}${an || !schreibt(z) ? '' : ' aus'}">
-    <td class="ki-status"><span class="marke ${f}"${z.status === 'klaerung' ? ' title="zurückgestellt: Klärungsfall"' : ''}>${t}</span>${konf ? ' <span class="marke rot">Konflikt</span>' : ''}${rf.length ? ' <span class="marke gelb">Rückfrage</span>' : ''}${kuendDatei(z) ? ' <span class="marke dunkel nowrap">wird gekündigt</span>' : ''}<br><small class="mut">Zeile ${z.zeile}</small>${z.status === 'klaerung' ? '<br><small class="mut">zurückgestellt</small>' : ''}</td>
+    <td class="ki-status"><span class="marke ${f}"${z.status === 'klaerung' ? ' title="zurückgestellt: Klärungsfall"' : ''}>${t}</span>${konf ? ' <span class="marke rot">Konflikt</span>' : ''}${rf.length ? ' <span class="marke gelb">Rückfrage</span>' : ''}${kuendDatei(z) ? ' <span class="marke dunkel nowrap">Kündigung laut Datei</span>' : ''}<br><small class="mut">Zeile ${z.zeile}</small>${z.status === 'klaerung' ? '<br><small class="mut">zurückgestellt</small>' : ''}</td>
     <td><b>${esc(z.w.name || '–')}</b><br><small class="mut">${esc(z.knr || '')}${z.kundeDb ? ' · vorhanden' : ''}</small></td>
     <td>${esc(z.w.bez || '')}<br><small class="mut">${adr(z.objAdr)}</small></td>
     <td>${z.ob.map(o => `<div>${esc(o.anr || '–')}</div>`).join('')}</td>
@@ -160,7 +163,7 @@ export function kuendigungHtml(P, gewaehlt, vollstaendig) {
 
 /** Zahlen je Aktion (Zusammenfassung vor und Ergebnis nach der Übernahme, gleiche Zeilen) */
 export const AKTIONEN = [['kundenNeu', 'Neue Kunden'], ['kundenGeaendert', 'Kunden ergänzt/geändert'], ['kundenUmbenannt', 'davon umbenannt'], ['objekteNeu', 'Neue Objekte'], ['objekteGeaendert', 'Objekte ergänzt/geändert'],
-  ['anlagenNeu', 'Neue Anlagen'], ['anlagenGeaendert', 'Anlagen ergänzt/geändert'], ['reaktivierungen', 'Anlagen wieder unter Vertrag'], ['kuendigungen', 'Anlagen gekündigt (Kein Wartungsvertrag)'],
+  ['anlagenNeu', 'Neue Anlagen'], ['anlagenGeaendert', 'Anlagen ergänzt/geändert'], ['reaktivierungen', 'Anlagen wieder unter Vertrag'], ['kuendigungenDatei', 'Kündigungen laut Datei (bestätigt)'], ['kuendigungenVorschlag', 'Angekreuzte Kündigungsvorschläge (vollständige Liste)'],
   ['klaerungenNeu', 'Neue Klärungsfälle'], ['klaerungenAktualisiert', 'Klärungsfälle wieder offen'], ['typen', 'Eigene Anlagentypen']];
 export const NICHT = [['fehler', 'Zeilen mit Fehler (nicht übernommen)'], ['aus', 'Zeilen abgewählt'], ['klaerung', 'Zeilen zurückgestellt (Klärung)']];
 export function zahlenHtml(n, nicht = null, id = '') {
@@ -172,7 +175,7 @@ export function zahlenHtml(n, nicht = null, id = '') {
 export function protokollHtml(offen = false) {
   const L = (hol('importlog')?.liste || []).slice(-10).reverse();
   if (!L.length) return '';
-  const kurz = z => AKTIONEN.filter(([k]) => z?.[k]).map(([k, t]) => `${t}: ${z[k]}`).join(' · ') || 'keine Änderungen';
+  const kurz = z => [...AKTIONEN, ['kuendigungen', 'Anlagen gekündigt']].filter(([k]) => z?.[k]).map(([k, t]) => `${t}: ${z[k]}`).join(' · ') || 'keine Änderungen';   // „kuendigungen“: Einträge vor der Aufteilung
   return `<details class="karte" id="ki-protokoll"${offen ? ' open' : ''}><summary>Letzte Importe <span class="mut">(${L.length})</span></summary><div class="tabelle-rahmen"><table class="liste eng k-log"><thead><tr><th>Datum</th><th>Datei</th><th>Von</th><th>Ergebnis</th></tr></thead><tbody>
     ${L.map(x => `<tr><td>${esc(de(String(x.datum || '').replace('T', ' ').slice(0, 16)))}</td><td>${esc(x.datei || '–')}</td><td>${esc(x.von || '')}</td><td><small>${esc(kurz(x.zahlen))}</small></td></tr>`).join('')}</tbody></table></div></details>`;
 }
