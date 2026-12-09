@@ -7,6 +7,7 @@
 import { nameSchluessel, nameVergleich, adresse, adrVergleich as adrVergleichN, anrKern, bezVergleich } from './abgleich.js';
 import { anlagenErkennen, anrRein, datenFp, datenWiderspruch, zeilenFp } from './anlagenabgleich.js';
 import { OHNE_VERTRAG, mitVertrag } from './vertrag.js';
+import { inhalt as klInhalt } from './importaenderungen.js';
 
 export const MAX_ZEILEN = 5000;
 export const MAX_AEHNLICH = 5;   // höchstens so viele ähnliche Namen je Meldung, dahinter „und n weitere“
@@ -419,6 +420,7 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
   // in der Klärungsliste ausgeblendete Kunden (kunde.ausgeblendet) und der dort behaltene Kunde (Kette über ausgeblendet.behalten bzw. zusammengefuehrt.in)
   const kNachId = new Map(dbK.map(k => [k.id, k])), ausg = k => !!k?.ausgeblendet && !k.zusammengefuehrt;
   const behaltenVon = k => { let x = k; for (let i = 0; x && (x.ausgeblendet || x.zusammengefuehrt) && i < 10; i++) x = kNachId.get(x.zusammengefuehrt?.in || x.ausgeblendet?.behalten || ''); return x && !x.ausgeblendet && !x.zusammengefuehrt ? x : null; };
+  let ohneNrIdx = null;   // Kunden ohne Nr. nach Namensschlüssel (Punkt 1b)
   const ausgGrund = kb => kb ? `in der Klärungsliste ausgeblendet zugunsten ‚${kb.name}‘` : 'in der Klärungsliste ausgeblendet';
   /** Ein Kunde der Datei (Zeilen L, Kunden-Nrn. nrs) gegen den Bestand: {stufe: sicher|klaerung|neu, k?, kandidaten:[Kunde], grund, erkanntUeber, nrT?, hinweise, adrKonflikt?} */
   function kundeErkennen(L, nrs) {
@@ -435,6 +437,9 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
     };
     // Nr., die in derselben Datei auch ein anderer Kundenname führt (fremde Nr., z. B. Tippfehler): zählt nicht, wenn die Gruppe eine eigene Nr. hat (Fix-Runde 2)
     // – nur wenn die eigenen Nrn. einen Bestandskunden treffen; sonst wie bisher alle Nrn. (fremde Nr. → Klärungsfall „gleiche Kunden-Nr., anderer Name“)
+    const ohneNrGleich = (nm, k0) => { if (!fAdr.length) return []; const ns0 = nameSchluessel(nm), key = ns0.schluessel + '|' + (ns0.rf || '');
+      if (!ohneNrIdx) { ohneNrIdx = new Map(); for (const x of aktivK) { if (kNrs(x).length || ausg(x)) continue; const n = nameSchluessel(x.name), kk = n.schluessel + '|' + (n.rf || ''); if (!ohneNrIdx.has(kk)) ohneNrIdx.set(kk, []); ohneNrIdx.get(kk).push(x); } }
+      return (ohneNrIdx.get(key) || []).filter(x => x !== k0 && nameVergleich(nm, x.name).stufe === 'gleich' && adrGegen(x) === 'gleich'); };
     const nrKvon = L_ => { const s = new Set(); for (const n of L_) for (const k of dbNr[n.toLowerCase()] || []) s.add(k); return s; };
     const eigeneNrs = nrs.filter(n => (nrNamenDatei.get(n.toLowerCase()) || new Set()).size < 2);
     // Runde 4 (I2): eine fremde Nr. führt nicht zu ihrem Bestandskunden, wenn dessen Name anders ist und eine andere Gruppe der Datei mit dieser Nr. zu ihm passt –
@@ -455,6 +460,9 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
       const [k] = nrK, nrT = nrs.find(n => kNrs(k).some(x => x.toLowerCase() === n.toLowerCase())), nv = nameVergleich(name, k.name), av = adrGegen(k);
       const r = { k, kandidaten: [k], nrT, hinweise: [], erkanntUeber: `Kunden-Nr. ${nrT}` };
       if (nv.stufe === 'verschieden') return { ...r, stufe: 'klaerung', grund: 'gleiche Kunden-Nr., anderer Name' };
+      // Abschluss 1.6.0 (Punkt 1b): gleichnamiger Kunde ohne Nr. an der Anschrift der Datei (z. B. bei „Beide behalten“ ohne die Nr. angelegt) – „mehrere mögliche“
+      const zweite = ohneNrGleich(name, k);
+      if (zweite.length) return { ...r, kandidaten: [k, ...zweite], stufe: 'klaerung', grund: 'mehrere mögliche Bestandskunden', erkanntUeber: `Kunden-Nr. ${nrT} und Name` };
       if (av === 'widerspruch') return { ...r, stufe: 'klaerung', grund: 'Anschrift weicht ab', adrKonflikt: true };
       return { ...r, stufe: 'sicher', grund: 'Kunden-Nr. und Anschrift', erkanntUeber: `Kunden-Nr. ${nrT}, Anschrift ${av === 'gleich' ? 'gleich' : 'ergänzbar'}, Name ${nv.stufe === 'gleich' ? 'gleich' : 'ähnlich'}` };
     }
@@ -911,6 +919,23 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
       if (!f.zeilen.includes(z.zeile)) { f.zeilen.push(z.zeile); f.zeilen.sort((a, b) => a - b); f.import.zeilen.push({ zeile: z.zeile, ...z.roh }); f.import.zeilen.sort((a, b) => a.zeile - b.zeile); }
       f.kandidaten = [...new Set([...f.kandidaten, ...zo.kandidaten])].sort();
     });
+  }
+  // Abschluss 1.6.0 (Punkt 1): schon gespeicherte Fälle mit diesem Schlüssel (db.klaerungen, im Browser aus dem Bestand) – das Ziel der Entscheidung bzw. der dabei
+  // angelegte Kunde ist Kandidat (seine Anlagen werden so auch nie zur Kündigung vorgeschlagen); ein entschiedener Fall mit gleichem Inhalt kennzeichnet die Zeilen
+  // als „bereits entschieden“ (die Änderungsliste legt dann nichts an)
+  if ((db.klaerungen || []).length) {
+    const klDb = new Map(db.klaerungen.filter(x => x?.schluessel).map(x => [x.schluessel, x])), zNach = new Map(Z.map(z => [z.zeile, z]));
+    const aktivKunde = id => { const x = kNachId.get(id); return x && !x.zusammengefuehrt && !x.ausgeblendet ? id : x?.ausgeblendet ? behaltenVon(x)?.id || '' : ''; };
+    for (const f of klMap.values()) {
+      const v = klDb.get(f.schluessel); if (!v || f.art !== 'kunde') continue;
+      const dazu = [v.status === 'erledigt' ? v.entscheidung?.ziel : v.vorschlag, v.realisiert].map(aktivKunde).filter(Boolean);
+      const zl = f.zeilen.map(n => zNach.get(n)).filter(Boolean);
+      if (dazu.length) { f.kandidaten = [...new Set([...f.kandidaten, ...dazu])].sort(); for (const z of zl) z.kunde.kandidaten = [...new Set([...z.kunde.kandidaten, ...dazu])].sort(); }
+      if (v.status === 'erledigt' && v.entscheidung && klInhalt(v.import) === klInhalt(f.import)) {
+        const e = { aktion: v.entscheidung.aktion, text: v.entscheidung.text || '', datum: v.entscheidung.datum || '', von: v.entscheidung.von || '', fall: v.id };
+        f.entschieden = e; for (const z of zl) z.kunde = { ...z.kunde, entschieden: e };
+      }
+    }
   }
   const klaerungen = [...klMap.values()];
   if (konflikte.some(k => k.art === 'nr')) glob.push(['fehler', 'Mindestens eine Kunden-Nr. gehört in der Datei zu verschiedenen Kundennamen. Die betroffenen Zeilen werden erst nach dem Zusammenführen oder einer Korrektur übernommen.']);

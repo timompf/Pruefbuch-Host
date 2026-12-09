@@ -28,7 +28,7 @@ const ohneZeile = x => Array.isArray(x) ? x.map(ohneZeile) : x && typeof x === '
 const gleich = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 /** Vergleichsform eines Imports: ohne Zeilennummern, Zeilen als Menge (umsortierte Datei = gleicher Inhalt); ohne die Anzeigeangaben des Gegenstücks
  *  einer Rückfrage (`rueckfrage`: Kunden-/Objektname aus dem Bestand) – sie ändern sich mit dem Bestand, nicht mit der Datei (Wiederholung ändert nichts) */
-const inhalt = imp => { const x = ohneZeile(imp); if (x && typeof x === 'object') delete x.rueckfrage; if (x && Array.isArray(x.zeilen)) x.zeilen = x.zeilen.map(r => JSON.stringify(r)).sort();
+export const inhalt = imp => { const x = ohneZeile(imp); if (x && typeof x === 'object') delete x.rueckfrage; if (x && Array.isArray(x.zeilen)) x.zeilen = x.zeilen.map(r => JSON.stringify(r)).sort();
   // Runde 5: die Kundenangaben (Name, Nrn., Kürzel, Anschrift) und die Objektbezeichnung stammen aus der ersten Zeile des Falls – sie folgen der Zeilenfolge und sind in
   // den Zeilen (als Menge verglichen) vollständig enthalten; verglichen wird davon nur der zugeordnete Bestandskunde
   if (x?.kunde && typeof x.kunde === 'object') x.kunde = { dbId: x.kunde.dbId ?? null };
@@ -103,7 +103,9 @@ export function aenderungenAus(P, wahl = {}, ctx = {}) {
       op('klaerung', vorh.id, felder, `Klärungsfall „${k.grund}“ aktualisiert`, { klaerungenAktualisiert: 1 }); klaerungen.push({ ...vorh, ...felder }); return;
     }
     if (inhalt(vorh.import) === inhalt(k.import)) return;
-    const felder = { quelle, grund: k.grund, zeilen: [...k.zeilen], import: klon(k.import), optionen, kandidaten: kandAlle, status: 'offen', entscheidung: null,
+    // Abschluss 1.6.0 (Punkt 1a): das Ziel der bisherigen Entscheidung (bzw. der dabei angelegte Kunde) wird Kandidat und in der Fallansicht vorgewählt
+    const aktivId = id => { const x = id && hol(id); return x && !x.zusammengefuehrt ? id : ''; }, vz = aktivId(vorh.entscheidung?.ziel) || aktivId(vorh.realisiert);
+    const felder = { quelle, grund: k.grund, zeilen: [...k.zeilen], import: klon(k.import), optionen, kandidaten: vz ? [...new Set([...kandAlle, vz])].sort() : kandAlle, ...(vz ? { vorschlag: vz } : {}), status: 'offen', entscheidung: null,
       verlauf: [...(vorh.verlauf || []), { datum: zeit, von, was: `erneut importiert aus „${datei}“ mit abweichenden Daten – wieder offen`, entscheidung: vorh.entscheidung ?? null }] };
     op('klaerung', vorh.id, felder, `Klärungsfall „${k.grund}“ wieder offen`, { klaerungenAktualisiert: 1 }); klaerungen.push({ ...vorh, ...felder });
   };

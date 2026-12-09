@@ -10,6 +10,9 @@ export const JE_SEITE = 300;
 const ST = { neu: ['blau', 'neu'], geaendert: ['gelb', 'geändert'], vorhanden: ['grau', 'vorhanden'], doppelt: ['grau', 'doppelt'], fehler: ['rot', 'Fehler'], entfaellt: ['grau', 'entfällt'], klaerung: ['lila', 'Klärung'] };
 const STUFE = { fehler: '⛔', warnung: '⚠️', konflikt: '⚠️', info: 'ℹ️' };
 const zurueck = o => o.zuordnung?.stufe === 'klaerung';
+const ENTSCHIEDEN = { zusammen: 'zusammengeführt', links: 'nur vorhanden behalten', rechts: 'nur Import übernommen', beide: 'beide behalten' };
+/** Zeile eines schon entschiedenen Klärungsfalls mit gleichem Inhalt (Abschluss 1.6.0, Punkt 1d) */
+export const entschiedenText = e => `bereits entschieden (${ENTSCHIEDEN[e.aktion] || e.aktion}${e.datum ? ', ' + de(String(e.datum).slice(0, 10)) : ''}${e.von ? ', ' + e.von : ''})`;
 const kurz = o => F.KAT.typen[o.typ]?.kurz || o.typName || o.typ;   // Kurzzeichen des Anlagentyps (BMA, EMA …) für schmale Spalten
 const schreibt = z => z.status === 'neu' || z.status === 'geaendert';
 const kuendDatei = z => z.status !== 'fehler' && z.ob.some(o => o.diff.some(d => d.k === 'vertrag' && d.kuendigung));
@@ -60,7 +63,7 @@ function gegenueber(z) {
   for (const d of z.kdiff) L.push({ feld: d.feld, alt: d.alt, neu: d.neu, art: d.art, key: `${z.zeile}|kunde|${d.k}`, label: d.k === 'kname' ? 'Umbenennung' : `${d.feld} ${d.art === 'ergaenzt' ? 'ergänzt' : 'geändert'}` });
   if (z.kunde.stufe === 'klaerung') {
     const k = z.kunde.kandidaten.map(id => hol(id)).filter(Boolean);
-    L.push({ feld: 'Kunde', alt: k.map(x => `${x.name}${x.nr ? ' (' + x.nr + ')' : ''}: ${F.anschrift(x) || 'ohne Anschrift'}`).join(' · '), neu: `${z.w.name}${z.knr ? ' (' + z.knr + ')' : ''}: ${F.anschrift(z.adr) || 'ohne Anschrift'}`, art: 'klaerung', label: `Klärung: ${z.kunde.grund}` });
+    L.push({ feld: 'Kunde', alt: k.map(x => `${x.name}${x.nr ? ' (' + x.nr + ')' : ''}: ${F.anschrift(x) || 'ohne Anschrift'}`).join(' · '), neu: `${z.w.name}${z.knr ? ' (' + z.knr + ')' : ''}: ${F.anschrift(z.adr) || 'ohne Anschrift'}`, art: 'klaerung', label: z.kunde.entschieden ? `Klärung: ${entschiedenText(z.kunde.entschieden)}` : `Klärung: ${z.kunde.grund}` });
   }
   z.ob.forEach((o, i) => {
     const vor = viele ? `${o.typName}${o.anr ? ' ' + o.anr : ''} · ` : '';
@@ -97,7 +100,7 @@ export function zeileHtml(z, W, P) {
   const abw = G.map(x => dz(x, x.key ? `<label class="check"><input type="checkbox" data-c="kiAend" data-k="${esc(x.key)}" ${W.aenderungAus.has(x.key) ? '' : 'checked'} ${an ? '' : 'disabled'}> ${x.marke ? `<span class="marke ${x.marke}">${esc(x.label)}</span>` : esc(x.label)}</label>`
     : x.label ? `<span class="mut">${esc(x.label)}</span>` : '')).join('');
   const rfWahl = o => { const r = P.rueckfragen.find(x => x.schluessel === o.rueckfrage); if (!r) return ''; return rfSelect(r, W.rueckfragen[r.schluessel] || r.wahl, `Zeile ${z.zeile} Anlagennummer ${o.anr}`, true); };
-  const aktion = z.status === 'fehler' ? '<span class="rot">nicht übernommen – bitte korrigieren</span>' : z.status === 'klaerung' ? 'Klärungsfall anlegen' : z.status === 'vorhanden' ? '<span class="mut">keine Änderung</span>'
+  const aktion = z.status === 'fehler' ? '<span class="rot">nicht übernommen – bitte korrigieren</span>' : z.status === 'klaerung' ? (z.kunde.entschieden ? `<span class="mut ki-entschieden">${esc(entschiedenText(z.kunde.entschieden))} – nicht übernommen</span>` : 'Klärungsfall anlegen') : z.status === 'vorhanden' ? '<span class="mut">keine Änderung</span>'
     : z.status === 'doppelt' ? '<span class="mut">nicht doppelt anlegen</span>' : z.status === 'entfaellt' ? '<span class="mut">entfällt</span>'
     : `<select data-c="kiAus" data-z="${z.zeile}" aria-label="Zeile ${z.zeile}"><option value="ja" ${an ? 'selected' : ''}>${z.status === 'neu' ? (z.ob.some(o => o.vorhanden) ? 'anlegen und ändern' : 'anlegen') : 'ändern'}</option><option value="nein" ${an ? '' : 'selected'}>nicht übernehmen</option></select>`;
   const zuord = [`<div><small class="mut">Kunde</small> ${zuordText(z.kunde.stufe, z.kunde.erkanntUeber, z.kunde.grund)}</div>`,

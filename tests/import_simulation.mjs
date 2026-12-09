@@ -35,7 +35,7 @@ const ms = t0 => Math.round((performance.now() - t0) * 10) / 10;
 const txt = v => String(v ?? '').replace(/\s+/g, ' ').trim();
 
 /** Bestand für kundenPlanen wie dbStand() in kundenimport.js (zusammengeführte Anlagen nehmen nicht teil) */
-const dbAus = s => ({ kunden: s.alle('kunde'), objekte: s.alle('objekt'), anlagen: s.alle('anlage').filter(a => !a.zusammengefuehrt).map(a => ({ ...a, ehemalig: !!a.ehemalig, gekuendigt: a.gekuendigt || null })), ...DB });
+const dbAus = s => ({ kunden: s.alle('kunde'), objekte: s.alle('objekt'), anlagen: s.alle('anlage').filter(a => !a.zusammengefuehrt).map(a => ({ ...a, ehemalig: !!a.ehemalig, gekuendigt: a.gekuendigt || null })), klaerungen: s.alle('klaerung'), ...DB });   // wie dbStand im Browser (Klärungsfälle: Punkt 1)
 const aktivK = k => k && !k.zusammengefuehrt && !k.ausgeblendet;
 const aktivA = a => a && !a.zusammengefuehrt && !a.ehemalig;
 
