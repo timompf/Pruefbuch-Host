@@ -327,6 +327,9 @@ def a_uebernahme(ctx, st):
     pruef(all(erg[k] == zs.get(k, erg[k]) for k in erg), "Ergebnis mit denselben Zahlen wie die Zusammenfassung", [erg, zs])
     log = nach["log"][-1] if nach["log"] else {}
     pruef(log.get("datei") == "kundenliste-test.xlsx" and log.get("von") == "Anna Admin" and all(log.get("zahlen", {}).get(k) == erg[k] for k in erg), "Importprotokoll-Eintrag mit Datei, Wer, Zahlen", log)
+    kl_neu = [k for k in nach["kl"] if k["id"] not in {x["id"] for x in vor["kl"]}]
+    pruef(re.match(r"^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$", str(log.get("datum"))) and kl_neu and all(re.match(r"^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$", str((k.get("verlauf") or [{}])[0].get("datum"))) for k in kl_neu),
+          "Zeiten in Ortszeit wie im Klärungsverlauf (Importprotokoll, „angelegt beim Import“; nicht UTC/ISO mit Z) – Punkt 9", [log.get("datum"), [(k.get("verlauf") or [{}])[0].get("datum") for k in kl_neu]])
     pg.goto(URL + "/#/kundenimport"); pg.wait_for_timeout(400)
     p = pg.locator("#ki-protokoll")
     pruef(p.count() == 1 and "kundenliste-test.xlsx" in p.inner_text(), "„Letzte Importe“ zeigt den Import", p.inner_text() if p.count() else None)
