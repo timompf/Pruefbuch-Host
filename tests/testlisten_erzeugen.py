@@ -63,7 +63,7 @@ def schreibe(E, ziel):
          "   - Bei den Listen 01, 02, 04, 05, 07, 08, 10, 11 den Schalter „Diese Liste ist vollständig“ anhaken; bei 03, 06, 09, 12 (Teillisten) nicht.",
          "   - Rückfragen zur doppelten Anlagennummer: Bei „zusätzliche Anlage …“ (Standard bei neuen Anlagen) umstellen auf „später klären“; Rückfragen mit „ohne Anlagennummer zuordnen“ so lassen.",
          "     Der Standard „zusätzlich“ würde andere Zahlen ergeben als unten angegeben.",
-         "   - Klärungsfälle nicht entscheiden (bleiben offen), Kündigungsvorschläge NICHT ankreuzen.",
+         "   - Klärungsfälle nicht entscheiden (bleiben offen), Kündigungsvorschläge NICHT ankreuzen, Kündigungen laut Datei (Häkchen „Kündigung laut Datei“ in der Zeile) NICHT anhaken.",
          "   - Vorschau mit den Zahlen unten vergleichen, dann „Importieren“.",
          "4. Nach Liste 12: unter Vorgänge › Klärungsliste sind die offenen Fälle zu sehen; sie dürfen beliebig entschieden werden (Zusammenführen, Später …).",
          "Andere Reihenfolge, andere Entscheidungen oder eine Echtinstallation führen zu anderen Zahlen – die Erwartung gilt nur für genau diesen Ablauf.",
@@ -74,7 +74,7 @@ def schreibe(E, ziel):
         w = L["erwartet"]
         T += ["Liste %02d – %s" % (i, "vollständig" if L["vollstaendig"] else "Teilliste (nicht vollständig)"),
               "  Datei: %02d Wartungsplan Test.xlsx" % i,
-              "  Erwartung: %d Zeilen | %d neue Kunden | %d neue Objekte | %d neue Anlagen | %d geänderte Anlagen | %d Reaktivierungen | %d neue Klärungsfälle | %d Rückfragen | %d Kündigungsvorschläge zum Ankreuzen; zusätzlich %d Kündigungen laut Datei (Vertrag „Kein Wartungsvertrag“) | %d Fehlerzeilen"
+              "  Erwartung: %d Zeilen | %d neue Kunden | %d neue Objekte | %d neue Anlagen | %d geänderte Anlagen | %d Reaktivierungen | %d neue Klärungsfälle | %d Rückfragen | %d Kündigungsvorschläge zum Ankreuzen; zusätzlich %d Kündigungen laut Datei zum Bestätigen (Vertrag „Kein Wartungsvertrag“, nicht angehakt) | %d Fehlerzeilen"
               % (w["zeilen"], w["kundenNeu"], w["objekteNeu"], w["anlagenNeu"], w["anlagenGeaendert"], w["reaktivierungen"], w["klaerungenNeu"], w["rueckfragen"], w["kuendigungVorgeschlagen"], w["kuendigungLautDatei"], w["fehlerzeilen"]),
               "  Kündigungsvorschläge erscheinen nur bei angehaktem „vollständig“ – sie bleiben unangekreuzt." if L["vollstaendig"] else "  Teilliste: keine Kündigungsliste (Anlagen, die nicht in der Liste stehen, bleiben unverändert).",
               "  Enthaltene Abweichungen (Anzahl Zeilen/Fälle):"]
@@ -94,7 +94,7 @@ def schreibe(E, ziel):
           "- Fehlerzeile: Zeile mit einem Fehler (z. B. ohne Kundenname, unplausible Zahl); wird nicht übernommen und in der Vorschau gemeldet – das ist gewollt.",
           "- Vollständige Liste / Teilliste: Eine vollständige Liste enthält alle Anlagen mit Vertrag; nur dann dürfen fehlende Anlagen zur Kündigung vorgeschlagen werden (Schalter „Diese Liste ist vollständig“). Eine Teilliste enthält nur einen Teil der Kunden; fehlende Anlagen bleiben unverändert.",
           "- Kündigungsvorschlag: Anlage mit Vertrag, die in einer vollständigen Liste fehlt. Sie wird nur gekündigt, wenn man sie ausdrücklich ankreuzt; in diesem Test wird nichts angekreuzt.",
-          "- Kündigung laut Datei: In der Liste steht bei der Anlage der Vertrag „Kein Wartungsvertrag“. Das braucht keine Auswahl und wird mit dem Import übernommen.", "",
+          "- Kündigung laut Datei: In der Liste steht bei der Anlage der Vertrag „Kein Wartungsvertrag“. Sie wird vorgeschlagen, ist aber nicht angehakt; gekündigt wird erst, wenn man das Häkchen in der Zeile setzt (in diesem Test nicht).", "",
           "Nur für Entwickler", "-----------------",
           "- Erzeugen der Dateien: python3 tests/testlisten_erzeugen.py [--seed N]   (Seed %d; Datenexport: %s)" % (E["seed"], E["befehl"].replace("<datei>", "export.json")),
           "- Referenzlauf: node tests/import_simulation.mjs --seed %d --politik spaeter" % E["seed"],

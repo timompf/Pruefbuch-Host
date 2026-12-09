@@ -11,7 +11,7 @@ import { anwenden } from './importuebernahme.js';
 import { KACHELN, JE_SEITE, kachelnHtml, filterVon, sortiert, passtSuche, tabelleHtml, rueckfragenHtml, kuendigungHtml, zahlenHtml, protokollHtml } from './importansicht.js';
 
 const KI = { rows: null, blaetter: [], blatt: 0, datei: '', opt: { einheit: 'min', techniker: 'auto', unbekannteTypen: 'eigen', korrekturen: {}, zusammen: [], technikerWahl: {}, vollstaendig: false }, plan: null, fehler: '',
-  filter: 'alle', suche: '', seite: 0, aus: new Set(), kuendigen: new Set(), rueckfragen: {}, aenderungAus: new Set(), ergebnis: null };
+  filter: 'alle', suche: '', seite: 0, aus: new Set(), kuendigen: new Set(), kuendDatei: new Set(), rueckfragen: {}, aenderungAus: new Set(), ergebnis: null };   // kuendDatei: bestätigte Kündigungen laut Datei (Punkt 4)
 const STUFE = { fehler: '⛔', warnung: '⚠️', konflikt: '⚠️', info: 'ℹ️' };
 const MAX_GRUPPEN = 30, MAX_NAMEN = 12;   // Anzeige ähnlicher Schreibweisen gekappt (große Listen); die Gruppen selbst bleiben vollständig
 
@@ -36,7 +36,7 @@ const techStand = () => JSON.stringify(F.technikerListe());
 // Bestand geändert (Abgleich, andere Ansicht) oder Technikerliste nachgeladen: beim nächsten Zeichnen neu planen (sonst falsche „kein Benutzer“-Warnungen bzw. veraltete Vorschau)
 beobachte((ids, quelle) => { if (quelle !== 'status' && KI.rows && ids?.length) KI.veraltet = true; });
 /** Auswahl für aenderungenAus (Spec 4.6/4.9): abgewählte Zeilen, Rückfragen, angekreuzte Kündigungen (nur mit „vollständig“), abgewählte Einzeländerungen */
-const wahl = P => ({ aus: new Set(P.zeilen.filter(z => (z.status === 'neu' || z.status === 'geaendert') && KI.aus.has(z.zeile)).map(z => z.zeile)), rueckfragen: { ...KI.rueckfragen }, kuendigen: new Set(kuendigWahl(P)), aenderungAus: new Set(KI.aenderungAus) });
+const wahl = P => ({ aus: new Set(P.zeilen.filter(z => (z.status === 'neu' || z.status === 'geaendert') && KI.aus.has(z.zeile)).map(z => z.zeile)), rueckfragen: { ...KI.rueckfragen }, kuendigen: new Set(kuendigWahl(P)), aenderungAus: new Set(KI.aenderungAus), kuendigungDatei: new Set(KI.kuendDatei) });
 const ctxAus = (vorschau = false) => { let n = 0; return { hol, alle: art => liste(art), uid: vorschau ? art => `vorschau-${art}-${++n}` : art => uid(art[0]), datei: KI.datei, datum: heute(), zeit: new Date().toISOString(), von: S.benutzer?.name || '',
   typen: F.KAT.typen, eigenerTyp: F.eigenerTyp, darfTypen: F.darf(3), protokoll: !vorschau && F.darf(2), version: id => KI.versionen?.get(id) }; };
 /** Änderungsliste zur aktuellen Auswahl ohne zu schreiben (Zähler der Kacheln und der Zusammenfassung) */
@@ -86,10 +86,10 @@ export function kundenImportAnsicht(el = $('#haupt')) {
     const kt = KACHELN.find(x => x[0] === KI.filter);
     h += `<div class="titelzeile"><h2>Zeilen${KI.filter !== 'alle' ? ` <small class="mut">– ${esc(kt[1])}</small>` : ''}</h2></div>
       <div class="werkzeug"><input type="search" id="ki-suche" placeholder="Suchen: Kunde, Kunden-Nr., Objekt, Anlagennummer, Typ, Techniker …" value="${esc(KI.suche)}" data-i="kiSuche" aria-label="Zeilen suchen"></div>
-      ${tabelleHtml(Z.slice(KI.seite * JE_SEITE, (KI.seite + 1) * JE_SEITE), { aus: KI.aus, aenderungAus: KI.aenderungAus, rueckfragen: KI.rueckfragen }, P)}
+      ${tabelleHtml(Z.slice(KI.seite * JE_SEITE, (KI.seite + 1) * JE_SEITE), { aus: KI.aus, aenderungAus: KI.aenderungAus, kuendDatei: KI.kuendDatei, rueckfragen: KI.rueckfragen }, P)}
       <div class="werkzeug ki-seiten" id="ki-seiten"><button class="b" data-a="kiSeite" data-s="-1" ${KI.seite ? '' : 'disabled'}>‹ Zurück</button><span>Seite ${KI.seite + 1} von ${seiten} · ${mehrzahl(Z.length, 'Zeile', 'Zeilen')}</span><button class="b" data-a="kiSeite" data-s="1" ${KI.seite < seiten - 1 ? '' : 'disabled'}>Weiter ›</button></div>`;
     const nz = P.zeilen.filter(z => (z.status === 'neu' || z.status === 'geaendert') && !KI.aus.has(z.zeile)).length, kl = n.klaerungenNeu + n.klaerungenAktualisiert;
-    h += `<div class="weiterleiste"><button class="b" data-a="kiVerwerfen">Verwerfen</button><button class="b primaer" data-a="kiImport" ${L.ops.length ? '' : 'disabled'}>Importieren (${mehrzahl(nz, 'Zeile', 'Zeilen')}${n.kuendigungen ? `, ${n.kuendigungen} gekündigt` : ''}${kl ? `, ${mehrzahl(kl, 'Klärungsfall', 'Klärungsfälle')}` : ''})</button></div>`;
+    h += `<div class="weiterleiste"><button class="b" data-a="kiVerwerfen">Verwerfen</button><button class="b primaer" data-a="kiImport" ${L.ops.length ? '' : 'disabled'}>Importieren (${mehrzahl(nz, 'Zeile', 'Zeilen')}${n.kuendigungenDatei + n.kuendigungenVorschlag ? `, ${n.kuendigungenDatei + n.kuendigungenVorschlag} gekündigt` : ''}${kl ? `, ${mehrzahl(kl, 'Klärungsfall', 'Klärungsfälle')}` : ''})</button></div>`;
   }
   h += protokollHtml(!P);
   el.innerHTML = h;
@@ -98,7 +98,7 @@ const zeichnen = () => kundenImportAnsicht($('#haupt'));
 const neu = () => { planen(); zeichnen(); };
 /** angekreuzte Kündigungen, die im aktuellen Plan noch vorgeschlagen sind (nur mit „vollständig“) */
 const kuendigWahl = P => P && KI.opt.vollstaendig ? P.kuendigen.filter(a => KI.kuendigen.has(a.id)).map(a => a.id) : [];
-const zuruecksetzenWahl = () => { KI.aus.clear(); KI.kuendigen.clear(); KI.aenderungAus.clear(); KI.rueckfragen = {}; KI.filter = 'alle'; KI.suche = ''; KI.seite = 0; KI.opt.vollstaendig = false; KI.opt.korrekturen = {}; KI.opt.zusammen = []; };
+const zuruecksetzenWahl = () => { KI.aus.clear(); KI.kuendigen.clear(); KI.kuendDatei.clear(); KI.aenderungAus.clear(); KI.rueckfragen = {}; KI.filter = 'alle'; KI.suche = ''; KI.seite = 0; KI.opt.vollstaendig = false; KI.opt.korrekturen = {}; KI.opt.zusammen = []; };
 document.addEventListener('change', async e => {
   if (e.target.id !== 'ki-datei') return;
   const f = e.target.files[0]; if (!f) return;
@@ -111,11 +111,13 @@ document.addEventListener('change', async e => {
 });
 A.kiOpt = el => { KI.opt[el.dataset.k] = el.value; neu(); };
 A.kiBlatt = el => { KI.blatt = +el.value; KI.rows = KI.blaetter[KI.blatt].rows; neu(); };
-A.kiKachel = el => { KI.filter = KI.filter === el.dataset.f ? 'alle' : el.dataset.f; KI.seite = 0; zeichnen(); };
+A.kiKachel = el => { if (el.dataset.f === 'kuendigung') { document.getElementById('ki-kuendigen')?.scrollIntoView({ block: 'start' }); return; }   // Vorschläge stehen in der Kündigungsliste, nicht in den Zeilen
+  KI.filter = KI.filter === el.dataset.f ? 'alle' : el.dataset.f; KI.seite = 0; zeichnen(); };
 A.kiSeite = el => { KI.seite = Math.max(0, KI.seite + +el.dataset.s); zeichnen(); $('#ki-suche')?.scrollIntoView?.({ block: 'start' }); };
 A.kiSuche = el => { KI.suche = el.value; clearTimeout(A._ki); A._ki = setTimeout(() => { KI.seite = 0; zeichnen(); const i = $('#ki-suche'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 200); };
 A.kiAus = el => { const z = +el.dataset.z; el.value === 'ja' ? KI.aus.delete(z) : KI.aus.add(z); zeichnen(); };
-A.kiAend = el => { el.checked ? KI.aenderungAus.delete(el.dataset.k) : KI.aenderungAus.add(el.dataset.k); zeichnen(); };
+A.kiAend = el => { if (el.dataset.kd) { el.checked ? (KI.kuendDatei.add(el.dataset.k), KI.aenderungAus.delete(el.dataset.k)) : KI.kuendDatei.delete(el.dataset.k); zeichnen(); return; }   // Kündigung laut Datei: ausdrücklich bestätigen
+  el.checked ? KI.aenderungAus.delete(el.dataset.k) : KI.aenderungAus.add(el.dataset.k); zeichnen(); };
 A.kiRf = el => { KI.rueckfragen[el.dataset.s] = el.value; zeichnen(); };
 A.kiVoll = el => { KI.opt.vollstaendig = el.checked; KI.kuendigen.clear(); neu(); };
 A.kiKuend = el => { el.checked ? KI.kuendigen.add(el.dataset.id) : KI.kuendigen.delete(el.dataset.id); zeichnen(); };
@@ -135,7 +137,7 @@ A.kiKorr = async el => {
   const ok = await dialog(`Zeile ${z.zeile} korrigieren`, `<p class="mut">Die Korrektur gilt nur für diesen Import; die Datei bleibt unverändert.</p><div class="raster">${felder(FELDER_EDIT.map(f => [f, NAMEN[f], 'text', { max: 200 }]), z.roh, 'kk-')}</div>`, {
     breit: true, okText: 'Übernehmen', beiOk: d => { const x = lesen(d), k = {}; for (const f of FELDER_EDIT) if ((x[f] || '') !== (z.roh[f] || '')) k[f] = x[f]; if (Object.keys(k).length) KI.opt.korrekturen[z.zeile] = { ...(KI.opt.korrekturen[z.zeile] || {}), ...k }; }
   });
-  if (ok) { for (const k of [...KI.aenderungAus]) if (k.startsWith(z.zeile + '|')) KI.aenderungAus.delete(k); neu(); }   // Schlüssel hängen an der Anlagenposition: nach der Korrektur neu wählen
+  if (ok) { for (const S_ of [KI.aenderungAus, KI.kuendDatei]) for (const k of [...S_]) if (k.startsWith(z.zeile + '|')) S_.delete(k); neu(); }   // Schlüssel hängen an der Anlagenposition: nach der Korrektur neu wählen
 };
 /** Importieren: neu planen (Bestand seit der Vorschau geändert?), Zusammenfassung mit genauen Zahlen; erst nach „Importieren“ wird geschrieben (Spec 4.8/4.9) */
 A.kiImport = async () => {
@@ -146,7 +148,7 @@ A.kiImport = async () => {
     ${zahlenHtml(L.zahlen, nicht(P), 'ki-zusammenfassung')}${P.wiederSichtbar.length ? `<p class="mut">${mehrzahl(P.wiederSichtbar.length, 'Kunde wird', 'Kunden werden')} wieder sichtbar (wieder eine Anlage mit Vertrag).</p>` : ''}`, { okText: 'Importieren' });
   if (!ok) { zeichnen(); return; }   // Abbrechen: nichts geschrieben, Vorschau bleibt
   const zeilen = P.zeilen.filter(z => (z.status === 'neu' || z.status === 'geaendert') && !KI.aus.has(z.zeile));
-  const r = kundenUebernehmen(P, zeilen, kuendigWahl(P), { rueckfragen: KI.rueckfragen, aenderungAus: KI.aenderungAus });
+  const r = kundenUebernehmen(P, zeilen, kuendigWahl(P), { rueckfragen: KI.rueckfragen, aenderungAus: KI.aenderungAus, kuendigungDatei: KI.kuendDatei });
   if (!r.ok) { toast(r.fehler, 'fehler'); planen(); KI.fehler = r.fehler; zeichnen(); return; }   // nichts übernommen: neu prüfen
   KI.ergebnis = { text: r.text, zahlen: r.zahlen };
   Object.assign(KI, { rows: null, blaetter: [], plan: null, datei: '' }); zuruecksetzenWahl(); KI.opt.technikerWahl = {};
@@ -158,9 +160,9 @@ const SPEICHER = { hol, speichere, alle: art => liste(art), schnappschuss, zurue
 /** Plan übernehmen – ganz oder gar nicht (Spec 4.9): Änderungsliste (importaenderungen.js) prüfen und schreiben (importuebernahme.js).
  *  zeilen: gewählte Zeilen (neu/geändert); kuendigen: angekreuzte Kennungen aus P.kuendigen (Spec 4.6); rueckfragen: {schluessel: wahl} (Standard aus P);
  *  aenderungAus: abgewählte Einzeländerungen (Kennungen siehe importaenderungen.js). → { ok: true, text, zahlen } | { ok: false, fehler } */
-export function kundenUebernehmen(P, zeilen, kuendigen = [], { rueckfragen = {}, aenderungAus = new Set() } = {}) {
+export function kundenUebernehmen(P, zeilen, kuendigen = [], { rueckfragen = {}, aenderungAus = new Set(), kuendigungDatei = new Set() } = {}) {
   const gewaehlt = new Set(zeilen.map(z => z.zeile));
-  const w = { aus: new Set(P.zeilen.filter(z => (z.status === 'neu' || z.status === 'geaendert') && !gewaehlt.has(z.zeile)).map(z => z.zeile)), rueckfragen, kuendigen: new Set(kuendigen), aenderungAus };
+  const w = { aus: new Set(P.zeilen.filter(z => (z.status === 'neu' || z.status === 'geaendert') && !gewaehlt.has(z.zeile)).map(z => z.zeile)), rueckfragen, kuendigen: new Set(kuendigen), aenderungAus, kuendigungDatei: new Set(kuendigungDatei) };
   const L = aenderungenAus(P, w, ctxAus());
   const r = stapel(() => anwenden(L.ops, SPEICHER, { stand: L.stand }));   // synchron: kein Abgleich dazwischen; gebündelt geschrieben (eine Transaktion, eine Meldung)
   if (!r.ok) return r;
@@ -170,7 +172,7 @@ export function kundenUebernehmen(P, zeilen, kuendigen = [], { rueckfragen = {},
   return { ok: true, zahlen: n, text: [`${mehrzahl(n.kundenNeu, 'neuer Kunde', 'neue Kunden')}`, `${mehrzahl(n.objekteNeu, 'neues Objekt', 'neue Objekte')}`, `${mehrzahl(n.anlagenNeu, 'neue Anlage', 'neue Anlagen')}`,
     n.kundenGeaendert ? `${n.kundenGeaendert}× Kundendaten ergänzt` : '', n.kundenUmbenannt ? `${mehrzahl(n.kundenUmbenannt, 'Kunde', 'Kunden')} umbenannt` : '', n.anlagenGeaendert ? `${mehrzahl(n.anlagenGeaendert, 'Anlage', 'Anlagen')} ergänzt/geändert` : '',
     n.objekteGeaendert ? `${mehrzahl(n.objekteGeaendert, 'Objekt', 'Objekte')} ergänzt/geändert` : '', n.typen ? `${mehrzahl(n.typen, 'eigener Anlagentyp', 'eigene Anlagentypen')} angelegt` : '',
-    n.reaktivierungen ? `${mehrzahl(n.reaktivierungen, 'Anlage', 'Anlagen')} wieder unter Vertrag` : '', n.kuendigungen ? `${mehrzahl(n.kuendigungen, 'Anlage', 'Anlagen')} gekündigt` : '',
+    n.reaktivierungen ? `${mehrzahl(n.reaktivierungen, 'Anlage', 'Anlagen')} wieder unter Vertrag` : '', n.kuendigungenDatei ? `${mehrzahl(n.kuendigungenDatei, 'Anlage', 'Anlagen')} laut Datei gekündigt` : '', n.kuendigungenVorschlag ? `${mehrzahl(n.kuendigungenVorschlag, 'Anlage', 'Anlagen')} gekündigt (fehlte in der vollständigen Liste)` : '',
     n.klaerungenNeu ? `${mehrzahl(n.klaerungenNeu, 'Klärungsfall', 'Klärungsfälle')} angelegt` : '', n.klaerungenAktualisiert ? `${mehrzahl(n.klaerungenAktualisiert, 'Klärungsfall', 'Klärungsfälle')} aktualisiert` : ''].filter(Boolean).join(', ') + '.' };
 }
 

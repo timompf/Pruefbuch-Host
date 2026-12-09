@@ -7,11 +7,13 @@
 //   Kundenänderung:  `${zeile}|kunde|${k}`  mit k aus z.kdiff (kname, kz, nrs, kadr)
 //   Anlagenänderung: `${zeile}|${obIndex}|${k}` mit k aus ob.diff (techniker, vertrag – auch Kündigung laut Datei –, zeit, soll, intervall, hersteller, modell, anr,
 //                    knr, ehemalig, reaktivieren, zone, oname, oadr)
+// Kündigung laut Datei (Abschluss 1.6.0, Nutzerentscheidung 07.12.): vorgeschlagen, aber nicht angehakt – ausgeführt nur, wenn ihre Kennung `${zeile}|${obIndex}|vertrag`
+//   in wahl.kuendigungDatei steht (ausdrücklich bestätigt) und nicht in wahl.aenderungAus
 import { OHNE_VERTRAG, mitVertrag, kuendigVermerk as vermerk, kuendigung } from './vertrag.js';
 import { anrKern, adresse, adrVergleich } from './abgleich.js';
 
 export const WAHL_KUNDE = 'kunde';
-export const ZAHLEN = ['kundenNeu', 'kundenGeaendert', 'kundenUmbenannt', 'objekteNeu', 'objekteGeaendert', 'anlagenNeu', 'anlagenGeaendert', 'kuendigungen', 'reaktivierungen', 'klaerungenNeu', 'klaerungenAktualisiert', 'typen'];
+export const ZAHLEN = ['kundenNeu', 'kundenGeaendert', 'kundenUmbenannt', 'objekteNeu', 'objekteGeaendert', 'anlagenNeu', 'anlagenGeaendert', 'kuendigungenDatei', 'kuendigungenVorschlag', 'reaktivierungen', 'klaerungenNeu', 'klaerungenAktualisiert', 'typen'];
 export const leereZahlen = () => Object.fromEntries(ZAHLEN.map(k => [k, 0]));
 const txt = v => String(v ?? '').replace(/\s+/g, ' ').trim();
 const normO = s => String(s ?? '').toLowerCase().replace(/[^0-9a-zäöüß]/g, '');   // Objektname wie bisher in kundenUebernehmen
@@ -38,13 +40,14 @@ export const inhalt = imp => { const x = ohneZeile(imp); if (x && typeof x === '
 /**
  * Änderungsliste aus Plan und Entscheidungen.
  * P: Ergebnis von kundenPlanen. Verarbeitet werden Zeilen mit Status neu/geaendert/vorhanden (vorhanden nur wegen Rückfragen), die nicht in wahl.aus stehen.
- * wahl = { aus: Set<zeile>, rueckfragen: {schluessel: wahl} (Standard: wahl aus P.rueckfragen), kuendigen: Set<id>, aenderungAus: Set<string>, klaerungEntscheidung? (ungenutzt, Task 8) }
+ * wahl = { aus: Set<zeile>, rueckfragen: {schluessel: wahl} (Standard: wahl aus P.rueckfragen), kuendigen: Set<id> (angekreuzte Kündigungsvorschläge), aenderungAus: Set<string>,
+ *          kuendigungDatei: Set<string> (bestätigte Kündigungen laut Datei) }
  * ctx = { hol(id), alle(art), uid(art), datei, datum (JJJJ-MM-TT), zeit (ISO), von, typen (Katalog), eigenerTyp(name), darfTypen, protokoll (Importprotokoll schreiben),
  *         version?(id) – Versionsstempel zur Zeit der Planung (sonst ctx.hol(id)._v) }
  * Ergebnis: { ops, zahlen (vorhergesagt), klaerungen (geschriebene/aktualisierte Fälle), stand: {id: Version} der berührten und vorausgesetzten Bestandsdatensätze }
  */
 export function aenderungenAus(P, wahl = {}, ctx = {}) {
-  const aus = wahl.aus || new Set(), abgewaehlt = wahl.aenderungAus || new Set(), kWahl = wahl.kuendigen || new Set();
+  const aus = wahl.aus || new Set(), abgewaehlt = wahl.aenderungAus || new Set(), kWahl = wahl.kuendigen || new Set(), kDatei = wahl.kuendigungDatei || new Set();
   const rfWahl = Object.fromEntries((P.rueckfragen || []).map(r => [r.schluessel, (wahl.rueckfragen || {})[r.schluessel] || r.wahl]));
   const rfNach = new Map((P.rueckfragen || []).map(r => [r.schluessel, r]));
   const hol = id => ctx.hol ? ctx.hol(id) : null, alle = art => ctx.alle ? ctx.alle(art) : [];
@@ -149,8 +152,8 @@ export function aenderungenAus(P, wahl = {}, ctx = {}) {
       const rf = ob.rueckfrage ? rfNach.get(ob.rueckfrage) : null, rw = rf ? rfWahl[rf.schluessel] : '';
       if (ob.vorhanden) {
         const a = hol(ob.dbId); if (!a) { braucht(ob.dbId); return; }   // inzwischen gelöscht: anwenden lehnt über stand ab
-        const fa = {}, fo = {}, zl = {}, aus1 = k => abgewaehlt.has(`${z.zeile}|${i}|${k}`);
         const kuendDatei = ob.diff.find(d => d.k === 'vertrag' && d.kuendigung);
+        const fa = {}, fo = {}, zl = {}, aus1 = k => abgewaehlt.has(`${z.zeile}|${i}|${k}`) || (k === 'vertrag' && kuendDatei && !kDatei.has(`${z.zeile}|${i}|vertrag`));   // laut Datei: nur bestätigt
         for (const d of ob.diff) {
           if (aus1(d.k)) continue;
           if ((d.k === 'soll' || d.k === 'intervall') && kuendDatei && aus1('vertrag')) continue;   // Quartale und Intervall gehören zur Kündigung laut Datei: mit ihr abgewählt
@@ -159,7 +162,7 @@ export function aenderungenAus(P, wahl = {}, ctx = {}) {
           else fa[d.k] = d.wert;
         }
         if (rf && rf.fall === 'ergaenzen' && rw === 'anr_ergaenzen' && ob.anr && !anrKern(a.anr)) fa.anr = ob.anr;   // Rückfrage: ANr trotz anderem Kunden ergänzen
-        if (fa.vertrag === OHNE_VERTRAG && a.vertrag !== OHNE_VERTRAG) { fa.gekuendigt = kuendigVermerk(a); fa.soll = [false, false, false, false]; zl.kuendigungen = 1; }   // Kündigung laut Datei: bisherigen Stand merken, Quartale immer aus
+        if (fa.vertrag === OHNE_VERTRAG && a.vertrag !== OHNE_VERTRAG) { fa.gekuendigt = kuendigVermerk(a); fa.soll = [false, false, false, false]; zl.kuendigungenDatei = 1; }   // Kündigung laut Datei: bisherigen Stand merken, Quartale immer aus
         if (Object.keys(fa).length) {
           fa.importiert = { ...(a.importiert && typeof a.importiert === 'object' ? a.importiert : {}), zuletzt: { datei, datum, zeile: z.zeile, ...(z.fp ? { fp: z.fp } : {}) } };
           op('anlage', a.id, fa, `Anlage ${a.bez || a.anr || a.id} (Zeile ${z.zeile})`, { anlagenGeaendert: 1, ...zl });
@@ -228,7 +231,7 @@ export function aenderungenAus(P, wahl = {}, ctx = {}) {
   for (const id of kWahl) {
     if (!vorgeschlagen.has(id) || P.optionen?.vollstaendig !== true) continue;   // nur mit Schalter „Diese Liste ist vollständig“
     const a = hol(id); if (!mitVertrag(a)) continue;
-    op('anlage', id, kuendigung(a, { datum, datei, von }), `Anlage ${a.bez || a.anr || id} gekündigt (fehlt in der vollständigen Liste)`, { kuendigungen: 1 });
+    op('anlage', id, kuendigung(a, { datum, datei, von }), `Anlage ${a.bez || a.anr || id} gekündigt (fehlt in der vollständigen Liste)`, { kuendigungenVorschlag: 1 });
   }
   // Klärungsfälle des Plans: Kunden-Fälle immer, Anlagen-Fälle nur, wenn nicht alle ihre Zeilen abgewählt sind
   for (const k of P.klaerungen || []) { if (k.art === 'anlage' && k.zeilen.every(x => aus.has(x))) continue; klaerung(k); }

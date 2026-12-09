@@ -73,8 +73,8 @@ ZEILEN = [   # Zeile 2 … 14 der Datei; erwartetes Ergebnis je Zeile im Komment
 ]
 # erwartete Zähler der Kacheln für diese Datei (Teilimport, Standardauswahl) – aus dem Plan bzw. aus der Änderungsliste (zahlen).
 # Vorhandene Anlagen 2: Zeile 3 und Zeile 5 (deren Objektanschrift steht schon bei Zeile 4 – je Objekt nur einmal, Fix-Runde 1)
-SOLL = {"alle": 13, "kundenNeu": 3, "kundenVorhanden": 5, "kundenGeaendert": 2, "kundenKlaerung": 1, "anlagenNeu": 4, "anlagenVorhanden": 2, "anlagenGeaendert": 3,
-        "anlagenKlaerung": 1, "anrDoppelt": 2, "adrKonflikt": 1, "reaktivierungen": 1, "fehler": 1, "kuendigung": 1}
+SOLL = {"alle": 13, "kundenNeu": 3, "kundenVorhanden": 5, "kundenGeaendert": 2, "kundenKlaerung": 1, "anlagenNeu": 4, "anlagenVorhanden": 2, "anlagenGeaendert": 2,   # Punkt 4: Kündigung laut Datei (Zeile 10) zählt erst nach Bestätigung
+        "anlagenKlaerung": 1, "anrDoppelt": 2, "adrKonflikt": 1, "reaktivierungen": 1, "fehler": 1, "kuendigungDatei": 1, "kuendigung": 0}   # Punkt 4: laut Datei / angekreuzte Vorschläge getrennt
 SPALTEN = ["Status", "Kunde", "Objekt", "ANr", "Anlage", "Vorhanden", "Importiert", "Abweichung", "Aktion", "Zuordnung"]
 
 
@@ -133,7 +133,7 @@ def a_kacheln(ctx, st):
     pruef(ist == SOLL, "Kacheln zeigen die erwarteten Zähler", {k: [ist.get(k), v] for k, v in SOLL.items() if ist.get(k) != v})
     labels = [x.strip() for x in pg.locator("#ki-kacheln .kachel span").all_inner_texts()]
     for t in ["Neue Kunden", "Vorhandene Kunden", "Kunden mit Änderungen", "Mögliche Kundendoppel (Klärung)", "Neue Anlagen", "Vorhandene Anlagen", "Anlagen mit Änderungen",
-              "Mögliche Anlagendoppel (Klärung)", "Doppelte Anlagennummern", "Anschriftenkonflikte", "Reaktivierungen", "Fehler", "Zur Kündigung vorgeschlagen"]:
+              "Mögliche Anlagendoppel (Klärung)", "Doppelte Anlagennummern", "Anschriftenkonflikte", "Reaktivierungen", "Fehler", "Kündigungen laut Datei (zu bestätigen)", "Kündigungsvorschläge angekreuzt"]:
         pruef(t in labels, "Kachel „%s“" % t, labels)
     s = pg.evaluate("async () => { const m = await import('/js/kundenimport.js'); const z = m.kiZustand(); return { summe: z.plan.summe, zahlen: z.zahlen }; }")
     pruef(zahl(pg, "fehler") == s["summe"]["fehler"] and zahl(pg, "kundenVorhanden") == s["summe"]["kundenVorhanden"] and zahl(pg, "anlagenVorhanden") == s["summe"]["anlagenVorhanden"]
@@ -170,8 +170,9 @@ def a_filter(ctx, st):
     kachel(pg, "adrKonflikt").click(); pruef(zeilen(pg) == [9], "Kachel „Anschriftenkonflikte“", zeilen(pg))
     kachel(pg, "reaktivierungen").click(); pruef(zeilen(pg) == [6], "Kachel „Reaktivierungen“", zeilen(pg))
     kachel(pg, "kundenGeaendert").click(); pruef(sorted(zeilen(pg)) == [4, 6], "Kachel „Kunden mit Änderungen“", zeilen(pg))
-    kachel(pg, "kuendigung").click(); pruef(zeilen(pg) == [10], "Kachel „Zur Kündigung vorgeschlagen“ (laut Datei)", zeilen(pg))
-    kachel(pg, "kuendigung").click(); pruef(len(zeilen(pg)) == 13, "erneuter Klick hebt den Filter auf", zeilen(pg))
+    kachel(pg, "kuendigungDatei").click(); pruef(zeilen(pg) == [10], "Kachel „Kündigungen laut Datei“", zeilen(pg))
+    pruef(not pg.locator('tr[data-zeile="10"] input[data-c="kiAend"][data-kd="1"]').is_checked(), "Kündigung laut Datei vorgeschlagen, aber nicht angehakt (Punkt 4)")
+    kachel(pg, "kuendigungDatei").click(); pruef(len(zeilen(pg)) == 13, "erneuter Klick hebt den Filter auf", zeilen(pg))
     pg.fill("#ki-suche", "Gerdes"); pg.wait_for_timeout(500)
     pruef(sorted(zeilen(pg)) == [7, 8] and pg.evaluate("document.activeElement.id") == "ki-suche", "Suche filtert, Eingabefeld behält den Fokus", zeilen(pg))
     kachel(pg, "anlagenNeu").click(); pruef(sorted(zeilen(pg)) == [7, 8], "Suche und Kachel zusammen", zeilen(pg))
@@ -197,7 +198,7 @@ def a_spalten(ctx, st):
     f = {z: farbe(z) for z in (7, 2, 3, 9, 12, 10)}
     pruef("blau" in f[7] and "gelb" in f[2] and "grau" in f[3] and "lila" in f[9] and "rot" in f[12], "Statusfarben: neu blau, geändert gelb, vorhanden grau, Klärung violett, Fehler rot", f)
     pruef(pg.locator('table.k-imp tr[data-zeile="9"] td.ki-status .marke.rot', has_text="Konflikt").count() == 1, "Anschriftenkonflikt rot markiert")
-    pruef(pg.locator('table.k-imp tr[data-zeile="10"] .marke.dunkel', has_text="wird gekündigt").count() >= 1, "Kündigung laut Datei dunkelgrau „wird gekündigt“")
+    pruef(pg.locator('table.k-imp tr[data-zeile="10"] .marke.dunkel', has_text="Kündigung laut Datei").count() >= 1, "Kündigung laut Datei dunkelgrau gekennzeichnet")
     lila = pg.evaluate("getComputedStyle(document.querySelector('table.k-imp tr[data-zeile=\"9\"] td.ki-status .marke.lila')).backgroundColor")
     dunkel = pg.evaluate("getComputedStyle(document.querySelector('table.k-imp .marke.dunkel')).backgroundColor")
     pruef(lila not in ("rgba(0, 0, 0, 0)", "transparent") and dunkel not in ("rgba(0, 0, 0, 0)", "transparent") and lila != dunkel, "Violett und Dunkelgrau haben eigene Farben", [lila, dunkel])
@@ -209,10 +210,12 @@ def a_spalten(ctx, st):
 def a_aenderungen(ctx, st):
     """Einzeln abwählbare Änderungen (Umbenennung, Anschrift ergänzt, Reaktivierung, Kündigung laut Datei); zurückgestellte Zeilen ohne „wird übernommen“."""
     pg = oeffnen(ctx)
-    for k, t in (("6|kunde|kname", "Umbenennung"), ("4|kunde|kadr", "Kundenanschrift ergänzt"), ("4|0|oadr", "Objektanschrift ergänzt"), ("6|0|reaktivieren", "Reaktivierung"), ("10|0|vertrag", "Kündigung laut Datei")):
+    for k, t in (("6|kunde|kname", "Umbenennung"), ("4|kunde|kadr", "Kundenanschrift ergänzt"), ("4|0|oadr", "Objektanschrift ergänzt"), ("6|0|reaktivieren", "Reaktivierung")):
         c = pg.locator('input[data-c="kiAend"][data-k="%s"]' % k)
         pruef(c.count() == 1 and c.is_checked(), "einzeln abwählbar (Standard an): %s" % t)
-    pruef("wird gekündigt" in pg.locator('label:has(input[data-k="10|0|vertrag"])').inner_text(), "Kündigung laut Datei als „wird gekündigt“ gekennzeichnet", pg.locator('label:has(input[data-k="10|0|vertrag"])').inner_text())
+    c = pg.locator('input[data-c="kiAend"][data-k="10|0|vertrag"]')
+    pruef(c.count() == 1 and not c.is_checked() and c.get_attribute("data-kd") == "1", "Kündigung laut Datei einzeln wählbar, Standard NICHT angehakt (Punkt 4)")
+    pruef("Kündigung laut Datei" in pg.locator('label:has(input[data-k="10|0|vertrag"])').inner_text(), "Kündigung laut Datei gekennzeichnet", pg.locator('label:has(input[data-k="10|0|vertrag"])').inner_text())
     pruef("ergänzt" in pg.locator('label:has(input[data-k="4|kunde|kadr"])').inner_text(), "Anschrift „ergänzt“ gekennzeichnet")
     t9 = pg.locator('table.k-imp tr[data-zeile="9"]').inner_text()
     pruef("Zurückgestellt" in t9 and not re.search(r"(?<!nicht )(wird|werden) (als \S+ )?übernommen|übernommen als", t9), "zurückgestellte Zeile ohne „wird übernommen“-Meldungen", t9)
@@ -250,13 +253,13 @@ def a_kuendigung(ctx, st):
     pg.locator("#ki-voll").check()
     K = pg.locator('#ki-kuendigen input[data-c="kiKuend"]')
     pruef(K.count() == 2 and pg.locator('#ki-kuendigen input[data-c="kiKuend"]:checked').count() == 0, "vollständig: 2 Anlagen vorgeschlagen, nichts angekreuzt", K.count())
-    pruef(zahl(pg, "kuendigung") == 3, "Kachel „Zur Kündigung vorgeschlagen“ = Liste + laut Datei", zahl(pg, "kuendigung"))
+    pruef(zahl(pg, "kuendigung") == 0 and zahl(pg, "kuendigungDatei") == 1, "Kacheln getrennt: angekreuzte Kündigungsvorschläge 0, Kündigungen laut Datei 1", [zahl(pg, "kuendigung"), zahl(pg, "kuendigungDatei")])
     h = pg.locator("#ki-fehlerhinweis")
     pruef(h.count() == 1 and "1 Zeile mit Fehlern" in h.inner_text() and "fälschlich vorgeschlagen" in h.inner_text(), "Hinweis über der Liste: Zeilen mit Fehlern", h.inner_text() if h.count() else None)
     d2 = pg.locator("#ki-kuendigen tr", has_text="EMA 7101")
     pruef(d2.locator(".marke", has_text="ähnlicher Kunde").count() == 1 and "Dietrich Metallbau GmbH & Co. KG" in d2.inner_text(), "nur per Hinweis „ähnlicher Kunde“ verbunden: markiert", d2.inner_text())
     pruef(pg.locator("#ki-kuendigen tr", has_text="BMA 8200").locator(".marke", has_text="ähnlicher Kunde").count() == 0, "andere Einträge nicht markiert")
-    pg.locator('[data-a="kiKuendAlle"]').click(); pruef(pg.locator('#ki-kuendigen input[data-c="kiKuend"]:checked').count() == 2, "„alle“")
+    pg.locator('[data-a="kiKuendAlle"]').click(); pruef(pg.locator('#ki-kuendigen input[data-c="kiKuend"]:checked').count() == 2 and zahl(pg, "kuendigung") == 2, "„alle“ (Kachel zählt die angekreuzten)", zahl(pg, "kuendigung"))
     pg.locator('[data-a="kiKuendKeine"]').click(); pruef(pg.locator('#ki-kuendigen input[data-c="kiKuend"]:checked').count() == 0, "„keine“")
     pg.locator("#ki-kuendigen tr", has_text="BMA 8200").locator("input").check()
     pruef(pg.locator('#ki-kuendigen input[data-c="kiKuend"]:checked').count() == 1, "einzeln angekreuzt")
@@ -300,12 +303,13 @@ def a_uebernahme(ctx, st):
     pg.locator('input[data-c="kiAend"][data-k="6|kunde|kname"]').uncheck()           # Umbenennung abgewählt
     pg.locator('#ki-rueckfragen tr[data-zeile="11"] select[data-c="kiRf"]').select_option("spaeter")   # Rückfrage: später
     pg.locator("#ki-voll").check(); pg.locator("#ki-kuendigen tr", has_text="BMA 8200").locator("input").check()
+    pg.locator('tr[data-zeile="10"] input[data-c="kiAend"][data-kd="1"]').check()   # Kündigung laut Datei ausdrücklich bestätigt (Punkt 4)
     soll = pg.evaluate("async () => (await import('/js/kundenimport.js')).kiZustand().zahlen")
     pg.locator('[data-a="kiImport"]').click()
     d = pg.locator("dialog[open]")
     expect(d.locator("#ki-zusammenfassung")).to_be_visible()
-    zs = {x: int(d.locator('#ki-zusammenfassung tr[data-z="%s"] td.zahl' % x).inner_text()) for x in ("kundenNeu", "objekteNeu", "anlagenNeu", "anlagenGeaendert", "kundenGeaendert", "kuendigungen", "reaktivierungen", "klaerungenNeu")}
-    pruef(all(zs[k] == soll[k] for k in zs) and zs["kundenNeu"] == 2 and zs["anlagenNeu"] == 3 and zs["kuendigungen"] == 2 and zs["klaerungenNeu"] == 3,
+    zs = {x: int(d.locator('#ki-zusammenfassung tr[data-z="%s"] td.zahl' % x).inner_text()) for x in ("kundenNeu", "objekteNeu", "anlagenNeu", "anlagenGeaendert", "kundenGeaendert", "kuendigungenDatei", "kuendigungenVorschlag", "reaktivierungen", "klaerungenNeu")}
+    pruef(all(zs[k] == soll[k] for k in zs) and zs["kundenNeu"] == 2 and zs["anlagenNeu"] == 3 and zs["kuendigungenDatei"] == 1 and zs["kuendigungenVorschlag"] == 1 and zs["klaerungenNeu"] == 3,
           "Zusammenfassung: genaue Zahlen je Aktion (= Änderungsliste)", [zs, soll])
     pruef(d.locator('#ki-zusammenfassung tr[data-z="fehler"] td.zahl').inner_text().strip() == "1", "Zusammenfassung nennt nicht übernommene Fehlerzeilen")
     pruef(bestand(pg) == vorher, "vor der Bestätigung nichts geschrieben")
@@ -313,10 +317,11 @@ def a_uebernahme(ctx, st):
     pruef(bestand(pg) == vorher and pg.locator("#ki-ergebnis").count() == 0 and pg.locator("table.k-imp").count() == 1, "Abbrechen: Bestand unverändert, Vorschau bleibt")
     pg.locator('[data-a="kiImport"]').click(); pg.locator("dialog[open] button[value=ok]").last.click()
     expect(pg.locator("#ki-ergebnis")).to_be_visible(); pg.wait_for_timeout(500)
-    erg = {x: int(pg.locator('#ki-ergebnis tr[data-z="%s"] td.zahl' % x).inner_text()) for x in ("kundenNeu", "objekteNeu", "anlagenNeu", "kuendigungen", "reaktivierungen", "klaerungenNeu", "kundenUmbenannt")}
+    erg = {x: int(pg.locator('#ki-ergebnis tr[data-z="%s"] td.zahl' % x).inner_text()) for x in ("kundenNeu", "objekteNeu", "anlagenNeu", "kuendigungenDatei", "kuendigungenVorschlag", "reaktivierungen", "klaerungenNeu", "kundenUmbenannt")}
     nach = json.loads(bestand(pg)); vor = json.loads(vorher)
     tats = {"kundenNeu": len(nach["k"]) - len(vor["k"]), "objekteNeu": len(nach["o"]) - len(vor["o"]), "anlagenNeu": len(nach["a"]) - len(vor["a"]), "klaerungenNeu": len(nach["kl"]) - len(vor["kl"]),
-            "kuendigungen": len([a for a in nach["a"] if a.get("vertrag") == KW and (a.get("gekuendigt") or {}).get("datei") == "kundenliste-test.xlsx"]),
+            "kuendigungenDatei": len([a for a in nach["a"] if a.get("vertrag") == KW and (a.get("gekuendigt") or {}).get("datei") == "kundenliste-test.xlsx" and a.get("anr") == "8100"]),
+            "kuendigungenVorschlag": len([a for a in nach["a"] if a.get("vertrag") == KW and (a.get("gekuendigt") or {}).get("datei") == "kundenliste-test.xlsx" and a.get("anr") != "8100"]),
             "reaktivierungen": len([a for a in nach["a"] if a["id"] == "ic1" and a.get("vertrag") == "Basis"]), "kundenUmbenannt": len([k for k in nach["k"] if k["id"] == "ik3" and k["name"] != "Cordes Bau AG"])}
     pruef(erg == tats, "Ergebnis = tatsächlich geschriebene Datensätze", [erg, tats])
     pruef(all(erg[k] == zs.get(k, erg[k]) for k in erg), "Ergebnis mit denselben Zahlen wie die Zusammenfassung", [erg, zs])
@@ -424,6 +429,7 @@ def a_fix1(ctx, st):
     pg.locator('table.k-imp tr[data-zeile="%s"] [data-a="kiKorr"]' % z).click(); pg.locator("dialog[open] button[value=ok]").last.click(); pg.wait_for_timeout(400)
     pruef(pg.locator('input[data-k="%s"]' % k).is_checked(), "nach „Korrigieren“ ist die Abwahl der Zeile zurückgesetzt")
     pg.locator('input[data-k="%s"]' % k).uncheck()
+    pg.locator('input[data-c="kiAend"][data-k="4|0|vertrag"]').check()   # Kündigung laut Datei ausdrücklich bestätigen (Punkt 4: Standard nicht angehakt)
     # Zusammenfassung am Handy kompakt (Tabelle, keine Karten)
     pg.set_viewport_size({"width": 390, "height": 844}); pg.wait_for_timeout(300)
     pg.locator('[data-a="kiImport"]').click(); pg.wait_for_timeout(300)
@@ -741,7 +747,7 @@ def a_testlisten(ctx, st):
         W = L["erwartet"]; zz = z["zahlen"]
         beob = {"kundenNeu": zz["kundenNeu"], "objekteNeu": zz["objekteNeu"], "anlagenNeu": zz["anlagenNeu"], "anlagenGeaendert": zz["anlagenGeaendert"], "kundenGeaendert": zz["kundenGeaendert"], "reaktivierungen": zz["reaktivierungen"],
                 "klaerungenNeu": zz["klaerungenNeu"], "rueckfragen": z["rf"], "kuendigungVorgeschlagen": len([x for x in z["kuend"] if x not in vorher]),   # Anlagen aus früheren Abschnitten (vorher) zählen nicht
-                 "kuendigungLautDatei": zz["kuendigungen"], "fehlerzeilen": z["fehler"]}
+                 "kuendigungLautDatei": zahl(pg, "kuendigungDatei"), "fehlerzeilen": z["fehler"]}   # Punkt 4: laut Datei vorgeschlagen (nicht angehakt, Politik „spaeter“)
         soll = {k: W[k] for k in beob}
         pruef(beob == soll, "%s: Zahlen der Vorschau = Simulator (neue Kunden/Anlagen, Klärungsfälle, Rückfragen, Kündigungsvorschläge)" % name, [beob, soll])
         erg.append({"liste": name, "erwartet": soll, "beobachtet": beob})
