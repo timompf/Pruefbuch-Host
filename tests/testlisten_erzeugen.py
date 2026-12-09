@@ -1,6 +1,6 @@
 """Testlisten im Schema „Wartungsplan_test.xlsx“ erzeugen (nur erfundene Testdaten, keine Kundendaten).
 Aufruf: python3 tests/testlisten_erzeugen.py [--seed N] [--ziel ORDNER] [--json export.json]
-  ohne --json: der Export wird mit  node tests/testlisten_export.mjs  (Generator + Simulator, Politik „spaeter“) frisch erzeugt.
+  ohne --json: der Export wird mit  node tests/testlisten_export.mjs  (Testdaten-Generator + Referenzlauf der Planung und Übernahme, Politik „spaeter“) frisch erzeugt.
 Schreibt in den Zielordner (Standard tests/ergebnisse/testlisten):
   00 Grundbestand Servicebuch-Export.json   Bestand vor dem ersten Import (Import über Einstellungen › Datenübernahme)
   01 … 12 Wartungsplan Test.xlsx            Blatt „Wartungsplan“, Kopfzeile mit den 18 Spalten (8. „Typ“ = Anlagentyp, 18. „Typ“ = Typ der Zentrale)
@@ -94,6 +94,7 @@ def schreibe(E, ziel):
           "- Fehlerzeile: Zeile mit einem Fehler (z. B. ohne Kundenname, unplausible Zahl); wird nicht übernommen und in der Vorschau gemeldet – das ist gewollt.",
           "- Vollständige Liste / Teilliste: Eine vollständige Liste enthält alle Anlagen mit Vertrag; nur dann dürfen fehlende Anlagen zur Kündigung vorgeschlagen werden (Schalter „Diese Liste ist vollständig“). Eine Teilliste enthält nur einen Teil der Kunden; fehlende Anlagen bleiben unverändert.",
           "- Kündigungsvorschlag: Anlage mit Vertrag, die in einer vollständigen Liste fehlt. Sie wird nur gekündigt, wenn man sie ausdrücklich ankreuzt; in diesem Test wird nichts angekreuzt.",
+          "- Kündigungsvermerk: Bei jeder Kündigung (angekreuzter Vorschlag oder bestätigte Kündigung laut Datei) merkt sich das Programm an der Anlage Datum, Datei, wer gekündigt hat und den Stand davor (Vertrag, Wartungsfelder, Intervall, Startmonat). Der Vermerk bleibt auch nach einer Reaktivierung erhalten; mit ihm lässt sich der frühere Vertrag wiederherstellen.",
           "- Kündigung laut Datei: In der Liste steht bei der Anlage der Vertrag „Kein Wartungsvertrag“. Sie wird vorgeschlagen, ist aber nicht angehakt; gekündigt wird erst, wenn man das Häkchen in der Zeile setzt (in diesem Test nicht).", "",
           "Nur für Entwickler", "-----------------",
           "- Erzeugen der Dateien: python3 tests/testlisten_erzeugen.py [--seed N]   (Seed %d; Datenexport: %s)" % (E["seed"], E["befehl"].replace("<datei>", "export.json")),
