@@ -766,5 +766,32 @@ const anlagenVon = (s, kid) => { const o = s.alle('objekt').filter(x => x.kunde 
   const P = planen(s, rows), A = aenderungenAus(P, wahlStandard(P), ctxFuer(s));
   pruefe(r.ok && [k.nr, ...(k.nrs || [])].includes('18291') && !A.ops.length, 'R5 Nr. ergänzt bei Name+Anschrift-Treffer: Wiederholung ohne Änderung', [k, A.ops.map(o => `${o.op} ${o.art}: ${o.grund} ${JSON.stringify(o.felder)}`)]);
 }
+// ---------- Abschluss 1.6.0, Punkt 13
+{ // T4: ehemalige Anlage, Datei „Kein Wartungsvertrag“ → bestätigt: ehemalig:false + Kündigungsvermerk; unbestätigt: nichts (bleibt ehemalig, kein Vertrag reaktiviert)
+  const start = () => speicherNeu([{ id: 'k1', art: 'kunde', d: { name: 'Delta GmbH', nr: '400', strasse: 'Weg 1', plz: '30159', ort: 'Hannover' } },
+    { id: 'o1', art: 'objekt', d: { kunde: 'k1', name: 'Lager', strasse: 'Weg 1', plz: '30159', ort: 'Hannover' } },
+    { id: 'a1', art: 'anlage', d: { objekt: 'o1', typ: 'BMA', anr: '601', bez: 'BMA 601', vertrag: 'Basis', ehemalig: true, soll: [true, true, true, true] } }]);
+  let s = start(); const rows = [z('Delta GmbH', '400', 'Lager', { anr: '601', vertrag: OHNE })], zl = planen(s, rows).zeilen[0].zeile;
+  let x = importiere(s, rows, { wahl: { kuendigungDatei: new Set([`${zl}|0|vertrag`]) } }), a = s.hol('a1');
+  pruefe(x.r.ok && a.ehemalig === false && a.vertrag === OHNE && a.gekuendigt?.vorher?.vertrag === 'Basis' && JSON.stringify(a.soll) === '[false,false,false,false]', 'T4: ehemalige Anlage + Datei „Kein Wartungsvertrag“ (bestätigt) → ehemalig:false + Kündigungsvermerk', a);
+  s = start(); x = importiere(s, rows); a = s.hol('a1');
+  pruefe(x.r.ok && a.ehemalig === true && a.vertrag === 'Basis' && !a.gekuendigt, 'T4: unbestätigt → Anlage bleibt ehemalig (kein stilles Zurückholen unter Vertrag)', a);
+}
+{ // T9: Herkunftstreffer im ANr-Pfad, während eine andere Zeile derselben Datei mit derselben Anlage als Kandidat Klärungsfall ist – Verhalten festgehalten:
+  // die Zeile mit gleichem Inhalt wie bei der Anlage (Herkunft, gleiche Datei, gleicher Tag) ist sicher; die andere bleibt Klärungsfall mit beiden Anlagen; keine Datenänderung
+  const s = speicherNeu([{ id: 'k1', art: 'kunde', d: { name: 'Herkunft GmbH', nr: '500', strasse: 'Weg 1', plz: '30159', ort: 'Hannover' } },
+    { id: 'o1', art: 'objekt', d: { kunde: 'k1', name: 'Halle', strasse: 'Weg 1', plz: '30159', ort: 'Hannover' } },
+    { id: 'a1', art: 'anlage', d: { objekt: 'o1', typ: 'BMA', anr: '700', bez: 'BMA 700', vertrag: 'Basis', techniker: 'Jörg Müller', soll: [true, true, true, true] } },
+    { id: 'a2', art: 'anlage', d: { objekt: 'o1', typ: 'BMA', anr: '700', bez: 'BMA 700', vertrag: 'Basis', techniker: 'Jörg Müller', soll: [true, true, true, true] } }]);
+  const rows = [z('Herkunft GmbH', '500', 'Halle', { anr: '700', vertrag: 'Basis', tech: 'Jörg Müller' }), z('Herkunft GmbH', '500', 'Halle', { anr: '700', vertrag: 'Basis', tech: 'Anna Fischer' })];
+  const fp = planen(s, rows).zeilen[0].fp;
+  s.speichere('anlage', 'a1', { importiert: { datei: 'liste.xlsx', datum: '2026-12-06', zeile: 2, fp } });
+  const P = planen(s, rows, { herkunft: { datei: 'liste.xlsx', datum: '2026-12-06' } }), [z1, z2] = P.zeilen;
+  pruefe(z1.ob[0].zuordnung.stufe === 'sicher' && z1.ob[0].dbId === 'a1' && /Herkunft/.test(z1.ob[0].zuordnung.erkanntUeber || ''), 'T9: Zeile mit gleichem Inhalt (Herkunft) → sicher a1', z1.ob[0].zuordnung);
+  pruefe(z2.ob[0].zuordnung.stufe === 'klaerung' && z2.ob[0].zuordnung.kandidaten.includes('a1') && z2.ob[0].zuordnung.kandidaten.includes('a2'), 'T9: andere Zeile Klärungsfall mit beiden Anlagen (auch der per Herkunft zugeordneten)', z2.ob[0].zuordnung);
+  const A = aenderungenAus(P, wahlStandard(P), ctxFuer(s));
+  pruefe(!A.ops.some(o => o.art !== 'klaerung'), 'T9: keine Datenänderung (nur der Klärungsfall)', A.ops.map(o => `${o.op} ${o.art} ${o.id}`));
+}
+
 console.log(`Übernahme: ${ok} bestanden, ${nok} fehlgeschlagen`);
 process.exit(nok ? 1 : 0);
