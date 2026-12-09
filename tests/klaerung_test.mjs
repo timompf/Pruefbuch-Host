@@ -472,5 +472,18 @@ for (const [akt, ohneNr] of ['zusammen', 'links', 'rechts', 'beide'].flatMap(a =
   pruefe(A3.ops.length === 0, `P1e ${akt_}: Wiederholung danach ohne Änderung`, A3.ops.map(o => o.art + ':' + o.grund));
 }
 
+// ---------- Abschluss-Korrekturwelle 1.6.0, Punkt 11: „wieder offen“ und „aktualisiert“ getrennt gezählt
+{
+  const zahlenVon = (s, rows) => { const P = kundenPlanen([H, ...rows], { einheit: 'min' }, dbAus(s));
+    const A = aenderungenAus(P, { aus: new Set(), rueckfragen: {}, kuendigen: new Set(), aenderungAus: new Set() }, { hol: s.hol, alle: s.alle, uid: art => `${art[0]}z${++zaehler}`, datei: 'liste.xlsx', datum: '2026-12-07', zeit: '2026-12-07 10:00:00', von: 'Anna Admin', typen: TYPEN, darfTypen: false, protokoll: false });
+    const r = anwenden(A.ops, s, { stand: A.stand }); return { vor: A.zahlen, nach: r.zahlen }; };
+  let s = speicherNeu(BESTAND3()); importiere(s, ROWS3);
+  let n = zahlenVon(s, ROWS3b);   // offener Fall, andere Daten → aktualisiert
+  pruefe(n.vor.klaerungenAktualisiert === 1 && n.vor.klaerungenWiederOffen === 0 && n.nach.klaerungenAktualisiert === 1, 'P11: offener Fall mit anderen Daten = „aktualisiert“, nicht „wieder offen“', n);
+  s = speicherNeu(BESTAND3()); importiere(s, ROWS3); KL.entscheiden(fall(s, x => x.art === 'kunde'), 'links', {}, s, ctxFuer(s));
+  n = zahlenVon(s, ROWS3b);       // entschiedener Fall, andere Daten → wieder offen
+  pruefe(n.vor.klaerungenWiederOffen === 1 && n.vor.klaerungenAktualisiert === 0 && n.nach.klaerungenWiederOffen === 1, 'P11: entschiedener Fall mit anderen Daten = „wieder offen“', n);
+}
+
 console.log(`Klärungsliste: ${ok} bestanden, ${nok} fehlgeschlagen`);
 process.exit(nok ? 1 : 0);

@@ -27,11 +27,12 @@ export const KACHELN = [
   ['kundenNeu', 'Neue Kunden', 'blau', (P, n) => n.kundenNeu, z => !z.kundeDb && schreibt(z) && z.kunde.stufe !== 'klaerung'],
   ['kundenVorhanden', 'Vorhandene Kunden', 'grau', P => P.summe.kundenVorhanden, z => !!z.kundeDb && z.status !== 'fehler'],
   ['kundenGeaendert', 'Kunden mit Änderungen', 'gelb', (P, n) => n.kundenGeaendert, z => z.kdiff.length > 0 && z.status !== 'fehler'],
-  ['kundenKlaerung', 'Mögliche Kundendoppel (Klärung)', 'lila', P => P.klaerungen.filter(k => k.art === 'kunde').length, z => z.kunde.stufe === 'klaerung'],
+  // Punkt 11: Zähler = Zahl der Zeilen, die der Filter zeigt (nicht die Zahl der Fälle – ein Fall kann mehrere Zeilen haben)
+  ['kundenKlaerung', 'Mögliche Kundendoppel (Klärung)', 'lila', P => P.zeilen.filter(z => z.kunde.stufe === 'klaerung').length, z => z.kunde.stufe === 'klaerung'],
   ['anlagenNeu', 'Neue Anlagen', 'blau', (P, n) => n.anlagenNeu, z => schreibt(z) && z.ob.some(o => !o.vorhanden && !o.doppelt && !zurueck(o))],
   ['anlagenVorhanden', 'Vorhandene Anlagen', 'grau', P => P.summe.anlagenVorhanden, z => z.status !== 'fehler' && z.status !== 'klaerung' && z.ob.some(o => o.vorhanden && !o.diff.length)],
   ['anlagenGeaendert', 'Anlagen mit Änderungen', 'gelb', (P, n) => n.anlagenGeaendert, z => z.status !== 'fehler' && z.ob.some(o => o.diff.some(d => d.ziel !== 'objekt'))],
-  ['anlagenKlaerung', 'Mögliche Anlagendoppel (Klärung)', 'lila', P => P.summe.anlagenKlaerung, z => z.status !== 'fehler' && z.kunde.stufe !== 'klaerung' && z.ob.some(o => !o.doppelt && zurueck(o))],
+  ['anlagenKlaerung', 'Mögliche Anlagendoppel (Klärung)', 'lila', P => P.zeilen.filter(z => z.status !== 'fehler' && z.kunde.stufe !== 'klaerung' && z.ob.some(o => !o.doppelt && zurueck(o))).length, z => z.status !== 'fehler' && z.kunde.stufe !== 'klaerung' && z.ob.some(o => !o.doppelt && zurueck(o))],
   ['anrDoppelt', 'Doppelte Anlagennummern', 'gelb', P => P.rueckfragen.length, z => z.status !== 'fehler' && z.ob.some(o => o.rueckfrage)],
   ['adrKonflikt', 'Anschriftenkonflikte', 'rot', P => P.zeilen.filter(z => z.m.some(([s]) => s === 'konflikt')).length, z => z.m.some(([s]) => s === 'konflikt')],
   ['reaktivierungen', 'Reaktivierungen', 'blau', (P, n) => n.reaktivierungen, z => z.status !== 'fehler' && z.ob.some(o => o.diff.some(d => d.k === 'reaktivieren'))],
@@ -164,7 +165,7 @@ export function kuendigungHtml(P, gewaehlt, vollstaendig) {
 /** Zahlen je Aktion (Zusammenfassung vor und Ergebnis nach der Übernahme, gleiche Zeilen) */
 export const AKTIONEN = [['kundenNeu', 'Neue Kunden'], ['kundenGeaendert', 'Kunden ergänzt/geändert'], ['kundenUmbenannt', 'davon umbenannt'], ['objekteNeu', 'Neue Objekte'], ['objekteGeaendert', 'Objekte ergänzt/geändert'],
   ['anlagenNeu', 'Neue Anlagen'], ['anlagenGeaendert', 'Anlagen ergänzt/geändert'], ['reaktivierungen', 'Anlagen wieder unter Vertrag'], ['kuendigungenDatei', 'Kündigungen laut Datei (bestätigt)'], ['kuendigungenVorschlag', 'Angekreuzte Kündigungsvorschläge (vollständige Liste)'],
-  ['klaerungenNeu', 'Neue Klärungsfälle'], ['klaerungenAktualisiert', 'Klärungsfälle wieder offen'], ['typen', 'Eigene Anlagentypen']];
+  ['klaerungenNeu', 'Neue Klärungsfälle'], ['klaerungenAktualisiert', 'Offene Klärungsfälle aktualisiert'], ['klaerungenWiederOffen', 'Entschiedene Klärungsfälle wieder offen (andere Daten)'], ['typen', 'Eigene Anlagentypen']];
 export const NICHT = [['fehler', 'Zeilen mit Fehler (nicht übernommen)'], ['aus', 'Zeilen abgewählt'], ['klaerung', 'Zeilen zurückgestellt (Klärung)']];
 export function zahlenHtml(n, nicht = null, id = '') {
   const zeile = ([k, t]) => `<tr data-z="${k}" class="${n[k] || nicht?.[k] ? '' : 'null'}"><td>${t}</td><td class="zahl">${n[k] ?? nicht?.[k] ?? 0}</td></tr>`;

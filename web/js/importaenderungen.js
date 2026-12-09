@@ -13,7 +13,7 @@ import { OHNE_VERTRAG, mitVertrag, kuendigVermerk as vermerk, kuendigung } from 
 import { anrKern, adresse, adrVergleich } from './abgleich.js';
 
 export const WAHL_KUNDE = 'kunde';
-export const ZAHLEN = ['kundenNeu', 'kundenGeaendert', 'kundenUmbenannt', 'objekteNeu', 'objekteGeaendert', 'anlagenNeu', 'anlagenGeaendert', 'kuendigungenDatei', 'kuendigungenVorschlag', 'reaktivierungen', 'klaerungenNeu', 'klaerungenAktualisiert', 'typen'];
+export const ZAHLEN = ['kundenNeu', 'kundenGeaendert', 'kundenUmbenannt', 'objekteNeu', 'objekteGeaendert', 'anlagenNeu', 'anlagenGeaendert', 'kuendigungenDatei', 'kuendigungenVorschlag', 'reaktivierungen', 'klaerungenNeu', 'klaerungenAktualisiert', 'klaerungenWiederOffen', 'typen'];
 export const leereZahlen = () => Object.fromEntries(ZAHLEN.map(k => [k, 0]));
 const txt = v => String(v ?? '').replace(/\s+/g, ' ').trim();
 const normO = s => String(s ?? '').toLowerCase().replace(/[^0-9a-zäöüß]/g, '');   // Objektname wie bisher in kundenUebernehmen
@@ -110,7 +110,7 @@ export function aenderungenAus(P, wahl = {}, ctx = {}) {
     const aktivId = id => { const x = id && hol(id); return x && !x.zusammengefuehrt ? id : ''; }, vz = aktivId(vorh.entscheidung?.ziel) || aktivId(vorh.realisiert);
     const felder = { quelle, grund: k.grund, zeilen: [...k.zeilen], import: klon(k.import), optionen, kandidaten: vz ? [...new Set([...kandAlle, vz])].sort() : kandAlle, ...(vz ? { vorschlag: vz } : {}), status: 'offen', entscheidung: null,
       verlauf: [...(vorh.verlauf || []), { datum: zeit, von, was: `erneut importiert aus „${datei}“ mit abweichenden Daten – wieder offen`, entscheidung: vorh.entscheidung ?? null }] };
-    op('klaerung', vorh.id, felder, `Klärungsfall „${k.grund}“ wieder offen`, { klaerungenAktualisiert: 1 }); klaerungen.push({ ...vorh, ...felder });
+    op('klaerung', vorh.id, felder, `Klärungsfall „${k.grund}“ wieder offen`, { klaerungenWiederOffen: 1 }); klaerungen.push({ ...vorh, ...felder });
   };
 
   const kunden = {}, objekte = {}, neuO = new Set(), neuAnlage = new Map(), neuMitAnr = new Map(), spaeterFaelle = [];

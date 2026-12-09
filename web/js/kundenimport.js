@@ -88,7 +88,7 @@ export function kundenImportAnsicht(el = $('#haupt')) {
       <div class="werkzeug"><input type="search" id="ki-suche" placeholder="Suchen: Kunde, Kunden-Nr., Objekt, Anlagennummer, Typ, Techniker …" value="${esc(KI.suche)}" data-i="kiSuche" aria-label="Zeilen suchen"></div>
       ${tabelleHtml(Z.slice(KI.seite * JE_SEITE, (KI.seite + 1) * JE_SEITE), { aus: KI.aus, aenderungAus: KI.aenderungAus, kuendDatei: KI.kuendDatei, rueckfragen: KI.rueckfragen }, P)}
       <div class="werkzeug ki-seiten" id="ki-seiten"><button class="b" data-a="kiSeite" data-s="-1" ${KI.seite ? '' : 'disabled'}>‹ Zurück</button><span>Seite ${KI.seite + 1} von ${seiten} · ${mehrzahl(Z.length, 'Zeile', 'Zeilen')}</span><button class="b" data-a="kiSeite" data-s="1" ${KI.seite < seiten - 1 ? '' : 'disabled'}>Weiter ›</button></div>`;
-    const nz = P.zeilen.filter(z => (z.status === 'neu' || z.status === 'geaendert') && !KI.aus.has(z.zeile)).length, kl = n.klaerungenNeu + n.klaerungenAktualisiert;
+    const nz = P.zeilen.filter(z => (z.status === 'neu' || z.status === 'geaendert') && !KI.aus.has(z.zeile)).length, kl = n.klaerungenNeu + n.klaerungenAktualisiert + n.klaerungenWiederOffen;
     h += `<div class="weiterleiste"><button class="b" data-a="kiVerwerfen">Verwerfen</button><button class="b primaer" data-a="kiImport" ${L.ops.length || F.darf(2) ? '' : 'disabled'}>Importieren (${L.ops.length ? '' : 'keine Änderungen – nur Protokolleintrag, '}${mehrzahl(nz, 'Zeile', 'Zeilen')}${n.kuendigungenDatei + n.kuendigungenVorschlag ? `, ${n.kuendigungenDatei + n.kuendigungenVorschlag} gekündigt` : ''}${kl ? `, ${mehrzahl(kl, 'Klärungsfall', 'Klärungsfälle')}` : ''})</button></div>`;
   }
   h += protokollHtml(!P);
@@ -176,7 +176,7 @@ export function kundenUebernehmen(P, zeilen, kuendigen = [], { rueckfragen = {},
     n.kundenGeaendert ? `${n.kundenGeaendert}× Kundendaten ergänzt` : '', n.kundenUmbenannt ? `${mehrzahl(n.kundenUmbenannt, 'Kunde', 'Kunden')} umbenannt` : '', n.anlagenGeaendert ? `${mehrzahl(n.anlagenGeaendert, 'Anlage', 'Anlagen')} ergänzt/geändert` : '',
     n.objekteGeaendert ? `${mehrzahl(n.objekteGeaendert, 'Objekt', 'Objekte')} ergänzt/geändert` : '', n.typen ? `${mehrzahl(n.typen, 'eigener Anlagentyp', 'eigene Anlagentypen')} angelegt` : '',
     n.reaktivierungen ? `${mehrzahl(n.reaktivierungen, 'Anlage', 'Anlagen')} wieder unter Vertrag` : '', n.kuendigungenDatei ? `${mehrzahl(n.kuendigungenDatei, 'Anlage', 'Anlagen')} laut Datei gekündigt` : '', n.kuendigungenVorschlag ? `${mehrzahl(n.kuendigungenVorschlag, 'Anlage', 'Anlagen')} gekündigt (fehlte in der vollständigen Liste)` : '',
-    n.klaerungenNeu ? `${mehrzahl(n.klaerungenNeu, 'Klärungsfall', 'Klärungsfälle')} angelegt` : '', n.klaerungenAktualisiert ? `${mehrzahl(n.klaerungenAktualisiert, 'Klärungsfall', 'Klärungsfälle')} aktualisiert` : ''].filter(Boolean).join(', ') + '.' };
+    n.klaerungenNeu ? `${mehrzahl(n.klaerungenNeu, 'Klärungsfall', 'Klärungsfälle')} angelegt` : '', n.klaerungenAktualisiert ? `${mehrzahl(n.klaerungenAktualisiert, 'Klärungsfall', 'Klärungsfälle')} aktualisiert` : '', n.klaerungenWiederOffen ? `${mehrzahl(n.klaerungenWiederOffen, 'entschiedener Klärungsfall', 'entschiedene Klärungsfälle')} wieder offen` : ''].filter(Boolean).join(', ') + '.' };
 }
 
 A.kiAusgabe = async () => {

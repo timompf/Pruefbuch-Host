@@ -167,6 +167,9 @@ def a_filter(ctx, st):
     kachel(pg, "anrDoppelt").click(); pruef(sorted(zeilen(pg)) == [5, 11], "Kachel „Doppelte Anlagennummern“", zeilen(pg))
     kachel(pg, "kundenKlaerung").click(); pruef(zeilen(pg) == [9], "Kachel „Mögliche Kundendoppel“", zeilen(pg))
     kachel(pg, "anlagenKlaerung").click(); pruef(zeilen(pg) == [14], "Kachel „Mögliche Anlagendoppel“", zeilen(pg))
+    for k in ("kundenKlaerung", "anlagenKlaerung"):   # Punkt 11: Zähler = gefilterte Zeilen
+        if kachel(pg, k).get_attribute("aria-pressed") != "true": kachel(pg, k).click()
+        pruef(zahl(pg, k) == len(zeilen(pg)), "Kachel %s zählt die Zeilen, die ihr Filter zeigt" % k, [zahl(pg, k), zeilen(pg)])
     kachel(pg, "adrKonflikt").click(); pruef(zeilen(pg) == [9], "Kachel „Anschriftenkonflikte“", zeilen(pg))
     kachel(pg, "reaktivierungen").click(); pruef(zeilen(pg) == [6], "Kachel „Reaktivierungen“", zeilen(pg))
     kachel(pg, "kundenGeaendert").click(); pruef(sorted(zeilen(pg)) == [4, 6], "Kachel „Kunden mit Änderungen“", zeilen(pg))
