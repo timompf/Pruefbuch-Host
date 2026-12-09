@@ -105,7 +105,7 @@ const abdruck = p => ({
   zeilen: p.zeilen.map(z => [z.zeile, z.status, z.kunde.stufe, z.kundeDb, z.kunde.kandidaten, z.kunde.grund, z.m,
     z.ob.map(o => [o.typ, o.anr, o.doppelt, o.dbId, o.vorhanden, o.imObjekt, o.rueckfrage || '', o.zuordnung && [o.zuordnung.stufe, o.zuordnung.kandidaten, o.zuordnung.grund, o.zuordnung.erkanntUeber, o.zuordnung.hinweise], o.diff]), z.kdiff]),
   klaerungen: p.klaerungen.map(k => [k.schluessel, k.grund, k.zeilen, k.kandidaten]), rueckfragen: p.rueckfragen.map(r => [r.schluessel, r.fall, r.wahl, r.vorhanden.id]),
-  aehnlich: p.aehnlich, konflikte: p.konflikte, fehlend: p.fehlend.map(a => a.id), kuendigen: p.kuendigen.map(a => a.id), wiederSichtbar: p.wiederSichtbar, summe: p.summe, glob: p.glob,
+  aehnlich: p.aehnlich, konflikte: p.konflikte, nichtInListeAnlagen: p.nichtInListeAnlagen.map(a => a.id), kuendigen: p.kuendigen.map(a => a.id), wiederSichtbar: p.wiederSichtbar, summe: p.summe, glob: p.glob,
 });
 
 const a = formViele(11), c = formEinKunde(), d = formGleichfoermig();

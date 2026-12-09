@@ -7,12 +7,12 @@ import { tabelleLesen } from './importe.js';
 import { kundenPlanen, NAMEN, FELDER_EDIT, LISTE_KOPF, kundenlisteZeilen } from './kundenplan.js';
 import { xlsxErzeugen } from './dateien.js';
 import { aenderungenAus } from './importaenderungen.js';
+import { offeneKlaerungen } from './klaerungsansicht.js';
 import { anwenden } from './importuebernahme.js';
-import { KACHELN, JE_SEITE, kachelnHtml, filterVon, sortiert, passtSuche, tabelleHtml, rueckfragenHtml, kuendigungHtml, zahlenHtml, protokollHtml } from './importansicht.js';
+import { STUFE, KACHELN, JE_SEITE, kachelnHtml, filterVon, sortiert, passtSuche, tabelleHtml, rueckfragenHtml, kuendigungHtml, zahlenHtml, protokollHtml } from './importansicht.js';
 
 const KI = { rows: null, blaetter: [], blatt: 0, datei: '', opt: { einheit: 'min', techniker: 'auto', unbekannteTypen: 'eigen', korrekturen: {}, zusammen: [], technikerWahl: {}, vollstaendig: false }, plan: null, fehler: '',
   filter: 'alle', suche: '', seite: 0, aus: new Set(), kuendigen: new Set(), kuendDatei: new Set(), rueckfragen: {}, aenderungAus: new Set(), ergebnis: null };   // kuendDatei: bestätigte Kündigungen laut Datei (Punkt 4)
-const STUFE = { fehler: '⛔', warnung: '⚠️', konflikt: '⚠️', info: 'ℹ️' };
 const MAX_GRUPPEN = 30, MAX_NAMEN = 12;   // Anzeige ähnlicher Schreibweisen gekappt (große Listen); die Gruppen selbst bleiben vollständig
 
 function dbStand() {
@@ -44,7 +44,6 @@ const vorschau = P => aenderungenAus(P, wahl(P), ctxAus(true));
 /** für Tests und Fehlersuche: Plan und vorhergesagte Zahlen der aktuellen Auswahl */
 export const kiZustand = () => ({ plan: KI.plan, zahlen: KI.plan ? vorschau(KI.plan).zahlen : null });
 const nicht = P => ({ fehler: P.summe.fehler, aus: wahl(P).aus.size, klaerung: P.zeilen.filter(z => z.status === 'klaerung').length });
-const offeneKlaerungen = () => liste('klaerung', k => k.status !== 'erledigt').length;
 const klaerungLink = () => `<a id="ki-klaerung-link" href="#/vorgaenge/klaerung">Klärungsliste (${offeneKlaerungen()} offen)</a>`;
 
 export function kundenImportAnsicht(el = $('#haupt')) {

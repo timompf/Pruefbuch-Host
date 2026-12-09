@@ -1000,7 +1000,7 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
     anlagenVorhanden: Z.filter(zaehlt).reduce((s, z) => s + z.ob.filter(o => o.vorhanden && !o.diff.length).length, 0),
     doppelt: Z.reduce((s, z) => s + z.ob.filter(o => o.doppelt).length, 0), ohneDaten: ohneDaten.length,
     kundenUmbenannt: new Set(Z.filter(z => z.umbenannt && z.status !== 'fehler').map(z => z.kundeDb)).size, reaktivieren: Z.filter(z => z.status !== 'fehler').reduce((s, z) => s + z.ob.filter(o => o.diff.some(d => d.k === 'ehemalig' || d.k === 'reaktivieren')).length, 0), kuendigen: kuendigen.length, nichtInListe: ohneZeile.length + nichtVorgeschlagen.length, entfaellt: Z.filter(z => z.status === 'entfaellt').length, neueTypen: Object.values(neueTypen).length };
-  return { zeilen: Z, spalten, glob, kopfzeile: k0 + 1, konflikte, klaerungen, rueckfragen, aehnlich, fehlend, kuendigen, nichtVorgeschlagen, nichtInListe: ohneZeile.length + nichtVorgeschlagen.length, wiederSichtbar, techniker: Object.values(tech), neueTypen: Object.values(neueTypen), summe,
+  return { zeilen: Z, spalten, glob, kopfzeile: k0 + 1, konflikte, klaerungen, rueckfragen, aehnlich, kuendigen, nichtInListeAnlagen: [...ohneZeile, ...nichtVorgeschlagen], nichtVorgeschlagen, nichtInListe: ohneZeile.length + nichtVorgeschlagen.length, wiederSichtbar, techniker: Object.values(tech), neueTypen: Object.values(neueTypen), summe,
     optionen: { einheit, techniker: opt.techniker || 'auto', technikerWahl: { ...(opt.technikerWahl || {}) }, unbekannteTypen: opt.unbekannteTypen || 'eigen', vollstaendig: !!opt.vollstaendig } };
 }
 
