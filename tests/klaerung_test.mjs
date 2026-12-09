@@ -413,5 +413,31 @@ const ROWS4 = [z('Jacobs Kunststoff GmbH', '7008', 'Spritzerei', { ort: '30880 L
   const f2 = fall(s2, x => x.art === 'anlage'), w2 = f2 ? KL.standardWahl(KL.seiten(f2, ctxFuer(s2), { links: 'a1' })) : {};
   pruefe(f2 && w2['objekt.strasse'] === 'links', 'M-2 eigene Objektanschrift: Standard bleibt „vorhanden“', w2);
 }
+
+// ---------- Abschluss-Korrekturwelle 1.6.0, Punkt 2: in der Klärungsliste ausgeblendete Kunden nehmen nicht normal an der Erkennung teil
+const BESTAND_AUSG = () => [K('k1', { name: 'Otte Glas GmbH', nr: '3', nrs: [], strasse: 'Ring 2', plz: '30159', ort: 'Hannover' }), O('o1', { kunde: 'k1', name: 'Halle' }),
+  An('a1', { objekt: 'o1', typ: 'BMA', anr: '501', bez: 'BMA 501', vertrag: 'Basis' }),
+  K('k2', { name: 'Otte Glas', nr: '4', nrs: [], strasse: 'Weg 1', plz: '30159', ort: 'Hannover', ausgeblendet: { datum: '2026-12-06', von: 'Paula Projekt', behalten: 'k1', fall: 'klx' } }), O('o2', { kunde: 'k2', name: 'Lager' }),
+  An('a2', { objekt: 'o2', typ: 'EMA', anr: '502', bez: 'EMA 502', vertrag: OHNE, gekuendigt: { datum: '2026-12-06', datei: 'Klärungsliste', von: 'Paula Projekt', vorher: { vertrag: 'Basis', soll: ALLE } }, soll: [false, false, false, false] })];
+{ // Treffer über die Kunden-Nr. auf einen ausgeblendeten Kunden → Klärungsfall „ausgeblendet zugunsten …“, Kandidat ist der behaltene Kunde; keine Reaktivierung
+  const s = speicherNeu(BESTAND_AUSG());
+  const P = kundenPlanen([H, z('Otte Glas', '4', 'Lager', { typ: 'Einbruchmeldeanlage', anr: '502', vertrag: 'Basis' })], { einheit: 'min' }, dbAus(s));
+  const zl = P.zeilen[0];
+  pruefe(zl.kunde.stufe === 'klaerung' && /^in der Klärungsliste ausgeblendet zugunsten/.test(zl.kunde.grund) && JSON.stringify(zl.kunde.kandidaten) === '["k1"]', 'P2: Nr.-Treffer auf ausgeblendeten Kunden → Klärungsfall, Kandidat der behaltene Kunde', zl.kunde);
+  pruefe(!zl.ob.some(o => (o.diff || []).some(d => d.k === 'reaktivieren' || d.k === 'ehemalig')) && zl.status === 'klaerung', 'P2: keine Standard-Reaktivierung der gekündigten Anlage', [zl.status, zl.ob.map(o => o.diff)]);
+  importiere(s, [z('Otte Glas', '4', 'Lager', { typ: 'Einbruchmeldeanlage', anr: '502', vertrag: 'Basis' })]);
+  pruefe(s.hol('a2').vertrag === OHNE && s.hol('k2').ausgeblendet && fall(s, f => f.art === 'kunde')?.kandidaten?.join() === 'k1', 'P2: nach dem Import Anlage weiter gekündigt, Kunde ausgeblendet, Fall mit dem behaltenen Kunden', [s.hol('a2').vertrag, fall(s)]);
+}
+{ // Treffer nur über den Namen auf einen ausgeblendeten Kunden → ebenfalls Klärungsfall mit dem behaltenen Kunden (nie sicher, nie neu angelegt)
+  const s = speicherNeu(BESTAND_AUSG());
+  const P = kundenPlanen([H, z('Otte Glas', '', 'Lager', { typ: 'Einbruchmeldeanlage', anr: '502', vertrag: 'Basis' })], { einheit: 'min' }, dbAus(s));
+  pruefe(P.zeilen[0].kunde.stufe === 'klaerung' && P.zeilen[0].kunde.kandidaten.includes('k1') && !P.zeilen[0].kunde.kandidaten.includes('k2') && /ausgeblendet/.test(P.zeilen[0].kunde.grund), 'P2: Namenstreffer auf ausgeblendeten Kunden → Klärung mit dem behaltenen', P.zeilen[0].kunde);
+}
+{ // „Nur Import übernehmen“: ausgeblendeter und behaltener Kunde tragen dieselbe Nr. → der behaltene wird erkannt (sicher), der ausgeblendete nicht
+  const s = speicherNeu([...BESTAND_AUSG().filter(r => r.id !== 'k1' && r.id !== 'o1' && r.id !== 'a1'), K('k1', { name: 'Otte Glas', nr: '4', nrs: [], strasse: 'Weg 1', plz: '30159', ort: 'Hannover' }), O('o1', { kunde: 'k1', name: 'Lager' }), An('a1', { objekt: 'o1', typ: 'EMA', anr: '502', bez: 'EMA 502', vertrag: 'Basis' })]);
+  const P = kundenPlanen([H, z('Otte Glas', '4', 'Lager', { typ: 'Einbruchmeldeanlage', anr: '502', vertrag: 'Basis' })], { einheit: 'min' }, dbAus(s));
+  pruefe(P.zeilen[0].kunde.stufe === 'sicher' && P.zeilen[0].kundeDb === 'k1' && P.zeilen[0].ob[0].dbId === 'a1', 'P2: gleiche Nr. bei ausgeblendetem und behaltenem Kunden → der behaltene (sicher)', [P.zeilen[0].kunde, P.zeilen[0].ob[0].dbId]);
+}
+
 console.log(`Klärungsliste: ${ok} bestanden, ${nok} fehlgeschlagen`);
 process.exit(nok ? 1 : 0);

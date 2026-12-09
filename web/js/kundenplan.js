@@ -416,6 +416,10 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
     const A_ = kAnl.get(k.id) || [];
     return A_.length > 0 && A_.every(a => a.importiert && a.importiert.datei === h.datei && a.importiert.datum === h.datum && zeilen.has(a.importiert.fp));   // Runde 5: über den Inhalt (fp), nicht die Zeilennummer
   };
+  // in der Klärungsliste ausgeblendete Kunden (kunde.ausgeblendet) und der dort behaltene Kunde (Kette über ausgeblendet.behalten bzw. zusammengefuehrt.in)
+  const kNachId = new Map(dbK.map(k => [k.id, k])), ausg = k => !!k?.ausgeblendet && !k.zusammengefuehrt;
+  const behaltenVon = k => { let x = k; for (let i = 0; x && (x.ausgeblendet || x.zusammengefuehrt) && i < 10; i++) x = kNachId.get(x.zusammengefuehrt?.in || x.ausgeblendet?.behalten || ''); return x && !x.ausgeblendet && !x.zusammengefuehrt ? x : null; };
+  const ausgGrund = kb => kb ? `in der Klärungsliste ausgeblendet zugunsten ‚${kb.name}‘` : 'in der Klärungsliste ausgeblendet';
   /** Ein Kunde der Datei (Zeilen L, Kunden-Nrn. nrs) gegen den Bestand: {stufe: sicher|klaerung|neu, k?, kandidaten:[Kunde], grund, erkanntUeber, nrT?, hinweise, adrKonflikt?} */
   function kundeErkennen(L, nrs) {
     if (opt.kundeFest) {   // Klärungsliste (Spec 4.5): Entscheidung steht fest – vorhandener Kunde (Kennung) oder 'neu'
@@ -438,6 +442,14 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
     const nmK = k => nachName.get(k) ?? k.name, selbst = txt(name).toLowerCase();
     const erklaert = (n, k) => { const s = nrNamenDatei.get(n.toLowerCase()); return !!s && s.size > 1 && nameVergleich(name, nmK(k)).stufe === 'verschieden' && [...s].some(m => m !== selbst && nameVergleich(m, nmK(k)).stufe !== 'verschieden'); };
     let nrK = nrKvon(eigeneNrs); if (!nrK.size) for (const n of nrs) for (const k of dbNr[n.toLowerCase()] || []) if (!erklaert(n, k)) nrK.add(k);
+    // Abschluss 1.6.0 (Punkt 2): in der Klärungsliste ausgeblendete Kunden – trifft die Nr. auch den behaltenen Kunden, zählt nur dieser; sonst Klärungsfall
+    // „in der Klärungsliste ausgeblendet zugunsten …“ mit dem behaltenen Kunden als Kandidat (nie sicher, nie Standard-Reaktivierung seiner gekündigten Anlagen)
+    if ([...nrK].some(ausg)) {
+      const akt = [...nrK].filter(k => !ausg(k)), rest = [...nrK].filter(k => ausg(k) && !akt.includes(behaltenVon(k)));
+      if (!rest.length) nrK = new Set(akt);
+      else { const kb = behaltenVon(rest[0]), kd = [...new Set([...akt, ...rest.map(k => behaltenVon(k) || k)])];
+        return { stufe: 'klaerung', k: kb || rest[0], kandidaten: kd, grund: ausgGrund(kb), erkanntUeber: 'Kunden-Nr.', hinweise: [] }; }
+    }
     if (nrK.size > 1) return { stufe: 'klaerung', kandidaten: [...nrK], grund: 'mehrere mögliche Bestandskunden', erkanntUeber: 'Kunden-Nr.', hinweise: [] };
     if (nrK.size === 1) {
       const [k] = nrK, nrT = nrs.find(n => kNrs(k).some(x => x.toLowerCase() === n.toLowerCase())), nv = nameVergleich(name, k.name), av = adrGegen(k);
@@ -461,6 +473,10 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
     const nrFremdDatei = nrs.some(n => [...(nrNamenDatei.get(n.toLowerCase()) || [])].some(m => m !== selbst && nameVergleich(m, name).stufe === 'verschieden'));
     const geschw = kand.size ? geschwister(L, name, fAdr) : [], geschwZ = new Set(geschw.flatMap(g => g.fps));   // nur nötig, wenn es Namens-Kandidaten gibt (Laufzeit)
     for (const k of kand) {
+      if (ausg(k)) {   // Abschluss 1.6.0 (Punkt 2): ausgeblendeter Kunde – nur Hinweis auf den behaltenen (Klärungsfall), nie sicher
+        if (nameVergleich(name, k.name).stufe === 'verschieden' || adrGegen(k) === 'widerspruch') continue;
+        const kb = behaltenVon(k); moeglich.push({ k: kb || k, grund: ausgGrund(kb), ausg: true }); continue;
+      }
       if (ausZeilen(k, geschwZ)) continue;   // Runde 4 (I1): Kunde einer ähnlichen Gruppe dieser Datei (heute aus ihr angelegt) – zählt als jene Gruppe (unten)
       const nv = nameVergleich(name, nachName.get(k) ?? k.name); if (nv.stufe === 'verschieden') continue;
       const av = adrGegen(k);
@@ -483,6 +499,9 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
     // für einen Klärungsfall – sonst kippt die sichere Zuordnung, sobald ein solcher Kunde (z. B. vom Import selbst) angelegt ist
     // Runde 4 (I1, Simulator Seed 8): eine ähnlich benannte andere Gruppe derselben Datei an verträglicher Anschrift mit eigener Nr. (keine Nr. eines Kandidaten)
     // ist ein weiterer möglicher Kunde – wie ein Bestandskunde nach Ruling I1; schon im ersten Import Klärungsfall (sonst ist die Wiederholung anders, sobald jener angelegt ist)
+    // behaltener Kunde zugleich selbst Kandidat: sicher → er gilt (ausgeblendeter entfällt); sonst bleibt nur der Eintrag „ausgeblendet zugunsten …“ (ein Kandidat, ein Grund)
+    for (const m of moeglich.filter(x => x.ausg)) { if (!moeglich.includes(m)) continue; const da = moeglich.filter(x => x !== m && x.k === m.k);
+      if (da.some(x => x.sicher)) moeglich.splice(moeglich.indexOf(m), 1); else for (const x of da) moeglich.splice(moeglich.indexOf(x), 1); }
     const realK = new Set(moeglich.map(m => m.k)), nrL = new Set(nrs.map(n => n.toLowerCase()));
     const sib = geschw.filter(g => g.nrs.some(n => !nrL.has(n.toLowerCase()) && ![...(dbNr[n.toLowerCase()] || [])].some(k => realK.has(k))));
     const kdS = moeglich.filter(m => !m.adrKonflikt).map(m => m.k);
@@ -508,6 +527,7 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
       : e.grund === 'mehrere mögliche Bestandskunden' ? `Mögliche Bestandskunden: ${e.kandidaten.map(k => `„${k.name}“${nrText(k)}`).join(', ')}.`
       : e.grund === 'gleicher Name und Anschrift, andere Kunden-Nr.' ? `Gleichnamiger Bestandskunde „${e.k.name}“${nrText(e.k)} mit gleicher Anschrift, aber anderer Kunden-Nr. (Datei: ${(L.map(z => z.w.nr).filter(Boolean)[0]) || '–'}).`
       : e.grund === 'gleicher Name und Anschrift, Kunden-Nr. einer anderen Firma' ? `Gleichnamiger Bestandskunde „${e.k.name}“ (ohne Kunden-Nr.) mit gleicher Anschrift; die Kunden-Nr. der Datei (${(L.map(z => z.w.nr).filter(Boolean)[0]) || '–'}) führt dieselbe Datei auch bei einer anderen Firma.`
+      : /^in der Klärungsliste ausgeblendet/.test(e.grund) ? `Ein passender Bestandskunde wurde in der Klärungsliste ausgeblendet${/zugunsten/.test(e.grund) ? ` zugunsten von „${e.k.name}“${nrText(e.k)}` : ''}; er wird nicht automatisch wieder verwendet.`
       : e.grund === 'gleicher Name, Anschrift nicht belegt' ? `Gleichnamiger Bestandskunde „${e.k.name}“${nrText(e.k)}; die Anschrift lässt sich nicht vergleichen (fehlt auf einer Seite) und die Kunden-Nr. passt nicht.`
       : `Ähnlicher Bestandskunde: „${e.k.name}“${nrText(e.k)}.`;
     return [e.adrKonflikt ? 'konflikt' : 'warnung', `Zurückgestellt – Klärungsfall „${e.grund}“: ${d} Die Zeile wird nicht übernommen; die Entscheidung fällt später in der Klärungsliste.`];
