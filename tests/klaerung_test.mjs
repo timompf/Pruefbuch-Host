@@ -485,5 +485,18 @@ for (const [akt, ohneNr] of ['zusammen', 'links', 'rechts', 'beide'].flatMap(a =
   pruefe(n.vor.klaerungenWiederOffen === 1 && n.vor.klaerungenAktualisiert === 0 && n.nach.klaerungenWiederOffen === 1, 'P11: entschiedener Fall mit anderen Daten = „wieder offen“', n);
 }
 
+// Abschluss 1.6.0, Punkt 1 (Simulator Seed 8 zufaellig): „Beide behalten“ bei „gleiche Kunden-Nr., anderer Name“ legt den Kunden ohne die fremde Nr. an; eine spätere
+// vollständige Liste schreibt den Namen ohne Rechtsform (anderer Fallschlüssel) – der angelegte Kunde ist Kandidat, seine Anlagen werden nicht zur Kündigung vorgeschlagen
+{
+  const s = speicherNeu([K('k1', { name: 'Pieper Bau GmbH', nr: '39842', nrs: [], strasse: 'Markt 1', plz: '30159', ort: 'Hannover' }), O('o1', { kunde: 'k1', name: 'Halle' }), An('a1', { objekt: 'o1', typ: 'BMA', anr: '1', bez: 'BMA 1', vertrag: 'Basis' })]);
+  const R1 = [z('Wohnbau Wöhler UG (haftungsbeschränkt)', '39842', 'Haus 1', { str: 'Gewerbering 83', ort: '37081 Göttingen', vertrag: 'Basis' })];
+  importiere(s, R1); const f = fall(s, x => x.art === 'kunde');
+  const r = KL.entscheiden(f, 'beide', {}, s, ctxFuer(s)), kn = s.hol(f.id).entscheidung?.ziel, an = s.alle('anlage').find(a => s.hol(a.objekt)?.kunde === kn);
+  pruefe(r.ok && kn && !s.hol(kn).nr && an, 'Seed 8: „Beide behalten“ legt Kunden ohne fremde Nr. mit Anlage an', [r.fehler, s.hol(kn)]);
+  const R2 = [z('Wohnbau Wöhler', '39842', 'Haus 1', { str: 'Gewerbering 83', ort: '37081 Göttingen', vertrag: 'Basis' })];   // Pieper (Eigentümer der Nr.) steht nicht in der Liste
+  const P = kundenPlanen([H, ...R2], { einheit: 'min', vollstaendig: true }, dbAus(s));
+  pruefe(P.zeilen[0].kunde.stufe === 'klaerung' && P.zeilen[0].kunde.kandidaten.includes(kn) && !P.kuendigen.some(a => a.id === an?.id), 'Seed 8: Name ohne Rechtsform – angelegter Kunde Kandidat, seine Anlage nicht zur Kündigung vorgeschlagen', [P.zeilen[0].kunde, P.kuendigen.map(a => a.id)]);
+}
+
 console.log(`Klärungsliste: ${ok} bestanden, ${nok} fehlgeschlagen`);
 process.exit(nok ? 1 : 0);

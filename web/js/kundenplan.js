@@ -437,9 +437,9 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
     };
     // Nr., die in derselben Datei auch ein anderer Kundenname führt (fremde Nr., z. B. Tippfehler): zählt nicht, wenn die Gruppe eine eigene Nr. hat (Fix-Runde 2)
     // – nur wenn die eigenen Nrn. einen Bestandskunden treffen; sonst wie bisher alle Nrn. (fremde Nr. → Klärungsfall „gleiche Kunden-Nr., anderer Name“)
-    const ohneNrGleich = (nm, k0) => { if (!fAdr.length) return []; const ns0 = nameSchluessel(nm), key = ns0.schluessel + '|' + (ns0.rf || '');
-      if (!ohneNrIdx) { ohneNrIdx = new Map(); for (const x of aktivK) { if (kNrs(x).length || ausg(x)) continue; const n = nameSchluessel(x.name), kk = n.schluessel + '|' + (n.rf || ''); if (!ohneNrIdx.has(kk)) ohneNrIdx.set(kk, []); ohneNrIdx.get(kk).push(x); } }
-      return (ohneNrIdx.get(key) || []).filter(x => x !== k0 && nameVergleich(nm, x.name).stufe === 'gleich' && adrGegen(x) === 'gleich'); };
+    const ohneNrGleich = (nm, k0) => { if (!fAdr.length) return []; const key = nameSchluessel(nm).schluessel;   // Schlüssel ohne Rechtsform („Wöhler UG“ = „Wöhler“)
+      if (!ohneNrIdx) { ohneNrIdx = new Map(); for (const x of aktivK) { if (kNrs(x).length || ausg(x)) continue; const kk = nameSchluessel(x.name).schluessel; if (!ohneNrIdx.has(kk)) ohneNrIdx.set(kk, []); ohneNrIdx.get(kk).push(x); } }
+      return (ohneNrIdx.get(key) || []).filter(x => x !== k0 && nameVergleich(nm, x.name).stufe !== 'verschieden' && adrGegen(x) === 'gleich'); };
     const nrKvon = L_ => { const s = new Set(); for (const n of L_) for (const k of dbNr[n.toLowerCase()] || []) s.add(k); return s; };
     const eigeneNrs = nrs.filter(n => (nrNamenDatei.get(n.toLowerCase()) || new Set()).size < 2);
     // Runde 4 (I2): eine fremde Nr. führt nicht zu ihrem Bestandskunden, wenn dessen Name anders ist und eine andere Gruppe der Datei mit dieser Nr. zu ihm passt –
@@ -459,9 +459,10 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
     if (nrK.size === 1) {
       const [k] = nrK, nrT = nrs.find(n => kNrs(k).some(x => x.toLowerCase() === n.toLowerCase())), nv = nameVergleich(name, k.name), av = adrGegen(k);
       const r = { k, kandidaten: [k], nrT, hinweise: [], erkanntUeber: `Kunden-Nr. ${nrT}` };
-      if (nv.stufe === 'verschieden') return { ...r, stufe: 'klaerung', grund: 'gleiche Kunden-Nr., anderer Name' };
-      // Abschluss 1.6.0 (Punkt 1b): gleichnamiger Kunde ohne Nr. an der Anschrift der Datei (z. B. bei „Beide behalten“ ohne die Nr. angelegt) – „mehrere mögliche“
+      // Abschluss 1.6.0 (Punkt 1b): gleich bzw. ähnlich benannter Kunde ohne Nr. an der Anschrift der Datei (z. B. bei „Beide behalten“ ohne die Nr. angelegt) –
+      // „mehrere mögliche“ (auch wenn der Name des Nr.-Eigentümers anders ist)
       const zweite = ohneNrGleich(name, k);
+      if (nv.stufe === 'verschieden' && !zweite.length) return { ...r, stufe: 'klaerung', grund: 'gleiche Kunden-Nr., anderer Name' };
       if (zweite.length) return { ...r, kandidaten: [k, ...zweite], stufe: 'klaerung', grund: 'mehrere mögliche Bestandskunden', erkanntUeber: `Kunden-Nr. ${nrT} und Name` };
       if (av === 'widerspruch') return { ...r, stufe: 'klaerung', grund: 'Anschrift weicht ab', adrKonflikt: true };
       return { ...r, stufe: 'sicher', grund: 'Kunden-Nr. und Anschrift', erkanntUeber: `Kunden-Nr. ${nrT}, Anschrift ${av === 'gleich' ? 'gleich' : 'ergänzbar'}, Name ${nv.stufe === 'gleich' ? 'gleich' : 'ähnlich'}` };
@@ -925,13 +926,18 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
   // als „bereits entschieden“ (die Änderungsliste legt dann nichts an)
   if ((db.klaerungen || []).length) {
     const klDb = new Map(db.klaerungen.filter(x => x?.schluessel).map(x => [x.schluessel, x])), zNach = new Map(Z.map(z => [z.zeile, z]));
+    // verwandte Fälle: gleiche Kunden-Nrn. im Schlüssel, Name nur anders geschrieben (z. B. mit/ohne Rechtsform → anderer Schlüssel) – deren Ziel wird ebenfalls Kandidat
+    const nrTeil = sch => sch.split('|')[1] || '-', proNr = new Map();
+    for (const x of db.klaerungen) if (x?.art === 'kunde' && x.schluessel && nrTeil(x.schluessel) !== '-') { const n = nrTeil(x.schluessel); if (!proNr.has(n)) proNr.set(n, []); proNr.get(n).push(x); }
     const aktivKunde = id => { const x = kNachId.get(id); return x && !x.zusammengefuehrt && !x.ausgeblendet ? id : x?.ausgeblendet ? behaltenVon(x)?.id || '' : ''; };
     for (const f of klMap.values()) {
-      const v = klDb.get(f.schluessel); if (!v || f.art !== 'kunde') continue;
-      const dazu = [v.status === 'erledigt' ? v.entscheidung?.ziel : v.vorschlag, v.realisiert].map(aktivKunde).filter(Boolean);
+      if (f.art !== 'kunde') continue;
+      const v = klDb.get(f.schluessel), verwandt = (proNr.get(nrTeil(f.schluessel)) || []).filter(x => x !== v && nameVergleich(f.import.kunde.name, x.import?.kunde?.name || '').stufe !== 'verschieden');
+      if (!v && !verwandt.length) continue;
+      const dazu = [...(v ? [v] : []), ...verwandt].flatMap(x => [x.status === 'erledigt' ? x.entscheidung?.ziel : x.vorschlag, x.realisiert]).map(aktivKunde).filter(Boolean);
       const zl = f.zeilen.map(n => zNach.get(n)).filter(Boolean);
       if (dazu.length) { f.kandidaten = [...new Set([...f.kandidaten, ...dazu])].sort(); for (const z of zl) z.kunde.kandidaten = [...new Set([...z.kunde.kandidaten, ...dazu])].sort(); }
-      if (v.status === 'erledigt' && v.entscheidung && klInhalt(v.import) === klInhalt(f.import)) {
+      if (v && v.status === 'erledigt' && v.entscheidung && klInhalt(v.import) === klInhalt(f.import)) {
         const e = { aktion: v.entscheidung.aktion, text: v.entscheidung.text || '', datum: v.entscheidung.datum || '', von: v.entscheidung.von || '', fall: v.id };
         f.entschieden = e; for (const z of zl) z.kunde = { ...z.kunde, entschieden: e };
       }
