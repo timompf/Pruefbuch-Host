@@ -209,16 +209,33 @@ function rueckfrageWahl(P, L, T, politik, r) {
   }
   return w;
 }
+/** gleiche Soll-Anlage oder Zwilling (gleicher ANr-Kern und Typ in der wahren Welt) */
+function zwillingSoll(T, x, s) {
+  if (x === s) return true;
+  const wx = T.wA.get(x), ws = T.wA.get(s);
+  return !!(wx && ws && wx.typ === ws.typ && anrKern(wx.anr) && anrKern(wx.anr) === anrKern(ws.anr));
+}
 function kuendigWahl(P, L, T, politik, r, M) {
   const gek = new Set(L.gekuendigt), inListe = new Set(L.soll.flatMap(s => s.anlageIds)), wahl = new Set();
   M.kuendigung.vorgeschlagen += P.kuendigen.length;
   // Runde 5 (I-2): „gekündigt, nicht vorgeschlagen“ – als mögliches Doppel aufgeführte Anlage, deren Soll laut Liste wirklich gekündigt ist (Kennzahl, kein Fehler)
   if (L.vollstaendig) for (const a of P.nichtVorgeschlagen || []) { const S = [...(T.A.get(a.id)?.keys() || [])]; M.kuendigung.nichtVorgeschlagen = (M.kuendigung.nichtVorgeschlagen || 0) + 1; if (S.length && S.every(x => gek.has(x))) M.kuendigung.gekuendigtNichtVorgeschlagen = (M.kuendigung.gekuendigtNichtVorgeschlagen || 0) + 1; }
+  const zugeordnet = new Set(P.zeilen.flatMap(z => z.ob.map(o => o.dbId).filter(Boolean)));   // in diesem Import zugeordnete Bestandsanlagen
   for (const a of P.kuendigen) {
     const S = [...(T.A.get(a.id)?.keys() || [])], wirklich = S.length > 0 && S.every(x => gek.has(x));
     // Fix-Runde 2 (Ruling C): falscher Kündigungsvorschlag zählt wie eine Falschzusammenführung – außer als Folge einer früheren falschen Benutzerentscheidung
     // (Ist-Datensatz oder ein Gegenstück derselben Soll-Anlage nur durch eine Entscheidung „nutzer“ entstanden/zugeordnet)
-    const nutzerFolge = S.some(x => T.nutzerDoppelAktiv(x) || T.A.get(a.id)?.get(x) === 'nutzer' || T.istA(x).some(id => T.A.get(id)?.get(x) === 'nutzer'));
+    // T11 Fix-Runde 1 (eingeengt wie die FP-Regel): nur, wenn der Vorschlag auf ein vermerktes Doppel aus einer falschen Benutzerentscheidung zurückgeht –
+    // die Anlage ist selbst ein solches Doppel, oder ein aktives solches Doppel derselben Soll-Anlage bzw. eines Zwillings (gleicher ANr-Kern und Typ) besteht
+    // (a) die vorgeschlagene Anlage ist selbst ein solches Doppel; (b) die Zeile der Soll-Anlage ist in diesem Import einem solchen (aktiven) Doppel zugeordnet
+    const grund = { selbst: false, zugeordnet: false, zwilling: false };
+    for (const s of S) for (const [x, ids] of T.nutzerDoppel) { if (!zwillingSoll(T, x, s)) continue;
+      for (const id of ids) { const g = id === a.id ? 'selbst' : zugeordnet.has(id) && aktivA(T.s.hol(id)) ? 'zugeordnet' : null; if (g) { grund[g] = true; if (x !== s) grund.zwilling = true; } } }
+    const nutzerFolge = grund.selbst || grund.zugeordnet;
+    if (!wirklich && nutzerFolge) { const g = M.kuendigung.nutzerFolgeGrund = M.kuendigung.nutzerFolgeGrund || { selbst: 0, zugeordnet: 0, nurZwilling: 0 };
+      if (grund.selbst) g.selbst++; else g.zugeordnet++; if (grund.zwilling && !S.some(s => (T.nutzerDoppel.get(s) || new Set()).size)) g.nurZwilling++; }
+    const nutzerFolgeAlt = S.some(x => T.nutzerDoppelAktiv(x) || T.A.get(a.id)?.get(x) === 'nutzer' || T.istA(x).some(id => T.A.get(id)?.get(x) === 'nutzer'));   // bisherige, breite Regel (nur Kennzahl)
+    if (!wirklich && nutzerFolgeAlt && !nutzerFolge) M.kuendigung.nurAlteRegel = (M.kuendigung.nurAlteRegel || 0) + 1;
     if (!wirklich) { M.kuendigung.falschVorgeschlagen.push({ liste: L.name, ist: a.id, soll: S, inListe: S.some(x => inListe.has(x)), nutzerFolge });
       if (!nutzerFolge) M.kuendigung.falschSystem.push({ ist: a.id, soll: S, inListe: S.some(x => inListe.has(x)), objekt: a.objekt, anr: a.anr, typ: a.typ }); }
     if (politik === 'richtig' && wirklich) wahl.add(a.id);
@@ -562,7 +579,7 @@ function summe(L) {
     S.zeilen += x.zeilen; add(S.kunden, x.kunden); add(S.anlagen, x.anlagen);
     S.fpKunden += x.fpKunden; S.fpAnlagen += x.fpAnlagen; S.fnKunden += x.fnKunden; S.fnAnlagen += x.fnAnlagen; S.fnAnlagenFolge += x.anlagen.fnFolge; S.fnAnlagenKlaerung += x.anlagen.fnKlaerung;
     S.fehlerzeilenAbsichtlich += x.fehlerzeilen.absichtlich; S.fehlerzeilenOhneNrNeu += x.fehlerzeilen.ohneNrNeu; S.fehlerzeilenUnerwartet += x.fehlerzeilen.unerwartet.length;
-    S.kuendigungVorgeschlagen += x.kuendigung.vorgeschlagen; S.kuendigungBestaetigt += x.kuendigung.bestaetigt; S.kuendigungFalschVorgeschlagen += x.kuendigung.falschVorgeschlagen.length; S.kuendigungFalschSystem = (S.kuendigungFalschSystem || 0) + x.kuendigung.falschSystem.length; S.kuendigungLautDatei += x.kuendigung.lautDatei; S.kuendigungNichtVorgeschlagen = (S.kuendigungNichtVorgeschlagen || 0) + (x.kuendigung.nichtVorgeschlagen || 0); S.gekuendigtNichtVorgeschlagen = (S.gekuendigtNichtVorgeschlagen || 0) + (x.kuendigung.gekuendigtNichtVorgeschlagen || 0);
+    S.kuendigungVorgeschlagen += x.kuendigung.vorgeschlagen; S.kuendigungBestaetigt += x.kuendigung.bestaetigt; S.kuendigungFalschVorgeschlagen += x.kuendigung.falschVorgeschlagen.length; S.kuendigungFalschSystem = (S.kuendigungFalschSystem || 0) + x.kuendigung.falschSystem.length; { const g = x.kuendigung.nutzerFolgeGrund || {}; S.kuendigungNutzerFolgeSelbst = (S.kuendigungNutzerFolgeSelbst || 0) + (g.selbst || 0); S.kuendigungNutzerFolgeZugeordnet = (S.kuendigungNutzerFolgeZugeordnet || 0) + (g.zugeordnet || 0); S.kuendigungNutzerFolgeNurZwilling = (S.kuendigungNutzerFolgeNurZwilling || 0) + (g.nurZwilling || 0); S.kuendigungNurAlteRegel = (S.kuendigungNurAlteRegel || 0) + (x.kuendigung.nurAlteRegel || 0); } S.kuendigungLautDatei += x.kuendigung.lautDatei; S.kuendigungNichtVorgeschlagen = (S.kuendigungNichtVorgeschlagen || 0) + (x.kuendigung.nichtVorgeschlagen || 0); S.gekuendigtNichtVorgeschlagen = (S.gekuendigtNichtVorgeschlagen || 0) + (x.kuendigung.gekuendigtNichtVorgeschlagen || 0);
     for (const a of ['kunde', 'anlage']) add(S.klaerungGruende[a], x.klaerungGruende[a]);
     S.reaktivierungen += x.reaktivierungen; S.wiederholungOps += x.wiederholungOps; S.wiederholungKlaerungOps += x.wiederholungKlaerungOps; S.wiederholungNachKlaerungOps += x.wiederholungNachKlaerungOps;
     add(S.entscheidungen, { ...x.entscheidungen, nichtAusfuehrbar: x.entscheidungen.nichtAusfuehrbar.length }); S.doppelEntstanden += x.doppelEntstanden.length;
