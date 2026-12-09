@@ -146,9 +146,11 @@ export function anlagenErkennen(Z, dbA, { typen = {}, extra = {}, fest = '', her
     // zweites gleichnamiges Objekt sind nicht unterscheidbar; der Benutzer entscheidet)
     const passt = mitAnr(x).filter(a => typOk(a, x.ob) && GA.has(objStufe(x, a)) && !standWid(x, a));   // Objekt mit widersprechendem Standort: „ANr gleich bei anderem Objekt“ → Rückfrage (Spec 4.4)
     if (!passt.length) continue;
-    const g = passt.filter(a => objStufe(x, a) === 'gleich'), w = g.length === 1 ? g[0] : !g.length && passt.length === 1 ? passt[0] : null;
+    // Abschluss 1.6.0 (I2, Zwillinge): genau ein Treffer im exakt gleichnamigen Objekt genügt nur, wenn kein weiterer Kandidat mit gleicher ANr und gleichem Typ
+    // in einem ähnlichen Objekt steht („Haus 6“ ↔ „Hs. 6“) – sonst Klärungsfall „mehrere mögliche Anlagen“ (FP-Vorrang); Wiederholungen entscheidet die Herkunft
+    const g = passt.filter(a => objStufe(x, a) === 'gleich'), w = passt.length === 1 ? passt[0] : null;
     // mehrere gleiche Kandidaten (gleiches Objekt, Typ, ANr): Datenfelder entscheiden nie (Runde 4, C1) → Klärungsfall; nur die Herkunft bestimmt (Wiederholung)
-    const wh = !w && g.length > 1 ? nurHerk(x, g) : null;
+    const wh = !w && g.length > 1 ? nurHerk(x, g) : !w && g.length === 1 ? nurHerk(x, passt) : null;
     if (wh) { x.vorschlag = { a: wh, grund: 'Anlagennummer', ueber: 'Anlagennummer, Typ, Objekt und Herkunft (diese Zeile derselben Datei)' }; v1.push(x); continue; }
     if (!w) { klaerung(x, 'mehrere mögliche Anlagen', passt); continue; }
     const ae = objStufe(x, w) === 'aehnlich';

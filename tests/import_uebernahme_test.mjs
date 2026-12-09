@@ -792,6 +792,32 @@ const anlagenVon = (s, kid) => { const o = s.alle('objekt').filter(x => x.kunde 
   const A = aenderungenAus(P, wahlStandard(P), ctxFuer(s));
   pruefe(!A.ops.some(o => o.art !== 'klaerung'), 'T9: keine Datenänderung (nur der Klärungsfall)', A.ops.map(o => `${o.op} ${o.art} ${o.id}`));
 }
+{ // Vorbedingung T11, I2 (Zwillinge, Seed 104): genau ein Treffer im exakt gleichnamigen Objekt („Haus 6“), daneben eine Anlage mit gleicher ANr und gleichem Typ
+  // in einem ähnlichen Objekt („Hs. 6“) desselben Kunden → nicht sicher, Klärungsfall „mehrere mögliche Anlagen“ mit beiden; die Herkunft (gleiche Datei,
+  // gleicher Tag, gleicher Fingerabdruck) entscheidet Wiederholungen wie bisher
+  const s = speicherNeu([{ id: 'k1', art: 'kunde', d: { name: 'Zwilling GmbH', nr: '600', strasse: 'Weg 1', plz: '30159', ort: 'Hannover' } },
+    { id: 'o1', art: 'objekt', d: { kunde: 'k1', name: 'Haus 6', strasse: '', plz: '', ort: '' } },
+    { id: 'o2', art: 'objekt', d: { kunde: 'k1', name: 'Hs. 6', strasse: '', plz: '', ort: '' } },
+    { id: 'a1', art: 'anlage', d: { objekt: 'o1', typ: 'BMA', anr: '24925', bez: 'BMA 24925', vertrag: 'Basis', soll: [true, true, true, true] } },
+    { id: 'a2', art: 'anlage', d: { objekt: 'o2', typ: 'BMA', anr: '24925', bez: 'BMA 24925', vertrag: 'Basis', soll: [true, true, true, true] } }]);
+  const rows = [z('Zwilling GmbH', '600', 'Haus 6', { anr: '24925', vertrag: 'Basis' })];
+  let P = planen(s, rows), zo = P.zeilen[0].ob[0].zuordnung;
+  pruefe(zo.stufe === 'klaerung' && zo.grund === 'mehrere mögliche Anlagen' && zo.kandidaten.includes('a1') && zo.kandidaten.includes('a2') && !P.zeilen[0].ob[0].dbId,
+    'I2: exakter Objekttreffer neben Zwilling (gleiche ANr/Typ, ähnliches Objekt) → Klärungsfall mit beiden', zo);
+  pruefe(!(P.kuendigen || []).some(k => k.id === 'a1' || k.id === 'a2'), 'I2: Kandidaten nicht zur Kündigung vorgeschlagen', P.kuendigen);
+  const fp = P.zeilen[0].fp;
+  s.speichere('anlage', 'a1', { importiert: { datei: 'liste.xlsx', datum: '2026-12-06', zeile: 2, fp } });
+  P = planen(s, rows, { herkunft: { datei: 'liste.xlsx', datum: '2026-12-06' } }); zo = P.zeilen[0].ob[0].zuordnung;
+  pruefe(zo.stufe === 'sicher' && P.zeilen[0].ob[0].dbId === 'a1' && /Herkunft/.test(zo.erkanntUeber || ''), 'I2: Herkunft (gleiche Zeile derselben Datei) entscheidet → sicher a1', zo);
+  // ohne Zwilling bleibt der exakte Treffer sicher (keine Verschärfung darüber hinaus)
+  const s2 = speicherNeu([{ id: 'k1', art: 'kunde', d: { name: 'Zwilling GmbH', nr: '600', strasse: 'Weg 1', plz: '30159', ort: 'Hannover' } },
+    { id: 'o1', art: 'objekt', d: { kunde: 'k1', name: 'Haus 6', strasse: '', plz: '', ort: '' } },
+    { id: 'o2', art: 'objekt', d: { kunde: 'k1', name: 'Hs. 6', strasse: '', plz: '', ort: '' } },
+    { id: 'a1', art: 'anlage', d: { objekt: 'o1', typ: 'BMA', anr: '24925', bez: 'BMA 24925', vertrag: 'Basis', soll: [true, true, true, true] } },
+    { id: 'a2', art: 'anlage', d: { objekt: 'o2', typ: 'EMA', anr: '24925', bez: 'EMA 24925', vertrag: 'Basis', soll: [true, true, true, true] } }]);
+  P = planen(s2, rows); zo = P.zeilen[0].ob[0].zuordnung;
+  pruefe(zo.stufe === 'sicher' && P.zeilen[0].ob[0].dbId === 'a1', 'I2: gleiche ANr im ähnlichen Objekt, aber anderer Typ → exakter Treffer bleibt sicher', zo);
+}
 
 console.log(`Übernahme: ${ok} bestanden, ${nok} fehlgeschlagen`);
 process.exit(nok ? 1 : 0);

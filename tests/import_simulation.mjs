@@ -162,8 +162,13 @@ function bewerten(P, L, T, M, quelle) {
         M.anlagen.sicher++;
         // Abschluss 1.6.0: zugeordnete Anlage besteht nur durch Fehlentscheidungen der Zufallspolitik (alle Herkünfte „nutzer“, z. B. „Nur Import übernehmen“ statt
         // „Zusammenführen“ bei zwei Bestandszwillingen) – Folge der Benutzerentscheidung (Ruling „zufaellig-Zuordnung … solange der verursachte Doppel-Datensatz besteht“),
-        // getrennt ausgewiesen (quelle „nutzer“), nicht als Programmfehler gezählt
-        const her = [...(T.A.get(ob.dbId)?.values() || [])], nutzerDoppel = her.length > 0 && her.every(h => h === 'nutzer') && aktivA(T.s.hol(ob.dbId));
+        // getrennt ausgewiesen (quelle „nutzer“), nicht als Programmfehler gezählt.
+        // T11 (I2, eingeengt): nur, wenn der Datensatz als Doppel einer falschen Benutzerentscheidung vermerkt ist (T.nutzerDoppel seines Soll) UND dieses Soll mit dem
+        // Soll der Zeile in Anlagennummer und Typ übereinstimmt (Zwillinge, die das Programm nicht unterscheiden kann) – sonst zählt die Zuordnung als Programmfehler
+        const her = [...(T.A.get(ob.dbId)?.values() || [])], wS = T.wA.get(S);
+        const zwilling = x => { const wx = T.wA.get(x); return !!(wx && wS && wx.typ === wS.typ && anrKern(wx.anr) && anrKern(wx.anr) === anrKern(wS.anr)); };
+        const nutzerDoppel = her.length > 0 && her.every(h => h === 'nutzer') && aktivA(T.s.hol(ob.dbId))
+          && [...(T.A.get(ob.dbId)?.keys() || [])].some(x => T.nutzerDoppel.get(x)?.has(ob.dbId) && zwilling(x));
         if (!T.hatA(ob.dbId, S)) M.fpAnlage.push({ quelle: nutzerDoppel ? 'nutzer' : fp, liste: L.name, zeile: z.zeile, ist: ob.dbId, soll: S, istSoll: [...(T.A.get(ob.dbId)?.keys() || [])], istHerkunft: her, grund: zo.erkanntUeber });
         else { M.anlagen.sicherRichtig++; if (ob.diff?.some(d => d.k === 'reaktivieren')) M.reaktivierungen++; if (ob.diff?.some(d => d.kuendigung)) M.kuendigung.lautDatei++; }
         T.ursache.set(key, 'sicher');
