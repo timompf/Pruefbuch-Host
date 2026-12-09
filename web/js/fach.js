@@ -117,9 +117,16 @@ export const ohneAnlage = (kid, m = kundenVertrag()) => !m.has(kid);
 /** Kunde in Übersicht und Suchfenster sichtbar: mindestens eine Anlage mit Vertrag. Seit Abschluss 1.6.0 (Nutzerentscheidung 07.12.) ist auch ein Kunde
  *  ganz ohne Anlagen ausgeblendet (wie ohne Wartungsvertrag; Schalter „auch ohne Vertrag“) – außer er wurde in dieser Sitzung neu angelegt.
  *  Zusammengeführte Kunden (1.6.0) sind nie sichtbar. m: Ergebnis von kundenVertrag() bei vielen Abfragen */
-export const kundeSichtbar = (kid, m = kundenVertrag(), k = hol(kid)) => !k?.zusammengefuehrt && (m.has(kid) ? m.get(kid) === true : NEU_IN_SITZUNG.has(kid));
+export const kundeSichtbar = (kid, m = kundenVertrag(), k = hol(kid)) => !k?.zusammengefuehrt && !k?.ausgeblendet && (m.has(kid) ? m.get(kid) === true : NEU_IN_SITZUNG.has(kid));
+// Gemeinsame Sichtbarkeitsregeln für Kunden (Abschluss 1.6.0, Punkt 12) – eine Stelle für Übersicht, Suchfenster, Listen, Laufzettel und Rechte:
+//   kundeAktiv    – nicht zusammengeführt (Datensatz zählt noch: Rechte, Prüfung „Kundennummer gibt es schon“)
+//   kundeWaehlbar – kundeAktiv und nicht in der Klärungsliste ausgeblendet (Laufzettel, Kundenzahl in Listen)
+//   kundeSichtbar – kundeWaehlbar und mind. eine Anlage mit Vertrag bzw. in dieser Sitzung angelegt (Übersicht, Suchfenster ohne „auch ohne Vertrag“)
+//   dbStand (Kundenimport) gibt alle Kunden mit den Kennzeichen zusammengefuehrt/ausgeblendet an den Planer, der sie nach denselben Regeln behandelt.
 /** Kunde nicht in einen anderen zusammengeführt (Klärungsliste): nur solche erscheinen in Auswahl-, Rechte- und Zähllisten */
 export const kundeAktiv = k => !!k && !k.zusammengefuehrt;
+/** Kunde für Zuordnungen wählbar: aktiv und nicht in der Klärungsliste ausgeblendet */
+export const kundeWaehlbar = k => kundeAktiv(k) && !k.ausgeblendet;
 /** In der Klärungsliste ausgeblendeter Kunde → der dort behaltene (Kette über ausgeblendet.behalten bzw. zusammengefuehrt.in); null, wenn keiner (mehr) aktiv ist */
 export function behaltenerKunde(k) {
   let x = k; for (let i = 0; x && (x.ausgeblendet || x.zusammengefuehrt) && i < 10; i++) x = hol(x.zusammengefuehrt?.in || x.ausgeblendet?.behalten || '');
@@ -129,7 +136,7 @@ export function behaltenerKunde(k) {
  *  in der Klärungsliste ausgeblendete nie – statt ihrer der dort behaltene Kunde (Abschluss 1.6.0) */
 export function kundeFinden(knr = '', name = '') {
   knr = String(knr || '').trim(); const n = String(name || '').trim().toLowerCase();
-  const wahl = L => L.find(k => !k.ausgeblendet) || L.map(behaltenerKunde).find(Boolean) || null;
+  const wahl = L => L.find(kundeWaehlbar) || L.map(behaltenerKunde).find(Boolean) || null;
   return (knr && wahl(liste('kunde', k => kundeAktiv(k) && (String(k.nr) === knr || (k.nrs || []).includes(knr))))) || (n && wahl(liste('kunde', k => kundeAktiv(k) && String(k.name || '').toLowerCase() === n))) || null;
 }
 /** Bewusste Reaktivierung (Anlage des ausgeblendeten Kunden wieder mit Vertrag, von Hand bearbeitet oder angelegt): Ausblendung aufheben */

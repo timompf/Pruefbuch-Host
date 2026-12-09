@@ -102,6 +102,11 @@ t(F.kundeFinden('4')?.id === 'kb', 'kundeFinden: Nr. eines ausgeblendeten Kunden
 t(F.kundeFinden('', 'Otte Glas')?.id === 'kb', 'kundeFinden: Name eines ausgeblendeten Kunden → der behaltene', F.kundeFinden('', 'Otte Glas')?.id);
 t(F.kundeFinden('9', 'Solo')?.id === 'kz2', 'kundeFinden: ausgeblendet ohne behaltenen → nicht gefunden über die Nr., gleichnamiger sichtbarer über den Namen', F.kundeFinden('9', 'Solo')?.id);
 t(typeof F.ausblendungAufheben === "function" && F.ausblendungAufheben(F.DBT.kunde[0], { vertrag: 'Basis' }) && !F.ausblendungAufheben(F.DBT.kunde[0], { vertrag: 'Kein Wartungsvertrag' }) && !F.ausblendungAufheben(F.DBT.kunde[1], { vertrag: 'Basis' }), 'ausblendungAufheben: nur ausgeblendeter Kunde und Anlage wieder mit Vertrag');
+// Punkt 12: gemeinsame Regeln – kundeAktiv (nicht zusammengeführt), kundeWaehlbar (+ nicht ausgeblendet), kundeSichtbar (+ Anlage mit Vertrag)
+F.DBT.objekt.push({ id: 'oh', kunde: 'kh' }); F.DBT.anlage.push({ id: 'ah', objekt: 'oh', vertrag: 'Basis' });
+t(typeof F.kundeWaehlbar === 'function' && !F.kundeWaehlbar(F.DBT.kunde[0]) && F.kundeWaehlbar(F.DBT.kunde[1]) && !F.kundeWaehlbar({ id: 'x', zusammengefuehrt: { in: 'kb' } }) && F.kundeAktiv(F.DBT.kunde[0]), 'kundeWaehlbar: ohne ausgeblendete und zusammengeführte; kundeAktiv nur ohne zusammengeführte');
+t(!F.kundeSichtbar('kh'), 'kundeSichtbar: ausgeblendeter Kunde nie sichtbar, auch mit Anlage mit Vertrag');
+F.DBT.objekt.length = 0; F.DBT.anlage.length = 0;
 F.DBT.kunde = [];
 console.log(`Fachlogik: ${ok} bestanden, ${nok} fehlgeschlagen`);
 fs.unlinkSync(MOD);
