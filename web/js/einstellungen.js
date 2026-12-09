@@ -345,7 +345,7 @@ A.kfUebernehmen = async el => {
 
 function uebernahme(c) {
   const nKl = liste('klaerung', k => k.status !== 'erledigt').length;   // Klärungsliste des Kundenlisten-Imports (Spec 4.5): auch hier verlinkt
-  c.innerHTML = `<p class="hinweis" id="ub-klaerung">Kundenlisten-Import: Unklare Kunden und Anlagen stehen in der <a href="#/vorgaenge/klaerung">Klärungsliste (${nKl} offen)</a>; dort lassen sich auch mögliche Doppel im Bestand suchen.</p>
+  c.innerHTML = `${F.volleSicht() ? `<p class="hinweis" id="ub-klaerung">Kundenlisten-Import: Unklare Kunden und Anlagen stehen in der <a href="#/vorgaenge/klaerung">Klärungsliste (${nKl} offen)</a>; dort lassen sich auch mögliche Doppel im Bestand suchen.</p>` : `<p class="hinweis" id="ub-klaerung">${F.NUR_VOLLE_SICHT}</p>`}
     <h2>Datenübernahme aus dem BMA Prüfbuch</h2>
     <p>Im BMA Prüfbuch unter „Datensicherung“ eine Sicherung erzeugen (Datei .json) und hier einlesen. Übernommen werden Kunden, Objekte, Anlagen mit Zentrale, Meldegruppen, Netzteilen und Steuergruppen,
     Mängel mit Fotos, Protokolle (schreibgeschützt), Termine, Aufträge, Bemerkungen, Notizen, Quartalsstände und Auswahllisten. Benutzer müssen neu angelegt werden.</p>
@@ -507,7 +507,7 @@ A.gtHubAdresse = async () => {
 };
 A.gtUmfang = async el => {
   const gd = await SP.geraetStatus();
-  if (gd) { try { el.disabled = true; const st = await api('geraet/umfang', { methode: 'POST', daten: { umfang: el.value } }); await SP.abgleich(); toast(st.netz ? 'Umfang geändert – das Gerät hält jetzt ' + st.datensaetze + ' Datensätze.' : 'Umfang gemerkt. Er wirkt, sobald der Server erreichbar ist.'); } catch (e) { toast(e.message, 'fehler'); } UI.neuZeichnen(); return; }
+  if (gd) { try { el.disabled = true; const st = await api('geraet/umfang', { methode: 'POST', daten: { umfang: el.value } }); if (S.geraet) S.geraet = { ...S.geraet, umfang: el.value }; await SP.abgleich(); toast(st.netz ? 'Umfang geändert – das Gerät hält jetzt ' + st.datensaetze + ' Datensätze.' : 'Umfang gemerkt. Er wirkt, sobald der Server erreichbar ist.'); } catch (e) { toast(e.message, 'fehler'); } UI.neuZeichnen(); return; }
   if (!S.online) { toast('Dafür ist eine Verbindung zum Server nötig.', 'fehler'); el.value = S.umfang; return; } await SP.umfangSetzen(el.value); toast(el.value ? 'Es bleiben nur deine Anlagen auf dem Gerät.' : 'Alle freigegebenen Anlagen werden geladen.'); UI.neuZeichnen(); };
 /** Lokale Datenbank bereinigen: die Kopie auf dem Gerät verwerfen und danach nur das Gewählte neu laden – vorher wird gefragt, was. */
 A.gtBereinigen = async () => {
@@ -525,6 +525,7 @@ A.gtBereinigen = async () => {
     if (gd) {
       await SP.abgleich(); if (S.offen || S.warte) throw new Error('Die Änderungen der Oberfläche ließen sich nicht speichern – bitte später erneut versuchen.');
       const st = await hubFrage('geraet/bereinigen', w, 'Lokale Datenbank bereinigen'); if (!st) return;
+      if (S.geraet) S.geraet = { ...S.geraet, umfang: w.umfang };   // Umfang des Geräts: Kundenimport/Klärungsliste (F.volleSicht)
       await SP.bereinigen('', false);
       toast(`Bereinigt: ${st.entfernt} Datensätze entfernt, ${st.datensaetze} neu geladen.`);
     } else { const n = await SP.bereinigen(w.umfang, w.plus); toast(`Bereinigt: ${n} Datensätze verworfen, Stand neu vom Server geladen.`); }

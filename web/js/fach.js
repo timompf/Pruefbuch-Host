@@ -33,6 +33,15 @@ export function eigenerTyp(name, kurz = '') {
 export const ROLLEN = ['Benutzer', 'Techniker', 'Projektleiter', 'Administrator'];
 export const stufe = () => ROLLEN.indexOf(S.benutzer?.rolle);
 export const darf = n => stufe() >= n;
+/** Uneingeschränkte Sicht (Abschluss 1.6.0): Kundenlisten-Import und Klärungsliste nur ab Projektleiter ohne Freigabeliste, nicht „zugewiesen“ und
+ *  nicht auf einem Gerät mit eingeschränktem Umfang – wie der Server (klaerung_schreibbar), der Klärungsfälle sonst weder schickt noch annimmt */
+export function volleSicht() {
+  if (!darf(2) || S.umfang === 'zugewiesen' || ['zugewiesen', 'nichts'].includes(S.geraet?.umfang)) return false;
+  if (darf(3)) return true;
+  const rc = S.benutzer?.rechte || {};
+  return !rc.zugewiesen && !['kunden', 'anlagen', 'typen', 'hersteller'].some(k => (rc[k] || []).length);
+}
+export const NUR_VOLLE_SICHT = 'Kundenlisten-Import und Klärungsliste nur mit uneingeschränkter Sicht (alle Kunden und Anlagen freigegeben, Gerät mit vollem Datenumfang).';
 /** Tätigkeit freigegeben? (Rechte je Benutzer wie im Service Assistant; ohne Angabe gelten alle) */
 /** seit 1.4: Einsatzarten einzeln, Revision und Mail-Versand; für einen Hersteller oder ein Fabrikat kann eine eigene Liste gelten (rechte.taetigHer) */
 export const TAETIGKEITEN = { wartung: 'Wartung', inspektion: 'Inspektion', inbetriebnahme: 'Inbetriebnahme', instandsetzung: 'Instandsetzung und Störungseinsatz', errichtung: 'Errichtung / Montage',

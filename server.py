@@ -302,6 +302,18 @@ def klaerung_sichtbar(ich, V):
     return STUFE[ich["rolle"]] >= 2 and V is None
 
 
+def klaerung_schreibbar(d, ich, V, geraet=None):
+    """Klärungsfälle schreiben bzw. löschen nur, wer sie auch lesen darf (klaerung_sichtbar) – und nicht von einem Gerät mit eingeschränktem Umfang
+    („zugewiesen“ bzw. „nichts“: Abfrage umfang=zugewiesen beim Senden; auf einem gekoppelten Gerät dessen eigener Umfang)."""
+    if not klaerung_sichtbar(ich, V):
+        return False
+    if geraet and geraet.get("umfang") == "zugewiesen":
+        return False
+    if cfg.get("geraet") and meta("hub_umfang", "") in ("zugewiesen", "nichts"):
+        return False
+    return True
+
+
 def sicht(d, ich, geraet=None):
     """Sichtbare Anlagen eines Benutzers: None = alle (Administrator, keine Einschränkung), sonst Menge der Anlagen-Kennungen.
     geraet = {"umfang": "zugewiesen", "plus": {Anlagen}}: Auswahl des Geräts beim Abgleich (seit 1.4) – schränkt nur weiter ein, nie mehr als die Rechte erlauben."""
@@ -509,7 +521,7 @@ def storno_pruefen(alt, felder, text):
         raise Fehler(409, "Ein Storno braucht eine Begründung.")
 
 
-def zusammenfuehren(d, wer, aend, ich):
+def zusammenfuehren(d, wer, aend, ich, geraet=None):
     """Eine Änderung einarbeiten. aend = {id, art, basis, felder:{…}, weg?}.
     Je Feld gilt: wurde es seit dem Stand des Geräts (basis) am Server nicht geändert, wird es übernommen.
     Wurde dasselbe Feld inzwischen auch am Server geändert, gewinnt die spätere Änderung (dieses Gerät);
@@ -539,6 +551,10 @@ def zusammenfuehren(d, wer, aend, ich):
     if stufe < schreib or (weg and stufe < noetig):
         raise Fehler(403, "Dafür fehlt die Berechtigung (Rolle %s)." % ich["rolle"])
     V = sicht(d, ich)
+    if art == "klaerung" and not klaerung_schreibbar(d, ich, V, geraet):
+        # wie beim Lesen: nur Projektleiter mit uneingeschränkter Sicht (Abschluss 1.6.0) – sonst setzte ein Gerät, das den entschiedenen Fall nicht kennt,
+        # ihn beim Import zurück; die Antwort nennt keinen Inhalt des Falls
+        raise Fehler(403, "Klärungsfälle sind nur mit uneingeschränkter Sicht freigegeben.")
     if V is not None and row and not row["weg"]:
         ziel = rid if art == "anlage" else row["anlage"]
         if art in ("kunde", "objekt"):
@@ -1099,7 +1115,7 @@ class Handler(BaseHTTPRequestHandler):
         if ich["wechseln"]:
             raise Fehler(403, "Bitte zuerst ein eigenes Passwort festlegen.", {"wechseln": True})
         if a == "sync":
-            return self.sync_holen(q, ich) if m == "GET" else self.sync_senden(ich)
+            return self.sync_holen(q, ich) if m == "GET" else self.sync_senden(ich, q)
         if a == "daten" and m == "GET" and len(teile) > 1 and ID_OK.match(teile[1]):
             d = db()
             r = d.execute("SELECT id,art,d,v,weg,anlage FROM daten WHERE id=?", (teile[1],)).fetchone()
@@ -1338,8 +1354,10 @@ class Handler(BaseHTTPRequestHandler):
         bis = zuletzt_v if mehr else stand
         return self.antwort(200, {"eintraege": aus, "bis": bis, "mehr": mehr, "kennung": meta("kennung"), "sicht": sig, "rechte": _json(ich.get("rechte"), {}), "rolle": ich["rolle"]})
 
-    def sync_senden(self, ich):
+    def sync_senden(self, ich, q=None):
         x = self.json_body()
+        # Umfang des sendenden Geräts (wie beim Holen): „zugewiesen“ schränkt Klärungsfälle ein
+        geraet = {"umfang": "zugewiesen"} if ((q or {}).get("umfang") or [""])[0] == "zugewiesen" else None
         aend = x.get("aenderungen")
         if not isinstance(aend, list) or len(aend) > 2000:
             raise Fehler(400, "Ungültige Daten.")
@@ -1350,7 +1368,7 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 for a in aend:
                     try:
-                        erg.append(zusammenfuehren(d, ich["name"], a, ich))
+                        erg.append(zusammenfuehren(d, ich["name"], a, ich, geraet))
                     except Fehler as e:
                         fehler.append({"id": a.get("id") if isinstance(a, dict) else None, "code": e.code, "fehler": e.text})
                         # Revision und Abgleich: Hat ein Gerät an einem Protokoll weitergearbeitet, das am Server inzwischen abgeschlossen ist
