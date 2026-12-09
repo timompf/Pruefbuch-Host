@@ -1088,6 +1088,40 @@ def klaerung_schreiben_nur_mit_voller_sicht():
     finally:
         U.ende()
 
+
+@fall
+def klaerung_gemischtes_paket():
+    """Fix-Runde T11 (Review): ein Paket, in dem zuerst eine Änderung abgelehnt wird und danach ein Klärungsfall folgt – die Einschränkung des Umfangs
+    gilt für das ganze Paket (nicht nur bis zur ersten Ablehnung), und ein gekoppeltes Gerät bekommt keinen Serverfehler (500), der das ganze Paket
+    zurückrollt; die übrigen Änderungen des Pakets werden übernommen."""
+    import hashlib, secrets
+    U = Umgebung()
+    try:
+        U.start_host(); U.einrichten(("tom", "paula"))
+        neu = {"status": "offen", "entscheidung": None, "kandidaten": ["k1"], "verlauf": [{"was": "angelegt beim Import"}], "schluessel": "k|9", "art": "kunde",
+               "grund": "Name ähnlich", "import": {"kunde": {"name": "Testfirma"}}}
+        abgelehnt = {"id": "katalog", "art": "einstellung", "basis": 0, "felder": {"x": 1}}          # Projektleiter: 403
+        # Browser mit Umfang „zugewiesen“: Klärungsfall nach einer abgelehnten Änderung bleibt abgelehnt
+        s, x = req(U.host, "/api/sync?umfang=zugewiesen", {"aenderungen": [abgelehnt, {"id": "kla", "art": "klaerung", "basis": 0, "felder": neu}]}, U.tok["paula"])
+        pruefe(s == 200 and sorted((f["id"], f["code"]) for f in x.get("fehler") or []) == [("katalog", 403), ("kla", 403)] and U.hol(U.host, U.A, "kla").get("fehlt") is True,
+               "Umfang „zugewiesen“: Klärungsfall auch nach einer abgelehnten Änderung abgelehnt", (s, x))
+        # gekoppeltes Gerät (Konto paula, volle Sicht; Gerät mit bekanntem Daten-Kennwort direkt angelegt)
+        tok = secrets.token_urlsafe(32)
+        c = U.hostdb()
+        c.execute("INSERT INTO hubgeraete(id,name,benutzer,th,th2,angelegt) VALUES(?,?,?,?,?,?)", ("gtest", "Testgerät", U.id["paula"], hashlib.sha256(b"status-x").hexdigest(),
+                  hashlib.sha256(tok.encode()).hexdigest(), "2026-12-09T10:00:00")); c.commit(); c.close()
+        s, x = req(U.host, "/api/sync", {"aenderungen": [abgelehnt, {"id": "klb", "art": "klaerung", "basis": 0, "felder": dict(neu, schluessel="k|b")},
+                                                         {"id": "kunde_b", "art": "kunde", "basis": 0, "felder": {"name": "Beifang"}}]}, tok, art="Geraet")
+        pruefe(s == 200 and [(f["id"], f["code"]) for f in x.get("fehler") or []] == [("katalog", 403)], "Gerät: nach abgelehnter Änderung kein Serverfehler, nur diese abgelehnt", (s, str(x)[:300]))
+        pruefe(U.hol(U.host, U.A, "klb").get("d", {}).get("schluessel") == "k|b" and U.hol(U.host, U.A, "kunde_b").get("d", {}).get("name") == "Beifang",
+               "Gerät mit vollem Umfang: Klärungsfall und übrige Änderungen des Pakets übernommen")
+        s, x = req(U.host, "/api/sync?umfang=zugewiesen", {"aenderungen": [abgelehnt, {"id": "klc", "art": "klaerung", "basis": 0, "felder": dict(neu, schluessel="k|c")},
+                                                                           {"id": "kunde_c", "art": "kunde", "basis": 0, "felder": {"name": "Beifang C"}}]}, tok, art="Geraet")
+        pruefe(s == 200 and sorted((f["id"], f["code"]) for f in x.get("fehler") or []) == [("katalog", 403), ("klc", 403)] and U.hol(U.host, U.A, "klc").get("fehlt") is True
+               and U.hol(U.host, U.A, "kunde_c").get("d", {}).get("name") == "Beifang C", "Gerät mit Umfang „zugewiesen“: Klärungsfall abgelehnt, übrige Änderung übernommen", (s, str(x)[:300]))
+    finally:
+        U.ende()
+
 # ====================================================================== Ablauf
 if __name__ == "__main__":
     wahl = set(sys.argv[1:])
