@@ -83,7 +83,7 @@ function gegenueber(z) {
     if (!o.diff.length) { const a = hol(o.dbId) || {}; L.push({ feld: vor + 'Anlage', alt: [a.bez || o.typName, a.vertrag].filter(Boolean).join(' · '), neu: 'unverändert', art: 'gleich' }); }
     const kuend = o.diff.some(d => d.k === 'vertrag' && d.kuendigung);
     for (const d of o.diff) {
-      if (kuend && (d.k === 'soll' || d.k === 'intervall')) { L.push({ feld: vor + d.feld, alt: d.alt, neu: d.k === 'soll' ? 'keine' : d.neu, art: 'kuendigung', label: 'mit der Kündigung (folgt dem Häkchen „Kündigung laut Datei“)' }); continue; }   // Quartale (immer aus) und Intervall gehören zur Kündigung laut Datei
+      if (kuend && (d.k === 'soll' || d.k === 'intervall' || d.k === 'ehemalig')) { L.push({ feld: vor + d.feld, alt: d.alt, neu: d.k === 'soll' ? 'keine' : d.neu, art: 'kuendigung', label: 'mit der Kündigung (folgt dem Häkchen „Kündigung laut Datei“)' }); continue; }   // Quartale (immer aus) und Intervall gehören zur Kündigung laut Datei
       const label = d.k === 'reaktivieren' ? 'wieder unter Vertrag' : d.k === 'vertrag' && d.kuendigung ? 'Kündigung laut Datei – nur angehakt ausgeführt' : `${d.feld} ${d.art === 'ergaenzt' ? 'ergänzt' : 'geändert'}`;
       L.push({ feld: vor + d.feld, alt: d.alt, neu: d.neu, art: d.k === 'vertrag' && d.kuendigung ? 'kuendigung' : d.art, key: `${z.zeile}|${i}|${d.k}`, label, marke: d.k === 'vertrag' && d.kuendigung ? 'dunkel' : d.k === 'reaktivieren' ? 'blau' : '' });
     }
