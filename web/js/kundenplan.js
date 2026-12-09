@@ -953,6 +953,11 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
   for (const k of klaerungen) if (k.art === 'anlage') for (const id of k.kandidaten) aDa.add(id);   // Gegenstück eines zurückgestellten Falls: nicht vorschlagen (Spec 4.5)
   for (const z of Z) {
     if (z.kunde.stufe === 'klaerung') for (const kid of z.kunde.kandidaten) for (const a of proK.get(kid) || []) aDa.add(a.id);   // Kandidaten eines Kunden-Klärungsfalls
+    // T11 Fix-Runde 1: dazu Anlagen gleichen Objekts und Typs bei allen Kunden mit einer Nr. der Zeile – auch bei nicht als Kandidat geführten (z. B. in der
+    // Klärungsliste ausgeblendeten) Kunden: die Zeile ist zurückgestellt, ihr Gegenstück kann jede dieser Anlagen sein (Spec 4.5)
+    if (z.kunde.stufe === 'klaerung') { const typen = new Set(z.ob.map(o => o.typ));
+      for (const n of new Set([...(z.nrs || []), z.w.nr].filter(Boolean).map(x => String(x).toLowerCase()))) for (const k of dbNr[n] || []) for (const a of proK.get(k.id) || [])
+        if ((a._ok === norm(z.w.bez) || bezVergleich(a._o.name || '', z.w.bez).stufe !== 'verschieden') && (!typen.size || typen.has(a.typ))) aDa.add(a.id); }
     for (const o of z.ob) if (o.zuordnung?.stufe === 'klaerung') for (const id of o.zuordnung.kandidaten) aDa.add(id);   // auch bei Zeilen mit Fehler
     if (z.entfaellt && z.kundeDb) for (const a of proK.get(z.kundeDb) || []) if (a._ok === norm(z.w.bez)) aDa.add(a.id);   // Typ ausgelassen: Gegenstück unsicher
     if (z.status === 'fehler' && !z.kundeDb && z.w.nr) {   // Fehlerzeile ohne Kundenzuordnung (z. B. Name fehlt), aber mit Kunden-Nr.: Anlagen gleichen Objekts und Typs sind erkennbar zugehörig

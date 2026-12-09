@@ -1035,5 +1035,18 @@ pruefe(!rk(p), '„keine“ bei gekündigter Anlage: keine Reaktivierung');
   pruefe(!(p.kuendigen || []).length && p.glob.some(([s, t]) => s === 'warnung' && /höchstens/.test(t)) && p.glob.some(([s, t]) => /Kündigung/.test(t)),
     `abgeschnittene Datei („vollständig“): keine Kündigungsvorschläge, Hinweis (${(p.kuendigen || []).length} ${JSON.stringify(p.glob.filter(([s]) => s !== 'info'))})`);
 }
+// T11 Fix-Runde 1 (Simulator Seed 104, zufällig, Liste 10 Z. 3474): Zeile im Kunden-Klärungsfall „mehrere mögliche Bestandskunden“ (Nr. trifft zwei aktive
+// Kunden); ein dritter Kunde mit derselben Nr. ist in der Klärungsliste ausgeblendet (zugunsten eines der Kandidaten) und hat wieder eine Anlage mit Vertrag
+// im Objekt der Zeile → diese Anlage ist mögliches Gegenstück des zurückgestellten Falls und wird bei „vollständig“ nicht zur Kündigung vorgeschlagen
+{
+  const K = [{ id: 'kh', name: 'Lindenhof Verwaltung GmbH', nr: '81233', strasse: 'Weg 1', plz: '30159', ort: 'Hannover', ausgeblendet: { datum: '2027-01-07', behalten: 'ka', fall: 'f1' } },
+    { id: 'ka', name: 'Lindenhof Verwaltung GmbH', nr: '81233', strasse: 'Weg 1', plz: '30159', ort: 'Hannover' },
+    { id: 'kb', name: 'Lindenhof Verwaltung GmbH', nr: '81233', strasse: 'Weg 1', plz: '30159', ort: 'Hannover' }];
+  const O = [{ id: 'oh', kunde: 'kh', name: 'Wohnanlage Lindenhof', strasse: '', plz: '', ort: '' }];
+  const A = [{ id: 'ah', objekt: 'oh', typ: 'SAA', anr: '', bez: 'SAA', vertrag: 'Basis', soll: [false, true, false, true] }];
+  p = kundenPlanen([H, z('Lindenhof Verwaltung GmbH', '81233', 'Wohnanlage Lindenhof', { typ: 'SAA/ELA-Anlage', vertrag: 'Basis' })], { vollstaendig: true }, DB({ kunden: K, objekte: O, anlagen: A }));
+  pruefe(p.zeilen[0].kunde.stufe === 'klaerung', `Fix-Runde 1: Zeile im Kunden-Klärungsfall (${JSON.stringify(p.zeilen[0].kunde)})`);
+  pruefe(!(p.kuendigen || []).some(k => k.id === 'ah'), `Fix-Runde 1: Anlage des ausgeblendeten Kunden mit gleicher Nr., gleichem Objekt und Typ nicht zur Kündigung vorgeschlagen (${JSON.stringify(p.kuendigen)})`);
+}
 console.log(`Kundenlisten-Tests: ${ok} bestanden, ${nok} fehlgeschlagen`);
 process.exit(nok ? 1 : 0);
