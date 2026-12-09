@@ -1,93 +1,128 @@
-// BMA Servicebuch – Kundenliste importieren (Vorschau mit Prüfung je Zeile, Korrigieren, Zusammenführen) und als Excel-Datei ausgeben
-import { A, UI, $, esc, dialog, felder, lesen, toast, mehrzahl, heute, herunterladen } from './kern.js';
-import { hol, liste, speichere } from './speicher.js';
+// BMA Servicebuch – Kundenliste importieren (Vorschau mit Prüfung je Zeile, Korrigieren, Zusammenführen) und als Excel-Datei ausgeben.
+// Zustand, Lesen/Zuordnen und Übernahme; die Darstellung der Importübersicht (Spec 4.8) steht in importansicht.js
+import { A, UI, $, esc, dialog, felder, lesen, toast, mehrzahl, heute, jetztIso, herunterladen, uid, klein } from './kern.js';
+import { hol, liste, speichere, S, schnappschuss, zuruecksetzen, verwerfeNeu, stapel, beobachte } from './speicher.js';
 import * as F from './fach.js';
 import { tabelleLesen } from './importe.js';
 import { kundenPlanen, NAMEN, FELDER_EDIT, LISTE_KOPF, kundenlisteZeilen } from './kundenplan.js';
 import { xlsxErzeugen } from './dateien.js';
+import { aenderungenAus } from './importaenderungen.js';
+import { offeneKlaerungen } from './klaerungsansicht.js';
+import { anwenden } from './importuebernahme.js';
+import { STUFE, KACHELN, JE_SEITE, kachelnHtml, filterVon, sortiert, passtSuche, tabelleHtml, rueckfragenHtml, kuendigungHtml, zahlenHtml, protokollHtml } from './importansicht.js';
 
-const KI = { rows: null, blaetter: [], blatt: 0, datei: '', opt: { einheit: 'min', techniker: 'auto', unbekannteTypen: 'eigen', korrekturen: {}, zusammen: [], technikerWahl: {} }, plan: null, fehler: '', filter: 'alle', aus: new Set(), ehemalig: new Set(), ergebnis: null };
-const ST = { neu: ['blau', 'neu'], geaendert: ['gelb', 'wird ergänzt/geändert'], vorhanden: ['grau', 'schon vorhanden'], doppelt: ['grau', 'doppelt'], fehler: ['rot', 'Fehler'], entfaellt: ['grau', 'entfällt'] };
-const STUFE = { fehler: '⛔', warnung: '⚠️', info: 'ℹ️' };
+const KI = { rows: null, blaetter: [], blatt: 0, datei: '', opt: { einheit: 'min', techniker: 'auto', unbekannteTypen: 'eigen', korrekturen: {}, zusammen: [], technikerWahl: {}, vollstaendig: false }, plan: null, fehler: '',
+  filter: 'alle', suche: '', seite: 0, aus: new Set(), kuendigen: new Set(), kuendDatei: new Set(), rueckfragen: {}, aenderungAus: new Set(), ergebnis: null };   // kuendDatei: bestätigte Kündigungen laut Datei (Punkt 4)
+const MAX_GRUPPEN = 30, MAX_NAMEN = 12;   // Anzeige ähnlicher Schreibweisen gekappt (große Listen); die Gruppen selbst bleiben vollständig
 
 function dbStand() {
-  const kunden = liste('kunde').map(k => ({ id: k.id, name: k.name, nr: k.nr, nrs: k.nrs || [], kz: k.kz || '', strasse: k.strasse, plz: k.plz, ort: k.ort }));
-  const objekte = liste('objekt').map(o => ({ id: o.id, kunde: o.kunde, name: o.name, strasse: o.strasse, plz: o.plz, ort: o.ort, zone: o.zone }));
-  const anlagen = liste('anlage').map(a => ({ id: a.id, objekt: a.objekt, typ: a.typ, anr: a.anr, bez: a.bez, knr: a.knr, techniker: a.techniker, vertrag: a.vertrag, soll: a.soll, intervall: a.intervall, zeit: a.zeit, hersteller: a.hersteller, modell: a.modell, ehemalig: !!a.ehemalig }));
-  return { kunden, objekte, anlagen, benutzer: F.technikerListe(), vertraege: F.listen().vertrag, hersteller: F.herstellerListe(), typen: F.KAT.typen, vorlagen: hol('importvorlagen') || {} };
+  const V = new Map(), v = x => { V.set(x.id, x._v); return x; };   // Versionsstempel zur Zeit der Planung (Spec 4.9: Bestand seit dem Planen unverändert)
+  KI.versionen = V;
+  const kunden = liste('kunde').map(v).map(k => ({ id: k.id, name: k.name, nr: k.nr, nrs: k.nrs || [], kz: k.kz || '', strasse: k.strasse, plz: k.plz, ort: k.ort, zusammengefuehrt: k.zusammengefuehrt || null, ausgeblendet: k.ausgeblendet || null }));   // zusammengeführte nehmen an der Erkennung nicht teil, ausgeblendete nur als Hinweis auf den behaltenen
+  const objekte = liste('objekt').map(v).map(o => ({ id: o.id, kunde: o.kunde, name: o.name, strasse: o.strasse, plz: o.plz, ort: o.ort, zone: o.zone, adresseVomKunden: !!o.adresseVomKunden, aliase: o.aliase || [] }));
+  const anlagen = liste('anlage', a => !a.zusammengefuehrt).map(v).map(a => ({ id: a.id, objekt: a.objekt, typ: a.typ, anr: a.anr, bez: a.bez, knr: a.knr, techniker: a.techniker, vertrag: a.vertrag, soll: a.soll, intervall: a.intervall, start: a.start, gekuendigt: a.gekuendigt || null, zeit: a.zeit, hersteller: a.hersteller, modell: a.modell, ehemalig: !!a.ehemalig }));
+  // gespeicherte Klärungsfälle (Punkt 1): Ziel einer Entscheidung bleibt Kandidat, Zeilen eines entschiedenen Falls mit gleichem Inhalt gelten als „bereits entschieden“
+  const klaerungen = liste('klaerung').map(k => ({ id: k.id, schluessel: k.schluessel, art: k.art, status: k.status, entscheidung: k.entscheidung || null, realisiert: k.realisiert || '', vorschlag: k.vorschlag || '', import: k.import || null }));
+  return { kunden, objekte, anlagen, klaerungen, benutzer: F.technikerListe(), vertraege: F.listen().vertrag, hersteller: F.herstellerListe(), typen: F.KAT.typen, vorlagen: hol('importvorlagen') || {} };
 }
 function planen() {
   KI.fehler = ''; KI.plan = null;
   if (!KI.rows) return;
-  try { KI.plan = kundenPlanen(KI.rows, KI.opt, dbStand()); } catch (e) { if (!e.planFehler) console.error(e); KI.fehler = e.message; }
+  KI.planTech = techStand(); KI.veraltet = false;
+  // herkunft (Datei, Importdatum): Wiederholung desselben Imports erkennt die aus genau einer Zeile angelegte Anlage (Runde 4, C1)
+  try { KI.plan = kundenPlanen(KI.rows, { ...KI.opt, herkunft: { datei: KI.datei, datum: heute() } }, dbStand()); } catch (e) { if (!e.planFehler) console.error(e); KI.fehler = e.message; }
 }
-export function kundenImportAnsicht(el) {
+const techStand = () => JSON.stringify(F.technikerListe());
+// Bestand geändert (Abgleich, andere Ansicht) oder Technikerliste nachgeladen: beim nächsten Zeichnen neu planen (sonst falsche „kein Benutzer“-Warnungen bzw. veraltete Vorschau)
+beobachte((ids, quelle) => { if (quelle !== 'status' && KI.rows && ids?.length) KI.veraltet = true; });
+/** Auswahl für aenderungenAus (Spec 4.6/4.9): abgewählte Zeilen, Rückfragen, angekreuzte Kündigungen (nur mit „vollständig“), abgewählte Einzeländerungen */
+const wahl = P => ({ aus: new Set(P.zeilen.filter(z => (z.status === 'neu' || z.status === 'geaendert') && KI.aus.has(z.zeile)).map(z => z.zeile)), rueckfragen: { ...KI.rueckfragen }, kuendigen: new Set(kuendigWahl(P)), aenderungAus: new Set(KI.aenderungAus), kuendigungDatei: new Set(KI.kuendDatei) });
+const ctxAus = (vorschau = false) => { let n = 0; return { hol, alle: art => liste(art), uid: vorschau ? art => `vorschau-${art}-${++n}` : art => uid(art[0]), datei: KI.datei, datum: heute(), zeit: jetztIso(),   /* Ortszeit wie im Klärungsverlauf (Punkt 9) */ von: S.benutzer?.name || '',
+  typen: F.KAT.typen, eigenerTyp: F.eigenerTyp, darfTypen: F.darf(3), protokoll: !vorschau && F.darf(2), version: id => KI.versionen?.get(id) }; };
+/** Änderungsliste zur aktuellen Auswahl ohne zu schreiben (Zähler der Kacheln und der Zusammenfassung) */
+const vorschau = P => aenderungenAus(P, wahl(P), ctxAus(true));
+/** für Tests und Fehlersuche: Plan und vorhergesagte Zahlen der aktuellen Auswahl */
+export const kiZustand = () => ({ plan: KI.plan, zahlen: KI.plan ? vorschau(KI.plan).zahlen : null });
+const nicht = P => ({ fehler: P.summe.fehler, aus: wahl(P).aus.size, klaerung: P.zeilen.filter(z => z.status === 'klaerung').length });
+const klaerungLink = () => `<a id="ki-klaerung-link" href="#/vorgaenge/klaerung">Klärungsliste (${offeneKlaerungen()} offen)</a>`;
+
+export function kundenImportAnsicht(el = $('#haupt')) {
   if (!F.darf(3)) KI.opt.unbekannteTypen = 'auslassen';   // Anlagentypen (Einstellungen) schreibt nur der Administrator
   if (!F.darf(2)) { el.innerHTML = '<h1>Kundenliste importieren</h1><p class="hinweis">Dafür ist die Rolle Projektleiter nötig.</p>'; return; }
+  if (!F.volleSicht()) { el.innerHTML = `<h1>Kundenliste importieren</h1><p class="hinweis" id="ki-nur-voll">${F.NUR_VOLLE_SICHT}</p>`; return; }   // Server nimmt Klärungsfälle sonst nicht an
+  if (KI.rows && (KI.veraltet || (KI.plan && KI.planTech !== techStand()))) planen();
   const P = KI.plan, o = KI.opt;
-  const wahl = (k, werte, t) => `<label>${t} <select data-c="kiOpt" data-k="${k}">${werte.map(([v, x]) => `<option value="${v}" ${o[k] === v ? 'selected' : ''}>${x}</option>`).join('')}</select></label>`;
-  let h = `<p class="pfad"><a href="#/">Übersicht</a> › Kundenliste importieren</p><div class="titelzeile"><h1>Kundenliste importieren</h1><button class="b" data-a="kiAusgabe">Kundenliste als Excel-Datei ausgeben</button></div>
-    <div class="karte"><p>Excel (.xlsx) oder CSV, eine Zeile je Anlage – z. B. die Servex-Kundenliste (Kunde, KdName, Ort/PlZ, Straße, Kunden-Nr., Zone, Wt-Intervall, Typ, AdName, Standort-Str., Standort-Ort, Techniker, Vertrag, Zeit pro Jahr, Zeit pro Wartung, Anlagennummer, Fabrikat, Typ).
-    Nichts wird übernommen, bevor du die Vorschau geprüft und „Importieren“ geklickt hast. Vorhandene Kunden und Anlagen werden erkannt und nur ergänzt bzw. geändert, Technik, Prüfungen und Mängel bleiben unberührt.</p>
-    <p><input type="file" id="ki-datei" accept=".xlsx,.csv,.txt" aria-label="Kundenliste wählen"> ${KI.datei ? `<b>${esc(KI.datei)}</b>` : ''}
+  const opt = (k, werte, t) => `<label>${t} <select data-c="kiOpt" data-k="${k}">${werte.map(([v, x]) => `<option value="${v}" ${o[k] === v ? 'selected' : ''}>${x}</option>`).join('')}</select></label>`;
+  let h = `<p class="pfad"><a href="#/">Übersicht</a> › Kundenliste importieren</p><div class="titelzeile"><h1>Kundenliste importieren</h1><div class="knopfreihe"><button class="b" data-a="kiAusgabe">Kundenliste als Excel-Datei ausgeben</button></div></div>
+    <div class="karte" id="ki-kopf"><p>Excel (.xlsx) oder CSV, eine Zeile je Anlage – z. B. die Servex-Kundenliste (Kunde, KdName, Ort/PlZ, Straße, Kunden-Nr., Zone, Wt-Intervall, Typ, AdName, Standort-Str., Standort-Ort, Techniker, Vertrag, Zeit pro Jahr, Zeit pro Wartung, Anlagennummer, Fabrikat, Typ).
+    Nichts wird übernommen, bevor du die Zusammenfassung bestätigt hast. Vorhandene Kunden und Anlagen werden erkannt und nur ergänzt bzw. geändert, Anschriften nie überschrieben, Technik, Prüfungen und Mängel bleiben unberührt.</p>
+    <p class="ki-datei"><input type="file" id="ki-datei" accept=".xlsx,.csv,.txt" aria-label="Kundenliste wählen"> ${KI.datei ? `<span>Datei: <b>${esc(KI.datei)}</b>${KI.blaetter.length ? ` · Blatt: <b>${esc(KI.blaetter[KI.blatt]?.name || '')}</b>` : ''}</span>` : ''}
     ${KI.blaetter.length > 1 ? `<label>Tabellenblatt <select data-c="kiBlatt">${KI.blaetter.map((b, i) => `<option value="${i}" ${i === KI.blatt ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}</select></label>` : ''}</p>
-    <div class="werkzeug">${wahl('einheit', [['min', 'Minuten'], ['h', 'Stunden']], 'Zeiten in der Liste:')}${wahl('techniker', [['auto', 'automatisch erkennen'], ['nachname-vorname', 'NACHNAME VORNAME'], ['vorname-nachname', 'Vorname Nachname']], 'Techniker geschrieben als:')}
-    ${F.darf(3) ? wahl('unbekannteTypen', [['eigen', 'als eigenen Anlagentyp anlegen'], ['auslassen', 'auslassen']], 'Unbekannte Anlagentypen:') : '<small class="mut">Unbekannte Anlagentypen werden ausgelassen (eigene Typen legt ein Administrator an; Zuordnung unter „Korrigieren“).</small>'}</div></div>`;
-  if (KI.ergebnis) h += `<div class="karte ok"><h2>Übernommen</h2><p>${esc(KI.ergebnis)}</p><p><a class="b primaer" href="#/">Zur Übersicht</a></p></div>`;
+    <div class="werkzeug">${opt('einheit', [['min', 'Minuten'], ['h', 'Stunden']], 'Zeiten in der Liste:')}${opt('techniker', [['auto', 'automatisch erkennen'], ['nachname-vorname', 'NACHNAME VORNAME'], ['vorname-nachname', 'Vorname Nachname']], 'Techniker geschrieben als:')}
+    ${F.darf(3) ? opt('unbekannteTypen', [['eigen', 'als eigenen Anlagentyp anlegen'], ['auslassen', 'auslassen']], 'Unbekannte Anlagentypen:') : '<small class="mut">Unbekannte Anlagentypen werden ausgelassen (eigene Typen legt ein Administrator an; Zuordnung unter „Korrigieren“).</small>'}
+    <label class="check"><input type="checkbox" id="ki-voll" data-c="kiVoll" ${o.vollstaendig ? 'checked' : ''}> Diese Liste ist vollständig (alle Anlagen mit Vertrag)</label></div></div>`;
+  if (KI.ergebnis) h += `<div class="karte ok" id="ki-ergebnis"><h2>Übernommen</h2><p>${esc(KI.ergebnis.text)}</p>${zahlenHtml(KI.ergebnis.zahlen)}
+    <div class="knopfreihe links">${klaerungLink()}<a class="b primaer" href="#/">Zur Übersicht</a></div></div>`;
   if (KI.fehler) h += `<p class="fehler">${esc(KI.fehler)}</p>`;
   if (P) {
-    const S = P.summe;
-    h += `<details class="karte"><summary>Erkannte Spalten (Kopfzeile ${P.kopfzeile})</summary><table class="liste eng"><tbody>${P.spalten.map(s => `<tr><td>Spalte ${s.spalte}</td><td>${esc(s.text)}</td><td>${esc(s.feld)}</td></tr>`).join('')}</tbody></table></details>
-      <div class="kacheln">${[['Zeilen', S.zeilen], ['neue Kunden', S.kundenNeu], ['vorhandene Kunden', S.kundenVorhanden], ['neue Anlagen', S.anlagenNeu], ['geänderte Anlagen', S.anlagenGeaendert], ['unverändert', S.anlagenVorhanden], ['doppelt', S.doppelt], ['Zeilen mit Fehler', S.fehler]]
-        .map(([t, n]) => `<div class="kachel"><b>${n}</b><span>${t}</span></div>`).join('')}</div>
-      ${P.glob.map(([s, t]) => `<p class="${s === 'fehler' ? 'fehler' : 'hinweis'}">${STUFE[s]} ${esc(t)}</p>`).join('')}`;
+    const L = vorschau(P), n = L.zahlen;
+    h += P.glob.map(([s, t]) => `<p class="${s === 'fehler' ? 'fehler' : 'hinweis'}">${STUFE[s]} ${esc(t)}</p>`).join('');
     if (P.neueTypen.length) h += `<p class="hinweis">Neue eigene Anlagentypen: ${P.neueTypen.map(t => `<b>${esc(t.name)}</b>`).join(', ')}. Sie bekommen allgemeine Prüfpunkte, die sich unter Einstellungen › Anlagentypen anpassen lassen.</p>`;
-    if (P.konflikte.length) h += `<div class="karte"><h2>Gleiche Kunden-Nr. bei verschiedenen Namen</h2>${P.konflikte.map((k, i) => `<p>Kunden-Nr. <b>${esc(k.nr)}</b>: ${k.namen.map(n => `„${esc(n)}“`).join(' und ')}${k.art === 'nr_db' ? ' (im Bestand)' : ''}
+    if (P.konflikte.length) h += `<div class="karte"><h2>Gleiche Kunden-Nr. bei verschiedenen Namen</h2>${P.konflikte.map((k, i) => `<p>Kunden-Nr. <b>${esc(k.nr)}</b>: ${k.namen.map(x => `„${esc(x)}“`).join(' und ')}${k.art === 'nr_db' ? ' (im Bestand)' : k.art === 'nr_klaerung' ? ' <span class="mut">(Klärungsfall – die Nr. wird bei der Klärung nicht übernommen)</span>' : ''}
       ${k.art === 'nr' ? `<button class="b klein" data-a="kiZusammen" data-i="${i}" data-q="k">Zu „${esc(k.namen[0])}“ zusammenführen</button> <span class="mut">oder die Nummer über „Korrigieren“ ändern</span>` : ''}</p>`).join('')}</div>`;
-    if (P.aehnlich.length) h += `<div class="karte"><h2>Ähnliche Schreibweisen</h2>${P.aehnlich.map((a, i) => `<p>${a.namen.map(n => `„${esc(n.name)}“ <small class="mut">(${esc(n.quelle)}${n.nrs.length ? ', Nr. ' + esc(n.nrs.join('/')) : ''})</small>`).join(', ')}<br>
-      <label>Zusammenführen zu <select id="ki-ziel-${i}">${a.ziele.map(z => `<option>${esc(z)}</option>`).join('')}</select></label> <button class="b klein" data-a="kiZusammen" data-i="${i}" data-q="a">Zusammenführen</button> <span class="mut">Verschiedene Kunden? Dann nichts tun.</span></p>`).join('')}</div>`;
+    if (P.aehnlich.length) h += `<div class="karte"><h2>Ähnliche Schreibweisen <span class="mut">(${P.aehnlich.length})</span></h2>${P.aehnlich.slice(0, MAX_GRUPPEN).map((a, i) => `<p>${a.namen.slice(0, MAX_NAMEN).map(x => `„${esc(x.name)}“ <small class="mut">(${esc(x.quelle)}${x.nrs.length ? ', Nr. ' + esc(x.nrs.join('/')) : ''})</small>`).join(', ')}${a.namen.length > MAX_NAMEN ? ` <span class="mut">und ${a.namen.length - MAX_NAMEN} weitere</span>` : ''}<br>
+      <label>Zusammenführen zu <select id="ki-ziel-${i}">${a.ziele.slice(0, MAX_NAMEN).map(z => `<option>${esc(z)}</option>`).join('')}</select></label> <button class="b klein" data-a="kiZusammen" data-i="${i}" data-q="a">Zusammenführen</button> <span class="mut">Verschiedene Kunden? Dann nichts tun.</span></p>`).join('')}
+      ${P.aehnlich.length > MAX_GRUPPEN ? `<p class="mut">Angezeigt werden ${MAX_GRUPPEN} von ${P.aehnlich.length} Gruppen; die Hinweise stehen auch in den Zeilen (Kachel „Mit Warnung“).</p>` : ''}</div>`;
     if (o.zusammen.length) h += `<p class="mut">Zusammengeführt: ${o.zusammen.map(z => `${z.namen.map(esc).join(' + ')} → <b>${esc(z.ziel)}</b>`).join('; ')} <button class="b mini" data-a="kiZusammenWeg">Aufheben</button></p>`;
     if (P.techniker.length) h += `<div class="karte"><h2>Techniker ohne Benutzer</h2><p class="mut">Ein Benutzer wählen oder den Namen als Text übernehmen (lässt sich später ändern).</p><table class="liste eng"><tbody>${P.techniker.map(t => `<tr><td>${esc(t.text)}</td><td>${mehrzahl(t.zeilen.length, 'Zeile', 'Zeilen')}</td>
       <td><select data-c="kiTech" data-t="${esc(t.text.toLowerCase())}"><option value="">als Text „${esc(t.als)}“</option>${F.technikerListe().map(b => `<option ${o.technikerWahl[t.text.toLowerCase()] === b.name ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table></div>`;
-    const Z = P.zeilen.filter(z => KI.filter === 'alle' || (KI.filter === 'meldung' ? z.m.some(([s]) => s !== 'info') : z.status === KI.filter));
-    h += `<div class="titelzeile"><h2>Zeilen</h2><select data-c="kiFilter" aria-label="Filter">${[['alle', 'Alle Zeilen'], ['fehler', 'Mit Fehler'], ['meldung', 'Mit Fehler oder Warnung'], ['neu', 'Neu'], ['geaendert', 'Ergänzt/geändert'], ['vorhanden', 'Unverändert'], ['doppelt', 'Doppelt']].map(([v, t]) => `<option value="${v}" ${KI.filter === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
-      <div class="tabelle-rahmen"><table class="liste kitab breit"><thead><tr><th>Zeile</th><th>Übernehmen</th><th>Kunde</th><th>Objekt</th><th>Anlagen</th><th>Meldungen</th><th></th></tr></thead><tbody>
-      ${Z.slice(0, KI.max || 300).map(z => { const [f, t] = ST[z.status]; const kann = z.status === 'neu' || z.status === 'geaendert';
-        const diffs = [...z.kdiff.map(d => ({ ...d, wo: 'Kunde' })), ...z.ob.flatMap(ob => ob.diff.map(d => ({ ...d, wo: ob.typName })))];
-        const mf = z.m.filter(([s]) => s !== 'info'), mi = z.m.filter(([s]) => s === 'info');
-        return `<tr class="${z.status === 'fehler' ? 'warn' : ''}"><td>${z.zeile}<br><span class="marke ${f}">${t}</span></td>
-          <td>${kann ? `<input type="checkbox" data-c="kiAus" data-z="${z.zeile}" ${KI.aus.has(z.zeile) ? '' : 'checked'} aria-label="Zeile ${z.zeile} übernehmen">` : ''}</td>
-          <td><b>${esc(z.w.name || '–')}</b><br><small class="mut">${esc(z.knr || '')}${z.kundeDb ? ' · vorhanden' : ''}</small></td>
-          <td>${esc(z.w.bez || '')}<br><small class="mut">${esc([z.objAdr?.strasse, [z.objAdr?.plz, z.objAdr?.ort].filter(Boolean).join(' ')].filter(Boolean).join(', '))}</small></td>
-          <td>${z.ob.map(ob => `<span class="marke ${ob.doppelt ? 'grau' : ob.vorhanden ? (ob.diff.length ? 'gelb' : 'grau') : 'blau'}">${esc(ob.typName)}${ob.anr ? ' ' + esc(ob.anr) : ''}</span>`).join(' ')}
-            ${z.techniker ? `<br><small>${esc(z.techniker)}</small>` : ''}${diffs.length ? `<ul class="schlicht klein">${diffs.map(d => `<li>${esc(d.wo)} · ${esc(d.feld)}: ${d.alt ? `<s>${esc(d.alt)}</s> → ` : ''}<b>${esc(d.neu)}</b></li>`).join('')}</ul>` : ''}</td>
-          <td class="meld">${mf.map(([s, x]) => `<div class="${s}">${STUFE[s]} ${esc(x)}</div>`).join('')}${mi.length ? `<details><summary>${mehrzahl(mi.length, 'Hinweis', 'Hinweise')}</summary>${mi.map(([, x]) => `<div class="mut">${esc(x)}</div>`).join('')}</details>` : ''}</td>
-          <td><button class="b mini" data-a="kiKorr" data-z="${z.zeile}">Korrigieren</button></td></tr>`; }).join('')}</tbody></table></div>${Z.length > (KI.max || 300) ? `<p class="mut">Angezeigt werden ${KI.max || 300} von ${Z.length} Zeilen (Filter und Übernahme gelten für alle). <button class="b klein" data-a="kiMehr">Weitere 500 anzeigen</button></p>` : ''}`;
-    if (P.fehlend.length) h += `<details class="karte"><summary>${mehrzahl(P.fehlend.length, 'vorhandene Anlage steht', 'vorhandene Anlagen stehen')} nicht in der Liste</summary><p class="mut">Nur angekreuzte Anlagen werden als „ehemalig“ gekennzeichnet (z. B. gekündigt). Protokolle bleiben erhalten.</p>
-      <p><button class="b mini" data-a="kiEhemAlle">Alle der Kunden aus der Liste ankreuzen</button></p><table class="liste eng"><tbody>${P.fehlend.slice(0, 1000).map(a => `<tr><td><input type="checkbox" data-c="kiEhem" data-id="${a.id}" ${KI.ehemalig.has(a.id) ? 'checked' : ''}></td><td>${esc(a.kunde)}</td><td>${esc(a.objekt)}</td><td>${esc(a.bez || F.typName(a.typ))} ${esc(a.anr)}</td><td>${a.kundeInListe ? '' : '<small class="mut">Kunde nicht in der Liste</small>'}</td></tr>`).join('')}</tbody></table></details>`;
-    const n = P.zeilen.filter(z => (z.status === 'neu' || z.status === 'geaendert') && !KI.aus.has(z.zeile)).length;
-    h += `<div class="weiterleiste"><button class="b" data-a="kiVerwerfen">Verwerfen</button><button class="b primaer" data-a="kiImport" ${n || KI.ehemalig.size ? '' : 'disabled'}>Importieren (${mehrzahl(n, 'Zeile', 'Zeilen')}${KI.ehemalig.size ? `, ${KI.ehemalig.size} ehemalig` : ''})</button></div>`;
+    h += `<details class="karte"><summary>Erkannte Spalten (Kopfzeile ${P.kopfzeile})</summary><table class="liste eng"><tbody>${P.spalten.map(s => `<tr><td>Spalte ${s.spalte}</td><td>${esc(s.text)}</td><td>${esc(s.feld)}</td></tr>`).join('')}</tbody></table></details>`;
+    h += `<div class="titelzeile"><h2>Übersicht</h2><p class="mut ki-klaerung">${klaerungLink()}</p></div>${kachelnHtml(P, n, KI.filter)}`;
+    h += rueckfragenHtml(P, KI.rueckfragen) + kuendigungHtml(P, KI.kuendigen, o.vollstaendig);
+    // Zeilen: Filter (Kachel) und Suche, sortiert nach Handlungsbedarf, 300 je Seite
+    const f = filterVon(KI.filter), s = klein(KI.suche).trim();
+    const Z = sortiert(P).filter(z => f(z) && passtSuche(z, s)), seiten = Math.max(1, Math.ceil(Z.length / JE_SEITE));
+    KI.seite = Math.min(KI.seite, seiten - 1);
+    const kt = KACHELN.find(x => x[0] === KI.filter);
+    h += `<div class="titelzeile"><h2>Zeilen${KI.filter !== 'alle' ? ` <small class="mut">– ${esc(kt[1])}</small>` : ''}</h2></div>
+      <div class="werkzeug"><input type="search" id="ki-suche" placeholder="Suchen: Kunde, Kunden-Nr., Objekt, Anlagennummer, Typ, Techniker …" value="${esc(KI.suche)}" data-i="kiSuche" aria-label="Zeilen suchen"></div>
+      ${tabelleHtml(Z.slice(KI.seite * JE_SEITE, (KI.seite + 1) * JE_SEITE), { aus: KI.aus, aenderungAus: KI.aenderungAus, kuendDatei: KI.kuendDatei, rueckfragen: KI.rueckfragen }, P)}
+      <div class="werkzeug ki-seiten" id="ki-seiten"><button class="b" data-a="kiSeite" data-s="-1" ${KI.seite ? '' : 'disabled'}>‹ Zurück</button><span>Seite ${KI.seite + 1} von ${seiten} · ${mehrzahl(Z.length, 'Zeile', 'Zeilen')}</span><button class="b" data-a="kiSeite" data-s="1" ${KI.seite < seiten - 1 ? '' : 'disabled'}>Weiter ›</button></div>`;
+    const nz = P.zeilen.filter(z => (z.status === 'neu' || z.status === 'geaendert') && !KI.aus.has(z.zeile)).length, kl = n.klaerungenNeu + n.klaerungenAktualisiert + n.klaerungenWiederOffen;
+    h += `<div class="weiterleiste"><button class="b" data-a="kiVerwerfen">Verwerfen</button><button class="b primaer" data-a="kiImport" ${L.ops.length || F.darf(2) ? '' : 'disabled'}>Importieren (${L.ops.length ? '' : 'keine Änderungen – nur Protokolleintrag, '}${mehrzahl(nz, 'Zeile', 'Zeilen')}${n.kuendigungenDatei + n.kuendigungenVorschlag ? `, ${n.kuendigungenDatei + n.kuendigungenVorschlag} gekündigt` : ''}${kl ? `, ${mehrzahl(kl, 'Klärungsfall', 'Klärungsfälle')}` : ''})</button></div>`;
   }
+  h += protokollHtml(!P);
   el.innerHTML = h;
 }
-const neu = () => { planen(); kundenImportAnsicht($('#haupt')); };
+const zeichnen = () => kundenImportAnsicht($('#haupt'));
+const neu = () => { planen(); zeichnen(); };
+/** angekreuzte Kündigungen, die im aktuellen Plan noch vorgeschlagen sind (nur mit „vollständig“) */
+const kuendigWahl = P => P && KI.opt.vollstaendig ? P.kuendigen.filter(a => KI.kuendigen.has(a.id)).map(a => a.id) : [];
+const zuruecksetzenWahl = () => { KI.aus.clear(); KI.kuendigen.clear(); KI.kuendDatei.clear(); KI.aenderungAus.clear(); KI.rueckfragen = {}; KI.filter = 'alle'; KI.suche = ''; KI.seite = 0; KI.opt.vollstaendig = false; KI.opt.korrekturen = {}; KI.opt.zusammen = []; };
 document.addEventListener('change', async e => {
   if (e.target.id !== 'ki-datei') return;
   const f = e.target.files[0]; if (!f) return;
   try {
-    KI.blaetter = await tabelleLesen(f); KI.datei = f.name; KI.ergebnis = null; KI.aus.clear(); KI.ehemalig.clear(); KI.opt.korrekturen = {}; KI.opt.zusammen = [];
-    KI.blatt = Math.max(0, KI.blaetter.findIndex(b => { try { kundenPlanen(b.rows, KI.opt, { typen: F.KAT.typen }); return true; } catch { return false; } }));
+    KI.blaetter = await tabelleLesen(f); KI.datei = f.name; KI.ergebnis = null; zuruecksetzenWahl();
+    KI.blatt = KI.blaetter.length < 2 ? 0 : Math.max(0, KI.blaetter.findIndex(b => { try { kundenPlanen(b.rows.slice(0, 31), KI.opt, { typen: F.KAT.typen }); return true; } catch { return false; } }));   // erstes Blatt mit Kopfzeile (gesucht wird in den ersten 30 Zeilen)
     KI.rows = KI.blaetter[KI.blatt]?.rows || null;
-  } catch (err) { KI.rows = null; KI.blaetter = []; KI.fehler = err.message; kundenImportAnsicht($('#haupt')); return; }
+  } catch (err) { KI.rows = null; KI.blaetter = []; KI.fehler = err.message; zeichnen(); return; }
   neu();
 });
 A.kiOpt = el => { KI.opt[el.dataset.k] = el.value; neu(); };
 A.kiBlatt = el => { KI.blatt = +el.value; KI.rows = KI.blaetter[KI.blatt].rows; neu(); };
-A.kiFilter = el => { KI.filter = el.value; KI.max = 300; kundenImportAnsicht($('#haupt')); };
-A.kiMehr = () => { KI.max = (KI.max || 300) + 500; kundenImportAnsicht($('#haupt')); };
-A.kiAus = el => { const z = +el.dataset.z; el.checked ? KI.aus.delete(z) : KI.aus.add(z); kundenImportAnsicht($('#haupt')); };
-A.kiEhem = el => { el.checked ? KI.ehemalig.add(el.dataset.id) : KI.ehemalig.delete(el.dataset.id); kundenImportAnsicht($('#haupt')); };
-A.kiEhemAlle = () => { for (const a of KI.plan.fehlend) if (a.kundeInListe) KI.ehemalig.add(a.id); kundenImportAnsicht($('#haupt')); };
+A.kiKachel = el => { if (el.dataset.f === 'kuendigung') { document.getElementById('ki-kuendigen')?.scrollIntoView({ block: 'start' }); return; }   // Vorschläge stehen in der Kündigungsliste, nicht in den Zeilen
+  KI.filter = KI.filter === el.dataset.f ? 'alle' : el.dataset.f; KI.seite = 0; zeichnen(); };
+A.kiSeite = el => { KI.seite = Math.max(0, KI.seite + +el.dataset.s); zeichnen(); $('#ki-suche')?.scrollIntoView?.({ block: 'start' }); };
+A.kiSuche = el => { KI.suche = el.value; clearTimeout(A._ki); A._ki = setTimeout(() => { KI.seite = 0; zeichnen(); const i = $('#ki-suche'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 200); };
+A.kiAus = el => { const z = +el.dataset.z; el.value === 'ja' ? KI.aus.delete(z) : KI.aus.add(z); zeichnen(); };
+A.kiAend = el => { if (el.dataset.kd) { el.checked ? (KI.kuendDatei.add(el.dataset.k), KI.aenderungAus.delete(el.dataset.k)) : KI.kuendDatei.delete(el.dataset.k); zeichnen(); return; }   // Kündigung laut Datei: ausdrücklich bestätigen
+  el.checked ? KI.aenderungAus.delete(el.dataset.k) : KI.aenderungAus.add(el.dataset.k); zeichnen(); };
+A.kiRf = el => { KI.rueckfragen[el.dataset.s] = el.value; zeichnen(); };
+A.kiVoll = el => { KI.opt.vollstaendig = el.checked; KI.kuendigen.clear(); neu(); };
+A.kiKuend = el => { el.checked ? KI.kuendigen.add(el.dataset.id) : KI.kuendigen.delete(el.dataset.id); zeichnen(); };
+A.kiKuendAlle = () => { for (const a of KI.plan?.kuendigen || []) KI.kuendigen.add(a.id); zeichnen(); };
+A.kiKuendKeine = () => { KI.kuendigen.clear(); zeichnen(); };
 A.kiTech = el => { if (el.value) KI.opt.technikerWahl[el.dataset.t] = el.value; else delete KI.opt.technikerWahl[el.dataset.t]; neu(); };
 A.kiZusammen = el => {
   const i = +el.dataset.i;
@@ -96,80 +131,52 @@ A.kiZusammen = el => {
   neu();
 };
 A.kiZusammenWeg = () => { KI.opt.zusammen = []; neu(); };
-A.kiVerwerfen = () => { Object.assign(KI, { rows: null, blaetter: [], plan: null, datei: '', fehler: '', ergebnis: null }); KI.aus.clear(); KI.ehemalig.clear(); KI.opt.korrekturen = {}; KI.opt.zusammen = []; KI.opt.technikerWahl = {}; kundenImportAnsicht($('#haupt')); };
+A.kiVerwerfen = () => { Object.assign(KI, { rows: null, blaetter: [], plan: null, datei: '', fehler: '', ergebnis: null }); zuruecksetzenWahl(); KI.opt.technikerWahl = {}; zeichnen(); };
 A.kiKorr = async el => {
   const z = KI.plan.zeilen.find(x => x.zeile === +el.dataset.z);
   const ok = await dialog(`Zeile ${z.zeile} korrigieren`, `<p class="mut">Die Korrektur gilt nur für diesen Import; die Datei bleibt unverändert.</p><div class="raster">${felder(FELDER_EDIT.map(f => [f, NAMEN[f], 'text', { max: 200 }]), z.roh, 'kk-')}</div>`, {
     breit: true, okText: 'Übernehmen', beiOk: d => { const x = lesen(d), k = {}; for (const f of FELDER_EDIT) if ((x[f] || '') !== (z.roh[f] || '')) k[f] = x[f]; if (Object.keys(k).length) KI.opt.korrekturen[z.zeile] = { ...(KI.opt.korrekturen[z.zeile] || {}), ...k }; }
   });
-  if (ok) neu();
+  if (ok) { for (const S_ of [KI.aenderungAus, KI.kuendDatei]) for (const k of [...S_]) if (k.startsWith(z.zeile + '|')) S_.delete(k); neu(); }   // Schlüssel hängen an der Anlagenposition: nach der Korrektur neu wählen
 };
+/** Importieren: neu planen (Bestand seit der Vorschau geändert?), Zusammenfassung mit genauen Zahlen; erst nach „Importieren“ wird geschrieben (Spec 4.8/4.9) */
 A.kiImport = async () => {
-  planen(); const P = KI.plan; if (!P) return;
+  planen(); const P = KI.plan; if (!P) { zeichnen(); return; }
+  const L = vorschau(P);
+  // Punkt 10: auch ohne Datenänderung ein Import – es wird nur der Eintrag im Importprotokoll („keine Änderungen“) geschrieben
+  if (!L.ops.length && !F.darf(2)) { toast('Dieser Import ändert nichts.'); zeichnen(); return; }
+  const ok = await dialog('Zusammenfassung vor der Übernahme', `<p>Datei <b>${esc(KI.datei)}</b>${KI.opt.vollstaendig ? ' (vollständige Liste)' : ''}. Es wird erst nach „Importieren“ geschrieben, ganz oder gar nicht.</p>
+    ${L.ops.length ? '' : '<p class="hinweis" id="ki-keine-aenderung">Dieser Import ändert keine Daten; es wird nur ein Eintrag im Importprotokoll („keine Änderungen“) geschrieben.</p>'}
+    ${zahlenHtml(L.zahlen, nicht(P), 'ki-zusammenfassung')}${P.wiederSichtbar.length ? `<p class="mut">${mehrzahl(P.wiederSichtbar.length, 'Kunde wird', 'Kunden werden')} wieder sichtbar (wieder eine Anlage mit Vertrag).</p>` : ''}`, { okText: 'Importieren' });
+  if (!ok) { zeichnen(); return; }   // Abbrechen: nichts geschrieben, Vorschau bleibt
   const zeilen = P.zeilen.filter(z => (z.status === 'neu' || z.status === 'geaendert') && !KI.aus.has(z.zeile));
-  const fz = P.zeilen.filter(z => z.status === 'fehler').length;
-  if (!await dialog('Kundenliste importieren', `<p>${mehrzahl(zeilen.length, 'Zeile wird', 'Zeilen werden')} übernommen${KI.ehemalig.size ? `, ${KI.ehemalig.size} Anlage(n) als ehemalig gekennzeichnet` : ''}.${fz ? ` ${mehrzahl(fz, 'Zeile mit Fehler wird', 'Zeilen mit Fehler werden')} nicht übernommen.` : ''}</p>`, { okText: 'Importieren' })) return;
-  KI.ergebnis = kundenUebernehmen(P, zeilen, KI.ehemalig);
-  Object.assign(KI, { rows: null, blaetter: [], plan: null, datei: '' }); KI.aus.clear(); KI.ehemalig.clear(); KI.opt.korrekturen = {}; KI.opt.zusammen = []; KI.opt.technikerWahl = {};
-  toast('Kundenliste übernommen.'); kundenImportAnsicht($('#haupt'));
+  const r = kundenUebernehmen(P, zeilen, kuendigWahl(P), { rueckfragen: KI.rueckfragen, aenderungAus: KI.aenderungAus, kuendigungDatei: KI.kuendDatei });
+  if (!r.ok) { toast(r.fehler, 'fehler'); planen(); KI.fehler = r.fehler; zeichnen(); return; }   // nichts übernommen: neu prüfen
+  KI.ergebnis = { text: r.text, zahlen: r.zahlen };
+  Object.assign(KI, { rows: null, blaetter: [], plan: null, datei: '' }); zuruecksetzenWahl(); KI.opt.technikerWahl = {};
+  toast('Kundenliste übernommen.'); zeichnen();
 };
 
-/** Plan in Datensätze umsetzen; liefert einen Satz für die Anzeige */
-export function kundenUebernehmen(P, zeilen, ehemalig = new Set()) {
-  const n = { k: 0, kg: 0, ku: 0, o: 0, a: 0, ag: 0, t: 0, e: 0 };
-  // eigene Anlagentypen zuerst
-  const brauch = new Set(zeilen.flatMap(z => z.ob.filter(o => o.neuerTyp && !o.doppelt).map(o => o.typ)));
-  if (brauch.size && F.darf(3)) {
-    const kat = hol('katalog') || {}, typen = { ...(kat.typen || {}) };
-    for (const t of P.neueTypen) if (brauch.has(t.key) && !typen[t.key]) { typen[t.key] = F.eigenerTyp(t.name); n.t++; }
-    speichere('einstellung', 'katalog', { typen, entfernt: kat.entfernt || [] }); F.katalogAnwenden();
-  }
-  const kunden = {}, objekte = {};
-  const norm = s => String(s ?? '').toLowerCase().replace(/[^0-9a-zäöüß]/g, '');
-  for (const z of zeilen) {
-    const w = z.w;
-    let kid = z.kundeDb || kunden[z.gk];
-    if (!kid) {
-      kid = speichere('kunde', null, { name: w.name, nr: w.nr, nrs: z.nrs.filter(x => x.toLowerCase() !== String(w.nr).toLowerCase()), kz: w.kz || '', strasse: z.adr?.strasse || '', plz: z.adr?.plz || '', ort: z.adr?.ort || '' });
-      kunden[z.gk] = kid; n.k++;
-    } else if (z.kdiff.length) {
-      const f = {};
-      for (const d of z.kdiff) { if (d.k === 'kname') { f.name = d.wert; n.ku++; } if (d.k === 'kz') f.kz = d.wert; if (d.k === 'nrs') f.nrs = d.wert; if (d.k === 'kadr') Object.assign(f, { strasse: d.wert.strasse, plz: d.wert.plz, ort: d.wert.ort }); }
-      speichere('kunde', kid, f); n.kg++;
-    }
-    for (const ob of z.ob) {
-      if (ob.doppelt) continue;
-      if (ob.vorhanden) {
-        if (!ob.diff.length) continue;
-        const a = hol(ob.dbId), fa = {}, fo = {};
-        for (const d of ob.diff) {
-          if (d.ziel === 'objekt') { if (d.k === 'zone') fo.zone = d.wert; if (d.k === 'oname') fo.name = d.wert; if (d.k === 'oadr') Object.assign(fo, { strasse: d.wert.strasse, plz: d.wert.plz, ort: d.wert.ort }); }
-          else fa[d.k] = d.wert;
-        }
-        if (Object.keys(fa).length) speichere('anlage', a.id, fa);
-        if (Object.keys(fo).length && a.objekt) speichere('objekt', a.objekt, fo);
-        n.ag++; continue;
-      }
-      const okey = `${kid}|${norm(w.bez)}`;
-      let oid = objekte[okey] || liste('objekt', o => o.kunde === kid && norm(o.name) === norm(w.bez))[0]?.id;
-      if (!oid) {
-        const ap = w.ap ? [{ name: w.ap, telefon: w.aptel || '', email: w.apmail || '', haupt: true }] : [];
-        const notiz = (z.zusatz || []).map(([t, v]) => `${t}: ${v}`).join('\n');
-        oid = speichere('objekt', null, { kunde: kid, name: w.bez, strasse: z.objAdr?.strasse || '', plz: z.objAdr?.plz || '', ort: z.objAdr?.ort || '', zone: w.fz || '', kontakte: ap,
-          ...(w.ap ? { hname: w.ap, htel: w.aptel || '', hmail: w.apmail || '' } : {}), ...(notiz ? { notiz } : {}) });
-        n.o++;
-      }
-      objekte[okey] = oid;
-      const kurz = F.KAT.typen[ob.typ]?.kurz || ob.typ;
-      speichere('anlage', null, { objekt: oid, typ: ob.typ, bez: `${kurz}${ob.anr ? ' ' + ob.anr : ''}`, anr: ob.anr, knr: z.knr || '', techniker: z.techniker, vertrag: z.vertrag || '', soll: z.soll || [true, true, true, true],
-        ...(z.intervall ? { intervall: z.intervall } : {}), zeit: z.zeit, hersteller: w.her || '', modell: w.typ || '', gruppen: [], netz: [], steuer: [], seiten: {}, importiert: { datei: KI.datei, datum: heute(), zeile: z.zeile } });
-      n.a++;
-    }
-  }
-  for (const id of ehemalig) if (hol(id)) { speichere('anlage', id, { ehemalig: true }); n.e++; }
+/** Speicher für die Übernahme (importuebernahme.js) über speicher.js: Rücksetzen mit Schnappschuss, neue Datensätze spurlos verwerfen */
+const SPEICHER = { hol, speichere, alle: art => liste(art), schnappschuss, zuruecksetzen, entferne: verwerfeNeu };
+/** Plan übernehmen – ganz oder gar nicht (Spec 4.9): Änderungsliste (importaenderungen.js) prüfen und schreiben (importuebernahme.js).
+ *  zeilen: gewählte Zeilen (neu/geändert); kuendigen: angekreuzte Kennungen aus P.kuendigen (Spec 4.6); rueckfragen: {schluessel: wahl} (Standard aus P);
+ *  aenderungAus: abgewählte Einzeländerungen (Kennungen siehe importaenderungen.js). → { ok: true, text, zahlen } | { ok: false, fehler } */
+export function kundenUebernehmen(P, zeilen, kuendigen = [], { rueckfragen = {}, aenderungAus = new Set(), kuendigungDatei = new Set() } = {}) {
+  const gewaehlt = new Set(zeilen.map(z => z.zeile));
+  const w = { aus: new Set(P.zeilen.filter(z => (z.status === 'neu' || z.status === 'geaendert') && !gewaehlt.has(z.zeile)).map(z => z.zeile)), rueckfragen, kuendigen: new Set(kuendigen), aenderungAus, kuendigungDatei: new Set(kuendigungDatei) };
+  const L = aenderungenAus(P, w, ctxAus());
+  const r = stapel(() => anwenden(L.ops, SPEICHER, { stand: L.stand }));   // synchron: kein Abgleich dazwischen; gebündelt geschrieben (eine Transaktion, eine Meldung)
+  if (!r.ok) return r;
+  if (L.ops.some(o => o.id === 'katalog')) F.katalogAnwenden();
   UI.neuZeichnen?.();
-  return [`${mehrzahl(n.k, 'neuer Kunde', 'neue Kunden')}`, `${mehrzahl(n.o, 'neues Objekt', 'neue Objekte')}`, `${mehrzahl(n.a, 'neue Anlage', 'neue Anlagen')}`,
-    n.kg ? `${n.kg}× Kundendaten ergänzt` : '', n.ku ? `${mehrzahl(n.ku, 'Kunde', 'Kunden')} umbenannt` : '', n.ag ? `${mehrzahl(n.ag, 'Anlage', 'Anlagen')} ergänzt/geändert` : '', n.t ? `${mehrzahl(n.t, 'eigener Anlagentyp', 'eigene Anlagentypen')} angelegt` : '', n.e ? `${n.e} als ehemalig gekennzeichnet` : ''].filter(Boolean).join(', ') + '.';
+  const n = r.zahlen;
+  if (!Object.values(n).some(Boolean)) return { ok: true, zahlen: n, text: 'Keine Änderungen – der Import ist im Importprotokoll vermerkt.' };
+  return { ok: true, zahlen: n, text: [`${mehrzahl(n.kundenNeu, 'neuer Kunde', 'neue Kunden')}`, `${mehrzahl(n.objekteNeu, 'neues Objekt', 'neue Objekte')}`, `${mehrzahl(n.anlagenNeu, 'neue Anlage', 'neue Anlagen')}`,
+    n.kundenGeaendert ? `${n.kundenGeaendert}× Kundendaten ergänzt` : '', n.kundenUmbenannt ? `${mehrzahl(n.kundenUmbenannt, 'Kunde', 'Kunden')} umbenannt` : '', n.anlagenGeaendert ? `${mehrzahl(n.anlagenGeaendert, 'Anlage', 'Anlagen')} ergänzt/geändert` : '',
+    n.objekteGeaendert ? `${mehrzahl(n.objekteGeaendert, 'Objekt', 'Objekte')} ergänzt/geändert` : '', n.typen ? `${mehrzahl(n.typen, 'eigener Anlagentyp', 'eigene Anlagentypen')} angelegt` : '',
+    n.reaktivierungen ? `${mehrzahl(n.reaktivierungen, 'Anlage', 'Anlagen')} wieder unter Vertrag` : '', n.kuendigungenDatei ? `${mehrzahl(n.kuendigungenDatei, 'Anlage', 'Anlagen')} laut Datei gekündigt` : '', n.kuendigungenVorschlag ? `${mehrzahl(n.kuendigungenVorschlag, 'Anlage', 'Anlagen')} gekündigt (fehlte in der vollständigen Liste)` : '',
+    n.klaerungenNeu ? `${mehrzahl(n.klaerungenNeu, 'Klärungsfall', 'Klärungsfälle')} angelegt` : '', n.klaerungenAktualisiert ? `${mehrzahl(n.klaerungenAktualisiert, 'Klärungsfall', 'Klärungsfälle')} aktualisiert` : '', n.klaerungenWiederOffen ? `${mehrzahl(n.klaerungenWiederOffen, 'entschiedener Klärungsfall', 'entschiedene Klärungsfälle')} wieder offen` : ''].filter(Boolean).join(', ') + '.' };
 }
 
 A.kiAusgabe = async () => {

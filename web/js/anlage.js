@@ -22,6 +22,7 @@ export function anlageAnsicht(el, id, reiter, unter) {
   const t = F.typInfo(a.typ), mg = F.offeneMaengel(id).length;
   const reiterListe = REITER.filter(([k]) => k !== 'matrix' || t.steuer);
   el.innerHTML = `<p class="pfad"><a href="#/">Übersicht</a> › ${a.kunde && hol(a.kunde) ? `<a href="#/kunde/${a.kunde}">${esc(hol(a.kunde).name)}</a> › ` : ''}${F.objektVon(a)?.name ? esc(F.objektVon(a).name) + ' › ' : ''}${esc(a.bez || F.typName(a.typ))}</p>
+    ${a.zusammengefuehrt ? `<p class="hinweis" id="an-zusammengefuehrt">Diese Anlage wurde ${a.zusammengefuehrt.datum ? `am ${esc(de(a.zusammengefuehrt.datum))} ` : ''}in der Klärungsliste in <a href="#/anlage/${esc(a.zusammengefuehrt.in)}">${esc(hol(a.zusammengefuehrt.in) ? F.anlageTitel(hol(a.zusammengefuehrt.in)) : 'eine andere Anlage')}</a> zusammengeführt. Sie ist ausgeblendet und bleibt nur für Verweise erhalten.</p>` : ''}
     <div class="titelzeile"><h1>${esc(a.bez || F.typName(a.typ))} <small class="mut">${esc(F.typName(a.typ))}</small></h1>
     <div class="knopfreihe">${F.darf(1) ? `<button class="b primaer" data-a="pruefungNeu" data-id="${id}" data-art="Wartung">Wartung / Inspektion starten</button>
       <button class="b" data-a="pruefungNeu" data-id="${id}" data-art="Inbetriebnahme">Inbetriebnahme</button><button class="b" data-a="einsatzNeu" data-id="${id}">Einsatz</button>` : ''}</div></div>
@@ -66,8 +67,9 @@ A.anlOhneWeg = el => { const a = hol(AID); speichere('anlage', AID, { ohne: (a.o
 A.objektBearb = el => import('./app.js').then(m => m.objektBearbeiten(el.dataset.id));
 A.kontaktBearb = el => import('./app.js').then(m => m.kontaktDialog(el.dataset.o, +el.dataset.i));
 A.kontaktNeu = el => import('./app.js').then(m => m.kontaktDialog(el.dataset.o));
-A.anlageBearb = async () => {
-  const a = hol(AID), app = await import('./app.js');
+/** Anlage bearbeiten (Dialog); auch aus der Klärungsliste mit fremder Kennung (1.6.0) */
+export async function anlageBearbeiten(id = AID) {
+  const a = hol(id), app = await import('./app.js');
   const ti = F.typInfo(a.typ);
   // Übertragungseinrichtung: bei der EMA bestimmen die erfassten Übertragungsgeräte; Notstrom: bei BMA/EMA immer vorhanden
   const zus = [['zbem', 'Bemerkung zur Zentrale', 'text'], ...(a.typ === 'EMA' ? [] : [['ue', 'Übertragungseinrichtung vorhanden', 'check']]),
@@ -79,13 +81,15 @@ A.anlageBearb = async () => {
     breit: true, beiOk: d => {
       pflicht(d); const x = lesen(d), plan = app.sollLesen(d, a), soll = plan.soll || [true, true, true, true];
       if (!soll.some(Boolean) && x.vertrag !== 'Kein Wartungsvertrag') throw new Error('Wähle ein Wartungsintervall (ohne Wartungsvertrag: „keine Wartung“ möglich).');
-      if (x.anr && liste('anlage', y => y.id !== AID && y.anr && klein(y.anr) === klein(x.anr)).length) throw new Error('Diese Anlagennummer gibt es schon.');
+      if (x.anr && liste('anlage', y => y.id !== id && !y.zusammengefuehrt && y.anr && klein(y.anr) === klein(x.anr)).length) throw new Error('Diese Anlagennummer gibt es schon.');
       if (ti.notstromFeld && 'notstrom' in x) x.seiten = { ...(a.seiten || {}), [ti.notstromFeld]: x.notstrom ? 'Ja' : 'Nein' };   // eine Angabe, nicht zwei
-      if (x.typ !== a.typ && ((a.gruppen || []).length || F.pruefungenVon(AID).length) && !d._typ) { d._typ = 1; throw new Error('Der Anlagentyp ändert Prüfpunkte und Seiten; vorhandene Prüfungen behalten ihren Stand. Zum Bestätigen noch einmal klicken.'); }
-      speichere('anlage', AID, { ...x, intervall: plan.intervall, start: plan.start, zeit: x.zeit ? zahl(x.zeit) : null, soll });
+      if (x.typ !== a.typ && ((a.gruppen || []).length || F.pruefungenVon(id).length) && !d._typ) { d._typ = 1; throw new Error('Der Anlagentyp ändert Prüfpunkte und Seiten; vorhandene Prüfungen behalten ihren Stand. Zum Bestätigen noch einmal klicken.'); }
+      speichere('anlage', id, { ...x, intervall: plan.intervall, start: plan.start, zeit: x.zeit ? zahl(x.zeit) : null, soll });
+      const kd = F.kundeVon(hol(id)); if (F.ausblendungAufheben(kd, hol(id))) speichere('kunde', kd.id, { ausgeblendet: null });   // bewusst wieder unter Vertrag: Kunde nicht mehr ausgeblendet
     }
   })) UI.neuZeichnen();
-};
+}
+A.anlageBearb = el => anlageBearbeiten(el?.dataset?.id || AID);
 A.kundeLoeschen = async el => {
   const k = hol(el.dataset.id), ob = liste('objekt', o => o.kunde === k.id);
   if (ob.some(o => liste('anlage', x => x.objekt === o.id).length)) { toast('Der Kunde hat noch Anlagen. Bitte zuerst die Anlagen löschen oder einem anderen Objekt zuordnen.', 'fehler'); return; }

@@ -1,6 +1,7 @@
 // BMA Servicebuch – Fachlogik: Katalog, Auswahllisten, Anlagen, Melder, Netzteile, Quartale, Mängel
 import { hol, liste, S } from './speicher.js';
 import { heute, jahrVon, quartalVon, zahl, sortDe, klein } from './kern.js';
+import { OHNE_VERTRAG, mitVertrag } from './vertrag.js';
 
 export let KAT = null;
 let BASIS = null;
@@ -32,6 +33,15 @@ export function eigenerTyp(name, kurz = '') {
 export const ROLLEN = ['Benutzer', 'Techniker', 'Projektleiter', 'Administrator'];
 export const stufe = () => ROLLEN.indexOf(S.benutzer?.rolle);
 export const darf = n => stufe() >= n;
+/** Uneingeschränkte Sicht (Abschluss 1.6.0): Kundenlisten-Import und Klärungsliste nur ab Projektleiter ohne Freigabeliste, nicht „zugewiesen“ und
+ *  nicht auf einem Gerät mit eingeschränktem Umfang – wie der Server (klaerung_schreibbar), der Klärungsfälle sonst weder schickt noch annimmt */
+export function volleSicht() {
+  if (!darf(2) || S.umfang === 'zugewiesen' || ['zugewiesen', 'nichts'].includes(S.geraet?.umfang)) return false;
+  if (darf(3)) return true;
+  const rc = S.benutzer?.rechte || {};
+  return !rc.zugewiesen && !['kunden', 'anlagen', 'typen', 'hersteller'].some(k => (rc[k] || []).length);
+}
+export const NUR_VOLLE_SICHT = 'Kundenlisten-Import und Klärungsliste nur mit uneingeschränkter Sicht (alle Kunden und Anlagen freigegeben, Gerät mit vollem Datenumfang).';
 /** Tätigkeit freigegeben? (Rechte je Benutzer wie im Service Assistant; ohne Angabe gelten alle) */
 /** seit 1.4: Einsatzarten einzeln, Revision und Mail-Versand; für einen Hersteller oder ein Fabrikat kann eine eigene Liste gelten (rechte.taetigHer) */
 export const TAETIGKEITEN = { wartung: 'Wartung', inspektion: 'Inspektion', inbetriebnahme: 'Inbetriebnahme', instandsetzung: 'Instandsetzung und Störungseinsatz', errichtung: 'Errichtung / Montage',
@@ -101,6 +111,45 @@ export function anlageTitel(a, kurz = false) {
   return kurz ? t : [k?.name, o?.name, t].filter(Boolean).join(' › ');
 }
 export const anlagen = (filter) => liste('anlage', filter).sort((a, b) => sortDe(anlageTitel(a), anlageTitel(b)));
+// ---------- Wartungsvertrag (1.6.0, Spec 4.6): gekündigt = „Kein Wartungsvertrag“ (mit oder ohne Vermerk a.gekuendigt); Kunden werden nie gekündigt
+export { OHNE_VERTRAG, mitVertrag };   // Regeln in vertrag.js (rein, auch von kundenplan.js/importaenderungen.js genutzt)
+/** Kunden mit Anlagen → Map Kennung → true, wenn mindestens eine Anlage mit Vertrag (einmal rechnen, für viele Kunden verwenden) */
+export function kundenVertrag(objekte = liste('objekt'), anlagen = liste('anlage')) {
+  const ok = new Map(objekte.map(o => [o.id, o.kunde])), m = new Map();
+  for (const a of anlagen) { const k = ok.get(a.objekt) || a.kunde; if (k) m.set(k, m.get(k) === true || mitVertrag(a)); }
+  return m;
+}
+/** In dieser Sitzung über den Dialog „Neuer Kunde / neue Anlage“ angelegte Kunden: bleiben auch ohne Anlage erreichbar (Arbeit geht nicht verloren) */
+export const NEU_IN_SITZUNG = new Set();
+/** Kunde ganz ohne Anlage (auch ohne ehemalige/gekündigte); m: Ergebnis von kundenVertrag() */
+export const ohneAnlage = (kid, m = kundenVertrag()) => !m.has(kid);
+/** Kunde in Übersicht und Suchfenster sichtbar: mindestens eine Anlage mit Vertrag. Seit Abschluss 1.6.0 (Nutzerentscheidung 07.12.) ist auch ein Kunde
+ *  ganz ohne Anlagen ausgeblendet (wie ohne Wartungsvertrag; Schalter „auch ohne Vertrag“) – außer er wurde in dieser Sitzung neu angelegt.
+ *  Zusammengeführte Kunden (1.6.0) sind nie sichtbar. m: Ergebnis von kundenVertrag() bei vielen Abfragen */
+export const kundeSichtbar = (kid, m = kundenVertrag(), k = hol(kid)) => !k?.zusammengefuehrt && !k?.ausgeblendet && (m.has(kid) ? m.get(kid) === true : NEU_IN_SITZUNG.has(kid));
+// Gemeinsame Sichtbarkeitsregeln für Kunden (Abschluss 1.6.0, Punkt 12) – eine Stelle für Übersicht, Suchfenster, Listen, Laufzettel und Rechte:
+//   kundeAktiv    – nicht zusammengeführt (Datensatz zählt noch: Rechte, Prüfung „Kundennummer gibt es schon“)
+//   kundeWaehlbar – kundeAktiv und nicht in der Klärungsliste ausgeblendet (Laufzettel, Kundenzahl in Listen)
+//   kundeSichtbar – kundeWaehlbar und mind. eine Anlage mit Vertrag bzw. in dieser Sitzung angelegt (Übersicht, Suchfenster ohne „auch ohne Vertrag“)
+//   dbStand (Kundenimport) gibt alle Kunden mit den Kennzeichen zusammengefuehrt/ausgeblendet an den Planer, der sie nach denselben Regeln behandelt.
+/** Kunde nicht in einen anderen zusammengeführt (Klärungsliste): nur solche erscheinen in Auswahl-, Rechte- und Zähllisten */
+export const kundeAktiv = k => !!k && !k.zusammengefuehrt;
+/** Kunde für Zuordnungen wählbar: aktiv und nicht in der Klärungsliste ausgeblendet */
+export const kundeWaehlbar = k => kundeAktiv(k) && !k.ausgeblendet;
+/** In der Klärungsliste ausgeblendeter Kunde → der dort behaltene (Kette über ausgeblendet.behalten bzw. zusammengefuehrt.in); null, wenn keiner (mehr) aktiv ist */
+export function behaltenerKunde(k) {
+  let x = k; for (let i = 0; x && (x.ausgeblendet || x.zusammengefuehrt) && i < 10; i++) x = hol(x.zusammengefuehrt?.in || x.ausgeblendet?.behalten || '');
+  return x && kundeAktiv(x) && !x.ausgeblendet ? x : null;
+}
+/** Kunde zu Kunden-Nr. (Haupt- oder weitere Nr.) bzw. Name, z. B. beim Einlesen eines Laufzettels; zusammengeführte Kunden nie (ihre Nrn. stehen beim Ziel),
+ *  in der Klärungsliste ausgeblendete nie – statt ihrer der dort behaltene Kunde (Abschluss 1.6.0) */
+export function kundeFinden(knr = '', name = '') {
+  knr = String(knr || '').trim(); const n = String(name || '').trim().toLowerCase();
+  const wahl = L => L.find(kundeWaehlbar) || L.map(behaltenerKunde).find(Boolean) || null;
+  return (knr && wahl(liste('kunde', k => kundeAktiv(k) && (String(k.nr) === knr || (k.nrs || []).includes(knr))))) || (n && wahl(liste('kunde', k => kundeAktiv(k) && String(k.name || '').toLowerCase() === n))) || null;
+}
+/** Bewusste Reaktivierung (Anlage des ausgeblendeten Kunden wieder mit Vertrag, von Hand bearbeitet oder angelegt): Ausblendung aufheben */
+export const ausblendungAufheben = (k, a) => !!k?.ausgeblendet && !k.zusammengefuehrt && mitVertrag(a);
 export const anschrift = x => [x?.strasse, [x?.plz, x?.ort].filter(Boolean).join(' ')].filter(Boolean).join(', ');
 
 export function notstromDa(a) {

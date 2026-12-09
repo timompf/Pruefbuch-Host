@@ -7,11 +7,14 @@ import * as F from './fach.js';
 const NAME = { anlage: 'Anlage', kunde: 'Kunde', objekt: 'Objekt' };
 const MAX = 50;
 
-/** Einträge einer Art als { id, titel, unter, such } (unter: zweite Zeile, such: Text für die Suche) */
+/** Einträge einer Art als { id, titel, unter, such, ohne } (unter: zweite Zeile, such: Text für die Suche, ohne: Kunde ohne Anlage mit Vertrag –
+ *  seit 1.6.0 (Spec 4.6) standardmäßig ausgeblendet, Schalter „auch ohne Vertrag“; Objekte/Anlagen dieses Kunden ebenso) */
 function eintraege(art, kunde = '') {
-  if (art === 'kunde') return liste('kunde').map(k => ({ id: k.id, titel: k.name || '–', unter: [k.nr, F.anschrift(k)].filter(Boolean).join(' · '), such: [k.name, k.nr, ...(k.nrs || []), F.anschrift(k)].join(' ') }));
-  if (art === 'objekt') return liste('objekt', o => !kunde || o.kunde === kunde).map(o => { const k = hol(o.kunde); return { id: o.id, titel: o.name || '–', unter: [kunde ? '' : k?.name, F.anschrift(o)].filter(Boolean).join(' · '), such: [o.name, F.anschrift(o), k?.name, k?.nr].join(' ') }; });
-  return F.anlagen().filter(a => !kunde || a.kunde === kunde).map(a => { const o = hol(a.objekt), k = hol(a.kunde); return { id: a.id, titel: k?.name || '–', unter: [o?.name, F.anschrift(o), a.bez || F.typName(a.typ), a.anr].filter(Boolean).join(' · '), such: [k?.name, k?.nr, o?.name, F.anschrift(o), a.bez, F.typName(a.typ), a.anr, a.techniker].join(' ') }; });
+  const KV = F.kundenVertrag(), ohne = kid => !F.kundeSichtbar(kid, KV), OV_ = ' · ohne Wartungsvertrag', OA = ' · ohne Anlage';
+  if (art === 'kunde') return liste('kunde', F.kundeAktiv).map(k => ({ id: k.id, titel: k.name || '–', unter: [k.nr, F.anschrift(k)].filter(Boolean).join(' · ') + (ohne(k.id) ? (k.ausgeblendet ? ' · in der Klärungsliste ausgeblendet' : F.ohneAnlage(k.id, KV) ? OA : OV_) : ''), such: [k.name, k.nr, ...(k.nrs || []), F.anschrift(k)].join(' '), ohne: ohne(k.id) }));
+  if (art === 'objekt') return liste('objekt', o => !kunde || o.kunde === kunde).map(o => { const k = hol(o.kunde); return { id: o.id, titel: o.name || '–', unter: [kunde ? '' : k?.name, F.anschrift(o)].filter(Boolean).join(' · ') + (ohne(o.kunde) ? (F.ohneAnlage(o.kunde, KV) ? OA : OV_) : ''), such: [o.name, F.anschrift(o), k?.name, k?.nr].join(' '), ohne: ohne(o.kunde) }; });
+  return F.anlagen(a => !a.zusammengefuehrt).map(a => { const o = hol(a.objekt), kid = o?.kunde || a.kunde; return { a, o, kid }; }).filter(x => !kunde || x.kid === kunde).map(({ a, o, kid }) => { const k = hol(kid);
+    return { id: a.id, titel: k?.name || '–', unter: [o?.name, F.anschrift(o), a.bez || F.typName(a.typ), a.anr].filter(Boolean).join(' · ') + (ohne(kid) ? OV_ : ''), such: [k?.name, k?.nr, o?.name, F.anschrift(o), a.bez, F.typName(a.typ), a.anr, a.techniker].join(' '), ohne: ohne(kid) }; });
 }
 export function text(art, id) {
   const x = id && hol(id); if (!x) return '';
@@ -20,17 +23,20 @@ export function text(art, id) {
 
 /** Suchfenster öffnen → Kennung des gewählten Eintrags oder null */
 export async function waehle(art, { titel = '', kunde = '' } = {}) {
-  const E = eintraege(art, kunde).map(e => ({ ...e, such: klein(e.such) })).sort((a, b) => sortDe(a.titel + a.unter, b.titel + b.unter));
+  // mit vorgegebenem Kunden (z. B. Objekte des gewählten Kunden) wird nichts ausgeblendet: der Kunde ist schon ausdrücklich gewählt
+  const E = eintraege(art, kunde).map(e => ({ ...e, ohne: !kunde && e.ohne, such: klein(e.such) })).sort((a, b) => sortDe(a.titel + a.unter, b.titel + b.unter)), nOhne = E.filter(e => e.ohne).length;
   const zeichne = d => {
-    const w = klein($('#sw-suche', d).value).split(/\s+/).filter(Boolean), T = E.filter(e => w.every(x => e.such.includes(x)));
+    const w = klein($('#sw-suche', d).value).split(/\s+/).filter(Boolean), auch = !!$('#sw-ohne', d)?.checked, T = E.filter(e => (auch || !e.ohne) && w.every(x => e.such.includes(x)));
     $('#sw-treffer', d).innerHTML = T.length ? T.slice(0, MAX).map(e => `<button class="sw-treffer" value="${esc(e.id)}"><b>${esc(e.titel)}</b><small>${esc(e.unter)}</small></button>`).join('')
       + (T.length > MAX ? `<p class="mut sw-mehr">${T.length - MAX} weitere Treffer – bitte die Suche eingrenzen.</p>` : '')
-      : `<p class="leer sw-leer">${E.length ? 'Kein Treffer. Suche nach Name, Kundennummer, Ort oder Anlage.' : `Noch nichts angelegt.`}</p>`;
+      : `<p class="leer sw-leer">${E.length ? `Kein Treffer. Suche nach Name, Kundennummer, Ort oder Anlage.${nOhne && !auch ? ' Kunden ohne Wartungsvertrag bzw. ohne Anlage zeigt der Schalter „auch ohne Vertrag“.' : ''}` : `Noch nichts angelegt.`}</p>`;
   };
   const r = await dialog(titel || `${NAME[art]} auswählen`, `<input type="search" id="sw-suche" placeholder="Suchen: Name, Kundennummer, Ort, Anlage …" aria-label="Suchen" autocomplete="off" enterkeyhint="search">
+    ${nOhne ? `<label class="check sw-ohne"><input type="checkbox" id="sw-ohne"> auch ohne Vertrag <small class="mut">(${nOhne} ${NAME[art] === 'Kunde' ? (nOhne === 1 ? 'Kunde' : 'Kunden') : 'Einträge'} ohne Wartungsvertrag bzw. ohne Anlage)</small></label>` : ''}
     <div id="sw-treffer" class="sw-liste" aria-live="polite"></div>`, { knoepfe: '<button type="button" class="b" data-zu>Abbrechen</button>' }, d => {
     d.classList.add('sw-dialog'); zeichne(d);
     $('#sw-suche', d).addEventListener('input', () => zeichne(d));
+    $('#sw-ohne', d)?.addEventListener('change', () => zeichne(d));
     $('#sw-suche', d).addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); const t = d.querySelectorAll('.sw-treffer'); if (t.length === 1) t[0].click(); } });
     if (matchMedia('(min-width:701px)').matches) $('#sw-suche', d).focus();      // am Handy erst beim Antippen (Tastatur)
   });

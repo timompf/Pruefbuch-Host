@@ -21,18 +21,19 @@ export function einstellungenAnsicht(el, tab) {
 
 async function konto(c) {
   const { T, gd } = await geraetTeile();
+  if (!c.isConnected) return;   // inzwischen neu gezeichnet (Hintergrund-Abgleich): diese Fassung verwerfen
   c.innerHTML = `<h2>Mein Konto</h2><dl class="daten"><dt>Name</dt><dd>${esc(S.benutzer.name)}</dd><dt>Anmeldename</dt><dd>${esc(S.benutzer.login)}</dd><dt>Rolle</dt><dd>${esc(S.benutzer.rolle)}</dd></dl>
     <h3>Passwort ändern</h3><form id="pwf" class="raster karte">${felder([['alt', 'Bisheriges Passwort', 'text', { pflicht: true }], ['neu', 'Neues Passwort (mindestens 8 Zeichen)', 'text', { pflicht: true }], ['neu2', 'Neues Passwort wiederholen', 'text', { pflicht: true }]])}<p class="fehler"></p><button class="b primaer">Ändern</button></form>
     <p class="mut klein">Rollen: Benutzer (lesen), Techniker (prüfen, Mängel, Einsätze, Anlagen pflegen), Projektleiter (zusätzlich löschen, stornieren, Konflikte), Administrator (Benutzer, Auswahllisten, Sicherung, Datenübernahme).</p>
     ${T.abmelden}
     <div id="kg-geraete"></div>`;
-  $$('#pwf input').forEach(i => { i.type = 'password'; });
-  $('#pwf').addEventListener('submit', async e => {
-    e.preventDefault(); const x = lesen(e.target), f = $('#pwf .fehler');
+  c.querySelectorAll('#pwf input').forEach(i => { i.type = 'password'; });
+  c.querySelector('#pwf').addEventListener('submit', async e => {
+    e.preventDefault(); const x = lesen(e.target), f = e.target.querySelector('.fehler');
     try { pflicht(e.target); if (x.neu !== x.neu2) throw new Error('Die neuen Passwörter stimmen nicht überein.'); const r = await api('passwort', { methode: 'POST', daten: { alt: x.alt, neu: x.neu } }); await SP.sitzungSetzen(r, S.benutzer.login, x.neu); toast('Passwort geändert.'); UI.neuZeichnen(); }
     catch (err) { f.textContent = err.message; }
   });
-  await geraet($('#kg-geraete'), { T, gd });
+  await geraet(c.querySelector('#kg-geraete'), { T, gd });
 }
 
 async function benutzer(c) {
@@ -189,7 +190,7 @@ A.bnZugang = async () => {
   hubGeraete();
 };
 A.bnRechte = async el => {
-  const b = JSON.parse(el.dataset.w), r = b.rechte || {}, K = liste('kunde').sort((x, y) => x.name.localeCompare(y.name, 'de')), An = F.anlagen(), H = [...new Set(F.anlagen().map(a => a.hersteller).filter(Boolean))].sort();
+  const b = JSON.parse(el.dataset.w), r = b.rechte || {}, K = liste('kunde', F.kundeAktiv).sort((x, y) => x.name.localeCompare(y.name, 'de')), An = F.anlagen(), H = [...new Set(F.anlagen().map(a => a.hersteller).filter(Boolean))].sort();
   const mehr = (id, werte, gew) => `<select multiple size="6" id="${id}" class="voll">${werte.map(([v, t]) => `<option value="${esc(v)}" ${(gew || []).includes(v) ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
   const ok = await dialog(`Rechte: ${b.name}`, `<p class="mut">Wie im Service Assistant: Leere Auswahl = keine Einschränkung. Eine Anlage ist sichtbar, wenn ihr Kunde oder sie selbst freigegeben ist (oder beides leer) und Anlagentyp bzw. Hersteller passen.
     Nicht freigegebene Daten kommen gar nicht erst auf das Gerät. Mehrfachauswahl mit Strg bzw. Umschalt.</p>
@@ -344,7 +345,9 @@ A.kfUebernehmen = async el => {
 };
 
 function uebernahme(c) {
-  c.innerHTML = `<h2>Datenübernahme aus dem BMA Prüfbuch</h2>
+  const nKl = liste('klaerung', k => k.status !== 'erledigt').length;   // Klärungsliste des Kundenlisten-Imports (Spec 4.5): auch hier verlinkt
+  c.innerHTML = `${F.volleSicht() ? `<p class="hinweis" id="ub-klaerung">Kundenlisten-Import: Unklare Kunden und Anlagen stehen in der <a href="#/vorgaenge/klaerung">Klärungsliste (${nKl} offen)</a>; dort lassen sich auch mögliche Doppel im Bestand suchen.</p>` : `<p class="hinweis" id="ub-klaerung">${F.NUR_VOLLE_SICHT}</p>`}
+    <h2>Datenübernahme aus dem BMA Prüfbuch</h2>
     <p>Im BMA Prüfbuch unter „Datensicherung“ eine Sicherung erzeugen (Datei .json) und hier einlesen. Übernommen werden Kunden, Objekte, Anlagen mit Zentrale, Meldegruppen, Netzteilen und Steuergruppen,
     Mängel mit Fotos, Protokolle (schreibgeschützt), Termine, Aufträge, Bemerkungen, Notizen, Quartalsstände und Auswahllisten. Benutzer müssen neu angelegt werden.</p>
     <p class="mut">Vorhandene Daten bleiben erhalten; gleiche Einträge (gleiche Kennung) werden aktualisiert. Zuerst wird eine Probe angezeigt.</p>
@@ -505,7 +508,7 @@ A.gtHubAdresse = async () => {
 };
 A.gtUmfang = async el => {
   const gd = await SP.geraetStatus();
-  if (gd) { try { el.disabled = true; const st = await api('geraet/umfang', { methode: 'POST', daten: { umfang: el.value } }); await SP.abgleich(); toast(st.netz ? 'Umfang geändert – das Gerät hält jetzt ' + st.datensaetze + ' Datensätze.' : 'Umfang gemerkt. Er wirkt, sobald der Server erreichbar ist.'); } catch (e) { toast(e.message, 'fehler'); } UI.neuZeichnen(); return; }
+  if (gd) { try { el.disabled = true; const st = await api('geraet/umfang', { methode: 'POST', daten: { umfang: el.value } }); if (S.geraet) S.geraet = { ...S.geraet, umfang: el.value }; await SP.abgleich(); toast(st.netz ? 'Umfang geändert – das Gerät hält jetzt ' + st.datensaetze + ' Datensätze.' : 'Umfang gemerkt. Er wirkt, sobald der Server erreichbar ist.'); } catch (e) { toast(e.message, 'fehler'); } UI.neuZeichnen(); return; }
   if (!S.online) { toast('Dafür ist eine Verbindung zum Server nötig.', 'fehler'); el.value = S.umfang; return; } await SP.umfangSetzen(el.value); toast(el.value ? 'Es bleiben nur deine Anlagen auf dem Gerät.' : 'Alle freigegebenen Anlagen werden geladen.'); UI.neuZeichnen(); };
 /** Lokale Datenbank bereinigen: die Kopie auf dem Gerät verwerfen und danach nur das Gewählte neu laden – vorher wird gefragt, was. */
 A.gtBereinigen = async () => {
@@ -523,6 +526,7 @@ A.gtBereinigen = async () => {
     if (gd) {
       await SP.abgleich(); if (S.offen || S.warte) throw new Error('Die Änderungen der Oberfläche ließen sich nicht speichern – bitte später erneut versuchen.');
       const st = await hubFrage('geraet/bereinigen', w, 'Lokale Datenbank bereinigen'); if (!st) return;
+      if (S.geraet) S.geraet = { ...S.geraet, umfang: w.umfang };   // Umfang des Geräts: Kundenimport/Klärungsliste (F.volleSicht)
       await SP.bereinigen('', false);
       toast(`Bereinigt: ${st.entfernt} Datensätze entfernt, ${st.datensaetze} neu geladen.`);
     } else { const n = await SP.bereinigen(w.umfang, w.plus); toast(`Bereinigt: ${n} Datensätze verworfen, Stand neu vom Server geladen.`); }
@@ -533,12 +537,13 @@ addEventListener('beforeinstallprompt', e => { e.preventDefault(); window._insta
 A.gtInstall = () => window._installEvt?.prompt();
 
 function info(c) {
-  c.innerHTML = `<h2>Über das BMA Servicebuch</h2><p>Version 1.5.1${window.SBAndroid?.version ? ` (Android-App ${esc(window.SBAndroid.version())})` : ''} – Zusammenführung von <b>BMA Prüfbuch</b> (V97) und <b>Service Assistant</b> (v86, ergänzt um v87–v89), neu aufgebaut.</p>
+  c.innerHTML = `<h2>Über das BMA Servicebuch</h2><p>Version 1.6.0${window.SBAndroid?.version ? ` (Android-App ${esc(window.SBAndroid.version())})` : ''} – Zusammenführung von <b>BMA Prüfbuch</b> (V97) und <b>Service Assistant</b> (v86, ergänzt um v87–v89), neu aufgebaut.</p>
     <ul><li>Aus dem Prüfbuch: Kundenübersicht mit Quartalsfarben, alle Anlagentypen (BMA, EMA, RWA, SAA/ELA, Feststellanlage, Sicherheitsbeleuchtung), Prüfpunktkataloge mit „gilt für Wartung/Inspektion“, Inbetriebnahme, Ab- und Anmeldung der ÜE, Netzteilrechnung, Offline-Betrieb mit Server, Dokumentablage.</li>
     <li>Aus dem Service Assistant: Melder-Matrix, Steuermatrix, Mithören der Schnittstelle, Import von Melderlisten und Ereignisspeichern (Esser, Hekatron, Hertek, Notifier), Ereignisabgleich, Einsätze mit Unterschrift, Montageplanung, Unterweisung, Aufträge mit Positionen und Verlauf, Kalender mit eigenen Terminen, Listen und Auswertungen, Statistik, Steuergruppen mit Einheiten, Geräteverwaltung mit Fernlöschung.</li>
     <li>Neu in 1.4 (aus dem Service Assistant v87–v89): Protokolle nachträglich bearbeiten (Revisionen R01, R02 …), Einsatzart Abnahme, interne Aufträge und Folgeschritte im selben Auftrag, EP-Positionen, Reiter der Auftragsseite, Pläne als PDF,
     Mail-Versand mit Versandnachweis, Codes live scannen, Datenumfang je Gerät, Tätigkeiten je Hersteller und Fabrikat, Android-App.</li>
     <li>Neu in 1.5: Geräte koppeln mit Einmal-Code des Administrators (wie im Service Assistant), Bindung des Geräts an ein Konto, die App mit eigener Datenbank – vollständig ohne Verbindung nutzbar, Abgleich von selbst –, lokale Datenbank bereinigen.</li>
+    <li>Neu in 1.6.0: Kundenliste importieren neu – Kunden und Anlagen werden über Kunden-Nr., Name, Anschrift, Anlagennummer, Typ und Objekt erkannt (Schreibweisen und Abkürzungen eingeschlossen), Übersicht mit Kacheln als Filter und „vorhanden ↔ importiert“ nebeneinander, Zusammenfassung vor dem Übernehmen, Übernahme ganz oder gar nicht, Importprotokoll; unklare Fälle kommen in die Klärungsliste (Vorgänge › Klärung: gegenüberstellen, Felder wählen, zusammenführen, nur einen behalten – der andere Kunde wird ausgeblendet und seine Anlagen gekündigt –, beide behalten, mögliche Doppel im Bestand suchen); Kündigung fehlender Anlagen nur bei „Liste ist vollständig“ und ausdrücklicher Auswahl, „Kein Wartungsvertrag“ in der Datei nur als Vorschlag (Häkchen, Standard aus), Reaktivierung beim Wiederauftauchen; doppelte Anlagennummern mit Rückfrage (zusätzliche Anlage, später, ggf. ohne Anlagennummer zuordnen); vorhandene Anschriften werden nie überschrieben; Anlagen ohne Wartungsvertrag und Kunden ohne Anlage mit Vertrag nur unter „Ohne Wartungsvertrag“ bzw. „auch ohne Vertrag“; Import und Klärungsliste nur für Projektleiter mit uneingeschränkter Sicht.</li>
     <li>Neu in 1.5.5: Felder je Wartungsintervall (monatlich bis 3-jährlich), Filter überfällig und fällig in 30/90 Tagen, Kundenseite mit weiteren Adressen und Ansprechpartnern (im Auftrag auswählbar), ganze Zeile der Übersicht anklickbar, Kopfzeile und Menü am Handy neu, Tasten zum Reiterwechsel unten, Smartphone koppeln mit QR-Code sowie wählbarer Adresse und Port, Einstellungen „Konto & Geräte“ und „Synchronisierung“, Anlagentypen umbenannt.</li>
     <li>Neu in 1.5.4: Wartungsintervall statt Quartalshaken (Übersicht mit Halbjahres- und Jahresfeld), Suchfenster für Kunde, Objekt und Anlage, „wie Kunde“ beim Objekt, Kalender als Startseite, an der Anlage ein Reiter „Vorgänge“, Anlegen in den Unterreitern von Vorgänge, Prüfpunkte nicht vorhandener Geräte werden gemerkt und ausgeblendet, Ansicht springt nicht mehr, Wischen großzügiger, Einstellungen neu geordnet (Darstellung, Abgleich mit Sperrfrist), Formatierung überarbeitet.</li>
     <li>Neu in 1.5.3: Hauptmenü neu geordnet, „Vorgänge“ (Aufträge und Einsätze) mit Unterreitern, Listen am Handy als Karten mit festem Raster, feste Datenblöcke, Kalender und Menü am Handy, Reiterwechsel per Wischen, „Meine Geräte“, Kopplungscode für Administratoren ohne Freigabe.</li>
