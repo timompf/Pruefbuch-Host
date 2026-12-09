@@ -160,7 +160,11 @@ function bewerten(P, L, T, M, quelle) {
       const vorh = T.istAsys(S);
       if (ob.dbId) {
         M.anlagen.sicher++;
-        if (!T.hatA(ob.dbId, S)) M.fpAnlage.push({ quelle: fp, liste: L.name, zeile: z.zeile, ist: ob.dbId, soll: S, istSoll: [...(T.A.get(ob.dbId)?.keys() || [])], grund: zo.erkanntUeber });
+        // Abschluss 1.6.0: zugeordnete Anlage besteht nur durch Fehlentscheidungen der Zufallspolitik (alle Herkünfte „nutzer“, z. B. „Nur Import übernehmen“ statt
+        // „Zusammenführen“ bei zwei Bestandszwillingen) – Folge der Benutzerentscheidung (Ruling „zufaellig-Zuordnung … solange der verursachte Doppel-Datensatz besteht“),
+        // getrennt ausgewiesen (quelle „nutzer“), nicht als Programmfehler gezählt
+        const her = [...(T.A.get(ob.dbId)?.values() || [])], nutzerDoppel = her.length > 0 && her.every(h => h === 'nutzer') && aktivA(T.s.hol(ob.dbId));
+        if (!T.hatA(ob.dbId, S)) M.fpAnlage.push({ quelle: nutzerDoppel ? 'nutzer' : fp, liste: L.name, zeile: z.zeile, ist: ob.dbId, soll: S, istSoll: [...(T.A.get(ob.dbId)?.keys() || [])], istHerkunft: her, grund: zo.erkanntUeber });
         else { M.anlagen.sicherRichtig++; if (ob.diff?.some(d => d.k === 'reaktivieren')) M.reaktivierungen++; if (ob.diff?.some(d => d.kuendigung)) M.kuendigung.lautDatei++; }
         T.ursache.set(key, 'sicher');
       } else if (zo.stufe === 'klaerung') {
@@ -521,7 +525,7 @@ function lauf(welt, listen, politik, seed, { injektion = false, still = true, ro
     const A3 = aenderungenAus(P3, { aus: new Set(), rueckfragen: gleicheWahl(P3), kuendigen: new Set(), aenderungAus: new Set() }, { ...ctx, uid: art => `w${art[0]}${++zaehler}` });
     const wdh3 = A3.ops.filter(o => !o.protokoll);
     const offen = s.alle('klaerung').filter(k => k.status === 'offen');
-    const sysFp = { kunden: M.fpKunde.filter(x => x.quelle !== 'nutzer').length, anlagen: M.fpAnlage.length };
+    const sysFp = { kunden: M.fpKunde.filter(x => x.quelle !== 'nutzer').length, anlagen: M.fpAnlage.filter(x => x.quelle !== 'nutzer').length };
     for (const x of M.fpKunde) F.push(`FALSCHZUSAMMENFÜHRUNG Kunde (${x.quelle}): ${JSON.stringify(x)}`);
     for (const x of M.fpAnlage) F.push(`FALSCHZUSAMMENFÜHRUNG Anlage (${x.quelle}): ${JSON.stringify(x)}`);
     for (const x of M.kuendigung.falschSystem) F.push(`KÜNDIGUNG FALSCH VORGESCHLAGEN (Programm): ${JSON.stringify(x)}`);

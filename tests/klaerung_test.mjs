@@ -423,7 +423,7 @@ const BESTAND_AUSG = () => [K('k1', { name: 'Otte Glas GmbH', nr: '3', nrs: [], 
   const s = speicherNeu(BESTAND_AUSG());
   const P = kundenPlanen([H, z('Otte Glas', '4', 'Lager', { typ: 'Einbruchmeldeanlage', anr: '502', vertrag: 'Basis' })], { einheit: 'min' }, dbAus(s));
   const zl = P.zeilen[0];
-  pruefe(zl.kunde.stufe === 'klaerung' && /^in der Klärungsliste ausgeblendet zugunsten/.test(zl.kunde.grund) && JSON.stringify(zl.kunde.kandidaten) === '["k1"]', 'P2: Nr.-Treffer auf ausgeblendeten Kunden → Klärungsfall, Kandidat der behaltene Kunde', zl.kunde);
+  pruefe(zl.kunde.stufe === 'klaerung' && /^in der Klärungsliste ausgeblendet zugunsten/.test(zl.kunde.grund) && !/Otte/.test(zl.kunde.grund) && JSON.stringify(zl.kunde.kandidaten) === '["k1"]', 'P2: Nr.-Treffer auf ausgeblendeten Kunden → Klärungsfall, Kandidat der behaltene Kunde', zl.kunde);
   pruefe(!zl.ob.some(o => (o.diff || []).some(d => d.k === 'reaktivieren' || d.k === 'ehemalig')) && zl.status === 'klaerung', 'P2: keine Standard-Reaktivierung der gekündigten Anlage', [zl.status, zl.ob.map(o => o.diff)]);
   importiere(s, [z('Otte Glas', '4', 'Lager', { typ: 'Einbruchmeldeanlage', anr: '502', vertrag: 'Basis' })]);
   pruefe(s.hol('a2').vertrag === OHNE && s.hol('k2').ausgeblendet && fall(s, f => f.art === 'kunde')?.kandidaten?.join() === 'k1', 'P2: nach dem Import Anlage weiter gekündigt, Kunde ausgeblendet, Fall mit dem behaltenen Kunden', [s.hol('a2').vertrag, fall(s)]);

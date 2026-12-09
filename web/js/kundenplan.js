@@ -421,7 +421,8 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
   const kNachId = new Map(dbK.map(k => [k.id, k])), ausg = k => !!k?.ausgeblendet && !k.zusammengefuehrt;
   const behaltenVon = k => { let x = k; for (let i = 0; x && (x.ausgeblendet || x.zusammengefuehrt) && i < 10; i++) x = kNachId.get(x.zusammengefuehrt?.in || x.ausgeblendet?.behalten || ''); return x && !x.ausgeblendet && !x.zusammengefuehrt ? x : null; };
   let ohneNrIdx = null;   // Kunden ohne Nr. nach Namensschlüssel (Punkt 1b)
-  const ausgGrund = kb => kb ? `in der Klärungsliste ausgeblendet zugunsten ‚${kb.name}‘` : 'in der Klärungsliste ausgeblendet';
+  // Grund ohne den Namen des behaltenen Kunden (der Name kann sich durch eine Umbenennung ändern – der Fall bliebe sonst bei jeder Wiederholung „aktualisiert“); der Name steht in der Meldung
+  const ausgGrund = kb => kb ? 'in der Klärungsliste ausgeblendet zugunsten eines anderen Kunden' : 'in der Klärungsliste ausgeblendet';
   /** Ein Kunde der Datei (Zeilen L, Kunden-Nrn. nrs) gegen den Bestand: {stufe: sicher|klaerung|neu, k?, kandidaten:[Kunde], grund, erkanntUeber, nrT?, hinweise, adrKonflikt?} */
   function kundeErkennen(L, nrs) {
     if (opt.kundeFest) {   // Klärungsliste (Spec 4.5): Entscheidung steht fest – vorhandener Kunde (Kennung) oder 'neu'
