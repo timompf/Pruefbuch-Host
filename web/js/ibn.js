@@ -4,7 +4,9 @@
 import { A, UI, $, $$, esc, de, heute, jetztIso, uid, dialog, frage, felder, lesen, pflicht, toast, zahl, komma, mehrzahl } from './kern.js';
 import { S, hol, liste, speichere, loesche } from './speicher.js';
 import * as F from './fach.js';
-import { ibnHtml, pruefungDrucken } from './protokoll.js';
+import { ibnHtml, pruefungDrucken, IBN_ZUSATZ } from './protokoll.js';
+import * as ENT from './entwurf.js';
+import { melderListe, melderSetzen, melderErg } from './pruefung.js';
 import * as NO from './notizen.js';
 import { ibnAnlageAnsicht, listeEntwurf, entwurfGruppen } from './ibnanlage.js';
 import { inRev, revZeile, revKnopf, revFassungen, revSigFehlt, revAbschlussFelder, revSigBlock, sigAlt } from './revision.js';
@@ -66,12 +68,12 @@ export function reiter(p, a) {
   return L;
 }
 /** Reiter-Darsteller: Schlüssel → (c, p, a, K) */
-export const REITER = { kopf: (c, p, a, K) => kopf(c, p, a, K), abschluss: (c, p, a, K) => abschluss(c, p, a, K), anlage: (c, p) => ibnAnlageAnsicht(c, p.id) };
+export const REITER = { pruefung: (c, p, a) => melderPruefung(c, p, a), kopf: (c, p, a, K) => kopf(c, p, a, K), abschluss: (c, p, a, K) => abschluss(c, p, a, K), anlage: (c, p) => ibnAnlageAnsicht(c, p.id) };
 /** weitere Reiter vor den Prüfpunkten bzw. danach: [Schlüssel, Name, nur(p, a)?] – Module tragen sich hier ein */
-export const ZUSATZ = [['anlage', 'Anlage']];
+export const ZUSATZ = [['anlage', 'Anlage'], ['pruefung', 'Prüfung', (p, a) => !!F.typInfo(a.typ).melder]];
 export const ZUSATZ_HINTEN = [];
 /** offene Punkte je Zusatzreiter: Schlüssel → (p, a) => Zahl|null */
-export const OFFEN = {};
+export const OFFEN = { pruefung: (p, a) => { const E = melderErg(p); return melderListe(p, a).filter(m => !E[m.key]?.e).length; } };
 function beantwortet(x, w) { if (!w) return false; if (x[2] === 'w' || x[2] === 't' || x[2] === 'x') return String(w.wert ?? w.e ?? '').trim() !== ''; return !!String(w.e || '').trim(); }
 function offen(p, a, k) {
   const K = katalog(a);
@@ -100,6 +102,52 @@ function kopf(c, p, a, K) {
 }
 /** Blöcke der Übersicht (Notizen, Aufmaß …): (el, p, a) hängen ihren Inhalt an */
 export const UEBERSICHT = [notizenBlock];
+// ---------------------------------------------------------------- Prüfung über die Melder-Matrix (Spec 1.4): nur der Prüfumfang (neu, in Umbau, getauscht)
+const IP = { modus: 'ok' };
+function melderPruefung(c, p, a) {
+  const M = melderListe(p, a), E = melderErg(p), G = new Map();
+  for (const m of M) { if (!G.has(m.mg)) G.set(m.mg, []); G.get(m.mg).push(m); }
+  const n = { ok: 0, mangel: 0 }; for (const m of M) if (E[m.key]?.e === 'ok' || E[m.key]?.e === 'mangel') n[E[m.key].e]++;
+  const w = ENT.entwurfMitBestand(p, a.gruppen), zt = ENT.typZaehlung(w, E, M.map(m => m.key));
+  c.innerHTML = `<div class="titelzeile"><h2>Prüfung der Melder</h2>${PRUEF_KNOEPFE.map(f => f(p, a)).join('')}</div>
+    <p class="mut">Geprüft werden die Melder im Prüfumfang: neu, in Umbau und getauscht. Die Anzahl geprüfter Melder wird daraus abgeleitet.</p>
+    <div class="kennzahlen"><span><b>${n.ok}</b> geprüft</span><span><b class="rot">${n.mangel}</b> Mangel</span><span><b>${M.length - n.ok - n.mangel}</b> offen</span><span><b>${M.length}</b> im Prüfumfang</span>${Object.entries(zt.nachTyp).map(([t, z]) => `<span>${esc(t)} × ${z}</span>`).join('')}</div>
+    <div class="werkzeug"><span>Klick setzt:</span>${[['ok', '✓ geprüft'], ['mangel', '✗ Mangel'], ['', 'offen']].map(([k, t]) => `<label class="radio"><input type="radio" name="ipm" value="${k}" data-c="ipModus" ${IP.modus === k ? 'checked' : ''}> ${t}</label>`).join('')}</div>
+    <div class="melder-matrix" id="ip-matrix">${[...G].map(([mg, L]) => `<div class="mzeile"><div class="mkopf"><b>MG ${mg}</b><button class="b mini" data-a="ibGruppeAlle" data-mg="${mg}" title="Alle offenen Melder dieser Gruppe als geprüft">alle ✓</button></div>
+      <div class="mzellen">${L.map(m => { const e = E[m.key], u = UNSICHER(p).has(m.key); return `<button class="mz ${e?.e || ''} ${u ? 'unsicher' : ''}" data-a="ibMelder" data-k="${m.key}" title="MG ${m.mg} / Melder ${m.nr} · ${esc(ENT.STATUS_TEXT[m.status])}${m.art ? ' · ' + esc(F.melderTypName(m.art)) : ''}${e?.ts ? ' · ' + esc(e.ts) : ''}${u ? ' · erneut prüfen' : ''}">${e?.e === 'ok' ? '✓' : e?.e === 'mangel' ? '✗' : m.nr}</button>`; }).join('')}</div></div>`).join('')}</div>
+    ${M.length ? '' : `<p class="leer">Noch kein Melder im Prüfumfang. Lege Melder im Reiter <a href="#/ibn/${p.id}/anlage">Anlage</a> an, importiere sie oder hole Bestandsmelder in die Inbetriebnahme.</p>`}<div id="ip-zusatz"></div>`;
+  PRUEF_ZUSATZ.forEach(f => f($('#ip-zusatz'), p, a));
+}
+/** Erweiterungen des Prüfreiters (Kontrollliste A6): Knöpfe und Blöcke */
+export const PRUEF_KNOEPFE = [], PRUEF_ZUSATZ = [];
+/** Melder, die nach dem Reihenfolge-Abgleich erneut geprüft werden müssen (Felder u_<mg>) */
+export const UNSICHER = p => { const s = new Set(); for (const [k, v] of Object.entries(p || {})) if (k.startsWith('u_') && v) for (const [nr, x] of Object.entries(v)) if (x) s.add(`${k.slice(2)}/${nr}`); return s; };
+A.ipModus = el => { IP.modus = el.value; };
+A.ibMelder = el => { const p = hol(PID), k = el.dataset.k, cur = melderErg(p)[k]?.e || ''; let neu = IP.modus; if (neu === cur) neu = ''; melderSetzen(PID, k, neu); unsicherWeg(k); UI.neuZeichnen(); };
+function unsicherWeg(k) { const [mg, nr] = k.split('/'), p = hol(PID), u = p['u_' + mg]; if (u?.[nr]) { const n = { ...u }; delete n[nr]; speichere('pruefung', PID, { ['u_' + mg]: n }); } }
+A.ibGruppeAlle = async el => {
+  const p = hol(PID), a = hol(p.anlage), mg = +el.dataset.mg, E = melderErg(p), L = melderListe(p, a).filter(m => m.mg === mg && !E[m.key]?.e).sort((x, y) => x.nr - y.nr);
+  if (!L.length) return;
+  if (!await dialog('Gruppe geprüft', `<p>${mehrzahl(L.length, 'Melder', 'Melder')} der Meldegruppe ${mg} werden der Reihe nach als geprüft erfasst.</p><p class="hinweis">Hinweis: Die Reihenfolge entspricht der Nummernfolge, nicht der tatsächlichen Auslösefolge. Für den Abgleich mit dem Ereignisspeicher prüfe die Melder einzeln.</p>`, { okText: 'Alle als geprüft' })) return;
+  for (const m of L) { melderSetzen(PID, m.key, 'ok'); unsicherWeg(m.key); }
+  UI.neuZeichnen();
+};
+/** Protokoll: Melderprüfung mit Zahl der in Betrieb genommenen bzw. geänderten Melder je Typ */
+IBN_ZUSATZ.push((p, a) => {
+  if (!F.typInfo(a.typ).melder) return '';
+  const M = melderListe(p, a); if (!M.length && !Object.keys(p).some(k => k.startsWith('eg_'))) return '';
+  const E = melderErg(p), w = ENT.entwurfMitBestand(p, a.gruppen), zt = ENT.typZaehlung(w, E, M.map(m => m.key)), um = ENT.umfangNachTyp(w);
+  const neuT = {}; for (const m of M) if (m.status === 'neu') neuT[m.art || '–'] = (neuT[m.art || '–'] || 0) + 1;
+  const txt = o => Object.entries(o).map(([t, z]) => `${esc(F.melderTypName(t))} (${esc(t)}) × ${z}`).join(', ') || '–';
+  const st = { neu: 0, umbau: 0, getauscht: 0 }; for (const m of M) st[m.status]++;
+  const auf = OFFENE_MELDER(p, a);
+  return `<h2>Melderprüfung</h2><p>Prüfumfang: ${M.length} Melder (${st.neu} neu, ${st.umbau} geändert/versetzt, ${st.getauscht} getauscht) · geprüft: ${zt.geprueft}</p>
+    <p>davon ${st.neu} in Betrieb genommen: ${txt(neuT)}</p><p>Geänderte und getauschte Melder je Typ: ${txt(Object.fromEntries(Object.entries(um).map(([t, z]) => [t, z - (neuT[t] || 0)]).filter(x => x[1] > 0)))}</p>
+    ${auf.length ? `<p class="rot"><b>Offene bzw. erneut zu prüfende Melder:</b> ${esc(auf.join(', '))}</p>` : ''}`;
+});
+/** offene Melder (Prüfumfang ohne Ergebnis „ok“ plus unsichere) – ab A7 aus entwurf.offeneMelder */
+export let OFFENE_MELDER = (p, a) => { const E = melderErg(p); return melderListe(p, a).filter(m => E[m.key]?.e !== 'ok').map(m => m.key); };
+
 // ---------------------------------------------------------------- Notizen (Spec 1.6): frei, To-do, fürs Protokoll – je Notiz ein Feld no_<id>
 function notizenBlock(el, p) {
   const N = NO.notizenAusPruefung(p);

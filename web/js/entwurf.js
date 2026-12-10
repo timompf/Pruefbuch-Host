@@ -113,3 +113,19 @@ export function uebernehmen(gruppen, entwurf, o = {}) {
   }
   return [...G.values()].sort((x, y) => x.mg - y.mg);
 }
+
+/** Geprüfte Melder (Ergebnis „ok“) je Meldertyp; nur = Liste der Schlüssel, auf die gezählt wird (z. B. Prüfumfang) */
+export function typZaehlung(entwurf, ergebnisse = {}, nur = null) {
+  const set = nur ? new Set(nur) : null, nachTyp = {}; let geprueft = 0;
+  for (const m of melderDesEntwurfs(entwurf)) {
+    if (set && !set.has(m.key)) continue;
+    if (ergebnisse[m.key]?.e !== 'ok') continue;
+    geprueft++; const t = m.art || '–'; nachTyp[t] = (nachTyp[t] || 0) + 1;
+  }
+  return { geprueft, nachTyp };
+}
+/** Anzahl der Melder im Prüfumfang je Typ (für „davon n in Betrieb genommen“) */
+export function umfangNachTyp(entwurf) {
+  const o = {}; for (const m of melderDesEntwurfs(entwurf)) if (m.status !== 'bestand' && m.status !== 'entfaellt') o[m.art || '–'] = (o[m.art || '–'] || 0) + 1;
+  return o;
+}
