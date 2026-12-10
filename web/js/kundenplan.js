@@ -269,11 +269,15 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
   const neueTypen = {};   // Name klein → {name, key}
   const belegt = new Set(Object.keys(typen));
   const tn = {};
+  const nrNameDatei = new Map(); for (const z of Z) { const n = txt(z.w.nr).toLowerCase(); if (n && txt(z.w.name) && !nrNameDatei.has(n)) nrNameDatei.set(n, txt(z.w.name)); }   // 1.8.0: Ersatzname aus einer anderen Zeile derselben Kunden-Nr.
   for (const z of Z) {
     const w = z.w, m = z.m;
     if (w.anr && !anrKern(w.anr)) { m.push(['info', `Anlagennummer „${w.anr}“ ist ein Platzhalter; die Zeile wird wie ohne Anlagennummer behandelt.`]); w.anr = ''; }
-    if (!w.name) m.push(['fehler', 'KdName (Kundenname) fehlt.']);
-    else if ((w.name.match(/\p{L}/gu) || []).length < 2) m.push(['fehler', `Kundenname „${w.name}“ ist unplausibel.`]);
+    if (!w.name) {   // Lücke (1.8.0): Zeile nicht zurückhalten – Kürzel, sonst Objektbezeichnung, sonst Platzhalter als Kundenname
+      const nrK = txt(w.nr).toLowerCase(), bek = nrK && (db.kunden || []).find(k => !k.zusammengefuehrt && [k.nr, ...(k.nrs || [])].some(n => txt(n).toLowerCase() === nrK));   // bekannte Kunden-Nr.: dessen Name
+      const ersatz = nrNameDatei.get(nrK) || bek?.name || txt(w.kz) || (txt(w.bez).length >= 2 ? txt(w.bez) : '') || `Kunde ohne Namen (Zeile ${z.zeile})`;
+      m.push(['warnung', `KdName (Kundenname) fehlt: „${ersatz}“ wird als Kundenname übernommen.`]); w.name = ersatz;
+    } else if ((w.name.match(/\p{L}/gu) || []).length < 2) m.push(['fehler', `Kundenname „${w.name}“ ist unplausibel.`]);
     if (w.name && (w.bez || '').length < 2) { m.push(['warnung', (w.bez ? `Bezeichnung (AdName) „${w.bez}“ ist zu kurz` : 'Bezeichnung (AdName) fehlt') + `: Der Kundenname wird als Objektbezeichnung übernommen.`]); w.bez = w.name; }
     if (w.nr && !NR_OK.test(w.nr)) m.push(['fehler', `Kunden-Nr. „${w.nr}“ ist unplausibel (Buchstaben, Ziffern, - . /, höchstens 20 Zeichen).`]);
     if (!w.str && !w.ortplz) { z.adr = null; z.adrLeer = true; } else z.adr = anschrift(w.str, w.ortplz, m, 'Kundenanschrift');
@@ -630,7 +634,7 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
     if (k) nr = k.nr || nr;
     for (const z of L) { z.kunde = kunde; z.kundeDb = k?.id || null; z.knr = z.w.nr || nr; z.nrs = nrs; if (nrsNeu) z.nrsNeu = nrsNeu; z.w.nr = nr; }
     if (nrs.length > 1) L[0].m.push(['info', `Der Kunde „${L[0].w.name}“ hat mehrere Kunden-Nrn. (${nrs.join(', ')}): Sie werden beim Kunden aufgeführt und den jeweiligen Anlagen zugeordnet.`]);
-    if (!nr && !k && e.stufe !== 'klaerung') for (const z of L) z.m.push(['fehler', 'Kunden-Nr. fehlt.']);
+    if (!nr && !k && e.stufe !== 'klaerung') for (const z of L) z.m.push(['warnung', 'Kunden-Nr. fehlt: Der Kunde wird ohne Nummer angelegt (später über Name und Anschrift erkannt).']);   // Lücke (1.8.0): nicht zurückhalten
     if (!k && e.stufe !== 'klaerung') for (const x of nrsNeu || nrs) (nrGruppen[x.toLowerCase()] = nrGruppen[x.toLowerCase()] || []).push(nk);   // Runde 4: Klärungsgruppe legt nichts an, belegt keine Nr.
     const kz = L.map(z => z.w.kz).find(Boolean) || '';
     for (const z of L) { if (z.w.kz && kz && z.w.kz.toLowerCase() !== kz.toLowerCase()) z.m.push(['warnung', `Kürzel „${z.w.kz}“ weicht vom Kürzel „${kz}“ desselben Kunden ab (das erste gilt).`]); z.w.kz = kz; }

@@ -57,7 +57,8 @@ with sync_playwright() as p:
     expect(pg.locator(".marke", has_text="doppelt")).to_be_visible()
     expect(pg.locator("h2", has_text="Ähnliche Schreibweisen")).to_be_visible()
     expect(pg.locator("text=Neue eigene Anlagentypen")).to_contain_text("Videoüberwachung")
-    # Korrigieren: fehlender Name
+    # 1.8.0: fehlender Name hält die Zeile nicht zurück (Ersatzname aus Kürzel/Objekt, Hinweis); trotzdem korrigierbar
+    expect(pg.locator("td.meld", has_text="„FALSCH“ wird als Kundenname übernommen")).to_be_visible()   # Kürzel als Ersatzname (Zeile bleibt wegen „abc“ fehlerhaft)
     pg.locator("tr", has_text="KdName (Kundenname) fehlt").locator('[data-a="kiKorr"]').click()
     pg.locator("dialog[open] #kk-name").fill("Falsch & Co"); pg.locator("dialog[open] #kk-wzj").fill("120"); ok(pg)
     expect(pg.locator("td.meld", has_text="KdName (Kundenname) fehlt")).to_have_count(0)

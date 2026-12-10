@@ -74,7 +74,7 @@ ZEILEN = [   # Zeile 2 … 14 der Datei; erwartetes Ergebnis je Zeile im Komment
     ["Ehlers Elektro GmbH", "31785 Hameln", "Weserstr. 8", "7005", "Brandmeldeanlage", "Zentrale", "", "", "", "Basis", "8000"],                                  # 9 Klärung Kunde (Anschrift)
     ["Fricke Getränke GmbH", "30851 Langenhagen", "Brunnenweg 2", "7006", "Brandmeldeanlage", "Abfüllung", "", "", "", KW, "8100"],                              # 10 Kündigung laut Datei
     ["Hansen Druck GmbH", "30171 Hannover", "Kanalweg 2", "7011", "Brandmeldeanlage", "Druckhaus", "", "", "", "Basis", "4711"],                                 # 11 Rückfrage „neu“
-    ["", "30171 Hannover", "Kanalweg 3", "7012", "Brandmeldeanlage", "Ohne Namen", "", "", "", "Basis", "9100"],                                                  # 12 Fehler
+    ["", "30171 Hannover", "Kanalweg 3", "7012#!", "Brandmeldeanlage", "Ohne Namen", "", "", "", "Basis", "9100"],                                                # 12 Fehler (Kunden-Nr. unplausibel; fehlender Name allein hält seit 1.8.0 nicht mehr zurück)
     ["Dietrich Metallbau GmbH & Co. KG", "30419 Hannover", "Industrieweg 12", "7020", "Brandmeldeanlage", "Halle Neu", "", "", "", "Basis", "9200"],             # 13 neu, ähnlicher Kunde
     ["Jacobs Kunststoff GmbH", "30880 Laatzen", "Werkstr. 8", "7008", "Einbruchmeldeanlage", "Spritzerei", "", "", "", "Basis", "8300"],                           # 14 Klärung Anlage
 ]
