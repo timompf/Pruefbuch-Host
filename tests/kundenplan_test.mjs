@@ -46,6 +46,17 @@ const db2 = DB({ kunden: [{ id: 'k1', name: 'Alpha GmbH', nr: '100', strasse: 'W
 p = kundenPlanen([H, z('Alpha GmbH', '100', 'Haus A', { wint: '12', wzj: '120', tech: 'MUELLER JOERG', vertrag: 'Premiumvertrag', anr: '10357', fab: 'Esser' })], {}, db2);
 pruefe(p.zeilen[0].status === 'vorhanden' && p.summe.anlagenVorhanden === 1, 'identischer Zweitimport: nichts geändert');
 pruefe(p.nichtInListeAnlagen.length === 1 && p.nichtInListeAnlagen[0].id === 'a9', 'nicht mehr in der Liste: RWA vorgeschlagen');
+// 1.8.0 Lücken (Vorgabe Auftraggeber 10.12.2026): Zeile ohne Kunden-Nr. bzw. ohne Kundenname wird nicht zurückgehalten
+{ const pl = kundenPlanen([H, z('Ohne Nummer GmbH', '', 'Halle', { kz: 'ONG' }), z('', '7202', 'Werkstatt Süd', { kz: 'KUERZ' }), z('', '7203', 'Lager Nord'), z('', '7204', '  ')], {}, DB());
+  const Zl = pl.zeilen, fe = q => q.m.filter(m => m[0] === 'fehler');
+  pruefe(Zl[0].status === 'neu' && !fe(Zl[0]).length && Zl[0].m.some(m => m[0] === 'warnung' && /Kunden-Nr\. fehlt/.test(m[1])), '1.8.0: ohne Kunden-Nr. → neuer Kunde ohne Nummer mit Hinweis ' + JSON.stringify(Zl[0].m));
+  pruefe(Zl[1].status === 'neu' && Zl[1].w.name === 'KUERZ' && Zl[1].m.some(m => m[0] === 'warnung' && /KdName \(Kundenname\) fehlt/.test(m[1])), '1.8.0: ohne Kundenname → Kürzel als Name ' + JSON.stringify([Zl[1].status, Zl[1].w.name]));
+  pruefe(Zl[2].status === 'neu' && Zl[2].w.name === 'Lager Nord', '1.8.0: ohne Kundenname und Kürzel → Objektbezeichnung als Name ' + JSON.stringify([Zl[2].status, Zl[2].w.name]));
+  const pd = kundenPlanen([H, z('', '7300', 'Bürogebäude'), z('Moorwiese Handel AG', '7300', 'Lager')], {}, DB());
+  pruefe(pd.zeilen[0].w.name === 'Moorwiese Handel AG' && pd.zeilen.every(q => q.status === 'neu') && !pd.zeilen.some(q => q.m.some(m => m[0] === 'fehler')), '1.8.0: ohne Kundenname → Name aus anderer Zeile derselben Kunden-Nr. ' + JSON.stringify(pd.zeilen.map(q => [q.status, q.w.name])));
+  const pk = kundenPlanen([H, z('', '100', 'Haus A', { anr: '10357' })], {}, db2);
+  pruefe(pk.zeilen[0].w.name === 'Alpha GmbH' && !['fehler', 'klaerung'].includes(pk.zeilen[0].status), '1.8.0: ohne Kundenname, Kunden-Nr. bekannt → Name des vorhandenen Kunden ' + JSON.stringify([pk.zeilen[0].status, pk.zeilen[0].w.name]));
+  pruefe(Zl[3].status === 'neu' && /Zeile/.test(Zl[3].w.name) && Zl[3].w.bez === Zl[3].w.name, '1.8.0: ganz ohne Namen → Platzhalter, keine Zeile ignoriert ' + JSON.stringify([Zl[3].status, Zl[3].w.name])); }
 // 1.8.0 Stammdaten: Objekt mit mehreren Kunden (kunden[]), Vertragskunde an der Anlage
 { const dbM = DB({ kunden: [{ id: 'kE', name: 'Eigen AG', nr: '900', strasse: 'Ring 1', plz: '30159', ort: 'Hannover' }, { id: 'k1', name: 'Alpha GmbH', nr: '100', strasse: 'Weg 1', plz: '30159', ort: 'Hannover' }],
     objekte: [{ id: 'o1', kunden: ['kE', 'k1'], kunde: 'kE', name: 'Haus A', strasse: 'Weg 1', plz: '30159', ort: 'Hannover', zone: '3' }],
@@ -80,7 +91,7 @@ pruefe(p.zeilen[1].status === 'doppelt' && p.summe.anlagenNeu === 1, 'doppelte Z
 p = kundenPlanen([H, z('Omega', '500', 'X', { str: 'Hauptstr. 5, 30159 Hannover', ort: '' })], {}, DB());
 pruefe(p.zeilen[0].adr.strasse === 'Hauptstr. 5' && p.zeilen[0].adr.plz === '30159', 'Anschrift aus einer Zelle getrennt');
 p = kundenPlanen([['KdName', 'Straße', 'PLZ', 'Ort', 'AdName', 'Typ'], ['Kappa', 'Weg 2', '30159', 'Hannover', 'Halle', 'RWA']], {}, DB());
-pruefe(p.zeilen[0].status === 'fehler' && p.zeilen[0].adr.plz === '30159' && p.glob.some(([, t]) => /Kunden-Nr/.test(t)), 'getrennte PLZ/Ort-Spalten, fehlende Kunden-Nr.');
+pruefe(p.zeilen[0].status === 'neu' && p.zeilen[0].adr.plz === '30159' && p.glob.some(([, t]) => /Kunden-Nr/.test(t)), 'getrennte PLZ/Ort-Spalten, fehlende Kunden-Nr. (1.8.0: Lücke, Zeile wird angelegt)');
 let fehlerText = ''; try { kundenPlanen([['a', 'b'], ['1', '2']], {}, DB()); } catch (e) { fehlerText = e.message; }
 pruefe(/Kopfzeile/.test(fehlerText), 'ohne Kopfzeile: verständliche Meldung');
 
@@ -126,7 +137,7 @@ pruefe(p.zeilen[0].ob[0].dbId === 'a1' && !p.zeilen[0].ob[0].diff.some(d => d.k 
 p = kundenPlanen([H, z('Alpha GmbH', '100', 'Haus A', { anr: '10357' }), ['', '', '', '', '', '', '', '', '', '', '', '', '', '360', '', '', '', ''], ['Summe', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '']], {}, dbS());
 pruefe(p.summe.fehler === 0 && p.zeilen.length === 1 && p.summe.ohneDaten === 2 && p.glob.some(([s, t]) => s === 'info' && /Summen- oder Zwischenzeilen/.test(t)), `Summenzeilen werden mit Hinweis übersprungen (${JSON.stringify(p.summe)})`);
 p = kundenPlanen([H, ['', '', '', '', '', '', '', 'Brandmeldeanlage', 'Halle', '', '', '', '', '', '', '777', '', '']], {}, dbS());
-pruefe(p.summe.fehler === 1 && p.zeilen[0].status === 'fehler', 'Zeile ohne Kunde, aber mit Anlagendaten bleibt eine Fehlerzeile');
+pruefe(p.summe.fehler === 0 && p.zeilen[0].status === 'neu' && p.zeilen[0].w.name === 'Halle', 'Zeile ohne Kunde, aber mit Anlagendaten: 1.8.0 – Objektbezeichnung als Kundenname, keine Fehlerzeile');
 const dbE = dbS(); dbE.anlagen[0].ehemalig = true;
 p = kundenPlanen([H, z('Alpha GmbH', '100', 'Haus A', { anr: '10357' })], {}, dbE);
 pruefe(p.zeilen[0].status === 'geaendert' && p.summe.reaktivieren === 1, 'zurückkehrende (ehemalige) Anlage wird wieder aktiv');
@@ -343,7 +354,7 @@ pruefe(!!s1 && s1 === s2 && !/a3|a9/.test(s1), `Anlagen-Klärungsfall-Schlüssel
 
 // Fehlerzeile: keine Rückfrage; ANr nur ergänzt, gibt es aber bei anderem Kunden → Warnung (keine Zuordnung zu dessen Anlage)
 p = kundenPlanen([H, z('Neukunde Elektro KG', '', 'Halle', { typ: 'Brandmeldeanlage', anr: '1003' })], {}, dbAn([W3]));
-pruefe(p.zeilen[0].status === 'fehler' && !rf(p).length && !p.summe.rueckfragen, `Fehlerzeile erzeugt keine Rückfrage (${p.zeilen[0].status} ${JSON.stringify(rf(p))})`);
+pruefe(p.zeilen[0].status !== 'fehler' && rf(p).length === 1 && rf(p)[0].art === 'anr_doppelt', `1.8.0: Zeile ohne Kunden-Nr. wird angelegt, doppelte ANr bei anderem Kunden → Rückfrage (${p.zeilen[0].status} ${JSON.stringify(rf(p))})`);
 // Kundenänderung (Anschrift ergänzt) landet bei einer Zeile, die übernommen wird, nicht bei der zurückgestellten
 p = kundenPlanen([H, zA('Haus A', 'Einbruchmeldeanlage', '1002'), zA('Lager', 'Brandmeldeanlage', '')], {}, DB({ kunden: [{ ...KM, strasse: '', plz: '', ort: '' }], objekte: [{ ...OA }], anlagen: [{ ...BMA2 }] }));
 pruefe(p.zeilen[0].status === 'klaerung' && p.zeilen[1].status === 'neu' && !p.zeilen[0].kdiff.length && p.zeilen[1].kdiff.some(d => d.k === 'kadr'), `Kundenänderung bei der übernommenen Zeile (${JSON.stringify(p.zeilen.map(x => [x.status, x.kdiff.map(d => d.k)]))})`);
@@ -386,10 +397,10 @@ pruefe(zu(p).stufe === 'neu' && !rf(p).length && hatM(p, 'info', /Ähnliche Anla
 // 1. Zeile ohne Kundennamen, deren ANr es schon gibt: kein Absturz des ganzen Plans, nur diese Zeile ist fehlerhaft
 let absturz = '';
 try { p = kundenPlanen([H, ['', '', '', '', '', '', '', 'Brandmeldeanlage', 'Halle', '', '', '', '', '', '', '1003', '', ''], zA('Haus A', 'Brandmeldeanlage', '1000')], {}, dbAn([W3, { id: 'a1', objekt: 'oA', typ: 'BMA', anr: '1000', bez: 'BMA 1000' }])); } catch (e) { absturz = e.message; }
-pruefe(!absturz && p.zeilen[0].status === 'fehler' && hatM(p, 'fehler', /KdName/) && zu(p, 1).dbId === 'a1' && !rf(p).length, `Zeile ohne Kundennamen mit vorhandener ANr: kein Absturz (${absturz})`);
+pruefe(!absturz && p.zeilen[0].status !== 'fehler' && hatM(p, 'warnung', /KdName/) && zu(p, 1).dbId === 'a1', `Zeile ohne Kundennamen mit vorhandener ANr: kein Absturz (${absturz})`);
 absturz = '';
 try { p = kundenPlanen([H, zA('Haus A', 'Brandmeldeanlage', '1010'), ['', '', '', '', '', '', '', 'Einbruchmeldeanlage', 'Halle', '', '', '', '', '', '', '1010', '', '']], {}, dbAn([])); } catch (e) { absturz = e.message; }
-pruefe(!absturz && p.zeilen[1].status === 'fehler' && p.zeilen[0].status === 'neu', `Zeile ohne Kundennamen mit ANr einer früheren Zeile: kein Absturz (${absturz})`);
+pruefe(!absturz && p.zeilen[1].status !== 'fehler' && p.zeilen[0].status === 'neu', `Zeile ohne Kundennamen mit ANr einer früheren Zeile: kein Absturz (${absturz})`);
 // 2. P3: Anlage, die die ANr einer zurückgestellten Anlage trägt, wird nicht „nicht in der Liste“ vorgeschlagen
 p = kundenPlanen([H, zA('Haus B', 'Brandmeldeanlage', '1000')], {}, dbAn([{ id: 'a9', objekt: 'oB', typ: 'BMA', anr: '2000', bez: 'BMA 2000' }, { id: 'a1', objekt: 'oA', typ: 'BMA', anr: '1000', bez: 'BMA 1000' }], [OA, OB, OW]));
 pruefe(zu(p).stufe === 'klaerung' && zu(p).grund === 'neue Anlagennummer?' && !p.nichtInListeAnlagen.some(a => a.id === 'a1' || a.id === 'a9'), `P3: ANr-Träger a1 einer zurückgestellten Anlage nicht in fehlend (${JSON.stringify(zu(p))} ${JSON.stringify(p.nichtInListeAnlagen.map(a => a.id))})`);
@@ -599,9 +610,9 @@ pruefe(!rk(p), '„keine“ bei gekündigter Anlage: keine Reaktivierung');
 // B11: Fehlerzeile ohne Kundennamen, aber mit Kunden-Nr., Objekt und Typ: die erkennbar zugehörige Anlage wird nicht zur Kündigung vorgeschlagen
 {
   p = kundenPlanen([...R1, z('', '700', 'Haus A', { ...LIN, typ: 'Einbruchmeldeanlage', anr: '' })], { vollstaendig: true }, dbV());
-  pruefe(p.zeilen[1].status === 'fehler' && !p.kuendigen.some(x => x.id === 'a2') && p.kuendigen.some(x => x.id === 'b1'), `B11 Fehlerzeile mit Kunden-Nr.: Anlage a2 nicht zur Kündigung (${ids(p.kuendigen)})`);
+  pruefe(p.zeilen[1].status !== 'fehler' && !p.kuendigen.some(x => x.id === 'a2') && p.kuendigen.some(x => x.id === 'b1'), `B11 Zeile ohne Namen mit Kunden-Nr.: Anlage a2 nicht zur Kündigung (${ids(p.kuendigen)})`);
   p = kundenPlanen([...R1, z('', '700', 'Hs. A', { ...LIN, typ: 'Einbruchmeldeanlage', anr: '' })], { vollstaendig: true }, dbV());
-  pruefe(p.zeilen[1].status === 'fehler' && !p.kuendigen.some(x => x.id === 'a2'), `B11 auch bei abgekürzter Objektbezeichnung („Hs. A“) (${ids(p.kuendigen)})`);
+  pruefe(p.zeilen[1].status !== 'fehler' && !p.kuendigen.some(x => x.id === 'a2'), `B11 auch bei abgekürzter Objektbezeichnung („Hs. A“) (${ids(p.kuendigen)})`);
 }
 // B6b: Ergänzung der leeren Anschrift eines Bestandskunden (gleiche Kunden-Nr.) im selben Import gilt schon für die Namenssuche anderer Kunden der Datei
 {
