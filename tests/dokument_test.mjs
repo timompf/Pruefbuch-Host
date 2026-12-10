@@ -46,4 +46,13 @@ t(bl.findIndex(b => b.art === 'text') > 0, 'Reihenfolge der Vorlage');
   const ue = D.dokumentAusDaten('uebergabe', an, ew, { bem: '' }, { uebergabePhase: { datum: '2026-12-11', uebergebender: 'Anna', uebernehmender: 'Herr Meier', punkte: [{ gruppe: 'Dokumentation', punkte: ['Pläne übergeben'] }] }, unterweisungDok: { datum: '2026-12-10', rev: 1 } });
   const t2 = JSON.stringify(ue.bloecke);
   t(t2.includes('Pläne übergeben') && t2.includes('Herr Meier') && t2.includes('Unterweisungsprotokoll vom 10.12.2026 (R01)'), 'Übergabebericht mit Punkten und Verweis', ue.bloecke); }
+// 1.9.0 (B7): Abnahmeprotokoll, Mängelbericht, IBN-Protokoll mit Mängeln der Phase
+{ const an = { typ: 'BMA', anr: 'A-1' };
+  const ab = D.dokumentAusDaten('abnahme', an, {}, null, { abnahme: { datum: '2026-12-12', svName: 'Dipl.-Ing. Muster', svDatum: '2026-12-12', svErgebnis: 'geringfügige Mängel', maengel: [{ ort: 'MG 2', text: 'Laufkarte veraltet', status: 'offen' }] } });
+  const j1 = JSON.stringify(ab.bloecke);
+  t(ab.titel === 'Abnahmeprotokoll' && j1.includes('Dipl.-Ing. Muster') && j1.includes('geringfügige Mängel') && j1.includes('Laufkarte veraltet'), 'Abnahmeprotokoll', ab.bloecke);
+  const mb = D.dokumentAusDaten('maengelbericht', an, {}, null, { maengel: [{ ort: 'Anlage', text: 'Akku schwach', art: 'Defekt', datum: '2026-11-01', quelle: 'Wartung' }] });
+  t(mb.titel === 'Mängelbericht' && JSON.stringify(mb.bloecke).includes('Akku schwach') && JSON.stringify(mb.bloecke).includes('01.11.2026'), 'Mängelbericht', mb.bloecke);
+  const ib = D.dokumentAusDaten('ibnprotokoll', an, {}, { datum: '2026-12-01', ergebnis: 'ok' }, { ibnMaengel: [{ ort: 'MG 1', text: 'Melder fehlt', status: 'offen' }] });
+  t(JSON.stringify(ib.bloecke).includes('Mängel der Inbetriebnahme') && JSON.stringify(ib.bloecke).includes('Melder fehlt'), 'IBN-Protokoll mit Mängeln der Phase', ib.bloecke); }
 console.log(`Dokument: ${ok} bestanden, ${nok} fehlgeschlagen`); process.exit(nok ? 1 : 0);
