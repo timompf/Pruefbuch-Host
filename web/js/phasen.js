@@ -68,3 +68,19 @@ export function abschnittZiel(art, abschnitt) {
   if (abschnitt && !ABSCHNITT_NAMEN[abschnitt]) return { ziel: 'vorgang', schritt: g === 'einsatz' ? '' : abschnitt, aktiv: SAMMEL[g] };
   return abschnittZiel(art, '');
 }
+
+/** Kennzahlen des Auftrags (B1) über alle Phasen; Buchungen über `auftrag` gezählt (eine Buchung mit Phase und Auftrag zählt einmal) */
+export function kennzahlen({ auftragId, phasenIds = [], buchungen = [], aufgaben = [], dokumente = [], maengel = [], heute = '', offen = () => true }) {
+  const B = buchungen.filter(b => b.auftrag === auftragId && !b.weg), I = new Set(phasenIds);
+  const zuPhase = x => I.has(x.vorgang) || I.has(x.pruefung);
+  const AU = aufgaben.filter(a => a.auftrag === auftragId && !a.weg && !a.erledigt);
+  return {
+    stunden: Math.round(B.filter(b => b.typ === 'stunde').reduce((s, b) => s + (+b.std || 0), 0) * 100) / 100,
+    positionen: B.filter(b => b.typ !== 'stunde').length,
+    offeneNachweise: B.filter(b => b.nachweis !== 'nachgewiesen').length,
+    aufgabenOffen: AU.length,
+    aufgabenUeberfaellig: AU.filter(a => a.frist && heute && a.frist < heute).length,
+    dokumente: dokumente.filter(d => !d.weg && (zuPhase(d) || d.auftrag === auftragId)).length,
+    maengelOffen: maengel.filter(m => zuPhase(m) && offen(m)).length,
+  };
+}

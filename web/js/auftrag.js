@@ -1,9 +1,11 @@
 // BMA Servicebuch – Auftrag mit Phasen (1.9.0, Spec B1–B3): Reiter Übersicht · Termine · Pläne · je Phase ein Reiter · Gesamt.
 // Route #/auftrag/<id>/<reiter>[/<abschnitt>]. Die Phasenreiter binden die bisherigen Vorgangsseiten (Einsatz, IBN, Prüfung) als Abschnitte ein.
-import { $, esc, de } from './kern.js';
+import { $, esc, de, heute, komma } from './kern.js';
 import { hol, liste } from './speicher.js';
 import * as F from './fach.js';
 import * as PH from './phasen.js';
+import * as KT from './kontakte.js';
+import { kontaktFunktion } from './stamm.js';
 
 /** Vorgänge des Auftrags als Phasen (Einsätze und Prüfungen) */
 export function phasenVon(auftragId) {
@@ -27,10 +29,10 @@ export async function auftragSeite(el, id, reiter, abschnitt) {
     <section class="inhalt" id="au-inhalt"></section></div>`;
   const c = $('#au-inhalt');
   if (ph) return phaseZeichnen(c, au, ph, r.abschnitt, lauf);
-  if (r.reiter === 'uebersicht') { const m = await import('./auftragsbuch.js'); if (aktuell(lauf)) m.auftragAnsicht(c, id); return; }
+  if (r.reiter === 'uebersicht') { const m = await import('./auftragsbuch.js'); if (aktuell(lauf)) uebersicht(c, au, P, m); return; }
   if (r.reiter === 'termine') return termineZeichnen(c, au, P);
   if (r.reiter === 'plaene') { c.innerHTML = '<h2>Pläne</h2><p class="leer">Pläne der Objekte und Anlagen des Auftrags.</p>'; return; }
-  if (r.reiter === 'gesamt') { c.innerHTML = '<h2>Gesamt</h2><div id="au-buch"></div>'; return; }
+  if (r.reiter === 'gesamt') { const m = await import('./auftragsbuch.js'); if (!aktuell(lauf)) return; c.innerHTML = '<h2>Gesamt</h2><p class="mut">Alles über alle Phasen; Buchungen, Lieferscheine und Dokumente lassen sich hier auch ohne Phase erfassen.</p><div id="au-buch"></div>'; m.auftragBuch($('#au-buch'), id); return; }
 }
 
 function termineZeichnen(c, au, P) {
@@ -61,4 +63,33 @@ async function vorgangZeichnen(d, ph, schritt, lauf) {
     return m.ibnAnsicht(d, ph.id, schritt);
   }
   const m = await import('./pruefung.js'); if (aktuell(lauf)) m.pruefungAnsicht(d, ph.id, schritt);
+}
+
+const leer = v => (v === undefined || v === null || String(v).trim() === '') ? '–' : esc(v);
+/** Kennzahlen des Auftrags (B1) aus den lokalen Daten */
+export function kennzahlenVon(au, P = phasenVon(au.id)) {
+  return PH.kennzahlen({ auftragId: au.id, phasenIds: P.map(p => p.id), buchungen: liste('buchung', () => true), aufgaben: liste('aufgabe', () => true),
+    dokumente: liste('dokument', () => true), maengel: liste('mangel', () => true), heute: heute(), offen: F.istOffen });
+}
+/** Reiter Übersicht (nur lesen): Stammdaten des Auftrags, Kennzahlen, Phasen, nächste Termine; Änderungen über „Bearbeiten“ */
+function uebersicht(c, au, P, AB) {
+  const ed = F.darf(1), k = F.auftragskundeVon(au), AN = F.auftragAnlagen(au).map(hol).filter(Boolean);
+  const OB = [...new Set(AN.map(a => a.objekt).filter(Boolean))].map(hol).filter(Boolean), K = kennzahlenVon(au, P), h = heute();
+  const T = liste('termin', t => t.auftrag === au.id && !t.erledigt && (t.datum || '') >= h).sort((x, y) => String(x.datum).localeCompare(String(y.datum)));
+  const AU = liste('aufgabe', x => x.auftrag === au.id && !x.erledigt);
+  const kontakte = (Array.isArray(au.kontakte) ? au.kontakte : []).map(x => `<li>${esc(x.name)}${kontaktFunktion(x) ? ` <small class="mut">(${esc(kontaktFunktion(x))})</small>` : ''}${KT.kontaktDaten(x).map(d => ` · <a href="${/mail/i.test(d.art) ? 'mailto:' : 'tel:'}${esc(String(d.wert).replace(/\s/g, ''))}">${esc(d.wert)}</a>`).join('')}</li>`).join('');
+  c.innerHTML = `<div class="titelzeile"><h2>Übersicht</h2>${ed ? `<button class="b" data-a="auftragBearb" data-id="${esc(au.id)}">Bearbeiten</button>` : ''}</div>
+    <dl class="daten" id="au-daten"><dt>Kunde</dt><dd>${k ? `<a href="#/kunde/${esc(k.id)}">${esc(k.name)}</a>${k.nr ? ` <small class="mut">Nr. ${esc(k.nr)}</small>` : ''}<br><small>${esc([k.strasse, [k.plz, k.ort].filter(Boolean).join(' ')].filter(Boolean).join(', '))}</small>` : '–'}</dd>
+      <dt>Objekt</dt><dd>${OB.length ? OB.map(o => `<a href="#/objekt/${esc(o.id)}">${esc(o.name)}</a>`).join(', ') : '–'}</dd>
+      <dt>Anlagen</dt><dd>${AN.length ? AN.map(a => `<a href="#/anlage/${esc(a.id)}">${esc(F.anlageTitel(a))}</a>`).join('<br>') : '–'}</dd>
+      <dt>Ansprechpartner</dt><dd>${kontakte ? `<ul class="schlicht">${kontakte}</ul>` : leer(au.ansprechpartner)}</dd>
+      <dt>Nummer</dt><dd>${leer(au.nummer)}</dd><dt>Titel</dt><dd>${leer(au.titel)}</dd><dt>Datum</dt><dd>${au.datum ? de(au.datum) : '–'}</dd>
+      <dt>Techniker</dt><dd>${leer(au.techniker)}</dd><dt>Status</dt><dd>${leer(au.status)}</dd><dt>Fahrzone</dt><dd>${leer(au.zone || k?.fz)}</dd></dl>
+    <div class="kacheln" id="au-kennzahlen">${[['Stunden', komma(K.stunden, 2)], ['Materialbuchungen', K.positionen], ['Noch nachzuweisen', K.offeneNachweise], ['Aufgaben offen', K.aufgabenOffen], ['davon überfällig', K.aufgabenUeberfaellig], ['Dokumente', K.dokumente], ['Mängel offen', K.maengelOffen]]
+      .map(([n, w]) => `<div class="kachel"><b>${esc(w)}</b><span>${esc(n)}</span></div>`).join('')}</div>
+    <div class="karte" id="au-phasen"><div class="titelzeile"><h3>Phasen <small class="mut">${P.length}</small></h3>${ed ? '<button class="b primaer klein" data-a="auVorgang">＋ Phase</button>' : ''}</div>
+      ${P.length ? `<table class="liste eng"><thead><tr><th>Phase</th><th>Status</th><th>Nächster Termin</th><th>Offene Aufgaben</th></tr></thead><tbody>${P.map(p => { const t = T.find(x => x.vorgang === p.id);
+        return `<tr><td><a href="#/auftrag/${esc(au.id)}/phase-${esc(p.id)}">${esc(PH.reiterName(p))}</a>${p.titel ? ` <small class="mut">${esc(p.titel)}</small>` : ''}</td><td>${STATUS(p.status)}</td><td>${t ? de(t.datum) + (t.zeit ? ' ' + esc(t.zeit) : '') : '–'}</td><td>${AU.filter(x => x.vorgang === p.id).length || '–'}</td></tr>`; }).join('')}</tbody></table>` : '<p class="leer">Noch keine Phase.</p>'}</div>
+    <div class="karte" id="au-naechste"><h3>Nächste Termine</h3>${T.length ? `<ul class="schlicht">${T.slice(0, 5).map(t => `<li>${de(t.datum)}${t.zeit ? ' ' + esc(t.zeit) : ''} · ${esc(t.art || '')}</li>`).join('')}</ul>` : '<p class="leer">Keine anstehenden Termine.</p>'}</div>`;
+  AB.auftragKarten(c, au.id);
 }

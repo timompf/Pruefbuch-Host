@@ -10,7 +10,7 @@ U = aufbauen(weitere=({"id": "au1", "art": "auftrag", "basis": 0, "felder": {"an
 try:
     with sync_playwright() as p:
         b, pg = browser(U, p)
-        pg.goto(U.host + "/#/auftrag/au1"); pg.wait_for_selector("#au-stunden")
+        pg.goto(U.host + "/#/auftrag/au1/gesamt"); pg.wait_for_selector("#au-stunden")   # 1.9.0: Buchungen im Reiter Gesamt
         L.pruefe("Zone 2" in pg.locator("#au-stunden").inner_text(), "Fahrzone des Kunden angezeigt")
         pg.click('[data-a="buStunde"]'); L.pruefe(pg.input_value("dialog[open] #bs-zone") == "2", "Fahrzone vorbelegt (Kunde)")
         pg.fill("dialog[open] #bs-techniker", "Tom Tech"); pg.fill("dialog[open] #bs-std", "7,5"); ok(pg); pg.wait_for_selector("dialog[open]", state="detached")

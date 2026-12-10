@@ -13,7 +13,17 @@ const STAND = v => v.status === 'abgeschlossen' ? '<span class="marke gruen">abg
 /** Abschnitte der Auftragsseite nach den Vorgängen (Stunden, Material …): (el, au) */
 export const ABSCHNITTE = [];
 
-export function auftragAnsicht(el, id) {
+/** 1.9.0: Karten „Anlagen“ und „Verknüpft“ für den Reiter Übersicht */
+export function auftragKarten(el, id) {
+  const ziel = document.createElement('div'); auftragAnsicht(ziel, id, { ohneBuch: true });
+  el.insertAdjacentHTML('beforeend', ['#au-anlagen', '#au-verknuepft'].map(s => ziel.querySelector(s)?.outerHTML || '').join(''));
+}
+/** 1.9.0: Stunden, Material, Lieferscheine, Aufmaß, Nachweis für den Reiter Gesamt */
+export function auftragBuch(el, id) {
+  const au = hol(id); AUID = id; if (!au) return;
+  for (const f of ABSCHNITTE) f(el, au);
+}
+export function auftragAnsicht(el, id, { ohneBuch = false } = {}) {
   const au = hol(id); AUID = id;
   if (!au) { el.innerHTML = '<h1>Auftrag nicht gefunden</h1><p><a href="#/vorgaenge">Zu den Vorgängen</a></p>'; return; }
   const AN = F.auftragAnlagen(au), ed = F.darf(1), V = F.verknuepft(id);
@@ -27,7 +37,7 @@ export function auftragAnsicht(el, id) {
       ${(() => { const fremd = V.filter(v => !AN.includes(v.anlage)); return fremd.length ? `<div class="vk-gruppe"><h3>Andere Anlagen</h3><ul class="schlicht">${fremd.map(v => `<li><a href="${VG_HREF(v)}">${de(v.datum)} · ${esc(VG_NAME(v))}</a> ${STAND(v)}</li>`).join('')}</ul></div>` : ''; })()}
       <p class="mut klein">Inbetriebnahme, Unterweisung, Abnahme, Übergabe und Meldertausch entstehen an der Anlage und sind mit dem Auftrag nur verknüpft.</p></div>
     <div id="au-buch"></div>`;
-  for (const f of ABSCHNITTE) f($('#au-buch'), au);
+  if (!ohneBuch) for (const f of ABSCHNITTE) f($('#au-buch', el), au);
 }
 A.auAnlageNeu = async () => {
   const { waehle } = await import('./suchwahl.js'); const aid = await waehle('anlage', { titel: 'Anlage zum Auftrag hinzufügen' }); if (!aid) return;
