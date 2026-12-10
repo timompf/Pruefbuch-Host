@@ -1,4 +1,4 @@
-BMA Servicebuch – Version 1.6.0
+BMA Servicebuch – Version 1.7.0
 ================================
 
 Neu aufgebaute Zusammenführung von „BMA Prüfbuch“ (Server-Hosting V 0.0.9.7 / Version 97) und
@@ -119,6 +119,57 @@ Neu in Version 1.3 (die zuvor weggelassenen Funktionen beider Programme, Importe
 - Dokumentversionen (Revision, Gültig ab, ersetzte Versionen), Vorgaben (Firma im Protokoll, Akkutausch-Jahre …),
   Ansprechpartner mit Vor- und Nachname, Designs je Gerät, „Abgleich per Datei“ für Geräte ohne Netz,
   verschlüsselte Sicherungen.
+
+
+Neu in Version 1.7.0 (Ausbau von Aufträgen und Inbetriebnahme, Lastenheft vom 08.12.2026)
+--------------------------------------------------------------------------------------------
+Inbetriebnahme als Arbeitsplatz (Reiter links): Übersicht · Pläne · Anlage · Prüfung · Prüfpunkte des Katalogs · Schallmessung ·
+Dokumentation · Bericht.
+- Entwurf: Alles, was in der IBN angelegt wird (Meldegruppen, Melder, Netzteile, Steuergruppen, Bereiche, Gerätelisten, zusätzliche
+  Komponenten), liegt als Entwurf in der IBN und geht erst beim Abschluss in die Anlage über. Der Bestand der Anlage ist gesperrt und
+  zählt bis dahin weiter in der Wartung. Ein Melder wird über Meldegruppe + Meldernummer erkannt.
+- Bestandsmelder lassen sich in die IBN holen (einzeln per Klick, ganze Gruppe, Bereich oder MG/Nr.-Bereich im Dialog): Vermerk
+  „in Umbau“, bearbeitbar, im Prüfumfang. Ein Tausch wird gesondert gekennzeichnet („getauscht“).
+- Melder importieren (Reiter Anlage): Vorschau „Bestand · neu · entfällt“, schreibt nur in den Entwurf; derselbe Import ändert
+  nichts. Die Teilnehmer der Datei (mit Ring und Position) kommen in die Ringliste für das Blockschaltbild.
+- Notizen in der Übersicht: Freitext, To-do (abhaken; offene erscheinen beim Abschluss), „fürs Protokoll“ (stehen in den
+  Bemerkungen des Protokolls).
+- Prüfung: Melder-Matrix nur mit dem Prüfumfang (neu, in Umbau, getauscht); „alle ✓“ erfasst die Melder in Nummernfolge (Hinweis:
+  keine echte Auslösefolge). Kontrollliste: abgehakte Reihenfolge gegen den Ereignisspeicher (Import, je Melder zählt die erste
+  Auslösung; oder von Hand) – gleich, vertauscht, verrutscht, bricht ab, fehlt, nur im Speicher. „Abweichungen markieren“ setzt die
+  Melder auf „erneut prüfen“ (kein Mangel), „Angleichen …“ verschiebt die Zuordnung um n Stellen.
+- Bericht: Abschluss auch mit offenen Meldern, dann aber nur mit Bemerkung (steht im Protokoll); versetzte Melder: „Neuprüfung
+  empfohlen“ (kein Zwang). Entfallende Melder: Rückfrage je Melder (entfernen oder behalten). Abbrechen verwirft den Entwurf.
+- Meldertausch: eigener Vorgang an der Anlage (Prüfungen › Meldertausch). Getauschte Melder gelten als ungeprüft (frühere
+  Prüfungen des Jahres zählen nicht mehr) und beginnen ihr Melderalter neu; die Prüfung zählt wie eine Wartungsprüfung des Jahres.
+- Katalog: Die Streichliste (doppelte und ersetzte Prüfpunkte) liegt zur Freigabe in docs/superpowers/specs/katalog-streichliste.md;
+  der Katalog ist noch unverändert.
+Aufträge
+- Mehrere Anlagen je Auftrag; eigene Auftragsseite (Klick auf die Auftragsnummer) mit „Verknüpft“ (Vorgänge je Anlage) und
+  „＋ Vorgang“ (Anlage und Art wählen – der Vorgang entsteht an der Anlage und ist verknüpft).
+- Stunden: eine Zeile je Tag und Techniker, Fahrzone (Kunde → Auftrag → Zeile), auf Wunsch Fahrzeit und Kilometer.
+- Material: Lieferungen und Rücklieferungen je Position, Material ohne Position als Zusatzposition („nicht beauftragt“),
+  Lieferscheine mit Foto/PDF. Aufmaß: beauftragt · geliefert · zurück · verbraucht (oder gezählt) · geleistet, Fahrzone als Position.
+- Nachweis-Stand je Zeile: von Hand abhaken oder automatisch durch den Bericht einer verknüpften Inbetriebnahme; Liste
+  „Noch nachzuweisen“.
+Pläne, Messungen, Dokumente, Blockschaltbild
+- Planbibliothek an der Anlage (Reiter „Pläne“, auch in der IBN): PDF (Seiten werden am Server mit Ghostscript zu Bildern) oder Bild.
+  Marker der Ebenen Melder (mit Meldertyp, Zusatz ZD/ZB/Doppelboden), Messpunkte, Notizen; ziehen zum Verschieben; Plan abdunkeln,
+  Filter (Meldegruppe, nur ungeprüfte, „Meine Marker aus“), Darstellung Symbol/Ring/Original. Rechtsklick (PC) bzw. Langdruck (App)
+  auf einen Melder der Matrix: „Auf Plan zeigen · Mangel · Notiz“. Beim Abschluss der IBN wird ein Planstand gesperrt kopiert.
+- Schallmessung: Messpunkte (Schallpegel oder STIPA), gruppierbar nach Alarmierungsbereich, auf dem Plan; Bewertung nach
+  65/75 dB(A), +10 dB(A), < 120 dB(A) bzw. STI ≥ 0,45 und Mittel > 0,5; Überschreiben nur mit Bemerkung; zu geringer Pegel → Mangel.
+- Dokumentation: Meldegruppenverzeichnis, Geräteverzeichnis, Steuermatrix, IBN-Protokoll, Schallmessprotokoll, Übergabebericht
+  aus den Daten; Word/Excel-Vorlagen einlesen oder aus Blöcken neu erstellen; Kopf aus drei Kacheln (Logo · Titel · Seite n / m),
+  Fuß mit JJJJ-MM-TT-OBJEKT-DOKUMENT und Druckdatum. Unterschrift am Tablet als Strichdaten, fest an das Dokument gebunden (danach
+  gesperrt; Änderungen fallen über die Prüfsumme auf). Fertigstellen legt die PDF in der Dokumentation der Anlage ab.
+  Firmenlogo: Einstellungen › Dokumente (Administrator, PNG/SVG bis 512 KB).
+- Unterschriften in Prüfungen, Einsätzen und Revisionen werden seit 1.7.0 ebenfalls nur noch als Strichdaten gespeichert; ältere
+  (Bild) bleiben lesbar.
+- Blockschaltbild (Dokumentation): aus der Ringliste (Esser Melderservice, Hekatron Subscriber data mit Topologie; Hertek: Adress-
+  reihenfolge gilt als Topologie und ist gekennzeichnet). Ringliste im Reiter Anlage: verschieben, stapeln (Opt-in), Sub-Adressen
+  vorschlagen. Editor: Kabeltyp/Farbe/Beschriftung je Verbindung, Module mit Ein-/Ausgängen, Zusatzgeräte, Symbol tauschen (mit
+  Rückfrage, ob der Meldertyp im Entwurf mitgeändert wird). Weitere Arten: Netzwerk mehrerer Zentralen, abgesetzte Bedienteile.
 
 
 Neu in Version 1.6.0 (Kundenlisten-Import und Anlagenabgleich, Klärungsliste)

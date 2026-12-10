@@ -36,7 +36,7 @@ jobs:
           python -m pip install --quiet cryptography   # wie in der App: AES-256-GCM (Pflicht für Geräte seit 1.5.2)
           python -m py_compile ../server.py ../geraet.py ../lib/*.py app/src/main/python/*.py
           PYTHONPATH=..:../lib:app/src/main/python python ci/smoke.py
-          (cd .. && python tests/server_test.py && python tests/server_test_v14.py && python tests/kopplung_test.py && python tests/sicherheit_test.py)
+          (cd .. && python tests/server_test.py && python tests/server_test_v14.py && python tests/server_test_v16.py && python tests/kopplung_test.py && python tests/sicherheit_test.py)
       - name: Signaturschlüssel (aus den Repository-Secrets, sonst bisheriger Schlüssel)
         env:
           SB_KEYSTORE_B64: ${{ secrets.SB_KEYSTORE_B64 }}
