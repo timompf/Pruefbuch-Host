@@ -5,6 +5,23 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+## Version 1.8.0 – Stammdaten Kunde, Objekt, Anlage
+
+Entwurf `docs/superpowers/specs/2026-12-10-stammdaten-auftragsphasen-design.md` (Teil A), Plan `docs/superpowers/plans/2026-12-10-stammdaten-1.8.0-plan.md`. Branch `feature/1.8.0-stammdaten`.
+
+- **Datenmodell** (`web/js/stamm.js`, `lib/stamm.py`): Kunde↔Objekt n:m als Felder `kr_<kunde>` = `{kunde, rolle, protokolle}` am Objekt; `anlage.kunde` = Vertragskunde; `auftrag.kunde` optional; `auftrag.kontakte` statt Freitext `ansprechpartner`.
+- **Umstellung** beim ersten Serverstart (Marker `stamm18`): `objekt.kunde` → Verbindung „Betreiber“ mit Protokoll-Haken, leerer Vertragskunde ← Objektkunde, Ansprechpartner-Text → `kontakte`. Geräte mit 1.7.x schreiben weiter `objekt.kunde`; der Server setzt es um.
+- **Sichtbarkeit** (`server.py` `sicht`, `sicht_filter`): Kundenbeschränkung trifft Vertragskunde, Objekt-Rolle und Auftragskunde; Eltern-Prüfung für `kr_`, `anlage.kunde`, `auftrag.kunde`; Löschen von Kunde/Objekt mit Verweisen → 409.
+- **Anzeige** im ganzen Programm über `F.kundeVon`/`vertragskundeVon`/`auftragskundeVon`/`dokumentKunde`/`objekteVon`/`anlagenVon`: Startliste, Kundenseite (Objekte mit Rolle, Anlagen mit Wartungsvertrag), Anlagenseite (Vertragskunde ändern, Objekt ändern, Kunden des Objekts), neue Objektseite (`web/js/objekt.js`), Auswahl, Protokolle, Dokumentkopf, Fahrzone, Mail-Vorschläge.
+- **Kundenimport und Klärungsliste**: neue Objekte mit Verbindung, neue Anlagen mit Vertragskunde, Objekte mehrerer Kunden werden erkannt; Zusammenführen schreibt Verbindungen, Vertrags- und Auftragskunde um.
+- **Ansprechpartner** mit Funktion (bisher „Position“ am Kunden), am Auftrag als Liste (`web/js/kontakte.js`).
+- **„＋ Neu“** in jeder Auswahl (`web/js/suchwahl.js`, `neuAnlegen` in `web/js/app.js`), in der Lieferung für Position und Lieferschein.
+- **Rollen** frei mit Vorschlägen (Einstellungen › Listen › Kundenrollen), Haken „erhält Protokolle“ je Verbindung.
+- Tests: `tests/stamm_test.mjs`, `tests/server_test_v18.py`, `tests/browser_stamm.py`, `tests/browser_neu_anlegen.py`; angepasst: Kundenplan, Klärung, Übernahme, Simulation, Layout, Import.
+- Noch nicht: „＋ Neu“ für Auftrag und Termin (kommt mit 1.9.0).
+
+## Umzug
+
 - Umzug: Hauptprogramm im Repository `Pruefbuch-Host`, Android-App im Repository `pruefbuch-android`; Regeln für die Mitarbeit (`CLAUDE.md`, `MITARBEIT.md`), Tests bei jedem Pull Request, ZIP-Release aus `main`.
 
 ## Version 1.7.0 – 10.12.2026
