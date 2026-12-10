@@ -387,7 +387,8 @@ export async function melderImportDialog(aid, pid = '') {
         const std = $('#mi-std', d)?.value || 'ORM', aus = new Set($$('[data-miaus]', d).filter(c => !c.checked).map(c => +c.dataset.miaus));
         const vorher = ENT.entwurfMitBestand(hol(pid), hol(aid).gruppen), r = ENT.importAbgleichen(vorher, zeilenFuerEntwurf(P, std, aus));
         const f = ENT.geaenderteFelder(vorher, r.entwurf); if (Object.keys(f).length) speichere('pruefung', pid, f);
-        toast(`${r.bestand.length} Bestand · ${r.neu.length} neu · ${r.entfaellt.length} entfällt`);
+        if (P.teilnehmer?.length) import('./bsbeditor.js').then(m => m.teilnehmerSpeichern(pid, P.teilnehmer));   // Ringliste für das Blockschaltbild
+        toast(`${r.bestand.length} Bestand · ${r.neu.length} neu · ${r.entfaellt.length} entfällt${P.teilnehmer?.length ? ` · ${P.teilnehmer.length} Teilnehmer in der Ringliste` : ''}`);
         return 'ok';
       }
     });
