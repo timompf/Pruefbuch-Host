@@ -37,7 +37,7 @@ try:
             pg.select_option("#no-art", art); pg.fill("#no-text", text); pg.click('[data-a="noNeu"]')
             expect(pg.locator("#ib-notizen")).to_contain_text(text)
         L.gut("drei Notizen angelegt")
-        pg.locator('#ib-notizen [data-a="noErledigt"]').first.check()
+        pg.locator('#ib-notizen [data-c="noErledigt"]').first.check(); pg.wait_for_timeout(300)
         pr = hol(pg, pid); no = [v for k, v in pr.items() if k.startswith("no_")]
         L.pruefe(len(no) == 3 and any(n.get("erledigt") for n in no), "Notizen als eigene Felder no_<id>, To-do abhakbar", no)
         if os.environ.get("IBN_TEIL") == "A4":

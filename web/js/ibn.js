@@ -1,10 +1,11 @@
 // BMA Servicebuch – Inbetriebnahme nach den Katalogen des BMA Prüfbuchs (BMA, EMA, SAA/ELA, RWA, Feststellanlage, Sicherheitsbeleuchtung)
 // Jeder Abschnitt ist eine eigene Seite. „Nicht OK“, Messwerte außerhalb der Grenze, zu kurze Überbrückungszeit und zu leise Räume
 // werden beim Abschließen als Mangel angelegt. Danach ist das Protokoll unveränderlich (Storno möglich).
-import { A, UI, $, $$, esc, de, heute, jetztIso, dialog, frage, felder, lesen, pflicht, toast, zahl, komma, mehrzahl } from './kern.js';
+import { A, UI, $, $$, esc, de, heute, jetztIso, uid, dialog, frage, felder, lesen, pflicht, toast, zahl, komma, mehrzahl } from './kern.js';
 import { S, hol, liste, speichere, loesche } from './speicher.js';
 import * as F from './fach.js';
 import { ibnHtml, pruefungDrucken } from './protokoll.js';
+import * as NO from './notizen.js';
 import { ibnAnlageAnsicht, listeEntwurf, entwurfGruppen } from './ibnanlage.js';
 import { inRev, revZeile, revKnopf, revFassungen, revSigFehlt, revAbschlussFelder, revSigBlock, sigAlt } from './revision.js';
 
@@ -98,7 +99,17 @@ function kopf(c, p, a, K) {
   UEBERSICHT.forEach(f => f($('#ib-zusatz'), p, a));
 }
 /** Blöcke der Übersicht (Notizen, Aufmaß …): (el, p, a) hängen ihren Inhalt an */
-export const UEBERSICHT = [];
+export const UEBERSICHT = [notizenBlock];
+// ---------------------------------------------------------------- Notizen (Spec 1.6): frei, To-do, fürs Protokoll – je Notiz ein Feld no_<id>
+function notizenBlock(el, p) {
+  const N = NO.notizenAusPruefung(p);
+  el.insertAdjacentHTML('beforeend', `<div class="karte" id="ib-notizen"><h3>Notizen <small class="mut">${N.length}</small></h3>
+    ${N.length ? `<ul class="notizliste">${N.map(n => `<li class="no-${n.art}">${n.art === 'todo' ? `<label class="check"><input type="checkbox" data-c="noErledigt" data-id="${esc(n.id)}" ${n.erledigt ? 'checked' : ''}> ` : ''}<span class="marke ${n.art === 'protokoll' ? 'blau' : n.art === 'todo' ? 'gelb' : 'grau'}">${esc(NO.ARTEN[n.art])}</span> ${esc(n.text)}${n.art === 'todo' ? '</label>' : ''} <small class="mut">${de(n.ts)}${n.von ? ' · ' + esc(n.von) : ''}</small> <button class="b mini" data-a="noWeg" data-id="${esc(n.id)}" title="Notiz löschen">×</button></li>`).join('')}</ul>` : '<p class="mut klein">Noch keine Notizen. To-dos erscheinen beim Abschluss als Erinnerung, Vermerke „fürs Protokoll“ stehen in den Bemerkungen des Protokolls.</p>'}
+    <div class="notizneu"><select id="no-art">${Object.entries(NO.ARTEN).map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join('')}</select><input id="no-text" placeholder="Notiz …" maxlength="500"><button class="b" data-a="noNeu">＋ Notiz</button></div></div>`);
+}
+A.noNeu = () => { const t = $('#no-text').value.trim(); if (!t) return; const f = NO.notizFelder($('#no-art').value, t, jetztIso(), uid()); const k = Object.keys(f)[0]; f[k].von = S.benutzer.name; speichere('pruefung', PID, f); UI.neuZeichnen(); };
+A.noErledigt = el => { const k = 'no_' + el.dataset.id, n = hol(PID)[k]; if (n) speichere('pruefung', PID, { [k]: { ...n, erledigt: el.checked, erledigtTs: el.checked ? jetztIso() : '' } }); };
+A.noWeg = async el => { const k = 'no_' + el.dataset.id, n = hol(PID)[k]; if (n && await frage('Notiz löschen', 'Diese Notiz löschen?', 'Löschen')) { speichere('pruefung', PID, { [k]: { ...n, weg: true } }); UI.neuZeichnen(); } };
 A.ibKopf = el => { const W = { ...(hol(PID).ibk || {}) }; W[el.dataset.id] = el.value; speichere('pruefung', PID, { ibk: W }); };
 A.ibKopfM = el => { const W = { ...(hol(PID).ibk || {}) }, id = el.dataset.id; W[id] = $$(`[data-c="ibKopfM"][data-id="${id}"]:checked`).map(i => i.value); speichere('pruefung', PID, { ibk: W }); };
 
@@ -169,6 +180,7 @@ function abschluss(c, p, a, K) {
   const M = ibnMaengel(p, a), off = K.abschnitte.map(s => [s.t, offen(p, a, s.id)]).filter(x => x[1]);
   c.innerHTML = `<h2>Abschluss</h2><div class="karte raster" id="ibab">${felder([['ergebnis', 'Ergebnis', 'wahl', { werte: F.KAT.ibnErgebnis, pflicht: true }], ['bem', 'Bemerkungen', 'textlang']], { ergebnis: p.ergebnis, bem: p.bem }, 'ia-')}</div>
     <h3>Mängel, die beim Abschließen angelegt werden (${M.length})</h3>${M.length ? `<ul>${M.map(m => `<li>${esc(m.text)}</li>`).join('')}</ul>` : '<p class="mut">keine</p>'}
+    ${(() => { const T = NO.offeneTodos(NO.notizenAusPruefung(p)); return T.length ? `<div class="hinweis" id="ib-todos"><b>Offene To-dos:</b><ul>${T.map(n => `<li>${esc(n.text)}</li>`).join('')}</ul></div>` : ''; })()}
     ${off.length ? `<div class="hinweis"><b>Unbeantwortete Punkte:</b> ${off.map(([t, n]) => `${esc(t)} (${n})`).join(', ')}</div>` : ''}
     ${revSigBlock('pruefung', p)}<div class="knopfreihe"><button class="b" data-a="ibVorschau">Protokoll ansehen</button><button class="b primaer" data-a="ibAbschliessen">Inbetriebnahme abschließen</button></div>`;
   $$('#ibab [data-k]').forEach(i => i.addEventListener('change', () => speichere('pruefung', PID, { [i.dataset.k]: i.value })));

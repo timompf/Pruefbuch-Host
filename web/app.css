@@ -542,3 +542,4 @@ table.liste.karten.k-klzeilen>tbody>tr{grid-template-columns:repeat(3,minmax(0,1
 .mz.ent-umbau{background:var(--akzent-h);color:var(--akzent);border-color:var(--akzent)}.mz.ent-getauscht{background:var(--akzent);color:var(--akzent-t);border-color:var(--akzent)}
 .mz.ent-entfaellt{background:var(--flaeche);color:var(--rot);border-color:var(--rot);text-decoration:line-through}
 tr.gesperrt td{color:var(--mut)}
+.notizliste{list-style:none;padding:0;margin:.4rem 0}.notizliste li{padding:4px 0;border-bottom:1px solid var(--linie)}.notizneu{display:flex;gap:6px;flex-wrap:wrap}.notizneu input{flex:1;min-width:180px}
