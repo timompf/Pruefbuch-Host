@@ -113,3 +113,26 @@ def pdf_verkleinern(daten, timeout=60):
     except (OSError, subprocess.SubprocessError):
         return None
     return b if b[:5] == b"%PDF-" and len(b) < len(daten) else None
+
+
+class KeinGhostscript(RuntimeError):
+    pass
+
+
+def pdf_seiten(daten, dpi=110, timeout=180, max_seiten=60):
+    """Seiten einer PDF als PNG-Bilder (Planbibliothek, seit 1.7.0). Ohne Ghostscript: KeinGhostscript (klare Meldung statt Absturz)."""
+    if not isinstance(daten, (bytes, bytearray)) or daten[:5] != b"%PDF-":
+        raise ValueError("Keine PDF-Datei.")
+    gs = gs_pfad()
+    if gs is None:
+        raise KeinGhostscript("Für PDF-Pläne braucht der Server Ghostscript (einstellungen.json „ghostscript“). Alternativ den Plan als Bild (PNG/JPG) hochladen.")
+    with tempfile.TemporaryDirectory(prefix="sb_gs_") as d:
+        quelle = Path(d) / "ein.pdf"
+        quelle.write_bytes(daten)
+        r = subprocess.run([gs, "-q", "-dNOPAUSE", "-dBATCH", "-dSAFER", "-sDEVICE=png16m", "-r%d" % int(dpi), "-dTextAlphaBits=4", "-dGraphicsAlphaBits=4",
+                            "-dFirstPage=1", "-dLastPage=%d" % int(max_seiten), "-sOutputFile=%s" % (Path(d) / "s%03d.png"), str(quelle)], capture_output=True, timeout=timeout,
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0) if sys.platform.startswith("win") else 0)
+        seiten = sorted(Path(d).glob("s*.png"))
+        if r.returncode != 0 or not seiten:
+            raise ValueError("Die PDF konnte nicht in Bilder gewandelt werden.")
+        return [x.read_bytes() for x in seiten]
