@@ -83,7 +83,7 @@ with sync_playwright() as p:
     assert au["intern"] and re.fullmatch(rf"IA{jj}{kw}\d{{4}}", au["nummer"]) and 1001 <= int(au["nummer"][6:]) <= 9999, au
     expect(pg.locator(".esauftrag")).to_contain_text(au["nummer"] + " (intern)")
     # Folgeschritt im selben Auftrag (nicht als neuer Auftrag)
-    expect(pg.locator("#esfolge")).to_contain_text("im selben Auftrag")
+    expect(pg.locator("#esfolge")).to_contain_text("mit dem Auftrag verknüpft")
     pg.locator('[data-a="esFolge"][data-art="unterweisung"]').click()
     d = pg.locator("dialog[open]"); expect(d.locator("h2")).to_have_text("Folgeschritt anlegen"); expect(d.locator("#es-aufest")).to_contain_text(au["nummer"]); ok(pg)
     expect(pg.locator("h1", has_text="Unterweisung")).to_be_visible(); e2 = pg.url.split("/")[-1]

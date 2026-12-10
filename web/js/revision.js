@@ -4,6 +4,7 @@
 import { A, UI, esc, de, dialog, frage, felder, lesen, toast, jetztIso, pad, uid } from './kern.js';
 import { S, hol, speichere } from './speicher.js';
 import * as F from './fach.js';
+import { sigHtml, hatSig, sigBinden } from './signatur.js';
 
 export const REV_GRUENDE = ['Nachprüfung', 'Anpassung', 'Korrektur eines Eingabefehlers', 'Nachtrag fehlender Angaben', 'Änderung auf Wunsch des Betreibers', 'Sonstiges'];
 const OFFEN = { pruefung: 'laufend', einsatz: 'offen' };
@@ -80,7 +81,7 @@ A.revAlt = async el => {
 A.revSign = async el => {
   const art = el.dataset.art, x = hol(el.dataset.id); if (!x) return;
   const s = await dialog('Unterschrift Techniker', `${felder([['name', 'Name', 'text', { pflicht: true, std: S.benutzer.name }]])}<canvas id="sigc" width="600" height="200" class="sigflaeche" aria-label="Unterschriftsfeld"></canvas><button type="button" class="b klein" id="sigl">Löschen</button>`, {
-    beiOk: d => { if (!lesen(d).name) throw new Error('Bitte den Namen angeben.'); if (d._sig.leer()) throw new Error('Bitte unterschreiben.'); return { name: lesen(d).name, bild: d._sig.bild(), ts: jetztIso(), sid: uid('u') }; }
+    beiOk: d => { if (!lesen(d).name) throw new Error('Bitte den Namen angeben.'); if (d._sig.leer()) throw new Error('Bitte unterschreiben.'); return { name: lesen(d).name, ...sigBinden(d._sig.striche(), art + ':' + x.id), sid: uid('u') }; }
   });
   if (s) { speichere(art, x.id, { unterschriften: { ...(x.unterschriften || {}), techniker: s } }); UI.neuZeichnen(); }
 };
@@ -88,7 +89,7 @@ A.revSign = async el => {
 export function revSigBlock(art, x) {
   if (!inRev(x)) return '';
   const s = x.unterschriften?.techniker, neu = s && !sigAlt(x, s);
-  return `<h3>Unterschrift zur Revision ${revName(revNr(x))}</h3><div class="sigs"><div class="sig">${neu ? `<img src="${s.bild}" alt="Unterschrift"><small>${esc(s.name)} · ${esc(s.ts)}</small>` : '<div class="sigleer"></div>'}
+  return `<h3>Unterschrift zur Revision ${revName(revNr(x))}</h3><div class="sigs"><div class="sig">${neu ? `${sigHtml(s)}<small>${esc(s.name)} · ${esc(s.ts)}</small>` : '<div class="sigleer"></div>'}
     <button class="b klein" data-a="revSign" data-art="${art}" data-id="${x.id}">Techniker unterschreibt</button></div></div>`;
 }
 /** Felder für das Abschließen in der Revision: Der Server setzt Nummer, Verlauf und frühere Fassung; bis er bestätigt, weiß das Gerät es selbst. */

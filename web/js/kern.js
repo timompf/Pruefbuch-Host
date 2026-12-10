@@ -143,13 +143,15 @@ export function sha256(text) {
 
 // ---------- Unterschrift (Zeichenfläche)
 export function unterschriftFeld(canvas) {
-  const ctx = canvas.getContext('2d'); let an = false, leer = true;
-  const pos = e => { const r = canvas.getBoundingClientRect(); return [(e.clientX - r.left) * canvas.width / r.width, (e.clientY - r.top) * canvas.height / r.height]; };
+  // seit 1.7.0: nur Strichdaten (relativ 0…1), kein Bild – die Anzeige ist ein SVG-Pfad (signatur.js)
+  const ctx = canvas.getContext('2d'); let an = false, S = [];
+  const pos = e => { const r = canvas.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; };
+  const px = ([x, y]) => [x * canvas.width, y * canvas.height];
   ctx.lineWidth = 2.2; ctx.lineCap = 'round'; ctx.strokeStyle = '#111';
-  canvas.addEventListener('pointerdown', e => { an = true; leer = false; canvas.setPointerCapture(e.pointerId); ctx.beginPath(); ctx.moveTo(...pos(e)); });
-  canvas.addEventListener('pointermove', e => { if (!an) return; ctx.lineTo(...pos(e)); ctx.stroke(); });
+  canvas.addEventListener('pointerdown', e => { an = true; canvas.setPointerCapture(e.pointerId); const p = pos(e); S.push([p]); ctx.beginPath(); ctx.moveTo(...px(p)); });
+  canvas.addEventListener('pointermove', e => { if (!an) return; const p = pos(e); S[S.length - 1].push(p); ctx.lineTo(...px(p)); ctx.stroke(); });
   canvas.addEventListener('pointerup', () => { an = false; });
-  return { leer: () => leer, loeschen: () => { ctx.clearRect(0, 0, canvas.width, canvas.height); leer = true; }, bild: () => canvas.toDataURL('image/png') };
+  return { leer: () => !S.some(s => s.length > 1), loeschen: () => { ctx.clearRect(0, 0, canvas.width, canvas.height); S = []; }, striche: () => S.map(s => s.map(p => [...p])) };
 }
 
 /** Bild verkleinern (Fotos an Mängeln: 1280 px) */

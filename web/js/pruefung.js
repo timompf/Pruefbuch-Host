@@ -3,6 +3,7 @@
 import { A, UI, $, $$, esc, de, heute, jetztIso, uid, dialog, frage, felder, lesen, pflicht, toast, sortDe, quartalVon, mehrzahl, komma, zahl, sha256, bereiche, unterschriftFeld } from './kern.js';
 import { S, hol, liste, speichere, loesche } from './speicher.js';
 import * as F from './fach.js';
+import { sigHtml, hatSig, sigBinden } from './signatur.js';
 import * as ENT from './entwurf.js';
 import { mangelDialog } from './anlage.js';
 import { pruefungDrucken, pruefungHtml } from './protokoll.js';
@@ -433,7 +434,7 @@ function abschluss(c, p, a) {
     ${ab ? `<h3>Ereignisabgleich <small class="mut">${ab.ereignisse} Ereignisse, Toleranz ${ab.toleranz} s</small></h3><p>${ab.zahl.ok} bestätigt · <span class="${ab.zahl.fehlt ? 'rot' : ''}">${ab.zahl.fehlt} ohne Ereignis</span> · ${ab.zahl.zeit} Zeit weicht ab · ${ab.zahl.extra} nur im Ereignisspeicher</p>
       <details><summary>Einzelheiten</summary><table class="liste eng"><tbody>${ab.zeilen.filter(x => x.s !== 'ok').map(x => `<tr><td>${esc(x.k)}</td><td>${esc(x.t)}</td></tr>`).join('') || '<tr><td>Alle geprüften Melder sind durch Ereignisse bestätigt.</td></tr>'}</tbody></table></details>
       <p class="mut klein">Ein Melder ohne passendes Ereignis gilt nicht automatisch als falsch geprüft; nicht zuordenbare Ereignisse gelten nie als Nachweis.</p>` : ''}
-    <h3>${inRev(p) ? `Unterschriften zur Revision ${revName(revNr(p))} (Techniker ist Pflicht)` : 'Unterschriften (freiwillig)'}</h3><div class="sigs">${['techniker', 'betreiber'].map(r => `<div class="sig">${p.unterschriften?.[r] && !sigAlt(p, p.unterschriften[r]) ? `<img src="${p.unterschriften[r].bild}" alt="Unterschrift"><small>${esc(p.unterschriften[r].name)} · ${esc(p.unterschriften[r].ts)}</small>` : '<div class="sigleer"></div>'}
+    <h3>${inRev(p) ? `Unterschriften zur Revision ${revName(revNr(p))} (Techniker ist Pflicht)` : 'Unterschriften (freiwillig)'}</h3><div class="sigs">${['techniker', 'betreiber'].map(r => `<div class="sig">${p.unterschriften?.[r] && !sigAlt(p, p.unterschriften[r]) ? `${sigHtml(p.unterschriften[r])}<small>${esc(p.unterschriften[r].name)} · ${esc(p.unterschriften[r].ts)}</small>` : '<div class="sigleer"></div>'}
       <button class="b klein" data-a="prSign" data-r="${r}">${r === 'techniker' ? 'Techniker' : 'Betreiber'} unterschreibt</button></div>`).join('')}</div>
     ${l.length ? `<div class="hinweis"><b>Noch offen:</b><ul>${l.map(x => `<li>${esc(x)}</li>`).join('')}</ul>Der Termin kann trotzdem beendet werden; offene Punkte stehen im Protokoll.</div>` : '<p class="ok">Alle Punkte sind ausgefüllt.</p>'}
     <div class="knopfreihe"><button class="b" data-a="prVorschau">Protokoll ansehen</button><button class="b primaer" data-a="prAbschliessen">Prüfung abschließen</button></div>`;
@@ -445,7 +446,7 @@ function abschluss(c, p, a) {
 A.prSign = async el => {
   const r = el.dataset.r;
   const ok = await dialog(r === 'techniker' ? 'Unterschrift Techniker' : 'Unterschrift Betreiber', `${felder([['name', 'Name', 'text', { pflicht: true, std: r === 'techniker' ? S.benutzer.name : '' }]])}<canvas id="sigc" width="600" height="200" class="sigflaeche" aria-label="Unterschriftsfeld"></canvas><button type="button" class="b klein" id="sigl">Löschen</button>`, {
-    beiOk: d => { pflicht(d); if (d._sig.leer()) throw new Error('Bitte unterschreiben.'); return { name: lesen(d).name, bild: d._sig.bild(), ts: jetztIso(), sid: uid('u') }; }
+    beiOk: d => { pflicht(d); if (d._sig.leer()) throw new Error('Bitte unterschreiben.'); return { name: lesen(d).name, ...sigBinden(d._sig.striche(), 'pruefung:' + PID), sid: uid('u') }; }
   });
   if (ok) { setze({ unterschriften: { ...(hol(PID).unterschriften || {}), [r]: ok } }); UI.neuZeichnen(); }
 };
