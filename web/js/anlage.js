@@ -159,7 +159,7 @@ A.zwEnde = () => { ZW.ring = ''; UI.neuZeichnen(); };
 A.zwZuweisen = (el, e) => { if (e?.target?.closest('button')) return; const a = hol(AID); speichere('anlage', AID, { gruppen: (a.gruppen || []).map(g => g.mg === +el.dataset.mg ? { ...g, ring: g.ring === ZW.ring ? '' : ZW.ring } : g) }); UI.neuZeichnen(); };
 const GFELD_EMA = () => [['mg', 'Meldegruppe (Nummer)', 'zahl', { pflicht: true }], ['art', 'Meldertyp (Vorgabe)', 'liste', { werte: F.listen().emaMelder }],
   ['nr', 'Melder-Nummern', 'text', { pflicht: true, platz: 'z. B. 1-8', hilfe: 'Bereiche mit Bindestrich, getrennt durch Komma' }], ['text', 'Text / Bereich', 'text']];
-const GFELD = () => [['mg', 'Meldegruppe (Nummer)', 'zahl', { pflicht: true }], ['typ', 'Art der Gruppe', 'wahl', { werte: [['auto', 'automatische Melder (höchstens 32)'], ['hand', 'nicht automatisch / Handfeuermelder (höchstens 10)'], ['tech', 'technische Melder']], pflicht: true }],
+export const GFELD = () => [['mg', 'Meldegruppe (Nummer)', 'zahl', { pflicht: true }], ['typ', 'Art der Gruppe', 'wahl', { werte: [['auto', 'automatische Melder (höchstens 32)'], ['hand', 'nicht automatisch / Handfeuermelder (höchstens 10)'], ['tech', 'technische Melder']], pflicht: true }],
   ['art', 'Meldertyp', 'wahl', { werte: F.MELDERTYPEN.map(([k, n]) => [k, `${k} – ${n}`]) }], ['nr', 'Melder-Nummern', 'text', { pflicht: true, platz: 'z. B. 1-12', hilfe: 'Bereiche mit Bindestrich, getrennt durch Komma' }],
   ['text', 'Text / Bereich', 'text'], ['ring', 'Primärleitung (Ring/Loop)', 'text'], ['alter', 'Melderalter (MM.JJ, Jahr oder Alter)', 'text'], ['modell', 'Meldermodell', 'text'], ['frist', 'Austausch nach Jahren', 'wahl', { werte: F.listen().frist }]];
 async function gruppeDialog(mg) {
@@ -290,7 +290,7 @@ A.ueBearb = el => listenDialog('uegeraete', 'Übertragungsgerät', UEFELD(), +el
 A.ueWachSpeichern = () => { const a = hol(AID); speichere('anlage', AID, { seiten: { ...(a.seiten || {}), ...lesen($('#uewach')) } }); toast('Gespeichert.'); };
 
 // --- Steuergruppen
-const SFELD = [['gruppe', 'Steuergruppe', 'text', { pflicht: true }], ['art', 'Steuerungsart', 'liste', { werte: ['Feuerwehraufzug', 'Aufzug', 'Brandschutzklappe', 'Lüftung', 'RWA', 'Feststellanlage', 'Löschanlage', 'Sirene/Akustik', 'Blitzleuchte', 'Fluchttür', 'Gaszufuhr', 'SAA/ELA', 'Sonstiges'] }],
+export const SFELD = [['gruppe', 'Steuergruppe', 'text', { pflicht: true }], ['art', 'Steuerungsart', 'liste', { werte: ['Feuerwehraufzug', 'Aufzug', 'Brandschutzklappe', 'Lüftung', 'RWA', 'Feststellanlage', 'Löschanlage', 'Sirene/Akustik', 'Blitzleuchte', 'Fluchttür', 'Gaszufuhr', 'SAA/ELA', 'Sonstiges'] }],
   ['anz', 'Anzahl', 'zahl'], ['durch', 'Auslösung durch', 'text'], ['anschluss', 'Anschluss', 'text'], ['kontakt', 'Kontaktart', 'wahl', { werte: ['Öffner', 'Schließer'] }], ['bem', 'Bemerkungen', 'text'],
   ['orte', 'Ortstexte der Einheiten (eine Zeile je Einheit, z. B. „Klappe 1 – Flur EG“)', 'textlang', { zeilen: 3, breit: true }]];
 function steuer(z, a) {
@@ -335,7 +335,7 @@ A.netzNeu = () => listenDialog('netz', 'Netzteil anlegen', NFELD(), -1);
 A.netzBearb = el => listenDialog('netz', 'Netzteil bearbeiten', NFELD(), +el.dataset.i);
 
 // --- Seiten der weiteren Anlagentypen (Angaben und Gerätelisten)
-const feldArt = f => [f.id, f.name, f.art === 'wahl' ? 'wahl' : f.art === 'janein' ? 'janein' : f.art === 'zahl' ? 'zahl' : f.art === 'textlang' ? 'textlang' : f.art === 'datum' ? 'datum' : 'text', { werte: f.werte, pflicht: !!f.haupt }];
+export const feldArt = f => [f.id, f.name, f.art === 'wahl' ? 'wahl' : f.art === 'janein' ? 'janein' : f.art === 'zahl' ? 'zahl' : f.art === 'textlang' ? 'textlang' : f.art === 'datum' ? 'datum' : 'text', { werte: f.werte, pflicht: !!f.haupt }];
 function seite(z, a, s, t) {
   const fl = t.felder.filter(f => f.bereich === s.id), ed = F.darf(1);
   if (s.art === 'angaben') {
@@ -386,7 +386,7 @@ A.berNeu = () => berDialog(-1);
 A.berBearb = el => berDialog(+el.dataset.i);
 
 // --- Geräteaufstellung (wie die Servex-Geräteaufstellung; Word-Ausgabe und -Einlesen)
-const GLF = [['anz', 'Anzahl', 'zahl'], ['bez', 'Bezeichnung', 'text', { pflicht: true }], ['hersteller', 'Hersteller', 'text'], ['typ', 'Typ', 'text'], ['vds', 'VdS-Nummer', 'text'], ['bem', 'Bemerkung', 'text']];
+export const GLF = [['anz', 'Anzahl', 'zahl'], ['bez', 'Bezeichnung', 'text', { pflicht: true }], ['hersteller', 'Hersteller', 'text'], ['typ', 'Typ', 'text'], ['vds', 'VdS-Nummer', 'text'], ['bem', 'Bemerkung', 'text']];
 function geraeteliste(z, a) {
   const L = a.geraeteliste || [], ed = F.darf(1);
   z.innerHTML = `<div class="titelzeile"><h2>Geräteaufstellung</h2><div class="knopfreihe">${ed ? '<button class="b primaer" data-a="glNeu">＋ Gerät</button><button class="b" data-a="glEinlesen">Aus Word/Excel einlesen</button>' : ''}${L.length ? '<button class="b" data-a="glWord">Geräteaufstellung (Word)</button>' : ''}</div></div>

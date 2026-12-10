@@ -5,6 +5,7 @@ import { A, UI, $, $$, esc, de, heute, jetztIso, dialog, frage, felder, lesen, p
 import { S, hol, liste, speichere, loesche } from './speicher.js';
 import * as F from './fach.js';
 import { ibnHtml, pruefungDrucken } from './protokoll.js';
+import { ibnAnlageAnsicht, listeEntwurf, entwurfGruppen } from './ibnanlage.js';
 import { inRev, revZeile, revKnopf, revFassungen, revSigFehlt, revAbschlussFelder, revSigBlock, sigAlt } from './revision.js';
 
 let PID = '';
@@ -27,12 +28,13 @@ export async function ibnStarten(aid) {
   if (ok) location.hash = `#/ibn/${ok}/kopf`;
 }
 
-/** Einträge einer Anlage für einen Listenabschnitt: [{key, name}] */
-export function listenEintraege(a, liste_) {
-  if (liste_ === 'netzteile') return (a.netz || []).map(n => ({ key: n.id, name: n.ort, n }));
-  if (liste_ === 'gruppen') return F.gruppenVon(a).map(g => ({ key: 'g' + g.mg, name: `MG ${g.mg} ${g.text || ''}`.trim() }));
-  if (liste_ === 'steuer') return (a.steuer || []).map(s => ({ key: s.id, name: s.gruppe }));
-  if (liste_?.startsWith('seite:')) { const sid = liste_.slice(6), t = F.typInfo(a.typ), h = t.felder.find(f => f.bereich === sid && f.haupt) || t.felder.find(f => f.bereich === sid); return ((a.geraete || {})[sid] || []).map(r => ({ key: r.id, name: r[h?.id] || '?' })); }
+/** Einträge einer Anlage für einen Listenabschnitt: [{key, name}] – mit p (seit 1.7.0) einschließlich der Einträge im Entwurf der IBN */
+export function listenEintraege(a, liste_, p = null) {
+  const L = (k, bestand) => p ? listeEntwurf(p, k, a) : bestand;
+  if (liste_ === 'netzteile') return L('netz', a.netz || []).map(n => ({ key: n.id, name: n.ort, n }));
+  if (liste_ === 'gruppen') return (p ? entwurfGruppen(p, a) : F.gruppenVon(a)).map(g => ({ key: 'g' + g.mg, name: `MG ${g.mg} ${g.text || ''}`.trim() }));
+  if (liste_ === 'steuer') return L('steuer', a.steuer || []).map(s => ({ key: s.id, name: s.gruppe }));
+  if (liste_?.startsWith('seite:')) { const sid = liste_.slice(6), t = F.typInfo(a.typ), h = t.felder.find(f => f.bereich === sid && f.haupt) || t.felder.find(f => f.bereich === sid); return L('s' + sid, (a.geraete || {})[sid] || []).map(r => ({ key: r.id, name: r[h?.id] || '?' })); }
   return [];
 }
 const feld = id => 'i_' + id;
@@ -43,38 +45,60 @@ export function ibnAnsicht(el, id, seite) {
   const a = hol(p.anlage);
   if (!a) return import('./pruefung.js').then(m => m.verwaist(el, p));      // Anlage gelöscht: beenden lassen statt Fehler
   if (p.status !== 'laufend') return abgeschlossen(el, p, a);
-  const K = katalog(a), L = [['kopf', 'Angaben zur Anlage'], ...K.abschnitte.map(s => [s.id, s.t]), ['abschluss', 'Abschluss']];
+  const L = reiter(p, a);
   const akt = L.find(x => x[0] === seite) ? seite : 'kopf', ix = L.findIndex(x => x[0] === akt);
-  el.innerHTML = `<p class="pfad"><a href="#/">Übersicht</a> › <a href="#/anlage/${a.id}">${esc(F.anlageTitel(a))}</a> › Inbetriebnahme</p>
-    <div class="titelzeile"><h1>Inbetriebnahme <small class="mut">${esc(F.anlageTitel(a, true))} · ${de(p.datum)}</small></h1><div class="knopfreihe"><button class="b" data-a="ibVorschau">Protokoll ansehen</button>${inRev(p) ? '' : '<button class="b gefahr" data-a="ibVerwerfen">Abbrechen</button>'}</div></div>
-    ${revZeile('pruefung', p)}<div class="seitenlayout"><nav class="seitenmenue">${L.map(([k, n], i) => { const o = offen(p, a, k); return `<a href="#/ibn/${id}/${k}" class="${k === akt ? 'aktiv' : ''}">${n}<span class="stand">${o === null ? '' : o ? ` · ${o} offen` : ' ✓'}</span></a>`; }).join('')}</nav><section class="inhalt" id="iinhalt"></section></div>
+  el.innerHTML = `<p class="pfad"><a href="#/">Übersicht</a> › <a href="#/anlage/${a.id}">${esc(F.anlageTitel(a))}</a> › ${esc(p.art)}</p>
+    <div class="titelzeile"><h1>${esc(p.art)} <small class="mut">${esc(F.anlageTitel(a, true))} · ${de(p.datum)}</small></h1><div class="knopfreihe"><button class="b" data-a="ibVorschau">Protokoll ansehen</button>${inRev(p) ? '' : '<button class="b gefahr" data-a="ibVerwerfen">Abbrechen</button>'}</div></div>
+    ${revZeile('pruefung', p)}<div class="seitenlayout"><nav class="seitenmenue">${L.map(([k, n, gr]) => { const o = offen(p, a, k); return `${gr ? `<span class="menuegruppe">${esc(gr)}</span>` : ''}<a href="#/ibn/${id}/${k}" data-reiter="${k}" class="${k === akt ? 'aktiv' : ''}">${n}<span class="stand">${o === null ? '' : o ? ` · ${o} offen` : ' ✓'}</span></a>`; }).join('')}</nav><section class="inhalt" id="iinhalt"></section></div>
     <div class="weiterleiste">${ix > 0 ? `<a class="b" href="#/ibn/${id}/${L[ix - 1][0]}">← Zurück</a>` : '<span></span>'}${ix < L.length - 1 ? `<a class="b primaer" href="#/ibn/${id}/${L[ix + 1][0]}">Weiter →</a>` : ''}</div>`;
-  const c = $('#iinhalt');
-  if (akt === 'kopf') kopf(c, p, a, K); else if (akt === 'abschluss') abschluss(c, p, a, K); else abschnitt(c, p, a, K.abschnitte.find(s => s.id === akt));
+  const c = $('#iinhalt'), K = katalog(a), r = REITER[akt];
+  if (r) r(c, p, a, K); else abschnitt(c, p, a, K.abschnitte.find(s => s.id === akt));
 }
+/** Reiter der IBN (seit 1.7.0 als Arbeitsplatz): Übersicht · Pläne · Anlage · Prüfung · Prüfpunkte des Katalogs · Schallmessung · Dokumentation · Bericht.
+ *  Der Meldertausch nutzt Übersicht · Anlage · Prüfung · Bericht. [Schlüssel, Name, Gruppenüberschrift?] */
+export function reiter(p, a) {
+  const K = katalog(a), mt = p.art === 'Meldertausch', t = F.typInfo(a.typ), L = [['kopf', 'Übersicht']];
+  for (const [k, n, nur] of ZUSATZ) if (!nur || nur(p, a)) L.push([k, n]);
+  if (!mt) K.abschnitte.forEach((s, i) => { if (!(s.liste === 'schall' && REITER.schallmessung)) L.push([s.id, s.t, i === 0 ? 'Prüfpunkte' : '']); });
+  for (const [k, n, nur] of ZUSATZ_HINTEN) if (!nur || nur(p, a)) L.push([k, n, '']);
+  L.push(['abschluss', 'Bericht']);
+  return L;
+}
+/** Reiter-Darsteller: Schlüssel → (c, p, a, K) */
+export const REITER = { kopf: (c, p, a, K) => kopf(c, p, a, K), abschluss: (c, p, a, K) => abschluss(c, p, a, K), anlage: (c, p) => ibnAnlageAnsicht(c, p.id) };
+/** weitere Reiter vor den Prüfpunkten bzw. danach: [Schlüssel, Name, nur(p, a)?] – Module tragen sich hier ein */
+export const ZUSATZ = [['anlage', 'Anlage']];
+export const ZUSATZ_HINTEN = [];
+/** offene Punkte je Zusatzreiter: Schlüssel → (p, a) => Zahl|null */
+export const OFFEN = {};
 function beantwortet(x, w) { if (!w) return false; if (x[2] === 'w' || x[2] === 't' || x[2] === 'x') return String(w.wert ?? w.e ?? '').trim() !== ''; return !!String(w.e || '').trim(); }
 function offen(p, a, k) {
   const K = katalog(a);
-  if (k === 'kopf') return K.kopf.filter(x => x[3]?.pf && !String((p.ibk || {})[x[0]] ?? '').trim()).length;
+  if (k === 'kopf') return p.art === 'Meldertausch' ? null : K.kopf.filter(x => x[3]?.pf && !String((p.ibk || {})[x[0]] ?? '').trim()).length;
   if (k === 'abschluss') return p.ergebnis ? 0 : 1;
+  if (OFFEN[k]) return OFFEN[k](p, a);
   const s = K.abschnitte.find(x => x.id === k); if (!s) return null;
   const W = p[feld(k)] || {};
   if (s.liste === 'schall') return null;
-  if (s.liste) return listenEintraege(a, s.liste).reduce((n, e) => n + s.p.filter(x => !beantwortet(x, W[e.key]?.[x[0]])).length, 0);
+  if (s.liste) return listenEintraege(a, s.liste, p).reduce((n, e) => n + s.p.filter(x => !beantwortet(x, W[e.key]?.[x[0]])).length, 0);
   return s.p.filter(x => !beantwortet(x, W[x[0]])).length;
 }
 
 function kopf(c, p, a, K) {
   const W = p.ibk || {};
-  const vor = { zentrale: [a.hersteller, a.modell].filter(Boolean).join(' '), gruppen: (() => { const G = F.gruppenVon(a); return G.length ? `${G.filter(g => g.typ !== 'hand').length} automatisch / ${G.filter(g => g.typ === 'hand').length} Handfeuermelder` : ''; })() };
-  c.innerHTML = `<h2>Angaben zur Anlage</h2><p class="mut">${esc(K.form)}</p><div class="karte">${K.kopf.map(x => {
+  const vor = { zentrale: [a.hersteller, a.modell].filter(Boolean).join(' '), gruppen: (() => { const G = entwurfGruppen(p, a); return G.length ? `${G.filter(g => g.typ !== 'hand').length} automatisch / ${G.filter(g => g.typ === 'hand').length} Handfeuermelder` : ''; })() };
+  if (p.art === 'Meldertausch') { c.innerHTML = `<h2>Übersicht</h2><p class="mut">Meldertausch an ${esc(F.anlageTitel(a))}${p.auftrag && hol(p.auftrag) ? ` · Auftrag <a href="#/auftrag/${p.auftrag}">${esc(hol(p.auftrag).nummer || '')}</a>` : ''}</p><div id="ib-zusatz"></div>`; UEBERSICHT.forEach(f => f($('#ib-zusatz'), p, a)); return; }
+  c.innerHTML = `<h2>Übersicht</h2>${p.auftrag && hol(p.auftrag) ? `<p>Auftrag: <a href="#/auftrag/${p.auftrag}">${esc(hol(p.auftrag).nummer || '')} ${esc(hol(p.auftrag).titel || '')}</a></p>` : ''}<div id="ib-zusatz"></div><h3>Angaben zur Anlage</h3><p class="mut">${esc(K.form)}</p><div class="karte">${K.kopf.map(x => {
     const [id, t, art, o = {}] = x, v = W[id] ?? (o.aus ? vor[o.aus] || '' : '');
     let f;
     if (art === 'x') f = `<select data-c="ibKopf" data-id="${id}"><option value="">–</option>${o.o.map(w => `<option ${v === w ? 'selected' : ''}>${esc(w)}</option>`).join('')}</select>`;
     else if (art === 'm') f = o.o.map(w => `<label class="check"><input type="checkbox" data-c="ibKopfM" data-id="${id}" value="${esc(w)}" ${(Array.isArray(v) ? v : []).includes(w) ? 'checked' : ''}> ${esc(w)}</label>`).join(' ');
     else f = `<input value="${esc(v)}" data-c="ibKopf" data-id="${id}">`;
     return `<div class="ibzeile"><div class="pname">${esc(t)}${o.pf ? ' *' : ''}${o.h ? `<small class="mut">${esc(o.h)}</small>` : ''}${o.q ? `<small class="quelle">${esc(o.q)}</small>` : ''}</div><div>${f}</div></div>`; }).join('')}</div>`;
+  UEBERSICHT.forEach(f => f($('#ib-zusatz'), p, a));
 }
+/** Blöcke der Übersicht (Notizen, Aufmaß …): (el, p, a) hängen ihren Inhalt an */
+export const UEBERSICHT = [];
 A.ibKopf = el => { const W = { ...(hol(PID).ibk || {}) }; W[el.dataset.id] = el.value; speichere('pruefung', PID, { ibk: W }); };
 A.ibKopfM = el => { const W = { ...(hol(PID).ibk || {}) }, id = el.dataset.id; W[id] = $$(`[data-c="ibKopfM"][data-id="${id}"]:checked`).map(i => i.value); speichere('pruefung', PID, { ibk: W }); };
 
@@ -101,9 +125,9 @@ function abschnitt(c, p, a, s) {
       <td><input value="${esc(r.bem || '')}" data-c="ibSchall" data-i="${i}" data-f="bem"></td><td><button class="b mini" data-a="ibSchallWeg" data-i="${i}">×</button></td></tr>`).join('')}</tbody></table>
       <button class="b klein" data-a="ibSchallNeu" data-s="${s.id}">＋ Raum</button><p class="mut klein">Mindestens 65 dB(A) bzw. 10 dB(A) über dem Umgebungsgeräusch (DIN VDE 0833-2); Schlafräume 75 dB(A) am Kopfende.</p>`;
   } else if (s.liste) {
-    const E = listenEintraege(a, s.liste);
+    const E = listenEintraege(a, s.liste, p);
     html += E.length ? E.map(e => `<details class="block" open><summary>${esc(e.name)}${e.n ? ` <small class="mut">${esc(F.akkuName(e.n))} ${e.n.anz ? e.n.anz + ' × ' : ''}${e.n.ah ? e.n.ah + ' Ah' : ''}</small>` : ''}</summary>${s.p.map(x => punktHtml(x, W[e.key]?.[x[0]], `${s.id}|${e.key}`)).join('')}
-      ${s.liste === 'netzteile' ? netzRechnung(e.n, W[e.key]) : ''}</details>`).join('') : `<p class="leer">Keine Einträge – bitte zuerst unter Anlagentechnik erfassen.</p>`;
+      ${s.liste === 'netzteile' ? netzRechnung(e.n, W[e.key]) : ''}</details>`).join('') : `<p class="leer">Keine Einträge. <a class="b klein" href="#/ibn/${p.id}/anlage">＋ Neu im Entwurf</a></p>`;
   } else html += s.p.map(x => punktHtml(x, W[x[0]], s.id)).join('') + `<button class="b klein" data-a="ibAlleOk" data-s="${s.id}">Alle offenen Prüfpunkte: OK</button>`;
   c.innerHTML = html;
   c.dataset.s = s.id;
@@ -133,7 +157,7 @@ export function ibnMaengel(p, a) {
     const W = p[feld(s.id)] || {};
     if (s.liste === 'schall') { for (const r of W.raeume || []) if (zahl(r.ist) < zahl(r.soll)) out.push({ text: `Schallpegel zu gering: ${r.raum || 'Raum'} ${r.ist} dB(A), gefordert ${r.soll} dB(A)`, bezug: { typ: 'frei', label: 'Schallmessung' } }); continue; }
     const pruefe = (w, x, wo) => { if (!w) return; if (w.e === 'Nicht OK') out.push({ text: `${x[1]}: Nicht OK${w.bem ? ' – ' + w.bem : ''}`, bezug: { typ: 'frei', label: wo } }); if (aussen(x, w.wert)) out.push({ text: `${x[1]}: Messwert ${w.wert} ${x[3]?.e || ''} außerhalb der Grenze`, bezug: { typ: 'frei', label: wo } }); };
-    if (s.liste) for (const e of listenEintraege(a, s.liste)) {
+    if (s.liste) for (const e of listenEintraege(a, s.liste, p)) {
       for (const x of s.p) pruefe(W[e.key]?.[x[0]], x, `${s.t} – ${e.name}`);
       if (s.liste === 'netzteile') { const w = W[e.key] || {}, nn = { ...e.n, ul: w.ul?.wert || e.n.ul, ir: w.ir?.wert || e.n.ir, ia: w.ia?.wert || e.n.ia }, h = F.stunden(nn); if (h !== null && zahl(e.n.din) && h < zahl(e.n.din)) out.push({ text: `Überbrückungszeit ${komma(h, 1)} h unter gefordert ${e.n.din} h`, bezug: { typ: 'netz', id: e.key, label: 'Netzteil ' + e.name } }); }
     }
