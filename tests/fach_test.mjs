@@ -121,6 +121,10 @@ F.DBT.kunde = [];
   t(vs({ rolle: 'Administrator' }, { geraet: { geraet: true, umfang: 'zugewiesen' } }) === false && vs({ rolle: 'Administrator' }, { geraet: { geraet: true, umfang: 'nichts' } }) === false, 'volleSicht: Gerät mit eingeschränktem Umfang nein');
   t(vs({ rolle: 'Administrator' }, { geraet: { geraet: true, umfang: '' } }) === true, 'volleSicht: Gerät mit vollem Umfang');
 }
+// 1.7.0 (B1): Auftrag mit mehreren Anlagen, Positionskennungen
+t(JSON.stringify(F.auftragAnlagen({ anlage: 'a1' })) === '["a1"]' && JSON.stringify(F.auftragAnlagen({ anlage: 'a1', anlagen: ['a1', 'a2'] })) === '["a1","a2"]' && F.auftragAnlagen({}).length === 0, 'auftragAnlagen');
+t(F.auftragHat({ anlage: 'a1', anlagen: ['a1', 'a2'] }, 'a2') && !F.auftragHat({ anlage: 'a1' }, 'a2'), 'auftragHat');
+t(JSON.stringify(F.positionen({ positionen: [{ anz: '2', artikel: 'X' }, { pid: 'p7', anz: '1', artikel: 'Y' }] }).map(p => p.pid)) === '["p0","p7"]', 'Positionen ohne pid bekommen p+Index');
 console.log(`Fachlogik: ${ok} bestanden, ${nok} fehlgeschlagen`);
 fs.unlinkSync(MOD);
 process.exit(nok ? 1 : 0);

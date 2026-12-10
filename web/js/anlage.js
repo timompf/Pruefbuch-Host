@@ -562,7 +562,7 @@ function einsaetze(c, a) {
 
 // ---------------------------------------------------------------- Notizen und Aufträge
 function notizen(c, a) {
-  const N = liste('notiz', n => n.anlage === a.id).sort((x, y) => sortDe(y.datum, x.datum)), AU = liste('auftrag', x => x.anlage === a.id).sort((x, y) => sortDe(y.datum, x.datum)), ed = F.darf(1);
+  const N = liste('notiz', n => n.anlage === a.id).sort((x, y) => sortDe(y.datum, x.datum)), AU = liste('auftrag', x => F.auftragHat(x, a.id)).sort((x, y) => sortDe(y.datum, x.datum)), ed = F.darf(1);
   c.innerHTML = `<div class="titelzeile"><h2>Notizen und Bemerkungen</h2>${ed ? '<button class="b" data-a="notizNeu">＋ Notiz</button>' : ''}</div>
     <ul class="notizen">${N.map(n => `<li><small class="mut">${de(n.datum)} · ${esc(n.von || '')} · ${esc(n.art || 'Notiz')}</small><p>${esc(n.text)}</p>${ed ? `<button class="b mini" data-a="notizWeg" data-id="${n.id}">Entfernen</button>` : ''}</li>`).join('') || '<li class="leer">Keine Notizen.</li>'}</ul>
     <div class="titelzeile"><h2>Aufträge</h2>${ed ? '<button class="b" data-a="auftragNeu">＋ Auftrag</button>' : ''}</div>
@@ -573,7 +573,7 @@ A.notizNeu = async () => { if (await dialog('Notiz', felder([['art', 'Art', 'wah
 A.notizWeg = async el => { if (await frage('Notiz entfernen', 'Diese Notiz entfernen?', 'Entfernen')) { loesche(el.dataset.id); UI.neuZeichnen(); } };
 // Aufträge (Prüfbuch: Status; Service Assistant: Positionen mit Einheit, Stand mit Zeitpunkten, eindeutige Nummer)
 const EINHEITEN = ['Stk.', 'm', 'h', 'Psch.', 'Set', 'Pkg.'];
-const posZeile = (p = {}, i) => `<tr><td><input data-pos="${i}" data-f="anz" inputmode="decimal" size="6" value="${esc(p.anz ?? '')}" aria-label="Anzahl"></td>
+const posZeile = (p = {}, i) => `<tr data-pid="${esc(p.pid || '')}"><td><input data-pos="${i}" data-f="anz" inputmode="decimal" size="6" value="${esc(p.anz ?? '')}" aria-label="Anzahl"></td>
   <td><select data-pos="${i}" data-f="einheit">${EINHEITEN.map(e => `<option ${(p.einheit || 'Stk.') === e ? 'selected' : ''}>${e}</option>`).join('')}</select></td>
   <td><input data-pos="${i}" data-f="artikel" value="${esc(p.artikel || '')}" maxlength="150" aria-label="Artikel"></td>
   <td><select data-pos="${i}" data-f="ep" class="pep" aria-label="Art der Position" title="EP = Eventualposition: zählt erst, wenn sie beauftragt ist"><option value="">fest</option><option value="ep" ${p.ep && !p.ep_ok ? 'selected' : ''}>EP</option><option value="ok" ${p.ep && p.ep_ok ? 'selected' : ''}>EP beauftragt</option></select></td>
@@ -595,7 +595,7 @@ export async function auftragDialog(id, aid = AID, vorgabe = null) {
     ${(() => { const v = KD.auftragAuswahl(aid || w.anlage); return `<label class="feld"><span>Ansprechpartner</span><input id="f-ansprechpartner" data-f="ansprechpartner" list="au-ap" value="${esc(w.ansprechpartner || '')}" maxlength="250"><datalist id="au-ap">${v.ap.map(x => `<option value="${esc(x)}">`).join('')}</datalist><small class="mut">aus Kunde und Objekt oder frei</small></label>
       <label class="feld"><span>Rechnungsadresse</span><select id="f-rechnung" data-f="rechnung"><option value="">– wie Kunde / keine Angabe –</option>${[...new Set([...v.re, ...(w.rechnung ? [w.rechnung] : [])])].map(x => `<option value="${esc(x)}" ${x === w.rechnung ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label>`; })()}
     <fieldset class="feld breit"><legend>Grund des Besuches</legend>${['Inspektion/Wartung', 'Störungsbeseitigung', 'Weitere'].map(g => `<label class="check"><input type="checkbox" data-augrund="${g}" ${(w.grund || []).includes(g) ? 'checked' : ''}> ${g}</label>`).join(' ')}</fieldset></div>
-    <h3>Positionen</h3><table class="liste eng"><thead><tr><th>Anzahl</th><th>Einheit</th><th>Artikel / Leistung</th><th>Art</th><th></th></tr></thead><tbody id="au-pos">${(w.positionen || []).map(posZeile).join('')}</tbody></table>
+    <h3>Positionen</h3><table class="liste eng"><thead><tr><th>Anzahl</th><th>Einheit</th><th>Artikel / Leistung</th><th>Art</th><th></th></tr></thead><tbody id="au-pos">${F.positionen(w).map(posZeile).join('')}</tbody></table>
     <button type="button" class="b klein" id="au-posneu">＋ Position</button>${w.material ? `<p class="mut">Material (übernommen): ${esc(w.material)}</p>` : ''}${vorgaenge}
     ${(w.verlauf || []).length ? `<h3>Verlauf</h3><ul class="schlicht">${w.verlauf.slice().reverse().map(v => `<li>${de(v.zeit)} · ${esc(v.stand)} · ${esc(v.von || '')}</li>`).join('')}</ul>` : ''}`, {
     breit: true, beiOk: d => {
@@ -611,11 +611,11 @@ export async function auftragDialog(id, aid = AID, vorgabe = null) {
         if (!anz && !art) continue;
         const z = zahl(anz); if (!(z > 0 && z <= 1e6) || /\.\d{3}/.test(anz)) throw new Error(`Position „${art || anz}“: Anzahl als Zahl größer 0 (Komma als Dezimalzeichen, ohne Tausenderpunkt).`);
         if (!art) throw new Error('Jede Position braucht eine Artikelbezeichnung.');
-        const ep = g('ep'); pos.push({ anz: String(anz), einheit: g('einheit'), artikel: art, ...(ep ? { ep: true, ep_ok: ep === 'ok' } : {}) });
+        const ep = g('ep'), pid = tr.dataset.pid || 'p' + Date.now().toString(36) + pos.length; pos.push({ pid, anz: String(anz), einheit: g('einheit'), artikel: art, ...(ep ? { ep: true, ep_ok: ep === 'ok' } : {}) });
       }
       const verlauf = [...(w.verlauf || [])];
       if (!id || x.status !== w.status) verlauf.push({ stand: x.status, zeit: jetztIso(), von: S.benutzer.name });
-      speichere('auftrag', id, { anlage: ziel, ...x, ansprechpartner: $('#f-ansprechpartner', d).value.trim(), rechnung: $('#f-rechnung', d).value, positionen: pos, verlauf, grund: $$('[data-augrund]', d).filter(c => c.checked).map(c => c.dataset.augrund) });
+      speichere('auftrag', id, { anlage: ziel, anlagen: [ziel, ...F.auftragAnlagen(w).filter(y => y !== ziel)], ...x, ansprechpartner: $('#f-ansprechpartner', d).value.trim(), rechnung: $('#f-rechnung', d).value, positionen: pos, verlauf, grund: $$('[data-augrund]', d).filter(c => c.checked).map(c => c.dataset.augrund) });
     }
   }, d => { if (id) d.dataset.auftrag = id; });
   if (ok) UI.neuZeichnen();

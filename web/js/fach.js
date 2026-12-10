@@ -390,10 +390,15 @@ export const NICHTS = /^(-+|–|nein|nichts|keine?( neuen?)?( mängel)?|ohne bef
 // Aufträge: offen, solange der letzte Stand der Liste (Abgeschlossen) nicht erreicht und der Auftrag nicht archiviert ist
 export const auftragFertig = x => x.archiv || x.status === listen().auftragstatus.at(-1) || klein(x.status) === 'abgeschlossen';
 /** offene echte Aufträge; interne Aufträge (zu Einsätzen ohne Auftrag) zählen hier nicht */
-export const offeneAuftraege = aid => liste('auftrag', x => (!aid || x.anlage === aid) && !x.intern && !auftragFertig(x));
+export const offeneAuftraege = aid => liste('auftrag', x => (!aid || auftragHat(x, aid)) && !x.intern && !auftragFertig(x));
+/** Anlagen eines Auftrags (seit 1.7.0 mehrere; anlage bleibt die erste) */
+export const auftragAnlagen = au => au?.anlagen?.length ? [...au.anlagen] : au?.anlage ? [au.anlage] : [];
+export const auftragHat = (au, aid) => auftragAnlagen(au).includes(aid);
+/** Positionen mit fester Kennung pid (fehlende werden beim Lesen als 'p' + Index ergänzt und beim Speichern vergeben) */
+export const positionen = au => (au?.positionen || []).map((p, i) => p.pid ? p : { ...p, pid: 'p' + i });
 /** Positionen als Text; Eventualpositionen (EP) zählen erst, wenn sie beauftragt sind */
-export const posFest = au => (au.positionen || []).filter(p => !p.ep || p.ep_ok);
-export const posEp = au => (au.positionen || []).filter(p => p.ep && !p.ep_ok);
+export const posFest = au => positionen(au).filter(p => !p.ep || p.ep_ok);
+export const posEp = au => positionen(au).filter(p => p.ep && !p.ep_ok);
 
 // Steuergruppen mit mehreren Einheiten (Service Assistant): Ortstexte je Einheit, Ergebnis je Einheit, Gesamtergebnis = schlechtestes
 export const steuerEinheiten = s => { const n = Math.min(Math.max(parseInt(s.anz, 10) || 1, 1), 200), orte = String(s.orte || '').split(/\r?\n/); return Array.from({ length: n }, (_, i) => ({ n: i + 1, ort: (orte[i] || '').trim() })); };

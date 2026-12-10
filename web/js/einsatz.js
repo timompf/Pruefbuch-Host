@@ -38,7 +38,7 @@ export async function einsatzNeu(aid, vor = {}) {
   const a = hol(aid);
   const arten = Object.entries(EARTEN).filter(([k]) => F.darfTaetig(F.EINSATZ_TAET[k], a));
   if (!arten.length) { toast('Für diese Anlage ist dir keine Einsatzart freigegeben.', 'fehler'); return; }
-  const AU = liste('auftrag', x => x.anlage === aid && !x.intern && (!F.auftragFertig(x) || x.id === vor.auftrag)).sort((x, y) => sortDe(y.datum, x.datum));
+  const AU = liste('auftrag', x => F.auftragHat(x, aid) && !x.intern && (!F.auftragFertig(x) || x.id === vor.auftrag)).sort((x, y) => sortDe(y.datum, x.datum));
   const fest = vor.auftrag && hol(vor.auftrag);
   const id = await dialog(vor.folgeVon ? 'Folgeschritt anlegen' : 'Neuer Einsatz', `<p class="mut">${esc(F.anlageTitel(a))}</p><div class="raster">${felder([['art', 'Art', 'wahl', { werte: arten, pflicht: true }], ['titel', 'Titel', 'text', { pflicht: true, platz: 'z. B. Störung Meldegruppe 12' }],
     ['datum', 'Datum', 'datum', { pflicht: true }], ['techniker', 'Techniker', 'liste', { werte: F.techniker }]], { art: vor.art || arten[0][0], titel: vor.titel || '', datum: heute(), techniker: vor.techniker || S.benutzer.name })}
