@@ -9,15 +9,32 @@ import { mailEinstellungen } from './mail.js';
 import { qrSvg } from './qr.js';
 import { zugang, koppelnHtml, koppelnZeichnen, koppelnHinweise } from './koppeln.js';
 
-const TABS = [['', 'Konto & Geräte', 0], ['mail', 'E-Mail', 1], ['abgleich', 'Synchronisierung', 0], ['benutzer', 'Benutzer', 3], ['listen', 'Auswahllisten', 3], ['anlagentypen', 'Anlagentypen', 3], ['vorgaben', 'Vorgaben', 3], ['importvorlagen', 'Importvorlagen', 3], ['server', 'Server und Sicherung', 3], ['uebernahme', 'Datenübernahme', 3], ['darstellung', 'Darstellung', 0], ['info', 'Über', 0]];
+const TABS = [['', 'Konto & Geräte', 0], ['mail', 'E-Mail', 1], ['abgleich', 'Synchronisierung', 0], ['benutzer', 'Benutzer', 3], ['listen', 'Auswahllisten', 3], ['anlagentypen', 'Anlagentypen', 3], ['vorgaben', 'Vorgaben', 3], ['importvorlagen', 'Importvorlagen', 3], ['dokumente', 'Dokumente', 3], ['server', 'Server und Sicherung', 3], ['uebernahme', 'Datenübernahme', 3], ['darstellung', 'Darstellung', 0], ['info', 'Über', 0]];
 
 export function einstellungenAnsicht(el, tab) {
   const T = TABS.filter(t => F.darf(t[2]));
   if (tab === 'geraet') tab = '';      // „Meine Geräte“ gehört seit 1.5.5 zu „Konto & Geräte“
   const akt = T.find(t => t[0] === tab) ? tab : '';
   el.innerHTML = `<h1>Einstellungen</h1><div class="seitenlayout"><nav class="seitenmenue">${T.map(([k, n]) => `<a href="#/einstellungen/${k}" class="${k === akt ? 'aktiv' : ''}">${n}</a>`).join('')}</nav><section class="inhalt" id="einh"></section></div>`;
-  ({ '': konto, mail: mailEinstellungen, benutzer, listen, anlagentypen: anlagentypenAnsicht, vorgaben: vorgabenAnsicht, importvorlagen: importvorlagenAnsicht, server, uebernahme, darstellung, abgleich, info }[akt])($('#einh'));
+  ({ '': konto, mail: mailEinstellungen, benutzer, listen, anlagentypen: anlagentypenAnsicht, vorgaben: vorgabenAnsicht, importvorlagen: importvorlagenAnsicht, dokumente: dokumenteEinstellungen, server, uebernahme, darstellung, abgleich, info }[akt])($('#einh'));
 }
+
+// ---------- Dokumente (1.7.0): Firmenlogo für die Kopfleiste (nur Administrator, PNG/SVG, höchstens 512 KB)
+async function dokumenteEinstellungen(c) {
+  c.innerHTML = `<h2>Dokumente</h2><p class="mut">Das Firmenlogo steht links in der Kopfleiste aller Dokumente (drei Kacheln: Logo · Titel · Seite n / m).</p>
+    <div class="karte" id="logo-karte"><h3>Firmenlogo</h3><div id="logo-vorschau" class="mut">Lade …</div><p><input type="file" id="logo-datei" accept="image/png,image/svg+xml,.png,.svg"> <button class="b primaer" data-a="logoHoch">Hochladen</button></p><p class="mut klein">PNG oder SVG, höchstens 512 KB.</p></div>`;
+  try { const L = (await SP.dateienListe(null, 'vorlage:logo')).liste || [], f = L[L.length - 1]; const v = c.querySelector('#logo-vorschau'); if (!v) return; if (f) { v.innerHTML = `<img alt="Firmenlogo" style="max-height:60px" id="logo-bild"> <small>${esc(f.name)}</small>`; c.querySelector('#logo-bild').src = await SP.dateiUrl(f.id); } else v.textContent = 'Noch kein Logo hinterlegt.'; }
+  catch (e) { const v = c.querySelector('#logo-vorschau'); if (v) v.textContent = 'Logo nicht abrufbar (offline?).'; }
+}
+A.logoHoch = async () => {
+  const f = $('#logo-datei')?.files?.[0]; if (!f) { toast('Bitte eine Datei wählen.', 'fehler'); return; }
+  if (f.size > 512 * 1024) { toast('Das Logo ist größer als 512 KB.', 'fehler'); return; }
+  const svg = /svg/i.test(f.type) || /\.svg$/i.test(f.name), b = new Uint8Array(await f.arrayBuffer());
+  if (!svg && !(b[0] === 0x89 && b[1] === 0x50)) { toast('Bitte eine PNG- oder SVG-Datei wählen.', 'fehler'); return; }
+  if (svg && /<script|\son\w+=/i.test(new TextDecoder().decode(b))) { toast('Das SVG enthält Skripte und wird nicht angenommen.', 'fehler'); return; }
+  try { await api(`dateien?${new URLSearchParams({ anlage: 'vorlagen', name: svg ? 'firmenlogo.svg' : 'firmenlogo.png', kat: 'Vorlage', bezug: 'vorlage:logo' })}`, { methode: 'POST', roh: b }); (await import('./dokumenteditor.js')).logoVergessen(); toast('Logo gespeichert.'); UI.neuZeichnen(); }
+  catch (e) { toast(e.message, 'fehler'); }
+};
 
 async function konto(c) {
   const { T, gd } = await geraetTeile();

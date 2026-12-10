@@ -86,10 +86,10 @@ export function reiter(p, a) {
   return L;
 }
 /** Reiter-Darsteller: Schlüssel → (c, p, a, K) */
-export const REITER = { schallmessung: (c, p) => MU.messAnsicht(c, p.id), plaene: (c, p, a) => import('./planeditor.js').then(m => { planKontext(m, p); m.planBibliothek(c, a.id, { rueck: `#/ibn/${p.id}/plaene` }); }), pruefung: (c, p, a) => melderPruefung(c, p, a), kopf: (c, p, a, K) => kopf(c, p, a, K), abschluss: (c, p, a, K) => abschluss(c, p, a, K), anlage: (c, p) => ibnAnlageAnsicht(c, p.id) };
+export const REITER = { dokumentation: (c, p, a) => import('./dokumenteditor.js').then(m => m.dokListe(c, a, { p, kontext: () => dokKontext(p, m) })), schallmessung: (c, p) => MU.messAnsicht(c, p.id), plaene: (c, p, a) => import('./planeditor.js').then(m => { planKontext(m, p); m.planBibliothek(c, a.id, { rueck: `#/ibn/${p.id}/plaene` }); }), pruefung: (c, p, a) => melderPruefung(c, p, a), kopf: (c, p, a, K) => kopf(c, p, a, K), abschluss: (c, p, a, K) => abschluss(c, p, a, K), anlage: (c, p) => ibnAnlageAnsicht(c, p.id) };
 /** weitere Reiter vor den Prüfpunkten bzw. danach: [Schlüssel, Name, nur(p, a)?] – Module tragen sich hier ein */
 export const ZUSATZ = [['plaene', 'Pläne', p => p.art !== 'Meldertausch'], ['anlage', 'Anlage'], ['pruefung', 'Prüfung', (p, a) => !!F.typInfo(a.typ).melder]];
-export const ZUSATZ_HINTEN = [['schallmessung', 'Schallmessung', (p, a) => p.art !== 'Meldertausch' && (F.typInfo(a.typ).melder || katalog(a).abschnitte.some(s => s.liste === 'schall'))]];
+export const ZUSATZ_HINTEN = [['schallmessung', 'Schallmessung', (p, a) => p.art !== 'Meldertausch' && (F.typInfo(a.typ).melder || katalog(a).abschnitte.some(s => s.liste === 'schall'))], ['dokumentation', 'Dokumentation', p => p.art !== 'Meldertausch']];
 /** offene Punkte je Zusatzreiter: Schlüssel → (p, a) => Zahl|null */
 export const OFFEN = { pruefung: (p, a) => { const E = melderErg(p); return melderListe(p, a).filter(m => !E[m.key]?.e).length; } };
 function beantwortet(x, w) { if (!w) return false; if (x[2] === 'w' || x[2] === 't' || x[2] === 'x') return String(w.wert ?? w.e ?? '').trim() !== ''; return !!String(w.e || '').trim(); }
@@ -135,6 +135,13 @@ function melderPruefung(c, p, a) {
       <div class="mzellen">${L.map(m => { const e = E[m.key], u = UNSICHER(p).has(m.key); return `<button class="mz ${e?.e || ''} ${u ? 'unsicher' : ''}" data-a="ibMelder" data-k="${m.key}" title="MG ${m.mg} / Melder ${m.nr} · ${esc(ENT.STATUS_TEXT[m.status])}${m.art ? ' · ' + esc(F.melderTypName(m.art)) : ''}${e?.ts ? ' · ' + esc(e.ts) : ''}${u ? ' · erneut prüfen' : ''}">${e?.e === 'ok' ? '✓' : e?.e === 'mangel' ? '✗' : m.nr}</button>`; }).join('')}</div></div>`).join('')}</div>
     ${M.length ? '' : `<p class="leer">Noch kein Melder im Prüfumfang. Lege Melder im Reiter <a href="#/ibn/${p.id}/anlage">Anlage</a> an, importiere sie oder hole Bestandsmelder in die Inbetriebnahme.</p>`}<div id="ip-zusatz"></div>`;
   PRUEF_ZUSATZ.forEach(f => f($('#ip-zusatz'), p, a));
+}
+/** Daten für „Aus den Daten erzeugen“: Entwurf, Kopfdaten, unterwiesene Personen (verknüpfter Vorgang), Messpunkte, Katalog */
+function dokKontext(p0, m) {
+  const p = hol(p0.id), a = hol(p.anlage), au = p.auftrag && hol(p.auftrag);
+  const unterw = liste('einsatz', e => e.anlage === a.id && (e.art === 'unterweisung' || e.art === 'uebergabe') && (!p.auftrag || e.auftrag === p.auftrag)).flatMap(e => (e.personen || []).map(x => ({ name: x.name, funktion: x.funktion })));
+  return { entwurf: ENT.entwurfMitBestand(p, a.gruppen), kopf: m.kopfVon(a, au), unterwiesen: unterw, messpunkte: MU.messpunkte(p.id), katalog: katalog(a),
+    steuer: listeEntwurf(p, 'steuer', a).filter(x => x.entwurf), komponenten: listeEntwurf(p, 'geraeteliste', a).filter(x => x.entwurf) };
 }
 /** Plan-Kontext der IBN: Melder aus dem Entwurf, geprüft = Ergebnisse dieser Prüfung */
 export function planKontext(m, p) { m.kontextSetzen({ melder: () => { const q = hol(p.id), a = hol(q.anlage); return ENT.melderDesEntwurfs(ENT.entwurfMitBestand(q, a.gruppen)).map(x => ({ key: x.key, art: x.art, ort: x.ort })); }, geprueft: () => new Set(Object.entries(melderErg(hol(p.id))).filter(([, e]) => e?.e === 'ok').map(([k]) => k)) }); }

@@ -524,6 +524,8 @@ document.addEventListener('change', async e => {
 });
 
 // ---------- Tabelle aus Excel (.xlsx) oder CSV lesen (für Kundenliste und Dokumentimport)
+/** Blätter einer Excel-Datei (seit 1.7.0 auch für Dokumentvorlagen) */
+export const xlsxBlaetter = buf => xXlsx(buf);
 export async function tabelleLesen(f) {
   const buf = await f.arrayBuffer(), u = new Uint8Array(buf.slice(0, 4));
   if (u[0] === 0x50 && u[1] === 0x4B) return xXlsx(buf);
