@@ -284,8 +284,8 @@ def a_datenblock(ctx, ids):
     pg = seite(ctx)
     karte = """t => { const k = [...document.querySelectorAll('#haupt .karte')].find(x => x.querySelector('h2')?.textContent.trim() === t); const dl = k && k.querySelector('dl.daten');
       return dl ? [...dl.querySelectorAll('dt')].map(dt => [dt.textContent.trim(), dt.nextElementSibling?.textContent.trim()]) : null; }"""
-    gehe(pg, "#/anlage/a1/uebersicht", 0.6); a1 = {t: pg.evaluate(karte, t) for t in ("Kunde", "Objekt", "Anlage und Vertrag")}
-    gehe(pg, "#/anlage/%s/uebersicht" % ids["aid"], 0.6); te = {t: pg.evaluate(karte, t) for t in ("Kunde", "Objekt", "Anlage und Vertrag")}
+    gehe(pg, "#/anlage/a1/uebersicht", 0.6); a1 = {t: pg.evaluate(karte, t) for t in ("Vertragskunde", "Objekt", "Anlage und Vertrag")}
+    gehe(pg, "#/anlage/%s/uebersicht" % ids["aid"], 0.6); te = {t: pg.evaluate(karte, t) for t in ("Vertragskunde", "Objekt", "Anlage und Vertrag")}
     for t in a1:
         pruef(a1[t] and te[t] and [x[0] for x in a1[t]] == [x[0] for x in te[t]], "Datenblock „%s“: gleiche Zeilen bei beiden Anlagen" % t, [a1[t], te[t]])
     o = dict(te["Objekt"] or [])

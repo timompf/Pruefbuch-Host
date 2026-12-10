@@ -353,6 +353,7 @@ function zeigen(still = false) {
     else if (seite === 'einsatz') einsatzAnsicht(el, id);
     else if (seite === 'vorgaenge') vorgaengeAnsicht(el, id, unter);
     else if (seite === 'kunde') kundeAnsicht(el, id);
+    else if (seite === 'objekt') import('./objekt.js').then(m => m.objektAnsicht(el, id));
     else if (seite === 'listen') listenAnsicht(el);
     else if (seite === 'kundenimport') kundenImportAnsicht(el);
     else if (seite === 'wiki') wikiAnsicht(el, id);
