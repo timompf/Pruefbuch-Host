@@ -73,8 +73,8 @@ def ibn_starten(pg, aid="a1", url=None):
     """IBN über die Oberfläche der Anlage starten → Kennung der Prüfung."""
     pg.evaluate("async aid => { const m = await import('./js/ibn.js'); m.ibnStarten(aid); }", aid)
     pg.wait_for_selector("dialog[open]"); ok(pg)
-    warte(pg, "location.hash.startsWith('#/ibn/')")
-    return pg.evaluate("location.hash.split('/')[2]")
+    warte(pg, "location.hash.startsWith('#/ibn/') || location.hash.includes('/phase-')")   # 1.9.0: IBN mit Auftrag öffnet als Phasenreiter
+    return pg.evaluate("location.hash.includes('/phase-') ? location.hash.split('phase-')[1].split('/')[0] : location.hash.split('/')[2]")
 
 
 def warte(pg, ausdruck, timeout=10000):

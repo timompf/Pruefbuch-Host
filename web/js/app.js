@@ -13,6 +13,7 @@ import { anlageAnsicht, posText } from './anlage.js';
 import { pruefungAnsicht, pruefungStarten } from './pruefung.js';
 import { ibnAnsicht } from './ibn.js';
 import { auftragAnsicht } from './auftragsbuch.js';
+import * as PH from './phasen.js';
 import { planAnsicht } from './planeditor.js';
 import './matrixmenue.js';
 import { dokumentAnsicht } from './dokumenteditor.js';
@@ -331,6 +332,7 @@ function zeigen(still = false) {
   if (location.hash === '' || location.hash === '#') { location.replace('#/kalender'); return; }      // Startseite ist der Kalender (seit 1.5.4); #/ bleibt die Übersicht
   const weiter = { auftraege: '#/vorgaenge/auftraege', einsaetze: '#/vorgaenge/instandsetzung', maengel: '#/listen' };      // alte Lesezeichen (bis 1.5.2)
   if (weiter[seite]) { if (seite === 'maengel') berichtWaehlen('maengel'); location.replace(weiter[seite]); return; }
+  if (['einsatz', 'pruefung', 'ibn'].includes(seite) && id) { const z = PH.zielRoute(hol(id)); if (z) { location.replace(z + '/' + (unter || ({ einsatz: 'bericht', pruefung: 'schritte' })[seite] || '')); return; } }   // 1.9.0: Vorgänge mit Auftrag sind Phasenreiter
   if (seite === 'vorgaenge' && !VG_ARTEN.hasOwnProperty(id || '')) { location.replace('#/vorgaenge/' + AU.tab); return; }
   const navZiel = '#/' + ({ einsatz: 'vorgaenge', kunde: '' }[seite] ?? seite ?? '');
   $$('[data-nav]').forEach(a => a.classList.toggle('aktiv', a.dataset.nav === navZiel));
@@ -347,7 +349,7 @@ function zeigen(still = false) {
     else if (seite === 'anlage') { anlageAnsicht(el, id, unter || 'uebersicht', teile[3]); btHinweis(el, id); }
     else if (seite === 'pruefung') pruefungAnsicht(el, id, unter);
     else if (seite === 'ibn') ibnAnsicht(el, id, unter);
-    else if (seite === 'auftrag') auftragAnsicht(el, id);
+    else if (seite === 'auftrag') import('./auftrag.js').then(m => m.auftragSeite(el, id, unter, teile[3]));
     else if (seite === 'dokument') dokumentAnsicht(el, id);
     else if (seite === 'plan') { const [pid, qs] = String(id || '').split('?'), q = new URLSearchParams(qs || ''); planAnsicht(el, pid, { springeZu: q.get('melder') || '', marker: q.get('marker') || '', zurueck: q.get('zurueck') || '' }); }
     else if (seite === 'einsatz') einsatzAnsicht(el, id);
