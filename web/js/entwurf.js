@@ -135,3 +135,13 @@ export function unsichere(p) {
   for (const [k, v] of Object.entries(p || {})) if (k.startsWith('u_') && v && typeof v === 'object') for (const [nr, x] of Object.entries(v)) if (x) out.push(`${k.slice(2)}/${nr}`);
   return out;
 }
+/** Offene Melder beim Abschluss: neue und getauschte Melder ohne Ergebnis „ok“ plus alle unsicheren (Reihenfolge-Abgleich).
+ *  Versetzte Melder (in Umbau) behalten ihren Prüfstand; für sie wird die Neuprüfung nur empfohlen (neupruefungEmpfohlen). */
+export function offeneMelder(entwurf, ergebnisse = {}, unsicher = []) {
+  const o = new Set(unsicher || []);
+  for (const m of melderDesEntwurfs(entwurf)) if ((m.status === 'neu' || m.status === 'getauscht') && ergebnisse[m.key]?.e !== 'ok') o.add(m.key);
+  return [...o].sort(sortKey);
+}
+export const neupruefungEmpfohlen = (entwurf, ergebnisse = {}) => melderDesEntwurfs(entwurf).filter(m => m.status === 'umbau' && ergebnisse[m.key]?.e !== 'ok').map(m => m.key);
+/** entfallende Melder (Status entfällt) */
+export const entfallende = entwurf => melderDesEntwurfs(entwurf).filter(m => m.status === 'entfaellt').map(m => m.key);
