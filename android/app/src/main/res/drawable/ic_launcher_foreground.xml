@@ -1,7 +1,0 @@
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-  <!-- Buch mit Prüfhaken -->
-  <path android:fillColor="#FFFFFF" android:pathData="M34,34h17a3,3 0,0 1,3 3v39a3,3 0,0 0,-3 -3h-17z"/>
-  <path android:fillColor="#FFFFFF" android:pathData="M74,34h-17a3,3 0,0 0,-3 3v39a3,3 0,0 1,3 -3h17z"/>
-  <path android:strokeColor="#1B7A3D" android:strokeWidth="4" android:strokeLineCap="round" android:strokeLineJoin="round" android:fillColor="#00000000" android:pathData="M59,53 L63,57.5 L70,48.5"/>
-  <path android:strokeColor="#B3261E" android:strokeWidth="2" android:strokeLineCap="round" android:fillColor="#00000000" android:pathData="M39,44h10 M39,50h10 M39,56h10 M39,62h7"/>
-</vector>
