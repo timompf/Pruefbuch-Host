@@ -28,7 +28,7 @@ const komma = v => String(Math.round(v * 1000) / 1000).replace('.', ',');
 /** Wert eines Schallpunkts aus den Messpunkten (schall = Schallpegel, stipa = STIPA); null = Messung belegt den Punkt nicht */
 export function schallWert(regel, schall, stipa) {
   const S = (schall || []).filter(m => isFinite(zahl(m.alarm))), T = (stipa || []).filter(m => isFinite(zahl(m.sti)));
-  const pruef = (L, f) => { const f_ = L.filter(m => !f(m)); return { e: f_.length ? 'Nicht OK' : 'OK', bem: f_.length ? 'nicht erfüllt an Messpunkt ' + f_.map(m => m.nr).join(', ') : `${L.length} Messpunkte` }; };
+  const pruef = (L, f) => { const f_ = L.filter(m => !f(m) && !(m.ueberschrieben && String(m.bem || '').trim())); return { e: f_.length ? 'Nicht OK' : 'OK', bem: f_.length ? 'nicht erfüllt an Messpunkt ' + f_.map(m => m.nr).join(', ') : `${L.length} Messpunkte` }; };
   if (regel === 'schall_durchgefuehrt') return S.length ? { e: 'OK', bem: `${S.length} Messpunkte` } : null;
   if (regel === 'schall_grenzen') return S.length ? pruef(S, m => zahl(m.alarm) >= (m.schlaf ? 75 : 65) && zahl(m.alarm) < 120) : null;
   if (regel === 'schall_abstand') { const L = S.filter(m => isFinite(zahl(m.ruhe))); return L.length ? pruef(L, m => zahl(m.alarm) - zahl(m.ruhe) >= 10) : null; }

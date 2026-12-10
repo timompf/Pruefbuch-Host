@@ -298,7 +298,7 @@ export function ibnMaengel(p, a) {
   for (const s of K.abschnitte) {
     const W = p[feld(s.id)] || {};
     if (s.liste === 'schall') { for (const r of W.raeume || []) if (zahl(r.ist) < zahl(r.soll)) out.push({ text: `Schallpegel zu gering: ${r.raum || 'Raum'} ${r.ist} dB(A), gefordert ${r.soll} dB(A)`, bezug: { typ: 'frei', label: 'Schallmessung' } }); continue; }
-    const pruefe = (w, x, wo) => { if (!w) return; if (w.e === 'Nicht OK') out.push({ text: `${x[1]}: Nicht OK${w.bem ? ' – ' + w.bem : ''}`, bezug: { typ: 'frei', label: wo } }); if (aussen(x, w.wert)) out.push({ text: `${x[1]}: Messwert ${w.wert} ${x[3]?.e || ''} außerhalb der Grenze`, bezug: { typ: 'frei', label: wo } }); };
+    const pruefe = (w, x, wo) => { if (!w || w.auto) return; if (w.e === 'Nicht OK') out.push({ text: `${x[1]}: Nicht OK${w.bem ? ' – ' + w.bem : ''}`, bezug: { typ: 'frei', label: wo } }); if (aussen(x, w.wert)) out.push({ text: `${x[1]}: Messwert ${w.wert} ${x[3]?.e || ''} außerhalb der Grenze`, bezug: { typ: 'frei', label: wo } }); };
     if (s.liste) for (const e of listenEintraege(a, s.liste, p)) {
       for (const x of s.p) pruefe(W[e.key]?.[x[0]], x, `${s.t} – ${e.name}`);
       if (s.liste === 'netzteile') { const w = W[e.key] || {}, nn = { ...e.n, ul: w.ul?.wert || e.n.ul, ir: w.ir?.wert || e.n.ir, ia: w.ia?.wert || e.n.ia }, h = F.stunden(nn); if (h !== null && zahl(e.n.din) && h < zahl(e.n.din)) out.push({ text: `Überbrückungszeit ${komma(h, 1)} h unter gefordert ${e.n.din} h`, bezug: { typ: 'netz', id: e.key, label: 'Netzteil ' + e.name } }); }

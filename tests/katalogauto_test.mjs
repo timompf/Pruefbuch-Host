@@ -29,4 +29,5 @@ t(K.schallWert('schall_abstand', S, []).e === 'OK' && K.schallWert('schall_absta
 t(K.schallWert('schall_75', S, []).e === 'Nicht OK' && K.schallWert('schall_75', [{ alarm: 76 }], []).e === 'OK', 'über 75 dB(A)');
 t(K.schallWert('stipa_durchgefuehrt', [], [{ sti: '0,6' }]).e === 'OK' && K.schallWert('stipa_min', [], [{ sti: '0,62' }, { sti: 0.48 }]).wert === '0,48', 'STIPA durchgeführt, kleinster Wert');
 t(K.schallWert('stipa_min', [], []) === null && K.schallWert('', S, []) === null, 'ohne Messung bzw. ohne Regel kein Wert');
+t(K.schallWert('schall_abstand', [{ nr: '3', ruhe: 58, alarm: 66, ueberschrieben: true, bem: 'Maschinen aus' }], []).e === 'OK' && K.schallWert('schall_abstand', [{ nr: '3', ruhe: 58, alarm: 66, ueberschrieben: true }], []).e === 'Nicht OK', 'überschriebener Messpunkt (mit Bemerkung) gilt als bestanden');
 console.log(`Katalog automatisch: ${ok} bestanden, ${nok} fehlgeschlagen`); if (nok) process.exit(1);
