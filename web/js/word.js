@@ -111,6 +111,15 @@ export async function laufzettelErzeugen(au, a, o, k) {
 function tabellen(doc) { return alle(doc, 'tbl').map(t => kinder(t, 'tr').map(tr => kinder(tr, 'tc').map(zelleText))); }
 function wertNeben(T, label) { for (const t of T) for (let r = 0; r < t.length; r++) { const i = t[r].findIndex(c => norm(c) === norm(label)); if (i >= 0) return { wert: t[r][i + 1] || '', r, t }; } return null; }
 function blockLesen(T, label) { const f = wertNeben(T, label); if (!f) return []; const L = [f.wert]; for (let r = f.r + 1; r < f.t.length && !norm(f.t[r][0]) && L.length < 3; r++) L.push(f.t[r][1] || ''); return L.filter(Boolean); }
+/** Inhalt einer Word-Vorlage in Reihenfolge (seit 1.7.0, Dokumente aus Vorlagen): { absaetze, tabellen, folge: [['a'|'t', i]] } */
+export async function docxInhalt(buf) {
+  const { doc } = await oeffnen(buf), body = alle(doc, 'body')[0] || doc.documentElement, absaetze = [], tabellen_ = [], folge = [];
+  for (const n of [...body.childNodes]) {
+    if (n.localName === 'p') { const t = ttext(n).trim(); if (t) { folge.push(['a', absaetze.length]); absaetze.push(t); } }
+    else if (n.localName === 'tbl') { folge.push(['t', tabellen_.length]); tabellen_.push(kinder(n, 'tr').map(tr => kinder(tr, 'tc').map(zelleText))); }
+  }
+  return { absaetze, tabellen: tabellen_, folge };
+}
 /** Word-Dokument erkennen und lesen → {art:'mgverz'|'geraete'|'laufzettel'|'tabelle', …} */
 export async function wordLesen(buf) {
   const { doc } = await oeffnen(buf), T = tabellen(doc), alles = norm(T.flat(2).join(' ') + alle(doc, 'p').map(ttext).join(' '));

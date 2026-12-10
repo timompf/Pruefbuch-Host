@@ -75,7 +75,7 @@ ARTEN = set(SCHREIBEN)
 ID_OK = re.compile(r"^[A-Za-z0-9_\-]{1,64}$")
 FELD_OK = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,39}$")     # keine internen Felder mit „_“ am Anfang
 ENDUNGEN = {"jpg", "jpeg", "png", "gif", "webp", "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "csv",
-            "dwg", "dxf", "zip", "msg", "eml", "odt", "ods", "rtf", "xml", "log", "mdb"}
+            "dwg", "dxf", "zip", "msg", "eml", "odt", "ods", "rtf", "xml", "log", "mdb", "svg"}
 KATEGORIEN = ["Plan", "Feuerwehrlaufkarten", "Steuermatrix", "Brandschutzkonzept", "TAB", "Datenblatt", "Programmierung", "Prüfbericht", "Protokoll", "Foto", "Angebot", "Vertrag", "Unterschrift", "Lieferschein", "Dokumentation", "Vorlage", "Sonstiges"]
 # feste Inhaltstypen: unter Windows liefert mimetypes je nach Registry z. B. „text/plain“ für .js – dann lädt der Browser die Module nicht
 TYPEN_WEB = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json; charset=utf-8",
@@ -1164,6 +1164,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.dateien(m, teile[1] if len(teile) > 1 else "", q, ich)
         if a == "plan" and len(teile) > 1 and teile[1] == "seiten" and m == "POST":
             return self.plan_seiten(q, ich)
+        if a == "dokument" and len(teile) > 1 and teile[1] == "pdf" and m == "POST":
+            return self.dokument_pdf(q, ich)
         if a == "konflikte":
             return self.konflikte(m, teile[1] if len(teile) > 1 else "", ich)
         if a == "sicherung":
@@ -1529,6 +1531,33 @@ class Handler(BaseHTTPRequestHandler):
         return self.antwort(200, {"ok": True})
 
     # --- Dateien
+    def dokument_pdf(self, q, ich):
+        """Dokument fertigstellen (1.7.0): HTML → PDF mit dem Browser des Servers, Ablage an der Anlage (kat „Dokumentation“, nicht bearbeitbar)."""
+        self.darf(ich, 1)
+        d = db()
+        g = lambda k, s="": (q.get(k) or [s])[0]
+        anlage = g("anlage")
+        V = sicht(d, ich)
+        if not anlage or (V is not None and anlage not in V):
+            raise Fehler(403, "Diese Anlage ist für dich nicht freigegeben.")
+        html = self.body(20 * 1048576).decode("utf-8", "replace")
+        import pdfwandler
+        if not pdfwandler.verfuegbar():
+            raise Fehler(422, "Für PDF braucht der Server Edge, Chrome oder Chromium. Das Dokument ist fertiggestellt; drucke es als PDF oder lege die PDF später ab.")
+        try:
+            pdf = pdfwandler.html_zu_pdf(html)
+        except Exception as e:
+            raise Fehler(422, "Die PDF konnte nicht erzeugt werden (%s)." % e)
+        if not pdf:
+            raise Fehler(422, "Die PDF konnte nicht erzeugt werden.")
+        nid = "f" + uuid.uuid4().hex
+        name = (re.sub(r"[^\w .-]+", "_", g("name") or "Dokument")[:150]) + ".pdf"
+        datei_schreiben(datei_pfad(nid), pdf)
+        d.execute("INSERT INTO dateien(id,anlage,name,endung,kat,bezug,groesse,sha,von,zeit,meta) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+                  (nid, anlage[:64], name, "pdf", "Dokumentation", g("bezug")[:120], len(pdf), hashlib.sha256(pdf).hexdigest(), ich["name"], jetzt(), json.dumps({"gesperrt": True}, ensure_ascii=False)))
+        K.zustand["dateien"] = True
+        return self.antwort(200, {"id": nid, "name": name})
+
     def plan_seiten(self, q, ich):
         """Planbibliothek (1.7.0): hochgeladene PDF → Seitenbilder (PNG), Bild → eine Seite. Legt die Seiten als Dateien (kat „Plan“) ab."""
         self.darf(ich, 1)
@@ -1602,6 +1631,8 @@ class Handler(BaseHTTPRequestHandler):
             if d.execute("SELECT 1 FROM dateien WHERE id=?", (nid,)).fetchone():
                 return self.antwort(200, {"id": nid, "schon": True})   # erneut gesendet (Warteschlange): nichts doppelt
             inhalt = self.body(int(cfg["max_upload_mb"]) * 1048576)
+            if g("bezug") == "vorlage:logo" and (len(inhalt) > 512 * 1024 or (endung == "svg" and re.search(rb"<script|\son\w+\s*=", inhalt, re.I))):
+                raise Fehler(422, "Das Firmenlogo muss eine PNG- oder SVG-Datei bis 512 KB ohne Skripte sein.")
             meta = _json(g("meta"), {})
             plan = {}
             if meta.get("nurPdf") and inhalt[:5] != b"%PDF-":      # Pläne: nur PDF (geprüft am Dateianfang, nicht an der Endung)
