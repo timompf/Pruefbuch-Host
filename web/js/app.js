@@ -8,6 +8,7 @@ import './wischen.js';     // Reiterwechsel per Wischen (seit 1.5.3)
 import './tasten.js';      // Tasten zum Reiterwechsel unten (seit 1.5.5)
 import { S, hol, liste, speichere, loesche, api, beobachte } from './speicher.js';
 import * as F from './fach.js';
+import * as ST from './stamm.js';
 import { anlageAnsicht, posText } from './anlage.js';
 import { pruefungAnsicht, pruefungStarten } from './pruefung.js';
 import { ibnAnsicht } from './ibn.js';
@@ -389,7 +390,7 @@ function uebersicht(el) {
   let ohneV = 0;   // ausgeblendete Anlagen ohne Wartungsvertrag, die zu Suche und Technikerfilter passen (Legende, Leertext)
   const ausgeblendet = a => !a.ehemalig && !a.zusammengefuehrt && a.vertrag === F.OHNE_VERTRAG;
   for (const a of F.anlagen(a => passt(a) || ausgeblendet(a))) {
-    const o = F.objektVon(a), k = o && hol(o.kunde);
+    const o = F.objektVon(a), k = F.kundeVon(a);
     const text = klein([k?.name, k?.nr, o?.name, F.anschrift(o), a.bez, a.anr, a.techniker, F.typName(a.typ), a.hersteller].join(' '));
     if (s && !s.split(/\s+/).every(w => text.includes(w))) continue;
     if (UE.tech && a.techniker !== UE.tech) continue;
@@ -499,7 +500,7 @@ A.neueAnlage = async el => {
       if (a.anr && liste('anlage', x => !x.zusammengefuehrt && x.anr && klein(x.anr) === klein(a.anr)).length) throw new Error('Diese Anlagennummer gibt es schon.');
       const kid = kid0 || speichere('kunde', null, k);
       if (!kid0) F.NEU_IN_SITZUNG.add(kid);   // neu angelegter Kunde bleibt in dieser Sitzung erreichbar, auch wenn er (noch) keine Anlage hat
-      const oid = oid0 || speichere('objekt', null, { kunde: kid, name: o.name, strasse: o.strasse, plz: o.plz, ort: o.ort, zone: o.zone, kontakte: [{ name: o.hname, telefon: o.htel, email: o.hmail, haupt: true }] });
+      const oid = oid0 || speichere('objekt', null, { ...ST.verbindung(kid, { rolle: 'Betreiber' }), name: o.name, strasse: o.strasse, plz: o.plz, ort: o.ort, zone: o.zone, kontakte: [{ name: o.hname, telefon: o.htel, email: o.hmail, haupt: true }] });
       const aid = speichere('anlage', null, { ...a, zeit: a.zeit ? +a.zeit.replace(',', '.') : null, objekt: oid, kunde: kid, soll, intervall: plan.intervall, start: plan.start, gruppen: [], netz: [], steuer: [], seiten: {}, angelegt: heute() });
       if (kid0 && F.ausblendungAufheben(hol(kid0), hol(aid))) speichere('kunde', kid0, { ausgeblendet: null });   // bewusst neue Anlage mit Vertrag: Kunde nicht mehr ausgeblendet
       return aid;
@@ -510,7 +511,7 @@ A.neueAnlage = async el => {
 A.nkKunde = el => {
   const d = el.closest('dialog'), kid = el.value, of = $('#nk-o', d).closest('.suchwahl');
   $('#nk-kf', d).hidden = !!kid;
-  of.dataset.kunde = kid; $('#nk-ow', d).hidden = !kid || !liste('objekt', o => o.kunde === kid).length;
+  of.dataset.kunde = kid; $('#nk-ow', d).hidden = !kid || !F.objekteVon(kid).length;
   wahlSetzen(of, '');
 };
 /** Objekt „wie Kunde“: Name und Anschrift des gewählten bzw. gerade eingegebenen Kunden übernehmen */
@@ -528,7 +529,7 @@ export async function kundeBearbeiten(kid) {
 }
 export async function objektBearbeiten(oid) {
   const o = hol(oid);
-  if (await dialog('Objekt bearbeiten', `<div class="raster"><div class="feld breit"><button type="button" class="b klein" data-a="wieKunde">wie Kunde</button> <small class="mut">übernimmt Name und Anschrift des Kunden</small></div>${felder([...OFELD(), ['notiz', 'Notiz (nur hier sichtbar)', 'textlang']], o)}</div>`, { beiOk: d => { pflicht(d); const n = lesen(d); speichere('objekt', oid, o.adresseVomKunden && ['strasse', 'plz', 'ort'].some(k => k in n && String(n[k] ?? '') !== String(o[k] ?? '')) ? { ...n, adresseVomKunden: false } : n); } }, d => { d.dataset.kunde = o.kunde; })) neuZeichnen();
+  if (await dialog('Objekt bearbeiten', `<div class="raster"><div class="feld breit"><button type="button" class="b klein" data-a="wieKunde">wie Kunde</button> <small class="mut">übernimmt Name und Anschrift des Kunden</small></div>${felder([...OFELD(), ['notiz', 'Notiz (nur hier sichtbar)', 'textlang']], o)}</div>`, { beiOk: d => { pflicht(d); const n = lesen(d); speichere('objekt', oid, o.adresseVomKunden && ['strasse', 'plz', 'ort'].some(k => k in n && String(n[k] ?? '') !== String(o[k] ?? '')) ? { ...n, adresseVomKunden: false } : n); } }, d => { d.dataset.kunde = F.kundenVon(o)[0]?.kunde || ''; })) neuZeichnen();
 }
 export async function kontaktDialog(oid, i = -1) {
   const o = hol(oid), l = [...(o.kontakte || [])], c0 = i >= 0 ? l[i] : { haupt: !l.length };
@@ -621,7 +622,7 @@ A.laufzettelEinlesen = async () => {
     const r = await (await import('./word.js')).wordLesen(await f.arrayBuffer());
     if (r.art !== 'laufzettel') throw new Error('Das ist kein Laufzettel (erwartet: „Grund des Besuches“, „Was soll ausgeführt werden“).');
     const knr = (r.kopf.knr || '').trim(), kd = F.kundeFinden(knr, r.kunde);   // zusammengeführte Kunden nie (1.6.0)
-    const A_ = kd ? F.anlagen(a => F.objektVon(a)?.kunde === kd.id) : [];
+    const A_ = kd ? F.anlagenVon(kd.id) : [];
     const anl = A_.find(a => r.objekt && (r.objekt.includes(a.anr || '§') || r.objekt.toLowerCase().includes((F.objektVon(a)?.name || '§').toLowerCase()))) || A_[0];
     const m = await import('./anlage.js');
     await m.auftragDialog(null, anl?.id || null, { datum: r.datum || heute(), techniker: r.techniker, prioritaet: r.prioritaet, massnahme: r.massnahme, text: r.text, zeit: r.zeit, besonderheiten: r.besonderheiten, material: r.material, grund: r.grund, titel: (r.massnahme || r.text || 'Laufzettel').split('\n')[0].slice(0, 120), status: F.listen().auftragstatus[0] });

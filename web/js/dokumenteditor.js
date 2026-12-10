@@ -9,8 +9,8 @@ import * as G from './signatur.js';
 let DID = '';
 export const dokumenteVon = (aid, pid = '') => liste('dokument', d => d.anlage === aid && (!pid || d.pruefung === pid)).sort((a, b) => String(b.zeit).localeCompare(String(a.zeit)));
 /** Kopfdaten aus Kunde, Objekt, Anlage und Auftrag */
-export function kopfVon(a, auftrag = null) {
-  const o = F.objektVon(a), k = F.kundeVon(a);
+export function kopfVon(a, auftrag = null, art = '') {
+  const o = F.objektVon(a), k = F.dokumentKunde({ art, anlage: a, auftrag });
   return { kunde: k?.name || '', kundeAdresse: F.anschrift(k), objekt: o?.name || a?.bez || '', objektAdresse: F.anschrift(o), kundenNr: k?.nr || '', auftragsNr: auftrag?.nummer || '' };
 }
 /** Inhalt, über den eine Unterschrift gebunden wird (ohne Unterschriften selbst) */

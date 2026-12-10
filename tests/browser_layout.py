@@ -633,7 +633,7 @@ def a_kunde(ctx, ids):
     """Kundenseite (1.5.5): Stammdaten, weitere Adressen, Ansprechpartner (Firma, Position, Kontaktdaten), Objekte und Anlagen; Nutzung im Auftrag."""
     pg = seite(ctx); gehe(pg, "#/kunde/" + ids["kid"], 0.7)
     h = [x.strip() for x in pg.locator("#haupt h1, #haupt h2").all_inner_texts()]
-    pruef(h[0].startswith("Kunde mit einem sehr langen") and [x.split(" (")[0] for x in h[1:5]] == ["Stammdaten", "Weitere Adressen", "Ansprechpartner", "Objekte und Anlagen"] and "Mängel" not in " ".join(h), "Kundenseite: Stammdaten, Adressen, Ansprechpartner, Objekte und Anlagen – keine Mängel", h)
+    pruef(h[0].startswith("Kunde mit einem sehr langen") and [x.split(" (")[0] for x in h[1:6]] == ["Stammdaten", "Weitere Adressen", "Ansprechpartner", "Objekte", "Anlagen mit Wartungsvertrag"] and "Mängel" not in " ".join(h), "Kundenseite: Stammdaten, Adressen, Ansprechpartner, Objekte, Anlagen mit Vertrag (1.8.0) – keine Mängel", h)
     pruef(pg.locator("#haupt .kd-objekt", has_text="Objekt ohne Straße").locator("a", has_text=WORT).count() == 1, "Objekt mit seiner Anlage aufgelistet")
     pruef(pg.locator("#haupt .kd-objekt .qfelder .q").count() >= 1, "Anlage mit Wartungsfeldern")
     pg.locator('[data-a="kdAdresse"]').first.click(); d = pg.locator("dialog[open]").last

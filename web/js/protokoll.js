@@ -41,7 +41,7 @@ export function vorschau(html, titel = 'Protokoll (Vorschau)') {
 }
 
 function kopfBlock(titel, a, p, extra = []) {
-  const o = F.objektVon(a), k = o && hol(o.kunde);
+  const o = F.objektVon(a), k = F.dokumentKunde({ art: p?.art, anlage: a, auftrag: p?.auftrag ? hol(p.auftrag) : null });
   return `<div class="kopf"><div><h1>${esc(titel)}</h1><small>${esc(F.typName(a?.typ))}</small></div><div style="text-align:right"><b>${esc(k?.name || '')}</b><br><small>${esc(F.anschrift(k))}</small></div></div>
     ${p?.storno ? `<div class="storno">STORNIERT am ${de(p.storno.datum)} von ${esc(p.storno.von)}: ${esc(p.storno.grund)}</div>` : ''}
     <div class="grid">${[['Objekt', o?.name], ['Anschrift', F.anschrift(o)], ['Anlage', a?.bez], ['Anlagennummer', a?.anr], ['Zentrale', [a?.hersteller, a?.modell].filter(Boolean).join(' ')], ['Standort', a?.standort], ['Vertragsart', a?.vertrag], ...extra, ['Revision', p ? revText(p) : '']]

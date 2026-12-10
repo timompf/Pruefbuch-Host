@@ -2,6 +2,7 @@
 import { hol, liste, S } from './speicher.js';
 import { heute, jahrVon, quartalVon, zahl, sortDe, klein } from './kern.js';
 import { OHNE_VERTRAG, mitVertrag } from './vertrag.js';
+import * as ST from './stamm.js';
 
 export let KAT = null;
 let BASIS = null;
@@ -103,10 +104,19 @@ export const ERGEBNIS_MELDER = { ok: 'geprüft', mangel: 'Mangel', np: 'nicht pr
 export const typInfo = t => KAT.typen[t] || KAT.typen.BMA;
 export const typName = t => (KAT.typen[t] || {}).name || t;
 export const objektVon = a => a && hol(a.objekt);
-export const kundeVon = a => { const o = objektVon(a); return o && hol(o.kunde); };
+// Stammdaten (1.8.0, Regeln in stamm.js): Kunde ↔ Objekt n:m mit Rolle, Vertragskunde an der Anlage, optionaler Auftragskunde – nie o.kunde direkt lesen
+export const kundenVon = o => ST.kundenDesObjekts(o);
+export const objekteVon = kid => ST.objekteDesKunden(kid, liste('objekt'));
+export const anlagenVon = kid => ST.anlagenDesKunden(kid, liste('anlage'), liste('objekt'));
+export const vertragskundeVon = a => (a && hol(ST.vertragskunde(a))) || null;
+/** Kunde einer Anlage für Anzeige und Gruppierung: Vertragskunde, sonst erster Kunde des Objekts */
+export const kundeVon = a => vertragskundeVon(a) || (a && hol(ST.kundenDesObjekts(objektVon(a))[0]?.kunde || '')) || null;
+/** Auftragskunde, sonst Kunde der ersten Anlage (Vertragskunde bzw. erster Objektkunde) */
+export const auftragskundeVon = au => (au && (hol(au.kunde || '') || kundeVon(hol((Array.isArray(au.anlagen) && au.anlagen[0]) || au.anlage || '')))) || null;
+export const dokumentKunde = ({ art, anlage, auftrag } = {}) => hol(ST.kundeFuerDokument({ art, anlage, auftrag }, hol)) || null;
 export function anlageTitel(a, kurz = false) {
   if (!a) return 'Unbekannte Anlage';
-  const o = objektVon(a), k = o && hol(o.kunde);
+  const o = objektVon(a), k = kundeVon(a);
   const t = `${a.bez || typName(a.typ)}${a.anr ? ' (' + a.anr + ')' : ''}`;
   return kurz ? t : [k?.name, o?.name, t].filter(Boolean).join(' › ');
 }
@@ -115,8 +125,8 @@ export const anlagen = (filter) => liste('anlage', filter).sort((a, b) => sortDe
 export { OHNE_VERTRAG, mitVertrag };   // Regeln in vertrag.js (rein, auch von kundenplan.js/importaenderungen.js genutzt)
 /** Kunden mit Anlagen → Map Kennung → true, wenn mindestens eine Anlage mit Vertrag (einmal rechnen, für viele Kunden verwenden) */
 export function kundenVertrag(objekte = liste('objekt'), anlagen = liste('anlage')) {
-  const ok = new Map(objekte.map(o => [o.id, o.kunde])), m = new Map();
-  for (const a of anlagen) { const k = ok.get(a.objekt) || a.kunde; if (k) m.set(k, m.get(k) === true || mitVertrag(a)); }
+  const ok = new Map(objekte.map(o => [o.id, ST.kundenDesObjekts(o)[0]?.kunde])), m = new Map();   // Vertrag nur über den Vertragskunden (1.8.0); ohne ihn (Altdaten) der Objektkunde
+  for (const a of anlagen) { const k = a.kunde || ok.get(a.objekt); if (k) m.set(k, m.get(k) === true || mitVertrag(a)); }
   return m;
 }
 /** In dieser Sitzung über den Dialog „Neuer Kunde / neue Anlage“ angelegte Kunden: bleiben auch ohne Anlage erreichbar (Arbeit geht nicht verloren) */

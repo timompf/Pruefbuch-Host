@@ -15,12 +15,12 @@ export const kontaktText = c => `${c.name}${c.firma || c.position ? ` (${[c.firm
 export const adressText = (x, mitName = true) => [mitName ? x.name : '', x.strasse, [x.plz, x.ort].filter(Boolean).join(' ')].filter(Boolean).join(', ');
 
 /** nur ehemalige Anlagen (keine gekündigte): der Filter „Ohne Wartungsvertrag“ zeigt sie nicht, wohl aber „Ehemalige Anlagen“ */
-const nurEhemalig = kid => { const o = new Set(liste('objekt', x => x.kunde === kid).map(x => x.id)); return !liste('anlage', a => (o.has(a.objekt) || a.kunde === kid) && !a.ehemalig).length; };
+const nurEhemalig = kid => !F.anlagenVon(kid).filter(a => !a.ehemalig).length;
 export function kundeAnsicht(el, kid) {
   const k = hol(kid);
   if (!k) { el.innerHTML = '<h1>Kunde nicht gefunden</h1><p><a href="#/">Zur Übersicht</a></p>'; return; }
   KID = kid;
-  const ed = F.darf(1), Ob = liste('objekt', o => o.kunde === kid).sort((x, y) => sortDe(x.name, y.name)), jj = new Date().getFullYear();
+  const ed = F.darf(1), Ob = F.objekteVon(kid).sort((x, y) => sortDe(x.objekt.name, y.objekt.name)), VA = F.anlagen(a => a.kunde === kid && !a.ehemalig), jj = new Date().getFullYear();
   const AD = k.adressen || [], KO = k.kontakte || [];
   el.innerHTML = `<p class="pfad"><a href="#/">Übersicht</a> › Kunde</p>
     <div class="titelzeile"><h1>${esc(k.name || '–')} <small class="mut">${esc(k.nr || '')}</small></h1>${ed ? `<div class="knopfreihe"><button class="b primaer" data-a="neueAnlage" data-kunde="${kid}">＋ Objekt / Anlage</button></div>` : ''}</div>
@@ -36,10 +36,18 @@ export function kundeAnsicht(el, kid) {
     <section class="karte"><div class="titelzeile"><h2>Ansprechpartner</h2>${ed ? '<button class="b klein" data-a="kdKontakt">＋ Ansprechpartner</button>' : ''}</div>
       <p class="mut klein">Zum Beispiel Projektleiter von Elektrofirmen; im Auftrag als Ansprechpartner auswählbar. Ansprechpartner vor Ort stehen am Objekt.</p>
       <ul class="schlicht kd-liste" id="kd-kontakte">${KO.map((c, i) => `<li><span><b>${esc(c.name)}</b>${c.firma || c.position ? `<br>${esc([c.firma, c.position].filter(Boolean).join(' · '))}` : ''}${(c.daten || []).map(d => `<br><small class="mut">${esc(d.art)}</small> ${datumHtml(d)}`).join('')}${c.notiz ? `<br><small class="mut">${esc(c.notiz)}</small>` : ''}</span>${ed ? `<button class="b mini" data-a="kdKontakt" data-i="${i}">Bearbeiten</button>` : ''}</li>`).join('') || '<li class="mut">Noch keine Ansprechpartner.</li>'}</ul></section>
-    <h2>Objekte und Anlagen <span class="mut">(${Ob.length})</span></h2>
-    ${Ob.map(o => { const An = F.anlagen(a => a.objekt === o.id && !a.ehemalig);
-      return `<section class="karte kd-objekt"><div class="titelzeile"><h3>${esc(o.name || '–')}</h3>${ed ? `<button class="b klein" data-a="objektBearb" data-id="${o.id}">Bearbeiten</button>` : ''}</div><p class="mut">${esc(F.anschrift(o)) || '–'}</p>
-        ${An.length ? `<ul class="schlicht kd-anlagen">${An.map(a => { const qs = [1, 2, 3, 4].map(q => F.quartalStatus(a, jj, q)); return `<li><a href="#/anlage/${a.id}"><b>${esc(a.bez || F.typName(a.typ))}</b> <small class="mut">${esc(F.typName(a.typ))} · ${esc(F.planText(a))}${a.vertrag === F.OHNE_VERTRAG ? ' · ohne Wartungsvertrag' : ''}</small></a><div class="qfelder" style="--n:${F.felderVon(a).length}">${F.felderVon(a).map(f => UI.qFeld ? UI.qFeld(f, qs, jj) : '').join('')}</div></li>`; }).join('')}</ul>` : '<p class="leer">Keine Anlagen.</p>'}</section>`; }).join('') || '<p class="leer">Keine Objekte.</p>'}`;
+    <h2>Objekte <span class="mut">(${Ob.length})</span></h2>
+    <div id="kd-objekte">${Ob.map(({ objekt: o, rolle }) => { const An = F.anlagen(a => a.objekt === o.id && !a.ehemalig);
+      return `<section class="karte kd-objekt"><div class="titelzeile"><h3><a href="#/objekt/${o.id}">${esc(o.name || '–')}</a> <span class="marke grau">${esc(rolle)}</span></h3>${ed ? `<button class="b klein" data-a="objektBearb" data-id="${o.id}">Bearbeiten</button>` : ''}</div><p class="mut">${esc(F.anschrift(o)) || '–'}</p>
+        ${An.length ? `<ul class="schlicht kd-anlagen">${An.map(a => anlageZeile(a, kid, jj)).join('')}</ul>` : '<p class="leer">Keine Anlagen.</p>'}</section>`; }).join('') || '<p class="leer">Keine Objekte.</p>'}</div>
+    <h2>Anlagen mit Wartungsvertrag <span class="mut">(${VA.length})</span></h2>
+    <section class="karte" id="kd-vertraege">${VA.length ? `<ul class="schlicht kd-anlagen">${VA.map(a => anlageZeile(a, kid, jj, true)).join('')}</ul>` : '<p class="leer">Keine Anlage mit Wartungsvertrag bei diesem Kunden.</p>'}</section>`;
+}
+/** Anlage in der Kundenseite; vk: Vertragskunde zeigen, wenn es ein anderer ist (bzw. mit Objekt bei der Vertragsliste) */
+function anlageZeile(a, kid, jj, mitObjekt = false) {
+  const qs = [1, 2, 3, 4].map(q => F.quartalStatus(a, jj, q)), vk = F.vertragskundeVon(a), o = F.objektVon(a);
+  const zusatz = [F.typName(a.typ), F.planText(a), a.vertrag === F.OHNE_VERTRAG ? 'ohne Wartungsvertrag' : '', mitObjekt && o ? o.name : '', !mitObjekt && vk && vk.id !== kid ? `Vertrag bei ${vk.name}` : ''].filter(Boolean).join(' · ');
+  return `<li><a href="#/anlage/${a.id}"><b>${esc(a.bez || F.typName(a.typ))}</b> <small class="mut">${esc(zusatz)}</small></a><div class="qfelder" style="--n:${F.felderVon(a).length}">${F.felderVon(a).map(f => UI.qFeld ? UI.qFeld(f, qs, jj) : '').join('')}</div></li>`;
 }
 
 A.kdAdresse = async el => {

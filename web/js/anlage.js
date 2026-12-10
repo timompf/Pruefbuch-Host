@@ -34,7 +34,7 @@ export function anlageAnsicht(el, id, reiter, unter) {
 
 // ---------------------------------------------------------------- Übersicht
 function uebersicht(c, a) {
-  const o = F.objektVon(a), k = o && hol(o.kunde), jj = new Date().getFullYear();
+  const o = F.objektVon(a), k = F.kundeVon(a), jj = new Date().getFullYear();
   const pr = F.pruefungenVon(a.id).filter(F.gueltig)[0], te = liste('termin', t => t.anlage === a.id && !t.erledigt && t.datum >= heute()).sort((x, y) => sortDe(x.datum, y.datum))[0];
   const ed = F.darf(1);
   c.innerHTML = `<div class="kacheln">
@@ -91,7 +91,7 @@ export async function anlageBearbeiten(id = AID) {
 }
 A.anlageBearb = el => anlageBearbeiten(el?.dataset?.id || AID);
 A.kundeLoeschen = async el => {
-  const k = hol(el.dataset.id), ob = liste('objekt', o => o.kunde === k.id);
+  const k = hol(el.dataset.id), ob = F.objekteVon(k.id).map(x => x.objekt);
   if (ob.some(o => liste('anlage', x => x.objekt === o.id).length)) { toast('Der Kunde hat noch Anlagen. Bitte zuerst die Anlagen löschen oder einem anderen Objekt zuordnen.', 'fehler'); return; }
   if (!await frage('Kunde löschen', `„${k.name}“ mit ${mehrzahl(ob.length, 'Objekt', 'Objekten')} löschen?`, 'Löschen')) return;
   ob.forEach(o => loesche(o.id)); loesche(k.id); location.hash = '#/';
@@ -396,8 +396,8 @@ function geraeteliste(z, a) {
 A.glNeu = () => listenDialog('geraeteliste', 'Gerät', GLF, -1);
 A.glBearb = el => listenDialog('geraeteliste', 'Gerät bearbeiten', GLF, +el.dataset.i);
 async function wordHerunterladen(art, blob, a) { const { herunterladen } = await import('./kern.js'); herunterladen(`${art} ${(a.anr || a.bez || 'Anlage').replace(/[^\w äöüÄÖÜß.-]+/g, '_')}.docx`, blob, blob.type); }
-A.glWord = async () => { const a = hol(AID), o = F.objektVon(a), k = o && hol(o.kunde); try { const W = await import('./word.js'); await wordHerunterladen('Geraeteaufstellung', await W.geraeteErzeugen(a, o, k, a.geraeteliste || [], F.typName(a.typ)), a); } catch (e) { toast(e.message, 'fehler'); } };
-A.mgWord = async () => { const a = hol(AID), o = F.objektVon(a), k = o && hol(o.kunde); try { const W = await import('./word.js'); await wordHerunterladen('Meldegruppenverzeichnis', await W.mgVerzeichnisErzeugen(a, o, k, F.gruppenVon(a), F.typName(a.typ)), a); } catch (e) { toast(e.message, 'fehler'); } };
+A.glWord = async () => { const a = hol(AID), o = F.objektVon(a), k = F.kundeVon(a); try { const W = await import('./word.js'); await wordHerunterladen('Geraeteaufstellung', await W.geraeteErzeugen(a, o, k, a.geraeteliste || [], F.typName(a.typ)), a); } catch (e) { toast(e.message, 'fehler'); } };
+A.mgWord = async () => { const a = hol(AID), o = F.objektVon(a), k = F.kundeVon(a); try { const W = await import('./word.js'); await wordHerunterladen('Meldegruppenverzeichnis', await W.mgVerzeichnisErzeugen(a, o, k, F.gruppenVon(a), F.typName(a.typ)), a); } catch (e) { toast(e.message, 'fehler'); } };
 A.glEinlesen = async () => {
   const f = await dateiWahl('.docx,.xlsx,.csv'); if (!f) return;
   try {
@@ -636,7 +636,7 @@ document.addEventListener('click', e => {
   if (e.target.matches('[data-posweg]')) e.target.closest('tr').remove();
 });
 A.auftragNeu = () => { if (!nichtFrei('auftraege')) auftragDialog(null); };
-A.laufzettelWord = async el => { const au = hol(el.dataset.id), a = hol(au.anlage), o = F.objektVon(a), k = o && hol(o.kunde); try { const W = await import('./word.js'); await wordHerunterladen('Laufzettel ' + (au.nummer || ''), await W.laufzettelErzeugen(au, a, o, k), a || {}); } catch (e) { toast(e.message, 'fehler'); } };
+A.laufzettelWord = async el => { const au = hol(el.dataset.id), a = hol(au.anlage), o = F.objektVon(a), k = F.auftragskundeVon(au); try { const W = await import('./word.js'); await wordHerunterladen('Laufzettel ' + (au.nummer || ''), await W.laufzettelErzeugen(au, a, o, k), a || {}); } catch (e) { toast(e.message, 'fehler'); } };
 A.auftragBearb = el => (!hol(el.dataset.id)?.intern && nichtFrei('auftraege')) || auftragDialog(el.dataset.id, hol(el.dataset.id)?.anlage || AID);
 
 // ---------------------------------------------------------------- Dokumente

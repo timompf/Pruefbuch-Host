@@ -12,8 +12,11 @@ const MAX = 50;
 function eintraege(art, kunde = '') {
   const KV = F.kundenVertrag(), ohne = kid => !F.kundeSichtbar(kid, KV), OV_ = ' · ohne Wartungsvertrag', OA = ' · ohne Anlage';
   if (art === 'kunde') return liste('kunde', F.kundeAktiv).map(k => ({ id: k.id, titel: k.name || '–', unter: [k.nr, F.anschrift(k)].filter(Boolean).join(' · ') + (ohne(k.id) ? (k.ausgeblendet ? ' · in der Klärungsliste ausgeblendet' : F.ohneAnlage(k.id, KV) ? OA : OV_) : ''), such: [k.name, k.nr, ...(k.nrs || []), F.anschrift(k)].join(' '), ohne: ohne(k.id) }));
-  if (art === 'objekt') return liste('objekt', o => !kunde || o.kunde === kunde).map(o => { const k = hol(o.kunde); return { id: o.id, titel: o.name || '–', unter: [kunde ? '' : k?.name, F.anschrift(o)].filter(Boolean).join(' · ') + (ohne(o.kunde) ? (F.ohneAnlage(o.kunde, KV) ? OA : OV_) : ''), such: [o.name, F.anschrift(o), k?.name, k?.nr].join(' '), ohne: ohne(o.kunde) }; });
-  return F.anlagen(a => !a.zusammengefuehrt).map(a => { const o = hol(a.objekt), kid = o?.kunde || a.kunde; return { a, o, kid }; }).filter(x => !kunde || x.kid === kunde).map(({ a, o, kid }) => { const k = hol(kid);
+  if (art === 'objekt') { const nur = kunde ? new Set(F.objekteVon(kunde).map(x => x.objekt.id)) : null;   // Objekte eines Kunden über die Verbindung (1.8.0)
+    return liste('objekt', o => !nur || nur.has(o.id)).map(o => { const KL = F.kundenVon(o), kid = KL[0]?.kunde || '', K = KL.map(v => hol(v.kunde)).filter(Boolean);
+      return { id: o.id, titel: o.name || '–', unter: [kunde ? '' : K.map(k => k.name).join(', '), F.anschrift(o)].filter(Boolean).join(' · ') + (kid && ohne(kid) ? (F.ohneAnlage(kid, KV) ? OA : OV_) : ''), such: [o.name, F.anschrift(o), ...K.flatMap(k => [k.name, k.nr])].join(' '), ohne: !!kid && ohne(kid) }; }); }
+  const nurA = kunde ? new Set(F.anlagenVon(kunde).map(a => a.id)) : null;   // Vertragskunde oder über das Objekt verbunden (1.8.0)
+  return F.anlagen(a => !a.zusammengefuehrt).map(a => { const o = hol(a.objekt), kid = F.kundeVon(a)?.id || ''; return { a, o, kid }; }).filter(x => !nurA || nurA.has(x.a.id)).map(({ a, o, kid }) => { const k = hol(kid);
     return { id: a.id, titel: k?.name || '–', unter: [o?.name, F.anschrift(o), a.bez || F.typName(a.typ), a.anr].filter(Boolean).join(' · ') + (ohne(kid) ? OV_ : ''), such: [k?.name, k?.nr, o?.name, F.anschrift(o), a.bez, F.typName(a.typ), a.anr, a.techniker].join(' '), ohne: ohne(kid) }; });
 }
 export function text(art, id) {
