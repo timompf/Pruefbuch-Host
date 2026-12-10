@@ -3,6 +3,7 @@
 import { esc, de, komma, zahl, bereiche } from './kern.js';
 import { hol, liste } from './speicher.js';
 import * as F from './fach.js';
+import { sigHtml, hatSig } from './signatur.js';
 import { notizenAusPruefung, protokollText } from './notizen.js';
 import { revText } from './revision.js';
 
@@ -46,7 +47,7 @@ function kopfBlock(titel, a, p, extra = []) {
     <div class="grid">${[['Objekt', o?.name], ['Anschrift', F.anschrift(o)], ['Anlage', a?.bez], ['Anlagennummer', a?.anr], ['Zentrale', [a?.hersteller, a?.modell].filter(Boolean).join(' ')], ['Standort', a?.standort], ['Vertragsart', a?.vertrag], ...extra, ['Revision', p ? revText(p) : '']]
       .filter(x => x[1]).map(([t, v]) => `<div><b>${esc(t)}:</b> ${esc(v)}</div>`).join('')}</div>`;
 }
-const sigs = (U = {}, rollen) => `<div class="sigs">${rollen.map(([r, t]) => `<div>${U[r] ? `<img src="${U[r].bild}" alt="">` : '<div class="leer"></div>'}<div class="linie">${esc(t)}${U[r] ? ': ' + esc(U[r].name) + ' · ' + esc(U[r].ts) : ''}</div></div>`).join('')}</div>`;
+const sigs = (U = {}, rollen) => `<div class="sigs">${rollen.map(([r, t]) => `<div>${U[r] ? `${sigHtml(U[r])}` : '<div class="leer"></div>'}<div class="linie">${esc(t)}${U[r] ? ': ' + esc(U[r].name) + ' · ' + esc(U[r].ts) : ''}</div></div>`).join('')}</div>`;
 
 // ---------------------------------------------------------------- Wartung / Inspektion
 export function pruefungHtml(p) {
@@ -162,7 +163,7 @@ export function einsatzHtml(e) {
   const beh = (e.behoben || []).map(hol).filter(Boolean);
   if (beh.length) h += `<h2>Behobene Mängel</h2><ul>${beh.map(m => `<li>${esc(F.mangelOrt(m))}: ${esc(m.text)}</li>`).join('')}</ul>`;
   if (e.neueMaengel?.trim()) h += `<h2>${e.art === 'sv' || e.art === 'abnahme' ? 'Mängel aus dem SV-Bericht' : 'Neue Mängel'}</h2><p>${esc(e.neueMaengel).replace(/\n/g, '<br>')}</p>`;
-  if ((e.personen || []).length) h += `<h2>Unterwiesene Personen</h2><div class="sigs" style="flex-wrap:wrap">${e.personen.map(p => `<div style="min-width:30%">${p.bild ? `<img src="${p.bild}" alt="">` : '<div class="leer"></div>'}<div class="linie">${esc(p.name)}${p.funktion ? ', ' + esc(p.funktion) : ''}</div></div>`).join('')}</div>`;
+  if ((e.personen || []).length) h += `<h2>Unterwiesene Personen</h2><div class="sigs" style="flex-wrap:wrap">${e.personen.map(p => `<div style="min-width:30%">${hatSig(p) ? `${sigHtml(p)}` : '<div class="leer"></div>'}<div class="linie">${esc(p.name)}${p.funktion ? ', ' + esc(p.funktion) : ''}</div></div>`).join('')}</div>`;
   h += sigs(e.unterschriften, [['techniker', e.art === 'unterweisung' ? 'Unterweisender' : 'Techniker'], ['kunde', 'Betreiber / Kunde']]);
   return seite(`${AR[e.art] || 'Einsatz'} ${de(e.datum)}`, h);
 }

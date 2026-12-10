@@ -5,6 +5,7 @@
 import { A, UI, $, $$, esc, de, heute, jetztIso, uid, dialog, frage, felder, lesen, pflicht, toast, sortDe } from './kern.js';
 import { S, hol, liste, speichere, loesche } from './speicher.js';
 import * as F from './fach.js';
+import { sigHtml, hatSig, sigBinden } from './signatur.js';
 import { einsatzHtml, drucken } from './protokoll.js';
 import { inRev, revZeile, revKnopf, revFassungen, revSigFehlt, revAbschlussFelder, sigAlt, revMarke } from './revision.js';
 
@@ -91,7 +92,7 @@ export function einsatzAnsicht(el, id) {
     <h2>Mängel</h2><p class="mut">Offene Mängel der Anlage, die bei diesem Einsatz behoben wurden, ankreuzen; sie werden beim Abschließen als abgestellt gekennzeichnet.</p>
     <div class="karte">${om.map(m => `<label class="check"><input type="checkbox" data-c="esMangel" data-id="${m.id}" ${(e.behoben || []).includes(m.id) ? 'checked' : ''}> ${esc(F.mangelOrt(m))}: ${esc(m.text)}</label>`).join('<br>') || '<span class="mut">keine offenen Mängel</span>'}</div>
     ${felder([['neueMaengel', 'Neue Mängel (je Zeile einer)', 'textlang', { zeilen: 2 }]], e, 'es-')}
-    <h2>Unterschriften${inRev(e) ? ' zur Revision (Techniker ist Pflicht)' : ''}</h2><div class="sigs">${[['techniker', 'Techniker'], ['kunde', 'Betreiber / Kunde']].map(([r, t]) => `<div class="sig">${e.unterschriften?.[r] && !sigAlt(e, e.unterschriften[r]) ? `<img src="${e.unterschriften[r].bild}" alt="Unterschrift"><small>${esc(e.unterschriften[r].name)} · ${esc(e.unterschriften[r].ts)}</small>` : '<div class="sigleer"></div>'}
+    <h2>Unterschriften${inRev(e) ? ' zur Revision (Techniker ist Pflicht)' : ''}</h2><div class="sigs">${[['techniker', 'Techniker'], ['kunde', 'Betreiber / Kunde']].map(([r, t]) => `<div class="sig">${e.unterschriften?.[r] && !sigAlt(e, e.unterschriften[r]) ? `${sigHtml(e.unterschriften[r])}<small>${esc(e.unterschriften[r].name)} · ${esc(e.unterschriften[r].ts)}</small>` : '<div class="sigleer"></div>'}
       <button class="b klein" data-a="esSign" data-r="${r}">${t} unterschreibt</button></div>`).join('')}</div>`;
   $$('#haupt [id^="es-"][data-k]').forEach(i => i.addEventListener('change', () => speichere('einsatz', EID, { [i.dataset.k]: i.value })));
   if (!ed) $$('#haupt input,#haupt select,#haupt textarea').forEach(i => { i.disabled = true; });
@@ -124,7 +125,7 @@ function personen(e) {
   const L = e.personen || [];
   return `<h2>Unterwiesene Personen</h2><div class="karte">${felder([['thema', 'Inhalte der Unterweisung', 'textlang', { zeilen: 2, platz: 'Bedienung der BMZ, Verhalten bei Alarm und Störung, Einweisung der Feuerwehr, Betriebsbuch …' }]], e, 'es-')}
     <table class="liste eng"><thead><tr><th>Name</th><th>Funktion</th><th>Unterschrift</th><th></th></tr></thead><tbody>
-    ${L.map((p, i) => `<tr><td>${esc(p.name)}</td><td>${esc(p.funktion || '')}</td><td>${p.bild ? `<img src="${p.bild}" alt="Unterschrift" class="sigklein">` : `<button class="b mini" data-a="esPersonSign" data-i="${i}">Unterschreiben</button>`}</td><td><button class="b mini" data-a="esPersonWeg" data-i="${i}">×</button></td></tr>`).join('')}</tbody></table>
+    ${L.map((p, i) => `<tr><td>${esc(p.name)}</td><td>${esc(p.funktion || '')}</td><td>${hatSig(p) ? `${sigHtml(p)}` : `<button class="b mini" data-a="esPersonSign" data-i="${i}">Unterschreiben</button>`}</td><td><button class="b mini" data-a="esPersonWeg" data-i="${i}">×</button></td></tr>`).join('')}</tbody></table>
     <button class="b klein" data-a="esPersonNeu">＋ Person</button><p class="mut klein">Wer nicht unterschreibt, bekommt im Ausdruck eine leere Unterschriftszeile.</p></div>`;
 }
 const setz = f => speichere('einsatz', EID, f);
@@ -155,10 +156,10 @@ A.esPersonNeu = async () => { const x = await dialog('Person', `<div class="rast
 A.esPersonWeg = el => { const L = [...(hol(EID).personen || [])]; L.splice(+el.dataset.i, 1); setz({ personen: L }); UI.neuZeichnen(); };
 async function signieren(titel, name) {
   return dialog(titel, `${felder([['name', 'Name', 'text', { pflicht: true, std: name }]])}<canvas id="sigc" width="600" height="200" class="sigflaeche" aria-label="Unterschriftsfeld"></canvas><button type="button" class="b klein" id="sigl">Löschen</button>`, {
-    beiOk: d => { pflicht(d); if (d._sig.leer()) throw new Error('Bitte unterschreiben.'); return { name: lesen(d).name, bild: d._sig.bild(), ts: jetztIso(), sid: uid('u') }; }
+    beiOk: d => { pflicht(d); if (d._sig.leer()) throw new Error('Bitte unterschreiben.'); return { name: lesen(d).name, ...sigBinden(d._sig.striche(), 'einsatz:' + EID), sid: uid('u') }; }
   });
 }
-A.esPersonSign = async el => { const L = [...(hol(EID).personen || [])], p = L[+el.dataset.i], s = await signieren('Unterschrift ' + p.name, p.name); if (s) { L[+el.dataset.i] = { ...p, bild: s.bild, ts: s.ts, sid: s.sid }; setz({ personen: L }); UI.neuZeichnen(); } };
+A.esPersonSign = async el => { const L = [...(hol(EID).personen || [])], p = L[+el.dataset.i], s = await signieren('Unterschrift ' + p.name, p.name); if (s) { L[+el.dataset.i] = { ...p, striche: s.striche, h: s.h, geraet: s.geraet, ts: s.ts, sid: s.sid }; setz({ personen: L }); UI.neuZeichnen(); } };
 A.esSign = async el => { const r = el.dataset.r, s = await signieren(r === 'techniker' ? 'Unterschrift Techniker' : 'Unterschrift Betreiber', r === 'techniker' ? S.benutzer.name : ''); if (s) { setz({ unterschriften: { ...(hol(EID).unterschriften || {}), [r]: s } }); UI.neuZeichnen(); } };
 A.esDruck = () => { const e = hol(EID); drucken((e.status === 'abgeschlossen' && e.protokoll) || einsatzHtml(e)); };
 A.esWeg = async () => { const e = hol(EID); if (e.rev || e.rev_nr) { toast('Ein schon einmal abgeschlossener Einsatz wird nicht gelöscht.', 'fehler'); return; } if (await frage('Einsatz löschen', 'Diesen Einsatz löschen?', 'Löschen')) { loesche(EID); const au = e.auftrag && hol(e.auftrag); if (au?.intern && !liste('einsatz', x => x.auftrag === au.id && x.id !== e.id).length) loesche(au.id); location.hash = `#/anlage/${e.anlage}/vorgaenge`; } };
@@ -171,7 +172,7 @@ A.esAbschluss = async () => {
   if (e.art === 'abnahme' && !e.svName?.trim()) fehlt.push('Sachverständiger');
   if (e.art === 'abnahme' && !e.svDatum) fehlt.push('Datum des SV-Berichts');
   if (!gilt(e.unterschriften?.techniker)) fehlt.push(inRev(e) ? 'neue Unterschrift des Technikers (Revision)' : 'Unterschrift des Technikers');
-  if ((e.art === 'uebergabe' || e.art === 'unterweisung') && !gilt(e.unterschriften?.kunde) && !(e.personen || []).some(p => p.bild && !sigAlt(e, p))) fehlt.push('Unterschrift des Betreibers oder einer unterwiesenen Person');
+  if ((e.art === 'uebergabe' || e.art === 'unterweisung') && !gilt(e.unterschriften?.kunde) && !(e.personen || []).some(p => hatSig(p) && !sigAlt(e, p))) fehlt.push('Unterschrift des Betreibers oder einer unterwiesenen Person');
   if ((e.anforderungen || []).some(x => x.status === 'offen')) fehlt.push('offene Montage-Anforderungen');
   if (fehlt.length) { toast('Vor dem Abschluss fehlt noch: ' + fehlt.join(', '), 'fehler'); return; }
   if (revSigFehlt(e)) { toast('Die Revision braucht eine neue Unterschrift des Technikers.', 'fehler'); return; }
