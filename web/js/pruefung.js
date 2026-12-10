@@ -237,6 +237,9 @@ function melder(c, p, a) {
         const cls = e?.e ? (e.e === 'np' || e.e === 'pnm' ? 'np' : e.e) : f ? 'frueher' : '';
         return `<button class="mz ${cls}" data-a="prMelder" data-k="${k}" title="MG ${g.mg} / Melder ${m.nr} · ${esc(F.melderTypName(art))}${m.ort ? ' · ' + esc(m.ort) : ''}${e?.ts ? ' · ' + esc(e.ts) : ''}${e?.q ? ' · aus ' + esc(e.q) : ''}${f ? ` · geprüft Q${f.q}` : ''}">${e?.e === 'ok' ? '✓' : e?.e === 'mangel' ? '✗' : e?.e ? '–' : f ? 'Q' + f.q : m.nr}</button>`; }).join('')}</div></div>`).join('')}</div>
     ${G.length ? '' : '<p class="leer">Diese Anlage hat noch keine Meldegruppen. Lege sie unter Anlagentechnik an oder importiere sie.</p>'}`;
+  if (Object.keys(E).length) import('./kontrollliste.js').then(m => { if (c.isConnected && !c.querySelector('#kontrollliste')) m.kontrollBlock(c, hol(p.id)); });   // Kontrollliste (seit 1.7.0)
+  const U = new Set(Object.entries(p).filter(([k, v]) => k.startsWith('u_') && v).flatMap(([k, v]) => Object.entries(v).filter(([, x]) => x).map(([nr]) => `${k.slice(2)}/${nr}`)));
+  for (const b of c.querySelectorAll('.mz[data-k]')) if (U.has(b.dataset.k)) { b.classList.add('unsicher'); b.title += ' · erneut prüfen'; }
 }
 A.prModus = el => { MK.modus = el.value; };
 /** einen Melder setzen; quelle: '' (Klick) | 'Schnittstelle' | 'Ereignisspeicher' */
@@ -256,7 +259,9 @@ export function melderSetzen(pid, key, e, { ts = jetztIso(), quelle = '' } = {})
 A.prMelder = async el => {
   const p = hol(PID), k = el.dataset.k, E = melderErg(p), cur = E[k]?.e || '';
   let neu = MK.modus;
-  if (neu === cur) neu = '';                  // gleicher Modus erneut: zurücknehmen
+  const [umg, unr] = k.split('/'), uf = p['u_' + umg], unsicher = !!uf?.[unr];
+  if (neu === cur && !unsicher) neu = '';                  // gleicher Modus erneut: zurücknehmen (unsichere Melder werden neu geprüft)
+  if (unsicher) { const n = { ...uf }; delete n[unr]; speichere('pruefung', PID, { ['u_' + umg]: n }); }
   if (neu === 'mangel') {
     const [mg, nr] = k.split('/').map(Number);
     const da = liste('mangel', x => x.anlage === p.anlage && F.istOffen(x) && x.bezug?.typ === 'melder' && x.bezug.mg === mg && x.bezug.nr === nr && !p.abgestellt?.[x.id]);

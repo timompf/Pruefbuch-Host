@@ -225,7 +225,7 @@ function lgOrt(r){  /* → {mg,nr} oder null */
    Hertek: Ereignisspeicher-Export (Excel, Abschnitt mit Datum, Zeit, MG, Meldernummer, Teilnehmerstatus)
    Melder ohne Nummer (z. B. FSE „99“) zählen, wenn die Gruppe genau einen Melder hat. Sonst: allgemeine Zeilenauswertung (lgParse). */
 const lgSt=t=>{const s=String(t||"");return LG_ST.test(s)&&!LG_NEIN.test(s)||/test-?alarm/i.test(s)&&!LG_NEIN.test(s);};
-function lgCsvH(text){const Z=hvZeilen(text),R={zeilen:0,status:0,ohneOrt:0,ohneZeit:0,ev:[],fmt:""};
+function lgCsvH(text,bezug){const Z=hvZeilen(text),R={zeilen:0,status:0,ohneOrt:0,ohneZeit:0,ev:[],fmt:""};
  let k=Z.findIndex(z=>/^"?Lfd\.? ?Nr\.?"?;"?Element"?;/i.test(z));
  if(k>=0){R.fmt="Hekatron EventBuffer";const K=hvSplit(Z[k],";"),ix=re=>K.findIndex(c=>re.test(c)),iE=ix(/^element$/i),iN=ix(/^nummer$/i),iZ=ix(/^zustand$/i),iD=ix(/^datum/i);
   Z.slice(k+1).forEach(z=>{if(!z.trim())return;R.zeilen++;const c=hvSplit(z,";");if(!/meldergruppe|melder/i.test(c[iE]||""))return;if(!lgSt(c[iZ]))return;R.status++;
@@ -237,13 +237,13 @@ function lgCsvH(text){const Z=hvZeilen(text),R={zeilen:0,status:0,ohneOrt:0,ohne
    const g=String(c[i1]||"").match(/gruppe\s*:?\s*0*(\d{1,4})/i),n=String(c[i2]||"").match(/melder\s*:?\s*0*(\d{1,3})/i)||String(c[i1]||"").match(/melder\s*:?\s*0*(\d{1,3})/i);
    if(!g){R.ohneOrt++;return;}const ts=lgZeit(`${c[iD]||""} ${c[iU]||""}`).ts;if(!ts)R.ohneZeit++;
    R.ev.push({ts,mg:+g[1],nr:n?+n[1]:null,st:c[iE],zeile:z.slice(0,200)});});
-  lgJahrFolge(R.ev);return R;}
+  lgJahrFolge(R.ev,bezug);return R;}
  return null;}
 /* Datum ohne Jahr (Esser): Der Speicher deckt höchstens ein Jahr ab. Die größte Lücke im Kalender trennt Ende und Anfang;
    das Ende liegt nicht nach heute. So bekommen Einträge vor und nach dem Jahreswechsel das richtige Jahr. */
-function lgJahrFolge(E){const T=[...new Set(E.filter(e=>e.ts).map(e=>+e.ts.slice(5,7)*32+ +e.ts.slice(8,10)))].sort((a,b)=>a-b);if(!T.length)return;
+function lgJahrFolge(E,bezug){const T=[...new Set(E.filter(e=>e.ts).map(e=>+e.ts.slice(5,7)*32+ +e.ts.slice(8,10)))].sort((a,b)=>a-b);if(!T.length)return;
  let gi=T.length-1,gap=T[0]+12*32-T[T.length-1];for(let i=0;i<T.length-1;i++)if(T[i+1]-T[i]>gap){gap=T[i+1]-T[i];gi=i;}
- const ende=T[gi],start=T[(gi+1)%T.length],h=new Date(),heute=(h.getMonth()+1)*32+h.getDate(),jEnde=ende<=heute?h.getFullYear():h.getFullYear()-1;
+ const ende=T[gi],start=T[(gi+1)%T.length],h=bezug&&typeof bezug.getFullYear==='function'?bezug:new Date(),heute=(h.getMonth()+1)*32+h.getDate(),jEnde=ende<=heute?h.getFullYear():h.getFullYear()-1;
  E.forEach(e=>{if(!e.ts)return;const v=+e.ts.slice(5,7)*32+ +e.ts.slice(8,10),j=start<=ende?jEnde:(v>=start?jEnde-1:jEnde);e.ts=j+e.ts.slice(4);});}
 function lgXlsx(blaetter){for(const b of blaetter){const rows=b.rows||[];const k=rows.findIndex(r=>{const L=r.map(x=>xk(x));return L.includes("datum")&&L.includes("mg")&&(L.includes("meldernummer")||L.includes("melder"))&&(L.includes("teilnehmerstatus")||L.includes("status")||L.includes("ereignis"));});
  if(k<0)continue;const K=rows[k].map(x=>xk(x)),i=n=>K.indexOf(n),iD=i("datum"),iZ=i("zeit")>=0?i("zeit"):i("uhrzeit"),iM=i("mg"),iN=i("meldernummer")>=0?i("meldernummer"):i("melder"),
@@ -478,21 +478,23 @@ async function logLesen(f) {
   R.ev.forEach(e => { e.pruef = true; });
   return R;
 }
-export async function ereignisImportDialog(aid, pid) {
+export async function ereignisImportDialog(aid, pid, { nurSpeichern = false } = {}) {
   const p = pid && hol(pid), a = hol(aid);
   const ok = await dialog(pid ? 'Geprüfte Melder aus dem Ereignisspeicher' : 'Ereignisspeicher importieren', `<p class="mut">Erkannt werden: Esser Ereignisspeicher (CSV), Hekatron EventBuffer und Revisionsliste (CSV/XML), Hertek Ereignisspeicher (Excel), Notifier-Ausdruck (Text) und allgemeine Textprotokolle.
     Gezählt werden Feuer-, Test- und Revisionsalarme mit Gruppe und Melder; Gruppenmeldungen nur, wenn die Gruppe genau einen Melder hat. „Alarm simulieren“, Störungen und Rückstellungen zählen nicht.</p>
     <p><input type="file" id="ei-datei" accept=".csv,.txt,.log,.xlsx,.xml"></p><div id="ei-info"></div>
-    ${pid ? `<fieldset class="feld"><legend>Zeitraum</legend><label class="radio"><input type="radio" name="eiz" value="tage" checked> nur Wartungstage dieser Prüfung (${esc((p.tage || []).map(de).join(', '))})</label><label class="radio"><input type="radio" name="eiz" value="alle"> gesamter Ereignisspeicher</label></fieldset>` : ''}`, {
+    ${pid && !nurSpeichern ? `<fieldset class="feld"><legend>Zeitraum</legend><label class="radio"><input type="radio" name="eiz" value="tage" checked> nur Wartungstage dieser Prüfung (${esc((p.tage || []).map(de).join(', '))})</label><label class="radio"><input type="radio" name="eiz" value="alle"> gesamter Ereignisspeicher</label></fieldset>` : ''}`, {
     breit: true, okText: pid ? 'Melder übernehmen' : 'Importieren', beiOk: d => {
       const R = d._R; if (!R) throw new Error('Bitte zuerst eine Datei wählen.');
       const rid = speichere('ereignisse', null, { anlage: aid, pruefung: pid || null, quelle: 'Ereignisspeicher', fmt: R.fmt || '', datei: d._name, zeit: jetztIso(), ev: R.ev.slice(0, 20000) });
-      if (!pid) { toast(`${R.ev.length} Ereignisse gespeichert.`); return rid; }
+      if (!pid || nurSpeichern) { toast(`${R.ev.length} Ereignisse gespeichert.`); return rid; }
       const alle = $('input[name=eiz]:checked', d)?.value === 'alle', tage = new Set(p.tage || []);
       const G = new Map((a.gruppen || []).map(g => [g.mg, g]));
       let n = 0, unbekannt = 0, gruppe = 0, ausser = 0;
       return import('./pruefung.js').then(m => {
-        for (const e of R.ev) {
+        // je Melder zählt nur die erste Auslösung (seit 1.7.0); Ereignisse in zeitlicher Reihenfolge, damit die Prüfreihenfolge stimmt
+        const fruehe = new Map(); for (const e of R.ev) { const k = `${e.mg}/${e.nr}`; if (e.nr == null || !fruehe.has(k) || String(e.ts) < String(fruehe.get(k).ts)) fruehe.set(e.nr == null ? k + '#' + fruehe.size : k, e); }
+        for (const e of [...fruehe.values()].sort((x, y) => String(x.ts).localeCompare(String(y.ts)))) {
           if (!alle && !tage.has(String(e.ts).slice(0, 10))) { ausser++; continue; }
           const g = G.get(e.mg); let nr = e.nr;
           if (nr == null && g && (g.melder || []).length === 1) nr = g.melder[0].nr; else if (nr == null) { gruppe++; continue; }
