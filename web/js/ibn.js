@@ -152,6 +152,9 @@ function dokKontext(p0, m) {
     ...(eu ? { unterweisung: { datum: eu.datum, dauer: eu.dauer, unterweisender: eu.unterweisender || eu.techniker, qualifikation: eu.qualifikation, personen: eu.personen || [], punkte: punkte(eu), bemerkungen: bem(eu) } } : {}),
     ...(eue ? { uebergabePhase: { datum: eue.datum, uebergebender: eue.uebergebender || eue.techniker, uebernehmender: eue.uebernehmender, punkte: punkte(eue) } } : {}),
     ...(ud ? { unterweisungDok: { datum: ud.fertig, rev: ud.rev } } : {}),
+    ...(() => { const eab = ph('abnahme') || ph('sv'), mz = m => ({ ort: F.mangelOrt(m), text: m.text, art: m.art, datum: m.datum, quelle: m.quelle || '', status: m.status }), lebend = m => m.status !== 'geloescht';   // 1.9.0 (B7)
+      return { ibnMaengel: liste('mangel', m => (m.vorgang === p.id || m.pruefung === p.id) && lebend(m)).map(mz), maengel: liste('mangel', m => m.anlage === a.id && F.istOffen(m)).map(mz),
+        ...(eab ? { abnahme: { datum: eab.datum, svName: eab.svName, svDatum: eab.svDatum, svErgebnis: eab.svErgebnis, maengel: liste('mangel', m => m.vorgang === eab.id && lebend(m)).map(mz), bemerkungen: bem(eab) } } : {}) }; })(),
     steuer: listeEntwurf(p, 'steuer', a).filter(x => x.entwurf), komponenten: listeEntwurf(p, 'geraeteliste', a).filter(x => x.entwurf) };
 }
 /** Plan-Kontext der IBN: Melder aus dem Entwurf, geprüft = Ergebnisse dieser Prüfung */
