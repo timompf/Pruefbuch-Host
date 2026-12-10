@@ -69,6 +69,12 @@ try:
         pruefe(s == 200 and len(x.get("seiten", [])) == 2, "2-seitige PDF ergibt zwei Seitenbilder", (s, x))
     else:
         pruefe(s in (422, 501) and "Ghostscript" in (x.get("fehler") or ""), "ohne Ghostscript klare Fehlermeldung statt Absturz", (s, x))
+    sys.path.insert(0, os.path.join(os.path.dirname(hier), "lib")); import pdfwandler
+    pdfwandler.EIGEN["gs"] = "/nicht/vorhanden/gs"
+    try:
+        pdfwandler.pdf_seiten(pdf); pruefe(False, "ohne Ghostscript: KeinGhostscript")
+    except pdfwandler.KeinGhostscript as e:
+        pruefe("Ghostscript" in str(e), "ohne Ghostscript klare Fehlermeldung statt Absturz")
     png = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")
     s, x = req(U.host, "/api/plan/seiten?anlage=a1&name=Bild.png", None, U.tok["tom"], "POST", roh=png)
     pruefe(s == 200 and len(x.get("seiten", [])) == 1, "Bild (PNG) ergibt eine Seite", (s, x))

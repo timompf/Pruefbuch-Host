@@ -1162,6 +1162,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.benutzer(m, teile[1] if len(teile) > 1 else "", ich)
         if a == "dateien":
             return self.dateien(m, teile[1] if len(teile) > 1 else "", q, ich)
+        if a == "plan" and len(teile) > 1 and teile[1] == "seiten" and m == "POST":
+            return self.plan_seiten(q, ich)
         if a == "konflikte":
             return self.konflikte(m, teile[1] if len(teile) > 1 else "", ich)
         if a == "sicherung":
@@ -1527,6 +1529,44 @@ class Handler(BaseHTTPRequestHandler):
         return self.antwort(200, {"ok": True})
 
     # --- Dateien
+    def plan_seiten(self, q, ich):
+        """Planbibliothek (1.7.0): hochgeladene PDF → Seitenbilder (PNG), Bild → eine Seite. Legt die Seiten als Dateien (kat „Plan“) ab."""
+        self.darf(ich, 1)
+        d = db()
+        g = lambda k, s="": (q.get(k) or [s])[0]
+        anlage = g("anlage")
+        V = sicht(d, ich)
+        if not anlage or (V is not None and anlage not in V):
+            raise Fehler(403, "Diese Anlage ist für dich nicht freigegeben.")
+        name = (g("name").strip() or "Plan")[:160]
+        inhalt = self.body(int(cfg["max_upload_mb"]) * 1048576)
+        if inhalt[:5] == b"%PDF-":
+            import pdfwandler
+            try:
+                bilder = pdfwandler.pdf_seiten(inhalt)
+            except pdfwandler.KeinGhostscript as e:
+                raise Fehler(422, str(e))
+            except Exception as e:      # Zeitlimit, Fehler von Ghostscript
+                raise Fehler(422, "Die PDF konnte nicht gewandelt werden (%s)." % e)
+            seiten = [(b, "png") for b in bilder]
+        elif inhalt[:8] == b"\x89PNG\r\n\x1a\n":
+            seiten = [(inhalt, "png")]
+        elif inhalt[:3] == b"\xff\xd8\xff":
+            seiten = [(inhalt, "jpg")]
+        else:
+            raise Fehler(422, "Pläne bitte als PDF oder Bild (PNG/JPG) hochladen.")
+        bezug = ("plan:" + g("plan")) if ID_OK.match(g("plan") or "-") else ""
+        ids = []
+        for i, (b, endung) in enumerate(seiten):
+            nid = "f" + uuid.uuid4().hex
+            datei_schreiben(datei_pfad(nid), b)
+            d.execute("INSERT INTO dateien(id,anlage,name,endung,kat,bezug,groesse,sha,von,zeit,meta) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+                      (nid, anlage[:64], "%s – Seite %d.%s" % (name.rsplit(".", 1)[0], i + 1, endung), endung, "Plan", bezug[:120], len(b), hashlib.sha256(b).hexdigest(), ich["name"], jetzt(),
+                       json.dumps({"planseite": i + 1}, ensure_ascii=False)))
+            ids.append(nid)
+        K.zustand["dateien"] = True
+        return self.antwort(200, {"seiten": ids})
+
     def dateien(self, m, fid, q, ich):
         d = db()
         g = lambda k, s="": (q.get(k) or [s])[0]
