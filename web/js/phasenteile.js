@@ -6,6 +6,7 @@ import * as F from './fach.js';
 import * as PH from './phasen.js';
 import * as NO from './notizen.js';
 import * as AG from './aufgaben.js';
+import * as CL from './checklisten.js';
 import * as PE from './planeditor.js';
 import * as AB from './auftragsbuch.js';
 
@@ -48,6 +49,7 @@ const TEILE = {
     $('#ph-dokliste').innerHTML = (fehler ? `<p class="mut klein">${esc(fehler)}</p>` : '') + (Z.length ? `<ul class="schlicht">${Z.map(f => `<li data-datei="${esc(f.id)}"><a href="#" data-a="phDateiAuf" data-id="${esc(f.id)}">${esc(f.name)}</a> <small class="mut">${esc(f.kat || '')}</small>${f.warte ? ' <span class="marke gelb">wartet auf Upload</span>' : ''}${darf() && !f.warte ? ` <button class="b mini gefahr" data-a="phDateiWeg" data-id="${esc(f.id)}">entfernen</button>` : ''}</li>`).join('')}</ul>` : '<p class="leer">Noch keine Dokumente.</p>');
   },
   aufgaben(d, au, ph) { aufgabenListe(d, au, ph.id, darf()); },
+  checkliste(d, au, ph) { checkliste(d, ph); },
   notizen(d) { notizen(d, 'frei', 'Notizen', 'Freitext, erscheint nicht im Protokoll.'); },
   bemerkungen(d) { notizen(d, 'protokoll', 'Bemerkungen', 'Erscheinen im Protokoll dieser Phase unter „Bemerkungen“.'); },
   maengel(d, au, ph) {
@@ -130,3 +132,28 @@ A.agTerminNeu = async el => {   // 1.9.0 (B11): Termin aus dem Aufgabendialog an
   const t = tid && hol(tid); if (!t) return;   // eine neue Serie liefert die Serie, nicht einen Termin
   s.insertAdjacentHTML('beforeend', `<option value="${esc(tid)}">${de(t.datum)}${t.zeit ? ' ' + esc(t.zeit) : ''} · ${esc(t.art || '')}</option>`); s.value = tid;
 };
+
+// ---------------------------------------------------------------- Checkliste Unterweisung / Übergabe (B10)
+export const ckListe = ph => ph.art === 'unterweisung' ? 'unterweisung' : 'uebergabe';
+export const ckVorgabe = ph => CL.vorgabeFuer(ckListe(ph), CL.anlagenart(hol(ph.anlage)), hol('checklisten') || {});
+function checkliste(d, ph) {
+  const v = hol(ph.id), ed = darf(), S_ = CL.checklisteStand(v, ckVorgabe(ph)), n = S_.flatMap(g => g.punkte).filter(p => p.an).length;
+  d.innerHTML = `<div class="karte" id="ph-checkliste"><div class="titelzeile"><h3>Checkliste ${ph.art === 'unterweisung' ? 'Unterweisung' : 'Übergabe'} <small class="mut">${n} angehakt</small></h3></div>
+    <p class="mut klein">Nur angehakte Punkte erscheinen im ${ph.art === 'unterweisung' ? 'Unterweisungsprotokoll' : 'Übergabebericht'}. <span class="marke rot">P</span> Norm-Pflicht (vorangekreuzt, abwählen mit Begründung) · <span class="marke gelb">P-TAB</span> Pflicht laut TAB · <span class="marke grau">E</span> Empfehlung</p>
+    ${S_.map(gr => `<fieldset class="ck-gruppe"><legend>${esc(gr.gruppe)}</legend>${gr.punkte.map(p => `<div class="ck-punkt" data-punkt="${esc(p.id)}"><label class="check"><input type="checkbox" data-c="ckAn" data-id="${esc(p.id)}" ${p.an ? 'checked' : ''} ${ed ? '' : 'disabled'}> <span class="marke ${p.kat === 'P' ? 'rot' : p.kat === 'P-TAB' ? 'gelb' : 'grau'}">${esc(p.kat)}</span> ${esc(p.text)}</label>${p.norm ? ` <small class="mut">${esc(p.norm)}</small>` : ''}${p.grund && !p.an ? ` <small class="mut ck-grund">abgewählt: ${esc(p.grund)}</small>` : ''}${p.frei && ed ? ` <button class="b mini" data-a="ckWeg" data-id="${esc(p.id)}">entfernen</button>` : ''}</div>`).join('')}</fieldset>`).join('')}
+    ${ed ? `<div class="knopfreihe ck-neu"><input id="ck-neu-text" maxlength="300" placeholder="Weiterer Punkt …"><select id="ck-neu-gruppe">${S_.map(g => `<option>${esc(g.gruppe)}</option>`).join('')}${S_.some(g => g.gruppe === 'Weitere Punkte') ? '' : '<option>Weitere Punkte</option>'}</select><button class="b" data-a="ckNeu">＋ Punkt</button></div>` : ''}</div>`;
+}
+const ckArt = () => PH_.quelle === 'einsatz' ? 'einsatz' : 'pruefung';
+A.ckAn = async el => {
+  const id = el.dataset.id, p = CL.checklisteStand(hol(PH_.id), ckVorgabe(PH_)).flatMap(g => g.punkte).find(x => x.id === id); if (!p) return;
+  const alt = hol(PH_.id)?.['ck_' + id] || {};
+  if (el.checked) { speichere(ckArt(), PH_.id, CL.punktFeld(id, { ...alt, an: true, grund: '' })); UI.neuZeichnen(); return; }
+  let grund = '';
+  if (p.kat === 'P') {
+    grund = await dialog('Pflichtpunkt abwählen', `<p>${esc(p.text)}</p>${felder([['grund', 'Begründung (erscheint nicht im Protokoll)', 'textlang', { pflicht: true, zeilen: 2, max: 300 }]], {}, 'ck-')}`, { okText: 'Abwählen', beiOk: d => { const g = lesen(d).grund; CL.abwahlPruefen(p, g); return g; } });
+    if (!grund) { el.checked = true; return; }
+  }
+  speichere(ckArt(), PH_.id, CL.punktFeld(id, { ...alt, an: false, grund })); UI.neuZeichnen();
+};
+A.ckNeu = () => { const t = $('#ck-neu-text')?.value.trim(); if (!t) return; speichere(ckArt(), PH_.id, CL.freierPunkt(t, $('#ck-neu-gruppe')?.value || '', uid())); UI.neuZeichnen(); };
+A.ckWeg = async el => { if (await frage('Punkt entfernen', 'Diesen eigenen Punkt entfernen?', 'Entfernen')) { speichere(ckArt(), PH_.id, { ['ck_' + el.dataset.id]: null }); UI.neuZeichnen(); } };

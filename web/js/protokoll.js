@@ -7,6 +7,7 @@ import * as ST from './stamm.js';
 import { sigHtml, hatSig } from './signatur.js';
 import { notizenAusPruefung, protokollText } from './notizen.js';
 import { revText } from './revision.js';
+import * as CL from './checklisten.js';
 
 const CSS = `@page{size:A4;margin:14mm 12mm 16mm}body{font:10pt/1.35 system-ui,-apple-system,"Segoe UI",Arial,sans-serif;color:#111;margin:0;padding:12px}
 h1{font-size:15pt;margin:0 0 2px}h2{font-size:11.5pt;margin:14px 0 4px;border-bottom:1.5px solid #333;padding-bottom:2px;break-after:avoid}h3{font-size:10.5pt;margin:8px 0 3px}
@@ -160,7 +161,14 @@ export function einsatzHtml(e) {
   if (e.art === 'sv' || e.art === 'abnahme') h += `<h2>${e.art === 'abnahme' ? 'Abnahme durch den Sachverständigen' : 'Sachverständigenprüfung'}</h2><div class="grid">${[['Sachverständiger', e.svName], ['Datum des Berichts', de(e.svDatum)], ['Ergebnis laut Bericht', e.svErgebnis]].filter(x => x[1]).map(([t, v]) => `<div><b>${t}:</b> ${esc(v)}</div>`).join('')}</div>`;
   for (const [k, t] of [['grund', 'Auftrag / Grund'], ['arbeiten', 'Durchgeführte Arbeiten'], ['material', 'Material (bisherige Angabe)'], ['ergebnis', 'Ergebnis'], ['thema', 'Inhalte der Unterweisung']]) if (e[k]) h += `<h2>${t}</h2><p>${esc(e[k]).replace(/\n/g, '<br>')}</p>`;
   if ((e.anforderungen || []).length) h += `<h2>Montage: Anforderungen und Zeitplan</h2><table><tr><th>Anforderung</th><th>Art</th><th>Termin</th><th>Beteiligte</th><th>Status</th></tr>${e.anforderungen.map(x => `<tr><td>${esc(x.t)}</td><td>${esc(x.art)}</td><td>${de(x.termin)} ${esc(x.zeit || '')}</td><td>${esc(x.beteiligte || '')}</td><td>${esc(x.status)}</td></tr>`).join('')}</table>`;
-  if (e.art === 'uebergabe') { const U = e.checkliste || ['Unterweisung des Betreibers durchgeführt', 'Betriebs- und Bedienungsanleitung übergeben', 'Betriebsbuch angelegt und übergeben', 'Zugangsmittel (Schlüssel, Passwörter) übergeben', 'Revisionsunterlagen / Dokumentation übergeben', 'Feuerwehrlaufkarten übergeben', 'Instandhaltungsvertrag angeboten']; h += `<h2>Übergabe</h2><table>${U.map((t, i) => `<tr><td>${(e.checks || [])[i] ? '☒' : '☐'}</td><td>${esc(t)}</td></tr>`).join('')}</table>`; }
+  const altCk = (e.checks || []).some(Boolean) && !Object.keys(e).some(k => k.startsWith('ck_'));
+  if (e.art === 'uebergabe' && altCk) { const U = e.checkliste || ['Unterweisung des Betreibers durchgeführt', 'Betriebs- und Bedienungsanleitung übergeben', 'Betriebsbuch angelegt und übergeben', 'Zugangsmittel (Schlüssel, Passwörter) übergeben', 'Revisionsunterlagen / Dokumentation übergeben', 'Feuerwehrlaufkarten übergeben', 'Instandhaltungsvertrag angeboten']; h += `<h2>Übergabe</h2><table>${U.map((t, i) => `<tr><td>${(e.checks || [])[i] ? '☒' : '☐'}</td><td>${esc(t)}</td></tr>`).join('')}</table>`; }
+  if (e.art === 'unterweisung' || e.art === 'uebergabe') {   // 1.9.0 (B10): Angaben und nur die angehakten Punkte der Checkliste
+    const A_ = e.art === 'unterweisung' ? [['Dauer', e.dauer ? e.dauer + ' h' : ''], ['Unterweisender', e.unterweisender || e.techniker], ['Qualifikation', e.qualifikation]] : [['Übergebender', e.uebergebender || e.techniker], ['Übernehmender', e.uebernehmender]];
+    if (A_.some(x => x[1])) h += `<div class="grid">${A_.filter(x => x[1]).map(([t, v]) => `<div><b>${t}:</b> ${esc(v)}</div>`).join('')}</div>`;
+    if (!altCk) { const D = CL.fuerDokument(CL.checklisteStand(e, CL.vorgabeFuer(e.art === 'unterweisung' ? 'unterweisung' : 'uebergabe', CL.anlagenart(a), hol('checklisten') || {})));
+      if (D.length) h += `<h2>${e.art === 'unterweisung' ? 'Inhalte der Unterweisung' : 'Punkte der Übergabe'}</h2>${D.map(g => `<h3>${esc(g.gruppe)}</h3><ul>${g.punkte.map(t => `<li>${esc(t)}</li>`).join('')}</ul>`).join('')}`; }
+  }
   const beh = (e.behoben || []).map(hol).filter(Boolean);
   if (beh.length) h += `<h2>Behobene Mängel</h2><ul>${beh.map(m => `<li>${esc(F.mangelOrt(m))}: ${esc(m.text)}</li>`).join('')}</ul>`;
   if (e.neueMaengel?.trim()) h += `<h2>${e.art === 'sv' || e.art === 'abnahme' ? 'Mängel aus dem SV-Bericht' : 'Neue Mängel'} (bisherige Angabe)</h2><p>${esc(e.neueMaengel).replace(/\n/g, '<br>')}</p>`;
@@ -168,7 +176,7 @@ export function einsatzHtml(e) {
   if (pm.length) h += `<h2>${e.art === 'sv' || e.art === 'abnahme' ? 'Mängel aus dem SV-Bericht' : 'Mängel'}</h2><ul>${pm.map(m => `<li>${esc(F.mangelOrt(m))}: ${esc(m.text)}</li>`).join('')}</ul>`;
   const bem = protokollText(notizenAusPruefung(e));   // 1.9.0: Bemerkungen der Phase
   if (bem) h += `<h2>Bemerkungen</h2><p>${esc(bem).replace(/\n/g, '<br>')}</p>`;
-  if ((e.personen || []).length) h += `<h2>Unterwiesene Personen</h2><div class="sigs" style="flex-wrap:wrap">${e.personen.map(p => `<div style="min-width:30%">${hatSig(p) ? `${sigHtml(p)}` : '<div class="leer"></div>'}<div class="linie">${esc(p.name)}${p.funktion ? ', ' + esc(p.funktion) : ''}</div></div>`).join('')}</div>`;
+  if ((e.personen || []).length) h += `<h2>${e.art === 'unterweisung' ? 'Teilnehmer' : 'Unterwiesene Personen'}</h2>${e.personen.some(p => p.telefon || p.schluessel || p.entscheidung) ? `<table><tr><th>Name</th><th>Funktion</th><th>Telefon</th><th>schlüsselberechtigt</th><th>entscheidungsberechtigt</th></tr>${e.personen.map(p => `<tr><td>${esc(p.name)}</td><td>${esc(p.funktion || '')}</td><td>${esc(p.telefon || '')}</td><td>${p.schluessel ? 'ja' : '–'}</td><td>${p.entscheidung ? 'ja' : '–'}</td></tr>`).join('')}</table>` : ''}<div class="sigs" style="flex-wrap:wrap">${e.personen.map(p => `<div style="min-width:30%">${hatSig(p) ? `${sigHtml(p)}` : '<div class="leer"></div>'}<div class="linie">${esc(p.name)}${p.funktion ? ', ' + esc(p.funktion) : ''}</div></div>`).join('')}</div>`;
   h += sigs(e.unterschriften, [['techniker', e.art === 'unterweisung' ? 'Unterweisender' : 'Techniker'], ['kunde', 'Betreiber / Kunde']]);
   return seite(`${AR[e.art] || 'Einsatz'} ${de(e.datum)}`, h);
 }

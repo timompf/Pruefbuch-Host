@@ -9,6 +9,7 @@ import * as ENT from './entwurf.js';
 import * as MU from './messungui.js';
 import { melderListe, melderSetzen, melderErg } from './pruefung.js';
 import * as NO from './notizen.js';
+import * as CL from './checklisten.js';
 import { kontrollBlock, klNurSetzen } from './kontrollliste.js';
 import { ibnAnlageAnsicht, listeEntwurf, entwurfGruppen, listenUebernahme } from './ibnanlage.js';
 import { inRev, revZeile, revKnopf, revFassungen, revSigFehlt, revAbschlussFelder, revSigBlock, sigAlt } from './revision.js';
@@ -142,7 +143,15 @@ export const dokKontextVon = (pid, m) => dokKontext({ id: pid }, m);
 function dokKontext(p0, m) {
   const p = hol(p0.id), a = hol(p.anlage), au = p.auftrag && hol(p.auftrag);
   const unterw = liste('einsatz', e => e.anlage === a.id && (e.art === 'unterweisung' || e.art === 'uebergabe') && (!p.auftrag || e.auftrag === p.auftrag)).flatMap(e => (e.personen || []).map(x => ({ name: x.name, funktion: x.funktion })));
-  return { entwurf: ENT.entwurfMitBestand(p, a.gruppen), kopf: m.kopfVon(a, au), unterwiesen: unterw, messpunkte: MU.messpunkte(p.id), katalog: katalog(a),
+  // 1.9.0 (B10): Phasen Unterweisung/Übergabe (desselben Auftrags, ohne Auftrag die der Anlage) – jüngste je Art
+  const ph = art => liste('einsatz', e => e.anlage === a.id && e.art === art && (!p.auftrag || e.auftrag === p.auftrag)).sort((x, y) => String(y.datum || '').localeCompare(String(x.datum || '')))[0];
+  const punkte = e => CL.fuerDokument(CL.checklisteStand(e, CL.vorgabeFuer(e.art === 'unterweisung' ? 'unterweisung' : 'uebergabe', CL.anlagenart(a), hol('checklisten') || {})));
+  const eu = ph('unterweisung'), eue = ph('uebergabe'), bem = e => NO.protokollText(NO.notizenAusPruefung(e));
+  const ud = eu && liste('dokument', d => d.anlage === a.id && d.art === 'unterweisung' && d.fertig).sort((x, y) => (+y.rev || 0) - (+x.rev || 0))[0];
+  return { entwurf: ENT.entwurfMitBestand(p, a.gruppen), kopf: m.kopfVon(a, au), unterwiesen: unterw, messpunkte: MU.messpunkte(p.id), katalog: katalog(a), typName: F.typInfo(a.typ).name,
+    ...(eu ? { unterweisung: { datum: eu.datum, dauer: eu.dauer, unterweisender: eu.unterweisender || eu.techniker, qualifikation: eu.qualifikation, personen: eu.personen || [], punkte: punkte(eu), bemerkungen: bem(eu) } } : {}),
+    ...(eue ? { uebergabePhase: { datum: eue.datum, uebergebender: eue.uebergebender || eue.techniker, uebernehmender: eue.uebernehmender, punkte: punkte(eue) } } : {}),
+    ...(ud ? { unterweisungDok: { datum: ud.fertig, rev: ud.rev } } : {}),
     steuer: listeEntwurf(p, 'steuer', a).filter(x => x.entwurf), komponenten: listeEntwurf(p, 'geraeteliste', a).filter(x => x.entwurf) };
 }
 /** Plan-Kontext der IBN: Melder aus dem Entwurf, geprüft = Ergebnisse dieser Prüfung */
