@@ -7,8 +7,8 @@ Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/su
 - 1.8.0 Stammdaten – fertig, Pull Request `feature/1.8.0-stammdaten` wartet auf Freigabe – **Timon + Claude**
 
 ## Geplant
-- „＋ Neu“ für Auftrag (Einsatzdialog) und Termin (mit 1.9.0)
-- 1.9.0 Auftrag mit Phasen, Aufgaben, Terminen inkl. Serien, Pläne mit freien Ebenen, Anlagendokumentation aus der IBN – Entwurf Teil B (Plan folgt nach 1.8.0)
+- 1.9.0 Auftrag mit Phasen (inkl. „＋ Neu“ Auftrag/Termin, Dokument-Einzelknöpfe und Revisionsstände, Checklisten Unterweisung/Übergabe) – Entwurf Teil B + B9–B11, Plan `docs/superpowers/plans/2026-12-10-auftragsphasen-1.9.0-plan.md`, Branch `docs/1.9.0-plan` wartet auf Freigabe – **Timon + Claude**
+- Checklistenpunkte Unterweisung/Übergabe: Liste des Auftraggebers (ersetzt die Vorgabe aus der Recherche)
 - Lagerverwaltung (Lastenheft beim Auftraggeber, noch nicht im Repository)
 
 ## Offen / wartet auf Entscheidung

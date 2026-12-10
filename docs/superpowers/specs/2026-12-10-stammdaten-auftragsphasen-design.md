@@ -157,6 +157,46 @@ Aus dem Abschnitt **Dokumentation** der Inbetriebnahme entsteht die Anlagendokum
 - Marker sind **Punkte mit Text**. **Linien und Flächen** (z. B. Kabelwege, Brandabschnitte) sind im Datenmodell vorgesehen (`form: 'punkt' | 'linie' | 'flaeche'`, Koordinatenliste), werden aber in 1.9.0 **nicht** gebaut; der Planeditor ignoriert unbekannte Formen ohne Fehler.
 - Die Kopie des Planstands bei Abschluss der IBN (1.7.0) übernimmt alle Ebenen.
 
+## B9. Dokumente einzeln erzeugen und weitere Stände mit Revisionsnummer (Ergänzung 10.12.2026)
+- Im Abschnitt Dokumentation **ein Knopf je Dokument** (Meldegruppenverzeichnis, Geräteverzeichnis, Steuermatrix, IBN-/Prüfprotokoll, Schallmessprotokoll, Übergabebericht, Unterweisungsprotokoll, Abnahmeprotokoll, Mängelbericht, Blockschaltbild Anlage/Netzwerk/Bedienteile) zusätzlich zu „Anlagendokumentation erstellen“. Knopf ohne Datenquelle: ausgegraut mit Grund („keine Phase Unterweisung“).
+- Jede Zeile der Dokumentliste zeigt **Rev.** und Stand (in Bearbeitung · unterschrieben · fertig am …).
+- **„Neuer Stand“** an einem fertiggestellten (oder unterschriebenen) Dokument: legt eine Kopie als Entwurf an, `rev` + 1, `reihe` = Kennung der Erstausgabe, `vorgaenger` = Kennung des alten Stands, Unterschriften leer, Inhalt neu aus den Daten erzeugt (Wahl „aus den Daten neu erzeugen“ / „Inhalt übernehmen“). Der alte Stand bleibt unverändert (PDF an der Anlage); in der Liste erscheint je Reihe nur der neueste Stand, ältere über „frühere Stände (n)“.
+- Revisionsnummer im Dokument: Kopfzeile „Rev. 02“ (Erstausgabe Rev. 00) **[Vorschlag, Schreibweise wie Protokoll-Revisionen R01 …]**; Dateiname `JJJJ-MM-TT-OBJEKT-DOKUMENT-Rev02`, Erstausgabe ohne Zusatz.
+- Optional je Stand eine **Änderungsnotiz** (Freitext, erscheint als Revisionstabelle am Dokumentende: Rev., Datum, Änderung, von).
+- Zwei Geräte legen offline gleichzeitig einen neuen Stand an: beide bleiben erhalten, die Liste zeigt dann zwei Entwürfe derselben Rev. mit Hinweis „doppelt – einen löschen“ (Abgleich je Feld, kein Überschreiben).
+
+## B10. Checklisten für Unterweisung und Übergabe (Ergänzung 10.12.2026)
+- Phasen **Unterweisung** und **Übergabe** erhalten den Abschnitt **Checkliste** (nach Bericht). Er zeigt die Punkte der Vorgabeliste der Anlagenart, gruppiert; jeder Punkt hat einen **Haken**. **Nur angehakte Punkte** erscheinen im Unterweisungsprotokoll bzw. Übergabebericht.
+- **Frei angelegte Punkte** je Phase (Text, Gruppe wählbar oder „Weitere Punkte“), ebenfalls anhakbar, löschbar.
+- **Vorgabelisten** (Einstellungen › Checklisten, Administrator): je Liste (`unterweisung`, `uebergabe`) und Anlagenart (BMA, SAA/ELA, EMA, RWA, Sicherheitsbeleuchtung, Feststellanlagen, Sonstige) Gruppen mit Punkten. Jeder Punkt: Text, Kategorie **P** (Norm-Pflicht), **P-TAB** (Pflicht laut örtlicher TAB), **E** (Empfehlung), optional Normbezug (Freitext). Der Auftraggeber liefert seine Punkte nach; bis dahin gilt die Vorgabe aus der Recherche (unten), vom Administrator änderbar.
+- **Vorbelegung:** P-Punkte sind angehakt; abwählen nur mit **Begründung** (Pflichtfeld, erscheint nicht im Protokoll, wohl in der Phase). P-TAB und E sind nicht angehakt. **[Vorschlag aus der Recherche]**
+- Die Phase speichert je Punkt ein Feld `ck_<punkt>` = `{ an, text?, gruppe?, kat?, grund?, frei? }` (Abgleich je Feld; freie Punkte mit eigener Kennung). Die Vorgabeliste wird beim Anlegen der Phase **nicht kopiert**: geänderte Vorgaben wirken auf offene Phasen, in abgeschlossenen Phasen ist der Text des Punkts beim Abschluss festgeschrieben (`text` gefüllt).
+- **Pflichtangaben** der Unterweisung (Bericht/Kopf): Datum, Dauer, Unterweisender mit Qualifikation; Teilnehmer je Zeile Name, Funktion, Telefon, „schlüsselberechtigt“, „entscheidungsberechtigt“, Unterschrift. Übergabe: Übergebender, Übernehmender (Betreiber/Beauftragter), Datum, Unterschriften beider.
+- Unterweisungsprotokoll und Übergabebericht: Kopf (Auftragskunde/Betreiber, Objekt, Anlage mit Kenndaten: Typ, Zentrale, Anzahl Meldergruppen/Melder, ÜE/Aufschaltung, Feuerwehrperipherie), angehakte Punkte nach Gruppe, Teilnehmer, Bemerkungen der Phase, Unterschriften. Übergabebericht verweist auf das Unterweisungsprotokoll desselben Auftrags (Datum, Rev.).
+- Ohne Verbindung voll bedienbar; Vorgabelisten kommen mit den Einstellungen aufs Gerät.
+
+### B10.1 Vorgabe Unterweisung BMA (bis zur Liste des Auftraggebers)
+Gruppen (Kategorie je Punkt in der Vorgabedatei `web/js/checklisten.js`; Grundlage DIN 14675-1:2020-01 Abschn. 9.4/9.5/10/11.2, DIN VDE 0833-1/-2, örtliche TAB):
+1. Rahmen und Rollen (Betreiber, beauftragte/eingewiesene Personen, Instandhalter, Feuerwehr)
+2. Aufbau der Anlage (Zentrale, Bedienfeld, Melderarten, Meldebereiche, Übersichtspläne)
+3. Anzeigen und Bedienung der BMZ (Alarm, Störung, Abschaltung, Quittieren, Rückstellen, Akustik ab)
+4. Alarmorganisation und Personal-Melde-System (Interventionszeit 30 s / Erkundungszeit 3 min, Ablauf)
+5. Feuerwehr-Peripherie (FBF, FAT, Laufkarten, FSD, FSE, Blitzleuchte)
+6. Übertragungseinrichtung und Fehlalarme (Aufschaltung, Fehlalarmvermeidung, Kosten)
+7. Abschaltungen und Ersatzmaßnahmen (Gründe, Dauer, Meldung, Ersatzmaßnahme bei > 72 h nach TAB)
+8. Betriebsbuch (Eintragungen, Aufbewahrung)
+9. Betreiberpflichten (Inspektion vierteljährlich, Wartung jährlich, Steuerkette, Melderaustausch nach Herstellerangabe bzw. 5/8 Jahre, Sachverständigenprüfung nach Landesrecht)
+10. Kontakte (Errichter, Instandhalter, Feuerwehr, Leitstelle)
+11. Abschluss (Fragen geklärt, Unterlagen übergeben, Unterschriften)
+
+### B10.2 Vorgabe Übergabe BMA
+1. Konzept und Abweichungen · 2. Inbetriebsetzung und Prüfungen · 3. Abnahme (Sachverständiger, Feuerwehr) · 4. Aufschaltung (ÜE, Probealarm) · 5. FSD und Schlüssel · 6. Dokumentation (Pläne, Verzeichnisse, Protokolle, Betriebsbuch) · 7. Verträge (Instandhaltung, Aufschaltung) · 8. Verantwortungsübergang (Datum, Unterschriften).
+Für SAA/ELA, EMA, RWA, Sicherheitsbeleuchtung und Feststellanlagen enthält die Vorgabe je Liste eine Gruppe „Anlagenspezifisch“ mit wenigen Punkten (E); Ausbau mit der Liste des Auftraggebers.
+- **Nicht** als Pflicht aufnehmen: „Übergabe spätestens 2 Wochen nach …“ (nicht belegt).
+
+## B11. „＋ Neu“ für Auftrag und Termin
+- Auswahlfelder für einen Auftrag (z. B. Phase einem Auftrag zuordnen, Lieferschein, Kalender) und für einen Termin (Aufgabe › Termin) bieten „＋ Neu“ wie in 1.8.0 (`neuAnlegen('auftrag'|'termin', vorbelegung)`); der neue Datensatz übernimmt Kunde/Anlage/Phase aus dem aufrufenden Dialog, der aufrufende Dialog behält seine Eingaben.
+
 ## B6. Übernommen aus Fassung 2 (unverändert gültig)
 Buchungen mit `vorgang` und `auftrag`, gesammelt im Auftrag ohne Doppelzählung · Fahrzeit/km je Vorgang (`fahrt`, Störung vorbelegt) · Nachweis je Vorgang beim Abschluss · Dateiliste über mehrere Bezüge (Server `bezuege`, gefiltert nach sichtbaren Anlagen) · Daten-Übersicht nur lesen mit „–“ für leere Werte.
 
