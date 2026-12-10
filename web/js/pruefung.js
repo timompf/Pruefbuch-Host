@@ -503,7 +503,7 @@ A.prAbschliessen = async () => {
   speichere('pruefung', p.id, { ...revF, punkte: { ...fehlend, ...(p.punkte || {}) }, status: 'abgeschlossen', abgeschlossen: jetztIso(), datum, neueMaengel: [...(inRev(p) ? p.neueMaengel || [] : []), ...neu], plaus: plausEnde, hinweise: hw, zusatz: zusatzEnde, abgleich: ab ? { zahl: ab.zahl, ereignisse: ab.ereignisse } : null, bloeckeListe: F.bloecke(a, p.art).map(b => ({ titel: b.titel, punkte: b.punkte.map(x => ({ id: x.id, n: x.n })) })) });
   speichere('pruefung', p.id, { protokoll: pruefungHtml(hol(p.id)) });     // unveränderliche Fassung des Protokolls
   if (p.termin && hol(p.termin)) speichere('termin', p.termin, { erledigt: true });
-  for (const t of liste('termin', t => t.anlage === a.id && !t.erledigt && +t.jahr === +p.jahr && +t.quartal === +p.quartal)) speichere('termin', t.id, { erledigt: true });
+  for (const t of F.quartalsTermine(a.id, p.jahr, p.quartal)) speichere('termin', t.id, { erledigt: true });
   toast('Prüfung abgeschlossen.' + (neu.length ? ` ${mehrzahl(neu.length, 'Mangel', 'Mängel')} angelegt.` : ''));
   UI.neuZeichnen();
 };
