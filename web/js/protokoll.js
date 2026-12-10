@@ -3,6 +3,7 @@
 import { esc, de, komma, zahl, bereiche } from './kern.js';
 import { hol, liste } from './speicher.js';
 import * as F from './fach.js';
+import { notizenAusPruefung, protokollText } from './notizen.js';
 import { revText } from './revision.js';
 
 const CSS = `@page{size:A4;margin:14mm 12mm 16mm}body{font:10pt/1.35 system-ui,-apple-system,"Segoe UI",Arial,sans-serif;color:#111;margin:0;padding:12px}
@@ -119,6 +120,8 @@ function altHtml(p, a) {
   return seite(`${p.art} ${de(p.datum)}`, h);
 }
 // ---------------------------------------------------------------- Inbetriebnahme
+/** Abschnitte, die Module dem IBN-Protokoll vor dem Ergebnis hinzufügen: (p, a) => HTML */
+export const IBN_ZUSATZ = [];
 export function ibnHtml(p) {
   const a = hol(p.anlage) || {}, K0 = F.KAT.ibn[a.typ] || F.KAT.ibn.ALLG, K = a.typ && !F.notstromDa(a) ? { ...K0, abschnitte: K0.abschnitte.filter(s => s.liste !== 'netzteile') } : K0;
   if (p.importiert) return altHtml(p, a);
@@ -137,7 +140,9 @@ export function ibnHtml(p) {
     } else h += tab(s.p, S2);
   }
   const M = (p.neueMaengel || []).map(hol).filter(Boolean);
-  h += `<h2>Ergebnis</h2><p><b>${esc(p.ergebnis || '–')}</b></p>${p.bem ? `<p>${esc(p.bem)}</p>` : ''}${M.length ? `<h3>Angelegte Mängel</h3><ul>${M.map(m => `<li>${esc(m.text)}</li>`).join('')}</ul>` : ''}`;
+  const vermerke = protokollText(notizenAusPruefung(p)), bemerk = [p.bem, vermerke].filter(x => String(x || '').trim()).join('\n');
+  h += IBN_ZUSATZ.map(f => f(p, a)).join('');
+  h += `<h2>Ergebnis</h2><p><b>${esc(p.ergebnis || '–')}</b></p>${bemerk ? `<h3>Bemerkungen</h3><p>${esc(bemerk).replace(/\n/g, '<br>')}</p>` : ''}${M.length ? `<h3>Angelegte Mängel</h3><ul>${M.map(m => `<li>${esc(m.text)}</li>`).join('')}</ul>` : ''}`;
   h += sigs(p.unterschriften || {}, [['techniker', 'Errichter / Techniker'], ['betreiber', 'Betreiber']]);
   return seite(`Inbetriebnahme ${a.bez || ''} ${de(p.datum)}`, h);
 }
