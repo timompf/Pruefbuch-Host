@@ -24,19 +24,19 @@ Jede Version wird für sich getestet und als ZIP/APK ausgeliefert.
 ## A1. Datenmodell
 | Verbindung | Regel | Speicherung |
 |---|---|---|
-| Kunde ↔ Objekt | **n:m**, je Verbindung eine **Rolle** | am Objekt je Kunde ein Feld `kr_<kundeId>` = `{ rolle }`; `null` = Verbindung gelöst (Weg a, vom Auftraggeber gewählt) |
+| Kunde ↔ Objekt | **n:m**, je Verbindung eine **Rolle** (frei) und der Haken **„erhält Protokolle“** | am Objekt je Kunde ein Feld `kr_<kundeId>` = `{ rolle, protokolle }`; `null` = Verbindung gelöst (Weg a, vom Auftraggeber gewählt) |
 | Objekt → Anlage | ein Objekt hat beliebig viele Anlagen; eine Anlage gehört zu höchstens **einem** Objekt | `anlage.objekt` (wie bisher, darf leer sein) |
 | Anlage → Vertragskunde | der Kunde, mit dem der **Wartungsvertrag** besteht; frei wählbar, nicht an die Kunden des Objekts gebunden | `anlage.kunde` (bisheriges Feld, Bedeutung jetzt „Vertragskunde“) |
 | Auftrag → Kunde | **optional**, frei wählbar, auch ohne jede Verbindung zum Objekt | `auftrag.kunde` (neu) |
 
 - Kunde, Objekt und Anlage werden **getrennt** angelegt und zugeordnet. Eine Anlage darf vorübergehend ohne Objekt, ein Objekt ohne Kunden existieren. **[Vorschlag]**
-- **Rollen:** neue Liste „Kundenrollen“ in Einstellungen › Listen (Administrator), Vorgabe: Eigentümer, Betreiber, Hausverwaltung, Mieter, Sonstiges. Je Rolle ein Haken **„erhält Protokolle“** (Vorgabe: Betreiber, Hausverwaltung), gespeichert in den Vorgaben als `rollenProtokoll: string[]`. **[Vorschlag zur Speicherung]**
+- **Rollen:** frei vergebbar – Eingabefeld mit Vorschlägen aus der Liste „Kundenrollen“ (Einstellungen › Listen, Administrator; Vorgabe: Eigentümer, Betreiber, Hausverwaltung, Mieter, Sonstiges), **Freitext jederzeit erlaubt**. Jede Verbindung hat **immer** den Haken „erhält Protokolle“, unabhängig von der Rolle; vorbelegt bei Betreiber und Hausverwaltung. **[Vorschlag zur Vorbelegung]**
 - **Ansprechpartner** (Kunde, Objekt, Auftrag) haben einheitlich: Name, **Funktion** (Freitext, z. B. „Haustechnik, Schlüssel“), Firma, Telefon/E-Mail (`daten`), Notiz. Das bisherige Feld `position` am Kunden wird beim Lesen als `funktion` übernommen und beim nächsten Speichern umgeschrieben.
 - **Auftrag:** der bisherige Freitext `ansprechpartner` wird zur Liste `auftrag.kontakte` = `[{ name, funktion, daten, quelle: 'kunde:<id>'|'objekt:<id>'|'' }]`; Auswahl aus den Ansprechpartnern von Auftragskunde, Vertragskunde und Objekt oder „＋ Neu“. Ein vorhandener Freitext wird als erster Eintrag (ohne Daten) übernommen.
 
 ## A2. Umstellung bestehender Daten
 - Einmalig auf dem Server beim ersten Start von 1.8.0 (Marker in `einstellung`), danach bei jedem Schreiben alter Geräte:
-  - `objekt.kunde` = K → Feld `kr_K = { rolle: 'Betreiber' }`; `objekt.kunde` wird entfernt.
+  - `objekt.kunde` = K → Feld `kr_K = { rolle: 'Betreiber', protokolle: true }`; `objekt.kunde` wird entfernt.
   - `anlage.kunde` leer und Objekt hatte einen Kunden → `anlage.kunde` = dieser Kunde.
   - `auftrag.ansprechpartner` (Text) → `auftrag.kontakte`.
 - Ein Gerät mit 1.7.x, das noch `objekt.kunde` schreibt, wird vom Server umgesetzt (Abwärtsverträglichkeit, bis alle Geräte 1.8.0 haben).
@@ -62,7 +62,7 @@ Zentrale Hilfsfunktionen in `fach.js` statt direkter Zugriffe auf `o.kunde`:
 | Kundenlisten-Import, Klärungsliste, Kundenplan | eine Importzeile setzt Vertragskunde der Anlage und verbindet den Kunden mit dem Objekt in der Rolle „Betreiber“ (fehlt sie in der Liste: erste Rolle), falls noch nicht verbunden; Zusammenführen zweier Kunden schreibt `kr_`-Felder, `anlage.kunde` und `auftrag.kunde` um |
 | Auswahl (`suchwahl.js`) | Objekte eines Kunden über `kr_`; Anlagen eines Kunden = Vertrag **oder** Objekt-Rolle |
 | Anschrift auf Protokollen/Dokumenten | Wartung/Inspektion: Vertragskunde; Vorgang mit Auftragskunde: Auftragskunde; sonst Vertragskunde; sonst erster Kunde des Objekts |
-| Mailversand | vorgeschlagene Empfänger: Ansprechpartner des maßgeblichen Kunden (Zeile darüber) + Kunden des Objekts mit einer Rolle „erhält Protokolle“ |
+| Mailversand | vorgeschlagene Empfänger: Ansprechpartner des maßgeblichen Kunden (Zeile darüber) + Kunden des Objekts, deren Verbindung den Haken „erhält Protokolle“ trägt |
 | Fahrzone | Kunde (Auftragskunde, sonst Vertragskunde) → Auftrag → Zeile |
 | Server: jüngstes Protokoll, Dokument-Kopf, Abgleichsdatei | über Vertragskunde bzw. `kr_` statt `objekt.kunde` |
 
@@ -130,6 +130,25 @@ Innerhalb des Phasenreiters eine Unterreiterleiste; nur passende Abschnitte:
   - Speicherung: Datensatz `terminserie` (Regel, Auftrag, Phase, Zweck, Zeit, Techniker, Bemerkung) und je Vorkommen ein eigener `termin` mit `serie` (Kalender, Abgleich und Offline-Betrieb funktionieren damit ohne Sonderfall). **[Vorschlag]**
   - Ändern: „nur dieser Termin“ (Vorkommen wird Ausnahme) oder „dieser und alle folgenden“ (Serie ab diesem Datum geteilt, folgende Vorkommen neu erzeugt; erledigte und einzeln geänderte bleiben). Einzelne Vorkommen verschieben oder absagen.
 - Die zentrale Terminübersicht zeigt zusätzlich Auftrag, Phase, Bemerkung (gekürzt) und ein Serien-Zeichen.
+
+## B7. Anlagendokumentation aus der Inbetriebnahme
+Aus dem Abschnitt **Dokumentation** der Inbetriebnahme entsteht die Anlagendokumentation; jedes Dokument entsteht **aus den Angaben in den Vorgängen** des Auftrags bzw. **aus den importierten Dateien**, wird im Dokumenteditor bearbeitet, unterschrieben (Strichdaten) und als PDF in der Dokumentation der Anlage abgelegt (Mechanik 1.7.0).
+
+| Dokument | Quelle | Stand |
+|---|---|---|
+| Meldegruppenverzeichnis | Entwurf (Bestand + Import der Melderdateien + Hand) | vorhanden (1.7.0) |
+| Geräteverzeichnis | Entwurf + zusätzliche Komponenten | vorhanden |
+| Steuermatrix | Steuerungen der Anlage/des Entwurfs | vorhanden |
+| Inbetriebnahme- und Prüfprotokoll | Prüfpunkte, Melderprüfung (Prüfumfang, geprüft, neu nach Typ), Messwerte, **Bemerkungen und Mängel der IBN-Phase** | vorhanden, wird um Mängel und Bemerkungen der Phase ergänzt |
+| Schallmessprotokoll (inkl. STIPA) | Messpunkte | vorhanden |
+| Übergabebericht | Eckdaten, unterwiesene Personen und Aufschaltung aus den **Phasen Unterweisung/Übergabe desselben Auftrags**, Bemerkungen | vorhanden, Quelle auf Phasen umgestellt |
+| Blockschaltbild (Anlage, Netzwerk, Bedienteile) | Ringliste aus dem Melderimport | vorhanden |
+| **Unterweisungsprotokoll** | Phase Unterweisung: Datum, Inhalte, unterwiesene Personen mit Funktion, Unterschriften | **neu** |
+| **Abnahmeprotokoll** | Phase Abnahme/SV-Begleitung: Sachverständiger, Ergebnis, Mängel der Phase | **neu** |
+| **Mängelbericht** | offene Mängel der Anlage bzw. der Phasen des Auftrags | **neu** |
+
+- Knopf **„Anlagendokumentation erstellen“**: erzeugt alle Dokumente, für die Daten vorliegen, in einem Zug als Entwürfe (vorhandene nicht fertiggestellte werden aktualisiert, fertiggestellte bleiben); fehlende Quellen nennt eine Liste („Unterweisung: noch keine Phase“). **[Vorschlag]**
+- Weitere Dokumente (z. B. Feuerwehrlaufkarten) sind vorgesehen, aber nicht Teil von 1.9.0.
 
 ## B6. Übernommen aus Fassung 2 (unverändert gültig)
 Buchungen mit `vorgang` und `auftrag`, gesammelt im Auftrag ohne Doppelzählung · Fahrzeit/km je Vorgang (`fahrt`, Störung vorbelegt) · Nachweis je Vorgang beim Abschluss · Dateiliste über mehrere Bezüge (Server `bezuege`, gefiltert nach sichtbaren Anlagen) · Daten-Übersicht nur lesen mit „–“ für leere Werte.
