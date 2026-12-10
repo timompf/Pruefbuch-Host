@@ -18,6 +18,7 @@
 // Zusätzlich je Seed: Wiederholung jeder Liste (0 Datenänderungen), Fehlerinjektion beim Schreiben (Bestand unverändert), veralteter Stand,
 // Reihenfolgetest A-B-C / C-A-B / B-C-A (gleicher Endbestand bis auf IDs).
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
+import * as ST from '../web/js/stamm.js';
 import { kundenPlanen, FELDER_EDIT, KOPF, MAX_ZEILEN } from '../web/js/kundenplan.js';
 import { aenderungenAus } from '../web/js/importaenderungen.js';
 import { anwenden, FEHLER_STAND } from '../web/js/importuebernahme.js';
@@ -35,7 +36,7 @@ const ms = t0 => Math.round((performance.now() - t0) * 10) / 10;
 const txt = v => String(v ?? '').replace(/\s+/g, ' ').trim();
 
 /** Bestand für kundenPlanen wie dbStand() in kundenimport.js (zusammengeführte Anlagen nehmen nicht teil) */
-const dbAus = s => ({ kunden: s.alle('kunde'), objekte: s.alle('objekt'), anlagen: s.alle('anlage').filter(a => !a.zusammengefuehrt).map(a => ({ ...a, ehemalig: !!a.ehemalig, gekuendigt: a.gekuendigt || null })), klaerungen: s.alle('klaerung'), ...DB });   // wie dbStand im Browser (Klärungsfälle: Punkt 1)
+const dbAus = s => ({ kunden: s.alle('kunde'), objekte: s.alle('objekt').map(o => ({ ...o, kunden: ST.kundenDesObjekts(o).map(v => v.kunde) })), anlagen: s.alle('anlage').filter(a => !a.zusammengefuehrt).map(a => ({ ...a, ehemalig: !!a.ehemalig, gekuendigt: a.gekuendigt || null })), klaerungen: s.alle('klaerung'), ...DB });   // wie dbStand im Browser (Klärungsfälle: Punkt 1)
 const aktivK = k => k && !k.zusammengefuehrt && !k.ausgeblendet;
 const aktivA = a => a && !a.zusammengefuehrt && !a.ehemalig;
 
@@ -67,7 +68,7 @@ class Soll {
   merkeNutzerDoppel(S, ids) { if (!this.nutzerDoppel.has(S)) this.nutzerDoppel.set(S, new Set()); for (const id of ids) this.nutzerDoppel.get(S).add(id); }
   nutzerDoppelAktiv(S) { return [...(this.nutzerDoppel.get(S) || [])].some(id => aktivA(this.s.hol(id))); }
   /** Kunde einer Anlage im Bestand (über Objekt, zusammengeführte Kunden verfolgt) */
-  kundeVon(aid) { const a = this.s.hol(aid); const o = a?.objekt ? this.s.hol(a.objekt) : null; let k = this.s.hol(o?.kunde || a?.kunde), n = 0; while (k?.zusammengefuehrt && n++ < 10) k = this.s.hol(k.zusammengefuehrt.in); return k; }
+  kundeVon(aid) { const a = this.s.hol(aid); const o = a?.objekt ? this.s.hol(a.objekt) : null; let k = this.s.hol(a?.kunde || ST.kundenDesObjekts(o)[0]?.kunde), n = 0; while (k?.zusammengefuehrt && n++ < 10) k = this.s.hol(k.zusammengefuehrt.in); return k; }
   /** Soll-Anlage zu Zeile und Typ */
   sollAnlage(zs, typ) { if (!zs) return null; const L = zs.anlageIds.filter(id => this.wA.get(id)?.typ === typ); return L.length === 1 ? L[0] : null; }
   /** neue Datensätze (nach einem Schreibschritt) zuordnen: Anlage über importiert {datei, zeile} und Typ, Kunde über seine Anlagen */
@@ -88,7 +89,7 @@ class Soll {
     }
     const neuK = this.s.alle('kunde').filter(k => !this.K.has(k.id));
     for (const k of neuK) {
-      const ob = new Set(this.s.alle('objekt').filter(o => o.kunde === k.id).map(o => o.id));
+      const ob = new Set(this.s.alle('objekt').filter(o => ST.verbunden(o, k.id)).map(o => o.id));
       const S = new Set(this.s.alle('anlage').filter(a => ob.has(a.objekt)).flatMap(a => [...(this.A.get(a.id)?.keys() || [])]).map(id => this.wA.get(id)?.kunde).filter(Boolean));
       if (!S.size) { F.push(`Kunde ${k.id} „${k.name}“ ohne Anlage mit Soll-Zuordnung`); continue; }
       const vorher = [...S].flatMap(x => this.istK(x)).filter(id => id !== k.id);
@@ -359,7 +360,7 @@ function pruefen(s, T, L, F, M, ADR, HIST, stufe) {
     }
   }
   // verwaiste Verweise
-  for (const o of alle('objekt')) if (!hol(o.kunde)) F.push(`${stufe}: Objekt ${o.id} verweist auf fehlenden Kunden ${o.kunde}`);
+  for (const o of alle('objekt')) { const KL = ST.kundenDesObjekts(o); if (!KL.length) F.push(`${stufe}: Objekt ${o.id} ohne Kunden`); for (const v of KL) if (!hol(v.kunde)) F.push(`${stufe}: Objekt ${o.id} verweist auf fehlenden Kunden ${v.kunde}`); }   // 1.8.0: Verbindungen kr_
   for (const a of alle('anlage')) {
     if (!hol(a.objekt)) F.push(`${stufe}: Anlage ${a.id} verweist auf fehlendes Objekt ${a.objekt}`);
     if (a.zusammengefuehrt && !hol(a.zusammengefuehrt.in)) F.push(`${stufe}: Anlage ${a.id} zusammengeführt in fehlende ${a.zusammengefuehrt.in}`);

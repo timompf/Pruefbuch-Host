@@ -41,7 +41,7 @@ function speicherNeu(start = []) {
 }
 const zustand = s => JSON.stringify([...s.recs.values()].sort((a, b) => a.id.localeCompare(b.id)));
 const DB = { benutzer: BENUTZER, vertraege: VERTRAEGE, hersteller: [], typen: TYPEN, vorlagen: {} };
-const dbAus = s => ({ kunden: s.alle('kunde'), objekte: s.alle('objekt'), anlagen: s.alle('anlage').map(a => ({ ...a, ehemalig: !!a.ehemalig, gekuendigt: a.gekuendigt || null })), klaerungen: s.alle('klaerung'), ...DB });   // wie dbStand im Browser (mit Klärungsfällen)
+const dbAus = s => ({ kunden: s.alle('kunde'), objekte: s.alle('objekt').map(o => ({ ...o, kunden: ST.kundenDesObjekts(o).map(v => v.kunde) })), anlagen: s.alle('anlage').map(a => ({ ...a, ehemalig: !!a.ehemalig, gekuendigt: a.gekuendigt || null })), klaerungen: s.alle('klaerung'), ...DB });   // wie dbStand im Browser (mit Klärungsfällen)
 let zaehler = 0;
 const ctxFuer = (s, x = {}) => ({ hol: s.hol, alle: s.alle, uid: art => `${art[0]}n${++zaehler}`, von: 'Paula Projekt', datum: '2026-12-06', zeit: '2026-12-06T11:00:00.000Z', db: DB, ...x });
 /** Import einer Datei wie im Browser: planen → Änderungsliste → anwenden (legt die Klärungsfälle an) */
@@ -296,7 +296,7 @@ const ROWS4 = [z('Jacobs Kunststoff GmbH', '7008', 'Spritzerei', { ort: '30880 L
     An('a71', { objekt: 'o11', typ: 'BMA', anr: '8171', vertrag: 'Basis' }), An('a72', { objekt: 'o11', typ: 'BMA', anr: '8171', vertrag: 'Basis' }), An('a73', { objekt: 'o11', typ: 'EMA', anr: '8172', vertrag: 'Basis' }),
     O('o6', { kunde: 'k6', name: 'Lager Kröger' }), An('a6', { objekt: 'o6', typ: 'RWA', anr: '8161', vertrag: 'Basis' }),
   ]);
-  const B = { kunden: s.alle('kunde'), objekte: s.alle('objekt'), anlagen: s.alle('anlage'), klaerungen: s.alle('klaerung') };
+  const B = { kunden: s.alle('kunde'), objekte: s.alle('objekt').map(o => ({ ...o, kunden: ST.kundenDesObjekts(o).map(v => v.kunde) })), anlagen: s.alle('anlage'), klaerungen: s.alle('klaerung') };
   const D = KL.doppelSuchen(B);
   const paar = (x, y) => D.find(d => JSON.stringify([...d.kandidaten].sort()) === JSON.stringify([x, y].sort()));
   pruefe(paar('k5', 'k6') && paar('k5', 'k6').art === 'kunde' && /ähnlicher Name/.test(paar('k5', 'k6').grund), 'Doppel gefunden: „Kröger Elektro GmbH“ ↔ „Kroeger Elektro“ (gleiche Anschrift)', D);
@@ -307,7 +307,7 @@ const ROWS4 = [z('Jacobs Kunststoff GmbH', '7008', 'Spritzerei', { ort: '30880 L
   const ops = KL.doppelOps(D, ctxFuer(s));
   const rr = anwenden(ops, s, {});
   pruefe(rr.ok && s.alle('klaerung').length === D.length && s.alle('klaerung').every(k => k.status === 'offen' && k.bestand && k.verlauf.length === 1), 'Fälle als Klärungen gespeichert (offen, mit Verlauf)', s.alle('klaerung'));
-  const D2 = KL.doppelSuchen({ kunden: s.alle('kunde'), objekte: s.alle('objekt'), anlagen: s.alle('anlage'), klaerungen: s.alle('klaerung') });
+  const D2 = KL.doppelSuchen({ kunden: s.alle('kunde'), objekte: s.alle('objekt').map(o => ({ ...o, kunden: ST.kundenDesObjekts(o).map(v => v.kunde) })), anlagen: s.alle('anlage'), klaerungen: s.alle('klaerung') });
   pruefe(D2.length === 0, 'zweite Suche erzeugt keine doppelten Fälle', D2);
   // Fall Kunde Bestand ↔ Bestand: Zusammenführen rechts → links
   const fk = fall(s, x => x.art === 'kunde');
@@ -346,7 +346,7 @@ const ROWS4 = [z('Jacobs Kunststoff GmbH', '7008', 'Spritzerei', { ort: '30880 L
   const s = speicherNeu([K('k1', { name: 'Kaiser Textil GmbH', nr: '8108' }), O('o1', { kunde: 'k1', name: 'Weberei' }),
     An('a8', { objekt: 'o1', typ: 'BMA', anr: '8181', vertrag: 'Basis' }), An('a8b', { objekt: 'o1', typ: 'BMA', anr: '', vertrag: 'Basis', hersteller: 'Esser' }),
     { id: 't8', art: 'termin', d: { anlage: 'a8', jahr: 2026, quartal: 4 } }]);
-  const D = KL.doppelSuchen({ kunden: s.alle('kunde'), objekte: s.alle('objekt'), anlagen: s.alle('anlage'), klaerungen: [] });
+  const D = KL.doppelSuchen({ kunden: s.alle('kunde'), objekte: s.alle('objekt').map(o => ({ ...o, kunden: ST.kundenDesObjekts(o).map(v => v.kunde) })), anlagen: s.alle('anlage'), klaerungen: [] });
   pruefe(D.length === 1 && D[0].art === 'anlage', 'gleicher Typ im selben Objekt, eine ANr fehlt: Doppel gefunden', D);
   anwenden(KL.doppelOps(D, ctxFuer(s)), s, {});
   const f = s.alle('klaerung')[0];
