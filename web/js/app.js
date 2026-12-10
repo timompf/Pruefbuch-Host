@@ -486,6 +486,42 @@ export const sollLesen = (d, a = {}) => {
   return { soll: F.sollAus(iv, start), intervall: iv || null, start: iv ? start : null };
 };
 
+// ---------- Eigenständige Anlegen-Dialoge (1.8.0, Spec A5): aus jeder Auswahl „＋ Neu“; Rückgabe: Kennung oder null
+/** Neuen Kunden, neues Objekt bzw. neue Anlage anlegen; vorgabe.name = Suchtext, vorgabe.kunde = Kundenfilter der Auswahl */
+export async function neuAnlegen(art, vorgabe = {}) {
+  if (art === 'kunde') return kundeDialog(vorgabe);
+  if (art === 'objekt') return objektDialog(vorgabe);
+  return anlageDialog(vorgabe);
+}
+export async function kundeDialog({ name = '' } = {}) {
+  let id = null;
+  await dialog('Neuer Kunde', `<div class="raster">${felder(KFELD, { name }, 'nd-')}</div>`, {
+    beiOk: d => { pflicht(d); const k = lesen(d);
+      if (liste('kunde', x => F.kundeAktiv(x) && klein(x.nr) === klein(k.nr)).length && !d._doppelt) { d._doppelt = true; throw new Error(`Die Kundennummer ${k.nr} gibt es schon. Ist das richtig, noch einmal auf „Speichern“ klicken.`); }
+      id = speichere('kunde', null, k); F.NEU_IN_SITZUNG.add(id); }
+  });
+  return id;
+}
+export async function objektDialog({ name = '', kunde = '' } = {}) {
+  let id = null;
+  await dialog('Neues Objekt', `<div class="raster">${kunde ? `<p class="feld breit mut">Verbunden mit ${esc(hol(kunde)?.name || 'dem Kunden')} als Betreiber (auf der Objektseite änderbar).</p>` : ''}${felder(OFELD(), { name }, 'nd-')}</div>`, {
+    beiOk: d => { pflicht(d); id = speichere('objekt', null, { ...lesen(d), ...(kunde ? ST.verbindung(kunde, { rolle: 'Betreiber' }) : {}) }); }
+  });
+  return id;
+}
+export async function anlageDialog({ name = '', kunde = '', objekt = '' } = {}) {
+  let id = null;
+  await dialog('Neue Anlage', `<div class="raster"><div class="feld breit"><span>Objekt</span>${wahlFeld('nd-objekt', 'objekt', objekt, { kunde, pflicht: true })}</div>
+    <div class="feld breit"><span>Vertragskunde</span>${wahlFeld('nd-kunde', 'kunde', kunde, { leer: '– kein Vertragskunde –' })}</div>${felder(AFELD('BMA'), { typ: 'BMA', bez: name, techniker: S.benutzer.name }, 'nd-')}${sollFeld({})}</div>`, {
+    breit: true, beiOk: d => { pflicht(d); const a = lesen(d), plan = sollLesen(d), oid = $('#nd-objekt', d).value;
+      if (!oid) throw new Error('Bitte ein Objekt auswählen (oder mit „＋ Neu“ anlegen).');
+      if (!plan.soll.some(Boolean) && a.vertrag !== 'Kein Wartungsvertrag') throw new Error('Wähle ein Wartungsintervall (ohne Wartungsvertrag: „keine Wartung“ möglich).');
+      if (a.anr && liste('anlage', x => !x.zusammengefuehrt && x.anr && klein(x.anr) === klein(a.anr)).length) throw new Error('Diese Anlagennummer gibt es schon.');
+      id = speichere('anlage', null, { ...a, zeit: a.zeit ? +String(a.zeit).replace(',', '.') : null, objekt: oid, kunde: $('#nd-kunde', d).value || '', soll: plan.soll, intervall: plan.intervall, start: plan.start, gruppen: [], netz: [], steuer: [], seiten: {}, angelegt: heute() }); }
+  });
+  return id;
+}
+
 A.neueAnlage = async el => {
   const html = `<div class="schritt"><h3>1. Kunde</h3><div class="feld breit"><span>Kunde</span>${wahlFeld('nk-k', 'kunde', '', { leer: 'Neuer Kunde', aktion: 'nkKunde', knopf: 'Vorhandenen Kunden auswählen' })}</div><div class="raster" id="nk-kf">${felder(KFELD, {}, 'k-')}</div></div>
     <div class="schritt"><h3>2. Objekt und Ansprechpartner</h3><div class="feld breit" id="nk-ow" hidden><span>Objekt</span>${wahlFeld('nk-o', 'objekt', '', { leer: 'Neues Objekt', aktion: 'nkObjekt', knopf: 'Vorhandenes Objekt auswählen' })}</div><div class="raster" id="nk-of"><div class="feld breit"><button type="button" class="b klein" data-a="wieKunde">wie Kunde</button> <small class="mut">übernimmt Name und Anschrift des Kunden</small></div>${felder(OFELD(), {}, 'o-')}${felder(HFELD, {}, 'o-')}</div></div>
