@@ -6,6 +6,8 @@ import * as F from './fach.js';
 import * as PH from './phasen.js';
 import * as NO from './notizen.js';
 import * as AG from './aufgaben.js';
+import * as PE from './planeditor.js';
+import * as AB from './auftragsbuch.js';
 
 let PH_ = null;
 let PLAENE = () => [];   // Pläne des Auftrags (planeditor.js wird beim Zeichnen nachgeladen)   // aktuelle Phase { id, quelle, art, anlage }
@@ -16,7 +18,7 @@ const darf = () => F.darf(1) && offenePhase(hol(PH_.id));
 /** Abschnitt zeichnen; Rückgabe false, wenn der Abschnitt hier (noch) nicht gebaut ist */
 export async function zeichnen(d, au, ph, abschnitt) {
   PH_ = ph;
-  if (abschnitt === 'ueberblick') { const m = await import('./planeditor.js'); PLAENE = m.planeDesAuftrags; }
+  if (abschnitt === 'ueberblick') PLAENE = PE.planeDesAuftrags;
   const f = TEILE[abschnitt]; if (!f) return false;
   await f(d, au, ph); return true;
 }
@@ -32,8 +34,8 @@ const TEILE = {
       ${(() => { const PL = PLAENE(au); return PL.length ? `<div class="karte" id="ph-plaene"><h3>Pläne mit den Ebenen dieser Phase</h3><ul class="schlicht">${PL.map(p => `<li><a href="#/plan/${esc(p.id)}?vorgang=${esc(ph.id)}&zurueck=${encodeURIComponent('#/auftrag/' + au.id + '/phase-' + ph.id)}">${esc(p.name)}</a></li>`).join('')}</ul></div>` : ''; })()}
             <div class="karte" id="ph-offen"><h3>Offene Aufgaben</h3>${offen.length ? `<ul class="schlicht">${offen.map(x => `<li>${esc(x.titel)}${x.frist ? ` <small class="mut">bis ${de(x.frist)}</small>` : ''}</li>`).join('')}</ul>` : '<p class="leer">Keine offenen Aufgaben.</p>'}</div>`;
   },
-  async zeiten(d, au, ph) { d.innerHTML = ''; (await import('./auftragsbuch.js')).phasenBuch(d, au.id, ph.id, [0]); if (!darf()) nurLesen(d); },
-  async material(d, au, ph) { d.innerHTML = ''; (await import('./auftragsbuch.js')).phasenBuch(d, au.id, ph.id, [1, 2]); if (!darf()) nurLesen(d); },
+  zeiten(d, au, ph) { d.innerHTML = ''; AB.phasenBuch(d, au.id, ph.id, [0]); if (!darf()) nurLesen(d); },
+  material(d, au, ph) { d.innerHTML = ''; AB.phasenBuch(d, au.id, ph.id, [1, 2]); if (!darf()) nurLesen(d); },
   async dokumente(d, au, ph) {
     d.innerHTML = `<div class="karte" id="ph-dokumente"><div class="titelzeile"><h3>Dokumente</h3>${darf() ? `<div class="knopfreihe"><select id="ph-kat"></select><label class="b klein">＋ Datei<input type="file" id="ph-datei" hidden data-c="phDatei"></label></div>` : ''}</div><div id="ph-dokliste"><p class="mut">Lade …</p></div></div>`;
     const bezug = 'vorgang:' + ph.id;
