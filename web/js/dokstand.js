@@ -1,0 +1,35 @@
+// BMA Servicebuch – Stände und Revisionen der Dokumente (1.9.0, Spec B9). Rein, ohne Imports.
+// Erstausgabe ohne Nummer (rev 0), weitere Stände R01, R02 … wie bei den Protokoll-Revisionen. Ein neuer Stand ist ein eigener Datensatz
+// (Kopie als Entwurf) mit reihe = Kennung der Erstausgabe und vorgaenger = Kennung des alten Stands; der alte Stand bleibt unverändert.
+const pad = n => String(n).padStart(2, '0');
+export const revText = rev => (+rev > 0 ? 'R' + pad(+rev) : '');
+const UML = { ä: 'ae', ö: 'oe', ü: 'ue', Ä: 'Ae', Ö: 'Oe', Ü: 'Ue', ß: 'ss' };
+const sauber = t => String(t || '').replace(/[äöüÄÖÜß]/g, c => UML[c]).normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+/** JJJJ-MM-TT-OBJEKT-DOKUMENT[-R01] */
+export const dateiname = (fertig, objekt, titel, rev = 0) => [String(fertig || '').slice(0, 10), sauber(objekt) || 'Objekt', sauber(titel) || 'Dokument', ...(+rev > 0 ? [revText(rev)] : [])].join('-');
+/** Felder des neuen Stands; neuErzeugt = { bloecke, kopf } aus den Daten (sonst Inhalt übernehmen) */
+export function neuerStand(dok, { neuErzeugt = null, notiz = '', von = '', datum = '' } = {}) {
+  const rev = (+dok.rev || 0) + 1;
+  return { art: dok.art, titel: dok.titel, anlage: dok.anlage, pruefung: dok.pruefung || '', ...(dok.auftrag ? { auftrag: dok.auftrag } : {}), ...(dok.vorgang ? { vorgang: dok.vorgang } : {}),
+    kopf: neuErzeugt?.kopf || dok.kopf || {}, bloecke: JSON.parse(JSON.stringify(neuErzeugt?.bloecke || dok.bloecke || [])),
+    rev, reihe: dok.reihe || dok.id, vorgaenger: dok.id, unterschriften: {}, fertig: '', gesperrt: false, pdf: '', name: '',
+    revisionen: [...(dok.revisionen || []), { rev, datum, notiz: String(notiz || '').trim().slice(0, 500), von }] };
+}
+/** Dokumentliste nach Reihen: je Reihe der neueste Stand, frühere Stände, doppelt = zwei Stände mit der höchsten Revision (offline gleichzeitig angelegt) */
+export function standListe(doks) {
+  const G = new Map();
+  for (const d of doks || []) { const k = d.reihe || d.id; if (!G.has(k)) G.set(k, []); G.get(k).push(d); }
+  return [...G].map(([reihe, L]) => {
+    L.sort((a, b) => (+b.rev || 0) - (+a.rev || 0) || String(b.zeit || '').localeCompare(String(a.zeit || '')));
+    const max = +L[0].rev || 0;
+    return { reihe, neuester: L[0], frueher: L.slice(1), doppelt: L.filter(d => (+d.rev || 0) === max).length > 1 };
+  });
+}
+const GRUND = {
+  mgverz: [i => i.gruppen > 0, 'keine Meldergruppen (Anlage oder Entwurf)'], geraete: [i => i.gruppen > 0, 'keine Meldergruppen (Anlage oder Entwurf)'],
+  steuermatrix: [i => i.steuer > 0, 'keine Steuerungen'], ibnprotokoll: [i => !!i.ibn, 'keine Inbetriebnahme'], schallmessung: [i => i.messpunkte > 0, 'keine Messpunkte'],
+  uebergabe: [i => !!(i.uebergabe || i.unterweisung), 'keine Phase Übergabe oder Unterweisung im Auftrag'], unterweisung: [i => !!i.unterweisung, 'keine Phase Unterweisung im Auftrag'],
+  abnahme: [i => !!i.abnahme, 'keine Phase Abnahme oder SV-Begleitung im Auftrag'], maengelbericht: [i => i.maengel > 0, 'keine offenen Mängel'],
+};
+/** Liegen die Daten für ein Dokument vor? info = { gruppen, steuer, ibn, messpunkte, uebergabe, unterweisung, abnahme, maengel } */
+export function quellen(art, info = {}) { const g = GRUND[art]; return !g || g[0](info) ? { ok: true, grund: '' } : { ok: false, grund: g[1] }; }

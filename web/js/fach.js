@@ -64,7 +64,9 @@ export function darfTaetig(t, anlage = null) {
 
 /** Auswahllisten: Auslieferungsstand, überschrieben durch die Einstellungen des Administrators */
 // kundenrolle (1.8.0): Vorschläge, die Rolle ist frei eingebbar
-export function listen() { const e = hol('listen') || {}; const l = { kundenrolle: [...ST.ROLLEN], ...KAT.listen }; for (const [k, v] of Object.entries(e)) if (Array.isArray(v)) l[k] = v; return l; }
+// terminzweck (1.9.0, Spec B5): Zwecke der Termine im Auftrag (Administrator)
+export const TERMINZWECKE = ['Wartung', 'Inspektion', 'Inbetriebnahme', 'Instandsetzung', 'Störungseinsatz', 'Montage', 'Lieferung', 'Baubesprechung', 'Begehung', 'Abnahme (Sachverständiger)', 'Unterweisung', 'Übergabe', 'Sonstiges'];
+export function listen() { const e = hol('listen') || {}; const l = { kundenrolle: [...ST.ROLLEN], terminzweck: [...TERMINZWECKE], ...KAT.listen }; for (const [k, v] of Object.entries(e)) if (Array.isArray(v)) l[k] = v; return l; }
 /** Kapazität (Ah) aus der Typbezeichnung gängiger Serien: WP7.2-12, NP7-12, SB12-7.2V0 */
 export const akKap = t => { const m = String(t || '').match(/^(?:WP|NP)(\d+(?:\.\d+)?)-12|^SB12-(\d+(?:\.\d+)?)/i); return m ? (m[1] || m[2]) : ''; };
 const AKT = l => l.map(t => ({ t, kap: akKap(t) }));
@@ -403,6 +405,8 @@ export const auftragFertig = x => x.archiv || x.status === listen().auftragstatu
 /** offene echte Aufträge; interne Aufträge (zu Einsätzen ohne Auftrag) zählen hier nicht */
 export const offeneAuftraege = aid => liste('auftrag', x => (!aid || auftragHat(x, aid)) && !x.intern && !auftragFertig(x));
 /** Anlagen eines Auftrags (seit 1.7.0 mehrere; anlage bleibt die erste) */
+/** Termine, die der Abschluss einer Wartung/Inspektion erledigt: offene Termine der Anlage im Quartal – ohne Auftrags- und Serientermine (1.9.0) */
+export const quartalsTermine = (aid, jahr, quartal) => liste('termin', t => t.anlage === aid && !t.erledigt && !t.auftrag && !t.serie && +t.jahr === +jahr && +t.quartal === +quartal);
 export const auftragAnlagen = au => au?.anlagen?.length ? [...au.anlagen] : au?.anlage ? [au.anlage] : [];
 export const auftragHat = (au, aid) => auftragAnlagen(au).includes(aid);
 /** Vorgänge, die mit einem Auftrag verknüpft sind (Prüfungen wie IBN/Meldertausch und Einsätze), nach Datum */
