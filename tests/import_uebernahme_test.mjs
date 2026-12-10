@@ -6,6 +6,7 @@ import { kundenPlanen } from '../web/js/kundenplan.js';
 import { aenderungenAus, WAHL_KUNDE } from '../web/js/importaenderungen.js';
 import { anwenden, FEHLER_STAND } from '../web/js/importuebernahme.js';
 import { speicherNeu, zustand } from './helfer/speicher.mjs';
+import * as ST from '../web/js/stamm.js';
 
 const BASIS = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 let ok = 0, nok = 0;
@@ -21,7 +22,7 @@ const klon = x => JSON.parse(JSON.stringify(x));
 // ---------- In-Memory-Speicher mit demselben Vertrag wie der Adapter über speicher.js (gemeinsam mit dem Simulator: tests/helfer/speicher.mjs)
 /** Bestand für kundenPlanen wie dbStand() in kundenimport.js */
 const dbAus = (s, typen = TYPEN) => ({
-  kunden: s.alle('kunde'), objekte: s.alle('objekt'), anlagen: s.alle('anlage').map(a => ({ ...a, ehemalig: !!a.ehemalig, gekuendigt: a.gekuendigt || null })),
+  kunden: s.alle('kunde'), objekte: s.alle('objekt').map(o => ({ ...o, kunden: ST.kundenDesObjekts(o).map(v => v.kunde) })), anlagen: s.alle('anlage').map(a => ({ ...a, ehemalig: !!a.ehemalig, gekuendigt: a.gekuendigt || null })),
   benutzer: BENUTZER, vertraege: VERTRAEGE, hersteller: [], typen: { ...typen, ...((s.hol('katalog') || {}).typen || {}) },
 });
 let zaehler = 0;
@@ -34,7 +35,7 @@ function importiere(s, rows, { opt = {}, wahl = {}, ctx = {} } = {}) {
   const P = planen(s, rows, opt), A = aenderungenAus(P, wahlStandard(P, wahl), ctxFuer(s, ctx));
   return { P, A, r: anwenden(A.ops, s, { stand: A.stand }) };
 }
-const anlagenVon = (s, kid) => { const o = s.alle('objekt').filter(x => x.kunde === kid).map(x => x.id); return s.alle('anlage').filter(a => o.includes(a.objekt)); };
+const anlagenVon = (s, kid) => ST.anlagenDesKunden(kid, s.alle('anlage'), s.alle('objekt'));   // 1.8.0: Vertragskunde oder über Objekt verbunden
 
 // ---------- 1. Neue Kunden/Objekte/Anlagen entstehen; neuer eigener Typ; IDs aus dem eingespeisten Erzeuger
 {
@@ -44,6 +45,8 @@ const anlagenVon = (s, kid) => { const o = s.alle('objekt').filter(x => x.kunde 
     z('Beta AG', '200', 'Werk', { str: 'Ring 2', typ: 'BMA, Videoüberwachung', anr: '20001', vertrag: 'Premium' })]);
   pruefe(r.ok, 'Import 1 ok', r);
   pruefe(s.alle('kunde').length === 2 && s.alle('objekt').length === 2 && s.alle('anlage').length === 3, 'zwei Kunden, zwei Objekte, drei Anlagen', [s.alle('kunde').length, s.alle('objekt').length, s.alle('anlage').length]);
+  { const kA = s.alle('kunde').find(k => k.name === 'Alpha GmbH'), oA = s.alle('objekt').find(o => o.name === 'Haus A'), aA = s.alle('anlage').find(a => a.anr === '10357');
+    pruefe(ST.kundenDesObjekts(oA)[0]?.kunde === kA.id && ST.kundenDesObjekts(oA)[0]?.rolle === 'Betreiber' && !oA.kunde && aA.kunde === kA.id, '1.8.0: neues Objekt mit Verbindung (Betreiber), neue Anlage mit Vertragskunde', [oA, aA.kunde]); }
   pruefe(A.ops.every(o => o.op === 'neu' || o.id === 'katalog'), 'nur neue Datensätze (und Katalog)', A.ops.map(o => o.op + ':' + o.art));
   pruefe(A.ops.every(o => o.op && o.art && o.id && o.felder && typeof o.grund === 'string'), 'op-Format {op, art, id, felder, grund}');
   const kat = s.hol('katalog');
