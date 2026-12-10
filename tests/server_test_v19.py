@@ -66,6 +66,13 @@ try:
            {"id": "pl1", "art": "plan", "basis": 0, "felder": {"anlage": "a1", "objekt": "o1", "name": "Eigener Plan"}})
     P = sichtbar(U, U.tok["tom"], "plan")
     pruefe("pl1" in P and "pl9" not in P, "Plan eines fremden Objekts bleibt unsichtbar", P)
+    # ---------------- Checkliste (B10, Review-Schwerpunkt 1): zwei Geräte offline – je Punkt ein Feld, beide Änderungen bleiben
+    U.sync(U.host, U.A, {"id": "eck", "art": "einsatz", "basis": 0, "felder": {"anlage": "a1", "auftrag": "au1", "art": "unterweisung", "datum": "2026-12-03"}})
+    b0 = alle(U, U.A)["eck"]["v"]
+    U.sync(U.host, U.A, {"id": "eck", "art": "einsatz", "basis": b0, "felder": {"ck_u_fw_fbf": {"an": True}, "ck_fa1": {"an": True, "text": "Punkt Gerät A", "gruppe": "", "frei": True}}})
+    U.sync(U.host, U.tok["tom"], {"id": "eck", "art": "einsatz", "basis": b0, "felder": {"ck_u_alarm_pm": {"an": False, "grund": "kein PMS"}, "ck_fb1": {"an": True, "text": "Punkt Gerät B", "gruppe": "", "frei": True}}})
+    e = alle(U, U.A)["eck"]["d"]
+    pruefe(e.get("ck_u_fw_fbf", {}).get("an") is True and e.get("ck_u_alarm_pm", {}).get("grund") == "kein PMS" and e.get("ck_fa1") and e.get("ck_fb1"), "zwei Geräte: Haken und freie Punkte beider bleiben", e)
 finally:
     U.ende()
 # ---------------- Umstellung phasen19: To-dos eines Vorgangs mit Auftrag → Aufgaben (einmalig, nur am Server)
