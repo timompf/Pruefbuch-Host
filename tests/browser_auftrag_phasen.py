@@ -69,7 +69,7 @@ try:
             pg.goto(U.host + "/#/pruefung/p91/maengel"); warte(pg, "location.hash.startsWith('#/auftrag/')")
             pg.wait_for_selector("#ph-inhalt #pinhalt")
             L.pruefe(pg.evaluate("location.hash") == "#/auftrag/au9/phase-p91/maengel" and pg.locator("#ph-abschnitte a.aktiv").inner_text() == "Mängel", "Wartung mit Auftrag: Schrittlink → Phasenreiter, Abschnitt Mängel", pg.evaluate("location.hash"))
-            pg.click('#ph-inhalt .seitenmenue a[href$="/abschluss"]'); warte(pg, "location.hash.endsWith('/abschluss')")
+            pg.click('#ph-inhalt .seitenmenue a[href$="/abschluss"]'); warte(pg, "location.hash === '#/auftrag/au9/phase-p91/abschluss' && !!document.querySelector('#ph-abschnitte a.aktiv[data-abschnitt=abschluss]')")
             pg.wait_for_selector("#ph-abschnitte a.aktiv")
             L.pruefe(pg.evaluate("location.hash") == "#/auftrag/au9/phase-p91/abschluss" and pg.locator("#ph-abschnitte a.aktiv").inner_text() == "Abschluss", "Schritt der Prüfung bleibt im Auftrag", pg.evaluate("location.hash"))
             pg.set_viewport_size({"width": 390, "height": 800}); pg.goto(U.host + "/#/auftrag/au9"); pg.wait_for_selector("#au-reiter")
