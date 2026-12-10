@@ -369,8 +369,8 @@ table.liste.karten td.aktionen>.b{flex:1 1 calc(50% - 6px);margin:0;justify-cont
 .sw-dialog #sw-suche{width:100%;margin-bottom:8px}
 .sw-dialog .sw-ohne{display:flex;flex-wrap:wrap;margin:0 0 8px}
 .sw-liste{display:grid;gap:6px;max-height:min(60vh,32rem);overflow-y:auto}
-.sw-treffer{display:grid;gap:1px;text-align:left;font:inherit;color:var(--text);background:var(--flaeche);border:1px solid var(--linie);border-radius:7px;padding:8px 10px;cursor:pointer;min-width:0;overflow-wrap:anywhere}
-.sw-treffer:hover,.sw-treffer:focus-visible{border-color:var(--akzent);background:var(--akzent-h)}.sw-treffer small{color:var(--mut)}
+.sw-treffer,.sw-neu{display:grid;gap:1px;text-align:left;font:inherit;color:var(--text);background:var(--flaeche);border:1px solid var(--linie);border-radius:7px;padding:8px 10px;cursor:pointer;min-width:0;overflow-wrap:anywhere}
+.sw-treffer:hover,.sw-treffer:focus-visible,.sw-neu:hover,.sw-neu:focus-visible{border-color:var(--akzent);background:var(--akzent-h)}.sw-treffer small,.sw-neu small{color:var(--mut)}
 @media (max-width:700px){.suchwahl{grid-template-columns:minmax(0,1fr) auto}.suchwahl .sw-anzeige{grid-column:1/-1}}
 [hidden]{display:none!important}
 /* Version 1.5.4: Prüfpunkte nicht vorhandener Geräte */

@@ -135,7 +135,11 @@ Neu in Version 1.8.0 (Stammdaten Kunde, Objekt, Anlage – Entwurf vom 10.12.202
 - Löschen eines Kunden oder Objekts nennt bestehende Verbindungen; Administratoren können sie lösen und dann löschen.
   Es wird nichts mehr über die Kette mitgelöscht.
 - Bestehende Daten werden beim ersten Start des Servers umgestellt (bisheriger Kunde des Objekts = Kunde mit Rolle „Betreiber“,
-  leerer Vertragskunde = dieser Kunde). Geräte mit 1.7.x funktionieren weiter; ein Techniker sieht dieselben Anlagen wie vorher.
+  leerer Vertragskunde = dieser Kunde). Ein Techniker sieht danach dieselben Anlagen wie vorher.
+- Reihenfolge beim Aktualisieren: zuerst den Server auf 1.8.0, danach die Geräte und die App. Geräte mit 1.7.x gleichen weiter ab
+  und können prüfen, zeigen aber an Objekten keine Kunden und am Auftrag keine Ansprechpartner mehr. Bis alle Geräte auf 1.8.0
+  sind, Kundenlisten-Import und Klärungsliste nur mit 1.8.0 bedienen – auf 1.7.x entstünden doppelte Objekte bzw. Verbindungen
+  zum zusammengeführten Kunden blieben stehen.
 
 
 Neu in Version 1.7.0 (Ausbau von Aufträgen und Inbetriebnahme, Lastenheft vom 08.12.2026)

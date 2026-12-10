@@ -29,7 +29,7 @@ export async function waehle(art, { titel = '', kunde = '' } = {}) {
   // mit vorgegebenem Kunden (z. B. Objekte des gewählten Kunden) wird nichts ausgeblendet: der Kunde ist schon ausdrücklich gewählt
   const E = eintraege(art, kunde).map(e => ({ ...e, ohne: !kunde && e.ohne, such: klein(e.such) })).sort((a, b) => sortDe(a.titel + a.unter, b.titel + b.unter)), nOhne = E.filter(e => e.ohne).length;
   let suchText = '';
-  const neuKnopf = () => F.darf(1) ? `<button class="sw-treffer sw-neu" value="__neu"><b>＋ Neu: ${suchText ? `„${esc(suchText)}“` : `${esc(NAME[art])}`} anlegen</b><small>wenn es den passenden Eintrag noch nicht gibt</small></button>` : '';   // „＋ Neu“ (1.8.0, Spec A5)
+  const neuKnopf = () => F.darf(1) ? `<button class="sw-neu" value="__neu"><b>＋ Neu: ${suchText ? `„${esc(suchText)}“` : `${esc(NAME[art])}`} anlegen</b><small>wenn es den passenden Eintrag noch nicht gibt</small></button>` : '';   // „＋ Neu“ (1.8.0, Spec A5)
   const zeichne = d => {
     suchText = $('#sw-suche', d).value.trim();
     const w = klein($('#sw-suche', d).value).split(/\s+/).filter(Boolean), auch = !!$('#sw-ohne', d)?.checked, T = E.filter(e => (auch || !e.ohne) && w.every(x => e.such.includes(x)));
@@ -43,7 +43,7 @@ export async function waehle(art, { titel = '', kunde = '' } = {}) {
     d.classList.add('sw-dialog'); zeichne(d);
     $('#sw-suche', d).addEventListener('input', () => zeichne(d));
     $('#sw-ohne', d)?.addEventListener('change', () => zeichne(d));
-    $('#sw-suche', d).addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); const t = d.querySelectorAll('.sw-treffer:not(.sw-neu)'); if (t.length === 1) t[0].click(); } });
+    $('#sw-suche', d).addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); const t = d.querySelectorAll('.sw-treffer'); if (t.length === 1) t[0].click(); } });
     if (matchMedia('(min-width:701px)').matches) $('#sw-suche', d).focus();      // am Handy erst beim Antippen (Tastatur)
   });
   if (r === '__neu') return (await import('./app.js')).neuAnlegen(art, { name: suchText, kunde });   // neuer Eintrag ist danach gewählt

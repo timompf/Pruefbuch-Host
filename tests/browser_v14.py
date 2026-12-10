@@ -101,7 +101,7 @@ with sync_playwright() as p:
     # ------------------------------------------------ Auftrag mit EP-Positionen und Vorgängen
     pg.locator('#vgtab [data-t="auftraege"]').click(); pg.locator('[data-c="auFilter"]').select_option("offen")
     pg.click("text=＋ Auftrag"); d = pg.locator("dialog[open]")
-    d.locator('[data-a="swWahl"]').click(); pg.locator("#sw-suche").fill("zeta bma lager a-1"); pg.locator(".sw-treffer").first.click(); time.sleep(0.3)      # seit 1.5.4: Anlage über das Suchfenster
+    d.locator('.suchwahl[data-art="anlage"] [data-a="swWahl"]').click(); pg.locator("#sw-suche").fill("zeta bma lager a-1"); pg.locator(".sw-treffer").first.click(); time.sleep(0.3)      # seit 1.5.4: Anlage über das Suchfenster
     d.locator("#f-nummer").fill("2026-0815"); d.locator("#f-titel").fill("Erweiterung Lager")
     for i, (anz, art, ep) in enumerate((("4", "Rauchmelder", ""), ("1", "Sirene", "ep"), ("2", "Handfeuermelder", "ok"))):
         d.locator("#au-posneu").click(); z = d.locator("#au-pos tr").nth(i)

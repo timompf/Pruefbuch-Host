@@ -19,6 +19,8 @@ Entwurf `docs/superpowers/specs/2026-12-10-stammdaten-auftragsphasen-design.md` 
 - **Rollen** frei mit Vorschlägen (Einstellungen › Listen › Kundenrollen), Haken „erhält Protokolle“ je Verbindung.
 - Tests: `tests/stamm_test.mjs`, `tests/server_test_v18.py`, `tests/browser_stamm.py`, `tests/browser_neu_anlegen.py`; angepasst: Kundenplan, Klärung, Übernahme, Simulation, Layout, Import.
 - Noch nicht: „＋ Neu“ für Auftrag und Termin (kommt mit 1.9.0).
+- **Aktualisieren:** zuerst den Server, dann Geräte/App. 1.7.x-Geräte gleichen weiter ab, zeigen aber keine Objektkunden und keine Auftrags-Ansprechpartner; Kundenimport und Klärung nur mit 1.8.0 (auf 1.7.x: doppelte Objekte bzw. stehenbleibende Verbindungen).
+- Abschlussprüfung: Löschungen eines Abgleichpakets werden zuletzt verarbeitet („Verbindungen lösen und löschen“ in einem Paket); Kundenverweise werden auf Typ und Kennung geprüft (400 statt einer blockierten Sichtberechnung).
 
 ## Umzug
 

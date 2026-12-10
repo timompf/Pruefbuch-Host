@@ -99,6 +99,21 @@ try:
     s_, x = req(U.host, "/api/mail/vorschlag?anlage=a5&auftrag=au5", None, U.A)
     em = {e["email"] for e in x.get("empfaenger", [])}
     pruefe("hans@example.org" in em, "Vorschlag mit Auftrag: Auftragskunde", em)
+    # ---------------- Abschlussprüfung: Löschen nach dem Lösen im selben Paket, Typprüfung
+    U.sync(U.host, U.A, {"id": "kL", "art": "kunde", "basis": 0, "felder": {"name": "Lösen"}},
+           {"id": "oL", "art": "objekt", "basis": 0, "felder": {"name": "Objekt L", "kr_kL": {"kunde": "kL", "rolle": "Mieter", "protokolle": False}}})
+    s_, x = sync_roh(U, U.A, {"id": "kL", "art": "kunde", "basis": 999, "weg": True}, {"id": "oL", "art": "objekt", "basis": 999, "felder": {"kr_kL": None}})
+    pruefe(not x.get("fehler") and "kL" not in sichtbar(U, U.A, "kunde"), "Verbindung lösen und Kunde löschen im selben Paket (Löschen zuletzt)", x)
+    for f, t in (({"kunde": {"x": 1}}, "anlage.kunde als Objekt"), ({"kunde": "k 1/x"}, "anlage.kunde mit ungültiger Kennung")):
+        s_, x = sync_roh(U, U.A, {"id": "a1", "art": "anlage", "basis": 999, "felder": f})
+        pruefe(x.get("fehler") and x["fehler"][0]["code"] == 400, "abgelehnt: " + t, x)
+    s_, x = sync_roh(U, U.A, {"id": "o1", "art": "objekt", "basis": 999, "felder": {"kr_k1": {"kunde": "kAnders", "rolle": "Mieter", "protokolle": False}}})
+    pruefe(x.get("fehler") and x["fehler"][0]["code"] == 400, "abgelehnt: kr_-Feld passt nicht zur Kennung im Wert", x)
+    s_, x = sync_roh(U, U.A, {"id": "o1", "art": "objekt", "basis": 999, "felder": {"kr_k1": "Betreiber"}})
+    pruefe(x.get("fehler") and x["fehler"][0]["code"] == 400, "abgelehnt: kr_-Wert kein Objekt", x)
+    s_, x = sync_roh(U, U.A, {"id": "au5", "art": "auftrag", "basis": 999, "felder": {"kunde": ["k1"]}})
+    pruefe(x.get("fehler") and x["fehler"][0]["code"] == 400, "abgelehnt: auftrag.kunde als Liste", x)
+    pruefe(req(U.host, "/api/sync?seit=0", None, U.tok["tom"])[0] == 200, "Abgleich des beschränkten Benutzers bleibt möglich")
 finally:
     U.ende()
 print("%d bestanden, %d fehlgeschlagen" % (ok, len(fehler)))
