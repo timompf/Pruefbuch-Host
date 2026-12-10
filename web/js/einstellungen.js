@@ -238,7 +238,7 @@ A.bnBearb = el => bnDialog(JSON.parse(el.dataset.w));
 // ---------- Auswahllisten in der Form des Service Assistant (Administrator › Anlagen, Akkus): links die Hersteller bzw. Listen, rechts die
 // Typen bzw. Einträge, darunter Neu / Umbenennen / Entfernen; geändert wird eine Arbeitskopie, übernommen mit „Liste speichern“.
 const LISTEN_NAMEN = { art: 'Wartungsarten', punkt: 'Prüfergebnisse', zustand: 'Anlagenzustände', din: 'Geforderte Überbrückungszeiten BMA (h)', faktor: 'Bemessungsfaktor (erster Eintrag = Vorbelegung)',
-  emaDin: 'Überbrückungszeiten EMA (h)', frist: 'Austauschfristen Melder (Jahre)', auftragstatus: 'Auftragsstatus (letzter Eintrag = erledigt)', vertrag: 'Vertragsarten', zone: 'Fahrzonen', emaAlarm: 'EMA Alarmtypen', emaMelder: 'EMA Meldertypen', kundenrolle: 'Kundenrollen (Vorschläge; Rolle ist frei eingebbar)' };
+  emaDin: 'Überbrückungszeiten EMA (h)', frist: 'Austauschfristen Melder (Jahre)', auftragstatus: 'Auftragsstatus (letzter Eintrag = erledigt)', vertrag: 'Vertragsarten', zone: 'Fahrzonen', emaAlarm: 'EMA Alarmtypen', emaMelder: 'EMA Meldertypen', kundenrolle: 'Kundenrollen (Vorschläge; Rolle ist frei eingebbar)', terminzweck: 'Terminzwecke' };
 const HGRUPPEN = { hersteller: 'Brandmeldeanlagen', emaHersteller: 'Einbruchmeldeanlagen', ueHersteller: 'Übertragungseinrichtungen' };
 let LE = null;
 addEventListener('hashchange', () => { LE = null; });

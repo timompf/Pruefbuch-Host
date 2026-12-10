@@ -493,6 +493,8 @@ export const sollLesen = (d, a = {}) => {
 export async function neuAnlegen(art, vorgabe = {}) {
   if (art === 'kunde') return kundeDialog(vorgabe);
   if (art === 'objekt') return objektDialog(vorgabe);
+  if (art === 'termin') return (await import('./termine.js')).terminDialog(null, vorgabe);   // 1.9.0 (B11)
+  if (art === 'auftrag') return (await import('./anlage.js')).auftragDialog(null, vorgabe.anlage || '', vorgabe);
   return anlageDialog(vorgabe);
 }
 export async function kundeDialog({ name = '' } = {}) {
@@ -596,10 +598,10 @@ function termineListe(el) {
   el.innerHTML = `<div class="titelzeile"><h1>Termine</h1><div class="knopfreihe"><a class="b" href="#/kalender">Kalender</a>${F.darf(1) ? '<button class="b primaer" data-a="kaNeu">＋ Termin</button>' : ''}</div></div><div class="werkzeug"><label>ab <input type="date" value="${TE.ab}" data-c="teAb"></label>
     <select data-c="teTech"><option value="">Alle Techniker</option>${tech.map(t => `<option ${t === TE.tech ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>
     <label class="check"><input type="checkbox" data-c="teErl" ${TE.erledigt ? 'checked' : ''}> erledigte zeigen</label></div>
-    <table class="liste k-termin"><thead><tr><th>Datum</th><th>Quartal</th><th>Art</th><th>Anlage</th><th>Techniker</th><th>Notiz</th><th></th></tr></thead><tbody>
-    ${l.map(t => { const a = hol(t.anlage); return `<tr class="${t.erledigt ? 'erledigt' : ''}"><td>${t.datum ? de(t.datum) : '<i class="mut">ohne Datum</i>'} ${esc(t.zeit || '')}</td><td>${t.quartal ? `Q${t.quartal}/${t.jahr}` : ''}</td><td>${esc(t.art || t.titel || '')}</td>
-      <td>${a ? `<a href="#/anlage/${a.id}">${esc(F.anlageTitel(a))}</a>` : `<b>${esc(t.titel || '')}</b> <span class="mut">(ohne Anlage)</span>`}</td><td>${esc(t.techniker || '')}</td><td>${esc(t.notiz || '')}</td>
-      <td class="aktionen">${F.darf(1) ? `<button class="b klein" data-a="${a ? 'terminBearbeiten' : 'terminEigen'}" data-id="${t.id}">Bearbeiten</button>` : ''}</td></tr>`; }).join('')}</tbody></table>${l.length ? '' : '<p class="leer">Keine Termine.</p>'}`;
+    <table class="liste k-termin"><thead><tr><th>Datum</th><th>Quartal</th><th>Art</th><th>Anlage</th><th>Auftrag / Phase</th><th>Techniker</th><th>Notiz</th><th></th></tr></thead><tbody>
+    ${l.map(t => { const a = hol(t.anlage); return `<tr class="${t.erledigt ? 'erledigt' : ''}"><td>${t.datum ? de(t.datum) : '<i class="mut">ohne Datum</i>'} ${esc(t.zeit || '')}</td><td>${t.quartal ? `Q${t.quartal}/${t.jahr}` : ''}</td><td>${esc(t.art || t.titel || '')}${t.serie ? ' <span title="Serientermin" class="mut">↻</span>' : ''}</td>
+      <td>${a ? `<a href="#/anlage/${a.id}">${esc(F.anlageTitel(a))}</a>` : `<b>${esc(t.titel || '')}</b> <span class="mut">(ohne Anlage)</span>`}</td><td>${(() => { const au = t.auftrag && hol(t.auftrag), v = t.vorgang && hol(t.vorgang); return au ? `<a href="#/auftrag/${esc(au.id)}/${v ? 'phase-' + esc(v.id) : 'termine'}">${esc(au.nummer || '')}</a>${v ? ` <small class="mut">${esc(PH.PHASENARTEN[PH.phasenArt(v, liste('einsatz', x => x.id === v.id).length ? 'einsatz' : 'pruefung')] || '')}</small>` : ''}` : ''; })()}</td><td>${esc(t.techniker || '')}</td><td title="${esc(t.notiz || '')}">${esc(String(t.notiz || '').length > 60 ? String(t.notiz).slice(0, 57) + '…' : t.notiz || '')}</td>
+      <td class="aktionen">${F.darf(1) ? `<button class="b klein" data-a="${t.auftrag ? 'teBearbZentral' : a ? 'terminBearbeiten' : 'terminEigen'}" data-id="${t.id}">Bearbeiten</button>` : ''}</td></tr>`; }).join('')}</tbody></table>${l.length ? '' : '<p class="leer">Keine Termine.</p>'}`;
 }
 A.terminEigen = el => eigenerTermin(hol(el.dataset.id));
 A.teAb = el => { TE.ab = el.value || '0000'; termineListe(haupt()); };
@@ -674,3 +676,5 @@ A.kundenImport = () => { location.hash = '#/kundenimport'; };
 A.pruefungNeu = el => { const t = el.dataset.art === 'Inbetriebnahme' ? ['inbetriebnahme'] : el.dataset.art === 'Meldertausch' ? ['wartung', 'inbetriebnahme', 'instandsetzung'] : ['wartung', 'inspektion']; if (!t.some(x => F.darfTaetig(x, hol(el.dataset.id)))) { toast(`Die Tätigkeit „${F.TAETIGKEITEN[t[0]]}“ ist für dich nicht freigegeben.`, 'fehler'); return; } pruefungStarten(el.dataset.id, el.dataset.art); };
 
 boot();
+
+A.teBearbZentral = async el => { const t = hol(el.dataset.id); if (t) { await (await import('./termine.js')).terminDialog(t); UI.neuZeichnen(); } };   // 1.9.0: Termin eines Auftrags mit Zweck, Phase, Serie

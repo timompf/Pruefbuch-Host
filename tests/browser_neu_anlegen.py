@@ -9,7 +9,8 @@ from sicherheit_test import req, PW
 
 L = Lauf("＋ Neu 1.8.0")
 U = aufbauen(weitere=({"id": "au1", "art": "auftrag", "basis": 0, "felder": {"anlage": "a1", "anlagen": ["a1"], "nummer": "A-1", "titel": "Erweiterung", "datum": "2026-12-09", "status": "offen",
-                                                                            "positionen": [{"pid": "p1", "anz": "10", "einheit": "Stk", "artikel": "Rauchmelder"}]}},))
+                                                                            "positionen": [{"pid": "p1", "anz": "10", "einheit": "Stk", "artikel": "Rauchmelder"}]}},
+                      {"id": "e1", "art": "einsatz", "basis": 0, "felder": {"anlage": "a1", "auftrag": "au1", "art": "errichtung", "titel": "Montage", "datum": "2026-12-10", "status": "offen"}}))
 try:
     with sync_playwright() as p:
         b, pg = browser(U, p)
@@ -60,6 +61,26 @@ try:
         bu = [x for x in liste(pg, "buchung") if x.get("typ") == "lieferung" and x.get("lieferschein")]
         L.pruefe(bu and bu[0].get("menge") == 4, "Lieferung mit neuer Position und neuem Lieferschein gespeichert", bu)
         L.pruefe(not pg.fehler, "keine Skriptfehler", pg.fehler)
+        # 1.9.0 (B11): „＋ Neuer Termin“ im Aufgabendialog – Phase vorbelegt, Aufgabendialog behält seine Eingaben
+        pg.goto(U.host + "/#/auftrag/au1/phase-e1/aufgaben"); pg.wait_for_selector("#ph-aufgaben")
+        pg.click('[data-a="agNeu"]'); pg.wait_for_selector("dialog[open] #ag-titel"); pg.fill("dialog[open] #ag-titel", "Abnahme vorbereiten")
+        pg.click('dialog[open] [data-a="agTerminNeu"]'); pg.wait_for_selector("dialog[open] #te-art")
+        L.pruefe(pg.locator("dialog[open]").last.locator("#te-vorgang").input_value() == "e1", "neuer Termin: Phase vorbelegt")
+        d = pg.locator("dialog[open]").last; d.locator("#te-art").fill("Begehung"); d.locator("#te-datum").fill("2026-12-20"); d.locator('button[value="ok"]').click()
+        warte(pg, "document.querySelectorAll('dialog[open]').length === 1")
+        tid = pg.input_value("dialog[open] #ag-termin"); t = hol(pg, tid) if tid else None
+        L.pruefe(t and t["art"] == "Begehung" and t["vorgang"] == "e1" and t["auftrag"] == "au1" and pg.input_value("dialog[open] #ag-titel") == "Abnahme vorbereiten", "Termin angelegt und gewählt, Titel der Aufgabe bleibt", t)
+        ok(pg); warte(pg, "!document.querySelector('dialog[open]')")
+        ag = [x for x in liste(pg, "aufgabe") if x.get("titel") == "Abnahme vorbereiten"]
+        L.pruefe(len(ag) == 1 and ag[0]["termin"] == tid, "Aufgabe mit dem neuen Termin", ag)
+        # „＋ Neuer Auftrag“ im Einsatzdialog
+        pg.evaluate("async () => { const m = await import('./js/einsatz.js'); window._en = m.einsatzNeu('a1'); }"); pg.wait_for_selector("dialog[open] #es-auftrag")
+        pg.fill("dialog[open] #f-titel", "Störung Halle"); pg.click('dialog[open] [data-a="auNeuInWahl"]'); pg.wait_for_selector("dialog[open] #f-nummer")
+        d = pg.locator("dialog[open]").last; d.locator("#f-nummer").fill("A-500"); d.locator("#f-titel").fill("Neuer Auftrag aus Einsatz"); d.locator('button[value="ok"]').last.click()
+        warte(pg, "document.querySelectorAll('dialog[open]').length === 1")
+        aid = pg.input_value("dialog[open] #es-auftrag"); au = hol(pg, aid) if aid else None
+        L.pruefe(au and au["nummer"] == "A-500" and pg.input_value("dialog[open] #f-titel") == "Störung Halle", "Auftrag angelegt und gewählt, Einsatzdialog behält Titel", au)
+        pg.keyboard.press("Escape")
         b.close()
     # Benutzer ohne Schreibrecht (Rolle „Benutzer“): kein „＋ Neu“
     req(U.host, "/api/benutzer", {"login": "ben", "name": "Ben Nutzer", "rolle": "Benutzer", "passwort": "start12345"}, U.A)

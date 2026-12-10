@@ -64,7 +64,9 @@ export function darfTaetig(t, anlage = null) {
 
 /** Auswahllisten: Auslieferungsstand, überschrieben durch die Einstellungen des Administrators */
 // kundenrolle (1.8.0): Vorschläge, die Rolle ist frei eingebbar
-export function listen() { const e = hol('listen') || {}; const l = { kundenrolle: [...ST.ROLLEN], ...KAT.listen }; for (const [k, v] of Object.entries(e)) if (Array.isArray(v)) l[k] = v; return l; }
+// terminzweck (1.9.0, Spec B5): Zwecke der Termine im Auftrag (Administrator)
+export const TERMINZWECKE = ['Wartung', 'Inspektion', 'Inbetriebnahme', 'Instandsetzung', 'Störungseinsatz', 'Montage', 'Lieferung', 'Baubesprechung', 'Begehung', 'Abnahme (Sachverständiger)', 'Unterweisung', 'Übergabe', 'Sonstiges'];
+export function listen() { const e = hol('listen') || {}; const l = { kundenrolle: [...ST.ROLLEN], terminzweck: [...TERMINZWECKE], ...KAT.listen }; for (const [k, v] of Object.entries(e)) if (Array.isArray(v)) l[k] = v; return l; }
 /** Kapazität (Ah) aus der Typbezeichnung gängiger Serien: WP7.2-12, NP7-12, SB12-7.2V0 */
 export const akKap = t => { const m = String(t || '').match(/^(?:WP|NP)(\d+(?:\.\d+)?)-12|^SB12-(\d+(?:\.\d+)?)/i); return m ? (m[1] || m[2]) : ''; };
 const AKT = l => l.map(t => ({ t, kap: akKap(t) }));
