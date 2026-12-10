@@ -3,6 +3,7 @@
 import { A, UI, $, $$, esc, de, dialog, felder, lesen, pflicht, frage, sortDe, toast } from './kern.js';
 import { hol, liste, speichere } from './speicher.js';
 import * as F from './fach.js';
+import { kontaktFunktion } from './stamm.js';
 
 export const ADRESSARTEN = ['Rechnungsadresse', 'Lieferadresse', 'Sonstige'];
 export const DATENARTEN = ['Telefon', 'Mobil', 'E-Mail', 'Fax', 'Sonstiges'];
@@ -11,7 +12,7 @@ let KID = '';
 const telLink = w => `<a href="tel:${esc(String(w).replace(/[^\d+]/g, ''))}">${esc(w)}</a>`;
 const datumHtml = d => d.art === 'E-Mail' ? `<a href="mailto:${esc(d.wert)}">${esc(d.wert)}</a>` : /Telefon|Mobil|Fax/.test(d.art) ? telLink(d.wert) : esc(d.wert);
 /** Ansprechpartner als eine Zeile, z. B. „Peter Projekt (Elektro Nord GmbH, Projektleiter) · Mobil 0171 …“ */
-export const kontaktText = c => `${c.name}${c.firma || c.position ? ` (${[c.firma, c.position].filter(Boolean).join(', ')})` : ''}${(c.daten || []).length ? ' · ' + c.daten.map(d => `${d.art} ${d.wert}`).join(' · ') : ''}`;
+export const kontaktText = c => `${c.name}${c.firma || kontaktFunktion(c) ? ` (${[c.firma, kontaktFunktion(c)].filter(Boolean).join(', ')})` : ''}${(c.daten || []).length ? ' · ' + c.daten.map(d => `${d.art} ${d.wert}`).join(' · ') : ''}`;
 export const adressText = (x, mitName = true) => [mitName ? x.name : '', x.strasse, [x.plz, x.ort].filter(Boolean).join(' ')].filter(Boolean).join(', ');
 
 /** nur ehemalige Anlagen (keine gekündigte): der Filter „Ohne Wartungsvertrag“ zeigt sie nicht, wohl aber „Ehemalige Anlagen“ */
@@ -35,7 +36,7 @@ export function kundeAnsicht(el, kid) {
     </div>
     <section class="karte"><div class="titelzeile"><h2>Ansprechpartner</h2>${ed ? '<button class="b klein" data-a="kdKontakt">＋ Ansprechpartner</button>' : ''}</div>
       <p class="mut klein">Zum Beispiel Projektleiter von Elektrofirmen; im Auftrag als Ansprechpartner auswählbar. Ansprechpartner vor Ort stehen am Objekt.</p>
-      <ul class="schlicht kd-liste" id="kd-kontakte">${KO.map((c, i) => `<li><span><b>${esc(c.name)}</b>${c.firma || c.position ? `<br>${esc([c.firma, c.position].filter(Boolean).join(' · '))}` : ''}${(c.daten || []).map(d => `<br><small class="mut">${esc(d.art)}</small> ${datumHtml(d)}`).join('')}${c.notiz ? `<br><small class="mut">${esc(c.notiz)}</small>` : ''}</span>${ed ? `<button class="b mini" data-a="kdKontakt" data-i="${i}">Bearbeiten</button>` : ''}</li>`).join('') || '<li class="mut">Noch keine Ansprechpartner.</li>'}</ul></section>
+      <ul class="schlicht kd-liste" id="kd-kontakte">${KO.map((c, i) => `<li><span><b>${esc(c.name)}</b>${c.firma || kontaktFunktion(c) ? `<br>${esc([c.firma, kontaktFunktion(c)].filter(Boolean).join(' · '))}` : ''}${(c.daten || []).map(d => `<br><small class="mut">${esc(d.art)}</small> ${datumHtml(d)}`).join('')}${c.notiz ? `<br><small class="mut">${esc(c.notiz)}</small>` : ''}</span>${ed ? `<button class="b mini" data-a="kdKontakt" data-i="${i}">Bearbeiten</button>` : ''}</li>`).join('') || '<li class="mut">Noch keine Ansprechpartner.</li>'}</ul></section>
     <h2>Objekte <span class="mut">(${Ob.length})</span></h2>
     <div id="kd-objekte">${Ob.map(({ objekt: o, rolle }) => { const An = F.anlagen(a => a.objekt === o.id && !a.ehemalig);
       return `<section class="karte kd-objekt"><div class="titelzeile"><h3><a href="#/objekt/${o.id}">${esc(o.name || '–')}</a> <span class="marke grau">${esc(rolle)}</span></h3>${ed ? `<button class="b klein" data-a="objektBearb" data-id="${o.id}">Bearbeiten</button>` : ''}</div><p class="mut">${esc(F.anschrift(o)) || '–'}</p>
@@ -64,14 +65,14 @@ const datumZeile = (d = { art: 'Telefon', wert: '' }) => `<li><select aria-label
 A.kdKontakt = async el => {
   const k = hol(KID), L = [...(k.kontakte || [])], i = el.dataset.i === undefined ? -1 : +el.dataset.i, w = i >= 0 ? L[i] : {};
   const r = await dialog(i >= 0 ? 'Ansprechpartner bearbeiten' : 'Ansprechpartner', `<div class="raster">${felder([['name', 'Name', 'text', { pflicht: true, max: 120 }], ['firma', 'Firma', 'text', { max: 120, platz: 'z. B. Elektrofirma' }],
-    ['position', 'Position', 'text', { max: 80, platz: 'z. B. Projektleiter' }], ['notiz', 'Notiz', 'text', { max: 300 }]], w)}</div>
+    ['funktion', 'Funktion', 'text', { max: 120, platz: 'z. B. Projektleiter' }], ['notiz', 'Notiz', 'text', { max: 300 }]], { ...w, funktion: kontaktFunktion(w) })}</div>
     <h3>Kontaktdaten</h3><ul class="schlicht kd-daten">${(w.daten || []).map(datumZeile).join('')}</ul><button type="button" class="b klein" data-a="kdDatumNeu">＋ Kontaktdaten</button>`, {
     knoepfe: `${i >= 0 ? '<button class="b gefahr" value="weg">Entfernen</button>' : ''}<button type="button" class="b" data-zu>Abbrechen</button><button class="b primaer" value="ok">Speichern</button>`,
     beiOk: d => {
       pflicht(d); const x = lesen(d);
       x.daten = $$('.kd-daten li', d).map(li => ({ art: $('select', li).value, wert: $('input', li).value.trim() })).filter(z => z.wert);
       if (x.daten.some(z => z.art === 'E-Mail' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(z.wert))) throw new Error('Bitte eine gültige E-Mail-Adresse eintragen.');
-      if (i >= 0) L[i] = x; else L.push(x); speichere('kunde', KID, { kontakte: L });
+      delete x.position; if (i >= 0) { const { position, ...alt } = L[i]; L[i] = { ...alt, ...x }; } else L.push(x); speichere('kunde', KID, { kontakte: L });
     }
   });
   if (r === 'weg' && await frage('Ansprechpartner entfernen', 'Diesen Ansprechpartner entfernen?', 'Entfernen')) { L.splice(i, 1); speichere('kunde', KID, { kontakte: L }); }

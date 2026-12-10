@@ -41,6 +41,32 @@ try:
             L.pruefe("Gammastr. 3" in html and "Alphaweg" not in html, "Einsatzprotokoll im Auftrag: Anschrift des Auftragskunden", None)
             pg.goto(U.host + "/#/anlage/a2"); pg.wait_for_selector("#haupt h1")
             L.pruefe("Alpha Eigentum AG" in pg.inner_text(".pfad"), "Anlagenseite: Pfad über Vertragskunden", pg.inner_text(".pfad"))
+        if TEIL in ("alle", "kontakte"):
+            speichere(pg, "kunde", "kA", {"kontakte": [{"name": "Paul Plan", "position": "Projektleiter", "daten": [{"art": "Telefon", "wert": "0511 99"}]}]})
+            speichere(pg, "objekt", "o2", {"kontakte": [{"name": "Frau Kurz", "funktion": "Bauleitung", "telefon": "0511 1", "email": "kurz@example.org"}]})
+            pg.goto(U.host + "/#/kunde/kA"); pg.wait_for_selector("#kd-kontakte")
+            L.pruefe("Projektleiter" in pg.inner_text("#kd-kontakte"), "Kundenseite: bisherige Position erscheint als Funktion", pg.inner_text("#kd-kontakte"))
+            pg.click('#kd-kontakte [data-a="kdKontakt"]'); pg.wait_for_selector("dialog[open] #f-funktion")
+            L.pruefe(pg.input_value("dialog[open] #f-funktion") == "Projektleiter", "Kontaktdialog: Feld „Funktion“ mit bisheriger Position")
+            ok(pg); warte(pg, "true")
+            k = hol(pg, "kA")["kontakte"][0]
+            L.pruefe(k.get("funktion") == "Projektleiter" and "position" not in k, "Speichern schreibt funktion, entfernt position", k)
+            pg.evaluate("async () => { const m = await import('./js/anlage.js'); window._ad = m.auftragDialog(null, 'a2'); }")
+            pg.wait_for_selector("dialog[open] #f-nummer")
+            pg.fill("dialog[open] #f-nummer", "A-88"); pg.fill("dialog[open] #f-titel", "Umbau Foyer")
+            pg.evaluate("async () => { const m = await import('./js/suchwahl.js'); m.setze(document.querySelector('dialog[open] #au-kunde').closest('.suchwahl'), 'kC'); }")
+            L.pruefe(pg.locator("dialog[open] #au-kontakt-wahl option", has_text="Frau Kurz").count() == 1 and pg.locator("dialog[open] #au-kontakt-wahl option", has_text="Paul Plan").count() == 1,
+                     "Auswahl der Ansprechpartner aus Objekt und Vertragskunde", pg.inner_text("dialog[open] #au-kontakt-wahl"))
+            pg.select_option("dialog[open] #au-kontakt-wahl", label=pg.locator("dialog[open] #au-kontakt-wahl option", has_text="Frau Kurz").inner_text())
+            pg.click('dialog[open] [data-a="auKontaktDazu"]')
+            L.pruefe("Bauleitung" in pg.inner_text("dialog[open] #au-kontakte"), "gewählter Ansprechpartner mit Funktion im Auftrag", pg.inner_text("dialog[open] #au-kontakte"))
+            ok(pg); warte(pg, "!document.querySelector('dialog[open] #f-nummer')")
+            au = [x for x in pg.evaluate("async () => { const m = await import('./js/speicher.js'); return JSON.parse(JSON.stringify(m.liste('auftrag'))); }") if x.get("nummer") == "A-88"]
+            L.pruefe(au and au[0].get("kunde") == "kC" and au[0].get("kontakte", [{}])[0].get("funktion") == "Bauleitung" and not au[0].get("ansprechpartner"),
+                     "Auftrag: Kunde C (nicht mit dem Objekt verbunden) und Ansprechpartner mit Funktion gespeichert", au)
+            speichere(pg, "einsatz", "e7", {"auftrag": au[0]["id"]})
+            html = pg.evaluate("async () => { const m = await import('./js/protokoll.js'), s = await import('./js/speicher.js'); return m.einsatzHtml(s.hol('e7')); }")
+            L.pruefe("Frau Kurz (Bauleitung)" in html, "Einsatzprotokoll nennt Ansprechpartner mit Funktion")
         L.pruefe(not pg.fehler, "keine Skriptfehler", pg.fehler)
         b.close()
 finally:
