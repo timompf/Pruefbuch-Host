@@ -30,9 +30,9 @@ A.mlPostWeg = async el => { if (!await frage('Mail löschen', 'Diese Mail aus de
 A.mlPostSenden = async () => { try { const r = await api('mail/postausgang/senden', { methode: 'POST', daten: {} }); toast(`${r.gesendet} gesendet, ${r.wartet} warten weiter${r.fehler ? ', ' + r.fehler + ' mit Fehler' : ''}.`, r.fehler ? 'fehler' : ''); UI.neuZeichnen(); } catch (e) { toast(e.message, 'fehler'); } };
 
 /** Dialog „Per E-Mail senden“: dateien = [{id, name}] aus der Ablage, protokolle = [{name, html, bezug}] */
-export async function mailDialog({ anlage, dateien = [], protokolle = [], betreff = '' }) {
+export async function mailDialog({ anlage, auftrag = '', dateien = [], protokolle = [], betreff = '' }) {
   if (!F.darfTaetig('mail', hol(anlage))) { toast('Der Mail-Versand ist für dich nicht freigegeben.', 'fehler'); return false; }
-  let v; try { v = await api('mail/vorschlag?anlage=' + encodeURIComponent(anlage || '')); } catch (e) { toast(S.online ? e.message : 'Der Mail-Versand braucht eine Verbindung zum Server.', 'fehler'); return false; }
+  let v; try { v = await api('mail/vorschlag?' + new URLSearchParams({ anlage: anlage || '', ...(auftrag ? { auftrag } : {}) })); } catch (e) { toast(S.online ? e.message : 'Der Mail-Versand braucht eine Verbindung zum Server.', 'fehler'); return false; }
   if (!v.bereit) { if (await frage('E-Mail einrichten', 'Für den Versand fehlt noch dein Ausgangsserver. Jetzt unter Einstellungen › E-Mail eintragen?', 'Zu den Einstellungen')) location.hash = '#/einstellungen/mail'; return false; }
   if (protokolle.length && !v.pdf) { toast('Am Server fehlt ein Browser (Edge, Chrome oder Chromium) für die Umwandlung der Protokolle in PDF – siehe Einstellungen › E-Mail.', 'fehler'); return false; }
   const anh = [...dateien.map(f => f.name), ...protokolle.map(p => p.name + '.pdf')], haupt = v.empfaenger.find(e => e.haupt) || v.empfaenger[0];
@@ -63,7 +63,7 @@ A.mailProtokoll = async el => {
   const html = (x.status === 'abgeschlossen' && x.protokoll) || (el.dataset.art === 'einsatz' ? P.einsatzHtml(x) : F.ibnArt(x.art) ? P.ibnHtml(x) : P.pruefungHtml(x));
   const a = hol(x.anlage), was = el.dataset.art === 'einsatz' ? (E.EARTEN[x.art] || 'Einsatz') : x.art;
   const name = `${was} ${x.quartal ? `Q${x.quartal}-${x.jahr} ` : ''}${de(x.datum || x.tage?.[0] || '')} ${a?.bez || ''}${R.revNr(x) > 1 ? ' ' + R.revName(R.revNr(x)) : ''}`.replace(/\s+/g, ' ').trim();
-  mailDialog({ anlage: x.anlage, protokolle: [{ name, html, bezug: x.id }] });
+  mailDialog({ anlage: x.anlage, auftrag: (!['Wartung', 'Inspektion'].includes(x.art) && x.auftrag) || '', protokolle: [{ name, html, bezug: x.id }] });
 };
 /** Versandnachweis einer Anlage als Tabelle (Dokumentation) */
 export async function versandHtml(aid) {

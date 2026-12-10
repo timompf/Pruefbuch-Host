@@ -54,7 +54,7 @@ A.auVorgang = async () => {
 // ---------------------------------------------------------------- Stunden, Material, Lieferscheine, Aufmaß, Nachweis (Spec 2)
 const buchungen = id => liste('buchung', x => x.auftrag === id && !x.weg);
 const lieferscheine = id => liste('lieferschein', x => x.auftrag === id).sort((x, y) => String(x.datum).localeCompare(String(y.datum)));
-const kundeVon = au => F.kundeVon(hol(F.auftragAnlagen(au)[0]));
+const kundeVon = au => F.auftragskundeVon(au);
 const fahrtAn = au => au.fahrtErfassen ?? ((au.grund || []).includes('Störungsbeseitigung') || F.verknuepft(au.id).some(v => v.art === 'stoerung'));
 const anlName = aid => { const a = hol(aid); return a ? F.anlageTitel(a, true) : ''; };
 const nachweisZelle = x => `<label class="check" title="${x.nachweis === 'nachgewiesen' ? `nachgewiesen ${esc(de(x.nachweisTs || ''))} (${x.nachweisQuelle === 'programm' ? 'im Programm' : 'von Hand'})` : 'noch nachzuweisen'}"><input type="checkbox" data-c="buNachweis" data-id="${x.id}" ${x.nachweis === 'nachgewiesen' ? 'checked' : ''}> ${x.nachweis === 'nachgewiesen' ? 'nachgewiesen' : 'offen'}</label>`;

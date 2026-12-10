@@ -12,9 +12,9 @@ const BERICHTE = [['maengel', 'Offene Mängel'], ['wartung', 'Wartungsstand je Q
   ['meldertausch', 'Meldertausch bis Stichtag'], ['akkutausch', 'Akkutausch bis Stichtag'], ['protokolle', 'Protokolle im Zeitraum']];
 
 function anlagenGefiltert() {
-  return F.anlagen(a => !a.ehemalig && (!LI.tech || a.techniker === LI.tech) && (!LI.kunde || F.objektVon(a)?.kunde === LI.kunde));
+  return F.anlagen(a => !a.ehemalig && (!LI.tech || a.techniker === LI.tech) && (!LI.kunde || F.anlagenVon(LI.kunde).some(x => x.id === a.id)));
 }
-const kundeVon = a => { const o = F.objektVon(a); return o ? hol(o.kunde) : null; };
+const kundeVon = a => F.kundeVon(a);
 const anl = a => [kundeVon(a)?.name || '–', F.objektVon(a)?.name || '', a?.bez || F.typName(a?.typ)];
 const QT = { ok: 'durchgeführt', plan: 'geplant', offen: 'offen', '-': '–' };
 
