@@ -74,7 +74,7 @@ function bericht() {
     r.kopf = ['Datum', 'Kunde', 'Objekt', 'Anlage', 'Art', 'Techniker'];
     r.docs = [];
     const imZeitraum = d => d && d >= LI.von && d <= LI.bis;
-    const P = liste('pruefung', p => ids.has(p.anlage) && F.gueltig(p) && imZeitraum(p.datum || p.tage?.[0])).map(p => ({ d: p.datum || p.tage?.[0], a: hol(p.anlage), art: p.art + (p.quartal ? ` Q${p.quartal}/${p.jahr}` : ''), t: p.techniker || p.pruefer || '', html: () => p.protokoll || (p.art === 'Inbetriebnahme' ? ibnHtml(p) : pruefungHtml(p)), href: `#/${p.art === 'Inbetriebnahme' ? 'ibn' : 'pruefung'}/${p.id}` }));
+    const P = liste('pruefung', p => ids.has(p.anlage) && F.gueltig(p) && imZeitraum(p.datum || p.tage?.[0])).map(p => ({ d: p.datum || p.tage?.[0], a: hol(p.anlage), art: p.art + (p.quartal ? ` Q${p.quartal}/${p.jahr}` : ''), t: p.techniker || p.pruefer || '', html: () => p.protokoll || (F.ibnArt(p.art) ? ibnHtml(p) : pruefungHtml(p)), href: `#/${F.ibnArt(p.art) ? 'ibn' : 'pruefung'}/${p.id}` }));
     const E = liste('einsatz', e => ids.has(e.anlage) && e.status === 'abgeschlossen' && !e.storno && imZeitraum(e.datum)).map(e => ({ d: e.datum, a: hol(e.anlage), art: e.titel || 'Einsatz', t: e.techniker || '', html: () => e.protokoll || einsatzHtml(e), href: `#/einsatz/${e.id}` }));
     for (const x of [...P, ...E].sort((p, q) => sortDe(p.d, q.d))) { r.zeilen.push([de(x.d), ...anl(x.a), x.art, x.t]); r.links.push(x.href); r.docs.push(x.html); }
   }
@@ -190,7 +190,7 @@ export function statistikAnsicht(el) {
   const P = liste('pruefung', p => F.gueltig(p) && +p.jahr === j);
   const proQ = [1, 2, 3, 4].map(q => {
     let soll = 0, ist = 0; for (const a of AL) { const s = F.quartalStatus(a, j, q).s; if (s !== '-') soll++; if (s === 'ok') ist++; }
-    return { q, soll, ist, pr: P.filter(p => +p.quartal === q && p.art !== 'Inbetriebnahme').length };
+    return { q, soll, ist, pr: P.filter(p => +p.quartal === q && !F.KEINE_WARTUNG.has(p.art)).length };
   });
   const E = liste('einsatz', e => (e.datum || '').startsWith(String(j)));
   const proTech = {}; for (const p of P) { const t = p.techniker || p.pruefer || '–'; proTech[t] = (proTech[t] || 0) + 1; }

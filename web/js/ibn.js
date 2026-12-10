@@ -16,7 +16,7 @@ let PID = '';
 // ohne Notstromversorgung entfällt der Abschnitt „Netzteile und Akkus“ (wie in der Wartung)
 export const katalog = a => { const K = F.KAT.ibn[a.typ] || F.KAT.ibn.ALLG; return F.notstromDa(a) ? K : { ...K, abschnitte: K.abschnitte.filter(s => s.liste !== 'netzteile') }; };
 
-export async function ibnStarten(aid) {
+export async function ibnStarten(aid, vor0 = {}) {
   const a = hol(aid);
   const ok = await dialog('Inbetriebnahme starten', `<p class="mut">${esc(F.anlageTitel(a))}<br>Katalog: ${esc(katalog(a).form)}</p><div class="raster">${felder([['datum', 'Datum', 'datum', { pflicht: true }], ['techniker', 'Techniker (Vor- und Nachname)', 'liste', { werte: F.techniker, pflicht: true }]], { datum: heute(), techniker: S.benutzer.name })}</div>
     <p class="mut klein">Die Prüfpunkte stammen aus dem BMA Prüfbuch V95–V97; laut Quelle sind sie fachlich noch nicht freigegeben und nicht gegen die Normtexte geprüft.</p>`, {
@@ -26,10 +26,24 @@ export async function ibnStarten(aid) {
       const vor = { zentrale: [a.hersteller, a.modell].filter(Boolean).join(' '), gruppen: G.length ? `${G.filter(g => g.typ !== 'hand').length} automatisch / ${G.filter(g => g.typ === 'hand').length} Handfeuermelder` : '' };
       const ibk = {}; for (const k of katalog(a).kopf) if (k[3]?.aus && vor[k[3].aus]) ibk[k[0]] = vor[k[3].aus];
       if (a.firmware) for (const k of katalog(a).kopf) if (/firmware/i.test(k[1]) && !ibk[k[0]]) ibk[k[0]] = a.firmware;
-      return speichere('pruefung', null, { anlage: aid, art: 'Inbetriebnahme', jahr: +x.datum.slice(0, 4), tage: [x.datum], datum: x.datum, techniker: [x.techniker], status: 'laufend', begonnen: jetztIso(), ibk });
+      return speichere('pruefung', null, { anlage: aid, art: 'Inbetriebnahme', jahr: +x.datum.slice(0, 4), tage: [x.datum], datum: x.datum, techniker: [x.techniker], status: 'laufend', begonnen: jetztIso(), ibk, ...((x.auftrag || vor0.auftrag) ? { auftrag: x.auftrag || vor0.auftrag } : {}) });
     }
   });
   if (ok) location.hash = `#/ibn/${ok}/kopf`;
+}
+
+/** Meldertausch (Spec 1.3/1.4, seit 1.7.0): eigener Vorgang an der Anlage mit derselben Mechanik wie die IBN (Entwurf, Prüfumfang,
+ *  Übernahme); die Prüfung zählt wie eine Wartungsprüfung des Jahres für die getauschten Melder. → Kennung der Prüfung */
+export async function meldertauschStarten(aid, vor = {}) {
+  const a = hol(aid);
+  const laeuft = F.laufende().find(p => p.anlage === aid);
+  if (laeuft) { toast('Für diese Anlage läuft schon eine Prüfung – sie wird geöffnet.'); location.hash = `#/${F.ibnArt(laeuft.art) ? 'ibn' : 'pruefung'}/${laeuft.id}`; return laeuft.id; }
+  const ok = await dialog('Meldertausch starten', `<p class="mut">${esc(F.anlageTitel(a))}</p><div class="raster">${felder([['datum', 'Datum', 'datum', { pflicht: true }], ['techniker', 'Techniker (Vor- und Nachname)', 'liste', { werte: F.techniker, pflicht: true }]], { datum: heute(), techniker: S.benutzer.name })}</div>
+    <p class="mut klein">Getauschte Melder gelten als ungeprüft (frühere Prüfungen des Jahres zählen für sie nicht mehr) und beginnen ihr Melderalter neu. Die Prüfung im Meldertausch zählt wie eine Wartungsprüfung des Jahres.</p>`, {
+    okText: 'Starten', beiOk: d => { pflicht(d); const x = lesen(d); return speichere('pruefung', null, { anlage: aid, art: 'Meldertausch', jahr: +x.datum.slice(0, 4), tage: [x.datum], datum: x.datum, techniker: [x.techniker], status: 'laufend', begonnen: jetztIso(), ...(vor.auftrag ? { auftrag: vor.auftrag } : {}) }); }
+  });
+  if (ok) location.hash = `#/ibn/${ok}/anlage`;
+  return ok || '';
 }
 
 /** Einträge einer Anlage für einen Listenabschnitt: [{key, name}] – mit p (seit 1.7.0) einschließlich der Einträge im Entwurf der IBN */

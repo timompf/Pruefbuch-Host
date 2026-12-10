@@ -40,7 +40,7 @@ function uebersicht(c, a) {
   c.innerHTML = `<div class="kacheln">
     <div class="kachel"><h3>Wartung ${jj}</h3><div class="qreihe">${(() => { const qs = [1, 2, 3, 4].map(q => F.quartalStatus(a, jj, q)); return F.felderVon(a).map(f => { const q = f.q ? qs[f.q - 1] : qs[Math.ceil((new Date().getMonth() + 1) / 3) - 1]; return `<span class="q ${q.s === '-' ? 'strich' : q.s}" title="${esc(f.t)}">${esc(f.t)}</span>`; }).join(''); })()}</div></div>
     <div class="kachel"><h3>Offene Mängel</h3><p class="gross"><a href="#/anlage/${a.id}/maengel">${F.offeneMaengel(a.id).length}</a></p></div>
-    <div class="kachel"><h3>Letzte Prüfung</h3><p>${pr ? `<a href="#/${pr.art === 'Inbetriebnahme' ? 'ibn' : 'pruefung'}/${pr.id}">${esc(pr.art)} ${de(pr.datum)}</a>` : '<span class="mut">keine</span>'}</p></div>
+    <div class="kachel"><h3>Letzte Prüfung</h3><p>${pr ? `<a href="#/${F.ibnArt(pr.art) ? 'ibn' : 'pruefung'}/${pr.id}">${esc(pr.art)} ${de(pr.datum)}</a>` : '<span class="mut">keine</span>'}</p></div>
     <div class="kachel"><h3>Nächster Termin</h3><p>${te ? `${de(te.datum)} ${esc(te.art || '')}` : '<span class="mut">keiner</span>'}</p>${ed ? `<button class="b klein" data-a="terminPlanen" data-id="${a.id}">Termin planen</button>` : ''}</div></div>
     ${(() => { const an = plausAnlage(a), ne = (a.netz || []).flatMap(n => plausNetz(n, a, null).map(h => ({ ...h, text: `${n.ort}: ${h.text}`, netz: n.id }))); if (!an.length && !ne.length) return '';
       const offen = plausOffen(a).length;
@@ -475,11 +475,11 @@ A.matrixDruck = () => matrixDrucken(hol(AID));
 // ---------------------------------------------------------------- Prüfungen
 function pruefungen(c, a) {
   const L = F.pruefungenVon(a.id), ed = F.darf(1);
-  c.innerHTML = `<div class="titelzeile"><h2>Prüfungen und Protokolle</h2>${ed ? `<div class="knopfreihe"><button class="b primaer" data-a="pruefungNeu" data-id="${a.id}" data-art="Wartung">Wartung / Inspektion</button><button class="b" data-a="pruefungNeu" data-id="${a.id}" data-art="Inbetriebnahme">Inbetriebnahme</button></div>` : ''}</div>
+  c.innerHTML = `<div class="titelzeile"><h2>Prüfungen und Protokolle</h2>${ed ? `<div class="knopfreihe"><button class="b primaer" data-a="pruefungNeu" data-id="${a.id}" data-art="Wartung">Wartung / Inspektion</button><button class="b" data-a="pruefungNeu" data-id="${a.id}" data-art="Inbetriebnahme">Inbetriebnahme</button>${F.typInfo(a.typ).melder ? `<button class="b" data-a="pruefungNeu" data-id="${a.id}" data-art="Meldertausch">Meldertausch</button>` : ''}</div>` : ''}</div>
     <table class="liste k-pruef"><thead><tr><th>Art</th><th>Quartal</th><th>Datum</th><th>Techniker</th><th>Stand</th><th></th></tr></thead><tbody>
     ${L.map(p => `<tr class="${p.storno ? 'storno' : ''}"><td>${esc(p.art)}${p.importiert ? ' <small class="mut">(übernommen)</small>' : ''}</td><td>${p.quartal ? `Q${p.quartal}/${p.jahr}` : ''}</td><td>${de(p.datum || p.tage?.[0])}</td>
       <td>${esc(Array.isArray(p.techniker) ? p.techniker.join(', ') : p.techniker || '')}</td><td>${p.storno ? '<span class="marke grau">storniert</span>' : p.status === 'abgeschlossen' ? '<span class="marke gruen">abgeschlossen</span>' + revMarke(p) : p.status === 'abgebrochen' ? '<span class="marke grau">abgebrochen</span>' : inRev(p) ? revMarke(p) : '<span class="marke gelb">läuft</span>'}</td>
-      <td><a class="b mini" href="#/${p.art === 'Inbetriebnahme' ? 'ibn' : 'pruefung'}/${p.id}">${p.status === 'laufend' ? 'Weiter' : 'Ansehen'}</a></td></tr>`).join('')}</tbody></table>${L.length ? '' : '<p class="leer">Noch keine Prüfungen.</p>'}`;
+      <td><a class="b mini" href="#/${F.ibnArt(p.art) ? 'ibn' : 'pruefung'}/${p.id}">${p.status === 'laufend' ? 'Weiter' : 'Ansehen'}</a></td></tr>`).join('')}</tbody></table>${L.length ? '' : '<p class="leer">Noch keine Prüfungen.</p>'}`;
 }
 
 // ---------------------------------------------------------------- Mängel

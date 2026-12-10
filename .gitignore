@@ -10,3 +10,4 @@ android/app/build/
 android/local.properties
 .superpowers/
 tests/ergebnisse/
+tests/.fach_wartung_mod.mjs

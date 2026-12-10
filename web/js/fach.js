@@ -310,27 +310,36 @@ export const einsatzFertig = e => e.status === 'abgeschlossen' || (!!e.rev && !e
 export const laufende = () => liste('pruefung', p => p.status === 'laufend');
 /** Melder, die im Jahr j schon geprüft wurden (in abgeschlossenen Prüfungen): key -> {q, e, datum} */
 export function jahresStand(aid, j, ohne) {
-  const m = new Map(), a = hol(aid);
-  for (const [k, q] of Object.entries((a?.marken || {})[j] || {})) if (q) m.set(k, { q: +q || q, e: 'ok', datum: '', uebernommen: true });   // Prüfmarken aus dem BMA Prüfbuch
+  const m = new Map(), a = hol(aid), tausch = new Map();
+  for (const g of a?.gruppen || []) for (const x of g.melder || []) if (x.tauschTs) tausch.set(`${g.mg}/${x.nr}`, String(x.tauschTs));
+  for (const [k, q] of Object.entries((a?.marken || {})[j] || {})) if (q && !tausch.has(k)) m.set(k, { q: +q || q, e: 'ok', datum: '', uebernommen: true });   // Prüfmarken aus dem BMA Prüfbuch
   for (const p of pruefungenVon(aid)) {
     if (!gueltig(p) || p.id === ohne || +p.jahr !== +j) continue;
     for (const [f, g] of Object.entries(p)) {
       if (!f.startsWith('m_') || !g) continue;
-      for (const [nr, v] of Object.entries(g)) { const k = `${f.slice(2)}/${nr}`; if (v && (v.e === 'ok' || v.e === 'mangel' || v.e === 'np') && !m.has(k)) m.set(k, { q: p.quartal, e: v.e, datum: p.datum }); }
+      for (const [nr, v] of Object.entries(g)) {
+        const k = `${f.slice(2)}/${nr}`, t = tausch.get(k);
+        if (t && String(v?.ts || p.datum || '') < t) continue;      // getauschter Melder gilt als ungeprüft: Prüfungen vor dem Tausch zählen nicht (1.7.0)
+        if (v && (v.e === 'ok' || v.e === 'mangel' || v.e === 'np') && !m.has(k)) m.set(k, { q: p.quartal, e: v.e, datum: p.datum, art: p.art });
+      }
     }
   }
   return m;
 }
+/** Prüfungsarten, die keine Wartung des Quartals nachweisen (zählen aber im Jahresstand der Melder) */
+/** Prüfungen mit dem Arbeitsplatz der Inbetriebnahme (Route #/ibn, Protokoll ibnHtml) */
+export const ibnArt = art => art === 'Inbetriebnahme' || art === 'Meldertausch';
+export const KEINE_WARTUNG = new Set(['Inbetriebnahme', 'Meldertausch']);
 export function quartalStatus(a, j, q) {
   const soll = (a.soll || [true, true, true, true])[q - 1];
-  const fertig = pruefungenVon(a.id).find(p => gueltig(p) && +p.jahr === +j && +p.quartal === q && p.art !== 'Inbetriebnahme')
+  const fertig = pruefungenVon(a.id).find(p => gueltig(p) && +p.jahr === +j && +p.quartal === q && !KEINE_WARTUNG.has(p.art))
     || ((a.stand || {})[j] || [])[q - 1]?.match?.(/^\d{4}-\d\d-\d\d|^\d\d\.\d\d\.\d{4}/);
   if (fertig) return { s: 'ok', p: fertig.id ? fertig : null };
   const t = liste('termin', t => t.anlage === a.id && !t.erledigt && (+t.jahr === +j && +t.quartal === q || (!t.quartal && jahrVon(t.datum) === +j && quartalVon(t.datum) === q))).sort((x, y) => sortDe(x.datum, y.datum))[0];
   if (t) return { s: 'plan', t };
   if (laufende().some(p => p.anlage === a.id && +p.jahr === +j && +p.quartal === q)) return { s: 'plan', laeuft: true };
   if (soll && +a.intervall > 12 && (a.soll || []).filter(Boolean).length === 1) {   // seltener als jährlich (z. B. alle 24 Monate): nicht fällig, solange die letzte Wartung jung genug ist
-    const letzte = pruefungenVon(a.id).filter(p => gueltig(p) && p.art !== 'Inbetriebnahme' && +p.jahr < +j).map(p => +p.jahr).sort((x, y) => y - x)[0];
+    const letzte = pruefungenVon(a.id).filter(p => gueltig(p) && !KEINE_WARTUNG.has(p.art) && +p.jahr < +j).map(p => +p.jahr).sort((x, y) => y - x)[0];
     if (letzte && +j - letzte < Math.round(+a.intervall / 12)) return { s: '-', hinweis: `nächste Wartung ${letzte + Math.round(+a.intervall / 12)} (alle ${a.intervall} Monate)` };
   }
   return soll ? { s: 'offen' } : { s: '-' };
