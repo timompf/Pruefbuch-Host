@@ -14,6 +14,7 @@ import { pruefungAnsicht, pruefungStarten } from './pruefung.js';
 import { ibnAnsicht } from './ibn.js';
 import { auftragAnsicht } from './auftragsbuch.js';
 import * as PH from './phasen.js';
+import { auftragSeite } from './auftrag.js';
 import { planAnsicht } from './planeditor.js';
 import './matrixmenue.js';
 import { dokumentAnsicht } from './dokumenteditor.js';
@@ -349,7 +350,7 @@ function zeigen(still = false) {
     else if (seite === 'anlage') { anlageAnsicht(el, id, unter || 'uebersicht', teile[3]); btHinweis(el, id); }
     else if (seite === 'pruefung') pruefungAnsicht(el, id, unter);
     else if (seite === 'ibn') ibnAnsicht(el, id, unter);
-    else if (seite === 'auftrag') import('./auftrag.js').then(m => m.auftragSeite(el, id, unter, teile[3]));
+    else if (seite === 'auftrag') auftragSeite(el, id, unter, teile[3]);
     else if (seite === 'dokument') dokumentAnsicht(el, id);
     else if (seite === 'plan') { const [pid, qs] = String(id || '').split('?'), q = new URLSearchParams(qs || ''); planAnsicht(el, pid, { springeZu: q.get('melder') || '', marker: q.get('marker') || '', zurueck: q.get('zurueck') || '', vorgang: q.get('vorgang') || '' }); }
     else if (seite === 'einsatz') einsatzAnsicht(el, id);

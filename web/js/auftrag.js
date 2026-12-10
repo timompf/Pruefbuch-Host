@@ -6,6 +6,14 @@ import * as F from './fach.js';
 import * as PH from './phasen.js';
 import * as KT from './kontakte.js';
 import { kontaktFunktion } from './stamm.js';
+// statisch geladen: der Auftrag zeichnet in einem Zug (kein Zwischenstand nach dem Speichern)
+import * as AB from './auftragsbuch.js';
+import * as TE from './termine.js';
+import * as PE from './planeditor.js';
+import * as PT from './phasenteile.js';
+import * as ES from './einsatz.js';
+import * as IB from './ibn.js';
+import * as PR from './pruefung.js';
 
 /** Vorgänge des Auftrags als Phasen (Einsätze und Prüfungen) */
 export function phasenVon(auftragId) {
@@ -29,10 +37,10 @@ export async function auftragSeite(el, id, reiter, abschnitt) {
     <section class="inhalt" id="au-inhalt"></section></div>`;
   const c = $('#au-inhalt');
   if (ph) return phaseZeichnen(c, au, ph, r.abschnitt, lauf);
-  if (r.reiter === 'uebersicht') { const m = await import('./auftragsbuch.js'); if (aktuell(lauf)) uebersicht(c, au, P, m); return; }
-  if (r.reiter === 'termine') { const m = await import('./termine.js'); if (aktuell(lauf)) m.termineZeichnen(c, au, P); return; }
-  if (r.reiter === 'plaene') { const m = await import('./planeditor.js'); if (aktuell(lauf)) planeZeichnen(c, au, m); return; }
-  if (r.reiter === 'gesamt') { const m = await import('./auftragsbuch.js'); if (!aktuell(lauf)) return; c.innerHTML = '<h2>Gesamt</h2><p class="mut">Alles über alle Phasen; Buchungen, Lieferscheine und Dokumente lassen sich hier auch ohne Phase erfassen.</p><div id="au-buch"></div>'; m.auftragBuch($('#au-buch'), id); (await import('./phasenteile.js')).aufgabenListe(c, au, null, F.darf(1)); return; }
+  if (r.reiter === 'uebersicht') { uebersicht(c, au, P, AB); return; }
+  if (r.reiter === 'termine') { TE.termineZeichnen(c, au, P); return; }
+  if (r.reiter === 'plaene') { planeZeichnen(c, au, PE); return; }
+  if (r.reiter === 'gesamt') { c.innerHTML = '<h2>Gesamt</h2><p class="mut">Alles über alle Phasen; Buchungen, Lieferscheine und Dokumente lassen sich hier auch ohne Phase erfassen.</p><div id="au-buch"></div>'; AB.auftragBuch($('#au-buch'), id); PT.aufgabenListe(c, au, null, F.darf(1)); return; }
 }
 
 /** Phasenreiter: Phasenkopf (Art, Titel, Datum, Techniker, Status – keine Auftragsdaten), Abschnittsleiste, Abschnitt */
@@ -43,23 +51,22 @@ async function phaseZeichnen(c, au, ph, abschnitt, lauf) {
     <nav class="unterreiter" id="ph-abschnitte">${PH.ABSCHNITTE[ph.art].map(k => `<a href="${basis}/${k}" data-abschnitt="${k}" class="${k === z.aktiv ? 'aktiv' : ''}">${esc(PH.ABSCHNITT_NAMEN[k])}</a>`).join('')}</nav>
     <div class="phase-inhalt" id="ph-inhalt"></div>`;
   const d = $('#ph-inhalt');
-  if (z.ziel === 'vorgang') { await vorgangZeichnen(d, ph, z.schritt, lauf); return ueberschriften(d); }
-  const m = await import('./phasenteile.js'); if (!aktuell(lauf)) return;
-  if (!await m.zeichnen(d, au, ph, z.abschnitt)) d.innerHTML = `<h3>${esc(PH.ABSCHNITT_NAMEN[z.abschnitt])}</h3><p class="leer">Dieser Abschnitt folgt.</p>`;
+  if (z.ziel === 'vorgang') { vorgangZeichnen(d, ph, z.schritt, lauf); return ueberschriften(d); }
+  if (!await PT.zeichnen(d, au, ph, z.abschnitt)) d.innerHTML = `<h3>${esc(PH.ABSCHNITT_NAMEN[z.abschnitt])}</h3><p class="leer">Dieser Abschnitt folgt.</p>`;
 }
 
 /** Eingebettete Seite: ihre Seitenüberschrift wird Abschnittsüberschrift (eine h1 je Seite: der Auftrag) */
 const ueberschriften = d => d.querySelectorAll('h1').forEach(h => { const n = document.createElement('h3'); n.className = 'vorgangstitel'; n.innerHTML = h.innerHTML; h.replaceWith(n); });
 /** Bisherige Vorgangsseite als Abschnitt; deren Schrittlinks (#/ibn/…, #/pruefung/…) leitet app.js in den Phasenreiter um */
-async function vorgangZeichnen(d, ph, schritt, lauf) {
-  if (ph.quelle === 'einsatz') { const m = await import('./einsatz.js'); if (aktuell(lauf)) m.einsatzAnsicht(d, ph.id); return; }
+function vorgangZeichnen(d, ph, schritt, lauf) {
+  if (ph.quelle === 'einsatz') { ES.einsatzAnsicht(d, ph.id); return; }
   const p = hol(ph.id);
   if (F.ibnArt(p.art)) {
-    const m = await import('./ibn.js'); if (!aktuell(lauf)) return;
+    const m = IB;
     if (schritt === '__punkte') { const a = hol(p.anlage), L = a ? m.reiter(p, a) : []; schritt = (L.find(x => x[2] === 'Prüfpunkte') || [])[0] || 'kopf'; }
     return m.ibnAnsicht(d, ph.id, schritt);
   }
-  const m = await import('./pruefung.js'); if (aktuell(lauf)) m.pruefungAnsicht(d, ph.id, schritt);
+  PR.pruefungAnsicht(d, ph.id, schritt);
 }
 
 const leer = v => (v === undefined || v === null || String(v).trim() === '') ? '–' : esc(v);

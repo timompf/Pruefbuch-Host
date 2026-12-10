@@ -137,6 +137,8 @@ function melderPruefung(c, p, a) {
   PRUEF_ZUSATZ.forEach(f => f($('#ip-zusatz'), p, a));
 }
 /** Daten für „Aus den Daten erzeugen“: Entwurf, Kopfdaten, unterwiesene Personen (verknüpfter Vorgang), Messpunkte, Katalog */
+/** 1.9.0: Datenkontext für „Neuer Stand … aus den Daten neu erzeugen“ (m = { kopfVon }) */
+export const dokKontextVon = (pid, m) => dokKontext({ id: pid }, m);
 function dokKontext(p0, m) {
   const p = hol(p0.id), a = hol(p.anlage), au = p.auftrag && hol(p.auftrag);
   const unterw = liste('einsatz', e => e.anlage === a.id && (e.art === 'unterweisung' || e.art === 'uebergabe') && (!p.auftrag || e.auftrag === p.auftrag)).flatMap(e => (e.personen || []).map(x => ({ name: x.name, funktion: x.funktion })));
