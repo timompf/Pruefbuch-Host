@@ -3,6 +3,7 @@
 import { esc, de, komma, zahl, bereiche } from './kern.js';
 import { hol, liste } from './speicher.js';
 import * as F from './fach.js';
+import * as ST from './stamm.js';
 import { sigHtml, hatSig } from './signatur.js';
 import { notizenAusPruefung, protokollText } from './notizen.js';
 import { revText } from './revision.js';
@@ -155,7 +156,7 @@ export function einsatzHtml(e) {
   const a = hol(e.anlage) || {};
   const AR = { instandsetzung: 'Instandsetzungsprotokoll', stoerung: 'Störungseinsatz', errichtung: 'Errichtung / Montage', abnahme: 'Abnahmeprotokoll', uebergabe: 'Übergabeprotokoll', unterweisung: 'Unterweisungsprotokoll', sv: 'Begleitung Sachverständigenprüfung' };
   const au = e.auftrag && hol(e.auftrag);
-  let h = kopfBlock(AR[e.art] || 'Einsatz', a, e, [['Auftrag', au ? au.nummer : ''], ['Ansprechpartner', au?.ansprechpartner || ''], ['Rechnungsadresse', au?.rechnung || ''], ['Datum', de(e.datum)], ['Techniker', e.techniker], ['Titel', e.titel], ['Arbeitszeit', e.zeit ? e.zeit + ' h' : '']]);
+  let h = kopfBlock(AR[e.art] || 'Einsatz', a, e, [['Auftrag', au ? au.nummer : ''], ['Ansprechpartner', ST.auftragKontakteText(au)], ['Rechnungsadresse', au?.rechnung || ''], ['Datum', de(e.datum)], ['Techniker', e.techniker], ['Titel', e.titel], ['Arbeitszeit', e.zeit ? e.zeit + ' h' : '']]);
   if (e.art === 'sv' || e.art === 'abnahme') h += `<h2>${e.art === 'abnahme' ? 'Abnahme durch den Sachverständigen' : 'Sachverständigenprüfung'}</h2><div class="grid">${[['Sachverständiger', e.svName], ['Datum des Berichts', de(e.svDatum)], ['Ergebnis laut Bericht', e.svErgebnis]].filter(x => x[1]).map(([t, v]) => `<div><b>${t}:</b> ${esc(v)}</div>`).join('')}</div>`;
   for (const [k, t] of [['grund', 'Auftrag / Grund'], ['arbeiten', 'Durchgeführte Arbeiten'], ['material', 'Material'], ['ergebnis', 'Ergebnis'], ['thema', 'Inhalte der Unterweisung']]) if (e[k]) h += `<h2>${t}</h2><p>${esc(e[k]).replace(/\n/g, '<br>')}</p>`;
   if ((e.anforderungen || []).length) h += `<h2>Montage: Anforderungen und Zeitplan</h2><table><tr><th>Anforderung</th><th>Art</th><th>Termin</th><th>Beteiligte</th><th>Status</th></tr>${e.anforderungen.map(x => `<tr><td>${esc(x.t)}</td><td>${esc(x.art)}</td><td>${de(x.termin)} ${esc(x.zeit || '')}</td><td>${esc(x.beteiligte || '')}</td><td>${esc(x.status)}</td></tr>`).join('')}</table>`;

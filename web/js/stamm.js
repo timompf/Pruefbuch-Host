@@ -62,3 +62,5 @@ export function auftragUmstellen(au) {
   return { kontakte: [{ name: t, funktion: '', daten: [], quelle: '' }, ...(Array.isArray(au.kontakte) ? au.kontakte : [])], ansprechpartner: null };
 }
 export const kontaktFunktion = c => (c && (c.funktion || c.position)) || '';
+/** Ansprechpartner eines Auftrags als Text: „Name (Funktion), …“ (neu kontakte, alt ansprechpartner) */
+export const auftragKontakteText = au => (Array.isArray(au?.kontakte) && au.kontakte.length ? au.kontakte.map(c => `${c.name}${c.funktion ? ` (${c.funktion})` : ''}`).join(', ') : au?.ansprechpartner || '');
