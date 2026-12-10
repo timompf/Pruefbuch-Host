@@ -16,7 +16,7 @@ def main():
     test = os.path.abspath(sys.argv[1])
     tmp = tempfile.mkdtemp(prefix="sb-test-")
     ziel = os.path.join(tmp, "sb")
-    shutil.copytree(BASIS, ziel, ignore=shutil.ignore_patterns(".git", "daten", ".superpowers", "android", "__pycache__", "*.pyc"))
+    shutil.copytree(BASIS, ziel, ignore=shutil.ignore_patterns(".git", "daten", ".superpowers", "__pycache__", "*.pyc"))
     port = frei()
     with open(os.path.join(ziel, "einstellungen.json"), "w", encoding="utf-8") as f:
         json.dump({"port": port, "https_port": 0, "daten": "daten"}, f)

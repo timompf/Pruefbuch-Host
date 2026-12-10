@@ -1,0 +1,42 @@
+name: Release Hauptprogramm
+# Jeder Push auf main (also jeder zusammengeführte Pull Request): Tests, dann ZIP des Hauptprogramms als Release v<VERSION> (VERSION aus server.py).
+# Ist das Secret ANDROID_DISPATCH_TOKEN gesetzt (Token mit Schreibrecht auf pruefbuch-android), baut pruefbuch-android danach die App mit diesem Stand.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Quelltext holen
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: git clone --depth 1 --branch main "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" .
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.11" }
+      - uses: actions/setup-node@v5
+        with: { node-version: "22" }
+      - name: Tests
+        run: python -m pip install --quiet cryptography && bash tests/alle.sh
+      - name: Version lesen
+        id: v
+        run: echo "ver=$(grep -oP '^VERSION = "\K[^"]+' server.py)" >> "$GITHUB_OUTPUT"
+      - name: ZIP packen (Server, Oberfläche, Tests – ohne docs/, .github/ und Arbeitsdateien)
+        run: |
+          mkdir -p paket/BMA-Servicebuch
+          git archive HEAD | tar -x -C paket/BMA-Servicebuch
+          (cd paket && zip -qr "../BMA-Servicebuch-${{ steps.v.outputs.ver }}.zip" BMA-Servicebuch)
+      - name: Release
+        env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
+        run: |
+          gh release delete "v${{ steps.v.outputs.ver }}" --yes --cleanup-tag 2>/dev/null || true
+          gh release create "v${{ steps.v.outputs.ver }}" "BMA-Servicebuch-${{ steps.v.outputs.ver }}.zip" --title "BMA Servicebuch ${{ steps.v.outputs.ver }} (Hauptprogramm)" --notes "Server und Oberfläche für PC bzw. NAS. Die App steht im Repository pruefbuch-android." --latest
+      - name: App bauen lassen (pruefbuch-android)
+        env: { T: "${{ secrets.ANDROID_DISPATCH_TOKEN }}" }
+        run: |
+          if [ -z "$T" ]; then echo "Kein ANDROID_DISPATCH_TOKEN – App-Bau in pruefbuch-android bitte dort von Hand starten."; exit 0; fi
+          curl -fsS -X POST -H "Authorization: Bearer $T" -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${{ github.repository_owner }}/pruefbuch-android/dispatches" -d '{"event_type":"host-release","client_payload":{"ref":"main"}}'

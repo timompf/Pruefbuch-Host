@@ -1,0 +1,54 @@
+name: Tests
+# Bei jedem Pull Request und jedem Push auf einen anderen Zweig als main: alle Node- und Servertests, danach die Browsertests.
+# In main kommt nur, was hier grün ist (Schutzregel für main: „Require status checks to pass“ mit den Prüfungen „Node- und Servertests“ und „Browsertests“).
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches-ignore: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  grund:
+    name: Node- und Servertests
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      # Das Repository nutzt das SHA-256-Objektformat; actions/checkout kann es nicht → selbst klonen
+      - name: Quelltext holen
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: git clone --depth 1 --branch "${{ github.head_ref || github.ref_name }}" "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" .
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.11" }
+      - uses: actions/setup-node@v5
+        with: { node-version: "22" }
+      - name: Pakete
+        run: python -m pip install --quiet cryptography
+      - name: Tests
+        run: bash tests/alle.sh
+      - name: Protokolle
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with: { name: testprotokolle, path: tests/ergebnisse/ }
+  browser:
+    name: Browsertests
+    needs: grund
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Quelltext holen
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: git clone --depth 1 --branch "${{ github.head_ref || github.ref_name }}" "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" .
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.11" }
+      - uses: actions/setup-node@v5
+        with: { node-version: "22" }
+      - name: Pakete (Chrome ist auf dem Runner unter /usr/bin/google-chrome vorhanden)
+        run: python -m pip install --quiet cryptography playwright openpyxl
+      - name: Browsertests
+        run: bash tests/alle.sh --browser
+      - name: Protokolle
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with: { name: browserprotokolle, path: tests/ergebnisse/ }
