@@ -51,4 +51,12 @@ t(z('wartung', 'schritte') === '{"ziel":"vorgang","schritt":"kopf","aktiv":"schr
   && z('wartung', 'melder') === '{"ziel":"vorgang","schritt":"melder","aktiv":"schritte"}' && z('wartung', 'abschluss') === '{"ziel":"vorgang","schritt":"abschluss","aktiv":"abschluss"}'
   && z('wartung', '') === '{"ziel":"phase","abschnitt":"ueberblick","aktiv":"ueberblick"}', 'Wartung', z('wartung', 'melder'));
 t(z('unterweisung', 'maengel') === '{"ziel":"phase","abschnitt":"ueberblick","aktiv":"ueberblick"}', 'Abschnitt, den die Phase nicht hat → Überblick');
+// Kennzahlen des Auftrags (B1): über alle Phasen, Buchungen einmal (gezählt über den Auftrag, nicht je Phase)
+{ const B = [{ typ: 'stunde', std: 2.5, auftrag: 'au1', vorgang: 'e1', nachweis: 'nachgewiesen' }, { typ: 'stunde', std: 1, auftrag: 'au1', nachweis: 'offen' },
+    { typ: 'lieferung', pid: 'x', menge: 3, auftrag: 'au1', vorgang: 'e1', nachweis: 'offen' }, { typ: 'rueck', pid: 'x', menge: 1, auftrag: 'au1' }, { typ: 'stunde', std: 9, auftrag: 'au2' }, { typ: 'stunde', std: 4, auftrag: 'au1', weg: true }];
+  const AU = [{ auftrag: 'au1', erledigt: false, frist: '2026-12-01' }, { auftrag: 'au1', erledigt: false, frist: '2026-12-31' }, { auftrag: 'au1', erledigt: true, frist: '2026-11-01' }, { auftrag: 'au1', erledigt: false }];
+  const D = [{ pruefung: 'p1' }, { vorgang: 'e1' }, { auftrag: 'au1' }, { pruefung: 'pX' }];
+  const M = [{ vorgang: 'e1', status: 'offen' }, { pruefung: 'p1', status: 'behoben' }, { pruefung: 'p1', status: 'offen' }, { vorgang: 'eX', status: 'offen' }];
+  const k = P.kennzahlen({ auftragId: 'au1', phasenIds: ['e1', 'p1'], buchungen: B, aufgaben: AU, dokumente: D, maengel: M, heute: '2026-12-10', offen: m => m.status === 'offen' });
+  t(JSON.stringify(k) === '{"stunden":3.5,"positionen":2,"offeneNachweise":3,"aufgabenOffen":3,"aufgabenUeberfaellig":1,"dokumente":3,"maengelOffen":2}', 'Kennzahlen', k); }
 console.log(`Phasen: ${ok} bestanden, ${nok} fehlgeschlagen`); if (nok) process.exit(1);
