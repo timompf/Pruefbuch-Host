@@ -61,6 +61,11 @@ try:
     pruefe(code(st, x) == 200 and "ts1" in sichtbar(U, U.tok["tom"], "terminserie"), "Techniker legt Terminserie mit Vorkommen an", (st, x))
     U.sync(U.host, U.A, {"id": "ts9", "art": "terminserie", "basis": 0, "felder": {"auftrag": "au1", "anlage": "a9", "ab": "2027-01-04", "regel": {"art": "taeglich", "ende": {"anzahl": 2}}}})
     pruefe("ts9" not in sichtbar(U, U.tok["tom"], "terminserie"), "Terminserie an fremder Anlage unsichtbar")
+    # ---------------- Pläne beim Objekt (B8): Sichtbarkeit über die Anlage der Ablage
+    U.sync(U.host, U.A, {"id": "pl9", "art": "plan", "basis": 0, "felder": {"anlage": "a9", "objekt": "o9", "name": "Fremdplan", "eb_x1": {"name": "Mängel", "art": "mangel", "farbe": "#ef6c00"}}},
+           {"id": "pl1", "art": "plan", "basis": 0, "felder": {"anlage": "a1", "objekt": "o1", "name": "Eigener Plan"}})
+    P = sichtbar(U, U.tok["tom"], "plan")
+    pruefe("pl1" in P and "pl9" not in P, "Plan eines fremden Objekts bleibt unsichtbar", P)
 finally:
     U.ende()
 # ---------------- Umstellung phasen19: To-dos eines Vorgangs mit Auftrag → Aufgaben (einmalig, nur am Server)
