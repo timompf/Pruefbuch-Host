@@ -9,7 +9,7 @@ import * as ENT from './entwurf.js';
 import { melderListe, melderSetzen, melderErg } from './pruefung.js';
 import * as NO from './notizen.js';
 import { kontrollBlock, klNurSetzen } from './kontrollliste.js';
-import { ibnAnlageAnsicht, listeEntwurf, entwurfGruppen } from './ibnanlage.js';
+import { ibnAnlageAnsicht, listeEntwurf, entwurfGruppen, listenUebernahme } from './ibnanlage.js';
 import { inRev, revZeile, revKnopf, revFassungen, revSigFehlt, revAbschlussFelder, revSigBlock, sigAlt } from './revision.js';
 
 let PID = '';
@@ -145,10 +145,10 @@ IBN_ZUSATZ.push((p, a) => {
   const auf = OFFENE_MELDER(p, a);
   return `<h2>Melderprüfung</h2><p>Prüfumfang: ${M.length} Melder (${st.neu} neu, ${st.umbau} geändert/versetzt, ${st.getauscht} getauscht) · geprüft: ${zt.geprueft}</p>
     <p>davon ${st.neu} in Betrieb genommen: ${txt(neuT)}</p><p>Geänderte und getauschte Melder je Typ: ${txt(Object.fromEntries(Object.entries(um).map(([t, z]) => [t, z - (neuT[t] || 0)]).filter(x => x[1] > 0)))}</p>
-    ${auf.length ? `<p class="rot"><b>Offene bzw. erneut zu prüfende Melder:</b> ${esc(auf.join(', '))}</p>` : ''}`;
+    ${auf.length ? `<p class="rot"><b>Offene bzw. erneut zu prüfende Melder:</b> ${esc(auf.join(', '))}</p>${p.abschlussBem ? `<p><b>Bemerkung zu den offenen Meldern:</b> ${esc(p.abschlussBem)}</p>` : ''}` : ''}`;
 });
-/** offene Melder (Prüfumfang ohne Ergebnis „ok“ plus unsichere) – ab A7 aus entwurf.offeneMelder */
-export let OFFENE_MELDER = (p, a) => { const E = melderErg(p); return melderListe(p, a).filter(m => E[m.key]?.e !== 'ok').map(m => m.key); };
+/** offene Melder beim Abschluss (neu/getauscht ohne „ok“ plus unsichere) */
+export const OFFENE_MELDER = (p, a) => F.typInfo(a.typ).melder ? ENT.offeneMelder(ENT.entwurfMitBestand(p, a.gruppen), melderErg(p), ENT.unsichere(p)) : [];
 
 // ---------------------------------------------------------------- Notizen (Spec 1.6): frei, To-do, fürs Protokoll – je Notiz ein Feld no_<id>
 function notizenBlock(el, p) {
@@ -214,6 +214,7 @@ A.ibSchallWeg = el => { const [sid, W] = schallFeld(); W.raeume.splice(+el.datas
 /** Mängel, die beim Abschließen entstehen: [{text, bezug}] */
 export function ibnMaengel(p, a) {
   const K = katalog(a), out = [];
+  if (F.typInfo(a.typ).melder) { const E = melderErg(p); for (const m of melderListe(p, a)) if (E[m.key]?.e === 'mangel') out.push({ text: `MG ${m.mg} / Melder ${m.nr}: Mangel bei der ${p.art}`, bezug: { typ: 'melder', mg: m.mg, nr: m.nr, label: `MG ${m.mg} / Melder ${m.nr}` } }); }
   for (const s of K.abschnitte) {
     const W = p[feld(s.id)] || {};
     if (s.liste === 'schall') { for (const r of W.raeume || []) if (zahl(r.ist) < zahl(r.soll)) out.push({ text: `Schallpegel zu gering: ${r.raum || 'Raum'} ${r.ist} dB(A), gefordert ${r.soll} dB(A)`, bezug: { typ: 'frei', label: 'Schallmessung' } }); continue; }
@@ -227,8 +228,12 @@ export function ibnMaengel(p, a) {
   return out;
 }
 function abschluss(c, p, a, K) {
-  const M = ibnMaengel(p, a), off = K.abschnitte.map(s => [s.t, offen(p, a, s.id)]).filter(x => x[1]);
-  c.innerHTML = `<h2>Abschluss</h2><div class="karte raster" id="ibab">${felder([['ergebnis', 'Ergebnis', 'wahl', { werte: F.KAT.ibnErgebnis, pflicht: true }], ['bem', 'Bemerkungen', 'textlang']], { ergebnis: p.ergebnis, bem: p.bem }, 'ia-')}</div>
+  const M = ibnMaengel(p, a), off = p.art === 'Meldertausch' ? [] : K.abschnitte.map(s => [s.t, offen(p, a, s.id)]).filter(x => x[1]);
+  const OM = OFFENE_MELDER(p, a), w = ENT.entwurfMitBestand(p, a.gruppen), NP = F.typInfo(a.typ).melder ? ENT.neupruefungEmpfohlen(w, melderErg(p)) : [];
+  c.innerHTML = `<h2>Bericht und Abschluss</h2>
+    ${OM.length ? `<div class="hinweis" id="ib-offen"><b>Offene bzw. erneut zu prüfende Melder (${OM.length}):</b> ${esc(OM.join(', '))}<br>Der Abschluss ist trotzdem gültig, aber nur mit einer Bemerkung; das Protokoll nennt diese Melder.</div>` : ''}
+    ${NP.length ? `<div class="hinweis" id="ib-neupruefung">Neuprüfung empfohlen (versetzte Melder, kein Zwang): ${esc(NP.join(', '))}</div>` : ''}
+    <div class="karte raster" id="ibab">${felder([['ergebnis', 'Ergebnis', 'wahl', { werte: F.KAT.ibnErgebnis, pflicht: true }], ['bem', 'Bemerkungen', 'textlang'], ...(OM.length ? [['abschlussBem', 'Bemerkung zu den offenen Meldern *', 'textlang']] : [])], { ergebnis: p.ergebnis, bem: p.bem, abschlussBem: p.abschlussBem }, 'ia-')}</div>
     <h3>Mängel, die beim Abschließen angelegt werden (${M.length})</h3>${M.length ? `<ul>${M.map(m => `<li>${esc(m.text)}</li>`).join('')}</ul>` : '<p class="mut">keine</p>'}
     ${(() => { const T = NO.offeneTodos(NO.notizenAusPruefung(p)); return T.length ? `<div class="hinweis" id="ib-todos"><b>Offene To-dos:</b><ul>${T.map(n => `<li>${esc(n.text)}</li>`).join('')}</ul></div>` : ''; })()}
     ${off.length ? `<div class="hinweis"><b>Unbeantwortete Punkte:</b> ${off.map(([t, n]) => `${esc(t)} (${n})`).join(', ')}</div>` : ''}
@@ -245,18 +250,31 @@ A.ibAbschliessen = async () => {
   const p = hol(PID), a = hol(p.anlage);
   if (!p.ergebnis) { toast('Bitte zuerst das Ergebnis wählen.', 'fehler'); return; }
   if (revSigFehlt(p)) { toast('Die Revision braucht eine neue Unterschrift des Technikers.', 'fehler'); return; }
+  const OM = OFFENE_MELDER(p, a);
+  if (OM.length && !String(p.abschlussBem || '').trim()) { toast(`${mehrzahl(OM.length, 'Melder ist', 'Melder sind')} offen bzw. erneut zu prüfen (${OM.slice(0, 8).join(', ')}${OM.length > 8 ? ' …' : ''}). Bitte eine Bemerkung dazu eintragen.`, 'fehler'); return; }
+  const w = ENT.entwurfMitBestand(p, a.gruppen), EF = ENT.entfallende(w);
+  let entfernen = [];
+  if (EF.length) {
+    const r = await dialog('Entfallende Melder', `<p>${mehrzahl(EF.length, 'Melder steht', 'Melder stehen')} im Bestand, aber nicht mehr in der importierten Liste (entfällt). Angehakte Melder werden beim Abschluss aus der Anlage entfernt, die übrigen bleiben im Bestand.</p>
+      <div class="tabelle-rahmen hoch">${EF.map(k => `<label class="check"><input type="checkbox" data-entf="${esc(k)}"> MG ${esc(k.replace('/', ' / Melder '))} entfernen</label>`).join('<br>')}</div>`, { okText: 'Weiter', beiOk: d => $$('[data-entf]:checked', d).map(x => x.dataset.entf).concat(['_']) });
+    if (!r) return; entfernen = r.filter(x => x !== '_');
+  }
   const offenM = liste('mangel', m => m.anlage === a.id && F.istOffen(m));
   const M = ibnMaengel(p, a).filter(m => !(inRev(p) && offenM.some(o => o.pruefung === p.id && o.text === m.text)));   // in der Revision keine Mängel doppelt anlegen
   if (!await frage('Inbetriebnahme abschließen', `${M.length ? mehrzahl(M.length, 'Mangel wird', 'Mängel werden') + ' angelegt. ' : ''}Danach steht das Protokoll fest und lässt sich nur noch stornieren.`, 'Abschließen')) return;
   const neu = M.map(m => speichere('mangel', null, { anlage: a.id, pruefung: p.id, datum: p.datum, von: (p.techniker || [S.benutzer.name])[0], text: m.text, art: 'Defekt', bezug: m.bezug, status: 'offen', fotos: [] }));
-  const s = katalog(a).abschnitte.find(x => x.liste === 'netzteile');
-  if (s) { const W = p[feld(s.id)] || {}; speichere('anlage', a.id, { netz: (a.netz || []).map(n => { const w = W[n.id] || {}, z = {}; for (const k of ['ul', 'ir', 'ia']) if (w[k]?.wert) z[k] = w[k].wert; return Object.keys(z).length ? { ...n, ...z, ref: { ...z, datum: p.datum || p.tage?.[0] || heute(), pruefung: p.id } } : n; }) }); }   // Referenzwerte für spätere Wartungen
+  // Entwurf in die Anlage übernehmen – auf den aktuellen Stand (eine andere IBN kann inzwischen abgeschlossen sein)
+  const aj = hol(a.id), neuG = ENT.uebernehmen(aj.gruppen || [], w, { ts: jetztIso(), entfernen }), lu = listenUebernahme(p, aj);
+  if (JSON.stringify(neuG) !== JSON.stringify(aj.gruppen || []) || Object.keys(lu).length) speichere('anlage', a.id, { gruppen: neuG, ...lu });
+  const s = p.art === 'Meldertausch' ? null : katalog(a).abschnitte.find(x => x.liste === 'netzteile');
+  if (s) { const W = p[feld(s.id)] || {}; speichere('anlage', a.id, { netz: (hol(a.id).netz || []).map(n => { const w = W[n.id] || {}, z = {}; for (const k of ['ul', 'ir', 'ia']) if (w[k]?.wert) z[k] = w[k].wert; return Object.keys(z).length ? { ...n, ...z, ref: { ...z, datum: p.datum || p.tage?.[0] || heute(), pruefung: p.id } } : n; }) }); }   // Referenzwerte für spätere Wartungen
   if (p.ibk?.k08 && !a.firmware) speichere('anlage', a.id, { firmware: p.ibk.k08 });
   const revF = revAbschlussFelder(p);
   if (inRev(p)) { const U = { ...(p.unterschriften || {}) }; for (const r of Object.keys(U)) if (sigAlt(p, U[r])) delete U[r]; revF.unterschriften = U; }
   speichere('pruefung', p.id, { ...revF, status: 'abgeschlossen', abgeschlossen: jetztIso(), neueMaengel: [...(inRev(p) ? p.neueMaengel || [] : []), ...neu] });
   speichere('pruefung', p.id, { protokoll: ibnHtml(hol(p.id)) });
-  toast('Inbetriebnahme abgeschlossen.'); UI.neuZeichnen();
+  const NP = ENT.neupruefungEmpfohlen(w, melderErg(p));
+  toast(`${p.art} abgeschlossen.${NP.length ? ` Neuprüfung empfohlen: ${NP.slice(0, 6).join(', ')}${NP.length > 6 ? ' …' : ''}` : ''}`); UI.neuZeichnen();
 };
 function abgeschlossen(el, p, a) {
   el.innerHTML = `<p class="pfad"><a href="#/">Übersicht</a> › <a href="#/anlage/${a.id}/pruefungen">${esc(F.anlageTitel(a))}</a> › Inbetriebnahme</p>

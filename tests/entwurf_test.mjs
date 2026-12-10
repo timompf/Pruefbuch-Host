@@ -57,4 +57,12 @@ t(E.uebernehmen(bestand, w4, { ts: 'x' })[0].melder.find(m => m.nr === 1).ort ==
   t(z.geprueft === 3 && z.nachTyp.ORM === 2 && z.nachTyp['O/T'] === 1, 'typZaehlung zählt nur ok je Typ', z);
   const zu = E.typZaehlung(w, { '1/4': { e: 'ok' }, '1/5': { e: 'ok' } }, E.pruefumfang(w));
   t(zu.geprueft === 2 && zu.nachTyp.ORM === 1, 'typZaehlung beschränkt auf Prüfumfang', zu); }
+// A7: offene Melder und Übernahme auf einen geänderten Anlagenstand (Review Focus 2)
+{ let w = E.importAbgleichen(w0, zeilen).entwurf; w = E.markiereGetauscht(w, ['1/3'], '2026-12-08 10:00:00'); w = E.holeInUmbau(w, ['1/2']);
+  const off = E.offeneMelder(w, { '1/4': { e: 'ok' } }, ['1/1']);
+  t(JSON.stringify(off) === JSON.stringify(['1/1', '1/3']), 'offeneMelder: getauscht ohne Ergebnis + Unsichere (Umbau nur empfohlen)', off);
+  t(JSON.stringify(E.neupruefungEmpfohlen(w, {})) === JSON.stringify(['1/2']), 'Neuprüfung empfohlen für versetzte Melder', E.neupruefungEmpfohlen(w, {}));
+  const geaendert = [{ ...bestand[0], melder: [...bestand[0].melder, { nr: 9 }] }];
+  const r = E.uebernehmen(geaendert, w, { ts: '2026-12-08 10:00:00' });
+  t(r[0].melder.some(m => m.nr === 9) && r[0].melder.some(m => m.nr === 4) && r[0].melder.find(m => m.nr === 3).tauschTs, 'fremde Änderung 1/9 bleibt, eigene werden angewendet', r[0].melder); }
 console.log(`Entwurf: ${ok} bestanden, ${nok} fehlgeschlagen`); process.exit(nok ? 1 : 0);
