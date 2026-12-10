@@ -13,8 +13,18 @@ const STAND = v => v.status === 'abgeschlossen' ? '<span class="marke gruen">abg
 /** Abschnitte der Auftragsseite nach den Vorgängen (Stunden, Material …): (el, au) */
 export const ABSCHNITTE = [];
 
-export function auftragAnsicht(el, id) {
-  const au = hol(id); AUID = id;
+/** 1.9.0: Karten „Anlagen“ und „Verknüpft“ für den Reiter Übersicht */
+export function auftragKarten(el, id) {
+  const ziel = document.createElement('div'); auftragAnsicht(ziel, id, { ohneBuch: true });
+  el.insertAdjacentHTML('beforeend', ['#au-anlagen', '#au-verknuepft'].map(s => ziel.querySelector(s)?.outerHTML || '').join(''));
+}
+/** 1.9.0: Stunden, Material, Lieferscheine, Aufmaß, Nachweis für den Reiter Gesamt */
+export function auftragBuch(el, id) {
+  const au = hol(id); AUID = id; VORG = ''; if (!au) return;
+  for (const f of ABSCHNITTE) f(el, au);
+}
+export function auftragAnsicht(el, id, { ohneBuch = false } = {}) {
+  const au = hol(id); AUID = id; VORG = '';
   if (!au) { el.innerHTML = '<h1>Auftrag nicht gefunden</h1><p><a href="#/vorgaenge">Zu den Vorgängen</a></p>'; return; }
   const AN = F.auftragAnlagen(au), ed = F.darf(1), V = F.verknuepft(id);
   el.innerHTML = `<p class="pfad"><a href="#/">Übersicht</a> › <a href="#/vorgaenge">Vorgänge</a> › Auftrag</p>
@@ -27,7 +37,7 @@ export function auftragAnsicht(el, id) {
       ${(() => { const fremd = V.filter(v => !AN.includes(v.anlage)); return fremd.length ? `<div class="vk-gruppe"><h3>Andere Anlagen</h3><ul class="schlicht">${fremd.map(v => `<li><a href="${VG_HREF(v)}">${de(v.datum)} · ${esc(VG_NAME(v))}</a> ${STAND(v)}</li>`).join('')}</ul></div>` : ''; })()}
       <p class="mut klein">Inbetriebnahme, Unterweisung, Abnahme, Übergabe und Meldertausch entstehen an der Anlage und sind mit dem Auftrag nur verknüpft.</p></div>
     <div id="au-buch"></div>`;
-  for (const f of ABSCHNITTE) f($('#au-buch'), au);
+  if (!ohneBuch) for (const f of ABSCHNITTE) f($('#au-buch', el), au);
 }
 A.auAnlageNeu = async () => {
   const { waehle } = await import('./suchwahl.js'); const aid = await waehle('anlage', { titel: 'Anlage zum Auftrag hinzufügen' }); if (!aid) return;
@@ -52,7 +62,11 @@ A.auVorgang = async () => {
 };
 
 // ---------------------------------------------------------------- Stunden, Material, Lieferscheine, Aufmaß, Nachweis (Spec 2)
-const buchungen = id => liste('buchung', x => x.auftrag === id && !x.weg);
+let VORG = '';   // 1.9.0: Abschnitte Zeiten/Material eines Phasenreiters zeigen und buchen nur diese Phase
+const buchungen = id => liste('buchung', x => x.auftrag === id && !x.weg && (!VORG || x.vorgang === VORG));
+const phasenFelder = () => VORG ? { vorgang: VORG } : {};
+/** 1.9.0: Teile des Auftragsbuchs (0 Stunden, 1 Material/Lieferscheine, 2 Aufmaß, 3 Nachweis) für eine Phase */
+export function phasenBuch(el, auId, vorgangId, teile) { const au = hol(auId); AUID = auId; VORG = vorgangId; if (au) for (const i of teile) ABSCHNITTE[i](el, au); }
 const lieferscheine = id => liste('lieferschein', x => x.auftrag === id).sort((x, y) => String(x.datum).localeCompare(String(y.datum)));
 const kundeVon = au => F.auftragskundeVon(au);
 const fahrtAn = au => au.fahrtErfassen ?? ((au.grund || []).includes('Störungsbeseitigung') || F.verknuepft(au.id).some(v => v.art === 'stoerung'));
@@ -98,7 +112,7 @@ A.buStunde = async () => {
     beiOk: d => {
       pflicht(d); const x = lesen(d), z = BU.stundenZeile({ ...x, zone: x.zone && x.zone !== zone ? x.zone : '' });   // Zone nur speichern, wenn sie von Auftrag/Kunde abweicht
       if (buchungen(AUID).some(y => y.typ === 'stunde' && y.datum === z.datum && y.techniker === z.techniker)) throw new Error(`Für ${z.techniker} am ${de(z.datum)} gibt es schon eine Zeile. Bitte diese löschen und neu buchen.`);
-      speichere('buchung', null, { ...z, auftrag: AUID, anlage: z.anlage || AN[0], nachweis: 'offen', von: S.benutzer.name, erfasst: jetztIso() });
+      speichere('buchung', null, { ...z, auftrag: AUID, anlage: z.anlage || (VORG && hol(VORG)?.anlage) || AN[0], ...phasenFelder(), nachweis: 'offen', von: S.benutzer.name, erfasst: jetztIso() });
     }
   });
   if (ok) UI.neuZeichnen();
@@ -109,7 +123,7 @@ A.buLieferung = async el => {
     ['text', 'Material (nur ohne Position)', 'text', { max: 150 }], ['menge', 'Menge', 'zahl', { pflicht: true }], ['einheit', 'Einheit (nur ohne Position)', 'text', { max: 10 }],
     ['lieferschein', 'Lieferschein (optional)', 'wahl', { werte: LS.map(l => [l.id, `${l.nummer} · ${de(l.datum)}`]) }], ...(AN.length > 1 ? [['anlage', 'Anlage (optional)', 'wahl', { werte: AN.map(a => [a, anlName(a)]) }]] : [])], { datum: heute() }, 'bl-')}
     <div class="feld breit knopfreihe"><button type="button" class="b klein" data-a="blPosNeu">＋ Neue Position</button><button type="button" class="b klein" data-a="blLsNeu">＋ Neuer Lieferschein</button></div></div>`, {
-    beiOk: d => { pflicht(d); const x = lesen(d), z = BU.lieferungZeile({ ...x, pid: x.pid === '-' ? '' : x.pid, rueck }); speichere('buchung', null, { ...z, auftrag: AUID, anlage: z.anlage || AN[0], nachweis: 'offen', von: S.benutzer.name, erfasst: jetztIso() }); }
+    beiOk: d => { pflicht(d); const x = lesen(d), z = BU.lieferungZeile({ ...x, pid: x.pid === '-' ? '' : x.pid, rueck }); speichere('buchung', null, { ...z, auftrag: AUID, anlage: z.anlage || (VORG && hol(VORG)?.anlage) || AN[0], ...phasenFelder(), nachweis: 'offen', von: S.benutzer.name, erfasst: jetztIso() }); }
   });
   if (ok) UI.neuZeichnen();
 };
@@ -142,6 +156,7 @@ A.lsDatei = async el => { const { dateiUrl } = await import('./speicher.js'); co
 /** Nachweis im Programm: Buchungen eines Auftrags an den Tagen eines Berichts (IBN) als nachgewiesen kennzeichnen */
 export function nachweiseAusBericht(auftragId, { anlage, tage, nr = '' }) {
   const T = new Set(tage || []), ts = jetztIso(); let n = 0;
-  for (const b of buchungen(auftragId)) if (b.nachweis !== 'nachgewiesen' && T.has(b.datum) && (!b.anlage || !anlage || b.anlage === anlage)) { speichere('buchung', b.id, BU.nachweisSetzen({}, { ts, nr, quelle: 'programm' })); n++; }
+  // 1.9.0: Buchungen dieser Phase (vorgang = nr) immer; Buchungen ohne Phase wie bisher über Tag und Anlage; Buchungen anderer Phasen nie
+  for (const b of liste('buchung', x => x.auftrag === auftragId && !x.weg)) if (b.nachweis !== 'nachgewiesen' && (nr && b.vorgang === nr || !b.vorgang && T.has(b.datum) && (!b.anlage || !anlage || b.anlage === anlage))) { speichere('buchung', b.id, BU.nachweisSetzen({}, { ts, nr, quelle: 'programm' })); n++; }
   return n;
 }

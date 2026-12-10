@@ -13,6 +13,8 @@ import { anlageAnsicht, posText } from './anlage.js';
 import { pruefungAnsicht, pruefungStarten } from './pruefung.js';
 import { ibnAnsicht } from './ibn.js';
 import { auftragAnsicht } from './auftragsbuch.js';
+import * as PH from './phasen.js';
+import { auftragSeite } from './auftrag.js';
 import { planAnsicht } from './planeditor.js';
 import './matrixmenue.js';
 import { dokumentAnsicht } from './dokumenteditor.js';
@@ -331,8 +333,10 @@ function zeigen(still = false) {
   if (location.hash === '' || location.hash === '#') { location.replace('#/kalender'); return; }      // Startseite ist der Kalender (seit 1.5.4); #/ bleibt die Übersicht
   const weiter = { auftraege: '#/vorgaenge/auftraege', einsaetze: '#/vorgaenge/instandsetzung', maengel: '#/listen' };      // alte Lesezeichen (bis 1.5.2)
   if (weiter[seite]) { if (seite === 'maengel') berichtWaehlen('maengel'); location.replace(weiter[seite]); return; }
+  if (['einsatz', 'pruefung', 'ibn'].includes(seite) && id) { const v = hol(id), z = v && hol(v.auftrag) ? PH.zielRoute(v) : null;   // nur, wenn der Auftrag hier vorhanden ist (beschränkte Sicht)
+    if (z) { location.replace(z + '/' + (unter || ({ einsatz: 'bericht', pruefung: 'schritte' })[seite] || '')); return; } }   // 1.9.0: Vorgänge mit Auftrag sind Phasenreiter
   if (seite === 'vorgaenge' && !VG_ARTEN.hasOwnProperty(id || '')) { location.replace('#/vorgaenge/' + AU.tab); return; }
-  const navZiel = '#/' + ({ einsatz: 'vorgaenge', kunde: '' }[seite] ?? seite ?? '');
+  const navZiel = '#/' + ({ einsatz: 'vorgaenge', auftrag: 'vorgaenge', kunde: '' }[seite] ?? seite ?? '');
   $$('[data-nav]').forEach(a => a.classList.toggle('aktiv', a.dataset.nav === navZiel));
   // Wechsel nur des Unterreiters einer Anlage (z. B. Anlagentechnik › Netzteile): Position halten wie beim Neuzeichnen (seit 1.5.4)
   const pfad = [seite, id, unter].join('/');
@@ -347,9 +351,9 @@ function zeigen(still = false) {
     else if (seite === 'anlage') { anlageAnsicht(el, id, unter || 'uebersicht', teile[3]); btHinweis(el, id); }
     else if (seite === 'pruefung') pruefungAnsicht(el, id, unter);
     else if (seite === 'ibn') ibnAnsicht(el, id, unter);
-    else if (seite === 'auftrag') auftragAnsicht(el, id);
+    else if (seite === 'auftrag') auftragSeite(el, id, unter, teile[3]);
     else if (seite === 'dokument') dokumentAnsicht(el, id);
-    else if (seite === 'plan') { const [pid, qs] = String(id || '').split('?'), q = new URLSearchParams(qs || ''); planAnsicht(el, pid, { springeZu: q.get('melder') || '', marker: q.get('marker') || '', zurueck: q.get('zurueck') || '' }); }
+    else if (seite === 'plan') { const [pid, qs] = String(id || '').split('?'), q = new URLSearchParams(qs || ''); planAnsicht(el, pid, { springeZu: q.get('melder') || '', marker: q.get('marker') || '', zurueck: q.get('zurueck') || '', vorgang: q.get('vorgang') || '' }); }
     else if (seite === 'einsatz') einsatzAnsicht(el, id);
     else if (seite === 'vorgaenge') vorgaengeAnsicht(el, id, unter);
     else if (seite === 'kunde') kundeAnsicht(el, id);
@@ -454,7 +458,7 @@ export async function terminDialog(aid, t = null, datum = '') {
   if (ok) neuZeichnen();
 }
 A.terminPlanen = el => terminDialog(el.dataset.id);
-A.terminBearbeiten = el => terminDialog(hol(el.dataset.id).anlage, hol(el.dataset.id));
+A.terminBearbeiten = async el => { const t = hol(el.dataset.id); if (t?.auftrag || t?.serie) { await (await import('./termine.js')).terminDialog(t); UI.neuZeichnen(); return; } return terminDialog(t.anlage, t); };   // 1.9.0: Auftrags- und Serientermine (Ausnahme, Absage) im Termindialog des Auftrags
 
 // ---------------------------------------------------------------- Kunde, Objekt, Anlage anlegen und bearbeiten
 const KFELD = [['name', 'Kunde (Name)', 'text', { pflicht: true }], ['nr', 'Kundennummer', 'text', { pflicht: true }], ['strasse', 'Straße und Hausnummer', 'text', { pflicht: true }], ['plz', 'PLZ', 'text', { pflicht: true, max: 10 }], ['ort', 'Ort', 'text', { pflicht: true }]];
@@ -491,6 +495,8 @@ export const sollLesen = (d, a = {}) => {
 export async function neuAnlegen(art, vorgabe = {}) {
   if (art === 'kunde') return kundeDialog(vorgabe);
   if (art === 'objekt') return objektDialog(vorgabe);
+  if (art === 'termin') return (await import('./termine.js')).terminDialog(null, vorgabe);   // 1.9.0 (B11)
+  if (art === 'auftrag') return (await import('./anlage.js')).auftragDialog(null, vorgabe.anlage || '', vorgabe);
   return anlageDialog(vorgabe);
 }
 export async function kundeDialog({ name = '' } = {}) {
@@ -595,9 +601,9 @@ function termineListe(el) {
     <select data-c="teTech"><option value="">Alle Techniker</option>${tech.map(t => `<option ${t === TE.tech ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>
     <label class="check"><input type="checkbox" data-c="teErl" ${TE.erledigt ? 'checked' : ''}> erledigte zeigen</label></div>
     <table class="liste k-termin"><thead><tr><th>Datum</th><th>Quartal</th><th>Art</th><th>Anlage</th><th>Techniker</th><th>Notiz</th><th></th></tr></thead><tbody>
-    ${l.map(t => { const a = hol(t.anlage); return `<tr class="${t.erledigt ? 'erledigt' : ''}"><td>${t.datum ? de(t.datum) : '<i class="mut">ohne Datum</i>'} ${esc(t.zeit || '')}</td><td>${t.quartal ? `Q${t.quartal}/${t.jahr}` : ''}</td><td>${esc(t.art || t.titel || '')}</td>
-      <td>${a ? `<a href="#/anlage/${a.id}">${esc(F.anlageTitel(a))}</a>` : `<b>${esc(t.titel || '')}</b> <span class="mut">(ohne Anlage)</span>`}</td><td>${esc(t.techniker || '')}</td><td>${esc(t.notiz || '')}</td>
-      <td class="aktionen">${F.darf(1) ? `<button class="b klein" data-a="${a ? 'terminBearbeiten' : 'terminEigen'}" data-id="${t.id}">Bearbeiten</button>` : ''}</td></tr>`; }).join('')}</tbody></table>${l.length ? '' : '<p class="leer">Keine Termine.</p>'}`;
+    ${l.map(t => { const a = hol(t.anlage); return `<tr class="${t.erledigt ? 'erledigt' : ''}"><td>${t.datum ? de(t.datum) : '<i class="mut">ohne Datum</i>'} ${esc(t.zeit || '')}</td><td>${t.quartal ? `Q${t.quartal}/${t.jahr}` : ''}</td><td>${esc(t.art || t.titel || '')}${t.serie ? ' <span title="Serientermin" class="mut">↻</span>' : ''}</td>
+      <td>${a ? `<a href="#/anlage/${a.id}">${esc(F.anlageTitel(a))}</a>` : `<b>${esc(t.titel || '')}</b> <span class="mut">(ohne Anlage)</span>`}${(() => { const au = t.auftrag && hol(t.auftrag), v = t.vorgang && hol(t.vorgang); return au ? '<br><small class="te-auftrag">Auftrag ' + `<a href="#/auftrag/${esc(au.id)}/${v ? 'phase-' + esc(v.id) : 'termine'}">${esc(au.nummer || '')}</a>${v ? ` <small class="mut">${esc(PH.PHASENARTEN[PH.phasenArt(v, liste('einsatz', x => x.id === v.id).length ? 'einsatz' : 'pruefung')] || '')}</small>` : ''}` + '</small>' : ''; })()}</td><td>${esc(t.techniker || '')}</td><td title="${esc(t.notiz || '')}">${esc(String(t.notiz || '').length > 60 ? String(t.notiz).slice(0, 57) + '…' : t.notiz || '')}</td>
+      <td class="aktionen">${F.darf(1) ? `<button class="b klein" data-a="${t.auftrag ? 'teBearbZentral' : a ? 'terminBearbeiten' : 'terminEigen'}" data-id="${t.id}">Bearbeiten</button>` : ''}</td></tr>`; }).join('')}</tbody></table>${l.length ? '' : '<p class="leer">Keine Termine.</p>'}`;
 }
 A.terminEigen = el => eigenerTermin(hol(el.dataset.id));
 A.teAb = el => { TE.ab = el.value || '0000'; termineListe(haupt()); };
@@ -672,3 +678,5 @@ A.kundenImport = () => { location.hash = '#/kundenimport'; };
 A.pruefungNeu = el => { const t = el.dataset.art === 'Inbetriebnahme' ? ['inbetriebnahme'] : el.dataset.art === 'Meldertausch' ? ['wartung', 'inbetriebnahme', 'instandsetzung'] : ['wartung', 'inspektion']; if (!t.some(x => F.darfTaetig(x, hol(el.dataset.id)))) { toast(`Die Tätigkeit „${F.TAETIGKEITEN[t[0]]}“ ist für dich nicht freigegeben.`, 'fehler'); return; } pruefungStarten(el.dataset.id, el.dataset.art); };
 
 boot();
+
+A.teBearbZentral = async el => { const t = hol(el.dataset.id); if (t) { await (await import('./termine.js')).terminDialog(t); UI.neuZeichnen(); } };   // 1.9.0: Termin eines Auftrags mit Zweck, Phase, Serie

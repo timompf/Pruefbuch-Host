@@ -40,6 +40,7 @@ VERSION = "1.8.0"
 BASIS = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(BASIS, "lib"))
 import stamm as ST  # noqa: E402  Stammdaten-Regeln (1.8.0)
+import phasen as PHS  # noqa: E402  Auftrag mit Phasen (1.9.0)
 
 EINST = os.path.join(BASIS, "einstellungen.json")
 STANDARD = {
@@ -67,11 +68,13 @@ SCHREIBEN = {
     "buchung": 1, "lieferschein": 1,  # Stunden/Material und Lieferscheine am Auftrag (1.7.0)
     "plan": 1, "marker": 1, "messpunkt": 1,   # Planbibliothek, Marker auf Plänen, Messpunkte (1.7.0)
     "dokument": 1,                    # Dokumente der Anlage (1.7.0)
+    "aufgabe": 1,                     # Aufgaben einer Auftragsphase (1.9.0)
+    "terminserie": 1,                 # Regel einer Terminserie; Vorkommen sind Termine (1.9.0)
     "einstellung": 3,
 }
 IMPORTPROTOKOLL = "importlog"         # Einstellung „Importprotokoll“: schreibt schon der Projektleiter (Import ab Projektleiter), löschen nur der Administrator
 LOESCHEN = {"kunde": 2, "objekt": 2, "anlage": 2, "pruefung": 2, "mangel": 2, "wiki": 2, "klaerung": 2, "einstellung": 3,
-           "buchung": 1, "lieferschein": 1, "plan": 2, "marker": 1, "messpunkt": 1, "dokument": 2}   # Mängel werden als „gelöscht“ vermerkt, nicht entfernt
+           "buchung": 1, "lieferschein": 1, "plan": 2, "marker": 1, "messpunkt": 1, "dokument": 2, "aufgabe": 1, "terminserie": 1}   # Mängel werden als „gelöscht“ vermerkt, nicht entfernt
 ARTEN = set(SCHREIBEN)
 ID_OK = re.compile(r"^[A-Za-z0-9_\-]{1,64}$")
 FELD_OK = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,39}$")     # keine internen Felder mit „_“ am Anfang
@@ -417,6 +420,17 @@ def stamm_pruefen(art, felder):
                 raise Fehler(400, "Ungültige Verbindung zwischen Kunde und Objekt.")
 
 
+def aufgabe_pruefen(d, a):
+    """Aufgabe (1.9.0, B4): Auftrag Pflicht; eine Phase (vorgang) muss ein Einsatz oder eine Prüfung desselben Auftrags sein."""
+    if not isinstance(a.get("auftrag"), str) or not ID_OK.match(a["auftrag"]):
+        raise Fehler(400, "Aufgabe ohne gültigen Auftrag.")
+    v = a.get("vorgang")
+    if v:
+        r = d.execute("SELECT art,d FROM daten WHERE id=? AND weg=0", (v,)).fetchone() if isinstance(v, str) else None
+        if not r or r["art"] not in ("einsatz", "pruefung") or _json(r["d"], {}).get("auftrag") != a["auftrag"]:
+            raise Fehler(400, "Die Phase gehört nicht zu diesem Auftrag.")
+
+
 def kunde_verweise(d, kid):
     """(Objekte mit Verbindung, Anlagen mit Vertrag, Aufträge) eines Kunden (1.8.0)."""
     n_o = sum(1 for r in d.execute("SELECT d FROM daten WHERE art='objekt' AND weg=0") if any(x[0] == kid for x in ST.kunden_des_objekts(_json(r["d"], {}))))
@@ -611,6 +625,8 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None):
         raise Fehler(409, "Die Kennung gehört zu einem anderen Datensatz.")
     weg = bool(aend.get("weg"))
     stamm_pruefen(art, felder)
+    if art == "aufgabe" and not weg:
+        aufgabe_pruefen(d, {**(_json(row["d"], {}) if row else {}), **felder})
     if art == "objekt" and not weg and felder.get("kunde"):
         # Gerät bis 1.7.x schreibt noch objekt.kunde (1.8.0): als Verbindung mit Rolle übernehmen, kunde selbst nicht mehr speichern
         felder = dict(felder)
@@ -674,7 +690,7 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None):
         if art in ("pruefung", "einsatz"):
             felder = {k: v for k, v in felder.items() if k not in REV_FELDER}
     for k, v in felder.items():
-        if isinstance(v, str) and len(v) > TEXT_MAX and k not in ("protokoll",) and art in ("mangel", "auftrag", "notiz", "termin"):
+        if isinstance(v, str) and len(v) > TEXT_MAX and k not in ("protokoll",) and art in ("mangel", "auftrag", "notiz", "termin", "aufgabe", "terminserie"):
             raise Fehler(400, "Der Text im Feld „%s“ ist zu lang (höchstens %d Zeichen)." % (k, TEXT_MAX))
     vom_server = set()
     if art in ("pruefung", "einsatz") and row:
@@ -2164,7 +2180,8 @@ class Handler(BaseHTTPRequestHandler):
             d.execute("BEGIN IMMEDIATE")
             try:
                 fest = 0
-                for rec in gueltig:
+                spaeter = {"aufgabe": 1, "termin": 1, "terminserie": 1}   # 1.9.0: erst nach Einsätzen und Prüfungen (Aufgaben prüfen ihre Phase)
+                for rec in sorted(gueltig, key=lambda r: spaeter.get(r["art"], 0)):
                     try:
                         zusammenfuehren(d, ich["name"], rec, ich)
                     except Fehler:
@@ -2266,6 +2283,34 @@ def stamm_umstellen():
         log.info("Stammdaten 1.8.0: %d Datensätze umgestellt", len(aend))
 
 
+def phasen_umstellen():
+    """Einmalige Umstellung auf 1.9.0 (Spec B4): To-do-Notizen von Vorgängen mit Auftrag werden Aufgaben (Kennung ag_<vorgang>_<notiz>),
+    die Notizfelder null. Nur am Server, mit neuer Sequenz, damit Geräte es abholen."""
+    if cfg.get("geraet") or meta("phasen19") == "1":
+        return
+    d = db(); n = 0
+    with d:
+        for r in d.execute("SELECT id,d FROM daten WHERE art IN ('einsatz','pruefung') AND weg=0").fetchall():
+            aufgaben, felder = PHS.todos_zu_aufgaben(r["id"], _json(r["d"], {}))
+            for aid, a in aufgaben:
+                if d.execute("SELECT 1 FROM daten WHERE id=?", (aid,)).fetchone():
+                    continue
+                seq = naechste_seq(d)
+                d.execute("INSERT INTO daten(id,art,d,v,fv,weg,anlage,von,zeit) VALUES(?,?,?,?,?,?,?,?,?)",
+                          (aid, "aufgabe", json.dumps(a, ensure_ascii=False), seq, json.dumps({k: seq for k in a}), 0, a.get("anlage") or None, "Umstellung 1.9.0", jetzt()))
+                n += 1
+            if felder:
+                row = d.execute("SELECT d,fv FROM daten WHERE id=?", (r["id"],)).fetchone()
+                dd, fv, seq = json.loads(row["d"]), json.loads(row["fv"] or "{}"), naechste_seq(d)
+                for k, v in felder.items():
+                    dd[k] = v
+                    fv[k] = seq
+                d.execute("UPDATE daten SET d=?, v=?, fv=?, zeit=? WHERE id=?", (json.dumps(dd, ensure_ascii=False), seq, json.dumps(fv), jetzt(), r["id"]))
+        d.execute("INSERT INTO meta(k,v) VALUES('phasen19','1') ON CONFLICT(k) DO UPDATE SET v='1'")
+    if n:
+        log.info("Phasen 1.9.0: %d To-dos als Aufgaben übernommen", n)
+
+
 def main():
     vorbereiten(einstellungen_laden())
     if "--entschluesseln" in sys.argv:   # verschlüsselte Sicherung lesbar machen: python server.py --entschluesseln datei.db.enc
@@ -2308,6 +2353,7 @@ def main():
         except OSError as e:
             log.warning("https-Port %s nicht verfügbar: %s", cfg["https_port"], e)
     stamm_umstellen()
+    phasen_umstellen()
     threading.Thread(target=hintergrund, daemon=True).start()
     stand_pruefen()
     stand_merken()

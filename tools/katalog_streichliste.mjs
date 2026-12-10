@@ -13,7 +13,7 @@ if (process.argv[2] === 'anwenden') {
   for (const [typ, E] of Object.entries(L.typen)) { const T = K.ibn[typ]; if (!T) continue; const weg = new Set(E.map(e => e.abschnitt + '|' + e.id));
     for (const s of T.abschnitte) { const v = s.p.length; s.p = s.p.filter(x => !weg.has(s.id + '|' + x[0])); n += v - s.p.length; }
     T.abschnitte = T.abschnitte.filter(s => s.p.length || s.liste); }
-  fs.writeFileSync(KF, JSON.stringify(K, null, 1)); console.log(`${n} Prüfpunkte entfernt.`); process.exit(0);
+  fs.writeFileSync(KF, JSON.stringify(K)); console.log(`${n} Prüfpunkte entfernt.`); process.exit(0);
 }
 const out = { freigegeben: false, hinweis: 'Fachlich noch nicht freigegeben – die Endfassung nimmt der Auftraggeber ab (Spec 1.7).', typen: {} };
 const MELDERTYPEN = new Set(['BMA', 'EMA']);
