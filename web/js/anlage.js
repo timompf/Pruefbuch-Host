@@ -581,6 +581,7 @@ const posZeile = (p = {}, i) => `<tr data-pid="${esc(p.pid || '')}"><td><input d
 /** Positionen eines Auftrags als kurze Zeilen: feste und beauftragte, dahinter „+ n EP“ */
 export const posText = (x, trenner = ' · ') => { const f = F.posFest(x), e = F.posEp(x); return f.map(p => `${esc(p.anz)} ${esc(p.einheit)} ${esc(p.artikel)}${p.ep ? ' <small class="mut">(EP beauftragt)</small>' : ''}`).join(trenner) + (e.length ? `${f.length ? trenner : ''}<span class="marke grau epmarke" title="${esc(e.map(p => `${p.anz} ${p.einheit} ${p.artikel}`).join(', '))}">+ ${e.length} EP</span>` : ''); };
 export async function auftragDialog(id, aid = AID, vorgabe = null) {
+  let neuId = null;
   const w = id ? hol(id) : { datum: heute(), status: F.listen().auftragstatus[0], positionen: [], ...(vorgabe || {}) };
   const VG = id ? liste('einsatz', e => e.auftrag === id).sort((x, y) => sortDe(x.datum, y.datum)) : [], anlVg = id && hol(w.anlage);
   const E = await import('./einsatz.js');
@@ -616,11 +617,18 @@ export async function auftragDialog(id, aid = AID, vorgabe = null) {
       }
       const verlauf = [...(w.verlauf || [])];
       if (!id || x.status !== w.status) verlauf.push({ stand: x.status, zeit: jetztIso(), von: S.benutzer.name });
-      speichere('auftrag', id, { anlage: ziel, anlagen: [ziel, ...F.auftragAnlagen(w).filter(y => y !== ziel)], ...x, kunde: $('#au-kunde', d).value || '', kontakte: KT.kontakteLesen(d), ansprechpartner: null, rechnung: $('#f-rechnung', d).value, positionen: pos, verlauf, grund: $$('[data-augrund]', d).filter(c => c.checked).map(c => c.dataset.augrund) });
+      neuId = speichere('auftrag', id, { anlage: ziel, anlagen: [ziel, ...F.auftragAnlagen(w).filter(y => y !== ziel)], ...x, kunde: $('#au-kunde', d).value || '', kontakte: KT.kontakteLesen(d), ansprechpartner: null, rechnung: $('#f-rechnung', d).value, positionen: pos, verlauf, grund: $$('[data-augrund]', d).filter(c => c.checked).map(c => c.dataset.augrund) });
     }
   }, d => { if (id) d.dataset.auftrag = id; d.dataset.anlage = aid || w.anlage || ''; });
   if (ok) UI.neuZeichnen();
+  return ok ? (neuId || id) : null;
 }
+/** 1.9.0 (B11): „＋ Neuer Auftrag“ neben einer Auftragsauswahl; der aufrufende Dialog behält seine Eingaben, der neue Auftrag ist danach gewählt */
+A.auNeuInWahl = async el => {
+  const d = el.closest('dialog'), s = d && $('#' + el.dataset.ziel, d); if (!s) return;
+  const nid = await auftragDialog(null, d.dataset.anlage || el.dataset.anlage || AID); if (!nid) return;
+  const au = hol(nid); s.insertAdjacentHTML('beforeend', `<option value="${esc(nid)}">${esc(au?.nummer || '')} · ${esc(au?.titel || '')}</option>`); s.value = nid;
+};
 /** internen Auftrag in einen echten umwandeln: bekommt eine echte Auftragsnummer und steht danach bei den Aufträgen */
 A.auUmwandeln = async el => {
   const au = hol(el.dataset.id); if (!au?.intern || nichtFrei('auftraege')) return;

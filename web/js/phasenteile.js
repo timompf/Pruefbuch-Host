@@ -107,7 +107,7 @@ async function aufgabeDialog(x) {
   const T = liste('termin', t => t.auftrag === AU_).sort((a, b) => String(a.datum || '').localeCompare(String(b.datum || '')));
   const zeile = (m = {}) => `<div class="ag-mat knopfreihe"><select class="ag-pos"><option value="">– Position –</option>${P.map(p => `<option value="${esc(p.pid)}" ${p.pid === m.pos ? 'selected' : ''}>${esc(p.artikel)}</option>`).join('')}</select><input class="ag-menge" inputmode="decimal" size="6" placeholder="Menge" value="${esc(m.menge ?? '')}"></div>`;
   return dialog(x.id ? 'Aufgabe bearbeiten' : 'Aufgabe', `<div class="raster">${felder([['titel', 'Titel', 'text', { pflicht: true, max: 200 }], ['frist', 'Frist (optional)', 'datum'], ['text', 'Beschreibung', 'textlang', { zeilen: 2 }],
-      ['benoetigt', 'Benötigt (Material, Werkzeug, Zugang …)', 'text', { max: 500 }], ['termin', 'Termin (optional)', 'wahl', { werte: T.map(t => [t.id, `${de(t.datum)}${t.zeit ? ' ' + t.zeit : ''} · ${t.art || ''}`]) }]], x, 'ag-')}
+      ['benoetigt', 'Benötigt (Material, Werkzeug, Zugang …)', 'text', { max: 500 }], ['termin', 'Termin (optional)', 'wahl', { werte: T.map(t => [t.id, `${de(t.datum)}${t.zeit ? ' ' + t.zeit : ''} · ${t.art || ''}`]) }]], x, 'ag-')}<div class="feld"><span>&nbsp;</span><button type="button" class="b klein" data-a="agTerminNeu" data-vorgang="${esc(vorgang || '')}">＋ Neuer Termin</button></div>
     ${P.length ? `<div class="feld breit"><span>Material aus den Positionen des Auftrags</span><div id="ag-material">${[...(x.material || []), {}].map(zeile).join('')}</div><button type="button" class="b klein" data-a="agMatZeile">＋ Position</button></div>` : ''}</div>`, {
     beiOk: d => {
       const w = lesen(d), material = $$('.ag-mat', d).map(r => ({ pos: $('.ag-pos', r).value, menge: $('.ag-menge', r).value })).filter(m => m.pos || String(m.menge).trim());
@@ -119,3 +119,9 @@ A.agMatZeile = el => { const P = F.positionen(hol(AU_)) || []; $('#ag-material')
 A.agNeu = async el => { if (await aufgabeDialog({ vorgang: el.dataset.vorgang || '' })) UI.neuZeichnen(); };
 A.agBearb = async el => { const x = hol(el.dataset.id); if (x && await aufgabeDialog(x)) UI.neuZeichnen(); };
 A.agErledigt = el => { speichere('aufgabe', el.dataset.id, el.checked ? { erledigt: true, erledigtAm: heute(), erledigtVon: S.benutzer.name } : { erledigt: false, erledigtAm: '', erledigtVon: '' }); UI.neuZeichnen(); };
+A.agTerminNeu = async el => {   // 1.9.0 (B11): Termin aus dem Aufgabendialog anlegen, Phase vorbelegt; der Aufgabendialog behält seine Eingaben
+  const d = el.closest('dialog'), s = d && $('#ag-termin', d); if (!s) return;
+  const tid = await (await import('./termine.js')).terminDialog(null, { auftrag: AU_, vorgang: el.dataset.vorgang || '' });
+  const t = tid && hol(tid); if (!t) return;   // eine neue Serie liefert die Serie, nicht einen Termin
+  s.insertAdjacentHTML('beforeend', `<option value="${esc(tid)}">${de(t.datum)}${t.zeit ? ' ' + esc(t.zeit) : ''} · ${esc(t.art || '')}</option>`); s.value = tid;
+};

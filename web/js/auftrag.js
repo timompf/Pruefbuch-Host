@@ -30,15 +30,9 @@ export async function auftragSeite(el, id, reiter, abschnitt) {
   const c = $('#au-inhalt');
   if (ph) return phaseZeichnen(c, au, ph, r.abschnitt, lauf);
   if (r.reiter === 'uebersicht') { const m = await import('./auftragsbuch.js'); if (aktuell(lauf)) uebersicht(c, au, P, m); return; }
-  if (r.reiter === 'termine') return termineZeichnen(c, au, P);
+  if (r.reiter === 'termine') { const m = await import('./termine.js'); if (aktuell(lauf)) m.termineZeichnen(c, au, P); return; }
   if (r.reiter === 'plaene') { c.innerHTML = '<h2>Pläne</h2><p class="leer">Pläne der Objekte und Anlagen des Auftrags.</p>'; return; }
   if (r.reiter === 'gesamt') { const m = await import('./auftragsbuch.js'); if (!aktuell(lauf)) return; c.innerHTML = '<h2>Gesamt</h2><p class="mut">Alles über alle Phasen; Buchungen, Lieferscheine und Dokumente lassen sich hier auch ohne Phase erfassen.</p><div id="au-buch"></div>'; m.auftragBuch($('#au-buch'), id); (await import('./phasenteile.js')).aufgabenListe(c, au, null, F.darf(1)); return; }
-}
-
-function termineZeichnen(c, au, P) {
-  const T = liste('termin', t => t.auftrag === au.id).sort((x, y) => String(x.datum || '').localeCompare(String(y.datum || '')));
-  c.innerHTML = `<h2>Termine</h2>${T.length ? `<table class="liste" id="au-termine"><thead><tr><th>Datum</th><th>Zweck</th><th>Phase</th></tr></thead><tbody>${T.map(t => { const p = P.find(x => x.id === t.vorgang);
-    return `<tr><td>${de(t.datum)}${t.zeit ? ' ' + esc(t.zeit) : ''}</td><td>${esc(t.art || '')}</td><td>${p ? esc(PH.reiterName(p)) : '<span class="mut">ohne Phase</span>'}</td></tr>`; }).join('')}</tbody></table>` : '<p class="leer">Noch keine Termine.</p>'}`;
 }
 
 /** Phasenreiter: Phasenkopf (Art, Titel, Datum, Techniker, Status – keine Auftragsdaten), Abschnittsleiste, Abschnitt */
