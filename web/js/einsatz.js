@@ -70,6 +70,9 @@ export function einsaetzeTabelle(filter = null, suche = '') {
     <td>${standMarke(e)}</td></tr>`).join('')}</tbody></table>${L.length ? '' : '<p class="leer">Keine Einsätze.</p>'}`;
 }
 
+/** 1.9.0: Arbeitszeit, Material und „Neue Mängel“ werden in den Abschnitten Zeiten, Material und Mängel erfasst; Altwerte bleiben sichtbar */
+const bisher = e => { const L = [['zeit', 'Arbeitszeit (h)'], ['material', 'Material'], ['neueMaengel', 'Neue Mängel']].filter(([k]) => String(e[k] ?? '').trim());
+  return L.length ? `<div class="karte" id="es-bisher"><h3>Bisherige Angaben</h3><p class="mut klein">Stunden, Material und Mängel werden in den Abschnitten Zeiten, Material und Mängel der Phase erfasst.</p>${L.map(([k, t]) => `<p><b>${t} – bisherige Angabe:</b> ${esc(e[k]).replace(/\n/g, '<br>')}</p>`).join('')}</div>` : ''; };
 export function einsatzAnsicht(el, id) {
   const e = hol(id); EID = id;
   if (!e) { el.innerHTML = '<h1>Einsatz nicht gefunden</h1>'; return; }
@@ -81,8 +84,8 @@ export function einsatzAnsicht(el, id) {
     ${fertig ? revFassungen('einsatz', e) : revZeile('einsatz', e)}${folge(e)}`;
   if (fertig) { el.innerHTML = kopf + '<iframe class="protokoll" title="Protokoll" sandbox="allow-same-origin"></iframe>'; $('iframe.protokoll').srcdoc = e.protokoll || einsatzHtml(e); return; }
   const om = liste('mangel', m => m.anlage === e.anlage && F.istOffen(m));
-  el.innerHTML = kopf + `<div class="karte raster" id="esf">${felder([['titel', 'Titel', 'text'], ['datum', 'Datum', 'datum'], ['techniker', 'Techniker', 'liste', { werte: F.techniker }], ['zeit', 'Arbeitszeit (h)', 'zahl'],
-    ['grund', e.art === 'stoerung' ? 'Gemeldete Störung' : 'Auftrag / Grund des Einsatzes', 'textlang'], ['arbeiten', 'Durchgeführte Arbeiten', 'textlang', { zeilen: 4 }], ['material', 'Material', 'textlang', { zeilen: 2 }],
+  el.innerHTML = kopf + `<div class="karte raster" id="esf">${felder([['titel', 'Titel', 'text'], ['datum', 'Datum', 'datum'], ['techniker', 'Techniker', 'liste', { werte: F.techniker }],
+    ['grund', e.art === 'stoerung' ? 'Gemeldete Störung' : 'Auftrag / Grund des Einsatzes', 'textlang'], ['arbeiten', 'Durchgeführte Arbeiten', 'textlang', { zeilen: 4 }],
     ['ergebnis', 'Ergebnis', 'wahl', { werte: ['Anlage voll funktionsfähig', 'Eingeschränkt funktionsfähig', 'Nicht funktionsfähig', 'Weitere Arbeiten erforderlich'] }]], e, 'es-')}</div>
     ${e.art === 'sv' || e.art === 'abnahme' ? `<h2>${e.art === 'abnahme' ? 'Abnahme durch den Sachverständigen' : 'Sachverständigenprüfung'}</h2><p class="mut">Den SV-Bericht als PDF unter Anlage › Dokumente (Kategorie „Prüfbericht“) ablegen. Mängel aus dem Bericht unten je Zeile eintragen; sie werden mit der Herkunft „Sachverständigenprüfung“ in die Mängelverfolgung übernommen.</p>
       <div class="karte raster" id="essv">${felder([['svName', 'Sachverständiger / Prüforganisation', 'text'], ['svDatum', 'Datum des SV-Berichts', 'datum'], ['svErgebnis', 'Ergebnis laut Bericht', 'wahl', { werte: ['ohne Mängel', 'geringfügige Mängel', 'wesentliche Mängel', 'gefährliche Mängel'] }]], e, 'es-')}</div>` : ''}
@@ -91,7 +94,7 @@ export function einsatzAnsicht(el, id) {
     ${e.art === 'unterweisung' || e.art === 'uebergabe' ? personen(e) : ''}
     <h2>Mängel</h2><p class="mut">Offene Mängel der Anlage, die bei diesem Einsatz behoben wurden, ankreuzen; sie werden beim Abschließen als abgestellt gekennzeichnet.</p>
     <div class="karte">${om.map(m => `<label class="check"><input type="checkbox" data-c="esMangel" data-id="${m.id}" ${(e.behoben || []).includes(m.id) ? 'checked' : ''}> ${esc(F.mangelOrt(m))}: ${esc(m.text)}</label>`).join('<br>') || '<span class="mut">keine offenen Mängel</span>'}</div>
-    ${felder([['neueMaengel', 'Neue Mängel (je Zeile einer)', 'textlang', { zeilen: 2 }]], e, 'es-')}
+    ${bisher(e)}
     <h2>Unterschriften${inRev(e) ? ' zur Revision (Techniker ist Pflicht)' : ''}</h2><div class="sigs">${[['techniker', 'Techniker'], ['kunde', 'Betreiber / Kunde']].map(([r, t]) => `<div class="sig">${e.unterschriften?.[r] && !sigAlt(e, e.unterschriften[r]) ? `${sigHtml(e.unterschriften[r])}<small>${esc(e.unterschriften[r].name)} · ${esc(e.unterschriften[r].ts)}</small>` : '<div class="sigleer"></div>'}
       <button class="b klein" data-a="esSign" data-r="${r}">${t} unterschreibt</button></div>`).join('')}</div>`;
   $$('#haupt [id^="es-"][data-k]').forEach(i => i.addEventListener('change', () => speichere('einsatz', EID, { [i.dataset.k]: i.value })));
@@ -186,5 +189,6 @@ A.esAbschluss = async () => {
   speichere('einsatz', EID, { ...ende, protokoll: einsatzHtml({ ...e, ...ende }) });
   const au = e.auftrag && hol(e.auftrag);       // interner Auftrag: erledigt, wenn alle seine Einsätze abgeschlossen sind
   if (au?.intern && !F.auftragFertig(au) && !liste('einsatz', x => x.auftrag === au.id && x.id !== e.id && x.status !== 'abgeschlossen').length) { const st = F.listen().auftragstatus.at(-1); speichere('auftrag', au.id, { status: st, verlauf: [...(au.verlauf || []), { stand: st, zeit: jetztIso(), von: S.benutzer.name }] }); }
-  toast('Einsatz abgeschlossen.'); UI.neuZeichnen();
+  let nw = 0; if (e.auftrag && !inRev(e)) nw = (await import('./auftragsbuch.js')).nachweiseAusBericht(e.auftrag, { anlage: e.anlage, tage: [], nr: e.id });   // 1.9.0: Buchungen dieser Phase nachgewiesen
+  toast('Einsatz abgeschlossen.' + (nw ? ` ${nw === 1 ? '1 Buchung' : nw + ' Buchungen'} als nachgewiesen markiert.` : '')); UI.neuZeichnen();
 };

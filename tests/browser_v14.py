@@ -39,6 +39,12 @@ for n, b in (("Grundriss EG.pdf", PDF), ("Laufkarten.pdf", PDF), ("Grundriss EG 
 KENN1, KENN2 = "ABCDEFGH234567AB", "BBBBBBBB22222222"
 
 
+
+def vid(pg):
+    """Kennung des geöffneten Vorgangs (1.9.0: Vorgänge mit Auftrag öffnen als Phasenreiter #/auftrag/<au>/phase-<id>/…)."""
+    h = pg.evaluate("location.hash")
+    return h.split("phase-")[1].split("/")[0] if "/phase-" in h else h.split("/")[-1]
+
 def ok(pg): pg.locator("dialog[open] button[value=ok]").last.click()
 def toast(pg, text, t=8000): expect(pg.locator(".toast", has_text=text).last).to_be_visible(timeout=t)
 def warte(bed, was, sek=20):
@@ -76,8 +82,8 @@ with sync_playwright() as p:
     pg.goto(URL + "/#/anlage/a1/einsaetze"); pg.locator('#ainhalt [data-a="einsatzNeu"]').click()
     d = pg.locator("dialog[open]"); expect(d.locator("#f-art option")).to_have_count(8)      # sieben Einsatzarten + „bitte wählen“
     d.locator("#f-art").select_option("errichtung"); d.locator("#f-titel").fill("Neubau Halle 2"); ok(pg)
-    expect(pg.locator("h1", has_text="Errichtung")).to_be_visible()
-    e1 = pg.url.split("/")[-1]
+    expect(pg.locator(".phasenkopf h2", has_text="Errichtung")).to_be_visible()   # 1.9.0: Phasenreiter
+    e1 = vid(pg)
     au = js(pg, "async id => { const S = await import('./js/speicher.js'); const e = S.hol(id); return S.hol(e.auftrag); }", e1)
     jj, kw = time.strftime("%G")[2:], time.strftime("%V")
     assert au["intern"] and re.fullmatch(rf"IA{jj}{kw}\d{{4}}", au["nummer"]) and 1001 <= int(au["nummer"][6:]) <= 9999, au
@@ -86,7 +92,7 @@ with sync_playwright() as p:
     expect(pg.locator("#esfolge")).to_contain_text("mit dem Auftrag verknüpft")
     pg.locator('[data-a="esFolge"][data-art="unterweisung"]').click()
     d = pg.locator("dialog[open]"); expect(d.locator("h2")).to_have_text("Folgeschritt anlegen"); expect(d.locator("#es-aufest")).to_contain_text(au["nummer"]); ok(pg)
-    expect(pg.locator("h1", has_text="Unterweisung")).to_be_visible(); e2 = pg.url.split("/")[-1]
+    expect(pg.locator(".phasenkopf h2", has_text="Unterweisung")).to_be_visible(); e2 = vid(pg)
     r = js(pg, "async ([a, b]) => { const S = await import('./js/speicher.js'); return [S.hol(a).auftrag === S.hol(b).auftrag, S.hol(b).folgeVon === a, S.liste('auftrag').length]; }", [e1, e2])
     assert r == [True, True, 1], f"Folgeschritt hängt nicht am selben Auftrag: {r}"
     expect(pg.locator("h2", has_text="Unterwiesene Personen")).to_be_visible()
@@ -112,7 +118,7 @@ with sync_playwright() as p:
     expect(d.locator("#auvg")).to_contain_text("Noch keine Vorgänge"); expect(d.locator('#au-pos tr').nth(1).locator('[data-f="ep"]')).to_have_value("ep")
     d.locator('[data-auvgneu="abnahme"]').click()
     d = pg.locator("dialog[open]"); expect(d.locator("#es-aufest")).to_contain_text("2026-0815"); expect(d.locator("#f-art")).to_have_value("abnahme"); ok(pg)
-    expect(pg.locator("h1", has_text="Abnahme")).to_be_visible(); e3 = pg.url.split("/")[-1]
+    expect(pg.locator(".phasenkopf h2", has_text="Abnahme")).to_be_visible(); e3 = vid(pg)
     assert js(pg, "async id => { const S = await import('./js/speicher.js'); return S.hol(S.hol(id).auftrag).nummer; }", e3) == "2026-0815"
     # Abnahme verlangt Sachverständigen und Datum
     pg.locator('[data-a="esSign"][data-r="techniker"]').click(); sign(pg)
@@ -134,7 +140,7 @@ with sync_playwright() as p:
 
     # ------------------------------------------------ Revision eines Einsatzes
     pg.goto(URL + "/#/anlage/a1/einsaetze"); pg.locator('#ainhalt [data-a="einsatzNeu"]').click(); d = pg.locator("dialog[open]")
-    d.locator("#f-titel").fill("Störung MG 1"); ok(pg); e4 = pg.url.split("/")[-1]
+    d.locator("#f-titel").fill("Störung MG 1"); ok(pg); e4 = vid(pg)
     pg.fill("#es-arbeiten", "Melder getauscht"); pg.locator("#es-arbeiten").dispatch_event("change")
     pg.locator('[data-a="esSign"][data-r="techniker"]').click(); sign(pg)
     pg.locator('[data-a="esAbschluss"]').click(); ok(pg); toast(pg, "Einsatz abgeschlossen"); pg.wait_for_timeout(1800)

@@ -49,10 +49,13 @@ async function phaseZeichnen(c, au, ph, abschnitt, lauf) {
     <nav class="unterreiter" id="ph-abschnitte">${PH.ABSCHNITTE[ph.art].map(k => `<a href="${basis}/${k}" data-abschnitt="${k}" class="${k === z.aktiv ? 'aktiv' : ''}">${esc(PH.ABSCHNITT_NAMEN[k])}</a>`).join('')}</nav>
     <div class="phase-inhalt" id="ph-inhalt"></div>`;
   const d = $('#ph-inhalt');
-  if (z.ziel === 'vorgang') return vorgangZeichnen(d, ph, z.schritt, lauf);
-  d.innerHTML = `<h3>${esc(PH.ABSCHNITT_NAMEN[z.abschnitt])}</h3><p class="leer">Dieser Abschnitt folgt.</p>`;
+  if (z.ziel === 'vorgang') { await vorgangZeichnen(d, ph, z.schritt, lauf); return ueberschriften(d); }
+  const m = await import('./phasenteile.js'); if (!aktuell(lauf)) return;
+  if (!await m.zeichnen(d, au, ph, z.abschnitt)) d.innerHTML = `<h3>${esc(PH.ABSCHNITT_NAMEN[z.abschnitt])}</h3><p class="leer">Dieser Abschnitt folgt.</p>`;
 }
 
+/** Eingebettete Seite: ihre Seitenüberschrift wird Abschnittsüberschrift (eine h1 je Seite: der Auftrag) */
+const ueberschriften = d => d.querySelectorAll('h1').forEach(h => { const n = document.createElement('h3'); n.className = 'vorgangstitel'; n.innerHTML = h.innerHTML; h.replaceWith(n); });
 /** Bisherige Vorgangsseite als Abschnitt; deren Schrittlinks (#/ibn/…, #/pruefung/…) leitet app.js in den Phasenreiter um */
 async function vorgangZeichnen(d, ph, schritt, lauf) {
   if (ph.quelle === 'einsatz') { const m = await import('./einsatz.js'); if (aktuell(lauf)) m.einsatzAnsicht(d, ph.id); return; }

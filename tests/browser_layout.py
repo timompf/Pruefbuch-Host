@@ -526,7 +526,7 @@ def a_navigation2(ctx, ids):
     suche(pg, "kartenansicht"); d = pg.locator("dialog[open]").last
     pruef(d.locator("#f-art").input_value() == "stoerung", "nach der Anlagenwahl: Dialog mit vorgewählter Art")
     d.locator("#f-titel").fill("Störung aus Vorgänge"); d.locator("button[value=ok]").last.click(); pg.wait_for_timeout(600)
-    pruef(pg.evaluate("location.hash").startswith("#/einsatz/"), "Einsatz angelegt und geöffnet", pg.evaluate("location.hash"))
+    pruef(pg.evaluate("location.hash").startswith("#/einsatz/") or "/phase-" in pg.evaluate("location.hash"), "Einsatz angelegt und geöffnet (1.9.0: als Phasenreiter)", pg.evaluate("location.hash"))
     gehe(pg, "#/vorgaenge/instandsetzung", 0.5); pruef(pg.locator("table.liste tr", has_text="Störung aus Vorgänge").count() == 1, "neuer Einsatz steht in der Liste")
     gehe(pg, "#/vorgaenge/abnahme", 0.4); k = [x.strip() for x in pg.locator('.titelzeile [data-a="vgNeu"]').all_inner_texts()]
     pruef(len(k) == 2 and k[0].startswith("＋ Abnahme"), "Vorgänge › Abnahme / SV: zwei Knöpfe", k)

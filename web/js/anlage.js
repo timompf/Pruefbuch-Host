@@ -509,7 +509,7 @@ export async function mangelDialog(aid, m = null, vorgabe = {}) {
       const bezug = mg ? (nr ? { typ: 'melder', mg: +mg, nr: +nr } : { typ: 'gruppe', mg: +mg }) : (bez.typ && bez.typ !== 'melder' && bez.typ !== 'gruppe' ? bez : { typ: 'frei' });
       const fotos = [...(w.fotos || [])], f = $('#m-foto', d).files[0];
       const id = m?.id || null;
-      const mid = speichere('mangel', id, { anlage: aid, ...x, bezug, status: w.status || 'offen', pruefung: w.pruefung || vorgabe.pruefung || null, fotos });
+      const mid = speichere('mangel', id, { anlage: aid, ...x, bezug, status: w.status || 'offen', pruefung: w.pruefung || vorgabe.pruefung || null, fotos, ...(w.vorgang || vorgabe.vorgang ? { vorgang: w.vorgang || vorgabe.vorgang } : {}), ...(!m && vorgabe.quelle ? { quelle: vorgabe.quelle } : {}) });   // 1.9.0: Mangel einer Phase
       if (f) { const fid = await dateiAblegen({ anlage: aid, name: 'Mangel-' + heute() + '.jpg', kat: 'Foto', bezug: 'mangel:' + mid, blob: await verkleinern(f) }); speichere('mangel', mid, { fotos: [...fotos, fid] }); }
       return mid;
     }

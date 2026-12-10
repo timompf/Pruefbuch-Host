@@ -3,7 +3,7 @@ Aufruf: python tests/browser_auftrag_phasen.py [teil]"""
 import sys, os
 from playwright.sync_api import sync_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from ibn_helfer import Lauf, aufbauen, browser, hol, speichere, warte, ok
+from ibn_helfer import Lauf, aufbauen, browser, hol, liste, speichere, warte, ok
 
 L = Lauf("Auftrag mit Phasen 1.9.0")
 TEIL = sys.argv[1] if len(sys.argv) > 1 else "alle"
@@ -14,6 +14,8 @@ U = aufbauen(weitere=(
     {"id": "e93", "art": "einsatz", "basis": 0, "felder": {"anlage": "a1", "auftrag": "au9", "art": "unterweisung", "titel": "Betreiber", "datum": "2026-12-08", "status": "offen"}},
     {"id": "p91", "art": "pruefung", "basis": 0, "felder": {"anlage": "a1", "art": "Wartung", "jahr": "2026", "quartal": "4", "datum": "2026-12-09", "status": "laufend"}},
     {"id": "b91", "art": "buchung", "basis": 0, "felder": {"auftrag": "au9", "vorgang": "e91", "anlage": "a1", "typ": "stunde", "datum": "2026-12-02", "techniker": "Anna Admin", "std": 3.5, "nachweis": "offen"}},
+    {"id": "e94", "art": "einsatz", "basis": 0, "felder": {"anlage": "a1", "auftrag": "au9", "art": "stoerung", "titel": "Alt", "datum": "2026-11-20", "status": "offen", "zeit": "4", "material": "2 Melder"}},
+    {"id": "b92", "art": "buchung", "basis": 0, "felder": {"auftrag": "au9", "vorgang": "e92", "anlage": "a1", "typ": "stunde", "datum": "2026-12-05", "techniker": "Anna Admin", "std": 2, "nachweis": "offen"}},
     {"id": "m91", "art": "mangel", "basis": 0, "felder": {"anlage": "a1", "vorgang": "e92", "text": "Melder fehlt", "status": "offen"}},
     {"id": "t92", "art": "termin", "basis": 0, "felder": {"anlage": "a1", "auftrag": "au9", "vorgang": "e93", "art": "Unterweisung", "datum": "2099-01-15", "zeit": "09:00"}},
     {"id": "t91", "art": "termin", "basis": 0, "felder": {"anlage": "a1", "auftrag": "au9", "vorgang": "e92", "art": "Montage", "datum": "2026-12-05", "zeit": "08:00"}},
@@ -25,7 +27,7 @@ try:
             pg.goto(U.host + "/#/auftrag/au9"); pg.wait_for_selector("#au-reiter")
             pg.wait_for_selector("#au-inhalt #au-anlagen")
             r = pg.locator("#au-reiter a").all_inner_texts()
-            L.pruefe(r == ["Übersicht", "Termine", "Pläne", "Errichtung / Montage", "Errichtung / Montage 2", "Unterweisung", "Gesamt"], "Reiter in Reihenfolge, Phasen nach Datum mit laufender Nummer", r)
+            L.pruefe(r == ["Übersicht", "Termine", "Pläne", "Störungseinsatz", "Errichtung / Montage", "Errichtung / Montage 2", "Unterweisung", "Gesamt"], "Reiter in Reihenfolge, Phasen nach Datum mit laufender Nummer", r)
             L.pruefe(pg.locator("#au-reiter a.aktiv").inner_text() == "Übersicht" and pg.locator("#au-inhalt #au-anlagen").count() == 1, "Übersicht ist Startreiter")
             pg.click('#au-reiter a[data-reiter="termine"]'); pg.wait_for_selector("#au-termine")
             L.pruefe("Errichtung / Montage 2" in pg.inner_text("#au-termine"), "Termine mit Phase", pg.inner_text("#au-termine"))
@@ -44,7 +46,7 @@ try:
             L.pruefe("Musterbau GmbH" in d and "Musterbau Halle" in d and "4711" in d and "A-9" in d and "Neubau Halle" in d, "Übersicht: Kunde, Objekt, Anlage, Nummer, Titel", d)
             L.pruefe(pg.locator("#au-daten dd", has_text="–").count() >= 2 and pg.locator("#au-daten input").count() == 0, "Übersicht nur lesen, leere Werte als „–“", d)
             k = pg.inner_text("#au-kennzahlen")
-            L.pruefe("3,5" in k and "Mängel offen" in k, "Kennzahlen: Stunden, offene Mängel der Phasen", k)
+            L.pruefe("5,5" in k and "Mängel offen" in k, "Kennzahlen: Stunden über alle Phasen (3,5 + 2)", k)
             L.pruefe(pg.locator("#au-kennzahlen .kachel", has_text="Mängel offen").locator("b").inner_text() == "1", "1 offener Mangel (Phase Montage 2)", k)
             ph = pg.inner_text("#au-phasen")
             L.pruefe("Unterweisung" in ph and "15.01.2099" in ph and "Errichtung / Montage 2" in ph, "Phasenliste mit nächstem Termin", ph)
@@ -60,6 +62,47 @@ try:
             e = hol(pg, vid)
             L.pruefe(e and e.get("auftrag") == "au9" and e.get("art") == "stoerung", "＋ Phase: Störungseinsatz am Auftrag, Sprung in den neuen Reiter", e)
             L.pruefe("Störungseinsatz" in pg.inner_text("#au-reiter"), "neuer Reiter erscheint", pg.inner_text("#au-reiter"))
+        if TEIL in ("alle", "abschnitte"):
+            B = U.host + "/#/auftrag/au9/phase-e91"
+            pg.goto(B + "/ueberblick"); pg.wait_for_selector("#ph-kennzahlen")
+            L.pruefe("3,5" in pg.inner_text("#ph-kennzahlen"), "Überblick der Phase: Stunden nur dieser Phase", pg.inner_text("#ph-kennzahlen"))
+            pg.goto(B + "/zeiten"); pg.wait_for_selector("#ph-inhalt #au-stunden")
+            t = pg.inner_text("#ph-inhalt #au-stunden")
+            L.pruefe("3,5" in t and "2,0" not in t and "2 h" not in t, "Zeiten: nur Buchungen dieser Phase", t)
+            pg.click('#ph-inhalt [data-a="buStunde"]'); pg.wait_for_selector("dialog[open] #bs-std")
+            pg.fill("dialog[open] #bs-datum", "2026-12-03"); pg.fill("dialog[open] #bs-std", "1,5"); ok(pg)
+            warte(pg, "document.querySelector('#ph-inhalt #au-stunden') && document.querySelector('#ph-inhalt #au-stunden').innerText.includes('03.12.2026')")
+            nb = [x for x in liste(pg, "buchung") if x.get("datum") == "2026-12-03"]
+            L.pruefe(len(nb) == 1 and nb[0].get("vorgang") == "e91" and nb[0].get("auftrag") == "au9", "Stunden aus der Phase tragen die Phase", nb)
+            pg.goto(B + "/material"); pg.wait_for_selector("#ph-inhalt #au-material")
+            L.pruefe(pg.locator("#ph-inhalt #au-aufmass").count() == 1, "Material mit Aufmaß der Phase")
+            pg.goto(B + "/notizen"); pg.wait_for_selector("#ph-frei")
+            pg.fill("#ph-notiz", "Schlüssel beim Hausmeister"); pg.click('[data-a="phNotiz"]'); warte(pg, "document.querySelector('#ph-frei') && document.querySelector('#ph-frei').innerText.includes('Hausmeister')")
+            pg.goto(B + "/bemerkungen"); pg.wait_for_selector("#ph-protokoll")
+            pg.fill("#ph-notiz", "Kabelweg geändert"); pg.click('[data-a="phNotiz"]'); warte(pg, "document.querySelector('#ph-protokoll') && document.querySelector('#ph-protokoll').innerText.includes('Kabelweg')")
+            pg.goto(B + "/maengel"); pg.wait_for_selector("#ph-maengel")
+            pg.click('[data-a="phMangel"]'); pg.wait_for_selector("dialog[open] #f-text"); pg.fill("dialog[open] #f-text", "Brandschott offen"); ok(pg)
+            warte(pg, "document.querySelector('#ph-maengel') && document.querySelector('#ph-maengel').innerText.includes('Brandschott')")
+            mm = [m for m in liste(pg, "mangel") if m.get("text") == "Brandschott offen"]
+            L.pruefe(len(mm) == 1 and mm[0].get("vorgang") == "e91" and mm[0].get("anlage") == "a1", "Mangel der Phase mit Bezug vorgang", mm)
+            html = pg.evaluate("async () => { const m = await import('./js/protokoll.js'), s = await import('./js/speicher.js'); return m.einsatzHtml(s.hol('e91')); }")
+            L.pruefe("Kabelweg geändert" in html and "Hausmeister" not in html and "Brandschott offen" in html, "Protokoll: Bemerkungen und Mängel der Phase, keine Notizen", None)
+            pg.goto(B + "/dokumente"); pg.wait_for_selector("#ph-dokliste ul, #ph-dokliste .leer")
+            pg.set_input_files("#ph-datei", files=[{"name": "Foto-Schott.png", "mimeType": "image/png", "buffer": open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "beispieldaten", "plan_bild.png"), "rb").read()}])
+            warte(pg, "document.querySelector('#ph-dokliste') && document.querySelector('#ph-dokliste').innerText.includes('Foto-Schott.png')", 15000)
+            L.pruefe(True, "Dokument hochgeladen und in der Phase gelistet")
+            pg.goto(U.host + "/#/auftrag/au9/phase-e94/bericht"); pg.wait_for_selector("#ph-inhalt #esf")
+            L.pruefe(pg.locator("#es-zeit").count() == 0 and pg.locator("#es-material").count() == 0 and pg.locator("#es-neueMaengel").count() == 0, "Bericht ohne Arbeitszeit, Material, Neue Mängel")
+            L.pruefe("Arbeitszeit (h) – bisherige Angabe: 4" in pg.inner_text("#es-bisher") and "2 Melder" in pg.inner_text("#es-bisher"), "Altwerte als bisherige Angabe", pg.inner_text("#es-bisher"))
+            html = pg.evaluate("async () => { const m = await import('./js/protokoll.js'), s = await import('./js/speicher.js'); return m.einsatzHtml(s.hol('e94')); }")
+            L.pruefe("Material (bisherige Angabe)" in html and "Arbeitszeit (bisherige Angabe)" in html, "Altwerte im Protokoll als bisherige Angabe", None)
+            n = pg.evaluate("async () => { const m = await import('./js/auftragsbuch.js'); return m.nachweiseAusBericht('au9', { anlage: 'a1', tage: [], nr: 'e91' }); }")
+            L.pruefe(n == 2 and hol(pg, "b91")["nachweis"] == "nachgewiesen" and hol(pg, "b92")["nachweis"] == "offen", "Abschluss weist nur Buchungen dieser Phase nach", [n, hol(pg, "b92")])
+            speichere(pg, "einsatz", "e91", {"status": "abgeschlossen"})
+            pg.goto(B + "/notizen"); pg.wait_for_selector("#ph-frei")
+            L.pruefe(pg.locator('#ph-frei [data-a="phNotiz"]').count() == 0, "abgeschlossene Phase: nur lesen")
+            pg.goto(B + "/zeiten"); pg.wait_for_selector("#ph-inhalt #au-stunden")
+            L.pruefe(pg.locator('#ph-inhalt [data-a="buStunde"]').count() == 0, "abgeschlossene Phase: keine neuen Stunden")
         if TEIL in ("alle", "umleitung"):
             pg.goto(U.host + "/#/einsatz/e91"); warte(pg, "location.hash === '#/auftrag/au9/phase-e91/bericht'")
             L.pruefe(pg.evaluate("location.hash") == "#/auftrag/au9/phase-e91/bericht", "alter Einsatzlink → Phasenreiter, Abschnitt Bericht", pg.evaluate("location.hash"))
