@@ -399,6 +399,21 @@ def darf_taetig(ich, t, anlage=None):
     return t == "mail"
 
 
+def auftrag_anlagen(dd):
+    """Anlagen eines Auftrags (seit 1.7.0 mehrere: anlagen; anlage bleibt die erste)."""
+    out = set(x for x in (dd.get("anlagen") or []) if isinstance(x, str))
+    if dd.get("anlage"):
+        out.add(dd["anlage"])
+    return out
+
+
+def sichtbar_mehrfach(r, V):
+    """Auftrag mit mehreren Anlagen: sichtbar, wenn eine seiner Anlagen freigegeben ist."""
+    if r["art"] != "auftrag":
+        return False
+    return bool(auftrag_anlagen(_json(r["d"], {})) & V)
+
+
 def anlage_daten(d, aid):
     r = d.execute("SELECT d FROM daten WHERE id=? AND art='anlage'", (aid,)).fetchone() if aid else None
     return _json(r["d"], {}) if r else {}
@@ -563,9 +578,13 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None):
                 raise Fehler(403, "Dieser Eintrag ist für dich nicht freigegeben.")
         elif ziel and ziel not in V:
             raise Fehler(403, "Diese Anlage ist für dich nicht freigegeben.")
+        if art == "auftrag" and not auftrag_anlagen(json.loads(row["d"])) <= V:
+            raise Fehler(403, "Der Auftrag umfasst eine Anlage, die für dich nicht freigegeben ist.")
     if V is not None and not weg:
         if art not in ("anlage", "objekt", "kunde", "einstellung", "wiki", "wikivorschlag") and felder.get("anlage") and felder["anlage"] not in V:
             raise Fehler(403, "Diese Anlage ist für dich nicht freigegeben.")   # neuer Eintrag oder Umhängen an eine fremde Anlage
+        if art == "auftrag" and isinstance(felder.get("anlagen"), list) and not set(x for x in felder["anlagen"] if isinstance(x, str)) <= V:
+            raise Fehler(403, "Der Auftrag umfasst eine Anlage, die für dich nicht freigegeben ist.")
         if art in ("anlage", "objekt") and (felder.get("objekt") if art == "anlage" else felder.get("kunde")):
             ob, ku = sicht_filter(d, V)
             ziel = felder.get("objekt") if art == "anlage" else felder.get("kunde")
@@ -1127,7 +1146,7 @@ class Handler(BaseHTTPRequestHandler):
                     ob, ku = sicht_filter(d, V)
                     a = r["art"]
                     if (a == "anlage" and r["id"] not in V) or (a == "objekt" and r["id"] not in ob) or (a == "kunde" and r["id"] not in ku) \
-                            or (a not in ("anlage", "objekt", "kunde") and r["anlage"] and r["anlage"] not in V):
+                            or (a not in ("anlage", "objekt", "kunde") and r["anlage"] and r["anlage"] not in V and not sichtbar_mehrfach(r, V)):
                         r = None
             if not r:
                 return self.antwort(200, {"id": teile[1], "fehlt": True})
@@ -1341,7 +1360,7 @@ class Handler(BaseHTTPRequestHandler):
             if V is not None:
                 a = r["art"]
                 if (a == "anlage" and r["id"] not in V) or (a == "objekt" and r["id"] not in ob) or (a == "kunde" and r["id"] not in ku) \
-                        or (a not in ("anlage", "objekt", "kunde") and r["anlage"] and r["anlage"] not in V):
+                        or (a not in ("anlage", "objekt", "kunde") and r["anlage"] and r["anlage"] not in V and not sichtbar_mehrfach(r, V)):
                     continue
             e = {"id": r["id"], "art": r["art"], "d": json.loads(r["d"]), "v": r["v"], "weg": bool(r["weg"])}
             groesse += len(r["d"]) + 80
