@@ -150,13 +150,20 @@ Aus dem Abschnitt **Dokumentation** der Inbetriebnahme entsteht die Anlagendokum
 - Knopf **„Anlagendokumentation erstellen“**: erzeugt alle Dokumente, für die Daten vorliegen, in einem Zug als Entwürfe (vorhandene nicht fertiggestellte werden aktualisiert, fertiggestellte bleiben); fehlende Quellen nennt eine Liste („Unterweisung: noch keine Phase“). **[Vorschlag]**
 - Weitere Dokumente (z. B. Feuerwehrlaufkarten) sind vorgesehen, aber nicht Teil von 1.9.0.
 
+## B8. Pläne im Auftrag mit frei angelegten Ebenen
+- **Pläne gehören zum Objekt** (`plan.objekt`); ein Gebäudeplan gilt damit für alle Anlagen des Objekts. Vorhandene Pläne an einer Anlage bleiben dort (`plan.anlage`) und erscheinen auch beim Objekt der Anlage. **[Vorschlag]**
+- **Reiter „Pläne“ im Auftrag** (nach Termine): Pläne der Objekte und Anlagen des Auftrags; hochladen (PDF/Bild, Seitenwandlung wie 1.7.0) ordnet dem Objekt zu („＋ Neu“ für das Objekt). In jeder Phase lässt sich der Plan mit den Ebenen dieser Phase öffnen.
+- **Ebenen frei anlegen**, je Plan beliebig viele: Name (frei), Farbe, **Art**, optional Phase, einzeln ein-/ausblendbar. Arten: Melder, Messpunkte, Notizen (wie bisher) sowie neu **Aufgaben** (Marker ↔ Aufgabe), **Mängel** (Marker ↔ Mangel), **Fotos/Dokumente** (Marker ↔ Datei), **freie Markierung** (Symbol + Text). Die drei bisherigen festen Ebenen werden zu Ebenen dieser Arten; vorhandene Marker behalten ihre Lage.
+- Marker sind **Punkte mit Text**. **Linien und Flächen** (z. B. Kabelwege, Brandabschnitte) sind im Datenmodell vorgesehen (`form: 'punkt' | 'linie' | 'flaeche'`, Koordinatenliste), werden aber in 1.9.0 **nicht** gebaut; der Planeditor ignoriert unbekannte Formen ohne Fehler.
+- Die Kopie des Planstands bei Abschluss der IBN (1.7.0) übernimmt alle Ebenen.
+
 ## B6. Übernommen aus Fassung 2 (unverändert gültig)
 Buchungen mit `vorgang` und `auftrag`, gesammelt im Auftrag ohne Doppelzählung · Fahrzeit/km je Vorgang (`fahrt`, Störung vorbelegt) · Nachweis je Vorgang beim Abschluss · Dateiliste über mehrere Bezüge (Server `bezuege`, gefiltert nach sichtbaren Anlagen) · Daten-Übersicht nur lesen mit „–“ für leere Werte.
 
 ---
 
 ## 2. Nicht-Ziele
-Abrechnung/Rechnung · Aufgaben im Kalender oder in Techniker-Listen · endlose Serientermine · Notizen-Übersicht · Bearbeiten von Stammdaten in der Übersicht · Änderung der Berechtigungsrollen · Kundenportal.
+Abrechnung/Rechnung · Linien und Flächen auf Plänen zeichnen (vorgesehen, später) · Aufgaben im Kalender oder in Techniker-Listen · endlose Serientermine · Notizen-Übersicht · Bearbeiten von Stammdaten in der Übersicht · Änderung der Berechtigungsrollen · Kundenportal.
 
 ## 3. Anti-Ziele (wäre ein Fehlschlag, auch wenn es technisch läuft)
 - Bestehende Verträge, Kündigungen, Ausblendungen oder Prüfanrechnungen ändern sich durch die Umstellung.
