@@ -37,6 +37,17 @@ function importiere(s, rows, { opt = {}, wahl = {}, ctx = {} } = {}) {
 }
 const anlagenVon = (s, kid) => ST.anlagenDesKunden(kid, s.alle('anlage'), s.alle('objekt'));   // 1.8.0: Vertragskunde oder über Objekt verbunden
 
+// ---------- 1.8.0 Kundenliste mit Lücken (Vorgabe Auftraggeber): leere Angaben werden weggelassen, die Zeile legt trotzdem Kunde, Objekt und Anlage an
+{
+  const s = speicherNeu();
+  const { r } = importiere(s, [
+    z('Lücke Ort GmbH', '7101', 'Halle', { ort: '', str: '' }),
+    z('Lücke Objekt AG', '7102', '  ', { tech: '', vertrag: '' }),
+    z('Lücke Zeit KG', '7103', 'Werk', { wint: '', wzj: '', wz: '', anr: '' })]);
+  pruefe(r.ok && s.alle('kunde').length === 3 && s.alle('objekt').length === 3 && s.alle('anlage').length === 3, '1.8.0: drei Zeilen mit Lücken → drei Kunden, Objekte, Anlagen', [s.alle('kunde').length, s.alle('objekt').length, s.alle('anlage').length]);
+  pruefe(s.alle('anlage').every(a => a.kunde && ST.verbunden(s.hol(a.objekt), a.kunde)), '1.8.0: jede Anlage mit Vertragskunde, Objekt mit dem Kunden verbunden');
+  pruefe(s.alle('objekt').some(o => o.name === 'Lücke Objekt AG'), '1.8.0: fehlende Objektbezeichnung → Kundenname');
+}
 // ---------- 1. Neue Kunden/Objekte/Anlagen entstehen; neuer eigener Typ; IDs aus dem eingespeisten Erzeuger
 {
   const s = speicherNeu();
