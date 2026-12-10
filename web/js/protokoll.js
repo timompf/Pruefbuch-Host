@@ -133,6 +133,7 @@ export function ibnHtml(p) {
   const tab = (P, W2) => `<table><tr><th style="width:50%">Prüfpunkt</th><th style="width:16%">Ergebnis</th><th>Bemerkung</th></tr>${P.map(x => `<tr><td>${esc(x[1])}</td><td>${wert(x, W2?.[x[0]])}</td><td>${esc(W2?.[x[0]]?.bem || '')}</td></tr>`).join('')}</table>`;
   for (const s of mt ? [] : K.abschnitte) {
     const S2 = p['i_' + s.id] || {};
+    if (s.liste === 'schall' && !(S2.raeume || []).length) continue;      // seit 1.7.0 im Reiter „Schallmessung“ (eigener Abschnitt)
     h += `<h2>${esc(s.t)}</h2>`;
     if (s.liste === 'schall') h += (S2.raeume || []).length ? `<table><tr><th>Raum</th><th>Soll dB(A)</th><th>Gemessen dB(A)</th><th>Bemerkung</th></tr>${S2.raeume.map(r => `<tr><td>${esc(r.raum)}</td><td>${esc(r.soll)}</td><td class="${zahl(r.ist) < zahl(r.soll) ? 'rot' : ''}">${esc(r.ist)}</td><td>${esc(r.bem || '')}</td></tr>`).join('')}</table>` : '<p class="mut">keine Messungen</p>';
     else if (s.liste) {
