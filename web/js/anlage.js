@@ -47,11 +47,12 @@ function uebersicht(c, a) {
       return `<details class="karte plauskarte" data-plaus="${a.id}" ${offen || PLAUS_AUF.has(a.id) ? 'open' : ''}><summary>⚠ Hinweise der Plausibilitätsprüfung: ${an.length + ne.length}${offen ? `, davon ${offen} nicht bestätigt` : ', alle als zulässige Abweichung bestätigt'}</summary>${plausHtml(an, a.abw, 'a:' + a.id, !ed)}
       ${ne.map(h => plausHtml([h], (a.netz || []).find(n => n.id === h.netz)?.abw, `n:${a.id}:${h.netz}`, !ed)).join('')}</details>`; })()}
     <div class="spalten">
-    <div class="karte"><div class="titelzeile"><h2>Kunde</h2>${ed && k ? `<button class="b klein" data-a="kundeBearb" data-id="${k.id}">Bearbeiten</button>` : ''}</div>
+    <div class="karte"><div class="titelzeile"><h2>Vertragskunde</h2><div class="knopfreihe">${ed && k ? `<button class="b klein" data-a="kundeBearb" data-id="${k.id}">Bearbeiten</button>` : ''}${ed ? '<button class="b klein" data-a="anVertragskunde">ändern</button>' : ''}</div></div>
       <dl class="daten">${[['Name', k?.name], ['Kundennummer', k?.nr], ['Anschrift', F.anschrift(k)]].map(([t, v]) => `<dt>${t}</dt><dd>${esc(v || '–')}</dd>`).join('')}</dl>${k ? `<p><a href="#/kunde/${k.id}">Kundenseite: alle Objekte, Adressen und Ansprechpartner</a></p>` : ''}${k?.notiz ? `<p class="notiz">${esc(k.notiz)}</p>` : ''}
+      ${(() => { const KL = F.kundenVon(o); return KL.length ? `<h3>Kunden des Objekts</h3><ul class="schlicht" id="an-kunden">${KL.map(v => `<li><a href="#/kunde/${esc(v.kunde)}">${esc(hol(v.kunde)?.name || '–')}</a> <span class="marke grau">${esc(v.rolle)}</span>${v.protokolle ? ' <small class="mut">erhält Protokolle</small>' : ''}</li>`).join('')}</ul>` : '<ul class="schlicht" id="an-kunden"><li class="mut">Kein Kunde mit dem Objekt verbunden.</li></ul>'; })()}
       ${F.darf(2) && k ? `<button class="b mini gefahr" data-a="kundeLoeschen" data-id="${k.id}">Kunde löschen</button>` : ''}</div>
-    <div class="karte"><div class="titelzeile"><h2>Objekt</h2>${ed && o ? `<button class="b klein" data-a="objektBearb" data-id="${o.id}">Bearbeiten</button>` : ''}</div>
-      <dl class="daten">${[['Name', o?.name], ['Straße', o?.strasse], ['PLZ / Ort', [o?.plz, o?.ort].filter(Boolean).join(' ')], ['Fahrzone', o?.zone]].map(([t, v]) => `<dt>${t}</dt><dd>${esc(v || '–')}</dd>`).join('')}</dl>
+    <div class="karte"><div class="titelzeile"><h2>Objekt</h2><div class="knopfreihe">${ed && o ? `<button class="b klein" data-a="objektBearb" data-id="${o.id}">Bearbeiten</button>` : ''}${ed ? '<button class="b klein" data-a="anObjekt">ändern</button>' : ''}</div></div>
+      <dl class="daten">${[['Name', o?.name], ['Straße', o?.strasse], ['PLZ / Ort', [o?.plz, o?.ort].filter(Boolean).join(' ')], ['Fahrzone', o?.zone]].map(([t, v]) => `<dt>${t}</dt><dd>${esc(v || '–')}</dd>`).join('')}</dl>${o ? `<p><a href="#/objekt/${o.id}">Objektseite: Kunden mit Rolle und alle Anlagen</a></p>` : ''}
       <h3>Ansprechpartner</h3><ul class="kontakte">${(o?.kontakte || []).filter(x => x.name || x.telefon || x.email).map((x, i) => `<li><span><b>${x.haupt ? '★ ' : ''}${esc(x.name || '')}</b></span><span>${esc(x.funktion || '')}</span><span>${x.telefon ? `<a href="tel:${esc(x.telefon)}">${esc(x.telefon)}</a>` : ''}</span><span>${x.email ? `<a href="mailto:${esc(x.email)}">${esc(x.email)}</a>` : ''}</span><span>${ed ? `<button class="b mini" data-a="kontaktBearb" data-o="${o.id}" data-i="${(o.kontakte || []).indexOf(x)}">Bearbeiten</button>` : ''}</span></li>`).join('') || '<li class="mut">keine</li>'}</ul>
       ${ed && o ? `<button class="b klein" data-a="kontaktNeu" data-o="${o.id}">＋ Ansprechpartner</button>` : ''}${o?.notiz ? `<p class="notiz">${esc(o.notiz)}</p>` : ''}
       ${F.darf(2) && o ? ` <button class="b mini gefahr" data-a="objektLoeschen" data-id="${o.id}">Objekt löschen</button>` : ''}</div>
@@ -90,16 +91,15 @@ export async function anlageBearbeiten(id = AID) {
   })) UI.neuZeichnen();
 }
 A.anlageBearb = el => anlageBearbeiten(el?.dataset?.id || AID);
-A.kundeLoeschen = async el => {
-  const k = hol(el.dataset.id), ob = F.objekteVon(k.id).map(x => x.objekt);
-  if (ob.some(o => liste('anlage', x => x.objekt === o.id).length)) { toast('Der Kunde hat noch Anlagen. Bitte zuerst die Anlagen löschen oder einem anderen Objekt zuordnen.', 'fehler'); return; }
-  if (!await frage('Kunde löschen', `„${k.name}“ mit ${mehrzahl(ob.length, 'Objekt', 'Objekten')} löschen?`, 'Löschen')) return;
-  ob.forEach(o => loesche(o.id)); loesche(k.id); location.hash = '#/';
+A.kundeLoeschen = async el => (await import('./objekt.js')).loeschenMitVerweisen('kunde', el.dataset.id);
+A.objektLoeschen = async el => (await import('./objekt.js')).loeschenMitVerweisen('objekt', el.dataset.id);
+A.anVertragskunde = async () => {
+  const a = hol(AID), SW = await import('./suchwahl.js');
+  if (await dialog('Vertragskunde', `<div class="feld breit"><span>Kunde mit dem Wartungsvertrag dieser Anlage</span>${SW.wahlFeld('an-vk', 'kunde', a.kunde || '', { leer: '– kein Vertragskunde –' })}</div>`, { beiOk: d => { speichere('anlage', AID, { kunde: $('#an-vk', d).value || '' }); } })) UI.neuZeichnen();
 };
-A.objektLoeschen = async el => {
-  const o = hol(el.dataset.id), n = liste('anlage', x => x.objekt === o.id && x.id !== AID).length;
-  if (n || hol(AID)?.objekt === o.id) { toast('Im Objekt stehen noch Anlagen. Bitte zuerst die Anlagen löschen.', 'fehler'); return; }
-  if (await frage('Objekt löschen', `Objekt „${o.name}“ löschen?`, 'Löschen')) { loesche(o.id); location.hash = '#/'; }
+A.anObjekt = async () => {
+  const a = hol(AID), SW = await import('./suchwahl.js');
+  if (await dialog('Objekt der Anlage', `<div class="feld breit"><span>Objekt</span>${SW.wahlFeld('an-ob', 'objekt', a.objekt || '', { leer: '– ohne Objekt –' })}</div>`, { beiOk: d => { speichere('anlage', AID, { objekt: $('#an-ob', d).value || '' }); } })) UI.neuZeichnen();
 };
 A.anlageLoeschen = async () => {
   const lauf = F.laufende().find(p => p.anlage === AID);      // sonst bliebe die Prüfung ohne Anlage zurück und ließe sich nicht mehr beenden (To-Do 06.12.2026)
