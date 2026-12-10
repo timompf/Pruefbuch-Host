@@ -125,6 +125,11 @@ F.DBT.kunde = [];
 t(JSON.stringify(F.auftragAnlagen({ anlage: 'a1' })) === '["a1"]' && JSON.stringify(F.auftragAnlagen({ anlage: 'a1', anlagen: ['a1', 'a2'] })) === '["a1","a2"]' && F.auftragAnlagen({}).length === 0, 'auftragAnlagen');
 t(F.auftragHat({ anlage: 'a1', anlagen: ['a1', 'a2'] }, 'a2') && !F.auftragHat({ anlage: 'a1' }, 'a2'), 'auftragHat');
 t(JSON.stringify(F.positionen({ positionen: [{ anz: '2', artikel: 'X' }, { pid: 'p7', anz: '1', artikel: 'Y' }] }).map(p => p.pid)) === '["p0","p7"]', 'Positionen ohne pid bekommen p+Index');
+// 1.7.0 (B2): verknüpfte Vorgänge eines Auftrags
+F.DBT.pruefung = [{ id: 'pi1', anlage: 'a1', art: 'Inbetriebnahme', auftrag: 'au1', status: 'laufend', datum: '2026-12-08' }, { id: 'pw', anlage: 'a1', art: 'Wartung', status: 'laufend' }];
+F.DBT.einsatz = [{ id: 'eu1', anlage: 'a2', art: 'unterweisung', auftrag: 'au1', status: 'offen', datum: '2026-12-09' }];
+{ const v = F.verknuepft('au1'); t(v.length === 2 && v.some(x => x.anlage === 'a1' && x.art === 'Inbetriebnahme' && x.typ === 'pruefung') && v.some(x => x.anlage === 'a2' && x.art === 'unterweisung' && x.typ === 'einsatz'), 'verknuepft liefert IBN der Anlage 1 und Unterweisung der Anlage 2', v); }
+delete F.DBT.pruefung; delete F.DBT.einsatz;
 console.log(`Fachlogik: ${ok} bestanden, ${nok} fehlgeschlagen`);
 fs.unlinkSync(MOD);
 process.exit(nok ? 1 : 0);
