@@ -31,7 +31,7 @@ export async function auftragSeite(el, id, reiter, abschnitt) {
   if (ph) return phaseZeichnen(c, au, ph, r.abschnitt, lauf);
   if (r.reiter === 'uebersicht') { const m = await import('./auftragsbuch.js'); if (aktuell(lauf)) uebersicht(c, au, P, m); return; }
   if (r.reiter === 'termine') { const m = await import('./termine.js'); if (aktuell(lauf)) m.termineZeichnen(c, au, P); return; }
-  if (r.reiter === 'plaene') { c.innerHTML = '<h2>Pläne</h2><p class="leer">Pläne der Objekte und Anlagen des Auftrags.</p>'; return; }
+  if (r.reiter === 'plaene') { const m = await import('./planeditor.js'); if (aktuell(lauf)) planeZeichnen(c, au, m); return; }
   if (r.reiter === 'gesamt') { const m = await import('./auftragsbuch.js'); if (!aktuell(lauf)) return; c.innerHTML = '<h2>Gesamt</h2><p class="mut">Alles über alle Phasen; Buchungen, Lieferscheine und Dokumente lassen sich hier auch ohne Phase erfassen.</p><div id="au-buch"></div>'; m.auftragBuch($('#au-buch'), id); (await import('./phasenteile.js')).aufgabenListe(c, au, null, F.darf(1)); return; }
 }
 
@@ -89,4 +89,12 @@ function uebersicht(c, au, P, AB) {
         return `<tr><td><a href="#/auftrag/${esc(au.id)}/phase-${esc(p.id)}">${esc(PH.reiterName(p))}</a>${p.titel ? ` <small class="mut">${esc(p.titel)}</small>` : ''}</td><td>${STATUS(p.status)}</td><td>${t ? de(t.datum) + (t.zeit ? ' ' + esc(t.zeit) : '') : '–'}</td><td>${AU.filter(x => x.vorgang === p.id).length || '–'}</td></tr>`; }).join('')}</tbody></table>` : '<p class="leer">Noch keine Phase.</p>'}</div>
     <div class="karte" id="au-naechste"><h3>Nächste Termine</h3>${T.length ? `<ul class="schlicht">${T.slice(0, 5).map(t => `<li>${de(t.datum)}${t.zeit ? ' ' + esc(t.zeit) : ''} · ${esc(t.art || '')}</li>`).join('')}</ul>` : '<p class="leer">Keine anstehenden Termine.</p>'}</div>`;
   AB.auftragKarten(c, au.id);
+}
+
+/** Reiter Pläne (B8): Pläne der Objekte und Anlagen des Auftrags; Hochladen ordnet dem Objekt zu */
+function planeZeichnen(c, au, PE) {
+  const L = PE.planeDesAuftrags(au), ed = F.darf(1);
+  c.innerHTML = `<div class="titelzeile"><h2>Pläne <small class="mut">${L.length}</small></h2>${ed ? `<button class="b primaer klein" data-a="plNeu" data-auftrag="${esc(au.id)}" data-aid="${esc(F.auftragAnlagen(au)[0] || '')}">＋ Plan hochladen</button>` : ''}</div>
+    <p class="mut">Pläne gehören zum Objekt und gelten für alle seine Anlagen. Ebenen lassen sich je Plan frei anlegen; in einer Phase öffnet der Plan mit den Ebenen dieser Phase.</p>
+    ${L.length ? `<ul class="planliste" id="au-plaene">${L.map(p => `<li><a href="#/plan/${esc(p.id)}?zurueck=${encodeURIComponent('#/auftrag/' + au.id + '/plaene')}" data-plan="${esc(p.id)}">${esc(p.name)}</a> <small class="mut">${p.objekt && hol(p.objekt) ? esc(hol(p.objekt).name) : esc(hol(p.anlage) ? F.anlageTitel(hol(p.anlage), true) : '')} · ${(p.seiten || []).length} ${(p.seiten || []).length === 1 ? 'Seite' : 'Seiten'} · ${PE.markerVon(p.id).length} Marker</small></li>`).join('')}</ul>` : '<p class="leer">Noch keine Pläne.</p>'}`;
 }

@@ -7,7 +7,8 @@ import * as PH from './phasen.js';
 import * as NO from './notizen.js';
 import * as AG from './aufgaben.js';
 
-let PH_ = null;   // aktuelle Phase { id, quelle, art, anlage }
+let PH_ = null;
+let PLAENE = () => [];   // Pläne des Auftrags (planeditor.js wird beim Zeichnen nachgeladen)   // aktuelle Phase { id, quelle, art, anlage }
 const art = () => PH_.quelle === 'einsatz' ? 'einsatz' : 'pruefung';
 const offenePhase = v => v && v.status !== 'abgeschlossen' && v.status !== 'abgebrochen';
 const darf = () => F.darf(1) && offenePhase(hol(PH_.id));
@@ -15,6 +16,7 @@ const darf = () => F.darf(1) && offenePhase(hol(PH_.id));
 /** Abschnitt zeichnen; Rückgabe false, wenn der Abschnitt hier (noch) nicht gebaut ist */
 export async function zeichnen(d, au, ph, abschnitt) {
   PH_ = ph;
+  if (abschnitt === 'ueberblick') { const m = await import('./planeditor.js'); PLAENE = m.planeDesAuftrags; }
   const f = TEILE[abschnitt]; if (!f) return false;
   await f(d, au, ph); return true;
 }
@@ -27,7 +29,8 @@ const TEILE = {
     d.innerHTML = `<div class="kacheln" id="ph-kennzahlen">${[['Stunden', komma(K.stunden, 2)], ['Materialbuchungen', K.positionen], ['Aufgaben offen', K.aufgabenOffen], ['davon überfällig', K.aufgabenUeberfaellig], ['Mängel offen', K.maengelOffen]]
       .map(([n, w]) => `<div class="kachel"><b>${esc(w)}</b><span>${esc(n)}</span></div>`).join('')}</div>
       <div class="karte" id="ph-termine"><h3>Termine dieser Phase</h3>${T.length ? `<ul class="schlicht">${T.map(t => `<li>${de(t.datum)}${t.zeit ? ' ' + esc(t.zeit) : ''} · ${esc(t.art || '')}${t.notiz ? ` <small class="mut">${esc(t.notiz)}</small>` : ''}${t.erledigt ? ' <span class="marke grau">erledigt</span>' : ''}</li>`).join('')}</ul>` : '<p class="leer">Keine Termine.</p>'}</div>
-      <div class="karte" id="ph-offen"><h3>Offene Aufgaben</h3>${offen.length ? `<ul class="schlicht">${offen.map(x => `<li>${esc(x.titel)}${x.frist ? ` <small class="mut">bis ${de(x.frist)}</small>` : ''}</li>`).join('')}</ul>` : '<p class="leer">Keine offenen Aufgaben.</p>'}</div>`;
+      ${(() => { const PL = PLAENE(au); return PL.length ? `<div class="karte" id="ph-plaene"><h3>Pläne mit den Ebenen dieser Phase</h3><ul class="schlicht">${PL.map(p => `<li><a href="#/plan/${esc(p.id)}?vorgang=${esc(ph.id)}&zurueck=${encodeURIComponent('#/auftrag/' + au.id + '/phase-' + ph.id)}">${esc(p.name)}</a></li>`).join('')}</ul></div>` : ''; })()}
+            <div class="karte" id="ph-offen"><h3>Offene Aufgaben</h3>${offen.length ? `<ul class="schlicht">${offen.map(x => `<li>${esc(x.titel)}${x.frist ? ` <small class="mut">bis ${de(x.frist)}</small>` : ''}</li>`).join('')}</ul>` : '<p class="leer">Keine offenen Aufgaben.</p>'}</div>`;
   },
   async zeiten(d, au, ph) { d.innerHTML = ''; (await import('./auftragsbuch.js')).phasenBuch(d, au.id, ph.id, [0]); if (!darf()) nurLesen(d); },
   async material(d, au, ph) { d.innerHTML = ''; (await import('./auftragsbuch.js')).phasenBuch(d, au.id, ph.id, [1, 2]); if (!darf()) nurLesen(d); },

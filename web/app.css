@@ -565,3 +565,4 @@ tr.gesperrt td{color:var(--mut)}
 
 /* 1.9.0 Auftrag mit Phasen: eingebettete Seiten ohne eigenen Pfad */
 .auftragsseite #au-inhalt>.pfad,.phase-inhalt>.pfad{display:none}.phasenkopf h2{margin-top:0}
+.farbpunkt{display:inline-block;width:.8em;height:.8em;border-radius:50%;vertical-align:-1px}#pl-ebenen{flex-wrap:wrap;gap:6px 14px}
