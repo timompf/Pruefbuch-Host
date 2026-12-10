@@ -22,6 +22,19 @@ export function stapeln(liste, a, b) {
   const neu = { ...A, stapel: [...(A.stapel || [{ ...A, stapel: undefined }]), ...(Bb.stapel || [Bb])].map(x => { const { stapel, ...r } = x; return r; }) };
   L[a] = neu; L.splice(b, 1); return L;
 }
+/** Ringe eines erneuten Imports abgleichen: gleicher Inhalt → nichts schreiben; von Hand bearbeitete Ringe (hand) bleiben, sonst ersetzen.
+ *  → { schreiben: {feld: liste}, behalten: [felder] } */
+export function ringeAbgleichen(vorhanden, neu, hand = new Set()) {
+  const inhalt = L => JSON.stringify((L || []).flatMap(x => x.stapel || [x]).map(x => [x.zentrale, x.ring, String(x.adresse), x.rolle, x.typ || '', x.mg ?? '', x.nr ?? '']).sort());
+  const schreiben = {}, behalten = [];
+  for (const [f, L] of Object.entries(neu || {})) {
+    const v = vorhanden?.[f];
+    if (v && inhalt(v) === inhalt(L)) continue;
+    if (v && hand.has(f)) { behalten.push(f); continue; }
+    schreiben[f] = L;
+  }
+  return { schreiben, behalten };
+}
 export function entstapeln(liste, i) { const L = kopie(liste), x = L[i]; if (!x?.stapel) return L; L.splice(i, 1, ...x.stapel); return L; }
 /** Hertek-Sub-Adressen (74 / 74.1): nur Vorschläge (Index Melder, Index Signalgeber), es wird nichts geändert */
 export function subAdressVorschlaege(liste) {

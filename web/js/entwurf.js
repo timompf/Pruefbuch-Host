@@ -43,10 +43,11 @@ export const gruppenFeld = (entwurf, mg) => ({ ['eg_' + (+mg)]: entwurf.gruppen[
 
 /** Melderliste in den Entwurf abgleichen. Zeilen im Bestand bleiben unverändert, fehlende Bestandsmelder werden „entfällt“,
  *  Melder im Import, die im Entwurf noch nicht sind, „neu“ (schon = früher im Entwurf neu angelegt). Wiederholter Import derselben Datei ändert nichts. */
-export function importAbgleichen(entwurf, zeilen) {
+export function importAbgleichen(entwurf, zeilen, o = {}) {
+  const aus = new Set((o.ausgenommen || []).map(Number));   // im Import abgewählte Gruppen: übersprungen, nicht „entfällt“
   const w = kopie(entwurf), bestand = [], neu = [], entfaellt = [], schon = [], gesehen = new Set();
   for (const z of zeilen || []) {
-    const mg = +z.mg, nr = +z.nr; if (!(mg >= 1) || !(nr >= 1)) continue;
+    const mg = +z.mg, nr = +z.nr; if (!(mg >= 1) || !(nr >= 1) || aus.has(mg)) continue;
     const k = schluessel(mg, nr); if (gesehen.has(k)) continue; gesehen.add(k);
     let g = w.gruppen[String(mg)];
     if (!g) g = w.gruppen[String(mg)] = { mg, art: z.art || '', typ: z.art === 'DKM' || z.art === 'FSE' ? 'hand' : z.art === 'TM' ? 'tech' : 'auto', text: z.text || '', ring: z.ring || '', melder: {} };
@@ -58,6 +59,7 @@ export function importAbgleichen(entwurf, zeilen) {
     else if (m.status === 'neu') { schon.push(k); if (z.art && !m.art) m.art = z.art; if (z.ort && !m.ort) m.ort = z.ort; }
   }
   for (const g of Object.values(w.gruppen)) for (const m of Object.values(g.melder)) {
+    if (aus.has(+g.mg)) continue;
     const k = schluessel(g.mg, m.nr);
     if (!gesehen.has(k) && m.status === 'bestand') { m.status = 'entfaellt'; entfaellt.push(k); }
   }
@@ -145,3 +147,8 @@ export function offeneMelder(entwurf, ergebnisse = {}, unsicher = []) {
 export const neupruefungEmpfohlen = (entwurf, ergebnisse = {}) => melderDesEntwurfs(entwurf).filter(m => m.status === 'umbau' && ergebnisse[m.key]?.e !== 'ok').map(m => m.key);
 /** entfallende Melder (Status entfällt) */
 export const entfallende = entwurf => melderDesEntwurfs(entwurf).filter(m => m.status === 'entfaellt').map(m => m.key);
+/** Übernahme beim Abschluss; in einer Revision (Protokoll wird überarbeitet) keine erneute Übernahme in die Anlage → null */
+export function abschlussUebernahme(p, gruppen, entwurf, o = {}) {
+  if (p?.rev && !p.rev.verwerfen && !p.rev.fertig) return null;
+  return uebernehmen(gruppen, entwurf, o);
+}

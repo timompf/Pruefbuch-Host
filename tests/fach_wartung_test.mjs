@@ -27,4 +27,10 @@ t(F.quartalStatus(a, 2026, 3).s !== 'ok', 'Quartalsstand ignoriert die Prüfungs
 const tausch3 = { ...tausch, id: 'p3', quartal: 3 }; F.DBT.pruefung = [wartung, tausch3];
 t(F.quartalStatus(a, 2026, 3).s !== 'ok', 'auch mit Quartal gesetzt kein Wartungsnachweis', F.quartalStatus(a, 2026, 3));
 t(F.quartalStatus(a, 2026, 1).s === 'ok', 'Wartung Q1 weiter ok');
+// Review-Fixe: Quartal bei IBN/Meldertausch aus dem Datum; Prüfbuch-Marken nur im Tauschjahr verworfen
+F.DBT.pruefung = [wartung, tausch]; js = F.jahresStand('a1', 2026);
+t(js.get('1/1')?.q === 3, 'Meldertausch im Juli zählt als Q3 (kein „Qundefined“)', js.get('1/1'));
+const a2 = { id: 'a2', soll: [true, true, true, true], marken: { 2026: { '1/1': 2 }, 2027: { '1/1': 1 } }, gruppen: [{ mg: 1, melder: [{ nr: 1, tauschTs: '2027-02-01 08:00:00' }] }] };
+F.DBT.anlage = [a, a2]; F.DBT.pruefung = [];
+t(F.jahresStand('a2', 2026).has('1/1') && !F.jahresStand('a2', 2027).has('1/1'), 'Prüfbuch-Marken nur im Tauschjahr verworfen');
 console.log(`Wartungsanrechnung: ${ok} bestanden, ${nok} fehlgeschlagen`); process.exit(nok ? 1 : 0);

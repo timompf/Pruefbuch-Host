@@ -42,6 +42,13 @@ const m = bm.knoten.find(k => k.name === 'Koppler 1'); t(m && m.ports.length ===
 const bs = B.symbolTauschen(bild, bild.knoten.find(k => k.rolle === 'melder').id, 'ORM'); t(bs.knoten.find(k => k.rolle === 'melder').symbol === 'ORM', 'Symbol je Gerät tauschbar');
 const S6 = B.bsbSeiten(B.bildAusAnlage(a, G, {}), { zeilen: 6, breite: 10 });
 t(S6.length === 5 && /weiter auf Seite 2/.test(S6[0]) && /von Seite 1 \(ab Position 61\)/.test(S6[1]) && !/weiter auf/.test(S6[4]), 'Druckseiten mit Übergangsmarken (250 Teilnehmer)', S6.length);
+// Review-Fix 2: wiederholter Import ersetzt die Ringliste nicht; von Hand bearbeitete Ringe bleiben
+{ const neu = { tn_1_1: [T(1), T(2)] }, vorh = { tn_1_1: [T(2), T(1)].map((x, i) => ({ ...x, pos: i + 1 })) };
+  let r = B.ringeAbgleichen({ tn_1_1: [T(1), T(2)] }, neu, new Set()); t(!Object.keys(r.schreiben).length, 'gleiche Datei → nichts schreiben', r);
+  r = B.ringeAbgleichen(vorh, neu, new Set(['tn_1_1'])); t(!Object.keys(r.schreiben).length, 'gleiche Datei nach Umsortieren von Hand → nichts schreiben', r);
+  r = B.ringeAbgleichen(vorh, { tn_1_1: [T(1), T(2), T(3)] }, new Set(['tn_1_1'])); t(!Object.keys(r.schreiben).length && r.behalten.includes('tn_1_1'), 'von Hand bearbeiteter Ring bleibt auch bei anderer Datei (Reihenfolge ist Topologie)', r);
+  r = B.ringeAbgleichen({}, neu, new Set()); t(r.schreiben.tn_1_1?.length === 2, 'neuer Ring wird geschrieben');
+  r = B.ringeAbgleichen({ tn_1_1: [T(1)] }, neu, new Set()); t(r.schreiben.tn_1_1?.length === 2, 'geänderter, nicht bearbeiteter Ring wird ersetzt'); }
 // G1
 const N = B.netzwerkBild([{ id: 'z1', name: 'BMZ 1' }, { id: 'z2', name: 'BMZ 2' }, { id: 'z3', name: 'BMZ 3' }], [{ von: 'z1', nach: 'z2', kabel: 'LWL' }, { von: 'z2', nach: 'z3', kabel: 'Cat. 7' }]);
 t(N.knoten.filter(k => k.rolle === 'zentrale').length === 3 && N.kanten.filter(k => k.art === 'netz').length === 2 && N.kanten.filter(k => /230 V/.test(k.text)).length === 3, 'Netzwerk: 3 Zentralen, 2 Verbindungen, 230 V je Zentrale');

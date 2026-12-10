@@ -9,10 +9,12 @@ import * as BS from './blockschaltbild.js';
 const feldName = (z, r) => `tn_${String(z).replace(/[^A-Za-z0-9]/g, '')}_${String(r).replace(/[^A-Za-z0-9]/g, '')}`.slice(0, 40);
 /** Teilnehmer aus einem Import je Ring in die IBN schreiben */
 export function teilnehmerSpeichern(pid, T) {
-  const R = BS.ringlisteBilden(T || []), f = {};
-  for (const [k, L] of Object.entries(R)) { const [z, r] = k.split('|'); f[feldName(z, r)] = L; }
-  if (Object.keys(f).length) speichere('pruefung', pid, f);
-  return Object.keys(f).length;
+  const R = BS.ringlisteBilden(T || []), neu = {}, p = hol(pid);
+  for (const [k, L] of Object.entries(R)) { const [z, r] = k.split('|'); neu[feldName(z, r)] = L; }
+  const vorh = {}; for (const f of Object.keys(neu)) if (Array.isArray(p[f])) vorh[f] = p[f];
+  const { schreiben, behalten } = BS.ringeAbgleichen(vorh, neu, new Set(Object.keys(p.tnHand || {}).filter(f => p.tnHand[f])));
+  if (Object.keys(schreiben).length) speichere('pruefung', pid, schreiben);
+  return behalten;
 }
 export const teilnehmerVon = p => Object.entries(p || {}).filter(([k, v]) => k.startsWith('tn_') && Array.isArray(v)).sort(([a], [b]) => a.localeCompare(b, 'de', { numeric: true })).map(([k, v]) => ({ feld: k, liste: v }));
 
@@ -28,7 +30,7 @@ export function ringlisteBlock(el, p) {
       <div class="tabelle-rahmen hoch"><table class="liste eng"><thead><tr><th>Pos.</th><th>Adresse</th><th>Rolle</th><th>Typ</th><th>MG/Nr.</th><th></th></tr></thead><tbody>${L.map((t, i) => `<tr><td>${i + 1}</td><td>${esc(t.stapel ? t.stapel.map(s => s.adresse).join(' + ') : t.adresse)}</td><td>${esc(t.stapel ? t.stapel.map(s => s.rolle).join(' + ') : t.rolle)}</td><td>${esc(t.typ || '')}</td><td>${t.mg ? `${t.mg}/${t.nr ?? ''}` : ''}</td>
         <td class="aktionen"><button class="b mini" data-a="rlVerschiebe" data-feld="${esc(feld)}" data-i="${i}" data-d="-1" ${i ? '' : 'disabled'}>↑</button><button class="b mini" data-a="rlVerschiebe" data-feld="${esc(feld)}" data-i="${i}" data-d="1" ${i < L.length - 1 ? '' : 'disabled'}>↓</button>${t.stapel ? `<button class="b mini" data-a="rlEntstapeln" data-feld="${esc(feld)}" data-i="${i}">trennen</button>` : i < L.length - 1 ? `<button class="b mini" data-a="rlStapeln" data-feld="${esc(feld)}" data-a1="${i}" data-b="${i + 1}" title="mit dem nächsten Teilnehmer an einer Ringposition stapeln">stapeln</button>` : ''}</td></tr>`).join('')}</tbody></table></div></details>`; }).join('')}</div>`);
 }
-const rlSetzen = (feld, f) => { const L = hol(PID)[feld]; speichere('pruefung', PID, { [feld]: f(L) }); UI.neuZeichnen(); };
+const rlSetzen = (feld, f) => { const p = hol(PID), L = p[feld]; speichere('pruefung', PID, { [feld]: f(L), tnHand: { ...(p.tnHand || {}), [feld]: true } }); UI.neuZeichnen(); };   // von Hand bearbeitet: ein erneuter Import ersetzt den Ring nicht
 A.rlSub = el => { RL.sub = el.checked; UI.neuZeichnen(); };
 A.rlVerschiebe = el => rlSetzen(el.dataset.feld, L => BS.verschiebe(L, +el.dataset.i, +el.dataset.i + +el.dataset.d));
 A.rlStapeln = el => rlSetzen(el.dataset.feld, L => BS.stapeln(L, +el.dataset.a1, +el.dataset.b));
