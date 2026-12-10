@@ -36,9 +36,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from logging.handlers import RotatingFileHandler
 from urllib.parse import parse_qs, quote, unquote, urlparse
 
-VERSION = "1.7.0"
+VERSION = "1.8.0"
 BASIS = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(BASIS, "lib"))
+import stamm as ST  # noqa: E402  Stammdaten-Regeln (1.8.0)
+import phasen as PHS  # noqa: E402  Auftrag mit Phasen (1.9.0)
 
 EINST = os.path.join(BASIS, "einstellungen.json")
 STANDARD = {
@@ -66,11 +68,13 @@ SCHREIBEN = {
     "buchung": 1, "lieferschein": 1,  # Stunden/Material und Lieferscheine am Auftrag (1.7.0)
     "plan": 1, "marker": 1, "messpunkt": 1,   # Planbibliothek, Marker auf Plänen, Messpunkte (1.7.0)
     "dokument": 1,                    # Dokumente der Anlage (1.7.0)
+    "aufgabe": 1,                     # Aufgaben einer Auftragsphase (1.9.0)
+    "terminserie": 1,                 # Regel einer Terminserie; Vorkommen sind Termine (1.9.0)
     "einstellung": 3,
 }
 IMPORTPROTOKOLL = "importlog"         # Einstellung „Importprotokoll“: schreibt schon der Projektleiter (Import ab Projektleiter), löschen nur der Administrator
 LOESCHEN = {"kunde": 2, "objekt": 2, "anlage": 2, "pruefung": 2, "mangel": 2, "wiki": 2, "klaerung": 2, "einstellung": 3,
-           "buchung": 1, "lieferschein": 1, "plan": 2, "marker": 1, "messpunkt": 1, "dokument": 2}   # Mängel werden als „gelöscht“ vermerkt, nicht entfernt
+           "buchung": 1, "lieferschein": 1, "plan": 2, "marker": 1, "messpunkt": 1, "dokument": 2, "aufgabe": 1, "terminserie": 1}   # Mängel werden als „gelöscht“ vermerkt, nicht entfernt
 ARTEN = set(SCHREIBEN)
 ID_OK = re.compile(r"^[A-Za-z0-9_\-]{1,64}$")
 FELD_OK = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,39}$")     # keine internen Felder mit „_“ am Anfang
@@ -333,7 +337,13 @@ def sicht(d, ich, geraet=None):
     listen = {k: set(rc.get(k) or []) for k in ("kunden", "anlagen", "typen", "hersteller")}
     if not zug and not gz and not any(listen.values()):
         return None
-    objekte = {r["id"]: _json(r["d"], {}).get("kunde") for r in d.execute("SELECT id,d FROM daten WHERE art='objekt' AND weg=0")}
+    objekte = {r["id"]: {x[0] for x in ST.kunden_des_objekts(_json(r["d"], {}))} for r in d.execute("SELECT id,d FROM daten WHERE art='objekt' AND weg=0")}
+    durch_auftrag = set()          # Anlagen eines Auftrags, dessen Kunde in der Liste steht (1.8.0)
+    if listen["kunden"]:
+        for r in d.execute("SELECT d FROM daten WHERE art='auftrag' AND weg=0"):
+            x = _json(r["d"], {})
+            if isinstance(x.get("kunde"), str) and x["kunde"] in listen["kunden"]:
+                durch_auftrag |= auftrag_anlagen(x)
     name = re.sub(r"\s+", " ", ich["name"].strip().lower())
     nahe = set()
     if zug or gz:
@@ -348,8 +358,8 @@ def sicht(d, ich, geraet=None):
     out = set()
     for r in d.execute("SELECT id,d FROM daten WHERE art='anlage' AND weg=0"):
         a = _json(r["d"], {})
-        kunde = objekte.get(a.get("objekt"))
-        frei = (not listen["kunden"] and not listen["anlagen"]) or kunde in listen["kunden"] or r["id"] in listen["anlagen"]
+        kunden = objekte.get(a.get("objekt"), set()) | ({a["kunde"]} if isinstance(a.get("kunde"), str) and a["kunde"] else set())   # Objekt-Rolle oder Vertragskunde
+        frei = (not listen["kunden"] and not listen["anlagen"]) or bool(kunden & listen["kunden"]) or r["id"] in durch_auftrag or r["id"] in listen["anlagen"]
         if not frei or (listen["typen"] and a.get("typ") not in listen["typen"]) or (listen["hersteller"] and a.get("hersteller") not in listen["hersteller"]):
             continue
         eigen = re.sub(r"\s+", " ", str(a.get("techniker") or "").strip().lower()) == name or r["id"] in nahe
@@ -361,20 +371,72 @@ def sicht(d, ich, geraet=None):
     return out
 
 
-def sicht_filter(d, V):
-    """Kennungen der sichtbaren Objekte und Kunden zu den sichtbaren Anlagen."""
+def sicht_filter(d, V, ich=None):
+    """Kennungen der sichtbaren Objekte und Kunden zu den sichtbaren Anlagen (1.8.0): Objekte sichtbarer Anlagen und Objekte, die mit einem
+    Kunden aus der Kundenliste verbunden sind; Kunden = Vertragskunden sichtbarer Anlagen, Auftragskunden sichtbarer Aufträge, Kunden sichtbarer Objekte."""
     ob, ku = set(), set()
+    eigene = set((_json(ich.get("rechte"), {}) or {}).get("kunden") or []) if ich else set()
     for r in d.execute("SELECT id,d FROM daten WHERE art='anlage'"):
         if r["id"] in V:
-            o = _json(r["d"], {}).get("objekt")
-            if o:
-                ob.add(o)
-    for r in d.execute("SELECT id,d FROM daten WHERE art='objekt'"):
-        if r["id"] in ob:
-            k = _json(r["d"], {}).get("kunde")
-            if k:
-                ku.add(k)
+            a = _json(r["d"], {})
+            if a.get("objekt"):
+                ob.add(a["objekt"])
+            if isinstance(a.get("kunde"), str) and a["kunde"]:
+                ku.add(a["kunde"])
+    objekte = [(r["id"], ST.kunden_des_objekts(_json(r["d"], {}))) for r in d.execute("SELECT id,d FROM daten WHERE art='objekt'")]
+    for oid, kl in objekte:
+        if eigene and any(x[0] in eigene for x in kl):
+            ob.add(oid)
+    for oid, kl in objekte:
+        if oid in ob:
+            ku |= {x[0] for x in kl}
+    for r in d.execute("SELECT d FROM daten WHERE art='auftrag' AND weg=0"):
+        x = _json(r["d"], {})
+        if isinstance(x.get("kunde"), str) and x["kunde"] and auftrag_anlagen(x) & V:
+            ku.add(x["kunde"])
     return ob, ku
+
+
+def loeschen_zuletzt(aend):
+    """Löschungen eines Pakets nach den übrigen Änderungen (stabil): „Verbindungen lösen und löschen“ schickt beides zusammen,
+    die Reihenfolge im Paket folgt aber nicht der Reihenfolge der Bedienung (1.8.0)."""
+    return [a for a in aend if not (isinstance(a, dict) and a.get("weg"))] + [a for a in aend if isinstance(a, dict) and a.get("weg")]
+
+
+def stamm_pruefen(art, felder):
+    """Kundenverweise (1.8.0): anlage.kunde/auftrag.kunde leer oder gültige Kennung; kr_<kunde> = None oder {kunde, rolle, protokolle},
+    Feldname passend zur Kennung. Sonst 400 – ein falscher Typ legte sonst die Sichtberechnung aller beschränkten Benutzer lahm."""
+    ok_id = lambda v: isinstance(v, str) and bool(ID_OK.match(v))
+    if art in ("anlage", "auftrag") and "kunde" in felder and felder["kunde"] not in (None, "") and not ok_id(felder["kunde"]):
+        raise Fehler(400, "Ungültiger Kunde.")
+    if art == "objekt":
+        if "kunde" in felder and felder["kunde"] not in (None, "") and not ok_id(felder["kunde"]):
+            raise Fehler(400, "Ungültiger Kunde.")
+        for k, v in felder.items():
+            if not k.startswith("kr_") or v is None:
+                continue
+            if not isinstance(v, dict) or not ok_id(v.get("kunde")) or ST.feldname(v["kunde"]) != k or not isinstance(v.get("rolle", ""), str) \
+                    or len(v.get("rolle", "")) > 60 or not isinstance(v.get("protokolle", False), bool) or set(v) - {"kunde", "rolle", "protokolle"}:
+                raise Fehler(400, "Ungültige Verbindung zwischen Kunde und Objekt.")
+
+
+def aufgabe_pruefen(d, a):
+    """Aufgabe (1.9.0, B4): Auftrag Pflicht; eine Phase (vorgang) muss ein Einsatz oder eine Prüfung desselben Auftrags sein."""
+    if not isinstance(a.get("auftrag"), str) or not ID_OK.match(a["auftrag"]):
+        raise Fehler(400, "Aufgabe ohne gültigen Auftrag.")
+    v = a.get("vorgang")
+    if v:
+        r = d.execute("SELECT art,d FROM daten WHERE id=? AND weg=0", (v,)).fetchone() if isinstance(v, str) else None
+        if not r or r["art"] not in ("einsatz", "pruefung") or _json(r["d"], {}).get("auftrag") != a["auftrag"]:
+            raise Fehler(400, "Die Phase gehört nicht zu diesem Auftrag.")
+
+
+def kunde_verweise(d, kid):
+    """(Objekte mit Verbindung, Anlagen mit Vertrag, Aufträge) eines Kunden (1.8.0)."""
+    n_o = sum(1 for r in d.execute("SELECT d FROM daten WHERE art='objekt' AND weg=0") if any(x[0] == kid for x in ST.kunden_des_objekts(_json(r["d"], {}))))
+    n_a = sum(1 for r in d.execute("SELECT d FROM daten WHERE art='anlage' AND weg=0") if _json(r["d"], {}).get("kunde") == kid)
+    n_au = sum(1 for r in d.execute("SELECT d FROM daten WHERE art='auftrag' AND weg=0") if _json(r["d"], {}).get("kunde") == kid)
+    return n_o, n_a, n_au
 
 
 def darf_taetig(ich, t, anlage=None):
@@ -514,8 +576,8 @@ def juengstes_protokoll(d, art, rid):
     """Datum des jüngsten abgeschlossenen Protokolls (Prüfung/Einsatz) unter einem Kunden, Objekt oder einer Anlage."""
     anlagen = {rid} if art == "anlage" else set()
     if art in ("kunde", "objekt"):
-        objekte = {rid} if art == "objekt" else {r["id"] for r in d.execute("SELECT id,d FROM daten WHERE art='objekt' AND weg=0") if json.loads(r["d"]).get("kunde") == rid}
-        anlagen = {r["id"] for r in d.execute("SELECT id,d FROM daten WHERE art='anlage' AND weg=0") if json.loads(r["d"]).get("objekt") in objekte}
+        objekte = {rid} if art == "objekt" else {r["id"] for r in d.execute("SELECT id,d FROM daten WHERE art='objekt' AND weg=0") if any(x[0] == rid for x in ST.kunden_des_objekts(json.loads(r["d"])))}
+        anlagen = {r["id"] for r in d.execute("SELECT id,d FROM daten WHERE art='anlage' AND weg=0") if json.loads(r["d"]).get("objekt") in objekte or (art == "kunde" and json.loads(r["d"]).get("kunde") == rid)}
     best = ""
     for a in anlagen:
         for r in d.execute("SELECT d FROM daten WHERE anlage=? AND art IN ('pruefung','einsatz') AND weg=0", (a,)):
@@ -562,6 +624,18 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None):
     if row and row["art"] != art:
         raise Fehler(409, "Die Kennung gehört zu einem anderen Datensatz.")
     weg = bool(aend.get("weg"))
+    stamm_pruefen(art, felder)
+    if art == "aufgabe" and not weg:
+        aufgabe_pruefen(d, {**(_json(row["d"], {}) if row else {}), **felder})
+    if art == "objekt" and not weg and felder.get("kunde"):
+        # Gerät bis 1.7.x schreibt noch objekt.kunde (1.8.0): als Verbindung mit Rolle übernehmen, kunde selbst nicht mehr speichern
+        felder = dict(felder)
+        k = str(felder["kunde"])
+        alt_o = {kk: vv for kk, vv in (_json(row["d"], {}) if row else {}).items() if kk != "kunde"}
+        alt_o.update({kk: vv for kk, vv in felder.items() if kk != "kunde"})
+        if not any(x[0] == k for x in ST.kunden_des_objekts(alt_o)):
+            felder.update(ST.verbindung(k, "Betreiber", True))
+        felder["kunde"] = None
     stufe = STUFE[ich["rolle"]]
     noetig = LOESCHEN.get(art, SCHREIBEN[art])
     if weg and art == "pruefung" and row and json.loads(row["d"]).get("status") == "laufend":
@@ -577,7 +651,7 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None):
     if V is not None and row and not row["weg"]:
         ziel = rid if art == "anlage" else row["anlage"]
         if art in ("kunde", "objekt"):
-            ob, ku = sicht_filter(d, V)
+            ob, ku = sicht_filter(d, V, ich)
             if rid not in (ob if art == "objekt" else ku):
                 raise Fehler(403, "Dieser Eintrag ist für dich nicht freigegeben.")
         elif ziel and ziel not in V:
@@ -589,13 +663,20 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None):
             raise Fehler(403, "Diese Anlage ist für dich nicht freigegeben.")   # neuer Eintrag oder Umhängen an eine fremde Anlage
         if art == "auftrag" and isinstance(felder.get("anlagen"), list) and not set(x for x in felder["anlagen"] if isinstance(x, str)) <= V:
             raise Fehler(403, "Der Auftrag umfasst eine Anlage, die für dich nicht freigegeben ist.")
-        if art in ("anlage", "objekt") and (felder.get("objekt") if art == "anlage" else felder.get("kunde")):
-            ob, ku = sicht_filter(d, V)
-            ziel = felder.get("objekt") if art == "anlage" else felder.get("kunde")
-            unter, feld = ("anlage", "objekt") if art == "anlage" else ("objekt", "kunde")
-            fremd = any(_json(r["d"], {}).get(feld) == ziel for r in d.execute("SELECT d FROM daten WHERE art=? AND weg=0", (unter,)))
-            if fremd and ziel not in (ob if art == "anlage" else ku):
-                raise Fehler(403, "Dieser Eintrag ist für dich nicht freigegeben.")   # nur eigene oder noch leere Objekte/Kunden
+        if art == "anlage" and felder.get("objekt"):
+            ob, ku = sicht_filter(d, V, ich)
+            ziel = felder["objekt"]
+            fremd = any(_json(r["d"], {}).get("objekt") == ziel for r in d.execute("SELECT d FROM daten WHERE art='anlage' AND weg=0"))
+            if fremd and ziel not in ob:
+                raise Fehler(403, "Dieser Eintrag ist für dich nicht freigegeben.")   # nur eigene oder noch leere Objekte
+        neue_kunden = [v.get("kunde") for k, v in felder.items() if art == "objekt" and k.startswith("kr_") and isinstance(v, dict)]
+        if art in ("anlage", "auftrag") and felder.get("kunde"):
+            neue_kunden.append(felder["kunde"])
+        if neue_kunden:
+            ob, ku = sicht_filter(d, V, ich)
+            for k in neue_kunden:
+                if k not in ku and kunde_verweise(d, k) != (0, 0, 0):
+                    raise Fehler(403, "Dieser Kunde ist für dich nicht freigegeben.")   # nur eigene oder noch nirgends zugeordnete Kunden
     if not row and not weg:
         t = None
         if art == "pruefung":
@@ -609,7 +690,7 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None):
         if art in ("pruefung", "einsatz"):
             felder = {k: v for k, v in felder.items() if k not in REV_FELDER}
     for k, v in felder.items():
-        if isinstance(v, str) and len(v) > TEXT_MAX and k not in ("protokoll",) and art in ("mangel", "auftrag", "notiz", "termin"):
+        if isinstance(v, str) and len(v) > TEXT_MAX and k not in ("protokoll",) and art in ("mangel", "auftrag", "notiz", "termin", "aufgabe", "terminserie"):
             raise Fehler(400, "Der Text im Feld „%s“ ist zu lang (höchstens %d Zeichen)." % (k, TEXT_MAX))
     vom_server = set()
     if art in ("pruefung", "einsatz") and row:
@@ -634,6 +715,16 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None):
         if jung and jahre and jung > (datetime.date.today() - datetime.timedelta(days=365 * jahre + jahre // 4)).isoformat():
             raise Fehler(409, "Zu diesem Eintrag gibt es Protokolle vom %s. Prüf- und Einsatzprotokolle werden %d Jahre aufbewahrt; "
                               "der Eintrag kann erst danach gelöscht werden. Nicht mehr betreute Anlagen bitte als „ehemalig“ kennzeichnen." % (".".join(reversed(jung.split("-"))), jahre))
+    if art == "kunde" and row and weg and not row["weg"]:
+        n_o, n_a, n_au = kunde_verweise(d, rid)
+        if n_o or n_a or n_au:
+            teile = [t for t in (n_o and "%d %s" % (n_o, "Objekt" if n_o == 1 else "Objekte"), n_a and "%d %s" % (n_a, "Vertrag" if n_a == 1 else "Verträge"),
+                                 n_au and "%d %s" % (n_au, "Auftrag" if n_au == 1 else "Aufträge")) if t]
+            raise Fehler(409, "An diesem Kunden hängen noch %s. Bitte zuerst die Verbindungen lösen." % ", ".join(teile))
+    if art == "objekt" and row and weg and not row["weg"]:
+        n = sum(1 for r in d.execute("SELECT d FROM daten WHERE art='anlage' AND weg=0") if _json(r["d"], {}).get("objekt") == rid)
+        if n:
+            raise Fehler(409, "Diesem Objekt %s noch %d %s zugeordnet. Bitte zuerst die Anlagen einem anderen Objekt zuordnen." % ("ist" if n == 1 else "sind", n, "Anlage" if n == 1 else "Anlagen"))
     if art in ("pruefung", "einsatz") and row and weg and json.loads(row["d"]).get("status") == "abgeschlossen":
         raise Fehler(409, "Abgeschlossene Protokolle werden nicht gelöscht, sondern storniert.")
     if art == "einsatz" and row and not weg:
@@ -1147,7 +1238,7 @@ class Handler(BaseHTTPRequestHandler):
                 if r["art"] == "klaerung" and not klaerung_sichtbar(ich, V):
                     r = None
                 elif V is not None:
-                    ob, ku = sicht_filter(d, V)
+                    ob, ku = sicht_filter(d, V, ich)
                     a = r["art"]
                     if (a == "anlage" and r["id"] not in V) or (a == "objekt" and r["id"] not in ob) or (a == "kunde" and r["id"] not in ku) \
                             or (a not in ("anlage", "objekt", "kunde") and r["anlage"] and r["anlage"] not in V and not sichtbar_mehrfach(r, V)):
@@ -1352,7 +1443,7 @@ class Handler(BaseHTTPRequestHandler):
         if cfg.get("geraet"):
             sig += ":" + meta("hub_runde", "0")      # nach dem Bereinigen bzw. geändertem Umfang lädt die Oberfläche neu und entfernt, was fehlt
         if V is not None:
-            ob, ku = sicht_filter(d, V)
+            ob, ku = sicht_filter(d, V, ich)
         gezaehlt, zuletzt_v = 0, seit
         kl_ok = klaerung_sichtbar(ich, V)   # Klärungsfälle nur ab Projektleiter mit voller Sicht (Abschluss 1.6.0)
         # Abgleich über Bluetooth: nur=stamm → Stammdaten und die Daten der Anlagen in „voll“; nur=keine → nur die Anlagen in „voll“ (Anforderung am Gerät)
@@ -1393,7 +1484,7 @@ class Handler(BaseHTTPRequestHandler):
         with schreib_sperre:
             d.execute("BEGIN IMMEDIATE")
             try:
-                for a in aend:
+                for a in loeschen_zuletzt(aend):
                     try:
                         erg.append(zusammenfuehren(d, ich["name"], a, ich, geraet))
                     except Fehler as e:
@@ -1808,17 +1899,27 @@ class Handler(BaseHTTPRequestHandler):
             an = anlage_daten(d, anlage)
             ob = d.execute("SELECT d FROM daten WHERE id=? AND art='objekt'", (an.get("objekt") or "",)).fetchone()
             ob = _json(ob["d"], {}) if ob else {}
-            ku = d.execute("SELECT d FROM daten WHERE id=? AND art='kunde'", (ob.get("kunde") or an.get("kunde") or "",)).fetchone()
-            ku = _json(ku["d"], {}) if ku else {}
+            au_id = (q.get("auftrag") or [""])[0]
+            au = d.execute("SELECT d FROM daten WHERE id=? AND art='auftrag' AND weg=0", (au_id,)).fetchone() if au_id else None
+            au = _json(au["d"], {}) if au else {}
+            if au and V is not None and not auftrag_anlagen(au) & V:
+                au = {}
+            haupt = au.get("kunde") or an.get("kunde") or (ST.kunden_des_objekts(ob) or [("",)])[0][0]   # Auftragskunde, Vertragskunde, erster Objektkunde
+            kids = [haupt] + [x[0] for x in ST.kunden_des_objekts(ob) if x[2] and x[0] != haupt]           # + Kunden mit Haken „erhält Protokolle“
+            kontakte = list(au.get("kontakte") or []) + list(ob.get("kontakte") or [])
+            kd = {}
+            for kid in kids:
+                r_ = d.execute("SELECT d FROM daten WHERE id=? AND art='kunde' AND weg=0", (kid or "",)).fetchone()
+                k_ = _json(r_["d"], {}) if r_ else {}
+                kd = kd or k_
+                kontakte += k_.get("kontakte") or []
             emp = []
-            for k in (ob.get("kontakte") or []) + (ku.get("kontakte") or []):
-                if isinstance(k, dict) and post.MAIL_RX.match(str(k.get("email") or "")):
-                    e = {"email": k["email"], "name": str(k.get("name") or " ".join(x for x in (k.get("vorname"), k.get("nachname")) if x) or ""), "haupt": bool(k.get("haupt"))}
-                    if e["email"].lower() not in (x["email"].lower() for x in emp):
-                        emp.append(e)
+            for e in ST.kontakt_mails(kontakte):
+                if post.MAIL_RX.match(e["email"]) and e["email"].lower() not in (x["email"].lower() for x in emp):
+                    emp.append(e)
             c = self.mail_cfg(ich, False)
             return self.antwort(200, {"empfaenger": emp, "signatur": c.get("signatur") or "", "bereit": post.bereit(c), "pdf": bool(pdfwandler.verfuegbar()),
-                                      "anlage": " – ".join(x for x in (ku.get("name"), ob.get("name"), an.get("bez")) if x)})
+                                      "anlage": " – ".join(x for x in (kd.get("name"), ob.get("name"), an.get("bez")) if x)})
         if a == "senden" and m == "POST":
             c = self.mail_cfg(ich)
             x = self.json_body(48 * 1048576)
@@ -1972,7 +2073,7 @@ class Handler(BaseHTTPRequestHandler):
         with schreib_sperre:
             d.execute("BEGIN IMMEDIATE")
             try:
-                for a_ in x["aenderungen"][:20000]:
+                for a_ in loeschen_zuletzt(x["aenderungen"][:20000]):
                     try:
                         zusammenfuehren(d, wer, a_, ich)
                         erg += 1
@@ -2079,7 +2180,8 @@ class Handler(BaseHTTPRequestHandler):
             d.execute("BEGIN IMMEDIATE")
             try:
                 fest = 0
-                for rec in gueltig:
+                spaeter = {"aufgabe": 1, "termin": 1, "terminserie": 1}   # 1.9.0: erst nach Einsätzen und Prüfungen (Aufgaben prüfen ihre Phase)
+                for rec in sorted(gueltig, key=lambda r: spaeter.get(r["art"], 0)):
                     try:
                         zusammenfuehren(d, ich["name"], rec, ich)
                     except Fehler:
@@ -2154,6 +2256,61 @@ def geraet_start(daten, web, port, app=False, takt=10):
     return srv, cfg["port"]
 
 
+def stamm_umstellen():
+    """Einmalige Umstellung der Stammdaten auf 1.8.0 (Spec A2): objekt.kunde → kr_-Verbindung, leerer Vertragskunde ← Objektkunde,
+    Ansprechpartner-Text des Auftrags → kontakte. Läuft nur am Server (nicht auf gekoppelten Geräten), mit neuer Sequenz, damit Geräte es abholen."""
+    if cfg.get("geraet") or meta("stamm18") == "1":
+        return
+    d = db()
+    with d:
+        objekte = {r["id"]: _json(r["d"], {}) for r in d.execute("SELECT id,d FROM daten WHERE art='objekt'")}
+        aend = []
+        for r in d.execute("SELECT id,art,d FROM daten WHERE art IN ('anlage','auftrag') AND weg=0"):
+            x = _json(r["d"], {})
+            f = ST.anlage_umstellen(x, objekte.get(x.get("objekt"))) if r["art"] == "anlage" else ST.auftrag_umstellen(x)
+            if f:
+                aend.append((r["id"], f))
+        aend += [(oid, f) for oid, f in ((oid, ST.objekt_umstellen(o)) for oid, o in objekte.items()) if f]
+        for rid, f in aend:
+            row = d.execute("SELECT d,fv FROM daten WHERE id=?", (rid,)).fetchone()
+            dd, fv, seq = json.loads(row["d"]), json.loads(row["fv"] or "{}"), naechste_seq(d)
+            for k, v in f.items():
+                dd[k] = v
+                fv[k] = seq
+            d.execute("UPDATE daten SET d=?, v=?, fv=?, zeit=? WHERE id=?", (json.dumps(dd, ensure_ascii=False), seq, json.dumps(fv), jetzt(), rid))
+        d.execute("INSERT INTO meta(k,v) VALUES('stamm18','1') ON CONFLICT(k) DO UPDATE SET v='1'")
+    if aend:
+        log.info("Stammdaten 1.8.0: %d Datensätze umgestellt", len(aend))
+
+
+def phasen_umstellen():
+    """Einmalige Umstellung auf 1.9.0 (Spec B4): To-do-Notizen von Vorgängen mit Auftrag werden Aufgaben (Kennung ag_<vorgang>_<notiz>),
+    die Notizfelder null. Nur am Server, mit neuer Sequenz, damit Geräte es abholen."""
+    if cfg.get("geraet") or meta("phasen19") == "1":
+        return
+    d = db(); n = 0
+    with d:
+        for r in d.execute("SELECT id,d FROM daten WHERE art IN ('einsatz','pruefung') AND weg=0").fetchall():
+            aufgaben, felder = PHS.todos_zu_aufgaben(r["id"], _json(r["d"], {}))
+            for aid, a in aufgaben:
+                if d.execute("SELECT 1 FROM daten WHERE id=?", (aid,)).fetchone():
+                    continue
+                seq = naechste_seq(d)
+                d.execute("INSERT INTO daten(id,art,d,v,fv,weg,anlage,von,zeit) VALUES(?,?,?,?,?,?,?,?,?)",
+                          (aid, "aufgabe", json.dumps(a, ensure_ascii=False), seq, json.dumps({k: seq for k in a}), 0, a.get("anlage") or None, "Umstellung 1.9.0", jetzt()))
+                n += 1
+            if felder:
+                row = d.execute("SELECT d,fv FROM daten WHERE id=?", (r["id"],)).fetchone()
+                dd, fv, seq = json.loads(row["d"]), json.loads(row["fv"] or "{}"), naechste_seq(d)
+                for k, v in felder.items():
+                    dd[k] = v
+                    fv[k] = seq
+                d.execute("UPDATE daten SET d=?, v=?, fv=?, zeit=? WHERE id=?", (json.dumps(dd, ensure_ascii=False), seq, json.dumps(fv), jetzt(), r["id"]))
+        d.execute("INSERT INTO meta(k,v) VALUES('phasen19','1') ON CONFLICT(k) DO UPDATE SET v='1'")
+    if n:
+        log.info("Phasen 1.9.0: %d To-dos als Aufgaben übernommen", n)
+
+
 def main():
     vorbereiten(einstellungen_laden())
     if "--entschluesseln" in sys.argv:   # verschlüsselte Sicherung lesbar machen: python server.py --entschluesseln datei.db.enc
@@ -2195,6 +2352,8 @@ def main():
             print("  https für gekoppelte Geräte: Port %s (Fingerabdruck %s…)" % (HTTPS["port"], z[2][:16]))
         except OSError as e:
             log.warning("https-Port %s nicht verfügbar: %s", cfg["https_port"], e)
+    stamm_umstellen()
+    phasen_umstellen()
     threading.Thread(target=hintergrund, daemon=True).start()
     stand_pruefen()
     stand_merken()

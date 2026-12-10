@@ -5,6 +5,46 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Katalog der Inbetriebnahme: Streichliste freigegeben (Branch `feature/katalog-streichliste`)
+- **Streichliste angewendet** (`web/katalog.json`, `docs/superpowers/specs/katalog-streichliste.{json,md}`, `tools/katalog_streichliste.mjs`): 49 doppelte bzw. anderweitig belegte Prüfpunkte entfallen (Energie doppelt zu Netzteilen, „Dokument erstellt“, Unterweisung/Prüfsachverständiger, Reihenfolge der Auslösungen, Verteilerpläne).
+- **Anzahlpunkte je Meldertyp bleiben** (BMA m08–m17, EMA m02–m09; `web/js/katalogauto.js`): Anzahl und Ergebnis kommen aus der Melder-Matrix. Mit dem Haken „manuell erfassen“ werden die Werte zu Eingabefeldern und ersetzen die Matrix im Protokoll; ohne Haken gilt wieder die Matrix. Ohne eindeutigen Meldertyp (Sprinkler, Strömung, Funk) bzw. ohne Melder dieses Typs: Hinweis „manuell erfassen“.
+- **Schallpunkte im Reiter Schallmessung** (BMA a02–a04, SAA sm1–sm6): werden aus den Messpunkten ausgefüllt (durchgeführt, Grenzwerte 65/75/120 dB(A), 10 dB über Ruhepegel, über 75 dB(A), STIPA durchgeführt, kleinster STIPA-Wert); „nur Kreis A oder B“ von Hand. Überschriebene Messpunkte (mit Bemerkung) gelten als bestanden; automatisch ausgefüllte Punkte erzeugen keine zweiten Mängel neben denen aus Messung bzw. Matrix. Der SAA-Abschnitt „Schallmessung / STIPA“ entfällt in den Prüfpunkten.
+- Tests: `katalogauto_test`, `browser_katalog_auto`; `katalog_test` prüft die Freigabe.
+
+### 1.9.0 – Auftrag mit Phasen (Branch `feature/1.9.0-phasen`, Plan `docs/superpowers/plans/2026-12-10-auftragsphasen-1.9.0-plan.md`)
+- **Auftrag mit Reitern** (`web/js/auftrag.js`, `web/js/phasen.js`): Übersicht (nur lesen, Kennzahlen, Phasen, nächste Termine), Termine, Pläne, je Phase ein Reiter, Gesamt. Alte Links `#/einsatz/…`, `#/pruefung/…`, `#/ibn/…` eines Vorgangs mit Auftrag öffnen den Phasenreiter (Abschnitt Bericht bzw. Prüfschritte).
+- **Abschnitte der Phase** (`web/js/phasenteile.js`): Überblick, Zeiten/Material nur dieser Phase (Buchungen mit `vorgang`), Dokumente (Bezug `vorgang:<id>`, offline in der Warteschlange), Notizen, Bemerkungen (im Protokoll), Mängel (`vorgang` am Mangel). Bericht ohne Arbeitszeit/Material/Neue Mängel (Altwerte als „bisherige Angabe“). Abschluss weist nur die Buchungen der Phase nach.
+- **Aufgaben** (`web/js/aufgaben.js`, `lib/phasen.py`, Datenart `aufgabe`): Frist, Material, Termin; Umstellung der To-dos (Marker `phasen19`).
+- **Termine und Serien** (`web/js/termine.js`, `web/js/serie.js`, Datenart `terminserie`): Zweck, von–bis, Phase, Bemerkung; Serien mit Teilen und Absagen (`al_<datum>` an der Serie); zentrale Terminübersicht mit Auftrag/Phase und ↻.
+- **Pläne beim Objekt mit freien Ebenen** (`web/js/plaene.js`, `web/js/planeditor.js`): Felder `eb_<id>` am Plan, Marker mit `art` und `form` (Linien/Flächen vorgesehen, nicht gezeichnet).
+- **Dokumentation** (`web/js/dokstand.js`, `web/js/dokumenteditor.js`, `web/js/dokument.js`): Knöpfe mit Datenlage, „Anlagendokumentation erstellen“, Stände R01 … mit Revisionstabelle und Dateiname `-R01`; neu Unterweisungsprotokoll, Abnahmeprotokoll, Mängelbericht; IBN-Protokoll mit Mängeln der Phase.
+- **Checklisten** (`web/js/checklisten.js`, Einstellungen › Checklisten): Unterweisung/Übergabe, Kategorien P/P-TAB/E, Feld je Punkt `ck_<id>`, Festschreiben beim Abschluss; Teilnehmer mit Telefon, schlüssel-/entscheidungsberechtigt.
+- **＋ Neu** für Auftrag und Termin.
+- Tests: `phasen_test`, `aufgaben_test`, `serie_test`, `dokstand_test`, `checklisten_test`, `server_test_v19`, `browser_auftrag_phasen`, `browser_termine_serie`, `browser_plaene_ebenen`, `browser_dokumentation`, `browser_checkliste`; angepasst (Vorgänge öffnen als Phasenreiter): `browser_auftrag_vorgaenge`, `browser_auftragsbuch`, `browser_neu_anlegen`, `browser_neu12`, `browser_v14`, `browser_layout`, `ibn_helfer`.
+- Versionsnummer und `web/sw.js` STAND bleiben bis zum Release-PR auf 1.8.0.
+
+- **Plan 1.9.0** (`docs/superpowers/plans/2026-12-10-auftragsphasen-1.9.0-plan.md`) und Entwurf ergänzt um B9 Dokumente einzeln + Revisionsstände, B10 Checklisten Unterweisung/Übergabe (Vorgabe BMA aus Recherche, Kategorien P/P-TAB/E), B11 „＋ Neu“ für Auftrag/Termin. Noch kein Code.
+
+## Version 1.8.0 – Stammdaten Kunde, Objekt, Anlage
+
+Entwurf `docs/superpowers/specs/2026-12-10-stammdaten-auftragsphasen-design.md` (Teil A), Plan `docs/superpowers/plans/2026-12-10-stammdaten-1.8.0-plan.md`. Branch `feature/1.8.0-stammdaten`.
+
+- **Datenmodell** (`web/js/stamm.js`, `lib/stamm.py`): Kunde↔Objekt n:m als Felder `kr_<kunde>` = `{kunde, rolle, protokolle}` am Objekt; `anlage.kunde` = Vertragskunde; `auftrag.kunde` optional; `auftrag.kontakte` statt Freitext `ansprechpartner`.
+- **Umstellung** beim ersten Serverstart (Marker `stamm18`): `objekt.kunde` → Verbindung „Betreiber“ mit Protokoll-Haken, leerer Vertragskunde ← Objektkunde, Ansprechpartner-Text → `kontakte`. Geräte mit 1.7.x schreiben weiter `objekt.kunde`; der Server setzt es um.
+- **Sichtbarkeit** (`server.py` `sicht`, `sicht_filter`): Kundenbeschränkung trifft Vertragskunde, Objekt-Rolle und Auftragskunde; Eltern-Prüfung für `kr_`, `anlage.kunde`, `auftrag.kunde`; Löschen von Kunde/Objekt mit Verweisen → 409.
+- **Anzeige** im ganzen Programm über `F.kundeVon`/`vertragskundeVon`/`auftragskundeVon`/`dokumentKunde`/`objekteVon`/`anlagenVon`: Startliste, Kundenseite (Objekte mit Rolle, Anlagen mit Wartungsvertrag), Anlagenseite (Vertragskunde ändern, Objekt ändern, Kunden des Objekts), neue Objektseite (`web/js/objekt.js`), Auswahl, Protokolle, Dokumentkopf, Fahrzone, Mail-Vorschläge.
+- **Kundenimport und Klärungsliste**: neue Objekte mit Verbindung, neue Anlagen mit Vertragskunde, Objekte mehrerer Kunden werden erkannt; Zusammenführen schreibt Verbindungen, Vertrags- und Auftragskunde um.
+- **Kundenliste mit Lücken** (`web/js/kundenplan.js`, Vorgabe 10.12.2026): keine Zeile wird wegen fehlender Angaben zurückgehalten. *Kunden-Nr. leer* → Kunde ohne Nummer anlegen (Hinweis; Erkennung später über Name und Anschrift, die Nummer einer späteren Liste wird ergänzt). *KdName leer* → Ersatzname in dieser Reihenfolge: Name einer anderen Zeile mit derselben Kunden-Nr., Name des Bestandskunden mit dieser Nr., Kürzel (Spalte „Kunde“), Objektbezeichnung (AdName), „Kunde ohne Namen (Zeile n)“ – mit Hinweis, korrigierbar. Unplausible Werte bleiben Fehler. Simulation: `ohne_name` ist keine defekte Zeile mehr; Lückenzeilen gelten im Reihenfolgetest wie bisher Fehlerzeilen (Feldwerte frei, Identität verglichen).
+- **Ansprechpartner** mit Funktion (bisher „Position“ am Kunden), am Auftrag als Liste (`web/js/kontakte.js`).
+- **„＋ Neu“** in jeder Auswahl (`web/js/suchwahl.js`, `neuAnlegen` in `web/js/app.js`), in der Lieferung für Position und Lieferschein.
+- **Rollen** frei mit Vorschlägen (Einstellungen › Listen › Kundenrollen), Haken „erhält Protokolle“ je Verbindung.
+- Tests: `tests/stamm_test.mjs`, `tests/server_test_v18.py`, `tests/browser_stamm.py`, `tests/browser_neu_anlegen.py`; angepasst: Kundenplan, Klärung, Übernahme, Simulation, Layout, Import.
+- Noch nicht: „＋ Neu“ für Auftrag und Termin (kommt mit 1.9.0).
+- **Aktualisieren:** zuerst den Server, dann Geräte/App. 1.7.x-Geräte gleichen weiter ab, zeigen aber keine Objektkunden und keine Auftrags-Ansprechpartner; Kundenimport und Klärung nur mit 1.8.0 (auf 1.7.x: doppelte Objekte bzw. stehenbleibende Verbindungen).
+- Abschlussprüfung: Löschungen eines Abgleichpakets werden zuletzt verarbeitet („Verbindungen lösen und löschen“ in einem Paket); Kundenverweise werden auf Typ und Kennung geprüft (400 statt einer blockierten Sichtberechnung).
+
+## Umzug
+
 - Umzug: Hauptprogramm im Repository `Pruefbuch-Host`, Android-App im Repository `pruefbuch-android`; Regeln für die Mitarbeit (`CLAUDE.md`, `MITARBEIT.md`), Tests bei jedem Pull Request, ZIP-Release aus `main`.
 
 ## Version 1.7.0 – 10.12.2026

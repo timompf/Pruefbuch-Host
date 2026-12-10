@@ -2,6 +2,7 @@
 import { hol, liste, S } from './speicher.js';
 import { heute, jahrVon, quartalVon, zahl, sortDe, klein } from './kern.js';
 import { OHNE_VERTRAG, mitVertrag } from './vertrag.js';
+import * as ST from './stamm.js';
 
 export let KAT = null;
 let BASIS = null;
@@ -62,7 +63,10 @@ export function darfTaetig(t, anlage = null) {
 }
 
 /** Auswahllisten: Auslieferungsstand, überschrieben durch die Einstellungen des Administrators */
-export function listen() { const e = hol('listen') || {}; const l = { ...KAT.listen }; for (const [k, v] of Object.entries(e)) if (Array.isArray(v)) l[k] = v; return l; }
+// kundenrolle (1.8.0): Vorschläge, die Rolle ist frei eingebbar
+// terminzweck (1.9.0, Spec B5): Zwecke der Termine im Auftrag (Administrator)
+export const TERMINZWECKE = ['Wartung', 'Inspektion', 'Inbetriebnahme', 'Instandsetzung', 'Störungseinsatz', 'Montage', 'Lieferung', 'Baubesprechung', 'Begehung', 'Abnahme (Sachverständiger)', 'Unterweisung', 'Übergabe', 'Sonstiges'];
+export function listen() { const e = hol('listen') || {}; const l = { kundenrolle: [...ST.ROLLEN], terminzweck: [...TERMINZWECKE], ...KAT.listen }; for (const [k, v] of Object.entries(e)) if (Array.isArray(v)) l[k] = v; return l; }
 /** Kapazität (Ah) aus der Typbezeichnung gängiger Serien: WP7.2-12, NP7-12, SB12-7.2V0 */
 export const akKap = t => { const m = String(t || '').match(/^(?:WP|NP)(\d+(?:\.\d+)?)-12|^SB12-(\d+(?:\.\d+)?)/i); return m ? (m[1] || m[2]) : ''; };
 const AKT = l => l.map(t => ({ t, kap: akKap(t) }));
@@ -103,10 +107,19 @@ export const ERGEBNIS_MELDER = { ok: 'geprüft', mangel: 'Mangel', np: 'nicht pr
 export const typInfo = t => KAT.typen[t] || KAT.typen.BMA;
 export const typName = t => (KAT.typen[t] || {}).name || t;
 export const objektVon = a => a && hol(a.objekt);
-export const kundeVon = a => { const o = objektVon(a); return o && hol(o.kunde); };
+// Stammdaten (1.8.0, Regeln in stamm.js): Kunde ↔ Objekt n:m mit Rolle, Vertragskunde an der Anlage, optionaler Auftragskunde – nie o.kunde direkt lesen
+export const kundenVon = o => ST.kundenDesObjekts(o);
+export const objekteVon = kid => ST.objekteDesKunden(kid, liste('objekt'));
+export const anlagenVon = kid => ST.anlagenDesKunden(kid, liste('anlage'), liste('objekt'));
+export const vertragskundeVon = a => (a && hol(ST.vertragskunde(a))) || null;
+/** Kunde einer Anlage für Anzeige und Gruppierung: Vertragskunde, sonst erster Kunde des Objekts */
+export const kundeVon = a => vertragskundeVon(a) || (a && hol(ST.kundenDesObjekts(objektVon(a))[0]?.kunde || '')) || null;
+/** Auftragskunde, sonst Kunde der ersten Anlage (Vertragskunde bzw. erster Objektkunde) */
+export const auftragskundeVon = au => (au && (hol(au.kunde || '') || kundeVon(hol((Array.isArray(au.anlagen) && au.anlagen[0]) || au.anlage || '')))) || null;
+export const dokumentKunde = ({ art, anlage, auftrag } = {}) => hol(ST.kundeFuerDokument({ art, anlage, auftrag }, hol)) || null;
 export function anlageTitel(a, kurz = false) {
   if (!a) return 'Unbekannte Anlage';
-  const o = objektVon(a), k = o && hol(o.kunde);
+  const o = objektVon(a), k = kundeVon(a);
   const t = `${a.bez || typName(a.typ)}${a.anr ? ' (' + a.anr + ')' : ''}`;
   return kurz ? t : [k?.name, o?.name, t].filter(Boolean).join(' › ');
 }
@@ -115,8 +128,8 @@ export const anlagen = (filter) => liste('anlage', filter).sort((a, b) => sortDe
 export { OHNE_VERTRAG, mitVertrag };   // Regeln in vertrag.js (rein, auch von kundenplan.js/importaenderungen.js genutzt)
 /** Kunden mit Anlagen → Map Kennung → true, wenn mindestens eine Anlage mit Vertrag (einmal rechnen, für viele Kunden verwenden) */
 export function kundenVertrag(objekte = liste('objekt'), anlagen = liste('anlage')) {
-  const ok = new Map(objekte.map(o => [o.id, o.kunde])), m = new Map();
-  for (const a of anlagen) { const k = ok.get(a.objekt) || a.kunde; if (k) m.set(k, m.get(k) === true || mitVertrag(a)); }
+  const ok = new Map(objekte.map(o => [o.id, ST.kundenDesObjekts(o)[0]?.kunde])), m = new Map();   // Vertrag nur über den Vertragskunden (1.8.0); ohne ihn (Altdaten) der Objektkunde
+  for (const a of anlagen) { const k = a.kunde || ok.get(a.objekt); if (k) m.set(k, m.get(k) === true || mitVertrag(a)); }
   return m;
 }
 /** In dieser Sitzung über den Dialog „Neuer Kunde / neue Anlage“ angelegte Kunden: bleiben auch ohne Anlage erreichbar (Arbeit geht nicht verloren) */
@@ -392,6 +405,8 @@ export const auftragFertig = x => x.archiv || x.status === listen().auftragstatu
 /** offene echte Aufträge; interne Aufträge (zu Einsätzen ohne Auftrag) zählen hier nicht */
 export const offeneAuftraege = aid => liste('auftrag', x => (!aid || auftragHat(x, aid)) && !x.intern && !auftragFertig(x));
 /** Anlagen eines Auftrags (seit 1.7.0 mehrere; anlage bleibt die erste) */
+/** Termine, die der Abschluss einer Wartung/Inspektion erledigt: offene Termine der Anlage im Quartal – ohne Auftrags- und Serientermine (1.9.0) */
+export const quartalsTermine = (aid, jahr, quartal) => liste('termin', t => t.anlage === aid && !t.erledigt && !t.auftrag && !t.serie && +t.jahr === +jahr && +t.quartal === +quartal);
 export const auftragAnlagen = au => au?.anlagen?.length ? [...au.anlagen] : au?.anlage ? [au.anlage] : [];
 export const auftragHat = (au, aid) => auftragAnlagen(au).includes(aid);
 /** Vorgänge, die mit einem Auftrag verknüpft sind (Prüfungen wie IBN/Meldertausch und Einsätze), nach Datum */

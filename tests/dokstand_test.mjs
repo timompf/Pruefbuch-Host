@@ -1,0 +1,27 @@
+// Dokumentstände 1.9.0 (Spec B9): Revisionen R01 …, Reihen, doppelte Stände, Quellen je Dokument. Aufruf: node tests/dokstand_test.mjs
+import path from 'path'; import { fileURLToPath, pathToFileURL } from 'url';
+const BASIS = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+const D = await import(pathToFileURL(BASIS + '/web/js/dokstand.js').href);
+let ok = 0, nok = 0; const t = (b, n, x) => { if (b) ok++; else { nok++; console.log('FEHLER', n, x === undefined ? '' : JSON.stringify(x)); } };
+t(D.revText(0) === '' && D.revText(undefined) === '' && D.revText(1) === 'R01' && D.revText(12) === 'R12', 'Revision: Erstausgabe ohne Nummer, dann R01 …');
+const d0 = { id: 'd0', art: 'mgverz', titel: 'Meldegruppenverzeichnis', anlage: 'a1', pruefung: 'p1', kopf: { objekt: 'Halle' }, bloecke: [{ art: 'text', text: 'alt' }], fertig: '2026-12-01', gesperrt: true, pdf: 'f1', name: 'x', unterschriften: { Errichter: { s: 1 } } };
+const n1 = D.neuerStand(d0, { notiz: 'MG 4 ergänzt', von: 'Anna', datum: '2026-12-10' });
+t(n1.rev === 1 && n1.reihe === 'd0' && n1.vorgaenger === 'd0' && n1.fertig === '' && n1.gesperrt === false && n1.pdf === '' && JSON.stringify(n1.unterschriften) === '{}', 'neuer Stand: Entwurf, R01, Reihe = Erstausgabe', n1);
+t(n1.bloecke[0].text === 'alt' && n1.art === 'mgverz' && n1.anlage === 'a1' && n1.titel === 'Meldegruppenverzeichnis', 'Inhalt übernommen');
+t(n1.revisionen.length === 1 && n1.revisionen[0].rev === 1 && n1.revisionen[0].notiz === 'MG 4 ergänzt' && n1.revisionen[0].von === 'Anna', 'Änderungsnotiz als Revisionseintrag', n1.revisionen);
+const n2 = D.neuerStand({ ...n1, id: 'd1', fertig: '2026-12-11' }, { neuErzeugt: { bloecke: [{ art: 'text', text: 'neu' }], kopf: { objekt: 'Halle 2' } }, notiz: '', von: 'Tom', datum: '2026-12-12' });
+t(n2.rev === 2 && n2.reihe === 'd0' && n2.vorgaenger === 'd1' && n2.bloecke[0].text === 'neu' && n2.kopf.objekt === 'Halle 2' && n2.revisionen.length === 2, 'aus den Daten neu erzeugt, Reihe bleibt', n2);
+t(d0.fertig === '2026-12-01' && d0.bloecke[0].text === 'alt', 'alter Stand unverändert');
+const L = D.standListe([d0, { ...n1, id: 'd1', zeit: '1' }, { ...n2, id: 'd2', zeit: '2' }, { ...n2, id: 'd3', zeit: '3' }, { id: 'x1', titel: 'Frei' }]);
+const r = L.find(x => x.reihe === 'd0');
+t(L.length === 2 && ['d2', 'd3'].includes(r.neuester.id) && r.doppelt === true && r.frueher.map(x => x.id).join() === (r.neuester.id === 'd3' ? 'd2' : 'd3') + ',d1,d0', 'Reihe: neuester Stand, frühere (auch der doppelte), doppelt', r.frueher.map(x => x.id));
+t(D.standListe([d0, { ...n1, id: 'd1' }]).find(x => x.reihe === 'd0').doppelt === false, 'nicht doppelt');
+t(D.dateiname('2026-12-10', 'Halle/Süd', 'Meldegruppenverzeichnis', 0) === '2026-12-10-Halle-Sued-Meldegruppenverzeichnis', 'Dateiname Erstausgabe ohne Zusatz', D.dateiname('2026-12-10', 'Halle/Süd', 'Meldegruppenverzeichnis', 0));
+t(D.dateiname('2026-12-10', 'Halle', 'Meldegruppenverzeichnis', 1).endsWith('-R01'), 'Dateiname mit -R01');
+// Quellen je Dokument (Knopf ausgegraut mit Grund)
+const q = (art, i) => D.quellen(art, i);
+t(q('mgverz', { gruppen: 2 }).ok && !q('mgverz', { gruppen: 0 }).ok && /Meldergruppen/.test(q('mgverz', {}).grund), 'Meldegruppenverzeichnis braucht Meldergruppen');
+t(!q('uebergabe', {}).ok && /Übergabe|Unterweisung/.test(q('uebergabe', {}).grund) && q('uebergabe', { uebergabe: true }).ok, 'Übergabebericht braucht Phase Übergabe oder Unterweisung');
+t(!q('unterweisung', {}).ok && q('unterweisung', { unterweisung: true }).ok && /Unterweisung/.test(q('unterweisung', {}).grund), 'Unterweisungsprotokoll braucht Phase Unterweisung');
+t(!q('schallmessung', { messpunkte: 0 }).ok && !q('steuermatrix', {}).ok && !q('maengelbericht', { maengel: 0 }).ok && q('maengelbericht', { maengel: 1 }).ok && q('ibnprotokoll', { ibn: true }).ok, 'übrige Quellen');
+console.log(`Dokumentstände: ${ok} bestanden, ${nok} fehlgeschlagen`); if (nok) process.exit(1);

@@ -8,10 +8,13 @@ import './wischen.js';     // Reiterwechsel per Wischen (seit 1.5.3)
 import './tasten.js';      // Tasten zum Reiterwechsel unten (seit 1.5.5)
 import { S, hol, liste, speichere, loesche, api, beobachte } from './speicher.js';
 import * as F from './fach.js';
+import * as ST from './stamm.js';
 import { anlageAnsicht, posText } from './anlage.js';
 import { pruefungAnsicht, pruefungStarten } from './pruefung.js';
 import { ibnAnsicht } from './ibn.js';
 import { auftragAnsicht } from './auftragsbuch.js';
+import * as PH from './phasen.js';
+import { auftragSeite } from './auftrag.js';
 import { planAnsicht } from './planeditor.js';
 import './matrixmenue.js';
 import { dokumentAnsicht } from './dokumenteditor.js';
@@ -330,8 +333,10 @@ function zeigen(still = false) {
   if (location.hash === '' || location.hash === '#') { location.replace('#/kalender'); return; }      // Startseite ist der Kalender (seit 1.5.4); #/ bleibt die Übersicht
   const weiter = { auftraege: '#/vorgaenge/auftraege', einsaetze: '#/vorgaenge/instandsetzung', maengel: '#/listen' };      // alte Lesezeichen (bis 1.5.2)
   if (weiter[seite]) { if (seite === 'maengel') berichtWaehlen('maengel'); location.replace(weiter[seite]); return; }
+  if (['einsatz', 'pruefung', 'ibn'].includes(seite) && id) { const v = hol(id), z = v && hol(v.auftrag) ? PH.zielRoute(v) : null;   // nur, wenn der Auftrag hier vorhanden ist (beschränkte Sicht)
+    if (z) { location.replace(z + '/' + (unter || ({ einsatz: 'bericht', pruefung: 'schritte' })[seite] || '')); return; } }   // 1.9.0: Vorgänge mit Auftrag sind Phasenreiter
   if (seite === 'vorgaenge' && !VG_ARTEN.hasOwnProperty(id || '')) { location.replace('#/vorgaenge/' + AU.tab); return; }
-  const navZiel = '#/' + ({ einsatz: 'vorgaenge', kunde: '' }[seite] ?? seite ?? '');
+  const navZiel = '#/' + ({ einsatz: 'vorgaenge', auftrag: 'vorgaenge', kunde: '' }[seite] ?? seite ?? '');
   $$('[data-nav]').forEach(a => a.classList.toggle('aktiv', a.dataset.nav === navZiel));
   // Wechsel nur des Unterreiters einer Anlage (z. B. Anlagentechnik › Netzteile): Position halten wie beim Neuzeichnen (seit 1.5.4)
   const pfad = [seite, id, unter].join('/');
@@ -346,12 +351,13 @@ function zeigen(still = false) {
     else if (seite === 'anlage') { anlageAnsicht(el, id, unter || 'uebersicht', teile[3]); btHinweis(el, id); }
     else if (seite === 'pruefung') pruefungAnsicht(el, id, unter);
     else if (seite === 'ibn') ibnAnsicht(el, id, unter);
-    else if (seite === 'auftrag') auftragAnsicht(el, id);
+    else if (seite === 'auftrag') auftragSeite(el, id, unter, teile[3]);
     else if (seite === 'dokument') dokumentAnsicht(el, id);
-    else if (seite === 'plan') { const [pid, qs] = String(id || '').split('?'), q = new URLSearchParams(qs || ''); planAnsicht(el, pid, { springeZu: q.get('melder') || '', marker: q.get('marker') || '', zurueck: q.get('zurueck') || '' }); }
+    else if (seite === 'plan') { const [pid, qs] = String(id || '').split('?'), q = new URLSearchParams(qs || ''); planAnsicht(el, pid, { springeZu: q.get('melder') || '', marker: q.get('marker') || '', zurueck: q.get('zurueck') || '', vorgang: q.get('vorgang') || '' }); }
     else if (seite === 'einsatz') einsatzAnsicht(el, id);
     else if (seite === 'vorgaenge') vorgaengeAnsicht(el, id, unter);
     else if (seite === 'kunde') kundeAnsicht(el, id);
+    else if (seite === 'objekt') import('./objekt.js').then(m => m.objektAnsicht(el, id));
     else if (seite === 'listen') listenAnsicht(el);
     else if (seite === 'kundenimport') kundenImportAnsicht(el);
     else if (seite === 'wiki') wikiAnsicht(el, id);
@@ -389,7 +395,7 @@ function uebersicht(el) {
   let ohneV = 0;   // ausgeblendete Anlagen ohne Wartungsvertrag, die zu Suche und Technikerfilter passen (Legende, Leertext)
   const ausgeblendet = a => !a.ehemalig && !a.zusammengefuehrt && a.vertrag === F.OHNE_VERTRAG;
   for (const a of F.anlagen(a => passt(a) || ausgeblendet(a))) {
-    const o = F.objektVon(a), k = o && hol(o.kunde);
+    const o = F.objektVon(a), k = F.kundeVon(a);
     const text = klein([k?.name, k?.nr, o?.name, F.anschrift(o), a.bez, a.anr, a.techniker, F.typName(a.typ), a.hersteller].join(' '));
     if (s && !s.split(/\s+/).every(w => text.includes(w))) continue;
     if (UE.tech && a.techniker !== UE.tech) continue;
@@ -452,7 +458,7 @@ export async function terminDialog(aid, t = null, datum = '') {
   if (ok) neuZeichnen();
 }
 A.terminPlanen = el => terminDialog(el.dataset.id);
-A.terminBearbeiten = el => terminDialog(hol(el.dataset.id).anlage, hol(el.dataset.id));
+A.terminBearbeiten = async el => { const t = hol(el.dataset.id); if (t?.auftrag || t?.serie) { await (await import('./termine.js')).terminDialog(t); UI.neuZeichnen(); return; } return terminDialog(t.anlage, t); };   // 1.9.0: Auftrags- und Serientermine (Ausnahme, Absage) im Termindialog des Auftrags
 
 // ---------------------------------------------------------------- Kunde, Objekt, Anlage anlegen und bearbeiten
 const KFELD = [['name', 'Kunde (Name)', 'text', { pflicht: true }], ['nr', 'Kundennummer', 'text', { pflicht: true }], ['strasse', 'Straße und Hausnummer', 'text', { pflicht: true }], ['plz', 'PLZ', 'text', { pflicht: true, max: 10 }], ['ort', 'Ort', 'text', { pflicht: true }]];
@@ -484,6 +490,44 @@ export const sollLesen = (d, a = {}) => {
   return { soll: F.sollAus(iv, start), intervall: iv || null, start: iv ? start : null };
 };
 
+// ---------- Eigenständige Anlegen-Dialoge (1.8.0, Spec A5): aus jeder Auswahl „＋ Neu“; Rückgabe: Kennung oder null
+/** Neuen Kunden, neues Objekt bzw. neue Anlage anlegen; vorgabe.name = Suchtext, vorgabe.kunde = Kundenfilter der Auswahl */
+export async function neuAnlegen(art, vorgabe = {}) {
+  if (art === 'kunde') return kundeDialog(vorgabe);
+  if (art === 'objekt') return objektDialog(vorgabe);
+  if (art === 'termin') return (await import('./termine.js')).terminDialog(null, vorgabe);   // 1.9.0 (B11)
+  if (art === 'auftrag') return (await import('./anlage.js')).auftragDialog(null, vorgabe.anlage || '', vorgabe);
+  return anlageDialog(vorgabe);
+}
+export async function kundeDialog({ name = '' } = {}) {
+  let id = null;
+  await dialog('Neuer Kunde', `<div class="raster">${felder(KFELD, { name }, 'nd-')}</div>`, {
+    beiOk: d => { pflicht(d); const k = lesen(d);
+      if (liste('kunde', x => F.kundeAktiv(x) && klein(x.nr) === klein(k.nr)).length && !d._doppelt) { d._doppelt = true; throw new Error(`Die Kundennummer ${k.nr} gibt es schon. Ist das richtig, noch einmal auf „Speichern“ klicken.`); }
+      id = speichere('kunde', null, k); F.NEU_IN_SITZUNG.add(id); }
+  });
+  return id;
+}
+export async function objektDialog({ name = '', kunde = '' } = {}) {
+  let id = null;
+  await dialog('Neues Objekt', `<div class="raster">${kunde ? `<p class="feld breit mut">Verbunden mit ${esc(hol(kunde)?.name || 'dem Kunden')} als Betreiber (auf der Objektseite änderbar).</p>` : ''}${felder(OFELD(), { name }, 'nd-')}</div>`, {
+    beiOk: d => { pflicht(d); id = speichere('objekt', null, { ...lesen(d), ...(kunde ? ST.verbindung(kunde, { rolle: 'Betreiber' }) : {}) }); }
+  });
+  return id;
+}
+export async function anlageDialog({ name = '', kunde = '', objekt = '' } = {}) {
+  let id = null;
+  await dialog('Neue Anlage', `<div class="raster"><div class="feld breit"><span>Objekt</span>${wahlFeld('nd-objekt', 'objekt', objekt, { kunde, pflicht: true })}</div>
+    <div class="feld breit"><span>Vertragskunde</span>${wahlFeld('nd-kunde', 'kunde', kunde, { leer: '– kein Vertragskunde –' })}</div>${felder(AFELD('BMA'), { typ: 'BMA', bez: name, techniker: S.benutzer.name }, 'nd-')}${sollFeld({})}</div>`, {
+    breit: true, beiOk: d => { pflicht(d); const a = lesen(d), plan = sollLesen(d), oid = $('#nd-objekt', d).value;
+      if (!oid) throw new Error('Bitte ein Objekt auswählen (oder mit „＋ Neu“ anlegen).');
+      if (!plan.soll.some(Boolean) && a.vertrag !== 'Kein Wartungsvertrag') throw new Error('Wähle ein Wartungsintervall (ohne Wartungsvertrag: „keine Wartung“ möglich).');
+      if (a.anr && liste('anlage', x => !x.zusammengefuehrt && x.anr && klein(x.anr) === klein(a.anr)).length) throw new Error('Diese Anlagennummer gibt es schon.');
+      id = speichere('anlage', null, { ...a, zeit: a.zeit ? +String(a.zeit).replace(',', '.') : null, objekt: oid, kunde: $('#nd-kunde', d).value || '', soll: plan.soll, intervall: plan.intervall, start: plan.start, gruppen: [], netz: [], steuer: [], seiten: {}, angelegt: heute() }); }
+  });
+  return id;
+}
+
 A.neueAnlage = async el => {
   const html = `<div class="schritt"><h3>1. Kunde</h3><div class="feld breit"><span>Kunde</span>${wahlFeld('nk-k', 'kunde', '', { leer: 'Neuer Kunde', aktion: 'nkKunde', knopf: 'Vorhandenen Kunden auswählen' })}</div><div class="raster" id="nk-kf">${felder(KFELD, {}, 'k-')}</div></div>
     <div class="schritt"><h3>2. Objekt und Ansprechpartner</h3><div class="feld breit" id="nk-ow" hidden><span>Objekt</span>${wahlFeld('nk-o', 'objekt', '', { leer: 'Neues Objekt', aktion: 'nkObjekt', knopf: 'Vorhandenes Objekt auswählen' })}</div><div class="raster" id="nk-of"><div class="feld breit"><button type="button" class="b klein" data-a="wieKunde">wie Kunde</button> <small class="mut">übernimmt Name und Anschrift des Kunden</small></div>${felder(OFELD(), {}, 'o-')}${felder(HFELD, {}, 'o-')}</div></div>
@@ -499,7 +543,7 @@ A.neueAnlage = async el => {
       if (a.anr && liste('anlage', x => !x.zusammengefuehrt && x.anr && klein(x.anr) === klein(a.anr)).length) throw new Error('Diese Anlagennummer gibt es schon.');
       const kid = kid0 || speichere('kunde', null, k);
       if (!kid0) F.NEU_IN_SITZUNG.add(kid);   // neu angelegter Kunde bleibt in dieser Sitzung erreichbar, auch wenn er (noch) keine Anlage hat
-      const oid = oid0 || speichere('objekt', null, { kunde: kid, name: o.name, strasse: o.strasse, plz: o.plz, ort: o.ort, zone: o.zone, kontakte: [{ name: o.hname, telefon: o.htel, email: o.hmail, haupt: true }] });
+      const oid = oid0 || speichere('objekt', null, { ...ST.verbindung(kid, { rolle: 'Betreiber' }), name: o.name, strasse: o.strasse, plz: o.plz, ort: o.ort, zone: o.zone, kontakte: [{ name: o.hname, telefon: o.htel, email: o.hmail, haupt: true }] });
       const aid = speichere('anlage', null, { ...a, zeit: a.zeit ? +a.zeit.replace(',', '.') : null, objekt: oid, kunde: kid, soll, intervall: plan.intervall, start: plan.start, gruppen: [], netz: [], steuer: [], seiten: {}, angelegt: heute() });
       if (kid0 && F.ausblendungAufheben(hol(kid0), hol(aid))) speichere('kunde', kid0, { ausgeblendet: null });   // bewusst neue Anlage mit Vertrag: Kunde nicht mehr ausgeblendet
       return aid;
@@ -510,7 +554,7 @@ A.neueAnlage = async el => {
 A.nkKunde = el => {
   const d = el.closest('dialog'), kid = el.value, of = $('#nk-o', d).closest('.suchwahl');
   $('#nk-kf', d).hidden = !!kid;
-  of.dataset.kunde = kid; $('#nk-ow', d).hidden = !kid || !liste('objekt', o => o.kunde === kid).length;
+  of.dataset.kunde = kid; $('#nk-ow', d).hidden = !kid || !F.objekteVon(kid).length;
   wahlSetzen(of, '');
 };
 /** Objekt „wie Kunde“: Name und Anschrift des gewählten bzw. gerade eingegebenen Kunden übernehmen */
@@ -528,7 +572,7 @@ export async function kundeBearbeiten(kid) {
 }
 export async function objektBearbeiten(oid) {
   const o = hol(oid);
-  if (await dialog('Objekt bearbeiten', `<div class="raster"><div class="feld breit"><button type="button" class="b klein" data-a="wieKunde">wie Kunde</button> <small class="mut">übernimmt Name und Anschrift des Kunden</small></div>${felder([...OFELD(), ['notiz', 'Notiz (nur hier sichtbar)', 'textlang']], o)}</div>`, { beiOk: d => { pflicht(d); const n = lesen(d); speichere('objekt', oid, o.adresseVomKunden && ['strasse', 'plz', 'ort'].some(k => k in n && String(n[k] ?? '') !== String(o[k] ?? '')) ? { ...n, adresseVomKunden: false } : n); } }, d => { d.dataset.kunde = o.kunde; })) neuZeichnen();
+  if (await dialog('Objekt bearbeiten', `<div class="raster"><div class="feld breit"><button type="button" class="b klein" data-a="wieKunde">wie Kunde</button> <small class="mut">übernimmt Name und Anschrift des Kunden</small></div>${felder([...OFELD(), ['notiz', 'Notiz (nur hier sichtbar)', 'textlang']], o)}</div>`, { beiOk: d => { pflicht(d); const n = lesen(d); speichere('objekt', oid, o.adresseVomKunden && ['strasse', 'plz', 'ort'].some(k => k in n && String(n[k] ?? '') !== String(o[k] ?? '')) ? { ...n, adresseVomKunden: false } : n); } }, d => { d.dataset.kunde = F.kundenVon(o)[0]?.kunde || ''; })) neuZeichnen();
 }
 export async function kontaktDialog(oid, i = -1) {
   const o = hol(oid), l = [...(o.kontakte || [])], c0 = i >= 0 ? l[i] : { haupt: !l.length };
@@ -557,9 +601,9 @@ function termineListe(el) {
     <select data-c="teTech"><option value="">Alle Techniker</option>${tech.map(t => `<option ${t === TE.tech ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>
     <label class="check"><input type="checkbox" data-c="teErl" ${TE.erledigt ? 'checked' : ''}> erledigte zeigen</label></div>
     <table class="liste k-termin"><thead><tr><th>Datum</th><th>Quartal</th><th>Art</th><th>Anlage</th><th>Techniker</th><th>Notiz</th><th></th></tr></thead><tbody>
-    ${l.map(t => { const a = hol(t.anlage); return `<tr class="${t.erledigt ? 'erledigt' : ''}"><td>${t.datum ? de(t.datum) : '<i class="mut">ohne Datum</i>'} ${esc(t.zeit || '')}</td><td>${t.quartal ? `Q${t.quartal}/${t.jahr}` : ''}</td><td>${esc(t.art || t.titel || '')}</td>
-      <td>${a ? `<a href="#/anlage/${a.id}">${esc(F.anlageTitel(a))}</a>` : `<b>${esc(t.titel || '')}</b> <span class="mut">(ohne Anlage)</span>`}</td><td>${esc(t.techniker || '')}</td><td>${esc(t.notiz || '')}</td>
-      <td class="aktionen">${F.darf(1) ? `<button class="b klein" data-a="${a ? 'terminBearbeiten' : 'terminEigen'}" data-id="${t.id}">Bearbeiten</button>` : ''}</td></tr>`; }).join('')}</tbody></table>${l.length ? '' : '<p class="leer">Keine Termine.</p>'}`;
+    ${l.map(t => { const a = hol(t.anlage); return `<tr class="${t.erledigt ? 'erledigt' : ''}"><td>${t.datum ? de(t.datum) : '<i class="mut">ohne Datum</i>'} ${esc(t.zeit || '')}</td><td>${t.quartal ? `Q${t.quartal}/${t.jahr}` : ''}</td><td>${esc(t.art || t.titel || '')}${t.serie ? ' <span title="Serientermin" class="mut">↻</span>' : ''}</td>
+      <td>${a ? `<a href="#/anlage/${a.id}">${esc(F.anlageTitel(a))}</a>` : `<b>${esc(t.titel || '')}</b> <span class="mut">(ohne Anlage)</span>`}${(() => { const au = t.auftrag && hol(t.auftrag), v = t.vorgang && hol(t.vorgang); return au ? '<br><small class="te-auftrag">Auftrag ' + `<a href="#/auftrag/${esc(au.id)}/${v ? 'phase-' + esc(v.id) : 'termine'}">${esc(au.nummer || '')}</a>${v ? ` <small class="mut">${esc(PH.PHASENARTEN[PH.phasenArt(v, liste('einsatz', x => x.id === v.id).length ? 'einsatz' : 'pruefung')] || '')}</small>` : ''}` + '</small>' : ''; })()}</td><td>${esc(t.techniker || '')}</td><td title="${esc(t.notiz || '')}">${esc(String(t.notiz || '').length > 60 ? String(t.notiz).slice(0, 57) + '…' : t.notiz || '')}</td>
+      <td class="aktionen">${F.darf(1) ? `<button class="b klein" data-a="${t.auftrag ? 'teBearbZentral' : a ? 'terminBearbeiten' : 'terminEigen'}" data-id="${t.id}">Bearbeiten</button>` : ''}</td></tr>`; }).join('')}</tbody></table>${l.length ? '' : '<p class="leer">Keine Termine.</p>'}`;
 }
 A.terminEigen = el => eigenerTermin(hol(el.dataset.id));
 A.teAb = el => { TE.ab = el.value || '0000'; termineListe(haupt()); };
@@ -621,7 +665,7 @@ A.laufzettelEinlesen = async () => {
     const r = await (await import('./word.js')).wordLesen(await f.arrayBuffer());
     if (r.art !== 'laufzettel') throw new Error('Das ist kein Laufzettel (erwartet: „Grund des Besuches“, „Was soll ausgeführt werden“).');
     const knr = (r.kopf.knr || '').trim(), kd = F.kundeFinden(knr, r.kunde);   // zusammengeführte Kunden nie (1.6.0)
-    const A_ = kd ? F.anlagen(a => F.objektVon(a)?.kunde === kd.id) : [];
+    const A_ = kd ? F.anlagenVon(kd.id) : [];
     const anl = A_.find(a => r.objekt && (r.objekt.includes(a.anr || '§') || r.objekt.toLowerCase().includes((F.objektVon(a)?.name || '§').toLowerCase()))) || A_[0];
     const m = await import('./anlage.js');
     await m.auftragDialog(null, anl?.id || null, { datum: r.datum || heute(), techniker: r.techniker, prioritaet: r.prioritaet, massnahme: r.massnahme, text: r.text, zeit: r.zeit, besonderheiten: r.besonderheiten, material: r.material, grund: r.grund, titel: (r.massnahme || r.text || 'Laufzettel').split('\n')[0].slice(0, 120), status: F.listen().auftragstatus[0] });
@@ -634,3 +678,5 @@ A.kundenImport = () => { location.hash = '#/kundenimport'; };
 A.pruefungNeu = el => { const t = el.dataset.art === 'Inbetriebnahme' ? ['inbetriebnahme'] : el.dataset.art === 'Meldertausch' ? ['wartung', 'inbetriebnahme', 'instandsetzung'] : ['wartung', 'inspektion']; if (!t.some(x => F.darfTaetig(x, hol(el.dataset.id)))) { toast(`Die Tätigkeit „${F.TAETIGKEITEN[t[0]]}“ ist für dich nicht freigegeben.`, 'fehler'); return; } pruefungStarten(el.dataset.id, el.dataset.art); };
 
 boot();
+
+A.teBearbZentral = async el => { const t = hol(el.dataset.id); if (t) { await (await import('./termine.js')).terminDialog(t); UI.neuZeichnen(); } };   // 1.9.0: Termin eines Auftrags mit Zweck, Phase, Serie

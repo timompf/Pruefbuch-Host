@@ -6,7 +6,8 @@ let src = fs.readFileSync(BASIS + '/web/js/fach.js', 'utf8').replace(/^import .*
 src = fs.readFileSync(BASIS + '/web/js/vertrag.js', 'utf8').replace(/^export /gm, '') + '\n' + src;   // reine Regeln aus vertrag.js (fach.js importiert sie)
 const kern = fs.readFileSync(BASIS + '/web/js/kern.js', 'utf8');
 const zahlSrc = kern.match(/export (const zahl[^\n]*|function zahl[\s\S]*?\n})/);
-const pre = `const VG = {}; const DBT = { objekt: [], anlage: [] }; const hol = id => id === 'vorgaben' ? VG : (DBT.kunde || []).find(x => x.id === id) || null; const liste = (art, f) => (DBT[art] || []).filter(x => !f || f(x)); const S = { benutzer: { rolle: 'Administrator' } };
+const pre = `const ST = await import('${pathToFileURL(BASIS + '/web/js/stamm.js').href}');
+const VG = {}; const DBT = { objekt: [], anlage: [] }; const hol = id => id === 'vorgaben' ? VG : Object.values(DBT).flat().find(x => x && x.id === id) || null; const liste = (art, f) => (DBT[art] || []).filter(x => !f || f(x)); const S = { benutzer: { rolle: 'Administrator' } };
 const sortDe = (a, b) => String(a||'').localeCompare(String(b||'')); const klein = s => String(s||'').toLowerCase(); const heute = () => '2026-12-04';
 const jahrVon = d => +String(d).slice(0,4); const quartalVon = d => Math.ceil(+String(d).slice(5,7)/3); const esc = s => s; const de = s => s;
 ${zahlSrc ? zahlSrc[0].replace(/^export /, '') : 'const zahl = v => parseFloat(String(v).replace(",", "."));'}
@@ -130,6 +131,21 @@ F.DBT.pruefung = [{ id: 'pi1', anlage: 'a1', art: 'Inbetriebnahme', auftrag: 'au
 F.DBT.einsatz = [{ id: 'eu1', anlage: 'a2', art: 'unterweisung', auftrag: 'au1', status: 'offen', datum: '2026-12-09' }];
 { const v = F.verknuepft('au1'); t(v.length === 2 && v.some(x => x.anlage === 'a1' && x.art === 'Inbetriebnahme' && x.typ === 'pruefung') && v.some(x => x.anlage === 'a2' && x.art === 'unterweisung' && x.typ === 'einsatz'), 'verknuepft liefert IBN der Anlage 1 und Unterweisung der Anlage 2', v); }
 delete F.DBT.pruefung; delete F.DBT.einsatz;
+// Stammdaten 1.8.0: Wrapper über stamm.js
+{ const D = F.DBT; const altK = D.kunde, altO = D.objekt, altA = D.anlage, altAu = D.auftrag;
+  D.kunde = [{ id: 'kA', name: 'A' }, { id: 'kB', name: 'B' }, { id: 'kC', name: 'C' }];
+  D.objekt = [{ id: 'o1', name: 'Haus', kr_kA: { kunde: 'kA', rolle: 'Eigentümer', protokolle: false }, kr_kB: { kunde: 'kB', rolle: 'Hausverwaltung', protokolle: true } }, { id: 'o2', name: 'Alt', kunde: 'kC' }];
+  D.anlage = [{ id: 'x1', objekt: 'o1', kunde: 'kA', typ: 'BMA', vertrag: 'Vollwartung' }, { id: 'x2', objekt: 'o1', typ: 'BMA' }, { id: 'x3', objekt: 'o2', typ: 'BMA', vertrag: 'Vollwartung' }];
+  D.auftrag = [{ id: 'q1', anlage: 'x1', kunde: 'kC' }, { id: 'q2', anlage: 'x1' }, { id: 'q3', anlagen: ['x3'] }];
+  t(F.kundenVon(D.objekt[0]).map(x => x.kunde).join() === 'kA,kB', 'kundenVon');
+  t(F.objekteVon('kB').map(x => x.objekt.id).join() === 'o1' && F.anlagenVon('kB').map(a => a.id).join() === 'x1,x2', 'objekteVon/anlagenVon über Rolle');
+  t(F.vertragskundeVon(D.anlage[0])?.id === 'kA' && F.vertragskundeVon(D.anlage[1]) === null, 'Vertragskunde');
+  t(F.kundeVon(D.anlage[1])?.id === 'kA' && F.kundeVon(D.anlage[2])?.id === 'kC', 'kundeVon: Vertrag, sonst erster Objektkunde (auch Altdaten)');
+  t(F.auftragskundeVon(D.auftrag[0])?.id === 'kC' && F.auftragskundeVon(D.auftrag[1])?.id === 'kA' && F.auftragskundeVon(D.auftrag[2])?.id === 'kC', 'Auftragskunde (ohne Vertragskunde: Objektkunde)');
+  t(F.dokumentKunde({ art: 'Wartung', anlage: D.anlage[0], auftrag: D.auftrag[0] })?.id === 'kA' && F.dokumentKunde({ art: 'stoerung', anlage: D.anlage[0], auftrag: D.auftrag[0] })?.id === 'kC', 'Dokumentkunde');
+  const m = F.kundenVertrag(); t(m.get('kA') === true && !m.has('kB') && m.get('kC') === true, 'Vertrag nur über Vertragskunden (Altdaten: Objektkunde)', [...m]);
+  t(F.anlageTitel(D.anlage[0]).startsWith('A › Haus'), 'Anlagentitel mit Vertragskunde');
+  D.kunde = altK; D.objekt = altO; D.anlage = altA; if (altAu) D.auftrag = altAu; else delete D.auftrag; }
 console.log(`Fachlogik: ${ok} bestanden, ${nok} fehlgeschlagen`);
 fs.unlinkSync(MOD);
 process.exit(nok ? 1 : 0);

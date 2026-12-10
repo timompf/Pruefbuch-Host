@@ -16,10 +16,10 @@ ABW = {  # Kennung der Abweichungsklasse (Generator) → Beschreibung
     "strasse_abk_standort": "Straße abgekürzt (Standort)", "fabrikat_leer": "Fabrikat leer", "zentrale_leer": "Typ der Zentrale leer", "zone_leer": "Zone leer", "hausnr_leer": "Hausnummer fehlt (Kundenanschrift)",
     "hausnr_leer_standort": "Hausnummer fehlt (Standort)", "anr_fehlt": "Anlagennummer fehlt", "anr_ohne_fuehrende_null": "Anlagennummer ohne führende Null", "anr_fuehrende_null": "Anlagennummer mit führender Null",
     "anr_leerzeichen": "Leerzeichen in der Anlagennummer", "anr_platzhalter": "Platzhalter statt Anlagennummer", "anr_gewechselt": "Anlagennummer gewechselt", "standort_leer": "Standort (Straße/Ort) leer",
-    "objekt_abk": "Objektname abgekürzt", "objekt_umzug": "Objekt mit neuer Anschrift", "kundenanschrift_leer": "Kundenanschrift leer", "kundennr_leer": "Kunden-Nr. fehlt", "nr_fremd": "Kunden-Nr. einer anderen Firma",
+    "objekt_abk": "Objektname abgekürzt", "objekt_umzug": "Objekt mit neuer Anschrift", "kundenanschrift_leer": "Kundenanschrift leer", "kundennr_leer": "Kunden-Nr. fehlt (Kunde wird ohne Nummer angelegt)", "name_leer": "Kundenname fehlt (Ersatzname aus Kürzel/Objekt)", "nr_fremd": "Kunden-Nr. einer anderen Firma",
     "doppelzeile": "doppelte Zeile", "summenzeile": "Summenzeile am Ende", "kurzzeile": "Zeile mit zu wenigen Spalten", "reihenfolge_gemischt": "Zeilen eines Kunden nicht zusammenhängend",
     "wegfall": "Anlage fehlt in der Liste (nicht mehr unter Vertrag)", "kuendigung_laut_datei": "Kündigung laut Datei (Vertrag „Kein Wartungsvertrag“)", "wiederauftauchen": "gekündigte Anlage taucht wieder auf",
-    "defekt_ohne_name": "Fehlerzeile: Kundenname fehlt", "defekt_zeit_negativ": "Fehlerzeile: negative Zeit", "defekt_kundennr_unplausibel": "Fehlerzeile: Kunden-Nr. unplausibel",
+    "defekt_zeit_negativ": "Fehlerzeile: negative Zeit", "defekt_kundennr_unplausibel": "Fehlerzeile: Kunden-Nr. unplausibel",
     "defekt_intervall_unplausibel": "Fehlerzeile: Wartungsintervall unplausibel"}
 
 

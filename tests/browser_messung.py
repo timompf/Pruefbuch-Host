@@ -20,7 +20,7 @@ try:
         mp(1, "Flur EG", "AB 1", 48, 72); mp(2, "Zimmer 3", "AB 2", 40, 70, schlaf=True); mp(3, "Halle", "AB 1", 58, 66)
         L.pruefe("bestanden" in pg.locator("#mp-1").inner_text(), "Punkt 1 bestanden")
         L.pruefe("nicht bestanden" in pg.locator("#mp-2").inner_text() and "nicht bestanden" in pg.locator("#mp-3").inner_text(), "Schlafraum 70 und Abstand < 10 nicht bestanden")
-        pg.check('[data-c="mpGruppe"]'); expect(pg.locator(".inhalt h3")).to_have_count(2); L.gut("Liste nach Alarmierungsbereich gruppiert"); pg.uncheck('[data-c="mpGruppe"]')
+        pg.check('[data-c="mpGruppe"]'); expect(pg.locator(".inhalt h3:not(#ib-schallpunkte h3)")).to_have_count(2); L.gut("Liste nach Alarmierungsbereich gruppiert"); pg.uncheck('[data-c="mpGruppe"]')
         pg.click('[data-a="mpBearb"][data-id="%s"]' % [m for m in liste(pg, "messpunkt") if m["nr"] == "3"][0]["id"]); pg.check("dialog[open] #mp-ueberschrieben"); ok(pg)
         expect(pg.locator("dialog[open]")).to_contain_text("Bemerkung"); L.gut("Überschreiben verlangt eine Bemerkung")
         pg.fill("dialog[open] #mp-bem", "Maschinenlärm nur tagsüber, nachts Halle leer"); ok(pg); pg.wait_for_selector("dialog[open]", state="detached")
