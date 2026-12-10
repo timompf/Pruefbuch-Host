@@ -405,6 +405,8 @@ export const auftragFertig = x => x.archiv || x.status === listen().auftragstatu
 /** offene echte Aufträge; interne Aufträge (zu Einsätzen ohne Auftrag) zählen hier nicht */
 export const offeneAuftraege = aid => liste('auftrag', x => (!aid || auftragHat(x, aid)) && !x.intern && !auftragFertig(x));
 /** Anlagen eines Auftrags (seit 1.7.0 mehrere; anlage bleibt die erste) */
+/** Termine, die der Abschluss einer Wartung/Inspektion erledigt: offene Termine der Anlage im Quartal – ohne Auftrags- und Serientermine (1.9.0) */
+export const quartalsTermine = (aid, jahr, quartal) => liste('termin', t => t.anlage === aid && !t.erledigt && !t.auftrag && !t.serie && +t.jahr === +jahr && +t.quartal === +quartal);
 export const auftragAnlagen = au => au?.anlagen?.length ? [...au.anlagen] : au?.anlage ? [au.anlage] : [];
 export const auftragHat = (au, aid) => auftragAnlagen(au).includes(aid);
 /** Vorgänge, die mit einem Auftrag verknüpft sind (Prüfungen wie IBN/Meldertausch und Einsätze), nach Datum */

@@ -18,7 +18,7 @@ export function vorkommen(regel, ab, ohne = []) {
   if (bis > grenze) throw new Error('Eine Serie umfasst höchstens 2 Jahre.');
   const n = regel.art === 'nwochen' ? +regel.n : 1;
   if (regel.art === 'nwochen' && !(Number.isInteger(n) && n >= 2 && n <= 52)) throw new Error('Bitte alle 2 bis 52 Wochen angeben.');
-  const tage = (regel.tage || []).filter(x => x >= 1 && x <= 7).length ? [...new Set(regel.tage)].sort() : [wtag(start)];
+  const gt = (regel.tage || []).filter(x => Number.isInteger(x) && x >= 1 && x <= 7), tage = gt.length ? [...new Set(gt)].sort() : [wtag(start)];
   const aus = new Set(ohne), out = []; let z = 0;   // z zählt alle Vorkommen, auch abgesagte (das Ende der Serie bleibt)
   const nimm = d => { const s = iso(d); if (d >= start && d <= bis) { z++; if (!aus.has(s)) out.push(s); } };
   if (regel.art === 'taeglich') for (let d = start; d <= bis && (!anzahl || z < anzahl); d = plus(d, 1)) nimm(d);
@@ -40,18 +40,24 @@ export function vorkommen(regel, ab, ohne = []) {
   return out;
 }
 const tagVor = s => iso(plus(tag(s), -1));
-/** „Dieser und alle folgenden“: Serie am Datum teilen. Erledigte und einzeln geänderte Vorkommen (ausnahme) bleiben; ohne neue Regel gilt die alte bis zu ihrem Ende.
- *  → { alteSerie, neueSerie (ohne id), loeschen: [Termin-Kennungen], anlegen: [Daten] } */
-export function serieTeilen(serie, termine, abDatum, neueRegel = null, ausgelassen = []) {
-  const alt = vorkommen(serie.regel, serie.ab);
-  const regel = neueRegel || { ...serie.regel, ende: { datum: alt[alt.length - 1] || abDatum } };
-  const eigene = termine.filter(t => t.serie === serie.id && !t.weg);
-  const bleibt = t => t.erledigt || t.ausnahme;
-  const loeschen = eigene.filter(t => (t.serieDatum || t.datum) >= abDatum && !bleibt(t)).map(t => t.id);
-  const belegt = new Set(eigene.filter(t => (t.serieDatum || t.datum) >= abDatum && bleibt(t)).map(t => t.serieDatum || t.datum));
-  const anlegen = vorkommen(regel, abDatum, ausgelassen).filter(d => !belegt.has(d));
-  const { id, ...rest } = serie;
-  return { alteSerie: { ...serie, regel: { ...serie.regel, ende: { datum: tagVor(abDatum) } } }, neueSerie: { ...rest, ab: abDatum, regel }, loeschen, anlegen };
+const tageZwischen = (a, b) => Math.round((tag(b) - tag(a)) / 864e5);
+const verschiebe = (d, n) => iso(plus(tag(d), n));
+/** „Dieser und alle folgenden“: Serie am Datum teilen. Erledigte und einzeln geänderte Vorkommen (ausnahme) bleiben und hängen an der neuen Serie (umhaengen).
+ *  o.neuAb: neues Datum des bearbeiteten Vorkommens – Wochentage und Ende wandern um denselben Abstand; o.ohne: Kennung des bearbeiteten Vorkommens (wird neu angelegt).
+ *  → { alteSerie, neueSerie (ohne id), loeschen: [Termin-Kennungen], anlegen: [Daten], umhaengen: [{ id, serieDatum }], auslassen: [Daten der neuen Serie] } */
+export function serieTeilen(serie, termine, abDatum, neueRegel = null, ausgelassen = [], o = {}) {
+  const alt = vorkommen(serie.regel, serie.ab), d = o.neuAb ? tageZwischen(abDatum, o.neuAb) : 0, neuAb = o.neuAb || abDatum;
+  const wt = x => ((x - 1 + d) % 7 + 7) % 7 + 1;
+  const regel = neueRegel || { ...serie.regel, ...(serie.regel.tage?.length && d ? { tage: serie.regel.tage.map(wt) } : {}), ende: { datum: verschiebe(alt[alt.length - 1] || abDatum, d) } };
+  const eigene = termine.filter(t => t.serie === serie.id && !t.weg && (t.serieDatum || t.datum) >= abDatum);
+  const bleibt = t => (t.erledigt || t.ausnahme) && t.id !== o.ohne;
+  const loeschen = eigene.filter(t => !bleibt(t)).map(t => t.id);
+  const umhaengen = eigene.filter(bleibt).map(t => ({ id: t.id, serieDatum: verschiebe(t.serieDatum || t.datum, d) }));
+  const auslassen = ausgelassen.filter(x => x >= abDatum).map(x => verschiebe(x, d));
+  const belegt = new Set(umhaengen.map(x => x.serieDatum));
+  const anlegen = vorkommen(regel, neuAb, auslassen).filter(x => !belegt.has(x));
+  const rest = Object.fromEntries(Object.entries(serie).filter(([k]) => k !== 'id' && !/^al_/.test(k)));   // Absagen gelten verschoben über auslassen
+  return { alteSerie: { ...serie, regel: { ...serie.regel, ende: { datum: tagVor(abDatum) } } }, neueSerie: { ...rest, ab: neuAb, regel }, loeschen, anlegen, umhaengen, auslassen };
 }
 /** Ausgelassene (abgesagte) Daten einer Serie aus den Feldern al_<JJJJMMTT> */
 export const ausgelassen = serie => Object.entries(serie || {}).filter(([k, v]) => /^al_\d{8}$/.test(k) && v).map(([k]) => `${k.slice(3, 7)}-${k.slice(7, 9)}-${k.slice(9, 11)}`);

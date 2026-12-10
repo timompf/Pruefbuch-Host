@@ -141,7 +141,7 @@ def a_meinegeraete(ctx, ids):
         return [x.strip() for x in pg.locator("#einh h2, #einh h3").all_inner_texts()]
     gehe(pg, "#/einstellungen", 0.6)
     t = [x.strip() for x in pg.locator(".seitenmenue a").all_inner_texts()]
-    pruef(t == ["Konto & Geräte", "E-Mail", "Synchronisierung", "Benutzer", "Auswahllisten", "Anlagentypen", "Vorgaben", "Importvorlagen", "Dokumente", "Server und Sicherung", "Datenübernahme", "Darstellung", "Über"], "Reiter der Einstellungen in neuer Ordnung", t)
+    pruef(t == ["Konto & Geräte", "E-Mail", "Synchronisierung", "Benutzer", "Auswahllisten", "Anlagentypen", "Vorgaben", "Checklisten", "Importvorlagen", "Dokumente", "Server und Sicherung", "Datenübernahme", "Darstellung", "Über"], "Reiter der Einstellungen in neuer Ordnung", t)
     k = kopf(""); pruef(k[:3] == ["Mein Konto", "Passwort ändern", "Automatisch abmelden"] and all(x in k for x in ("Meine Geräte", "Smartphone koppeln", "Meine gekoppelten Geräte", "Meine angemeldeten Geräte", "Dieses Gerät", "Gerät weitergeben")), "Konto & Geräte: Konto, Passwort, Abmelden, Geräte", k)
     gehe(pg, "#/einstellungen/geraet", 0.8); pruef(pg.locator(".seitenmenue a.aktiv").inner_text().strip() == "Konto & Geräte" and pg.locator("#einh h2", has_text="Meine Geräte").count() == 1, "alte Adresse …/geraet zeigt Konto & Geräte")
     k = kopf("darstellung"); pruef(k == ["Darstellung"] and pg.locator('#einh [data-c="gtDesign"]').count() == 3 and pg.locator("#einh select, #einh input, #einh button").count() == 3, "Darstellung: nur Farbmodus, Design, Form", k)

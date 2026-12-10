@@ -61,6 +61,30 @@ try:
         S2 = sorted([x for x in termine(pg) if x.get("serie")], key=lambda x: (x["datum"], x.get("zeit", "")))
         L.pruefe([x["datum"] for x in S2] == ["2027-01-04", "2027-01-07", "2027-01-11"], "keine Doppelten, abgesagter Termin kommt nicht zurück", [(x["datum"], x.get("zeit")) for x in S2])
         L.pruefe(S2[0]["techniker"] == "Tom Tech" and S2[2]["techniker"] == "Tom Tech" and S2[1]["zeit"] == "12:00", "folgende übernehmen den Techniker, die Ausnahme bleibt", [(x["datum"], x.get("techniker"), x.get("zeit")) for x in S2])
+        # Abschlussprüfung I1: „dieser und alle folgenden“ mit neuem Datum – Wochentag wandert mit, nichts doppelt, Ausnahme bleibt
+        pg.goto(U.host + "/#/auftrag/au5/termine"); pg.wait_for_selector("#au-termine")
+        pg.click('[data-a="teNeu"]'); pg.wait_for_selector("dialog[open] #te-art")
+        pg.fill("dialog[open] #te-art", "Begehung"); pg.fill("dialog[open] #te-datum", "2027-03-01")
+        pg.select_option("dialog[open] #te-wdh", "woechentlich"); pg.check('dialog[open] #te-tage input[value="1"]'); pg.fill("dialog[open] #te-anzahl", "4"); ok(pg)
+        warte(pg, "document.querySelector('#au-termine').innerText.includes('22.03.2027')")
+        B = sorted([x for x in termine(pg) if x.get("art") == "Begehung"], key=lambda x: x["datum"])
+        pg.click('#au-termine tr[data-termin="%s"] [data-a="teBearb"]' % B[3]["id"]); pg.wait_for_selector("dialog[open] #te-datum")
+        pg.fill("dialog[open] #te-datum", "2027-03-23"); pg.locator("dialog[open]").last.locator('button[value="ok"]').click()
+        pg.wait_for_selector('dialog[open] button[value="einzeln"]'); pg.click('dialog[open] button[value="einzeln"]'); warte(pg, "!document.querySelector('dialog[open]')")
+        pg.click('#au-termine tr[data-termin="%s"] [data-a="teBearb"]' % B[1]["id"]); pg.wait_for_selector("dialog[open] #te-datum")
+        pg.fill("dialog[open] #te-datum", "2027-03-10"); pg.locator("dialog[open]").last.locator('button[value="ok"]').click()
+        pg.wait_for_selector('dialog[open] button[value="folgende"]'); pg.click('dialog[open] button[value="folgende"]'); warte(pg, "!document.querySelector('dialog[open]')")
+        pg.wait_for_timeout(400)
+        B2 = sorted([x["datum"] for x in termine(pg) if x.get("art") == "Begehung"])
+        L.pruefe(B2 == ["2027-03-01", "2027-03-10", "2027-03-17", "2027-03-23"], "folgende mit neuem Datum: Mittwoch-Serie, Ausnahme bleibt, nichts doppelt", B2)
+        # I2: Serientermin aus der Anlage öffnet den Termindialog des Auftrags
+        pg.goto(U.host + "/#/anlage/a1/termine"); pg.wait_for_timeout(600)
+        t0 = [x for x in termine(pg) if x.get("art") == "Begehung"][0]
+        pg.evaluate("async id => { const k = await import('./js/kern.js'); const b = document.createElement('button'); b.dataset.id = id; k.A.terminBearbeiten(b); }", t0["id"])
+        pg.wait_for_selector("dialog[open] #te-art"); L.gut("Serientermin außerhalb des Auftrags: Dialog mit Zweck/Phase/Serie"); pg.keyboard.press("Escape")
+        # I3: Abschluss einer Wartung erledigt keine Auftrags- und Serientermine
+        n = pg.evaluate("async () => { const s = await import('./js/speicher.js'), F = await import('./js/fach.js'); s.speichere('termin', 'tq1', { anlage: 'a1', jahr: 2027, quartal: 1, datum: '2027-02-01', art: 'Wartung' }); return F.quartalsTermine('a1', 2027, 1).map(t => t.id); }")
+        L.pruefe(n == ["tq1"], "Wartungsabschluss betrifft nur Termine ohne Auftrag/Serie", n)
         # zentrale Terminübersicht
         pg.goto(U.host + "/#/termine"); pg.wait_for_selector("table.k-termin")
         z = pg.locator("table.k-termin tr", has_text="Baubesprechung").inner_text()

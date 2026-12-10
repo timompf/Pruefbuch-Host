@@ -73,6 +73,14 @@ try:
     U.sync(U.host, U.tok["tom"], {"id": "eck", "art": "einsatz", "basis": b0, "felder": {"ck_u_alarm_pm": {"an": False, "grund": "kein PMS"}, "ck_fb1": {"an": True, "text": "Punkt Gerät B", "gruppe": "", "frei": True}}})
     e = alle(U, U.A)["eck"]["d"]
     pruefe(e.get("ck_u_fw_fbf", {}).get("an") is True and e.get("ck_u_alarm_pm", {}).get("grund") == "kein PMS" and e.get("ck_fa1") and e.get("ck_fb1"), "zwei Geräte: Haken und freie Punkte beider bleiben", e)
+    # ---------------- Abschlussprüfung C2: Umzug – Aufgaben stehen im Export vor ihrer Phase und gehen nicht verloren
+    EXP = {"app": "BMA Servicebuch", "version": "1.9.0", "daten": [
+        {"id": "ag_zz", "art": "aufgabe", "d": {"auftrag": "auU", "vorgang": "eU", "anlage": "a1", "titel": "Umzugsaufgabe"}},
+        {"id": "auU", "art": "auftrag", "d": {"anlage": "a1", "anlagen": ["a1"], "nummer": "U-1"}},
+        {"id": "eU", "art": "einsatz", "d": {"anlage": "a1", "auftrag": "auU", "art": "errichtung", "datum": "2026-12-01"}}]}
+    st, x = req(U.host, "/api/import/servicebuch", EXP, U.A)
+    D = alle(U, U.A)
+    pruefe(st == 200 and D.get("ag_zz", {}).get("d", {}).get("titel") == "Umzugsaufgabe" and "eU" in D, "Servicebuch-Import übernimmt Aufgaben vor ihrer Phase", (st, x))
 finally:
     U.ende()
 # ---------------- Umstellung phasen19: To-dos eines Vorgangs mit Auftrag → Aufgaben (einmalig, nur am Server)

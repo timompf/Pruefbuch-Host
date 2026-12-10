@@ -61,9 +61,9 @@ const TEILE = {
 };
 const nurLesen = d => d.querySelectorAll('button, input, select').forEach(x => { if (x.tagName === 'BUTTON' && !/Nachweis|PDF/.test(x.textContent)) x.remove(); else x.disabled = true; });
 function notizen(d, nart, titel, hilfe) {
-  const v = hol(PH_.id), N = NO.notizenAusPruefung(v).filter(n => n.art === nart), ed = darf();
+  const v = hol(PH_.id), N = NO.notizenAusPruefung(v).filter(n => n.art === nart || (nart === 'frei' && n.art === 'todo')), ed = darf();   // To-dos (z. B. von Geräten vor 1.9.0) bleiben unter Notizen sichtbar
   d.innerHTML = `<div class="karte" id="ph-${nart}"><h3>${esc(titel)} <small class="mut">${N.length}</small></h3><p class="mut klein">${esc(hilfe)}</p>
-    ${N.length ? `<ul class="notizliste">${N.map(n => `<li>${esc(n.text)} <small class="mut">${esc(n.von || '')} ${de(n.ts)}</small>${ed ? ` <button class="b mini" data-a="phNotizWeg" data-id="${esc(n.id)}">löschen</button>` : ''}</li>`).join('')}</ul>` : '<p class="leer">Noch nichts eingetragen.</p>'}
+    ${N.length ? `<ul class="notizliste">${N.map(n => `<li>${n.art === 'todo' ? `<span class="marke gelb">To-do${n.erledigt ? ' erledigt' : ''}</span> ` : ''}${esc(n.text)} <small class="mut">${esc(n.von || '')} ${de(n.ts)}</small>${ed ? ` <button class="b mini" data-a="phNotizWeg" data-id="${esc(n.id)}">löschen</button>` : ''}</li>`).join('')}</ul>` : '<p class="leer">Noch nichts eingetragen.</p>'}
     ${ed ? `<div class="notizneu"><textarea id="ph-notiz" rows="2" maxlength="2000" placeholder="${nart === 'protokoll' ? 'Bemerkung fürs Protokoll …' : 'Notiz …'}"></textarea><button class="b" data-a="phNotiz" data-art="${nart}">＋ Eintragen</button></div>` : ''}</div>`;
 }
 A.phNotiz = el => {

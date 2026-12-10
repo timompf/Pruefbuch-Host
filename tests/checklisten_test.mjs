@@ -43,4 +43,15 @@ t(zur.length === 2 && zur[0].punkte[0].kat === 'P' && zur[0].punkte[0].norm === 
 t(C.ausText('# A\nP: x')[0].punkte[0].id === C.ausText('# A\nP: x\nE: y')[0].punkte[0].id, 'Kennung bleibt bei unverändertem Punkt');
 t(wirft(() => C.ausText('P: ohne Gruppe'), /Gruppe/) && wirft(() => C.ausText('# A\nX: falsch'), /Kategorie/), 'Eingabe geprüft');
 t(C.vorgabeFuer('unterweisung', 'bma', {}) === C.VORGABE.unterweisung.bma && C.vorgabeFuer('unterweisung', 'bma', { unterweisung: { bma: zur } }) === zur, 'eigene Vorgabe ersetzt die mitgelieferte');
+// Abschlussprüfung C1: festgeschriebene Phase hängt nicht mehr an der Vorgabe; Speichern der Vorgabe behält die Kennungen
+{ const v0 = { ...C.punktFeld(pP.id, { an: false, grund: 'x' }), ...C.punktFeld(pE.id, { an: true }) };
+  const fest0 = { ...v0, ...C.festschreiben(v0, U) };
+  t(fest0.ckfest === true, 'Festschreiben setzt ckfest');
+  const neu = C.ausText('# Ganz andere Gruppe\nP: Neuer Pflichtpunkt');
+  const S2 = C.checklisteStand(fest0, neu), P2 = S2.flatMap(g => g.punkte);
+  t(P2.find(p => p.text === pP.text)?.an === false && P2.find(p => p.text === pE.text)?.an === true && !P2.some(p => p.text === 'Neuer Pflichtpunkt'), 'festgeschriebene Phase: Stand nur aus den Feldern, neue Vorgabe wirkt nicht', P2.map(p => [p.text, p.an]));
+  t(S2[0].gruppe === U[0].gruppe, 'Gruppen in der festgeschriebenen Reihenfolge', S2.map(g => g.gruppe));
+  t(JSON.stringify(C.festschreiben(fest0, neu)) === JSON.stringify(Object.fromEntries(Object.entries(fest0).filter(([k]) => k.startsWith('ck')))), 'erneutes Festschreiben (Revision) ändert nichts');
+  const wieder = C.ausText(C.alsText(U), U);
+  t(wieder.flatMap(g => g.punkte).map(p => p.id).join() === U.flatMap(g => g.punkte).map(p => p.id).join(), 'Vorgabe unverändert gespeichert: Kennungen bleiben', wieder[0].punkte.map(p => p.id)); }
 console.log(`Checklisten: ${ok} bestanden, ${nok} fehlgeschlagen`); if (nok) process.exit(1);

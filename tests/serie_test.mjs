@@ -36,4 +36,14 @@ t(R.auslassFeld('2026-12-11') === 'al_20261211' && j(R.ausgelassen({ al_20261211
 { const se = { id: 's2', regel: { art: 'woechentlich', tage: [1, 4], ende: { anzahl: 4 } }, ab: '2027-01-04' };
   const r = R.serieTeilen(se, [], '2027-01-04', null, ['2027-01-14']);
   t(j(r.anlegen) === '2027-01-04 2027-01-07 2027-01-11', 'Teilen nach Absage: Serie endet wie vorher, kein Ersatztermin', r.anlegen); }
+// Abschlussprüfung I1: „dieser und alle folgenden“ mit neuem Datum – Wochentag wandert mit, nichts doppelt, nichts verloren; gebliebene Vorkommen hängen an der neuen Serie
+{ const se = { id: 's3', regel: { art: 'woechentlich', tage: [1], ende: { anzahl: 6 } }, ab: '2027-01-04' };
+  const T3 = R.vorkommen(se.regel, se.ab).map((d, i) => ({ id: 'v' + i, serie: 's3', datum: d, serieDatum: d }));
+  T3[4].ausnahme = true; T3[4].datum = '2027-02-02';
+  const r = R.serieTeilen(se, T3, '2027-01-18', null, [], { neuAb: '2027-01-20', ohne: 'v2' });
+  t(j(r.loeschen) === 'v2 v3 v5' && j(r.anlegen) === '2027-01-20 2027-01-27 2027-02-10', 'verschoben: Termine der neuen Serie ohne Doppel zur Ausnahme', [r.loeschen, r.anlegen]);
+  t(JSON.stringify(r.umhaengen) === '[{"id":"v4","serieDatum":"2027-02-03"}]' && r.neueSerie.regel.tage[0] === 3 && r.neueSerie.ab === '2027-01-20' && r.neueSerie.regel.ende.datum === '2027-02-10', 'Ausnahme hängt an der neuen Serie, Wochentag und Ende verschoben', [r.umhaengen, r.neueSerie]);
+  const r2 = R.serieTeilen(se, T3, '2027-01-18', null);
+  t(JSON.stringify(r2.umhaengen) === '[{"id":"v4","serieDatum":"2027-02-01"}]', 'ohne neues Datum: gebliebene Vorkommen hängen ebenfalls um', r2.umhaengen);
+  t(j(R.vorkommen({ art: 'woechentlich', tage: [0, 8, 2], ende: { anzahl: 2 } }, '2027-01-04')) === '2027-01-05 2027-01-12', 'ungültige Wochentage verworfen'); }
 console.log(`Serien: ${ok} bestanden, ${nok} fehlgeschlagen`); if (nok) process.exit(1);
