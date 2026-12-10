@@ -5,6 +5,8 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+- **Plan 1.9.0** (`docs/superpowers/plans/2026-12-10-auftragsphasen-1.9.0-plan.md`) und Entwurf ergänzt um B9 Dokumente einzeln + Revisionsstände, B10 Checklisten Unterweisung/Übergabe (Vorgabe BMA aus Recherche, Kategorien P/P-TAB/E), B11 „＋ Neu“ für Auftrag/Termin. Noch kein Code.
+
 ## Version 1.8.0 – Stammdaten Kunde, Objekt, Anlage
 
 Entwurf `docs/superpowers/specs/2026-12-10-stammdaten-auftragsphasen-design.md` (Teil A), Plan `docs/superpowers/plans/2026-12-10-stammdaten-1.8.0-plan.md`. Branch `feature/1.8.0-stammdaten`.
