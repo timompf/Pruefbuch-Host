@@ -34,7 +34,7 @@ export function anlageAnsicht(el, id, reiter, unter) {
 
 // ---------------------------------------------------------------- Übersicht
 function uebersicht(c, a) {
-  const o = F.objektVon(a), k = o && hol(o.kunde), jj = new Date().getFullYear();
+  const o = F.objektVon(a), k = F.kundeVon(a), jj = new Date().getFullYear();
   const pr = F.pruefungenVon(a.id).filter(F.gueltig)[0], te = liste('termin', t => t.anlage === a.id && !t.erledigt && t.datum >= heute()).sort((x, y) => sortDe(x.datum, y.datum))[0];
   const ed = F.darf(1);
   c.innerHTML = `<div class="kacheln">
@@ -47,11 +47,12 @@ function uebersicht(c, a) {
       return `<details class="karte plauskarte" data-plaus="${a.id}" ${offen || PLAUS_AUF.has(a.id) ? 'open' : ''}><summary>⚠ Hinweise der Plausibilitätsprüfung: ${an.length + ne.length}${offen ? `, davon ${offen} nicht bestätigt` : ', alle als zulässige Abweichung bestätigt'}</summary>${plausHtml(an, a.abw, 'a:' + a.id, !ed)}
       ${ne.map(h => plausHtml([h], (a.netz || []).find(n => n.id === h.netz)?.abw, `n:${a.id}:${h.netz}`, !ed)).join('')}</details>`; })()}
     <div class="spalten">
-    <div class="karte"><div class="titelzeile"><h2>Kunde</h2>${ed && k ? `<button class="b klein" data-a="kundeBearb" data-id="${k.id}">Bearbeiten</button>` : ''}</div>
+    <div class="karte"><div class="titelzeile"><h2>Vertragskunde</h2><div class="knopfreihe">${ed && k ? `<button class="b klein" data-a="kundeBearb" data-id="${k.id}">Bearbeiten</button>` : ''}${ed ? '<button class="b klein" data-a="anVertragskunde">ändern</button>' : ''}</div></div>
       <dl class="daten">${[['Name', k?.name], ['Kundennummer', k?.nr], ['Anschrift', F.anschrift(k)]].map(([t, v]) => `<dt>${t}</dt><dd>${esc(v || '–')}</dd>`).join('')}</dl>${k ? `<p><a href="#/kunde/${k.id}">Kundenseite: alle Objekte, Adressen und Ansprechpartner</a></p>` : ''}${k?.notiz ? `<p class="notiz">${esc(k.notiz)}</p>` : ''}
+      ${(() => { const KL = F.kundenVon(o); return KL.length ? `<h3>Kunden des Objekts</h3><ul class="schlicht" id="an-kunden">${KL.map(v => `<li><a href="#/kunde/${esc(v.kunde)}">${esc(hol(v.kunde)?.name || '–')}</a> <span class="marke grau">${esc(v.rolle)}</span>${v.protokolle ? ' <small class="mut">erhält Protokolle</small>' : ''}</li>`).join('')}</ul>` : '<ul class="schlicht" id="an-kunden"><li class="mut">Kein Kunde mit dem Objekt verbunden.</li></ul>'; })()}
       ${F.darf(2) && k ? `<button class="b mini gefahr" data-a="kundeLoeschen" data-id="${k.id}">Kunde löschen</button>` : ''}</div>
-    <div class="karte"><div class="titelzeile"><h2>Objekt</h2>${ed && o ? `<button class="b klein" data-a="objektBearb" data-id="${o.id}">Bearbeiten</button>` : ''}</div>
-      <dl class="daten">${[['Name', o?.name], ['Straße', o?.strasse], ['PLZ / Ort', [o?.plz, o?.ort].filter(Boolean).join(' ')], ['Fahrzone', o?.zone]].map(([t, v]) => `<dt>${t}</dt><dd>${esc(v || '–')}</dd>`).join('')}</dl>
+    <div class="karte"><div class="titelzeile"><h2>Objekt</h2><div class="knopfreihe">${ed && o ? `<button class="b klein" data-a="objektBearb" data-id="${o.id}">Bearbeiten</button>` : ''}${ed ? '<button class="b klein" data-a="anObjekt">ändern</button>' : ''}</div></div>
+      <dl class="daten">${[['Name', o?.name], ['Straße', o?.strasse], ['PLZ / Ort', [o?.plz, o?.ort].filter(Boolean).join(' ')], ['Fahrzone', o?.zone]].map(([t, v]) => `<dt>${t}</dt><dd>${esc(v || '–')}</dd>`).join('')}</dl>${o ? `<p><a href="#/objekt/${o.id}">Objektseite: Kunden mit Rolle und alle Anlagen</a></p>` : ''}
       <h3>Ansprechpartner</h3><ul class="kontakte">${(o?.kontakte || []).filter(x => x.name || x.telefon || x.email).map((x, i) => `<li><span><b>${x.haupt ? '★ ' : ''}${esc(x.name || '')}</b></span><span>${esc(x.funktion || '')}</span><span>${x.telefon ? `<a href="tel:${esc(x.telefon)}">${esc(x.telefon)}</a>` : ''}</span><span>${x.email ? `<a href="mailto:${esc(x.email)}">${esc(x.email)}</a>` : ''}</span><span>${ed ? `<button class="b mini" data-a="kontaktBearb" data-o="${o.id}" data-i="${(o.kontakte || []).indexOf(x)}">Bearbeiten</button>` : ''}</span></li>`).join('') || '<li class="mut">keine</li>'}</ul>
       ${ed && o ? `<button class="b klein" data-a="kontaktNeu" data-o="${o.id}">＋ Ansprechpartner</button>` : ''}${o?.notiz ? `<p class="notiz">${esc(o.notiz)}</p>` : ''}
       ${F.darf(2) && o ? ` <button class="b mini gefahr" data-a="objektLoeschen" data-id="${o.id}">Objekt löschen</button>` : ''}</div>
@@ -90,16 +91,15 @@ export async function anlageBearbeiten(id = AID) {
   })) UI.neuZeichnen();
 }
 A.anlageBearb = el => anlageBearbeiten(el?.dataset?.id || AID);
-A.kundeLoeschen = async el => {
-  const k = hol(el.dataset.id), ob = liste('objekt', o => o.kunde === k.id);
-  if (ob.some(o => liste('anlage', x => x.objekt === o.id).length)) { toast('Der Kunde hat noch Anlagen. Bitte zuerst die Anlagen löschen oder einem anderen Objekt zuordnen.', 'fehler'); return; }
-  if (!await frage('Kunde löschen', `„${k.name}“ mit ${mehrzahl(ob.length, 'Objekt', 'Objekten')} löschen?`, 'Löschen')) return;
-  ob.forEach(o => loesche(o.id)); loesche(k.id); location.hash = '#/';
+A.kundeLoeschen = async el => (await import('./objekt.js')).loeschenMitVerweisen('kunde', el.dataset.id);
+A.objektLoeschen = async el => (await import('./objekt.js')).loeschenMitVerweisen('objekt', el.dataset.id);
+A.anVertragskunde = async () => {
+  const a = hol(AID), SW = await import('./suchwahl.js');
+  if (await dialog('Vertragskunde', `<div class="feld breit"><span>Kunde mit dem Wartungsvertrag dieser Anlage</span>${SW.wahlFeld('an-vk', 'kunde', a.kunde || '', { leer: '– kein Vertragskunde –' })}</div>`, { beiOk: d => { speichere('anlage', AID, { kunde: $('#an-vk', d).value || '' }); } })) UI.neuZeichnen();
 };
-A.objektLoeschen = async el => {
-  const o = hol(el.dataset.id), n = liste('anlage', x => x.objekt === o.id && x.id !== AID).length;
-  if (n || hol(AID)?.objekt === o.id) { toast('Im Objekt stehen noch Anlagen. Bitte zuerst die Anlagen löschen.', 'fehler'); return; }
-  if (await frage('Objekt löschen', `Objekt „${o.name}“ löschen?`, 'Löschen')) { loesche(o.id); location.hash = '#/'; }
+A.anObjekt = async () => {
+  const a = hol(AID), SW = await import('./suchwahl.js');
+  if (await dialog('Objekt der Anlage', `<div class="feld breit"><span>Objekt</span>${SW.wahlFeld('an-ob', 'objekt', a.objekt || '', { leer: '– ohne Objekt –' })}</div>`, { beiOk: d => { speichere('anlage', AID, { objekt: $('#an-ob', d).value || '' }); } })) UI.neuZeichnen();
 };
 A.anlageLoeschen = async () => {
   const lauf = F.laufende().find(p => p.anlage === AID);      // sonst bliebe die Prüfung ohne Anlage zurück und ließe sich nicht mehr beenden (To-Do 06.12.2026)
@@ -396,8 +396,8 @@ function geraeteliste(z, a) {
 A.glNeu = () => listenDialog('geraeteliste', 'Gerät', GLF, -1);
 A.glBearb = el => listenDialog('geraeteliste', 'Gerät bearbeiten', GLF, +el.dataset.i);
 async function wordHerunterladen(art, blob, a) { const { herunterladen } = await import('./kern.js'); herunterladen(`${art} ${(a.anr || a.bez || 'Anlage').replace(/[^\w äöüÄÖÜß.-]+/g, '_')}.docx`, blob, blob.type); }
-A.glWord = async () => { const a = hol(AID), o = F.objektVon(a), k = o && hol(o.kunde); try { const W = await import('./word.js'); await wordHerunterladen('Geraeteaufstellung', await W.geraeteErzeugen(a, o, k, a.geraeteliste || [], F.typName(a.typ)), a); } catch (e) { toast(e.message, 'fehler'); } };
-A.mgWord = async () => { const a = hol(AID), o = F.objektVon(a), k = o && hol(o.kunde); try { const W = await import('./word.js'); await wordHerunterladen('Meldegruppenverzeichnis', await W.mgVerzeichnisErzeugen(a, o, k, F.gruppenVon(a), F.typName(a.typ)), a); } catch (e) { toast(e.message, 'fehler'); } };
+A.glWord = async () => { const a = hol(AID), o = F.objektVon(a), k = F.kundeVon(a); try { const W = await import('./word.js'); await wordHerunterladen('Geraeteaufstellung', await W.geraeteErzeugen(a, o, k, a.geraeteliste || [], F.typName(a.typ)), a); } catch (e) { toast(e.message, 'fehler'); } };
+A.mgWord = async () => { const a = hol(AID), o = F.objektVon(a), k = F.kundeVon(a); try { const W = await import('./word.js'); await wordHerunterladen('Meldegruppenverzeichnis', await W.mgVerzeichnisErzeugen(a, o, k, F.gruppenVon(a), F.typName(a.typ)), a); } catch (e) { toast(e.message, 'fehler'); } };
 A.glEinlesen = async () => {
   const f = await dateiWahl('.docx,.xlsx,.csv'); if (!f) return;
   try {
@@ -509,7 +509,7 @@ export async function mangelDialog(aid, m = null, vorgabe = {}) {
       const bezug = mg ? (nr ? { typ: 'melder', mg: +mg, nr: +nr } : { typ: 'gruppe', mg: +mg }) : (bez.typ && bez.typ !== 'melder' && bez.typ !== 'gruppe' ? bez : { typ: 'frei' });
       const fotos = [...(w.fotos || [])], f = $('#m-foto', d).files[0];
       const id = m?.id || null;
-      const mid = speichere('mangel', id, { anlage: aid, ...x, bezug, status: w.status || 'offen', pruefung: w.pruefung || vorgabe.pruefung || null, fotos });
+      const mid = speichere('mangel', id, { anlage: aid, ...x, bezug, status: w.status || 'offen', pruefung: w.pruefung || vorgabe.pruefung || null, fotos, ...(w.vorgang || vorgabe.vorgang ? { vorgang: w.vorgang || vorgabe.vorgang } : {}), ...(!m && vorgabe.quelle ? { quelle: vorgabe.quelle } : {}) });   // 1.9.0: Mangel einer Phase
       if (f) { const fid = await dateiAblegen({ anlage: aid, name: 'Mangel-' + heute() + '.jpg', kat: 'Foto', bezug: 'mangel:' + mid, blob: await verkleinern(f) }); speichere('mangel', mid, { fotos: [...fotos, fid] }); }
       return mid;
     }
@@ -581,10 +581,11 @@ const posZeile = (p = {}, i) => `<tr data-pid="${esc(p.pid || '')}"><td><input d
 /** Positionen eines Auftrags als kurze Zeilen: feste und beauftragte, dahinter „+ n EP“ */
 export const posText = (x, trenner = ' · ') => { const f = F.posFest(x), e = F.posEp(x); return f.map(p => `${esc(p.anz)} ${esc(p.einheit)} ${esc(p.artikel)}${p.ep ? ' <small class="mut">(EP beauftragt)</small>' : ''}`).join(trenner) + (e.length ? `${f.length ? trenner : ''}<span class="marke grau epmarke" title="${esc(e.map(p => `${p.anz} ${p.einheit} ${p.artikel}`).join(', '))}">+ ${e.length} EP</span>` : ''); };
 export async function auftragDialog(id, aid = AID, vorgabe = null) {
+  let neuId = null;
   const w = id ? hol(id) : { datum: heute(), status: F.listen().auftragstatus[0], positionen: [], ...(vorgabe || {}) };
   const VG = id ? liste('einsatz', e => e.auftrag === id).sort((x, y) => sortDe(x.datum, y.datum)) : [], anlVg = id && hol(w.anlage);
   const E = await import('./einsatz.js');
-  const KD = await import('./kunde.js');
+  const KD = await import('./kunde.js'), KT = await import('./kontakte.js'), SW = await import('./suchwahl.js');
   // Vorgänge im Auftrag: verknüpfte Einsätze öffnen, weitere im selben Auftrag anlegen (Folgeschritte entstehen hier, nicht als neuer Auftrag)
   const vorgaenge = !id ? '' : `<h3>Vorgänge</h3><div id="auvg">${VG.length ? `<ul class="schlicht">${VG.map(e => `<li><a href="#/einsatz/${e.id}" data-zu>${de(e.datum)} · ${esc(E.EARTEN[e.art] || e.art)}: ${esc(e.titel || '')}</a> <span class="marke ${e.status === 'abgeschlossen' ? 'gruen' : 'gelb'}">${e.status === 'abgeschlossen' ? 'abgeschlossen' : 'offen'}</span></li>`).join('')}</ul>` : '<p class="mut">Noch keine Vorgänge in diesem Auftrag.</p>'}
     ${anlVg && F.darf(1) ? `<div class="knopfreihe">${['errichtung', 'unterweisung', 'abnahme', 'uebergabe', 'instandsetzung'].filter(k => F.darfTaetig(F.EINSATZ_TAET[k], anlVg)).map(k => `<button type="button" class="b klein" data-auvgneu="${k}">＋ ${esc(E.EARTEN[k])}</button>`).join('')}</div>` : ''}</div>`;
@@ -592,7 +593,8 @@ export async function auftragDialog(id, aid = AID, vorgabe = null) {
   const ok = await dialog(id ? (w.intern ? 'Interner Auftrag' : 'Auftrag bearbeiten') : 'Auftrag anlegen', `${w.intern ? `<p class="hinweis" id="auintern">Interner Auftrag zu einem Einsatz ohne Auftrag. Er steht nicht im Reiter „Aufträge“. Mit einer echten Auftragsnummer wird er zu einem normalen Auftrag: <button type="button" class="b klein" data-a="auUmwandeln" data-id="${id}">In Auftrag umwandeln</button></p>` : ''}<div class="raster">${anl}${felder([['nummer', w.intern ? 'Interne Nummer' : 'Auftragsnummer', 'text', { pflicht: true, max: 32, nurLesen: !!w.intern }], ['datum', 'Datum', 'datum', { pflicht: true }], ['titel', 'Titel', 'text', { pflicht: true, max: 150 }], ['status', 'Stand', 'wahl', { werte: F.listen().auftragstatus }],
     ['prioritaet', 'Priorität', 'wahl', { werte: ['Niedrig', 'Mittel', 'Hoch'] }], ['massnahme', 'Grund der Maßnahme', 'textlang', { zeilen: 2 }],
     ['text', 'Beschreibung / Leistung', 'textlang', { zeilen: 3 }], ['zeit', 'Zeitaufwand', 'text'], ['besonderheiten', 'Besonderheiten', 'text'], ['techniker', 'Techniker', 'liste', { werte: F.techniker }], ['notiz', 'Notiz (nur im Auftrag sichtbar)', 'text']], w)}
-    ${(() => { const v = KD.auftragAuswahl(aid || w.anlage); return `<label class="feld"><span>Ansprechpartner</span><input id="f-ansprechpartner" data-f="ansprechpartner" list="au-ap" value="${esc(w.ansprechpartner || '')}" maxlength="250"><datalist id="au-ap">${v.ap.map(x => `<option value="${esc(x)}">`).join('')}</datalist><small class="mut">aus Kunde und Objekt oder frei</small></label>
+    ${(() => { const v = KD.auftragAuswahl(aid || w.anlage); return `<div class="feld breit"><span>Kunde des Auftrags (optional)</span>${SW.wahlFeld('au-kunde', 'kunde', w.kunde || '', { leer: '– Kunde der Anlage (Vertragskunde) –', aktion: 'auKundeWechsel', knopf: 'Kunde auswählen' })}</div>
+      ${KT.kontakteFeld(Array.isArray(w.kontakte) && w.kontakte.length ? w.kontakte : w.ansprechpartner ? [{ name: w.ansprechpartner, funktion: '', daten: [], quelle: '' }] : [], KT.kontaktAuswahl({ kunde: w.kunde || '', anlage: aid || w.anlage }))}
       <label class="feld"><span>Rechnungsadresse</span><select id="f-rechnung" data-f="rechnung"><option value="">– wie Kunde / keine Angabe –</option>${[...new Set([...v.re, ...(w.rechnung ? [w.rechnung] : [])])].map(x => `<option value="${esc(x)}" ${x === w.rechnung ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label>`; })()}
     <fieldset class="feld breit"><legend>Grund des Besuches</legend>${['Inspektion/Wartung', 'Störungsbeseitigung', 'Weitere'].map(g => `<label class="check"><input type="checkbox" data-augrund="${g}" ${(w.grund || []).includes(g) ? 'checked' : ''}> ${g}</label>`).join(' ')}</fieldset></div>
     <h3>Positionen</h3><table class="liste eng"><thead><tr><th>Anzahl</th><th>Einheit</th><th>Artikel / Leistung</th><th>Art</th><th></th></tr></thead><tbody id="au-pos">${F.positionen(w).map(posZeile).join('')}</tbody></table>
@@ -615,11 +617,18 @@ export async function auftragDialog(id, aid = AID, vorgabe = null) {
       }
       const verlauf = [...(w.verlauf || [])];
       if (!id || x.status !== w.status) verlauf.push({ stand: x.status, zeit: jetztIso(), von: S.benutzer.name });
-      speichere('auftrag', id, { anlage: ziel, anlagen: [ziel, ...F.auftragAnlagen(w).filter(y => y !== ziel)], ...x, ansprechpartner: $('#f-ansprechpartner', d).value.trim(), rechnung: $('#f-rechnung', d).value, positionen: pos, verlauf, grund: $$('[data-augrund]', d).filter(c => c.checked).map(c => c.dataset.augrund) });
+      neuId = speichere('auftrag', id, { anlage: ziel, anlagen: [ziel, ...F.auftragAnlagen(w).filter(y => y !== ziel)], ...x, kunde: $('#au-kunde', d).value || '', kontakte: KT.kontakteLesen(d), ansprechpartner: null, rechnung: $('#f-rechnung', d).value, positionen: pos, verlauf, grund: $$('[data-augrund]', d).filter(c => c.checked).map(c => c.dataset.augrund) });
     }
-  }, d => { if (id) d.dataset.auftrag = id; });
+  }, d => { if (id) d.dataset.auftrag = id; d.dataset.anlage = aid || w.anlage || ''; });
   if (ok) UI.neuZeichnen();
+  return ok ? (neuId || id) : null;
 }
+/** 1.9.0 (B11): „＋ Neuer Auftrag“ neben einer Auftragsauswahl; der aufrufende Dialog behält seine Eingaben, der neue Auftrag ist danach gewählt */
+A.auNeuInWahl = async el => {
+  const d = el.closest('dialog'), s = d && $('#' + el.dataset.ziel, d); if (!s) return;
+  const nid = await auftragDialog(null, d.dataset.anlage || el.dataset.anlage || AID); if (!nid) return;
+  const au = hol(nid); s.insertAdjacentHTML('beforeend', `<option value="${esc(nid)}">${esc(au?.nummer || '')} · ${esc(au?.titel || '')}</option>`); s.value = nid;
+};
 /** internen Auftrag in einen echten umwandeln: bekommt eine echte Auftragsnummer und steht danach bei den Aufträgen */
 A.auUmwandeln = async el => {
   const au = hol(el.dataset.id); if (!au?.intern || nichtFrei('auftraege')) return;
@@ -636,7 +645,8 @@ document.addEventListener('click', e => {
   if (e.target.matches('[data-posweg]')) e.target.closest('tr').remove();
 });
 A.auftragNeu = () => { if (!nichtFrei('auftraege')) auftragDialog(null); };
-A.laufzettelWord = async el => { const au = hol(el.dataset.id), a = hol(au.anlage), o = F.objektVon(a), k = o && hol(o.kunde); try { const W = await import('./word.js'); await wordHerunterladen('Laufzettel ' + (au.nummer || ''), await W.laufzettelErzeugen(au, a, o, k), a || {}); } catch (e) { toast(e.message, 'fehler'); } };
+A.auKundeWechsel = async el => { const d = el.closest('dialog'), KT = await import('./kontakte.js'); KT.auswahlErneuern(d, KT.kontaktAuswahl({ kunde: el.value, anlage: $('#au-anlage', d)?.value || d.dataset.anlage || '' })); };
+A.laufzettelWord = async el => { const au = hol(el.dataset.id), a = hol(au.anlage), o = F.objektVon(a), k = F.auftragskundeVon(au); try { const W = await import('./word.js'); await wordHerunterladen('Laufzettel ' + (au.nummer || ''), await W.laufzettelErzeugen(au, a, o, k), a || {}); } catch (e) { toast(e.message, 'fehler'); } };
 A.auftragBearb = el => (!hol(el.dataset.id)?.intern && nichtFrei('auftraege')) || auftragDialog(el.dataset.id, hol(el.dataset.id)?.anlage || AID);
 
 // ---------------------------------------------------------------- Dokumente

@@ -9,15 +9,38 @@ import { mailEinstellungen } from './mail.js';
 import { qrSvg } from './qr.js';
 import { zugang, koppelnHtml, koppelnZeichnen, koppelnHinweise } from './koppeln.js';
 
-const TABS = [['', 'Konto & Geräte', 0], ['mail', 'E-Mail', 1], ['abgleich', 'Synchronisierung', 0], ['benutzer', 'Benutzer', 3], ['listen', 'Auswahllisten', 3], ['anlagentypen', 'Anlagentypen', 3], ['vorgaben', 'Vorgaben', 3], ['importvorlagen', 'Importvorlagen', 3], ['dokumente', 'Dokumente', 3], ['server', 'Server und Sicherung', 3], ['uebernahme', 'Datenübernahme', 3], ['darstellung', 'Darstellung', 0], ['info', 'Über', 0]];
+const TABS = [['', 'Konto & Geräte', 0], ['mail', 'E-Mail', 1], ['abgleich', 'Synchronisierung', 0], ['benutzer', 'Benutzer', 3], ['listen', 'Auswahllisten', 3], ['anlagentypen', 'Anlagentypen', 3], ['vorgaben', 'Vorgaben', 3], ['checklisten', 'Checklisten', 3], ['importvorlagen', 'Importvorlagen', 3], ['dokumente', 'Dokumente', 3], ['server', 'Server und Sicherung', 3], ['uebernahme', 'Datenübernahme', 3], ['darstellung', 'Darstellung', 0], ['info', 'Über', 0]];
 
 export function einstellungenAnsicht(el, tab) {
   const T = TABS.filter(t => F.darf(t[2]));
   if (tab === 'geraet') tab = '';      // „Meine Geräte“ gehört seit 1.5.5 zu „Konto & Geräte“
   const akt = T.find(t => t[0] === tab) ? tab : '';
   el.innerHTML = `<h1>Einstellungen</h1><div class="seitenlayout"><nav class="seitenmenue">${T.map(([k, n]) => `<a href="#/einstellungen/${k}" class="${k === akt ? 'aktiv' : ''}">${n}</a>`).join('')}</nav><section class="inhalt" id="einh"></section></div>`;
-  ({ '': konto, mail: mailEinstellungen, benutzer, listen, anlagentypen: anlagentypenAnsicht, vorgaben: vorgabenAnsicht, importvorlagen: importvorlagenAnsicht, dokumente: dokumenteEinstellungen, server, uebernahme, darstellung, abgleich, info }[akt])($('#einh'));
+  ({ '': konto, mail: mailEinstellungen, benutzer, listen, anlagentypen: anlagentypenAnsicht, vorgaben: vorgabenAnsicht, checklisten: checklistenAnsicht, importvorlagen: importvorlagenAnsicht, dokumente: dokumenteEinstellungen, server, uebernahme, darstellung, abgleich, info }[akt])($('#einh'));
 }
+
+// ---------- Checklisten (1.9.0, Spec B10): Vorgabelisten für Unterweisung und Übergabe je Anlagenart (Administrator)
+let CK = { liste: 'unterweisung', art: 'bma' };
+const CK_ARTEN = { bma: 'Brandmeldeanlage', saa: 'Sprachalarmierung / ELA', ema: 'Einbruchmeldeanlage', rwa: 'RWA', sibe: 'Sicherheitsbeleuchtung', fsa: 'Feststellanlage', sonst: 'Sonstige' };
+async function checklistenAnsicht(c) {
+  const CL = await import('./checklisten.js'), eigen = hol('checklisten') || {}, eigene = !!eigen?.[CK.liste]?.[CK.art]?.length;
+  c.innerHTML = `<h2>Checklisten</h2><p class="mut">Punkte, die in den Phasen Unterweisung und Übergabe angehakt werden; nur angehakte Punkte erscheinen im Dokument. P = Norm-Pflicht (vorangekreuzt, abwählen nur mit Begründung), P-TAB = Pflicht laut örtlicher TAB, E = Empfehlung.</p>
+    <div class="werkzeug"><select data-c="ckListe" id="ck-liste"><option value="unterweisung" ${CK.liste === 'unterweisung' ? 'selected' : ''}>Unterweisung</option><option value="uebergabe" ${CK.liste === 'uebergabe' ? 'selected' : ''}>Übergabe</option></select>
+      <select data-c="ckArt" id="ck-art">${Object.entries(CK_ARTEN).map(([k, n]) => `<option value="${k}" ${CK.art === k ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
+      <span class="marke ${eigene ? 'blau' : 'grau'}">${eigene ? 'eigene Liste' : 'mitgelieferte Vorgabe (Recherche, bis zur eigenen Liste)'}</span></div>
+    <textarea id="ck-text" rows="24" class="breit mono" spellcheck="false">${esc(CL.alsText(CL.vorgabeFuer(CK.liste, CK.art, eigen)))}</textarea>
+    <p class="mut klein">„# Gruppe“ beginnt eine Gruppe; darunter je Zeile „P: Text“, „P-TAB: Text“ oder „E: Text“, optional mit Normbezug in eckigen Klammern. Geänderte Punkte wirken auf offene Phasen; abgeschlossene behalten ihren Stand.</p>
+    <div class="knopfreihe"><button class="b primaer" data-a="ckSpeichern">Speichern</button>${eigene ? '<button class="b" data-a="ckVorgabe">Mitgelieferte Vorgabe wiederherstellen</button>' : ''}</div>`;
+}
+A.ckListe = el => { CK.liste = el.value; UI.neuZeichnen(); };
+A.ckArt = el => { CK.art = el.value; UI.neuZeichnen(); };
+A.ckSpeichern = async () => {
+  const CL = await import('./checklisten.js'); let G;
+  try { G = CL.ausText($('#ck-text').value, CL.vorgabeFuer(CK.liste, CK.art, hol('checklisten') || {})); } catch (e) { toast(e.message, 'fehler'); return; }
+  if (!G.length) { toast('Die Liste ist leer.', 'fehler'); return; }
+  const e = hol('checklisten') || {}; speichere('einstellung', 'checklisten', { [CK.liste]: { ...(e[CK.liste] || {}), [CK.art]: G } }); toast('Checkliste gespeichert.'); UI.neuZeichnen();
+};
+A.ckVorgabe = async () => { const e = hol('checklisten') || {}, L = { ...(e[CK.liste] || {}) }; delete L[CK.art]; speichere('einstellung', 'checklisten', { [CK.liste]: L }); UI.neuZeichnen(); };
 
 // ---------- Dokumente (1.7.0): Firmenlogo für die Kopfleiste (nur Administrator, PNG/SVG, höchstens 512 KB)
 async function dokumenteEinstellungen(c) {
@@ -238,7 +261,7 @@ A.bnBearb = el => bnDialog(JSON.parse(el.dataset.w));
 // ---------- Auswahllisten in der Form des Service Assistant (Administrator › Anlagen, Akkus): links die Hersteller bzw. Listen, rechts die
 // Typen bzw. Einträge, darunter Neu / Umbenennen / Entfernen; geändert wird eine Arbeitskopie, übernommen mit „Liste speichern“.
 const LISTEN_NAMEN = { art: 'Wartungsarten', punkt: 'Prüfergebnisse', zustand: 'Anlagenzustände', din: 'Geforderte Überbrückungszeiten BMA (h)', faktor: 'Bemessungsfaktor (erster Eintrag = Vorbelegung)',
-  emaDin: 'Überbrückungszeiten EMA (h)', frist: 'Austauschfristen Melder (Jahre)', auftragstatus: 'Auftragsstatus (letzter Eintrag = erledigt)', vertrag: 'Vertragsarten', zone: 'Fahrzonen', emaAlarm: 'EMA Alarmtypen', emaMelder: 'EMA Meldertypen' };
+  emaDin: 'Überbrückungszeiten EMA (h)', frist: 'Austauschfristen Melder (Jahre)', auftragstatus: 'Auftragsstatus (letzter Eintrag = erledigt)', vertrag: 'Vertragsarten', zone: 'Fahrzonen', emaAlarm: 'EMA Alarmtypen', emaMelder: 'EMA Meldertypen', kundenrolle: 'Kundenrollen (Vorschläge; Rolle ist frei eingebbar)', terminzweck: 'Terminzwecke' };
 const HGRUPPEN = { hersteller: 'Brandmeldeanlagen', emaHersteller: 'Einbruchmeldeanlagen', ueHersteller: 'Übertragungseinrichtungen' };
 let LE = null;
 addEventListener('hashchange', () => { LE = null; });
@@ -554,12 +577,13 @@ addEventListener('beforeinstallprompt', e => { e.preventDefault(); window._insta
 A.gtInstall = () => window._installEvt?.prompt();
 
 function info(c) {
-  c.innerHTML = `<h2>Über das BMA Servicebuch</h2><p>Version 1.7.0${window.SBAndroid?.version ? ` (Android-App ${esc(window.SBAndroid.version())})` : ''} – Zusammenführung von <b>BMA Prüfbuch</b> (V97) und <b>Service Assistant</b> (v86, ergänzt um v87–v89), neu aufgebaut.</p>
+  c.innerHTML = `<h2>Über das BMA Servicebuch</h2><p>Version 1.8.0${window.SBAndroid?.version ? ` (Android-App ${esc(window.SBAndroid.version())})` : ''} – Zusammenführung von <b>BMA Prüfbuch</b> (V97) und <b>Service Assistant</b> (v86, ergänzt um v87–v89), neu aufgebaut.</p>
     <ul><li>Aus dem Prüfbuch: Kundenübersicht mit Quartalsfarben, alle Anlagentypen (BMA, EMA, RWA, SAA/ELA, Feststellanlage, Sicherheitsbeleuchtung), Prüfpunktkataloge mit „gilt für Wartung/Inspektion“, Inbetriebnahme, Ab- und Anmeldung der ÜE, Netzteilrechnung, Offline-Betrieb mit Server, Dokumentablage.</li>
     <li>Aus dem Service Assistant: Melder-Matrix, Steuermatrix, Mithören der Schnittstelle, Import von Melderlisten und Ereignisspeichern (Esser, Hekatron, Hertek, Notifier), Ereignisabgleich, Einsätze mit Unterschrift, Montageplanung, Unterweisung, Aufträge mit Positionen und Verlauf, Kalender mit eigenen Terminen, Listen und Auswertungen, Statistik, Steuergruppen mit Einheiten, Geräteverwaltung mit Fernlöschung.</li>
     <li>Neu in 1.4 (aus dem Service Assistant v87–v89): Protokolle nachträglich bearbeiten (Revisionen R01, R02 …), Einsatzart Abnahme, interne Aufträge und Folgeschritte im selben Auftrag, EP-Positionen, Reiter der Auftragsseite, Pläne als PDF,
     Mail-Versand mit Versandnachweis, Codes live scannen, Datenumfang je Gerät, Tätigkeiten je Hersteller und Fabrikat, Android-App.</li>
     <li>Neu in 1.5: Geräte koppeln mit Einmal-Code des Administrators (wie im Service Assistant), Bindung des Geräts an ein Konto, die App mit eigener Datenbank – vollständig ohne Verbindung nutzbar, Abgleich von selbst –, lokale Datenbank bereinigen.</li>
+    <li>Neu in 1.8.0: Kunde, Objekt und Anlage werden getrennt angelegt und frei zugeordnet – ein Objekt kann mehrere Kunden mit Rolle (frei, mit Haken „erhält Protokolle“) haben, ein Kunde mehrere Objekte; Vertragskunde an der Anlage, optionaler Kunde am Auftrag; neue Objektseite; Ansprechpartner mit Funktion, am Auftrag als Liste; „＋ Neu“ in jeder Auswahl (Kunde, Objekt, Anlage, Ansprechpartner, Auftragsposition, Lieferschein); Löschen nennt bestehende Verbindungen statt mitzulöschen.</li>
     <li>Neu in 1.7.0: Inbetriebnahme als Arbeitsplatz – Reiter Übersicht (mit Notizen: frei, To-do, fürs Protokoll), Pläne, Anlage (Entwurf: Melder, Meldegruppen, Netzteile, Steuerungen, Bereiche, Komponenten werden in der IBN angelegt und erst beim Abschluss übernommen; Bestand gesperrt, Melder in die IBN holen, Tausch kennzeichnen, Import mit Vorschau Bestand/neu/entfällt), Prüfung (Melder-Matrix mit Prüfumfang, Sammelhaken, Kontrollliste gegen den Ereignisspeicher mit erster Auslösung), Prüfpunkte, Schallmessung (Messpunkte, Schallpegel und STIPA, auf dem Plan), Dokumentation (Dokumente aus den Daten, aus Word/Excel-Vorlagen oder aus Blöcken, Kopf mit drei Kacheln, Unterschrift als Strichdaten, Fertigstellen als PDF) und Bericht (Abschluss mit Bemerkung bei offenen Meldern, Rückfrage zu entfallenden Meldern); Meldertausch als eigener Vorgang (getauschte Melder gelten als ungeprüft, Prüfung zählt im Jahr); Aufträge mit mehreren Anlagen, eigener Auftragsseite mit verknüpften Vorgängen, „＋ Vorgang“, Stunden mit Fahrzone, Material mit Rücklieferung, Lieferscheinen, Aufmaß und Nachweis-Stand; Planbibliothek mit Markern (Melder, Messpunkte, Notizen), Sprung aus der Melder-Matrix per Rechtsklick/Langdruck; Blockschaltbild aus der Ringliste des Melderimports (Esser, Hekatron, Hertek), Netzwerk und abgesetzte Bedienteile; Firmenlogo unter Einstellungen › Dokumente.</li>
     <li>Neu in 1.6.0: Kundenliste importieren neu – Kunden und Anlagen werden über Kunden-Nr., Name, Anschrift, Anlagennummer, Typ und Objekt erkannt (Schreibweisen und Abkürzungen eingeschlossen), Übersicht mit Kacheln als Filter und „vorhanden ↔ importiert“ nebeneinander, Zusammenfassung vor dem Übernehmen, Übernahme ganz oder gar nicht, Importprotokoll; unklare Fälle kommen in die Klärungsliste (Vorgänge › Klärung: gegenüberstellen, Felder wählen, zusammenführen, nur einen behalten – der andere Kunde wird ausgeblendet und seine Anlagen gekündigt –, beide behalten, mögliche Doppel im Bestand suchen); Kündigung fehlender Anlagen nur bei „Liste ist vollständig“ und ausdrücklicher Auswahl, „Kein Wartungsvertrag“ in der Datei nur als Vorschlag (Häkchen, Standard aus), Reaktivierung beim Wiederauftauchen; doppelte Anlagennummern mit Rückfrage (zusätzliche Anlage, später, ggf. ohne Anlagennummer zuordnen); vorhandene Anschriften werden nie überschrieben; Anlagen ohne Wartungsvertrag und Kunden ohne Anlage mit Vertrag nur unter „Ohne Wartungsvertrag“ bzw. „auch ohne Vertrag“; Import und Klärungsliste nur für Projektleiter mit uneingeschränkter Sicht.</li>
     <li>Neu in 1.5.5: Felder je Wartungsintervall (monatlich bis 3-jährlich), Filter überfällig und fällig in 30/90 Tagen, Kundenseite mit weiteren Adressen und Ansprechpartnern (im Auftrag auswählbar), ganze Zeile der Übersicht anklickbar, Kopfzeile und Menü am Handy neu, Tasten zum Reiterwechsel unten, Smartphone koppeln mit QR-Code sowie wählbarer Adresse und Port, Einstellungen „Konto & Geräte“ und „Synchronisierung“, Anlagentypen umbenannt.</li>

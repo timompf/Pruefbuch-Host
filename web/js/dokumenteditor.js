@@ -5,12 +5,13 @@ import { S, hol, liste, speichere, loesche, api, dateiUrl, dateiAblegen, dateien
 import * as F from './fach.js';
 import * as D from './dokument.js';
 import * as G from './signatur.js';
+import * as DS from './dokstand.js';
 
 let DID = '';
 export const dokumenteVon = (aid, pid = '') => liste('dokument', d => d.anlage === aid && (!pid || d.pruefung === pid)).sort((a, b) => String(b.zeit).localeCompare(String(a.zeit)));
 /** Kopfdaten aus Kunde, Objekt, Anlage und Auftrag */
-export function kopfVon(a, auftrag = null) {
-  const o = F.objektVon(a), k = F.kundeVon(a);
+export function kopfVon(a, auftrag = null, art = '') {
+  const o = F.objektVon(a), k = F.dokumentKunde({ art, anlage: a, auftrag });
   return { kunde: k?.name || '', kundeAdresse: F.anschrift(k), objekt: o?.name || a?.bez || '', objektAdresse: F.anschrift(o), kundenNr: k?.nr || '', auftragsNr: auftrag?.nummer || '' };
 }
 /** Inhalt, über den eine Unterschrift gebunden wird (ohne Unterschriften selbst) */
@@ -26,23 +27,50 @@ export const logoVergessen = () => { LOGO = null; };
 /** HTML eines Dokuments; o.ohneUnterschrift: Ausdruck ohne Unterschrift */
 export async function dokHtml(d, o = {}) {
   const U = {}; for (const [r, s] of Object.entries(d.unterschriften || {})) U[r] = { name: s.name, ts: s.ts, svg: G.signaturSvg(s.striche, 300, 100) };
-  return D.dokumentHtml({ titel: d.titel, kopf: d.kopf, bloecke: d.bloecke, fertig: d.fertig, logo: await logoLaden(), unterschriften: U, ohneUnterschrift: !!o.ohneUnterschrift }, { druckdatum: heute() });
+  return D.dokumentHtml({ titel: d.titel, kopf: d.kopf, bloecke: d.bloecke, fertig: d.fertig, rev: d.rev, revisionen: d.revisionen, logo: await logoLaden(), unterschriften: U, ohneUnterschrift: !!o.ohneUnterschrift }, { druckdatum: heute() });
 }
 
 /** Reiter „Dokumentation“ (IBN) bzw. Dokumente an der Anlage */
 export function dokListe(el, a, { p = null, kontext = null } = {}) {
   const L = dokumenteVon(a.id, p?.id || ''), ed = F.darf(1);
   el.innerHTML = `<div class="titelzeile"><h2>Dokumentation</h2><div class="knopfreihe">${ed ? '<button class="b" data-a="dkNeu">＋ Neu aus Blöcken</button><button class="b" data-a="dkVorlage">Vorlage einlesen (Word/Excel)</button>' : ''}</div></div>
-    ${ed && kontext ? `<div class="karte"><h3>Aus den Daten erzeugen</h3><div class="knopfreihe" id="dk-erzeugen">${Object.entries(D.ARTEN).filter(([k]) => !['frei', 'blockschaltbild'].includes(k)).map(([k, n]) => `<button class="b klein" data-a="dkErzeugen" data-art="${k}">${esc(n)}</button>`).join('')}</div><div class="knopfreihe" id="dk-bsb"><button class="b klein" data-a="dkBsb" data-art="anlage">Blockschaltbild</button><button class="b klein" data-a="dkBsb" data-art="netzwerk">Blockschaltbild Netzwerk</button><button class="b klein" data-a="dkBsb" data-art="bedienteile">Blockschaltbild Bedienteile</button></div><p class="mut klein">Meldegruppen- und Geräteverzeichnis entstehen aus dem Entwurf (Bestand + neu); das Blockschaltbild aus der Ringliste des Melderimports.</p></div>` : ''}
-    ${L.length ? `<table class="liste" id="dk-liste"><thead><tr><th>Dokument</th><th>Stand</th><th></th></tr></thead><tbody>${L.map(d => `<tr><td><a href="#/dokument/${d.id}">${esc(d.titel)}</a></td><td>${d.fertig ? `<span class="marke gruen">fertig ${de(d.fertig)}</span>` : Object.keys(d.unterschriften || {}).length ? '<span class="marke blau">unterschrieben</span>' : '<span class="marke gelb">in Bearbeitung</span>'}</td><td>${d.pdf ? `<button class="b mini" data-a="dkPdfAnsehen" data-id="${esc(d.pdf)}">PDF</button>` : ''}</td></tr>`).join('')}</tbody></table>` : '<p class="leer">Noch keine Dokumente.</p>'}`;
+    ${ed && kontext ? (() => { const info = quellenInfo(a, p, kontext()), knopf = (k, n, aktion = 'dkErzeugen', extra = '') => { const q = DS.quellen(k, info); return `<button class="b klein" data-a="${aktion}" data-art="${k}"${extra} ${q.ok ? '' : `disabled title="${esc(q.grund)}"`}>${esc(n)}</button>`; };
+      return `<div class="karte"><div class="titelzeile"><h3>Aus den Daten erzeugen</h3><button class="b primaer klein" data-a="dkAlle">Anlagendokumentation erstellen</button></div>
+      <div class="knopfreihe" id="dk-erzeugen">${Object.entries(D.ARTEN).filter(([k]) => !['frei', 'blockschaltbild'].includes(k)).map(([k, n]) => knopf(k, n)).join('')}</div><div class="knopfreihe" id="dk-bsb"><button class="b klein" data-a="dkBsb" data-art="anlage">Blockschaltbild</button><button class="b klein" data-a="dkBsb" data-art="netzwerk">Blockschaltbild Netzwerk</button><button class="b klein" data-a="dkBsb" data-art="bedienteile">Blockschaltbild Bedienteile</button></div>
+      ${Object.entries(D.ARTEN).filter(([k]) => !['frei', 'blockschaltbild'].includes(k) && !DS.quellen(k, info).ok).length ? `<p class="mut klein" id="dk-fehlt">Noch ohne Daten: ${Object.entries(D.ARTEN).filter(([k]) => !['frei', 'blockschaltbild'].includes(k) && !DS.quellen(k, info).ok).map(([k, n]) => `${esc(n)} (${esc(DS.quellen(k, info).grund)})`).join(' · ')}</p>` : ''}
+      <p class="mut klein">Meldegruppen- und Geräteverzeichnis entstehen aus dem Entwurf (Bestand + neu); das Blockschaltbild aus der Ringliste des Melderimports. Fertige Dokumente bleiben; ein weiterer Stand entsteht über „Neuer Stand“ im Dokument.</p></div>`; })() : ''}
+    ${L.length ? `<table class="liste" id="dk-liste"><thead><tr><th>Dokument</th><th>Revision</th><th>Stand</th><th></th></tr></thead><tbody>${DS.standListe(L).map(({ neuester: d, frueher, doppelt }) => `<tr data-reihe="${esc(d.reihe || d.id)}"><td><a href="#/dokument/${d.id}">${esc(d.titel)}</a>${doppelt ? ' <span class="marke rot" title="Zwei Stände derselben Revision (offline gleichzeitig angelegt)">doppelt – einen löschen</span>' : ''}
+      ${frueher.length ? `<details class="dk-frueher"><summary class="mut klein">frühere Stände (${frueher.length})</summary><ul class="schlicht">${frueher.map(x => `<li><a href="#/dokument/${x.id}">${esc(DS.revText(x.rev) || 'Erstausgabe')}</a> ${standMarke(x)}</li>`).join('')}</ul></details>` : ''}</td>
+      <td>${esc(DS.revText(d.rev) || '–')}</td><td>${standMarke(d)}</td><td>${d.pdf ? `<button class="b mini" data-a="dkPdfAnsehen" data-id="${esc(d.pdf)}">PDF</button>` : ''}</td></tr>`).join('')}</tbody></table>` : '<p class="leer">Noch keine Dokumente.</p>'}`;
   DOK_KONTEXT = { a, p, kontext };
 }
 let DOK_KONTEXT = {};
+const standMarke = d => d.fertig ? `<span class="marke gruen">fertig ${de(d.fertig)}</span>` : Object.keys(d.unterschriften || {}).length ? '<span class="marke blau">unterschrieben</span>' : '<span class="marke gelb">in Bearbeitung</span>';
+/** Datenlage für die Knöpfe (1.9.0, B9): Meldergruppen, Steuerungen, IBN, Messpunkte, Phasen des Auftrags, offene Mängel */
+function quellenInfo(a, p, c = {}) {
+  const au = p?.auftrag, E = liste('einsatz', e => au ? e.auftrag === au : e.anlage === a.id);   // wie die Quelle des Übergabeberichts: Phasen des Auftrags, ohne Auftrag die Einsätze der Anlage
+  return { gruppen: Object.keys(c.entwurf?.gruppen || {}).length || F.gruppenVon(a).length, steuer: (a.steuer || []).length + (c.steuer || []).length, ibn: !!p && F.ibnArt(p.art),
+    messpunkte: (c.messpunkte || []).length, uebergabe: E.some(e => e.art === 'uebergabe'), unterweisung: E.some(e => e.art === 'unterweisung'), abnahme: E.some(e => e.art === 'abnahme' || e.art === 'sv'),
+    maengel: liste('mangel', m => m.anlage === a.id && F.istOffen(m)).length };
+}
 A.dkErzeugen = el => {
   const { a, p, kontext } = DOK_KONTEXT, c = kontext();
   const d = D.dokumentAusDaten(el.dataset.art, a, c.entwurf, p, c);
   const id = speichere('dokument', null, { anlage: a.id, pruefung: p?.id || '', ...d, zeit: jetztIso(), von: S.benutzer.name });
   location.hash = `#/dokument/${id}`;
+};
+/** „Anlagendokumentation erstellen“ (B7): alle Dokumente mit Daten in einem Zug; nicht fertiggestellte Entwürfe werden aktualisiert, fertige und unterschriebene bleiben */
+A.dkAlle = async () => {
+  const { a, p, kontext } = DOK_KONTEXT, c = kontext(), info = quellenInfo(a, p, c), L = dokumenteVon(a.id, p?.id || ''), neu = [], akt = [], fehlt = [];
+  for (const k of Object.keys(D.ARTEN).filter(k => !['frei', 'blockschaltbild'].includes(k))) {
+    const q = DS.quellen(k, info); if (!q.ok) { fehlt.push(`${D.ARTEN[k]}: ${q.grund}`); continue; }
+    const st = DS.standListe(L.filter(d => d.art === k))[0]?.neuester, d = D.dokumentAusDaten(k, a, c.entwurf, p, c);
+    if (st && (st.fertig || Object.keys(st.unterschriften || {}).length)) continue;
+    if (st) { speichere('dokument', st.id, { kopf: d.kopf, bloecke: d.bloecke, zeit: jetztIso() }); akt.push(D.ARTEN[k]); }
+    else { speichere('dokument', null, { anlage: a.id, pruefung: p?.id || '', ...d, zeit: jetztIso(), von: S.benutzer.name }); neu.push(D.ARTEN[k]); }
+  }
+  await dialog('Anlagendokumentation', `<p>${neu.length ? `Neu angelegt: ${esc(neu.join(', '))}.` : 'Nichts neu angelegt.'}${akt.length ? ` Aktualisiert: ${esc(akt.join(', '))}.` : ''}</p>${fehlt.length ? `<p class="mut">Ohne Daten:</p><ul>${fehlt.map(f => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}`, { knoepfe: '<button class="b primaer" value="ok">OK</button>' });
+  UI.neuZeichnen();
 };
 A.dkNeu = async () => {
   const { a, p } = DOK_KONTEXT;
@@ -81,8 +109,8 @@ export async function dokumentAnsicht(el, id) {
   const a = hol(d.anlage), gesperrt = !!d.fertig || Object.keys(d.unterschriften || {}).length > 0, ed = F.darf(1) && !gesperrt;
   const zurueck = d.pruefung ? `#/ibn/${d.pruefung}/dokumentation` : `#/anlage/${d.anlage}/dokumente`;
   el.innerHTML = `<p class="pfad"><a href="#/">Übersicht</a> › <a href="${zurueck}">${a ? esc(F.anlageTitel(a)) : 'Anlage'}</a> › Dokument</p>
-    <div class="titelzeile"><h1>${esc(d.titel)} ${d.fertig ? `<span class="marke gruen">fertig ${de(d.fertig)}</span>` : gesperrt ? '<span class="marke blau">unterschrieben – gesperrt</span>' : ''}</h1>
-    <div class="knopfreihe"><button class="b" data-a="dkDruck">Drucken / PDF</button><button class="b" data-a="dkDruck" data-ohne="1">Ausdruck ohne Unterschrift</button>${F.darf(1) && !d.fertig ? '<button class="b" data-a="dkSign">Unterschreiben …</button><button class="b primaer" data-a="dkFertig">Fertigstellen</button>' : ''}${d.pdf ? `<button class="b" data-a="dkPdfAnsehen" data-id="${esc(d.pdf)}">PDF ansehen</button>` : ''}${ed ? '<button class="b gefahr" data-a="dkWeg">Löschen</button>' : ''}</div></div>
+    <div class="titelzeile"><h1>${esc(d.titel)}${d.rev ? ` <small class="mut">${esc(DS.revText(d.rev))}</small>` : ''} ${d.fertig ? `<span class="marke gruen">fertig ${de(d.fertig)}</span>` : gesperrt ? '<span class="marke blau">unterschrieben – gesperrt</span>' : ''}</h1>
+    <div class="knopfreihe"><button class="b" data-a="dkDruck">Drucken / PDF</button><button class="b" data-a="dkDruck" data-ohne="1">Ausdruck ohne Unterschrift</button>${F.darf(1) && gesperrt ? '<button class="b" data-a="dkStand">Neuer Stand</button>' : ''}${F.darf(1) && !d.fertig ? '<button class="b" data-a="dkSign">Unterschreiben …</button><button class="b primaer" data-a="dkFertig">Fertigstellen</button>' : ''}${d.pdf ? `<button class="b" data-a="dkPdfAnsehen" data-id="${esc(d.pdf)}">PDF ansehen</button>` : ''}${ed ? '<button class="b gefahr" data-a="dkWeg">Löschen</button>' : ''}</div></div>
     ${Object.entries(d.unterschriften || {}).map(([r, s]) => `<p class="mut klein dk-sig" data-rolle="${esc(r)}">Unterschrift ${esc(r)}: ${esc(s.name)} · ${esc(de(s.ts))} · Prüfsumme ${G.signaturPruefen(s, G.dokHash(inhalt(d))) ? '<span class="gruen">gültig</span>' : '<span class="rot">passt nicht zum Dokument</span>'}</p>`).join('')}
     <div id="dk-bsb-editor"></div><div class="dokeditor"><div class="dokbloecke" id="dk-bloecke">${(d.bloecke || []).map((b, i) => blockEditor(b, i, ed)).join('')}${ed ? `<div class="knopfreihe">${[['kopfdaten', 'Kopfdaten'], ['text', 'Textabschnitt'], ['tabelle', 'Tabelle'], ['unterschrift', 'Unterschriftsfeld']].map(([k, n]) => `<button class="b klein" data-a="dkBlockNeu" data-art="${k}">＋ ${n}</button>`).join('')}</div>` : ''}</div>
     <iframe class="protokoll dokvorschau" title="Vorschau" sandbox="allow-same-origin" id="dk-vorschau"></iframe></div>`;
@@ -130,7 +158,7 @@ new MutationObserver(async () => { const c = document.querySelector('dialog #sig
 A.dkFertig = async () => {
   const d = hol(DID);
   if (!await frage('Dokument fertigstellen', 'Das Dokument wird mit dem heutigen Datum fertiggestellt, gesperrt und als PDF in der Dokumentation der Anlage abgelegt.', 'Fertigstellen')) return;
-  const fertig = heute(), name = D.dokumentName(fertig, d.kopf?.objekt, d.titel);
+  const fertig = heute(), name = D.dokumentName(fertig, d.kopf?.objekt, d.titel, d.rev);
   speichere('dokument', DID, { fertig, gesperrt: true, name });
   try {
     const html = await dokHtml(hol(DID));
@@ -139,4 +167,17 @@ A.dkFertig = async () => {
     toast('Fertiggestellt und als PDF abgelegt.');
   } catch (e) { speichere('dokument', DID, { html: await dokHtml(hol(DID)) }); toast(`Fertiggestellt. ${e.message}`, 'fehler'); }
   UI.neuZeichnen();
+};
+
+/** „Neuer Stand“ (B9): Kopie als Entwurf mit nächster Revision; der alte Stand bleibt unverändert */
+A.dkStand = async () => {
+  const d = hol(DID); if (!d) return;
+  const datenart = D.ARTEN[d.art] && !['frei', 'blockschaltbild'].includes(d.art) && d.pruefung && hol(d.pruefung);
+  const x = await dialog(`Neuer Stand ${DS.revText((+d.rev || 0) + 1)}`, `<div class="raster">${datenart ? `<label class="check breit"><input type="radio" name="dk-quelle" value="daten" checked> aus den Daten neu erzeugen</label><label class="check breit"><input type="radio" name="dk-quelle" value="inhalt"> Inhalt übernehmen</label>` : '<p class="mut breit">Der Inhalt wird übernommen.</p>'}
+    ${felder([['notiz', 'Änderung (erscheint in der Revisionstabelle)', 'textlang', { zeilen: 2, max: 500 }]], {}, 'dk-')}</div>`, { okText: 'Anlegen', beiOk: dd => ({ quelle: $('input[name=dk-quelle]:checked', dd)?.value || 'inhalt', notiz: lesen(dd).notiz }) });
+  if (!x) return;
+  let neuErzeugt = null;
+  if (x.quelle === 'daten') { const I = await import('./ibn.js'), c = I.dokKontextVon(d.pruefung, { kopfVon }); neuErzeugt = D.dokumentAusDaten(d.art, hol(d.anlage), c.entwurf, hol(d.pruefung), c); }
+  const id = speichere('dokument', null, { ...DS.neuerStand(d, { neuErzeugt, notiz: x.notiz, von: S.benutzer.name, datum: heute() }), zeit: jetztIso(), von: S.benutzer.name });
+  toast(`Neuer Stand ${DS.revText((+d.rev || 0) + 1)} angelegt.`); location.hash = '#/dokument/' + id;
 };

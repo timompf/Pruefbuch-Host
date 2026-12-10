@@ -350,7 +350,7 @@ function listeBauen(welt, V, t, seed, opt) {
     if (r() >= 0.008 * pf || soll[i].defekt) continue;
     const art = wahl(r, ['ohne_name', 'intervall_unplausibel', 'zeit_negativ', 'kundennr_unplausibel', 'kurzzeile']);
     const z = zeilen[i];
-    if (art === 'ohne_name') z[2] = '';
+    if (art === 'ohne_name') { z[2] = ''; soll[i].abw.push('name_leer'); zaehle('name_leer'); continue; }   // 1.8.0: Lücke, keine defekte Zeile mehr (Ersatzname, Zeile wird übernommen)
     if (art === 'intervall_unplausibel') z[6] = 'xx';
     if (art === 'zeit_negativ') z[13] = '-30';
     if (art === 'kundennr_unplausibel') z[0] = z[0] ? z[0] + '#!' : '#!1';

@@ -12,8 +12,11 @@ const MAX = 50;
 function eintraege(art, kunde = '') {
   const KV = F.kundenVertrag(), ohne = kid => !F.kundeSichtbar(kid, KV), OV_ = ' · ohne Wartungsvertrag', OA = ' · ohne Anlage';
   if (art === 'kunde') return liste('kunde', F.kundeAktiv).map(k => ({ id: k.id, titel: k.name || '–', unter: [k.nr, F.anschrift(k)].filter(Boolean).join(' · ') + (ohne(k.id) ? (k.ausgeblendet ? ' · in der Klärungsliste ausgeblendet' : F.ohneAnlage(k.id, KV) ? OA : OV_) : ''), such: [k.name, k.nr, ...(k.nrs || []), F.anschrift(k)].join(' '), ohne: ohne(k.id) }));
-  if (art === 'objekt') return liste('objekt', o => !kunde || o.kunde === kunde).map(o => { const k = hol(o.kunde); return { id: o.id, titel: o.name || '–', unter: [kunde ? '' : k?.name, F.anschrift(o)].filter(Boolean).join(' · ') + (ohne(o.kunde) ? (F.ohneAnlage(o.kunde, KV) ? OA : OV_) : ''), such: [o.name, F.anschrift(o), k?.name, k?.nr].join(' '), ohne: ohne(o.kunde) }; });
-  return F.anlagen(a => !a.zusammengefuehrt).map(a => { const o = hol(a.objekt), kid = o?.kunde || a.kunde; return { a, o, kid }; }).filter(x => !kunde || x.kid === kunde).map(({ a, o, kid }) => { const k = hol(kid);
+  if (art === 'objekt') { const nur = kunde ? new Set(F.objekteVon(kunde).map(x => x.objekt.id)) : null;   // Objekte eines Kunden über die Verbindung (1.8.0)
+    return liste('objekt', o => !nur || nur.has(o.id)).map(o => { const KL = F.kundenVon(o), kid = KL[0]?.kunde || '', K = KL.map(v => hol(v.kunde)).filter(Boolean);
+      return { id: o.id, titel: o.name || '–', unter: [kunde ? '' : K.map(k => k.name).join(', '), F.anschrift(o)].filter(Boolean).join(' · ') + (kid && ohne(kid) ? (F.ohneAnlage(kid, KV) ? OA : OV_) : ''), such: [o.name, F.anschrift(o), ...K.flatMap(k => [k.name, k.nr])].join(' '), ohne: !!kid && ohne(kid) }; }); }
+  const nurA = kunde ? new Set(F.anlagenVon(kunde).map(a => a.id)) : null;   // Vertragskunde oder über das Objekt verbunden (1.8.0)
+  return F.anlagen(a => !a.zusammengefuehrt).map(a => { const o = hol(a.objekt), kid = F.kundeVon(a)?.id || ''; return { a, o, kid }; }).filter(x => !nurA || nurA.has(x.a.id)).map(({ a, o, kid }) => { const k = hol(kid);
     return { id: a.id, titel: k?.name || '–', unter: [o?.name, F.anschrift(o), a.bez || F.typName(a.typ), a.anr].filter(Boolean).join(' · ') + (ohne(kid) ? OV_ : ''), such: [k?.name, k?.nr, o?.name, F.anschrift(o), a.bez, F.typName(a.typ), a.anr, a.techniker].join(' '), ohne: ohne(kid) }; });
 }
 export function text(art, id) {
@@ -25,11 +28,14 @@ export function text(art, id) {
 export async function waehle(art, { titel = '', kunde = '' } = {}) {
   // mit vorgegebenem Kunden (z. B. Objekte des gewählten Kunden) wird nichts ausgeblendet: der Kunde ist schon ausdrücklich gewählt
   const E = eintraege(art, kunde).map(e => ({ ...e, ohne: !kunde && e.ohne, such: klein(e.such) })).sort((a, b) => sortDe(a.titel + a.unter, b.titel + b.unter)), nOhne = E.filter(e => e.ohne).length;
+  let suchText = '';
+  const neuKnopf = () => F.darf(1) ? `<button class="sw-neu" value="__neu"><b>＋ Neu: ${suchText ? `„${esc(suchText)}“` : `${esc(NAME[art])}`} anlegen</b><small>wenn es den passenden Eintrag noch nicht gibt</small></button>` : '';   // „＋ Neu“ (1.8.0, Spec A5)
   const zeichne = d => {
+    suchText = $('#sw-suche', d).value.trim();
     const w = klein($('#sw-suche', d).value).split(/\s+/).filter(Boolean), auch = !!$('#sw-ohne', d)?.checked, T = E.filter(e => (auch || !e.ohne) && w.every(x => e.such.includes(x)));
     $('#sw-treffer', d).innerHTML = T.length ? T.slice(0, MAX).map(e => `<button class="sw-treffer" value="${esc(e.id)}"><b>${esc(e.titel)}</b><small>${esc(e.unter)}</small></button>`).join('')
-      + (T.length > MAX ? `<p class="mut sw-mehr">${T.length - MAX} weitere Treffer – bitte die Suche eingrenzen.</p>` : '')
-      : `<p class="leer sw-leer">${E.length ? `Kein Treffer. Suche nach Name, Kundennummer, Ort oder Anlage.${nOhne && !auch ? ' Kunden ohne Wartungsvertrag bzw. ohne Anlage zeigt der Schalter „auch ohne Vertrag“.' : ''}` : `Noch nichts angelegt.`}</p>`;
+      + (T.length > MAX ? `<p class="mut sw-mehr">${T.length - MAX} weitere Treffer – bitte die Suche eingrenzen.</p>` : '') + neuKnopf()
+      : `<p class="leer sw-leer">${E.length ? `Kein Treffer. Suche nach Name, Kundennummer, Ort oder Anlage.${nOhne && !auch ? ' Kunden ohne Wartungsvertrag bzw. ohne Anlage zeigt der Schalter „auch ohne Vertrag“.' : ''}` : `Noch nichts angelegt.`}</p>` + neuKnopf();
   };
   const r = await dialog(titel || `${NAME[art]} auswählen`, `<input type="search" id="sw-suche" placeholder="Suchen: Name, Kundennummer, Ort, Anlage …" aria-label="Suchen" autocomplete="off" enterkeyhint="search">
     ${nOhne ? `<label class="check sw-ohne"><input type="checkbox" id="sw-ohne"> auch ohne Vertrag <small class="mut">(${nOhne} ${NAME[art] === 'Kunde' ? (nOhne === 1 ? 'Kunde' : 'Kunden') : 'Einträge'} ohne Wartungsvertrag bzw. ohne Anlage)</small></label>` : ''}
@@ -40,6 +46,7 @@ export async function waehle(art, { titel = '', kunde = '' } = {}) {
     $('#sw-suche', d).addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); const t = d.querySelectorAll('.sw-treffer'); if (t.length === 1) t[0].click(); } });
     if (matchMedia('(min-width:701px)').matches) $('#sw-suche', d).focus();      // am Handy erst beim Antippen (Tastatur)
   });
+  if (r === '__neu') return (await import('./app.js')).neuAnlegen(art, { name: suchText, kunde });   // neuer Eintrag ist danach gewählt
   return r && r !== true ? r : null;
 }
 

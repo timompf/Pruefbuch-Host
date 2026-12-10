@@ -141,7 +141,7 @@ def a_meinegeraete(ctx, ids):
         return [x.strip() for x in pg.locator("#einh h2, #einh h3").all_inner_texts()]
     gehe(pg, "#/einstellungen", 0.6)
     t = [x.strip() for x in pg.locator(".seitenmenue a").all_inner_texts()]
-    pruef(t == ["Konto & Geräte", "E-Mail", "Synchronisierung", "Benutzer", "Auswahllisten", "Anlagentypen", "Vorgaben", "Importvorlagen", "Dokumente", "Server und Sicherung", "Datenübernahme", "Darstellung", "Über"], "Reiter der Einstellungen in neuer Ordnung", t)
+    pruef(t == ["Konto & Geräte", "E-Mail", "Synchronisierung", "Benutzer", "Auswahllisten", "Anlagentypen", "Vorgaben", "Checklisten", "Importvorlagen", "Dokumente", "Server und Sicherung", "Datenübernahme", "Darstellung", "Über"], "Reiter der Einstellungen in neuer Ordnung", t)
     k = kopf(""); pruef(k[:3] == ["Mein Konto", "Passwort ändern", "Automatisch abmelden"] and all(x in k for x in ("Meine Geräte", "Smartphone koppeln", "Meine gekoppelten Geräte", "Meine angemeldeten Geräte", "Dieses Gerät", "Gerät weitergeben")), "Konto & Geräte: Konto, Passwort, Abmelden, Geräte", k)
     gehe(pg, "#/einstellungen/geraet", 0.8); pruef(pg.locator(".seitenmenue a.aktiv").inner_text().strip() == "Konto & Geräte" and pg.locator("#einh h2", has_text="Meine Geräte").count() == 1, "alte Adresse …/geraet zeigt Konto & Geräte")
     k = kopf("darstellung"); pruef(k == ["Darstellung"] and pg.locator('#einh [data-c="gtDesign"]').count() == 3 and pg.locator("#einh select, #einh input, #einh button").count() == 3, "Darstellung: nur Farbmodus, Design, Form", k)
@@ -284,8 +284,8 @@ def a_datenblock(ctx, ids):
     pg = seite(ctx)
     karte = """t => { const k = [...document.querySelectorAll('#haupt .karte')].find(x => x.querySelector('h2')?.textContent.trim() === t); const dl = k && k.querySelector('dl.daten');
       return dl ? [...dl.querySelectorAll('dt')].map(dt => [dt.textContent.trim(), dt.nextElementSibling?.textContent.trim()]) : null; }"""
-    gehe(pg, "#/anlage/a1/uebersicht", 0.6); a1 = {t: pg.evaluate(karte, t) for t in ("Kunde", "Objekt", "Anlage und Vertrag")}
-    gehe(pg, "#/anlage/%s/uebersicht" % ids["aid"], 0.6); te = {t: pg.evaluate(karte, t) for t in ("Kunde", "Objekt", "Anlage und Vertrag")}
+    gehe(pg, "#/anlage/a1/uebersicht", 0.6); a1 = {t: pg.evaluate(karte, t) for t in ("Vertragskunde", "Objekt", "Anlage und Vertrag")}
+    gehe(pg, "#/anlage/%s/uebersicht" % ids["aid"], 0.6); te = {t: pg.evaluate(karte, t) for t in ("Vertragskunde", "Objekt", "Anlage und Vertrag")}
     for t in a1:
         pruef(a1[t] and te[t] and [x[0] for x in a1[t]] == [x[0] for x in te[t]], "Datenblock „%s“: gleiche Zeilen bei beiden Anlagen" % t, [a1[t], te[t]])
     o = dict(te["Objekt"] or [])
@@ -492,7 +492,7 @@ def a_suchwahl(ctx, ids):
     pg.keyboard.press("Escape")
     # Auftrag anlegen (Vorgänge) und Listenfilter
     gehe(pg, "#/vorgaenge/auftraege", 0.5); pg.locator('[data-a="auftragNeuGlobal"]').click()
-    d = pg.locator("dialog[open]").last; d.locator('[data-a="swWahl"]').click(); pg.wait_for_timeout(300)
+    d = pg.locator("dialog[open]").last; d.locator('.suchwahl[data-art="anlage"] [data-a="swWahl"]').click(); pg.wait_for_timeout(300)
     pruef(suche(pg, "kartenansicht") == 1 and d.locator("#au-anlage").input_value() == ids["aid"], "Auftrag: Anlage über Suchfenster")
     pg.keyboard.press("Escape")
     gehe(pg, "#/listen", 0.5)
@@ -526,7 +526,7 @@ def a_navigation2(ctx, ids):
     suche(pg, "kartenansicht"); d = pg.locator("dialog[open]").last
     pruef(d.locator("#f-art").input_value() == "stoerung", "nach der Anlagenwahl: Dialog mit vorgewählter Art")
     d.locator("#f-titel").fill("Störung aus Vorgänge"); d.locator("button[value=ok]").last.click(); pg.wait_for_timeout(600)
-    pruef(pg.evaluate("location.hash").startswith("#/einsatz/"), "Einsatz angelegt und geöffnet", pg.evaluate("location.hash"))
+    pruef(pg.evaluate("location.hash").startswith("#/einsatz/") or "/phase-" in pg.evaluate("location.hash"), "Einsatz angelegt und geöffnet (1.9.0: als Phasenreiter)", pg.evaluate("location.hash"))
     gehe(pg, "#/vorgaenge/instandsetzung", 0.5); pruef(pg.locator("table.liste tr", has_text="Störung aus Vorgänge").count() == 1, "neuer Einsatz steht in der Liste")
     gehe(pg, "#/vorgaenge/abnahme", 0.4); k = [x.strip() for x in pg.locator('.titelzeile [data-a="vgNeu"]').all_inner_texts()]
     pruef(len(k) == 2 and k[0].startswith("＋ Abnahme"), "Vorgänge › Abnahme / SV: zwei Knöpfe", k)
@@ -633,7 +633,7 @@ def a_kunde(ctx, ids):
     """Kundenseite (1.5.5): Stammdaten, weitere Adressen, Ansprechpartner (Firma, Position, Kontaktdaten), Objekte und Anlagen; Nutzung im Auftrag."""
     pg = seite(ctx); gehe(pg, "#/kunde/" + ids["kid"], 0.7)
     h = [x.strip() for x in pg.locator("#haupt h1, #haupt h2").all_inner_texts()]
-    pruef(h[0].startswith("Kunde mit einem sehr langen") and [x.split(" (")[0] for x in h[1:5]] == ["Stammdaten", "Weitere Adressen", "Ansprechpartner", "Objekte und Anlagen"] and "Mängel" not in " ".join(h), "Kundenseite: Stammdaten, Adressen, Ansprechpartner, Objekte und Anlagen – keine Mängel", h)
+    pruef(h[0].startswith("Kunde mit einem sehr langen") and [x.split(" (")[0] for x in h[1:6]] == ["Stammdaten", "Weitere Adressen", "Ansprechpartner", "Objekte", "Anlagen mit Wartungsvertrag"] and "Mängel" not in " ".join(h), "Kundenseite: Stammdaten, Adressen, Ansprechpartner, Objekte, Anlagen mit Vertrag (1.8.0) – keine Mängel", h)
     pruef(pg.locator("#haupt .kd-objekt", has_text="Objekt ohne Straße").locator("a", has_text=WORT).count() == 1, "Objekt mit seiner Anlage aufgelistet")
     pruef(pg.locator("#haupt .kd-objekt .qfelder .q").count() >= 1, "Anlage mit Wartungsfeldern")
     pg.locator('[data-a="kdAdresse"]').first.click(); d = pg.locator("dialog[open]").last
@@ -641,23 +641,23 @@ def a_kunde(ctx, ids):
     d.locator("button[value=ok]").last.click(); pg.wait_for_timeout(400)
     pruef(pg.locator("#kd-adressen li", has_text="Postfach 12").count() == 1, "Rechnungsadresse angelegt")
     pg.locator('[data-a="kdKontakt"]').first.click(); d = pg.locator("dialog[open]").last
-    d.locator("#f-name").fill("Peter Projekt"); d.locator("#f-firma").fill("Elektro Nord GmbH"); d.locator("#f-position").fill("Projektleiter")
+    d.locator("#f-name").fill("Peter Projekt"); d.locator("#f-firma").fill("Elektro Nord GmbH"); d.locator("#f-funktion").fill("Projektleiter")
     d.locator('[data-a="kdDatumNeu"]').click(); d.locator('[data-a="kdDatumNeu"]').click()
     z = d.locator(".kd-daten li"); z.nth(0).locator("select").select_option("Mobil"); z.nth(0).locator("input").fill("0171 1234567")
     z.nth(1).locator("select").select_option("E-Mail"); z.nth(1).locator("input").fill("p.projekt@example.org")
     d.locator("button[value=ok]").last.click(); pg.wait_for_timeout(400)
     k = pg.locator("#kd-kontakte li", has_text="Peter Projekt")
-    pruef(k.count() == 1 and "Elektro Nord GmbH" in k.inner_text() and "Projektleiter" in k.inner_text() and k.locator('a[href^="tel:"]').count() == 1 and k.locator('a[href^="mailto:"]').count() == 1, "Ansprechpartner mit Firma, Position und Kontaktdaten (antippbar)")
+    pruef(k.count() == 1 and "Elektro Nord GmbH" in k.inner_text() and "Projektleiter" in k.inner_text() and k.locator('a[href^="tel:"]').count() == 1 and k.locator('a[href^="mailto:"]').count() == 1, "Ansprechpartner mit Firma, Funktion und Kontaktdaten (antippbar)")
     kd = pg.evaluate("async id => (await import('/js/speicher.js')).hol(id)", ids["kid"])
     pruef(kd["kontakte"][0]["daten"] == [{"art": "Mobil", "wert": "0171 1234567"}, {"art": "E-Mail", "wert": "p.projekt@example.org"}] and kd["adressen"][0]["art"] == "Rechnungsadresse", "gespeichert am Kunden", [kd.get("kontakte"), kd.get("adressen")])
     gehe(pg, "#/anlage/%s/vorgaenge" % ids["aid"], 0.6); pg.locator('[data-a="auftragNeu"]').click(); pg.locator("dialog[open] #f-nummer").wait_for(); d = pg.locator("dialog[open]").last
-    pruef(d.locator("#f-ansprechpartner").count() == 1 and pg.evaluate("[...document.querySelectorAll('dialog[open] #au-ap option')].some(o => o.value.includes('Peter Projekt'))"), "Auftrag: Ansprechpartner aus dem Kunden vorgeschlagen", pg.evaluate("[...document.querySelectorAll('dialog[open]')].map(x => x.querySelector('h2')?.textContent + ':' + x.querySelectorAll('#f-rechnung option').length)"))
+    pruef(d.locator("#au-kontakt-wahl option", has_text="Peter Projekt").count() == 1, "Auftrag: Ansprechpartner aus dem Kunden zur Auswahl (1.8.0: Liste mit Funktion)", d.locator("#au-kontakt-wahl").inner_text())
     o = [x.strip() for x in d.locator("#f-rechnung option").all_inner_texts()]
     pruef(any("Postfach 12" in x for x in o), "Auftrag: Rechnungsadresse auswählbar", o)
-    d.locator("#f-nummer").fill("2026-5555"); d.locator("#f-titel").fill("Erweiterung"); d.locator("#f-ansprechpartner").fill(pg.evaluate("[...document.querySelectorAll('dialog[open] #au-ap option')].find(o => o.value.includes('Peter Projekt')).value"))
+    d.locator("#f-nummer").fill("2026-5555"); d.locator("#f-titel").fill("Erweiterung"); d.locator("#au-kontakt-wahl").select_option(label=d.locator("#au-kontakt-wahl option", has_text="Peter Projekt").inner_text()); d.locator('[data-a="auKontaktDazu"]').click()
     d.locator("#f-rechnung").select_option(index=[i for i, x in enumerate(o) if "Postfach 12" in x][0]); d.locator("button[value=ok]").last.click(); pg.wait_for_timeout(500)
     au = pg.evaluate("async () => (await import('/js/speicher.js')).liste('auftrag', a => a.nummer === '2026-5555')[0]")
-    pruef("Peter Projekt" in (au.get("ansprechpartner") or "") and "Postfach 12" in (au.get("rechnung") or ""), "Auftrag speichert Ansprechpartner und Rechnungsadresse", au)
+    pruef(any(c.get("name") == "Peter Projekt" and c.get("funktion") == "Projektleiter" for c in au.get("kontakte") or []) and "Postfach 12" in (au.get("rechnung") or ""), "Auftrag speichert Ansprechpartner und Rechnungsadresse", au)
     gehe(pg, "#/anlage/%s/uebersicht" % ids["aid"], 0.5); pruef(pg.locator('#haupt a[href="#/kunde/%s"]' % ids["kid"]).count() >= 1, "Anlage verlinkt die Kundenseite")
     pg.set_viewport_size({"width": 390, "height": 844}); gehe(pg, "#/kunde/" + ids["kid"], 0.6)
     pruef(not pg.evaluate(UEBERLAUF_JS), "Kundenseite am Handy ohne Überlauf", pg.evaluate(UEBERLAUF_JS))
@@ -753,7 +753,7 @@ def a_vertrag(ctx, ids):
     d.locator("[data-zu]").last.click(); pg.wait_for_timeout(200)
     # Suchfenster (Anlage): Anlagen des ausgeblendeten Kunden ebenfalls erst mit dem Schalter
     gehe(pg, "#/vorgaenge/auftraege", 0.5); pg.locator('[data-a="auftragNeuGlobal"]').click()
-    d = pg.locator("dialog[open]").last; d.locator('[data-a="swWahl"]').click(); pg.wait_for_timeout(300)
+    d = pg.locator("dialog[open]").last; d.locator('.suchwahl[data-art="anlage"] [data-a="swWahl"]').click(); pg.wait_for_timeout(300)
     d = pg.locator("dialog[open]").last
     pruef(suche(pg, "Nurinstand", False) == 0, "Suchfenster (Anlage): Anlage des ausgeblendeten Kunden standardmäßig nicht gelistet")
     d.locator("#sw-ohne").check(); pg.wait_for_timeout(250)

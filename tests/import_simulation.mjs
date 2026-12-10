@@ -18,6 +18,7 @@
 // Zusätzlich je Seed: Wiederholung jeder Liste (0 Datenänderungen), Fehlerinjektion beim Schreiben (Bestand unverändert), veralteter Stand,
 // Reihenfolgetest A-B-C / C-A-B / B-C-A (gleicher Endbestand bis auf IDs).
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
+import * as ST from '../web/js/stamm.js';
 import { kundenPlanen, FELDER_EDIT, KOPF, MAX_ZEILEN } from '../web/js/kundenplan.js';
 import { aenderungenAus } from '../web/js/importaenderungen.js';
 import { anwenden, FEHLER_STAND } from '../web/js/importuebernahme.js';
@@ -35,7 +36,7 @@ const ms = t0 => Math.round((performance.now() - t0) * 10) / 10;
 const txt = v => String(v ?? '').replace(/\s+/g, ' ').trim();
 
 /** Bestand für kundenPlanen wie dbStand() in kundenimport.js (zusammengeführte Anlagen nehmen nicht teil) */
-const dbAus = s => ({ kunden: s.alle('kunde'), objekte: s.alle('objekt'), anlagen: s.alle('anlage').filter(a => !a.zusammengefuehrt).map(a => ({ ...a, ehemalig: !!a.ehemalig, gekuendigt: a.gekuendigt || null })), klaerungen: s.alle('klaerung'), ...DB });   // wie dbStand im Browser (Klärungsfälle: Punkt 1)
+const dbAus = s => ({ kunden: s.alle('kunde'), objekte: s.alle('objekt').map(o => ({ ...o, kunden: ST.kundenDesObjekts(o).map(v => v.kunde) })), anlagen: s.alle('anlage').filter(a => !a.zusammengefuehrt).map(a => ({ ...a, ehemalig: !!a.ehemalig, gekuendigt: a.gekuendigt || null })), klaerungen: s.alle('klaerung'), ...DB });   // wie dbStand im Browser (Klärungsfälle: Punkt 1)
 const aktivK = k => k && !k.zusammengefuehrt && !k.ausgeblendet;
 const aktivA = a => a && !a.zusammengefuehrt && !a.ehemalig;
 
@@ -67,7 +68,7 @@ class Soll {
   merkeNutzerDoppel(S, ids) { if (!this.nutzerDoppel.has(S)) this.nutzerDoppel.set(S, new Set()); for (const id of ids) this.nutzerDoppel.get(S).add(id); }
   nutzerDoppelAktiv(S) { return [...(this.nutzerDoppel.get(S) || [])].some(id => aktivA(this.s.hol(id))); }
   /** Kunde einer Anlage im Bestand (über Objekt, zusammengeführte Kunden verfolgt) */
-  kundeVon(aid) { const a = this.s.hol(aid); const o = a?.objekt ? this.s.hol(a.objekt) : null; let k = this.s.hol(o?.kunde || a?.kunde), n = 0; while (k?.zusammengefuehrt && n++ < 10) k = this.s.hol(k.zusammengefuehrt.in); return k; }
+  kundeVon(aid) { const a = this.s.hol(aid); const o = a?.objekt ? this.s.hol(a.objekt) : null; let k = this.s.hol(a?.kunde || ST.kundenDesObjekts(o)[0]?.kunde), n = 0; while (k?.zusammengefuehrt && n++ < 10) k = this.s.hol(k.zusammengefuehrt.in); return k; }
   /** Soll-Anlage zu Zeile und Typ */
   sollAnlage(zs, typ) { if (!zs) return null; const L = zs.anlageIds.filter(id => this.wA.get(id)?.typ === typ); return L.length === 1 ? L[0] : null; }
   /** neue Datensätze (nach einem Schreibschritt) zuordnen: Anlage über importiert {datei, zeile} und Typ, Kunde über seine Anlagen */
@@ -88,7 +89,7 @@ class Soll {
     }
     const neuK = this.s.alle('kunde').filter(k => !this.K.has(k.id));
     for (const k of neuK) {
-      const ob = new Set(this.s.alle('objekt').filter(o => o.kunde === k.id).map(o => o.id));
+      const ob = new Set(this.s.alle('objekt').filter(o => ST.verbunden(o, k.id)).map(o => o.id));
       const S = new Set(this.s.alle('anlage').filter(a => ob.has(a.objekt)).flatMap(a => [...(this.A.get(a.id)?.keys() || [])]).map(id => this.wA.get(id)?.kunde).filter(Boolean));
       if (!S.size) { F.push(`Kunde ${k.id} „${k.name}“ ohne Anlage mit Soll-Zuordnung`); continue; }
       const vorher = [...S].flatMap(x => this.istK(x)).filter(id => id !== k.id);
@@ -120,6 +121,7 @@ function bewerten(P, L, T, M, quelle) {
       if (quelle === 'import') { for (const id of zs?.anlageIds || []) T.fehlerzeilenSoll.add(id); M.fehlerzeilen.gesamt++; if (zs?.defekt) M.fehlerzeilen.absichtlich++; else if (zs?.abw?.includes('kundennr_leer') && fm.every(t => t === 'Kunden-Nr. fehlt.')) M.fehlerzeilen.ohneNrNeu++; else M.fehlerzeilen.unerwartet.push({ zeile: z.zeile, meldung: z.m.filter(([s]) => s === 'fehler').map(([, t]) => t).join(' ') }); }
       continue;
     }
+    if (quelle === 'import' && z.m.some(([st, t]) => st === 'warnung' && /^(Kunden-Nr\. fehlt|KdName \(Kundenname\) fehlt)/.test(t))) { for (const id of zs?.anlageIds || []) T.fehlerzeilenSoll.add(id); if (zs?.kundeId) T.lueckenKunden.add(zs.kundeId); }   // 1.8.0: Lückenzeile wird übernommen – Reihenfolge-Ausnahme (b) wie früher die Fehlerzeile
     if (zs?.defekt && quelle === 'import') M.fehlerzeilen.unerwartet.push({ zeile: z.zeile, meldung: `absichtlich defekte Zeile (${zs.defekt}) nicht als Fehler erkannt` });
     if (!zs || zs.leer || z.status === 'entfaellt') continue;
     if (!gruppen.has(z.gk)) gruppen.set(z.gk, []); gruppen.get(z.gk).push(z);
@@ -359,7 +361,7 @@ function pruefen(s, T, L, F, M, ADR, HIST, stufe) {
     }
   }
   // verwaiste Verweise
-  for (const o of alle('objekt')) if (!hol(o.kunde)) F.push(`${stufe}: Objekt ${o.id} verweist auf fehlenden Kunden ${o.kunde}`);
+  for (const o of alle('objekt')) { const KL = ST.kundenDesObjekts(o); if (!KL.length) F.push(`${stufe}: Objekt ${o.id} ohne Kunden`); for (const v of KL) if (!hol(v.kunde)) F.push(`${stufe}: Objekt ${o.id} verweist auf fehlenden Kunden ${v.kunde}`); }   // 1.8.0: Verbindungen kr_
   for (const a of alle('anlage')) {
     if (!hol(a.objekt)) F.push(`${stufe}: Anlage ${a.id} verweist auf fehlendes Objekt ${a.objekt}`);
     if (a.zusammengefuehrt && !hol(a.zusammengefuehrt.in)) F.push(`${stufe}: Anlage ${a.id} zusammengeführt in fehlende ${a.zusammengefuehrt.in}`);
@@ -423,7 +425,7 @@ const listeTrifft = (dl, L, i) => dl.includes('@') ? dl === `${L.name.replace(/\
 // ---------------------------------------------------------------- ein Lauf (eine Politik über alle Listen)
 function lauf(welt, listen, politik, seed, { injektion = false, still = true, roh = false } = {}) {
   const s = speicherNeu(G.bestandDatensaetze(welt), { schnell: true }), T = new Soll(welt, s), r = G.zufall(seed * 4099 + POLITIKEN.indexOf(politik));
-  T.erlaubtKuendigung = new Set(); T.fremdNr = new Map(); T.nutzerKunden = new Set(); T.fehlerzeilenSoll = new Set();
+  T.erlaubtKuendigung = new Set(); T.fremdNr = new Map(); T.nutzerKunden = new Set(); T.fehlerzeilenSoll = new Set(); T.lueckenKunden = new Set();
   for (const L of listen) T.listen.set(L.name, new Map(L.soll.map(x => [x.zeile, x])));
   const ADR = new Map(), HIST = new Map();
   for (const art of ['pruefung', 'mangel']) for (const x of s.alle(art)) HIST.set(x.id, { json: JSON.stringify({ ...x, _v: 0 }), objekt: s.hol(x.anlage)?.objekt });
@@ -563,7 +565,7 @@ function lauf(welt, listen, politik, seed, { injektion = false, still = true, ro
   ergebnis.endbestand = kanon(s, T);
   if (roh) ergebnis.roh = Object.fromEntries(['kunde', 'objekt', 'anlage', 'klaerung'].map(a => [a, s.alle(a)]));   // Rohdatensätze für den Browsertest „testlisten“ (Vergleich ohne IDs)
   // Soll-Anlagen, die ein offener Klärungsfall betrifft (Zeile des Falls oder Kandidat): ihre Felder können je nach Reihenfolge aus verschiedenen Listen stammen
-  ergebnis.fehlerzeilenSoll = [...T.fehlerzeilenSoll];   // Soll-Anlagen mit einer Fehlerzeile (nicht übernommen) in diesem Lauf
+  ergebnis.fehlerzeilenSoll = [...T.fehlerzeilenSoll]; ergebnis.lueckenKunden = [...T.lueckenKunden];   // Soll-Anlagen mit einer Fehlerzeile (nicht übernommen) in diesem Lauf
   ergebnis.offen = [...new Set(s.alle('klaerung').filter(k => k.status !== 'erledigt').flatMap(k => { const f = fallSoll(k, T); return [...(f?.art === 'anlage' && f.S ? [f.S] : []),
     ...(k.art === 'kunde' ? (k.zeilen || []).flatMap(z => T.listen.get(k.quelle?.datei)?.get(z)?.anlageIds || []) : []), ...(k.kandidaten || []).flatMap(id => [...(T.A.get(id)?.keys() || [])])]; }))];
   ergebnis.summe = summe(ergebnis.listen);
@@ -614,7 +616,7 @@ function reihenfolge(welt, seed) {
   const [A, B, C] = G.erzeugeReihenfolgeListen(welt, seed), ord = { 'A-B-C': [A, B, C], 'C-A-B': [C, A, B], 'B-C-A': [B, C, A] }, out = { zeilen: [A, B, C].map(l => l.zeilen.length), politiken: {} };
   for (const pol of ['richtig', 'spaeter']) {
     const erg = {};
-    for (const [n, L] of Object.entries(ord)) { ordnungJetzt = n; const e = lauf(welt, L, pol, seed); erg[n] = { kanon: e.endbestand, offen: e.offen, fehlerzeilenSoll: e.fehlerzeilenSoll, fehler: e.fehler, fp: e.summe.fpKunden + e.summe.fpAnlagen, fn: e.summe.fnKunden + e.summe.fnAnlagen }; }
+    for (const [n, L] of Object.entries(ord)) { ordnungJetzt = n; const e = lauf(welt, L, pol, seed); erg[n] = { kanon: e.endbestand, offen: e.offen, fehlerzeilenSoll: e.fehlerzeilenSoll, lueckenKunden: e.lueckenKunden || [], fehler: e.fehler, fp: e.summe.fpKunden + e.summe.fpAnlagen, fn: e.summe.fnKunden + e.summe.fnAnlagen }; }
     // Felder von Anlagen mit offenem Klärungsfall (nur „spaeter“) dürfen abweichen: die zurückgestellte Zeile ist je nach Reihenfolge eine andere.
     // Identität (Anzahl, Typ, Kunde, Objekt) muss immer gleich sein.
     // Fix-Runde 2: eine Soll-Anlage, deren Zeile in einer Ordnung zurückgestellt ist (offener Fall), fehlt dort noch ganz – welche von zwei Zeilen mit
@@ -625,6 +627,8 @@ function reihenfolge(welt, seed) {
     // Runde 4 (I3): Ausnahmen für offene Fälle – (i) nur Identität statt Feldwerte, (ii) fehlende zurückgestellte Anlage nicht verglichen – nur unter „spaeter“
     // (Politik „richtig“ entscheidet jeden Fall; dort gilt nur die genehmigte Ausnahme (b) für Fehlerzeilen: Feldwerte frei, Identität verglichen)
     const fz = new Set(Object.values(erg).flatMap(x => x.fehlerzeilenSoll || []));
+    // 1.8.0: Kunden aus Zeilen ohne Kunden-Nr. oder ohne Kundennamen (Lückenzeilen, werden übernommen): welche Nr./Anschrift zuerst ankommt, hängt von der Reihenfolge ab – nur die Anzahl wird verglichen
+    const lk = new Set(Object.values(erg).flatMap(x => x.lueckenKunden || []));
     const offenF = pol === 'spaeter' ? new Set(Object.values(erg).flatMap(x => x.offen)) : new Set();
     const offen = new Set([...offenF, ...fz]), feldfrei = new Set();
     const fehltIrgendwo = S => Object.values(erg).some(x => !x.kanon.anlagen[S]), ausgelassen = new Set([...offenF].filter(fehltIrgendwo));
@@ -642,7 +646,7 @@ function reihenfolge(welt, seed) {
     const namenUnterschiede = [], namenSchreibweise = new Set(), E0 = Object.values(erg);
     for (const K of new Set(E0.flatMap(x => Object.keys(x.kanon.kunden)))) { if (kundeNurOffen.has(K)) continue; const N = E0.map(x => namenNach(x.kanon, K));
       for (let i = 1; i < N.length; i++) for (let j = 0; j < Math.min(N[0].length, N[i].length); j++) { if (N[0][j] === N[i][j]) continue; namenSchreibweise.add(K); if (nameVergleich(N[0][j], N[i][j]).stufe === 'verschieden' && !(sw.get(K)?.has(N[0][j]) && sw.get(K)?.has(N[i][j]))) namenUnterschiede.push(`kunden ${K}: Name „${N[0][j]}“ ≠ „${N[i][j]}“`); } }
-    const vgl = k => JSON.stringify(vglO(k)), vglO = k => ({ kunden: Object.fromEntries(Object.entries(k.kunden).filter(([K]) => !kundeNurOffen.has(K)).map(([K, L]) => [K, ohneName(L)])), anlagen: Object.fromEntries(Object.entries(k.anlagen).filter(([S]) => !ausgelassen.has(S)).map(([S, L]) => [S, offen.has(S) ? L.map(a => ({ n: 1, typ: a.typ, kunde: a.kunde, objekt: a.objekt })) : L])) });
+    const vgl = k => JSON.stringify(vglO(k)), vglO = k => ({ kunden: Object.fromEntries(Object.entries(k.kunden).filter(([K]) => !kundeNurOffen.has(K)).map(([K, L]) => [K, lk.has(K) ? L.length : ohneName(L)])), anlagen: Object.fromEntries(Object.entries(k.anlagen).filter(([S]) => !ausgelassen.has(S)).map(([S, L]) => [S, offen.has(S) ? L.map(a => ({ n: 1, typ: a.typ, kunde: a.kunde, objekt: a.objekt })) : L])) });
     const ref = vgl(erg['A-B-C'].kanon), gleich = Object.values(erg).every(x => vgl(x.kanon) === ref) && !namenUnterschiede.length;
     for (const S of offen) { const v = Object.values(erg).map(x => JSON.stringify(x.kanon.anlagen[S])); if (new Set(v).size > 1) feldfrei.add(S); }
     out.politiken[pol] = { gleich, namenSchreibweiseAbweichend: namenSchreibweise.size, namenUnterschiede, feldUnterschiedeBeiOffenenFaellen: [...feldfrei].filter(S => !fz.has(S)).length, feldUnterschiedeBeiFehlerzeilen: [...feldfrei].filter(S => fz.has(S)), fehlendBeiOffenenFaellen: { anlagen: [...ausgelassen], kunden: [...kundeNurOffen] }, unterschiede: gleich ? [] : [...namenUnterschiede, ...unterschiede(vglO(erg['A-B-C'].kanon), vglO(erg['C-A-B'].kanon)), ...unterschiede(vglO(erg['A-B-C'].kanon), vglO(erg['B-C-A'].kanon))].slice(0, 16),

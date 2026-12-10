@@ -6,8 +6,8 @@ const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const de = s => { const m = String(s || '').match(/^(\d{4})-(\d\d)-(\d\d)/); return m ? `${m[3]}.${m[2]}.${m[1]}` : String(s || ''); };
 const UML = { ä: 'ae', ö: 'oe', ü: 'ue', Ä: 'Ae', Ö: 'Oe', Ü: 'Ue', ß: 'ss' };
 const sauber = t => String(t || '').replace(/[äöüÄÖÜß]/g, c => UML[c]).normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
-export const ARTEN = { mgverz: 'Meldegruppenverzeichnis', geraete: 'Geräteverzeichnis', steuermatrix: 'Steuermatrix', ibnprotokoll: 'Inbetriebnahmeprotokoll', schallmessung: 'Schallmessprotokoll', uebergabe: 'Übergabebericht', blockschaltbild: 'Blockschaltbild', frei: 'Dokument' };
-export const dokumentName = (fertig, objekt, titel) => [String(fertig || '').slice(0, 10), sauber(objekt) || 'Objekt', sauber(titel) || 'Dokument'].join('-');
+export const ARTEN = { mgverz: 'Meldegruppenverzeichnis', geraete: 'Geräteverzeichnis', steuermatrix: 'Steuermatrix', ibnprotokoll: 'Inbetriebnahmeprotokoll', schallmessung: 'Schallmessprotokoll', uebergabe: 'Übergabebericht', unterweisung: 'Unterweisungsprotokoll', abnahme: 'Abnahmeprotokoll', maengelbericht: 'Mängelbericht', blockschaltbild: 'Blockschaltbild', frei: 'Dokument' };
+export const dokumentName = (fertig, objekt, titel, rev = 0) => [String(fertig || '').slice(0, 10), sauber(objekt) || 'Objekt', sauber(titel) || 'Dokument', ...(+rev > 0 ? ['R' + String(+rev).padStart(2, '0')] : [])].join('-');   // 1.9.0: weitere Stände mit -R01 …
 
 function blockHtml(b, d) {
   const k = d.kopf || {};
@@ -20,7 +20,8 @@ function blockHtml(b, d) {
 }
 /** HTML des Dokuments (zum Ansehen, Drucken, als PDF) */
 export function dokumentHtml(d, o = {}) {
-  const name = d.fertig ? dokumentName(d.fertig, d.kopf?.objekt, d.titel) : `${d.titel || ''} (Entwurf)`;
+  const rv = +d.rev > 0 ? 'R' + String(+d.rev).padStart(2, '0') : '';
+  const name = d.fertig ? dokumentName(d.fertig, d.kopf?.objekt, d.titel, d.rev) : `${d.titel || ''}${rv ? ' ' + rv : ''} (Entwurf)`;
   return `<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><title>${esc(name)}</title><style>
 @page{size:A4;margin:14mm 12mm 16mm}body{font:10.5pt/1.35 Arial,Helvetica,sans-serif;color:#000;margin:0;counter-reset:seite}
 header.dokkopf{display:grid;grid-template-columns:1fr 2fr 1fr;gap:6px;margin-bottom:10px}.kachel{border:1px solid #000;padding:6px;display:flex;align-items:center;justify-content:center;min-height:42px;text-align:center}
@@ -29,8 +30,8 @@ table{border-collapse:collapse;width:100%;margin:6px 0}th,td{border:1px solid #4
 .unterschriften{display:flex;gap:24px;margin-top:24px}.ufeld{flex:1}.ulinie{border-bottom:1px solid #000;height:60px}.ulinie svg{height:58px;width:100%}.svgblock svg{max-width:100%;height:auto}
 @media print{@page{margin:32mm 12mm 18mm;@top-right{content:"Seite " counter(page) " / " counter(pages);font:10pt Arial;vertical-align:bottom;text-align:center;width:44mm;padding-bottom:11mm;margin-right:0}}header.dokkopf{position:fixed;top:-27mm;left:0;right:0}.kachel .seitenzahl{visibility:hidden}footer.dokfuss{position:fixed;bottom:-12mm;left:0;right:0}}
 </style></head><body>
-<header class="dokkopf"><div class="kachel">${d.logo ? `<img class="logo" src="${esc(d.logo)}" alt="Logo">` : '&nbsp;'}</div><div class="kachel" data-teil="titel">${esc(d.titel)}</div><div class="kachel"><span class="seitenzahl">Seite <span class="seite"></span> / <span class="seiten"></span></span></div></header>
-<main>${(d.bloecke || []).map(b => blockHtml(b, d)).join('\n')}</main>
+<header class="dokkopf"><div class="kachel">${d.logo ? `<img class="logo" src="${esc(d.logo)}" alt="Logo">` : '&nbsp;'}</div><div class="kachel" data-teil="titel">${esc(d.titel)}${rv ? `<br><small class="rev">${rv}</small>` : ''}</div><div class="kachel"><span class="seitenzahl">Seite <span class="seite"></span> / <span class="seiten"></span></span></div></header>
+<main>${(d.bloecke || []).map(b => blockHtml(b, d)).join('\n')}${(d.revisionen || []).length ? `<h2>Revisionen</h2><table class="daten revisionen"><thead><tr><th>Revision</th><th>Datum</th><th>Änderung</th><th>von</th></tr></thead><tbody>${d.revisionen.map(r => `<tr><td>R${String(+r.rev).padStart(2, '0')}</td><td>${esc(de(r.datum))}</td><td>${esc(r.notiz || '')}</td><td>${esc(r.von || '')}</td></tr>`).join('')}</tbody></table>` : ''}</main>
 <footer class="dokfuss"><span class="fname">${esc(name)}</span><span class="fdruck">${esc(de(o.druckdatum))}</span></footer></body></html>`;
 }
 
@@ -59,21 +60,54 @@ export function dokumentAusDaten(art, a, entwurf, p, ctx = {}) {
     const MP = (ctx.messpunkte || []).filter(m => m.art === 'schall');
     if (MP.length) B.push({ art: 'tabelle', titel: 'Messwerte Schallpegel', kopf: ['Nr.', 'Ort', 'Ruhepegel dB(A)', 'Alarm dB(A)'], zeilen: MP.map(m => [String(m.nr), m.ort || '', String(m.ruhe ?? ''), String(m.alarm ?? '')]) });
     const bem = [p.bem, protokollVermerke(p)].filter(Boolean).join('\n'); if (bem) B.push({ art: 'text', titel: 'Bemerkungen', text: bem });
+    if ((ctx.ibnMaengel || []).length) B.push(maengelTabelle('Mängel der Inbetriebnahme', ctx.ibnMaengel));   // 1.9.0: Mängel der IBN-Phase
     B.push({ art: 'unterschrift', rollen: ['Errichter', 'Betreiber'] });
   } else if (art === 'schallmessung') {
     const MP = (ctx.messpunkte || []).filter(m => m.art === 'schall'), ST = (ctx.messpunkte || []).filter(m => m.art === 'stipa');
     B.push({ art: 'tabelle', titel: 'Schallpegel', kopf: ['Nr.', 'Ort', 'Etage', 'Bereich', 'Schlafraum', 'Ruhepegel dB(A)', 'Alarm dB(A)', 'Bemerkung'], zeilen: MP.map(m => [String(m.nr), m.ort || '', m.etage || '', m.bereich || '', m.schlaf ? 'ja' : '', String(m.ruhe ?? ''), String(m.alarm ?? ''), m.bem || '']) });
     if (ST.length) B.push({ art: 'tabelle', titel: 'STIPA', kopf: ['Nr.', 'Ort', 'Etage', 'Bereich', 'STI'], zeilen: ST.map(m => [String(m.nr), m.ort || '', m.etage || '', m.bereich || '', String(m.sti ?? '')]) });
     B.push({ art: 'unterschrift', rollen: ['Messender'] });
+  } else if (art === 'abnahme') {   // 1.9.0 (B7): Phase Abnahme/SV-Begleitung
+    const x = ctx.abnahme || {};
+    B.push(kenndaten(a, entwurf, ctx));
+    B.push({ art: 'tabelle', titel: 'Abnahme', kopf: ['Angabe', 'Wert'], zeilen: [['Datum', de(x.datum) || '–'], ['Sachverständiger / Prüforganisation', x.svName || '–'], ['Datum des SV-Berichts', de(x.svDatum) || '–'], ['Ergebnis laut Bericht', x.svErgebnis || '–']] });
+    B.push((x.maengel || []).length ? maengelTabelle('Mängel aus der Abnahme', x.maengel) : { art: 'text', titel: 'Mängel aus der Abnahme', text: 'keine' });
+    if (x.bemerkungen) B.push({ art: 'text', titel: 'Bemerkungen', text: x.bemerkungen });
+    B.push({ art: 'unterschrift', rollen: ['Errichter', 'Betreiber'] });
+  } else if (art === 'maengelbericht') {   // 1.9.0 (B7): offene Mängel der Anlage bzw. der Phasen des Auftrags
+    B.push(ctx.maengel?.length ? maengelTabelle('Offene Mängel', ctx.maengel, true) : { art: 'text', titel: 'Offene Mängel', text: 'keine' });
+    B.push({ art: 'unterschrift', rollen: ['Errichter', 'Betreiber'] });
+  } else if (art === 'unterweisung') {   // 1.9.0 (B10): aus der Phase Unterweisung – nur angehakte Punkte
+    const u = ctx.unterweisung || {};
+    B.push(kenndaten(a, entwurf, ctx));
+    B.push({ art: 'tabelle', titel: 'Unterweisung', kopf: ['Angabe', 'Wert'], zeilen: [['Datum', de(u.datum) || '–'], ['Dauer', u.dauer ? u.dauer + ' h' : '–'], ['Unterweisender', u.unterweisender || '–'], ['Qualifikation', u.qualifikation || '–']] });
+    for (const gr of u.punkte || []) B.push({ art: 'tabelle', titel: gr.gruppe, kopf: ['Inhalt'], zeilen: gr.punkte.map(t => [t]) });
+    B.push({ art: 'tabelle', titel: 'Teilnehmer', kopf: ['Name', 'Funktion', 'Telefon', 'schlüsselberechtigt', 'entscheidungsberechtigt'], zeilen: (u.personen || []).map(x => [x.name || '', x.funktion || '', x.telefon || '', x.schluessel ? 'ja' : '–', x.entscheidung ? 'ja' : '–']) });
+    if (u.bemerkungen) B.push({ art: 'text', titel: 'Bemerkungen', text: u.bemerkungen });
+    B.push({ art: 'unterschrift', rollen: ['Unterweisender', ...(u.personen || []).map(x => x.name).filter(Boolean).slice(0, 8)] });
   } else if (art === 'uebergabe') {
     const M = melderListe(entwurf);
     B.push({ art: 'tabelle', titel: 'Eckdaten', kopf: ['Angabe', 'Wert'], zeilen: [['Anlage', [a.hersteller, a.modell].filter(Boolean).join(' ') || '–'], ['Anlagennummer', a.anr || '–'], ['Meldegruppen', String(Object.keys(entwurf?.gruppen || {}).length)], ['Melder', String(M.length)], ['Inbetriebnahme', de(p.datum)], ['Ergebnis', p.ergebnis || '–']] });
     B.push({ art: 'tabelle', titel: 'Unterwiesene Personen', kopf: ['Name', 'Funktion'], zeilen: (ctx.unterwiesen || []).map(x => [x.name || '', x.funktion || '']) });
+    const ue = ctx.uebergabePhase;   // 1.9.0 (B10): Phase Übergabe – Beteiligte und angehakte Punkte; Verweis auf das Unterweisungsprotokoll
+    if (ue) { B.push({ art: 'tabelle', titel: 'Übergabe', kopf: ['Angabe', 'Wert'], zeilen: [['Datum', de(ue.datum) || '–'], ['Übergebender', ue.uebergebender || '–'], ['Übernehmender', ue.uebernehmender || '–']] });
+      for (const gr of ue.punkte || []) B.push({ art: 'tabelle', titel: gr.gruppe, kopf: ['Punkt'], zeilen: gr.punkte.map(t => [t]) }); }
+    if (ctx.unterweisungDok) B.push({ art: 'text', titel: 'Unterweisung', text: `Siehe Unterweisungsprotokoll vom ${de(ctx.unterweisungDok.datum) || '–'}${ctx.unterweisungDok.rev ? ` (R${String(ctx.unterweisungDok.rev).padStart(2, '0')})` : ''}.` });
     const bem = [p.bem, protokollVermerke(p)].filter(Boolean).join('\n'); if (bem) B.push({ art: 'text', titel: 'Bemerkungen', text: bem });
     B.push({ art: 'text', titel: 'Bestätigung', text: `Der Betreiber bestätigt die Übergabe der Anlage mit allen Bestandteilen. Die Anlage ist ${ctx.aufgeschaltet === false ? 'nicht ' : ''}aufgeschaltet${ctx.aufgeschaltet == null ? ' / nicht aufgeschaltet (Zutreffendes ist vermerkt)' : ''}, voll funktionsfähig und ohne Restarbeiten übergeben.` });
     B.push({ art: 'unterschrift', rollen: ['Errichter', 'Betreiber'] });
   }
   return { art, titel, kopf: ctx.kopf || {}, bloecke: B };
+}
+
+const maengelTabelle = (titel, M, voll = false) => voll
+  ? { art: 'tabelle', titel, kopf: ['Ort', 'Mangel', 'Art', 'Festgestellt', 'Herkunft'], zeilen: M.map(m => [m.ort || '', m.text || '', m.art || '', de(m.datum) || '', m.quelle || '']) }
+  : { art: 'tabelle', titel, kopf: ['Ort', 'Mangel', 'Stand'], zeilen: M.map(m => [m.ort || '', m.text || '', m.status === 'behoben' ? 'behoben' : 'offen']) };
+/** Anlagenkenndaten (B10): Typ, Zentrale, Meldergruppen und Melder, Aufschaltung */
+function kenndaten(a, entwurf, ctx) {
+  const G = Object.values(entwurf?.gruppen || {}), M = melderListe(entwurf).length;
+  return { art: 'tabelle', titel: 'Anlage', kopf: ['Angabe', 'Wert'], zeilen: [['Art', ctx.typName || a.typ || '–'], ['Zentrale', [a.hersteller, a.modell].filter(Boolean).join(' ') || '–'], ['Anlagennummer', a.anr || '–'],
+    ['Meldergruppen / Melder', G.length ? `${G.length} / ${M}` : '–'], ['Aufschaltung', ctx.aufgeschaltet === true ? 'aufgeschaltet' : ctx.aufgeschaltet === false ? 'nicht aufgeschaltet' : '–']] };
 }
 
 // ---------------------------------------------------------------- Vorlagen (E4): eingelesener Text und Tabellen → Blöcke

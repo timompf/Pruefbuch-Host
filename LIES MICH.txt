@@ -121,6 +121,51 @@ Neu in Version 1.3 (die zuvor weggelassenen Funktionen beider Programme, Importe
   verschlüsselte Sicherungen.
 
 
+Neu in Version 1.9.0 (Auftrag mit Phasen – Entwurf Teil B vom 10.12.2026)
+- Der Auftrag hat Reiter: Übersicht (nur lesen, Kennzahlen, Phasen, nächste Termine) · Termine · Pläne · je Phase ein Reiter ·
+  Gesamt (Stunden, Material, Aufmaß, Nachweis, Aufgaben über alle Phasen; Buchungen auch ohne Phase).
+- Phase = Vorgang des Auftrags (Montage, Störung, Unterweisung, Übergabe, Abnahme, IBN, Meldertausch, Wartung …); „＋ Phase“ in der
+  Übersicht. Jede Verknüpfung auf einen Vorgang öffnet seinen Phasenreiter. Abschnitte je Phase: Überblick, Bericht, Aufgaben,
+  Zeiten, Material, Dokumente, Notizen, Bemerkungen (fürs Protokoll), Mängel; Unterweisung/Übergabe zusätzlich „Checkliste“.
+- Aufgaben mit optionaler Frist, benötigtem Material (Positionen des Auftrags) und Termin; nicht im Kalender. Offene To-dos von
+  Vorgängen mit Auftrag werden beim ersten Serverstart zu Aufgaben.
+- Termine mit Zweck (Einstellungen › Listen › Terminzwecke), Uhrzeit von–bis, Phase und Bemerkung; Serientermine (täglich,
+  wöchentlich mit Wochentagen, alle n Wochen, monatlich; Ende Pflicht, höchstens 2 Jahre bzw. 366 Termine; am 31. entfällt der
+  Termin in kürzeren Monaten). Ändern „nur dieser“ oder „dieser und alle folgenden“, einzelne Termine absagen.
+- Pläne gehören zum Objekt und gelten für alle seine Anlagen; Ebenen je Plan frei anlegbar (Melder, Messpunkte, Notizen, Aufgaben,
+  Mängel, Fotos/Dokumente, freie Markierung), ein-/ausblendbar, optional einer Phase zugeordnet.
+- Dokumentation: Knopf je Dokument (ausgegraut mit Grund, wenn Daten fehlen), „Anlagendokumentation erstellen“, neu
+  Unterweisungsprotokoll, Abnahmeprotokoll, Mängelbericht; weitere Stände eines Dokuments mit Revision R01, R02 … und
+  Änderungsnotiz, der alte Stand bleibt.
+- Checklisten für Unterweisung und Übergabe: Punkte anhaken, nur angehakte stehen im Dokument; Pflichtpunkte (P) vorangekreuzt,
+  abwählen nur mit Begründung; eigene Punkte je Phase. Vorgabelisten unter Einstellungen › Checklisten (Administrator) – die
+  mitgelieferte Liste ist ein Vorschlag aus der Recherche, bis die eigene Liste eingetragen ist.
+- „＋ Neu“ auch für Auftrag (Einsatz- und IBN-Dialog) und Termin (Aufgabendialog).
+- Reihenfolge beim Aktualisieren: zuerst den Server auf 1.9.0, danach Geräte und App. Geräte mit 1.8.x gleichen weiter ab, zeigen
+  aber keine Aufgaben, Serien, eigenen Ebenen und Checklisten.
+
+
+Neu in Version 1.8.0 (Stammdaten Kunde, Objekt, Anlage – Entwurf vom 10.12.2026)
+- Kunde, Objekt und Anlage werden getrennt angelegt und frei einander zugeordnet: Ein Objekt kann mehrere Kunden haben, jeder mit
+  einer Rolle (frei eingebbar, Vorschläge unter Einstellungen › Listen › Kundenrollen) und dem Haken „erhält Protokolle“; ein Kunde
+  kann mehrere Objekte haben. Neue Objektseite (Kunden verbinden, Rolle ändern, lösen; Anlagen zuordnen).
+- Vertragskunde: der Kunde mit dem Wartungsvertrag steht an der Anlage (Anlagenseite › Vertragskunde › ändern). Wartungsvertrag,
+  Kündigung und „ohne Vertrag ausgeblendet“ richten sich nur nach ihm. Ein Auftrag kann einen eigenen Kunden haben.
+- Protokolle tragen die Anschrift des maßgeblichen Kunden (Wartung: Vertragskunde; Vorgang im Auftrag: Kunde des Auftrags);
+  E-Mail-Vorschläge zusätzlich an Kunden mit „erhält Protokolle“.
+- Ansprechpartner haben eine Funktion (Freitext); am Auftrag als Liste aus Kunde/Objekt oder neu.
+- „＋ Neu“ in jeder Auswahl: Kunde, Objekt, Anlage, Ansprechpartner, Auftragsposition, Lieferschein – der neue Eintrag ist
+  danach gewählt, die Eingaben im ursprünglichen Dialog bleiben.
+- Löschen eines Kunden oder Objekts nennt bestehende Verbindungen; Administratoren können sie lösen und dann löschen.
+  Es wird nichts mehr über die Kette mitgelöscht.
+- Bestehende Daten werden beim ersten Start des Servers umgestellt (bisheriger Kunde des Objekts = Kunde mit Rolle „Betreiber“,
+  leerer Vertragskunde = dieser Kunde). Ein Techniker sieht danach dieselben Anlagen wie vorher.
+- Reihenfolge beim Aktualisieren: zuerst den Server auf 1.8.0, danach die Geräte und die App. Geräte mit 1.7.x gleichen weiter ab
+  und können prüfen, zeigen aber an Objekten keine Kunden und am Auftrag keine Ansprechpartner mehr. Bis alle Geräte auf 1.8.0
+  sind, Kundenlisten-Import und Klärungsliste nur mit 1.8.0 bedienen – auf 1.7.x entstünden doppelte Objekte bzw. Verbindungen
+  zum zusammengeführten Kunden blieben stehen.
+
+
 Neu in Version 1.7.0 (Ausbau von Aufträgen und Inbetriebnahme, Lastenheft vom 08.12.2026)
 --------------------------------------------------------------------------------------------
 Inbetriebnahme als Arbeitsplatz (Reiter links): Übersicht · Pläne · Anlage · Prüfung · Prüfpunkte des Katalogs · Schallmessung ·

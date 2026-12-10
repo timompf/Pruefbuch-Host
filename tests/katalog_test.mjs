@@ -11,7 +11,12 @@ for (const [typ, T] of Object.entries(K.ibn)) {
   for (const s of T.abschnitte) { t(s.id && s.t && Array.isArray(s.p), `${typ}/${s.id}: Abschnitt gültig`); for (const x of s.p) { const k = s.id + '|' + x[0]; if (ids.has(k)) doppelt.push(k); ids.add(k); t(Array.isArray(x) && x[0] && x[1] && x[2], `${typ}/${k}: Punkt gültig`); } }
   t(!doppelt.length, `${typ}: IDs je Abschnitt eindeutig`, doppelt);
   for (const e of L.typen[typ] || []) t(L.freigegeben ? !ids.has(e.abschnitt + '|' + e.id) : ids.has(e.abschnitt + '|' + e.id), `${typ}: Streich-ID ${e.abschnitt}|${e.id} ${L.freigegeben ? 'entfernt' : 'vorhanden (noch nicht freigegeben)'}`);
-  if (L.freigegeben) { const tx = new Map(); for (const s of T.abschnitte) for (const x of s.p) { const n = norm(x[1]); t(!tx.has(n), `${typ}: Text doppelt „${x[1]}“`, tx.get(n)); tx.set(n, s.id + '|' + x[0]); } }
+  if (L.freigegeben) { const tx = new Map(); for (const s of T.abschnitte) for (const x of s.p) { const n = String(x[1]).toLowerCase().replace(/[^a-zäöüß0-9]+/g, ' ').trim(); t(!tx.has(n), `${typ}: Text doppelt „${x[1]}“`, tx.get(n)); tx.set(n, s.id + '|' + x[0]); } }
 }
-t(typeof L.freigegeben === 'boolean' && /nicht freigegeben/.test(L.hinweis), 'Streichliste trägt Freigabestand und Vermerk');
+t(typeof L.freigegeben === 'boolean' && (L.freigegeben ? /freigegeben am/.test(L.hinweis) : /nicht freigegeben/.test(L.hinweis)), 'Streichliste trägt Freigabestand und Vermerk', L.hinweis);
+// Freigabe 10.12.2026: Anzahlpunkte je Meldertyp bleiben (aus der Matrix oder von Hand), Schallpunkte bleiben (Reiter Schallmessung, aus den Messungen)
+const hat = (typ, ab, id) => K.ibn[typ].abschnitte.some(s => s.id === ab && s.p.some(x => x[0] === id));
+t(['m08', 'm10', 'm17'].every(id => hat('BMA', 'melder', id)) && ['m02', 'm09'].every(id => hat('EMA', 'melder', id)), 'Anzahlpunkte je Meldertyp bleiben im Katalog');
+t(['a02', 'a03', 'a04'].every(id => hat('BMA', 'alarm', id)) && ['sm1', 'sm4', 'sm6'].every(id => hat('SAA', 'mess', id)), 'Schallpunkte bleiben im Katalog');
+t(!Object.values(L.typen).flat().some(e => /Anzahlpunkt|Schallpegel/.test(e.grund)), 'Streichliste ohne Anzahl- und Schallpunkte');
 console.log(`Katalog: ${ok} bestanden, ${nok} fehlgeschlagen${L.freigegeben ? '' : ' (Streichliste wartet auf Freigabe)'}`); process.exit(nok ? 1 : 0);

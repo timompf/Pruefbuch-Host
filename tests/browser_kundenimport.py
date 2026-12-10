@@ -57,7 +57,8 @@ with sync_playwright() as p:
     expect(pg.locator(".marke", has_text="doppelt")).to_be_visible()
     expect(pg.locator("h2", has_text="Ähnliche Schreibweisen")).to_be_visible()
     expect(pg.locator("text=Neue eigene Anlagentypen")).to_contain_text("Videoüberwachung")
-    # Korrigieren: fehlender Name
+    # 1.8.0: fehlender Name hält die Zeile nicht zurück (Ersatzname aus Kürzel/Objekt, Hinweis); trotzdem korrigierbar
+    expect(pg.locator("td.meld", has_text="„FALSCH“ wird als Kundenname übernommen")).to_be_visible()   # Kürzel als Ersatzname (Zeile bleibt wegen „abc“ fehlerhaft)
     pg.locator("tr", has_text="KdName (Kundenname) fehlt").locator('[data-a="kiKorr"]').click()
     pg.locator("dialog[open] #kk-name").fill("Falsch & Co"); pg.locator("dialog[open] #kk-wzj").fill("120"); ok(pg)
     expect(pg.locator("td.meld", has_text="KdName (Kundenname) fehlt")).to_have_count(0)
@@ -105,7 +106,7 @@ with sync_playwright() as p:
     expect(pg.locator(".karte.ok")).to_contain_text("1 Anlage gekündigt")
     time.sleep(0.5)
     st = pg.evaluate("""async () => { const m = await import('/js/speicher.js'), o = m.liste('objekt'), k = n => m.liste('kunde', x => x.name === n)[0].id;
-      const an = n => m.liste('anlage', a => o.find(x => x.id === a.objekt)?.kunde === k(n)); return { d: an('Doppelt KG')[0], s: an('Stadtwerke Hannover AG').find(a => a.typ === 'RWA') }; }""")
+      const an = n => m.liste('anlage', a => Object.entries(o.find(x => x.id === a.objekt) || {}).some(([f, v]) => (f.startsWith('kr_') && v?.kunde === k(n)) || (f === 'kunde' && v === k(n)))); return { d: an('Doppelt KG')[0], s: an('Stadtwerke Hannover AG').find(a => a.typ === 'RWA') }; }""")
     d = st["d"]
     assert d["vertrag"] == "Kein Wartungsvertrag" and d["soll"] == [False] * 4 and not d.get("ehemalig") and d["gekuendigt"]["vorher"]["vertrag"] == "Basis" \
         and d["gekuendigt"]["vorher"]["soll"] == [False, False, False, True] and d["gekuendigt"]["datei"] == "zweit.csv" and d["gekuendigt"]["von"] == "Anna Admin", d
@@ -149,7 +150,7 @@ with sync_playwright() as p:
     expect(pg.locator("a", has_text="EMA 10357")).to_have_count(0)
     # 1.6.0: gekündigte Anlage steht wieder in einer Liste → „wieder unter Vertrag“ mit dem Vertrag von vor der Kündigung, Hinweis „wieder sichtbar“
     # Intervall aus der Datei: Startmonat wird geleert (nicht der alte behalten); Vertrag wie vor der Kündigung
-    pg.evaluate("""async () => { const m = await import('/js/speicher.js'), k = m.liste('kunde', x => x.name === 'Doppelt KG')[0].id, o = m.liste('objekt', x => x.kunde === k).map(x => x.id);
+    pg.evaluate("""async () => { const m = await import('/js/speicher.js'), k = m.liste('kunde', x => x.name === 'Doppelt KG')[0].id, o = m.liste('objekt', x => Object.entries(x).some(([f, v]) => (f.startsWith('kr_') && v?.kunde === k) || (f === 'kunde' && v === k))).map(x => x.id);
       m.speichere('anlage', m.liste('anlage', a => o.includes(a.objekt))[0].id, { start: 11 }); }""")
     csv5 = "Kunde;KdName;Ort/PlZ;Straße;Kunden-Nr.;Wt-Intervall;Typ;AdName\nDOPPELT;Doppelt KG;30159 Hannover;Weg 1;10005;6;Brandmeldeanlage;Halle\n"
     open("/tmp/fuenft.csv", "w", encoding="cp1252").write(csv5)
@@ -160,7 +161,7 @@ with sync_playwright() as p:
     pg.locator('[data-a="kiImport"]').click(); ok(pg)
     expect(pg.locator(".karte.ok")).to_contain_text("1 Anlage wieder unter Vertrag")
     time.sleep(0.5)
-    d = pg.evaluate("""async () => { const m = await import('/js/speicher.js'), k = m.liste('kunde', x => x.name === 'Doppelt KG')[0].id, o = m.liste('objekt', x => x.kunde === k).map(x => x.id);
+    d = pg.evaluate("""async () => { const m = await import('/js/speicher.js'), k = m.liste('kunde', x => x.name === 'Doppelt KG')[0].id, o = m.liste('objekt', x => Object.entries(x).some(([f, v]) => (f.startsWith('kr_') && v?.kunde === k) || (f === 'kunde' && v === k))).map(x => x.id);
       return m.liste('anlage', a => o.includes(a.objekt))[0]; }""")
     assert d["vertrag"] == "Basis" and d["soll"] == [False, True, False, True] and d["intervall"] == 6 and d.get("start") is None and "start" in d and d["gekuendigt"]["vorher"]["vertrag"] == "Basis", d
     pg.goto(URL + "/#/"); time.sleep(0.5)
@@ -187,7 +188,7 @@ with sync_playwright() as p:
     kd.check(); expect(pg.locator('[data-a="kiImport"]')).to_be_enabled()
     pg.locator('[data-a="kiImport"]').click(); ok(pg)
     expect(pg.locator(".karte.ok", has_text="Übernommen")).to_be_visible(); time.sleep(0.5)
-    r = pg.evaluate("""async () => { const m = await import('/js/speicher.js'), k = m.liste('kunde', x => x.name === 'Stadtwerke Hannover AG')[0].id, o = m.liste('objekt', x => x.kunde === k).map(x => x.id);
+    r = pg.evaluate("""async () => { const m = await import('/js/speicher.js'), k = m.liste('kunde', x => x.name === 'Stadtwerke Hannover AG')[0].id, o = m.liste('objekt', x => Object.entries(x).some(([f, v]) => (f.startsWith('kr_') && v?.kunde === k) || (f === 'kunde' && v === k))).map(x => x.id);
       return m.liste('anlage', a => o.includes(a.objekt) && a.anr === '10358')[0]; }""")
     g = r.get("gekuendigt") or {}
     assert r["vertrag"] == "Kein Wartungsvertrag" and r["soll"] == [False] * 4 and not r.get("ehemalig") and g.get("datei") == "sechst.csv" and g.get("von") == "Anna Admin" and g.get("datum") \

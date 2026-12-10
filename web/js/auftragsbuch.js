@@ -13,8 +13,18 @@ const STAND = v => v.status === 'abgeschlossen' ? '<span class="marke gruen">abg
 /** Abschnitte der Auftragsseite nach den Vorgängen (Stunden, Material …): (el, au) */
 export const ABSCHNITTE = [];
 
-export function auftragAnsicht(el, id) {
-  const au = hol(id); AUID = id;
+/** 1.9.0: Karten „Anlagen“ und „Verknüpft“ für den Reiter Übersicht */
+export function auftragKarten(el, id) {
+  const ziel = document.createElement('div'); auftragAnsicht(ziel, id, { ohneBuch: true });
+  el.insertAdjacentHTML('beforeend', ['#au-anlagen', '#au-verknuepft'].map(s => ziel.querySelector(s)?.outerHTML || '').join(''));
+}
+/** 1.9.0: Stunden, Material, Lieferscheine, Aufmaß, Nachweis für den Reiter Gesamt */
+export function auftragBuch(el, id) {
+  const au = hol(id); AUID = id; VORG = ''; if (!au) return;
+  for (const f of ABSCHNITTE) f(el, au);
+}
+export function auftragAnsicht(el, id, { ohneBuch = false } = {}) {
+  const au = hol(id); AUID = id; VORG = '';
   if (!au) { el.innerHTML = '<h1>Auftrag nicht gefunden</h1><p><a href="#/vorgaenge">Zu den Vorgängen</a></p>'; return; }
   const AN = F.auftragAnlagen(au), ed = F.darf(1), V = F.verknuepft(id);
   el.innerHTML = `<p class="pfad"><a href="#/">Übersicht</a> › <a href="#/vorgaenge">Vorgänge</a> › Auftrag</p>
@@ -27,7 +37,7 @@ export function auftragAnsicht(el, id) {
       ${(() => { const fremd = V.filter(v => !AN.includes(v.anlage)); return fremd.length ? `<div class="vk-gruppe"><h3>Andere Anlagen</h3><ul class="schlicht">${fremd.map(v => `<li><a href="${VG_HREF(v)}">${de(v.datum)} · ${esc(VG_NAME(v))}</a> ${STAND(v)}</li>`).join('')}</ul></div>` : ''; })()}
       <p class="mut klein">Inbetriebnahme, Unterweisung, Abnahme, Übergabe und Meldertausch entstehen an der Anlage und sind mit dem Auftrag nur verknüpft.</p></div>
     <div id="au-buch"></div>`;
-  for (const f of ABSCHNITTE) f($('#au-buch'), au);
+  if (!ohneBuch) for (const f of ABSCHNITTE) f($('#au-buch', el), au);
 }
 A.auAnlageNeu = async () => {
   const { waehle } = await import('./suchwahl.js'); const aid = await waehle('anlage', { titel: 'Anlage zum Auftrag hinzufügen' }); if (!aid) return;
@@ -52,9 +62,13 @@ A.auVorgang = async () => {
 };
 
 // ---------------------------------------------------------------- Stunden, Material, Lieferscheine, Aufmaß, Nachweis (Spec 2)
-const buchungen = id => liste('buchung', x => x.auftrag === id && !x.weg);
+let VORG = '';   // 1.9.0: Abschnitte Zeiten/Material eines Phasenreiters zeigen und buchen nur diese Phase
+const buchungen = id => liste('buchung', x => x.auftrag === id && !x.weg && (!VORG || x.vorgang === VORG));
+const phasenFelder = () => VORG ? { vorgang: VORG } : {};
+/** 1.9.0: Teile des Auftragsbuchs (0 Stunden, 1 Material/Lieferscheine, 2 Aufmaß, 3 Nachweis) für eine Phase */
+export function phasenBuch(el, auId, vorgangId, teile) { const au = hol(auId); AUID = auId; VORG = vorgangId; if (au) for (const i of teile) ABSCHNITTE[i](el, au); }
 const lieferscheine = id => liste('lieferschein', x => x.auftrag === id).sort((x, y) => String(x.datum).localeCompare(String(y.datum)));
-const kundeVon = au => F.kundeVon(hol(F.auftragAnlagen(au)[0]));
+const kundeVon = au => F.auftragskundeVon(au);
 const fahrtAn = au => au.fahrtErfassen ?? ((au.grund || []).includes('Störungsbeseitigung') || F.verknuepft(au.id).some(v => v.art === 'stoerung'));
 const anlName = aid => { const a = hol(aid); return a ? F.anlageTitel(a, true) : ''; };
 const nachweisZelle = x => `<label class="check" title="${x.nachweis === 'nachgewiesen' ? `nachgewiesen ${esc(de(x.nachweisTs || ''))} (${x.nachweisQuelle === 'programm' ? 'im Programm' : 'von Hand'})` : 'noch nachzuweisen'}"><input type="checkbox" data-c="buNachweis" data-id="${x.id}" ${x.nachweis === 'nachgewiesen' ? 'checked' : ''}> ${x.nachweis === 'nachgewiesen' ? 'nachgewiesen' : 'offen'}</label>`;
@@ -98,7 +112,7 @@ A.buStunde = async () => {
     beiOk: d => {
       pflicht(d); const x = lesen(d), z = BU.stundenZeile({ ...x, zone: x.zone && x.zone !== zone ? x.zone : '' });   // Zone nur speichern, wenn sie von Auftrag/Kunde abweicht
       if (buchungen(AUID).some(y => y.typ === 'stunde' && y.datum === z.datum && y.techniker === z.techniker)) throw new Error(`Für ${z.techniker} am ${de(z.datum)} gibt es schon eine Zeile. Bitte diese löschen und neu buchen.`);
-      speichere('buchung', null, { ...z, auftrag: AUID, anlage: z.anlage || AN[0], nachweis: 'offen', von: S.benutzer.name, erfasst: jetztIso() });
+      speichere('buchung', null, { ...z, auftrag: AUID, anlage: z.anlage || (VORG && hol(VORG)?.anlage) || AN[0], ...phasenFelder(), nachweis: 'offen', von: S.benutzer.name, erfasst: jetztIso() });
     }
   });
   if (ok) UI.neuZeichnen();
@@ -107,25 +121,42 @@ A.buLieferung = async el => {
   const au = hol(AUID), AN = F.auftragAnlagen(au), rueck = !!el.dataset.rueck, P = F.positionen(au), LS = lieferscheine(AUID);
   const ok = await dialog(rueck ? 'Rücklieferung' : 'Lieferung', `<div class="raster">${felder([['datum', 'Datum', 'datum', { pflicht: true }], ['pid', 'Position', 'wahl', { werte: [...P.map(p => [p.pid, `${p.artikel} (${p.anz} ${p.einheit || ''})`]), ['-', '– Material ohne Position (nicht beauftragt) –']], pflicht: true }],
     ['text', 'Material (nur ohne Position)', 'text', { max: 150 }], ['menge', 'Menge', 'zahl', { pflicht: true }], ['einheit', 'Einheit (nur ohne Position)', 'text', { max: 10 }],
-    ...(LS.length ? [['lieferschein', 'Lieferschein (optional)', 'wahl', { werte: LS.map(l => [l.id, `${l.nummer} · ${de(l.datum)}`]) }]] : []), ...(AN.length > 1 ? [['anlage', 'Anlage (optional)', 'wahl', { werte: AN.map(a => [a, anlName(a)]) }]] : [])], { datum: heute() }, 'bl-')}</div>`, {
-    beiOk: d => { pflicht(d); const x = lesen(d), z = BU.lieferungZeile({ ...x, pid: x.pid === '-' ? '' : x.pid, rueck }); speichere('buchung', null, { ...z, auftrag: AUID, anlage: z.anlage || AN[0], nachweis: 'offen', von: S.benutzer.name, erfasst: jetztIso() }); }
+    ['lieferschein', 'Lieferschein (optional)', 'wahl', { werte: LS.map(l => [l.id, `${l.nummer} · ${de(l.datum)}`]) }], ...(AN.length > 1 ? [['anlage', 'Anlage (optional)', 'wahl', { werte: AN.map(a => [a, anlName(a)]) }]] : [])], { datum: heute() }, 'bl-')}
+    <div class="feld breit knopfreihe"><button type="button" class="b klein" data-a="blPosNeu">＋ Neue Position</button><button type="button" class="b klein" data-a="blLsNeu">＋ Neuer Lieferschein</button></div></div>`, {
+    beiOk: d => { pflicht(d); const x = lesen(d), z = BU.lieferungZeile({ ...x, pid: x.pid === '-' ? '' : x.pid, rueck }); speichere('buchung', null, { ...z, auftrag: AUID, anlage: z.anlage || (VORG && hol(VORG)?.anlage) || AN[0], ...phasenFelder(), nachweis: 'offen', von: S.benutzer.name, erfasst: jetztIso() }); }
   });
   if (ok) UI.neuZeichnen();
 };
-A.lsNeu = async () => {
-  const au = hol(AUID), AN = F.auftragAnlagen(au);
-  const ok = await dialog('Lieferschein', `<div class="raster">${felder([['nummer', 'Lieferschein-Nr.', 'text', { pflicht: true, max: 40 }], ['datum', 'Datum', 'datum', { pflicht: true }], ...(AN.length > 1 ? [['anlage', 'Anlage', 'wahl', { werte: AN.map(a => [a, anlName(a)]) }]] : [])], { datum: heute() }, 'ls-')}
+/** Lieferschein anlegen → Kennung oder null (auch aus dem Lieferungsdialog: „＋ Neuer Lieferschein“) */
+async function lieferscheinDialog() {
+  const au = hol(AUID), AN = F.auftragAnlagen(au); let neu = null;
+  await dialog('Lieferschein', `<div class="raster">${felder([['nummer', 'Lieferschein-Nr.', 'text', { pflicht: true, max: 40 }], ['datum', 'Datum', 'datum', { pflicht: true }], ...(AN.length > 1 ? [['anlage', 'Anlage', 'wahl', { werte: AN.map(a => [a, anlName(a)]) }]] : [])], { datum: heute() }, 'ls-')}
     <label class="feld breit"><span>Foto oder PDF (optional)</span><input type="file" id="ls-datei" accept="image/*,.pdf"></label></div>`, {
     beiOk: async d => { pflicht(d); const x = lesen(d), f = $('#ls-datei', d).files[0], id = 'ls' + uid(); const anlage = x.anlage || AN[0];
       let datei = ''; if (f) { const { dateiAblegen } = await import('./speicher.js'); datei = await dateiAblegen({ anlage, name: f.name, kat: 'Lieferschein', bezug: 'lieferschein:' + id, blob: f }); }
-      speichere('lieferschein', id, { auftrag: AUID, nummer: x.nummer, datum: x.datum, anlage, ...(datei ? { datei } : {}) }); return 'ok'; }
+      speichere('lieferschein', id, { auftrag: AUID, nummer: x.nummer, datum: x.datum, anlage, ...(datei ? { datei } : {}) }); neu = id; return 'ok'; }
   });
-  if (ok) UI.neuZeichnen();
+  return neu;
+}
+A.lsNeu = async () => { if (await lieferscheinDialog()) UI.neuZeichnen(); };
+A.blLsNeu = async el => {
+  const d = el.closest('dialog'), id = await lieferscheinDialog(); if (!id) return;
+  const l = hol(id), s = $('#bl-lieferschein', d); s.insertAdjacentHTML('beforeend', `<option value="${esc(id)}">${esc(l.nummer)} · ${esc(de(l.datum))}</option>`); s.value = id;
+};
+A.blPosNeu = async el => {
+  const d = el.closest('dialog'); let pos = null;
+  await dialog('Neue Position im Auftrag', `<div class="raster">${felder([['artikel', 'Artikel / Leistung', 'text', { pflicht: true, max: 150 }], ['anz', 'Anzahl (beauftragt)', 'zahl', { pflicht: true }], ['einheit', 'Einheit', 'text', { max: 10, platz: 'Stk' }]], {}, 'np-')}</div>`, {
+    beiOk: d2 => { pflicht(d2); const x = lesen(d2), z = zahl(x.anz); if (!(z > 0 && z <= 1e6)) throw new Error('Anzahl als Zahl größer 0.');
+      const au = hol(AUID); pos = { pid: 'p' + Date.now().toString(36), anz: String(x.anz), einheit: x.einheit || '', artikel: x.artikel.trim() }; speichere('auftrag', AUID, { positionen: [...F.positionen(au), pos] }); }
+  });
+  if (!pos) return;
+  const s = $('#bl-pid', d); s.insertAdjacentHTML('afterbegin', `<option value="${esc(pos.pid)}">${esc(pos.artikel)} (${esc(pos.anz)} ${esc(pos.einheit)})</option>`); s.value = pos.pid;
 };
 A.lsDatei = async el => { const { dateiUrl } = await import('./speicher.js'); const u = await dateiUrl(el.dataset.id); if (u) window.open(u, '_blank'); };
 /** Nachweis im Programm: Buchungen eines Auftrags an den Tagen eines Berichts (IBN) als nachgewiesen kennzeichnen */
 export function nachweiseAusBericht(auftragId, { anlage, tage, nr = '' }) {
   const T = new Set(tage || []), ts = jetztIso(); let n = 0;
-  for (const b of buchungen(auftragId)) if (b.nachweis !== 'nachgewiesen' && T.has(b.datum) && (!b.anlage || !anlage || b.anlage === anlage)) { speichere('buchung', b.id, BU.nachweisSetzen({}, { ts, nr, quelle: 'programm' })); n++; }
+  // 1.9.0: Buchungen dieser Phase (vorgang = nr) immer; Buchungen ohne Phase wie bisher über Tag und Anlage; Buchungen anderer Phasen nie
+  for (const b of liste('buchung', x => x.auftrag === auftragId && !x.weg)) if (b.nachweis !== 'nachgewiesen' && (nr && b.vorgang === nr || !b.vorgang && T.has(b.datum) && (!b.anlage || !anlage || b.anlage === anlage))) { speichere('buchung', b.id, BU.nachweisSetzen({}, { ts, nr, quelle: 'programm' })); n++; }
   return n;
 }
