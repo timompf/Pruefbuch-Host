@@ -1,0 +1,54 @@
+// Entwurf der Inbetriebnahme (Spec 1.3–1.5): Bestandsabgleich, Import, Umbau, Tausch, Übernahme. Aufruf: node tests/entwurf_test.mjs
+import path from 'path'; import { fileURLToPath, pathToFileURL } from 'url';
+const BASIS = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+const E = await import(pathToFileURL(BASIS + '/web/js/entwurf.js').href);
+let ok = 0, nok = 0; const t = (b, n, x) => { if (b) ok++; else { nok++; console.log('FEHLER', n, x === undefined ? '' : JSON.stringify(x)); } };
+const gleich = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+const bestand = [{ id: 'g1', mg: 1, typ: 'auto', art: 'ORM', text: 'Flur EG', ring: '1', melder: [{ nr: 1 }, { nr: 2, alter: '03.15' }, { nr: 3 }] }];
+const kopie = JSON.stringify(bestand);
+t(gleich(E.STATUS, ['bestand', 'neu', 'umbau', 'getauscht', 'entfaellt']), 'STATUS');
+t(E.schluessel(3, 12) === '3/12', 'schluessel');
+const w0 = E.entwurfAusAnlage(bestand);
+t(Object.values(w0.gruppen['1'].melder).every(m => m.status === 'bestand'), 'Bestand gesperrt als bestand');
+t(w0.gruppen['1'].text === 'Flur EG' && w0.gruppen['1'].art === 'ORM', 'Gruppendaten übernommen');
+const zeilen = [1, 2, 3, 4].map(nr => ({ mg: 1, nr }));
+const r1 = E.importAbgleichen(w0, zeilen);
+t(gleich(r1.bestand, ['1/1', '1/2', '1/3']) && gleich(r1.neu, ['1/4']) && gleich(r1.entfaellt, []), 'erster Import', r1);
+t(r1.entwurf.gruppen['1'].melder['4'].status === 'neu', 'Status neu');
+const r2 = E.importAbgleichen(r1.entwurf, zeilen);
+t(r2.neu.length === 0 && gleich(r2.entwurf, r1.entwurf), 'zweiter identischer Import ändert nichts', r2.neu);
+const r3 = E.importAbgleichen(r1.entwurf, zeilen.filter(z => z.nr !== 3));
+t(gleich(r3.entfaellt, ['1/3']) && r3.entwurf.gruppen['1'].melder['3'].status === 'entfaellt', 'Import ohne 1/3 → entfällt', r3.entfaellt);
+const r4 = E.importAbgleichen(r3.entwurf, zeilen);
+t(r4.entwurf.gruppen['1'].melder['3'].status === 'bestand', 'Import mit 1/3 stellt bestand wieder her');
+t(r1.entwurf.gruppen['1'].melder['3'].status === 'bestand', 'Argument unverändert (r1)');
+// neue Gruppe im Import
+const r5 = E.importAbgleichen(w0, [...zeilen.slice(0, 3), { mg: 2, nr: 1, art: 'DKM', ort: 'Ausgang' }]);
+t(r5.entwurf.gruppen['2']?.melder['1']?.status === 'neu' && r5.entwurf.gruppen['2'].melder['1'].art === 'DKM', 'neue Gruppe aus Import', r5.entwurf.gruppen['2']);
+// Umbau und Tausch
+const w1 = E.holeInUmbau(r1.entwurf, ['1/2']);
+t(w1.gruppen['1'].melder['2'].status === 'umbau' && r1.entwurf.gruppen['1'].melder['2'].status === 'bestand', 'holeInUmbau');
+t(gleich(E.pruefumfang(w1), ['1/2', '1/4']), 'pruefumfang', E.pruefumfang(w1));
+const w2 = E.markiereGetauscht(w1, ['1/2'], '2026-12-08 10:00:00');
+t(w2.gruppen['1'].melder['2'].status === 'getauscht' && w2.gruppen['1'].melder['2'].tauschTs === '2026-12-08 10:00:00', 'markiereGetauscht');
+t(gleich(E.holeInUmbau(w0, ['9/9']), w0), 'unbekannter Melder ignoriert');
+// Feld je Gruppe
+const f = E.gruppenFeld(w2, 1);
+t(gleich(Object.keys(f), ['eg_1']) && f.eg_1.melder['4'].status === 'neu', 'gruppenFeld');
+t(gleich(E.entwurfAusPruefung({ eg_1: f.eg_1, x: 1 }).gruppen['1'], f.eg_1), 'entwurfAusPruefung');
+// Übernahme
+const w3 = E.importAbgleichen(w2, zeilen.filter(z => z.nr !== 3)).entwurf;
+const neu = E.uebernehmen(bestand, w3, { ts: '2026-12-08 10:00:00', entfernen: ['1/3'] });
+const g = neu.find(x => x.mg === 1);
+t(g.melder.some(m => m.nr === 4) && !g.melder.some(m => m.nr === 3), 'neu angelegt, entfällt entfernt', g.melder);
+const m2 = g.melder.find(m => m.nr === 2);
+t(m2.tauschTs === '2026-12-08 10:00:00' && m2.alter === '12.26', 'getauscht: tauschTs und Alter neu', m2);
+t(JSON.stringify(bestand) === kopie, 'Eingabe-Arrays unverändert');
+const behalten = E.uebernehmen(bestand, w3, { ts: '2026-12-08 10:00:00' });
+t(behalten.find(x => x.mg === 1).melder.some(m => m.nr === 3), 'entfällt ohne Auswahl bleibt');
+// Umbau ersetzt Daten
+const w4 = E.holeInUmbau(w0, ['1/1']); w4.gruppen['1'].melder['1'].ort = 'Neu Raum 5';
+t(E.uebernehmen(bestand, w4, { ts: 'x' })[0].melder.find(m => m.nr === 1).ort === 'Neu Raum 5', 'Umbau ersetzt Daten');
+
+console.log(`Entwurf: ${ok} bestanden, ${nok} fehlgeschlagen`); process.exit(nok ? 1 : 0);
