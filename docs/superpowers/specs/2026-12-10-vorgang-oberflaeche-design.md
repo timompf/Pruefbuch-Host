@@ -1,35 +1,55 @@
 # Oberfläche der Vorgänge – Entwurf
 
-Programm: BMA Servicebuch 1.7.0. Stand: 2026-12-10. Abgestimmt mit dem Auftraggeber (Fragen vom 10.12.2026).
+Programm: BMA Servicebuch 1.7.0 → 1.8.0. Stand: 2026-12-10, Fassung 2. Abgestimmt mit dem Auftraggeber (Fragen und Rückmeldung vom 10.12.2026).
+Bezug: Lastenheft `2026-12-08-auftrag-ibn-ausbau-design.md`, Abschnitte 1.1, 1.2, 1.6, 2 und 5.
 
 ## 1. Ziel
-Nach dem Anlegen eines Vorgangs sieht man zuerst eine **Übersicht aller Daten**, ohne sie zu bearbeiten. In den Vorgängen werden dann **Stunden, Material, Notizen und Termine** erfasst. Für Stunden, Material und Termine gibt es zusätzlich je eine **Übersicht**; für Notizen nicht.
+Nach dem Anlegen eines Vorgangs sieht man zuerst eine **Übersicht aller Daten**, ohne sie zu bearbeiten. In den Vorgängen werden dann **Stunden, Material, Notizen und Dokumente** erfasst. Für Stunden, Material und Termine gibt es zusätzlich je eine **Übersicht**; für Notizen nicht.
 
-## 2. Geltungsbereich
-**Aufträge**, **Einsätze** (Störung, Instandsetzung, Errichtung, Unterweisung, Abnahme, Übergabe, SV-Begleitung) und **Inbetriebnahme/Meldertausch**. Wartung/Inspektion bleibt, wie sie ist.
+## 2. Geltungsbereich: alle Vorgänge
+**Auftrag** und alle Verrichtungen: **Wartung, Inspektion, Inbetriebnahme, Meldertausch** (Prüfungen) sowie die **Einsätze** Störungseinsatz, Instandsetzung, Errichtung/Montage, Unterweisung, Übergabe, Abnahme, SV-Begleitung. Jeder Vorgang bekommt **nur die Reiter, die zu ihm passen** (Abschnitt 3).
 
-## 3. Aufbau: Reiter wie bei der Inbetriebnahme
-- Seitenmenü links (am Handy oben), Route `#/<seite>/<id>/<reiter>`.
-- **Auftrag:** Übersicht · Termine · Stunden · Material · Notizen · Nachweis.
-- **Einsatz:** Übersicht · Bericht (bisheriges Formular: Arbeiten, Ergebnis, Mängel, Personen, Unterschriften, Abschluss) · Termine · Stunden · Material · Notizen.
-- **Inbetriebnahme/Meldertausch:** bestehende Reiter; der Reiter Übersicht bekommt die Daten-Übersicht und die Termine, dazu die Reiter Stunden und Material.
+## 3. Reiter je Vorgang
+Seitenmenü links (am Handy oben) wie in der IBN; Route `#/<seite>/<id>/<reiter>`. Bestehende Reiter bzw. Schritte bleiben, die neuen kommen hinzu.
+
+| Vorgang | Reiter |
+|---|---|
+| **Auftrag** | Übersicht · **Termine** · Stunden · Material · Notizen · Dokumente · Nachweis |
+| Störungseinsatz, Instandsetzung, Errichtung/Montage | Übersicht · Bericht · Stunden · Material · Notizen · Dokumente |
+| Unterweisung, Übergabe, Abnahme, SV-Begleitung | Übersicht · Bericht · Stunden · Notizen · Dokumente |
+| Inbetriebnahme | Übersicht · Pläne · Anlage · Prüfung · Prüfpunkte · Schallmessung · Dokumentation (mit Dokumenten) · Stunden · Material · Bericht |
+| Meldertausch | Übersicht · Anlage · Prüfung · Stunden · Material · Dokumente · Bericht |
+| Wartung, Inspektion | Übersicht · (bisherige Schritte: Kopfdaten … Geräte) · Stunden · Material · Notizen · Dokumente · Abschluss |
+
+- **Termine nur beim Auftrag.** Vorgänge haben keinen Terminreiter; ein Termin gehört zur Anlage und optional zum Auftrag.
+- Notizen der IBN bleiben im Reiter Übersicht (wie 1.7.0); die übrigen Vorgänge bekommen einen eigenen Reiter Notizen.
+- „Bericht“ beim Einsatz = bisheriges Formular (Arbeiten, Ergebnis, Mängel, Personen, Unterschriften, Abschluss).
 
 ## 4. Übersicht (nur lesen)
-Alle Daten zum Auftrag: **Kunde** (Name, Nr., Anschrift), **Objekt** (Name, Anschrift), **Anlage(n)**, **Ansprechpartner** (aus dem Auftrag sowie die Ansprechpartner von Kunde und Objekt mit antippbarer Telefonnummer/E-Mail), **Datum**, Auftragsnummer, Titel, Techniker, Status, Fahrzone. Ändern nur über „Bearbeiten“ (Auftragsdialog bzw. Kunde/Objekt), nicht in der Übersicht. Darunter: nächste Termine, Kennzahlen (Stunden gesamt, Materialpositionen, offene Nachweise) und beim Auftrag die verknüpften Vorgänge.
+Alle Daten zum Auftrag bzw. Vorgang: **Kunde** (Name, Nr., Anschrift), **Objekt** (Name, Anschrift), **Anlage(n)**, **Ansprechpartner** (aus dem Auftrag sowie die Ansprechpartner von Kunde und Objekt, Telefon/E-Mail antippbar), **Datum**, Auftragsnummer, Titel, Art, Techniker, Status, Fahrzone. Ändern nur über „Bearbeiten“ (Auftrags- bzw. Vorgangsdialog, Kunde/Objekt), nie in der Übersicht.
+Darunter: Kennzahlen (Stunden gesamt, Materialpositionen, offene Nachweise, offene To-dos, Dokumente); beim **Auftrag** zusätzlich die verknüpften Vorgänge (nach Anlage gruppiert, „＋ Vorgang“) und die nächsten Termine; beim **Vorgang** ein Link auf seinen Auftrag.
 
 ## 5. Erfassen am Vorgang, gesammelt im Auftrag
-- Stunden und Material werden **am Vorgang** erfasst (Buchung mit `vorgang` = Kennung des Einsatzes bzw. der Prüfung) und gehören zum **Auftrag** des Vorgangs (`auftrag`). Der Auftrag zeigt alle Buchungen seiner Vorgänge zusammen (Spalte „Vorgang“) – Aufmaß und Nachweis rechnen über alles.
-- Eine IBN ohne Auftrag bucht nur am Vorgang (`auftrag` leer).
-- Notizen: drei Arten wie in der IBN (frei, To-do, fürs Protokoll), am jeweiligen Datensatz; keine Übersicht.
+- **Stunden und Material** werden am Vorgang erfasst (`buchung` mit `vorgang` = Kennung des Einsatzes bzw. der Prüfung, `auftrag` = Auftrag des Vorgangs). Der Auftrag zeigt alle Buchungen seiner Vorgänge zusammen (Spalte „Vorgang“); Aufmaß und Nachweis rechnen über alles. Ein Vorgang ohne Auftrag bucht nur an sich (`auftrag` leer).
+- **Fahrzeit und Kilometer** (Lastenheft 2): beim Störungseinsatz standardmäßig an, sonst als Auswahl „Fahrzeit und Kilometer erfassen“ **beim Anlegen des Vorgangs** (Feld `fahrt`), änderbar im Reiter Stunden. Der Auftrag behält seinen Schalter für Buchungen direkt am Auftrag.
+- **Fahrzone**: Kunde → Auftrag → Zeile (unverändert); ohne Auftrag Kunde → Zeile.
+- **Material** am Vorgang: Lieferung, Rücklieferung und Lieferschein wie im Auftrag; Material ohne Auftragsposition erscheint als Zusatzposition.
+- **Nachweis**: Schließt man einen Einsatz bzw. eine Prüfung ab, gelten **dessen** Buchungen als nachgewiesen (statt wie bisher nur nach Tag und Anlage).
+- **Notizen**: drei Arten wie in der IBN (Freitext, To-do, fürs Protokoll) an jedem Vorgang und am Auftrag. Offene To-dos erscheinen beim Abschluss als Erinnerung; „fürs Protokoll“ geht in die Bemerkungen des Protokolls. Keine Übersicht.
 - Die alten Freitextfelder „Arbeitszeit (h)“ und „Material“ des Einsatzes werden nicht mehr angeboten; vorhandene Werte bleiben im Bericht und im Protokoll sichtbar.
+- **Wartung/Inspektion** lässt sich über „＋ Vorgang“ im Auftrag anlegen und ist dann mit ihm verknüpft (Feld `auftrag`); sonst ohne Auftrag.
 
-## 6. Übersichten je Punkt
-- **Stunden:** Summe je Techniker und Tag (Matrix Techniker × Tag) mit Gesamtsumme je Techniker und insgesamt.
-- **Material:** je Position beauftragt / geliefert / zurück / verbraucht (das Aufmaß aus 1.7.0), am Vorgang nur mit dessen Buchungen.
-- **Termine:** kommende und vergangene Termine des Vorgangs bzw. Auftrags; dazu kommende Termine seiner Anlagen.
+## 6. Dokumente an Vorgängen
+- Reiter **Dokumente** an jedem Vorgang und am Auftrag: Datei hochladen (Foto, PDF, Office), **Kategorie** aus der Dateiablage (z. B. Foto, Lieferschein, Prüfbericht, Protokoll), öffnen, entfernen (wie in der Dateiablage).
+- Ablage in der Dateiablage der Anlage des Vorgangs mit Bezug `vorgang:<id>` (Auftrag: `auftrag:<id>` an seiner ersten Anlage). Damit erscheinen sie auch in der Dokumentation der Anlage.
+- Der Auftrag zeigt seine eigenen und die Dokumente aller verknüpften Vorgänge (Spalte „Vorgang“).
+- Ohne Verbindung: Hochladen geht in die Warteschlange und erscheint als „wird hochgeladen“; die Liste lädt bei Verbindung.
+- Bei der IBN liegen die hinterlegten Dokumente im bestehenden Reiter Dokumentation unter den erzeugten Dokumenten.
 
-## 7. Termine
-Ein Termin (`termin`) bekommt optional `auftrag` und `vorgang`. „＋ Termin“ im Vorgang belegt Anlage, Auftrag und Vorgang vor. Die Terminübersicht zeigt Termine mit diesem Auftrag/Vorgang und die offenen, kommenden Termine der Anlagen des Auftrags; erledigen per Haken.
+## 7. Übersichten je Punkt
+- **Stunden:** Matrix Techniker × Tag mit Summe je Techniker und gesamt.
+- **Material:** je Position beauftragt / geliefert / zurück / verbraucht (Aufmaß aus 1.7.0); am Vorgang nur mit dessen Buchungen.
+- **Termine (nur Auftrag):** kommende und vergangene Termine mit diesem Auftrag sowie die offenen, kommenden Termine seiner Anlagen; „＋ Termin“ belegt Anlage und Auftrag vor; erledigen per Haken.
 
 ## 8. Nicht-Ziele
-Wartung/Inspektion umbauen · Abrechnung · Notizen-Übersicht · Bearbeiten von Kunde/Objekt in der Übersicht.
+Abrechnung · Notizen-Übersicht · Bearbeiten von Kunde/Objekt in der Übersicht · Termine an einzelnen Vorgängen · Umbau der Prüfschritte der Wartung selbst.
