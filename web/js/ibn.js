@@ -279,8 +279,10 @@ A.ibAbschliessen = async () => {
   if (revSigFehlt(p)) { toast('Die Revision braucht eine neue Unterschrift des Technikers.', 'fehler'); return; }
   const OM = OFFENE_MELDER(p, a);
   if (OM.length && !String(p.abschlussBem || '').trim()) { toast(`${mehrzahl(OM.length, 'Melder ist', 'Melder sind')} offen bzw. erneut zu prüfen (${OM.slice(0, 8).join(', ')}${OM.length > 8 ? ' …' : ''}). Bitte eine Bemerkung dazu eintragen.`, 'fehler'); return; }
-  const w = ENT.entwurfMitBestand(p, a.gruppen), EF = ENT.entfallende(w);
+  const rev = inRev(p), w = ENT.entwurfMitBestand(p, a.gruppen), EF = rev ? [] : ENT.entfallende(w);   // Revision: keine erneute Übernahme in die Anlage
   let entfernen = [];
+  if (!rev && !S.online && !await frage('Ohne Verbindung abschließen', 'Das Gerät ist offline. Die Übernahme in die Anlage wird beim nächsten Abgleich gesendet; schließt ein anderes Gerät inzwischen eine Prüfung an dieser Anlage ab, kann der Stand der Meldergruppen in Konflikt geraten (Projektleiter: Einstellungen › Konflikte). Trotzdem abschließen?', 'Abschließen')) return;
+  if (!rev && S.online) { try { const { abgleich } = await import('./speicher.js'); await abgleich(); } catch (e) { /* weiter mit dem lokalen Stand */ } }
   if (EF.length) {
     const r = await dialog('Entfallende Melder', `<p>${mehrzahl(EF.length, 'Melder steht', 'Melder stehen')} im Bestand, aber nicht mehr in der importierten Liste (entfällt). Angehakte Melder werden beim Abschluss aus der Anlage entfernt, die übrigen bleiben im Bestand.</p>
       <div class="tabelle-rahmen hoch">${EF.map(k => `<label class="check"><input type="checkbox" data-entf="${esc(k)}"> MG ${esc(k.replace('/', ' / Melder '))} entfernen</label>`).join('<br>')}</div>`, { okText: 'Weiter', beiOk: d => $$('[data-entf]:checked', d).map(x => x.dataset.entf).concat(['_']) });
@@ -291,17 +293,17 @@ A.ibAbschliessen = async () => {
   if (!await frage('Inbetriebnahme abschließen', `${M.length ? mehrzahl(M.length, 'Mangel wird', 'Mängel werden') + ' angelegt. ' : ''}Danach steht das Protokoll fest und lässt sich nur noch stornieren.`, 'Abschließen')) return;
   const neu = M.map(m => speichere('mangel', null, { anlage: a.id, pruefung: p.id, datum: p.datum, von: (p.techniker || [S.benutzer.name])[0], text: m.text, art: 'Defekt', bezug: m.bezug, status: 'offen', fotos: [] }));
   // Entwurf in die Anlage übernehmen – auf den aktuellen Stand (eine andere IBN kann inzwischen abgeschlossen sein)
-  const aj = hol(a.id), neuG = ENT.uebernehmen(aj.gruppen || [], w, { ts: jetztIso(), entfernen }), lu = listenUebernahme(p, aj);
-  if (JSON.stringify(neuG) !== JSON.stringify(aj.gruppen || []) || Object.keys(lu).length) speichere('anlage', a.id, { gruppen: neuG, ...lu });
+  const aj = hol(a.id), neuG = ENT.abschlussUebernahme(p, aj.gruppen || [], w, { ts: jetztIso(), entfernen }), lu = rev ? {} : listenUebernahme(p, aj);
+  if (neuG && (JSON.stringify(neuG) !== JSON.stringify(aj.gruppen || []) || Object.keys(lu).length)) speichere('anlage', a.id, { gruppen: neuG, ...lu });
   const s = p.art === 'Meldertausch' ? null : katalog(a).abschnitte.find(x => x.liste === 'netzteile');
   if (s) { const W = p[feld(s.id)] || {}; speichere('anlage', a.id, { netz: (hol(a.id).netz || []).map(n => { const w = W[n.id] || {}, z = {}; for (const k of ['ul', 'ir', 'ia']) if (w[k]?.wert) z[k] = w[k].wert; return Object.keys(z).length ? { ...n, ...z, ref: { ...z, datum: p.datum || p.tage?.[0] || heute(), pruefung: p.id } } : n; }) }); }   // Referenzwerte für spätere Wartungen
   if (p.ibk?.k08 && !a.firmware) speichere('anlage', a.id, { firmware: p.ibk.k08 });
   const revF = revAbschlussFelder(p);
   if (inRev(p)) { const U = { ...(p.unterschriften || {}) }; for (const r of Object.keys(U)) if (sigAlt(p, U[r])) delete U[r]; revF.unterschriften = U; }
-  if (p.art === 'Inbetriebnahme') { const PE = await import('./planeditor.js'); if (PE.planeVon(a.id).length) speichere('pruefung', p.id, { planstand: PE.planstandKopieren(a.id, `Inbetriebnahme ${de(p.datum)}`) }); }   // Planstand als nicht bearbeitbare Kopie für die Dokumentation
+  if (p.art === 'Inbetriebnahme' && !rev) { const PE = await import('./planeditor.js'); if (PE.planeVon(a.id).length) speichere('pruefung', p.id, { planstand: PE.planstandKopieren(a.id, `Inbetriebnahme ${de(p.datum)}`) }); }   // Planstand als nicht bearbeitbare Kopie für die Dokumentation
   speichere('pruefung', p.id, { ...revF, status: 'abgeschlossen', abgeschlossen: jetztIso(), neueMaengel: [...(inRev(p) ? p.neueMaengel || [] : []), ...neu] });
   speichere('pruefung', p.id, { protokoll: ibnHtml(hol(p.id)) });
-  if (p.auftrag) { const n = (await import('./auftragsbuch.js')).nachweiseAusBericht(p.auftrag, { anlage: a.id, tage: p.tage || [p.datum], nr: p.id }); if (n) toast(`${mehrzahl(n, 'Buchung', 'Buchungen')} des Auftrags als nachgewiesen gekennzeichnet.`); }
+  if (p.auftrag && !rev) { const n = (await import('./auftragsbuch.js')).nachweiseAusBericht(p.auftrag, { anlage: a.id, tage: p.tage || [p.datum], nr: p.id }); if (n) toast(`${mehrzahl(n, 'Buchung', 'Buchungen')} des Auftrags als nachgewiesen gekennzeichnet.`); }
   const NP = ENT.neupruefungEmpfohlen(w, melderErg(p));
   toast(`${p.art} abgeschlossen.${NP.length ? ` Neuprüfung empfohlen: ${NP.slice(0, 6).join(', ')}${NP.length > 6 ? ' …' : ''}` : ''}`); UI.neuZeichnen();
 };

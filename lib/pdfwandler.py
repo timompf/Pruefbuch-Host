@@ -42,8 +42,36 @@ def verfuegbar():
     return None
 
 
-def html_zu_pdf(html):
-    """HTML (vollständiges Dokument) → PDF-Bytes. RuntimeError, wenn kein Wandler da ist oder die Umwandlung scheitert."""
+_GEFAHR_TAGS = r"script|iframe|frame|frameset|object|embed|applet|link|base|form|input|button|textarea|select|audio|video|source|track|portal|noscript|template"
+CSP = "default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:"
+
+
+def html_bereinigen(html):
+    """HTML aus dem Browser für die PDF (Dokumente, 1.7.0): keine Skripte, Frames, eingebetteten Objekte, Weiterleitungen, Ereignis-Attribute,
+    Datei- oder Netzadressen (nur data:-Bilder); dazu eine Content-Security-Policy. Der Wandler öffnet die Seite als Datei – sonst ließe sich
+    über <iframe src="file:///…"> eine Datei des Servers in die PDF holen."""
+    import re
+    h = str(html or "")
+    h = re.sub(r"<(%s)\b[^>]*>.*?</\1\s*>" % _GEFAHR_TAGS, "", h, flags=re.I | re.S)
+    h = re.sub(r"</?(%s)\b[^>]*>" % _GEFAHR_TAGS, "", h, flags=re.I)
+    h = re.sub(r"<meta\b(?![^>]*\bcharset=)[^>]*>", "", h, flags=re.I)
+    h = re.sub(r"\son[a-z]+\s*=\s*(\"[^\"]*\"|'[^']*'|[^\s>]+)", "", h, flags=re.I)
+    h = re.sub(r"\s(src|href|xlink:href|srcset|poster|background|data|action|formaction)\s*=\s*(\"(?!data:image/|#)[^\"]*\"|'(?!data:image/|#)[^']*'|(?![\"']|data:image/|#)[^\s>]+)", "", h, flags=re.I)
+    h = re.sub(r"url\(\s*(?![\"']?data:)[^)]*\)", "none", h, flags=re.I)
+    h = re.sub(r"@import[^;]*;", "", h, flags=re.I)
+    meta = '<meta http-equiv="Content-Security-Policy" content="%s">' % CSP
+    if re.search(r"<head[^>]*>", h, re.I):
+        h = re.sub(r"(<head[^>]*>)", r"\1" + meta, h, count=1, flags=re.I)
+    else:
+        h = meta + h
+    return h
+
+
+def html_zu_pdf(html, sicher=False):
+    """HTML (vollständiges Dokument) → PDF-Bytes. RuntimeError, wenn kein Wandler da ist oder die Umwandlung scheitert.
+    sicher=True: HTML aus dem Browser – bereinigen (Content-Security-Policy ohne Skripte, Frames und Ladevorgänge)."""
+    if sicher:
+        html = html_bereinigen(html)
     w = verfuegbar()
     if w is None:
         raise RuntimeError("Kein PDF-Wandler gefunden – bitte Microsoft Edge, Google Chrome oder Chromium installieren "
@@ -53,6 +81,7 @@ def html_zu_pdf(html):
         quelle.write_text(html, encoding="utf-8")
         if True:
             args = [w, "--headless=new", "--disable-gpu", "--no-sandbox", "--no-first-run", "--no-default-browser-check", "--disable-extensions",
+                    *(["--disable-remote-fonts"] if sicher else []),   # Skripte, Frames und Ladevorgänge sperrt die CSP der bereinigten Seite
                     "--hide-scrollbars", f"--user-data-dir={Path(d) / 'profil'}", "--no-pdf-header-footer", "--print-to-pdf-no-header",
                     f"--print-to-pdf={ziel}", quelle.as_uri()]
             with _lock:

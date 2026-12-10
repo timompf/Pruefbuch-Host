@@ -65,4 +65,11 @@ t(E.uebernehmen(bestand, w4, { ts: 'x' })[0].melder.find(m => m.nr === 1).ort ==
   const geaendert = [{ ...bestand[0], melder: [...bestand[0].melder, { nr: 9 }] }];
   const r = E.uebernehmen(geaendert, w, { ts: '2026-12-08 10:00:00' });
   t(r[0].melder.some(m => m.nr === 9) && r[0].melder.some(m => m.nr === 4) && r[0].melder.find(m => m.nr === 3).tauschTs, 'fremde Änderung 1/9 bleibt, eigene werden angewendet', r[0].melder); }
+// Review-Fix 1: abgewählte Gruppen im Import werden übersprungen, nicht „entfällt“
+{ const r = E.importAbgleichen(w0, [], { ausgenommen: [1] });
+  t(r.entfaellt.length === 0 && r.entwurf.gruppen['1'].melder['1'].status === 'bestand', 'abgewählte Gruppe nicht entfällt', r.entfaellt); }
+// Review-Fix 3: in einer Revision keine erneute Übernahme in die Anlage
+{ const w = E.importAbgleichen(w0, zeilen).entwurf, spaeter = [{ ...bestand[0], melder: [...bestand[0].melder, { nr: 4, tauschTs: '2027-03-01 08:00:00', alter: '03.27' }] }];
+  t(E.abschlussUebernahme({ rev: { nr: 2 } }, spaeter, w, { ts: '2027-04-01 08:00:00' }) === null, 'Revision: keine erneute Übernahme');
+  t(E.abschlussUebernahme({ rev: { nr: 2, verwerfen: true } }, bestand, w, { ts: 'x' })[0].melder.some(m => m.nr === 4) && E.abschlussUebernahme({}, bestand, w, { ts: 'x' })[0].melder.some(m => m.nr === 4), 'ohne Revision: Übernahme'); }
 console.log(`Entwurf: ${ok} bestanden, ${nok} fehlgeschlagen`); process.exit(nok ? 1 : 0);

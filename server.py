@@ -1545,7 +1545,7 @@ class Handler(BaseHTTPRequestHandler):
         if not pdfwandler.verfuegbar():
             raise Fehler(422, "Für PDF braucht der Server Edge, Chrome oder Chromium. Das Dokument ist fertiggestellt; drucke es als PDF oder lege die PDF später ab.")
         try:
-            pdf = pdfwandler.html_zu_pdf(html)
+            pdf = pdfwandler.html_zu_pdf(html, sicher=True)
         except Exception as e:
             raise Fehler(422, "Die PDF konnte nicht erzeugt werden (%s)." % e)
         if not pdf:

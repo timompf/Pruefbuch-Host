@@ -385,9 +385,9 @@ export async function melderImportDialog(aid, pid = '') {
       breit: true, okText: 'In den Entwurf übernehmen', beiOk: d => {
         const P = d._P; if (!P) throw new Error('Bitte zuerst eine Datei wählen oder Zellen einfügen.');
         const std = $('#mi-std', d)?.value || 'ORM', aus = new Set($$('[data-miaus]', d).filter(c => !c.checked).map(c => +c.dataset.miaus));
-        const vorher = ENT.entwurfMitBestand(hol(pid), hol(aid).gruppen), r = ENT.importAbgleichen(vorher, zeilenFuerEntwurf(P, std, aus));
+        const vorher = ENT.entwurfMitBestand(hol(pid), hol(aid).gruppen), r = ENT.importAbgleichen(vorher, zeilenFuerEntwurf(P, std, aus), { ausgenommen: [...aus] });
         const f = ENT.geaenderteFelder(vorher, r.entwurf); if (Object.keys(f).length) speichere('pruefung', pid, f);
-        if (P.teilnehmer?.length) import('./bsbeditor.js').then(m => m.teilnehmerSpeichern(pid, P.teilnehmer));   // Ringliste für das Blockschaltbild
+        if (P.teilnehmer?.length) import('./bsbeditor.js').then(m => { const b = m.teilnehmerSpeichern(pid, P.teilnehmer); if (b.length) toast(`Ringliste von Hand bearbeitet und nicht ersetzt: ${b.length} ${b.length === 1 ? 'Ring' : 'Ringe'}.`); });   // Ringliste für das Blockschaltbild
         toast(`${r.bestand.length} Bestand · ${r.neu.length} neu · ${r.entfaellt.length} entfällt${P.teilnehmer?.length ? ` · ${P.teilnehmer.length} Teilnehmer in der Ringliste` : ''}`);
         return 'ok';
       }
@@ -443,7 +443,7 @@ function vorschau(d, P, fehler) {
   const T = P.tab, spaltenWahl = T ? Object.keys(SPALTEN_NAMEN).map(f => `<label class="feld"><span>${SPALTEN_NAMEN[f]}</span><select data-mimap="${f}"><option value="-1">– keine –</option>${Array.from({ length: T.n }, (_, i) => `<option value="${i}" ${T.map[f] === i ? 'selected' : ''}>Spalte ${String.fromCharCode(65 + i % 26)}${T.kopf ? ': ' + esc(String(T.rows[T.k][i] ?? '').slice(0, 24)) : ': ' + esc(String((T.rows[T.k] || [])[i] ?? '').slice(0, 18))}</option>`).join('')}</select></label>`).join('') : '';
   const nGeaendert = Object.keys(d._diff).length;
   let ibn = '';
-  if (d._pid) { const r = ENT.importAbgleichen(ENT.entwurfMitBestand(hol(d._pid), hol(d._aid)?.gruppen), zeilenFuerEntwurf(P, $('#mi-std', d)?.value || 'ORM')); ibn = `<p class="kennzahlen" id="mi-ibn"><span><b>${r.bestand.length}</b> Bestand</span> · <span><b>${r.neu.length}</b> neu</span> · <span class="${r.entfaellt.length ? 'rot' : ''}"><b>${r.entfaellt.length}</b> entfällt</span>${r.schon.length ? ` · <span><b>${r.schon.length}</b> schon im Entwurf</span>` : ''}</p>${r.entfaellt.length ? `<p class="mut klein">Entfällt: ${esc(r.entfaellt.slice(0, 40).join(', '))}${r.entfaellt.length > 40 ? ' …' : ''} – im Bestand, nicht in der Datei. Ob sie entfernt werden, entscheidest du beim Abschluss.</p>` : ''}`; }
+  if (d._pid) { const aus = new Set($$('[data-miaus]', d).filter(c => !c.checked).map(c => +c.dataset.miaus)), r = ENT.importAbgleichen(ENT.entwurfMitBestand(hol(d._pid), hol(d._aid)?.gruppen), zeilenFuerEntwurf(P, $('#mi-std', d)?.value || 'ORM', aus), { ausgenommen: [...aus] }); ibn = `<p class="kennzahlen" id="mi-ibn"><span><b>${r.bestand.length}</b> Bestand</span> · <span><b>${r.neu.length}</b> neu</span> · <span class="${r.entfaellt.length ? 'rot' : ''}"><b>${r.entfaellt.length}</b> entfällt</span>${r.schon.length ? ` · <span><b>${r.schon.length}</b> schon im Entwurf</span>` : ''}</p>${r.entfaellt.length ? `<p class="mut klein">Entfällt: ${esc(r.entfaellt.slice(0, 40).join(', '))}${r.entfaellt.length > 40 ? ' …' : ''} – im Bestand, nicht in der Datei. Ob sie entfernt werden, entscheidest du beim Abschluss.</p>` : ''}`; }
   v.innerHTML = `<h3>${esc(P.fmt)}</h3>${ibn}${(P.hin || []).map(h => `<p class="hinweis">${esc(h)}</p>`).join('')}
     ${T ? `<details ${T.kopf ? '' : 'open'}><summary>Spalten zuordnen${T.map.kombi ? ' (MG und Melder in einer Spalte, z. B. „3/12“)' : ''}</summary><div class="raster">${spaltenWahl}<label class="feld"><span>Eine Zeile ist</span><select data-mimap="modus"><option value="">automatisch</option><option value="einzeln" ${T.modus === 'einzeln' ? 'selected' : ''}>ein Melder</option><option value="gruppen" ${T.modus === 'gruppen' ? 'selected' : ''}>eine Meldegruppe</option></select></label></div></details>` : ''}
     ${P.skip?.length ? `<p class="mut">Nicht übernommen: ${P.skip.map(s => `${esc(s.t)} (${s.n}${s.mg.length ? ', MG ' + esc(bereiche(s.mg)) : ''})`).join('; ')}</p>` : ''}
@@ -455,6 +455,7 @@ function vorschau(d, P, fehler) {
     ${[...gr.entries()].sort((x, y) => x[0] - y[0]).slice(0, 600).map(([mg, g]) => `<tr><td><input type="checkbox" data-miaus="${mg}" checked aria-label="MG ${mg} übernehmen"></td><td>${mg}</td><td>${g.n}${P.einz ? `<br><small class="mut">${esc(bereiche(g.nrs))}</small>` : ''}</td><td>${esc([...g.typen].map(t => typNorm(t) || t + ' (?)').join(', '))}</td><td>${esc(g.text || '')}</td><td>${esc(g.ring || '')}</td>
       <td>${alt.has(mg) ? (d._diff[mg] ? `<span class="marke gelb">${esc(d._diff[mg])}</span>` : '<span class="marke grau">gleich</span>') : '<span class="marke blau">neu</span>'}</td></tr>`).join('')}</tbody></table></div>`;
 }
+document.addEventListener('change', e => { const c = e.target.closest?.('[data-miaus]'), d = c?.closest('dialog'); if (c && d?._pid && d._P) vorschau(d, d._P); });
 document.addEventListener('change', e => {
   const el = e.target.closest?.('[data-mimap]'); if (!el) return;
   const d = el.closest('dialog'), T = d._P?.tab; if (!T) return;

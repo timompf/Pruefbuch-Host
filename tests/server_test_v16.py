@@ -1,6 +1,6 @@
 """Servertests Version 1.7.0: Aufträge mit mehreren Anlagen (B1), Buchungen und Lieferscheine (B4/B5), Pläne (C1), Marker und Messpunkte,
 Firmenlogo (E2). Gerüst wie tests/sicherheit_test.py. Aufruf: python tests/server_test_v16.py"""
-import os, sys, json, base64, shutil, subprocess
+import os, sys, json, base64, shutil, subprocess, re
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from sicherheit_test import Umgebung, req, PW
 
@@ -90,6 +90,24 @@ try:
     pruefe(s == 403, "Techniker darf das Firmenlogo nicht ablegen", (s, x))
     s, x = req(U.host, "/api/dateien?anlage=vorlagen&name=logo.png&kat=Vorlage&bezug=vorlage:logo", None, U.A, "POST", roh=png)
     pruefe(s == 200, "Administrator legt das Firmenlogo ab", (s, x))
+    # ---------------- Review-Fix 5: Dokument-PDF lädt keine lokalen Dateien oder Netzadressen
+    import tempfile as _tf
+    geheim = os.path.join(_tf.mkdtemp(), "geheim.txt"); open(geheim, "w").write("STRENGGEHEIM4711")
+    bh = pdfwandler.html_bereinigen('<html><head><base href="file:///"><meta http-equiv="refresh" content="0;url=file:///etc/passwd"></head><body onload="x()"><iframe src="file://%s"></iframe><img src="file://%s"><object data="x"></object><script>1</script><a href="http://127.0.0.1/">a</a><div style="background:url(file:///etc/passwd)">t</div><img class="logo" src="data:image/png;base64,AAAA"></body></html>' % (geheim, geheim))
+    pruefe(not re.search(r"<iframe|<script|<object|<base|refresh|onload|file:|http://", bh, re.I) and "data:image/png;base64,AAAA" in bh and "Content-Security-Policy" in bh, "HTML für die PDF bereinigt (keine Frames, Skripte, Datei- oder Netzadressen; CSP)", bh[:300])
+    pdfwandler.EIGEN["gs"] = ""
+    s, x = req(U.host, "/api/dokument/pdf?anlage=a1&name=Test", None, U.tok["tom"], "POST", roh=('<html><body><p>SICHTBAR</p><iframe src="file://%s"></iframe><object data="file://%s" type="text/plain"></object></body></html>' % (geheim, geheim)).encode())
+    if s == 200:
+        import urllib.request
+        rq = urllib.request.Request(U.host + "/api/dateien/" + x["id"], headers={"Authorization": "Bearer " + U.tok["tom"]})
+        pdfb = urllib.request.urlopen(rq, timeout=60).read()
+        tf = os.path.join(_tf.mkdtemp(), "d.pdf"); open(tf, "wb").write(pdfb)
+        gefunden = pdfb[:5] == b"%PDF-"
+        txt = subprocess.run(["gs", "-q", "-dNOPAUSE", "-dBATCH", "-sDEVICE=txtwrite", "-sOutputFile=-", tf], capture_output=True, text=True).stdout if shutil.which("gs") else ""
+        pruefe("SICHTBAR" in txt or not shutil.which("gs"), "Text der PDF lesbar (Prüfung aussagekräftig)", txt[:200])
+        pruefe(gefunden and "STRENGGEHEIM" not in txt, "Dokument-PDF enthält keine lokale Datei", txt[:200])
+    else:
+        pruefe(s == 422, "ohne PDF-Wandler klare Meldung", (s, x)); print("   PDF-Antwort:", s, x)
 except SystemExit:
     pass
 finally:

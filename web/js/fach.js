@@ -312,7 +312,7 @@ export const laufende = () => liste('pruefung', p => p.status === 'laufend');
 export function jahresStand(aid, j, ohne) {
   const m = new Map(), a = hol(aid), tausch = new Map();
   for (const g of a?.gruppen || []) for (const x of g.melder || []) if (x.tauschTs) tausch.set(`${g.mg}/${x.nr}`, String(x.tauschTs));
-  for (const [k, q] of Object.entries((a?.marken || {})[j] || {})) if (q && !tausch.has(k)) m.set(k, { q: +q || q, e: 'ok', datum: '', uebernommen: true });   // Prüfmarken aus dem BMA Prüfbuch
+  for (const [k, q] of Object.entries((a?.marken || {})[j] || {})) if (q && +String(tausch.get(k) || '').slice(0, 4) !== +j) m.set(k, { q: +q || q, e: 'ok', datum: '', uebernommen: true });   // Prüfmarken aus dem BMA Prüfbuch
   for (const p of pruefungenVon(aid)) {
     if (!gueltig(p) || p.id === ohne || +p.jahr !== +j) continue;
     for (const [f, g] of Object.entries(p)) {
@@ -320,7 +320,7 @@ export function jahresStand(aid, j, ohne) {
       for (const [nr, v] of Object.entries(g)) {
         const k = `${f.slice(2)}/${nr}`, t = tausch.get(k);
         if (t && String(v?.ts || p.datum || '') < t) continue;      // getauschter Melder gilt als ungeprüft: Prüfungen vor dem Tausch zählen nicht (1.7.0)
-        if (v && (v.e === 'ok' || v.e === 'mangel' || v.e === 'np') && !m.has(k)) m.set(k, { q: p.quartal, e: v.e, datum: p.datum, art: p.art });
+        if (v && (v.e === 'ok' || v.e === 'mangel' || v.e === 'np') && !m.has(k)) m.set(k, { q: p.quartal || quartalVon(p.datum || p.tage?.[0]) || '', e: v.e, datum: p.datum, art: p.art });
       }
     }
   }
