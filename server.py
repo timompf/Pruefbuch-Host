@@ -339,7 +339,7 @@ def sicht(d, ich, geraet=None):
     if listen["kunden"]:
         for r in d.execute("SELECT d FROM daten WHERE art='auftrag' AND weg=0"):
             x = _json(r["d"], {})
-            if x.get("kunde") in listen["kunden"]:
+            if isinstance(x.get("kunde"), str) and x["kunde"] in listen["kunden"]:
                 durch_auftrag |= auftrag_anlagen(x)
     name = re.sub(r"\s+", " ", ich["name"].strip().lower())
     nahe = set()
@@ -355,7 +355,7 @@ def sicht(d, ich, geraet=None):
     out = set()
     for r in d.execute("SELECT id,d FROM daten WHERE art='anlage' AND weg=0"):
         a = _json(r["d"], {})
-        kunden = objekte.get(a.get("objekt"), set()) | ({a["kunde"]} if a.get("kunde") else set())   # Objekt-Rolle oder Vertragskunde
+        kunden = objekte.get(a.get("objekt"), set()) | ({a["kunde"]} if isinstance(a.get("kunde"), str) and a["kunde"] else set())   # Objekt-Rolle oder Vertragskunde
         frei = (not listen["kunden"] and not listen["anlagen"]) or bool(kunden & listen["kunden"]) or r["id"] in durch_auftrag or r["id"] in listen["anlagen"]
         if not frei or (listen["typen"] and a.get("typ") not in listen["typen"]) or (listen["hersteller"] and a.get("hersteller") not in listen["hersteller"]):
             continue
@@ -378,7 +378,7 @@ def sicht_filter(d, V, ich=None):
             a = _json(r["d"], {})
             if a.get("objekt"):
                 ob.add(a["objekt"])
-            if a.get("kunde"):
+            if isinstance(a.get("kunde"), str) and a["kunde"]:
                 ku.add(a["kunde"])
     objekte = [(r["id"], ST.kunden_des_objekts(_json(r["d"], {}))) for r in d.execute("SELECT id,d FROM daten WHERE art='objekt'")]
     for oid, kl in objekte:
@@ -389,9 +389,32 @@ def sicht_filter(d, V, ich=None):
             ku |= {x[0] for x in kl}
     for r in d.execute("SELECT d FROM daten WHERE art='auftrag' AND weg=0"):
         x = _json(r["d"], {})
-        if x.get("kunde") and auftrag_anlagen(x) & V:
+        if isinstance(x.get("kunde"), str) and x["kunde"] and auftrag_anlagen(x) & V:
             ku.add(x["kunde"])
     return ob, ku
+
+
+def loeschen_zuletzt(aend):
+    """Löschungen eines Pakets nach den übrigen Änderungen (stabil): „Verbindungen lösen und löschen“ schickt beides zusammen,
+    die Reihenfolge im Paket folgt aber nicht der Reihenfolge der Bedienung (1.8.0)."""
+    return [a for a in aend if not (isinstance(a, dict) and a.get("weg"))] + [a for a in aend if isinstance(a, dict) and a.get("weg")]
+
+
+def stamm_pruefen(art, felder):
+    """Kundenverweise (1.8.0): anlage.kunde/auftrag.kunde leer oder gültige Kennung; kr_<kunde> = None oder {kunde, rolle, protokolle},
+    Feldname passend zur Kennung. Sonst 400 – ein falscher Typ legte sonst die Sichtberechnung aller beschränkten Benutzer lahm."""
+    ok_id = lambda v: isinstance(v, str) and bool(ID_OK.match(v))
+    if art in ("anlage", "auftrag") and "kunde" in felder and felder["kunde"] not in (None, "") and not ok_id(felder["kunde"]):
+        raise Fehler(400, "Ungültiger Kunde.")
+    if art == "objekt":
+        if "kunde" in felder and felder["kunde"] not in (None, "") and not ok_id(felder["kunde"]):
+            raise Fehler(400, "Ungültiger Kunde.")
+        for k, v in felder.items():
+            if not k.startswith("kr_") or v is None:
+                continue
+            if not isinstance(v, dict) or not ok_id(v.get("kunde")) or ST.feldname(v["kunde"]) != k or not isinstance(v.get("rolle", ""), str) \
+                    or len(v.get("rolle", "")) > 60 or not isinstance(v.get("protokolle", False), bool) or set(v) - {"kunde", "rolle", "protokolle"}:
+                raise Fehler(400, "Ungültige Verbindung zwischen Kunde und Objekt.")
 
 
 def kunde_verweise(d, kid):
@@ -587,6 +610,7 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None):
     if row and row["art"] != art:
         raise Fehler(409, "Die Kennung gehört zu einem anderen Datensatz.")
     weg = bool(aend.get("weg"))
+    stamm_pruefen(art, felder)
     if art == "objekt" and not weg and felder.get("kunde"):
         # Gerät bis 1.7.x schreibt noch objekt.kunde (1.8.0): als Verbindung mit Rolle übernehmen, kunde selbst nicht mehr speichern
         felder = dict(felder)
@@ -1444,7 +1468,7 @@ class Handler(BaseHTTPRequestHandler):
         with schreib_sperre:
             d.execute("BEGIN IMMEDIATE")
             try:
-                for a in aend:
+                for a in loeschen_zuletzt(aend):
                     try:
                         erg.append(zusammenfuehren(d, ich["name"], a, ich, geraet))
                     except Fehler as e:
@@ -2033,7 +2057,7 @@ class Handler(BaseHTTPRequestHandler):
         with schreib_sperre:
             d.execute("BEGIN IMMEDIATE")
             try:
-                for a_ in x["aenderungen"][:20000]:
+                for a_ in loeschen_zuletzt(x["aenderungen"][:20000]):
                     try:
                         zusammenfuehren(d, wer, a_, ich)
                         erg += 1

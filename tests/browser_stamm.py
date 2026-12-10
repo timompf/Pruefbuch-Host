@@ -4,6 +4,7 @@ import sys, os
 from playwright.sync_api import sync_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ibn_helfer import Lauf, aufbauen, browser, hol, speichere, warte, ok
+from sicherheit_test import req
 
 L = Lauf("Stammdaten 1.8.0")
 TEIL = sys.argv[1] if len(sys.argv) > 1 else "alle"
@@ -100,6 +101,9 @@ try:
             L.pruefe("1 Objekt" in t and "Verbindungen lösen und löschen" in t, "Löschen nennt Verbindungen und bietet „Verbindungen lösen und löschen“", t)
             pg.click('dialog[open] button:has-text("Verbindungen lösen und löschen")'); warte(pg, "location.hash === '#/'")
             L.pruefe(hol(pg, "kB") is None and hol(pg, "o2") is not None and hol(pg, "o2").get("kr_kB") is None, "Kunde gelöscht, Objekt bleibt ohne Verbindung", hol(pg, "o2"))
+            pg.evaluate("async () => { const m = await import('./js/speicher.js'); await m.abgleich(); }"); pg.wait_for_timeout(800)
+            srv = {e["id"]: e for e in req(U.host, "/api/sync?seit=0", None, U.A)[1]["eintraege"]}
+            L.pruefe(srv.get("kB", {}).get("weg") and srv["o2"]["d"].get("kr_kB") is None, "auch am Server: Kunde gelöscht, Verbindung gelöst (kein 409)", srv.get("kB"))
         L.pruefe(not pg.fehler, "keine Skriptfehler", pg.fehler)
         b.close()
 finally:
