@@ -4,6 +4,7 @@
 import { UI, $, $$, esc, de, jetztIso, dialog, toast, mehrzahl, bereiche } from './kern.js';
 import { hol, liste, speichere, api } from './speicher.js';
 import * as F from './fach.js';
+import * as ENT from './entwurf.js';
 
 const pad = n => String(n).padStart(2, '0');
 /* ===================== aus dem Service Assistant übernommen (unverändert bis auf Kommentare) ===================== */
@@ -333,8 +334,36 @@ const BEGRIFFE = [['-', /signalgeber|koppler|sirene|blitz|reserve|modul|ein-?\/?
 const typNorm = t => { const x = String(t || '').toUpperCase().replace(/\s+/g, ''); if (!x) return ''; const ev = (typeof hol === 'function' && hol('importvorlagen')?.melder) || {}; for (const [c, l] of Object.entries(ev)) if ((l || []).some(w => w && String(t).toLowerCase().includes(String(w).toLowerCase()))) return c; if (F.MELDERTYPEN.some(m => m[0] === x)) return x; if (TYPMAP[x]) return TYPMAP[x]; const l = String(t).toLowerCase().trim(); for (const [c, re] of BEGRIFFE) if (re.test(l)) return c === '-' ? '' : c; return ''; };
 
 // ---------- Melder importieren (Anlagentechnik › Meldegruppen)
-export async function melderImportDialog(aid) {
-  const a = hol(aid); setTimeout(() => { const d = $('dialog[open]'); if (d) d._aid = aid; });
+/** Zeilen der Vorschau als Melderliste für den Entwurf der IBN: [{mg, nr, art, text, ring}] */
+function zeilenFuerEntwurf(P, std = 'ORM', aus = new Set()) {
+  const out = [];
+  for (const r of P.rows.slice(1)) {
+    const mg = +r[0]; if (!(mg >= 1) || aus.has(mg)) continue;
+    if (std === '-' && !typNorm(r[2])) continue;
+    const art = typNorm(r[2]) || std, nrs = P.einz ? [+r[1]].filter(n => n >= 1) : Array.from({ length: Math.max(1, Math.min(255, +r[1] || 1)) }, (_, i) => i + 1);
+    for (const nr of nrs) out.push({ mg, nr, art, text: String(r[3] || ''), ring: String(r[4] || '') });
+  }
+  return out;
+}
+/** Melder importieren; mit pid (seit 1.7.0) in den Entwurf der Inbetriebnahme: Vorschau „Bestand · neu · entfällt“, nie direkt in die Anlage */
+export async function melderImportDialog(aid, pid = '') {
+  const a = hol(aid); setTimeout(() => { const d = $('dialog[open]'); if (d) { d._aid = aid; d._pid = pid; } });
+  if (pid) {
+    const ok = await dialog('Melder in den Entwurf importieren', `<p class="mut">Datei der Zentrale wählen oder Zellen einfügen (Esser, Hekatron, Hertek, Notifier, Tabellen). Der Import schreibt in den Entwurf dieser Inbetriebnahme; Melder werden über Meldegruppe und Meldernummer erkannt. Wiederholter Import derselben Datei ändert nichts.</p>
+      <p><input type="file" id="mi-datei" accept=".csv,.txt,.xlsx,.docx,.pdf,.mdb,.xls"> <label class="check"><input type="checkbox" id="mi-wr" checked> Hekatron: Melderalter aus der Betriebszeit berechnen</label></p>
+      <textarea id="mi-text" rows="3" class="voll" placeholder="… oder hier Zellen einfügen (Strg+V)"></textarea><div id="mi-vorschau"></div>`, {
+      breit: true, okText: 'In den Entwurf übernehmen', beiOk: d => {
+        const P = d._P; if (!P) throw new Error('Bitte zuerst eine Datei wählen oder Zellen einfügen.');
+        const std = $('#mi-std', d)?.value || 'ORM', aus = new Set($$('[data-miaus]', d).filter(c => !c.checked).map(c => +c.dataset.miaus));
+        const vorher = ENT.entwurfMitBestand(hol(pid), hol(aid).gruppen), r = ENT.importAbgleichen(vorher, zeilenFuerEntwurf(P, std, aus));
+        const f = ENT.geaenderteFelder(vorher, r.entwurf); if (Object.keys(f).length) speichere('pruefung', pid, f);
+        toast(`${r.bestand.length} Bestand · ${r.neu.length} neu · ${r.entfaellt.length} entfällt`);
+        return 'ok';
+      }
+    });
+    if (ok) UI.neuZeichnen();
+    return;
+  }
   const ok = await dialog('Melder importieren', `<p class="mut">Datei der Zentrale wählen oder Zellen aus Excel einfügen. Erkannt werden am Inhalt: Esser (Übersicht der Meldergruppen als CSV, Melderdaten-Ausdruck als PDF),
     Hekatron (Subscriber data, CSV), Hertek (Teilnehmer-Info CSV, Ereignisspeicher-Export Excel), Notifier (Datenbank .mdb, Export – über den Server), Meldegruppenverzeichnisse aus Word (.docx) und Tabellen mit Spalten wie MG, Melder, Anzahl, Typ, Text, Ring – Spalten lassen sich auch von Hand zuordnen.</p>
     <p><input type="file" id="mi-datei" accept=".csv,.txt,.xlsx,.docx,.pdf,.mdb,.xls"> <label class="check"><input type="checkbox" id="mi-wr" checked> Hekatron: Melderalter aus der Betriebszeit berechnen</label></p>
@@ -382,12 +411,14 @@ function vorschau(d, P, fehler) {
     const ty = [...g.typen].map(typNorm).filter(Boolean); if (ty.length && a.art && !ty.includes(a.art)) dd.push(`Typ ${a.art} → ${ty.join('/')}`); if (g.text && a.text && String(g.text) !== String(a.text)) dd.push('Text'); if (g.ring && String(g.ring) !== String(a.ring || '')) dd.push(`Ring ${a.ring || '–'} → ${g.ring}`); if (dd.length) d._diff[mg] = dd.join(', '); }
   const T = P.tab, spaltenWahl = T ? Object.keys(SPALTEN_NAMEN).map(f => `<label class="feld"><span>${SPALTEN_NAMEN[f]}</span><select data-mimap="${f}"><option value="-1">– keine –</option>${Array.from({ length: T.n }, (_, i) => `<option value="${i}" ${T.map[f] === i ? 'selected' : ''}>Spalte ${String.fromCharCode(65 + i % 26)}${T.kopf ? ': ' + esc(String(T.rows[T.k][i] ?? '').slice(0, 24)) : ': ' + esc(String((T.rows[T.k] || [])[i] ?? '').slice(0, 18))}</option>`).join('')}</select></label>`).join('') : '';
   const nGeaendert = Object.keys(d._diff).length;
-  v.innerHTML = `<h3>${esc(P.fmt)}</h3>${(P.hin || []).map(h => `<p class="hinweis">${esc(h)}</p>`).join('')}
+  let ibn = '';
+  if (d._pid) { const r = ENT.importAbgleichen(ENT.entwurfMitBestand(hol(d._pid), hol(d._aid)?.gruppen), zeilenFuerEntwurf(P, $('#mi-std', d)?.value || 'ORM')); ibn = `<p class="kennzahlen" id="mi-ibn"><span><b>${r.bestand.length}</b> Bestand</span> · <span><b>${r.neu.length}</b> neu</span> · <span class="${r.entfaellt.length ? 'rot' : ''}"><b>${r.entfaellt.length}</b> entfällt</span>${r.schon.length ? ` · <span><b>${r.schon.length}</b> schon im Entwurf</span>` : ''}</p>${r.entfaellt.length ? `<p class="mut klein">Entfällt: ${esc(r.entfaellt.slice(0, 40).join(', '))}${r.entfaellt.length > 40 ? ' …' : ''} – im Bestand, nicht in der Datei. Ob sie entfernt werden, entscheidest du beim Abschluss.</p>` : ''}`; }
+  v.innerHTML = `<h3>${esc(P.fmt)}</h3>${ibn}${(P.hin || []).map(h => `<p class="hinweis">${esc(h)}</p>`).join('')}
     ${T ? `<details ${T.kopf ? '' : 'open'}><summary>Spalten zuordnen${T.map.kombi ? ' (MG und Melder in einer Spalte, z. B. „3/12“)' : ''}</summary><div class="raster">${spaltenWahl}<label class="feld"><span>Eine Zeile ist</span><select data-mimap="modus"><option value="">automatisch</option><option value="einzeln" ${T.modus === 'einzeln' ? 'selected' : ''}>ein Melder</option><option value="gruppen" ${T.modus === 'gruppen' ? 'selected' : ''}>eine Meldegruppe</option></select></label></div></details>` : ''}
     ${P.skip?.length ? `<p class="mut">Nicht übernommen: ${P.skip.map(s => `${esc(s.t)} (${s.n}${s.mg.length ? ', MG ' + esc(bereiche(s.mg)) : ''})`).join('; ')}</p>` : ''}
     ${unbekannt.length ? `<label class="feld"><span>Meldertyp für unbekannte Angaben (${esc(unbekannt.slice(0, 6).join(', '))})</span><select id="mi-std"><option value="-">– diese Zeilen nicht übernehmen (z. B. Signalgeber, Module) –</option>${F.MELDERTYPEN.map(([k, n]) => `<option value="${k}">${k} – ${esc(n)}</option>`).join('')}</select></label>` : ''}
-    <label class="check"><input type="checkbox" id="mi-ersetzen"> Alle vorhandenen Meldegruppen ersetzen</label>
-    ${nGeaendert ? `<label class="check"><input type="checkbox" id="mi-aendern"> ${mehrzahl(nGeaendert, 'Gruppe weicht', 'Gruppen weichen')} vom Bestand ab: aus der Datei neu aufbauen (sonst werden nur fehlende Melder ergänzt)</label>` : ''}
+    ${d._pid ? '' : `<label class="check"><input type="checkbox" id="mi-ersetzen"> Alle vorhandenen Meldegruppen ersetzen</label>`}
+    ${nGeaendert && !d._pid ? `<label class="check"><input type="checkbox" id="mi-aendern"> ${mehrzahl(nGeaendert, 'Gruppe weicht', 'Gruppen weichen')} vom Bestand ab: aus der Datei neu aufbauen (sonst werden nur fehlende Melder ergänzt)</label>` : ''}
     <p>${mehrzahl(gr.size, 'Gruppe', 'Gruppen')}, ${[...gr.values()].reduce((s, g) => s + g.n, 0)} Melder</p>
     <div class="tabelle-rahmen klein"><table class="liste eng breit"><thead><tr><th></th><th>MG</th><th>Melder</th><th>Typ</th><th>Text</th><th>Ring</th><th>Bestand</th></tr></thead><tbody>
     ${[...gr.entries()].sort((x, y) => x[0] - y[0]).slice(0, 600).map(([mg, g]) => `<tr><td><input type="checkbox" data-miaus="${mg}" checked aria-label="MG ${mg} übernehmen"></td><td>${mg}</td><td>${g.n}${P.einz ? `<br><small class="mut">${esc(bereiche(g.nrs))}</small>` : ''}</td><td>${esc([...g.typen].map(t => typNorm(t) || t + ' (?)').join(', '))}</td><td>${esc(g.text || '')}</td><td>${esc(g.ring || '')}</td>
