@@ -12,6 +12,7 @@ Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/su
 - Lagerverwaltung (Lastenheft beim Auftraggeber, noch nicht im Repository)
 
 ## Offen / wartet auf Entscheidung
+- 1.9.0 Nacharbeiten aus der Abschlussprüfung (gering): „Neuer Stand“ nur am neuesten Stand anbieten · „Anlagendokumentation erstellen“ fragt vor dem Überschreiben von Hand geänderter Entwürfe · Revision behält Telefon/Berechtigungen unterwiesener Personen · Haken „erledigt“ an Serienterminen ohne Rückfrage · Server leitet `anlage` einer Aufgabe aus Phase/Auftrag ab · Ebenenfarbe beim Anzeigen prüfen · veraltete Dateiliste einer Phase nicht in andere Phase schreiben · Termin-Anlage aus der Phase vorbelegen · Umstellung phasen19 in abgeschlossenen Protokollen
 - Freigabe der Katalog-Streichliste (`docs/superpowers/specs/katalog-streichliste.md`)
 - BHE-Symbolliste (liefert der Auftraggeber)
 - Notifier-Teilnehmerdaten
