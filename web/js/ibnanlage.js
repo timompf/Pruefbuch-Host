@@ -27,11 +27,7 @@ export function listeEntwurf(p, liste, a = hol(p.anlage)) {
   return [...bestandVon(a || {}, liste).map(x => ({ ...x, bestand: true })), ...neu];
 }
 /** Entwurf der Prüfung; noch ohne Felder (z. B. IBN von vor 1.7.0) aus dem Bestand der Anlage */
-export function entwurfVon(p, a = hol(p.anlage)) {
-  const w = E.entwurfAusPruefung(p), b = E.entwurfAusAnlage(a?.gruppen || []);
-  for (const [mg, g] of Object.entries(b.gruppen)) if (!w.gruppen[mg]) w.gruppen[mg] = g;
-  return w;
-}
+export const entwurfVon = (p, a = hol(p.anlage)) => E.entwurfMitBestand(p, a?.gruppen);
 const speichereGruppe = (w, mg) => speichere('pruefung', PID, E.gruppenFeld(w, mg));
 
 export function ibnAnlageAnsicht(el, pid) {

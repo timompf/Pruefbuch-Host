@@ -26,6 +26,18 @@ export function entwurfAusPruefung(p = {}) {
   for (const [k, v] of Object.entries(p || {})) if (k.startsWith('eg_') && v && typeof v === 'object') out.gruppen[k.slice(3)] = v;
   return out;
 }
+/** Entwurf einer Prüfung über dem aktuellen Bestand: Gruppen ohne eigenes Feld kommen aus dem Bestand */
+export function entwurfMitBestand(p, gruppen) {
+  const w = entwurfAusPruefung(p), b = entwurfAusAnlage(gruppen || []);
+  for (const [mg, g] of Object.entries(b.gruppen)) if (!w.gruppen[mg]) w.gruppen[mg] = g;
+  return w;
+}
+/** Felder der Gruppen, die sich gegenüber dem vorherigen Entwurf geändert haben */
+export function geaenderteFelder(vorher, nachher) {
+  const o = {};
+  for (const [mg, g] of Object.entries(nachher.gruppen)) if (JSON.stringify(g) !== JSON.stringify(vorher.gruppen[mg])) o['eg_' + mg] = g;
+  return o;
+}
 /** Feld einer Gruppe zum Speichern: { eg_<mg>: EGruppe } */
 export const gruppenFeld = (entwurf, mg) => ({ ['eg_' + (+mg)]: entwurf.gruppen[String(+mg)] });
 
