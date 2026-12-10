@@ -36,7 +36,7 @@ A.ckListe = el => { CK.liste = el.value; UI.neuZeichnen(); };
 A.ckArt = el => { CK.art = el.value; UI.neuZeichnen(); };
 A.ckSpeichern = async () => {
   const CL = await import('./checklisten.js'); let G;
-  try { G = CL.ausText($('#ck-text').value); } catch (e) { toast(e.message, 'fehler'); return; }
+  try { G = CL.ausText($('#ck-text').value, CL.vorgabeFuer(CK.liste, CK.art, hol('checklisten') || {})); } catch (e) { toast(e.message, 'fehler'); return; }
   if (!G.length) { toast('Die Liste ist leer.', 'fehler'); return; }
   const e = hol('checklisten') || {}; speichere('einstellung', 'checklisten', { [CK.liste]: { ...(e[CK.liste] || {}), [CK.art]: G } }); toast('Checkliste gespeichert.'); UI.neuZeichnen();
 };

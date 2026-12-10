@@ -15,6 +15,8 @@ U = aufbauen(weitere=(
     {"id": "p91", "art": "pruefung", "basis": 0, "felder": {"anlage": "a1", "art": "Wartung", "jahr": "2026", "quartal": "4", "datum": "2026-12-09", "status": "laufend"}},
     {"id": "b91", "art": "buchung", "basis": 0, "felder": {"auftrag": "au9", "vorgang": "e91", "anlage": "a1", "typ": "stunde", "datum": "2026-12-02", "techniker": "Anna Admin", "std": 3.5, "nachweis": "offen"}},
     {"id": "e94", "art": "einsatz", "basis": 0, "felder": {"anlage": "a1", "auftrag": "au9", "art": "stoerung", "titel": "Alt", "datum": "2026-11-20", "status": "offen", "zeit": "4", "material": "2 Melder"}},
+    {"id": "e95", "art": "einsatz", "basis": 0, "felder": {"anlage": "a1", "auftrag": "auFehlt", "art": "stoerung", "titel": "fremder Auftrag", "datum": "2026-12-03", "status": "offen"}},
+    {"id": "p96", "art": "pruefung", "basis": 0, "felder": {"anlage": "a1", "auftrag": "au9", "art": "Inbetriebnahme", "jahr": 2026, "tage": ["2026-12-06"], "datum": "2026-12-06", "status": "laufend", "techniker": ["Anna Admin"]}},
     {"id": "b92", "art": "buchung", "basis": 0, "felder": {"auftrag": "au9", "vorgang": "e92", "anlage": "a1", "typ": "stunde", "datum": "2026-12-05", "techniker": "Anna Admin", "std": 2, "nachweis": "offen"}},
     {"id": "m91", "art": "mangel", "basis": 0, "felder": {"anlage": "a1", "vorgang": "e92", "text": "Melder fehlt", "status": "offen"}},
     {"id": "t92", "art": "termin", "basis": 0, "felder": {"anlage": "a1", "auftrag": "au9", "vorgang": "e93", "art": "Unterweisung", "datum": "2099-01-15", "zeit": "09:00"}},
@@ -27,7 +29,7 @@ try:
             pg.goto(U.host + "/#/auftrag/au9"); pg.wait_for_selector("#au-reiter")
             pg.wait_for_selector("#au-inhalt #au-anlagen")
             r = pg.locator("#au-reiter a").all_inner_texts()
-            L.pruefe(r == ["Übersicht", "Termine", "Pläne", "Störungseinsatz", "Errichtung / Montage", "Errichtung / Montage 2", "Unterweisung", "Gesamt"], "Reiter in Reihenfolge, Phasen nach Datum mit laufender Nummer", r)
+            L.pruefe(r == ["Übersicht", "Termine", "Pläne", "Störungseinsatz", "Errichtung / Montage", "Errichtung / Montage 2", "Inbetriebnahme", "Unterweisung", "Gesamt"], "Reiter in Reihenfolge, Phasen nach Datum mit laufender Nummer", r)
             L.pruefe(pg.locator("#au-reiter a.aktiv").inner_text() == "Übersicht" and pg.locator("#au-inhalt #au-anlagen").count() == 1, "Übersicht ist Startreiter")
             pg.click('#au-reiter a[data-reiter="termine"]'); pg.wait_for_selector("#au-termine")
             L.pruefe("Errichtung / Montage 2" in pg.inner_text("#au-termine"), "Termine mit Phase", pg.inner_text("#au-termine"))
@@ -121,6 +123,18 @@ try:
             pg.check('#ag-liste input[data-c="agErledigt"]'); warte(pg, "true"); pg.wait_for_timeout(300)
             ag = [x for x in liste(pg, "aufgabe") if x.get("titel") == "Melder MG 3 setzen"][0]
             L.pruefe(ag["erledigt"] is True and ag.get("erledigtVon") and ag.get("erledigtAm"), "abhaken setzt erledigt, von, am", ag)
+            # Abschlussprüfung I6: mit Auftrag keine neuen To-dos (Aufgaben); vorhandene To-dos bleiben sichtbar
+            pg.goto(U.host + "/#/auftrag/au9/phase-p96/ueberblick"); pg.wait_for_selector("#no-art")
+            L.pruefe(pg.locator('#no-art option[value="todo"]').count() == 0, "IBN mit Auftrag: Notizart To-do nicht mehr angeboten")
+            speichere(pg, "einsatz", "e92", {"no_alt1": {"id": "alt1", "art": "todo", "text": "Spätes To-do von 1.8", "ts": "2026-12-10 10:00:00"}})
+            pg.goto(U.host + "/#/auftrag/au9/phase-e92/notizen"); pg.wait_for_selector("#ph-frei")
+            L.pruefe("Spätes To-do von 1.8" in pg.inner_text("#ph-frei") and "To-do" in pg.inner_text("#ph-frei"), "To-do eines alten Geräts unter Notizen sichtbar", pg.inner_text("#ph-frei"))
+            # Abschlussprüfung I5: gelöschte Phase – Aufgaben bleiben ohne Phase bearbeitbar
+            speichere(pg, "einsatz", "e97", {"anlage": "a1", "auftrag": "au9", "art": "instandsetzung", "titel": "wird gelöscht", "datum": "2026-12-04", "status": "offen"})
+            speichere(pg, "aufgabe", "ag97", {"auftrag": "au9", "vorgang": "e97", "anlage": "a1", "titel": "Aufgabe der gelöschten Phase", "erledigt": False})
+            pg.goto(U.host + "/#/auftrag/au9/phase-e97/bericht"); pg.wait_for_selector('#ph-inhalt [data-a="esWeg"]')
+            pg.click('#ph-inhalt [data-a="esWeg"]'); pg.wait_for_selector("dialog[open]"); ok(pg); warte(pg, "true"); pg.wait_for_timeout(400)
+            L.pruefe(hol(pg, "ag97").get("vorgang") == "", "Phase gelöscht: Aufgabe ohne Phase", hol(pg, "ag97"))
             pg.goto(U.host + "/#/kalender"); pg.wait_for_timeout(800)
             L.pruefe("Melder MG 3" not in pg.inner_text("#haupt"), "Aufgaben nicht im Kalender")
         if TEIL in ("alle", "umleitung"):
@@ -135,6 +149,8 @@ try:
             pg.click('#ph-inhalt .seitenmenue a[href$="/abschluss"]'); warte(pg, "location.hash === '#/auftrag/au9/phase-p91/abschluss' && !!document.querySelector('#ph-abschnitte a.aktiv[data-abschnitt=abschluss]')")
             pg.wait_for_selector("#ph-abschnitte a.aktiv")
             L.pruefe(pg.evaluate("location.hash") == "#/auftrag/au9/phase-p91/abschluss" and pg.locator("#ph-abschnitte a.aktiv").inner_text() == "Abschluss", "Schritt der Prüfung bleibt im Auftrag", pg.evaluate("location.hash"))
+            pg.goto(U.host + "/#/einsatz/e95"); pg.wait_for_selector("#esf")
+            L.pruefe(pg.evaluate("location.hash") == "#/einsatz/e95", "Einsatz, dessen Auftrag hier fehlt (beschränkte Sicht): bisherige Seite statt „Auftrag nicht gefunden“", pg.evaluate("location.hash"))
             pg.set_viewport_size({"width": 390, "height": 800}); pg.goto(U.host + "/#/auftrag/au9"); pg.wait_for_selector("#au-reiter")
             bb = pg.locator("#au-reiter").bounding_box(); ib = pg.locator("#au-inhalt").bounding_box()
             L.pruefe(bb["y"] < ib["y"], "Handy: Reiter oben", [bb, ib])

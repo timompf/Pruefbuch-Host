@@ -95,7 +95,7 @@ with sync_playwright() as p:
     expect(pg.locator(".phasenkopf h2", has_text="Unterweisung")).to_be_visible(); e2 = vid(pg)
     r = js(pg, "async ([a, b]) => { const S = await import('./js/speicher.js'); return [S.hol(a).auftrag === S.hol(b).auftrag, S.hol(b).folgeVon === a, S.liste('auftrag').length]; }", [e1, e2])
     assert r == [True, True, 1], f"Folgeschritt hängt nicht am selben Auftrag: {r}"
-    expect(pg.locator("h2", has_text="Unterwiesene Personen")).to_be_visible()
+    expect(pg.locator("h2", has_text="Teilnehmer")).to_be_visible()   # 1.9.0: Unterweisung mit Teilnehmern
     assert pg.locator("text=Einweisung / Unterweisung").count() == 0
     # Auftragsseite: Reiter
     pg.goto(URL + "/#/auftraege"); expect(pg.locator("#vgtab a")).to_have_count(7)              # seit 1.5.3: Vorgänge mit sechs Unterreitern, seit 1.6.0 dazu „Klärungsliste“ (ab Projektleiter)

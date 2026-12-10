@@ -70,15 +70,14 @@ function regelLesen(d, art) {
 /** „Dieser und alle folgenden“: Serie ab dem Datum dieses Vorkommens teilen; die neuen Werte gelten für die folgenden Vorkommen */
 function serieAbHier(t, felderT) {
   const s = hol(t.serie); if (!s) { speichere('termin', t.id, { ...felderT, ausnahme: true }); return t.id; }
-  const ab = t.serieDatum || t.datum, verschoben = felderT.datum !== t.datum;
-  const neueRegel = verschoben ? { ...s.regel, ende: { datum: SE.vorkommen(s.regel, s.ab).at(-1) } } : null;
-  const r = SE.serieTeilen({ ...s, id: s.id }, liste('termin', x => x.serie === s.id), ab, neueRegel, SE.ausgelassen(s));
+  const ab = t.serieDatum || t.datum, neuAb = felderT.datum !== t.datum ? felderT.datum : null;
+  const r = SE.serieTeilen(s, liste('termin', x => x.serie === s.id), ab, null, SE.ausgelassen(s), { neuAb, ohne: t.id });
   speichere('terminserie', s.id, { regel: r.alteSerie.regel });
-  const { auftrag, vorgang, anlage, zeit, bis, techniker, notiz } = felderT;
-  const nid = speichere('terminserie', null, { ...r.neueSerie, ab: verschoben ? felderT.datum : ab, zweck: felderT.art, vorgang, anlage, zeit, bis, techniker, notiz, auftrag });
+  const { vorgang, anlage, zeit, bis, techniker, notiz, auftrag } = felderT;
+  const nid = speichere('terminserie', null, { ...r.neueSerie, zweck: felderT.art, vorgang, anlage, zeit, bis, techniker, notiz, auftrag, ...Object.fromEntries(r.auslassen.map(x => [SE.auslassFeld(x), true])) });
   for (const x of r.loeschen) loesche(x);
-  const daten = verschoben ? SE.vorkommen(r.neueSerie.regel, felderT.datum) : r.anlegen;
-  for (const dt of daten) speichere('termin', null, { ...felderT, datum: dt, jahr: jahrVon(dt), quartal: quartalVon(dt), serie: nid, serieDatum: dt, erledigt: false });
+  for (const u of r.umhaengen) speichere('termin', u.id, { serie: nid, serieDatum: u.serieDatum });   // erledigte und einzeln geänderte bleiben, gehören jetzt zur neuen Serie
+  for (const dt of r.anlegen) speichere('termin', null, { ...felderT, datum: dt, jahr: jahrVon(dt), quartal: quartalVon(dt), serie: nid, serieDatum: dt, erledigt: false });
   return nid;
 }
 A.teNeu = async el => { if (await terminDialog(null, { auftrag: el.dataset.auftrag })) UI.neuZeichnen(); };

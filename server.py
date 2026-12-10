@@ -2180,7 +2180,8 @@ class Handler(BaseHTTPRequestHandler):
             d.execute("BEGIN IMMEDIATE")
             try:
                 fest = 0
-                for rec in gueltig:
+                spaeter = {"aufgabe": 1, "termin": 1, "terminserie": 1}   # 1.9.0: erst nach Einsätzen und Prüfungen (Aufgaben prüfen ihre Phase)
+                for rec in sorted(gueltig, key=lambda r: spaeter.get(r["art"], 0)):
                     try:
                         zusammenfuehren(d, ich["name"], rec, ich)
                     except Fehler:

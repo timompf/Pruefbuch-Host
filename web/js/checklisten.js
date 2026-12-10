@@ -53,6 +53,12 @@ export function abwahlPruefen(punkt, grund) { if (punkt.kat === 'P' && !String(g
 /** Stand der Checkliste einer Phase: Vorgabe + Felder ck_<id> (P vorangekreuzt); freie Punkte in ihrer Gruppe bzw. „Weitere Punkte“ */
 export function checklisteStand(v, vorgabe) {
   const W = Object.fromEntries(Object.entries(v || {}).filter(([k]) => k.startsWith('ck_')));
+  if (v?.ckfest) {   // festgeschrieben (Abschluss): nur die Felder zählen – sie tragen Text, Gruppe und Kategorie; die Vorgabe wirkt nicht mehr
+    const out = [];
+    for (const [k, w] of Object.entries(W)) { if (!w) continue; let gr = out.find(x => x.gruppe === (w.gruppe || 'Weitere Punkte')); if (!gr) out.push(gr = { gruppe: w.gruppe || 'Weitere Punkte', punkte: [] });
+      gr.punkte.push({ id: k.slice(3), kat: w.kat || 'E', norm: w.norm || '', text: w.text || '', an: !!w.an, grund: w.grund || '', frei: !!w.frei }); }
+    return out;
+  }
   const out = vorgabe.map(gr => ({ gruppe: gr.gruppe, punkte: gr.punkte.map(p => { const w = W[feld(p.id)]; return { id: p.id, kat: w?.kat || p.kat, norm: p.norm || '', text: w?.text || p.text, an: w ? !!w.an : p.kat === 'P', grund: w?.grund || '', frei: false }; }) }));
   for (const [k, w] of Object.entries(W)) {
     if (!w || !w.frei) continue;
@@ -64,8 +70,10 @@ export function checklisteStand(v, vorgabe) {
 }
 /** Abschluss: Haken und Texte festschreiben (geänderte Vorgaben wirken danach nicht mehr) */
 export function festschreiben(v, vorgabe) {
+  if (v?.ckfest) return Object.fromEntries(Object.entries(v).filter(([k]) => k.startsWith('ck')));   // schon festgeschrieben (Revision): unverändert
   const f = {};
-  for (const gr of checklisteStand(v, vorgabe)) for (const p of gr.punkte) f[feld(p.id)] = { ...(v?.[feld(p.id)] || {}), an: p.an, text: p.text, gruppe: gr.gruppe, kat: p.kat, ...(p.frei ? { frei: true } : {}) };
+  for (const gr of checklisteStand(v, vorgabe)) for (const p of gr.punkte) f[feld(p.id)] = { ...(v?.[feld(p.id)] || {}), an: p.an, text: p.text, gruppe: gr.gruppe, kat: p.kat, ...(p.norm ? { norm: p.norm } : {}), ...(p.frei ? { frei: true } : {}) };
+  f.ckfest = true;
   return f;
 }
 /** Für das Dokument: nur angehakte Punkte, nach Gruppe */
@@ -73,8 +81,8 @@ export const fuerDokument = stand => stand.map(gr => ({ gruppe: gr.gruppe, punkt
 // Bearbeiten der Vorgabe als Text: „# Gruppe“, darunter „P: Text [Norm]“, „P-TAB: …“, „E: …“
 export const alsText = gruppen => gruppen.map(gr => `# ${gr.gruppe}\n${gr.punkte.map(p => `${p.kat}: ${p.text}${p.norm ? ` [${p.norm}]` : ''}`).join('\n')}`).join('\n\n');
 const kurz = s => { let h = 5381; for (const c of s) h = ((h << 5) + h + c.codePointAt(0)) >>> 0; return h.toString(36); };
-export function ausText(text) {
-  const out = []; let nr = 0;
+export function ausText(text, bisher = []) {   // bisher: aktuelle Vorgabe – unveränderte Punkte (Gruppe + Text) behalten ihre Kennung, Haken offener Phasen bleiben
+  const alt = new Map(bisher.flatMap(gr => gr.punkte.map(p => [gr.gruppe + '|' + p.text, p.id]))); const out = []; let nr = 0;
   for (const roh of String(text || '').split(/\r?\n/)) {
     const z = roh.trim(); if (!z) continue; nr++;
     if (z.startsWith('#')) { out.push({ gruppe: z.replace(/^#+\s*/, '').slice(0, 120), punkte: [] }); continue; }
@@ -82,7 +90,7 @@ export function ausText(text) {
     if (!m) throw new Error(`Zeile ${nr}: Kategorie P, P-TAB oder E fehlt („P: Text“).`);
     if (!out.length) throw new Error(`Zeile ${nr}: Punkt vor der ersten Gruppe („# Gruppe“).`);
     const gr = out.at(-1);
-    gr.punkte.push({ id: 'e' + kurz(gr.gruppe + '|' + m[2]), kat: m[1], text: m[2].slice(0, 300), ...(m[3] ? { norm: m[3].slice(0, 80) } : {}) });
+    gr.punkte.push({ id: alt.get(gr.gruppe + '|' + m[2].slice(0, 300)) || 'e' + kurz(gr.gruppe + '|' + m[2]), kat: m[1], text: m[2].slice(0, 300), ...(m[3] ? { norm: m[3].slice(0, 80) } : {}) });
   }
   return out.filter(g => g.punkte.length);
 }
