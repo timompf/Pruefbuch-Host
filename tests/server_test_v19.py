@@ -1,6 +1,6 @@
 """Servertests Version 1.9.0 (Auftrag mit Phasen, Spec Teil B): Sichtbarkeit der Phasen, Aufgaben, Terminserien, Ebenen, Checklisten,
 Umstellung `phasen19`. Aufruf: python tests/server_test_v19.py"""
-import os, sys
+import os, sys, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from sicherheit_test import Umgebung, req, PW
 
@@ -17,6 +17,12 @@ def pruefe(b, t, zeig=None):
 
 def alle(U, tok):
     return {e["id"]: e for e in req(U.host, "/api/sync?seit=0", None, tok)[1].get("eintraege", [])}
+
+
+def code(st, x):
+    """Ergebnis einer einzelnen Änderung: Fehlercode aus der Antwort, sonst HTTP-Status."""
+    f = (x or {}).get("fehler") or []
+    return f[0]["code"] if f else st
 
 
 def sichtbar(U, tok, art):
@@ -37,8 +43,42 @@ try:
     E = sichtbar(U, U.tok["tom"], "einsatz")
     pruefe("e1" in E and "e9" not in E, "beschränkter Techniker: Phase an fremder Anlage fehlt, eigene bleibt", E)
     pruefe("au1" in sichtbar(U, U.tok["tom"], "auftrag"), "Auftrag mit einer sichtbaren Anlage bleibt sichtbar")
+    # ---------------- Aufgaben (B4)
+    st, x = req(U.host, "/api/sync", {"aenderungen": [{"id": "ag1", "art": "aufgabe", "basis": 0, "felder": {"auftrag": "au1", "vorgang": "e1", "anlage": "a1", "titel": "Kabel ziehen", "erledigt": False}}]}, U.A)
+    pruefe(code(st, x) == 200 and alle(U, U.A).get("ag1", {}).get("d", {}).get("titel") == "Kabel ziehen", "Aufgabe speichern", (st, x))
+    st, x = req(U.host, "/api/sync", {"aenderungen": [{"id": "ag2", "art": "aufgabe", "basis": 0, "felder": {"auftrag": "au1", "vorgang": "eFremd", "anlage": "a1", "titel": "x"}}]}, U.A)
+    pruefe(code(st, x) == 400, "Aufgabe mit Vorgang, der nicht zum Auftrag gehört → 400", (st, x))
+    st, x = req(U.host, "/api/sync", {"aenderungen": [{"id": "ag3", "art": "aufgabe", "basis": 0, "felder": {"auftrag": "au1", "vorgang": "e9", "anlage": "a9", "titel": "x"}}]}, U.tok["tom"])
+    pruefe(code(st, x) == 403, "Aufgabe an fremder Anlage → 403", (st, x))
+    pruefe("ag1" in sichtbar(U, U.tok["tom"], "aufgabe"), "Aufgabe an sichtbarer Anlage für den Techniker sichtbar")
+    U.sync(U.host, U.A, {"id": "ag4", "art": "aufgabe", "basis": 0, "felder": {"auftrag": "au1", "vorgang": "e9", "anlage": "a9", "titel": "fremd"}})
+    pruefe("ag4" not in sichtbar(U, U.tok["tom"], "aufgabe"), "Aufgabe an fremder Anlage unsichtbar")
+    st, x = req(U.host, "/api/sync", {"aenderungen": [{"id": "ag1", "art": "aufgabe", "basis": 999, "weg": True, "felder": {}}]}, U.tok["tom"])
+    pruefe(code(st, x) == 200 and "ag1" not in sichtbar(U, U.A, "aufgabe"), "Techniker darf eine Aufgabe löschen", (st, x))
 finally:
     U.ende()
+# ---------------- Umstellung phasen19: To-dos eines Vorgangs mit Auftrag → Aufgaben (einmalig, nur am Server)
+U = Umgebung()
+try:
+    U.start_host(); U.einrichten(())
+    U.sync(U.host, U.A, {"id": "au2", "art": "auftrag", "basis": 0, "felder": {"anlage": "a1", "anlagen": ["a1"], "nummer": "A-2"}},
+           {"id": "e5", "art": "einsatz", "basis": 0, "felder": {"anlage": "a1", "auftrag": "au2", "art": "errichtung", "no_n1": {"id": "n1", "art": "todo", "text": "Melder tauschen", "erledigt": False}, "no_n2": {"id": "n2", "art": "frei", "text": "bleibt"}}},
+           {"id": "p5", "art": "pruefung", "basis": 0, "felder": {"anlage": "a1", "art": "Wartung", "status": "laufend", "no_n3": {"id": "n3", "art": "todo", "text": "ohne Auftrag"}}})
+    U.stopp("host")
+    c = U.hostdb(); c.execute("DELETE FROM meta WHERE k='phasen19'"); c.commit(); c.close()
+    U.start_host()
+    D = alle(U, U.A)
+    ag = D.get("ag_e5_n1", {})
+    pruefe(ag.get("art") == "aufgabe" and ag["d"].get("titel") == "Melder tauschen" and ag["d"].get("vorgang") == "e5" and ag["d"].get("auftrag") == "au2" and ag.get("anlage", ag["d"].get("anlage")) == "a1",
+           "Start: To-do eines Vorgangs mit Auftrag → Aufgabe", ag)
+    e5 = D["e5"]["d"]
+    pruefe(e5.get("no_n1") is None and e5.get("no_n2", {}).get("text") == "bleibt", "Notizfeld des To-dos null, Freitext bleibt", e5)
+    pruefe(D["p5"]["d"].get("no_n3", {}).get("text") == "ohne Auftrag" and "ag_p5_n3" not in D, "To-do ohne Auftrag bleibt")
+    n = len(D); U.stopp("host"); U.start_host()
+    pruefe(len(alle(U, U.A)) == n, "Umstellung läuft nur einmal")
+finally:
+    U.ende()
+
 print("Server 1.9.0: %d bestanden, %d Fehler" % (ok, len(fehler)))
 for f in fehler:
     print("   - " + f)

@@ -8,7 +8,7 @@ from ibn_helfer import Lauf, aufbauen, browser, hol, liste, speichere, warte, ok
 L = Lauf("Auftrag mit Phasen 1.9.0")
 TEIL = sys.argv[1] if len(sys.argv) > 1 else "alle"
 U = aufbauen(weitere=(
-    {"id": "au9", "art": "auftrag", "basis": 0, "felder": {"anlage": "a1", "anlagen": ["a1"], "nummer": "A-9", "titel": "Neubau Halle", "datum": "2026-12-01", "status": "offen", "positionen": []}},
+    {"id": "au9", "art": "auftrag", "basis": 0, "felder": {"anlage": "a1", "anlagen": ["a1"], "nummer": "A-9", "titel": "Neubau Halle", "datum": "2026-12-01", "status": "offen", "positionen": [{"pid": "p1", "artikel": "Rauchmelder", "anz": "10", "einheit": "Stk."}]}},
     {"id": "e91", "art": "einsatz", "basis": 0, "felder": {"anlage": "a1", "auftrag": "au9", "art": "errichtung", "titel": "Kabel", "datum": "2026-12-02", "status": "offen", "techniker": "Anna Admin"}},
     {"id": "e92", "art": "einsatz", "basis": 0, "felder": {"anlage": "a1", "auftrag": "au9", "art": "errichtung", "titel": "Melder", "datum": "2026-12-05", "status": "offen"}},
     {"id": "e93", "art": "einsatz", "basis": 0, "felder": {"anlage": "a1", "auftrag": "au9", "art": "unterweisung", "titel": "Betreiber", "datum": "2026-12-08", "status": "offen"}},
@@ -103,6 +103,26 @@ try:
             L.pruefe(pg.locator('#ph-frei [data-a="phNotiz"]').count() == 0, "abgeschlossene Phase: nur lesen")
             pg.goto(B + "/zeiten"); pg.wait_for_selector("#ph-inhalt #au-stunden")
             L.pruefe(pg.locator('#ph-inhalt [data-a="buStunde"]').count() == 0, "abgeschlossene Phase: keine neuen Stunden")
+        if TEIL in ("alle", "aufgaben"):
+            pg.goto(U.host + "/#/auftrag/au9/phase-e92/aufgaben"); pg.wait_for_selector("#ph-aufgaben")
+            pg.click('[data-a="agNeu"]'); pg.wait_for_selector("dialog[open] #ag-titel")
+            pg.fill("dialog[open] #ag-titel", "Melder MG 3 setzen"); pg.fill("dialog[open] #ag-frist", "2026-12-01"); pg.fill("dialog[open] #ag-benoetigt", "Hubsteiger")
+            pg.select_option("dialog[open] #ag-termin", "t91"); pg.select_option("dialog[open] .ag-pos", "p1"); pg.fill("dialog[open] .ag-menge", "4"); ok(pg)
+            warte(pg, "document.querySelector('#ag-liste') && document.querySelector('#ag-liste').innerText.includes('Melder MG 3')")
+            ag = [x for x in liste(pg, "aufgabe") if x.get("titel") == "Melder MG 3 setzen"]
+            L.pruefe(len(ag) == 1 and ag[0]["vorgang"] == "e92" and ag[0]["auftrag"] == "au9" and ag[0]["termin"] == "t91" and ag[0]["material"] == [{"pos": "p1", "menge": 4}] and ag[0]["anlage"] == "a1", "Aufgabe der Phase mit Frist, Termin, Material", ag)
+            z = pg.locator('#ag-liste tr', has_text="Melder MG 3")
+            L.pruefe("überfällig" in z.inner_text() and "Rauchmelder: 4" in z.inner_text() and "05.12.2026" in z.inner_text(), "Liste: überfällig, Material, Termin", z.inner_text())
+            pg.click('#ph-abschnitte a[data-abschnitt="ueberblick"]'); pg.wait_for_selector("#ph-offen")
+            L.pruefe("Melder MG 3" in pg.inner_text("#ph-offen") and pg.locator("#ph-kennzahlen .kachel", has_text="davon überfällig").locator("b").inner_text() == "1", "Überblick: offene und überfällige Aufgabe", pg.inner_text("#ph-kennzahlen"))
+            pg.click('#au-reiter a[data-reiter="gesamt"]'); pg.wait_for_selector("#au-inhalt #ag-liste")
+            L.pruefe("Errichtung / Montage · Melder" in pg.inner_text("#au-inhalt #ag-liste"), "Gesamt: Aufgabe mit Phase", pg.inner_text("#au-inhalt #ag-liste"))
+            pg.goto(U.host + "/#/auftrag/au9/phase-e92/aufgaben"); pg.wait_for_selector("#ag-liste")
+            pg.check('#ag-liste input[data-c="agErledigt"]'); warte(pg, "true"); pg.wait_for_timeout(300)
+            ag = [x for x in liste(pg, "aufgabe") if x.get("titel") == "Melder MG 3 setzen"][0]
+            L.pruefe(ag["erledigt"] is True and ag.get("erledigtVon") and ag.get("erledigtAm"), "abhaken setzt erledigt, von, am", ag)
+            pg.goto(U.host + "/#/kalender"); pg.wait_for_timeout(800)
+            L.pruefe("Melder MG 3" not in pg.inner_text("#haupt"), "Aufgaben nicht im Kalender")
         if TEIL in ("alle", "umleitung"):
             pg.goto(U.host + "/#/einsatz/e91"); warte(pg, "location.hash === '#/auftrag/au9/phase-e91/bericht'")
             L.pruefe(pg.evaluate("location.hash") == "#/auftrag/au9/phase-e91/bericht", "alter Einsatzlink → Phasenreiter, Abschnitt Bericht", pg.evaluate("location.hash"))

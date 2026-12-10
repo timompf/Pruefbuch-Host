@@ -1,10 +1,11 @@
 // BMA Servicebuch – Abschnitte eines Phasenreiters (1.9.0, Spec B3): Überblick, Zeiten, Material, Dokumente, Notizen, Bemerkungen, Mängel.
 // Notizen und Bemerkungen sind Notizen am Vorgang (je Notiz ein Feld no_<id>; Bemerkungen = Art „fürs Protokoll“).
-import { A, UI, $, esc, de, heute, jetztIso, uid, frage, toast, komma } from './kern.js';
+import { A, UI, $, $$, esc, de, heute, jetztIso, uid, frage, toast, komma, dialog, felder, lesen } from './kern.js';
 import { S, hol, liste, speichere, dateiAblegen, dateiUrl, dateienListe, warteschlange, api } from './speicher.js';
 import * as F from './fach.js';
 import * as PH from './phasen.js';
 import * as NO from './notizen.js';
+import * as AG from './aufgaben.js';
 
 let PH_ = null;   // aktuelle Phase { id, quelle, art, anlage }
 const art = () => PH_.quelle === 'einsatz' ? 'einsatz' : 'pruefung';
@@ -41,6 +42,7 @@ const TEILE = {
     const Z = [...wl.map(f => ({ id: f.id, name: f.name, kat: f.kat, warte: true })), ...L];
     $('#ph-dokliste').innerHTML = (fehler ? `<p class="mut klein">${esc(fehler)}</p>` : '') + (Z.length ? `<ul class="schlicht">${Z.map(f => `<li data-datei="${esc(f.id)}"><a href="#" data-a="phDateiAuf" data-id="${esc(f.id)}">${esc(f.name)}</a> <small class="mut">${esc(f.kat || '')}</small>${f.warte ? ' <span class="marke gelb">wartet auf Upload</span>' : ''}${darf() && !f.warte ? ` <button class="b mini gefahr" data-a="phDateiWeg" data-id="${esc(f.id)}">entfernen</button>` : ''}</li>`).join('')}</ul>` : '<p class="leer">Noch keine Dokumente.</p>');
   },
+  aufgaben(d, au, ph) { aufgabenListe(d, au, ph.id, darf()); },
   notizen(d) { notizen(d, 'frei', 'Notizen', 'Freitext, erscheint nicht im Protokoll.'); },
   bemerkungen(d) { notizen(d, 'protokoll', 'Bemerkungen', 'Erscheinen im Protokoll dieser Phase unter „Bemerkungen“.'); },
   maengel(d, au, ph) {
@@ -81,3 +83,39 @@ A.phDateiWeg = async el => {
   if (!await frage('Datei entfernen', 'Datei in den Papierkorb des Servers verschieben?', 'Entfernen')) return;
   try { await api('dateien/' + el.dataset.id, { methode: 'DELETE' }); UI.neuZeichnen(); } catch (e) { toast(e.message, 'fehler'); }
 };
+
+// ---------------------------------------------------------------- Aufgaben (B4): nur in ihrer Phase und im Reiter Gesamt
+let AU_ = null;
+const STATUSMARKE = { erledigt: '<span class="marke gruen">erledigt</span>', ueberfaellig: '<span class="marke rot">überfällig</span>', offen: '<span class="marke blau">offen</span>' };
+/** Liste der Aufgaben einer Phase (vorgang) bzw. aller Phasen (vorgang = null, Reiter Gesamt) */
+export function aufgabenListe(d, au, vorgang, ed) {
+  AU_ = au.id;
+  const L = liste('aufgabe', x => x.auftrag === au.id && !x.weg && (vorgang === null || x.vorgang === vorgang))
+    .sort((x, y) => (x.erledigt - y.erledigt) || String(x.frist || '9999').localeCompare(String(y.frist || '9999')) || String(x.titel).localeCompare(String(y.titel)));
+  const P = Object.fromEntries([...liste('einsatz', e => e.auftrag === au.id).map(v => [v.id, PH.PHASENARTEN[PH.phasenArt(v, 'einsatz')] + (v.titel ? ' · ' + v.titel : '')]), ...liste('pruefung', p => p.auftrag === au.id).map(v => [v.id, PH.PHASENARTEN[PH.phasenArt(v, 'pruefung')]])]);
+  const pos = Object.fromEntries((F.positionen(au) || []).map(p => [p.pid, p]));
+  const h = heute();
+  d.insertAdjacentHTML('beforeend', `<div class="karte" id="ph-aufgaben"><div class="titelzeile"><h3>Aufgaben <small class="mut">${L.filter(x => !x.erledigt).length} offen</small></h3>${ed ? `<button class="b klein" data-a="agNeu" data-vorgang="${esc(vorgang || '')}">＋ Aufgabe</button>` : ''}</div>
+    ${L.length ? `<table class="liste eng" id="ag-liste"><thead><tr><th></th><th>Aufgabe</th><th>Frist</th>${vorgang === null ? '<th>Phase</th>' : ''}<th>Benötigt</th><th>Termin</th><th>Status</th><th></th></tr></thead><tbody>${L.map(x => { const st = AG.aufgabeStatus(x, h), t = x.termin && hol(x.termin);
+      return `<tr data-aufgabe="${esc(x.id)}" class="${st === 'ueberfaellig' ? 'rot' : ''}"><td><input type="checkbox" data-c="agErledigt" data-id="${esc(x.id)}" ${x.erledigt ? 'checked' : ''} ${ed ? '' : 'disabled'} aria-label="erledigt"></td>
+        <td><b>${esc(x.titel)}</b>${x.text ? `<br><small>${esc(x.text)}</small>` : ''}</td><td>${x.frist ? de(x.frist) : '–'}</td>${vorgang === null ? `<td>${P[x.vorgang] ? `<a href="#/auftrag/${esc(au.id)}/phase-${esc(x.vorgang)}/aufgaben">${esc(P[x.vorgang])}</a>` : '<span class="mut">ohne Phase</span>'}</td>` : ''}
+        <td>${esc(x.benoetigt || '')}${(x.material || []).map(m => `<br><small>${esc(pos[m.pos]?.artikel || m.pos)}: ${komma(m.menge, 3)}</small>`).join('')}</td><td>${t ? de(t.datum) + (t.zeit ? ' ' + esc(t.zeit) : '') : '–'}</td><td>${STATUSMARKE[st]}${x.erledigt && x.erledigtVon ? ` <small class="mut">${esc(x.erledigtVon)}</small>` : ''}</td>
+        <td>${ed ? `<button class="b mini" data-a="agBearb" data-id="${esc(x.id)}">bearbeiten</button>` : ''}</td></tr>`; }).join('')}</tbody></table>` : '<p class="leer">Keine Aufgaben.</p>'}</div>`);
+}
+async function aufgabeDialog(x) {
+  const au = hol(AU_), P = F.positionen(au) || [], pids = P.map(p => p.pid), vorgang = x.vorgang;
+  const T = liste('termin', t => t.auftrag === AU_).sort((a, b) => String(a.datum || '').localeCompare(String(b.datum || '')));
+  const zeile = (m = {}) => `<div class="ag-mat knopfreihe"><select class="ag-pos"><option value="">– Position –</option>${P.map(p => `<option value="${esc(p.pid)}" ${p.pid === m.pos ? 'selected' : ''}>${esc(p.artikel)}</option>`).join('')}</select><input class="ag-menge" inputmode="decimal" size="6" placeholder="Menge" value="${esc(m.menge ?? '')}"></div>`;
+  return dialog(x.id ? 'Aufgabe bearbeiten' : 'Aufgabe', `<div class="raster">${felder([['titel', 'Titel', 'text', { pflicht: true, max: 200 }], ['frist', 'Frist (optional)', 'datum'], ['text', 'Beschreibung', 'textlang', { zeilen: 2 }],
+      ['benoetigt', 'Benötigt (Material, Werkzeug, Zugang …)', 'text', { max: 500 }], ['termin', 'Termin (optional)', 'wahl', { werte: T.map(t => [t.id, `${de(t.datum)}${t.zeit ? ' ' + t.zeit : ''} · ${t.art || ''}`]) }]], x, 'ag-')}
+    ${P.length ? `<div class="feld breit"><span>Material aus den Positionen des Auftrags</span><div id="ag-material">${[...(x.material || []), {}].map(zeile).join('')}</div><button type="button" class="b klein" data-a="agMatZeile">＋ Position</button></div>` : ''}</div>`, {
+    beiOk: d => {
+      const w = lesen(d), material = $$('.ag-mat', d).map(r => ({ pos: $('.ag-pos', r).value, menge: $('.ag-menge', r).value })).filter(m => m.pos || String(m.menge).trim());
+      const a = AG.aufgabeBilden({ ...w, auftrag: AU_, vorgang, anlage: vorgang ? hol(vorgang)?.anlage || '' : F.auftragAnlagen(au)[0] || '', material, erledigt: !!x.erledigt }, pids);
+      speichere('aufgabe', x.id || null, a); return true;
+    } });
+}
+A.agMatZeile = el => { const P = F.positionen(hol(AU_)) || []; $('#ag-material').insertAdjacentHTML('beforeend', `<div class="ag-mat knopfreihe"><select class="ag-pos"><option value="">– Position –</option>${P.map(p => `<option value="${esc(p.pid)}">${esc(p.artikel)}</option>`).join('')}</select><input class="ag-menge" inputmode="decimal" size="6" placeholder="Menge"></div>`); };
+A.agNeu = async el => { if (await aufgabeDialog({ vorgang: el.dataset.vorgang || '' })) UI.neuZeichnen(); };
+A.agBearb = async el => { const x = hol(el.dataset.id); if (x && await aufgabeDialog(x)) UI.neuZeichnen(); };
+A.agErledigt = el => { speichere('aufgabe', el.dataset.id, el.checked ? { erledigt: true, erledigtAm: heute(), erledigtVon: S.benutzer.name } : { erledigt: false, erledigtAm: '', erledigtVon: '' }); UI.neuZeichnen(); };

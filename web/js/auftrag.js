@@ -32,7 +32,7 @@ export async function auftragSeite(el, id, reiter, abschnitt) {
   if (r.reiter === 'uebersicht') { const m = await import('./auftragsbuch.js'); if (aktuell(lauf)) uebersicht(c, au, P, m); return; }
   if (r.reiter === 'termine') return termineZeichnen(c, au, P);
   if (r.reiter === 'plaene') { c.innerHTML = '<h2>Pläne</h2><p class="leer">Pläne der Objekte und Anlagen des Auftrags.</p>'; return; }
-  if (r.reiter === 'gesamt') { const m = await import('./auftragsbuch.js'); if (!aktuell(lauf)) return; c.innerHTML = '<h2>Gesamt</h2><p class="mut">Alles über alle Phasen; Buchungen, Lieferscheine und Dokumente lassen sich hier auch ohne Phase erfassen.</p><div id="au-buch"></div>'; m.auftragBuch($('#au-buch'), id); return; }
+  if (r.reiter === 'gesamt') { const m = await import('./auftragsbuch.js'); if (!aktuell(lauf)) return; c.innerHTML = '<h2>Gesamt</h2><p class="mut">Alles über alle Phasen; Buchungen, Lieferscheine und Dokumente lassen sich hier auch ohne Phase erfassen.</p><div id="au-buch"></div>'; m.auftragBuch($('#au-buch'), id); (await import('./phasenteile.js')).aufgabenListe(c, au, null, F.darf(1)); return; }
 }
 
 function termineZeichnen(c, au, P) {
