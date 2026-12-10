@@ -536,3 +536,9 @@ table.liste.karten.kl-feld>tbody>tr.kl-gruppe>td{background:none;padding:0}
 table.liste.karten.kl-feld>tbody>tr.diff{box-shadow:inset 3px 0 0 var(--lila),var(--schatten)}
 table.liste.karten.k-klzeilen>tbody>tr{grid-template-columns:repeat(3,minmax(0,1fr))}
 @media (max-width:700px){.kl-erg{grid-template-columns:minmax(0,1fr)}.weiterleiste{flex-wrap:wrap;gap:var(--a2)}}
+/* Inbetriebnahme als Arbeitsplatz (1.7.0): Entwurf, Reitergruppen */
+.seitenmenue .menuegruppe{font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut);padding:8px 10px 2px}
+.mz.ent-bestand{background:var(--grau-h);color:var(--mut)}.mz.ent-neu{background:var(--gruen-h);color:var(--gruen);border-color:var(--gruen)}
+.mz.ent-umbau{background:var(--akzent-h);color:var(--akzent);border-color:var(--akzent)}.mz.ent-getauscht{background:var(--akzent);color:var(--akzent-t);border-color:var(--akzent)}
+.mz.ent-entfaellt{background:var(--flaeche);color:var(--rot);border-color:var(--rot);text-decoration:line-through}
+tr.gesperrt td{color:var(--mut)}
