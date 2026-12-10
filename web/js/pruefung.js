@@ -38,8 +38,9 @@ export function schritte(p, a) {
 export async function pruefungStarten(aid, art) {
   const a = hol(aid);
   const laeuft = F.laufende().find(p => p.anlage === aid);
-  if (laeuft) { toast('Für diese Anlage läuft schon eine Prüfung – sie wird geöffnet.'); location.hash = `#/${laeuft.art === 'Inbetriebnahme' ? 'ibn' : 'pruefung'}/${laeuft.id}`; return; }
+  if (laeuft) { toast('Für diese Anlage läuft schon eine Prüfung – sie wird geöffnet.'); location.hash = `#/${F.ibnArt(laeuft.art) ? 'ibn' : 'pruefung'}/${laeuft.id}`; return; }
   if (art === 'Inbetriebnahme') return (await import('./ibn.js')).ibnStarten(aid);
+  if (art === 'Meldertausch') return (await import('./ibn.js')).meldertauschStarten(aid);
   const jj = new Date().getFullYear(), qj = quartalVon(heute());
   const termin = liste('termin', t => t.anlage === aid && !t.erledigt && +t.jahr === jj).sort((x, y) => Math.abs(x.quartal - qj) - Math.abs(y.quartal - qj))[0];
   const w = { art: 'Wartung', jahr: String(jj), quartal: String(termin?.quartal || qj), datum: heute(), techniker: S.benutzer.name };

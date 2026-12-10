@@ -26,7 +26,7 @@ export function drucken(html) {
   f.onload = () => { setTimeout(() => { f.contentWindow.focus(); f.contentWindow.print(); setTimeout(() => f.remove(), 60000); }, 150); };
 }
 export function pruefungDrucken(p, direkt) {
-  const html = (p.status === 'abgeschlossen' && p.protokoll) || (p.art === 'Inbetriebnahme' ? ibnHtml(p) : pruefungHtml(p));
+  const html = (p.status === 'abgeschlossen' && p.protokoll) || (F.ibnArt(p.art) ? ibnHtml(p) : pruefungHtml(p));
   if (direkt) return drucken(html);
   vorschau(html);
 }
@@ -125,12 +125,13 @@ export const IBN_ZUSATZ = [];
 export function ibnHtml(p) {
   const a = hol(p.anlage) || {}, K0 = F.KAT.ibn[a.typ] || F.KAT.ibn.ALLG, K = a.typ && !F.notstromDa(a) ? { ...K0, abschnitte: K0.abschnitte.filter(s => s.liste !== 'netzteile') } : K0;
   if (p.importiert) return altHtml(p, a);
-  let h = kopfBlock('Prüfprotokoll Inbetriebsetzung', a, p, [['Datum', (p.tage || []).map(de).join(', ')], ['Techniker', (p.techniker || []).join(', ')], ['Katalog', K.form]]);
+  const mt = p.art === 'Meldertausch';
+  let h = kopfBlock(mt ? 'Protokoll Meldertausch' : 'Prüfprotokoll Inbetriebsetzung', a, p, [['Datum', (p.tage || []).map(de).join(', ')], ['Techniker', (p.techniker || []).join(', ')], ...(mt ? [] : [['Katalog', K.form]])]);
   const W = p.ibk || {};
-  h += `<h2>Angaben zur Anlage</h2><table>${K.kopf.map(x => `<tr><th style="width:45%">${esc(x[1])}</th><td>${esc(Array.isArray(W[x[0]]) ? W[x[0]].join(', ') : W[x[0]] || '')}</td></tr>`).join('')}</table>`;
+  if (!mt) h += `<h2>Angaben zur Anlage</h2><table>${K.kopf.map(x => `<tr><th style="width:45%">${esc(x[1])}</th><td>${esc(Array.isArray(W[x[0]]) ? W[x[0]].join(', ') : W[x[0]] || '')}</td></tr>`).join('')}</table>`;
   const wert = (x, w = {}) => x[2] === 'p' || x[2] === 'a' ? `${w.anz ? esc(w.anz) + ' × ' : ''}<span class="${w.e === 'Nicht OK' ? 'rot' : ''}">${esc(w.e || '–')}</span>` : `${esc(w.wert || '–')} ${esc(x[3]?.e || '')}`;
   const tab = (P, W2) => `<table><tr><th style="width:50%">Prüfpunkt</th><th style="width:16%">Ergebnis</th><th>Bemerkung</th></tr>${P.map(x => `<tr><td>${esc(x[1])}</td><td>${wert(x, W2?.[x[0]])}</td><td>${esc(W2?.[x[0]]?.bem || '')}</td></tr>`).join('')}</table>`;
-  for (const s of K.abschnitte) {
+  for (const s of mt ? [] : K.abschnitte) {
     const S2 = p['i_' + s.id] || {};
     h += `<h2>${esc(s.t)}</h2>`;
     if (s.liste === 'schall') h += (S2.raeume || []).length ? `<table><tr><th>Raum</th><th>Soll dB(A)</th><th>Gemessen dB(A)</th><th>Bemerkung</th></tr>${S2.raeume.map(r => `<tr><td>${esc(r.raum)}</td><td>${esc(r.soll)}</td><td class="${zahl(r.ist) < zahl(r.soll) ? 'rot' : ''}">${esc(r.ist)}</td><td>${esc(r.bem || '')}</td></tr>`).join('')}</table>` : '<p class="mut">keine Messungen</p>';
@@ -144,7 +145,7 @@ export function ibnHtml(p) {
   h += IBN_ZUSATZ.map(f => f(p, a)).join('');
   h += `<h2>Ergebnis</h2><p><b>${esc(p.ergebnis || '–')}</b></p>${bemerk ? `<h3>Bemerkungen</h3><p>${esc(bemerk).replace(/\n/g, '<br>')}</p>` : ''}${M.length ? `<h3>Angelegte Mängel</h3><ul>${M.map(m => `<li>${esc(m.text)}</li>`).join('')}</ul>` : ''}`;
   h += sigs(p.unterschriften || {}, [['techniker', 'Errichter / Techniker'], ['betreiber', 'Betreiber']]);
-  return seite(`Inbetriebnahme ${a.bez || ''} ${de(p.datum)}`, h);
+  return seite(`${mt ? 'Meldertausch' : 'Inbetriebnahme'} ${a.bez || ''} ${de(p.datum)}`, h);
 }
 
 // ---------------------------------------------------------------- Einsatz

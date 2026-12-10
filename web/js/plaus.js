@@ -58,7 +58,7 @@ export function plausOffen(a) {
 const plusJahre = (d, j) => `${+d.slice(0, 4) + j}${d.slice(4)}`;
 export function plausWartung(p, a) {
   const l = [], tag = (p.tage || []).slice(-1)[0] || heute();
-  const alt = F.pruefungenVon(a.id).filter(x => x.id !== p.id && F.gueltig(x) && x.art !== 'Inbetriebnahme' && (x.datum || '') < tag).sort((x, y) => String(y.datum).localeCompare(String(x.datum)));
+  const alt = F.pruefungenVon(a.id).filter(x => x.id !== p.id && F.gueltig(x) && !F.KEINE_WARTUNG.has(x.art) && (x.datum || '') < tag).sort((x, y) => String(y.datum).localeCompare(String(x.datum)));
   if (p.art === 'Inspektion' && ['BMA', 'EMA', 'SAA'].includes(a.typ) && alt.length) {
     const w = alt.find(x => /Wartung/.test(x.art || '')), grenze = plusJahre(tag, -1), erstes = alt[alt.length - 1].datum || tag;
     if (w ? w.datum < grenze : erstes <= grenze) l.push({ id: 'jahreswartung', text: `Seit ${w ? de(w.datum) : 'Beginn der Aufzeichnung'} keine Wartung. Mindestens einmal im Jahr ist eine Wartung nötig.`, quelle: 'DIN VDE 0833-1 5.3.3; DIN 14675-1 Anh. K.3' });
