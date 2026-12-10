@@ -41,7 +41,7 @@ try:
         if TEIL in ("alle", "uebersicht"):
             pg.goto(U.host + "/#/auftrag/au9/uebersicht"); pg.wait_for_selector("#au-daten")
             d = pg.inner_text("#au-daten")
-            L.pruefe("Musterbau GmbH" in d and "Musterbau Halle" in d and "BMZ Halle" in d and "A-9" in d and "Neubau Halle" in d, "Übersicht: Kunde, Objekt, Anlage, Nummer, Titel", d)
+            L.pruefe("Musterbau GmbH" in d and "Musterbau Halle" in d and "4711" in d and "A-9" in d and "Neubau Halle" in d, "Übersicht: Kunde, Objekt, Anlage, Nummer, Titel", d)
             L.pruefe(pg.locator("#au-daten dd", has_text="–").count() >= 2 and pg.locator("#au-daten input").count() == 0, "Übersicht nur lesen, leere Werte als „–“", d)
             k = pg.inner_text("#au-kennzahlen")
             L.pruefe("3,5" in k and "Mängel offen" in k, "Kennzahlen: Stunden, offene Mängel der Phasen", k)
