@@ -31,6 +31,9 @@ pruefe(P && P.rows.length === 3 && P.rows[1][2] === 'T' && P.rows[2][2] === 'ORM
 let R = L.lgCsvH(bsp('esser_ereignisspeicher.csv'));
 pruefe(R && R.fmt === 'Esser Ereignisspeicher' && R.ev.length === 5 && R.ev[0].mg === 1 && R.ev[0].nr === 1, 'Esser Ereignisspeicher: Testalarme, Störung nicht');
 pruefe(/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/.test(R.ev[0].ts) && R.ev[0].ts <= new Date().toISOString().slice(0, 10) + ' 99', 'Esser: Jahr ergänzt, nicht in der Zukunft');
+// Esser: Jahreswechsel (Review Focus 5) – Bezugsdatum 2027-01-02, Einträge 31.12. 23:59:58 und 01.01. 00:00:02
+R = L.lgCsvH('Nr.;Datum;Uhrzeit;Ereignis;Objekt 1;Objekt 2\n1;31.12.;23:59:58;TEST-ALARM;Gruppe: 1;Melder: 1\n2;01.01.;00:00:02;TEST-ALARM;Gruppe: 1;Melder: 2\n', new Date(2027, 0, 2));
+pruefe(R && R.ev[0].ts === '2026-12-31 23:59:58' && R.ev[1].ts === '2027-01-01 00:00:02', 'Esser: Jahreswechsel richtig zugeordnet ' + JSON.stringify(R && R.ev.map(e => e.ts)));
 // Hekatron EventBuffer
 const hek = '"Lfd. Nr.";"Element";"Elementinfo";"Nummer";"Zustand";"Statusinfo";"Datum";"Bemerkung"\n1;"Melder";"x";"3/2";"Alarm";"";"2026.11.03 10:15:00";""\n2;"Melder";"x";"3/2";"Alarm zurückgesetzt";"";"2026.11.03 10:16:00";""\n3;"Meldergruppe";"x";"4";"Revisionsalarm";"";"2026.11.03 10:20:00";""\n';
 R = L.lgCsvH(hek);

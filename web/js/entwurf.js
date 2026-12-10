@@ -129,3 +129,9 @@ export function umfangNachTyp(entwurf) {
   const o = {}; for (const m of melderDesEntwurfs(entwurf)) if (m.status !== 'bestand' && m.status !== 'entfaellt') o[m.art || '–'] = (o[m.art || '–'] || 0) + 1;
   return o;
 }
+/** Melder, die nach dem Reihenfolge-Abgleich erneut geprüft werden müssen (Felder u_<mg> = { nr: true }) */
+export function unsichere(p) {
+  const out = [];
+  for (const [k, v] of Object.entries(p || {})) if (k.startsWith('u_') && v && typeof v === 'object') for (const [nr, x] of Object.entries(v)) if (x) out.push(`${k.slice(2)}/${nr}`);
+  return out;
+}

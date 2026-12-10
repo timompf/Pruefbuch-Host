@@ -8,6 +8,7 @@ import { ibnHtml, pruefungDrucken, IBN_ZUSATZ } from './protokoll.js';
 import * as ENT from './entwurf.js';
 import { melderListe, melderSetzen, melderErg } from './pruefung.js';
 import * as NO from './notizen.js';
+import { kontrollBlock, klNurSetzen } from './kontrollliste.js';
 import { ibnAnlageAnsicht, listeEntwurf, entwurfGruppen } from './ibnanlage.js';
 import { inRev, revZeile, revKnopf, revFassungen, revSigFehlt, revAbschlussFelder, revSigBlock, sigAlt } from './revision.js';
 
@@ -119,11 +120,12 @@ function melderPruefung(c, p, a) {
   PRUEF_ZUSATZ.forEach(f => f($('#ip-zusatz'), p, a));
 }
 /** Erweiterungen des Prüfreiters (Kontrollliste A6): Knöpfe und Blöcke */
-export const PRUEF_KNOEPFE = [], PRUEF_ZUSATZ = [];
+export const PRUEF_KNOEPFE = [], PRUEF_ZUSATZ = [(el, p, a) => kontrollBlock(el, p, melderListe(p, a).map(m => m.key))];
+klNurSetzen((p, a) => p.art === 'Inbetriebnahme' || p.art === 'Meldertausch' ? melderListe(p, a).map(m => m.key) : null);
 /** Melder, die nach dem Reihenfolge-Abgleich erneut geprüft werden müssen (Felder u_<mg>) */
 export const UNSICHER = p => { const s = new Set(); for (const [k, v] of Object.entries(p || {})) if (k.startsWith('u_') && v) for (const [nr, x] of Object.entries(v)) if (x) s.add(`${k.slice(2)}/${nr}`); return s; };
 A.ipModus = el => { IP.modus = el.value; };
-A.ibMelder = el => { const p = hol(PID), k = el.dataset.k, cur = melderErg(p)[k]?.e || ''; let neu = IP.modus; if (neu === cur) neu = ''; melderSetzen(PID, k, neu); unsicherWeg(k); UI.neuZeichnen(); };
+A.ibMelder = el => { const p = hol(PID), k = el.dataset.k, cur = melderErg(p)[k]?.e || ''; let neu = IP.modus; if (neu === cur && !UNSICHER(p).has(k)) neu = ''; melderSetzen(PID, k, neu); unsicherWeg(k); UI.neuZeichnen(); };
 function unsicherWeg(k) { const [mg, nr] = k.split('/'), p = hol(PID), u = p['u_' + mg]; if (u?.[nr]) { const n = { ...u }; delete n[nr]; speichere('pruefung', PID, { ['u_' + mg]: n }); } }
 A.ibGruppeAlle = async el => {
   const p = hol(PID), a = hol(p.anlage), mg = +el.dataset.mg, E = melderErg(p), L = melderListe(p, a).filter(m => m.mg === mg && !E[m.key]?.e).sort((x, y) => x.nr - y.nr);
