@@ -70,7 +70,7 @@
 ### Task 5: Termine im Auftrag und Serientermine
 **Dateien:** neu `web/js/serie.js` (rein), `web/js/auftrag.js` (Reiter Termine), `web/js/app.js` (zentrale Terminübersicht: Auftrag, Phase, Bemerkung gekürzt, Serienzeichen; Termindialog um Zweck/Phase/Bemerkung/bis), `web/js/einstellungen.js` (Liste „Terminzwecke“, Vorgabe B5), `server.py` (`terminserie`); Tests `tests/serie_test.mjs`, `tests/server_test_v19.py`, `tests/browser_termine_serie.py`.
 **Produziert:** `vorkommen(regel, ab, bis|anzahl) → ['JJJJ-MM-TT', …]` mit `regel = { art: 'taeglich'|'woechentlich'|'nwochen'|'monatlich', tage?: [1..7], n?: 2.., ende: { datum }|{ anzahl } }`; wirft ohne Ende, > 366 Vorkommen oder > 2 Jahre; `serieTeilen(serie, termine, abDatum, neueRegel) → { alteSerie, neueSerie, loeschen: [id], anlegen: [termin] }` (erledigte und `ausnahme`-Vorkommen bleiben).
-- [ ] Tests: monatlich am 31. → Monatsletzter? **Entscheidung:** Vorkommen entfällt in kürzeren Monaten (wie Kalender-Standard „gleicher Tag“), Test pinnt das; wöchentlich Mo+Do über Jahreswechsel; Grenze 366; Teilen mit erledigtem und einzeln verschobenem Vorkommen → nichts doppelt.
+- [ ] Tests: monatlich am 31. → Vorkommen entfällt in kürzeren Monaten (vom Auftraggeber bestätigt); wöchentlich Mo+Do über Jahreswechsel; Grenze 366; Teilen mit erledigtem und einzeln verschobenem Vorkommen → nichts doppelt.
 - [ ] Speicherung: `termin.art` = Zweck, `notiz` = Bemerkung, neu `auftrag`, `vorgang`, `bis`, `serie`, `ausnahme`; Phase löschen → Termine `vorgang: null`.
 - [ ] Reiter Termine: nach Datum (kommend/vergangen) oder nach Phase; bearbeiten mit „nur dieser“ / „dieser und alle folgenden“.
 - [ ] Grün; Commit.
@@ -88,9 +88,9 @@
 - [ ] Grün; Commit.
 
 ### Task 8: Dokumentation – Einzelknöpfe und Revisionsstände (B7, B9)
-**Dateien:** neu `web/js/dokstand.js` (rein), `web/js/dokumenteditor.js`, `web/js/dokument.js` (Kopfzeile „Rev. 02“, Revisionstabelle, Dateiname mit `-Rev02`); Tests `tests/dokstand_test.mjs`, `tests/dokument_test.mjs`, `tests/browser_dokumentation.py`.
-**Produziert:** `neuerStand(dok, { neuErzeugt }) → Felder des Entwurfs { rev, reihe, vorgaenger, unterschriften: {}, fertig: '', notiz }`; `standListe(doks) → [{ reihe, neuester, frueher: [..], doppelt: bool }]`; `revText(rev) → 'Rev. 00'`; `quellen(art, ctx) → { ok: bool, grund }` je Dokumentart.
-- [ ] Tests: Rev. 00 → 01 → 02, `reihe` bleibt Erstausgabe; zwei Entwürfe gleicher Rev. → `doppelt`; alter Stand unverändert; Dateiname Erstausgabe ohne Zusatz.
+**Dateien:** neu `web/js/dokstand.js` (rein), `web/js/dokumenteditor.js`, `web/js/dokument.js` (Kopfzeile „R01“, Revisionstabelle, Dateiname mit `-R01`); Tests `tests/dokstand_test.mjs`, `tests/dokument_test.mjs`, `tests/browser_dokumentation.py`.
+**Produziert:** `neuerStand(dok, { neuErzeugt }) → Felder des Entwurfs { rev, reihe, vorgaenger, unterschriften: {}, fertig: '', notiz }`; `standListe(doks) → [{ reihe, neuester, frueher: [..], doppelt: bool }]`; `revText(rev) → '' (rev 0) | 'R01'`; `quellen(art, ctx) → { ok: bool, grund }` je Dokumentart.
+- [ ] Tests: rev 0 → R01 → R02, `reihe` bleibt Erstausgabe; zwei Entwürfe gleicher Revision → `doppelt`; alter Stand unverändert; Dateiname Erstausgabe ohne Zusatz.
 - [ ] Knopf je Dokument (B9-Liste), ausgegraut mit Grund aus `quellen`; „Anlagendokumentation erstellen“ aktualisiert nicht fertiggestellte, lässt fertige.
 - [ ] Grün; Commit.
 
