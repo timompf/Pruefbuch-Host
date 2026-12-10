@@ -44,7 +44,7 @@ export async function planAnsicht(el, planId, o = {}) {
   const p = hol(planId);
   if (!p) { el.innerHTML = '<h1>Plan nicht gefunden</h1>'; return; }
   const a = hol(p.anlage), M = markerVon(planId), geprueft = KONTEXT.geprueft(p.anlage), ed = F.darf(1) && !p.gesperrt;
-  const ziel = o.springeZu ? P.markerFuerMelder(M, o.springeZu) : null;
+  const ziel = o.marker ? M.find(m => m.id === o.marker) : o.springeZu ? P.markerFuerMelder(M, o.springeZu) : null;
   if (ziel) ZUSTAND.seite = ziel.seite || 1;
   const n = (p.seiten || []).length; ZUSTAND.seite = Math.min(Math.max(1, ZUSTAND.seite), Math.max(1, n));
   const sicht = P.markerFilter(M.filter(m => (m.seite || 1) === ZUSTAND.seite), { mg: ZUSTAND.mg, nurUngeprueft: ZUSTAND.nurUngeprueft, eigeneAus: ZUSTAND.eigeneAus }, geprueft);
@@ -90,15 +90,17 @@ function binden(planId, ed) {
 async function markerNeu(planId, x, y) {
   const p = hol(planId), ML = KONTEXT.melder(p.anlage), ebene = ZUSTAND.ebene;
   const F_ = ebene === 'melder' ? [['ref', 'Melder (MG/Nr., leer = frei ohne Melder)', 'liste', { werte: ML.map(m => m.key) }], ['typ', 'Vorgesehener Meldertyp', 'wahl', { werte: F.MELDERTYPEN.map(([k, t]) => [k, `${k} – ${t}`]), pflicht: true }], ['zusatz', 'Zusatz', 'wahl', { werte: P.ZUSATZ.slice(1) }], ['notiz', 'Notiz', 'text', { max: 200 }]]
-    : ebene === 'messpunkt' ? [['nr', 'Messpunkt-Nr.', 'zahl', { pflicht: true, std: String(Math.max(0, ...markerVon(planId).filter(m => m.ebene === 'messpunkt').map(m => +m.nr || 0)) + 1) }], ['notiz', 'Ort / Notiz', 'text', { max: 200 }]]
+    : ebene === 'messpunkt' ? [['nr', 'Messpunkt-Nr.', 'zahl', { pflicht: true, std: ZUSTAND.vorNr || String(Math.max(0, ...markerVon(planId).filter(m => m.ebene === 'messpunkt').map(m => +m.nr || 0)) + 1) }], ['notiz', 'Ort / Notiz', 'text', { max: 200 }]]
     : [['notiz', 'Notiz', 'textlang', { pflicht: true }]];
   const ok = await dialog(`${P.EBENEN[ebene]}: Marker setzen`, `<div class="raster">${felder(F_, {}, 'mk-')}</div>`, {
     beiOk: d => {
       pflicht(d); const v = lesen(d), mel = v.ref && ML.find(m => m.key === v.ref.replace(/\s+/g, ''));
       if (v.ref && !mel) throw new Error(`Melder ${v.ref} gibt es nicht (Schreibweise MG/Nr., z. B. 3/12).`);
       if (mel && markerVon(planId).some(m => m.ref === mel.key)) throw new Error(`Für Melder ${mel.key} liegt schon ein Marker auf diesem Plan – verschiebe ihn statt einen zweiten zu setzen.`);
+      if (ebene === 'messpunkt' && markerVon(planId).some(m => m.ebene === 'messpunkt' && String(m.nr) === String(v.nr) && (m.pruefung || '') === (ZUSTAND.vorPruefung || ''))) throw new Error(`Messpunkt ${v.nr} liegt schon auf diesem Plan.`);
       const m = P.markerBilden({ plan: planId, anlage: p.anlage, seite: ZUSTAND.seite, x, y, ebene, darstellung: ZUSTAND.darstellung, ...v, ref: mel?.key || '', von: S.benutzer.name });
-      return speichere('marker', null, m);
+      if (ebene === 'messpunkt' && ZUSTAND.vorPruefung) m.pruefung = ZUSTAND.vorPruefung;
+      const id = speichere('marker', null, m); ZUSTAND.vorNr = ''; return id;
     }
   });
   if (ok) UI.neuZeichnen();
@@ -107,9 +109,10 @@ async function markerDetails(id) {
   const m = hol(id); if (!m) return; const ed = F.darf(1) && !hol(m.plan)?.gesperrt;
   const ok = await dialog(`${P.EBENEN[m.ebene]}${m.ref ? ' ' + m.ref : ''}`, `<dl class="daten">${m.typ ? `<dt>Meldertyp</dt><dd>${esc(F.melderTypName(m.typ))} (${esc(m.typ)})</dd>` : ''}${m.zusatz ? `<dt>Zusatz</dt><dd>${esc((P.ZUSATZ.find(z => z[0] === m.zusatz) || [0, m.zusatz])[1])}</dd>` : ''}${m.notiz ? `<dt>Notiz</dt><dd>${esc(m.notiz)}</dd>` : ''}<dt>Gesetzt von</dt><dd>${esc(m.von || '')}</dd></dl>
     ${ed ? `<div class="raster">${felder([['darstellung', 'Darstellung', 'wahl', { werte: Object.entries(P.DARSTELLUNG) }], ...(m.ebene === 'melder' ? [['symbol', 'Symbol tauschen (Meldertyp)', 'wahl', { werte: F.MELDERTYPEN.map(([k, t]) => [k, `${k} – ${t}`]) }], ['farbe', 'Farbe (Original)', 'text', { max: 9, platz: '#c62828' }]] : []), ['notiz', 'Notiz', 'text', { max: 200 }]], { darstellung: m.darstellung, symbol: m.symbol || m.typ, farbe: m.farbe, notiz: m.notiz }, 'md-')}</div>` : ''}`, {
-    knoepfe: ed ? '<button class="b gefahr" value="weg">Entfernen</button><button type="button" class="b" data-zu>Schließen</button><button class="b primaer" value="ok">Speichern</button>' : '<button class="b primaer" value="zu">Schließen</button>',
+    knoepfe: `${m.ebene === 'messpunkt' && m.pruefung ? '<button class="b" value="liste">Zur Messliste</button>' : ''}${ed ? '<button class="b gefahr" value="weg">Entfernen</button><button type="button" class="b" data-zu>Schließen</button><button class="b primaer" value="ok">Speichern</button>' : '<button class="b primaer" value="zu">Schließen</button>'}`,
     beiOk: d => { const v = lesen(d); speichere('marker', id, { darstellung: v.darstellung || 'symbol', ...(m.ebene === 'melder' ? { symbol: v.symbol || '', farbe: v.farbe || '' } : {}), notiz: v.notiz || '' }); }
   });
+  if (ok === 'liste') { (await import('./messungui.js')).zurZeile(m.pruefung, m.nr); return; }
   if (ok === 'weg' && await frage('Marker entfernen', 'Diesen Marker entfernen?', 'Entfernen')) loesche(id);
   if (ok) UI.neuZeichnen();
 }
@@ -121,6 +124,8 @@ A.plDarstellung = el => { ZUSTAND.darstellung = el.value; };
 A.plMg = el => { ZUSTAND.mg = el.value.trim(); UI.neuZeichnen(); };
 A.plUngeprueft = el => { ZUSTAND.nurUngeprueft = el.checked; UI.neuZeichnen(); };
 A.plEigene = el => { ZUSTAND.eigeneAus = el.checked; UI.neuZeichnen(); };
+/** Messpunkt aus der Messliste auf dem Plan setzen: Setzen-Modus mit Ebene „Messpunkte“ und vorgegebener Nummer */
+export const messpunktSetzen = ({ nr, pruefung }) => { Object.assign(ZUSTAND, { setzen: true, ebene: 'messpunkt', vorNr: String(nr), vorPruefung: pruefung, seite: 1 }); };
 /** Sprung zum Plan für einen Melder: öffnet den Plan mit dem Marker oder meldet „noch nicht auf einem Plan“ */
 export function zumPlan(aid, key, zurueck = '') {
   const pl = planeVon(aid).find(p => P.markerFuerMelder(markerVon(p.id), key));

@@ -6,6 +6,7 @@ import { S, hol, liste, speichere, loesche } from './speicher.js';
 import * as F from './fach.js';
 import { ibnHtml, pruefungDrucken, IBN_ZUSATZ } from './protokoll.js';
 import * as ENT from './entwurf.js';
+import * as MU from './messungui.js';
 import { melderListe, melderSetzen, melderErg } from './pruefung.js';
 import * as NO from './notizen.js';
 import { kontrollBlock, klNurSetzen } from './kontrollliste.js';
@@ -85,10 +86,10 @@ export function reiter(p, a) {
   return L;
 }
 /** Reiter-Darsteller: Schlüssel → (c, p, a, K) */
-export const REITER = { plaene: (c, p, a) => import('./planeditor.js').then(m => { planKontext(m, p); m.planBibliothek(c, a.id, { rueck: `#/ibn/${p.id}/plaene` }); }), pruefung: (c, p, a) => melderPruefung(c, p, a), kopf: (c, p, a, K) => kopf(c, p, a, K), abschluss: (c, p, a, K) => abschluss(c, p, a, K), anlage: (c, p) => ibnAnlageAnsicht(c, p.id) };
+export const REITER = { schallmessung: (c, p) => MU.messAnsicht(c, p.id), plaene: (c, p, a) => import('./planeditor.js').then(m => { planKontext(m, p); m.planBibliothek(c, a.id, { rueck: `#/ibn/${p.id}/plaene` }); }), pruefung: (c, p, a) => melderPruefung(c, p, a), kopf: (c, p, a, K) => kopf(c, p, a, K), abschluss: (c, p, a, K) => abschluss(c, p, a, K), anlage: (c, p) => ibnAnlageAnsicht(c, p.id) };
 /** weitere Reiter vor den Prüfpunkten bzw. danach: [Schlüssel, Name, nur(p, a)?] – Module tragen sich hier ein */
 export const ZUSATZ = [['plaene', 'Pläne', p => p.art !== 'Meldertausch'], ['anlage', 'Anlage'], ['pruefung', 'Prüfung', (p, a) => !!F.typInfo(a.typ).melder]];
-export const ZUSATZ_HINTEN = [];
+export const ZUSATZ_HINTEN = [['schallmessung', 'Schallmessung', (p, a) => p.art !== 'Meldertausch' && (F.typInfo(a.typ).melder || katalog(a).abschnitte.some(s => s.liste === 'schall'))]];
 /** offene Punkte je Zusatzreiter: Schlüssel → (p, a) => Zahl|null */
 export const OFFEN = { pruefung: (p, a) => { const E = melderErg(p); return melderListe(p, a).filter(m => !E[m.key]?.e).length; } };
 function beantwortet(x, w) { if (!w) return false; if (x[2] === 'w' || x[2] === 't' || x[2] === 'x') return String(w.wert ?? w.e ?? '').trim() !== ''; return !!String(w.e || '').trim(); }
@@ -153,6 +154,7 @@ A.ibGruppeAlle = async el => {
   UI.neuZeichnen();
 };
 /** Protokoll: Melderprüfung mit Zahl der in Betrieb genommenen bzw. geänderten Melder je Typ */
+IBN_ZUSATZ.push(p => MU.messHtml(p));
 IBN_ZUSATZ.push((p, a) => {
   if (!F.typInfo(a.typ).melder) return '';
   const M = melderListe(p, a); if (!M.length && !Object.keys(p).some(k => k.startsWith('eg_'))) return '';
@@ -231,7 +233,7 @@ A.ibSchallWeg = el => { const [sid, W] = schallFeld(); W.raeume.splice(+el.datas
 
 /** Mängel, die beim Abschließen entstehen: [{text, bezug}] */
 export function ibnMaengel(p, a) {
-  const K = katalog(a), out = [];
+  const K = katalog(a), out = [...MU.messMaengel(p.id)];
   if (F.typInfo(a.typ).melder) { const E = melderErg(p); for (const m of melderListe(p, a)) if (E[m.key]?.e === 'mangel') out.push({ text: `MG ${m.mg} / Melder ${m.nr}: Mangel bei der ${p.art}`, bezug: { typ: 'melder', mg: m.mg, nr: m.nr, label: `MG ${m.mg} / Melder ${m.nr}` } }); }
   for (const s of K.abschnitte) {
     const W = p[feld(s.id)] || {};
