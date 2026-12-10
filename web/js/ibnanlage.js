@@ -7,6 +7,7 @@ import { hol, speichere } from './speicher.js';
 import * as F from './fach.js';
 import * as E from './entwurf.js';
 import { GFELD, SFELD, NFELD, GLF, feldArt } from './anlage.js';
+import { ringlisteBlock } from './bsbeditor.js';
 
 let PID = '';
 const MOD = { m: 'umbau' };
@@ -46,6 +47,7 @@ export function ibnAnlageAnsicht(el, pid) {
     ${G.length ? '' : '<p class="leer">Noch keine Meldegruppen – lege sie im Entwurf an oder importiere die Melderliste der Zentrale.</p>'}` : ''}
     ${entwurfListen(a).map(([k, titel, FL, haupt]) => { const L = listeEntwurf(p, k, a); return `<div class="titelzeile"><h3>${esc(titel)}</h3><button class="b" data-a="iaListeNeu" data-l="${k}">＋ Neu im Entwurf</button></div>
       ${L.length ? `<table class="liste eng" data-liste="${k}"><thead><tr><th>${esc((FL.find(f => f[0] === haupt) || FL[0])[1])}</th><th>Stand</th><th></th></tr></thead><tbody>${L.map(x => `<tr class="${x.bestand ? 'gesperrt' : ''}"><td>${esc(x[haupt] || x.bez || x.name || '–')}</td><td>${x.bestand ? '<span class="marke grau">Bestand</span>' : '<span class="marke gruen">neu</span>'}</td><td>${x.bestand ? '' : `<button class="b mini" data-a="iaListeBearb" data-l="${k}" data-id="${esc(x.id)}">Bearbeiten</button>`}</td></tr>`).join('')}</tbody></table>` : '<p class="leer klein">keine</p>'}`; }).join('')}`;
+  if (t.melder) ringlisteBlock(el, p);
 }
 A.iaModus = el => { MOD.m = el.value; };
 A.iaMelder = el => {

@@ -33,7 +33,7 @@ export async function dokHtml(d, o = {}) {
 export function dokListe(el, a, { p = null, kontext = null } = {}) {
   const L = dokumenteVon(a.id, p?.id || ''), ed = F.darf(1);
   el.innerHTML = `<div class="titelzeile"><h2>Dokumentation</h2><div class="knopfreihe">${ed ? '<button class="b" data-a="dkNeu">＋ Neu aus Blöcken</button><button class="b" data-a="dkVorlage">Vorlage einlesen (Word/Excel)</button>' : ''}</div></div>
-    ${ed && kontext ? `<div class="karte"><h3>Aus den Daten erzeugen</h3><div class="knopfreihe" id="dk-erzeugen">${Object.entries(D.ARTEN).filter(([k]) => !['frei', 'blockschaltbild'].includes(k)).map(([k, n]) => `<button class="b klein" data-a="dkErzeugen" data-art="${k}">${esc(n)}</button>`).join('')}</div><p class="mut klein">Meldegruppen- und Geräteverzeichnis entstehen aus dem Entwurf (Bestand + neu).</p></div>` : ''}
+    ${ed && kontext ? `<div class="karte"><h3>Aus den Daten erzeugen</h3><div class="knopfreihe" id="dk-erzeugen">${Object.entries(D.ARTEN).filter(([k]) => !['frei', 'blockschaltbild'].includes(k)).map(([k, n]) => `<button class="b klein" data-a="dkErzeugen" data-art="${k}">${esc(n)}</button>`).join('')}</div><div class="knopfreihe" id="dk-bsb"><button class="b klein" data-a="dkBsb" data-art="anlage">Blockschaltbild</button><button class="b klein" data-a="dkBsb" data-art="netzwerk">Blockschaltbild Netzwerk</button><button class="b klein" data-a="dkBsb" data-art="bedienteile">Blockschaltbild Bedienteile</button></div><p class="mut klein">Meldegruppen- und Geräteverzeichnis entstehen aus dem Entwurf (Bestand + neu); das Blockschaltbild aus der Ringliste des Melderimports.</p></div>` : ''}
     ${L.length ? `<table class="liste" id="dk-liste"><thead><tr><th>Dokument</th><th>Stand</th><th></th></tr></thead><tbody>${L.map(d => `<tr><td><a href="#/dokument/${d.id}">${esc(d.titel)}</a></td><td>${d.fertig ? `<span class="marke gruen">fertig ${de(d.fertig)}</span>` : Object.keys(d.unterschriften || {}).length ? '<span class="marke blau">unterschrieben</span>' : '<span class="marke gelb">in Bearbeitung</span>'}</td><td>${d.pdf ? `<button class="b mini" data-a="dkPdfAnsehen" data-id="${esc(d.pdf)}">PDF</button>` : ''}</td></tr>`).join('')}</tbody></table>` : '<p class="leer">Noch keine Dokumente.</p>'}`;
   DOK_KONTEXT = { a, p, kontext };
 }
@@ -63,6 +63,15 @@ A.dkVorlage = async () => {
     location.hash = `#/dokument/${id}`;
   } catch (e) { toast('Die Vorlage konnte nicht gelesen werden: ' + e.message, 'fehler'); }
 };
+A.dkBsb = async el => {
+  const { a, p, kontext } = DOK_KONTEXT, c = kontext(), M = await import('./bsbeditor.js'), art = el.dataset.art;
+  let o = {};
+  if (art === 'anlage') { o = await dialog('Blockschaltbild', felder([['cat7', 'Netzwerkleitung (Cat. 7)', 'check'], ['pa', 'Potentialausgleich', 'check']], {}, 'bo-'), { okText: 'Erzeugen', beiOk: d => lesen(d) }); if (!o) return; }
+  if (art === 'netzwerk') { o = await dialog('Netzwerk mehrerer Zentralen', felder([['z', 'Zentralen (je Zeile eine)', 'textlang', { pflicht: true, zeilen: 4 }], ['l', 'Verbindungen (je Zeile „1-2 LWL“)', 'textlang', { zeilen: 4 }]], {}, 'bn-'), { okText: 'Erzeugen', beiOk: d => { pflicht(d); const x = lesen(d), Z = x.z.split(/\r?\n/).map(s => s.trim()).filter(Boolean).map((n, i) => ({ id: 'z' + (i + 1), name: n }));
+      const L = String(x.l || '').split(/\r?\n/).map(s => s.trim().match(/^(\d+)\s*[-–]\s*(\d+)\s*(.*)$/)).filter(Boolean).map(m => ({ von: 'z' + m[1], nach: 'z' + m[2], kabel: m[3] || 'LWL' })).filter(l => Z.some(z => z.id === l.von) && Z.some(z => z.id === l.nach)); return { zentralen: Z, links: L }; } }); if (!o) return; }
+  if (art === 'bedienteile') { o = await dialog('Abgesetzte Bedienteile', felder([['b', 'Bedienteile am BUS (je Zeile eines)', 'textlang', { pflicht: true, zeilen: 4 }], ['ring', 'als Ringleitung', 'check']], {}, 'bb-'), { okText: 'Erzeugen', beiOk: d => { pflicht(d); const x = lesen(d); return { bus: x.b.split(/\r?\n/).map(s => s.trim()).filter(Boolean).map(n => ({ name: n })), ring: x.ring }; } }); if (!o) return; }
+  const id = M.bsbErzeugen(a, p, c.kopf, art, o); location.hash = `#/dokument/${id}`;
+};
 A.dkPdfAnsehen = async el => { const u = await dateiUrl(el.dataset.id); if (u) window.open(u, '_blank'); };
 
 /** Editor: Blöcke bearbeiten, Vorschau, Unterschrift, Fertigstellen */
@@ -75,8 +84,9 @@ export async function dokumentAnsicht(el, id) {
     <div class="titelzeile"><h1>${esc(d.titel)} ${d.fertig ? `<span class="marke gruen">fertig ${de(d.fertig)}</span>` : gesperrt ? '<span class="marke blau">unterschrieben – gesperrt</span>' : ''}</h1>
     <div class="knopfreihe"><button class="b" data-a="dkDruck">Drucken / PDF</button><button class="b" data-a="dkDruck" data-ohne="1">Ausdruck ohne Unterschrift</button>${F.darf(1) && !d.fertig ? '<button class="b" data-a="dkSign">Unterschreiben …</button><button class="b primaer" data-a="dkFertig">Fertigstellen</button>' : ''}${d.pdf ? `<button class="b" data-a="dkPdfAnsehen" data-id="${esc(d.pdf)}">PDF ansehen</button>` : ''}${ed ? '<button class="b gefahr" data-a="dkWeg">Löschen</button>' : ''}</div></div>
     ${Object.entries(d.unterschriften || {}).map(([r, s]) => `<p class="mut klein dk-sig" data-rolle="${esc(r)}">Unterschrift ${esc(r)}: ${esc(s.name)} · ${esc(de(s.ts))} · Prüfsumme ${G.signaturPruefen(s, G.dokHash(inhalt(d))) ? '<span class="gruen">gültig</span>' : '<span class="rot">passt nicht zum Dokument</span>'}</p>`).join('')}
-    <div class="dokeditor"><div class="dokbloecke" id="dk-bloecke">${(d.bloecke || []).map((b, i) => blockEditor(b, i, ed)).join('')}${ed ? `<div class="knopfreihe">${[['kopfdaten', 'Kopfdaten'], ['text', 'Textabschnitt'], ['tabelle', 'Tabelle'], ['unterschrift', 'Unterschriftsfeld']].map(([k, n]) => `<button class="b klein" data-a="dkBlockNeu" data-art="${k}">＋ ${n}</button>`).join('')}</div>` : ''}</div>
+    <div id="dk-bsb-editor"></div><div class="dokeditor"><div class="dokbloecke" id="dk-bloecke">${(d.bloecke || []).map((b, i) => blockEditor(b, i, ed)).join('')}${ed ? `<div class="knopfreihe">${[['kopfdaten', 'Kopfdaten'], ['text', 'Textabschnitt'], ['tabelle', 'Tabelle'], ['unterschrift', 'Unterschriftsfeld']].map(([k, n]) => `<button class="b klein" data-a="dkBlockNeu" data-art="${k}">＋ ${n}</button>`).join('')}</div>` : ''}</div>
     <iframe class="protokoll dokvorschau" title="Vorschau" sandbox="allow-same-origin" id="dk-vorschau"></iframe></div>`;
+  if (d.art === 'blockschaltbild' && d.bild) (await import('./bsbeditor.js')).bsbEditor($('#dk-bsb-editor'), d, ed);
   const f = $('#dk-vorschau'); if (f) f.srcdoc = await dokHtml(d);
 }
 const BN = { kopfdaten: 'Kopfdaten', text: 'Textabschnitt', tabelle: 'Tabelle', unterschrift: 'Unterschriftsfeld', svg: 'Zeichnung' };
