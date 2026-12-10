@@ -141,7 +141,7 @@ def a_meinegeraete(ctx, ids):
         return [x.strip() for x in pg.locator("#einh h2, #einh h3").all_inner_texts()]
     gehe(pg, "#/einstellungen", 0.6)
     t = [x.strip() for x in pg.locator(".seitenmenue a").all_inner_texts()]
-    pruef(t == ["Konto & Geräte", "E-Mail", "Synchronisierung", "Benutzer", "Auswahllisten", "Anlagentypen", "Vorgaben", "Importvorlagen", "Dokumente", "Server und Sicherung", "Datenübernahme", "Darstellung", "Über"], "Reiter der Einstellungen in neuer Ordnung", t)
+    pruef(t == ["Konto & Geräte", "E-Mail", "Synchronisierung", "Benutzer", "Auswahllisten", "Anlagentypen", "Vorgaben", "Checklisten", "Importvorlagen", "Dokumente", "Server und Sicherung", "Datenübernahme", "Darstellung", "Über"], "Reiter der Einstellungen in neuer Ordnung", t)
     k = kopf(""); pruef(k[:3] == ["Mein Konto", "Passwort ändern", "Automatisch abmelden"] and all(x in k for x in ("Meine Geräte", "Smartphone koppeln", "Meine gekoppelten Geräte", "Meine angemeldeten Geräte", "Dieses Gerät", "Gerät weitergeben")), "Konto & Geräte: Konto, Passwort, Abmelden, Geräte", k)
     gehe(pg, "#/einstellungen/geraet", 0.8); pruef(pg.locator(".seitenmenue a.aktiv").inner_text().strip() == "Konto & Geräte" and pg.locator("#einh h2", has_text="Meine Geräte").count() == 1, "alte Adresse …/geraet zeigt Konto & Geräte")
     k = kopf("darstellung"); pruef(k == ["Darstellung"] and pg.locator('#einh [data-c="gtDesign"]').count() == 3 and pg.locator("#einh select, #einh input, #einh button").count() == 3, "Darstellung: nur Farbmodus, Design, Form", k)
@@ -526,7 +526,7 @@ def a_navigation2(ctx, ids):
     suche(pg, "kartenansicht"); d = pg.locator("dialog[open]").last
     pruef(d.locator("#f-art").input_value() == "stoerung", "nach der Anlagenwahl: Dialog mit vorgewählter Art")
     d.locator("#f-titel").fill("Störung aus Vorgänge"); d.locator("button[value=ok]").last.click(); pg.wait_for_timeout(600)
-    pruef(pg.evaluate("location.hash").startswith("#/einsatz/"), "Einsatz angelegt und geöffnet", pg.evaluate("location.hash"))
+    pruef(pg.evaluate("location.hash").startswith("#/einsatz/") or "/phase-" in pg.evaluate("location.hash"), "Einsatz angelegt und geöffnet (1.9.0: als Phasenreiter)", pg.evaluate("location.hash"))
     gehe(pg, "#/vorgaenge/instandsetzung", 0.5); pruef(pg.locator("table.liste tr", has_text="Störung aus Vorgänge").count() == 1, "neuer Einsatz steht in der Liste")
     gehe(pg, "#/vorgaenge/abnahme", 0.4); k = [x.strip() for x in pg.locator('.titelzeile [data-a="vgNeu"]').all_inner_texts()]
     pruef(len(k) == 2 and k[0].startswith("＋ Abnahme"), "Vorgänge › Abnahme / SV: zwei Knöpfe", k)
