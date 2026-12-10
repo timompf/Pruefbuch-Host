@@ -5,6 +5,18 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### 1.9.0 – Auftrag mit Phasen (Branch `feature/1.9.0-phasen`, Plan `docs/superpowers/plans/2026-12-10-auftragsphasen-1.9.0-plan.md`)
+- **Auftrag mit Reitern** (`web/js/auftrag.js`, `web/js/phasen.js`): Übersicht (nur lesen, Kennzahlen, Phasen, nächste Termine), Termine, Pläne, je Phase ein Reiter, Gesamt. Alte Links `#/einsatz/…`, `#/pruefung/…`, `#/ibn/…` eines Vorgangs mit Auftrag öffnen den Phasenreiter (Abschnitt Bericht bzw. Prüfschritte).
+- **Abschnitte der Phase** (`web/js/phasenteile.js`): Überblick, Zeiten/Material nur dieser Phase (Buchungen mit `vorgang`), Dokumente (Bezug `vorgang:<id>`, offline in der Warteschlange), Notizen, Bemerkungen (im Protokoll), Mängel (`vorgang` am Mangel). Bericht ohne Arbeitszeit/Material/Neue Mängel (Altwerte als „bisherige Angabe“). Abschluss weist nur die Buchungen der Phase nach.
+- **Aufgaben** (`web/js/aufgaben.js`, `lib/phasen.py`, Datenart `aufgabe`): Frist, Material, Termin; Umstellung der To-dos (Marker `phasen19`).
+- **Termine und Serien** (`web/js/termine.js`, `web/js/serie.js`, Datenart `terminserie`): Zweck, von–bis, Phase, Bemerkung; Serien mit Teilen und Absagen (`al_<datum>` an der Serie); zentrale Terminübersicht mit Auftrag/Phase und ↻.
+- **Pläne beim Objekt mit freien Ebenen** (`web/js/plaene.js`, `web/js/planeditor.js`): Felder `eb_<id>` am Plan, Marker mit `art` und `form` (Linien/Flächen vorgesehen, nicht gezeichnet).
+- **Dokumentation** (`web/js/dokstand.js`, `web/js/dokumenteditor.js`, `web/js/dokument.js`): Knöpfe mit Datenlage, „Anlagendokumentation erstellen“, Stände R01 … mit Revisionstabelle und Dateiname `-R01`; neu Unterweisungsprotokoll, Abnahmeprotokoll, Mängelbericht; IBN-Protokoll mit Mängeln der Phase.
+- **Checklisten** (`web/js/checklisten.js`, Einstellungen › Checklisten): Unterweisung/Übergabe, Kategorien P/P-TAB/E, Feld je Punkt `ck_<id>`, Festschreiben beim Abschluss; Teilnehmer mit Telefon, schlüssel-/entscheidungsberechtigt.
+- **＋ Neu** für Auftrag und Termin.
+- Tests: `phasen_test`, `aufgaben_test`, `serie_test`, `dokstand_test`, `checklisten_test`, `server_test_v19`, `browser_auftrag_phasen`, `browser_termine_serie`, `browser_plaene_ebenen`, `browser_dokumentation`, `browser_checkliste`; angepasst (Vorgänge öffnen als Phasenreiter): `browser_auftrag_vorgaenge`, `browser_auftragsbuch`, `browser_neu_anlegen`, `browser_neu12`, `browser_v14`, `browser_layout`, `ibn_helfer`.
+- Versionsnummer und `web/sw.js` STAND bleiben bis zum Release-PR auf 1.8.0.
+
 - **Plan 1.9.0** (`docs/superpowers/plans/2026-12-10-auftragsphasen-1.9.0-plan.md`) und Entwurf ergänzt um B9 Dokumente einzeln + Revisionsstände, B10 Checklisten Unterweisung/Übergabe (Vorgabe BMA aus Recherche, Kategorien P/P-TAB/E), B11 „＋ Neu“ für Auftrag/Termin. Noch kein Code.
 
 ## Version 1.8.0 – Stammdaten Kunde, Objekt, Anlage
