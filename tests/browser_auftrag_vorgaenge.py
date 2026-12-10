@@ -2,7 +2,7 @@
 an der Anlage an und verknüpft ihn. Aufruf: python tests/browser_auftrag_vorgaenge.py"""
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from ibn_helfer import Lauf, aufbauen, browser, hol, liste, ok, sync_playwright, expect
+from ibn_helfer import warte, Lauf, aufbauen, browser, hol, liste, ok, sync_playwright, expect
 
 L = Lauf("Auftrag-Vorgänge")
 U = aufbauen(weitere=(
@@ -17,11 +17,11 @@ try:
         pg.goto(U.host + "/#/auftrag/au1"); pg.wait_for_selector("#au-verknuepft")
         L.pruefe(pg.locator('#au-verknuepft .vk-gruppe[data-anlage="a1"]').inner_text().count("Inbetriebnahme") == 1, "IBN unter Anlage 1")
         L.pruefe("Unterweisung" in pg.locator('#au-verknuepft .vk-gruppe[data-anlage="a2"]').inner_text(), "Unterweisung unter Anlage 2")
-        pg.click('#au-verknuepft [data-vg="eu1"]'); pg.wait_for_function("location.hash === '#/einsatz/eu1'"); L.gut("Klick öffnet den Vorgang")
+        pg.click('#au-verknuepft [data-vg="eu1"]'); warte(pg, "location.hash === '#/einsatz/eu1'"); L.gut("Klick öffnet den Vorgang")
         pg.goto(U.host + "/#/auftrag/au1"); pg.wait_for_selector("#au-verknuepft")
         pg.click('[data-a="auVorgang"]'); pg.select_option("dialog[open] #vg-anlage", "a2"); pg.select_option("dialog[open] #vg-art", "ibn"); ok(pg)
         pg.wait_for_selector("dialog[open]"); expect(pg.locator("dialog[open]")).to_contain_text("A-100"); ok(pg)
-        pg.wait_for_function("location.hash.startsWith('#/ibn/')"); pid = pg.evaluate("location.hash.split('/')[2]")
+        warte(pg, "location.hash.startsWith('#/ibn/')"); pid = pg.evaluate("location.hash.split('/')[2]")
         pr = hol(pg, pid)
         L.pruefe(pr["anlage"] == "a2" and pr["auftrag"] == "au1", "neue IBN an Anlage 2, mit Auftrag verknüpft", pr)
         pg.goto(U.host + "/#/auftrag/au1"); pg.wait_for_selector("#au-verknuepft")

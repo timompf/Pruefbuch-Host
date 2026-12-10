@@ -12,6 +12,8 @@ import { anlageAnsicht, posText } from './anlage.js';
 import { pruefungAnsicht, pruefungStarten } from './pruefung.js';
 import { ibnAnsicht } from './ibn.js';
 import { auftragAnsicht } from './auftragsbuch.js';
+import { planAnsicht } from './planeditor.js';
+import './matrixmenue.js';
 import { einsatzAnsicht, einsaetzeTabelle, einsatzNeu } from './einsatz.js';
 import { einstellungenAnsicht } from './einstellungen.js';
 import { kundenImportAnsicht } from './kundenimport.js';
@@ -344,6 +346,7 @@ function zeigen(still = false) {
     else if (seite === 'pruefung') pruefungAnsicht(el, id, unter);
     else if (seite === 'ibn') ibnAnsicht(el, id, unter);
     else if (seite === 'auftrag') auftragAnsicht(el, id);
+    else if (seite === 'plan') { const [pid, qs] = String(id || '').split('?'), q = new URLSearchParams(qs || ''); planAnsicht(el, pid, { springeZu: q.get('melder') || '', zurueck: q.get('zurueck') || '' }); }
     else if (seite === 'einsatz') einsatzAnsicht(el, id);
     else if (seite === 'vorgaenge') vorgaengeAnsicht(el, id, unter);
     else if (seite === 'kunde') kundeAnsicht(el, id);

@@ -2,7 +2,7 @@
 Aufruf: python tests/browser_ibn_arbeitsplatz.py"""
 import os, sys, re
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from ibn_helfer import Lauf, aufbauen, browser, hol, liste, speichere, ok, ibn_starten, sync_playwright, expect
+from ibn_helfer import warte, Lauf, aufbauen, browser, hol, liste, speichere, ok, ibn_starten, sync_playwright, expect
 
 L = Lauf("IBN-Arbeitsplatz")
 U = aufbauen()
@@ -62,7 +62,7 @@ try:
         expect(pg.locator(".toast").last).to_contain_text("Bemerkung", timeout=5000); L.gut("Abschluss mit offenen Meldern ohne Bemerkung abgelehnt")
         pg.fill("#ia-abschlussBem", "1/3 nicht erreichbar, Hubsteiger fehlte"); pg.dispatch_event("#ia-abschlussBem", "change")
         pg.click('[data-a="ibAbschliessen"]'); pg.wait_for_selector("dialog[open]"); ok(pg)
-        pg.wait_for_function("document.querySelector('iframe.protokoll')", timeout=10000)
+        warte(pg, "document.querySelector('iframe.protokoll')", 10000)
         a = hol(pg, "a1"); g = {x["mg"]: x for x in a["gruppen"]}
         L.pruefe(2 in g and len(g[2]["melder"]) == 4, "neue Gruppe 2 in a.gruppen übernommen", a["gruppen"])
         m3 = [m for m in g[1]["melder"] if m["nr"] == 3][0]
@@ -75,7 +75,7 @@ try:
         # Abbrechen einer zweiten IBN lässt den Bestand unberührt
         pg.goto(U.host + "/#/anlage/a1"); pid2 = ibn_starten(pg)
         pg.click('[data-reiter="anlage"]'); pg.click('[data-a="iaGruppeNeu"]'); pg.fill("dialog[open] #f-mg", "9"); pg.fill("dialog[open] #f-nr", "1"); ok(pg)
-        pg.click('[data-a="ibVerwerfen"]'); ok(pg); pg.wait_for_function("location.hash.includes('/pruefungen')")
+        pg.click('[data-a="ibVerwerfen"]'); ok(pg); warte(pg, "location.hash.includes('/pruefungen')")
         L.pruefe(9 not in [x["mg"] for x in hol(pg, "a1")["gruppen"]], "abgebrochene IBN ändert den Bestand nicht")
         # entfällt-Melder: Rückfrage beim Abschluss
         pg.goto(U.host + "/#/anlage/a1"); pid3 = ibn_starten(pg)
@@ -86,7 +86,7 @@ try:
         expect(pg.locator("dialog[open]")).to_contain_text("entfällt"); L.gut("Rückfrage zu entfallenden Meldern")
         pg.locator("dialog[open] [data-entf]").first.check(); ok(pg)
         pg.wait_for_selector("dialog[open]"); ok(pg)
-        pg.wait_for_function("document.querySelector('iframe.protokoll')", timeout=10000)
+        warte(pg, "document.querySelector('iframe.protokoll')", 10000)
         L.pruefe(1 not in [m["nr"] for m in [x for x in hol(pg, "a1")["gruppen"] if x["mg"] == 1][0]["melder"]], "entfallender Melder nach Rückfrage entfernt")
         L.pruefe(not pg.fehler, "keine Seitenfehler", pg.fehler)
         b.close()
