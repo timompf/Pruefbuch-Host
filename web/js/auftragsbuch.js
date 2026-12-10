@@ -107,20 +107,36 @@ A.buLieferung = async el => {
   const au = hol(AUID), AN = F.auftragAnlagen(au), rueck = !!el.dataset.rueck, P = F.positionen(au), LS = lieferscheine(AUID);
   const ok = await dialog(rueck ? 'Rücklieferung' : 'Lieferung', `<div class="raster">${felder([['datum', 'Datum', 'datum', { pflicht: true }], ['pid', 'Position', 'wahl', { werte: [...P.map(p => [p.pid, `${p.artikel} (${p.anz} ${p.einheit || ''})`]), ['-', '– Material ohne Position (nicht beauftragt) –']], pflicht: true }],
     ['text', 'Material (nur ohne Position)', 'text', { max: 150 }], ['menge', 'Menge', 'zahl', { pflicht: true }], ['einheit', 'Einheit (nur ohne Position)', 'text', { max: 10 }],
-    ...(LS.length ? [['lieferschein', 'Lieferschein (optional)', 'wahl', { werte: LS.map(l => [l.id, `${l.nummer} · ${de(l.datum)}`]) }]] : []), ...(AN.length > 1 ? [['anlage', 'Anlage (optional)', 'wahl', { werte: AN.map(a => [a, anlName(a)]) }]] : [])], { datum: heute() }, 'bl-')}</div>`, {
+    ['lieferschein', 'Lieferschein (optional)', 'wahl', { werte: LS.map(l => [l.id, `${l.nummer} · ${de(l.datum)}`]) }], ...(AN.length > 1 ? [['anlage', 'Anlage (optional)', 'wahl', { werte: AN.map(a => [a, anlName(a)]) }]] : [])], { datum: heute() }, 'bl-')}
+    <div class="feld breit knopfreihe"><button type="button" class="b klein" data-a="blPosNeu">＋ Neue Position</button><button type="button" class="b klein" data-a="blLsNeu">＋ Neuer Lieferschein</button></div></div>`, {
     beiOk: d => { pflicht(d); const x = lesen(d), z = BU.lieferungZeile({ ...x, pid: x.pid === '-' ? '' : x.pid, rueck }); speichere('buchung', null, { ...z, auftrag: AUID, anlage: z.anlage || AN[0], nachweis: 'offen', von: S.benutzer.name, erfasst: jetztIso() }); }
   });
   if (ok) UI.neuZeichnen();
 };
-A.lsNeu = async () => {
-  const au = hol(AUID), AN = F.auftragAnlagen(au);
-  const ok = await dialog('Lieferschein', `<div class="raster">${felder([['nummer', 'Lieferschein-Nr.', 'text', { pflicht: true, max: 40 }], ['datum', 'Datum', 'datum', { pflicht: true }], ...(AN.length > 1 ? [['anlage', 'Anlage', 'wahl', { werte: AN.map(a => [a, anlName(a)]) }]] : [])], { datum: heute() }, 'ls-')}
+/** Lieferschein anlegen → Kennung oder null (auch aus dem Lieferungsdialog: „＋ Neuer Lieferschein“) */
+async function lieferscheinDialog() {
+  const au = hol(AUID), AN = F.auftragAnlagen(au); let neu = null;
+  await dialog('Lieferschein', `<div class="raster">${felder([['nummer', 'Lieferschein-Nr.', 'text', { pflicht: true, max: 40 }], ['datum', 'Datum', 'datum', { pflicht: true }], ...(AN.length > 1 ? [['anlage', 'Anlage', 'wahl', { werte: AN.map(a => [a, anlName(a)]) }]] : [])], { datum: heute() }, 'ls-')}
     <label class="feld breit"><span>Foto oder PDF (optional)</span><input type="file" id="ls-datei" accept="image/*,.pdf"></label></div>`, {
     beiOk: async d => { pflicht(d); const x = lesen(d), f = $('#ls-datei', d).files[0], id = 'ls' + uid(); const anlage = x.anlage || AN[0];
       let datei = ''; if (f) { const { dateiAblegen } = await import('./speicher.js'); datei = await dateiAblegen({ anlage, name: f.name, kat: 'Lieferschein', bezug: 'lieferschein:' + id, blob: f }); }
-      speichere('lieferschein', id, { auftrag: AUID, nummer: x.nummer, datum: x.datum, anlage, ...(datei ? { datei } : {}) }); return 'ok'; }
+      speichere('lieferschein', id, { auftrag: AUID, nummer: x.nummer, datum: x.datum, anlage, ...(datei ? { datei } : {}) }); neu = id; return 'ok'; }
   });
-  if (ok) UI.neuZeichnen();
+  return neu;
+}
+A.lsNeu = async () => { if (await lieferscheinDialog()) UI.neuZeichnen(); };
+A.blLsNeu = async el => {
+  const d = el.closest('dialog'), id = await lieferscheinDialog(); if (!id) return;
+  const l = hol(id), s = $('#bl-lieferschein', d); s.insertAdjacentHTML('beforeend', `<option value="${esc(id)}">${esc(l.nummer)} · ${esc(de(l.datum))}</option>`); s.value = id;
+};
+A.blPosNeu = async el => {
+  const d = el.closest('dialog'); let pos = null;
+  await dialog('Neue Position im Auftrag', `<div class="raster">${felder([['artikel', 'Artikel / Leistung', 'text', { pflicht: true, max: 150 }], ['anz', 'Anzahl (beauftragt)', 'zahl', { pflicht: true }], ['einheit', 'Einheit', 'text', { max: 10, platz: 'Stk' }]], {}, 'np-')}</div>`, {
+    beiOk: d2 => { pflicht(d2); const x = lesen(d2), z = zahl(x.anz); if (!(z > 0 && z <= 1e6)) throw new Error('Anzahl als Zahl größer 0.');
+      const au = hol(AUID); pos = { pid: 'p' + Date.now().toString(36), anz: String(x.anz), einheit: x.einheit || '', artikel: x.artikel.trim() }; speichere('auftrag', AUID, { positionen: [...F.positionen(au), pos] }); }
+  });
+  if (!pos) return;
+  const s = $('#bl-pid', d); s.insertAdjacentHTML('afterbegin', `<option value="${esc(pos.pid)}">${esc(pos.artikel)} (${esc(pos.anz)} ${esc(pos.einheit)})</option>`); s.value = pos.pid;
 };
 A.lsDatei = async el => { const { dateiUrl } = await import('./speicher.js'); const u = await dateiUrl(el.dataset.id); if (u) window.open(u, '_blank'); };
 /** Nachweis im Programm: Buchungen eines Auftrags an den Tagen eines Berichts (IBN) als nachgewiesen kennzeichnen */
