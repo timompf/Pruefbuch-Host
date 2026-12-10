@@ -1,0 +1,32 @@
+# Mitarbeit am BMA Servicebuch
+
+Zwei Repositorys:
+- **Pruefbuch-Host** (dieses): das Hauptprogramm – Server (`server.py`, `lib/`), Oberfläche (`web/`), Geräteprogramm (`geraet.py`), Tests (`tests/`).
+- **pruefbuch-android**: die Android-App. Sie baut den Stand von `main` dieses Repositorys ein (Datei `HOST_REF` dort).
+
+## Ablauf für jede Änderung
+1. Aufgabe in `docs/TODO.md` (oder als Issue) mit deinem Namen versehen, damit niemand dasselbe baut.
+2. Neuen Branch von `main`: `feature/<kurz>` für Neues, `fix/<kurz>` für Fehler, `docs/<kurz>` für Texte und Lastenhefte.
+3. Arbeiten, mit Tests (zuerst ein Test, der fehlschlägt, dann der Code). Kleine Commits mit sprechender Nachricht.
+4. Lokal prüfen: `bash tests/alle.sh` (bei Oberflächenänderungen `bash tests/alle.sh --browser`).
+5. Eintrag in `AENDERUNGEN.md` unter **Unveröffentlicht**.
+6. Branch pushen, **Pull Request** nach `main` öffnen (Vorlage ausfüllen). GitHub lässt die Tests laufen.
+7. Die andere Person schaut drüber und gibt frei; erst dann zusammenführen („Squash and merge“ oder „Merge“).
+8. Jeder Push auf `main` erzeugt das Release-ZIP; die App wird in pruefbuch-android gebaut.
+
+## Feste Regeln
+- **Nie direkt auf `main` pushen.** `main` ist geschützt; alles läuft über Pull Requests mit grünen Tests.
+- **Versionsnummer** (`VERSION` in `server.py`, `web/sw.js`, Über-Text, `LIES MICH.txt`) ändert nur der **Release-Pull-Request** (macht Timon bzw. wer das Release verantwortet). Feature-Pull-Requests lassen sie unverändert – sonst gibt es bei jedem zweiten Pull Request Konflikte.
+- **Nicht gleichzeitig an denselben großen Dateien umbauen** (`server.py`, `web/js/app.js`, `web/js/anlage.js`): vorher absprechen. Neue Funktionen möglichst in eigene Module.
+- **Keine echten Kundendaten, Kennwörter, Schlüssel** ins Repository. Testdaten nur erfunden (`tests/beispieldaten/`). Herstellerunterlagen („Fachwissen“) bleiben auf dem eigenen Rechner.
+- Vor dem Weiterarbeiten an einem älteren Branch `main` hereinholen (`git merge main`) und Konflikte selbst lösen.
+- Größere Vorhaben zuerst als Entwurf (`docs/superpowers/specs/`) abstimmen, dann Plan, dann Code.
+
+## Mit Claude arbeiten
+Claude liest `CLAUDE.md` in diesem Repository und hält sich an dieselben Regeln. Gib Claude die Aufgabe und den Branch-Namen; Claude legt den Branch an, arbeitet testgetrieben, pusht den Branch und öffnet den Pull Request – zusammenführen tut ein Mensch.
+
+## Einmalig einrichten (Repository-Besitzer)
+- Settings › Collaborators: zweite Person einladen (beide Repositorys).
+- Settings › Branches › Regel für `main`: „Require a pull request before merging“ (1 Freigabe), „Require status checks to pass“ (Prüfungen „Node- und Servertests“ und „Browsertests“), „Do not allow bypassing“.
+- pruefbuch-android › Settings › Secrets: `HOST_TOKEN` (Lesezugriff auf Pruefbuch-Host) und die Signatur-Secrets `SB_KEYSTORE_B64`, `SB_KEYSTORE_PW`, `SB_KEY_ALIAS`, `SB_KEY_PW`.
+- optional Pruefbuch-Host › Settings › Secrets: `ANDROID_DISPATCH_TOKEN` (startet nach jedem Release den App-Bau).

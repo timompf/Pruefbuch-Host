@@ -1,0 +1,352 @@
+# Änderungen ab Version 1.5.1
+
+Alle Änderungen am BMA Servicebuch (Hauptprogramm) ab dem Stand 1.5.1, neueste Version oben.
+Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; beim Release wird daraus der Abschnitt der neuen Version.
+
+## Unveröffentlicht
+
+- Umzug: Hauptprogramm im Repository `Pruefbuch-Host`, Android-App im Repository `pruefbuch-android`; Regeln für die Mitarbeit (`CLAUDE.md`, `MITARBEIT.md`), Tests bei jedem Pull Request, ZIP-Release aus `main`.
+
+## Version 1.7.0 – 10.12.2026
+
+Ausbau von Aufträgen und Inbetriebnahme (Lastenheft `Lastenhefte/Aufträge/2026-12-08-auftrag-ibn-ausbau-design.md` und `-plan.md`, Teilpläne A–G). Branch `feature/1.7.0-auftrag-ibn`.
+
+### Inbetriebnahme als Arbeitsplatz (Teilplan A)
+- Reiter: Übersicht · Pläne · Anlage · Prüfung · Prüfpunkte des Katalogs · Schallmessung · Dokumentation · Bericht (`web/js/ibn.js`).
+- Entwurf (`web/js/entwurf.js`, `web/js/ibnanlage.js`): Meldegruppen/Melder je Gruppe im Feld `eg_<mg>`, Listen (Netzteile, Steuergruppen, Bereiche, Geräteseiten, zusätzliche Komponenten) je Eintrag `el_<liste>_<id>`; erst der Abschluss übernimmt in die Anlage, auf den aktuellen Anlagenstand. Bestand gesperrt; Melder in die IBN holen (einzeln, Gruppe, Bereich), als getauscht kennzeichnen, zurück in den Bestand.
+- Melderimport in den Entwurf mit Vorschau „Bestand · neu · entfällt“; wiederholter Import ändert nichts; abgewählte Gruppen bleiben unberührt.
+- Notizen frei / To-do / fürs Protokoll (`web/js/notizen.js`, Felder `no_<id>`).
+- Prüfung über die Melder-Matrix nur mit dem Prüfumfang (neu, Umbau, getauscht); Sammelhaken mit Hinweis zur Nummernfolge; Protokoll nennt „davon n in Betrieb genommen“ je Typ.
+- Kontrollliste (`web/js/reihenfolge.js`, `web/js/kontrollliste.js`): abgehakte Reihenfolge gegen den Ereignisspeicher (erste Auslösung je Melder oder von Hand); Abweichungen → „erneut prüfen“ (`u_<mg>`), kein Mangel; Angleichen um n Stellen. Auch in der Wartung. Esser-Ereignisse ohne Jahr: Jahreswechsel mit Bezugsdatum geprüft.
+- Bericht/Abschluss: offene Melder nur mit Bemerkung (`abschlussBem`); versetzte Melder „Neuprüfung empfohlen“; entfallende Melder mit Rückfrage; Melder mit Mangel → Mangel; Abgleich vor dem Abschluss, offline Rückfrage; in einer Revision keine erneute Übernahme.
+- Meldertausch als eigener Vorgang (`art: 'Meldertausch'`): getauschte Melder gelten als ungeprüft (`tauschTs`), Alter neu, Prüfung zählt im Jahresstand, nicht als Quartalswartung (`F.KEINE_WARTUNG`, `F.ibnArt`).
+- Katalog: Streichliste zur Freigabe (`docs/superpowers/specs/katalog-streichliste.md`, 76 Punkte), Werkzeug `tools/katalog_streichliste.mjs anwenden` – **noch nicht angewendet**.
+
+### Aufträge (Teilplan B)
+- Mehrere Anlagen je Auftrag (`anlagen`), Server prüft die Rechte für alle Anlagen; Auftrag erscheint bei jeder Anlage.
+- Auftragsseite `#/auftrag/<id>` (`web/js/auftragsbuch.js`): Verknüpft (Vorgänge je Anlage), „＋ Vorgang“, Stunden (Fahrzone Kunde → Auftrag → Zeile, Fahrzeit/km), Material mit Rücklieferung und Zusatzpositionen, Lieferscheine mit Beleg, Aufmaß (`web/js/aufmass.js`), Nachweis-Stand (von Hand oder durch den IBN-Bericht). Neue Datensatzarten `buchung`, `lieferschein`.
+
+### Pläne, Messungen (Teilpläne C, D)
+- Planbibliothek (`plan`, Route `POST /api/plan/seiten`, PDF-Seiten mit Ghostscript), Plan-Editor `#/plan/<id>` mit Markern (`marker`: Melder mit Meldertyp und Zusatz ZD/ZB/Doppelboden, Messpunkte, Notizen), abdunkeln, Filter, Darstellung; Rechtsklick/Langdruck in der Melder-Matrix: „Auf Plan zeigen · Mangel · Notiz“ (`web/js/matrixmenue.js`). Planstand-Kopie beim IBN-Abschluss.
+- Schallmessung (`messpunkt`, `web/js/messung.js`, `web/js/messungui.js`): Schallpegel und STIPA, Bewertung nach Spec, Überschreiben mit Bemerkung, Mangel bei zu geringem Pegel, Messpunkte auf dem Plan.
+
+### Dokumentation, Unterschrift (Teilplan E)
+- Dokumentmodell (`web/js/dokument.js`): Kopf aus drei Kacheln, Fuß `JJJJ-MM-TT-OBJEKT-DOKUMENT` / Druckdatum; Dokumente aus den Daten, aus Word/Excel-Vorlagen oder aus Blöcken (`web/js/dokumenteditor.js`, `dokument`), Fertigstellen → PDF (Route `POST /api/dokument/pdf`, HTML bereinigt, CSP) in der Dokumentation der Anlage. Firmenlogo unter Einstellungen › Dokumente.
+- Unterschrift nur als Strichdaten, gebunden an Inhalt/Zeit/Gerät (`web/js/signatur.js`); auch in Prüfung, Einsatz, Revision (alte Bild-Unterschriften bleiben lesbar); kein `toDataURL` mehr.
+
+### Blockschaltbild (Teilpläne F, G)
+- Teilnehmer und Topologie aus Esser Melderservice, Hekatron Subscriber data, Hertek Teilnehmer (Semikolon; Adressreihenfolge als Topologie). Ringliste in der IBN (`tn_<z>_<r>`; verschieben, stapeln, Sub-Adressen vorschlagen; von Hand bearbeitete Ringe ersetzt ein Import nicht).
+- Blockschaltbild (`web/js/blockschaltbild.js`, `web/js/bsbeditor.js`) mit Standardteilen, 230 V, optional Cat. 7/PA, Seitenumbruch mit Übergangsmarken, Editor für Kabel/Farbe/Beschriftung, Module, Zusatzgeräte, Symbol tauschen (mit Rückfrage zum Entwurf); Netzwerk mehrerer Zentralen, abgesetzte Bedienteile.
+
+### Tests
+- Neu: `tests/entwurf_test.mjs`, `notizen_test.mjs`, `reihenfolge_test.mjs`, `fach_wartung_test.mjs`, `buchung_test.mjs`, `aufmass_test.mjs`, `plaene_test.mjs`, `messung_test.mjs`, `dokument_test.mjs`, `signatur_test.mjs`, `blockschaltbild_test.mjs`, `katalog_test.mjs`, `server_test_v16.py` und 10 Browsertests (`browser_ibn_*`, `browser_auftrag*`, `browser_plaene`, `browser_messung`, `browser_dokument`, `browser_blockschaltbild`, `browser_kontrollliste`, `browser_meldertausch`). Alle Server-, Sicherheits- und 23 Browsertests grün.
+
+### Offen
+- Freigabe der Katalog-Streichliste; BHE-Symbolliste (eigene Platzhalter-Symbole); Notifier-Teilnehmer; zwei Geräte, die offline gleichzeitig eine Prüfung an derselben Anlage abschließen, erzeugen einen Konflikt statt einer Zusammenführung.
+
+## Version 1.6.0 – 09.12.2026
+
+Kundenlisten-Import und Anlagenabgleich, Klärungsliste (Spec `docs/superpowers/specs/2026-12-06-kundenimport-1.6.0-design.md`, Prüfbericht `docs/pruefbericht-import-1.6.0.md`). Lagerverwaltung verschoben auf 1.7.0.
+
+### Kundenliste importieren (neu gebaut)
+- Erkennung in drei Stufen: **sicher** (zuordnen), **neu** (anlegen), **Klärungsfall** (zurückstellen – nichts anlegen, nichts zusammenführen).
+- Kunden über Kunden-Nr. (auch weitere Nummern), Name und Anschrift; Anlagen innerhalb des erkannten Kunden über Anlagennummer, Anlagentyp und Objekt (`web/js/abgleich.js`, `web/js/anlagenabgleich.js`, `web/js/kundenplan.js`).
+- Normalisierung: Groß-/Kleinschreibung, Umlaute, ß, „&“/„+“/„u.“, Rechtsformen als eigenes Merkmal, Wortreihenfolge, zusammengeschriebene Wörter, „Str.“/„Straße“, „12 a“ = „12a“, Ortsbegriffe („Geb.“/„Gebäude“), Fachwörterbuch der Anlagentypen (Synonyme gleich, BMA ≠ EMA, BMA ≠ BMZ, Haupt- ≠ Unteranlage).
+- Anlagennummern mit/ohne führende Nullen oder Trennzeichen nur „ähnlich“ → Klärungsfall „Anlagennummer ähnlich“ (Nutzerentscheidung 07.12.2026).
+- Doppelte Anlagennummer (anderer Kunde/anderes Objekt) immer mit Rückfrage (zusätzliche Anlage / später; bei vorhandener Anlage ohne Nummer zusätzlich „ohne Anlagennummer zuordnen“).
+- Gleichnamige Objekte, deren Standort nicht entscheidet, gleiche Anlagennummer + Typ in einem gleichen und einem ähnlichen Objekt, mehrere Zeilen zu einer Anlage → Klärungsfall, nie automatisch.
+- Wiederholter Import derselben Datei ändert nichts (nur Eintrag im Importprotokoll); gleiche Datei am selben Tag umsortiert/mit eingefügter Zeile wird über einen Inhalts-Fingerabdruck der Zeile erkannt.
+- Anschriften: vorhandene Kunden-/Objektanschriften werden nie geändert (Abweichung = Konflikt); leere dürfen ergänzt werden (abwählbar, „ergänzt“). Leerer Standort bei neuem Objekt: Kundenanschrift als abgeleitet gekennzeichnet (`objekt.adresseVomKunden`), eine spätere echte Standortangabe ersetzt sie (abwählbar).
+- Umbenennung eines Kunden ohne Nr. bei gleichem Namensschlüssel und gleicher Anschrift, Nr. der Datei neu: standardmäßig an, abwählbar mit Warnung (Nutzerentscheidung 07.12.2026).
+
+### Importübersicht
+- Kacheln mit Zählern als Filter, Tabelle/Karten mit festen Spalten (Status, Kunde, Objekt, ANr, Anlage, Vorhanden, Importiert, Abweichung, Aktion, Zuordnung), Seiten mit 300 Zeilen, Suche.
+- Jede Änderung einzeln abwählbar; Zusammenfassung vor dem Übernehmen, Ergebnis danach aus den tatsächlich geschriebenen Datensätzen; „Abbrechen“ ohne Änderung.
+- „Importieren“ auch ohne Datenänderung (nur Protokolleintrag „keine Änderungen“). Importprotokoll (`einstellung` `importlog`) mit Datei, Zahlen, wer, Zeit in Ortszeit.
+- Kennzahlen getrennt: „Kündigungen laut Datei (zu bestätigen)“ und „Kündigungsvorschläge angekreuzt“; „Offene Klärungsfälle aktualisiert“ / „Entschiedene Klärungsfälle wieder offen“.
+
+### Übernahme ganz oder gar nicht
+- Änderungsliste zuerst (`web/js/importaenderungen.js`), Prüfung vor dem Schreiben (Bestand seit dem Planen unverändert, sonst „Daten haben sich geändert, bitte neu prüfen“), gebündeltes Schreiben mit Schnappschuss und Rücksetzen bei Fehler (`web/js/importuebernahme.js`, `speicher.js` `stapel`).
+- Abgleich mit dem Server weiter in Paketen (≤ 300 Datensätze je Anfrage, je Anfrage eine Transaktion) – Abweichung von der Spec („ein Paket je Import“), siehe Prüfbericht.
+
+### Kündigung je Anlage und Reaktivierung
+- Kündigungsvorschläge nur mit Schalter „Diese Liste ist vollständig“, Standard: nichts angekreuzt; Gegenstücke zurückgestellter Fälle (bei Kunden-Klärungsfällen auch Anlagen gleichen Objekts und Typs aller Kunden mit der Kunden-Nr. der Zeile) und mögliche Doppel nie vorgeschlagen (mögliche Doppel sichtbar gelistet).
+- „Kein Wartungsvertrag“ in der Datei: Kündigung nur vorgeschlagen, Häkchen standardmäßig aus (Nutzerentscheidung 07.12.2026).
+- Gekündigt = Vertrag „Kein Wartungsvertrag“, Wartungsfelder aus, Kündigungsvermerk `gekuendigt { datum, datei, von, vorher }`. Reaktivierung „wieder unter Vertrag“ (Vertrag aus der Datei, sonst aus dem Vermerk), einzeln abwählbar.
+- Anlagen ohne Wartungsvertrag und Kunden ohne Anlage mit Vertrag – auch Kunden ganz ohne Anlage (Nutzerentscheidung 07.12.2026) – nur unter „Ohne Wartungsvertrag“ bzw. „auch ohne Vertrag“.
+
+### Klärungsliste (Vorgänge › Klärung)
+- Neue Datensatzart `klaerung` (Server: Schreiben/Löschen ab Projektleiter); Gegenüberstellung vorhanden ↔ importiert, Feldwahl links/rechts/eigener Wert, Ergebnisvorschau, „Das passiert“.
+- Aktionen: Zusammenführen · Nur vorhanden behalten · Nur Import übernehmen (vorhandener Kunde wird ausgeblendet und alle seine Anlagen mit Vertrag gekündigt bzw. vorhandene Anlage gekündigt – Nutzerentscheidung 07.12.2026) · Beide behalten · Später; „Mögliche Doppel suchen“ im Bestand.
+- Zusammengeführte Kunden/Anlagen bleiben erhalten (`zusammengefuehrt { in, datum, von }`); zwei Anlagen mit eigener Historie werden nicht zusammengeführt.
+- Entschiedene Fälle werden beim nächsten Import wiedererkannt: gleiche Zeile → „bereits entschieden“ (nichts übernommen), andere Daten → „wieder offen (andere Daten)“, auch nach „Beide behalten“; angelegter Kunde wird als Kandidat vorgeschlagen und bei gleicher Entscheidung wiederverwendet; ausgeblendete Kunden nehmen nicht an Erkennung und Laufzettel teil.
+- Jede Entscheidung im Verlauf des Falls und im Verlauf des Servers.
+
+### Rechte und Sicherheit
+- Klärungsfälle gibt der Server nur an Projektleiter/Administratoren mit uneingeschränkter Sicht heraus und nimmt sie nur von ihnen an (sonst 403 ohne Inhalt; auch Geräte mit Umfang „zugewiesen“, für das ganze Sende-Paket). Kundenimport und Klärungsliste werden in der Oberfläche nur bei voller Sicht angeboten.
+
+### Korrigiert
+- Einstellungen › Konto & Geräte und E-Mail: Seitenfehler, wenn der Hintergrund-Abgleich die Seite während des Ladens neu zeichnete (seit 1.5.5).
+
+### Prüfung
+- Generator `tests/import_generator.mjs`, Simulator `tests/import_simulation.mjs` (Seeds 1–20 mit drei Benutzerpolitiken, große Läufe 101–103 und 104 mit 12 Listen), Browsertests `tests/browser_import.py` u. a., Testlisten zum Nachprüfen (`tests/testlisten_erzeugen.py`, 12 Listen, nur erfundene Daten). Ergebnisse: `docs/pruefbericht-import-1.6.0.md`.
+- Nicht geprüft: echte Android-Geräte, echte Servex-Kundenlisten (absichtlich keine Kundendaten), Windows-Server.
+
+## Version 1.5.5 – 06.12.2026
+
+Grundlage: `Lastenhefte/To-Do.txt`, „Liste vom 06.12.2026, Nachtrag“, mit deinen Antworten (Fälligkeit **Variante A**, Felder je Intervall, Kundenseite ohne Mängel, aber mit Adressen und Ansprechpartnern, Abgleich-Punkt gedrückt halten, Einstellungen neu, Anlagentypen, Smartphone koppeln).
+
+### Übersicht und Planung
+
+| Nr. | Änderung | Vorher (1.5.4) |
+| --- | --- | --- |
+| 1 | Felder je Intervall: 1 Monat „monatlich“, 3 Monate Q1–Q4, 4 Monate drei Felder (Jan–Apr, Mai–Aug, Sep–Dez), 6 Monate „1./2. Halbjahr“, 12 Monate „jährlich“, 24/36 Monate „2-/3-jährlich“ – in Übersicht, Kundenseite und Anlage | 4, 2 oder 1 Feld (Q, Hj, Jahr) |
+| 2 | Intervall-Text „6 Monate“ statt „alle 6 Monate (April, Oktober)“; Auswahl im Dialog ebenso | mit „alle“ und Monaten |
+| 3 | Filter „Überfällig“, „Fällig in 30 Tagen“, „Fällig in 90 Tagen“ (Termin, sonst 1. des Wartungsmonats; überfällig, wenn Termin bzw. Monat vorbei) | nur „offenes Quartal“, „jetzt fällig“ |
+| 4 | „Sortieren“: Kunde, Kundennummer, PLZ/Ort … (ohne „nach“) | „Sortiert nach …“ |
+| 5 | Klick irgendwo auf Zeile/Karte öffnet die Anlage; Kundenname öffnet die Kundenseite | nur Klick auf die Anlagenbezeichnung |
+| 6 | Übersicht und Kalender: gleiche Titelzeile (Hauptaktion zuletzt) und Werkzeugzeile (einheitliche Höhe) | unterschiedlich |
+
+### Kundenseite
+
+| Nr. | Änderung |
+| --- | --- |
+| 7 | Neue Seite je Kunde: Stammdaten, weitere Adressen (Rechnungs-, Lieferadresse, Sonstige), Ansprechpartner mit Firma, Position und beliebig vielen Kontaktdaten, Objekte und Anlagen mit Wartungsfeldern |
+| 8 | Auftrag: Ansprechpartner und Rechnungsadresse aus Kunde/Objekt wählbar, erscheinen im Ausdruck |
+
+### Handy
+
+| Nr. | Änderung | Vorher (1.5.4) |
+| --- | --- | --- |
+| 9 | Kopfzeile: Abgleich-Punkt links (immer gleich groß, ✓/Zahl/↻/⚠/⦸), Name, Menü-Knopf rechts; Abmelden im Menü | Menü links, Text-Chip, Abmelden in der Kopfzeile |
+| 10 | Abgleich-Punkt gedrückt halten → Einstellungen › Synchronisierung (Fehlerdiagnose) | – |
+| 11 | Menü legt sich über den ganzen Bildschirm, große Einträge unten (Daumen), Name oben, Abmelden/Schließen unten | klappte unter der Kopfzeile aus |
+| 12 | Kleine Tasten unten zum Wechseln des Reiters (‹ Nachbar / Nachbar ›), zusätzlich zum Wischen | nur Wischen |
+
+### Einstellungen, Anlagentypen, Koppeln
+
+| Nr. | Änderung | Vorher (1.5.4) |
+| --- | --- | --- |
+| 13 | Reiter: Konto & Geräte · E-Mail · Synchronisierung · Benutzer · Auswahllisten · Anlagentypen · Vorgaben · Importvorlagen · Server und Sicherung · Datenübernahme · Darstellung · Über | Mein Konto, Darstellung, Meine Geräte, Abgleich … |
+| 14 | Anlagentypen: „Rauch-Wärme-Abzug“ (RWA), „Sprachalarmierungsanlage“, Kürzel „SiBe“ (interne Kennung unverändert) | RWA-Anlage, SAA/ELA-Anlage, SIBE |
+| 15 | Smartphone koppeln: Schritte, Verbindungswege des Servers (Adressen, http-/https-Port, Fingerabdruck, Bluetooth), Adresse und Port wählbar (auch eigener Port), Kopplungscode immer mit QR-Code – auch am Server-PC | QR-Code nur bei passender Adresse, keine Auswahl |
+| 16 | Serveradressen zum Koppeln für jedes angemeldete Konto (für den eigenen Code) | nur Administrator |
+
+### Layout
+
+| Nr. | Änderung |
+| --- | --- |
+| 17 | Feste Abstandsskala (4/8/12/16/24 px); automatische Prüfung auf überlappende Kästen und unregelmäßige Abstände auf allen Seiten und Breiten |
+
+### Fehler behoben (To-Do)
+
+| Nr. | Änderung | Vorher (1.5.4) |
+| --- | --- | --- |
+| 18 | Anlage mit laufender Prüfung lässt sich nicht löschen (Hinweis: zuerst abschließen oder abbrechen) | ließ sich löschen – danach auch der Kunde |
+| 19 | Prüfung ohne Anlage (z. B. auf anderem Gerät gelöscht): in der Übersicht „Anlage gelöscht“, lässt sich als „abgebrochen“ beenden | „Laufende Prüfung: Unbekannte Anlage (Wartung)“ ließ sich nicht beenden |
+
+### Tests
+
+- Alle Tests ohne Fehler: Servertests 110 und 69, Kopplung 155, Sicherheit 138, Fachlogik 53, Leser 20, Kundenlisten 50, Rauchtest der App, alle Browsertests (browser_layout 230 Prüfungen).
+
+### Noch auf echter Hardware zu prüfen
+
+1. **Abgleich-Punkt** gedrückt halten → Synchronisierung; antippen gleicht ab.
+2. **Menü** mit dem Daumen bedienen; Zurück-Taste schließt es.
+3. **Tasten unten** in Anlage und Prüfung; sie verdecken nichts und verschwinden bei offener Tastatur.
+4. **Koppeln** per QR-Code mit https-Port und mit eigenem Port (Portweiterleitung bzw. VPN).
+
+## Version 1.5.4 – 06.12.2026
+
+Grundlage: `Lastenhefte/To-Do.txt`, „Liste vom 06.12.2026“. Entscheidungen: Wartungsintervall nach **Variante B** mit Halbjahres- und Jahresfeld in der Übersicht; Einstellungen nach deiner Rückmeldung neu zugeordnet (Darstellung als eigener Reiter).
+
+### Planung und Auswahl
+
+| Nr. | Änderung | Vorher (1.5.3) |
+| --- | --- | --- |
+| 1 | Wartungsintervall (alle 1/3/4/6/12/24/36 Monate oder eigene Zahl) + „Erste Wartung im Jahr“ (Monat); Quartale werden berechnet | vier Haken Q1–Q4 und zusätzlich „Wt-Intervall“ |
+| 2 | Übersicht: bei 6 Monaten zwei Felder („1. Hj“, „2. Hj“), ab 12 Monaten ein Feld („Jahr“), sonst Q1–Q4; Spalte Intervall zeigt „alle n Monate“ | immer vier Felder, „n× im Jahr“ |
+| 3 | Bestand bleibt unverändert; unregelmäßige Anlagen (z. B. Q1+Q2) stehen als „wie bisher“ | – |
+| 4 | Suchfenster für Kunde, Objekt, Anlage (Name, Kundennummer, Ort, Anlage): neue Anlage, Auftrag, Termin, Listenfilter, Anlegen unter Vorgänge | Auswahllisten bzw. Tippfeld mit Vorschlägen |
+| 5 | Objekt: Knopf „wie Kunde“ übernimmt Name und Anschrift (neu und bearbeiten) | – |
+| 6 | „＋ Termin“ (Kalender, Termine): Termin an einer Anlage über „Anlage auswählen“ oder eigener Termin | nur eigener Termin; Anlagentermin nur an der Anlage |
+
+### Navigation
+
+| Nr. | Änderung | Vorher (1.5.3) |
+| --- | --- | --- |
+| 7 | Startseite ist der Kalender (auch Klick auf „BMA Servicebuch“) | Übersicht |
+| 8 | Anlage: ein Reiter „Vorgänge“ mit Notizen, Aufträgen, Einsätzen | zwei Reiter „Einsätze“ und „Notizen und Aufträge“ |
+| 9 | Vorgänge: Knöpfe zum Anlegen in jedem Unterreiter (mit Anlagensuche), „Inbetriebnahme starten“ | Anlegen nur an der Anlage oder im Auftrag |
+| 10 | Mängel: unverändert nur an der Anlage und unter Listen (seit 1.5.3) | – |
+
+### Wartung
+
+| Nr. | Änderung | Vorher (1.5.3) |
+| --- | --- | --- |
+| 11 | Prüfpunkt auf „Nicht vorhanden“ → Anlage merkt es sich; künftig eingeklappt unter „Nicht vorhanden an dieser Anlage“, wieder einblendbar; zählt nicht als offen; im Protokoll weiter „Nicht vorhanden“ | bei jeder Wartung neu auf „Nicht vorhanden“ setzen |
+| 12 | Ohne Übertragungseinrichtung entfallen die Punkte zur Übertragung von selbst | wurden angezeigt |
+| 13 | Anlage › Anlagentechnik › „Nicht vorhandene Prüfpunkte“ zum Pflegen | – |
+
+### Bedienung
+
+| Nr. | Änderung | Vorher (1.5.3) |
+| --- | --- | --- |
+| 14 | Ansicht springt nicht mehr nach oben (Neuzeichnen, nachladende Abschnitte, Unterreiter der Anlagentechnik); Seitenwechsel beginnt oben | Sprung am Handy bei fast jedem Neuzeichnen (Fehler aus 1.5.3), in den Einstellungen an den Seitenanfang |
+| 15 | Wischen: bis 1 s, auch schräg, Start auch auf Auswahllisten, Knöpfen, Feldern ohne Schreibmarke | 0,6 s, fast waagerecht, nicht auf Feldern – in der Prüfung griff es kaum |
+| 16 | Einstellungen: Mein Konto (Passwort, Automatisch abmelden) · Darstellung · Meine Geräte · Abgleich (Stand, Datenumfang, ohne Netz, **Sperrfrist**, Bluetooth, gleichzeitige Änderungen) · Benutzer (mit angemeldeten Geräten) · Server und Sicherung (Server, Sicherung, Verlauf) | Sperrfrist unter Vorgaben, Darstellung/Abmelden/Abgleich unter Meine Geräte, Bluetooth unter Benutzer, Konflikte und angemeldete Geräte unter Server |
+
+### Formatierung (Handy, Tablet, Desktop geprüft)
+
+| Nr. | Änderung |
+| --- | --- |
+| 17 | Kopplungsseite der App: keine Lücke über den Knöpfen, Knöpfe gleich breit, „QR-Code scannen“ |
+| 18 | Wartung › Kopfdaten: Ab- und Anmeldung der ÜE mit Beschriftung je Feld, Datum/Uhrzeit über die volle Breite |
+| 19 | Auftragsdialog: „Grund des Besuches“ linksbündig untereinander |
+| 20 | Titelzeilen mit vielen Knöpfen drücken die Überschrift nicht mehr zusammen (Fehler aus 1.5.3, z. B. Anlagentechnik am Tablet) |
+| 21 | Tabellenköpfe ohne Silbentrennung, Ansprechpartner am Tablet nicht mehr gequetscht, Menüleiste am Tablet einzeilig, lange Kalendereinträge brechen um |
+
+### Tests
+
+- Alle Tests ohne Fehler: Servertests 110 und 69, Kopplung 155, Sicherheit 136, Fachlogik 44, Leser 20, Kundenlisten 49, Rauchtest der App, alle Browsertests.
+- `tests/browser_layout.py` jetzt 179 Prüfungen (neu: Intervall, Suchfenster, Navigation, Prüfpunkte, Position, Einstellungen, 15 Dialoge bei 390/820/1440 px, Überlauf bei sieben Breiten).
+
+### Noch auf echter Hardware zu prüfen
+
+1. **Wischen** in der Prüfung (Kopfdaten → Prüfpunkte) und in der Anlage, auch langsam und schräg.
+2. **Sprung:** In einer langen Liste nach unten scrollen, Termin als erledigt markieren oder Prüfpunkt setzen – die Ansicht bleibt stehen.
+3. **Suchfenster** am Handy: Tastatur verdeckt die Treffer nicht.
+4. **Kopplungsseite** der App mit Bluetooth-Auswahl (nur in der App sichtbar).
+
+## Version 1.5.3 – 06.12.2026
+
+Grundlage: `Lastenhefte/To-Do.txt` (alle Punkte außer „Lastenheft für Lagerverwaltung einbauen“, das folgt als 1.6.0). Entscheidungen: gemeinsamer Reiter heißt **Vorgänge**, Listen am Handy als **Karten mit festem Raster** (Variante A, Ausnahmen erlaubt).
+
+### Reiter und Navigation
+
+| Nr. | Änderung | Vorher (1.5.2) |
+| --- | --- | --- |
+| 1 | Hauptmenü: Kalender · Termine · Übersicht · Vorgänge · Wiki · Listen · Statistik · Einstellungen | Übersicht · Mängel · Kalender · Termine · Einsätze · Aufträge · Listen · Statistik · Wiki · Einstellungen |
+| 2 | Reiter **Vorgänge** mit Unterreitern Aufträge · Instandsetzung (mit Störung) · Errichtung · Inbetriebnahme · Abnahme / SV · Übergabe / Unterweisung | eigene Seiten „Einsätze“ und „Aufträge“ (dort drei Unterreiter) |
+| 3 | „Mängel“ nicht mehr im Hauptmenü; Mängel an der Anlage, alle offenen unter Listen › Offene Mängel | eigener Menüpunkt „Mängel“ |
+| 4 | Alte Lesezeichen `#/auftraege`, `#/einsaetze`, `#/maengel` führen auf die neuen Seiten | – |
+| 5 | Handy: Knopf „Menü“ öffnet alle Einträge im Raster mit drei Spalten | Menüleiste scrollte seitlich |
+| 6 | Seitliches Wischen wechselt Reiter bzw. Schritt (Anlage, Vorgänge, Einstellungen, Prüfung, Inbetriebnahme); nicht in Eingabefeldern, Unterschriftfeld, Matrizen | kein Wischen |
+| 7 | Einstellungen › **Meine Geräte** (eigene gekoppelte/angemeldete Geräte, App koppeln; darunter „Dieses Gerät“) | „Dieses Gerät“ |
+
+### Listen, Raster, Schrift
+
+| Nr. | Änderung | Vorher (1.5.2) |
+| --- | --- | --- |
+| 8 | Listen am Handy als Karten: jede Angabe hat in jeder Karte ihren festen Platz, fehlende Angabe zeigt „–“ | Tabellen bis 883 px breit, seitliches Scrollen |
+| 9 | Eigene Raster für Übersicht (Q1–Q4 als Leiste), Termine, Mängel, Einsätze, Aufträge, Prüfungen, Dokumente/Pläne, Meldergruppen, Benutzer | – |
+| 10 | Tablet/PC: Listen werden nur zu Karten, wenn sie nicht in ihren Platz passen; sonst Tabelle mit Zeilenumbruch | Anlage › Mängel ragte bei 1024 px 104 px über die Seite |
+| 11 | Ausnahmen (scrollen nur im eigenen Rahmen): Steuermatrix, Melder-Matrix, Wiki-Tabellen, Import-Vorschauen | – |
+| 12 | Feste Datenblöcke: Kunde, Objekt, Anlage und Vertrag, Ansprechpartner, Auftrag im Einsatz – leere Angaben bleiben als „–“ stehen | leere Angaben fehlten, Zeilen rückten nach |
+| 13 | Schrift bleibt im Kasten (Umbruch langer Wörter, Marken brechen um statt abgeschnitten zu werden, Knöpfe brechen um) | Schrift ragte stellenweise heraus |
+| 14 | Kalender am Handy: Monat in sieben Spalten, Termine als Punkte, Antippen eines Tages zeigt seine Termine darunter | 700 px breit, seitliches Scrollen |
+
+### Kopplung
+
+| Nr. | Änderung | Vorher (1.5.2) |
+| --- | --- | --- |
+| 15 | Administrator erhält den angeforderten Kopplungscode sofort (Browser: Code wird gleich angezeigt; App: koppelt sich sofort). Eintrag „selbst freigegeben (Administrator)“ in Liste und Verlauf | Freigabe durch eine andere Person nötig (Vier-Augen) |
+
+### Tests
+
+- Alle vorhandenen Tests ohne Fehler: Servertests 110, Servertests 1.4: 69, Kopplung 155, Sicherheit 136, Fachlogik 26, Leser 20, Kundenlisten 49, Rauchtest der App, alle Browsertests.
+- Neu: `tests/browser_layout.py` (116 Prüfungen: Menü, Vorgänge, Meine Geräte, Karten, Raster, Datenblöcke, kein Überlauf bei 360/390/768/1024/1400 px auf 45 Seiten, Kalender, Wischen) und `tests/mit_server.py` (Browsertest mit frischem Server).
+
+### Noch auf echter Hardware zu prüfen (Testanleitung)
+
+1. **Wischen:** In der App eine Anlage öffnen und mit dem Finger nach links/rechts wischen: Reiter wechselt. Auf der Steuermatrix und im Unterschriftfeld darf nichts wechseln.
+2. **Karten:** Übersicht, Vorgänge, Anlage › Mängel und Anlagentechnik am Handy ansehen: nichts scrollt seitlich, gleiche Angaben stehen untereinander.
+3. **Menü:** Knopf „Menü“ antippen, Eintrag wählen; Menü schließt sich.
+4. **Kalender:** Tag mit Termin antippen, Termin darunter öffnen.
+5. **Admin koppeln:** In der App „Code anfordern“ mit einem Administrator-Konto: Das Gerät koppelt ohne Freigabe.
+
+## Version 1.5.2 – 05.12.2026
+
+Grundlage: Prüfbericht 1.5.1 (Abschnitt H, alle Punkte außer „Daten am Server verschlüsseln“). Bluetooth nach **Variante A** (deine Entscheidung).
+
+### Kopplung und Gerätesperre
+
+| Nr. | Änderung | Vorher (1.5.1) |
+| --- | --- | --- |
+| 1 | Die Sperre durch den Administrator hebt nur ein Administrator auf. Das eigene Konto setzt und löst nur seine eigene Sperre. Die Geräteliste zeigt „gesperrt (Administrator)“ bzw. „gesperrt (selbst)“. | Der Benutzer konnte auch die Sperre des Administrators aufheben. |
+| 2 | Ein schon eingerichtetes Gerät koppelt neu nur, wenn das gebundene Konto angemeldet ist. Sonst erst nach „Gerät leeren“ (Rückfrage mit der Zahl nicht gesendeter Änderungen), danach als neues Gerät. Eine Sperre bleibt dabei bestehen. | Neu koppeln ohne Anmeldung hob die Sperre auf und übernahm das Gerät. |
+| 3 | Die Gerätekennung vergibt der Server. Einen bestehenden Eintrag übernimmt nur, wer dessen Kennwort vorlegt (gleiches Konto, keine Sperre). | Mit dem Code des eigenen Kontos ließ sich ein fremdes Gerät samt Daten übernehmen. |
+| 4 | Passt ein Code nicht zum Konto des Geräts, wird er abgelehnt und nicht verbraucht. | – |
+| 5 | Den eigenen Kopplungsantrag gibt eine andere Person frei (Vier-Augen-Prinzip). | Projektleiter konnten den eigenen Antrag freigeben. |
+| 6 | Fehlversuche mit Codes werden gebremst, auch bei gleichzeitigen Versuchen: höchstens 5 je Adresse, 30 insgesamt je Minute. | Gleichzeitige Versuche umgingen die Bremse (9 bis 11 statt 5). |
+| 7 | Ungültige Codes und zurückgezogene Anträge stehen im Verlauf. | Wurden nicht protokolliert. |
+
+### Geheimnisse auf dem Gerät
+
+| Nr. | Änderung | Vorher (1.5.1) |
+| --- | --- | --- |
+| 8 | Zwei Geräte-Kennwörter: Das **Status-Kennwort** liegt lesbar, erlaubt aber nur Stammdaten, Sperren und den Schlüssel gegen das Passwort. Das **Daten-Kennwort** liegt verschlüsselt. Geräte aus 1.5.1 tauschen beim ersten Abgleich von selbst. | Ein lesbares Kennwort, mit dem man aus der Datei heraus alle Daten vom Server holen konnte. |
+| 9 | Auf dem Gerät liegt kein Prüfwert des Passworts mehr. Das Passwort gilt als richtig, wenn es das Schlüsselpaket öffnet, sonst bestätigt es der Server. Ein am Server geändertes Passwort lässt das alte Schlüsselpaket verfallen. | Der Prüfwert lag lesbar auf dem Gerät und war offline angreifbar. |
+| 10 | Passwörter am Server mit PBKDF2 und 600 000 Runden. Bestehende werden bei der nächsten Anmeldung aufgewertet. | 200 000 Runden |
+
+### Umbinden, Datenverlust, Wiederherstellung
+
+| Nr. | Änderung | Vorher (1.5.1) |
+| --- | --- | --- |
+| 11 | Beim Umbinden an ein anderes Konto gibt das Gerät zuerst die offenen Änderungen unter dem Namen des bisherigen Kontos ab. Dann wird es umgebunden und geleert. Die Geräteliste zeigt bis dahin „→ Name (wartet auf das Gerät)“. | Offene Änderungen landeten unter dem neuen Konto oder gingen verloren. |
+| 12 | Lehnt der Server eine Offline-Änderung eines Geräts ab, liegt sie als Konflikt unter Einstellungen › Server (mit Verfasser und Grund) und lässt sich übernehmen. „Dieses Gerät“ zeigt einen Hinweis. | Die Änderung verschwand ohne sichtbaren Hinweis. |
+| 13 | Spielt man eine Sicherung des Servers zurück, erkennt der Server das (`daten/stand.json`) und bekommt eine neue Kennung. Die Geräte laden daraufhin vollständig neu. | Die Geräte liefen auseinander: Neue Datensätze kamen nicht an. |
+
+### Verschlüsselung und Sperrfrist am Gerät
+
+| Nr. | Änderung | Vorher (1.5.1) |
+| --- | --- | --- |
+| 14 | Jeder verschlüsselte Wert ist an seinen Platz gebunden (Tabelle, Spalte, Datensatz; bei Dateien der Pfad). Vertauschte oder eingeschleuste Werte werden erkannt. Nach der Umschlüsselung gilt Klartext als Manipulation. | Manipulationen blieben unbemerkt. |
+| 15 | Das Paket `cryptography` ist auf Geräten Pflicht, das selbst gebaute Ersatzverfahren entfällt. Das Schlüsselpaket nutzt scrypt N=2^16 und liegt in der App zusätzlich im Android Keystore. | Ersatzverfahren aus der Standardbibliothek, scrypt N=2^14, kein Keystore. |
+| 16 | Wird die Uhr hinter die zuletzt gesehene Zeit zurückgestellt (mehr als 10 Minuten), gilt die Sperrfrist als abgelaufen. Der letzte Kontakt liegt zusätzlich verschlüsselt vor; ein veränderter Zeitstempel fällt auf. Gelöschte Schlüsselpakete werden überschrieben. | Uhr zurückstellen hob die Sperrfrist auf; das alte Paket war in der Datei wiederherstellbar. |
+| 17 | Die Restzeit der Sperrfrist steht auf der Anmeldeseite und unter „Dieses Gerät“, unter 2 Tagen in Rot. | Nur die Länge der Frist war zu sehen. |
+
+### Bluetooth, https, App
+
+| Nr. | Änderung | Vorher (1.5.1) |
+| --- | --- | --- |
+| 18 | Die Bluetooth-Brücke kennzeichnet jede Anfrage, der Server setzt die Grenzen selbst durch: nur Geräte-Schnittstellen, Stammdaten von selbst, Weiteres je Anlage auf Anforderung, Dateien bis 100 KB. | Die Brücke öffnete den ganzen Server (auch Admin-Anmeldung, große PDFs). |
+| 19 | Nur gesicherte Bluetooth-Verbindungen: Die App baut keine unsicheren mehr auf, die Brücke verlangt Authentifizierung und Verschlüsselung. Eine Verbindung, deren Gegenstelle nur die Senderichtung schließt, wird nicht mehr abgebrochen. | Unsichere Rückfallstufe; Antworten konnten verloren gehen. |
+| 20 | https für Geräte: Der Server erzeugt ein eigenes Zertifikat (mit `cryptography` oder `openssl`) und nimmt https zusätzlich auf Port 8443 an. Der Kopplungs-QR enthält den Fingerabdruck, gekoppelte Geräte wechseln von selbst auf https. Docker: Port 8443, `openssl` im Image. „Autostart einrichten.cmd“ gibt 8443 in der Firewall frei. | Nur http, sofern kein Zertifikat von Hand eingerichtet war. |
+| 21 | Der Dienst der App antwortet nur der eigenen Oberfläche (Zugangswert `#lk=`); andere Apps auf dem Handy erreichen ihn nicht. | Andere Apps konnten den Gerätestatus lesen und Anträge löschen. |
+| 22 | Keine Bildschirmfotos der App (`FLAG_SECURE`). | – |
+| 23 | Beim Sperren eines Geräts und beim Deaktivieren eines Kontos erscheint der Hinweis, dass die Sperre beim nächsten Kontakt greift. | – |
+
+### Signaturschlüssel der App
+
+- Das Kennwort steht nicht mehr in `build.gradle.kts`. Der Schlüssel ist aus der ZIP herausgenommen.
+- GitHub nimmt den Schlüssel aus den Repository-Secrets (`SB_KEYSTORE_B64`, `SB_KEYSTORE_PW`, `SB_KEY_ALIAS`, `SB_KEY_PW`). Ohne diese Secrets signiert GitHub mit dem bisherigen Schlüssel weiter und zeigt eine Warnung.
+- Ein neuer Schlüssel liegt vorbereitet in `Claude outputs/Signatur` (dort steht die Anleitung). Nach dem Wechsel muss die App auf jedem Handy einmal neu installiert und neu gekoppelt werden.
+
+### Nicht in 1.5.2
+
+- **Daten am Server verschlüsseln:** eigener Ausbauschritt, eingetragen in `OFFENE-FUNKTIONEN.md`.
+
+### Tests
+
+- Alle vorhandenen Tests ohne Fehler:
+  - Servertests 110, Servertests 1.4: 69, Kopplung 155
+  - Fachlogik 26, Leser 20, Kundenlisten 49
+  - Rauchtest der App 13
+  - elf Browsertests
+- Neu: `tests/sicherheit_test.py` (38 Fälle, 130 Prüfungen) und `tests/browser_v152.py` (13 Prüfungen).
+- Die Prüfskripte des Testlaufs 1.5.1 laufen gegen 1.5.2. Die Befunde zu Sperre, Kopplung, Kennwörtern, Verschlüsselung, Sperrfrist, abgelehnten Änderungen und Wiederherstellung sind behoben.
+- Update von 1.5.0 und von 1.5.1 auf 1.5.2 ohne Datenverlust.
+
+### Noch auf echter Hardware zu prüfen (Testanleitung)
+
+1. **App-Update von 1.5.1:** APK 1.5.2 über die installierte App installieren. Dann mit Verbindung anmelden und prüfen: Daten sind da, offene Änderungen kommen am Server an. Danach ohne Netz anmelden.
+2. **Keystore:** Nach der ersten Anmeldung mit 1.5.2 einmal offline an- und abmelden. Klappt das nicht, meldet man sich mit Verbindung an, danach wieder offline.
+3. **Bildschirmfoto:** Ein Bildschirmfoto in der App muss verweigert werden; in der App-Übersicht ist der Inhalt geschwärzt.
+4. **https:** Am Server Port 8443 in der Firewall freigeben (Autostart neu einrichten). Neues Gerät über den QR-Code koppeln: Unter „Dieses Gerät“ steht dann https mit „Zertifikat fest hinterlegt“. Ein schon gekoppeltes Gerät wechselt nach einem Abgleich selbst.
+5. **Bluetooth (Windows und Linux):**
+   - PC und Handy koppeln, am Server „Abgleich über Bluetooth annehmen“. Der Status muss „nur gekoppelte Geräte, verschlüsselt“ zeigen.
+   - Abgleich über Bluetooth: Stammdaten kommen von selbst. „Daten dieser Anlage laden“ holt Prüfungen und Mängel, Fotos über 100 KB kommen erst im WLAN.
+   - Während des Abgleichs Bluetooth ausschalten: Danach dürfen keine Daten fehlen oder kaputt sein.
+6. **Umbinden:** Ein Handy mit offener Änderung einem anderen Konto zuordnen. Mit dem bisherigen Konto anmelden und abgleichen: Die Änderung erscheint unter dessen Namen. Danach meldet sich das neue Konto an.
+7. **Sperre:** Ein Gerät als Administrator sperren. Mit dem Konto selbst darf es sich nicht entsperren lassen.
