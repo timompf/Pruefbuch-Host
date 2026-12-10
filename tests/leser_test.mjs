@@ -4,7 +4,7 @@ import vm from 'vm';
 const src = readFileSync(new URL('../web/js/importe.js', import.meta.url), 'utf8');
 const teil = src.slice(src.indexOf('const pad = n =>'), src.indexOf('/* ===================== Ende der übernommenen Leser'));
 const ctx = { TextDecoder, Uint8Array, DataView, Blob, Response, console }; vm.createContext(ctx);
-vm.runInContext(teil + '\n;this.L={xCsv,hvEsserCsv,hvHekatron,hvHertekCsv,hvHertekXlsx,lgCsvH,lgParse,lgXlsx,lgZeit,lgOrt,lgServerFmt,hvTypEsser,hvTypHekatron,hvTypHertek};', ctx);
+vm.runInContext(teil + '\n;this.L={xCsv,hvEsserCsv,hvHekatron,hvHertekCsv,hvHertekXlsx,lgCsvH,lgParse,lgXlsx,lgZeit,lgOrt,lgServerFmt,hvTypEsser,hvTypHekatron,hvTypHertek,hvEsserMelderservice,hvHertekSemikolon};', ctx);
 const L = ctx.L; let ok = 0, fehl = 0;
 const pruefe = (b, t) => { if (b) ok++; else { fehl++; console.log('FEHLER:', t); } };
 const bsp = n => readFileSync(new URL('beispieldaten/' + n, import.meta.url), n.includes('ereignis') ? 'latin1' : 'utf8');
@@ -59,5 +59,21 @@ pruefe(P && P.rows.length === 4 && P.rows[1][0] === '5' && P.rows[2][3] === 'Hal
 P = T.tabelleAllgemein([['MG', 'Melder', 'Typ', 'Baujahr'], ['1', '1', 'ORM', '44927'], ['1', '2', 'ORM', '2019']]);
 pruefe(P && P.einz && P.rows[1][5] === '01.2023' && P.rows[2][5] === '2019', 'Excel-Datumszahl als Melderalter');
 pruefe(T.typNorm('Signalgeber') === '' && T.typNorm('Freischaltelement') === 'FSE' && T.typNorm('Ansaugrauchmelder') === 'RAS', 'Typbegriffe');
+// 1.7.0 (F1): Teilnehmer und Topologie aus den echten Herstellerdateien
+{ const zahl = (P, r) => P.teilnehmer.filter(t => t.rolle === r).length;
+  let P = L.hvHekatron(bsp('hekatron_subscriberdata.csv'), null);
+  pruefe(P && P.teilnehmer && zahl(P, 'melder') === 213 && zahl(P, 'steuerung') === 17 && zahl(P, 'modul') === 1, 'Hekatron: Teilnehmer je Rolle ' + JSON.stringify(P && P.teilnehmer && ['melder', 'steuerung', 'modul', 'signalgeber'].map(r => zahl(P, r))));
+  const r1 = P.teilnehmer.filter(t => t.ring === '1');
+  pruefe(r1.length === 74 && r1.every(t => t.topologieSicher) && r1[0].pos === 1 && r1.every((t, i) => i === 0 || t.pos >= r1[i - 1].pos), 'Hekatron: Ring 1 mit 74 Teilnehmern, Positionen aus TZ/Ring/Pos, sicher');
+  pruefe(P.rows.length === 214, 'Hekatron: Melderzeilen unverändert (' + P.rows.length + ')');
+  P = L.hvEsserMelderservice(bsp('esser_melderservice.csv'));
+  pruefe(P && zahl(P, 'melder') === 259 && zahl(P, 'modul') === 3 && P.teilnehmer.every(t => t.topologieSicher), 'Esser Melderservice: Teilnehmer je Rolle ' + JSON.stringify(P && ['melder', 'modul'].map(r => zahl(P, r))));
+  const e = P.teilnehmer.find(t => t.ring === '113' && t.pos === 1); pruefe(e && e.mg === 87 && e.nr === 6 && e.typ === 'TDIFF', 'Esser: Leitung 113, KA 1 = MG 87/6');
+  pruefe(P.rows.length > 1 && P.einz, 'Esser Melderservice auch als Melderliste lesbar');
+  P = L.hvHertekSemikolon(bsp('hertek_teilnehmer.csv'));
+  pruefe(P && zahl(P, 'melder') === 211 && zahl(P, 'signalgeber') === 16 && zahl(P, 'modul') === 5 && P.teilnehmer.every(t => !t.topologieSicher), 'Hertek: Teilnehmer je Rolle, Topologie aus Adressreihenfolge ' + JSON.stringify(P && ['melder', 'signalgeber', 'modul'].map(r => zahl(P, r))));
+  const h = P.teilnehmer.filter(t => t.zentrale === '1' && t.ring === '1'); pruefe(h[0].adresse === '1' && h[0].pos === 1 && h[1].pos === 2, 'Hertek: pos nach Adresse');
+  P = L.hvHertekSemikolon('Knoten;Loop;Adresse;MG-Nr.;Teilnehmertext;Teilnehmertyp;Teilnehmer Info;Melder-Nr.\n1;1;74;45;;opt. Rauchmelder;2;3\n1;1;74.1;45;;Signalgeber;;\n1;1;75;45;;opt. Rauchmelder;2;4\n');
+  const sg = P && P.teilnehmer.find(t => t.adresse === '74.1'); pruefe(sg && sg.rolle === 'signalgeber' && sg.pos === 2, 'Hertek: Sub-Adresse 74.1 als Text erhalten, Signalgeber an 74'); }
 console.log(`Lesertests: ${ok} bestanden, ${fehl} fehlgeschlagen`);
 process.exit(fehl ? 1 : 0);
