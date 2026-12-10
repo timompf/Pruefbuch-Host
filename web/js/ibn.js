@@ -10,6 +10,7 @@ import * as MU from './messungui.js';
 import { melderListe, melderSetzen, melderErg } from './pruefung.js';
 import * as NO from './notizen.js';
 import * as CL from './checklisten.js';
+import * as KA from './katalogauto.js';
 import { kontrollBlock, klNurSetzen } from './kontrollliste.js';
 import { ibnAnlageAnsicht, listeEntwurf, entwurfGruppen, listenUebernahme } from './ibnanlage.js';
 import { inRev, revZeile, revKnopf, revFassungen, revSigFehlt, revAbschlussFelder, revSigBlock, sigAlt } from './revision.js';
@@ -62,11 +63,12 @@ export function listenEintraege(a, liste_, p = null) {
 const feld = id => 'i_' + id;
 
 export function ibnAnsicht(el, id, seite) {
-  const p = hol(id); PID = id;
+  let p = hol(id); PID = id;
   if (!p) { el.innerHTML = '<h1>Inbetriebnahme nicht gefunden</h1>'; return; }
   const a = hol(p.anlage);
   if (!a) return import('./pruefung.js').then(m => m.verwaist(el, p));      // Anlage gelöscht: beenden lassen statt Fehler
   if (p.status !== 'laufend') return abgeschlossen(el, p, a);
+  autoAbgleich(p, a); const p0 = p; p = hol(id) || p0;   // Matrix und Messung können sich seit dem letzten Aufbau geändert haben
   const L = reiter(p, a);
   const akt = L.find(x => x[0] === seite) ? seite : 'kopf', ix = L.findIndex(x => x[0] === akt);
   el.innerHTML = `<p class="pfad"><a href="#/">Übersicht</a> › <a href="#/anlage/${a.id}">${esc(F.anlageTitel(a))}</a> › ${esc(p.art)}</p>
@@ -81,16 +83,16 @@ export function ibnAnsicht(el, id, seite) {
 export function reiter(p, a) {
   const K = katalog(a), mt = p.art === 'Meldertausch', t = F.typInfo(a.typ), L = [['kopf', 'Übersicht']];
   for (const [k, n, nur] of ZUSATZ) if (!nur || nur(p, a)) L.push([k, n]);
-  if (!mt) K.abschnitte.forEach((s, i) => { if (!(s.liste === 'schall' && REITER.schallmessung)) L.push([s.id, s.t, i === 0 ? 'Prüfpunkte' : '']); });
+  if (!mt) K.abschnitte.forEach((s, i) => { if (!(s.liste === 'schall' && REITER.schallmessung) && !KA.schallAbschnittLeer(s, a.typ)) L.push([s.id, s.t, i === 0 ? 'Prüfpunkte' : '']); });   // Schallpunkte stehen im Reiter Schallmessung
   for (const [k, n, nur] of ZUSATZ_HINTEN) if (!nur || nur(p, a)) L.push([k, n, '']);
   L.push(['abschluss', 'Bericht']);
   return L;
 }
 /** Reiter-Darsteller: Schlüssel → (c, p, a, K) */
-export const REITER = { dokumentation: (c, p, a) => import('./dokumenteditor.js').then(m => m.dokListe(c, a, { p, kontext: () => dokKontext(p, m) })), schallmessung: (c, p) => MU.messAnsicht(c, p.id), plaene: (c, p, a) => import('./planeditor.js').then(m => { planKontext(m, p); m.planBibliothek(c, a.id, { rueck: `#/ibn/${p.id}/plaene` }); }), pruefung: (c, p, a) => melderPruefung(c, p, a), kopf: (c, p, a, K) => kopf(c, p, a, K), abschluss: (c, p, a, K) => abschluss(c, p, a, K), anlage: (c, p) => ibnAnlageAnsicht(c, p.id) };
+export const REITER = { dokumentation: (c, p, a) => import('./dokumenteditor.js').then(m => m.dokListe(c, a, { p, kontext: () => dokKontext(p, m) })), schallmessung: (c, p, a) => { MU.messAnsicht(c, p.id); schallPunkte(c, p, a); }, plaene: (c, p, a) => import('./planeditor.js').then(m => { planKontext(m, p); m.planBibliothek(c, a.id, { rueck: `#/ibn/${p.id}/plaene` }); }), pruefung: (c, p, a) => melderPruefung(c, p, a), kopf: (c, p, a, K) => kopf(c, p, a, K), abschluss: (c, p, a, K) => abschluss(c, p, a, K), anlage: (c, p) => ibnAnlageAnsicht(c, p.id) };
 /** weitere Reiter vor den Prüfpunkten bzw. danach: [Schlüssel, Name, nur(p, a)?] – Module tragen sich hier ein */
 export const ZUSATZ = [['plaene', 'Pläne', p => p.art !== 'Meldertausch'], ['anlage', 'Anlage'], ['pruefung', 'Prüfung', (p, a) => !!F.typInfo(a.typ).melder]];
-export const ZUSATZ_HINTEN = [['schallmessung', 'Schallmessung', (p, a) => p.art !== 'Meldertausch' && (F.typInfo(a.typ).melder || katalog(a).abschnitte.some(s => s.liste === 'schall'))], ['dokumentation', 'Dokumentation', p => p.art !== 'Meldertausch']];
+export const ZUSATZ_HINTEN = [['schallmessung', 'Schallmessung', (p, a) => p.art !== 'Meldertausch' && (F.typInfo(a.typ).melder || katalog(a).abschnitte.some(s => s.liste === 'schall' || s.p.some(x => KA.istSchall(a.typ, s.id, x[0]))))], ['dokumentation', 'Dokumentation', p => p.art !== 'Meldertausch']];
 /** offene Punkte je Zusatzreiter: Schlüssel → (p, a) => Zahl|null */
 export const OFFEN = { pruefung: (p, a) => { const E = melderErg(p); return melderListe(p, a).filter(m => !E[m.key]?.e).length; } };
 function beantwortet(x, w) { if (!w) return false; if (x[2] === 'w' || x[2] === 't' || x[2] === 'x') return String(w.wert ?? w.e ?? '').trim() !== ''; return !!String(w.e || '').trim(); }
@@ -204,17 +206,25 @@ A.noWeg = async el => { const k = 'no_' + el.dataset.id, n = hol(PID)[k]; if (n 
 A.ibKopf = el => { const W = { ...(hol(PID).ibk || {}) }; W[el.dataset.id] = el.value; speichere('pruefung', PID, { ibk: W }); };
 A.ibKopfM = el => { const W = { ...(hol(PID).ibk || {}) }, id = el.dataset.id; W[id] = $$(`[data-c="ibKopfM"][data-id="${id}"]:checked`).map(i => i.value); speichere('pruefung', PID, { ibk: W }); };
 
-function punktHtml(x, w = {}, pfad) {
+function punktHtml(x, w = {}, pfad, zu = null) {
   const [id, t, art, o = {}] = x, d = `data-p="${esc(pfad)}" data-id="${id}"`;
   let f = '';
+  // Freigabe 10.12.2026: Wert aus Matrix bzw. Messung; „manuell erfassen“ macht daraus Eingabefelder (ersetzen den automatischen Wert im Protokoll)
+  const auto = zu && !w.manuell, haken = zu ? `<label class="check ib-manuell"><input type="checkbox" data-c="ibManuell" ${d} ${w.manuell ? 'checked' : ''}> manuell erfassen</label>` : '';
+  if (auto) {
+    const quelle = zu.art === 'matrix' ? 'Melder-Matrix' : 'Messung';
+    const text = w.auto && (w.anz || w.e || w.wert) ? `${w.anz ? esc(w.anz) + ' × ' : ''}${w.wert ? esc(w.wert) + ' ' + esc(o.e || '') : ''}<span class="${w.e === 'Nicht OK' ? 'rot' : ''}">${esc(w.e || (w.wert ? '' : 'noch offen'))}</span>` : `<span class="mut">${zu.art === 'matrix' ? ((zu.codes || []).length || zu.muster ? 'keine Melder dieses Typs in der Matrix' : 'Meldertyp nicht eindeutig') : (zu.regel ? 'noch keine passende Messung' : 'nicht aus der Messung ableitbar')} – manuell erfassen</span>`;
+    return `<div class="ibzeile ib-auto ${w.e === 'Nicht OK' || aussen(x, w.wert) ? 'mangel' : beantwortet(x, w) ? 'ok' : ''}" data-auto="${id}"><div class="pname">${esc(t)}<small class="mut">aus der ${quelle}</small>${o.q ? `<small class="quelle">${esc(o.q)}</small>` : ''}</div>
+      <div class="ibfeld"><span class="autowert">${text}</span>${w.auto && w.bem ? ` <small class="mut">${esc(w.bem)}</small>` : ''}${haken}</div></div>`;
+  }
   if (art === 'p' || art === 'a') f = `${art === 'a' ? `<input class="anz" inputmode="numeric" placeholder="Anzahl" value="${esc(w.anz || '')}" data-c="ibWert" data-f="anz" ${d}>` : ''}
     ${['OK', 'Nicht OK'].map(e => `<button class="b mini ${w.e === e ? (e === 'OK' ? 'gruen' : 'rot') : ''}" data-a="ibOk" data-e="${e}" ${d}>${e}</button>`).join('')}
     <input class="anders" placeholder="anderes Ergebnis (z. B. entfällt)" value="${esc(w.e && !['OK', 'Nicht OK'].includes(w.e) ? w.e : '')}" data-c="ibWert" data-f="e" ${d}>`;
   else if (art === 'w') f = `<input class="wert ${aussen(x, w.wert) ? 'rot' : ''}" inputmode="decimal" value="${esc(w.wert || '')}" data-c="ibWert" data-f="wert" ${d}> ${esc(o.e || '')}${o.min != null || o.max != null ? ` <small class="mut">(${o.min != null ? '≥ ' + o.min : ''}${o.min != null && o.max != null ? ', ' : ''}${o.max != null ? '≤ ' + o.max : ''})</small>` : ''}`;
   else if (art === 'x') f = `<select data-c="ibWert" data-f="wert" ${d}><option value="">–</option>${o.o.map(v => `<option ${w.wert === v ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select>`;
   else f = `<input value="${esc(w.wert || '')}" data-c="ibWert" data-f="wert" ${d}>`;
-  return `<div class="ibzeile ${w.e === 'Nicht OK' || aussen(x, w.wert) ? 'mangel' : beantwortet(x, w) ? 'ok' : ''}"><div class="pname">${esc(t)}${o.h ? `<small class="mut">${esc(o.h)}</small>` : ''}${o.q ? `<small class="quelle">${esc(o.q)}</small>` : ''}</div>
-    <div class="ibfeld">${f}<input class="pbem" placeholder="Bemerkung" value="${esc(w.bem || '')}" data-c="ibWert" data-f="bem" ${d}></div></div>`;
+  return `<div class="ibzeile ${w.e === 'Nicht OK' || aussen(x, w.wert) ? 'mangel' : beantwortet(x, w) ? 'ok' : ''}"${zu ? ` data-manuell="${id}"` : ''}><div class="pname">${esc(t)}${o.h ? `<small class="mut">${esc(o.h)}</small>` : ''}${o.q ? `<small class="quelle">${esc(o.q)}</small>` : ''}</div>
+    <div class="ibfeld">${f}<input class="pbem" placeholder="Bemerkung" value="${esc(w.bem || '')}" data-c="ibWert" data-f="bem" ${d}>${haken}</div></div>`;
 }
 const aussen = (x, v) => { const o = x[3] || {}, z = zahl(v); return x[2] === 'w' && isFinite(z) && ((o.min != null && z < o.min) || (o.max != null && z > o.max)); };
 function abschnitt(c, p, a, s) {
@@ -230,7 +240,7 @@ function abschnitt(c, p, a, s) {
     const E = listenEintraege(a, s.liste, p);
     html += E.length ? E.map(e => `<details class="block" open><summary>${esc(e.name)}${e.n ? ` <small class="mut">${esc(F.akkuName(e.n))} ${e.n.anz ? e.n.anz + ' × ' : ''}${e.n.ah ? e.n.ah + ' Ah' : ''}</small>` : ''}</summary>${s.p.map(x => punktHtml(x, W[e.key]?.[x[0]], `${s.id}|${e.key}`)).join('')}
       ${s.liste === 'netzteile' ? netzRechnung(e.n, W[e.key]) : ''}</details>`).join('') : `<p class="leer">Keine Einträge. <a class="b klein" href="#/ibn/${p.id}/anlage">＋ Neu im Entwurf</a></p>`;
-  } else html += s.p.map(x => punktHtml(x, W[x[0]], s.id)).join('') + `<button class="b klein" data-a="ibAlleOk" data-s="${s.id}">Alle offenen Prüfpunkte: OK</button>`;
+  } else html += s.p.filter(x => !KA.istSchall(a.typ, s.id, x[0])).map(x => punktHtml(x, W[x[0]], s.id, KA.zuordnung(a.typ, s.id, x))).join('') + `<button class="b klein" data-a="ibAlleOk" data-s="${s.id}">Alle offenen Prüfpunkte: OK</button>`;
   c.innerHTML = html;
   c.dataset.s = s.id;
 }
@@ -244,9 +254,38 @@ function setzeWert(pfad, id, f, v) {
   ziel[id] = { ...(ziel[id] || {}), [f]: v };
   speichere('pruefung', PID, { [feld(sid)]: W });
 }
+A.ibManuell = el => { const [sid] = el.dataset.p.split('|'), p = hol(PID), W = { ...(p[feld(sid)] || {}) }, w = { ...(W[el.dataset.id] || {}) };
+  if (el.checked) { w.manuell = true; delete w.auto; } else { delete w.manuell; w.auto = true; }   // Häkchen: automatische Werte werden zu Eingabewerten; ohne: wieder aus Matrix/Messung
+  W[el.dataset.id] = w; speichere('pruefung', PID, { [feld(sid)]: W }); autoAbgleich(hol(PID), hol(p.anlage)); UI.neuZeichnen(); };
+/** Automatische Werte (Matrix, Messung) in die Prüfpunkte schreiben – nur, wo nicht „manuell erfassen“ gesetzt ist; speichert nur Änderungen */
+export function autoAbgleich(p, a) {
+  if (!p || !a || p.status !== 'laufend' || p.art === 'Meldertausch') return;
+  const K = katalog(a), M = melderListe(p, a), E = melderErg(p), MS = MU.messpunkte(p.id, 'schall'), MT = MU.messpunkte(p.id, 'stipa'), aend = {};
+  for (const s of K.abschnitte) {
+    if (s.liste) continue;
+    const W = p[feld(s.id)] || {}; let neu = null;
+    for (const x of s.p) {
+      const zu = KA.zuordnung(a.typ, s.id, x); if (!zu) continue;
+      const w = W[x[0]] || {}; if (w.manuell) continue;
+      const v = zu.art === 'matrix' ? KA.matrixWert(zu, M, E) : KA.schallWert(zu.regel, MS, MT);
+      const soll = v ? { ...(zu.art === 'matrix' ? { anz: v.anz } : {}), ...(v.e !== undefined ? { e: v.e } : {}), ...(v.wert !== undefined ? { wert: v.wert } : {}), ...(v.bem ? { bem: v.bem } : {}), auto: true } : {};
+      const alt = Object.fromEntries(Object.entries(w).filter(([k]) => ['anz', 'e', 'wert', 'bem', 'auto'].includes(k)));
+      if (JSON.stringify(alt) !== JSON.stringify(soll)) { neu = neu || { ...W }; neu[x[0]] = soll; }
+    }
+    if (neu) aend[feld(s.id)] = neu;
+  }
+  if (Object.keys(aend).length) speichere('pruefung', p.id, aend);
+}
+/** Reiter Schallmessung: die Schallpunkte des Katalogs, aus den Messpunkten ausgefüllt */
+function schallPunkte(c, p, a) {
+  const K = katalog(a), Z = K.abschnitte.flatMap(s => s.liste ? [] : s.p.filter(x => KA.istSchall(a.typ, s.id, x[0])).map(x => [s, x]));
+  if (!Z.length) return;
+  c.insertAdjacentHTML('beforeend', `<div class="karte" id="ib-schallpunkte"><h3>Prüfpunkte der Schallmessung</h3><p class="mut klein">Aus den Messpunkten ausgefüllt, soweit die Messung sie belegt. „manuell erfassen“ ersetzt den Wert im Protokoll.</p>
+    ${Z.map(([s, x]) => punktHtml(x, (p[feld(s.id)] || {})[x[0]], s.id, KA.zuordnung(a.typ, s.id, x))).join('')}</div>`);
+}
 A.ibOk = el => { const p = hol(PID), [sid, key] = el.dataset.p.split('|'), W = p[feld(sid)] || {}, cur = (key ? W[key]?.[el.dataset.id] : W[el.dataset.id])?.e; setzeWert(el.dataset.p, el.dataset.id, 'e', cur === el.dataset.e ? '' : el.dataset.e); UI.neuZeichnen(); };
 A.ibWert = el => { setzeWert(el.dataset.p, el.dataset.id, el.dataset.f, el.value.trim()); if (el.dataset.f !== 'bem') UI.neuZeichnen(); };
-A.ibAlleOk = el => { const p = hol(PID), a = hol(p.anlage), s = katalog(a).abschnitte.find(x => x.id === el.dataset.s), W = { ...(p[feld(s.id)] || {}) }; for (const x of s.p) if ((x[2] === 'p' || x[2] === 'a') && !W[x[0]]?.e) W[x[0]] = { ...(W[x[0]] || {}), e: 'OK' }; speichere('pruefung', PID, { [feld(s.id)]: W }); UI.neuZeichnen(); };
+A.ibAlleOk = el => { const p = hol(PID), a = hol(p.anlage), s = katalog(a).abschnitte.find(x => x.id === el.dataset.s), W = { ...(p[feld(s.id)] || {}) }; for (const x of s.p) if ((x[2] === 'p' || x[2] === 'a') && !W[x[0]]?.e && !(KA.zuordnung(a.typ, s.id, x) && !W[x[0]]?.manuell)) W[x[0]] = { ...(W[x[0]] || {}), e: 'OK' }; speichere('pruefung', PID, { [feld(s.id)]: W }); UI.neuZeichnen(); };
 const schallFeld = () => { const sid = $('#iinhalt').dataset.s; return [sid, JSON.parse(JSON.stringify(hol(PID)[feld(sid)] || {}))]; };
 A.ibSchallNeu = () => { const [sid, W] = schallFeld(); W.raeume = [...(W.raeume || []), { raum: '', soll: '65', ist: '' }]; speichere('pruefung', PID, { [feld(sid)]: W }); UI.neuZeichnen(); };
 A.ibSchall = el => { const [sid, W] = schallFeld(); W.raeume[+el.dataset.i][el.dataset.f] = el.value; speichere('pruefung', PID, { [feld(sid)]: W }); };
@@ -259,7 +298,7 @@ export function ibnMaengel(p, a) {
   for (const s of K.abschnitte) {
     const W = p[feld(s.id)] || {};
     if (s.liste === 'schall') { for (const r of W.raeume || []) if (zahl(r.ist) < zahl(r.soll)) out.push({ text: `Schallpegel zu gering: ${r.raum || 'Raum'} ${r.ist} dB(A), gefordert ${r.soll} dB(A)`, bezug: { typ: 'frei', label: 'Schallmessung' } }); continue; }
-    const pruefe = (w, x, wo) => { if (!w) return; if (w.e === 'Nicht OK') out.push({ text: `${x[1]}: Nicht OK${w.bem ? ' – ' + w.bem : ''}`, bezug: { typ: 'frei', label: wo } }); if (aussen(x, w.wert)) out.push({ text: `${x[1]}: Messwert ${w.wert} ${x[3]?.e || ''} außerhalb der Grenze`, bezug: { typ: 'frei', label: wo } }); };
+    const pruefe = (w, x, wo) => { if (!w || w.auto) return; if (w.e === 'Nicht OK') out.push({ text: `${x[1]}: Nicht OK${w.bem ? ' – ' + w.bem : ''}`, bezug: { typ: 'frei', label: wo } }); if (aussen(x, w.wert)) out.push({ text: `${x[1]}: Messwert ${w.wert} ${x[3]?.e || ''} außerhalb der Grenze`, bezug: { typ: 'frei', label: wo } }); };
     if (s.liste) for (const e of listenEintraege(a, s.liste, p)) {
       for (const x of s.p) pruefe(W[e.key]?.[x[0]], x, `${s.t} – ${e.name}`);
       if (s.liste === 'netzteile') { const w = W[e.key] || {}, nn = { ...e.n, ul: w.ul?.wert || e.n.ul, ir: w.ir?.wert || e.n.ir, ia: w.ia?.wert || e.n.ia }, h = F.stunden(nn); if (h !== null && zahl(e.n.din) && h < zahl(e.n.din)) out.push({ text: `Überbrückungszeit ${komma(h, 1)} h unter gefordert ${e.n.din} h`, bezug: { typ: 'netz', id: e.key, label: 'Netzteil ' + e.name } }); }
@@ -281,13 +320,14 @@ function abschluss(c, p, a, K) {
     ${revSigBlock('pruefung', p)}<div class="knopfreihe"><button class="b" data-a="ibVorschau">Protokoll ansehen</button><button class="b primaer" data-a="ibAbschliessen">Inbetriebnahme abschließen</button></div>`;
   $$('#ibab [data-k]').forEach(i => i.addEventListener('change', () => speichere('pruefung', PID, { [i.dataset.k]: i.value })));
 }
-A.ibVorschau = () => pruefungDrucken(hol(PID), false);
+A.ibVorschau = () => { const q = hol(PID); autoAbgleich(q, hol(q.anlage)); pruefungDrucken(hol(PID), false); };
 A.ibVerwerfen = async () => {
   const g = await dialog('Inbetriebnahme abbrechen', `<p>Der Stand bleibt als „abgebrochen“ zur Ansicht erhalten und lässt sich nicht fortsetzen.</p>${felder([['grund', 'Grund (freiwillig)', 'text']])}`, { okText: 'Abbrechen', abbrechen: 'Zurück', beiOk: d => lesen(d).grund || '–' });
   if (!g) return; const p = hol(PID);
   speichere('pruefung', PID, { status: 'abgebrochen', abgebrochen: { grund: g, zeit: jetztIso(), von: S.benutzer.name } }); location.hash = `#/anlage/${p.anlage}/pruefungen`;
 };
 A.ibAbschliessen = async () => {
+  { const q = hol(PID); autoAbgleich(q, hol(q?.anlage)); }   // Werte aus Matrix und Messung auf den letzten Stand
   const p = hol(PID), a = hol(p.anlage);
   if (!p.ergebnis) { toast('Bitte zuerst das Ergebnis wählen.', 'fehler'); return; }
   if (revSigFehlt(p)) { toast('Die Revision braucht eine neue Unterschrift des Technikers.', 'fehler'); return; }
