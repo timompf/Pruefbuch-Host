@@ -10,7 +10,7 @@ import { revMarke, inRev } from './revision.js';
 const PLAUS_AUF = new Set();
 document.addEventListener('toggle', e => { const d = e.target; if (d.dataset?.plaus) d.open ? PLAUS_AUF.add(d.dataset.plaus) : PLAUS_AUF.delete(d.dataset.plaus); }, true);
 
-const REITER = [['uebersicht', 'Übersicht'], ['technik', 'Anlagentechnik'], ['matrix', 'Steuermatrix'], ['pruefungen', 'Prüfungen'], ['maengel', 'Mängel'], ['termine', 'Termine'],
+const REITER = [['uebersicht', 'Übersicht'], ['technik', 'Anlagentechnik'], ['plaene', 'Pläne'], ['matrix', 'Steuermatrix'], ['pruefungen', 'Prüfungen'], ['maengel', 'Mängel'], ['termine', 'Termine'],
   ['vorgaenge', 'Vorgänge'], ['dokumente', 'Dokumente'], ['ereignisse', 'Ereignisse']];      // Vorgänge = Notizen, Aufträge, Einsätze (seit 1.5.4 ein Reiter)
 let AID = '';
 
@@ -29,7 +29,7 @@ export function anlageAnsicht(el, id, reiter, unter) {
     <div class="seitenlayout"><nav class="seitenmenue" aria-label="Bereiche der Anlage">${reiterListe.map(([k, n]) => `<a href="#/anlage/${id}/${k}" class="${k === reiter ? 'aktiv' : ''}">${n}${k === 'maengel' && mg ? ` <span class="marke rot">${mg}</span>` : ''}</a>`).join('')}</nav>
     <section class="inhalt" id="ainhalt"></section></div>`;
   const c = $('#ainhalt');
-  ({ uebersicht, technik, matrix, pruefungen, maengel, termine, vorgaenge, dokumente, ereignisse }[reiter] || uebersicht)(c, a, unter);
+  ({ uebersicht, technik, matrix, pruefungen, maengel, termine, vorgaenge, dokumente, ereignisse, plaene: (c2, a2) => import('./planeditor.js').then(m => { m.kontextSetzen({ melder: aid => F.melderVon(hol(aid)).map(x => ({ key: x.key, art: x.art, ort: x.ort })), geprueft: aid => new Set(F.jahresStand(aid, +heute().slice(0, 4)).keys()) }); m.planBibliothek(c2, a2.id, { rueck: `#/anlage/${a2.id}/plaene` }); }) }[reiter] || uebersicht)(c, a, unter);
 }
 
 // ---------------------------------------------------------------- Übersicht

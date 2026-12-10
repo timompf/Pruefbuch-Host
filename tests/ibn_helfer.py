@@ -73,5 +73,15 @@ def ibn_starten(pg, aid="a1", url=None):
     """IBN über die Oberfläche der Anlage starten → Kennung der Prüfung."""
     pg.evaluate("async aid => { const m = await import('./js/ibn.js'); m.ibnStarten(aid); }", aid)
     pg.wait_for_selector("dialog[open]"); ok(pg)
-    pg.wait_for_function("location.hash.startsWith('#/ibn/')")
+    warte(pg, "location.hash.startsWith('#/ibn/')")
     return pg.evaluate("location.hash.split('/')[2]")
+
+
+def warte(pg, ausdruck, timeout=10000):
+    """Wartet, bis ausdruck (JavaScript) im Browser wahr ist. Ersatz für wait_for_function: die Oberfläche verbietet eval (CSP)."""
+    ende = time.time() + timeout / 1000
+    while time.time() < ende:
+        if pg.evaluate("() => !!(%s)" % ausdruck):
+            return True
+        time.sleep(0.1)
+    raise TimeoutError("Bedingung nicht erfüllt: " + ausdruck)

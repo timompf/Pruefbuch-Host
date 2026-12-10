@@ -85,9 +85,9 @@ export function reiter(p, a) {
   return L;
 }
 /** Reiter-Darsteller: Schlüssel → (c, p, a, K) */
-export const REITER = { pruefung: (c, p, a) => melderPruefung(c, p, a), kopf: (c, p, a, K) => kopf(c, p, a, K), abschluss: (c, p, a, K) => abschluss(c, p, a, K), anlage: (c, p) => ibnAnlageAnsicht(c, p.id) };
+export const REITER = { plaene: (c, p, a) => import('./planeditor.js').then(m => { planKontext(m, p); m.planBibliothek(c, a.id, { rueck: `#/ibn/${p.id}/plaene` }); }), pruefung: (c, p, a) => melderPruefung(c, p, a), kopf: (c, p, a, K) => kopf(c, p, a, K), abschluss: (c, p, a, K) => abschluss(c, p, a, K), anlage: (c, p) => ibnAnlageAnsicht(c, p.id) };
 /** weitere Reiter vor den Prüfpunkten bzw. danach: [Schlüssel, Name, nur(p, a)?] – Module tragen sich hier ein */
-export const ZUSATZ = [['anlage', 'Anlage'], ['pruefung', 'Prüfung', (p, a) => !!F.typInfo(a.typ).melder]];
+export const ZUSATZ = [['plaene', 'Pläne', p => p.art !== 'Meldertausch'], ['anlage', 'Anlage'], ['pruefung', 'Prüfung', (p, a) => !!F.typInfo(a.typ).melder]];
 export const ZUSATZ_HINTEN = [];
 /** offene Punkte je Zusatzreiter: Schlüssel → (p, a) => Zahl|null */
 export const OFFEN = { pruefung: (p, a) => { const E = melderErg(p); return melderListe(p, a).filter(m => !E[m.key]?.e).length; } };
@@ -135,6 +135,8 @@ function melderPruefung(c, p, a) {
     ${M.length ? '' : `<p class="leer">Noch kein Melder im Prüfumfang. Lege Melder im Reiter <a href="#/ibn/${p.id}/anlage">Anlage</a> an, importiere sie oder hole Bestandsmelder in die Inbetriebnahme.</p>`}<div id="ip-zusatz"></div>`;
   PRUEF_ZUSATZ.forEach(f => f($('#ip-zusatz'), p, a));
 }
+/** Plan-Kontext der IBN: Melder aus dem Entwurf, geprüft = Ergebnisse dieser Prüfung */
+export function planKontext(m, p) { m.kontextSetzen({ melder: () => { const q = hol(p.id), a = hol(q.anlage); return ENT.melderDesEntwurfs(ENT.entwurfMitBestand(q, a.gruppen)).map(x => ({ key: x.key, art: x.art, ort: x.ort })); }, geprueft: () => new Set(Object.entries(melderErg(hol(p.id))).filter(([, e]) => e?.e === 'ok').map(([k]) => k)) }); }
 /** Erweiterungen des Prüfreiters (Kontrollliste A6): Knöpfe und Blöcke */
 export const PRUEF_KNOEPFE = [], PRUEF_ZUSATZ = [(el, p, a) => kontrollBlock(el, p, melderListe(p, a).map(m => m.key))];
 klNurSetzen((p, a) => p.art === 'Inbetriebnahme' || p.art === 'Meldertausch' ? melderListe(p, a).map(m => m.key) : null);
@@ -287,6 +289,7 @@ A.ibAbschliessen = async () => {
   if (p.ibk?.k08 && !a.firmware) speichere('anlage', a.id, { firmware: p.ibk.k08 });
   const revF = revAbschlussFelder(p);
   if (inRev(p)) { const U = { ...(p.unterschriften || {}) }; for (const r of Object.keys(U)) if (sigAlt(p, U[r])) delete U[r]; revF.unterschriften = U; }
+  if (p.art === 'Inbetriebnahme') { const PE = await import('./planeditor.js'); if (PE.planeVon(a.id).length) speichere('pruefung', p.id, { planstand: PE.planstandKopieren(a.id, `Inbetriebnahme ${de(p.datum)}`) }); }   // Planstand als nicht bearbeitbare Kopie für die Dokumentation
   speichere('pruefung', p.id, { ...revF, status: 'abgeschlossen', abgeschlossen: jetztIso(), neueMaengel: [...(inRev(p) ? p.neueMaengel || [] : []), ...neu] });
   speichere('pruefung', p.id, { protokoll: ibnHtml(hol(p.id)) });
   if (p.auftrag) { const n = (await import('./auftragsbuch.js')).nachweiseAusBericht(p.auftrag, { anlage: a.id, tage: p.tage || [p.datum], nr: p.id }); if (n) toast(`${mehrzahl(n, 'Buchung', 'Buchungen')} des Auftrags als nachgewiesen gekennzeichnet.`); }
