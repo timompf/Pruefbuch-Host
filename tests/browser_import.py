@@ -17,6 +17,13 @@ SHOTS = "/tmp/import-shots"; os.makedirs(SHOTS, exist_ok=True)
 KW = "Kein Wartungsvertrag"
 
 
+
+def okd(o):
+    """(erster) Kunde eines Objekts – seit 1.8.0 als Verbindung kr_<kunde> = {kunde, rolle, protokolle}, früher Feld kunde."""
+    o = o or {}
+    v = sorted(x["kunde"] for k, x in o.items() if k.startswith("kr_") and isinstance(x, dict) and x.get("kunde"))
+    return v[0] if v else o.get("kunde")
+
 def gut(text):
     gut_n[0] += 1
     print("  ok  ", text, flush=True)
@@ -575,14 +582,14 @@ def a_klaerung(ctx, st):
     t = kl_aktion(pg, "zusammen", ["Anschrift bleibt", "Kürzel", "Techniker"])
     D = kl_daten(pg); f = D["kl"][F["kaelte"]["id"]]
     pruef(D["k"]["kk1"]["strasse"] == "Lindenallee 5" and D["k"]["kk1"]["ort"] == "Hannover" and D["k"]["kk1"].get("kz") == "KLK", "Zusammenführen: Anschrift ohne ausdrückliche Wahl unverändert, Kürzel (eigener Wert) übernommen", D["k"]["kk1"])
-    pruef(D["a"]["ka1"]["techniker"] == "Anna Admin" and len([a for a in D["a"].values() if D["o"].get(a.get("objekt"), {}).get("kunde") == "kk1"]) == 1, "Zeile beim vorhandenen Kunden übernommen (Techniker), keine zweite Anlage", D["a"]["ka1"])
+    pruef(D["a"]["ka1"]["techniker"] == "Anna Admin" and len([a for a in D["a"].values() if okd(D["o"].get(a.get("objekt"))) == "kk1"]) == 1, "Zeile beim vorhandenen Kunden übernommen (Techniker), keine zweite Anlage", D["a"]["ka1"])
     pruef(f["status"] == "erledigt" and f["entscheidung"]["aktion"] == "zusammen" and f["verlauf"][-1]["von"] == "Anna Admin" and "Zusammengeführt" in f["verlauf"][-1]["was"], "Fall erledigt, Verlauf (wer, was)", f["verlauf"][-1])
     pruef(pg.locator("#kl-entschieden").count() == 1 and "Zusammengeführt" in pg.locator("#kl-verlauf").inner_text() and pg.locator("#kl-aktionen").count() == 0, "Fallansicht zeigt Entscheidung und Verlauf")
     # --- Fall 2: Kunde „ähnlicher Name“ – Nur Import übernehmen
     pg.goto(URL + "/#/vorgaenge/klaerung/" + F["kranich"]["id"]); pg.wait_for_timeout(500)
     kl_aktion(pg, "rechts", ["Neuer Kunde", "ausgeblendet", "gekündigt"])
     D = kl_daten(pg); kn = [k for k in D["k"].values() if k["name"] == "Kranich Bau"]
-    pruef(len(kn) == 1 and kn[0]["nr"] == "8192" and any(a.get("anr") == "8291" and D["o"][a["objekt"]]["kunde"] == kn[0]["id"] for a in D["a"].values()), "Nur Import übernehmen: neuer Kunde mit Anlage", kn)
+    pruef(len(kn) == 1 and kn[0]["nr"] == "8192" and any(a.get("anr") == "8291" and okd(D["o"][a["objekt"]]) == kn[0]["id"] for a in D["a"].values()), "Nur Import übernehmen: neuer Kunde mit Anlage", kn)
     pruef(D["k"]["kk2"].get("ausgeblendet", {}).get("behalten") == (kn[0]["id"] if kn else None) and D["a"]["ka2"]["vertrag"] == KW and D["a"]["ka2"].get("gekuendigt", {}).get("vorher", {}).get("vertrag") == "Basis", "vorhandener Kunde ausgeblendet, Anlage gekündigt mit Vermerk", [D["k"]["kk2"].get("ausgeblendet"), D["a"]["ka2"]["vertrag"]])
     pruef(not pg.evaluate("async () => (await import('/js/fach.js')).kundeSichtbar('kk2')"), "ausgeblendeter Kunde nicht in Übersicht/Suchfenster")
     # --- Fall 3: Anlage „gleiche ANr, anderer Typ“ – Bearbeiten-Dialog aus der Fallansicht, dann Beide behalten
@@ -625,7 +632,7 @@ def a_klaerung(ctx, st):
     L, R = fk["kandidaten"]
     kl_aktion(pg, "zusammen", ["zusammengeführt in", "Objekt"])
     D = kl_daten(pg)
-    pruef(D["k"][R].get("zusammengefuehrt", {}).get("in") == L and not any(o["kunde"] == R for o in D["o"].values()) and D["k"][R]["nr"] in D["k"][L].get("nrs", []), "Bestandskunden zusammengeführt: Objekte übergegangen, Nr. übernommen, Quelle markiert", [D["k"][L], D["k"][R]])
+    pruef(D["k"][R].get("zusammengefuehrt", {}).get("in") == L and not any(okd(o) == R for o in D["o"].values()) and D["k"][R]["nr"] in D["k"][L].get("nrs", []), "Bestandskunden zusammengeführt: Objekte übergegangen, Nr. übernommen, Quelle markiert", [D["k"][L], D["k"][R]])
     pruef(R in D["k"] and not pg.evaluate("async ([r]) => (await import('/js/fach.js')).kundeSichtbar(r)", [R]), "zusammengeführter Kunde erhalten, aber ausgeblendet")
     pg.goto(URL + "/#/kunde/" + R); pg.wait_for_timeout(400)
     pruef(pg.locator("#kd-zusammengefuehrt a").count() == 1, "Kundenseite des zusammengeführten Kunden verweist auf das Ziel")
@@ -684,8 +691,8 @@ def tl_kanon(b, ohne):
         while i in K and K[i].get("zusammengefuehrt") and n < 10: i = K[i]["zusammengefuehrt"]["in"]; n += 1
         return K[i]["name"] if i in K else "?" + str(i)
     ks = sorted((x["name"], str(x.get("nr") or ""), ",".join(sorted(map(str, x.get("nrs") or []))), x.get("strasse") or "", x.get("plz") or "", x.get("ort") or "") for x in K.values() if not x.get("zusammengefuehrt"))
-    os_ = sorted((kunde(x["kunde"]), x["name"], x.get("strasse") or "", x.get("plz") or "", x.get("ort") or "") for x in O.values())
-    an = sorted((kunde(O[x["objekt"]]["kunde"]) if x.get("objekt") in O else "?", O.get(x.get("objekt"), {}).get("name", "?"), str(x.get("anr") or ""), x["typ"], x.get("vertrag") or "",
+    os_ = sorted((kunde(okd(x)), x["name"], x.get("strasse") or "", x.get("plz") or "", x.get("ort") or "") for x in O.values())
+    an = sorted((kunde(okd(O[x["objekt"]])) if x.get("objekt") in O else "?", O.get(x.get("objekt"), {}).get("name", "?"), str(x.get("anr") or ""), x["typ"], x.get("vertrag") or "",
                  bool(x.get("ehemalig")), bool(x.get("gekuendigt")), x.get("techniker") or "", str(x.get("intervall"))) for x in A)
     kl = sorted((x.get("art") or "", x.get("grund") or "", x.get("status") or "") for x in b["kl"] if x["id"] not in ohne and x.get("status") != "erledigt")
     return {"kunden": ks, "objekte": os_, "anlagen": an, "kuendigungen": len([x for x in A if x.get("gekuendigt")]), "klaerung": kl}

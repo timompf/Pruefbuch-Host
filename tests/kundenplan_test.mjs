@@ -46,6 +46,14 @@ const db2 = DB({ kunden: [{ id: 'k1', name: 'Alpha GmbH', nr: '100', strasse: 'W
 p = kundenPlanen([H, z('Alpha GmbH', '100', 'Haus A', { wint: '12', wzj: '120', tech: 'MUELLER JOERG', vertrag: 'Premiumvertrag', anr: '10357', fab: 'Esser' })], {}, db2);
 pruefe(p.zeilen[0].status === 'vorhanden' && p.summe.anlagenVorhanden === 1, 'identischer Zweitimport: nichts geändert');
 pruefe(p.nichtInListeAnlagen.length === 1 && p.nichtInListeAnlagen[0].id === 'a9', 'nicht mehr in der Liste: RWA vorgeschlagen');
+// 1.8.0 Stammdaten: Objekt mit mehreren Kunden (kunden[]), Vertragskunde an der Anlage
+{ const dbM = DB({ kunden: [{ id: 'kE', name: 'Eigen AG', nr: '900', strasse: 'Ring 1', plz: '30159', ort: 'Hannover' }, { id: 'k1', name: 'Alpha GmbH', nr: '100', strasse: 'Weg 1', plz: '30159', ort: 'Hannover' }],
+    objekte: [{ id: 'o1', kunden: ['kE', 'k1'], kunde: 'kE', name: 'Haus A', strasse: 'Weg 1', plz: '30159', ort: 'Hannover', zone: '3' }],
+    anlagen: [{ id: 'a1', objekt: 'o1', kunde: 'k1', typ: 'BMA', anr: '10357', techniker: 'Jörg Müller', vertrag: 'Premium', zeit: 2, soll: [false, false, false, true], hersteller: 'Esser' }] });
+  const pm = kundenPlanen([H, z('Alpha GmbH', '100', 'Haus A', { wint: '12', wzj: '120', tech: 'MUELLER JOERG', vertrag: 'Premiumvertrag', anr: '10357', fab: 'Esser' })], {}, dbM);
+  pruefe(pm.zeilen[0].status === 'vorhanden' && pm.summe.anlagenVorhanden === 1, '1.8.0: Anlage im Objekt mehrerer Kunden beim Vertragskunden erkannt ' + pm.zeilen[0].status);
+  const pn = kundenPlanen([H, z('Alpha GmbH', '100', 'Haus A', { wint: '12', typ: 'Einbruchmeldeanlage', anr: 'E-1' })], {}, dbM);
+  pruefe(pn.zeilen[0].ob[0].objektDb === 'o1', '1.8.0: neue Anlage kommt in das verbundene Objekt des Kunden (nicht nur des ersten Kunden) ' + JSON.stringify(pn.zeilen[0].ob[0].objektDb)); }
 p = kundenPlanen([H, z('Alpha GmbH', '100', 'Haus A', { wint: '6', wzj: '180', tech: 'Anna Fischer', anr: '10357', fab: 'Hekatron' })], {}, db2);
 const f = p.zeilen[0].ob[0].diff.map(d => d.k);
 pruefe(p.zeilen[0].status === 'geaendert' && ['techniker', 'zeit', 'soll', 'hersteller'].every(k => f.includes(k)) && !f.includes('vertrag'), `Änderungen erkannt, leerer Vertrag ändert nichts (${f})`);

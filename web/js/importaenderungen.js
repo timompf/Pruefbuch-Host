@@ -11,6 +11,7 @@
 //   in wahl.kuendigungDatei steht (ausdrücklich bestätigt) und nicht in wahl.aenderungAus
 import { OHNE_VERTRAG, mitVertrag, kuendigVermerk as vermerk, kuendigung } from './vertrag.js';
 import { anrKern, adresse, adrVergleich } from './abgleich.js';
+import * as ST from './stamm.js';
 
 export const WAHL_KUNDE = 'kunde';
 export const ZAHLEN = ['kundenNeu', 'kundenGeaendert', 'kundenUmbenannt', 'objekteNeu', 'objekteGeaendert', 'anlagenNeu', 'anlagenGeaendert', 'kuendigungenDatei', 'kuendigungenVorschlag', 'reaktivierungen', 'klaerungenNeu', 'klaerungenAktualisiert', 'klaerungenWiederOffen', 'typen'];
@@ -118,7 +119,7 @@ export function aenderungenAus(P, wahl = {}, ctx = {}) {
   let anrIdx = null;   // Bestandsanlagen je ANr (einmal gelesen)
   const bestandMitAnr = k => { if (!anrIdx) { anrIdx = new Map(); for (const a of alle('anlage')) { if (a.zusammengefuehrt || !anrKern(a.anr)) continue; const x = anrR(a.anr); if (!anrIdx.has(x)) anrIdx.set(x, []); anrIdx.get(x).push(a.id); } } return k ? anrIdx.get(k) || [] : []; };   // neuAnlage: `${zeile}|${typ}` → Kennung der in diesem Import angelegten Anlage
   const objektVon = (kid, bez) => {   // vorhandenes Objekt des Kunden mit gleichem Namen (wie bisher: ohne Satzzeichen, klein)
-    if (!objIdx) { objIdx = new Map(); for (const o of alle('objekt')) { const k = `${o.kunde}|${normO(o.name)}`; if (!objIdx.has(k)) objIdx.set(k, o.id); } }
+    if (!objIdx) { objIdx = new Map(); for (const o of alle('objekt')) for (const v of ST.kundenDesObjekts(o)) { const k = `${v.kunde}|${normO(o.name)}`; if (!objIdx.has(k)) objIdx.set(k, o.id); } }
     return objIdx.get(`${kid}|${normO(bez)}`);
   };
   /** Anschriften des Bestands: nur leere Felder dürfen gefüllt werden (Spec 4.7) – Schutz unabhängig vom Plan. Weicht eine vorhandene Angabe ab,
@@ -192,7 +193,7 @@ export function aenderungenAus(P, wahl = {}, ctx = {}) {
       const passendO = id => { if (!z.stand) return true; const f = neuO.has(id) ? ops.get(id)?.felder : hol(id); if (!f || f.adresseVomKunden || !ADR.some(k => txt(f[k]))) return true;
         return adrVergleich(adresse(z.stand.strasse, z.stand.plz, z.stand.ort), adresse(f.strasse, f.plz, f.ort)) !== 'widerspruch'; };
       let oid = (objekte[okey] || []).find(passendO);
-      if (!oid && z.kundeDb) { oid = ob.objektDb && hol(ob.objektDb)?.kunde === kid ? ob.objektDb : ob.objektNeu ? undefined : objektVon(kid, w.bez); if (oid && oid !== ob.objektDb && !passendO(oid)) oid = undefined; if (oid) braucht(oid); }   // objektDb: Entscheidung der Planung (auch umgezogenes Objekt, Fix-Runde 2)
+      if (!oid && z.kundeDb) { oid = ob.objektDb && ST.verbunden(hol(ob.objektDb), kid) ? ob.objektDb : ob.objektNeu ? undefined : objektVon(kid, w.bez); if (oid && oid !== ob.objektDb && !passendO(oid)) oid = undefined; if (oid) braucht(oid); }   // objektDb: Entscheidung der Planung (auch umgezogenes Objekt, Fix-Runde 2)
       if (!kid) return;   // ohne Kunde nie ein Objekt/eine Anlage schreiben (kein objekt { kunde: undefined })
       if (oid && !neuO.has(oid)) {   // vorhandenes Objekt: Zone und leere Anschrift aus der Zeile (Spec 4.7: nur leere Felder, einzeln abwählbar)
         const fo = {};
@@ -211,14 +212,14 @@ export function aenderungenAus(P, wahl = {}, ctx = {}) {
         const ap = w.ap ? [{ name: w.ap, telefon: w.aptel || '', email: w.apmail || '', haupt: true }] : [];
         const notiz = (z.zusatz || []).map(([t, v]) => `${t}: ${v}`).join('\n');
         oid = uid('objekt'); neuO.add(oid);
-        op('objekt', oid, { kunde: kid, name: w.bez, strasse: z.objAdr?.strasse || '', plz: z.objAdr?.plz || '', ort: z.objAdr?.ort || '', ...(z.objAdrVomKunde ? { adresseVomKunden: true } : {}), zone: w.fz || '', kontakte: ap,
+        op('objekt', oid, { ...ST.verbindung(kid, { rolle: 'Betreiber', protokolle: true }), name: w.bez, strasse: z.objAdr?.strasse || '', plz: z.objAdr?.plz || '', ort: z.objAdr?.ort || '', ...(z.objAdrVomKunde ? { adresseVomKunden: true } : {}), zone: w.fz || '', kontakte: ap,
           ...(w.ap ? { hname: w.ap, htel: w.aptel || '', hmail: w.apmail || '' } : {}), ...(notiz ? { notiz } : {}) }, `neues Objekt „${w.bez}“ (Zeile ${z.zeile})`, { objekteNeu: 1 }, true);
       }
       if (!(objekte[okey] || []).includes(oid)) (objekte[okey] = objekte[okey] || []).push(oid);
       const kurz = typen[ob.typ]?.kurz || ob.typ;
       const aid = uid('anlage'); neuAnlage.set(`${z.zeile}|${ob.typ}`, aid);
       if (anrKern(ob.anr)) { const k = anrR(ob.anr); if (!neuMitAnr.has(k)) neuMitAnr.set(k, []); neuMitAnr.get(k).push(aid); }
-      op('anlage', aid, { objekt: oid, typ: ob.typ, bez: `${kurz}${ob.anr ? ' ' + ob.anr : ''}`, anr: ob.anr, knr: z.knr || '', techniker: z.techniker, vertrag: z.vertrag || '', soll: z.soll || [true, true, true, true],
+      op('anlage', aid, { objekt: oid, kunde: kid, typ: ob.typ, bez: `${kurz}${ob.anr ? ' ' + ob.anr : ''}`, anr: ob.anr, knr: z.knr || '', techniker: z.techniker, vertrag: z.vertrag || '', soll: z.soll || [true, true, true, true],
         ...(z.intervall ? { intervall: z.intervall } : {}), zeit: z.zeit, hersteller: w.her || '', modell: w.typ || '', gruppen: [], netz: [], steuer: [], seiten: {}, importiert: { datei, datum, zeile: z.zeile, ...(z.fp ? { fp: z.fp } : {}) } },
       `neue Anlage ${ob.typName}${ob.anr ? ' ' + ob.anr : ''} (Zeile ${z.zeile})`, { anlagenNeu: 1 }, true);
     });

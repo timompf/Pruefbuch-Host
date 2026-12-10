@@ -8,6 +8,9 @@ import { nameSchluessel, nameVergleich, adresse, adrVergleich as adrVergleichN, 
 import { anlagenErkennen, anrRein, datenFp, datenWiderspruch, zeilenFp } from './anlagenabgleich.js';
 import { OHNE_VERTRAG, mitVertrag } from './vertrag.js';
 import { inhalt as klInhalt } from './importaenderungen.js';
+// Stammdaten 1.8.0: Objekte mit mehreren Kunden (db.objekte[].kunden; Altform kunde), Vertragskunde an der Anlage (a.kunde)
+const oKunden = o => (Array.isArray(o?.kunden) && o.kunden.length ? o.kunden : o?.kunde ? [o.kunde] : []);
+const oHat = (o, kid) => !!kid && oKunden(o).includes(kid);
 
 export const MAX_ZEILEN = 5000;
 export const MAX_AEHNLICH = 5;   // höchstens so viele ähnliche Namen je Meldung, dahinter „und n weitere“
@@ -413,7 +416,7 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
   let kAnl = null;
   const ausZeilen = (k, zeilen) => {
     const h = opt.herkunft; if (!h?.datei || !h?.datum || !zeilen.size) return false;
-    if (!kAnl) { kAnl = new Map(); const oK = new Map((db.objekte || []).map(o => [o.id, o.kunde])); for (const a of db.anlagen || []) { const kk = oK.get(a.objekt); if (!kk) continue; if (!kAnl.has(kk)) kAnl.set(kk, []); kAnl.get(kk).push(a); } }
+    if (!kAnl) { kAnl = new Map(); const oK = new Map((db.objekte || []).map(o => [o.id, oKunden(o)[0]])); for (const a of db.anlagen || []) { const kk = a.kunde || oK.get(a.objekt); if (!kk) continue; if (!kAnl.has(kk)) kAnl.set(kk, []); kAnl.get(kk).push(a); } }
     const A_ = kAnl.get(k.id) || [];
     return A_.length > 0 && A_.every(a => a.importiert && a.importiert.datei === h.datei && a.importiert.datum === h.datum && zeilen.has(a.importiert.fp));   // Runde 5: über den Inhalt (fp), nicht die Zeilennummer
   };
@@ -696,7 +699,7 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
   // --- Abgleich mit dem Bestand (Tabelle 4.4): anlagenabgleich.js ordnet je Anlage zu (sicher/klaerung/neu), hier folgen Änderungen,
   //     Meldungen und Rückfragen zu doppelten Anlagennummern (Bestand oder Datei; Standard „zusätzliche Anlage“, nie zusammengeführt)
   const dbO = db.objekte || [], oIdx = new Map(dbO.map(o => [o.id, o]));
-  const dbA = (db.anlagen || []).map(a => { const o = oIdx.get(a.objekt) || {}; return { ...a, anr: anrKern(a.anr) ? a.anr : '', _o: o, _kunde: o.kunde, _ok: norm(o.name) }; }), aIdx = new Map(dbA.map(a => [a.id, a]));
+  const dbA = (db.anlagen || []).map(a => { const o = oIdx.get(a.objekt) || {}; return { ...a, anr: anrKern(a.anr) ? a.anr : '', _o: o, _kunde: a.kunde || oKunden(o)[0], _ok: norm(o.name) }; }), aIdx = new Map(dbA.map(a => [a.id, a]));
   const proK = new Map(); for (const a of dbA) { if (!proK.has(a._kunde)) proK.set(a._kunde, []); proK.get(a._kunde).push(a); }
   const eigene = z => z.kundeDb ? proK.get(z.kundeDb) || [] : [];
   for (const z of Z) for (const ob of z.ob) Object.assign(ob, { vorhanden: false, diff: [], dbId: null, doppelt: null, imObjekt: false, perAnr: false });
@@ -745,7 +748,7 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
     if (ob.doppelt) continue;
     if (ob.dbId) oMerk(aIdx.get(ob.dbId)?.objekt, norm(z.w.bez));
     else if (ob.zuordnung?.stufe === 'klaerung') for (const id of ob.zuordnung.kandidaten) { const a = aIdx.get(id); if (a) { oMerk(a.objekt, norm(z.w.bez)); oMerk(a.objekt, norm(a._o.name)); } }
-    else if (z.kundeDb) for (const o of dbO) if (o.kunde === z.kundeDb && [o.name, ...(o.aliase || [])].some(n => norm(n) === norm(z.w.bez))) oMerk(o.id, norm(z.w.bez));
+    else if (z.kundeDb) for (const o of dbO) if (oHat(o, z.kundeDb) && [o.name, ...(o.aliase || [])].some(n => norm(n) === norm(z.w.bez))) oMerk(o.id, norm(z.w.bez));
   }
   const zNr = new Map(Z.map(x => [x.zeile, x]));   // Zeile nach Nummer (Doppelzeilen-Prüfung)
   // Runde 3 (D8): Zonen je Objekt (Kennung bzw. Kunde + Bezeichnung) aus allen Zeilen – verschiedene Zonen für dasselbe Objekt in einer Datei ändern die Zone nicht
@@ -797,7 +800,7 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
         if (w.fz && norm(a._o.zone) !== norm(w.fz) && zoneEinig(z, a.objekt)) add('zone', 'Zone', a._o.zone, w.fz, w.fz, 'objekt');
         // Umbenennung nur bei wirklich anderer Bezeichnung: Schreibvarianten desselben Namens (Abkürzung „Hs. 9“ ↔ „Haus 9“, Zusatz „Klinikum Unteranlage“
         // ↔ „Klinikum“) benennen nie um (Fix-Runde 2, Punkt D: sonst je nach Reihenfolge der Listen andere Objektnamen bzw. Umbenennung hin und her)
-        if (ob.perAnr && w.bez && norm(a._o.name) !== ok && bezVergleich(a._o.name || '', w.bez).stufe === 'verschieden' && oNamen.get(a.objekt)?.size === 1 && !dbO.some(o => o.kunde === a._kunde && o.id !== a.objekt && norm(o.name) === ok) && !(a._o.aliase || []).some(n => norm(n) === ok)) add('oname', 'Objektbezeichnung', a._o.name, w.bez, w.bez, 'objekt');
+        if (ob.perAnr && w.bez && norm(a._o.name) !== ok && bezVergleich(a._o.name || '', w.bez).stufe === 'verschieden' && oNamen.get(a.objekt)?.size === 1 && !dbO.some(o => oHat(o, a._kunde) && o.id !== a.objekt && norm(o.name) === ok) && !(a._o.aliase || []).some(n => norm(n) === ok)) add('oname', 'Objektbezeichnung', a._o.name, w.bez, w.bez, 'objekt');
         if (z.stand && a._o.adresseVomKunden && !adrLeer(z.stand)) { if (adrVergleich(z.stand, a._o) !== 'gleich') ob.diff.push(ersetzeAbgeleitet(a._o, z.stand)); }   // abgeleitete Anschrift: echter Standort ersetzt sie
         else if (z.stand) {   // vorhandene Objektanschrift bleibt: Widerspruch = Konflikt, nur leere Felder werden ergänzt
           if (adrVergleich(z.stand, a._o) === 'widerspruch') { const t = `Objektanschrift von „${a._o.name || w.bez}“ weicht ab (vorhanden: „${adrText(a._o)}“, Datei: „${adrText(z.stand)}“): Die vorhandene Anschrift bleibt.`; if (!z.m.some(x => x[1] === t)) z.m.push(['konflikt', t]); }
@@ -819,7 +822,7 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
       if (d) { ob.doppelt = benutzt.get(d.id); z.m.push(['warnung', `Anlage ${nm} steht schon in Zeile ${ob.doppelt} (gleiches Objekt, gleicher Typ, ${ob.anr ? 'gleiche' : 'keine'} Anlagennummer) und wird nicht doppelt angelegt. Ist es eine weitere Anlage, bitte über „Korrigieren“ eine eigene Anlagennummer eintragen.`]); return; }
       const oNamenVon = o => [o.name, ...(o.aliase || [])];
       // gleichnamiges Objekt nur, wenn der Standort nicht widerspricht (eigene Anschrift; abgeleitete zählt nicht) – sonst weiteres Objekt mit Hinweis (Fix-Runde 1)
-      const gleichN = z.kundeDb ? dbO.filter(o => o.kunde === z.kundeDb && oNamenVon(o).some(n => norm(n) === ok)) : [];
+      const gleichN = z.kundeDb ? dbO.filter(o => oHat(o, z.kundeDb) && oNamenVon(o).some(n => norm(n) === ok)) : [];
       const vertraeglichO = o => !z.stand || o.adresseVomKunden || adrVergleich(z.stand, o) !== 'widerspruch';
       let oV = gleichN.find(o => z.stand && !o.adresseVomKunden && adrVergleich(z.stand, o) === 'gleich') || gleichN.find(vertraeglichO) || null;
       // Objekt umgezogen: eine Zeile derselben Datei mit gleichem Objektnamen und gleichem Standort ist einer Anlage dieses Objekts sicher zugeordnet
@@ -830,7 +833,7 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
       if (oV && gleicheImObjekt(oV)) { ob.objektNeu = true; z.m.push(['warnung', `Neue Anlage ${nm}: Im Objekt „${oV.name}“ gibt es schon eine ${ob.typName} mit dieser Anlagennummer; es wird ein weiteres Objekt „${w.bez}“ angelegt.`]); oV = null; }
       else if (!oV && gleichN.length) { ob.objektNeu = true; z.m.push(['warnung', `Neue Anlage ${nm}: Es gibt schon ein Objekt „${gleichN[0].name}“ mit anderer Anschrift („${adrText(gleichN[0])}“); es wird ein weiteres Objekt „${w.bez}“ angelegt. Ist es dasselbe, bitte die Anschrift prüfen.`]); }
       if (!oV && !gleichN.length && z.kundeDb) {   // Fix-Runde 1: einziges ähnlich benanntes Objekt des Kunden („Geb. C“ ↔ „Gebäude C“), Standort gleich/ergänzbar/abgeleitet → dorthin (kein Objektdoppel)
-        const aeh = dbO.filter(o => o.kunde === z.kundeDb && bezVergleich(o.name || '', w.bez).stufe !== 'verschieden');
+        const aeh = dbO.filter(o => oHat(o, z.kundeDb) && bezVergleich(o.name || '', w.bez).stufe !== 'verschieden');
         const passt = aeh.filter(o => !z.stand || o.adresseVomKunden || adrVergleich(z.stand, o) !== 'widerspruch');
         if (passt.length === 1 && aeh.length === 1) { oV = passt[0]; ob.objektAlias = w.bez; }
         else if (aeh.length) z.m.push(['warnung', `Neue Anlage ${nm}: ähnliches Objekt vorhanden (${aeh.slice(0, 3).map(o => `„${o.name}“, ${adrText(o) || 'ohne Anschrift'}`).join('; ')}), ${passt.length > 1 ? 'nicht eindeutig' : 'anderer Standort'} – es wird ein neues Objekt „${w.bez}“ angelegt. Ist es dasselbe, bitte die Bezeichnung korrigieren.`]);
@@ -1028,7 +1031,7 @@ export function kundenlisteZeilen(db, { minuten = true, zoneStellen = 4 } = {}) 
   const out = [], vText = v => { const n = vKey(v); const m = { basis: 'Basisvertrag', premium: 'Premiumvertrag', premiumplus: 'Premium Plus', basismitbegehung: 'Basisvertrag mit Begehung', premiummitbegehung: 'Premiumvertrag mit Begehung' }; return m[n] || v || ''; };
     for (const a of db.anlagen || []) {
     if (a.ehemalig) continue;
-    const o = (db.objekte || []).find(x => x.id === a.objekt) || {}, k = (db.kunden || []).find(x => x.id === o.kunde) || {};
+    const o = (db.objekte || []).find(x => x.id === a.objekt) || {}, k = (db.kunden || []).find(x => x.id === (a.kunde || oKunden(o)[0])) || {};
     const nq = (a.soll || [true, true, true, true]).filter(Boolean).length, mj = (+a.zeit || 0) * (minuten ? 60 : 1);
     out.push([k.kz || suchname(k.name), k.name || '', [k.plz, k.ort].filter(Boolean).join(' '), k.strasse || '', a.knr || k.nr || '', /^\d+$/.test(o.zone || '') ? String(o.zone).padStart(zoneStellen, '0') : (o.zone || ''),
       intervallVon(a) || '', db.typen?.[a.typ]?.name || a.typ || '', o.name || '', o.strasse || '', [o.plz, o.ort].filter(Boolean).join(' '), technikerFuerListe(a.techniker), vText(a.vertrag),

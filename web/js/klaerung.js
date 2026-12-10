@@ -7,6 +7,7 @@
 // Aktionen: 'zusammen' (Zusammenführen) · 'links' (Nur vorhanden bzw. nur links behalten) · 'rechts' (Nur Import übernehmen bzw. nur rechts behalten) · 'beide' · 'spaeter'
 // Feldwahl: { 'gruppe.feld': 'links' | 'rechts' | 'beide' (nur weitere Kunden-Nrn.) | { eigen: Wert } }
 import { kundenPlanen, FELDER_EDIT, KOPF, SOLL_AUS, aehnlichePaare } from './kundenplan.js';
+import * as ST from './stamm.js';
 import { aenderungenAus, klId } from './importaenderungen.js';
 import { anwenden } from './importuebernahme.js';
 import { nameVergleich, nameSchluessel, adresse, adrVergleich, anrVergleich, bezVergleich } from './abgleich.js';
@@ -50,11 +51,11 @@ function idsVon(art, id, hol) {
   if (art === 'kunde') return hol(id) ? { kunde: id } : {};
   const a = hol(id); if (!a) return {};
   const o = a.objekt ? hol(a.objekt) : null;
-  return { anlage: id, objekt: o?.id || '', kunde: o?.kunde || a.kunde || '' };
+  return { anlage: id, objekt: o?.id || '', kunde: a.kunde || ST.kundenDesObjekts(o)[0]?.kunde || '' };
 }
 const werteVon = (ids, hol) => ({ kunde: kundeWerte(ids.kunde && hol(ids.kunde)), objekt: objektWerte(ids.objekt && hol(ids.objekt)), anlage: anlageWerte(ids.anlage && hol(ids.anlage)) });
 /** Bestand für kundenPlanen (wie dbStand in kundenimport.js): zusammengeführte Anlagen nehmen nicht an der Erkennung teil */
-const dbAus = ctx => ({ kunden: ctx.alle('kunde'), objekte: ctx.alle('objekt'), anlagen: ctx.alle('anlage').filter(a => !a.zusammengefuehrt).map(a => ({ ...a, ehemalig: !!a.ehemalig, gekuendigt: a.gekuendigt || null })), ...(ctx.db || {}) });
+const dbAus = ctx => ({ kunden: ctx.alle('kunde'), objekte: ctx.alle('objekt').map(o => ({ ...o, kunden: ST.kundenDesObjekts(o).map(v => v.kunde) })), anlagen: ctx.alle('anlage').filter(a => !a.zusammengefuehrt).map(a => ({ ...a, ehemalig: !!a.ehemalig, gekuendigt: a.gekuendigt || null })), ...(ctx.db || {}) });
 
 /** Kunde eines Import-Falls im Bestand: gespeicherte Kennung, sonst eindeutig über die Kunden-Nr., sonst über den gleichen Namensschlüssel (Task 5b: dbId fehlt,
  *  wenn der Kunde erst durch eine andere Zeile angelegt wurde). null = nicht im Bestand */
@@ -206,7 +207,7 @@ function feldDiff(alt, erg, felder) {
 const adrBleibt = (alt, erg, andere) => ['strasse', 'plz', 'ort'].every(k => gleich(alt[k], erg[k])) && ['strasse', 'plz', 'ort'].some(k => !gleich(alt[k], andere?.[k])) && adrText(andere)
   ? `Anschrift bleibt „${adrText(alt) || 'leer'}“ (geändert wird sie nur durch ausdrückliche Feldwahl).` : '';
 const vereinige = (a = [], b = []) => { const out = [...(a || [])], s = new Set(out.map(x => JSON.stringify(x))); for (const x of b || []) if (!s.has(JSON.stringify(x))) { out.push(x); s.add(JSON.stringify(x)); } return out; };
-const anlagenVonKunde = (kid, ctx) => { const ob = new Set(ctx.alle('objekt').filter(o => o.kunde === kid).map(o => o.id)); return ctx.alle('anlage').filter(a => ob.has(a.objekt) || a.kunde === kid); };
+const anlagenVonKunde = (kid, ctx) => ST.anlagenDesKunden(kid, ctx.alle('anlage'), ctx.alle('objekt'));
 
 /** Kündigung einer Anlage (gleiche Regel wie im Import: vertrag.js) */
 function kuendigen(B, a, ctx, warum) {
@@ -250,6 +251,12 @@ function kundenZusammenOps(B, ziel, quelle, ergKunde, ctx, fallId) {
   else B.texte.push(`Kunde ${kname(kz)} behält seine Angaben.`);
   const ab = adrBleibt(kundeWerte(kz), ergKunde, kundeWerte(kq)); if (ab) B.texte.push(ab);
   const verschoben = { objekt: [], anlage: [], andere: [], klaerung: [] };
+  for (const o of ctx.alle('objekt')) {   // Verbindungen kr_ (1.8.0): beide verbunden → Ziel behält seine Rolle; nur die Quelle → Rolle geht auf das Ziel über
+    const vq = ST.kundenDesObjekts(o).find(v => v.kunde === quelle);
+    if (!vq || !Object.keys(o).some(k => k.startsWith('kr_'))) continue;
+    B.op('objekt', o.id, { ...ST.loesen(quelle), ...(ST.verbunden(o, ziel) ? {} : ST.verbindung(ziel, { rolle: vq.rolle, protokolle: vq.protokolle })) }, `Verbindung von ${kq.name} übernommen`);
+    verschoben.objekt.push(o.id);
+  }
   for (const art of KUNDE_VERWEISE) for (const x of ctx.alle(art)) {
     if (x.kunde !== quelle) continue;
     B.op(art, x.id, { kunde: ziel }, `von ${kq.name} übernommen`);
@@ -267,7 +274,7 @@ function kundenZusammenOps(B, ziel, quelle, ergKunde, ctx, fallId) {
 }
 /** Ergebnis in eine vorhandene Anlage (und ihr Objekt/ihren Kunden) schreiben – nur Felder, die sich ändern */
 function anlageZielOps(B, aid, erg, gruppen, ctx, { importiert = null, andere = null } = {}) {
-  const a = ctx.hol(aid), o = a.objekt ? ctx.hol(a.objekt) : null, k = ctx.hol(o?.kunde || a.kunde);
+  const a = ctx.hol(aid), o = a.objekt ? ctx.hol(a.objekt) : null, k = ctx.hol(a.kunde || ST.kundenDesObjekts(o)[0]?.kunde || '');
   if (gruppen.includes('anlage') && erg.anlage) {
     const { f, t } = feldDiff(anlageWerte(a), erg.anlage, FELDER.anlage), fa = {};
     for (const [key, v] of Object.entries(f)) {
@@ -528,7 +535,7 @@ export function doppelSuchen(bestand) {
   const O = new Map((bestand.objekte || []).map(o => [o.id, o])), aktiv = new Set(K.map(k => k.id)), proK = new Map();
   for (const a of bestand.anlagen || []) {
     if (a.ehemalig || a.zusammengefuehrt) continue;
-    const kid = O.get(a.objekt)?.kunde || a.kunde; if (!kid || !aktiv.has(kid)) continue;
+    const kid = a.kunde || ST.kundenDesObjekts(O.get(a.objekt))[0]?.kunde; if (!kid || !aktiv.has(kid)) continue;
     if (!proK.has(kid)) proK.set(kid, []); proK.get(kid).push(a);
   }
   for (const L of proK.values()) for (let x = 0; x < L.length; x++) for (let y = x + 1; y < L.length; y++) {
