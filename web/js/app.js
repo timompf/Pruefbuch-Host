@@ -334,7 +334,7 @@ function zeigen(still = false) {
   if (weiter[seite]) { if (seite === 'maengel') berichtWaehlen('maengel'); location.replace(weiter[seite]); return; }
   if (['einsatz', 'pruefung', 'ibn'].includes(seite) && id) { const z = PH.zielRoute(hol(id)); if (z) { location.replace(z + '/' + (unter || ({ einsatz: 'bericht', pruefung: 'schritte' })[seite] || '')); return; } }   // 1.9.0: Vorgänge mit Auftrag sind Phasenreiter
   if (seite === 'vorgaenge' && !VG_ARTEN.hasOwnProperty(id || '')) { location.replace('#/vorgaenge/' + AU.tab); return; }
-  const navZiel = '#/' + ({ einsatz: 'vorgaenge', kunde: '' }[seite] ?? seite ?? '');
+  const navZiel = '#/' + ({ einsatz: 'vorgaenge', auftrag: 'vorgaenge', kunde: '' }[seite] ?? seite ?? '');
   $$('[data-nav]').forEach(a => a.classList.toggle('aktiv', a.dataset.nav === navZiel));
   // Wechsel nur des Unterreiters einer Anlage (z. B. Anlagentechnik › Netzteile): Position halten wie beim Neuzeichnen (seit 1.5.4)
   const pfad = [seite, id, unter].join('/');
