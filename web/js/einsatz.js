@@ -42,7 +42,7 @@ export async function einsatzNeu(aid, vor = {}) {
   const fest = vor.auftrag && hol(vor.auftrag);
   const id = await dialog(vor.folgeVon ? 'Folgeschritt anlegen' : 'Neuer Einsatz', `<p class="mut">${esc(F.anlageTitel(a))}</p><div class="raster">${felder([['art', 'Art', 'wahl', { werte: arten, pflicht: true }], ['titel', 'Titel', 'text', { pflicht: true, platz: 'z. B. Störung Meldegruppe 12' }],
     ['datum', 'Datum', 'datum', { pflicht: true }], ['techniker', 'Techniker', 'liste', { werte: F.techniker }]], { art: vor.art || arten[0][0], titel: vor.titel || '', datum: heute(), techniker: vor.techniker || S.benutzer.name })}
-    ${fest ? `<label class="feld breit"><span>Auftrag</span><output id="es-aufest">${esc(auftragText(fest))} · ${esc(fest.titel || '')}</output><small class="mut">Der ${vor.folgeVon ? 'Folgeschritt' : 'Einsatz'} wird in diesem Auftrag angelegt.</small></label>`
+    ${fest ? `<label class="feld breit"><span>Auftrag</span><output id="es-aufest">${esc(auftragText(fest))} · ${esc(fest.titel || '')}</output><small class="mut">Der ${vor.folgeVon ? 'Folgeschritt' : 'Einsatz'} entsteht an der Anlage und wird mit diesem Auftrag verknüpft.</small></label>`
       : `<label class="feld breit"><span>Auftrag</span><select id="es-auftrag"><option value="">– ohne Auftrag (interner Auftrag wird angelegt) –</option>${AU.map(x => `<option value="${x.id}">${esc(x.nummer || '')} · ${esc(x.titel || '')}</option>`).join('')}</select></label>`}</div>`, {
     okText: 'Anlegen', beiOk: d => {
       pflicht(d); const x = lesen(d);
@@ -96,12 +96,12 @@ export function einsatzAnsicht(el, id) {
   $$('#haupt [id^="es-"][data-k]').forEach(i => i.addEventListener('change', () => speichere('einsatz', EID, { [i.dataset.k]: i.value })));
   if (!ed) $$('#haupt input,#haupt select,#haupt textarea').forEach(i => { i.disabled = true; });
 }
-/** Folgeschritte nach einer Errichtung: im selben Auftrag, nicht als neuer Auftrag */
+/** Folgeschritte nach einer Errichtung (seit 1.7.0): entstehen an der Anlage und sind mit dem Auftrag verknüpft – kein neuer Auftrag */
 function folge(e) {
   if (e.art !== 'errichtung') return '';
   const a = hol(e.anlage), L = liste('einsatz', x => x.id !== e.id && e.auftrag && x.auftrag === e.auftrag);
   const offen = FOLGE.filter(k => F.darf(1) && F.darfTaetig(F.EINSATZ_TAET[k], a));
-  return `<div class="karte" id="esfolge"><b>Folgeschritte</b> <span class="mut">im selben Auftrag</span>
+  return `<div class="karte" id="esfolge"><b>Folgeschritte</b> <span class="mut">an der Anlage, mit dem Auftrag verknüpft</span>
     ${L.length ? `<ul class="schlicht">${L.map(x => `<li><a href="#/einsatz/${x.id}">${esc(EARTEN[x.art] || x.art)}: ${esc(x.titel || '')}</a> ${standMarke(x)}</li>`).join('')}</ul>` : ''}
     <div class="knopfreihe">${offen.map(k => `<button class="b klein" data-a="esFolge" data-art="${k}">＋ ${esc(EARTEN[k])}</button>`).join('')}</div></div>`;
 }

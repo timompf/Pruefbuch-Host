@@ -394,6 +394,9 @@ export const offeneAuftraege = aid => liste('auftrag', x => (!aid || auftragHat(
 /** Anlagen eines Auftrags (seit 1.7.0 mehrere; anlage bleibt die erste) */
 export const auftragAnlagen = au => au?.anlagen?.length ? [...au.anlagen] : au?.anlage ? [au.anlage] : [];
 export const auftragHat = (au, aid) => auftragAnlagen(au).includes(aid);
+/** Vorgänge, die mit einem Auftrag verknüpft sind (Prüfungen wie IBN/Meldertausch und Einsätze), nach Datum */
+export const verknuepft = auftragId => [...liste('pruefung', p => p.auftrag === auftragId).map(p => ({ typ: 'pruefung', anlage: p.anlage, art: p.art, id: p.id, status: p.status, datum: p.datum || p.tage?.[0] || '' })),
+  ...liste('einsatz', e => e.auftrag === auftragId).map(e => ({ typ: 'einsatz', anlage: e.anlage, art: e.art, id: e.id, status: e.status, datum: e.datum || '' }))].sort((x, y) => sortDe(x.datum, y.datum));
 /** Positionen mit fester Kennung pid (fehlende werden beim Lesen als 'p' + Index ergänzt und beim Speichern vergeben) */
 export const positionen = au => (au?.positionen || []).map((p, i) => p.pid ? p : { ...p, pid: 'p' + i });
 /** Positionen als Text; Eventualpositionen (EP) zählen erst, wenn sie beauftragt sind */

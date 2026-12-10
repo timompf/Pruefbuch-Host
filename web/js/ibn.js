@@ -18,7 +18,9 @@ export const katalog = a => { const K = F.KAT.ibn[a.typ] || F.KAT.ibn.ALLG; retu
 
 export async function ibnStarten(aid, vor0 = {}) {
   const a = hol(aid);
-  const ok = await dialog('Inbetriebnahme starten', `<p class="mut">${esc(F.anlageTitel(a))}<br>Katalog: ${esc(katalog(a).form)}</p><div class="raster">${felder([['datum', 'Datum', 'datum', { pflicht: true }], ['techniker', 'Techniker (Vor- und Nachname)', 'liste', { werte: F.techniker, pflicht: true }]], { datum: heute(), techniker: S.benutzer.name })}</div>
+  const AU = F.offeneAuftraege(aid);
+  const ok = await dialog('Inbetriebnahme starten', `<p class="mut">${esc(F.anlageTitel(a))}<br>Katalog: ${esc(katalog(a).form)}</p><div class="raster">${felder([['datum', 'Datum', 'datum', { pflicht: true }], ['techniker', 'Techniker (Vor- und Nachname)', 'liste', { werte: F.techniker, pflicht: true }],
+      ...(vor0.auftrag ? [] : [['auftrag', 'Auftrag (optional)', 'wahl', { werte: AU.map(x => [x.id, `${x.nummer || ''} · ${x.titel || ''}`]) }]])], { datum: heute(), techniker: S.benutzer.name })}</div>${vor0.auftrag && hol(vor0.auftrag) ? `<p>Verknüpft mit Auftrag <b>${esc(hol(vor0.auftrag).nummer || '')}</b></p>` : ''}
     <p class="mut klein">Die Prüfpunkte stammen aus dem BMA Prüfbuch V95–V97; laut Quelle sind sie fachlich noch nicht freigegeben und nicht gegen die Normtexte geprüft.</p>`, {
     okText: 'Starten', beiOk: d => {
       pflicht(d); const x = lesen(d), G = F.gruppenVon(a);
