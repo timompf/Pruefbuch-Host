@@ -3,6 +3,7 @@
 import { A, UI, $, $$, esc, de, heute, jetztIso, uid, dialog, frage, felder, lesen, pflicht, toast, sortDe, quartalVon, mehrzahl, komma, zahl, sha256, bereiche, unterschriftFeld } from './kern.js';
 import { S, hol, liste, speichere, loesche } from './speicher.js';
 import * as F from './fach.js';
+import * as ENT from './entwurf.js';
 import { mangelDialog } from './anlage.js';
 import { pruefungDrucken, pruefungHtml } from './protokoll.js';
 import { mithoerenPanel, mithoerenAktiv } from './mitlesen.js';
@@ -17,6 +18,11 @@ const ART = () => F.listen().art;
 /** Ergebnisse der Melder (je Gruppe ein Feld m_<MG>, damit zwei Geräte an verschiedenen Gruppen ohne Konflikt arbeiten) */
 export function melderErg(p) { const o = {}; for (const [k, v] of Object.entries(p)) if (k.startsWith('m_') && v) for (const [nr, e] of Object.entries(v)) o[`${k.slice(2)}/${nr}`] = e; return o; }
 
+/** Melder einer Prüfung (seit 1.7.0): bei Inbetriebnahme und Meldertausch nur der Prüfumfang des Entwurfs, sonst alle Melder der Anlage */
+export function melderListe(p, a) {
+  if (p.art === 'Inbetriebnahme' || p.art === 'Meldertausch') return ENT.melderDesEntwurfs(ENT.entwurfMitBestand(p, a.gruppen)).filter(m => m.status === 'neu' || m.status === 'umbau' || m.status === 'getauscht').map(m => ({ key: m.key, mg: m.mg, nr: m.nr, status: m.status, art: m.art, ort: m.ort }));
+  return F.melderVon(a).map(m => ({ key: m.key, mg: m.mg, nr: m.nr, status: 'bestand', art: m.art, ort: m.ort }));
+}
 export function schritte(p, a) {
   const t = F.typInfo(a.typ), l = [['kopf', 'Kopfdaten'], ['maengel', 'Offene Mängel'], ['punkte', 'Prüfpunkte']];
   if (t.melder) l.push(['melder', 'Melderprüfung']);

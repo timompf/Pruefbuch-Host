@@ -51,4 +51,10 @@ t(behalten.find(x => x.mg === 1).melder.some(m => m.nr === 3), 'entfällt ohne A
 const w4 = E.holeInUmbau(w0, ['1/1']); w4.gruppen['1'].melder['1'].ort = 'Neu Raum 5';
 t(E.uebernehmen(bestand, w4, { ts: 'x' })[0].melder.find(m => m.nr === 1).ort === 'Neu Raum 5', 'Umbau ersetzt Daten');
 
+// A5: Zählung geprüfter Melder je Typ (Typ des Melders, sonst der Gruppe)
+{ const w = E.importAbgleichen(w0, [...zeilen, { mg: 1, nr: 5, art: 'O/T' }]).entwurf;
+  const z = E.typZaehlung(w, { '1/4': { e: 'ok' }, '1/5': { e: 'ok' }, '1/1': { e: 'mangel' }, '1/2': { e: 'ok' } });
+  t(z.geprueft === 3 && z.nachTyp.ORM === 2 && z.nachTyp['O/T'] === 1, 'typZaehlung zählt nur ok je Typ', z);
+  const zu = E.typZaehlung(w, { '1/4': { e: 'ok' }, '1/5': { e: 'ok' } }, E.pruefumfang(w));
+  t(zu.geprueft === 2 && zu.nachTyp.ORM === 1, 'typZaehlung beschränkt auf Prüfumfang', zu); }
 console.log(`Entwurf: ${ok} bestanden, ${nok} fehlgeschlagen`); process.exit(nok ? 1 : 0);
