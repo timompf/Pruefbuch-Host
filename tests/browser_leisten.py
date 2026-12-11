@@ -17,6 +17,8 @@ try:
             pg.goto(U.host + hash_); pg.wait_for_selector(sel + " details.mehr summary", timeout=8000)
             L.pruefe(passt(pg, sel) and pg.evaluate("document.documentElement.scrollWidth") <= 412 and pg.locator(sel + " details.mehr summary").is_visible(), name + ": eine Zeile, „Mehr“ sichtbar")
         pg.goto(U.host + "/#/anlage/a1"); pg.wait_for_selector(".seitenmenue details.mehr summary")
+        lage = pg.evaluate("() => { const n = document.querySelector('.seitenmenue'), c = n.nextElementSibling; return [getComputedStyle(n).top, n.getBoundingClientRect().bottom <= c.getBoundingClientRect().top + 1]; }")
+        L.pruefe(lage[1], "eingepasste Leiste verdeckt den Inhalt nicht (Suite: browser_layout dialoge)", lage)
         pg.click(".seitenmenue details.mehr summary"); bb = pg.locator(".seitenmenue .mehr-liste").bounding_box()
         L.pruefe(bb["x"] >= 0 and bb["x"] + bb["width"] <= 412, "Mehr-Liste im Bild", bb)
         pg.locator(".seitenmenue .mehr-liste a").last.click(); warte(pg, "location.hash.split('/').length > 3")
