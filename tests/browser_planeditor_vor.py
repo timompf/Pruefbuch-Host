@@ -18,15 +18,17 @@ try:
         L.pruefe("Nummer im Kreis" in pg.inner_text("#pl-darstellung") and "nur Farbpunkt" in pg.inner_text("#pl-darstellung"), "Darstellung verständlich benannt", pg.inner_text("#pl-darstellung"))
         pg.check("#pl-setzen"); pg.select_option("#pl-vtyp", "ORM"); pg.fill("#pl-vmg", "5"); pg.dispatch_event("#pl-vmg", "change"); pg.fill("#pl-vnr", "1"); pg.dispatch_event("#pl-vnr", "change")
         L.pruefe(pg.is_checked("#pl-vdirekt") and pg.input_value("#pl-vzaehlen") == "nr", "Voreinstellung: ohne Rückfrage, Nr. + 1")
-        klick = lambda fx, fy: (lambda bx: pg.mouse.click(bx["x"] + bx["width"] * fx, bx["y"] + bx["height"] * fy))(pg.locator("#pl-svg").bounding_box())
+        def klick(fx, fy):   # Meldungen (Toasts) können über dem Plan liegen – vor dem Klick entfernen
+            pg.evaluate("document.querySelectorAll('.toast').forEach(t => t.remove())"); bx = pg.locator("#pl-svg").bounding_box()
+            pg.mouse.click(bx["x"] + bx["width"] * fx, bx["y"] + bx["height"] * fy)
         for i, fx in enumerate((0.1, 0.2, 0.3)):
             klick(fx, 0.2); warte(pg, "document.querySelectorAll('#pl-svg [data-marker]').length === %d" % (i + 1))
         L.pruefe(refs(pg) == ["5/1", "5/2", "5/3"] and pg.locator("dialog[open]").count() == 0, "drei Marker ohne Rückfrage, Nr. hochgezählt – Melder 5/x gibt es nicht", refs(pg))
         L.pruefe(all(x.get("typ") == "ORM" for x in liste(pg, "marker")) and pg.input_value("#pl-vnr") == "4", "Meldertyp aus der Voreinstellung, nächste Nr. steht im Feld")
         pg.select_option("#pl-vzaehlen", "mg"); klick(0.4, 0.2); warte(pg, "document.querySelectorAll('#pl-svg [data-marker]').length === 4"); klick(0.5, 0.2); warte(pg, "document.querySelectorAll('#pl-svg [data-marker]').length === 5")
         L.pruefe(refs(pg) == ["5/1", "5/2", "5/3", "5/4", "6/4"], "Weiterzählen der Meldegruppe", refs(pg))
-        pg.select_option("#pl-vzaehlen", "aus"); pg.fill("#pl-vmg", "5"); pg.dispatch_event("#pl-vmg", "change"); pg.fill("#pl-vnr", "1"); pg.dispatch_event("#pl-vnr", "change"); klick(0.6, 0.2); pg.wait_for_timeout(400)
-        L.pruefe(len(refs(pg)) == 5 and "schon ein Marker" in pg.locator(".toast").last.inner_text(), "doppelter Melder auf dem Plan abgelehnt")
+        pg.select_option("#pl-vzaehlen", "aus"); pg.fill("#pl-vmg", "5"); pg.dispatch_event("#pl-vmg", "change"); pg.fill("#pl-vnr", "1"); pg.dispatch_event("#pl-vnr", "change"); klick(0.6, 0.2); expect(pg.locator(".toast", has_text="schon ein Marker")).to_have_count(1)
+        L.pruefe(len(refs(pg)) == 5, "doppelter Melder auf dem Plan abgelehnt")
         L.pruefe(pg.locator(".mlabel", has_text="5/2").count() == 1, "MG/Nr. am Marker im Plan sichtbar")
         # Dialog mit Voreinstellungen, Melder ohne Anlage-Eintrag
         pg.uncheck("#pl-vdirekt"); pg.fill("#pl-vmg", "9"); pg.dispatch_event("#pl-vmg", "change"); pg.fill("#pl-vnr", "9"); pg.dispatch_event("#pl-vnr", "change"); klick(0.7, 0.4)
@@ -48,12 +50,13 @@ try:
         pg.locator('[data-marker="%s"] .symbol' % m52["id"]).click(); pg.wait_for_selector("dialog[open] #md-adr")
         pg.fill("dialog[open] #md-adr", "<b>"); ok(pg); expect(pg.locator("dialog[open]")).to_contain_text("Adresse/SN: nur"); L.gut("Adresse/SN mit < abgelehnt")
         pg.fill("dialog[open] #md-adr", "17"); ok(pg); pg.wait_for_selector("dialog[open]", state="detached")
-        L.pruefe("schon vergeben" in pg.locator(".toast").last.inner_text() and hol(pg, m52["id"]).get("adr") == "17", "doppelte Adresse/SN gespeichert, mit Hinweis", pg.locator(".toast").last.inner_text())
+        expect(pg.locator(".toast", has_text="schon vergeben")).to_have_count(1)
+        L.pruefe(hol(pg, m52["id"]).get("adr") == "17", "doppelte Adresse/SN gespeichert, mit Hinweis")
         warte(pg, "document.querySelectorAll('.mlabel.madr.doppelt').length === 2"); L.gut("doppelte Adressen/SN im Plan markiert")
         pg.uncheck("#pl-adrhinweis"); warte(pg, "document.querySelectorAll('.mlabel.madr').length === 2 && !document.querySelector('.mlabel.madr.doppelt')")
-        n = pg.locator(".toast").count(); m53 = [x for x in liste(pg, "marker") if x.get("ref") == "5/3"][0]
+        pg.evaluate("document.querySelectorAll('.toast').forEach(t => t.remove())"); m53 = [x for x in liste(pg, "marker") if x.get("ref") == "5/3"][0]
         pg.locator('[data-marker="%s"] .symbol' % m53["id"]).click(); pg.wait_for_selector("dialog[open] #md-adr"); pg.fill("dialog[open] #md-adr", "17"); ok(pg); pg.wait_for_selector("dialog[open]", state="detached"); pg.wait_for_timeout(300)
-        L.pruefe(not any("schon vergeben" in t for t in pg.locator(".toast").all_inner_texts()[n:]), "Hinweise abgeschaltet: kein Hinweis, keine Markierung")
+        L.pruefe(pg.locator(".toast", has_text="schon vergeben").count() == 0 and hol(pg, m53["id"]).get("adr") == "17", "Hinweise abgeschaltet: kein Hinweis, keine Markierung")
         L.pruefe(pg.evaluate("localStorage.getItem('sb_adrHinweis')") == "0", "Einstellung bleibt auf dem Gerät")
         pg.check("#pl-adrhinweis"); pg.uncheck("#pl-adr"); warte(pg, "!document.querySelector('.mlabel.madr')"); L.gut("Adresse/SN getrennt ausblendbar")
         pg.check("#pl-adr")

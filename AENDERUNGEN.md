@@ -13,7 +13,7 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 - **Zoom**: ＋/−, Einpassen, zwei Finger, Strg + Mausrad; Plan durch Ziehen verschieben. Marker wachsen beim Zoomen nur mäßig mit.
 - **Ebenen löschen** (auch feste Ebenen) mit ihren Markern nach Rückfrage (`plaene.js` `ebeneLoeschen`).
 - Darstellung verständlich benannt: „Symbol des Meldertyps“, „Nummer im Kreis“, „nur Farbpunkt (Plan zeigt das Symbol schon)“.
-- Tests: `plaene_test` (meldeRef, weiterzaehlen, beschriftung, ebeneLoeschen), neu `browser_planeditor_vor`; `browser_plaene` an MG/Nr. getrennt angepasst.
+- Tests: `plaene_test` (meldeRef, weiterzaehlen, beschriftung, ebeneLoeschen, adrPruefen, doppelteAdr), neu `browser_planeditor_vor`; `browser_plaene` an MG/Nr. getrennt angepasst. `tests/alle.sh` zeigt bei einem Fehler die letzten Zeilen des Protokolls (auch in GitHub Actions lesbar).
 
 ### TAB nach Postleitzahl (Branch `feature/tab-plz`)
 - **TAB-Vorschlag aus der Postleitzahl** des Objekts (`web/js/tab.js` `profilAusPlz`, `web/tab.json` Felder `plz`, `plzHinweis`, `plzPruefen`): rund 270 PLZ für 15 TAB-Gebiete. Reihenfolge: Vorgang → Objekt → eigene Zuordnung (PLZ, dann Ort) → PLZ → Ort → keine. Objekt ohne Adresse: PLZ/Ort des Vertragskunden.
