@@ -5,6 +5,17 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Blockschaltbild in Blattform mit Klick-Editor (Branch `feature/blockschaltbild-editor`)
+- **Blätter wie die Vorlage** (`web/js/blockschaltbild.js` `blaetter`): Zeichenrahmen A–I / 1–6, Zentrale links mit Nummer („BMZ 1“), Schriftfeld (Erstellt, Bezeichnung, Kunde, Objekt, Blatt-Nr., Kd-Nr., Auftrag). Blatt „Allgemein“ mit allen Zentralen und der Feuerwehrperipherie (FIBS mit FAT, FBF, Prüfmelder; ÜG; FSD; FSE; Zuleitung), danach je Zentrale die Ringblätter: Teilnehmer in Schlangenlinie, 9 je Reihe, Bezeichnung über und MG/Nr. unter dem Symbol, Rückleitung zur Zentrale. Große Ringe laufen mit Marken „Blatt-Nr. n“ über mehrere Blätter, kleine Ringe derselben Zentrale teilen sich ein Blatt.
+- **Ring an seiner Zentrale:** je Zentrale des Imports ein Knoten; Ringe verschiedener Zentralen stehen nie auf demselben Blatt.
+- **Kabel per Klick** (`web/js/bsbeditor.js`): Kabeltyp, Kommentar, gestrichelt/durchgehend, Farbe (schwarz, rot, grün, blau, orange), Schnellwahl „E30“; im Ring wahlweise für alle Verbindungen. Außerhalb der Ringe „＋ weiteres Kabel“ / „Kabel entfernen“ – mehrere Kabel zwischen zwei Komponenten, jedes einzeln bearbeitbar. Ringleitung neu: schwarz gestrichelt (vorher rot); E30 setzt der Benutzer.
+- **Geräte per Klick:** Symbol aus Meldertypen und BHE-Symbolen, Bezeichnung, Ein-/Ausgänge (je Zeile ein Pfeil zum bzw. vom Gerät mit Kommentar). FIBS: Bestandteile änderbar. Zentrale: Bezeichnung, Nummer, Zusatz. Gerät im Ring entfernen: der Ring bleibt geschlossen.
+- Symbole der Melder kommen beim Erzeugen aus dem Entwurf (Meldertyp) statt aus dem Typnamen des Herstellers.
+- **Druck:** je Blatt eine Seite, um 90° gedreht (A4 hoch); die Kopfdaten-Tabelle entfällt (Schriftfeld). „Neuer Stand“ eines Blockschaltbilds bleibt bearbeitbar (`dokstand.js`).
+- Vorhandene Blockschaltbilder werden in der neuen Form gezeichnet (rote Ringleitung bleibt rot); beim nächsten Bearbeiten werden ihre Druckseiten neu erzeugt.
+- Entwurf/Plan: `docs/superpowers/specs/2026-12-11-blockschaltbild-blaetter-design.md`, `docs/superpowers/plans/2026-12-11-blockschaltbild-blaetter-plan.md`.
+- Tests: `blockschaltbild_test` (Modell, Blätter – ersetzt die Tests des alten Layouts), `browser_blockschaltbild` (Editor), `dokstand_test`.
+
 ### Plan-Editor: Voreinstellungen, Beschriftung, Zoom (Branch `feature/planeditor-voreinstellungen`)
 - **Voreinstellungen vor dem Setzen** (`web/js/planeditor.js`): Meldertyp, Meldegruppe und Meldernummer (getrennte Felder), „danach Nr. + 1 / MG + 1 / gleich lassen“, Zusatz, Darstellung. Mit Meldertyp und „ohne Rückfrage setzen“ legt jedes Antippen sofort einen Marker an und zählt weiter; sonst öffnet der Dialog vorbelegt.
 - **Marker für Melder, die es noch nicht gibt**: MG/Nr. wird nicht mehr abgelehnt; der Marker hängt am Schlüssel und verknüpft sich, sobald der Melder angelegt ist. MG/Nr. am Marker nachträglich änderbar; doppelte Melder auf einem Plan weiter abgelehnt.

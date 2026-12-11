@@ -4,6 +4,7 @@ Wer eine Aufgabe übernimmt, schreibt seinen Namen dahinter und legt einen Branc
 Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/superpowers/specs/` bzw. `docs/superpowers/plans/`.
 
 ## In Arbeit
+- Blockschaltbild in Blattform (`feature/blockschaltbild-editor`): offen – Geschoss-Abschnitte („1. Obergeschoss“), Firmenlogo im Schriftfeld, freies Verschieben; Rückmeldung zum Aussehen – **Timon**
 - keine
 
 ## Geplant
