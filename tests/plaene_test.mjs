@@ -64,4 +64,12 @@ t(JSON.stringify(P.weiterzaehlen({ mg: '3', nr: '12' }, 'nr')) === '{"mg":"3","n
   t(JSON.stringify(P.ebeneLoeschen(pl, 'e1')) === '{"eb_e1":{"name":"Leitungen","art":"frei","farbe":"#000000","weg":true}}', 'eigene Ebene löschen: Feld mit weg');
   const z = P.ebeneLoeschen(pl, 'notiz'); t(z.eb_notiz?.weg === true && !P.ebenenVon({ ...pl, ...z }).some(e => e.id === 'notiz'), 'feste Ebene (Notizen) löschbar');
   t(wirft(() => P.ebeneLoeschen(pl, 'gibtsnicht')), 'unbekannte Ebene löschen wirft'); }
+// Adresse/SN am Marker (Wunsch 11.12.2026): frei, höchstens 6 Zeichen, nicht eindeutig (nur Hinweis)
+t(P.adrPruefen(' A12-3 ') === 'A12-3' && P.adrPruefen('') === '' && P.adrPruefen(null) === '', 'Adresse/SN getrimmt, leer erlaubt');
+t(wirft(() => P.adrPruefen('1234567')) && wirft(() => P.adrPruefen('<b>')), 'mehr als 6 Zeichen oder Sonderzeichen wie < → Fehler');
+t(P.markerBilden({ plan: 'p', seite: 1, x: 0.1, y: 0.1, ebene: 'melder', typ: 'ORM', adr: '17' }).adr === '17' && wirft(() => P.markerBilden({ plan: 'p', seite: 1, x: 0.1, y: 0.1, ebene: 'melder', typ: 'ORM', adr: '1234567' })), 'markerBilden übernimmt und prüft adr');
+{ const D = P.doppelteAdr([{ id: 'a', adr: '17' }, { id: 'b', adr: ' 17' }, { id: 'c', adr: 'x1' }, { id: 'd', adr: 'X1' }, { id: 'e', adr: '5' }, { id: 'f' }]);
+  t(D.has('17') && D.has('x1') && !D.has('5') && D.size === 2, 'doppelte Adressen/SN erkannt (Groß/Klein egal)', [...D]); }
+{ const b = P.beschriftung({ art: 'melder', ref: '3/12', adr: '17' }, 'nr', 24, { adr: true }); t(b.adr === '17' && b.zeilen[0] === '3/12', 'Beschriftung mit Adresse/SN', b);
+  t(!P.beschriftung({ art: 'melder', ref: '3/12', adr: '17' }, 'nr', 24, { adr: false }).adr && P.beschriftung({ art: 'melder', adr: '9' }, 'aus', 24, { adr: true }).adr === '9', 'Adresse/SN getrennt schaltbar'); }
 console.log(`Pläne: ${ok} bestanden, ${nok} fehlgeschlagen`); process.exit(nok ? 1 : 0);

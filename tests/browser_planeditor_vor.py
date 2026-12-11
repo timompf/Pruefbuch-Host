@@ -31,7 +31,8 @@ try:
         # Dialog mit Voreinstellungen, Melder ohne Anlage-Eintrag
         pg.uncheck("#pl-vdirekt"); pg.fill("#pl-vmg", "9"); pg.dispatch_event("#pl-vmg", "change"); pg.fill("#pl-vnr", "9"); pg.dispatch_event("#pl-vnr", "change"); klick(0.7, 0.4)
         pg.wait_for_selector("dialog[open] #mk-mg"); L.pruefe(pg.input_value("dialog[open] #mk-mg") == "9" and pg.input_value("dialog[open] #mk-nr") == "9" and pg.input_value("dialog[open] #mk-typ") == "ORM", "Dialog mit Voreinstellungen vorbelegt, MG und Nr. getrennt")
-        pg.fill("dialog[open] #mk-notiz", "Melder hinter der Lüftungsklappe im Technikraum, Leiter nötig"); ok(pg); pg.wait_for_selector("dialog[open]", state="detached")
+        L.pruefe(pg.get_attribute("dialog[open] #mk-adr", "maxlength") == "6", "Feld Adresse/SN mit höchstens 6 Zeichen")
+        pg.fill("dialog[open] #mk-adr", "17"); pg.fill("dialog[open] #mk-notiz", "Melder hinter der Lüftungsklappe im Technikraum, Leiter nötig"); ok(pg); pg.wait_for_selector("dialog[open]", state="detached")
         L.pruefe("9/9" in refs(pg), "Marker für noch nicht angelegten Melder 9/9 angenommen", refs(pg))
         pg.select_option("#pl-beschr", "alles"); pg.wait_for_selector(".mlabel.mnotiz")
         t = pg.locator(".mlabel.mnotiz").first.text_content()
@@ -41,6 +42,21 @@ try:
         L.pruefe("noch nicht angelegt" in pg.inner_text("dialog[open]"), "Details: Melder noch nicht angelegt")
         pg.fill("dialog[open] #md-nr", "10"); ok(pg); pg.wait_for_selector("dialog[open]", state="detached")
         L.pruefe(hol(pg, m99["id"]).get("ref") == "9/10", "MG/Nr. am Marker nachträglich änderbar")
+        # Adresse/SN: am Marker sichtbar, Hinweis bei doppelten Werten (abschaltbar), getrennt ein-/ausblendbar
+        L.pruefe(pg.locator(".mlabel.madr", has_text="17").count() == 1, "Adresse/SN am Marker im Plan sichtbar")
+        m52 = [x for x in liste(pg, "marker") if x.get("ref") == "5/2"][0]
+        pg.locator('[data-marker="%s"] .symbol' % m52["id"]).click(); pg.wait_for_selector("dialog[open] #md-adr")
+        pg.fill("dialog[open] #md-adr", "<b>"); ok(pg); expect(pg.locator("dialog[open]")).to_contain_text("Adresse/SN: nur"); L.gut("Adresse/SN mit < abgelehnt")
+        pg.fill("dialog[open] #md-adr", "17"); ok(pg); pg.wait_for_selector("dialog[open]", state="detached")
+        L.pruefe("schon vergeben" in pg.locator(".toast").last.inner_text() and hol(pg, m52["id"]).get("adr") == "17", "doppelte Adresse/SN gespeichert, mit Hinweis", pg.locator(".toast").last.inner_text())
+        warte(pg, "document.querySelectorAll('.mlabel.madr.doppelt').length === 2"); L.gut("doppelte Adressen/SN im Plan markiert")
+        pg.uncheck("#pl-adrhinweis"); warte(pg, "document.querySelectorAll('.mlabel.madr').length === 2 && !document.querySelector('.mlabel.madr.doppelt')")
+        n = pg.locator(".toast").count(); m53 = [x for x in liste(pg, "marker") if x.get("ref") == "5/3"][0]
+        pg.locator('[data-marker="%s"] .symbol' % m53["id"]).click(); pg.wait_for_selector("dialog[open] #md-adr"); pg.fill("dialog[open] #md-adr", "17"); ok(pg); pg.wait_for_selector("dialog[open]", state="detached"); pg.wait_for_timeout(300)
+        L.pruefe(not any("schon vergeben" in t for t in pg.locator(".toast").all_inner_texts()[n:]), "Hinweise abgeschaltet: kein Hinweis, keine Markierung")
+        L.pruefe(pg.evaluate("localStorage.getItem('sb_adrHinweis')") == "0", "Einstellung bleibt auf dem Gerät")
+        pg.check("#pl-adrhinweis"); pg.uncheck("#pl-adr"); warte(pg, "!document.querySelector('.mlabel.madr')"); L.gut("Adresse/SN getrennt ausblendbar")
+        pg.check("#pl-adr")
         # Zoom
         pg.click('[data-a="plZoom"][data-d="1"]'); warte(pg, "document.querySelector('#pl-inhalt').style.width === '150%'")
         L.pruefe(pg.evaluate("(() => { const f = document.querySelector('#pl-flaeche'); return f.scrollWidth > f.clientWidth + 50; })()"), "＋ vergrößert den Plan (150 %)")
