@@ -70,8 +70,8 @@ export const SYMBOLE = {
   TM: '<rect x="3" y="3" width="18" height="18" fill="#fff" stroke="currentColor" stroke-width="2"/><text x="12" y="16" font-size="8" text-anchor="middle" fill="currentColor">TM</text>',
   _: '<rect x="3" y="3" width="18" height="18" fill="#fff" stroke="currentColor" stroke-width="2"/><text x="12" y="16" font-size="9" text-anchor="middle" fill="currentColor">?</text>'
 };
-// Kürzel und Bezeichnungen nach dem Prospekt „BHE-Zeichensymbole für präventive Sicherungstechnik“ (2023). Die Darstellung ist eigen
-// (Grundform je Gruppe mit Kürzel); die Original-Symbole sind lizenzpflichtig (BHE) und nicht enthalten.
+// Kürzel, Bezeichnungen und Symbole nach dem Prospekt „BHE-Zeichensymbole für präventive Sicherungstechnik“ (2023),
+// im Programm nachgezeichnet (24×24, Wunsch Timon 11.12.2026); die Original-Dateien des BHE sind nicht enthalten.
 export const BHE_GRUPPEN = { melder: 'Brandmelder', signal: 'Signalgeber', zentrale: 'Zentralen, Busmodule', fw: 'Feuerwehrperipherie und Schalteinrichtungen', sonst: 'Steuerung und Sonstiges' };
 export const BHE = [
   ['WMM', 'Wärmemelder, Maximal-', 'melder'], ['WMD', 'Wärmemelder, Differential-', 'melder'], ['MWM', 'Wärmemelder, Maximal-, mehrpunktförmig', 'melder'],
@@ -93,6 +93,77 @@ export const BHE = [
 const ALIAS = { ORM: 'RMO', 'O/T': 'OT', ION: 'RMI', T: 'WMD', TDM: 'WMD', TMM: 'WMM', RAS: 'ASR', LRM: 'RL', LWM: 'WLM', FM: 'FMM', DKM: 'NAM', FSE: 'FSE' };
 export const bheKuerzel = typ => ALIAS[typ] || (BHE.some(x => x[0] === typ) ? typ : '');
 const txt = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const S_ = 'stroke="currentColor"', K = `fill="none" ${S_} stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"`;
+const R = `<rect x="2" y="2" width="20" height="20" fill="#fff" ${S_} stroke-width="1.3"/>`;
+const GRUND = '<rect x="1" y="1" width="22" height="22" fill="#fff" opacity=".85"/>';
+const l = d => `<path d="${d}" ${K}/>`;
+const f = d => `<path d="${d}" fill="currentColor" stroke="none"/>`;
+const t = (x, y, s, z = 7, w = 400) => `<text x="${x}" y="${y}" font-size="${z}" font-weight="${w}" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" fill="currentColor">${s}</text>`;
+/** Linie mit gefüllter Pfeilspitze am Ende */
+function p(x1, y1, x2, y2, gr = 2.6, art = '') {
+  const a = Math.atan2(y2 - y1, x2 - x1), c = Math.cos(a), s = Math.sin(a), bx = x2 - gr * c, by = y2 - gr * s;
+  const kopf = `M${x2} ${y2}L${(bx - gr * .45 * s).toFixed(2)} ${(by + gr * .45 * c).toFixed(2)}L${(bx + gr * .45 * s).toFixed(2)} ${(by - gr * .45 * c).toFixed(2)}z`;
+  const schaft = art === 'doppel' ? `<path d="M${x1 - .8 * s} ${y1 + .8 * c}L${bx - .8 * s} ${by + .8 * c}M${x1 + .8 * s} ${y1 - .8 * c}L${bx + .8 * s} ${by - .8 * c}" ${K}/>`
+    : `<path d="M${x1} ${y1}L${bx} ${by}" ${K}${art === 'strich' ? ' stroke-dasharray="1.6 1"' : ''}/>`;
+  return schaft + f(kopf);
+}
+const zacke = l('M6 14h12v5H6zM6 14l3 5 3-5 3 5 3-5');
+const theta = t(6.5, 20, 'ϑ', 6);
+const zwei = p(5, 6, 12, 13) + p(9, 6, 17, 14);
+const welle = l('M5 7c2 0 0 3 2 3s0-3 2-3M8 10c2 0 0 3 2 3');
+const ecke = f('M15 2h7v7zM2 15v7h7z');
+const kasten = s => `<rect x="1" y="7" width="22" height="10" fill="#fff" ${S_} stroke-width="1.3"/>` + t(12, 14.6, s, s.length > 2 ? 6.5 : 7.5);
+const raute = s => `<path d="M12 1.5L22.5 12 12 22.5 1.5 12z" fill="#fff" ${S_} stroke-width="1.3"/>` + (s ? t(12, 13.8, s, 5) : '');
+const schaltschacht = `${GRUND}${l('M3 2v20M21 2v20')}<rect x="6" y="2" width="12" height="20" fill="#fff" ${S_} stroke-width="1.3"/>`;
+const schluessel = l('M5 13v-2h9') + `<circle cx="16" cy="11" r="1.8" ${K}/>`;
+/** Symbole je BHE-Kürzel */
+export const BHE_SVG = {
+  WMM: R + l('M7 6v7a5 5 0 0 0 10 0v-1') + f('M5.8 5h2.4L7 6.8z'),
+  WMD: R + l('M7 6v7a5 5 0 0 0 10 0V6') + f('M5.8 5h2.4L7 6.8zM15.8 5h2.4L17 6.8z'),
+  MWM: R + p(6, 6.5, 17, 6.5, 2.6, 'strich') + l('M8 12v2.5a4 4 0 0 0 8 0v-1'),
+  MWD: R + p(6, 6.5, 17, 6.5, 2.6, 'strich') + l('M8 11v3.5a4 4 0 0 0 8 0V11'),
+  WLM: R + p(6, 6.5, 17, 6.5, 2.6, 'doppel') + l('M8 12v2.5a4 4 0 0 0 8 0v-1'),
+  WLD: R + p(6, 6.5, 17, 6.5, 2.6, 'doppel') + l('M8 11v3.5a4 4 0 0 0 8 0V11'),
+  ASR: R + ecke + p(5, 5, 14, 14, 3) + p(5, 9, 16, 19, 3) + l('M5 5l9 9M5 9l11 10').replace('1.3', '2'),
+  LKM: R + l('M15 2l7 7M2 15l7 7') + zwei,
+  RZ: R + ecke + p(6, 8, 13, 15) + p(8, 6, 16, 14) + l('M7 11l4-4M6.5 7.5l1 1'),
+  RMO: R + zwei,
+  RMI: R + welle + p(10, 13, 16, 18),
+  OT: R + zwei + theta,
+  OTI: R + welle + p(10, 7, 17, 14) + p(10, 13, 15, 17) + theta,
+  MKW: R + t(16, 9, 'CO', 6) + theta,
+  OKW: R + p(5, 5, 18, 18) + t(16, 9, 'CO', 6) + theta,
+  FMM: R + t(12, 10, 'UV/IR', 5.5) + zacke,
+  FMI: R + t(12, 10.5, 'IR', 7) + zacke,
+  FMU: R + t(12, 10.5, 'UV', 7) + zacke,
+  RLR: R + l('M4 11l9 10') + p(16, 4, 7, 13) + p(10, 16, 19, 7),
+  RLS: R + l('M4 11l9 10') + p(7, 13, 16, 4) + p(10, 16, 19, 7) + t(6.5, 20, 'S', 6),
+  RLE: R + l('M4 11l9 10') + p(16, 4, 7, 13) + p(19, 7, 10, 16) + t(6.5, 20, 'E', 6),
+  RL: R + l('M4 11l9 10') + p(16, 4, 7, 13) + p(10, 16, 19, 7) + t(7, 20.5, 'SE', 4.5),
+  NAM: R + `<rect x="6" y="6" width="12" height="12" fill="none" ${S_} stroke-width="1.3"/><circle cx="12" cy="12" r="2.6" ${K}/>`,
+  MA: R + l('M12 4l8 16H4z') + `<circle cx="14.5" cy="16" r="2.3" ${K}/>` + l('M12.9 14.4l3.2 3.2M16.1 14.4l-3.2 3.2'),
+  SA: GRUND + l('M4 9h6l8-5v16l-8-5H4z'),
+  SO: GRUND + l('M8 18v-6a4 4 0 0 1 8 0v6M5 21l3-3h8l3 3zM7 5l.6 1.4M10.4 3.6l.2 1.5M13.6 3.6l-.2 1.5M17 5l-.6 1.4'),
+  Sr: GRUND + l('M3 13L12 5l9 8zM9 13v7M15 13v7'),
+  Sm: GRUND + l('M4 5h16a8 8 0 0 1-16 0zM9 12.6V20M15 12.6V20'),
+  Ki: GRUND + l('M4 13a8 8 0 0 1 16 0zM9 13v7M15 13v7'),
+  BMZ: kasten('BMZ'), EMZ: kasten('EMZ'), KMZ: kasten('KMZ'), 'ÜG': kasten('ÜG'), FSA: kasten('FSA'), FBF: kasten('FBF'),
+  FLA: kasten('FLA'), FAT: kasten('FAT'), EST: kasten('EST'), FSD: kasten('FSD'), FSE: kasten('FSE'),
+  V: R + l('M8 6l4 12 4-12'),
+  STR: raute('STR'), ADR: raute('ADR'), ANS: raute('ANS'),
+  ISM: raute('') + l('M4.5 13H8l2.5-4M13.5 9L16 13h3.5'),
+  FK: R + l('M2 22L22 2M13 4l-3 4h4l-3 4') + p(11, 12, 7, 17, 2.2) + f('M13 4l.6 2.6-2.4-1.2z'),
+  DRS: GRUND + l('M9 5v15h13V5M15 3v7l3 2M18 12v8M14 12v8') + p(2, 13, 9, 13, 2.2),
+  STW: GRUND + l('M6 3h12L6 21h12zM2 12h8'),
+  SD: R + schluessel,
+  DD: `<circle cx="12" cy="12" r="10.5" fill="#fff" ${S_} stroke-width="1.5"/>` + schluessel,
+  SL: R + l('M10 9l2 7M14 6v2h2V6') + `<circle cx="12" cy="16.2" r="1.1" fill="currentColor"/>`,
+  FA: schaltschacht + l('M12 7v13M9 6.5l3 1.5 3-1.5'),
+  A: schaltschacht + `<circle cx="12" cy="6" r="1.3" fill="currentColor"/>` + l('M12 7.5v7M9 10l3 1.5 3-1.5M9 19l3-4.5 3 4.5'),
+  R: `<rect x="1" y="7" width="22" height="10" fill="#fff" ${S_} stroke-width="1.3"/>` + `<circle cx="5.5" cy="9.3" r=".9" fill="currentColor"/>` + l('M5.5 10.5l-.5 2.5 2 1.5M5 13l-1.5 2M5.2 11.5l2-.5M5.2 11.5l-1.6 1') + p(9, 12, 15, 12, 2) + `<rect x="17" y="9" width="3" height="6" fill="none" ${S_} stroke-width="1.1"/>`,
+  THM: GRUND + `<rect x="2" y="8" width="20" height="8" fill="#fff" ${S_} stroke-width="1.3"/>` + t(12, 14.4, 'm', 7),
+};
+
 const FORM = {
   melder: k => `<rect x="2" y="2" width="20" height="20" fill="#fff" stroke="currentColor" stroke-width="2"/><text x="12" y="15.5" font-size="${k.length > 2 ? 7 : 9}" text-anchor="middle" fill="currentColor">${txt(k)}</text>`,
   signal: k => `<circle cx="12" cy="12" r="10" fill="#fff" stroke="currentColor" stroke-width="2"/><text x="12" y="15.5" font-size="8" text-anchor="middle" fill="currentColor">${txt(k)}</text>`,
@@ -100,4 +171,5 @@ const FORM = {
   fw: k => `<rect x="2" y="2" width="20" height="20" fill="#fff" stroke="currentColor" stroke-width="2"/><path d="M2 2l20 20" stroke="currentColor" stroke-width="0.8" opacity=".4"/><text x="12" y="15.5" font-size="7" text-anchor="middle" fill="currentColor" font-weight="700">${txt(k)}</text>`,
   sonst: k => `<polygon points="12,1 23,12 12,23 1,12" fill="#fff" stroke="currentColor" stroke-width="2"/><text x="12" y="15" font-size="6.5" text-anchor="middle" fill="currentColor">${txt(k)}</text>`,
 };
-export const symbolFuer = typ => { if (SYMBOLE[typ]) return SYMBOLE[typ]; const b = BHE.find(x => x[0] === typ); return b ? FORM[b[2]](b[0]) : SYMBOLE._; };
+/** Symbol eines Meldertyps oder BHE-Kürzels: nachgezeichnetes BHE-Symbol, sonst eigenes Symbol, sonst Grundform der Gruppe */
+export const symbolFuer = typ => { const k = bheKuerzel(typ); if (k && BHE_SVG[k]) return BHE_SVG[k]; if (SYMBOLE[typ]) return SYMBOLE[typ]; const b = BHE.find(x => x[0] === typ); return b ? FORM[b[2]](b[0]) : SYMBOLE._; };

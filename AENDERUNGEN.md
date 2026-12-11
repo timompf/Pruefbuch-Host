@@ -6,7 +6,7 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 ## Unveröffentlicht
 
 ### Symbole nach den BHE-Kürzeln (Branch `feature/bhe-symbole`)
-- `web/js/plaene.js`: Symbolliste mit 56 Komponenten nach den Kürzeln und Bezeichnungen der BHE-Zeichensymbole (Brandmelder, Signalgeber, Zentralen und Busmodule, Feuerwehrperipherie, Steuerung). Eigene Darstellung: Grundform je Gruppe mit Kürzel – die Original-Symbole des BHE sind lizenzpflichtig und nicht enthalten. Meldertypen des Programms behalten ihr Symbol und nennen das BHE-Kürzel (z. B. ORM → RMO, DKM → NAM).
+- `web/js/plaene.js`: Symbolliste mit 55 Komponenten nach den BHE-Zeichensymbolen (Brandmelder, Signalgeber, Zentralen und Busmodule, Feuerwehrperipherie, Steuerung), **im Programm nachgezeichnet** (`BHE_SVG`, 24×24). Meldertypen des Programms zeigen das Symbol ihres BHE-Kürzels (z. B. ORM → RMO, DKM → NAM); TM (technischer Melder) behält sein Symbol.
 - Plan-Editor: „Symbol tauschen“ bietet Meldertypen und alle BHE-Komponenten. „TM“ bleibt der technische Melder; der BHE-Türhaltemagnet heißt hier THM.
 - Tests: `plaene_test` (Symbolliste).
 
