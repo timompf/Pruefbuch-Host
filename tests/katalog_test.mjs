@@ -23,4 +23,11 @@ t(!Object.values(L.typen).flat().some(e => /Anzahlpunkt|Schallpegel/.test(e.grun
 { const CK = ['unterlagen', 'aufschaltung', 'uebergabe', 'doku'];
   for (const [typ, v] of Object.entries(K.ibn)) for (const s of v.abschnitte) t(!!s.checkliste === CK.includes(s.id), `${typ}/${s.id}: Merkmal checkliste ${CK.includes(s.id)}`);
   t(CK.every(id => K.ibn.BMA.abschnitte.some(s => s.id === id && s.checkliste)), 'BMA hat alle vier Checklisten-Abschnitte'); }
+// Quellen nur aus Normen und offiziellen Dokumenten (Wunsch 11.12.2026): keine Firmenformulare, Hersteller, Webseiten, Fachbücher
+{ const ERLAUBT = /^(DIN|EN|VDE|VdS|ISO|IEC|AMEV|TAB|MLAR|Maschinenrichtlinie)\b/, Q = [];
+  const geh = o => { if (Array.isArray(o)) o.forEach(geh); else if (o && typeof o === 'object') for (const [k, v] of Object.entries(o)) { if (k === 'q') Q.push(v); geh(v); } };
+  geh(K);
+  const schlecht = Q.filter(q => typeof q !== 'string' || !q.trim() || q.split(' / ').some(x => !ERLAUBT.test(x.trim())));
+  t(!schlecht.length, 'Quellen nur Normen/offizielle Dokumente', [...new Set(schlecht)].slice(0, 12));
+  t(Q.includes('DIN 14675-1 8.3') && Q.includes('DIN EN 14637'), 'Normquellen bleiben erhalten (auch aus „Esser (DIN EN 14637)“)'); }
 console.log(`Katalog: ${ok} bestanden, ${nok} fehlgeschlagen${L.freigegeben ? '' : ' (Streichliste wartet auf Freigabe)'}`); process.exit(nok ? 1 : 0);
