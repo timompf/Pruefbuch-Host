@@ -5,6 +5,13 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Aufträge und Vorgänge aufgeräumt (Branch `feature/auftrag-oberflaeche`)
+- **Kompakter Phasenkopf** (`web/js/auftrag.js`): Name, Status, Datum, Anlage; darunter Kunde › Objekt, Techniker und die geltende TAB; die Knöpfe des Vorgangs (Protokoll ansehen, Drucken …, Abbrechen im Menü „⋯“) stehen im Kopf, in jedem Abschnitt gleich.
+- **Eine Abschnittsleiste** ohne Umbruch: Hauptabschnitte je Phasenart sichtbar, der Rest unter „Mehr ▾“ (`web/js/phasen.js` `teilen`). Inbetriebnahme und Wartung im Auftrag ohne eigenen Titel; ihre Seitenleiste erscheint nur noch bei den Prüfpunkten bzw. Prüfschritten, ohne doppelte Einträge (`web/js/ibn.js`, `web/js/pruefung.js`). Eigenständige Seiten unverändert.
+- **Überblick**: Kennzahlenzeile statt Kacheln (0 grau, offene Mängel und Überfälliges rot, Zahlen verlinkt), Karte „Als Nächstes“ mit Terminen und offenen Aufgaben (`web/js/phasenteile.js`).
+- **Auftrag-Seitenleiste**: Gruppe „Phasen“ mit Statuspunkt; auf dem Handy eine Reiterauswahl statt des Streifens.
+- Tests: neu `browser_phasenkopf`; angepasst `browser_auftrag_phasen`, `browser_neu12` (Abschnitte unter „Mehr“, Kennzahlenzeile, Handy-Auswahl, Schrittleiste ohne Mängel/Abschluss).
+
 ### TAB der Feuerwehr in den Checklisten, Checkliste „Abnahme & Aufschaltung“ (Branch `feature/tab-checklisten`)
 - **TAB-Profile** (`web/tab.json`, `web/js/tab.js`): Stadt Hannover, Region Hannover, LK Schaumburg, LK Hameln-Pyrmont, Stadt Hameln, LK Peine, Braunschweig, LK Celle, LK Gifhorn, Stadt und LK Hildesheim, Salzgitter, Wolfsburg, LK Nienburg (keine TAB gefunden) – mit Stand, Quelle und eigenen Prüfpunkten; Warnhinweis bei alten oder nur teilweise ausgewerteten TABs.
 - **Geltende TAB**: am Objekt wählbar (`web/js/objekt.js`), sonst aus dem Ort vorgeschlagen; in jeder Checkliste per Auswahlmenü für den Vorgang änderbar, „als Standard für das Objekt“ übernehmbar (`web/js/phasenteile.js`). Die Punkte der TAB werden ergänzt (vorangekreuzt, Abwahl mit Begründung) und allgemeine Texte angepasst. Beim Abschluss wird die TAB festgeschrieben; Protokolle nennen sie.
