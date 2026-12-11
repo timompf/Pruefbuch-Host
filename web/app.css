@@ -577,5 +577,5 @@ details.mehr[open]>summary{color:var(--akzent)}
 .mehr-liste a{padding:7px 14px;text-decoration:none;color:var(--text);white-space:nowrap}.mehr-liste a:hover{background:var(--grau-h,rgba(0,0,0,.05))}
 .inhalt.voll{width:100%}.phasenkopf details.mehr.punkte>summary{padding:4px 10px;border:1px solid var(--linie);border-radius:var(--radius)}
 .kennzahlen{margin:2px 0 10px;line-height:1.6}.kennzahlen .kz{text-decoration:none;color:var(--text);white-space:nowrap}.kennzahlen a.kz[href]:hover b{text-decoration:underline}.kennzahlen .kz.null{color:var(--mut)}.kennzahlen .kz.rot{color:var(--rot,#b3261e)}
-.au-reiterwahl{display:none}a.phst::before{content:'◐';margin-right:6px;font-size:.8em;color:var(--blau,#1565c0)}a.phst.gruen::before{content:'●';color:var(--gruen,#2e7d32)}a.phst.grau::before{content:'○';color:var(--mut)}
+.au-reiterwahl{display:none}a.phst::before{content:'●';margin-right:6px;font-size:.8em;color:var(--blau,#1565c0)}a.phst.gruen::before{content:'●';color:var(--gruen,#2e7d32)}a.phst.grau::before{content:'○';color:var(--mut)}
 @media (max-width:700px){.au-reiterwahl{display:flex;gap:8px;align-items:center;margin:4px 0 8px}.au-reiterwahl select{flex:1;min-width:0}#au-reiter{display:none}.pk-zeile .pk-tab,.pk-zeile #ph-knoepfe{margin-left:0}}
