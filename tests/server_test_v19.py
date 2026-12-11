@@ -53,6 +53,13 @@ try:
     pruefe("ag1" in sichtbar(U, U.tok["tom"], "aufgabe"), "Aufgabe an sichtbarer Anlage für den Techniker sichtbar")
     U.sync(U.host, U.A, {"id": "ag4", "art": "aufgabe", "basis": 0, "felder": {"auftrag": "au1", "vorgang": "e9", "anlage": "a9", "titel": "fremd"}})
     pruefe("ag4" not in sichtbar(U, U.tok["tom"], "aufgabe"), "Aufgabe an fremder Anlage unsichtbar")
+    # Anlage einer Aufgabe ohne eigene Anlage aus der Phase ableiten (Nacharbeit 1.9.0): Sichtbarkeit wie die Phase
+    U.sync(U.host, U.A, {"id": "ag5", "art": "aufgabe", "basis": 0, "felder": {"auftrag": "au1", "vorgang": "e9", "titel": "ohne Anlage"}})
+    pruefe(alle(U, U.A).get("ag5", {}).get("d", {}).get("anlage") == "a9" and "ag5" not in sichtbar(U, U.tok["tom"], "aufgabe"), "Aufgabe ohne Anlage: Anlage aus der Phase, für fremde Techniker unsichtbar", alle(U, U.A).get("ag5"))
+    st, x = req(U.host, "/api/sync", {"aenderungen": [{"id": "ag7", "art": "aufgabe", "basis": 0, "felder": {"auftrag": "au1", "vorgang": "e9", "titel": "x"}}]}, U.tok["tom"])
+    pruefe(code(st, x) == 403, "Aufgabe ohne Anlage an fremder Phase → 403", (st, x))
+    U.sync(U.host, U.A, {"id": "ag6", "art": "aufgabe", "basis": 0, "felder": {"auftrag": "au1", "titel": "ohne Phase"}})
+    pruefe(alle(U, U.A).get("ag6", {}).get("d", {}).get("anlage") in ("a1", "a9"), "Aufgabe ohne Phase: Anlage aus dem Auftrag", alle(U, U.A).get("ag6"))
     st, x = req(U.host, "/api/sync", {"aenderungen": [{"id": "ag1", "art": "aufgabe", "basis": 999, "weg": True, "felder": {}}]}, U.tok["tom"])
     pruefe(code(st, x) == 200 and "ag1" not in sichtbar(U, U.A, "aufgabe"), "Techniker darf eine Aufgabe löschen", (st, x))
     # ---------------- Terminserie (B5)
