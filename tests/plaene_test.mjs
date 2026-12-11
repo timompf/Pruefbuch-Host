@@ -45,7 +45,9 @@ t(P.markerFuerMelder([{ ...m1, ebene: 'eigeneMelder', art: 'melder' }], '3/12'),
   t(K.length >= 40 && new Set(K).size === K.length, 'BHE-Kürzel eindeutig, mindestens 40', K.length);
   t(['WMM', 'WMD', 'RMO', 'OT', 'ASR', 'NAM', 'BMZ', 'FBF', 'FAT', 'FSD', 'FSE', 'ÜG', 'SA', 'SO', 'ISM', 'RL'].every(k => K.includes(k)), 'BMA-Kürzel vorhanden');
   t(P.BHE.every(x => x[1] && P.BHE_GRUPPEN[x[2]]), 'jedes Symbol mit Bezeichnung und Gruppe');
-  t(P.symbolFuer('WMM').includes('>WMM<') && P.symbolFuer('BMZ').includes('>BMZ<') && P.symbolFuer('SA').includes('<circle'), 'eigene Darstellung: Kürzel im Symbol, Form je Gruppe');
-  t(P.symbolFuer('ORM') === P.SYMBOLE.ORM && P.bheKuerzel('ORM') === 'RMO' && P.bheKuerzel('TMM') === 'WMM' && P.bheKuerzel('DKM') === 'NAM', 'Meldertypen behalten ihr Symbol und kennen das BHE-Kürzel');
+  t(P.BHE.every(x => P.BHE_SVG[x[0]] && P.symbolFuer(x[0]) === P.BHE_SVG[x[0]]), 'jedes BHE-Kürzel hat ein nachgezeichnetes Symbol (Wunsch 11.12.2026)', P.BHE.filter(x => !P.BHE_SVG[x[0]]).map(x => x[0]));
+  t(P.symbolFuer('WMD') !== P.symbolFuer('WMM') && P.symbolFuer('RMO').includes('<path') && !P.symbolFuer('RMO').includes('>RMO<') && P.symbolFuer('BMZ').includes('>BMZ<'), 'Symbole nach BHE statt Kürzel-Grundform; Zentralen als beschrifteter Kasten');
+  t(P.symbolFuer('ORM') === P.BHE_SVG.RMO && P.symbolFuer('DKM') === P.BHE_SVG.NAM && P.symbolFuer('TM') === P.SYMBOLE.TM && P.bheKuerzel('TMM') === 'WMM', 'Meldertypen zeigen das BHE-Symbol ihres Kürzels; TM (technischer Melder) bleibt eigen');
+  t(Object.values(P.BHE_SVG).every(v => !/<script|on\w+=|href/i.test(v)), 'Symbole ohne Skript oder Verweise');
   t(P.symbolFuer('XYZ') === P.SYMBOLE._ && !P.symbolFuer('<b>').includes('<b>'), 'unbekannt: Fragezeichen, kein HTML aus dem Kürzel'); }
 console.log(`Pläne: ${ok} bestanden, ${nok} fehlgeschlagen`); process.exit(nok ? 1 : 0);
