@@ -49,6 +49,18 @@ try:
         L.pruefe(kante(neu)["farbe"] == "rot" and kante(neu)["linie"] == "durchgehend" and "E30" in kante(neu)["kabel"] and kante(fibs()[2]["id"])["farbe"] == "" and kante(kid)["linie"] == "gestrichelt", "jedes Kabel einzeln bearbeitbar, Schnellwahl E30", kante(neu))
         klick(neu); pg.wait_for_selector("dialog[open] #bk-kabel"); pg.click('dialog[open] button[value="weniger"]'); warte(pg, "!document.querySelector('dialog[open]')"); pg.wait_for_timeout(300)
         L.pruefe(len(fibs()) == 2 and not any(x["id"] == neu for x in bild()["kanten"]), "Kabel wieder entfernt")
+        # Kabelführung: von/nach je Kabel wählbar, neues Kabel zwischen beliebigen Komponenten (Nachtrag 11.12.2026)
+        kfsd = [x for x in bild()["kanten"] if x["nach"] == "FSD"][0]["id"]; klick(kfsd); pg.wait_for_selector("dialog[open] #bk-von")
+        L.pruefe(pg.input_value("dialog[open] #bk-von") == "BMZ" and pg.input_value("dialog[open] #bk-nach") == "FSD" and pg.locator('dialog[open] button[value="weniger"]').count() == 0, "Kabelmenü zeigt Anfang und Ende; einziges Kabel eines Geräts nicht entfernbar")
+        pg.select_option("dialog[open] #bk-von", "FIBS"); ok(pg); pg.wait_for_timeout(300)
+        L.pruefe(kante(kfsd)["von"] == "FIBS" and kante(kfsd)["nach"] == "FSD", "Kabel umgeführt: FSD an die FIBS", kante(kfsd))
+        kue = [x for x in bild()["kanten"] if x["nach"] == "UE"][0]["id"]; klick(kue); pg.wait_for_selector("dialog[open] #bk-nach"); pg.select_option("dialog[open] #bk-nach", "FSE"); ok(pg)
+        expect(pg.locator("dialog[open] .fehler")).to_contain_text("nicht mehr angeschlossen"); L.gut("Umführen, das die ÜG ohne Kabel ließe, wird abgelehnt"); pg.click("dialog[open] [data-zu]")
+        nk = len(bild()["kanten"]); pg.click('[data-a="bsbKabel"]'); pg.wait_for_selector("dialog[open] #bn2-von"); pg.select_option("dialog[open] #bn2-von", "FSE"); pg.select_option("dialog[open] #bn2-nach", "FSD"); pg.fill("dialog[open] #bn2-kabel", "J-Y(St)Y 2×2×0,8"); pg.fill("dialog[open] #bn2-text", "Blitzleuchte"); ok(pg); pg.wait_for_timeout(300)
+        quer = [x for x in bild()["kanten"] if x["von"] == "FSE" and x["nach"] == "FSD"]
+        L.pruefe(len(bild()["kanten"]) == nk + 1 and len(quer) == 1 and "Blitzleuchte" in pg.locator('#bsb-svg .kante[data-id="%s"]' % quer[0]["id"]).inner_html(), "＋ Kabel: Querverbindung FSE–FSD gezeichnet")
+        klick(quer[0]["id"]); pg.wait_for_selector("dialog[open] #bk-von"); pg.click('dialog[open] button[value="weniger"]'); warte(pg, "!document.querySelector('dialog[open]')"); pg.wait_for_timeout(300)
+        L.pruefe(len(bild()["kanten"]) == nk, "Querverbindung wieder entfernt")
         rk = [x for x in bild()["kanten"] if x.get("ring") == "1|2" and not x.get("rueck")][3]; klick(rk["id"])
         pg.wait_for_selector("dialog[open] #bk-ring"); pg.select_option("dialog[open] #bk-farbe", "gruen"); pg.select_option("dialog[open] #bk-linie", "durchgehend"); pg.fill("dialog[open] #bk-text", "Trasse"); pg.check("dialog[open] #bk-ring"); ok(pg); pg.wait_for_timeout(300)
         r2 = [x for x in bild()["kanten"] if x.get("ring") == "1|2"]; r1 = [x for x in bild()["kanten"] if x.get("ring") == "1|1"]

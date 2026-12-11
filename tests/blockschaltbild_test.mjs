@@ -4,6 +4,7 @@ import path from 'path'; import { fileURLToPath, pathToFileURL } from 'url';
 const BASIS = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const B = await import(pathToFileURL(BASIS + '/web/js/blockschaltbild.js').href);
 let ok = 0, nok = 0; const t = (b, n, x) => { if (b) ok++; else { nok++; console.log('FEHLER', n, x === undefined ? '' : JSON.stringify(x).slice(0, 300)); } };
+const wirft = f => { try { f(); return false; } catch (e) { return true; } };
 const T = (pos, extra = {}) => ({ zentrale: '1', ring: '1', pos, adresse: String(pos), rolle: 'melder', typ: 'ORM', mg: 1, nr: pos, topologieSicher: true, ...extra });
 // F2
 const R = B.ringlisteBilden([T(2), T(1), { ...T(1), ring: '2' }, T(3, { rolle: 'signalgeber', typ: 'Sirene' })]);
@@ -115,4 +116,17 @@ const BR = B.bedienteileBild({ bus: [{ name: 'ABF EG' }], ring: true }); t(BR.ka
   const b8 = B.knotenSetzen(b, 'BMZ_3', { nr: '4', zusatz: 'im Brandschutzgehäuse', id: 'x' });
   t(b8.knoten.find(k => k.id === 'BMZ_3').nr === '4' && b8.knoten.find(k => k.id === 'BMZ_3').zusatz === 'im Brandschutzgehäuse' && !b8.knoten.some(k => k.id === 'x'), 'Zentrale: Nummer und Zusatz änderbar, Kennung nicht');
   const b0 = B.bildAusAnlage(a, [], {}); t(b0.knoten.filter(k => k.rolle === 'zentrale').length === 1 && b0.knoten[0].id === 'BMZ', 'ohne Import eine Zentrale'); }
+// Kabelführung frei wählbar (Nachtrag 11.12.2026): von/nach je Kabel, neues Kabel zwischen beliebigen Komponenten
+{ const b = B.bildAusAnlage(a, [T(1), T(2)], {}), kUE = b.kanten.find(k => k.von === 'FIBS' && k.nach === 'UE'), kFSD = b.kanten.find(k => k.nach === 'FSD');
+  const b1 = B.kabelFuehren(b, kUE.id, 'BMZ', 'UE');
+  t(b1.kanten.find(k => k.id === kUE.id).von === 'BMZ' && b.kanten.find(k => k.id === kUE.id).von === 'FIBS', 'Kabel umführen: ÜG direkt an die Zentrale (rein)');
+  const b2 = B.kabelFuehren(b, kFSD.id, 'FIBS', 'FSD'), s2 = B.blaetter(b2)[0].svg;
+  t(b2.kanten.find(k => k.id === kFSD.id).von === 'FIBS' && s2.includes(`data-id="${kFSD.id}"`) && s2.includes('data-id="FSD"'), 'FSD an die FIBS geführt: wird dort gezeichnet');
+  t(wirft(() => B.kabelFuehren(b, kUE.id, 'BMZ', 'BMZ')) && wirft(() => B.kabelFuehren(b, kUE.id, 'BMZ', 'gibtsnicht')) && wirft(() => B.kabelFuehren(b, kUE.id, 'BMZ', b.ringe[0].teilnehmer[0])) && wirft(() => B.kabelFuehren(b, b.kanten.find(k => k.ring).id, 'BMZ', 'UE')), 'Kabelführung: gleiche Enden, unbekanntes Gerät, Ringteilnehmer und Ringleitung abgelehnt');
+  t(wirft(() => B.kabelFuehren(b, kUE.id, 'BMZ', 'FSD')), 'Umführen, das ein Gerät ohne Kabel zurücklässt, wird abgelehnt (ÜG hinge in der Luft)');
+  const b3 = B.kabelNeu(b, { von: 'FSE', nach: 'FSD', kabel: 'X 1×2', text: 'Blitzleuchte' }), kn = b3.kanten.at(-1), s3 = B.blaetter(b3)[0].svg;
+  t(kn.von === 'FSE' && kn.nach === 'FSD' && kn.linie === 'durchgehend' && b3.kanten.length === b.kanten.length + 1 && s3.includes(`data-id="${kn.id}"`) && s3.includes('Blitzleuchte'), 'neues Kabel zwischen zwei beliebigen Komponenten (Querverbindung wird gezeichnet)', kn);
+  t(B.kabelEntfernbar(b3, kn.id) && B.kabelWeg(b3, kn.id).kanten.length === b.kanten.length && !B.kabelEntfernbar(b, kUE.id) && B.kabelWeg(b, kUE.id).kanten.length === b.kanten.length, 'Kabel entfernbar, solange jedes Gerät angeschlossen bleibt');
+  const b4 = B.kabelFuehren(B.kabelNeu(b, { von: 'BMZ', nach: 'UE' }), kUE.id, 'FSD', 'UE');
+  t(B.blaetter(b4)[0].svg.includes(`data-id="${kUE.id}"`), 'Ringschluss in der Peripherie (zwei Wege zum Gerät) wird gezeichnet'); }
 console.log(`Blockschaltbild: ${ok} bestanden, ${nok} fehlgeschlagen`); process.exit(nok ? 1 : 0);

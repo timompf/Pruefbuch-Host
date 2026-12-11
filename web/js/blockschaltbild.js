@@ -88,8 +88,34 @@ export const kanteSetzen = (bild, id, p) => { const b = kopie(bild); const k = b
 export function kabelHinzu(bild, id) { const b = kopie(bild), i = b.kanten.findIndex(x => x.id === id); if (i < 0) return b; b.kanten.splice(i + 1, 0, { ...b.kanten[i], id: neueId(b, 'k'), text: '' }); return b; }
 const gleichesPaar = (a, k) => !a.ring && !k.ring && ((a.von === k.von && a.nach === k.nach) || (a.von === k.nach && a.nach === k.von));
 export const kabelZahl = (bild, id) => { const k = bild.kanten.find(x => x.id === id); return k ? bild.kanten.filter(x => gleichesPaar(x, k)).length : 0; };
-/** Kabel entfernen; das letzte Kabel zwischen zwei Komponenten bleibt (sonst hinge das Gerät in der Luft), Ringkanten bleiben */
-export function kabelWeg(bild, id) { const b = kopie(bild), k = b.kanten.find(x => x.id === id); if (!k || k.ring || kabelZahl(b, id) < 2) return b; b.kanten = b.kanten.filter(x => x.id !== id); return b; }
+/** Zentralen und alle Geräte außerhalb der Ringe, die über Kabel von einer Zentrale aus erreichbar sind */
+function angeschlossen(bild) {
+  const E = new Set(bild.knoten.filter(k => k.rolle === 'zentrale').map(k => k.id)), K = bild.kanten.filter(k => !k.ring);
+  for (let neu = true; neu;) { neu = false; for (const k of K) if (E.has(k.von) !== E.has(k.nach)) { E.add(k.von); E.add(k.nach); neu = true; } }
+  return E;
+}
+/** Gerät, das durch eine Änderung sein letztes Kabel zur Zentrale verlöre (oder undefined) */
+const haengt = (vorher, nachher) => { const A = angeschlossen(vorher), N = angeschlossen(nachher); return nachher.knoten.find(k => !k.ring && k.rolle !== 'zentrale' && A.has(k.id) && !N.has(k.id)); };
+const endenPruefen = (b, von, nach) => { const frei = i => b.knoten.some(x => x.id === i && !x.ring);
+  if (!frei(von) || !frei(nach)) throw new Error('Kabel lassen sich nur zwischen Zentralen und Geräten außerhalb der Ringe führen.');
+  if (von === nach) throw new Error('Anfang und Ende des Kabels müssen verschieden sein.'); };
+/** Kabelführung ändern: von/nach eines Kabels außerhalb der Ringe. Kein Gerät darf dabei sein letztes Kabel zur Zentrale verlieren. */
+export function kabelFuehren(bild, id, von, nach) {
+  const b = kopie(bild), k = b.kanten.find(x => x.id === id);
+  if (!k) throw new Error('Dieses Kabel gibt es nicht.');
+  if (k.ring) throw new Error('Ringleitungen folgen der Ringliste.');
+  endenPruefen(b, von, nach); k.von = von; k.nach = nach;
+  const h = haengt(bild, b); if (h) throw new Error(`„${h.name || h.typ || h.id}“ wäre dann nicht mehr angeschlossen – zuerst ein weiteres Kabel dorthin legen.`);
+  return b;
+}
+/** Neues Kabel zwischen zwei beliebigen Komponenten außerhalb der Ringe */
+export function kabelNeu(bild, { von, nach, kabel = '', text = '' } = {}) {
+  const b = kopie(bild); endenPruefen(b, von, nach);
+  b.kanten.push({ id: neueId(b, 'k'), von, nach, kabel: String(kabel || '').slice(0, 60), text: String(text || '').slice(0, 60), linie: 'durchgehend', farbe: '', art: 'zusatz' }); return b;
+}
+/** Kabel entfernbar? Außerhalb der Ringe, solange jedes Gerät an einer Zentrale angeschlossen bleibt */
+export function kabelEntfernbar(bild, id) { const k = bild.kanten.find(x => x.id === id); return !!k && !k.ring && !haengt(bild, { ...bild, kanten: bild.kanten.filter(x => x.id !== id) }); }
+export function kabelWeg(bild, id) { const b = kopie(bild); if (kabelEntfernbar(b, id)) b.kanten = b.kanten.filter(x => x.id !== id); return b; }
 export function ringKabelSetzen(bild, ringId, p) { const b = kopie(bild); for (const k of b.kanten) if (k.ring === ringId) Object.assign(k, p); return b; }
 export function portsSetzen(bild, id, ports) { const b = kopie(bild), k = b.knoten.find(x => x.id === id); if (k) k.ports = (ports || []).filter(p => p && (p.art === 'ein' || p.art === 'aus')).map(p => ({ art: p.art, text: String(p.text || '').trim().slice(0, 60) })); return b; }
 /** Angaben eines Knotens ändern (Kennung, Rolle und Ring bleiben) */
@@ -218,8 +244,8 @@ function peripherieSvg(k, x, y, m) {
   } else {
     const hatSym = symbolVon(k) && symbolFuer(symbolVon(k)) !== symbolFuer('?');
     o = (m.h > SY && !hatSym ? `<rect x="${x}" y="${y}" width="${m.b}" height="${m.h}" fill="#fff" stroke="#111" stroke-width="1.5"/>${tx(x + m.b / 2, cy + 4, kurz(k.rolle === 'standard' ? k.typ || k.id : BOX[k.rolle] || '?', 5), { g: 10.5, a: 'middle' })}` : symbolSvg(k, x + m.b / 2, cy));
-    const P = k.ports || [], rx = x + m.b, nameY = P.length ? y - 6 : cy + 3;
-    o += tx(P.length ? x : rx + 10, nameY, kurz(k.name || '', 44), { g: 9.5 });
+    const P = k.ports || [], rx = x + m.b;
+    o += tx(x, P.length ? y - 6 : y + m.h + 11, kurz(k.name || '', 44), { g: 9.5 });   // Bezeichnung unter dem Gerät (mit Ein-/Ausgängen darüber) – rechts bleibt Platz für Querverbindungen
     P.forEach((p, i) => { const py = y + 11 + i * 16; o += `<g class="port port-${p.art}" color="#111"><path d="M${rx} ${py}H${rx + 34}" stroke="#111" stroke-width="1.3" fill="none"/>${p.art === 'aus' ? pfeil(rx + 34, py, 'r') : pfeil(rx, py, 'l')}${tx(rx + 40, py + 3, kurz(p.text, 44), { g: 8.5 })}</g>`; });
   }
   return `<g class="geraet rolle-${esc(k.rolle)}" data-id="${esc(k.id)}"><title>${esc(titelText(k))}</title>${o}</g>`;
@@ -259,6 +285,8 @@ function allgemeinBlaetter(bild) {
     for (const k of K) { if (baumKanten.has(k.id)) continue; const a = pos.get(k.von), b = pos.get(k.nach); if (!a || !b) continue;
       const lab = [k.kabel, k.text].filter(Boolean).join(' · '), za = istZ(nach(k.von)), zb = istZ(nach(k.nach));
       if (za && zb) { const xb = ZR + 16 + extra++ * 12, ya = a.y < b.y ? a.y + a.h - 26 : a.y + 26, yb = a.y < b.y ? b.y + 26 : b.y + b.h - 26; kab += kabelSvg(k, `M${ZR} ${ya}H${xb}V${yb}H${ZR}`, tx(xb + 5, (ya + yb) / 2 + 3, kurz(lab, 40), { g: 8, f: farbeVon(k) })); }
+      else if (!za && !zb) { const xb = Math.max(a.x + a.b, b.x + b.b) + 24 + extra++ * 12, ya = a.y + a.h - 4, yb = b.y + b.h - 4;   // Querverbindung zweier Geräte: Klammer rechts
+        kab += kabelSvg(k, `M${a.x + a.b} ${ya}H${xb}V${yb}H${b.x + b.b}`, tx(xb + 5, (ya + yb) / 2 + 3, kurz(lab, 40), { g: 8, f: farbeVon(k) })); }
       else { const g = za ? b : a, z = za ? a : zb ? b : null, yu = g.y + g.h + 14 + extra++ * 6;
         kab += z ? kabelSvg(k, `M${g.x + g.b / 2 + 8} ${g.y + g.h}V${yu}H${ZR + 60}V${Math.min(z.y + z.h - 14, yu)}H${ZR}`, tx(ZR + 66, yu - 3.5, kurz(lab, 50), { g: 8, f: farbeVon(k) })) : kabelSvg(k, `M${a.x + a.b} ${a.y + a.h / 2}L${b.x} ${b.y + b.h / 2}`, ''); }
     }

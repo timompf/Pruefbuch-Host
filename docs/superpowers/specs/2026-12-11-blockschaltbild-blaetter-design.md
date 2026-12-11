@@ -16,6 +16,9 @@ Vorlage, und Kabel, Geräte und Module lassen sich per Klick über ein Menü anp
 5. **Feuerwehrperipherie** wie auf Blatt 1 der Vorlage (FIBS mit FAT, FBF, Prüfmelder; ÜG): Anzahl der Kabel zwischen zwei Komponenten änderbar,
    jedes Kabel einzeln bearbeitbar.
 
+6. **Kabelführung (Nachtrag 11.12.2026, 20:53):** Bei Geräten außerhalb der Ringe (Feuerwehrperipherie, zusätzliche Bedienteile) legt der Benutzer je Kabel
+   fest, von wo nach wo es geführt wird; neue Kabel zwischen beliebigen Komponenten. Kein Gerät darf dabei sein letztes Kabel zur Zentrale verlieren.
+
 ## Nicht-Ziele
 - Kein freies Verschieben von Geräten (Layout bleibt fest; Reihenfolge über die Ringliste).
 - Keine Geschoss-Abschnitte („1. Obergeschoss“) – der Import liefert kein Geschoss.
