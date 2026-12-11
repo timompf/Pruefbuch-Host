@@ -15,6 +15,8 @@ export function neuerStand(dok, { neuErzeugt = null, notiz = '', von = '', datum
     rev, reihe: dok.reihe || dok.id, vorgaenger: dok.id, unterschriften: {}, fertig: '', gesperrt: false, pdf: '', name: '',
     revisionen: [...(dok.revisionen || []), { rev, datum, notiz: String(notiz || '').trim().slice(0, 500), von }] };
 }
+/** Ist dok der neueste Stand seiner Reihe? (bei zwei gleich neuen Ständen beide) – nur dort „Neuer Stand“ anbieten */
+export const istNeuester = (dok, doks) => !(doks || []).some(x => x.id !== dok.id && (x.reihe || x.id) === (dok.reihe || dok.id) && (+x.rev || 0) > (+dok.rev || 0));
 /** Dokumentliste nach Reihen: je Reihe der neueste Stand, frühere Stände, doppelt = zwei Stände mit der höchsten Revision (offline gleichzeitig angelegt) */
 export function standListe(doks) {
   const G = new Map();
