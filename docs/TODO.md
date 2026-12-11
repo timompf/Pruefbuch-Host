@@ -7,7 +7,7 @@ Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/su
 - keine
 
 ## Geplant
-- TAB-Zuordnung nach Postleitzahl des Objekts (statt Ortsname), manuelle Änderung bleibt – **Claude**
+- ~~TAB-Zuordnung nach Postleitzahl~~ erledigt (`feature/tab-plz`); offen: Stand der TAB Hameln-Pyrmont/Holzminden (12/2021 oder 2026) klären – **Timon**
 - Checklistenpunkte Unterweisung/Übergabe: Liste des Auftraggebers (ersetzt die Vorgabe aus der Recherche)
 - Lagerverwaltung (Lastenheft beim Auftraggeber, noch nicht im Repository)
 
@@ -16,6 +16,6 @@ Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/su
 - 1.8.0 Stammdaten, 1.9.0 Auftrag mit Phasen, Katalog-Streichliste – Release 1.9.0 (11.12.2026)
 
 ## Offen / wartet auf Entscheidung
-- BHE-Symbolliste: Prospekt liegt im Ordner „Fachwissen“ – Auswertung durch Claude
+- ~~BHE-Symbole~~ erledigt: 55 Symbole nachgezeichnet (`feature/bhe-symbole`)
 - Notifier-Teilnehmerdaten: keine Beispieldaten vorhanden (Auftraggeber hat keine) – ruht
 - Zwei Geräte schließen offline gleichzeitig eine Prüfung an derselben Anlage ab → Konflikt statt Zusammenführung – **Entscheidung nötig**: abgeschlossene Protokolle sind unveränderlich; Vorschlag: zweiter Abschluss wird automatisch eine Revision mit den Ergebnissen beider Geräte
