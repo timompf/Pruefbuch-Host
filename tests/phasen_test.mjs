@@ -60,4 +60,12 @@ t(z('unterweisung', 'maengel') === '{"ziel":"phase","abschnitt":"ueberblick","ak
   const M = [{ vorgang: 'e1', status: 'offen' }, { pruefung: 'p1', status: 'behoben' }, { pruefung: 'p1', status: 'offen' }, { vorgang: 'eX', status: 'offen' }];
   const k = P.kennzahlen({ auftragId: 'au1', phasenIds: ['e1', 'p1'], buchungen: B, aufgaben: AU, dokumente: D, maengel: M, heute: '2026-12-10', offen: m => m.status === 'offen' });
   t(JSON.stringify(k) === '{"stunden":3.5,"positionen":2,"offeneNachweise":3,"aufgabenOffen":3,"aufgabenUeberfaellig":1,"dokumente":3,"maengelOffen":2}', 'Kennzahlen', k); }
+// Haupt- und Mehr-Abschnitte (Plan Oberfläche, Task 1)
+for (const art of Object.keys(P.ABSCHNITTE)) { const T = P.teilen(art), alle = [...T.haupt, ...T.mehr];
+  t(alle.length === P.ABSCHNITTE[art].length && P.ABSCHNITTE[art].every(k => alle.includes(k)) && new Set(alle).size === alle.length, 'teilen vollständig und disjunkt: ' + art, T);
+  t(T.mehr.join() === P.ABSCHNITTE[art].filter(k => T.mehr.includes(k)).join(), 'Mehr in der Reihenfolge der Abschnitte: ' + art); }
+t(P.teilen('ibn').haupt.join() === 'ueberblick,pruefung,pruefpunkte,schallmessung,checkliste,bericht', 'IBN: Hauptabschnitte', P.teilen('ibn').haupt);
+t(P.teilen('errichtung').haupt.join() === 'ueberblick,bericht,aufgaben,zeiten,material' && P.teilen('abnahme').haupt.join() === 'ueberblick,bericht,aufgaben,zeiten', 'Einsatz: Hauptabschnitte (ohne fehlendes Material)');
+t(P.teilen('unterweisung').haupt.join() === 'ueberblick,checkliste,bericht,aufgaben' && P.teilen('meldertausch').haupt.join() === 'ueberblick,anlage,pruefung,bericht' && P.teilen('wartung').haupt.join() === 'ueberblick,schritte,maengel,abschluss', 'weitere Phasenarten');
+t(P.teilen('gibtsnicht').haupt[0] === 'ueberblick', 'unbekannte Art wie Errichtung');
 console.log(`Phasen: ${ok} bestanden, ${nok} fehlgeschlagen`); if (nok) process.exit(1);

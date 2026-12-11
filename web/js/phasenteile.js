@@ -24,17 +24,23 @@ export async function zeichnen(d, au, ph, abschnitt) {
   const f = TEILE[abschnitt]; if (!f) return false;
   await f(d, au, ph); return true;
 }
+/** Kennzahlenzeile statt Kacheln (Spec 2026-12-11, B3): [schlüssel, wert, einzahl, mehrzahl, link, rotWennGrößerNull] */
+export function kennzahlZeile(id, L) {
+  return `<p class="kennzahlen" id="${id}">${L.map(([k, w, e, m, href, rot]) => { const n = Number(String(w).replace(',', '.')) || 0;
+    return `<a class="kz ${n ? (rot ? 'rot' : '') : 'null'}" data-k="${k}" ${href ? `href="${esc(href)}"` : ''}><b>${esc(w)}</b> ${esc(n === 1 ? e : m)}</a>`; }).join('<span class="mut"> · </span>')}</p>`;
+}
 const TEILE = {
   ueberblick(d, au, ph) {
     const B = liste('buchung', b => b.vorgang === ph.id), AU = liste('aufgabe', x => x.vorgang === ph.id && !x.weg);
     const K = PH.kennzahlen({ auftragId: au.id, phasenIds: [ph.id], buchungen: B, aufgaben: AU, dokumente: liste('dokument', () => true), maengel: liste('mangel', () => true), heute: heute(), offen: F.istOffen });
     const T = liste('termin', t => t.vorgang === ph.id).sort((x, y) => String(x.datum || '').localeCompare(String(y.datum || '')));
     const offen = AU.filter(x => !x.erledigt);
-    d.innerHTML = `<div class="kacheln" id="ph-kennzahlen">${[['Stunden', komma(K.stunden, 2)], ['Materialbuchungen', K.positionen], ['Aufgaben offen', K.aufgabenOffen], ['davon überfällig', K.aufgabenUeberfaellig], ['Mängel offen', K.maengelOffen]]
-      .map(([n, w]) => `<div class="kachel"><b>${esc(w)}</b><span>${esc(n)}</span></div>`).join('')}</div>
-      <div class="karte" id="ph-termine"><h3>Termine dieser Phase</h3>${T.length ? `<ul class="schlicht">${T.map(t => `<li>${de(t.datum)}${t.zeit ? ' ' + esc(t.zeit) : ''} · ${esc(t.art || '')}${t.notiz ? ` <small class="mut">${esc(t.notiz)}</small>` : ''}${t.erledigt ? ' <span class="marke grau">erledigt</span>' : ''}</li>`).join('')}</ul>` : '<p class="leer">Keine Termine.</p>'}</div>
-      ${(() => { const PL = PLAENE(au); return PL.length ? `<div class="karte" id="ph-plaene"><h3>Pläne mit den Ebenen dieser Phase</h3><ul class="schlicht">${PL.map(p => `<li><a href="#/plan/${esc(p.id)}?vorgang=${esc(ph.id)}&zurueck=${encodeURIComponent('#/auftrag/' + au.id + '/phase-' + ph.id)}">${esc(p.name)}</a></li>`).join('')}</ul></div>` : ''; })()}
-            <div class="karte" id="ph-offen"><h3>Offene Aufgaben</h3>${offen.length ? `<ul class="schlicht">${offen.map(x => `<li>${esc(x.titel)}${x.frist ? ` <small class="mut">bis ${de(x.frist)}</small>` : ''}</li>`).join('')}</ul>` : '<p class="leer">Keine offenen Aufgaben.</p>'}</div>`;
+    const basis = `#/auftrag/${au.id}/phase-${ph.id}`;
+    d.innerHTML = `${kennzahlZeile('ph-kennzahlen', [['stunden', komma(K.stunden, 2), 'h', 'h', basis + '/zeiten'], ['material', K.positionen, 'Material', 'Material', basis + '/material'], ['aufgaben', K.aufgabenOffen, 'Aufgabe offen', 'Aufgaben offen', basis + '/aufgaben'],
+      ...(K.aufgabenUeberfaellig ? [['ueberfaellig', K.aufgabenUeberfaellig, 'überfällig', 'überfällig', basis + '/aufgaben', true]] : []), ['maengel', K.maengelOffen, 'Mangel offen', 'Mängel offen', basis + '/maengel', true]])}
+      <div class="karte" id="ph-naechstes"><h3>Als Nächstes</h3>${(() => { const TT = T.filter(t => !t.erledigt).slice(0, 3), AA = offen.slice(0, 5);
+        return TT.length || AA.length ? `<ul class="schlicht">${TT.map(t => `<li>📅 ${de(t.datum)}${t.zeit ? ' ' + esc(t.zeit) : ''} · ${esc(t.art || '')}${t.notiz ? ` <small class="mut">${esc(t.notiz)}</small>` : ''}</li>`).join('')}${AA.map(x => `<li>☐ ${esc(x.titel)}${x.frist ? ` <small class="${x.frist < heute() ? 'rot' : 'mut'}">bis ${de(x.frist)}</small>` : ''}</li>`).join('')}</ul>${offen.length > 5 ? `<p class="klein"><a href="#/auftrag/${esc(au.id)}/phase-${esc(ph.id)}/aufgaben">alle ${offen.length} Aufgaben</a></p>` : ''}` : '<p class="leer">Nichts geplant.</p>'; })()}</div>
+      ${(() => { const PL = PLAENE(au); return PL.length ? `<div class="karte" id="ph-plaene"><h3>Pläne mit den Ebenen dieser Phase</h3><ul class="schlicht">${PL.map(p => `<li><a href="#/plan/${esc(p.id)}?vorgang=${esc(ph.id)}&zurueck=${encodeURIComponent('#/auftrag/' + au.id + '/phase-' + ph.id)}">${esc(p.name)}</a></li>`).join('')}</ul></div>` : ''; })()}`;
   },
   zeiten(d, au, ph) { d.innerHTML = ''; AB.phasenBuch(d, au.id, ph.id, [0]); if (!darf()) nurLesen(d); },
   material(d, au, ph) { d.innerHTML = ''; AB.phasenBuch(d, au.id, ph.id, [1, 2]); if (!darf()) nurLesen(d); },
