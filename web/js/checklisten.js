@@ -1,4 +1,4 @@
-// BMA Servicebuch – Checklisten für Unterweisung und Übergabe (1.9.0, Spec B10). Rein, ohne Imports.
+// BMA Servicebuch – Checklisten Unterweisung, Übergabe (1.9.0, Spec B10) und IBN „Abnahme & Aufschaltung“ mit TAB-Profilen (Spec 2026-12-11). Rein, ohne Imports.
 // Je Punkt ein Feld ck_<id> an der Phase = { an, grund?, text?, gruppe?, kat?, frei? }; freie Punkte ck_f<id>. Nur angehakte Punkte stehen im Dokument.
 // Kategorien: P = Norm-Pflicht (DIN 14675-1:2020-01, DIN VDE 0833-1/-2), P-TAB = Pflicht laut örtlicher TAB der Feuerwehr, E = Empfehlung.
 // Die Vorgabe ist ein Platzhalter aus der Recherche, bis der Auftraggeber seine Punkte liefert; der Administrator ändert sie unter Einstellungen › Checklisten.
@@ -43,7 +43,24 @@ export const KATEGORIEN = { P: 'Norm-Pflicht', 'P-TAB': 'Pflicht laut TAB', E: '
 const ART = { BMA: 'bma', SAA: 'saa', ELA: 'saa', EMA: 'ema', RWA: 'rwa', SIBE: 'sibe', FSA: 'fsa' };
 export const anlagenart = a => ART[String(a?.typ || '').toUpperCase()] || 'sonst';
 /** Vorgabe einer Liste: eigene des Administrators (Einstellung „checklisten“) oder die mitgelieferte */
-export const vorgabeFuer = (liste, art, eigene = {}) => eigene?.[liste]?.[art]?.length ? eigene[liste][art] : VORGABE[liste]?.[art] || VORGABE[liste].sonst;
+export const vorgabeFuer = (liste, art, eigene = {}, katalogTyp = null) => eigene?.[liste]?.[art]?.length ? eigene[liste][art] : liste === 'ibn' ? ibnGrundliste(katalogTyp) : VORGABE[liste]?.[art] || VORGABE[liste].sonst;
+// IBN-Checkliste „Abnahme & Aufschaltung“ (Spec 2026-12-11, A4): Grundliste aus den Katalogabschnitten mit Merkmal checkliste (IDs bleiben)
+const IBN_GRUPPEN = [['unterlagen', 'Unterlagen vor Beginn'], ['uebergabe', 'Abnahme'], ['aufschaltung', 'Aufschaltung'], ['doku', 'Dokumentation an der Anlage']];
+const IBN_NEU = [['ab_ibs', 'P', 'Inbetriebsetzungsprotokoll erstellt (Positivliste aller Prüfungen)', 'DIN 14675-1, 8.3'], ['ab_sv', 'P-TAB', 'Prüfbericht eines Prüfsachverständigen liegt vor (mängelfrei)']];
+/** Grundliste der IBN-Checkliste eines Anlagentyps; katalogTyp = Katalog der IBN dieses Typs ({ abschnitte }) */
+export function ibnGrundliste(katalogTyp) {
+  const AB = katalogTyp?.abschnitte || [], out = [];
+  for (const [id, gruppe] of IBN_GRUPPEN) {
+    const s = AB.find(x => x.id === id);
+    const punkte = (s?.p || []).map(([pid, text, typ]) => ({ id: pid, kat: id === 'aufschaltung' || /\bTAB\b/.test(text) ? 'P-TAB' : 'P', text, ...(typ === 't' || typ === 'd' ? { eingabe: typ } : {}) }));
+    if (id === 'uebergabe' && s) {
+      punkte.push(...IBN_NEU.map(([pid, kat, text, norm]) => ({ id: pid, kat, text, ...(norm ? { norm } : {}) })));
+      if (AB.some(x => x.id === 'steuerung' || x.id === 'steuer')) punkte.push({ id: 'ab_sv_loesch', kat: 'E', text: 'Sachverständigenbericht für angeschaltete Löschanlagen und Brandfallsteuerungen' });
+    }
+    if (punkte.length) out.push({ gruppe, punkte });
+  }
+  return out;
+}
 const feld = id => 'ck_' + String(id).replace(/[^A-Za-z0-9_]/g, '').slice(0, 37);
 export const punktFeld = (id, wert) => ({ [feld(id)]: wert });
 export const freierPunkt = (text, gruppe, id) => ({ [feld('f' + id)]: { an: true, text: String(text || '').trim().slice(0, 300), gruppe: gruppe || '', frei: true } });
@@ -54,10 +71,10 @@ export function checklisteStand(v, vorgabe, { tabAktiv = false } = {}) {
   if (v?.ckfest) {   // festgeschrieben (Abschluss): nur die Felder zählen – sie tragen Text, Gruppe und Kategorie; die Vorgabe wirkt nicht mehr
     const out = [];
     for (const [k, w] of Object.entries(W)) { if (!w) continue; let gr = out.find(x => x.gruppe === (w.gruppe || 'Weitere Punkte')); if (!gr) out.push(gr = { gruppe: w.gruppe || 'Weitere Punkte', punkte: [] });
-      gr.punkte.push({ id: k.slice(3), kat: w.kat || 'E', norm: w.norm || '', text: w.text || '', an: !!w.an, grund: w.grund || '', frei: !!w.frei, ...(w.tab ? { tab: w.tab } : {}) }); }
+      gr.punkte.push({ id: k.slice(3), kat: w.kat || 'E', norm: w.norm || '', text: w.text || '', an: !!w.an, grund: w.grund || '', frei: !!w.frei, ...(w.tab ? { tab: w.tab } : {}), ...(w.eingabe ? { eingabe: w.eingabe, wert: w.wert || '' } : {}) }); }
     return out;
   }
-  const out = vorgabe.map(gr => ({ gruppe: gr.gruppe, punkte: gr.punkte.map(p => { const w = W[feld(p.id)]; return { id: p.id, kat: w?.kat || p.kat, norm: p.norm || '', text: w?.text || p.text, an: w ? !!w.an : (p.kat === 'P' || (tabAktiv && p.kat === 'P-TAB')), grund: w?.grund || '', frei: false, ...(p.tab ? { tab: p.tab } : {}) }; }) }));
+  const out = vorgabe.map(gr => ({ gruppe: gr.gruppe, punkte: gr.punkte.map(p => { const w = W[feld(p.id)]; return { id: p.id, kat: w?.kat || p.kat, norm: p.norm || '', text: w?.text || p.text, an: w ? !!w.an : (p.kat === 'P' || (tabAktiv && p.kat === 'P-TAB')), grund: w?.grund || '', frei: false, ...(p.tab ? { tab: p.tab } : {}), ...(p.eingabe ? { eingabe: p.eingabe, wert: w?.wert || '' } : {}) }; }) }));
   for (const [k, w] of Object.entries(W)) {
     if (!w || !w.frei) continue;
     let gr = out.find(x => x.gruppe === w.gruppe);
@@ -82,13 +99,13 @@ export function mitTab(vorgabe, liste, profil) {
 export function festschreiben(v, vorgabe, profil = null) {
   if (v?.ckfest) return Object.fromEntries(Object.entries(v).filter(([k]) => k.startsWith('ck')));   // schon festgeschrieben (Revision): unverändert
   const f = {}, tabAktiv = !!profil && profil.id !== 'keine';
-  for (const gr of checklisteStand(v, vorgabe, { tabAktiv })) for (const p of gr.punkte) f[feld(p.id)] = { ...(v?.[feld(p.id)] || {}), an: p.an, text: p.text, gruppe: gr.gruppe, kat: p.kat, ...(p.norm ? { norm: p.norm } : {}), ...(p.frei ? { frei: true } : {}), ...(p.tab ? { tab: p.tab } : {}) };
+  for (const gr of checklisteStand(v, vorgabe, { tabAktiv })) for (const p of gr.punkte) f[feld(p.id)] = { ...(v?.[feld(p.id)] || {}), an: p.an, text: p.text, gruppe: gr.gruppe, kat: p.kat, ...(p.norm ? { norm: p.norm } : {}), ...(p.frei ? { frei: true } : {}), ...(p.tab ? { tab: p.tab } : {}), ...(p.eingabe ? { eingabe: p.eingabe } : {}) };
   if (tabAktiv) f.cktab = { id: profil.id, name: profil.name, stand: profil.stand || '' };   // geltende TAB beim Abschluss (kein ck_-Feld: kein Punkt)
   f.ckfest = true;
   return f;
 }
 /** Für das Dokument: nur angehakte Punkte, nach Gruppe */
-export const fuerDokument = stand => stand.map(gr => ({ gruppe: gr.gruppe, punkte: gr.punkte.filter(p => p.an).map(p => p.text) })).filter(gr => gr.punkte.length);
+export const fuerDokument = stand => stand.map(gr => ({ gruppe: gr.gruppe, punkte: gr.punkte.filter(p => p.an).map(p => p.wert ? `${p.text}: ${p.wert}` : p.text) })).filter(gr => gr.punkte.length);
 // Bearbeiten der Vorgabe als Text: „# Gruppe“, darunter „P: Text [Norm]“, „P-TAB: …“, „E: …“
 export const alsText = gruppen => gruppen.map(gr => `# ${gr.gruppe}\n${gr.punkte.map(p => `${p.kat}: ${p.text}${p.norm ? ` [${p.norm}]` : ''}`).join('\n')}`).join('\n\n');
 const kurz = s => { let h = 5381; for (const c of s) h = ((h << 5) + h + c.codePointAt(0)) >>> 0; return h.toString(36); };
