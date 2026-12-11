@@ -34,13 +34,15 @@
 
 **Interfaces – Produces:**
 - `ortSchluessel(ort: string) -> string` (klein, Umlaute ä→ae usw., ß→ss, ohne Klammerinhalt, ohne „OT …“, ohne Zusatz nach „/“ oder „-“ wenn der Rest leer ist? → **Regel:** erst Klammern und „OT …“ entfernen, PLZ entfernen, dann exakter Vergleich; danach Vergleich des Teils vor dem ersten „-“ oder „/“)
-- `profilAusOrt(ort: string, P: TabDatei) -> string|null`
-- `geltendeTab(vorgang, objekt, P, ortErsatz?: string) -> { profil: Profil, quelle: 'vorgang'|'objekt'|'ort'|'keine' }`
+- `profilAusOrt(ort: string, P: TabDatei, eigene?: object) -> string|null` – `eigene` = Einstellung `tabzuordnung` (`o_*`-Felder `{ort, tab}`), geht vor
+- `ortFeld(ort: string) -> string` – Feldname `o_<schlüssel>` (FELD_OK, max. 40 Zeichen)
+- `geltendeTab(vorgang, objekt, P, ortErsatz?: string, eigene?: object) -> { profil: Profil, quelle: 'vorgang'|'objekt'|'ort'|'keine' }`
 - `profilListe(P) -> [{ id, name }]` (Reihenfolge der Datei, `keine` zuerst)
 - `TabDatei = { stand, profile: Profil[] }`, Profil wie Spec A1.
 
 - [ ] **Step 1: Test schreiben** `tests/tab_test.mjs` (Stil wie `katalogauto_test.mjs`, lädt `web/tab.json` mit `fs`):
   - `profilAusOrt('Wennigsen (Deister)') === 'region-hannover'`, `'30974 Wennigsen'` → region-hannover, `'Hannover-Linden'` → hannover-stadt, `'Neustadt a. Rbge.'` → region-hannover, `'Burgwedel'` → region-hannover, `'Bad Pyrmont'` → hameln-pyrmont, `'Hameln'` → hameln-stadt, `'Stadthagen'` → schaumburg, `'Bad Münder am Deister'` → hameln-pyrmont, `'Timbuktu'` → null, `''` → null
+  - eigene Zuordnung: `profilAusOrt('Holzminden', P, { o_holzminden: { ort:'Holzminden', tab:'hameln-pyrmont' } })` → hameln-pyrmont; `profilAusOrt('Laatzen', P, { [ortFeld('Laatzen')]: { ort:'Laatzen', tab:'keine' } })` → 'keine'; Eintrag `null` wird ignoriert; `ortFeld('Bad Münder am Deister')` passt zu FELD_OK
   - `geltendeTab({tab:'peine'},{tab:'celle',ort:'Hannover'})` → peine/vorgang; `({}, {tab:'celle'})` → celle/objekt; `({}, {ort:'Laatzen'})` → region-hannover/ort; `({}, {})` → keine/keine; `({}, {}, P, 'Gifhorn')` → gifhorn/ort; unbekannte ID `{tab:'xyz'}` fällt weiter (→ Objekt/Ort)
   - Datei: alle 15 IDs aus Spec A1 vorhanden, IDs eindeutig, kein Ort in zwei Profilen, jede Punkt-ID eindeutig über alle Profile und beginnt mit `t_`, passt in `^[A-Za-z][A-Za-z0-9_]{0,36}$`, jede Gruppe der IBN-Punkte ∈ {Unterlagen vor Beginn, Abnahme, Aufschaltung, Feuerwehrperipherie, Dokumentation an der Anlage}; Profile mit Warnung laut Spec A1 haben `warnung`; jedes Profil außer `keine`/`nienburg` hat `url` und `stand`.
 - [ ] **Step 2:** `node tests/tab_test.mjs` → FAIL (Modul fehlt)
@@ -112,11 +114,12 @@
 - [ ] **Step 4:** `browser_tab_checkliste.py` grün; `browser_checkliste.py`, `browser_auftrag_phasen.py`, `browser_ibn_arbeitsplatz.py`, `browser_dokument.py` grün (Anpassungen nur, wo sich Reiter/Abschnitte gewollt ändern – im PR begründen).
 - [ ] **Step 5:** Commit `feat: geltende TAB wählen, Checkliste Abnahme & Aufschaltung in der IBN`
 
-### Task 5: Einstellungen › Checklisten für die neue Liste
+### Task 5: Einstellungen › Checklisten für die neue Liste und eigene TAB-Zuordnung
 
 **Files:** Modify `web/js/einstellungen.js`, `tests/browser_layout.py` oder `browser_checkliste.py`
 - Auswahl „Liste“ um „Abnahme & Aufschaltung (IBN)“ ergänzen; Grundliste bearbeitbar wie die anderen. TAB-Punkte sind nicht hier bearbeitbar (Hinweis: „TAB-Punkte kommen aus der mitgelieferten TAB-Datei; Änderungswünsche an den Entwickler“).
-- [ ] Test: Einstellungen › Checklisten zeigt Liste `ibn`, Speichern einer eigenen Liste wirkt in der IBN-Checkliste; RED → GREEN; Commit `feat(einstellungen): Checkliste Abnahme & Aufschaltung bearbeitbar`
+- Karte „TAB-Zuordnung der Orte“ (`#tab-zuordnung`): Zeile je eigenem Eintrag (Ort, Auswahl Profil, Entfernen), Feld „Ort“ + Auswahl + „＋ Zuordnung“; darunter `<details>` mit der mitgelieferten Zuordnung je Profil. Speichern `speichere('einstellung', 'tabzuordnung', { [TB.ortFeld(ort)]: { ort, tab } })`; Entfernen `{ [feld]: null }`. Alle Aufrufer von `geltendeTab` reichen `hol('tabzuordnung')` durch.
+- [ ] Test: Einstellungen › Checklisten zeigt Liste `ibn`; eigene Zuordnung „Wennigsen → Peine“ anlegen → neue Unterweisung an einem Objekt in Wennigsen schlägt Peine vor; Eintrag entfernen → wieder Region Hannover; Speichern einer eigenen Liste `ibn`, Speichern einer eigenen Liste wirkt in der IBN-Checkliste; RED → GREEN; Commit `feat(einstellungen): Checkliste Abnahme & Aufschaltung bearbeitbar`
 
 ### Task 6: Abschluss
 - [ ] `bash tests/alle.sh --browser` in einer `git archive`-Kopie → EXIT 0 (bekannt wackelig: `browser_v14`, im PR nennen)
