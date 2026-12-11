@@ -190,10 +190,10 @@ with sync_playwright() as p:
     fc.value.set_files([os.path.join(TMP, "Grundriss EG.pdf"), os.path.join(TMP, "Laufkarten.pdf")])
     d = pg.locator("dialog[open]"); expect(d.locator("#plaf tbody tr")).to_have_count(2)
     expect(d.locator('[data-pf="planart"][data-i="1"]')).to_have_value("Feuerwehrlaufkarten"); d.locator('[data-pf="rev"][data-i="0"]').fill("Index A"); ok(pg)
-    pg.wait_for_timeout(2500); expect(pg.locator("#plal tbody tr")).to_have_count(2); expect(pg.locator("#plal tr", has_text="Grundriss EG")).to_contain_text("Index A")
+    expect(pg.locator("#plal tbody tr")).to_have_count(2, timeout=20000); expect(pg.locator("#plal tr", has_text="Grundriss EG")).to_contain_text("Index A")
     with pg.expect_file_chooser() as fc: pg.locator("#plal tr", has_text="Grundriss EG").locator('[data-a="plaVersion"]').click()
     fc.value.set_files([os.path.join(TMP, "Grundriss EG Index B.pdf")]); d = pg.locator("dialog[open]"); d.locator("#f-rev").fill("Index B"); ok(pg)
-    pg.wait_for_timeout(2500); expect(pg.locator("#plal tbody tr")).to_have_count(2); expect(pg.locator("#plal tr", has_text="Index B")).to_be_visible()
+    expect(pg.locator("#plal tr", has_text="Index B")).to_be_visible(timeout=20000); expect(pg.locator("#plal tbody tr")).to_have_count(2)
     pg.locator('[data-c="dokAlte"]').check(); expect(pg.locator("#plal tbody tr")).to_have_count(3); expect(pg.locator("#plal tr.erledigt .marke")).to_have_text("ersetzt")
     pg.locator('#doktab [data-dt="dok"]').click(); expect(pg.locator("h3", has_text="Feuerwehrlaufkarten")).to_be_visible()   # Pläne stehen auch in der Dokumentliste
 
