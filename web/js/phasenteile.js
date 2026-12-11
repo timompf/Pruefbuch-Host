@@ -46,14 +46,14 @@ const TEILE = {
   material(d, au, ph) { d.innerHTML = ''; AB.phasenBuch(d, au.id, ph.id, [1, 2]); if (!darf()) nurLesen(d); },
   async dokumente(d, au, ph) {
     d.innerHTML = `<div class="karte" id="ph-dokumente"><div class="titelzeile"><h3>Dokumente</h3>${darf() ? `<div class="knopfreihe"><select id="ph-kat"></select><label class="b klein">＋ Datei<input type="file" id="ph-datei" hidden data-c="phDatei"></label></div>` : ''}</div><div id="ph-dokliste"><p class="mut">Lade …</p></div></div>`;
-    const bezug = 'vorgang:' + ph.id;
+    const bezug = 'vorgang:' + ph.id, ziel = d.querySelector('#ph-dokliste'), katSel = d.querySelector('#ph-kat');   // vor dem Warten merken: Antwort nur in diese Phase
     const wl = (await warteschlange()).filter(f => f.bezug === bezug);
     let L = [], kat = ['Dokumentation', 'Foto', 'Protokoll', 'Prüfbericht', 'Lieferschein', 'Sonstiges'], fehler = '';
     try { const r = await dateienListe(null, bezug); L = r.liste || []; if (r.kategorien?.length) kat = r.kategorien; } catch (e) { fehler = navigator.onLine === false ? 'ohne Verbindung – nur noch nicht hochgeladene Dateien' : e.message; }
-    if (!$('#ph-dokliste')) return;
-    const s = $('#ph-kat'); if (s) s.innerHTML = kat.map(k => `<option>${esc(k)}</option>`).join('');
+    if (!ziel?.isConnected) return;   // inzwischen andere Phase oder anderer Abschnitt
+    if (katSel) katSel.innerHTML = kat.map(k => `<option>${esc(k)}</option>`).join('');
     const Z = [...wl.map(f => ({ id: f.id, name: f.name, kat: f.kat, warte: true })), ...L];
-    $('#ph-dokliste').innerHTML = (fehler ? `<p class="mut klein">${esc(fehler)}</p>` : '') + (Z.length ? `<ul class="schlicht">${Z.map(f => `<li data-datei="${esc(f.id)}"><a href="#" data-a="phDateiAuf" data-id="${esc(f.id)}">${esc(f.name)}</a> <small class="mut">${esc(f.kat || '')}</small>${f.warte ? ' <span class="marke gelb">wartet auf Upload</span>' : ''}${darf() && !f.warte ? ` <button class="b mini gefahr" data-a="phDateiWeg" data-id="${esc(f.id)}">entfernen</button>` : ''}</li>`).join('')}</ul>` : '<p class="leer">Noch keine Dokumente.</p>');
+    ziel.innerHTML = (fehler ? `<p class="mut klein">${esc(fehler)}</p>` : '') + (Z.length ? `<ul class="schlicht">${Z.map(f => `<li data-datei="${esc(f.id)}"><a href="#" data-a="phDateiAuf" data-id="${esc(f.id)}">${esc(f.name)}</a> <small class="mut">${esc(f.kat || '')}</small>${f.warte ? ' <span class="marke gelb">wartet auf Upload</span>' : ''}${darf() && !f.warte ? ` <button class="b mini gefahr" data-a="phDateiWeg" data-id="${esc(f.id)}">entfernen</button>` : ''}</li>`).join('')}</ul>` : '<p class="leer">Noch keine Dokumente.</p>');
   },
   aufgaben(d, au, ph) { aufgabenListe(d, au, ph.id, darf()); },
   checkliste(d, au, ph) { checkliste(d, ph); },
