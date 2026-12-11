@@ -28,7 +28,7 @@ export async function terminDialog(t = null, vor = {}) {
   const auId = t?.auftrag || vor.auftrag, au = hol(auId);
   const P = au ? PH.phasenDesAuftrags(au.id, [...liste('einsatz', e => e.auftrag === au.id).map(e => ({ ...e, quelle: 'einsatz' })), ...liste('pruefung', p => p.auftrag === au.id).map(p => ({ ...p, quelle: 'pruefung' }))]) : [];
   const AN = au ? F.auftragAnlagen(au) : (vor.anlage ? [vor.anlage] : []);
-  const w = { art: 'Sonstiges', datum: heute(), techniker: au?.techniker || '', ...vor, ...(t || {}), wdh: '' };
+  const w = { art: 'Sonstiges', datum: heute(), techniker: au?.techniker || '', ...(vor.vorgang && !vor.anlage && hol(vor.vorgang)?.anlage ? { anlage: hol(vor.vorgang).anlage } : {}), ...vor, ...(t || {}), wdh: '' };   // aus einer Phase: deren Anlage
   let id = null;
   const ok = await dialog(t ? 'Termin bearbeiten' : 'Termin', `<div class="raster">${felder([['art', 'Zweck', 'liste', { werte: F.listen().terminzweck, pflicht: true }], ['datum', 'Datum', 'datum', { pflicht: true }],
       ['zeit', 'Uhrzeit von', 'zeit'], ['bis', 'bis', 'zeit'], ['techniker', 'Techniker', 'liste', { werte: F.techniker }],
@@ -84,3 +84,5 @@ function serieAbHier(t, felderT) {
 A.teNeu = async el => { if (await terminDialog(null, { auftrag: el.dataset.auftrag })) UI.neuZeichnen(); };
 A.teBearb = async el => { const t = hol(el.dataset.id); if (t) { await terminDialog(t); UI.neuZeichnen(); } };
 document.addEventListener('change', e => { if (e.target?.id === 'te-wdh') { const s = $('#te-serie'); if (s) s.hidden = !e.target.value; const n = $('#te-n')?.closest('label'); if (n) n.hidden = e.target.value !== 'nwochen'; } });
+// Phase im Termindialog gewählt: Anlage der Phase übernehmen (Nacharbeit 1.9.0)
+document.addEventListener('change', e => { if (e.target?.id !== 'te-vorgang' || !e.target.value) return; const an = hol(e.target.value)?.anlage, s = $('#te-anlage'); if (an && s && [...s.options].some(o => o.value === an)) s.value = an; });
