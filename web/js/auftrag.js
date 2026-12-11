@@ -1,6 +1,6 @@
 // BMA Servicebuch – Auftrag mit Phasen (1.9.0, Spec B1–B3): Reiter Übersicht · Termine · Pläne · je Phase ein Reiter · Gesamt.
 // Route #/auftrag/<id>/<reiter>[/<abschnitt>]. Die Phasenreiter binden die bisherigen Vorgangsseiten (Einsatz, IBN, Prüfung) als Abschnitte ein.
-import { $, esc, de, heute, komma } from './kern.js';
+import { A, $, esc, de, heute, komma } from './kern.js';
 import { hol, liste } from './speicher.js';
 import * as F from './fach.js';
 import * as PH from './phasen.js';
@@ -22,6 +22,9 @@ export function phasenVon(auftragId) {
 }
 const STATUS = s => s === 'abgeschlossen' ? '<span class="marke gruen">abgeschlossen</span>' : s === 'abgebrochen' ? '<span class="marke grau">abgebrochen</span>' : '<span class="marke blau">offen</span>';
 
+/** Statuspunkt einer Phase: ● abgeschlossen (grün), ◐ offen (blau), ○ ohne Datum (grau) */
+const punkt = p => !p ? '' : p.status === 'abgeschlossen' ? 'phst gruen' : !p.datum || p.status === 'abgebrochen' ? 'phst grau' : 'phst blau';   // Statuspunkt als ::before (kein Text im Link)
+A.auReiterwahl = el => { const m = /#\/auftrag\/([^/]+)/.exec(location.hash); if (m) location.hash = `#/auftrag/${m[1]}/${el.value}`; };
 let LAUF = 0;   // jüngster Aufbau: ein älterer, noch ladender Aufbau zeichnet nicht mehr (die eingebetteten Seiten suchen ihre Elemente im ganzen Dokument)
 const aktuell = n => n === LAUF;
 export async function auftragSeite(el, id, reiter, abschnitt) {
@@ -33,7 +36,8 @@ export async function auftragSeite(el, id, reiter, abschnitt) {
   const L = [['uebersicht', 'Übersicht'], ['termine', 'Termine'], ['plaene', 'Pläne'], ...P.map(p => ['phase-' + p.id, PH.reiterName(p)]), ['gesamt', 'Gesamt']];
   el.innerHTML = `<p class="pfad"><a href="#/">Übersicht</a> › <a href="#/vorgaenge">Vorgänge</a> › Auftrag ${esc(au.nummer || '')}</p>
     <div class="titelzeile"><h1>Auftrag ${esc(au.nummer || '')} <small class="mut">${esc(au.titel || '')}</small></h1></div>
-    <div class="seitenlayout auftragsseite"><nav class="seitenmenue" id="au-reiter" aria-label="Reiter des Auftrags">${L.map(([k, n]) => `<a href="#/auftrag/${esc(id)}/${k}" data-reiter="${esc(k)}" class="${k === r.reiter ? 'aktiv' : ''}">${esc(n)}</a>`).join('')}</nav>
+    <label class="au-reiterwahl">Reiter <select id="au-reiterwahl" data-c="auReiterwahl">${L.map(([k, n]) => `<option value="${esc(k)}" ${k === r.reiter ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
+    <div class="seitenlayout auftragsseite"><nav class="seitenmenue" id="au-reiter" aria-label="Reiter des Auftrags">${L.map(([k, n]) => `${k === 'phase-' + (P[0]?.id) ? '<span class="menuegruppe">Phasen</span>' : ''}<a href="#/auftrag/${esc(id)}/${k}" data-reiter="${esc(k)}" class="${k === r.reiter ? 'aktiv' : ''} ${k.startsWith('phase-') ? punkt(P.find(x => 'phase-' + x.id === k)) : ''}">${esc(n)}</a>`).join('')}</nav>
     <section class="inhalt" id="au-inhalt"></section></div>`;
   const c = $('#au-inhalt');
   if (ph) return phaseZeichnen(c, au, ph, r.abschnitt, lauf);

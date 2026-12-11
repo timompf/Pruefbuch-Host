@@ -55,7 +55,7 @@ try:
             L.pruefe(hoehe(pg, "#au-kennzahlen") < 40, "Auftrag: Kennzahlenzeile", pg.inner_text("#au-kennzahlen"))
         if TEIL in ("alle", "leiste"):
             pg.goto(U.host + "/#/auftrag/au9"); pg.wait_for_selector("#au-reiter")
-            L.pruefe(pg.locator("#au-reiter .menuegruppe").inner_text().strip() == "Phasen" and pg.locator('#au-reiter a[data-reiter="phase-e93"] .punkt.gruen').count() == 1 and pg.locator('#au-reiter a[data-reiter="phase-e92"] .punkt.blau').count() == 1, "Seitenleiste: Gruppe Phasen mit Statuspunkten")
+            L.pruefe(pg.locator("#au-reiter .menuegruppe").text_content().strip() == "Phasen" and pg.locator('#au-reiter a.phst.gruen[data-reiter="phase-e93"]').count() == 1 and pg.locator('#au-reiter a.phst.blau[data-reiter="phase-e92"]').count() == 1, "Seitenleiste: Gruppe Phasen mit Statuspunkten")
             pg.set_viewport_size({"width": 412, "height": 900}); pg.wait_for_timeout(300)
             L.pruefe(pg.locator("#au-reiterwahl").is_visible() and not pg.locator("#au-reiter").is_visible(), "Handy: Auswahl statt Seitenleiste")
             pg.select_option("#au-reiterwahl", "phase-e93"); warte(pg, "location.hash.includes('phase-e93') && !!document.querySelector('.phasenkopf')")

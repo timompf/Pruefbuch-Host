@@ -151,9 +151,9 @@ try:
             L.pruefe(pg.evaluate("location.hash") == "#/auftrag/au9/phase-p91/abschluss" and pg.locator("#ph-abschnitte a.aktiv").inner_text() == "Abschluss", "Schritt der Prüfung bleibt im Auftrag", pg.evaluate("location.hash"))
             pg.goto(U.host + "/#/einsatz/e95"); pg.wait_for_selector("#esf")
             L.pruefe(pg.evaluate("location.hash") == "#/einsatz/e95", "Einsatz, dessen Auftrag hier fehlt (beschränkte Sicht): bisherige Seite statt „Auftrag nicht gefunden“", pg.evaluate("location.hash"))
-            pg.set_viewport_size({"width": 390, "height": 800}); pg.goto(U.host + "/#/auftrag/au9"); pg.wait_for_selector("#au-reiter")
-            bb = pg.locator("#au-reiter").bounding_box(); ib = pg.locator("#au-inhalt").bounding_box()
-            L.pruefe(bb["y"] < ib["y"], "Handy: Reiter oben", [bb, ib])
+            pg.set_viewport_size({"width": 390, "height": 800}); pg.goto(U.host + "/#/auftrag/au9"); pg.wait_for_selector("#au-reiterwahl", state="visible")
+            bb = pg.locator("#au-reiterwahl").bounding_box(); ib = pg.locator("#au-inhalt").bounding_box()
+            L.pruefe(bb["y"] < ib["y"], "Handy: Reiterauswahl oben (statt Seitenleiste)", [bb, ib])
         L.pruefe(not pg.fehler, "keine Skriptfehler", pg.fehler)
         b.close()
 finally:
