@@ -17,6 +17,8 @@ export function sha256(text) {
 }
 /** stabile Zeichenkette eines Werts (Schlüssel sortiert) */
 const stabil = v => Array.isArray(v) ? `[${v.map(stabil).join(',')}]` : v && typeof v === 'object' ? `{${Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + stabil(v[k])).join(',')}}` : JSON.stringify(v ?? null);
+/** Eintrag ohne Unterschriftsfelder (Revision: Person bleibt mit allen Angaben, die alte Unterschrift entfällt) */
+export const ohneUnterschrift = ({ striche, h, geraet, ts, sid, ...rest }) => rest;
 export const dokHash = inhalt => sha256(stabil(inhalt));
 const runden = S => (S || []).map(st => (st || []).map(([x, y]) => [Math.round(+x * 1e4) / 1e4, Math.round(+y * 1e4) / 1e4]));
 export function signaturBinden(striche, dok, ts, geraet) {
