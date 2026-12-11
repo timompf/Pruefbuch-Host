@@ -5,6 +5,10 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+## Version 1.10.0 – TAB der Feuerwehr, aufgeräumte Aufträge
+
+Release vom 11.12.2026 (PRs #6–#9 zusammengeführt). Version in `server.py`, „Über“, `LIES MICH.txt` und `web/sw.js` STAND auf 1.10.0.
+
 ### Abhängige Auswahllisten, Quellen nur aus Normen (Branch `feature/listen-quellen`)
 - **Abhängige Listen** (`web/js/listenwahl.js`, `web/js/kern.js`): „Typ der Zentrale“ zeigt nur die Typen des gewählten Herstellers (BMA- bzw. EMA-Herstellerliste), ebenso „Typ“ der Übertragungseinrichtung und „Akkutyp“ nach dem Akku-Hersteller; ohne bzw. mit unbekanntem Hersteller alle Typen. Freie Eingabe bleibt möglich.
 - **Quellen der Prüfpunkte** (`web/katalog.json`, Werkzeug `tools/katalog_quellen.mjs`): nur noch Normen und offizielle Dokumente (DIN, DIN EN, DIN VDE, VdS, AMEV, TAB, MLAR, Maschinenrichtlinie). Firmenformulare (Servex), Herstellerangaben (Esser, Hekatron, Hertek, Honeywell, Jockel, Sauter, Wahl+Co …), Fachbücher und „Vorschlag“ entfallen; 228 Angaben geändert, 177 ganz entfernt.
