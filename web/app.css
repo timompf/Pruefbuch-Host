@@ -576,3 +576,4 @@ details.mehr[open]>summary{color:var(--akzent)}
 .mehr-liste{position:fixed;z-index:30;background:var(--flaeche);border:1px solid var(--linie);border-radius:var(--radius);box-shadow:0 6px 18px rgba(0,0,0,.15);display:flex;flex-direction:column;min-width:170px;padding:4px 0}
 .mehr-liste a{padding:7px 14px;text-decoration:none;color:var(--text);white-space:nowrap}.mehr-liste a:hover{background:var(--grau-h,rgba(0,0,0,.05))}
 .inhalt.voll{width:100%}.phasenkopf details.mehr.punkte>summary{padding:4px 10px;border:1px solid var(--linie);border-radius:var(--radius)}
+.kennzahlen{margin:2px 0 10px;line-height:1.6}.kennzahlen .kz{text-decoration:none;color:var(--text);white-space:nowrap}.kennzahlen a.kz[href]:hover b{text-decoration:underline}.kennzahlen .kz.null{color:var(--mut)}.kennzahlen .kz.rot{color:var(--rot,#b3261e)}
