@@ -96,7 +96,8 @@ try:
     U.start_host(); U.einrichten(())
     U.sync(U.host, U.A, {"id": "au2", "art": "auftrag", "basis": 0, "felder": {"anlage": "a1", "anlagen": ["a1"], "nummer": "A-2"}},
            {"id": "e5", "art": "einsatz", "basis": 0, "felder": {"anlage": "a1", "auftrag": "au2", "art": "errichtung", "no_n1": {"id": "n1", "art": "todo", "text": "Melder tauschen", "erledigt": False}, "no_n2": {"id": "n2", "art": "frei", "text": "bleibt"}}},
-           {"id": "p5", "art": "pruefung", "basis": 0, "felder": {"anlage": "a1", "art": "Wartung", "status": "laufend", "no_n3": {"id": "n3", "art": "todo", "text": "ohne Auftrag"}}})
+           {"id": "p5", "art": "pruefung", "basis": 0, "felder": {"anlage": "a1", "art": "Wartung", "status": "laufend", "no_n3": {"id": "n3", "art": "todo", "text": "ohne Auftrag"}}},
+           {"id": "e6", "art": "einsatz", "basis": 0, "felder": {"anlage": "a1", "auftrag": "au2", "art": "errichtung", "status": "abgeschlossen", "no_n4": {"id": "n4", "art": "todo", "text": "im Protokoll"}}})
     U.stopp("host")
     c = U.hostdb(); c.execute("DELETE FROM meta WHERE k='phasen19'"); c.commit(); c.close()
     U.start_host()
@@ -107,6 +108,7 @@ try:
     e5 = D["e5"]["d"]
     pruefe(e5.get("no_n1") is None and e5.get("no_n2", {}).get("text") == "bleibt", "Notizfeld des To-dos null, Freitext bleibt", e5)
     pruefe(D["p5"]["d"].get("no_n3", {}).get("text") == "ohne Auftrag" and "ag_p5_n3" not in D, "To-do ohne Auftrag bleibt")
+    pruefe(D["e6"]["d"].get("no_n4", {}).get("text") == "im Protokoll" and "ag_e6_n4" in D, "abgeschlossener Vorgang bleibt unverändert, To-do trotzdem als Aufgabe (Nacharbeit 1.9.0)", D["e6"]["d"])
     n = len(D); U.stopp("host"); U.start_host()
     pruefe(len(alle(U, U.A)) == n, "Umstellung läuft nur einmal")
 finally:

@@ -2320,7 +2320,7 @@ def phasen_umstellen():
                 d.execute("INSERT INTO daten(id,art,d,v,fv,weg,anlage,von,zeit) VALUES(?,?,?,?,?,?,?,?,?)",
                           (aid, "aufgabe", json.dumps(a, ensure_ascii=False), seq, json.dumps({k: seq for k in a}), 0, a.get("anlage") or None, "Umstellung 1.9.0", jetzt()))
                 n += 1
-            if felder:
+            if felder and _json(r["d"], {}).get("status") not in ("abgeschlossen", "abgebrochen"):   # abgeschlossene Protokolle bleiben unverändert
                 row = d.execute("SELECT d,fv FROM daten WHERE id=?", (r["id"],)).fetchone()
                 dd, fv, seq = json.loads(row["d"]), json.loads(row["fv"] or "{}"), naechste_seq(d)
                 for k, v in felder.items():
