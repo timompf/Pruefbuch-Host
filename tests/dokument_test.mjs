@@ -55,4 +55,9 @@ t(bl.findIndex(b => b.art === 'text') > 0, 'Reihenfolge der Vorlage');
   t(mb.titel === 'Mängelbericht' && JSON.stringify(mb.bloecke).includes('Akku schwach') && JSON.stringify(mb.bloecke).includes('01.11.2026'), 'Mängelbericht', mb.bloecke);
   const ib = D.dokumentAusDaten('ibnprotokoll', an, {}, { datum: '2026-12-01', ergebnis: 'ok' }, { ibnMaengel: [{ ort: 'MG 1', text: 'Melder fehlt', status: 'offen' }] });
   t(JSON.stringify(ib.bloecke).includes('Mängel der Inbetriebnahme') && JSON.stringify(ib.bloecke).includes('Melder fehlt'), 'IBN-Protokoll mit Mängeln der Phase', ib.bloecke); }
+// IBN mit Checkliste „Abnahme & Aufschaltung“ (Review TAB-Checklisten, Important 4)
+{ const an = { typ: 'BMA', bez: 'BMZ' }, K = { abschnitte: [{ id: 'aufschaltung', t: 'Aufschaltung an die Feuerwehr', checkliste: true, p: [['w6', 'ÜE-Nr.', 't']] }, { id: 'zentrale', t: 'Zentrale', p: [['z1', 'BMZ verdrahtet', 'p']] }] };
+  const p = { datum: '2026-12-11', ergebnis: 'ok', ckab: true, i_zentrale: { z1: { e: 'OK' } }, i_aufschaltung: { w6: { wert: 'alt' } } };
+  const ib = D.dokumentAusDaten('ibnprotokoll', an, {}, p, { katalog: K, checkliste: { tab: 'Region Hannover, Stand 01/2025', gruppen: [{ gruppe: 'Aufschaltung', punkte: ['Hauptmelder-Nr. / ÜE-Nr.: HM 4711'] }] } }), j = JSON.stringify(ib.bloecke);
+  t(j.includes('Abnahme und Aufschaltung') && j.includes('HM 4711') && j.includes('Region Hannover') && !j.includes('Aufschaltung an die Feuerwehr') && j.includes('BMZ verdrahtet'), 'IBN-Dokument: Checkliste statt der Checklisten-Abschnitte', ib.bloecke); }
 console.log(`Dokument: ${ok} bestanden, ${nok} fehlgeschlagen`); process.exit(nok ? 1 : 0);

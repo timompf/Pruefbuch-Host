@@ -31,7 +31,7 @@ export async function ibnStarten(aid, vor0 = {}) {
       const vor = { zentrale: [a.hersteller, a.modell].filter(Boolean).join(' '), gruppen: G.length ? `${G.filter(g => g.typ !== 'hand').length} automatisch / ${G.filter(g => g.typ === 'hand').length} Handfeuermelder` : '' };
       const ibk = {}; for (const k of katalog(a).kopf) if (k[3]?.aus && vor[k[3].aus]) ibk[k[0]] = vor[k[3].aus];
       if (a.firmware) for (const k of katalog(a).kopf) if (/firmware/i.test(k[1]) && !ibk[k[0]]) ibk[k[0]] = a.firmware;
-      return speichere('pruefung', null, { anlage: aid, art: 'Inbetriebnahme', jahr: +x.datum.slice(0, 4), tage: [x.datum], datum: x.datum, techniker: [x.techniker], status: 'laufend', begonnen: jetztIso(), ibk, ...((x.auftrag || vor0.auftrag) ? { auftrag: x.auftrag || vor0.auftrag } : {}) });
+      return speichere('pruefung', null, { anlage: aid, art: 'Inbetriebnahme', jahr: +x.datum.slice(0, 4), tage: [x.datum], datum: x.datum, techniker: [x.techniker], status: 'laufend', begonnen: jetztIso(), ibk, ckab: true, ...((x.auftrag || vor0.auftrag) ? { auftrag: x.auftrag || vor0.auftrag } : {}) });
     }
   });
   if (ok) location.hash = `#/ibn/${ok}/kopf`;
@@ -83,16 +83,16 @@ export function ibnAnsicht(el, id, seite) {
 export function reiter(p, a) {
   const K = katalog(a), mt = p.art === 'Meldertausch', t = F.typInfo(a.typ), L = [['kopf', 'Übersicht']];
   for (const [k, n, nur] of ZUSATZ) if (!nur || nur(p, a)) L.push([k, n]);
-  if (!mt) K.abschnitte.forEach((s, i) => { if (!(s.liste === 'schall' && REITER.schallmessung) && !KA.schallAbschnittLeer(s, a.typ)) L.push([s.id, s.t, i === 0 ? 'Prüfpunkte' : '']); });   // Schallpunkte stehen im Reiter Schallmessung
+  if (!mt) K.abschnitte.filter(s => !(s.checkliste && p.ckab)).forEach((s, i) => { if (!(s.liste === 'schall' && REITER.schallmessung) && !KA.schallAbschnittLeer(s, a.typ)) L.push([s.id, s.t, i === 0 ? 'Prüfpunkte' : '']); });   // ckab: organisatorische Abschnitte stehen in der Checkliste   // Schallpunkte stehen im Reiter Schallmessung
   for (const [k, n, nur] of ZUSATZ_HINTEN) if (!nur || nur(p, a)) L.push([k, n, '']);
   L.push(['abschluss', 'Bericht']);
   return L;
 }
 /** Reiter-Darsteller: Schlüssel → (c, p, a, K) */
-export const REITER = { dokumentation: (c, p, a) => import('./dokumenteditor.js').then(m => m.dokListe(c, a, { p, kontext: () => dokKontext(p, m) })), schallmessung: (c, p, a) => { MU.messAnsicht(c, p.id); schallPunkte(c, p, a); }, plaene: (c, p, a) => import('./planeditor.js').then(m => { planKontext(m, p); m.planBibliothek(c, a.id, { rueck: `#/ibn/${p.id}/plaene` }); }), pruefung: (c, p, a) => melderPruefung(c, p, a), kopf: (c, p, a, K) => kopf(c, p, a, K), abschluss: (c, p, a, K) => abschluss(c, p, a, K), anlage: (c, p) => ibnAnlageAnsicht(c, p.id) };
+export const REITER = { checkliste: (c, p, a) => import('./phasenteile.js').then(m => m.zeichnen(c, null, { id: p.id, quelle: 'pruefung', art: 'ibn', anlage: a.id }, 'checkliste')), dokumentation: (c, p, a) => import('./dokumenteditor.js').then(m => m.dokListe(c, a, { p, kontext: () => dokKontext(p, m) })), schallmessung: (c, p, a) => { MU.messAnsicht(c, p.id); schallPunkte(c, p, a); }, plaene: (c, p, a) => import('./planeditor.js').then(m => { planKontext(m, p); m.planBibliothek(c, a.id, { rueck: `#/ibn/${p.id}/plaene` }); }), pruefung: (c, p, a) => melderPruefung(c, p, a), kopf: (c, p, a, K) => kopf(c, p, a, K), abschluss: (c, p, a, K) => abschluss(c, p, a, K), anlage: (c, p) => ibnAnlageAnsicht(c, p.id) };
 /** weitere Reiter vor den Prüfpunkten bzw. danach: [Schlüssel, Name, nur(p, a)?] – Module tragen sich hier ein */
 export const ZUSATZ = [['plaene', 'Pläne', p => p.art !== 'Meldertausch'], ['anlage', 'Anlage'], ['pruefung', 'Prüfung', (p, a) => !!F.typInfo(a.typ).melder]];
-export const ZUSATZ_HINTEN = [['schallmessung', 'Schallmessung', (p, a) => p.art !== 'Meldertausch' && (F.typInfo(a.typ).melder || katalog(a).abschnitte.some(s => s.liste === 'schall' || s.p.some(x => KA.istSchall(a.typ, s.id, x[0]))))], ['dokumentation', 'Dokumentation', p => p.art !== 'Meldertausch']];
+export const ZUSATZ_HINTEN = [['schallmessung', 'Schallmessung', (p, a) => p.art !== 'Meldertausch' && (F.typInfo(a.typ).melder || katalog(a).abschnitte.some(s => s.liste === 'schall' || s.p.some(x => KA.istSchall(a.typ, s.id, x[0]))))], ['dokumentation', 'Dokumentation', p => p.art !== 'Meldertausch'], ['checkliste', 'Abnahme & Aufschaltung', p => !!p.ckab]];
 /** offene Punkte je Zusatzreiter: Schlüssel → (p, a) => Zahl|null */
 export const OFFEN = { pruefung: (p, a) => { const E = melderErg(p); return melderListe(p, a).filter(m => !E[m.key]?.e).length; } };
 function beantwortet(x, w) { if (!w) return false; if (x[2] === 'w' || x[2] === 't' || x[2] === 'x') return String(w.wert ?? w.e ?? '').trim() !== ''; return !!String(w.e || '').trim(); }
@@ -147,10 +147,10 @@ function dokKontext(p0, m) {
   const unterw = liste('einsatz', e => e.anlage === a.id && (e.art === 'unterweisung' || e.art === 'uebergabe') && (!p.auftrag || e.auftrag === p.auftrag)).flatMap(e => (e.personen || []).map(x => ({ name: x.name, funktion: x.funktion })));
   // 1.9.0 (B10): Phasen Unterweisung/Übergabe (desselben Auftrags, ohne Auftrag die der Anlage) – jüngste je Art
   const ph = art => liste('einsatz', e => e.anlage === a.id && e.art === art && (!p.auftrag || e.auftrag === p.auftrag)).sort((x, y) => String(y.datum || '').localeCompare(String(x.datum || '')))[0];
-  const punkte = e => CL.fuerDokument(CL.checklisteStand(e, CL.vorgabeFuer(e.art === 'unterweisung' ? 'unterweisung' : 'uebergabe', CL.anlagenart(a), hol('checklisten') || {})));
+  const punkte = e => CL.fuerDokument(F.ckStand(e));
   const eu = ph('unterweisung'), eue = ph('uebergabe'), bem = e => NO.protokollText(NO.notizenAusPruefung(e));
   const ud = eu && liste('dokument', d => d.anlage === a.id && d.art === 'unterweisung' && d.fertig).sort((x, y) => (+y.rev || 0) - (+x.rev || 0))[0];
-  return { entwurf: ENT.entwurfMitBestand(p, a.gruppen), kopf: m.kopfVon(a, au), unterwiesen: unterw, messpunkte: MU.messpunkte(p.id), katalog: katalog(a), typName: F.typInfo(a.typ).name,
+  return { ...(p.ckab ? { checkliste: { tab: F.ckTabText(p), gruppen: CL.fuerDokument(F.ckStand(p)) } } : {}), entwurf: ENT.entwurfMitBestand(p, a.gruppen), kopf: m.kopfVon(a, au), unterwiesen: unterw, messpunkte: MU.messpunkte(p.id), katalog: katalog(a), typName: F.typInfo(a.typ).name,
     ...(eu ? { unterweisung: { datum: eu.datum, dauer: eu.dauer, unterweisender: eu.unterweisender || eu.techniker, qualifikation: eu.qualifikation, personen: eu.personen || [], punkte: punkte(eu), bemerkungen: bem(eu) } } : {}),
     ...(eue ? { uebergabePhase: { datum: eue.datum, uebergebender: eue.uebergebender || eue.techniker, uebernehmender: eue.uebernehmender, punkte: punkte(eue) } } : {}),
     ...(ud ? { unterweisungDok: { datum: ud.fertig, rev: ud.rev } } : {}),
@@ -308,7 +308,7 @@ export function ibnMaengel(p, a) {
   return out;
 }
 function abschluss(c, p, a, K) {
-  const M = ibnMaengel(p, a), off = p.art === 'Meldertausch' ? [] : K.abschnitte.map(s => [s.t, offen(p, a, s.id)]).filter(x => x[1]);
+  const M = ibnMaengel(p, a), off = p.art === 'Meldertausch' ? [] : K.abschnitte.filter(s => !(s.checkliste && p.ckab)).map(s => [s.t, offen(p, a, s.id)]).filter(x => x[1]);
   const OM = OFFENE_MELDER(p, a), w = ENT.entwurfMitBestand(p, a.gruppen), NP = F.typInfo(a.typ).melder ? ENT.neupruefungEmpfohlen(w, melderErg(p)) : [];
   c.innerHTML = `<h2>Bericht und Abschluss</h2>
     ${OM.length ? `<div class="hinweis" id="ib-offen"><b>Offene bzw. erneut zu prüfende Melder (${OM.length}):</b> ${esc(OM.join(', '))}<br>Der Abschluss ist trotzdem gültig, aber nur mit einer Bemerkung; das Protokoll nennt diese Melder.</div>` : ''}
@@ -355,7 +355,8 @@ A.ibAbschliessen = async () => {
   const revF = revAbschlussFelder(p);
   if (inRev(p)) { const U = { ...(p.unterschriften || {}) }; for (const r of Object.keys(U)) if (sigAlt(p, U[r])) delete U[r]; revF.unterschriften = U; }
   if (p.art === 'Inbetriebnahme' && !rev) { const PE = await import('./planeditor.js'); if (PE.planeVon(a.id).length) speichere('pruefung', p.id, { planstand: PE.planstandKopieren(a.id, `Inbetriebnahme ${de(p.datum)}`) }); }   // Planstand als nicht bearbeitbare Kopie für die Dokumentation
-  speichere('pruefung', p.id, { ...revF, status: 'abgeschlossen', abgeschlossen: jetztIso(), neueMaengel: [...(inRev(p) ? p.neueMaengel || [] : []), ...neu] });
+  const ck = p.ckab ? (() => { const c = F.ckVon(p); return CL.festschreiben(p, c.vorgabe, c.tabAktiv ? c.tab.profil : null); })() : {};   // Checkliste Abnahme & Aufschaltung festschreiben
+  speichere('pruefung', p.id, { ...revF, ...ck, status: 'abgeschlossen', abgeschlossen: jetztIso(), neueMaengel: [...(inRev(p) ? p.neueMaengel || [] : []), ...neu] });
   speichere('pruefung', p.id, { protokoll: ibnHtml(hol(p.id)) });
   if (p.auftrag && !rev) { const n = (await import('./auftragsbuch.js')).nachweiseAusBericht(p.auftrag, { anlage: a.id, tage: p.tage || [p.datum], nr: p.id }); if (n) toast(`${mehrzahl(n, 'Buchung', 'Buchungen')} des Auftrags als nachgewiesen gekennzeichnet.`); }
   const NP = ENT.neupruefungEmpfohlen(w, melderErg(p));

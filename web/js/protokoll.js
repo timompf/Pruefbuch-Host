@@ -135,6 +135,7 @@ export function ibnHtml(p) {
   const wert = (x, w = {}) => x[2] === 'p' || x[2] === 'a' ? `${w.anz ? esc(w.anz) + ' × ' : ''}<span class="${w.e === 'Nicht OK' ? 'rot' : ''}">${esc(w.e || '–')}</span>` : `${esc(w.wert || '–')} ${esc(x[3]?.e || '')}`;
   const tab = (P, W2) => `<table><tr><th style="width:50%">Prüfpunkt</th><th style="width:16%">Ergebnis</th><th>Bemerkung</th></tr>${P.map(x => `<tr><td>${esc(x[1])}</td><td>${wert(x, W2?.[x[0]])}</td><td>${esc(W2?.[x[0]]?.bem || '')}</td></tr>`).join('')}</table>`;
   for (const s of mt ? [] : K.abschnitte) {
+    if (s.checkliste && p.ckab) continue;      // seit der Checkliste „Abnahme & Aufschaltung“ (Spec 2026-12-11) dort
     const S2 = p['i_' + s.id] || {};
     if (s.liste === 'schall' && !(S2.raeume || []).length) continue;      // seit 1.7.0 im Reiter „Schallmessung“ (eigener Abschnitt)
     h += `<h2>${esc(s.t)}</h2>`;
@@ -144,6 +145,8 @@ export function ibnHtml(p) {
       h += E.length ? E.map(e => `<h3>${esc(e.name)}</h3>${tab(s.p, S2[e.key])}`).join('') : '<p class="mut">keine Einträge</p>';
     } else h += tab(s.p, S2);
   }
+  if (p.ckab && !mt) { const D = CL.fuerDokument(F.ckStand(p)), tt = F.ckTabText(p);
+    if (D.length || tt) h += `<h2>Abnahme und Aufschaltung</h2>${tt ? `<p><b>Geltende TAB:</b> ${esc(tt)}</p>` : ''}${D.map(g => `<h3>${esc(g.gruppe)}</h3><ul>${g.punkte.map(t => `<li>${esc(t)}</li>`).join('')}</ul>`).join('')}`; }
   const M = (p.neueMaengel || []).map(hol).filter(Boolean);
   const vermerke = protokollText(notizenAusPruefung(p)), bemerk = [p.bem, vermerke].filter(x => String(x || '').trim()).join('\n');
   h += IBN_ZUSATZ.map(f => f(p, a)).join('');
@@ -166,7 +169,8 @@ export function einsatzHtml(e) {
   if (e.art === 'unterweisung' || e.art === 'uebergabe') {   // 1.9.0 (B10): Angaben und nur die angehakten Punkte der Checkliste
     const A_ = e.art === 'unterweisung' ? [['Dauer', e.dauer ? e.dauer + ' h' : ''], ['Unterweisender', e.unterweisender || e.techniker], ['Qualifikation', e.qualifikation]] : [['Übergebender', e.uebergebender || e.techniker], ['Übernehmender', e.uebernehmender]];
     if (A_.some(x => x[1])) h += `<div class="grid">${A_.filter(x => x[1]).map(([t, v]) => `<div><b>${t}:</b> ${esc(v)}</div>`).join('')}</div>`;
-    if (!altCk) { const D = CL.fuerDokument(CL.checklisteStand(e, CL.vorgabeFuer(e.art === 'unterweisung' ? 'unterweisung' : 'uebergabe', CL.anlagenart(a), hol('checklisten') || {})));
+    if (!altCk) { const D = CL.fuerDokument(F.ckStand(e)), tt = F.ckTabText(e);
+      if (tt) h += `<p><b>Geltende TAB:</b> ${esc(tt)}</p>`;
       if (D.length) h += `<h2>${e.art === 'unterweisung' ? 'Inhalte der Unterweisung' : 'Punkte der Übergabe'}</h2>${D.map(g => `<h3>${esc(g.gruppe)}</h3><ul>${g.punkte.map(t => `<li>${esc(t)}</li>`).join('')}</ul>`).join('')}`; }
   }
   const beh = (e.behoben || []).map(hol).filter(Boolean);

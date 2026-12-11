@@ -7,6 +7,7 @@ import * as PH from './phasen.js';
 import * as NO from './notizen.js';
 import * as AG from './aufgaben.js';
 import * as CL from './checklisten.js';
+import * as TB from './tab.js';
 import * as PE from './planeditor.js';
 import * as AB from './auftragsbuch.js';
 
@@ -133,27 +134,67 @@ A.agTerminNeu = async el => {   // 1.9.0 (B11): Termin aus dem Aufgabendialog an
   s.insertAdjacentHTML('beforeend', `<option value="${esc(tid)}">${de(t.datum)}${t.zeit ? ' ' + esc(t.zeit) : ''} · ${esc(t.art || '')}</option>`); s.value = tid;
 };
 
-// ---------------------------------------------------------------- Checkliste Unterweisung / Übergabe (B10)
-export const ckListe = ph => ph.art === 'unterweisung' ? 'unterweisung' : 'uebergabe';
-export const ckVorgabe = ph => CL.vorgabeFuer(ckListe(ph), CL.anlagenart(hol(ph.anlage)), hol('checklisten') || {});
+// ---------------------------------------------------------------- Checkliste Unterweisung / Übergabe (B10), IBN „Abnahme & Aufschaltung“ mit TAB (Spec 2026-12-11)
+export const ckListe = ph => ph.art === 'ibn' ? 'ibn' : ph.art === 'unterweisung' ? 'unterweisung' : 'uebergabe';
+export const ckVorgabe = ph => F.ckVon(hol(ph.id)).vorgabe;
+const CK_TITEL = { unterweisung: 'Unterweisung', uebergabe: 'Übergabe', ibn: 'Abnahme & Aufschaltung' };
+const CK_DOK = { unterweisung: 'Unterweisungsprotokoll', uebergabe: 'Übergabebericht', ibn: 'Inbetriebnahmeprotokoll' };
+const QUELLE = { vorgang: 'nur für diesen Vorgang', objekt: 'aus dem Objekt', ort: 'aus dem Ort vorgeschlagen', keine: 'TAB nicht erkannt – bitte wählen' };
+const objektVon = ph => { const a = hol(ph.anlage); return a?.objekt ? hol(a.objekt) : null; };
+/** Kopf mit Auswahl der geltenden TAB (festgeschrieben: nur Anzeige) */
+function tabKopf(v, ph, c, ed) {
+  if (v?.ckfest) return v.cktab ? `<p class="ck-tab mut klein">Geltende TAB: <b>${esc(v.cktab.name)}</b>${v.cktab.stand ? ' · Stand ' + esc(v.cktab.stand) : ''}</p>` : '';
+  const pr = c.tab.profil, ob = objektVon(ph), L = TB.profilListe(F.TAB);
+  return `<div class="ck-tab knopfreihe"><label>Geltende TAB <select id="ck-tab" data-c="ckTab" ${ed ? '' : 'disabled'}>${L.map(x => `<option value="${esc(x.id)}" ${x.id === pr.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>
+    <small class="mut" id="ck-tabquelle">${esc(QUELLE[c.tab.quelle])}</small>${pr.url ? ` <a class="klein" href="${esc(pr.url)}" target="_blank" rel="noopener">Quelle ↗</a>` : ''}
+    ${ed && ob && v?.tab && F.darf(1) ? '<button class="b mini" data-a="ckTabObjekt">als Standard für das Objekt</button>' : ''}${ed && v?.tab ? ' <button class="b mini" data-a="ckTabZurueck">wie Objekt/Ort</button>' : ''}</div>
+    ${pr.warnung ? `<p class="ck-warnung hinweis gelb">⚠ ${esc(pr.warnung)}</p>` : ''}`;
+}
+/** IBN: Voraussetzungen aus anderen Vorgängen (nur Anzeige) */
+function voraussetzungen(ph) {
+  const p = hol(ph.id); if (ph.art !== 'ibn') return '';
+  if (!p?.auftrag) return `<fieldset class="ck-gruppe" id="ck-voraus"><legend>Voraussetzungen aus anderen Vorgängen</legend><p class="mut klein">Ohne Auftrag – die Einweisung bitte im Betriebsbuch nachweisen.</p></fieldset>`;
+  const U = liste('einsatz', e => e.auftrag === p.auftrag && e.art === 'unterweisung' && !e.geloescht);
+  const fertig = U.find(e => e.status === 'abgeschlossen'), u = fertig || U[0];
+  const st = fertig ? '<span class="marke gruen">abgeschlossen ✓</span>' : u ? '<span class="marke blau">offen</span>' : '<span class="marke rot">fehlt</span>';
+  return `<fieldset class="ck-gruppe" id="ck-voraus"><legend>Voraussetzungen aus anderen Vorgängen</legend><div class="ck-punkt">Einweisung der Betreiberpersonen (Vorgang Unterweisung) ${st}
+    ${u ? ` <a class="klein" href="#/auftrag/${esc(p.auftrag)}/phase-${esc(u.id)}/checkliste">öffnen</a>` : ` <a class="klein" href="#/auftrag/${esc(p.auftrag)}/uebersicht">im Auftrag anlegen</a>`}</div>
+    <p class="mut klein">Einige TABs (z. B. Peine, Gifhorn) verlangen die Einweisung vor der Aufschaltung.</p></fieldset>`;
+}
 function checkliste(d, ph) {
-  const v = hol(ph.id), ed = darf(), S_ = CL.checklisteStand(v, ckVorgabe(ph)), n = S_.flatMap(g => g.punkte).filter(p => p.an).length;
-  d.innerHTML = `<div class="karte" id="ph-checkliste"><div class="titelzeile"><h3>Checkliste ${ph.art === 'unterweisung' ? 'Unterweisung' : 'Übergabe'} <small class="mut">${n} angehakt</small></h3></div>
-    <p class="mut klein">Nur angehakte Punkte erscheinen im ${ph.art === 'unterweisung' ? 'Unterweisungsprotokoll' : 'Übergabebericht'}. <span class="marke rot">P</span> Norm-Pflicht (vorangekreuzt, abwählen mit Begründung) · <span class="marke gelb">P-TAB</span> Pflicht laut TAB · <span class="marke grau">E</span> Empfehlung</p>
-    ${S_.map(gr => `<fieldset class="ck-gruppe"><legend>${esc(gr.gruppe)}</legend>${gr.punkte.map(p => `<div class="ck-punkt" data-punkt="${esc(p.id)}"><label class="check"><input type="checkbox" data-c="ckAn" data-id="${esc(p.id)}" ${p.an ? 'checked' : ''} ${ed ? '' : 'disabled'}> <span class="marke ${p.kat === 'P' ? 'rot' : p.kat === 'P-TAB' ? 'gelb' : 'grau'}">${esc(p.kat)}</span> ${esc(p.text)}</label>${p.norm ? ` <small class="mut">${esc(p.norm)}</small>` : ''}${p.grund && !p.an ? ` <small class="mut ck-grund">abgewählt: ${esc(p.grund)}</small>` : ''}${p.frei && ed ? ` <button class="b mini" data-a="ckWeg" data-id="${esc(p.id)}">entfernen</button>` : ''}</div>`).join('')}</fieldset>`).join('')}
+  const v = hol(ph.id), ed = darf(), liste_ = ckListe(ph);
+  if (liste_ === 'ibn' && !v?.ckab) { d.innerHTML = `<div class="karte" id="ph-checkliste"><h3>Checkliste Abnahme & Aufschaltung</h3><p class="leer">Diese Inbetriebnahme wurde vor der Checkliste angelegt – die Punkte stehen in den Prüfpunkten.</p></div>`; return; }
+  const c = F.ckVon(v), S_ = CL.checklisteStand(v, c.vorgabe, { tabAktiv: c.tabAktiv }), n = S_.flatMap(g => g.punkte).filter(p => p.an).length;
+  d.innerHTML = `<div class="karte" id="ph-checkliste"><div class="titelzeile"><h3>Checkliste ${CK_TITEL[liste_]} <small class="mut">${n} angehakt</small></h3></div>
+    ${tabKopf(v, ph, c, ed)}
+    <p class="mut klein">Nur angehakte Punkte erscheinen im ${CK_DOK[liste_]}. <span class="marke rot">P</span> Norm-Pflicht (vorangekreuzt, abwählen mit Begründung) · <span class="marke gelb">P-TAB</span> Pflicht laut TAB${c.tabAktiv ? ' (vorangekreuzt)' : ''} · <span class="marke grau">E</span> Empfehlung</p>
+    ${voraussetzungen(ph)}
+    ${S_.map(gr => `<fieldset class="ck-gruppe"><legend>${esc(gr.gruppe)}</legend>${gr.punkte.map(p => `<div class="ck-punkt" data-punkt="${esc(p.id)}"><label class="check"><input type="checkbox" data-c="ckAn" data-id="${esc(p.id)}" ${p.an ? 'checked' : ''} ${ed ? '' : 'disabled'}> <span class="marke ${p.kat === 'P' ? 'rot' : p.kat === 'P-TAB' ? 'gelb' : 'grau'}">${esc(p.kat)}</span> ${esc(p.text)}</label>${p.eingabe ? ` <input class="ck-wert" ${p.eingabe === 'd' ? 'type="date"' : 'maxlength="200"'} data-c="ckWert" data-id="${esc(p.id)}" value="${esc(p.wert || '')}" ${ed ? '' : 'disabled'}>` : ''}${p.tab ? ` <small class="mut ck-tabname">TAB ${esc(p.tab)}</small>` : ''}${p.norm ? ` <small class="mut">${esc(p.norm)}</small>` : ''}${p.grund && !p.an ? ` <small class="mut ck-grund">abgewählt: ${esc(p.grund)}</small>` : ''}${p.frei && ed ? ` <button class="b mini" data-a="ckWeg" data-id="${esc(p.id)}">entfernen</button>` : ''}</div>`).join('')}</fieldset>`).join('')}
     ${ed ? `<div class="knopfreihe ck-neu"><input id="ck-neu-text" maxlength="300" placeholder="Weiterer Punkt …"><select id="ck-neu-gruppe">${S_.map(g => `<option>${esc(g.gruppe)}</option>`).join('')}${S_.some(g => g.gruppe === 'Weitere Punkte') ? '' : '<option>Weitere Punkte</option>'}</select><button class="b" data-a="ckNeu">＋ Punkt</button></div>` : ''}</div>`;
 }
 const ckArt = () => PH_.quelle === 'einsatz' ? 'einsatz' : 'pruefung';
+const ckPunkt = id => F.ckStand(hol(PH_.id)).flatMap(g => g.punkte).find(x => x.id === id);
 A.ckAn = async el => {
-  const id = el.dataset.id, p = CL.checklisteStand(hol(PH_.id), ckVorgabe(PH_)).flatMap(g => g.punkte).find(x => x.id === id); if (!p) return;
-  const alt = hol(PH_.id)?.['ck_' + id] || {};
+  const id = el.dataset.id, p = ckPunkt(id); if (!p) return;
+  const alt = hol(PH_.id)?.['ck_' + id] || {}, tabAktiv = F.ckVon(hol(PH_.id)).tabAktiv;
   if (el.checked) { speichere(ckArt(), PH_.id, CL.punktFeld(id, { ...alt, an: true, grund: '' })); UI.neuZeichnen(); return; }
   let grund = '';
-  if (p.kat === 'P') {
-    grund = await dialog('Pflichtpunkt abwählen', `<p>${esc(p.text)}</p>${felder([['grund', 'Begründung (erscheint nicht im Protokoll)', 'textlang', { pflicht: true, zeilen: 2, max: 300 }]], {}, 'ck-')}`, { okText: 'Abwählen', beiOk: d => { const g = lesen(d).grund; CL.abwahlPruefen(p, g); return g; } });
+  if (p.kat === 'P' || (tabAktiv && p.kat === 'P-TAB')) {
+    grund = await dialog('Pflichtpunkt abwählen', `<p>${esc(p.text)}</p>${felder([['grund', 'Begründung (erscheint nicht im Protokoll)', 'textlang', { pflicht: true, zeilen: 2, max: 300 }]], {}, 'ck-')}`, { okText: 'Abwählen', beiOk: d => { const g = lesen(d).grund; CL.abwahlPruefen(p, g, tabAktiv); return g; } });
     if (!grund) { el.checked = true; return; }
   }
   speichere(ckArt(), PH_.id, CL.punktFeld(id, { ...alt, an: false, grund })); UI.neuZeichnen();
 };
+A.ckWert = el => { const id = el.dataset.id, alt = hol(PH_.id)?.['ck_' + id] || {}, p = ckPunkt(id); const wert = el.value.trim().slice(0, 200); speichere(ckArt(), PH_.id, CL.punktFeld(id, { ...alt, an: wert ? true : (alt.an ?? p?.an ?? false), wert })); UI.neuZeichnen(); };   // ein eingetragener Wert hakt an
+/** TAB für diesen Vorgang wählen; schon gesetzte Haken von TAB-Punkten bleiben gespeichert, erscheinen aber nur mit ihrem Profil */
+A.ckTab = async el => {
+  const v = hol(PH_.id), id = el.value, c = F.ckVon(v);
+  if (id === c.tab.profil.id) return;
+  const gesetzt = Object.keys(v || {}).some(k => k.startsWith('ck_') && v[k]);
+  if (gesetzt && !await frage('TAB wechseln', 'In dieser Checkliste sind schon Punkte bearbeitet. Punkte der bisherigen TAB werden ausgeblendet, die übrigen Haken bleiben. Wechseln?', 'Wechseln')) { el.value = c.tab.profil.id; return; }
+  speichere(ckArt(), PH_.id, { tab: id }); UI.neuZeichnen();
+};
+A.ckTabZurueck = () => { speichere(ckArt(), PH_.id, { tab: null }); UI.neuZeichnen(); };
+A.ckTabObjekt = () => { const ob = objektVon(PH_), v = hol(PH_.id); if (!ob || !v?.tab) return; speichere('objekt', ob.id, { tab: v.tab }); speichere(ckArt(), PH_.id, { tab: null }); toast('TAB als Standard für das Objekt gespeichert.'); UI.neuZeichnen(); };
 A.ckNeu = () => { const t = $('#ck-neu-text')?.value.trim(); if (!t) return; speichere(ckArt(), PH_.id, CL.freierPunkt(t, $('#ck-neu-gruppe')?.value || '', uid())); UI.neuZeichnen(); };
 A.ckWeg = async el => { if (await frage('Punkt entfernen', 'Diesen eigenen Punkt entfernen?', 'Entfernen')) { speichere(ckArt(), PH_.id, { ['ck_' + el.dataset.id]: null }); UI.neuZeichnen(); } };

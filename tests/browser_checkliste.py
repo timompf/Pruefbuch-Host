@@ -4,7 +4,7 @@ Aufruf: python tests/browser_checkliste.py"""
 import sys, os
 from playwright.sync_api import sync_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from ibn_helfer import Lauf, aufbauen, browser, hol, warte, ok
+from ibn_helfer import Lauf, aufbauen, browser, hol, warte, ok, speichere
 
 L = Lauf("Checklisten 1.9.0")
 U = aufbauen(weitere=(
@@ -26,6 +26,7 @@ def zeichne(pg):
 try:
     with sync_playwright() as p:
         b, pg = browser(U, p)
+        speichere(pg, "objekt", "o1", {"tab": "keine"})   # ohne TAB (Verhalten wie 1.9.0); TAB-Fälle: browser_tab_checkliste.py
         pg.goto(U.host + "/#/auftrag/au8/phase-eu/checkliste"); pg.wait_for_selector("#ph-checkliste")
         L.pruefe(pg.locator("#ph-checkliste fieldset.ck-gruppe").count() == 11, "Unterweisung BMA: 11 Gruppen", pg.locator("#ph-checkliste legend").all_inner_texts())
         L.pruefe(pg.locator('[data-punkt="u_bed_quitt"] input').is_checked() and not pg.locator('[data-punkt="u_aufbau_plaene"] input').is_checked() and not pg.locator('[data-punkt="u_fw_fbf"] input').is_checked(), "P vorangekreuzt, E und P-TAB nicht")
