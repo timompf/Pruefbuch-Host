@@ -5,6 +5,29 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Plan-Editor: Voreinstellungen, Beschriftung, Zoom (Branch `feature/planeditor-voreinstellungen`)
+- **Voreinstellungen vor dem Setzen** (`web/js/planeditor.js`): Meldertyp, Meldegruppe und Meldernummer (getrennte Felder), „danach Nr. + 1 / MG + 1 / gleich lassen“, Zusatz, Darstellung. Mit Meldertyp und „ohne Rückfrage setzen“ legt jedes Antippen sofort einen Marker an und zählt weiter; sonst öffnet der Dialog vorbelegt.
+- **Marker für Melder, die es noch nicht gibt**: MG/Nr. wird nicht mehr abgelehnt; der Marker hängt am Schlüssel und verknüpft sich, sobald der Melder angelegt ist. MG/Nr. am Marker nachträglich änderbar; doppelte Melder auf einem Plan weiter abgelehnt.
+- **Beschriftung im Plan**: keine / MG/Nr. / MG/Nr. und Notiz. Lange Notizen am Marker gekürzt („…“), vollständig unter „Notizen auf dieser Seite“ (antippen öffnet den Marker).
+- **Adresse/SN am Marker** (frei, höchstens 6 Zeichen): im Dialog und in den Details, im Plan als eigene Zeile, getrennt ein-/ausblendbar. Muss nicht eindeutig sein; doppelte Werte innerhalb der Anlage werden gemeldet und im Plan markiert – abschaltbar („Hinweis bei doppelter Adresse/SN“, bleibt auf dem Gerät). `plaene.js` `adrPruefen`, `doppelteAdr`.
+- **Zoom**: ＋/−, Einpassen, zwei Finger, Strg + Mausrad; Plan durch Ziehen verschieben. Marker wachsen beim Zoomen nur mäßig mit.
+- **Ebenen löschen** (auch feste Ebenen) mit ihren Markern nach Rückfrage (`plaene.js` `ebeneLoeschen`).
+- Darstellung verständlich benannt: „Symbol des Meldertyps“, „Nummer im Kreis“, „nur Farbpunkt (Plan zeigt das Symbol schon)“.
+- Tests: `plaene_test` (meldeRef, weiterzaehlen, beschriftung, ebeneLoeschen, adrPruefen, doppelteAdr), neu `browser_planeditor_vor`; `browser_plaene` an MG/Nr. getrennt angepasst. `tests/alle.sh` zeigt bei einem Fehler die letzten Zeilen des Protokolls (auch in GitHub Actions lesbar).
+
+### TAB nach Postleitzahl (Branch `feature/tab-plz`)
+- **TAB-Vorschlag aus der Postleitzahl** des Objekts (`web/js/tab.js` `profilAusPlz`, `web/tab.json` Felder `plz`, `plzHinweis`, `plzPruefen`): rund 270 PLZ für 15 TAB-Gebiete. Reihenfolge: Vorgang → Objekt → eigene Zuordnung (PLZ, dann Ort) → PLZ → Ort → keine. Objekt ohne Adresse: PLZ/Ort des Vertragskunden.
+- Grenzfälle: 30669 (Flughafen, Stadt Langenhagen) → Region Hannover mit Hinweis; 31139 und 31141 (Hildesheim/Diekholzen) ohne PLZ-Zuordnung – der Ort entscheidet, Hinweis in Checkliste und Objekt. Namensfallen „Isernhagen-Süd“ (Stadt Hannover) und „Hannover-Flughafen“ ergänzt.
+- **Neues Profil Landkreis Holzminden**: TAB des LK Hameln-Pyrmont (12/2021) mit Konzessionär Siemens. Hameln-Pyrmont: Stand-Hinweis (Kreisseite nennt Fassung 2026), Konzessionär Bosch.
+- Einstellungen → TAB-Zuordnung: eigener Eintrag nimmt PLZ (5 Ziffern) oder Ort; mitgelieferte Liste zeigt PLZ und Orte.
+- PLZ-Zuordnung und Konzessionäre vom Auftraggeber bestätigt (11.12.2026).
+- Tests: `tab_test` (PLZ, Grenzfälle, Vorrang), `browser_tab_checkliste` (Vorschlag aus PLZ, eigene PLZ-Zuordnung).
+
+### Symbole nach den BHE-Kürzeln (Branch `feature/bhe-symbole`)
+- `web/js/plaene.js`: Symbolliste mit 55 Komponenten nach den BHE-Zeichensymbolen (Brandmelder, Signalgeber, Zentralen und Busmodule, Feuerwehrperipherie, Steuerung), **im Programm nachgezeichnet** (`BHE_SVG`, 24×24). Meldertypen des Programms zeigen das Symbol ihres BHE-Kürzels (z. B. ORM → RMO, DKM → NAM); TM (technischer Melder) behält sein Symbol.
+- Plan-Editor: „Symbol tauschen“ bietet Meldertypen und alle BHE-Komponenten. „TM“ bleibt der technische Melder; der BHE-Türhaltemagnet heißt hier THM.
+- Tests: `plaene_test` (Symbolliste).
+
 ### Nacharbeiten und Reiterleisten (Branch `fix/nacharbeiten`)
 - **Reiterleisten überall einzeilig** (`web/js/leiste.js`): Seitenmenü der Anlage auf schmalen Bildschirmen, Unterreiter (z. B. Anlagentechnik), Reiter der Vorgänge und des Auftrags – was nicht passt, steht unter „Mehr ▾“ wie bei den Vorgängen im Auftrag; der gewählte Reiter bleibt sichtbar. Die Reiterauswahl (Auswahlfeld) im Auftrag auf dem Handy entfällt.
 - Dokumente: „Neuer Stand“ nur am neuesten Stand einer Reihe (`dokstand.js`); „Anlagendokumentation erstellen“ fragt vor dem Überschreiben von Hand geänderter Entwürfe (Behalten/Überschreiben).

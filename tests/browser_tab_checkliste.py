@@ -18,7 +18,7 @@ try:
     with sync_playwright() as p:
         b, pg = browser(U, p)
         pg.goto(U.host + "/#/auftrag/au2/phase-eu2/checkliste"); pg.wait_for_selector("#ph-checkliste #ck-tab")
-        L.pruefe(pg.input_value("#ck-tab") == "region-hannover" and "aus dem Ort" in pg.inner_text("#ck-tabquelle"), "Vorschlag aus dem Ort: Region Hannover", pg.input_value("#ck-tab"))
+        L.pruefe(pg.input_value("#ck-tab") == "region-hannover" and "aus der Postleitzahl" in pg.inner_text("#ck-tabquelle"), "Vorschlag aus der PLZ 30974: Region Hannover", pg.input_value("#ck-tab"))
         L.pruefe(ID(pg, '[data-punkt="t_rh_15"] input:checked') and "TAB Region Hannover" in pg.inner_text('[data-punkt="t_rh_15"]'), "TAB-Punkt der Region angehakt, mit Profilname")
         L.pruefe(pg.locator('[data-punkt="u_fw_laufkarten"]').inner_text().find("Gestaltungsrichtlinie der Region") >= 0, "allgemeiner Punkt an die TAB angepasst")
         # Haken setzen, dann wechseln: Rückfrage
@@ -75,7 +75,7 @@ try:
         L.pruefe("Aufschaltung an die Feuerwehr" in menue and "Abnahme & Aufschaltung" not in menue, "alte IBN: Abschnitte weiter in den Prüfpunkten", menue)
         # Objektseite
         pg.goto(U.host + "/#/objekt/o2"); pg.wait_for_selector("#ob-tab select")
-        L.pruefe("Vorschlag aus dem Ort: Region Hannover" in pg.inner_text("#ob-tab"), "Objektseite: Vorschlag aus dem Ort")
+        L.pruefe("Vorschlag aus der PLZ: Region Hannover" in pg.inner_text("#ob-tab"), "Objektseite: Vorschlag aus der PLZ")
         pg.select_option("#ob-tab select", "schaumburg"); warte(pg, "true"); pg.wait_for_timeout(300)
         L.pruefe(hol(pg, "o2").get("tab") == "schaumburg", "Objektseite: TAB gewählt")
         # Einstellungen: IBN-Liste und eigene Zuordnung der Orte
@@ -95,6 +95,8 @@ try:
         L.pruefe(geltend() == "celle", "eigene Zuordnung umgehängt")
         pg.click('[data-a="tzWeg"]'); pg.wait_for_selector("dialog[open]"); ok(pg); warte(pg, "!document.querySelector('[data-tz]')")
         L.pruefe(geltend() == "region-hannover", "Eintrag entfernt: wieder mitgelieferte Zuordnung")
+        pg.fill("#tz-ort", "30974"); pg.select_option("#tz-tab", "gifhorn"); pg.click('[data-a="tzNeu"]'); warte(pg, "document.querySelector('[data-tz]')")
+        L.pruefe((hol(pg, "tabzuordnung") or {}).get("p_30974", {}).get("plz") == "30974" and geltend() == "gifhorn" and "30974" in pg.inner_text("[data-tz]"), "eigene Zuordnung per PLZ 30974 → Gifhorn", hol(pg, "tabzuordnung"))
         L.pruefe(not pg.fehler, "keine Skriptfehler", pg.fehler)
         b.close()
 finally:

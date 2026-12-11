@@ -16,9 +16,9 @@ export const rolleLesen = d => ({ rolle: $('#ob-rolle', d).value.trim() || 'Sons
 
 /** Geltende TAB der Feuerwehr (Spec 2026-12-11): am Objekt gewählt, sonst Vorschlag aus dem Ort */
 function tabZeile(o, ed) {
-  const g = TB.geltendeTab({}, o, F.TAB, '', hol('tabzuordnung')), vor = g.quelle === 'ort' ? g.profil : null;
-  return `<p class="ob-tab" id="ob-tab"><label>Geltende TAB <select data-c="obTab" ${ed ? '' : 'disabled'}><option value="">${vor ? `– Vorschlag aus dem Ort: ${esc(vor.name)} –` : '– keine gewählt –'}</option>${TB.profilListe(F.TAB).map(x => `<option value="${esc(x.id)}" ${o.tab === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>
-    <small class="mut">gilt für die Checklisten der Vorgänge an den Anlagen dieses Objekts</small></p>`;
+  const g = TB.geltendeTab({}, o, F.TAB, null, hol('tabzuordnung')), vor = ['plz', 'ort'].includes(g.quelle) ? g.profil : null;
+  return `<p class="ob-tab" id="ob-tab"><label>Geltende TAB <select data-c="obTab" ${ed ? '' : 'disabled'}><option value="">${vor ? `– Vorschlag aus ${g.quelle === 'plz' ? 'der PLZ' : 'dem Ort'}: ${esc(vor.name)} –` : '– keine gewählt –'}</option>${TB.profilListe(F.TAB).map(x => `<option value="${esc(x.id)}" ${o.tab === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>
+    <small class="mut">gilt für die Checklisten der Vorgänge an den Anlagen dieses Objekts</small>${g.hinweis ? `<br><small class="mut">ℹ ${esc(g.hinweis)}</small>` : ''}</p>`;
 }
 A.obTab = el => { speichere('objekt', OID, { tab: el.value || null }); UI.neuZeichnen(); };
 export function objektAnsicht(el, oid) {

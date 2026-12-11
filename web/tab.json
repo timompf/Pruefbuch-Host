@@ -1,5 +1,13 @@
 {
  "stand": "2026-12-11",
+ "plzHinweis": {
+  "30669": "PLZ 30669 (Post-Ort „Hannover“) ist das Flughafengelände in der Stadt Langenhagen – TAB der Region Hannover."
+ },
+ "plzPruefen": {
+  "31139": "PLZ 31139 umfasst Hildesheim und einen Teil der Gemeinde Diekholzen – TAB nach Ort wählen (Hildesheim: Stadt, Diekholzen: Landkreis).",
+  "31141": "PLZ 31141 (Hildesheim) – Zuordnung von Heidekrug unklar; TAB nach Ort prüfen."
+ },
+ "plzQuelle": "PLZ nach Post-Ortsverzeichnissen (Recherche 11.12.2026), PLZ und Konzessionäre vom Auftraggeber bestätigt.",
  "hinweis": "Texte in eigenen Worten nach den TABs der Brandschutzdienststellen (Prüfung 11.12.2026). Verbindlich ist die jeweils gültige TAB.",
  "profile": [
   {
@@ -27,7 +35,8 @@
    "leitstelle": "Regionsleitstelle Hannover",
    "konzessionaer": "Siemens AG, Laatzen",
    "orte": [
-    "Hannover"
+    "Hannover",
+    "Isernhagen-Süd"
    ],
    "punkte": {
     "ibn": [
@@ -115,6 +124,36 @@
    "ersetzt": {
     "u_fw_laufkarten": "Laufkarten (A3, Gestaltungsrichtlinie AGBF/LFV): Aufbewahrung im Depot und Aktualisierung erklärt"
    },
+   "plz": [
+    "30159",
+    "30161",
+    "30163",
+    "30165",
+    "30167",
+    "30169",
+    "30171",
+    "30173",
+    "30175",
+    "30177",
+    "30179",
+    "30419",
+    "30449",
+    "30451",
+    "30453",
+    "30455",
+    "30457",
+    "30459",
+    "30519",
+    "30521",
+    "30539",
+    "30559",
+    "30625",
+    "30627",
+    "30629",
+    "30655",
+    "30657",
+    "30659"
+   ],
    "geprueft": "2026-12-11"
   },
   {
@@ -146,7 +185,8 @@
     "Uetze",
     "Wedemark",
     "Wennigsen",
-    "Wunstorf"
+    "Wunstorf",
+    "Hannover-Flughafen"
    ],
    "punkte": {
     "ibn": [
@@ -234,6 +274,33 @@
    "ersetzt": {
     "u_fw_laufkarten": "Laufkarten (A3 laminiert, Reiter, Gestaltungsrichtlinie der Region): Aufbewahrung und Aktualisierung erklärt"
    },
+   "plz": [
+    "30669",
+    "30823",
+    "30826",
+    "30827",
+    "30851",
+    "30853",
+    "30855",
+    "30880",
+    "30890",
+    "30900",
+    "30916",
+    "30926",
+    "30938",
+    "30952",
+    "30966",
+    "30974",
+    "30982",
+    "30989",
+    "31275",
+    "31303",
+    "31311",
+    "31319",
+    "31515",
+    "31535",
+    "31832"
+   ],
    "geprueft": "2026-12-11"
   },
   {
@@ -339,6 +406,38 @@
     ]
    },
    "ersetzt": {},
+   "plz": [
+    "31542",
+    "31552",
+    "31553",
+    "31555",
+    "31556",
+    "31558",
+    "31559",
+    "31655",
+    "31675",
+    "31683",
+    "31688",
+    "31691",
+    "31693",
+    "31698",
+    "31699",
+    "31700",
+    "31702",
+    "31707",
+    "31708",
+    "31710",
+    "31711",
+    "31712",
+    "31714",
+    "31715",
+    "31717",
+    "31718",
+    "31719",
+    "31737",
+    "31749",
+    "31867"
+   ],
    "geprueft": "2026-12-11"
   },
   {
@@ -346,10 +445,10 @@
    "name": "Landkreis Hameln-Pyrmont",
    "herausgeber": "Landkreis Hameln-Pyrmont, Amt für Feuerwehr, Katastrophenschutz und Rettungsdienst",
    "stand": "06/2026",
-   "url": "https://www.hameln-pyrmont.de",
+   "url": "https://hameln-pyrmont.de/media/custom/2561_753_1.PDF",
    "leitstelle": "Kooperative Regionalleitstelle Weserbergland",
-   "konzessionaer": "Gestattungsnehmer (Open-House-Verfahren)",
-   "warnung": "Inhalt nur teilweise ausgewertet – TAB vor Projektbeginn prüfen.",
+   "konzessionaer": "Bosch Sicherheitssysteme",
+   "warnung": "Gemeinsame TAB mit dem LK Holzminden (Stand 12/2021); die Kreisseite nennt eine Fassung von 2026 – vor Projektbeginn prüfen.",
    "orte": [
     "Bad Pyrmont",
     "Aerzen",
@@ -372,6 +471,77 @@
     "unterweisung": []
    },
    "ersetzt": {},
+   "plz": [
+    "31020",
+    "31812",
+    "31840",
+    "31848",
+    "31855",
+    "31860",
+    "31863"
+   ],
+   "geprueft": "2026-12-11"
+  },
+  {
+   "id": "holzminden",
+   "name": "Landkreis Holzminden",
+   "herausgeber": "Gemeinsame TAB des LK Hameln-Pyrmont für die KRL Weserbergland; Ansprechpartner LK Holzminden, Bauaufsicht",
+   "stand": "12/2021",
+   "url": "https://www.landkreis-holzminden.de/portal/seiten/brandschutz-900000131-25600.html",
+   "leitstelle": "Kooperative Regionalleitstelle Weserbergland (Hameln)",
+   "konzessionaer": "Siemens AG (Kassel)",
+   "warnung": "TAB des LK Hameln-Pyrmont (12/2021) gilt auch hier; Konzessionär Siemens statt Bosch. Zustimmung des LK Holzminden und des Konzessionärs nötig.",
+   "orte": [
+    "Holzminden",
+    "Bodenwerder",
+    "Stadtoldendorf",
+    "Eschershausen",
+    "Delligsen",
+    "Bevern",
+    "Boffzen",
+    "Lauenförde",
+    "Fürstenberg",
+    "Polle",
+    "Ottenstein",
+    "Halle (Weserbergland)"
+   ],
+   "punkte": {
+    "ibn": [
+     [
+      "Aufschaltung",
+      "t_hol_01",
+      "Gestattungsnehmer für die Übertragung mit dem Landkreis geklärt"
+     ],
+     [
+      "Aufschaltung",
+      "t_hol_10",
+      "Schriftliche Zustimmung des LK Holzminden und des Konzessionärs (Siemens) zur Aufschaltung"
+     ]
+    ],
+    "uebergabe": [],
+    "unterweisung": []
+   },
+   "ersetzt": {},
+   "plz": [
+    "31073",
+    "31868",
+    "37603",
+    "37619",
+    "37620",
+    "37627",
+    "37632",
+    "37633",
+    "37635",
+    "37639",
+    "37640",
+    "37642",
+    "37643",
+    "37647",
+    "37649",
+    "37691",
+    "37697",
+    "37699"
+   ],
    "geprueft": "2026-12-11"
   },
   {
@@ -403,6 +573,11 @@
     "unterweisung": []
    },
    "ersetzt": {},
+   "plz": [
+    "31785",
+    "31787",
+    "31789"
+   ],
    "geprueft": "2026-12-11"
   },
   {
@@ -521,6 +696,18 @@
     ]
    },
    "ersetzt": {},
+   "plz": [
+    "31224",
+    "31226",
+    "31228",
+    "31234",
+    "31241",
+    "31246",
+    "31249",
+    "38159",
+    "38176",
+    "38268"
+   ],
    "geprueft": "2026-12-11"
   },
   {
@@ -597,6 +784,22 @@
     "unterweisung": []
    },
    "ersetzt": {},
+   "plz": [
+    "38100",
+    "38102",
+    "38104",
+    "38106",
+    "38108",
+    "38110",
+    "38112",
+    "38114",
+    "38116",
+    "38118",
+    "38120",
+    "38122",
+    "38124",
+    "38126"
+   ],
    "geprueft": "2026-12-11"
   },
   {
@@ -650,6 +853,35 @@
     "unterweisung": []
    },
    "ersetzt": {},
+   "plz": [
+    "29221",
+    "29223",
+    "29225",
+    "29227",
+    "29229",
+    "29303",
+    "29308",
+    "29313",
+    "29320",
+    "29323",
+    "29328",
+    "29331",
+    "29336",
+    "29339",
+    "29342",
+    "29345",
+    "29348",
+    "29351",
+    "29352",
+    "29353",
+    "29355",
+    "29356",
+    "29358",
+    "29359",
+    "29361",
+    "29362",
+    "29364"
+   ],
    "geprueft": "2026-12-11"
   },
   {
@@ -710,6 +942,48 @@
     ]
    },
    "ersetzt": {},
+   "plz": [
+    "29365",
+    "29367",
+    "29369",
+    "29378",
+    "29379",
+    "29386",
+    "29392",
+    "29393",
+    "29396",
+    "29399",
+    "38179",
+    "38465",
+    "38467",
+    "38468",
+    "38470",
+    "38471",
+    "38473",
+    "38474",
+    "38476",
+    "38477",
+    "38479",
+    "38518",
+    "38524",
+    "38527",
+    "38528",
+    "38530",
+    "38531",
+    "38533",
+    "38536",
+    "38539",
+    "38542",
+    "38543",
+    "38547",
+    "38550",
+    "38551",
+    "38553",
+    "38554",
+    "38556",
+    "38557",
+    "38559"
+   ],
    "geprueft": "2026-12-11"
   },
   {
@@ -736,6 +1010,11 @@
     "unterweisung": []
    },
    "ersetzt": {},
+   "plz": [
+    "31134",
+    "31135",
+    "31137"
+   ],
    "geprueft": "2026-12-11"
   },
   {
@@ -771,6 +1050,27 @@
     "unterweisung": []
    },
    "ersetzt": {},
+   "plz": [
+    "31008",
+    "31028",
+    "31036",
+    "31061",
+    "31079",
+    "31084",
+    "31089",
+    "31157",
+    "31162",
+    "31167",
+    "31171",
+    "31174",
+    "31177",
+    "31180",
+    "31185",
+    "31188",
+    "31191",
+    "31195",
+    "31199"
+   ],
    "geprueft": "2026-12-11"
   },
   {
@@ -796,6 +1096,13 @@
     ]
    },
    "ersetzt": {},
+   "plz": [
+    "38226",
+    "38228",
+    "38229",
+    "38239",
+    "38259"
+   ],
    "geprueft": "2026-12-11"
   },
   {
@@ -822,6 +1129,13 @@
     "unterweisung": []
    },
    "ersetzt": {},
+   "plz": [
+    "38440",
+    "38442",
+    "38444",
+    "38446",
+    "38448"
+   ],
    "geprueft": "2026-12-11"
   },
   {
@@ -850,6 +1164,37 @@
     "unterweisung": []
    },
    "ersetzt": {},
+   "plz": [
+    "27318",
+    "27324",
+    "27333",
+    "31547",
+    "31582",
+    "31592",
+    "31595",
+    "31600",
+    "31603",
+    "31604",
+    "31606",
+    "31608",
+    "31609",
+    "31613",
+    "31618",
+    "31619",
+    "31621",
+    "31622",
+    "31623",
+    "31626",
+    "31627",
+    "31628",
+    "31629",
+    "31632",
+    "31633",
+    "31634",
+    "31636",
+    "31637",
+    "31638"
+   ],
    "geprueft": ""
   }
  ]
