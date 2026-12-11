@@ -34,10 +34,12 @@ export function markerBilden(m, art = '') {
   if (BEZUG[art] && !m.ref) throw new Error(BEZUG[art]);
   if (art === 'frei' && !String(m.notiz || '').trim()) throw new Error('Bitte einen Text für die Markierung eingeben.');
   if (!m.plan) throw new Error('Plan fehlt.');
+  const adr = adrPruefen(m.adr);
   const form = FORMEN.includes(m.form) ? m.form : 'punkt';
   if (form !== 'punkt' && !(Array.isArray(m.pkt) && m.pkt.length >= 2 && m.pkt.every(q => Array.isArray(q) && in01(q[0]) && in01(q[1])))) throw new Error('Linien und Flächen brauchen mindestens zwei Punkte auf dem Plan.');
   const o = { plan: m.plan, seite: +m.seite || 1, x: Math.round(m.x * 1e5) / 1e5, y: Math.round(m.y * 1e5) / 1e5, ebene: m.ebene, art, form, darstellung: DARSTELLUNG[m.darstellung] ? m.darstellung : 'symbol', ...(form !== 'punkt' ? { pkt: m.pkt } : {}) };
   for (const k of ['ref', 'typ', 'zusatz', 'notiz', 'farbe', 'von', 'nr', 'anlage', 'symbol']) if (m[k] != null && m[k] !== '') o[k] = m[k];
+  if (adr) o.adr = adr;
   return o;
 }
 export const verschieben = (m, x, y) => { if (!in01(x) || !in01(y)) throw new Error('Die Position muss auf dem Plan liegen.'); return { ...m, x: Math.round(x * 1e5) / 1e5, y: Math.round(y * 1e5) / 1e5 }; };
@@ -68,16 +70,29 @@ export function weiterzaehlen({ mg = '', nr = '' } = {}, modus = 'nr') {
   if (!String(mg).trim() || !String(nr).trim()) return { mg: String(mg), nr: String(nr) };
   return modus === 'nr' ? { mg: String(mg), nr: String(+nr + 1) } : modus === 'mg' ? { mg: String(+mg + 1), nr: String(nr) } : { mg: String(mg), nr: String(nr) };
 }
+/** Adresse/SN am Marker: frei, höchstens 6 Zeichen (Buchstaben, Ziffern, . - / _ :), leer erlaubt */
+export function adrPruefen(v) {
+  const a = String(v ?? '').trim(); if (!a) return '';
+  if (a.length > 6) throw new Error('Adresse/SN höchstens 6 Zeichen.');
+  if (!/^[\p{L}\p{N}.\-\/_:]+$/u.test(a)) throw new Error('Adresse/SN: nur Buchstaben, Ziffern und . - / _ :');
+  return a;
+}
+/** Adressen/SN, die mehrfach vorkommen (Vergleich ohne Groß/Klein) – nur für Hinweise, nicht eindeutig gefordert */
+export function doppelteAdr(M) {
+  const n = new Map(); for (const m of M || []) { const a = String(m.adr || '').trim().toLowerCase(); if (a) n.set(a, (n.get(a) || 0) + 1); }
+  return new Set([...n].filter(([, c]) => c > 1).map(([a]) => a));
+}
 export const BESCHRIFTUNG = { aus: 'keine', nr: 'MG/Nr.', alles: 'MG/Nr. und Notiz' };
 /** Beschriftung am Marker: zeilen (MG/Nr., Notiz gekürzt auf max Zeichen), gekuerzt = Notiz zu lang (voller Text in der Liste unter dem Plan) */
-export function beschriftung(m, modus = 'nr', max = 24) {
-  if (modus === 'aus') return { zeilen: [], gekuerzt: false };
+export function beschriftung(m, modus = 'nr', max = 24, o = {}) {
+  const adr = o.adr && String(m.adr || '').trim() ? { adr: String(m.adr).trim() } : {};
+  if (modus === 'aus') return { zeilen: [], gekuerzt: false, ...adr };
   const art = m.art || m.ebene, Z = [];
   if (art === 'melder' && m.ref) Z.push(String(m.ref));
   const n = String(m.notiz || '').trim().replace(/\s+/g, ' ');
   let gekuerzt = false;
   if (n && (modus === 'alles' || art === 'notiz') && art !== 'frei' && art !== 'datei') { gekuerzt = n.length > max; Z.push(gekuerzt ? n.slice(0, max - 1).trimEnd() + '…' : n); }
-  return { zeilen: Z, gekuerzt };
+  return { zeilen: Z, gekuerzt, ...adr };
 }
 /** Ebene löschen: eigene und feste Ebenen als Feld eb_<id> mit weg: true (die Marker löscht der Editor nach Rückfrage) */
 export function ebeneLoeschen(plan, id) {

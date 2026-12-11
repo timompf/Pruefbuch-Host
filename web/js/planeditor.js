@@ -15,7 +15,7 @@ export const markerVon = planId => liste('marker', m => m.plan === planId);
 let KONTEXT = { melder: aid => F.melderVon(hol(aid)).map(m => ({ key: m.key, art: m.art, ort: m.ort })), geprueft: () => new Set(), pid: '' };
 export const kontextSetzen = k => { KONTEXT = { ...KONTEXT, ...k }; };
 const ZUSTAND = { r: 0.7, dunkel: 0, ebene: 'melder', setzen: false, mg: '', nurUngeprueft: false, eigeneAus: false, seite: 1, darstellung: 'symbol', aus: new Set(), vorgang: '',
-  zoom: 1, beschr: 'nr', mitte: null,
+  zoom: 1, beschr: 'nr', mitte: null, adrZeigen: true, adrHinweis: (() => { try { return localStorage.getItem('sb_adrHinweis') !== '0'; } catch (e) { return true; } })(),
   vor: { typ: '', mg: '', nr: '', zaehlen: 'nr', zusatz: '', direkt: true } };   // Voreinstellungen neuer Melder-Marker (Wunsch 11.12.2026)
 const ZOOM = [1, 1.5, 2, 3, 4, 6, 8];
 const vorText = () => { const V = ZUSTAND.vor; return [V.typ || 'Typ fragen', V.mg && V.nr ? `${V.mg}/${V.nr}` : 'ohne MG/Nr.', { nr: 'Nr. + 1', mg: 'MG + 1', aus: '' }[V.zaehlen], V.direkt && V.typ ? 'ohne Rückfrage' : 'mit Rückfrage'].filter(Boolean).join(' · '); };
@@ -64,6 +64,7 @@ export async function planAnsicht(el, planId, o = {}) {
   const n = (p.seiten || []).length; ZUSTAND.seite = Math.min(Math.max(1, ZUSTAND.seite), Math.max(1, n));
   const sicht = P.markerFilter(M.filter(m => (m.seite || 1) === ZUSTAND.seite && P.gezeichnet(m)), { mg: ZUSTAND.mg, nurUngeprueft: ZUSTAND.nurUngeprueft, eigeneAus: ZUSTAND.eigeneAus, aus: ZUSTAND.aus }, geprueft);
   FARBEN = Object.fromEntries(P.ebenenVon(p).map(e => [e.id, e]));
+  DOPPELT = ZUSTAND.adrHinweis ? P.doppelteAdr(adrGruppe(p.anlage)) : new Set();
   el.innerHTML = `<p class="pfad"><a href="#/">Übersicht</a> › <a href="${esc(o.zurueck || `#/anlage/${p.anlage}/plaene`)}">${a ? esc(F.anlageTitel(a)) : 'Anlage'}</a> › Plan</p>
     <div class="titelzeile"><h1>${esc(p.name)} ${p.gesperrt ? '<span class="marke grau">Planstand (nicht bearbeitbar)</span>' : ''}</h1><div class="knopfreihe">${n > 1 ? `<button class="b" data-a="plSeite" data-d="-1" ${ZUSTAND.seite <= 1 ? 'disabled' : ''}>‹</button><span>Seite ${ZUSTAND.seite} / ${n}</span><button class="b" data-a="plSeite" data-d="1" ${ZUSTAND.seite >= n ? 'disabled' : ''}>›</button>` : ''}</div></div>
     <div class="werkzeug planwerkzeug">
@@ -71,6 +72,8 @@ export async function planAnsicht(el, planId, o = {}) {
       <span class="zoomwahl"><button class="b klein" data-a="plZoom" data-d="-1" title="Verkleinern" ${ZUSTAND.zoom <= 1 ? 'disabled' : ''}>−</button><span id="pl-zoomwert">${Math.round(ZUSTAND.zoom * 100)} %</span><button class="b klein" data-a="plZoom" data-d="1" title="Vergrößern" ${ZUSTAND.zoom >= 8 ? 'disabled' : ''}>＋</button>${ZUSTAND.zoom > 1 ? '<button class="b klein" data-a="plZoom" data-d="0" title="Ganzen Plan zeigen">Einpassen</button>' : ''}</span>
       <label>Beschriftung <select id="pl-beschr" data-c="plBeschr">${Object.entries(P.BESCHRIFTUNG).map(([k, t]) => `<option value="${k}" ${ZUSTAND.beschr === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
       <label>MG <input id="pl-mg" size="4" inputmode="numeric" value="${esc(ZUSTAND.mg)}" data-c="plMg" title="nur diese Meldegruppe zeigen"></label>
+      <label class="check" title="Adresse/SN an den Markern zeigen"><input type="checkbox" id="pl-adr" data-c="plAdr" ${ZUSTAND.adrZeigen ? 'checked' : ''}> Adresse/SN</label>
+      <label class="check" title="Doppelte Adressen/SN markieren und beim Speichern melden"><input type="checkbox" id="pl-adrhinweis" data-c="plAdrHinweis" ${ZUSTAND.adrHinweis ? 'checked' : ''}> Hinweis bei doppelter Adresse/SN</label>
       <label class="check"><input type="checkbox" id="pl-ungeprueft" data-c="plUngeprueft" ${ZUSTAND.nurUngeprueft ? 'checked' : ''}> nur ungeprüfte</label>
       <label class="check"><input type="checkbox" id="pl-eigene" data-c="plEigene" ${ZUSTAND.eigeneAus ? 'checked' : ''}> Meine Marker aus</label></div>
     ${ed ? `<div class="werkzeug planwerkzeug" id="pl-vor"><label class="check"><input type="checkbox" id="pl-setzen" data-c="plSetzen" ${ZUSTAND.setzen ? 'checked' : ''}> Marker setzen</label>
@@ -94,12 +97,20 @@ export async function planAnsicht(el, planId, o = {}) {
   else if (ZUSTAND.mitte && fl) { const { cx, cy } = ZUSTAND.mitte; ZUSTAND.mitte = null; requestAnimationFrame(() => { fl.scrollLeft = cx * fl.scrollWidth - fl.clientWidth / 2; fl.scrollTop = cy * fl.scrollHeight - fl.clientHeight / 2; }); }
   binden(planId, ed);
 }
-let FARBEN = {};
+let FARBEN = {}, DOPPELT = new Set();
+/** Marker, unter denen Adresse/SN verglichen werden: alle der Anlage (über alle Pläne) */
+const adrGruppe = aid => liste('marker', m => m.anlage === aid && !m.weg);
+/** Hinweis nach dem Speichern, wenn die Adresse/SN schon vergeben ist (abschaltbar) */
+function adrMelden(id) {
+  const m = hol(id), a = String(m?.adr || '').trim().toLowerCase(); if (!a || !ZUSTAND.adrHinweis) return;
+  const A = adrGruppe(m.anlage).filter(x => x.id !== id && String(x.adr || '').trim().toLowerCase() === a);
+  if (A.length) toast(`Hinweis: Adresse/SN ${m.adr} ist schon vergeben (${A.map(x => x.ref || (FARBEN[x.ebene] || {}).name || 'Marker').join(', ')}).`);
+}
 const bezugText = m => { const r = m.ref && hol(m.ref); return m.art === 'aufgabe' ? r?.titel || 'Aufgabe' : m.art === 'mangel' ? r?.text || 'Mangel' : m.art === 'datei' ? m.notiz || 'Datei' : ''; };
 function markerSvg(m, hervor, geprueft) {
   const art = m.art || m.ebene, eb = FARBEN[m.ebene] || {}, fb = esc(eb.farbe || P.FARBE[art] || '#888');
   const x = m.x * 1000, y = m.y * 1000 * ZUSTAND.r, nr = String(m.ref || m.nr || '').split('/').pop(), cls = `marker ebene-${art}${hervor ? ' hervor' : ''}${m.ref && geprueft.has(m.ref) ? ' geprueft' : ''}`;
-  const t = `${eb.name || P.EBENENARTEN[art] || ''}${art === 'melder' && m.ref ? ' ' + m.ref : ''}${m.typ ? ' · ' + m.typ : ''}${m.zusatz ? ' · ' + m.zusatz.toUpperCase() : ''}${bezugText(m) ? ' · ' + bezugText(m) : ''}${m.notiz && art !== 'datei' ? ' · ' + m.notiz : ''}`;
+  const t = `${eb.name || P.EBENENARTEN[art] || ''}${art === 'melder' && m.ref ? ' ' + m.ref : ''}${m.typ ? ' · ' + m.typ : ''}${m.zusatz ? ' · ' + m.zusatz.toUpperCase() : ''}${bezugText(m) ? ' · ' + bezugText(m) : ''}${m.adr ? ' · Adresse/SN ' + m.adr : ''}${m.notiz && art !== 'datei' ? ' · ' + m.notiz : ''}`;
   let g;
   if (art === 'aufgabe') g = `<rect x="-10" y="-10" width="20" height="20" rx="4" fill="${fb}"/><text y="5" text-anchor="middle" font-size="12" fill="#fff">A</text>`;
   else if (art === 'mangel') g = `<path d="M0 -12 L12 10 L-12 10 Z" fill="${fb}"/><text y="7" text-anchor="middle" font-size="12" fill="#fff">!</text>`;
@@ -110,8 +121,10 @@ function markerSvg(m, hervor, geprueft) {
   else if (m.darstellung === 'ring') g = `<circle r="12" class="ringmarke"/><text y="4" text-anchor="middle" font-size="11">${esc(nr)}</text>`;
   else if (m.darstellung === 'original') g = `<circle r="7" fill="${esc(m.farbe || '#c62828')}" stroke="#fff" stroke-width="2"/>`;
   else g = `<g transform="translate(-12,-12)" class="symbol">${P.symbolFuer(m.symbol || m.typ)}</g>`;
-  const B = P.beschriftung(m, ZUSTAND.beschr), k = Math.round(1000 / Math.sqrt(ZUSTAND.zoom)) / 1000;   // Marker wachsen beim Zoomen nur mäßig mit
-  const lab = B.zeilen.map((z, i) => `<text x="15" y="${i * 13 - (B.zeilen.length - 1) * 6.5 + 4}" class="mlabel${i ? ' mnotiz' : ''}">${esc(z)}</text>`).join('');
+  const B = P.beschriftung(m, ZUSTAND.beschr, 24, { adr: ZUSTAND.adrZeigen }), k = Math.round(1000 / Math.sqrt(ZUSTAND.zoom)) / 1000;   // Marker wachsen beim Zoomen nur mäßig mit
+  const nz = B.zeilen.length + (B.adr ? 1 : 0), dop = B.adr && DOPPELT.has(B.adr.toLowerCase());
+  const lab = B.zeilen.map((z, i) => `<text x="15" y="${i * 13 - (nz - 1) * 6.5 + 4}" class="mlabel${i ? ' mnotiz' : ''}">${esc(z)}</text>`).join('')
+    + (B.adr ? `<text x="15" y="${B.zeilen.length * 13 - (nz - 1) * 6.5 + 4}" class="mlabel madr${dop ? ' doppelt' : ''}">${dop ? '⚠ ' : ''}${esc(B.adr)}</text>` : '');
   return `<g class="${cls}" data-marker="${esc(m.id)}" transform="translate(${x},${y}) scale(${k})"><title>${esc(t)}</title>${hervor ? '<circle r="22" class="hervorring"/>' : ''}${g}${lab}</g>`;
 }
 /** Notizen der sichtbaren Marker in voller Länge unter dem Plan (gekürzte Beschriftungen) */
@@ -169,8 +182,8 @@ async function markerNeu(planId, x, y) {
   const melderSetzen = v => {
     const ref = P.meldeRef(v.mg, v.nr);
     if (ref && markerVon(planId).some(m => m.ref === ref && (m.art || m.ebene) === 'melder')) throw new Error(`Für Melder ${ref} liegt schon ein Marker auf diesem Plan – verschiebe ihn statt einen zweiten zu setzen.`);
-    const m = P.markerBilden({ plan: planId, anlage: p.anlage, seite: ZUSTAND.seite, x, y, ebene, darstellung: ZUSTAND.darstellung, typ: v.typ, zusatz: v.zusatz, notiz: v.notiz, ref, von: S.benutzer.name }, art);
-    const id = speichere('marker', null, m);
+    const m = P.markerBilden({ plan: planId, anlage: p.anlage, seite: ZUSTAND.seite, x, y, ebene, darstellung: ZUSTAND.darstellung, typ: v.typ, zusatz: v.zusatz, notiz: v.notiz, adr: v.adr, ref, von: S.benutzer.name }, art);
+    const id = speichere('marker', null, m); adrMelden(id);
     Object.assign(V, P.weiterzaehlen({ mg: v.mg, nr: v.nr }, V.zaehlen), { typ: v.typ, zusatz: v.zusatz || '' });
     return id;
   };
@@ -182,7 +195,7 @@ async function markerNeu(planId, x, y) {
     : art === 'mangel' ? [['ref', 'Mangel', 'wahl', { werte: MA.map(m => [m.id, `${F.mangelOrt(m)}: ${m.text}`]), pflicht: true }], ['notiz', 'Notiz', 'text', { max: 200 }]]
     : art === 'datei' ? [['ref', 'Foto / Dokument', 'wahl', { werte: DT.map(f => [f.id, `${f.name} (${f.kat || ''})`]), pflicht: true }]]
     : art === 'frei' ? [['notiz', 'Text', 'text', { pflicht: true, max: 80 }]]
-    : art === 'melder' ? [['mg', 'Meldegruppe', 'zahl', { std: V.mg, hilfe: 'leer lassen = Marker ohne Melder' }], ['nr', 'Meldernummer', 'zahl', { std: V.nr }], ['typ', 'Vorgesehener Meldertyp', 'wahl', { werte: F.MELDERTYPEN.map(([k, t]) => [k, `${k} – ${t}`]), pflicht: true, std: V.typ }], ['zusatz', 'Zusatz', 'wahl', { werte: P.ZUSATZ.slice(1), std: V.zusatz }], ['notiz', 'Notiz', 'text', { max: 200 }]]
+    : art === 'melder' ? [['mg', 'Meldegruppe', 'zahl', { std: V.mg, hilfe: 'leer lassen = Marker ohne Melder' }], ['nr', 'Meldernummer', 'zahl', { std: V.nr }], ['typ', 'Vorgesehener Meldertyp', 'wahl', { werte: F.MELDERTYPEN.map(([k, t]) => [k, `${k} – ${t}`]), pflicht: true, std: V.typ }], ['zusatz', 'Zusatz', 'wahl', { werte: P.ZUSATZ.slice(1), std: V.zusatz }], ['adr', 'Adresse/SN', 'text', { max: 6, hilfe: 'höchstens 6 Zeichen' }], ['notiz', 'Notiz', 'text', { max: 200 }]]
     : art === 'messpunkt' ? [['nr', 'Messpunkt-Nr.', 'zahl', { pflicht: true, std: ZUSTAND.vorNr || String(Math.max(0, ...markerVon(planId).filter(m => m.ebene === 'messpunkt').map(m => +m.nr || 0)) + 1) }], ['notiz', 'Ort / Notiz', 'text', { max: 200 }]]
     : [['notiz', 'Notiz', 'textlang', { pflicht: true }]];
   const ok = await dialog(`${eb.name || P.EBENENARTEN[art]}: Marker setzen`, `<div class="raster">${felder(F_, {}, 'mk-')}</div>`, {
@@ -201,14 +214,16 @@ async function markerNeu(planId, x, y) {
 async function markerDetails(id) {
   const m = hol(id); if (!m) return; const ed = F.darf(1) && !hol(m.plan)?.gesperrt, art = m.art || m.ebene, offenbar = ['aufgabe', 'mangel', 'datei'].includes(art) && m.ref;
   const fehlt = art === 'melder' && m.ref && !KONTEXT.melder(m.anlage || hol(m.plan)?.anlage).some(x => x.key === m.ref), T = P.meldeTeile(m.ref);
-  const ok = await dialog(`${(FARBEN[m.ebene] || {}).name || P.EBENENARTEN[art] || ''}${art === 'melder' && m.ref ? ' ' + m.ref : bezugText(m) ? ': ' + bezugText(m) : ''}`, `<dl class="daten">${m.typ ? `<dt>Meldertyp</dt><dd>${esc(F.melderTypName(m.typ))} (${esc(m.typ)})</dd>` : ''}${m.zusatz ? `<dt>Zusatz</dt><dd>${esc((P.ZUSATZ.find(z => z[0] === m.zusatz) || [0, m.zusatz])[1])}</dd>` : ''}${m.notiz ? `<dt>Notiz</dt><dd>${esc(m.notiz)}</dd>` : ''}${fehlt ? '<dt>Melder</dt><dd>noch nicht angelegt – der Marker wird verknüpft, sobald es den Melder gibt</dd>' : ''}<dt>Gesetzt von</dt><dd>${esc(m.von || '')}</dd></dl>
-    ${ed ? `<div class="raster">${felder([...(art === 'melder' ? [['mg', 'Meldegruppe', 'zahl'], ['nr', 'Meldernummer', 'zahl'], ['typ', 'Meldertyp', 'wahl', { werte: F.MELDERTYPEN.map(([k, t]) => [k, `${k} – ${t}`]) }], ['darstellung', 'Darstellung', 'wahl', { werte: Object.entries(P.DARSTELLUNG) }]] : []), ...(art === 'melder' ? [['symbol', 'Symbol tauschen', 'wahl', { werte: [...F.MELDERTYPEN.map(([k, t]) => [k, `${k} – ${t}${P.bheKuerzel(k) && P.bheKuerzel(k) !== k ? ` (BHE ${P.bheKuerzel(k)})` : ''}`]), ...P.BHE.filter(([k]) => !F.MELDERTYPEN.some(m => m[0] === k)).map(([k, t, g]) => [k, `${k} – ${t} · ${P.BHE_GRUPPEN[g]}`])] }], ['farbe', 'Farbe (Original)', 'text', { max: 9, platz: '#c62828' }]] : []), ['notiz', 'Notiz', 'text', { max: 200 }]], { ...T, typ: m.typ, darstellung: m.darstellung, symbol: m.symbol || m.typ, farbe: m.farbe, notiz: m.notiz }, 'md-')}</div>` : ''}`, {
+  const ok = await dialog(`${(FARBEN[m.ebene] || {}).name || P.EBENENARTEN[art] || ''}${art === 'melder' && m.ref ? ' ' + m.ref : bezugText(m) ? ': ' + bezugText(m) : ''}`, `<dl class="daten">${m.typ ? `<dt>Meldertyp</dt><dd>${esc(F.melderTypName(m.typ))} (${esc(m.typ)})</dd>` : ''}${m.zusatz ? `<dt>Zusatz</dt><dd>${esc((P.ZUSATZ.find(z => z[0] === m.zusatz) || [0, m.zusatz])[1])}</dd>` : ''}${m.adr ? `<dt>Adresse/SN</dt><dd>${esc(m.adr)}</dd>` : ''}${m.notiz ? `<dt>Notiz</dt><dd>${esc(m.notiz)}</dd>` : ''}${fehlt ? '<dt>Melder</dt><dd>noch nicht angelegt – der Marker wird verknüpft, sobald es den Melder gibt</dd>' : ''}<dt>Gesetzt von</dt><dd>${esc(m.von || '')}</dd></dl>
+    ${ed ? `<div class="raster">${felder([...(art === 'melder' ? [['mg', 'Meldegruppe', 'zahl'], ['nr', 'Meldernummer', 'zahl'], ['typ', 'Meldertyp', 'wahl', { werte: F.MELDERTYPEN.map(([k, t]) => [k, `${k} – ${t}`]) }], ['darstellung', 'Darstellung', 'wahl', { werte: Object.entries(P.DARSTELLUNG) }]] : []), ...(art === 'melder' ? [['symbol', 'Symbol tauschen', 'wahl', { werte: [...F.MELDERTYPEN.map(([k, t]) => [k, `${k} – ${t}${P.bheKuerzel(k) && P.bheKuerzel(k) !== k ? ` (BHE ${P.bheKuerzel(k)})` : ''}`]), ...P.BHE.filter(([k]) => !F.MELDERTYPEN.some(m => m[0] === k)).map(([k, t, g]) => [k, `${k} – ${t} · ${P.BHE_GRUPPEN[g]}`])] }], ['farbe', 'Farbe (Original)', 'text', { max: 9, platz: '#c62828' }]] : []), ...(['frei', 'datei'].includes(art) ? [] : [['adr', 'Adresse/SN', 'text', { max: 6, hilfe: 'höchstens 6 Zeichen, muss nicht eindeutig sein' }]]), ['notiz', 'Notiz', 'text', { max: 200 }]], { ...T, adr: m.adr, typ: m.typ, darstellung: m.darstellung, symbol: m.symbol || m.typ, farbe: m.farbe, notiz: m.notiz }, 'md-')}</div>` : ''}`, {
     knoepfe: `${offenbar ? '<button class="b" value="oeffnen">Öffnen</button>' : ''}${art === 'messpunkt' && m.pruefung ? '<button class="b" value="liste">Zur Messliste</button>' : ''}${ed ? '<button class="b gefahr" value="weg">Entfernen</button><button type="button" class="b" data-zu>Schließen</button><button class="b primaer" value="ok">Speichern</button>' : '<button class="b primaer" value="zu">Schließen</button>'}`,
     beiOk: d => {
       const v = lesen(d), ref = art === 'melder' ? P.meldeRef(v.mg, v.nr) : null;
       if (ref && ref !== m.ref && markerVon(m.plan).some(x => x.id !== id && x.ref === ref && (x.art || x.ebene) === 'melder')) throw new Error(`Für Melder ${ref} liegt schon ein Marker auf diesem Plan.`);
       if (art === 'melder' && v.farbe && !/^#[0-9a-f]{6}$/i.test(v.farbe)) throw new Error('Farbe als #rrggbb angeben.');
-      speichere('marker', id, { darstellung: v.darstellung || m.darstellung || 'symbol', ...(art === 'melder' ? { ref, typ: v.typ || m.typ, symbol: v.symbol && v.symbol !== v.typ ? v.symbol : '', farbe: v.farbe || '' } : {}), notiz: v.notiz || '' });
+      const adr = ['frei', 'datei'].includes(art) ? m.adr || '' : P.adrPruefen(v.adr);
+      speichere('marker', id, { adr, darstellung: v.darstellung || m.darstellung || 'symbol', ...(art === 'melder' ? { ref, typ: v.typ || m.typ, symbol: v.symbol && v.symbol !== v.typ ? v.symbol : '', farbe: v.farbe || '' } : {}), notiz: v.notiz || '' });
+      if (adr && adr !== m.adr) adrMelden(id);
     }
   });
   if (ok === 'oeffnen') return bezugOeffnen(m);
@@ -240,6 +255,8 @@ async function bezugOeffnen(m) {
 }
 A.plDarstellung = el => { ZUSTAND.darstellung = el.value; };
 A.plVor = el => { const k = el.dataset.k; ZUSTAND.vor[k] = el.type === 'checkbox' ? el.checked : el.value.trim(); const t = $('#pl-vsum'); if (t) t.textContent = vorText(); };
+A.plAdr = el => { ZUSTAND.adrZeigen = el.checked; UI.neuZeichnen(); };
+A.plAdrHinweis = el => { ZUSTAND.adrHinweis = el.checked; try { localStorage.setItem('sb_adrHinweis', el.checked ? '1' : '0'); } catch (e) { /* nur Komfort */ } UI.neuZeichnen(); };
 A.plBeschr = el => { ZUSTAND.beschr = el.value; UI.neuZeichnen(); };
 A.plZoom = el => {
   const d = +el.dataset.d, z = ZUSTAND.zoom, fl = $('#pl-flaeche');
