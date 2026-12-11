@@ -67,15 +67,14 @@ export function ibnAnsicht(el, id, seite, { eingebettet = false } = {}) {
   if (!p) { el.innerHTML = '<h1>Inbetriebnahme nicht gefunden</h1>'; return; }
   const a = hol(p.anlage);
   if (!a) return import('./pruefung.js').then(m => m.verwaist(el, p));      // Anlage gelöscht: beenden lassen statt Fehler
-  if (p.status !== 'laufend') return abgeschlossen(el, p, a);
+  if (p.status !== 'laufend') return abgeschlossen(el, p, a, eingebettet);
   autoAbgleich(p, a); const p0 = p; p = hol(id) || p0;   // Matrix und Messung können sich seit dem letzten Aufbau geändert haben
   const L = reiter(p, a);
   const akt = L.find(x => x[0] === seite) ? seite : 'kopf';
-  const knoepfe = `<button class="b" data-a="ibVorschau">Protokoll ansehen</button>${inRev(p) ? '' : eingebettet ? '<details class="mehr punkte"><summary title="Weitere Aktionen">⋯</summary><div class="mehr-liste"><a href="#" data-a="ibVerwerfen">Inbetriebnahme abbrechen</a></div></details>' : '<button class="b gefahr" data-a="ibVerwerfen">Abbrechen</button>'}`;
+  const knoepfe = eingebettet ? ibnKnoepfe(p) : `<button class="b" data-a="ibVorschau">Protokoll ansehen</button>${inRev(p) ? '' : '<button class="b gefahr" data-a="ibVerwerfen">Abbrechen</button>'}`;
   const ids = new Set(katalog(a).abschnitte.map(s => s.id)), punkte = eingebettet && ids.has(akt);
   const M = eingebettet ? (punkte ? L.filter(x => ids.has(x[0])) : []) : L, ix = M.findIndex(x => x[0] === akt);   // im Auftrag: Seitenleiste nur in den Prüfpunkten (Spec 2026-12-11, B2)
   const menue = M.length ? `<nav class="seitenmenue">${M.map(([k, n, gr]) => { const o = offen(p, a, k); return `${gr && !eingebettet ? `<span class="menuegruppe">${esc(gr)}</span>` : ''}<a href="#/ibn/${id}/${k}" data-reiter="${k}" class="${k === akt ? 'aktiv' : ''}">${n}<span class="stand">${o === null ? '' : o ? ` · ${o} offen` : ' ✓'}</span></a>`; }).join('')}</nav>` : '';
-  if (eingebettet) { const kn = $('#ph-knoepfe'); if (kn) kn.innerHTML = knoepfe; }
   el.innerHTML = `${eingebettet ? '' : `<p class="pfad"><a href="#/">Übersicht</a> › <a href="#/anlage/${a.id}">${esc(F.anlageTitel(a))}</a> › ${esc(p.art)}</p>
     <div class="titelzeile"><h1>${esc(p.art)} <small class="mut">${esc(F.anlageTitel(a, true))} · ${de(p.datum)}</small></h1><div class="knopfreihe">${knoepfe}</div></div>`}
     ${revZeile('pruefung', p)}${menue ? `<div class="seitenlayout">${menue}<section class="inhalt" id="iinhalt"></section></div>` : '<section class="inhalt voll" id="iinhalt"></section>'}
@@ -367,11 +366,20 @@ A.ibAbschliessen = async () => {
   const NP = ENT.neupruefungEmpfohlen(w, melderErg(p));
   toast(`${p.art} abgeschlossen.${NP.length ? ` Neuprüfung empfohlen: ${NP.slice(0, 6).join(', ')}${NP.length > 6 ? ' …' : ''}` : ''}`); UI.neuZeichnen();
 };
-function abgeschlossen(el, p, a) {
-  el.innerHTML = `<p class="pfad"><a href="#/">Übersicht</a> › <a href="#/anlage/${a.id}/pruefungen">${esc(F.anlageTitel(a))}</a> › Inbetriebnahme</p>
-    <div class="titelzeile"><h1>Inbetriebnahme <small class="mut">${de(p.datum)}</small></h1><div class="knopfreihe"><button class="b primaer" data-a="ibDruck">Drucken / PDF</button><button class="b" data-a="mailProtokoll" data-art="pruefung" data-id="${p.id}">Per E-Mail …</button>${revKnopf('pruefung', p)}${F.darf(2) && !p.storno && !p.importiert && p.status === 'abgeschlossen' ? '<button class="b gefahr" data-a="ibStorno">Stornieren</button>' : ''}</div></div>
+function abgeschlossen(el, p, a, eingebettet = false) {
+  el.innerHTML = `${eingebettet ? '' : `<p class="pfad"><a href="#/">Übersicht</a> › <a href="#/anlage/${a.id}/pruefungen">${esc(F.anlageTitel(a))}</a> › Inbetriebnahme</p>
+    <div class="titelzeile"><h1>Inbetriebnahme <small class="mut">${de(p.datum)}</small></h1><div class="knopfreihe">${abgeschlossenKnoepfe(p)}</div></div>`}
     ${revFassungen('pruefung', p)}    ${p.status === 'abgebrochen' ? `<p class="hinweis">Abgebrochen: ${esc(p.abgebrochen?.grund || '')}</p>` : ''}${p.storno ? `<p class="hinweis">Storniert am ${de(p.storno.datum)} von ${esc(p.storno.von)}: ${esc(p.storno.grund)}</p>` : ''}<iframe class="protokoll" title="Protokoll" sandbox="allow-same-origin"></iframe>`;
   $('iframe.protokoll').srcdoc = p.protokoll || ibnHtml(p);
+}
+/** Knöpfe einer abgeschlossenen bzw. abgebrochenen IBN (Seite und Phasenkopf) */
+function abgeschlossenKnoepfe(p) { return `<button class="b primaer" data-a="ibDruck">Drucken / PDF</button><button class="b" data-a="mailProtokoll" data-art="pruefung" data-id="${p.id}">Per E-Mail …</button>${revKnopf('pruefung', p)}${F.darf(2) && !p.storno && !p.importiert && p.status === 'abgeschlossen' ? '<button class="b gefahr" data-a="ibStorno">Stornieren</button>' : ''}`; }
+/** Knöpfe der IBN im Phasenkopf des Auftrags (Spec 2026-12-11, B1) – für jeden Abschnitt gleich */
+export function ibnKnoepfe(p) {
+  if (!p) return '';
+  PID = p.id;   // Aktionen des Kopfs gelten dieser IBN, auch in Abschnitten, die ibnAnsicht nicht zeichnet
+  if (p.status !== 'laufend') return abgeschlossenKnoepfe(p);
+  return `<button class="b" data-a="ibVorschau" data-id="${esc(p.id)}">Protokoll ansehen</button>${inRev(p) ? '' : `<details class="mehr punkte"><summary title="Weitere Aktionen">⋯</summary><div class="mehr-liste"><a href="#" data-a="ibVerwerfen" data-id="${esc(p.id)}">${esc(p.art)} abbrechen</a></div></details>`}`;
 }
 A.ibDruck = () => pruefungDrucken(hol(PID), true);
 A.ibStorno = async () => {
