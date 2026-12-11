@@ -71,6 +71,7 @@ const bs = B.symbolTauschen(bild, bild.knoten.find(k => k.rolle === 'melder').id
   t(leer.length === 2 && leer[1].svg.includes('BMZ A') && leer[1].svg.includes('Ring 9') && !leer[0].svg.includes('<i>'), 'leerer Ring, Zentralennummer als Text, Ring an unbekannter Zentrale: kein Absturz', leer.map(x => x.titel));
   const lang = B.blaetter(B.knotenSetzen(B.kanteSetzen(b, kRing.id, { text: 'K'.repeat(300), kabel: 'Z'.repeat(300) }), b.ringe[0].teilnehmer[0], { name: 'W'.repeat(300) }))[1].svg;
   t(!/[KZW]{40}/.test(lang.replace(/<title>[\s\S]*?<\/title>/g, '')), 'sehr lange Texte werden in der Zeichnung gekürzt (voll nur im Tooltip)');
+  { const bb = B.bildAusAnlage(a, [T(1, { ort: 'Gruppe 1/1' }), T(2, { ort: 'Gruppe 1/2 Flur' })], {}), sv = B.blaetter(bb)[1].svg.replace(/<title>[\s\S]*?<\/title>/g, ''); t(!sv.includes('>Gruppe 1/1<') && sv.includes('>1/1<') && sv.includes('Gruppe 1/2 Flur'), 'Bezeichnung, die nur MG/Nr. wiederholt, wird nicht doppelt gezeichnet'); }
   t(JSON.stringify(B.zweiZeilen('1.OG Ostflügel Flur vor Raum 12', 14)) === '["1.OG Ostflügel","Flur vor Raum…"]' && B.zweiZeilen('').length === 0, 'Bezeichnung auf zwei Zeilen', B.zweiZeilen('1.OG Ostflügel Flur vor Raum 12', 14)); }
 // Review-Fix 2: wiederholter Import ersetzt die Ringliste nicht; von Hand bearbeitete Ringe bleiben
 { const neu = { tn_1_1: [T(1), T(2)] }, vorh = { tn_1_1: [T(2), T(1)].map((x, i) => ({ ...x, pos: i + 1 })) };

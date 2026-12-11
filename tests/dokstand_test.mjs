@@ -28,4 +28,6 @@ t(!q('schallmessung', { messpunkte: 0 }).ok && !q('steuermatrix', {}).ok && !q('
   t(!D.istNeuester(A, [A, B, C, X]) && !D.istNeuester(B, [A, B, C, X]) && D.istNeuester(C, [A, B, C, X]) && D.istNeuester(X, [A, B, C, X]), '„Neuer Stand“ nur am neuesten Stand der Reihe (Nacharbeit 1.9.0)');
   t(D.istNeuester(C, [A, C, C2]) && D.istNeuester(C2, [A, C, C2]), 'zwei gleich neue Stände (offline): beide gelten als neuester'); }
 t(D.neuerStand({ id: 'd1', vonHand: true, bloecke: [] }).vonHand === true && D.neuerStand({ id: 'd1', vonHand: true, bloecke: [] }, { neuErzeugt: { bloecke: [] } }).vonHand === undefined, 'neuer Stand mit übernommenem Inhalt bleibt „von Hand“ (Review Important 6)');
+{ const n = D.neuerStand({ id: 'd1', art: 'blockschaltbild', bild: { knoten: [{ id: 'BMZ' }], kanten: [], ringe: [] }, bloecke: [] }), q = { id: 'd1', bild: { knoten: [{ id: 'BMZ' }] } }; const m = D.neuerStand(q); m.bild.knoten[0].id = 'x';
+  t(n.bild?.knoten[0].id === 'BMZ' && q.bild.knoten[0].id === 'BMZ' && !('bild' in D.neuerStand({ id: 'd2' })), 'neuer Stand eines Blockschaltbilds behält das bearbeitbare Bild (Kopie)'); }
 console.log(`Dokumentstände: ${ok} bestanden, ${nok} fehlgeschlagen`); if (nok) process.exit(1);

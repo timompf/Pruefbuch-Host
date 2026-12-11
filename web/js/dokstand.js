@@ -11,7 +11,7 @@ export const dateiname = (fertig, objekt, titel, rev = 0) => [String(fertig || '
 export function neuerStand(dok, { neuErzeugt = null, notiz = '', von = '', datum = '' } = {}) {
   const rev = (+dok.rev || 0) + 1;
   return { art: dok.art, titel: dok.titel, anlage: dok.anlage, pruefung: dok.pruefung || '', ...(dok.auftrag ? { auftrag: dok.auftrag } : {}), ...(dok.vorgang ? { vorgang: dok.vorgang } : {}),
-    kopf: neuErzeugt?.kopf || dok.kopf || {}, bloecke: JSON.parse(JSON.stringify(neuErzeugt?.bloecke || dok.bloecke || [])),
+    ...(dok.bild ? { bild: JSON.parse(JSON.stringify(dok.bild)) } : {}), kopf: neuErzeugt?.kopf || dok.kopf || {}, bloecke: JSON.parse(JSON.stringify(neuErzeugt?.bloecke || dok.bloecke || [])),
     ...(!neuErzeugt && dok.vonHand ? { vonHand: true } : {}), rev, reihe: dok.reihe || dok.id, vorgaenger: dok.id, unterschriften: {}, fertig: '', gesperrt: false, pdf: '', name: '',
     revisionen: [...(dok.revisionen || []), { rev, datum, notiz: String(notiz || '').trim().slice(0, 500), von }] };
 }

@@ -267,7 +267,8 @@ function allgemeinBlaetter(bild) {
 }
 // ---- Ringblätter
 function ringGeraetSvg(k, cx, cy) {
-  const N = zweiZeilen(k.name || '', 19), st = (k.stapel || []).length > 1, P = k.ports || [];
+  const doppelt = k.mg != null && new RegExp(`^(Gruppe|MG)\\s*${k.mg}\\s*/\\s*${k.nr ?? ''}$`, 'i').test(String(k.name || '').trim());   // z. B. Hekatron: „Gruppe 206/1“ steht schon unter dem Symbol
+  const N = doppelt ? [] : zweiZeilen(k.name || '', 19), st = (k.stapel || []).length > 1, P = k.ports || [];
   const lab = st ? k.stapel.map(x => x.mg ? `${x.mg}/${x.nr ?? ''}` : x.adresse || '').filter(Boolean).join(' + ') : k.mg ? `${k.mg}/${k.nr ?? ''}` : (k.adresse != null && k.adresse !== '' ? String(k.adresse) : '');
   let o = N.map((n, i) => tx(cx, cy - SY / 2 - 6 - (N.length - 1 - i) * 10, n, { g: 8, a: 'middle' })).join('') + symbolSvg(k, cx, cy) + (st ? tx(cx + SY / 2 + 2, cy - SY / 2 + 2, `+${k.stapel.length - 1}`, { g: 8, f: '#555' }) : '') + tx(cx, cy + SY / 2 + 13, kurz(lab, 20), { g: 9.5, a: 'middle' });
   if (P.length) { const x = cx - SY / 2, y1 = cy + SY / 2 + 22 + (P.length - 1) * 13; o += `<path d="M${x} ${cy + SY / 2}V${y1}" stroke="#111" stroke-width="1.3" fill="none"/>`;
