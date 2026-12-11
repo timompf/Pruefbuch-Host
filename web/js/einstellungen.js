@@ -46,7 +46,7 @@ function tabZuordnung() {
     <div class="knopfreihe"><input id="tz-ort" maxlength="80" placeholder="Ort, z. B. Holzminden">${wahl('', 'id="tz-tab"')}<button class="b" data-a="tzNeu">＋ Zuordnung</button></div>
     <details><summary>Mitgelieferte Zuordnung</summary>${(F.TAB?.profile || []).filter(p => (p.orte || []).length).map(p => `<p class="klein"><b>${esc(p.name)}</b>: ${esc(p.orte.join(', '))}</p>`).join('')}</details></div>`;
 }
-A.tzNeu = () => { const ort = $('#tz-ort')?.value.trim(), tab = $('#tz-tab')?.value; if (!ort) { toast('Bitte einen Ort eingeben.', 'fehler'); return; } speichere('einstellung', 'tabzuordnung', { [TB.ortFeld(ort)]: { ort, tab } }); UI.neuZeichnen(); };
+A.tzNeu = () => { const ort = $('#tz-ort')?.value.trim(), tab = $('#tz-tab')?.value; if (!ort || !TB.ortSchluessel(ort)) { toast('Bitte einen Ortsnamen eingeben.', 'fehler'); return; } speichere('einstellung', 'tabzuordnung', { [TB.ortFeld(ort)]: { ort, tab } }); UI.neuZeichnen(); };
 A.tzTab = el => { const alt = (hol('tabzuordnung') || {})[el.dataset.feld]; if (alt) speichere('einstellung', 'tabzuordnung', { [el.dataset.feld]: { ...alt, tab: el.value } }); };
 A.tzWeg = async el => { if (await frage('Zuordnung entfernen', 'Diesen eigenen Eintrag entfernen? Danach gilt wieder die mitgelieferte Zuordnung.', 'Entfernen')) { speichere('einstellung', 'tabzuordnung', { [el.dataset.feld]: null }); UI.neuZeichnen(); } };
 A.ckListe = el => { CK.liste = el.value; UI.neuZeichnen(); };

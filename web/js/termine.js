@@ -28,7 +28,7 @@ export async function terminDialog(t = null, vor = {}) {
   const auId = t?.auftrag || vor.auftrag, au = hol(auId);
   const P = au ? PH.phasenDesAuftrags(au.id, [...liste('einsatz', e => e.auftrag === au.id).map(e => ({ ...e, quelle: 'einsatz' })), ...liste('pruefung', p => p.auftrag === au.id).map(p => ({ ...p, quelle: 'pruefung' }))]) : [];
   const AN = au ? F.auftragAnlagen(au) : (vor.anlage ? [vor.anlage] : []);
-  const w = { art: 'Sonstiges', datum: heute(), techniker: au?.techniker || '', ...vor, ...(t || {}), wdh: '' };
+  const w = { art: 'Sonstiges', datum: heute(), techniker: au?.techniker || '', ...(vor.vorgang && !vor.anlage && hol(vor.vorgang)?.anlage ? { anlage: hol(vor.vorgang).anlage } : {}), ...vor, ...(t || {}), wdh: '' };   // aus einer Phase: deren Anlage
   let id = null;
   const ok = await dialog(t ? 'Termin bearbeiten' : 'Termin', `<div class="raster">${felder([['art', 'Zweck', 'liste', { werte: F.listen().terminzweck, pflicht: true }], ['datum', 'Datum', 'datum', { pflicht: true }],
       ['zeit', 'Uhrzeit von', 'zeit'], ['bis', 'bis', 'zeit'], ['techniker', 'Techniker', 'liste', { werte: F.techniker }],
@@ -45,6 +45,7 @@ export async function terminDialog(t = null, vor = {}) {
       const felderT = { auftrag: auId || '', vorgang: x.vorgang || '', anlage: x.anlage || AN[0] || '', art: x.art, datum: x.datum, zeit: x.zeit || '', bis: x.bis || '', techniker: x.techniker || '', notiz: x.notiz || '', jahr: jahrVon(x.datum), quartal: quartalVon(x.datum) };
       if (t) {
         if (!t.serie) { speichere('termin', t.id, { ...felderT, erledigt: !!x.erledigt }); id = t.id; return 'ok'; }
+        if (Object.entries(felderT).every(([k, v]) => String(t[k] ?? '') === String(v ?? ''))) { speichere('termin', t.id, { erledigt: !!x.erledigt }); id = t.id; return 'ok'; }   // nur „erledigt“ geändert: ohne Rückfrage, nur dieser Termin
         const wahl = await dialog('Serientermin ändern', '<p>Nur diesen Termin ändern oder diesen und alle folgenden der Serie?</p>', { knoepfe: '<button type="button" class="b" data-zu>Abbrechen</button><button class="b" value="einzeln">Nur dieser Termin</button><button class="b primaer" value="folgende">Dieser und alle folgenden</button>' });
         if (!wahl) return false;
         if (wahl === 'einzeln') { speichere('termin', t.id, { ...felderT, erledigt: !!x.erledigt, ausnahme: true }); id = t.id; return 'ok'; }
@@ -83,3 +84,5 @@ function serieAbHier(t, felderT) {
 A.teNeu = async el => { if (await terminDialog(null, { auftrag: el.dataset.auftrag })) UI.neuZeichnen(); };
 A.teBearb = async el => { const t = hol(el.dataset.id); if (t) { await terminDialog(t); UI.neuZeichnen(); } };
 document.addEventListener('change', e => { if (e.target?.id === 'te-wdh') { const s = $('#te-serie'); if (s) s.hidden = !e.target.value; const n = $('#te-n')?.closest('label'); if (n) n.hidden = e.target.value !== 'nwochen'; } });
+// Phase im Termindialog gewählt: Anlage der Phase übernehmen (Nacharbeit 1.9.0)
+document.addEventListener('change', e => { if (e.target?.id !== 'te-vorgang' || !e.target.value) return; const an = hol(e.target.value)?.anlage, s = $('#te-anlage'); if (an && s && [...s.options].some(o => o.value === an)) s.value = an; });

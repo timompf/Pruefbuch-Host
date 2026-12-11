@@ -59,8 +59,9 @@ try:
             pg.goto(U.host + "/#/auftrag/au9"); pg.wait_for_selector("#au-reiter")
             L.pruefe(pg.locator("#au-reiter .menuegruppe").text_content().strip() == "Phasen" and pg.locator('#au-reiter a.phst.gruen[data-reiter="phase-e93"]').count() == 1 and pg.locator('#au-reiter a.phst.blau[data-reiter="phase-e92"]').count() == 1, "Seitenleiste: Gruppe Phasen mit Statuspunkten")
             pg.set_viewport_size({"width": 412, "height": 900}); pg.wait_for_timeout(300)
-            L.pruefe(pg.locator("#au-reiterwahl").is_visible() and not pg.locator("#au-reiter").is_visible(), "Handy: Auswahl statt Seitenleiste")
-            pg.select_option("#au-reiterwahl", "phase-e93"); warte(pg, "location.hash.includes('phase-e93') && !!document.querySelector('.phasenkopf')")
+            pg.wait_for_selector("#au-reiter details.mehr summary")
+            L.pruefe(pg.locator("#au-reiter").bounding_box()["height"] < 60, "Handy: Reiter einzeilig mit „Mehr“ (wie die Abschnitte)")
+            pg.click("#au-reiter details.mehr summary"); pg.click('#au-reiter .mehr-liste a[data-reiter="phase-e93"]'); warte(pg, "location.hash.includes('phase-e93') && !!document.querySelector('.phasenkopf')")
             L.pruefe(pg.evaluate("document.documentElement.scrollWidth") <= 412, "Handy: nichts läuft seitlich über", pg.evaluate("document.documentElement.scrollWidth"))
             pg.set_viewport_size({"width": 1280, "height": 900})
         if TEIL in ("alle", "review"):
