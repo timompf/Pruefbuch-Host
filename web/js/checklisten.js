@@ -70,7 +70,7 @@ export function checklisteStand(v, vorgabe, { tabAktiv = false } = {}) {
   const W = Object.fromEntries(Object.entries(v || {}).filter(([k]) => k.startsWith('ck_')));
   if (v?.ckfest) {   // festgeschrieben (Abschluss): nur die Felder zählen – sie tragen Text, Gruppe und Kategorie; die Vorgabe wirkt nicht mehr
     const out = [];
-    for (const [k, w] of Object.entries(W)) { if (!w) continue; let gr = out.find(x => x.gruppe === (w.gruppe || 'Weitere Punkte')); if (!gr) out.push(gr = { gruppe: w.gruppe || 'Weitere Punkte', punkte: [] });
+    for (const [k, w] of Object.entries(W)) { if (!w || (!w.text && !w.frei)) continue; let gr = out.find(x => x.gruppe === (w.gruppe || 'Weitere Punkte')); if (!gr) out.push(gr = { gruppe: w.gruppe || 'Weitere Punkte', punkte: [] });
       gr.punkte.push({ id: k.slice(3), kat: w.kat || 'E', norm: w.norm || '', text: w.text || '', an: !!w.an, grund: w.grund || '', frei: !!w.frei, ...(w.tab ? { tab: w.tab } : {}), ...(w.eingabe ? { eingabe: w.eingabe, wert: w.wert || '' } : {}) }); }
     return out;
   }
@@ -100,6 +100,7 @@ export function festschreiben(v, vorgabe, profil = null) {
   if (v?.ckfest) return Object.fromEntries(Object.entries(v).filter(([k]) => k.startsWith('ck')));   // schon festgeschrieben (Revision): unverändert
   const f = {}, tabAktiv = !!profil && profil.id !== 'keine';
   for (const gr of checklisteStand(v, vorgabe, { tabAktiv })) for (const p of gr.punkte) f[feld(p.id)] = { ...(v?.[feld(p.id)] || {}), an: p.an, text: p.text, gruppe: gr.gruppe, kat: p.kat, ...(p.norm ? { norm: p.norm } : {}), ...(p.frei ? { frei: true } : {}), ...(p.tab ? { tab: p.tab } : {}), ...(p.eingabe ? { eingabe: p.eingabe } : {}) };
+  for (const k of Object.keys(v || {})) if (k.startsWith('ck_') && !(k in f)) f[k] = null;   // verwaiste Felder (entfernte Punkte, Punkte einer anderen TAB) leeren
   if (tabAktiv) f.cktab = { id: profil.id, name: profil.name, stand: profil.stand || '' };   // geltende TAB beim Abschluss (kein ck_-Feld: kein Punkt)
   f.ckfest = true;
   return f;

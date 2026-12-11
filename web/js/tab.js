@@ -28,12 +28,12 @@ export function profilAusOrt(ort, P, eigene) {
   const T = ortTabelle(P), kk = kopf(ort);
   return E.get(k) || (kk && E.get(kk)) || T.get(k) || (kk && T.get(kk)) || null;
 }
-/** Geltende TAB: Vorgang → Objekt → Ort (bzw. Ersatzort, z. B. des Kunden) → keine */
+/** Geltende TAB: Vorgang → Objekt → Ort des Objekts (ohne Ort: Ersatzort, z. B. des Kunden) → keine */
 export function geltendeTab(vorgang, objekt, P, ortErsatz = '', eigene = null) {
   const keine = profilVon(P, 'keine') || { id: 'keine', name: 'Keine TAB / allgemein', punkte: {} };
   const v = profilVon(P, vorgang?.tab); if (v) return { profil: v, quelle: 'vorgang' };
   const o = profilVon(P, objekt?.tab); if (o) return { profil: o, quelle: 'objekt' };
-  const id = profilAusOrt(objekt?.ort, P, eigene) || profilAusOrt(ortErsatz, P, eigene);
+  const id = String(objekt?.ort || '').trim() ? profilAusOrt(objekt.ort, P, eigene) : profilAusOrt(ortErsatz, P, eigene);   // Kundenort nur, wenn das Objekt keinen Ort hat
   if (id) return { profil: profilVon(P, id), quelle: 'ort' };
   return { profil: keine, quelle: 'keine' };
 }

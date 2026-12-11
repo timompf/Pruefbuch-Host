@@ -58,6 +58,15 @@ try:
         L.pruefe(ID(pg, '[data-punkt="w6"] input.ck-wert') and ID(pg, '[data-punkt="t_rh_01"] input:checked'), "Eingabefeld für ÜE-Nr., TAB-Punkt der Region angehakt")
         pg.fill('[data-punkt="w6"] input.ck-wert', "HM 4711"); pg.locator('[data-punkt="w6"] input.ck-wert').blur(); warte(pg, "true"); pg.wait_for_timeout(400)
         L.pruefe(hol(pg, pid).get("ck_w6", {}).get("wert") == "HM 4711", "Eingabewert gespeichert", hol(pg, pid).get("ck_w6"))
+        # Wert ohne Haken (Review Important 5): ohne TAB ist w5 (P-TAB) nicht vorangekreuzt; ein Eintrag hakt an
+        speichere(pg, "pruefung", pid, {"tab": "keine"}); pg.wait_for_selector('[data-punkt="w5"] input.ck-wert')
+        L.pruefe(not pg.locator('[data-punkt="w5"] input[type=checkbox]').is_checked(), "ohne TAB: w5 nicht angehakt")
+        pg.fill('[data-punkt="w5"] input.ck-wert', "IP über Router"); pg.locator('[data-punkt="w5"] input.ck-wert').blur(); warte(pg, "true"); pg.wait_for_timeout(400)
+        L.pruefe(hol(pg, pid).get("ck_w5", {}).get("an") is True, "eingetragener Wert hakt den Punkt an", hol(pg, pid).get("ck_w5"))
+        speichere(pg, "pruefung", pid, {"tab": None})
+        # Bericht (Review Important 3): ausgeblendete Abschnitte gelten nicht als unbeantwortet
+        pg.goto(U.host + "/#/auftrag/au2/phase-%s/bericht" % pid); pg.wait_for_selector("#ibab")
+        L.pruefe("Unterlagen vor Beginn" not in pg.inner_text("#ph-inhalt") and "Aufschaltung an die Feuerwehr" not in pg.inner_text("#ph-inhalt"), "Bericht nennt die Checklisten-Abschnitte nicht als offen")
         html = pg.evaluate("async id => { const m = await import('./js/protokoll.js'), s = await import('./js/speicher.js'); return m.ibnHtml(s.hol(id)); }", pid)
         L.pruefe("Abnahme und Aufschaltung" in html and "HM 4711" in html and "Region Hannover" in html and "<h2>Aufschaltung an die Feuerwehr</h2>" not in html, "IBN-Protokoll: Checkliste statt der vier Abschnitte")
         # alte IBN ohne ckab: unverändert
