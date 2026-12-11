@@ -5,6 +5,18 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Nacharbeiten und Reiterleisten (Branch `fix/nacharbeiten`)
+- **Reiterleisten überall einzeilig** (`web/js/leiste.js`): Seitenmenü der Anlage auf schmalen Bildschirmen, Unterreiter (z. B. Anlagentechnik), Reiter der Vorgänge und des Auftrags – was nicht passt, steht unter „Mehr ▾“ wie bei den Vorgängen im Auftrag; der gewählte Reiter bleibt sichtbar. Die Reiterauswahl (Auswahlfeld) im Auftrag auf dem Handy entfällt.
+- Dokumente: „Neuer Stand“ nur am neuesten Stand einer Reihe (`dokstand.js`); „Anlagendokumentation erstellen“ fragt vor dem Überschreiben von Hand geänderter Entwürfe (Behalten/Überschreiben).
+- Revision einer Unterweisung/Übergabe: Personen behalten Telefon und Berechtigungen, nur die alte Unterschrift entfällt.
+- Termine: nur „erledigt“ an einem Serientermin ohne Rückfrage; Termin aus einer Phase mit deren Anlage vorbelegt, Anlage folgt der gewählten Phase.
+- Server: Aufgabe ohne Anlage erhält die Anlage ihrer Phase bzw. ihres Auftrags (Sichtbarkeit); die Umstellung `phasen19` ändert abgeschlossene Protokolle nicht.
+- Pläne: Ebenenfarbe wird beim Anzeigen geprüft (nur #rrggbb).
+- Phase: eine verspätete Dateiliste landet nicht mehr in einer anderen Phase.
+- TAB/Checklisten: Rückfrage auch bei „wie Objekt/Ort“, Hinweis ohne geladene TAB-Datei, Zuordnung nur mit Ortsnamen, TAB-Punkte mit Stand gekennzeichnet, alte IBN ohne Abschnitt „Checkliste“.
+- Auftrag: Kennzahlen mit Tausenderpunkt korrekt, Links nur auf vorhandene Abschnitte bzw. die Gesamtübersicht; „… abbrechen“ bleibt im Auftrag; abgeschlossene Wartung im Auftrag mit Knöpfen im Kopf.
+- Tests: Browser- und Kopplungstests werden bei Fehler einmal wiederholt (`tests/alle.sh`), längere Wartezeiten; neu `browser_leisten`, `browser_nacharbeiten`, `browser_phase_dateien`; erweitert `dokstand_test`, `signatur_test`, `plaene_test`, `server_test_v19`, `browser_dokumentation`, `browser_termine_serie`.
+
 ## Version 1.10.0 – TAB der Feuerwehr, aufgeräumte Aufträge
 
 Release vom 11.12.2026 (PRs #6–#9 zusammengeführt). Version in `server.py`, „Über“, `LIES MICH.txt` und `web/sw.js` STAND auf 1.10.0.
