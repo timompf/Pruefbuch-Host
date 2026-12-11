@@ -73,7 +73,7 @@ function vorgangZeichnen(d, ph, schritt, lauf) {
   if (F.ibnArt(p.art)) {
     const m = IB;
     if (schritt === '__punkte') { const a = hol(p.anlage), L = a ? m.reiter(p, a) : []; schritt = (L.find(x => x[2] === 'Prüfpunkte') || [])[0] || 'kopf'; }
-    return m.ibnAnsicht(d, ph.id, schritt);
+    return m.ibnAnsicht(d, ph.id, schritt, { eingebettet: true });
   }
   PR.pruefungAnsicht(d, ph.id, schritt);
 }

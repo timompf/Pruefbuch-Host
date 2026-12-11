@@ -62,7 +62,7 @@ export function listenEintraege(a, liste_, p = null) {
 }
 const feld = id => 'i_' + id;
 
-export function ibnAnsicht(el, id, seite) {
+export function ibnAnsicht(el, id, seite, { eingebettet = false } = {}) {
   let p = hol(id); PID = id;
   if (!p) { el.innerHTML = '<h1>Inbetriebnahme nicht gefunden</h1>'; return; }
   const a = hol(p.anlage);
@@ -70,11 +70,16 @@ export function ibnAnsicht(el, id, seite) {
   if (p.status !== 'laufend') return abgeschlossen(el, p, a);
   autoAbgleich(p, a); const p0 = p; p = hol(id) || p0;   // Matrix und Messung können sich seit dem letzten Aufbau geändert haben
   const L = reiter(p, a);
-  const akt = L.find(x => x[0] === seite) ? seite : 'kopf', ix = L.findIndex(x => x[0] === akt);
-  el.innerHTML = `<p class="pfad"><a href="#/">Übersicht</a> › <a href="#/anlage/${a.id}">${esc(F.anlageTitel(a))}</a> › ${esc(p.art)}</p>
-    <div class="titelzeile"><h1>${esc(p.art)} <small class="mut">${esc(F.anlageTitel(a, true))} · ${de(p.datum)}</small></h1><div class="knopfreihe"><button class="b" data-a="ibVorschau">Protokoll ansehen</button>${inRev(p) ? '' : '<button class="b gefahr" data-a="ibVerwerfen">Abbrechen</button>'}</div></div>
-    ${revZeile('pruefung', p)}<div class="seitenlayout"><nav class="seitenmenue">${L.map(([k, n, gr]) => { const o = offen(p, a, k); return `${gr ? `<span class="menuegruppe">${esc(gr)}</span>` : ''}<a href="#/ibn/${id}/${k}" data-reiter="${k}" class="${k === akt ? 'aktiv' : ''}">${n}<span class="stand">${o === null ? '' : o ? ` · ${o} offen` : ' ✓'}</span></a>`; }).join('')}</nav><section class="inhalt" id="iinhalt"></section></div>
-    <div class="weiterleiste">${ix > 0 ? `<a class="b" href="#/ibn/${id}/${L[ix - 1][0]}">← Zurück</a>` : '<span></span>'}${ix < L.length - 1 ? `<a class="b primaer" href="#/ibn/${id}/${L[ix + 1][0]}">Weiter →</a>` : ''}</div>`;
+  const akt = L.find(x => x[0] === seite) ? seite : 'kopf';
+  const knoepfe = `<button class="b" data-a="ibVorschau">Protokoll ansehen</button>${inRev(p) ? '' : eingebettet ? '<details class="mehr punkte"><summary title="Weitere Aktionen">⋯</summary><div class="mehr-liste"><a href="#" data-a="ibVerwerfen">Inbetriebnahme abbrechen</a></div></details>' : '<button class="b gefahr" data-a="ibVerwerfen">Abbrechen</button>'}`;
+  const ids = new Set(katalog(a).abschnitte.map(s => s.id)), punkte = eingebettet && ids.has(akt);
+  const M = eingebettet ? (punkte ? L.filter(x => ids.has(x[0])) : []) : L, ix = M.findIndex(x => x[0] === akt);   // im Auftrag: Seitenleiste nur in den Prüfpunkten (Spec 2026-12-11, B2)
+  const menue = M.length ? `<nav class="seitenmenue">${M.map(([k, n, gr]) => { const o = offen(p, a, k); return `${gr && !eingebettet ? `<span class="menuegruppe">${esc(gr)}</span>` : ''}<a href="#/ibn/${id}/${k}" data-reiter="${k}" class="${k === akt ? 'aktiv' : ''}">${n}<span class="stand">${o === null ? '' : o ? ` · ${o} offen` : ' ✓'}</span></a>`; }).join('')}</nav>` : '';
+  if (eingebettet) { const kn = $('#ph-knoepfe'); if (kn) kn.innerHTML = knoepfe; }
+  el.innerHTML = `${eingebettet ? '' : `<p class="pfad"><a href="#/">Übersicht</a> › <a href="#/anlage/${a.id}">${esc(F.anlageTitel(a))}</a> › ${esc(p.art)}</p>
+    <div class="titelzeile"><h1>${esc(p.art)} <small class="mut">${esc(F.anlageTitel(a, true))} · ${de(p.datum)}</small></h1><div class="knopfreihe">${knoepfe}</div></div>`}
+    ${revZeile('pruefung', p)}${menue ? `<div class="seitenlayout">${menue}<section class="inhalt" id="iinhalt"></section></div>` : '<section class="inhalt voll" id="iinhalt"></section>'}
+    ${M.length ? `<div class="weiterleiste">${ix > 0 ? `<a class="b" href="#/ibn/${id}/${M[ix - 1][0]}">← Zurück</a>` : '<span></span>'}${ix < M.length - 1 ? `<a class="b primaer" href="#/ibn/${id}/${M[ix + 1][0]}">Weiter →</a>` : ''}</div>` : ''}`;
   const c = $('#iinhalt'), K = katalog(a), r = REITER[akt];
   if (r) r(c, p, a, K); else abschnitt(c, p, a, K.abschnitte.find(s => s.id === akt));
 }
