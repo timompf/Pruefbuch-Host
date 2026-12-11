@@ -208,7 +208,7 @@ def version_aktuell():
         U.start_host()
         s, x = req(U.host, "/api/status")
         v = re.search(r'^VERSION = "([^"]+)"', open(os.path.join(BASIS, "server.py"), encoding="utf-8").read(), re.M).group(1)
-        pruefe(s == 200 and x["version"] == v and v >= "1.5.3", "Server meldet Version " + v, x)
+        pruefe(s == 200 and x["version"] == v and tuple(int(t) for t in v.split(".")) >= (1, 5, 3), "Server meldet Version " + v, x)
     finally:
         U.ende()
 
