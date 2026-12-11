@@ -99,5 +99,6 @@ t(C.vorgabeFuer('unterweisung', 'bma', {}) === C.VORGABE.unterweisung.bma && C.v
   t(C.vorgabeFuer('ibn', 'bma', { ibn: { bma: [{ gruppe: 'X', punkte: [{ id: 'x1', kat: 'E', text: 'x' }] }] } }, K.ibn.BMA)[0].gruppe === 'X', 'vorgabeFuer ibn: eigene Liste geht vor');
   const S1 = C.checklisteStand({ ck_w6: { an: true, wert: 'HM 4711' } }, G), F1 = C.festschreiben({ ck_w6: { an: true, wert: 'HM 4711' } }, G);
   t(S1.flatMap(g => g.punkte).find(p => p.id === 'w6').wert === 'HM 4711' && F1.ck_w6.wert === 'HM 4711' && F1.ck_w6.eingabe === 't', 'Eingabewert im Stand und beim Festschreiben');
+  t(C.ausText(C.alsText(G), G).flatMap(g => g.punkte).find(p => p.id === 'w6')?.eingabe === 't', 'Bearbeiten als Text behält das Eingabefeld');
   t(C.fuerDokument(S1).find(g => g.gruppe === 'Aufschaltung').punkte.some(x => /HM 4711/.test(x)), 'Dokument zeigt den Eingabewert'); }
 console.log(`Checklisten: ${ok} bestanden, ${nok} fehlgeschlagen`); if (nok) process.exit(1);
