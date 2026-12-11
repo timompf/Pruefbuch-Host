@@ -5,6 +5,15 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Plan-Editor: Voreinstellungen, Beschriftung, Zoom (Branch `feature/planeditor-voreinstellungen`)
+- **Voreinstellungen vor dem Setzen** (`web/js/planeditor.js`): Meldertyp, Meldegruppe und Meldernummer (getrennte Felder), „danach Nr. + 1 / MG + 1 / gleich lassen“, Zusatz, Darstellung. Mit Meldertyp und „ohne Rückfrage setzen“ legt jedes Antippen sofort einen Marker an und zählt weiter; sonst öffnet der Dialog vorbelegt.
+- **Marker für Melder, die es noch nicht gibt**: MG/Nr. wird nicht mehr abgelehnt; der Marker hängt am Schlüssel und verknüpft sich, sobald der Melder angelegt ist. MG/Nr. am Marker nachträglich änderbar; doppelte Melder auf einem Plan weiter abgelehnt.
+- **Beschriftung im Plan**: keine / MG/Nr. / MG/Nr. und Notiz. Lange Notizen am Marker gekürzt („…“), vollständig unter „Notizen auf dieser Seite“ (antippen öffnet den Marker).
+- **Zoom**: ＋/−, Einpassen, zwei Finger, Strg + Mausrad; Plan durch Ziehen verschieben. Marker wachsen beim Zoomen nur mäßig mit.
+- **Ebenen löschen** (auch feste Ebenen) mit ihren Markern nach Rückfrage (`plaene.js` `ebeneLoeschen`).
+- Darstellung verständlich benannt: „Symbol des Meldertyps“, „Nummer im Kreis“, „nur Farbpunkt (Plan zeigt das Symbol schon)“.
+- Tests: `plaene_test` (meldeRef, weiterzaehlen, beschriftung, ebeneLoeschen), neu `browser_planeditor_vor`; `browser_plaene` an MG/Nr. getrennt angepasst.
+
 ### TAB nach Postleitzahl (Branch `feature/tab-plz`)
 - **TAB-Vorschlag aus der Postleitzahl** des Objekts (`web/js/tab.js` `profilAusPlz`, `web/tab.json` Felder `plz`, `plzHinweis`, `plzPruefen`): rund 270 PLZ für 15 TAB-Gebiete. Reihenfolge: Vorgang → Objekt → eigene Zuordnung (PLZ, dann Ort) → PLZ → Ort → keine. Objekt ohne Adresse: PLZ/Ort des Vertragskunden.
 - Grenzfälle: 30669 (Flughafen, Stadt Langenhagen) → Region Hannover mit Hinweis; 31139 und 31141 (Hildesheim/Diekholzen) ohne PLZ-Zuordnung – der Ort entscheidet, Hinweis in Checkliste und Objekt. Namensfallen „Isernhagen-Süd“ (Stadt Hannover) und „Hannover-Flughafen“ ergänzt.
