@@ -58,8 +58,8 @@ const nameVon = k => k.rolle === 'zentrale' ? [k.nr != null && k.nr !== '' ? `BM
 /** Editor über dem Dokument: Blätter wie im Druck (quer); Klick auf Kabel, Gerät oder Zentrale öffnet das Menü */
 export function bsbEditor(el, d, ed) {
   DID = d.id; const B = BS.blaetter(d.bild, blattOpt(d)), n = id => { const x = d.bild.knoten.find(y => y.id === id); return x ? nameVon(x) : id; };
-  el.insertAdjacentHTML('afterbegin', `<div class="karte" id="bsb-editor"><div class="titelzeile"><h3>Blockschaltbild bearbeiten <small class="mut">${B.length} ${B.length === 1 ? 'Blatt' : 'Blätter'}</small></h3>${ed ? '<div class="knopfreihe"><button class="b klein" data-a="bsbModul">＋ Modul</button><button class="b klein" data-a="bsbGeraet">＋ Gerät</button><button class="b klein" data-a="bsbOption" data-o="cat7">Cat. 7 / Netzwerk</button><button class="b klein" data-a="bsbOption" data-o="pa">Potentialausgleich</button></div>' : ''}</div>
-    <p class="mut klein">${ed ? 'Kabel antippen: Kabeltyp, Kommentar, gestrichelt/durchgehend, Farbe (E30), weitere Kabel. Gerät antippen: Symbol, Bezeichnung, Ein-/Ausgänge. Zentrale antippen: Nummer und Bezeichnung. Die Reihenfolge im Ring kommt aus der Ringliste.' : 'Das Dokument ist gesperrt.'}</p>
+  el.insertAdjacentHTML('afterbegin', `<div class="karte" id="bsb-editor"><div class="titelzeile"><h3>Blockschaltbild bearbeiten <small class="mut">${B.length} ${B.length === 1 ? 'Blatt' : 'Blätter'}</small></h3>${ed ? '<div class="knopfreihe"><button class="b klein" data-a="bsbModul">＋ Modul</button><button class="b klein" data-a="bsbGeraet">＋ Gerät</button><button class="b klein" data-a="bsbKabel" title="Kabel zwischen zwei Komponenten außerhalb der Ringe">＋ Kabel</button><button class="b klein" data-a="bsbOption" data-o="cat7">Cat. 7 / Netzwerk</button><button class="b klein" data-a="bsbOption" data-o="pa">Potentialausgleich</button></div>' : ''}</div>
+    <p class="mut klein">${ed ? 'Kabel antippen: Kabeltyp, Kommentar, gestrichelt/durchgehend, Farbe (E30), Kabelführung (von/nach), weitere Kabel. Gerät antippen: Symbol, Bezeichnung, Ein-/Ausgänge. Zentrale antippen: Nummer und Bezeichnung. Die Reihenfolge im Ring kommt aus der Ringliste.' : 'Das Dokument ist gesperrt.'}</p>
     <div class="bsbflaeche" id="bsb-svg">${B.map((b, i) => `<div class="bsbblatt" data-blatt="${i + 1}" title="Blatt ${i + 1}: ${esc(b.titel)}">${b.svg}</div>`).join('')}</div>
     ${ed ? `<details><summary>Kabel außerhalb der Ringe als Liste (${d.bild.kanten.filter(k => !k.ring).length})</summary><div class="tabelle-rahmen hoch"><table class="liste eng"><thead><tr><th>von</th><th>nach</th><th>Kabel</th><th>Kommentar</th><th></th></tr></thead><tbody>${d.bild.kanten.filter(k => !k.ring).map(k => `<tr><td>${esc(n(k.von))}</td><td>${esc(n(k.nach))}</td><td>${esc(k.kabel || '')}${k.farbe ? ` <span class="marke">${esc((BS.FARBEN[k.farbe] || [k.farbe])[0])}</span>` : ''}</td><td>${esc(k.text || '')}</td><td><button class="b mini" data-a="bsbKante" data-id="${esc(k.id)}">Bearbeiten</button></td></tr>`).join('')}</tbody></table></div></details>` : ''}</div>`);
   const fl = $('#bsb-svg'); if (ROLL && ROLL.did === d.id && fl) { fl.scrollTop = ROLL.top; fl.scrollLeft = ROLL.left; } ROLL = null;
@@ -73,20 +73,21 @@ const linieJetzt = k => BS.LINIEN[k.linie] ? k.linie : k.art === 'versorgung' ||
 /** Menü eines Kabels: Typ, Kommentar, Linie, Farbe; im Ring wahlweise für alle Verbindungen; außerhalb weitere Kabel zwischen denselben Komponenten */
 async function kanteDialog(id) {
   const d = hol(DID), k = d.bild.kanten.find(x => x.id === id); if (!k) return;
-  const ring = k.ring && d.bild.ringe.find(r => r.id === k.ring), n = BS.kabelZahl(d.bild, id), kn = i => { const x = d.bild.knoten.find(y => y.id === i); return x ? nameVon(x) : i; };
+  const ring = k.ring && d.bild.ringe.find(r => r.id === k.ring), n = BS.kabelZahl(d.bild, id), enden = d.bild.knoten.filter(q => !q.ring).map(q => [q.id, nameVon(q)]), kn = i => { const x = d.bild.knoten.find(y => y.id === i); return x ? nameVon(x) : i; };
   const x = await dialog(ring ? `Ringleitung ${ring.nr != null ? 'Ring ' + ring.nr : ring.name || ''}` : `Kabel ${kn(k.von)} – ${kn(k.nach)}${n > 1 ? ` (eines von ${n})` : ''}`, `<div class="raster">${felder([['kabel', 'Kabeltyp', 'liste', { werte: KABELLISTE, max: 60 }],
     ['linie', 'Linie', 'wahl', { werte: Object.entries(BS.LINIEN) }], ['farbe', 'Farbe', 'wahl', { werte: Object.entries(BS.FARBEN).map(([f, v]) => [f || 'schwarz', v[0]]) }], ['text', 'Kommentar', 'text', { max: 60 }],
-    ...(ring ? [['ring', 'Kabeltyp, Linie und Farbe für alle Verbindungen dieses Rings übernehmen', 'check', { breit: true }]] : [])], { kabel: k.kabel || '', linie: linieJetzt(k), farbe: k.farbe || 'schwarz', text: k.text || '' }, 'bk-')}</div>
+    ...(ring ? [['ring', 'Kabeltyp, Linie und Farbe für alle Verbindungen dieses Rings übernehmen', 'check', { breit: true }]] : [['von', 'Kabel von', 'wahl', { werte: enden, pflicht: true }], ['nach', 'Kabel nach', 'wahl', { werte: enden, pflicht: true }]])], { von: k.von, nach: k.nach, kabel: k.kabel || '', linie: linieJetzt(k), farbe: k.farbe || 'schwarz', text: k.text || '' }, 'bk-')}</div>
     <p class="knopfreihe"><button type="button" class="b klein" data-bk="e30">E30 (rot, durchgehend)</button><button type="button" class="b klein" data-bk="std">Standard (schwarz, gestrichelt)</button></p>`, {
-    knoepfe: `${ring ? '' : `<button class="b" value="mehr" title="Weiteres Kabel zwischen diesen beiden Komponenten">＋ weiteres Kabel</button>${n > 1 ? '<button class="b gefahr" value="weniger">Kabel entfernen</button>' : ''}`}<button type="button" class="b" data-zu>Abbrechen</button><button class="b primaer" value="ok">Speichern</button>`,
-    beiOk: dl => lesen(dl) }, dl => dl.addEventListener('click', e => { const b = e.target.closest('[data-bk]'); if (!b) return;
+    knoepfe: `${ring ? '' : `<button class="b" value="mehr" title="Weiteres Kabel zwischen diesen beiden Komponenten">＋ weiteres Kabel</button>${BS.kabelEntfernbar(d.bild, id) ? '<button class="b gefahr" value="weniger">Kabel entfernen</button>' : ''}`}<button type="button" class="b" data-zu>Abbrechen</button><button class="b primaer" value="ok">Speichern</button>`,
+    beiOk: dl => { const v = lesen(dl); if (!ring) { pflicht(dl); if (v.von !== k.von || v.nach !== k.nach) BS.kabelFuehren(d.bild, id, v.von, v.nach); } return v; } }, dl => dl.addEventListener('click', e => { const b = e.target.closest('[data-bk]'); if (!b) return;
       const v = b.dataset.bk === 'e30' ? { ...BS.E30 } : { kabel: ring ? BS.KABEL.ring : $('#bk-kabel', dl).value, farbe: 'schwarz', linie: 'gestrichelt' };
       $('#bk-kabel', dl).value = v.kabel; $('#bk-linie', dl).value = v.linie; $('#bk-farbe', dl).value = v.farbe; }));
   if (x === 'mehr') { bildSetzen(BS.kabelHinzu(d.bild, id)); toast('Kabel hinzugefügt – zum Bearbeiten antippen.'); return; }
   if (x === 'weniger') { bildSetzen(BS.kabelWeg(d.bild, id)); return; }
   if (!x) return;
   const p = { kabel: x.kabel || '', linie: BS.LINIEN[x.linie] ? x.linie : linieJetzt(k), farbe: x.farbe === 'schwarz' || !BS.FARBEN[x.farbe] ? '' : x.farbe };
-  bildSetzen(BS.kanteSetzen(x.ring && k.ring ? BS.ringKabelSetzen(d.bild, k.ring, p) : d.bild, id, { ...p, text: x.text || '' }));
+  const basis = x.ring && k.ring ? BS.ringKabelSetzen(d.bild, k.ring, p) : !k.ring && (x.von !== k.von || x.nach !== k.nach) ? BS.kabelFuehren(d.bild, id, x.von, x.nach) : d.bild;
+  bildSetzen(BS.kanteSetzen(basis, id, { ...p, text: x.text || '' }));
 }
 const zeilen = t => String(t || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean);
 const SYMBOLWAHL = () => [...F.MELDERTYPEN.map(([k, t]) => [k, `${k} – ${t}`]), ...P.BHE.filter(([k]) => !F.MELDERTYPEN.some(m => m[0] === k)).map(([k, t, g]) => [k, `${k} – ${t} · ${P.BHE_GRUPPEN[g]}`])];
@@ -129,6 +130,13 @@ A.bsbGeraet = async () => {
   const d = hol(DID);
   const x = await dialog('Gerät aufnehmen', `<div class="raster">${felder([['name', 'Bezeichnung', 'text', { pflicht: true, max: 40 }], ['typ', 'Typ (Kürzel im Kasten)', 'text', { max: 30 }], ['an', 'angeschlossen an', 'wahl', { werte: anWahl(d) }], ['kabel', 'Kabeltyp', 'liste', { werte: KABELLISTE, max: 60 }]], { an: ersteZentrale(d) }, 'bz-')}</div>`, { beiOk: dl => { pflicht(dl); return lesen(dl); } });
   if (x) bildSetzen(BS.geraetHinzu(hol(DID).bild, { ...x, rolle: 'standard' }));
+};
+/** Neues Kabel zwischen zwei Komponenten außerhalb der Ringe (z. B. zusätzliches Bedienteil, Querverbindung) */
+A.bsbKabel = async () => {
+  const d = hol(DID), enden = d.bild.knoten.filter(q => !q.ring).map(q => [q.id, nameVon(q)]);
+  const x = await dialog('Kabel legen', `<div class="raster">${felder([['von', 'Kabel von', 'wahl', { werte: enden, pflicht: true }], ['nach', 'Kabel nach', 'wahl', { werte: enden, pflicht: true }], ['kabel', 'Kabeltyp', 'liste', { werte: KABELLISTE, max: 60 }], ['text', 'Kommentar', 'text', { max: 60 }]], { von: ersteZentrale(d) }, 'bn2-')}</div>`, {
+    okText: 'Legen', beiOk: dl => { pflicht(dl); const v = lesen(dl); BS.kabelNeu(d.bild, v); return v; } });
+  if (x) bildSetzen(BS.kabelNeu(hol(DID).bild, x));
 };
 A.bsbOption = el => {
   const d = hol(DID), id = el.dataset.o === 'cat7' ? 'NETZWERK' : 'PA';
