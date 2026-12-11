@@ -8,6 +8,7 @@ import './wischen.js';     // Reiterwechsel per Wischen (seit 1.5.3)
 import './tasten.js';      // Tasten zum Reiterwechsel unten (seit 1.5.5)
 import { S, hol, liste, speichere, loesche, api, beobachte } from './speicher.js';
 import * as F from './fach.js';
+import * as LE from './leiste.js';
 import * as ST from './stamm.js';
 import { anlageAnsicht, posText } from './anlage.js';
 import { pruefungAnsicht, pruefungStarten } from './pruefung.js';
@@ -34,7 +35,7 @@ let letzterPfad = '', hoeheTimer = 0;
 // ---------------------------------------------------------------- Start
 async function boot() {
   try { await SP.start(); } catch (e) { document.body.innerHTML = `<p class="fehlerseite">Der Speicher dieses Browsers ist nicht verfügbar (${esc(e.message)}). Bitte einen aktuellen Browser verwenden und das private Fenster verlassen.</p>`; return; }
-  await F.katalogLaden(); await F.tabLaden(); wikiLaden();
+  await F.katalogLaden(); await F.tabLaden(); wikiLaden(); LE.starten(document.body);
   if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
   SP.beiAbmeldung(() => anmeldung('Bitte erneut anmelden.'));
   beobachte((ids, quelle) => {
