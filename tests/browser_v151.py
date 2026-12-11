@@ -82,14 +82,15 @@ with sync_playwright() as p:
         if pg.evaluate("async () => { const s = (await import('./js/speicher.js')).S; return !s.laeuft && s.offen === 0; }"): break
         pg.wait_for_timeout(100)
     pg.wait_for_timeout(500); expect(pg.locator("#pwf")).to_be_visible(); m = pg.locator(".seitenmenue")
-    assert m.evaluate("e => e.scrollWidth > e.clientWidth + 50"); letzte = m.locator("a").last; letzte.scroll_into_view_if_needed(); vor = m.evaluate("e => e.scrollLeft"); assert vor > 50
-    letzte.click(); pg.wait_for_timeout(400); m = pg.locator(".seitenmenue"); nach = m.evaluate("e => e.scrollLeft")
-    assert abs(nach - vor) < 30, (vor, nach); gut("Reiter gewählt: die Reiterleiste springt nicht an den Anfang (%d → %d)" % (vor, nach))
+    # seit den Nacharbeiten 1.10.0: Leiste einzeilig, Überzähliges unter „Mehr“ (leiste.js) – gewählter Reiter steht in der Zeile
+    assert m.evaluate("e => e.scrollWidth <= e.clientWidth + 1") and m.locator("details.mehr summary").is_visible(); m.locator("details.mehr summary").click()
+    letzte = m.locator(".mehr-liste a").last; ziel = letzte.text_content(); letzte.click(); pg.wait_for_timeout(500); m = pg.locator(".seitenmenue")
+    assert m.locator(":scope > a.aktiv").text_content() == ziel, ziel; gut("Reiter aus „Mehr“ gewählt: steht danach in der Leiste")
     assert m.evaluate("e => { const a = e.querySelector('.aktiv').getBoundingClientRect(), r = e.getBoundingClientRect(); return a.left >= r.left - 1 && a.right <= r.right + 1; }"); gut("der gewählte Reiter bleibt sichtbar")
     pg.goto(URL + "/#/einstellungen/vorgaben"); pg.wait_for_timeout(300); m = pg.locator(".seitenmenue")
     assert m.evaluate("e => { const a = e.querySelector('.aktiv').getBoundingClientRect(), r = e.getBoundingClientRect(); return a.left >= r.left - 1 && a.right <= r.right + 1; }"); gut("direkt geöffneter Reiter wird in die Leiste geholt")
     assert pg.evaluate("!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)"); gut("beim Öffnen eines Reiters ist kein Textfeld aktiv")
-    pg.focus("#vg-firma"); pg.locator('.seitenmenue a', has_text="Auswahllisten").click(); pg.wait_for_timeout(300)
+    pg.focus("#vg-firma"); a = pg.locator('.seitenmenue a', has_text="Auswahllisten"); (a.is_visible() or pg.locator(".seitenmenue details.mehr summary").click()); a.click(); pg.wait_for_timeout(300)
     assert pg.evaluate("!/INPUT|TEXTAREA/.test(document.activeElement.tagName)"); gut("Reiterwechsel nimmt den Fokus aus dem Textfeld")
     assert pg.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"); gut("Auswahllisten passen auf 390 px")
     b.close()
