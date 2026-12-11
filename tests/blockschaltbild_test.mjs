@@ -169,4 +169,10 @@ const BR = B.bedienteileBild({ bus: [{ name: 'ABF EG' }], ring: true }); t(BR.ka
   const bg = B.geraetHinzu(br, { name: 'Blitzleuchte FSD' }), gid = bg.knoten.at(-1).id; t(!B.blaetter(bg)[0].svg.includes(`>${gid}<`), 'Gerät ohne Typ zeigt nicht die interne Kennung im Kasten');
   const bq = JSON.parse(JSON.stringify(br)); bq.knoten.find(k => k.id === r0.teilnehmer[0]).mg = '1('; bq.knoten.find(k => k.id === r0.teilnehmer[1]).ports = [{ art: '"><img src=x onerror=1>', text: 'x' }];
   t(!wirft(() => B.blaetter(bq)) && !/<img|onerror=1>/.test(B.blaetter(bq)[1].svg), 'beschädigte Daten (MG mit Sonderzeichen, fremde Port-Art): kein Absturz, nichts ungefiltert im SVG'); }
+// Abgesetzte Bedienfelder mit dem BHE-Symbol ABF; Symbol aus dem Typ, wenn er ein BHE-Kürzel ist (Wunsch 11.12.2026, 21:30)
+{ const PL = await import(pathToFileURL(BASIS + '/web/js/plaene.js').href), bd = B.bedienteileBild({ bus: [{ name: 'ABF EG' }] }), sb = B.blaetter(bd)[0].svg;
+  t(B.symbolVon(bd.knoten.find(k => k.rolle === 'bedienteil')) === 'ABF' && sb.includes(PL.BHE_SVG.ABF), 'abgesetztes Bedienteil mit BHE-Symbol ABF');
+  const bb = B.bildAusAnlage(a, [T(1)], {}), g1 = B.geraetHinzu(bb, { name: 'Bedienfeld Pforte', typ: 'ABF' }), g2 = B.geraetHinzu(bb, { name: 'Tableau', typ: 'AT' }), g3 = B.geraetHinzu(bb, { name: 'RWA', typ: 'RWA' }), g4 = B.geraetHinzu(bb, { name: 'Bedienfeld', symbol: 'ABF' });
+  t(B.blaetter(g1)[0].svg.includes(PL.BHE_SVG.ABF) && B.blaetter(g2)[0].svg.includes(PL.BHE_SVG.AT) && B.symbolVon(g3.knoten.at(-1)) === '' && B.blaetter(g3)[0].svg.includes('>RWA<') && g4.knoten.at(-1).symbol === 'ABF' && B.blaetter(g4)[0].svg.includes(PL.BHE_SVG.ABF), 'Gerät mit Typ ABF/AT bekommt das BHE-Symbol; Kasten-Kürzel (RWA) bleiben beschriftete Kästen; Symbol beim Anlegen wählbar');
+  t(B.symbolVon({ rolle: 'standard', typ: 'FSD', id: 'FSD' }) === '' && B.symbolVon({ rolle: 'melder', typ: 'L' }) !== 'ABF', 'Standardteile (FSD) bleiben Kästen'); }
 console.log(`Blockschaltbild: ${ok} bestanden, ${nok} fehlgeschlagen`); process.exit(nok ? 1 : 0);

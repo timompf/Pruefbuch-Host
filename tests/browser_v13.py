@@ -161,7 +161,7 @@ with sync_playwright() as p:
     expect(pg.locator("#sainfo .fehler", has_text="Passwort ist falsch")).to_be_visible(timeout=20000)
     pg.locator("#sa-pw").fill("Test-Passwort1!"); pg.click("text=Prüfen")
     expect(pg.locator("#sainfo", has_text="2 Anlagen")).to_be_visible(timeout=20000)
-    pg.click("#sajetzt"); expect(pg.locator("#sainfo .ok", has_text="Übernommen")).to_be_visible(timeout=20000); time.sleep(2)
+    pg.click("#sajetzt"); expect(pg.locator("#sainfo .ok, .toast", has_text="Übernommen").first).to_be_visible(timeout=20000); time.sleep(2)   # Meldung in der Karte oder als Hinweis (die Karte wird beim Abgleich neu gezeichnet)
     pg.goto(URL + "/#/qr/ABCDEFGHJKLMNPQR"); time.sleep(0.8)
     expect(pg.locator(".pfad", has_text="Verwaltung Ihmeplatz")).to_be_visible()
     pg.goto(URL + "/#/anlage/sa-a1/technik/gruppen"); expect(pg.locator("td", has_text="Flur EG")).to_be_visible()

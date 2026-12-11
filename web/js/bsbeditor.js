@@ -130,7 +130,7 @@ A.bsbModul = async () => {
 };
 A.bsbGeraet = async () => {
   const d = hol(DID);
-  const x = await dialog('Gerät aufnehmen', `<div class="raster">${felder([['name', 'Bezeichnung', 'text', { pflicht: true, max: 40 }], ['typ', 'Typ (Kürzel im Kasten)', 'text', { max: 30 }], ['an', 'angeschlossen an', 'wahl', { werte: anWahl(d) }], ['kabel', 'Kabeltyp', 'liste', { werte: KABELLISTE, max: 60 }]], { an: ersteZentrale(d) }, 'bz-')}</div>`, { beiOk: dl => { pflicht(dl); return lesen(dl); } });
+  const x = await dialog('Gerät aufnehmen', `<div class="raster">${felder([['name', 'Bezeichnung', 'text', { pflicht: true, max: 40 }], ['symbol', 'Symbol (z. B. ABF – Abgesetztes Bedienfeld)', 'wahl', { werte: SYMBOLWAHL() }], ['typ', 'Typ (Kürzel im Kasten, wenn kein Symbol gewählt ist)', 'text', { max: 30 }], ['an', 'angeschlossen an', 'wahl', { werte: anWahl(d) }], ['kabel', 'Kabeltyp', 'liste', { werte: KABELLISTE, max: 60 }]], { an: ersteZentrale(d) }, 'bz-')}</div>`, { beiOk: dl => { pflicht(dl); return lesen(dl); } });
   if (x) bildSetzen(BS.geraetHinzu(bildVon(hol(DID)), { ...x, rolle: 'standard' }));
 };
 /** Neues Kabel zwischen zwei Komponenten außerhalb der Ringe (z. B. zusätzliches Bedienteil, Querverbindung) */
