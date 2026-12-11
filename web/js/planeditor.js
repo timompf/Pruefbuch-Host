@@ -14,7 +14,12 @@ export const markerVon = planId => liste('marker', m => m.plan === planId);
 /** Melder für die Auswahl am Marker: Anlage plus Entwurf einer IBN (geprueft: Set geprüfter Schlüssel) – setzt ibn.js */
 let KONTEXT = { melder: aid => F.melderVon(hol(aid)).map(m => ({ key: m.key, art: m.art, ort: m.ort })), geprueft: () => new Set(), pid: '' };
 export const kontextSetzen = k => { KONTEXT = { ...KONTEXT, ...k }; };
-const ZUSTAND = { r: 0.7, dunkel: 0, ebene: 'melder', setzen: false, mg: '', nurUngeprueft: false, eigeneAus: false, seite: 1, darstellung: 'symbol', aus: new Set(), vorgang: '' };
+const ZUSTAND = { r: 0.7, dunkel: 0, ebene: 'melder', setzen: false, mg: '', nurUngeprueft: false, eigeneAus: false, seite: 1, darstellung: 'symbol', aus: new Set(), vorgang: '',
+  zoom: 1, beschr: 'nr', mitte: null,
+  vor: { typ: '', mg: '', nr: '', zaehlen: 'nr', zusatz: '', direkt: true } };   // Voreinstellungen neuer Melder-Marker (Wunsch 11.12.2026)
+const ZOOM = [1, 1.5, 2, 3, 4, 6, 8];
+const vorText = () => { const V = ZUSTAND.vor; return [V.typ || 'Typ fragen', V.mg && V.nr ? `${V.mg}/${V.nr}` : 'ohne MG/Nr.', { nr: 'Nr. + 1', mg: 'MG + 1', aus: '' }[V.zaehlen], V.direkt && V.typ ? 'ohne Rückfrage' : 'mit Rückfrage'].filter(Boolean).join(' · '); };
+const zoomGrenze = z => Math.min(8, Math.max(1, Math.round(z * 100) / 100));
 
 /** Bibliothek: Liste der Pläne einer Anlage, Hochladen (PDF wird am Server in Seitenbilder gewandelt) */
 export function planBibliothek(el, aid, { rueck = '' } = {}) {
@@ -63,18 +68,30 @@ export async function planAnsicht(el, planId, o = {}) {
     <div class="titelzeile"><h1>${esc(p.name)} ${p.gesperrt ? '<span class="marke grau">Planstand (nicht bearbeitbar)</span>' : ''}</h1><div class="knopfreihe">${n > 1 ? `<button class="b" data-a="plSeite" data-d="-1" ${ZUSTAND.seite <= 1 ? 'disabled' : ''}>‹</button><span>Seite ${ZUSTAND.seite} / ${n}</span><button class="b" data-a="plSeite" data-d="1" ${ZUSTAND.seite >= n ? 'disabled' : ''}>›</button>` : ''}</div></div>
     <div class="werkzeug planwerkzeug">
       <label>Plan abdunkeln <input type="range" id="pl-dunkel" min="0" max="80" value="${ZUSTAND.dunkel}" data-i="plDunkel"></label>
-      ${ed ? `<label class="check"><input type="checkbox" id="pl-setzen" data-c="plSetzen" ${ZUSTAND.setzen ? 'checked' : ''}> Marker setzen</label><select id="pl-ebene" data-c="plEbene" title="Ebene neuer Marker">${EB.map(e => `<option value="${esc(e.id)}" ${ZUSTAND.ebene === e.id ? 'selected' : ''}>${esc(e.name)}</option>`).join('')}</select>
-      <select id="pl-darstellung" data-c="plDarstellung" title="Darstellung neuer Marker">${Object.entries(P.DARSTELLUNG).map(([k, t]) => `<option value="${k}" ${ZUSTAND.darstellung === k ? 'selected' : ''}>${t}</option>`).join('')}</select>` : ''}
-      <label>MG <input id="pl-mg" size="4" inputmode="numeric" value="${esc(ZUSTAND.mg)}" data-c="plMg"></label>
+      <span class="zoomwahl"><button class="b klein" data-a="plZoom" data-d="-1" title="Verkleinern" ${ZUSTAND.zoom <= 1 ? 'disabled' : ''}>−</button><span id="pl-zoomwert">${Math.round(ZUSTAND.zoom * 100)} %</span><button class="b klein" data-a="plZoom" data-d="1" title="Vergrößern" ${ZUSTAND.zoom >= 8 ? 'disabled' : ''}>＋</button>${ZUSTAND.zoom > 1 ? '<button class="b klein" data-a="plZoom" data-d="0" title="Ganzen Plan zeigen">Einpassen</button>' : ''}</span>
+      <label>Beschriftung <select id="pl-beschr" data-c="plBeschr">${Object.entries(P.BESCHRIFTUNG).map(([k, t]) => `<option value="${k}" ${ZUSTAND.beschr === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+      <label>MG <input id="pl-mg" size="4" inputmode="numeric" value="${esc(ZUSTAND.mg)}" data-c="plMg" title="nur diese Meldegruppe zeigen"></label>
       <label class="check"><input type="checkbox" id="pl-ungeprueft" data-c="plUngeprueft" ${ZUSTAND.nurUngeprueft ? 'checked' : ''}> nur ungeprüfte</label>
       <label class="check"><input type="checkbox" id="pl-eigene" data-c="plEigene" ${ZUSTAND.eigeneAus ? 'checked' : ''}> Meine Marker aus</label></div>
-    <div class="werkzeug" id="pl-ebenen"><b>Ebenen${ZUSTAND.vorgang ? ' dieser Phase' : ''}:</b> ${EB.map(e => `<label class="check" title="${esc(P.EBENENARTEN[e.art])}"><input type="checkbox" data-c="plEbeneAn" data-id="${esc(e.id)}" ${ZUSTAND.aus.has(e.id) ? '' : 'checked'}> <span class="farbpunkt" style="background:${esc(e.farbe || '#888')}"></span> ${esc(e.name)}</label>`).join(' ')}
+    ${ed ? `<div class="werkzeug planwerkzeug" id="pl-vor"><label class="check"><input type="checkbox" id="pl-setzen" data-c="plSetzen" ${ZUSTAND.setzen ? 'checked' : ''}> Marker setzen</label>
+      <label>Ebene <select id="pl-ebene" data-c="plEbene" title="Ebene neuer Marker">${EB.map(e => `<option value="${esc(e.id)}" ${ZUSTAND.ebene === e.id ? 'selected' : ''}>${esc(e.name)}</option>`).join('')}</select></label>
+      <details id="pl-vmelder" class="planvor" ${(P.artVon(p, ZUSTAND.ebene) || ZUSTAND.ebene) === 'melder' ? '' : 'hidden'} ${ZUSTAND.vorOffen ?? innerWidth > 700 ? 'open' : ''}><summary>Voreinstellungen <b id="pl-vsum">${esc(vorText())}</b></summary><label>Meldertyp <select id="pl-vtyp" data-c="plVor" data-k="typ"><option value="">– bei jedem Marker fragen –</option>${F.MELDERTYPEN.map(([k, t]) => `<option value="${esc(k)}" ${ZUSTAND.vor.typ === k ? 'selected' : ''}>${esc(k)} – ${esc(t)}</option>`).join('')}</select></label>
+      <label>MG <input id="pl-vmg" size="3" inputmode="numeric" value="${esc(ZUSTAND.vor.mg)}" data-c="plVor" data-k="mg"></label><label>Nr. <input id="pl-vnr" size="3" inputmode="numeric" value="${esc(ZUSTAND.vor.nr)}" data-c="plVor" data-k="nr"></label>
+      <label>danach <select id="pl-vzaehlen" data-c="plVor" data-k="zaehlen">${[['nr', 'Nr. + 1'], ['mg', 'MG + 1'], ['aus', 'gleich lassen']].map(([k, t]) => `<option value="${k}" ${ZUSTAND.vor.zaehlen === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+      <label>Zusatz <select id="pl-vzusatz" data-c="plVor" data-k="zusatz">${P.ZUSATZ.map(([k, t]) => `<option value="${k}" ${ZUSTAND.vor.zusatz === k ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
+      <label title="Wie neue Melder-Marker gezeichnet werden">Darstellung <select id="pl-darstellung" data-c="plDarstellung">${Object.entries(P.DARSTELLUNG).map(([k, t]) => `<option value="${k}" ${ZUSTAND.darstellung === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+      <label class="check" title="Mit Meldertyp: Antippen setzt den Marker sofort mit diesen Angaben"><input type="checkbox" id="pl-vdirekt" data-c="plVor" data-k="direkt" ${ZUSTAND.vor.direkt ? 'checked' : ''}> ohne Rückfrage setzen</label></details></div>` : ''}
+    <div class="werkzeug" id="pl-ebenen"><b>Ebenen${ZUSTAND.vorgang ? ' dieser Phase' : ''}:</b> ${EB.map(e => `<span class="ebenenwahl"><label class="check" title="${esc(P.EBENENARTEN[e.art])}"><input type="checkbox" data-c="plEbeneAn" data-id="${esc(e.id)}" ${ZUSTAND.aus.has(e.id) ? '' : 'checked'}> <span class="farbpunkt" style="background:${esc(e.farbe || '#888')}"></span> ${esc(e.name)}</label>${ed ? `<button class="b klein ohnerand" data-a="plEbeneWeg" data-plan="${esc(planId)}" data-id="${esc(e.id)}" title="Ebene „${esc(e.name)}“ löschen" aria-label="Ebene ${esc(e.name)} löschen">×</button>` : ''}</span>`).join(' ')}
       ${ed ? `<button class="b klein" data-a="plEbeneNeu" data-plan="${esc(planId)}">＋ Ebene</button>` : ''}</div>
-    <div class="planflaeche" id="pl-flaeche" data-plan="${esc(planId)}"><img id="pl-bild" alt="Plan" draggable="false" style="opacity:${(100 - ZUSTAND.dunkel) / 100}"><svg id="pl-svg" viewBox="0 0 1000 ${Math.round(1000 * ZUSTAND.r)}">${sicht.map(m => markerSvg(m, m === ziel, geprueft)).join('')}</svg></div>
-    <p class="mut klein">${sicht.length} von ${M.length} Markern sichtbar. ${ed ? 'Marker antippen für Details, ziehen zum Verschieben.' : ''}</p>`;
+    <div class="planflaeche" id="pl-flaeche" data-plan="${esc(planId)}"><div class="planinhalt" id="pl-inhalt" style="width:${ZUSTAND.zoom * 100}%"><img id="pl-bild" alt="Plan" draggable="false" style="opacity:${(100 - ZUSTAND.dunkel) / 100}"><svg id="pl-svg" viewBox="0 0 1000 ${Math.round(1000 * ZUSTAND.r)}">${sicht.map(m => markerSvg(m, m === ziel, geprueft)).join('')}</svg></div></div>
+    <p class="mut klein">${sicht.length} von ${M.length} Markern sichtbar. ${ed ? 'Marker antippen für Details, ziehen zum Verschieben.' : ''} Zoomen: ＋/−, zwei Finger oder Strg + Mausrad; verschieben durch Ziehen auf dem Plan.</p>
+    ${notizListe(sicht)}`;
   const sid = (p.seiten || [])[ZUSTAND.seite - 1];
   if (sid) dateiUrl(sid).then(u => { const i = $('#pl-bild'); if (!i) return; i.onload = () => { const r = i.naturalHeight / i.naturalWidth; if (r > 0 && Math.abs(r - ZUSTAND.r) > 0.001) { ZUSTAND.r = r; UI.neuZeichnen(); } }; i.src = u; }).catch(() => { const i = $('#pl-bild'); if (i) i.alt = 'Seite nicht verfügbar (offline)'; });
+  const fl = $('#pl-flaeche');
+  $('#pl-vmelder')?.addEventListener('toggle', e => { ZUSTAND.vorOffen = e.target.open; });
   if (ziel) setTimeout(() => $(`[data-marker="${ziel.id}"]`)?.scrollIntoView?.({ block: 'center', inline: 'center' }), 50);
+  else if (ZUSTAND.mitte && fl) { const { cx, cy } = ZUSTAND.mitte; ZUSTAND.mitte = null; requestAnimationFrame(() => { fl.scrollLeft = cx * fl.scrollWidth - fl.clientWidth / 2; fl.scrollTop = cy * fl.scrollHeight - fl.clientHeight / 2; }); }
   binden(planId, ed);
 }
 let FARBEN = {};
@@ -93,16 +110,50 @@ function markerSvg(m, hervor, geprueft) {
   else if (m.darstellung === 'ring') g = `<circle r="12" class="ringmarke"/><text y="4" text-anchor="middle" font-size="11">${esc(nr)}</text>`;
   else if (m.darstellung === 'original') g = `<circle r="7" fill="${esc(m.farbe || '#c62828')}" stroke="#fff" stroke-width="2"/>`;
   else g = `<g transform="translate(-12,-12)" class="symbol">${P.symbolFuer(m.symbol || m.typ)}</g>`;
-  return `<g class="${cls}" data-marker="${esc(m.id)}" transform="translate(${x},${y})"><title>${esc(t)}</title>${hervor ? '<circle r="22" class="hervorring"/>' : ''}${g}</g>`;
+  const B = P.beschriftung(m, ZUSTAND.beschr), k = Math.round(1000 / Math.sqrt(ZUSTAND.zoom)) / 1000;   // Marker wachsen beim Zoomen nur mäßig mit
+  const lab = B.zeilen.map((z, i) => `<text x="15" y="${i * 13 - (B.zeilen.length - 1) * 6.5 + 4}" class="mlabel${i ? ' mnotiz' : ''}">${esc(z)}</text>`).join('');
+  return `<g class="${cls}" data-marker="${esc(m.id)}" transform="translate(${x},${y}) scale(${k})"><title>${esc(t)}</title>${hervor ? '<circle r="22" class="hervorring"/>' : ''}${g}${lab}</g>`;
+}
+/** Notizen der sichtbaren Marker in voller Länge unter dem Plan (gekürzte Beschriftungen) */
+function notizListe(sicht) {
+  if (ZUSTAND.beschr === 'aus') return '';
+  const N = sicht.filter(m => String(m.notiz || '').trim() && !['frei', 'datei'].includes(m.art || m.ebene));
+  if (!N.length) return '';
+  const L = N.map(m => [m, P.beschriftung(m, 'alles', 24)]).sort((a, b) => String(a[0].ref || '').localeCompare(String(b[0].ref || ''), 'de', { numeric: true }));
+  return `<details class="notizliste" ${L.some(([, b]) => b.gekuerzt) ? 'open' : ''}><summary>Notizen auf dieser Seite (${N.length})</summary><ul>${L.map(([m]) => `<li><a href="javascript:void 0" data-a="plMarkerZeigen" data-id="${esc(m.id)}">${esc(m.ref || (FARBEN[m.ebene] || {}).name || 'Notiz')}</a> ${esc(m.notiz)}</li>`).join('')}</ul></details>`;
 }
 function binden(planId, ed) {
   const svg = $('#pl-svg'); if (!svg) return;
   const pos = e => { const r = svg.getBoundingClientRect(); return { x: Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), y: Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)) }; };
-  let zieh = null, bewegt = false;
-  svg.addEventListener('pointerdown', e => { const g = e.target.closest('[data-marker]'); if (!g || !ed) return; zieh = g; bewegt = false; svg.setPointerCapture?.(e.pointerId); });
-  svg.addEventListener('pointermove', e => { if (!zieh) return; const p = pos(e); bewegt = true; zieh.setAttribute('transform', `translate(${p.x * 1000},${p.y * 1000 * ZUSTAND.r})`); });
+  let zieh = null, bewegt = false, schieb = null, zwei = null; const fl = $('#pl-flaeche'), inh = $('#pl-inhalt'), Z = new Map();
+  const abstand = () => { const [a, b] = [...Z.values()]; return Math.hypot(a.x - b.x, a.y - b.y) || 1; };
+  const zoomSetzen = (z, mx, my) => {   // z um den Punkt (mx, my) im Fenster der Planfläche; ohne Neuzeichnen (Gesten)
+    const r = fl.getBoundingClientRect(), px = (fl.scrollLeft + mx - r.left) / fl.scrollWidth, py = (fl.scrollTop + my - r.top) / fl.scrollHeight;
+    inh.style.width = z * 100 + '%'; ZUSTAND.zoom = z; const w = $('#pl-zoomwert'); if (w) w.textContent = Math.round(z * 100) + ' %';
+    fl.scrollLeft = px * fl.scrollWidth - (mx - r.left); fl.scrollTop = py * fl.scrollHeight - (my - r.top);
+  };
+  const neuMitZoom = () => { ZUSTAND.mitte = { cx: (fl.scrollLeft + fl.clientWidth / 2) / fl.scrollWidth, cy: (fl.scrollTop + fl.clientHeight / 2) / fl.scrollHeight }; UI.neuZeichnen(); };
+  fl?.addEventListener('wheel', e => { if (!e.ctrlKey) return; e.preventDefault(); zoomSetzen(zoomGrenze(ZUSTAND.zoom * (e.deltaY < 0 ? 1.15 : 1 / 1.15)), e.clientX, e.clientY); clearTimeout(fl._t); fl._t = setTimeout(neuMitZoom, 250); }, { passive: false });
+  svg.addEventListener('pointerdown', e => {
+    Z.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (Z.size === 2) { zieh = null; schieb = null; zwei = { d: abstand(), z: ZUSTAND.zoom }; return; }   // zwei Finger: zoomen
+    svg.setPointerCapture?.(e.pointerId);
+    const g = e.target.closest('[data-marker]');
+    if (g && ed) { zieh = g; bewegt = false; return; }
+    schieb = { x: e.clientX, y: e.clientY, sl: fl.scrollLeft, st: fl.scrollTop, bewegt: false };
+  });
+  svg.addEventListener('pointermove', e => {
+    if (Z.has(e.pointerId)) Z.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (zwei && Z.size === 2) { const [a, b] = [...Z.values()]; zoomSetzen(zoomGrenze(zwei.z * abstand() / zwei.d), (a.x + b.x) / 2, (a.y + b.y) / 2); return; }
+    if (zieh) { const p = pos(e); bewegt = true; zieh.setAttribute('transform', `translate(${p.x * 1000},${p.y * 1000 * ZUSTAND.r}) scale(${Math.round(1000 / Math.sqrt(ZUSTAND.zoom)) / 1000})`); return; }
+    if (schieb) { const dx = e.clientX - schieb.x, dy = e.clientY - schieb.y; if (!schieb.bewegt && Math.hypot(dx, dy) < 6) return; schieb.bewegt = true; fl.scrollLeft = schieb.sl - dx; fl.scrollTop = schieb.st - dy; }
+  });
+  const ende = e => { Z.delete(e.pointerId); if (zwei) { if (!Z.size) { zwei = null; neuMitZoom(); } return true; } return false; };
+  svg.addEventListener('pointercancel', e => { ende(e); zieh = null; schieb = null; });
   svg.addEventListener('pointerup', e => {
+    if (ende(e)) return;
     if (zieh) { const id = zieh.dataset.marker, p = pos(e); const g = zieh; zieh = null; if (bewegt) { const m = hol(id); speichere('marker', id, P.verschieben(m, p.x, p.y)); return; } markerDetails(g.dataset.marker); return; }
+    const s0 = schieb; schieb = null; if (s0?.bewegt) return;
     if (e.target.closest('[data-marker]')) { markerDetails(e.target.closest('[data-marker]').dataset.marker); return; }
     if (ed && ZUSTAND.setzen) { const p = pos(e); markerNeu(planId, p.x, p.y); }
   });
@@ -113,21 +164,34 @@ async function markerNeu(planId, x, y) {
   const MA = art === 'mangel' ? liste('mangel', m => (m.anlage === p.anlage || (p.objekt && hol(m.anlage)?.objekt === p.objekt)) && F.istOffen(m)) : [];
   let DT = [];
   if (art === 'datei') { try { DT = ((await dateienListe(p.anlage)).liste || []).filter(f => f.kat !== 'Plan'); } catch (e) { toast('Dateien lassen sich nur mit Verbindung zum Server wählen.', 'fehler'); return; } }
+  const V = ZUSTAND.vor;
+  /** Melder-Marker bilden und speichern; der Melder muss noch nicht angelegt sein (Wunsch 11.12.2026). Danach MG oder Nr. weiterzählen. */
+  const melderSetzen = v => {
+    const ref = P.meldeRef(v.mg, v.nr);
+    if (ref && markerVon(planId).some(m => m.ref === ref && (m.art || m.ebene) === 'melder')) throw new Error(`Für Melder ${ref} liegt schon ein Marker auf diesem Plan – verschiebe ihn statt einen zweiten zu setzen.`);
+    const m = P.markerBilden({ plan: planId, anlage: p.anlage, seite: ZUSTAND.seite, x, y, ebene, darstellung: ZUSTAND.darstellung, typ: v.typ, zusatz: v.zusatz, notiz: v.notiz, ref, von: S.benutzer.name }, art);
+    const id = speichere('marker', null, m);
+    Object.assign(V, P.weiterzaehlen({ mg: v.mg, nr: v.nr }, V.zaehlen), { typ: v.typ, zusatz: v.zusatz || '' });
+    return id;
+  };
+  if (art === 'melder' && V.direkt && V.typ) {
+    try { melderSetzen({ ...V, notiz: '' }); } catch (e) { toast(e.message, 'fehler'); return; }
+    UI.neuZeichnen(); return;
+  }
   const F_ = art === 'aufgabe' ? [['ref', 'Aufgabe', 'wahl', { werte: AU.map(x => [x.id, x.titel]), pflicht: true }], ['notiz', 'Notiz', 'text', { max: 200 }]]
     : art === 'mangel' ? [['ref', 'Mangel', 'wahl', { werte: MA.map(m => [m.id, `${F.mangelOrt(m)}: ${m.text}`]), pflicht: true }], ['notiz', 'Notiz', 'text', { max: 200 }]]
     : art === 'datei' ? [['ref', 'Foto / Dokument', 'wahl', { werte: DT.map(f => [f.id, `${f.name} (${f.kat || ''})`]), pflicht: true }]]
     : art === 'frei' ? [['notiz', 'Text', 'text', { pflicht: true, max: 80 }]]
-    : art === 'melder' ? [['ref', 'Melder (MG/Nr., leer = frei ohne Melder)', 'liste', { werte: ML.map(m => m.key) }], ['typ', 'Vorgesehener Meldertyp', 'wahl', { werte: F.MELDERTYPEN.map(([k, t]) => [k, `${k} – ${t}`]), pflicht: true }], ['zusatz', 'Zusatz', 'wahl', { werte: P.ZUSATZ.slice(1) }], ['notiz', 'Notiz', 'text', { max: 200 }]]
+    : art === 'melder' ? [['mg', 'Meldegruppe', 'zahl', { std: V.mg, hilfe: 'leer lassen = Marker ohne Melder' }], ['nr', 'Meldernummer', 'zahl', { std: V.nr }], ['typ', 'Vorgesehener Meldertyp', 'wahl', { werte: F.MELDERTYPEN.map(([k, t]) => [k, `${k} – ${t}`]), pflicht: true, std: V.typ }], ['zusatz', 'Zusatz', 'wahl', { werte: P.ZUSATZ.slice(1), std: V.zusatz }], ['notiz', 'Notiz', 'text', { max: 200 }]]
     : art === 'messpunkt' ? [['nr', 'Messpunkt-Nr.', 'zahl', { pflicht: true, std: ZUSTAND.vorNr || String(Math.max(0, ...markerVon(planId).filter(m => m.ebene === 'messpunkt').map(m => +m.nr || 0)) + 1) }], ['notiz', 'Ort / Notiz', 'text', { max: 200 }]]
     : [['notiz', 'Notiz', 'textlang', { pflicht: true }]];
   const ok = await dialog(`${eb.name || P.EBENENARTEN[art]}: Marker setzen`, `<div class="raster">${felder(F_, {}, 'mk-')}</div>`, {
     beiOk: d => {
-      pflicht(d); const v = lesen(d), mel = art === 'melder' && v.ref && ML.find(m => m.key === v.ref.replace(/\s+/g, ''));
-      if (art === 'melder' && v.ref && !mel) throw new Error(`Melder ${v.ref} gibt es nicht (Schreibweise MG/Nr., z. B. 3/12).`);
+      pflicht(d); const v = lesen(d);
+      if (art === 'melder') return melderSetzen(v);
       if (art === 'datei') v.notiz = (DT.find(f => f.id === v.ref) || {}).name || '';
-      if (mel && markerVon(planId).some(m => m.ref === mel.key)) throw new Error(`Für Melder ${mel.key} liegt schon ein Marker auf diesem Plan – verschiebe ihn statt einen zweiten zu setzen.`);
       if (art === 'messpunkt' && markerVon(planId).some(m => (m.art || m.ebene) === 'messpunkt' && String(m.nr) === String(v.nr) && (m.pruefung || '') === (ZUSTAND.vorPruefung || ''))) throw new Error(`Messpunkt ${v.nr} liegt schon auf diesem Plan.`);
-      const m = P.markerBilden({ plan: planId, anlage: p.anlage, seite: ZUSTAND.seite, x, y, ebene, darstellung: ZUSTAND.darstellung, ...v, ref: art === 'melder' ? mel?.key || '' : v.ref || '', von: S.benutzer.name }, art);
+      const m = P.markerBilden({ plan: planId, anlage: p.anlage, seite: ZUSTAND.seite, x, y, ebene, darstellung: ZUSTAND.darstellung, ...v, ref: v.ref || '', von: S.benutzer.name }, art);
       if (art === 'messpunkt' && ZUSTAND.vorPruefung) m.pruefung = ZUSTAND.vorPruefung;
       const id = speichere('marker', null, m); ZUSTAND.vorNr = ''; return id;
     }
@@ -136,10 +200,16 @@ async function markerNeu(planId, x, y) {
 }
 async function markerDetails(id) {
   const m = hol(id); if (!m) return; const ed = F.darf(1) && !hol(m.plan)?.gesperrt, art = m.art || m.ebene, offenbar = ['aufgabe', 'mangel', 'datei'].includes(art) && m.ref;
-  const ok = await dialog(`${(FARBEN[m.ebene] || {}).name || P.EBENENARTEN[art] || ''}${art === 'melder' && m.ref ? ' ' + m.ref : bezugText(m) ? ': ' + bezugText(m) : ''}`, `<dl class="daten">${m.typ ? `<dt>Meldertyp</dt><dd>${esc(F.melderTypName(m.typ))} (${esc(m.typ)})</dd>` : ''}${m.zusatz ? `<dt>Zusatz</dt><dd>${esc((P.ZUSATZ.find(z => z[0] === m.zusatz) || [0, m.zusatz])[1])}</dd>` : ''}${m.notiz ? `<dt>Notiz</dt><dd>${esc(m.notiz)}</dd>` : ''}<dt>Gesetzt von</dt><dd>${esc(m.von || '')}</dd></dl>
-    ${ed ? `<div class="raster">${felder([...(art === 'melder' ? [['darstellung', 'Darstellung', 'wahl', { werte: Object.entries(P.DARSTELLUNG) }]] : []), ...(art === 'melder' ? [['symbol', 'Symbol tauschen', 'wahl', { werte: [...F.MELDERTYPEN.map(([k, t]) => [k, `${k} – ${t}${P.bheKuerzel(k) && P.bheKuerzel(k) !== k ? ` (BHE ${P.bheKuerzel(k)})` : ''}`]), ...P.BHE.filter(([k]) => !F.MELDERTYPEN.some(m => m[0] === k)).map(([k, t, g]) => [k, `${k} – ${t} · ${P.BHE_GRUPPEN[g]}`])] }], ['farbe', 'Farbe (Original)', 'text', { max: 9, platz: '#c62828' }]] : []), ['notiz', 'Notiz', 'text', { max: 200 }]], { darstellung: m.darstellung, symbol: m.symbol || m.typ, farbe: m.farbe, notiz: m.notiz }, 'md-')}</div>` : ''}`, {
+  const fehlt = art === 'melder' && m.ref && !KONTEXT.melder(m.anlage || hol(m.plan)?.anlage).some(x => x.key === m.ref), T = P.meldeTeile(m.ref);
+  const ok = await dialog(`${(FARBEN[m.ebene] || {}).name || P.EBENENARTEN[art] || ''}${art === 'melder' && m.ref ? ' ' + m.ref : bezugText(m) ? ': ' + bezugText(m) : ''}`, `<dl class="daten">${m.typ ? `<dt>Meldertyp</dt><dd>${esc(F.melderTypName(m.typ))} (${esc(m.typ)})</dd>` : ''}${m.zusatz ? `<dt>Zusatz</dt><dd>${esc((P.ZUSATZ.find(z => z[0] === m.zusatz) || [0, m.zusatz])[1])}</dd>` : ''}${m.notiz ? `<dt>Notiz</dt><dd>${esc(m.notiz)}</dd>` : ''}${fehlt ? '<dt>Melder</dt><dd>noch nicht angelegt – der Marker wird verknüpft, sobald es den Melder gibt</dd>' : ''}<dt>Gesetzt von</dt><dd>${esc(m.von || '')}</dd></dl>
+    ${ed ? `<div class="raster">${felder([...(art === 'melder' ? [['mg', 'Meldegruppe', 'zahl'], ['nr', 'Meldernummer', 'zahl'], ['typ', 'Meldertyp', 'wahl', { werte: F.MELDERTYPEN.map(([k, t]) => [k, `${k} – ${t}`]) }], ['darstellung', 'Darstellung', 'wahl', { werte: Object.entries(P.DARSTELLUNG) }]] : []), ...(art === 'melder' ? [['symbol', 'Symbol tauschen', 'wahl', { werte: [...F.MELDERTYPEN.map(([k, t]) => [k, `${k} – ${t}${P.bheKuerzel(k) && P.bheKuerzel(k) !== k ? ` (BHE ${P.bheKuerzel(k)})` : ''}`]), ...P.BHE.filter(([k]) => !F.MELDERTYPEN.some(m => m[0] === k)).map(([k, t, g]) => [k, `${k} – ${t} · ${P.BHE_GRUPPEN[g]}`])] }], ['farbe', 'Farbe (Original)', 'text', { max: 9, platz: '#c62828' }]] : []), ['notiz', 'Notiz', 'text', { max: 200 }]], { ...T, typ: m.typ, darstellung: m.darstellung, symbol: m.symbol || m.typ, farbe: m.farbe, notiz: m.notiz }, 'md-')}</div>` : ''}`, {
     knoepfe: `${offenbar ? '<button class="b" value="oeffnen">Öffnen</button>' : ''}${art === 'messpunkt' && m.pruefung ? '<button class="b" value="liste">Zur Messliste</button>' : ''}${ed ? '<button class="b gefahr" value="weg">Entfernen</button><button type="button" class="b" data-zu>Schließen</button><button class="b primaer" value="ok">Speichern</button>' : '<button class="b primaer" value="zu">Schließen</button>'}`,
-    beiOk: d => { const v = lesen(d); speichere('marker', id, { darstellung: v.darstellung || m.darstellung || 'symbol', ...(art === 'melder' ? { symbol: v.symbol || '', farbe: v.farbe || '' } : {}), notiz: v.notiz || '' }); }
+    beiOk: d => {
+      const v = lesen(d), ref = art === 'melder' ? P.meldeRef(v.mg, v.nr) : null;
+      if (ref && ref !== m.ref && markerVon(m.plan).some(x => x.id !== id && x.ref === ref && (x.art || x.ebene) === 'melder')) throw new Error(`Für Melder ${ref} liegt schon ein Marker auf diesem Plan.`);
+      if (art === 'melder' && v.farbe && !/^#[0-9a-f]{6}$/i.test(v.farbe)) throw new Error('Farbe als #rrggbb angeben.');
+      speichere('marker', id, { darstellung: v.darstellung || m.darstellung || 'symbol', ...(art === 'melder' ? { ref, typ: v.typ || m.typ, symbol: v.symbol && v.symbol !== v.typ ? v.symbol : '', farbe: v.farbe || '' } : {}), notiz: v.notiz || '' });
+    }
   });
   if (ok === 'oeffnen') return bezugOeffnen(m);
   if (ok === 'liste') { (await import('./messungui.js')).zurZeile(m.pruefung, m.nr); return; }
@@ -149,7 +219,7 @@ async function markerDetails(id) {
 A.plSeite = el => { ZUSTAND.seite += +el.dataset.d; UI.neuZeichnen(); };
 A.plDunkel = el => { ZUSTAND.dunkel = +el.value; const i = $('#pl-bild'); if (i) i.style.opacity = (100 - ZUSTAND.dunkel) / 100; };
 A.plSetzen = el => { ZUSTAND.setzen = el.checked; };
-A.plEbene = el => { ZUSTAND.ebene = el.value; };
+A.plEbene = el => { ZUSTAND.ebene = el.value; const p = hol($('#pl-flaeche')?.dataset.plan), v = $('#pl-vmelder'); if (v) v.hidden = (P.artVon(p, el.value) || el.value) !== 'melder'; };
 A.plEbeneAn = el => { if (el.checked) ZUSTAND.aus.delete(el.dataset.id); else ZUSTAND.aus.add(el.dataset.id); UI.neuZeichnen(); };
 /** 1.9.0: Ebene frei anlegen (Name, Farbe, Art, optional Phase) */
 A.plEbeneNeu = async el => {
@@ -169,6 +239,25 @@ async function bezugOeffnen(m) {
   else toast('Der verknüpfte Eintrag ist nicht verfügbar.', 'fehler');
 }
 A.plDarstellung = el => { ZUSTAND.darstellung = el.value; };
+A.plVor = el => { const k = el.dataset.k; ZUSTAND.vor[k] = el.type === 'checkbox' ? el.checked : el.value.trim(); const t = $('#pl-vsum'); if (t) t.textContent = vorText(); };
+A.plBeschr = el => { ZUSTAND.beschr = el.value; UI.neuZeichnen(); };
+A.plZoom = el => {
+  const d = +el.dataset.d, z = ZUSTAND.zoom, fl = $('#pl-flaeche');
+  ZUSTAND.zoom = d === 0 ? 1 : d > 0 ? (ZOOM.find(x => x > z + 0.01) || 8) : ([...ZOOM].reverse().find(x => x < z - 0.01) || 1);
+  if (fl) ZUSTAND.mitte = { cx: (fl.scrollLeft + fl.clientWidth / 2) / fl.scrollWidth, cy: (fl.scrollTop + fl.clientHeight / 2) / fl.scrollHeight };
+  UI.neuZeichnen();
+};
+A.plMarkerZeigen = el => markerDetails(el.dataset.id);
+/** Ebene löschen (eigene und feste), mit ihren Markern nach Rückfrage */
+A.plEbeneWeg = async el => {
+  const p = hol(el.dataset.plan), id = el.dataset.id; if (!p) return;
+  const e = P.ebenenVon(p).find(x => x.id === id); if (!e) return;
+  const M = markerVon(p.id).filter(m => m.ebene === id);
+  if (!await frage(`Ebene „${e.name}“ löschen`, M.length ? `Die Ebene und ihre ${M.length} Marker werden gelöscht.` : 'Die Ebene wird gelöscht.', 'Löschen')) return;
+  speichere('plan', p.id, P.ebeneLoeschen(p, id)); for (const m of M) loesche(m.id);
+  ZUSTAND.aus.delete(id); if (ZUSTAND.ebene === id) ZUSTAND.ebene = P.ebenenVon(hol(p.id))[0]?.id || '';
+  toast(`Ebene „${e.name}“ gelöscht.`); UI.neuZeichnen();
+};
 A.plMg = el => { ZUSTAND.mg = el.value.trim(); UI.neuZeichnen(); };
 A.plUngeprueft = el => { ZUSTAND.nurUngeprueft = el.checked; UI.neuZeichnen(); };
 A.plEigene = el => { ZUSTAND.eigeneAus = el.checked; UI.neuZeichnen(); };

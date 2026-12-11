@@ -50,4 +50,18 @@ t(P.markerFuerMelder([{ ...m1, ebene: 'eigeneMelder', art: 'melder' }], '3/12'),
   t(P.symbolFuer('ORM') === P.BHE_SVG.RMO && P.symbolFuer('DKM') === P.BHE_SVG.NAM && P.symbolFuer('TM') === P.SYMBOLE.TM && P.bheKuerzel('TMM') === 'WMM', 'Meldertypen zeigen das BHE-Symbol ihres Kürzels; TM (technischer Melder) bleibt eigen');
   t(Object.values(P.BHE_SVG).every(v => !/<script|on\w+=|href/i.test(v)), 'Symbole ohne Skript oder Verweise');
   t(P.symbolFuer('XYZ') === P.SYMBOLE._ && !P.symbolFuer('<b>').includes('<b>'), 'unbekannt: Fragezeichen, kein HTML aus dem Kürzel'); }
+// Plan-Editor: Voreinstellungen, MG/Nr. getrennt, Hochzählen, Beschriftung, Ebenen löschen (Wunsch 11.12.2026)
+t(P.meldeRef('3', '12') === '3/12' && P.meldeRef(' 03 ', '7') === '3/7' && P.meldeRef('', '') === '', 'MG und Nr. getrennt → Schlüssel 3/12');
+t(wirft(() => P.meldeRef('3', '')) && wirft(() => P.meldeRef('', '5')) && wirft(() => P.meldeRef('x', '1')) && wirft(() => P.meldeRef('0', '1')), 'MG ohne Nr., Nr. ohne MG, Text oder 0 → Fehler');
+t(JSON.stringify(P.meldeTeile('3/12')) === '{"mg":"3","nr":"12"}' && JSON.stringify(P.meldeTeile('')) === '{"mg":"","nr":""}', 'Schlüssel → MG und Nr.');
+t(JSON.stringify(P.weiterzaehlen({ mg: '3', nr: '12' }, 'nr')) === '{"mg":"3","nr":"13"}' && JSON.stringify(P.weiterzaehlen({ mg: '3', nr: '12' }, 'mg')) === '{"mg":"4","nr":"12"}'
+  && JSON.stringify(P.weiterzaehlen({ mg: '3', nr: '12' }, 'aus')) === '{"mg":"3","nr":"12"}' && JSON.stringify(P.weiterzaehlen({ mg: '', nr: '' }, 'nr')) === '{"mg":"","nr":""}', 'Hochzählen: Nr. oder MG, aus, leer bleibt leer');
+{ const b = P.beschriftung({ art: 'melder', ref: '3/12', notiz: 'Melder hinter der Lüftungsklappe im Technikraum, Leiter nötig' }, 'alles', 20);
+  t(b.zeilen[0] === '3/12' && b.zeilen[1].length <= 20 && b.zeilen[1].endsWith('…') && b.gekuerzt, 'Beschriftung: MG/Nr. und gekürzte Notiz', b);
+  const c = P.beschriftung({ art: 'melder', ref: '3/12', notiz: 'kurz' }, 'nr'); t(c.zeilen.length === 1 && c.zeilen[0] === '3/12' && !c.gekuerzt, 'Beschriftung nur MG/Nr.', c);
+  t(P.beschriftung({ art: 'melder', ref: '3/12' }, 'aus').zeilen.length === 0 && P.beschriftung({ art: 'notiz', notiz: 'Zugang Keller' }, 'alles').zeilen[0] === 'Zugang Keller', 'Beschriftung aus; Notizmarker zeigt die Notiz'); }
+{ const pl = { id: 'p', eb_e1: { name: 'Leitungen', art: 'frei', farbe: '#000000' } };
+  t(JSON.stringify(P.ebeneLoeschen(pl, 'e1')) === '{"eb_e1":{"name":"Leitungen","art":"frei","farbe":"#000000","weg":true}}', 'eigene Ebene löschen: Feld mit weg');
+  const z = P.ebeneLoeschen(pl, 'notiz'); t(z.eb_notiz?.weg === true && !P.ebenenVon({ ...pl, ...z }).some(e => e.id === 'notiz'), 'feste Ebene (Notizen) löschbar');
+  t(wirft(() => P.ebeneLoeschen(pl, 'gibtsnicht')), 'unbekannte Ebene löschen wirft'); }
 console.log(`Pläne: ${ok} bestanden, ${nok} fehlgeschlagen`); process.exit(nok ? 1 : 0);

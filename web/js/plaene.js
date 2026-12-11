@@ -3,7 +3,7 @@
 // Darstellung je Marker: symbol (Symbol des Meldertyps) · ring (Ring mit Nummer) · original (Farbe des Originals, kein Statuscode).
 export const ZUSATZ = [['', '–'], ['zd', 'ZD Zwischendecke'], ['zb', 'ZB Zwischenboden'], ['db', 'Doppelboden']];
 export const EBENEN = { melder: 'Melder', messpunkt: 'Messpunkte', notiz: 'Notizen' };
-export const DARSTELLUNG = { symbol: 'Symbol', ring: 'Ring mit Nummer', original: 'Farbe des Originals' };
+export const DARSTELLUNG = { symbol: 'Symbol des Meldertyps', ring: 'Nummer im Kreis', original: 'nur Farbpunkt (Plan zeigt das Symbol schon)' };
 const in01 = v => typeof v === 'number' && isFinite(v) && v >= 0 && v <= 1;
 // 1.9.0 (Spec B8): Ebenen frei je Plan als Feld eb_<id> = { id, name, farbe, art, vorgang? } (gelöscht: { weg: true }). Die drei bisherigen
 // festen Ebenen (melder, messpunkt, notiz) gelten ohne Umstellung als Ebenen ihrer Art; vorhandene Marker behalten Ebene und Lage.
@@ -53,6 +53,37 @@ export function markerFilter(M, f = {}, geprueft = new Set()) {
     if (f.stand === 'geprueft' && !g) return false;
     return true;
   });
+}
+/** MG und Nr. (getrennte Felder) → Schlüssel „MG/Nr.“; beide leer → '' (Marker ohne Melder). Der Melder muss nicht angelegt sein. */
+export function meldeRef(mg, nr) {
+  const a = String(mg ?? '').trim(), b = String(nr ?? '').trim();
+  if (!a && !b) return '';
+  if (!a || !b) throw new Error('Bitte Meldegruppe und Meldernummer angeben (oder beide leer lassen).');
+  if (!/^\d{1,4}$/.test(a) || !/^\d{1,4}$/.test(b) || !+a || !+b) throw new Error('Meldegruppe und Meldernummer als Zahl ab 1.');
+  return `${+a}/${+b}`;
+}
+export const meldeTeile = ref => { const [mg = '', nr = ''] = String(ref || '').split('/'); return { mg, nr }; };
+/** Voreinstellung nach dem Setzen weiterzählen: modus 'nr' (Nr. + 1), 'mg' (MG + 1), 'aus' */
+export function weiterzaehlen({ mg = '', nr = '' } = {}, modus = 'nr') {
+  if (!String(mg).trim() || !String(nr).trim()) return { mg: String(mg), nr: String(nr) };
+  return modus === 'nr' ? { mg: String(mg), nr: String(+nr + 1) } : modus === 'mg' ? { mg: String(+mg + 1), nr: String(nr) } : { mg: String(mg), nr: String(nr) };
+}
+export const BESCHRIFTUNG = { aus: 'keine', nr: 'MG/Nr.', alles: 'MG/Nr. und Notiz' };
+/** Beschriftung am Marker: zeilen (MG/Nr., Notiz gekürzt auf max Zeichen), gekuerzt = Notiz zu lang (voller Text in der Liste unter dem Plan) */
+export function beschriftung(m, modus = 'nr', max = 24) {
+  if (modus === 'aus') return { zeilen: [], gekuerzt: false };
+  const art = m.art || m.ebene, Z = [];
+  if (art === 'melder' && m.ref) Z.push(String(m.ref));
+  const n = String(m.notiz || '').trim().replace(/\s+/g, ' ');
+  let gekuerzt = false;
+  if (n && (modus === 'alles' || art === 'notiz') && art !== 'frei' && art !== 'datei') { gekuerzt = n.length > max; Z.push(gekuerzt ? n.slice(0, max - 1).trimEnd() + '…' : n); }
+  return { zeilen: Z, gekuerzt };
+}
+/** Ebene löschen: eigene und feste Ebenen als Feld eb_<id> mit weg: true (die Marker löscht der Editor nach Rückfrage) */
+export function ebeneLoeschen(plan, id) {
+  const e = ebenenVon(plan).find(x => x.id === id); if (!e) throw new Error('Diese Ebene gibt es nicht.');
+  const alt = (plan || {})['eb_' + id];
+  return { ['eb_' + id]: { ...(alt && typeof alt === 'object' ? alt : { name: e.name, art: e.art, farbe: e.farbe }), weg: true } };
 }
 export const markerFuerMelder = (M, key) => (M || []).find(m => (m.art || m.ebene) === 'melder' && m.ref === key);
 // Einfache eigene Symbole (24×24) für die Meldertypen; weitere Komponenten über die Kürzel der BHE-Zeichensymbole (BHE)
