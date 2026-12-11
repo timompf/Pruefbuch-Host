@@ -45,6 +45,7 @@ export async function terminDialog(t = null, vor = {}) {
       const felderT = { auftrag: auId || '', vorgang: x.vorgang || '', anlage: x.anlage || AN[0] || '', art: x.art, datum: x.datum, zeit: x.zeit || '', bis: x.bis || '', techniker: x.techniker || '', notiz: x.notiz || '', jahr: jahrVon(x.datum), quartal: quartalVon(x.datum) };
       if (t) {
         if (!t.serie) { speichere('termin', t.id, { ...felderT, erledigt: !!x.erledigt }); id = t.id; return 'ok'; }
+        if (Object.entries(felderT).every(([k, v]) => String(t[k] ?? '') === String(v ?? ''))) { speichere('termin', t.id, { erledigt: !!x.erledigt }); id = t.id; return 'ok'; }   // nur „erledigt“ geändert: ohne Rückfrage, nur dieser Termin
         const wahl = await dialog('Serientermin ändern', '<p>Nur diesen Termin ändern oder diesen und alle folgenden der Serie?</p>', { knoepfe: '<button type="button" class="b" data-zu>Abbrechen</button><button class="b" value="einzeln">Nur dieser Termin</button><button class="b primaer" value="folgende">Dieser und alle folgenden</button>' });
         if (!wahl) return false;
         if (wahl === 'einzeln') { speichere('termin', t.id, { ...felderT, erledigt: !!x.erledigt, ausnahme: true }); id = t.id; return 'ok'; }
