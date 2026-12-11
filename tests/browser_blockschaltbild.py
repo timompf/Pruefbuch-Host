@@ -92,6 +92,9 @@ try:
         L.pruefe(hol(pg, pid)["eg_206"]["melder"]["1"].get("art") == "ORM", "Meldertyp im Entwurf mitgeändert", hol(pg, pid)["eg_206"]["melder"]["1"])
         pg.click('[data-a="bsbGeraet"]'); pg.fill("dialog[open] #bz-name", "Blitzleuchte FSD"); ok(pg); pg.wait_for_selector("#bsb-svg svg")
         L.pruefe(any(x["name"] == "Blitzleuchte FSD" for x in hol(pg, did)["bild"]["knoten"]), "Zusatzgerät aufgenommen")
+        pg.click('[data-a="bsbGeraet"]'); pg.fill("dialog[open] #bz-name", "Bedienfeld Pforte"); pg.select_option("dialog[open] #bz-symbol", "ABF"); ok(pg); pg.wait_for_timeout(300)
+        abf = [x for x in hol(pg, did)["bild"]["knoten"] if x["name"] == "Bedienfeld Pforte"][0]
+        L.pruefe(abf.get("symbol") == "ABF" and pg.locator('#bsb-svg .geraet[data-id="%s"] circle' % abf["id"]).count() == 2, "Gerät mit frei gewähltem BHE-Symbol (ABF – Abgesetztes Bedienfeld)", abf)
         warte(pg, "document.querySelector('#dk-vorschau').contentDocument && document.querySelector('#dk-vorschau').contentDocument.querySelectorAll('.kachel').length === 3")
         fr = pg.frame_locator("#dk-vorschau")
         L.pruefe(fr.locator(".svgblock.blatt svg").count() == pg.locator("#bsb-svg svg.blatt").count() and "rotate(90" in fr.locator(".svgblock.blatt svg").first.inner_html() and fr.locator("table.kopfdaten").count() == 0, "Druck: je Blatt eine Seite, gedreht, ohne Kopfdaten-Tabelle (Schriftfeld)")

@@ -72,4 +72,10 @@ t(P.markerBilden({ plan: 'p', seite: 1, x: 0.1, y: 0.1, ebene: 'melder', typ: 'O
   t(D.has('17') && D.has('x1') && !D.has('5') && D.size === 2, 'doppelte Adressen/SN erkannt (Groß/Klein egal)', [...D]); }
 { const b = P.beschriftung({ art: 'melder', ref: '3/12', adr: '17' }, 'nr', 24, { adr: true }); t(b.adr === '17' && b.zeilen[0] === '3/12', 'Beschriftung mit Adresse/SN', b);
   t(!P.beschriftung({ art: 'melder', ref: '3/12', adr: '17' }, 'nr', 24, { adr: false }).adr && P.beschriftung({ art: 'melder', adr: '9' }, 'aus', 24, { adr: true }).adr === '9', 'Adresse/SN getrennt schaltbar'); }
+// Weitere BHE-Symbole frei wählbar (Wunsch 11.12.2026, 21:30): Abgesetztes Bedienfeld, Anzeigetableau, Zubehör, RWA
+{ const K = Object.fromEntries(P.BHE.map(x => [x[0], x]));
+  t(K.ABF?.[1] === 'Abgesetztes Bedienfeld' && K.AT?.[1] === 'Anzeigetableau' && ['ÜSE', 'EV', 'NG', 'RE', 'L', 'RWA', 'ET', 'BSK', 'ZKZ', 'ÜMZ', 'WB', 'EX'].every(k => K[k] && P.BHE_SVG[k]) && P.BHE.length >= 73, 'weitere BHE-Symbole (ABF, AT, Zubehör, RWA …) in der Liste', P.BHE.length);
+  t((P.BHE_SVG.ABF.match(/<circle/g) || []).length === 2 && (P.BHE_SVG.ABF.match(/<rect[^>]*fill="currentColor"/g) || []).length === 2 && (P.BHE_SVG.AT.match(/<circle/g) || []).length === 2 && !/fill="currentColor"/.test(P.BHE_SVG.AT.replace(/<path[^>]*>/g, '')), 'ABF: zwei Leuchten und zwei Tasten, AT: zwei Leuchten');
+  t(P.BHE_KASTEN.has('FAT') && P.BHE_KASTEN.has('RWA') && !P.BHE_KASTEN.has('ABF') && !F_KOLLISION(), 'Kasten-Symbole gekennzeichnet; neue Kürzel kollidieren nicht mit Meldertypen');
+  function F_KOLLISION() { return ['ORM', 'O/T', 'T', 'TMM', 'TDM', 'DKM', 'RAS', 'LRM', 'FM', 'TM', 'ION', 'LWM'].some(m => ['ABF', 'AT', 'ÜSE', 'EV', 'NG', 'RE', 'L', 'LK', 'RWA', 'ET', 'LT', 'M=', 'M~', 'BSK', 'ZKZ', 'ÜMZ', 'WB', 'EX'].includes(m)); } }
 console.log(`Pläne: ${ok} bestanden, ${nok} fehlgeschlagen`); process.exit(nok ? 1 : 0);

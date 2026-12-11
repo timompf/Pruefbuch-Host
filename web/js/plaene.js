@@ -118,7 +118,7 @@ export const SYMBOLE = {
 };
 // Kürzel, Bezeichnungen und Symbole nach dem Prospekt „BHE-Zeichensymbole für präventive Sicherungstechnik“ (2023),
 // im Programm nachgezeichnet (24×24, Wunsch Timon 11.12.2026); die Original-Dateien des BHE sind nicht enthalten.
-export const BHE_GRUPPEN = { melder: 'Brandmelder', signal: 'Signalgeber', zentrale: 'Zentralen, Busmodule', fw: 'Feuerwehrperipherie und Schalteinrichtungen', sonst: 'Steuerung und Sonstiges' };
+export const BHE_GRUPPEN = { melder: 'Brandmelder', signal: 'Signalgeber', zentrale: 'Zentralen, Busmodule', fw: 'Feuerwehrperipherie und Schalteinrichtungen', sonst: 'Steuerung und Sonstiges', zubehoer: 'Bedienfelder, Zubehör, Versorgung', rwa: 'Rauch- und Wärmeabzug' };
 export const BHE = [
   ['WMM', 'Wärmemelder, Maximal-', 'melder'], ['WMD', 'Wärmemelder, Differential-', 'melder'], ['MWM', 'Wärmemelder, Maximal-, mehrpunktförmig', 'melder'],
   ['MWD', 'Wärmemelder, Differential-, mehrpunktförmig', 'melder'], ['WLM', 'Wärmemelder, Maximal-, linienförmig', 'melder'], ['WLD', 'Wärmemelder, Differential-, linienförmig', 'melder'],
@@ -134,7 +134,11 @@ export const BHE = [
   ['FAT', 'Feuerwehranzeigetableau', 'fw'], ['FBF', 'Feuerwehrbedienfeld', 'fw'], ['FSD', 'Feuerwehrschlüsseldepot', 'fw'], ['FSE', 'Freischaltelement', 'fw'], ['SD', 'Schlüsseldepot', 'fw'],
   ['DD', 'Dienstleistungsdepot', 'fw'], ['SL', 'Schlüsselschalter', 'fw'], ['FA', 'Feuerwehraufzug', 'fw'],
   ['FLA', 'Feuerlöschanlage', 'sonst'], ['EST', 'Steuereinrichtung für Löschanlagen, elektrisch', 'sonst'], ['FSA', 'Feststellanlage', 'sonst'], ['STW', 'Strömungswächter', 'sonst'],
-  ['DRS', 'Druckschalter', 'sonst'], ['THM', 'Türhaltemagnet / Türschließer (BHE: TM, hier THM wegen „Technischer Melder“)', 'sonst'], ['A', 'Aufzug', 'sonst'], ['R', 'Rettungsweg', 'sonst']];
+  ['DRS', 'Druckschalter', 'sonst'], ['THM', 'Türhaltemagnet / Türschließer (BHE: TM, hier THM wegen „Technischer Melder“)', 'sonst'], ['A', 'Aufzug', 'sonst'], ['R', 'Rettungsweg', 'sonst'],
+  ['ZKZ', 'Zutrittskontrollzentrale', 'zentrale'], ['ÜMZ', 'Überfallmelderzentrale', 'zentrale'],
+  ['ABF', 'Abgesetztes Bedienfeld', 'zubehoer'], ['AT', 'Anzeigetableau', 'zubehoer'], ['RE', 'Registriereinrichtung (z. B. Zeitschreiber)', 'zubehoer'], ['EV', 'Energieversorgung', 'zubehoer'], ['NG', 'Netzgerät', 'zubehoer'],
+  ['ÜSE', 'Überspannungsableiter', 'zubehoer'], ['L', 'Lampe (z. B. bauseitige Beleuchtung)', 'zubehoer'], ['LK', 'Lichtkuppel', 'zubehoer'], ['WB', 'Wertbehältnis', 'zubehoer'], ['EX', 'Explosionsgeschützter Bereich', 'zubehoer'],
+  ['RWA', 'Rauch- und Wärmeabzugszentrale', 'rwa'], ['ET', 'Entrauchungstableau', 'rwa'], ['LT', 'Lüftertaster', 'rwa'], ['M=', 'Gleichstrommotor', 'rwa'], ['M~', 'Wechselstrommotor', 'rwa'], ['BSK', 'Brandschutzklappe', 'rwa']];
 /** BHE-Kürzel zu den Meldertypen des Programms (für Legende und Auswahl) */
 const ALIAS = { ORM: 'RMO', 'O/T': 'OT', ION: 'RMI', T: 'WMD', TDM: 'WMD', TMM: 'WMM', RAS: 'ASR', LRM: 'RL', LWM: 'WLM', FM: 'FMM', DKM: 'NAM', FSE: 'FSE' };
 export const bheKuerzel = typ => ALIAS[typ] || (BHE.some(x => x[0] === typ) ? typ : '');
@@ -162,6 +166,8 @@ const kasten = s => `<rect x="1" y="7" width="22" height="10" fill="#fff" ${S_} 
 const raute = s => `<path d="M12 1.5L22.5 12 12 22.5 1.5 12z" fill="#fff" ${S_} stroke-width="1.3"/>` + (s ? t(12, 13.8, s, 5) : '');
 const schaltschacht = `${GRUND}${l('M3 2v20M21 2v20')}<rect x="6" y="2" width="12" height="20" fill="#fff" ${S_} stroke-width="1.3"/>`;
 const schluessel = l('M5 13v-2h9') + `<circle cx="16" cy="11" r="1.8" ${K}/>`;
+/** Leuchte: Kreis mit Kreuz */
+const leuchte = (x, y, r = 3.1) => `<circle cx="${x}" cy="${y}" r="${r}" ${K}/>` + l(`M${x - r * .7} ${y - r * .7}l${r * 1.4} ${r * 1.4}M${x + r * .7} ${y - r * .7}l${-r * 1.4} ${r * 1.4}`);
 /** Symbole je BHE-Kürzel */
 export const BHE_SVG = {
   WMM: R + l('M7 6v7a5 5 0 0 0 10 0v-1') + f('M5.8 5h2.4L7 6.8z'),
@@ -208,13 +214,31 @@ export const BHE_SVG = {
   A: schaltschacht + `<circle cx="12" cy="6" r="1.3" fill="currentColor"/>` + l('M12 7.5v7M9 10l3 1.5 3-1.5M9 19l3-4.5 3 4.5'),
   R: `<rect x="1" y="7" width="22" height="10" fill="#fff" ${S_} stroke-width="1.3"/>` + `<circle cx="5.5" cy="9.3" r=".9" fill="currentColor"/>` + l('M5.5 10.5l-.5 2.5 2 1.5M5 13l-1.5 2M5.2 11.5l2-.5M5.2 11.5l-1.6 1') + p(9, 12, 15, 12, 2) + `<rect x="17" y="9" width="3" height="6" fill="none" ${S_} stroke-width="1.1"/>`,
   THM: GRUND + `<rect x="2" y="8" width="20" height="8" fill="#fff" ${S_} stroke-width="1.3"/>` + t(12, 14.4, 'm', 7),
+  ZKZ: kasten('ZKZ'), 'ÜMZ': kasten('ÜMZ'), RWA: kasten('RWA'), ET: kasten('ET'),
+  ABF: R + leuchte(8, 8) + leuchte(16, 8) + `<rect x="6" y="14" width="4.6" height="4.6" fill="currentColor" stroke="none"/><rect x="13.6" y="14" width="4.6" height="4.6" fill="currentColor" stroke="none"/>`,
+  AT: R + leuchte(8, 8) + leuchte(16, 8),
+  RE: R + l('M12 5v6M8.6 12.2h6.8') + f('M12 12.2L10.4 9.6h3.2z') + `<circle cx="7.6" cy="15" r="2.6" ${K}/><circle cx="16.4" cy="15" r="2.6" ${K}/>`,
+  EV: R + l('M4.5 12H10M10 6.5v11M14.5 12H19.5') + `<rect x="12.2" y="8.6" width="2.3" height="6.8" fill="currentColor" stroke="none"/>`,
+  NG: R + l('M2 22L22 2M4.5 7.5c1.6-2.4 3.2 2.4 4.8 0M15 19.5h5'),
+  'ÜSE': R + l('M14.5 4.5l-4 6.5h4l-6 7') + f('M7.5 20l1-4.2 3.1 2.2z'),
+  L: `<circle cx="12" cy="12" r="10" fill="#fff" ${S_} stroke-width="1.3"/>` + l('M5 5l14 14M19 5L5 19'),
+  LK: `<circle cx="12" cy="12" r="10" fill="#fff" ${S_} stroke-width="1.3"/>` + l('M8.5 8.5l7 7M15.5 8.5l-7 7'),
+  WB: R + t(12, 15.2, 'WB', 9),
+  EX: `<circle cx="12" cy="12" r="10" fill="#fff" ${S_} stroke-width="1.3"/>` + t(12, 15, 'EX', 9),
+  LT: R + l('M5.5 17l3-10 3 10zM12.5 7l3 10 3-10z'),
+  'M=': `<circle cx="12" cy="12" r="10" fill="#fff" ${S_} stroke-width="1.3"/>` + t(12, 11.5, 'M', 9) + l('M8.5 15h7M8.5 17.5h7'),
+  'M~': `<circle cx="12" cy="12" r="10" fill="#fff" ${S_} stroke-width="1.3"/>` + t(12, 11.5, 'M', 9) + l('M8 16.5c1.4-2.6 2.6 2.6 4 0s2.6 2.6 4 0'),
+  BSK: R + `<rect x="5" y="8" width="14" height="8" fill="none" ${S_} stroke-width="1.1"/>` + l('M5 8l14 8M2 12h3M19 12h3'),
 };
+/** Symbole, die nur ein beschrifteter Kasten sind (im Blockschaltbild zeichnet das Programm dafür eigene Kästen) */
+export const BHE_KASTEN = new Set(['BMZ', 'EMZ', 'KMZ', 'ÜG', 'FSA', 'FBF', 'FLA', 'FAT', 'EST', 'FSD', 'FSE', 'ZKZ', 'ÜMZ', 'RWA', 'ET', 'WB']);
 
 const FORM = {
   melder: k => `<rect x="2" y="2" width="20" height="20" fill="#fff" stroke="currentColor" stroke-width="2"/><text x="12" y="15.5" font-size="${k.length > 2 ? 7 : 9}" text-anchor="middle" fill="currentColor">${txt(k)}</text>`,
   signal: k => `<circle cx="12" cy="12" r="10" fill="#fff" stroke="currentColor" stroke-width="2"/><text x="12" y="15.5" font-size="8" text-anchor="middle" fill="currentColor">${txt(k)}</text>`,
   zentrale: k => `<rect x="1" y="5" width="22" height="14" fill="#fff" stroke="currentColor" stroke-width="2"/><path d="M1 9h22" stroke="currentColor" stroke-width="1"/><text x="12" y="17" font-size="7" text-anchor="middle" fill="currentColor">${txt(k)}</text>`,
   fw: k => `<rect x="2" y="2" width="20" height="20" fill="#fff" stroke="currentColor" stroke-width="2"/><path d="M2 2l20 20" stroke="currentColor" stroke-width="0.8" opacity=".4"/><text x="12" y="15.5" font-size="7" text-anchor="middle" fill="currentColor" font-weight="700">${txt(k)}</text>`,
+  zubehoer: k => FORM.fw(k), rwa: k => FORM.zentrale(k),
   sonst: k => `<polygon points="12,1 23,12 12,23 1,12" fill="#fff" stroke="currentColor" stroke-width="2"/><text x="12" y="15" font-size="6.5" text-anchor="middle" fill="currentColor">${txt(k)}</text>`,
 };
 /** Symbol eines Meldertyps oder BHE-Kürzels: nachgezeichnetes BHE-Symbol, sonst eigenes Symbol, sonst Grundform der Gruppe */

@@ -2,7 +2,7 @@
 // Quelle sind die Teilnehmer aus den Melderdateien (Esser/Hekatron mit Topologie; Hertek/Notifier: Adressreihenfolge gilt als Topologie,
 // im Bild gekennzeichnet, in der Ringliste änderbar). Jedes Gerät einzeln; große Ringe laufen über mehrere Zeilen und Seiten mit
 // Übergangsmarken; das Layout ist fest. Stapeln (Melder + Signalgeber an einer Ringposition) nur auf Wunsch über die Ringliste.
-import { symbolFuer } from './plaene.js';
+import { symbolFuer, BHE_SVG, BHE_KASTEN } from './plaene.js';
 const kopie = x => JSON.parse(JSON.stringify(x));
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const KABEL = { ring: 'J-Y(St)Y 2×2×0,8', netz230: 'NYM-J 3×1,5', cat7: 'Cat. 7 S/FTP', pa: 'NYM-J 1×6', bus: 'J-Y(St)Y 2×2×0,8' };
@@ -144,7 +144,7 @@ export function modulHinzu(bild, m) {
 }
 export function geraetHinzu(bild, g) {
   const b = kopie(bild), id = neueId(b, 'g'), an = g.an && b.knoten.some(k => k.id === g.an) ? g.an : (b.knoten.find(k => k.rolle === 'zentrale') || {}).id || 'BMZ';
-  b.knoten.push({ id, name: g.name || 'Gerät', rolle: g.rolle || 'zusatz', typ: g.typ || '' }); b.kanten.push({ id: neueId(b, 'k'), von: an, nach: id, kabel: g.kabel || '', text: g.text || '', linie: 'durchgehend', farbe: '', art: 'zusatz' }); return b;
+  b.knoten.push({ id, name: g.name || 'Gerät', rolle: g.rolle || 'zusatz', typ: g.typ || '', ...(g.symbol ? { symbol: String(g.symbol) } : {}) }); b.kanten.push({ id: neueId(b, 'k'), von: an, nach: id, kabel: g.kabel || '', text: g.text || '', linie: 'durchgehend', farbe: '', art: 'zusatz' }); return b;
 }
 export const symbolTauschen = (bild, id, typ) => { const b = kopie(bild); const k = b.knoten.find(x => x.id === id); if (k) k.symbol = typ; return b; };
 /** Knoten entfernen. Ringteilnehmer: der Ring bleibt geschlossen (Vorgänger → Nachfolger, die abgehende Leitung bleibt mit ihren Angaben). Zentralen bleiben. */
@@ -197,7 +197,7 @@ function kabelSvg(k, d, texte = '') {
   const tip = [k.kabel, k.text].filter(Boolean).join(' · ');
   return `<g class="kante" data-id="${esc(k.id)}" color="${f}">${tip ? `<title>${esc(tip)}</title>` : ''}<path class="treffer" d="${d}" fill="none" stroke="transparent" stroke-width="13" pointer-events="stroke"/><path class="sicht" d="${d}" fill="none" stroke="${f}" stroke-width="1.6"${linieVon(k) === 'gestrichelt' ? ' stroke-dasharray="7 4"' : ''}/>${texte}</g>`;
 }
-const ROLLENSYMBOL = { steuerung: 'STR', modul: 'ANS' };
+const ROLLENSYMBOL = { steuerung: 'STR', modul: 'ANS', bedienteil: 'ABF' };   // abgesetzte Bedienfelder mit dem BHE-Symbol ABF
 const BOX = { standard: 'S', modul: 'M', steuerung: 'St', bedienteil: 'ABF', zusatz: '·', signalgeber: 'SG' };
 /** Symbol-Kürzel eines Geräts: gewähltes Symbol, sonst aus Typ bzw. Rolle (Typen der Hersteller grob zugeordnet) */
 export function symbolVon(k) {
@@ -205,7 +205,8 @@ export function symbolVon(k) {
   const t = String(k.typ || '').toUpperCase();
   if (k.rolle === 'melder') return symbolFuer(k.typ) !== symbolFuer('?') ? k.typ : /MCP|DKM|HAND|HFM/.test(t) ? 'DKM' : /MTD|MULTI|O\/?T/.test(t) ? 'O/T' : /SSD|OSD|ORM|OPT|RAUCH/.test(t) ? 'ORM' : /WÄRME|THERM|TMM|^TD|^T$/.test(t) ? 'T' : '';
   if (k.rolle === 'signalgeber') return /BLITZ|OPTISCH|FLASH/i.test(t + ' ' + (k.name || '')) ? 'SO' : 'SA';
-  return ROLLENSYMBOL[k.rolle] || '';
+  if (k.typ && BHE_SVG[k.typ] && !BHE_KASTEN.has(k.typ)) return k.typ;      // Typ ist ein BHE-Kürzel mit eigenem Symbol (ABF, AT, NG …); Kasten-Kürzel bleiben beschriftete Kästen
+  return k.rolle === 'standard' ? '' : ROLLENSYMBOL[k.rolle] || '';
 }
 /** Text im Kasten eines Geräts ohne Symbol (nie die interne Kennung eines hinzugefügten Geräts) */
 const kastenText = k => kurz(k.rolle === 'melder' ? '?' : k.typ || (STANDARD.some(x => x[0] === k.id) ? k.id : '') || BOX[k.rolle] || '·', 5);
