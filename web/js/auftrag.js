@@ -48,6 +48,7 @@ export async function auftragSeite(el, id, reiter, abschnitt) {
 /** Phasenreiter (Spec 2026-12-11, B1/B2): kompakter Kopf mit den Knöpfen des Vorgangs, eine Abschnittsleiste mit „Mehr“, Abschnitt */
 async function phaseZeichnen(c, au, ph, abschnitt, lauf) {
   const z = PH.abschnittZiel(ph.art, abschnitt), basis = `#/auftrag/${au.id}/phase-${ph.id}`, a = hol(ph.anlage), T = PH.teilen(ph.art);
+  if (ph.art === 'ibn' && !hol(ph.id)?.ckab) { T.haupt = T.haupt.filter(x => x !== 'checkliste'); T.mehr = T.mehr.filter(x => x !== 'checkliste'); }   // alte IBN: Punkte stehen in den Prüfpunkten
   const k = F.vertragskundeVon(a) || F.auftragskundeVon(au), ob = a?.objekt ? hol(a.objekt) : null;
   const tab = ['ibn', 'unterweisung', 'uebergabe'].includes(ph.art) ? F.tabVon(hol(ph.id)) : null;
   const link = x => `<a href="${basis}/${x}" data-abschnitt="${x}" class="${x === z.aktiv ? 'aktiv' : ''}">${esc(PH.ABSCHNITT_NAMEN[x])}</a>`;
@@ -59,7 +60,7 @@ async function phaseZeichnen(c, au, ph, abschnitt, lauf) {
       ${T.mehr.length ? `<details class="mehr"><summary>Mehr ▾</summary><div class="mehr-liste">${T.mehr.filter(x => x !== z.aktiv).map(link).join('')}</div></details>` : ''}</nav>
     <div class="phase-inhalt" id="ph-inhalt"></div>`;
   const d = $('#ph-inhalt'), v = hol(ph.id), kn = $('#ph-knoepfe');   // Knöpfe des Vorgangs im Kopf, in jedem Abschnitt gleich (B1)
-  if (kn && ph.quelle === 'pruefung' && v) kn.innerHTML = F.ibnArt(v.art) ? IB.ibnKnoepfe(v) : v.status === 'laufend' ? PR.pruefungKnoepfe(v, true) : '';
+  if (kn && ph.quelle === 'pruefung' && v) kn.innerHTML = F.ibnArt(v.art) ? IB.ibnKnoepfe(v) : v.status === 'laufend' ? PR.pruefungKnoepfe(v, true) : PR.abgeschlossenKnoepfe(v);
   if (z.ziel === 'vorgang') { vorgangZeichnen(d, ph, z.schritt, lauf); return ueberschriften(d); }
   if (!await PT.zeichnen(d, au, ph, z.abschnitt)) d.innerHTML = `<h3>${esc(PH.ABSCHNITT_NAMEN[z.abschnitt])}</h3><p class="leer">Dieser Abschnitt folgt.</p>`;
 }
@@ -99,7 +100,7 @@ function uebersicht(c, au, P, AB) {
       <dt>Ansprechpartner</dt><dd>${kontakte ? `<ul class="schlicht">${kontakte}</ul>` : leer(au.ansprechpartner)}</dd>
       <dt>Datum</dt><dd>${au.datum ? de(au.datum) : '–'}</dd><dt>Techniker</dt><dd>${leer(au.techniker)}</dd><dt>Status</dt><dd>${leer(au.status)}</dd><dt>Fahrzone</dt><dd>${leer(au.zone || k?.fz)}</dd></dl>
     ${PT.kennzahlZeile('au-kennzahlen', [['stunden', komma(K.stunden, 2), 'h', 'h', `#/auftrag/${au.id}/gesamt`], ['material', K.positionen, 'Material', 'Material', `#/auftrag/${au.id}/gesamt`], ['nachweis', K.offeneNachweise, 'noch nachzuweisen', 'noch nachzuweisen', `#/auftrag/${au.id}/gesamt`],
-      ['aufgaben', K.aufgabenOffen, 'Aufgabe offen', 'Aufgaben offen', `#/auftrag/${au.id}/gesamt`], ...(K.aufgabenUeberfaellig ? [['ueberfaellig', K.aufgabenUeberfaellig, 'überfällig', 'überfällig', '', true]] : []), ['dokumente', K.dokumente, 'Dokument', 'Dokumente', ''], ['maengel', K.maengelOffen, 'Mangel offen', 'Mängel offen', '', true]])}
+      ['aufgaben', K.aufgabenOffen, 'Aufgabe offen', 'Aufgaben offen', `#/auftrag/${au.id}/gesamt`], ...(K.aufgabenUeberfaellig ? [['ueberfaellig', K.aufgabenUeberfaellig, 'überfällig', 'überfällig', `#/auftrag/${au.id}/gesamt`, true]] : []), ['dokumente', K.dokumente, 'Dokument', 'Dokumente', `#/auftrag/${au.id}/gesamt`], ['maengel', K.maengelOffen, 'Mangel offen', 'Mängel offen', `#/auftrag/${au.id}/gesamt`, true]])}
     <div class="karte" id="au-phasen"><div class="titelzeile"><h3>Phasen <small class="mut">${P.length}</small></h3>${ed ? '<button class="b primaer klein" data-a="auVorgang">＋ Phase</button>' : ''}</div>
       ${P.length ? `<table class="liste eng"><thead><tr><th>Phase</th><th>Status</th><th>Nächster Termin</th><th>Offene Aufgaben</th></tr></thead><tbody>${P.map(p => { const t = T.find(x => x.vorgang === p.id);
         return `<tr><td><a href="#/auftrag/${esc(au.id)}/phase-${esc(p.id)}">${esc(PH.reiterName(p))}</a>${p.titel ? ` <small class="mut">${esc(p.titel)}</small>` : ''}</td><td>${STATUS(p.status)}</td><td>${t ? de(t.datum) + (t.zeit ? ' ' + esc(t.zeit) : '') : '–'}</td><td>${AU.filter(x => x.vorgang === p.id).length || '–'}</td></tr>`; }).join('')}</tbody></table>` : '<p class="leer">Noch keine Phase.</p>'}</div>

@@ -91,7 +91,7 @@ export function mitTab(vorgabe, liste, profil) {
   for (const [gruppe, id, text] of profil.punkte?.[liste] || []) {
     let gr = out.find(x => x.gruppe === gruppe);
     if (!gr) { gr = { gruppe, punkte: [] }; const i = out.findIndex(x => x.gruppe === 'Weitere Punkte'); i < 0 ? out.push(gr) : out.splice(i, 0, gr); }
-    gr.punkte = [...gr.punkte, { id, kat: 'P-TAB', text, tab: profil.name }];
+    gr.punkte = [...gr.punkte, { id, kat: 'P-TAB', text, tab: profil.name + (profil.stand ? ' ' + profil.stand : '') }];
   }
   return out;
 }

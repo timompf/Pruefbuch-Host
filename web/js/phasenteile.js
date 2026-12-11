@@ -26,7 +26,7 @@ export async function zeichnen(d, au, ph, abschnitt) {
 }
 /** Kennzahlenzeile statt Kacheln (Spec 2026-12-11, B3): [schlüssel, wert, einzahl, mehrzahl, link, rotWennGrößerNull] */
 export function kennzahlZeile(id, L) {
-  return `<p class="kennzahlen" id="${id}">${L.map(([k, w, e, m, href, rot]) => { const n = Number(String(w).replace(',', '.')) || 0;
+  return `<p class="kennzahlen" id="${id}">${L.map(([k, w, e, m, href, rot]) => { const n = Number(String(w).replace(/\./g, '').replace(',', '.')) || 0;   // „1.234,5“
     return `<a class="kz ${n ? (rot ? 'rot' : '') : 'null'}" data-k="${k}" ${href ? `href="${esc(href)}"` : ''}><b>${esc(w)}</b> ${esc(n === 1 ? e : m)}</a>`; }).join('<span class="mut"> · </span>')}</p>`;
 }
 const TEILE = {
@@ -35,9 +35,9 @@ const TEILE = {
     const K = PH.kennzahlen({ auftragId: au.id, phasenIds: [ph.id], buchungen: B, aufgaben: AU, dokumente: liste('dokument', () => true), maengel: liste('mangel', () => true), heute: heute(), offen: F.istOffen });
     const T = liste('termin', t => t.vorgang === ph.id).sort((x, y) => String(x.datum || '').localeCompare(String(y.datum || '')));
     const offen = AU.filter(x => !x.erledigt);
-    const basis = `#/auftrag/${au.id}/phase-${ph.id}`;
-    d.innerHTML = `${kennzahlZeile('ph-kennzahlen', [['stunden', komma(K.stunden, 2), 'h', 'h', basis + '/zeiten'], ['material', K.positionen, 'Material', 'Material', basis + '/material'], ['aufgaben', K.aufgabenOffen, 'Aufgabe offen', 'Aufgaben offen', basis + '/aufgaben'],
-      ...(K.aufgabenUeberfaellig ? [['ueberfaellig', K.aufgabenUeberfaellig, 'überfällig', 'überfällig', basis + '/aufgaben', true]] : []), ['maengel', K.maengelOffen, 'Mangel offen', 'Mängel offen', basis + '/maengel', true]])}
+    const basis = `#/auftrag/${au.id}/phase-${ph.id}`, gibt = x => (PH.ABSCHNITTE[ph.art] || []).includes(x) ? `${basis}/${x}` : '';
+    d.innerHTML = `${kennzahlZeile('ph-kennzahlen', [['stunden', komma(K.stunden, 2), 'h', 'h', gibt('zeiten')], ['material', K.positionen, 'Material', 'Material', gibt('material')], ['aufgaben', K.aufgabenOffen, 'Aufgabe offen', 'Aufgaben offen', gibt('aufgaben')],
+      ...(K.aufgabenUeberfaellig ? [['ueberfaellig', K.aufgabenUeberfaellig, 'überfällig', 'überfällig', gibt('aufgaben'), true]] : []), ['maengel', K.maengelOffen, 'Mangel offen', 'Mängel offen', gibt('maengel'), true]])}
       <div class="karte" id="ph-naechstes"><h3>Als Nächstes</h3>${(() => { const TT = T.filter(t => !t.erledigt).slice(0, 3), AA = offen.slice(0, 5);
         return TT.length || AA.length ? `<ul class="schlicht">${TT.map(t => `<li>📅 ${de(t.datum)}${t.zeit ? ' ' + esc(t.zeit) : ''} · ${esc(t.art || '')}${t.notiz ? ` <small class="mut">${esc(t.notiz)}</small>` : ''}</li>`).join('')}${AA.map(x => `<li>☐ ${esc(x.titel)}${x.frist ? ` <small class="${x.frist < heute() ? 'rot' : 'mut'}">bis ${de(x.frist)}</small>` : ''}</li>`).join('')}</ul>${offen.length > 5 ? `<p class="klein"><a href="#/auftrag/${esc(au.id)}/phase-${esc(ph.id)}/aufgaben">alle ${offen.length} Aufgaben</a></p>` : ''}` : '<p class="leer">Nichts geplant.</p>'; })()}</div>
       ${(() => { const PL = PLAENE(au); return PL.length ? `<div class="karte" id="ph-plaene"><h3>Pläne mit den Ebenen dieser Phase</h3><ul class="schlicht">${PL.map(p => `<li><a href="#/plan/${esc(p.id)}?vorgang=${esc(ph.id)}&zurueck=${encodeURIComponent('#/auftrag/' + au.id + '/phase-' + ph.id)}">${esc(p.name)}</a></li>`).join('')}</ul></div>` : ''; })()}`;
@@ -149,6 +149,7 @@ const QUELLE = { vorgang: 'nur für diesen Vorgang', objekt: 'aus dem Objekt', o
 const objektVon = ph => { const a = hol(ph.anlage); return a?.objekt ? hol(a.objekt) : null; };
 /** Kopf mit Auswahl der geltenden TAB (festgeschrieben: nur Anzeige) */
 function tabKopf(v, ph, c, ed) {
+  if (!v?.ckfest && !(F.TAB?.profile || []).length) return '<p class="ck-warnung hinweis gelb">⚠ TAB-Datei nicht geladen (ohne Verbindung beim ersten Start?) – die Punkte der örtlichen TAB fehlen. Bitte einmal mit Verbindung öffnen.</p>';
   if (v?.ckfest) return v.cktab ? `<p class="ck-tab mut klein">Geltende TAB: <b>${esc(v.cktab.name)}</b>${v.cktab.stand ? ' · Stand ' + esc(v.cktab.stand) : ''}</p>` : '';
   const pr = c.tab.profil, ob = objektVon(ph), L = TB.profilListe(F.TAB);
   return `<div class="ck-tab knopfreihe"><label>Geltende TAB <select id="ck-tab" data-c="ckTab" ${ed ? '' : 'disabled'}>${L.map(x => `<option value="${esc(x.id)}" ${x.id === pr.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>
@@ -200,7 +201,9 @@ A.ckTab = async el => {
   if (gesetzt && !await frage('TAB wechseln', 'In dieser Checkliste sind schon Punkte bearbeitet. Punkte der bisherigen TAB werden ausgeblendet, die übrigen Haken bleiben. Wechseln?', 'Wechseln')) { el.value = c.tab.profil.id; return; }
   speichere(ckArt(), PH_.id, { tab: id }); UI.neuZeichnen();
 };
-A.ckTabZurueck = () => { speichere(ckArt(), PH_.id, { tab: null }); UI.neuZeichnen(); };
+A.ckTabZurueck = async () => { const v = hol(PH_.id), gesetzt = Object.keys(v || {}).some(k => k.startsWith('ck_') && v[k]);
+  if (gesetzt && !await frage('TAB wechseln', 'In dieser Checkliste sind schon Punkte bearbeitet. Punkte der bisherigen TAB werden ausgeblendet, die übrigen Haken bleiben. Wechseln?', 'Wechseln')) return;
+  speichere(ckArt(), PH_.id, { tab: null }); UI.neuZeichnen(); };
 A.ckTabObjekt = () => { const ob = objektVon(PH_), v = hol(PH_.id); if (!ob || !v?.tab) return; speichere('objekt', ob.id, { tab: v.tab }); speichere(ckArt(), PH_.id, { tab: null }); toast('TAB als Standard für das Objekt gespeichert.'); UI.neuZeichnen(); };
 A.ckNeu = () => { const t = $('#ck-neu-text')?.value.trim(); if (!t) return; speichere(ckArt(), PH_.id, CL.freierPunkt(t, $('#ck-neu-gruppe')?.value || '', uid())); UI.neuZeichnen(); };
 A.ckWeg = async el => { if (await frage('Punkt entfernen', 'Diesen eigenen Punkt entfernen?', 'Entfernen')) { speichere(ckArt(), PH_.id, { ['ck_' + el.dataset.id]: null }); UI.neuZeichnen(); } };
