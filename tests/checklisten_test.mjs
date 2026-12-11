@@ -86,4 +86,18 @@ t(C.vorgabeFuer('unterweisung', 'bma', {}) === C.VORGABE.unterweisung.bma && C.v
   t(pt(U, 'u_fw_rueckstellen')?.kat === 'P-TAB' && pt(U, 'u_rolle_drei')?.kat === 'E', 'Unterweisung: Rückstellen nur Feuerwehr, drei Personen');
   t(!ids(C.VORGABE.uebergabe.saa).includes('ue_saa_pegel'), 'SAA: STI-Messung nicht in der Übergabe');
 }
+// IBN: Grundliste „Abnahme & Aufschaltung“ aus den Katalogabschnitten (Task 3)
+{ const fs = await import('fs'); const K = JSON.parse(fs.readFileSync(BASIS + '/web/katalog.json', 'utf8'));
+  const G = C.ibnGrundliste(K.ibn.BMA), ids = G.flatMap(g => g.punkte).map(p => p.id), pt = id => G.flatMap(g => g.punkte).find(p => p.id === id);
+  t(G.map(g => g.gruppe).join('|') === 'Unterlagen vor Beginn|Abnahme|Aufschaltung|Dokumentation an der Anlage', 'IBN-Gruppen in Reihenfolge', G.map(g => g.gruppe));
+  t(['u01', 'g07', 'w7', 'd03', 'ab_ibs', 'ab_sv', 'ab_sv_loesch'].every(i => ids.includes(i)), 'IBN-Grundliste enthält Katalog- und neue Punkte', ids);
+  t(pt('w1').kat === 'P-TAB' && pt('u01').kat === 'P' && pt('ab_ibs').kat === 'P' && pt('ab_ibs').norm === 'DIN 14675-1, 8.3' && pt('ab_sv').kat === 'P-TAB' && pt('ab_sv_loesch').kat === 'E', 'Kategorien');
+  t(pt('w6').eingabe === 't' && !pt('w7').eingabe, 'Eingabepunkte des Katalogs behalten ihr Eingabefeld (Text)', pt('w6'));
+  const E = C.ibnGrundliste(K.ibn.EMA);
+  t(!E.some(g => g.gruppe === 'Aufschaltung') && !E.some(g => g.gruppe === 'Unterlagen vor Beginn') && E.some(g => g.gruppe === 'Abnahme') && !E.flatMap(g => g.punkte).some(p => p.id === 'ab_sv_loesch'), 'EMA: nur vorhandene Abschnitte, ohne Löschanlagenpunkt');
+  t(JSON.stringify(C.vorgabeFuer('ibn', 'bma', {}, K.ibn.BMA)) === JSON.stringify(G), 'vorgabeFuer ibn: mitgelieferte Grundliste');
+  t(C.vorgabeFuer('ibn', 'bma', { ibn: { bma: [{ gruppe: 'X', punkte: [{ id: 'x1', kat: 'E', text: 'x' }] }] } }, K.ibn.BMA)[0].gruppe === 'X', 'vorgabeFuer ibn: eigene Liste geht vor');
+  const S1 = C.checklisteStand({ ck_w6: { an: true, wert: 'HM 4711' } }, G), F1 = C.festschreiben({ ck_w6: { an: true, wert: 'HM 4711' } }, G);
+  t(S1.flatMap(g => g.punkte).find(p => p.id === 'w6').wert === 'HM 4711' && F1.ck_w6.wert === 'HM 4711' && F1.ck_w6.eingabe === 't', 'Eingabewert im Stand und beim Festschreiben');
+  t(C.fuerDokument(S1).find(g => g.gruppe === 'Aufschaltung').punkte.some(x => /HM 4711/.test(x)), 'Dokument zeigt den Eingabewert'); }
 console.log(`Checklisten: ${ok} bestanden, ${nok} fehlgeschlagen`); if (nok) process.exit(1);

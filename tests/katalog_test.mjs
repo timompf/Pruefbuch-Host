@@ -19,4 +19,8 @@ const hat = (typ, ab, id) => K.ibn[typ].abschnitte.some(s => s.id === ab && s.p.
 t(['m08', 'm10', 'm17'].every(id => hat('BMA', 'melder', id)) && ['m02', 'm09'].every(id => hat('EMA', 'melder', id)), 'Anzahlpunkte je Meldertyp bleiben im Katalog');
 t(['a02', 'a03', 'a04'].every(id => hat('BMA', 'alarm', id)) && ['sm1', 'sm4', 'sm6'].every(id => hat('SAA', 'mess', id)), 'Schallpunkte bleiben im Katalog');
 t(!Object.values(L.typen).flat().some(e => /Anzahlpunkt|Schallpegel/.test(e.grund)), 'Streichliste ohne Anzahl- und Schallpunkte');
+// Checkliste „Abnahme & Aufschaltung“ (Spec 2026-12-11, A4): die vier organisatorischen Abschnitte sind markiert
+{ const CK = ['unterlagen', 'aufschaltung', 'uebergabe', 'doku'];
+  for (const [typ, v] of Object.entries(K.ibn)) for (const s of v.abschnitte) t(!!s.checkliste === CK.includes(s.id), `${typ}/${s.id}: Merkmal checkliste ${CK.includes(s.id)}`);
+  t(CK.every(id => K.ibn.BMA.abschnitte.some(s => s.id === id && s.checkliste)), 'BMA hat alle vier Checklisten-Abschnitte'); }
 console.log(`Katalog: ${ok} bestanden, ${nok} fehlgeschlagen${L.freigegeben ? '' : ' (Streichliste wartet auf Freigabe)'}`); process.exit(nok ? 1 : 0);
