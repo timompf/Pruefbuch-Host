@@ -1,4 +1,5 @@
 // BMA Servicebuch – kleine Hilfen für die Oberfläche (ohne Fremdbibliotheken)
+import { werteNach } from './listenwahl.js';
 /** Aktionen der Oberfläche: data-a="name" (Klick), data-c (Änderung), data-i (Eingabe) → A.name(element, ereignis) */
 export const A = {};
 /** von app.js gesetzt: aktuelle Seite neu zeichnen */
@@ -86,6 +87,17 @@ export const frage = (titel, text, ja = 'Ja', nein = 'Abbrechen') => dialog(tite
 export const hinweis = (titel, html) => dialog(titel, html, { knoepfe: '<button class="b primaer" value="ok">OK</button>' });
 
 /** Formularfelder: [schlüssel, beschriftung, art, optionen] → HTML; art: text|zahl|datum|zeit|textlang|wahl|janein|check */
+// Abhängige Auswahllisten: Unterliste folgt dem Oberfeld im selben Dialog bzw. Formular
+const NACH = new Map();
+const nachAbgleich = e => {
+  const el = e.target; if (!el?.dataset?.k) return;
+  const box = el.closest('dialog') || el.closest('.raster') || document;
+  for (const f of box.querySelectorAll(`input[data-nach="${el.dataset.k}"]`)) {
+    const lid = f.getAttribute('list'), n = NACH.get(lid), dl = lid && document.getElementById(lid);
+    if (n && dl) dl.innerHTML = werteNach(n.G, el.value, n.form).map(x => `<option value="${esc(x)}">`).join('');
+  }
+};
+if (typeof document !== 'undefined') { document.addEventListener('input', nachAbgleich); document.addEventListener('change', nachAbgleich); }
 export function felder(liste, werte = {}, praefix = 'f-') {
   return liste.map(([k, name, art = 'text', opt = {}]) => {
     const v = werte[k] ?? opt.std ?? '', id = praefix + k, pf = opt.pflicht ? ' required' : '', ro = opt.nurLesen ? ' disabled' : '';
@@ -99,8 +111,10 @@ export function felder(liste, werte = {}, praefix = 'f-') {
       const hat = w.some(x => (Array.isArray(x) ? x[0] : x) === v);
       feld = `<select id="${id}" data-k="${k}"${pf}${ro}><option value="">– bitte wählen –</option>${!hat && v ? `<option selected>${esc(v)}</option>` : ''}${w.map(x => { const [wv, wt] = Array.isArray(x) ? x : [x, x]; return `<option value="${esc(wv)}" ${String(wv) === String(v) ? 'selected' : ''}>${esc(wt)}</option>`; }).join('')}</select>`;
     } else if (art === 'liste') {
-      const lid = id + '-l';
-      feld = `<input id="${id}" data-k="${k}" list="${lid}" value="${esc(v)}" maxlength="${opt.max || 200}"${pf}${ro}><datalist id="${lid}">${(typeof opt.werte === 'function' ? opt.werte() : opt.werte || []).map(x => `<option value="${esc(x)}">`).join('')}</datalist>`;
+      const lid = id + '-l', nach = opt.nach;   // nach = { feld, gruppen, form? }: Werte abhängig vom Feld „feld“ (z. B. Typen des gewählten Herstellers)
+      let W = typeof opt.werte === 'function' ? opt.werte() : opt.werte || [];
+      if (nach) { const G = typeof nach.gruppen === 'function' ? nach.gruppen() : nach.gruppen; NACH.set(lid, { G, form: nach.form }); W = werteNach(G, werte[nach.feld], nach.form); }
+      feld = `<input id="${id}" data-k="${k}" list="${lid}" value="${esc(v)}" maxlength="${opt.max || 200}"${nach ? ` data-nach="${esc(nach.feld)}"` : ''}${pf}${ro}><datalist id="${lid}">${W.map(x => `<option value="${esc(x)}">`).join('')}</datalist>`;
     } else {
       const typ = { zahl: 'text', datum: 'date', zeit: 'time', email: 'email', tel: 'tel' }[art] || 'text';
       const im = art === 'zahl' ? ' inputmode="decimal"' : '';

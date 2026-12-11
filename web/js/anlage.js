@@ -284,7 +284,7 @@ function ueGeraete(z, a, t) {
     ${L.length ? '' : '<p class="leer">Kein Übertragungsgerät erfasst – dann entfällt die Ab- und Anmeldung in der Wartung.</p>'}
     <h3>Wachdienst</h3><div class="raster karte" id="uewach">${felder(fl.map(f => [f.id, f.name, 'text']), a.seiten || {}, 'uw-')}</div>${ed ? '<button class="b" data-a="ueWachSpeichern">Speichern</button>' : ''}`;
 }
-const UEFELD = () => [['hersteller', 'Hersteller', 'liste', { werte: F.listen().ueHersteller.map(x => x[0]) }], ['typ', 'Typ', 'liste', { werte: F.listen().ueHersteller.flatMap(x => x[1]) }], ['ort', 'Standort', 'text'], ['bem', 'Bemerkung', 'text']];
+const UEFELD = () => [['hersteller', 'Hersteller', 'liste', { werte: F.listen().ueHersteller.map(x => x[0]) }], ['typ', 'Typ', 'liste', { nach: { feld: 'hersteller', gruppen: F.listen().ueHersteller } }], ['ort', 'Standort', 'text'], ['bem', 'Bemerkung', 'text']];
 A.ueNeu = () => listenDialog('uegeraete', 'Übertragungsgerät', UEFELD(), -1);
 A.ueBearb = el => listenDialog('uegeraete', 'Übertragungsgerät', UEFELD(), +el.dataset.i);
 A.ueWachSpeichern = () => { const a = hol(AID); speichere('anlage', AID, { seiten: { ...(a.seiten || {}), ...lesen($('#uewach')) } }); toast('Gespeichert.'); };
@@ -314,7 +314,7 @@ A.steuerNeu = () => listenDialog('steuer', 'Steuergruppe anlegen', SFELD, -1);
 A.steuerBearb = el => listenDialog('steuer', 'Steuergruppe bearbeiten', SFELD, +el.dataset.i);
 
 // --- Netzteile
-export const NFELD = () => [['ort', 'Standort / Bezeichnung', 'text', { pflicht: true }], ['einbau', 'Einbaudatum Akku', 'datum'], ['akku', 'Akku-Hersteller', 'liste', { werte: F.akkuListe().map(h => h.n) }], ['akkutyp', 'Akkutyp', 'liste', { werte: [...new Set(F.akkuListe().flatMap(h => h.t.map(x => x.t)))] }], ['ah', 'Nennkapazität je Akku (Ah)', 'zahl'],
+export const NFELD = () => [['ort', 'Standort / Bezeichnung', 'text', { pflicht: true }], ['einbau', 'Einbaudatum Akku', 'datum'], ['akku', 'Akku-Hersteller', 'liste', { werte: F.akkuListe().map(h => h.n) }], ['akkutyp', 'Akkutyp', 'liste', { nach: { feld: 'akku', gruppen: F.akkuListe(), form: { name: h => h.n, werte: h => h.t.map(x => x.t) } } }], ['ah', 'Nennkapazität je Akku (Ah)', 'zahl'],
   ['anz', 'Anzahl Akkus', 'zahl'], ['ub', 'Betriebsspannung (V)', 'wahl', { werte: ['12', '24'] }], ['bf', 'Bemessungsfaktor', 'wahl', { werte: ['1', '1,25'] }],
   ['din', 'Geforderte Überbrückungszeit (h)', 'wahl', { werte: hol(AID)?.typ === 'EMA' ? F.listen().emaDin : F.listen().din }], ['ul', 'Ladespannung (V)', 'zahl'], ['ua', 'Akkuspannung (V)', 'zahl'], ['ir', 'Ruhestrom (mA)', 'zahl'], ['ia', 'Alarmstrom (mA)', 'zahl'],
   ['temp', 'Temperatur (°C)', 'zahl'], ['sich', 'Sicherungsbezeichnung', 'text'], ['bem', 'Bemerkung', 'text']];
