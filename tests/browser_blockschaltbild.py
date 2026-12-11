@@ -1,4 +1,6 @@
-"""Browsertest 1.7.0 (F5, G1, G2): Ringliste aus dem Melderimport, Blockschaltbild erzeugen, Verbindung (Kabel, rot, Beschriftung),
+"""Browsertest 1.7.0 (F5, G1, G2) und Blattform (11.12.2026): Ringliste aus dem Melderimport, Blockschaltbild in Blättern (Zentrale links,
+Schriftfeld), Kabel per Klick (Typ, Linie, Farbe, Kommentar, E30, ganzer Ring, mehrere Kabel an der Feuerwehrperipherie), Geräte (BHE-Symbol,
+Ein-/Ausgänge), Zentrale (Nummer),
 Modul mit zwei Ausgängen, Symbol tauschen mit Rückfrage zum Entwurf, Zusatzgerät, Druck mit Kopf; Netzwerk und Bedienteile.
 Aufruf: python tests/browser_blockschaltbild.py"""
 import os, sys, re
@@ -27,23 +29,54 @@ try:
         pg.click('[data-reiter="dokumentation"]'); pg.click('#dk-bsb [data-art="anlage"]'); ok(pg)
         warte(pg, "location.hash.startsWith('#/dokument/')"); did = pg.evaluate("location.hash.split('/')[2]"); pg.wait_for_selector("#bsb-svg svg")
         n = pg.locator("#bsb-svg .geraet").count(); L.pruefe(n > 200, "jedes Gerät einzeln gezeichnet", n)
-        k0 = pg.locator("#bsb-svg .kante").first; kid = k0.get_attribute("data-id"); k0.locator("path").dispatch_event("click")
-        pg.wait_for_selector("dialog[open] #bk-kabel"); pg.fill("dialog[open] #bk-kabel", "NYM-J 3×2,5"); pg.select_option("dialog[open] #bk-farbe", "rot"); pg.fill("dialog[open] #bk-text", "Zuleitung UV-BMA"); ok(pg)
-        pg.wait_for_selector("#bsb-svg svg"); k = [x for x in hol(pg, did)["bild"]["kanten"] if x["id"] == kid][0]
-        L.pruefe(k["kabel"] == "NYM-J 3×2,5" and k["farbe"] == "rot" and k["text"] == "Zuleitung UV-BMA", "Kabeltyp, Farbe rot und Beschriftung einer Verbindung", k)
-        L.pruefe('stroke="#c62828"' in pg.locator('#bsb-svg .kante[data-id="%s"]' % kid).inner_html(), "Verbindung rot gezeichnet")
+        bild = lambda: hol(pg, did)["bild"]
+        kante = lambda kid: [x for x in bild()["kanten"] if x["id"] == kid][0]
+        klick = lambda kid: pg.locator('#bsb-svg .kante[data-id="%s"] path.treffer' % kid).first.dispatch_event("click")
+        blaetter = pg.locator("#bsb-svg svg.blatt").count()
+        L.pruefe(blaetter >= 7 and "Allgemein" in pg.locator("#bsb-svg svg.blatt").first.inner_html() and pg.locator("#bsb-svg svg.blatt .schriftfeld").count() == blaetter, "Blätter mit Schriftfeld: Allgemein und je Ring", blaetter)
+        L.pruefe(pg.locator("#bsb-svg svg.blatt").nth(1).locator(".zentrale").count() == 1 and "BMZ 1" in pg.locator("#bsb-svg svg.blatt").nth(1).inner_html(), "Ringblatt: Zentrale links mit Nummer")
+        fibs = lambda: [x for x in bild()["kanten"] if x["von"] == "BMZ" and x["nach"] == "FIBS"]
+        L.pruefe(len(fibs()) == 2 and pg.locator('#bsb-svg .geraet[data-id="FIBS"]').count() == 1, "Feuerwehrperipherie: FIBS mit zwei Kabeln zur Zentrale")
+        kid = fibs()[0]["id"]; klick(kid)
+        pg.wait_for_selector("dialog[open] #bk-kabel"); pg.fill("dialog[open] #bk-kabel", "NYM-J 3×2,5"); pg.select_option("dialog[open] #bk-farbe", "rot"); pg.select_option("dialog[open] #bk-linie", "gestrichelt"); pg.fill("dialog[open] #bk-text", "Zuleitung UV-BMA"); ok(pg)
+        pg.wait_for_selector("#bsb-svg svg"); k = kante(kid)
+        L.pruefe(k["kabel"] == "NYM-J 3×2,5" and k["farbe"] == "rot" and k["linie"] == "gestrichelt" and k["text"] == "Zuleitung UV-BMA", "Kabeltyp, Farbe rot, gestrichelt und Kommentar eines Kabels", k)
+        h = pg.locator('#bsb-svg .kante[data-id="%s"]' % kid).inner_html()
+        L.pruefe('stroke="#c62828"' in h and "stroke-dasharray" in h and "Zuleitung UV-BMA" in h, "Kabel rot gestrichelt mit Kommentar gezeichnet")
+        klick(kid); pg.wait_for_selector("dialog[open] #bk-kabel"); pg.click('dialog[open] button[value="mehr"]'); warte(pg, "!document.querySelector('dialog[open]')"); pg.wait_for_timeout(300)
+        L.pruefe(len(fibs()) == 3, "weiteres Kabel zwischen Zentrale und FIBS", len(fibs()))
+        neu = fibs()[1]["id"]; klick(neu); pg.wait_for_selector("dialog[open] #bk-kabel"); pg.click('dialog[open] [data-bk="e30"]'); ok(pg); pg.wait_for_timeout(300)
+        L.pruefe(kante(neu)["farbe"] == "rot" and kante(neu)["linie"] == "durchgehend" and "E30" in kante(neu)["kabel"] and kante(fibs()[2]["id"])["farbe"] == "" and kante(kid)["linie"] == "gestrichelt", "jedes Kabel einzeln bearbeitbar, Schnellwahl E30", kante(neu))
+        klick(neu); pg.wait_for_selector("dialog[open] #bk-kabel"); pg.click('dialog[open] button[value="weniger"]'); warte(pg, "!document.querySelector('dialog[open]')"); pg.wait_for_timeout(300)
+        L.pruefe(len(fibs()) == 2 and not any(x["id"] == neu for x in bild()["kanten"]), "Kabel wieder entfernt")
+        rk = [x for x in bild()["kanten"] if x.get("ring") == "1|2" and not x.get("rueck")][3]; klick(rk["id"])
+        pg.wait_for_selector("dialog[open] #bk-ring"); pg.select_option("dialog[open] #bk-farbe", "gruen"); pg.select_option("dialog[open] #bk-linie", "durchgehend"); pg.fill("dialog[open] #bk-text", "Trasse"); pg.check("dialog[open] #bk-ring"); ok(pg); pg.wait_for_timeout(300)
+        r2 = [x for x in bild()["kanten"] if x.get("ring") == "1|2"]; r1 = [x for x in bild()["kanten"] if x.get("ring") == "1|1"]
+        L.pruefe(all(x["farbe"] == "gruen" and x["linie"] == "durchgehend" for x in r2) and not any(x.get("farbe") for x in r1) and [x["id"] for x in r2 if x.get("text") == "Trasse"] == [rk["id"]], "Ring: Linie und Farbe für alle Verbindungen, Kommentar nur am gewählten Kabel")
+        pg.locator('#bsb-svg .zentrale[data-id="BMZ"]').first.dispatch_event("click"); pg.wait_for_selector("dialog[open] #bzt-nr"); pg.fill("dialog[open] #bzt-nr", "7"); pg.fill("dialog[open] #bzt-zusatz", "im Brandschutzgehäuse"); ok(pg); pg.wait_for_timeout(300)
+        L.pruefe("BMZ 7" in pg.locator("#bsb-svg svg.blatt").nth(1).inner_html() and "im Brandschutzgehäuse" in pg.locator("#bsb-svg svg.blatt").first.inner_html(), "Zentrale: Nummer und Zusatz änderbar")
+        mo = [x for x in bild()["knoten"] if x.get("rolle") == "modul" and x.get("ring")][0]
+        pg.locator('#bsb-svg .geraet[data-id="%s"]' % mo["id"]).dispatch_event("click"); pg.wait_for_selector("dialog[open] #bg-ein")
+        pg.select_option("dialog[open] #bg-symbol", "STR"); pg.fill("dialog[open] #bg-ein", "Rückmeldung RWA"); pg.fill("dialog[open] #bg-aus", "RWA AUF\nAufzug Brandfall"); ok(pg); pg.wait_for_timeout(300)
+        mo2 = [x for x in bild()["knoten"] if x["id"] == mo["id"]][0]
+        L.pruefe(mo2.get("symbol") == "STR" and [p["art"] for p in mo2["ports"]] == ["ein", "aus", "aus"] and pg.locator('#bsb-svg .geraet[data-id="%s"] .port' % mo["id"]).count() == 3 and "Aufzug Brandfall" in pg.locator('#bsb-svg .geraet[data-id="%s"]' % mo["id"]).inner_html(), "Modul: BHE-Symbol, Ein-/Ausgänge als Pfeile mit Kommentar", mo2)
         pg.click('[data-a="bsbModul"]'); pg.fill("dialog[open] #bm-name", "Koppler Lüftung"); pg.fill("dialog[open] #bm-aus", "Lüftung AUS\nKlappe ZU"); ok(pg); pg.wait_for_selector("#bsb-svg svg")
         m = [x for x in hol(pg, did)["bild"]["knoten"] if x["name"] == "Koppler Lüftung"][0]
         L.pruefe(len(m["ports"]) == 2 and "Klappe ZU" in pg.locator("#bsb-svg").inner_html(), "Modul mit zwei Ausgängen im gleichen Schema gezeichnet und beschriftet")
         g = [x for x in hol(pg, did)["bild"]["knoten"] if x.get("mg") == 206 and x.get("nr") == 1][0]
-        pg.locator('#bsb-svg .geraet[data-id="%s"]' % g["id"]).click(); pg.select_option("dialog[open] #bg-symbol", "ORM"); ok(pg)
+        art206 = pg.evaluate("async id => { const s = await import('./js/speicher.js'), e = await import('./js/entwurf.js'); const p = s.hol(id), a = s.hol(p.anlage); return e.entwurfMitBestand(p, a.gruppen).gruppen['206'].melder['1'].art; }", pid)
+        L.pruefe(art206 and g.get("symbol") == art206, "Symbol der Melder aus dem Entwurf (Meldertyp des Imports)", [g, art206])
+        pg.locator('#bsb-svg .geraet[data-id="%s"]' % g["id"]).dispatch_event("click"); pg.wait_for_selector("dialog[open] #bg-symbol"); ok(pg); pg.wait_for_timeout(300)
+        L.pruefe(pg.locator("dialog[open]").count() == 0, "Speichern ohne Änderung des Symbols: keine Rückfrage zum Entwurf")
+        pg.locator('#bsb-svg .geraet[data-id="%s"]' % g["id"]).dispatch_event("click"); pg.select_option("dialog[open] #bg-symbol", "ORM"); ok(pg)
         expect(pg.locator("dialog[open]")).to_contain_text("im Entwurf"); L.gut("Rückfrage, ob der Typ im Entwurf mitgeändert wird"); ok(pg); pg.wait_for_timeout(300)
         L.pruefe([x for x in hol(pg, did)["bild"]["knoten"] if x["id"] == g["id"]][0].get("symbol") == "ORM", "Symbol des Geräts getauscht")
         L.pruefe(hol(pg, pid)["eg_206"]["melder"]["1"].get("art") == "ORM", "Meldertyp im Entwurf mitgeändert", hol(pg, pid)["eg_206"]["melder"]["1"])
         pg.click('[data-a="bsbGeraet"]'); pg.fill("dialog[open] #bz-name", "Blitzleuchte FSD"); ok(pg); pg.wait_for_selector("#bsb-svg svg")
         L.pruefe(any(x["name"] == "Blitzleuchte FSD" for x in hol(pg, did)["bild"]["knoten"]), "Zusatzgerät aufgenommen")
         warte(pg, "document.querySelector('#dk-vorschau').contentDocument && document.querySelector('#dk-vorschau').contentDocument.querySelectorAll('.kachel').length === 3")
-        L.pruefe(pg.frame_locator("#dk-vorschau").locator(".svgblock svg").count() >= 2, "als Dokument mit Kopf druckbar, mehrere Seiten (Ringe)")
+        fr = pg.frame_locator("#dk-vorschau")
+        L.pruefe(fr.locator(".svgblock.blatt svg").count() == pg.locator("#bsb-svg svg.blatt").count() and "rotate(90" in fr.locator(".svgblock.blatt svg").first.inner_html() and fr.locator("table.kopfdaten").count() == 0, "Druck: je Blatt eine Seite, gedreht, ohne Kopfdaten-Tabelle (Schriftfeld)")
         # G1/G2
         pg.goto(U.host + "/#/ibn/%s/dokumentation" % pid); pg.click('#dk-bsb [data-art="netzwerk"]'); pg.fill("dialog[open] #bn-z", "BMZ Haus A\nBMZ Haus B\nBMZ Haus C"); pg.fill("dialog[open] #bn-l", "1-2 LWL\n2-3 Cat. 7"); ok(pg)
         warte(pg, "location.hash.startsWith('#/dokument/')"); pg.wait_for_selector("#bsb-svg svg"); nid = pg.evaluate("location.hash.split('/')[2]")
