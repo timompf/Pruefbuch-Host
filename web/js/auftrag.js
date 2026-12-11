@@ -43,17 +43,26 @@ export async function auftragSeite(el, id, reiter, abschnitt) {
   if (r.reiter === 'gesamt') { c.innerHTML = '<h2>Gesamt</h2><p class="mut">Alles über alle Phasen; Buchungen, Lieferscheine und Dokumente lassen sich hier auch ohne Phase erfassen.</p><div id="au-buch"></div>'; AB.auftragBuch($('#au-buch'), id); PT.aufgabenListe(c, au, null, F.darf(1)); return; }
 }
 
-/** Phasenreiter: Phasenkopf (Art, Titel, Datum, Techniker, Status – keine Auftragsdaten), Abschnittsleiste, Abschnitt */
+/** Phasenreiter (Spec 2026-12-11, B1/B2): kompakter Kopf mit den Knöpfen des Vorgangs, eine Abschnittsleiste mit „Mehr“, Abschnitt */
 async function phaseZeichnen(c, au, ph, abschnitt, lauf) {
-  const z = PH.abschnittZiel(ph.art, abschnitt), basis = `#/auftrag/${au.id}/phase-${ph.id}`, a = hol(ph.anlage);
-  c.innerHTML = `<div class="phasenkopf"><h2>${esc(PH.reiterName(ph))} <small class="mut">${esc(ph.titel)}</small></h2>
-      <p class="mut">${de(ph.datum)}${ph.techniker ? ' · ' + esc([].concat(ph.techniker).join(', ')) : ''}${a ? ' · ' + esc(F.anlageTitel(a)) : ''} · ${STATUS(ph.status)}</p></div>
-    <nav class="unterreiter" id="ph-abschnitte">${PH.ABSCHNITTE[ph.art].map(k => `<a href="${basis}/${k}" data-abschnitt="${k}" class="${k === z.aktiv ? 'aktiv' : ''}">${esc(PH.ABSCHNITT_NAMEN[k])}</a>`).join('')}</nav>
+  const z = PH.abschnittZiel(ph.art, abschnitt), basis = `#/auftrag/${au.id}/phase-${ph.id}`, a = hol(ph.anlage), T = PH.teilen(ph.art);
+  const k = F.vertragskundeVon(a) || F.auftragskundeVon(au), ob = a?.objekt ? hol(a.objekt) : null;
+  const tab = ['ibn', 'unterweisung', 'uebergabe'].includes(ph.art) ? F.tabVon(hol(ph.id)) : null;
+  const link = x => `<a href="${basis}/${x}" data-abschnitt="${x}" class="${x === z.aktiv ? 'aktiv' : ''}">${esc(PH.ABSCHNITT_NAMEN[x])}</a>`;
+  c.innerHTML = `<div class="phasenkopf karte"><div class="pk-zeile"><h2>${esc(PH.reiterName(ph))}${ph.titel ? ` <small class="mut">${esc(ph.titel)}</small>` : ''}</h2>${STATUS(ph.status)}
+      <span class="mut">${de(ph.datum)}${a ? ' · ' + esc(F.anlageTitel(a, true)) : ''}</span><div class="knopfreihe" id="ph-knoepfe"></div></div>
+      <div class="pk-zeile mut klein">${esc([k?.name, ob?.name].filter(Boolean).join(' › '))}${ph.techniker ? ' · ' + esc([].concat(ph.techniker).join(', ')) : ''}
+      ${tab ? `<span class="pk-tab">TAB: <a href="${basis}/checkliste">${esc(tab.profil.id === 'keine' ? 'keine gewählt' : tab.profil.name)}</a></span>` : ''}</div></div>
+    <nav class="unterreiter" id="ph-abschnitte">${T.haupt.map(link).join('')}${T.mehr.includes(z.aktiv) ? link(z.aktiv) : ''}
+      ${T.mehr.length ? `<details class="mehr"><summary>Mehr ▾</summary><div class="mehr-liste">${T.mehr.filter(x => x !== z.aktiv).map(link).join('')}</div></details>` : ''}</nav>
     <div class="phase-inhalt" id="ph-inhalt"></div>`;
   const d = $('#ph-inhalt');
   if (z.ziel === 'vorgang') { vorgangZeichnen(d, ph, z.schritt, lauf); return ueberschriften(d); }
   if (!await PT.zeichnen(d, au, ph, z.abschnitt)) d.innerHTML = `<h3>${esc(PH.ABSCHNITT_NAMEN[z.abschnitt])}</h3><p class="leer">Dieser Abschnitt folgt.</p>`;
 }
+// „Mehr“ schließt bei Klick daneben oder auf einen Eintrag und mit Esc
+document.addEventListener('click', e => { for (const m of document.querySelectorAll('details.mehr[open]')) if (!m.contains(e.target) || e.target.closest('.mehr-liste a')) m.open = false; });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') for (const m of document.querySelectorAll('details.mehr[open]')) m.open = false; });
 
 /** Eingebettete Seite: ihre Seitenüberschrift wird Abschnittsüberschrift (eine h1 je Seite: der Auftrag) */
 const ueberschriften = d => d.querySelectorAll('h1').forEach(h => { const n = document.createElement('h3'); n.className = 'vorgangstitel'; n.innerHTML = h.innerHTML; h.replaceWith(n); });
