@@ -566,3 +566,12 @@ tr.gesperrt td{color:var(--mut)}
 /* 1.9.0 Auftrag mit Phasen: eingebettete Seiten ohne eigenen Pfad */
 .auftragsseite #au-inhalt>.pfad,.phase-inhalt>.pfad{display:none}.phasenkopf h2{margin-top:0}
 .farbpunkt{display:inline-block;width:.8em;height:.8em;border-radius:50%;vertical-align:-1px}#pl-ebenen{flex-wrap:wrap;gap:6px 14px}
+
+/* Aufgeräumte Aufträge (Spec 2026-12-11, Teil B) */
+.phasenkopf.karte{padding:8px 12px;margin-bottom:6px}.phasenkopf h2{margin:0;font-size:1.15rem}
+.pk-zeile{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}.pk-zeile #ph-knoepfe{margin-left:auto}.pk-zeile .pk-tab{margin-left:auto}
+.unterreiter#ph-abschnitte{flex-wrap:nowrap;overflow-x:auto;overflow-y:visible;align-items:center;scrollbar-width:thin}.unterreiter#ph-abschnitte>a{white-space:nowrap}
+details.mehr{position:relative;flex:none}details.mehr>summary{list-style:none;cursor:pointer;padding:7px 12px;white-space:nowrap;color:var(--text)}details.mehr>summary::-webkit-details-marker{display:none}
+details.mehr[open]>summary{color:var(--akzent)}
+.mehr-liste{position:fixed;z-index:30;background:var(--flaeche);border:1px solid var(--linie);border-radius:var(--radius);box-shadow:0 6px 18px rgba(0,0,0,.15);display:flex;flex-direction:column;min-width:170px;padding:4px 0}
+.mehr-liste a{padding:7px 14px;text-decoration:none;color:var(--text);white-space:nowrap}.mehr-liste a:hover{background:var(--grau-h,rgba(0,0,0,.05))}
