@@ -5,7 +5,7 @@ const C = await import(pathToFileURL(BASIS + '/web/js/checklisten.js').href);
 let ok = 0, nok = 0; const t = (b, n, x) => { if (b) ok++; else { nok++; console.log('FEHLER', n, x === undefined ? '' : JSON.stringify(x)); } };
 const wirft = (f, re) => { try { f(); return false; } catch (e) { return re.test(e.message); } };
 const U = C.VORGABE.unterweisung.bma, Ue = C.VORGABE.uebergabe.bma;
-t(U.length === 11 && Ue.length === 8, 'Vorgabe BMA: 11 Gruppen Unterweisung, 8 Gruppen Übergabe', [U.length, Ue.length]);
+t(U.length === 11 && Ue.length === 6, 'Vorgabe BMA: 11 Gruppen Unterweisung, 6 Gruppen Übergabe (Tabelle Z)', [U.length, Ue.length]);
 const alle = [...Object.values(C.VORGABE.unterweisung), ...Object.values(C.VORGABE.uebergabe)].flat().flatMap(g => g.punkte);
 t(alle.every(p => ['P', 'P-TAB', 'E'].includes(p.kat) && p.text && /^[a-z0-9_]{1,30}$/.test(p.id)), 'jeder Punkt mit Kategorie, Text, Kennung');
 t(new Set(alle.map(p => p.id)).size === alle.length, 'Kennungen eindeutig');
@@ -54,4 +54,55 @@ t(C.vorgabeFuer('unterweisung', 'bma', {}) === C.VORGABE.unterweisung.bma && C.v
   t(JSON.stringify(C.festschreiben(fest0, neu)) === JSON.stringify(Object.fromEntries(Object.entries(fest0).filter(([k]) => k.startsWith('ck')))), 'erneutes Festschreiben (Revision) ändert nichts');
   const wieder = C.ausText(C.alsText(U), U);
   t(wieder.flatMap(g => g.punkte).map(p => p.id).join() === U.flatMap(g => g.punkte).map(p => p.id).join(), 'Vorgabe unverändert gespeichert: Kennungen bleiben', wieder[0].punkte.map(p => p.id)); }
+
+// TAB-Profile (Spec 2026-12-11, A2) und Zugehörigkeit der Punkte (Tabelle Z)
+{ const fs = await import('fs'); const P = JSON.parse(fs.readFileSync(BASIS + '/web/tab.json', 'utf8')); const pr = id => P.profile.find(x => x.id === id);
+  const ids = L => L.flatMap(g => g.punkte).map(p => p.id), pt = (L, id) => L.flatMap(g => g.punkte).find(p => p.id === id), grOf = (L, id) => L.find(g => g.punkte.some(p => p.id === id))?.gruppe;
+  const R = C.mitTab(Ue, 'uebergabe', pr('region-hannover'));
+  t(pt(R, 't_rh_13')?.kat === 'P-TAB' && grOf(R, 't_rh_13') === 'Dokumentation' && pt(R, 't_rh_13').tab === 'Region Hannover', 'TAB-Punkt in seiner Gruppe, P-TAB, mit Profilname', pt(R, 't_rh_13'));
+  t(ids(Ue).length + 2 === ids(R).length && ids(Ue).every(i => ids(R).includes(i)), 'Grundliste bleibt vollständig');
+  t(pt(C.mitTab(U, 'unterweisung', pr('hannover-stadt')), 'u_fw_laufkarten').text.includes('A3'), 'ersetzt: Text des allgemeinen Punkts angepasst');
+  t(pt(U, 'u_fw_laufkarten').text.includes('A3') === false, 'mitTab ändert die Vorgabe selbst nicht');
+  const mitFrei = [...Ue, { gruppe: 'Weitere Punkte', punkte: [] }];
+  const W = C.mitTab(mitFrei, 'uebergabe', { id: 'x', name: 'X', punkte: { uebergabe: [['Ganz neu', 't_x_01', 'Neuer Punkt']] } });
+  t(W.at(-1).gruppe === 'Weitere Punkte' && W.at(-2).gruppe === 'Ganz neu', 'unbekannte Gruppe: neu vor „Weitere Punkte“', W.map(g => g.gruppe));
+  t(JSON.stringify(C.mitTab(Ue, 'uebergabe', null)) === JSON.stringify(Ue) && JSON.stringify(C.mitTab(Ue, 'uebergabe', pr('keine'))) === JSON.stringify(Ue), 'ohne Profil bzw. „keine“: Grundliste unverändert');
+  const an = (L, o, id) => pt(C.checklisteStand({}, L, o), id).an;
+  t(an(R, { tabAktiv: true }, 't_rh_13') === true && an(R, { tabAktiv: true }, 'ue_doku_laufkarten') === true, 'TAB aktiv: P-TAB vorangekreuzt');
+  t(an(R, {}, 'ue_doku_laufkarten') === false && an(R, { tabAktiv: false }, 'ue_doku_laufkarten') === false, 'ohne TAB: P-TAB nicht vorangekreuzt (wie bisher)');
+  t(pt(C.checklisteStand({}, R, { tabAktiv: true }), 't_rh_13').tab === 'Region Hannover', 'Stand trägt den Profilnamen');
+  const F1 = C.festschreiben({}, R, pr('region-hannover'), { tabAktiv: true });
+  t(JSON.stringify(F1.cktab) === JSON.stringify({ id: 'region-hannover', name: 'Region Hannover', stand: '01/2025' }) && F1.ck_t_rh_13?.an === true, 'Festschreiben: cktab und TAB-Punkt', F1.cktab);
+  t(!('cktab' in C.festschreiben({}, Ue, pr('keine'))), 'Profil „keine“: kein cktab');
+  const fest = C.checklisteStand({ ...F1 }, []);
+  t(!ids(fest).includes('tab') && !ids(fest).includes('ktab') && ids(fest).includes('t_rh_13'), 'festgeschriebener Stand: cktab ist kein Punkt, TAB-Punkt bleibt');
+  t(JSON.stringify(C.festschreiben(F1, Ue, pr('peine'))) === JSON.stringify(Object.fromEntries(Object.entries(F1).filter(([k]) => k.startsWith('ck')))), 'festgeschrieben: späterer Profilwechsel ändert nichts');
+  t(wirft(() => C.abwahlPruefen({ kat: 'P-TAB' }, '', true), /Begründung/) && !wirft(() => C.abwahlPruefen({ kat: 'P-TAB' }, '', false), /./), 'Abwahl P-TAB: Begründung nur bei geltender TAB');
+  // Tabelle Z
+  for (const x of ['ue_konzept', 'ue_ibn', 'ue_funktion', 'ue_schall', 'ue_abnahme_sv', 'ue_aufschaltung', 'ue_probealarm', 'ue_fsd']) t(!ids(Ue).includes(x), 'Tabelle Z: nicht mehr in der Übergabe: ' + x);
+  t(pt(Ue, 'ue_doku_betriebsbuch')?.kat === 'P' && pt(Ue, 'ue_doku_betriebsbuch').norm === 'DIN VDE 0833-1, 5.4' && /Übergabe und Einweisung eingetragen/.test(pt(Ue, 'ue_doku_betriebsbuch').text), 'Betriebsbuch übergeben (DIN VDE 0833-1, 5.4)', pt(Ue, 'ue_doku_betriebsbuch'));
+  t(pt(Ue, 'ue_aushang')?.kat === 'P-TAB', 'Aushang an der BMZ (P-TAB)');
+  t(pt(Ue, 'ue_abweichung').text === 'Abweichungen vom Konzept dem Betreiber erläutert' && pt(Ue, 'ue_abnahme_maengel').text === 'Mängelliste mit Fristen und Ersatzmaßnahmen übergeben', 'Tabelle Z: Texte Abweichung und Mängelliste');
+  t(pt(U, 'u_fw_rueckstellen')?.kat === 'P-TAB' && pt(U, 'u_rolle_drei')?.kat === 'E', 'Unterweisung: Rückstellen nur Feuerwehr, drei Personen');
+  t(!ids(C.VORGABE.uebergabe.saa).includes('ue_saa_pegel'), 'SAA: STI-Messung nicht in der Übergabe');
+}
+// IBN: Grundliste „Abnahme & Aufschaltung“ aus den Katalogabschnitten (Task 3)
+{ const fs = await import('fs'); const K = JSON.parse(fs.readFileSync(BASIS + '/web/katalog.json', 'utf8'));
+  const G = C.ibnGrundliste(K.ibn.BMA), ids = G.flatMap(g => g.punkte).map(p => p.id), pt = id => G.flatMap(g => g.punkte).find(p => p.id === id);
+  t(G.map(g => g.gruppe).join('|') === 'Unterlagen vor Beginn|Abnahme|Aufschaltung|Dokumentation an der Anlage', 'IBN-Gruppen in Reihenfolge', G.map(g => g.gruppe));
+  t(['u01', 'g07', 'w7', 'd03', 'ab_ibs', 'ab_sv', 'ab_sv_loesch'].every(i => ids.includes(i)), 'IBN-Grundliste enthält Katalog- und neue Punkte', ids);
+  t(pt('w1').kat === 'P-TAB' && pt('u01').kat === 'P' && pt('ab_ibs').kat === 'P' && pt('ab_ibs').norm === 'DIN 14675-1, 8.3' && pt('ab_sv').kat === 'P-TAB' && pt('ab_sv_loesch').kat === 'E', 'Kategorien');
+  t(pt('w6').eingabe === 't' && !pt('w7').eingabe, 'Eingabepunkte des Katalogs behalten ihr Eingabefeld (Text)', pt('w6'));
+  const E = C.ibnGrundliste(K.ibn.EMA);
+  t(!E.some(g => g.gruppe === 'Aufschaltung') && !E.some(g => g.gruppe === 'Unterlagen vor Beginn') && E.some(g => g.gruppe === 'Abnahme') && !E.flatMap(g => g.punkte).some(p => p.id === 'ab_sv_loesch'), 'EMA: nur vorhandene Abschnitte, ohne Löschanlagenpunkt');
+  t(JSON.stringify(C.vorgabeFuer('ibn', 'bma', {}, K.ibn.BMA)) === JSON.stringify(G), 'vorgabeFuer ibn: mitgelieferte Grundliste');
+  t(C.vorgabeFuer('ibn', 'bma', { ibn: { bma: [{ gruppe: 'X', punkte: [{ id: 'x1', kat: 'E', text: 'x' }] }] } }, K.ibn.BMA)[0].gruppe === 'X', 'vorgabeFuer ibn: eigene Liste geht vor');
+  const S1 = C.checklisteStand({ ck_w6: { an: true, wert: 'HM 4711' } }, G), F1 = C.festschreiben({ ck_w6: { an: true, wert: 'HM 4711' } }, G);
+  t(S1.flatMap(g => g.punkte).find(p => p.id === 'w6').wert === 'HM 4711' && F1.ck_w6.wert === 'HM 4711' && F1.ck_w6.eingabe === 't', 'Eingabewert im Stand und beim Festschreiben');
+  const F2 = C.festschreiben({ ck_ue_ibn: { an: true }, ck_t_rh_15: { an: true, grund: '' }, ck_w1: { an: true } }, G);
+  t(F2.ck_ue_ibn === null && F2.ck_t_rh_15 === null && F2.ck_w1?.an === true, 'Festschreiben: verwaiste ck_-Felder werden geleert (Review Important 1)', F2);
+  const S3 = C.checklisteStand({ ckfest: true, ck_ue_ibn: { an: true }, ck_w1: { an: true, text: 'Termin', gruppe: 'Aufschaltung', kat: 'P-TAB' } }, []);
+  t(S3.flatMap(g => g.punkte).map(p => p.id).join() === 'w1', 'festgeschriebener Stand ohne verwaiste Felder ohne Text', S3);
+  t(C.ausText(C.alsText(G), G).flatMap(g => g.punkte).find(p => p.id === 'w6')?.eingabe === 't', 'Bearbeiten als Text behält das Eingabefeld');
+  t(C.fuerDokument(S1).find(g => g.gruppe === 'Aufschaltung').punkte.some(x => /HM 4711/.test(x)), 'Dokument zeigt den Eingabewert'); }
 console.log(`Checklisten: ${ok} bestanden, ${nok} fehlgeschlagen`); if (nok) process.exit(1);

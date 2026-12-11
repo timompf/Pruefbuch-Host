@@ -3,6 +3,7 @@
 import { A, UI, $, esc, dialog, frage, toast, mehrzahl, sortDe } from './kern.js';
 import { hol, liste, speichere, loesche } from './speicher.js';
 import * as F from './fach.js';
+import * as TB from './tab.js';
 import * as ST from './stamm.js';
 import { wahlFeld } from './suchwahl.js';
 
@@ -13,6 +14,13 @@ export const rollenFeld = (rolle = '', protokolle = false) => `<label class="fel
 /** Rolle und Haken aus einem Dialog lesen */
 export const rolleLesen = d => ({ rolle: $('#ob-rolle', d).value.trim() || 'Sonstiges', protokolle: $('#ob-protokolle', d).checked });
 
+/** Geltende TAB der Feuerwehr (Spec 2026-12-11): am Objekt gewählt, sonst Vorschlag aus dem Ort */
+function tabZeile(o, ed) {
+  const g = TB.geltendeTab({}, o, F.TAB, '', hol('tabzuordnung')), vor = g.quelle === 'ort' ? g.profil : null;
+  return `<p class="ob-tab" id="ob-tab"><label>Geltende TAB <select data-c="obTab" ${ed ? '' : 'disabled'}><option value="">${vor ? `– Vorschlag aus dem Ort: ${esc(vor.name)} –` : '– keine gewählt –'}</option>${TB.profilListe(F.TAB).map(x => `<option value="${esc(x.id)}" ${o.tab === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>
+    <small class="mut">gilt für die Checklisten der Vorgänge an den Anlagen dieses Objekts</small></p>`;
+}
+A.obTab = el => { speichere('objekt', OID, { tab: el.value || null }); UI.neuZeichnen(); };
 export function objektAnsicht(el, oid) {
   const o = hol(oid);
   if (!o) { el.innerHTML = '<h1>Objekt nicht gefunden</h1><p><a href="#/">Zur Übersicht</a></p>'; return; }
@@ -20,6 +28,7 @@ export function objektAnsicht(el, oid) {
   const ed = F.darf(1), KL = F.kundenVon(o).map(v => ({ ...v, k: hol(v.kunde) })), An = F.anlagen(a => a.objekt === oid && !a.zusammengefuehrt);
   el.innerHTML = `<p class="pfad"><a href="#/">Übersicht</a> › Objekt</p>
     <div class="titelzeile"><h1>${esc(o.name || '–')} <small class="mut">${esc(F.anschrift(o))}</small></h1>${ed ? `<div class="knopfreihe"><button class="b" data-a="objektBearb" data-id="${oid}">Bearbeiten</button></div>` : ''}</div>
+    ${tabZeile(o, ed)}
     <div class="spalten">
     <section class="karte"><div class="titelzeile"><h2>Kunden</h2>${ed ? '<button class="b primaer klein" data-a="obVerbinden">＋ Kunde verbinden</button>' : ''}</div>
       <ul class="schlicht kd-liste" id="ob-kunden">${KL.map(v => `<li data-kunde="${esc(v.kunde)}"><span>${v.k ? `<a href="#/kunde/${esc(v.kunde)}"><b>${esc(v.k.name || '–')}</b></a>` : `<b class="mut">unbekannter Kunde</b>`} <span class="marke grau">${esc(v.rolle)}</span>${v.protokolle ? ' <span class="marke blau">erhält Protokolle</span>' : ''}${v.k ? `<br><small class="mut">${esc(F.anschrift(v.k))}</small>` : ''}</span>

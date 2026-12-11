@@ -5,6 +5,16 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### TAB der Feuerwehr in den Checklisten, Checkliste „Abnahme & Aufschaltung“ (Branch `feature/tab-checklisten`)
+- **TAB-Profile** (`web/tab.json`, `web/js/tab.js`): Stadt Hannover, Region Hannover, LK Schaumburg, LK Hameln-Pyrmont, Stadt Hameln, LK Peine, Braunschweig, LK Celle, LK Gifhorn, Stadt und LK Hildesheim, Salzgitter, Wolfsburg, LK Nienburg (keine TAB gefunden) – mit Stand, Quelle und eigenen Prüfpunkten; Warnhinweis bei alten oder nur teilweise ausgewerteten TABs.
+- **Geltende TAB**: am Objekt wählbar (`web/js/objekt.js`), sonst aus dem Ort vorgeschlagen; in jeder Checkliste per Auswahlmenü für den Vorgang änderbar, „als Standard für das Objekt“ übernehmbar (`web/js/phasenteile.js`). Die Punkte der TAB werden ergänzt (vorangekreuzt, Abwahl mit Begründung) und allgemeine Texte angepasst. Beim Abschluss wird die TAB festgeschrieben; Protokolle nennen sie.
+- **Eigene Zuordnung der Orte** (Einstellungen › Checklisten, Einstellung `tabzuordnung`): Ort → TAB, geht der mitgelieferten Zuordnung vor; „Keine TAB“ schaltet einen Vorschlag ab.
+- **Inbetriebnahme: Checkliste „Abnahme & Aufschaltung“** (neuer Abschnitt der IBN): „Unterlagen vor Beginn“, „Übergabe und Abnahme“, „Aufschaltung an die Feuerwehr“, „Dokumentation“ stehen dort statt in den Prüfpunkten (nur neu angelegte IBNs, Merkmal `ckab`); Eingabefelder (z. B. ÜE-Nr.) bleiben; Anzeige, ob die Unterweisung im Auftrag abgeschlossen ist. In Einstellungen › Checklisten bearbeitbar.
+- **Zugehörigkeit der Punkte geprüft** (`web/js/checklisten.js`): Inbetriebsetzung, Funktionsprüfung, SV-Abnahme, Aufschaltung, Probealarm und FSD aus der Übergabe in die IBN-Checkliste; neu „Aushang an der BMZ“ (Übergabe), „FBF/FAT nur Feuerwehr, keine Rückstellung vor Eintreffen“ und „drei eingewiesene Personen“ (Unterweisung).
+- **Hinweis zum Update:** Offene Unterweisungen und Übergaben an Objekten mit erkannter TAB zeigen danach die TAB-Punkte, P-TAB-Punkte sind vorangekreuzt; Haken entfernter Punkte entfallen beim Abschluss. Abgeschlossene Vorgänge bleiben unverändert.
+- Word-Inbetriebnahmeprotokoll (`web/js/dokument.js`) enthält die Checkliste und die geltende TAB.
+- Tests: `tab_test`, `checklisten_test`, `katalog_test`, `phasen_test`, `dokument_test`, `browser_tab_checkliste`; `browser_checkliste` läuft ohne TAB (Objekt mit „Keine TAB“), `browser_dokumentation` prüft den Mangel statt jedes Vorkommens von „Laufkarte“.
+
 ## Version 1.9.0 – Auftrag mit Phasen, Katalog-Streichliste
 
 Release vom 11.12.2026 (PRs #1–#4 zusammengeführt). Version in `server.py`, „Über“, `LIES MICH.txt` (Kopf war noch 1.7.0) und `web/sw.js` STAND auf 1.9.0.
