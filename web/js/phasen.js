@@ -24,6 +24,17 @@ export const ABSCHNITTE = {
   meldertausch: ['ueberblick', 'anlage', 'pruefung', 'aufgaben', 'zeiten', 'material', 'dokumente', 'notizen', 'bemerkungen', 'maengel', 'bericht'],
   wartung: WARTUNG, inspektion: WARTUNG,
 };
+/** Hauptabschnitte je Phasenart (Spec 2026-12-11, B2); der Rest steht unter „Mehr“ */
+const EINSATZ_HAUPT = ['ueberblick', 'bericht', 'aufgaben', 'zeiten', 'material'];
+export const HAUPT = { errichtung: EINSATZ_HAUPT, stoerung: EINSATZ_HAUPT, instandsetzung: EINSATZ_HAUPT, abnahme: EINSATZ_HAUPT, sv: EINSATZ_HAUPT,
+  unterweisung: ['ueberblick', 'checkliste', 'bericht', 'aufgaben'], uebergabe: ['ueberblick', 'checkliste', 'bericht', 'aufgaben'],
+  ibn: ['ueberblick', 'pruefung', 'pruefpunkte', 'schallmessung', 'checkliste', 'bericht'], meldertausch: ['ueberblick', 'anlage', 'pruefung', 'bericht'],
+  wartung: ['ueberblick', 'schritte', 'maengel', 'abschluss'], inspektion: ['ueberblick', 'schritte', 'maengel', 'abschluss'] };
+/** Abschnitte einer Phasenart in Haupt- und Mehr-Abschnitte teilen */
+export function teilen(art) {
+  const L = ABSCHNITTE[art] || ABSCHNITTE.errichtung, H = (HAUPT[art] || HAUPT.errichtung).filter(k => L.includes(k));
+  return { haupt: H, mehr: L.filter(k => !H.includes(k)) };
+}
 /** Phasenart eines Vorgangs: Einsätze nach `art`, Prüfungen nach Prüfart (unbekannt → wie Wartung) */
 export function phasenArt(v, quelle) {
   if (quelle === 'einsatz') return ABSCHNITTE[v?.art] ? v.art : 'errichtung';

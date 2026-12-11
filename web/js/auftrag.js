@@ -1,6 +1,6 @@
 // BMA Servicebuch – Auftrag mit Phasen (1.9.0, Spec B1–B3): Reiter Übersicht · Termine · Pläne · je Phase ein Reiter · Gesamt.
 // Route #/auftrag/<id>/<reiter>[/<abschnitt>]. Die Phasenreiter binden die bisherigen Vorgangsseiten (Einsatz, IBN, Prüfung) als Abschnitte ein.
-import { $, esc, de, heute, komma } from './kern.js';
+import { A, $, esc, de, heute, komma } from './kern.js';
 import { hol, liste } from './speicher.js';
 import * as F from './fach.js';
 import * as PH from './phasen.js';
@@ -22,6 +22,9 @@ export function phasenVon(auftragId) {
 }
 const STATUS = s => s === 'abgeschlossen' ? '<span class="marke gruen">abgeschlossen</span>' : s === 'abgebrochen' ? '<span class="marke grau">abgebrochen</span>' : '<span class="marke blau">offen</span>';
 
+/** Statuspunkt einer Phase: ● abgeschlossen (grün), ◐ offen (blau), ○ ohne Datum (grau) */
+const punkt = p => !p ? '' : p.status === 'abgeschlossen' ? 'phst gruen' : !p.datum || p.status === 'abgebrochen' ? 'phst grau' : 'phst blau';   // Statuspunkt als ::before (kein Text im Link)
+A.auReiterwahl = el => { const m = /#\/auftrag\/([^/]+)/.exec(location.hash); if (m) location.hash = `#/auftrag/${m[1]}/${el.value}`; };
 let LAUF = 0;   // jüngster Aufbau: ein älterer, noch ladender Aufbau zeichnet nicht mehr (die eingebetteten Seiten suchen ihre Elemente im ganzen Dokument)
 const aktuell = n => n === LAUF;
 export async function auftragSeite(el, id, reiter, abschnitt) {
@@ -33,7 +36,8 @@ export async function auftragSeite(el, id, reiter, abschnitt) {
   const L = [['uebersicht', 'Übersicht'], ['termine', 'Termine'], ['plaene', 'Pläne'], ...P.map(p => ['phase-' + p.id, PH.reiterName(p)]), ['gesamt', 'Gesamt']];
   el.innerHTML = `<p class="pfad"><a href="#/">Übersicht</a> › <a href="#/vorgaenge">Vorgänge</a> › Auftrag ${esc(au.nummer || '')}</p>
     <div class="titelzeile"><h1>Auftrag ${esc(au.nummer || '')} <small class="mut">${esc(au.titel || '')}</small></h1></div>
-    <div class="seitenlayout auftragsseite"><nav class="seitenmenue" id="au-reiter" aria-label="Reiter des Auftrags">${L.map(([k, n]) => `<a href="#/auftrag/${esc(id)}/${k}" data-reiter="${esc(k)}" class="${k === r.reiter ? 'aktiv' : ''}">${esc(n)}</a>`).join('')}</nav>
+    <label class="au-reiterwahl">Reiter <select id="au-reiterwahl" data-c="auReiterwahl">${L.map(([k, n]) => `<option value="${esc(k)}" ${k === r.reiter ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
+    <div class="seitenlayout auftragsseite"><nav class="seitenmenue" id="au-reiter" aria-label="Reiter des Auftrags">${L.map(([k, n]) => `${k === 'phase-' + (P[0]?.id) ? '<span class="menuegruppe">Phasen</span>' : ''}<a href="#/auftrag/${esc(id)}/${k}" data-reiter="${esc(k)}" class="${k === r.reiter ? 'aktiv' : ''} ${k.startsWith('phase-') ? punkt(P.find(x => 'phase-' + x.id === k)) : ''}">${esc(n)}</a>`).join('')}</nav>
     <section class="inhalt" id="au-inhalt"></section></div>`;
   const c = $('#au-inhalt');
   if (ph) return phaseZeichnen(c, au, ph, r.abschnitt, lauf);
@@ -43,17 +47,27 @@ export async function auftragSeite(el, id, reiter, abschnitt) {
   if (r.reiter === 'gesamt') { c.innerHTML = '<h2>Gesamt</h2><p class="mut">Alles über alle Phasen; Buchungen, Lieferscheine und Dokumente lassen sich hier auch ohne Phase erfassen.</p><div id="au-buch"></div>'; AB.auftragBuch($('#au-buch'), id); PT.aufgabenListe(c, au, null, F.darf(1)); return; }
 }
 
-/** Phasenreiter: Phasenkopf (Art, Titel, Datum, Techniker, Status – keine Auftragsdaten), Abschnittsleiste, Abschnitt */
+/** Phasenreiter (Spec 2026-12-11, B1/B2): kompakter Kopf mit den Knöpfen des Vorgangs, eine Abschnittsleiste mit „Mehr“, Abschnitt */
 async function phaseZeichnen(c, au, ph, abschnitt, lauf) {
-  const z = PH.abschnittZiel(ph.art, abschnitt), basis = `#/auftrag/${au.id}/phase-${ph.id}`, a = hol(ph.anlage);
-  c.innerHTML = `<div class="phasenkopf"><h2>${esc(PH.reiterName(ph))} <small class="mut">${esc(ph.titel)}</small></h2>
-      <p class="mut">${de(ph.datum)}${ph.techniker ? ' · ' + esc([].concat(ph.techniker).join(', ')) : ''}${a ? ' · ' + esc(F.anlageTitel(a)) : ''} · ${STATUS(ph.status)}</p></div>
-    <nav class="unterreiter" id="ph-abschnitte">${PH.ABSCHNITTE[ph.art].map(k => `<a href="${basis}/${k}" data-abschnitt="${k}" class="${k === z.aktiv ? 'aktiv' : ''}">${esc(PH.ABSCHNITT_NAMEN[k])}</a>`).join('')}</nav>
+  const z = PH.abschnittZiel(ph.art, abschnitt), basis = `#/auftrag/${au.id}/phase-${ph.id}`, a = hol(ph.anlage), T = PH.teilen(ph.art);
+  const k = F.vertragskundeVon(a) || F.auftragskundeVon(au), ob = a?.objekt ? hol(a.objekt) : null;
+  const tab = ['ibn', 'unterweisung', 'uebergabe'].includes(ph.art) ? F.tabVon(hol(ph.id)) : null;
+  const link = x => `<a href="${basis}/${x}" data-abschnitt="${x}" class="${x === z.aktiv ? 'aktiv' : ''}">${esc(PH.ABSCHNITT_NAMEN[x])}</a>`;
+  c.innerHTML = `<div class="phasenkopf karte"><div class="pk-zeile"><h2>${esc(PH.reiterName(ph))}${ph.titel ? ` <small class="mut">${esc(ph.titel)}</small>` : ''}</h2>${STATUS(ph.status)}
+      <span class="mut">${de(ph.datum)}${a ? ' · ' + esc(F.anlageTitel(a, true)) : ''}</span><div class="knopfreihe" id="ph-knoepfe"></div></div>
+      <div class="pk-zeile mut klein">${esc([k?.name, ob?.name].filter(Boolean).join(' › '))}${ph.techniker ? ' · ' + esc([].concat(ph.techniker).join(', ')) : ''}
+      ${tab ? `<span class="pk-tab">TAB: <a href="${basis}/checkliste">${esc(tab.profil.id === 'keine' ? 'keine gewählt' : tab.profil.name)}</a></span>` : ''}</div></div>
+    <nav class="unterreiter" id="ph-abschnitte"><div class="ph-leiste">${T.haupt.map(link).join('')}${T.mehr.includes(z.aktiv) ? link(z.aktiv) : ''}</div>
+      ${T.mehr.length ? `<details class="mehr"><summary>Mehr ▾</summary><div class="mehr-liste">${T.mehr.filter(x => x !== z.aktiv).map(link).join('')}</div></details>` : ''}</nav>
     <div class="phase-inhalt" id="ph-inhalt"></div>`;
-  const d = $('#ph-inhalt');
+  const d = $('#ph-inhalt'), v = hol(ph.id), kn = $('#ph-knoepfe');   // Knöpfe des Vorgangs im Kopf, in jedem Abschnitt gleich (B1)
+  if (kn && ph.quelle === 'pruefung' && v) kn.innerHTML = F.ibnArt(v.art) ? IB.ibnKnoepfe(v) : v.status === 'laufend' ? PR.pruefungKnoepfe(v, true) : '';
   if (z.ziel === 'vorgang') { vorgangZeichnen(d, ph, z.schritt, lauf); return ueberschriften(d); }
   if (!await PT.zeichnen(d, au, ph, z.abschnitt)) d.innerHTML = `<h3>${esc(PH.ABSCHNITT_NAMEN[z.abschnitt])}</h3><p class="leer">Dieser Abschnitt folgt.</p>`;
 }
+// „Mehr“ schließt bei Klick daneben oder auf einen Eintrag und mit Esc
+document.addEventListener('click', e => { for (const m of document.querySelectorAll('details.mehr[open]')) if (!m.contains(e.target) || e.target.closest('.mehr-liste a')) m.open = false; });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') for (const m of document.querySelectorAll('details.mehr[open]')) m.open = false; });
 
 /** Eingebettete Seite: ihre Seitenüberschrift wird Abschnittsüberschrift (eine h1 je Seite: der Auftrag) */
 const ueberschriften = d => d.querySelectorAll('h1').forEach(h => { const n = document.createElement('h3'); n.className = 'vorgangstitel'; n.innerHTML = h.innerHTML; h.replaceWith(n); });
@@ -64,9 +78,9 @@ function vorgangZeichnen(d, ph, schritt, lauf) {
   if (F.ibnArt(p.art)) {
     const m = IB;
     if (schritt === '__punkte') { const a = hol(p.anlage), L = a ? m.reiter(p, a) : []; schritt = (L.find(x => x[2] === 'Prüfpunkte') || [])[0] || 'kopf'; }
-    return m.ibnAnsicht(d, ph.id, schritt);
+    return m.ibnAnsicht(d, ph.id, schritt, { eingebettet: true });
   }
-  PR.pruefungAnsicht(d, ph.id, schritt);
+  PR.pruefungAnsicht(d, ph.id, schritt, { eingebettet: true });
 }
 
 const leer = v => (v === undefined || v === null || String(v).trim() === '') ? '–' : esc(v);
@@ -87,10 +101,9 @@ function uebersicht(c, au, P, AB) {
       <dt>Objekt</dt><dd>${OB.length ? OB.map(o => `<a href="#/objekt/${esc(o.id)}">${esc(o.name)}</a>`).join(', ') : '–'}</dd>
       <dt>Anlagen</dt><dd>${AN.length ? AN.map(a => `<a href="#/anlage/${esc(a.id)}">${esc(F.anlageTitel(a))}</a>`).join('<br>') : '–'}</dd>
       <dt>Ansprechpartner</dt><dd>${kontakte ? `<ul class="schlicht">${kontakte}</ul>` : leer(au.ansprechpartner)}</dd>
-      <dt>Nummer</dt><dd>${leer(au.nummer)}</dd><dt>Titel</dt><dd>${leer(au.titel)}</dd><dt>Datum</dt><dd>${au.datum ? de(au.datum) : '–'}</dd>
-      <dt>Techniker</dt><dd>${leer(au.techniker)}</dd><dt>Status</dt><dd>${leer(au.status)}</dd><dt>Fahrzone</dt><dd>${leer(au.zone || k?.fz)}</dd></dl>
-    <div class="kacheln" id="au-kennzahlen">${[['Stunden', komma(K.stunden, 2)], ['Materialbuchungen', K.positionen], ['Noch nachzuweisen', K.offeneNachweise], ['Aufgaben offen', K.aufgabenOffen], ['davon überfällig', K.aufgabenUeberfaellig], ['Dokumente', K.dokumente], ['Mängel offen', K.maengelOffen]]
-      .map(([n, w]) => `<div class="kachel"><b>${esc(w)}</b><span>${esc(n)}</span></div>`).join('')}</div>
+      <dt>Datum</dt><dd>${au.datum ? de(au.datum) : '–'}</dd><dt>Techniker</dt><dd>${leer(au.techniker)}</dd><dt>Status</dt><dd>${leer(au.status)}</dd><dt>Fahrzone</dt><dd>${leer(au.zone || k?.fz)}</dd></dl>
+    ${PT.kennzahlZeile('au-kennzahlen', [['stunden', komma(K.stunden, 2), 'h', 'h', `#/auftrag/${au.id}/gesamt`], ['material', K.positionen, 'Material', 'Material', `#/auftrag/${au.id}/gesamt`], ['nachweis', K.offeneNachweise, 'noch nachzuweisen', 'noch nachzuweisen', `#/auftrag/${au.id}/gesamt`],
+      ['aufgaben', K.aufgabenOffen, 'Aufgabe offen', 'Aufgaben offen', `#/auftrag/${au.id}/gesamt`], ...(K.aufgabenUeberfaellig ? [['ueberfaellig', K.aufgabenUeberfaellig, 'überfällig', 'überfällig', '', true]] : []), ['dokumente', K.dokumente, 'Dokument', 'Dokumente', ''], ['maengel', K.maengelOffen, 'Mangel offen', 'Mängel offen', '', true]])}
     <div class="karte" id="au-phasen"><div class="titelzeile"><h3>Phasen <small class="mut">${P.length}</small></h3>${ed ? '<button class="b primaer klein" data-a="auVorgang">＋ Phase</button>' : ''}</div>
       ${P.length ? `<table class="liste eng"><thead><tr><th>Phase</th><th>Status</th><th>Nächster Termin</th><th>Offene Aufgaben</th></tr></thead><tbody>${P.map(p => { const t = T.find(x => x.vorgang === p.id);
         return `<tr><td><a href="#/auftrag/${esc(au.id)}/phase-${esc(p.id)}">${esc(PH.reiterName(p))}</a>${p.titel ? ` <small class="mut">${esc(p.titel)}</small>` : ''}</td><td>${STATUS(p.status)}</td><td>${t ? de(t.datum) + (t.zeit ? ' ' + esc(t.zeit) : '') : '–'}</td><td>${AU.filter(x => x.vorgang === p.id).length || '–'}</td></tr>`; }).join('')}</tbody></table>` : '<p class="leer">Noch keine Phase.</p>'}</div>

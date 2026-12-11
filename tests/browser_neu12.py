@@ -152,7 +152,7 @@ with sync_playwright() as p:
     pg.locator("#es-svName").fill("Dipl.-Ing. Muster, TÜV"); pg.locator("#es-svName").blur()
     pg.locator("#es-svErgebnis").select_option("geringfügige Mängel")
     # 1.9.0: Mängel aus dem SV-Bericht im Abschnitt „Mängel“ der Phase (statt Textfeld „Neue Mängel“)
-    pg.click('#ph-abschnitte a[data-abschnitt="maengel"]'); pg.click('[data-a="phMangel"]')
+    pg.click("#ph-abschnitte details.mehr summary"); pg.click('#ph-abschnitte a[data-abschnitt="maengel"]'); pg.click('[data-a="phMangel"]')   # Mängel unter „Mehr“
     pg.locator("dialog[open] #f-text").fill("Laufkarte MG 2 veraltet"); ok(pg)
     expect(pg.locator("#ph-maengel")).to_contain_text("Laufkarte MG 2 veraltet")
     pg.click('#ph-abschnitte a[data-abschnitt="bericht"]'); pg.wait_for_selector("#esf")

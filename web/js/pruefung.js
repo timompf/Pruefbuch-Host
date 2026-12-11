@@ -69,7 +69,10 @@ A.prVerwaistBeenden = async () => {
   if (!await frage('Prüfung beenden', 'Die Prüfung ohne Anlage als „abgebrochen“ beenden?', 'Beenden')) return;
   speichere('pruefung', PID, { status: 'abgebrochen', abgebrochen: { grund: 'Anlage gelöscht', zeit: jetztIso(), von: S.benutzer.name } }); location.hash = '#/';
 };
-export function pruefungAnsicht(el, id, schritt) {
+/** Knöpfe der laufenden Prüfung (Seite und Phasenkopf des Auftrags) */
+export function pruefungKnoepfe(p, kopf = false) { PID = p.id; const ab = F.darf(1) && !inRev(p);
+  return `<button class="b" data-a="prVorschau">Protokoll ansehen</button>${!ab ? '' : kopf ? '<details class="mehr punkte"><summary title="Weitere Aktionen">⋯</summary><div class="mehr-liste"><a href="#" data-a="prAbbrechen">Prüfung abbrechen</a></div></details>' : '<button class="b gefahr" data-a="prAbbrechen">Prüfung abbrechen</button>'}`; }
+export function pruefungAnsicht(el, id, schritt, { eingebettet = false } = {}) {
   const p = hol(id); PID = id;
   if (!p) { el.innerHTML = '<h1>Prüfung nicht gefunden</h1>'; return; }
   const a = hol(p.anlage);
@@ -77,11 +80,12 @@ export function pruefungAnsicht(el, id, schritt) {
   if (p.status !== 'laufend') return abgeschlossenAnsicht(el, p, a);
   const L = schritte(p, a), akt = L.find(s => s[0] === schritt) ? schritt : L[0][0], ix = L.findIndex(s => s[0] === akt);
   const nurLesen = !F.darf(1);
-  el.innerHTML = `<p class="pfad"><a href="#/">Übersicht</a> › <a href="#/anlage/${a.id}">${esc(F.anlageTitel(a))}</a> › ${esc(p.art)} Q${p.quartal}/${p.jahr}</p>
-    <div class="titelzeile"><h1>${esc(p.art)} <small class="mut">Q${p.quartal}/${p.jahr} · ${esc(F.anlageTitel(a, true))}</small></h1><div class="knopfreihe"><button class="b" data-a="prVorschau">Protokoll ansehen</button>${F.darf(1) && !inRev(p) ? '<button class="b gefahr" data-a="prAbbrechen">Prüfung abbrechen</button>' : ''}</div></div>
-    ${revZeile('pruefung', p)}<div class="seitenlayout"><nav class="seitenmenue" aria-label="Schritte">${L.map(([k, n], i) => `<a href="#/pruefung/${id}/${k}" class="${k === akt ? 'aktiv' : ''}">${i + 1}. ${n}<span class="stand">${standText(p, a, k)}</span></a>`).join('')}</nav>
+  const M = eingebettet ? L.filter(s => s[0] !== 'maengel' && s[0] !== 'abschluss') : L, ix2 = M.findIndex(s => s[0] === akt);   // im Auftrag: Mängel und Abschluss sind Abschnitte der Phase (Spec 2026-12-11, B2)
+  el.innerHTML = `${eingebettet ? '' : `<p class="pfad"><a href="#/">Übersicht</a> › <a href="#/anlage/${a.id}">${esc(F.anlageTitel(a))}</a> › ${esc(p.art)} Q${p.quartal}/${p.jahr}</p>
+    <div class="titelzeile"><h1>${esc(p.art)} <small class="mut">Q${p.quartal}/${p.jahr} · ${esc(F.anlageTitel(a, true))}</small></h1><div class="knopfreihe">${pruefungKnoepfe(p)}</div></div>`}
+    ${revZeile('pruefung', p)}<div class="seitenlayout"><nav class="seitenmenue" aria-label="Schritte">${(M.some(s => s[0] === akt) ? M : []).map(([k, n], i) => `<a href="#/pruefung/${id}/${k}" class="${k === akt ? 'aktiv' : ''}">${i + 1}. ${n}<span class="stand">${standText(p, a, k)}</span></a>`).join('')}</nav>
     <section class="inhalt" id="pinhalt"></section></div>
-    <div class="weiterleiste">${ix > 0 ? `<a class="b" href="#/pruefung/${id}/${L[ix - 1][0]}">← Zurück</a>` : '<span></span>'}${ix < L.length - 1 ? `<a class="b primaer" href="#/pruefung/${id}/${L[ix + 1][0]}">Weiter →</a>` : ''}</div>`;
+    <div class="weiterleiste">${ix2 > 0 ? `<a class="b" href="#/pruefung/${id}/${M[ix2 - 1][0]}">← Zurück</a>` : '<span></span>'}${ix2 >= 0 && ix2 < M.length - 1 ? `<a class="b primaer" href="#/pruefung/${id}/${M[ix2 + 1][0]}">Weiter →</a>` : ''}</div>`;
   const c = $('#pinhalt');
   ({ kopf, maengel, punkte, melder, netz, steuer, bau, geraete, abschluss }[akt])(c, p, a);
   if (nurLesen) $$('#pinhalt input,#pinhalt select,#pinhalt textarea,#pinhalt button.mz').forEach(x => { x.disabled = true; });
