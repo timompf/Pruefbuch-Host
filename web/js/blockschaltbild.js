@@ -54,35 +54,80 @@ export function layoutRing(liste, o = {}) {
   seiten.forEach((sx, i) => { if (i < seiten.length - 1) sx.weiter = `weiter auf Seite ${i + 2}`; if (i > 0) sx.von = seiten[i].zeilen[0][0].t.pos; });
   return { seiten };
 }
-// ---------------------------------------------------------------- Bild aus der Anlage (F4)
+// ---------------------------------------------------------------- Bild aus der Anlage (F4; Blattform seit 11.12.2026)
+// Knoten: Zentralen { id: 'BMZ' | 'BMZ_<nr>', rolle: 'zentrale', nr, name, zusatz? } · Gruppe { rolle: 'gruppe', teile: [...] } (FIBS) ·
+// Geräte { rolle, typ, symbol?, ports?: [{ art: 'ein'|'aus', text }] } · Ringteilnehmer { ring: '<zentrale>|<ring>' }.
+// Kanten: { von, nach, kabel, text (Kommentar), linie: 'gestrichelt'|'durchgehend', farbe: ''|'rot'|'gruen'|'blau'|'orange', art, ring?, rueck? };
+// mehrere Kanten zwischen denselben zwei Knoten = mehrere Kabel.
+export const FARBEN = { '': ['schwarz', '#111'], rot: ['rot', '#c62828'], gruen: ['grün', '#2e7d32'], blau: ['blau', '#1565c0'], orange: ['orange', '#e65100'] };
+export const LINIEN = { durchgehend: 'durchgehend', gestrichelt: 'gestrichelt' };
+export const E30 = { kabel: 'JE-H(St)H 2×2×0,8 E30', farbe: 'rot', linie: 'durchgehend' };
 let NID = 0; const nid = p => p + (++NID).toString(36);
+const neueId = (bild, p) => { const V = new Set([...bild.knoten, ...bild.kanten].map(x => x.id)); let i = bild.knoten.length + bild.kanten.length + 1, id; do id = p + (i++).toString(36); while (V.has(id)); return id; };
+const zNum = (a, b) => String(a).localeCompare(String(b), 'de', { numeric: true });
 export function bildAusAnlage(a, teilnehmer, o = {}) {
   NID = 0;
-  const knoten = [{ id: 'BMZ', name: [a?.hersteller, a?.modell].filter(Boolean).join(' ') || 'Brandmelderzentrale', rolle: 'zentrale' }], kanten = [];
-  knoten.push({ id: 'NETZ', name: 'Unterverteilung', rolle: 'versorgung' }); kanten.push({ id: nid('k'), von: 'NETZ', nach: 'BMZ', kabel: KABEL.netz230, text: 'Zuleitung 230 V', art: 'versorgung' });
-  if (o.cat7) { knoten.push({ id: 'NETZWERK', name: 'Netzwerk', rolle: 'versorgung' }); kanten.push({ id: nid('k'), von: 'BMZ', nach: 'NETZWERK', kabel: KABEL.cat7, text: 'Netzwerkleitung', art: 'versorgung' }); }
-  if (o.pa) { knoten.push({ id: 'PA', name: 'Potentialausgleich', rolle: 'versorgung' }); kanten.push({ id: nid('k'), von: 'BMZ', nach: 'PA', kabel: KABEL.pa, text: 'Potentialausgleich', art: 'versorgung' }); }
-  for (const [id, name] of STANDARD) { knoten.push({ id, name, rolle: 'standard', typ: id }); kanten.push({ id: nid('k'), von: 'BMZ', nach: id, kabel: id === 'UE' ? 'J-Y(St)Y 4×2×0,8' : KABEL.bus, text: id, art: 'standard' }); }
-  const R = ringlisteBilden(teilnehmer), ringe = [];
-  for (const [k, L] of Object.entries(R)) {
-    const ring = { id: k, name: `Zentrale ${k.split('|')[0]} · Ring ${k.split('|')[1]}`, sicher: L.every(x => x.topologieSicher), teilnehmer: [] };
-    let vor = 'BMZ';
-    for (const t of L) { const id = nid('t'); knoten.push({ id, name: t.ort || '', rolle: t.rolle, typ: t.typ, adresse: t.adresse, mg: t.mg, nr: t.nr, ring: k, ...(t.stapel ? { stapel: t.stapel.map(s => ({ rolle: s.rolle, typ: s.typ, adresse: s.adresse, mg: s.mg, nr: s.nr })) } : {}) }); kanten.push({ id: nid('k'), von: vor, nach: id, kabel: KABEL.ring, farbe: 'rot', text: '', art: 'ring', ring: k }); ring.teilnehmer.push(id); vor = id; }
-    if (L.length) kanten.push({ id: nid('k'), von: vor, nach: 'BMZ', kabel: KABEL.ring, farbe: 'rot', text: 'Ringrückführung', art: 'ring', ring: k, rueck: true });
+  const R = ringlisteBilden(teilnehmer), Z = [...new Set(Object.keys(R).map(k => k.split('|')[0]))].sort(zNum), zName = [a?.hersteller, a?.modell].filter(Boolean).join(' ') || 'Brandmelderzentrale';
+  const zId = {}, knoten = [], kanten = [];
+  (Z.length ? Z : ['']).forEach((nr, i) => { zId[nr] = i ? 'BMZ_' + (String(nr).replace(/[^A-Za-z0-9]/g, '') || i + 1) : 'BMZ'; knoten.push({ id: zId[nr], name: zName, rolle: 'zentrale', nr: String(nr) }); });
+  const K = (von, nach, x) => kanten.push({ id: nid('k'), von, nach, text: '', linie: 'durchgehend', farbe: '', ...x });
+  knoten.push({ id: 'FIBS', name: 'FIBS', rolle: 'gruppe', teile: ['FAT', 'FBF', 'Prüfmelder'] });
+  K('BMZ', 'FIBS', { kabel: KABEL.bus, text: 'FAT', art: 'standard' }); K('BMZ', 'FIBS', { kabel: KABEL.bus, text: 'FBF', art: 'standard' });
+  knoten.push({ id: 'UE', name: 'Übertragungseinrichtung', rolle: 'standard', typ: 'ÜG' }); K('FIBS', 'UE', { kabel: 'J-Y(St)Y 4×2×0,8', art: 'standard' });
+  for (const [id, name] of STANDARD.filter(x => ['FSD', 'FSE'].includes(x[0]))) { knoten.push({ id, name, rolle: 'standard', typ: id }); K('BMZ', id, { kabel: KABEL.bus, art: 'standard' }); }
+  knoten.push({ id: 'NETZ', name: 'Unterverteilung', rolle: 'versorgung' }); K('NETZ', 'BMZ', { kabel: KABEL.netz230, text: 'Zuleitung 230 V', art: 'versorgung' });
+  if (o.cat7) { knoten.push({ id: 'NETZWERK', name: 'Netzwerk', rolle: 'versorgung' }); K('BMZ', 'NETZWERK', { kabel: KABEL.cat7, text: 'Netzwerkleitung', art: 'versorgung' }); }
+  if (o.pa) { knoten.push({ id: 'PA', name: 'Potentialausgleich', rolle: 'versorgung' }); K('BMZ', 'PA', { kabel: KABEL.pa, text: 'Potentialausgleich', art: 'versorgung' }); }
+  const ringe = [];
+  for (const k of Object.keys(R).sort(zNum)) {
+    const L = R[k], [znr, rnr] = k.split('|'), zen = zId[znr];
+    const ring = { id: k, name: `Ring ${rnr}`, nr: rnr, zentrale: zen, sicher: L.every(x => x.topologieSicher), teilnehmer: [] };
+    let vor = zen;
+    for (const t of L) { const id = nid('t'); knoten.push({ id, name: t.ort || '', rolle: t.rolle, typ: t.typ, adresse: t.adresse, mg: t.mg, nr: t.nr, ring: k, ...(t.stapel ? { stapel: t.stapel.map(x => ({ rolle: x.rolle, typ: x.typ, adresse: x.adresse, mg: x.mg, nr: x.nr })) } : {}) }); K(vor, id, { kabel: KABEL.ring, linie: 'gestrichelt', art: 'ring', ring: k }); ring.teilnehmer.push(id); vor = id; }
+    if (L.length) K(vor, zen, { kabel: KABEL.ring, linie: 'gestrichelt', art: 'ring', ring: k, rueck: true });
     ringe.push(ring);
   }
-  return { titel: 'Blockschaltbild', knoten, kanten, ringe, unsicher: ringe.some(r => !r.sicher) };
+  return { titel: 'Blockschaltbild', form: 2, knoten, kanten, ringe, unsicher: ringe.some(r => !r.sicher) };
+}
+/** Zentrale (Knoten-ID) eines Rings; alte Bilder ohne Angabe: Zentrale mit der Nummer aus der Ringkennung, sonst die erste */
+export function zentraleVon(bild, ringId) {
+  const r = (bild.ringe || []).find(x => x.id === ringId), Z = bild.knoten.filter(k => k.rolle === 'zentrale');
+  if (r?.zentrale && Z.some(z => z.id === r.zentrale)) return r.zentrale;
+  return (Z.find(z => z.nr != null && String(z.nr) === String(ringId).split('|')[0]) || Z[0] || {}).id || '';
 }
 export const kanteSetzen = (bild, id, p) => { const b = kopie(bild); const k = b.kanten.find(x => x.id === id); if (k) Object.assign(k, p); return b; };
+/** Weiteres Kabel zwischen denselben zwei Komponenten (Kopie der Kante mit eigener Kennung, direkt dahinter) */
+export function kabelHinzu(bild, id) { const b = kopie(bild), i = b.kanten.findIndex(x => x.id === id); if (i < 0) return b; b.kanten.splice(i + 1, 0, { ...b.kanten[i], id: neueId(b, 'k'), text: '' }); return b; }
+const gleichesPaar = (a, k) => !a.ring && !k.ring && ((a.von === k.von && a.nach === k.nach) || (a.von === k.nach && a.nach === k.von));
+export const kabelZahl = (bild, id) => { const k = bild.kanten.find(x => x.id === id); return k ? bild.kanten.filter(x => gleichesPaar(x, k)).length : 0; };
+/** Kabel entfernen; das letzte Kabel zwischen zwei Komponenten bleibt (sonst hinge das Gerät in der Luft), Ringkanten bleiben */
+export function kabelWeg(bild, id) { const b = kopie(bild), k = b.kanten.find(x => x.id === id); if (!k || k.ring || kabelZahl(b, id) < 2) return b; b.kanten = b.kanten.filter(x => x.id !== id); return b; }
+export function ringKabelSetzen(bild, ringId, p) { const b = kopie(bild); for (const k of b.kanten) if (k.ring === ringId) Object.assign(k, p); return b; }
+export function portsSetzen(bild, id, ports) { const b = kopie(bild), k = b.knoten.find(x => x.id === id); if (k) k.ports = (ports || []).filter(p => p && (p.art === 'ein' || p.art === 'aus')).map(p => ({ art: p.art, text: String(p.text || '').trim().slice(0, 60) })); return b; }
+/** Angaben eines Knotens ändern (Kennung, Rolle und Ring bleiben) */
+export function knotenSetzen(bild, id, p) { const b = kopie(bild), k = b.knoten.find(x => x.id === id); if (k) { const { id: _i, rolle: _r, ring: _g, ...rest } = p || {}; Object.assign(k, rest); } return b; }
 export function modulHinzu(bild, m) {
-  const b = kopie(bild), id = 'm' + (b.knoten.length + 1).toString(36);
+  const b = kopie(bild), id = neueId(b, 'm'), an = m.an && b.knoten.some(k => k.id === m.an) ? m.an : (b.knoten.find(k => k.rolle === 'zentrale') || {}).id || 'BMZ';
   b.knoten.push({ id, name: m.name || 'Modul', rolle: 'modul', typ: m.typ || '', ports: [...(m.eingaenge || []).map(t => ({ art: 'ein', text: t })), ...(m.ausgaenge || []).map(t => ({ art: 'aus', text: t }))] });
-  b.kanten.push({ id: 'k' + id, von: 'BMZ', nach: id, kabel: m.kabel || KABEL.bus, text: m.name || '', art: 'modul' });
+  b.kanten.push({ id: neueId(b, 'k'), von: an, nach: id, kabel: m.kabel || KABEL.bus, text: '', linie: 'durchgehend', farbe: '', art: 'modul' });
   return b;
 }
-export function geraetHinzu(bild, g) { const b = kopie(bild), id = 'g' + (b.knoten.length + 1).toString(36); b.knoten.push({ id, name: g.name || 'Gerät', rolle: g.rolle || 'zusatz', typ: g.typ || '' }); b.kanten.push({ id: 'k' + id, von: g.an || 'BMZ', nach: id, kabel: g.kabel || '', text: g.text || '', art: 'zusatz' }); return b; }
+export function geraetHinzu(bild, g) {
+  const b = kopie(bild), id = neueId(b, 'g'), an = g.an && b.knoten.some(k => k.id === g.an) ? g.an : (b.knoten.find(k => k.rolle === 'zentrale') || {}).id || 'BMZ';
+  b.knoten.push({ id, name: g.name || 'Gerät', rolle: g.rolle || 'zusatz', typ: g.typ || '' }); b.kanten.push({ id: neueId(b, 'k'), von: an, nach: id, kabel: g.kabel || '', text: g.text || '', linie: 'durchgehend', farbe: '', art: 'zusatz' }); return b;
+}
 export const symbolTauschen = (bild, id, typ) => { const b = kopie(bild); const k = b.knoten.find(x => x.id === id); if (k) k.symbol = typ; return b; };
-export const knotenWeg = (bild, id) => { const b = kopie(bild); b.knoten = b.knoten.filter(k => k.id !== id); b.kanten = b.kanten.filter(k => k.von !== id && k.nach !== id); return b; };
+/** Knoten entfernen. Ringteilnehmer: der Ring bleibt geschlossen (Vorgänger → Nachfolger, die abgehende Leitung bleibt mit ihren Angaben). Zentralen bleiben. */
+export function knotenWeg(bild, id) {
+  const b = kopie(bild), k = b.knoten.find(x => x.id === id); if (!k || k.rolle === 'zentrale') return b;
+  const r = k.ring && (b.ringe || []).find(x => x.teilnehmer.includes(id));
+  if (r) {
+    const ein = b.kanten.find(x => x.ring === r.id && x.nach === id), aus = b.kanten.find(x => x.ring === r.id && x.von === id);
+    r.teilnehmer = r.teilnehmer.filter(x => x !== id);
+    if (ein && aus) { aus.von = ein.von; b.kanten = b.kanten.filter(x => x !== ein); if (!r.teilnehmer.length) b.kanten = b.kanten.filter(x => x !== aus); }
+  }
+  b.knoten = b.knoten.filter(x => x.id !== id); b.kanten = b.kanten.filter(x => x.von !== id && x.nach !== id); return b;
+}
 // ---------------------------------------------------------------- weitere Arten (G1, G2)
 export function netzwerkBild(zentralen, links) {
   const knoten = [], kanten = [];
