@@ -138,7 +138,7 @@ function personen(e) {
     <button class="b klein" data-a="esPersonNeu">＋ Person</button><p class="mut klein">Wer nicht unterschreibt, bekommt im Ausdruck eine leere Unterschriftszeile.</p></div>`;
 }
 const setz = f => speichere('einsatz', EID, f);
-export const ckVorgabeE = e => CL.vorgabeFuer(e.art === 'unterweisung' ? 'unterweisung' : 'uebergabe', CL.anlagenart(hol(e.anlage)), hol('checklisten') || {});
+export const ckVorgabeE = e => F.ckVon(e).vorgabe;
 A.esCheck = el => { const c = [...(hol(EID).checks || [])]; c[+el.dataset.i] = el.checked; setz({ checks: c }); };
 A.esMangel = el => { const s = new Set(hol(EID).behoben || []); el.checked ? s.add(el.dataset.id) : s.delete(el.dataset.id); setz({ behoben: [...s] }); };
 async function afDialog(i) {
@@ -193,7 +193,7 @@ A.esAbschluss = async () => {
   const neu = String(e.neueMaengel || '').split(/\r?\n/).filter(z => z.trim() && !F.NICHTS.test(z.trim()) && !schon.has(z.trim())).map(z => speichere('mangel', null, { anlage: e.anlage, datum: e.datum, von: e.techniker, text: z.trim(), art: 'Defekt', bezug: { typ: 'frei' }, status: 'offen', quelle: e.art === 'sv' || e.art === 'abnahme' ? 'Sachverständigenprüfung' : EARTEN[e.art], fotos: [] }));
   // Abschluss ganz oder gar nicht: Status, Unterschriften und Protokoll gehen als eine Änderung an den Server
   const ende = { ...revAbschlussFelder(e), status: 'abgeschlossen', abgeschlossen: jetztIso(), neueMaengelIds: [...(inRev(e) ? e.neueMaengelIds || [] : []), ...neu] };
-  if ((e.art === 'unterweisung' || e.art === 'uebergabe') && !altCheckliste(e)) Object.assign(ende, CL.festschreiben(e, ckVorgabeE(e)));   // 1.9.0: Haken und Texte der Checkliste festschreiben
+  if ((e.art === 'unterweisung' || e.art === 'uebergabe') && !altCheckliste(e)) { const c = F.ckVon(e); Object.assign(ende, CL.festschreiben(e, c.vorgabe, c.tabAktiv ? c.tab.profil : null)); }   // 1.9.0: Haken und Texte der Checkliste festschreiben
   if (inRev(e)) { const U = { ...(e.unterschriften || {}) }; for (const r of Object.keys(U)) if (sigAlt(e, U[r])) delete U[r]; ende.unterschriften = U; ende.personen = (e.personen || []).map(p => sigAlt(e, p) ? { name: p.name, funktion: p.funktion } : p); }
   speichere('einsatz', EID, { ...ende, protokoll: einsatzHtml({ ...e, ...ende }) });
   const au = e.auftrag && hol(e.auftrag);       // interner Auftrag: erledigt, wenn alle seine Einsätze abgeschlossen sind

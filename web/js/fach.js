@@ -3,6 +3,8 @@ import { hol, liste, S } from './speicher.js';
 import { heute, jahrVon, quartalVon, zahl, sortDe, klein } from './kern.js';
 import { OHNE_VERTRAG, mitVertrag } from './vertrag.js';
 import * as ST from './stamm.js';
+import * as CL from './checklisten.js';
+import * as TB from './tab.js';
 
 export let KAT = null;
 let BASIS = null;
@@ -16,6 +18,23 @@ export function katalogAnwenden() {
   KAT = { ...BASIS, typen };
   return KAT;
 }
+// ---------------------------------------------------------------- TAB-Profile und Checklisten (Spec 2026-12-11)
+export let TAB = { profile: [] };
+export async function tabLaden() { try { TAB = await (await fetch('tab.json', { cache: 'no-cache' })).json(); } catch (e) { /* offline ohne Cache: nur Grundlisten */ } return TAB; }
+/** Geltende TAB eines Vorgangs (Einsatz oder Prüfung): Vorgang → Objekt der Anlage → Ort (Objekt, sonst Vertragskunde) → keine */
+export function tabVon(v) { const a = hol(v?.anlage), o = a?.objekt ? hol(a.objekt) : null; return TB.geltendeTab(v, o, TAB, vertragskundeVon(a)?.ort || '', hol('tabzuordnung')); }
+/** Liste der Checkliste eines Vorgangs: 'unterweisung' | 'uebergabe' | 'ibn' | '' */
+export const ckListeVon = v => v?.art === 'unterweisung' || v?.art === 'uebergabe' ? v.art : v?.art === 'Inbetriebnahme' ? 'ibn' : '';
+/** Checkliste eines Vorgangs: Grundliste (eigene oder mitgelieferte) + TAB; { liste, vorgabe, tab: { profil, quelle }, tabAktiv } */
+export function ckVon(v) {
+  const liste = ckListeVon(v), a = hol(v?.anlage), tab = tabVon(v), tabAktiv = tab.profil.id !== 'keine';
+  const grund = CL.vorgabeFuer(liste || 'uebergabe', CL.anlagenart(a), hol('checklisten') || {}, KAT?.ibn?.[a?.typ] || KAT?.ibn?.ALLG);
+  return { liste, vorgabe: CL.mitTab(grund, liste, tabAktiv ? tab.profil : null), tab, tabAktiv };
+}
+/** Stand der Checkliste eines Vorgangs (festgeschrieben: nur die gespeicherten Felder) */
+export const ckStand = v => { const c = ckVon(v); return CL.checklisteStand(v, c.vorgabe, { tabAktiv: c.tabAktiv }); };
+/** TAB-Zeile fürs Dokument: festgeschrieben aus cktab, sonst die geltende */
+export const ckTabText = v => { const t = v?.ckfest ? v.cktab : (() => { const g = tabVon(v); return g.profil.id === 'keine' ? null : g.profil; })(); return t ? `${t.name}${t.stand ? ', Stand ' + t.stand : ''}` : ''; };
 export const basisTyp = k => BASIS?.typen[k] || null;
 const fnv = s => { let h = 0x811c9dc5; for (const c of String(s)) { h ^= c.codePointAt(0); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(16).padStart(8, '0'); };
 /** Kennung eines neuen Prüfpunkts: gleicher Name wie ein vorhandener Punkt = gleiche Kennung (Ergebnisse bleiben vergleichbar) */

@@ -20,7 +20,7 @@ export const ABSCHNITTE = {
   abnahme: ['ueberblick', ...ohne(EINSATZ, 'material')], sv: ['ueberblick', ...ohne(EINSATZ, 'material')],
   uebergabe: ['ueberblick', ...mitCheck(ohne(EINSATZ, 'material'))],
   unterweisung: ['ueberblick', ...mitCheck(ohne(EINSATZ, 'material', 'maengel'))],
-  ibn: ['ueberblick', 'plaene', 'anlage', 'pruefung', 'pruefpunkte', 'schallmessung', 'dokumentation', 'aufgaben', 'zeiten', 'material', 'notizen', 'bemerkungen', 'maengel', 'bericht'],
+  ibn: ['ueberblick', 'plaene', 'anlage', 'pruefung', 'pruefpunkte', 'schallmessung', 'checkliste', 'dokumentation', 'aufgaben', 'zeiten', 'material', 'notizen', 'bemerkungen', 'maengel', 'bericht'],
   meldertausch: ['ueberblick', 'anlage', 'pruefung', 'aufgaben', 'zeiten', 'material', 'dokumente', 'notizen', 'bemerkungen', 'maengel', 'bericht'],
   wartung: WARTUNG, inspektion: WARTUNG,
 };

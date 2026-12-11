@@ -34,7 +34,7 @@ let letzterPfad = '', hoeheTimer = 0;
 // ---------------------------------------------------------------- Start
 async function boot() {
   try { await SP.start(); } catch (e) { document.body.innerHTML = `<p class="fehlerseite">Der Speicher dieses Browsers ist nicht verfügbar (${esc(e.message)}). Bitte einen aktuellen Browser verwenden und das private Fenster verlassen.</p>`; return; }
-  await F.katalogLaden(); wikiLaden();
+  await F.katalogLaden(); await F.tabLaden(); wikiLaden();
   if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
   SP.beiAbmeldung(() => anmeldung('Bitte erneut anmelden.'));
   beobachte((ids, quelle) => {
