@@ -23,6 +23,15 @@ try:
         pg.wait_for_selector("#dk-erzeugen"); pg.click('[data-a="dkAlle"]'); pg.wait_for_selector("dialog[open]")
         t = pg.inner_text("dialog[open]"); ok(pg)
         L.pruefe("Aktualisiert" in t and len([d for d in liste(pg, "dokument") if d.get("pruefung") == pid]) == 3, "zweiter Lauf aktualisiert die Entwürfe, nichts doppelt", t)
+        # von Hand geänderter Entwurf: Rückfrage vor dem Überschreiben (Nacharbeit 1.9.0)
+        ge = [d for d in liste(pg, "dokument") if d.get("pruefung") == pid and d["art"] == "geraete"][0]
+        pg.goto(U.host + "/#/dokument/" + ge["id"]); pg.wait_for_selector('[data-a="dkBlockNeu"]'); pg.click('[data-a="dkBlockNeu"][data-art="text"]'); pg.wait_for_timeout(300)
+        n = len(hol(pg, ge["id"])["bloecke"])
+        pg.goto(U.host + "/#/ibn/%s/dokumentation" % pid); pg.wait_for_selector("#dk-erzeugen"); pg.click('[data-a="dkAlle"]'); pg.wait_for_selector("dialog[open]")
+        t = pg.inner_text("dialog[open]")
+        L.pruefe("von Hand geändert" in t and "Geräteverzeichnis" in t, "Rückfrage: von Hand geänderter Entwurf", t)
+        pg.click("dialog[open] [data-wahl='behalten']"); pg.wait_for_selector("dialog[open]"); ok(pg)
+        L.pruefe(len(hol(pg, ge["id"])["bloecke"]) == n, "„Behalten“: handgeänderter Entwurf bleibt")
         mg = [d for d in liste(pg, "dokument") if d.get("pruefung") == pid and d["art"] == "mgverz"][0]
         speichere(pg, "dokument", mg["id"], {"fertig": "2026-12-10", "gesperrt": True})
         pg.goto(U.host + "/#/dokument/" + mg["id"]); pg.wait_for_selector('[data-a="dkStand"]')
