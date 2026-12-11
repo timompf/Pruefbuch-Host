@@ -5,6 +5,10 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+## Version 1.9.0 – Auftrag mit Phasen, Katalog-Streichliste
+
+Release vom 11.12.2026 (PRs #1–#4 zusammengeführt). Version in `server.py`, „Über“, `LIES MICH.txt` (Kopf war noch 1.7.0) und `web/sw.js` STAND auf 1.9.0.
+
 ### Katalog der Inbetriebnahme: Streichliste freigegeben (Branch `feature/katalog-streichliste`)
 - **Streichliste angewendet** (`web/katalog.json`, `docs/superpowers/specs/katalog-streichliste.{json,md}`, `tools/katalog_streichliste.mjs`): 49 doppelte bzw. anderweitig belegte Prüfpunkte entfallen (Energie doppelt zu Netzteilen, „Dokument erstellt“, Unterweisung/Prüfsachverständiger, Reihenfolge der Auslösungen, Verteilerpläne).
 - **Anzahlpunkte je Meldertyp bleiben** (BMA m08–m17, EMA m02–m09; `web/js/katalogauto.js`): Anzahl und Ergebnis kommen aus der Melder-Matrix. Mit dem Haken „manuell erfassen“ werden die Werte zu Eingabefeldern und ersetzen die Matrix im Protokoll; ohne Haken gilt wieder die Matrix. Ohne eindeutigen Meldertyp (Sprinkler, Strömung, Funk) bzw. ohne Melder dieses Typs: Hinweis „manuell erfassen“.
@@ -21,7 +25,6 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 - **Checklisten** (`web/js/checklisten.js`, Einstellungen › Checklisten): Unterweisung/Übergabe, Kategorien P/P-TAB/E, Feld je Punkt `ck_<id>`, Festschreiben beim Abschluss; Teilnehmer mit Telefon, schlüssel-/entscheidungsberechtigt.
 - **＋ Neu** für Auftrag und Termin.
 - Tests: `phasen_test`, `aufgaben_test`, `serie_test`, `dokstand_test`, `checklisten_test`, `server_test_v19`, `browser_auftrag_phasen`, `browser_termine_serie`, `browser_plaene_ebenen`, `browser_dokumentation`, `browser_checkliste`; angepasst (Vorgänge öffnen als Phasenreiter): `browser_auftrag_vorgaenge`, `browser_auftragsbuch`, `browser_neu_anlegen`, `browser_neu12`, `browser_v14`, `browser_layout`, `ibn_helfer`.
-- Versionsnummer und `web/sw.js` STAND bleiben bis zum Release-PR auf 1.8.0.
 
 - **Plan 1.9.0** (`docs/superpowers/plans/2026-12-10-auftragsphasen-1.9.0-plan.md`) und Entwurf ergänzt um B9 Dokumente einzeln + Revisionsstände, B10 Checklisten Unterweisung/Übergabe (Vorgabe BMA aus Recherche, Kategorien P/P-TAB/E), B11 „＋ Neu“ für Auftrag/Termin. Noch kein Code.
 
