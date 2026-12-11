@@ -69,7 +69,9 @@ const bs = B.symbolTauschen(bild, bild.knoten.find(k => k.rolle === 'melder').id
     kanten: [{ id: 'k1', von: 'BMZ', nach: 'FAT', kabel: 'x', art: 'standard' }, { id: 'k2', von: 'BMZ', nach: 't1', kabel: 'r', farbe: 'rot', art: 'ring', ring: '1|1' }, { id: 'k3', von: 't1', nach: 'BMZ', farbe: 'rot', art: 'ring', ring: '1|1', rueck: true }], ringe: [{ id: '1|1', name: 'Zentrale 1 · Ring 1', sicher: true, teilnehmer: ['t1'] }] };
   const BA = B.blaetter(alt); t(BA.length === 2 && BA[0].svg.includes('>FAT<') && BA[1].svg.includes('Ring 1') && /stroke="#c62828"/.test(kSvg(BA[1].svg, 'k2')) && !/dasharray/.test(kSvg(BA[1].svg, 'k2')), 'Bild im alten Aufbau wird weiter gezeichnet (rote Ringleitung bleibt)');
   const leer = B.blaetter({ ...alt, knoten: [{ id: 'BMZ', name: '<i>', rolle: 'zentrale', nr: 'A' }], kanten: [], ringe: [{ id: 'A|9', teilnehmer: [] }, { id: 'X|1', teilnehmer: ['gibtsnicht'] }] });
-  t(leer.length === 2 && leer[1].svg.includes('BMZ A') && leer[1].svg.includes('Ring 9') && !leer[0].svg.includes('<i>'), 'leerer Ring, Zentralennummer als Text, Ring an unbekannter Zentrale: kein Absturz', leer.map(x => x.titel));
+  t(leer.length === 3 && leer[1].svg.includes('BMZ A') && leer[1].svg.includes('Ring 9') && leer[2].svg.includes('BMZ X') && !leer[0].svg.includes('<i>'), 'altes Bild: leerer Ring, Zentralennummer als Text, Ring einer weiteren Zentrale → eigene Zentrale, kein Absturz', leer.map(x => x.titel));
+  const leer2 = B.blaetter({ form: 2, titel: 'B', knoten: [{ id: 'BMZ', name: 'Z', rolle: 'zentrale', nr: 'A' }], kanten: [], ringe: [{ id: 'A|9', teilnehmer: [] }, { id: 'X|1', zentrale: 'gibtsnicht', teilnehmer: ['gibtsnicht'] }] });
+  t(leer2.length === 2 && leer2[1].titel === 'Ring 9, 1', 'neues Bild: Ring mit unbekannter Zentrale fällt auf die erste zurück, kein Absturz', leer2.map(x => x.titel));
   const lang = B.blaetter(B.knotenSetzen(B.kanteSetzen(b, kRing.id, { text: 'K'.repeat(300), kabel: 'Z'.repeat(300) }), b.ringe[0].teilnehmer[0], { name: 'W'.repeat(300) }))[1].svg;
   t(!/[KZW]{40}/.test(lang.replace(/<title>[\s\S]*?<\/title>/g, '')), 'sehr lange Texte werden in der Zeichnung gekürzt (voll nur im Tooltip)');
   { const bb = B.bildAusAnlage(a, [T(1, { ort: 'Gruppe 1/1' }), T(2, { ort: 'Gruppe 1/2 Flur' })], {}), sv = B.blaetter(bb)[1].svg.replace(/<title>[\s\S]*?<\/title>/g, ''); t(!sv.includes('>Gruppe 1/1<') && sv.includes('>1/1<') && sv.includes('Gruppe 1/2 Flur'), 'Bezeichnung, die nur MG/Nr. wiederholt, wird nicht doppelt gezeichnet'); }
@@ -129,4 +131,42 @@ const BR = B.bedienteileBild({ bus: [{ name: 'ABF EG' }], ring: true }); t(BR.ka
   t(B.kabelEntfernbar(b3, kn.id) && B.kabelWeg(b3, kn.id).kanten.length === b.kanten.length && !B.kabelEntfernbar(b, kUE.id) && B.kabelWeg(b, kUE.id).kanten.length === b.kanten.length, 'Kabel entfernbar, solange jedes Gerät angeschlossen bleibt');
   const b4 = B.kabelFuehren(B.kabelNeu(b, { von: 'BMZ', nach: 'UE' }), kUE.id, 'FSD', 'UE');
   t(B.blaetter(b4)[0].svg.includes(`data-id="${kUE.id}"`), 'Ringschluss in der Peripherie (zwei Wege zum Gerät) wird gezeichnet'); }
+// Review 11.12.2026 (Blattform): Befunde 1, 3–6 und kleine Robustheitsfälle
+{ const maxY = sv => Math.max(0, ...[...sv.replace(/<g class="schriftfeld">[\s\S]*?<\/g>/, '').matchAll(/\sy="([\d.]+)"/g)].map(m => +m[1]));
+  // 1: viele Geräte auf „Allgemein“ → Folgeblätter statt Überlauf
+  let b = B.bildAusAnlage(a, [T(1)], {}); for (let i = 0; i < 16; i++) b = i % 2 ? B.modulHinzu(b, { name: 'Modul ' + i, eingaenge: ['E1', 'E2'], ausgaenge: ['A1', 'A2'] }) : B.geraetHinzu(b, { name: 'Gerät ' + i, typ: 'G' + i });
+  const BL = B.blaetter(b), AL = BL.filter(x => x.art === 'allgemein'), N = b.knoten.filter(k => !k.ring && k.rolle !== 'zentrale');
+  t(AL.length >= 2 && AL.every(x => maxY(x.svg) <= 1012) && N.every(k => AL.filter(x => x.svg.includes(`data-id="${k.id}"`)).length === 1) && AL.every(x => anz(x.svg, /class="zentrale"/g) === 1), '16 Zusatzgeräte: Folgeblatt „Allgemein“, nichts unterhalb des Rahmens, jedes Gerät genau einmal', [AL.length, AL.map(x => maxY(x.svg))]);
+  t(BL.find(x => x.art === 'ring').svg.includes(`>${AL.length + 1} / ${BL.length}<`), 'Ringblätter zählen hinter den Blättern „Allgemein“');
+  // Kind auf dem Folgeblatt: Kabel mit Verweis auf das Blatt des Elterngeräts
+  let c = B.bildAusAnlage(a, [T(1)], {}); c = B.geraetHinzu(c, { name: 'Unterzentrale', typ: 'UZ' }); const uz = c.knoten.at(-1).id; for (let i = 0; i < 14; i++) c = B.geraetHinzu(c, { name: 'Tableau ' + i, typ: 'T', an: uz });
+  const CL = B.blaetter(c).filter(x => x.art === 'allgemein'), kLetzt = c.kanten.at(-1);
+  t(CL.length >= 2 && CL.at(-1).svg.includes(`data-id="${kLetzt.id}"`) && /Blatt-Nr\. 1/.test(CL.at(-1).svg) && CL.every(x => maxY(x.svg) <= 1012), 'Kabel zu einem Gerät auf dem Folgeblatt: gezeichnet mit „Blatt-Nr.“ des Elterngeräts', CL.length);
+  // 3: altes Bild mit Ringen zweier Zentralen an einer Zentrale → umgestellt
+  const alt = { titel: 'Blockschaltbild', knoten: [{ id: 'BMZ', name: 'Hekatron Integral', rolle: 'zentrale' }, { id: 'FAT', name: 'FAT', rolle: 'standard', typ: 'FAT' }, { id: 't1', rolle: 'melder', typ: 'ORM', mg: 1, nr: 1, ring: '1|101' }, { id: 't2', rolle: 'melder', typ: 'ORM', mg: 2, nr: 1, ring: '3|201' }],
+    kanten: [{ id: 'k0', von: 'BMZ', nach: 'FAT', kabel: 'x', art: 'standard' }, { id: 'k1', von: 'BMZ', nach: 't1', farbe: 'rot', art: 'ring', ring: '1|101' }, { id: 'k2', von: 't1', nach: 'BMZ', farbe: 'rot', art: 'ring', ring: '1|101', rueck: true }, { id: 'k3', von: 'BMZ', nach: 't2', farbe: 'rot', art: 'ring', ring: '3|201' }, { id: 'k4', von: 't2', nach: 'BMZ', farbe: 'rot', art: 'ring', ring: '3|201', rueck: true }],
+    ringe: [{ id: '1|101', name: 'Zentrale 1 · Ring 101', sicher: true, teilnehmer: ['t1'] }, { id: '3|201', name: 'Zentrale 3 · Ring 201', sicher: true, teilnehmer: ['t2'] }] };
+  const u = B.bildUmstellen(alt), UL = B.blaetter(alt), RU = UL.filter(x => x.art === 'ring');
+  t(u.form === 2 && u.knoten.filter(k => k.rolle === 'zentrale').map(k => k.id + ':' + k.nr).join() === 'BMZ:1,BMZ_3:3' && u.kanten.find(k => k.id === 'k3').von === 'BMZ_3' && u.kanten.find(k => k.id === 'k4').nach === 'BMZ_3' && u.kanten.find(k => k.id === 'k1').von === 'BMZ' && u.ringe[1].zentrale === 'BMZ_3' && u.ringe[1].nr === '201' && !alt.form && alt.knoten.length === 4, 'altes Bild umstellen: Zentralen aus den Ringkennungen, Ringleitungen umgehängt (rein)', u.knoten.filter(k => k.rolle === 'zentrale'));
+  t(RU.length === 2 && RU[0].svg.includes('BMZ 1') && !RU[0].svg.includes('Ring 201') && RU[1].svg.includes('BMZ 3') && !RU[1].svg.includes('BMZ 1') && UL[0].svg.includes('BMZ 3'), 'altes Bild: Ringe zweier Zentralen stehen auf getrennten Blättern an ihrer Zentrale');
+  t(JSON.stringify(B.bildUmstellen(u)) === JSON.stringify(u) && JSON.stringify(B.bildUmstellen(bild)) === JSON.stringify(bild), 'Umstellen ist wiederholbar und ändert neue Bilder nicht');
+  // 4: Zentralenkennungen eindeutig
+  for (const Zn of [['1', '3', 'ä'], ['1', '1.1', '11'], ['1', 'A-1', 'A1']]) { const bz = B.bildAusAnlage(a, Zn.map((z, i) => T(1, { zentrale: z, ring: String(101 + i), mg: i + 1 })), {}), ids = bz.knoten.filter(k => k.rolle === 'zentrale').map(k => k.id), RB = B.blaetter(bz).filter(x => x.art === 'ring');
+    t(new Set(ids).size === 3 && RB.length === 3 && new Set(bz.ringe.map(r => r.zentrale)).size === 3, `Zentralen ${Zn.join(' / ')}: eindeutige Kennungen, je Zentrale ein Ringblatt`, ids); }
+  // 5: Netzwerk mit vier Zentralen – Verbindungen über Blattgrenzen mit Verweis
+  const N4 = B.netzwerkBild([1, 2, 3, 4].map(i => ({ id: 'z' + i, name: 'BMZ Haus ' + i })), [{ von: 'z1', nach: 'z2' }, { von: 'z2', nach: 'z3' }, { von: 'z3', nach: 'z4' }, { von: 'z4', nach: 'z1' }]), NL = B.blaetter(N4);
+  t(NL.length === 2 && N4.kanten.filter(k => k.art === 'netz').every(k => NL.some(x => x.svg.includes(`data-id="${k.id}"`))) && NL[0].svg.includes('BMZ Haus 4') && /Blatt-Nr\. 2/.test(NL[0].svg) && /Blatt-Nr\. 1/.test(NL[1].svg), 'Netzwerk mit vier Zentralen: jede Verbindung gezeichnet, über Blattgrenzen mit Verweis');
+  // 6: Kommentare auf zwei Zeilen statt abgeschnitten
+  const br = B.bildAusAnlage(a, [T(1), T(2), T(3)], {}), r0 = br.ringe[0], ohneTitel = x => x.replace(/<title>[\s\S]*?<\/title>/g, '');
+  const sp = ohneTitel(B.blaetter(B.portsSetzen(br, r0.teilnehmer[1], [{ art: 'aus', text: 'Ansteuerung Aufzug Brandfall' }]))[1].svg);
+  t(sp.includes('>Ansteuerung Aufzug<') && sp.includes('>Brandfall<'), 'Portkommentar im Ring auf zwei Zeilen', (sp.match(/class="port[\s\S]{0,400}/) || [''])[0]);
+  const sk = ohneTitel(B.blaetter(B.kanteSetzen(br, br.kanten.find(k => k.nach === r0.teilnehmer[1]).id, { text: 'Funktionserhalt bis Treppenhaus 2' }))[1].svg);
+  t(sk.includes('>Funktionserhalt bis<') && sk.includes('>Treppenhaus 2<'), 'Kommentar am Ringkabel auf zwei Zeilen');
+  const su = ohneTitel(B.blaetter(B.kanteSetzen(br, br.kanten.find(k => k.nach === 'UE').id, { text: 'Brandalarm und Störung zur Leitstelle' }))[0].svg);
+  t(su.includes('Brandalarm und Störung zur') && su.includes('>Leitstelle<') && su.includes('>J-Y(St)Y 4×2×0,8<'), 'Kommentar am Kabel der zweiten Ebene vollständig (unter dem Kabel)');
+  t(B.blaetter(B.kanteSetzen(br, br.kanten[0].id, { text: 'voller Kommentar', kabel: 'Kabel X' }))[0].svg.includes('<title>Kabel X · voller Kommentar</title>'), 'Kabel mit Tooltip (Kabeltyp und Kommentar)');
+  // kleine Fälle
+  const bg = B.geraetHinzu(br, { name: 'Blitzleuchte FSD' }), gid = bg.knoten.at(-1).id; t(!B.blaetter(bg)[0].svg.includes(`>${gid}<`), 'Gerät ohne Typ zeigt nicht die interne Kennung im Kasten');
+  const bq = JSON.parse(JSON.stringify(br)); bq.knoten.find(k => k.id === r0.teilnehmer[0]).mg = '1('; bq.knoten.find(k => k.id === r0.teilnehmer[1]).ports = [{ art: '"><img src=x onerror=1>', text: 'x' }];
+  t(!wirft(() => B.blaetter(bq)) && !/<img|onerror=1>/.test(B.blaetter(bq)[1].svg), 'beschädigte Daten (MG mit Sonderzeichen, fremde Port-Art): kein Absturz, nichts ungefiltert im SVG'); }
 console.log(`Blockschaltbild: ${ok} bestanden, ${nok} fehlgeschlagen`); process.exit(nok ? 1 : 0);
