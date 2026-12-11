@@ -328,7 +328,7 @@ A.ibVorschau = () => { const q = hol(PID); autoAbgleich(q, hol(q.anlage)); pruef
 A.ibVerwerfen = async () => {
   const g = await dialog('Inbetriebnahme abbrechen', `<p>Der Stand bleibt als „abgebrochen“ zur Ansicht erhalten und lässt sich nicht fortsetzen.</p>${felder([['grund', 'Grund (freiwillig)', 'text']])}`, { okText: 'Abbrechen', abbrechen: 'Zurück', beiOk: d => lesen(d).grund || '–' });
   if (!g) return; const p = hol(PID);
-  speichere('pruefung', PID, { status: 'abgebrochen', abgebrochen: { grund: g, zeit: jetztIso(), von: S.benutzer.name } }); location.hash = `#/anlage/${p.anlage}/pruefungen`;
+  speichere('pruefung', PID, { status: 'abgebrochen', abgebrochen: { grund: g, zeit: jetztIso(), von: S.benutzer.name } }); location.hash = p.auftrag ? `#/auftrag/${p.auftrag}/phase-${p.id}` : `#/anlage/${p.anlage}/pruefungen`;
 };
 A.ibAbschliessen = async () => {
   { const q = hol(PID); autoAbgleich(q, hol(q?.anlage)); }   // Werte aus Matrix und Messung auf den letzten Stand

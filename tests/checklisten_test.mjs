@@ -59,7 +59,7 @@ t(C.vorgabeFuer('unterweisung', 'bma', {}) === C.VORGABE.unterweisung.bma && C.v
 { const fs = await import('fs'); const P = JSON.parse(fs.readFileSync(BASIS + '/web/tab.json', 'utf8')); const pr = id => P.profile.find(x => x.id === id);
   const ids = L => L.flatMap(g => g.punkte).map(p => p.id), pt = (L, id) => L.flatMap(g => g.punkte).find(p => p.id === id), grOf = (L, id) => L.find(g => g.punkte.some(p => p.id === id))?.gruppe;
   const R = C.mitTab(Ue, 'uebergabe', pr('region-hannover'));
-  t(pt(R, 't_rh_13')?.kat === 'P-TAB' && grOf(R, 't_rh_13') === 'Dokumentation' && pt(R, 't_rh_13').tab === 'Region Hannover', 'TAB-Punkt in seiner Gruppe, P-TAB, mit Profilname', pt(R, 't_rh_13'));
+  t(pt(R, 't_rh_13')?.kat === 'P-TAB' && grOf(R, 't_rh_13') === 'Dokumentation' && pt(R, 't_rh_13').tab === 'Region Hannover 01/2025', 'TAB-Punkt in seiner Gruppe, P-TAB, mit Profilname', pt(R, 't_rh_13'));
   t(ids(Ue).length + 2 === ids(R).length && ids(Ue).every(i => ids(R).includes(i)), 'Grundliste bleibt vollständig');
   t(pt(C.mitTab(U, 'unterweisung', pr('hannover-stadt')), 'u_fw_laufkarten').text.includes('A3'), 'ersetzt: Text des allgemeinen Punkts angepasst');
   t(pt(U, 'u_fw_laufkarten').text.includes('A3') === false, 'mitTab ändert die Vorgabe selbst nicht');
@@ -70,7 +70,7 @@ t(C.vorgabeFuer('unterweisung', 'bma', {}) === C.VORGABE.unterweisung.bma && C.v
   const an = (L, o, id) => pt(C.checklisteStand({}, L, o), id).an;
   t(an(R, { tabAktiv: true }, 't_rh_13') === true && an(R, { tabAktiv: true }, 'ue_doku_laufkarten') === true, 'TAB aktiv: P-TAB vorangekreuzt');
   t(an(R, {}, 'ue_doku_laufkarten') === false && an(R, { tabAktiv: false }, 'ue_doku_laufkarten') === false, 'ohne TAB: P-TAB nicht vorangekreuzt (wie bisher)');
-  t(pt(C.checklisteStand({}, R, { tabAktiv: true }), 't_rh_13').tab === 'Region Hannover', 'Stand trägt den Profilnamen');
+  t(pt(C.checklisteStand({}, R, { tabAktiv: true }), 't_rh_13').tab === 'Region Hannover 01/2025', 'Stand trägt Profilname und Stand');
   const F1 = C.festschreiben({}, R, pr('region-hannover'), { tabAktiv: true });
   t(JSON.stringify(F1.cktab) === JSON.stringify({ id: 'region-hannover', name: 'Region Hannover', stand: '01/2025' }) && F1.ck_t_rh_13?.an === true, 'Festschreiben: cktab und TAB-Punkt', F1.cktab);
   t(!('cktab' in C.festschreiben({}, Ue, pr('keine'))), 'Profil „keine“: kein cktab');

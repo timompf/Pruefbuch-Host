@@ -56,7 +56,7 @@ Stand 11.12.2026 · Auftraggeber: Timon · Grundlage: Recherche „TAB für Bran
 - Stand einer Checkliste = Grundliste (eigene des Administrators oder mitgeliefert) **+ TAB-Punkte** des geltenden Profils (in ihrer Gruppe; unbekannte Gruppe → neue Gruppe am Ende vor „Weitere Punkte“) **+ Textersetzungen** `ersetzt` für P-TAB-Punkte der Grundliste.
 - TAB-Punkte sind `P-TAB`: vorangekreuzt, Abwahl nur mit Begründung (wie `P`). Die Kennzeichnung zeigt den Profilnamen als Hinweis („TAB Region Hannover 01/2025“).
 - Profil `keine`: P-TAB-Punkte der Grundliste bleiben allgemein und wie bisher nicht vorangekreuzt; Abwahl ohne Begründung.
-- Festschreiben beim Abschluss nimmt TAB-Name und -Stand mit (`ck_tab = { id, name, stand }`); danach wirkt das Profil nicht mehr.
+- Festschreiben beim Abschluss nimmt TAB-Name und -Stand mit (`cktab = { id, name, stand }` (kein ck_-Feld, sonst zählte es als Punkt)); danach wirkt das Profil nicht mehr.
 - Wechsel der TAB im offenen Vorgang: Haken der TAB-Punkte des alten Profils bleiben gespeichert, erscheinen aber nicht mehr; Grundpunkte unverändert. Rückfrage vor dem Wechsel, wenn schon Haken gesetzt sind.
 - Dokument (Unterweisungsprotokoll, Übergabebericht, IBN-Protokoll): Zeile „Geltende TAB: <Name>, Stand <Stand>“ und die angehakten Punkte.
 

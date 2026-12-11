@@ -431,6 +431,18 @@ def aufgabe_pruefen(d, a):
             raise Fehler(400, "Die Phase gehört nicht zu diesem Auftrag.")
 
 
+def aufgabe_anlage(d, a):
+    """Anlage einer Aufgabe (Nacharbeit 1.9.0): immer die ihrer Phase; ohne Phase und ohne eigene Anlage die des Auftrags – damit gilt die Sichtbarkeit der Anlage."""
+    for rid in ((a.get("vorgang"),) if a.get("vorgang") else (None,) if a.get("anlage") else (a.get("auftrag"),)):
+        if isinstance(rid, str) and rid:
+            r = d.execute("SELECT d FROM daten WHERE id=? AND weg=0", (rid,)).fetchone()
+            x = _json(r["d"], {}) if r else {}
+            an = x.get("anlage") or next((y for y in (x.get("anlagen") or []) if isinstance(y, str)), None)
+            if isinstance(an, str) and an:
+                return an
+    return None
+
+
 def kunde_verweise(d, kid):
     """(Objekte mit Verbindung, Anlagen mit Vertrag, Aufträge) eines Kunden (1.8.0)."""
     n_o = sum(1 for r in d.execute("SELECT d FROM daten WHERE art='objekt' AND weg=0") if any(x[0] == kid for x in ST.kunden_des_objekts(_json(r["d"], {}))))
@@ -693,6 +705,15 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None):
         if isinstance(v, str) and len(v) > TEXT_MAX and k not in ("protokoll",) and art in ("mangel", "auftrag", "notiz", "termin", "aufgabe", "terminserie"):
             raise Fehler(400, "Der Text im Feld „%s“ ist zu lang (höchstens %d Zeichen)." % (k, TEXT_MAX))
     vom_server = set()
+    if art == "aufgabe" and not weg:
+        a_neu = {**(_json(row["d"], {}) if row else {}), **felder}
+        ab = aufgabe_anlage(d, a_neu)
+        if ab and ab != a_neu.get("anlage") or not a_neu.get("anlage"):
+            if ab and V is not None and ab not in V:
+                raise Fehler(403, "Diese Anlage ist für dich nicht freigegeben.")
+            if ab:
+                felder = dict(felder, anlage=ab)
+                vom_server.add("anlage")
     if art in ("pruefung", "einsatz") and row:
         felder, vom_server = revision_regeln(d, art, json.loads(row["d"]), felder, ich, weg)
     if art == "auftrag" and not weg and felder.get("nummer") and (felder.get("intern") or (row and json.loads(row["d"]).get("intern") and "intern" not in felder)):
@@ -2299,7 +2320,7 @@ def phasen_umstellen():
                 d.execute("INSERT INTO daten(id,art,d,v,fv,weg,anlage,von,zeit) VALUES(?,?,?,?,?,?,?,?,?)",
                           (aid, "aufgabe", json.dumps(a, ensure_ascii=False), seq, json.dumps({k: seq for k in a}), 0, a.get("anlage") or None, "Umstellung 1.9.0", jetzt()))
                 n += 1
-            if felder:
+            if felder and _json(r["d"], {}).get("status") not in ("abgeschlossen", "abgebrochen"):   # abgeschlossene Protokolle bleiben unverändert
                 row = d.execute("SELECT d,fv FROM daten WHERE id=?", (r["id"],)).fetchone()
                 dd, fv, seq = json.loads(row["d"]), json.loads(row["fv"] or "{}"), naechste_seq(d)
                 for k, v in felder.items():

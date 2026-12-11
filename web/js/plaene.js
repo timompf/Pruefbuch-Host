@@ -14,7 +14,8 @@ export function ebenenVon(plan, vorgang = null) {
   const eig = Object.entries(plan || {}).filter(([k, v]) => /^eb_/.test(k) && v).map(([k, v]) => ({ ...v, id: k.slice(3) }));
   const fest = Object.keys(EBENEN).map(id => { const e = eig.find(x => x.id === id); return e ? (e.weg ? null : { ...e, art: id }) : { id, name: EBENEN[id], art: id, farbe: FARBE[id] }; }).filter(Boolean);
   const rest = eig.filter(e => !EBENEN[e.id] && !e.weg && EBENENARTEN[e.art]).sort((a, b) => String(a.name).localeCompare(String(b.name), 'de'));
-  return [...fest, ...rest].filter(e => !vorgang || !e.vorgang || e.vorgang === vorgang);
+  const farbe = e => ({ ...e, farbe: /^#[0-9a-f]{6}$/i.test(e.farbe || '') ? e.farbe : FARBE[e.art] || '#888888' });   // Farben von anderen Geräten erst nach Prüfung in style=
+  return [...fest, ...rest].filter(e => !vorgang || !e.vorgang || e.vorgang === vorgang).map(farbe);
 }
 export function ebeneBilden({ name, art, farbe = '', vorgang = '' }, id) {
   const n = String(name || '').trim().slice(0, 60); if (!n) throw new Error('Bitte einen Namen für die Ebene eingeben.');

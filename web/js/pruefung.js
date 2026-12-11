@@ -77,7 +77,7 @@ export function pruefungAnsicht(el, id, schritt, { eingebettet = false } = {}) {
   if (!p) { el.innerHTML = '<h1>Prüfung nicht gefunden</h1>'; return; }
   const a = hol(p.anlage);
   if (!a) return verwaist(el, p);
-  if (p.status !== 'laufend') return abgeschlossenAnsicht(el, p, a);
+  if (p.status !== 'laufend') return abgeschlossenAnsicht(el, p, a, eingebettet);
   const L = schritte(p, a), akt = L.find(s => s[0] === schritt) ? schritt : L[0][0], ix = L.findIndex(s => s[0] === akt);
   const nurLesen = !F.darf(1);
   const M = eingebettet ? L.filter(s => s[0] !== 'maengel' && s[0] !== 'abschluss') : L, ix2 = M.findIndex(s => s[0] === akt);   // im Auftrag: Mängel und Abschluss sind Abschnitte der Phase (Spec 2026-12-11, B2)
@@ -465,7 +465,7 @@ A.prAbbrechen = async () => {
     ${F.ueDa(hol(p.anlage)) && !p.ue?.ohne && (p.ueab || []).some(z => !z.an) ? '<p class="hinweis">Die ÜE ist noch abgemeldet – bitte wieder anmelden.</p>' : ''}${felder([['grund', 'Grund (freiwillig)', 'text']])}`, { okText: 'Prüfung abbrechen', beiOk: d => lesen(d).grund || '–' });
   if (!g) return;
   speichere('pruefung', PID, { status: 'abgebrochen', abgebrochen: { grund: g, zeit: jetztIso(), von: S.benutzer.name } });
-  location.hash = `#/anlage/${p.anlage}/pruefungen`;
+  location.hash = p.auftrag ? `#/auftrag/${p.auftrag}/phase-${p.id}` : `#/anlage/${p.anlage}/pruefungen`;   // im Auftrag bleiben
 };
 A.prAbschliessen = async () => {
   const p = hol(PID), a = hol(p.anlage), l = luecken(p, a);
@@ -513,10 +513,12 @@ A.prAbschliessen = async () => {
 };
 
 // ---------------------------------------------------------------- abgeschlossen / storniert
-function abgeschlossenAnsicht(el, p, a) {
-  el.innerHTML = `<p class="pfad"><a href="#/">Übersicht</a> › <a href="#/anlage/${a.id}/pruefungen">${esc(F.anlageTitel(a))}</a> › Protokoll</p>
+/** Knöpfe einer abgeschlossenen Prüfung (Seite und Phasenkopf des Auftrags) */
+export function abgeschlossenKnoepfe(p) { PID = p.id; return `<button class="b primaer" data-a="prDruck">Drucken / PDF</button><button class="b" data-a="mailProtokoll" data-art="pruefung" data-id="${p.id}">Per E-Mail …</button>${revKnopf('pruefung', p)}${F.darf(2) && !p.storno && !p.importiert && p.status === 'abgeschlossen' ? '<button class="b gefahr" data-a="prStorno">Stornieren</button>' : ''}`; }
+function abgeschlossenAnsicht(el, p, a, eingebettet = false) {
+  el.innerHTML = `${eingebettet ? '' : `<p class="pfad"><a href="#/">Übersicht</a> › <a href="#/anlage/${a.id}/pruefungen">${esc(F.anlageTitel(a))}</a> › Protokoll</p>
     <div class="titelzeile"><h1>${esc(p.art)} ${p.quartal ? `Q${p.quartal}/${p.jahr}` : ''} <small class="mut">${de(p.datum)}</small></h1>
-    <div class="knopfreihe"><button class="b primaer" data-a="prDruck">Drucken / PDF</button><button class="b" data-a="mailProtokoll" data-art="pruefung" data-id="${p.id}">Per E-Mail …</button>${revKnopf('pruefung', p)}${F.darf(2) && !p.storno && !p.importiert && p.status === 'abgeschlossen' ? '<button class="b gefahr" data-a="prStorno">Stornieren</button>' : ''}</div></div>
+    <div class="knopfreihe">${abgeschlossenKnoepfe(p)}</div></div>`}
     ${revFassungen('pruefung', p)}
     ${p.storno ? `<p class="hinweis">Storniert am ${de(p.storno.datum)} von ${esc(p.storno.von)}: ${esc(p.storno.grund)}</p>` : ''}
     ${p.status === 'abgebrochen' ? `<p class="hinweis">Abgebrochen am ${de(p.abgebrochen?.zeit)} von ${esc(p.abgebrochen?.von || '')}: ${esc(p.abgebrochen?.grund || '')}. Der Stand ist nur zur Ansicht und zählt nicht.</p>` : ''}

@@ -15,4 +15,9 @@ t(/<path/.test(svg) && !/<image|data:|blob:/.test(svg), 'SVG nur aus Pfaden, kei
 t(G.sha256('abc') === 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad', 'SHA-256 Prüfwert');
 t(G.sigHtml({ striche: s }).includes('<svg') && G.sigHtml({ bild: 'data:image/png;base64,AA' }).includes('<img') && G.sigHtml(null) === '', 'Anzeige: neu als SVG, alte PNG lesbar');
 t(G.dokHash({ a: 1, b: [2, 3] }) === G.dokHash({ b: [2, 3], a: 1 }), 'Dokument-Prüfsumme unabhängig von der Feldreihenfolge');
+{ const p = { name: 'Max', funktion: 'Haustechnik', telefon: '0511 123', schluessel: true, entscheidung: false, striche: [[[0, 0]]], h: 'x', geraet: 'g', ts: 't', sid: 's' };
+  const o = G.ohneUnterschrift(p);
+  t(JSON.stringify(o) === JSON.stringify({ name: 'Max', funktion: 'Haustechnik', telefon: '0511 123', schluessel: true, entscheidung: false }), 'Revision: Person behält Telefon und Berechtigungen, nur die Unterschrift entfällt (Nacharbeit 1.9.0)', o); }
+{ const o = G.ohneUnterschrift({ name: 'Alt', funktion: 'HT', bild: 'data:image/png;base64,AA', ts: 't', sid: 's' });
+  t(JSON.stringify(o) === JSON.stringify({ name: 'Alt', funktion: 'HT' }) && !G.hatSig(o), 'Revision: alte PNG-Unterschrift (bild) entfällt ebenfalls (Review Critical 1)', o); }
 console.log(`Signatur: ${ok} bestanden, ${nok} fehlgeschlagen`); process.exit(nok ? 1 : 0);

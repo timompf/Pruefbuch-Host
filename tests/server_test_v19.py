@@ -53,6 +53,19 @@ try:
     pruefe("ag1" in sichtbar(U, U.tok["tom"], "aufgabe"), "Aufgabe an sichtbarer Anlage für den Techniker sichtbar")
     U.sync(U.host, U.A, {"id": "ag4", "art": "aufgabe", "basis": 0, "felder": {"auftrag": "au1", "vorgang": "e9", "anlage": "a9", "titel": "fremd"}})
     pruefe("ag4" not in sichtbar(U, U.tok["tom"], "aufgabe"), "Aufgabe an fremder Anlage unsichtbar")
+    # Anlage einer Aufgabe ohne eigene Anlage aus der Phase ableiten (Nacharbeit 1.9.0): Sichtbarkeit wie die Phase
+    U.sync(U.host, U.A, {"id": "ag5", "art": "aufgabe", "basis": 0, "felder": {"auftrag": "au1", "vorgang": "e9", "titel": "ohne Anlage"}})
+    pruefe(alle(U, U.A).get("ag5", {}).get("d", {}).get("anlage") == "a9" and "ag5" not in sichtbar(U, U.tok["tom"], "aufgabe"), "Aufgabe ohne Anlage: Anlage aus der Phase, für fremde Techniker unsichtbar", alle(U, U.A).get("ag5"))
+    st, x = req(U.host, "/api/sync", {"aenderungen": [{"id": "ag7", "art": "aufgabe", "basis": 0, "felder": {"auftrag": "au1", "vorgang": "e9", "titel": "x"}}]}, U.tok["tom"])
+    pruefe(code(st, x) == 403, "Aufgabe ohne Anlage an fremder Phase → 403", (st, x))
+    st, x = req(U.host, "/api/sync", {"aenderungen": [{"id": "ag8", "art": "aufgabe", "basis": 0, "felder": {"auftrag": "au1", "vorgang": "e9", "anlage": "a1", "titel": "getarnt"}}]}, U.tok["tom"])
+    pruefe(code(st, x) == 403 and "ag8" not in alle(U, U.A), "Aufgabe an fremder Phase mit eigener Anlage abgelehnt (Review Important 5)", (st, x))
+    st, x = req(U.host, "/api/sync", {"aenderungen": [{"id": "ag1", "art": "aufgabe", "basis": 999, "felder": {"vorgang": "e9"}}]}, U.tok["tom"])
+    pruefe(code(st, x) == 403 and alle(U, U.A).get("ag1", {}).get("d", {}).get("vorgang") == "e1", "Umhängen an fremde Phase abgelehnt", (st, x))
+    U.sync(U.host, U.A, {"id": "ag9", "art": "aufgabe", "basis": 0, "felder": {"auftrag": "au1", "vorgang": "e9", "anlage": "a1", "titel": "falsche Anlage"}})
+    pruefe(alle(U, U.A).get("ag9", {}).get("d", {}).get("anlage") == "a9", "Anlage der Aufgabe folgt immer ihrer Phase", alle(U, U.A).get("ag9"))
+    U.sync(U.host, U.A, {"id": "ag6", "art": "aufgabe", "basis": 0, "felder": {"auftrag": "au1", "titel": "ohne Phase"}})
+    pruefe(alle(U, U.A).get("ag6", {}).get("d", {}).get("anlage") in ("a1", "a9"), "Aufgabe ohne Phase: Anlage aus dem Auftrag", alle(U, U.A).get("ag6"))
     st, x = req(U.host, "/api/sync", {"aenderungen": [{"id": "ag1", "art": "aufgabe", "basis": 999, "weg": True, "felder": {}}]}, U.tok["tom"])
     pruefe(code(st, x) == 200 and "ag1" not in sichtbar(U, U.A, "aufgabe"), "Techniker darf eine Aufgabe löschen", (st, x))
     # ---------------- Terminserie (B5)
@@ -89,7 +102,8 @@ try:
     U.start_host(); U.einrichten(())
     U.sync(U.host, U.A, {"id": "au2", "art": "auftrag", "basis": 0, "felder": {"anlage": "a1", "anlagen": ["a1"], "nummer": "A-2"}},
            {"id": "e5", "art": "einsatz", "basis": 0, "felder": {"anlage": "a1", "auftrag": "au2", "art": "errichtung", "no_n1": {"id": "n1", "art": "todo", "text": "Melder tauschen", "erledigt": False}, "no_n2": {"id": "n2", "art": "frei", "text": "bleibt"}}},
-           {"id": "p5", "art": "pruefung", "basis": 0, "felder": {"anlage": "a1", "art": "Wartung", "status": "laufend", "no_n3": {"id": "n3", "art": "todo", "text": "ohne Auftrag"}}})
+           {"id": "p5", "art": "pruefung", "basis": 0, "felder": {"anlage": "a1", "art": "Wartung", "status": "laufend", "no_n3": {"id": "n3", "art": "todo", "text": "ohne Auftrag"}}},
+           {"id": "e6", "art": "einsatz", "basis": 0, "felder": {"anlage": "a1", "auftrag": "au2", "art": "errichtung", "status": "abgeschlossen", "no_n4": {"id": "n4", "art": "todo", "text": "im Protokoll"}}})
     U.stopp("host")
     c = U.hostdb(); c.execute("DELETE FROM meta WHERE k='phasen19'"); c.commit(); c.close()
     U.start_host()
@@ -100,6 +114,7 @@ try:
     e5 = D["e5"]["d"]
     pruefe(e5.get("no_n1") is None and e5.get("no_n2", {}).get("text") == "bleibt", "Notizfeld des To-dos null, Freitext bleibt", e5)
     pruefe(D["p5"]["d"].get("no_n3", {}).get("text") == "ohne Auftrag" and "ag_p5_n3" not in D, "To-do ohne Auftrag bleibt")
+    pruefe(D["e6"]["d"].get("no_n4", {}).get("text") == "im Protokoll" and "ag_e6_n4" in D, "abgeschlossener Vorgang bleibt unverändert, To-do trotzdem als Aufgabe (Nacharbeit 1.9.0)", D["e6"]["d"])
     n = len(D); U.stopp("host"); U.start_host()
     pruefe(len(alle(U, U.A)) == n, "Umstellung läuft nur einmal")
 finally:
