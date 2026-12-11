@@ -13,7 +13,8 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 - **Geräte per Klick:** Symbol aus Meldertypen und BHE-Symbolen, Bezeichnung, Ein-/Ausgänge (je Zeile ein Pfeil zum bzw. vom Gerät mit Kommentar). FIBS: Bestandteile änderbar. Zentrale: Bezeichnung, Nummer, Zusatz. Gerät im Ring entfernen: der Ring bleibt geschlossen.
 - Symbole der Melder kommen beim Erzeugen aus dem Entwurf (Meldertyp) statt aus dem Typnamen des Herstellers.
 - **Druck:** je Blatt eine Seite, um 90° gedreht (A4 hoch); die Kopfdaten-Tabelle entfällt (Schriftfeld). „Neuer Stand“ eines Blockschaltbilds bleibt bearbeitbar (`dokstand.js`).
-- Vorhandene Blockschaltbilder werden in der neuen Form gezeichnet (rote Ringleitung bleibt rot); beim nächsten Bearbeiten werden ihre Druckseiten neu erzeugt.
+- Vorhandene Blockschaltbilder werden in der neuen Form gezeichnet und dabei umgestellt (`bildUmstellen`): je Zentralennummer der Ringe eine Zentrale, Ringleitungen an ihre Zentrale; rote Ringleitung bleibt rot. Gespeichert wird die Umstellung beim nächsten Bearbeiten (Druckseiten dann neu).
+- Review-Korrekturen: „Allgemein“ läuft bei vielen Geräten über Folgeblätter (Zentrale mit „(Fortsetzung)“, Kabel zum Elterngerät mit „Blatt-Nr.“); Netzwerk-Verbindungen über Blattgrenzen mit Verweis; Kennungen der Zentralen eindeutig (z. B. „1.1“ und „11“); Kommentare an Ein-/Ausgängen und Ringkabeln auf zwei Zeilen, Tooltip mit vollem Text; Trefferlinie der Kabel bleibt beim Überfahren breit (`app.css`); Gerät ohne Typ zeigt nicht mehr die interne Kennung; beschädigte Daten lassen die Zeichnung nicht abstürzen.
 - Entwurf/Plan: `docs/superpowers/specs/2026-12-11-blockschaltbild-blaetter-design.md`, `docs/superpowers/plans/2026-12-11-blockschaltbild-blaetter-plan.md`.
 - Tests: `blockschaltbild_test` (Modell, Blätter – ersetzt die Tests des alten Layouts), `browser_blockschaltbild` (Editor), `dokstand_test`.
 

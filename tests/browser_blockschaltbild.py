@@ -37,6 +37,12 @@ try:
         L.pruefe(pg.locator("#bsb-svg svg.blatt").nth(1).locator(".zentrale").count() == 1 and "BMZ 1" in pg.locator("#bsb-svg svg.blatt").nth(1).inner_html(), "Ringblatt: Zentrale links mit Nummer")
         fibs = lambda: [x for x in bild()["kanten"] if x["von"] == "BMZ" and x["nach"] == "FIBS"]
         L.pruefe(len(fibs()) == 2 and pg.locator('#bsb-svg .geraet[data-id="FIBS"]').count() == 1, "Feuerwehrperipherie: FIBS mit zwei Kabeln zur Zentrale")
+        sicht = pg.locator('#bsb-svg .kante[data-id="%s"] path.sicht' % fibs()[1]["id"]); sicht.scroll_into_view_if_needed(); bb = sicht.bounding_box(); mx, my = bb["x"] + bb["width"] / 2, bb["y"] + bb["height"] / 2 + 4
+        pg.mouse.move(mx, my); pg.wait_for_timeout(200); pg.mouse.click(mx, my)
+        try: pg.wait_for_selector("dialog[open] #bk-kabel", timeout=3000); treffer = "FIBS" in pg.inner_text("dialog[open] h2")
+        except Exception: treffer = False
+        L.pruefe(treffer, "Kabel mit der Maus 4 px neben der Linie getroffen (Trefferlinie bleibt beim Überfahren breit – Review Important 2)")
+        if pg.locator("dialog[open]").count(): pg.click("dialog[open] [data-zu]")
         kid = fibs()[0]["id"]; klick(kid)
         pg.wait_for_selector("dialog[open] #bk-kabel"); pg.fill("dialog[open] #bk-kabel", "NYM-J 3×2,5"); pg.select_option("dialog[open] #bk-farbe", "rot"); pg.select_option("dialog[open] #bk-linie", "gestrichelt"); pg.fill("dialog[open] #bk-text", "Zuleitung UV-BMA"); ok(pg)
         pg.wait_for_selector("#bsb-svg svg"); k = kante(kid)
@@ -89,6 +95,16 @@ try:
         warte(pg, "document.querySelector('#dk-vorschau').contentDocument && document.querySelector('#dk-vorschau').contentDocument.querySelectorAll('.kachel').length === 3")
         fr = pg.frame_locator("#dk-vorschau")
         L.pruefe(fr.locator(".svgblock.blatt svg").count() == pg.locator("#bsb-svg svg.blatt").count() and "rotate(90" in fr.locator(".svgblock.blatt svg").first.inner_html() and fr.locator("table.kopfdaten").count() == 0, "Druck: je Blatt eine Seite, gedreht, ohne Kopfdaten-Tabelle (Schriftfeld)")
+        # Bild im alten Aufbau (eine Zentrale für Ringe zweier Zentralen): wird umgestellt gezeigt und beim Bearbeiten so gespeichert (Review Important 3)
+        alt = {"titel": "Blockschaltbild", "knoten": [{"id": "BMZ", "name": "Alt", "rolle": "zentrale"}, {"id": "t1", "rolle": "melder", "typ": "ORM", "mg": 1, "nr": 1, "ring": "1|101"}, {"id": "t2", "rolle": "melder", "typ": "ORM", "mg": 2, "nr": 1, "ring": "3|201"}],
+               "kanten": [{"id": "k1", "von": "BMZ", "nach": "t1", "farbe": "rot", "art": "ring", "ring": "1|101"}, {"id": "k2", "von": "t1", "nach": "BMZ", "farbe": "rot", "art": "ring", "ring": "1|101", "rueck": True}, {"id": "k3", "von": "BMZ", "nach": "t2", "farbe": "rot", "art": "ring", "ring": "3|201"}, {"id": "k4", "von": "t2", "nach": "BMZ", "farbe": "rot", "art": "ring", "ring": "3|201", "rueck": True}],
+               "ringe": [{"id": "1|101", "name": "Zentrale 1 · Ring 101", "sicher": True, "teilnehmer": ["t1"]}, {"id": "3|201", "name": "Zentrale 3 · Ring 201", "sicher": True, "teilnehmer": ["t2"]}]}
+        did2 = pg.evaluate("async b => { const s = await import('./js/speicher.js'); return s.speichere('dokument', null, { anlage: 'a1', art: 'blockschaltbild', titel: 'Blockschaltbild alt', kopf: {}, bild: b, bloecke: [] }); }", alt)
+        pg.goto(U.host + "/#/dokument/%s" % did2); pg.wait_for_selector('#bsb-svg .zentrale[data-id="BMZ_3"]')
+        L.pruefe(pg.locator("#bsb-svg svg.blatt").count() == 3 and "Ring 201" not in pg.locator("#bsb-svg svg.blatt").nth(1).inner_html() and "BMZ 3" in pg.locator("#bsb-svg svg.blatt").nth(2).inner_html(), "altes Bild: Ringe zweier Zentralen auf getrennten Blättern")
+        pg.locator('#bsb-svg .zentrale[data-id="BMZ_3"]').last.dispatch_event("click"); pg.wait_for_selector("dialog[open] #bzt-zusatz"); pg.fill("dialog[open] #bzt-zusatz", "Halle 2"); ok(pg); pg.wait_for_timeout(300)
+        d2 = hol(pg, did2)
+        L.pruefe(d2["bild"].get("form") == 2 and [k["id"] for k in d2["bild"]["knoten"] if k["rolle"] == "zentrale"] == ["BMZ", "BMZ_3"] and len(d2["bloecke"]) == 3 and [k for k in d2["bild"]["kanten"] if k["id"] == "k3"][0]["von"] == "BMZ_3", "altes Bild wird beim Bearbeiten umgestellt gespeichert", d2["bild"]["knoten"][:3])
         # G1/G2
         pg.goto(U.host + "/#/ibn/%s/dokumentation" % pid); pg.click('#dk-bsb [data-art="netzwerk"]'); pg.fill("dialog[open] #bn-z", "BMZ Haus A\nBMZ Haus B\nBMZ Haus C"); pg.fill("dialog[open] #bn-l", "1-2 LWL\n2-3 Cat. 7"); ok(pg)
         warte(pg, "location.hash.startsWith('#/dokument/')"); pg.wait_for_selector("#bsb-svg svg"); nid = pg.evaluate("location.hash.split('/')[2]")
