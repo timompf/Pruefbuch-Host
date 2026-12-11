@@ -1,0 +1,856 @@
+{
+ "stand": "2026-12-11",
+ "hinweis": "Texte in eigenen Worten nach den TABs der Brandschutzdienststellen (Prüfung 11.12.2026). Verbindlich ist die jeweils gültige TAB.",
+ "profile": [
+  {
+   "id": "keine",
+   "name": "Keine TAB / allgemein",
+   "stand": "",
+   "url": "",
+   "leitstelle": "",
+   "konzessionaer": "",
+   "orte": [],
+   "punkte": {
+    "ibn": [],
+    "uebergabe": [],
+    "unterweisung": []
+   },
+   "ersetzt": {},
+   "geprueft": ""
+  },
+  {
+   "id": "hannover-stadt",
+   "name": "Stadt Hannover",
+   "herausgeber": "Landeshauptstadt Hannover, Fachbereich Feuerwehr (TAB/Merkblatt T-01)",
+   "stand": "01/2026",
+   "url": "https://www.hannover.de/content/download/392257/file/TAB_2026_Ohne_Anlagen_FINAL.pdf",
+   "leitstelle": "Regionsleitstelle Hannover",
+   "konzessionaer": "Siemens AG, Laatzen",
+   "orte": [
+    "Hannover"
+   ],
+   "punkte": {
+    "ibn": [
+     [
+      "Aufschaltung",
+      "t_hs_01",
+      "Aufschaltantrag mindestens 8 Wochen vor dem Anschalttermin gestellt"
+     ],
+     [
+      "Aufschaltung",
+      "t_hs_02",
+      "Abnahmetermin mit 14 Tagen Vorlauf abgestimmt"
+     ],
+     [
+      "Unterlagen vor Beginn",
+      "t_hs_03",
+      "Brandmelde- und Alarmierungskonzept von der Feuerwehr Hannover bestätigt"
+     ],
+     [
+      "Abnahme",
+      "t_hs_04",
+      "Antragsteller und Errichter (oder zeichnungsberechtigte Vertreter) bei der Abnahme anwesend"
+     ],
+     [
+      "Aufschaltung",
+      "t_hs_05",
+      "Prüfmelder an der Erstinformationsstelle bei IP-Übertragung vorhanden"
+     ],
+     [
+      "Feuerwehrperipherie",
+      "t_hs_06",
+      "FSD 3 mit einem überwachten Zylinder; Umstellschloss „Schließung Feuerwehr Hannover“ mit Freigabe bestellt; FSD-Vereinbarung in zwei Ausfertigungen"
+     ],
+     [
+      "Feuerwehrperipherie",
+      "t_hs_07",
+      "FBF auf 1,60 m und FAT auf 1,70 m montiert, Profil-Halbzylinder bauseits"
+     ],
+     [
+      "Feuerwehrperipherie",
+      "t_hs_08",
+      "Mindestens drei Ersatzscheiben und Schilder „Außer Betrieb“ an der BMZ"
+     ],
+     [
+      "Dokumentation an der Anlage",
+      "t_hs_09",
+      "Laufkarten A3 farbig nach Gestaltungsrichtlinie AGBF/LFV, vor Installationsbeginn freigegeben"
+     ],
+     [
+      "Dokumentation an der Anlage",
+      "t_hs_10",
+      "Feuerwehrplan-Entwurf zur Abnahme, Endfassung spätestens 4 Wochen danach"
+     ],
+     [
+      "Abnahme",
+      "t_hs_11",
+      "Prüfung durch Prüfsachverständigen auch bei Objekten außerhalb § 30 DVO-NBauO"
+     ]
+    ],
+    "uebergabe": [
+     [
+      "Dokumentation",
+      "t_hs_12",
+      "Eingewiesene Personen an der BMZ ausgehängt und über den Konzessionär der Leitstelle gemeldet"
+     ],
+     [
+      "Dokumentation",
+      "t_hs_13",
+      "Instandhaltung des FSD nur mit Schlüsselträger der Feuerwehr (Termin 14 Tage vorher) erläutert"
+     ],
+     [
+      "Dokumentation",
+      "t_hs_14",
+      "Fehlalarmkosten nach Gebührensatzung erläutert"
+     ]
+    ],
+    "unterweisung": [
+     [
+      "Feuerwehr-Peripherie",
+      "t_hs_15",
+      "Betreiber erhält keinen Schlüssel zu FBF und FAT"
+     ]
+    ]
+   },
+   "ersetzt": {
+    "u_fw_laufkarten": "Laufkarten (A3, Gestaltungsrichtlinie AGBF/LFV): Aufbewahrung im Depot und Aktualisierung erklärt"
+   },
+   "geprueft": "2026-12-11"
+  },
+  {
+   "id": "region-hannover",
+   "name": "Region Hannover",
+   "herausgeber": "Region Hannover, Fachbereich Öffentliche Sicherheit, Team Brandschutz",
+   "stand": "01/2025",
+   "url": "https://www.hannover.de/content/download/229423/file/TAB%20Region%20Hannover%202025-01.pdf",
+   "leitstelle": "Regionsleitstelle Hannover",
+   "konzessionaer": "Siemens AG; Nebenclearingstelle Bosch",
+   "orte": [
+    "Barsinghausen",
+    "Burgdorf",
+    "Burgwedel",
+    "Garbsen",
+    "Gehrden",
+    "Hemmingen",
+    "Isernhagen",
+    "Laatzen",
+    "Langenhagen",
+    "Lehrte",
+    "Neustadt am Rübenberge",
+    "Neustadt a. Rbge.",
+    "Pattensen",
+    "Ronnenberg",
+    "Seelze",
+    "Sehnde",
+    "Springe",
+    "Uetze",
+    "Wedemark",
+    "Wennigsen",
+    "Wunstorf"
+   ],
+   "punkte": {
+    "ibn": [
+     [
+      "Aufschaltung",
+      "t_rh_01",
+      "Teilnehmeranschlussvertrag mit dem Konzessionär vor dem Anschalttermin abgeschlossen"
+     ],
+     [
+      "Aufschaltung",
+      "t_rh_02",
+      "Umstellschloss, Halbzylinder und Schlüsselvereinbarung 6 Wochen vor der Abnahme bei der Stadt/Gemeinde beantragt"
+     ],
+     [
+      "Abnahme",
+      "t_rh_03",
+      "Vertreter der Stadt/Gemeinde bei der Abnahme anwesend (FSD, Schließung)"
+     ],
+     [
+      "Aufschaltung",
+      "t_rh_04",
+      "Nachweis der Störweiterleitung an eine ständig besetzte Stelle"
+     ],
+     [
+      "Abnahme",
+      "t_rh_05",
+      "SAA: Anschaltprotokoll nach DIN VDE 0833-4"
+     ],
+     [
+      "Unterlagen vor Beginn",
+      "t_rh_06",
+      "Vorabzug Feuerwehrplan und Laufkarten 6 Wochen vor der Abnahme, Nachweise 14 Tage vorher eingereicht"
+     ],
+     [
+      "Feuerwehrperipherie",
+      "t_rh_07",
+      "FSD 3 mit mindestens zwei identischen Schlüsselsätzen"
+     ],
+     [
+      "Feuerwehrperipherie",
+      "t_rh_08",
+      "Erstinformationsstelle als „FIBS“, Gehäuse RAL 3000, Schild „Feuerwehr-Laufkarten“, Planfach mit CL1-Schloss"
+     ],
+     [
+      "Feuerwehrperipherie",
+      "t_rh_09",
+      "Mindestens drei Ersatzgläser an der BMZ"
+     ],
+     [
+      "Dokumentation an der Anlage",
+      "t_rh_10",
+      "Laufkarten A3 laminiert, zweiseitig, mit Reiter nach Gestaltungsrichtlinie der Region; je Melderart eine Musterkarte freigegeben"
+     ],
+     [
+      "Dokumentation an der Anlage",
+      "t_rh_11",
+      "Feuerwehrplan vorab freigegeben, A3 laminiert"
+     ],
+     [
+      "Abnahme",
+      "t_rh_12",
+      "Prüfbericht des Prüfsachverständigen mängelfrei"
+     ]
+    ],
+    "uebergabe": [
+     [
+      "Dokumentation",
+      "t_rh_13",
+      "Eingewiesene Personen über den Konzessionär an die Regionsleitstelle gemeldet"
+     ],
+     [
+      "Dokumentation",
+      "t_rh_14",
+      "Betreiber hält Laufkarten und Feuerwehrplan aktuell und meldet Änderungen"
+     ]
+    ],
+    "unterweisung": [
+     [
+      "Feuerwehr-Peripherie",
+      "t_rh_15",
+      "FSD, FSE und Schließung der Gemeinde erklärt"
+     ]
+    ]
+   },
+   "ersetzt": {
+    "u_fw_laufkarten": "Laufkarten (A3 laminiert, Reiter, Gestaltungsrichtlinie der Region): Aufbewahrung und Aktualisierung erklärt"
+   },
+   "geprueft": "2026-12-11"
+  },
+  {
+   "id": "schaumburg",
+   "name": "Landkreis Schaumburg",
+   "herausgeber": "Landkreis Schaumburg, Der Landrat",
+   "stand": "03/2024",
+   "url": "https://www.schaumburg.de/media/custom/3020_3636_1.PDF",
+   "leitstelle": "IRL Schaumburg/Nienburg",
+   "konzessionaer": "Bosch, Siemens",
+   "orte": [
+    "Bückeburg",
+    "Stadthagen",
+    "Rinteln",
+    "Obernkirchen",
+    "Bad Nenndorf",
+    "Rodenberg",
+    "Auetal",
+    "Lindhorst",
+    "Niedernwöhren",
+    "Nienstädt",
+    "Sachsenhagen",
+    "Eilsen",
+    "Bad Eilsen",
+    "Hagenburg",
+    "Lauenau",
+    "Haste",
+    "Hohnhorst",
+    "Helpsen",
+    "Hespe",
+    "Heuerßen",
+    "Pollhagen",
+    "Wiedensahl",
+    "Wölpinghausen",
+    "Apelern",
+    "Messenkamp",
+    "Hülsede",
+    "Pohle",
+    "Beckedorf",
+    "Seggebruch"
+   ],
+   "punkte": {
+    "ibn": [
+     [
+      "Abnahme",
+      "t_sb_01",
+      "Fachunternehmerbescheinigung eines VdS-zertifizierten Betriebs"
+     ],
+     [
+      "Abnahme",
+      "t_sb_02",
+      "Feuerwehr- und Einsatzpläne 3 Werktage vor der Abnahme bei der Leitstelle"
+     ],
+     [
+      "Feuerwehrperipherie",
+      "t_sb_03",
+      "Erstinformationsstelle als „FIBS“ gekennzeichnet"
+     ],
+     [
+      "Feuerwehrperipherie",
+      "t_sb_04",
+      "Schließung über das Ordnungsamt der Kommune, Halbzylinder der Kommune"
+     ],
+     [
+      "Feuerwehrperipherie",
+      "t_sb_05",
+      "Freischaltelement (FSE) vorhanden"
+     ],
+     [
+      "Feuerwehrperipherie",
+      "t_sb_06",
+      "Blitzleuchte rot, gelb je Löschanlage"
+     ],
+     [
+      "Feuerwehrperipherie",
+      "t_sb_07",
+      "Ersatzscheiben und Schilder an der BMZ"
+     ],
+     [
+      "Dokumentation an der Anlage",
+      "t_sb_08",
+      "Laufkarten nach Gestaltungsrichtlinie AGBF/LFV, je Melderart mindestens eine Karte freigegeben"
+     ]
+    ],
+    "uebergabe": [
+     [
+      "Dokumentation",
+      "t_sb_09",
+      "Abschaltungen mit der Leitstelle abstimmen und zurückmelden – erläutert"
+     ],
+     [
+      "Dokumentation",
+      "t_sb_10",
+      "Drei erreichbare Personen im Feuerwehrplan eingetragen"
+     ]
+    ],
+    "unterweisung": [
+     [
+      "Feuerwehr-Peripherie",
+      "t_sb_11",
+      "Keine Rückstellung vor Eintreffen der Feuerwehr"
+     ]
+    ]
+   },
+   "ersetzt": {},
+   "geprueft": "2026-12-11"
+  },
+  {
+   "id": "hameln-pyrmont",
+   "name": "Landkreis Hameln-Pyrmont",
+   "herausgeber": "Landkreis Hameln-Pyrmont, Amt für Feuerwehr, Katastrophenschutz und Rettungsdienst",
+   "stand": "06/2026",
+   "url": "https://www.hameln-pyrmont.de",
+   "leitstelle": "Kooperative Regionalleitstelle Weserbergland",
+   "konzessionaer": "Gestattungsnehmer (Open-House-Verfahren)",
+   "warnung": "Inhalt nur teilweise ausgewertet – TAB vor Projektbeginn prüfen.",
+   "orte": [
+    "Bad Pyrmont",
+    "Aerzen",
+    "Bad Münder am Deister",
+    "Bad Münder",
+    "Coppenbrügge",
+    "Emmerthal",
+    "Hessisch Oldendorf",
+    "Salzhemmendorf"
+   ],
+   "punkte": {
+    "ibn": [
+     [
+      "Aufschaltung",
+      "t_hp_01",
+      "Gestattungsnehmer für die Übertragung mit dem Landkreis geklärt"
+     ]
+    ],
+    "uebergabe": [],
+    "unterweisung": []
+   },
+   "ersetzt": {},
+   "geprueft": "2026-12-11"
+  },
+  {
+   "id": "hameln-stadt",
+   "name": "Stadt Hameln",
+   "herausgeber": "Feuerwehr Hameln",
+   "stand": "06/2026",
+   "url": "https://www.hameln.de/fileadmin/media/Dokumente/Abt._27_Feuerwehr/TAB_StadtHameln_06.2026.pdf",
+   "leitstelle": "Kooperative Regionalleitstelle Weserbergland",
+   "konzessionaer": "",
+   "warnung": "Inhalt nur teilweise ausgewertet – TAB vor Projektbeginn prüfen.",
+   "orte": [
+    "Hameln"
+   ],
+   "punkte": {
+    "ibn": [
+     [
+      "Aufschaltung",
+      "t_hm_01",
+      "Anzeige mindestens 10 Wochen vor der Aufschaltung"
+     ],
+     [
+      "Abnahme",
+      "t_hm_02",
+      "Fachunternehmerbescheinigung"
+     ]
+    ],
+    "uebergabe": [],
+    "unterweisung": []
+   },
+   "ersetzt": {},
+   "geprueft": "2026-12-11"
+  },
+  {
+   "id": "peine",
+   "name": "Landkreis Peine",
+   "herausgeber": "Landkreis Peine, Brandschutzdienststelle (AB-BMA)",
+   "stand": "06/2025",
+   "url": "https://www.landkreis-peine.de/media/custom/3583_276_1.PDF",
+   "leitstelle": "IRLS Braunschweig-Peine-Wolfenbüttel",
+   "konzessionaer": "",
+   "orte": [
+    "Peine",
+    "Edemissen",
+    "Hohenhameln",
+    "Ilsede",
+    "Lengede",
+    "Vechelde",
+    "Wendeburg"
+   ],
+   "punkte": {
+    "ibn": [
+     [
+      "Unterlagen vor Beginn",
+      "t_pe_01",
+      "Planungsgespräch mit der Brandschutzdienststelle geführt"
+     ],
+     [
+      "Unterlagen vor Beginn",
+      "t_pe_02",
+      "Fachplaner zertifiziert"
+     ],
+     [
+      "Unterlagen vor Beginn",
+      "t_pe_03",
+      "Laufkartenentwürfe mindestens 2 Wochen vor der Abnahme eingereicht"
+     ],
+     [
+      "Abnahme",
+      "t_pe_04",
+      "Inbetriebsetzungsprotokoll auf Formular Anhang C, Abnahmeprotokoll Anhang D"
+     ],
+     [
+      "Abnahme",
+      "t_pe_05",
+      "Betreiberbestätigung über eingewiesenes Personal (Anhang B)"
+     ],
+     [
+      "Abnahme",
+      "t_pe_06",
+      "Einweisungsprotokoll der örtlichen Feuerwehr (Anhang F) spätestens zur Abnahme"
+     ],
+     [
+      "Abnahme",
+      "t_pe_07",
+      "Stadt- bzw. Gemeindebrandmeister informiert"
+     ],
+     [
+      "Abnahme",
+      "t_pe_08",
+      "Abnahme- bzw. Aufschaltbescheinigung VdS oder Sachverständiger für Löschanlagen spätestens zur Aufschaltung"
+     ],
+     [
+      "Aufschaltung",
+      "t_pe_09",
+      "Stör- und Sabotagemeldungen nicht auf die Leitstelle"
+     ],
+     [
+      "Feuerwehrperipherie",
+      "t_pe_10",
+      "FSD 3, jeder Schlüssel einzeln überwacht; Schlösser mit Freigabe; Schlüsselprotokoll"
+     ],
+     [
+      "Feuerwehrperipherie",
+      "t_pe_11",
+      "Handfeuermelder rot nur bei Durchschaltung, Hausalarm blau (RAL 5010)"
+     ],
+     [
+      "Dokumentation an der Anlage",
+      "t_pe_12",
+      "Laufkarten A3 laminiert und versteift, Reiter, Blankokarten für unbelegte Gruppen, Sonderkarten „Weg zur BMZ“ und „Weg zur SPZ“"
+     ],
+     [
+      "Dokumentation an der Anlage",
+      "t_pe_13",
+      "Linienbelegungsverzeichnis und Blockschaltbild an der BMZ"
+     ]
+    ],
+    "uebergabe": [
+     [
+      "Dokumentation",
+      "t_pe_14",
+      "Mindestens drei eingewiesene Personen benannt, Eintreffen in höchstens 30 Minuten"
+     ],
+     [
+      "Dokumentation",
+      "t_pe_15",
+      "Kurzbedienungsanleitung an der BMZ"
+     ],
+     [
+      "Dokumentation",
+      "t_pe_16",
+      "Mängelliste mit Fristen und Ersatzmaßnahmen (Anhang D) übergeben"
+     ]
+    ],
+    "unterweisung": [
+     [
+      "Abschaltungen und Ersatzmaßnahmen",
+      "t_pe_17",
+      "Anlage nach Alarm teilweise oder voll betriebsbereit schalten, Melder/Gruppe abschalten und Kompensationsmaßnahmen veranlassen – geübt"
+     ],
+     [
+      "Feuerwehr-Peripherie",
+      "t_pe_18",
+      "Einweisung der örtlichen Feuerwehr: Begehung, BMA, FSD und Blitzleuchte, Zufahrt, Laufkarten"
+     ]
+    ]
+   },
+   "ersetzt": {},
+   "geprueft": "2026-12-11"
+  },
+  {
+   "id": "braunschweig",
+   "name": "Stadt Braunschweig",
+   "herausgeber": "Berufsfeuerwehr Braunschweig (Anschlussbedingungen BMA)",
+   "stand": "04/2026",
+   "url": "https://www.braunschweig.de/leben/gesundheit/feuerwehr/berufsfeuerwehr/medien-pdf-dokumente/planende-gefahrenabwehr/2026-04-30_AB-BMA-Stadt-Braunschweig.pdf",
+   "leitstelle": "IRLS Braunschweig-Peine-Wolfenbüttel",
+   "konzessionaer": "Bosch, Siemens",
+   "orte": [
+    "Braunschweig"
+   ],
+   "punkte": {
+    "ibn": [
+     [
+      "Unterlagen vor Beginn",
+      "t_bs_01",
+      "Planungsgespräch mit der Brandschutzdienststelle geführt"
+     ],
+     [
+      "Unterlagen vor Beginn",
+      "t_bs_02",
+      "Laufkarten als PDF mindestens 2 Monate vor der Abnahme eingereicht"
+     ],
+     [
+      "Unterlagen vor Beginn",
+      "t_bs_03",
+      "Anmeldung (Anhang A) mindestens 4 Wochen vor der Abnahme"
+     ],
+     [
+      "Abnahme",
+      "t_bs_04",
+      "Abnahme durch den Prüfsachverständigen vor der Abnahme durch die Brandschutzdienststelle"
+     ],
+     [
+      "Abnahme",
+      "t_bs_05",
+      "Eingewiesene Personen mit Objektverantwortung bis zur Abnahme hinterlegt"
+     ],
+     [
+      "Aufschaltung",
+      "t_bs_06",
+      "Stör- und Sabotagemeldungen nicht auf die Leitstelle"
+     ],
+     [
+      "Feuerwehrperipherie",
+      "t_bs_07",
+      "FSD 3 mit mindestens zwei Schlüsselsätzen, keine Öffnung im Umkreis von 1 m"
+     ],
+     [
+      "Feuerwehrperipherie",
+      "t_bs_08",
+      "FSE nach VdS, höchstens 1,80 m, Staubschutzblende „F“, keine Vandalismusrosette"
+     ],
+     [
+      "Dokumentation an der Anlage",
+      "t_bs_09",
+      "Laufkarten A3 quer, laminiert und versteift; digital nur zusätzlich (mindestens zwei Tablets ab 11 Zoll plus Papiersatz); Sonderkarten „Weg zur BMZ“ und Sprinkler je Gruppe"
+     ]
+    ],
+    "uebergabe": [
+     [
+      "Dokumentation",
+      "t_bs_10",
+      "Drei Ansprechpartner und E-Mail benannt, rund um die Uhr, Eintreffen in höchstens 30 Minuten"
+     ],
+     [
+      "Dokumentation",
+      "t_bs_11",
+      "Bei Ausfall oder Abschaltung der ÜE über 24 Stunden Bauaufsicht informieren – erläutert"
+     ]
+    ],
+    "unterweisung": []
+   },
+   "ersetzt": {},
+   "geprueft": "2026-12-11"
+  },
+  {
+   "id": "celle",
+   "name": "Landkreis Celle",
+   "herausgeber": "Landkreis Celle (Aufschaltbedingungen FEL/RLS)",
+   "stand": "01/2020",
+   "url": "https://www.din-14675.de/tab/TAB_Landkreis_Celle_01.2020.pdf",
+   "leitstelle": "FEL/RLS Landkreis Celle",
+   "konzessionaer": "Siemens",
+   "warnung": "Fassung älter als drei Jahre – vor Projektbeginn bei der Brandschutzdienststelle prüfen.",
+   "orte": [
+    "Celle",
+    "Bergen",
+    "Eschede",
+    "Faßberg",
+    "Hambühren",
+    "Lachendorf",
+    "Südheide",
+    "Hermannsburg",
+    "Unterlüß",
+    "Wathlingen",
+    "Wietze",
+    "Winsen (Aller)",
+    "Flotwedel"
+   ],
+   "punkte": {
+    "ibn": [
+     [
+      "Aufschaltung",
+      "t_ce_01",
+      "Antrag mindestens 8 Wochen vor dem Anschalttermin"
+     ],
+     [
+      "Aufschaltung",
+      "t_ce_02",
+      "Abnahme mit 14 Tagen Vorlauf abgestimmt"
+     ],
+     [
+      "Feuerwehrperipherie",
+      "t_ce_03",
+      "Inbetriebnahme des FSD durch die Kommune"
+     ],
+     [
+      "Dokumentation an der Anlage",
+      "t_ce_04",
+      "Laufkarten A3 laminiert in zwei Sätzen, mit Reiter, vom Brandschutzprüfer freigegeben"
+     ]
+    ],
+    "uebergabe": [],
+    "unterweisung": []
+   },
+   "ersetzt": {},
+   "geprueft": "2026-12-11"
+  },
+  {
+   "id": "gifhorn",
+   "name": "Landkreis Gifhorn",
+   "herausgeber": "Landkreis Gifhorn, Brandschutzdienststelle (AB BMA)",
+   "stand": "03/2024",
+   "url": "https://www.landkreis-gifhorn.de/loadDocument.phtml?FID=4083.5731.1&Ext=PDF",
+   "leitstelle": "Leitstelle Landkreis Gifhorn",
+   "konzessionaer": "",
+   "orte": [
+    "Gifhorn",
+    "Wittingen",
+    "Meinersen",
+    "Sassenburg",
+    "Isenbüttel",
+    "Brome",
+    "Hankensbüttel",
+    "Wesendorf",
+    "Boldecker Land",
+    "Papenteich"
+   ],
+   "punkte": {
+    "ibn": [
+     [
+      "Abnahme",
+      "t_gf_01",
+      "Einweisungsprotokoll der Feuerwehr (A.6) und Personaleinweisung (A.7) vor Vergabe des Aufschalttermins"
+     ],
+     [
+      "Abnahme",
+      "t_gf_02",
+      "Sachverständigenbericht für Löschanlagen"
+     ],
+     [
+      "Feuerwehrperipherie",
+      "t_gf_03",
+      "Feuerwehr-Doppelschließung"
+     ],
+     [
+      "Dokumentation an der Anlage",
+      "t_gf_04",
+      "Laufkarten A3, je Melderart als PDF freigegeben; eigene Laufkarte für das FSE"
+     ]
+    ],
+    "uebergabe": [],
+    "unterweisung": [
+     [
+      "Abschluss",
+      "t_gf_05",
+      "Personaleinweisung mit Unterschrift jeder Person und Firmenstempel"
+     ],
+     [
+      "Feuerwehr-Peripherie",
+      "t_gf_06",
+      "Einweisung der Feuerwehr einschließlich Umgang mit dem Betriebsbuch"
+     ]
+    ]
+   },
+   "ersetzt": {},
+   "geprueft": "2026-12-11"
+  },
+  {
+   "id": "hildesheim-stadt",
+   "name": "Stadt Hildesheim",
+   "herausgeber": "Berufsfeuerwehr Hildesheim",
+   "stand": "01/2025",
+   "url": "https://feuerwehr.stadt-hildesheim.de",
+   "leitstelle": "Feuerwehreinsatz- und Rettungsleitstelle Hildesheim",
+   "konzessionaer": "",
+   "warnung": "Inhalt nur teilweise ausgewertet – TAB vor Projektbeginn prüfen.",
+   "orte": [
+    "Hildesheim"
+   ],
+   "punkte": {
+    "ibn": [
+     [
+      "Aufschaltung",
+      "t_hi_01",
+      "Abnahmetermin mit 14 Tagen Vorlauf abgestimmt"
+     ]
+    ],
+    "uebergabe": [],
+    "unterweisung": []
+   },
+   "ersetzt": {},
+   "geprueft": "2026-12-11"
+  },
+  {
+   "id": "hildesheim-lk",
+   "name": "Landkreis Hildesheim",
+   "herausgeber": "Landkreis Hildesheim, Bauordnungsamt, Vorbeugender Brandschutz",
+   "stand": "12/2017",
+   "url": "https://www.din-14675.de/tab/TAB_Hildesheim_Landkreis_12.2017.pdf",
+   "leitstelle": "Leitstelle Landkreis Hildesheim",
+   "konzessionaer": "",
+   "warnung": "Fassung älter als drei Jahre – vor Projektbeginn bei der Brandschutzdienststelle prüfen.",
+   "orte": [
+    "Alfeld",
+    "Algermissen",
+    "Bad Salzdetfurth",
+    "Bockenem",
+    "Diekholzen",
+    "Elze",
+    "Freden",
+    "Giesen",
+    "Gronau",
+    "Harsum",
+    "Holle",
+    "Lamspringe",
+    "Nordstemmen",
+    "Sarstedt",
+    "Schellerten",
+    "Söhlde"
+   ],
+   "punkte": {
+    "ibn": [],
+    "uebergabe": [],
+    "unterweisung": []
+   },
+   "ersetzt": {},
+   "geprueft": "2026-12-11"
+  },
+  {
+   "id": "salzgitter",
+   "name": "Stadt Salzgitter",
+   "herausgeber": "Stadt Salzgitter, Fachdienst Feuerwehr",
+   "stand": "2022",
+   "url": "https://www2.salzgitter.de/feuerwehr/medien/downloads/Anschlussbedingungen_BMA_2022.pdf",
+   "leitstelle": "ILS Feuerwehr Salzgitter",
+   "konzessionaer": "",
+   "orte": [
+    "Salzgitter"
+   ],
+   "punkte": {
+    "ibn": [],
+    "uebergabe": [],
+    "unterweisung": [
+     [
+      "Feuerwehr-Peripherie",
+      "t_sz_01",
+      "Keine Rückstellung vor Eintreffen der Feuerwehr"
+     ]
+    ]
+   },
+   "ersetzt": {},
+   "geprueft": "2026-12-11"
+  },
+  {
+   "id": "wolfsburg",
+   "name": "Stadt Wolfsburg",
+   "herausgeber": "Berufsfeuerwehr Wolfsburg (Hinweise zur Neueinrichtung von BMA)",
+   "stand": "07/2014",
+   "url": "https://www.wolfsburg.de/-/media/Wolfsburg/Statistik_Daten_Fakten/37_Feuerwehr/Brandmeldeanlagen_Einrichtung_Feuerwehr_20150506.pdf",
+   "leitstelle": "",
+   "konzessionaer": "Siemens",
+   "warnung": "Fassung älter als drei Jahre – vor Projektbeginn bei der Brandschutzdienststelle prüfen.",
+   "orte": [
+    "Wolfsburg"
+   ],
+   "punkte": {
+    "ibn": [],
+    "uebergabe": [
+     [
+      "Verträge",
+      "t_wo_01",
+      "Gültiger Wartungsvertrag liegt vor"
+     ]
+    ],
+    "unterweisung": []
+   },
+   "ersetzt": {},
+   "geprueft": "2026-12-11"
+  },
+  {
+   "id": "nienburg",
+   "name": "Landkreis Nienburg/Weser",
+   "herausgeber": "",
+   "stand": "",
+   "url": "",
+   "leitstelle": "IRL Schaumburg/Nienburg",
+   "konzessionaer": "",
+   "warnung": "Keine eigene TAB gefunden – geltende Regeln beim Landkreis Nienburg/Weser erfragen.",
+   "orte": [
+    "Nienburg",
+    "Hoya",
+    "Marklohe",
+    "Steimbke",
+    "Stolzenau",
+    "Uchte",
+    "Rehburg-Loccum",
+    "Liebenau",
+    "Steyerberg"
+   ],
+   "punkte": {
+    "ibn": [],
+    "uebergabe": [],
+    "unterweisung": []
+   },
+   "ersetzt": {},
+   "geprueft": ""
+  }
+ ]
+}
