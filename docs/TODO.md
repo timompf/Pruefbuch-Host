@@ -7,7 +7,7 @@ Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/su
 - keine
 
 ## Geplant
-- TAB-Profile (Hannover, Region, Schaumburg, Hameln-Pyrmont, Peine, Braunschweig, Celle, Gifhorn, Hildesheim, Salzgitter, Wolfsburg, Nienburg) in den Checklisten, Checkliste „Abnahme & Aufschaltung“ in der IBN – Entwurf `docs/superpowers/specs/2026-12-11-tab-checklisten-design.md`, Plan `docs/superpowers/plans/2026-12-11-tab-checklisten-plan.md` – **Timon + Claude**
+- TAB-Profile (Hannover, Region, Schaumburg, Hameln-Pyrmont, Peine, Braunschweig, Celle, Gifhorn, Hildesheim, Salzgitter, Wolfsburg, Nienburg) in den Checklisten, Checkliste „Abnahme & Aufschaltung“ in der IBN – Entwurf `docs/superpowers/specs/2026-12-11-tab-checklisten-design.md`, Plan `docs/superpowers/plans/2026-12-11-tab-checklisten-plan.md` – umgesetzt in Branch `feature/tab-checklisten`, Pull Request wartet auf Freigabe – **Timon + Claude**
 - Aufträge und Vorgänge aufräumen (kompakter Phasenkopf, eine Abschnittsleiste) – Plan `docs/superpowers/plans/2026-12-11-auftrag-oberflaeche-plan.md` – **Timon + Claude**
 - Test `browser_v14` (Planliste `#plal`, Zeile 193) schlägt in der Gesamtsuite gelegentlich fehl (1 statt 2 Zeilen nach 2,5 s), einzeln stabil – auf ein konkretes Element warten statt fester Wartezeit.
 - Checklistenpunkte Unterweisung/Übergabe: Liste des Auftraggebers (ersetzt die Vorgabe aus der Recherche)
