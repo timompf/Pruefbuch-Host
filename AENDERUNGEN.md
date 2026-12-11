@@ -10,7 +10,7 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 - Grenzfälle: 30669 (Flughafen, Stadt Langenhagen) → Region Hannover mit Hinweis; 31139 und 31141 (Hildesheim/Diekholzen) ohne PLZ-Zuordnung – der Ort entscheidet, Hinweis in Checkliste und Objekt. Namensfallen „Isernhagen-Süd“ (Stadt Hannover) und „Hannover-Flughafen“ ergänzt.
 - **Neues Profil Landkreis Holzminden**: TAB des LK Hameln-Pyrmont (12/2021) mit Konzessionär Siemens. Hameln-Pyrmont: Stand-Hinweis (Kreisseite nennt Fassung 2026), Konzessionär Bosch.
 - Einstellungen → TAB-Zuordnung: eigener Eintrag nimmt PLZ (5 Ziffern) oder Ort; mitgelieferte Liste zeigt PLZ und Orte.
-- Nicht gegengeprüft: PLZ von Braunschweig, Salzgitter, Wolfsburg sowie 31707/31718 (Schaumburg).
+- PLZ-Zuordnung und Konzessionäre vom Auftraggeber bestätigt (11.12.2026).
 - Tests: `tab_test` (PLZ, Grenzfälle, Vorrang), `browser_tab_checkliste` (Vorschlag aus PLZ, eigene PLZ-Zuordnung).
 
 ### Symbole nach den BHE-Kürzeln (Branch `feature/bhe-symbole`)
