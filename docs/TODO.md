@@ -16,6 +16,6 @@ Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/su
 - 1.8.0 Stammdaten, 1.9.0 Auftrag mit Phasen, Katalog-Streichliste – Release 1.9.0 (11.12.2026)
 
 ## Offen / wartet auf Entscheidung
-- BHE-Symbolliste: Prospekt liegt im Ordner „Fachwissen“ – Auswertung durch Claude
+- BHE-Symbole: Kürzel-Liste umgesetzt (eigene Darstellung). Originalsymbole nur mit BHE-Lizenz (79 € Einzelplatz) – Import der lizenzierten Dateien bei Bedarf – **Entscheidung Auftraggeber**
 - Notifier-Teilnehmerdaten: keine Beispieldaten vorhanden (Auftraggeber hat keine) – ruht
 - Zwei Geräte schließen offline gleichzeitig eine Prüfung an derselben Anlage ab → Konflikt statt Zusammenführung – **Entscheidung nötig**: abgeschlossene Protokolle sind unveränderlich; Vorschlag: zweiter Abschluss wird automatisch eine Revision mit den Ergebnissen beider Geräte
