@@ -25,22 +25,42 @@ for (const x of ['Bad Münder am Deister', 'Neustadt a. Rbge.', 'Winsen (Aller)'
   t(/^[A-Za-z][A-Za-z0-9_]{0,39}$/.test(T.ortFeld(x)) && T.ortFeld(x).startsWith('o_'), 'ortFeld passt zu FELD_OK: ' + x, T.ortFeld(x));
 t(T.ortFeld('Bad Münder') === T.ortFeld('bad münder'), 'ortFeld ohne Groß/Klein');
 
+// Postleitzahl (Recherche 11.12.2026): PLZ vor Ort; unklare PLZ fallen auf den Ort zurück
+const z = (plz, eig) => T.profilAusPlz(plz, P, eig);
+for (const [plz, id] of [['30159', 'hannover-stadt'], ['30657', 'hannover-stadt'], ['30974', 'region-hannover'], ['30669', 'region-hannover'], ['31812', 'hameln-pyrmont'], ['31785', 'hameln-stadt'],
+  ['37603', 'holzminden'], ['31655', 'schaumburg'], ['31224', 'peine'], ['38100', 'braunschweig'], ['29221', 'celle'], ['38518', 'gifhorn'], ['31134', 'hildesheim-stadt'], ['31157', 'hildesheim-lk'],
+  ['38226', 'salzgitter'], ['38440', 'wolfsburg'], ['31582', 'nienburg']]) t(z(plz)?.id === id, `PLZ ${plz} → ${id}`, z(plz));
+t(z('30669').hinweis && /Langenhagen/.test(z('30669').hinweis), 'PLZ 30669: Hinweis Flughafen = Langenhagen');
+t(z('31139') === null && z('31141') === null && T.plzPruefen('31139', P), 'unklare PLZ (Hildesheim/Diekholzen): keine Zuordnung, Hinweis');
+t(z('12345') === null && z('') === null && z('3097') === null, 'unbekannte oder ungültige PLZ → null');
+t(z('30974', { p_30974: { plz: '30974', tab: 'peine' } })?.id === 'peine', 'eigene PLZ-Zuordnung geht vor');
+t(z('30974', { p_30974: null })?.id === 'region-hannover', 'entfernte eigene PLZ-Zuordnung');
+t(T.ortFeld('30974') === 'p_30974' && T.ortFeld(' 30974 ') === 'p_30974', 'Feld der eigenen Zuordnung: PLZ → p_<plz>');
+t(o('Isernhagen-Süd') === 'hannover-stadt' && o('Hannover-Flughafen') === 'region-hannover', 'Namensfallen Isernhagen-Süd (Hannover) und Hannover-Flughafen (Langenhagen)');
+const gp = (v, ob, ers, eig) => { const r = T.geltendeTab(v, ob, P, ers, eig); return r.profil.id + '/' + r.quelle; };
+t(gp({}, { plz: '30657', ort: 'Isernhagen' }) === 'hannover-stadt/plz', 'PLZ vor Ort');
+t(gp({}, { plz: '31139', ort: 'Diekholzen' }) === 'hildesheim-lk/ort', 'unklare PLZ: Ort entscheidet');
+t(gp({ tab: 'celle' }, { plz: '30657' }) === 'celle/vorgang' && gp({}, { tab: 'celle', plz: '30657' }) === 'celle/objekt', 'manuelle Wahl geht vor');
+t(gp({}, {}, { plz: '31224', ort: 'Peine' }) === 'peine/plz', 'Objekt ohne Adresse: PLZ des Kunden');
+t(gp({}, { plz: '30974', ort: 'Wennigsen' }, null, { o_wennigsen: { ort: 'Wennigsen', tab: 'peine' } }) === 'peine/ort', 'eigene Ortszuordnung geht der mitgelieferten PLZ vor');
+t(gp({}, { plz: '30974', ort: 'Wennigsen' }, null, { o_wennigsen: { ort: 'Wennigsen', tab: 'peine' }, p_30974: { plz: '30974', tab: 'celle' } }) === 'celle/plz', 'eigene PLZ vor eigenem Ort');
 // geltende TAB
 const g = (v, ob, ers, eig) => { const r = T.geltendeTab(v, ob, P, ers, eig); return r.profil.id + '/' + r.quelle; };
 t(g({ tab: 'peine' }, { tab: 'celle', ort: 'Hannover' }) === 'peine/vorgang', 'Vorgang vor Objekt');
 t(g({}, { tab: 'celle', ort: 'Hannover' }) === 'celle/objekt', 'Objekt vor Ort');
 t(g({}, { ort: 'Laatzen' }) === 'region-hannover/ort', 'Vorschlag aus dem Ort');
 t(g({}, {}) === 'keine/keine' && g(null, null) === 'keine/keine', 'nichts → keine');
-t(g({}, {}, 'Gifhorn') === 'gifhorn/ort', 'Ersatzort (Kunde)');
-t(g({}, { ort: 'Holzminden' }, 'Hannover') === 'keine/keine', 'unbekannter Objektort: kein Rückfall auf den Kundenort (Review Important 2)');
+t(g({}, {}, { ort: 'Gifhorn' }) === 'gifhorn/ort', 'Ersatzort (Kunde)');
+t(g({}, { ort: 'Timbuktu' }, { ort: 'Hannover' }) === 'keine/keine', 'unbekannter Objektort: kein Rückfall auf den Kundenort (Review Important 2)');
 t(g({ tab: 'xyz' }, { tab: 'xyz2', ort: 'Laatzen' }) === 'region-hannover/ort', 'unbekannte IDs fallen weiter');
-t(g({}, { ort: 'Holzminden' }, '', { o_holzminden: { ort: 'Holzminden', tab: 'celle' } }) === 'celle/ort', 'eigene Zuordnung in geltendeTab');
-t(T.profilListe(P)[0].id === 'keine' && T.profilListe(P).length === 15, 'Profilliste: keine zuerst, 15 Profile');
+t(g({}, { ort: 'Holzminden' }, null, { o_holzminden: { ort: 'Holzminden', tab: 'celle' } }) === 'celle/ort', 'eigene Zuordnung in geltendeTab');
+t(T.profilListe(P)[0].id === 'keine' && T.profilListe(P).length === 16, 'Profilliste: keine zuerst, 16 Profile');
 
 // Datei
-const IDS = ['keine', 'hannover-stadt', 'region-hannover', 'schaumburg', 'hameln-pyrmont', 'hameln-stadt', 'peine', 'braunschweig', 'celle', 'gifhorn', 'hildesheim-stadt', 'hildesheim-lk', 'salzgitter', 'wolfsburg', 'nienburg'];
+const IDS = ['holzminden', 'keine', 'hannover-stadt', 'region-hannover', 'schaumburg', 'hameln-pyrmont', 'hameln-stadt', 'peine', 'braunschweig', 'celle', 'gifhorn', 'hildesheim-stadt', 'hildesheim-lk', 'salzgitter', 'wolfsburg', 'nienburg'];
 const pid = P.profile.map(x => x.id);
-t(IDS.every(i => pid.includes(i)) && new Set(pid).size === pid.length && pid.length === IDS.length, 'alle 15 Profile, eindeutig', pid);
+t(IDS.every(i => pid.includes(i)) && new Set(pid).size === pid.length && pid.length === IDS.length, 'alle 16 Profile, eindeutig', pid);
+{ const PL = {}; for (const p of P.profile) for (const x of p.plz || []) { t(/^\d{5}$/.test(x) && !PL[x], 'PLZ nur in einem Profil: ' + x, PL[x]); PL[x] = p.id; } t(Object.keys(PL).length > 250, 'über 250 PLZ hinterlegt', Object.keys(PL).length); }
 const orte = {}; for (const p of P.profile) for (const x of p.orte || []) { const k = T.ortSchluessel(x); t(!orte[k], 'Ort nur in einem Profil: ' + x, orte[k]); orte[k] = p.id; }
 const GR = ['Unterlagen vor Beginn', 'Abnahme', 'Aufschaltung', 'Feuerwehrperipherie', 'Dokumentation an der Anlage'];
 const alle = new Set();

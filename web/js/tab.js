@@ -10,8 +10,20 @@ export function ortSchluessel(ort) {
 }
 /** Schlüssel des Teils vor dem ersten „-“ oder „/“ (Hannover-Linden → hannover) */
 const kopf = ort => { const s = String(ort || '').replace(/\([^)]*\)/g, ' '); const i = s.search(/[-/]/); return i > 0 ? ortSchluessel(s.slice(0, i)) : ''; };
-/** Feldname der eigenen Zuordnung eines Orts (passt zu FELD_OK) */
-export const ortFeld = ort => ('o_' + ortSchluessel(ort).replace(/ /g, '_')).slice(0, 40);
+const plzVon = x => { const m = /^\s*(\d{5})\s*$/.exec(String(x ?? '')); return m ? m[1] : ''; };
+/** Feldname der eigenen Zuordnung: PLZ → p_<plz>, sonst Ort → o_<schlüssel> (passt zu FELD_OK) */
+export const ortFeld = ort => plzVon(ort) ? 'p_' + plzVon(ort) : ('o_' + ortSchluessel(ort).replace(/ /g, '_')).slice(0, 40);
+/** Unklare PLZ (mehrere TAB-Gebiete): Hinweistext, sonst '' */
+export const plzPruefen = (plz, P) => (P?.plzPruefen || {})[plzVon(plz)] || '';
+/** Profil aus der Postleitzahl: { id, hinweis? } oder null (unbekannt oder unklar – dann entscheidet der Ort); eigene Zuordnung geht vor */
+export function profilAusPlz(plz, P, eigene) {
+  const z = plzVon(plz); if (!z) return null;
+  const e = (eigene || {})['p_' + z];
+  if (e && typeof e === 'object' && profilVon(P, e.tab)) return { id: e.tab };
+  if (plzPruefen(z, P)) return null;
+  const p = (P?.profile || []).find(x => (x.plz || []).includes(z));
+  return p ? { id: p.id, ...((P.plzHinweis || {})[z] ? { hinweis: P.plzHinweis[z] } : {}) } : null;
+}
 
 const profilVon = (P, id) => (P?.profile || []).find(p => p.id === id) || null;
 const tabelle = new WeakMap();
@@ -28,14 +40,22 @@ export function profilAusOrt(ort, P, eigene) {
   const T = ortTabelle(P), kk = kopf(ort);
   return E.get(k) || (kk && E.get(kk)) || T.get(k) || (kk && T.get(kk)) || null;
 }
-/** Geltende TAB: Vorgang → Objekt → Ort des Objekts (ohne Ort: Ersatzort, z. B. des Kunden) → keine */
-export function geltendeTab(vorgang, objekt, P, ortErsatz = '', eigene = null) {
+/** Geltende TAB: Vorgang → Objekt → PLZ des Objekts → Ort des Objekts → (Objekt ohne Adresse) PLZ/Ort des Kunden → keine.
+ *  ersatz = { plz, ort } (z. B. Vertragskunde); Rückgabe { profil, quelle: 'vorgang'|'objekt'|'plz'|'ort'|'keine', hinweis? } */
+export function geltendeTab(vorgang, objekt, P, ersatz = null, eigene = null) {
   const keine = profilVon(P, 'keine') || { id: 'keine', name: 'Keine TAB / allgemein', punkte: {} };
   const v = profilVon(P, vorgang?.tab); if (v) return { profil: v, quelle: 'vorgang' };
   const o = profilVon(P, objekt?.tab); if (o) return { profil: o, quelle: 'objekt' };
-  const id = String(objekt?.ort || '').trim() ? profilAusOrt(objekt.ort, P, eigene) : profilAusOrt(ortErsatz, P, eigene);   // Kundenort nur, wenn das Objekt keinen Ort hat
-  if (id) return { profil: profilVon(P, id), quelle: 'ort' };
-  return { profil: keine, quelle: 'keine' };
+  const hatAdresse = !!(plzVon(objekt?.plz) || String(objekt?.ort || '').trim());
+  const Q = hatAdresse ? objekt : (typeof ersatz === 'string' ? { ort: ersatz } : ersatz || {});   // Kundenadresse nur, wenn das Objekt keine hat
+  const nurEigene = { profile: (P?.profile || []).map(p => ({ id: p.id })) };
+  const eigenPlz = profilAusPlz(Q?.plz, nurEigene, eigene), eigenOrt = profilAusOrt(Q?.ort, nurEigene, eigene);
+  if (!eigenPlz && eigenOrt) return { profil: profilVon(P, eigenOrt), quelle: 'ort' };   // eigene Zuordnungen gehen den mitgelieferten vor
+  const z = profilAusPlz(Q?.plz, P, eigene);
+  if (z) return { profil: profilVon(P, z.id), quelle: 'plz', ...(z.hinweis ? { hinweis: z.hinweis } : {}) };
+  const id = profilAusOrt(Q?.ort, P, eigene);
+  if (id) return { profil: profilVon(P, id), quelle: 'ort', ...(plzPruefen(Q?.plz, P) ? { hinweis: plzPruefen(Q.plz, P) } : {}) };
+  return { profil: keine, quelle: 'keine', ...(plzPruefen(Q?.plz, P) ? { hinweis: plzPruefen(Q.plz, P) } : {}) };
 }
 /** Auswahlliste: [{ id, name }] – „keine“ zuerst, sonst Reihenfolge der Datei */
 export const profilListe = P => { const L = (P?.profile || []).map(p => ({ id: p.id, name: p.name + (p.stand ? ` (${p.stand})` : '') })); return [...L.filter(x => x.id === 'keine'), ...L.filter(x => x.id !== 'keine')]; };
