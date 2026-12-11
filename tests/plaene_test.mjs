@@ -40,4 +40,12 @@ t(P.markerFilter([mm, m3], { aus: new Set(['k2']) }).length === 1, 'Ebene ausble
 t(P.markerFuerMelder([{ ...m1, ebene: 'eigeneMelder', art: 'melder' }], '3/12'), 'Melder-Marker einer eigenen Melderebene wird gefunden');
 { const E = P.ebenenVon({ eb_x: { name: 'Fremd', art: 'melder', farbe: 'red;background:url(x)' }, eb_y: { name: 'Gut', art: 'melder', farbe: '#AABBCC' } });
   t(E.find(e => e.id === 'x').farbe === P.FARBE.melder && E.find(e => e.id === 'y').farbe === '#AABBCC', 'Ebenenfarbe beim Anzeigen geprüft: nur #rrggbb, sonst Standardfarbe (Nacharbeit 1.9.0)', E.map(e => e.farbe)); }
+// Symbolliste nach den Kürzeln der BHE-Zeichensymbole (eigene Darstellung, Wunsch 11.12.2026)
+{ const K = P.BHE.map(x => x[0]);
+  t(K.length >= 40 && new Set(K).size === K.length, 'BHE-Kürzel eindeutig, mindestens 40', K.length);
+  t(['WMM', 'WMD', 'RMO', 'OT', 'ASR', 'NAM', 'BMZ', 'FBF', 'FAT', 'FSD', 'FSE', 'ÜG', 'SA', 'SO', 'ISM', 'RL'].every(k => K.includes(k)), 'BMA-Kürzel vorhanden');
+  t(P.BHE.every(x => x[1] && P.BHE_GRUPPEN[x[2]]), 'jedes Symbol mit Bezeichnung und Gruppe');
+  t(P.symbolFuer('WMM').includes('>WMM<') && P.symbolFuer('BMZ').includes('>BMZ<') && P.symbolFuer('SA').includes('<circle'), 'eigene Darstellung: Kürzel im Symbol, Form je Gruppe');
+  t(P.symbolFuer('ORM') === P.SYMBOLE.ORM && P.bheKuerzel('ORM') === 'RMO' && P.bheKuerzel('TMM') === 'WMM' && P.bheKuerzel('DKM') === 'NAM', 'Meldertypen behalten ihr Symbol und kennen das BHE-Kürzel');
+  t(P.symbolFuer('XYZ') === P.SYMBOLE._ && !P.symbolFuer('<b>').includes('<b>'), 'unbekannt: Fragezeichen, kein HTML aus dem Kürzel'); }
 console.log(`Pläne: ${ok} bestanden, ${nok} fehlgeschlagen`); process.exit(nok ? 1 : 0);
