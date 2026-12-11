@@ -5,6 +5,11 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Symbole nach den BHE-Kürzeln (Branch `feature/bhe-symbole`)
+- `web/js/plaene.js`: Symbolliste mit 56 Komponenten nach den Kürzeln und Bezeichnungen der BHE-Zeichensymbole (Brandmelder, Signalgeber, Zentralen und Busmodule, Feuerwehrperipherie, Steuerung). Eigene Darstellung: Grundform je Gruppe mit Kürzel – die Original-Symbole des BHE sind lizenzpflichtig und nicht enthalten. Meldertypen des Programms behalten ihr Symbol und nennen das BHE-Kürzel (z. B. ORM → RMO, DKM → NAM).
+- Plan-Editor: „Symbol tauschen“ bietet Meldertypen und alle BHE-Komponenten. „TM“ bleibt der technische Melder; der BHE-Türhaltemagnet heißt hier THM.
+- Tests: `plaene_test` (Symbolliste).
+
 ### Nacharbeiten und Reiterleisten (Branch `fix/nacharbeiten`)
 - **Reiterleisten überall einzeilig** (`web/js/leiste.js`): Seitenmenü der Anlage auf schmalen Bildschirmen, Unterreiter (z. B. Anlagentechnik), Reiter der Vorgänge und des Auftrags – was nicht passt, steht unter „Mehr ▾“ wie bei den Vorgängen im Auftrag; der gewählte Reiter bleibt sichtbar. Die Reiterauswahl (Auswahlfeld) im Auftrag auf dem Handy entfällt.
 - Dokumente: „Neuer Stand“ nur am neuesten Stand einer Reihe (`dokstand.js`); „Anlagendokumentation erstellen“ fragt vor dem Überschreiben von Hand geänderter Entwürfe (Behalten/Überschreiben).

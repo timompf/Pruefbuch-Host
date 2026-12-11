@@ -55,7 +55,7 @@ export function markerFilter(M, f = {}, geprueft = new Set()) {
   });
 }
 export const markerFuerMelder = (M, key) => (M || []).find(m => (m.art || m.ebene) === 'melder' && m.ref === key);
-// Einfache eigene Symbole (24×24), bis die BHE-Symbolliste vorliegt; austauschbar über SYMBOLE
+// Einfache eigene Symbole (24×24) für die Meldertypen; weitere Komponenten über die Kürzel der BHE-Zeichensymbole (BHE)
 export const SYMBOLE = {
   ORM: '<rect x="3" y="3" width="18" height="18" fill="#fff" stroke="currentColor" stroke-width="2"/><path d="M7 15c2-4 4 2 5-2s3 2 5-2" fill="none" stroke="currentColor" stroke-width="1.8"/>',
   'O/T': '<rect x="3" y="3" width="18" height="18" fill="#fff" stroke="currentColor" stroke-width="2"/><path d="M6 10c2-3 3 1 4-1" fill="none" stroke="currentColor" stroke-width="1.6"/><text x="12" y="19" font-size="8" text-anchor="middle" fill="currentColor">T</text>',
@@ -67,6 +67,37 @@ export const SYMBOLE = {
   RAS: '<rect x="3" y="3" width="18" height="18" fill="#fff" stroke="currentColor" stroke-width="2"/><path d="M5 12h14" stroke="currentColor" stroke-width="2" stroke-dasharray="2 2"/>',
   LRM: '<rect x="3" y="3" width="18" height="18" fill="#fff" stroke="currentColor" stroke-width="2"/><path d="M5 12h14M15 8l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.8"/>',
   FM: '<rect x="3" y="3" width="18" height="18" fill="#fff" stroke="currentColor" stroke-width="2"/><path d="M12 6c3 4-2 5 0 9 3-1 3-5 0-9z" fill="currentColor"/>',
+  TM: '<rect x="3" y="3" width="18" height="18" fill="#fff" stroke="currentColor" stroke-width="2"/><text x="12" y="16" font-size="8" text-anchor="middle" fill="currentColor">TM</text>',
   _: '<rect x="3" y="3" width="18" height="18" fill="#fff" stroke="currentColor" stroke-width="2"/><text x="12" y="16" font-size="9" text-anchor="middle" fill="currentColor">?</text>'
 };
-export const symbolFuer = typ => SYMBOLE[typ] || SYMBOLE._;
+// Kürzel und Bezeichnungen nach dem Prospekt „BHE-Zeichensymbole für präventive Sicherungstechnik“ (2023). Die Darstellung ist eigen
+// (Grundform je Gruppe mit Kürzel); die Original-Symbole sind lizenzpflichtig (BHE) und nicht enthalten.
+export const BHE_GRUPPEN = { melder: 'Brandmelder', signal: 'Signalgeber', zentrale: 'Zentralen, Busmodule', fw: 'Feuerwehrperipherie und Schalteinrichtungen', sonst: 'Steuerung und Sonstiges' };
+export const BHE = [
+  ['WMM', 'Wärmemelder, Maximal-', 'melder'], ['WMD', 'Wärmemelder, Differential-', 'melder'], ['MWM', 'Wärmemelder, Maximal-, mehrpunktförmig', 'melder'],
+  ['MWD', 'Wärmemelder, Differential-, mehrpunktförmig', 'melder'], ['WLM', 'Wärmemelder, Maximal-, linienförmig', 'melder'], ['WLD', 'Wärmemelder, Differential-, linienförmig', 'melder'],
+  ['ASR', 'Ansaugrauchmelder', 'melder'], ['LKM', 'Melder für Lüftungskanäle', 'melder'], ['RZ', 'Rauchmelder, zwangsbelüftet', 'melder'], ['RMO', 'Rauchmelder, optischer', 'melder'],
+  ['RMI', 'Ionisations-Rauchmelder', 'melder'], ['OT', 'Multisensormelder (optisch/Wärme)', 'melder'], ['OTI', 'Multisensormelder (optisch/Wärme/Ionisation)', 'melder'],
+  ['MKW', 'Multisensormelder (Kohlenmonoxid/Wärme)', 'melder'], ['OKW', 'Multisensormelder (optisch/Kohlenmonoxid/Wärme)', 'melder'], ['FMM', 'Flammenmelder, multifunktional', 'melder'],
+  ['FMI', 'Flammenmelder, Infrarot', 'melder'], ['FMU', 'Flammenmelder, Ultraviolett', 'melder'], ['RLR', 'Linearer Rauchmelder (Reflektor)', 'melder'], ['RLS', 'Linearer Rauchmelder (Sender)', 'melder'],
+  ['RLE', 'Linearer Rauchmelder (Empfänger)', 'melder'], ['RL', 'Linearer Rauchmelder (Sender/Empfänger)', 'melder'], ['NAM', 'Nichtautomatischer Melder (Handfeuermelder)', 'melder'],
+  ['MA', 'Externe Melderanzeige', 'melder'],
+  ['SA', 'Signalgeber, akustisch', 'signal'], ['SO', 'Signalgeber, optisch (Blitzleuchte)', 'signal'], ['Sr', 'Sirene', 'signal'], ['Sm', 'Summer', 'signal'], ['Ki', 'Klingel', 'signal'],
+  ['BMZ', 'Brandmelderzentrale', 'zentrale'], ['EMZ', 'Einbruchmelderzentrale', 'zentrale'], ['KMZ', 'Kombinierte Melderzentrale', 'zentrale'], ['ÜG', 'Übertragungsgerät (z. B. ÜE)', 'zentrale'],
+  ['STR', 'Steuermodul', 'zentrale'], ['ADR', 'Adressiermodul', 'zentrale'], ['ISM', 'Isolatormodul', 'zentrale'], ['FK', 'Funkkoppler', 'zentrale'], ['ANS', 'Anschaltmodul', 'zentrale'], ['V', 'Verteiler', 'zentrale'],
+  ['FAT', 'Feuerwehranzeigetableau', 'fw'], ['FBF', 'Feuerwehrbedienfeld', 'fw'], ['FSD', 'Feuerwehrschlüsseldepot', 'fw'], ['FSE', 'Freischaltelement', 'fw'], ['SD', 'Schlüsseldepot', 'fw'],
+  ['DD', 'Dienstleistungsdepot', 'fw'], ['SL', 'Schlüsselschalter', 'fw'], ['FA', 'Feuerwehraufzug', 'fw'],
+  ['FLA', 'Feuerlöschanlage', 'sonst'], ['EST', 'Steuereinrichtung für Löschanlagen, elektrisch', 'sonst'], ['FSA', 'Feststellanlage', 'sonst'], ['STW', 'Strömungswächter', 'sonst'],
+  ['DRS', 'Druckschalter', 'sonst'], ['THM', 'Türhaltemagnet / Türschließer (BHE: TM, hier THM wegen „Technischer Melder“)', 'sonst'], ['A', 'Aufzug', 'sonst'], ['R', 'Rettungsweg', 'sonst']];
+/** BHE-Kürzel zu den Meldertypen des Programms (für Legende und Auswahl) */
+const ALIAS = { ORM: 'RMO', 'O/T': 'OT', ION: 'RMI', T: 'WMD', TDM: 'WMD', TMM: 'WMM', RAS: 'ASR', LRM: 'RL', LWM: 'WLM', FM: 'FMM', DKM: 'NAM', FSE: 'FSE' };
+export const bheKuerzel = typ => ALIAS[typ] || (BHE.some(x => x[0] === typ) ? typ : '');
+const txt = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const FORM = {
+  melder: k => `<rect x="2" y="2" width="20" height="20" fill="#fff" stroke="currentColor" stroke-width="2"/><text x="12" y="15.5" font-size="${k.length > 2 ? 7 : 9}" text-anchor="middle" fill="currentColor">${txt(k)}</text>`,
+  signal: k => `<circle cx="12" cy="12" r="10" fill="#fff" stroke="currentColor" stroke-width="2"/><text x="12" y="15.5" font-size="8" text-anchor="middle" fill="currentColor">${txt(k)}</text>`,
+  zentrale: k => `<rect x="1" y="5" width="22" height="14" fill="#fff" stroke="currentColor" stroke-width="2"/><path d="M1 9h22" stroke="currentColor" stroke-width="1"/><text x="12" y="17" font-size="7" text-anchor="middle" fill="currentColor">${txt(k)}</text>`,
+  fw: k => `<rect x="2" y="2" width="20" height="20" fill="#fff" stroke="currentColor" stroke-width="2"/><path d="M2 2l20 20" stroke="currentColor" stroke-width="0.8" opacity=".4"/><text x="12" y="15.5" font-size="7" text-anchor="middle" fill="currentColor" font-weight="700">${txt(k)}</text>`,
+  sonst: k => `<polygon points="12,1 23,12 12,23 1,12" fill="#fff" stroke="currentColor" stroke-width="2"/><text x="12" y="15" font-size="6.5" text-anchor="middle" fill="currentColor">${txt(k)}</text>`,
+};
+export const symbolFuer = typ => { if (SYMBOLE[typ]) return SYMBOLE[typ]; const b = BHE.find(x => x[0] === typ); return b ? FORM[b[2]](b[0]) : SYMBOLE._; };
