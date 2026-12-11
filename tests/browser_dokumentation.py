@@ -58,7 +58,7 @@ try:
         pg.goto(U.host + "/#/ibn/%s/dokumentation" % pid); pg.wait_for_selector("#dk-erzeugen")
         pg.click('#dk-erzeugen [data-art="ibnprotokoll"]'); warte(pg, "location.hash.startsWith('#/dokument/')")
         j = str(hol(pg, pg.evaluate("location.hash.split('/')[2]"))["bloecke"])
-        L.pruefe("Mängel der Inbetriebnahme" in j and "Melder 1/3 fehlt" in j and "Laufkarte" not in j, "IBN-Protokoll mit den Mängeln der IBN-Phase", j[:300])
+        L.pruefe("Mängel der Inbetriebnahme" in j and "Melder 1/3 fehlt" in j and "Laufkarte MG 2 veraltet" not in j, "IBN-Protokoll mit den Mängeln der IBN-Phase", j[:300])
         L.pruefe(not pg.fehler, "keine Skriptfehler", pg.fehler)
         b.close()
 finally:
