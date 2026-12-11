@@ -1,4 +1,4 @@
-BMA Servicebuch – Version 1.9.0
+BMA Servicebuch – Version 1.10.0
 ================================
 
 Neu aufgebaute Zusammenführung von „BMA Prüfbuch“ (Server-Hosting V 0.0.9.7 / Version 97) und
@@ -120,6 +120,20 @@ Neu in Version 1.3 (die zuvor weggelassenen Funktionen beider Programme, Importe
   Ansprechpartner mit Vor- und Nachname, Designs je Gerät, „Abgleich per Datei“ für Geräte ohne Netz,
   verschlüsselte Sicherungen.
 
+
+Neu in Version 1.10.0 (TAB der Feuerwehr, aufgeräumte Aufträge – Entwurf vom 11.12.2026)
+- Geltende TAB der Feuerwehr (Stadt und Region Hannover, Schaumburg, Hameln-Pyrmont, Hameln, Peine, Braunschweig,
+  Celle, Gifhorn, Hildesheim, Salzgitter, Wolfsburg, Nienburg): am Objekt wählbar, sonst aus dem Ort vorgeschlagen,
+  in jeder Checkliste per Auswahlmenü änderbar. Die Punkte der TAB werden ergänzt; bei alten TABs ein Warnhinweis.
+  Eigene Zuordnung Ort → TAB unter Einstellungen › Checklisten.
+- Inbetriebnahme: neue Checkliste „Abnahme & Aufschaltung“ (Unterlagen, Abnahme, Aufschaltung, Dokumentation) statt
+  dieser Abschnitte in den Prüfpunkten; zeigt, ob die Unterweisung abgeschlossen ist. Gilt für neu angelegte IBNs.
+- Übergabe/Unterweisung: Punkte nach DIN 14675-1 zugeordnet (Prüfungen und Aufschaltung jetzt in der IBN).
+- Aufträge: kompakter Kopf je Phase mit den Knöpfen des Vorgangs, eine Reiterleiste mit „Mehr“, Kennzahlen in einer
+  Zeile, „Als Nächstes“; auf dem Handy Auswahl der Phase statt Streifen.
+- Typ der Zentrale, ÜE-Typ und Akkutyp zeigen nur die Typen des gewählten Herstellers.
+- Quellen der Prüfpunkte nur noch aus Normen und offiziellen Dokumenten.
+- Reihenfolge beim Aktualisieren: zuerst den Server, dann Geräte und App.
 
 Neu in Version 1.9.0 (Auftrag mit Phasen – Entwurf Teil B vom 10.12.2026)
 - Der Auftrag hat Reiter: Übersicht (nur lesen, Kennzahlen, Phasen, nächste Termine) · Termine · Pläne · je Phase ein Reiter ·
