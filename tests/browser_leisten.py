@@ -23,6 +23,23 @@ try:
         pg.wait_for_selector(".seitenmenue a.aktiv"); pg.wait_for_timeout(300)
         L.pruefe(pg.locator(".seitenmenue > a.aktiv").count() == 1 and passt(pg, ".seitenmenue"), "gewählter Reiter aus „Mehr“ steht sichtbar in der Leiste", pg.evaluate("location.hash"))
         pg.keyboard.press("Escape")
+        # Review 11.12.: ruhig im Leerlauf, „Mehr“ bleibt bei fremden Änderungen offen, Wischen kennt die Reiter in „Mehr“, Wiki unberührt
+        pg.goto(U.host + "/#/anlage/a1"); pg.wait_for_selector(".seitenmenue details.mehr summary"); pg.wait_for_timeout(500)
+        n = pg.evaluate("""() => new Promise(r => { let n = 0; const o = new MutationObserver(R => { n += R.length; }); o.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'hidden'] }); setTimeout(() => { o.disconnect(); r(n); }, 2000); })""")
+        L.pruefe(n <= 2, "Leerlauf: keine Dauerschleife von Änderungen (Review Important 2)", n)
+        pg.click(".seitenmenue details.mehr summary")
+        pg.evaluate("() => { const d = document.createElement('div'); d.className = 'toast'; d.textContent = 'x'; document.body.appendChild(d); setTimeout(() => d.remove(), 50); }"); pg.wait_for_timeout(400)
+        L.pruefe(pg.locator(".seitenmenue details.mehr[open]").count() == 1, "„Mehr“ bleibt offen bei fremder Änderung")
+        pg.keyboard.press("Escape")
+        vor = pg.evaluate("""async () => { const w = await import('./js/wischen.js'); let l = document.querySelector('.seitenmenue');
+          const R = [...l.querySelectorAll(':scope > a')], ziel = R.at(-1); ziel.click(); await new Promise(r => setTimeout(r, 700)); l = document.querySelector('.seitenmenue');
+          const zeile = [...l.querySelectorAll(':scope > a')].map(a => a.textContent), mehr = [...l.querySelectorAll('.mehr-liste a')].map(a => a.textContent);
+          return [w.nachbar(l, 1)?.textContent || '', zeile, mehr]; }""")
+        L.pruefe(vor[0] and vor[0] not in vor[1] and vor[0] in vor[2], "Wischen/„›“: nächster Reiter auch aus „Mehr“", vor)
+        letzter = pg.evaluate("async () => { const w = await import('./js/wischen.js'), l = document.querySelector('.seitenmenue'); const E = [...l.querySelectorAll('a')]; E.at(-1).click(); await new Promise(r => setTimeout(r, 600)); const l2 = document.querySelector('.seitenmenue'); return [w.nachbar(l2, 1) === null, w.nachbar(l2, -1)?.textContent || '']; }")
+        L.pruefe(letzter[0] and letzter[1], "letzter Reiter: kein „›“, „‹“ vorhanden", letzter)
+        pg.goto(U.host + "/#/wiki"); pg.wait_for_selector(".wikinav"); pg.wait_for_timeout(400)
+        L.pruefe(pg.locator(".wikinav details.mehr.auto").count() == 0, "Wiki-Navigation wird nicht eingepasst (Review Important 4)")
         pg.set_viewport_size({"width": 1280, "height": 900}); pg.goto(U.host + "/#/anlage/a1"); pg.wait_for_selector(".seitenmenue a"); pg.wait_for_timeout(400)
         L.pruefe(pg.locator(".seitenmenue details.mehr").count() == 0, "breiter Bildschirm: Seitenleiste vollständig, ohne „Mehr“")
         L.pruefe(not pg.fehler, "keine Skriptfehler", pg.fehler)

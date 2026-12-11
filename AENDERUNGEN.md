@@ -15,7 +15,9 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 - Phase: eine verspätete Dateiliste landet nicht mehr in einer anderen Phase.
 - TAB/Checklisten: Rückfrage auch bei „wie Objekt/Ort“, Hinweis ohne geladene TAB-Datei, Zuordnung nur mit Ortsnamen, TAB-Punkte mit Stand gekennzeichnet, alte IBN ohne Abschnitt „Checkliste“.
 - Auftrag: Kennzahlen mit Tausenderpunkt korrekt, Links nur auf vorhandene Abschnitte bzw. die Gesamtübersicht; „… abbrechen“ bleibt im Auftrag; abgeschlossene Wartung im Auftrag mit Knöpfen im Kopf.
-- Tests: Browser- und Kopplungstests werden bei Fehler einmal wiederholt (`tests/alle.sh`), längere Wartezeiten; neu `browser_leisten`, `browser_nacharbeiten`, `browser_phase_dateien`; erweitert `dokstand_test`, `signatur_test`, `plaene_test`, `server_test_v19`, `browser_dokumentation`, `browser_termine_serie`.
+- Review-Korrekturen: Revision entfernt auch alte PNG-Unterschriften (`signatur.js`); „Mehr“ reagiert nur auf Änderungen an Leisten, bleibt bei fremden Änderungen offen, lässt die Wiki-Navigation in Ruhe, Wischen und „‹ ›“ kennen die Reiter in „Mehr“ (`leiste.js`, `wischen.js`, `tasten.js`); Server bindet die Anlage einer Aufgabe immer an ihre Phase; neuer Stand mit übernommenem Inhalt bleibt „von Hand geändert“ (`dokstand.js`).
+- Hinweis Bestand: Aufgaben, die vor dieser Version ohne Anlage entstanden sind, bleiben ohne Anlage; auf Servern, die schon mit 1.9.0/1.10.0 umgestellt wurden, wirkt die Korrektur an `phasen19` nicht rückwirkend.
+- Tests: Browser- und Kopplungstests werden bei Fehler einmal wiederholt (`tests/alle.sh`, abschaltbar mit `WIEDERHOLEN=0`; wackelige Tests am Ende gesammelt genannt), längere Wartezeiten; neu `browser_leisten`, `browser_nacharbeiten`, `browser_phase_dateien`; erweitert `dokstand_test`, `signatur_test`, `plaene_test`, `server_test_v19`, `browser_dokumentation`, `browser_termine_serie`.
 
 ## Version 1.10.0 – TAB der Feuerwehr, aufgeräumte Aufträge
 

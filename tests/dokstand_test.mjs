@@ -27,4 +27,5 @@ t(!q('schallmessung', { messpunkte: 0 }).ok && !q('steuermatrix', {}).ok && !q('
 { const A = { id: 'd1', rev: 0 }, B = { id: 'd2', rev: 1, reihe: 'd1' }, C = { id: 'd3', rev: 2, reihe: 'd1' }, X = { id: 'x1', rev: 0 }, C2 = { id: 'd4', rev: 2, reihe: 'd1' };
   t(!D.istNeuester(A, [A, B, C, X]) && !D.istNeuester(B, [A, B, C, X]) && D.istNeuester(C, [A, B, C, X]) && D.istNeuester(X, [A, B, C, X]), '„Neuer Stand“ nur am neuesten Stand der Reihe (Nacharbeit 1.9.0)');
   t(D.istNeuester(C, [A, C, C2]) && D.istNeuester(C2, [A, C, C2]), 'zwei gleich neue Stände (offline): beide gelten als neuester'); }
+t(D.neuerStand({ id: 'd1', vonHand: true, bloecke: [] }).vonHand === true && D.neuerStand({ id: 'd1', vonHand: true, bloecke: [] }, { neuErzeugt: { bloecke: [] } }).vonHand === undefined, 'neuer Stand mit übernommenem Inhalt bleibt „von Hand“ (Review Important 6)');
 console.log(`Dokumentstände: ${ok} bestanden, ${nok} fehlgeschlagen`); if (nok) process.exit(1);
