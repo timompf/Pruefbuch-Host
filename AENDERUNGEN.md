@@ -5,6 +5,14 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### TAB nach Postleitzahl (Branch `feature/tab-plz`)
+- **TAB-Vorschlag aus der Postleitzahl** des Objekts (`web/js/tab.js` `profilAusPlz`, `web/tab.json` Felder `plz`, `plzHinweis`, `plzPruefen`): rund 270 PLZ für 15 TAB-Gebiete. Reihenfolge: Vorgang → Objekt → eigene Zuordnung (PLZ, dann Ort) → PLZ → Ort → keine. Objekt ohne Adresse: PLZ/Ort des Vertragskunden.
+- Grenzfälle: 30669 (Flughafen, Stadt Langenhagen) → Region Hannover mit Hinweis; 31139 und 31141 (Hildesheim/Diekholzen) ohne PLZ-Zuordnung – der Ort entscheidet, Hinweis in Checkliste und Objekt. Namensfallen „Isernhagen-Süd“ (Stadt Hannover) und „Hannover-Flughafen“ ergänzt.
+- **Neues Profil Landkreis Holzminden**: TAB des LK Hameln-Pyrmont (12/2021) mit Konzessionär Siemens. Hameln-Pyrmont: Stand-Hinweis (Kreisseite nennt Fassung 2026), Konzessionär Bosch.
+- Einstellungen → TAB-Zuordnung: eigener Eintrag nimmt PLZ (5 Ziffern) oder Ort; mitgelieferte Liste zeigt PLZ und Orte.
+- Nicht gegengeprüft: PLZ von Braunschweig, Salzgitter, Wolfsburg sowie 31707/31718 (Schaumburg).
+- Tests: `tab_test` (PLZ, Grenzfälle, Vorrang), `browser_tab_checkliste` (Vorschlag aus PLZ, eigene PLZ-Zuordnung).
+
 ### Symbole nach den BHE-Kürzeln (Branch `feature/bhe-symbole`)
 - `web/js/plaene.js`: Symbolliste mit 56 Komponenten nach den Kürzeln und Bezeichnungen der BHE-Zeichensymbole (Brandmelder, Signalgeber, Zentralen und Busmodule, Feuerwehrperipherie, Steuerung). Eigene Darstellung: Grundform je Gruppe mit Kürzel – die Original-Symbole des BHE sind lizenzpflichtig und nicht enthalten. Meldertypen des Programms behalten ihr Symbol und nennen das BHE-Kürzel (z. B. ORM → RMO, DKM → NAM).
 - Plan-Editor: „Symbol tauschen“ bietet Meldertypen und alle BHE-Komponenten. „TM“ bleibt der technische Melder; der BHE-Türhaltemagnet heißt hier THM.

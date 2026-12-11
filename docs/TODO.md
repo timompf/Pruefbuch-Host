@@ -7,7 +7,7 @@ Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/su
 - keine
 
 ## Geplant
-- TAB-Zuordnung nach Postleitzahl des Objekts (statt Ortsname), manuelle Änderung bleibt – **Claude**
+- ~~TAB-Zuordnung nach Postleitzahl~~ erledigt (`feature/tab-plz`); offen: PLZ BS/SZ/WOB und 31707/31718 gegenprüfen, Stand der TAB Hameln-Pyrmont/Holzminden klären – **Timon**
 - Checklistenpunkte Unterweisung/Übergabe: Liste des Auftraggebers (ersetzt die Vorgabe aus der Recherche)
 - Lagerverwaltung (Lastenheft beim Auftraggeber, noch nicht im Repository)
 

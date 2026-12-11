@@ -145,7 +145,7 @@ export const ckListe = ph => ph.art === 'ibn' ? 'ibn' : ph.art === 'unterweisung
 export const ckVorgabe = ph => F.ckVon(hol(ph.id)).vorgabe;
 const CK_TITEL = { unterweisung: 'Unterweisung', uebergabe: 'Übergabe', ibn: 'Abnahme & Aufschaltung' };
 const CK_DOK = { unterweisung: 'Unterweisungsprotokoll', uebergabe: 'Übergabebericht', ibn: 'Inbetriebnahmeprotokoll' };
-const QUELLE = { vorgang: 'nur für diesen Vorgang', objekt: 'aus dem Objekt', ort: 'aus dem Ort vorgeschlagen', keine: 'TAB nicht erkannt – bitte wählen' };
+const QUELLE = { vorgang: 'nur für diesen Vorgang', objekt: 'aus dem Objekt', plz: 'aus der Postleitzahl vorgeschlagen', ort: 'aus dem Ort vorgeschlagen', keine: 'TAB nicht erkannt – bitte wählen' };
 const objektVon = ph => { const a = hol(ph.anlage); return a?.objekt ? hol(a.objekt) : null; };
 /** Kopf mit Auswahl der geltenden TAB (festgeschrieben: nur Anzeige) */
 function tabKopf(v, ph, c, ed) {
@@ -155,7 +155,7 @@ function tabKopf(v, ph, c, ed) {
   return `<div class="ck-tab knopfreihe"><label>Geltende TAB <select id="ck-tab" data-c="ckTab" ${ed ? '' : 'disabled'}>${L.map(x => `<option value="${esc(x.id)}" ${x.id === pr.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>
     <small class="mut" id="ck-tabquelle">${esc(QUELLE[c.tab.quelle])}</small>${pr.url ? ` <a class="klein" href="${esc(pr.url)}" target="_blank" rel="noopener">Quelle ↗</a>` : ''}
     ${ed && ob && v?.tab && F.darf(1) ? '<button class="b mini" data-a="ckTabObjekt">als Standard für das Objekt</button>' : ''}${ed && v?.tab ? ' <button class="b mini" data-a="ckTabZurueck">wie Objekt/Ort</button>' : ''}</div>
-    ${pr.warnung ? `<p class="ck-warnung hinweis gelb">⚠ ${esc(pr.warnung)}</p>` : ''}`;
+    ${c.tab.hinweis ? `<p class="ck-hinweis hinweis">ℹ ${esc(c.tab.hinweis)}</p>` : ''}${pr.warnung ? `<p class="ck-warnung hinweis gelb">⚠ ${esc(pr.warnung)}</p>` : ''}`;
 }
 /** IBN: Voraussetzungen aus anderen Vorgängen (nur Anzeige) */
 function voraussetzungen(ph) {

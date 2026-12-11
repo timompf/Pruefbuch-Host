@@ -22,7 +22,7 @@ export function katalogAnwenden() {
 export let TAB = { profile: [] };
 export async function tabLaden() { try { TAB = await (await fetch('tab.json', { cache: 'no-cache' })).json(); } catch (e) { /* offline ohne Cache: nur Grundlisten */ } return TAB; }
 /** Geltende TAB eines Vorgangs (Einsatz oder Prüfung): Vorgang → Objekt der Anlage → Ort (Objekt, sonst Vertragskunde) → keine */
-export function tabVon(v) { const a = hol(v?.anlage), o = a?.objekt ? hol(a.objekt) : null; return TB.geltendeTab(v, o, TAB, vertragskundeVon(a)?.ort || '', hol('tabzuordnung')); }
+export function tabVon(v) { const a = hol(v?.anlage), o = a?.objekt ? hol(a.objekt) : null; const k = vertragskundeVon(a); return TB.geltendeTab(v, o, TAB, k ? { plz: k.plz, ort: k.ort } : null, hol('tabzuordnung')); }
 /** Liste der Checkliste eines Vorgangs: 'unterweisung' | 'uebergabe' | 'ibn' | '' */
 export const ckListeVon = v => v?.art === 'unterweisung' || v?.art === 'uebergabe' ? v.art : v?.art === 'Inbetriebnahme' ? 'ibn' : '';
 /** Checkliste eines Vorgangs: Grundliste (eigene oder mitgelieferte) + TAB; { liste, vorgabe, tab: { profil, quelle }, tabAktiv } */
