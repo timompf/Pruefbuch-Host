@@ -13,6 +13,8 @@ U = aufbauen(weitere=(
     {"id": "e93", "art": "einsatz", "basis": 0, "felder": {"anlage": "a1", "auftrag": "au9", "art": "unterweisung", "titel": "Betreiber", "datum": "2026-12-08", "status": "abgeschlossen"}},
     {"id": "p96", "art": "pruefung", "basis": 0, "felder": {"anlage": "a1", "auftrag": "au9", "art": "Inbetriebnahme", "jahr": 2026, "tage": ["2026-12-06"], "datum": "2026-12-06", "status": "laufend", "techniker": ["Anna Admin"], "ckab": True}},
     {"id": "p97", "art": "pruefung", "basis": 0, "felder": {"anlage": "a1", "art": "Inbetriebnahme", "jahr": 2026, "tage": ["2026-12-07"], "datum": "2026-12-07", "status": "laufend", "techniker": ["Anna Admin"], "ckab": True}},
+    {"id": "p98", "art": "pruefung", "basis": 0, "felder": {"anlage": "a1", "auftrag": "au9", "art": "Inbetriebnahme", "jahr": 2026, "tage": ["2026-11-06"], "datum": "2026-11-06", "status": "abgeschlossen", "techniker": ["Anna Admin"], "protokoll": "<p>Protokoll</p>", "ergebnis": "ok"}},
+    {"id": "pw", "art": "pruefung", "basis": 0, "felder": {"anlage": "a1", "auftrag": "au9", "art": "Wartung", "jahr": "2026", "quartal": "4", "datum": "2026-12-10", "status": "laufend"}},
     {"id": "b92", "art": "buchung", "basis": 0, "felder": {"auftrag": "au9", "vorgang": "e92", "anlage": "a1", "typ": "stunde", "datum": "2026-12-05", "techniker": "Anna Admin", "std": 2, "nachweis": "offen"}},
     {"id": "m91", "art": "mangel", "basis": 0, "felder": {"anlage": "a1", "vorgang": "e92", "text": "Melder fehlt", "status": "offen"}},
     {"id": "t91", "art": "termin", "basis": 0, "felder": {"anlage": "a1", "auftrag": "au9", "vorgang": "e92", "art": "Montage", "datum": "2099-12-05", "zeit": "08:00"}},
@@ -26,7 +28,7 @@ try:
             k = pg.inner_text(".phasenkopf")
             L.pruefe(pg.locator(".phasenkopf h2").count() == 1 and "offen" in k and "05.12.2026" in k and "Musterbau GmbH › Musterbau Halle" in k, "Kopf: Status, Datum, Kunde › Objekt", k)
             L.pruefe(hoehe(pg, "#ph-abschnitte") < 50, "Montage: Abschnittsleiste einzeilig", hoehe(pg, "#ph-abschnitte"))
-            sichtbar = [x for x in pg.locator("#ph-abschnitte > a").all_inner_texts()]
+            sichtbar = [x for x in pg.locator("#ph-abschnitte .ph-leiste > a").all_inner_texts()]
             L.pruefe(sichtbar == ["Überblick", "Bericht", "Aufgaben", "Zeiten", "Material"], "Montage: Hauptabschnitte sichtbar", sichtbar)
             pg.click("#ph-abschnitte details.mehr summary"); pg.click('#ph-abschnitte details.mehr a[data-abschnitt="maengel"]')
             warte(pg, "location.hash.endsWith('/maengel') && !!document.querySelector('#ph-maengel')")
@@ -60,6 +62,25 @@ try:
             L.pruefe(pg.locator("#au-reiterwahl").is_visible() and not pg.locator("#au-reiter").is_visible(), "Handy: Auswahl statt Seitenleiste")
             pg.select_option("#au-reiterwahl", "phase-e93"); warte(pg, "location.hash.includes('phase-e93') && !!document.querySelector('.phasenkopf')")
             L.pruefe(pg.evaluate("document.documentElement.scrollWidth") <= 412, "Handy: nichts läuft seitlich über", pg.evaluate("document.documentElement.scrollWidth"))
+            pg.set_viewport_size({"width": 1280, "height": 900})
+        if TEIL in ("alle", "review"):
+            pg.goto(U.host + "/#/auftrag/au9/phase-p96/checkliste"); pg.wait_for_selector("#ph-checkliste")
+            L.pruefe(pg.locator('.phasenkopf [data-a="ibVorschau"]').count() == 1, "IBN: Kopfknöpfe auch im Abschnitt Checkliste")
+            pg.goto(U.host + "/#/auftrag/au9/phase-p98"); pg.wait_for_selector('.phasenkopf [data-a="ibDruck"]')
+            L.pruefe(pg.locator('#ph-inhalt [data-a="ibDruck"]').count() == 0 and pg.locator("#ph-inhalt .vorgangstitel, #ph-inhalt h1").count() == 0, "abgeschlossene IBN: Knöpfe im Kopf, kein eigener Titel")
+            pg.goto(U.host + "/#/auftrag/au9/phase-pw/schritte"); pg.wait_for_selector("#ph-inhalt .seitenmenue")
+            m = pg.locator("#ph-inhalt .seitenmenue a").all_inner_texts()
+            L.pruefe(not any("Mängel" in x or "Abschluss" in x for x in m) and pg.locator('.phasenkopf [data-a="prVorschau"]').count() == 1 and pg.locator("#ph-inhalt .vorgangstitel, #ph-inhalt h1").count() == 0, "Wartung: Schritte ohne Mängel/Abschluss, Knöpfe im Kopf, kein eigener Titel", m)
+            for breite in (1280, 412):
+                pg.set_viewport_size({"width": breite, "height": 900}); pg.goto(U.host + "/#/auftrag/au9/phase-p96/ueberblick"); pg.wait_for_selector(".phasenkopf details.mehr.punkte")
+                pg.click(".phasenkopf details.mehr.punkte summary"); bb = pg.locator(".phasenkopf .mehr-liste").bounding_box()
+                L.pruefe(bb["x"] >= 0 and bb["x"] + bb["width"] <= breite, "⋯-Menü im Bild (%d px)" % breite, bb)
+                pg.keyboard.press("Escape")
+                sm = pg.locator("#ph-abschnitte details.mehr summary").bounding_box()
+                L.pruefe(sm["x"] + sm["width"] <= breite, "„Mehr“ sichtbar ohne Wischen (%d px)" % breite, sm)
+                pg.click("#ph-abschnitte details.mehr summary"); bb = pg.locator("#ph-abschnitte .mehr-liste").bounding_box()
+                L.pruefe(bb["x"] >= 0 and bb["x"] + bb["width"] <= breite and bb["y"] >= sm["y"], "Mehr-Liste im Bild unter dem Knopf (%d px)" % breite, bb)
+                pg.mouse.wheel(0, 300); pg.wait_for_timeout(200)
             pg.set_viewport_size({"width": 1280, "height": 900})
         L.pruefe(not pg.fehler, "keine Skriptfehler", pg.fehler)
         b.close()
