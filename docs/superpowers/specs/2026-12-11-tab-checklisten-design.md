@@ -33,7 +33,7 @@ Stand 11.12.2026 · Auftraggeber: Timon · Grundlage: Recherche „TAB für Bran
 - Profil-IDs: `keine` (nur Grundliste), `hannover-stadt`, `region-hannover`, `schaumburg`, `hameln-pyrmont`, `hameln-stadt`, `peine`, `braunschweig`, `celle`, `gifhorn`, `hildesheim-stadt`, `hildesheim-lk`, `salzgitter`, `wolfsburg`, `nienburg`.
 - `warnung` (Text oben in der Checkliste, gelb): Celle (2020), LK Hildesheim (2017), Wolfsburg (2014): „Fassung älter als 3 Jahre – vor Projektbeginn bei der Brandschutzdienststelle prüfen“; Stadt Hildesheim, Hameln-Pyrmont, Stadt Hameln: „Inhalt nur teilweise ausgewertet – TAB prüfen“; Nienburg: „Keine eigene TAB gefunden – beim Landkreis Nienburg anfragen“.
 - Objekt: neues Feld `tab` (Profil-ID oder leer). Vorgang (Einsatz Unterweisung/Übergabe, Prüfung IBN): Feld `tab` (überschreibt das Objekt für diesen Vorgang).
-- Ermittlung `geltendeTab(vorgang, objekt)`: `vorgang.tab` → `objekt.tab` → Vorschlag aus `objekt.ort` (bzw. Ort des Vertragskunden, wenn das Objekt keinen Ort hat) → `keine`. Rückgabe `{ profil, quelle: 'vorgang'|'objekt'|'ort'|'keine' }`.
+- Ermittlung `geltendeTab(vorgang, objekt)`: `vorgang.tab` → `objekt.tab` → Vorschlag aus `objekt.ort` (zuerst eigene Zuordnung, dann mitgelieferte) (bzw. Ort des Vertragskunden, wenn das Objekt keinen Ort hat) → `keine`. Rückgabe `{ profil, quelle: 'vorgang'|'objekt'|'ort'|'keine' }`.
 - Ort-Zuordnung (Vergleich ohne Groß/Klein, Umlaute normalisiert, Zusätze wie „OT …“, „/…“ und Klammern entfernt; Präfix „Stadt“ ignoriert):
   - `hannover-stadt`: Hannover
   - `region-hannover`: Barsinghausen, Burgdorf, Burgwedel, Garbsen, Gehrden, Hemmingen, Isernhagen, Laatzen, Langenhagen, Lehrte, Neustadt am Rübenberge (auch „Neustadt a. Rbge.“), Pattensen, Ronnenberg, Seelze, Sehnde, Springe, Uetze, Wedemark, Wennigsen (Deister), Wunstorf
@@ -48,6 +48,7 @@ Stand 11.12.2026 · Auftraggeber: Timon · Grundlage: Recherche „TAB für Bran
   - `hildesheim-lk`: Alfeld, Algermissen, Bad Salzdetfurth, Bockenem, Diekholzen, Elze, Freden, Giesen, Gronau, Harsum, Holle, Lamspringe, Nordstemmen, Sarstedt, Schellerten, Söhlde
   - `nienburg`: Nienburg, Hoya, Marklohe, Steimbke, Stolzenau, Uchte, Rehburg-Loccum, Liebenau, Steyerberg
   - Die Ortslisten sind ein Vorschlag (Gemeinde-Ebene, ohne Gewähr für Ortsteile); kein Treffer → `keine` mit Hinweis „TAB nicht erkannt – bitte wählen“.
+- **Eigene Zuordnung (Wunsch des Auftraggebers 11.12.2026):** Unter Einstellungen › Checklisten pflegt der Administrator eine Tabelle „TAB-Zuordnung der Orte“ (Ort → Profil). Sie geht der mitgelieferten Liste vor: neue Orte (z. B. Ortsteile, Holzminden) ergänzen, falsche umhängen, mit „Keine TAB“ einen Vorschlag abschalten. Speicherung in der Einstellung `tabzuordnung`, je Ort ein Feld `o_<Ortschlüssel>` = `{ ort, tab }` (Ortschlüssel: nur `a–z0–9_`, max. 38 Zeichen); Entfernen setzt das Feld auf `null`. Die Liste zeigt eigene Einträge und darunter (eingeklappt) die mitgelieferte Zuordnung zum Nachschlagen.
 
 ### A2 Checklisten
 
