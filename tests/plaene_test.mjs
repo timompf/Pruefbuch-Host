@@ -38,4 +38,6 @@ t(lin.form === 'linie' && lin.pkt.length === 2 && wirft(() => P.markerBilden({ p
 t(P.gezeichnet(lin) === false && P.gezeichnet(mm) === true && P.gezeichnet({ form: 'kreis' }) === false, 'nur Punkte werden gezeichnet, unbekannte Formen ohne Fehler übergangen');
 t(P.markerFilter([mm, m3], { aus: new Set(['k2']) }).length === 1, 'Ebene ausblenden');
 t(P.markerFuerMelder([{ ...m1, ebene: 'eigeneMelder', art: 'melder' }], '3/12'), 'Melder-Marker einer eigenen Melderebene wird gefunden');
+{ const E = P.ebenenVon({ eb_x: { name: 'Fremd', art: 'melder', farbe: 'red;background:url(x)' }, eb_y: { name: 'Gut', art: 'melder', farbe: '#AABBCC' } });
+  t(E.find(e => e.id === 'x').farbe === P.FARBE.melder && E.find(e => e.id === 'y').farbe === '#AABBCC', 'Ebenenfarbe beim Anzeigen geprüft: nur #rrggbb, sonst Standardfarbe (Nacharbeit 1.9.0)', E.map(e => e.farbe)); }
 console.log(`Pläne: ${ok} bestanden, ${nok} fehlgeschlagen`); process.exit(nok ? 1 : 0);
