@@ -32,6 +32,7 @@ t(g({}, { tab: 'celle', ort: 'Hannover' }) === 'celle/objekt', 'Objekt vor Ort')
 t(g({}, { ort: 'Laatzen' }) === 'region-hannover/ort', 'Vorschlag aus dem Ort');
 t(g({}, {}) === 'keine/keine' && g(null, null) === 'keine/keine', 'nichts → keine');
 t(g({}, {}, 'Gifhorn') === 'gifhorn/ort', 'Ersatzort (Kunde)');
+t(g({}, { ort: 'Holzminden' }, 'Hannover') === 'keine/keine', 'unbekannter Objektort: kein Rückfall auf den Kundenort (Review Important 2)');
 t(g({ tab: 'xyz' }, { tab: 'xyz2', ort: 'Laatzen' }) === 'region-hannover/ort', 'unbekannte IDs fallen weiter');
 t(g({}, { ort: 'Holzminden' }, '', { o_holzminden: { ort: 'Holzminden', tab: 'celle' } }) === 'celle/ort', 'eigene Zuordnung in geltendeTab');
 t(T.profilListe(P)[0].id === 'keine' && T.profilListe(P).length === 15, 'Profilliste: keine zuerst, 15 Profile');

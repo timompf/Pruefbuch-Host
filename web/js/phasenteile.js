@@ -185,7 +185,7 @@ A.ckAn = async el => {
   }
   speichere(ckArt(), PH_.id, CL.punktFeld(id, { ...alt, an: false, grund })); UI.neuZeichnen();
 };
-A.ckWert = el => { const id = el.dataset.id, alt = hol(PH_.id)?.['ck_' + id] || {}, p = ckPunkt(id); speichere(ckArt(), PH_.id, CL.punktFeld(id, { ...alt, an: alt.an ?? p?.an ?? true, wert: el.value.trim().slice(0, 200) })); };
+A.ckWert = el => { const id = el.dataset.id, alt = hol(PH_.id)?.['ck_' + id] || {}, p = ckPunkt(id); const wert = el.value.trim().slice(0, 200); speichere(ckArt(), PH_.id, CL.punktFeld(id, { ...alt, an: wert ? true : (alt.an ?? p?.an ?? false), wert })); UI.neuZeichnen(); };   // ein eingetragener Wert hakt an
 /** TAB für diesen Vorgang wählen; schon gesetzte Haken von TAB-Punkten bleiben gespeichert, erscheinen aber nur mit ihrem Profil */
 A.ckTab = async el => {
   const v = hol(PH_.id), id = el.value, c = F.ckVon(v);

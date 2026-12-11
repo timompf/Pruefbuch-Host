@@ -99,6 +99,10 @@ t(C.vorgabeFuer('unterweisung', 'bma', {}) === C.VORGABE.unterweisung.bma && C.v
   t(C.vorgabeFuer('ibn', 'bma', { ibn: { bma: [{ gruppe: 'X', punkte: [{ id: 'x1', kat: 'E', text: 'x' }] }] } }, K.ibn.BMA)[0].gruppe === 'X', 'vorgabeFuer ibn: eigene Liste geht vor');
   const S1 = C.checklisteStand({ ck_w6: { an: true, wert: 'HM 4711' } }, G), F1 = C.festschreiben({ ck_w6: { an: true, wert: 'HM 4711' } }, G);
   t(S1.flatMap(g => g.punkte).find(p => p.id === 'w6').wert === 'HM 4711' && F1.ck_w6.wert === 'HM 4711' && F1.ck_w6.eingabe === 't', 'Eingabewert im Stand und beim Festschreiben');
+  const F2 = C.festschreiben({ ck_ue_ibn: { an: true }, ck_t_rh_15: { an: true, grund: '' }, ck_w1: { an: true } }, G);
+  t(F2.ck_ue_ibn === null && F2.ck_t_rh_15 === null && F2.ck_w1?.an === true, 'Festschreiben: verwaiste ck_-Felder werden geleert (Review Important 1)', F2);
+  const S3 = C.checklisteStand({ ckfest: true, ck_ue_ibn: { an: true }, ck_w1: { an: true, text: 'Termin', gruppe: 'Aufschaltung', kat: 'P-TAB' } }, []);
+  t(S3.flatMap(g => g.punkte).map(p => p.id).join() === 'w1', 'festgeschriebener Stand ohne verwaiste Felder ohne Text', S3);
   t(C.ausText(C.alsText(G), G).flatMap(g => g.punkte).find(p => p.id === 'w6')?.eingabe === 't', 'Bearbeiten als Text behält das Eingabefeld');
   t(C.fuerDokument(S1).find(g => g.gruppe === 'Aufschaltung').punkte.some(x => /HM 4711/.test(x)), 'Dokument zeigt den Eingabewert'); }
 console.log(`Checklisten: ${ok} bestanden, ${nok} fehlgeschlagen`); if (nok) process.exit(1);
