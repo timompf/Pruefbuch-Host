@@ -10,7 +10,8 @@ t(j(A.errichtung) === E1 && j(A.stoerung) === E1 && j(A.instandsetzung) === E1, 
 t(j(A.abnahme) === 'ueberblick bericht aufgaben zeiten dokumente notizen bemerkungen maengel' && j(A.sv) === j(A.abnahme), 'Abnahme, SV', A.abnahme);
 t(j(A.uebergabe) === 'ueberblick bericht checkliste aufgaben zeiten dokumente notizen bemerkungen maengel', 'Übergabe mit Checkliste', A.uebergabe);
 t(j(A.unterweisung) === 'ueberblick bericht checkliste aufgaben zeiten dokumente notizen bemerkungen', 'Unterweisung mit Checkliste, ohne Mängel', A.unterweisung);
-t(j(A.ibn) === 'ueberblick plaene anlage pruefung pruefpunkte schallmessung dokumentation aufgaben zeiten material notizen bemerkungen maengel bericht', 'Inbetriebnahme', A.ibn);
+t(j(A.ibn) === 'ueberblick plaene anlage pruefung pruefpunkte schallmessung checkliste dokumentation aufgaben zeiten material notizen bemerkungen maengel bericht', 'Inbetriebnahme (mit Checkliste Abnahme & Aufschaltung)', A.ibn);
+t(P.abschnittZiel('ibn', 'checkliste').ziel === 'phase' && P.abschnittZiel('ibn', 'checkliste').abschnitt === 'checkliste', 'IBN-Checkliste zeichnet der Auftrag');
 t(j(A.meldertausch) === 'ueberblick anlage pruefung aufgaben zeiten material dokumente notizen bemerkungen maengel bericht', 'Meldertausch', A.meldertausch);
 t(j(A.wartung) === 'ueberblick schritte aufgaben zeiten material dokumente notizen bemerkungen maengel abschluss' && j(A.inspektion) === j(A.wartung), 'Wartung, Inspektion', A.wartung);
 t(Object.keys(A).every(k => A[k].every(x => P.ABSCHNITT_NAMEN[x])), 'jeder Abschnitt hat einen Namen');
