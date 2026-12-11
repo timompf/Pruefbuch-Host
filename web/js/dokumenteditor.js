@@ -62,11 +62,22 @@ A.dkErzeugen = el => {
 /** „Anlagendokumentation erstellen“ (B7): alle Dokumente mit Daten in einem Zug; nicht fertiggestellte Entwürfe werden aktualisiert, fertige und unterschriebene bleiben */
 A.dkAlle = async () => {
   const { a, p, kontext } = DOK_KONTEXT, c = kontext(), info = quellenInfo(a, p, c), L = dokumenteVon(a.id, p?.id || ''), neu = [], akt = [], fehlt = [];
-  for (const k of Object.keys(D.ARTEN).filter(k => !['frei', 'blockschaltbild'].includes(k))) {
+  const ARTEN = Object.keys(D.ARTEN).filter(k => !['frei', 'blockschaltbild'].includes(k));
+  const neuesteVon = k => DS.standListe(L.filter(d => d.art === k))[0]?.neuester;
+  const hand = ARTEN.map(k => [k, neuesteVon(k)]).filter(([k, st]) => st?.vonHand && !st.fertig && !Object.keys(st.unterschriften || {}).length && DS.quellen(k, info).ok);
+  let behalten = false;
+  if (hand.length) {
+    const w = await dialog('Von Hand geänderte Entwürfe', `<p>Diese Entwürfe wurden von Hand geändert: <b>${esc(hand.map(([k]) => D.ARTEN[k]).join(', '))}</b>. Aus den Daten neu erzeugen und die Änderungen überschreiben?</p>`,
+      { knoepfe: '<button class="b" value="behalten" data-wahl="behalten">Behalten</button><button class="b primaer" value="ueberschreiben" data-wahl="ueberschreiben">Überschreiben</button>' });
+    if (!w) return;
+    behalten = w === 'behalten';
+  }
+  for (const k of ARTEN) {
     const q = DS.quellen(k, info); if (!q.ok) { fehlt.push(`${D.ARTEN[k]}: ${q.grund}`); continue; }
     const st = DS.standListe(L.filter(d => d.art === k))[0]?.neuester, d = D.dokumentAusDaten(k, a, c.entwurf, p, c);
     if (st && (st.fertig || Object.keys(st.unterschriften || {}).length)) continue;
-    if (st) { speichere('dokument', st.id, { kopf: d.kopf, bloecke: d.bloecke, zeit: jetztIso() }); akt.push(D.ARTEN[k]); }
+    if (st && st.vonHand && behalten) continue;
+    if (st) { speichere('dokument', st.id, { kopf: d.kopf, bloecke: d.bloecke, zeit: jetztIso(), vonHand: null }); akt.push(D.ARTEN[k]); }
     else { speichere('dokument', null, { anlage: a.id, pruefung: p?.id || '', ...d, zeit: jetztIso(), von: S.benutzer.name }); neu.push(D.ARTEN[k]); }
   }
   await dialog('Anlagendokumentation', `<p>${neu.length ? `Neu angelegt: ${esc(neu.join(', '))}.` : 'Nichts neu angelegt.'}${akt.length ? ` Aktualisiert: ${esc(akt.join(', '))}.` : ''}</p>${fehlt.length ? `<p class="mut">Ohne Daten:</p><ul>${fehlt.map(f => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}`, { knoepfe: '<button class="b primaer" value="ok">OK</button>' });
@@ -128,7 +139,7 @@ function blockEditor(b, i, ed) {
   else if (b.art === 'svg') f = '<small class="mut">Zeichnung (z. B. Blockschaltbild)</small>';
   return `<div class="dokblock" data-i="${i}"><div class="titelzeile"><b>${esc(BN[b.art] || b.art)}</b>${kn}</div>${f}</div>`;
 }
-const bloeckeSetzen = f => { const d = hol(DID); const B = JSON.parse(JSON.stringify(d.bloecke || [])); f(B); speichere('dokument', DID, { bloecke: B }); UI.neuZeichnen(); };
+const bloeckeSetzen = f => { const d = hol(DID); const B = JSON.parse(JSON.stringify(d.bloecke || [])); f(B); speichere('dokument', DID, { bloecke: B, vonHand: true }); UI.neuZeichnen(); };   // vonHand: „Anlagendokumentation erstellen“ fragt vor dem Überschreiben
 A.dkFeld = el => bloeckeSetzen(B => { B[+el.dataset.i][el.dataset.f] = el.value; });
 A.dkTabelle = el => bloeckeSetzen(B => { const Z = el.value.split(/\r?\n/).filter(z => z.trim()).map(z => z.split(/\t|\s*;\s*/).map(x => x.trim())); B[+el.dataset.i].kopf = Z[0] || []; B[+el.dataset.i].zeilen = Z.slice(1); });
 A.dkRollen = el => bloeckeSetzen(B => { B[+el.dataset.i].rollen = el.value.split(',').map(x => x.trim()).filter(Boolean); });
