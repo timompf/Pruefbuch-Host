@@ -46,6 +46,7 @@ def aufbauen(anlage=None, weitere=()):
 def browser(U, p, breite=1300):
     b = p.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--no-sandbox"])
     pg = b.new_page(viewport={"width": breite, "height": 950})
+    expect.set_options(timeout=10000)   # langsame Rechner (GitHub Actions)
     pg.fehler = []
     pg.on("pageerror", lambda e: pg.fehler.append("pageerror: %s" % e))
     pg.on("dialog", lambda d: d.accept())
