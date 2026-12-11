@@ -5,6 +5,11 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Abhängige Auswahllisten, Quellen nur aus Normen (Branch `feature/listen-quellen`)
+- **Abhängige Listen** (`web/js/listenwahl.js`, `web/js/kern.js`): „Typ der Zentrale“ zeigt nur die Typen des gewählten Herstellers (BMA- bzw. EMA-Herstellerliste), ebenso „Typ“ der Übertragungseinrichtung und „Akkutyp“ nach dem Akku-Hersteller; ohne bzw. mit unbekanntem Hersteller alle Typen. Freie Eingabe bleibt möglich.
+- **Quellen der Prüfpunkte** (`web/katalog.json`, Werkzeug `tools/katalog_quellen.mjs`): nur noch Normen und offizielle Dokumente (DIN, DIN EN, DIN VDE, VdS, AMEV, TAB, MLAR, Maschinenrichtlinie). Firmenformulare (Servex), Herstellerangaben (Esser, Hekatron, Hertek, Honeywell, Jockel, Sauter, Wahl+Co …), Fachbücher und „Vorschlag“ entfallen; 228 Angaben geändert, 177 ganz entfernt.
+- Tests: `listenwahl_test`, `browser_listenwahl`, `katalog_test` (Quellenprüfung).
+
 ### Aufträge und Vorgänge aufgeräumt (Branch `feature/auftrag-oberflaeche`)
 - **Kompakter Phasenkopf** (`web/js/auftrag.js`): Name, Status, Datum, Anlage; darunter Kunde › Objekt, Techniker und die geltende TAB; die Knöpfe des Vorgangs (Protokoll ansehen, Drucken …, Abbrechen im Menü „⋯“) stehen im Kopf, in jedem Abschnitt gleich.
 - **Eine Abschnittsleiste** ohne Umbruch: Hauptabschnitte je Phasenart sichtbar, der Rest unter „Mehr ▾“ (`web/js/phasen.js` `teilen`). Inbetriebnahme und Wartung im Auftrag ohne eigenen Titel; ihre Seitenleiste erscheint nur noch bei den Prüfpunkten bzw. Prüfschritten, ohne doppelte Einträge (`web/js/ibn.js`, `web/js/pruefung.js`). Eigenständige Seiten unverändert.

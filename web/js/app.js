@@ -468,7 +468,7 @@ export const AFELD = (typ) => [['typ', 'Anlagentyp', 'wahl', { werte: Object.ent
   ['anr', 'Anlagennummer', 'text'], ['vertrag', 'Vertragsart', 'wahl', { werte: F.listen().vertrag, pflicht: true }], ['zeit', 'Wartungszeit im Jahr (h)', 'zahl'],
   ['techniker', 'Zuständiger Techniker (Vor- und Nachname)', 'liste', { werte: F.techniker }],
   ['hersteller', 'Hersteller der Zentrale', 'liste', { werte: () => (typ === 'EMA' ? F.listen().emaHersteller : F.listen().hersteller).map(x => x[0]) }],
-  ['modell', 'Typ der Zentrale', 'liste', { werte: () => (typ === 'EMA' ? F.listen().emaHersteller : F.listen().hersteller).flatMap(x => x[1]) }], ['standort', 'Standort der Zentrale', 'text'], ['firmware', 'Firmware-/Softwarestand', 'text']];
+  ['modell', 'Typ der Zentrale', 'liste', { nach: { feld: 'hersteller', gruppen: () => typ === 'EMA' ? F.listen().emaHersteller : F.listen().hersteller } }], ['standort', 'Standort der Zentrale', 'text'], ['firmware', 'Firmware-/Softwarestand', 'text']];
 /** Wartungsintervall und Monat der ersten Wartung im Jahr (seit 1.5.4 statt der vier Quartalshaken; daraus werden die Soll-Quartale berechnet) */
 export function sollFeld(a = {}) {
   const p = F.planVon(a), alt = !F.planPasst(a), fest = [1, 3, 4, 6, 12, 24, 36], eigen = !!p.iv && !fest.includes(p.iv);
