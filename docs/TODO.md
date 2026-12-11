@@ -5,7 +5,6 @@ Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/su
 
 ## In Arbeit
 - Blockschaltbild in Blattform (`feature/blockschaltbild-editor`): offen – Geschoss-Abschnitte („1. Obergeschoss“), Firmenlogo im Schriftfeld, freies Verschieben; Rückmeldung zum Aussehen – **Timon**
-- keine
 
 ## Geplant
 - ~~TAB-Zuordnung nach Postleitzahl~~ erledigt (`feature/tab-plz`); offen: Stand der TAB Hameln-Pyrmont/Holzminden (12/2021 oder 2026) klären – **Timon**
