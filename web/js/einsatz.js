@@ -5,7 +5,7 @@
 import { A, UI, $, $$, esc, de, heute, jetztIso, uid, dialog, frage, felder, lesen, pflicht, toast, sortDe } from './kern.js';
 import { S, hol, liste, speichere, loesche } from './speicher.js';
 import * as F from './fach.js';
-import { sigHtml, hatSig, sigBinden } from './signatur.js';
+import { sigHtml, hatSig, sigBinden, ohneUnterschrift } from './signatur.js';
 import { einsatzHtml, drucken } from './protokoll.js';
 import * as CL from './checklisten.js';
 import { inRev, revZeile, revKnopf, revFassungen, revSigFehlt, revAbschlussFelder, sigAlt, revMarke } from './revision.js';
@@ -194,7 +194,7 @@ A.esAbschluss = async () => {
   // Abschluss ganz oder gar nicht: Status, Unterschriften und Protokoll gehen als eine Änderung an den Server
   const ende = { ...revAbschlussFelder(e), status: 'abgeschlossen', abgeschlossen: jetztIso(), neueMaengelIds: [...(inRev(e) ? e.neueMaengelIds || [] : []), ...neu] };
   if ((e.art === 'unterweisung' || e.art === 'uebergabe') && !altCheckliste(e)) { const c = F.ckVon(e); Object.assign(ende, CL.festschreiben(e, c.vorgabe, c.tabAktiv ? c.tab.profil : null)); }   // 1.9.0: Haken und Texte der Checkliste festschreiben
-  if (inRev(e)) { const U = { ...(e.unterschriften || {}) }; for (const r of Object.keys(U)) if (sigAlt(e, U[r])) delete U[r]; ende.unterschriften = U; ende.personen = (e.personen || []).map(p => sigAlt(e, p) ? { name: p.name, funktion: p.funktion } : p); }
+  if (inRev(e)) { const U = { ...(e.unterschriften || {}) }; for (const r of Object.keys(U)) if (sigAlt(e, U[r])) delete U[r]; ende.unterschriften = U; ende.personen = (e.personen || []).map(p => sigAlt(e, p) ? ohneUnterschrift(p) : p); }
   speichere('einsatz', EID, { ...ende, protokoll: einsatzHtml({ ...e, ...ende }) });
   const au = e.auftrag && hol(e.auftrag);       // interner Auftrag: erledigt, wenn alle seine Einsätze abgeschlossen sind
   if (au?.intern && !F.auftragFertig(au) && !liste('einsatz', x => x.auftrag === au.id && x.id !== e.id && x.status !== 'abgeschlossen').length) { const st = F.listen().auftragstatus.at(-1); speichere('auftrag', au.id, { status: st, verlauf: [...(au.verlauf || []), { stand: st, zeit: jetztIso(), von: S.benutzer.name }] }); }
