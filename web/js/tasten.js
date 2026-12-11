@@ -24,12 +24,13 @@ export function tastenNeu() {
   leiste = h && h.querySelector('.reiterleiste, .unterreiter, .seitenmenue:not(.wikinav)');
   const z = leiste && nachbar(leiste, -1), v = leiste && nachbar(leiste, 1);
   const an = !!(ZEIGEN.matches && leiste && (z || v) && !document.querySelector('dialog[open]') && !tastatur() && document.getElementById('menue-feld')?.hidden !== false);
-  w.hidden = !an; document.body.classList.toggle('mit-wechsel', an);
+  if (w.hidden !== !an) w.hidden = !an; document.body.classList.toggle('mit-wechsel', an);
   if (!an) return;
   const zb = w.querySelector('.wz-zurueck'), vb = w.querySelector('.wz-vor');
-  zb.hidden = !z; vb.hidden = !v;
-  if (z) { zb.textContent = '‹ ' + name(z); zb.setAttribute('aria-label', 'Zurück zu ' + name(z)); }
-  if (v) { vb.textContent = name(v) + ' ›'; vb.setAttribute('aria-label', 'Weiter zu ' + name(v)); }
+  if (zb.hidden !== !z) zb.hidden = !z; if (vb.hidden !== !v) vb.hidden = !v;
+  const setze = (b, t, l) => { if (b.textContent !== t) b.textContent = t; if (b.getAttribute('aria-label') !== l) b.setAttribute('aria-label', l); };   // nur echte Änderungen (Review: keine Schleife mit leiste.js)
+  if (z) setze(zb, '‹ ' + name(z), 'Zurück zu ' + name(z));
+  if (v) setze(vb, name(v) + ' ›', 'Weiter zu ' + name(v));
 }
 const bald = () => { clearTimeout(takt); takt = setTimeout(tastenNeu, 60); };
 new MutationObserver(bald).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'open', 'hidden', 'aria-current'] });

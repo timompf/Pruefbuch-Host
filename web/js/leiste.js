@@ -1,41 +1,64 @@
 // BMA Servicebuch – Reiterleisten einpassen (Wunsch 11.12.2026): waagerechte Leisten (Seitenmenü auf schmalen Bildschirmen,
 // Unterreiter, Reiterleisten) bleiben einzeilig; was nicht passt, wandert in „Mehr ▾“ wie bei den Vorgängen im Auftrag.
-const AUSWAHL = '.seitenmenue, .unterreiter, .reiterleiste';
-/** Leiste in den Ausgangszustand (alle Einträge in der Zeile) */
+// Nur Einträge (a, button) wandern; jeder trägt seine ursprüngliche Stelle in data-lp (Wischen/„‹ ›“ nehmen Zeile und „Mehr“ zusammen).
+export const AUSWAHL = '.seitenmenue:not(.wikinav), .unterreiter, .reiterleiste';
+const EINTRAG = ':scope > a, :scope > button';
+const stand = new WeakMap(), platz = new WeakMap();   // platz: Eintrag in „Mehr“ → Platzhalter (Kommentar) an seiner Stelle in der Zeile                     // Leiste → Kennung des letzten Einpassens (Breite, Einträge, aktiver Eintrag)
+/** Alle Einträge einer Leiste in ursprünglicher Reihenfolge (Zeile und „Mehr“) */
+export function eintraege(el) {
+  const d = el.querySelector(':scope > details.mehr.auto');
+  const E = [...el.querySelectorAll(EINTRAG), ...(d ? d.querySelectorAll('.mehr-liste > a, .mehr-liste > button') : [])];
+  return E.sort((x, y) => (+x.dataset.lp || 0) - (+y.dataset.lp || 0));
+}
+/** Leiste in den Ausgangszustand (alle Einträge in der Zeile, Gruppenüberschriften sichtbar) */
 function zuruecksetzen(el) {
-  const d = el.querySelector(':scope > details.mehr.auto'); if (!d) return;
-  for (const x of [...d.querySelector('.mehr-liste').children]) el.insertBefore(x, d);
-  d.remove(); el.classList.remove('eingepasst');
+  const d = el.querySelector(':scope > details.mehr.auto');
+  if (d) { for (const x of [...d.querySelector('.mehr-liste').children]) { const pl = platz.get(x); if (pl?.parentNode === el) pl.replaceWith(x); else el.insertBefore(x, d); } d.remove(); }
+  for (const n of [...el.childNodes]) if (n.nodeType === 8 && n.data === 'lp') n.remove();
+  for (const g of el.querySelectorAll(':scope > .menuegruppe[data-lv]')) { g.hidden = false; delete g.dataset.lv; }
+  el.classList.remove('eingepasst');
 }
 const waagerecht = el => { const s = getComputedStyle(el); return s.display.includes('flex') && s.flexDirection.startsWith('row') && el.offsetParent !== null; };
 const zuBreit = el => el.scrollWidth > el.clientWidth + 1;
-/** Eine Leiste einpassen; der aktive Eintrag bleibt sichtbar */
+const kennung = el => { const E = eintraege(el); return (el.parentElement?.clientWidth || 0) + '|' + innerWidth + '|' + E.length + '|' + E.findIndex(x => x.classList.contains('aktiv') || x.getAttribute('aria-current')) + '|' + E.map(x => x.textContent).join('\u0001'); };
+/** Eine Leiste einpassen; der aktive Eintrag bleibt sichtbar. Unverändert, offen oder fokussiert → nichts tun */
 export function einpassen(el) {
-  if (!el || el.id === 'ph-abschnitte' || el.closest('.mehr-liste') || el.dataset.einpassen === 'nein') return;
+  if (!el || el.id === 'ph-abschnitte' || el.closest('.mehr-liste') || el.dataset.einpassen === 'nein' || el.classList.contains('wikinav')) return;
+  if (el.querySelector(':scope > details.mehr.auto[open]') || el.contains(document.activeElement) && document.activeElement !== document.body && el.querySelector(':scope > details.mehr.auto')?.contains(document.activeElement)) return;
+  const k = kennung(el); if (stand.get(el) === k) return;
   zuruecksetzen(el);
-  if (!waagerecht(el)) return;
+  [...el.querySelectorAll(EINTRAG)].forEach((x, i) => { if (!x.dataset.lp) x.dataset.lp = String(i); });
+  if (!waagerecht(el)) { stand.set(el, kennung(el)); return; }
+  const gruppen = [...el.querySelectorAll(':scope > .menuegruppe')].filter(g => !g.hidden);
+  for (const g of gruppen) { g.hidden = true; g.dataset.lv = '1'; }   // Gruppenüberschriften stören in der Zeile (vor dem Messen)
   el.classList.add('eingepasst');                                     // einzeilig messen (auch Leisten, die sonst umbrechen)
-  if (!zuBreit(el)) { el.classList.remove('eingepasst'); return; }
+  if (!zuBreit(el)) { zuruecksetzen(el); stand.set(el, kennung(el)); return; }
   const d = document.createElement('details'); d.className = 'mehr auto';
   d.innerHTML = '<summary>Mehr ▾</summary><div class="mehr-liste"></div>';
   el.appendChild(d);
   const liste = d.querySelector('.mehr-liste');
-  const eintraege = () => [...el.children].filter(x => x !== d && !x.classList.contains('menuegruppe'));
   while (zuBreit(el)) {
-    const E = eintraege(); if (E.length <= 1) break;
+    const E = [...el.querySelectorAll(EINTRAG)]; if (E.length <= 1) break;
     const x = [...E].reverse().find(y => !y.classList.contains('aktiv')) || E.at(-1);
-    liste.prepend(x);
+    const pl = document.createComment('lp'); x.replaceWith(pl); platz.set(x, pl); liste.prepend(x);
   }
-  for (const g of el.querySelectorAll(':scope > .menuegruppe')) g.hidden = true;   // Gruppenüberschriften stören in der Zeile
   if (!liste.children.length) zuruecksetzen(el);
+  stand.set(el, kennung(el));
 }
 let lauf = 0, beob = null;
 export function allesEinpassen(wurzel = document) { for (const el of wurzel.querySelectorAll(AUSWAHL)) einpassen(el); }
+/** Betrifft eine Änderung eine Leiste (in ihr, oder eine neue Leiste)? Fremde Änderungen (Toast, Wechselleiste) zählen nicht */
+const betrifft = R => R.some(r => {
+  const t = r.target; if (t.nodeType !== 1) return false;
+  if (t.closest('#wechsel, .toast, .mehr-liste')) return false;
+  if (t.closest(AUSWAHL)) return true;
+  return [...r.addedNodes].some(n => n.nodeType === 1 && (n.matches(AUSWAHL) || n.querySelector(AUSWAHL)));
+});
 /** Beobachtet den Inhalt und passt nach jedem Zeichnen und bei Größenänderung ein */
 export function starten(wurzel) {
   if (!wurzel || beob) return;
   const planen = () => { cancelAnimationFrame(lauf); lauf = requestAnimationFrame(() => { beob.disconnect(); try { allesEinpassen(wurzel); } finally { beob.observe(wurzel, { childList: true, subtree: true }); } }); };
-  beob = new MutationObserver(planen); beob.observe(wurzel, { childList: true, subtree: true });
+  beob = new MutationObserver(R => { if (betrifft(R)) planen(); }); beob.observe(wurzel, { childList: true, subtree: true });
   addEventListener('resize', planen); planen();
 }
 // „Mehr“ schließt bei Klick daneben oder auf einen Eintrag und mit Esc (Fokus zurück auf „Mehr“)

@@ -3,6 +3,7 @@
 // Nicht im Eingabefeld mit Schreibmarke, im Unterschriftfeld, auf Matrizen, in Dialogen und in allem, was selbst in Wischrichtung scrollen kann.
 // Seit 1.5.4 großzügiger: bis 1 Sekunde, auch schräg (waagerecht mindestens das 1,2-Fache der senkrechten Bewegung), Start auch auf
 // Auswahllisten, Knöpfen, Haken und Eingabefeldern ohne Schreibmarke – vorher griff die Geste auf Seiten mit vielen Feldern oft nicht.
+import * as LE from './leiste.js';
 
 const AUS = 'textarea, canvas, input[type=range], .sigflaeche, table.matrix, .mzeile, .breit, dialog[open], .kopf, [contenteditable], .reiterleiste, .unterreiter, .seitenmenue';
 const AKTIV = '.aktiv, [aria-current="page"], [aria-selected="true"]';
@@ -24,7 +25,7 @@ export function ziel(start, richtung = 0) {
 
 /** Nachbar des aktiven Eintrags (richtung +1 / -1) oder null */
 export function nachbar(leiste, richtung) {
-  const E = [...leiste.children].filter(e => e.matches('a, button'));
+  const E = LE.eintraege(leiste);                                         // Zeile und „Mehr“ in ursprünglicher Reihenfolge
   const i = E.findIndex(e => e.matches(AKTIV));
   return i < 0 ? null : E[i + richtung] || null;
 }

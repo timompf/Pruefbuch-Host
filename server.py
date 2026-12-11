@@ -432,8 +432,8 @@ def aufgabe_pruefen(d, a):
 
 
 def aufgabe_anlage(d, a):
-    """Anlage einer Aufgabe ohne eigene Anlage (Nacharbeit 1.9.0): aus der Phase, sonst aus dem Auftrag – damit gilt die Sichtbarkeit der Anlage."""
-    for rid in (a.get("vorgang"), a.get("auftrag")):
+    """Anlage einer Aufgabe (Nacharbeit 1.9.0): immer die ihrer Phase; ohne Phase und ohne eigene Anlage die des Auftrags – damit gilt die Sichtbarkeit der Anlage."""
+    for rid in ((a.get("vorgang"),) if a.get("vorgang") else (None,) if a.get("anlage") else (a.get("auftrag"),)):
         if isinstance(rid, str) and rid:
             r = d.execute("SELECT d FROM daten WHERE id=? AND weg=0", (rid,)).fetchone()
             x = _json(r["d"], {}) if r else {}
@@ -707,8 +707,8 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None):
     vom_server = set()
     if art == "aufgabe" and not weg:
         a_neu = {**(_json(row["d"], {}) if row else {}), **felder}
-        if not a_neu.get("anlage"):
-            ab = aufgabe_anlage(d, a_neu)
+        ab = aufgabe_anlage(d, a_neu)
+        if ab and ab != a_neu.get("anlage") or not a_neu.get("anlage"):
             if ab and V is not None and ab not in V:
                 raise Fehler(403, "Diese Anlage ist für dich nicht freigegeben.")
             if ab:

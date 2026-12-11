@@ -18,4 +18,6 @@ t(G.dokHash({ a: 1, b: [2, 3] }) === G.dokHash({ b: [2, 3], a: 1 }), 'Dokument-P
 { const p = { name: 'Max', funktion: 'Haustechnik', telefon: '0511 123', schluessel: true, entscheidung: false, striche: [[[0, 0]]], h: 'x', geraet: 'g', ts: 't', sid: 's' };
   const o = G.ohneUnterschrift(p);
   t(JSON.stringify(o) === JSON.stringify({ name: 'Max', funktion: 'Haustechnik', telefon: '0511 123', schluessel: true, entscheidung: false }), 'Revision: Person behält Telefon und Berechtigungen, nur die Unterschrift entfällt (Nacharbeit 1.9.0)', o); }
+{ const o = G.ohneUnterschrift({ name: 'Alt', funktion: 'HT', bild: 'data:image/png;base64,AA', ts: 't', sid: 's' });
+  t(JSON.stringify(o) === JSON.stringify({ name: 'Alt', funktion: 'HT' }) && !G.hatSig(o), 'Revision: alte PNG-Unterschrift (bild) entfällt ebenfalls (Review Critical 1)', o); }
 console.log(`Signatur: ${ok} bestanden, ${nok} fehlgeschlagen`); process.exit(nok ? 1 : 0);
