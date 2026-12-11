@@ -110,7 +110,7 @@ export const fuerDokument = stand => stand.map(gr => ({ gruppe: gr.gruppe, punkt
 export const alsText = gruppen => gruppen.map(gr => `# ${gr.gruppe}\n${gr.punkte.map(p => `${p.kat}: ${p.text}${p.norm ? ` [${p.norm}]` : ''}`).join('\n')}`).join('\n\n');
 const kurz = s => { let h = 5381; for (const c of s) h = ((h << 5) + h + c.codePointAt(0)) >>> 0; return h.toString(36); };
 export function ausText(text, bisher = []) {   // bisher: aktuelle Vorgabe – unveränderte Punkte (Gruppe + Text) behalten ihre Kennung, Haken offener Phasen bleiben
-  const alt = new Map(bisher.flatMap(gr => gr.punkte.map(p => [gr.gruppe + '|' + p.text, p.id]))); const out = []; let nr = 0;
+  const alt = new Map(bisher.flatMap(gr => gr.punkte.map(p => [gr.gruppe + '|' + p.text, p.id]))), eing = new Map(bisher.flatMap(gr => gr.punkte.filter(p => p.eingabe).map(p => [p.id, p.eingabe]))); const out = []; let nr = 0;
   for (const roh of String(text || '').split(/\r?\n/)) {
     const z = roh.trim(); if (!z) continue; nr++;
     if (z.startsWith('#')) { out.push({ gruppe: z.replace(/^#+\s*/, '').slice(0, 120), punkte: [] }); continue; }
@@ -118,7 +118,7 @@ export function ausText(text, bisher = []) {   // bisher: aktuelle Vorgabe – u
     if (!m) throw new Error(`Zeile ${nr}: Kategorie P, P-TAB oder E fehlt („P: Text“).`);
     if (!out.length) throw new Error(`Zeile ${nr}: Punkt vor der ersten Gruppe („# Gruppe“).`);
     const gr = out.at(-1);
-    gr.punkte.push({ id: alt.get(gr.gruppe + '|' + m[2].slice(0, 300)) || 'e' + kurz(gr.gruppe + '|' + m[2]), kat: m[1], text: m[2].slice(0, 300), ...(m[3] ? { norm: m[3].slice(0, 80) } : {}) });
+    { const id = alt.get(gr.gruppe + '|' + m[2].slice(0, 300)) || 'e' + kurz(gr.gruppe + '|' + m[2]); gr.punkte.push({ id, kat: m[1], text: m[2].slice(0, 300), ...(m[3] ? { norm: m[3].slice(0, 80) } : {}), ...(eing.get(id) ? { eingabe: eing.get(id) } : {}) }); }
   }
   return out.filter(g => g.punkte.length);
 }

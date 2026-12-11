@@ -69,6 +69,23 @@ try:
         L.pruefe("Vorschlag aus dem Ort: Region Hannover" in pg.inner_text("#ob-tab"), "Objektseite: Vorschlag aus dem Ort")
         pg.select_option("#ob-tab select", "schaumburg"); warte(pg, "true"); pg.wait_for_timeout(300)
         L.pruefe(hol(pg, "o2").get("tab") == "schaumburg", "Objektseite: TAB gewählt")
+        # Einstellungen: IBN-Liste und eigene Zuordnung der Orte
+        speichere(pg, "objekt", "o2", {"tab": None})
+        pg.goto(U.host + "/#/einstellungen/checklisten"); pg.wait_for_selector("#ck-text")
+        pg.select_option("#ck-liste", "ibn"); warte(pg, "document.querySelector('#ck-text')?.value.includes('# Aufschaltung')")
+        L.pruefe("# Unterlagen vor Beginn" in pg.input_value("#ck-text"), "Einstellungen: Liste Abnahme & Aufschaltung als Text")
+        pg.fill("#ck-text", "# Eigene Gruppe\nP: Eigener IBN-Punkt"); pg.click('[data-a="ckSpeichern"]'); warte(pg, "true"); pg.wait_for_timeout(300)
+        g = pg.evaluate("async id => { const f = await import('./js/fach.js'), s = await import('./js/speicher.js'); return f.ckVon(s.hol(id)).vorgabe.map(x => x.gruppe); }", pid)
+        L.pruefe(g[0] == "Eigene Gruppe" and "Aufschaltung" in g, "eigene IBN-Liste wirkt, TAB-Punkte kommen dazu", g)
+        L.pruefe(ID(pg, "#tab-zuordnung") and "Wennigsen" in pg.locator("#tab-zuordnung details").text_content(), "Karte TAB-Zuordnung mit mitgelieferter Liste")
+        pg.fill("#tz-ort", "Wennigsen"); pg.select_option("#tz-tab", "peine"); pg.click('[data-a="tzNeu"]'); warte(pg, "document.querySelector('[data-tz]')")
+        tz = hol(pg, "tabzuordnung") or {}
+        geltend = lambda: pg.evaluate("async () => (await import('./js/fach.js')).tabVon({ anlage: 'a2' }).profil.id")
+        L.pruefe(any(isinstance(v, dict) and v.get("tab") == "peine" for v in tz.values()) and geltend() == "peine", "eigene Zuordnung Wennigsen → Peine wirkt", tz)
+        pg.select_option("[data-tz] select", "celle"); warte(pg, "true"); pg.wait_for_timeout(300)
+        L.pruefe(geltend() == "celle", "eigene Zuordnung umgehängt")
+        pg.click('[data-a="tzWeg"]'); pg.wait_for_selector("dialog[open]"); ok(pg); warte(pg, "!document.querySelector('[data-tz]')")
+        L.pruefe(geltend() == "region-hannover", "Eintrag entfernt: wieder mitgelieferte Zuordnung")
         L.pruefe(not pg.fehler, "keine Skriptfehler", pg.fehler)
         b.close()
 finally:

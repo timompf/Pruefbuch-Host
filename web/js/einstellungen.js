@@ -3,6 +3,7 @@ import { A, UI, $, $$, esc, de, dialog, frage, felder, lesen, pflicht, toast, ko
 import * as SP from './speicher.js';
 import { S, hol, liste, speichere, api } from './speicher.js';
 import * as F from './fach.js';
+import * as TB from './tab.js';
 import { anlagentypenAnsicht } from './katalogeditor.js';
 import { vorgabenAnsicht, importvorlagenAnsicht } from './vorgaben.js';
 import { mailEinstellungen } from './mail.js';
@@ -24,19 +25,35 @@ let CK = { liste: 'unterweisung', art: 'bma' };
 const CK_ARTEN = { bma: 'Brandmeldeanlage', saa: 'Sprachalarmierung / ELA', ema: 'Einbruchmeldeanlage', rwa: 'RWA', sibe: 'Sicherheitsbeleuchtung', fsa: 'Feststellanlage', sonst: 'Sonstige' };
 async function checklistenAnsicht(c) {
   const CL = await import('./checklisten.js'), eigen = hol('checklisten') || {}, eigene = !!eigen?.[CK.liste]?.[CK.art]?.length;
-  c.innerHTML = `<h2>Checklisten</h2><p class="mut">Punkte, die in den Phasen Unterweisung und Übergabe angehakt werden; nur angehakte Punkte erscheinen im Dokument. P = Norm-Pflicht (vorangekreuzt, abwählen nur mit Begründung), P-TAB = Pflicht laut örtlicher TAB, E = Empfehlung.</p>
-    <div class="werkzeug"><select data-c="ckListe" id="ck-liste"><option value="unterweisung" ${CK.liste === 'unterweisung' ? 'selected' : ''}>Unterweisung</option><option value="uebergabe" ${CK.liste === 'uebergabe' ? 'selected' : ''}>Übergabe</option></select>
+  c.innerHTML = `<h2>Checklisten</h2><p class="mut">Punkte, die in den Phasen Unterweisung, Übergabe und in der Inbetriebnahme (Abnahme & Aufschaltung) angehakt werden; nur angehakte Punkte erscheinen im Dokument. P = Norm-Pflicht (vorangekreuzt, abwählen nur mit Begründung), P-TAB = Pflicht laut örtlicher TAB, E = Empfehlung.</p>
+    <div class="werkzeug"><select data-c="ckListe" id="ck-liste"><option value="unterweisung" ${CK.liste === 'unterweisung' ? 'selected' : ''}>Unterweisung</option><option value="uebergabe" ${CK.liste === 'uebergabe' ? 'selected' : ''}>Übergabe</option><option value="ibn" ${CK.liste === 'ibn' ? 'selected' : ''}>Abnahme & Aufschaltung (IBN)</option></select>
       <select data-c="ckArt" id="ck-art">${Object.entries(CK_ARTEN).map(([k, n]) => `<option value="${k}" ${CK.art === k ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
       <span class="marke ${eigene ? 'blau' : 'grau'}">${eigene ? 'eigene Liste' : 'mitgelieferte Vorgabe (Recherche, bis zur eigenen Liste)'}</span></div>
-    <textarea id="ck-text" rows="24" class="breit mono" spellcheck="false">${esc(CL.alsText(CL.vorgabeFuer(CK.liste, CK.art, eigen)))}</textarea>
+    <textarea id="ck-text" rows="24" class="breit mono" spellcheck="false">${esc(CL.alsText(CL.vorgabeFuer(CK.liste, CK.art, eigen, ckKatalog())))}</textarea>
     <p class="mut klein">„# Gruppe“ beginnt eine Gruppe; darunter je Zeile „P: Text“, „P-TAB: Text“ oder „E: Text“, optional mit Normbezug in eckigen Klammern. Geänderte Punkte wirken auf offene Phasen; abgeschlossene behalten ihren Stand.</p>
-    <div class="knopfreihe"><button class="b primaer" data-a="ckSpeichern">Speichern</button>${eigene ? '<button class="b" data-a="ckVorgabe">Mitgelieferte Vorgabe wiederherstellen</button>' : ''}</div>`;
+    <div class="knopfreihe"><button class="b primaer" data-a="ckSpeichern">Speichern</button>${eigene ? '<button class="b" data-a="ckVorgabe">Mitgelieferte Vorgabe wiederherstellen</button>' : ''}</div>
+    <p class="mut klein">Punkte der örtlichen TAB kommen aus der mitgelieferten TAB-Datei (Stand ${esc(F.TAB?.stand || '–')}) und werden in der Checkliste ergänzt; Änderungswünsche dazu an den Entwickler.</p>
+    ${tabZuordnung()}`;
 }
+/** Katalog der IBN zur gewählten Anlagenart (für die mitgelieferte Liste „Abnahme & Aufschaltung“) */
+const ckKatalog = () => F.KAT?.ibn?.[{ bma: 'BMA', saa: 'SAA', ema: 'EMA', rwa: 'RWA', sibe: 'SIBE', fsa: 'FSA' }[CK.art] || 'ALLG'];
+/** Eigene Zuordnung der Orte zur TAB (Spec 2026-12-11, A1): geht der mitgelieferten vor; „Keine TAB“ schaltet einen Vorschlag ab */
+function tabZuordnung() {
+  const E = Object.entries(hol('tabzuordnung') || {}).filter(([k, v]) => k.startsWith('o_') && v && typeof v === 'object').sort((x, y) => String(x[1].ort).localeCompare(String(y[1].ort), 'de'));
+  const L = TB.profilListe(F.TAB), wahl = (w, attr) => `<select ${attr}>${L.map(x => `<option value="${esc(x.id)}" ${x.id === w ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>`;
+  return `<div class="karte" id="tab-zuordnung"><h3>TAB-Zuordnung der Orte</h3><p class="mut klein">Aus dem Ort des Objekts wird die geltende TAB vorgeschlagen. Eigene Einträge gehen der mitgelieferten Zuordnung vor – z. B. für Ortsteile oder wenn die Zuordnung nicht passt. Am Objekt und im Vorgang lässt sich die TAB zusätzlich fest wählen.</p>
+    ${E.length ? `<table class="liste eng"><thead><tr><th>Ort</th><th>TAB</th><th></th></tr></thead><tbody>${E.map(([k, v]) => `<tr data-tz="${esc(k)}"><td>${esc(v.ort)}</td><td>${wahl(v.tab, `data-c="tzTab" data-feld="${esc(k)}"`)}</td><td><button class="b mini" data-a="tzWeg" data-feld="${esc(k)}">entfernen</button></td></tr>`).join('')}</tbody></table>` : '<p class="leer">Noch keine eigenen Einträge.</p>'}
+    <div class="knopfreihe"><input id="tz-ort" maxlength="80" placeholder="Ort, z. B. Holzminden">${wahl('', 'id="tz-tab"')}<button class="b" data-a="tzNeu">＋ Zuordnung</button></div>
+    <details><summary>Mitgelieferte Zuordnung</summary>${(F.TAB?.profile || []).filter(p => (p.orte || []).length).map(p => `<p class="klein"><b>${esc(p.name)}</b>: ${esc(p.orte.join(', '))}</p>`).join('')}</details></div>`;
+}
+A.tzNeu = () => { const ort = $('#tz-ort')?.value.trim(), tab = $('#tz-tab')?.value; if (!ort) { toast('Bitte einen Ort eingeben.', 'fehler'); return; } speichere('einstellung', 'tabzuordnung', { [TB.ortFeld(ort)]: { ort, tab } }); UI.neuZeichnen(); };
+A.tzTab = el => { const alt = (hol('tabzuordnung') || {})[el.dataset.feld]; if (alt) speichere('einstellung', 'tabzuordnung', { [el.dataset.feld]: { ...alt, tab: el.value } }); };
+A.tzWeg = async el => { if (await frage('Zuordnung entfernen', 'Diesen eigenen Eintrag entfernen? Danach gilt wieder die mitgelieferte Zuordnung.', 'Entfernen')) { speichere('einstellung', 'tabzuordnung', { [el.dataset.feld]: null }); UI.neuZeichnen(); } };
 A.ckListe = el => { CK.liste = el.value; UI.neuZeichnen(); };
 A.ckArt = el => { CK.art = el.value; UI.neuZeichnen(); };
 A.ckSpeichern = async () => {
   const CL = await import('./checklisten.js'); let G;
-  try { G = CL.ausText($('#ck-text').value, CL.vorgabeFuer(CK.liste, CK.art, hol('checklisten') || {})); } catch (e) { toast(e.message, 'fehler'); return; }
+  try { G = CL.ausText($('#ck-text').value, CL.vorgabeFuer(CK.liste, CK.art, hol('checklisten') || {}, ckKatalog())); } catch (e) { toast(e.message, 'fehler'); return; }
   if (!G.length) { toast('Die Liste ist leer.', 'fehler'); return; }
   const e = hol('checklisten') || {}; speichere('einstellung', 'checklisten', { [CK.liste]: { ...(e[CK.liste] || {}), [CK.art]: G } }); toast('Checkliste gespeichert.'); UI.neuZeichnen();
 };
