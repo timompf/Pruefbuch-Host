@@ -431,6 +431,18 @@ def aufgabe_pruefen(d, a):
             raise Fehler(400, "Die Phase gehört nicht zu diesem Auftrag.")
 
 
+def aufgabe_anlage(d, a):
+    """Anlage einer Aufgabe ohne eigene Anlage (Nacharbeit 1.9.0): aus der Phase, sonst aus dem Auftrag – damit gilt die Sichtbarkeit der Anlage."""
+    for rid in (a.get("vorgang"), a.get("auftrag")):
+        if isinstance(rid, str) and rid:
+            r = d.execute("SELECT d FROM daten WHERE id=? AND weg=0", (rid,)).fetchone()
+            x = _json(r["d"], {}) if r else {}
+            an = x.get("anlage") or next((y for y in (x.get("anlagen") or []) if isinstance(y, str)), None)
+            if isinstance(an, str) and an:
+                return an
+    return None
+
+
 def kunde_verweise(d, kid):
     """(Objekte mit Verbindung, Anlagen mit Vertrag, Aufträge) eines Kunden (1.8.0)."""
     n_o = sum(1 for r in d.execute("SELECT d FROM daten WHERE art='objekt' AND weg=0") if any(x[0] == kid for x in ST.kunden_des_objekts(_json(r["d"], {}))))
@@ -693,6 +705,15 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None):
         if isinstance(v, str) and len(v) > TEXT_MAX and k not in ("protokoll",) and art in ("mangel", "auftrag", "notiz", "termin", "aufgabe", "terminserie"):
             raise Fehler(400, "Der Text im Feld „%s“ ist zu lang (höchstens %d Zeichen)." % (k, TEXT_MAX))
     vom_server = set()
+    if art == "aufgabe" and not weg:
+        a_neu = {**(_json(row["d"], {}) if row else {}), **felder}
+        if not a_neu.get("anlage"):
+            ab = aufgabe_anlage(d, a_neu)
+            if ab and V is not None and ab not in V:
+                raise Fehler(403, "Diese Anlage ist für dich nicht freigegeben.")
+            if ab:
+                felder = dict(felder, anlage=ab)
+                vom_server.add("anlage")
     if art in ("pruefung", "einsatz") and row:
         felder, vom_server = revision_regeln(d, art, json.loads(row["d"]), felder, ich, weg)
     if art == "auftrag" and not weg and felder.get("nummer") and (felder.get("intern") or (row and json.loads(row["d"]).get("intern") and "intern" not in felder)):
