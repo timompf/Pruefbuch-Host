@@ -1,4 +1,4 @@
-BMA Servicebuch – Version 1.7.0
+BMA Servicebuch – Version 1.9.0
 ================================
 
 Neu aufgebaute Zusammenführung von „BMA Prüfbuch“ (Server-Hosting V 0.0.9.7 / Version 97) und
@@ -141,6 +141,10 @@ Neu in Version 1.9.0 (Auftrag mit Phasen – Entwurf Teil B vom 10.12.2026)
   abwählen nur mit Begründung; eigene Punkte je Phase. Vorgabelisten unter Einstellungen › Checklisten (Administrator) – die
   mitgelieferte Liste ist ein Vorschlag aus der Recherche, bis die eigene Liste eingetragen ist.
 - „＋ Neu“ auch für Auftrag (Einsatz- und IBN-Dialog) und Termin (Aufgabendialog).
+- Prüfpunkte der Inbetriebnahme gestrafft (Streichliste freigegeben am 10.12.2026): doppelte Punkte entfallen. Anzahl je
+  Meldertyp (BMA, EMA) kommt aus der Melder-Matrix; mit dem Haken „manuell erfassen“ wird daraus ein Eingabefeld, das die Matrix
+  im Protokoll ersetzt. Schallpunkte (BMA Alarmierung, SAA Schallmessung/STIPA) stehen im Reiter Schallmessung und werden aus
+  den Messpunkten ausgefüllt; „nur Kreis A oder B“ (SAA) von Hand.
 - Reihenfolge beim Aktualisieren: zuerst den Server auf 1.9.0, danach Geräte und App. Geräte mit 1.8.x gleichen weiter ab, zeigen
   aber keine Aufgaben, Serien, eigenen Ebenen und Checklisten.
 
