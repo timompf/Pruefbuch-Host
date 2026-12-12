@@ -72,8 +72,9 @@ with sync_playwright() as p:
     # ---- T11 Fix-Runde 1: Hintergrund-Neuzeichnen während Konto & Geräte bzw. E-Mail noch lädt – kein Seitenfehler, genau ein Formular
     for hash_, form in (("/#/einstellungen", "#pwf"), ("/#/einstellungen/mail", "#mlf")):
         pg.goto(URL + hash_); expect(pg.locator(form)).to_be_visible(); n0 = len(fehler)
-        pg.evaluate("async () => { const A = await import('./js/app.js'); A.neuZeichnen(); A.neuZeichnen(); }"); pg.wait_for_timeout(1500)
-        assert len(fehler) == n0 and pg.locator(form).count() == 1, (hash_, fehler[n0:]); gut("doppeltes Neuzeichnen von %s: kein Seitenfehler, ein Formular" % hash_)
+        pg.evaluate("async () => { const A = await import('./js/app.js'); A.neuZeichnen(); A.neuZeichnen(); }")
+        expect(pg.locator(form)).to_have_count(1, timeout=10000); pg.wait_for_timeout(800)   # langsame Rechner (CI): Konto lädt noch – auf das Formular warten statt fester Wartezeit
+        assert len(fehler) == n0 and pg.locator(form).count() == 1, (hash_, fehler[n0:], pg.locator(form).count()); gut("doppeltes Neuzeichnen von %s: kein Seitenfehler, ein Formular" % hash_)
 
     # ---- Handy: Reiterleiste bleibt an ihrer Stelle, kein Textfeld aktiv
     pg.set_viewport_size({"width": 390, "height": 800}); pg.goto(URL + "/#/einstellungen")
