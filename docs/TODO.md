@@ -4,14 +4,16 @@ Wer eine Aufgabe übernimmt, schreibt seinen Namen dahinter und legt einen Branc
 Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/superpowers/specs/` bzw. `docs/superpowers/plans/`.
 
 ## In Arbeit
-- Blockschaltbild in Blattform (PR #16 in `main`; Folge-Branch `feature/blockschaltbild-rueckmeldung`): Rückmeldung vom 11./12.12. eingearbeitet (Peripherie, Symbole, FIBS, Ring ↔ Zentrale, Abschnitte, Logo, Zoom). Offen: Freigabe zum Mergen; freies Verschieben der Geräte mit der Maus (bisher nur Reihenfolge ▲/▼); Symbole FSD/FSE/Blitzleuchte gegen DIN 14034-6 prüfen, sobald die Norm vorliegt – **Timon**
+- keine
 
 ## Geplant
+- Blockschaltbild: Geräte frei mit der Maus verschieben (bisher nur Reihenfolge ▲/▼); Symbole FSD/FSE/Blitzleuchte gegen DIN 14034-6 prüfen, sobald die Norm vorliegt – **Timon**
 - ~~TAB-Zuordnung nach Postleitzahl~~ erledigt (`feature/tab-plz`); offen: Stand der TAB Hameln-Pyrmont/Holzminden (12/2021 oder 2026) klären – **Timon**
 - Checklistenpunkte Unterweisung/Übergabe: Liste des Auftraggebers (ersetzt die Vorgabe aus der Recherche)
 - Lagerverwaltung (Lastenheft beim Auftraggeber, noch nicht im Repository)
 
 ## Erledigt
+- Blockschaltbild in Blattform mit Klick-Editor, Plan-Editor (Voreinstellungen, Adresse/SN, Zoom), BHE-Symbole, TAB nach PLZ, Reiterleisten mit „Mehr“, Layout ohne Überlappungen – Release 1.11.0 (12.12.2026)
 - TAB-Profile in den Checklisten, Checkliste Abnahme & Aufschaltung, aufgeräumte Aufträge, abhängige Auswahllisten, Quellen nur aus Normen – Release 1.10.0 (11.12.2026)
 - 1.8.0 Stammdaten, 1.9.0 Auftrag mit Phasen, Katalog-Streichliste – Release 1.9.0 (11.12.2026)
 

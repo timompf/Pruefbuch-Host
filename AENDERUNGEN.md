@@ -5,6 +5,10 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+## Version 1.11.0 – Blockschaltbild, Plan-Editor, Layout
+
+Release vom 12.12.2026 (PRs #11–#19 zusammengeführt). Version in `server.py`, „Über“, `LIES MICH.txt` und `web/sw.js` STAND auf 1.11.0.
+
 ### „Mehr ▾“ bleibt beim Neuzeichnen offen (Branch `fix/mehr-offen-neuzeichnen`)
 - Zeichnete der Abgleich die Seite im Hintergrund neu, während „Mehr ▾“ einer Reiterleiste offen war, ging die Liste zu – ein Tipp auf einen Eintrag ging dann ins Leere. Jetzt bleibt sie offen; Schließen (Tipp daneben, Esc, Eintrag gewählt) und Seitenwechsel schließen sie wie bisher (`leiste.js`). Ursache des wackeligen Tests `browser_leisten`.
 
