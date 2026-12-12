@@ -60,4 +60,12 @@ t(bl.findIndex(b => b.art === 'text') > 0, 'Reihenfolge der Vorlage');
   const p = { datum: '2026-12-11', ergebnis: 'ok', ckab: true, i_zentrale: { z1: { e: 'OK' } }, i_aufschaltung: { w6: { wert: 'alt' } } };
   const ib = D.dokumentAusDaten('ibnprotokoll', an, {}, p, { katalog: K, checkliste: { tab: 'Region Hannover, Stand 01/2025', gruppen: [{ gruppe: 'Aufschaltung', punkte: ['Hauptmelder-Nr. / ÜE-Nr.: HM 4711'] }] } }), j = JSON.stringify(ib.bloecke);
   t(j.includes('Abnahme und Aufschaltung') && j.includes('HM 4711') && j.includes('Region Hannover') && !j.includes('Aufschaltung an die Feuerwehr') && j.includes('BMZ verdrahtet'), 'IBN-Dokument: Checkliste statt der Checklisten-Abschnitte', ib.bloecke); }
+// Blockschaltbild-Blatt: Firmenlogo im Schriftfeld statt des Firmennamens (Rückmeldung 12.12.2026); nur Bilddaten
+{ const svg = '<svg class="blatt"><g class="schriftfeld"><!--bsb-logo--><text>Errichter GmbH</text><!--/bsb-logo--></g></svg>', logo = 'data:image/png;base64,iVBORw0KGgo=';
+  const mit = D.dokumentHtml({ titel: 'B', kopf: {}, bloecke: [{ art: 'svg', blatt: true, svg }], logo }), ohne = D.dokumentHtml({ titel: 'B', kopf: {}, bloecke: [{ art: 'svg', blatt: true, svg }] });
+  const boese = D.dokumentHtml({ titel: 'B', kopf: {}, bloecke: [{ art: 'svg', blatt: true, svg }], logo: 'javascript:alert(1)' });
+  const feld = h => (h.match(/<g class="schriftfeld">[\s\S]*?<\/g>/) || [''])[0];
+  t(feld(mit).includes('<image') && feld(mit).includes(logo) && !feld(mit).includes('Errichter GmbH'), 'Blatt: Logo ersetzt den Firmennamen im Schriftfeld', feld(mit));
+  t(feld(ohne).includes('Errichter GmbH') && !feld(ohne).includes('<image'), 'Blatt ohne Logo: Firmenname bleibt');
+  t(feld(boese).includes('Errichter GmbH') && !feld(boese).includes('<image'), 'Blatt: nur Bilddaten als Logo (keine anderen Adressen)'); }
 console.log(`Dokument: ${ok} bestanden, ${nok} fehlgeschlagen`); process.exit(nok ? 1 : 0);
