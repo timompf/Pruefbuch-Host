@@ -6,7 +6,7 @@ import { symbolFuer, BHE_SVG, BHE_KASTEN } from './plaene.js';
 const kopie = x => JSON.parse(JSON.stringify(x));
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const KABEL = { ring: 'J-Y(St)Y 2×2×0,8', netz230: 'NYM-J 3×1,5', cat7: 'Cat. 7 S/FTP', pa: 'NYM-J 1×6', bus: 'J-Y(St)Y 2×2×0,8' };
-export const STANDARD = [['FAT', 'Feuerwehr-Anzeigetableau'], ['FBF', 'Feuerwehr-Bedienfeld'], ['FSE', 'Freischaltelement'], ['FSD', 'Feuerwehr-Schlüsseldepot'], ['UE', 'Übertragungseinrichtung']];
+export const STANDARD = [['FAT', 'Feuerwehr-Anzeigetableau'], ['FBF', 'Feuerwehr-Bedienfeld'], ['FSE', 'Freischaltelement'], ['FSD', 'Feuerwehr-Schlüsseldepot'], ['UE', 'Übertragungseinrichtung'], ['SDA', 'FSD-Adapter'], ['FSDH', 'FSD-Heizung (Netzteil)'], ['FBL', 'Feuerwehr-Blitzleuchte']];
 
 // ---------------------------------------------------------------- Ringliste (F2)
 export function ringlisteBilden(t) {
@@ -57,13 +57,17 @@ export function bildAusAnlage(a, teilnehmer, o = {}) {
   NID = 0;
   const R = ringlisteBilden(teilnehmer), Z = [...new Set(Object.keys(R).map(k => k.split('|')[0]))].sort(zNum), zName = [a?.hersteller, a?.modell].filter(Boolean).join(' ') || 'Brandmelderzentrale';
   const zId = {}, knoten = [], kanten = [];
-  (Z.length ? Z : ['']).forEach((nr, i) => { const roh = i ? 'BMZ_' + (String(nr).replace(/[^A-Za-z0-9]/g, '') || i + 1) : 'BMZ'; let id = roh; for (let n = 2; knoten.some(k => k.id === id); n++) id = `${roh}_${n}`;   // Kennung je Zentrale eindeutig (z. B. „1.1“ und „11“)
+  (Z.length ? Z : ['1']).forEach((nr, i) => { const roh = i ? 'BMZ_' + (String(nr).replace(/[^A-Za-z0-9]/g, '') || i + 1) : 'BMZ'; let id = roh; for (let n = 2; knoten.some(k => k.id === id); n++) id = `${roh}_${n}`;   // Kennung je Zentrale eindeutig (z. B. „1.1“ und „11“)
     zId[nr] = id; knoten.push({ id, name: zName, rolle: 'zentrale', nr: String(nr) }); });
   const K = (von, nach, x) => kanten.push({ id: nid('k'), von, nach, text: '', linie: 'durchgehend', farbe: '', ...x });
-  knoten.push({ id: 'FIBS', name: 'FIBS', rolle: 'gruppe', teile: ['FAT', 'FBF', 'Prüfmelder'] });
-  K('BMZ', 'FIBS', { kabel: KABEL.bus, text: 'FAT', art: 'standard' }); K('BMZ', 'FIBS', { kabel: KABEL.bus, text: 'FBF', art: 'standard' });
-  knoten.push({ id: 'UE', name: 'Übertragungseinrichtung', rolle: 'standard', typ: 'ÜG' }); K('FIBS', 'UE', { kabel: 'J-Y(St)Y 4×2×0,8', art: 'standard' });
-  for (const [id, name] of STANDARD.filter(x => ['FSD', 'FSE'].includes(x[0]))) { knoten.push({ id, name, rolle: 'standard', typ: id }); K('BMZ', id, { kabel: KABEL.bus, art: 'standard' }); }
+  // Feuerwehrperipherie (Vorgabe Auftraggeber 12.12.2026): FIBS als Gruppe oder einzeln (o.fibs), ÜE direkt an der Zentrale,
+  // BMZ – FSD-Adapter – FSD, FSD-Heizung (Netzteil) – Adapter, BMZ – FSE, BMZ – Feuerwehr-Blitzleuchte. Alles im Editor änderbar.
+  const S = (id, typ = id, an = 'BMZ', x = {}) => { knoten.push({ id, name: (STANDARD.find(q => q[0] === id) || [])[1] || id, rolle: 'standard', typ }); K(an, id, { kabel: KABEL.bus, art: 'standard', ...x }); };
+  if (o.fibs === 'einzeln') { S('FAT'); S('FBF'); }
+  else { knoten.push({ id: 'FIBS', name: 'FIBS', rolle: 'gruppe', teile: ['FAT', 'FBF', 'Prüfmelder'] }); K('BMZ', 'FIBS', { kabel: KABEL.bus, text: 'FAT', art: 'standard' }); K('BMZ', 'FIBS', { kabel: KABEL.bus, text: 'FBF', art: 'standard' }); }
+  S('UE', 'ÜE'); S('SDA'); S('FSD', 'FSD', 'SDA', { kabel: 'J-Y(St)Y 4×2×0,8' });
+  knoten.push({ id: 'FSDH', name: 'FSD-Heizung (Netzteil)', rolle: 'standard', typ: 'NG' }); K('FSDH', 'SDA', { kabel: KABEL.bus, text: 'Heizung', art: 'standard' });
+  S('FSE'); S('FBL');
   knoten.push({ id: 'NETZ', name: 'Unterverteilung', rolle: 'versorgung' }); K('NETZ', 'BMZ', { kabel: KABEL.netz230, text: 'Zuleitung 230 V', art: 'versorgung' });
   if (o.cat7) { knoten.push({ id: 'NETZWERK', name: 'Netzwerk', rolle: 'versorgung' }); K('BMZ', 'NETZWERK', { kabel: KABEL.cat7, text: 'Netzwerkleitung', art: 'versorgung' }); }
   if (o.pa) { knoten.push({ id: 'PA', name: 'Potentialausgleich', rolle: 'versorgung' }); K('BMZ', 'PA', { kabel: KABEL.pa, text: 'Potentialausgleich', art: 'versorgung' }); }
@@ -104,6 +108,68 @@ export const kanteSetzen = (bild, id, p) => { const b = kopie(bild); const k = b
 export function kabelHinzu(bild, id) { const b = kopie(bild), i = b.kanten.findIndex(x => x.id === id); if (i < 0) return b; b.kanten.splice(i + 1, 0, { ...b.kanten[i], id: neueId(b, 'k'), text: '' }); return b; }
 const gleichesPaar = (a, k) => !a.ring && !k.ring && ((a.von === k.von && a.nach === k.nach) || (a.von === k.nach && a.nach === k.von));
 export const kabelZahl = (bild, id) => { const k = bild.kanten.find(x => x.id === id); return k ? bild.kanten.filter(x => gleichesPaar(x, k)).length : 0; };
+/** Baum der Geräte außerhalb der Ringe ab den Zentralen (Breitensuche über die Kabel in ihrer Reihenfolge): eltern, kinder, tiefe; nicht
+ *  angeschlossene Geräte hängen an der ersten Zentrale. Grundlage für Zeichnung, Reihenfolge, Auflösen von Gruppen und Entfernen. */
+export function baum(bild) {
+  const Z = bild.knoten.filter(k => k.rolle === 'zentrale'), K = bild.kanten.filter(k => !k.ring), offen = new Set(bild.knoten.filter(k => !k.ring && k.rolle !== 'zentrale').map(k => k.id));
+  const eltern = new Map(), tiefe = new Map(Z.map(z => [z.id, 0])), kinder = new Map(), kind = (e, c) => (kinder.get(e) || kinder.set(e, []).get(e)).push(c);
+  for (let front = Z.map(z => z.id); front.length;) { const neu = [];
+    for (const id of front) for (const k of K) { const o = k.von === id ? k.nach : k.nach === id ? k.von : null; if (o && offen.has(o)) { offen.delete(o); eltern.set(o, id); tiefe.set(o, tiefe.get(id) + 1); kind(id, o); neu.push(o); } }
+    front = neu; }
+  if (Z.length) for (const id of offen) { eltern.set(id, Z[0].id); tiefe.set(id, 1); kind(Z[0].id, id); }
+  return { eltern, kinder, tiefe };
+}
+const zwischen = (K, a, b) => K.filter(k => !k.ring && ((k.von === a && k.nach === b) || (k.von === b && k.nach === a)));
+const TEILE = ['FAT', 'FBF', 'Prüfmelder'], istTeil = k => !k.ring && k.rolle === 'standard' && TEILE.some(t => t.toLowerCase() === String(k.typ || '').toLowerCase());
+/** Gruppe (FIBS) auflösen: jeder Bestandteil wird ein eigenes Gerät; die Kabel der Gruppe gehen der Reihe nach an die Bestandteile,
+ *  fehlende werden ergänzt, Untergeräte der Gruppe hängen danach am übergeordneten Gerät */
+export function gruppeAufloesen(bild, id) {
+  const b = kopie(bild), g = b.knoten.find(k => k.id === id && k.rolle === 'gruppe'); if (!g) return b;
+  const el = baum(b).eltern.get(id), zu = zwischen(b.kanten, id, el), teile = (g.teile || []).length ? g.teile : [g.name || 'Gerät'], neu = [];
+  for (const t of teile) { const std = STANDARD.find(q => q[0].toLowerCase() === String(t).toLowerCase()), frei = std && !b.knoten.some(k => k.id === std[0]);
+    neu.push({ id: frei ? std[0] : neueId({ knoten: [...b.knoten, ...neu], kanten: b.kanten }, 'g'), name: std ? std[1] : String(t), rolle: 'standard', typ: String(t), ...(/^pr(ü|ue)fmelder$/i.test(t) ? { symbol: 'NAM' } : {}) }); }
+  b.knoten.splice(b.knoten.indexOf(g), 1, ...neu);
+  neu.forEach((n, i) => { const k = zu[i]; if (k) { if (k.von === id) k.von = n.id; else k.nach = n.id; if (k.text === n.typ) k.text = ''; }
+    else { const nk = { ...(zu.at(-1) || { kabel: KABEL.bus, linie: 'durchgehend', farbe: '', art: 'standard' }), id: neueId(b, 'k'), von: el, nach: n.id, text: '' }, vor = neu[i - 1] && b.kanten.findLastIndex(q => q.nach === neu[i - 1].id || q.von === neu[i - 1].id);
+      if (vor >= 0 && vor !== undefined) b.kanten.splice(vor + 1, 0, nk); else b.kanten.push(nk); } });
+  for (const k of zu.slice(neu.length)) { if (k.von === id) k.von = neu.at(-1).id; else k.nach = neu.at(-1).id; }
+  for (const k of b.kanten) { if (k.von === id) k.von = el; if (k.nach === id) k.nach = el; }                         // Untergeräte der Gruppe
+  b.kanten = b.kanten.filter(k => k.von !== k.nach);
+  return b;
+}
+/** Einzelne FAT, FBF, Prüfmelder am selben Gerät lassen sich zur Gruppe FIBS zusammenfassen */
+const teileVon = bild => { const B = baum(bild), T = bild.knoten.filter(istTeil), el = T.length ? B.eltern.get(T[0].id) : null; return { el, T: T.filter(k => B.eltern.get(k.id) === el).sort((x, y) => TEILE.findIndex(t => t.toLowerCase() === x.typ.toLowerCase()) - TEILE.findIndex(t => t.toLowerCase() === y.typ.toLowerCase())) }; };
+export const kannGruppeBilden = bild => teileVon(bild).T.length >= 2;
+export function gruppeBilden(bild) {
+  const b = kopie(bild), { T } = teileVon(b); if (T.length < 2) return b;
+  const gid = b.knoten.some(k => k.id === 'FIBS') ? neueId(b, 'g') : 'FIBS', ids = new Set(T.map(k => k.id)), typ = Object.fromEntries(T.map(k => [k.id, k.typ]));
+  b.knoten.splice(b.knoten.indexOf(T[0]), 0, { id: gid, name: 'FIBS', rolle: 'gruppe', teile: T.map(k => TEILE.find(t => t.toLowerCase() === k.typ.toLowerCase())) });
+  b.knoten = b.knoten.filter(k => !ids.has(k.id));
+  const R = Object.fromEntries(T.map((k, i) => [k.id, i])), K = b.kanten.filter(k => ids.has(k.von) || ids.has(k.nach)).sort((x, y) => (R[x.von] ?? R[x.nach]) - (R[y.von] ?? R[y.nach])), erste = b.kanten.findIndex(k => K.includes(k));
+  for (const k of K) { const t = typ[ids.has(k.nach) ? k.nach : k.von]; if (!k.text) k.text = t; if (ids.has(k.von)) k.von = gid; if (ids.has(k.nach)) k.nach = gid; }
+  b.kanten = b.kanten.filter(k => !K.includes(k)); b.kanten.splice(Math.max(0, erste), 0, ...K.filter(k => k.von !== k.nach));
+  return b;
+}
+/** Weitere Zentrale von Hand; Ringe lassen sich danach zuordnen */
+export function zentraleHinzu(bild, z = {}) {
+  const b = kopie(bild), Z = b.knoten.filter(k => k.rolle === 'zentrale'), nr = String(z.nr ?? '').trim() || String(Z.length + 1), roh = 'BMZ_' + (nr.replace(/[^A-Za-z0-9]/g, '') || Z.length + 1);
+  let id = Z.length ? roh : 'BMZ'; for (let n = 2; b.knoten.some(k => k.id === id); n++) id = `${roh}_${n}`;
+  b.knoten.splice(Z.length ? b.knoten.indexOf(Z.at(-1)) + 1 : 0, 0, { id, name: String(z.name || (Z[0] || {}).name || 'Brandmelderzentrale').slice(0, 60), rolle: 'zentrale', nr }); return b;
+}
+/** Ring einer Zentrale zuordnen (aus dem Import vorbelegt, von Hand änderbar): Hin- und Rückleitung folgen */
+export function ringZentraleSetzen(bild, ringId, zid) {
+  const b = kopie(bild), r = (b.ringe || []).find(x => x.id === ringId), Z = new Set(b.knoten.filter(k => k.rolle === 'zentrale').map(k => k.id)); if (!r || !Z.has(zid)) return b;
+  r.zentrale = zid; for (const k of b.kanten) if (k.ring === ringId) { if (Z.has(k.von)) k.von = zid; if (Z.has(k.nach)) k.nach = zid; } return b;
+}
+export function ringSetzen(bild, ringId, p = {}) { const b = kopie(bild), r = (b.ringe || []).find(x => x.id === ringId); if (r && p.nr != null) { r.nr = String(p.nr).trim().slice(0, 12); r.name = `Ring ${r.nr}`; } return b; }
+/** Zentrale entfernbar? Nur wenn eine andere bleibt und weder Ringe noch Kabel daran hängen */
+export const zentraleEntfernbar = (bild, id) => bild.knoten.filter(k => k.rolle === 'zentrale').length > 1 && bild.knoten.some(k => k.id === id && k.rolle === 'zentrale') && !(bild.ringe || []).some(r => zentraleVon(bild, r.id) === id) && !bild.kanten.some(k => k.von === id || k.nach === id);
+/** Gerät außerhalb der Ringe in der Zeichenreihenfolge unter seinen Geschwistern nach oben (−1) oder unten (+1) schieben */
+export function knotenSchieben(bild, id, richtung) {
+  const b = kopie(bild), B = baum(b), el = B.eltern.get(id), G = B.kinder.get(el) || [], i = G.indexOf(id), j = i + (richtung < 0 ? -1 : 1); if (i < 0 || j < 0 || j >= G.length) return b;
+  const A = zwischen(b.kanten, id, el), N = zwischen(b.kanten, G[j], el); if (!A.length || !N.length) return b;
+  b.kanten = b.kanten.filter(k => !A.includes(k)); const stelle = b.kanten.indexOf(richtung < 0 ? N[0] : N.at(-1)) + (richtung < 0 ? 0 : 1); b.kanten.splice(stelle, 0, ...A); return b;
+}
 /** Zentralen und alle Geräte außerhalb der Ringe, die über Kabel von einer Zentrale aus erreichbar sind */
 function angeschlossen(bild) {
   const E = new Set(bild.knoten.filter(k => k.rolle === 'zentrale').map(k => k.id)), K = bild.kanten.filter(k => !k.ring);
@@ -147,9 +213,11 @@ export function geraetHinzu(bild, g) {
   b.knoten.push({ id, name: g.name || 'Gerät', rolle: g.rolle || 'zusatz', typ: g.typ || '', ...(g.symbol ? { symbol: String(g.symbol) } : {}) }); b.kanten.push({ id: neueId(b, 'k'), von: an, nach: id, kabel: g.kabel || '', text: g.text || '', linie: 'durchgehend', farbe: '', art: 'zusatz' }); return b;
 }
 export const symbolTauschen = (bild, id, typ) => { const b = kopie(bild); const k = b.knoten.find(x => x.id === id); if (k) k.symbol = typ; return b; };
-/** Knoten entfernen. Ringteilnehmer: der Ring bleibt geschlossen (Vorgänger → Nachfolger, die abgehende Leitung bleibt mit ihren Angaben). Zentralen bleiben. */
+/** Knoten entfernen. Ringteilnehmer: der Ring bleibt geschlossen (Vorgänger → Nachfolger, die abgehende Leitung bleibt mit ihren Angaben). Gerät mit
+ *  Untergeräten: deren Kabel gehen an das übergeordnete Gerät. Zentralen nur, wenn nichts daran hängt und eine andere bleibt. */
 export function knotenWeg(bild, id) {
-  const b = kopie(bild), k = b.knoten.find(x => x.id === id); if (!k || k.rolle === 'zentrale') return b;
+  const b = kopie(bild), k = b.knoten.find(x => x.id === id); if (!k || (k.rolle === 'zentrale' && !zentraleEntfernbar(b, id))) return b;
+  if (!k.ring && k.rolle !== 'zentrale') { const el = baum(b).eltern.get(id); if (el) { for (const q of b.kanten) if (!q.ring && (q.von === id) !== (q.nach === id) && q.von !== el && q.nach !== el) { if (q.von === id) q.von = el; else q.nach = el; } } }   // Kabel der Untergeräte an das übergeordnete Gerät
   const r = k.ring && (b.ringe || []).find(x => x.teilnehmer.includes(id));
   if (r) {
     const ein = b.kanten.find(x => x.ring === r.id && x.nach === id), aus = b.kanten.find(x => x.ring === r.id && x.von === id);
@@ -180,7 +248,8 @@ export function bedienteileBild(o = {}) {
 export const BLATT = { b: 1485, h: 1050 };
 const ZX = 64, ZB = 200, ZR = ZX + ZB, OBEN = 62, UNTEN = 1010, RX0 = 404, RP = 112, RN = 9, SY = 36, PX = 640, EINZUG = 150;
 const farbeVon = k => (FARBEN[k.farbe] || FARBEN[''])[1];
-const linieVon = k => LINIEN[k.linie] ? k.linie : k.art === 'versorgung' || (k.art === 'ring' && !k.farbe) ? 'gestrichelt' : 'durchgehend';
+/** Linienart eines Kabels; ohne Angabe: Ringleitung ohne Farbe gestrichelt, alles andere durchgehend (auch die Zuleitung) */
+export const linieVon = k => LINIEN[k.linie] ? k.linie : k.art === 'ring' && !k.farbe ? 'gestrichelt' : 'durchgehend';
 const kurz = (v, n) => { const t = String(v ?? ''); return t.length > n ? t.slice(0, Math.max(1, n - 1)) + '…' : t; };
 const tx = (x, y, v, o = {}) => `<text x="${Math.round(x * 10) / 10}" y="${Math.round(y * 10) / 10}" font-size="${o.g || 9}"${o.a ? ` text-anchor="${o.a}"` : ''}${o.f ? ` fill="${o.f}"` : ''}${o.w ? ' font-weight="700"' : ''}>${esc(v)}</text>`;
 /** Text auf höchstens zwei Zeilen (Umbruch am Wortende, Rest gekürzt) */
@@ -244,7 +313,12 @@ ${L(`M${a} ${y0}V${y1}M${c} ${y0}V${y1}M${x0} ${y0 + 18}H${a}M${x0} ${y0 + 34}H$
 ${tx(x0 + 55, y0 + 13, 'Erstellt', { g: 8.5, a: 'middle' })}${tx(x0 + 27, y0 + 30, 'Datum', { g: 8, a: 'middle' })}${tx(x0 + 82, y0 + 30, 'Name', { g: 8, a: 'middle' })}${tx(x0 + 27, y0 + 47, kurz(o.datum || '', 10), { g: 8.5, a: 'middle' })}${tx(x0 + 82, y0 + 47, kurz(o.name || '', 12), { g: 8.5, a: 'middle' })}${tx(x0 + 55, y0 + 64, 'Änderungen', { g: 8, a: 'middle' })}
 ${tx(a + 5, y0 + 12, 'Bezeichnung:', { g: 8 })}${tx(a + 18, y0 + 29, kurz(o.anlage || '', 52), { g: 11.5 })}${tx(a + 18, y0 + 46, kurz(k.objekt || '', 52), { g: 11.5 })}${tx(a + 18, y0 + 64, kurz(`${o.titel || 'Blockschaltbild'} / ${titel}`, 52), { g: 11.5 })}
 ${tx(a + 5, y0 + 85, kurz(`Kunde:  ${[k.kunde, k.kundeAdresse].filter(Boolean).join(', ')}`, 78), { g: 8 })}${tx(a + 5, y0 + 104, kurz(`Objekt:  ${[k.objekt, k.objektAdresse].filter(Boolean).join(', ')}`, 78), { g: 8 })}
-${tx((c + x1) / 2, y0 + 22, kurz(o.firma || '', 17), { g: 9.5, a: 'middle', w: 1 })}${tx(c + 4, y0 + 49, 'Blatt-Nr.:', { g: 8 })}${tx(x1 - 6, y0 + 49, `${i} / ${n}`, { g: 8.5, a: 'end', w: 1 })}${tx(c + 4, y0 + 67, 'Blattzahl:', { g: 8 })}${tx(x1 - 6, y0 + 67, n, { g: 8.5, a: 'end' })}${tx(c + 4, y0 + 85, kurz(`Kd-Nr.: ${k.kundenNr || ''}`, 20), { g: 8 })}${tx(c + 4, y0 + 104, kurz(`Auftrag: ${k.auftragsNr || ''}`, 20), { g: 8 })}</g>`;
+<!--bsb-logo-->${tx((c + x1) / 2, y0 + 22, kurz(o.firma || '', 17), { g: 9.5, a: 'middle', w: 1 })}<!--/bsb-logo-->${tx(c + 4, y0 + 49, 'Blatt-Nr.:', { g: 8 })}${tx(x1 - 6, y0 + 49, `${i} / ${n}`, { g: 8.5, a: 'end', w: 1 })}${tx(c + 4, y0 + 67, 'Blattzahl:', { g: 8 })}${tx(x1 - 6, y0 + 67, n, { g: 8.5, a: 'end' })}${tx(c + 4, y0 + 85, kurz(`Kd-Nr.: ${k.kundenNr || ''}`, 20), { g: 8 })}${tx(c + 4, y0 + 104, kurz(`Auftrag: ${k.auftragsNr || ''}`, 20), { g: 8 })}</g>`;
+}
+/** Firmenlogo ins Schriftfeld eines Blatts setzen (statt des Firmennamens); nur Bilddaten als data:-Adresse, sonst bleibt das Blatt unverändert */
+export function logoEinsetzen(svg, url) {
+  const u = String(url || ''); if (!/^data:image\/(png|jpe?g|gif|webp|svg\+xml);base64,[A-Za-z0-9+/=]+$/.test(u)) return svg;
+  return String(svg).replace(/<!--bsb-logo-->[\s\S]*?<!--\/bsb-logo-->/g, `<image x="${BLATT.b - 28 - 89}" y="915" width="86" height="30" preserveAspectRatio="xMidYMid meet" href="${esc(u)}"/>`);
 }
 // ---- Blatt „Allgemein“: Peripherie je Zentrale als Baum (Tiefe 1 rechts der Zentrale, tiefere Geräte eingerückt darunter)
 const istZ = k => k.rolle === 'zentrale';
@@ -271,14 +345,8 @@ function peripherieSvg(k, x, y, m) {
   return `<g class="geraet rolle-${esc(k.rolle)}" data-id="${esc(k.id)}"><title>${esc(titelText(k))}</title>${o}</g>`;
 }
 function allgemeinBlaetter(bild) {
-  const Z = bild.knoten.filter(istZ), N = bild.knoten.filter(k => !k.ring && !istZ(k)), K = bild.kanten.filter(k => !k.ring), nach = id => bild.knoten.find(k => k.id === id);
-  const eltern = new Map(), tiefe = new Map(), kinder = new Map(), baumKanten = new Set(), offen = new Set(N.map(k => k.id));
-  const paar = (a, b) => K.filter(k => (k.von === a && k.nach === b) || (k.von === b && k.nach === a));
-  let front = Z.map(z => z.id); Z.forEach(z => tiefe.set(z.id, 0));
-  while (front.length) { const neu = [];
-    for (const id of front) for (const k of K) { const o = k.von === id ? k.nach : k.nach === id ? k.von : null; if (o && offen.has(o)) { offen.delete(o); eltern.set(o, id); tiefe.set(o, tiefe.get(id) + 1); (kinder.get(id) || kinder.set(id, []).get(id)).push(o); neu.push(o); } }
-    front = neu; }
-  if (Z.length) for (const id of offen) { eltern.set(id, Z[0].id); tiefe.set(id, 1); (kinder.get(Z[0].id) || kinder.set(Z[0].id, []).get(Z[0].id)).push(id); }
+  const Z = bild.knoten.filter(istZ), K = bild.kanten.filter(k => !k.ring), nach = id => bild.knoten.find(k => k.id === id), LUECKE = 30;
+  const { eltern, kinder, tiefe } = baum(bild), baumKanten = new Set(), paar = (a, b) => K.filter(k => (k.von === a && k.nach === b) || (k.von === b && k.nach === a));
   for (const [kind, el] of eltern) for (const k of paar(kind, el)) baumKanten.add(k.id);
   // Geräte je Zentrale in Zeichenreihenfolge; Bänder über Folgeblätter fortsetzen, wenn der Platz nicht reicht (Review 11.12.2026)
   const blaetter = []; let akt = null, y = OBEN;
@@ -290,27 +358,33 @@ function allgemeinBlaetter(bild) {
       const band = { z, y, slots: [], fort: !erst }; let sy = y + 34;
       while (rest.length) { const q = rest[0], grenze = q.t === 1 && !(q.k.ports || []).length ? UNTEN - 14 : 896;   // eingerückte Geräte und Module nicht ins Schriftfeld
         if (sy + q.m.h > grenze && (band.slots.length || y > OBEN)) break;
-        band.slots.push({ ...q, y: sy }); sy += q.m.h + 40; rest.shift(); }
+        band.slots.push({ ...q, y: sy }); sy += q.m.h + LUECKE; rest.shift(); }
       if (!band.slots.length && rest.length) { akt = null; continue; }    // hier passt nichts mehr: neues Blatt (dort wird mindestens ein Gerät gesetzt)
-      band.h = Math.min(UNTEN - y, Math.max(306, sy - y - 8)); akt.baender.push(band); y += band.h + 15; erst = false;
+      band.ende = sy; band.h = Math.min(UNTEN - y, Math.max(306, sy - y - 4)); akt.baender.push(band); y += band.h + 15; erst = false;
       if (!rest.length) break;
       akt = null;
     }
+    const P = z.ports || [];                                             // Ein-/Ausgänge direkt an der Zentrale: unter ihren Geräten
+    if (P.length) { let bd = akt.baender.at(-1); const hoch = P.length * 16 + 14;
+      if (bd.ende + hoch > UNTEN - 14 && bd.slots.length) { neuesBlatt(); bd = { z, y, slots: [], fort: true, ende: y + 34, h: 306 }; akt.baender.push(bd); }
+      bd.ports = bd.ende + 6; bd.h = Math.min(UNTEN - bd.y, Math.max(bd.h, bd.ports + hoch - bd.y)); y = bd.y + bd.h + 15; }
   }
   if (!blaetter.length) blaetter.push({ baender: [] });
-  const lagen = blaetter.map(bl => { const pos = new Map(); for (const b of bl.baender) { pos.set(b.z.id, { x: ZX, y: b.y, b: ZB, h: b.h }); for (const q of b.slots) pos.set(q.k.id, { x: Math.min(1290, PX + (q.t - 1) * EINZUG), y: q.y, b: q.m.b, h: q.m.h }); } return pos; });
+  const lagen = blaetter.map(bl => { const pos = new Map(); for (const b of bl.baender) { pos.set(b.z.id, { x: ZX, y: b.y, b: ZB, h: b.h }); for (const q of b.slots) pos.set(q.k.id, { x: PX + (Math.min(q.t, 3) - 1) * EINZUG, y: q.y, b: q.m.b, h: q.m.h }); } return pos; });   // ab der vierten Ebene senkrecht untereinander (lange Ketten bleiben im Rahmen)
   const wo = new Map(); lagen.forEach((pos, i) => { for (const id of pos.keys()) if (!wo.has(id)) wo.set(id, i); });
   const kurzName = id => { const k = nach(id); return kurz(!k ? id : istZ(k) ? zLabel(k) || k.name || 'Zentrale' : k.name || k.typ || k.id, 20); };
   return blaetter.map((bl, bi) => {
     const pos = lagen[bi]; let kab = '', ger = '', extra = 0, marken = 0;
     for (const b of bl.baender) {
       ger += zentraleSvg(b.z, b.y, b.h, b.fort ? ['(Fortsetzung)'] : []);
+      if (b.ports) ger += `<g class="zentrale-ports" data-id="${esc(b.z.id)}">${(b.z.ports || []).map((pt, i) => { const py = b.ports + 8 + i * 16, aus = pt.art === 'aus'; return `<g class="port port-${aus ? 'aus' : 'ein'}" color="#111"><path d="M${ZR} ${py}H${ZR + 44}" stroke="#111" stroke-width="1.3" fill="none"/>${aus ? pfeil(ZR + 44, py, 'r') : pfeil(ZR, py, 'l')}${tx(ZR + 52, py + 3, kurz(pt.text, 70), { g: 9 })}</g>`; }).join('')}</g>`;
       for (const q of b.slots) { const p = pos.get(q.k.id), el = eltern.get(q.k.id), e = pos.get(el), cy = p.y + p.h / 2, n = q.kab.length;
         ger += peripherieSvg(q.k, p.x, p.y, q.m);
         q.kab.forEach((k, j) => { const ky = cy + (j - (n - 1) / 2) * 16, lab = [k.kabel, k.text].filter(Boolean).join(' · '), f = farbeVon(k);
           if (q.t === 1) kab += kabelSvg(k, `M${ZR} ${ky}H${p.x}`, `${tx(ZR + 12, ky - 3.5, kurz(lab, 70), { g: 8, f })}${q.k.rolle === 'versorgung' ? (k.von === q.k.id ? pfeil(ZR, ky, 'l') : pfeil(p.x, ky, 'r')) : ''}`);
           else { const unten = zweiZeilen(k.text || '', 30).map((zl, zi) => tx((e ? e.x + 12 + j * 9 : p.x - 84) + 6, ky + 10 + zi * 9, zl, { g: 8, f })).join('');
-            if (e) { const vx = e.x + 12 + j * 9; kab += kabelSvg(k, `M${vx} ${e.y + e.h}V${ky}H${p.x}`, tx(vx + 6, ky - 3.5, kurz(k.kabel || '', 30), { g: 8, f }) + unten); }
+            if (e && q.t >= 4 && e.x === p.x) { const vx = e.x + e.b / 2 + (j - (n - 1) / 2) * 8; kab += kabelSvg(k, `M${vx} ${e.y + e.h}V${p.y}`, tx(vx - 6, (e.y + e.h + p.y) / 2 + 3, kurz(lab, 40), { g: 8, a: 'end', f })); }
+            else if (e) { const vx = e.x + 12 + j * 9; kab += kabelSvg(k, `M${vx} ${e.y + e.h}V${ky}H${p.x}`, tx(vx + 6, ky - 3.5, kurz(k.kabel || '', 30), { g: 8, f }) + unten); }
             else kab += kabelSvg(k, `M${p.x - 84} ${ky}H${p.x}`, `${pfeil(p.x - 84, ky, 'l')}${tx(p.x - 4, ky - 3.5, `${kurzName(el)} · Blatt-Nr. ${(wo.get(el) ?? 0) + 1}`, { g: 8, a: 'end', f: '#111' })}${unten}`); } });   // Elterngerät steht auf einem anderen Blatt
       }
     }
@@ -332,33 +406,39 @@ function allgemeinBlaetter(bild) {
 // ---- Ringblätter
 /** Höhe eines Ein-/Ausgangs am Ringteilnehmer (Kommentar auf bis zu zwei Zeilen) */
 const portHoehe = p => 13 + Math.max(0, zweiZeilen(p.text, 24).length - 1) * 8;
+const portsH = (k, aus) => (k?.ports || []).filter(p => (p.art === 'aus') === aus).reduce((h, p) => h + portHoehe(p), 0);
+const portZeile = (p, x, py) => { const aus = p.art === 'aus'; return `<g class="port port-${aus ? 'aus' : 'ein'}" color="#111"><path d="M${x} ${py}H${x + 18}" stroke="#111" stroke-width="1.3" fill="none"/>${aus ? pfeil(x + 18, py, 'r') : pfeil(x, py, 'l')}${zweiZeilen(p.text, 24).map((zl, i) => tx(x + 23, py + 3 + i * 8, zl, { g: 7 })).join('')}</g>`; };
+/** Ringteilnehmer: Melder nur mit MG/Nr. unter dem Symbol; andere Geräte zusätzlich mit Bezeichnung darüber. Eingänge über dem Symbol
+ *  (Pfeil zum Gerät), Ausgänge darunter (Pfeil vom Gerät), je mit Kommentar. */
 function ringGeraetSvg(k, cx, cy) {
-  const doppelt = k.mg != null && [`gruppe${k.mg}/${k.nr ?? ''}`, `mg${k.mg}/${k.nr ?? ''}`].includes(String(k.name || '').toLowerCase().replace(/\s+/g, ''));   // z. B. Hekatron: „Gruppe 206/1“ steht schon unter dem Symbol
-  const N = doppelt ? [] : zweiZeilen(k.name || '', 19), st = (k.stapel || []).length > 1, P = k.ports || [];
-  const lab = st ? k.stapel.map(x => x.mg ? `${x.mg}/${x.nr ?? ''}` : x.adresse || '').filter(Boolean).join(' + ') : k.mg ? `${k.mg}/${k.nr ?? ''}` : (k.adresse != null && k.adresse !== '' ? String(k.adresse) : '');
-  let o = N.map((n, i) => tx(cx, cy - SY / 2 - 6 - (N.length - 1 - i) * 10, n, { g: 8, a: 'middle' })).join('') + symbolSvg(k, cx, cy) + (st ? tx(cx + SY / 2 + 2, cy - SY / 2 + 2, `+${k.stapel.length - 1}`, { g: 8, f: '#555' }) : '') + tx(cx, cy + SY / 2 + 13, kurz(lab, 20), { g: 9.5, a: 'middle' });
-  if (P.length) { const x = cx - SY / 2; let py = cy + SY / 2 + 22, teile = '';
-    for (const p of P) { const Zl = zweiZeilen(p.text, 24), aus = p.art === 'aus'; teile += `<g class="port port-${aus ? 'aus' : 'ein'}" color="#111"><path d="M${x} ${py}H${x + 18}" stroke="#111" stroke-width="1.3" fill="none"/>${aus ? pfeil(x + 18, py, 'r') : pfeil(x, py, 'l')}${Zl.map((zl, i) => tx(x + 23, py + 3 + i * 8, zl, { g: 7 })).join('')}</g>`; py += portHoehe(p); }
-    o += `<path d="M${x} ${cy + SY / 2}V${py - portHoehe(P.at(-1))}" stroke="#111" stroke-width="1.3" fill="none"/>${teile}`; }
+  const doppelt = k.mg != null && [`gruppe${k.mg}/${k.nr ?? ''}`, `mg${k.mg}/${k.nr ?? ''}`].includes(String(k.name || '').toLowerCase().replace(/\s+/g, ''));
+  const P = k.ports || [], E = P.filter(p => p.art !== 'aus'), A = P.filter(p => p.art === 'aus'), hE = portsH(k, false), x = cx - SY / 2, st = (k.stapel || []).length > 1;
+  const N = k.rolle === 'melder' || doppelt ? [] : zweiZeilen(k.name || '', 19);
+  const lab = st ? k.stapel.map(q => q.mg ? `${q.mg}/${q.nr ?? ''}` : q.adresse || '').filter(Boolean).join(' + ') : k.mg ? `${k.mg}/${k.nr ?? ''}` : (k.adresse != null && k.adresse !== '' ? String(k.adresse) : '');
+  let o = N.map((n, i) => tx(cx, cy - SY / 2 - 6 - (hE ? hE + 2 : 0) - (N.length - 1 - i) * 10, n, { g: 8.5, a: 'middle' })).join('') + symbolSvg(k, cx, cy) + (st ? tx(cx + SY / 2 + 2, cy - SY / 2 + 2, `+${k.stapel.length - 1}`, { g: 8, f: '#555' }) : '') + tx(cx, cy + SY / 2 + 14, kurz(lab, 18), { g: 11, a: 'middle' });
+  if (E.length) { let py = cy - SY / 2 - hE + 4, teile = ''; const y0 = py; for (const p of E) { teile += portZeile(p, x, py); py += portHoehe(p); } o += `<path d="M${x} ${cy - SY / 2}V${y0}" stroke="#111" stroke-width="1.3" fill="none"/>${teile}`; }
+  if (A.length) { let py = cy + SY / 2 + 24, teile = '', yl = py; for (const p of A) { teile += portZeile(p, x, py); yl = py; py += portHoehe(p); } o += `<path d="M${x} ${cy + SY / 2}V${yl}" stroke="#111" stroke-width="1.3" fill="none"/>${teile}`; }
   return `<g class="geraet rolle-${esc(k.rolle)}" data-id="${esc(k.id)}"><title>${esc(titelText(k))}</title>${o}</g>`;
 }
-const kabelLabel = (k, x, y, a = 'middle') => kabelZeilen(k.kabel).map((z, i) => tx(x, y + i * 8, z, { g: 7, a, f: farbeVon(k) })).join('');
+const kabelLabel = (k, x, y, a = 'middle') => kabelZeilen(k.kabel).map((z, i) => tx(x, y + i * 8.5, z, { g: 7.5, a, f: farbeVon(k) })).join('');
 const gleichesKabel = (a, b) => a && b && a.kabel === b.kabel && (a.farbe || '') === (b.farbe || '') && linieVon(a) === linieVon(b);
 function ringBlaetter(bild) {
   const K = new Map(bild.knoten.map(k => [k.id, k])), ein = new Map(), rueck = new Map();
   for (const k of bild.kanten) if (k.ring) { if (k.rueck) rueck.set(k.ring, k); else ein.set(k.nach, k); }
   const blaetter = [], Z = bild.knoten.filter(istZ);
-  const zeilenH = ids => 128 + Math.max(0, ...ids.map(id => (K.get(id)?.ports || []).reduce((h, p) => h + portHoehe(p), 0)));
   for (const z of Z) {
     const R = (bild.ringe || []).filter(r => zentraleVon(bild, r.id) === z.id); let akt = null, y = OBEN;
     const neu = () => { akt = { z, teile: [] }; blaetter.push(akt); y = OBEN; };
     for (const r of R) {
-      const ids = r.teilnehmer.filter(id => K.has(id)), reihen = []; for (let i = 0; i < ids.length; i += RN) reihen.push(ids.slice(i, i + RN));
-      if (!reihen.length) reihen.push([]);
-      const H = reihen.map(zeilenH), ganz = H.reduce((a, b) => a + b, 0) + 30;
+      const ids = r.teilnehmer.filter(id => K.has(id)), reihen = [];
+      for (const id of ids) { const a = String(K.get(id).abschnitt || '').trim(); let l = reihen.at(-1);   // neue Reihe: voll oder Abschnitt (z. B. Geschoss) beginnt
+        if (!l || l.ids.length >= RN || (a && l.ids.length)) { l = { ids: [], abschnitt: '' }; reihen.push(l); } if (a && !l.ids.length) l.abschnitt = a; l.ids.push(id); }
+      if (!reihen.length) reihen.push({ ids: [], abschnitt: '' });
+      for (const l of reihen) { l.up = Math.max(0, ...l.ids.map(id => portsH(K.get(id), false))) + (l.abschnitt ? 18 : 0); l.h = 128 + l.up + Math.max(0, ...l.ids.map(id => portsH(K.get(id), true))); }
+      const ganz = reihen.reduce((a, l) => a + l.h, 0) + 30;
       if (!akt || (y > OBEN && y + ganz > 900)) neu();
-      let teil = { r, y, reihen: [], erster: true, letzter: false, ab: 0 }; akt.teile.push(teil);
-      reihen.forEach((ri, i) => { if (teil.reihen.length && y + H[i] > 900) { neu(); teil = { r, y, reihen: [], erster: false, letzter: false, ab: i * RN }; akt.teile.push(teil); } teil.reihen.push({ ids: ri, h: H[i], y }); y += H[i]; });
+      let teil = { r, reihen: [], erster: true, letzter: false, ab: 0 }, n = 0; akt.teile.push(teil);
+      for (const l of reihen) { if (teil.reihen.length && y + l.h > 900) { neu(); teil = { r, reihen: [], erster: false, letzter: false, ab: n }; akt.teile.push(teil); } teil.reihen.push({ ...l, y }); y += l.h; n += l.ids.length; }
       teil.letzter = true; y += 30;
     }
   }
@@ -366,17 +446,21 @@ function ringBlaetter(bild) {
     let kab = '', ger = '';
     for (const t of bl.teile) {
       const r = t.r, rname = r.nr != null ? `Ring ${r.nr}` : `Ring ${String(r.id).split('|')[1] ?? r.name ?? ''}`, alle = bild.ringe.find(x => x.id === r.id).teilnehmer.filter(id => K.has(id));
-      let vor = null, vorK = null, gi = t.ab;
+      let vor = null, vorK = null, gi = t.ab, lr = true;
       t.reihen.forEach((reihe, ri) => {
-        const lr = ri % 2 === 0, cy = reihe.y + 62, cxVon = i => RX0 + (lr ? i : RN - 1 - i) * RP;
+        lr = ri === 0 || reihe.abschnitt ? true : !lr;                    // Schlangenlinie; ein Abschnitt beginnt wieder links
+        const cy = reihe.y + 62 + reihe.up, cxVon = i => RX0 + (lr ? i : RN - 1 - i) * RP;
+        if (reihe.abschnitt) ger += `<g class="abschnitt"><path d="M${ZR + 74} ${reihe.y + 6}H1440" stroke="#555" stroke-width="1" stroke-dasharray="2 4" fill="none"/>${tx(1440, reihe.y + 21, kurz(reihe.abschnitt, 40), { g: 12, a: 'end' })}</g>`;
         reihe.ids.forEach((id, i) => { const k = K.get(id), cx = cxVon(i), e = ein.get(id), s = lr ? 1 : -1, xin = cx - s * SY / 2; ger += ringGeraetSvg(k, cx, cy);
           const ef = e || { id: 'x' + id, kabel: '', art: 'ring', ring: r.id }, komm = ef.text ? kurz(ef.text, 22) : '', KZ = zweiZeilen(ef.text || '', 20), zeig = !gleichesKabel(ef, vorK);
           if (gi === 0) kab += kabelSvg(ef, `M${ZR} ${cy}H${xin}`, `${tx(ZR + 8, cy - 5, kurz([ef.kabel, ef.text].filter(Boolean).join(' · '), 30), { g: 7.5, f: farbeVon(ef) })}`);
-          else if (!vor) kab += kabelSvg(ef, `M${ZR + 30} ${cy}H${xin}`, `${pfeil(ZR + 30, cy, 'l')}${tx(ZR + 30, cy - 6, `Blatt-Nr. ${bi + bild._ab}`, { g: 8.5, f: '#111' })}${kabelLabel(ef, ZR + 96, cy + 11)}`);
+          else if (!vor) kab += kabelSvg(ef, `M${ZR + 30} ${cy}H${xin}`, `${pfeil(ZR + 30, cy, 'l')}${tx(ZR + 30, cy - 6, `Blatt-Nr. ${bi + bild._ab}`, { g: 8.5, f: '#111' })}${kabelLabel(ef, ZR + 96, cy + 11)}${komm ? tx(ZR + 96, cy + 30, komm, { g: 7, a: 'middle', f: farbeVon(ef) }) : ''}`);
+          else if (i === 0 && cx !== vor.cx) { const xo = vor.cx + vor.s * (SY / 2 + 26) + (vor.s > 0 ? 2.2 * vor.weit : 0), ym = reihe.y - 2, xl = cx - s * 58;   // Reihe endet nicht über dem Anfang der nächsten (Abschnitt): zwischen den Reihen zurückführen
+            kab += kabelSvg(ef, `M${vor.cx + vor.s * SY / 2} ${vor.cy}H${xo}V${ym}H${xl}V${cy}H${xin}`, `${kabelLabel(ef, xl - s * 5, (ym + cy) / 2 - 2, s > 0 ? 'end' : 'start')}${komm ? tx(xl - s * 5, (ym + cy) / 2 + 16, komm, { g: 7, a: s > 0 ? 'end' : 'start', f: farbeVon(ef) }) : ''}`); }
           else if (i === 0) { const xt = vor.cx + (lr ? -58 : 58 + vor.weit); kab += kabelSvg(ef, `M${vor.cx + (lr ? -1 : 1) * SY / 2} ${vor.cy}H${xt}V${cy}H${xin}`, `${kabelLabel(ef, xt + (lr ? -5 : 5), (vor.cy + cy) / 2 - 2, lr ? 'end' : 'start')}${komm ? tx(xt + (lr ? -5 : 5), (vor.cy + cy) / 2 + 16, komm, { g: 7, a: lr ? 'end' : 'start', f: farbeVon(ef) }) : ''}`); }
           else kab += kabelSvg(ef, `M${vor.cx + s * SY / 2} ${cy}H${xin}`, `${zeig ? kabelLabel(ef, (vor.cx + cx) / 2, cy + 11) : ''}${KZ.map((zl, zi) => tx((vor.cx + cx) / 2, cy - 5 - (KZ.length - 1 - zi) * 8, zl, { g: 7, a: 'middle', f: farbeVon(ef) })).join('')}`);
-          vor = { cx, cy, s, id, weit: (k.ports || []).length ? 20 : 0 }; vorK = ef; gi++; });
-        if (ri === 0) { ger += tx(ZR + 8, cy + 17, rname, { g: 11.5, w: 1 }); if (r.sicher === false && t.erster) ger += tx(ZR + 8, cy + 29, 'Adressreihenfolge', { g: 7, f: '#b26a00' }) + tx(ZR + 8, cy + 37, 'gilt als Topologie', { g: 7, f: '#b26a00' }); }
+          vor = { cx, cy, s, id, weit: (k.ports || []).some(pt => pt.art === 'aus') ? 20 : 0 }; vorK = ef; gi++; });
+        if (ri === 0) { ger += `<g class="ringname" data-ring="${esc(r.id)}"><title>Ring ${esc(r.nr ?? '')}: Zentrale und Nummer ändern</title>${tx(ZR + 8, cy + 17, rname, { g: 11.5, w: 1 })}</g>`; if (r.sicher === false && t.erster) ger += tx(ZR + 8, cy + 29, 'Adressreihenfolge', { g: 7, f: '#b26a00' }) + tx(ZR + 8, cy + 37, 'gilt als Topologie', { g: 7, f: '#b26a00' }); }
       });
       const lz = t.reihen.at(-1), ende = vor && vor.id === alle.at(-1), rk = rueck.get(r.id);
       if (vor && t.letzter && ende && rk) { const yb = lz.y + lz.h - 18, xo = vor.cx + vor.s * (SY / 2 + 26) + (vor.s > 0 ? 2.2 * vor.weit : 0); kab += kabelSvg(rk, `M${vor.cx + vor.s * SY / 2} ${vor.cy}H${xo}V${yb}H${ZR}`, tx(ZR + 8, yb - 5, kurz([rk.kabel, rk.text].filter(Boolean).join(' · '), 60), { g: 7.5, f: farbeVon(rk) })); }
