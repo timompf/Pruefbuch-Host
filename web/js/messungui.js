@@ -15,17 +15,17 @@ export function messMaengel(pid) {
   return messpunkte(pid, 'schall').filter(m => { const b = bewertung(m); return b && !b.ok && !(m.ueberschrieben && String(m.bem || '').trim()); })
     .map(m => ({ text: `Schallpegel zu gering bzw. unzulässig: Messpunkt ${m.nr}${m.ort ? ' (' + m.ort + ')' : ''} – ${bewertung(m).gruende.join('; ')}`, bezug: { typ: 'frei', label: 'Schallmessung' } }));
 }
-const markerVon = (aid, nr) => { for (const pl of liste('plan', p => p.anlage === aid && !p.kopieVon)) { const m = liste('marker', x => x.plan === pl.id && x.ebene === 'messpunkt' && String(x.nr) === String(nr) && (!x.pruefung || x.pruefung === PID))[0]; if (m) return m; } return null; };
+const markerVon = (aid, nr, art = '') => { for (const pl of liste('plan', p => p.anlage === aid && !p.kopieVon)) { const m = liste('marker', x => x.plan === pl.id && (x.art || x.ebene) === 'messpunkt' && String(x.nr) === String(nr) && (!x.pruefung || x.pruefung === PID) && (!art || (x.mart || 'schall') === art))[0]; if (m) return m; } return null; };
 
 export function messAnsicht(el, pid) {
   PID = pid; const p = hol(pid), a = hol(p.anlage), L = messpunkte(pid, MS.art), ed = F.darf(1) && p.status === 'laufend';
   const st = MS.art === 'stipa' ? ME.bewerteStipa(L.filter(m => String(m.sti ?? '') !== '')) : null;
   const gruppen = MS.gruppiert ? [...new Set(L.map(m => m.bereich || ''))].sort() : [null];
-  const zeile = m => { const b = bewertung(m), mk = markerVon(a.id, m.nr);
+  const zeile = m => { const b = bewertung(m), mk = markerVon(a.id, m.nr, m.art);
     return `<tr id="mp-${esc(m.nr)}" data-mp="${m.id}" class="${MS.markiert === String(m.nr) ? 'markiert' : ''} ${b ? (gilt(m) ? '' : 'warn') : ''}"><td><b>${esc(m.nr)}</b></td><td>${esc(m.ort || '')}</td><td>${esc(m.etage || '')}</td><td>${esc(m.bereich || '')}</td>
       ${MS.art === 'schall' ? `<td>${m.schlaf ? 'ja' : ''}</td><td>${esc(m.ruhe ?? '')}</td><td>${esc(m.alarm ?? '')}</td>` : `<td>${esc(m.sti ?? '')}</td>`}
       <td>${b ? (b.ok ? '<span class="marke gruen">bestanden</span>' : m.ueberschrieben && m.bem ? '<span class="marke gelb">überschrieben</span>' : `<span class="marke rot" title="${esc(b.gruende.join('; '))}">nicht bestanden</span>`) : '<span class="mut">–</span>'}${m.bem ? `<br><small class="mut">${esc(m.bem)}</small>` : ''}</td>
-      <td class="aktionen"><button class="b mini" data-a="mpPlan" data-nr="${esc(m.nr)}">${mk ? 'Auf Plan zeigen' : 'Auf Plan setzen'}</button>${ed ? `<button class="b mini" data-a="mpBearb" data-id="${m.id}">Bearbeiten</button>` : ''}</td></tr>`; };
+      <td class="aktionen"><button class="b mini" data-a="mpPlan" data-nr="${esc(m.nr)}" data-art="${esc(m.art)}">${mk ? 'Auf Plan zeigen' : 'Auf Plan setzen'}</button>${ed ? `<button class="b mini" data-a="mpBearb" data-id="${m.id}">Bearbeiten</button>` : ''}</td></tr>`; };
   el.innerHTML = `<div class="titelzeile"><h2>Schallmessung</h2>${ed ? `<button class="b primaer" data-a="mpNeu">＋ Messpunkt</button>` : ''}</div>
     <div class="werkzeug"><span>Messart:</span>${[['schall', 'Schallpegel'], ['stipa', 'STIPA (Sprachverständlichkeit)']].map(([k, t]) => `<label class="radio"><input type="radio" name="msart" value="${k}" data-c="mpArt" ${MS.art === k ? 'checked' : ''}> ${t}</label>`).join('')}<label class="check"><input type="checkbox" data-c="mpGruppe" ${MS.gruppiert ? 'checked' : ''}> nach Alarmierungsbereich gruppieren</label></div>
     <p class="mut klein">${MS.art === 'schall' ? 'Bewertung: Alarm ≥ 65 dB(A), Schlafraum ≥ 75 dB(A), mindestens 10 dB(A) über dem Ruhepegel, unter 120 dB(A). Überschreiben nur mit Bemerkung; ein zu geringer Pegel wird beim Abschluss ein Mangel.' : 'Bewertung: je Punkt STI ≥ 0,45; der Mittelwert über die gesamte Messung muss über 0,5 liegen (genau 0,50 reicht nicht).'}</p>
@@ -58,14 +58,14 @@ A.mpNeu = () => mpDialog(null);
 A.mpBearb = el => mpDialog(el.dataset.id);
 /** Klick auf eine Zeile: zum Marker springen bzw. auf einem Plan setzen (gleiche Nummer) */
 A.mpPlan = async el => {
-  const p = hol(PID), nr = el.dataset.nr, mk = markerVon(p.anlage, nr), PE = await import('./planeditor.js');
+  const p = hol(PID), nr = el.dataset.nr, mk = markerVon(p.anlage, nr, el.dataset.art), PE = await import('./planeditor.js');
   const zurueck = `#/ibn/${PID}/schallmessung`;
   if (mk) { location.hash = `#/plan/${mk.plan}?marker=${mk.id}&zurueck=${encodeURIComponent(zurueck)}`; return; }
   const P = PE.planeVon(p.anlage);
   if (!P.length) { toast('Für diese Anlage gibt es noch keinen Plan. Lege ihn im Reiter „Pläne“ an (auch ein leerer Grundriss genügt).', 'fehler'); return; }
   const pl = P.length === 1 ? P[0].id : await dialog('Plan wählen', felder([['plan', 'Plan', 'wahl', { werte: P.map(x => [x.id, x.name]), pflicht: true }]], {}, 'mpp-'), { okText: 'Weiter', beiOk: d => { pflicht(d); return lesen(d).plan; } });
   if (!pl) return;
-  PE.messpunktSetzen({ nr, pruefung: PID });
+  PE.messpunktSetzen({ nr, pruefung: PID, art: el.dataset.art || '' });
   location.hash = `#/plan/${pl}?zurueck=${encodeURIComponent(zurueck)}`;
 };
 /** Sprung vom Marker zur Zeile der Liste */

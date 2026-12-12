@@ -122,6 +122,8 @@ export const MELDERTYPEN = [
   ['FM', 'Flammenmelder', 1], ['GAS', 'Gasmelder', 1], ['FUNK', 'Funkenmelder', 1], ['VID', 'Videobasierter Brandmelder', 1],
   ['SONST', 'Sonstiger automatischer Melder', 1], ['DKM', 'Handfeuermelder (Druckknopfmelder)', 0], ['FSE', 'Freischaltelement', 0],
   ['TM', 'Technischer Melder (Sprinkler, Strömung, Druck)', 0]];
+/** Meldertypen in Gruppen für Auswahllisten (Liste 12.12.2026) */
+export const melderTypGruppen = () => [{ name: 'Automatische Melder', werte: MELDERTYPEN.filter(m => m[2]).map(([k, t]) => [k, t]) }, { name: 'Handfeuermelder, Freischaltelement, technische Melder', werte: MELDERTYPEN.filter(m => !m[2]).map(([k, t]) => [k, t]) }];
 export const melderTypName = k => (MELDERTYPEN.find(x => x[0] === k) || [k, k || '–'])[1];
 export const istAuto = k => (MELDERTYPEN.find(x => x[0] === k) || [0, 0, 1])[2] === 1;
 // „Prüfen nicht möglich“ ist ein Prüfergebnis, keine Mangelart (wie im Service Assistant ab v79)

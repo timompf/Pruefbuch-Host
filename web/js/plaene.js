@@ -1,7 +1,18 @@
 // BMA Servicebuch – Marker auf Plänen (seit 1.7.0, Spec 3). Rein, ohne Imports.
 // Ebenen: melder (mit Melder verknüpft: Meldegruppe/Nummer), messpunkt, notiz. Koordinaten relativ zur Seite (0…1).
 // Darstellung je Marker: symbol (Symbol des Meldertyps) · ring (Ring mit Nummer) · original (Farbe des Originals, kein Statuscode).
-export const ZUSATZ = [['', '–'], ['zd', 'ZD Zwischendecke'], ['zb', 'ZB Zwischenboden'], ['db', 'Doppelboden']];
+export const ZUSATZ = [['', '–'], ['zd', 'ZD Zwischendecke'], ['zb', 'ZB Zwischenboden']];   // „Doppelboden“ ist seit der Liste vom 12.12.2026 nicht mehr wählbar
+/** Name eines Zusatzes – auch für Marker aus früheren Versionen (db) */
+export const zusatzName = z => (ZUSATZ.find(x => x[0] === z) || [0, { db: 'Doppelboden' }[z] || String(z || '').toUpperCase()])[1];
+/** Nächste freie Messpunkt-Nummer aus vorhandenen Messpunkten/Markern */
+export const messNr = L => String(Math.max(0, ...(L || []).map(m => +m.nr || 0)) + 1);
+export const MESSARTEN = { schall: 'Schallpegel', stipa: 'STIPA (Sprachverständlichkeit)' };
+/** Messwerte eines Messpunkts als kurzer Text (Tooltip, Beschriftung) */
+export function messText(m) {
+  const hat = v => v != null && String(v).trim() !== '';
+  if (m.mart === 'stipa' || m.art === 'stipa') return hat(m.sti) ? `STI ${m.sti}` : '';
+  return [hat(m.ruhe) ? `Ruhe ${m.ruhe}` : '', hat(m.alarm) ? `Alarm ${m.alarm}` : ''].filter(Boolean).join(' · ') + (hat(m.ruhe) || hat(m.alarm) ? ' dB(A)' : '');
+}
 export const EBENEN = { melder: 'Melder', messpunkt: 'Messpunkte', notiz: 'Notizen' };
 export const DARSTELLUNG = { symbol: 'Symbol des Meldertyps', ring: 'Nummer im Kreis', original: 'nur Farbpunkt (Plan zeigt das Symbol schon)' };
 const in01 = v => typeof v === 'number' && isFinite(v) && v >= 0 && v <= 1;
@@ -142,6 +153,11 @@ export const BHE = [
   ['RWA', 'Rauch- und Wärmeabzugszentrale', 'rwa'], ['ET', 'Entrauchungstableau', 'rwa'], ['LT', 'Lüftertaster', 'rwa'], ['M=', 'Gleichstrommotor', 'rwa'], ['M~', 'Wechselstrommotor', 'rwa'], ['BSK', 'Brandschutzklappe', 'rwa']];
 /** BHE-Kürzel zu den Meldertypen des Programms (für Legende und Auswahl) */
 const ALIAS = { ORM: 'RMO', 'O/T': 'OT', ION: 'RMI', T: 'WMD', TDM: 'WMD', TMM: 'WMM', RAS: 'ASR', LRM: 'RL', LWM: 'WLM', FM: 'FMM', DKM: 'NAM', FSE: 'FSE' };
+/** Symbole in Gruppen für Auswahllisten und das Auswahlfenster: zuerst die Meldertypen des Programms, dann die BHE-Gruppen (ohne Doppelte) */
+export function symbolGruppen(meldertypen = []) {
+  const hat = new Set(meldertypen.map(m => m[0]));
+  return [{ id: 'typen', name: 'Meldertypen', werte: meldertypen.map(([k, t]) => [k, t]) }, ...Object.entries(BHE_GRUPPEN).map(([g, name]) => ({ id: g, name, werte: BHE.filter(x => x[2] === g && !hat.has(x[0])).map(([k, t]) => [k, t]) })).filter(g => g.werte.length)];
+}
 export const bheKuerzel = typ => ALIAS[typ] || (BHE.some(x => x[0] === typ) ? typ : '');
 const txt = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const S_ = 'stroke="currentColor"', K = `fill="none" ${S_} stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"`;

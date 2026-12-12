@@ -23,4 +23,13 @@ const GW = BE.geraeteWahl({ netz: [{ id: 'n1', ort: 'BMZ' }], steuer: [{ id: 's1
 ok(GW.map(x => x[0]).join(' ') === 'netz:n1 steuer:s1 ssig:r1 gl:g1' && GW[1][1] === 'Aufzug – Aufzug' && GW[3][1] === '2 × Koppler', 'Geräte zur Zuordnung aus Netzteilen, Steuergruppen, Listen und Komponenten');
 ok(BE.geraeteNamen(GW, ['steuer:s1', 'weg:1', 'netz:n1']).join('|') === 'Aufzug – Aufzug|BMZ', 'Namen der zugeordneten Geräte, Entfallenes übergangen');
 
+// C – Pläne: Symbole in Gruppen, Zusatz ohne Doppelboden
+const PL = await import('../web/js/plaene.js');
+const SG = PL.symbolGruppen([['ORM', 'Optischer Rauchmelder'], ['DKM', 'Handfeuermelder']]);
+ok(SG[0].name === 'Meldertypen' && SG[0].werte.map(x => x[0]).join() === 'ORM,DKM' && SG.slice(1).map(g => g.name).join('|') === Object.values(PL.BHE_GRUPPEN).join('|'), 'Symbolgruppen: Meldertypen, dann die BHE-Gruppen');
+ok(SG.slice(1).every(g => g.werte.length && g.werte.every(x => x[0] !== 'ORM' && x[0] !== 'DKM')) && SG.flatMap(g => g.werte).length === 2 + PL.BHE.filter(x => !['ORM', 'DKM'].includes(x[0])).length, 'jedes Symbol steht in genau einer Gruppe');
+ok(!PL.ZUSATZ.some(z => /Doppelboden/.test(z[1])) && PL.zusatzName('db') === 'Doppelboden' && PL.zusatzName('zd') === 'ZD Zwischendecke', 'Zusatz „Doppelboden“ nicht mehr wählbar, an alten Markern weiter lesbar');
+ok(PL.messNr([{ nr: '1' }, { nr: 4 }, { nr: 'x' }]) === '5' && PL.messNr([]) === '1', 'nächste freie Messpunkt-Nummer');
+ok(PL.messText({ mart: 'schall', ruhe: '42', alarm: '78' }) === 'Ruhe 42 · Alarm 78 dB(A)' && PL.messText({ mart: 'stipa', sti: '0,52' }) === 'STI 0,52' && PL.messText({ mart: 'schall' }) === '', 'Messwerte als Text am Marker');
+
 console.log(`liste1212_test: ${n} Prüfungen bestanden`);
