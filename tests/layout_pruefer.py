@@ -75,4 +75,59 @@ def pruefe(pg):
 
 def befunde(e):
     """Anzahl der echten Befunde (Überlappung, Überlauf, abgeschnitten)."""
-    return len(e["ueber"]) + (1 if e["breit"] else 0) + len(e["abgeschnitten"]) + (len(e["raus"]) if e["dialog"] else 0)
+    return len(e["ueber"]) + (1 if e["breit"] else 0) + len(e["abgeschnitten"]) + (len(e["raus"]) if e["dialog"] else 0) + len(e.get("abst", []))
+
+
+
+# Abstände von Schaltflächen (12.12.2026): Knöpfe, die in einer Zeile nebeneinander stehen (gleicher Elternteil), sollen gleich hoch sein,
+# auf einer Linie stehen und gleiche Abstände haben; umbrochene Zeilen derselben Gruppe gleichen Zeilenabstand; kein Knopf klebt am Nachbarn.
+ABSTAND_JS = r"""
+() => {
+  const dlg = [...document.querySelectorAll('dialog[open]')].pop(), wurzel = dlg || document.body, out = [];
+  const sicht = el => el.checkVisibility ? el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }) : el.offsetParent !== null;
+  const name = el => { let n = el.tagName.toLowerCase(); if (el.id) n += '#' + el.id; else if (el.classList.length) n += '.' + [...el.classList].slice(0, 3).join('.'); return n; };
+  const txt = el => (el.innerText || el.value || el.title || el.getAttribute('aria-label') || '').trim().replace(/\s+/g, ' ').slice(0, 22);
+  const KN = 'button, a.b, input[type=submit], input[type=button], summary.b, label.b';
+  const gruppen = new Map();
+  for (const k of wurzel.querySelectorAll(KN)) {
+    if (!dlg && k.closest('dialog')) continue;
+    if (k.closest('svg, .mehr-liste, #menue-feld, .toast, table.matrix, .kalender, .kal, .monat, .wikitext') || !sicht(k)) continue;
+    const r = k.getBoundingClientRect(); if (r.width < 2 || r.height < 2) continue;
+    const p = k.parentElement; if (!gruppen.has(p)) gruppen.set(p, []); gruppen.get(p).push({ k, r });
+  }
+  for (const [p, L] of gruppen) {
+    if (L.length < 2) continue;
+    const zeilen = [];
+    for (const x of L.sort((a, b) => a.r.top - b.r.top || a.r.left - b.r.left)) { const m = x.r.top + x.r.height / 2; let z = zeilen.find(q => Math.abs(q.m - m) < Math.max(q.h, x.r.height) / 2); if (!z) { z = { m, h: x.r.height, L: [] }; zeilen.push(z); } z.L.push(x); }
+    const wo = `${name(p.parentElement || p)} > ${name(p)}`;
+    for (const z of zeilen) { z.L.sort((a, b) => a.r.left - b.r.left); if (z.L.length < 2) continue;
+      const hs = z.L.map(x => Math.round(x.r.height)), ms = z.L.map(x => Math.round(x.r.top + x.r.height / 2));
+      const gl = (a, b) => a.k.className === b.k.className && a.k.tagName === b.k.tagName;
+      for (let i = 1; i < z.L.length; i++) { const a = z.L[i - 1], b = z.L[i];
+        if (gl(a, b) && Math.abs(a.r.height - b.r.height) > 1.5) out.push(`HÖHE ${wo}: „${txt(a.k)}“ ${hs[i - 1]} / „${txt(b.k)}“ ${hs[i]}`);
+        if (Math.abs(ms[i] - ms[i - 1]) > 2) out.push(`LINIE ${wo}: „${txt(a.k)}“ / „${txt(b.k)}“ um ${Math.abs(ms[i] - ms[i - 1])} px versetzt`);
+        const g = b.r.left - a.r.right; if (g < 3.5 && g > -50 && !a.k.closest('.zoomwahl, .gruppe, .segment, .stepper, .paar, .umschalter')) out.push(`ENG ${wo}: „${txt(a.k)}“ | „${txt(b.k)}“ Abstand ${Math.round(g)} px`); }
+      // gleiche Abstände, wenn nichts anderes dazwischen steht (direkt benachbarte Knöpfe im DOM)
+      const gaps = []; for (let i = 1; i < z.L.length; i++) { const a = z.L[i - 1], b = z.L[i]; let n = a.k.nextSibling, rein = true; while (n && n !== b.k) { if (n.nodeType === 1 && sicht(n) || n.nodeType === 3 && n.textContent.trim()) { rein = false; break; } n = n.nextSibling; } if (rein && n === b.k) gaps.push(Math.round(b.r.left - a.r.right)); }
+      const st = getComputedStyle(p); if (gaps.length > 1 && Math.max(...gaps) - Math.min(...gaps) > 2 && !/space-between|space-around|space-evenly/.test(st.justifyContent) && !z.L.some(x => getComputedStyle(x.k).marginLeft === 'auto' || parseFloat(getComputedStyle(x.k).marginLeft) > 20)) out.push(`UNGLEICH ${wo}: Abstände ${gaps.join(', ')} px („${txt(z.L[0].k)}“ …)`);
+    }
+    if (zeilen.length > 1) { zeilen.sort((a, b) => a.m - b.m); for (let i = 1; i < zeilen.length; i++) { const o = Math.max(...zeilen[i - 1].L.map(x => x.r.bottom)), u = Math.min(...zeilen[i].L.map(x => x.r.top)); if (u - o < 3.5 && u - o > -6) out.push(`ZEILE ${wo}: umbrochene Knopfzeilen nur ${Math.round(u - o)} px auseinander („${txt(zeilen[i].L[0].k)}“)`); } }
+  }
+  // Knopf klebt direkt an Text/Feld davor oder am Kasten darunter
+  for (const k of wurzel.querySelectorAll(KN)) { if (!dlg && k.closest('dialog')) continue; if (!sicht(k) || k.closest('svg, .mehr-liste, #menue-feld, table.matrix, .kalender, .kal, .zoomwahl, td, th, .wikitext, .reiterleiste, nav')) continue;
+    const r = k.getBoundingClientRect(), v = k.previousElementSibling; if (!v || !sicht(v) || r.width < 2) continue; const q = v.getBoundingClientRect();
+    if (v.matches('input:not([type=checkbox]):not([type=radio]), select, textarea') && Math.abs((q.top + q.height / 2) - (r.top + r.height / 2)) < q.height / 2 && r.left - q.right < 3.5 && r.left - q.right > -4 && !k.closest('.paar, .gruppe')) out.push(`ENG ${name(k.parentElement)}: Feld | „${txt(k)}“ Abstand ${Math.round(r.left - q.right)} px`); }
+  return [...new Set(out)];
+}
+"""
+
+
+def abstaende(pg):
+    """Ungleichmäßige Schaltflächen der aktuellen Ansicht bzw. des obersten Dialogs → Liste von Texten."""
+    return pg.evaluate(ABSTAND_JS)
+
+
+def messen(pg):
+    """Layoutprüfung und Abstände der Schaltflächen in einem Ergebnis (Feld „abst“)."""
+    e = pruefe(pg); e["abst"] = abstaende(pg)
+    return e

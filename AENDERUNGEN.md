@@ -5,6 +5,20 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Vorgänge, Auftrag und Phasen aufgeräumt (Branch `fix/oberflaeche-aufgeraeumt`)
+Zweite Prüfung der Oberfläche (12.12.2026): alle Reiter der Vorgänge, der Auftrag mit allen Phasenarten und Abschnitten, eingeklappte Bereiche und Dialoge – am Handy und am PC.
+- **Abschnitte einer Phase am Handy:** „Zeiten“, „Material“ usw. waren abgeschnitten und nur durch Schieben erreichbar; der aktive Abschnitt konnte unsichtbar sein. Jetzt wandert, was nicht passt, nach „Mehr ▾“; der aktive Abschnitt steht immer in der Zeile (`leiste.js`).
+- **Auftrag › Übersicht:** die Karte „Verknüpft“ (＋ Vorgang) ist in der Liste „Phasen“ (＋ Phase) aufgegangen – beide zeigten dieselben Vorgänge und öffneten denselben Dialog. Die Phasenliste hat jetzt die Spalte Datum und bei mehreren Anlagen die Spalte Anlage; am Handy kompakte Karten (leere Angaben entfallen). Der Dialog heißt „Phase anlegen“ (`auftrag.js`, `auftragsbuch.js`).
+- **Bericht einer Phase:** Titel und Auftragszeile stehen nicht mehr doppelt unter dem Phasenkopf; die Liste der anderen Phasen unter „Folgeschritte“ entfällt dort (sie stehen in den Reitern), die Knöpfe „＋ Unterweisung“ usw. bleiben.
+- **Leere Kästen entfernt:** leere Schritt-Navigation in „Mängel“/„Abschluss“ einer Wartung im Auftrag (am PC nahm sie eine ganze Spalte), leere Melder-Matrix in „Prüfung der Melder“.
+- **Klärungsfall am Handy:** der lila Strich lief durch den ersten Buchstaben des Feldnamens.
+- **Karten am Handy neu geordnet:** Aufgaben (Ankreuzfeld und Titel in einer Zeile, Frist/Termin, Status und „bearbeiten“ in einer Zeile), Stunden und Material („×“ oben rechts statt eigener Zeile, leere Angaben entfallen), Aufmaß (drei Spalten), abzustellende Mängel der Wartung (Ort als Titel, „Abgestellt“ neben „Festgestellt“).
+- **Schaltflächen gleichmäßig:** drei Knöpfe einer Karte stehen in einer Zeile (bisher zwei und einer darunter); Kopfknöpfe am Handy mit der Hauptaktion zuerst („Abschließen“ über die volle Breite, „Löschen“ zuletzt); „＋ Auftrag“ steht wie in den anderen Reitern vor „Laufzettel einlesen“; Knöpfe in Tabellenzellen und im Fließtext (Einstellungen) haben beim Umbrechen gleiche Abstände; Aktionsknöpfe der Auftragsliste am PC gleich breit; Fußknöpfe der Dialoge mittig beschriftet.
+- **Einheitlich:** Stand „offen“ überall als gelbe Marke (Phasenkopf und Phasenliste waren blau, die Auftragsliste zeigte Text).
+- Kleinigkeiten: Marken („P-TAB“) brechen nicht mehr buchstabenweise um; lange Knopftexte trennen mit Trennstrich; Gruppenkopf der Melder-Matrix in einer Zeile; „Klick setzt:“ mit der Auswahl darunter; Felder der Inbetriebnahme und „Weiterer Punkt …“ am Handy über die volle Breite; Hinweis zum Anlegen unter statt über der Liste.
+- **Prüfung erweitert** (`tests/layout_pruefer.py`, `tests/layout_rundgang.py`): misst jetzt auch die Schaltflächen (gleiche Höhe, gleiche Linie, Abstände, umbrochene Zeilen), klappt eingeklappte Bereiche auf und besucht einen Auftrag mit allen Phasenarten samt Abschnitten.
+- **Nicht geändert:** die Knöpfe „Protokoll ansehen / Löschen / Abschließen“ eines Einsatzes stehen weiter nur im Abschnitt „Bericht“ (bei Inbetriebnahme und Wartung im Phasenkopf).
+
 ## Version 1.11.0 – Blockschaltbild, Plan-Editor, Layout
 
 Release vom 12.12.2026 (PRs #11–#19 zusammengeführt). Version in `server.py`, „Über“, `LIES MICH.txt` und `web/sw.js` STAND auf 1.11.0.
