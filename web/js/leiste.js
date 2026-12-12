@@ -42,6 +42,7 @@ export function einpassen(el) {
     const x = [...E].reverse().find(y => !y.classList.contains('aktiv')) || E.at(-1);
     const pl = document.createComment('lp'); x.replaceWith(pl); platz.set(x, pl); liste.prepend(x);
   }
+  if (liste.children.length && offenMerk && offenMerk.hash === location.hash && offenMerk.i === stelle(el)) d.open = true;   // war vor dem Neuzeichnen offen
   if (!liste.children.length) zuruecksetzen(el);
   else if (zuBreit(el)) {      // aktiver Eintrag allein zu lang (z. B. „Externe Ansteuerungen / Brandfallsteuerung · 5 offen“): mit „…“ kürzen, voller Name als Tooltip
     el.classList.add('kuerzen'); for (const x of el.querySelectorAll(EINTRAG)) if (!x.title) x.title = x.textContent.trim();
@@ -49,6 +50,13 @@ export function einpassen(el) {
   stand.set(el, kennung(el));
 }
 let lauf = 0, beob = null;
+// Offenes „Mehr“ über ein Neuzeichnen hinweg (12.12.2026): der Abgleich zeichnet die Seite im Hintergrund neu, die Leiste entsteht neu und
+// „Mehr“ war zu. Gemerkt wird, welche Leiste (Stelle in der Seite) auf welcher Seite offen ist; Schließen (Klick, Esc) oder Seitenwechsel löscht es.
+let offenMerk = null;
+const stelle = el => [...document.querySelectorAll(AUSWAHL)].indexOf(el);
+document.addEventListener('toggle', e => { const d = e.target; if (!d.matches?.('details.mehr.auto') || !d.isConnected) return;
+  offenMerk = d.open ? { hash: location.hash, i: stelle(d.parentElement) } : null; }, true);
+addEventListener('hashchange', () => { offenMerk = null; });
 export function allesEinpassen(wurzel = document) { for (const el of wurzel.querySelectorAll(AUSWAHL)) einpassen(el); }
 /** Betrifft eine Änderung eine Leiste (in ihr, oder eine neue Leiste)? Fremde Änderungen (Toast, Wechselleiste) zählen nicht */
 const betrifft = R => R.some(r => {

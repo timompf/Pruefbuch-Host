@@ -32,7 +32,14 @@ try:
         pg.click(".seitenmenue details.mehr summary")
         pg.evaluate("() => { const d = document.createElement('div'); d.className = 'toast'; d.textContent = 'x'; document.body.appendChild(d); setTimeout(() => d.remove(), 50); }"); pg.wait_for_timeout(400)
         L.pruefe(pg.locator(".seitenmenue details.mehr[open]").count() == 1, "„Mehr“ bleibt offen bei fremder Änderung")
-        pg.keyboard.press("Escape")
+        # 12.12.: Neuzeichnen im Hintergrund (Abgleich) baut die Leiste neu – „Mehr“ blieb dabei nicht offen (wackeliger Test oben, Klick in die Liste ging ins Leere)
+        pg.evaluate("async () => { const A = await import('./js/app.js'); A.neuZeichnen(); }"); pg.wait_for_timeout(500)
+        L.pruefe(pg.locator(".seitenmenue details.mehr[open]").count() == 1 and pg.locator(".seitenmenue .mehr-liste a").last.is_visible(), "„Mehr“ bleibt offen, wenn die Seite im Hintergrund neu gezeichnet wird")
+        pg.keyboard.press("Escape"); pg.wait_for_timeout(100)
+        pg.evaluate("async () => { const A = await import('./js/app.js'); A.neuZeichnen(); }"); pg.wait_for_timeout(500)
+        L.pruefe(pg.locator(".seitenmenue details.mehr[open]").count() == 0, "geschlossenes „Mehr“ bleibt nach dem Neuzeichnen zu")
+        pg.click(".seitenmenue details.mehr summary"); pg.goto(U.host + "/#/anlage/a1/technik"); pg.wait_for_timeout(400); pg.goto(U.host + "/#/anlage/a1"); pg.wait_for_selector(".seitenmenue details.mehr summary"); pg.wait_for_timeout(400)
+        L.pruefe(pg.locator(".seitenmenue details.mehr[open]").count() == 0, "nach einem Seitenwechsel ist „Mehr“ wieder zu")
         vor = pg.evaluate("""async () => { const w = await import('./js/wischen.js'); let l = document.querySelector('.seitenmenue');
           const R = [...l.querySelectorAll(':scope > a')], ziel = R.at(-1); ziel.click(); await new Promise(r => setTimeout(r, 700)); l = document.querySelector('.seitenmenue');
           const zeile = [...l.querySelectorAll(':scope > a')].map(a => a.textContent), mehr = [...l.querySelectorAll('.mehr-liste a')].map(a => a.textContent);
