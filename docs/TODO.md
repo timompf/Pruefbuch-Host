@@ -4,7 +4,6 @@ Wer eine Aufgabe übernimmt, schreibt seinen Namen dahinter und legt einen Branc
 Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/superpowers/specs/` bzw. `docs/superpowers/plans/`.
 
 ## In Arbeit
-- Layout ohne Überlappungen (`fix/layout-ueberlappungen`): Layoutprüfung als Browsertest; Rundgang mit drei Breiten bei Bedarf `python tests/mit_server.py tests/layout_rundgang.py` – **Timon**
 - Blockschaltbild in Blattform (PR #16 in `main`; Folge-Branch `feature/blockschaltbild-rueckmeldung`): Rückmeldung vom 11./12.12. eingearbeitet (Peripherie, Symbole, FIBS, Ring ↔ Zentrale, Abschnitte, Logo, Zoom). Offen: Freigabe zum Mergen; freies Verschieben der Geräte mit der Maus (bisher nur Reihenfolge ▲/▼); Symbole FSD/FSE/Blitzleuchte gegen DIN 14034-6 prüfen, sobald die Norm vorliegt – **Timon**
 
 ## Geplant
