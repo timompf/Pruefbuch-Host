@@ -9,13 +9,15 @@ const sauber = t => String(t || '').replace(/[äöüÄÖÜß]/g, c => UML[c]).no
 export const ARTEN = { mgverz: 'Meldegruppenverzeichnis', geraete: 'Geräteverzeichnis', steuermatrix: 'Steuermatrix', ibnprotokoll: 'Inbetriebnahmeprotokoll', schallmessung: 'Schallmessprotokoll', uebergabe: 'Übergabebericht', unterweisung: 'Unterweisungsprotokoll', abnahme: 'Abnahmeprotokoll', maengelbericht: 'Mängelbericht', blockschaltbild: 'Blockschaltbild', frei: 'Dokument' };
 export const dokumentName = (fertig, objekt, titel, rev = 0) => [String(fertig || '').slice(0, 10), sauber(objekt) || 'Objekt', sauber(titel) || 'Dokument', ...(+rev > 0 ? ['R' + String(+rev).padStart(2, '0')] : [])].join('-');   // 1.9.0: weitere Stände mit -R01 …
 
+/** Firmenlogo in das Schriftfeld eines Blockschaltbild-Blatts (Platzhalter aus blockschaltbild.js); nur Bilddaten */
+const logoImBlatt = (svg, url) => /^data:image\/(png|jpe?g|gif|webp|svg\+xml);base64,[A-Za-z0-9+/=]+$/.test(String(url || '')) ? svg.replace(/<!--bsb-logo-->[\s\S]*?<!--\/bsb-logo-->/g, `<image x="1368" y="915" width="86" height="30" preserveAspectRatio="xMidYMid meet" href="${esc(url)}"/>`) : svg;
 function blockHtml(b, d) {
   const k = d.kopf || {};
   if (b.art === 'kopfdaten') return `<table class="kopfdaten"><tr><th>Kunde</th><td>${esc(k.kunde)}<br><small>${esc(k.kundeAdresse)}</small></td><th>Objekt</th><td>${esc(k.objekt)}<br><small>${esc(k.objektAdresse)}</small></td></tr><tr><th>Kunden-Nr.</th><td>${esc(k.kundenNr)}</td><th>Auftrags-Nr.</th><td>${esc(k.auftragsNr)}</td></tr>${(b.zusatz || []).map(([t, v]) => `<tr><th>${esc(t)}</th><td colspan="3">${esc(v)}</td></tr>`).join('')}</table>`;
   if (b.art === 'text') return `${b.titel ? `<h2>${esc(b.titel)}</h2>` : ''}<p>${esc(b.text).replace(/\n/g, '<br>')}</p>`;
   if (b.art === 'tabelle') return `${b.titel ? `<h2>${esc(b.titel)}</h2>` : ''}<table class="daten"><thead><tr>${(b.kopf || []).map(x => `<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${(b.zeilen || []).map(z => `<tr>${z.map(x => `<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
   if (b.art === 'unterschrift') return `<div class="unterschriften">${(b.rollen || ['Errichter', 'Betreiber']).map(r => { const s = (d.unterschriften || {})[r]; return `<div class="ufeld"><div class="ulinie">${s?.svg && !d.ohneUnterschrift ? s.svg : ''}</div><div>${esc(r)}${s?.name ? ': ' + esc(s.name) : ''}${s?.ts && !d.ohneUnterschrift ? ` · ${esc(de(s.ts))}` : ''}</div></div>`; }).join('')}</div>`;
-  if (b.art === 'svg') return `${b.titel ? `<h2>${esc(b.titel)}</h2>` : ''}<div class="svgblock${b.blatt ? ' blatt' : ''}">${String(b.svg || '').replace(/<script[\s\S]*?<\/script>/gi, '').replace(/\son\w+="[^"]*"/gi, '')}</div>`;
+  if (b.art === 'svg') return `${b.titel ? `<h2>${esc(b.titel)}</h2>` : ''}<div class="svgblock${b.blatt ? ' blatt' : ''}">${logoImBlatt(String(b.svg || ''), d && d.logo).replace(/<script[\s\S]*?<\/script>/gi, '').replace(/\son\w+="[^"]*"/gi, '')}</div>`;
   return '';
 }
 /** HTML des Dokuments (zum Ansehen, Drucken, als PDF) */

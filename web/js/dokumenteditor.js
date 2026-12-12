@@ -105,7 +105,7 @@ A.dkVorlage = async () => {
 A.dkBsb = async el => {
   const { a, p, kontext } = DOK_KONTEXT, c = kontext(), M = await import('./bsbeditor.js'), art = el.dataset.art;
   let o = {};
-  if (art === 'anlage') { o = await dialog('Blockschaltbild', felder([['cat7', 'Netzwerkleitung (Cat. 7)', 'check'], ['pa', 'Potentialausgleich', 'check']], {}, 'bo-'), { okText: 'Erzeugen', beiOk: d => lesen(d) }); if (!o) return; }
+  if (art === 'anlage') { o = await dialog('Blockschaltbild', felder([['fibs', 'FAT, FBF und Prüfmelder', 'wahl', { werte: [['gruppe', 'als Gruppe FIBS'], ['einzeln', 'als einzelne Geräte']], pflicht: true }], ['cat7', 'Netzwerkleitung (Cat. 7)', 'check'], ['pa', 'Potentialausgleich', 'check']], { fibs: 'gruppe' }, 'bo-'), { okText: 'Erzeugen', beiOk: d => lesen(d) }); if (!o) return; }
   if (art === 'netzwerk') { o = await dialog('Netzwerk mehrerer Zentralen', felder([['z', 'Zentralen (je Zeile eine)', 'textlang', { pflicht: true, zeilen: 4 }], ['l', 'Verbindungen (je Zeile „1-2 LWL“)', 'textlang', { zeilen: 4 }]], {}, 'bn-'), { okText: 'Erzeugen', beiOk: d => { pflicht(d); const x = lesen(d), Z = x.z.split(/\r?\n/).map(s => s.trim()).filter(Boolean).map((n, i) => ({ id: 'z' + (i + 1), name: n }));
       const L = String(x.l || '').split(/\r?\n/).map(s => s.trim().match(/^(\d+)\s*[-–]\s*(\d+)\s*(.*)$/)).filter(Boolean).map(m => ({ von: 'z' + m[1], nach: 'z' + m[2], kabel: m[3] || 'LWL' })).filter(l => Z.some(z => z.id === l.von) && Z.some(z => z.id === l.nach)); return { zentralen: Z, links: L }; } }); if (!o) return; }
   if (art === 'bedienteile') { o = await dialog('Abgesetzte Bedienteile', felder([['b', 'Bedienteile am BUS (je Zeile eines)', 'textlang', { pflicht: true, zeilen: 4 }], ['ring', 'als Ringleitung', 'check']], {}, 'bb-'), { okText: 'Erzeugen', beiOk: d => { pflicht(d); const x = lesen(d); return { bus: x.b.split(/\r?\n/).map(s => s.trim()).filter(Boolean).map(n => ({ name: n })), ring: x.ring }; } }); if (!o) return; }
@@ -125,7 +125,7 @@ export async function dokumentAnsicht(el, id) {
     ${Object.entries(d.unterschriften || {}).map(([r, s]) => `<p class="mut klein dk-sig" data-rolle="${esc(r)}">Unterschrift ${esc(r)}: ${esc(s.name)} · ${esc(de(s.ts))} · Prüfsumme ${G.signaturPruefen(s, G.dokHash(inhalt(d))) ? '<span class="gruen">gültig</span>' : '<span class="rot">passt nicht zum Dokument</span>'}</p>`).join('')}
     <div id="dk-bsb-editor"></div><div class="dokeditor"><div class="dokbloecke" id="dk-bloecke">${(d.bloecke || []).map((b, i) => blockEditor(b, i, ed)).join('')}${ed ? `<div class="knopfreihe">${[['kopfdaten', 'Kopfdaten'], ['text', 'Textabschnitt'], ['tabelle', 'Tabelle'], ['unterschrift', 'Unterschriftsfeld']].map(([k, n]) => `<button class="b klein" data-a="dkBlockNeu" data-art="${k}">＋ ${n}</button>`).join('')}</div>` : ''}</div>
     <iframe class="protokoll dokvorschau" title="Vorschau" sandbox="allow-same-origin" id="dk-vorschau"></iframe></div>`;
-  if (d.art === 'blockschaltbild' && d.bild) (await import('./bsbeditor.js')).bsbEditor($('#dk-bsb-editor'), d, ed);
+  if (d.art === 'blockschaltbild' && d.bild) (await import('./bsbeditor.js')).bsbEditor($('#dk-bsb-editor'), d, ed, await logoLaden());
   const f = $('#dk-vorschau'); if (f) f.srcdoc = await dokHtml(d);
 }
 const BN = { kopfdaten: 'Kopfdaten', text: 'Textabschnitt', tabelle: 'Tabelle', unterschrift: 'Unterschriftsfeld', svg: 'Zeichnung' };
