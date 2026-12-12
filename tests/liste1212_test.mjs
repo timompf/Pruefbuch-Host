@@ -25,9 +25,21 @@ ok(BE.geraeteNamen(GW, ['steuer:s1', 'weg:1', 'netz:n1']).join('|') === 'Aufzug 
 
 // C – Pläne: Symbole in Gruppen, Zusatz ohne Doppelboden
 const PL = await import('../web/js/plaene.js');
-const SG = PL.symbolGruppen([['ORM', 'Optischer Rauchmelder'], ['DKM', 'Handfeuermelder']]);
-ok(SG[0].name === 'Meldertypen' && SG[0].werte.map(x => x[0]).join() === 'ORM,DKM' && SG.slice(1).map(g => g.name).join('|') === Object.values(PL.BHE_GRUPPEN).join('|'), 'Symbolgruppen: Meldertypen, dann die BHE-Gruppen');
-ok(SG.slice(1).every(g => g.werte.length && g.werte.every(x => x[0] !== 'ORM' && x[0] !== 'DKM')) && SG.flatMap(g => g.werte).length === 2 + PL.BHE.filter(x => !['ORM', 'DKM'].includes(x[0])).length, 'jedes Symbol steht in genau einer Gruppe');
+// Rückmeldung 13.12.2026: Brandmelder sind auch Meldertypen – eine Gruppe, ohne doppelte Symbole; Ordnung und Ausblenden in den Einstellungen
+const MT = [['ORM', 'Optischer Rauchmelder'], ['DKM', 'Handfeuermelder'], ['FSE', 'Freischaltelement']];
+const SG = PL.symbolGruppen(MT), alleK = SG.flatMap(g => g.werte.map(x => x[0]));
+ok(SG.map(g => g.name).join('|') === Object.values(PL.BHE_GRUPPEN).join('|') && SG[0].name === 'Brandmelder' && SG[0].werte.slice(0, 2).map(x => x[0]).join() === 'ORM,DKM', 'Meldertypen stehen in der Gruppe „Brandmelder“ (keine eigene Gruppe), zuerst');
+ok(!alleK.includes('RMO') && !alleK.includes('NAM') && alleK.includes('WMM') && new Set(alleK).size === alleK.length, 'gleiche Symbole nur einmal: RMO (= ORM) und NAM (= DKM) sind in der Vorgabe ausgeblendet', alleK.slice(0, 8));
+ok(SG.find(g => g.name === PL.BHE_GRUPPEN.fw).werte.some(x => x[0] === 'FSE') && !SG[0].werte.some(x => x[0] === 'FSE'), 'ein Meldertyp, der kein Brandmelder ist (FSE), steht in seiner BHE-Gruppe');
+const SO = PL.symbolOrdnung(MT), flach = SO.flatMap(g => g.werte);
+ok(flach.find(x => x[0] === 'RMO')[2] === true && flach.find(x => x[0] === 'ORM')[2] === false && flach.length === PL.BHE.length + MT.filter(m => !PL.BHE.some(b => b[0] === m[0])).length, 'Ordnung für die Einstellungen: alle Symbole, ausgeblendete markiert');
+const EI = { gruppen: [{ name: 'Meine Auswahl', kuerzel: ['SO', 'ORM', 'gibtsnicht', 'RMO'] }, { name: 'Brandmelder', kuerzel: ['WMM', 'DKM'] }], aus: ['WMM'] };
+const SE = PL.symbolGruppen(MT, EI);
+ok(SE[0].name === 'Meine Auswahl' && SE[0].werte.map(x => x[0]).join() === 'SO,ORM,RMO' && SE[1].name === 'Brandmelder' && SE[1].werte[0][0] === 'DKM' && !SE.flatMap(g => g.werte).some(x => x[0] === 'WMM'), 'eigene Ordnung: Gruppen, Reihenfolge und ausgeblendete Symbole aus den Einstellungen', SE.slice(0, 2));
+const nachher = SE.flatMap(g => g.werte.map(x => x[0]));
+ok(nachher.includes('WMD') && new Set(nachher).size === nachher.length && SE.find(g => g.name === PL.BHE_GRUPPEN.signal).werte.every(x => x[0] !== 'SO'), 'Symbole, die in der gespeicherten Ordnung fehlen (neu im Programm), erscheinen in ihrer Vorgabe-Gruppe; nichts doppelt');
+const zurueck = PL.symbolEinstellung(PL.symbolOrdnung(MT, EI));
+ok(JSON.stringify(PL.symbolGruppen(MT, zurueck)) === JSON.stringify(SE), 'Ordnung → Einstellung → Ordnung bleibt gleich');
 ok(!PL.ZUSATZ.some(z => /Doppelboden/.test(z[1])) && PL.zusatzName('db') === 'Doppelboden' && PL.zusatzName('zd') === 'ZD Zwischendecke', 'Zusatz „Doppelboden“ nicht mehr wählbar, an alten Markern weiter lesbar');
 ok(PL.messNr([{ nr: '1' }, { nr: 4 }, { nr: 'x' }]) === '5' && PL.messNr([]) === '1', 'nächste freie Messpunkt-Nummer');
 ok(PL.messText({ mart: 'schall', ruhe: '42', alarm: '78' }) === 'Ruhe 42 · Alarm 78 dB(A)' && PL.messText({ mart: 'stipa', sti: '0,52' }) === 'STI 0,52' && PL.messText({ mart: 'schall' }) === '', 'Messwerte als Text am Marker');

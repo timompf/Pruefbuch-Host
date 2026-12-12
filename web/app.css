@@ -735,3 +735,7 @@ details:not([open])>:not(summary){display:none!important}
 /* Dokumentation: Abstand zwischen den Knopfzeilen „Aus den Daten erzeugen“ (Foto 3) */
 #dk-erzeugen+#dk-bsb{margin-top:10px}#dk-erzeugen,#dk-bsb{gap:8px}
 #au-ablage{margin-right:8px}
+/* Einstellungen › Auswahllisten › Symbole: Vorschau des gewählten Symbols */
+.le-symbild{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:9rem;max-width:12rem;padding:10px;border:1px solid var(--linie);border-radius:8px;background:#fff;color:#111;text-align:center;align-self:flex-start;margin-top:1.4rem}
+.le-symbild svg{color:#111}.le-symbild small{font-size:.78rem;color:#444;overflow-wrap:anywhere}
+#le-s .hed{grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) auto}@media (max-width:700px){#le-s .hed{grid-template-columns:1fr}.le-symbild{margin-top:0;max-width:none}}
