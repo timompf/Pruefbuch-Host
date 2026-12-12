@@ -3,11 +3,15 @@ Aufruf: python tests/browser_liste1212.py [ibn|anlage|plan|doku]"""
 import sys, os
 from playwright.sync_api import sync_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from ibn_helfer import Lauf, aufbauen, browser, hol, liste, warte, ok, ibn_starten, expect, HIER
+from ibn_helfer import Lauf, aufbauen, browser, hol, liste, speichere, warte, ok, ibn_starten, expect, HIER
 
 L = Lauf("Liste 12.12.")
 TEIL = sys.argv[1] if len(sys.argv) > 1 else "alle"
-U = aufbauen(anlage={"steuer": [{"id": "s1", "gruppe": "Aufzug", "art": "Aufzug"}], "bereiche": [{"id": "b1", "name": "Erdgeschoss", "mg": [1]}]})
+U = aufbauen(anlage={"steuer": [{"id": "s1", "gruppe": "Aufzug", "art": "Aufzug"}], "bereiche": [{"id": "b1", "name": "Erdgeschoss", "mg": [1]}],
+    "gruppen": [{"id": "g1", "mg": 1, "typ": "auto", "art": "ORM", "text": "Flur EG", "ring": "1", "melder": [{"nr": 1}, {"nr": 2}, {"nr": 3}]}, {"id": "g2", "mg": 2, "typ": "auto", "art": "ORM", "text": "Flur OG", "melder": [{"nr": 1}]}, {"id": "g3", "mg": 3, "typ": "hand", "art": "DKM", "text": "Eingang", "melder": [{"nr": 1}]}]},
+    weitere=({"id": "auL", "art": "auftrag", "basis": 0, "felder": {"anlage": "a1", "anlagen": ["a1"], "nummer": "A-12", "titel": "Erweiterung", "datum": "2026-12-01", "status": "offen"}},
+             {"id": "pwL", "art": "pruefung", "basis": 0, "felder": {"anlage": "a1", "art": "Wartung", "jahr": "2026", "quartal": "4", "datum": "2026-12-10", "tage": ["2026-12-10"], "status": "laufend", "techniker": ["Ada Admin"],
+                                                                  "m_1": {"1": {"e": "ok"}, "2": {"e": "ok"}, "3": {"e": "ok"}}, "m_2": {"1": {"e": "ok"}}, "m_3": {"1": {"e": "mangel"}}}}))
 aktiv = lambda pg: pg.evaluate("() => { const e = document.activeElement; return e ? [e.tagName, e.dataset.id || '', e.dataset.e || e.dataset.f || ''] : null; }")
 try:
     with sync_playwright() as p:
@@ -64,7 +68,7 @@ try:
             L.pruefe(d.locator("#f-art").evaluate("e => e.tagName") == "SELECT" and "RWA" in d.locator("#f-art option").all_text_contents(), "Steuergruppe: Steuerungsart ist eine Auswahlliste"); pg.click("dialog[open] [data-zu]")
             # B – Melder-Matrix unter Anlagentechnik
             pg.goto(U.host + "/#/anlage/a1/technik/matrix"); pg.wait_for_selector("#tinhalt .melder-matrix")
-            L.pruefe(pg.locator('.unterreiter a.aktiv').inner_text().strip() == "Melder-Matrix" and pg.locator("#tinhalt .melder-matrix .mz").count() == 3, "Anlagentechnik hat den Unterreiter „Melder-Matrix“")
+            L.pruefe(pg.locator('.unterreiter a.aktiv').inner_text().strip() == "Melder-Matrix" and pg.locator("#tinhalt .melder-matrix .mz").count() == 5, "Anlagentechnik hat den Unterreiter „Melder-Matrix“")
             # B – Bereiche als Baum mit Notizen und Geräten
             pg.goto(U.host + "/#/anlage/a1/technik/bereiche"); pg.locator('.titelzeile [data-a="berNeu"]').click(); d = pg.locator("dialog[open]")
             d.locator("#f-name").fill("Flur West"); d.locator("#f-eltern").select_option(label="Erdgeschoss"); d.locator("#f-notiz").fill("Zugang über Treppenhaus 2\nSchlüssel beim Hausmeister")
@@ -149,6 +153,49 @@ try:
             pg.locator("dialog.symwahl .symkachel:visible").first.click(); pg.wait_for_selector("dialog.symwahl", state="detached")
             gew = pg.input_value("dialog[open] #md-symbol"); ok(pg); pg.wait_for_timeout(300)
             L.pruefe(gew and hol(pg, mid).get("symbol") == gew, "gewähltes Symbol übernommen und gespeichert", [gew, hol(pg, mid).get("symbol")])
+        if TEIL in ("alle", "doku"):
+            # D – Protokolle: Meldegruppen mit gleichem Ergebnis in einer Zeile
+            speichere(pg, "pruefung", pid, {"i_gruppen": {"g1": {"g1": {"e": "OK"}}, "g2": {"g1": {"e": "OK"}}, "g3": {"g1": {"e": "Nicht OK", "bem": "Text falsch"}}}, "i_alarm": {"a02": {"e": "OK", "manuell": True}, "a03": {"e": "Nicht OK", "bem": "Lager zu leise", "manuell": True}}})
+            html = pg.evaluate("async id => { const P = await import('./js/protokoll.js'), S = await import('./js/speicher.js'); return P.ibnHtml(S.hol(id)); }", pid)
+            L.pruefe("Meldegruppen 1–2" in html and "<h3>MG 1" not in html and "<h3>MG 3 Eingang</h3>" in html and "Text falsch" in html, "Inbetriebnahmeprotokoll: MG 1–2 zusammengefasst, MG 3 (Nicht OK) einzeln")
+            html = pg.evaluate("async id => { const P = await import('./js/protokoll.js'), S = await import('./js/speicher.js'); return P.pruefungHtml(S.hol(id)); }", "pwL")
+            L.pruefe("Meldegruppen 1–2 (2 Gruppen)" in html and "<td>MG 1</td>" not in html and "<td>MG 3</td>" in html, "Wartungsprotokoll: vollständig geprüfte Gruppen in einer Zeile, Gruppe mit Mangel einzeln")
+            # D – Schallmessprotokoll mit Prüfpunkten
+            if not [m for m in liste(pg, "messpunkt") if m.get("pruefung") == pid]: speichere(pg, "messpunkt", None, {"pruefung": pid, "anlage": "a1", "art": "schall", "nr": "1", "ort": "Büro", "ruhe": "40", "alarm": "78"})
+            pg.goto(U.host + "/#/ibn/%s/dokumentation" % pid); pg.wait_for_selector("#dk-erzeugen")
+            kn = pg.locator("#dk-erzeugen").bounding_box(); bs = pg.locator("#dk-bsb").bounding_box()
+            L.pruefe(bs["y"] - (kn["y"] + kn["height"]) >= 6, "Abstand zwischen den Knopfzeilen „Aus den Daten erzeugen“ (Foto 3)", [kn, bs])
+            L.pruefe([t.strip() for t in pg.locator("#dk-bsb button").all_text_contents()] == ["Blockschaltbild Zentrale/Peripherie", "Blockschaltbild Ringe", "Blockschaltbild Netzwerk", "Blockschaltbild Bedienteile"] and pg.locator('#dk-bsb [data-art="ringe"]').is_disabled(), "vier Blockschaltbilder; „Ringe“ ohne Ringdaten gesperrt")
+            pg.click('#dk-erzeugen [data-art="schallmessung"]'); warte(pg, "location.hash.startsWith('#/dokument/')"); sid = pg.evaluate("location.hash.split('/')[2]")
+            tb = [x for x in hol(pg, sid)["bloecke"] if x["art"] == "tabelle"]
+            L.pruefe(tb[0].get("titel") == "Prüfpunkte" and len(tb[0]["zeilen"]) == 3 and tb[0]["zeilen"][1][1:] == ["Nicht OK", "Lager zu leise"], "Schallmessprotokoll beginnt mit den Prüfpunkten", tb[0])
+            # D – Auftrag abschließen: Dokumente und Planstand an der Anlage ablegen, Notizen nur nach Rückfrage
+            speichere(pg, "pruefung", pid, {"auftrag": "auL"})
+            if not liste(pg, "plan"):
+                speichere(pg, "plan", "plL", {"anlage": "a1", "name": "EG", "seiten": [], "ebenen": ["melder", "messpunkt", "notiz"]})
+            plan = [x for x in liste(pg, "plan") if not x.get("kopieVon")][0]["id"]
+            for ebene, extra in (("melder", {"typ": "ORM", "ref": "1/1"}), ("messpunkt", {"nr": "9"}), ("notiz", {"notiz": "Leiter nötig"})):
+                speichere(pg, "marker", None, dict({"plan": plan, "anlage": "a1", "seite": 1, "x": 0.5, "y": 0.5, "ebene": ebene, "art": ebene, "form": "punkt"}, **extra))
+            nMarker = len([m for m in liste(pg, "marker") if m["plan"] == plan]); nNotiz = len([m for m in liste(pg, "marker") if m["plan"] == plan and m["ebene"] == "notiz"])
+            pg.goto(U.host + "/#/auftrag/auL"); pg.wait_for_selector('[data-a="auAblage"]'); pg.click('[data-a="auAblage"]'); pg.wait_for_selector("dialog[open] #ab-notizen")
+            t = pg.inner_text("dialog[open]")
+            L.pruefe("Schallmessprotokoll" in t and "EG" in t and not pg.is_checked("dialog[open] #ab-notizen"), "Ablage-Dialog nennt Dokumente und Pläne; Notizen sind nicht vorgewählt", t[:300])
+            ok(pg); warte(pg, "!document.querySelector('dialog[open]')", timeout=30000)
+            for _ in range(75):   # die PDF-Ablage läuft nach dem Schließen des Dialogs weiter
+                if hol(pg, "auL").get("ablage"): break
+                pg.wait_for_timeout(200)
+            au = hol(pg, "auL"); kop = [x for x in liste(pg, "plan") if x.get("kopieVon") == plan and x.get("auftrag") == "auL"]
+            L.pruefe(hol(pg, sid).get("fertig") and au.get("ablage", {}).get("dokumente") == [sid] and len(kop) == 1 and kop[0].get("gesperrt"), "Dokument fertiggestellt, Planstand als gesperrte Kopie abgelegt", au.get("ablage"))
+            km = [m for m in liste(pg, "marker") if m["plan"] == kop[0]["id"]]
+            L.pruefe(len(km) == nMarker - nNotiz and not any(m["ebene"] == "notiz" for m in km), "Planstand mit Meldern und Messpunkten, ohne Notizen", [len(km), nMarker, nNotiz])
+            pg.goto(U.host + "/#/anlage/a1/plaene"); pg.wait_for_selector("#pl-staende")
+            L.pruefe("Planstand" in pg.locator("#pl-staende").text_content() and "Auftrag A-12" in pg.locator("#pl-staende").text_content() and pg.locator("#pl-staende a").count() == 1, "Anlage › Pläne zeigt die abgelegten Planstände", pg.locator("#pl-staende").text_content())
+            pg.goto(U.host + "/#/auftrag/auL"); pg.wait_for_selector("#au-ablage")
+            L.pruefe("abgelegt" in pg.inner_text("#au-ablage") and "1 Dokument" in pg.inner_text("#au-ablage"), "Auftrag zeigt, was abgelegt wurde", pg.inner_text("#au-ablage"))
+            # Statuswechsel auf den letzten Stand bietet die Ablage an
+            pg.click('[data-a="auftragBearb"]'); pg.wait_for_selector("dialog[open] #f-status"); letzter = pg.locator("dialog[open] #f-status option").last.get_attribute("value") or pg.locator("dialog[open] #f-status option").last.inner_text()
+            pg.select_option("dialog[open] #f-status", letzter); ok(pg); pg.wait_for_selector("dialog[open] #ab-notizen")
+            L.pruefe("an der anlage ablegen" in pg.inner_text("dialog[open]").lower(), "Abschluss des Auftrags (letzter Status) öffnet die Ablage", pg.inner_text("dialog[open]")[:200]); pg.click("dialog[open] [data-zu]")
         L.pruefe(not pg.fehler, "keine Seitenfehler", pg.fehler)
         b.close()
 finally:

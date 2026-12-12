@@ -70,6 +70,7 @@ export function dokumentAusDaten(art, a, entwurf, p, ctx = {}) {
     B.push({ art: 'unterschrift', rollen: ['Errichter', 'Betreiber'] });
   } else if (art === 'schallmessung') {
     const MP = (ctx.messpunkte || []).filter(m => m.art === 'schall'), ST = (ctx.messpunkte || []).filter(m => m.art === 'stipa');
+    if ((ctx.schallpunkte || []).length) B.push({ art: 'tabelle', titel: 'Prüfpunkte', kopf: ['Prüfpunkt', 'Ergebnis', 'Bemerkung'], zeilen: ctx.schallpunkte.map(z => z.map(x => String(x ?? ''))) });   // Liste 12.12.2026: nicht nur Messwerte
     B.push({ art: 'tabelle', titel: 'Schallpegel', kopf: ['Nr.', 'Ort', 'Etage', 'Bereich', 'Schlafraum', 'Ruhepegel dB(A)', 'Alarm dB(A)', 'Bemerkung'], zeilen: MP.map(m => [String(m.nr), m.ort || '', m.etage || '', m.bereich || '', m.schlaf ? 'ja' : '', String(m.ruhe ?? ''), String(m.alarm ?? ''), m.bem || '']) });
     if (ST.length) B.push({ art: 'tabelle', titel: 'STIPA', kopf: ['Nr.', 'Ort', 'Etage', 'Bereich', 'STI'], zeilen: ST.map(m => [String(m.nr), m.ort || '', m.etage || '', m.bereich || '', String(m.sti ?? '')]) });
     B.push({ art: 'unterschrift', rollen: ['Messender'] });

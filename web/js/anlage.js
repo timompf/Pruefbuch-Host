@@ -651,6 +651,8 @@ export async function auftragDialog(id, aid = AID, vorgabe = null) {
     }
   }, d => { if (id) d.dataset.auftrag = id; d.dataset.anlage = aid || w.anlage || ''; });
   if (ok) UI.neuZeichnen();
+  // Liste 12.12.2026: Wird der Auftrag abgeschlossen (letzter Status), Dokumente und Pläne an der Anlage ablegen – nach Rückfrage
+  if (ok && id && !F.auftragFertig(w) && F.auftragFertig(hol(id))) await (await import('./auftragablage.js')).auftragAblegen(id);
   return ok ? (neuId || id) : null;
 }
 /** 1.9.0 (B11): „＋ Neuer Auftrag“ neben einer Auftragsauswahl; der aufrufende Dialog behält seine Eingaben, der neue Auftrag ist danach gewählt */

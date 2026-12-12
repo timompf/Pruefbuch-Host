@@ -62,4 +62,11 @@ ok(ZF.bereichText([1, 2, 3, 5, 9, 10]) === '1–3, 5, 9–10' && ZF.bereichText(
 const GR = ZF.gleicheZusammen([{ key: 'g1', nr: 1, sig: 'OK' }, { key: 'g2', nr: 2, sig: 'OK' }, { key: 'g3', nr: 3, sig: 'Nicht OK|defekt', einzeln: true }, { key: 'g4', nr: 4, sig: 'OK' }, { key: 'g5', nr: 5, sig: '' }]);
 ok(GR.length === 3 && GR[0].nummern.join() === '1,2,4' && GR[1].nummern.join() === '3' && GR[1].einzeln && GR[2].nummern.join() === '5', 'Gruppen mit gleichem Ergebnis in einer Zeile, Abweichungen einzeln', GR);
 
+// D – Schallmessprotokoll mit Prüfpunkten
+const DK = await import('../web/js/dokument.js');
+const sd = DK.dokumentAusDaten('schallmessung', { id: 'a1', anr: '4711' }, null, { id: 'p1' }, { messpunkte: [{ nr: 1, art: 'schall', ort: 'Büro', ruhe: '40', alarm: '78' }], schallpunkte: [['Schallmessung durchgeführt, Schallmessprotokoll erstellt', 'OK', ''], ['Alarm-Schallpegel > 65 dB', 'Nicht OK', 'Lager zu leise']] });
+const tb = sd.bloecke.filter(x => x.art === 'tabelle');
+ok(tb[0].titel === 'Prüfpunkte' && tb[0].zeilen.length === 2 && tb[0].zeilen[1].join('|') === 'Alarm-Schallpegel > 65 dB|Nicht OK|Lager zu leise' && tb[1].titel === 'Schallpegel', 'Schallmessprotokoll: Prüfpunkte vor den Messwerten', tb.map(x => x.titel));
+ok(DK.dokumentAusDaten('schallmessung', { id: 'a1' }, null, { id: 'p1' }, { messpunkte: [] }).bloecke.filter(x => x.titel === 'Prüfpunkte').length === 0, 'ohne Prüfpunkte kein leerer Block');
+
 console.log(`liste1212_test: ${n} Prüfungen bestanden`);

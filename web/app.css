@@ -732,3 +732,6 @@ details:not([open])>:not(summary){display:none!important}
 .planvor-felder{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;padding:6px 0 2px}
 .planleiste .check{margin:0}
 @media (max-width:700px){.planleiste{grid-template-columns:1fr;gap:4px 0;padding:10px}.planleiste>.pl-gruppe{line-height:1.4;margin-top:6px}}
+/* Dokumentation: Abstand zwischen den Knopfzeilen „Aus den Daten erzeugen“ (Foto 3) */
+#dk-erzeugen+#dk-bsb{margin-top:10px}#dk-erzeugen,#dk-bsb{gap:8px}
+#au-ablage{margin-right:8px}
