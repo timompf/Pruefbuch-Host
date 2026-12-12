@@ -69,4 +69,9 @@ const tb = sd.bloecke.filter(x => x.art === 'tabelle');
 ok(tb[0].titel === 'Prüfpunkte' && tb[0].zeilen.length === 2 && tb[0].zeilen[1].join('|') === 'Alarm-Schallpegel > 65 dB|Nicht OK|Lager zu leise' && tb[1].titel === 'Schallpegel', 'Schallmessprotokoll: Prüfpunkte vor den Messwerten', tb.map(x => x.titel));
 ok(DK.dokumentAusDaten('schallmessung', { id: 'a1' }, null, { id: 'p1' }, { messpunkte: [] }).bloecke.filter(x => x.titel === 'Prüfpunkte').length === 0, 'ohne Prüfpunkte kein leerer Block');
 
+// Offline: jede Skriptdatei der Oberfläche steht in der Cache-Liste des Service Workers (sonst startet die App ohne Netz nicht)
+const { readdirSync } = await import('node:fs');
+const SW = readFileSync(new URL('../web/sw.js', import.meta.url), 'utf8'), FEHLT = readdirSync(new URL('../web/js/', import.meta.url)).filter(f => f.endsWith('.js') && !SW.includes(`'js/${f}'`));
+ok(FEHLT.length === 0, 'alle Dateien unter web/js stehen in web/sw.js: ' + FEHLT.join(', '));
+
 console.log(`liste1212_test: ${n} Prüfungen bestanden`);
