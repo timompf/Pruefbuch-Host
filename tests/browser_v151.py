@@ -56,7 +56,7 @@ with sync_playwright() as p:
 
     # ---- Netzteil: Akkutyp setzt Hersteller und Kapazität
     pg.goto(URL + "/#/anlage/a1/technik/netz"); pg.locator('[data-a="netzNeu"]').click(); d = pg.locator("dialog[open]"); d.locator("#f-ort").fill("Zentrale")
-    d.locator("#f-akkutyp").fill("Sondertyp"); d.locator("#f-akkutyp").dispatch_event("change")
+    d.locator("#f-akkutyp").select_option("Sondertyp")   # seit der Liste vom 12.12.2026 eine Auswahlliste
     assert d.locator("#f-ah").input_value() == "13,5" and d.locator("#f-akku").input_value() == "Long"; ok(pg); expect(pg.locator("#haupt")).to_contain_text("Long Sondertyp"); gut("Netzteil: Akkutyp trägt Hersteller und Kapazität ein")
 
     # ---- Vorgaben in der Form des Service Assistant

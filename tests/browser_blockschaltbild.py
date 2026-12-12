@@ -17,7 +17,7 @@ try:
         pg.goto(U.host + "/#/anlage/a1"); pid = ibn_starten(pg)
         pg.click('[data-reiter="anlage"]'); pg.click('[data-a="iaImport"]')
         pg.set_input_files("dialog[open] #mi-datei", os.path.join(HIER, "beispieldaten", "hekatron_subscriberdata.csv")); pg.wait_for_selector("#mi-ibn"); ok(pg)
-        pg.wait_for_selector("#ringliste"); pr = hol(pg, pid)
+        pg.click('#ia-reiter [data-r="ringe"]'); pg.wait_for_selector("#ringliste"); pr = hol(pg, pid)   # seit der Liste vom 12.12.2026 ein eigener Reiter
         rings = [k for k in pr if k.startswith("tn_")]
         L.pruefe(len(rings) == 6 and len(pr["tn_1_1"]) == 74, "Teilnehmer je Ring in der IBN (6 Ringe, Ring 1 mit 74)", rings)
         # Ringliste: verschieben und stapeln

@@ -1,8 +1,9 @@
 // BMA Servicebuch – Anlage: Übersicht, Anlagentechnik (Meldegruppen, Steuerungen, Netzteile, Gerätelisten), Steuermatrix,
 // Prüfungen, Mängel, Termine, Einsätze, Notizen/Aufträge, Dokumente, Ereignisse
-import { A, UI, $, $$, esc, de, heute, jetztIso, dialog, frage, hinweis, felder, lesen, pflicht, toast, klein, sortDe, nummern, bereiche, komma, mehrzahl, zahl, verkleinern, dateiWahl, herunterladen, blobB64 } from './kern.js';
+import { A, UI, $, $$, esc, de, heute, jetztIso, dialog, frage, hinweis, felder, lesen, pflicht, toast, klein, sortDe, nummern, bereiche, komma, mehrzahl, zahl, verkleinern, dateiWahl, herunterladen, blobB64, feldSetzen } from './kern.js';
 import { S, hol, liste, speichere, loesche, dateiAblegen, dateiUrl, dateienListe, api } from './speicher.js';
 import * as F from './fach.js';
+import * as BER from './bereiche.js';
 import { melderImportDialog, ereignisImportDialog } from './importe.js';
 import { matrixDrucken } from './protokoll.js';
 import { plausOffen, plausAnlage, plausNetz, plausHtml } from './plaus.js';
@@ -114,7 +115,7 @@ A.anlageLoeschen = async () => {
 function technik(c, a, unter) {
   const t = F.typInfo(a.typ);
   const teile = [];
-  if (t.melder) teile.push(['gruppen', 'Meldegruppen und Melder']);
+  if (t.melder) teile.push(['gruppen', 'Meldegruppen und Melder'], ['matrix', 'Melder-Matrix']);
   if (t.steuer) teile.push(['steuer', 'Steuergruppen']);
   if (a.typ === 'EMA') teile.push(['ue', 'Übertragungsgerät']);
   if (t.netz) teile.push(['netz', 'Netzteile und Akkus']);
@@ -129,10 +130,22 @@ function technik(c, a, unter) {
     <ul class="schlicht fehlend">${F.fehlendePunkte(a, 'Wartung').map(x => `<li><span>${esc(x.n)}</span>${x.grund === 'ue' ? '<small class="mut">keine Übertragungseinrichtung</small>' : F.darf(1) ? `<button class="b mini" data-a="anlOhneWeg" data-id="${x.id}">wieder einblenden</button>` : ''}</li>`).join('')}</ul>`;
   else if (akt === 'geraeteliste') geraeteliste(z, a);
   else if (akt === 'bereiche') bereicheSeite(z, a, t);
+  else if (akt === 'matrix') melderMatrix(z, a);
   else if (akt === 'gruppen') gruppen(z, a); else if (akt === 'steuer') steuer(z, a); else if (akt === 'netz') netz(z, a); else if (akt === 'ue') ueGeraete(z, a, t);
   else if (akt?.startsWith('s:')) seite(z, a, t.seiten.find(s => s.id === akt.slice(2)), t);
 }
 
+// --- Melder-Matrix (Liste 12.12.2026): alle Melder je Meldegruppe auf einen Blick, mit dem Prüfstand des laufenden Jahres
+function melderMatrix(z, a) {
+  const G = F.gruppenVon(a), jahr = +heute().slice(0, 4), js = F.jahresStand(a.id, jahr, ''), alle = F.melderVon(a), ed = F.darf(1);
+  z.innerHTML = `<div class="titelzeile"><h2>Melder-Matrix <small class="mut">${mehrzahl(G.length, 'Gruppe', 'Gruppen')}, ${mehrzahl(alle.length, 'Melder', 'Melder')}</small></h2></div>
+    <div class="kennzahlen"><span><b>${alle.filter(m => js.has(m.key)).length}</b> im Jahr ${jahr} geprüft</span><span><b>${alle.filter(m => !js.has(m.key)).length}</b> noch ungeprüft</span></div>
+    <p class="legende"><span class="mz frueher">Q2</span> im Jahr ${jahr} geprüft <span class="mz">1</span> noch ungeprüft${ed ? ' · Klick öffnet die Melder der Gruppe' : ''}</p>
+    <div class="melder-matrix" id="at-matrix">${G.map(g => `<div class="mzeile" data-mg="${g.mg}"><div class="mkopf"><b>MG ${g.mg}</b><small>${esc(g.text || '')}</small></div>
+      <div class="mzellen">${(g.melder || []).map(m => { const k = `${g.mg}/${m.nr}`, f = js.get(k), art = m.art || g.art;
+        return `<button class="mz ${f ? 'frueher' : ''}" ${ed ? `data-a="melderEinzeln" data-mg="${g.mg}"` : ''} data-k="${k}" title="MG ${g.mg} / Melder ${m.nr} · ${esc(F.melderTypName(art))}${m.ort ? ' · ' + esc(m.ort) : ''}${f ? ` · geprüft Q${f.q}` : ''}">${f ? 'Q' + f.q : m.nr}</button>`; }).join('')}</div></div>`).join('')}</div>
+    ${G.length ? '' : '<p class="leer">Noch keine Meldegruppen.</p>'}`;
+}
 // --- Meldegruppen
 function gruppen(z, a) {
   const G = F.gruppenVon(a), ed = F.darf(1), alle = F.melderVon(a);
@@ -290,7 +303,7 @@ A.ueBearb = el => listenDialog('uegeraete', 'Übertragungsgerät', UEFELD(), +el
 A.ueWachSpeichern = () => { const a = hol(AID); speichere('anlage', AID, { seiten: { ...(a.seiten || {}), ...lesen($('#uewach')) } }); toast('Gespeichert.'); };
 
 // --- Steuergruppen
-export const SFELD = [['gruppe', 'Steuergruppe', 'text', { pflicht: true }], ['art', 'Steuerungsart', 'liste', { werte: ['Feuerwehraufzug', 'Aufzug', 'Brandschutzklappe', 'Lüftung', 'RWA', 'Feststellanlage', 'Löschanlage', 'Sirene/Akustik', 'Blitzleuchte', 'Fluchttür', 'Gaszufuhr', 'SAA/ELA', 'Sonstiges'] }],
+export const SFELD = [['gruppe', 'Steuergruppe', 'text', { pflicht: true }], ['art', 'Steuerungsart', 'auswahl', { werte: ['Feuerwehraufzug', 'Aufzug', 'Brandschutzklappe', 'Lüftung', 'RWA', 'Feststellanlage', 'Löschanlage', 'Sirene/Akustik', 'Blitzleuchte', 'Fluchttür', 'Gaszufuhr', 'SAA/ELA', 'Sonstiges'] }],
   ['anz', 'Anzahl', 'zahl'], ['durch', 'Auslösung durch', 'text'], ['anschluss', 'Anschluss', 'text'], ['kontakt', 'Kontaktart', 'wahl', { werte: ['Öffner', 'Schließer'] }], ['bem', 'Bemerkungen', 'text'],
   ['orte', 'Ortstexte der Einheiten (eine Zeile je Einheit, z. B. „Klappe 1 – Flur EG“)', 'textlang', { zeilen: 3, breit: true }]];
 function steuer(z, a) {
@@ -314,7 +327,7 @@ A.steuerNeu = () => listenDialog('steuer', 'Steuergruppe anlegen', SFELD, -1);
 A.steuerBearb = el => listenDialog('steuer', 'Steuergruppe bearbeiten', SFELD, +el.dataset.i);
 
 // --- Netzteile
-export const NFELD = () => [['ort', 'Standort / Bezeichnung', 'text', { pflicht: true }], ['einbau', 'Einbaudatum Akku', 'datum'], ['akku', 'Akku-Hersteller', 'liste', { werte: F.akkuListe().map(h => h.n) }], ['akkutyp', 'Akkutyp', 'liste', { nach: { feld: 'akku', gruppen: F.akkuListe(), form: { name: h => h.n, werte: h => h.t.map(x => x.t) } } }], ['ah', 'Nennkapazität je Akku (Ah)', 'zahl'],
+export const NFELD = () => [['ort', 'Standort / Bezeichnung', 'text', { pflicht: true }], ['einbau', 'Einbaudatum Akku', 'datum'], ['akku', 'Akku-Hersteller', 'auswahl', { werte: F.akkuListe().map(h => h.n) }], ['akkutyp', 'Akkutyp', 'auswahl', { nach: { feld: 'akku', gruppen: F.akkuListe(), form: { name: h => h.n, werte: h => h.t.map(x => x.t) } } }], ['ah', 'Nennkapazität je Akku (Ah)', 'auswahl', { werte: F.akkuKapazitaeten() }],
   ['anz', 'Anzahl Akkus', 'zahl'], ['ub', 'Betriebsspannung (V)', 'wahl', { werte: ['12', '24'] }], ['bf', 'Bemessungsfaktor', 'wahl', { werte: ['1', '1,25'] }],
   ['din', 'Geforderte Überbrückungszeit (h)', 'wahl', { werte: hol(AID)?.typ === 'EMA' ? F.listen().emaDin : F.listen().din }], ['ul', 'Ladespannung (V)', 'zahl'], ['ua', 'Akkuspannung (V)', 'zahl'], ['ir', 'Ruhestrom (mA)', 'zahl'], ['ia', 'Alarmstrom (mA)', 'zahl'],
   ['temp', 'Temperatur (°C)', 'zahl'], ['sich', 'Sicherungsbezeichnung', 'text'], ['bem', 'Bemerkung', 'text']];
@@ -366,24 +379,41 @@ A.geraetBearb = el => geraetDialog(el.dataset.s, +el.dataset.i);
 
 
 // --- Bereiche (Ortsstruktur wie im Service Assistant v84): in der Wartung je Bereich „Bauliche Änderungen“
+/** Geräte der Anlage, die sich Bereichen zuordnen lassen (zusatz: Einträge aus dem Entwurf einer Inbetriebnahme je Liste) */
+export function bereichGeraete(a, zusatz = {}) {
+  const t = F.typInfo(a.typ), mit = (k, L) => [...(L || []), ...(zusatz[k] || [])];
+  return BER.geraeteWahl({ netz: t.netz ? mit('netz', a.netz) : [], steuer: t.steuer ? mit('steuer', a.steuer) : [], geraeteliste: mit('geraeteliste', a.geraeteliste),
+    listen: (t.seiten || []).filter(x => x.art === 'liste').map(x => { const fl = t.felder.filter(f => f.bereich === x.id); return [x.id, x.titel, mit('s' + x.id, (a.geraete || {})[x.id]), (fl.find(f => f.haupt) || fl[0])?.id]; }) });
+}
+/** Formular eines Bereichs: Bezeichnung, übergeordneter Bereich, Meldegruppen, Notizen, Geräte (Liste 12.12.2026) */
+export function bereichFormular(L, w, wahl, mitMg) {
+  const E = BER.moeglicheEltern(L, w.id || ''), G = [...new Set(wahl.map(x => x[2]))], hat = new Set(w.geraete || []);
+  return `<div class="raster">${felder([['name', 'Bezeichnung', 'text', { pflicht: true, max: 80 }], ['eltern', 'Übergeordneter Bereich', 'wahl', { werte: E.map(b => [b.id, '– '.repeat(b.tiefe) + b.name]) }],
+    ...(mitMg ? [['mg', 'Meldegruppen', 'text', { platz: 'z. B. 1-12, 20' }]] : []), ['notiz', 'Notizen', 'textlang', { max: 2000, zeilen: 3 }]], { ...w, notiz: w.notiz ?? w.bem ?? '' })}
+    ${wahl.length ? `<fieldset class="feld breit ber-geraete"><legend>Geräte in diesem Bereich</legend>${G.map(g => `<div class="ber-gruppe"><small class="mut">${esc(g)}</small>${wahl.filter(x => x[2] === g).map(([k, n]) => `<label class="check"><input type="checkbox" data-geraet="${esc(k)}" ${hat.has(k) ? 'checked' : ''}> ${esc(n)}</label>`).join('')}</div>`).join('')}</fieldset>` : ''}</div>`;
+}
+export const bereichLesen = d => { const x = lesen(d); return { name: x.name, eltern: x.eltern || '', notiz: x.notiz || '', geraete: $$('[data-geraet]:checked', d).map(c => c.dataset.geraet), ...(x.mg !== undefined ? { mg: nummern(x.mg || '', 9999) } : {}) }; };
+/** Zeilen der Bereichstabelle als Baum: fn(b) → weitere Zellen */
+export const bereichZeilen = (L, wahl, mitMg, letzte) => BER.baumListe(L).map(b => `<tr data-tiefe="${b.tiefe}" class="${b.bestand ? 'gesperrt' : ''}"><td><span class="ber-name" style="padding-left:${b.tiefe * 1.4}rem">${b.tiefe ? '<span class="mut">└</span> ' : ''}${esc(b.name)}</span></td>${mitMg ? `<td>${esc(bereiche(b.mg || []))}</td>` : ''}
+  <td>${esc(BER.geraeteNamen(wahl, b.geraete).join(', '))}</td><td class="ber-notiz">${esc(b.notiz ?? b.bem ?? '')}</td>${letzte(b)}</tr>`).join('');
 function bereicheSeite(z, a, t) {
-  const L = a.bereiche || [], ed = F.darf(1);
+  const L = a.bereiche || [], ed = F.darf(1), wahl = bereichGeraete(a);
   z.innerHTML = `<div class="titelzeile"><h2>Bereiche</h2>${ed ? '<button class="b primaer" data-a="berNeu">＋ Bereich</button>' : ''}</div>
-    <p class="mut">Z. B. Gebäudeteile, Geschosse oder Nutzungseinheiten. Gibt es Bereiche, wird in der Wartung je Bereich nach baulichen Änderungen gefragt.</p>
-    <table class="liste"><thead><tr><th>Bereich</th>${t.melder ? '<th>Meldegruppen</th>' : ''}<th>Bemerkung</th><th></th></tr></thead><tbody>${L.map((b, i) => `<tr><td>${esc(b.name)}</td>${t.melder ? `<td>${esc(bereiche(b.mg || []))}</td>` : ''}<td>${esc(b.bem || '')}</td><td>${ed ? `<button class="b mini" data-a="berBearb" data-i="${i}">Bearbeiten</button>` : ''}</td></tr>`).join('')}</tbody></table>
+    <p class="mut">Z. B. Gebäude, Geschosse oder Nutzungseinheiten – beliebig tief verschachtelt. Jedem Bereich lassen sich Notizen, Meldegruppen und Geräte zuordnen. Gibt es Bereiche, wird in der Wartung je Bereich nach baulichen Änderungen gefragt.</p>
+    <div class="tabelle-rahmen"><table class="liste k-bereiche"><thead><tr><th>Bereich</th>${t.melder ? '<th>Meldegruppen</th>' : ''}<th>Geräte</th><th>Notizen</th><th></th></tr></thead><tbody>${bereichZeilen(L, wahl, t.melder, b => `<td class="aktionen">${ed ? `<button class="b mini" data-a="berBearb" data-id="${esc(b.id)}">Bearbeiten</button><button class="b mini" data-a="berNeu" data-eltern="${esc(b.id)}" title="Unterbereich von „${esc(b.name)}“ anlegen">＋ Unterbereich</button>` : ''}</td>`)}</tbody></table></div>
     ${L.length ? '' : '<p class="leer">Keine Bereiche.</p>'}`;
 }
-async function berDialog(i) {
-  const a = hol(AID), L = [...(a.bereiche || [])], w = i >= 0 ? { ...L[i], mg: bereiche(L[i].mg || []) } : {};
-  const ok = await dialog(i >= 0 ? 'Bereich bearbeiten' : 'Neuer Bereich', `<div class="raster">${felder([['name', 'Bezeichnung', 'text', { pflicht: true, max: 80 }], ...(F.typInfo(a.typ).melder ? [['mg', 'Meldegruppen', 'text', { platz: 'z. B. 1-12, 20' }]] : []), ['bem', 'Bemerkung', 'text', { max: 200 }]], w)}</div>`, {
-    knoepfe: `${i >= 0 ? '<button class="b gefahr" value="weg">Löschen</button>' : ''}<button type="button" class="b" data-zu>Abbrechen</button><button class="b primaer" value="ok">Speichern</button>`,
-    beiOk: d => { pflicht(d); const x = lesen(d), mg = nummern(x.mg || '', 9999); const n = { id: w.id || 'b' + Date.now().toString(36), name: x.name, mg, bem: x.bem }; if (i >= 0) L[i] = n; else L.push(n); speichere('anlage', AID, { bereiche: L }); }
+async function berDialog(id, eltern = '') {
+  const a = hol(AID), L = [...(a.bereiche || [])], alt = L.find(b => b.id === id), w = alt ? { ...alt, mg: bereiche(alt.mg || []) } : { eltern };
+  const ok = await dialog(alt ? 'Bereich bearbeiten' : eltern ? 'Neuer Unterbereich' : 'Neuer Bereich', bereichFormular(L, w, bereichGeraete(a), F.typInfo(a.typ).melder), {
+    knoepfe: `${alt ? '<button class="b gefahr" value="weg">Löschen</button>' : ''}<button type="button" class="b" data-zu>Abbrechen</button><button class="b primaer" value="ok">Speichern</button>`,
+    beiOk: d => { pflicht(d); const n = { id: alt?.id || 'b' + Date.now().toString(36), ...bereichLesen(d) }; if (alt) L[L.indexOf(alt)] = n; else L.push(n); speichere('anlage', AID, { bereiche: L }); }
   });
-  if (ok === 'weg' && await frage('Bereich löschen', 'Diesen Bereich löschen?', 'Löschen')) { L.splice(i, 1); speichere('anlage', AID, { bereiche: L }); }
+  if (ok === 'weg' && await frage('Bereich löschen', BER.nachfahren(L, id).size ? 'Diesen Bereich löschen? Seine Unterbereiche rücken eine Ebene auf.' : 'Diesen Bereich löschen?', 'Löschen')) speichere('anlage', AID, { bereiche: BER.ohne(L, id) });
   if (ok) UI.neuZeichnen();
 }
-A.berNeu = () => berDialog(-1);
-A.berBearb = el => berDialog(+el.dataset.i);
+A.berNeu = el => berDialog('', el?.dataset?.eltern || '');
+A.berBearb = el => berDialog(el.dataset.id);
 
 // --- Geräteaufstellung (wie die Servex-Geräteaufstellung; Word-Ausgabe und -Einlesen)
 export const GLF = [['anz', 'Anzahl', 'zahl'], ['bez', 'Bezeichnung', 'text', { pflicht: true }], ['hersteller', 'Hersteller', 'text'], ['typ', 'Typ', 'text'], ['vds', 'VdS-Nummer', 'text'], ['bem', 'Bemerkung', 'text']];
@@ -763,8 +793,8 @@ document.addEventListener('change', e => {
   for (const h of F.akkuListe()) {
     const x = h.t.find(y => klein(y.t) === t); if (!x) continue;
     const he = d.querySelector('#f-akku'), ah = d.querySelector('#f-ah');
-    if (he && !he.value) he.value = h.n;
-    if (ah && x.kap && (!ah.value || ah.dataset.auto)) { ah.value = String(x.kap).replace('.', ','); ah.dataset.auto = '1'; }
+    if (he && !he.value) feldSetzen(he, h.n);
+    if (ah && x.kap && (!ah.value || ah.dataset.auto)) { feldSetzen(ah, String(x.kap).replace('.', ',')); ah.dataset.auto = '1'; }
     break;
   }
 });

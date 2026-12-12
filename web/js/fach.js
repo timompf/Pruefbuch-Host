@@ -103,6 +103,12 @@ export function akkuListe() {
   for (const n of listen().akku || []) if (!L.some(h => klein(h.n) === klein(n))) L.push({ n, t: [] });
   return L;
 }
+/** Übliche Nennkapazitäten (Ah) für die Auswahl am Netzteil: Standardwerte plus die der hinterlegten Akkutypen, aufsteigend, mit Komma */
+export function akkuKapazitaeten() {
+  const z = v => +String(v).replace(',', '.'), W = new Set(['1,2', '2,1', '2,3', '3,2', '4', '5', '7', '7,2', '9', '12', '17', '18', '24', '26', '38', '40', '45', '65', '100']);
+  for (const h of akkuListe()) for (const t of h.t) if (isFinite(z(t.kap)) && z(t.kap) > 0) W.add(String(z(t.kap)).replace('.', ','));
+  return [...W].sort((a, b) => z(a) - z(b));
+}
 /** Anzeige eines Akkus am Netzteil: Hersteller und Typ */
 export const akkuName = n => [n?.akku, n?.akkutyp].filter(Boolean).join(' ');
 export const herstellerListe = () => listen().hersteller.map(x => x[0]);
