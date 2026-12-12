@@ -138,7 +138,7 @@ export function ibnHtml(p) {
     if (s.checkliste && p.ckab) continue;      // seit der Checkliste „Abnahme & Aufschaltung“ (Spec 2026-12-11) dort
     const S2 = p['i_' + s.id] || {};
     if (s.liste === 'schall' && !(S2.raeume || []).length) continue;      // seit 1.7.0 im Reiter „Schallmessung“ (eigener Abschnitt)
-    h += `<h2>${esc(s.t)}</h2>`;
+    if (!(s.liste === 'netzteile' && K.abschnitte.some(x => x.id === 'energie' && !x.liste))) h += `<h2>${esc(s.t)}</h2>`;   // Netzteile stehen im Abschnitt „Energieversorgung“ (Liste 12.12.2026)
     if (s.liste === 'schall') h += (S2.raeume || []).length ? `<table><tr><th>Raum</th><th>Soll dB(A)</th><th>Gemessen dB(A)</th><th>Bemerkung</th></tr>${S2.raeume.map(r => `<tr><td>${esc(r.raum)}</td><td>${esc(r.soll)}</td><td class="${zahl(r.ist) < zahl(r.soll) ? 'rot' : ''}">${esc(r.ist)}</td><td>${esc(r.bem || '')}</td></tr>`).join('')}</table>` : '<p class="mut">keine Messungen</p>';
     else if (s.liste) {
       const E = s.liste === 'netzteile' ? (a.netz || []).map(n => ({ key: n.id, name: n.ort })) : s.liste === 'gruppen' ? F.gruppenVon(a).map(g => ({ key: 'g' + g.mg, name: `MG ${g.mg} ${g.text || ''}` })) : s.liste === 'steuer' ? (a.steuer || []).map(x => ({ key: x.id, name: x.gruppe })) : (((a.geraete || {})[s.liste.slice(6)]) || []).map(r => ({ key: r.id, name: Object.values(r).find(v => typeof v === 'string' && v && v !== r.id) || '?' }));

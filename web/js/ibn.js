@@ -16,6 +16,9 @@ import { ibnAnlageAnsicht, listeEntwurf, entwurfGruppen, listenUebernahme } from
 import { inRev, revZeile, revKnopf, revFassungen, revSigFehlt, revAbschlussFelder, revSigBlock, sigAlt } from './revision.js';
 
 let PID = '';
+/** Liste 12.12.2026: „Netzteile und Akkus“ steht mit auf der Seite „Energieversorgung“ (gespeichert wird getrennt wie bisher).
+ *  → der Netzteil-Abschnitt, wenn es beide gibt und s der Abschnitt „energie“ ist; ohne s: ob zusammengelegt wird */
+export const netzIn = (K, s = null) => { const e = K.abschnitte.find(x => x.id === 'energie' && !x.liste), n = e && K.abschnitte.find(x => x.liste === 'netzteile'); return !n ? null : s ? (s.id === e.id ? n : null) : n; };
 // ohne Notstromversorgung entfällt der Abschnitt „Netzteile und Akkus“ (wie in der Wartung)
 export const katalog = a => { const K = F.KAT.ibn[a.typ] || F.KAT.ibn.ALLG; return F.notstromDa(a) ? K : { ...K, abschnitte: K.abschnitte.filter(s => s.liste !== 'netzteile') }; };
 
@@ -70,11 +73,12 @@ export function ibnAnsicht(el, id, seite, { eingebettet = false } = {}) {
   if (p.status !== 'laufend') return abgeschlossen(el, p, a, eingebettet);
   autoAbgleich(p, a); const p0 = p; p = hol(id) || p0;   // Matrix und Messung können sich seit dem letzten Aufbau geändert haben
   const L = reiter(p, a);
+  if (netzIn(katalog(a))?.id === seite) seite = 'energie';   // alter Link auf „Netzteile und Akkus“
   const akt = L.find(x => x[0] === seite) ? seite : 'kopf';
   const knoepfe = eingebettet ? ibnKnoepfe(p) : `<button class="b" data-a="ibVorschau">Protokoll ansehen</button>${inRev(p) ? '' : '<button class="b gefahr" data-a="ibVerwerfen">Abbrechen</button>'}`;
   const ids = new Set(katalog(a).abschnitte.map(s => s.id)), punkte = eingebettet && ids.has(akt);
   const M = eingebettet ? (punkte ? L.filter(x => ids.has(x[0])) : []) : L, ix = M.findIndex(x => x[0] === akt);   // im Auftrag: Seitenleiste nur in den Prüfpunkten (Spec 2026-12-11, B2)
-  const menue = M.length ? `<nav class="seitenmenue">${M.map(([k, n, gr]) => { const o = offen(p, a, k); return `${gr && !eingebettet ? `<span class="menuegruppe">${esc(gr)}</span>` : ''}<a href="#/ibn/${id}/${k}" data-reiter="${k}" class="${k === akt ? 'aktiv' : ''}">${n}<span class="stand">${o === null ? '' : o ? ` · ${o} offen` : ' ✓'}</span></a>`; }).join('')}</nav>` : '';
+  const menue = M.length ? `<nav class="seitenmenue">${M.map(([k, n, gr]) => { const o = offen(p, a, k); return `${gr && !eingebettet ? `<span class="menuegruppe">${esc(gr)}</span>` : ''}<a href="#/ibn/${id}/${k}" data-reiter="${k}" class="${k === akt ? 'aktiv' : ''}">${n}<span class="stand">${standText(o)}</span></a>`; }).join('')}</nav>` : '';
   el.innerHTML = `${eingebettet ? '' : `<p class="pfad"><a href="#/">Übersicht</a> › <a href="#/anlage/${a.id}">${esc(F.anlageTitel(a))}</a> › ${esc(p.art)}</p>
     <div class="titelzeile"><h1>${esc(p.art)} <small class="mut">${esc(F.anlageTitel(a, true))} · ${de(p.datum)}</small></h1><div class="knopfreihe">${knoepfe}</div></div>`}
     ${revZeile('pruefung', p)}${menue ? `<div class="seitenlayout">${menue}<section class="inhalt" id="iinhalt"></section></div>` : '<section class="inhalt voll" id="iinhalt"></section>'}
@@ -87,7 +91,7 @@ export function ibnAnsicht(el, id, seite, { eingebettet = false } = {}) {
 export function reiter(p, a) {
   const K = katalog(a), mt = p.art === 'Meldertausch', t = F.typInfo(a.typ), L = [['kopf', 'Übersicht']];
   for (const [k, n, nur] of ZUSATZ) if (!nur || nur(p, a)) L.push([k, n]);
-  if (!mt) K.abschnitte.filter(s => !(s.checkliste && p.ckab)).forEach((s, i) => { if (!(s.liste === 'schall' && REITER.schallmessung) && !KA.schallAbschnittLeer(s, a.typ)) L.push([s.id, s.t, i === 0 ? 'Prüfpunkte' : '']); });   // ckab: organisatorische Abschnitte stehen in der Checkliste   // Schallpunkte stehen im Reiter Schallmessung
+  if (!mt) K.abschnitte.filter(s => !(s.checkliste && p.ckab)).forEach((s, i) => { if (!(s.liste === 'schall' && REITER.schallmessung) && !KA.schallAbschnittLeer(s, a.typ) && s !== netzIn(K)) L.push([s.id, s.t, i === 0 ? 'Prüfpunkte' : '']); });   // ckab: organisatorische Abschnitte stehen in der Checkliste   // Schallpunkte stehen im Reiter Schallmessung
   for (const [k, n, nur] of ZUSATZ_HINTEN) if (!nur || nur(p, a)) L.push([k, n, '']);
   L.push(['abschluss', 'Bericht']);
   return L;
@@ -99,6 +103,7 @@ export const ZUSATZ = [['plaene', 'Pläne', p => p.art !== 'Meldertausch'], ['an
 export const ZUSATZ_HINTEN = [['schallmessung', 'Schallmessung', (p, a) => p.art !== 'Meldertausch' && (F.typInfo(a.typ).melder || katalog(a).abschnitte.some(s => s.liste === 'schall' || s.p.some(x => KA.istSchall(a.typ, s.id, x[0]))))], ['dokumentation', 'Dokumentation', p => p.art !== 'Meldertausch'], ['checkliste', 'Abnahme & Aufschaltung', p => !!p.ckab]];
 /** offene Punkte je Zusatzreiter: Schlüssel → (p, a) => Zahl|null */
 export const OFFEN = { pruefung: (p, a) => { const E = melderErg(p); return melderListe(p, a).filter(m => !E[m.key]?.e).length; } };
+const standText = o => o === null ? '' : o ? ` · ${o} offen` : ' ✓';
 function beantwortet(x, w) { if (!w) return false; if (x[2] === 'w' || x[2] === 't' || x[2] === 'x') return String(w.wert ?? w.e ?? '').trim() !== ''; return !!String(w.e || '').trim(); }
 function offen(p, a, k) {
   const K = katalog(a);
@@ -109,7 +114,8 @@ function offen(p, a, k) {
   const W = p[feld(k)] || {};
   if (s.liste === 'schall') return null;
   if (s.liste) return listenEintraege(a, s.liste, p).reduce((n, e) => n + s.p.filter(x => !beantwortet(x, W[e.key]?.[x[0]])).length, 0);
-  return s.p.filter(x => !beantwortet(x, W[x[0]])).length;
+  const nz = netzIn(K, s);
+  return s.p.filter(x => !beantwortet(x, W[x[0]])).length + (nz ? offen(p, a, nz.id) : 0);
 }
 
 function kopf(c, p, a, K) {
@@ -214,7 +220,7 @@ function punktHtml(x, w = {}, pfad, zu = null) {
   const [id, t, art, o = {}] = x, d = `data-p="${esc(pfad)}" data-id="${id}"`;
   let f = '';
   // Freigabe 10.12.2026: Wert aus Matrix bzw. Messung; „manuell erfassen“ macht daraus Eingabefelder (ersetzen den automatischen Wert im Protokoll)
-  const auto = zu && !w.manuell, haken = zu ? `<label class="check ib-manuell"><input type="checkbox" data-c="ibManuell" ${d} ${w.manuell ? 'checked' : ''}> manuell erfassen</label>` : '';
+  const auto = zu && !w.manuell, haken = zu ? `<label class="check ib-manuell"><input type="checkbox" tabindex="-1" data-c="ibManuell" ${d} ${w.manuell ? 'checked' : ''}> manuell erfassen</label>` : '';
   if (auto) {
     const quelle = zu.art === 'matrix' ? 'Melder-Matrix' : 'Messung';
     const text = w.auto && (w.anz || w.e || w.wert) ? `${w.anz ? esc(w.anz) + ' × ' : ''}${w.wert ? esc(w.wert) + ' ' + esc(o.e || '') : ''}<span class="${w.e === 'Nicht OK' ? 'rot' : ''}">${esc(w.e || (w.wert ? '' : 'noch offen'))}</span>` : `<span class="mut">${zu.art === 'matrix' ? ((zu.codes || []).length || zu.muster ? 'keine Melder dieses Typs in der Matrix' : 'Meldertyp nicht eindeutig') : (zu.regel ? 'noch keine passende Messung' : 'nicht aus der Messung ableitbar')} – manuell erfassen</span>`;
@@ -222,18 +228,24 @@ function punktHtml(x, w = {}, pfad, zu = null) {
       <div class="ibfeld"><span class="autowert">${text}</span>${w.auto && w.bem ? ` <small class="mut">${esc(w.bem)}</small>` : ''}${haken}</div></div>`;
   }
   if (art === 'p' || art === 'a') f = `${art === 'a' ? `<input class="anz" inputmode="numeric" placeholder="Anzahl" value="${esc(w.anz || '')}" data-c="ibWert" data-f="anz" ${d}>` : ''}
-    ${['OK', 'Nicht OK'].map(e => `<button class="b mini ${w.e === e ? (e === 'OK' ? 'gruen' : 'rot') : ''}" data-a="ibOk" data-e="${e}" ${d}>${e}</button>`).join('')}
-    <input class="anders" placeholder="anderes Ergebnis (z. B. entfällt)" value="${esc(w.e && !['OK', 'Nicht OK'].includes(w.e) ? w.e : '')}" data-c="ibWert" data-f="e" ${d}>`;
+    ${['OK', 'Nicht OK'].map(e => `<button class="b mini ${w.e === e ? (e === 'OK' ? 'gruen' : 'rot') : ''}" data-a="ibOk" data-e="${e}" ${d}${e === 'OK' ? ' title="Leertaste = OK, N = Nicht OK"' : ' tabindex="-1"'}>${e}</button>`).join('')}
+    <input class="anders" tabindex="-1" placeholder="anderes Ergebnis (z. B. entfällt)" value="${esc(w.e && !['OK', 'Nicht OK'].includes(w.e) ? w.e : '')}" data-c="ibWert" data-f="e" ${d}>`;
   else if (art === 'w') f = `<input class="wert ${aussen(x, w.wert) ? 'rot' : ''}" inputmode="decimal" value="${esc(w.wert || '')}" data-c="ibWert" data-f="wert" ${d}> ${esc(o.e || '')}${o.min != null || o.max != null ? ` <small class="mut">(${o.min != null ? '≥ ' + o.min : ''}${o.min != null && o.max != null ? ', ' : ''}${o.max != null ? '≤ ' + o.max : ''})</small>` : ''}`;
   else if (art === 'x') f = `<select data-c="ibWert" data-f="wert" ${d}><option value="">–</option>${o.o.map(v => `<option ${w.wert === v ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select>`;
   else f = `<input value="${esc(w.wert || '')}" data-c="ibWert" data-f="wert" ${d}>`;
   return `<div class="ibzeile ${w.e === 'Nicht OK' || aussen(x, w.wert) ? 'mangel' : beantwortet(x, w) ? 'ok' : ''}"${zu ? ` data-manuell="${id}"` : ''}><div class="pname">${esc(t)}${o.h ? `<small class="mut">${esc(o.h)}</small>` : ''}${o.q ? `<small class="quelle">${esc(o.q)}</small>` : ''}</div>
-    <div class="ibfeld">${f}<input class="pbem" placeholder="Bemerkung" value="${esc(w.bem || '')}" data-c="ibWert" data-f="bem" ${d}>${haken}</div></div>`;
+    <div class="ibfeld">${f}<input class="pbem" tabindex="-1" placeholder="Bemerkung" value="${esc(w.bem || '')}" data-c="ibWert" data-f="bem" ${d}>${haken}</div></div>`;
 }
 const aussen = (x, v) => { const o = x[3] || {}, z = zahl(v); return x[2] === 'w' && isFinite(z) && ((o.min != null && z < o.min) || (o.max != null && z > o.max)); };
 function abschnitt(c, p, a, s) {
+  const nz = netzIn(katalog(a), s);
+  c.innerHTML = abschnittHtml(p, a, s) + (nz ? abschnittHtml(p, a, nz, true) : '');
+  c.dataset.s = s.id;
+}
+/** unter: als Teil einer anderen Seite (Netzteile unter „Energieversorgung“) – Überschrift eine Stufe tiefer */
+function abschnittHtml(p, a, s, unter = false) {
   const W = p[feld(s.id)] || {};
-  let html = `<h2>${esc(s.t)}</h2>${s.h ? `<p class="mut">${esc(s.h)}</p>` : ''}`;
+  let html = `<h${unter ? 3 : 2}${unter ? ' class="ib-unter"' : ''}>${esc(s.t)}</h${unter ? 3 : 2}>${s.h ? `<p class="mut">${esc(s.h)}</p>` : ''}`;
   if (s.liste === 'schall') {
     const R = W.raeume || [];
     html += `<table class="liste eng"><thead><tr><th>Raum</th><th>Soll dB(A)</th><th>Gemessen dB(A)</th><th>Bemerkung</th><th></th></tr></thead><tbody>${R.map((r, i) => `<tr class="${zahl(r.ist) < zahl(r.soll) ? 'warn' : ''}"><td><input value="${esc(r.raum || '')}" data-c="ibSchall" data-i="${i}" data-f="raum"></td>
@@ -245,12 +257,35 @@ function abschnitt(c, p, a, s) {
     html += E.length ? E.map(e => `<details class="block" open><summary>${esc(e.name)}${e.n ? ` <small class="mut">${esc(F.akkuName(e.n))} ${e.n.anz ? e.n.anz + ' × ' : ''}${e.n.ah ? e.n.ah + ' Ah' : ''}</small>` : ''}</summary>${s.p.map(x => punktHtml(x, W[e.key]?.[x[0]], `${s.id}|${e.key}`)).join('')}
       ${s.liste === 'netzteile' ? netzRechnung(e.n, W[e.key]) : ''}</details>`).join('') : `<p class="leer">Keine Einträge. <a class="b klein" href="#/ibn/${p.id}/anlage">＋ Neu im Entwurf</a></p>`;
   } else html += s.p.filter(x => !KA.istSchall(a.typ, s.id, x[0])).map(x => punktHtml(x, W[x[0]], s.id, KA.zuordnung(a.typ, s.id, x))).join('') + `<button class="b klein" data-a="ibAlleOk" data-s="${s.id}">Alle offenen Prüfpunkte: OK</button>`;
-  c.innerHTML = html;
-  c.dataset.s = s.id;
+  return html;
 }
+/** Nach einer Antwort nur das Geänderte nachziehen (Zeilenfarbe, Knöpfe, Überbrückungszeit, Zähler im Menü): der Fokus bleibt, wo er ist,
+ *  und mit Tabulator geht es von Antwort zu Antwort (Liste 12.12.2026). Passt der Aufbau nicht mehr, wird neu gezeichnet. */
+function sanft() {
+  const c = $('#iinhalt'), p = hol(PID), a = p && hol(p.anlage), K = a && katalog(a), s = K?.abschnitte.find(x => x.id === c?.dataset.s);
+  if (!s || s.liste === 'schall') return UI.neuZeichnen();
+  const t = document.createElement('section'); abschnitt(t, p, a, s);
+  const Z0 = $$('.ibzeile', c), Z1 = $$('.ibzeile', t), R0 = $$('.netzrechnung', c), R1 = $$('.netzrechnung', t), ae = document.activeElement;
+  if (Z0.length !== Z1.length || R0.length !== R1.length) return UI.neuZeichnen();
+  Z0.forEach((z, i) => {
+    const n = Z1[i]; if (z.outerHTML === n.outerHTML) return;
+    if (!z.contains(ae)) { z.replaceWith(n); return; }
+    z.className = n.className;
+    $$('button,input,select', z).forEach((f, j) => { const g = $$('button,input,select', n)[j]; if (!g || g.tagName !== f.tagName) return; f.className = g.className; if (f !== ae && f.tagName !== 'BUTTON' && f.type !== 'checkbox') f.value = g.value; });
+  });
+  R0.forEach((r, i) => { if (r.outerHTML !== R1[i].outerHTML) r.replaceWith(R1[i]); });
+  for (const l of $$('.seitenmenue a[data-reiter]')) { const st = $('.stand', l); if (st) st.textContent = standText(offen(p, a, l.dataset.reiter)); }
+}
+// Tastatur an „OK“: N = Nicht OK, O = OK, Pfeile wechseln zwischen den beiden Knöpfen (Leertaste/Enter drücken den Knopf)
+document.addEventListener('keydown', e => {
+  const b = e.target?.closest?.('#iinhalt button[data-a="ibOk"]'); if (!b || e.ctrlKey || e.altKey || e.metaKey) return;
+  const k = e.key.toLowerCase(), paar = $$('button[data-a="ibOk"]', b.parentElement), ziel = k === 'n' ? paar.find(x => x.dataset.e === 'Nicht OK') : k === 'o' ? paar.find(x => x.dataset.e === 'OK') : null;
+  if (ziel) { e.preventDefault(); if (!ziel.classList.contains('gruen') && !ziel.classList.contains('rot')) A.ibOk(ziel); }
+  else if (k === 'arrowright' || k === 'arrowleft') { e.preventDefault(); paar[(paar.indexOf(b) + (k === 'arrowright' ? 1 : paar.length - 1)) % paar.length]?.focus(); }
+});
 function netzRechnung(n, w = {}) {
   const nn = { ...n, ul: w.ul?.wert || n.ul, ir: w.ir?.wert || n.ir, ia: w.ia?.wert || n.ia }, h = F.stunden(nn);
-  return `<p class="${h !== null && zahl(n.din) && h < zahl(n.din) ? 'rot' : 'mut'}">Überbrückungszeit: ${h === null ? 'nicht berechenbar (Akku, Ruhe- und Alarmstrom nötig)' : komma(h, 1) + ' h'} · gefordert ${esc(n.din || '–')} h</p>`;
+  return `<p class="netzrechnung ${h !== null && zahl(n.din) && h < zahl(n.din) ? 'rot' : 'mut'}">Überbrückungszeit: ${h === null ? 'nicht berechenbar (Akku, Ruhe- und Alarmstrom nötig)' : komma(h, 1) + ' h'} · gefordert ${esc(n.din || '–')} h</p>`;
 }
 function setzeWert(pfad, id, f, v) {
   const [sid, key] = pfad.split('|'), p = hol(PID), W = JSON.parse(JSON.stringify(p[feld(sid)] || {}));
@@ -287,8 +322,8 @@ function schallPunkte(c, p, a) {
   c.insertAdjacentHTML('beforeend', `<div class="karte" id="ib-schallpunkte"><h3>Prüfpunkte der Schallmessung</h3><p class="mut klein">Aus den Messpunkten ausgefüllt, soweit die Messung sie belegt. „manuell erfassen“ ersetzt den Wert im Protokoll.</p>
     ${Z.map(([s, x]) => punktHtml(x, (p[feld(s.id)] || {})[x[0]], s.id, KA.zuordnung(a.typ, s.id, x))).join('')}</div>`);
 }
-A.ibOk = el => { const p = hol(PID), [sid, key] = el.dataset.p.split('|'), W = p[feld(sid)] || {}, cur = (key ? W[key]?.[el.dataset.id] : W[el.dataset.id])?.e; setzeWert(el.dataset.p, el.dataset.id, 'e', cur === el.dataset.e ? '' : el.dataset.e); UI.neuZeichnen(); };
-A.ibWert = el => { setzeWert(el.dataset.p, el.dataset.id, el.dataset.f, el.value.trim()); if (el.dataset.f !== 'bem') UI.neuZeichnen(); };
+A.ibOk = el => { const p = hol(PID), [sid, key] = el.dataset.p.split('|'), W = p[feld(sid)] || {}, cur = (key ? W[key]?.[el.dataset.id] : W[el.dataset.id])?.e; setzeWert(el.dataset.p, el.dataset.id, 'e', cur === el.dataset.e ? '' : el.dataset.e); sanft(); };
+A.ibWert = el => { setzeWert(el.dataset.p, el.dataset.id, el.dataset.f, el.value.trim()); if (el.dataset.f !== 'bem') sanft(); };
 A.ibAlleOk = el => { const p = hol(PID), a = hol(p.anlage), s = katalog(a).abschnitte.find(x => x.id === el.dataset.s), W = { ...(p[feld(s.id)] || {}) }; for (const x of s.p) if ((x[2] === 'p' || x[2] === 'a') && !W[x[0]]?.e && !(KA.zuordnung(a.typ, s.id, x) && !W[x[0]]?.manuell)) W[x[0]] = { ...(W[x[0]] || {}), e: 'OK' }; speichere('pruefung', PID, { [feld(s.id)]: W }); UI.neuZeichnen(); };
 const schallFeld = () => { const sid = $('#iinhalt').dataset.s; return [sid, JSON.parse(JSON.stringify(hol(PID)[feld(sid)] || {}))]; };
 A.ibSchallNeu = () => { const [sid, W] = schallFeld(); W.raeume = [...(W.raeume || []), { raum: '', soll: '65', ist: '' }]; speichere('pruefung', PID, { [feld(sid)]: W }); UI.neuZeichnen(); };
@@ -312,7 +347,7 @@ export function ibnMaengel(p, a) {
   return out;
 }
 function abschluss(c, p, a, K) {
-  const M = ibnMaengel(p, a), off = p.art === 'Meldertausch' ? [] : K.abschnitte.filter(s => !(s.checkliste && p.ckab)).map(s => [s.t, offen(p, a, s.id)]).filter(x => x[1]);
+  const M = ibnMaengel(p, a), off = p.art === 'Meldertausch' ? [] : K.abschnitte.filter(s => !(s.checkliste && p.ckab) && s !== netzIn(K)).map(s => [s.t, offen(p, a, s.id)]).filter(x => x[1]);
   const OM = OFFENE_MELDER(p, a), w = ENT.entwurfMitBestand(p, a.gruppen), NP = F.typInfo(a.typ).melder ? ENT.neupruefungEmpfohlen(w, melderErg(p)) : [];
   c.innerHTML = `<h2>Bericht und Abschluss</h2>
     ${OM.length ? `<div class="hinweis" id="ib-offen"><b>Offene bzw. erneut zu prüfende Melder (${OM.length}):</b> ${esc(OM.join(', '))}<br>Der Abschluss ist trotzdem gültig, aber nur mit einer Bemerkung; das Protokoll nennt diese Melder.</div>` : ''}
