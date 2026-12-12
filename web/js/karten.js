@@ -3,6 +3,7 @@
 // Karten gibt es am Handy (bis 700 px) immer, sonst nur, wenn die Tabelle nicht in ihren Platz passt (z. B. Tablet mit Seitenmenü).
 // Zellen unter einer leeren Überschrift (Knöpfe) erhalten die Klasse „aktion“, Zellen über mehrere Spalten „voll“, Zellen ohne Inhalt „ohne“.
 // Ausnahmen (Matrizen, Wiki, Import-Vorschauen) tragen die Klasse „breit“ und bleiben Tabellen, die in ihrem Rahmen scrollen.
+// Kleine Tabellen mit der Klasse „kompakt“ werden auch am Handy nur zu Karten, wenn sie nicht passen.
 
 const HANDY = matchMedia('(max-width:700px)');
 const tabellen = w => w.matches?.('table.liste') ? [w] : w.querySelectorAll ? [...w.querySelectorAll('table.liste')] : [];
@@ -11,11 +12,12 @@ const tabellen = w => w.matches?.('table.liste') ? [w] : w.querySelectorAll ? [.
 export function einordnen(t) {
   let k = false;
   if (!t.classList.contains('breit')) {
-    k = HANDY.matches;
+    k = HANDY.matches && !t.classList.contains('kompakt');      // „kompakt“ (z. B. Statistik): auch am Handy Tabelle, solange sie passt
     if (!k && t.offsetParent && t.parentElement) {
       const y = scrollY, war = t.classList.contains('karten');
       t.classList.remove('karten'); t.parentElement.classList.remove('kartenrahmen');
-      k = t.offsetWidth > t.parentElement.clientWidth + 1;
+      const ps = getComputedStyle(t.parentElement), platz = t.parentElement.clientWidth - (parseFloat(ps.paddingLeft) || 0) - (parseFloat(ps.paddingRight) || 0);   // Innenabstand zählt nicht als Platz
+      k = t.offsetWidth > platz + 1;
       if (war && k) { t.classList.add('karten'); if (scrollY !== y) scrollTo(0, y); }      // Messen darf die Ansicht nicht verschieben
     }
   }
