@@ -15,6 +15,7 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 - **Kacheln** (Anlage › Übersicht u. a.) füllen die Zeile; **Angaben** (Name/Wert) geben der Beschriftung höchstens 45 % – Werte wie „Brandmeldeanlage“ werden nicht mehr mitten im Wort getrennt.
 - **Handy und Touch:** kleine Knöpfe in Karten (Bearbeiten, Löschen, Neu …) mindestens 33–36 px hoch und gleich groß; Dokumentkarten mit Ankreuzfeld oben bündig; Auswahl „Kunde“ in den Listen volle Breite; Felder der Inbetriebnahme gleich breit; Hinweise unter „Geltende TAB“ und „Automatisch abmelden“ unter statt neben der Auswahl.
 - **Statistik:** kleine Tabellen bleiben am Handy Tabellen, solange sie passen (Klasse `kompakt` in `karten.js`); Tabellen werden jetzt auch zu Karten, wenn sie nur in den Innenabstand ragen.
+- Test `browser_v151` (doppeltes Neuzeichnen der Einstellungen) wartet auf das Formular statt einer festen Zeit – scheiterte auf dem langsameren GitHub-Rechner.
 - Kennzahlenzeile (Auftrag, Phase) ohne hängende „·“ am Zeilenende; Auftragsnummern und Knöpfe in Tabellen am PC ohne Umbruch; Schrift von Herkunft, Menügruppen und Quartalsfeldern mindestens 11 px (`app.css`, Abschnitt „Layoutprüfung 12.12.2026“).
 
 ### Blockschaltbild in Blattform mit Klick-Editor (Branch `feature/blockschaltbild-editor`)
