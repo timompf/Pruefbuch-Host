@@ -101,7 +101,7 @@ with sync_playwright() as p:
     with pg.expect_download() as dl: pg.locator('[data-a="laufzettelWord"]').first.click()
     dl.value.save_as("/tmp/lz.docx"); t = docx_text("/tmp/lz.docx"); assert "Melder MG 2 verschmutzt" in t and "3 Melder tauschen" in t, t[:400]
     pg.goto(URL + "/#/auftraege")
-    with pg.expect_file_chooser() as fc: pg.click("text=Laufzettel (Word) einlesen")
+    with pg.expect_file_chooser() as fc: pg.click('[data-a="laufzettelEinlesen"]')
     fc.value.set_files("/tmp/lz.docx")
     d = pg.locator("dialog[open]")
     expect(d.locator("#f-massnahme")).to_have_value("Melder MG 2 verschmutzt")

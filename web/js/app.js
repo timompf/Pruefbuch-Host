@@ -623,7 +623,7 @@ function vorgaengeAnsicht(el, unter, fall = '') {
   const s = klein(AU.suche), ed = F.darf(1);
   const nKl = F.volleSicht() ? offeneKlaerungen() : 0;   // Zähler offener Klärungsfälle am Unterreiter (Spec 4.5)
   const reiter = `<nav class="reiterleiste" id="vgtab" aria-label="Vorgänge">${VGTAB.filter(([k]) => k !== 'klaerung' || F.volleSicht()).map(([k, t]) => `<a href="#/vorgaenge/${k}" data-t="${k}" class="${AU.tab === k ? 'aktiv' : ''}"${AU.tab === k ? ' aria-current="page"' : ''}>${t}${k === 'klaerung' && nKl ? ` <span class="zaehler" id="vg-kl-zaehler" aria-label="${nKl} offen">${nKl}</span>` : ''}</a>`).join('')}</nav>`;
-  const neu = !ed ? '' : AU.tab === 'auftraege' ? '<button class="b" data-a="laufzettelEinlesen">Laufzettel (Word) einlesen</button><button class="b primaer" data-a="auftragNeuGlobal">＋ Auftrag</button>'
+  const neu = !ed ? '' : AU.tab === 'auftraege' ? '<button class="b primaer" data-a="auftragNeuGlobal">＋ Auftrag</button><button class="b" data-a="laufzettelEinlesen" title="Auftrag aus einem Laufzettel (Word-Datei) anlegen">Laufzettel einlesen</button>'
     : AU.tab === 'ibn' ? '<button class="b primaer" data-a="vgIbn">Inbetriebnahme starten</button>'
     : VG_ARTEN[AU.tab].map((k, i) => `<button class="b ${i ? '' : 'primaer'}" data-a="vgNeu" data-art="${k}">＋ ${VG_KURZ[k]}</button>`).join('');
   const kopf = `<div class="titelzeile"><h1>Vorgänge</h1>${neu ? `<div class="knopfreihe">${neu}</div>` : ''}</div>${reiter}`;
@@ -638,7 +638,7 @@ function vorgaengeAnsicht(el, unter, fall = '') {
   if (AU.tab !== 'auftraege') {      // Einsätze aller Anlagen dieser Art; sie bleiben an der Anlage, hier nur die Liste
     const arten = VG_ARTEN[AU.tab];
     el.innerHTML = `${kopf}<div class="werkzeug"><input type="search" id="au-suche" placeholder="Suchen: Art, Titel, Anlage, Techniker, Auftrag …" value="${esc(AU.suche)}" data-i="auSuche" aria-label="Suchen"></div>
-      <p class="mut">Anlegen: hier über die Knöpfe oben (mit Anlagensuche), an der Anlage oder in einem Auftrag als Folgeschritt.</p>${einsaetzeTabelle(e => arten.includes(e.art), AU.suche)}`;
+      ${einsaetzeTabelle(e => arten.includes(e.art), AU.suche)}<p class="mut klein vg-hinweis">Anlegen: über die Knöpfe oben (mit Anlagensuche), an der Anlage oder in einem Auftrag als Phase.</p>`;
     return;
   }
   const l = liste('auftrag', x => AU.filter === 'intern' ? !!x.intern : !x.intern && (AU.filter === 'alle' || (AU.filter === 'offen' ? !F.auftragFertig(x) : AU.filter === 'archiv' ? !!x.archiv : F.auftragFertig(x) && !x.archiv))).map(x => ({ x, a: hol(x.anlage) }))
@@ -651,7 +651,7 @@ function vorgaengeAnsicht(el, unter, fall = '') {
     <table class="liste k-auftrag"><thead><tr><th>Datum</th><th>Nummer</th><th>Anlage</th><th>Titel</th><th>Positionen</th><th>Vorgänge</th><th>Stand</th><th></th></tr></thead><tbody>
     ${l.map(({ x, a }) => `<tr><td>${de(x.datum)}</td><td><a href="#/auftrag/${x.id}">${esc(x.nummer || '')}</a>${x.intern ? ' <span class="marke grau">intern</span>' : ''}${F.auftragAnlagen(x).length > 1 ? ` <span class="marke blau" title="Auftrag mit mehreren Anlagen">${F.auftragAnlagen(x).length} Anlagen</span>` : ''}</td><td>${a ? `<a href="#/anlage/${a.id}/notizen">${esc(F.anlageTitel(a))}</a>` : '<span class="mut">–</span>'}</td>
       <td>${esc(x.titel || '')}</td><td><small>${posText(x, '<br>')}</small></td><td>${vg(x) || ''}</td>
-      <td>${esc(x.status || '')}${x.archiv ? ' <small class="mut">(Archiv)</small>' : ''}${(x.verlauf || []).length ? `<br><small class="mut">seit ${de(x.verlauf.at(-1).zeit.slice(0, 10))}</small>` : ''}</td>
+      <td><span class="marke ${F.auftragFertig(x) ? 'gruen' : 'gelb'}">${esc(x.status || 'offen')}</span>${x.archiv ? ' <small class="mut">(Archiv)</small>' : ''}${(x.verlauf || []).length ? `<br><small class="mut">seit ${de(x.verlauf.at(-1).zeit.slice(0, 10))}</small>` : ''}</td>
       <td class="aktionen">${ed ? `<button class="b klein" data-a="auftragBearb" data-id="${x.id}">${x.intern ? 'Öffnen' : 'Bearbeiten'}</button> ${x.intern ? `<button class="b klein" data-a="auUmwandeln" data-id="${x.id}">In Auftrag umwandeln</button>` : `<button class="b klein" data-a="auftragArchiv" data-id="${x.id}">${x.archiv ? 'Zurückholen' : 'Archivieren'}</button>`}` : ''} ${x.intern ? '' : `<button class="b klein" data-a="laufzettelWord" data-id="${x.id}">Laufzettel</button>`}</td></tr>`).join('')}</tbody></table>${l.length ? '' : `<p class="leer">${AU.filter === 'intern' ? 'Keine internen Aufträge.' : 'Keine Aufträge.'}</p>`}`;
 }
 // Anlegen aus dem Unterreiter (seit 1.5.4): erst die Anlage über das Suchfenster, dann der gewohnte Dialog

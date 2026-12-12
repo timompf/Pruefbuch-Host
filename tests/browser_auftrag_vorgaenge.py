@@ -14,18 +14,20 @@ U = aufbauen(weitere=(
 try:
     with sync_playwright() as p:
         b, pg = browser(U, p)
-        pg.goto(U.host + "/#/auftrag/au1"); pg.wait_for_selector("#au-verknuepft")
-        L.pruefe(pg.locator('#au-verknuepft .vk-gruppe[data-anlage="a1"]').inner_text().count("Inbetriebnahme") == 1, "IBN unter Anlage 1")
-        L.pruefe("Unterweisung" in pg.locator('#au-verknuepft .vk-gruppe[data-anlage="a2"]').inner_text(), "Unterweisung unter Anlage 2")
-        pg.click('#au-verknuepft [data-vg="eu1"]'); warte(pg, "location.hash.endsWith('/phase-eu1/bericht')"); L.gut("Klick öffnet den Vorgang (1.9.0: als Phasenreiter, Abschnitt Bericht)")
-        pg.goto(U.host + "/#/auftrag/au1"); pg.wait_for_selector("#au-verknuepft")
+        # 12.12.2026: die Karte „Verknüpft“ ist in der Phasenliste aufgegangen (gleiche Vorgänge, gleiche Aktion) – Anlage steht als Spalte
+        pg.goto(U.host + "/#/auftrag/au1"); pg.wait_for_selector("#au-phasen")
+        L.pruefe(pg.locator("#au-verknuepft").count() == 0 and pg.locator('[data-a="auVorgang"]').count() == 1, "Übersicht: eine Liste der Vorgänge (Phasen), ein Knopf zum Anlegen")
+        L.pruefe(pg.locator('#au-phasen tr[data-anlage="a1"]').inner_text().count("Inbetriebnahme") == 1 and "4711" in pg.locator('#au-phasen tr[data-anlage="a1"] td[data-l="Anlage"]').inner_text(), "IBN mit Anlage 1 (Spalte Anlage bei mehreren Anlagen)", pg.inner_text("#au-phasen"))
+        L.pruefe("Unterweisung" in pg.locator('#au-phasen tr[data-anlage="a2"]').inner_text() and "09.12.2026" in pg.locator('#au-phasen tr[data-anlage="a2"]').inner_text(), "Unterweisung mit Anlage 2 und Datum")
+        pg.click('#au-phasen [data-vg="eu1"]'); warte(pg, "location.hash.includes('/phase-eu1')"); L.gut("Klick öffnet den Vorgang als Phasenreiter")
+        pg.goto(U.host + "/#/auftrag/au1"); pg.wait_for_selector("#au-phasen")
         pg.click('[data-a="auVorgang"]'); pg.select_option("dialog[open] #vg-anlage", "a2"); pg.select_option("dialog[open] #vg-art", "ibn"); ok(pg)
         pg.wait_for_selector("dialog[open]"); expect(pg.locator("dialog[open]")).to_contain_text("A-100"); ok(pg)
         warte(pg, "location.hash.includes('/phase-')"); pid = pg.evaluate("location.hash.split('phase-')[1].split('/')[0]")   # 1.9.0: IBN mit Auftrag öffnet als Phasenreiter
         pr = hol(pg, pid)
         L.pruefe(pr["anlage"] == "a2" and pr["auftrag"] == "au1", "neue IBN an Anlage 2, mit Auftrag verknüpft", pr)
-        pg.goto(U.host + "/#/auftrag/au1"); pg.wait_for_selector("#au-verknuepft")
-        L.pruefe("Inbetriebnahme" in pg.locator('#au-verknuepft .vk-gruppe[data-anlage="a2"]').inner_text(), "erscheint unter Anlage 2 im Abschnitt „Verknüpft“")
+        pg.goto(U.host + "/#/auftrag/au1"); pg.wait_for_selector("#au-phasen")
+        L.pruefe("Inbetriebnahme" in pg.locator('#au-phasen tr[data-anlage="a2"]').all_inner_texts().__str__(), "erscheint mit Anlage 2 in der Phasenliste")
         pg.goto(U.host + "/#/anlage/a2/notizen"); pg.wait_for_selector("table.k-auftrag")
         L.pruefe("A-100" in pg.locator("table.k-auftrag").inner_text(), "Auftrag erscheint auch bei Anlage 2")
         L.pruefe(not pg.fehler, "keine Seitenfehler", pg.fehler)
