@@ -124,8 +124,11 @@ try:
         L.pruefe("100" in pg.inner_text("#bsb-zoomwert") and abs(pg.locator("#bsb-svg .bsbblatt").first.bounding_box()["width"] - bw) < 3, "Einpassen stellt 100 % wieder her")
         mo = [x for x in bild()["knoten"] if x.get("rolle") == "modul" and x.get("ring")][0]
         pg.locator('#bsb-svg .geraet[data-id="%s"]' % mo["id"]).dispatch_event("click"); pg.wait_for_selector("dialog[open] #bg-ein")
-        pg.select_option("dialog[open] #bg-symbol", "STR"); pg.fill("dialog[open] #bg-ein", "Rückmeldung RWA"); pg.fill("dialog[open] #bg-aus", "RWA AUF\nAufzug Brandfall"); ok(pg); pg.wait_for_timeout(300)
+        pg.select_option("dialog[open] #bg-symbol", "STR"); pg.fill("dialog[open] #bg-ein", "Rückmeldung RWA"); pg.fill("dialog[open] #bg-aus", "RWA AUF\nAufzug Brandfall"); ok(pg)
+        expect(pg.locator('#bsb-svg .geraet[data-id="%s"] .port' % mo["id"])).to_have_count(3)
         mo2 = [x for x in bild()["knoten"] if x["id"] == mo["id"]][0]
+        L.pruefe(pg.evaluate("async () => { const k = await import('./js/kern.js'); k.UI.neuZeichnen(); return document.querySelectorAll('#bsb-svg .geraet').length; }") > 0, "Neuzeichnen ohne Lücke: die Blätter bleiben stehen, bis das neue Bild da ist")
+        expect(pg.locator('#bsb-svg .geraet[data-id="%s"] .port' % mo["id"])).to_have_count(3)
         L.pruefe(mo2.get("symbol") == "STR" and [p["art"] for p in mo2["ports"]] == ["ein", "aus", "aus"] and pg.locator('#bsb-svg .geraet[data-id="%s"] .port' % mo["id"]).count() == 3 and "Aufzug Brandfall" in pg.locator('#bsb-svg .geraet[data-id="%s"]' % mo["id"]).inner_html(), "Modul: BHE-Symbol, Ein-/Ausgänge als Pfeile mit Kommentar", mo2)
         pg.click('[data-a="bsbModul"]'); pg.fill("dialog[open] #bm-name", "Koppler Lüftung"); pg.fill("dialog[open] #bm-aus", "Lüftung AUS\nKlappe ZU"); ok(pg); pg.wait_for_selector("#bsb-svg svg")
         m = [x for x in hol(pg, did)["bild"]["knoten"] if x["name"] == "Koppler Lüftung"][0]
@@ -155,7 +158,7 @@ try:
                "kanten": [{"id": "k1", "von": "BMZ", "nach": "t1", "farbe": "rot", "art": "ring", "ring": "1|101"}, {"id": "k2", "von": "t1", "nach": "BMZ", "farbe": "rot", "art": "ring", "ring": "1|101", "rueck": True}, {"id": "k3", "von": "BMZ", "nach": "t2", "farbe": "rot", "art": "ring", "ring": "3|201"}, {"id": "k4", "von": "t2", "nach": "BMZ", "farbe": "rot", "art": "ring", "ring": "3|201", "rueck": True}],
                "ringe": [{"id": "1|101", "name": "Zentrale 1 · Ring 101", "sicher": True, "teilnehmer": ["t1"]}, {"id": "3|201", "name": "Zentrale 3 · Ring 201", "sicher": True, "teilnehmer": ["t2"]}]}
         did2 = pg.evaluate("async b => { const s = await import('./js/speicher.js'); return s.speichere('dokument', null, { anlage: 'a1', art: 'blockschaltbild', titel: 'Blockschaltbild alt', kopf: {}, bild: b, bloecke: [{ art: 'kopfdaten' }, { art: 'text', text: 'Hinweis von Hand' }] }); }", alt)
-        pg.goto(U.host + "/#/dokument/%s" % did2); pg.wait_for_selector('#bsb-svg .zentrale[data-id="BMZ_3"]')
+        pg.goto(U.host + "/#/dokument/%s" % did2); pg.wait_for_selector('#bsb-svg .zentrale[data-id="BMZ_3"]'); expect(pg.locator("#bsb-svg svg.blatt")).to_have_count(3); pg.wait_for_timeout(300)   # alle Blätter gezeichnet (wackelte unter Last)
         L.pruefe(pg.locator("#bsb-svg svg.blatt").count() == 3 and "Ring 201" not in pg.locator("#bsb-svg svg.blatt").nth(1).inner_html() and "BMZ 3" in pg.locator("#bsb-svg svg.blatt").nth(2).inner_html(), "altes Bild: Ringe zweier Zentralen auf getrennten Blättern")
         pg.locator('#bsb-svg .zentrale[data-id="BMZ_3"]').last.dispatch_event("click"); pg.wait_for_selector("dialog[open] #bzt-zusatz"); pg.fill("dialog[open] #bzt-zusatz", "Halle 2"); ok(pg); pg.wait_for_timeout(300)
         d2 = hol(pg, did2)
