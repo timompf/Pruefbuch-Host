@@ -694,3 +694,13 @@ dialog.dlg footer .b{justify-content:center;text-align:center}
 p>.b,p>label.b{margin-top:3px;margin-bottom:3px}
 table.liste:not(.karten) td.aktionen>.b,table.liste:not(.karten) td.aktion>.b{margin:2px 6px 2px 0}
 .tag{gap:5px}
+
+/* ---------------------------------------------------------------- Liste vom 12.12.2026 */
+/* Prüfpunkte: OK / Nicht OK und Häkchen am PC größer; Netzteile als Teil der Seite „Energieversorgung“ */
+@media (min-width:700px){
+  .ibfeld>.b.mini[data-a="ibOk"]{min-height:40px;min-width:4.2rem;padding:6px 14px;font-size:.95rem;display:inline-flex;align-items:center;justify-content:center}
+  .ibfeld>.b.mini[data-a="ibOk"][data-e="Nicht OK"]{min-width:5.6rem}
+  .ck-punkt input[type=checkbox],.ib-manuell input[type=checkbox]{width:22px;height:22px;flex:none}
+}
+.ibfeld>.b.mini[data-a="ibOk"]:focus-visible{outline:3px solid var(--akzent,#1565c0);outline-offset:2px}
+h3.ib-unter{margin-top:22px}

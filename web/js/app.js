@@ -327,8 +327,17 @@ function neuZeichnenBald() { clearTimeout(zeichnenTimer); zeichnenTimer = setTim
 export function neuZeichnen() { zeigen(true); }
 UI.neuZeichnen = neuZeichnen;
 
+/** Fokus über das Neuzeichnen retten (Knöpfe, Auswahlfelder, Häkchen – Textfelder nicht: am Handy käme die Tastatur wieder hoch) */
+function fokusMerken(el) {
+  const e = document.activeElement; if (!e || !el.contains(e) || !/^(BUTTON|SELECT|A)$/.test(e.tagName) && !/^(checkbox|radio)$/.test(e.type || '')) return null;
+  if (e.id) return '#' + CSS.escape(e.id);
+  const D = Object.keys(e.dataset).map(k => `[data-${k.replace(/[A-Z]/g, c => '-' + c.toLowerCase())}="${CSS.escape(e.dataset[k])}"]`).join('');
+  return D ? e.tagName.toLowerCase() + D : null;
+}
 function zeigen(still = false) {
   const el = haupt(); if (!el) return;
+  const fokus = still ? fokusMerken(el) : null;
+  if (fokus) { const setzen = () => { const ae = document.activeElement; if (ae && ae !== document.body) return; try { el.querySelector(fokus)?.focus({ preventScroll: true }); } catch (e) { /* Auswahl passt nicht mehr */ } }; setTimeout(setzen, 0); setTimeout(setzen, 120); }
   const teile = (location.hash.replace(/^#\/?/, '') || '').split('/').map(decodeURIComponent);
   const [seite, id, unter] = teile;
   if (location.hash === '' || location.hash === '#') { location.replace('#/kalender'); return; }      // Startseite ist der Kalender (seit 1.5.4); #/ bleibt die Übersicht
