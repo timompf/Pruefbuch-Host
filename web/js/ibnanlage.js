@@ -63,6 +63,8 @@ export function ibnAnlageAnsicht(el, pid) {
 }
 /** Geräte für die Zuordnung zu Bereichen: Bestand der Anlage plus Einträge im Entwurf */
 const geraeteImEntwurf = (p, a) => bereichGeraete(a, Object.fromEntries(entwurfListen(a).filter(x => x[0] !== 'bereiche').map(x => [x[0], listeEntwurf(p, x[0], a).filter(e => e.entwurf)])));
+/** Unterreiter von außen wählen (z. B. „Ringliste / Import …“ im Blockschaltbild Ringe) */
+export const reiterSetzen = r => { MOD.reiter = r; };
 A.iaReiter = el => { MOD.reiter = el.dataset.r; UI.neuZeichnen(); };
 A.iaModus = el => { MOD.m = el.value; };
 A.iaMelder = el => {

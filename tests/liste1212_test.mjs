@@ -32,4 +32,34 @@ ok(!PL.ZUSATZ.some(z => /Doppelboden/.test(z[1])) && PL.zusatzName('db') === 'Do
 ok(PL.messNr([{ nr: '1' }, { nr: 4 }, { nr: 'x' }]) === '5' && PL.messNr([]) === '1', 'nächste freie Messpunkt-Nummer');
 ok(PL.messText({ mart: 'schall', ruhe: '42', alarm: '78' }) === 'Ruhe 42 · Alarm 78 dB(A)' && PL.messText({ mart: 'stipa', sti: '0,52' }) === 'STI 0,52' && PL.messText({ mart: 'schall' }) === '', 'Messwerte als Text am Marker');
 
+// D – Blockschaltbild: zwei Dokumente, Ringdaten neu einlesen, Reihenfolge im Ring
+const BS = await import('../web/js/blockschaltbild.js');
+const TN = (pos, x = {}) => ({ zentrale: '1', ring: '1', pos, adresse: String(pos), rolle: 'melder', typ: 'ORM', mg: 1, nr: pos, topologieSicher: true, ...x });
+const TL = [TN(1), TN(2), TN(3), TN(1, { ring: '2', mg: 2 })];
+const voll = BS.bildAusAnlage({ hersteller: 'Hekatron', modell: 'Integral' }, TL, {});
+const nA = BS.blaetter(voll).length, bz = BS.bildTeil(voll, 'allgemein'), br = BS.bildTeil(voll, 'ringe');
+ok(bz.titel === 'Blockschaltbild Zentrale/Peripherie' && br.titel === 'Blockschaltbild Ringe' && BS.blaetter(bz).length + BS.blaetter(br).length === nA && BS.blaetter(bz).length >= 1 && BS.blaetter(br).length >= 1, 'zwei Dokumente: Zentrale/Peripherie und Ringe teilen sich die Blätter');
+ok(BS.blaetter(bz).every(b => !/Ring \d/.test(b.titel)) && BS.blaetter(br).every(b => /Ring/.test(b.titel)) && BS.blaetter(voll).length === nA, 'Zentrale/Peripherie ohne Ringblätter, Ringe ohne Blatt „Allgemein“; alte Bilder zeigen weiter beides');
+ok(!BS.blaetter(br)[0].svg.includes('FSD') && BS.blaetter(br)[0].svg.includes(`>1 / ${BS.blaetter(br).length}<`), 'Ringblätter zählen in ihrem Dokument ab 1');
+// von Hand: Symbol, Ein-/Ausgang, Abschnitt, Ring umbenannt – dann neue Ringdaten (ein Melder mehr, einer weg, neue Reihenfolge)
+const t2 = br.knoten.find(k => k.ring === '1|1' && k.nr === 2);
+let hand = BS.portsSetzen(BS.knotenSetzen(BS.symbolTauschen(br, t2.id, 'DKM'), t2.id, { abschnitt: '1. OG' }), t2.id, [{ art: 'aus', text: 'Sirene' }]);
+hand = BS.ringSetzen(BS.ringKabelSetzen(hand, '1|1', { kabel: 'JE-H(St)H E30', farbe: 'rot' }), '1|1', { nr: '7' });
+const neu = BS.ringeNeuEinlesen(hand, [TN(1, { pos: 2 }), TN(2, { pos: 1 }), TN(4, { pos: 3 }), TN(1, { ring: '2', mg: 2 })]);
+const r1 = neu.bild.ringe.find(r => r.id === '1|1'), K1 = r1.teilnehmer.map(id => neu.bild.knoten.find(k => k.id === id));
+ok(K1.map(k => k.nr).join() === '2,1,4' && neu.neu === 1 && neu.weg === 1, 'neu eingelesen: Reihenfolge, neue und entfallene Teilnehmer', [K1.map(k => k.nr), neu.neu, neu.weg]);
+ok(K1[0].symbol === 'DKM' && K1[0].abschnitt === '1. OG' && K1[0].ports?.[0]?.text === 'Sirene' && r1.nr === '7', 'von Hand Geändertes bleibt (Symbol, Abschnitt, Ein-/Ausgänge, Ringnummer)', K1[0]);
+const RK = neu.bild.kanten.filter(k => k.ring === '1|1');
+ok(RK.length === 4 && RK.every(k => k.kabel === 'JE-H(St)H E30' && k.farbe === 'rot') && RK[0].von === r1.zentrale && RK.at(-1).nach === r1.zentrale && RK.at(-1).rueck, 'Ringleitung geschlossen, Kabelangaben des Rings bleiben', RK.map(k => [k.von, k.nach]));
+ok(new Set(neu.bild.knoten.map(k => k.id)).size === neu.bild.knoten.length && neu.bild.teil === 'ringe' && neu.bild.knoten.filter(k => !k.ring).length === br.knoten.filter(k => !k.ring).length, 'Kennungen eindeutig; alles außerhalb der Ringe unverändert');
+const ver = BS.ringSchieben(br, t2.id, 1), o2 = ver.ringe.find(r => r.id === '1|1').teilnehmer.map(id => ver.knoten.find(k => k.id === id).nr);
+ok(o2.join() === '1,3,2' && ver.kanten.filter(k => k.ring === '1|1').length === 4 && BS.ringSchieben(ver, t2.id, 1).ringe.find(r => r.id === '1|1').teilnehmer.length === 3, 'Teilnehmer im Ring um eine Stelle verschieben (am Ende bleibt er stehen)', o2);
+const nw = BS.netzwerkStart('Hekatron Integral'), bt = BS.bedienteileStart();
+ok(nw.knoten.filter(k => k.rolle === 'zentrale').length === 2 && nw.kanten.some(k => k.art === 'netz') && BS.blaetter(nw).length === 1 && bt.knoten.some(k => k.typ === 'FAT') && BS.blaetter(bt).length === 1, 'Netzwerk und Bedienteile beginnen mit einem fertigen Bild (ohne Textdialog)');
+// D – Protokoll: gleiche Meldegruppen zusammenfassen
+const ZF = await import('../web/js/zusammenfassung.js');
+ok(ZF.bereichText([1, 2, 3, 5, 9, 10]) === '1–3, 5, 9–10' && ZF.bereichText([]) === '', 'Nummern als Bereiche');
+const GR = ZF.gleicheZusammen([{ key: 'g1', nr: 1, sig: 'OK' }, { key: 'g2', nr: 2, sig: 'OK' }, { key: 'g3', nr: 3, sig: 'Nicht OK|defekt', einzeln: true }, { key: 'g4', nr: 4, sig: 'OK' }, { key: 'g5', nr: 5, sig: '' }]);
+ok(GR.length === 3 && GR[0].nummern.join() === '1,2,4' && GR[1].nummern.join() === '3' && GR[1].einzeln && GR[2].nummern.join() === '5', 'Gruppen mit gleichem Ergebnis in einer Zeile, Abweichungen einzeln', GR);
+
 console.log(`liste1212_test: ${n} Prüfungen bestanden`);
