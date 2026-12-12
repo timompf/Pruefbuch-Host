@@ -40,10 +40,11 @@ const zoomGrenze = z => Math.min(8, Math.max(1, Math.round(z * 100) / 100));
 
 /** Bibliothek: Liste der Pläne einer Anlage, Hochladen (PDF wird am Server in Seitenbilder gewandelt) */
 export function planBibliothek(el, aid, { rueck = '' } = {}) {
-  const L = planeVon(aid), ed = F.darf(1);
+  const L = planeVon(aid), ed = F.darf(1), ST = planstaendeVon(aid);
   el.innerHTML = `<div class="titelzeile"><h2>Pläne <small class="mut">${L.length}</small></h2>${ed ? `<button class="b primaer" data-a="plNeu" data-aid="${esc(aid)}">＋ Plan hochladen</button>` : ''}</div>
     <p class="mut">Pläne als PDF oder Bild. Auf einem Plan liegen Ebenen: Melder, Messpunkte, Notizen. Ein Gebäudeplan kann von mehreren Ebenen und Stellen genutzt werden.</p>
-    ${L.length ? `<ul class="planliste">${L.map(p => `<li><a href="#/plan/${p.id}${rueck ? '?zurueck=' + encodeURIComponent(rueck) : ''}" data-plan="${p.id}">${esc(p.name)}</a> <small class="mut">${(p.seiten || []).length} ${(p.seiten || []).length === 1 ? 'Seite' : 'Seiten'} · ${markerVon(p.id).length} Marker</small></li>`).join('')}</ul>` : '<p class="leer">Noch keine Pläne.</p>'}`;
+    ${L.length ? `<ul class="planliste">${L.map(p => `<li><a href="#/plan/${p.id}${rueck ? '?zurueck=' + encodeURIComponent(rueck) : ''}" data-plan="${p.id}">${esc(p.name)}</a> <small class="mut">${(p.seiten || []).length} ${(p.seiten || []).length === 1 ? 'Seite' : 'Seiten'} · ${markerVon(p.id).length} Marker</small></li>`).join('')}</ul>` : '<p class="leer">Noch keine Pläne.</p>'}
+    ${ST.length ? `<details id="pl-staende" class="block"><summary>Planstände <small class="mut">${ST.length} · abgelegt bei Abschluss, nicht bearbeitbar</small></summary><ul class="planliste">${ST.map(p => `<li><a href="#/plan/${p.id}${rueck ? '?zurueck=' + encodeURIComponent(rueck) : ''}">${esc(p.name)}</a> <small class="mut">${esc(p.grund || '')} · ${markerVon(p.id).length} Marker</small></li>`).join('')}</ul></details>` : ''}`;
 }
 A.plNeu = async el => {
   const au = el.dataset.auftrag && hol(el.dataset.auftrag), AN = au ? F.auftragAnlagen(au) : [el.dataset.aid];
@@ -114,8 +115,10 @@ export async function planAnsicht(el, planId, o = {}) {
   const sid = (p.seiten || [])[ZUSTAND.seite - 1];
   if (sid) dateiUrl(sid).then(u => { const i = $('#pl-bild'); if (!i) return; i.onload = () => { const r = i.naturalHeight / i.naturalWidth; if (r > 0 && Math.abs(r - ZUSTAND.r) > 0.001) { ZUSTAND.r = r; UI.neuZeichnen(); } }; i.src = u; }).catch(() => { const i = $('#pl-bild'); if (i) i.alt = 'Seite nicht verfügbar (offline)'; });
   const fl = $('#pl-flaeche');
-  $('#pl-vmelder')?.addEventListener('toggle', e => { ZUSTAND.vorOffen = e.target.open; });
-  $('#pl-vmess')?.addEventListener('toggle', e => { ZUSTAND.vorMOffen = e.target.open; });
+  // Zustand sofort beim Antippen merken: das toggle-Ereignis kommt verzögert – wurde dazwischen neu gezeichnet, sprang der Block zurück (Liste 12.12.2026)
+  for (const [sel, k] of [['#pl-vmelder', 'vorOffen'], ['#pl-vmess', 'vorMOffen']]) { const dt = $(sel); if (!dt) continue;
+    dt.querySelector('summary').addEventListener('click', () => { ZUSTAND[k] = !dt.open; });
+    dt.addEventListener('toggle', () => { if (dt.isConnected) ZUSTAND[k] = dt.open; }); }
   if (ziel) setTimeout(() => $(`[data-marker="${ziel.id}"]`)?.scrollIntoView?.({ block: 'center', inline: 'center' }), 50);
   else if (ZUSTAND.mitte && fl) { const { cx, cy } = ZUSTAND.mitte; ZUSTAND.mitte = null; requestAnimationFrame(() => { fl.scrollLeft = cx * fl.scrollWidth - fl.clientWidth / 2; fl.scrollTop = cy * fl.scrollHeight - fl.clientHeight / 2; }); }
   binden(planId, ed);
@@ -342,13 +345,19 @@ export function zumPlan(aid, key, zurueck = '') {
   return true;
 }
 /** Planstand als nicht bearbeitbare Kopie (beim Abschluss der IBN für die Dokumentation) */
-export function planstandKopieren(aid, grund) {
+export function planstandKopieren(aid, grund, o = {}) {   // o: { plaene?: Pläne statt aller der Anlage, ohneNotizen?: Ebenen der Art „Notizen“ weglassen, extra?: weitere Felder der Kopie }
   const ids = [];
-  for (const p of planeVon(aid)) {
+  for (const p of o.plaene || planeVon(aid)) {
     const eb = Object.fromEntries(Object.entries(p).filter(([k]) => /^eb_/.test(k)));   // 1.9.0: alle Ebenen übernehmen
-    const id = speichere('plan', null, { anlage: aid, ...(p.objekt ? { objekt: p.objekt } : {}), name: `${p.name} – Planstand ${de(jetztIso().slice(0, 10))}`, seiten: p.seiten, ebenen: p.ebenen, ...eb, kopieVon: p.id, gesperrt: true, grund, zeit: jetztIso() });
-    for (const m of markerVon(p.id)) { const { id: _, ...rest } = m; speichere('marker', null, { ...rest, plan: id }); }
+    const id = speichere('plan', null, { anlage: p.anlage || aid, ...(p.objekt ? { objekt: p.objekt } : {}), name: `${p.name} – Planstand ${de(jetztIso().slice(0, 10))}`, seiten: p.seiten, ebenen: p.ebenen, ...eb, kopieVon: p.id, gesperrt: true, grund, zeit: jetztIso(), ...(o.extra || {}) });
+    for (const m of markerVon(p.id)) {
+      const art = P.artVon(p, m.ebene) || m.art || m.ebene; if (o.ohneNotizen && art === 'notiz') continue;
+      const { id: _, ...rest } = m, satz = art === 'messpunkt' ? messSatz(m) : null;   // Messwerte der Messliste am Planstand festhalten
+      speichere('marker', null, { ...rest, ...(satz ? { mart: m.mart || satz.art, ort: satz.ort || '', ruhe: satz.ruhe ?? '', alarm: satz.alarm ?? '', sti: satz.sti ?? '', schlaf: !!satz.schlaf, pruefung: '' } : {}), plan: id });
+    }
     ids.push(id);
   }
   return ids;
 }
+/** Abgelegte Planstände einer Anlage (gesperrte Kopien), neueste zuerst */
+export const planstaendeVon = aid => { const ob = hol(aid)?.objekt; return liste('plan', p => (p.anlage === aid || (ob && p.objekt === ob)) && p.kopieVon).sort((a, b) => String(b.zeit).localeCompare(String(a.zeit))); };

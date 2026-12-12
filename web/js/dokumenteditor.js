@@ -170,17 +170,20 @@ A.dkSign = async () => {
 };
 new MutationObserver(async () => { const c = document.querySelector('dialog #sigc'); if (c && !c.closest('dialog')._sig) { const { unterschriftFeld } = await import('./kern.js'); if (!c.closest('dialog')._sig) c.closest('dialog')._sig = unterschriftFeld(c); } }).observe(document.documentElement, { childList: true, subtree: true });
 /** Fertigstellen: Datum setzen, sperren, PDF an der Anlage ablegen (Dateiname JJJJ-MM-TT-OBJEKT-DOKUMENT) */
-A.dkFertig = async () => {
-  const d = hol(DID);
-  if (!await frage('Dokument fertigstellen', 'Das Dokument wird mit dem heutigen Datum fertiggestellt, gesperrt und als PDF in der Dokumentation der Anlage abgelegt.', 'Fertigstellen')) return;
-  const fertig = heute(), name = D.dokumentName(fertig, d.kopf?.objekt, d.titel, d.rev);
-  speichere('dokument', DID, { fertig, gesperrt: true, name });
+/** Dokument fertigstellen: Datum, Sperre, PDF in der Dokumentation der Anlage → { ok, meldung } (ohne Rückfrage; auch für die Ablage beim Auftragsabschluss) */
+export async function dokFertigstellen(id) {
+  const d = hol(id), fertig = heute(), name = D.dokumentName(fertig, d.kopf?.objekt, d.titel, d.rev);
+  speichere('dokument', id, { fertig, gesperrt: true, name });
   try {
-    const html = await dokHtml(hol(DID));
-    const r = await api(`dokument/pdf?${new URLSearchParams({ anlage: d.anlage, name, bezug: 'dokument:' + DID })}`, { methode: 'POST', roh: html, kopf: { 'Content-Type': 'text/html; charset=utf-8' } });
-    speichere('dokument', DID, { pdf: r.id, html });
-    toast('Fertiggestellt und als PDF abgelegt.');
-  } catch (e) { speichere('dokument', DID, { html: await dokHtml(hol(DID)) }); toast(`Fertiggestellt. ${e.message}`, 'fehler'); }
+    const html = await dokHtml(hol(id));
+    const r = await api(`dokument/pdf?${new URLSearchParams({ anlage: d.anlage, name, bezug: 'dokument:' + id })}`, { methode: 'POST', roh: html, kopf: { 'Content-Type': 'text/html; charset=utf-8' } });
+    speichere('dokument', id, { pdf: r.id, html });
+    return { ok: true, meldung: 'Fertiggestellt und als PDF abgelegt.' };
+  } catch (e) { speichere('dokument', id, { html: await dokHtml(hol(id)) }); return { ok: false, meldung: `Fertiggestellt. ${e.message}` }; }
+}
+A.dkFertig = async () => {
+  if (!await frage('Dokument fertigstellen', 'Das Dokument wird mit dem heutigen Datum fertiggestellt, gesperrt und als PDF in der Dokumentation der Anlage abgelegt.', 'Fertigstellen')) return;
+  const r = await dokFertigstellen(DID); toast(r.meldung, r.ok ? undefined : 'fehler');
   UI.neuZeichnen();
 };
 
