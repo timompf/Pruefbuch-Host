@@ -7,6 +7,8 @@ Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/su
 - keine
 
 ## Geplant
+- **Zwei Geräte schließen offline dieselbe Prüfung ab** (Entscheidung B2, vom Auftraggeber am 12.12.2026 bestätigt): Der zweite Abschluss wird automatisch eine Revision mit den Ergebnissen beider Geräte – eigener Auftrag, noch nicht begonnen
+- Liste vom 12.12.2026: Festlegungen in `docs/superpowers/plans/2026-12-12-liste-12-12-plan.md` vom Auftraggeber bestätigen lassen (u. a. Tabulatorfolge ohne „Bemerkung“, Planstand statt PDF der Pläne, Wartungsprotokoll mit zusammengefassten Gruppen)
 - Blockschaltbild: Geräte frei mit der Maus verschieben (bisher nur Reihenfolge ▲/▼); Symbole FSD/FSE/Blitzleuchte gegen DIN 14034-6 prüfen, sobald die Norm vorliegt – **Timon**
 - ~~TAB-Zuordnung nach Postleitzahl~~ erledigt (`feature/tab-plz`); offen: Stand der TAB Hameln-Pyrmont/Holzminden (12/2021 oder 2026) klären – **Timon**
 - Checklistenpunkte Unterweisung/Übergabe: Liste des Auftraggebers (ersetzt die Vorgabe aus der Recherche)
@@ -20,4 +22,4 @@ Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/su
 ## Offen / wartet auf Entscheidung
 - ~~BHE-Symbole~~ erledigt: 55 Symbole nachgezeichnet (`feature/bhe-symbole`)
 - Notifier-Teilnehmerdaten: keine Beispieldaten vorhanden (Auftraggeber hat keine) – ruht
-- Zwei Geräte schließen offline gleichzeitig eine Prüfung an derselben Anlage ab → Konflikt statt Zusammenführung – **Entscheidung nötig**: abgeschlossene Protokolle sind unveränderlich; Vorschlag: zweiter Abschluss wird automatisch eine Revision mit den Ergebnissen beider Geräte
+- ~~Zwei Geräte schließen offline dieselbe Prüfung ab~~ entschieden am 12.12.2026 (siehe „Geplant“)

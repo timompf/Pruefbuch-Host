@@ -5,6 +5,45 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Liste vom 12.12.2026 (Branch `feature/liste-12-12`)
+Grundlage: `Lastenhefte/To-Do.txt` (Stand 12.12.2026) und drei Bildschirmfotos; Festlegungen und offene Punkte in `docs/superpowers/plans/2026-12-12-liste-12-12-plan.md`.
+
+**Inbetriebnahme – Prüfpunkte**
+- Prüfpunkte „Isolationswiderstand Leitung gegen Erde“ und „Rückmeldungen der angesteuerten Anlagen an der BMZ“ entfernt (`web/katalog.json`, BMA). Laufende Inbetriebnahmen behalten gespeicherte Werte, zeigen und drucken sie aber nicht mehr.
+- „Energieversorgung“ und „Netzteile und Akkus“ stehen auf **einer Seite** (ein Reiter, ein Abschnitt im Protokoll, ein Zähler); gespeichert wird wie bisher in `i_energie` und `i_netz`. Der alte Link `…/netz` führt auf die gemeinsame Seite. Gilt für alle Anlagenarten mit beiden Abschnitten.
+- **Tabulator von Antwort zu Antwort:** Nach jeder Antwort wird nur noch das Geänderte nachgezogen (Zeilenfarbe, Überbrückungszeit, Zähler im Menü) – der Fokus bleibt stehen; bisher wurde die Seite neu gezeichnet und Tab begann wieder oben. „anderes Ergebnis“, „Bemerkung“ und „manuell erfassen“ liegen nicht mehr in der Tabulatorfolge. Auf „OK“: Leertaste/Enter = OK, **N = Nicht OK**, O = OK, Pfeiltasten wechseln den Knopf. In der Wartung ging Tab schon von Auswahl zu Bemerkung zur nächsten Auswahl – unverändert.
+- „OK“ / „Nicht OK“ ab 700 px Breite 40 px hoch, Häkchen der Checklisten 22 px.
+- Allgemein: Knöpfe, Auswahlfelder und Häkchen behalten den Fokus, wenn die Seite im Hintergrund neu gezeichnet wird (`web/js/app.js`).
+
+**Inbetriebnahme › Anlage, Anlagentechnik**
+- Inbetriebnahme › Anlage hat **Unterreiter**: Meldegruppen und Melder · Ringe · Netzteile · Steuergruppen · Bereiche · weitere Listen · Zusätzliche Komponenten. Die Ringliste (Reihenfolge, Stapeln) steht unter „Ringe“.
+- Neue Feldart **`auswahl`** (`web/js/kern.js`): Auswahlliste mit „anderer Wert …“ (wird zum Textfeld). Verwendet für Akku-Hersteller, Akkutyp (folgt dem Hersteller), Nennkapazität (übliche Ah-Werte plus die der hinterlegten Akkutypen) und Steuerungsart. Für eigene Dialoge: `['feld', 'Name', 'auswahl', { werte: [...] }]`; Werte per Programm setzt `feldSetzen(el, wert)`.
+- **Bereiche als Baum** (`web/js/bereiche.js`, rein und getestet): Feld `eltern` (übergeordneter Bereich), `notiz` (mehrzeilig, ersetzt „Bemerkung“), `geraete` (Netzteile, Steuergruppen, Gerätelisten, zusätzliche Komponenten als `'netz:<id>'`, `'steuer:<id>'`, `'s<seite>:<id>'`, `'gl:<id>'`). Anzeige eingerückt, „＋ Unterbereich“ je Zeile; beim Löschen rücken Unterbereiche auf. In Anlagentechnik › Bereiche und im Entwurf der Inbetriebnahme.
+- Anlagentechnik hat den Unterreiter **„Melder-Matrix“**: alle Melder je Gruppe mit dem Prüfstand des laufenden Jahres; Klick öffnet die Melder der Gruppe.
+- Foto 1: „＋ Neu im Entwurf“ steht in der Titelzeile seines Reiters; Kopf einer Meldegruppe in zwei ruhigen Zeilen (MG · Marke · Text / Knöpfe).
+
+**Pläne**
+- Symbole in **Gruppen** (Meldertypen, dann die BHE-Gruppen) in allen Auswahllisten; Knopf **„Symbol wählen …“** öffnet ein Fenster mit allen Symbolen als Bild, nach Gruppen, mit Suche (`web/js/symbolwahl.js`) – im Marker-Dialog und im Blockschaltbild.
+- Zusatz „Doppelboden“ ist nicht mehr wählbar (vorhandene Marker zeigen ihn weiter).
+- **Messpunkte:** eigene Voreinstellungen (Messart Schallpegel/STIPA, „ohne Rückfrage setzen“ oder Messwerte gleich eintragen). Der Dialog fragt Ort, Schlafraum, Ruhe- und Alarmschallpegel bzw. STI – keine Adresse/SN mehr. Läuft für die Anlage eine Inbetriebnahme, steht der Messpunkt zugleich in deren Messliste (Reiter Schallmessung) und beide zeigen dieselben Werte; ohne laufende Inbetriebnahme bleiben die Werte am Marker. Schallpegel und STIPA zählen getrennt. Ein Messpunkt aus der Messliste („Auf Plan setzen“) wird ohne weitere Rückfrage gesetzt.
+- „Voreinstellungen“ ein-/ausklappen: Der Zustand wird sofort beim Antippen gemerkt (sprang zurück, wenn gleich danach neu gezeichnet wurde); eingeklappte Bereiche blenden ihren Inhalt jetzt in jedem Browser aus (Firefox zeigte die Felder weiter).
+- Foto 2: Werkzeug des Plans in drei benannten Zeilen – Ansicht · Setzen · Ebenen.
+
+**Dokumentation**
+- **Blockschaltbild Zentrale/Peripherie** und **Blockschaltbild Ringe** sind zwei Dokumente (`bild.teil = 'allgemein' | 'ringe'`); vorhandene Blockschaltbilder bleiben, wie sie sind. „Ringe“ entsteht ohne Rückfrage aus der Ringliste (ohne Position in Reihenfolge der Liste).
+- Blockschaltbild Ringe: **„Ringdaten neu einlesen“** übernimmt Verlauf und Teilnehmer neu aus der Ringliste – Symbole, Bezeichnungen, Abschnitte, Ein-/Ausgänge, Ringnummer, Zentrale und Kabelangaben bleiben; „Ringliste / Import …“ führt zum Reiter Ringe der Inbetriebnahme; im Menü eines Ringteilnehmers „◀ früher“ / „später ▶“.
+- **Netzwerk** und **Bedienteile** beginnen ohne Textdialog mit einem Startbild und werden wie das normale Blockschaltbild im Editor aufgebaut (＋ Zentrale, ＋ Gerät, ＋ Kabel).
+- Druck/PDF eines Blockschaltbilds: **nur die Blätter** – keine Kopfleiste, kein Seitenfuß, keine Revisionstabelle.
+- **Schallmessprotokoll** beginnt mit den Prüfpunkten der Schallmessung (Ergebnis, Bemerkung), dann die Messwerte.
+- **Prüfprotokolle:** Meldegruppen mit gleichem Ergebnis stehen in einer Zeile („Meldegruppen 1–12, 14“); einzeln nur Gruppen mit „Nicht OK“, Mangel, Bemerkung oder nur teilweise geprüften Meldern (`web/js/zusammenfassung.js`). Inbetriebnahme- und Wartungsprotokoll.
+- **Ablage beim Auftragsabschluss** (`web/js/auftragablage.js`): Wird ein Auftrag auf den letzten Status gesetzt, fragt ein Dialog; danach sind die offenen Dokumente des Auftrags fertiggestellt und als PDF an der Anlage abgelegt, und je Plan liegt ein Planstand (gesperrte Kopie mit Meldern, Messpunkten und Messwerten) unter Anlage › Pläne › Planstände. Notizen auf den Plänen nur, wenn das Häkchen gesetzt wird. Auch von Hand: Auftrag › Übersicht › „An der Anlage ablegen …“.
+- Foto 3: Abstand zwischen den beiden Knopfzeilen „Aus den Daten erzeugen“.
+
+**Für Mitarbeitende**
+- Tests: `tests/liste1212_test.mjs` (rein) und `tests/browser_liste1212.py [ibn|anlage|plan|doku]`.
+- `planstandKopieren(aid, grund, { plaene, ohneNotizen, extra })`, `dokFertigstellen(id)`, `ringeNeuEinlesen(bild, teilnehmer)`, `ringSchieben(bild, id, ±1)`, `bildTeil(bild, teil)` sind neu bzw. erweitert.
+- Nicht geändert: die Lage „Doppelboden“ am Melder (Inbetriebnahme › Melder bearbeiten) – in der Liste stand nur der Zusatz in den Plänen.
+
 ### GitHub Actions sparsamer, gleiche Prüfungen (Branch `ci/sparsamer`)
 - **Kein Doppellauf mehr:** Bisher liefen die Tests bei jedem Push auf einen Zweig mit Pull Request zweimal (einmal für den Push, einmal für den Pull Request). Jetzt nur noch für den Pull Request (`.github/workflows/tests.yml`). Ein Push ohne Pull Request wird nicht mehr getestet – bei Bedarf unter Actions › Tests › „Run workflow“.
 - **Veraltete Läufe werden abgebrochen,** sobald ein neuer Push zum selben Pull Request kommt.
