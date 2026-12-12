@@ -153,10 +153,29 @@ export const BHE = [
   ['RWA', 'Rauch- und Wärmeabzugszentrale', 'rwa'], ['ET', 'Entrauchungstableau', 'rwa'], ['LT', 'Lüftertaster', 'rwa'], ['M=', 'Gleichstrommotor', 'rwa'], ['M~', 'Wechselstrommotor', 'rwa'], ['BSK', 'Brandschutzklappe', 'rwa']];
 /** BHE-Kürzel zu den Meldertypen des Programms (für Legende und Auswahl) */
 const ALIAS = { ORM: 'RMO', 'O/T': 'OT', ION: 'RMI', T: 'WMD', TDM: 'WMD', TMM: 'WMM', RAS: 'ASR', LRM: 'RL', LWM: 'WLM', FM: 'FMM', DKM: 'NAM', FSE: 'FSE' };
-/** Symbole in Gruppen für Auswahllisten und das Auswahlfenster: zuerst die Meldertypen des Programms, dann die BHE-Gruppen (ohne Doppelte) */
-export function symbolGruppen(meldertypen = []) {
-  const hat = new Set(meldertypen.map(m => m[0]));
-  return [{ id: 'typen', name: 'Meldertypen', werte: meldertypen.map(([k, t]) => [k, t]) }, ...Object.entries(BHE_GRUPPEN).map(([g, name]) => ({ id: g, name, werte: BHE.filter(x => x[2] === g && !hat.has(x[0])).map(([k, t]) => [k, t]) })).filter(g => g.werte.length)];
+/** Vorgabe der Symbolordnung (Rückmeldung 13.12.2026): Brandmelder sind auch Meldertypen – die Meldertypen des Programms stehen deshalb vorn in der
+ *  Gruppe „Brandmelder“ (bzw. in der BHE-Gruppe ihres Symbols, z. B. FSE bei der Feuerwehrperipherie). BHE-Symbole, die dasselbe Zeichen wie ein
+ *  Meldertyp tragen (RMO = ORM …), sind ausgeblendet. → { gruppen: [{ name, kuerzel }], aus: [kürzel] } */
+export function symbolStandard(meldertypen = []) {
+  const hat = new Set(meldertypen.map(m => m[0])), gruppeVon = k => (BHE.find(x => x[0] === (ALIAS[k] || k)) || BHE.find(x => x[0] === k) || [0, 0, 'melder'])[2];
+  return { gruppen: Object.entries(BHE_GRUPPEN).map(([g, name]) => ({ name, kuerzel: [...meldertypen.map(m => m[0]).filter(k => gruppeVon(k) === g), ...BHE.filter(x => x[2] === g && !hat.has(x[0])).map(x => x[0])] })),
+    aus: [...new Set(meldertypen.map(m => ALIAS[m[0]]).filter(k => k && !hat.has(k)))] };
+}
+/** Ordnung aller Symbole für die Einstellungen: [{ name, werte: [[kürzel, bezeichnung, ausgeblendet]] }]. einst = gespeicherte Ordnung
+ *  ({ gruppen, aus }) oder null (Vorgabe). Unbekannte Kürzel entfallen; Symbole, die in der gespeicherten Ordnung fehlen (neu im Programm),
+ *  kommen in ihre Vorgabe-Gruppe. */
+export function symbolOrdnung(meldertypen = [], einst = null) {
+  const std = symbolStandard(meldertypen), E = einst && Array.isArray(einst.gruppen) ? einst : std, aus = new Set(E.aus || []), stdAus = new Set(std.aus), gesehen = new Set();
+  const name = k => (meldertypen.find(m => m[0] === k) || BHE.find(x => x[0] === k) || [])[1];
+  const G = E.gruppen.map(g => ({ name: String(g.name || '').slice(0, 60), werte: (g.kuerzel || []).filter(k => name(k) && !gesehen.has(k) && gesehen.add(k)).map(k => [k, name(k), aus.has(k)]) }));
+  for (const sg of std.gruppen) for (const k of sg.kuerzel) if (!gesehen.has(k)) { let g = G.find(x => x.name === sg.name); if (!g) G.push(g = { name: sg.name, werte: [] }); g.werte.push([k, name(k), E === std ? aus.has(k) : stdAus.has(k)]); gesehen.add(k); }
+  return G;
+}
+/** Ordnung (aus den Einstellungen bearbeitet) → Form zum Speichern */
+export const symbolEinstellung = ordnung => ({ gruppen: ordnung.map(g => ({ name: g.name, kuerzel: g.werte.map(w => w[0]) })), aus: ordnung.flatMap(g => g.werte.filter(w => w[2]).map(w => w[0])) });
+/** Symbole in Gruppen für Auswahllisten und das Auswahlfenster – nur die sichtbaren, leere Gruppen entfallen */
+export function symbolGruppen(meldertypen = [], einst = null) {
+  return symbolOrdnung(meldertypen, einst).map((g, i) => ({ id: 'g' + i, name: g.name, werte: g.werte.filter(w => !w[2]).map(([k, t]) => [k, t]) })).filter(g => g.werte.length);
 }
 export const bheKuerzel = typ => ALIAS[typ] || (BHE.some(x => x[0] === typ) ? typ : '');
 const txt = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
