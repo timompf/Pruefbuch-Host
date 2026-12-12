@@ -114,7 +114,13 @@ A.dkBsb = async el => {
 A.dkPdfAnsehen = async el => { const u = await dateiUrl(el.dataset.id); if (u) window.open(u, '_blank'); };
 
 /** Editor: Blöcke bearbeiten, Vorschau, Unterschrift, Fertigstellen */
+let ANSICHT_LAUF = 0;
 export async function dokumentAnsicht(el, id) {
+  const lauf = ++ANSICHT_LAUF, d0 = hol(id);
+  // Editor des Blockschaltbilds vorher laden: so entsteht beim Neuzeichnen (z. B. nach einem Abgleich) keine Lücke ohne Blätter,
+  // und ein überholter Aufruf schreibt kein älteres Bild mehr in die Seite.
+  const bsb = d0?.art === 'blockschaltbild' && d0.bild ? [await import('./bsbeditor.js'), await logoLaden()] : null;
+  if (lauf !== ANSICHT_LAUF || !decodeURIComponent(location.hash).startsWith('#/dokument/' + id)) return;   // überholt oder weggeblättert
   const d = hol(id); DID = id;
   if (!d) { el.innerHTML = '<h1>Dokument nicht gefunden</h1>'; return; }
   const a = hol(d.anlage), gesperrt = !!d.fertig || Object.keys(d.unterschriften || {}).length > 0, ed = F.darf(1) && !gesperrt;
@@ -125,7 +131,7 @@ export async function dokumentAnsicht(el, id) {
     ${Object.entries(d.unterschriften || {}).map(([r, s]) => `<p class="mut klein dk-sig" data-rolle="${esc(r)}">Unterschrift ${esc(r)}: ${esc(s.name)} · ${esc(de(s.ts))} · Prüfsumme ${G.signaturPruefen(s, G.dokHash(inhalt(d))) ? '<span class="gruen">gültig</span>' : '<span class="rot">passt nicht zum Dokument</span>'}</p>`).join('')}
     <div id="dk-bsb-editor"></div><div class="dokeditor"><div class="dokbloecke" id="dk-bloecke">${(d.bloecke || []).map((b, i) => blockEditor(b, i, ed)).join('')}${ed ? `<div class="knopfreihe">${[['kopfdaten', 'Kopfdaten'], ['text', 'Textabschnitt'], ['tabelle', 'Tabelle'], ['unterschrift', 'Unterschriftsfeld']].map(([k, n]) => `<button class="b klein" data-a="dkBlockNeu" data-art="${k}">＋ ${n}</button>`).join('')}</div>` : ''}</div>
     <iframe class="protokoll dokvorschau" title="Vorschau" sandbox="allow-same-origin" id="dk-vorschau"></iframe></div>`;
-  if (d.art === 'blockschaltbild' && d.bild) (await import('./bsbeditor.js')).bsbEditor($('#dk-bsb-editor'), d, ed, await logoLaden());
+  if (bsb && d.art === 'blockschaltbild' && d.bild) bsb[0].bsbEditor($('#dk-bsb-editor'), d, ed, bsb[1]);
   const f = $('#dk-vorschau'); if (f) f.srcdoc = await dokHtml(d);
 }
 const BN = { kopfdaten: 'Kopfdaten', text: 'Textabschnitt', tabelle: 'Tabelle', unterschrift: 'Unterschriftsfeld', svg: 'Zeichnung' };
