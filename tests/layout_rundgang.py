@@ -6,7 +6,7 @@ Exit-Code 1, wenn Überlappungen, Überlauf oder abgeschnittener Text gefunden w
 import os, sys, json, re, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import browser_layout as BL
-from layout_pruefer import pruefe, befunde
+from layout_pruefer import pruefe, befunde, messen
 from playwright.sync_api import sync_playwright
 
 ARG = sys.argv[2:]
@@ -37,6 +37,51 @@ def laden(pg, h):
     pg.wait_for_timeout(300)
 
 
+# Auftrag „auR“ mit allen Phasenarten, Buchungen, Aufgaben, Mängeln und Terminen – für die verschachtelten Ansichten der Vorgänge (12.12.2026)
+VORGAENGE_JS = r"""async () => {
+  const m = await import('/js/speicher.js'); const A = 'a1', U = 'auR';
+  const S = (art, id, f) => m.speichere(art, id, f);
+  S('auftrag', U, { anlage: A, anlagen: [A], nummer: '2026-0815', titel: 'Erweiterung Lagerhalle Nord mit Löschsteuerung', datum: '2026-12-01', status: 'offen', besteller: 'Herr Mustermann', bestellnr: 'B-4711-22',
+    positionen: [{ pid: 'p1', artikel: 'Rauchmelder optisch', anz: '10', einheit: 'Stk.' }, { pid: 'p2', artikel: 'Brandmeldekabel J-Y(St)Y 2×2×0,8 rot', anz: '250', einheit: 'm' }, { pid: 'p3', artikel: 'Koppler 4 Ein-/2 Ausgänge', anz: '2', einheit: 'Stk.' }], verlauf: [] });
+  const E = (id, art, titel, datum, x = {}) => S('einsatz', id, { anlage: A, auftrag: U, art, titel, datum, status: 'offen', techniker: 'Anna Admin', ...x });
+  E('eR1', 'stoerung', 'Störung Ring 2 Drahtbruch', '2026-11-20', { zeit: '4', material: '2 Melder', meldung: 'Kunde meldet Störung an der Zentrale, Ring 2 offen', arbeiten: 'Leitung geprüft, Klemme im Verteiler nachgezogen' });
+  E('eR2', 'errichtung', 'Kabelverlegung Halle', '2026-12-02', { arbeiten: 'Kabel in Halle Nord verlegt, 12 Melder gesetzt.', no_n1: { id: 'n1', art: 'notiz', text: 'Hubsteiger für Mittelgang bestellen', von: 'Anna Admin', ts: '2026-12-02T08:00:00.000Z' }, no_n2: { id: 'n2', art: 'bemerkung', text: 'Zugang nur mit Sicherheitsschuhen', von: 'Anna Admin', ts: '2026-12-02T09:00:00.000Z' } });
+  E('eR3', 'errichtung', 'Melder setzen', '2026-12-05');
+  E('eR4', 'instandsetzung', 'Tausch Netzteil', '2026-12-06');
+  E('eR5', 'abnahme', 'Abnahme durch den Sachverständigen', '2026-12-10');
+  E('eR6', 'sv', 'Wiederkehrende Prüfung', '2026-12-11');
+  E('eR7', 'uebergabe', 'Übergabe an den Betreiber', '2026-12-12');
+  E('eR8', 'unterweisung', 'Unterweisung Betreiberpersonal', '2026-12-13');
+  S('pruefung', 'pR1', { anlage: A, auftrag: U, art: 'Inbetriebnahme', jahr: 2026, tage: ['2026-12-07'], datum: '2026-12-07', status: 'laufend', techniker: ['Anna Admin'] });
+  S('pruefung', 'pR2', { anlage: A, auftrag: U, art: 'Wartung', jahr: '2026', quartal: '4', datum: '2026-12-09', status: 'laufend', techniker: ['Anna Admin'] });
+  S('pruefung', 'pR3', { anlage: A, auftrag: U, art: 'Meldertausch', jahr: 2026, tage: ['2026-12-08'], datum: '2026-12-08', status: 'laufend', techniker: ['Anna Admin'] });
+  const B = (id, f) => S('buchung', id, { auftrag: U, anlage: A, nachweis: 'offen', von: 'Anna Admin', ...f });
+  B('bR1', { vorgang: 'eR2', typ: 'stunde', datum: '2026-12-02', techniker: 'Anna Admin', std: 7.5, fahrzeit: 1, km: 42 });
+  B('bR2', { vorgang: 'eR2', typ: 'stunde', datum: '2026-12-03', techniker: 'Bernd Beispiel', std: 8 });
+  B('bR3', { vorgang: 'eR3', typ: 'stunde', datum: '2026-12-05', techniker: 'Anna Admin', std: 2, nachweis: 'nachgewiesen' });
+  B('bR4', { vorgang: 'eR2', typ: 'lieferung', datum: '2026-12-02', pid: 'p2', menge: 120, lieferschein: 'LS-1001' });
+  B('bR5', { vorgang: 'eR2', typ: 'lieferung', datum: '2026-12-02', pid: 'p1', menge: 6 });
+  B('bR6', { vorgang: 'eR2', typ: 'lieferung', datum: '2026-12-03', text: 'Kabelschellen', menge: 200 });
+  B('bR7', { vorgang: 'eR2', typ: 'rueck', datum: '2026-12-04', pid: 'p2', menge: 15 });
+  const G = (id, f) => S('aufgabe', id, { auftrag: U, anlage: A, text: '', frist: '', benoetigt: '', material: [], termin: '', erledigt: false, ...f });
+  G('gR1', { vorgang: 'eR2', titel: 'Brandschott Durchführung Achse C verschließen', text: 'Mit Brandschutzmörtel, Kennzeichnungsschild anbringen', frist: '2026-12-01', benoetigt: 'Brandschutzmörtel, Schild' });
+  G('gR2', { vorgang: 'eR2', titel: 'Melderbeschriftung drucken', frist: '2099-01-10', material: [{ pos: 'p1', menge: 4 }] });
+  G('gR3', { vorgang: 'eR2', titel: 'Kabelliste aktualisieren', erledigt: true, erledigtAm: '2026-12-03', erledigtVon: 'Anna Admin' });
+  G('gR4', { vorgang: 'eR8', titel: 'Feuerwehrlaufkarten übergeben' });
+  S('mangel', 'mR1', { anlage: A, vorgang: 'eR2', text: 'Melder 3/4 ohne Sockelbeschriftung', art: 'Defekt', status: 'offen', datum: '2026-12-02', von: 'Anna Admin' });
+  S('mangel', 'mR2', { anlage: A, vorgang: 'eR5', text: 'Feuerwehrschlüsseldepot: Heizung ohne Funktion', art: 'Defekt', status: 'offen', datum: '2026-12-10', von: 'Anna Admin' });
+  S('termin', 'tR1', { anlage: A, auftrag: U, vorgang: 'eR8', art: 'Unterweisung', datum: '2099-01-15', zeit: '09:00', techniker: 'Anna Admin' });
+  S('termin', 'tR2', { anlage: A, auftrag: U, vorgang: 'eR3', art: 'Montage', datum: '2026-12-05', zeit: '08:00', techniker: 'Anna Admin' });
+  S('termin', 'tR3', { anlage: A, auftrag: U, vorgang: 'eR5', art: 'Abnahme', datum: '2099-01-20', zeit: '10:00', techniker: 'Anna Admin', notiz: 'Sachverständiger kommt mit zwei Personen' });
+  // Vorgänge ohne Auftrag (eigene Seiten)
+  S('einsatz', 'eS1', { anlage: A, art: 'stoerung', titel: 'Störung ohne Auftrag', datum: '2026-12-03', status: 'offen', techniker: 'Anna Admin' });
+  S('einsatz', 'eS2', { anlage: A, art: 'unterweisung', titel: 'Unterweisung ohne Auftrag', datum: '2026-12-04', status: 'offen', techniker: 'Anna Admin' });
+  S('auftrag', 'auI', { intern: true, nummer: 'I-1', titel: 'Lager aufräumen', datum: '2026-12-01', status: 'offen', positionen: [], verlauf: [] });
+  await m.abgleich?.(); return 1; }"""
+VORGANG_SEITEN = ["#/auftrag/auR", "#/auftrag/auR/gesamt", "#/auftrag/auR/phase-eR2/bericht", "#/auftrag/auR/phase-pR1/pruefung", "#/auftrag/auR/phase-pR2/schritte", "#/auftrag/auR/phase-pR3/anlage",
+                  "#/auftrag/auR/phase-eR8/checkliste", "#/auftrag/auR/phase-eR5/bericht", "#/einsatz/eS1", "#/einsatz/eS2", "#/auftrag/auI", "#/vorgaenge/klaerung/kllayout"]
+
+
 def mehr_daten(pg):
     """Zusätzlich: Plan mit Bild und Marker, Inbetriebnahme, Blockschaltbild – damit Plan-Editor, IBN-Reiter und Dokumenteditor geprüft werden."""
     aid = pg.evaluate("async () => { const m = await import('/js/speicher.js'); return (m.liste('anlage').find(a => (a.gruppen || []).length) || m.liste('anlage')[0]).id; }")
@@ -60,6 +105,10 @@ def mehr_daten(pg):
             b.first.click(); pg.wait_for_selector("dialog[open]"); pg.locator("dialog[open] button[value=ok]").last.click(); pg.wait_for_timeout(1500); seiten.append(pg.evaluate("location.hash"))
     except Exception as e:
         print("Blockschaltbild:", e)
+    try:
+        pg.evaluate(VORGAENGE_JS); pg.wait_for_timeout(1500); seiten = VORGANG_SEITEN + seiten
+    except Exception as e:
+        print("Vorgänge:", e)
     print("zusätzlich:", seiten, flush=True)
     return seiten
 
@@ -82,7 +131,7 @@ def dialoge(pg, w, erg):
         except Exception:
             continue
         if pg.locator("dialog[open]").count():
-            e = pruefe(pg); e.update(seite=pg.evaluate("location.hash"), breite=w, reiter="Dialog " + t[:30]); erg.append(e); n += 1
+            e = messen(pg); e.update(seite=pg.evaluate("location.hash"), breite=w, reiter="Dialog " + t[:30]); erg.append(e); n += 1
             for _ in range(3):
                 if not pg.locator("dialog[open]").count():
                     break
@@ -118,6 +167,31 @@ def gezielt(pg, extra):
     p(d == ["column", True, True], "Wiki am Handy: Navigation untereinander, Kategorien beim Lesen eines Artikels eingeklappt", d)
     tb = pg.evaluate("(() => { const t = document.querySelector('.wikitext table'); return t ? [t.scrollWidth, t.clientWidth] : null; })()")
     p(tb is None or tb[0] <= tb[1] + 1, "Wiki-Tabelle am Handy ohne Querscrollen (Text bricht um)", tb)
+    # Vorgänge, Auftrag und Phasen (12.12.2026, zweite Prüfung)
+    laden(pg, "#/auftrag/auR/phase-eR2/zeiten")
+    v = pg.evaluate("(() => { const z = document.querySelector('#ph-abschnitte .ph-leiste'), a = z.querySelector('a.aktiv'), r = a && a.getBoundingClientRect(), q = z.getBoundingClientRect(); return [a ? a.textContent : '', !!r && r.left >= q.left - 1 && r.right <= q.right + 1, z.scrollWidth <= z.clientWidth + 1, new Set([...document.querySelectorAll('#ph-abschnitte a[data-abschnitt]')].map(x => x.dataset.abschnitt)).size]; })()")
+    p(v == ["Zeiten", True, True, 9], "Phase am Handy: aktiver Abschnitt ganz sichtbar, Zeile läuft nicht über, alle 9 Abschnitte erreichbar (Rest unter „Mehr“)", v)
+    laden(pg, "#/auftrag/auR/phase-eR2/bericht")
+    v = pg.evaluate("(() => { const s = q => [...document.querySelectorAll(q)].filter(x => x.checkVisibility()).length; const K = [...document.querySelectorAll('#ph-inhalt .titelzeile .knopfreihe > .b')].filter(x => x.checkVisibility()).sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top || a.getBoundingClientRect().left - b.getBoundingClientRect().left).map(x => x.dataset.a); return [s('#ph-inhalt .vorgangstitel'), s('#ph-inhalt .esauftrag'), s('#esfolge li'), s('#esfolge [data-a=esFolge]') > 0, K[0], K.at(-1)]; })()")
+    p(v == [0, 0, 0, True, "esAbschluss", "esWeg"], "Bericht in der Phase: Titel und Auftrag nicht doppelt, andere Phasen nur in den Reitern; am Handy „Abschließen“ zuerst, „Löschen“ zuletzt", v)
+    laden(pg, "#/auftrag/auR/uebersicht")
+    v = pg.evaluate("(() => [document.querySelectorAll('#au-verknuepft').length, document.querySelectorAll('#haupt [data-a=auVorgang]').length, document.querySelectorAll('#au-phasen tbody tr').length, [...document.querySelectorAll('#au-phasen tbody td.leerwert')].filter(x => x.checkVisibility()).length, Math.min(...[...document.querySelectorAll('#au-phasen tbody tr')].map(r => [...r.cells].filter(x => x.checkVisibility()).length))])()")
+    p(v == [0, 1, 11, 0, 3], "Auftrag Übersicht: eine Liste der Phasen statt zusätzlich „Verknüpft“, kompakte Karten am Handy", v)
+    laden(pg, "#/auftrag/auR/phase-pR2/maengel")
+    v = pg.evaluate("(() => [[...document.querySelectorAll('#ph-inhalt .seitenmenue, #ph-inhalt .melder-matrix, #ph-inhalt .knopfreihe')].filter(x => x.checkVisibility() && !x.children.length && !x.textContent.trim()).length, [...document.querySelectorAll('table.k-abstell tbody tr')].map(r => { const o = r.querySelector('td[data-l=Ort]').getBoundingClientRect(), a = r.querySelector('td:first-child').getBoundingClientRect(), f = r.querySelector('td[data-l=Festgestellt]').getBoundingClientRect(); return o.top < a.top && Math.abs(a.top - f.top) < 2; }).every(Boolean)])()")
+    p(v == [0, True], "Wartung › Mängel: kein leerer Kasten, Karten mit Ort als Titel und „Abgestellt“ neben „Festgestellt“", v)
+    laden(pg, "#/vorgaenge/klaerung/kllayout")
+    v = pg.evaluate("(() => [...document.querySelectorAll('table.karten.kl-feld tr.diff > td.kl-feldname')].map(x => getComputedStyle(x).boxShadow))()")
+    p(len(v) > 0 and all(x == "none" for x in v), "Klärungsfall als Karte: kein Strich durch den Feldnamen", v)
+    laden(pg, "#/vorgaenge/auftraege")
+    v = pg.evaluate("(() => [...document.querySelectorAll('table.k-auftrag.karten tbody tr')].map(r => new Set([...r.querySelectorAll('td.aktionen > .b, td.aktion > .b')].map(b => Math.round(b.getBoundingClientRect().top))).size))()")
+    p(len(v) > 0 and all(x == 1 for x in v), "Auftragskarten: die drei Knöpfe stehen in einer Zeile", v)
+    laden(pg, "#/auftrag/auR/phase-eR8/checkliste")
+    v = pg.evaluate("(() => [...document.querySelectorAll('#ph-inhalt .marke')].filter(m => m.checkVisibility() && m.getBoundingClientRect().height > 30).map(m => m.textContent))()")
+    p(not v, "Checkliste: Marken (z. B. „P-TAB“) brechen nicht buchstabenweise um", v[:4])
+    laden(pg, "#/auftrag/auR/phase-eR2/aufgaben"); pg.click('#haupt [data-a="agNeu"]'); pg.wait_for_selector("dialog[open] footer .b")
+    v = pg.evaluate("(() => [...document.querySelectorAll('dialog[open] footer .b')].map(b => { const r = document.createRange(); r.selectNodeContents(b); const t = r.getBoundingClientRect(), q = b.getBoundingClientRect(); return Math.round(Math.abs((t.left + t.right) / 2 - (q.left + q.right) / 2)); }))()")
+    p(all(x <= 2 for x in v), "Dialog: Beschriftung der Fußknöpfe mittig", v); pg.keyboard.press("Escape")
     laden(pg, "#/statistik")
     z = pg.evaluate("(() => { const L = [...document.querySelectorAll('.zahlkacheln > .kachel')]; return new Set(L.map(x => Math.round(x.getBoundingClientRect().top))).size; })()")
     p(z <= 3, "Statistik am Handy: Kennzahlen mehrspaltig", z)
@@ -152,16 +226,20 @@ def main():
             dlg_muster = set()
             for h in seiten:
                 laden(pg, h)
-                e = pruefe(pg); e.update(seite=h, breite=w, reiter=""); erg.append(e); gesamt += befunde(e)
-                # Reiter ohne Verweis (Knöpfe data-reiter)
-                n = pg.locator("[data-reiter]:visible").count()
+                e = messen(pg); e.update(seite=h, breite=w, reiter=""); erg.append(e); gesamt += befunde(e)
+                # eingeklappte Bereiche (details) aufklappen und noch einmal prüfen
+                if pg.evaluate("(() => { const D = [...document.querySelectorAll('#haupt details:not(.mehr):not([open])')].filter(d => d.checkVisibility()); D.forEach(d => { d.open = true; }); return D.length; })()"):
+                    pg.wait_for_timeout(250); e = messen(pg); e.update(seite=h, breite=w, reiter="aufgeklappt"); erg.append(e); gesamt += befunde(e)
+                # Reiter ohne Verweis (Knöpfe data-reiter; Verweise besucht der Rundgang ohnehin)
+                RS = '[data-reiter]:not(a[href^="#/"]):visible'
+                n = pg.locator(RS).count()
                 for i in range(min(n, 4 if SCHNELL else 12)):
-                    r = pg.locator("[data-reiter]:visible").nth(i)
+                    r = pg.locator(RS).nth(i)
                     try:
                         name = r.get_attribute("data-reiter"); r.click(timeout=2000); pg.wait_for_timeout(400)
                     except Exception:
                         continue
-                    e = pruefe(pg); e.update(seite=pg.evaluate("location.hash"), breite=w, reiter=name); erg.append(e); gesamt += befunde(e)
+                    e = messen(pg); e.update(seite=pg.evaluate("location.hash"), breite=w, reiter=name); erg.append(e); gesamt += befunde(e)
                     if pg.locator("dialog[open]").count():
                         pg.keyboard.press("Escape")
                 if muster(h) not in dlg_muster and "--ohne-dialoge" not in ARG and not (SCHNELL and w != BREITEN[0]):
@@ -176,7 +254,7 @@ def main():
     for e in erg:
         if befunde(e):
             print("\n== %s %s @%d" % (e["seite"], e["reiter"], e["breite"]))
-            for k in ("ueber", "abgeschnitten", "raus"):
+            for k in ("ueber", "abgeschnitten", "raus", "abst"):
                 for x in e[k][:12]:
                     print("  %-6s %s" % (k[:6], x))
             if e["breit"]:
