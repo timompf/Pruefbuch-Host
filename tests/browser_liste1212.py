@@ -46,6 +46,53 @@ try:
             # A – Protokoll: ein gemeinsamer Abschnitt
             html = pg.evaluate("async id => { const P = await import('./js/protokoll.js'), S = await import('./js/speicher.js'); return P.ibnHtml(S.hol(id)); }", pid)
             L.pruefe(html.count("Energieversorgung") >= 1 and "Netzteile und Akkus</h" not in html and "27,3" in html, "Protokoll: Netzteile stehen im Abschnitt Energieversorgung")
+        if TEIL in ("alle", "anlage"):
+            # B – Auswahllisten für Akku-Hersteller, Kapazität und Steuerungsart
+            pg.goto(U.host + "/#/anlage/a1/technik/netz"); pg.locator('[data-a="netzNeu"]').click(); d = pg.locator("dialog[open]")
+            tags = d.locator("#f-akku, #f-akkutyp, #f-ah").evaluate_all("L => L.map(e => e.tagName)")
+            L.pruefe(tags == ["SELECT", "SELECT", "SELECT"], "Netzteil: Akku-Hersteller, Akkutyp und Kapazität sind Auswahllisten", tags)
+            d.locator("#f-akku").select_option("Yuasa"); typen = d.locator("#f-akkutyp option").all_text_contents()
+            L.pruefe("NP7-12" in typen and "WP7.2-12" not in typen, "Akkutyp folgt dem Hersteller", typen[:5])
+            d.locator("#f-akkutyp").select_option("NP7-12")
+            L.pruefe(d.locator("#f-ah").input_value() == "7", "Akkutyp trägt die Kapazität ein", d.locator("#f-ah").input_value())
+            d.locator("#f-akku").select_option(label="anderer Wert …")
+            L.pruefe(d.locator("#f-akku").evaluate("e => e.tagName") == "INPUT", "„anderer Wert …“ macht aus der Liste ein Textfeld")
+            d.locator("#f-akku").fill("Panasonic"); d.locator("#f-ort").fill("UV Keller"); ok(pg); pg.wait_for_timeout(300)
+            n = [x for x in hol(pg, "a1")["netz"] if x["ort"] == "UV Keller"]
+            L.pruefe(len(n) == 1 and n[0]["akku"] == "Panasonic" and n[0]["ah"] == "7", "frei eingegebener Hersteller wird gespeichert", n)
+            pg.goto(U.host + "/#/anlage/a1/technik/steuer"); pg.locator('[data-a="steuerNeu"]').click(); d = pg.locator("dialog[open]")
+            L.pruefe(d.locator("#f-art").evaluate("e => e.tagName") == "SELECT" and "RWA" in d.locator("#f-art option").all_text_contents(), "Steuergruppe: Steuerungsart ist eine Auswahlliste"); pg.click("dialog[open] [data-zu]")
+            # B – Melder-Matrix unter Anlagentechnik
+            pg.goto(U.host + "/#/anlage/a1/technik/matrix"); pg.wait_for_selector("#tinhalt .melder-matrix")
+            L.pruefe(pg.locator('.unterreiter a.aktiv').inner_text().strip() == "Melder-Matrix" and pg.locator("#tinhalt .melder-matrix .mz").count() == 3, "Anlagentechnik hat den Unterreiter „Melder-Matrix“")
+            # B – Bereiche als Baum mit Notizen und Geräten
+            pg.goto(U.host + "/#/anlage/a1/technik/bereiche"); pg.locator('.titelzeile [data-a="berNeu"]').click(); d = pg.locator("dialog[open]")
+            d.locator("#f-name").fill("Flur West"); d.locator("#f-eltern").select_option(label="Erdgeschoss"); d.locator("#f-notiz").fill("Zugang über Treppenhaus 2\nSchlüssel beim Hausmeister")
+            d.locator('[data-geraet="netz:n1"]').check(); d.locator('[data-geraet="steuer:s1"]').check(); ok(pg); pg.wait_for_timeout(300)
+            B = hol(pg, "a1")["bereiche"]; fw = [x for x in B if x["name"] == "Flur West"][0]
+            L.pruefe(fw.get("eltern") == "b1" and "Hausmeister" in fw.get("notiz", "") and sorted(fw.get("geraete", [])) == ["netz:n1", "steuer:s1"], "Unterbereich mit Notizen und Geräten gespeichert", fw)
+            z = pg.locator("#tinhalt table.k-bereiche tbody tr")
+            L.pruefe(z.count() == 2 and z.nth(1).get_attribute("data-tiefe") == "1" and "Aufzug" in z.nth(1).inner_text() and "BMZ" in z.nth(1).inner_text() and "Hausmeister" in z.nth(1).inner_text(), "Baum: Unterbereich eingerückt unter „Erdgeschoss“, zeigt Geräte und Notiz", z.nth(1).inner_text())
+            pg.locator('[data-a="berBearb"]').first.click(); d = pg.locator("dialog[open]")
+            L.pruefe("Flur West" not in d.locator("#f-eltern option").all_text_contents(), "ein Bereich kann nicht unter seinen eigenen Unterbereich gehängt werden")
+            d.locator('button[value="weg"]').click(); pg.locator("dialog[open] button[value=ok]").last.click(); pg.wait_for_timeout(300)
+            B = hol(pg, "a1")["bereiche"]
+            L.pruefe(len(B) == 1 and B[0]["name"] == "Flur West" and not B[0].get("eltern"), "gelöschter Oberbereich: der Unterbereich rückt auf", B)
+            # B – Inbetriebnahme › Anlage: Reiter je Abschnitt
+            pg.goto(U.host + "/#/ibn/%s/anlage" % pid); pg.wait_for_selector("#ia-reiter")
+            R = [t.strip() for t in pg.locator("#ia-reiter [data-a='iaReiter']").all_text_contents()]
+            L.pruefe(R[:2] == ["Meldegruppen und Melder", "Ringe"] and {"Netzteile", "Steuergruppen", "Bereiche", "Zusätzliche Komponenten"} <= set(R), "Reiter je Abschnitt", R)
+            L.pruefe(pg.locator("#ia-matrix").count() == 1 and pg.locator('#iinhalt table[data-liste]').count() == 0, "erster Reiter zeigt nur Meldegruppen und Melder")
+            pg.locator("#ia-reiter [data-a='iaReiter']", has_text="Bereiche").click(); pg.wait_for_selector('#iinhalt table[data-liste="bereiche"]')
+            L.pruefe(pg.locator("#ia-matrix").count() == 0 and pg.locator('#iinhalt table[data-liste]').count() == 1, "Reiter „Bereiche“ zeigt nur die Bereiche")
+            pg.locator('.titelzeile [data-a="iaListeNeu"]').click(); d = pg.locator("dialog[open]"); d.locator("#f-name").fill("Technikraum"); d.locator("#f-eltern").select_option(label="Flur West"); d.locator("#f-notiz").fill("nur mit Begleitung"); ok(pg)
+            pg.wait_for_selector('#iinhalt table[data-liste="bereiche"] tr[data-tiefe="1"]')
+            e = [v for k, v in hol(pg, pid).items() if k.startswith("el_bereiche_")]
+            L.pruefe(len(e) == 1 and e[0].get("eltern") == B[0]["id"] and e[0].get("notiz") == "nur mit Begleitung", "Entwurf: Unterbereich unter einem Bestandsbereich mit Notiz", e)
+            kn = pg.locator('#iinhalt .titelzeile [data-a="iaListeNeu"]').bounding_box(); tb = pg.locator('#iinhalt table[data-liste="bereiche"]').bounding_box()
+            L.pruefe(kn["y"] + kn["height"] <= tb["y"] + 1, "„＋ Neu im Entwurf“ überlappt die Tabelle nicht (Foto 1)", [kn, tb])
+            pg.locator("#ia-reiter [data-a='iaReiter']", has_text="Netzteile").click(); pg.locator('.titelzeile [data-a="iaListeNeu"]').click()
+            L.pruefe(pg.locator("dialog[open] #f-akku").evaluate("e => e.tagName") == "SELECT", "Entwurf: Netzteil mit Auswahllisten"); pg.click("dialog[open] [data-zu]")
         L.pruefe(not pg.fehler, "keine Seitenfehler", pg.fehler)
         b.close()
 finally:
