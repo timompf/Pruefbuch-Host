@@ -15,7 +15,7 @@ function blockHtml(b, d) {
   if (b.art === 'text') return `${b.titel ? `<h2>${esc(b.titel)}</h2>` : ''}<p>${esc(b.text).replace(/\n/g, '<br>')}</p>`;
   if (b.art === 'tabelle') return `${b.titel ? `<h2>${esc(b.titel)}</h2>` : ''}<table class="daten"><thead><tr>${(b.kopf || []).map(x => `<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${(b.zeilen || []).map(z => `<tr>${z.map(x => `<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
   if (b.art === 'unterschrift') return `<div class="unterschriften">${(b.rollen || ['Errichter', 'Betreiber']).map(r => { const s = (d.unterschriften || {})[r]; return `<div class="ufeld"><div class="ulinie">${s?.svg && !d.ohneUnterschrift ? s.svg : ''}</div><div>${esc(r)}${s?.name ? ': ' + esc(s.name) : ''}${s?.ts && !d.ohneUnterschrift ? ` · ${esc(de(s.ts))}` : ''}</div></div>`; }).join('')}</div>`;
-  if (b.art === 'svg') return `${b.titel ? `<h2>${esc(b.titel)}</h2>` : ''}<div class="svgblock">${String(b.svg || '').replace(/<script[\s\S]*?<\/script>/gi, '').replace(/\son\w+="[^"]*"/gi, '')}</div>`;
+  if (b.art === 'svg') return `${b.titel ? `<h2>${esc(b.titel)}</h2>` : ''}<div class="svgblock${b.blatt ? ' blatt' : ''}">${String(b.svg || '').replace(/<script[\s\S]*?<\/script>/gi, '').replace(/\son\w+="[^"]*"/gi, '')}</div>`;
   return '';
 }
 /** HTML des Dokuments (zum Ansehen, Drucken, als PDF) */
@@ -27,7 +27,7 @@ export function dokumentHtml(d, o = {}) {
 header.dokkopf{display:grid;grid-template-columns:1fr 2fr 1fr;gap:6px;margin-bottom:10px}.kachel{border:1px solid #000;padding:6px;display:flex;align-items:center;justify-content:center;min-height:42px;text-align:center}
 .kachel[data-teil=titel]{font-size:14pt;font-weight:700}.logo{max-height:40px;max-width:100%}footer.dokfuss{display:flex;justify-content:space-between;font-size:8.5pt;margin-top:14px;border-top:1px solid #000;padding-top:3px}
 table{border-collapse:collapse;width:100%;margin:6px 0}th,td{border:1px solid #444;padding:3px 5px;vertical-align:top;text-align:left}th{background:#eee}h2{font-size:12pt;margin:12px 0 4px}
-.unterschriften{display:flex;gap:24px;margin-top:24px}.ufeld{flex:1}.ulinie{border-bottom:1px solid #000;height:60px}.ulinie svg{height:58px;width:100%}.svgblock svg{max-width:100%;height:auto}
+.unterschriften{display:flex;gap:24px;margin-top:24px}.ufeld{flex:1}.ulinie{border-bottom:1px solid #000;height:60px}.ulinie svg{height:58px;width:100%}.svgblock svg{max-width:100%;height:auto}.svgblock.blatt{break-inside:avoid;page-break-inside:avoid;text-align:center;margin:0 0 3mm}.svgblock.blatt svg{max-height:238mm;width:auto}
 @media print{@page{margin:32mm 12mm 18mm;@top-right{content:"Seite " counter(page) " / " counter(pages);font:10pt Arial;vertical-align:bottom;text-align:center;width:44mm;padding-bottom:11mm;margin-right:0}}header.dokkopf{position:fixed;top:-27mm;left:0;right:0}.kachel .seitenzahl{visibility:hidden}footer.dokfuss{position:fixed;bottom:-12mm;left:0;right:0}}
 </style></head><body>
 <header class="dokkopf"><div class="kachel">${d.logo ? `<img class="logo" src="${esc(d.logo)}" alt="Logo">` : '&nbsp;'}</div><div class="kachel" data-teil="titel">${esc(d.titel)}${rv ? `<br><small class="rev">${rv}</small>` : ''}</div><div class="kachel"><span class="seitenzahl">Seite <span class="seite"></span> / <span class="seiten"></span></span></div></header>
