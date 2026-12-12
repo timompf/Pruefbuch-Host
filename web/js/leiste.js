@@ -16,7 +16,7 @@ function zuruecksetzen(el) {
   if (d) { for (const x of [...d.querySelector('.mehr-liste').children]) { const pl = platz.get(x); if (pl?.parentNode === el) pl.replaceWith(x); else el.insertBefore(x, d); } d.remove(); }
   for (const n of [...el.childNodes]) if (n.nodeType === 8 && n.data === 'lp') n.remove();
   for (const g of el.querySelectorAll(':scope > .menuegruppe[data-lv]')) { g.hidden = false; delete g.dataset.lv; }
-  el.classList.remove('eingepasst');
+  el.classList.remove('eingepasst', 'kuerzen');
 }
 const waagerecht = el => { const s = getComputedStyle(el); return s.display.includes('flex') && s.flexDirection.startsWith('row') && el.offsetParent !== null; };
 const zuBreit = el => el.scrollWidth > el.clientWidth + 1;
@@ -43,6 +43,9 @@ export function einpassen(el) {
     const pl = document.createComment('lp'); x.replaceWith(pl); platz.set(x, pl); liste.prepend(x);
   }
   if (!liste.children.length) zuruecksetzen(el);
+  else if (zuBreit(el)) {      // aktiver Eintrag allein zu lang (z. B. „Externe Ansteuerungen / Brandfallsteuerung · 5 offen“): mit „…“ kürzen, voller Name als Tooltip
+    el.classList.add('kuerzen'); for (const x of el.querySelectorAll(EINTRAG)) if (!x.title) x.title = x.textContent.trim();
+  }
   stand.set(el, kennung(el));
 }
 let lauf = 0, beob = null;
