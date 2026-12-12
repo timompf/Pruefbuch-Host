@@ -1,4 +1,4 @@
-BMA Servicebuch – Version 1.10.0
+BMA Servicebuch – Version 1.11.0
 ================================
 
 Neu aufgebaute Zusammenführung von „BMA Prüfbuch“ (Server-Hosting V 0.0.9.7 / Version 97) und
@@ -120,6 +120,20 @@ Neu in Version 1.3 (die zuvor weggelassenen Funktionen beider Programme, Importe
   Ansprechpartner mit Vor- und Nachname, Designs je Gerät, „Abgleich per Datei“ für Geräte ohne Netz,
   verschlüsselte Sicherungen.
 
+
+Neu in Version 1.11.0 (Blockschaltbild, Plan-Editor, Layout – 11./12.12.2026)
+- Blockschaltbild in Blattform (wie die Vorlage) aus den importierten Anlagendaten: Blatt „Allgemein“ mit Zentrale(n) und
+  Feuerwehrperipherie (BMZ – FSD-Adapter – FSD, FSD-Heizung, FSE, Blitzleuchte, ÜE, FIBS als Gruppe oder einzeln), je Zentrale
+  eigene Ringblätter. Klick-Editor: Kabeltyp, gestrichelt/durchgehend, Farbe (E30), Kommentar, Anzahl Kabel, von/nach;
+  Symbole frei wählbar; Ein-/Ausgänge an Modulen und an der Zentrale; Ringe von Hand einer Zentrale zuordnen; Abschnitte
+  (z. B. Geschoss); Firmenlogo im Schriftfeld; Zoom.
+- Plan-Editor: Voreinstellungen vor dem Setzen (Meldertyp, MG und Nr. getrennt, Hochzählen), MG/Nr., Notiz und Adresse/SN
+  am Marker sichtbar (mit Hinweis auf doppelte Adressen, abschaltbar), Marker für noch nicht angelegte Melder, Zoom,
+  Ebenen löschen. Symbole nach den BHE-Kürzeln (76 Symbole).
+- TAB der Feuerwehr nach der Postleitzahl des Objekts vorgeschlagen (Ortslisten nur noch als Rückfall).
+- Reiterleisten überall einzeilig, Überzähliges unter „Mehr ▾“; „Mehr“ bleibt beim Abgleich offen.
+- Layout geprüft auf Handy, Tablet und PC: keine Überlappungen, nichts ragt heraus, Formularfelder auf gleicher Höhe,
+  gut antippbare Knöpfe am Handy.
 
 Neu in Version 1.10.0 (TAB der Feuerwehr, aufgeräumte Aufträge – Entwurf vom 11.12.2026)
 - Geltende TAB der Feuerwehr (Stadt und Region Hannover, Schaumburg, Hameln-Pyrmont, Hameln, Peine, Braunschweig,
