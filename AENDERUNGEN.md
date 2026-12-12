@@ -5,6 +5,18 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Layout ohne Überlappungen, gleichmäßig angeordnet (Branch `fix/layout-ueberlappungen`)
+- **Neue Layoutprüfung** (`tests/layout_pruefer.py`, `tests/layout_rundgang.py`, Browsertest `tests/browser_ueberlappung.py`): Rundgang durch alle Seiten, Reiter und „＋ …“-Dialoge bei Handy-, Tablet- und PC-Breite; meldet Überlappungen, waagerechten Überlauf und abgeschnittenen Text. Der erste Rundgang (1105 Ansichten) fand die Fehler unten.
+- **Plan-Editor:** Werkzeugleiste am Handy als Raster mit zwei Spalten (Beschriftung über dem Feld), nichts ragt mehr aus dem Bildschirm; am PC bleiben Beschriftung und Feld zusammen („Darstellung“ rutschte von seiner Auswahl weg). Filter heißt jetzt „nur MG“ (`planeditor.js`).
+- **Reiterleisten:** Ist der aktive Reiter allein zu lang (z. B. „Externe Ansteuerungen / Brandfallsteuerung · 5 offen“ in der IBN am Handy), wird er mit „…“ gekürzt; der volle Name steht im Tooltip. Bisher wurde die Seite breiter als der Bildschirm (`leiste.js`).
+- **Klärungsliste:** lange Spaltenüberschriften („Importiert / zweiter Datensatz“) brechen um statt in die Nachbarspalte zu laufen.
+- **Wiki am Handy und Tablet:** Navigation untereinander statt nebeneinander (die Kategorien wurden seitlich abgeschnitten); beim Lesen eines Artikels sind die Kategorien eingeklappt; Tabellen brechen um statt quer zu scrollen (`wiki.js`).
+- **Formulare:** Eingabefelder einer Zeile stehen auf gleicher Höhe, auch wenn eine Beschriftung zweizeilig ist (z. B. „Passwort ändern“); Knopf und Ankreuzfelder im Raster unten bündig.
+- **Kacheln** (Anlage › Übersicht u. a.) füllen die Zeile; **Angaben** (Name/Wert) geben der Beschriftung höchstens 45 % – Werte wie „Brandmeldeanlage“ werden nicht mehr mitten im Wort getrennt.
+- **Handy und Touch:** kleine Knöpfe in Karten (Bearbeiten, Löschen, Neu …) mindestens 33–36 px hoch und gleich groß; Dokumentkarten mit Ankreuzfeld oben bündig; Auswahl „Kunde“ in den Listen volle Breite; Felder der Inbetriebnahme gleich breit; Hinweise unter „Geltende TAB“ und „Automatisch abmelden“ unter statt neben der Auswahl.
+- **Statistik:** kleine Tabellen bleiben am Handy Tabellen, solange sie passen (Klasse `kompakt` in `karten.js`); Tabellen werden jetzt auch zu Karten, wenn sie nur in den Innenabstand ragen.
+- Kennzahlenzeile (Auftrag, Phase) ohne hängende „·“ am Zeilenende; Auftragsnummern und Knöpfe in Tabellen am PC ohne Umbruch; Schrift von Herkunft, Menügruppen und Quartalsfeldern mindestens 11 px (`app.css`, Abschnitt „Layoutprüfung 12.12.2026“).
+
 ### Blockschaltbild in Blattform mit Klick-Editor (Branch `feature/blockschaltbild-editor`)
 - **Blätter wie die Vorlage** (`web/js/blockschaltbild.js` `blaetter`): Zeichenrahmen A–I / 1–6, Zentrale links mit Nummer („BMZ 1“), Schriftfeld (Erstellt, Bezeichnung, Kunde, Objekt, Blatt-Nr., Kd-Nr., Auftrag). Blatt „Allgemein“ mit allen Zentralen und der Feuerwehrperipherie (FIBS mit FAT, FBF, Prüfmelder; ÜE; FSD; FSE; Zuleitung), danach je Zentrale die Ringblätter: Teilnehmer in Schlangenlinie, 9 je Reihe, Bezeichnung über und MG/Nr. unter dem Symbol, Rückleitung zur Zentrale. Große Ringe laufen mit Marken „Blatt-Nr. n“ über mehrere Blätter, kleine Ringe derselben Zentrale teilen sich ein Blatt.
 - **Ring an seiner Zentrale:** je Zentrale des Imports ein Knoten; Ringe verschiedener Zentralen stehen nie auf demselben Blatt.

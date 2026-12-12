@@ -175,7 +175,7 @@ KARTEN_JS = """() => { const r = [];
     if (t.scrollWidth > t.clientWidth + 1) r.push(name + ' scrollt seitlich ' + t.scrollWidth + '/' + t.clientWidth);
     for (const tr of t.tBodies[0]?.rows || []) {
       if (!tr.cells.length) continue;
-      if (getComputedStyle(tr).display !== 'grid') { r.push(name + ' Zeile nicht als Karte'); break; }
+      if (getComputedStyle(tr).display !== 'grid' && !(t.classList.contains('kompakt') && t.offsetWidth <= t.parentElement.clientWidth)) { r.push(name + ' Zeile nicht als Karte'); break; }   // „kompakt“ (12.12.2026): kleine Tabelle bleibt Tabelle, solange sie passt
       const ohne = [...tr.cells].filter(td => !td.hasAttribute('data-l')); if (ohne.length) { r.push(name + ' Zelle ohne Beschriftung'); break; }
     } }
   return r; }"""
