@@ -642,8 +642,8 @@ table.liste.karten.kl-feld tr.diff>td.kl-feldname{box-shadow:none}
 .ph-einsatz>.titelzeile{justify-content:flex-end}.vg-hinweis{margin-top:var(--a3)}
 /* Marken brechen nicht buchstabenweise um (z. B. „P-TAB“ in der Checkliste) */
 .ck-punkt .marke,.ck-gruppe .marke,.phasenkopf .marke,table.k-phasen .marke{white-space:nowrap;flex:none}
-/* Knöpfe mit langen Wörtern trennen mit Trennstrich statt mitten im Wort */
-.b{hyphens:auto;overflow-wrap:break-word}
+/* Knöpfe „Aus den Daten erzeugen“ am Handy untereinander: lange Namen (Meldegruppenverzeichnis …) brachen in der halben Zeile mitten im Wort um */
+@media (max-width:700px){.knopfreihe>[data-a="dkErzeugen"],.knopfreihe>[data-a="dkBsb"]{flex-basis:100%}}
 /* Melder-Matrix: Kopf einer Gruppe – Name, Marke und Knöpfe in einer Zeile */
 .mkopf{flex-direction:row;flex-wrap:wrap;align-items:center;gap:4px 6px}.mkopf>small{flex:1 1 100%}.mkopf>.marke{flex:none}.mkopf .b{align-self:center}
 .mzellen{gap:4px}
@@ -652,7 +652,7 @@ table.liste:not(.karten) td.aktionen{white-space:normal}
 table.k-auftrag:not(.karten) td.aktionen{display:flex;flex-wrap:wrap;gap:4px;min-width:6.5rem}table.k-auftrag:not(.karten) td.aktionen>.b{flex:1 1 5.5rem;margin:0;justify-content:center;text-align:center}
 @media (min-width:1500px){table.k-auftrag:not(.karten) td.aktionen{flex-wrap:nowrap}}
 /* Karten: genau drei Knöpfe stehen in einer Zeile (bisher zwei und einer darunter) */
-table.liste.karten .aktion:has(>.b:nth-child(3):last-child)>.b,table.liste.karten td.aktionen:has(>.b:nth-child(3):last-child)>.b{flex:1 1 calc(33.3% - 6px);padding-left:6px;padding-right:6px}
+table.liste.karten .aktion:has(>.b:nth-child(3):last-child):not(:has(>.b[hidden]))>.b,table.liste.karten td.aktionen:has(>.b:nth-child(3):last-child):not(:has(>.b[hidden]))>.b{flex:1 1 calc(33.3% - 6px);padding-left:6px;padding-right:6px}   /* passt ein Text nicht in ein Drittel, bricht die Zeile wie bisher um */
 /* Karten des Auftragsbuchs und der Phasen */
 table.liste.karten.k-stunden>tbody>tr,table.liste.karten.k-buchung>tbody>tr{position:relative}
 table.liste.karten.k-stunden>tbody>tr>td:first-child,table.liste.karten.k-buchung>tbody>tr>td:first-child{padding-right:3rem}
@@ -680,6 +680,7 @@ table.liste.karten.k-abstell>tbody>tr>td[data-l="Bemerkung zur Abstellung"]{orde
 @media (max-width:700px){
   /* Kopfknöpfe: Hauptaktion zuerst und über die volle Breite, Löschen zuletzt */
   .titelzeile>.knopfreihe:has(>.b:nth-child(3))>.b.primaer{order:-1;flex-basis:100%}.titelzeile>.knopfreihe>.b.gefahr{order:9}
+  .knopfreihe>.b{overflow-wrap:anywhere}   /* lange Beschriftung bricht im Knopf um statt herauszuragen */
   /* „Klick setzt:“ mit Auswahl: Beschriftung in eigener Zeile, Auswahl nebeneinander */
   .werkzeug>span:first-child:has(+label.radio){flex:1 1 100%;margin-bottom:-4px}
   /* Felder über die volle Breite: Inbetriebnahme, Checkliste */
