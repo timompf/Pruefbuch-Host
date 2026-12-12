@@ -22,7 +22,7 @@ Vorlage, und Kabel, Geräte und Module lassen sich per Klick über ein Menü anp
 ## Nicht-Ziele
 - Kein freies Verschieben von Geräten (Layout bleibt fest; Reihenfolge über die Ringliste).
 - Keine Geschoss-Abschnitte („1. Obergeschoss“) – der Import liefert kein Geschoss.
-- Kein eigenes Firmenlogo im Schriftfeld (Firmenname als Text).
+- ~~Kein eigenes Firmenlogo im Schriftfeld~~ – seit dem Nachtrag vom 12.12.2026 wird das Logo aus den Einstellungen eingesetzt (siehe unten).
 
 ## Anti-Ziele
 - Ein Ring darf nicht an einer falschen Zentrale hängen.
@@ -52,3 +52,19 @@ Vorlage, und Kabel, Geräte und Module lassen sich per Klick über ein Menü anp
 - Schlangenlinie statt Rückführung unter jeder Reihe (wie auf den meisten Blättern der Vorlage) – kürzere Leitungen.
 - Standardfarbe der Ringleitung schwarz gestrichelt (bisher rot); E30 nur, wo der Benutzer es setzt – das Bild soll nichts behaupten, was nicht geprüft ist.
 - Erste Zentrale behält die Kennung `BMZ` (Verträglichkeit), weitere heißen `BMZ_<nr>`.
+
+## Nachtrag 12.12.2026 – Rückmeldung des Auftraggebers
+- **Ring ↔ Zentrale:** „Ring 101 an Zentrale 1“ war ein Beispiel. Die Zuordnung kommt aus dem Import und ist von Hand änderbar (`ringZentraleSetzen`, `ringSetzen`,
+  `zentraleHinzu`, `zentraleEntfernbar`); Ringe verschiedener Zentralen bleiben auf getrennten Blättern.
+- **Feuerwehrperipherie (Vorgabe):** BMZ – FSD-Adapter – FSD; FSD-Heizung (Netzteil) – FSD-Adapter; BMZ – FSE; BMZ – Feuerwehr-Blitzleuchte; BMZ – ÜE.
+  Die Rückmeldeleitung ÜE – Adapter entfällt auf Wunsch. Alle Kabel bleiben über „von/nach“ umführbar.
+- **Symbole:** FSD, FSE, Blitzleuchte (allgemein `BL` und Feuerwehr `FBL`), FSD-Adapter `SDA`; FSD-Heizung = Netzgerät `NG`. Eigene Zeichnungen
+  (Normbild nicht nachprüfbar bzw. kein Normzeichen vorhanden). Die Feuerwehr-Blitzleuchte ist nicht die einzige wählbare Blitzleuchte.
+- **FIBS:** als Gruppe oder als einzelne Geräte (Wahl beim Erzeugen, später umschaltbar); beim Zusammenfassen geht kein Kabel verloren.
+- **Ein-/Ausgänge:** auch direkt an der Zentrale (Blatt „Allgemein“); im Ring Eingänge über, Ausgänge unter dem Symbol.
+- **Beschriftung:** Melder nur MG/Nr.; andere Ringteilnehmer behalten die Bezeichnung über dem Symbol.
+- **Zurückgestellte Punkte, jetzt umgesetzt:** Abschnitte (`abschnitt` am Ringteilnehmer → neue Reihe, Trennlinie, Überschrift), Firmenlogo im Schriftfeld
+  (Platzhalter `<!--bsb-logo-->`, `logoEinsetzen` zur Anzeige/zum Druck; nur `data:image/…;base64`), Reihenfolge der Peripherie (`knotenSchieben`),
+  Zoom im Editor, Zuleitung durchgehend, lange Ketten im Rahmen, Kommentar nach Blattwechsel, Eingaben bei „＋ weiteres Kabel“ behalten,
+  von Hand ergänzte Dokumentblöcke behalten.
+- **Weiter nicht enthalten:** freies Verschieben der Geräte (Ansatz B oben) – nur Reihenfolge.

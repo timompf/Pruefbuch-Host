@@ -135,6 +135,7 @@ export const BHE = [
   ['DD', 'Dienstleistungsdepot', 'fw'], ['SL', 'Schlüsselschalter', 'fw'], ['FA', 'Feuerwehraufzug', 'fw'],
   ['FLA', 'Feuerlöschanlage', 'sonst'], ['EST', 'Steuereinrichtung für Löschanlagen, elektrisch', 'sonst'], ['FSA', 'Feststellanlage', 'sonst'], ['STW', 'Strömungswächter', 'sonst'],
   ['DRS', 'Druckschalter', 'sonst'], ['THM', 'Türhaltemagnet / Türschließer (BHE: TM, hier THM wegen „Technischer Melder“)', 'sonst'], ['A', 'Aufzug', 'sonst'], ['R', 'Rettungsweg', 'sonst'],
+  ['SDA', 'FSD-Adapter (Schlüsseldepot-Adapter)', 'fw'], ['FBL', 'Feuerwehr-Blitzleuchte', 'fw'], ['BL', 'Blitzleuchte', 'signal'],
   ['ZKZ', 'Zutrittskontrollzentrale', 'zentrale'], ['ÜMZ', 'Überfallmelderzentrale', 'zentrale'],
   ['ABF', 'Abgesetztes Bedienfeld', 'zubehoer'], ['AT', 'Anzeigetableau', 'zubehoer'], ['RE', 'Registriereinrichtung (z. B. Zeitschreiber)', 'zubehoer'], ['EV', 'Energieversorgung', 'zubehoer'], ['NG', 'Netzgerät', 'zubehoer'],
   ['ÜSE', 'Überspannungsableiter', 'zubehoer'], ['L', 'Lampe (z. B. bauseitige Beleuchtung)', 'zubehoer'], ['LK', 'Lichtkuppel', 'zubehoer'], ['WB', 'Wertbehältnis', 'zubehoer'], ['EX', 'Explosionsgeschützter Bereich', 'zubehoer'],
@@ -200,7 +201,7 @@ export const BHE_SVG = {
   Sm: GRUND + l('M4 5h16a8 8 0 0 1-16 0zM9 12.6V20M15 12.6V20'),
   Ki: GRUND + l('M4 13a8 8 0 0 1 16 0zM9 13v7M15 13v7'),
   BMZ: kasten('BMZ'), EMZ: kasten('EMZ'), KMZ: kasten('KMZ'), 'ÜG': kasten('ÜG'), FSA: kasten('FSA'), FBF: kasten('FBF'),
-  FLA: kasten('FLA'), FAT: kasten('FAT'), EST: kasten('EST'), FSD: kasten('FSD'), FSE: kasten('FSE'),
+  FLA: kasten('FLA'), FAT: kasten('FAT'), EST: kasten('EST'), 
   V: R + l('M8 6l4 12 4-12'),
   STR: raute('STR'), ADR: raute('ADR'), ANS: raute('ANS'),
   ISM: raute('') + l('M4.5 13H8l2.5-4M13.5 9L16 13h3.5'),
@@ -214,6 +215,12 @@ export const BHE_SVG = {
   A: schaltschacht + `<circle cx="12" cy="6" r="1.3" fill="currentColor"/>` + l('M12 7.5v7M9 10l3 1.5 3-1.5M9 19l3-4.5 3 4.5'),
   R: `<rect x="1" y="7" width="22" height="10" fill="#fff" ${S_} stroke-width="1.3"/>` + `<circle cx="5.5" cy="9.3" r=".9" fill="currentColor"/>` + l('M5.5 10.5l-.5 2.5 2 1.5M5 13l-1.5 2M5.2 11.5l2-.5M5.2 11.5l-1.6 1') + p(9, 12, 15, 12, 2) + `<rect x="17" y="9" width="3" height="6" fill="none" ${S_} stroke-width="1.1"/>`,
   THM: GRUND + `<rect x="2" y="8" width="20" height="8" fill="#fff" ${S_} stroke-width="1.3"/>` + t(12, 14.4, 'm', 7),
+  // Feuerwehrperipherie (Rückmeldung 12.12.2026): eigene Zeichnungen in Anlehnung an DIN 14034-6 / VdS 2135 (Kürzel) und IEC 60617 (Leuchte)
+  FSD: R + t(12, 10.5, 'FSD', 7, 700) + `<circle cx="7" cy="16.5" r="2.4" ${K}/>` + l('M9.4 16.5H19M16 16.5v2.6M18.6 16.5v2.6'),
+  FSE: R + t(12, 10.5, 'FSE', 7, 700) + `<circle cx="12" cy="15" r="2" fill="currentColor" stroke="none"/><rect x="11" y="15.5" width="2" height="4.3" fill="currentColor" stroke="none"/>`,
+  SDA: R + t(12, 14.6, 'SDA', 7.5),
+  BL: GRUND + `<circle cx="12" cy="14" r="6" fill="#fff" ${S_} stroke-width="1.2"/>` + l('M7.76 9.76l8.48 8.48M16.24 9.76l-8.48 8.48M12 6.5V3M6.5 8.5l-2-2M17.5 8.5l2-2'),
+  FBL: R + `<circle cx="12" cy="14" r="5.2" ${K}/>` + l('M8.3 10.3l7.4 7.4M15.7 10.3l-7.4 7.4M12 7.2V4M7.4 8.6L5.6 6.8M16.6 8.6l1.8-1.8'),
   ZKZ: kasten('ZKZ'), 'ÜMZ': kasten('ÜMZ'), RWA: kasten('RWA'), ET: kasten('ET'),
   ABF: R + leuchte(8, 8) + leuchte(16, 8) + `<rect x="6" y="14" width="4.6" height="4.6" fill="currentColor" stroke="none"/><rect x="13.6" y="14" width="4.6" height="4.6" fill="currentColor" stroke="none"/>`,
   AT: R + leuchte(8, 8) + leuchte(16, 8),
@@ -231,7 +238,7 @@ export const BHE_SVG = {
   BSK: R + `<rect x="5" y="8" width="14" height="8" fill="none" ${S_} stroke-width="1.1"/>` + l('M5 8l14 8M2 12h3M19 12h3'),
 };
 /** Symbole, die nur ein beschrifteter Kasten sind (im Blockschaltbild zeichnet das Programm dafür eigene Kästen) */
-export const BHE_KASTEN = new Set(['BMZ', 'EMZ', 'KMZ', 'ÜG', 'FSA', 'FBF', 'FLA', 'FAT', 'EST', 'FSD', 'FSE', 'ZKZ', 'ÜMZ', 'RWA', 'ET', 'WB']);
+export const BHE_KASTEN = new Set(['BMZ', 'EMZ', 'KMZ', 'ÜG', 'FSA', 'FBF', 'FLA', 'FAT', 'EST', 'ZKZ', 'ÜMZ', 'RWA', 'ET', 'WB']);
 
 const FORM = {
   melder: k => `<rect x="2" y="2" width="20" height="20" fill="#fff" stroke="currentColor" stroke-width="2"/><text x="12" y="15.5" font-size="${k.length > 2 ? 7 : 9}" text-anchor="middle" fill="currentColor">${txt(k)}</text>`,

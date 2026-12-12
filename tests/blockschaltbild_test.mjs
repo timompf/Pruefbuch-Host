@@ -74,7 +74,7 @@ const bs = B.symbolTauschen(bild, bild.knoten.find(k => k.rolle === 'melder').id
   t(leer2.length === 2 && leer2[1].titel === 'Ring 9, 1', 'neues Bild: Ring mit unbekannter Zentrale fällt auf die erste zurück, kein Absturz', leer2.map(x => x.titel));
   const lang = B.blaetter(B.knotenSetzen(B.kanteSetzen(b, kRing.id, { text: 'K'.repeat(300), kabel: 'Z'.repeat(300) }), b.ringe[0].teilnehmer[0], { name: 'W'.repeat(300) }))[1].svg;
   t(!/[KZW]{40}/.test(lang.replace(/<title>[\s\S]*?<\/title>/g, '')), 'sehr lange Texte werden in der Zeichnung gekürzt (voll nur im Tooltip)');
-  { const bb = B.bildAusAnlage(a, [T(1, { ort: 'Gruppe 1/1' }), T(2, { ort: 'Gruppe 1/2 Flur' })], {}), sv = B.blaetter(bb)[1].svg.replace(/<title>[\s\S]*?<\/title>/g, ''); t(!sv.includes('>Gruppe 1/1<') && sv.includes('>1/1<') && sv.includes('Gruppe 1/2 Flur'), 'Bezeichnung, die nur MG/Nr. wiederholt, wird nicht doppelt gezeichnet'); }
+  { const bb = B.bildAusAnlage(a, [T(1, { rolle: 'signalgeber', ort: 'Gruppe 1/1' }), T(2, { rolle: 'signalgeber', ort: 'Gruppe 1/2 Flur' })], {}), sv = B.blaetter(bb)[1].svg.replace(/<title>[\s\S]*?<\/title>/g, ''); t(!sv.includes('>Gruppe 1/1<') && sv.includes('>1/1<') && sv.includes('Gruppe 1/2 Flur'), 'Bezeichnung, die nur MG/Nr. wiederholt, wird nicht doppelt gezeichnet'); }
   t(JSON.stringify(B.zweiZeilen('1.OG Ostflügel Flur vor Raum 12', 14)) === '["1.OG Ostflügel","Flur vor Raum…"]' && B.zweiZeilen('').length === 0, 'Bezeichnung auf zwei Zeilen', B.zweiZeilen('1.OG Ostflügel Flur vor Raum 12', 14)); }
 // Review-Fix 2: wiederholter Import ersetzt die Ringliste nicht; von Hand bearbeitete Ringe bleiben
 { const neu = { tn_1_1: [T(1), T(2)] }, vorh = { tn_1_1: [T(2), T(1)].map((x, i) => ({ ...x, pos: i + 1 })) };
@@ -101,7 +101,7 @@ const BR = B.bedienteileBild({ bus: [{ name: 'ABF EG' }], ring: true }); t(BR.ka
   t(k201[0].von === 'BMZ_3' && k201.at(-1).nach === 'BMZ_3' && k201.at(-1).rueck && !k201.some(k => k.von === 'BMZ' || k.nach === 'BMZ'), 'Ring 201 beginnt und endet an Zentrale 3, nie an Zentrale 1', k201.map(k => [k.von, k.nach]));
   t(k201.every(k => k.linie === 'gestrichelt' && !k.farbe && k.kabel === B.KABEL.ring), 'Ringleitung: schwarz gestrichelt mit Kabeltyp als Vorgabe');
   const fibs = b.knoten.find(k => k.id === 'FIBS');
-  t(fibs?.rolle === 'gruppe' && fibs.teile.join() === 'FAT,FBF,Prüfmelder' && b.kanten.some(k => k.von === 'BMZ' && k.nach === 'FIBS') && b.kanten.some(k => k.von === 'FIBS' && k.nach === 'UE') && !b.knoten.some(k => k.id === 'FAT'), 'Feuerwehrperipherie: FIBS mit FAT, FBF, Prüfmelder; ÜG an der FIBS', fibs);
+  t(fibs?.rolle === 'gruppe' && fibs.teile.join() === 'FAT,FBF,Prüfmelder' && b.kanten.some(k => k.von === 'BMZ' && k.nach === 'FIBS') && b.kanten.some(k => k.von === 'BMZ' && k.nach === 'UE') && !b.kanten.some(k => k.von === 'FIBS') && !b.knoten.some(k => k.id === 'FAT'), 'Feuerwehrperipherie: FIBS mit FAT, FBF, Prüfmelder; ÜE direkt an der Zentrale', fibs);
   t(['FSD', 'FSE'].every(x => b.knoten.some(k => k.id === x)), 'FSD und FSE weiter als eigene Geräte');
   const kf = b.kanten.find(k => k.von === 'BMZ' && k.nach === 'FIBS'), b2 = B.kabelHinzu(b, kf.id), paar = bb => bb.kanten.filter(k => k.von === 'BMZ' && k.nach === 'FIBS');
   t(paar(b2).length === paar(b).length + 1 && new Set(b2.kanten.map(k => k.id)).size === b2.kanten.length && paar(b).length === 2, 'weiteres Kabel zwischen zwei Komponenten (eigene Kennung, rein)', paar(b2).map(k => k.id));
@@ -119,18 +119,18 @@ const BR = B.bedienteileBild({ bus: [{ name: 'ABF EG' }], ring: true }); t(BR.ka
   t(b8.knoten.find(k => k.id === 'BMZ_3').nr === '4' && b8.knoten.find(k => k.id === 'BMZ_3').zusatz === 'im Brandschutzgehäuse' && !b8.knoten.some(k => k.id === 'x'), 'Zentrale: Nummer und Zusatz änderbar, Kennung nicht');
   const b0 = B.bildAusAnlage(a, [], {}); t(b0.knoten.filter(k => k.rolle === 'zentrale').length === 1 && b0.knoten[0].id === 'BMZ', 'ohne Import eine Zentrale'); }
 // Kabelführung frei wählbar (Nachtrag 11.12.2026): von/nach je Kabel, neues Kabel zwischen beliebigen Komponenten
-{ const b = B.bildAusAnlage(a, [T(1), T(2)], {}), kUE = b.kanten.find(k => k.von === 'FIBS' && k.nach === 'UE'), kFSD = b.kanten.find(k => k.nach === 'FSD');
-  const b1 = B.kabelFuehren(b, kUE.id, 'BMZ', 'UE');
-  t(b1.kanten.find(k => k.id === kUE.id).von === 'BMZ' && b.kanten.find(k => k.id === kUE.id).von === 'FIBS', 'Kabel umführen: ÜG direkt an die Zentrale (rein)');
-  const b2 = B.kabelFuehren(b, kFSD.id, 'FIBS', 'FSD'), s2 = B.blaetter(b2)[0].svg;
-  t(b2.kanten.find(k => k.id === kFSD.id).von === 'FIBS' && s2.includes(`data-id="${kFSD.id}"`) && s2.includes('data-id="FSD"'), 'FSD an die FIBS geführt: wird dort gezeichnet');
+{ const b = B.bildAusAnlage(a, [T(1), T(2)], {}), kUE = b.kanten.find(k => k.nach === 'UE'), kFSE = b.kanten.find(k => k.nach === 'FSE'), kFSD = b.kanten.find(k => k.nach === 'FSD');
+  const b1 = B.kabelFuehren(b, kUE.id, 'FIBS', 'UE');
+  t(b1.kanten.find(k => k.id === kUE.id).von === 'FIBS' && b.kanten.find(k => k.id === kUE.id).von === 'BMZ', 'Kabel umführen: ÜE an die FIBS (rein)');
+  const b2 = B.kabelFuehren(b, kFSE.id, 'FIBS', 'FSE'), s2 = B.blaetter(b2)[0].svg;
+  t(b2.kanten.find(k => k.id === kFSE.id).von === 'FIBS' && s2.includes(`data-id="${kFSE.id}"`) && s2.includes('data-id="FSE"'), 'FSE an die FIBS geführt: wird dort gezeichnet');
   t(wirft(() => B.kabelFuehren(b, kUE.id, 'BMZ', 'BMZ')) && wirft(() => B.kabelFuehren(b, kUE.id, 'BMZ', 'gibtsnicht')) && wirft(() => B.kabelFuehren(b, kUE.id, 'BMZ', b.ringe[0].teilnehmer[0])) && wirft(() => B.kabelFuehren(b, b.kanten.find(k => k.ring).id, 'BMZ', 'UE')), 'Kabelführung: gleiche Enden, unbekanntes Gerät, Ringteilnehmer und Ringleitung abgelehnt');
-  t(wirft(() => B.kabelFuehren(b, kUE.id, 'BMZ', 'FSD')), 'Umführen, das ein Gerät ohne Kabel zurücklässt, wird abgelehnt (ÜG hinge in der Luft)');
-  const b3 = B.kabelNeu(b, { von: 'FSE', nach: 'FSD', kabel: 'X 1×2', text: 'Blitzleuchte' }), kn = b3.kanten.at(-1), s3 = B.blaetter(b3)[0].svg;
-  t(kn.von === 'FSE' && kn.nach === 'FSD' && kn.linie === 'durchgehend' && b3.kanten.length === b.kanten.length + 1 && s3.includes(`data-id="${kn.id}"`) && s3.includes('Blitzleuchte'), 'neues Kabel zwischen zwei beliebigen Komponenten (Querverbindung wird gezeichnet)', kn);
+  t(wirft(() => B.kabelFuehren(b, kUE.id, 'BMZ', 'FSE')), 'Umführen, das ein Gerät ohne Kabel zurücklässt, wird abgelehnt (ÜE hinge in der Luft)');
+  const b3 = B.kabelNeu(b, { von: 'FSE', nach: 'UE', kabel: 'X 1×2', text: 'Quer' }), kn = b3.kanten.at(-1), s3 = B.blaetter(b3)[0].svg;
+  t(kn.von === 'FSE' && kn.nach === 'UE' && kn.linie === 'durchgehend' && b3.kanten.length === b.kanten.length + 1 && s3.includes(`data-id="${kn.id}"`) && s3.includes('Quer'), 'neues Kabel zwischen zwei beliebigen Komponenten (Querverbindung wird gezeichnet)', kn);
   t(B.kabelEntfernbar(b3, kn.id) && B.kabelWeg(b3, kn.id).kanten.length === b.kanten.length && !B.kabelEntfernbar(b, kUE.id) && B.kabelWeg(b, kUE.id).kanten.length === b.kanten.length, 'Kabel entfernbar, solange jedes Gerät angeschlossen bleibt');
-  const b4 = B.kabelFuehren(B.kabelNeu(b, { von: 'BMZ', nach: 'UE' }), kUE.id, 'FSD', 'UE');
-  t(B.blaetter(b4)[0].svg.includes(`data-id="${kUE.id}"`), 'Ringschluss in der Peripherie (zwei Wege zum Gerät) wird gezeichnet'); }
+  const b4 = B.kabelFuehren(B.kabelNeu(b, { von: 'BMZ', nach: 'UE' }), kUE.id, 'FSE', 'UE');
+  t(B.blaetter(b4)[0].svg.includes(`data-id="${kUE.id}"`) && kFSD.von === 'SDA', 'Ringschluss in der Peripherie (zwei Wege zum Gerät) wird gezeichnet'); }
 // Review 11.12.2026 (Blattform): Befunde 1, 3–6 und kleine Robustheitsfälle
 { const maxY = sv => Math.max(0, ...[...sv.replace(/<g class="schriftfeld">[\s\S]*?<\/g>/, '').matchAll(/\sy="([\d.]+)"/g)].map(m => +m[1]));
   // 1: viele Geräte auf „Allgemein“ → Folgeblätter statt Überlauf
@@ -162,7 +162,7 @@ const BR = B.bedienteileBild({ bus: [{ name: 'ABF EG' }], ring: true }); t(BR.ka
   t(sp.includes('>Ansteuerung Aufzug<') && sp.includes('>Brandfall<'), 'Portkommentar im Ring auf zwei Zeilen', (sp.match(/class="port[\s\S]{0,400}/) || [''])[0]);
   const sk = ohneTitel(B.blaetter(B.kanteSetzen(br, br.kanten.find(k => k.nach === r0.teilnehmer[1]).id, { text: 'Funktionserhalt bis Treppenhaus 2' }))[1].svg);
   t(sk.includes('>Funktionserhalt bis<') && sk.includes('>Treppenhaus 2<'), 'Kommentar am Ringkabel auf zwei Zeilen');
-  const su = ohneTitel(B.blaetter(B.kanteSetzen(br, br.kanten.find(k => k.nach === 'UE').id, { text: 'Brandalarm und Störung zur Leitstelle' }))[0].svg);
+  const su = ohneTitel(B.blaetter(B.kanteSetzen(br, br.kanten.find(k => k.nach === 'FSD').id, { text: 'Brandalarm und Störung zur Leitstelle' }))[0].svg);
   t(su.includes('Brandalarm und Störung zur') && su.includes('>Leitstelle<') && su.includes('>J-Y(St)Y 4×2×0,8<'), 'Kommentar am Kabel der zweiten Ebene vollständig (unter dem Kabel)');
   t(B.blaetter(B.kanteSetzen(br, br.kanten[0].id, { text: 'voller Kommentar', kabel: 'Kabel X' }))[0].svg.includes('<title>Kabel X · voller Kommentar</title>'), 'Kabel mit Tooltip (Kabeltyp und Kommentar)');
   // kleine Fälle
@@ -174,5 +174,56 @@ const BR = B.bedienteileBild({ bus: [{ name: 'ABF EG' }], ring: true }); t(BR.ka
   t(B.symbolVon(bd.knoten.find(k => k.rolle === 'bedienteil')) === 'ABF' && sb.includes(PL.BHE_SVG.ABF), 'abgesetztes Bedienteil mit BHE-Symbol ABF');
   const bb = B.bildAusAnlage(a, [T(1)], {}), g1 = B.geraetHinzu(bb, { name: 'Bedienfeld Pforte', typ: 'ABF' }), g2 = B.geraetHinzu(bb, { name: 'Tableau', typ: 'AT' }), g3 = B.geraetHinzu(bb, { name: 'RWA', typ: 'RWA' }), g4 = B.geraetHinzu(bb, { name: 'Bedienfeld', symbol: 'ABF' });
   t(B.blaetter(g1)[0].svg.includes(PL.BHE_SVG.ABF) && B.blaetter(g2)[0].svg.includes(PL.BHE_SVG.AT) && B.symbolVon(g3.knoten.at(-1)) === '' && B.blaetter(g3)[0].svg.includes('>RWA<') && g4.knoten.at(-1).symbol === 'ABF' && B.blaetter(g4)[0].svg.includes(PL.BHE_SVG.ABF), 'Gerät mit Typ ABF/AT bekommt das BHE-Symbol; Kasten-Kürzel (RWA) bleiben beschriftete Kästen; Symbol beim Anlegen wählbar');
-  t(B.symbolVon({ rolle: 'standard', typ: 'FSD', id: 'FSD' }) === '' && B.symbolVon({ rolle: 'melder', typ: 'L' }) !== 'ABF', 'Standardteile (FSD) bleiben Kästen'); }
+  t(B.symbolVon({ rolle: 'standard', typ: 'FSD', id: 'FSD' }) === 'FSD' && B.symbolVon({ rolle: 'standard', typ: 'FAT', id: 'FAT' }) === '' && B.symbolVon({ rolle: 'melder', typ: 'L' }) !== 'ABF', 'FSD/FSE mit eigenem Symbol (Rückmeldung 12.12.2026); FAT/FBF bleiben beschriftete Kästen'); }
+// Rückmeldung Auftraggeber 11./12.12.2026: Vorgaben der Feuerwehrperipherie, FIBS als Gruppe oder einzeln, Ring ↔ Zentrale von Hand,
+// Ein-/Ausgänge an der Zentrale, Eingänge über und Ausgänge unter dem Modul, Melder nur mit MG/Nr., zurückgestellte Punkte
+{ const PL = await import(pathToFileURL(BASIS + '/web/js/plaene.js').href), ohneTitel = x => x.replace(/<title>[\s\S]*?<\/title>/g, '');
+  const b = B.bildAusAnlage(a, [T(1), T(2), T(3, { rolle: 'modul', typ: 'IO', mg: undefined, nr: undefined, ort: 'Koppler RWA' }), T(4), T(5), T(6)], {}), hat = (v, n) => b.kanten.some(k => k.von === v && k.nach === n), kn = id => b.knoten.find(k => k.id === id);
+  t(hat('BMZ', 'SDA') && hat('SDA', 'FSD') && hat('FSDH', 'SDA') && hat('BMZ', 'FSE') && hat('BMZ', 'FBL') && hat('BMZ', 'UE') && !b.kanten.some(k => (k.von === 'UE' && k.nach === 'SDA') || (k.von === 'SDA' && k.nach === 'UE')), 'Vorgabe: BMZ–FSD-Adapter–FSD, FSD-Heizung–Adapter, BMZ–FSE, BMZ–Blitzleuchte, BMZ–ÜE; keine Rückmeldung ÜE–Adapter', b.kanten.filter(k => !k.ring).map(k => k.von + '>' + k.nach));
+  t(kn('SDA').name === 'FSD-Adapter' && kn('FSDH').typ === 'NG' && /Heizung/.test(kn('FSDH').name) && kn('FBL').name === 'Feuerwehr-Blitzleuchte' && b.kanten.find(k => k.nach === 'FSD').kabel === 'J-Y(St)Y 4×2×0,8', 'Bezeichnungen und Kabel der Vorgabe');
+  const s0 = B.blaetter(b)[0].svg;
+  t(['SDA', 'FSD', 'FSE', 'FBL', 'NG'].every(k => PL.BHE_SVG[k] && s0.includes(PL.BHE_SVG[k])) && PL.BHE_SVG.BL && PL.BHE_SVG.BL !== PL.BHE_SVG.FBL && PL.BHE_SVG.SO && !PL.BHE_KASTEN.has('FSD') && !PL.BHE_KASTEN.has('FSE'), 'Symbole für FSD (Schlüssel), FSE (Schlüsselloch), FSD-Adapter, Netzteil, Feuerwehr-Blitzleuchte; allgemeine Blitzleuchte zusätzlich wählbar');
+  t(/<circle/.test(PL.BHE_SVG.FSD) && />FSD</.test(PL.BHE_SVG.FSD) && />FSE</.test(PL.BHE_SVG.FSE) && />SDA</.test(PL.BHE_SVG.SDA) && PL.BHE.some(x => x[0] === 'BL' && /Blitzleuchte/.test(x[1])) && PL.BHE.some(x => x[0] === 'FBL'), 'Symbolliste: FSD, FSE, SDA, BL, FBL');
+  t(B.blaetter(B.bildAusAnlage(a, [], {}))[0].svg.includes('BMZ 1'), 'ohne Import heißt die Zentrale BMZ 1');
+  // FIBS als Gruppe oder einzeln
+  const be = B.bildAusAnlage(a, [T(1)], { fibs: 'einzeln' });
+  t(!be.knoten.some(k => k.id === 'FIBS') && ['FAT', 'FBF'].every(x => be.knoten.some(k => k.id === x && k.rolle === 'standard') && be.kanten.some(k => k.von === 'BMZ' && k.nach === x)), 'Vorgabe „einzeln“: FAT und FBF als eigene Geräte an der Zentrale');
+  const bx = B.gruppeAufloesen(B.kanteSetzen(b, b.kanten.find(k => k.nach === 'FIBS').id, { kabel: 'ROT', farbe: 'rot' }), 'FIBS'), neuK = id => bx.kanten.filter(k => k.nach === id || k.von === id);
+  t(!bx.knoten.some(k => k.id === 'FIBS') && ['FAT', 'FBF'].every(x => bx.knoten.some(k => k.id === x)) && bx.knoten.some(k => k.typ === 'Prüfmelder') && neuK('FAT').length === 1 && neuK('FAT')[0].kabel === 'ROT' && neuK('FAT')[0].farbe === 'rot' && neuK('FBF').length === 1 && b.knoten.some(k => k.id === 'FIBS'), 'FIBS auflösen: Bestandteile einzeln, Kabel der Gruppe der Reihe nach übernommen (rein)', bx.knoten.filter(k => !k.ring).map(k => k.id));
+  { const G = B.baum(bx).kinder.get('BMZ'), pm = bx.knoten.find(k => k.typ === 'Prüfmelder').id; t(G.indexOf(pm) === G.indexOf('FBF') + 1 && G.indexOf('UE') > G.indexOf(pm), 'FIBS auflösen: Prüfmelder steht direkt unter FAT und FBF (nicht am Ende des Blatts)', G); }
+  const bg = B.gruppeBilden(bx), g = bg.knoten.find(k => k.rolle === 'gruppe');
+  t(g && g.teile.join() === 'FAT,FBF,Prüfmelder' && !bg.knoten.some(k => k.id === 'FAT') && bg.kanten.filter(k => k.nach === g.id).length === 3 && bg.kanten.find(k => k.nach === g.id).kabel === 'ROT' && B.kannGruppeBilden(bx) && !B.kannGruppeBilden(b), 'einzelne FAT/FBF/Prüfmelder wieder zur Gruppe FIBS zusammenfassen', g);
+  // Ring ↔ Zentrale von Hand, Zentralen anlegen und entfernen
+  const bz = B.zentraleHinzu(b, { name: 'Unterzentrale Halle', nr: '2' }), z2 = bz.knoten.filter(k => k.rolle === 'zentrale')[1], br2 = B.ringZentraleSetzen(bz, '1|1', z2.id), rk = br2.kanten.filter(k => k.ring === '1|1');
+  t(z2.nr === '2' && z2.id !== 'BMZ' && br2.ringe[0].zentrale === z2.id && rk[0].von === z2.id && rk.at(-1).nach === z2.id && !rk.some(k => k.von === 'BMZ' || k.nach === 'BMZ') && bz.ringe[0].zentrale === 'BMZ', 'Ring von Hand einer anderen Zentrale zuordnen (Leitungen folgen)', rk.map(k => [k.von, k.nach]));
+  const RS = B.blaetter(br2).filter(x => x.art === 'ring'); t(RS.length === 1 && RS[0].svg.includes('BMZ 2') && !RS[0].svg.includes('BMZ 1') && B.blaetter(br2)[0].svg.includes('Unterzentrale Halle'), 'Ringblatt zeigt die gewählte Zentrale');
+  t(B.zentraleEntfernbar(bz, z2.id) && !B.zentraleEntfernbar(br2, z2.id) && !B.zentraleEntfernbar(b, 'BMZ') && B.knotenWeg(bz, z2.id).knoten.filter(k => k.rolle === 'zentrale').length === 1 && B.knotenWeg(br2, z2.id).knoten.some(k => k.id === z2.id), 'Zentrale nur entfernbar, wenn nichts daran hängt und eine andere bleibt');
+  t(B.ringSetzen(b, '1|1', { nr: '113' }).ringe[0].nr === '113' && B.blaetter(B.ringSetzen(b, '1|1', { nr: '113' }))[1].svg.includes('Ring 113'), 'Ringnummer von Hand');
+  // Ein-/Ausgänge an der Zentrale
+  const bp = B.portsSetzen(b, 'BMZ', [{ art: 'ein', text: 'Störung Sprinkler' }, { art: 'aus', text: 'Aufzug Brandfallsteuerung' }]), sp = B.blaetter(bp)[0].svg;
+  t(bp.knoten[0].ports.length === 2 && anz(sp, /class="port port-ein/g) === 1 && anz(sp, /class="port port-aus/g) === 1 && sp.includes('Störung Sprinkler') && sp.includes('Aufzug Brandfallsteuerung'), 'Ein-/Ausgänge direkt an der Zentrale');
+  // Modul im Ring: Eingänge über, Ausgänge unter dem Symbol; Melder nur mit MG/Nr.
+  const mid = b.ringe[0].teilnehmer[2], bm = B.portsSetzen(b, mid, [{ art: 'ein', text: 'Rückmeldung' }, { art: 'aus', text: 'RWA AUF' }]), sm = B.blaetter(bm)[1].svg, gm = (sm.match(new RegExp(`<g class="geraet[^"]*" data-id="${mid}">[\\s\\S]*?</g></g>`)) || [''])[0];
+  const yVon = re => +((gm.match(re) || [])[1] || NaN), ySym = yVon(/transform="translate\([\d.]+,([\d.]+)\)/), yEin = yVon(/port-ein"[^>]*><path d="M[\d.]+ ([\d.]+)/), yAus = yVon(/port-aus"[^>]*><path d="M[\d.]+ ([\d.]+)/);
+  t(yEin < ySym && yAus > ySym + 36, 'Modul im Ring: Eingänge über dem Symbol, Ausgänge darunter', [yEin, ySym, yAus]);
+  const sr = ohneTitel(B.blaetter(b)[1].svg); t(!sr.includes('>Flur<') && sr.includes('>1/1<') && sr.includes('Koppler RWA'), 'Melder nur mit MG/Nr. beschriftet; Module behalten ihre Bezeichnung');
+  // Abschnitte (Geschosse) im Ring
+  const t5 = b.ringe[0].teilnehmer[4], ba = B.knotenSetzen(b, t5, { abschnitt: '1. Obergeschoss' }), sa = B.blaetter(ba)[1].svg, xy = id => (sa.match(new RegExp(`data-id="${id}"><title>[\\s\\S]*?</title><g transform="translate\\(([\\d.]+),([\\d.]+)\\)`)) || []).slice(1).map(Number);
+  t(sa.includes('class="abschnitt"') && sa.includes('>1. Obergeschoss<') && xy(t5)[0] === xy(b.ringe[0].teilnehmer[0])[0] && xy(t5)[1] > xy(b.ringe[0].teilnehmer[3])[1], 'Abschnitt (z. B. Geschoss): beginnt eine neue Reihe mit Überschrift', [xy(t5), xy(b.ringe[0].teilnehmer[3])]);
+  // Firmenlogo im Schriftfeld
+  const mitLogo = B.logoEinsetzen(s0, 'data:image/png;base64,AAAA');
+  t(s0.includes('<!--bsb-logo-->') && /<image [^>]*href="data:image\/png;base64,AAAA"/.test(mitLogo) && !mitLogo.includes('<!--bsb-logo-->') && B.logoEinsetzen(s0, 'javascript:alert(1)') === s0 && B.logoEinsetzen(s0, 'https://x/y.png') === s0 && B.logoEinsetzen(s0, '') === s0, 'Logo im Schriftfeld nur aus Bilddaten (data:image…), sonst Firmenname');
+  // Reihenfolge der Peripherie
+  const stelle = (bb, id) => B.blaetter(bb)[0].svg.indexOf(`data-id="${id}"`), bs2 = B.knotenSchieben(b, 'FSE', -1);
+  t(stelle(b, 'FSE') > stelle(b, 'SDA') && stelle(bs2, 'FSE') < stelle(bs2, 'SDA') && stelle(B.knotenSchieben(bs2, 'FSE', 1), 'FSE') > stelle(bs2, 'SDA') && JSON.stringify(B.knotenSchieben(b, 'FIBS', -1)) === JSON.stringify(b), 'Gerät in der Reihenfolge nach oben/unten schieben', [stelle(b, 'FSE'), stelle(b, 'SDA')]);
+  // Entfernen eines Geräts mit Untergeräten: Kabel an das übergeordnete Gerät
+  const bw = B.knotenWeg(b, 'SDA');
+  t(!bw.knoten.some(k => k.id === 'SDA') && bw.kanten.some(k => k.von === 'BMZ' && k.nach === 'FSD') && bw.kanten.some(k => k.von === 'FSDH' && k.nach === 'BMZ') && !bw.kanten.some(k => k.von === 'SDA' || k.nach === 'SDA'), 'Gerät mit Untergeräten entfernen: deren Kabel gehen an das übergeordnete Gerät', bw.kanten.filter(k => !k.ring).map(k => k.von + '>' + k.nach));
+  // tiefe Ketten bleiben im Rahmen; Zuleitung durchgehend; Kommentar nach Blattwechsel
+  const tief = B.bedienteileBild({ bus: Array.from({ length: 9 }, (_, i) => ({ name: 'ABF ' + i })) }), st = B.blaetter(tief).map(x => x.svg).join('');
+  t(Math.max(...[...st.matchAll(/translate\(([\d.]+),/g)].map(m => +m[1])) <= 1400 && Array.from({ length: 9 }, (_, i) => 'ABF ' + i).every(n => st.includes(n)), 'lange Bedienteil-Kette bleibt im Rahmen', Math.max(...[...st.matchAll(/translate\(([\d.]+),/g)].map(m => +m[1])));
+  const kNetz = b.kanten.find(k => k.von === 'NETZ'), kS = (x, id) => (x.match(new RegExp(`<g class="kante" data-id="${id}"[\\s\\S]*?</g>`)) || [''])[0];
+  t(!/dasharray/.test(kS(s0, kNetz.id)) && !/dasharray/.test(kS(B.blaetter({ titel: 'B', knoten: [{ id: 'BMZ', rolle: 'zentrale' }, { id: 'NETZ', name: 'UV', rolle: 'versorgung' }], kanten: [{ id: 'kv', von: 'NETZ', nach: 'BMZ', art: 'versorgung' }], ringe: [] })[0].svg, 'kv')), 'Zuleitung durchgehend (neue und alte Bilder gleich)');
+  const bG = B.bildAusAnlage(a, G, {}), RG0 = B.blaetter(bG).filter(x => x.art === 'ring'), erstes2 = [...RG0[1].svg.matchAll(/class="geraet rolle-melder" data-id="([^"]+)"/g)][0][1];
+  t(ohneTitel(B.blaetter(B.kanteSetzen(bG, bG.kanten.find(k => k.nach === erstes2).id, { text: 'Steigschacht 3' })).filter(x => x.art === 'ring')[1].svg).includes('Steigschacht 3'), 'Kommentar am ersten Kabel nach einem Blattwechsel wird gezeichnet'); }
 console.log(`Blockschaltbild: ${ok} bestanden, ${nok} fehlgeschlagen`); process.exit(nok ? 1 : 0);
