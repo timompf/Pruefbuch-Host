@@ -641,7 +641,7 @@ table.liste.karten.kl-feld tr.diff>td.kl-feldname{box-shadow:none}
 .ph-einsatz .vorgangstitel,.ph-einsatz .esauftrag:not(.intern),.ph-einsatz #esfolge>ul{display:none}
 .ph-einsatz>.titelzeile{justify-content:flex-end}.vg-hinweis{margin-top:var(--a3)}
 /* Marken brechen nicht buchstabenweise um (z. B. „P-TAB“ in der Checkliste) */
-.marke{white-space:nowrap;flex:none}
+.ck-punkt .marke,.ck-gruppe .marke,.phasenkopf .marke,table.k-phasen .marke{white-space:nowrap;flex:none}
 /* Knöpfe mit langen Wörtern trennen mit Trennstrich statt mitten im Wort */
 .b{hyphens:auto;overflow-wrap:break-word}
 /* Melder-Matrix: Kopf einer Gruppe – Name, Marke und Knöpfe in einer Zeile */
