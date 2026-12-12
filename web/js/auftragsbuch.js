@@ -13,10 +13,10 @@ const STAND = v => v.status === 'abgeschlossen' ? '<span class="marke gruen">abg
 /** Abschnitte der Auftragsseite nach den Vorgängen (Stunden, Material …): (el, au) */
 export const ABSCHNITTE = [];
 
-/** 1.9.0: Karten „Anlagen“ und „Verknüpft“ für den Reiter Übersicht */
+/** Karte „Anlagen“ für den Reiter Übersicht (bis 1.11.0 auch „Verknüpft“; dieselben Vorgänge stehen in der Phasenliste) */
 export function auftragKarten(el, id) {
   const ziel = document.createElement('div'); auftragAnsicht(ziel, id, { ohneBuch: true });
-  el.insertAdjacentHTML('beforeend', ['#au-anlagen', '#au-verknuepft'].map(s => ziel.querySelector(s)?.outerHTML || '').join(''));
+  el.insertAdjacentHTML('beforeend', ['#au-anlagen'].map(s => ziel.querySelector(s)?.outerHTML || '').join(''));
 }
 /** 1.9.0: Stunden, Material, Lieferscheine, Aufmaß, Nachweis für den Reiter Gesamt */
 export function auftragBuch(el, id) {
@@ -54,7 +54,7 @@ A.auAnlageWeg = async el => {
 A.auVorgang = async () => {
   const au = hol(AUID), AN = F.auftragAnlagen(au).filter(hol);
   const ARTEN = [['ibn', 'Inbetriebnahme'], ['meldertausch', 'Meldertausch'], ['errichtung', 'Errichtung / Montage'], ['unterweisung', 'Unterweisung'], ['abnahme', 'Abnahme (Sachverständiger)'], ['uebergabe', 'Übergabe an den Betreiber'], ['instandsetzung', 'Instandsetzung'], ['stoerung', 'Störungseinsatz']];
-  const x = await dialog('Vorgang anlegen', `<p class="mut">Der Vorgang entsteht an der gewählten Anlage und ist mit Auftrag ${esc(au.nummer || '')} verknüpft.</p><div class="raster">${felder([['anlage', 'Anlage', 'wahl', { werte: AN.map(a => [a, F.anlageTitel(hol(a))]), pflicht: true, std: AN.length === 1 ? AN[0] : '' }], ['art', 'Art', 'wahl', { werte: ARTEN, pflicht: true }]], {}, 'vg-')}</div>`, { okText: 'Weiter', beiOk: d => { pflicht(d); return lesen(d); } });
+  const x = await dialog('Phase anlegen', `<p class="mut">Eine Phase ist ein Vorgang an einer Anlage des Auftrags ${esc(au.nummer || '')} – z. B. Montage, Inbetriebnahme oder Unterweisung.</p><div class="raster">${felder([['anlage', 'Anlage', 'wahl', { werte: AN.map(a => [a, F.anlageTitel(hol(a))]), pflicht: true, std: AN.length === 1 ? AN[0] : '' }], ['art', 'Art', 'wahl', { werte: ARTEN, pflicht: true }]], {}, 'vg-')}</div>`, { okText: 'Weiter', beiOk: d => { pflicht(d); return lesen(d); } });
   if (!x) return;
   if (x.art === 'ibn') return (await import('./ibn.js')).ibnStarten(x.anlage, { auftrag: AUID });
   if (x.art === 'meldertausch') return (await import('./ibn.js')).meldertauschStarten(x.anlage, { auftrag: AUID });
@@ -81,19 +81,19 @@ ABSCHNITTE.push((el, au) => {
   el.insertAdjacentHTML('beforeend', `<div class="karte" id="au-stunden"><div class="titelzeile"><h2>Stunden <small class="mut">${komma(S_.reduce((s, x) => s + (+x.std || 0), 0), 2)} h</small></h2>${ed ? '<button class="b klein" data-a="buStunde">＋ Stunden</button>' : ''}</div>
     <div class="werkzeug"><label>Fahrzone für alle Nachweise <input id="au-zone" size="4" value="${esc(au.zone || '')}" placeholder="${esc(kz || '–')}" data-c="auZone" ${ed ? '' : 'disabled'}></label><small class="mut">${kz ? `Kunde: Zone ${esc(kz)}` : 'beim Kunden keine Fahrzone hinterlegt'}</small>
       <label class="check"><input type="checkbox" id="au-fahrt" data-c="auFahrt" ${fa ? 'checked' : ''} ${ed ? '' : 'disabled'}> Fahrzeit und Kilometer erfassen</label></div>
-    ${S_.length ? `<table class="liste eng" id="au-stundenliste"><thead><tr><th>Datum</th><th>Techniker</th><th>Stunden</th><th>Fahrzone</th>${fa ? '<th>Fahrzeit</th><th>km</th>' : ''}<th>Anlage</th><th>Nachweis</th><th></th></tr></thead><tbody>
+    ${S_.length ? `<table class="liste eng k-stunden" id="au-stundenliste"><thead><tr><th>Datum</th><th>Techniker</th><th>Stunden</th><th>Fahrzone</th>${fa ? '<th>Fahrzeit</th><th>km</th>' : ''}<th>Anlage</th><th>Nachweis</th><th></th></tr></thead><tbody>
       ${S_.map(x => `<tr><td>${de(x.datum)}</td><td>${esc(x.techniker)}</td><td>${komma(x.std, 2)}</td><td>${esc(BU.fahrzoneFuer({ kunde: kundeVon(au), auftrag: au, zeile: x }) || '–')}</td>${fa ? `<td>${x.fahrzeit != null ? komma(x.fahrzeit, 2) + ' h' : ''}</td><td>${x.km ?? ''}</td>` : ''}<td>${esc(anlName(x.anlage))}</td><td>${nachweisZelle(x)}</td><td>${ed ? `<button class="b mini" data-a="buWeg" data-id="${x.id}">×</button>` : ''}</td></tr>`).join('')}</tbody></table>` : '<p class="leer klein">Noch keine Stunden. Eine Zeile je Tag und Techniker.</p>'}</div>`);
 }, (el, au) => {
   const B = buchungen(au.id).filter(x => x.typ !== 'stunde').sort((x, y) => String(x.datum).localeCompare(String(y.datum))), ed = F.darf(1), LS = lieferscheine(au.id);
   el.insertAdjacentHTML('beforeend', `<div class="karte" id="au-material"><div class="titelzeile"><h2>Material</h2>${ed ? '<div class="knopfreihe"><button class="b klein" data-a="buLieferung">＋ Lieferung</button><button class="b klein" data-a="buLieferung" data-rueck="1">＋ Rücklieferung</button></div>' : ''}</div>
-    ${B.length ? `<table class="liste eng" id="au-materialliste"><thead><tr><th>Datum</th><th>Position / Material</th><th>Menge</th><th>Lieferschein</th><th>Anlage</th><th>Nachweis</th><th></th></tr></thead><tbody>
+    ${B.length ? `<table class="liste eng k-buchung" id="au-materialliste"><thead><tr><th>Datum</th><th>Position / Material</th><th>Menge</th><th>Lieferschein</th><th>Anlage</th><th>Nachweis</th><th></th></tr></thead><tbody>
       ${B.map(x => `<tr class="${x.typ === 'rueck' ? 'mut' : ''}"><td>${de(x.datum)}</td><td>${x.pid ? esc(posName(au, x.pid)) : `${esc(x.text || '')} <span class="marke gelb">nicht beauftragt</span>`}</td><td>${x.typ === 'rueck' ? '− ' : ''}${komma(x.menge, 3)}${x.einheit ? ' ' + esc(x.einheit) : ''}</td><td>${esc(LS.find(l => l.id === x.lieferschein)?.nummer || '')}</td><td>${esc(anlName(x.anlage))}</td><td>${nachweisZelle(x)}</td><td>${ed ? `<button class="b mini" data-a="buWeg" data-id="${x.id}">×</button>` : ''}</td></tr>`).join('')}</tbody></table>` : '<p class="leer klein">Noch keine Lieferungen.</p>'}</div>
     <div class="karte" id="au-lieferscheine"><div class="titelzeile"><h2>Lieferscheine <small class="mut">${LS.length}</small></h2>${ed ? '<button class="b klein" data-a="lsNeu">＋ Lieferschein</button>' : ''}</div>
     ${LS.length ? `<ul class="schlicht">${LS.map(l => { const n = buchungen(au.id).filter(x => x.lieferschein === l.id).length; return `<li data-ls="${l.id}"><b>${esc(l.nummer)}</b> · ${de(l.datum)}${l.anlage ? ' · ' + esc(anlName(l.anlage)) : ''} · ${mehrzahl(n, 'Zeile', 'Zeilen')}${l.datei ? ` · <button class="b mini" data-a="lsDatei" data-id="${esc(l.datei)}">Beleg ansehen</button>` : ''}</li>`; }).join('')}</ul>` : '<p class="leer klein">Lieferscheine bündeln Lieferungen zur Übersicht (Foto oder PDF anhängbar); sie dienen nicht der Abrechnung.</p>'}</div>`);
 }, (el, au) => {
   const Z = aufmassZeilen(au, mitZone(au, buchungen(au.id)), { gezaehlt: au.gezaehlt || {} }), ed = F.darf(1);
   el.insertAdjacentHTML('beforeend', `<div class="karte" id="au-aufmass"><h2>Aufmaß</h2><p class="mut klein">Berechnet: verbraucht = geliefert − zurück, oder von Hand gezählt. Stundenpositionen zeigen die gebuchten Stunden, die Fahrzone zählt Techniker × Tag je Zone.</p>
-    ${Z.length ? `<div class="tabelle-rahmen"><table class="liste eng" id="au-aufmassliste"><thead><tr><th>Position</th><th>Einheit</th><th>beauftragt</th><th>geliefert</th><th>zurück</th><th>verbraucht</th><th>gezählt</th><th>geleistet</th></tr></thead><tbody>
+    ${Z.length ? `<div class="tabelle-rahmen"><table class="liste eng k-aufmass" id="au-aufmassliste"><thead><tr><th>Position</th><th>Einheit</th><th>beauftragt</th><th>geliefert</th><th>zurück</th><th>verbraucht</th><th>gezählt</th><th>geleistet</th></tr></thead><tbody>
       ${Z.map(z => `<tr data-pid="${esc(z.pid)}" class="${z.zusatz ? 'warn' : ''}"><td>${esc(z.text)}${z.zusatz ? ' <span class="marke gelb">nicht beauftragt</span>' : ''}</td><td>${esc(z.einheit)}</td><td>${z.zusatz || z.fahrzone ? '' : komma(z.beauftragt, 3)}</td><td>${z.fahrzone ? '' : komma(z.geliefert, 3)}</td><td>${z.fahrzone ? '' : komma(z.zurueck, 3)}</td><td class="${!z.zusatz && !z.fahrzone && z.beauftragt && z.verbraucht > z.beauftragt ? 'rot' : ''}"><b>${komma(z.verbraucht, 3)}</b></td>
         <td>${z.fahrzone ? '' : `<input size="6" inputmode="decimal" data-c="auGezaehlt" data-pid="${esc(z.pid)}" value="${z.gezaehlt ? esc(String(au.gezaehlt[z.pid])) : ''}" placeholder="–" ${ed ? '' : 'disabled'} aria-label="gezählt">`}</td><td>${z.geleistet ? komma(z.geleistet, 2) + ' h' : ''}</td></tr>`).join('')}</tbody></table></div>` : '<p class="leer klein">Keine Positionen und keine Buchungen.</p>'}</div>`);
 }, (el, au) => {

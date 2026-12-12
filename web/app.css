@@ -631,3 +631,65 @@ table.k-klaer th,table.k-imp th,table.kl-feld th{white-space:normal;overflow-wra
 table.kompakt .balken{width:min(120px,20vw)}
 /* Tabellen am PC: Auftragsnummern und Knöpfe in der Aktionsspalte nicht umbrechen */
 table.k-auftrag:not(.karten) td:nth-child(2){white-space:nowrap}table.liste:not(.karten) td.aktionen .b{white-space:nowrap}
+/* ---- Oberflächenprüfung 12.12.2026 (2): Vorgänge, Auftrag und Phasen aufgeräumt; gleichmäßige Knöpfe und Karten ---- */
+/* Leere Behälter zeigen keinen leeren Kasten; die Schritt-Navigation fehlt z. B. in „Mängel“/„Abschluss“ einer Wartung im Auftrag */
+.melder-matrix:empty,.seitenmenue:empty,.knopfreihe:empty,.weiterleiste:not(:has(a,button)){display:none}
+.seitenlayout:has(>.seitenmenue:empty){grid-template-columns:minmax(0,1fr)}
+/* Klärungsfall als Karte: der Rand der Karte zeigt die Abweichung – kein zweiter Strich durch den Feldnamen */
+table.liste.karten.kl-feld tr.diff>td.kl-feldname{box-shadow:none}
+/* Phase im Auftrag: Titel und Auftrag stehen im Kopf – im eingebetteten Bericht nicht noch einmal; andere Phasen stehen in den Reitern */
+.ph-einsatz .vorgangstitel,.ph-einsatz .esauftrag:not(.intern),.ph-einsatz #esfolge>ul{display:none}
+.ph-einsatz>.titelzeile{justify-content:flex-end}.vg-hinweis{margin-top:var(--a3)}
+/* Marken brechen nicht buchstabenweise um (z. B. „P-TAB“ in der Checkliste) */
+.marke{white-space:nowrap;flex:none}
+/* Knöpfe mit langen Wörtern trennen mit Trennstrich statt mitten im Wort */
+.b{hyphens:auto;overflow-wrap:break-word}
+/* Melder-Matrix: Kopf einer Gruppe – Name, Marke und Knöpfe in einer Zeile */
+.mkopf{flex-direction:row;flex-wrap:wrap;align-items:center;gap:4px 6px}.mkopf>small{flex:1 1 100%}.mkopf>.marke{flex:none}.mkopf .b{align-self:center}
+.mzellen{gap:4px}
+/* Tabellen am PC: Aktionsknöpfe einer Zeile gleich breit untereinander bzw. nebeneinander, wenn Platz ist */
+table.liste:not(.karten) td.aktionen{white-space:normal}
+table.k-auftrag:not(.karten) td.aktionen{display:flex;flex-wrap:wrap;gap:4px;min-width:6.5rem}table.k-auftrag:not(.karten) td.aktionen>.b{flex:1 1 5.5rem;margin:0;justify-content:center;text-align:center}
+@media (min-width:1500px){table.k-auftrag:not(.karten) td.aktionen{flex-wrap:nowrap}}
+/* Karten: genau drei Knöpfe stehen in einer Zeile (bisher zwei und einer darunter) */
+table.liste.karten .aktion:has(>.b:nth-child(3):last-child)>.b,table.liste.karten td.aktionen:has(>.b:nth-child(3):last-child)>.b{flex:1 1 calc(33.3% - 6px);padding-left:6px;padding-right:6px}
+/* Karten des Auftragsbuchs und der Phasen */
+table.liste.karten.k-stunden>tbody>tr,table.liste.karten.k-buchung>tbody>tr{position:relative}
+table.liste.karten.k-stunden>tbody>tr>td:first-child,table.liste.karten.k-buchung>tbody>tr>td:first-child{padding-right:3rem}
+table.liste.karten.k-stunden>tbody>tr>td.aktion,table.liste.karten.k-buchung>tbody>tr>td.aktion{position:absolute;top:8px;right:8px;display:block;width:auto}
+table.liste.karten.k-stunden>tbody>tr>td.aktion>.b,table.liste.karten.k-buchung>tbody>tr>td.aktion>.b{flex:none;min-width:2.2rem}
+table.liste.karten.k-stunden>tbody>tr>td:empty,table.liste.karten.k-buchung>tbody>tr>td:empty,table.liste.karten.k-phasen>tbody>tr>td.leerwert,table.liste.karten.k-aufgabe>tbody>tr>td[data-l="Benötigt"]:empty,table.liste.karten.k-aufmass>tbody>tr>td[data-l="geleistet"]:empty{display:none}
+table.liste.karten.k-stunden>tbody>tr>td[data-l="Nachweis"],table.liste.karten.k-buchung>tbody>tr>td[data-l="Nachweis"],table.liste.karten.k-phasen>tbody>tr>td[data-l="Anlage"]{grid-column:1/-1}
+table.liste.karten.k-stunden td .check,table.liste.karten.k-buchung td .check{margin:0}
+table.liste.karten.k-aufmass>tbody>tr{grid-template-columns:repeat(3,minmax(0,1fr));align-items:start}
+table.liste.karten.k-aufgabe>tbody>tr{grid-template-columns:1.7rem minmax(0,1fr) minmax(0,1fr);align-items:start}
+table.liste.karten.k-aufgabe>tbody>tr>td.aktion:first-child{grid-column:1;grid-row:1;order:0;display:block}
+table.liste.karten.k-aufgabe>tbody>tr>td[data-l="Aufgabe"]{grid-column:2/-1;order:1}table.liste.karten.k-aufgabe>tbody>tr>td[data-l="Aufgabe"]::before{display:none!important}
+table.liste.karten.k-aufgabe>tbody>tr>td[data-l="Frist"]{grid-column:2;order:2}table.liste.karten.k-aufgabe>tbody>tr>td[data-l="Termin"]{grid-column:3;order:3}
+table.liste.karten.k-aufgabe>tbody>tr>td[data-l="Phase"],table.liste.karten.k-aufgabe>tbody>tr>td[data-l="Benötigt"]{grid-column:2/-1;order:4}
+table.liste.karten.k-aufgabe>tbody>tr>td[data-l="Status"]{grid-column:2;order:6;align-self:center}table.liste.karten.k-aufgabe>tbody>tr>td[data-l="Status"]::before{display:none!important}
+table.liste.karten.k-aufgabe>tbody>tr>td.aktion:last-child{grid-column:3;order:7;display:flex;justify-content:flex-end}table.liste.karten.k-aufgabe>tbody>tr>td.aktion:last-child>.b{flex:none}
+table.liste.karten.k-abstell>tbody>tr{align-items:start}
+table.liste.karten.k-abstell>tbody>tr>td[data-l="Ort"]{order:1;grid-column:1/-1;font-weight:600}table.liste.karten.k-abstell>tbody>tr>td[data-l="Ort"]::before{display:none!important}
+table.liste.karten.k-abstell>tbody>tr>td[data-l="Mangel"]{order:2;grid-column:1/-1}table.liste.karten.k-abstell>tbody>tr>td[data-l="Mangel"]::before{display:none!important}
+table.liste.karten.k-abstell>tbody>tr>td[data-l="Festgestellt"]{order:3}
+table.liste.karten.k-abstell>tbody>tr>td:first-child{order:4;grid-column:auto;font-weight:400}
+table.liste.karten.k-abstell>tbody>tr>td:first-child::before{content:attr(data-l);display:block;font-size:.78rem;font-weight:600;color:var(--mut);margin-bottom:1px}
+table.liste.karten.k-abstell>tbody>tr>td[data-l="Bemerkung zur Abstellung"]{order:5;grid-column:1/-1}
+/* Handy */
+@media (max-width:700px){
+  /* Kopfknöpfe: Hauptaktion zuerst und über die volle Breite, Löschen zuletzt */
+  .titelzeile>.knopfreihe:has(>.b:nth-child(3))>.b.primaer{order:-1;flex-basis:100%}.titelzeile>.knopfreihe>.b.gefahr{order:9}
+  /* „Klick setzt:“ mit Auswahl: Beschriftung in eigener Zeile, Auswahl nebeneinander */
+  .werkzeug>span:first-child:has(+label.radio){flex:1 1 100%;margin-bottom:-4px}
+  /* Felder über die volle Breite: Inbetriebnahme, Checkliste */
+  .ck-neu>input,.ck-neu>select{flex:1 1 100%;min-width:0;box-sizing:border-box}
+}
+@media (max-width:820px){.ibzeile>div>input:not([type=checkbox]):not([type=radio]):not(.anz):not(.wert),.ibzeile>div>select,.ibzeile>div>textarea{width:100%;max-width:none;box-sizing:border-box}}
+/* Dialoge: Beschriftung der Fußknöpfe mittig wie bei allen Knöpfen; leere Platzhalter-Beschriftung nur im mehrspaltigen Raster */
+dialog.dlg footer .b{justify-content:center;text-align:center}
+@media (max-width:700px){.feld>.leerlabel{display:none}}
+/* Knöpfe, die im Fließtext oder in einer Tabellenzelle nebeneinander stehen und umbrechen: gleicher Abstand waagerecht und senkrecht */
+p>.b,p>label.b{margin-top:3px;margin-bottom:3px}
+table.liste:not(.karten) td.aktionen>.b,table.liste:not(.karten) td.aktion>.b{margin:2px 6px 2px 0}
+.tag{gap:5px}

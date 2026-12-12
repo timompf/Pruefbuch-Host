@@ -184,7 +184,7 @@ function maengel(c, p, a) {
   const ab = p.abgestellt || {};
   c.innerHTML = `<div class="titelzeile"><h2>Offene Mängel</h2><button class="b" data-a="prMangelNeu">＋ Neuer Mangel</button></div>
     <p class="mut">Mängel bleiben in jedem neuen Protokoll, bis sie als abgestellt gekennzeichnet sind. Abgestellt wird beim Abschließen der Prüfung.</p>
-    <table class="liste"><thead><tr><th>Abgestellt</th><th>Ort</th><th>Mangel</th><th>Festgestellt</th><th>Bemerkung zur Abstellung</th></tr></thead><tbody>
+    <table class="liste k-abstell"><thead><tr><th>Abgestellt</th><th>Ort</th><th>Mangel</th><th>Festgestellt</th><th>Bemerkung zur Abstellung</th></tr></thead><tbody>
     ${L.map(m => `<tr><td><input type="checkbox" data-c="prAbgestellt" data-id="${m.id}" ${ab[m.id] ? 'checked' : ''} aria-label="abgestellt"></td><td>${esc(F.mangelOrt(m))}</td><td>${esc(m.text)}${m.pruefung === p.id ? ' <span class="marke blau">neu</span>' : ''}</td>
     <td>${de(m.datum)}<br><small class="mut">${esc(m.von || '')}</small></td><td><input value="${esc(ab[m.id]?.bem || '')}" data-c="prAbBem" data-id="${m.id}" ${ab[m.id] ? '' : 'disabled'} placeholder="z. B. Melder getauscht"></td></tr>`).join('')}</tbody></table>
     ${L.length ? '' : '<p class="leer">Keine offenen Mängel.</p>'}`;
