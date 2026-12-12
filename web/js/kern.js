@@ -126,8 +126,10 @@ export function felder(liste, werte = {}, praefix = 'f-') {
     if (art === 'textlang') feld = `<textarea id="${id}" data-k="${k}" rows="${opt.zeilen || 3}" maxlength="${opt.max || 4000}"${pf}${ro}>${esc(v)}</textarea>`;
     else if (art === 'wahl' || art === 'janein') {
       const w = art === 'janein' ? ['Ja', 'Nein'] : (typeof opt.werte === 'function' ? opt.werte() : opt.werte || []);
-      const hat = w.some(x => (Array.isArray(x) ? x[0] : x) === v);
-      feld = `<select id="${id}" data-k="${k}"${pf}${ro}><option value="">– bitte wählen –</option>${!hat && v ? `<option selected>${esc(v)}</option>` : ''}${w.map(x => { const [wv, wt] = Array.isArray(x) ? x : [x, x]; return `<option value="${esc(wv)}" ${String(wv) === String(v) ? 'selected' : ''}>${esc(wt)}</option>`; }).join('')}</select>`;
+      const GR = opt.gruppen || null, alle = GR ? GR.flatMap(g => g.werte) : w;   // opt.gruppen = [{ name, werte }]: Liste mit Gruppenüberschriften
+      const hat = alle.some(x => (Array.isArray(x) ? x[0] : x) === v);
+      const o1 = x => { const [wv, wt] = Array.isArray(x) ? x : [x, x]; return `<option value="${esc(wv)}" ${String(wv) === String(v) ? 'selected' : ''}>${esc(wt)}</option>`; };
+      feld = `<select id="${id}" data-k="${k}"${pf}${ro}><option value="">– bitte wählen –</option>${!hat && v ? `<option selected>${esc(v)}</option>` : ''}${GR ? GR.map(g => `<optgroup label="${esc(g.name)}">${g.werte.map(o1).join('')}</optgroup>`).join('') : w.map(o1).join('')}</select>${opt.symbolwahl ? `<button type="button" class="b klein symwahl" data-symwahl="${id}">Symbol wählen …</button>` : ''}`;
     } else if (art === 'auswahl') {
       const nach = opt.nach; let W = typeof opt.werte === 'function' ? opt.werte() : opt.werte || [];
       if (nach) { const G = typeof nach.gruppen === 'function' ? nach.gruppen() : nach.gruppen; NACH.set(id, { G, form: nach.form }); W = werteNach(G, werte[nach.feld], nach.form); }

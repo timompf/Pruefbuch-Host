@@ -605,15 +605,15 @@ table.k-klaer th,table.k-imp th,table.kl-feld th{white-space:normal;overflow-wra
 @media (max-width:820px){.seitenmenue.wikinav{flex-direction:column;overflow-x:visible;align-items:stretch}.wikitext table{display:table;width:100%}.wikitext table td,.wikitext table th{white-space:normal;overflow-wrap:break-word;hyphens:auto}}
 .wikitext{overflow-wrap:break-word}.wikitext table{max-width:100%}
 /* Plan-Editor: Beschriftung und Feld bleiben zusammen; am Handy ein Raster mit zwei Spalten */
-.planwerkzeug>.pw-feld,.planvor>.pw-feld{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}.zoomwahl .pw-name{color:var(--mut)}
+.planwerkzeug>.pw-feld,.planvor-felder>.pw-feld{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}.zoomwahl .pw-name{color:var(--mut)}
 .planwerkzeug select,.planvor select{max-width:100%}
 @media (max-width:700px){
-  .planwerkzeug,.planvor[open]{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 10px;align-items:end}
-  .planwerkzeug>.pw-feld,.planvor>.pw-feld{flex-direction:column;align-items:stretch;gap:2px;white-space:normal;min-width:0;font-size:.86rem;font-weight:600;color:var(--mut)}
-  .planwerkzeug>.pw-feld>input:not([type=range]),.planwerkzeug>.pw-feld>select,.planvor>.pw-feld>input,.planvor>.pw-feld>select{width:100%;min-width:0;box-sizing:border-box;font-size:1rem;font-weight:400;color:var(--text)}
+  .planwerkzeug,.planvor-felder{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 10px;align-items:end}
+  .planwerkzeug>.pw-feld,.planvor-felder>.pw-feld{flex-direction:column;align-items:stretch;gap:2px;white-space:normal;min-width:0;font-size:.86rem;font-weight:600;color:var(--mut)}
+  .planwerkzeug>.pw-feld>input:not([type=range]),.planwerkzeug>.pw-feld>select,.planvor-felder>.pw-feld>input,.planvor-felder>.pw-feld>select{width:100%;min-width:0;box-sizing:border-box;font-size:1rem;font-weight:400;color:var(--text)}
   .planwerkzeug>.pw-feld>input[type=range]{width:100%}
   .zoomwahl.pw-feld{flex-direction:row!important;flex-wrap:wrap;align-items:center!important}.zoomwahl .pw-name{flex:1 1 100%}
-  .pw-breit,.planvor,.planvor>summary{grid-column:1/-1}.planwerkzeug>.check,.planvor>.check{margin:0}
+  .pw-breit,.planvor,.planvor>summary{grid-column:1/-1}.planwerkzeug>.check,.planvor-felder>.check{margin:0}
 }
 /* Handy und Tablet (Touch): kleine Knöpfe gut antippbar und gleich hoch */
 @media (max-width:700px),(pointer:coarse){
@@ -714,3 +714,21 @@ table.k-bereiche td.aktionen{white-space:nowrap}
 #ia-matrix .mkopf>small{flex:1 1 calc(100% - 9.5rem);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}   /* MG · Marke · Text in einer Zeile, Knöpfe darunter nebeneinander */
 #ia-matrix .mkopf>.b.mini{flex:none}
 @media (max-width:820px){#ia-matrix .mzeile{grid-template-columns:1fr}}
+/* Auswahlfenster für Symbole */
+.symwahl #sw-suche{width:100%;box-sizing:border-box;margin-bottom:8px}.symgruppe>h3{margin:14px 0 6px;font-size:.95rem}
+.symraster{display:grid;grid-template-columns:repeat(auto-fill,minmax(8.5rem,1fr));gap:8px}
+.symkachel{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 6px;border:1px solid var(--linie);border-radius:8px;background:#fff;color:#111;cursor:pointer;text-align:center;min-height:6.2rem;font:inherit}
+.symkachel svg{color:#111;flex:none}.symkachel small{font-size:.72rem;line-height:1.15;color:#444;overflow-wrap:anywhere}.symkachel b{font-size:.85rem}
+.symkachel:hover,.symkachel:focus-visible{outline:3px solid var(--akzent);outline-offset:1px}.symkachel.aktiv{border-color:var(--akzent);box-shadow:0 0 0 2px var(--akzent) inset}
+.symkachel[hidden],.symgruppe[hidden]{display:none}
+.feld>.b.symwahl{align-self:flex-start;margin-top:4px}
+/* Eingeklappte Bereiche zeigen nur ihre Überschrift – auch in Browsern, in denen eigene display-Angaben den Inhalt sonst sichtbar ließen (Firefox) */
+details:not([open])>:not(summary){display:none!important}
+/* Werkzeug des Plan-Editors (Foto 2): drei benannte Zeilen – Ansicht · Setzen · Ebenen – statt lose umbrechender Felder */
+.planleiste{display:grid;grid-template-columns:5.5rem minmax(0,1fr);gap:10px 14px;align-items:start;padding:12px 14px;margin:8px 0 12px;border:1px solid var(--linie);border-radius:10px;background:var(--flaeche)}
+.planleiste>.pl-gruppe{color:var(--mut);font-size:.86rem;font-weight:600;line-height:2.25rem}
+.planleiste>.werkzeug{margin:0;padding:0;border:0;background:none;display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;min-height:2.25rem}
+.planleiste .planvor{flex:1 1 100%;display:block}.planleiste .planvor>summary{cursor:pointer;line-height:1.8rem}
+.planvor-felder{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;padding:6px 0 2px}
+.planleiste .check{margin:0}
+@media (max-width:700px){.planleiste{grid-template-columns:1fr;gap:4px 0;padding:10px}.planleiste>.pl-gruppe{line-height:1.4;margin-top:6px}}
