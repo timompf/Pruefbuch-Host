@@ -5,6 +5,9 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### „Mehr ▾“ bleibt beim Neuzeichnen offen (Branch `fix/mehr-offen-neuzeichnen`)
+- Zeichnete der Abgleich die Seite im Hintergrund neu, während „Mehr ▾“ einer Reiterleiste offen war, ging die Liste zu – ein Tipp auf einen Eintrag ging dann ins Leere. Jetzt bleibt sie offen; Schließen (Tipp daneben, Esc, Eintrag gewählt) und Seitenwechsel schließen sie wie bisher (`leiste.js`). Ursache des wackeligen Tests `browser_leisten`.
+
 ### Layout ohne Überlappungen, gleichmäßig angeordnet (Branch `fix/layout-ueberlappungen`)
 - **Neue Layoutprüfung** (`tests/layout_pruefer.py`, `tests/layout_rundgang.py`, Browsertest `tests/browser_ueberlappung.py`): Rundgang durch alle Seiten, Reiter und „＋ …“-Dialoge bei Handy-, Tablet- und PC-Breite; meldet Überlappungen, waagerechten Überlauf und abgeschnittenen Text. Der erste Rundgang (1105 Ansichten) fand die Fehler unten.
 - **Plan-Editor:** Werkzeugleiste am Handy als Raster mit zwei Spalten (Beschriftung über dem Feld), nichts ragt mehr aus dem Bildschirm; am PC bleiben Beschriftung und Feld zusammen („Darstellung“ rutschte von seiner Auswahl weg). Filter heißt jetzt „nur MG“ (`planeditor.js`).
