@@ -227,6 +227,54 @@ export function knotenWeg(bild, id) {
   b.knoten = b.knoten.filter(x => x.id !== id); b.kanten = b.kanten.filter(x => x.von !== id && x.nach !== id); return b;
 }
 // ---------------------------------------------------------------- weitere Arten (G1, G2)
+/** Liste 12.12.2026: zwei Dokumente statt eines – „Zentrale/Peripherie“ (Blätter Allgemein) und „Ringe“ (Ringblätter). Ohne teil (alte Bilder): beides. */
+export const TEIL_TITEL = { allgemein: 'Blockschaltbild Zentrale/Peripherie', ringe: 'Blockschaltbild Ringe' };
+export function bildTeil(bild, teil) { const b = kopie(bildUmstellen(bild)); b.teil = teil; b.titel = TEIL_TITEL[teil] || b.titel; return b; }
+const ringKnoten = (t, rk) => ({ name: t.ort || '', rolle: t.rolle, typ: t.typ, adresse: t.adresse, mg: t.mg, nr: t.nr, ring: rk, ...(t.stapel ? { stapel: t.stapel.map(x => ({ rolle: x.rolle, typ: x.typ, adresse: x.adresse, mg: x.mg, nr: x.nr })) } : {}) });
+/** Ringleitung eines Rings neu ziehen (Zentrale → Teilnehmer in Reihenfolge → Zentrale). Die Angaben eines Kabels (Typ, Farbe, Linie, Kommentar)
+ *  gehören zum Teilnehmer, an dem es ankommt, und bleiben bei ihm; neue Abschnitte bekommen die Angaben des Rings. */
+function ringLeitungNeu(b, ring, altKanten, frisch) {
+  const AK = altKanten.filter(k => k.ring === ring.id), nachAlt = new Map(AK.filter(k => !k.rueck).map(k => [k.nach, k])), rueckAlt = AK.find(k => k.rueck), v0 = AK[0] || {};
+  const vorlage = { kabel: v0.kabel ?? KABEL.ring, linie: v0.linie ?? 'gestrichelt', farbe: v0.farbe ?? '' }, an = x => x ? { kabel: x.kabel, linie: x.linie, farbe: x.farbe, text: x.text || '' } : { ...vorlage, text: '' };
+  b.kanten = b.kanten.filter(k => k.ring !== ring.id); let vor = ring.zentrale;
+  for (const id of ring.teilnehmer) { b.kanten.push({ id: frisch('k'), von: vor, nach: id, ...an(nachAlt.get(id)), art: 'ring', ring: ring.id }); vor = id; }
+  if (ring.teilnehmer.length) b.kanten.push({ id: frisch('k'), von: vor, nach: ring.zentrale, ...an(rueckAlt), art: 'ring', ring: ring.id, rueck: true });
+}
+const frischFuer = b => { const V = new Set([...b.knoten, ...b.kanten].map(x => x.id)); let n = 0; return p => { let id; do id = p + 'n' + (++n).toString(36); while (V.has(id)); V.add(id); return id; }; };
+/** Ringdaten neu einlesen (erneuter Import bzw. geänderte Ringliste): Verlauf und Teilnehmer der Ringe kommen neu aus der Ringliste; was am Bild von
+ *  Hand geändert wurde, bleibt (Symbol, Bezeichnung, Abschnitt, Ein-/Ausgänge je Teilnehmer; Zentrale, Nummer und Kabel je Ring). Alles außerhalb
+ *  der Ringe bleibt unberührt. → { bild, neu, weg } (Zahl neuer und entfallener Teilnehmer) */
+export function ringeNeuEinlesen(bild, teilnehmer) {
+  const alt = kopie(bildUmstellen(bild)), R = ringlisteBilden(teilnehmer), frisch = frischFuer(alt);
+  const key = k => [k.ring, k.rolle, k.adresse ?? '', k.mg ?? '', k.nr ?? ''].join('\u0001'), altK = new Map();
+  for (const k of alt.knoten) if (k.ring && !altK.has(key(k))) altK.set(key(k), k);
+  const b = { ...alt, knoten: alt.knoten.filter(k => !k.ring), kanten: alt.kanten.filter(k => !k.ring), ringe: [] }, Z = b.knoten.filter(k => k.rolle === 'zentrale'), benutzt = new Set();
+  let neu = 0;
+  for (const rk of Object.keys(R).sort(zNum)) {
+    const L = R[rk], [znr, rnr] = rk.split('|'), ar = (alt.ringe || []).find(r => r.id === rk);
+    let zen = ar?.zentrale && Z.some(z => z.id === ar.zentrale) ? ar.zentrale : (Z.find(z => z.nr != null && String(z.nr) === znr) || (ar ? null : Z.length === 1 && Z[0].nr == null ? Z[0] : null) || {}).id;
+    if (!zen) { const zn = { id: frisch('BMZ_'), name: Z[0]?.name || 'Brandmelderzentrale', rolle: 'zentrale', nr: znr }; b.knoten.splice(Z.length ? b.knoten.indexOf(Z[Z.length - 1]) + 1 : 0, 0, zn); Z.push(zn); zen = zn.id; }
+    const ring = { id: rk, name: ar?.name || `Ring ${rnr}`, nr: ar?.nr ?? rnr, zentrale: zen, sicher: L.every(x => x.topologieSicher), teilnehmer: [] };
+    for (const t of L) {
+      const kn = ringKnoten(t, rk), a0 = altK.get(key(kn)), wieder = a0 && !benutzt.has(a0.id);
+      if (wieder) { benutzt.add(a0.id); for (const f of ['symbol', 'abschnitt', 'ports']) if (a0[f] !== undefined) kn[f] = a0[f]; if (a0.name) kn.name = a0.name; } else neu++;
+      const id = wieder ? a0.id : frisch('t'); b.knoten.push({ id, ...kn }); ring.teilnehmer.push(id);
+    }
+    b.ringe.push(ring); ringLeitungNeu(b, ring, alt.kanten, frisch);
+  }
+  b.unsicher = b.ringe.some(r => !r.sicher);
+  return { bild: b, neu, weg: alt.knoten.filter(k => k.ring && !benutzt.has(k.id)).length };
+}
+/** Ringteilnehmer um eine Stelle früher (-1) oder später (+1) im Ring; am Anfang bzw. Ende bleibt er stehen */
+export function ringSchieben(bild, id, d) {
+  const b = kopie(bildUmstellen(bild)), r = (b.ringe || []).find(x => x.teilnehmer.includes(id)); if (!r) return b;
+  const i = r.teilnehmer.indexOf(id), j = i + (d < 0 ? -1 : 1); if (j < 0 || j >= r.teilnehmer.length) return b;
+  [r.teilnehmer[i], r.teilnehmer[j]] = [r.teilnehmer[j], r.teilnehmer[i]];
+  ringLeitungNeu(b, r, kopie(b.kanten), frischFuer(b)); return b;
+}
+/** Startbilder ohne Textdialog (Liste 12.12.2026): weiter geht es im Klick-Editor (＋ Zentrale, ＋ Gerät, ＋ Kabel) */
+export const netzwerkStart = zName => netzwerkBild([{ id: 'z1', name: zName || 'Brandmelderzentrale' }, { id: 'z2', name: 'Zentrale 2' }], [{ von: 'z1', nach: 'z2', kabel: 'LWL' }]);
+export const bedienteileStart = () => bedienteileBild({});
 export function netzwerkBild(zentralen, links) {
   const knoten = [], kanten = [];
   for (const z of zentralen || []) { knoten.push({ id: z.id, name: z.name || z.id, rolle: 'zentrale' }); knoten.push({ id: 'NETZ_' + z.id, name: 'UV', rolle: 'versorgung' }); kanten.push({ id: 'kv' + z.id, von: 'NETZ_' + z.id, nach: z.id, kabel: KABEL.netz230, text: 'Zuleitung 230 V', art: 'versorgung' }); }
@@ -472,9 +520,9 @@ function ringBlaetter(bild) {
 }
 /** Alle Blätter eines Bildes: { art, titel, zentralen, ringe, svg }. o: { kopf, datum, name, firma, hoch } – hoch dreht das Blatt für A4 hoch */
 export function blaetter(bild, o = {}) {
-  const u = bildUmstellen(bild) || {}, b = { ...u, knoten: u.knoten || [], kanten: u.kanten || [], ringe: u.ringe || [] }, A = allgemeinBlaetter(b);
+  const u = bildUmstellen(bild) || {}, b = { ...u, knoten: u.knoten || [], kanten: u.kanten || [], ringe: u.ringe || [] }, A = b.teil === 'ringe' ? [] : allgemeinBlaetter(b);
   b._ab = A.length;                                                   // Ringblätter zählen hinter den Blättern „Allgemein“
-  const alle = [...A, ...ringBlaetter(b)], z0 = b.knoten.find(istZ);
+  const alle = [...A, ...(b.teil === 'allgemein' ? [] : ringBlaetter(b))], z0 = b.knoten.find(istZ);
   const kopf = { ...o, titel: bild.titel || 'Blockschaltbild', anlage: o.anlage || (z0 ? (/^Brandmelder/i.test(z0.name || '') ? z0.name : `Brandmelderanlage ${z0.name || ''}`) : '') };
   return alle.map((bl, i) => {
     const innen = `${rahmen()}${bl.inhalt}${schriftfeld(kopf, bl.titel, i + 1, alle.length)}`, { inhalt, ...rest } = bl;
