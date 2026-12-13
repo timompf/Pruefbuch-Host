@@ -96,7 +96,7 @@ try:
         expect(pg.locator("dialog[open] .fehler")).to_contain_text("nicht mehr angeschlossen"); L.gut("Umführen, das die ÜG ohne Kabel ließe, wird abgelehnt"); pg.click("dialog[open] [data-zu]")
         nk = len(bild()["kanten"]); pg.click('[data-a="bsbKabel"]'); pg.wait_for_selector("dialog[open] #bn2-von"); pg.select_option("dialog[open] #bn2-von", "FSE"); pg.select_option("dialog[open] #bn2-nach", "FSD"); pg.fill("dialog[open] #bn2-kabel", "J-Y(St)Y 2×2×0,8"); pg.fill("dialog[open] #bn2-text", "Blitzleuchte"); ok(pg); pg.wait_for_timeout(300)
         quer = [x for x in bild()["kanten"] if x["von"] == "FSE" and x["nach"] == "FSD"]
-        L.pruefe(len(bild()["kanten"]) == nk + 1 and len(quer) == 1 and "Blitzleuchte" in pg.locator('#bsb-svg .kante[data-id="%s"]' % quer[0]["id"]).inner_html(), "＋ Kabel: Querverbindung FSE–FSD gezeichnet")
+        L.pruefe(len(bild()["kanten"]) == nk + 1 and len(quer) == 1 and "Blitzleuchte" in pg.locator('#bsb-svg .kante[data-id="%s"]' % quer[0]["id"]).first.inner_html() and pg.locator('#bsb-svg .kante[data-id="%s"]' % quer[0]["id"]).count() in (1, 2), "＋ Kabel: Querverbindung FSE–FSD gezeichnet (geführt oder – wenn sie andere Leitungen kreuzen würde – an beiden Geräten abgekürzt)")
         klick(quer[0]["id"]); pg.wait_for_selector("dialog[open] #bk-von"); pg.click('dialog[open] button[value="weniger"]'); warte(pg, "!document.querySelector('dialog[open]')"); pg.wait_for_timeout(300)
         L.pruefe(len(bild()["kanten"]) == nk, "Querverbindung wieder entfernt")
         rk = [x for x in bild()["kanten"] if x.get("ring") == "1|2" and not x.get("rueck")][3]; klick(rk["id"])
@@ -180,6 +180,13 @@ try:
         pg.locator('#bsb-svg .zentrale[data-id="BMZ_3"]').last.dispatch_event("click"); pg.wait_for_selector("dialog[open] #bzt-zusatz"); pg.fill("dialog[open] #bzt-zusatz", "Halle 2"); ok(pg); pg.wait_for_timeout(300)
         d2 = hol(pg, did2)
         L.pruefe(d2["bild"].get("form") == 2 and [k["id"] for k in d2["bild"]["knoten"] if k["rolle"] == "zentrale"] == ["BMZ", "BMZ_3"] and [x["art"] for x in d2["bloecke"]] == ["svg", "svg", "svg", "text"] and d2["bloecke"][3]["text"] == "Hinweis von Hand" and [k for k in d2["bild"]["kanten"] if k["id"] == "k3"][0]["von"] == "BMZ_3", "altes Bild wird beim Bearbeiten umgestellt gespeichert; von Hand ergänzter Textblock bleibt, alte Kopfdaten-Tabelle entfällt", d2["bild"]["knoten"][:3])
+        # Regeln der Zeichnung (Rückmeldung 13.12.2026): zweites Kabel von der Unterverteilung wird am Gerät abgekürzt, nichts kreuzt sich
+        pg.goto(U.host + "/#/dokument/" + did); pg.wait_for_selector("#bsb-svg svg"); pg.click('[data-a="bsbKabel"]'); pg.select_option("dialog[open] #bn2-von", "NETZ"); pg.select_option("dialog[open] #bn2-nach", "FSDH"); pg.fill("dialog[open] #bn2-kabel", "NYM-J 3×1,5"); ok(pg); warte(pg, "!document.querySelector('dialog[open]')")
+        expect(pg.locator("#bsb-svg .kante.stich")).to_have_count(1)
+        st = pg.locator("#bsb-svg .kante.stich").first.inner_html(); kf = pg.evaluate("async id => { const S = await import('./js/speicher.js'), B = await import('./js/blockschaltbild.js'); return B.blaetter(S.hol(id).bild).map(b => b.konflikte.kreuzungen.length + b.konflikte.schriften.length); }", did)
+        L.pruefe("NYM-J 3×1,5" in st and "von Unterverteilung" in st and sum(kf) == 0 and pg.locator("#bsb-regel").count() == 0, "zweites Kabel Unterverteilung → FSD-Heizung: Pfeil mit Kommentar am Gerät, keine Kreuzung, keine überlappende Schrift", [st[:200], kf])
+        pg.locator("#bsb-svg .kante.stich .treffer").first.dispatch_event("click"); pg.wait_for_selector("dialog[open] #bk-kabel")
+        L.pruefe(pg.input_value("dialog[open] #bk-kabel") == "NYM-J 3×1,5", "das abgekürzte Kabel lässt sich antippen und bearbeiten"); pg.click("dialog[open] [data-zu]")
         # G1/G2
         pg.goto(U.host + "/#/ibn/%s/dokumentation" % pid); pg.click('#dk-bsb [data-art="netzwerk"]')
         warte(pg, "location.hash.startsWith('#/dokument/')"); pg.wait_for_selector("#bsb-svg svg"); nid = pg.evaluate("location.hash.split('/')[2]")
