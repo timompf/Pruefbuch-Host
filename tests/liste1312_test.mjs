@@ -20,4 +20,13 @@ ok(MP.rasterSpalten([{ melder: [{ nr: 1 }, { nr: 2 }, { nr: 40 }] }, { melder: [
 ok(MP.rasterSpalten([]) === 1 && MP.rasterSpalten([{ melder: [] }, {}]) === 1, 'rasterSpalten: ohne Melder eine Spalte');
 ok(MP.rasterSpalten([{ melder: [{ nr: '7' }, { nr: 'A' }, { nr: 2.5 }, { nr: 0 }] }]) === 7, 'rasterSpalten: nur ganze Nummern ab 1 zählen');
 
+// A4 – Plausibilitätshinweis: Umgang offen / zulässige Abweichung / Mangel / Bemerkung
+const PS = await import('../web/js/plausstand.js');
+ok(PS.plausArt({ ok: true, grund: 'x' }) === 'abw' && PS.plausArt({ ok: true, art: 'mangel' }) === 'mangel' && PS.plausArt({ ok: true, art: 'bem' }) === 'bem', 'plausArt: alte Bestätigung gilt als zulässige Abweichung');
+ok(PS.plausArt(undefined) === '' && PS.plausArt({}) === '' && PS.plausArt({ art: 'unsinn', ok: true }) === 'abw', 'plausArt: ohne Angabe offen, Unbekanntes wie Abweichung');
+const z1 = PS.plausZeile({ id: 'a', text: 'Hinweis', quelle: 'Norm' }, { ok: true, art: 'bem', bem: 'geklärt mit Betreiber' });
+ok(z1.art === 'bem' && z1.bem === 'geklärt mit Betreiber' && z1.ok === true && z1.text === 'Hinweis' && z1.quelle === 'Norm', 'plausZeile: Bemerkung mit Text');
+ok(PS.plausZeile({ id: 'a', text: 'H', quelle: 'N' }, { ok: true, grund: 'TAB' }).grund === 'TAB' && PS.plausZeile({ id: 'a', text: 'H', quelle: 'N' }, undefined).ok === false, 'plausZeile: Begründung der Abweichung; offen ist nicht bearbeitet');
+ok(PS.plausText({ ok: true, art: 'mangel', bem: 'Akku zu klein' }) === 'Als Mangel aufgenommen: Akku zu klein' && PS.plausText({ ok: true, grund: 'TAB' }) === 'Als zulässige Abweichung bestätigt: TAB' && PS.plausText({ ok: true, art: 'bem', bem: 'ok' }) === 'Bemerkung: ok' && PS.plausText({}) === 'Nicht bestätigt.', 'plausText: Zeile für das Protokoll');
+
 console.log(`liste1312_test: ${n} Prüfungen bestanden`);

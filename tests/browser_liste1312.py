@@ -118,6 +118,26 @@ try:
             zelle(pg, "1/1").click(button="right"); pg.wait_for_selector(".kontextmenue"); pg.click('.kontextmenue [data-mm="plan"]'); pg.wait_for_selector("#plan-popup")
             pg.click('#plan-popup [data-pp="editor"]'); pg.wait_for_selector("#pl-svg")
             L.pruefe("#/plan/" + PL in pg.evaluate("location.hash") and pg.locator('#pl-svg [data-marker].hervor').count() == 1, "„Im Planeditor öffnen“ führt in den Editor zum Melder", pg.evaluate("location.hash"))
+        if teil("plaus"):
+            # A4 – Hinweis der Plausibilitätsprüfung als Mangel oder Bemerkung mit frei änderbarem Text
+            pg.goto(U.host + "/#/anlage/a1"); pg.wait_for_selector(".plauskarte .plaus")
+            L.pruefe(pg.locator('.plaus select[data-c="plArt"]').count() == 1 and pg.locator('.plaus input[type=checkbox]').count() == 0 and "nicht bestätigt" in pg.inner_text(".plauskarte summary"), "Auswahl statt Häkchen: offen, zulässige Abweichung, Mangel, Bemerkung", pg.inner_text(".plauskarte summary"))
+            W = pg.locator('.plaus select[data-c="plArt"] option').evaluate_all("L => L.map(o => o.value)")
+            L.pruefe(W == ["", "abw", "mangel", "bem"], "vier Möglichkeiten", W)
+            pg.select_option('.plaus select[data-c="plArt"]', "mangel"); pg.wait_for_selector('.plaus textarea[data-c="plText"]')
+            M = [m for m in liste(pg, "mangel") if m.get("quelle") == "Plausibilitätsprüfung"]
+            L.pruefe(len(M) == 1 and M[0]["anlage"] == "a1" and M[0]["status"] == "offen" and "0 Termine im Jahr" in M[0]["text"] and pg.input_value('.plaus textarea[data-c="plText"]') == M[0]["text"], "„Mangel“ legt einen Mangel mit dem Text des Hinweises an", M)
+            L.pruefe("nicht bestätigt" not in pg.inner_text(".plauskarte summary") and pg.locator('.plaus a[href*="maengel"]').count() == 1, "Hinweis gilt als bearbeitet und verweist auf den Mangel", pg.inner_text(".plauskarte summary"))
+            pg.fill('.plaus textarea[data-c="plText"]', "Wartungsintervall mit dem Betreiber klären"); pg.locator('.plaus textarea[data-c="plText"]').blur(); pg.wait_for_timeout(300)
+            L.pruefe(hol(pg, M[0]["id"])["text"] == "Wartungsintervall mit dem Betreiber klären", "Text am Hinweis ändern ändert den Mangel", hol(pg, M[0]["id"])["text"])
+            pg.select_option('.plaus select[data-c="plArt"]', "bem"); pg.wait_for_selector("dialog[open]"); ok(pg); pg.wait_for_timeout(400)
+            m2 = hol(pg, M[0]["id"]); ab = list((hol(pg, "a1").get("abw") or {}).values())[0]
+            L.pruefe(m2["status"] == "geloescht" and ab.get("art") == "bem" and ab.get("bem") == "Wartungsintervall mit dem Betreiber klären" and not ab.get("mangel"), "Wechsel auf „Bemerkung“: Rückfrage, Mangel als gelöscht vermerkt, Text bleibt", [m2.get("status"), ab])
+            pg.fill('.plaus textarea[data-c="plText"]', "jährliche Wartung vereinbart"); pg.locator('.plaus textarea[data-c="plText"]').blur(); pg.wait_for_timeout(300)
+            L.pruefe(list(hol(pg, "a1")["abw"].values())[0]["bem"] == "jährliche Wartung vereinbart", "Bemerkung frei änderbar")
+            pg.select_option('.plaus select[data-c="plArt"]', ""); pg.wait_for_timeout(300)
+            L.pruefe(not hol(pg, "a1").get("abw") and "nicht bestätigt" in pg.inner_text(".plauskarte summary") and pg.locator('.plaus textarea').count() == 0, "zurück auf „offen“", hol(pg, "a1").get("abw"))
+            speichere(pg, "anlage", "a1", {"abw": {"soll0": {"ok": True, "grund": "alt"}}}); pg.wait_for_timeout(300)
         L.pruefe(not pg.fehler, "keine Skriptfehler", pg.fehler)
         b.close()
 finally:
