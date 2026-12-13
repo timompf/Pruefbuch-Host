@@ -14,7 +14,7 @@ import { revMarke, inRev } from './revision.js';
 const PLAUS_AUF = new Set();
 document.addEventListener('toggle', e => { const d = e.target; if (d.dataset?.plaus) d.open ? PLAUS_AUF.add(d.dataset.plaus) : PLAUS_AUF.delete(d.dataset.plaus); }, true);
 
-const REITER = [['uebersicht', 'Übersicht'], ['technik', 'Anlagentechnik'], ['plaene', 'Pläne'], ['matrix', 'Steuermatrix'], ['pruefungen', 'Prüfungen'], ['maengel', 'Mängel'], ['termine', 'Termine'],
+const REITER = [['uebersicht', 'Übersicht'], ['technik', 'Anlagentechnik'], ['plaene', 'Pläne'], ['pruefungen', 'Prüfungen'], ['maengel', 'Mängel'], ['termine', 'Termine'],
   ['vorgaenge', 'Vorgänge'], ['dokumente', 'Dokumente'], ['ereignisse', 'Ereignisse']];      // Vorgänge = Notizen, Aufträge, Einsätze (seit 1.5.4 ein Reiter)
 let AID = '';
 
@@ -23,8 +23,9 @@ export function anlageAnsicht(el, id, reiter, unter) {
   if (!a) { el.innerHTML = '<h1>Anlage nicht gefunden</h1><p><a href="#/">Zur Übersicht</a></p>'; return; }
   AID = id;
   if (reiter === 'einsaetze' || reiter === 'notizen') reiter = 'vorgaenge';      // alte Adressen (bis 1.5.3)
+  if (reiter === 'matrix') { reiter = 'technik'; unter = 'steuermatrix'; history.replaceState(null, '', `#/anlage/${id}/technik/steuermatrix`); }      // Steuermatrix ist seit der Liste vom 13.12.2026 ein Reiter der Anlagentechnik
   const t = F.typInfo(a.typ), mg = F.offeneMaengel(id).length;
-  const reiterListe = REITER.filter(([k]) => k !== 'matrix' || t.steuer);
+  const reiterListe = REITER;
   el.innerHTML = `<p class="pfad"><a href="#/">Übersicht</a> › ${a.kunde && hol(a.kunde) ? `<a href="#/kunde/${a.kunde}">${esc(hol(a.kunde).name)}</a> › ` : ''}${F.objektVon(a)?.name ? esc(F.objektVon(a).name) + ' › ' : ''}${esc(a.bez || F.typName(a.typ))}</p>
     ${a.zusammengefuehrt ? `<p class="hinweis" id="an-zusammengefuehrt">Diese Anlage wurde ${a.zusammengefuehrt.datum ? `am ${esc(de(a.zusammengefuehrt.datum))} ` : ''}in der Klärungsliste in <a href="#/anlage/${esc(a.zusammengefuehrt.in)}">${esc(hol(a.zusammengefuehrt.in) ? F.anlageTitel(hol(a.zusammengefuehrt.in)) : 'eine andere Anlage')}</a> zusammengeführt. Sie ist ausgeblendet und bleibt nur für Verweise erhalten.</p>` : ''}
     <div class="titelzeile"><h1>${esc(a.bez || F.typName(a.typ))} <small class="mut">${esc(F.typName(a.typ))}</small></h1>
@@ -33,7 +34,7 @@ export function anlageAnsicht(el, id, reiter, unter) {
     <div class="seitenlayout"><nav class="seitenmenue" aria-label="Bereiche der Anlage">${reiterListe.map(([k, n]) => `<a href="#/anlage/${id}/${k}" class="${k === reiter ? 'aktiv' : ''}">${n}${k === 'maengel' && mg ? ` <span class="marke rot">${mg}</span>` : ''}</a>`).join('')}</nav>
     <section class="inhalt" id="ainhalt"></section></div>`;
   const c = $('#ainhalt');
-  ({ uebersicht, technik, matrix, pruefungen, maengel, termine, vorgaenge, dokumente, ereignisse, plaene: (c2, a2) => import('./planeditor.js').then(m => { m.kontextSetzen({ melder: aid => F.melderVon(hol(aid)).map(x => ({ key: x.key, art: x.art, ort: x.ort })), geprueft: aid => new Set(F.jahresStand(aid, +heute().slice(0, 4)).keys()) }); m.planBibliothek(c2, a2.id, { rueck: `#/anlage/${a2.id}/plaene` }); }) }[reiter] || uebersicht)(c, a, unter);
+  ({ uebersicht, technik, pruefungen, maengel, termine, vorgaenge, dokumente, ereignisse, plaene: (c2, a2) => import('./planeditor.js').then(m => { m.kontextSetzen({ melder: aid => F.melderVon(hol(aid)).map(x => ({ key: x.key, art: x.art, ort: x.ort })), geprueft: aid => new Set(F.jahresStand(aid, +heute().slice(0, 4)).keys()) }); m.planBibliothek(c2, a2.id, { rueck: `#/anlage/${a2.id}/plaene` }); }) }[reiter] || uebersicht)(c, a, unter);
 }
 
 // ---------------------------------------------------------------- Übersicht
@@ -119,8 +120,9 @@ A.anlageLoeschen = async () => {
 function technik(c, a, unter) {
   const t = F.typInfo(a.typ);
   const teile = [];
-  if (t.melder) teile.push(['gruppen', 'Meldegruppen und Melder'], ['matrix', 'Melder-Matrix']);
-  if (t.steuer) teile.push(['steuer', 'Steuergruppen']);
+  if (t.melder) teile.push(['gruppen', 'Meldegruppen und Melder']);
+  if (t.steuer) teile.push(['steuer', 'Steuergruppen'], ['steuermatrix', 'Steuermatrix']);
+  if (unter === 'matrix') unter = 'gruppen';      // bis 1.12.1 eigener Reiter „Melder-Matrix“
   if (a.typ === 'EMA') teile.push(['ue', 'Übertragungsgerät']);
   if (t.netz) teile.push(['netz', 'Netzteile und Akkus']);
   for (const s of t.seiten) teile.push(['s:' + s.id, s.titel]);
@@ -134,53 +136,50 @@ function technik(c, a, unter) {
     <ul class="schlicht fehlend">${F.fehlendePunkte(a, 'Wartung').map(x => `<li><span>${esc(x.n)}</span>${x.grund === 'ue' ? '<small class="mut">keine Übertragungseinrichtung</small>' : F.darf(1) ? `<button class="b mini" data-a="anlOhneWeg" data-id="${x.id}">wieder einblenden</button>` : ''}</li>`).join('')}</ul>`;
   else if (akt === 'geraeteliste') geraeteliste(z, a);
   else if (akt === 'bereiche') bereicheSeite(z, a, t);
-  else if (akt === 'matrix') melderMatrix(z, a);
+  else if (akt === 'steuermatrix') matrix(z, a);
   else if (akt === 'gruppen') gruppen(z, a); else if (akt === 'steuer') steuer(z, a); else if (akt === 'netz') netz(z, a); else if (akt === 'ue') ueGeraete(z, a, t);
   else if (akt?.startsWith('s:')) seite(z, a, t.seiten.find(s => s.id === akt.slice(2)), t);
 }
 
-// --- Melder-Matrix (Liste 12.12.2026): alle Melder je Meldegruppe auf einen Blick, mit dem Prüfstand des laufenden Jahres
-function melderMatrix(z, a) {
-  const G = F.gruppenVon(a), jahr = +heute().slice(0, 4), js = F.jahresStand(a.id, jahr, ''), alle = F.melderVon(a), ed = F.darf(1);
-  const M = alle.map(m => ({ key: m.key, mg: m.mg, nr: m.nr, art: m.art, artName: F.melderTypName(m.art), ort: m.ort, text: m.g.text || '', ring: m.g.ring || '', zustand: MP.zustand(null, js.get(m.key)), bem: '' }));
-  z.innerHTML = `<div class="titelzeile"><h2>Melder-Matrix <small class="mut">${mehrzahl(G.length, 'Gruppe', 'Gruppen')}, ${mehrzahl(alle.length, 'Melder', 'Melder')}</small></h2></div>
-    <div class="kennzahlen"><span><b>${alle.filter(m => js.has(m.key)).length}</b> im Jahr ${jahr} geprüft</span><span><b>${alle.filter(m => !js.has(m.key)).length}</b> noch ungeprüft</span></div>
-    ${G.length ? MX.filterLeiste('a:' + a.id, M, { frueher: true, stand: ['offen', 'frueher'] }) : ''}
-    <p class="legende"><span class="mz frueher">Q2</span> im Jahr ${jahr} geprüft <span class="mz">1</span> noch ungeprüft${ed ? ' · Klick öffnet die Melder der Gruppe' : ''}</p>
-    <div class="melder-matrix" id="at-matrix">${G.map(g => `<div class="mzeile" data-mg="${g.mg}"><div class="mkopf"><b>MG ${g.mg}</b><small>${esc(g.text || '')}</small></div>
-      <div class="mzellen">${(g.melder || []).map(m => { const k = `${g.mg}/${m.nr}`, f = js.get(k), art = m.art || g.art;
-        return `<button class="mz ${f ? 'frueher' : ''}" ${ed ? `data-a="melderEinzeln" data-mg="${g.mg}"` : ''} data-k="${k}" title="MG ${g.mg} / Melder ${m.nr} · ${esc(F.melderTypName(art))}${m.ort ? ' · ' + esc(m.ort) : ''}${f ? ` · geprüft Q${f.q}` : ''}">${MX.zelleInhalt(art, m.nr, f ? 'Q' + f.q : '')}</button>`; }).join('')}</div></div>`).join('')}</div>
-    <p class="leer" id="mx-kein" hidden>Kein Melder passt zum Filter.</p>
-    ${G.length ? '<div id="mx-auswertung" class="mx-auswertung"></div>' : '<p class="leer">Noch keine Meldegruppen.</p>'}`;
-  MX.anwenden(z);
-}
-// --- Meldegruppen (Rückmeldung 13.12.2026: anlegen, zuweisen und anpassen über Felder, Auswahl und Sammelaktionen statt über Komma-Listen)
+// --- Meldegruppen und Melder (Liste 13.12.2026): eine Ansicht in der Optik der Melder-Matrix mit allen Funktionen der bisherigen Reiter
+// „Meldegruppen und Melder“ (anlegen, importieren, Auswahl und Sammelaktionen, bearbeiten) und „Melder-Matrix“ (Stand des Jahres, Filter, Zusammenfassung)
 const MGW = { aid: '', sel: new Set(), letzte: null, shift: false };
 if (typeof document !== 'undefined') document.addEventListener('click', e => { if (e.target?.matches?.('input[data-c="mgWahl"]')) MGW.shift = e.shiftKey; }, true);
 export const ringeVon = G => [...new Set((G || []).map(g => g.ring).filter(Boolean))].sort((x, y) => String(x).localeCompare(String(y), 'de', { numeric: true }));
+const gruppenArt = (g, ema) => ema ? 'Einbruch' : g.typ === 'hand' ? 'nicht automatisch' : g.typ === 'tech' ? 'technisch' : 'automatisch';
 function gruppen(z, a) {
-  const G = F.gruppenVon(a), ed = F.darf(1), alle = F.melderVon(a);
-  const auto = alle.filter(m => F.istAuto(m.art)).length, ema = a.typ === 'EMA', wahl = ed && !ema && G.length > 0;
+  const G = F.gruppenVon(a), ed = F.darf(1), alle = F.melderVon(a), jahr = +heute().slice(0, 4), js = F.jahresStand(a.id, jahr, '');
+  const auto = alle.filter(m => F.istAuto(m.art)).length, ema = a.typ === 'EMA', wahl = ed && !ema && G.length > 0, GM = new Map(G.map(g => [String(g.mg), g]));
   if (MGW.aid !== a.id) { MGW.aid = a.id; MGW.sel = new Set(); MGW.letzte = null; }
   for (const mg of [...MGW.sel]) if (!G.some(g => g.mg === mg)) MGW.sel.delete(mg);
   const n = MGW.sel.size, aus = n ? '' : 'disabled', akt = (w, t, titel) => `<button class="b klein${w === 'weg' ? ' gefahr' : ''}" data-a="mgAktion" data-w="${w}" title="${titel}" ${aus}>${t}</button>`;
-  z.innerHTML = `<div class="titelzeile"><h2>Meldegruppen <small class="mut">${mehrzahl(G.length, 'Gruppe', 'Gruppen')}, ${mehrzahl(alle.length, 'Melder', 'Melder')}${ema ? '' : ` (${auto} automatisch)`}</small></h2>
-    ${ed ? `<div class="knopfreihe"><button class="b primaer" data-a="gruppeNeu">＋ Meldegruppe</button>${ema ? '' : '<button class="b" data-a="gruppenSchnell">Mehrere anlegen</button><button class="b" data-a="melderImport">Melder importieren</button>'}${G.length ? '<button class="b" data-a="mgWord">Meldegruppenverzeichnis (Word)</button>' : ''}</div>` : ''}</div>
+  const M = alle.map(m => ({ key: m.key, mg: m.mg, nr: m.nr, art: m.art, artName: F.melderTypName(m.art), ort: m.ort, text: m.g.text || '', ring: m.g.ring || '', zustand: MP.zustand(null, js.get(m.key)), bem: '' }));
+  const faellig = g => (g.melder || []).some(m => { const t = F.melderTausch(m.alter || g.alter, F.fristVon(g, a, m)); return t && t <= heute(); });
+  z.innerHTML = `<div class="titelzeile"><h2>Meldegruppen und Melder <small class="mut">${mehrzahl(G.length, 'Gruppe', 'Gruppen')}, ${mehrzahl(alle.length, 'Melder', 'Melder')}${ema ? '' : ` (${auto} automatisch)`}</small></h2>
+    ${ed ? `<div class="knopfreihe"><button class="b primaer" data-a="gruppeNeu">＋ Meldegruppe</button>${ema ? '' : '<button class="b" data-a="gruppenSchnell">Mehrere anlegen</button><button class="b" data-a="melderImport">Melder importieren</button>'}<button class="b" data-a="mgWord" ${G.length ? '' : 'disabled'}>Meldegruppenverzeichnis (Word)</button></div>` : ''}</div>
+    ${G.length ? `<div class="kennzahlen"><span><b>${alle.filter(m => js.has(m.key)).length}</b> im Jahr ${jahr} geprüft</span><span><b>${alle.filter(m => !js.has(m.key)).length}</b> noch ungeprüft</span></div>` : ''}
     ${wahl ? `<div class="mgleiste" id="mg-auswahl"><b class="mgl-name">Auswahl</b>
-      <div class="mgl-zeile"><label>MG von <input id="mg-von" size="4" inputmode="numeric" aria-label="Meldegruppe von"></label><label>bis <input id="mg-bis" size="4" inputmode="numeric" aria-label="Meldegruppe bis"></label><button class="b klein" data-a="mgBereich">Auswählen</button>
+      <div class="mgl-zeile"><label class="check"><input type="checkbox" data-c="mgAlle" aria-label="alle Gruppen wählen" ${n && n === G.length ? 'checked' : ''}> alle</label><label>MG von <input id="mg-von" size="4" inputmode="numeric" aria-label="Meldegruppe von"></label><label>bis <input id="mg-bis" size="4" inputmode="numeric" aria-label="Meldegruppe bis"></label><button class="b klein" data-a="mgBereich">Auswählen</button>
         <span id="mg-anz" class="${n ? '' : 'mut'}">${n} ${n === 1 ? 'Gruppe' : 'Gruppen'} gewählt</span><button class="b klein" data-a="mgKeine" ${aus}>Auswahl aufheben</button></div>
       <b class="mgl-name">Für die Auswahl</b>
-      <div class="mgl-zeile">${akt('ring', 'Primärleitung zuweisen', 'Ring/Loop der gewählten Gruppen setzen')}${akt('typ', 'Art / Meldertyp', 'Art der Gruppe und Meldertyp ändern')}${akt('alter', 'Melderalter', 'Melderalter für die gewählten Gruppen oder einzelne Melder eintragen')}${akt('frist', 'Austauschfrist', 'Austausch nach Jahren')}${akt('weg', 'Löschen', 'Gewählte Gruppen löschen')}</div></div>
-    <p class="mut klein">Gruppen über das Häkchen wählen – mit Umschalt-Klick einen ganzen Bereich – oder über „MG von – bis“.</p>` : ''}
-    <div class="tabelle-rahmen"><table class="liste k-mg"><thead><tr><th>${wahl ? `<input type="checkbox" data-c="mgAlle" aria-label="alle Gruppen wählen" ${n && n === G.length ? 'checked' : ''}> ` : ''}MG</th><th>Art</th><th>Meldertyp</th><th>Melder</th><th>Text / Bereich</th><th>Primärleitung</th><th>Melderalter</th><th></th></tr></thead><tbody>
-    ${G.map(g => { const n = (g.melder || []).length, zu = !ema && n > F.grenzeMG(g), typen = [...new Set((g.melder || []).map(m => m.art || g.art).filter(Boolean))];
-      return `<tr class="${zu ? 'warn' : ''}${MGW.sel.has(g.mg) ? ' gewaehlt' : ''}"><td>${wahl ? `<label class="mgwahl"><input type="checkbox" data-c="mgWahl" data-mg="${g.mg}" aria-label="Meldegruppe ${g.mg} wählen" ${MGW.sel.has(g.mg) ? 'checked' : ''}> <b>${g.mg}</b></label>` : `<b>${g.mg}</b>`}</td><td>${ema ? 'Einbruch' : g.typ === 'hand' ? 'nicht automatisch' : g.typ === 'tech' ? 'technisch' : 'automatisch'}</td><td title="${esc(typen.map(F.melderTypName).join(', '))}">${esc(typen.join(', ') || '–')}</td>
-      <td>${n}${zu ? ` <span class="marke rot" title="Normgrenze: höchstens ${F.grenzeMG(g)} Melder je Gruppe">über ${F.grenzeMG(g)}</span>` : ''}<br><small class="mut">${esc(bereiche((g.melder || []).map(m => m.nr)))}</small></td>
-      <td>${esc(g.text || '')}</td><td>${esc(g.ring || '')}</td><td>${esc(g.alter || '')}${(g.melder || []).some(m => { const t = F.melderTausch(m.alter || g.alter, F.fristVon(g, a, m)); return t && t <= heute(); }) ? ` <span class="marke gelb" title="Austausch nach ${esc(g.frist)} Jahren fällig">Austausch</span>` : ''}</td>
-      <td class="aktionen">${ed ? `<button class="b mini" data-a="gruppeBearb" data-mg="${g.mg}">Bearbeiten</button><button class="b mini" data-a="melderEinzeln" data-mg="${g.mg}">Einzelne Melder</button>` : ''}</td></tr>`; }).join('')}
-    </tbody></table></div>${G.length ? '' : '<p class="leer">Noch keine Meldegruppen. Lege sie an oder importiere sie aus der Datei der Zentrale (Esser, Hekatron, Hertek, Notifier).</p>'}
-    ${ema ? '<p class="mut klein">Je Melder lassen sich Alarmtyp, Meldertyp, Text, Installationsort und Bereich erfassen („Einzelne Melder“).</p>' : '<p class="mut klein">Normgrenze je Meldegruppe: höchstens 32 automatische bzw. 10 nicht automatische Melder. Austausch: Melderalter plus Frist.</p>'}`;
+      <div class="mgl-zeile">${akt('ring', 'Primärleitung zuweisen', 'Ring/Loop der gewählten Gruppen setzen')}${akt('typ', 'Art / Meldertyp', 'Art der Gruppe und Meldertyp ändern')}${akt('alter', 'Melderalter', 'Melderalter für die gewählten Gruppen oder einzelne Melder eintragen')}${akt('frist', 'Austauschfrist', 'Austausch nach Jahren')}${akt('weg', 'Löschen', 'Gewählte Gruppen löschen')}</div></div>` : ''}
+    ${G.length ? MX.filterLeiste('a:' + a.id, M, { frueher: true, stand: ['offen', 'frueher'], rechts: ['gesamt', ['art', 'Art', mg => gruppenArt(GM.get(String(mg)) || {}, ema)], 'typ', 'ring', ['alter', 'Melderalter', mg => GM.get(String(mg))?.alter || '']] }) : ''}
+    ${G.length ? `<p class="legende"><span class="lg"><span class="mz frueher qf2">Q2</span> im Jahr ${jahr} geprüft</span> <span class="lg"><span class="mz">1</span> noch ungeprüft</span>${ed ? ' · Klick öffnet die Melder der Gruppe, Rechtsklick (am Handy: lange drücken) das Menü – auch an der Gruppe („⋯“)' : ''}${wahl ? ' · Gruppen über das Häkchen wählen, mit Umschalt-Klick einen ganzen Bereich' : ''}</p>` : ''}
+    <div class="melder-matrix" id="at-matrix">${G.map(g => { const nm = (g.melder || []).length, zu = !ema && nm > F.grenzeMG(g);
+      return `<div class="mzeile${MGW.sel.has(g.mg) ? ' gewaehlt' : ''}${zu ? ' warn' : ''}" data-mg="${g.mg}"><div class="mkopf">${wahl ? `<input type="checkbox" data-c="mgWahl" data-mg="${g.mg}" aria-label="Meldegruppe ${g.mg} wählen" ${MGW.sel.has(g.mg) ? 'checked' : ''}>` : ''}<b>MG ${g.mg}</b><small>${esc(g.text || '')}</small>${zu ? `<span class="marke rot" title="Normgrenze: höchstens ${F.grenzeMG(g)} Melder je Gruppe">über ${F.grenzeMG(g)}</span>` : ''}${faellig(g) ? `<span class="marke gelb" title="Austausch nach ${esc(g.frist)} Jahren fällig">Austausch</span>` : ''}${ed ? `<button class="b mini" data-a="gruppeBearb" data-mg="${g.mg}" title="Meldegruppe ${g.mg} bearbeiten" aria-label="Meldegruppe ${g.mg} bearbeiten">✎</button><button class="b mini" data-gm="${g.mg}" title="Gruppe: Bearbeiten, Einzelne Melder, Löschen" aria-label="Menü der Meldegruppe ${g.mg}">⋯</button>` : ''}</div>
+      <div class="mzellen">${(g.melder || []).map(m => { const k = `${g.mg}/${m.nr}`, f = js.get(k), art = m.art || g.art;
+        return `<button class="mz ${f ? 'frueher' : ''}" ${ed ? `data-a="melderEinzeln" data-mg="${g.mg}"` : ''} data-k="${k}" title="MG ${g.mg} / Melder ${m.nr} · ${esc(F.melderTypName(art))}${m.ort ? ' · ' + esc(m.ort) : ''}${f ? ` · geprüft Q${f.q}` : ''}">${MX.zelleInhalt(art, m.nr, f ? 'Q' + f.q : '')}</button>`; }).join('')}</div></div>`; }).join('')}</div>
+    <p class="leer" id="mx-kein" hidden>Kein Melder passt zum Filter.</p>
+    ${G.length ? '<div id="mx-auswertung" class="mx-auswertung"></div>' : '<p class="leer">Noch keine Meldegruppen. Lege sie an oder importiere sie aus der Datei der Zentrale (Esser, Hekatron, Hertek, Notifier).</p>'}
+    ${ema ? '<p class="mut klein">Je Melder lassen sich Alarmtyp, Meldertyp, Text, Installationsort und Bereich erfassen (Klick auf einen Melder).</p>' : '<p class="mut klein">Normgrenze je Meldegruppe: höchstens 32 automatische bzw. 10 nicht automatische Melder. Austausch: Melderalter plus Frist.</p>'}`;
+  MX.anwenden(z);
 }
+/** eine Meldegruppe löschen (Menü „⋯“ der Gruppe) */
+A.gruppeLoeschen = async el => {
+  const a = hol(AID), mg = +el.dataset.mg, g = (a.gruppen || []).find(x => x.mg === mg); if (!g) return;
+  if (!await frage('Meldegruppe löschen', `Meldegruppe ${mg} mit ${mehrzahl((g.melder || []).length, 'Melder', 'Meldern')} löschen? Gespeicherte Protokolle bleiben.`, 'Löschen')) return;
+  speichere('anlage', AID, { gruppen: (a.gruppen || []).filter(x => x.mg !== mg) }); MGW.sel.delete(mg); UI.neuZeichnen();
+};
 A.mgWahl = el => {
   const mg = +el.dataset.mg, G = F.gruppenVon(hol(AID)).map(g => g.mg);
   if (MGW.shift && MGW.letzte != null && G.includes(MGW.letzte)) { const [i, j] = [G.indexOf(MGW.letzte), G.indexOf(mg)].sort((x, y) => x - y); for (const m of G.slice(i, j + 1)) el.checked ? MGW.sel.add(m) : MGW.sel.delete(m); }
