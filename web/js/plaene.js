@@ -177,6 +177,18 @@ export const symbolEinstellung = ordnung => ({ gruppen: ordnung.map(g => ({ name
 export function symbolGruppen(meldertypen = [], einst = null) {
   return symbolOrdnung(meldertypen, einst).map((g, i) => ({ id: 'g' + i, name: g.name, werte: g.werte.filter(w => !w[2]).map(([k, t]) => [k, t]) })).filter(g => g.werte.length);
 }
+/** Planstände (gesperrte Kopien) tragen je Plan eine fortlaufende Revisionsnummer, beginnend mit R00 (Rückmeldung 13.12.2026) */
+export const planstandRevText = rev => 'R' + String(+rev || 0).padStart(2, '0');
+/** nächste Revisionsnummer für einen Planstand des Plans; ältere Stände ohne Nummer zählen mit, eine vergebene Nummer wird nie wiederverwendet */
+export function planstandRev(staende, planId) {
+  const S_ = (staende || []).filter(s => s.kopieVon === planId);
+  return Math.max(S_.length, ...S_.map(s => Number.isInteger(s.rev) ? s.rev + 1 : 0));
+}
+/** Revisionsnummer eines abgelegten Planstands; ältere ohne Nummer nach der Reihenfolge ihrer Ablage */
+export function planstandRevVon(stand, staende) {
+  if (Number.isInteger(stand.rev)) return stand.rev;
+  return (staende || []).filter(s => s.kopieVon === stand.kopieVon).sort((a, b) => String(a.zeit).localeCompare(String(b.zeit))).findIndex(s => s === stand || (s.id && s.id === stand.id));
+}
 export const bheKuerzel = typ => ALIAS[typ] || (BHE.some(x => x[0] === typ) ? typ : '');
 const txt = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const S_ = 'stroke="currentColor"', K = `fill="none" ${S_} stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"`;

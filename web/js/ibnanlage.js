@@ -2,12 +2,14 @@
 // Gerätelisten und zusätzliche Komponenten werden als Entwurf in der IBN angelegt und gehen erst beim Abschluss in die Anlage über.
 // Der Bestand der Anlage ist gesperrt; Bestandsmelder lassen sich in die IBN holen (Umbau/Versetzen) oder als getauscht kennzeichnen.
 // Speicherung fein: je Meldegruppe ein Feld eg_<mg>, je Listeneintrag ein Feld el_<liste>_<id> (zwei Geräte überschreiben sich nicht).
-import { A, UI, $, $$, esc, dialog, frage, felder, lesen, pflicht, toast, nummern, bereiche, mehrzahl, jetztIso } from './kern.js';
+import { A, UI, $, $$, esc, dialog, frage, felder, lesen, pflicht, toast, mehrzahl, jetztIso } from './kern.js';
 import { hol, speichere } from './speicher.js';
 import * as F from './fach.js';
 import * as E from './entwurf.js';
 import { GFELD, SFELD, NFELD, GLF, feldArt, bereichGeraete, bereichFormular, bereichLesen, bereichZeilen, melderWahlHtml, melderWahlLesen, ringeVon } from './anlage.js';
 import { ringlisteBlock } from './bsbeditor.js';
+import { gruppenWahlHtml, gruppenWahlLesen } from './gruppenwahl.js';
+import { reihe } from './bereiche.js';
 
 let PID = '';
 const MOD = { m: 'umbau', reiter: '' };
@@ -74,22 +76,30 @@ A.iaMelder = el => {
   speichereGruppe(n, mg); UI.neuZeichnen();
 };
 A.iaGruppeHolen = el => { const w = entwurfVon(hol(PID)), mg = +el.dataset.mg, g = w.gruppen[String(mg)]; speichereGruppe(E.holeInUmbau(w, Object.values(g.melder).map(m => `${mg}/${m.nr}`)), mg); UI.neuZeichnen(); };
-A.iaHolen = async () => {
-  const p = hol(PID), a = hol(p.anlage), B = (a.bereiche || []).filter(b => (b.mg || []).length);
+A.iaHolen = async () => {   // Rückmeldung 13.12.2026: Gruppen antippen, Melder „alle“ oder „von – bis“ – keine Nummernlisten mehr
+  const p = hol(PID), a = hol(p.anlage), w0 = entwurfVon(p), B = (a.bereiche || []).filter(b => (b.mg || []).length);
+  const G = Object.values(w0.gruppen).filter(g => g.bestand).map(g => ({ mg: g.mg, text: g.text }));
+  if (!G.length) { toast('Die Anlage hat noch keine Meldegruppen im Bestand.'); return; }
   const ok = await dialog('In Inbetriebnahme holen', `<p class="mut">Bestandsmelder für Umbau oder Versetzen in die Inbetriebnahme holen. Sie werden dann im Entwurf bearbeitbar, gehören zum Prüfumfang und tragen den Vermerk „in Umbau“. „Hereinholen“ heißt nicht erneuert – einen Tausch kennzeichnest du gesondert.</p>
-    <div class="raster">${felder([['mg', 'Meldegruppen', 'text', { platz: 'z. B. 1-3, 7' }], ['nr', 'Melder (leer = alle der Gruppen)', 'text', { platz: 'z. B. 1-5' }], ...(B.length ? [['bereich', 'oder Bereich', 'wahl', { werte: B.map(b => [b.id, b.name]) }]] : []), ['art', 'Kennzeichnen als', 'wahl', { werte: [['umbau', 'in Umbau (versetzen, ändern)'], ['getauscht', 'getauscht (neuer Melder an gleicher Stelle)']], std: 'umbau' }]])}</div>`, {
+    <div class="raster">${B.length ? felder([['bereich', 'Gruppen eines Bereichs wählen', 'wahl', { werte: B.map(b => [b.id, b.name]), breit: true }]]) : ''}
+    ${gruppenWahlHtml(G, [], { bereiche: Object.fromEntries(B.map(b => [b.id, b.mg])) })}
+    <fieldset class="feld breit ih-melder"><legend>Melder</legend>
+      <label class="check"><input type="radio" name="ih-melder" value="alle" checked> alle Melder der gewählten Gruppen</label>
+      <div class="ih-nur"><label class="check"><input type="radio" name="ih-melder" value="nur"> nur Melder Nr.</label><span class="gw-vb"><label>von <input id="ih-von" inputmode="numeric" maxlength="3" disabled></label><label>bis <input id="ih-bis" inputmode="numeric" maxlength="3" disabled></label></span></div></fieldset>
+    ${felder([['art', 'Kennzeichnen als', 'wahl', { werte: [['umbau', 'in Umbau (versetzen, ändern)'], ['getauscht', 'getauscht (neuer Melder an gleicher Stelle)']], std: 'umbau', breit: true }]])}</div>`, {
     okText: 'Holen', beiOk: d => {
-      const x = lesen(d), w = entwurfVon(p);
-      let mgs = nummern(x.mg || '', 9999); const nrs = nummern(x.nr || '', 9999);
-      if (x.bereich) mgs = [...new Set([...mgs, ...(B.find(b => b.id === x.bereich)?.mg || [])])];
-      if (!mgs.length) throw new Error('Bitte Meldegruppen oder einen Bereich angeben.');
-      const keys = []; for (const mg of mgs) for (const m of Object.values(w.gruppen[String(mg)]?.melder || {})) if (!nrs.length || nrs.includes(+m.nr)) keys.push(`${mg}/${m.nr}`);
+      const x = lesen(d), w = entwurfVon(p), mgs = gruppenWahlLesen(d);
+      if (!mgs.length) throw new Error('Bitte mindestens eine Meldegruppe wählen.');
+      const nur = $('input[name="ih-melder"]:checked', d)?.value === 'nur', nrs = nur ? reihe($('#ih-von', d).value, $('#ih-bis', d).value, 999) : [];
+      if (nur && !nrs.length) throw new Error('Bitte die Melder-Nummer „von“ eintragen („bis“ leer = ein Melder).');
+      const keys = []; for (const mg of mgs) for (const m of Object.values(w.gruppen[String(mg)]?.melder || {})) if (!nur || nrs.includes(+m.nr)) keys.push(`${mg}/${m.nr}`);
       if (!keys.length) throw new Error('Keine passenden Melder im Bestand.');
       const n = x.art === 'getauscht' ? E.markiereGetauscht(w, keys, jetztIso()) : E.holeInUmbau(w, keys);
       for (const mg of new Set(keys.map(k => +k.split('/')[0]))) speichereGruppe(n, mg);
       return keys.length;
     }
-  });
+  }, d => { const um = () => { const nur = $('input[name="ih-melder"]:checked', d)?.value === 'nur'; for (const f of [$('#ih-von', d), $('#ih-bis', d)]) f.disabled = !nur; };
+    for (const r of $$('input[name="ih-melder"]', d)) r.addEventListener('change', () => { um(); if (r.value === 'nur' && r.checked) $('#ih-von', d).focus(); }); });
   if (ok) { toast(`${mehrzahl(ok, 'Melder', 'Melder')} in die Inbetriebnahme geholt.`); UI.neuZeichnen(); }
 };
 A.iaGruppeNeu = async () => {
@@ -129,7 +139,7 @@ A.iaMelderBearb = async el => {
 A.iaImport = async () => { const { melderImportDialog } = await import('./importe.js'); melderImportDialog(hol(PID).anlage, PID); };
 async function bereichDialog(id, eltern = '') {
   const p = hol(PID), a = hol(p.anlage), L = listeEntwurf(p, 'bereiche', a), feld = `el_bereiche_${id || ''}`, alt = id ? p[feld] || {} : { eltern };
-  const ok = await dialog(`Bereich – ${id ? 'im Entwurf bearbeiten' : eltern ? 'neuer Unterbereich im Entwurf' : 'neu im Entwurf'}`, bereichFormular(L, { ...alt, mg: bereiche(alt.mg || []) }, geraeteImEntwurf(p, a), F.typInfo(a.typ).melder), {
+  const ok = await dialog(`Bereich – ${id ? 'im Entwurf bearbeiten' : eltern ? 'neuer Unterbereich im Entwurf' : 'neu im Entwurf'}`, bereichFormular(L, { ...alt }, geraeteImEntwurf(p, a), F.typInfo(a.typ).melder ? Object.values(entwurfVon(p).gruppen).map(g => ({ mg: g.mg, text: g.text })) : null), {
     knoepfe: `${id ? '<button class="b gefahr" value="weg">Entfernen</button>' : ''}<button type="button" class="b" data-zu>Abbrechen</button><button class="b primaer" value="ok">Speichern</button>`,
     beiOk: d => { pflicht(d); const nid = id || ('b' + Date.now().toString(36)); speichere('pruefung', PID, { [`el_bereiche_${nid}`]: { ...alt, ...bereichLesen(d), id: nid } }); }
   });
@@ -166,4 +176,3 @@ export function listenUebernahme(p, a) {
   return out;
 }
 export const entwurfGruppen = (p, a = hol(p.anlage)) => Object.values(entwurfVon(p, a).gruppen).sort((x, y) => x.mg - y.mg).map(g => ({ ...g, melder: Object.values(g.melder || {}).filter(m => m.status !== 'entfaellt').sort((x, y) => x.nr - y.nr) }));
-export { bereiche };

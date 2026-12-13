@@ -220,7 +220,7 @@ function punktHtml(x, w = {}, pfad, zu = null) {
   const [id, t, art, o = {}] = x, d = `data-p="${esc(pfad)}" data-id="${id}"`;
   let f = '';
   // Freigabe 10.12.2026: Wert aus Matrix bzw. Messung; „manuell erfassen“ macht daraus Eingabefelder (ersetzen den automatischen Wert im Protokoll)
-  const auto = zu && !w.manuell, haken = zu ? `<label class="check ib-manuell"><input type="checkbox" tabindex="-1" data-c="ibManuell" ${d} ${w.manuell ? 'checked' : ''}> manuell erfassen</label>` : '';
+  const auto = zu && !w.manuell, haken = zu ? `<label class="check ib-manuell"><input type="checkbox" data-c="ibManuell" ${d} ${w.manuell ? 'checked' : ''}> manuell erfassen</label>` : '';
   if (auto) {
     const quelle = zu.art === 'matrix' ? 'Melder-Matrix' : 'Messung';
     const text = w.auto && (w.anz || w.e || w.wert) ? `${w.anz ? esc(w.anz) + ' × ' : ''}${w.wert ? esc(w.wert) + ' ' + esc(o.e || '') : ''}<span class="${w.e === 'Nicht OK' ? 'rot' : ''}">${esc(w.e || (w.wert ? '' : 'noch offen'))}</span>` : `<span class="mut">${zu.art === 'matrix' ? ((zu.codes || []).length || zu.muster ? 'keine Melder dieses Typs in der Matrix' : 'Meldertyp nicht eindeutig') : (zu.regel ? 'noch keine passende Messung' : 'nicht aus der Messung ableitbar')} – manuell erfassen</span>`;
@@ -228,13 +228,13 @@ function punktHtml(x, w = {}, pfad, zu = null) {
       <div class="ibfeld"><span class="autowert">${text}</span>${w.auto && w.bem ? ` <small class="mut">${esc(w.bem)}</small>` : ''}${haken}</div></div>`;
   }
   if (art === 'p' || art === 'a') f = `${art === 'a' ? `<input class="anz" inputmode="numeric" placeholder="Anzahl" value="${esc(w.anz || '')}" data-c="ibWert" data-f="anz" ${d}>` : ''}
-    ${['OK', 'Nicht OK'].map(e => `<button class="b mini ${w.e === e ? (e === 'OK' ? 'gruen' : 'rot') : ''}" data-a="ibOk" data-e="${e}" ${d}${e === 'OK' ? ' title="Leertaste = OK, N = Nicht OK"' : ' tabindex="-1"'}>${e}</button>`).join('')}
-    <input class="anders" tabindex="-1" placeholder="anderes Ergebnis (z. B. entfällt)" value="${esc(w.e && !['OK', 'Nicht OK'].includes(w.e) ? w.e : '')}" data-c="ibWert" data-f="e" ${d}>`;
+    ${['OK', 'Nicht OK'].map(e => `<button class="b mini ${w.e === e ? (e === 'OK' ? 'gruen' : 'rot') : ''}" data-a="ibOk" data-e="${e}" ${d}${e === 'OK' ? ' title="Leertaste = OK, N = Nicht OK"' : ''}>${e}</button>`).join('')}
+    <input class="anders" placeholder="anderes Ergebnis (z. B. entfällt)" value="${esc(w.e && !['OK', 'Nicht OK'].includes(w.e) ? w.e : '')}" data-c="ibWert" data-f="e" ${d}>`;
   else if (art === 'w') f = `<input class="wert ${aussen(x, w.wert) ? 'rot' : ''}" inputmode="decimal" value="${esc(w.wert || '')}" data-c="ibWert" data-f="wert" ${d}> ${esc(o.e || '')}${o.min != null || o.max != null ? ` <small class="mut">(${o.min != null ? '≥ ' + o.min : ''}${o.min != null && o.max != null ? ', ' : ''}${o.max != null ? '≤ ' + o.max : ''})</small>` : ''}`;
   else if (art === 'x') f = `<select data-c="ibWert" data-f="wert" ${d}><option value="">–</option>${o.o.map(v => `<option ${w.wert === v ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select>`;
   else f = `<input value="${esc(w.wert || '')}" data-c="ibWert" data-f="wert" ${d}>`;
   return `<div class="ibzeile ${w.e === 'Nicht OK' || aussen(x, w.wert) ? 'mangel' : beantwortet(x, w) ? 'ok' : ''}"${zu ? ` data-manuell="${id}"` : ''}><div class="pname">${esc(t)}${o.h ? `<small class="mut">${esc(o.h)}</small>` : ''}${o.q ? `<small class="quelle">${esc(o.q)}</small>` : ''}</div>
-    <div class="ibfeld">${f}<input class="pbem" tabindex="-1" placeholder="Bemerkung" value="${esc(w.bem || '')}" data-c="ibWert" data-f="bem" ${d}>${haken}</div></div>`;
+    <div class="ibfeld">${f}<input class="pbem" placeholder="Bemerkung" value="${esc(w.bem || '')}" data-c="ibWert" data-f="bem" ${d}>${haken}</div></div>`;
 }
 const aussen = (x, v) => { const o = x[3] || {}, z = zahl(v); return x[2] === 'w' && isFinite(z) && ((o.min != null && z < o.min) || (o.max != null && z > o.max)); };
 function abschnitt(c, p, a, s) {
@@ -260,7 +260,7 @@ function abschnittHtml(p, a, s, unter = false) {
   return html;
 }
 /** Nach einer Antwort nur das Geänderte nachziehen (Zeilenfarbe, Knöpfe, Überbrückungszeit, Zähler im Menü): der Fokus bleibt, wo er ist,
- *  und mit Tabulator geht es von Antwort zu Antwort (Liste 12.12.2026). Passt der Aufbau nicht mehr, wird neu gezeichnet. */
+ *  und mit Tabulator geht es durch alle Felder der Zeile zur nächsten Antwort (Liste 12.12.2026, Rückmeldung 13.12.). Passt der Aufbau nicht mehr, wird neu gezeichnet. */
 function sanft() {
   const c = $('#iinhalt'), p = hol(PID), a = p && hol(p.anlage), K = a && katalog(a), s = K?.abschnitte.find(x => x.id === c?.dataset.s);
   if (!s || s.liste === 'schall') return UI.neuZeichnen();
@@ -328,7 +328,9 @@ function schallPunkte(c, p, a) {
     ${Z.map(([s, x]) => punktHtml(x, (p[feld(s.id)] || {})[x[0]], s.id, KA.zuordnung(a.typ, s.id, x))).join('')}</div>`);
 }
 A.ibOk = el => { const p = hol(PID), [sid, key] = el.dataset.p.split('|'), W = p[feld(sid)] || {}, cur = (key ? W[key]?.[el.dataset.id] : W[el.dataset.id])?.e; setzeWert(el.dataset.p, el.dataset.id, 'e', cur === el.dataset.e ? '' : el.dataset.e); sanft(); };
-A.ibWert = el => { setzeWert(el.dataset.p, el.dataset.id, el.dataset.f, el.value.trim()); if (el.dataset.f !== 'bem') sanft(); };
+// Erst nach dem Fokuswechsel nachziehen: Beim Verlassen eines Felds mit Tab steht der Fokus während „change“ noch nirgends – die Zeile würde sonst
+// ersetzt und das Zielfeld (z. B. die Bemerkung derselben Zeile) verlöre den Fokus (Rückmeldung 13.12.2026: Tab läuft durch alle Felder).
+A.ibWert = el => { setzeWert(el.dataset.p, el.dataset.id, el.dataset.f, el.value.trim()); if (el.dataset.f !== 'bem') setTimeout(() => { if ($('#iinhalt')?.dataset.s) sanft(); }, 0); };
 A.ibAlleOk = el => { const p = hol(PID), a = hol(p.anlage), s = katalog(a).abschnitte.find(x => x.id === el.dataset.s), W = { ...(p[feld(s.id)] || {}) }; for (const x of s.p) if ((x[2] === 'p' || x[2] === 'a') && !W[x[0]]?.e && !(KA.zuordnung(a.typ, s.id, x) && !W[x[0]]?.manuell)) W[x[0]] = { ...(W[x[0]] || {}), e: 'OK' }; speichere('pruefung', PID, { [feld(s.id)]: W }); UI.neuZeichnen(); };
 const schallFeld = () => { const sid = $('#iinhalt').dataset.s; return [sid, JSON.parse(JSON.stringify(hol(PID)[feld(sid)] || {}))]; };
 A.ibSchallNeu = () => { const [sid, W] = schallFeld(); W.raeume = [...(W.raeume || []), { raum: '', soll: '65', ist: '' }]; speichere('pruefung', PID, { [feld(sid)]: W }); UI.neuZeichnen(); };

@@ -44,7 +44,7 @@ export function planBibliothek(el, aid, { rueck = '' } = {}) {
   el.innerHTML = `<div class="titelzeile"><h2>Pläne <small class="mut">${L.length}</small></h2>${ed ? `<button class="b primaer" data-a="plNeu" data-aid="${esc(aid)}">＋ Plan hochladen</button>` : ''}</div>
     <p class="mut">Pläne als PDF oder Bild. Auf einem Plan liegen Ebenen: Melder, Messpunkte, Notizen. Ein Gebäudeplan kann von mehreren Ebenen und Stellen genutzt werden.</p>
     ${L.length ? `<ul class="planliste">${L.map(p => `<li><a href="#/plan/${p.id}${rueck ? '?zurueck=' + encodeURIComponent(rueck) : ''}" data-plan="${p.id}">${esc(p.name)}</a> <small class="mut">${(p.seiten || []).length} ${(p.seiten || []).length === 1 ? 'Seite' : 'Seiten'} · ${markerVon(p.id).length} Marker</small></li>`).join('')}</ul>` : '<p class="leer">Noch keine Pläne.</p>'}
-    ${ST.length ? `<details id="pl-staende" class="block"><summary>Planstände <small class="mut">${ST.length} · abgelegt bei Abschluss, nicht bearbeitbar</small></summary><ul class="planliste">${ST.map(p => `<li><a href="#/plan/${p.id}${rueck ? '?zurueck=' + encodeURIComponent(rueck) : ''}">${esc(p.name)}</a> <small class="mut">${esc(p.grund || '')} · ${markerVon(p.id).length} Marker</small></li>`).join('')}</ul></details>` : ''}`;
+    ${ST.length ? `<details id="pl-staende" class="block"><summary>Planstände <small class="mut">${ST.length} · abgelegt bei Abschluss, nicht bearbeitbar</small></summary><ul class="planliste">${ST.map(p => `<li><span class="marke grau planrev" title="Revisionsnummer des Planstands">${P.planstandRevText(P.planstandRevVon(p, ST))}</span> <a href="#/plan/${p.id}${rueck ? '?zurueck=' + encodeURIComponent(rueck) : ''}">${esc(p.name)}</a> <small class="mut">${esc(p.grund || '')} · ${markerVon(p.id).length} Marker</small></li>`).join('')}</ul></details>` : ''}`;
 }
 A.plNeu = async el => {
   const au = el.dataset.auftrag && hol(el.dataset.auftrag), AN = au ? F.auftragAnlagen(au) : [el.dataset.aid];
@@ -349,7 +349,8 @@ export function planstandKopieren(aid, grund, o = {}) {   // o: { plaene?: Plän
   const ids = [];
   for (const p of o.plaene || planeVon(aid)) {
     const eb = Object.fromEntries(Object.entries(p).filter(([k]) => /^eb_/.test(k)));   // 1.9.0: alle Ebenen übernehmen
-    const id = speichere('plan', null, { anlage: p.anlage || aid, ...(p.objekt ? { objekt: p.objekt } : {}), name: `${p.name} – Planstand ${de(jetztIso().slice(0, 10))}`, seiten: p.seiten, ebenen: p.ebenen, ...eb, kopieVon: p.id, gesperrt: true, grund, zeit: jetztIso(), ...(o.extra || {}) });
+    const rev = P.planstandRev(liste('plan', x => x.kopieVon === p.id), p.id);   // Rückmeldung 13.12.2026: fortlaufende Revisionsnummer je Plan
+    const id = speichere('plan', null, { anlage: p.anlage || aid, ...(p.objekt ? { objekt: p.objekt } : {}), name: `${p.name} – Planstand ${P.planstandRevText(rev)} · ${de(jetztIso().slice(0, 10))}`, seiten: p.seiten, ebenen: p.ebenen, ...eb, kopieVon: p.id, gesperrt: true, rev, grund, zeit: jetztIso(), ...(o.extra || {}) });
     for (const m of markerVon(p.id)) {
       const art = P.artVon(p, m.ebene) || m.art || m.ebene; if (o.ohneNotizen && art === 'notiz') continue;
       const { id: _, ...rest } = m, satz = art === 'messpunkt' ? messSatz(m) : null;   // Messwerte der Messliste am Planstand festhalten

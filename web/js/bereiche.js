@@ -33,3 +33,18 @@ export function geraeteWahl(q = {}) {
 }
 /** Namen der zugeordneten Geräte (entfallene werden übergangen) */
 export const geraeteNamen = (wahl, keys) => (keys || []).map(k => (wahl.find(w => w[0] === k) || [])[1]).filter(Boolean);
+/** Meldegruppen zum Auswählen (Rückmeldung 13.12.2026: keine Nummernliste mehr): vorhandene Gruppen aufsteigend, gewählte markiert;
+    gewählte, die es (noch) nicht gibt, stehen dahinter und sind gekennzeichnet. alle: [{ mg, text? }] */
+export function gruppenKacheln(alle = [], gewaehlt = []) {
+  const an = new Set((gewaehlt || []).map(Number)), K = new Map();
+  for (const g of alle) if (+g.mg >= 1) K.set(+g.mg, { mg: +g.mg, text: g.text || '', an: an.has(+g.mg), fehlt: false });
+  for (const n of an) if (n >= 1 && !K.has(n)) K.set(n, { mg: n, text: '', an: true, fehlt: true });
+  return [...K.values()].sort((x, y) => x.fehlt - y.fehlt || x.mg - y.mg);
+}
+/** Nummern einer Reihe „von – bis“ („bis“ leer = eine Nummer, beides leer = keine) */
+export function reihe(v, b, max = 9999) {
+  v = String(v ?? '').trim(); b = String(b ?? '').trim(); if (!v && !b) return [];
+  const von = +v, bis = b ? +b : von;
+  if (!v || !Number.isInteger(von) || !Number.isInteger(bis) || von < 1 || bis < von || bis > max) throw new Error(`Nummern bitte als ganze Zahlen von 1 bis ${max} („von“ nicht größer als „bis“).`);
+  return Array.from({ length: bis - von + 1 }, (_, i) => von + i);
+}

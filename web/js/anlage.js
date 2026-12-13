@@ -4,6 +4,7 @@ import { A, UI, $, $$, esc, de, heute, jetztIso, dialog, frage, hinweis, felder,
 import { S, hol, liste, speichere, loesche, dateiAblegen, dateiUrl, dateienListe, api } from './speicher.js';
 import * as F from './fach.js';
 import * as BER from './bereiche.js';
+import { gruppenWahlHtml, gruppenWahlLesen } from './gruppenwahl.js';
 import { melderImportDialog, ereignisImportDialog } from './importe.js';
 import { matrixDrucken } from './protokoll.js';
 import { plausOffen, plausAnlage, plausNetz, plausHtml } from './plaus.js';
@@ -432,14 +433,16 @@ export function bereichGeraete(a, zusatz = {}) {
   return BER.geraeteWahl({ netz: t.netz ? mit('netz', a.netz) : [], steuer: t.steuer ? mit('steuer', a.steuer) : [], geraeteliste: mit('geraeteliste', a.geraeteliste),
     listen: (t.seiten || []).filter(x => x.art === 'liste').map(x => { const fl = t.felder.filter(f => f.bereich === x.id); return [x.id, x.titel, mit('s' + x.id, (a.geraete || {})[x.id]), (fl.find(f => f.haupt) || fl[0])?.id]; }) });
 }
-/** Formular eines Bereichs: Bezeichnung, übergeordneter Bereich, Meldegruppen, Notizen, Geräte (Liste 12.12.2026) */
-export function bereichFormular(L, w, wahl, mitMg) {
+/** Formular eines Bereichs: Bezeichnung, übergeordneter Bereich, Meldegruppen, Notizen, Geräte (Liste 12.12.2026).
+    gruppen: vorhandene Meldegruppen [{ mg, text }] zum Antippen (Rückmeldung 13.12.2026: keine Nummernliste mehr); null = Anlage ohne Melder */
+export function bereichFormular(L, w, wahl, gruppen) {
   const E = BER.moeglicheEltern(L, w.id || ''), G = [...new Set(wahl.map(x => x[2]))], hat = new Set(w.geraete || []);
   return `<div class="raster">${felder([['name', 'Bezeichnung', 'text', { pflicht: true, max: 80 }], ['eltern', 'Übergeordneter Bereich', 'wahl', { werte: E.map(b => [b.id, '– '.repeat(b.tiefe) + b.name]) }],
-    ...(mitMg ? [['mg', 'Meldegruppen', 'text', { platz: 'z. B. 1-12, 20' }]] : []), ['notiz', 'Notizen', 'textlang', { max: 2000, zeilen: 3 }]], { ...w, notiz: w.notiz ?? w.bem ?? '' })}
+    ['notiz', 'Notizen', 'textlang', { max: 2000, zeilen: 3 }]], { ...w, notiz: w.notiz ?? w.bem ?? '' })}
+    ${gruppen ? gruppenWahlHtml(gruppen, w.mg || [], { frei: true }) : ''}
     ${wahl.length ? `<fieldset class="feld breit ber-geraete"><legend>Geräte in diesem Bereich</legend>${G.map(g => `<div class="ber-gruppe"><small class="mut">${esc(g)}</small>${wahl.filter(x => x[2] === g).map(([k, n]) => `<label class="check"><input type="checkbox" data-geraet="${esc(k)}" ${hat.has(k) ? 'checked' : ''}> ${esc(n)}</label>`).join('')}</div>`).join('')}</fieldset>` : ''}</div>`;
 }
-export const bereichLesen = d => { const x = lesen(d); return { name: x.name, eltern: x.eltern || '', notiz: x.notiz || '', geraete: $$('[data-geraet]:checked', d).map(c => c.dataset.geraet), ...(x.mg !== undefined ? { mg: nummern(x.mg || '', 9999) } : {}) }; };
+export const bereichLesen = d => { const x = lesen(d); return { name: x.name, eltern: x.eltern || '', notiz: x.notiz || '', geraete: $$('[data-geraet]:checked', d).map(c => c.dataset.geraet), ...($('#gw', d) ? { mg: gruppenWahlLesen(d) } : {}) }; };
 /** Zeilen der Bereichstabelle als Baum: fn(b) → weitere Zellen */
 export const bereichZeilen = (L, wahl, mitMg, letzte) => BER.baumListe(L).map(b => `<tr data-tiefe="${b.tiefe}" class="${b.bestand ? 'gesperrt' : ''}"><td><span class="ber-name" style="padding-left:${b.tiefe * 1.4}rem">${b.tiefe ? '<span class="mut">└</span> ' : ''}${esc(b.name)}</span></td>${mitMg ? `<td>${esc(bereiche(b.mg || []))}</td>` : ''}
   <td>${esc(BER.geraeteNamen(wahl, b.geraete).join(', '))}</td><td class="ber-notiz">${esc(b.notiz ?? b.bem ?? '')}</td>${letzte(b)}</tr>`).join('');
@@ -451,8 +454,8 @@ function bereicheSeite(z, a, t) {
     ${L.length ? '' : '<p class="leer">Keine Bereiche.</p>'}`;
 }
 async function berDialog(id, eltern = '') {
-  const a = hol(AID), L = [...(a.bereiche || [])], alt = L.find(b => b.id === id), w = alt ? { ...alt, mg: bereiche(alt.mg || []) } : { eltern };
-  const ok = await dialog(alt ? 'Bereich bearbeiten' : eltern ? 'Neuer Unterbereich' : 'Neuer Bereich', bereichFormular(L, w, bereichGeraete(a), F.typInfo(a.typ).melder), {
+  const a = hol(AID), L = [...(a.bereiche || [])], alt = L.find(b => b.id === id), w = alt ? { ...alt } : { eltern };
+  const ok = await dialog(alt ? 'Bereich bearbeiten' : eltern ? 'Neuer Unterbereich' : 'Neuer Bereich', bereichFormular(L, w, bereichGeraete(a), F.typInfo(a.typ).melder ? (a.gruppen || []).map(g => ({ mg: g.mg, text: g.text })) : null), {
     knoepfe: `${alt ? '<button class="b gefahr" value="weg">Löschen</button>' : ''}<button type="button" class="b" data-zu>Abbrechen</button><button class="b primaer" value="ok">Speichern</button>`,
     beiOk: d => { pflicht(d); const n = { id: alt?.id || 'b' + Date.now().toString(36), ...bereichLesen(d) }; if (alt) L[L.indexOf(alt)] = n; else L.push(n); speichere('anlage', AID, { bereiche: L }); }
   });
