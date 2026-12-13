@@ -449,7 +449,7 @@ export function bereichFormular(L, w, wahl, gruppen) {
   return `<div class="raster">${felder([['name', 'Bezeichnung', 'text', { pflicht: true, max: 80 }], ['eltern', 'Übergeordneter Bereich', 'wahl', { werte: E.map(b => [b.id, '– '.repeat(b.tiefe) + b.name]) }],
     ['notiz', 'Notizen', 'textlang', { max: 2000, zeilen: 3 }]], { ...w, notiz: w.notiz ?? w.bem ?? '' })}
     ${gruppen ? gruppenWahlHtml(gruppen, w.mg || [], { frei: true }) : ''}
-    ${wahl.length ? `<fieldset class="feld breit ber-geraete"><legend>Geräte in diesem Bereich</legend>${G.map(g => `<div class="ber-gruppe"><small class="mut">${esc(g)}</small>${wahl.filter(x => x[2] === g).map(([k, n]) => `<label class="check"><input type="checkbox" data-geraet="${esc(k)}" ${hat.has(k) ? 'checked' : ''}> ${esc(n)}</label>`).join('')}</div>`).join('')}</fieldset>` : ''}</div>`;
+    ${wahl.length ? `<fieldset class="feld breit ber-geraete" data-bereich="geraete"><legend>Geräte in diesem Bereich</legend>${G.map(g => `<div class="ber-gruppe"><small class="mut">${esc(g)}</small>${wahl.filter(x => x[2] === g).map(([k, n]) => `<label class="check"><input type="checkbox" data-geraet="${esc(k)}" ${hat.has(k) ? 'checked' : ''}> ${esc(n)}</label>`).join('')}</div>`).join('')}</fieldset>` : ''}</div>`;
 }
 export const bereichLesen = d => { const x = lesen(d); return { name: x.name, eltern: x.eltern || '', notiz: x.notiz || '', geraete: $$('[data-geraet]:checked', d).map(c => c.dataset.geraet), ...($('#gw', d) ? { mg: gruppenWahlLesen(d) } : {}) }; };
 /** Zeilen der Bereichstabelle als Baum: fn(b) → weitere Zellen */

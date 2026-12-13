@@ -935,3 +935,7 @@ dialog.planpopup{width:min(1500px,96vw);max-width:96vw}dialog.planpopup .dlg-inh
 .dk-tab{border-collapse:collapse;width:100%}.dk-tab th,.dk-tab td{padding:2px;vertical-align:middle;white-space:nowrap}.dk-tab input{width:calc(100% - 4px);min-width:6rem;box-sizing:border-box}.dk-tab th input{font-weight:600;width:calc(100% - 2rem)}
 .kl-zeile{display:grid;grid-template-columns:5rem auto 5rem 2.4rem 2.4rem 2.4rem;gap:6px;align-items:center;margin-bottom:6px;justify-content:start}.kl-zeile input{width:100%;box-sizing:border-box}
 .simfeld{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}.sim-zeile{display:inline-grid;grid-template-columns:minmax(9rem,14rem) 4.2rem auto;gap:4px;align-items:center}.sim-zeile input{width:100%;box-sizing:border-box}
+/* Bedienhilfen (Liste 13.12.2026): Liste der Tasten, sichtbarer Fokus in der Matrix */
+.tastenhilfe{max-width:min(40rem,94vw);border:1px solid var(--linie);border-radius:10px;background:var(--flaeche);color:var(--text);padding:16px}.tastenhilfe h2{margin-top:0}
+.tastenhilfe kbd{display:inline-block;padding:1px 7px;border:1px solid var(--linie);border-bottom-width:2px;border-radius:5px;font:600 .85rem system-ui;white-space:nowrap;background:var(--grund,transparent)}
+.melder-matrix .mz:focus-visible{outline:3px solid var(--akzent);outline-offset:1px;z-index:1}

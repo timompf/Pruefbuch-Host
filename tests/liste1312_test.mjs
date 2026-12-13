@@ -44,4 +44,14 @@ ok(RA.herkunft('javascript:alert(1)', { anlage: 'a1', reiter: 'plaene' }).zuruec
     if (/(mit|durch) Komma|Komma(?: oder [A-Za-zäöü]+)? getrennt|getrennt durch Komma|durch Semikolon|mit Semikolon/i.test(c) && !/Aus Text einfügen|kl-text/.test(c) && !/Neu in \d/.test(c)) funde.push(`${f}:${i + 1}`); });
   ok(funde.length === 0, 'keine Eingabe verlangt eine Trennzeichen-Liste: ' + funde.join(', ')); }
 
+// F1 – Bedienhilfen: Bereich für Umschalt-Klick, Liste der Tasten je Ansicht
+{ const BD = await import('../web/js/bedienung.js');
+  ok(String(BD.bereichVonBis(['a', 'b', 'c', 'd'], 'c', 'a')) === 'a,b,c' && String(BD.bereichVonBis(['a', 'b', 'c', 'd'], 'b', 'd')) === 'b,c,d', 'bereichVonBis: von … bis in beiden Richtungen, in der Reihenfolge der Liste');
+  ok(String(BD.bereichVonBis(['a', 'b'], 'x', 'b')) === 'b' && String(BD.bereichVonBis(['a', 'b'], '', 'a')) === 'a' && BD.bereichVonBis(['a'], 'a', 'z').length === 0, 'bereichVonBis: unbekannter Anfang → nur das Ziel; unbekanntes Ziel → nichts');
+  const T0 = BD.tasten({}), TP = BD.tasten({ plan: true }), TM = BD.tasten({ matrix: true });
+  { const alle = BD.tasten({ matrix: 1, plan: 1, bsb: 1, liste: 1, tabelle: 1 }), wiki = JSON.parse(readFileSync(new URL('../web/wiki.json', import.meta.url))).artikel.find(a => a.id === 'bedienung-tasten'), lies = readFileSync(new URL('../LIES MICH.txt', import.meta.url), 'utf8');
+    ok(wiki && alle.every(t => wiki.inhalt.includes(t.text) && lies.includes(t.text)), 'dieselbe Liste der Tasten steht im Wiki („Bedienung“) und in LIES MICH.txt: ' + alle.filter(t => !wiki?.inhalt.includes(t.text) || !lies.includes(t.text)).map(t => t.taste).join(', ')); }
+  ok(T0.some(t => t.taste === '?') && T0.some(t => t.taste === '/') && T0.some(t => /Strg \+ Enter/.test(t.taste)) && !T0.some(t => t.taste === 'M'), 'tasten: allgemeine Tasten immer, „M“ nur im Planeditor');
+  ok(TP.some(t => t.taste === 'M') && TP.some(t => /＋|\+/.test(t.taste)) && TM.some(t => /Pfeiltasten/.test(t.taste)) && TM.some(t => /Umschalt/.test(t.taste)) && [...T0, ...TP, ...TM].every(t => t.taste && t.text), 'tasten: Planeditor (M, Zoom) und Matrix (Pfeiltasten, Umschalt-Klick) mit Text'); }
+
 console.log(`liste1312_test: ${n} Prüfungen bestanden`);
