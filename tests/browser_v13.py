@@ -168,7 +168,7 @@ with sync_playwright() as p:
 
     # --- Dokumentversionen
     open("/tmp/plan.pdf", "wb").write(b"%PDF-1.4 Plan A")
-    pg.goto(URL + "/#/anlage/a1/dokumente")
+    pg.goto(URL + "/#/anlage/a1/dokumente"); pg.click('#doktab [data-dt="dok"]')   # seit 13.12.2026 eigener Reiter „Dateien“
     with pg.expect_file_chooser() as fc: pg.click("text=＋ Dateien hochladen")
     fc.value.set_files("/tmp/plan.pdf"); d = pg.locator("dialog[open]"); d.locator("#f-kat").select_option("Plan"); d.locator("#f-rev").fill("A"); ok(pg); time.sleep(2.5)
     pg.goto(URL + "/#/anlage/a1/uebersicht"); pg.goto(URL + "/#/anlage/a1/dokumente")

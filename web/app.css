@@ -777,3 +777,5 @@ table.mx-tab tr.summe td{border-top:2px solid var(--linie);font-weight:700}
 .kontextmenue button[aria-checked=true]{font-weight:700;background:var(--akzent-h)}.kontextmenue button:focus-visible{outline:2px solid var(--akzent);outline-offset:-2px}
 @media (max-width:820px){.melder-matrix .mz{width:48px;height:52px}.kontextmenue button{padding:11px 12px}}
 table.mx-tab.karten>caption{display:block;padding-left:2px}table.mx-tab.mx-ring.karten>tbody>tr:not(.summe)>td:first-child::before{content:"Primärleitung ";font-weight:400;color:var(--mut)}
+/* Aufklapplisten am Handy (Rückmeldung 13.12.2026): lange Einträge umbrechen statt aus dem Bild zu ragen; Lage setzt leiste.js */
+.mehr-liste{width:max-content;max-width:calc(100vw - 16px);max-height:75vh;overflow-y:auto}.mehr-liste a,.mehr-liste button{white-space:normal;overflow-wrap:break-word}
