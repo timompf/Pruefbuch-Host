@@ -21,7 +21,10 @@ import { planAnsicht } from './planeditor.js';
  *  h = herkunft(...) aus rahmen.js; reiter = aktiver Reiter der Anlage, wenn die Herkunft kein Reiter der Inbetriebnahme ist. */
 function rahmenFuer(el, h, reiter) {
   let c = el; const nimm = x => { c = x; }, v = h.art === 'ibn' ? hol(h.id) : null;
+  const w = h.art === 'pruefung' ? hol(h.id) : null, au = h.art === 'auftrag' ? hol(h.id) : null;
   if (v && v.status === 'laufend' && F.ibnArt(v.art) && hol(v.anlage)) ibnAnsicht(el, h.id, h.reiter || reiter, { eigen: nimm });
+  else if (w && w.status === 'laufend' && !F.ibnArt(w.art) && hol(w.anlage)) pruefungAnsicht(el, h.id, h.reiter, { eigen: nimm });   // Wartung: ihre Schritte bleiben als Menü
+  else if (au) auftragSeite(el, h.id, h.reiter || reiter, undefined, nimm);                                                        // Auftrag: Kopf und Reiter bleiben (zeichnet den Rahmen sofort)
   else { const aid = h.art === 'anlage' ? h.id : hol(h.id)?.anlage || (F.auftragAnlagen && hol(h.id) ? F.auftragAnlagen(hol(h.id))[0] : ''); if (aid && hol(aid)) anlageAnsicht(el, aid, reiter, '', nimm); }
   return c;
 }
