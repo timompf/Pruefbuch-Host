@@ -426,8 +426,9 @@ export async function melderImportDialog(aid, pid = '') {
         g.typ = g.art === 'DKM' || g.art === 'FSE' ? 'hand' : g.art === 'TM' ? 'tech' : 'auto';
         g.melder.sort((x, y) => x.nr - y.nr);
       }
-      speichere('anlage', aid, { gruppen: [...G.values()].sort((x, y) => x.mg - y.mg) });
-      toast(`${mehrzahl(neuG, 'neue Gruppe', 'neue Gruppen')}, ${mehrzahl(neuM, 'neuer Melder', 'neue Melder')} übernommen.`);
+      // Ringliste (Ring, Adresse, Reihenfolge) auch an der Anlage behalten – Grundlage für das Blockschaltbild Ringe ohne Inbetriebnahme (13.12.2026)
+      speichere('anlage', aid, { gruppen: [...G.values()].sort((x, y) => x.mg - y.mg), ...(P.teilnehmer?.length ? { teilnehmer: P.teilnehmer } : {}) });
+      toast(`${mehrzahl(neuG, 'neue Gruppe', 'neue Gruppen')}, ${mehrzahl(neuM, 'neuer Melder', 'neue Melder')} übernommen.${P.teilnehmer?.length ? ` Ringliste mit ${P.teilnehmer.length} Teilnehmern für das Blockschaltbild.` : ''}`);
     }
   });
   if (ok) UI.neuZeichnen();

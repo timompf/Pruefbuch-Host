@@ -5,6 +5,14 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Dokumentation an der Anlage, Blockschaltbild Ringe aus vorhandenen Daten, Aufklapplisten am Handy (Branch `feature/doku-anlage`)
+Rückmeldung vom 13.12.2026 (App).
+- **Dokumentation ohne Vorgang und im Nachhinein:** Anlage › Dokumente hat den Reiter **„Dokumentation erstellen“** (zuerst; danach „Dateien“ – bisher „Dokumente“ – und „Pläne“). Dort entstehen dieselben Dokumente wie in der Inbetriebnahme aus den Daten der Anlage: Meldegruppen-, Geräteverzeichnis, Steuermatrix, Blockschaltbilder, „Anlagendokumentation erstellen“ … Gibt es eine (auch abgeschlossene) Inbetriebnahme, kommen deren Angaben dazu (Inbetriebnahmeprotokoll, Messpunkte, Checkliste). Die Übersicht der Anlage hat dafür die Kachel **„Dokumentation“** mit „Dokumentation erstellen“. Dokumente an der Anlage tragen keinen Vorgang (`pruefung: ''`); „zurück“ führt zur Anlage.
+- **Blockschaltbild Ringe** war ohne Ringliste der Inbetriebnahme gesperrt. Die Teilnehmer kommen jetzt der Reihe nach aus: der Ringliste der Inbetriebnahme → dem Melderimport an der Anlage → der Ringliste einer früheren Inbetriebnahme → den Meldegruppen der Anlage (je Primärleitung; Reihenfolge nach Top-Adresse, Kurzadresse oder Adresse, sonst nach MG/Nr.). Gesperrt ist der Knopf nur noch, wenn nirgends eine Primärleitung steht – mit Grund im Hinweis. „Ringdaten neu einlesen“ nutzt dieselbe Reihenfolge; ohne Inbetriebnahme führt „Meldegruppen / Import …“ zu den Meldegruppen.
+- Der **Melderimport unter Anlagentechnik** behält die Ringliste (Ring, Adresse, Reihenfolge) jetzt an der Anlage (`a.teilnehmer`); bisher nur der Import in eine Inbetriebnahme.
+- **Aufklapplisten am Handy** („Mehr ▾“, „⋯“) ragten links aus dem Bildschirm, wenn die Einträge lang waren (z. B. die Reiter der Inbetriebnahme). Sie werden beim Öffnen ins Bild gerückt und brechen lange Einträge um (`web/js/leiste.js: listeEinpassen`).
+- Für Mitarbeitende: reine Logik in `web/js/ringquelle.js` (`ringAusText`, `teilnehmerAusGruppen`, `teilnehmerQuelle`), Datenquelle `ringDaten(a, p, entwurf)` in `web/js/dokumenteditor.js`, Kontext der Anlage `anlageDokKontext(a, m)` in `web/js/ibn.js`; `dokListe(el, a, { p, daten, kontext })` trennt den Vorgang, zu dem ein Dokument gehört (`p`), vom Vorgang, aus dem Daten kommen (`daten`). Tests: `tests/ringquelle_test.mjs` (u. a. jede Datei unter `web/js` als Modul lesbar), `tests/browser_doku_anlage.py [liste|doku|ringe]`.
+
 ## Version 1.12.0 – Melderprüfung, Liste vom 12.12.2026
 
 Release vom 13.12.2026 (PRs #22–#24 und der Nachtrag „Entwurf per Klick, Lage ohne Doppelboden“ zusammengeführt). Version in `server.py`, „Über“, `LIES MICH.txt` und `web/sw.js` STAND auf 1.12.0.

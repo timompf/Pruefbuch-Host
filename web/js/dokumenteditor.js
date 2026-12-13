@@ -6,8 +6,17 @@ import * as F from './fach.js';
 import * as D from './dokument.js';
 import * as G from './signatur.js';
 import * as DS from './dokstand.js';
+import { teilnehmerQuelle } from './ringquelle.js';
 
 let DID = '';
+/** Ringlisten (Felder tn_…) einer Inbetriebnahme, flach */
+const tnVon = p => Object.entries(p || {}).filter(([k, v]) => k.startsWith('tn_') && Array.isArray(v)).sort(([x], [y]) => x.localeCompare(y, 'de', { numeric: true })).flatMap(([, v]) => v);
+/** Teilnehmer für das Blockschaltbild Ringe (Rückmeldung 13.12.2026): Ringliste der Inbetriebnahme, des Melderimports an der Anlage,
+ *  einer früheren Inbetriebnahme – sonst aus den Meldegruppen (Primärleitung). → teilnehmerQuelle() */
+export function ringDaten(a, p = null, entwurf = null) {
+  const frueher = liste('pruefung', x => x.anlage === a.id && x.id !== p?.id && F.ibnArt(x.art) && x.status !== 'abgebrochen').sort((x, y) => String(y.datum || '').localeCompare(String(x.datum || ''))).map(tnVon).find(L => L.length) || [];
+  return teilnehmerQuelle({ ibn: tnVon(p), anlage: a.teilnehmer || [], frueher, gruppen: entwurf ? Object.values(entwurf.gruppen || {}) : a.gruppen || [] });
+}
 export const dokumenteVon = (aid, pid = '') => liste('dokument', d => d.anlage === aid && (!pid || d.pruefung === pid)).sort((a, b) => String(b.zeit).localeCompare(String(a.zeit)));
 /** Kopfdaten aus Kunde, Objekt, Anlage und Auftrag */
 export function kopfVon(a, auftrag = null, art = '') {
@@ -31,37 +40,38 @@ export async function dokHtml(d, o = {}) {
 }
 
 /** Reiter „Dokumentation“ (IBN) bzw. Dokumente an der Anlage */
-export function dokListe(el, a, { p = null, kontext = null } = {}) {
+export function dokListe(el, a, { p = null, daten = p, kontext = null } = {}) {   // daten: Vorgang, aus dem die Daten stammen (an der Anlage: letzte Inbetriebnahme)
   const L = dokumenteVon(a.id, p?.id || ''), ed = F.darf(1);
   el.innerHTML = `<div class="titelzeile"><h2>Dokumentation</h2><div class="knopfreihe">${ed ? '<button class="b" data-a="dkNeu">＋ Neu aus Blöcken</button><button class="b" data-a="dkVorlage">Vorlage einlesen (Word/Excel)</button>' : ''}</div></div>
-    ${ed && kontext ? (() => { const info = quellenInfo(a, p, kontext()), knopf = (k, n, aktion = 'dkErzeugen', extra = '') => { const q = DS.quellen(k, info); return `<button class="b klein" data-a="${aktion}" data-art="${k}"${extra} ${q.ok ? '' : `disabled title="${esc(q.grund)}"`}>${esc(n)}</button>`; };
+    ${ed && kontext ? (() => { const info = quellenInfo(a, daten, kontext(), p), knopf = (k, n, aktion = 'dkErzeugen', extra = '') => { const q = DS.quellen(k, info); return `<button class="b klein" data-a="${aktion}" data-art="${k}"${extra} ${q.ok ? '' : `disabled title="${esc(q.grund)}"`}>${esc(n)}</button>`; };
       return `<div class="karte"><div class="titelzeile"><h3>Aus den Daten erzeugen</h3><button class="b primaer klein" data-a="dkAlle">Anlagendokumentation erstellen</button></div>
-      <div class="knopfreihe" id="dk-erzeugen">${Object.entries(D.ARTEN).filter(([k]) => !['frei', 'blockschaltbild'].includes(k)).map(([k, n]) => knopf(k, n)).join('')}</div><div class="knopfreihe" id="dk-bsb"><button class="b klein" data-a="dkBsb" data-art="zentrale">Blockschaltbild Zentrale/Peripherie</button><button class="b klein" data-a="dkBsb" data-art="ringe" ${info.ringe ? '' : 'disabled title="Ringdaten fehlen – Melder der Zentrale importieren (Inbetriebnahme › Anlage › Ringe)"'}>Blockschaltbild Ringe</button><button class="b klein" data-a="dkBsb" data-art="netzwerk">Blockschaltbild Netzwerk</button><button class="b klein" data-a="dkBsb" data-art="bedienteile">Blockschaltbild Bedienteile</button></div>
+      <div class="knopfreihe" id="dk-erzeugen">${Object.entries(D.ARTEN).filter(([k]) => !['frei', 'blockschaltbild'].includes(k)).map(([k, n]) => knopf(k, n)).join('')}</div><div class="knopfreihe" id="dk-bsb"><button class="b klein" data-a="dkBsb" data-art="zentrale">Blockschaltbild Zentrale/Peripherie</button><button class="b klein" data-a="dkBsb" data-art="ringe" ${info.ringe ? `title="${esc(info.ringeText)}"` : `disabled title="${esc(info.ringeGrund)}"`}>Blockschaltbild Ringe</button><button class="b klein" data-a="dkBsb" data-art="netzwerk">Blockschaltbild Netzwerk</button><button class="b klein" data-a="dkBsb" data-art="bedienteile">Blockschaltbild Bedienteile</button></div>
       ${Object.entries(D.ARTEN).filter(([k]) => !['frei', 'blockschaltbild'].includes(k) && !DS.quellen(k, info).ok).length ? `<p class="mut klein" id="dk-fehlt">Noch ohne Daten: ${Object.entries(D.ARTEN).filter(([k]) => !['frei', 'blockschaltbild'].includes(k) && !DS.quellen(k, info).ok).map(([k, n]) => `${esc(n)} (${esc(DS.quellen(k, info).grund)})`).join(' · ')}</p>` : ''}
-      <p class="mut klein">Meldegruppen- und Geräteverzeichnis entstehen aus dem Entwurf (Bestand + neu); das Blockschaltbild Ringe aus der Ringliste des Melderimports. Fertige Dokumente bleiben; ein weiterer Stand entsteht über „Neuer Stand“ im Dokument.</p></div>`; })() : ''}
+      <p class="mut klein" id="dk-hinweis">${p ? 'Meldegruppen- und Geräteverzeichnis entstehen aus dem Entwurf (Bestand + neu).' : `Aus den Daten der Anlage${daten ? ` und der letzten Inbetriebnahme vom ${esc(de(daten.datum))}` : ''} – auch im Nachhinein, ohne laufenden Vorgang.`} Blockschaltbild Ringe: ${esc(info.ringe ? info.ringeText : info.ringeGrund)}. Fertige Dokumente bleiben; ein weiterer Stand entsteht über „Neuer Stand“ im Dokument.</p></div>`; })() : ''}
     ${L.length ? `<table class="liste" id="dk-liste"><thead><tr><th>Dokument</th><th>Revision</th><th>Stand</th><th></th></tr></thead><tbody>${DS.standListe(L).map(({ neuester: d, frueher, doppelt }) => `<tr data-reihe="${esc(d.reihe || d.id)}"><td><a href="#/dokument/${d.id}">${esc(d.titel)}</a>${doppelt ? ' <span class="marke rot" title="Zwei Stände derselben Revision (offline gleichzeitig angelegt)">doppelt – einen löschen</span>' : ''}
       ${frueher.length ? `<details class="dk-frueher"><summary class="mut klein">frühere Stände (${frueher.length})</summary><ul class="schlicht">${frueher.map(x => `<li><a href="#/dokument/${x.id}">${esc(DS.revText(x.rev) || 'Erstausgabe')}</a> ${standMarke(x)}</li>`).join('')}</ul></details>` : ''}</td>
       <td>${esc(DS.revText(d.rev) || '–')}</td><td>${standMarke(d)}</td><td>${d.pdf ? `<button class="b mini" data-a="dkPdfAnsehen" data-id="${esc(d.pdf)}">PDF</button>` : ''}</td></tr>`).join('')}</tbody></table>` : '<p class="leer">Noch keine Dokumente.</p>'}`;
-  DOK_KONTEXT = { a, p, kontext };
+  DOK_KONTEXT = { a, p, daten, kontext };
 }
 let DOK_KONTEXT = {};
 const standMarke = d => d.fertig ? `<span class="marke gruen">fertig ${de(d.fertig)}</span>` : Object.keys(d.unterschriften || {}).length ? '<span class="marke blau">unterschrieben</span>' : '<span class="marke gelb">in Bearbeitung</span>';
 /** Datenlage für die Knöpfe (1.9.0, B9): Meldergruppen, Steuerungen, IBN, Messpunkte, Phasen des Auftrags, offene Mängel */
-function quellenInfo(a, p, c = {}) {
+function quellenInfo(a, p, c = {}, besitzer = p) {
   const au = p?.auftrag, E = liste('einsatz', e => au ? e.auftrag === au : e.anlage === a.id);   // wie die Quelle des Übergabeberichts: Phasen des Auftrags, ohne Auftrag die Einsätze der Anlage
-  return { ringe: Object.keys(p || {}).some(k => k.startsWith('tn_') && Array.isArray(p[k]) && p[k].length), gruppen: Object.keys(c.entwurf?.gruppen || {}).length || F.gruppenVon(a).length, steuer: (a.steuer || []).length + (c.steuer || []).length, ibn: !!p && F.ibnArt(p.art),
+  const rd = ringDaten(a, besitzer, besitzer ? c.entwurf : null);
+  return { ringe: rd.T.length > 0, ringeText: rd.text, ringeGrund: rd.grund, gruppen: Object.keys(c.entwurf?.gruppen || {}).length || F.gruppenVon(a).length, steuer: (a.steuer || []).length + (c.steuer || []).length, ibn: !!p && F.ibnArt(p.art),
     messpunkte: (c.messpunkte || []).length, uebergabe: E.some(e => e.art === 'uebergabe'), unterweisung: E.some(e => e.art === 'unterweisung'), abnahme: E.some(e => e.art === 'abnahme' || e.art === 'sv'),
     maengel: liste('mangel', m => m.anlage === a.id && F.istOffen(m)).length };
 }
 A.dkErzeugen = el => {
-  const { a, p, kontext } = DOK_KONTEXT, c = kontext();
-  const d = D.dokumentAusDaten(el.dataset.art, a, c.entwurf, p, c);
+  const { a, p, daten, kontext } = DOK_KONTEXT, c = kontext();
+  const d = D.dokumentAusDaten(el.dataset.art, a, c.entwurf, daten, c);
   const id = speichere('dokument', null, { anlage: a.id, pruefung: p?.id || '', ...d, zeit: jetztIso(), von: S.benutzer.name });
   location.hash = `#/dokument/${id}`;
 };
 /** „Anlagendokumentation erstellen“ (B7): alle Dokumente mit Daten in einem Zug; nicht fertiggestellte Entwürfe werden aktualisiert, fertige und unterschriebene bleiben */
 A.dkAlle = async () => {
-  const { a, p, kontext } = DOK_KONTEXT, c = kontext(), info = quellenInfo(a, p, c), L = dokumenteVon(a.id, p?.id || ''), neu = [], akt = [], fehlt = [];
+  const { a, p, daten, kontext } = DOK_KONTEXT, c = kontext(), info = quellenInfo(a, daten, c, p), L = dokumenteVon(a.id, p?.id || ''), neu = [], akt = [], fehlt = [];
   const ARTEN = Object.keys(D.ARTEN).filter(k => !['frei', 'blockschaltbild'].includes(k));
   const neuesteVon = k => DS.standListe(L.filter(d => d.art === k))[0]?.neuester;
   const hand = ARTEN.map(k => [k, neuesteVon(k)]).filter(([k, st]) => st?.vonHand && !st.fertig && !Object.keys(st.unterschriften || {}).length && DS.quellen(k, info).ok);
@@ -74,7 +84,7 @@ A.dkAlle = async () => {
   }
   for (const k of ARTEN) {
     const q = DS.quellen(k, info); if (!q.ok) { fehlt.push(`${D.ARTEN[k]}: ${q.grund}`); continue; }
-    const st = DS.standListe(L.filter(d => d.art === k))[0]?.neuester, d = D.dokumentAusDaten(k, a, c.entwurf, p, c);
+    const st = DS.standListe(L.filter(d => d.art === k))[0]?.neuester, d = D.dokumentAusDaten(k, a, c.entwurf, daten, c);
     if (st && (st.fertig || Object.keys(st.unterschriften || {}).length)) continue;
     if (st && st.vonHand && behalten) continue;
     if (st) { speichere('dokument', st.id, { kopf: d.kopf, bloecke: d.bloecke, zeit: jetztIso(), vonHand: null }); akt.push(D.ARTEN[k]); }
@@ -103,11 +113,12 @@ A.dkVorlage = async () => {
   } catch (e) { toast('Die Vorlage konnte nicht gelesen werden: ' + e.message, 'fehler'); }
 };
 A.dkBsb = async el => {
-  const { a, p, kontext } = DOK_KONTEXT, c = kontext(), M = await import('./bsbeditor.js'), art = el.dataset.art;
+  const { a, p, kontext } = DOK_KONTEXT, c = kontext(), M = await import('./bsbeditor.js'), art = el.dataset.art;   // an der Anlage: p = null, Daten der Anlage
   let o = {};
   if (art === 'zentrale') { o = await dialog('Blockschaltbild Zentrale/Peripherie', felder([['fibs', 'FAT, FBF und Prüfmelder', 'wahl', { werte: [['gruppe', 'als Gruppe FIBS'], ['einzeln', 'als einzelne Geräte']], pflicht: true }], ['cat7', 'Netzwerkleitung (Cat. 7)', 'check'], ['pa', 'Potentialausgleich', 'check']], { fibs: 'gruppe' }, 'bo-'), { okText: 'Erzeugen', beiOk: d => lesen(d) }); if (!o) return; }
   // Ringe, Netzwerk und Bedienteile entstehen ohne Rückfrage (Liste 12.12.2026) und werden im Editor angepasst
-  const id = M.bsbErzeugen(a, p, c.kopf, art, o); location.hash = `#/dokument/${id}`;
+  const rd = ringDaten(a, p, p ? c.entwurf : null);
+  const id = M.bsbErzeugen(a, p, c.kopf, art, { ...o, teilnehmer: rd.T, entwurf: c.entwurf }); location.hash = `#/dokument/${id}`;
 };
 A.dkPdfAnsehen = async el => { const u = await dateiUrl(el.dataset.id); if (u) window.open(u, '_blank'); };
 
