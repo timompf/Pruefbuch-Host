@@ -38,4 +38,10 @@ ok(JSON.stringify(RA.herkunft('', { anlage: 'a1', reiter: 'plaene' })) === JSON.
 ok(RA.herkunft('', { anlage: 'a1', pruefung: 'p1', reiter: 'dokumentation' }).zurueck === '#/ibn/p1/dokumentation' && RA.herkunft(undefined, { anlage: 'a1', reiter: 'dokumente' }).zurueck === '#/anlage/a1/dokumente', 'herkunft: Dokument eines Vorgangs bzw. der Anlage');
 ok(RA.herkunft('javascript:alert(1)', { anlage: 'a1', reiter: 'plaene' }).zurueck === '#/anlage/a1/plaene' && RA.herkunft('#/auftrag/au1/plaene', {}).art === 'auftrag', 'herkunft: nur eigene Adressen; Auftrag erkannt');
 
+// E2 – Felder statt Komma-Listen: keine Eingabe der Oberfläche verlangt mehr eine durch Komma oder Semikolon getrennte Liste (Kommentare und „Aus Text einfügen“ zählen nicht)
+{ const fs = await import('fs'), V = new URL('../web/js/', import.meta.url).pathname, funde = [];
+  for (const f of fs.readdirSync(V).filter(x => x.endsWith('.js'))) fs.readFileSync(V + f, 'utf8').split('\n').forEach((z, i) => { const c = z.replace(/^\s*(\/\/|\/?\*).*$/, '').replace(/\s\/\/ .*$/, '').replace(/\/\*.*?\*\//g, '');
+    if (/(mit|durch) Komma|Komma(?: oder [A-Za-zäöü]+)? getrennt|getrennt durch Komma|durch Semikolon|mit Semikolon/i.test(c) && !/Aus Text einfügen|kl-text/.test(c) && !/Neu in \d/.test(c)) funde.push(`${f}:${i + 1}`); });
+  ok(funde.length === 0, 'keine Eingabe verlangt eine Trennzeichen-Liste: ' + funde.join(', ')); }
+
 console.log(`liste1312_test: ${n} Prüfungen bestanden`);

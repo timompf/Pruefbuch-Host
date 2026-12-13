@@ -423,6 +423,42 @@ try:
             L.pruefe("60" in pg.inner_text('.mpliste tr[data-mp="%s"]' % mp1) and "nicht bestanden" in pg.inner_text('.mpliste tr[data-mp="%s"]' % mp1), "Reiter Schallmessung zeigt denselben Wert und die Bewertung")
             pg.goto(U.host + "/#/plan/" + PM); pg.wait_for_selector("#mess-tabelle tr[data-mt]")
             L.pruefe(pg.locator("#mess-tabelle tr[data-mt]").count() == 1 and pg.input_value('#mess-tabelle tr[data-mt] [data-f="alarm"]') == "60", "geöffneter Plan: nur die Messpunkte dieses Plans, mit dem Wert der Messliste", pg.locator("#mess-tabelle tr[data-mt]").count())
+        if teil("felder"):
+            # E2 – Felder statt Komma-Listen: Unterschriftenblock, Wiki-Schlagworte, Simulation der Steuermatrix (Kontrollliste: tests/browser_kontrollliste.py)
+            dk = speichere(pg, "dokument", None, {"anlage": "a1", "titel": "Übergabe", "art": "frei", "bloecke": [{"art": "unterschrift", "rollen": ["Errichter", "Betreiber"]}]})
+            pg.goto(U.host + "/#/dokument/" + dk); pg.wait_for_selector('#dk-bloecke [data-c="dkRolle"]')
+            R_ = '#dk-bloecke [data-c="dkRolle"]'
+            L.pruefe([pg.locator(R_).nth(i).input_value() for i in range(pg.locator(R_).count())] == ["Errichter", "Betreiber"] and pg.locator('#dk-bloecke [title*="Komma"]').count() == 0, "Unterschriftenblock: je Rolle ein Feld, kein Hinweis auf Komma")
+            pg.click('#dk-bloecke [data-a="dkRollePlus"]'); pg.wait_for_selector(R_ + " >> nth=2"); pg.locator(R_).nth(2).fill("Prüfer"); pg.locator(R_).nth(2).dispatch_event("change"); pg.wait_for_timeout(300)
+            L.pruefe(hol(pg, dk)["bloecke"][0]["rollen"] == ["Errichter", "Betreiber", "Prüfer"], "＋ fügt eine Rolle hinzu", hol(pg, dk)["bloecke"][0]["rollen"])
+            pg.locator('#dk-bloecke [data-a="dkRolleWeg"]').first.click(); pg.wait_for_timeout(300)
+            L.pruefe(hol(pg, dk)["bloecke"][0]["rollen"] == ["Betreiber", "Prüfer"], "× entfernt eine Rolle", hol(pg, dk)["bloecke"][0]["rollen"])
+            # Tabellenblock eines Dokuments: Zellen als Felder statt einer mit „;“ getrennten Textliste (Fund des Suchlaufs)
+            dt = speichere(pg, "dokument", None, {"anlage": "a1", "titel": "Liste", "art": "frei", "bloecke": [{"art": "tabelle", "kopf": ["Pos.", "Gerät"], "zeilen": [["1", "FBF"]]}]})
+            pg.goto(U.host + "/#/dokument/" + dt); pg.wait_for_selector('#dk-bloecke [data-c="dkZelle"]')
+            L.pruefe(pg.locator('#dk-bloecke textarea[data-c="dkTabelle"]').count() == 0 and pg.locator('#dk-bloecke [data-c="dkZelle"]').count() == 4, "Tabellenblock: je Zelle ein Feld")
+            pg.click('#dk-bloecke [data-a="dkZeilePlus"]'); pg.wait_for_selector('#dk-bloecke [data-c="dkZelle"][data-r="1"]'); pg.fill('#dk-bloecke [data-c="dkZelle"][data-r="1"][data-s="0"]', "2"); pg.press('#dk-bloecke [data-c="dkZelle"][data-r="1"][data-s="0"]', "Tab")
+            pg.keyboard.type("FAT; mit Semikolon"); pg.keyboard.press("Tab"); pg.wait_for_timeout(300)
+            pg.click('#dk-bloecke [data-a="dkSpaltePlus"]'); pg.wait_for_selector('#dk-bloecke [data-c="dkZelle"][data-r="-1"][data-s="2"]'); pg.fill('#dk-bloecke [data-c="dkZelle"][data-r="-1"][data-s="2"]', "Ort"); pg.dispatch_event('#dk-bloecke [data-c="dkZelle"][data-r="-1"][data-s="2"]', "change"); pg.wait_for_timeout(300)
+            tb = hol(pg, dt)["bloecke"][0]
+            L.pruefe(tb["kopf"] == ["Pos.", "Gerät", "Ort"] and tb["zeilen"] == [["1", "FBF", ""], ["2", "FAT; mit Semikolon", ""]], "＋ Zeile, Tab von Zelle zu Zelle, ＋ Spalte; ein Semikolon im Text bleibt Text", tb)
+            pg.locator('#dk-bloecke [data-a="dkZeileWeg"]').first.click(); pg.wait_for_timeout(300)
+            L.pruefe(hol(pg, dt)["bloecke"][0]["zeilen"] == [["2", "FAT; mit Semikolon", ""]], "× entfernt die Zeile")
+            pg.goto(U.host + "/#/wiki"); pg.wait_for_selector('[data-a="wkNeu"]'); pg.click('[data-a="wkNeu"]'); pg.wait_for_selector("dialog[open] #f-titel")
+            mf = 'dialog[open] [data-mehrfach="schlagworte"]'
+            L.pruefe(pg.locator(mf + " input").count() == 1 and "Komma" not in pg.inner_text("dialog[open]"), "Wiki: Schlagworte als einzelne Felder, kein Hinweis auf Komma")
+            pg.fill("dialog[open] #f-titel", "Testartikel Felder"); pg.locator(mf + " input").first.fill("Rauchmelder"); pg.click(mf + " [data-mfplus]"); pg.locator(mf + " input").nth(1).fill("DIN 14675"); pg.click(mf + " [data-mfplus]")
+            pg.fill("dialog[open] #wk-inhalt", "Ein Inhalt mit mehr als zwanzig Zeichen für den Test."); ok(pg); pg.wait_for_timeout(500)
+            art = [x for x in liste(pg, "wiki") if x.get("titel") == "Testartikel Felder"] or [x for x in pg.evaluate("async () => (await import('./js/wiki.js')).artikelAlle ? (await import('./js/wiki.js')).artikelAlle() : []") if x.get("titel") == "Testartikel Felder"]
+            L.pruefe(art and art[0]["schlagworte"] == ["Rauchmelder", "DIN 14675"], "Schlagworte als Liste gespeichert, leere Felder zählen nicht", art[:1])
+            speichere(pg, "anlage", "a1", {"matrix": {"s1": [1, 2]}, "steuer": [{"id": "s1", "gruppe": "Aufzug", "art": "Aufzug", "bed": {"art": "und"}}]})
+            pg.goto(U.host + "/#/anlage/a1/technik/steuermatrix"); pg.wait_for_selector("#mx-sim .sim-zeile")
+            L.pruefe(pg.locator('[data-i="mxSim"]').count() == 0 and pg.locator("#mx-sim .sim-zeile select").first.evaluate("e => e.tagName") == "SELECT" and "MG 1=2" not in pg.locator("#mx-sim").inner_html(), "Auslösung simulieren: Zeilen „Meldegruppe · Zahl der Melder“ statt Texteingabe")
+            pg.locator("#mx-sim .sim-zeile select").first.select_option("1"); pg.wait_for_timeout(200); e1 = pg.inner_text("#mx-simerg")
+            pg.click('#mx-sim [data-a="simPlus"]'); pg.locator("#mx-sim .sim-zeile select").nth(1).select_option("2"); pg.wait_for_timeout(200); e2 = pg.inner_text("#mx-simerg")
+            L.pruefe("Keine Steuerung löst aus" in e1 and "Aufzug" in e2 and "Lösen aus" in e2, "UND-Verknüpfung: erst mit beiden Meldegruppen löst die Steuerung aus", [e1, e2])
+            pg.locator('#mx-sim [data-a="simWeg"]').nth(1).click(); pg.wait_for_timeout(200)
+            L.pruefe(pg.locator("#mx-sim .sim-zeile").count() == 1 and "Keine Steuerung löst aus" in pg.inner_text("#mx-simerg"), "× entfernt die Zeile, das Ergebnis folgt")
         if teil("einstellungen"):
             # Bilder „einstellungen 1 / 2“ (To-Do 13.12.2026): Die Listen der Symbol-Einstellungen dürfen nicht rücken, wenn ein Symbol mit längerem Namen gewählt wird
             pg.goto(U.host + "/#/einstellungen/listen"); pg.wait_for_selector("#le-s #le-sg"); pg.select_option("#le-sg", index=3); pg.wait_for_timeout(200)

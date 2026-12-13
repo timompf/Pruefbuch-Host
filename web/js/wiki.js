@@ -93,12 +93,12 @@ A.wkDruck = () => window.print();
 
 // ---------- Bearbeiten, Vorschlagen, Versionen
 async function editor(a) {
-  const K = kategorien(), neu = !a, w = a ? { ...a, schlagworte: (a.schlagworte || []).join(', '), quellen: (a.quellen || []).map(q => [q.titel, q.stelle].filter(Boolean).join(' | ')).join('\n') } : { kategorie: WK.kat || K[0]?.id };
+  const K = kategorien(), neu = !a, w = a ? { ...a, schlagworte: a.schlagworte || [], quellen: (a.quellen || []).map(q => [q.titel, q.stelle].filter(Boolean).join(' | ')).join('\n') } : { kategorie: WK.kat || K[0]?.id };
   const punkte = Object.entries(F.KAT.typen).flatMap(([t, ty]) => ty.bloecke.flatMap(b => b.punkte.map(p => ({ t, id: p.id, n: p.n, typ: ty.kurz || t }))));
   const gewaehlt = new Set((a?.bezug || []).filter(b => b.punkt).map(b => b.typ + '|' + b.punkt));
   const vorschlag = !darfBearbeiten();
   const ok = await dialog(neu ? (vorschlag ? 'Neuen Artikel vorschlagen' : 'Neuer Artikel') : (vorschlag ? 'Änderung vorschlagen' : 'Artikel bearbeiten'), `<div class="raster">${felder([['titel', 'Titel', 'text', { pflicht: true, max: 150 }], ['kategorie', 'Kategorie', 'wahl', { werte: K.map(k => [k.id, k.name]), pflicht: true }],
-    ['schlagworte', 'Schlagworte (mit Komma getrennt)', 'text', { max: 400 }]], w)}
+    ['schlagworte', 'Schlagworte', 'mehrfach', { max: 60, platz: 'Schlagwort' }]], w)}
     <label class="feld breit"><span>Inhalt (Markdown: ## Überschrift, **fett**, - Liste, | Tabelle |, [[artikel-id]] verlinkt einen Artikel)</span><textarea id="wk-inhalt" rows="16" maxlength="60000">${esc(w.inhalt || '')}</textarea></label>
     ${felder([['quellen', 'Quellen (je Zeile: Titel | Stelle)', 'textlang', { zeilen: 3 }], ...(vorschlag ? [['kommentar', 'Kommentar zum Vorschlag', 'text', { max: 300 }]] : [['kommentar', 'Kommentar zur Änderung (Verlauf)', 'text', { max: 300 }]])], w)}
     <details class="breit"><summary>Zuordnung zu Prüfpunkten (${gewaehlt.size})</summary><input type="search" placeholder="Prüfpunkt suchen …" id="wk-psuche"><div class="wkpunkte">${punkte.map(p => `<label class="check" data-pn="${esc(klein(p.n + ' ' + p.typ))}"><input type="checkbox" data-wkp="${p.t}|${p.id}" ${gewaehlt.has(p.t + '|' + p.id) ? 'checked' : ''}> <small class="mut">${esc(p.typ)}</small> ${esc(p.n)}</label>`).join('')}</div></details></div>
@@ -106,7 +106,7 @@ async function editor(a) {
     breit: true, okText: vorschlag ? 'Vorschlag senden' : 'Speichern', beiOk: d => {
       pflicht(d); const x = lesen(d), inhalt = $('#wk-inhalt', d).value.trim(); if (inhalt.length < 20) throw new Error('Bitte einen Inhalt schreiben.');
       const bezug = [...d.querySelectorAll('[data-wkp]:checked')].map(c => { const [t, id] = c.dataset.wkp.split('|'); return { typ: t, punkt: id, name: punkte.find(p => p.id === id && p.t === t)?.n }; }).concat((a?.bezug || []).filter(b => b.schritt));
-      const daten = { titel: x.titel, kategorie: x.kategorie, schlagworte: x.schlagworte.split(',').map(s => s.trim()).filter(Boolean), inhalt, quellen: x.quellen.split(/\r?\n/).filter(s => s.trim()).map(s => { const [titel, stelle] = s.split('|').map(t => t.trim()); return { titel, stelle: stelle || '' }; }), bezug };
+      const daten = { titel: x.titel, kategorie: x.kategorie, schlagworte: [...new Set(x.schlagworte)].slice(0, 30), inhalt, quellen: x.quellen.split(/\r?\n/).filter(s => s.trim()).map(s => { const [titel, stelle] = s.split('|').map(t => t.trim()); return { titel, stelle: stelle || '' }; }), bezug };
       if (vorschlag) { speichere('wikivorschlag', null, { artikel: a?.id || null, typ: neu ? 'neu' : 'aenderung', daten, kommentar: x.kommentar, von: S.benutzer.name, datum: jetztIso(), status: 'offen' }); return 'vorschlag'; }
       return artikelSpeichern(a, daten, x.kommentar);
     }

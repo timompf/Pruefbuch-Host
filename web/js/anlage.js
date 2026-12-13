@@ -526,7 +526,7 @@ function matrix(c, a) {
     <div class="werkzeug"><input type="search" id="mx-mg" placeholder="Meldegruppen: Nummern (1-20) oder Text" value="${esc(MXF.mg)}" data-i="mxMg" aria-label="Meldegruppen filtern">
     <input type="search" id="mx-st" placeholder="Steuergruppe oder Art" value="${esc(MXF.st)}" data-i="mxSt" aria-label="Steuergruppen filtern">
     <label class="check"><input type="checkbox" data-c="mxNur" ${MXF.nur ? 'checked' : ''}> nur Gruppen mit Zuordnung</label>
-    <input type="search" placeholder="Auslösung simulieren: z. B. MG 1=2, MG 5" data-i="mxSim" aria-label="Auslösung simulieren" style="min-width:18rem"><span id="mx-simerg"></span><small class="mut">${GF.length} von ${G.length} Gruppen · ${SF.length} von ${S_.length} Steuergruppen</small></div>
+    <span class="simfeld" id="mx-sim"><b>Auslösung simulieren</b>${SIM.map((z, i) => `<span class="sim-zeile"><select data-c="simMg" data-i="${i}" aria-label="Meldegruppe"><option value="">– Meldegruppe –</option>${G.map(g => `<option value="${g.mg}" ${+z.mg === g.mg ? 'selected' : ''}>MG ${g.mg}${g.text ? ' – ' + esc(g.text) : ''}</option>`).join('')}</select><input type="number" min="1" max="99" value="${z.n}" data-c="simN" data-i="${i}" aria-label="Zahl der ausgelösten Melder" title="Zahl der ausgelösten Melder"><button type="button" class="b mini ohnerand" data-a="simWeg" data-i="${i}" title="Zeile entfernen" aria-label="Zeile entfernen">×</button></span>`).join('')}<button type="button" class="b klein" data-a="simPlus" title="weitere Meldegruppe auslösen">＋ Zeile</button></span><span id="mx-simerg">${simText(a)}</span><small class="mut">${GF.length} von ${G.length} Gruppen · ${SF.length} von ${S_.length} Steuergruppen</small></div>
     <div class="tabelle-rahmen"><table class="matrix"><thead><tr><th>MG</th><th>Text</th>${SF.map(s => `<th class="senkrecht" title="${esc(s.art || '')}${s.bed ? ' – ' + bedText(s.bed) : ''}"><button class="mxkopf" ${ed ? `data-a="matrixBed" data-s="${s.id}"` : 'disabled'}><span>${esc(s.gruppe)}</span>${s.bed && s.bed.art !== 'oder' ? `<b class="marke gelb">${esc(bedKurz(s.bed))}</b>` : ''}${s.bed?.art === 'kausn' && (M[s.id] || []).length && (s.bed.k || 2) > (M[s.id] || []).length ? '<b class="marke rot" title="k ist größer als die Zahl der zugeordneten Meldegruppen – löst nie aus">⚠</b>' : ''}</button></th>`).join('')}</tr></thead><tbody>
     ${GF.map(g => `<tr><th>${g.mg}</th><td class="text">${esc(g.text || '')}</td>${SF.map(s => { const an = (M[s.id] || []).includes(g.mg); return `<td><button class="mz ${an ? 'an' : ''}" ${ed ? `data-a="matrixKlick" data-s="${s.id}" data-mg="${g.mg}"` : 'disabled'} aria-label="MG ${g.mg} → ${esc(s.gruppe)}" aria-pressed="${an}">${an ? '●' : ''}</button></td>`; }).join('')}</tr>`).join('')}
     <tr class="summe"><th></th><td>alle</td>${SF.map(s => `<td>${ed ? `<button class="b mini" data-a="matrixAlle" data-s="${s.id}">${(M[s.id] || []).length === G.length ? '− keine' : '＋ alle'}</button>` : ''}</td>`).join('')}</tr></tbody></table></div>`;
@@ -545,8 +545,12 @@ A.matrixBed = async el => {
   });
   if (ok) UI.neuZeichnen();
 };
+/** Zeilen der Simulation (Liste 13.12.2026: Meldegruppe und Zahl der Melder als Felder statt einer Texteingabe) */
+let SIM = [{ mg: '', n: 1 }];
+/** eingabe: Zeilen [{ mg, n }] oder – wie bisher – Text „MG 1=2, MG 5“ */
 export function simulieren(a, eingabe) {
-  const ausg = {}; for (const t of String(eingabe).split(/[,;]+/)) { const m = t.trim().match(/^(?:mg\s*)?(\d+)\s*(?:[=:x×]\s*(\d+))?$/i); if (m) ausg[+m[1]] = (ausg[+m[1]] || 0) + (+m[2] || 1); }
+  const ausg = {}; if (Array.isArray(eingabe)) { for (const z of eingabe) { const mg = parseInt(z?.mg, 10); if (mg >= 1) ausg[mg] = (ausg[mg] || 0) + Math.max(1, parseInt(z.n, 10) || 1); } }
+  else for (const t of String(eingabe).split(/[,;]+/)) { const m = t.trim().match(/^(?:mg\s*)?(\d+)\s*(?:[=:x×]\s*(\d+))?$/i); if (m) ausg[+m[1]] = (ausg[+m[1]] || 0) + (+m[2] || 1); }
   const M = a.matrix || {};
   return (a.steuer || []).map(s => {
     const G = M[s.id] || [], b = s.bed || { art: 'oder' }, akt = G.filter(g => ausg[g] >= 1);
@@ -555,8 +559,13 @@ export function simulieren(a, eingabe) {
     return { s, ja, akt, unerfuellbar };
   });
 }
-A.mxSim = el => { const a = hol(AID), R = simulieren(a, el.value), z = $('#mx-simerg'); if (!z) return; const an = R.filter(r => r.ja);
-  z.innerHTML = el.value.trim() ? (an.length ? `<b>Lösen aus:</b> ${an.map(r => `${esc(r.s.gruppe)}${r.s.bed?.verz ? ` (nach ${r.s.bed.verz} s)` : ''}`).join(', ')}` : '<b>Keine Steuerung löst aus.</b>') + (R.filter(r => !r.ja && r.akt.length).length ? `<br><small class="mut">Teilweise erfüllt: ${R.filter(r => !r.ja && r.akt.length).map(r => `${esc(r.s.gruppe)} (${bedKurz(r.s.bed || {}) || 'ODER'})`).join(', ')}</small>` : '') : ''; };
+function simText(a) { const E = SIM.filter(z => z.mg !== '' && z.mg != null); if (!E.length) return ''; const R = simulieren(a, E), an = R.filter(r => r.ja), teil = R.filter(r => !r.ja && r.akt.length);
+  return (an.length ? `<b>Lösen aus:</b> ${an.map(r => `${esc(r.s.gruppe)}${r.s.bed?.verz ? ` (nach ${r.s.bed.verz} s)` : ''}`).join(', ')}` : '<b>Keine Steuerung löst aus.</b>') + (teil.length ? `<br><small class="mut">Teilweise erfüllt: ${teil.map(r => `${esc(r.s.gruppe)} (${bedKurz(r.s.bed || {}) || 'ODER'})`).join(', ')}</small>` : ''); }
+const simZeigen = () => { const z = $('#mx-simerg'); if (z) z.innerHTML = simText(hol(AID)); };
+A.simMg = el => { SIM[+el.dataset.i].mg = el.value; simZeigen(); };
+A.simN = el => { SIM[+el.dataset.i].n = Math.max(1, Math.min(99, parseInt(el.value, 10) || 1)); simZeigen(); };
+A.simPlus = () => { SIM.push({ mg: '', n: 1 }); UI.neuZeichnen(); };
+A.simWeg = el => { SIM.splice(+el.dataset.i, 1); if (!SIM.length) SIM = [{ mg: '', n: 1 }]; UI.neuZeichnen(); };
 A.matrixKlick = el => {
   const a = hol(AID), M = { ...(a.matrix || {}) }, s = el.dataset.s, mg = +el.dataset.mg, l = new Set(M[s] || []);
   l.has(mg) ? l.delete(mg) : l.add(mg); M[s] = [...l].sort((x, y) => x - y); speichere('anlage', AID, { matrix: M });
