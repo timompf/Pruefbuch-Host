@@ -69,12 +69,16 @@ with sync_playwright() as p:
     pg.click(".seitenmenue >> text=Melderprüfung")
     pg.locator('[data-a="prGruppeOk"]').first.click()
     pg.locator('[data-k="2/1"]').click()
-    pg.locator('input[name=mkm][value=mangel]').check()
-    pg.locator('[data-k="2/2"]').click()
+    # seit 13.12.2026 ohne Vorauswahl: Mangel mit Beschreibung über das Menü (Rechtsklick), Mangel ohne Fenster über zwei Klicks
+    expect(pg.locator('input[name=mkm]')).to_have_count(0)
+    pg.locator('[data-k="2/2"]').click(button="right"); pg.locator('.kontextmenue [data-mm="e:mangel"]').click()
     d = pg.locator("dialog[open]")
     d.locator("#f-text").fill("Glas gebrochen")
     d.locator("button[value=ok]").click()
     expect(pg.locator('[data-k="2/2"]')).to_have_class(re.compile("mangel"))
+    pg.locator('[data-k="3/1"]').click(); expect(pg.locator('[data-k="3/1"]')).to_have_class(re.compile(r"\bok\b"))
+    pg.locator('[data-k="3/1"]').click(); expect(pg.locator('[data-k="3/1"]')).to_have_class(re.compile("mangel"))
+    expect(pg.locator("dialog[open]")).to_have_count(0)
     # Netzteile
     pg.click(".seitenmenue >> text=Netzteile und Akkus")
     for k, v in {"ul": "27,3", "ua": "26,1", "ir": "150", "ia": "600", "temp": "21"}.items():
@@ -92,7 +96,7 @@ with sync_playwright() as p:
     expect(pg.locator("iframe.protokoll")).to_be_visible()
     fr = pg.frame_locator("iframe.protokoll")
     expect(fr.locator("h1", has_text="Wartungsprotokoll")).to_be_visible()
-    expect(fr.locator("text=Glas gebrochen")).to_be_visible()
+    expect(fr.locator("text=Glas gebrochen").first).to_be_visible()      # seit 13.12.2026 auch in der Tabelle der Bemerkungen zur Melderprüfung
     pg.screenshot(path="/tmp/sb_protokoll.png", full_page=True)
     # Übersicht: Quartal grün
     pg.goto(URL + "/#/")
@@ -101,6 +105,7 @@ with sync_playwright() as p:
     # Mängel
     pg.goto(URL + "/#/maengel")                       # seit 1.5.3: weiter zu Listen › Offene Mängel
     expect(pg.locator("td", has_text="Glas gebrochen")).to_be_visible()
+    expect(pg.locator("td", has_text="MG 3 / Melder 1: Mangel bei der Wartung")).to_be_visible()   # per Klick eingetragen: der Mangel entsteht beim Abschließen
     m = pg.locator("table.liste tbody tr").count()
     # Abgleich abwarten
     time.sleep(2.5)

@@ -1,27 +1,58 @@
-// BMA Servicebuch – Menü an einem Melder der Melder-Matrix (seit 1.7.0, Spec 3): Langdruck (App) bzw. Rechtsklick (PC) öffnet
-// „Auf Plan zeigen · Mangel · Notiz“; ein einfacher Klick prüft weiterhin. Gilt in Inbetriebnahme und Wartung.
-import { $, esc, dialog, felder, lesen, pflicht, toast, jetztIso, heute, uid, UI } from './kern.js';
+// BMA Servicebuch – Menü an einem Melder der Melder-Matrix (seit 1.7.0, Spec 3): Langdruck (App) bzw. Rechtsklick (PC).
+// Auftrag vom 13.12.2026: In der Prüfung (Wartung, Inbetriebnahme, Meldertausch) stehen hier alle Ergebnisse – ein einfacher Klick schaltet nur
+// weiter (geprüft → Mangel → nicht möglich → offen) und öffnet kein Fenster. „Mangel …“ und „Prüfen nicht möglich …“ fragen im Menü nach einer
+// Beschreibung bzw. Bemerkung; „Bemerkung …“ ergänzt sie nachträglich. Dasselbe für die ganze Gruppe („⋯“ am Gruppenkopf oder Rechtsklick darauf).
+import { $$, esc, dialog, felder, lesen, pflicht, toast, jetztIso, heute, uid, UI } from './kern.js';
 import { S, hol, speichere } from './speicher.js';
 import * as F from './fach.js';
 
 const LANG = 500;
-let timer = null, unterdruecken = false, start = null;
+let timer = null, unterdruecken = false, start = null, zurueck = null;
 const zelle = el => el?.closest?.('.melder-matrix .mz[data-k]');
+const gkopf = el => el?.closest?.('#pr-matrix .mkopf, #ip-matrix .mkopf');
 const kontext = () => { const [seite, id] = (location.hash.replace(/^#\/?/, '') || '').split('/'); return { seite, pid: (id || '').split('?')[0], p: hol((id || '').split('?')[0]) }; };
-function menueZu() { document.querySelector('.kontextmenue')?.remove(); }
-function menueAuf(el, x, y) {
+const pruefbar = (p, el) => !!p?.anlage && p.status === 'laufend' && !!el.closest('#pr-matrix, #ip-matrix');
+function menueZu(fokus = false) { const m = document.querySelector('.kontextmenue'); if (!m) return; m.remove(); if (fokus) zurueck?.focus?.(); zurueck = null; }
+function zeigen(html, daten, el, x, y) {
   menueZu();
-  const k = el.dataset.k, m = document.createElement('div');
-  m.className = 'kontextmenue'; m.setAttribute('role', 'menu'); m.dataset.k = k;
-  m.innerHTML = `<small class="mut" style="padding:4px 12px">MG ${esc(k.replace('/', ' / Melder '))}</small><button type="button" data-mm="plan" role="menuitem">Auf Plan zeigen</button><button type="button" data-mm="mangel" role="menuitem">Mangel</button><button type="button" data-mm="notiz" role="menuitem">Notiz</button>`;
-  document.body.appendChild(m);
+  const m = document.createElement('div'); m.className = 'kontextmenue'; m.setAttribute('role', 'menu'); Object.assign(m.dataset, daten); m.innerHTML = html;
+  document.body.appendChild(m); zurueck = el;
+  if (!x && !y) { const q = el.getBoundingClientRect(); x = q.left + 8; y = q.bottom - 4; }   // Menütaste der Tastatur
   const r = m.getBoundingClientRect();
-  m.style.left = Math.min(x, innerWidth - r.width - 8) + 'px'; m.style.top = Math.min(y, innerHeight - r.height - 8) + 'px';
+  m.style.left = Math.max(8, Math.min(x, innerWidth - r.width - 8)) + 'px'; m.style.top = Math.max(8, Math.min(y, innerHeight - r.height - 8)) + 'px';
+  m.querySelector('button:not(:disabled)')?.focus({ preventScroll: true });
 }
-async function aktion(art, k) {
-  menueZu();
+const punkt = (mm, text, o = {}) => `<button type="button" data-mm="${mm}" role="${o.an === undefined ? 'menuitem' : 'menuitemradio'}"${o.an === undefined ? '' : ` aria-checked="${o.an ? 'true' : 'false'}"`}${o.aus ? ' disabled' : ''}>${text}</button>`;
+function menueAuf(el, x, y) {
+  const k = el.dataset.k, { seite, p } = kontext(); if (!p?.anlage) return false;
+  let h = `<small class="mut kopf">MG ${esc(k.replace('/', ' / Melder '))}</small>`;
+  if (pruefbar(p, el)) {
+    const e = (p['m_' + k.split('/')[0]] || {})[k.split('/')[1]] || {}, cur = e.e || '';
+    h += punkt('e:ok', '✓ geprüft', { an: cur === 'ok' }) + punkt('e:mangel', '✗ Mangel …', { an: cur === 'mangel' }) + punkt('e:pnm', '– Prüfen nicht möglich …', { an: cur === 'pnm' })
+      + (seite === 'ibn' ? '' : punkt('e:np', '– nicht prüfpflichtig', { an: cur === 'np' })) + punkt('e:', '○ offen (zurücksetzen)', { an: !cur })
+      + '<hr>' + punkt('bem', cur === 'mangel' ? 'Mangel beschreiben …' : e.bem ? 'Bemerkung ändern …' : 'Bemerkung …', { aus: !cur }) + (e.bem ? `<small class="mut bem">${esc(e.bem)}</small>` : '') + '<hr>';
+    h += punkt('plan', 'Auf Plan zeigen') + punkt('notiz', 'Notiz');
+  } else h += punkt('plan', 'Auf Plan zeigen') + punkt('mangel', 'Mangel') + punkt('notiz', 'Notiz');
+  zeigen(h, { k }, el, x, y); return true;
+}
+function gruppenMenue(el, x, y) {
+  const z = el.closest('.mzeile'), mg = z?.dataset.mg, { seite, p } = kontext(); if (!mg || !pruefbar(p, el)) return false;
+  const n = $$('.mz[data-k]', z).length, t = z.querySelector('.mkopf small')?.textContent || '';
+  zeigen(`<small class="mut kopf">MG ${esc(mg)}${t ? ' · ' + esc(t) : ''} · ${n} Melder</small>${punkt('g:ok', 'alle offenen: ✓ geprüft')}${punkt('g:mangel', 'ganze Gruppe: ✗ Mangel …')}${punkt('g:pnm', 'ganze Gruppe: Prüfen nicht möglich …')}${seite === 'ibn' ? '' : punkt('g:np', 'ganze Gruppe: nicht prüfpflichtig')}<hr>${punkt('g:', 'Gruppe zurücksetzen (offen) …')}`, { mg }, el, x, y);
+  return true;
+}
+async function aktion(art, daten) {
+  const quelle = zurueck; menueZu();
   const { seite, p } = kontext(); if (!p) return;
-  const aid = p.anlage, [mg, nr] = k.split('/').map(Number);
+  if (art.startsWith('g:')) {   // ganze Gruppe
+    const was = art.slice(2), mg = daten.mg;
+    if (was === 'ok') { document.querySelector(`.mzeile[data-mg="${CSS.escape(mg)}"] [data-a="prGruppeOk"], .mzeile[data-mg="${CSS.escape(mg)}"] [data-a="ibGruppeAlle"]`)?.click(); return; }
+    if (await (await import('./pruefung.js')).gruppeErgebnis(p.id, +mg, was)) UI.neuZeichnen();
+    return;
+  }
+  const k = daten.k, aid = p.anlage, [mg, nr] = k.split('/').map(Number);
+  if (art.startsWith('e:')) { if (await (await import('./pruefung.js')).melderErgebnis(p.id, k, art.slice(2), { mitDialog: true })) UI.neuZeichnen(); return; }
+  if (art === 'bem') { if (await (await import('./pruefung.js')).melderBemerkung(p.id, k)) UI.neuZeichnen(); return; }
   if (art === 'plan') {
     const PE = await import('./planeditor.js');
     if (seite === 'ibn') (await import('./ibn.js')).planKontext(PE, p);
@@ -31,24 +62,33 @@ async function aktion(art, k) {
   }
   if (art === 'mangel') { const { mangelDialog } = await import('./anlage.js'); if (await mangelDialog(aid, null, { pruefung: p.id, bezug: { typ: 'melder', mg, nr }, art: 'Defekt' })) UI.neuZeichnen(); return; }
   const t = await dialog(`Notiz zu MG ${mg} / Melder ${nr}`, `<div class="raster">${felder([['text', 'Notiz', 'textlang', { pflicht: true }]], {}, 'mn-')}</div>`, { beiOk: d => { pflicht(d); return lesen(d).text; } });
-  if (!t) return;
+  if (!t) { quelle?.focus?.(); return; }
   const text = `MG ${mg} / Melder ${nr}: ${t}`;
   if (seite === 'ibn') { const id = uid(); speichere('pruefung', p.id, { ['no_' + id]: { id, art: 'frei', text, ts: jetztIso(), von: S.benutzer.name } }); }
   else speichere('notiz', null, { anlage: aid, art: 'Notiz', text, datum: heute(), von: S.benutzer.name, pruefung: p.id });
   toast('Notiz gespeichert.'); UI.neuZeichnen();
 }
-document.addEventListener('contextmenu', e => { const el = zelle(e.target); if (!el) return; e.preventDefault(); menueAuf(el, e.clientX, e.clientY); });
+const auf = (ziel, x, y) => { const el = zelle(ziel); if (el) return menueAuf(el, x, y); const g = gkopf(ziel); return g ? gruppenMenue(g, x, y) : false; };
+document.addEventListener('contextmenu', e => { if (!zelle(e.target) && !gkopf(e.target)) return; if (auf(e.target, e.clientX, e.clientY)) e.preventDefault(); });
 document.addEventListener('pointerdown', e => {
   const mm = e.target.closest?.('.kontextmenue'); if (!mm) menueZu();
-  const el = zelle(e.target); if (!el || e.pointerType === 'mouse') return;
-  start = { x: e.clientX, y: e.clientY }; clearTimeout(timer);
-  timer = setTimeout(() => { unterdruecken = true; menueAuf(el, start.x, start.y); }, LANG);
+  if (e.pointerType === 'mouse' || (!zelle(e.target) && !gkopf(e.target)) || e.target.closest?.('.mkopf .b')) return;
+  const ziel = e.target; start = { x: e.clientX, y: e.clientY }; clearTimeout(timer);
+  timer = setTimeout(() => { if (auf(ziel, start.x, start.y)) unterdruecken = true; }, LANG);
 });
 document.addEventListener('pointermove', e => { if (start && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 10) { clearTimeout(timer); start = null; } });
 document.addEventListener('pointerup', () => { clearTimeout(timer); start = null; });
 document.addEventListener('pointercancel', () => { clearTimeout(timer); start = null; });
+document.addEventListener('keydown', e => {
+  const m = document.querySelector('.kontextmenue'); if (!m) return;
+  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); menueZu(true); return; }
+  if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+  const B = [...m.querySelectorAll('button:not(:disabled)')], i = B.indexOf(document.activeElement); e.preventDefault();
+  B[(i + (e.key === 'ArrowDown' ? 1 : B.length - 1)) % B.length]?.focus();
+}, true);
 document.addEventListener('click', e => {
-  const b = e.target.closest?.('[data-mm]'); if (b) { e.preventDefault(); e.stopImmediatePropagation(); aktion(b.dataset.mm, b.closest('.kontextmenue').dataset.k); return; }
-  if (unterdruecken && zelle(e.target)) { e.preventDefault(); e.stopImmediatePropagation(); }      // Langdruck: der Klick danach prüft nicht
+  const b = e.target.closest?.('[data-mm]'); if (b) { e.preventDefault(); e.stopImmediatePropagation(); aktion(b.dataset.mm, { ...b.closest('.kontextmenue').dataset }); return; }
+  const g = e.target.closest?.('.mkopf [data-gm]'); if (g) { e.preventDefault(); e.stopImmediatePropagation(); const r = g.getBoundingClientRect(); gruppenMenue(g, r.left, r.bottom + 2); return; }
+  if (unterdruecken && (zelle(e.target) || gkopf(e.target))) { e.preventDefault(); e.stopImmediatePropagation(); }      // Langdruck: der Klick danach prüft nicht
   unterdruecken = false;
 }, true);
