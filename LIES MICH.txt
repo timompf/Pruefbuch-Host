@@ -1,4 +1,4 @@
-BMA Servicebuch – Version 1.11.0
+BMA Servicebuch – Version 1.12.0
 ================================
 
 Neu aufgebaute Zusammenführung von „BMA Prüfbuch“ (Server-Hosting V 0.0.9.7 / Version 97) und
@@ -120,6 +120,22 @@ Neu in Version 1.3 (die zuvor weggelassenen Funktionen beider Programme, Importe
   Ansprechpartner mit Vor- und Nachname, Designs je Gerät, „Abgleich per Datei“ für Geräte ohne Netz,
   verschlüsselte Sicherungen.
 
+
+Neu in Version 1.12.0 (Melderprüfung, Liste vom 12.12.2026 – 13.12.2026)
+- Melderprüfung (Wartung, Inbetriebnahme, Meldertausch): ein Klick schaltet geprüft → Mangel → nicht möglich → offen, ohne
+  Fenster; Rechtsklick (am Handy lange drücken) öffnet das Menü mit allen Ergebnissen, Bemerkung, Plan und Notiz, „⋯“ am
+  Gruppenkopf gilt für die ganze Gruppe. Mangel per Klick entsteht beim Abschließen. Melder mit dem Symbol ihres Typs,
+  Filter (Gruppe, Melder, Typ, Ort, Stand, Primärleitung) und Zusammenfassungen nach Meldertyp und Primärleitung.
+- Inbetriebnahme: Energieversorgung und Netzteile auf einer Seite, Tabulator durch alle Felder, Anlage mit Unterreitern,
+  Entwurf per Klick (in Umbau → getauscht → zurück) und Menü; Bereiche als Baum mit Geräten und Notizen.
+- Meldegruppen und Melder ohne Komma-Listen: Melder als Knöpfe und „von – bis“, mehrere Gruppen als Tabelle, Sammelaktionen;
+  Meldegruppen am Bereich und „In Inbetriebnahme holen“ zum Antippen. Lage am Melder nur noch ZD/ZB.
+- Pläne: Symbole in Gruppen mit eigener Ordnung (Einstellungen › Auswahllisten › Symbole), Messpunkte mit Messwerten,
+  Planstände mit Revisionsnummer.
+- Blockschaltbild: Zentrale/Peripherie und Ringe getrennt, keine Kreuzungen und überlappenden Schriften, zusätzliche Kabel als
+  Pfeil mit Kommentar; Netzwerk und Bedienteile im Editor.
+- Dokumentation: Ablage beim Auftragsabschluss (Rückfrage zum Fertigstellen), Schallmessprotokoll mit Prüfpunkten,
+  Protokolle mit zusammengefassten Meldegruppen und Bemerkungen zur Melderprüfung.
 
 Neu in Version 1.11.0 (Blockschaltbild, Plan-Editor, Layout – 11./12.12.2026)
 - Blockschaltbild in Blattform (wie die Vorlage) aus den importierten Anlagendaten: Blatt „Allgemein“ mit Zentrale(n) und

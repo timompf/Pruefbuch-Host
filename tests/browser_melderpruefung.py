@@ -1,6 +1,6 @@
 """Browsertest – Melderprüfung (Auftrag vom 13.12.2026): Klickfolge ohne Vorauswahl, Menü mit Ergebnissen und Bemerkung,
 ganze Gruppen, Symbole in der Melder-Matrix, Filter und Zusammenfassungen.
-Aufruf: python tests/browser_melderpruefung.py [wartung|gruppe|filter|ibn|anlage]"""
+Aufruf: python tests/browser_melderpruefung.py [wartung|gruppe|filter|ibn|entwurf|anlage]"""
 import sys, os, re
 from playwright.sync_api import sync_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -157,6 +157,34 @@ try:
             L.pruefe(pg.locator("#mx-auswertung table.mx-tab").count() == 2 and "früher im Jahr" not in pg.inner_text("#mx-auswertung") and pg.locator("#mx-filter").count() == 1, "Inbetriebnahme: Filter und Zusammenfassung (ohne Spalte „früher im Jahr“)")
             html = pg.evaluate("async id => { const P = await import('./js/protokoll.js'), S = await import('./js/speicher.js'); return P.ibnHtml(S.hol(id)); }", pid)
             L.pruefe("Decke noch offen" in html and "Prüfung der Melder – Bemerkungen" in html, "Inbetriebnahmeprotokoll nennt die Bemerkungen")
+        if TEIL in ("alle", "entwurf"):
+            # Antwort vom 13.12.2026: auch im Entwurf (Inbetriebnahme › Anlage) Klickfolge und Menü statt Vorauswahl
+            pg.goto(U.host + "/#/anlage/a1"); pid = ibn_starten(pg)
+            pg.goto(U.host + "/#/ibn/%s/anlage" % pid); pg.wait_for_selector("#ia-matrix .mz")
+            st = lambda k: zelle(pg, k).get_attribute("data-status")
+            L.pruefe(pg.locator('input[name="iam"]').count() == 0 and "Klick auf einen Melder:" not in pg.inner_text("#haupt") and "getauscht" in pg.inner_text("#ia-hinweis"), "Entwurf: keine Vorauswahl mehr, Hinweis auf Klickfolge")
+            folge = []
+            for _ in range(3):
+                zelle(pg, "1/1").click(); pg.wait_for_timeout(250); folge.append(st("1/1"))
+            L.pruefe(folge == ["umbau", "getauscht", "bestand"] and pg.locator("dialog[open]").count() == 0, "Klick: in Umbau → getauscht → zurück in den Bestand", folge)
+            menue(pg, "1/2", "s:getauscht"); pg.wait_for_timeout(250)
+            L.pruefe(st("1/2") == "getauscht", "Menü: „als getauscht kennzeichnen“ direkt", st("1/2"))
+            zelle(pg, "1/2").click(button="right"); pg.wait_for_selector(".kontextmenue")
+            L.pruefe(pg.locator('.kontextmenue [data-mm="s:getauscht"]').get_attribute("aria-checked") == "true" and pg.locator('.kontextmenue [data-mm="mb"]').count() == 1, "Menü zeigt den aktuellen Stand", pg.inner_text(".kontextmenue"))
+            pg.click('.kontextmenue [data-mm="s:bestand"]'); pg.wait_for_timeout(250); L.pruefe(st("1/2") == "bestand", "Menü: zurück in den Bestand")
+            gmenue(pg, 3, "gs:umbau"); pg.wait_for_timeout(300)
+            L.pruefe(st("3/1") == "umbau" and st("3/2") == "umbau" and st("2/1") == "bestand", "Menü der Gruppe: ganze Gruppe in die Inbetriebnahme holen", [st("3/1"), st("3/2")])
+            gmenue(pg, 3, "gs:getauscht"); pg.wait_for_timeout(300)
+            L.pruefe(st("3/1") == "getauscht" and st("3/2") == "getauscht", "Menü der Gruppe: ganze Gruppe getauscht")
+            gmenue(pg, 3, "gs:bestand"); pg.wait_for_timeout(300); L.pruefe(st("3/1") == "bestand", "Menü der Gruppe: ganze Gruppe zurück")
+            # Lage am Melder: kein „Doppelboden“ mehr (= ZB); alte Angabe erscheint als ZB
+            pg.click('#ia-matrix [data-a="iaMelderBearb"][data-mg="1"]'); d = pg.locator("dialog[open]")
+            opts = d.locator('select[data-f="lage"]').first.locator("option").all_inner_texts()
+            L.pruefe(not any("Doppelboden" in o for o in opts) and any("ZB" in o for o in opts), "Inbetriebnahme › Melder bearbeiten: Lage ohne „Doppelboden“", opts); pg.click("dialog[open] [data-zu]")
+            a = hol(pg, "a1"); G2 = a["gruppen"]; G2[0]["melder"][0]["lage"] = "db"; speichere(pg, "anlage", "a1", {"gruppen": G2})
+            pg.goto(U.host + "/#/anlage/a1/technik/gruppen"); pg.wait_for_selector('[data-a="melderEinzeln"]'); pg.locator('[data-a="melderEinzeln"][data-mg="1"]').first.click(); d = pg.locator("dialog[open]")
+            sel = d.locator('select[data-f="lage"]').first
+            L.pruefe(sel.input_value() == "zb" and not any("Doppelboden" in o for o in sel.locator("option").all_inner_texts()), "Anlagentechnik: alte Lage „Doppelboden“ steht als ZB, Auswahl ohne Doppelboden", sel.input_value()); pg.click("dialog[open] [data-zu]")
         if TEIL in ("alle", "anlage"):
             pg.goto(U.host + "/#/anlage/a1/technik/matrix"); pg.wait_for_selector("#at-matrix .mz")
             L.pruefe(pg.locator("#at-matrix .mz .mzs svg").count() == 8 and pg.locator("#mx-auswertung table.mx-tab").count() == 2, "Anlagentechnik › Melder-Matrix: Symbole und Zusammenfassung")
