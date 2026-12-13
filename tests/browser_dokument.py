@@ -13,7 +13,7 @@ try:
     with sync_playwright() as p:
         b, pg = browser(U, p)
         pg.goto(U.host + "/#/anlage/a1"); pid = ibn_starten(pg)
-        pg.click('[data-reiter="anlage"]'); pg.click('[data-a="iaGruppeNeu"]'); pg.fill("dialog[open] #f-mg", "2"); pg.fill("dialog[open] #f-nr", "1-3"); ok(pg)
+        pg.click('[data-reiter="anlage"]'); pg.click('[data-a="iaGruppeNeu"]'); pg.fill("dialog[open] #f-mg", "2"); pg.fill("dialog[open] #mw-bis", "3"); ok(pg)
         pg.click('[data-reiter="dokumentation"]'); pg.wait_for_selector("#dk-erzeugen")
         pg.click('#dk-erzeugen [data-art="mgverz"]'); warte(pg, "location.hash.startsWith('#/dokument/')"); did = pg.evaluate("location.hash.split('/')[2]")
         pg.wait_for_selector("#dk-vorschau"); warte(pg, "document.querySelector('#dk-vorschau').contentDocument && document.querySelector('#dk-vorschau').contentDocument.querySelector('.kachel')")

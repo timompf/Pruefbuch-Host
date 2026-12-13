@@ -24,6 +24,8 @@ function blockHtml(b, d) {
 export function dokumentHtml(d, o = {}) {
   const rv = +d.rev > 0 ? 'R' + String(+d.rev).padStart(2, '0') : '';
   const name = d.fertig ? dokumentName(d.fertig, d.kopf?.objekt, d.titel, d.rev) : `${d.titel || ''}${rv ? ' ' + rv : ''} (Entwurf)`;
+  // Blockschaltbild (Liste 12.12.2026): nur die Blätter – ohne Kopfleiste, Seitenfuß und Revisionstabelle (das Schriftfeld unten rechts trägt alle Angaben)
+  const nurBlaetter = (d.bloecke || []).length > 0 && d.bloecke[0].art === 'svg' && !!d.bloecke[0].blatt;
   return `<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><title>${esc(name)}</title><style>
 @page{size:A4;margin:14mm 12mm 16mm}body{font:10.5pt/1.35 Arial,Helvetica,sans-serif;color:#000;margin:0;counter-reset:seite}
 header.dokkopf{display:grid;grid-template-columns:1fr 2fr 1fr;gap:6px;margin-bottom:10px}.kachel{border:1px solid #000;padding:6px;display:flex;align-items:center;justify-content:center;min-height:42px;text-align:center}
@@ -31,10 +33,11 @@ header.dokkopf{display:grid;grid-template-columns:1fr 2fr 1fr;gap:6px;margin-bot
 table{border-collapse:collapse;width:100%;margin:6px 0}th,td{border:1px solid #444;padding:3px 5px;vertical-align:top;text-align:left}th{background:#eee}h2{font-size:12pt;margin:12px 0 4px}
 .unterschriften{display:flex;gap:24px;margin-top:24px}.ufeld{flex:1}.ulinie{border-bottom:1px solid #000;height:60px}.ulinie svg{height:58px;width:100%}.svgblock svg{max-width:100%;height:auto}.svgblock.blatt{break-inside:avoid;page-break-inside:avoid;text-align:center;margin:0 0 3mm}.svgblock.blatt svg{max-height:238mm;width:auto}
 @media print{@page{margin:32mm 12mm 18mm;@top-right{content:"Seite " counter(page) " / " counter(pages);font:10pt Arial;vertical-align:bottom;text-align:center;width:44mm;padding-bottom:11mm;margin-right:0}}header.dokkopf{position:fixed;top:-27mm;left:0;right:0}.kachel .seitenzahl{visibility:hidden}footer.dokfuss{position:fixed;bottom:-12mm;left:0;right:0}}
-</style></head><body>
-<header class="dokkopf"><div class="kachel">${d.logo ? `<img class="logo" src="${esc(d.logo)}" alt="Logo">` : '&nbsp;'}</div><div class="kachel" data-teil="titel">${esc(d.titel)}${rv ? `<br><small class="rev">${rv}</small>` : ''}</div><div class="kachel"><span class="seitenzahl">Seite <span class="seite"></span> / <span class="seiten"></span></span></div></header>
-<main>${(d.bloecke || []).map(b => blockHtml(b, d)).join('\n')}${(d.revisionen || []).length ? `<h2>Revisionen</h2><table class="daten revisionen"><thead><tr><th>Revision</th><th>Datum</th><th>Änderung</th><th>von</th></tr></thead><tbody>${d.revisionen.map(r => `<tr><td>R${String(+r.rev).padStart(2, '0')}</td><td>${esc(de(r.datum))}</td><td>${esc(r.notiz || '')}</td><td>${esc(r.von || '')}</td></tr>`).join('')}</tbody></table>` : ''}</main>
-<footer class="dokfuss"><span class="fname">${esc(name)}</span><span class="fdruck">${esc(de(o.druckdatum))}</span></footer></body></html>`;
+${nurBlaetter ? '@page{size:A4;margin:8mm}@media print{@page{margin:8mm;@top-right{content:none}}}.svgblock.blatt{margin:0}.svgblock.blatt svg{max-height:279mm}' : ''}
+</style></head><body${nurBlaetter ? ' class="nurblaetter"' : ''}>
+${nurBlaetter ? '' : `<header class="dokkopf"><div class="kachel">${d.logo ? `<img class="logo" src="${esc(d.logo)}" alt="Logo">` : '&nbsp;'}</div><div class="kachel" data-teil="titel">${esc(d.titel)}${rv ? `<br><small class="rev">${rv}</small>` : ''}</div><div class="kachel"><span class="seitenzahl">Seite <span class="seite"></span> / <span class="seiten"></span></span></div></header>`}
+<main>${(d.bloecke || []).map(b => blockHtml(b, d)).join('\n')}${(d.revisionen || []).length && !nurBlaetter ? `<h2>Revisionen</h2><table class="daten revisionen"><thead><tr><th>Revision</th><th>Datum</th><th>Änderung</th><th>von</th></tr></thead><tbody>${d.revisionen.map(r => `<tr><td>R${String(+r.rev).padStart(2, '0')}</td><td>${esc(de(r.datum))}</td><td>${esc(r.notiz || '')}</td><td>${esc(r.von || '')}</td></tr>`).join('')}</tbody></table>` : ''}</main>
+${nurBlaetter ? '' : `<footer class="dokfuss"><span class="fname">${esc(name)}</span><span class="fdruck">${esc(de(o.druckdatum))}</span></footer>`}</body></html>`;
 }
 
 // ---------------------------------------------------------------- Dokumente aus den Daten (E3)
@@ -67,6 +70,7 @@ export function dokumentAusDaten(art, a, entwurf, p, ctx = {}) {
     B.push({ art: 'unterschrift', rollen: ['Errichter', 'Betreiber'] });
   } else if (art === 'schallmessung') {
     const MP = (ctx.messpunkte || []).filter(m => m.art === 'schall'), ST = (ctx.messpunkte || []).filter(m => m.art === 'stipa');
+    if ((ctx.schallpunkte || []).length) B.push({ art: 'tabelle', titel: 'Prüfpunkte', kopf: ['Prüfpunkt', 'Ergebnis', 'Bemerkung'], zeilen: ctx.schallpunkte.map(z => z.map(x => String(x ?? ''))) });   // Liste 12.12.2026: nicht nur Messwerte
     B.push({ art: 'tabelle', titel: 'Schallpegel', kopf: ['Nr.', 'Ort', 'Etage', 'Bereich', 'Schlafraum', 'Ruhepegel dB(A)', 'Alarm dB(A)', 'Bemerkung'], zeilen: MP.map(m => [String(m.nr), m.ort || '', m.etage || '', m.bereich || '', m.schlaf ? 'ja' : '', String(m.ruhe ?? ''), String(m.alarm ?? ''), m.bem || '']) });
     if (ST.length) B.push({ art: 'tabelle', titel: 'STIPA', kopf: ['Nr.', 'Ort', 'Etage', 'Bereich', 'STI'], zeilen: ST.map(m => [String(m.nr), m.ort || '', m.etage || '', m.bereich || '', String(m.sti ?? '')]) });
     B.push({ art: 'unterschrift', rollen: ['Messender'] });

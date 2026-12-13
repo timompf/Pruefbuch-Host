@@ -66,7 +66,7 @@ with sync_playwright() as p:
 
     # --- Bereiche, Auslösebedingung, Simulation, Zuweisen-Modus
     pg.goto(URL + "/#/anlage/a1/technik/bereiche")
-    pg.click("text=＋ Bereich"); pg.locator("dialog[open] #f-name").fill("Erdgeschoss"); pg.locator("dialog[open] #f-mg").fill("1-2"); ok(pg)
+    pg.click("text=＋ Bereich"); pg.locator("dialog[open] #f-name").fill("Erdgeschoss"); pg.locator("dialog[open] #gw-von").fill("1"); pg.locator("dialog[open] #gw-bis").fill("2"); ok(pg)
     expect(pg.locator("td", has_text="Erdgeschoss")).to_be_visible()
     pg.goto(URL + "/#/anlage/a1/matrix")
     pg.locator('[data-a="matrixBed"][data-s="s1"]').click(); pg.locator("dialog[open] #f-art").select_option("und"); ok(pg)
@@ -75,10 +75,10 @@ with sync_playwright() as p:
     sim.fill("MG 1"); time.sleep(0.3); expect(pg.locator("#mx-simerg")).to_contain_text("Keine Steuerung löst aus")
     sim.fill("MG 1, MG 2"); time.sleep(0.3); expect(pg.locator("#mx-simerg")).to_contain_text("Lüftung")
     pg.goto(URL + "/#/anlage/a1/technik/gruppen")
-    pg.click("text=Zuweisen-Modus"); pg.locator("dialog[open] #f-ring").fill("Ring Z"); ok(pg)
-    pg.locator('tr[data-a="zwZuweisen"]').first.locator("td").first.click(); time.sleep(0.4)
+    pg.locator('input[data-c="mgWahl"]').first.click(); pg.click('#mg-auswahl [data-w="ring"]')      # seit 13.12.2026: Auswahl und Sammelaktion statt Zuweisen-Modus
+    pg.locator("dialog[open] #ma-ring").select_option(label="anderer Wert …"); pg.locator("dialog[open] #ma-ring").fill("Ring Z"); ok(pg); time.sleep(0.4)
     expect(pg.locator("td", has_text="Ring Z").first).to_be_visible()
-    pg.click("text=Beenden")
+    pg.click('[data-a="mgKeine"]')
 
     # --- Word: Meldegruppenverzeichnis ausgeben und wieder einlesen
     with pg.expect_download() as dl: pg.click("text=Meldegruppenverzeichnis (Word)")

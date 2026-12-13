@@ -327,8 +327,33 @@ function neuZeichnenBald() { clearTimeout(zeichnenTimer); zeichnenTimer = setTim
 export function neuZeichnen() { zeigen(true); }
 UI.neuZeichnen = neuZeichnen;
 
+/** Fokus über das Neuzeichnen retten (Knöpfe, Auswahlfelder, Häkchen – Textfelder nicht: am Handy käme die Tastatur wieder hoch) */
+const FOKUS_ZIELE = 'a[href],button,select,summary,input[type=checkbox],input[type=radio]';
+/** Fokus vor dem Neuzeichnen merken: Kennung bzw. data-Attribute des Elements, sonst (z. B. Kopf eines aufklappbaren Blocks) seine Stelle unter
+ *  den fokussierbaren Elementen der Seite. Textfelder nicht – dort würde die Schreibmarke springen. */
+function fokusMerken(el) {
+  const e = document.activeElement; if (!e || !el.contains(e) || !e.matches(FOKUS_ZIELE)) return null;
+  const stelle = { tag: e.tagName, nr: [...el.querySelectorAll(FOKUS_ZIELE)].indexOf(e) };
+  if (e.id) return { ...stelle, sel: '#' + CSS.escape(e.id) };
+  const D = Object.keys(e.dataset).map(k => `[data-${k.replace(/[A-Z]/g, c => '-' + c.toLowerCase())}="${CSS.escape(e.dataset[k])}"]`).join('');
+  return { ...stelle, sel: D ? e.tagName.toLowerCase() + D : '' };
+}
+function fokusSetzen(el, f) {
+  const ae = document.activeElement; if (ae && ae !== document.body) return;
+  let z = null; try { z = f.sel ? el.querySelector(f.sel) : null; } catch (e) { /* Auswahl passt nicht mehr */ }
+  if (!z) { const k = el.querySelectorAll(FOKUS_ZIELE)[f.nr]; if (k?.tagName === f.tag) z = k; }
+  z?.focus({ preventScroll: true });
+}
+/** Seite zeichnen. still = Neuzeichnen an Ort und Stelle: Der Fokus eines Knopfs, Auswahlfelds oder Häkchens steht danach sofort wieder –
+ *  im selben Zug, nicht erst über eine Zeitschaltung (in die Lücke fiel sonst der nächste Tabulator und landete im Menü; 13.12.2026).
+ *  Die Zeitschaltungen bleiben für Ansichten, die ihren Inhalt erst nachladen. */
 function zeigen(still = false) {
   const el = haupt(); if (!el) return;
+  const fokus = still ? fokusMerken(el) : null;
+  zeichnen(el, still);
+  if (fokus) { const setzen = () => fokusSetzen(el, fokus); setzen(); setTimeout(setzen, 0); setTimeout(setzen, 120); }
+}
+function zeichnen(el, still) {
   const teile = (location.hash.replace(/^#\/?/, '') || '').split('/').map(decodeURIComponent);
   const [seite, id, unter] = teile;
   if (location.hash === '' || location.hash === '#') { location.replace('#/kalender'); return; }      // Startseite ist der Kalender (seit 1.5.4); #/ bleibt die Übersicht

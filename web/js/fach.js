@@ -103,6 +103,12 @@ export function akkuListe() {
   for (const n of listen().akku || []) if (!L.some(h => klein(h.n) === klein(n))) L.push({ n, t: [] });
   return L;
 }
+/** Übliche Nennkapazitäten (Ah) für die Auswahl am Netzteil: Standardwerte plus die der hinterlegten Akkutypen, aufsteigend, mit Komma */
+export function akkuKapazitaeten() {
+  const z = v => +String(v).replace(',', '.'), W = new Set(['1,2', '2,1', '2,3', '3,2', '4', '5', '7', '7,2', '9', '12', '17', '18', '24', '26', '38', '40', '45', '65', '100']);
+  for (const h of akkuListe()) for (const t of h.t) if (isFinite(z(t.kap)) && z(t.kap) > 0) W.add(String(z(t.kap)).replace('.', ','));
+  return [...W].sort((a, b) => z(a) - z(b));
+}
 /** Anzeige eines Akkus am Netzteil: Hersteller und Typ */
 export const akkuName = n => [n?.akku, n?.akkutyp].filter(Boolean).join(' ');
 export const herstellerListe = () => listen().hersteller.map(x => x[0]);
@@ -116,6 +122,8 @@ export const MELDERTYPEN = [
   ['FM', 'Flammenmelder', 1], ['GAS', 'Gasmelder', 1], ['FUNK', 'Funkenmelder', 1], ['VID', 'Videobasierter Brandmelder', 1],
   ['SONST', 'Sonstiger automatischer Melder', 1], ['DKM', 'Handfeuermelder (Druckknopfmelder)', 0], ['FSE', 'Freischaltelement', 0],
   ['TM', 'Technischer Melder (Sprinkler, Strömung, Druck)', 0]];
+/** Meldertypen in Gruppen für Auswahllisten (Liste 12.12.2026) */
+export const melderTypGruppen = () => [{ name: 'Automatische Melder', werte: MELDERTYPEN.filter(m => m[2]).map(([k, t]) => [k, t]) }, { name: 'Handfeuermelder, Freischaltelement, technische Melder', werte: MELDERTYPEN.filter(m => !m[2]).map(([k, t]) => [k, t]) }];
 export const melderTypName = k => (MELDERTYPEN.find(x => x[0] === k) || [k, k || '–'])[1];
 export const istAuto = k => (MELDERTYPEN.find(x => x[0] === k) || [0, 0, 1])[2] === 1;
 // „Prüfen nicht möglich“ ist ein Prüfergebnis, keine Mangelart (wie im Service Assistant ab v79)

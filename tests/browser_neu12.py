@@ -105,15 +105,15 @@ with sync_playwright() as p:
 
     # Primärleitungen, Melderalter, Matrixfilter
     pg.goto(URL + "/#/anlage/a1/technik")
-    pg.click("text=Primärleitungen zuordnen")
-    pg.locator("#rs-t").fill("Ring 1 = 1\nRing 2 = 99"); ok(pg)
-    expect(pg.locator("dialog[open] .fehler", has_text="gibt es nicht")).to_be_visible()
-    pg.locator("#rs-t").fill("Ring A = 1-2"); ok(pg)
+    # seit 13.12.2026: Gruppen wählen (MG von – bis), dann Sammelaktion – keine Textzeilen „Ring 1 = 1-12“ mehr
+    pg.fill("#mg-von", "99"); pg.click('[data-a="mgBereich"]'); expect(pg.locator(".toast", has_text="gibt es keine Meldegruppe")).to_have_count(1)
+    pg.fill("#mg-von", "1"); pg.fill("#mg-bis", "2"); pg.click('[data-a="mgBereich"]'); pg.click('#mg-auswahl [data-w="ring"]')
+    pg.locator("dialog[open] #ma-ring").select_option(label="anderer Wert …"); pg.locator("dialog[open] #ma-ring").fill("Ring A"); ok(pg)
     expect(pg.locator("td", has_text="Ring A").first).to_be_visible()
-    pg.click("text=Melderalter eintragen"); d = pg.locator("dialog[open]")
-    d.locator("#f-mg").fill("1"); d.locator("#f-alter").fill("13.21"); ok(pg)
+    pg.click('[data-a="mgKeine"]'); pg.fill("#mg-von", "1"); pg.fill("#mg-bis", ""); pg.click('[data-a="mgBereich"]'); pg.click('#mg-auswahl [data-w="alter"]'); d = pg.locator("dialog[open]")
+    d.locator("#ma-monat").select_option("03"); d.locator("#ma-jahr").fill("2199"); ok(pg)
     expect(pg.locator("dialog[open] .fehler")).to_be_visible()
-    d.locator("#f-alter").fill("03.24"); ok(pg)
+    d.locator("#ma-jahr").fill("2024"); ok(pg)
     expect(pg.locator("td", has_text="03.24").first).to_be_visible()
     pg.goto(URL + "/#/anlage/a1/matrix")
     pg.locator("#mx-st").fill("Klappe"); time.sleep(0.6)

@@ -29,8 +29,8 @@ try:
         pg.click('#mp-1 [data-a="mpPlan"]'); warte(pg, "location.hash.startsWith('#/plan/')"); pg.wait_for_selector("#pl-svg")
         L.pruefe(pg.is_checked("#pl-setzen") and pg.input_value("#pl-ebene") == "messpunkt", "Plan öffnet im Setzen-Modus mit Ebene Messpunkte")
         warte(pg, "document.querySelector('#pl-bild').naturalWidth > 0"); bx = pg.locator("#pl-svg").bounding_box()
-        pg.mouse.click(bx["x"] + bx["width"] * 0.4, bx["y"] + bx["height"] * 0.4); pg.wait_for_selector("dialog[open]")
-        L.pruefe(pg.input_value("dialog[open] #mk-nr") == "1", "Nummer des Messpunkts vorgegeben"); ok(pg); pg.wait_for_selector("dialog[open]", state="detached")
+        pg.mouse.click(bx["x"] + bx["width"] * 0.4, bx["y"] + bx["height"] * 0.3); pg.wait_for_selector("#pl-svg .ebene-messpunkt")
+        L.pruefe(pg.locator("dialog[open]").count() == 0, "Messpunkt aus der Messliste wird ohne weitere Rückfrage gesetzt (Liste 12.12.2026)")
         mk = [m for m in liste(pg, "marker") if m["ebene"] == "messpunkt"][0]
         L.pruefe(mk["nr"] == "1" and mk.get("pruefung") == pid, "Marker mit gleicher Nummer und Bezug zur IBN", mk)
         pg.uncheck("#pl-setzen"); pg.locator('[data-marker="%s"]' % mk["id"]).click(); pg.wait_for_selector("dialog[open]")

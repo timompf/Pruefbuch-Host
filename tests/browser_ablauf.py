@@ -28,15 +28,18 @@ with sync_playwright() as p:
     d.locator("button[value=ok]").click()
     expect(pg.locator("h1", has_text="BMA Verwaltung")).to_be_visible()
     # Meldegruppen
-    pg.click("text=Mehrere anlegen")
-    pg.fill("#gs", "1; 5; ORM; Flur EG; 1\n2; 3; DKM; Treppenhaus; 1\n3; 4; O/T; Büros 1.OG; 2")
+    pg.click("text=Mehrere anlegen")      # seit 13.12.2026 eine Tabelle statt Textzeilen
+    for i, (mg, anz, art, text, ring) in enumerate(((1, 5, "ORM", "Flur EG", "1"), (2, 3, "DKM", "Treppenhaus", "1"), (3, 4, "O/T", "Büros 1.OG", "2"))):
+        if i: pg.locator("dialog[open] [data-gsplus]").click()
+        z = pg.locator("dialog[open] #gs-zeilen tr").nth(i)
+        z.locator('[data-f="mg"]').fill(str(mg)); z.locator('[data-f="anz"]').fill(str(anz)); z.locator('[data-f="art"]').select_option(art); z.locator('[data-f="text"]').fill(text); z.locator('[data-f="ring"]').fill(ring)
     pg.locator("dialog[open] button[value=ok]").click()
     expect(pg.locator("td", has_text="Flur EG")).to_be_visible()
     # Netzteil
     pg.click(".unterreiter >> text=Netzteile und Akkus")
     pg.click("text=＋ Netzteil")
     d = pg.locator("dialog[open]")
-    d.locator("#f-ort").fill("BMZ"); d.locator("#f-ah").fill("12"); d.locator("#f-anz").fill("2"); d.locator("#f-ub").select_option("24")
+    d.locator("#f-ort").fill("BMZ"); d.locator("#f-ah").select_option("12"); d.locator("#f-anz").fill("2"); d.locator("#f-ub").select_option("24")
     d.locator("#f-din").select_option("30"); d.locator("#f-ir").fill("150"); d.locator("#f-ia").fill("600"); d.locator("#f-einbau").fill("2024-03-01")
     d.locator("button[value=ok]").click()
     expect(pg.locator("td", has_text="BMZ")).to_be_visible()

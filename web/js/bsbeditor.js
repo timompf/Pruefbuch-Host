@@ -6,6 +6,7 @@ import { S, hol, liste, speichere } from './speicher.js';
 import * as F from './fach.js';
 import * as BS from './blockschaltbild.js';
 import * as P from './plaene.js';
+import { symbolListe } from './symbolwahl.js';
 import { entwurfMitBestand, holeInUmbau } from './entwurf.js';
 
 const feldName = (z, r) => `tn_${String(z).replace(/[^A-Za-z0-9]/g, '')}_${String(r).replace(/[^A-Za-z0-9]/g, '')}`.slice(0, 40);
@@ -45,8 +46,12 @@ const blattOpt = d => ({ kopf: d.kopf || {}, datum: d.zeit ? de(String(d.zeit).s
 export function bsbBloecke(bild, d = {}) { return BS.bsbSeiten(bild, { ...blattOpt(d), hoch: true }).map(svg => ({ art: 'svg', blatt: true, svg })); }
 export function bsbErzeugen(a, p, kopf, art = 'anlage', o = {}) {
   const T = teilnehmerVon(p).flatMap(x => x.liste);
-  const bild = art === 'netzwerk' ? BS.netzwerkBild(o.zentralen || [], o.links || []) : art === 'bedienteile' ? BS.bedienteileBild(o) : BS.bildAusAnlage(a, T, o);
-  if (art === 'anlage' && p) {                                         // Symbol der Melder aus dem Entwurf (Meldertyp des Imports statt Herstellertyp)
+  // Liste 12.12.2026: 'zentrale' = Zentrale/Peripherie, 'ringe' = Ringe (zwei Dokumente); 'anlage' = beides in einem (bis 1.11.0).
+  // Netzwerk und Bedienteile beginnen ohne Angaben mit einem Startbild und werden im Editor aufgebaut.
+  const zName = [a?.hersteller, a?.modell].filter(Boolean).join(' ');
+  let bild = art === 'netzwerk' ? (o.zentralen ? BS.netzwerkBild(o.zentralen, o.links || []) : BS.netzwerkStart(zName)) : art === 'bedienteile' ? (o.bus ? BS.bedienteileBild(o) : BS.bedienteileStart()) : BS.bildAusAnlage(a, T, o);
+  if (art === 'zentrale') bild = BS.bildTeil(bild, 'allgemein'); else if (art === 'ringe') bild = BS.bildTeil(bild, 'ringe');
+  if (['anlage', 'zentrale', 'ringe'].includes(art) && p) {                                         // Symbol der Melder aus dem Entwurf (Meldertyp des Imports statt Herstellertyp)
     const G = entwurfMitBestand(p, a.gruppen).gruppen || {}, unbekannt = P.symbolFuer('?');
     for (const k of bild.knoten) { const t = k.mg != null && k.nr != null && G[String(k.mg)]?.melder?.[String(k.nr)]?.art; if (t && P.symbolFuer(t) !== unbekannt) k.symbol = t; }
   }
@@ -59,18 +64,33 @@ const bildVon = d => BS.bildUmstellen(d.bild);
 const nameVon = k => k.rolle === 'zentrale' ? [k.nr != null && k.nr !== '' ? `BMZ ${k.nr}` : 'BMZ', k.name].filter(Boolean).join(' – ') : k.mg ? `${k.mg}/${k.nr ?? ''}` : k.name || k.typ || k.id;
 /** Editor über dem Dokument: Blätter wie im Druck (quer); Klick auf Kabel, Gerät oder Zentrale öffnet das Menü */
 export function bsbEditor(el, d, ed, logo = '') {
+  const teil = bildVon(d).teil || '', nurRinge = teil === 'ringe', hatRingliste = !!(d.pruefung && teilnehmerVon(hol(d.pruefung)).length);
+  const knoepfe = nurRinge ? `<button class="b klein" data-a="bsbRingeNeu" title="Verlauf und Teilnehmer der Ringe neu aus der Ringliste der Inbetriebnahme übernehmen; von Hand Geändertes bleibt" ${hatRingliste ? '' : 'disabled'}>Ringdaten neu einlesen</button><button class="b klein" data-a="bsbRingliste" ${d.pruefung ? '' : 'disabled'} title="Zur Ringliste der Inbetriebnahme: Melder neu importieren, Reihenfolge ändern, Adressen stapeln">Ringliste / Import …</button><button class="b klein" data-a="bsbZentrale" title="Weitere Zentrale anlegen; Ringe lassen sich danach zuordnen">＋ Zentrale</button>`
+    : '<button class="b klein" data-a="bsbModul">＋ Modul</button><button class="b klein" data-a="bsbGeraet">＋ Gerät</button><button class="b klein" data-a="bsbKabel" title="Kabel zwischen zwei Komponenten außerhalb der Ringe">＋ Kabel</button><button class="b klein" data-a="bsbZentrale" title="Weitere Zentrale anlegen; Ringe lassen sich danach zuordnen">＋ Zentrale</button>' + (BS.kannGruppeBilden(bildVon(d)) ? '<button class="b klein" data-a="bsbFibs" title="FAT, FBF und Prüfmelder als Gruppe FIBS darstellen">FIBS als Gruppe</button>' : '') + '<button class="b klein" data-a="bsbOption" data-o="cat7">Cat. 7 / Netzwerk</button><button class="b klein" data-a="bsbOption" data-o="pa">Potentialausgleich</button>';
   DID = d.id; const B = BS.blaetter(bildVon(d), blattOpt(d)).map(b => ({ ...b, svg: BS.logoEinsetzen(b.svg, logo) })), n = id => { const x = bildVon(d).knoten.find(y => y.id === id); return x ? nameVon(x) : id; };
-  el.insertAdjacentHTML('afterbegin', `<div class="karte" id="bsb-editor"><div class="titelzeile"><h3>Blockschaltbild bearbeiten <small class="mut">${B.length} ${B.length === 1 ? 'Blatt' : 'Blätter'}</small></h3>${ed ? '<div class="knopfreihe"><button class="b klein" data-a="bsbModul">＋ Modul</button><button class="b klein" data-a="bsbGeraet">＋ Gerät</button><button class="b klein" data-a="bsbKabel" title="Kabel zwischen zwei Komponenten außerhalb der Ringe">＋ Kabel</button><button class="b klein" data-a="bsbZentrale" title="Weitere Zentrale anlegen; Ringe lassen sich danach zuordnen">＋ Zentrale</button>' + (BS.kannGruppeBilden(bildVon(d)) ? '<button class="b klein" data-a="bsbFibs" title="FAT, FBF und Prüfmelder als Gruppe FIBS darstellen">FIBS als Gruppe</button>' : '') + '<button class="b klein" data-a="bsbOption" data-o="cat7">Cat. 7 / Netzwerk</button><button class="b klein" data-a="bsbOption" data-o="pa">Potentialausgleich</button></div>' : ''}</div>
-    <p class="mut klein">${ed ? 'Kabel antippen: Kabeltyp, Kommentar, gestrichelt/durchgehend, Farbe (E30), Kabelführung (von/nach), weitere Kabel. Gerät antippen: Symbol, Bezeichnung, Ein-/Ausgänge. Zentrale antippen: Nummer, Bezeichnung, Ein-/Ausgänge. Ringname antippen: Zentrale und Nummer des Rings. Die Reihenfolge im Ring kommt aus der Ringliste.' : 'Das Dokument ist gesperrt.'}</p>
+  // Regeln der Zeichnung (Rückmeldung 13.12.2026): Die Zeichnung vermeidet Kreuzungen und überlappende Schrift selbst; was übrig bleibt, wird hier genannt
+  const regel = B.map((b, i) => { const k = b.konflikte || {}, n = (k.kreuzungen || []).length, m = (k.schriften || []).length; return n || m ? `Blatt ${i + 1}: ${[n ? `${n} ${n === 1 ? 'Kreuzung' : 'Kreuzungen'}` : '', m ? `${m}-mal überlappende Schrift` : ''].filter(Boolean).join(', ')}` : ''; }).filter(Boolean);
+  el.insertAdjacentHTML('afterbegin', `<div class="karte" id="bsb-editor"><div class="titelzeile"><h3>Blockschaltbild bearbeiten <small class="mut">${B.length} ${B.length === 1 ? 'Blatt' : 'Blätter'}</small></h3>${ed ? `<div class="knopfreihe">${knoepfe}</div>` : ''}</div>
+    <p class="mut klein">${ed ? 'Kabel antippen: Kabeltyp, Kommentar, gestrichelt/durchgehend, Farbe (E30), Kabelführung (von/nach), weitere Kabel. Gerät antippen: Symbol, Bezeichnung, Ein-/Ausgänge. Zentrale antippen: Nummer, Bezeichnung, Ein-/Ausgänge. Ringname antippen: Zentrale und Nummer des Rings. Die Reihenfolge im Ring kommt aus der Ringliste; ein Teilnehmer lässt sich über sein Menü um eine Stelle verschieben. Leitungen kreuzen sich nicht: Ein zusätzliches Kabel wird nur geführt, wenn es nichts kreuzt und keine Schrift verdeckt – sonst, und immer zu Unterverteilung, Netzwerk und Potentialausgleich, steht es als Pfeil mit Kommentar am Gerät.' : 'Das Dokument ist gesperrt.'}</p>
+    ${regel.length ? `<p class="hinweis" id="bsb-regel">Hier ließ sich die Zeichnung nicht ohne Überschneidung setzen: ${esc(regel.join('; '))}. Meist hilft es, ein Kabel anders zu führen (Kabel antippen › Kabelführung) oder ein Gerät in der Reihenfolge zu verschieben.</p>` : ''}
+    ${B.length ? '' : `<p class="leer">${nurRinge ? 'Noch keine Ringe. Die Ringdaten kommen aus dem Melderimport der Zentrale (Inbetriebnahme › Anlage › Ringe) – danach „Ringdaten neu einlesen“.' : 'Noch nichts zu zeichnen.'}</p>`}
     <p class="knopfreihe bsbzoom"><button class="b klein" data-a="bsbZoom" data-d="-1" title="Verkleinern" ${ZOOMB <= 1 ? 'disabled' : ''}>−</button><span id="bsb-zoomwert">${Math.round(ZOOMB * 100)} %</span><button class="b klein" data-a="bsbZoom" data-d="1" title="Vergrößern" ${ZOOMB >= 3 ? 'disabled' : ''}>＋</button>${ZOOMB > 1 ? '<button class="b klein" data-a="bsbZoom" data-d="0">Einpassen</button>' : ''}</p>
     <div class="bsbflaeche" id="bsb-svg">${B.map((b, i) => `<div class="bsbblatt" data-blatt="${i + 1}" style="width:${ZOOMB * 100}%;min-width:${Math.round(1040 * ZOOMB)}px" title="Blatt ${i + 1}: ${esc(b.titel)}">${b.svg}</div>`).join('')}</div>
-    ${ed ? `<details><summary>Kabel außerhalb der Ringe als Liste (${bildVon(d).kanten.filter(k => !k.ring).length})</summary><div class="tabelle-rahmen hoch"><table class="liste eng"><thead><tr><th>von</th><th>nach</th><th>Kabel</th><th>Kommentar</th><th></th></tr></thead><tbody>${bildVon(d).kanten.filter(k => !k.ring).map(k => `<tr><td>${esc(n(k.von))}</td><td>${esc(n(k.nach))}</td><td>${esc(k.kabel || '')}${k.farbe ? ` <span class="marke">${esc((BS.FARBEN[k.farbe] || [k.farbe])[0])}</span>` : ''}</td><td>${esc(k.text || '')}</td><td><button class="b mini" data-a="bsbKante" data-id="${esc(k.id)}">Bearbeiten</button></td></tr>`).join('')}</tbody></table></div></details>` : ''}</div>`);
+    ${ed && !nurRinge ? `<details><summary>Kabel außerhalb der Ringe als Liste (${bildVon(d).kanten.filter(k => !k.ring).length})</summary><div class="tabelle-rahmen hoch"><table class="liste eng"><thead><tr><th>von</th><th>nach</th><th>Kabel</th><th>Kommentar</th><th></th></tr></thead><tbody>${bildVon(d).kanten.filter(k => !k.ring).map(k => `<tr><td>${esc(n(k.von))}</td><td>${esc(n(k.nach))}</td><td>${esc(k.kabel || '')}${k.farbe ? ` <span class="marke">${esc((BS.FARBEN[k.farbe] || [k.farbe])[0])}</span>` : ''}</td><td>${esc(k.text || '')}</td><td><button class="b mini" data-a="bsbKante" data-id="${esc(k.id)}">Bearbeiten</button></td></tr>`).join('')}</tbody></table></div></details>` : ''}</div>`);
   const fl = $('#bsb-svg'); if (ROLL && ROLL.did === d.id && fl) { fl.scrollTop = ROLL.top; fl.scrollLeft = ROLL.left; } ROLL = null;
   if (!ed) return;
   fl.addEventListener('click', e => { const k = e.target.closest('.kante'), g = e.target.closest('.geraet'), z = e.target.closest('.zentrale, .zentrale-ports'), r = e.target.closest('.ringname'); if (k) kanteDialog(k.dataset.id); else if (g) geraetDialog(g.dataset.id); else if (r) ringDialog(r.dataset.ring); else if (z) zentraleDialog(z.dataset.id); });
   fl.addEventListener('wheel', e => { if (!e.ctrlKey) return; e.preventDefault(); zoomen(e.deltaY < 0 ? 1 : -1); }, { passive: false });
 }
 A.bsbKante = el => kanteDialog(el.dataset.id);
+A.bsbRingeNeu = async () => {
+  const d = hol(DID), p = d.pruefung && hol(d.pruefung), T = p ? teilnehmerVon(p).flatMap(x => x.liste) : [];
+  if (!T.length) { toast('Keine Ringdaten vorhanden – zuerst die Melder der Zentrale importieren (Inbetriebnahme › Anlage › Ringe).', 'fehler'); return; }
+  const r = BS.ringeNeuEinlesen(bildVon(d), T), n = new Set(T.map(t => `${t.zentrale}|${t.ring}`)).size;
+  if (!await frage('Ringdaten neu einlesen', `Die Ringliste der Inbetriebnahme hat ${T.length} Teilnehmer in ${n} ${n === 1 ? 'Ring' : 'Ringen'}. Übernehmen? ${r.neu} neu, ${r.weg} entfallen; Reihenfolge wie in der Ringliste. Symbole, Bezeichnungen, Abschnitte, Ein-/Ausgänge und Kabelangaben bleiben.`, 'Übernehmen')) return;
+  bildSetzen(r.bild); toast(`Ringdaten übernommen: ${r.neu} neu, ${r.weg} entfallen.`);
+};
+A.bsbRingliste = async () => { const d = hol(DID); if (!d.pruefung) return; (await import('./ibnanlage.js')).reiterSetzen('ringe'); location.hash = `#/ibn/${d.pruefung}/anlage`; };
 const bildSetzen = bild => { const d = hol(DID), fl = $('#bsb-svg'); if (fl) ROLL = { did: DID, top: fl.scrollTop, left: fl.scrollLeft }; speichere('dokument', DID, { bild, bloecke: [...bsbBloecke(bild, d), ...eigeneBloecke(d)] }); UI.neuZeichnen(); };
 /** Von Hand ergänzte Blöcke des Dokuments (Text, Tabelle, Unterschrift …) bleiben hinter den Blättern erhalten; die früher erzeugte Kopfdaten-Tabelle am Anfang entfällt */
 const eigeneBloecke = d => (d.bloecke || []).filter((b, i) => b && b.art !== 'svg' && !(i === 0 && b.art === 'kopfdaten'));
@@ -101,19 +121,19 @@ async function kanteDialog(id) {
   bildSetzen(neu);
 }
 const zeilen = t => String(t || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean);
-const SYMBOLWAHL = () => [...F.MELDERTYPEN.map(([k, t]) => [k, `${k} – ${t}`]), ...P.BHE.filter(([k]) => !F.MELDERTYPEN.some(m => m[0] === k)).map(([k, t, g]) => [k, `${k} – ${t} · ${P.BHE_GRUPPEN[g]}`])];
 /** Menü eines Geräts: Symbol, Bezeichnung, Ein-/Ausgänge (Pfeil mit Kommentar); Gruppe (FIBS): Bestandteile */
 async function geraetDialog(id) {
   const d = hol(DID), k = bildVon(d).knoten.find(x => x.id === id); if (!k) return;
   const gruppe = k.rolle === 'gruppe', vers = k.rolle === 'versorgung', P0 = k.ports || [];
   const F_ = gruppe ? [['name', 'Bezeichnung', 'text', { max: 40 }], ['teile', 'Bestandteile (je Zeile einer, z. B. FAT, FBF, Prüfmelder)', 'textlang', { zeilen: 4 }]]
     : vers ? [['name', 'Bezeichnung', 'text', { max: 60 }]]
-    : [['symbol', 'Symbol', 'wahl', { werte: SYMBOLWAHL() }], ['name', k.rolle === 'melder' && k.ring ? 'Bezeichnung (nur im Tooltip; am Melder steht MG/Nr.)' : 'Bezeichnung', 'text', { max: 60 }],
+    : [['symbol', 'Symbol', 'wahl', { gruppen: symbolListe(), symbolwahl: true }], ['name', k.rolle === 'melder' && k.ring ? 'Bezeichnung (nur im Tooltip; am Melder steht MG/Nr.)' : 'Bezeichnung', 'text', { max: 60 }],
       ...(k.ring ? [['abschnitt', 'Abschnitt beginnt hier (z. B. „1. Obergeschoss“) – neue Reihe mit Überschrift', 'text', { max: 40 }]] : []),
       ['ein', 'Eingänge – je Zeile ein Pfeil zum Gerät mit Kommentar', 'textlang', { zeilen: 3 }], ['aus', 'Ausgänge – je Zeile ein Pfeil vom Gerät mit Kommentar', 'textlang', { zeilen: 3 }]];
   const r = await dialog(`${gruppe ? 'Gruppe' : vers ? 'Versorgung' : 'Gerät'} ${nameVon(k)}`, `<div class="raster">${felder(F_, { symbol: k.symbol || '', name: k.name, abschnitt: k.abschnitt || '', teile: (k.teile || []).join('\n'), ein: P0.filter(p => p.art === 'ein').map(p => p.text).join('\n'), aus: P0.filter(p => p.art === 'aus').map(p => p.text).join('\n') }, 'bg-')}</div>`, {
-    knoepfe: `<button class="b gefahr" value="weg">Entfernen</button>${gruppe ? '<button class="b" value="einzeln" title="FAT, FBF und Prüfmelder als einzelne Geräte darstellen">Einzeln darstellen</button>' : ''}${k.ring ? '' : '<button class="b" value="hoch" title="In der Reihenfolge nach oben">▲</button><button class="b" value="runter" title="In der Reihenfolge nach unten">▼</button>'}<button type="button" class="b" data-zu>Abbrechen</button><button class="b primaer" value="ok">Speichern</button>`, beiOk: dl => lesen(dl) });
+    knoepfe: `<button class="b gefahr" value="weg">Entfernen</button>${gruppe ? '<button class="b" value="einzeln" title="FAT, FBF und Prüfmelder als einzelne Geräte darstellen">Einzeln darstellen</button>' : ''}${k.ring ? '<button class="b" value="frueher" title="Im Ring eine Stelle früher">◀ früher</button><button class="b" value="spaeter" title="Im Ring eine Stelle später">später ▶</button>' : '<button class="b" value="hoch" title="In der Reihenfolge nach oben">▲</button><button class="b" value="runter" title="In der Reihenfolge nach unten">▼</button>'}<button type="button" class="b" data-zu>Abbrechen</button><button class="b primaer" value="ok">Speichern</button>`, beiOk: dl => lesen(dl) });
   if (r === 'einzeln') { bildSetzen(BS.gruppeAufloesen(bildVon(d), id)); return; }
+  if (r === 'frueher' || r === 'spaeter') { bildSetzen(BS.ringSchieben(bildVon(d), id, r === 'frueher' ? -1 : 1)); return; }
   if (r === 'hoch' || r === 'runter') { bildSetzen(BS.knotenSchieben(bildVon(d), id, r === 'hoch' ? -1 : 1)); return; }
   if (r === 'weg') { if (await frage('Gerät entfernen', k.ring ? 'Dieses Gerät aus dem Bild entfernen? Der Ring bleibt geschlossen.' : 'Dieses Gerät mit seinen Kabeln aus dem Bild entfernen?', 'Entfernen')) bildSetzen(BS.knotenWeg(bildVon(d), id)); return; }
   if (!r) return;
@@ -160,7 +180,7 @@ A.bsbModul = async () => {
 };
 A.bsbGeraet = async () => {
   const d = hol(DID);
-  const x = await dialog('Gerät aufnehmen', `<div class="raster">${felder([['name', 'Bezeichnung', 'text', { pflicht: true, max: 40 }], ['symbol', 'Symbol (z. B. ABF – Abgesetztes Bedienfeld)', 'wahl', { werte: SYMBOLWAHL() }], ['typ', 'Typ (Kürzel im Kasten, wenn kein Symbol gewählt ist)', 'text', { max: 30 }], ['an', 'angeschlossen an', 'wahl', { werte: anWahl(d) }], ['kabel', 'Kabeltyp', 'liste', { werte: KABELLISTE, max: 60 }]], { an: ersteZentrale(d) }, 'bz-')}</div>`, { beiOk: dl => { pflicht(dl); return lesen(dl); } });
+  const x = await dialog('Gerät aufnehmen', `<div class="raster">${felder([['name', 'Bezeichnung', 'text', { pflicht: true, max: 40 }], ['symbol', 'Symbol (z. B. ABF – Abgesetztes Bedienfeld)', 'wahl', { gruppen: symbolListe(), symbolwahl: true }], ['typ', 'Typ (Kürzel im Kasten, wenn kein Symbol gewählt ist)', 'text', { max: 30 }], ['an', 'angeschlossen an', 'wahl', { werte: anWahl(d) }], ['kabel', 'Kabeltyp', 'liste', { werte: KABELLISTE, max: 60 }]], { an: ersteZentrale(d) }, 'bz-')}</div>`, { beiOk: dl => { pflicht(dl); return lesen(dl); } });
   if (x) bildSetzen(BS.geraetHinzu(bildVon(hol(DID)), { ...x, rolle: 'standard' }));
 };
 /** Neues Kabel zwischen zwei Komponenten außerhalb der Ringe (z. B. zusätzliches Bedienteil, Querverbindung) */
