@@ -5,6 +5,37 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Liste vom 13.12.2026 – Teil 1 (Branch `feature/liste-13-12`)
+Grundlage: Arbeitsauftrag vom 13.12.2026, Entwurf `docs/superpowers/specs/2026-12-13-liste-13-12-design.md`, Plan und Checkliste aller Anforderungen in
+`docs/superpowers/plans/2026-12-13-liste-13-12-plan.md`. Umgesetzt sind die Tasks 1–7; die Tasks 8–17 sind dort als offen geführt.
+
+**Melder-Matrix in der Optik des Service Assistant** (alle Matrizen: Wartung, Inbetriebnahme › Prüfung und › Anlage, Meldertausch, Anlagentechnik)
+- **Raster:** Jeder Melder steht in der Spalte seiner Meldernummer, darüber die Nummern 1 … n, Trennlinie nach je 5 Meldern, Zeile unter der Maus hervorgehoben. Die Spalte mit der Gruppe (MG-Feld, Text, Knöpfe) bleibt beim seitlichen Rollen stehen; rechts stehen je Gruppe Gesamt · Geprüft · Mängel · Offen · Primärleitung · Typ (die Spalten bleiben stehen, wenn dazwischen mindestens zwölf Melder Platz haben). Seitlich verschieben durch Ziehen; die Rollposition bleibt beim Abhaken.
+- **Farben:** gut deckende Pastelltöne, der Stand füllt das ganze Feld – geprüft hellgrün, Mangel hellrot, „nicht möglich“ hellgelb, „nicht prüfpflichtig“ grau gestrichelt, früher im Jahr geprüft in der Farbe des Quartals (Q1 blau, Q2 rosa, Q3 orange, Q4 violett) mit grünem bzw. bei Mangel rotem Rand. Entwurf der Inbetriebnahme: Bestand grau, neu grün, in Umbau orange, getauscht blau, entfällt rot.
+- **Zusätzliche Markierungen aus dem Service Assistant:** gelbe Ecke oben rechts = Zwischendecke, unten links = Zwischenboden; violetter Rand = Melder mit eigener Primärleitung oder eigenem Melderalter (Anlagentechnik); MG-Feld grün = Gruppe vollständig geprüft, rot = Gruppe mit Mangel. Der Farbstreifen für die Art des Melders wird **nicht** übernommen (die Art zeigt das Symbol).
+- Symbol des Meldertyps, Nummer und Zeichen des Stands, gelber Punkt für Bemerkungen, Klickfolge, Menü, Filter und Zusammenfassungen bleiben. Bei einem Filter bleiben die Spalten stehen.
+- Für Mitarbeitende: `web/js/meldermatrix.js: raster(c, o)` setzt das Raster nachträglich auf jede `.melder-matrix` (Aufruf in `anwenden`; der Entwurf ruft es selbst); `o.rechts` = Kennungen aus `RECHTS` oder eigene Spalten `[kennung, titel, (mg, Melder) → Text]`; `MP.rasterSpalten`. Die Klassen `.mzeile[data-mg]`, `.mkopf`, `.mzellen`, `.mz[data-k]` bleiben.
+
+**Anlagentechnik**
+- **Ein Reiter „Meldegruppen und Melder“** ersetzt „Meldegruppen und Melder“ und „Melder-Matrix“: die Matrix mit ＋ Meldegruppe, Mehrere anlegen, Melder importieren, Meldegruppenverzeichnis (Word), Auswahl (Häkchen am Gruppenkopf, Umschalt-Klick, „alle“, „MG von – bis“) und den Sammelaktionen (Primärleitung, Art / Meldertyp, Melderalter, Austauschfrist, Löschen – ohne Auswahl ausgegraut, nicht ausgeblendet). Rechts je Gruppe: Gesamt · Art · Typ · Primärleitung · Melderalter. Klick auf einen Melder öffnet die Melder der Gruppe; Rechtsklick (Handy: lange drücken): Melder bearbeiten · Auf Plan zeigen · Notiz; an der Gruppe „✎“ (Bearbeiten) und „⋯“ (Bearbeiten · Einzelne Melder · Löschen). `…/technik/matrix` führt in die gemeinsame Ansicht.
+- **Steuermatrix** ist ein Reiter der Anlagentechnik (`…/technik/steuermatrix`); der Hauptreiter entfällt, `#/anlage/<id>/matrix` leitet weiter.
+- **„Auf Plan zeigen“ als Popup** (`web/js/planpopup.js`): aus jeder Melder-Matrix und aus der Messliste öffnet sich der Plan in einem Fenster mit hervorgehobenem Marker, Zoom (＋ / − / 0, Strg + Mausrad) und Verschieben; „Im Planeditor öffnen“ führt in den Editor. Die Ansicht dahinter bleibt stehen.
+- **Hinweise der Plausibilitätsprüfung** (Übersicht der Anlage, Netzteile, Wartung): statt des Häkchens eine Auswahl **offen · zulässige Abweichung · Mangel · Bemerkung** mit Textfeld. „Mangel“ legt einen Mangel an der Anlage an (Quelle „Plausibilitätsprüfung“, Text vorbelegt und frei änderbar; Änderungen am Feld ändern den Mangel; beim Wechsel fragt das Programm und vermerkt den Mangel als gelöscht). „Bemerkung“ steht am Hinweis und im Protokoll. Vorhandene Bestätigungen gelten als zulässige Abweichung. Daten: `abw[<hinweis>] = { ok, art: 'abw'|'mangel'|'bem', grund, bem, mangel }`; reine Logik `web/js/plausstand.js`.
+
+**Prüfung**
+- Der Abschnitt **„Meldergruppen“** der Inbetriebnahme (je Gruppe „Alle Melder ausgelöst, Anzeige und Text richtig“) entfällt bei BMA und EMA; dafür steht unter „Melder und Module“ der Prüfpunkt **„Anzeige und Texte der Meldegruppen korrekt“** (`web/katalog.json`). Gespeicherte Werte laufender Inbetriebnahmen bleiben, werden aber nicht mehr gezeigt, gezählt oder gedruckt.
+- **Prüfpunkte im festen Raster:** Bei den automatischen Punkten („aus der Melder-Matrix“) stehen der Stand und „manuell erfassen“ in festen Spalten – die Häkchen aller Zeilen stehen untereinander.
+- **Doppelte Schaltflächen:** Im Reiter „Prüfungen“ der Anlage entfallen „Wartung / Inspektion“ und „Inbetriebnahme“ (sie stehen im Kopf der Anlage); „Meldertausch“ bleibt.
+- **Popup Messpunkt:** zwei Spalten ohne Lücke – Nr. | Ort · Etage | Alarmierungsbereich · Ruhepegel | Alarmschallpegel · Schlafraum | Bewertung überschreiben · Bemerkung über die volle Breite.
+
+**Blockschaltbild**
+- **Kabeltypen als Auswahlliste** mit „anderer Wert …“ in allen Dialogen; die Liste steht unter Einstellungen › Auswahllisten › **Kabeltypen (Blockschaltbild)**, im Bild schon verwendete Typen stehen immer mit zur Wahl.
+- **Kabelbeschriftung am Ring** nur an der ersten Verbindung eines Abschnitts mit gleichem Kabel (Typ, Linie, Farbe) – auch über Reihen- und Blattumbrüche hinweg; erst bei einem Wechsel wieder (`BS.kabelZeigen`).
+- **Verschieben:** Ziehen auf der Fläche verschiebt das Bild (nach dem Zoomen); wer zieht, öffnet keinen Dialog.
+- **Position bleibt:** Nach jeder Änderung und nach jedem Neuzeichnen im Hintergrund (Abgleich) stehen Seite und Bildausschnitt, wo sie waren. Ursache war, dass die Rollposition nur für genau ein Neuzeichnen gemerkt wurde (`dokumenteditor.js`, `bsbeditor.js: ausschnitt`).
+
+**Geänderte Tests (gewolltes Verhalten):** `browser_liste1212` (Protokoll ohne Abschnitt je Meldegruppe; Matrix im Reiter „Meldegruppen und Melder“), `browser_melderpruefung` (Menü ohne Prüfstände in der Anlagentechnik), `browser_neu12`, `browser_v13`, `browser_ablauf`, `browser_weitere`, `browser_pruefung2` (Matrix statt Tabelle, Auswahl statt Häkchen bei den Hinweisen, Steuermatrix unter Anlagentechnik), `browser_plaene`, `browser_messung` (Plan zuerst als Popup), `browser_blockschaltbild` (Kabeltyp als Auswahlliste). Neu: `tests/liste1312_test.mjs`, `tests/browser_liste1312.py [matrix|technik|planpopup|plaus|raster|bsb]`, Ergänzung in `tests/bsb_regeln_test.mjs`.
+
 ## Version 1.12.1 – Dokumentation an der Anlage
 
 Release vom 13.12.2026 (PR #26). Version in `server.py`, „Über“, `LIES MICH.txt` und `web/sw.js` STAND auf 1.12.1.

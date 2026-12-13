@@ -4,7 +4,7 @@ Wer eine Aufgabe übernimmt, schreibt seinen Namen dahinter und legt einen Branc
 Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/superpowers/specs/` bzw. `docs/superpowers/plans/`.
 
 ## In Arbeit
-- **Liste vom 13.12.2026** (`feature/liste-13-12`): Entwurf `docs/superpowers/specs/2026-12-13-liste-13-12-design.md` liegt beim Auftraggeber zur Freigabe – **Timon** (mit Claude)
+- **Liste vom 13.12.2026** (`feature/liste-13-12`): Entwurf freigegeben am 13.12.2026; Tasks 1–7 des Plans `docs/superpowers/plans/2026-12-13-liste-13-12-plan.md` umgesetzt (Melder-Matrix, Anlagentechnik, Plan-Popup, Plausibilität, Prüfpunkte, Blockschaltbild Teil 1). **Offen: Tasks 8–17** (Teilnehmerliste je Ring, Planeditor, Gerätelisten, Plan ablegen, Messtabelle, Navigation in den Editoren, Felder statt Komma-Listen, Bedienhilfen, Raster-Prüfer) – Stand und Checkliste im Plan – **Timon** (mit Claude)
 
 ## Geplant
 - Melderprüfung (Auftrag 13.12.2026, `feature/melderpruefung`): Festlegungen 1–8 in `docs/superpowers/plans/2026-12-13-melderpruefung-plan.md` vom Auftraggeber bestätigen lassen – **Timon**
