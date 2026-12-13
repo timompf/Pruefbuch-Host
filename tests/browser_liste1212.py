@@ -203,7 +203,8 @@ try:
             # D – Protokolle: Meldegruppen mit gleichem Ergebnis in einer Zeile
             speichere(pg, "pruefung", pid, {"i_gruppen": {"g1": {"g1": {"e": "OK"}}, "g2": {"g1": {"e": "OK"}}, "g3": {"g1": {"e": "Nicht OK", "bem": "Text falsch"}}}, "i_alarm": {"a02": {"e": "OK", "manuell": True}, "a03": {"e": "Nicht OK", "bem": "Lager zu leise", "manuell": True}}})
             html = pg.evaluate("async id => { const P = await import('./js/protokoll.js'), S = await import('./js/speicher.js'); return P.ibnHtml(S.hol(id)); }", pid)
-            L.pruefe("Meldegruppen 1–2" in html and "<h3>MG 1" not in html and "<h3>MG 3 Eingang</h3>" in html and "Text falsch" in html, "Inbetriebnahmeprotokoll: MG 1–2 zusammengefasst, MG 3 (Nicht OK) einzeln")
+            # Liste 13.12.2026: Der Abschnitt „Meldergruppen“ je Gruppe entfällt; gespeicherte Werte werden nicht mehr gedruckt, dafür steht ein allgemeiner Prüfpunkt unter „Melder und Module“
+            L.pruefe("Meldergruppen</h" not in html and "<h3>MG 3" not in html and "Text falsch" not in html and "Anzeige und Texte der Meldegruppen korrekt" in html, "Inbetriebnahmeprotokoll: kein Abschnitt je Meldegruppe mehr, neuer Prüfpunkt gedruckt")
             html = pg.evaluate("async id => { const P = await import('./js/protokoll.js'), S = await import('./js/speicher.js'); return P.pruefungHtml(S.hol(id)); }", "pwL")
             L.pruefe("Meldegruppen 1–2 (2 Gruppen)" in html and "<td>MG 1</td>" not in html and "<td>MG 3</td>" in html, "Wartungsprotokoll: vollständig geprüfte Gruppen in einer Zeile, Gruppe mit Mangel einzeln")
             # D – Schallmessprotokoll mit Prüfpunkten
