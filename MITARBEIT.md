@@ -8,9 +8,9 @@ Zwei Repositorys:
 1. Aufgabe in `docs/TODO.md` (oder als Issue) mit deinem Namen versehen, damit niemand dasselbe baut.
 2. Neuen Branch von `main`: `feature/<kurz>` für Neues, `fix/<kurz>` für Fehler, `docs/<kurz>` für Texte und Lastenhefte.
 3. Arbeiten, mit Tests (zuerst ein Test, der fehlschlägt, dann der Code). Kleine Commits mit sprechender Nachricht.
-4. Lokal prüfen: `bash tests/alle.sh` (bei Oberflächenänderungen `bash tests/alle.sh --browser`).
+4. Lokal prüfen: `bash tests/alle.sh` (bei Oberflächenänderungen `bash tests/alle.sh --browser`; schneller auf Rechnern mit mindestens zwei Kernen: `PARALLEL=2 bash tests/alle.sh --browser`).
 5. Eintrag in `AENDERUNGEN.md` unter **Unveröffentlicht**.
-6. Branch pushen, **Pull Request** nach `main` öffnen (Vorlage ausfüllen). GitHub lässt die Tests laufen.
+6. Branch pushen, **Pull Request** nach `main` öffnen (Vorlage ausfüllen). GitHub lässt die Tests laufen – nur für Pull Requests (ein Push ohne Pull Request wird nicht getestet; bei Bedarf unter Actions › Tests › „Run workflow“ von Hand starten). Ein Entwurf (Draft) bekommt nur die schnellen Tests, die Browsertests folgen mit „Ready for review“. Ein neuer Push bricht den laufenden, veralteten Testlauf ab.
 7. Die andere Person schaut drüber und gibt frei; erst dann zusammenführen („Squash and merge“ oder „Merge“).
 8. Jeder Push auf `main` erzeugt das Release-ZIP; die App wird in pruefbuch-android gebaut.
 

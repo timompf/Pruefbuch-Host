@@ -5,6 +5,16 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### GitHub Actions sparsamer, gleiche Prüfungen (Branch `ci/sparsamer`)
+- **Kein Doppellauf mehr:** Bisher liefen die Tests bei jedem Push auf einen Zweig mit Pull Request zweimal (einmal für den Push, einmal für den Pull Request). Jetzt nur noch für den Pull Request (`.github/workflows/tests.yml`). Ein Push ohne Pull Request wird nicht mehr getestet – bei Bedarf unter Actions › Tests › „Run workflow“.
+- **Veraltete Läufe werden abgebrochen,** sobald ein neuer Push zum selben Pull Request kommt.
+- **Browsertests ohne Wiederholung der Node- und Servertests** (die laufen im Schritt davor) und **zu zweit gleichzeitig** – jeder Test hat seinen eigenen Server, Port und Datenordner (`tests/alle.sh`: `--nur-browser`, `PARALLEL=2`); der Test mit Zeitmessung (`browser_import`, Vorschau von 3 000 Zeilen in < 5 s) läuft danach allein. Lokal gemessen: etwa 14 statt rund 30 Minuten.
+- **Entwürfe (Draft-PR)** bekommen nur die schnellen Tests; die Browsertests laufen mit „Ready for review“ – vor dem Zusammenführen also immer.
+- Nichts entfällt: dieselben Tests, dieselben Pflichtprüfungen („Node- und Servertests“, „Browsertests“), Wiederholung wackeliger Tests wie bisher.
+- Zwei Tests, die unter Last wackelten, warten jetzt richtig: `browser_phasenkopf` (Höhe der Abschnittsleiste nach dem Neuzeichnen) und `browser_blockschaltbild` (alle Blätter gezeichnet).
+- **Blockschaltbild flackerte beim Neuzeichnen:** Lief im Hintergrund ein Abgleich, war der Editor kurz leer (das Bild wurde erst nach dem Laden von Modul und Logo eingesetzt), und ein überholter Aufruf konnte ein älteres Bild einsetzen. Jetzt bleibt das alte Bild stehen, bis das neue fertig ist; überholte Aufrufe verwerfen sich (`web/js/dokumenteditor.js`, Test in `browser_blockschaltbild`). Fiel als wackelnder Test unter Last auf.
+- `MITARBEIT.md`: Hinweise zu den neuen Regeln.
+
 ### Vorgänge, Auftrag und Phasen aufgeräumt (Branch `fix/oberflaeche-aufgeraeumt`)
 Zweite Prüfung der Oberfläche (12.12.2026): alle Reiter der Vorgänge, der Auftrag mit allen Phasenarten und Abschnitten, eingeklappte Bereiche und Dialoge – am Handy und am PC.
 - **Abschnitte einer Phase am Handy:** „Zeiten“, „Material“ usw. waren abgeschnitten und nur durch Schieben erreichbar; der aktive Abschnitt konnte unsichtbar sein. Jetzt wandert, was nicht passt, nach „Mehr ▾“; der aktive Abschnitt steht immer in der Zeile (`leiste.js`).

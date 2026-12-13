@@ -1,14 +1,19 @@
 name: Tests
-# Bei jedem Pull Request und jedem Push auf einen anderen Zweig als main: alle Node- und Servertests, danach die Browsertests.
+# Bei jedem Pull Request nach main (neu, neuer Push, wieder geöffnet, aus dem Entwurf genommen): alle Node- und Servertests, danach die Browsertests.
+# Sparsam ohne Abstriche (12.12.2026): kein zweiter Lauf für denselben Push (bis 1.11.0 lief jeder Push auf einen Zweig mit Pull Request doppelt),
+# ein neuer Push bricht den veralteten Lauf ab, die Browsertests wiederholen die Node- und Servertests nicht und laufen zu zweit gleichzeitig,
+# Entwürfe (Draft-PR) bekommen nur die schnellen Tests – die Browsertests folgen, sobald der Pull Request bereit ist. Ohne Pull Request: von Hand starten.
 # In main kommt nur, was hier grün ist (Schutzregel für main: „Require status checks to pass“ mit den Prüfungen „Node- und Servertests“ und „Browsertests“).
 on:
   pull_request:
     branches: [main]
-  push:
-    branches-ignore: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: tests-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 jobs:
   grund:
     name: Node- und Servertests
@@ -34,6 +39,7 @@ jobs:
   browser:
     name: Browsertests
     needs: grund
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -47,7 +53,7 @@ jobs:
       - name: Pakete (Chrome ist auf dem Runner unter /usr/bin/google-chrome vorhanden)
         run: python -m pip install --quiet cryptography playwright openpyxl
       - name: Browsertests
-        run: bash tests/alle.sh --browser
+        run: PARALLEL=2 bash tests/alle.sh --nur-browser
       - name: Protokolle
         if: failure()
         uses: actions/upload-artifact@v4
