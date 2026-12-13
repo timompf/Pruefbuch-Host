@@ -9,7 +9,8 @@ import * as F from './fach.js';
 const LANG = 500;
 let timer = null, unterdruecken = false, start = null, zurueck = null;
 const zelle = el => el?.closest?.('.melder-matrix .mz[data-k]');
-const gkopf = el => el?.closest?.('#pr-matrix .mkopf, #ip-matrix .mkopf');
+const gkopf = el => el?.closest?.('#pr-matrix .mkopf, #ip-matrix .mkopf, #ia-matrix .mkopf');
+const ENTWURF = [['umbau', 'in Inbetriebnahme holen (in Umbau)'], ['getauscht', 'als getauscht kennzeichnen'], ['bestand', 'zurück in den Bestand']];
 const kontext = () => { const [seite, id] = (location.hash.replace(/^#\/?/, '') || '').split('/'); return { seite, pid: (id || '').split('?')[0], p: hol((id || '').split('?')[0]) }; };
 const pruefbar = (p, el) => !!p?.anlage && p.status === 'laufend' && !!el.closest('#pr-matrix, #ip-matrix');
 function menueZu(fokus = false) { const m = document.querySelector('.kontextmenue'); if (!m) return; m.remove(); if (fokus) zurueck?.focus?.(); zurueck = null; }
@@ -26,6 +27,14 @@ const punkt = (mm, text, o = {}) => `<button type="button" data-mm="${mm}" role=
 function menueAuf(el, x, y) {
   const k = el.dataset.k, { seite, p } = kontext(); if (!p?.anlage) return false;
   let h = `<small class="mut kopf">MG ${esc(k.replace('/', ' / Melder '))}</small>`;
+  if (el.closest('#ia-matrix')) {   // Entwurf der Inbetriebnahme (Antwort vom 13.12.2026): Stand des Melders statt Prüfergebnis
+    if (p.status !== 'laufend') return false;
+    const st = el.dataset.status;
+    if (st === 'neu') h += '<small class="mut bem">neuer Melder – bearbeiten über „Melder bearbeiten“</small>';
+    else h += ENTWURF.map(([v, t]) => punkt('s:' + v, t, { an: st === v, aus: v === 'bestand' && st === 'entfaellt' })).join('');
+    h += '<hr>' + punkt('mb', 'Melder der Gruppe bearbeiten …') + punkt('plan', 'Auf Plan zeigen');
+    zeigen(h, { k, mg: k.split('/')[0] }, el, x, y); return true;
+  }
   if (pruefbar(p, el)) {
     const e = (p['m_' + k.split('/')[0]] || {})[k.split('/')[1]] || {}, cur = e.e || '';
     h += punkt('e:ok', '✓ geprüft', { an: cur === 'ok' }) + punkt('e:mangel', '✗ Mangel …', { an: cur === 'mangel' }) + punkt('e:pnm', '– Prüfen nicht möglich …', { an: cur === 'pnm' })
@@ -36,7 +45,10 @@ function menueAuf(el, x, y) {
   zeigen(h, { k }, el, x, y); return true;
 }
 function gruppenMenue(el, x, y) {
-  const z = el.closest('.mzeile'), mg = z?.dataset.mg, { seite, p } = kontext(); if (!mg || !pruefbar(p, el)) return false;
+  const z = el.closest('.mzeile'), mg = z?.dataset.mg, { seite, p } = kontext();
+  if (mg && el.closest('#ia-matrix') && p?.status === 'laufend') { const n = $$('.mz[data-k]', z).length;
+    zeigen(`<small class="mut kopf">MG ${esc(mg)} · ${n} Melder (ganze Gruppe)</small>${ENTWURF.map(([v, t]) => punkt('gs:' + v, t)).join('')}`, { mg }, el, x, y); return true; }
+  if (!mg || !pruefbar(p, el)) return false;
   const n = $$('.mz[data-k]', z).length, t = z.querySelector('.mkopf small')?.textContent || '';
   zeigen(`<small class="mut kopf">MG ${esc(mg)}${t ? ' · ' + esc(t) : ''} · ${n} Melder</small>${punkt('g:ok', 'alle offenen: ✓ geprüft')}${punkt('g:mangel', 'ganze Gruppe: ✗ Mangel …')}${punkt('g:pnm', 'ganze Gruppe: Prüfen nicht möglich …')}${seite === 'ibn' ? '' : punkt('g:np', 'ganze Gruppe: nicht prüfpflichtig')}<hr>${punkt('g:', 'Gruppe zurücksetzen (offen) …')}`, { mg }, el, x, y);
   return true;
@@ -44,6 +56,11 @@ function gruppenMenue(el, x, y) {
 async function aktion(art, daten) {
   const quelle = zurueck; menueZu();
   const { seite, p } = kontext(); if (!p) return;
+  if (art.startsWith('s:') || art.startsWith('gs:')) {   // Entwurf der Inbetriebnahme
+    const IA = await import('./ibnanlage.js'), keys = art.startsWith('s:') ? [daten.k] : IA.entwurfGruppenMelder(p.id, +daten.mg);
+    IA.entwurfSetzen(p.id, keys, art.split(':')[1]); UI.neuZeichnen(); return;
+  }
+  if (art === 'mb') { document.querySelector(`#ia-matrix .mzeile[data-mg="${CSS.escape(daten.mg)}"] [data-a="iaMelderBearb"]`)?.click(); return; }
   if (art.startsWith('g:')) {   // ganze Gruppe
     const was = art.slice(2), mg = daten.mg;
     if (was === 'ok') { document.querySelector(`.mzeile[data-mg="${CSS.escape(mg)}"] [data-a="prGruppeOk"], .mzeile[data-mg="${CSS.escape(mg)}"] [data-a="ibGruppeAlle"]`)?.click(); return; }

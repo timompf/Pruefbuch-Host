@@ -13,7 +13,7 @@ try:
         warte(pg, "location.hash.startsWith('#/ibn/')"); pid = pg.evaluate("location.hash.split('/')[2]")
         nav = [x.split("·")[0].replace("✓", "").strip() for x in pg.locator(".seitenmenue a").all_inner_texts()]
         L.pruefe(nav == ["Übersicht", "Anlage", "Prüfung", "Bericht"], "Reiter Übersicht · Anlage · Prüfung · Bericht", nav)
-        pg.click('input[name=iam][value=getauscht]'); pg.click('#ia-matrix [data-k="1/1"]')
+        pg.click('#ia-matrix [data-k="1/1"]', button="right"); pg.click('.kontextmenue [data-mm="s:getauscht"]')   # seit 13.12.2026 über das Menü statt Vorauswahl
         expect(pg.locator('#ia-matrix [data-k="1/1"]')).to_have_class(re.compile("ent-getauscht")); L.gut("Melder 1/1 als getauscht gekennzeichnet")
         pg.click('[data-reiter="pruefung"]'); pg.click('#ip-matrix [data-k="1/1"]')
         pg.click('[data-reiter="abschluss"]'); pg.select_option("#ia-ergebnis", index=1); pg.click('[data-a="ibAbschliessen"]'); ok(pg)
