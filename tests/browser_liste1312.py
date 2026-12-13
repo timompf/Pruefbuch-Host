@@ -15,6 +15,16 @@ U = aufbauen(anlage={"gruppen": G, "steuer": [{"id": "s1", "gruppe": "Aufzug", "
              weitere=({"id": "pw", "art": "pruefung", "basis": 0, "felder": {"anlage": "a1", "art": "Wartung", "jahr": "2026", "quartal": "4", "datum": "2026-12-10", "tage": ["2026-12-10"], "status": "laufend", "techniker": ["Ada Admin"]}},))
 zelle = lambda pg, k: pg.locator('.melder-matrix .mz[data-k="%s"]' % k)
 x_von = lambda pg, sel: pg.locator(sel).first.evaluate("e => Math.round(e.getBoundingClientRect().left)")
+def plan_anlegen(pg, name="Grundriss EG"):
+    """Plan (Bild) an der Anlage a1 hochladen; liefert die Kennung"""
+    vorher = {x["id"] for x in liste(pg, "plan")}
+    pg.goto(U.host + "/#/anlage/a1/plaene"); pg.wait_for_selector('[data-a="plNeu"]')
+    pg.click('[data-a="plNeu"]'); pg.fill("dialog[open] #pl-name", name); pg.set_input_files("dialog[open] #pl-datei", os.path.join(HIER, "beispieldaten", "plan_bild.png")); ok(pg)
+    pg.wait_for_selector("[data-plan]"); warte(pg, "!document.querySelector('dialog[open]')")
+    return [x for x in liste(pg, "plan") if x["id"] not in vorher and not x.get("kopieVon")][0]["id"]
+def marker(pg, plan, **f):
+    d = {"plan": plan, "anlage": "a1", "seite": 1, "ebene": "melder", "art": "melder", "darstellung": "symbol", "x": 0.3, "y": 0.4}; d.update(f)
+    return speichere(pg, "marker", None, d)
 try:
     with sync_playwright() as p:
         b, pg = browser(U, p, breite=1280)
@@ -88,6 +98,26 @@ try:
             L.pruefe(pg.locator('.unterreiter a.aktiv').inner_text().strip() == "Steuermatrix" and pg.locator('.seitenmenue a.aktiv').inner_text().strip() == "Anlagentechnik", "alte Adresse …/matrix zeigt die Steuermatrix unter Anlagentechnik")
             pg.locator('#tinhalt table.matrix button.mz').first.click(); pg.wait_for_timeout(300)
             L.pruefe(hol(pg, "a1").get("matrix", {}).get("s1") == [1], "Steuermatrix bleibt bedienbar", hol(pg, "a1").get("matrix"))
+        if teil("planpopup"):
+            # A3 – „Auf Plan zeigen“ öffnet den Plan als Popup; die Ansicht dahinter bleibt
+            PL = plan_anlegen(pg); mk = marker(pg, PL, ref="2/4", typ="T", x=0.6, y=0.3); marker(pg, PL, ref="1/1", typ="ORM", x=0.2, y=0.2)
+            pg.goto(U.host + "/#/pruefung/pw/melder"); pg.wait_for_selector("#pr-matrix .mz"); pg.fill("#mx-text", "2"); pg.wait_for_timeout(200)
+            adr = pg.evaluate("location.hash")
+            zelle(pg, "2/4").click(button="right"); pg.wait_for_selector(".kontextmenue"); pg.click('.kontextmenue [data-mm="plan"]'); pg.wait_for_selector("#plan-popup")
+            warte(pg, "document.querySelector('#plan-popup img').naturalWidth > 0")
+            L.pruefe(pg.evaluate("location.hash") == adr, "Adresse bleibt: die Wartung wird nicht verlassen", pg.evaluate("location.hash"))
+            L.pruefe(pg.locator('#plan-popup [data-marker].hervor').count() == 1 and pg.locator('#plan-popup [data-marker]').count() == 2 and pg.locator('#plan-popup [data-marker].hervor').is_visible(), "Popup zeigt den Plan mit hervorgehobenem Melder und den übrigen Markern")
+            L.pruefe(pg.locator('#plan-popup [data-pp="editor"]').count() == 1 and "2/4" in pg.inner_text("#plan-popup header"), "Knopf „Im Planeditor öffnen“, Titel nennt den Melder", pg.inner_text("#plan-popup header"))
+            b0 = pg.locator("#plan-popup .planinhalt").evaluate("e => e.getBoundingClientRect().width"); pg.click('#plan-popup [data-pp="plus"]'); pg.wait_for_timeout(150)
+            L.pruefe(pg.locator("#plan-popup .planinhalt").evaluate("e => e.getBoundingClientRect().width") > b0 * 1.3, "Zoom im Popup")
+            pg.locator("#plan-popup [data-zu]").last.click(); pg.wait_for_selector("#plan-popup", state="detached")
+            L.pruefe(pg.input_value("#mx-text") == "2" and zelle(pg, "2/4").is_visible() and not zelle(pg, "1/1").is_visible() and hol(pg, "pw").get("m_2") is None, "nach dem Schließen: Filter steht, nichts wurde geprüft")
+            zelle(pg, "2/5").click(button="right"); pg.wait_for_selector(".kontextmenue"); pg.click('.kontextmenue [data-mm="plan"]'); pg.wait_for_timeout(400)
+            L.pruefe(pg.locator("#plan-popup").count() == 0 and "noch nicht auf einem Plan" in pg.inner_text("body"), "Melder ohne Marker: Hinweis, kein Popup")
+            pg.goto(U.host + "/#/anlage/a1/technik/gruppen"); pg.wait_for_selector("#at-matrix .mz")
+            zelle(pg, "1/1").click(button="right"); pg.wait_for_selector(".kontextmenue"); pg.click('.kontextmenue [data-mm="plan"]'); pg.wait_for_selector("#plan-popup")
+            pg.click('#plan-popup [data-pp="editor"]'); pg.wait_for_selector("#pl-svg")
+            L.pruefe("#/plan/" + PL in pg.evaluate("location.hash") and pg.locator('#pl-svg [data-marker].hervor').count() == 1, "„Im Planeditor öffnen“ führt in den Editor zum Melder", pg.evaluate("location.hash"))
         L.pruefe(not pg.fehler, "keine Skriptfehler", pg.fehler)
         b.close()
 finally:

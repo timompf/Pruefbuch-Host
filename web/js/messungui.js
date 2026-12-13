@@ -60,7 +60,7 @@ A.mpBearb = el => mpDialog(el.dataset.id);
 A.mpPlan = async el => {
   const p = hol(PID), nr = el.dataset.nr, mk = markerVon(p.anlage, nr, el.dataset.art), PE = await import('./planeditor.js');
   const zurueck = `#/ibn/${PID}/schallmessung`;
-  if (mk) { location.hash = `#/plan/${mk.plan}?marker=${mk.id}&zurueck=${encodeURIComponent(zurueck)}`; return; }
+  if (mk) { (await import('./ibn.js')).planKontext?.(PE, p); await (await import('./planpopup.js')).planPopup(p.anlage, { marker: mk.id }); return; }   // Liste 13.12.2026: als Popup
   const P = PE.planeVon(p.anlage);
   if (!P.length) { toast('Für diese Anlage gibt es noch keinen Plan. Lege ihn im Reiter „Pläne“ an (auch ein leerer Grundriss genügt).', 'fehler'); return; }
   const pl = P.length === 1 ? P[0].id : await dialog('Plan wählen', felder([['plan', 'Plan', 'wahl', { werte: P.map(x => [x.id, x.name]), pflicht: true }]], {}, 'mpp-'), { okText: 'Weiter', beiOk: d => { pflicht(d); return lesen(d).plan; } });

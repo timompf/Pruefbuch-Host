@@ -154,6 +154,13 @@ function markerSvg(m, hervor, geprueft) {
     + (B.adr ? `<text x="15" y="${B.zeilen.length * 13 - (nz - 1) * 6.5 + 4}" class="mlabel madr${dop ? ' doppelt' : ''}">${dop ? '⚠ ' : ''}${esc(B.adr)}</text>` : '');
   return `<g class="${cls}" data-marker="${esc(m.id)}" transform="translate(${x},${y}) scale(${k})"><title>${esc(t)}</title>${hervor ? '<circle r="22" class="hervorring"/>' : ''}${g}${lab}</g>`;
 }
+/** Marker einer Planseite als SVG-Inhalt, nur zur Anzeige (Plan-Popup, Liste 13.12.2026); r = Höhe/Breite des Bildes, hervor = Kennung des hervorgehobenen Markers */
+export function markerBild(planId, seite, r, hervor = '') {
+  const p = hol(planId), alt = { r: ZUSTAND.r, zoom: ZUSTAND.zoom }, altF = FARBEN, altD = DOPPELT;
+  FARBEN = Object.fromEntries(P.ebenenVon(p).map(e => [e.id, e])); DOPPELT = new Set(); ZUSTAND.r = r; ZUSTAND.zoom = 1;
+  try { const g = KONTEXT.geprueft(p.anlage); return markerVon(planId).filter(m => (m.seite || 1) === seite && P.gezeichnet(m)).map(m => markerSvg(m, m.id === hervor, g)).join(''); }
+  finally { Object.assign(ZUSTAND, alt); FARBEN = altF; DOPPELT = altD; }
+}
 /** Notizen der sichtbaren Marker in voller Länge unter dem Plan (gekürzte Beschriftungen) */
 function notizListe(sicht) {
   if (ZUSTAND.beschr === 'aus') return '';
