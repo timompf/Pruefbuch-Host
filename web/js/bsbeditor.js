@@ -1,7 +1,7 @@
 // BMA Servicebuch – Ringliste und Blockschaltbild-Editor (seit 1.7.0, Spec 6). Teilnehmer aus dem Melderimport liegen in der IBN je Ring
 // im Feld tn_<zentrale>_<ring>; das Blockschaltbild ist ein Dokument (art 'blockschaltbild') mit dem Bild (Knoten/Kanten) und wird als
 // Dokument gedruckt. Seit 11.12.2026 in Blattform (Zentrale links, Reihen, Schriftfeld): Kabel, Geräte und Zentralen per Klick über ein Menü.
-import { A, UI, $, $$, esc, de, dialog, frage, felder, lesen, pflicht, toast, jetztIso } from './kern.js';
+import { A, UI, $, $$, esc, de, dialog, frage, felder, lesen, pflicht, toast, jetztIso, feldSetzen } from './kern.js';
 import { S, hol, liste, speichere } from './speicher.js';
 import * as F from './fach.js';
 import * as BS from './blockschaltbild.js';
@@ -83,6 +83,17 @@ export function bsbEditor(el, d, ed, logo = '') {
   fl.addEventListener('click', e => { const k = e.target.closest('.kante'), g = e.target.closest('.geraet'), z = e.target.closest('.zentrale, .zentrale-ports'), r = e.target.closest('.ringname'); if (k) kanteDialog(k.dataset.id); else if (g) geraetDialog(g.dataset.id); else if (r) ringDialog(r.dataset.ring); else if (z) zentraleDialog(z.dataset.id); });
   fl.addEventListener('wheel', e => { if (!e.ctrlKey) return; e.preventDefault(); zoomen(e.deltaY < 0 ? 1 : -1); }, { passive: false });
 }
+// Liste 13.12.2026: Bild durch Ziehen verschieben (Maus; am Handy rollt der Finger von selbst). Wer zieht, löst danach keinen Klick auf Kabel oder Gerät aus.
+if (typeof document !== 'undefined') {
+  let zieh = null;
+  document.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse' || e.button) return; const fl = e.target.closest?.('#bsb-svg'); if (fl) zieh = { fl, x: e.clientX, y: e.clientY, l: fl.scrollLeft, t: fl.scrollTop, weit: false }; });
+  document.addEventListener('pointermove', e => { if (!zieh) return; const dx = e.clientX - zieh.x, dy = e.clientY - zieh.y; if (!zieh.weit && Math.hypot(dx, dy) < 6) return; zieh.weit = true; zieh.fl.classList.add('zieht'); zieh.fl.scrollLeft = zieh.l - dx; zieh.fl.scrollTop = zieh.t - dy; });
+  document.addEventListener('pointerup', () => { if (!zieh) return; const z = zieh; zieh = null; z.fl.classList.remove('zieht');
+    if (z.weit) { const halt = ev => { ev.stopPropagation(); ev.preventDefault(); }; document.addEventListener('click', halt, { capture: true, once: true }); setTimeout(() => document.removeEventListener('click', halt, true), 0); } });
+}
+/** Ausschnitt des Bildes merken bzw. wiederherstellen – für jedes Neuzeichnen der Dokumentansicht, auch im Hintergrund nach einem Abgleich (Liste 13.12.2026) */
+export const ausschnitt = () => { const fl = $('#bsb-svg'); return fl ? { did: DID, top: fl.scrollTop, left: fl.scrollLeft } : null; };
+export const ausschnittSetzen = m => { const fl = $('#bsb-svg'); if (fl && m && m.did === DID) { fl.scrollTop = m.top; fl.scrollLeft = m.left; } };
 A.bsbKante = el => kanteDialog(el.dataset.id);
 /** Ringdaten eines Blockschaltbilds: Inbetriebnahme des Dokuments, sonst Import an der Anlage, frühere Inbetriebnahme oder Meldegruppen */
 function ringDatenVon(d) { const a = hol(d.anlage), p = d.pruefung ? hol(d.pruefung) : null; return a ? ringDaten(a, p, p ? entwurfMitBestand(p, a.gruppen) : null) : { T: [], text: '', grund: 'Anlage nicht gefunden' }; }
@@ -100,14 +111,15 @@ const bildSetzen = bild => { const d = hol(DID), fl = $('#bsb-svg'); if (fl) ROL
 const eigeneBloecke = d => (d.bloecke || []).filter((b, i) => b && b.art !== 'svg' && !(i === 0 && b.art === 'kopfdaten'));
 const zoomen = r => { const fl = $('#bsb-svg'), S_ = [1, 1.5, 2, 3], i = S_.indexOf(ZOOMB); ZOOMB = r === 0 ? 1 : S_[Math.max(0, Math.min(S_.length - 1, (i < 0 ? 0 : i) + r))]; if (fl) ROLL = { did: DID, top: fl.scrollTop, left: fl.scrollLeft }; UI.neuZeichnen(); };
 A.bsbZoom = el => zoomen(+el.dataset.d);
-const KABELLISTE = [...new Set([...Object.values(BS.KABEL), 'J-Y(St)Y 4×2×0,8', 'JE-H(St)H 2×2×0,8', BS.E30.kabel, 'JE-H(St)H 4×2×0,8 E30', 'NHXH-J 3×1,5 E30', 'LWL'])];
+/** Kabeltypen zur Auswahl (Liste 13.12.2026): die pflegbare Liste aus den Einstellungen, dazu alles, was im Bild schon verwendet ist */
+const kabelWerte = () => [...new Set([...(F.listen().kabel || BS.kabelListe()), ...((hol(DID) && bildVon(hol(DID)).kanten) || []).map(k => k.kabel).filter(Boolean)])];
 const linieJetzt = BS.linieVon;
 /** Menü eines Kabels: Typ, Kommentar, Linie, Farbe; im Ring wahlweise für alle Verbindungen; außerhalb weitere Kabel zwischen denselben Komponenten */
 async function kanteDialog(id) {
   const d = hol(DID), k = bildVon(d).kanten.find(x => x.id === id); if (!k) return;
   const ring = k.ring && bildVon(d).ringe.find(r => r.id === k.ring), n = BS.kabelZahl(bildVon(d), id), enden = bildVon(d).knoten.filter(q => !q.ring).map(q => [q.id, nameVon(q)]), kn = i => { const x = bildVon(d).knoten.find(y => y.id === i); return x ? nameVon(x) : i; };
   const pruefen = dl => { const v = lesen(dl); if (!ring) { pflicht(dl); if (v.von !== k.von || v.nach !== k.nach) BS.kabelFuehren(bildVon(d), id, v.von, v.nach); } return v; };
-  const x = await dialog(ring ? `Ringleitung ${ring.nr != null ? 'Ring ' + ring.nr : ring.name || ''}` : `Kabel ${kn(k.von)} – ${kn(k.nach)}${n > 1 ? ` (eines von ${n})` : ''}`, `<div class="raster">${felder([['kabel', 'Kabeltyp', 'liste', { werte: KABELLISTE, max: 60 }],
+  const x = await dialog(ring ? `Ringleitung ${ring.nr != null ? 'Ring ' + ring.nr : ring.name || ''}` : `Kabel ${kn(k.von)} – ${kn(k.nach)}${n > 1 ? ` (eines von ${n})` : ''}`, `<div class="raster">${felder([['kabel', 'Kabeltyp', 'auswahl', { werte: kabelWerte() }],
     ['linie', 'Linie', 'wahl', { werte: Object.entries(BS.LINIEN) }], ['farbe', 'Farbe', 'wahl', { werte: Object.entries(BS.FARBEN).map(([f, v]) => [f || 'schwarz', v[0]]) }], ['text', 'Kommentar', 'text', { max: 60 }],
     ...(ring ? [['ring', 'Kabeltyp, Linie und Farbe für alle Verbindungen dieses Rings übernehmen', 'check', { breit: true }]] : [['von', 'Kabel von', 'wahl', { werte: enden, pflicht: true }], ['nach', 'Kabel nach', 'wahl', { werte: enden, pflicht: true }]])], { von: k.von, nach: k.nach, kabel: k.kabel || '', linie: linieJetzt(k), farbe: k.farbe || 'schwarz', text: k.text || '' }, 'bk-')}</div>
     <p class="knopfreihe"><button type="button" class="b klein" data-bk="e30">E30 (rot, durchgehend)</button><button type="button" class="b klein" data-bk="std">Standard (schwarz, ${ring ? 'gestrichelt' : 'durchgehend'})</button></p>`, {
@@ -115,7 +127,7 @@ async function kanteDialog(id) {
     beiOk: dl => pruefen(dl) }, dl => dl.addEventListener('click', e => { const b = e.target.closest('[data-bk]'); if (!b) return;
       if (b.dataset.bk === 'mehr') { try { dl._fertig({ ...pruefen(dl), _mehr: true }); } catch (f) { $('.fehler', dl).textContent = f.message || String(f); } return; }
       const v = b.dataset.bk === 'e30' ? { ...BS.E30 } : { kabel: ring ? BS.KABEL.ring : $('#bk-kabel', dl).value, farbe: 'schwarz', linie: ring ? 'gestrichelt' : 'durchgehend' };
-      $('#bk-kabel', dl).value = v.kabel; $('#bk-linie', dl).value = v.linie; $('#bk-farbe', dl).value = v.farbe; }));
+      feldSetzen($('#bk-kabel', dl), v.kabel); $('#bk-linie', dl).value = v.linie; $('#bk-farbe', dl).value = v.farbe; }));
   if (x === 'weniger') { bildSetzen(BS.kabelWeg(bildVon(d), id)); return; }
   if (!x) return;
   const p = { kabel: x.kabel || '', linie: BS.LINIEN[x.linie] ? x.linie : linieJetzt(k), farbe: x.farbe === 'schwarz' || !BS.FARBEN[x.farbe] ? '' : x.farbe };
@@ -184,13 +196,13 @@ A.bsbModul = async () => {
 };
 A.bsbGeraet = async () => {
   const d = hol(DID);
-  const x = await dialog('Gerät aufnehmen', `<div class="raster">${felder([['name', 'Bezeichnung', 'text', { pflicht: true, max: 40 }], ['symbol', 'Symbol (z. B. ABF – Abgesetztes Bedienfeld)', 'wahl', { gruppen: symbolListe(), symbolwahl: true }], ['typ', 'Typ (Kürzel im Kasten, wenn kein Symbol gewählt ist)', 'text', { max: 30 }], ['an', 'angeschlossen an', 'wahl', { werte: anWahl(d) }], ['kabel', 'Kabeltyp', 'liste', { werte: KABELLISTE, max: 60 }]], { an: ersteZentrale(d) }, 'bz-')}</div>`, { beiOk: dl => { pflicht(dl); return lesen(dl); } });
+  const x = await dialog('Gerät aufnehmen', `<div class="raster">${felder([['name', 'Bezeichnung', 'text', { pflicht: true, max: 40 }], ['symbol', 'Symbol (z. B. ABF – Abgesetztes Bedienfeld)', 'wahl', { gruppen: symbolListe(), symbolwahl: true }], ['typ', 'Typ (Kürzel im Kasten, wenn kein Symbol gewählt ist)', 'text', { max: 30 }], ['an', 'angeschlossen an', 'wahl', { werte: anWahl(d) }], ['kabel', 'Kabeltyp', 'auswahl', { werte: kabelWerte() }]], { an: ersteZentrale(d) }, 'bz-')}</div>`, { beiOk: dl => { pflicht(dl); return lesen(dl); } });
   if (x) bildSetzen(BS.geraetHinzu(bildVon(hol(DID)), { ...x, rolle: 'standard' }));
 };
 /** Neues Kabel zwischen zwei Komponenten außerhalb der Ringe (z. B. zusätzliches Bedienteil, Querverbindung) */
 A.bsbKabel = async () => {
   const d = hol(DID), enden = bildVon(d).knoten.filter(q => !q.ring).map(q => [q.id, nameVon(q)]);
-  const x = await dialog('Kabel legen', `<div class="raster">${felder([['von', 'Kabel von', 'wahl', { werte: enden, pflicht: true }], ['nach', 'Kabel nach', 'wahl', { werte: enden, pflicht: true }], ['kabel', 'Kabeltyp', 'liste', { werte: KABELLISTE, max: 60 }], ['text', 'Kommentar', 'text', { max: 60 }]], { von: ersteZentrale(d) }, 'bn2-')}</div>`, {
+  const x = await dialog('Kabel legen', `<div class="raster">${felder([['von', 'Kabel von', 'wahl', { werte: enden, pflicht: true }], ['nach', 'Kabel nach', 'wahl', { werte: enden, pflicht: true }], ['kabel', 'Kabeltyp', 'auswahl', { werte: kabelWerte() }], ['text', 'Kommentar', 'text', { max: 60 }]], { von: ersteZentrale(d) }, 'bn2-')}</div>`, {
     okText: 'Legen', beiOk: dl => { pflicht(dl); const v = lesen(dl); BS.kabelNeu(bildVon(d), v); return v; } });
   if (x) bildSetzen(BS.kabelNeu(bildVon(hol(DID)), x));
 };

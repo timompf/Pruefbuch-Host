@@ -134,6 +134,8 @@ export async function dokumentAnsicht(el, id) {
   if (!d) { el.innerHTML = '<h1>Dokument nicht gefunden</h1>'; return; }
   const a = hol(d.anlage), gesperrt = !!d.fertig || Object.keys(d.unterschriften || {}).length > 0, ed = F.darf(1) && !gesperrt;
   const zurueck = d.pruefung ? `#/ibn/${d.pruefung}/dokumentation` : `#/anlage/${d.anlage}/dokumente`;
+  // Liste 13.12.2026: Steht dieses Dokument schon da (Neuzeichnen nach einer Änderung oder einem Abgleich), bleiben Seite und Bildausschnitt, wo sie sind
+  const merk = bsb && el.querySelector('#bsb-editor') && el.dataset.dok === id ? { y: scrollY, x: scrollX, bild: bsb[0].ausschnitt() } : null; el.dataset.dok = id;
   el.innerHTML = `<p class="pfad"><a href="#/">Übersicht</a> › <a href="${zurueck}">${a ? esc(F.anlageTitel(a)) : 'Anlage'}</a> › Dokument</p>
     <div class="titelzeile"><h1>${esc(d.titel)}${d.rev ? ` <small class="mut">${esc(DS.revText(d.rev))}</small>` : ''} ${d.fertig ? `<span class="marke gruen">fertig ${de(d.fertig)}</span>` : gesperrt ? '<span class="marke blau">unterschrieben – gesperrt</span>' : ''}</h1>
     <div class="knopfreihe"><button class="b" data-a="dkDruck">Drucken / PDF</button><button class="b" data-a="dkDruck" data-ohne="1">Ausdruck ohne Unterschrift</button>${F.darf(1) && gesperrt && DS.istNeuester(d, liste('dokument', x => !x.geloescht)) ? '<button class="b" data-a="dkStand">Neuer Stand</button>' : F.darf(1) && gesperrt ? '<small class="mut">Neuer Stand nur am neuesten Stand der Reihe</small>' : ''}${F.darf(1) && !d.fertig ? '<button class="b" data-a="dkSign">Unterschreiben …</button><button class="b primaer" data-a="dkFertig">Fertigstellen</button>' : ''}${d.pdf ? `<button class="b" data-a="dkPdfAnsehen" data-id="${esc(d.pdf)}">PDF ansehen</button>` : ''}${ed ? '<button class="b gefahr" data-a="dkWeg">Löschen</button>' : ''}</div></div>
@@ -141,6 +143,7 @@ export async function dokumentAnsicht(el, id) {
     <div id="dk-bsb-editor"></div><div class="dokeditor"><div class="dokbloecke" id="dk-bloecke">${(d.bloecke || []).map((b, i) => blockEditor(b, i, ed)).join('')}${ed ? `<div class="knopfreihe">${[['kopfdaten', 'Kopfdaten'], ['text', 'Textabschnitt'], ['tabelle', 'Tabelle'], ['unterschrift', 'Unterschriftsfeld']].map(([k, n]) => `<button class="b klein" data-a="dkBlockNeu" data-art="${k}">＋ ${n}</button>`).join('')}</div>` : ''}</div>
     <iframe class="protokoll dokvorschau" title="Vorschau" sandbox="allow-same-origin" id="dk-vorschau"></iframe></div>`;
   if (bsb && d.art === 'blockschaltbild' && d.bild) bsb[0].bsbEditor($('#dk-bsb-editor'), d, ed, bsb[1]);
+  if (merk) { bsb[0].ausschnittSetzen(merk.bild); scrollTo(merk.x, merk.y); }
   const f = $('#dk-vorschau'); if (f) f.srcdoc = await dokHtml(d);
 }
 const BN = { kopfdaten: 'Kopfdaten', text: 'Textabschnitt', tabelle: 'Tabelle', unterschrift: 'Unterschriftsfeld', svg: 'Zeichnung' };

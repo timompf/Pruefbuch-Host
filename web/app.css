@@ -836,14 +836,8 @@ dialog.planpopup{width:min(1500px,96vw);max-width:96vw}dialog.planpopup .dlg-inh
 .mz.ent-umbau{background:#ffd3a8;border-color:#d99a55;color:#1d2127}.mz.ent-getauscht{background:#a5d8ff;border-color:#5b9fd6;color:#1d2127}
 .mz.ent-entfaellt{background:#f6c4c4;border-color:#d98282;color:#7a1f1f;text-decoration:line-through}
 #at-matrix .mzeile.gewaehlt>.mkopf{background:#ffe3c2}
-/* Auftraggeber 13.12.2026 (17:29): zusätzliche Markierungen der Melder-Matrix aus dem Service Assistant – Farbstreifen nach Art des Melders, Ecke für die
+/* Auftraggeber 13.12.2026 (17:29, 17:39): zusätzliche Markierungen der Melder-Matrix aus dem Service Assistant – ohne den Farbstreifen der Melderart: Ecke für die
    Lage (Zwischendecke oben rechts, Zwischenboden unten links), eigene Primärleitung / eigenes Melderalter am Melder, Stand der Gruppe am MG-Feld */
-.melder-matrix.raster .mz{height:56px;padding-bottom:9px}
-.mzst{position:absolute;left:3px;right:3px;bottom:2px;height:5px;border-radius:3px;pointer-events:none;box-shadow:0 0 0 1px rgba(255,255,255,.9)}
-.legende .mzst{position:static;display:inline-block;width:22px;height:6px;vertical-align:middle;box-shadow:0 0 0 1px var(--linie)}
-.s-o{background:#7fc28f}.s-t{background:#e88e8e}.s-h{background:#86b1e6}.s-r{background:#f2b07a}.s-f{background:#bd9be0}.s-c{background:#c9a46f}.s-s{background:#6cc3c0}.s-x{background:#a2aab3}.s-y{background:#d996bd}
-.s-m{background-image:repeating-linear-gradient(135deg,#7fc28f 0 4px,#e88e8e 4px 8px)}.s-k{background-image:repeating-linear-gradient(135deg,#7fc28f 0 5px,#f2b07a 5px 8px)}
-.s-lt{background-image:repeating-linear-gradient(135deg,#e88e8e 0 5px,#5f666e 5px 8px)}.s-lo{background-image:repeating-linear-gradient(135deg,#7fc28f 0 5px,#5f666e 5px 8px)}.s-fse{background-image:repeating-linear-gradient(90deg,#d94848 0 4px,#f4f4f4 4px 7px)}
 .mz.zd::before,.mz.zb::before{content:"";position:absolute;inset:-1px;border-radius:inherit;pointer-events:none;z-index:1}
 .mz.zd::before{background:linear-gradient(225deg,#f2c230 0 10px,transparent 10px)}.mz.zb::before{background:linear-gradient(45deg,#f2c230 0 10px,transparent 10px)}
 .mz.zd.zb::before{background:linear-gradient(225deg,#f2c230 0 10px,transparent 10px),linear-gradient(45deg,#f2c230 0 10px,transparent 10px)}
@@ -851,3 +845,5 @@ dialog.planpopup{width:min(1500px,96vw);max-width:96vw}dialog.planpopup .dlg-inh
 .legende .mz.zd,.legende .mz.zb,.legende .mz.eigen{position:relative;vertical-align:middle}
 .melder-matrix.raster .mzeile.g-fertig>.mkopf>b{background:#bfe3c6;border-color:#72b083;color:#1d2127}.melder-matrix.raster .mzeile.g-mangel>.mkopf>b{background:#f6c4c4;border-color:#d98282;color:#1d2127}
 .raster.mp-raster>label.check{align-self:center}
+/* Liste 13.12.2026 – Blockschaltbild durch Ziehen verschieben */
+.bsbflaeche{cursor:grab}.bsbflaeche.zieht,.bsbflaeche.zieht *{cursor:grabbing!important;user-select:none}

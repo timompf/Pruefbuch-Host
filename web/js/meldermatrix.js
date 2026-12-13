@@ -60,17 +60,17 @@ export function raster(c = document, o = OPT) {
     const Z = $$(':scope > .mzeile', mx); if (!Z.length) { mx.classList.remove('raster'); continue; }
     const B = $$('.mz[data-k]', mx), max = MP.rasterSpalten([{ melder: B.map(b => ({ nr: b.dataset.k.split('/')[1] })) }]);
     mx.classList.add('raster'); mx.style.setProperty('--mx-max', max);
-    const nach = new Map(M.map(m => [m.key, m])), arten = new Set(), lagen = new Set(); let eigen = false;
+    const nach = new Map(M.map(m => [m.key, m])), lagen = new Set(); let eigen = false;
     for (const b of B) { const nr = +b.dataset.k.split('/')[1], m = nach.get(b.dataset.k) || {}; if (Number.isInteger(nr) && nr >= 1) b.style.gridColumn = nr;
       const q = b.classList.contains('frueher') && /Q([1-4])/.exec(b.querySelector('.mzn i')?.textContent || ''); if (q) b.classList.add('qf' + q[1]);
-      // zusätzliche Markierungen wie im Service Assistant: Streifen nach Art des Melders, Ecke für die Lage, eigene Angaben am Melder, Ergebnis früherer Prüfung
-      const kat = MP.melderKategorie(m.art), lage = MP.lageWert(m.lage);
-      if (kat && !b.querySelector('.mzst')) { b.insertAdjacentHTML('beforeend', `<span class="mzst s-${kat}"></span>`); arten.add(kat); }
+      // zusätzliche Markierungen wie im Service Assistant: Ecke für die Lage, eigene Angaben am Melder, Ergebnis früherer Prüfung
+      // (der Farbstreifen für die Art des Melders wird nicht übernommen – Auftraggeber 13.12.2026, 17:39; die Art zeigt das Symbol)
+      const lage = MP.lageWert(m.lage);
       if (lage) { b.classList.add(lage); lagen.add(lage); b.title += ' · ' + (lage === 'zd' ? 'Zwischendecke' : 'Zwischenboden'); }
       if (m.eigen) { b.classList.add('eigen'); eigen = true; b.title += ' · ' + m.eigen; }
       if (m.fe === 'mangel') b.classList.add('fm'); }
     mx.parentElement?.querySelector(':scope > .mx-zeichen')?.remove();
-    if (arten.size || lagen.size || eigen) mx.insertAdjacentHTML('afterend', `<p class="legende mx-zeichen">${arten.size ? 'Streifen: ' + MP.KATEGORIEN.filter(([k]) => arten.has(k)).map(([k, n]) => `<span class="lg"><i class="mzst s-${k}"></i> ${esc(n)}</span>`).join(' ') : ''}${lagen.has('zd') ? ' <span class="lg"><span class="mz zd"></span> Zwischendecke</span>' : ''}${lagen.has('zb') ? ' <span class="lg"><span class="mz zb"></span> Zwischenboden</span>' : ''}${eigen ? ' <span class="lg"><span class="mz eigen"></span> eigene Primärleitung oder eigenes Melderalter</span>' : ''}</p>`);
+    if (lagen.size || eigen) mx.insertAdjacentHTML('afterend', `<p class="legende mx-zeichen">${lagen.has('zd') ? ' <span class="lg"><span class="mz zd"></span> Zwischendecke</span>' : ''}${lagen.has('zb') ? ' <span class="lg"><span class="mz zb"></span> Zwischenboden</span>' : ''}${eigen ? ' <span class="lg"><span class="mz eigen"></span> eigene Primärleitung oder eigenes Melderalter</span>' : ''}</p>`);
     mx.querySelector(':scope > .mxkopfz')?.remove();
     mx.insertAdjacentHTML('afterbegin', `<div class="mxkopfz" aria-hidden="true"><div class="mkopf"><b>MG</b></div><div class="mzellen">${Array.from({ length: max }, (_, i) => `<span class="mxnr" style="grid-column:${i + 1}">${i + 1}</span>`).join('')}</div><div class="mrechts">${SP.map(s => `<span data-s="${esc(s.k)}">${esc(s.t)}</span>`).join('')}</div></div>`);
     for (const z of Z) {
