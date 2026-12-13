@@ -5,6 +5,10 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+## Version 1.12.1 – Dokumentation an der Anlage
+
+Release vom 13.12.2026 (PR #26). Version in `server.py`, „Über“, `LIES MICH.txt` und `web/sw.js` STAND auf 1.12.1.
+
 ### Dokumentation an der Anlage, Blockschaltbild Ringe aus vorhandenen Daten, Aufklapplisten am Handy (Branch `feature/doku-anlage`)
 Rückmeldung vom 13.12.2026 (App).
 - **Dokumentation ohne Vorgang und im Nachhinein:** Anlage › Dokumente hat den Reiter **„Dokumentation erstellen“** (zuerst; danach „Dateien“ – bisher „Dokumente“ – und „Pläne“). Dort entstehen dieselben Dokumente wie in der Inbetriebnahme aus den Daten der Anlage: Meldegruppen-, Geräteverzeichnis, Steuermatrix, Blockschaltbilder, „Anlagendokumentation erstellen“ … Gibt es eine (auch abgeschlossene) Inbetriebnahme, kommen deren Angaben dazu (Inbetriebnahmeprotokoll, Messpunkte, Checkliste). Die Übersicht der Anlage hat dafür die Kachel **„Dokumentation“** mit „Dokumentation erstellen“. Dokumente an der Anlage tragen keinen Vorgang (`pruefung: ''`); „zurück“ führt zur Anlage.

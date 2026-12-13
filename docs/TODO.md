@@ -4,7 +4,7 @@ Wer eine Aufgabe übernimmt, schreibt seinen Namen dahinter und legt einen Branc
 Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/superpowers/specs/` bzw. `docs/superpowers/plans/`.
 
 ## In Arbeit
-- Dokumentation an der Anlage ohne Vorgang, Blockschaltbild Ringe aus vorhandenen Daten, Aufklapplisten am Handy – `feature/doku-anlage` (Rückmeldung 13.12.2026)
+- keine
 
 ## Geplant
 - Melderprüfung (Auftrag 13.12.2026, `feature/melderpruefung`): Festlegungen 1–8 in `docs/superpowers/plans/2026-12-13-melderpruefung-plan.md` vom Auftraggeber bestätigen lassen – **Timon**
@@ -17,6 +17,7 @@ Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/su
 - Lagerverwaltung (Lastenheft beim Auftraggeber, noch nicht im Repository)
 
 ## Erledigt
+- Dokumentation an der Anlage ohne Vorgang, Blockschaltbild Ringe aus vorhandenen Daten, Aufklapplisten am Handy – Release 1.12.1 (13.12.2026)
 - Melderprüfung (Klickfolge, Menü, Symbole, Filter, Zusammenfassungen), Liste vom 12.12.2026 mit den Antworten vom 13.12., schlankere GitHub-Tests – Release 1.12.0 (13.12.2026)
 - Blockschaltbild in Blattform mit Klick-Editor, Plan-Editor (Voreinstellungen, Adresse/SN, Zoom), BHE-Symbole, TAB nach PLZ, Reiterleisten mit „Mehr“, Layout ohne Überlappungen – Release 1.11.0 (12.12.2026)
 - TAB-Profile in den Checklisten, Checkliste Abnahme & Aufschaltung, aufgeräumte Aufträge, abhängige Auswahllisten, Quellen nur aus Normen – Release 1.10.0 (11.12.2026)

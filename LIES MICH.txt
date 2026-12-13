@@ -1,4 +1,4 @@
-BMA Servicebuch – Version 1.12.0
+BMA Servicebuch – Version 1.12.1
 ================================
 
 Neu aufgebaute Zusammenführung von „BMA Prüfbuch“ (Server-Hosting V 0.0.9.7 / Version 97) und
@@ -120,6 +120,13 @@ Neu in Version 1.3 (die zuvor weggelassenen Funktionen beider Programme, Importe
   Ansprechpartner mit Vor- und Nachname, Designs je Gerät, „Abgleich per Datei“ für Geräte ohne Netz,
   verschlüsselte Sicherungen.
 
+
+Neu in Version 1.12.1 (Rückmeldung zur App – 13.12.2026)
+- Dokumentation an der Anlage auch ohne laufenden Vorgang und im Nachhinein: Anlage › Dokumente › „Dokumentation erstellen“
+  (Kachel „Dokumentation“ in der Übersicht der Anlage). Daten der Anlage, ergänzt um eine vorhandene Inbetriebnahme.
+- Blockschaltbild Ringe aus der Ringliste der Inbetriebnahme, dem Melderimport an der Anlage, einer früheren Inbetriebnahme
+  oder aus den Meldegruppen (je Primärleitung; nach Top-Adresse, Kurzadresse oder Adresse, sonst nach MG/Nr.).
+- Aufklapplisten („Mehr“, „⋯“) bleiben am Handy ganz im Bild.
 
 Neu in Version 1.12.0 (Melderprüfung, Liste vom 12.12.2026 – 13.12.2026)
 - Melderprüfung (Wartung, Inbetriebnahme, Meldertausch): ein Klick schaltet geprüft → Mangel → nicht möglich → offen, ohne
