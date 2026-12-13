@@ -116,11 +116,21 @@ if (typeof document !== 'undefined') document.addEventListener('change', e => {
   const box = el.closest('dialog') || el.closest('.raster') || document;
   for (const f of box.querySelectorAll(`select[data-frei][data-nach="${el.dataset.k}"]`)) { const n = NACH.get(f.id); if (n) { const W = werteNach(n.G, el.value, n.form); f.innerHTML = auswahlOptionen(W, W.some(x => String(x) === f.value) ? f.value : ''); } }
 });
+const mfEintrag = (x, max, platz, name) => `<span class="mf-eintrag"><input value="${esc(x)}" maxlength="${max}" placeholder="${esc(platz)}" aria-label="${esc(name)}"><button type="button" class="b mini ohnerand" data-mfweg title="Eintrag entfernen" aria-label="Eintrag entfernen">×</button></span>`;
+if (typeof document !== 'undefined') document.addEventListener('click', e => {
+  const plus = e.target.closest?.('[data-mfplus]'), weg = e.target.closest?.('[data-mfweg]');
+  if (plus) { const m = plus.closest('[data-mehrfach]'); plus.insertAdjacentHTML('beforebegin', mfEintrag('', m.dataset.max, m.dataset.platz, m.dataset.name)); plus.previousElementSibling.querySelector('input').focus(); }
+  else if (weg) { const m = weg.closest('[data-mehrfach]'), E = m.querySelectorAll('.mf-eintrag'); if (E.length > 1) weg.closest('.mf-eintrag').remove(); else weg.closest('.mf-eintrag').querySelector('input').value = ''; m.querySelector('input')?.focus(); }
+});
 export function felder(liste, werte = {}, praefix = 'f-') {
   return liste.map(([k, name, art = 'text', opt = {}]) => {
     const v = werte[k] ?? opt.std ?? '', id = praefix + k, pf = opt.pflicht ? ' required' : '', ro = opt.nurLesen ? ' disabled' : '';
     const hilfe = opt.hilfe ? `<small class="mut">${esc(opt.hilfe)}</small>` : '';
     const breit = art === 'textlang' || opt.breit ? ' breit' : '';
+    if (art === 'mehrfach') {   // Liste 13.12.2026: mehrere Einträge als einzelne Felder mit ＋ / × statt einer durch Komma getrennten Liste; lesen() liefert string[]
+      const L = (Array.isArray(v) ? v : String(v || '').split(',')).map(x => String(x).trim()).filter(Boolean);
+      return `<div class="feld breit"><span>${esc(name)}</span><span class="mehrfach" id="${id}" data-mehrfach="${k}" data-max="${opt.max || 60}" data-platz="${esc(opt.platz || '')}" data-name="${esc(name)}">${(L.length ? L : ['']).map(x => mfEintrag(x, opt.max || 60, opt.platz || '', name)).join('')}<button type="button" class="b klein" data-mfplus title="weiteren Eintrag hinzufügen" aria-label="${esc(name)}: weiteren Eintrag hinzufügen">＋</button></span>${hilfe}</div>`;
+    }
     if (art === 'check') return `<label class="check${breit}"><input type="checkbox" id="${id}" data-k="${k}" ${v ? 'checked' : ''}${ro}> ${esc(name)}</label>`;
     let feld;
     if (art === 'textlang') feld = `<textarea id="${id}" data-k="${k}" rows="${opt.zeilen || 3}" maxlength="${opt.max || 4000}"${pf}${ro}>${esc(v)}</textarea>`;
@@ -151,6 +161,7 @@ export function felder(liste, werte = {}, praefix = 'f-') {
 export function lesen(bereich) {
   const o = {};
   for (const el of $$('[data-k]', bereich)) o[el.dataset.k] = el.type === 'checkbox' ? el.checked : el.value.trim();
+  for (const m of $$('[data-mehrfach]', bereich)) o[m.dataset.mehrfach] = $$('input', m).map(i => i.value.trim()).filter(Boolean);
   return o;
 }
 export function pflicht(bereich) {

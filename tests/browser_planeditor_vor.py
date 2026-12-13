@@ -36,7 +36,7 @@ try:
         L.pruefe(pg.get_attribute("dialog[open] #mk-adr", "maxlength") == "6", "Feld Adresse/SN mit höchstens 6 Zeichen")
         pg.fill("dialog[open] #mk-adr", "17"); pg.fill("dialog[open] #mk-notiz", "Melder hinter der Lüftungsklappe im Technikraum, Leiter nötig"); ok(pg); pg.wait_for_selector("dialog[open]", state="detached")
         L.pruefe("9/9" in refs(pg), "Marker für noch nicht angelegten Melder 9/9 angenommen", refs(pg))
-        pg.select_option("#pl-beschr", "alles"); pg.wait_for_selector(".mlabel.mnotiz")
+        pg.check("#pl-z-notiz"); pg.wait_for_selector(".mlabel.mnotiz")   # seit der Liste vom 13.12.2026 einzelne Schalter statt des Dropdowns
         t = pg.locator(".mlabel.mnotiz").first.text_content()
         L.pruefe(t.endswith("…") and len(t) <= 24 and "Leiter nötig" in pg.inner_text(".notizliste"), "lange Notiz gekürzt am Marker, vollständig in der Liste unter dem Plan", t)
         m99 = [x for x in liste(pg, "marker") if x.get("ref") == "9/9"][0]
@@ -58,8 +58,8 @@ try:
         pg.locator('[data-marker="%s"] .symbol' % m53["id"]).click(); pg.wait_for_selector("dialog[open] #md-adr"); pg.fill("dialog[open] #md-adr", "17"); ok(pg); pg.wait_for_selector("dialog[open]", state="detached"); pg.wait_for_timeout(300)
         L.pruefe(pg.locator(".toast", has_text="schon vergeben").count() == 0 and hol(pg, m53["id"]).get("adr") == "17", "Hinweise abgeschaltet: kein Hinweis, keine Markierung")
         L.pruefe(pg.evaluate("localStorage.getItem('sb_adrHinweis')") == "0", "Einstellung bleibt auf dem Gerät")
-        pg.check("#pl-adrhinweis"); pg.uncheck("#pl-adr"); warte(pg, "!document.querySelector('.mlabel.madr')"); L.gut("Adresse/SN getrennt ausblendbar")
-        pg.check("#pl-adr")
+        pg.check("#pl-adrhinweis"); pg.uncheck("#pl-z-adr"); warte(pg, "!document.querySelector('.mlabel.madr')"); L.gut("Adresse/SN getrennt ausblendbar")
+        pg.check("#pl-z-adr")
         # Zoom
         pg.click('[data-a="plZoom"][data-d="1"]'); warte(pg, "document.querySelector('#pl-inhalt').style.width === '150%'")
         L.pruefe(pg.evaluate("(() => { const f = document.querySelector('#pl-flaeche'); return f.scrollWidth > f.clientWidth + 50; })()"), "＋ vergrößert den Plan (150 %)")
@@ -70,7 +70,7 @@ try:
         # Ebene löschen (mit ihren Markern)
         pg.select_option("#pl-ebene", "notiz"); klick(0.5, 0.6); pg.wait_for_selector("dialog[open] #mk-notiz"); pg.fill("dialog[open] #mk-notiz", "Keller"); ok(pg); pg.wait_for_selector("dialog[open]", state="detached")
         pg.click('[data-a="plEbeneWeg"][data-id="notiz"]'); pg.wait_for_selector("dialog[open]"); L.pruefe("1 Marker" in pg.inner_text("dialog[open]"), "Rückfrage nennt die Marker der Ebene"); ok(pg)
-        warte(pg, "!document.querySelector('#pl-ebenen input[data-id=\"notiz\"]')")
+        warte(pg, "!document.querySelector('#pl-ebenen .schalter[data-id=\"notiz\"]')")
         L.pruefe(not any(x.get("ebene") == "notiz" for x in liste(pg, "marker")) and len(refs(pg)) == 6, "Ebene Notizen samt Marker gelöscht, Melder bleiben", [x.get("ebene") for x in liste(pg, "marker")])
         L.pruefe(not pg.fehler, "keine Seitenfehler", pg.fehler)
         b.close()

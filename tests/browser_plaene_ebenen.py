@@ -23,7 +23,7 @@ try:
         pg.goto(U.host + "/#/auftrag/au7/plaene"); pg.wait_for_selector("#au-plaene")
         L.pruefe("Grundriss EG" in pg.inner_text("#au-plaene") and "Musterbau Halle" in pg.inner_text("#au-plaene"), "Reiter Pläne im Auftrag: Plan mit Objekt", pg.inner_text("#au-plaene"))
         pg.click('#au-plaene a[data-plan="pl1"]'); pg.wait_for_selector("#pl-ebenen")
-        L.pruefe([x.strip() for x in pg.locator("#pl-ebenen label").all_inner_texts()] == ["Melder", "Messpunkte", "Notizen"], "feste Ebenen als Ebenen", pg.locator("#pl-ebenen label").all_inner_texts())
+        L.pruefe([x.strip() for x in pg.locator("#pl-ebenen .schalter").all_inner_texts()] == ["Melder", "Messpunkte", "Notizen"], "feste Ebenen als Ebenen", pg.locator("#pl-ebenen .schalter").all_inner_texts())
         L.pruefe(pg.locator('#pl-svg [data-marker="mk1"]').count() == 1 and pg.locator('#pl-svg [data-marker="mk2"]').count() == 0, "alter Marker sichtbar, Linie (noch nicht gebaut) übergangen")
         # Ebene anlegen
         pg.click('[data-a="plEbeneNeu"]'); pg.wait_for_selector("dialog[open] #eb-name")
@@ -40,9 +40,9 @@ try:
         mk = [m for m in liste(pg, "marker") if m.get("ref") == "m71"]
         L.pruefe(len(mk) == 1 and mk[0]["ebene"] == ebid and mk[0]["art"] == "mangel" and mk[0]["form"] == "punkt", "Mangel-Marker auf eigener Ebene", mk)
         # ausblenden
-        pg.uncheck('#pl-ebenen input[data-id="%s"]' % ebid); warte(pg, "document.querySelectorAll('#pl-svg [data-marker]').length === 1")
+        pg.uncheck('#pl-ebenen .schalter[data-id="%s"]' % ebid); warte(pg, "document.querySelectorAll('#pl-svg [data-marker]').length === 1")
         L.gut("Ebene ausblenden")
-        pg.check('#pl-ebenen input[data-id="%s"]' % ebid); warte(pg, "document.querySelectorAll('#pl-svg [data-marker]').length === 2")
+        pg.check('#pl-ebenen .schalter[data-id="%s"]' % ebid); warte(pg, "document.querySelectorAll('#pl-svg [data-marker]').length === 2")
         # Ebenen einer anderen Phase
         pg.goto(U.host + "/#/plan/pl1?vorgang=e72"); pg.wait_for_selector("#pl-ebenen")
         L.pruefe("Mängel Montage" not in pg.inner_text("#pl-ebenen") and pg.locator('#pl-svg [data-marker="%s"]' % mk[0]["id"]).count() == 0, "Plan aus Phase SV: Ebene der Montage nicht dabei")

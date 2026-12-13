@@ -27,10 +27,11 @@ with sync_playwright() as p:
     pg.goto(URL + "/#/anlage/a1")
     expect(pg.locator("summary", has_text="Plausibilitätsprüfung")).to_be_visible()
     expect(pg.locator("details.plauskarte[open]")).to_be_visible()             # unbestätigte Hinweise sind aufgeklappt
-    pg.locator('[data-c="plOk"]').first.click(); time.sleep(0.5)
-    expect(pg.locator('[data-c="plOk"]').first).to_be_checked()
-    expect(pg.locator('[data-c="plGrund"]').first).to_be_visible()
-    pg.locator('[data-c="plGrund"]').first.fill("Jahreswartung nach DIN VDE 0833-1 5.3.2.2 vereinbart"); pg.locator('[data-c="plGrund"]').first.blur()
+    # seit der Liste vom 13.12.2026: Auswahl (offen, zulässige Abweichung, Mangel, Bemerkung) statt Häkchen
+    pg.locator('[data-c="plArt"]').first.select_option("abw"); time.sleep(0.5)
+    expect(pg.locator('[data-c="plArt"]').first).to_have_value("abw")
+    expect(pg.locator('[data-c="plText"]').first).to_be_visible()
+    pg.locator('[data-c="plText"]').first.fill("Jahreswartung nach DIN VDE 0833-1 5.3.2.2 vereinbart"); pg.locator('[data-c="plText"]').first.blur()
 
     # Netzteil mit überfälligem Akku anlegen
     pg.goto(URL + "/#/anlage/a1/technik/netz")
@@ -86,7 +87,7 @@ with sync_playwright() as p:
     pg.click("text=＋ Meldegruppe"); d = pg.locator("dialog[open]")
     expect(d.locator("#f-typ")).to_have_count(0)                                  # keine Brandmelder-Art bei der EMA
     d.locator("#mw-bis").fill("3"); d.locator("#f-text").fill("EG Fenster"); ok(pg)
-    pg.click("text=Einzelne Melder"); d = pg.locator("dialog[open]")
+    pg.locator('#at-matrix [data-a="melderEinzeln"]').first.click(); d = pg.locator("dialog[open]")   # seit der Liste vom 13.12.2026: Klick auf einen Melder der Matrix
     d.locator('[data-m="0"][data-f="atyp"]').fill("Einbruch"); d.locator('[data-m="0"][data-f="mtyp"]').fill("Magnetkontakt"); d.locator('[data-m="0"][data-f="ort"]').fill("Fenster Büro"); ok(pg)
     pg.click(".unterreiter >> text=Übertragungsgerät"); pg.click("text=＋ Übertragungsgerät")
     d = pg.locator("dialog[open]"); d.locator("#f-hersteller").fill("Telenot"); d.locator("#f-typ").fill("ComXline 1516"); ok(pg)

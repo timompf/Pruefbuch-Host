@@ -78,4 +78,23 @@ t(P.markerBilden({ plan: 'p', seite: 1, x: 0.1, y: 0.1, ebene: 'melder', typ: 'O
   t((P.BHE_SVG.ABF.match(/<circle/g) || []).length === 2 && (P.BHE_SVG.ABF.match(/<rect[^>]*fill="currentColor"/g) || []).length === 2 && (P.BHE_SVG.AT.match(/<circle/g) || []).length === 2 && !/fill="currentColor"/.test(P.BHE_SVG.AT.replace(/<path[^>]*>/g, '')), 'ABF: zwei Leuchten und zwei Tasten, AT: zwei Leuchten');
   t(P.BHE_KASTEN.has('FAT') && P.BHE_KASTEN.has('RWA') && !P.BHE_KASTEN.has('ABF') && !F_KOLLISION(), 'Kasten-Symbole gekennzeichnet; neue Kürzel kollidieren nicht mit Meldertypen');
   function F_KOLLISION() { return ['ORM', 'O/T', 'T', 'TMM', 'TDM', 'DKM', 'RAS', 'LRM', 'FM', 'TM', 'ION', 'LWM'].some(m => ['ABF', 'AT', 'ÜSE', 'EV', 'NG', 'RE', 'L', 'LK', 'RWA', 'ET', 'LT', 'M=', 'M~', 'BSK', 'ZKZ', 'ÜMZ', 'WB', 'EX'].includes(m)); } }
+// Liste 13.12.2026 (D2–D4): Beschriftung über einzelne Schalter, Meldegruppen des Plans, Notizen ohne Adresse/SN
+{ const m = { art: 'melder', ref: '3/12', typ: 'ORM', adr: '17', notiz: 'hinter der Klappe' };
+  const a = P.beschriftung(m, { nr: true, typ: true, notiz: false, adr: true });
+  t(a.zeilen.join('|') === '3/12 · ORM' && a.adr === '17', 'Schalter MG/Nr., Meldertyp, Adresse an – Notiz aus', a);
+  const b = P.beschriftung(m, { nr: false, typ: false, notiz: true, adr: false });
+  t(b.zeilen.join('|') === 'hinter der Klappe' && !b.adr, 'nur Notiz', b);
+  t(P.beschriftung(m, { nr: false, typ: true, notiz: false, adr: false }).zeilen.join('|') === 'ORM' && P.beschriftung(m, {}).zeilen.length === 0, 'nur Meldertyp; alles aus');
+  t(!P.beschriftung({ art: 'notiz', notiz: 'Zugang Keller', adr: '99' }, { nr: true, typ: true, notiz: true, adr: true }).adr && !P.beschriftung({ art: 'notiz', notiz: 'x', adr: '99' }, 'nr', 24, { adr: true }).adr, 'Notiz-Marker zeigen nie eine Adresse/SN');
+  t(P.beschriftung({ art: 'notiz', notiz: 'Zugang Keller' }, { notiz: true }).zeilen[0] === 'Zugang Keller' && P.beschriftung({ art: 'notiz', notiz: 'Zugang Keller' }, { nr: true }).zeilen.length === 0, 'Text des Notiz-Markers folgt dem Schalter Notiz');
+  t(!P.doppelteAdr([{ id: 'a', art: 'melder', adr: '5' }, { id: 'b', art: 'notiz', ebene: 'notiz', adr: '5' }]).has('5'), 'Adresse an einem Notiz-Marker zählt nicht als doppelt');
+  const G = P.gruppenAufPlan([{ art: 'melder', ref: '10/1' }, { art: 'melder', ref: '2/3' }, { art: 'melder', ref: '2/4' }, { art: 'notiz', notiz: 'x' }, { art: 'melder' }]);
+  t(JSON.stringify(G) === JSON.stringify([{ mg: 2, n: 2 }, { mg: 10, n: 1 }]), 'gruppenAufPlan: Meldegruppen mit Markern, aufsteigend, mit Anzahl', G); }
+
+// Liste 13.12.2026 (D5): Adressen hochzählen mit Max.-Adresse
+{ const a = P.adrWeiter({ naechste: '5', max: '6' }); t(a.adr === '5' && a.naechste === '6' && !a.erreicht && !a.aus, 'adrWeiter: vergibt die nächste Adresse und zählt weiter', a);
+  const b = P.adrWeiter({ naechste: '6', max: '6' }); t(b.adr === '6' && b.erreicht && b.naechste === '' && !b.aus, 'adrWeiter: Max.-Adresse wird vergeben und gemeldet, danach hält die Zählung an', b);
+  t(P.adrWeiter({ naechste: '', max: '6' }).aus && P.adrWeiter({ naechste: '', max: '6' }).adr === '' && P.adrWeiter({ naechste: 'A1' }).aus && P.adrWeiter({ naechste: '7', max: '6' }).aus, 'adrWeiter: leer, nicht numerisch oder über Max. → keine Adresse');
+  t(P.adrWeiter({ naechste: '007' }).naechste === '008' && P.adrWeiter({ naechste: '099' }).naechste === '100' && P.adrWeiter({ naechste: '12', max: '' }).naechste === '13' && !P.adrWeiter({ naechste: '12' }).erreicht, 'adrWeiter: führende Nullen bleiben; ohne Max. unbegrenzt'); }
+
 console.log(`Pläne: ${ok} bestanden, ${nok} fehlgeschlagen`); process.exit(nok ? 1 : 0);

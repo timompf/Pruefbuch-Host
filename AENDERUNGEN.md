@@ -5,6 +5,92 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Liste vom 13.12.2026 (Branch `feature/liste-13-12`)
+Grundlage: Arbeitsauftrag vom 13.12.2026, Entwurf `docs/superpowers/specs/2026-12-13-liste-13-12-design.md`, Plan und Checkliste aller Anforderungen in
+`docs/superpowers/plans/2026-12-13-liste-13-12-plan.md`. Umgesetzt sind alle Tasks 1–17 und die Nachträge des Auftraggebers vom selben Tag; was nur teilweise abgedeckt ist, nennt die Checkliste.
+
+**Melder-Matrix in der Optik des Service Assistant** (alle Matrizen: Wartung, Inbetriebnahme › Prüfung und › Anlage, Meldertausch, Anlagentechnik)
+- **Raster:** Jeder Melder steht in der Spalte seiner Meldernummer, darüber die Nummern 1 … n, Trennlinie nach je 5 Meldern, Zeile unter der Maus hervorgehoben. Die Spalte mit der Gruppe (MG-Feld, Text, Knöpfe) bleibt beim seitlichen Rollen stehen; rechts stehen je Gruppe Gesamt · Geprüft · Mängel · Offen · Primärleitung · Typ (die Spalten bleiben stehen, wenn dazwischen mindestens zwölf Melder Platz haben). Seitlich verschieben durch Ziehen; die Rollposition bleibt beim Abhaken.
+- **Farben:** gut deckende Pastelltöne, der Stand füllt das ganze Feld – geprüft hellgrün, Mangel hellrot, „nicht möglich“ hellgelb, „nicht prüfpflichtig“ grau gestrichelt, früher im Jahr geprüft in der Farbe des Quartals (Q1 blau, Q2 rosa, Q3 orange, Q4 violett) mit grünem bzw. bei Mangel rotem Rand. Entwurf der Inbetriebnahme: Bestand grau, neu grün, in Umbau orange, getauscht blau, entfällt rot.
+- **Zusätzliche Markierungen aus dem Service Assistant:** gelbe Ecke oben rechts = Zwischendecke, unten links = Zwischenboden; violetter Rand = Melder mit eigener Primärleitung oder eigenem Melderalter (Anlagentechnik). **Nicht** übernommen (Antworten des Auftraggebers): der Farbstreifen für die Art des Melders (die Art zeigt das Symbol) und der Stand der Gruppe am MG-Feld.
+- Symbol des Meldertyps, Nummer und Zeichen des Stands, gelber Punkt für Bemerkungen, Klickfolge, Menü, Filter und Zusammenfassungen bleiben. Bei einem Filter bleiben die Spalten stehen. Wischen auf der Matrix wechselt den Reiter nicht (`web/js/wischen.js`).
+- Für Mitarbeitende: `web/js/meldermatrix.js: raster(c, o)` setzt das Raster nachträglich auf jede `.melder-matrix` (Aufruf in `anwenden`; der Entwurf ruft es selbst); `o.rechts` = Kennungen aus `RECHTS` oder eigene Spalten `[kennung, titel, (mg, Melder) → Text]`; `MP.rasterSpalten`. Die Klassen `.mzeile[data-mg]`, `.mkopf`, `.mzellen`, `.mz[data-k]` bleiben.
+
+**Melder-Matrix – Gruppenkopf als festes Raster** (Nachtrag 13.12.2026, 19:59)
+- Links im Kopf jeder Gruppe steht **MG über dem Text**, daneben klein untereinander **Typ · geprüft/von · Ring**, rechts die **Schaltflächen untereinander**. Typ: der einheitliche Meldertyp, bei verschiedenen automatischen Typen „autom.“, sonst „gemischt“. geprüft zählt geprüft, Mangel und früher im Jahr geprüft; in der Anlagentechnik „im Jahr geprüft / von“, im Entwurf der Inbetriebnahme nur die Zahl der Melder. „Ring 7“ erscheint als „7“ (voller Name im Hinweis).
+- Jede Gruppe ist gleich hoch, Kopf, Angaben und Schaltflächen sind überall gleich breit – auch bei langem Text (zwei Zeilen, dann gekürzt; voller Text im Hinweis).
+- Die rechten Spalten **Gesamt, Geprüft, Typ und Primärleitung entfallen**, weil die Angaben im Kopf stehen; rechts bleiben Mängel und Offen (Prüfung) bzw. Art und Melderalter (Anlagentechnik).
+- **Breite Matrizen lassen sich mit der Maus ziehen** (Zeiger „Hand“); wer zieht, schaltet keinen Melder um. Am Handy rollt der Finger wie bisher.
+- Im Entwurf der Inbetriebnahme heißt „Melder bearbeiten“ am Gruppenkopf jetzt „✎“ (fester Platz; Hinweis und Vorlesetext nennen die Funktion).
+- Für Mitarbeitende: `meldermatrix.js: kopfRaster(z, L, o)` setzt `.minfo` in jeden `.mkopf` und vergibt die Plätze der Schaltflächen (`data-kp`); `o.ohneStand`, `o.standTitel`; Größen über `--mka`, `--mki`, `--mkb`, `--mkr` in `app.css`.
+
+**Anlagentechnik**
+- **Ein Reiter „Meldegruppen und Melder“** ersetzt „Meldegruppen und Melder“ und „Melder-Matrix“: die Matrix mit ＋ Meldegruppe, Mehrere anlegen, Melder importieren, Meldegruppenverzeichnis (Word), Auswahl (Häkchen am Gruppenkopf, Umschalt-Klick, „alle“, „MG von – bis“) und den Sammelaktionen (Primärleitung, Art / Meldertyp, Melderalter, Austauschfrist, Löschen – ohne Auswahl ausgegraut, nicht ausgeblendet). Rechts je Gruppe: Gesamt · Art · Typ · Primärleitung · Melderalter. Klick auf einen Melder öffnet die Melder der Gruppe; Rechtsklick (Handy: lange drücken): Melder bearbeiten · Auf Plan zeigen · Notiz; an der Gruppe „✎“ (Bearbeiten) und „⋯“ (Bearbeiten · Einzelne Melder · Löschen). `…/technik/matrix` führt in die gemeinsame Ansicht.
+- **Steuermatrix** ist ein Reiter der Anlagentechnik (`…/technik/steuermatrix`); der Hauptreiter entfällt, `#/anlage/<id>/matrix` leitet weiter.
+- **„Auf Plan zeigen“ als Popup** (`web/js/planpopup.js`): aus jeder Melder-Matrix und aus der Messliste öffnet sich der Plan in einem Fenster mit hervorgehobenem Marker, Zoom (＋ / − / 0, Strg + Mausrad) und Verschieben; „Im Planeditor öffnen“ führt in den Editor. Die Ansicht dahinter bleibt stehen.
+- **Hinweise der Plausibilitätsprüfung** (Übersicht der Anlage, Netzteile, Wartung): statt des Häkchens eine Auswahl **offen · zulässige Abweichung · Mangel · Bemerkung** mit Textfeld. „Mangel“ legt einen Mangel an der Anlage an (Quelle „Plausibilitätsprüfung“, Text vorbelegt und frei änderbar; Änderungen am Feld ändern den Mangel; beim Wechsel fragt das Programm und vermerkt den Mangel als gelöscht). „Bemerkung“ steht am Hinweis und im Protokoll. Vorhandene Bestätigungen gelten als zulässige Abweichung. Daten: `abw[<hinweis>] = { ok, art: 'abw'|'mangel'|'bem', grund, bem, mangel }`; reine Logik `web/js/plausstand.js`.
+
+**Prüfung**
+- Der Abschnitt **„Meldergruppen“** der Inbetriebnahme (je Gruppe „Alle Melder ausgelöst, Anzeige und Text richtig“) entfällt bei BMA und EMA; dafür steht unter „Melder und Module“ der Prüfpunkt **„Anzeige und Texte der Meldegruppen korrekt“** (`web/katalog.json`). Gespeicherte Werte laufender Inbetriebnahmen bleiben, werden aber nicht mehr gezeigt, gezählt oder gedruckt.
+- **Prüfpunkte im festen Raster:** Bei den automatischen Punkten („aus der Melder-Matrix“) stehen der Stand und „manuell erfassen“ in festen Spalten – die Häkchen aller Zeilen stehen untereinander.
+- **Doppelte Schaltflächen:** Im Reiter „Prüfungen“ der Anlage entfallen „Wartung / Inspektion“ und „Inbetriebnahme“ (sie stehen im Kopf der Anlage); „Meldertausch“ bleibt.
+- **Popup Messpunkt:** zwei Spalten ohne Lücke – Nr. | Ort · Etage | Alarmierungsbereich · Ruhepegel | Alarmschallpegel · Schlafraum | Bewertung überschreiben · Bemerkung über die volle Breite.
+
+**Blockschaltbild**
+- **Kabeltypen als Auswahlliste** mit „anderer Wert …“ in allen Dialogen; die Liste steht unter Einstellungen › Auswahllisten › **Kabeltypen (Blockschaltbild)**, im Bild schon verwendete Typen stehen immer mit zur Wahl.
+- **Kabelbeschriftung am Ring** nur an der ersten Verbindung eines Abschnitts mit gleichem Kabel (Typ, Linie, Farbe) – auch über Reihen- und Blattumbrüche hinweg; erst bei einem Wechsel wieder (`BS.kabelZeigen`).
+- **Verschieben:** Ziehen auf der Fläche verschiebt das Bild (nach dem Zoomen); wer zieht, öffnet keinen Dialog.
+- **Position bleibt:** Nach jeder Änderung und nach jedem Neuzeichnen im Hintergrund (Abgleich) stehen Seite und Bildausschnitt, wo sie waren. Ursache war, dass die Rollposition nur für genau ein Neuzeichnen gemerkt wurde (`dokumenteditor.js`, `bsbeditor.js: ausschnitt`).
+
+**Planeditor**
+- **Schaltflächen statt Checkboxen:** „Marker setzen“, „nur ungeprüfte“, „Meine Marker aus“, „Hinweis bei doppelter Adresse/SN“, „ohne Rückfrage setzen“ und die Ebenen sind Schaltflächen – aus = normale Schaltfläche, an = Akzentfarbe (`role="switch"`, mit Leertaste / Enter bedienbar).
+- **Beschriftung über vier Schalter** statt des Dropdowns: MG/Nr. · Meldertyp · Notiz · Adresse/SN, einzeln ein- und ausblendbar (`P.beschriftung(m, { nr, typ, notiz, adr })`, `P.ZEIGEN`).
+- **„Nur MG“ ist eine Auswahlliste** der Meldegruppen, die auf diesem Plan Marker haben (mit Anzahl; `P.gruppenAufPlan`).
+- **Notizen ohne Adresse/SN:** Das Feld entfällt an Notiz-Markern (Dialog, Beschriftung, Tooltip, Doppelt-Prüfung; `P.hatAdresse`). Vorhandene Werte bleiben gespeichert, werden aber nicht mehr gezeigt.
+- **Auswahlfelder geordnet** (Rückmeldung 13.12.2026, 18:18): je Zeile, was zusammengehört – **Ansicht** (Plan abdunkeln, Zoom) · **Anzeigen** (nur MG, nur ungeprüfte, Meine Marker aus) · **Beschriftung** (vier Schalter, Hinweis bei doppelter Adresse/SN) · **Ebenen** · **Setzen** (Marker setzen, Ebene, Voreinstellungen in den Zeilen Melder / Nummer / Adresse / Setzen).
+- **„Einpassen“** steht immer in der Leiste (bei 100 % ausgegraut) – beim Zoomen rückt nichts.
+- **Adressen hochzählen:** Voreinstellungen Melder › Zeile „Adresse/SN“ mit „Nr“ (nächste Adresse), „max.“ und dem Schalter „+1“ (hochzählen). Jeder neue Melder-Marker bekommt die nächste Adresse; bei der Max.-Adresse erscheint „Max.-Adresse … erreicht“, danach hält die Zählung an, bis eine neue Startadresse eingetragen ist (Marker lassen sich weiter setzen, ohne Adresse). Mit Rückfrage steht die vorgeschlagene Adresse im Dialog und ist änderbar; danach zählt es von der vergebenen Adresse weiter. Die Zusammenfassung zeigt „Adr. 17 / 127“ (`P.adrWeiter`).
+
+**Blockschaltbild – Teilnehmerliste je Ring**
+- Unter den Blättern steht je Ring eine aufklappbare Liste: **Pos.** (Zahl ändern ordnet den Ring um) · Symbol mit Vorschau · MG/Nr. · Bezeichnung · Abschnitt beginnt hier · Kabel bis hierher · Ein-/Ausgänge (＋ / ×) · ▲ ▼ · Entfernen. Jede Änderung steht sofort in der Zeichnung und umgekehrt; Antippen von „MG/Nr.“ hebt den Teilnehmer in der Zeichnung hervor.
+- Die Tabelle eines Rings wird erst beim Aufklappen aufgebaut (je Zeile eine Symbolauswahl – zugeklappt bremst sie das Neuzeichnen nicht).
+- Für Mitarbeitende: `blockschaltbild.js: ringTeilnehmer(bild, ringId)`, `ringPosition(bild, id, pos)` (rein, `tests/blockschaltbild_test.mjs`); Oberfläche `bsbeditor.js: tnListen`, Aktionen `bsbTn…`.
+
+**Planeditor – Raster, Gerätelisten, Ablage, Messtabelle**
+- **Einheitliches Raster der Leiste** (Nachtrag 19:59): Alle Felder stehen auf denselben Spalten (`--pe` breit, `--pg` Abstand), jedes füllt eine oder mehrere Spalten und ist gleich hoch; die Zeilen der Voreinstellungen fluchten mit den Zeilen darüber. Am Handy bleibt das zweispaltige Raster.
+- **Gerätelisten unter dem Plan** („Geräte: geplant und angelegt“): links die Marker der Ebene Melder, rechts die Melder der Anlage, zeilenweise zugeordnet über **MG/Nr., sonst Adresse/SN**. Stand je Zeile: passt · weicht ab (Meldertyp, Adresse/SN) · nur im Plan · nur in der Anlage. Die Spalten folgen den Beschriftungsschaltern. Je Zeile: ✎ Bearbeiten (bei einem Paar gehen Meldertyp und Adresse/SN auch an den Melder), Zeigen, Übernehmen, „→ Anlage“ / „→ Plan“, × Marker entfernen (der Eintrag der Anlage bleibt). Häkchen mit Umschalt-Klick für „Auswahl übernehmen / entfernen“. Schalter „alle Pläne der Anlage berücksichtigen“.
+- **Gegenüberstellung** (Nachtrag 13.12.2026, 21:23): Die Tabelle hat zwei beschriftete Hälften – links **geplant (Plan)**, rechts **angelegt (Anlage)**, dazwischen eine Trennlinie; als Karten (schmale Ansicht) nennt jede Angabe ihre Seite („Plan …“, „Anlage …“).
+- **Übernehmen:** mit MG/Nr. wird der Melder in seiner Meldegruppe angelegt (die Gruppe bei Bedarf, Art aus dem Meldertyp). **Ohne MG/Nr.** (sonstige Geräte) entsteht nur eine **Vormerkung**: Anlagentechnik › Geräteaufstellung › „Aus dem Plan vorgemerkt“ mit „Übernehmen …“ (Gerätedialog vorbelegt) und „Verwerfen“.
+- **Melder der Anlage haben das Feld „Adresse/SN“** (Anlagentechnik › Melder der Gruppe) – es ist der Vergleichswert für die Marker.
+- **„Unter Dokumente ablegen …“:** legt ab, was gerade zu sehen ist (Seite, Ebenen, Filter, Beschriftung, Abdunkelung) – als **PDF** unter Dokumente › Dateien (Kategorie „Plan“, Name „<Plan> - <Datum>“) und als **Planstand** mit Revisionsnummer, der nur die sichtbaren Marker enthält. Ohne Verbindung oder ohne PDF-Wandler liegt statt der PDF ein Bild (PNG) dort; der Hinweis nennt das.
+- **Messtabelle unter „Pläne“** (Anlage, Inbetriebnahme) und unter dem geöffneten Plan: Schallpegel- und STIPA-Messpunkte mit Eingabe in der Zeile (Ort, Schlafraum, Ruhe, Alarm bzw. STI, Bemerkung). Es sind dieselben Datensätze wie im Reiter Schallmessung bzw. die Angaben am Marker; Tab läuft von Feld zu Feld.
+- Für Mitarbeitende: `planabgleich.js` (rein: `abgleich`, `uebernahme`, `planZuAnlage`, `anlageZuPlan`; `tests/planabgleich_test.mjs`), `plangeraete.js` (Oberfläche, Aktionen `plG…`), Vormerkungen als Felder `gv_<marker>` der Anlage (Abgleich je Feld), `planeditor.js: planAblegen`, `planstandKopieren(…, { nurMarker, ebenen })`, `messungui.js: messTabelleHtml`; `server.py: dokument_pdf` nimmt `kat=Plan` an (sonst weiter „Dokumentation“).
+
+**Felder statt Komma-Listen**
+- **Unterschriftenblock:** je Rolle ein Feld mit ＋ / ×. **Wiki:** Schlagworte als einzelne Felder. **Kontrollliste „Reihenfolge laut Ereignisspeicher“:** je Melder eine Zeile (MG · Nr.) mit ＋ Zeile, ▲ ▼ und ×; „Aus Text einfügen …“ nimmt weiter einen kopierten Ereignisspeicher. **Steuermatrix „Auslösung simulieren“:** Zeilen „Meldegruppe · Zahl der Melder“. **Tabellenblock der Dokumente:** je Zelle ein Feld mit ＋ Zeile / ＋ Spalte (vorher Text mit „;“).
+- Ein Test sucht in `web/js` nach Eingaben, die eine Trennzeichen-Liste verlangen (`tests/liste1312_test.mjs`). Listen „je Zeile ein Eintrag“ (z. B. Quellen im Wiki) bleiben.
+- Für Mitarbeitende: Feldart `['feld', 'Name', 'mehrfach', { max, platz }]` in `kern.js: felder()`; `lesen()` liefert dafür `string[]`. `anlage.js: simulieren(a, eingabe)` nimmt Zeilen `[{ mg, n }]` oder wie bisher Text.
+
+**Bedienhilfen** (`web/js/bedienung.js`)
+- **„?“** zeigt in jeder Ansicht die Tasten, die dort wirken; dieselbe Liste steht in `LIES MICH.txt` und im Wiki („Bedienung: Tasten und Umschalt-Klick“).
+- **„/“** springt ins Such- bzw. Filterfeld · **Strg + Enter** speichert das Fenster · **Pfeiltasten** bewegen in der Melder-Matrix und (↑ / ↓) in Tabellen mit Eingabefeldern · **Menütaste / Umschalt + F10** öffnet das Menü des Melders · in Plan und Blockschaltbild **＋ / − / 0** für den Zoom und Pfeiltasten für den Ausschnitt, im Plan **M** für „Marker setzen“ · **Strg + A / Entf / Esc** für die Auswahl in Meldegruppen und Gerätelisten.
+- **Umschalt-Klick in der Melder-Matrix** der Prüfung: alle Melder vom zuletzt angeklickten bis zu diesem bekommen dessen Stand (geprüft oder offen; Mangel und „nicht möglich“ brauchen je Melder eine Angabe). Umschalt-Klick wählt außerdem Bereiche in den Häkchenlisten der Fenster (`data-bereich`).
+- Die Tasten wirken nicht, solange ein Eingabefeld den Fokus hat (außer Esc und Strg + Enter).
+
+**Feste Raster**
+- Zähler („1 Gruppe gewählt“, „0 gewählt“, Treffer des Filters) und die Zoomanzeige des Blockschaltbilds haben eine feste Breite; der Platz der Bildlaufleiste bleibt reserviert – Auswählen, Filtern und Zoomen verschieben keine Schaltfläche mehr.
+- Für Mitarbeitende: `tests/layout_pruefer.py: zustandswechsel(pg, zeile_selektor, aktion)` meldet Bedienelemente, die bei einer Aktion wandern; `tests/layout_rundgang.py: zustaende()` (Teil des Rundgangs; allein: `python3 tests/mit_server.py tests/layout_rundgang.py --nur-zustand`). Der Rundgang erzeugt die Blockschaltbilder wieder (Knöpfe heißen seit dem 12.12. `zentrale` / `ringe`).
+
+**Einstellungen**
+- **Symbole (Pläne und Blockschaltbild) im festen Raster** (To-Do 13.12.2026, Bilder „einstellungen 1 / 2“): Die Vorschau hat eine feste Breite; die Listen „Gruppen“ und „Symbole in …“ rücken nicht mehr, wenn ein Symbol mit längerem Namen gewählt wird.
+
+**Navigation in den Editoren**
+- **Plan, Blockschaltbild und jedes Dokument öffnen sich im Rahmen ihrer Herkunft:** Kopf und Seitenmenü der Anlage (Reiter „Pläne“ bzw. „Dokumente“ aktiv) oder der laufenden Inbetriebnahme bleiben stehen; vor dem Titel steht **„← Zurück“** und führt genau dorthin zurück. Die Adressen `#/plan/…` und `#/dokument/…` bleiben. Aus einer Wartung oder einem Auftrag geöffnet, zeigt der Editor vorerst das Menü der Anlage; „← Zurück“ führt trotzdem in die Wartung bzw. den Auftrag.
+- **Auch aus der Wartung und aus dem Auftrag:** die Schritte der Wartung bzw. Kopf und Reiter des Auftrags bleiben stehen (`pruefungAnsicht(…, { eigen })`, `auftragSeite(…, eigen)`).
+- Für Mitarbeitende: `web/js/rahmen.js: herkunft(zurueck, satz)` (rein), `app.js: rahmenFuer(el, h, reiter)`, `anlageAnsicht(el, id, reiter, unter, eigen)` und `ibnAnsicht(el, id, seite, { eigen })` zeichnen den Rahmen und übergeben den Inhaltsbereich.
+
+**Geänderte Tests (gewolltes Verhalten):** `browser_planeditor_vor`, `browser_plaene_ebenen` (Schalter statt Checkboxen / Dropdown), `browser_doku_anlage` (Zurück-Schaltfläche statt Pfad), `browser_layout` (Matrix statt Tabelle `k-mg`, Steuermatrix unter Anlagentechnik), `browser_liste1212` (Protokoll ohne Abschnitt je Meldegruppe; Matrix im Reiter „Meldegruppen und Melder“), `browser_melderpruefung` (Menü ohne Prüfstände in der Anlagentechnik), `browser_neu12`, `browser_v13`, `browser_ablauf`, `browser_weitere`, `browser_pruefung2` (Matrix statt Tabelle, Auswahl statt Häkchen bei den Hinweisen, Steuermatrix unter Anlagentechnik), `browser_plaene`, `browser_messung` (Plan zuerst als Popup), `browser_blockschaltbild` (Kabeltyp als Auswahlliste). Neu: `tests/liste1312_test.mjs`, `tests/browser_liste1312.py [matrix|technik|planpopup|plaus|raster|bsb|planleiste|adresse|rahmen]`, Ergänzungen in `tests/bsb_regeln_test.mjs` und `tests/plaene_test.mjs`. Dazu: `browser_kontrollliste` (Zeilen statt Komma-Liste), `browser_v13` (Simulation über Zeilen), `browser_blockschaltbild` (Teilnehmerliste ist ein gewolltes `details`), `browser_liste1312` matrix/technik (rechte Spalten → Gruppenkopf).
+
 ## Version 1.12.1 – Dokumentation an der Anlage
 
 Release vom 13.12.2026 (PR #26). Version in `server.py`, „Über“, `LIES MICH.txt` und `web/sw.js` STAND auf 1.12.1.

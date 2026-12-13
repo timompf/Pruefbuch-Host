@@ -34,7 +34,7 @@ with sync_playwright() as p:
         z = pg.locator("dialog[open] #gs-zeilen tr").nth(i)
         z.locator('[data-f="mg"]').fill(str(mg)); z.locator('[data-f="anz"]').fill(str(anz)); z.locator('[data-f="art"]').select_option(art); z.locator('[data-f="text"]').fill(text); z.locator('[data-f="ring"]').fill(ring)
     pg.locator("dialog[open] button[value=ok]").click()
-    expect(pg.locator("td", has_text="Flur EG")).to_be_visible()
+    expect(pg.locator("#at-matrix .mkopf", has_text="Flur EG")).to_be_visible()   # seit der Liste vom 13.12.2026: Matrix statt Tabelle
     # Netzteil
     pg.click(".unterreiter >> text=Netzteile und Akkus")
     pg.click("text=＋ Netzteil")
@@ -49,7 +49,7 @@ with sync_playwright() as p:
     pg.locator("dialog[open] #f-gruppe").fill("Aufzug A")
     pg.locator("dialog[open] button[value=ok]").click()
     # Steuermatrix
-    pg.click(".seitenmenue >> text=Steuermatrix")
+    pg.click(".seitenmenue >> text=Anlagentechnik"); pg.click(".unterreiter >> text=Steuermatrix")   # seit der Liste vom 13.12.2026 ein Reiter der Anlagentechnik
     pg.locator('[data-a="matrixKlick"]').first.click()
     # Wartung starten
     pg.click("text=Wartung / Inspektion starten")

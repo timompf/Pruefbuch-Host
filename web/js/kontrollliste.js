@@ -1,7 +1,7 @@
 // BMA Servicebuch – Kontrollliste der Melderprüfung (seit 1.7.0, Spec 1.4): abgehakte Reihenfolge 1-zu-1 gegen den Ereignisspeicher,
 // von Hand oder per Import (je Melder zählt die erste Auslösung). Abweichungen werden markiert (Felder u_<mg>) und müssen erneut
 // geprüft werden; sie erzeugen keinen Mangel.
-import { A, UI, $, esc, toast, mehrzahl, frage } from './kern.js';
+import { A, UI, $, $$, esc, toast, mehrzahl, frage } from './kern.js';
 import { hol, liste, speichere } from './speicher.js';
 import * as R from './reihenfolge.js';
 
@@ -37,9 +37,22 @@ function markiere(keys) {
   const f = {}; for (const [mg, v] of Object.entries(je)) f['u_' + mg] = v; if (Object.keys(f).length) speichere('pruefung', PID, f);
 }
 A.klImport = async () => { const { ereignisImportDialog } = await import('./importe.js'); ereignisImportDialog(hol(PID).anlage, PID, { nurSpeichern: true }); };
-A.klHand = async () => {
+A.klHand = async () => {   // Liste 13.12.2026: je Melder eine Zeile (MG · Nr.) mit ＋, ▲ ▼ und ×; „Aus Text einfügen …“ nimmt weiter einen kopierten Ereignisspeicher
   const { dialog } = await import('./kern.js');
-  const ok = await dialog('Reihenfolge laut Ereignisspeicher', `<p class="mut">Melder in der Reihenfolge der ersten Auslösung, getrennt durch Komma oder Zeilenumbruch, z. B. „1/1, 1/2, 2/1“.</p><textarea id="kl-hand" rows="6" class="voll">${esc(hol(PID).klHand || '')}</textarea>`, { beiOk: d => { speichere('pruefung', PID, { klHand: $('#kl-hand', d).value.trim() }); return 'ok'; } });
+  const teile = s => String(s || '').split(/[\s,;]+/).map(x => x.trim()).filter(x => /^\d+\/\d+$/.test(x)).map(x => x.split('/').map(Number));
+  const zeile = ([mg, nr] = ['', '']) => `<div class="kl-zeile"><input class="kl-mg" inputmode="numeric" size="4" maxlength="5" value="${esc(mg)}" aria-label="Meldegruppe" placeholder="MG"><span>/</span><input class="kl-nr" inputmode="numeric" size="4" maxlength="5" value="${esc(nr)}" aria-label="Meldernummer" placeholder="Nr."><button type="button" class="b mini" data-kl="hoch" title="eine Stelle früher" aria-label="eine Stelle früher">▲</button><button type="button" class="b mini" data-kl="runter" title="eine Stelle später" aria-label="eine Stelle später">▼</button><button type="button" class="b mini gefahr" data-kl="weg" title="Zeile entfernen" aria-label="Zeile entfernen">×</button></div>`;
+  const L0 = teile(hol(PID).klHand);
+  const lesenZ = d => $$('.kl-zeile', d).map(z => [parseInt($('.kl-mg', z).value, 10), parseInt($('.kl-nr', z).value, 10)]).filter(([a, b]) => a >= 1 && b >= 1);
+  const ok = await dialog('Reihenfolge laut Ereignisspeicher', `<p class="mut">Melder in der Reihenfolge der ersten Auslösung – je Zeile Meldegruppe und Meldernummer.</p><div id="kl-zeilen">${(L0.length ? L0 : [undefined]).map(zeile).join('')}</div>
+    <p class="knopfreihe"><button type="button" class="b klein" data-kl="plus">＋ Zeile</button><button type="button" class="b klein" data-kl="text">Aus Text einfügen …</button></p>
+    <div id="kl-textfeld" hidden><textarea id="kl-text" rows="4" class="voll" aria-label="Kopierter Ereignisspeicher" placeholder="z. B. 1/1 1/2 2/1"></textarea><p class="knopfreihe"><button type="button" class="b klein" data-kl="uebernehmen">Übernehmen</button></p></div>`, {
+    beiOk: d => { speichere('pruefung', PID, { klHand: lesenZ(d).map(x => x.join('/')).join(', ') }); return 'ok'; } }, d => d.addEventListener('click', e => { const b = e.target.closest('[data-kl]'); if (!b) return; const z = b.closest('.kl-zeile'), box = $('#kl-zeilen', d);
+      if (b.dataset.kl === 'plus') { box.insertAdjacentHTML('beforeend', zeile()); box.lastElementChild.querySelector('input').focus(); }
+      else if (b.dataset.kl === 'weg') { if ($$('.kl-zeile', d).length > 1) z.remove(); else for (const i of $$('input', z)) i.value = ''; }
+      else if (b.dataset.kl === 'hoch' && z.previousElementSibling) z.previousElementSibling.before(z);
+      else if (b.dataset.kl === 'runter' && z.nextElementSibling) z.nextElementSibling.after(z);
+      else if (b.dataset.kl === 'text') { $('#kl-textfeld', d).hidden = false; $('#kl-text', d).focus(); }
+      else if (b.dataset.kl === 'uebernehmen') { const N = teile($('#kl-text', d).value); if (N.length) { const leer = lesenZ(d).length === 0; if (leer) box.innerHTML = ''; box.insertAdjacentHTML('beforeend', N.map(zeile).join('')); $('#kl-text', d).value = ''; $('#kl-textfeld', d).hidden = true; } } }));
   if (ok) UI.neuZeichnen();
 };
 A.klMarkieren = () => {

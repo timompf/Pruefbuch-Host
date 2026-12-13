@@ -1,0 +1,97 @@
+// BMA Servicebuch – Bedienhilfen (Liste 13.12.2026, F1): überall dieselben Tasten und derselbe Umschalt-Klick.
+// Der obere Teil ist reine Logik ohne Imports (tests/liste1312_test.mjs); die Oberfläche hängt sich nur im Browser ein.
+// Regel: Tasten wirken nie, solange ein Eingabefeld den Fokus hat (außer Esc und Strg + Enter).
+
+/** Bereich für den Umschalt-Klick: alle Kennungen von „von“ bis „bis“ in der Reihenfolge der Liste; unbekannter Anfang → nur das Ziel */
+export function bereichVonBis(ids, von, bis) {
+  const j = ids.indexOf(bis); if (j < 0) return [];
+  const i = ids.indexOf(von); if (i < 0) return [bis];
+  return ids.slice(Math.min(i, j), Math.max(i, j) + 1);
+}
+/** Tasten der Ansicht. ansicht: { matrix, plan, bsb, liste, tabelle } → [{ taste, text }] */
+export function tasten(ansicht = {}) {
+  const T = [{ taste: '?', text: 'diese Liste der Tasten zeigen' }, { taste: '/', text: 'in das Such- bzw. Filterfeld der Ansicht springen' },
+    { taste: 'Esc', text: 'Menü oder Fenster schließen, Auswahl aufheben' }, { taste: 'Strg + Enter', text: 'Fenster speichern' }, { taste: 'Tab', text: 'von Feld zu Feld' }];
+  if (ansicht.matrix) T.push({ taste: 'Pfeiltasten', text: 'in der Melder-Matrix von Melder zu Melder' }, { taste: 'Enter / Leertaste', text: 'wie ein Klick auf den Melder' },
+    { taste: 'Umschalt + Klick', text: 'alle Melder vom zuletzt angeklickten bis zu diesem auf dessen Stand (geprüft oder offen)' }, { taste: 'Menütaste / Umschalt + F10', text: 'Menü des Melders oder der Gruppe' });
+  if (ansicht.liste) T.push({ taste: 'Umschalt + Klick', text: 'einen Bereich von Häkchen wählen' }, { taste: 'Strg + A', text: 'alle Zeilen der Liste wählen' }, { taste: 'Entf', text: 'die Auswahl entfernen (mit Rückfrage)' });
+  if (ansicht.tabelle) T.push({ taste: '↑ / ↓', text: 'in Tabellen mit Eingabefeldern in die Zeile darüber bzw. darunter' });
+  if (ansicht.plan) T.push({ taste: '＋ / − / 0', text: 'Plan vergrößern, verkleinern, einpassen' }, { taste: 'Pfeiltasten', text: 'Ausschnitt des Plans verschieben' }, { taste: 'M', text: '„Marker setzen“ ein- oder ausschalten' });
+  if (ansicht.bsb) T.push({ taste: '＋ / − / 0', text: 'Blockschaltbild vergrößern, verkleinern, einpassen' }, { taste: 'Pfeiltasten', text: 'Ausschnitt des Blockschaltbilds verschieben' });
+  const gesehen = new Set(); return T.filter(t => { const k = t.taste + '|' + t.text; if (gesehen.has(k)) return false; gesehen.add(k); return true; });
+}
+
+if (typeof document !== 'undefined') {
+  const q = s => document.querySelector(s), qq = (s, w = document) => [...w.querySelectorAll(s)];
+  const sichtbar = e => !!e && e.offsetParent !== null && !e.disabled;
+  const imFeld = e => !!e?.closest?.('input, textarea, select, [contenteditable=""], [contenteditable="true"]');
+  const ansicht = () => ({ matrix: !!q('.melder-matrix .mz'), plan: !!q('#pl-flaeche'), bsb: !!q('#bsb-svg'), liste: !!q('#pl-geraete tbody input[type=checkbox], #mg-auswahl'), tabelle: !!q('table.mt-tab, table.dk-tab, table.tn-tab') });
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  function hilfe() {
+    q('#tastenhilfe')?.remove();
+    const d = document.createElement('dialog'); d.id = 'tastenhilfe'; d.className = 'tastenhilfe';
+    d.innerHTML = `<form method="dialog"><h2>Tasten in dieser Ansicht</h2><table class="liste eng breit"><tbody>${tasten(ansicht()).map(t => `<tr><td><kbd>${esc(t.taste)}</kbd></td><td>${esc(t.text)}</td></tr>`).join('')}</tbody></table><p class="mut klein">Die Tasten wirken nicht, solange ein Eingabefeld den Fokus hat (außer Esc und Strg + Enter).</p><p class="knopfreihe"><button class="b primaer">Schließen</button></p></form>`;
+    document.body.append(d); d.addEventListener('close', () => d.remove()); d.showModal();
+  }
+  const klick = s => { const b = qq(s).find(sichtbar); if (b) { b.click(); return true; } return false; };
+  /** Matrix: Fokus von Melder zu Melder */
+  function matrixGehen(z, taste) {
+    const zeile = z.closest('.mzeile'), nr = +z.dataset.k.split('/')[1], Z = qq('.mz[data-k]', zeile).filter(sichtbar), i = Z.indexOf(z);
+    if (taste === 'ArrowLeft' || taste === 'ArrowRight') { (Z[i + (taste === 'ArrowLeft' ? -1 : 1)] || z).focus(); return; }
+    const R = qq(':scope > .mzeile', zeile.parentElement).filter(r => !r.hidden); let j = R.indexOf(zeile) + (taste === 'ArrowUp' ? -1 : 1);
+    for (; j >= 0 && j < R.length; j += taste === 'ArrowUp' ? -1 : 1) { const K = qq('.mz[data-k]', R[j]).filter(sichtbar); if (!K.length) continue; (K.find(k => +k.dataset.k.split('/')[1] >= nr) || K.at(-1)).focus(); return; }
+  }
+  /** Tabellen mit Eingabefeldern: ↑ / ↓ in dieselbe Spalte der Nachbarzeile */
+  function tabelleGehen(el, taste) {
+    const td = el.closest('td, th'), tr = td?.parentElement, t = el.closest('table.mt-tab, table.dk-tab, table.tn-tab'); if (!t || !tr || el.type === 'number' || el.tagName === 'SELECT' || el.tagName === 'TEXTAREA') return false;
+    const R = qq('tr', t), c = [...tr.children].indexOf(td); let j = R.indexOf(tr) + (taste === 'ArrowUp' ? -1 : 1);
+    for (; j >= 0 && j < R.length; j += taste === 'ArrowUp' ? -1 : 1) { const f = R[j].children[c]?.querySelector('input:not([type=checkbox]):not(:disabled)'); if (f) { f.focus(); f.select?.(); return true; } }
+    return false;
+  }
+  document.addEventListener('keydown', e => {
+    const dlg = q('dialog[open]'), feld = imFeld(e.target), k = e.key;
+    if ((e.ctrlKey || e.metaKey) && k === 'Enter' && dlg && dlg.id !== 'tastenhilfe') { const b = qq('button.primaer, button[value="ok"]', dlg).find(sichtbar); if (b) { e.preventDefault(); document.activeElement?.dispatchEvent?.(new Event('change', { bubbles: true })); b.click(); } return; }
+    if ((k === 'ArrowUp' || k === 'ArrowDown') && feld && !e.altKey && !e.ctrlKey && tabelleGehen(e.target, k)) { e.preventDefault(); return; }
+    if (feld || e.altKey || e.metaKey) return;
+    if (dlg) return;                                              // im Fenster gelten nur Esc (vom Browser) und Strg + Enter
+    if (q('.kontextmenue')) return;
+    const z = e.target.closest?.('.melder-matrix .mz[data-k]');
+    if (z && k.startsWith('Arrow') && !e.ctrlKey) { e.preventDefault(); matrixGehen(z, k); return; }
+    if (z && (k === 'ContextMenu' || (k === 'F10' && e.shiftKey))) { e.preventDefault(); const r = z.getBoundingClientRect(); z.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + r.width / 2, clientY: r.bottom })); return; }
+    if (e.ctrlKey && k.toLowerCase() === 'a') { const alle = qq('#pl-geraete [data-c="plGAlleWahl"], #mg-auswahl [data-c="mgAlle"]').find(sichtbar); if (alle) { e.preventDefault(); if (!alle.checked) alle.click(); } return; }
+    if (e.ctrlKey) return;
+    if (k === '?') { e.preventDefault(); hilfe(); return; }
+    if (k === '/') { const f = qq('#mx-text, input[type=search], #mg-von').find(sichtbar); if (f) { e.preventDefault(); f.focus(); f.select?.(); } return; }
+    if (k === 'Escape') { if (klick('#pl-geraete [data-a="plGKeine"], #mg-auswahl [data-a="mgKeine"]')) e.preventDefault(); return; }
+    if (k === 'Delete') { if (klick('#pl-geraete [data-a="plGSelWeg"], #mg-auswahl [data-w="weg"]')) e.preventDefault(); return; }
+    const plan = q('#pl-flaeche'), bsb = q('#bsb-svg'), fl = plan || bsb;
+    if (!fl) return;
+    const zoom = plan ? '[data-a="plZoom"]' : '[data-a="bsbZoom"]';
+    if (k === '+' || k === '-' || k === '0') { if (klick(`${zoom}[data-d="${k === '+' ? 1 : k === '-' ? -1 : 0}"]`) || k === '0') e.preventDefault(); return; }
+    if (k.startsWith('Arrow') && !e.target.closest?.('button, a, summary')) { e.preventDefault(); const s = 80; fl.scrollBy({ left: k === 'ArrowLeft' ? -s : k === 'ArrowRight' ? s : 0, top: k === 'ArrowUp' ? -s : k === 'ArrowDown' ? s : 0 }); return; }
+    if (plan && k.toLowerCase() === 'm') { if (klick('#pl-setzen')) e.preventDefault(); }
+  });
+  // Umschalt-Klick in den Melder-Matrizen der Prüfung: alle Melder vom zuletzt angeklickten bis zu diesem bekommen dessen Stand (geprüft oder offen)
+  let mLetzte = null;
+  const pidJetzt = () => { const h = location.hash.replace(/^#\/?/, ''); const ph = /phase-([^/?]+)/.exec(h); return ph ? ph[1] : (h.split('/')[1] || '').split('?')[0]; };
+  document.addEventListener('click', async e => {
+    const z = e.target.closest?.('#pr-matrix .mz[data-k], #ip-matrix .mz[data-k]'); if (!z) return;
+    const mx = z.closest('.melder-matrix'), k = z.dataset.k;
+    if (!e.shiftKey || !mLetzte || mLetzte.mx !== mx.id || mLetzte.k === k) { mLetzte = { mx: mx.id, k }; return; }
+    e.preventDefault(); e.stopImmediatePropagation();
+    const Z = qq('.mz[data-k]', mx).filter(sichtbar), von = Z.find(x => x.dataset.k === mLetzte.k), K = await import('./kern.js');
+    if (!von) { mLetzte = { mx: mx.id, k }; return; }
+    if (['mangel', 'np', 'pnm'].some(c => von.classList.contains(c))) { K.toast('Umschalt-Klick überträgt nur „geprüft“ oder „offen“. Mangel und „nicht möglich“ brauchen je Melder eine Angabe – für ganze Gruppen steht das im Menü der Gruppe („⋯“).'); return; }
+    const stand = von.classList.contains('ok') ? 'ok' : '', P = await import('./pruefung.js'), pid = pidJetzt();
+    for (const x of bereichVonBis(Z.map(y => y.dataset.k), mLetzte.k, k)) if (x !== mLetzte.k) await P.melderErgebnis(pid, x, stand);
+    mLetzte = { mx: mx.id, k }; K.UI.neuZeichnen();
+  }, true);
+  // Umschalt-Klick in feststehenden Listen mit Häkchen (Fenster): Bereich vom zuletzt angeklickten bis zu diesem
+  let letztes = null;
+  document.addEventListener('click', e => {
+    const c = e.target.closest?.('[data-bereich] input[type=checkbox]'); if (!c) return;
+    const box = c.closest('[data-bereich]'), C = qq('input[type=checkbox]', box).filter(x => x.offsetParent !== null && !x.disabled);
+    if (e.shiftKey && letztes && letztes !== c && C.includes(letztes)) for (const x of bereichVonBis(C, letztes, c)) if (x !== c && x.checked !== c.checked) { x.checked = c.checked; x.dispatchEvent(new Event('change', { bubbles: true })); }
+    letztes = c;
+  });
+}

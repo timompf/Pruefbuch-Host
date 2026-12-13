@@ -27,7 +27,7 @@ try:
             pg.click('#dk-erzeugen [data-art="mgverz"]'); warte(pg, "location.hash.startsWith('#/dokument/')"); did = pg.evaluate("location.hash.split('/')[2]")
             d = hol(pg, did); tb = [x for x in d["bloecke"] if x["art"] == "tabelle"][0]
             L.pruefe(d.get("pruefung") == "" and d.get("anlage") == "a1" and [z[0] for z in tb["zeilen"]] == ["1", "2", "3"], "Meldegruppenverzeichnis aus den Meldegruppen der Anlage, ohne Vorgang", [d.get("pruefung"), tb["zeilen"]])
-            L.pruefe(pg.locator(".pfad a", has_text="Brandmeldeanlage").get_attribute("href") == "#/anlage/a1/dokumente", "zurück führt zur Dokumentation der Anlage")
+            L.pruefe(pg.locator("#haupt [data-zurueck]").get_attribute("href") == "#/anlage/a1/dokumente" and pg.locator(".seitenmenue a.aktiv").inner_text().strip() == "Dokumente", "zurück führt zur Dokumentation der Anlage (seit der Liste vom 13.12.2026: Zurück-Schaltfläche im Rahmen der Anlage)")
             pg.goto(U.host + "/#/anlage/a1/dokumente"); pg.wait_for_selector("#dk-liste")
             L.pruefe(pg.locator("#dk-liste tbody tr").count() == 1 and "Meldegruppenverzeichnis" in pg.inner_text("#dk-liste"), "die Anlage listet das erstellte Dokument")
             pg.click('#doktab [data-dt="dok"]'); pg.wait_for_selector('[data-a="dokHoch"]')

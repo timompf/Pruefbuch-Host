@@ -573,6 +573,31 @@ ERSTER START
 Administrator-Passwort vergessen: Server beenden, „python server.py --admin“ ausführen.
 
 
+TASTEN UND BEDIENHILFEN
+-----------------------
+In jeder Ansicht zeigt die Taste „?“ die Tasten, die dort wirken. Dieselbe Liste steht im Wiki („Bedienung: Tasten und Umschalt-Klick“).
+  ?                            diese Liste der Tasten zeigen
+  /                            in das Such- bzw. Filterfeld der Ansicht springen
+  Esc                          Menü oder Fenster schließen, Auswahl aufheben
+  Strg + Enter                 Fenster speichern
+  Tab                          von Feld zu Feld
+  Pfeiltasten                  in der Melder-Matrix von Melder zu Melder
+  Enter / Leertaste            wie ein Klick auf den Melder
+  Umschalt + Klick             alle Melder vom zuletzt angeklickten bis zu diesem auf dessen Stand (geprüft oder offen)
+  Menütaste / Umschalt + F10   Menü des Melders oder der Gruppe
+  Umschalt + Klick             einen Bereich von Häkchen wählen
+  Strg + A                     alle Zeilen der Liste wählen
+  Entf                         die Auswahl entfernen (mit Rückfrage)
+  ↑ / ↓                        in Tabellen mit Eingabefeldern in die Zeile darüber bzw. darunter
+  ＋ / − / 0                    Plan vergrößern, verkleinern, einpassen
+  Pfeiltasten                  Ausschnitt des Plans verschieben
+  M                            „Marker setzen“ ein- oder ausschalten
+  ＋ / − / 0                    Blockschaltbild vergrößern, verkleinern, einpassen
+  Pfeiltasten                  Ausschnitt des Blockschaltbilds verschieben
+Die Tasten wirken nicht, solange ein Eingabefeld den Fokus hat (außer Esc und Strg + Enter).
+Breite Ansichten (Melder-Matrix, Blockschaltbild, Plan) lassen sich mit der Maus ziehen.
+
+
 AUTOSTART (Windows)
 -------------------
 „Autostart einrichten.cmd“ mit Rechtsklick › „Als Administrator ausführen“: legt eine geplante Aufgabe an

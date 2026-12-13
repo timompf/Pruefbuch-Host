@@ -1,6 +1,7 @@
 // BMA Servicebuch – Dokumentation (seit 1.7.0, Spec 5): Dokumente aus den Daten erzeugen, aus Vorlagen einlesen oder aus Blöcken neu
 // erstellen, im Programm bearbeiten, unterschreiben (Strichdaten), fertigstellen (PDF an der Anlage, nicht bearbeitbar).
 import { A, UI, $, $$, esc, de, heute, jetztIso, uid, dialog, frage, felder, lesen, pflicht, toast, blobB64, dateiWahl } from './kern.js';
+import * as RA from './rahmen.js';
 import { S, hol, liste, speichere, loesche, api, dateiUrl, dateiAblegen, dateienListe } from './speicher.js';
 import * as F from './fach.js';
 import * as D from './dokument.js';
@@ -124,7 +125,8 @@ A.dkPdfAnsehen = async el => { const u = await dateiUrl(el.dataset.id); if (u) w
 
 /** Editor: Blöcke bearbeiten, Vorschau, Unterschrift, Fertigstellen */
 let ANSICHT_LAUF = 0;
-export async function dokumentAnsicht(el, id) {
+let ANGEZEIGT = '';
+export async function dokumentAnsicht(el, id, o = {}) {
   const lauf = ++ANSICHT_LAUF, d0 = hol(id);
   // Editor des Blockschaltbilds vorher laden: so entsteht beim Neuzeichnen (z. B. nach einem Abgleich) keine Lücke ohne Blätter,
   // und ein überholter Aufruf schreibt kein älteres Bild mehr in die Seite.
@@ -133,14 +135,18 @@ export async function dokumentAnsicht(el, id) {
   const d = hol(id); DID = id;
   if (!d) { el.innerHTML = '<h1>Dokument nicht gefunden</h1>'; return; }
   const a = hol(d.anlage), gesperrt = !!d.fertig || Object.keys(d.unterschriften || {}).length > 0, ed = F.darf(1) && !gesperrt;
-  const zurueck = d.pruefung ? `#/ibn/${d.pruefung}/dokumentation` : `#/anlage/${d.anlage}/dokumente`;
-  el.innerHTML = `<p class="pfad"><a href="#/">Übersicht</a> › <a href="${zurueck}">${a ? esc(F.anlageTitel(a)) : 'Anlage'}</a> › Dokument</p>
-    <div class="titelzeile"><h1>${esc(d.titel)}${d.rev ? ` <small class="mut">${esc(DS.revText(d.rev))}</small>` : ''} ${d.fertig ? `<span class="marke gruen">fertig ${de(d.fertig)}</span>` : gesperrt ? '<span class="marke blau">unterschrieben – gesperrt</span>' : ''}</h1>
+  const H = RA.herkunft(o.zurueck, { anlage: d.anlage, pruefung: d.pruefung && F.ibnArt(hol(d.pruefung)?.art) ? d.pruefung : '', reiter: d.pruefung && F.ibnArt(hol(d.pruefung)?.art) ? 'dokumentation' : 'dokumente' }), zurueck = H.zurueck, HT = o.rahmen ? 'h2' : 'h1';
+  // Liste 13.12.2026: Steht dieses Dokument schon da (Neuzeichnen nach einer Änderung oder einem Abgleich), bleiben Seite und Bildausschnitt, wo sie sind
+  const merk = bsb && document.querySelector('#bsb-editor') && ANGEZEIGT === id ? { y: scrollY, x: scrollX, bild: bsb[0].ausschnitt() } : null; ANGEZEIGT = id;
+  if (o.rahmen) el = o.rahmen(H);   // Rahmen der Herkunft erst jetzt zeichnen: bis hierher bleibt das alte Bild stehen (kein Flackern)
+  el.innerHTML = `${o.rahmen ? '' : `<p class="pfad"><a href="#/">Übersicht</a> › <a href="${esc(zurueck)}">${a ? esc(F.anlageTitel(a)) : 'Anlage'}</a> › Dokument</p>`}
+    <div class="titelzeile editorkopf"><${HT}><a class="b klein zurueck" href="${esc(zurueck)}" data-zurueck title="Zurück (Alt + ←)">← Zurück</a> ${esc(d.titel)}${d.rev ? ` <small class="mut">${esc(DS.revText(d.rev))}</small>` : ''} ${d.fertig ? `<span class="marke gruen">fertig ${de(d.fertig)}</span>` : gesperrt ? '<span class="marke blau">unterschrieben – gesperrt</span>' : ''}</${HT}>
     <div class="knopfreihe"><button class="b" data-a="dkDruck">Drucken / PDF</button><button class="b" data-a="dkDruck" data-ohne="1">Ausdruck ohne Unterschrift</button>${F.darf(1) && gesperrt && DS.istNeuester(d, liste('dokument', x => !x.geloescht)) ? '<button class="b" data-a="dkStand">Neuer Stand</button>' : F.darf(1) && gesperrt ? '<small class="mut">Neuer Stand nur am neuesten Stand der Reihe</small>' : ''}${F.darf(1) && !d.fertig ? '<button class="b" data-a="dkSign">Unterschreiben …</button><button class="b primaer" data-a="dkFertig">Fertigstellen</button>' : ''}${d.pdf ? `<button class="b" data-a="dkPdfAnsehen" data-id="${esc(d.pdf)}">PDF ansehen</button>` : ''}${ed ? '<button class="b gefahr" data-a="dkWeg">Löschen</button>' : ''}</div></div>
     ${Object.entries(d.unterschriften || {}).map(([r, s]) => `<p class="mut klein dk-sig" data-rolle="${esc(r)}">Unterschrift ${esc(r)}: ${esc(s.name)} · ${esc(de(s.ts))} · Prüfsumme ${G.signaturPruefen(s, G.dokHash(inhalt(d))) ? '<span class="gruen">gültig</span>' : '<span class="rot">passt nicht zum Dokument</span>'}</p>`).join('')}
     <div id="dk-bsb-editor"></div><div class="dokeditor"><div class="dokbloecke" id="dk-bloecke">${(d.bloecke || []).map((b, i) => blockEditor(b, i, ed)).join('')}${ed ? `<div class="knopfreihe">${[['kopfdaten', 'Kopfdaten'], ['text', 'Textabschnitt'], ['tabelle', 'Tabelle'], ['unterschrift', 'Unterschriftsfeld']].map(([k, n]) => `<button class="b klein" data-a="dkBlockNeu" data-art="${k}">＋ ${n}</button>`).join('')}</div>` : ''}</div>
     <iframe class="protokoll dokvorschau" title="Vorschau" sandbox="allow-same-origin" id="dk-vorschau"></iframe></div>`;
   if (bsb && d.art === 'blockschaltbild' && d.bild) bsb[0].bsbEditor($('#dk-bsb-editor'), d, ed, bsb[1]);
+  if (merk) { bsb[0].ausschnittSetzen(merk.bild); scrollTo(merk.x, merk.y); }
   const f = $('#dk-vorschau'); if (f) f.srcdoc = await dokHtml(d);
 }
 const BN = { kopfdaten: 'Kopfdaten', text: 'Textabschnitt', tabelle: 'Tabelle', unterschrift: 'Unterschriftsfeld', svg: 'Zeichnung' };
@@ -148,16 +154,32 @@ function blockEditor(b, i, ed) {
   const dis = ed ? '' : 'disabled', kn = ed ? `<span class="knopfreihe"><button class="b mini" data-a="dkHoch" data-i="${i}" title="nach oben">↑</button><button class="b mini" data-a="dkRunter" data-i="${i}" title="nach unten">↓</button><button class="b mini" data-a="dkBlockWeg" data-i="${i}" title="Block entfernen">×</button></span>` : '';
   let f = '';
   if (b.art === 'text') f = `<input placeholder="Überschrift (optional)" value="${esc(b.titel || '')}" data-c="dkFeld" data-i="${i}" data-f="titel" ${dis}><textarea rows="4" data-c="dkFeld" data-i="${i}" data-f="text" ${dis}>${esc(b.text || '')}</textarea>`;
-  else if (b.art === 'tabelle') f = `<input placeholder="Überschrift (optional)" value="${esc(b.titel || '')}" data-c="dkFeld" data-i="${i}" data-f="titel" ${dis}><textarea rows="${Math.min(14, 2 + (b.zeilen || []).length)}" data-c="dkTabelle" data-i="${i}" ${dis} title="Je Zeile eine Tabellenzeile, Spalten mit Tabulator oder ; getrennt; erste Zeile = Kopf">${esc([(b.kopf || []).join(' ; '), ...(b.zeilen || []).map(z => z.join(' ; '))].join('\n'))}</textarea>`;
-  else if (b.art === 'unterschrift') f = `<input value="${esc((b.rollen || ['Errichter', 'Betreiber']).join(', '))}" data-c="dkRollen" data-i="${i}" ${dis} title="Rollen, durch Komma getrennt">`;
+  else if (b.art === 'tabelle') {   // Liste 13.12.2026: Zellen als einzelne Felder statt einer mit ; getrennten Textliste
+    const K = (b.kopf || []).length ? b.kopf : [''], Z = b.zeilen || [], n = Math.max(1, K.length, ...Z.map(z => z.length)), S_ = Array.from({ length: n }, (_, c) => c);
+    const zelle = (v, r, c, platz) => `<input value="${esc(v ?? '')}" data-c="dkZelle" data-i="${i}" data-r="${r}" data-s="${c}" ${dis} placeholder="${platz}" aria-label="${r < 0 ? 'Spaltenüberschrift' : 'Zeile ' + (r + 1)}, Spalte ${c + 1}">`;
+    f = `<input placeholder="Überschrift (optional)" value="${esc(b.titel || '')}" data-c="dkFeld" data-i="${i}" data-f="titel" ${dis}><div class="tabelle-rahmen"><table class="dk-tab"><thead><tr>${S_.map(c => `<th>${zelle(K[c], -1, c, 'Spalte ' + (c + 1))}${ed && n > 1 ? `<button type="button" class="b mini ohnerand" data-a="dkSpalteWeg" data-i="${i}" data-s="${c}" title="Spalte entfernen" aria-label="Spalte ${c + 1} entfernen">×</button>` : ''}</th>`).join('')}<th></th></tr></thead>
+      <tbody>${Z.map((z, r) => `<tr>${S_.map(c => `<td>${zelle(z[c], r, c, '')}</td>`).join('')}<td>${ed ? `<button type="button" class="b mini ohnerand" data-a="dkZeileWeg" data-i="${i}" data-r="${r}" title="Zeile entfernen" aria-label="Zeile ${r + 1} entfernen">×</button>` : ''}</td></tr>`).join('')}</tbody></table></div>
+      ${ed ? `<span class="knopfreihe"><button type="button" class="b klein" data-a="dkZeilePlus" data-i="${i}">＋ Zeile</button><button type="button" class="b klein" data-a="dkSpaltePlus" data-i="${i}">＋ Spalte</button></span>` : ''}`;
+  }
+  else if (b.art === 'unterschrift') f = `<span class="mehrfach dk-rollen">${(b.rollen || ['Errichter', 'Betreiber']).map((r, j) => `<span class="mf-eintrag"><input value="${esc(r)}" maxlength="40" data-c="dkRolle" data-i="${i}" data-j="${j}" ${dis} aria-label="Rolle ${j + 1}" placeholder="Rolle">${ed ? `<button type="button" class="b mini ohnerand" data-a="dkRolleWeg" data-i="${i}" data-j="${j}" title="Rolle entfernen" aria-label="Rolle ${esc(r)} entfernen">×</button>` : ''}</span>`).join('')}${ed ? `<button type="button" class="b klein" data-a="dkRollePlus" data-i="${i}" title="weitere Rolle (Unterschriftsfeld)" aria-label="weitere Rolle hinzufügen">＋</button>` : ''}</span>`;   // Liste 13.12.2026: je Rolle ein Feld
   else if (b.art === 'kopfdaten') f = '<small class="mut">Kunde, Objekt (je mit Adresse), Kunden- und Auftragsnummer</small>';
   else if (b.art === 'svg') f = '<small class="mut">Zeichnung (z. B. Blockschaltbild)</small>';
   return `<div class="dokblock" data-i="${i}"><div class="titelzeile"><b>${esc(BN[b.art] || b.art)}</b>${kn}</div>${f}</div>`;
 }
 const bloeckeSetzen = f => { const d = hol(DID); const B = JSON.parse(JSON.stringify(d.bloecke || [])); f(B); speichere('dokument', DID, { bloecke: B, vonHand: true }); UI.neuZeichnen(); };   // vonHand: „Anlagendokumentation erstellen“ fragt vor dem Überschreiben
 A.dkFeld = el => bloeckeSetzen(B => { B[+el.dataset.i][el.dataset.f] = el.value; });
-A.dkTabelle = el => bloeckeSetzen(B => { const Z = el.value.split(/\r?\n/).filter(z => z.trim()).map(z => z.split(/\t|\s*;\s*/).map(x => x.trim())); B[+el.dataset.i].kopf = Z[0] || []; B[+el.dataset.i].zeilen = Z.slice(1); });
-A.dkRollen = el => bloeckeSetzen(B => { B[+el.dataset.i].rollen = el.value.split(',').map(x => x.trim()).filter(Boolean); });
+/** Blöcke ändern, ohne neu zu zeichnen – die Eingabe läuft mit Tab von Feld zu Feld weiter */
+const bloeckeStill = f => { const d = hol(DID); const B = JSON.parse(JSON.stringify(d.bloecke || [])); f(B); speichere('dokument', DID, { bloecke: B, vonHand: true }); };
+const tabForm = b => { const K = [...(b.kopf || [])], Z = (b.zeilen || []).map(z => [...z]), n = Math.max(1, K.length, ...Z.map(z => z.length)); while (K.length < n) K.push(''); for (const z of Z) while (z.length < n) z.push(''); b.kopf = K; b.zeilen = Z; return n; };
+A.dkZelle = el => bloeckeStill(B => { const b = B[+el.dataset.i], r = +el.dataset.r, c = +el.dataset.s; tabForm(b); if (r < 0) b.kopf[c] = el.value.trim(); else if (b.zeilen[r]) b.zeilen[r][c] = el.value.trim(); });
+A.dkZeilePlus = el => { bloeckeSetzen(B => { const b = B[+el.dataset.i], n = tabForm(b); b.zeilen.push(Array(n).fill('')); }); $$(`#dk-bloecke [data-c="dkZelle"][data-i="${el.dataset.i}"][data-s="0"]`).at(-1)?.focus(); };   // sofort: ein verzögerter Fokus spränge mitten ins Tippen
+A.dkSpaltePlus = el => bloeckeSetzen(B => { const b = B[+el.dataset.i]; tabForm(b); b.kopf.push(''); for (const z of b.zeilen) z.push(''); });
+A.dkZeileWeg = el => bloeckeSetzen(B => { const b = B[+el.dataset.i]; tabForm(b); b.zeilen.splice(+el.dataset.r, 1); });
+A.dkSpalteWeg = el => bloeckeSetzen(B => { const b = B[+el.dataset.i], n = tabForm(b), c = +el.dataset.s; if (n < 2) return; b.kopf.splice(c, 1); for (const z of b.zeilen) z.splice(c, 1); });
+const rollenVon = b => [...(b.rollen || ['Errichter', 'Betreiber'])];
+A.dkRolle = el => bloeckeStill(B => { const b = B[+el.dataset.i], R = rollenVon(b); R[+el.dataset.j] = el.value.trim(); b.rollen = R.filter(Boolean); });
+A.dkRollePlus = el => { bloeckeSetzen(B => { const b = B[+el.dataset.i]; b.rollen = [...rollenVon(b), 'Rolle']; }); const L = $$(`#dk-bloecke [data-c="dkRolle"][data-i="${el.dataset.i}"]`); L.at(-1)?.focus(); L.at(-1)?.select?.(); };
+A.dkRolleWeg = el => bloeckeSetzen(B => { const b = B[+el.dataset.i], R = rollenVon(b); R.splice(+el.dataset.j, 1); b.rollen = R; });
 A.dkBlockNeu = el => bloeckeSetzen(B => { B.push(el.dataset.art === 'tabelle' ? { art: 'tabelle', kopf: ['Spalte 1', 'Spalte 2'], zeilen: [['', '']] } : el.dataset.art === 'unterschrift' ? { art: 'unterschrift', rollen: ['Errichter', 'Betreiber'] } : { art: el.dataset.art, text: '' }); });
 A.dkBlockWeg = el => bloeckeSetzen(B => { B.splice(+el.dataset.i, 1); });
 A.dkHoch = el => bloeckeSetzen(B => { const i = +el.dataset.i; if (i > 0) [B[i - 1], B[i]] = [B[i], B[i - 1]]; });

@@ -233,7 +233,7 @@ def a_raster(ctx, ids):
     aid = ids["aid"]
     for h, k in (("#/", "k-ue"), ("#/termine", "k-termin"), ("#/anlage/%s/termine" % aid, "k-termin"), ("#/anlage/a1/maengel", "k-mangel"),
                  ("#/vorgaenge/instandsetzung", "k-einsatz"), ("#/anlage/%s/einsaetze" % aid, "k-einsatz"), ("#/vorgaenge/auftraege", "k-auftrag"),
-                 ("#/anlage/%s/notizen" % aid, "k-auftrag"), ("#/anlage/a1/pruefungen", "k-pruef"), ("#/anlage/a1/technik", "k-mg"), ("#/einstellungen/benutzer", "k-benutzer")):
+                 ("#/anlage/%s/notizen" % aid, "k-auftrag"), ("#/anlage/a1/pruefungen", "k-pruef"), ("#/einstellungen/benutzer", "k-benutzer")):
         gehe(pg, h, 0.6)
         r = pg.evaluate(RASTER_JS, k)
         pruef(not r.get("fehlt") and not r["abw"], "eigenes Raster %s auf %s: gleiche Angabe an gleicher Stelle (%s Karten)" % (k, h, r.get("zeilen")), r)
@@ -361,9 +361,9 @@ def a_wischen(ctx, ids):
     wisch(pg, "#haupt h1", 120); pruef(pg.evaluate("location.hash") == "#/anlage/a1/uebersicht", "am ersten Reiter: kein Umlauf")
     wisch(pg, "#haupt h1", -30, 200); pruef(pg.evaluate("location.hash") == "#/anlage/a1/uebersicht", "senkrechte Bewegung wechselt nicht")
     wisch(pg, "#haupt h1", -40); pruef(pg.evaluate("location.hash") == "#/anlage/a1/uebersicht", "kurze Bewegung wechselt nicht")
-    gehe(pg, "#/anlage/a1/matrix", 0.6)
+    gehe(pg, "#/anlage/a1/technik/steuermatrix", 0.6)   # seit der Liste vom 13.12.2026 ein Reiter der Anlagentechnik
     if pg.locator("table.matrix").count():
-        wisch(pg, "table.matrix", -120); pruef(pg.evaluate("location.hash") == "#/anlage/a1/matrix", "Wischen auf der Steuermatrix wechselt nicht")
+        wisch(pg, "table.matrix", -120); pruef(pg.evaluate("location.hash") == "#/anlage/a1/technik/steuermatrix", "Wischen auf der Steuermatrix wechselt nicht")
     gehe(pg, "#/anlage/a1/uebersicht", 0.6)
     # Die Prüfung „Wischen in einem Eingabefeld wechselt nicht“ an dieser Stelle war wirkungslos: Sie traf ein Häkchen (auf dem das Wischen laut wischen.js zählt) und
     # galt als bestanden, weil die Folgeseite kein Feld hatte. Seit dem 13.12.2026 hat „Meldegruppen“ Felder – deshalb hier die tatsächliche Regel; Textfelder prüft „Start im Eingabefeld mit Schreibmarke“.
