@@ -947,3 +947,7 @@ dialog.planpopup{width:min(1500px,96vw);max-width:96vw}dialog.planpopup .dlg-inh
 .tabelle-rahmen.kartenrahmen{max-height:none;overflow:visible}
 .mf-eintrag{gap:4px}.mf-eintrag>input{min-width:0}
 @media (min-width:821px){.planleiste .ebenenwahl{gap:4px}}
+/* Geräteliste am Plan als Gegenüberstellung (Auftraggeber 13.12.2026, 21:23): links geplant, rechts Anlage, dazwischen eine Trennlinie */
+.pg-tab .pg-gruppen th{text-align:center;font-size:.86rem;padding:5px 8px;border-bottom:1px solid var(--linie)}.pg-tab .pg-gruppen th.pg-p{background:color-mix(in srgb,var(--akzent) 12%,transparent)}
+.pg-tab:not(.karten) .pg-grenze{border-left:3px solid var(--linie)}.pg-tab th.pg-a{background:color-mix(in srgb,var(--linie) 22%,transparent)}
+.pg-tab .pg-gruppen th{position:static}
