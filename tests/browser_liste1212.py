@@ -35,6 +35,13 @@ try:
             pg.locator('#iinhalt [data-a="ibOk"][data-id="e4"][data-e="OK"]').focus(); pg.keyboard.press("Space")
             warte(pg, "document.querySelector('#iinhalt [data-id=\"e4\"][data-e=\"OK\"]').classList.contains('gruen')")
             L.pruefe(aktiv(pg) == ["BUTTON", "e4", "OK"], "nach „OK“ mit der Leertaste bleibt der Fokus auf dem Knopf", aktiv(pg))
+            # Neuzeichnen im Hintergrund (nach dem Abgleich): Der Fokus steht sofort wieder – nicht erst nach einer Zeitschaltung, in die ein Tab fallen kann
+            sofort = pg.evaluate("async () => { const K = await import('./js/kern.js'); K.UI.neuZeichnen(); const e = document.activeElement; return [e.tagName, e.dataset.id || '', e.dataset.e || '', e.isConnected]; }")
+            L.pruefe(sofort == ["BUTTON", "e4", "OK", True], "Neuzeichnen im Hintergrund: Fokus im selben Zug wiederhergestellt", sofort)
+            pg.locator("#iinhalt details.block > summary").first.focus()
+            sofort = pg.evaluate("async () => { const K = await import('./js/kern.js'); K.UI.neuZeichnen(); const e = document.activeElement; return [e.tagName, e.isConnected, !!e.closest('#iinhalt details.block')]; }")
+            L.pruefe(sofort == ["SUMMARY", True, True], "auch der Kopf eines aufklappbaren Blocks behält den Fokus", sofort)
+            pg.locator('#iinhalt [data-a="ibOk"][data-id="e4"][data-e="OK"]').focus()
             # Rückmeldung 13.12.2026: Tab läuft durch alle Felder der Zeile, dann zur nächsten Antwort
             weg = []
             for _ in range(4): pg.keyboard.press("Tab"); weg.append(aktiv(pg))
