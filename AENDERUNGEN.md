@@ -5,6 +5,10 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+## Version 1.13.0 – Liste vom 13.12.2026
+
+Release vom 13.12.2026 (PR #28). Version in `server.py`, „Über“, `LIES MICH.txt` und `web/sw.js` STAND auf 1.13.0.
+
 ### Liste vom 13.12.2026 (Branch `feature/liste-13-12`)
 Grundlage: Arbeitsauftrag vom 13.12.2026, Entwurf `docs/superpowers/specs/2026-12-13-liste-13-12-design.md`, Plan und Checkliste aller Anforderungen in
 `docs/superpowers/plans/2026-12-13-liste-13-12-plan.md`. Umgesetzt sind alle Tasks 1–17 und die Nachträge des Auftraggebers vom selben Tag; was nur teilweise abgedeckt ist, nennt die Checkliste.
