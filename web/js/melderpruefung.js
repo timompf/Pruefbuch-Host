@@ -5,6 +5,8 @@
     unsicher = als „erneut prüfen“ markiert: der Klick prüft. */
 export const naechstes = (cur, unsicher = false) => (unsicher ? 'ok' : cur === 'ok' ? 'mangel' : cur === 'mangel' ? 'pnm' : cur ? '' : 'ok');
 /** Zustand für Anzeige, Filter und Zusammenfassung: ok | mangel | pnm | np | frueher (früher im Jahr geprüft) | offen */
+/** Zahl der Spalten der Matrix im Raster: die höchste Meldernummer über alle Gruppen (nur ganze Nummern ab 1), mindestens 1 */
+export const rasterSpalten = gruppen => Math.max(1, ...(gruppen || []).flatMap(g => (g?.melder || []).map(m => +m.nr).filter(n => Number.isInteger(n) && n >= 1)));
 export const zustand = (e, frueher) => (e?.e ? e.e : frueher ? 'frueher' : 'offen');
 export const ZUSTAND_TEXT = { ok: 'geprüft', mangel: 'Mangel', pnm: 'Prüfen nicht möglich', np: 'nicht prüfpflichtig', frueher: 'früher im Jahr geprüft', offen: 'offen' };
 /** Auswahl „Stand“ des Filters */
