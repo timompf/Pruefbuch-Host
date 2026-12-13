@@ -7,7 +7,7 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ### Liste vom 13.12.2026 – Teil 1 (Branch `feature/liste-13-12`)
 Grundlage: Arbeitsauftrag vom 13.12.2026, Entwurf `docs/superpowers/specs/2026-12-13-liste-13-12-design.md`, Plan und Checkliste aller Anforderungen in
-`docs/superpowers/plans/2026-12-13-liste-13-12-plan.md`. Umgesetzt sind die Tasks 1–7; die Tasks 8–17 sind dort als offen geführt.
+`docs/superpowers/plans/2026-12-13-liste-13-12-plan.md`. Umgesetzt sind die Tasks 1–7, 9, 10 und 14; **offen** sind die Tasks 8, 11, 12, 13, 15, 16 und 17 (Teilnehmerliste je Ring, Gerätelisten unter dem Plan, Plan unter Dokumente ablegen, Messtabelle unter „Pläne“, Felder statt Komma-Listen, Bedienhilfen, Raster-Prüfer) – sie stehen in der Checkliste des Plans.
 
 **Melder-Matrix in der Optik des Service Assistant** (alle Matrizen: Wartung, Inbetriebnahme › Prüfung und › Anlage, Meldertausch, Anlagentechnik)
 - **Raster:** Jeder Melder steht in der Spalte seiner Meldernummer, darüber die Nummern 1 … n, Trennlinie nach je 5 Meldern, Zeile unter der Maus hervorgehoben. Die Spalte mit der Gruppe (MG-Feld, Text, Knöpfe) bleibt beim seitlichen Rollen stehen; rechts stehen je Gruppe Gesamt · Geprüft · Mängel · Offen · Primärleitung · Typ (die Spalten bleiben stehen, wenn dazwischen mindestens zwölf Melder Platz haben). Seitlich verschieben durch Ziehen; die Rollposition bleibt beim Abhaken.
@@ -34,7 +34,19 @@ Grundlage: Arbeitsauftrag vom 13.12.2026, Entwurf `docs/superpowers/specs/2026-1
 - **Verschieben:** Ziehen auf der Fläche verschiebt das Bild (nach dem Zoomen); wer zieht, öffnet keinen Dialog.
 - **Position bleibt:** Nach jeder Änderung und nach jedem Neuzeichnen im Hintergrund (Abgleich) stehen Seite und Bildausschnitt, wo sie waren. Ursache war, dass die Rollposition nur für genau ein Neuzeichnen gemerkt wurde (`dokumenteditor.js`, `bsbeditor.js: ausschnitt`).
 
-**Geänderte Tests (gewolltes Verhalten):** `browser_liste1212` (Protokoll ohne Abschnitt je Meldegruppe; Matrix im Reiter „Meldegruppen und Melder“), `browser_melderpruefung` (Menü ohne Prüfstände in der Anlagentechnik), `browser_neu12`, `browser_v13`, `browser_ablauf`, `browser_weitere`, `browser_pruefung2` (Matrix statt Tabelle, Auswahl statt Häkchen bei den Hinweisen, Steuermatrix unter Anlagentechnik), `browser_plaene`, `browser_messung` (Plan zuerst als Popup), `browser_blockschaltbild` (Kabeltyp als Auswahlliste). Neu: `tests/liste1312_test.mjs`, `tests/browser_liste1312.py [matrix|technik|planpopup|plaus|raster|bsb]`, Ergänzung in `tests/bsb_regeln_test.mjs`.
+**Planeditor**
+- **Schaltflächen statt Checkboxen:** „Marker setzen“, „nur ungeprüfte“, „Meine Marker aus“, „Hinweis bei doppelter Adresse/SN“, „ohne Rückfrage setzen“ und die Ebenen sind Schaltflächen – aus = normale Schaltfläche, an = Akzentfarbe (`role="switch"`, mit Leertaste / Enter bedienbar).
+- **Beschriftung über vier Schalter** statt des Dropdowns: MG/Nr. · Meldertyp · Notiz · Adresse/SN, einzeln ein- und ausblendbar (`P.beschriftung(m, { nr, typ, notiz, adr })`, `P.ZEIGEN`).
+- **„Nur MG“ ist eine Auswahlliste** der Meldegruppen, die auf diesem Plan Marker haben (mit Anzahl; `P.gruppenAufPlan`).
+- **Notizen ohne Adresse/SN:** Das Feld entfällt an Notiz-Markern (Dialog, Beschriftung, Tooltip, Doppelt-Prüfung; `P.hatAdresse`). Vorhandene Werte bleiben gespeichert, werden aber nicht mehr gezeigt.
+- **„Einpassen“** steht immer in der Leiste (bei 100 % ausgegraut) – beim Zoomen rückt nichts.
+- **Adressen hochzählen:** Voreinstellungen Melder › „Adresse zählen“, „nächste“ und „Max.“. Jeder neue Melder-Marker bekommt die nächste Adresse; bei der Max.-Adresse erscheint „Max.-Adresse … erreicht“, danach hält die Zählung an, bis eine neue Startadresse eingetragen ist (Marker lassen sich weiter setzen, ohne Adresse). Mit Rückfrage steht die vorgeschlagene Adresse im Dialog und ist änderbar; danach zählt es von der vergebenen Adresse weiter. Die Zusammenfassung zeigt „Adr. 17 / 127“ (`P.adrWeiter`).
+
+**Navigation in den Editoren**
+- **Plan, Blockschaltbild und jedes Dokument öffnen sich im Rahmen ihrer Herkunft:** Kopf und Seitenmenü der Anlage (Reiter „Pläne“ bzw. „Dokumente“ aktiv) oder der laufenden Inbetriebnahme bleiben stehen; vor dem Titel steht **„← Zurück“** und führt genau dorthin zurück. Die Adressen `#/plan/…` und `#/dokument/…` bleiben. Aus einer Wartung oder einem Auftrag geöffnet, zeigt der Editor vorerst das Menü der Anlage; „← Zurück“ führt trotzdem in die Wartung bzw. den Auftrag.
+- Für Mitarbeitende: `web/js/rahmen.js: herkunft(zurueck, satz)` (rein), `app.js: rahmenFuer(el, h, reiter)`, `anlageAnsicht(el, id, reiter, unter, eigen)` und `ibnAnsicht(el, id, seite, { eigen })` zeichnen den Rahmen und übergeben den Inhaltsbereich.
+
+**Geänderte Tests (gewolltes Verhalten):** `browser_planeditor_vor`, `browser_plaene_ebenen` (Schalter statt Checkboxen / Dropdown), `browser_doku_anlage` (Zurück-Schaltfläche statt Pfad), `browser_liste1212` (Protokoll ohne Abschnitt je Meldegruppe; Matrix im Reiter „Meldegruppen und Melder“), `browser_melderpruefung` (Menü ohne Prüfstände in der Anlagentechnik), `browser_neu12`, `browser_v13`, `browser_ablauf`, `browser_weitere`, `browser_pruefung2` (Matrix statt Tabelle, Auswahl statt Häkchen bei den Hinweisen, Steuermatrix unter Anlagentechnik), `browser_plaene`, `browser_messung` (Plan zuerst als Popup), `browser_blockschaltbild` (Kabeltyp als Auswahlliste). Neu: `tests/liste1312_test.mjs`, `tests/browser_liste1312.py [matrix|technik|planpopup|plaus|raster|bsb|planleiste|adresse|rahmen]`, Ergänzungen in `tests/bsb_regeln_test.mjs` und `tests/plaene_test.mjs`.
 
 ## Version 1.12.1 – Dokumentation an der Anlage
 
