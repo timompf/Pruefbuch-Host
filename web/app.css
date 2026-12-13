@@ -943,3 +943,7 @@ dialog.planpopup{width:min(1500px,96vw);max-width:96vw}dialog.planpopup .dlg-inh
 #mg-anz{display:inline-block;min-width:9.2rem}#pl-ganz{display:inline-block;min-width:5.6rem}#mx-treffer{display:inline-block;min-width:9rem}
 html{scrollbar-gutter:stable}
 #bsb-zoomwert{display:inline-block;min-width:3.8rem;text-align:center;font-variant-numeric:tabular-nums}
+/* Befunde des Layout-Rundgangs (13.12.2026): Karten statt Tabelle dürfen nicht in einem Rahmen fester Höhe stecken (sie liefen am Handy über das Folgende); Abstand zwischen Feld und „×“ */
+.tabelle-rahmen.kartenrahmen{max-height:none;overflow:visible}
+.mf-eintrag{gap:4px}.mf-eintrag>input{min-width:0}
+@media (min-width:821px){.planleiste .ebenenwahl{gap:4px}}
