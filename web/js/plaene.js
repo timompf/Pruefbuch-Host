@@ -81,6 +81,15 @@ export function weiterzaehlen({ mg = '', nr = '' } = {}, modus = 'nr') {
   if (!String(mg).trim() || !String(nr).trim()) return { mg: String(mg), nr: String(nr) };
   return modus === 'nr' ? { mg: String(mg), nr: String(+nr + 1) } : modus === 'mg' ? { mg: String(+mg + 1), nr: String(nr) } : { mg: String(mg), nr: String(nr) };
 }
+/** Adressen beim Setzen hochzählen (Liste 13.12.2026). { naechste, max } → { adr, naechste, erreicht, aus }:
+ *  adr = zu vergebende Adresse ('' = keine), naechste = Startwert für den folgenden Marker ('' nach der Max.-Adresse),
+ *  erreicht = die Max.-Adresse wurde gerade vergeben, aus = es wird nicht gezählt (leer, nicht numerisch oder über der Max.-Adresse). Führende Nullen bleiben. */
+export function adrWeiter({ naechste = '', max = '' } = {}) {
+  const n = String(naechste ?? '').trim(), m = String(max ?? '').trim(), mx = /^\d+$/.test(m) ? +m : Infinity;
+  if (!/^\d+$/.test(n) || +n > mx) return { adr: '', naechste: /^\d+$/.test(n) ? '' : n, erreicht: false, aus: true };
+  const erreicht = +n >= mx;
+  return { adr: n, naechste: erreicht ? '' : String(+n + 1).padStart(n.length, '0'), erreicht, aus: false };
+}
 /** Adresse/SN am Marker: frei, höchstens 6 Zeichen (Buchstaben, Ziffern, . - / _ :), leer erlaubt */
 export function adrPruefen(v) {
   const a = String(v ?? '').trim(); if (!a) return '';
