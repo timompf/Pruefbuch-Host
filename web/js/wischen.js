@@ -5,7 +5,7 @@
 // Auswahllisten, Knöpfen, Haken und Eingabefeldern ohne Schreibmarke – vorher griff die Geste auf Seiten mit vielen Feldern oft nicht.
 import * as LE from './leiste.js';
 
-const AUS = 'textarea, canvas, input[type=range], .sigflaeche, table.matrix, .mzeile, .breit, dialog[open], .kopf, [contenteditable], .reiterleiste, .unterreiter, .seitenmenue';
+const AUS = 'textarea, canvas, input[type=range], .sigflaeche, table.matrix, .melder-matrix, .mzeile, .breit, dialog[open], .kopf, [contenteditable], .reiterleiste, .unterreiter, .seitenmenue';
 const AKTIV = '.aktiv, [aria-current="page"], [aria-selected="true"]';
 const WEG = 60, ZEIT = 1000, SCHRAEG = 1.2;
 

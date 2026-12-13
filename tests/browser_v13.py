@@ -71,9 +71,9 @@ with sync_playwright() as p:
     pg.goto(URL + "/#/anlage/a1/matrix")
     pg.locator('[data-a="matrixBed"][data-s="s1"]').click(); pg.locator("dialog[open] #f-art").select_option("und"); ok(pg)
     expect(pg.locator("th.senkrecht .marke", has_text="UND")).to_be_visible()
-    sim = pg.locator('[data-i="mxSim"]')
-    sim.fill("MG 1"); time.sleep(0.3); expect(pg.locator("#mx-simerg")).to_contain_text("Keine Steuerung löst aus")
-    sim.fill("MG 1, MG 2"); time.sleep(0.3); expect(pg.locator("#mx-simerg")).to_contain_text("Lüftung")
+    # seit der Liste vom 13.12.2026: Zeilen „Meldegruppe · Zahl der Melder“ statt der Texteingabe „MG 1, MG 2“
+    pg.locator("#mx-sim .sim-zeile select").first.select_option("1"); time.sleep(0.3); expect(pg.locator("#mx-simerg")).to_contain_text("Keine Steuerung löst aus")
+    pg.click('#mx-sim [data-a="simPlus"]'); pg.locator("#mx-sim .sim-zeile select").nth(1).select_option("2"); time.sleep(0.3); expect(pg.locator("#mx-simerg")).to_contain_text("Lüftung")
     pg.goto(URL + "/#/anlage/a1/technik/gruppen")
     pg.locator('input[data-c="mgWahl"]').first.click(); pg.click('#mg-auswahl [data-w="ring"]')      # seit 13.12.2026: Auswahl und Sammelaktion statt Zuweisen-Modus
     pg.locator("dialog[open] #ma-ring").select_option(label="anderer Wert …"); pg.locator("dialog[open] #ma-ring").fill("Ring Z"); ok(pg); time.sleep(0.4)
@@ -164,7 +164,7 @@ with sync_playwright() as p:
     pg.click("#sajetzt"); expect(pg.locator("#sainfo .ok, .toast", has_text="Übernommen").first).to_be_visible(timeout=20000); time.sleep(2)   # Meldung in der Karte oder als Hinweis (die Karte wird beim Abgleich neu gezeichnet)
     pg.goto(URL + "/#/qr/ABCDEFGHJKLMNPQR"); time.sleep(0.8)
     expect(pg.locator(".pfad", has_text="Verwaltung Ihmeplatz")).to_be_visible()
-    pg.goto(URL + "/#/anlage/sa-a1/technik/gruppen"); expect(pg.locator("td", has_text="Flur EG")).to_be_visible()
+    pg.goto(URL + "/#/anlage/sa-a1/technik/gruppen"); expect(pg.locator("#at-matrix .mkopf", has_text="Flur EG")).to_be_visible()
 
     # --- Dokumentversionen
     open("/tmp/plan.pdf", "wb").write(b"%PDF-1.4 Plan A")

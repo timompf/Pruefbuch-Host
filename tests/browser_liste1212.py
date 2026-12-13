@@ -88,7 +88,7 @@ try:
             L.pruefe(d.locator("#f-art").evaluate("e => e.tagName") == "SELECT" and "RWA" in d.locator("#f-art option").all_text_contents(), "Steuergruppe: Steuerungsart ist eine Auswahlliste"); pg.click("dialog[open] [data-zu]")
             # B – Melder-Matrix unter Anlagentechnik
             pg.goto(U.host + "/#/anlage/a1/technik/matrix"); pg.wait_for_selector("#tinhalt .melder-matrix")
-            L.pruefe(pg.locator('.unterreiter a.aktiv').inner_text().strip() == "Melder-Matrix" and pg.locator("#tinhalt .melder-matrix .mz").count() == 5, "Anlagentechnik hat den Unterreiter „Melder-Matrix“")
+            L.pruefe(pg.locator('.unterreiter a.aktiv').inner_text().strip() == "Meldegruppen und Melder" and pg.locator("#tinhalt .melder-matrix .mz").count() == 5, "Anlagentechnik zeigt die Melder-Matrix (seit der Liste vom 13.12.2026 im Reiter „Meldegruppen und Melder“)")
             # B – Bereiche als Baum mit Notizen und Geräten
             pg.goto(U.host + "/#/anlage/a1/technik/bereiche"); pg.locator('.titelzeile [data-a="berNeu"]').click(); d = pg.locator("dialog[open]")
             d.locator("#f-name").fill("Flur West"); d.locator("#f-eltern").select_option(label="Erdgeschoss"); d.locator("#f-notiz").fill("Zugang über Treppenhaus 2\nSchlüssel beim Hausmeister")
@@ -163,7 +163,7 @@ try:
             pg.click("#pl-vmelder summary"); pg.click('[data-a="plZoom"][data-d="1"]'); pg.wait_for_timeout(300)
             L.pruefe(pg.locator("#pl-vmelder").get_attribute("open") is None, "eingeklappt bleibt eingeklappt (nach dem Neuzeichnen)")
             L.pruefe(pg.locator("#pl-vmelder .planvor-felder").evaluate("e => getComputedStyle(e).display") == "none", "eingeklappt: die Felder sind wirklich ausgeblendet (auch ohne Hilfe des Browsers)")
-            pg.click('[data-a="plZoom"][data-d="0"]'); pg.click("#pl-vmelder summary"); pg.select_option("#pl-beschr", "alles"); pg.wait_for_timeout(300)
+            pg.click('[data-a="plZoom"][data-d="0"]'); pg.click("#pl-vmelder summary"); pg.check("#pl-z-notiz"); pg.wait_for_timeout(300)
             L.pruefe(pg.locator("#pl-vmelder").get_attribute("open") is not None, "aufgeklappt bleibt aufgeklappt")
             # Messpunkte: Voreinstellungen, ohne Rückfrage, Messliste der Inbetriebnahme
             pg.check("#pl-setzen"); pg.select_option("#pl-ebene", "messpunkt")
@@ -203,7 +203,8 @@ try:
             # D – Protokolle: Meldegruppen mit gleichem Ergebnis in einer Zeile
             speichere(pg, "pruefung", pid, {"i_gruppen": {"g1": {"g1": {"e": "OK"}}, "g2": {"g1": {"e": "OK"}}, "g3": {"g1": {"e": "Nicht OK", "bem": "Text falsch"}}}, "i_alarm": {"a02": {"e": "OK", "manuell": True}, "a03": {"e": "Nicht OK", "bem": "Lager zu leise", "manuell": True}}})
             html = pg.evaluate("async id => { const P = await import('./js/protokoll.js'), S = await import('./js/speicher.js'); return P.ibnHtml(S.hol(id)); }", pid)
-            L.pruefe("Meldegruppen 1–2" in html and "<h3>MG 1" not in html and "<h3>MG 3 Eingang</h3>" in html and "Text falsch" in html, "Inbetriebnahmeprotokoll: MG 1–2 zusammengefasst, MG 3 (Nicht OK) einzeln")
+            # Liste 13.12.2026: Der Abschnitt „Meldergruppen“ je Gruppe entfällt; gespeicherte Werte werden nicht mehr gedruckt, dafür steht ein allgemeiner Prüfpunkt unter „Melder und Module“
+            L.pruefe("Meldergruppen</h" not in html and "<h3>MG 3" not in html and "Text falsch" not in html and "Anzeige und Texte der Meldegruppen korrekt" in html, "Inbetriebnahmeprotokoll: kein Abschnitt je Meldegruppe mehr, neuer Prüfpunkt gedruckt")
             html = pg.evaluate("async id => { const P = await import('./js/protokoll.js'), S = await import('./js/speicher.js'); return P.pruefungHtml(S.hol(id)); }", "pwL")
             L.pruefe("Meldegruppen 1–2 (2 Gruppen)" in html and "<td>MG 1</td>" not in html and "<td>MG 3</td>" in html, "Wartungsprotokoll: vollständig geprüfte Gruppen in einer Zeile, Gruppe mit Mangel einzeln")
             # D – Schallmessprotokoll mit Prüfpunkten

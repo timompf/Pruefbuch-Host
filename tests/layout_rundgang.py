@@ -6,7 +6,7 @@ Exit-Code 1, wenn Überlappungen, Überlauf oder abgeschnittener Text gefunden w
 import os, sys, json, re, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import browser_layout as BL
-from layout_pruefer import pruefe, befunde, messen
+from layout_pruefer import pruefe, befunde, messen, zustandswechsel
 from playwright.sync_api import sync_playwright
 
 ARG = sys.argv[2:]
@@ -100,9 +100,14 @@ def mehr_daten(pg):
         print("IBN:", e)
     try:
         pg.goto(BL.URL + "/#/anlage/%s/dokumente" % aid); pg.wait_for_timeout(800)
-        b = pg.locator('#dk-bsb [data-art="anlage"]')
-        if b.count():
-            b.first.click(); pg.wait_for_selector("dialog[open]"); pg.locator("dialog[open] button[value=ok]").last.click(); pg.wait_for_timeout(1500); seiten.append(pg.evaluate("location.hash"))
+        for art in ("zentrale", "ringe"):   # seit der Liste vom 12.12.2026 zwei Dokumente statt eines (vorher data-art="anlage")
+            pg.goto(BL.URL + "/#/anlage/%s/dokumente" % aid); pg.wait_for_timeout(800)
+            b = pg.locator('#dk-bsb [data-art="%s"]:not([disabled])' % art)
+            if b.count():
+                b.first.click(); pg.wait_for_timeout(600)
+                if pg.locator("dialog[open]").count(): pg.locator("dialog[open] button[value=ok]").last.click()
+                pg.wait_for_timeout(1500)
+                if pg.evaluate("location.hash").startswith("#/dokument/"): seiten.append(pg.evaluate("location.hash"))
     except Exception as e:
         print("Blockschaltbild:", e)
     try:
@@ -198,6 +203,42 @@ def gezielt(pg, extra):
     return F
 
 
+def zustaende(pg, extra):
+    """Feste Raster (Liste 13.12.2026, F2): Bedienelemente springen nicht, wenn sich der Zustand ändert (Auswahl, Zoom, Schalter, Aufklappen, Filter) → Liste der Fehler."""
+    F = []
+    def p(funde, text):
+        print(("  ok    " if not funde else "  FEHLER ") + text + ("" if not funde else " → %r" % (funde[:4],)), flush=True)
+        if funde:
+            F.append(text)
+    aid = pg.evaluate("async () => { const m = await import('/js/speicher.js'); return (m.liste('anlage').find(a => (a.gruppen || []).length) || m.liste('anlage')[0]).id; }")
+    plan = next((x for x in extra if x.startswith("#/plan/")), None); doks = [x for x in extra if x.startswith("#/dokument/")]
+    for w in (1366, 390):
+        pg.set_viewport_size({"width": w, "height": 1000 if w > 600 else 844}); n = " @%d" % w
+        laden(pg, "#/anlage/%s/technik/gruppen" % aid)
+        if pg.locator('input[data-c="mgWahl"]').count():
+            p(zustandswechsel(pg, "#mg-auswahl .mgl-zeile, #haupt .titelzeile", lambda: pg.locator('input[data-c="mgWahl"]').first.click()), "Meldegruppen: Auswahl einer Gruppe verschiebt keine Schaltfläche der Auswahlleiste und der Titelzeile" + n)
+            p(zustandswechsel(pg, "#mg-auswahl .mgl-zeile, #mx-filter", lambda: (pg.fill("#mx-text", "1"), pg.wait_for_timeout(200))), "Meldegruppen: Filtern verschiebt nichts in Auswahl- und Filterleiste" + n)
+        if plan:
+            laden(pg, plan); pg.wait_for_selector("#pl-ansicht"); Z = "#pl-ansicht, #pl-filter, #pl-zeigen, #pl-ebenen, #pl-vor"
+            p(zustandswechsel(pg, Z, lambda: pg.locator('[data-a="plZoom"][data-d="1"]:not([disabled]), [data-a="plZoom"][data-d="-1"]:not([disabled])').first.click()), "Planleiste: Zoom verschiebt keine Schaltfläche" + n)
+            p(zustandswechsel(pg, Z, lambda: pg.click("#pl-z-notiz")), "Planleiste: Beschriftungsschalter verschiebt nichts" + n)
+            p(zustandswechsel(pg, Z, lambda: pg.click("#pl-ungeprueft")), "Planleiste: Filter „nur ungeprüfte“ verschiebt nichts" + n)
+            if pg.locator("#pl-vmelder summary:visible").count():
+                p(zustandswechsel(pg, "#pl-ansicht, #pl-filter, #pl-zeigen, #pl-ebenen, #pl-vor > :not(details)", lambda: pg.click("#pl-vmelder summary")), "Planleiste: Auf- und Zuklappen der Voreinstellungen verschiebt nichts darüber" + n)
+            if pg.locator('#pl-geraete tbody input[data-c="plGWahl"]').count():
+                p(zustandswechsel(pg, "#pl-geraete .pg-leiste", lambda: pg.locator('#pl-geraete tbody input[data-c="plGWahl"]').first.click()), "Geräteliste am Plan: Auswahl verschiebt keine Schaltfläche der Leiste" + n)
+        for dok in doks:
+            laden(pg, dok)
+            if pg.locator(".bsbzoom").count():
+                p(zustandswechsel(pg, ".bsbzoom, #bsb-editor .titelzeile", lambda: pg.locator('[data-a="bsbZoom"][data-d="1"]:not([disabled]), [data-a="bsbZoom"][data-d="-1"]:not([disabled])').first.click()), "Blockschaltbild: Zoom verschiebt keine Schaltfläche" + n)
+            if pg.locator(".bsb-tnliste > summary").count():
+                p(zustandswechsel(pg, ".bsbzoom, #bsb-editor .titelzeile", lambda: pg.locator(".bsb-tnliste > summary").first.click()), "Blockschaltbild: Aufklappen der Teilnehmerliste verschiebt nichts darüber" + n)
+        laden(pg, "#/vorgaenge/auftraege")
+        if pg.locator("#haupt input[type=search]:visible").count():
+            p(zustandswechsel(pg, "#haupt .titelzeile, #haupt .werkzeug", lambda: (pg.locator("#haupt input[type=search]:visible").first.fill("zzz"), pg.wait_for_timeout(300))), "Auftragsliste: Filtern verschiebt keine Schaltfläche in Titel- und Werkzeugzeile" + n)
+    return F
+
+
 def main():
     erg, gesamt = [], 0
     with sync_playwright() as p:
@@ -206,6 +247,8 @@ def main():
         pg = BL.seite(ctx, "einrichten"); ids = BL.einrichten(pg); extra = mehr_daten(pg); pg.close()
         START.extend(extra)
         pg = BL.seite(ctx, "rundgang")
+        if "--nur-zustand" in ARG:   # nur die Prüfung „Zustandswechsel“ (schnell)
+            laden(pg, "#/"); F = zustaende(pg, START); b.close(); print("\nZustandswechsel: %d Befunde" % len(F)); sys.exit(1 if F else 0)
         # Seiten sammeln (PC-Breite)
         offen, gesehen, je_muster, seiten = list(START), set(), {}, []
         while offen and len(seiten) < MAX:
@@ -247,6 +290,8 @@ def main():
             print("Breite %d fertig" % w, flush=True)
         print("[gezielt]", flush=True)
         gz = gezielt(pg, START)
+        print("[Zustandswechsel]", flush=True)
+        gz += zustaende(pg, START)
         gesamt += len(gz)
         b.close()
     if BERICHT:

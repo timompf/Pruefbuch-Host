@@ -55,12 +55,12 @@ with sync_playwright() as p:
     expect(pg.locator("#mi-vorschau", has_text="Esser")).to_be_visible()
     expect(pg.locator("#mi-vorschau", has_text="kein Brandmelder")).to_be_visible()
     ok(pg)
-    expect(pg.locator("td", has_text="Technik")).to_be_visible()
+    expect(pg.locator("#at-matrix .mkopf", has_text="Technik").first).to_be_visible()
     pg.click("text=Melder importieren")
     pg.set_input_files("#mi-datei", os.path.join(BSP, "hekatron_subscriber.csv"))
     expect(pg.locator("#mi-vorschau", has_text="Hekatron")).to_be_visible()
     ok(pg)
-    expect(pg.locator("tr", has_text="10").locator("td").first).to_be_visible()
+    expect(pg.locator('#at-matrix .mzeile[data-mg="10"]').first).to_be_visible()
 
     # --- Wartung mit Ereignisspeicher
     pg.click("text=Wartung / Inspektion starten"); ok(pg)

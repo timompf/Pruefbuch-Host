@@ -106,6 +106,12 @@ try:
         txt = subprocess.run(["gs", "-q", "-dNOPAUSE", "-dBATCH", "-sDEVICE=txtwrite", "-sOutputFile=-", tf], capture_output=True, text=True).stdout if shutil.which("gs") else ""
         pruefe("SICHTBAR" in txt or not shutil.which("gs"), "Text der PDF lesbar (Prüfung aussagekräftig)", txt[:200])
         pruefe(gefunden and "STRENGGEHEIM" not in txt, "Dokument-PDF enthält keine lokale Datei", txt[:200])
+        # Liste 13.12.2026 (D7): Plan unter Dokumente ablegen – die PDF bekommt die Kategorie „Plan“; andere Angaben bleiben „Dokumentation“
+        s2, x2 = req(U.host, "/api/dokument/pdf?anlage=a1&name=Grundriss&kat=Plan&bezug=plan:p1", None, U.tok["tom"], "POST", roh=b"<html><body><p>PLAN</p></body></html>")
+        s3, x3 = req(U.host, "/api/dokument/pdf?anlage=a1&name=Sonst&kat=Vertrag", None, U.tok["tom"], "POST", roh=b"<html><body><p>X</p></body></html>")
+        s4, dl = req(U.host, "/api/dateien?anlage=a1", None, U.tok["tom"])
+        kat = {d["id"]: d.get("kat") for d in (dl if isinstance(dl, list) else dl.get("liste", []))}
+        pruefe(s2 == 200 and s3 == 200 and kat.get(x2["id"]) == "Plan" and kat.get(x3["id"]) == "Dokumentation" and kat.get(x["id"]) == "Dokumentation", "PDF-Ablage mit kat=Plan landet in der Kategorie „Plan“, sonst „Dokumentation“", [kat.get(x2.get("id")), kat.get(x3.get("id")), str(dl)[:200]])
     else:
         pruefe(s == 422, "ohne PDF-Wandler klare Meldung", (s, x)); print("   PDF-Antwort:", s, x)
 except SystemExit:

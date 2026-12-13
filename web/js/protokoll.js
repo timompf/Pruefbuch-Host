@@ -9,6 +9,7 @@ import * as ST from './stamm.js';
 import { sigHtml, hatSig } from './signatur.js';
 import { notizenAusPruefung, protokollText } from './notizen.js';
 import { revText } from './revision.js';
+import { plausText } from './plausstand.js';
 import * as CL from './checklisten.js';
 
 const CSS = `@page{size:A4;margin:14mm 12mm 16mm}body{font:10pt/1.35 system-ui,-apple-system,"Segoe UI",Arial,sans-serif;color:#111;margin:0;padding:12px}
@@ -107,7 +108,7 @@ export function pruefungHtml(p) {
     ${abgestellt.length ? `<h3>In dieser Prüfung abgestellt</h3><table>${abgestellt.map(m => `<tr><td>${esc(F.mangelOrt(m))}</td><td>${esc(m.text)}</td><td>${esc(p.abgestellt[m.id]?.bem || '')}</td></tr>`).join('')}</table>` : ''}`;
   const tx = p.texte || {};
   const pl = p.plaus || [];
-  if (pl.length) h += `<h2>Hinweise der Plausibilitätsprüfung</h2>${pl.map(x => `<p class="${x.ok ? '' : 'rot'}">${esc(x.text)} <span class="mut">(${esc(x.quelle || '')})</span><br><span class="mut">${x.ok ? 'Als zulässige Abweichung bestätigt' + (x.grund ? ': ' + esc(x.grund) : '') : 'Nicht als zulässige Abweichung bestätigt.'}</span></p>`).join('')}`;
+  if (pl.length) h += `<h2>Hinweise der Plausibilitätsprüfung</h2>${pl.map(x => `<p class="${x.ok ? '' : 'rot'}">${esc(x.text)} <span class="mut">(${esc(x.quelle || '')})</span><br><span class="mut">${esc(x.ok ? plausText(x) : 'Nicht als zulässige Abweichung bestätigt.')}</span></p>`).join('')}`;
   h += `<h2>Abschluss</h2><div class="grid"><div><b>Veränderte Umgebung:</b> ${esc(tx.umgebung || '–')}</div><div><b>Veränderte Überwachung:</b> ${esc(tx.ueberwachung || '–')}</div><div><b>Veränderte Nutzung:</b> ${esc(tx.nutzung || '–')}</div><div><b>Anlagenzustand:</b> <span class="${p.zustand && p.zustand !== F.KAT.zustandGut ? 'rot' : ''}">${esc(p.zustand || '–')}</span></div></div>${tx.notiz ? `<p><b>Bemerkungen:</b> ${esc(tx.notiz)}</p>` : ''}${zeigeZusatz('abschluss')}`;
   h += sigs(p.unterschriften, [['techniker', 'Techniker'], ['betreiber', 'Betreiber']]);
   return seite(`${titel} ${a.bez || ''} ${de(p.datum)}`, h);
@@ -123,7 +124,7 @@ function altHtml(p, a) {
   if (Array.isArray(x.pliste) && Array.isArray(x.punkte)) h += `<h2>Prüfpunkte</h2><table><tr><th style="width:60%">Prüfpunkt</th><th>Ergebnis</th></tr>${x.pliste.map((pp, i) => `<tr><td>${esc(pp.name || pp.n || pp.id)}</td><td>${esc(x.punkte[i] ?? '')}</td></tr>`).join('')}</table>`;
   if (Array.isArray(x.melder) && x.melder.length) h += `<h2>Bemerkungen an Meldern</h2><ul>${x.melder.map(m => `<li>${esc(m)}</li>`).join('')}</ul>`;
   if (Array.isArray(x.maengel) && x.maengel.length) h += `<h2>Mängel</h2><ul>${x.maengel.map(m => `<li>${esc(typeof m === 'string' ? m : m.text || JSON.stringify(m))}</li>`).join('')}</ul>`;
-  if (Array.isArray(x.plaus) && x.plaus.length) h += `<h2>Hinweise der Plausibilitätsprüfung</h2>${x.plaus.map(q => `<p>${esc(q.text)}<br><span class="mut">${q.ok ? 'Als zulässige Abweichung bestätigt' + (q.grund ? ': ' + esc(q.grund) : '') : 'Nicht bestätigt.'}</span></p>`).join('')}`;
+  if (Array.isArray(x.plaus) && x.plaus.length) h += `<h2>Hinweise der Plausibilitätsprüfung</h2>${x.plaus.map(q => `<p>${esc(q.text)}<br><span class="mut">${esc(plausText(q))}</span></p>`).join('')}`;
   if (x.zustand) h += `<h2>Abschluss</h2><p><b>Anlagenzustand:</b> ${esc(x.zustand)}</p>`;
   h += '<p class="mut">Übernommen aus dem BMA Prüfbuch. Alle Originalangaben sind im Datensatz unter „alt“ gespeichert.</p>';
   return seite(`${p.art} ${de(p.datum)}`, h);

@@ -38,10 +38,11 @@ A.mpGruppe = el => { MS.gruppiert = el.checked; UI.neuZeichnen(); };
 async function mpDialog(id) {
   const p = hol(PID), a = hol(p.anlage), m = id ? hol(id) : { art: MS.art, nr: String(Math.max(0, ...messpunkte(PID, MS.art).map(x => +x.nr || 0)) + 1) }, art = m.art;
   const bereiche = [...new Set([...(a.bereiche || []).map(b => b.name), ...messpunkte(PID).map(x => x.bereich).filter(Boolean)])];
+  // Liste 13.12.2026 (Foto „Schallmessung – anordnung“): zwei Spalten ohne Lücke – Nr. | Ort · Etage | Bereich · Messwerte · Häkchen · Bemerkung über die volle Breite
   const FL = [['nr', 'Nr.', 'zahl', { pflicht: true }], ['ort', 'Ort / Raum', 'text', { max: 120 }], ['etage', 'Etage', 'text', { max: 30 }], ['bereich', 'Alarmierungsbereich', 'liste', { werte: bereiche }],
-    ...(art === 'schall' ? [['schlaf', 'Schlafraum', 'check'], ['ruhe', 'Ruhepegel (Betriebsschall) dB(A)', 'zahl'], ['alarm', 'Alarmschallpegel dB(A)', 'zahl']] : [['sti', 'STI-Wert', 'zahl', { platz: 'z. B. 0,52' }]]),
-    ['ueberschrieben', 'Bewertung überschreiben (nur mit Bemerkung)', 'check'], ['bem', 'Bemerkung', 'text', { max: 300 }]];
-  const ok = await dialog(`${art === 'stipa' ? 'STIPA-' : 'Schall-'}Messpunkt ${id ? 'bearbeiten' : 'anlegen'}`, `<div class="raster">${felder(FL, m, 'mp-')}</div>`, {
+    ...(art === 'schall' ? [['ruhe', 'Ruhepegel (Betriebsschall) dB(A)', 'zahl'], ['alarm', 'Alarmschallpegel dB(A)', 'zahl'], ['schlaf', 'Schlafraum', 'check']] : [['sti', 'STI-Wert', 'zahl', { platz: 'z. B. 0,52' }]]),
+    ['ueberschrieben', 'Bewertung überschreiben', 'check', { titel: 'nur mit Bemerkung' }], ['bem', 'Bemerkung (Pflicht beim Überschreiben der Bewertung)', 'text', { max: 300, breit: true }]];
+  const ok = await dialog(`${art === 'stipa' ? 'STIPA-' : 'Schall-'}Messpunkt ${id ? 'bearbeiten' : 'anlegen'}`, `<div class="raster mp-raster">${felder(FL, m, 'mp-')}</div>`, {
     knoepfe: `${id ? '<button class="b gefahr" value="weg">Entfernen</button>' : ''}<button type="button" class="b" data-zu>Abbrechen</button><button class="b primaer" value="ok">Speichern</button>`,
     beiOk: d => {
       pflicht(d); const x = lesen(d);
@@ -60,7 +61,7 @@ A.mpBearb = el => mpDialog(el.dataset.id);
 A.mpPlan = async el => {
   const p = hol(PID), nr = el.dataset.nr, mk = markerVon(p.anlage, nr, el.dataset.art), PE = await import('./planeditor.js');
   const zurueck = `#/ibn/${PID}/schallmessung`;
-  if (mk) { location.hash = `#/plan/${mk.plan}?marker=${mk.id}&zurueck=${encodeURIComponent(zurueck)}`; return; }
+  if (mk) { (await import('./ibn.js')).planKontext?.(PE, p); await (await import('./planpopup.js')).planPopup(p.anlage, { marker: mk.id }); return; }   // Liste 13.12.2026: als Popup
   const P = PE.planeVon(p.anlage);
   if (!P.length) { toast('Für diese Anlage gibt es noch keinen Plan. Lege ihn im Reiter „Pläne“ an (auch ein leerer Grundriss genügt).', 'fehler'); return; }
   const pl = P.length === 1 ? P[0].id : await dialog('Plan wählen', felder([['plan', 'Plan', 'wahl', { werte: P.map(x => [x.id, x.name]), pflicht: true }]], {}, 'mpp-'), { okText: 'Weiter', beiOk: d => { pflicht(d); return lesen(d).plan; } });
@@ -69,6 +70,35 @@ A.mpPlan = async el => {
   location.hash = `#/plan/${pl}?zurueck=${encodeURIComponent(zurueck)}`;
 };
 /** Sprung vom Marker zur Zeile der Liste */
+// ---------- Liste 13.12.2026 (D8): Tabelle der Messpunkte unter „Pläne“ und unter dem geöffneten Plan – Werte in der Zeile eintragbar.
+// Es sind dieselben Datensätze wie im Reiter Schallmessung (messpunkt der laufenden Inbetriebnahme) bzw. die Angaben am Marker.
+const MT_ART = { schall: 'Schallpegel', stipa: 'STIPA' };
+const mtZeilen = ({ anlage, pruefung, plan }) => {
+  const kopien = new Set(liste('plan', p => p.kopieVon).map(p => p.id));
+  const MK = liste('marker', m => (m.art || m.ebene) === 'messpunkt' && !kopien.has(m.plan) && (plan ? m.plan === plan : (m.anlage || hol(m.plan)?.anlage) === anlage));
+  const S_ = pruefung ? messpunkte(pruefung) : [], mitSatz = new Set(), Z = [];
+  const mkVon = s => MK.find(m => String(m.nr) === String(s.nr) && (!m.mart || m.mart === s.art) && (!m.pruefung || m.pruefung === pruefung));
+  for (const s of S_) { const mk = mkVon(s); if (mk) mitSatz.add(mk.id); if (plan && !mk) continue; Z.push({ q: 'satz', id: s.id, art: s.art || 'schall', w: s, plan: mk ? hol(mk.plan)?.name || '' : '', ed: hol(pruefung)?.status === 'laufend' }); }
+  for (const m of MK) if (!mitSatz.has(m.id)) Z.push({ q: 'marker', id: m.id, art: m.mart || 'schall', w: m, plan: hol(m.plan)?.name || '', ed: !hol(m.plan)?.gesperrt });
+  return Z.sort((a, b) => a.art.localeCompare(b.art) || (+a.w.nr || 0) - (+b.w.nr || 0));
+};
+const mtBew = z => { const b = bewertung({ ...z.w, art: z.art }); return b ? (b.ok ? '<span class="marke gruen">bestanden</span>' : z.w.ueberschrieben && z.w.bem ? '<span class="marke gelb">überschrieben</span>' : `<span class="marke rot" title="${esc(b.gruende.join('; '))}">nicht bestanden</span>`) : '<span class="mut">–</span>'; };
+/** Tabelle als HTML. o: { anlage, pruefung? (laufende Inbetriebnahme), plan? (nur die Messpunkte dieses Plans) } */
+export function messTabelleHtml(o) {
+  const Z = mtZeilen(o), darf = F.darf(1); if (!Z.length) return '';
+  const ein = (z, f, typ = 'text', extra = '') => `<input class="mt-${f}" data-c="mtWert" data-f="${f}" ${typ === 'zahl' ? 'inputmode="decimal" size="5"' : 'maxlength="80"'} value="${esc(z.w[f] ?? '')}" aria-label="${esc({ ort: 'Ort', etage: 'Etage', bereich: 'Bereich', ruhe: 'Ruhepegel dB(A)', alarm: 'Alarm dB(A)', sti: 'STI', bem: 'Bemerkung' }[f])}" ${darf && z.ed ? '' : 'disabled'} ${extra}>`;
+  return `<div class="karte" id="mess-tabelle" data-anlage="${esc(o.anlage || '')}" data-pruefung="${esc(o.pruefung || '')}"><h3>Schallpegel- und STIPA-Messpunkte <small class="mut">${Z.length}${o.plan ? ' auf diesem Plan' : ''}${o.pruefung ? ' · Messliste der laufenden Inbetriebnahme' : ' · Werte am Marker'}</small></h3>
+    <div class="tabelle-rahmen hoch"><table class="liste eng breit mt-tab"><thead><tr><th>Nr.</th><th>Messart</th><th>Ort</th><th>Etage</th><th>Bereich</th><th>Schlafraum</th><th>Ruhe dB(A)</th><th>Alarm dB(A)</th><th>STI</th><th>Bewertung</th><th>Bemerkung</th>${o.plan ? '' : '<th>Plan</th>'}</tr></thead>
+    <tbody>${Z.map(z => { const st = z.art === 'stipa', satz = z.q === 'satz';
+      return `<tr data-mt="${esc(z.id)}" data-q="${z.q}" data-art="${z.art}"><td><b>${esc(z.w.nr ?? '')}</b></td><td>${MT_ART[z.art] || esc(z.art)}</td><td>${ein(z, 'ort')}</td><td>${satz ? ein(z, 'etage') : ''}</td><td>${satz ? ein(z, 'bereich') : ''}</td>
+        <td>${st ? '' : `<input type="checkbox" data-c="mtWert" data-f="schlaf" aria-label="Schlafraum" ${z.w.schlaf ? 'checked' : ''} ${darf && z.ed ? '' : 'disabled'}>`}</td><td>${st ? '' : ein(z, 'ruhe', 'zahl')}</td><td>${st ? '' : ein(z, 'alarm', 'zahl')}</td><td>${st ? ein(z, 'sti', 'zahl') : ''}</td>
+        <td class="mt-bew">${mtBew(z)}</td><td>${ein(z, 'bem')}</td>${o.plan ? '' : `<td class="mut">${esc(z.plan)}</td>`}</tr>`; }).join('')}</tbody></table></div></div>`;
+}
+/** Wert einer Zeile speichern; nur die Bewertung der Zeile wird nachgezogen, damit die Eingabe mit Tab weiterläuft */
+A.mtWert = el => { const tr = el.closest('tr[data-mt]'), f = el.dataset.f, id = tr.dataset.mt; let v = el.type === 'checkbox' ? el.checked : el.value.trim();
+  if (['ruhe', 'alarm', 'sti'].includes(f)) { const ok = v === '' || isFinite(+v.replace(',', '.')); el.classList.toggle('ungueltig', !ok); el.title = ok ? '' : 'Messwerte bitte als Zahl (Komma erlaubt).'; if (!ok) { toast('Messwerte bitte als Zahl (Komma erlaubt).', 'fehler'); return; } }
+  speichere(tr.dataset.q === 'satz' ? 'messpunkt' : 'marker', id, { [f]: v });
+  const w = hol(id), z = tr.querySelector('.mt-bew'); if (z && w) z.innerHTML = mtBew({ w, art: tr.dataset.art }); };
 export function zurZeile(pid, nr) { MS.markiert = String(nr); const m = liste('messpunkt', x => x.pruefung === pid && String(x.nr) === String(nr))[0]; if (m) MS.art = m.art; location.hash = `#/ibn/${pid}/schallmessung`; }
 /** Protokoll: Schallmessprotokoll bzw. STIPA */
 export function messHtml(p) {

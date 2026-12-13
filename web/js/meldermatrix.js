@@ -3,6 +3,7 @@
 import { A, $, $$, esc } from './kern.js';
 import { symbolFuer } from './plaene.js';
 import * as MP from './melderpruefung.js';
+import { istAuto } from './fach.js';
 
 const FILTER = { ort: '', text: '', status: '', typ: '', ring: '' };
 let MELDER = [], OPT = {};
@@ -39,6 +40,84 @@ export function auswertungHtml(M, o = {}, gefiltert = false, alle = M.length) {
   return `<h3>Zusammenfassung <small class="mut">${gefiltert ? `gefiltert: ${M.length} von ${alle} Meldern` : `${alle} Melder`}</small></h3>
     ${M.length ? `<div class="mx-tabellen">${tabelle('Nach Meldertyp', 'Meldertyp', AW.typen, AW.gesamt, fr, true)}${tabelle('Nach Primärleitung', 'Primärleitung', AW.ringe, AW.gesamt, fr, false)}</div>` : '<p class="leer">Kein Melder passt zum Filter.</p>'}`;
 }
+// ---------- Raster wie im Service Assistant (Liste 13.12.2026): jeder Melder steht in der Spalte seiner Nummer, darüber die Nummern,
+// links die Gruppe (bleibt beim seitlichen Rollen stehen), rechts die Zahlen der Gruppe. Die Zellen selbst erzeugen weiter die Ansichten.
+const einzig = L => [...new Set(L.filter(Boolean).map(String))];
+const kurzListe = (W, viele) => W.length > 2 ? `${W.length} ${viele}` : W.join(', ');
+/** rechte Spalten: Kennung → [Titel, (Melder der Gruppe, Zeile) → Text, Klasse bei Wert] */
+export const RECHTS = {
+  gesamt: ['Gesamt', (L, z) => L.length || z.querySelectorAll('.mz[data-k]').length],
+  ok: ['Geprüft', L => L.filter(m => m.zustand === 'ok').length],
+  mangel: ['Mängel', L => L.filter(m => m.zustand === 'mangel').length, 'rot'],
+  offen: ['Offen', L => L.filter(m => m.zustand === 'offen').length, 'offen'],
+  ring: ['Primärleitung', L => kurzListe(einzig(L.map(m => m.ring)), 'Leitungen')],
+  typ: ['Typ', L => kurzListe(einzig(L.map(m => m.art)), 'Typen')],
+};
+/** Angaben, die im Gruppenkopf stehen (Typ · geprüft/von · Ring) – sie erscheinen nicht noch einmal als Spalte rechts */
+const IM_KOPF = new Set(['gesamt', 'ok', 'ring', 'typ']);
+const zwei = n => String(n).padStart(2, '0');
+/** Gruppenkopf als festes Raster (Auftraggeber 13.12.2026, 19:59): MG über dem Text, daneben klein untereinander Typ · geprüft/von · Ring, Schaltflächen untereinander.
+    Typ: einheitlicher Meldertyp, bei verschiedenen automatischen Typen „autom.“, sonst „gemischt“ · geprüft: geprüft, Mangel oder früher im Jahr geprüft */
+function kopfRaster(z, L, o) {
+  const k = z.querySelector(':scope > .mkopf'); if (!k) return;
+  const A = einzig(L.map(m => m.art)), R = einzig(L.map(m => m.ring)), n = L.length || z.querySelectorAll('.mz[data-k]').length;
+  const typ = A.length === 1 ? A[0] : !A.length ? '–' : A.every(istAuto) ? 'autom.' : 'gemischt', gepr = L.filter(m => ['ok', 'mangel', 'frueher'].includes(m.zustand)).length;
+  const ring = R.length === 1 ? (R[0].replace(/^(ring|loop|primärleitung)\s*/i, '') || R[0]) : R.length ? R.length + ' Ltg.' : '–';   // „Ring 7“ → 7: die Zeile ist die Primärleitung, der volle Name steht im Hinweis
+  const M = [...k.querySelectorAll(':scope > .marke')]; if (M.length) { const w = document.createElement('span'); w.className = 'mmarken'; k.querySelector(':scope > b').after(w); w.append(...M); }
+  k.classList.toggle('mm', !!k.querySelector(':scope > .mmarken')); k.classList.toggle('mc', !!k.querySelector(':scope > input[type=checkbox]'));
+  k.querySelector(':scope > .minfo')?.remove();
+  const html = `<span class="minfo"><span data-i="typ" title="Meldertyp${A.length > 1 ? ': ' + esc(A.join(', ')) : ''}">${esc(typ)}</span><span data-i="stand" title="${o.ohneStand ? 'Melder in der Gruppe' : (o.standTitel || 'geprüft') + ' / Melder in der Gruppe'}">${o.ohneStand ? zwei(n) : zwei(gepr) + '/' + zwei(n)}</span><span data-i="ring" title="Primärleitung${R.length ? ': ' + esc(R.join(', ')) : ''}">${esc(ring)}</span></span>`;
+  (k.querySelector(':scope > small') || k.querySelector(':scope > b')).insertAdjacentHTML('afterend', html);
+  const K = [...k.querySelectorAll(':scope > .b')]; k.classList.toggle('kb2', K.length > 2);
+  K.forEach((b, i) => { b.dataset.kp = (i >> 1) + '' + (i & 1); });   // Platz der Schaltfläche: Spalte, Zeile
+}
+const ROLL = new Map();
+/** Matrix ins Raster setzen. o.rechts: Kennungen aus RECHTS oder eigene Spalten [kennung, titel, (mg, Melder) → Text] · o.melder: Melder, falls keine Filterleiste sie liefert */
+export function raster(c = document, o = OPT) {
+  const M = o.melder || MELDER, SP = (o.rechts || ['mangel', 'offen']).filter(s => !IM_KOPF.has(Array.isArray(s) ? s[0] : s)).map(s => Array.isArray(s) ? { k: s[0], t: s[1], f: (L, z) => s[2](z.dataset.mg, L) } : { k: s, t: RECHTS[s][0], f: RECHTS[s][1], cls: RECHTS[s][2] });
+  for (const mx of $$('.melder-matrix', c)) {
+    const Z = $$(':scope > .mzeile', mx); if (!Z.length) { mx.classList.remove('raster'); continue; }
+    const B = $$('.mz[data-k]', mx), max = MP.rasterSpalten([{ melder: B.map(b => ({ nr: b.dataset.k.split('/')[1] })) }]);
+    mx.classList.add('raster'); mx.style.setProperty('--mx-max', max);
+    const nach = new Map(M.map(m => [m.key, m])), lagen = new Set(); let eigen = false;
+    for (const b of B) { const nr = +b.dataset.k.split('/')[1], m = nach.get(b.dataset.k) || {}; if (Number.isInteger(nr) && nr >= 1) b.style.gridColumn = nr;
+      const q = b.classList.contains('frueher') && /Q([1-4])/.exec(b.querySelector('.mzn i')?.textContent || ''); if (q) b.classList.add('qf' + q[1]);
+      // zusätzliche Markierungen wie im Service Assistant: Ecke für die Lage, eigene Angaben am Melder, Ergebnis früherer Prüfung
+      // (der Farbstreifen für die Art des Melders wird nicht übernommen – Auftraggeber 13.12.2026, 17:39; die Art zeigt das Symbol)
+      const lage = MP.lageWert(m.lage);
+      if (lage) { b.classList.add(lage); lagen.add(lage); b.title += ' · ' + (lage === 'zd' ? 'Zwischendecke' : 'Zwischenboden'); }
+      if (m.eigen) { b.classList.add('eigen'); eigen = true; b.title += ' · ' + m.eigen; }
+      if (m.fe === 'mangel') b.classList.add('fm'); }
+    mx.parentElement?.querySelector(':scope > .mx-zeichen')?.remove();
+    if (lagen.size || eigen) mx.insertAdjacentHTML('afterend', `<p class="legende mx-zeichen">${lagen.has('zd') ? ' <span class="lg"><span class="mz zd"></span> Zwischendecke</span>' : ''}${lagen.has('zb') ? ' <span class="lg"><span class="mz zb"></span> Zwischenboden</span>' : ''}${eigen ? ' <span class="lg"><span class="mz eigen"></span> eigene Primärleitung oder eigenes Melderalter</span>' : ''}</p>`);
+    mx.querySelector(':scope > .mxkopfz')?.remove();
+    mx.insertAdjacentHTML('afterbegin', `<div class="mxkopfz" aria-hidden="true"><div class="mkopf"><b>MG</b><span class="minfo-k">${o.ohneStand ? 'Typ · Melder · Ring' : 'Typ · geprüft/von · Ring'}</span></div><div class="mzellen">${Array.from({ length: max }, (_, i) => `<span class="mxnr" style="grid-column:${i + 1}">${i + 1}</span>`).join('')}</div><div class="mrechts">${SP.map(s => `<span data-s="${esc(s.k)}">${esc(s.t)}</span>`).join('')}</div></div>`);
+    for (const z of Z) {
+      const L = M.filter(m => String(m.mg) === String(z.dataset.mg)), t = z.querySelector('.mkopf > small'); if (t && !t.title) t.title = t.textContent;
+      kopfRaster(z, L, o);
+      z.querySelector(':scope > .mrechts')?.remove();
+      z.insertAdjacentHTML('beforeend', `<div class="mrechts">${SP.map(s => { const w = s.f(L, z); return `<span data-s="${esc(s.k)}" data-t="${esc(s.t)}" class="${w && s.cls ? s.cls : ''}" title="${esc(s.t)}">${esc(w === 0 || w === '' || w == null ? '–' : w)}</span>`; }).join('')}</div>`);
+    }
+    rechtsFest(mx);
+    const r = ROLL.get(mx.id); if (r) mx.scrollLeft = r;
+  }
+}
+/** Die rechten Spalten bleiben beim Rollen nur stehen, wenn zwischen Gruppe und Zahlen noch mindestens zwölf Melder Platz haben */
+function rechtsFest(mx) {
+  mx.classList.toggle('ziehbar', mx.scrollWidth > mx.clientWidth + 1);
+  const k = mx.querySelector('.mzeile .mkopf'), r = mx.querySelector('.mzeile .mrechts'), z = mx.querySelector('.mzeile .mz[data-k]'); if (!k || !r || !z) return;
+  mx.classList.toggle('rfest', innerWidth > 820 && mx.clientWidth - k.offsetWidth - r.offsetWidth >= 12 * (z.offsetWidth + 4));
+}
+if (typeof document !== 'undefined') {
+  // Rollposition merken (jede Eingabe zeichnet die Matrix neu) und seitlich Ziehen mit der Maus
+  addEventListener('resize', () => { for (const mx of $$('.melder-matrix.raster')) rechtsFest(mx); });
+  document.addEventListener('scroll', e => { const m = e.target; if (m?.classList?.contains('melder-matrix') && m.id) ROLL.set(m.id, m.scrollLeft); }, true);
+  let zieh = null;
+  document.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse' || e.button) return; const mx = e.target.closest?.('.melder-matrix.raster'); if (mx && mx.scrollWidth > mx.clientWidth) zieh = { mx, x: e.clientX, l: mx.scrollLeft, weit: false }; });
+  document.addEventListener('pointermove', e => { if (!zieh) return; const d = e.clientX - zieh.x; if (!zieh.weit && Math.abs(d) < 6) return; zieh.weit = true; zieh.mx.classList.add('zieht'); zieh.mx.scrollLeft = zieh.l - d; });
+  document.addEventListener('pointerup', () => { if (!zieh) return; const z = zieh; zieh = null; z.mx.classList.remove('zieht');
+    if (z.weit) { const halt = ev => { ev.stopPropagation(); ev.preventDefault(); }; document.addEventListener('click', halt, { capture: true, once: true }); setTimeout(() => document.removeEventListener('click', halt, true), 0); } });
+}
 /** Filter auf die gezeichnete Matrix anwenden: Zellen und leere Gruppen ausblenden, Trefferzahl und Zusammenfassung nachziehen */
 export function anwenden(c = document) {
   const akt = MP.filterAktiv(FILTER), nach = new Map(MELDER.map(m => [m.key, m])), T = MELDER.filter(m => MP.passt(m, FILTER)), ja = new Set(T.map(m => m.key));
@@ -47,6 +126,7 @@ export function anwenden(c = document) {
   const l = $('#mx-leer', c); if (l) l.disabled = !akt;
   const aw = $('#mx-auswertung', c); if (aw) aw.innerHTML = auswertungHtml(T, OPT, akt, MELDER.length);
   const kein = $('#mx-kein', c); if (kein) kein.hidden = !(akt && !T.length);
+  raster(c);
 }
 if (typeof document !== 'undefined') {
   const lies = e => { const el = e.target?.closest?.('#mx-filter [data-mx]'); if (!el) return; FILTER[el.dataset.mx] = el.value; anwenden(); };

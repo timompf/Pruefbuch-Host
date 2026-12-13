@@ -35,7 +35,7 @@ try:
         L.pruefe(mk["nr"] == "1" and mk.get("pruefung") == pid, "Marker mit gleicher Nummer und Bezug zur IBN", mk)
         pg.uncheck("#pl-setzen"); pg.locator('[data-marker="%s"]' % mk["id"]).click(); pg.wait_for_selector("dialog[open]")
         pg.click('dialog[open] button[value="liste"]'); warte(pg, "location.hash.includes('/schallmessung')"); pg.wait_for_selector("#mp-1.markiert"); L.gut("Klick auf den Marker springt zur Zeile")
-        pg.click('#mp-1 [data-a="mpPlan"]'); warte(pg, "location.hash.startsWith('#/plan/')")
+        pg.click('#mp-1 [data-a="mpPlan"]'); pg.wait_for_selector("#plan-popup"); pg.click('#plan-popup [data-pp="editor"]'); warte(pg, "location.hash.startsWith('#/plan/')")   # seit der Liste vom 13.12.2026 zuerst als Popup
         expect(pg.locator('[data-marker="%s"].hervor' % mk["id"])).to_have_count(1); L.gut("Klick auf die Zeile springt zum Marker")
         # STIPA
         pg.goto(U.host + "/#/ibn/%s/schallmessung" % pid); pg.check('input[name=msart][value=stipa]')

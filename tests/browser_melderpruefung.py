@@ -190,7 +190,7 @@ try:
             L.pruefe(pg.locator("#at-matrix .mz .mzs svg").count() == 8 and pg.locator("#mx-auswertung table.mx-tab").count() == 2, "Anlagentechnik › Melder-Matrix: Symbole und Zusammenfassung")
             pg.fill("#mx-text", "wärme"); pg.wait_for_timeout(200); L.pruefe(sichtbar(pg) == ["3/2"], "Anlagentechnik: freier Filter", sichtbar(pg))
             pg.locator('#at-matrix .mz[data-k="3/2"]').click(button="right"); pg.wait_for_timeout(200)
-            L.pruefe(pg.locator(".kontextmenue").count() == 0, "Anlagentechnik: kein Prüfmenü (hier wird nicht geprüft)")
+            L.pruefe(pg.locator(".kontextmenue").count() == 1 and "geprüft" not in pg.inner_text(".kontextmenue") and "Mangel" not in pg.inner_text(".kontextmenue"), "Anlagentechnik: Menü ohne Prüfstände (hier wird nicht geprüft)"); pg.keyboard.press("Escape")
         L.pruefe(not pg.fehler, "keine Seitenfehler", pg.fehler)
         b.close()
 finally:

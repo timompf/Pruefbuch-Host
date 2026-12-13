@@ -17,7 +17,13 @@ try:
         pg.goto(U.host + "/#/ibn/%s/pruefung" % pid); pg.wait_for_selector("#ip-matrix")
         for k in ("1/4", "1/5", "1/6"):
             pg.click('#ip-matrix [data-k="%s"]' % k)
-        pg.click('[data-a="klHand"]'); pg.fill("#kl-hand", "1/5, 1/4, 1/6"); ok(pg)
+        pg.click('[data-a="klHand"]'); pg.wait_for_selector("dialog[open] .kl-zeile")   # seit der Liste vom 13.12.2026: je Melder eine Zeile (MG · Nr.) statt einer mit Komma getrennten Liste
+        for i, (mg, nr) in enumerate([(1, 4), (1, 5), (1, 6)]):
+            if i: pg.click('dialog[open] [data-kl="plus"]')
+            pg.locator("dialog[open] .kl-zeile .kl-mg").nth(i).fill(str(mg)); pg.locator("dialog[open] .kl-zeile .kl-nr").nth(i).fill(str(nr))
+        pg.locator('dialog[open] .kl-zeile [data-kl="hoch"]').nth(1).click()   # 1/5 vor 1/4
+        L.pruefe(pg.locator("dialog[open] textarea:visible").count() == 0 and "Komma" not in pg.inner_text("dialog[open]"), "Reihenfolge von Hand: Zeilen mit MG und Nr., ▲ ordnet um, kein Textfeld mit Komma-Liste")
+        ok(pg)
         expect(pg.locator("#kl-muster")).to_contain_text("lokal vertauscht"); L.gut("Muster „lokal vertauscht“")
         L.pruefe(pg.locator('#kl-tabelle tr[data-s="vertauscht"]').count() == 2, "zwei Zeilen vertauscht")
         n_maengel = len(liste(pg, "mangel"))

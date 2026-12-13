@@ -2,7 +2,8 @@
 // Weicht eine Eintragung von Norm oder Erfahrungswert ab, erscheint ein Hinweis. Mit dem Haken wird eine zulässige Abweichung
 // bestätigt (Begründung freiwillig); sie wird gespeichert, im Protokoll vermerkt und erzeugt keinen Mangel.
 // Unbestätigte Hinweise werden vor dem Abschließen genannt und erscheinen so im Protokoll.
-import { A, UI, esc, de, heute, zahl, komma } from './kern.js';
+import { A, UI, esc, de, heute, zahl, komma, frage } from './kern.js';
+import { PLAUS_ARTEN, plausArt, plausZeile } from './plausstand.js';
 import { hol, speichere, S } from './speicher.js';
 import * as F from './fach.js';
 
@@ -80,13 +81,16 @@ export function plausWartung(p, a) {
 // ---------- Anzeige mit Bestätigung
 /** ziel: 'p:<pruefung>' | 'a:<anlage>' | 'n:<anlage>:<netzteil>' – wo die Bestätigung gespeichert wird */
 export function plausHtml(l, abw = {}, ziel, nurLesen = false) {
+  const dis = nurLesen ? 'disabled' : '', aid = ziel.split(':')[0] === 'p' ? hol(ziel.split(':')[1])?.anlage : ziel.split(':')[1];
   return l.map(h => {
-    const i = sid(h.id), b = abw?.[i] || {};
-    return `<div class="plaus ${b.ok ? 'plok' : ''}"><p>⚠ ${esc(h.text)} <small class="mut">(${esc(h.quelle)})</small></p>
-      <label class="check"><input type="checkbox" data-c="plOk" data-z="${esc(ziel)}" data-id="${i}" data-t="${esc(h.text)}" ${b.ok ? 'checked' : ''} ${nurLesen ? 'disabled' : ''}> Zulässige Abweichung bestätigen (z. B. andere lokale oder baurechtliche Regelung)</label>
-      ${b.ok ? `<label class="feld"><span>Begründung (freiwillig)</span><input data-c="plGrund" data-z="${esc(ziel)}" data-id="${i}" maxlength="200" value="${esc(b.grund || '')}" ${nurLesen ? 'disabled' : ''}></label>` : ''}</div>`;
+    const i = sid(h.id), b = abw?.[i] || {}, art = plausArt(b), wert = art === 'abw' ? b.grund || '' : b.bem || '';
+    return `<div class="plaus ${art ? 'plok' : ''}" data-plaus-art="${art}"><p>⚠ ${esc(h.text)} <small class="mut">(${esc(h.quelle)})</small></p>
+      <div class="plaus-wahl"><label class="feld"><span>Umgang mit dem Hinweis</span><select data-c="plArt" data-z="${esc(ziel)}" data-id="${i}" data-t="${esc(h.text)}" ${dis}>${PLAUS_ARTEN.map(([k, t]) => `<option value="${k}" ${k === art ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
+      ${art ? `<label class="feld plaus-text"><span>${art === 'abw' ? 'Begründung (freiwillig)' : art === 'mangel' ? 'Text des Mangels' : 'Bemerkung (erscheint im Protokoll)'}</span><textarea data-c="plText" data-z="${esc(ziel)}" data-id="${i}" rows="2" maxlength="500" ${dis}>${esc(wert)}</textarea></label>` : ''}
+      ${art === 'mangel' && b.mangel && aid ? `<a class="plaus-link" href="#/anlage/${esc(aid)}/maengel">Zum Mangel</a>` : ''}</div></div>`;
   }).join('');
 }
+const eintrag = (ziel, id) => { const [art, x, y] = ziel.split(':'); const r = hol(x); return (art === 'n' ? (r?.netz || []).find(n => n.id === y)?.abw : r?.abw)?.[id] || {}; };
 function abwSetzen(ziel, id, aenderung) {
   const [art, x, y] = ziel.split(':');
   if (art === 'p' || art === 'a') {
@@ -100,9 +104,31 @@ function abwSetzen(ziel, id, aenderung) {
     speichere('anlage', x, { netz });
   }
 }
-A.plOk = el => { abwSetzen(el.dataset.z, el.dataset.id, { ok: el.checked, text: el.dataset.t }); UI.neuZeichnen(); };
-A.plGrund = el => abwSetzen(el.dataset.z, el.dataset.id, { grund: el.value.trim() });
+/** Umgang wählen (Liste 13.12.2026): „Mangel“ legt einen Mangel an der Anlage an, „Bemerkung“ einen Text für das Protokoll; der Text ist mit dem Hinweis vorbelegt und frei änderbar */
+A.plArt = async el => {
+  const ziel = el.dataset.z, id = el.dataset.id, neu = el.value, alt = eintrag(ziel, id), altArt = plausArt(alt), [za, zx] = ziel.split(':');
+  const aid = za === 'p' ? hol(zx)?.anlage : zx, altText = altArt === 'mangel' || altArt === 'bem' ? alt.bem || '' : '';
+  if (altArt === 'mangel' && neu !== 'mangel' && alt.mangel && hol(alt.mangel) && hol(alt.mangel).status !== 'geloescht') {
+    if (!await frage('Mangel zurücknehmen', 'Zu diesem Hinweis wurde ein Mangel aufgenommen. Er wird als „gelöscht“ vermerkt (nicht entfernt).', 'Zurücknehmen')) { el.value = 'mangel'; return; }
+    speichere('mangel', alt.mangel, { status: 'geloescht', geloescht: { datum: heute(), von: S.benutzer?.name || '', grund: 'Hinweis der Plausibilitätsprüfung anders bewertet' } });
+  }
+  if (!neu) abwSetzen(ziel, id, { ok: false });
+  else if (neu === 'abw') abwSetzen(ziel, id, { ok: true, art: 'abw', text: el.dataset.t, mangel: null });
+  else if (neu === 'bem') abwSetzen(ziel, id, { ok: true, art: 'bem', bem: altText || el.dataset.t, text: el.dataset.t, mangel: null });
+  else {
+    const text = altText || el.dataset.t;
+    const mid = speichere('mangel', null, { anlage: aid, text, art: 'Abweichung', datum: heute(), von: S.benutzer?.name || '', status: 'offen', quelle: 'Plausibilitätsprüfung', pruefung: za === 'p' ? zx : null, fotos: [] });
+    abwSetzen(ziel, id, { ok: true, art: 'mangel', bem: text, text: el.dataset.t, mangel: mid });
+  }
+  UI.neuZeichnen();
+};
+A.plText = el => {
+  const b = eintrag(el.dataset.z, el.dataset.id), art = plausArt(b), w = el.value.trim(); if (!art) return;
+  if (art === 'abw') { abwSetzen(el.dataset.z, el.dataset.id, { grund: w }); return; }
+  abwSetzen(el.dataset.z, el.dataset.id, { bem: w });
+  if (art === 'mangel' && b.mangel && w) speichere('mangel', b.mangel, { text: w });
+};
 
-/** für das Protokoll: [{text, ok, grund}] */
-export const plausStand = (l, abw = {}) => l.map(h => { const b = abw?.[sid(h.id)] || {}; return { text: h.text, quelle: h.quelle, ok: !!b.ok, grund: b.grund || '' }; });
+/** für das Protokoll: [{ text, quelle, ok, art, grund, bem }] */
+export const plausStand = (l, abw = {}) => l.map(h => plausZeile(h, abw?.[sid(h.id)]));
 export const sidVon = sid;
