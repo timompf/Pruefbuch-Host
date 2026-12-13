@@ -127,6 +127,20 @@ def abstaende(pg):
     return pg.evaluate(ABSTAND_JS)
 
 
+ZUSTAND_JS = """(sel) => [...document.querySelectorAll(sel)].flatMap((z, zi) => [...z.querySelectorAll('button, a.b, select, input, summary')].filter(e => e.checkVisibility()).map(e => {
+  const r = e.getBoundingClientRect(), k = e.id ? '#' + e.id : [e.dataset.a || e.dataset.c || e.dataset.i || e.tagName.toLowerCase(), e.dataset.d || e.dataset.k || e.dataset.w || e.dataset.id || '', e.dataset.a || e.dataset.c ? '' : (e.getAttribute('aria-label') || '')].join('|');
+  return [zi + ':' + k, Math.round(r.left + scrollX), Math.round(r.top + scrollY)]; }))"""
+
+
+def zustandswechsel(pg, zeile_selektor, aktion, warten=350):
+    """Feste Raster (Liste 13.12.2026): Position aller Bedienelemente der Zeile(n) vor und nach einer Aktion (Auswahl, Zoom, Aufklappen, Filter).
+    Meldet jedes Element, das um mehr als 1 px gewandert oder in eine andere Zeile umgebrochen ist → Liste von Texten. Elemente, die neu
+    erscheinen oder verschwinden, zählen nicht – wohl aber, was sie dabei verschieben."""
+    lesen = lambda: {k: (x, y) for k, x, y in pg.evaluate(ZUSTAND_JS, zeile_selektor)}
+    vor = lesen(); aktion(); pg.wait_for_timeout(warten); nach = lesen()
+    return ["%s: (%d, %d) → (%d, %d)" % (k, x, y, nach[k][0], nach[k][1]) for k, (x, y) in vor.items() if k in nach and (abs(nach[k][0] - x) > 1 or abs(nach[k][1] - y) > 1)]
+
+
 def messen(pg):
     """Layoutprüfung und Abstände der Schaltflächen in einem Ergebnis (Feld „abst“)."""
     e = pruefe(pg); e["abst"] = abstaende(pg)

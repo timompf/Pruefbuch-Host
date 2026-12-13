@@ -939,3 +939,7 @@ dialog.planpopup{width:min(1500px,96vw);max-width:96vw}dialog.planpopup .dlg-inh
 .tastenhilfe{max-width:min(40rem,94vw);border:1px solid var(--linie);border-radius:10px;background:var(--flaeche);color:var(--text);padding:16px}.tastenhilfe h2{margin-top:0}
 .tastenhilfe kbd{display:inline-block;padding:1px 7px;border:1px solid var(--linie);border-bottom-width:2px;border-radius:5px;font:600 .85rem system-ui;white-space:nowrap;background:var(--grund,transparent)}
 .melder-matrix .mz:focus-visible{outline:3px solid var(--akzent);outline-offset:1px;z-index:1}
+/* Feste Raster (Liste 13.12.2026, F2): Zähler mit fester Breite, damit die Schaltflächen daneben nicht wandern; Platz für die Bildlaufleiste bleibt reserviert, damit Filtern die Zeile nicht verschiebt */
+#mg-anz{display:inline-block;min-width:9.2rem}#pl-ganz{display:inline-block;min-width:5.6rem}#mx-treffer{display:inline-block;min-width:9rem}
+html{scrollbar-gutter:stable}
+#bsb-zoomwert{display:inline-block;min-width:3.8rem;text-align:center;font-variant-numeric:tabular-nums}
