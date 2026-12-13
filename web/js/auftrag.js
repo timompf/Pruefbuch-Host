@@ -27,7 +27,7 @@ const STATUS = s => s === 'abgeschlossen' ? '<span class="marke gruen">abgeschlo
 const punkt = p => !p ? '' : p.status === 'abgeschlossen' ? 'phst gruen' : !p.datum || p.status === 'abgebrochen' ? 'phst grau' : 'phst blau';   // Statuspunkt als ::before (kein Text im Link)
 let LAUF = 0;   // jüngster Aufbau: ein älterer, noch ladender Aufbau zeichnet nicht mehr (die eingebetteten Seiten suchen ihre Elemente im ganzen Dokument)
 const aktuell = n => n === LAUF;
-export async function auftragSeite(el, id, reiter, abschnitt) {
+export async function auftragSeite(el, id, reiter, abschnitt, eigen = null) {   // eigen: Plan, Blockschaltbild oder Dokument im Rahmen des Auftrags (Liste 13.12.2026)
   const lauf = ++LAUF, au = hol(id);
   if (!au) { el.innerHTML = '<h1>Auftrag nicht gefunden</h1><p><a href="#/vorgaenge">Zu den Vorgängen</a></p>'; return; }
   const r = PH.auftragRoute(id, reiter, abschnitt), P = phasenVon(id);
@@ -39,6 +39,7 @@ export async function auftragSeite(el, id, reiter, abschnitt) {
     <div class="seitenlayout auftragsseite"><nav class="seitenmenue" id="au-reiter" aria-label="Reiter des Auftrags">${L.map(([k, n]) => `${k === 'phase-' + (P[0]?.id) ? '<span class="menuegruppe">Phasen</span>' : ''}<a href="#/auftrag/${esc(id)}/${k}" data-reiter="${esc(k)}" class="${k === r.reiter ? 'aktiv' : ''} ${k.startsWith('phase-') ? punkt(P.find(x => 'phase-' + x.id === k)) : ''}">${esc(n)}</a>`).join('')}</nav>
     <section class="inhalt" id="au-inhalt"></section></div>`;
   const c = $('#au-inhalt');
+  if (eigen) return eigen(c, au);
   if (ph) return phaseZeichnen(c, au, ph, r.abschnitt, lauf);
   if (r.reiter === 'uebersicht') { uebersicht(c, au, P, AB); return; }
   if (r.reiter === 'termine') { TE.termineZeichnen(c, au, P); return; }

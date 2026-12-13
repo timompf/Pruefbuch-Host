@@ -74,7 +74,7 @@ A.prVerwaistBeenden = async () => {
 /** Knöpfe der laufenden Prüfung (Seite und Phasenkopf des Auftrags) */
 export function pruefungKnoepfe(p, kopf = false) { PID = p.id; const ab = F.darf(1) && !inRev(p);
   return `<button class="b" data-a="prVorschau">Protokoll ansehen</button>${!ab ? '' : kopf ? '<details class="mehr punkte"><summary title="Weitere Aktionen">⋯</summary><div class="mehr-liste"><a href="#" data-a="prAbbrechen">Prüfung abbrechen</a></div></details>' : '<button class="b gefahr" data-a="prAbbrechen">Prüfung abbrechen</button>'}`; }
-export function pruefungAnsicht(el, id, schritt, { eingebettet = false } = {}) {
+export function pruefungAnsicht(el, id, schritt, { eingebettet = false, eigen = null } = {}) {   // eigen: Plan, Blockschaltbild oder Dokument im Rahmen der Wartung (Liste 13.12.2026)
   const p = hol(id); PID = id;
   if (!p) { el.innerHTML = '<h1>Prüfung nicht gefunden</h1>'; return; }
   const a = hol(p.anlage);
@@ -87,8 +87,9 @@ export function pruefungAnsicht(el, id, schritt, { eingebettet = false } = {}) {
     <div class="titelzeile"><h1>${esc(p.art)} <small class="mut">Q${p.quartal}/${p.jahr} · ${esc(F.anlageTitel(a, true))}</small></h1><div class="knopfreihe">${pruefungKnoepfe(p)}</div></div>`}
     ${revZeile('pruefung', p)}<div class="seitenlayout"><nav class="seitenmenue" aria-label="Schritte">${(M.some(s => s[0] === akt) ? M : []).map(([k, n], i) => `<a href="#/pruefung/${id}/${k}" class="${k === akt ? 'aktiv' : ''}">${i + 1}. ${n}<span class="stand">${standText(p, a, k)}</span></a>`).join('')}</nav>
     <section class="inhalt" id="pinhalt"></section></div>
-    <div class="weiterleiste">${ix2 > 0 ? `<a class="b" href="#/pruefung/${id}/${M[ix2 - 1][0]}">← Zurück</a>` : '<span></span>'}${ix2 >= 0 && ix2 < M.length - 1 ? `<a class="b primaer" href="#/pruefung/${id}/${M[ix2 + 1][0]}">Weiter →</a>` : ''}</div>`;
+    ${eigen ? '' : `<div class="weiterleiste">${ix2 > 0 ? `<a class="b" href="#/pruefung/${id}/${M[ix2 - 1][0]}">← Zurück</a>` : '<span></span>'}${ix2 >= 0 && ix2 < M.length - 1 ? `<a class="b primaer" href="#/pruefung/${id}/${M[ix2 + 1][0]}">Weiter →</a>` : ''}</div>`}`;
   const c = $('#pinhalt');
+  if (eigen) return eigen(c, p, a);
   ({ kopf, maengel, punkte, melder, netz, steuer, bau, geraete, abschluss }[akt])(c, p, a);
   if (nurLesen) $$('#pinhalt input,#pinhalt select,#pinhalt textarea,#pinhalt button.mz').forEach(x => { x.disabled = true; });
 }

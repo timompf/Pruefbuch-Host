@@ -402,6 +402,14 @@ try:
             L.pruefe(pg.locator(".seitenmenue a.aktiv").get_attribute("data-reiter") == "dokumentation" and pg.locator("#haupt [data-zurueck]").get_attribute("href") == "#/ibn/%s/dokumentation" % pid, "Dokument der Inbetriebnahme: ihr Menü bleibt, „Dokumentation“ aktiv")
             pg.goto(U.host + "/#/plan/" + PL); pg.wait_for_selector("#pl-svg")
             L.pruefe(pg.locator(".seitenmenue a.aktiv").inner_text().strip() == "Pläne", "Adresse ohne Herkunft (Lesezeichen): Rahmen der Anlage")
+            # eigener Rahmen bei Herkunft Wartung und Auftrag (offener Punkt aus Teil 1)
+            pg.goto(U.host + "/#/plan/" + PL + "?zurueck=" + "%23%2Fpruefung%2Fpw%2Fmelder"); pg.wait_for_selector("#pl-svg")
+            WM = pg.locator(".seitenmenue a").evaluate_all("E => E.map(e => e.getAttribute('href'))")
+            L.pruefe("#/pruefung/pw/melder" in WM and pg.locator(".seitenmenue a.aktiv").get_attribute("href") == "#/pruefung/pw/melder" and pg.locator("#haupt [data-zurueck]").get_attribute("href") == "#/pruefung/pw/melder" and pg.locator(".weiterleiste").count() == 0, "Plan aus der Wartung: die Schritte der Wartung bleiben als Menü, „← Zurück“ führt in die Melderprüfung", WM[:4])
+            pg.click('.seitenmenue a[href="#/pruefung/pw/netz"]'); warte(pg, "location.hash === '#/pruefung/pw/netz'"); L.gut("aus dem Plan in einen Schritt der Wartung gewechselt")
+            speichere(pg, "auftrag", "auT", {"anlage": "a1", "anlagen": ["a1"], "nummer": "A-77", "titel": "Testauftrag", "status": "offen"})
+            pg.goto(U.host + "/#/plan/" + PL + "?zurueck=" + "%23%2Fauftrag%2FauT%2Fplaene"); pg.wait_for_selector("#pl-svg")
+            L.pruefe(pg.locator("#au-reiter a.aktiv").get_attribute("data-reiter") == "plaene" and "A-77" in pg.inner_text("#haupt h1") and pg.locator("#haupt [data-zurueck]").get_attribute("href") == "#/auftrag/auT/plaene", "Plan aus dem Auftrag: Kopf und Reiter des Auftrags bleiben, „← Zurück“ führt zu seinen Plänen")
         if teil("messtabelle"):
             # D8 – Tabelle der Schall-/STIPA-Messpunkte unter „Pläne“ (Anlage, Inbetriebnahme) und unter dem geöffneten Plan; Werte in der Zeile eintragbar
             PM = plan_anlegen(pg, "Plan Messung"); mm = marker(pg, PM, ebene="messpunkt", art="messpunkt", mart="schall", nr="1", ort="Flur EG", x=0.4, y=0.5)
