@@ -2,14 +2,14 @@
 // Auftrag vom 13.12.2026: In der Prüfung (Wartung, Inbetriebnahme, Meldertausch) stehen hier alle Ergebnisse – ein einfacher Klick schaltet nur
 // weiter (geprüft → Mangel → nicht möglich → offen) und öffnet kein Fenster. „Mangel …“ und „Prüfen nicht möglich …“ fragen im Menü nach einer
 // Beschreibung bzw. Bemerkung; „Bemerkung …“ ergänzt sie nachträglich. Dasselbe für die ganze Gruppe („⋯“ am Gruppenkopf oder Rechtsklick darauf).
-import { $$, esc, dialog, felder, lesen, pflicht, toast, jetztIso, heute, uid, UI } from './kern.js';
+import { A, $$, esc, dialog, felder, lesen, pflicht, toast, jetztIso, heute, uid, UI } from './kern.js';
 import { S, hol, speichere } from './speicher.js';
 import * as F from './fach.js';
 
 const LANG = 500;
 let timer = null, unterdruecken = false, start = null, zurueck = null;
 const zelle = el => el?.closest?.('.melder-matrix .mz[data-k]');
-const gkopf = el => el?.closest?.('#pr-matrix .mkopf, #ip-matrix .mkopf, #ia-matrix .mkopf');
+const gkopf = el => el?.closest?.('#pr-matrix .mkopf, #ip-matrix .mkopf, #ia-matrix .mkopf, #at-matrix .mkopf');
 const ENTWURF = [['umbau', 'in Inbetriebnahme holen (in Umbau)'], ['getauscht', 'als getauscht kennzeichnen'], ['bestand', 'zurück in den Bestand']];
 const kontext = () => { const [seite, id] = (location.hash.replace(/^#\/?/, '') || '').split('/'); return { seite, pid: (id || '').split('?')[0], p: hol((id || '').split('?')[0]) }; };
 const pruefbar = (p, el) => !!p?.anlage && p.status === 'laufend' && !!el.closest('#pr-matrix, #ip-matrix');
@@ -25,8 +25,13 @@ function zeigen(html, daten, el, x, y) {
 }
 const punkt = (mm, text, o = {}) => `<button type="button" data-mm="${mm}" role="${o.an === undefined ? 'menuitem' : 'menuitemradio'}"${o.an === undefined ? '' : ` aria-checked="${o.an ? 'true' : 'false'}"`}${o.aus ? ' disabled' : ''}>${text}</button>`;
 function menueAuf(el, x, y) {
-  const k = el.dataset.k, { seite, p } = kontext(); if (!p?.anlage) return false;
+  const k = el.dataset.k, { seite, p } = kontext();
   let h = `<small class="mut kopf">MG ${esc(k.replace('/', ' / Melder '))}</small>`;
+  if (el.closest('#at-matrix')) {   // Anlagentechnik (Liste 13.12.2026): alles außer Prüfen
+    if (seite !== 'anlage' || !p) return false;
+    zeigen(h + (F.darf(1) ? punkt('am:bearb', 'Melder bearbeiten …') : '') + punkt('plan', 'Auf Plan zeigen') + (F.darf(1) ? punkt('notiz', 'Notiz') : ''), { k, mg: k.split('/')[0] }, el, x, y); return true;
+  }
+  if (!p?.anlage) return false;
   if (el.closest('#ia-matrix')) {   // Entwurf der Inbetriebnahme (Antwort vom 13.12.2026): Stand des Melders statt Prüfergebnis
     if (p.status !== 'laufend') return false;
     const st = el.dataset.status;
@@ -46,6 +51,8 @@ function menueAuf(el, x, y) {
 }
 function gruppenMenue(el, x, y) {
   const z = el.closest('.mzeile'), mg = z?.dataset.mg, { seite, p } = kontext();
+  if (mg && el.closest('#at-matrix')) { if (seite !== 'anlage' || !F.darf(1)) return false; const n = $$('.mz[data-k]', z).length;
+    zeigen(`<small class="mut kopf">MG ${esc(mg)} · ${n} Melder</small>${punkt('ag:bearb', 'Bearbeiten …')}${punkt('ag:melder', 'Einzelne Melder …')}<hr>${punkt('ag:weg', 'Löschen …')}`, { mg }, el, x, y); return true; }
   if (mg && el.closest('#ia-matrix') && p?.status === 'laufend') { const n = $$('.mz[data-k]', z).length;
     zeigen(`<small class="mut kopf">MG ${esc(mg)} · ${n} Melder (ganze Gruppe)</small>${ENTWURF.map(([v, t]) => punkt('gs:' + v, t)).join('')}`, { mg }, el, x, y); return true; }
   if (!mg || !pruefbar(p, el)) return false;
@@ -55,7 +62,11 @@ function gruppenMenue(el, x, y) {
 }
 async function aktion(art, daten) {
   const quelle = zurueck; menueZu();
-  const { seite, p } = kontext(); if (!p) return;
+  const { seite, p, pid } = kontext(); if (!p) return;
+  if (art.startsWith('ag:') || art === 'am:bearb') {   // Anlagentechnik: Gruppe bearbeiten, einzelne Melder, löschen
+    await import('./anlage.js'); const el = { dataset: { mg: daten.mg } };
+    return (art === 'ag:bearb' ? A.gruppeBearb : art === 'ag:weg' ? A.gruppeLoeschen : A.melderEinzeln)(el);
+  }
   if (art.startsWith('s:') || art.startsWith('gs:')) {   // Entwurf der Inbetriebnahme
     const IA = await import('./ibnanlage.js'), keys = art.startsWith('s:') ? [daten.k] : IA.entwurfGruppenMelder(p.id, +daten.mg);
     IA.entwurfSetzen(p.id, keys, art.split(':')[1]); UI.neuZeichnen(); return;
@@ -67,12 +78,13 @@ async function aktion(art, daten) {
     if (await (await import('./pruefung.js')).gruppeErgebnis(p.id, +mg, was)) UI.neuZeichnen();
     return;
   }
-  const k = daten.k, aid = p.anlage, [mg, nr] = k.split('/').map(Number);
+  const technik = seite === 'anlage', k = daten.k, aid = technik ? pid : p.anlage, [mg, nr] = k.split('/').map(Number);
   if (art.startsWith('e:')) { if (await (await import('./pruefung.js')).melderErgebnis(p.id, k, art.slice(2), { mitDialog: true })) UI.neuZeichnen(); return; }
   if (art === 'bem') { if (await (await import('./pruefung.js')).melderBemerkung(p.id, k)) UI.neuZeichnen(); return; }
   if (art === 'plan') {
     const PE = await import('./planeditor.js');
     if (seite === 'ibn') (await import('./ibn.js')).planKontext(PE, p);
+    else if (technik) PE.kontextSetzen({ melder: a => F.melderVon(hol(a)).map(x => ({ key: x.key, art: x.art, ort: x.ort })), geprueft: a => new Set(F.jahresStand(a, +heute().slice(0, 4)).keys()) });
     else PE.kontextSetzen({ melder: a => F.melderVon(hol(a)).map(x => ({ key: x.key, art: x.art, ort: x.ort })), geprueft: a => { const s = new Set(F.jahresStand(a, p.jahr || +heute().slice(0, 4), p.id).keys()); for (const [f, v] of Object.entries(hol(p.id) || {})) if (f.startsWith('m_') && v) for (const [n2, e] of Object.entries(v)) if (e?.e === 'ok') s.add(`${f.slice(2)}/${n2}`); return s; } });
     PE.zumPlan(aid, k, location.hash);
     return;
@@ -82,7 +94,7 @@ async function aktion(art, daten) {
   if (!t) { quelle?.focus?.(); return; }
   const text = `MG ${mg} / Melder ${nr}: ${t}`;
   if (seite === 'ibn') { const id = uid(); speichere('pruefung', p.id, { ['no_' + id]: { id, art: 'frei', text, ts: jetztIso(), von: S.benutzer.name } }); }
-  else speichere('notiz', null, { anlage: aid, art: 'Notiz', text, datum: heute(), von: S.benutzer.name, pruefung: p.id });
+  else speichere('notiz', null, { anlage: aid, art: 'Notiz', text, datum: heute(), von: S.benutzer.name, ...(technik ? {} : { pruefung: p.id }) });
   toast('Notiz gespeichert.'); UI.neuZeichnen();
 }
 const auf = (ziel, x, y) => { const el = zelle(ziel); if (el) return menueAuf(el, x, y); const g = gkopf(ziel); return g ? gruppenMenue(g, x, y) : false; };

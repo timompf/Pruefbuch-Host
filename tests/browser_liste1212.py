@@ -88,7 +88,7 @@ try:
             L.pruefe(d.locator("#f-art").evaluate("e => e.tagName") == "SELECT" and "RWA" in d.locator("#f-art option").all_text_contents(), "Steuergruppe: Steuerungsart ist eine Auswahlliste"); pg.click("dialog[open] [data-zu]")
             # B – Melder-Matrix unter Anlagentechnik
             pg.goto(U.host + "/#/anlage/a1/technik/matrix"); pg.wait_for_selector("#tinhalt .melder-matrix")
-            L.pruefe(pg.locator('.unterreiter a.aktiv').inner_text().strip() == "Melder-Matrix" and pg.locator("#tinhalt .melder-matrix .mz").count() == 5, "Anlagentechnik hat den Unterreiter „Melder-Matrix“")
+            L.pruefe(pg.locator('.unterreiter a.aktiv').inner_text().strip() == "Meldegruppen und Melder" and pg.locator("#tinhalt .melder-matrix .mz").count() == 5, "Anlagentechnik zeigt die Melder-Matrix (seit der Liste vom 13.12.2026 im Reiter „Meldegruppen und Melder“)")
             # B – Bereiche als Baum mit Notizen und Geräten
             pg.goto(U.host + "/#/anlage/a1/technik/bereiche"); pg.locator('.titelzeile [data-a="berNeu"]').click(); d = pg.locator("dialog[open]")
             d.locator("#f-name").fill("Flur West"); d.locator("#f-eltern").select_option(label="Erdgeschoss"); d.locator("#f-notiz").fill("Zugang über Treppenhaus 2\nSchlüssel beim Hausmeister")

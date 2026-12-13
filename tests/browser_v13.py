@@ -164,7 +164,7 @@ with sync_playwright() as p:
     pg.click("#sajetzt"); expect(pg.locator("#sainfo .ok, .toast", has_text="Übernommen").first).to_be_visible(timeout=20000); time.sleep(2)   # Meldung in der Karte oder als Hinweis (die Karte wird beim Abgleich neu gezeichnet)
     pg.goto(URL + "/#/qr/ABCDEFGHJKLMNPQR"); time.sleep(0.8)
     expect(pg.locator(".pfad", has_text="Verwaltung Ihmeplatz")).to_be_visible()
-    pg.goto(URL + "/#/anlage/sa-a1/technik/gruppen"); expect(pg.locator("td", has_text="Flur EG")).to_be_visible()
+    pg.goto(URL + "/#/anlage/sa-a1/technik/gruppen"); expect(pg.locator("#at-matrix .mkopf", has_text="Flur EG")).to_be_visible()
 
     # --- Dokumentversionen
     open("/tmp/plan.pdf", "wb").write(b"%PDF-1.4 Plan A")
