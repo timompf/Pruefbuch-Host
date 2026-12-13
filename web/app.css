@@ -824,3 +824,30 @@ dialog.planpopup{width:min(1500px,96vw);max-width:96vw}dialog.planpopup .dlg-inh
 /* Liste 13.12.2026 – Hinweis der Plausibilitätsprüfung: Auswahl (offen, Abweichung, Mangel, Bemerkung) und Text in festem Raster */
 .plaus-wahl{display:grid;grid-template-columns:minmax(14rem,22rem) minmax(0,1fr) max-content;gap:6px 12px;align-items:end}.plaus-wahl .feld{margin:0}.plaus-wahl textarea{min-height:2.6rem}
 .plaus-link{align-self:center;white-space:nowrap}@media (max-width:820px){.plaus-wahl{grid-template-columns:1fr}}
+/* Liste 13.12.2026 – Prüfpunkte im festen Raster (Foto „Prüfpunkte – Anordnung“): Stand der automatischen Punkte und „manuell erfassen“ in festen Spalten */
+.ibzeile.ib-auto .ibfeld{display:grid;grid-template-columns:minmax(0,1fr) 11.5rem;gap:2px 12px;align-items:center}
+.ibzeile.ib-auto .ibfeld>.autowert{grid-column:1;min-width:0}.ibzeile.ib-auto .ibfeld>small{grid-column:1}.ibzeile.ib-auto .ibfeld>.ib-manuell{grid-column:2;grid-row:1;justify-self:start;white-space:nowrap;margin:0}
+/* Popup Messpunkt: Häkchen stehen in ihrer Zeile mittig auf Höhe der Eingabefelder */
+.mp-raster>label.check,.mp-raster>.feld.check{align-self:center}
+/* Auftraggeber 13.12.2026 (17:28): farbliche Markierungen als gut deckende Pastellfarben – der Stand füllt das ganze Feld, das Symbol steht darauf */
+.mz.ok .mzs,.mz.mangel .mzs,.mz.np .mzs,.mz.frueher .mzs,.mz[class*="ent-"] .mzs{background:transparent;color:#1d2127}
+.mz.np{background:#fde9a9;border-color:#c9a13a;color:#1d2127}.mz.np[data-z="np"]{background:#dfe2e6;border-style:dashed;border-color:#8a9098;color:#1d2127}
+.mz.ent-bestand{background:#e2e5e9;border-color:#aab0b8;color:#1d2127}.mz.ent-neu{background:#bfe3c6;border-color:#72b083;color:#1d2127}
+.mz.ent-umbau{background:#ffd3a8;border-color:#d99a55;color:#1d2127}.mz.ent-getauscht{background:#a5d8ff;border-color:#5b9fd6;color:#1d2127}
+.mz.ent-entfaellt{background:#f6c4c4;border-color:#d98282;color:#7a1f1f;text-decoration:line-through}
+#at-matrix .mzeile.gewaehlt>.mkopf{background:#ffe3c2}
+/* Auftraggeber 13.12.2026 (17:29): zusätzliche Markierungen der Melder-Matrix aus dem Service Assistant – Farbstreifen nach Art des Melders, Ecke für die
+   Lage (Zwischendecke oben rechts, Zwischenboden unten links), eigene Primärleitung / eigenes Melderalter am Melder, Stand der Gruppe am MG-Feld */
+.melder-matrix.raster .mz{height:56px;padding-bottom:9px}
+.mzst{position:absolute;left:3px;right:3px;bottom:2px;height:5px;border-radius:3px;pointer-events:none;box-shadow:0 0 0 1px rgba(255,255,255,.9)}
+.legende .mzst{position:static;display:inline-block;width:22px;height:6px;vertical-align:middle;box-shadow:0 0 0 1px var(--linie)}
+.s-o{background:#7fc28f}.s-t{background:#e88e8e}.s-h{background:#86b1e6}.s-r{background:#f2b07a}.s-f{background:#bd9be0}.s-c{background:#c9a46f}.s-s{background:#6cc3c0}.s-x{background:#a2aab3}.s-y{background:#d996bd}
+.s-m{background-image:repeating-linear-gradient(135deg,#7fc28f 0 4px,#e88e8e 4px 8px)}.s-k{background-image:repeating-linear-gradient(135deg,#7fc28f 0 5px,#f2b07a 5px 8px)}
+.s-lt{background-image:repeating-linear-gradient(135deg,#e88e8e 0 5px,#5f666e 5px 8px)}.s-lo{background-image:repeating-linear-gradient(135deg,#7fc28f 0 5px,#5f666e 5px 8px)}.s-fse{background-image:repeating-linear-gradient(90deg,#d94848 0 4px,#f4f4f4 4px 7px)}
+.mz.zd::before,.mz.zb::before{content:"";position:absolute;inset:-1px;border-radius:inherit;pointer-events:none;z-index:1}
+.mz.zd::before{background:linear-gradient(225deg,#f2c230 0 10px,transparent 10px)}.mz.zb::before{background:linear-gradient(45deg,#f2c230 0 10px,transparent 10px)}
+.mz.zd.zb::before{background:linear-gradient(225deg,#f2c230 0 10px,transparent 10px),linear-gradient(45deg,#f2c230 0 10px,transparent 10px)}
+.mz.eigen{outline:2px solid #7c3aed;outline-offset:-3px}.mz.frueher.fm{border-color:#d98282}
+.legende .mz.zd,.legende .mz.zb,.legende .mz.eigen{position:relative;vertical-align:middle}
+.melder-matrix.raster .mzeile.g-fertig>.mkopf>b{background:#bfe3c6;border-color:#72b083;color:#1d2127}.melder-matrix.raster .mzeile.g-mangel>.mkopf>b{background:#f6c4c4;border-color:#d98282;color:#1d2127}
+.raster.mp-raster>label.check{align-self:center}

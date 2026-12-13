@@ -8,7 +8,7 @@ from ibn_helfer import Lauf, aufbauen, browser, hol, liste, speichere, warte, ok
 L = Lauf("Liste 13.12.")
 TEIL = sys.argv[1] if len(sys.argv) > 1 else "alle"
 teil = lambda t: TEIL in ("alle", t)
-G = [{"id": "g1", "mg": 1, "typ": "auto", "art": "ORM", "text": "Flur EG", "ring": "1", "alter": "2021", "melder": [{"nr": n} for n in range(1, 6)]},
+G = [{"id": "g1", "mg": 1, "typ": "auto", "art": "ORM", "text": "Flur EG", "ring": "1", "alter": "2021", "melder": [{"nr": n, **({"lage": "zd"} if n == 2 else {"lage": "zb", "alter": "2019"} if n == 5 else {})} for n in range(1, 6)]},
      {"id": "g2", "mg": 2, "typ": "auto", "art": "ORM", "text": "Büros im Obergeschoss, Südflügel mit Besprechungsräumen", "ring": "1", "melder": [{"nr": n, **({"art": "T"} if n == 4 else {})} for n in range(1, 13)]},
      {"id": "g3", "mg": 3, "typ": "hand", "art": "DKM", "text": "Treppenhaus", "ring": "2", "melder": [{"nr": 1}, {"nr": 2}, {"nr": 9}]}]
 U = aufbauen(anlage={"gruppen": G, "steuer": [{"id": "s1", "gruppe": "Aufzug", "art": "Aufzug"}]},
@@ -53,6 +53,16 @@ try:
             L.pruefe(zelle(pg, "1/2").locator(".mzs svg").count() == 1, "Symbol des Meldertyps bleibt im Feld")
             rund = zelle(pg, "1/1").evaluate("e => [getComputedStyle(e).borderRadius, e.getBoundingClientRect().width]")
             L.pruefe(rund[0] != "0px", "Felder abgerundet", rund)
+            # zusätzliche Markierungen aus dem Service Assistant (Auftraggeber 13.12.2026, 17:29)
+            L.pruefe(zelle(pg, "2/4").locator(".mzst.s-t").count() == 1 and zelle(pg, "1/1").locator(".mzst.s-o").count() == 1 and zelle(pg, "3/1").locator(".mzst.s-h").count() == 1, "Farbstreifen nach Art des Melders (optisch, thermisch, Handfeuermelder)")
+            L.pruefe("zd" in zelle(pg, "1/2").get_attribute("class").split() and "zb" in zelle(pg, "1/5").get_attribute("class").split() and "zd" not in zelle(pg, "1/1").get_attribute("class").split(), "Ecke für die Lage: Zwischendecke und Zwischenboden")
+            lg = pg.inner_text(".mx-zeichen")
+            L.pruefe("thermisch" in lg and "optisch" in lg and "Handfeuermelder" in lg and "Zwischendecke" in lg and "Ansaug" not in lg, "Legende nennt nur die vorkommenden Streifen und die Ecken", lg)
+            for nr in (1, 3, 4, 5): zelle(pg, "1/%d" % nr).click(); pg.wait_for_timeout(150)
+            warte(pg, "document.querySelector('#pr-matrix .mzeile[data-mg=\"1\"]').classList.contains('g-fertig')")
+            L.pruefe(pg.locator('#pr-matrix .mzeile[data-mg="1"].g-fertig').count() == 1 and pg.locator('#pr-matrix .mzeile[data-mg="2"].g-fertig').count() == 0, "vollständig geprüfte Gruppe ist am MG-Feld markiert")
+            zelle(pg, "2/1").click(); pg.wait_for_timeout(150); zelle(pg, "2/1").click(); warte(pg, "document.querySelector('#pr-matrix .mzeile[data-mg=\"2\"]').classList.contains('g-mangel')")
+            L.gut("Gruppe mit Mangel ist am MG-Feld markiert")
             vor = x_von(pg, '.melder-matrix .mz[data-k="2/5"]')
             pg.select_option("#mx-typ", "T"); pg.wait_for_timeout(150)
             L.pruefe(zelle(pg, "2/4").is_visible() and not zelle(pg, "2/5").is_visible(), "Filter Meldertyp blendet andere Melder aus")
@@ -138,6 +148,27 @@ try:
             pg.select_option('.plaus select[data-c="plArt"]', ""); pg.wait_for_timeout(300)
             L.pruefe(not hol(pg, "a1").get("abw") and "nicht bestätigt" in pg.inner_text(".plauskarte summary") and pg.locator('.plaus textarea').count() == 0, "zurück auf „offen“", hol(pg, "a1").get("abw"))
             speichere(pg, "anlage", "a1", {"abw": {"soll0": {"ok": True, "grund": "alt"}}}); pg.wait_for_timeout(300)
+        if teil("raster"):
+            # B2 – Prüfpunkte und Ergebnisliste im festen Raster; B3 – doppelte Schaltflächen; D9 – Popup Messpunkt
+            pg.goto(U.host + "/#/anlage/a1"); pid = ibn_starten(pg)
+            pg.goto(U.host + "/#/ibn/%s/melder" % pid); pg.wait_for_selector("#iinhalt .ibzeile.ib-auto")
+            hx = pg.locator("#iinhalt .ib-auto .ib-manuell input").evaluate_all("L => L.map(e => Math.round(e.getBoundingClientRect().left))")
+            L.pruefe(len(hx) >= 5 and max(hx) - min(hx) <= 1, "Häkchen „manuell erfassen“ stehen in allen Zeilen untereinander", hx)
+            fx = pg.locator("#iinhalt .ibzeile > .ibfeld").evaluate_all("L => L.map(e => Math.round(e.getBoundingClientRect().left))")
+            L.pruefe(max(fx) - min(fx) <= 1, "alle Ergebnisbereiche beginnen an derselben Stelle", sorted(set(fx)))
+            ax = pg.locator("#iinhalt .ib-auto .autowert").evaluate_all("L => L.map(e => Math.round(e.getBoundingClientRect().left))")
+            L.pruefe(max(ax) - min(ax) <= 1, "Stand der automatischen Punkte beginnt überall an derselben Stelle", sorted(set(ax)))
+            pg.goto(U.host + "/#/anlage/a1/pruefungen"); pg.wait_for_selector("#ainhalt h2")
+            T = [x.strip() for x in pg.locator("#ainhalt .titelzeile .b").all_inner_texts()]; K = [x.strip() for x in pg.locator("#haupt > .titelzeile .b, #haupt .titelzeile:not(#ainhalt .titelzeile) .b").all_inner_texts()]
+            L.pruefe(T == ["Meldertausch"], "Reiter Prüfungen: nur noch „Meldertausch“ (Wartung und Inbetriebnahme stehen im Kopf)", T)
+            L.pruefe(any("Wartung" in k for k in K) and "Inbetriebnahme" in K, "Kopf der Anlage behält Wartung / Inspektion und Inbetriebnahme", K)
+            pg.goto(U.host + "/#/ibn/%s/schallmessung" % pid); pg.wait_for_selector('[data-a="mpNeu"]'); pg.locator('[data-a="mpNeu"]').first.click(); pg.wait_for_selector("dialog[open] #mp-nr")
+            lage = lambda s: pg.locator("dialog[open] " + s).evaluate("e => { const r = (e.closest('label, .feld') || e).getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.top + r.height / 2)]; }")
+            ru, al, sl, ub, be, ra = lage("#mp-ruhe"), lage("#mp-alarm"), lage("#mp-schlaf"), lage("#mp-ueberschrieben"), lage("#mp-bem"), pg.locator("dialog[open] .raster").evaluate("e => Math.round(e.getBoundingClientRect().width)")
+            L.pruefe(ru[1] == al[1] and ru[0] < al[0], "Ruhepegel und Alarmschallpegel in einer Zeile", [ru, al])
+            L.pruefe(abs(sl[3] - ub[3]) <= 2 and sl[0] < ub[0], "Schlafraum und „Bewertung überschreiben“ in einer Zeile (gleiche Mitte)", [sl, ub])
+            L.pruefe(be[2] >= ra * 0.9 and be[1] > sl[1], "Bemerkung über die volle Breite, zuletzt", [be, ra])
+            pg.locator("dialog[open] [data-zu]").first.click()
         L.pruefe(not pg.fehler, "keine Skriptfehler", pg.fehler)
         b.close()
 finally:

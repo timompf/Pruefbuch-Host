@@ -153,7 +153,8 @@ function gruppen(z, a) {
   if (MGW.aid !== a.id) { MGW.aid = a.id; MGW.sel = new Set(); MGW.letzte = null; }
   for (const mg of [...MGW.sel]) if (!G.some(g => g.mg === mg)) MGW.sel.delete(mg);
   const n = MGW.sel.size, aus = n ? '' : 'disabled', akt = (w, t, titel) => `<button class="b klein${w === 'weg' ? ' gefahr' : ''}" data-a="mgAktion" data-w="${w}" title="${titel}" ${aus}>${t}</button>`;
-  const M = alle.map(m => ({ key: m.key, mg: m.mg, nr: m.nr, art: m.art, artName: F.melderTypName(m.art), ort: m.ort, text: m.g.text || '', ring: m.g.ring || '', zustand: MP.zustand(null, js.get(m.key)), bem: '' }));
+  const M = alle.map(m => { const gm = (m.g.melder || []).find(x => x.nr === m.nr) || {}, eig = [gm.ring && gm.ring !== m.g.ring ? `Primärleitung ${gm.ring}` : '', gm.alter && gm.alter !== m.g.alter ? `Melderalter ${gm.alter}` : ''].filter(Boolean).join(', ');
+    return { key: m.key, mg: m.mg, nr: m.nr, art: m.art, artName: F.melderTypName(m.art), ort: m.ort, text: m.g.text || '', ring: gm.ring || m.g.ring || '', zustand: MP.zustand(null, js.get(m.key)), bem: '', lage: gm.lage || '', fe: js.get(m.key)?.e || '', eigen: eig }; });
   const faellig = g => (g.melder || []).some(m => { const t = F.melderTausch(m.alter || g.alter, F.fristVon(g, a, m)); return t && t <= heute(); });
   z.innerHTML = `<div class="titelzeile"><h2>Meldegruppen und Melder <small class="mut">${mehrzahl(G.length, 'Gruppe', 'Gruppen')}, ${mehrzahl(alle.length, 'Melder', 'Melder')}${ema ? '' : ` (${auto} automatisch)`}</small></h2>
     ${ed ? `<div class="knopfreihe"><button class="b primaer" data-a="gruppeNeu">＋ Meldegruppe</button>${ema ? '' : '<button class="b" data-a="gruppenSchnell">Mehrere anlegen</button><button class="b" data-a="melderImport">Melder importieren</button>'}<button class="b" data-a="mgWord" ${G.length ? '' : 'disabled'}>Meldegruppenverzeichnis (Word)</button></div>` : ''}</div>
@@ -561,7 +562,7 @@ A.matrixDruck = () => matrixDrucken(hol(AID));
 // ---------------------------------------------------------------- Prüfungen
 function pruefungen(c, a) {
   const L = F.pruefungenVon(a.id), ed = F.darf(1);
-  c.innerHTML = `<div class="titelzeile"><h2>Prüfungen und Protokolle</h2>${ed ? `<div class="knopfreihe"><button class="b primaer" data-a="pruefungNeu" data-id="${a.id}" data-art="Wartung">Wartung / Inspektion</button><button class="b" data-a="pruefungNeu" data-id="${a.id}" data-art="Inbetriebnahme">Inbetriebnahme</button>${F.typInfo(a.typ).melder ? `<button class="b" data-a="pruefungNeu" data-id="${a.id}" data-art="Meldertausch">Meldertausch</button>` : ''}</div>` : ''}</div>
+  c.innerHTML = `<div class="titelzeile"><h2>Prüfungen und Protokolle</h2>${ed ? `<div class="knopfreihe">${F.typInfo(a.typ).melder ? `<button class="b" data-a="pruefungNeu" data-id="${a.id}" data-art="Meldertausch">Meldertausch</button>` : ''}</div>` : ''}</div>
     <table class="liste k-pruef"><thead><tr><th>Art</th><th>Quartal</th><th>Datum</th><th>Techniker</th><th>Stand</th><th></th></tr></thead><tbody>
     ${L.map(p => `<tr class="${p.storno ? 'storno' : ''}"><td>${esc(p.art)}${p.importiert ? ' <small class="mut">(übernommen)</small>' : ''}</td><td>${p.quartal ? `Q${p.quartal}/${p.jahr}` : ''}</td><td>${de(p.datum || p.tage?.[0])}</td>
       <td>${esc(Array.isArray(p.techniker) ? p.techniker.join(', ') : p.techniker || '')}</td><td>${p.storno ? '<span class="marke grau">storniert</span>' : p.status === 'abgeschlossen' ? '<span class="marke gruen">abgeschlossen</span>' + revMarke(p) : p.status === 'abgebrochen' ? '<span class="marke grau">abgebrochen</span>' : inRev(p) ? revMarke(p) : '<span class="marke gelb">läuft</span>'}</td>
