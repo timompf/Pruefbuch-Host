@@ -1,6 +1,7 @@
 // BMA Servicebuch – Dokumentation (seit 1.7.0, Spec 5): Dokumente aus den Daten erzeugen, aus Vorlagen einlesen oder aus Blöcken neu
 // erstellen, im Programm bearbeiten, unterschreiben (Strichdaten), fertigstellen (PDF an der Anlage, nicht bearbeitbar).
 import { A, UI, $, $$, esc, de, heute, jetztIso, uid, dialog, frage, felder, lesen, pflicht, toast, blobB64, dateiWahl } from './kern.js';
+import * as RA from './rahmen.js';
 import { S, hol, liste, speichere, loesche, api, dateiUrl, dateiAblegen, dateienListe } from './speicher.js';
 import * as F from './fach.js';
 import * as D from './dokument.js';
@@ -124,7 +125,8 @@ A.dkPdfAnsehen = async el => { const u = await dateiUrl(el.dataset.id); if (u) w
 
 /** Editor: Blöcke bearbeiten, Vorschau, Unterschrift, Fertigstellen */
 let ANSICHT_LAUF = 0;
-export async function dokumentAnsicht(el, id) {
+let ANGEZEIGT = '';
+export async function dokumentAnsicht(el, id, o = {}) {
   const lauf = ++ANSICHT_LAUF, d0 = hol(id);
   // Editor des Blockschaltbilds vorher laden: so entsteht beim Neuzeichnen (z. B. nach einem Abgleich) keine Lücke ohne Blätter,
   // und ein überholter Aufruf schreibt kein älteres Bild mehr in die Seite.
@@ -133,11 +135,12 @@ export async function dokumentAnsicht(el, id) {
   const d = hol(id); DID = id;
   if (!d) { el.innerHTML = '<h1>Dokument nicht gefunden</h1>'; return; }
   const a = hol(d.anlage), gesperrt = !!d.fertig || Object.keys(d.unterschriften || {}).length > 0, ed = F.darf(1) && !gesperrt;
-  const zurueck = d.pruefung ? `#/ibn/${d.pruefung}/dokumentation` : `#/anlage/${d.anlage}/dokumente`;
+  const H = RA.herkunft(o.zurueck, { anlage: d.anlage, pruefung: d.pruefung && F.ibnArt(hol(d.pruefung)?.art) ? d.pruefung : '', reiter: d.pruefung && F.ibnArt(hol(d.pruefung)?.art) ? 'dokumentation' : 'dokumente' }), zurueck = H.zurueck, HT = o.rahmen ? 'h2' : 'h1';
   // Liste 13.12.2026: Steht dieses Dokument schon da (Neuzeichnen nach einer Änderung oder einem Abgleich), bleiben Seite und Bildausschnitt, wo sie sind
-  const merk = bsb && el.querySelector('#bsb-editor') && el.dataset.dok === id ? { y: scrollY, x: scrollX, bild: bsb[0].ausschnitt() } : null; el.dataset.dok = id;
-  el.innerHTML = `<p class="pfad"><a href="#/">Übersicht</a> › <a href="${zurueck}">${a ? esc(F.anlageTitel(a)) : 'Anlage'}</a> › Dokument</p>
-    <div class="titelzeile"><h1>${esc(d.titel)}${d.rev ? ` <small class="mut">${esc(DS.revText(d.rev))}</small>` : ''} ${d.fertig ? `<span class="marke gruen">fertig ${de(d.fertig)}</span>` : gesperrt ? '<span class="marke blau">unterschrieben – gesperrt</span>' : ''}</h1>
+  const merk = bsb && document.querySelector('#bsb-editor') && ANGEZEIGT === id ? { y: scrollY, x: scrollX, bild: bsb[0].ausschnitt() } : null; ANGEZEIGT = id;
+  if (o.rahmen) el = o.rahmen(H);   // Rahmen der Herkunft erst jetzt zeichnen: bis hierher bleibt das alte Bild stehen (kein Flackern)
+  el.innerHTML = `${o.rahmen ? '' : `<p class="pfad"><a href="#/">Übersicht</a> › <a href="${esc(zurueck)}">${a ? esc(F.anlageTitel(a)) : 'Anlage'}</a> › Dokument</p>`}
+    <div class="titelzeile editorkopf"><${HT}><a class="b klein zurueck" href="${esc(zurueck)}" data-zurueck title="Zurück (Alt + ←)">← Zurück</a> ${esc(d.titel)}${d.rev ? ` <small class="mut">${esc(DS.revText(d.rev))}</small>` : ''} ${d.fertig ? `<span class="marke gruen">fertig ${de(d.fertig)}</span>` : gesperrt ? '<span class="marke blau">unterschrieben – gesperrt</span>' : ''}</${HT}>
     <div class="knopfreihe"><button class="b" data-a="dkDruck">Drucken / PDF</button><button class="b" data-a="dkDruck" data-ohne="1">Ausdruck ohne Unterschrift</button>${F.darf(1) && gesperrt && DS.istNeuester(d, liste('dokument', x => !x.geloescht)) ? '<button class="b" data-a="dkStand">Neuer Stand</button>' : F.darf(1) && gesperrt ? '<small class="mut">Neuer Stand nur am neuesten Stand der Reihe</small>' : ''}${F.darf(1) && !d.fertig ? '<button class="b" data-a="dkSign">Unterschreiben …</button><button class="b primaer" data-a="dkFertig">Fertigstellen</button>' : ''}${d.pdf ? `<button class="b" data-a="dkPdfAnsehen" data-id="${esc(d.pdf)}">PDF ansehen</button>` : ''}${ed ? '<button class="b gefahr" data-a="dkWeg">Löschen</button>' : ''}</div></div>
     ${Object.entries(d.unterschriften || {}).map(([r, s]) => `<p class="mut klein dk-sig" data-rolle="${esc(r)}">Unterschrift ${esc(r)}: ${esc(s.name)} · ${esc(de(s.ts))} · Prüfsumme ${G.signaturPruefen(s, G.dokHash(inhalt(d))) ? '<span class="gruen">gültig</span>' : '<span class="rot">passt nicht zum Dokument</span>'}</p>`).join('')}
     <div id="dk-bsb-editor"></div><div class="dokeditor"><div class="dokbloecke" id="dk-bloecke">${(d.bloecke || []).map((b, i) => blockEditor(b, i, ed)).join('')}${ed ? `<div class="knopfreihe">${[['kopfdaten', 'Kopfdaten'], ['text', 'Textabschnitt'], ['tabelle', 'Tabelle'], ['unterschrift', 'Unterschriftsfeld']].map(([k, n]) => `<button class="b klein" data-a="dkBlockNeu" data-art="${k}">＋ ${n}</button>`).join('')}</div>` : ''}</div>

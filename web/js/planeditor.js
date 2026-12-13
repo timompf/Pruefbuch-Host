@@ -5,6 +5,7 @@ import { A, UI, $, $$, esc, de, jetztIso, uid, dialog, frage, felder, lesen, pfl
 import { S, hol, liste, speichere, loesche, api, dateiUrl, dateiAblegen, dateienListe } from './speicher.js';
 import * as F from './fach.js';
 import * as P from './plaene.js';
+import * as RA from './rahmen.js';
 import * as ME from './messung.js';
 import { symbolListe } from './symbolwahl.js';
 
@@ -76,6 +77,7 @@ const schalten = (el, an) => { el.classList.toggle('an', an); el.setAttribute('a
 export async function planAnsicht(el, planId, o = {}) {
   const p = hol(planId);
   if (!p) { el.innerHTML = '<h1>Plan nicht gefunden</h1>'; return; }
+  const H = RA.herkunft(o.zurueck, { anlage: p.anlage, reiter: 'plaene' }), HT = o.rahmen ? 'h2' : 'h1'; if (o.rahmen) el = o.rahmen(H);
   const a = hol(p.anlage), geprueft = KONTEXT.geprueft(p.anlage), ed = F.darf(1) && !p.gesperrt;
   if (o.vorgang !== undefined) ZUSTAND.vorgang = o.vorgang || '';
   const EB = P.ebenenVon(p, ZUSTAND.vorgang), ebIds = new Set(EB.map(e => e.id)), M = markerVon(planId).filter(m => ebIds.has(m.ebene) || !P.ebenenVon(p).some(e => e.id === m.ebene));
@@ -88,8 +90,8 @@ export async function planAnsicht(el, planId, o = {}) {
   const sicht = P.markerFilter(M.filter(m => (m.seite || 1) === ZUSTAND.seite && P.gezeichnet(m)), { mg: ZUSTAND.mg, nurUngeprueft: ZUSTAND.nurUngeprueft, eigeneAus: ZUSTAND.eigeneAus, aus: ZUSTAND.aus }, geprueft);
   FARBEN = Object.fromEntries(P.ebenenVon(p).map(e => [e.id, e]));
   DOPPELT = ZUSTAND.adrHinweis ? P.doppelteAdr(adrGruppe(p.anlage)) : new Set();
-  el.innerHTML = `<p class="pfad"><a href="#/">Übersicht</a> › <a href="${esc(o.zurueck || `#/anlage/${p.anlage}/plaene`)}">${a ? esc(F.anlageTitel(a)) : 'Anlage'}</a> › Plan</p>
-    <div class="titelzeile"><h1>${esc(p.name)} ${p.gesperrt ? '<span class="marke grau">Planstand (nicht bearbeitbar)</span>' : ''}</h1><div class="knopfreihe">${n > 1 ? `<button class="b" data-a="plSeite" data-d="-1" ${ZUSTAND.seite <= 1 ? 'disabled' : ''}>‹</button><span>Seite ${ZUSTAND.seite} / ${n}</span><button class="b" data-a="plSeite" data-d="1" ${ZUSTAND.seite >= n ? 'disabled' : ''}>›</button>` : ''}</div></div>
+  el.innerHTML = `${o.rahmen ? '' : `<p class="pfad"><a href="#/">Übersicht</a> › <a href="${esc(H.zurueck)}">${a ? esc(F.anlageTitel(a)) : 'Anlage'}</a> › Plan</p>`}
+    <div class="titelzeile editorkopf"><${HT}><a class="b klein zurueck" href="${esc(H.zurueck)}" data-zurueck title="Zurück (Alt + ←)">← Zurück</a> ${esc(p.name)} ${p.gesperrt ? '<span class="marke grau">Planstand (nicht bearbeitbar)</span>' : ''}</${HT}><div class="knopfreihe">${n > 1 ? `<button class="b" data-a="plSeite" data-d="-1" ${ZUSTAND.seite <= 1 ? 'disabled' : ''}>‹</button><span>Seite ${ZUSTAND.seite} / ${n}</span><button class="b" data-a="plSeite" data-d="1" ${ZUSTAND.seite >= n ? 'disabled' : ''}>›</button>` : ''}</div></div>
     <div class="planleiste"><b class="pl-gruppe">Ansicht</b><div class="werkzeug planwerkzeug">
       <label class="pw-feld">Plan abdunkeln <input type="range" id="pl-dunkel" min="0" max="80" value="${ZUSTAND.dunkel}" data-i="plDunkel"></label>
       <span class="zoomwahl pw-feld"><span class="pw-name">Zoom</span><button class="b klein" data-a="plZoom" data-d="-1" title="Verkleinern (−)" ${ZUSTAND.zoom <= 1 ? 'disabled' : ''}>−</button><span id="pl-zoomwert">${Math.round(ZUSTAND.zoom * 100)} %</span><button class="b klein" data-a="plZoom" data-d="1" title="Vergrößern (+)" ${ZUSTAND.zoom >= 8 ? 'disabled' : ''}>＋</button><button class="b klein" data-a="plZoom" data-d="0" title="Ganzen Plan zeigen (0)" ${ZUSTAND.zoom > 1 ? '' : 'disabled'}>Einpassen</button></span>

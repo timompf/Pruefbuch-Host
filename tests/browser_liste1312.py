@@ -65,10 +65,7 @@ try:
             lg = pg.inner_text(".mx-zeichen")
             L.pruefe("Zwischendecke" in lg and "Zwischenboden" in lg, "Legende nennt die Ecken", lg)
             for nr in (1, 3, 4, 5): zelle(pg, "1/%d" % nr).click(); pg.wait_for_timeout(150)
-            warte(pg, "document.querySelector('#pr-matrix .mzeile[data-mg=\"1\"]').classList.contains('g-fertig')")
-            L.pruefe(pg.locator('#pr-matrix .mzeile[data-mg="1"].g-fertig').count() == 1 and pg.locator('#pr-matrix .mzeile[data-mg="2"].g-fertig').count() == 0, "vollständig geprüfte Gruppe ist am MG-Feld markiert")
-            zelle(pg, "2/1").click(); pg.wait_for_timeout(150); zelle(pg, "2/1").click(); warte(pg, "document.querySelector('#pr-matrix .mzeile[data-mg=\"2\"]').classList.contains('g-mangel')")
-            L.gut("Gruppe mit Mangel ist am MG-Feld markiert")
+            L.pruefe(pg.locator("#pr-matrix .mzeile.g-fertig, #pr-matrix .mzeile.g-mangel").count() == 0 and pg.locator('#pr-matrix .mzeile[data-mg="1"] .mkopf > b').evaluate("e => getComputedStyle(e).backgroundColor") in ("rgba(0, 0, 0, 0)", "transparent"), "kein Stand der Gruppe am MG-Feld (Auftraggeber 17:55)")
             vor = x_von(pg, '.melder-matrix .mz[data-k="2/5"]')
             pg.select_option("#mx-typ", "T"); pg.wait_for_timeout(150)
             L.pruefe(zelle(pg, "2/4").is_visible() and not zelle(pg, "2/5").is_visible(), "Filter Meldertyp blendet andere Melder aus")
@@ -257,6 +254,25 @@ try:
             L.pruefe(pg.input_value("dialog[open] #mk-adr") == "10", "mit Rückfrage: die vorgeschlagene Adresse steht im Dialog und ist änderbar", pg.input_value("dialog[open] #mk-adr"))
             pg.fill("dialog[open] #mk-adr", "20"); ok(pg); warte(pg, "!document.querySelector('dialog[open]')"); pg.wait_for_timeout(200)
             L.pruefe(pg.input_value("#pl-vadr") == "21", "nach einer geänderten Adresse zählt es von dort weiter", pg.input_value("#pl-vadr"))
+        if teil("rahmen"):
+            # E1 – Plan, Blockschaltbild und Dokument im Rahmen ihrer Herkunft: Seitenmenü bleibt, „← Zurück“ führt genau zurück
+            PL = plan_anlegen(pg, "Plan Rahmen"); pg.goto(U.host + "/#/anlage/a1/plaene"); pg.wait_for_selector('[data-plan="%s"]' % PL); pg.click('[data-plan="%s"]' % PL); pg.wait_for_selector("#pl-svg")
+            HM = [x.strip() for x in pg.locator(".seitenmenue a").all_inner_texts()]
+            L.pruefe("Anlagentechnik" in HM and "Mängel" in " ".join(HM) and pg.locator(".seitenmenue a.aktiv").inner_text().strip() == "Pläne", "Plan aus der Anlage: Seitenmenü der Anlage bleibt, „Pläne“ aktiv", HM)
+            L.pruefe(pg.locator("#haupt [data-zurueck]").count() == 1 and pg.locator("#haupt [data-zurueck]").get_attribute("href") == "#/anlage/a1/plaene", "Zurück-Schaltfläche im Planeditor")
+            pg.click(".seitenmenue >> text=Dokumente"); warte(pg, "location.hash.startsWith('#/anlage/a1/dokumente')"); L.gut("aus dem Planeditor in einen anderen Reiter gewechselt")
+            pg.go_back(); pg.wait_for_selector("#pl-svg"); pg.click("#haupt [data-zurueck]"); warte(pg, "location.hash === '#/anlage/a1/plaene'"); L.gut("„← Zurück“ führt zur Planliste der Anlage")
+            did = bsb_anlegen(pg)
+            L.pruefe(pg.locator(".seitenmenue a.aktiv").inner_text().strip() == "Dokumente" and pg.locator("#haupt [data-zurueck]").count() == 1 and pg.locator("#bsb-svg svg").count() >= 1, "Blockschaltbild der Anlage: Seitenmenü der Anlage, „Dokumente“ aktiv, Zurück-Schaltfläche")
+            pg.click("#haupt [data-zurueck]"); warte(pg, "location.hash.startsWith('#/anlage/a1/dokumente')"); L.gut("„← Zurück“ aus dem Blockschaltbild")
+            pg.goto(U.host + "/#/anlage/a1"); pid = ibn_starten(pg); pg.goto(U.host + "/#/ibn/%s/plaene" % pid); pg.wait_for_selector('[data-plan="%s"]' % PL); pg.click('[data-plan="%s"]' % PL); pg.wait_for_selector("#pl-svg")
+            IM = [x.strip() for x in pg.locator(".seitenmenue a").all_inner_texts()]
+            L.pruefe(any(x.startswith("Schallmessung") for x in IM) and pg.locator(".seitenmenue a.aktiv").get_attribute("data-reiter") == "plaene" and pg.locator("#haupt [data-zurueck]").get_attribute("href") == "#/ibn/%s/plaene" % pid, "Plan aus der Inbetriebnahme: Menü der Inbetriebnahme bleibt, Zurück führt in ihren Reiter Pläne", IM[:6])
+            pg.click('.seitenmenue a[data-reiter="anlage"]'); warte(pg, "location.hash.endsWith('/anlage')"); L.gut("aus dem Plan in einen Reiter der Inbetriebnahme gewechselt")
+            pg.goto(U.host + "/#/ibn/%s/dokumentation" % pid); pg.wait_for_selector("#dk-erzeugen"); pg.click('#dk-erzeugen [data-art="mgverz"]'); warte(pg, "location.hash.startsWith('#/dokument/')"); pg.wait_for_selector("#dk-bloecke")
+            L.pruefe(pg.locator(".seitenmenue a.aktiv").get_attribute("data-reiter") == "dokumentation" and pg.locator("#haupt [data-zurueck]").get_attribute("href") == "#/ibn/%s/dokumentation" % pid, "Dokument der Inbetriebnahme: ihr Menü bleibt, „Dokumentation“ aktiv")
+            pg.goto(U.host + "/#/plan/" + PL); pg.wait_for_selector("#pl-svg")
+            L.pruefe(pg.locator(".seitenmenue a.aktiv").inner_text().strip() == "Pläne", "Adresse ohne Herkunft (Lesezeichen): Rahmen der Anlage")
         L.pruefe(not pg.fehler, "keine Skriptfehler", pg.fehler)
         b.close()
 finally:

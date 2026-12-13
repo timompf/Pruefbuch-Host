@@ -17,6 +17,14 @@ import { auftragAnsicht } from './auftragsbuch.js';
 import * as PH from './phasen.js';
 import { auftragSeite } from './auftrag.js';
 import { planAnsicht } from './planeditor.js';
+/** Rahmen der Herkunft (Liste 13.12.2026): zeichnet Kopf und Seitenmenü der Inbetriebnahme bzw. der Anlage und liefert den Bereich für den Inhalt.
+ *  h = herkunft(...) aus rahmen.js; reiter = aktiver Reiter der Anlage, wenn die Herkunft kein Reiter der Inbetriebnahme ist. */
+function rahmenFuer(el, h, reiter) {
+  let c = el; const nimm = x => { c = x; }, v = h.art === 'ibn' ? hol(h.id) : null;
+  if (v && v.status === 'laufend' && F.ibnArt(v.art) && hol(v.anlage)) ibnAnsicht(el, h.id, h.reiter || reiter, { eigen: nimm });
+  else { const aid = h.art === 'anlage' ? h.id : hol(h.id)?.anlage || (F.auftragAnlagen && hol(h.id) ? F.auftragAnlagen(hol(h.id))[0] : ''); if (aid && hol(aid)) anlageAnsicht(el, aid, reiter, '', nimm); }
+  return c;
+}
 import './matrixmenue.js';
 import { dokumentAnsicht } from './dokumenteditor.js';
 import { einsatzAnsicht, einsaetzeTabelle, einsatzNeu } from './einsatz.js';
@@ -378,8 +386,8 @@ function zeichnen(el, still) {
     else if (seite === 'pruefung') pruefungAnsicht(el, id, unter);
     else if (seite === 'ibn') ibnAnsicht(el, id, unter);
     else if (seite === 'auftrag') auftragSeite(el, id, unter, teile[3]);
-    else if (seite === 'dokument') dokumentAnsicht(el, id);
-    else if (seite === 'plan') { const [pid, qs] = String(id || '').split('?'), q = new URLSearchParams(qs || ''); planAnsicht(el, pid, { springeZu: q.get('melder') || '', marker: q.get('marker') || '', zurueck: q.get('zurueck') || '', vorgang: q.get('vorgang') || '' }); }
+    else if (seite === 'dokument') { const [did, qs] = String(id || '').split('?'); dokumentAnsicht(el, did, { zurueck: new URLSearchParams(qs || '').get('zurueck') || '', rahmen: h => rahmenFuer(el, h, 'dokumente') }); }
+    else if (seite === 'plan') { const [pid, qs] = String(id || '').split('?'), q = new URLSearchParams(qs || ''); planAnsicht(el, pid, { springeZu: q.get('melder') || '', marker: q.get('marker') || '', zurueck: q.get('zurueck') || '', vorgang: q.get('vorgang') || '', rahmen: h => rahmenFuer(el, h, 'plaene') }); }
     else if (seite === 'einsatz') einsatzAnsicht(el, id);
     else if (seite === 'vorgaenge') vorgaengeAnsicht(el, id, unter);
     else if (seite === 'kunde') kundeAnsicht(el, id);

@@ -837,13 +837,12 @@ dialog.planpopup{width:min(1500px,96vw);max-width:96vw}dialog.planpopup .dlg-inh
 .mz.ent-entfaellt{background:#f6c4c4;border-color:#d98282;color:#7a1f1f;text-decoration:line-through}
 #at-matrix .mzeile.gewaehlt>.mkopf{background:#ffe3c2}
 /* Auftraggeber 13.12.2026 (17:29, 17:39): zusätzliche Markierungen der Melder-Matrix aus dem Service Assistant – ohne den Farbstreifen der Melderart: Ecke für die
-   Lage (Zwischendecke oben rechts, Zwischenboden unten links), eigene Primärleitung / eigenes Melderalter am Melder, Stand der Gruppe am MG-Feld */
+   Lage (Zwischendecke oben rechts, Zwischenboden unten links), eigene Primärleitung / eigenes Melderalter am Melder (der Stand der Gruppe am MG-Feld wird nicht übernommen, Auftraggeber 17:55) */
 .mz.zd::before,.mz.zb::before{content:"";position:absolute;inset:-1px;border-radius:inherit;pointer-events:none;z-index:1}
 .mz.zd::before{background:linear-gradient(225deg,#f2c230 0 10px,transparent 10px)}.mz.zb::before{background:linear-gradient(45deg,#f2c230 0 10px,transparent 10px)}
 .mz.zd.zb::before{background:linear-gradient(225deg,#f2c230 0 10px,transparent 10px),linear-gradient(45deg,#f2c230 0 10px,transparent 10px)}
 .mz.eigen{outline:2px solid #7c3aed;outline-offset:-3px}.mz.frueher.fm{border-color:#d98282}
 .legende .mz.zd,.legende .mz.zb,.legende .mz.eigen{position:relative;vertical-align:middle}
-.melder-matrix.raster .mzeile.g-fertig>.mkopf>b{background:#bfe3c6;border-color:#72b083;color:#1d2127}.melder-matrix.raster .mzeile.g-mangel>.mkopf>b{background:#f6c4c4;border-color:#d98282;color:#1d2127}
 .raster.mp-raster>label.check{align-self:center}
 /* Liste 13.12.2026 – Blockschaltbild durch Ziehen verschieben */
 .bsbflaeche{cursor:grab}.bsbflaeche.zieht,.bsbflaeche.zieht *{cursor:grabbing!important;user-select:none}
@@ -852,3 +851,5 @@ dialog.planpopup{width:min(1500px,96vw);max-width:96vw}dialog.planpopup .dlg-inh
 .b.schalter:focus-visible{outline:2px solid var(--akzent);outline-offset:2px}.schalterreihe{display:inline-flex;flex-wrap:wrap;gap:6px;align-items:center}.schalterreihe .pw-name{color:var(--mut)}
 .b.schalter .farbpunkt{box-shadow:0 0 0 1.5px #fff}.zoomwahl #pl-zoomwert{display:inline-block;min-width:3.4rem;text-align:center;font-variant-numeric:tabular-nums}
 @media (max-width:820px){.planwerkzeug>.schalterreihe{grid-column:1/-1;flex-direction:row!important;flex-wrap:wrap;align-items:center!important}.planwerkzeug>.b.schalter{justify-content:center}}
+/* Liste 13.12.2026 – Editoren (Plan, Blockschaltbild, Dokument) im Rahmen ihrer Herkunft: Zurück-Schaltfläche vor dem Titel */
+.editorkopf .zurueck{vertical-align:middle;margin-right:8px;font-weight:400;text-decoration:none}.editorkopf h2{margin:0}

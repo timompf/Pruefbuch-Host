@@ -30,4 +30,12 @@ ok(PS.plausZeile({ id: 'a', text: 'H', quelle: 'N' }, { ok: true, grund: 'TAB' }
 ok(PS.plausText({ ok: true, art: 'mangel', bem: 'Akku zu klein' }) === 'Als Mangel aufgenommen: Akku zu klein' && PS.plausText({ ok: true, grund: 'TAB' }) === 'Als zulässige Abweichung bestätigt: TAB' && PS.plausText({ ok: true, art: 'bem', bem: 'ok' }) === 'Bemerkung: ok' && PS.plausText({}) === 'Nicht bestätigt.', 'plausText: Zeile für das Protokoll');
 
 
+// E1 – Rahmen der Herkunft für Plan, Blockschaltbild und Dokument
+const RA = await import('../web/js/rahmen.js');
+ok(JSON.stringify(RA.herkunft('#/ibn/p1/plaene', { anlage: 'a1' })) === JSON.stringify({ art: 'ibn', id: 'p1', reiter: 'plaene', zurueck: '#/ibn/p1/plaene' }), 'herkunft: aus der Inbetriebnahme');
+ok(RA.herkunft('#/anlage/a1/dokumente/doku', {}).art === 'anlage' && RA.herkunft('#/anlage/a1/dokumente/doku', {}).zurueck === '#/anlage/a1/dokumente/doku' && RA.herkunft('#/anlage/a1/dokumente/doku', {}).reiter === 'dokumente', 'herkunft: aus der Anlage, Zurück führt genau dorthin (mit Unterreiter)');
+ok(JSON.stringify(RA.herkunft('', { anlage: 'a1', reiter: 'plaene' })) === JSON.stringify({ art: 'anlage', id: 'a1', reiter: 'plaene', zurueck: '#/anlage/a1/plaene' }), 'herkunft: ohne Angabe die Anlage des Plans');
+ok(RA.herkunft('', { anlage: 'a1', pruefung: 'p1', reiter: 'dokumentation' }).zurueck === '#/ibn/p1/dokumentation' && RA.herkunft(undefined, { anlage: 'a1', reiter: 'dokumente' }).zurueck === '#/anlage/a1/dokumente', 'herkunft: Dokument eines Vorgangs bzw. der Anlage');
+ok(RA.herkunft('javascript:alert(1)', { anlage: 'a1', reiter: 'plaene' }).zurueck === '#/anlage/a1/plaene' && RA.herkunft('#/auftrag/au1/plaene', {}).art === 'auftrag', 'herkunft: nur eigene Adressen; Auftrag erkannt');
+
 console.log(`liste1312_test: ${n} Prüfungen bestanden`);

@@ -75,8 +75,6 @@ export function raster(c = document, o = OPT) {
     mx.insertAdjacentHTML('afterbegin', `<div class="mxkopfz" aria-hidden="true"><div class="mkopf"><b>MG</b></div><div class="mzellen">${Array.from({ length: max }, (_, i) => `<span class="mxnr" style="grid-column:${i + 1}">${i + 1}</span>`).join('')}</div><div class="mrechts">${SP.map(s => `<span data-s="${esc(s.k)}">${esc(s.t)}</span>`).join('')}</div></div>`);
     for (const z of Z) {
       const L = M.filter(m => String(m.mg) === String(z.dataset.mg)), t = z.querySelector('.mkopf > small'); if (t && !t.title) t.title = t.textContent;
-      const mitStand = L.some(m => m.zustand in MP.ZUSTAND_TEXT);   // Stand der Gruppe am MG-Feld (im Service Assistant die Spalte „Vollständig geprüft“)
-      z.classList.toggle('g-mangel', mitStand && L.some(m => m.zustand === 'mangel')); z.classList.toggle('g-fertig', mitStand && L.length > 0 && !L.some(m => m.zustand === 'offen' || m.zustand === 'mangel'));
       z.querySelector(':scope > .mrechts')?.remove();
       z.insertAdjacentHTML('beforeend', `<div class="mrechts">${SP.map(s => { const w = s.f(L, z); return `<span data-s="${esc(s.k)}" data-t="${esc(s.t)}" class="${w && s.cls ? s.cls : ''}" title="${esc(s.t)}">${esc(w === 0 || w === '' || w == null ? '–' : w)}</span>`; }).join('')}</div>`);
     }
