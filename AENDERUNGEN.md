@@ -5,6 +5,10 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+## Version 1.12.0 – Melderprüfung, Liste vom 12.12.2026
+
+Release vom 13.12.2026 (PRs #22–#24 und der Nachtrag „Entwurf per Klick, Lage ohne Doppelboden“ zusammengeführt). Version in `server.py`, „Über“, `LIES MICH.txt` und `web/sw.js` STAND auf 1.12.0.
+
 ### Melderprüfung: Klickfolge, Menü, Symbole, Filter, Zusammenfassungen (Branch `feature/melderpruefung`)
 Auftrag vom 13.12.2026; Festlegungen in `docs/superpowers/plans/2026-12-13-melderpruefung-plan.md`. Gilt für Wartung, Inbetriebnahme und Meldertausch.
 - **Keine Vorauswahl mehr** („Klick setzt: …“ entfällt). Ein **einfacher Klick** schaltet weiter: geprüft → Mangel → nicht möglich → offen – ohne Fenster.
