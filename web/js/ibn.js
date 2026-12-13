@@ -156,8 +156,17 @@ function melderPruefung(c, p, a) {
 /** Daten für „Aus den Daten erzeugen“: Entwurf, Kopfdaten, unterwiesene Personen (verknüpfter Vorgang), Messpunkte, Katalog */
 /** 1.9.0: Datenkontext für „Neuer Stand … aus den Daten neu erzeugen“ (m = { kopfVon }) */
 export const dokKontextVon = (pid, m) => dokKontext({ id: pid }, m);
+/** Dokumentation an der Anlage (Rückmeldung 13.12.2026: auch ohne laufenden Vorgang und im Nachhinein): Daten der Anlage, ergänzt um die
+ *  der letzten (nicht abgebrochenen) Inbetriebnahme, falls es eine gibt. → { daten: Inbetriebnahme oder null, kontext() } */
+export function anlageDokKontext(a, m) {
+  const daten = liste('pruefung', x => x.anlage === a.id && F.ibnArt(x.art) && x.art !== 'Meldertausch' && x.status !== 'abgebrochen').sort((x, y) => String(y.datum || '').localeCompare(String(x.datum || '')) || (y.status === 'abgeschlossen') - (x.status === 'abgeschlossen'))[0] || null;
+  return { daten, kontext: () => {
+    const A_ = hol(a.id) || a, basis = dokKontext(daten ? { id: daten.id } : { id: '', anlage: a.id }, m);
+    return { ...basis, entwurf: ENT.entwurfAusAnlage(A_.gruppen || []), kopf: m.kopfVon(A_, null), steuer: [], komponenten: [], ...(daten ? {} : { schallpunkte: [], ibnMaengel: [], messpunkte: MU.messpunkte('').filter(x => x.anlage === a.id) }) };
+  } };
+}
 function dokKontext(p0, m) {
-  const p = hol(p0.id), a = hol(p.anlage), au = p.auftrag && hol(p.auftrag);
+  const p = hol(p0.id) || p0, a = hol(p.anlage), au = p.auftrag && hol(p.auftrag);
   const unterw = liste('einsatz', e => e.anlage === a.id && (e.art === 'unterweisung' || e.art === 'uebergabe') && (!p.auftrag || e.auftrag === p.auftrag)).flatMap(e => (e.personen || []).map(x => ({ name: x.name, funktion: x.funktion })));
   // 1.9.0 (B10): Phasen Unterweisung/Übergabe (desselben Auftrags, ohne Auftrag die der Anlage) – jüngste je Art
   const ph = art => liste('einsatz', e => e.anlage === a.id && e.art === art && (!p.auftrag || e.auftrag === p.auftrag)).sort((x, y) => String(y.datum || '').localeCompare(String(x.datum || '')))[0];
