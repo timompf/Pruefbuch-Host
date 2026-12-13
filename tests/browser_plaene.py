@@ -44,7 +44,7 @@ try:
         pg.click('.melder-matrix [data-k="1/2"]', button="right")
         expect(pg.locator(".kontextmenue")).to_contain_text("Auf Plan zeigen"); L.gut("Rechtsklick öffnet das Menü „Auf Plan zeigen · Mangel · Notiz“")
         L.pruefe(not hol(pg, pid).get("m_1"), "Rechtsklick ändert den Prüfstand nicht", hol(pg, pid).get("m_1"))
-        pg.click('.kontextmenue [data-mm="plan"]'); warte(pg, "location.hash.startsWith('#/plan/')")
+        pg.click('.kontextmenue [data-mm="plan"]'); pg.wait_for_selector("#plan-popup"); pg.click('#plan-popup [data-pp="editor"]'); warte(pg, "location.hash.startsWith('#/plan/')")   # seit der Liste vom 13.12.2026 zuerst als Popup
         expect(pg.locator('[data-marker="%s"].hervor' % m["id"])).to_have_count(1); L.gut("„Auf Plan zeigen“ öffnet den Plan mit hervorgehobenem Marker")
         pg.go_back(); pg.wait_for_selector('.melder-matrix [data-k="1/3"]')
         pg.click('.melder-matrix [data-k="1/3"]', button="right"); pg.click('.kontextmenue [data-mm="plan"]')

@@ -86,7 +86,7 @@ async function aktion(art, daten) {
     if (seite === 'ibn') (await import('./ibn.js')).planKontext(PE, p);
     else if (technik) PE.kontextSetzen({ melder: a => F.melderVon(hol(a)).map(x => ({ key: x.key, art: x.art, ort: x.ort })), geprueft: a => new Set(F.jahresStand(a, +heute().slice(0, 4)).keys()) });
     else PE.kontextSetzen({ melder: a => F.melderVon(hol(a)).map(x => ({ key: x.key, art: x.art, ort: x.ort })), geprueft: a => { const s = new Set(F.jahresStand(a, p.jahr || +heute().slice(0, 4), p.id).keys()); for (const [f, v] of Object.entries(hol(p.id) || {})) if (f.startsWith('m_') && v) for (const [n2, e] of Object.entries(v)) if (e?.e === 'ok') s.add(`${f.slice(2)}/${n2}`); return s; } });
-    PE.zumPlan(aid, k, location.hash);
+    await (await import('./planpopup.js')).planPopup(aid, { melder: k });   // Liste 13.12.2026: Plan als Popup, die Matrix bleibt stehen
     return;
   }
   if (art === 'mangel') { const { mangelDialog } = await import('./anlage.js'); if (await mangelDialog(aid, null, { pruefung: p.id, bezug: { typ: 'melder', mg, nr }, art: 'Defekt' })) UI.neuZeichnen(); return; }
