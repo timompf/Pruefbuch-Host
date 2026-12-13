@@ -779,3 +779,37 @@ table.mx-tab tr.summe td{border-top:2px solid var(--linie);font-weight:700}
 table.mx-tab.karten>caption{display:block;padding-left:2px}table.mx-tab.mx-ring.karten>tbody>tr:not(.summe)>td:first-child::before{content:"Primärleitung ";font-weight:400;color:var(--mut)}
 /* Aufklapplisten am Handy (Rückmeldung 13.12.2026): lange Einträge umbrechen statt aus dem Bild zu ragen; Lage setzt leiste.js */
 .mehr-liste{width:max-content;max-width:calc(100vw - 16px);max-height:75vh;overflow-y:auto}.mehr-liste a,.mehr-liste button{white-space:normal;overflow-wrap:break-word}
+/* Liste 13.12.2026 – Melder-Matrix im Raster des Service Assistant (meldermatrix.js: raster): Spalte = Meldernummer, Kopf mit Nummern,
+   Gruppe links fest, Zahlen der Gruppe rechts, Trennlinie nach je 5 Meldern, matte Standfarben; Symbol und Nummer im Feld bleiben */
+.mz.ok{background:#bfe3c6;border-color:#72b083;color:#1d2127}.mz.mangel{background:#f6c4c4;border-color:#d98282;color:#1d2127}
+.mz.np{background:#fff3cd;border-color:#9a5b00;color:#6b4000}.mz.np[data-z="np"]{background:var(--grund);border-style:dashed;border-color:var(--mut);color:var(--mut)}
+.mz.frueher{background:#e2e5e9;border:2px solid #72b083;color:#1d2127}.mz.frueher.qf1{background:#a5d8ff}.mz.frueher.qf2{background:#ffc9de}.mz.frueher.qf3{background:#ffd3a8}.mz.frueher.qf4{background:#d9c8ff}
+.melder-matrix.raster{--mz:46px;--mg:4px;--ms:calc(var(--mz) + var(--mg));--mk:17rem;display:block;overflow-x:auto;padding:0;scrollbar-width:thin}
+.melder-matrix.raster.zieht,.melder-matrix.raster.zieht *{cursor:grabbing;user-select:none}
+.melder-matrix.raster>.mzeile,.melder-matrix.raster>.mxkopfz{display:grid;grid-template-columns:var(--mk) max-content minmax(max-content,1fr);gap:0;align-items:stretch;width:max-content;min-width:100%;padding:0;border-bottom:1px solid var(--linie)}
+.melder-matrix.raster>.mzeile:last-child{border-bottom:0}.melder-matrix.raster>.mzeile[hidden]{display:none}
+.melder-matrix.raster .mkopf{position:sticky;left:0;z-index:2;display:flex;flex-direction:row;flex-wrap:nowrap;align-items:center;align-content:center;gap:4px 6px;padding:4px 8px;background:var(--flaeche);box-shadow:inset -2px 0 0 var(--linie);min-width:0}
+.melder-matrix.raster .mkopf>b{flex:none;min-width:2.9rem;padding:3px 6px;border:1px solid var(--linie);border-radius:5px;text-align:center;font-size:.86rem;white-space:nowrap}
+.melder-matrix.raster .mkopf>small{flex:1 1 6.5rem;min-width:0;white-space:normal;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;font-size:.76rem;line-height:1.15;color:var(--mut);text-overflow:clip}
+.melder-matrix.raster .mzellen{display:grid;grid-template-columns:repeat(var(--mx-max,1),var(--mz));gap:var(--mg);padding:4px 8px;align-content:center;flex-wrap:nowrap;
+  background-image:repeating-linear-gradient(90deg,transparent 0 calc(5*var(--ms) - 3px),var(--linie) calc(5*var(--ms) - 3px) calc(5*var(--ms) - 1px),transparent calc(5*var(--ms) - 1px) calc(5*var(--ms)));background-origin:content-box;background-repeat:no-repeat}
+.melder-matrix.raster .mz{border-radius:7px}
+.melder-matrix.raster .mrechts{display:flex;align-items:center;padding:4px 8px;background:var(--flaeche);box-shadow:inset 2px 0 0 var(--linie);font-size:.85rem;font-variant-numeric:tabular-nums}
+.melder-matrix.raster .mrechts>span{flex:none;width:3.7rem;text-align:center}.melder-matrix.raster .mrechts>[data-s="ring"],.melder-matrix.raster .mrechts>[data-s="typ"],.melder-matrix.raster .mrechts>.breit{width:6.2rem;white-space:normal;overflow-wrap:anywhere;line-height:1.15;font-size:.78rem}
+.melder-matrix.raster .mrechts>.rot{color:var(--rot);font-weight:700}
+.melder-matrix.raster>.mxkopfz{color:var(--mut);font:600 .74rem system-ui}.melder-matrix.raster>.mxkopfz .mkopf>b{border-color:transparent;font-size:.74rem;text-align:left;padding-left:0}
+.melder-matrix.raster .mxnr{text-align:center;align-self:center}.melder-matrix.raster>.mxkopfz .mrechts{font-size:.74rem}.melder-matrix.raster>.mxkopfz .mrechts>span{font-size:.74rem}
+.melder-matrix.raster>.mzeile:hover>*{background-color:color-mix(in srgb,var(--text) 5%,var(--flaeche))}
+/* rechte Spalten bleiben nur stehen, wenn dazwischen noch mindestens zwölf Melder Platz haben (Klasse rfest setzt raster()) */
+.melder-matrix.raster.rfest .mrechts{position:sticky;right:0;z-index:1}
+@media (max-width:820px){.melder-matrix.raster{--mz:48px;--mk:auto}
+  .melder-matrix.raster>.mzeile,.melder-matrix.raster>.mxkopfz{grid-template-columns:max-content}
+  .melder-matrix.raster .mkopf,.melder-matrix.raster .mrechts{position:sticky;left:0;width:calc(100vw - 2.6rem);box-shadow:none}
+  .melder-matrix.raster>.mxkopfz .mkopf,.melder-matrix.raster>.mxkopfz .mrechts{display:none}
+  .melder-matrix.raster .mrechts{flex-wrap:wrap;gap:2px 12px;padding-top:0;color:var(--mut);font-size:.78rem}
+  .melder-matrix.raster .mrechts>span,.melder-matrix.raster .mrechts>[data-s]{width:auto;text-align:left;font-size:.78rem}.melder-matrix.raster .mrechts>span::before{content:attr(data-t) " "}
+  .melder-matrix.raster .mkopf{grid-row:1}.melder-matrix.raster .mrechts{grid-row:2}.melder-matrix.raster .mzellen{grid-row:3}}
+.melder-matrix.raster .mkopf>.b,.melder-matrix.raster .mkopf>.marke{flex:none}
+#ia-matrix.raster{--mk:21rem}#ia-matrix.raster>.mzeile{grid-template-columns:var(--mk) max-content minmax(max-content,1fr)}
+#ia-matrix.raster .mkopf{flex-wrap:wrap}#ia-matrix.raster .mkopf>small{flex:1 1 6.5rem}
+@media (max-width:820px){.melder-matrix.raster .mkopf{flex-wrap:wrap}#ia-matrix.raster>.mzeile{grid-template-columns:max-content}}

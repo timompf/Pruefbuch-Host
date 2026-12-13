@@ -39,6 +39,55 @@ export function auswertungHtml(M, o = {}, gefiltert = false, alle = M.length) {
   return `<h3>Zusammenfassung <small class="mut">${gefiltert ? `gefiltert: ${M.length} von ${alle} Meldern` : `${alle} Melder`}</small></h3>
     ${M.length ? `<div class="mx-tabellen">${tabelle('Nach Meldertyp', 'Meldertyp', AW.typen, AW.gesamt, fr, true)}${tabelle('Nach Primärleitung', 'Primärleitung', AW.ringe, AW.gesamt, fr, false)}</div>` : '<p class="leer">Kein Melder passt zum Filter.</p>'}`;
 }
+// ---------- Raster wie im Service Assistant (Liste 13.12.2026): jeder Melder steht in der Spalte seiner Nummer, darüber die Nummern,
+// links die Gruppe (bleibt beim seitlichen Rollen stehen), rechts die Zahlen der Gruppe. Die Zellen selbst erzeugen weiter die Ansichten.
+const einzig = L => [...new Set(L.filter(Boolean).map(String))];
+const kurzListe = (W, viele) => W.length > 2 ? `${W.length} ${viele}` : W.join(', ');
+/** rechte Spalten: Kennung → [Titel, (Melder der Gruppe, Zeile) → Text, Klasse bei Wert] */
+export const RECHTS = {
+  gesamt: ['Gesamt', (L, z) => L.length || z.querySelectorAll('.mz[data-k]').length],
+  ok: ['Geprüft', L => L.filter(m => m.zustand === 'ok').length],
+  mangel: ['Mängel', L => L.filter(m => m.zustand === 'mangel').length, 'rot'],
+  offen: ['Offen', L => L.filter(m => m.zustand === 'offen').length, 'offen'],
+  ring: ['Primärleitung', L => kurzListe(einzig(L.map(m => m.ring)), 'Leitungen')],
+  typ: ['Typ', L => kurzListe(einzig(L.map(m => m.art)), 'Typen')],
+};
+const ROLL = new Map();
+/** Matrix ins Raster setzen. o.rechts: Kennungen aus RECHTS oder eigene Spalten [kennung, titel, (mg, Melder) → Text] · o.melder: Melder, falls keine Filterleiste sie liefert */
+export function raster(c = document, o = OPT) {
+  const M = o.melder || MELDER, SP = (o.rechts || ['gesamt', 'ok', 'mangel', 'offen', 'ring', 'typ']).map(s => Array.isArray(s) ? { k: s[0], t: s[1], f: (L, z) => s[2](z.dataset.mg, L) } : { k: s, t: RECHTS[s][0], f: RECHTS[s][1], cls: RECHTS[s][2] });
+  for (const mx of $$('.melder-matrix', c)) {
+    const Z = $$(':scope > .mzeile', mx); if (!Z.length) { mx.classList.remove('raster'); continue; }
+    const B = $$('.mz[data-k]', mx), max = MP.rasterSpalten([{ melder: B.map(b => ({ nr: b.dataset.k.split('/')[1] })) }]);
+    mx.classList.add('raster'); mx.style.setProperty('--mx-max', max);
+    for (const b of B) { const nr = +b.dataset.k.split('/')[1]; if (Number.isInteger(nr) && nr >= 1) b.style.gridColumn = nr;
+      const q = b.classList.contains('frueher') && /Q([1-4])/.exec(b.querySelector('.mzn i')?.textContent || ''); if (q) b.classList.add('qf' + q[1]); }
+    mx.querySelector(':scope > .mxkopfz')?.remove();
+    mx.insertAdjacentHTML('afterbegin', `<div class="mxkopfz" aria-hidden="true"><div class="mkopf"><b>MG</b></div><div class="mzellen">${Array.from({ length: max }, (_, i) => `<span class="mxnr" style="grid-column:${i + 1}">${i + 1}</span>`).join('')}</div><div class="mrechts">${SP.map(s => `<span data-s="${esc(s.k)}">${esc(s.t)}</span>`).join('')}</div></div>`);
+    for (const z of Z) {
+      const L = M.filter(m => String(m.mg) === String(z.dataset.mg)), t = z.querySelector('.mkopf > small'); if (t && !t.title) t.title = t.textContent;
+      z.querySelector(':scope > .mrechts')?.remove();
+      z.insertAdjacentHTML('beforeend', `<div class="mrechts">${SP.map(s => { const w = s.f(L, z); return `<span data-s="${esc(s.k)}" data-t="${esc(s.t)}" class="${w && s.cls ? s.cls : ''}" title="${esc(s.t)}">${esc(w === 0 || w === '' || w == null ? '–' : w)}</span>`; }).join('')}</div>`);
+    }
+    rechtsFest(mx);
+    const r = ROLL.get(mx.id); if (r) mx.scrollLeft = r;
+  }
+}
+/** Die rechten Spalten bleiben beim Rollen nur stehen, wenn zwischen Gruppe und Zahlen noch mindestens zwölf Melder Platz haben */
+function rechtsFest(mx) {
+  const k = mx.querySelector('.mzeile .mkopf'), r = mx.querySelector('.mzeile .mrechts'), z = mx.querySelector('.mzeile .mz[data-k]'); if (!k || !r || !z) return;
+  mx.classList.toggle('rfest', innerWidth > 820 && mx.clientWidth - k.offsetWidth - r.offsetWidth >= 12 * (z.offsetWidth + 4));
+}
+if (typeof document !== 'undefined') {
+  // Rollposition merken (jede Eingabe zeichnet die Matrix neu) und seitlich Ziehen mit der Maus
+  addEventListener('resize', () => { for (const mx of $$('.melder-matrix.raster')) rechtsFest(mx); });
+  document.addEventListener('scroll', e => { const m = e.target; if (m?.classList?.contains('melder-matrix') && m.id) ROLL.set(m.id, m.scrollLeft); }, true);
+  let zieh = null;
+  document.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse' || e.button) return; const mx = e.target.closest?.('.melder-matrix.raster'); if (mx && mx.scrollWidth > mx.clientWidth) zieh = { mx, x: e.clientX, l: mx.scrollLeft, weit: false }; });
+  document.addEventListener('pointermove', e => { if (!zieh) return; const d = e.clientX - zieh.x; if (!zieh.weit && Math.abs(d) < 6) return; zieh.weit = true; zieh.mx.classList.add('zieht'); zieh.mx.scrollLeft = zieh.l - d; });
+  document.addEventListener('pointerup', () => { if (!zieh) return; const z = zieh; zieh = null; z.mx.classList.remove('zieht');
+    if (z.weit) { const halt = ev => { ev.stopPropagation(); ev.preventDefault(); }; document.addEventListener('click', halt, { capture: true, once: true }); setTimeout(() => document.removeEventListener('click', halt, true), 0); } });
+}
 /** Filter auf die gezeichnete Matrix anwenden: Zellen und leere Gruppen ausblenden, Trefferzahl und Zusammenfassung nachziehen */
 export function anwenden(c = document) {
   const akt = MP.filterAktiv(FILTER), nach = new Map(MELDER.map(m => [m.key, m])), T = MELDER.filter(m => MP.passt(m, FILTER)), ja = new Set(T.map(m => m.key));
@@ -47,6 +96,7 @@ export function anwenden(c = document) {
   const l = $('#mx-leer', c); if (l) l.disabled = !akt;
   const aw = $('#mx-auswertung', c); if (aw) aw.innerHTML = auswertungHtml(T, OPT, akt, MELDER.length);
   const kein = $('#mx-kein', c); if (kein) kein.hidden = !(akt && !T.length);
+  raster(c);
 }
 if (typeof document !== 'undefined') {
   const lies = e => { const el = e.target?.closest?.('#mx-filter [data-mx]'); if (!el) return; FILTER[el.dataset.mx] = el.value; anwenden(); };

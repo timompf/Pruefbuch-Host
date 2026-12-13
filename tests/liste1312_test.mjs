@@ -14,4 +14,10 @@ for (const typ of ['BMA', 'EMA']) {
   ok(new Set(ids).size === ids.length, `${typ}: Kennungen im Abschnitt eindeutig`);
 }
 
+// A0 – Melder-Matrix im Raster: Zahl der Spalten = höchste Meldernummer
+const MP = await import('../web/js/melderpruefung.js');
+ok(MP.rasterSpalten([{ melder: [{ nr: 1 }, { nr: 2 }, { nr: 40 }] }, { melder: [{ nr: 3 }] }]) === 40, 'rasterSpalten: höchste Meldernummer über alle Gruppen');
+ok(MP.rasterSpalten([]) === 1 && MP.rasterSpalten([{ melder: [] }, {}]) === 1, 'rasterSpalten: ohne Melder eine Spalte');
+ok(MP.rasterSpalten([{ melder: [{ nr: '7' }, { nr: 'A' }, { nr: 2.5 }, { nr: 0 }] }]) === 7, 'rasterSpalten: nur ganze Nummern ab 1 zählen');
+
 console.log(`liste1312_test: ${n} Prüfungen bestanden`);
