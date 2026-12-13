@@ -172,13 +172,13 @@ A.dkFeld = el => bloeckeSetzen(B => { B[+el.dataset.i][el.dataset.f] = el.value;
 const bloeckeStill = f => { const d = hol(DID); const B = JSON.parse(JSON.stringify(d.bloecke || [])); f(B); speichere('dokument', DID, { bloecke: B, vonHand: true }); };
 const tabForm = b => { const K = [...(b.kopf || [])], Z = (b.zeilen || []).map(z => [...z]), n = Math.max(1, K.length, ...Z.map(z => z.length)); while (K.length < n) K.push(''); for (const z of Z) while (z.length < n) z.push(''); b.kopf = K; b.zeilen = Z; return n; };
 A.dkZelle = el => bloeckeStill(B => { const b = B[+el.dataset.i], r = +el.dataset.r, c = +el.dataset.s; tabForm(b); if (r < 0) b.kopf[c] = el.value.trim(); else if (b.zeilen[r]) b.zeilen[r][c] = el.value.trim(); });
-A.dkZeilePlus = el => { bloeckeSetzen(B => { const b = B[+el.dataset.i], n = tabForm(b); b.zeilen.push(Array(n).fill('')); }); setTimeout(() => $$(`#dk-bloecke [data-c="dkZelle"][data-i="${el.dataset.i}"][data-s="0"]`).at(-1)?.focus(), 60); };
+A.dkZeilePlus = el => { bloeckeSetzen(B => { const b = B[+el.dataset.i], n = tabForm(b); b.zeilen.push(Array(n).fill('')); }); $$(`#dk-bloecke [data-c="dkZelle"][data-i="${el.dataset.i}"][data-s="0"]`).at(-1)?.focus(); };   // sofort: ein verzögerter Fokus spränge mitten ins Tippen
 A.dkSpaltePlus = el => bloeckeSetzen(B => { const b = B[+el.dataset.i]; tabForm(b); b.kopf.push(''); for (const z of b.zeilen) z.push(''); });
 A.dkZeileWeg = el => bloeckeSetzen(B => { const b = B[+el.dataset.i]; tabForm(b); b.zeilen.splice(+el.dataset.r, 1); });
 A.dkSpalteWeg = el => bloeckeSetzen(B => { const b = B[+el.dataset.i], n = tabForm(b), c = +el.dataset.s; if (n < 2) return; b.kopf.splice(c, 1); for (const z of b.zeilen) z.splice(c, 1); });
 const rollenVon = b => [...(b.rollen || ['Errichter', 'Betreiber'])];
 A.dkRolle = el => bloeckeStill(B => { const b = B[+el.dataset.i], R = rollenVon(b); R[+el.dataset.j] = el.value.trim(); b.rollen = R.filter(Boolean); });
-A.dkRollePlus = el => { bloeckeSetzen(B => { const b = B[+el.dataset.i]; b.rollen = [...rollenVon(b), 'Rolle']; }); setTimeout(() => { const L = $$(`#dk-bloecke [data-c="dkRolle"][data-i="${el.dataset.i}"]`); L.at(-1)?.focus(); L.at(-1)?.select?.(); }, 60); };
+A.dkRollePlus = el => { bloeckeSetzen(B => { const b = B[+el.dataset.i]; b.rollen = [...rollenVon(b), 'Rolle']; }); const L = $$(`#dk-bloecke [data-c="dkRolle"][data-i="${el.dataset.i}"]`); L.at(-1)?.focus(); L.at(-1)?.select?.(); };
 A.dkRolleWeg = el => bloeckeSetzen(B => { const b = B[+el.dataset.i], R = rollenVon(b); R.splice(+el.dataset.j, 1); b.rollen = R; });
 A.dkBlockNeu = el => bloeckeSetzen(B => { B.push(el.dataset.art === 'tabelle' ? { art: 'tabelle', kopf: ['Spalte 1', 'Spalte 2'], zeilen: [['', '']] } : el.dataset.art === 'unterschrift' ? { art: 'unterschrift', rollen: ['Errichter', 'Betreiber'] } : { art: el.dataset.art, text: '' }); });
 A.dkBlockWeg = el => bloeckeSetzen(B => { B.splice(+el.dataset.i, 1); });
