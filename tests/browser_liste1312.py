@@ -235,6 +235,21 @@ try:
             nz = marker(pg, PL, ebene="notiz", art="notiz", notiz="Zugang Keller", adr="99", x=0.5, y=0.7)
             pg.goto(U.host + "/#/plan/" + PL); pg.wait_for_selector("#pl-svg [data-marker]"); warte(pg, "document.querySelector('#pl-bild').naturalWidth > 0"); pg.wait_for_timeout(300)
             L.pruefe(pg.locator(".planleiste input[type=checkbox]").count() == 0 and pg.locator(".planleiste .schalter").count() >= 9, "Leiste ohne Checkboxen, dafür Schaltflächen", pg.locator(".planleiste .schalter").count())
+            # Nachtrag des Auftraggebers 19:59: alle Felder der Leiste in einem einheitlichen Raster (gleiche Spalten in jeder Zeile, gleiche Höhe)
+            pg.set_viewport_size({"width": 1500, "height": 1000}); pg.wait_for_timeout(200)
+            war = pg.locator("#pl-setzen").get_attribute("aria-checked") == "true"
+            if not war: pg.click("#pl-setzen"); pg.wait_for_timeout(200)
+            rs = pg.evaluate("""() => { const S = '#pl-ansicht>*, #pl-filter>*, #pl-zeigen>*, #pl-ebenen>*, #pl-vor>:not(details), #pl-vmelder .pv-felder>*';
+                const E = [...document.querySelectorAll(S)].filter(e => e.offsetParent), R = E.map(e => e.getBoundingClientRect()), x0 = Math.min(...R.map(r => r.left));
+                const cs = getComputedStyle(document.querySelector('.planleiste')), u = parseFloat(cs.getPropertyValue('--pe')) * parseFloat(getComputedStyle(document.documentElement).fontSize), g = parseFloat(cs.getPropertyValue('--pg'));
+                const N = [...document.querySelectorAll('#pl-vmelder .pv-name')].map(e => Math.round(e.getBoundingClientRect().left));
+                return { n: E.length, u, g, schief: E.map((e, i) => [e.id || e.className, Math.round(R[i].left - x0), Math.round(R[i].width), Math.round(R[i].height)]).filter(([, l, w]) => Math.abs(l % (u + g)) > 1.5 && Math.abs(l % (u + g) - (u + g)) > 1.5 || Math.abs((w + g) % (u + g)) > 1.5 && Math.abs((w + g) % (u + g) - (u + g)) > 1.5),
+                    hoch: [...new Set(R.map(r => Math.round(r.height)))], drin: E.concat([...document.querySelectorAll('#pl-vmelder .pv-felder>*')]).every(e => { const r = e.getBoundingClientRect(), l = document.querySelector('.planleiste').getBoundingClientRect(); return r.bottom <= l.bottom + 1 && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('.planleiste'); }), namen: [...new Set(N)], zeilen: [...new Set([...document.querySelectorAll('#pl-vmelder .pv-zeile')].map(e => Math.round(e.getBoundingClientRect().height)))], breit: document.querySelector('.planleiste').scrollWidth <= document.querySelector('.planleiste').clientWidth + 1,
+                    eng: E.filter(e => [...e.querySelectorAll('select,input:not([type=range]),button')].concat(e.matches('button') ? [e] : []).some(c => c.scrollWidth > c.clientWidth + 2 && !c.matches('select'))).map(e => e.id || e.className) }; }""")
+            L.pruefe(rs["n"] >= 18 and rs["u"] > 0 and not rs["schief"], "Planleiste: jedes Feld beginnt auf einer Rasterspalte und ist ein Vielfaches der Rasterbreite", rs)
+            L.pruefe(len(rs["hoch"]) == 1 and len(rs["namen"]) == 1 and all((z + rs["g"]) % (rs["hoch"][0] + rs["g"]) == 0 and z <= 2 * rs["hoch"][0] + rs["g"] for z in rs["zeilen"]) and rs["drin"] and rs["breit"] and not rs["eng"], "Planleiste: alle Felder gleich hoch und innerhalb der Leiste, Zeilen der Voreinstellungen ohne Leerraum (höchstens ein Umbruch im Raster), Zeilennamen fluchten, kein Text abgeschnitten", rs)
+            if not war: pg.click("#pl-setzen"); pg.wait_for_timeout(200)
+            pg.set_viewport_size({"width": 1280, "height": 950}); pg.wait_for_timeout(200)
             akz = pg.evaluate("() => { const d = document.createElement('div'); d.style.background = 'var(--akzent)'; document.body.append(d); const c = getComputedStyle(d).backgroundColor; d.remove(); return c; }")
             aus = pg.locator("#pl-setzen").evaluate("e => getComputedStyle(e).backgroundColor"); pg.click("#pl-setzen")
             an = pg.locator("#pl-setzen").evaluate("e => [getComputedStyle(e).backgroundColor, e.getAttribute('aria-checked')]")
