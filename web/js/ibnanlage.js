@@ -11,9 +11,10 @@ import { ringlisteBlock } from './bsbeditor.js';
 import { gruppenWahlHtml, gruppenWahlLesen } from './gruppenwahl.js';
 import { reihe } from './bereiche.js';
 import { zelleInhalt } from './meldermatrix.js';
+import * as MP from './melderpruefung.js';
 
 let PID = '';
-const MOD = { m: 'umbau', reiter: '' };
+const MOD = { reiter: '' };
 /** Listen, die im Entwurf ergänzt werden können: [Schlüssel, Titel, Felder, Hauptfeld] */
 export function entwurfListen(a) {
   const t = F.typInfo(a.typ), L = [];
@@ -32,7 +33,7 @@ export function listeEntwurf(p, liste, a = hol(p.anlage)) {
 }
 /** Entwurf der Prüfung; noch ohne Felder (z. B. IBN von vor 1.7.0) aus dem Bestand der Anlage */
 export const entwurfVon = (p, a = hol(p.anlage)) => E.entwurfMitBestand(p, a?.gruppen);
-const speichereGruppe = (w, mg) => speichere('pruefung', PID, E.gruppenFeld(w, mg));
+const speichereGruppe = (w, mg, pid = PID) => speichere('pruefung', pid, E.gruppenFeld(w, mg));
 
 export function ibnAnlageAnsicht(el, pid) {
   PID = pid; const p = hol(pid), a = hol(p.anlage), t = F.typInfo(a.typ), w = entwurfVon(p, a), M = E.melderDesEntwurfs(w);
@@ -46,10 +47,10 @@ export function ibnAnlageAnsicht(el, pid) {
   const c = $('#ia-inhalt', el);
   if (akt === 'mg') c.innerHTML = `<div class="titelzeile"><h3>Meldegruppen und Melder</h3><div class="knopfreihe"><button class="b primaer" data-a="iaGruppeNeu">＋ Neu im Entwurf</button><button class="b" data-a="iaImport">Melder importieren</button><button class="b" data-a="iaHolen">In Inbetriebnahme holen …</button></div></div>
     <div class="kennzahlen" id="ia-zahlen"><span><b>${z.bestand}</b> Bestand</span><span><b>${z.neu}</b> neu</span><span><b>${z.umbau}</b> in Umbau</span><span><b>${z.getauscht}</b> getauscht</span><span class="${z.entfaellt ? 'rot' : ''}"><b>${z.entfaellt}</b> entfällt</span></div>
-    <div class="werkzeug"><span>Klick auf einen Melder:</span>${[['umbau', 'in Inbetriebnahme holen'], ['getauscht', 'als getauscht kennzeichnen'], ['bestand', 'zurück in den Bestand']].map(([k, n]) => `<label class="radio"><input type="radio" name="iam" value="${k}" data-c="iaModus" ${MOD.m === k ? 'checked' : ''}> ${n}</label>`).join('')}</div>
+    <p class="mut klein" id="ia-hinweis">Klick auf einen Bestandsmelder schaltet weiter: in Inbetriebnahme holen (in Umbau) → getauscht → zurück in den Bestand. Rechtsklick (am Handy: lange drücken) öffnet das Menü – auch an der Gruppe („⋯“).</p>
     <p class="legende"><span class="mz ent-bestand">1</span> Bestand (gesperrt) <span class="mz ent-neu">1</span> neu <span class="mz ent-umbau">1</span> in Umbau <span class="mz ent-getauscht">1</span> getauscht <span class="mz ent-entfaellt">1</span> entfällt</p>
     <div class="melder-matrix" id="ia-matrix">${G.map(g => `<div class="mzeile" data-mg="${g.mg}"><div class="mkopf"><b>MG ${g.mg}</b> ${g.bestand ? '<span class="marke grau">Bestand</span>' : '<span class="marke gruen">neu</span>'}<small>${esc(g.text || '')}</small>
-      <button class="b mini" data-a="iaGruppeHolen" data-mg="${g.mg}" title="Alle Bestandsmelder dieser Gruppe in die Inbetriebnahme holen">holen</button><button class="b mini" data-a="iaMelderBearb" data-mg="${g.mg}">Melder bearbeiten</button>${g.bestand ? '' : `<button class="b mini gefahr" data-a="iaGruppeWeg" data-mg="${g.mg}">×</button>`}</div>
+      <button class="b mini" data-a="iaGruppeHolen" data-mg="${g.mg}" title="Alle Bestandsmelder dieser Gruppe in die Inbetriebnahme holen">holen</button><button class="b mini" data-a="iaMelderBearb" data-mg="${g.mg}">Melder bearbeiten</button><button class="b mini" data-gm="${g.mg}" title="Ganze Gruppe: holen, getauscht, zurück in den Bestand" aria-label="Menü der Meldegruppe ${g.mg}">⋯</button>${g.bestand ? '' : `<button class="b mini gefahr" data-a="iaGruppeWeg" data-mg="${g.mg}">×</button>`}</div>
       <div class="mzellen">${Object.values(g.melder || {}).sort((x, y) => x.nr - y.nr).map(m => `<button class="mz ent-${m.status}" data-a="iaMelder" data-k="${g.mg}/${m.nr}" data-status="${m.status}" title="MG ${g.mg} / Melder ${m.nr} · ${esc(E.STATUS_TEXT[m.status])}${m.art || g.art ? ' · ' + esc(F.melderTypName(m.art || g.art)) : ''}${m.ort ? ' · ' + esc(m.ort) : ''}">${zelleInhalt(m.art || g.art, m.nr)}</button>`).join('')}</div></div>`).join('')}</div>
     ${G.length ? '' : '<p class="leer">Noch keine Meldegruppen – lege sie im Entwurf an oder importiere die Melderliste der Zentrale.</p>'}`;
   else if (akt === 'ringe') { ringlisteBlock(c, p); if (!c.firstChild) c.innerHTML = '<div class="titelzeile"><h3>Ringe</h3><button class="b" data-a="iaImport">Melder importieren</button></div><p class="leer">Noch keine Ringdaten. Sie kommen aus dem Melderimport der Zentrale (Ring und Adresse je Teilnehmer) und sind die Grundlage für das „Blockschaltbild Ringe“.</p>'; }
@@ -69,12 +70,17 @@ const geraeteImEntwurf = (p, a) => bereichGeraete(a, Object.fromEntries(entwurfL
 /** Unterreiter von außen wählen (z. B. „Ringliste / Import …“ im Blockschaltbild Ringe) */
 export const reiterSetzen = r => { MOD.reiter = r; };
 A.iaReiter = el => { MOD.reiter = el.dataset.r; UI.neuZeichnen(); };
-A.iaModus = el => { MOD.m = el.value; };
-A.iaMelder = el => {
-  const p = hol(PID), w = entwurfVon(p), k = el.dataset.k, st = el.dataset.status, mg = +k.split('/')[0];
-  if (st === 'neu') { toast('Neue Melder bearbeitest du über „Melder bearbeiten“.'); return; }
-  const n = MOD.m === 'umbau' ? E.holeInUmbau(w, [k]) : MOD.m === 'getauscht' ? E.markiereGetauscht(w, [k], jetztIso()) : E.zurueckInBestand(w, [k]);
-  speichereGruppe(n, mg); UI.neuZeichnen();
+/** Stand im Entwurf setzen: 'umbau' (in Inbetriebnahme holen), 'getauscht', 'bestand' (zurück) – für Melder (keys) einer oder mehrerer Gruppen */
+export function entwurfSetzen(pid, keys, st) {
+  const w = entwurfVon(hol(pid)), n = st === 'umbau' ? E.holeInUmbau(w, keys) : st === 'getauscht' ? E.markiereGetauscht(w, keys, jetztIso()) : E.zurueckInBestand(w, keys);
+  for (const mg of new Set(keys.map(k => +k.split('/')[0]))) speichereGruppe(n, mg, pid);
+}
+/** Melder einer Gruppe im Entwurf (Schlüssel) */
+export const entwurfGruppenMelder = (pid, mg) => Object.values(entwurfVon(hol(pid)).gruppen[String(mg)]?.melder || {}).map(m => `${mg}/${m.nr}`);
+A.iaMelder = el => {   // Antwort vom 13.12.2026: Klickfolge statt Vorauswahl – in Umbau → getauscht → zurück in den Bestand
+  const k = el.dataset.k, st = el.dataset.status, neu = MP.naechsterEntwurf(st);
+  if (!neu) { toast(st === 'neu' ? 'Neue Melder bearbeitest du über „Melder bearbeiten“.' : 'Diesen Melder über das Menü (Rechtsklick) in die Inbetriebnahme holen.'); return; }
+  entwurfSetzen(PID, [k], neu); UI.neuZeichnen();
 };
 A.iaGruppeHolen = el => { const w = entwurfVon(hol(PID)), mg = +el.dataset.mg, g = w.gruppen[String(mg)]; speichereGruppe(E.holeInUmbau(w, Object.values(g.melder).map(m => `${mg}/${m.nr}`)), mg); UI.neuZeichnen(); };
 A.iaHolen = async () => {   // Rückmeldung 13.12.2026: Gruppen antippen, Melder „alle“ oder „von – bis“ – keine Nummernlisten mehr
@@ -123,10 +129,10 @@ A.iaGruppeWeg = async el => {
 };
 A.iaMelderBearb = async el => {
   const p = hol(PID), w = entwurfVon(p), mg = +el.dataset.mg, g = w.gruppen[String(mg)];
-  const M = Object.values(g.melder).sort((x, y) => x.nr - y.nr), LAGE = [['', '–'], ['zd', 'ZD Zwischendecke'], ['zb', 'ZB Zwischenboden'], ['db', 'Doppelboden']];
+  const M = Object.values(g.melder).sort((x, y) => x.nr - y.nr), LAGE = MP.LAGE;   // „Doppelboden“ = ZB (Antwort vom 13.12.2026)
   const ok = await dialog(`Melder der Meldegruppe ${mg} (Entwurf)`, `<p class="mut">Bestandsmelder sind gesperrt; hole sie für Änderungen zuerst in die Inbetriebnahme.</p><div class="tabelle-rahmen hoch"><table class="liste eng"><thead><tr><th>Nr.</th><th>Stand</th><th>Meldertyp</th><th>Einbauort</th><th>Lage</th><th></th></tr></thead><tbody>
     ${M.map(m => { const ro = m.status === 'bestand' || m.status === 'entfaellt' ? 'disabled' : ''; return `<tr><td>${m.nr}</td><td>${esc(E.STATUS_TEXT[m.status])}</td><td><select data-nr="${m.nr}" data-f="art" ${ro}><option value="">wie Gruppe</option>${F.MELDERTYPEN.map(([t]) => `<option ${m.art === t ? 'selected' : ''}>${t}</option>`).join('')}</select></td>
-      <td><input data-nr="${m.nr}" data-f="ort" value="${esc(m.ort || '')}" maxlength="80" ${ro}></td><td><select data-nr="${m.nr}" data-f="lage" ${ro}>${LAGE.map(([v, t]) => `<option value="${v}" ${(m.lage || '') === v ? 'selected' : ''}>${t}</option>`).join('')}</select></td>
+      <td><input data-nr="${m.nr}" data-f="ort" value="${esc(m.ort || '')}" maxlength="80" ${ro}></td><td><select data-nr="${m.nr}" data-f="lage" ${ro}>${LAGE.map(([v, t]) => `<option value="${v}" ${MP.lageWert(m.lage) === v ? 'selected' : ''}>${t}</option>`).join('')}</select></td>
       <td>${m.status === 'neu' ? `<label class="check"><input type="checkbox" data-weg="${m.nr}"> entfernen</label>` : ''}</td></tr>`; }).join('')}</tbody></table></div>`, {
     breit: true, beiOk: d => {
       const n = JSON.parse(JSON.stringify(w)), ng = n.gruppen[String(mg)];

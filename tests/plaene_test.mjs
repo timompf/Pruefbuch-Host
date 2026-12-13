@@ -4,7 +4,7 @@ const BASIS = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const P = await import(pathToFileURL(BASIS + '/web/js/plaene.js').href);
 let ok = 0, nok = 0; const t = (b, n, x) => { if (b) ok++; else { nok++; console.log('FEHLER', n, x === undefined ? '' : JSON.stringify(x)); } };
 const wirft = f => { try { f(); return false; } catch (e) { return true; } };
-t(P.ZUSATZ.some(z => z[0] === 'zb') && P.ZUSATZ.some(z => z[0] === 'zd') && !P.ZUSATZ.some(z => z[0] === 'db') && P.zusatzName('db') === 'Doppelboden', 'ZUSATZ mit zd und zb; db (Doppelboden) seit der Liste vom 12.12.2026 nicht mehr wählbar, aber lesbar');
+t(P.ZUSATZ.some(z => z[0] === 'zb') && P.ZUSATZ.some(z => z[0] === 'zd') && !P.ZUSATZ.some(z => z[0] === 'db') && P.zusatzName('db') === 'ZB Zwischenboden', 'ZUSATZ mit zd und zb; db (Doppelboden) seit der Liste vom 12.12.2026 nicht mehr wählbar, aber lesbar');
 t(wirft(() => P.markerBilden({ plan: 'p', seite: 1, x: 0.5, y: 0.5, ebene: 'melder' })), 'Melder-Marker ohne Meldertyp wirft');
 t(wirft(() => P.markerBilden({ plan: 'p', seite: 1, x: 1.2, y: 0.5, ebene: 'notiz' })), 'x außerhalb 0…1 wirft');
 t(wirft(() => P.markerBilden({ plan: 'p', seite: 1, x: 0.2, y: 0.5, ebene: 'quatsch' })), 'unbekannte Ebene wirft');
