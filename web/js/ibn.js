@@ -7,7 +7,9 @@ import * as F from './fach.js';
 import { ibnHtml, pruefungDrucken, IBN_ZUSATZ } from './protokoll.js';
 import * as ENT from './entwurf.js';
 import * as MU from './messungui.js';
-import { melderListe, melderSetzen, melderErg } from './pruefung.js';
+import { melderListe, melderSetzen, melderErg, melderErgebnis, matrixMelder } from './pruefung.js';
+import * as MP from './melderpruefung.js';
+import * as MX from './meldermatrix.js';
 import * as NO from './notizen.js';
 import * as CL from './checklisten.js';
 import * as KA from './katalogauto.js';
@@ -134,20 +136,22 @@ function kopf(c, p, a, K) {
 /** Blöcke der Übersicht (Notizen, Aufmaß …): (el, p, a) hängen ihren Inhalt an */
 export const UEBERSICHT = [notizenBlock];
 // ---------------------------------------------------------------- Prüfung über die Melder-Matrix (Spec 1.4): nur der Prüfumfang (neu, in Umbau, getauscht)
-const IP = { modus: 'ok' };
 function melderPruefung(c, p, a) {
-  const M = melderListe(p, a), E = melderErg(p), G = new Map();
+  const M = melderListe(p, a), E = melderErg(p), G = new Map(), U = UNSICHER(p), MM = matrixMelder(p, a), GT = ENT.entwurfMitBestand(p, a.gruppen).gruppen || {};
   for (const m of M) { if (!G.has(m.mg)) G.set(m.mg, []); G.get(m.mg).push(m); }
-  const n = { ok: 0, mangel: 0 }; for (const m of M) if (E[m.key]?.e === 'ok' || E[m.key]?.e === 'mangel') n[E[m.key].e]++;
+  const n = { ok: 0, mangel: 0, pnm: 0 }; for (const m of M) if (n[E[m.key]?.e] !== undefined) n[E[m.key].e]++;
   const w = ENT.entwurfMitBestand(p, a.gruppen), zt = ENT.typZaehlung(w, E, M.map(m => m.key));
   c.innerHTML = `<div class="titelzeile"><h2>Prüfung der Melder</h2>${PRUEF_KNOEPFE.map(f => f(p, a)).join('')}</div>
     <p class="mut">Geprüft werden die Melder im Prüfumfang: neu, in Umbau und getauscht. Die Anzahl geprüfter Melder wird daraus abgeleitet.</p>
-    <div class="kennzahlen"><span><b>${n.ok}</b> geprüft</span><span><b class="rot">${n.mangel}</b> Mangel</span><span><b>${M.length - n.ok - n.mangel}</b> offen</span><span><b>${M.length}</b> im Prüfumfang</span>${Object.entries(zt.nachTyp).map(([t, z]) => `<span>${esc(t)} × ${z}</span>`).join('')}</div>
-    <div class="werkzeug"><span>Klick setzt:</span>${[['ok', '✓ geprüft'], ['mangel', '✗ Mangel'], ['', 'offen']].map(([k, t]) => `<label class="radio"><input type="radio" name="ipm" value="${k}" data-c="ipModus" ${IP.modus === k ? 'checked' : ''}> ${t}</label>`).join('')}</div>
-    <div class="melder-matrix" id="ip-matrix">${[...G].map(([mg, L]) => `<div class="mzeile"><div class="mkopf"><b>MG ${mg}</b><button class="b mini" data-a="ibGruppeAlle" data-mg="${mg}" title="Alle offenen Melder dieser Gruppe als geprüft">alle ✓</button></div>
-      <div class="mzellen">${L.map(m => { const e = E[m.key], u = UNSICHER(p).has(m.key); return `<button class="mz ${e?.e || ''} ${u ? 'unsicher' : ''}" data-a="ibMelder" data-k="${m.key}" title="MG ${m.mg} / Melder ${m.nr} · ${esc(ENT.STATUS_TEXT[m.status])}${m.art ? ' · ' + esc(F.melderTypName(m.art)) : ''}${e?.ts ? ' · ' + esc(e.ts) : ''}${u ? ' · erneut prüfen' : ''}">${e?.e === 'ok' ? '✓' : e?.e === 'mangel' ? '✗' : m.nr}</button>`; }).join('')}</div></div>`).join('')}</div>
-    ${M.length ? '' : `<p class="leer">Noch kein Melder im Prüfumfang. Lege Melder im Reiter <a href="#/ibn/${p.id}/anlage">Anlage</a> an, importiere sie oder hole Bestandsmelder in die Inbetriebnahme.</p>`}<div id="ip-zusatz"></div>`;
+    <div class="kennzahlen"><span><b>${n.ok}</b> geprüft</span><span><b class="rot">${n.mangel}</b> Mangel</span>${n.pnm ? `<span><b>${n.pnm}</b> nicht möglich</span>` : ''}<span><b>${M.length - n.ok - n.mangel - n.pnm}</b> offen</span><span><b>${M.length}</b> im Prüfumfang</span>${Object.entries(zt.nachTyp).map(([t, z]) => `<span>${esc(t)} × ${z}</span>`).join('')}</div>
+    ${M.length ? `<p class="mut klein" id="mx-hinweis">Ein Klick schaltet weiter: geprüft → Mangel → nicht möglich → offen. Rechtsklick (am Handy: lange drücken) öffnet das Menü mit allen Ergebnissen, Bemerkung, Plan und Notiz – auch an der Gruppe („⋯“).</p>${MX.filterLeiste('p:' + p.id, MM, { stand: ['offen', 'ungeprueft', 'ok', 'mangel', 'nicht', 'bem'] })}
+    <p class="legende"><span class="lg"><span class="mz ok">✓</span> geprüft</span> <span class="lg"><span class="mz mangel">✗</span> Mangel</span> <span class="lg"><span class="mz np">–</span> nicht möglich</span> <span class="lg"><span class="mz">&nbsp;</span> offen</span> <span class="lg"><span class="mz mit-bem">&nbsp;</span> mit Bemerkung</span></p>` : ''}
+    <div class="melder-matrix" id="ip-matrix">${[...G].map(([mg, L]) => `<div class="mzeile" data-mg="${mg}"><div class="mkopf"><b>MG ${mg}</b><small>${esc(GT[String(mg)]?.text || '')}</small><button class="b mini" data-a="ibGruppeAlle" data-mg="${mg}" title="Alle offenen Melder dieser Gruppe als geprüft">alle ✓</button><button class="b mini" data-gm="${mg}" title="Ganze Gruppe: Mangel, nicht möglich, zurücksetzen …" aria-label="Menü der Meldegruppe ${mg}">⋯</button></div>
+      <div class="mzellen">${L.map(m => { const e = E[m.key], u = U.has(m.key), z = MP.zustand(e, null); return `<button class="mz ${z === 'pnm' ? 'np' : z === 'offen' ? '' : z}${e?.bem ? ' mit-bem' : ''} ${u ? 'unsicher' : ''}" data-a="ibMelder" data-k="${m.key}" data-z="${z}" title="MG ${m.mg} / Melder ${m.nr} · ${esc(ENT.STATUS_TEXT[m.status])}${m.art ? ' · ' + esc(F.melderTypName(m.art)) : ''} · ${MP.ZUSTAND_TEXT[z]}${e?.bem ? ' · ' + esc(e.bem) : ''}${e?.ts ? ' · ' + esc(e.ts) : ''}${u ? ' · erneut prüfen' : ''}">${MX.zelleInhalt(m.art, m.nr, MX.marke(z))}</button>`; }).join('')}</div></div>`).join('')}</div>
+    <p class="leer" id="mx-kein" hidden>Kein Melder passt zum Filter.</p>
+    ${M.length ? '<div id="mx-auswertung" class="mx-auswertung"></div>' : `<p class="leer">Noch kein Melder im Prüfumfang. Lege Melder im Reiter <a href="#/ibn/${p.id}/anlage">Anlage</a> an, importiere sie oder hole Bestandsmelder in die Inbetriebnahme.</p>`}<div id="ip-zusatz"></div>`;
   PRUEF_ZUSATZ.forEach(f => f($('#ip-zusatz'), p, a));
+  MX.anwenden(c);
 }
 /** Daten für „Aus den Daten erzeugen“: Entwurf, Kopfdaten, unterwiesene Personen (verknüpfter Vorgang), Messpunkte, Katalog */
 /** 1.9.0: Datenkontext für „Neuer Stand … aus den Daten neu erzeugen“ (m = { kopfVon }) */
@@ -176,8 +180,7 @@ export const PRUEF_KNOEPFE = [], PRUEF_ZUSATZ = [(el, p, a) => kontrollBlock(el,
 klNurSetzen((p, a) => p.art === 'Inbetriebnahme' || p.art === 'Meldertausch' ? melderListe(p, a).map(m => m.key) : null);
 /** Melder, die nach dem Reihenfolge-Abgleich erneut geprüft werden müssen (Felder u_<mg>) */
 export const UNSICHER = p => { const s = new Set(); for (const [k, v] of Object.entries(p || {})) if (k.startsWith('u_') && v) for (const [nr, x] of Object.entries(v)) if (x) s.add(`${k.slice(2)}/${nr}`); return s; };
-A.ipModus = el => { IP.modus = el.value; };
-A.ibMelder = el => { const p = hol(PID), k = el.dataset.k, cur = melderErg(p)[k]?.e || ''; let neu = IP.modus; if (neu === cur && !UNSICHER(p).has(k)) neu = ''; melderSetzen(PID, k, neu); unsicherWeg(k); UI.neuZeichnen(); };
+A.ibMelder = async el => { const p = hol(PID), k = el.dataset.k; await melderErgebnis(PID, k, MP.naechstes(melderErg(p)[k]?.e || '', UNSICHER(p).has(k))); UI.neuZeichnen(); };   // Auftrag 13.12.2026: Klickfolge statt Vorauswahl
 function unsicherWeg(k) { const [mg, nr] = k.split('/'), p = hol(PID), u = p['u_' + mg]; if (u?.[nr]) { const n = { ...u }; delete n[nr]; speichere('pruefung', PID, { ['u_' + mg]: n }); } }
 A.ibGruppeAlle = async el => {
   const p = hol(PID), a = hol(p.anlage), mg = +el.dataset.mg, E = melderErg(p), L = melderListe(p, a).filter(m => m.mg === mg && !E[m.key]?.e).sort((x, y) => x.nr - y.nr);
@@ -340,7 +343,7 @@ A.ibSchallWeg = el => { const [sid, W] = schallFeld(); W.raeume.splice(+el.datas
 /** Mängel, die beim Abschließen entstehen: [{text, bezug}] */
 export function ibnMaengel(p, a) {
   const K = katalog(a), out = [...MU.messMaengel(p.id)];
-  if (F.typInfo(a.typ).melder) { const E = melderErg(p); for (const m of melderListe(p, a)) if (E[m.key]?.e === 'mangel') out.push({ text: `MG ${m.mg} / Melder ${m.nr}: Mangel bei der ${p.art}`, bezug: { typ: 'melder', mg: m.mg, nr: m.nr, label: `MG ${m.mg} / Melder ${m.nr}` } }); }
+  if (F.typInfo(a.typ).melder) out.push(...MP.melderMaengel(melderListe(p, a), melderErg(p), liste('mangel', m => m.anlage === a.id && F.istOffen(m)), p.art));   // mit Bemerkung; ganze Gruppen zusammengefasst; kein zweiter Mangel, wo schon einer offen ist
   for (const s of K.abschnitte) {
     const W = p[feld(s.id)] || {};
     if (s.liste === 'schall') { for (const r of W.raeume || []) if (zahl(r.ist) < zahl(r.soll)) out.push({ text: `Schallpegel zu gering: ${r.raum || 'Raum'} ${r.ist} dB(A), gefordert ${r.soll} dB(A)`, bezug: { typ: 'frei', label: 'Schallmessung' } }); continue; }

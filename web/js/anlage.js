@@ -4,6 +4,8 @@ import { A, UI, $, $$, esc, de, heute, jetztIso, dialog, frage, hinweis, felder,
 import { S, hol, liste, speichere, loesche, dateiAblegen, dateiUrl, dateienListe, api } from './speicher.js';
 import * as F from './fach.js';
 import * as BER from './bereiche.js';
+import * as MP from './melderpruefung.js';
+import * as MX from './meldermatrix.js';
 import { gruppenWahlHtml, gruppenWahlLesen } from './gruppenwahl.js';
 import { melderImportDialog, ereignisImportDialog } from './importe.js';
 import { matrixDrucken } from './protokoll.js';
@@ -139,13 +141,17 @@ function technik(c, a, unter) {
 // --- Melder-Matrix (Liste 12.12.2026): alle Melder je Meldegruppe auf einen Blick, mit dem Prüfstand des laufenden Jahres
 function melderMatrix(z, a) {
   const G = F.gruppenVon(a), jahr = +heute().slice(0, 4), js = F.jahresStand(a.id, jahr, ''), alle = F.melderVon(a), ed = F.darf(1);
+  const M = alle.map(m => ({ key: m.key, mg: m.mg, nr: m.nr, art: m.art, artName: F.melderTypName(m.art), ort: m.ort, text: m.g.text || '', ring: m.g.ring || '', zustand: MP.zustand(null, js.get(m.key)), bem: '' }));
   z.innerHTML = `<div class="titelzeile"><h2>Melder-Matrix <small class="mut">${mehrzahl(G.length, 'Gruppe', 'Gruppen')}, ${mehrzahl(alle.length, 'Melder', 'Melder')}</small></h2></div>
     <div class="kennzahlen"><span><b>${alle.filter(m => js.has(m.key)).length}</b> im Jahr ${jahr} geprüft</span><span><b>${alle.filter(m => !js.has(m.key)).length}</b> noch ungeprüft</span></div>
+    ${G.length ? MX.filterLeiste('a:' + a.id, M, { frueher: true, stand: ['offen', 'frueher'] }) : ''}
     <p class="legende"><span class="mz frueher">Q2</span> im Jahr ${jahr} geprüft <span class="mz">1</span> noch ungeprüft${ed ? ' · Klick öffnet die Melder der Gruppe' : ''}</p>
     <div class="melder-matrix" id="at-matrix">${G.map(g => `<div class="mzeile" data-mg="${g.mg}"><div class="mkopf"><b>MG ${g.mg}</b><small>${esc(g.text || '')}</small></div>
       <div class="mzellen">${(g.melder || []).map(m => { const k = `${g.mg}/${m.nr}`, f = js.get(k), art = m.art || g.art;
-        return `<button class="mz ${f ? 'frueher' : ''}" ${ed ? `data-a="melderEinzeln" data-mg="${g.mg}"` : ''} data-k="${k}" title="MG ${g.mg} / Melder ${m.nr} · ${esc(F.melderTypName(art))}${m.ort ? ' · ' + esc(m.ort) : ''}${f ? ` · geprüft Q${f.q}` : ''}">${f ? 'Q' + f.q : m.nr}</button>`; }).join('')}</div></div>`).join('')}</div>
-    ${G.length ? '' : '<p class="leer">Noch keine Meldegruppen.</p>'}`;
+        return `<button class="mz ${f ? 'frueher' : ''}" ${ed ? `data-a="melderEinzeln" data-mg="${g.mg}"` : ''} data-k="${k}" title="MG ${g.mg} / Melder ${m.nr} · ${esc(F.melderTypName(art))}${m.ort ? ' · ' + esc(m.ort) : ''}${f ? ` · geprüft Q${f.q}` : ''}">${MX.zelleInhalt(art, m.nr, f ? 'Q' + f.q : '')}</button>`; }).join('')}</div></div>`).join('')}</div>
+    <p class="leer" id="mx-kein" hidden>Kein Melder passt zum Filter.</p>
+    ${G.length ? '<div id="mx-auswertung" class="mx-auswertung"></div>' : '<p class="leer">Noch keine Meldegruppen.</p>'}`;
+  MX.anwenden(z);
 }
 // --- Meldegruppen (Rückmeldung 13.12.2026: anlegen, zuweisen und anpassen über Felder, Auswahl und Sammelaktionen statt über Komma-Listen)
 const MGW = { aid: '', sel: new Set(), letzte: null, shift: false };

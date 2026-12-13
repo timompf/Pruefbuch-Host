@@ -43,7 +43,8 @@ with sync_playwright() as p:
     pg.goto(URL + "/#/anlage/a1"); pg.click("text=Wartung / Inspektion starten"); ok(pg)
     pg.click(".seitenmenue >> text=Melderprüfung")
     expect(pg.locator('[data-k="1/1"]')).to_have_class(re.compile("frueher"))
-    expect(pg.locator('[data-k="1/1"]')).to_have_text("Q1")
+    expect(pg.locator('[data-k="1/1"] .mzn')).to_have_text("1Q1")      # seit 13.12.2026: Symbol des Meldertyps, darunter Nummer und Stand
+    expect(pg.locator('[data-k="1/1"] .mzs svg')).to_have_count(1)
     # ÜE: Abmeldung ohne Zustimmung → Hinweis
     pg.click(".seitenmenue >> text=Kopfdaten")
     pg.click("text=＋ Ab- und Anmeldung")

@@ -5,6 +5,19 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Melderprüfung: Klickfolge, Menü, Symbole, Filter, Zusammenfassungen (Branch `feature/melderpruefung`)
+Auftrag vom 13.12.2026; Festlegungen in `docs/superpowers/plans/2026-12-13-melderpruefung-plan.md`. Gilt für Wartung, Inbetriebnahme und Meldertausch.
+- **Keine Vorauswahl mehr** („Klick setzt: …“ entfällt). Ein **einfacher Klick** schaltet weiter: geprüft → Mangel → nicht möglich → offen – ohne Fenster.
+- **Menü am Melder** (Rechtsklick, am Handy lange drücken, Menütaste; Pfeiltasten, Escape): ✓ geprüft · ✗ Mangel … · Prüfen nicht möglich … · nicht prüfpflichtig (nur Wartung) · offen · Bemerkung … · Auf Plan zeigen · Notiz. „Mangel …“ öffnet die Mangelaufnahme wie bisher, „Prüfen nicht möglich …“ fragt nach einer Bemerkung. „Bemerkung …“ ergänzt sie nachträglich (beim Mangel: „Mangel beschreiben …“ = Mangelaufnahme).
+- **Ganze Gruppe:** „⋯“ am Gruppenkopf (oder Rechtsklick auf den Kopf): alle offenen geprüft · Mangel … (ein Mangel für die Gruppe) · Prüfen nicht möglich … · nicht prüfpflichtig · zurücksetzen.
+- **Mangel per Klick** wird beim Abschließen aus der Matrix angelegt („MG 3 / Melder 1: <Bemerkung>“; ganze Gruppe mit gleicher Bemerkung = ein Mangel). Wo am Melder oder an der Gruppe schon ein Mangel offen ist, entsteht kein zweiter. Wird von „Mangel“ weitergeklickt, ist ein in dieser Prüfung aufgenommener Mangel ohne Rückfrage zurückgenommen.
+- **Symbole:** Jeder Melder zeigt in der Matrix das Symbol seines Meldertyps, darunter Nummer und Zeichen des Stands – in Wartung, Inbetriebnahme (Prüfung und Anlage) und Anlagentechnik › Melder-Matrix. Ein gelber Punkt kennzeichnet Melder mit Bemerkung.
+- **Filter** über der Matrix: Freitext (Gruppe „3“ oder „1-5“, Melder „3/2“, Typ, Ort, Text der Gruppe, Bemerkung – mehrere Wörter müssen alle passen) und Auswahl Stand, Meldertyp, Primärleitung. Gruppen ohne Treffer sind ausgeblendet; der Filter bleibt beim Abhaken bestehen.
+- **Zusammenfassungen** unter der Matrix: nach Meldertyp und nach Primärleitung (Melder, geprüft, Mangel, nicht prüfbar, früher im Jahr, offen, Summe); sie folgen dem Filter.
+- **Protokolle** (Wartung, Inbetriebnahme): Tabelle der Melder mit Bemerkung und aller „Prüfen nicht möglich“ / „nicht prüfpflichtig“.
+- Daten: Das Ergebnis eines Melders (`m_<mg>[nr]`) trägt zusätzlich `bem`. Inbetriebnahme kennt jetzt auch `pnm`.
+- Für Mitarbeitende: reine Logik in `web/js/melderpruefung.js` (`naechstes`, `passt`, `auswertung`, `melderMaengel`, `bemerkungsZeilen`), gemeinsame Oberfläche in `web/js/meldermatrix.js` (`zelleInhalt`, `filterLeiste`, `anwenden`), Setzen mit allen Nebenwirkungen in `web/js/pruefung.js` (`melderErgebnis`, `melderBemerkung`, `gruppeErgebnis`). Tests: `tests/melderpruefung_test.mjs`, `tests/browser_melderpruefung.py [wartung|gruppe|filter|ibn|anlage]`.
+
 ### Liste vom 12.12.2026 (Branch `feature/liste-12-12`)
 Grundlage: `Lastenhefte/To-Do.txt` (Stand 12.12.2026) und drei Bildschirmfotos; Festlegungen und offene Punkte in `docs/superpowers/plans/2026-12-12-liste-12-12-plan.md`.
 

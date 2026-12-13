@@ -11,6 +11,8 @@ import { mithoerenPanel, mithoerenAktiv } from './mitlesen.js';
 import { ereignisImportDialog } from './importe.js';
 import { artikelZuPunkt } from './wiki.js';
 import { plausWartung, plausNetz, plausHtml, plausStand, sidVon } from './plaus.js';
+import * as MP from './melderpruefung.js';
+import * as MX from './meldermatrix.js';
 import { inRev, revZeile, revKnopf, revFassungen, revSigFehlt, revAbschlussFelder, sigAlt, revName, revNr } from './revision.js';
 
 let PID = '';
@@ -227,59 +229,97 @@ A.prPunktBem = el => { const P = { ...(hol(PID).punkte || {}) }; P[el.dataset.id
 A.prBlockOk = el => { const p = hol(PID), a = hol(p.anlage), b = F.bloecke(a, p.art)[+el.dataset.b], P = { ...(p.punkte || {}) }; for (const x of b.punkte) if (!P[x.id]?.e) P[x.id] = { ...(P[x.id] || {}), e: 'Geprüft' }; setze({ punkte: P }); UI.neuZeichnen(); };
 
 // ---------------------------------------------------------------- 4. Melderprüfung (Melder-Matrix)
-const MK = { modus: 'ok', live: true };
+/** Melder einer Prüfung für Filter und Zusammenfassung der Matrix (frueher: Map Schlüssel → { q } der früher im Jahr geprüften) */
+export function matrixMelder(p, a, frueher = null) {
+  const E = melderErg(p), G = new Map((p.art === 'Inbetriebnahme' || p.art === 'Meldertausch' ? Object.values(ENT.entwurfMitBestand(p, a.gruppen).gruppen || {}) : F.gruppenVon(a)).map(g => [+g.mg, g]));
+  return melderListe(p, a).map(m => { const g = G.get(+m.mg) || {}, e = E[m.key]; return { ...m, artName: F.melderTypName(m.art), text: g.text || '', ring: g.ring || '', zustand: MP.zustand(e, frueher?.get(m.key)), bem: e?.bem || '' }; });
+}
+const MATRIX_HINWEIS = '<p class="mut klein" id="mx-hinweis">Ein Klick schaltet weiter: geprüft → Mangel → nicht möglich → offen. Rechtsklick (am Handy: lange drücken) öffnet das Menü mit allen Ergebnissen, Bemerkung, Plan und Notiz – auch an der Gruppe („⋯“).</p>';
 function melder(c, p, a) {
-  const G = F.gruppenVon(a), E = melderErg(p), js = F.jahresStand(a.id, p.jahr, p.id), alle = F.melderVon(a);
+  const G = F.gruppenVon(a), E = melderErg(p), js = F.jahresStand(a.id, p.jahr, p.id), alle = F.melderVon(a), M = matrixMelder(p, a, js);
   const n = { ok: 0, mangel: 0, np: 0, pnm: 0 }; for (const m of alle) if (E[m.key]?.e) n[E[m.key].e]++;
   const nochJahr = alle.filter(m => !E[m.key]?.e && !js.has(m.key)).length;
   c.innerHTML = `<div class="titelzeile"><h2>Melderprüfung</h2><div class="knopfreihe"><button class="b" data-a="prLogImport">Geprüfte Melder aus Ereignisspeicher</button></div></div>
     <div class="kennzahlen"><span><b>${n.ok}</b> geprüft</span><span><b class="rot">${n.mangel}</b> Mangel</span><span><b>${n.np + n.pnm}</b> nicht prüfbar</span><span><b>${alle.length}</b> Melder</span>
     <span class="${nochJahr && pflichtMelder(p) ? 'rot' : ''}"><b>${nochJahr}</b> im Jahr ${p.jahr} noch ungeprüft${pflichtMelder(p) ? ' (in dieser Prüfung fällig)' : ''}</span></div>
     ${mithoerenPanel(p, a)}
-    <div class="werkzeug"><span>Klick setzt:</span>${[['ok', '✓ geprüft'], ['mangel', '✗ Mangel'], ['np', 'nicht prüfpflichtig'], ['pnm', 'Prüfen nicht möglich'], ['', 'offen']].map(([k, t]) => `<label class="radio"><input type="radio" name="mkm" value="${k}" data-c="prModus" ${MK.modus === k ? 'checked' : ''}> ${t}</label>`).join('')}</div>
-    <p class="legende"><span class="mz ok">✓</span> geprüft <span class="mz mangel">✗</span> Mangel <span class="mz np">–</span> nicht prüfbar <span class="mz frueher">Q2</span> früher im Jahr geprüft <span class="mz">&nbsp;</span> offen</p>
-    <div class="melder-matrix">${G.map(g => `<div class="mzeile"><div class="mkopf"><b>MG ${g.mg}</b><small>${esc(g.text || '')}</small><button class="b mini" data-a="prGruppeOk" data-mg="${g.mg}" title="Alle offenen Melder dieser Gruppe als geprüft">alle ✓</button></div>
-      <div class="mzellen">${(g.melder || []).map(m => { const k = `${g.mg}/${m.nr}`, e = E[k], f = js.get(k), art = m.art || g.art;
-        const cls = e?.e ? (e.e === 'np' || e.e === 'pnm' ? 'np' : e.e) : f ? 'frueher' : '';
-        return `<button class="mz ${cls}" data-a="prMelder" data-k="${k}" title="MG ${g.mg} / Melder ${m.nr} · ${esc(F.melderTypName(art))}${m.ort ? ' · ' + esc(m.ort) : ''}${e?.ts ? ' · ' + esc(e.ts) : ''}${e?.q ? ' · aus ' + esc(e.q) : ''}${f ? ` · geprüft Q${f.q}` : ''}">${e?.e === 'ok' ? '✓' : e?.e === 'mangel' ? '✗' : e?.e ? '–' : f ? 'Q' + f.q : m.nr}</button>`; }).join('')}</div></div>`).join('')}</div>
-    ${G.length ? '' : '<p class="leer">Diese Anlage hat noch keine Meldegruppen. Lege sie unter Anlagentechnik an oder importiere sie.</p>'}`;
+    ${G.length ? MATRIX_HINWEIS + MX.filterLeiste('p:' + p.id, M, { frueher: true }) : ''}
+    <p class="legende"><span class="lg"><span class="mz ok">✓</span> geprüft</span> <span class="lg"><span class="mz mangel">✗</span> Mangel</span> <span class="lg"><span class="mz np">–</span> nicht möglich / nicht prüfpflichtig</span> <span class="lg"><span class="mz frueher">Q2</span> früher im Jahr geprüft</span> <span class="lg"><span class="mz">&nbsp;</span> offen</span> <span class="lg"><span class="mz mit-bem">&nbsp;</span> mit Bemerkung</span></p>
+    <div class="melder-matrix" id="pr-matrix">${G.map(g => `<div class="mzeile" data-mg="${g.mg}"><div class="mkopf"><b>MG ${g.mg}</b><small>${esc(g.text || '')}</small><button class="b mini" data-a="prGruppeOk" data-mg="${g.mg}" title="Alle offenen Melder dieser Gruppe als geprüft">alle ✓</button><button class="b mini" data-gm="${g.mg}" title="Ganze Gruppe: Mangel, nicht möglich, zurücksetzen …" aria-label="Menü der Meldegruppe ${g.mg}">⋯</button></div>
+      <div class="mzellen">${(g.melder || []).map(m => { const k = `${g.mg}/${m.nr}`, e = E[k], f = js.get(k), art = m.art || g.art, z = MP.zustand(e, f);
+        const cls = z === 'pnm' ? 'np' : z === 'offen' ? '' : z;
+        return `<button class="mz ${cls}${e?.bem ? ' mit-bem' : ''}" data-a="prMelder" data-k="${k}" data-z="${z}" title="MG ${g.mg} / Melder ${m.nr} · ${esc(F.melderTypName(art))}${m.ort ? ' · ' + esc(m.ort) : ''} · ${MP.ZUSTAND_TEXT[z]}${e?.bem ? ' · ' + esc(e.bem) : ''}${e?.ts ? ' · ' + esc(e.ts) : ''}${e?.q ? ' · aus ' + esc(e.q) : ''}${f ? ` · geprüft Q${f.q}` : ''}">${MX.zelleInhalt(art, m.nr, MX.marke(z, f))}</button>`; }).join('')}</div></div>`).join('')}</div>
+    <p class="leer" id="mx-kein" hidden>Kein Melder passt zum Filter.</p>
+    ${G.length ? '<div id="mx-auswertung" class="mx-auswertung"></div>' : '<p class="leer">Diese Anlage hat noch keine Meldegruppen. Lege sie unter Anlagentechnik an oder importiere sie.</p>'}`;
   if (Object.keys(E).length) import('./kontrollliste.js').then(m => { if (c.isConnected && !c.querySelector('#kontrollliste')) m.kontrollBlock(c, hol(p.id)); });   // Kontrollliste (seit 1.7.0)
   const U = new Set(Object.entries(p).filter(([k, v]) => k.startsWith('u_') && v).flatMap(([k, v]) => Object.entries(v).filter(([, x]) => x).map(([nr]) => `${k.slice(2)}/${nr}`)));
   for (const b of c.querySelectorAll('.mz[data-k]')) if (U.has(b.dataset.k)) { b.classList.add('unsicher'); b.title += ' · erneut prüfen'; }
+  MX.anwenden(c);
 }
-A.prModus = el => { MK.modus = el.value; };
-/** einen Melder setzen; quelle: '' (Klick) | 'Schnittstelle' | 'Ereignisspeicher' */
-export function melderSetzen(pid, key, e, { ts = jetztIso(), quelle = '' } = {}) {
+/** einen Melder setzen; quelle: '' (Klick) | 'Schnittstelle' | 'Ereignisspeicher'; bem: Bemerkung (undefined = die vorhandene bleibt, '' = entfernen) */
+export function melderSetzen(pid, key, e, { ts = jetztIso(), quelle = '', bem } = {}) {
   const p = hol(pid), [mg, nr] = key.split('/'), feld = 'm_' + mg, alt = { ...(p[feld] || {}) };
   if (!e) delete alt[nr];
   else {
     const vor = p.kette || '', h = sha256(vor + '|' + key + '|' + ts + '|' + e);
-    const pos = Object.keys(melderErg(p)).length + 1;
-    alt[nr] = { e, ts, pos, h, ...(quelle && { q: quelle }) };
+    const pos = Object.keys(melderErg(p)).length + 1, b = String(bem === undefined ? alt[nr]?.bem || '' : bem).trim();
+    alt[nr] = { e, ts, pos, h, ...(quelle && { q: quelle }), ...(b && { bem: b }) };
     speichere('pruefung', pid, { [feld]: alt, kette: h });
     if (e === 'ok' && !quelle.startsWith('FSE')) { const a = hol(p.anlage), g = F.gruppenVon(a).find(x => String(x.mg) === mg), m = g?.melder?.find(x => String(x.nr) === nr); if ((m?.art || g?.art) === 'FSE') fseKoppeln(pid, false); }
     return;
   }
   speichere('pruefung', pid, { [feld]: alt });
 }
-A.prMelder = async el => {
-  const p = hol(PID), k = el.dataset.k, E = melderErg(p), cur = E[k]?.e || '';
-  let neu = MK.modus;
-  const [umg, unr] = k.split('/'), uf = p['u_' + umg], unsicher = !!uf?.[unr];
-  if (neu === cur && !unsicher) neu = '';                  // gleicher Modus erneut: zurücknehmen (unsichere Melder werden neu geprüft)
-  if (unsicher) { const n = { ...uf }; delete n[unr]; speichere('pruefung', PID, { ['u_' + umg]: n }); }
+/** Mängel dieser Prüfung an einem Melder (nr gesetzt) bzw. an der ganzen Gruppe, noch offen */
+const eigeneMaengel = (pid, mg, nr = null) => liste('mangel', x => x.pruefung === pid && F.istOffen(x) && +x.bezug?.mg === +mg && (nr === null ? x.bezug?.typ === 'gruppe' : x.bezug?.typ === 'melder' && +x.bezug.nr === +nr));
+const mangelWeg = L => L.forEach(x => speichere('mangel', x.id, { status: 'geloescht', geloescht: { datum: heute(), von: S.benutzer.name, grund: 'In der Prüfung zurückgenommen' } }));
+const bemDialog = (titel, bem = '', hinweis = '') => dialog(titel, `${hinweis ? `<p class="mut">${esc(hinweis)}</p>` : ''}<div class="raster">${felder([['bem', 'Bemerkung', 'textlang', { zeilen: 3, max: 500 }]], { bem }, 'mb-')}</div>`, { beiOk: d => ({ bem: (lesen(d).bem || '').trim() }) });
+function unsicherWeg(pid, key) { const [mg, nr] = key.split('/'), u = hol(pid)['u_' + mg]; if (u?.[nr]) { const n = { ...u }; delete n[nr]; speichere('pruefung', pid, { ['u_' + mg]: n }); } }
+/** Ergebnis eines Melders setzen (Wartung, Inbetriebnahme, Meldertausch) – mit allem, was dazugehört.
+    mitDialog (Menü): „Mangel“ öffnet die Mangelaufnahme, „nicht möglich“ fragt nach einer Bemerkung. Ohne (einfacher Klick): kein Fenster;
+    der Mangel entsteht dann beim Abschließen aus der Matrix. → false, wenn ein Dialog abgebrochen wurde */
+export async function melderErgebnis(pid, key, neu, { mitDialog = false } = {}) {
+  const p = hol(pid), [mg, nr] = key.split('/').map(Number), cur = melderErg(p)[key]?.e || ''; let bem;
+  if (mitDialog && neu === 'mangel') {
+    const da = liste('mangel', x => x.anlage === p.anlage && F.istOffen(x) && x.bezug?.typ === 'melder' && +x.bezug.mg === mg && +x.bezug.nr === nr && !p.abgestellt?.[x.id]);
+    if (da.length) { toast(`An MG ${mg} / Melder ${nr} ist schon ein Mangel offen (${da[0].text}); es wird kein zweiter angelegt.`); bem = da[0].pruefung === pid ? da[0].text : undefined; }
+    else { const mid = await mangelDialog(p.anlage, null, { pruefung: pid, bezug: { typ: 'melder', mg, nr }, art: 'Defekt' }); if (!mid) return false; bem = hol(mid)?.text || ''; }
+  }
+  if (mitDialog && neu === 'pnm') { const r = await bemDialog(`MG ${mg} / Melder ${nr}: Prüfen nicht möglich`, melderErg(p)[key]?.bem || '', 'Warum konnte der Melder nicht geprüft werden? (Die Bemerkung steht im Protokoll.)'); if (!r) return false; bem = r.bem; }
+  if (cur === 'mangel' && neu !== 'mangel') { const L = eigeneMaengel(pid, mg, nr); if (L.length) { mangelWeg(L); if (bem === undefined) bem = ''; toast(`Mangel an MG ${mg} / Melder ${nr} zurückgenommen.`); } }   // seine Beschreibung geht mit ihm
+  unsicherWeg(pid, key);
+  melderSetzen(pid, key, neu, { bem });
+  return true;
+}
+/** Bemerkung zu einem eingetragenen Ergebnis; beim Mangel ist das die Mangelaufnahme (Beschreibung, Art, Foto) */
+export async function melderBemerkung(pid, key) {
+  const p = hol(pid), [mg, nr] = key.split('/').map(Number), e = melderErg(p)[key];
+  if (!e?.e) { toast('Erst ein Ergebnis eintragen – dann lässt sich eine Bemerkung hinzufügen.'); return false; }
+  let bem;
+  if (e.e === 'mangel') {
+    const L = eigeneMaengel(pid, mg, nr), mid = await mangelDialog(p.anlage, L[0] || null, L[0] ? {} : { pruefung: pid, bezug: { typ: 'melder', mg, nr }, art: 'Defekt', text: e.bem || '' }); if (!mid) return false;
+    bem = hol(mid)?.text || '';
+  } else { const r = await bemDialog(`MG ${mg} / Melder ${nr}: Bemerkung`, e.bem || '', `Ergebnis: ${F.ERGEBNIS_MELDER[e.e] || e.e}`); if (!r) return false; bem = r.bem; }
+  const feld = 'm_' + mg, alt = { ...(hol(pid)[feld] || {}) }, x = { ...alt[nr] }; if (bem) x.bem = bem; else delete x.bem;
+  alt[nr] = x; speichere('pruefung', pid, { [feld]: alt }); return true;
+}
+/** Ganze Gruppe: 'mangel' (Mangelaufnahme für die Gruppe), 'pnm' (mit Bemerkung), 'np', '' (zurücksetzen) → false bei Abbruch */
+export async function gruppeErgebnis(pid, mg, neu) {
+  const p = hol(pid), a = hol(p.anlage), L = melderListe(p, a).filter(m => +m.mg === +mg).sort((x, y) => x.nr - y.nr); if (!L.length) return false;
+  let bem;
   if (neu === 'mangel') {
-    const [mg, nr] = k.split('/').map(Number);
-    const da = liste('mangel', x => x.anlage === p.anlage && F.istOffen(x) && x.bezug?.typ === 'melder' && x.bezug.mg === mg && x.bezug.nr === nr && !p.abgestellt?.[x.id]);
-    if (da.length) toast(`An MG ${mg} / Melder ${nr} ist schon ein Mangel offen (${da[0].text}); es wird kein zweiter angelegt.`);
-    else { const mid = await mangelDialog(p.anlage, null, { pruefung: PID, bezug: { typ: 'melder', mg, nr }, art: 'Defekt' }); if (!mid) return; }
-  }
-  if (cur === 'mangel' && neu !== 'mangel') {
-    const [mg, nr] = k.split('/').map(Number);
-    const m = liste('mangel', x => x.pruefung === PID && x.bezug?.typ === 'melder' && x.bezug.mg === mg && x.bezug.nr === nr && F.istOffen(x));
-    if (m.length && await frage('Mangel zurücknehmen', `Den in dieser Prüfung aufgenommenen Mangel an MG ${mg} / Melder ${nr} ebenfalls entfernen?`, 'Entfernen', 'Behalten')) m.forEach(x => speichere('mangel', x.id, { status: 'geloescht', geloescht: { datum: heute(), von: S.benutzer.name, grund: 'In der Prüfung zurückgenommen' } }));
-  }
-  melderSetzen(PID, k, neu);
+    const da = eigeneMaengel(pid, mg)[0], mid = await mangelDialog(p.anlage, da || null, da ? {} : { pruefung: pid, bezug: { typ: 'gruppe', mg: +mg }, art: 'Defekt' }); if (!mid) return false;
+    bem = hol(mid)?.text || '';
+    for (const m of L) mangelWeg(eigeneMaengel(pid, mg, m.nr));   // der Mangel der Gruppe ersetzt die einzelnen dieser Prüfung
+  } else if (neu === 'pnm') { const r = await bemDialog(`MG ${mg}: Prüfen nicht möglich (${mehrzahl(L.length, 'Melder', 'Melder')})`, '', 'Warum konnte die Gruppe nicht geprüft werden? (Die Bemerkung steht im Protokoll.)'); if (!r) return false; bem = r.bem; }
+  else if (!neu && !await frage(`MG ${mg} zurücksetzen`, `Die Ergebnisse aller ${L.length} Melder der Gruppe entfernen (wieder offen)?`, 'Zurücksetzen')) return false;
+  if (neu !== 'mangel') { mangelWeg(eigeneMaengel(pid, mg)); for (const m of L) mangelWeg(eigeneMaengel(pid, mg, m.nr)); }
+  for (const m of L) { unsicherWeg(pid, m.key); melderSetzen(pid, m.key, neu, { bem: bem ?? '' }); }
+  return true;
+}
+A.prMelder = async el => {
+  const p = hol(PID), k = el.dataset.k, [mg, nr] = k.split('/');
+  await melderErgebnis(PID, k, MP.naechstes(melderErg(p)[k]?.e || '', !!p['u_' + mg]?.[nr]));
   UI.neuZeichnen();
 };
 A.prGruppeOk = el => {
@@ -474,7 +514,7 @@ A.prAbschliessen = async () => {
   if (mithoerenAktiv()) { toast('Bitte zuerst das Mithören der Schnittstelle beenden.', 'fehler'); return; }
   if ((p.ueab || []).some(z => z.ab && z.an && z.an <= z.ab)) { toast('Ab- und Anmeldung der ÜE: Die Anmeldung muss nach der Abmeldung liegen.', 'fehler'); return; }
   const hw = abschlussHinweise(p, a);
-  if (!await frage('Prüfung abschließen', `${hw.length ? 'Hinweise: ' + hw.join(' ') + ' ' : ''}${l.length ? `Noch offen: ${l.join('; ')}. ` : ''}Nach dem Abschließen ist das Protokoll unveränderlich. Mängel aus Prüfpunkten, Steuergruppen, Geräten, Netzteilen und fälligem Akku- bzw. Meldertausch werden angelegt.`, 'Abschließen')) return;
+  if (!await frage('Prüfung abschließen', `${hw.length ? 'Hinweise: ' + hw.join(' ') + ' ' : ''}${l.length ? `Noch offen: ${l.join('; ')}. ` : ''}Nach dem Abschließen ist das Protokoll unveränderlich. Mängel aus Prüfpunkten, der Melder-Matrix, Steuergruppen, Geräten, Netzteilen und fälligem Akku- bzw. Meldertausch werden angelegt.`, 'Abschließen')) return;
   const datum = (p.tage || []).slice(-1)[0] || heute(), neu = [];
   // wie im Prüfbuch: kein zweiter Mangel, wenn zum selben Bezug schon einer offen ist
   const offen = liste('mangel', m => m.anlage === a.id && F.istOffen(m) && !p.abgestellt?.[m.id]);
@@ -484,6 +524,7 @@ A.prAbschliessen = async () => {
   const fehlend = Object.fromEntries(F.fehlendePunkte(a, p.art).map(x => [x.id, { e: 'Nicht vorhanden', auto: true }]));      // im Protokoll nachvollziehbar
   for (const x of B) { const e = p.punkte?.[x.id]; if (e && F.KAT.mangelstatus.includes(e.e)) mangel(`${x.n}: ${e.e}${e.bem ? ' – ' + e.bem : ''}`, { typ: 'punkt', id: x.id, label: 'Prüfpunkt' }, e.e); }
   for (const s of a.steuer || []) { const e = p.steuer?.[s.id]; const ein = e && F.steuerEinheiten(s).filter(u => F.KAT.mangelstatus.includes(e.einheiten?.[u.n])).map(u => `Einheit ${u.n}${u.ort ? ' (' + u.ort + ')' : ''}: ${e.einheiten[u.n]}`); if (e && F.KAT.mangelstatus.includes(F.steuerGesamt(s, e))) mangel(`Steuergruppe ${s.gruppe}${s.art ? ' (' + s.art + ')' : ''}: ${ein?.length ? ein.join('; ') : e.e}${e.bem ? ' – ' + e.bem : ''}`, { typ: 'steuer', id: s.id, label: 'Steuergruppe ' + s.gruppe }, e.e); }
+  if (F.typInfo(a.typ).melder) for (const x of MP.melderMaengel(melderListe(p, a), melderErg(p), offen, p.art || 'Wartung')) { const id = speichere('mangel', null, { anlage: a.id, pruefung: p.id, datum, von: (p.techniker || [S.benutzer.name])[0], text: x.text, art: 'Defekt', bezug: x.bezug, status: 'offen', fotos: [] }); neu.push(id); offen.push({ ...hol(id) }); }   // Auftrag 13.12.2026: Mangel per Klick ohne Fenster
   for (const b of a.bereiche || []) { const e = p.bau?.[b.id]; if (e?.e === 'm') mangel(`Bauliche Änderung im Bereich ${b.name}${e.n ? ': ' + e.n : ''}`, { typ: 'bereich', id: b.id, label: 'Bereich ' + b.name }, 'Sonstiges'); }
   for (const r of geraeteZeilen(a)) { const e = p.geraete?.[r.key]; if (e && F.KAT.mangelstatus.includes(e.e)) mangel(`${r.seite} ${r.name}: ${e.e}${e.bem ? ' – ' + e.bem : ''}`, { typ: 'geraet', id: r.key, label: r.seite + ' ' + r.name }, e.e); }
   const mitNetz = F.notstromDa(a);

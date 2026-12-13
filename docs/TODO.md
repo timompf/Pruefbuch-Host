@@ -7,6 +7,7 @@ Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/su
 - keine
 
 ## Geplant
+- Melderprüfung (Auftrag 13.12.2026, `feature/melderpruefung`): Festlegungen 1–9 in `docs/superpowers/plans/2026-12-13-melderpruefung-plan.md` vom Auftraggeber bestätigen lassen – **Timon**
 - **Zwei Geräte schließen offline dieselbe Prüfung ab** (Entscheidung B2, vom Auftraggeber am 12.12.2026 bestätigt): Der zweite Abschluss wird automatisch eine Revision mit den Ergebnissen beider Geräte – eigener Auftrag, noch nicht begonnen
 - Liste vom 12.12.2026: vom Auftraggeber am 13.12.2026 beantwortet und umgesetzt (Tab durch alle Felder, Planstand mit Revisionsnummer, Rückfrage zum Fertigstellen der Dokumente, Zusammenfassung im Wartungsprotokoll passt, Meldegruppen am Bereich und „In Inbetriebnahme holen“ als Auswahl). Noch offen: Soll die Lage „Doppelboden“ am Melder (Inbetriebnahme › Melder bearbeiten) bleiben? – **Timon**
 - Weitere Eingaben als Liste mit Komma (nicht Teil der Rückmeldung, bei Bedarf umstellen): Rollen im Unterschriftenblock eines Dokuments, Schlagworte im Wiki, „Reihenfolge laut Ereignisspeicher“ der Kontrollliste
