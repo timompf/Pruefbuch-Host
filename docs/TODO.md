@@ -4,19 +4,20 @@ Wer eine Aufgabe übernimmt, schreibt seinen Namen dahinter und legt einen Branc
 Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/superpowers/specs/` bzw. `docs/superpowers/plans/`.
 
 ## In Arbeit
-- **Liste vom 13.12.2026** (`feature/liste-13-12`, Pull Request #28): alle Tasks 1–17 des Plans `docs/superpowers/plans/2026-12-13-liste-13-12-plan.md` umgesetzt, dazu die Nachträge des Auftraggebers vom 13.12. (zuletzt 19:59). Wartet auf Durchsicht und Zusammenführen durch den Auftraggeber; danach Release. Offen laut Checkliste: Durchsicht aller übrigen Ansichten auf doppelte Schaltflächen, Prüfer „Zustandswechsel“ für weitere Ansichten, Entf für einzelne Marker im Plan – **Claude / Timon**
+- keine
 
 ## Geplant
+- Aus der Liste vom 13.12.2026 offen: Durchsicht aller übrigen Ansichten auf doppelte Schaltflächen; Prüfer „Zustandswechsel“ auf weitere Ansichten ausdehnen; Entf für einzelne Marker im Plan; Marker-Messwerte beim Start einer Inbetriebnahme in die Messliste übernehmen (bei Bedarf)
 - Melderprüfung (Auftrag 13.12.2026, `feature/melderpruefung`): Festlegungen 1–8 in `docs/superpowers/plans/2026-12-13-melderpruefung-plan.md` vom Auftraggeber bestätigen lassen – **Timon**
 - **Zwei Geräte schließen offline dieselbe Prüfung ab** (Entscheidung B2, vom Auftraggeber am 12.12.2026 bestätigt): Der zweite Abschluss wird automatisch eine Revision mit den Ergebnissen beider Geräte – eigener Auftrag, noch nicht begonnen
 - Liste vom 12.12.2026: vom Auftraggeber am 13.12.2026 beantwortet und umgesetzt (Tab durch alle Felder, Planstand mit Revisionsnummer, Rückfrage zum Fertigstellen der Dokumente, Zusammenfassung im Wartungsprotokoll passt, Meldegruppen am Bereich und „In Inbetriebnahme holen“ als Auswahl). Lage „Doppelboden“ = ZB, entfällt (umgesetzt in `feature/melderpruefung`).
-- Weitere Eingaben als Liste mit Komma (nicht Teil der Rückmeldung, bei Bedarf umstellen): Rollen im Unterschriftenblock eines Dokuments, Schlagworte im Wiki, „Reihenfolge laut Ereignisspeicher“ der Kontrollliste
 - Blockschaltbild: Geräte frei mit der Maus verschieben (bisher nur Reihenfolge ▲/▼); Symbole FSD/FSE/Blitzleuchte gegen DIN 14034-6 prüfen, sobald die Norm vorliegt – **Timon**
 - ~~TAB-Zuordnung nach Postleitzahl~~ erledigt (`feature/tab-plz`); offen: Stand der TAB Hameln-Pyrmont/Holzminden (12/2021 oder 2026) klären – **Timon**
 - Checklistenpunkte Unterweisung/Übergabe: Liste des Auftraggebers (ersetzt die Vorgabe aus der Recherche)
 - Lagerverwaltung (Lastenheft beim Auftraggeber, noch nicht im Repository)
 
 ## Erledigt
+- Liste vom 13.12.2026: Melder-Matrix, Anlagentechnik, Planeditor mit Gerätelisten, Ablage und Messtabelle, Teilnehmerliste je Ring, Felder statt Komma-Listen, Bedienhilfen – Release 1.13.0 (13.12.2026)
 - Dokumentation an der Anlage ohne Vorgang, Blockschaltbild Ringe aus vorhandenen Daten, Aufklapplisten am Handy – Release 1.12.1 (13.12.2026)
 - Melderprüfung (Klickfolge, Menü, Symbole, Filter, Zusammenfassungen), Liste vom 12.12.2026 mit den Antworten vom 13.12., schlankere GitHub-Tests – Release 1.12.0 (13.12.2026)
 - Blockschaltbild in Blattform mit Klick-Editor, Plan-Editor (Voreinstellungen, Adresse/SN, Zoom), BHE-Symbole, TAB nach PLZ, Reiterleisten mit „Mehr“, Layout ohne Überlappungen – Release 1.11.0 (12.12.2026)
