@@ -272,6 +272,20 @@ export function ringSchieben(bild, id, d) {
   [r.teilnehmer[i], r.teilnehmer[j]] = [r.teilnehmer[j], r.teilnehmer[i]];
   ringLeitungNeu(b, r, kopie(b.kanten), frischFuer(b)); return b;
 }
+/** Teilnehmer eines Rings in ihrer Reihenfolge, für die Teilnehmerliste (Liste 13.12.2026): Pos. 1…n, Angaben des Geräts und das Kabel, das bei ihm ankommt */
+export function ringTeilnehmer(bild, ringId) {
+  const r = (bild.ringe || []).find(x => x.id === ringId); if (!r) return [];
+  const K = new Map(bild.knoten.map(k => [k.id, k])), ein = new Map((bild.kanten || []).filter(k => k.ring === ringId && !k.rueck).map(k => [k.nach, k]));
+  return (r.teilnehmer || []).filter(id => K.has(id)).map((id, i) => { const k = K.get(id), e = ein.get(id) || {};
+    return { id, pos: i + 1, symbol: k.symbol || '', typ: k.typ || '', rolle: k.rolle || '', mg: k.mg, nr: k.nr, adresse: k.adresse ?? '', name: k.name || '', abschnitt: k.abschnitt || '', kabel: e.kabel || '', kante: e.id || '', ports: k.ports || [], stapel: k.stapel || null }; });
+}
+/** Ringteilnehmer an die Position pos (1…n, begrenzt) setzen; die Ringleitung folgt, das Kabel bis zum Teilnehmer wandert mit */
+export function ringPosition(bild, id, pos) {
+  const b = kopie(bildUmstellen(bild)), r = (b.ringe || []).find(x => x.teilnehmer.includes(id)), n = Math.round(Number(pos)); if (!r || !Number.isFinite(n)) return b;
+  const i = r.teilnehmer.indexOf(id), j = Math.max(0, Math.min(r.teilnehmer.length - 1, n - 1)); if (i === j) return b;
+  r.teilnehmer.splice(i, 1); r.teilnehmer.splice(j, 0, id);
+  ringLeitungNeu(b, r, kopie(b.kanten), frischFuer(b)); return b;
+}
 /** Startbilder ohne Textdialog (Liste 12.12.2026): weiter geht es im Klick-Editor (＋ Zentrale, ＋ Gerät, ＋ Kabel) */
 export const netzwerkStart = zName => netzwerkBild([{ id: 'z1', name: zName || 'Brandmelderzentrale' }, { id: 'z2', name: 'Zentrale 2' }], [{ von: 'z1', nach: 'z2', kabel: 'LWL' }]);
 export const bedienteileStart = () => bedienteileBild({});

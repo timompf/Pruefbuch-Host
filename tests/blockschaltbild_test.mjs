@@ -226,4 +226,17 @@ const BR = B.bedienteileBild({ bus: [{ name: 'ABF EG' }], ring: true }); t(BR.ka
   t(!/dasharray/.test(kS(s0, kNetz.id)) && !/dasharray/.test(kS(B.blaetter({ titel: 'B', knoten: [{ id: 'BMZ', rolle: 'zentrale' }, { id: 'NETZ', name: 'UV', rolle: 'versorgung' }], kanten: [{ id: 'kv', von: 'NETZ', nach: 'BMZ', art: 'versorgung' }], ringe: [] })[0].svg, 'kv')), 'Zuleitung durchgehend (neue und alte Bilder gleich)');
   const bG = B.bildAusAnlage(a, G, {}), RG0 = B.blaetter(bG).filter(x => x.art === 'ring'), erstes2 = [...RG0[1].svg.matchAll(/class="geraet rolle-melder" data-id="([^"]+)"/g)][0][1];
   t(ohneTitel(B.blaetter(B.kanteSetzen(bG, bG.kanten.find(k => k.nach === erstes2).id, { text: 'Steigschacht 3' })).filter(x => x.art === 'ring')[1].svg).includes('Steigschacht 3'), 'Kommentar am ersten Kabel nach einem Blattwechsel wird gezeichnet'); }
+// Liste 13.12.2026 (C3): Teilnehmerliste je Ring – Position ändern ordnet den Ring um, die Leitung folgt
+{ const a = { hersteller: 'X', modell: 'Y' }, b0 = B.bildAusAnlage(a, [T(1), T(2), T(3)], {}), r0 = b0.ringe[0], [t1, t2, t3] = r0.teilnehmer;
+  const L0 = B.ringTeilnehmer(b0, r0.id);
+  t(L0.map(x => x.pos).join() === '1,2,3' && L0.map(x => x.id).join() === [t1, t2, t3].join() && L0.every(x => x.kabel === B.KABEL.ring && x.kante) && L0[0].mg === 1 && L0[2].nr === 3, 'ringTeilnehmer: Pos. 1…n, Kabel und Kennung der Verbindung zum Teilnehmer', L0);
+  const folge = b => { const r = b.ringe[0], z = B.zentraleVon(b, r.id), K = b.kanten.filter(k => k.ring === r.id), F = []; let vor = z; for (let i = 0; i <= r.teilnehmer.length; i++) { const k = K.find(q => q.von === vor && (i < r.teilnehmer.length ? !q.rueck : q.rueck)); if (!k) return null; F.push(k.nach); vor = k.nach; } return F; };
+  const b1 = B.ringPosition(b0, t3, 1);
+  t(b1.ringe[0].teilnehmer.join() === [t3, t1, t2].join() && String(folge(b1)) === String([t3, t1, t2, B.zentraleVon(b1, r0.id)]) && b1.kanten.filter(k => k.ring === r0.id).length === 4, 'ringPosition(t3, 1): Reihenfolge t3, t1, t2; Leitung folgt, Ring zur Zentrale geschlossen', [b1.ringe[0].teilnehmer, folge(b1)]);
+  t(b0.ringe[0].teilnehmer.join() === [t1, t2, t3].join(), 'ringPosition ändert das übergebene Bild nicht');
+  t(B.ringPosition(b0, t1, 99).ringe[0].teilnehmer.join() === [t2, t3, t1].join() && B.ringPosition(b0, t2, 0).ringe[0].teilnehmer.join() === [t2, t1, t3].join() && B.ringPosition(b0, t2, 'x').ringe[0].teilnehmer.join() === [t1, t2, t3].join(), 'ringPosition: Position auf 1…n begrenzt, keine Zahl lässt die Reihenfolge stehen');
+  const e = B.bildAusAnlage(a, [T(1)], {}); t(B.ringPosition(e, e.ringe[0].teilnehmer[0], 5).ringe[0].teilnehmer.length === 1 && B.ringPosition(e, 'gibtsnicht', 1).knoten.length === e.knoten.length, 'Ring mit einem Teilnehmer und unbekannte Kennung: unverändert');
+  const bk = B.kanteSetzen(b0, L0[1].kante, { kabel: B.E30.kabel, farbe: 'rot' }), b2 = B.ringPosition(bk, t2, 3), L2 = B.ringTeilnehmer(b2, r0.id);
+  t(L2.find(x => x.id === t2).pos === 3 && L2.find(x => x.id === t2).kabel === B.E30.kabel, 'das Kabel bis zum Teilnehmer wandert beim Umordnen mit', L2.map(x => [x.pos, x.kabel]));
+  t(B.ringTeilnehmer(b0, 'kein|ring').length === 0, 'unbekannter Ring: leere Liste'); }
 console.log(`Blockschaltbild: ${ok} bestanden, ${nok} fehlgeschlagen`); process.exit(nok ? 1 : 0);

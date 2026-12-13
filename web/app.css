@@ -912,3 +912,11 @@ dialog.planpopup{width:min(1500px,96vw);max-width:96vw}dialog.planpopup .dlg-inh
   .planleiste .pw-feld:has(#pl-dunkel),.planleiste .zoomwahl,#pl-adrhinweis,.planleiste .pw-feld:has(#pl-ebene),.planleiste .pw-feld:has(#pl-vtyp),.planleiste .pw-feld:has(#pl-darstellung),.planleiste .pw-feld:has(#pl-vzusatz),#pl-vdirekt,#pl-vmdirekt,.planleiste .pw-feld:has(#pl-vmart),.planleiste .pw-feld:has(#pl-mg),.planleiste .pw-feld:has(#pl-vzaehlen){grid-column:span 2}
   .planleiste .pw-feld:has(#pl-vtyp){grid-column:span 3}
 }
+/* Blockschaltbild: Teilnehmerliste je Ring (Liste 13.12.2026) */
+.bsb-tnliste{margin:8px 0}.bsb-tnliste>summary{cursor:pointer;font-weight:600;padding:4px 0}
+.tn-tab td{vertical-align:middle}.tn-tab input,.tn-tab select{width:100%;min-width:0;box-sizing:border-box}.tn-tab .tn-pos{width:4rem}
+.tn-symfeld{display:grid;grid-template-columns:28px minmax(7rem,1fr);gap:6px;align-items:center}.tn-sym{width:26px;height:26px;background:#fff;color:#111;border:1px solid var(--linie);border-radius:4px}
+.tn-tab .tn-ref{cursor:pointer;white-space:nowrap;font-variant-numeric:tabular-nums}.tn-tab tr.gewaehlt>td{background:var(--akzent-h)}
+.tnports{display:flex;flex-wrap:wrap;gap:4px;align-items:center}.tnport{display:inline-flex;align-items:center;gap:2px;padding:1px 2px 1px 7px;border:1px solid var(--linie);border-radius:999px;font-size:.82rem;white-space:nowrap}
+.tn-tab td.aktion{white-space:nowrap}.tn-tab td.aktion>.b{margin-left:4px}
+#bsb-svg .geraet.hervor>rect:first-of-type,#bsb-svg .geraet.hervor>circle:first-of-type,#bsb-svg .geraet.hervor>path:first-of-type{stroke:#e65100;stroke-width:3}#bsb-svg .geraet.hervor{filter:drop-shadow(0 0 5px #ff9800)}

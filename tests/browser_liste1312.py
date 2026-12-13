@@ -229,6 +229,32 @@ try:
             gid = pg.locator("#bsb-svg .geraet[data-id]").first.get_attribute("data-id")
             pg.locator('#bsb-svg .geraet[data-id="%s"]' % gid).first.dispatch_event("click"); pg.wait_for_selector("dialog[open] #bg-name"); pg.fill("dialog[open] #bg-name", "Umbenannt"); ok(pg); warte(pg, "!document.querySelector('dialog[open]')"); pg.wait_for_timeout(700)
             L.pruefe(all(abs(a - b) <= 2 for a, b in zip(vor, stand())), "nach einer Änderung im Dialog: Position gehalten", [vor, stand()])
+        if teil("ringliste"):
+            # C3 – Teilnehmerliste je Ring unter den Blättern, in beide Richtungen mit der Zeichnung verbunden
+            did = bsb_anlegen(pg, "ringe"); pg.wait_for_selector(".bsb-tnliste")
+            bild = lambda: hol(pg, did)["bild"]; ring = bild()["ringe"][0]; T0 = ring["teilnehmer"]
+            L.pruefe(pg.locator(".bsb-tnliste").count() == len(bild()["ringe"]) and len(T0) >= 3, "je Ring eine aufklappbare Teilnehmerliste", [pg.locator(".bsb-tnliste").count(), len(T0)])
+            li = '.bsb-tnliste[data-ring="%s"]' % ring["id"]; pg.locator(li + " > summary").click(); pg.wait_for_selector(li + " tr[data-tn]")
+            L.pruefe(pg.locator(li + " tr[data-tn]").count() == len(T0) and [pg.input_value(li + ' tr[data-tn="%s"] [data-c="bsbTnPos"]' % x) for x in T0[:3]] == ["1", "2", "3"], "Zeilen in der Reihenfolge des Rings, Pos. 1 … n")
+            pg.fill(li + ' tr[data-tn="%s"] [data-c="bsbTnPos"]' % T0[2], "1"); pg.dispatch_event(li + ' tr[data-tn="%s"] [data-c="bsbTnPos"]' % T0[2], "change"); warte(pg, "true"); pg.wait_for_timeout(400)
+            folge = [g for g in pg.locator("#bsb-svg .geraet[data-id]").evaluate_all("E => E.map(e => e.dataset.id)") if g in T0]
+            L.pruefe(bild()["ringe"][0]["teilnehmer"][:3] == [T0[2], T0[0], T0[1]] and folge[:3] == [T0[2], T0[0], T0[1]] and pg.locator(li + "[open] tr[data-tn]").first.get_attribute("data-tn") == T0[2], "Pos. von Teilnehmer 3 auf 1: Ring, Zeichnung und Liste zeigen ihn als ersten; die Liste bleibt offen", [bild()["ringe"][0]["teilnehmer"][:3], folge[:3]])
+            pg.fill(li + ' tr[data-tn="%s"] [data-c="bsbTnName"]' % T0[0], "Flur vor Technik"); pg.dispatch_event(li + ' tr[data-tn="%s"] [data-c="bsbTnName"]' % T0[0], "change"); pg.wait_for_timeout(400)
+            L.pruefe("Flur vor Technik" in pg.locator('#bsb-svg .geraet[data-id="%s"] title' % T0[0]).text_content(), "Bezeichnung in der Liste geändert: steht am Gerät in der Zeichnung")
+            pg.click(li + ' tr[data-tn="%s"] [data-a="bsbTnPort"]' % T0[0]); pg.select_option("dialog[open] #tp-art", "ein"); pg.fill("dialog[open] #tp-text", "Türkontakt"); ok(pg); pg.wait_for_timeout(400)
+            L.pruefe("Türkontakt" in pg.locator("#bsb-svg").text_content() and [p_["text"] for p_ in next(k for k in bild()["knoten"] if k["id"] == T0[0]).get("ports", [])] == ["Türkontakt"] and pg.locator(li + ' tr[data-tn="%s"] .tnport' % T0[0]).count() == 1, "Eingang in der Liste hinzugefügt: Pfeil mit Text in der Zeichnung")
+            pg.select_option(li + ' tr[data-tn="%s"] [data-c="bsbTnKabel"]' % T0[1], label="JE-H(St)H 2×2×0,8 E30"); pg.wait_for_timeout(400)
+            L.pruefe(next(k for k in bild()["kanten"] if k.get("ring") == ring["id"] and k["nach"] == T0[1] and not k.get("rueck"))["kabel"] == "JE-H(St)H 2×2×0,8 E30", "Kabel bis hierher: Auswahlliste ändert die Verbindung zum Teilnehmer")
+            pg.fill(li + ' tr[data-tn="%s"] [data-c="bsbTnAbschnitt"]' % T0[1], "1. Obergeschoss"); pg.dispatch_event(li + ' tr[data-tn="%s"] [data-c="bsbTnAbschnitt"]' % T0[1], "change"); pg.wait_for_timeout(400)
+            L.pruefe("1. Obergeschoss" in pg.locator("#bsb-svg").text_content(), "Abschnitt beginnt hier: Überschrift in der Zeichnung")
+            pg.locator('#bsb-svg .geraet[data-id="%s"]' % T0[1]).first.dispatch_event("click"); pg.wait_for_selector("dialog[open] #bg-name"); pg.fill("dialog[open] #bg-name", "Büro 12"); ok(pg); pg.wait_for_timeout(400)
+            L.pruefe(pg.input_value(li + ' tr[data-tn="%s"] [data-c="bsbTnName"]' % T0[1]) == "Büro 12", "im grafischen Dialog umbenannt: die Liste zeigt den Namen")
+            pg.locator(li + ' tr[data-tn="%s"] td.tn-ref' % T0[1]).click(); pg.wait_for_timeout(200)
+            L.pruefe(pg.locator('#bsb-svg .geraet.hervor[data-id="%s"]' % T0[1]).count() >= 1 and pg.locator("#bsb-svg .geraet.hervor").count() == pg.locator('#bsb-svg .geraet[data-id="%s"]' % T0[1]).count() and pg.locator(li + ' tr.gewaehlt[data-tn="%s"]' % T0[1]).count() == 1, "Zeile antippen: Teilnehmer in der Zeichnung hervorgehoben")
+            pg.click(li + ' tr[data-tn="%s"] [data-a="bsbTnSchieb"][data-d="1"]' % T0[2]); pg.wait_for_timeout(400)
+            L.pruefe(bild()["ringe"][0]["teilnehmer"][:2] == [T0[0], T0[2]], "▼ schiebt den Teilnehmer um eine Stelle", bild()["ringe"][0]["teilnehmer"][:3])
+            n0 = len(bild()["ringe"][0]["teilnehmer"]); pg.click(li + ' tr[data-tn="%s"] [data-a="bsbTnWeg"]' % T0[2]); ok(pg); pg.wait_for_timeout(400)
+            L.pruefe(len(bild()["ringe"][0]["teilnehmer"]) == n0 - 1 and T0[2] not in bild()["ringe"][0]["teilnehmer"] and pg.locator(li + ' tr[data-tn="%s"]' % T0[2]).count() == 0, "Entfernen nach Rückfrage: Teilnehmer aus Ring und Liste, Ring bleibt geschlossen")
         if teil("planleiste"):
             # D1–D4 – Planeditor: Schaltflächen statt Checkboxen, Beschriftung über einzelne Schalter, „nur MG“ als Auswahl, Notizen ohne Adresse/SN
             PL = plan_anlegen(pg, "Plan Leiste"); mk = marker(pg, PL, ref="1/1", typ="ORM", adr="17", notiz="Lüftung"); marker(pg, PL, ref="2/4", typ="T", x=0.6)
