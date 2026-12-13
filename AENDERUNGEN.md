@@ -14,6 +14,8 @@ Auftrag vom 13.12.2026; Festlegungen in `docs/superpowers/plans/2026-12-13-melde
 - **Symbole:** Jeder Melder zeigt in der Matrix das Symbol seines Meldertyps, darunter Nummer und Zeichen des Stands – in Wartung, Inbetriebnahme (Prüfung und Anlage) und Anlagentechnik › Melder-Matrix. Ein gelber Punkt kennzeichnet Melder mit Bemerkung.
 - **Filter** über der Matrix: Freitext (Gruppe „3“ oder „1-5“, Melder „3/2“, Typ, Ort, Text der Gruppe, Bemerkung – mehrere Wörter müssen alle passen) und Auswahl Stand, Meldertyp, Primärleitung. Gruppen ohne Treffer sind ausgeblendet; der Filter bleibt beim Abhaken bestehen.
 - **Zusammenfassungen** unter der Matrix: nach Meldertyp und nach Primärleitung (Melder, geprüft, Mangel, nicht prüfbar, früher im Jahr, offen, Summe); sie folgen dem Filter.
+- **Entwurf der Inbetriebnahme** (Inbetriebnahme › Anlage, Antwort vom 13.12.2026: „genau so übernehmen“): Auch hier entfällt die Vorauswahl „Klick auf einen Melder: …“. Ein Klick auf einen Bestandsmelder schaltet in Umbau (in Inbetriebnahme holen) → getauscht → zurück in den Bestand; Rechtsklick öffnet das Menü mit diesen drei Ständen, „Melder der Gruppe bearbeiten …“ und „Auf Plan zeigen“; „⋯“ am Gruppenkopf setzt die ganze Gruppe. Neue Melder schaltet der Klick nicht.
+- **Lage am Melder ohne „Doppelboden“** (Antwort vom 13.12.2026: „Doppelboden und ZB sind dasselbe“): Auswahl nur noch ZD Zwischendecke und ZB Zwischenboden – in Anlagentechnik und Inbetriebnahme. Vorhandene Angaben „Doppelboden“ erscheinen als ZB (Auswahl, Dokumente, Pläne).
 - **Protokolle** (Wartung, Inbetriebnahme): Tabelle der Melder mit Bemerkung und aller „Prüfen nicht möglich“ / „nicht prüfpflichtig“.
 - Daten: Das Ergebnis eines Melders (`m_<mg>[nr]`) trägt zusätzlich `bem`. Inbetriebnahme kennt jetzt auch `pnm`.
 - Für Mitarbeitende: reine Logik in `web/js/melderpruefung.js` (`naechstes`, `passt`, `auswertung`, `melderMaengel`, `bemerkungsZeilen`), gemeinsame Oberfläche in `web/js/meldermatrix.js` (`zelleInhalt`, `filterLeiste`, `anwenden`), Setzen mit allen Nebenwirkungen in `web/js/pruefung.js` (`melderErgebnis`, `melderBemerkung`, `gruppeErgebnis`). Tests: `tests/melderpruefung_test.mjs`, `tests/browser_melderpruefung.py [wartung|gruppe|filter|ibn|anlage]`.
@@ -71,7 +73,7 @@ Grundlage: `Lastenhefte/To-Do.txt` (Stand 12.12.2026) und drei Bildschirmfotos; 
 **Für Mitarbeitende**
 - Tests: `tests/liste1212_test.mjs` (rein) und `tests/browser_liste1212.py [ibn|anlage|plan|doku|symbole|gruppen]`.
 - `planstandKopieren(aid, grund, { plaene, ohneNotizen, extra })`, `dokFertigstellen(id)`, `ringeNeuEinlesen(bild, teilnehmer)`, `ringSchieben(bild, id, ±1)`, `bildTeil(bild, teil)` sind neu bzw. erweitert.
-- Nicht geändert: die Lage „Doppelboden“ am Melder (Inbetriebnahme › Melder bearbeiten) – in der Liste stand nur der Zusatz in den Plänen.
+- Die Lage „Doppelboden“ am Melder entfällt mit der Melderprüfung (Branch `feature/melderpruefung`), da sie dasselbe ist wie ZB.
 
 ### GitHub Actions sparsamer, gleiche Prüfungen (Branch `ci/sparsamer`)
 - **Kein Doppellauf mehr:** Bisher liefen die Tests bei jedem Push auf einen Zweig mit Pull Request zweimal (einmal für den Push, einmal für den Pull Request). Jetzt nur noch für den Pull Request (`.github/workflows/tests.yml`). Ein Push ohne Pull Request wird nicht mehr getestet – bei Bedarf unter Actions › Tests › „Run workflow“.

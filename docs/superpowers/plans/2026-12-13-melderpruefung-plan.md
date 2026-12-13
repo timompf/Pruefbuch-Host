@@ -33,7 +33,8 @@ Auftrag vom 13.12.2026 (Timon), Branch `feature/melderpruefung` (baut auf `featu
 6. **Inbetriebnahme:** neu ist „nicht möglich“. Ein neuer oder getauschter Melder mit „nicht möglich“ gilt beim Abschluss weiter als nicht geprüft (wie bisher jeder Melder ohne „geprüft“).
 7. **Protokolle:** Tabelle „Melder · Ergebnis · Bemerkung“ für alle Melder mit Bemerkung und alle „Prüfen nicht möglich“ / „nicht prüfpflichtig“ (gleiche Angaben einer Gruppe in einer Zeile).
 8. **Zusammenfassung folgt dem Filter** (Überschrift nennt „gefiltert: n von m Meldern“); die Kennzahlen über der Matrix zählen immer alle Melder.
-9. **Nicht geändert:** „Klick auf einen Melder: in Inbetriebnahme holen / getauscht / zurück“ unter Inbetriebnahme › Anlage – das ist der Entwurf der Anlage, nicht die Prüfung.
+9. ~~Nicht geändert: Entwurf unter Inbetriebnahme › Anlage~~ – Antwort vom 13.12.2026: „genau so übernehmen“. Klick: in Umbau → getauscht → zurück in den Bestand; Menü mit diesen Ständen; „⋯“ für die ganze Gruppe. Festlegung: Beim Meldertausch sind es damit zwei Klicks bis „getauscht“ (oder ein Rechtsklick).
+10. Antwort vom 13.12.2026: „Doppelboden und ZB sind dasselbe“ – Lage am Melder nur noch ZD/ZB; alte Angaben „db“ werden als ZB gelesen (nicht umgeschrieben, bis der Melder gespeichert wird).
 
 ## Tests
 - `tests/melderpruefung_test.mjs` (rein): Klickfolge, Filter, Zusammenfassung, Mängel aus der Matrix, Protokollzeilen.

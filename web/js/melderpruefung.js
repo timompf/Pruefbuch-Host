@@ -74,3 +74,9 @@ export function bemerkungsZeilen(M, E) {
   }
   return [...Z.values()].map(z => ({ ...z, wo: `MG ${z.mg} / Melder ${bereichText(z.nrn)}` })).sort((a, b) => a.mg - b.mg || Math.min(...a.nrn) - Math.min(...b.nrn));
 }
+/** Lage am Melder (Antwort vom 13.12.2026: „Doppelboden und ZB sind dasselbe“) – ältere Angabe „db“ gilt als ZB */
+export const LAGE = [['', '–'], ['zd', 'ZD Zwischendecke'], ['zb', 'ZB Zwischenboden']];
+export const lageWert = v => (v === 'db' ? 'zb' : v || '');
+export const lageText = v => lageWert(v).toUpperCase();
+/** Entwurf der Inbetriebnahme: Klick auf einen Bestandsmelder schaltet in Umbau → getauscht → zurück in den Bestand; neue und entfallende nicht (null) */
+export const naechsterEntwurf = st => ({ bestand: 'umbau', umbau: 'getauscht', getauscht: 'bestand' })[st] || null;
