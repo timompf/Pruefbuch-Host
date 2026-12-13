@@ -236,6 +236,27 @@ try:
             L.pruefe(pg.locator("dialog[open] #md-adr").count() == 0 and pg.locator("dialog[open] #md-notiz").count() == 1, "Dialog des Notiz-Markers ohne Feld Adresse/SN"); pg.locator("dialog[open] [data-zu]").first.click(); warte(pg, "!document.querySelector('dialog[open]')")
             pg.locator('#pl-svg [data-marker="%s"] .symbol' % mk).click(); pg.wait_for_selector("dialog[open]")
             L.pruefe(pg.locator("dialog[open] #md-adr").count() == 1, "Melder-Marker behält das Feld Adresse/SN"); pg.locator("dialog[open] [data-zu]").first.click(); warte(pg, "!document.querySelector('dialog[open]')")
+        if teil("adresse"):
+            # D5 – Adressen beim Setzen hochzählen, mit Max.-Adresse und Hinweis
+            PL = plan_anlegen(pg, "Plan Adressen"); pg.goto(U.host + "/#/plan/" + PL); pg.wait_for_selector("#pl-svg"); warte(pg, "document.querySelector('#pl-bild').naturalWidth > 0"); pg.wait_for_timeout(300)
+            pg.check("#pl-setzen"); pg.select_option("#pl-vtyp", "ORM"); pg.fill("#pl-vmg", "7"); pg.dispatch_event("#pl-vmg", "change"); pg.fill("#pl-vnr", "1"); pg.dispatch_event("#pl-vnr", "change")
+            L.pruefe(pg.locator("#pl-vadran").count() == 1 and pg.locator("#pl-vadr").count() == 1 and pg.locator("#pl-vadrmax").count() == 1, "Voreinstellungen Melder: Adresse zählen, nächste Adresse, Max.-Adresse")
+            pg.check("#pl-vadran"); pg.fill("#pl-vadr", "126"); pg.dispatch_event("#pl-vadr", "change"); pg.fill("#pl-vadrmax", "127"); pg.dispatch_event("#pl-vadrmax", "change")
+            L.pruefe("Adr. 126 / 127" in pg.inner_text("#pl-vsum"), "Zusammenfassung nennt nächste und Max.-Adresse", pg.inner_text("#pl-vsum"))
+            if not pg.locator("#pl-vdirekt").get_attribute("aria-checked") == "true": pg.check("#pl-vdirekt")
+            pg.evaluate("scrollTo(0, document.querySelector('#pl-svg').getBoundingClientRect().top + scrollY - 80)")
+            def setze(fx, n):
+                pg.evaluate("document.querySelectorAll('.toast').forEach(t => t.remove())"); bx = pg.locator("#pl-svg").bounding_box(); pg.mouse.click(bx["x"] + bx["width"] * fx, bx["y"] + bx["height"] * 0.4)
+                warte(pg, "document.querySelectorAll('#pl-svg .ebene-melder').length === %d" % n)
+            setze(0.2, 1); setze(0.35, 2); hin = pg.inner_text("body"); setze(0.5, 3)
+            A_ = {m["ref"]: m.get("adr", "") for m in liste(pg, "marker") if m.get("plan") == PL}
+            L.pruefe(A_ == {"7/1": "126", "7/2": "127", "7/3": ""}, "Adressen 126 und 127 vergeben, danach keine mehr", A_)
+            L.pruefe("Max.-Adresse 127 erreicht" in hin, "Hinweis beim Erreichen der Max.-Adresse", hin[-200:])
+            L.pruefe(pg.input_value("#pl-vadr") == "" and "Adr. – / 127" in pg.inner_text("#pl-vsum"), "die Zählung hält an, bis eine neue Startadresse eingetragen ist", [pg.input_value("#pl-vadr"), pg.inner_text("#pl-vsum")])
+            pg.fill("#pl-vadr", "10"); pg.dispatch_event("#pl-vadr", "change"); pg.uncheck("#pl-vdirekt"); bx = pg.locator("#pl-svg").bounding_box(); pg.mouse.click(bx["x"] + bx["width"] * 0.65, bx["y"] + bx["height"] * 0.4); pg.wait_for_selector("dialog[open] #mk-adr")
+            L.pruefe(pg.input_value("dialog[open] #mk-adr") == "10", "mit Rückfrage: die vorgeschlagene Adresse steht im Dialog und ist änderbar", pg.input_value("dialog[open] #mk-adr"))
+            pg.fill("dialog[open] #mk-adr", "20"); ok(pg); warte(pg, "!document.querySelector('dialog[open]')"); pg.wait_for_timeout(200)
+            L.pruefe(pg.input_value("#pl-vadr") == "21", "nach einer geänderten Adresse zählt es von dort weiter", pg.input_value("#pl-vadr"))
         L.pruefe(not pg.fehler, "keine Skriptfehler", pg.fehler)
         b.close()
 finally:

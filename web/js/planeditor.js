@@ -18,7 +18,7 @@ let KONTEXT = { melder: aid => F.melderVon(hol(aid)).map(m => ({ key: m.key, art
 export const kontextSetzen = k => { KONTEXT = { ...KONTEXT, ...k }; };
 const ZUSTAND = { r: 0.7, dunkel: 0, ebene: 'melder', setzen: false, mg: '', nurUngeprueft: false, eigeneAus: false, seite: 1, darstellung: 'symbol', aus: new Set(), vorgang: '',
   zoom: 1, zeigen: { nr: true, typ: false, notiz: false, adr: true }, mitte: null, adrHinweis: (() => { try { return localStorage.getItem('sb_adrHinweis') !== '0'; } catch (e) { return true; } })(),
-  vor: { typ: '', mg: '', nr: '', zaehlen: 'nr', zusatz: '', direkt: true },   // Voreinstellungen neuer Melder-Marker (Wunsch 11.12.2026)
+  vor: { typ: '', mg: '', nr: '', zaehlen: 'nr', zusatz: '', direkt: true, adrAn: false, adr: '', adrMax: '' },   // Voreinstellungen neuer Melder-Marker (Wunsch 11.12.2026)
   vorM: { art: 'schall', direkt: false } };   // Voreinstellungen neuer Messpunkte (Liste 12.12.2026): Messart; ohne Rückfrage oder Messwerte gleich eintragen
 const TYPGRUPPEN = () => F.melderTypGruppen().map(g => ({ ...g, werte: g.werte.map(([k, t]) => [k, `${k} – ${t}`]) }));
 const vorMText = () => `${ZUSTAND.vorM.art === 'stipa' ? 'STIPA' : 'Schallpegel'} · ${ZUSTAND.vorM.direkt ? 'ohne Rückfrage' : 'Messwerte eintragen'}`;
@@ -35,7 +35,7 @@ function messWerte(v, art) {
   return o;
 }
 const ZOOM = [1, 1.5, 2, 3, 4, 6, 8];
-const vorText = () => { const V = ZUSTAND.vor; return [V.typ || 'Typ fragen', V.mg && V.nr ? `${V.mg}/${V.nr}` : 'ohne MG/Nr.', { nr: 'Nr. + 1', mg: 'MG + 1', aus: '' }[V.zaehlen], V.direkt && V.typ ? 'ohne Rückfrage' : 'mit Rückfrage'].filter(Boolean).join(' · '); };
+const vorText = () => { const V = ZUSTAND.vor; return [V.typ || 'Typ fragen', V.mg && V.nr ? `${V.mg}/${V.nr}` : 'ohne MG/Nr.', { nr: 'Nr. + 1', mg: 'MG + 1', aus: '' }[V.zaehlen], V.adrAn ? `Adr. ${V.adr || '–'} / ${V.adrMax || '∞'}` : '', V.direkt && V.typ ? 'ohne Rückfrage' : 'mit Rückfrage'].filter(Boolean).join(' · '); };
 const zoomGrenze = z => Math.min(8, Math.max(1, Math.round(z * 100) / 100));
 
 /** Bibliothek: Liste der Pläne einer Anlage, Hochladen (PDF wird am Server in Seitenbilder gewandelt) */
@@ -103,6 +103,9 @@ export async function planAnsicht(el, planId, o = {}) {
       <label class="pw-feld">danach <select id="pl-vzaehlen" data-c="plVor" data-k="zaehlen">${[['nr', 'Nr. + 1'], ['mg', 'MG + 1'], ['aus', 'gleich lassen']].map(([k, t]) => `<option value="${k}" ${ZUSTAND.vor.zaehlen === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
       <label class="pw-feld">Zusatz <select id="pl-vzusatz" data-c="plVor" data-k="zusatz">${P.ZUSATZ.map(([k, t]) => `<option value="${k}" ${ZUSTAND.vor.zusatz === k ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
       <label class="pw-feld" title="Wie neue Melder-Marker gezeichnet werden">Darstellung <select id="pl-darstellung" data-c="plDarstellung">${Object.entries(P.DARSTELLUNG).map(([k, t]) => `<option value="${k}" ${ZUSTAND.darstellung === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+      <span class="pw-feld schalterreihe" id="pl-vadresse">${schalter('pl-vadran', 'plVorSchalter', ZUSTAND.vor.adrAn, 'Adresse zählen', 'Jeder neue Melder-Marker bekommt die nächste Adresse; bei der Max.-Adresse erscheint ein Hinweis', 'data-k="adrAn"')}
+        <label class="pw-feld">nächste <input id="pl-vadr" size="5" maxlength="6" inputmode="numeric" value="${esc(ZUSTAND.vor.adr)}" data-c="plVor" data-k="adr" title="Adresse des nächsten Melder-Markers (nur Ziffern)"></label>
+        <label class="pw-feld">Max. <input id="pl-vadrmax" size="5" maxlength="6" inputmode="numeric" value="${esc(ZUSTAND.vor.adrMax)}" data-c="plVor" data-k="adrMax" title="höchste Adresse (z. B. 127 je Ring); beim Erreichen erscheint ein Hinweis"></label></span>
       ${schalter('pl-vdirekt', 'plVorSchalter', ZUSTAND.vor.direkt, 'ohne Rückfrage setzen', 'Mit Meldertyp: Antippen setzt den Marker sofort mit diesen Angaben', 'data-k="direkt"')}</div></details>
       <details id="pl-vmess" class="planvor" ${ebArt === 'messpunkt' ? '' : 'hidden'} ${(ZUSTAND.vorMOffen ?? innerWidth > 700) ? 'open' : ''}><summary>Voreinstellungen Messpunkte <b id="pl-vmsum">${esc(vorMText())}</b></summary><div class="planvor-felder">
       <label class="pw-feld">Messart <select id="pl-vmart" data-c="plVorM" data-k="art">${Object.entries(P.MESSARTEN).map(([k, t]) => `<option value="${k}" ${ZUSTAND.vorM.art === k ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
@@ -213,17 +216,23 @@ async function markerNeu(planId, x, y) {
   let DT = [];
   if (art === 'datei') { try { DT = ((await dateienListe(p.anlage)).liste || []).filter(f => f.kat !== 'Plan'); } catch (e) { toast('Dateien lassen sich nur mit Verbindung zum Server wählen.', 'fehler'); return; } }
   const V = ZUSTAND.vor;
+  /** Adresse für den nächsten Melder-Marker, wenn gezählt wird ('' = keine: Zählung aus, leer, nicht numerisch oder Max.-Adresse überschritten) */
+  const adrVorschlag = () => V.adrAn ? P.adrWeiter({ naechste: V.adr, max: V.adrMax }).adr : '';
   /** Melder-Marker bilden und speichern; der Melder muss noch nicht angelegt sein (Wunsch 11.12.2026). Danach MG oder Nr. weiterzählen. */
   const melderSetzen = v => {
-    const ref = P.meldeRef(v.mg, v.nr);
+    const ref = P.meldeRef(v.mg, v.nr), adr = P.adrPruefen(v.adr);
     if (ref && markerVon(planId).some(m => m.ref === ref && (m.art || m.ebene) === 'melder')) throw new Error(`Für Melder ${ref} liegt schon ein Marker auf diesem Plan – verschiebe ihn statt einen zweiten zu setzen.`);
-    const m = P.markerBilden({ plan: planId, anlage: p.anlage, seite: ZUSTAND.seite, x, y, ebene, darstellung: ZUSTAND.darstellung, typ: v.typ, zusatz: v.zusatz, notiz: v.notiz, adr: v.adr, ref, von: S.benutzer.name }, art);
+    const m = P.markerBilden({ plan: planId, anlage: p.anlage, seite: ZUSTAND.seite, x, y, ebene, darstellung: ZUSTAND.darstellung, typ: v.typ, zusatz: v.zusatz, notiz: v.notiz, adr, ref, von: S.benutzer.name }, art);
     const id = speichere('marker', null, m); adrMelden(id);
     Object.assign(V, P.weiterzaehlen({ mg: v.mg, nr: v.nr }, V.zaehlen), { typ: v.typ, zusatz: v.zusatz || '' });
+    if (V.adrAn) {   // Adressen hochzählen (Liste 13.12.2026): von der vergebenen Adresse aus weiter; bei der Max.-Adresse Hinweis, danach hält die Zählung an
+      const z = P.adrWeiter({ naechste: adr || V.adr, max: V.adrMax });
+      if (adr && !z.aus) { V.adr = z.naechste; if (z.erreicht) toast(`Max.-Adresse ${V.adrMax} erreicht – weitere Marker bekommen keine Adresse, bis eine neue Startadresse eingetragen ist.`); }
+    }
     return id;
   };
   if (art === 'melder' && V.direkt && V.typ) {
-    try { melderSetzen({ ...V, notiz: '' }); } catch (e) { toast(e.message, 'fehler'); return; }
+    try { melderSetzen({ ...V, notiz: '', adr: adrVorschlag() }); } catch (e) { toast(e.message, 'fehler'); return; }
     UI.neuZeichnen(); return;
   }
   if (art === 'messpunkt') return messpunktNeu(p, planId, x, y, ebene);
@@ -231,7 +240,7 @@ async function markerNeu(planId, x, y) {
     : art === 'mangel' ? [['ref', 'Mangel', 'wahl', { werte: MA.map(m => [m.id, `${F.mangelOrt(m)}: ${m.text}`]), pflicht: true }], ['notiz', 'Notiz', 'text', { max: 200 }]]
     : art === 'datei' ? [['ref', 'Foto / Dokument', 'wahl', { werte: DT.map(f => [f.id, `${f.name} (${f.kat || ''})`]), pflicht: true }]]
     : art === 'frei' ? [['notiz', 'Text', 'text', { pflicht: true, max: 80 }]]
-    : art === 'melder' ? [['mg', 'Meldegruppe', 'zahl', { std: V.mg, hilfe: 'leer lassen = Marker ohne Melder' }], ['nr', 'Meldernummer', 'zahl', { std: V.nr }], ['typ', 'Vorgesehener Meldertyp', 'wahl', { gruppen: TYPGRUPPEN(), pflicht: true, std: V.typ }], ['zusatz', 'Zusatz', 'wahl', { werte: P.ZUSATZ.slice(1), std: V.zusatz }], ['adr', 'Adresse/SN', 'text', { max: 6, hilfe: 'höchstens 6 Zeichen' }], ['notiz', 'Notiz', 'text', { max: 200 }]]
+    : art === 'melder' ? [['mg', 'Meldegruppe', 'zahl', { std: V.mg, hilfe: 'leer lassen = Marker ohne Melder' }], ['nr', 'Meldernummer', 'zahl', { std: V.nr }], ['typ', 'Vorgesehener Meldertyp', 'wahl', { gruppen: TYPGRUPPEN(), pflicht: true, std: V.typ }], ['zusatz', 'Zusatz', 'wahl', { werte: P.ZUSATZ.slice(1), std: V.zusatz }], ['adr', 'Adresse/SN', 'text', { max: 6, std: adrVorschlag(), hilfe: V.adrAn ? `höchstens 6 Zeichen · gezählt wird bis ${V.adrMax || 'ohne Grenze'}` : 'höchstens 6 Zeichen' }], ['notiz', 'Notiz', 'text', { max: 200 }]]
     : [['notiz', 'Notiz', 'textlang', { pflicht: true }]];
   const ok = await dialog(`${eb.name || P.EBENENARTEN[art]}: Marker setzen`, `<div class="raster">${felder(F_, {}, 'mk-')}</div>`, {
     beiOk: d => {
