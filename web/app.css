@@ -869,3 +869,28 @@ dialog.planpopup{width:min(1500px,96vw);max-width:96vw}dialog.planpopup .dlg-inh
 /* To-Do 13.12.2026 (Bilder „einstellungen 1 / 2“): Symbol-Einstellungen im festen Raster – die Vorschau hat eine feste Breite, die Listen rücken nicht, wenn ein Symbol mit längerem Namen gewählt wird */
 #le-s .hed{grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) 12rem}#le-s .le-symbild{width:12rem;min-width:0;max-width:none;box-sizing:border-box;min-height:9.5rem;text-align:center}
 @media (max-width:700px){#le-s .hed{grid-template-columns:1fr}#le-s .le-symbild{width:auto}}
+/* Gruppenkopf der Melder-Matrix als festes Raster (Auftraggeber 13.12.2026, 19:59): MG über dem Text · Typ / geprüft-von / Ring · Schaltflächen untereinander; jede Gruppe gleich hoch und gleich breit */
+.melder-matrix.raster{--mkc:0px;--mka:7.4rem;--mki:3.3rem;--mkb:3.4rem;--mkb2:0px;--mkr:20px;--mk:calc(var(--mkc) + var(--mka) + var(--mki) + var(--mkb) + var(--mkb2) + 34px)}
+#at-matrix.raster:has(.mkopf.mc){--mkc:26px}.melder-matrix.raster:has(.mkopf.kb2){--mkb2:calc(3.4rem + 6px)}
+:is(#pr-matrix,#ip-matrix,#ia-matrix,#at-matrix,.melder-matrix).raster>.mzeile>.mkopf{display:grid;grid-template-columns:[c] var(--mkc) [a] var(--mka) [i] var(--mki) [b] var(--mkb) [b2] var(--mkb2);grid-template-rows:repeat(3,var(--mkr));gap:0 6px;align-items:center;align-content:center;box-sizing:border-box;width:var(--mk);height:calc(3 * var(--mkr) + 8px);padding:4px 8px;overflow:hidden}
+:is(#at-matrix,.melder-matrix).raster>.mzeile>.mkopf:not(.mc){grid-template-columns:[c a] var(--mka) [i] var(--mki) [b] var(--mkb) [b2] var(--mkb2)}
+.melder-matrix.raster:not(:has(.mkopf.kb2))>.mzeile>.mkopf{grid-template-columns:[c a] var(--mka) [i] var(--mki) [b b2] var(--mkb)}
+#at-matrix.raster:has(.mkopf.mc)>.mzeile>.mkopf{grid-template-columns:[c] 20px [a] var(--mka) [i] var(--mki) [b b2] var(--mkb)}
+.melder-matrix.raster>.mzeile>.mkopf>input[type=checkbox]{grid-column:c;grid-row:1/4;align-self:center;margin:0}
+:is(#ia-matrix,.melder-matrix).raster>.mzeile>.mkopf>b{grid-column:a;grid-row:1;justify-self:start;box-sizing:border-box;height:var(--mkr);min-width:2.9rem;max-width:100%;padding:0 6px;line-height:calc(var(--mkr) - 2px);font-size:.82rem;overflow:hidden;text-overflow:ellipsis}
+:is(#ia-matrix,.melder-matrix).raster>.mzeile>.mkopf>small{grid-column:a;grid-row:2/4;flex:none;align-self:center;min-width:0;max-height:calc(2 * var(--mkr));white-space:normal;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;font-size:.76rem;line-height:1.2}
+:is(#ia-matrix,.melder-matrix).raster>.mzeile>.mkopf.mm>small{grid-row:3;display:block;white-space:nowrap;text-overflow:ellipsis;max-height:var(--mkr)}
+.melder-matrix.raster .mkopf>.mmarken{grid-column:a;grid-row:2;display:flex;gap:4px;min-width:0;overflow:hidden;height:var(--mkr);align-items:center}.melder-matrix.raster .mkopf>.mmarken>.marke{flex:none;font-size:.68rem;line-height:1.2;padding:1px 5px}
+.melder-matrix.raster .minfo{grid-column:i;grid-row:1/4;display:grid;grid-template-rows:repeat(3,var(--mkr));align-items:center;min-width:0;font-size:.74rem;line-height:1;color:var(--mut);font-variant-numeric:tabular-nums;text-align:center}
+.melder-matrix.raster .minfo>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.melder-matrix.raster .minfo>[data-i="typ"]{font-weight:700;color:var(--text)}
+:is(#ia-matrix,.melder-matrix).raster>.mzeile>.mkopf>.b{grid-column:b;grid-row:1/3;align-self:start;justify-self:stretch;box-sizing:border-box;min-width:0;width:auto;height:26px;min-height:0;padding:0 2px;font-size:.78rem;line-height:1;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;overflow:hidden;letter-spacing:0;margin:0}
+:is(#ia-matrix,.melder-matrix).raster>.mzeile>.mkopf>.b[data-kp$="1"]{grid-row:2/4;align-self:end}
+:is(#ia-matrix,.melder-matrix).raster>.mzeile>.mkopf>.b[data-kp^="1"]{grid-column:b2}
+.melder-matrix.raster>.mzeile{height:calc(3 * var(--mkr) + 8px);box-sizing:content-box}.melder-matrix.raster>.mzeile>.mzellen{align-self:center}
+.melder-matrix.raster>.mxkopfz .mkopf{display:flex;gap:8px;align-items:center;width:var(--mk);box-sizing:border-box}.melder-matrix.raster .minfo-k{font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.melder-matrix.raster .mrechts:empty{padding:0;box-shadow:none}
+.melder-matrix.raster.ziehbar .mzellen{cursor:grab}.melder-matrix.raster.zieht,.melder-matrix.raster.zieht *{cursor:grabbing!important;user-select:none}
+@media (max-width:820px){.melder-matrix.raster{--mkr:24px;--mkb:4rem}.melder-matrix.raster>.mzeile{height:auto}
+  :is(#pr-matrix,#ip-matrix,#ia-matrix,#at-matrix,.melder-matrix).raster>.mzeile>.mkopf{width:calc(100vw - 2.6rem);justify-content:start}
+  :is(#ia-matrix,.melder-matrix).raster>.mzeile>.mkopf>.b{height:34px}}
+#at-matrix .mzeile.gewaehlt>.mkopf>b,#at-matrix .mzeile.gewaehlt>.mkopf>small,#at-matrix .mzeile.gewaehlt>.mkopf .minfo>span{color:#222}#at-matrix .mzeile.gewaehlt>.mkopf>b{border-color:#8a6a45}
