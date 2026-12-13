@@ -18,7 +18,8 @@ const REITER = [['uebersicht', 'Übersicht'], ['technik', 'Anlagentechnik'], ['p
   ['vorgaenge', 'Vorgänge'], ['dokumente', 'Dokumente'], ['ereignisse', 'Ereignisse']];      // Vorgänge = Notizen, Aufträge, Einsätze (seit 1.5.4 ein Reiter)
 let AID = '';
 
-export function anlageAnsicht(el, id, reiter, unter) {
+/** eigen: (c, a) => … zeichnet statt des Reiters einen eigenen Inhalt in den Rahmen der Anlage (Plan, Blockschaltbild, Dokument – Liste 13.12.2026) */
+export function anlageAnsicht(el, id, reiter, unter, eigen = null) {
   const a = hol(id);
   if (!a) { el.innerHTML = '<h1>Anlage nicht gefunden</h1><p><a href="#/">Zur Übersicht</a></p>'; return; }
   AID = id;
@@ -34,6 +35,7 @@ export function anlageAnsicht(el, id, reiter, unter) {
     <div class="seitenlayout"><nav class="seitenmenue" aria-label="Bereiche der Anlage">${reiterListe.map(([k, n]) => `<a href="#/anlage/${id}/${k}" class="${k === reiter ? 'aktiv' : ''}">${n}${k === 'maengel' && mg ? ` <span class="marke rot">${mg}</span>` : ''}</a>`).join('')}</nav>
     <section class="inhalt" id="ainhalt"></section></div>`;
   const c = $('#ainhalt');
+  if (eigen) return eigen(c, a);
   ({ uebersicht, technik, pruefungen, maengel, termine, vorgaenge, dokumente, ereignisse, plaene: (c2, a2) => import('./planeditor.js').then(m => { m.kontextSetzen({ melder: aid => F.melderVon(hol(aid)).map(x => ({ key: x.key, art: x.art, ort: x.ort })), geprueft: aid => new Set(F.jahresStand(aid, +heute().slice(0, 4)).keys()) }); m.planBibliothek(c2, a2.id, { rueck: `#/anlage/${a2.id}/plaene` }); }) }[reiter] || uebersicht)(c, a, unter);
 }
 
