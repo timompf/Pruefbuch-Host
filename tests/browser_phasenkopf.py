@@ -19,7 +19,7 @@ U = aufbauen(weitere=(
     {"id": "m91", "art": "mangel", "basis": 0, "felder": {"anlage": "a1", "vorgang": "e92", "text": "Melder fehlt", "status": "offen"}},
     {"id": "t91", "art": "termin", "basis": 0, "felder": {"anlage": "a1", "auftrag": "au9", "vorgang": "e92", "art": "Montage", "datum": "2099-12-05", "zeit": "08:00"}},
 ))
-hoehe = lambda pg, sel: pg.locator(sel).bounding_box()["height"]
+hoehe = lambda pg, sel: pg.locator(sel).evaluate("e => e.getBoundingClientRect().height")   # wartet, bis das Element (nach dem Neuzeichnen) wieder da ist – bounding_box() lieferte unter Last None
 try:
     with sync_playwright() as p:
         b, pg = browser(U, p, breite=1280)
@@ -33,7 +33,7 @@ try:
             pg.click("#ph-abschnitte details.mehr summary"); pg.click('#ph-abschnitte details.mehr a[data-abschnitt="maengel"]')
             warte(pg, "location.hash.endsWith('/maengel') && !!document.querySelector('#ph-maengel')")
             L.pruefe(pg.locator("#ph-abschnitte a.aktiv").inner_text() == "Mängel" and pg.locator("#ph-abschnitte details.mehr[open]").count() == 0, "Abschnitt aus „Mehr“: sichtbar aktiv, Menü zu")
-            pg.goto(U.host + "/#/auftrag/au9/phase-p96"); pg.wait_for_selector(".phasenkopf")
+            pg.goto(U.host + "/#/auftrag/au9/phase-p96"); warte(pg, "(document.querySelector('.phasenkopf h2') || {}).innerText?.startsWith('Inbetriebnahme') && !!document.querySelector('#ph-abschnitte')")   # gleiche Seite: auf den neuen Kopf warten, nicht auf den alten (wackelte unter Last)
             L.pruefe(hoehe(pg, "#ph-abschnitte") < 50, "IBN: Abschnittsleiste einzeilig", hoehe(pg, "#ph-abschnitte"))
             L.pruefe("TAB" in pg.inner_text(".phasenkopf") and "Stadt Hannover" in pg.inner_text(".phasenkopf"), "IBN-Kopf nennt die geltende TAB")
         if TEIL in ("alle", "ibn"):
