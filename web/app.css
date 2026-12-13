@@ -757,3 +757,23 @@ fieldset.gs-reihe{margin-bottom:10px;flex-direction:row;justify-content:flex-sta
 .gwchip.an{border-color:var(--akzent);background:var(--akzent);color:var(--akzent-t)}.gwchip.fehlt{border-style:dashed}.gwchip:focus-visible{outline:2px solid var(--akzent);outline-offset:2px}
 .gw-reihe,.ih-nur{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}.gw-vb{display:inline-flex;gap:8px;align-items:center;flex-wrap:nowrap}.gw-reihe label,.ih-nur label{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}.gw-vb input:not([type=radio]){width:4.2rem;min-width:0}
 .gruppenwahl .leer{margin:0}.ab-frage{margin:8px 0 4px}.planrev{font-variant-numeric:tabular-nums}
+/* Melderprüfung (Auftrag 13.12.2026): Zelle mit dem Symbol des Meldertyps, Filter über der Matrix, Zusammenfassungen darunter, Menü */
+.melder-matrix .mz{width:46px;height:50px;padding:2px;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:0;position:relative}
+.melder-matrix .mz[hidden],.melder-matrix .mzeile[hidden]{display:none}
+.mzs{display:flex;align-items:center;justify-content:center;height:28px;border-radius:3px;background:#fff;color:#111;flex:none}.mzs svg{width:24px;height:24px;display:block}
+.mzn{flex:1;display:flex;align-items:center;justify-content:center;gap:3px;font:600 .74rem system-ui;line-height:1;font-variant-numeric:tabular-nums}.mzn i{font-style:normal;font-weight:700}
+.mz.mit-bem::after{content:"";position:absolute;top:-3px;right:-3px;width:9px;height:9px;border-radius:50%;background:var(--gelb,#e0a800);border:1.5px solid var(--flaeche)}
+.legende .mz.mit-bem{position:relative}
+.mkopf .b[data-gm]{min-width:2.2rem;font-weight:700;letter-spacing:.05em}
+.mxfilter{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}.mxfilter input[type=search]{flex:1 1 20rem;min-width:0;width:auto}.mxfilter select{flex:0 1 12.5rem;width:12.5rem;min-width:0}.mxfilter .b{flex:none}
+.legende .lg{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}.mx-name{display:flex;align-items:flex-start;gap:6px}.mx-name .mx-sym{flex:none;margin:0}
+@media (max-width:700px){.mxfilter input[type=search]{flex-basis:100%}.mxfilter select{flex:1 1 9rem;width:auto}}
+.mx-auswertung{margin-top:14px}.mx-auswertung h3{margin:0 0 8px}.mx-tabellen{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start}.mx-tabellen>.tabelle-rahmen{flex:2 1 28rem;min-width:0}.mx-tabellen>.tabelle-rahmen:first-child{flex:3 1 38rem}table.mx-tab thead th{white-space:normal;vertical-align:bottom;line-height:1.2}
+table.mx-tab caption{text-align:left;font-weight:600;padding:6px 8px;color:var(--mut)}table.mx-tab th.zahl{text-align:right}table.mx-tab td.zahl.rot{color:var(--rot);font-weight:700}table.mx-tab td.zahl.offen{font-weight:700}
+table.mx-tab tr.summe td{border-top:2px solid var(--linie);font-weight:700}
+.mx-sym{width:22px;height:22px;vertical-align:middle;margin-right:6px;background:#fff;color:#111;border-radius:3px}
+.kontextmenue{max-width:min(22rem,calc(100vw - 16px));max-height:calc(100vh - 16px);overflow-y:auto}.kontextmenue .kopf{padding:4px 12px}.kontextmenue .bem{padding:0 12px 4px;overflow-wrap:anywhere}
+.kontextmenue hr{border:0;border-top:1px solid var(--linie);margin:4px 0;width:100%}.kontextmenue button:disabled{color:var(--mut);cursor:default}.kontextmenue button:disabled:hover{background:none}
+.kontextmenue button[aria-checked=true]{font-weight:700;background:var(--akzent-h)}.kontextmenue button:focus-visible{outline:2px solid var(--akzent);outline-offset:-2px}
+@media (max-width:820px){.melder-matrix .mz{width:48px;height:52px}.kontextmenue button{padding:11px 12px}}
+table.mx-tab.karten>caption{display:block;padding-left:2px}table.mx-tab.mx-ring.karten>tbody>tr:not(.summe)>td:first-child::before{content:"Primärleitung ";font-weight:400;color:var(--mut)}

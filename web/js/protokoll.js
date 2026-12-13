@@ -1,6 +1,7 @@
 // BMA Servicebuch – Protokolle zum Drucken bzw. Speichern als PDF (Wartung/Inspektion, Inbetriebnahme, Einsatz, Steuermatrix)
 // Die Fassung beim Abschließen wird im Datensatz gespeichert und danach unverändert angezeigt.
 import * as ZF from './zusammenfassung.js';
+import * as MP from './melderpruefung.js';
 import { esc, de, komma, zahl, bereiche } from './kern.js';
 import { hol, liste } from './speicher.js';
 import * as F from './fach.js';
@@ -86,6 +87,7 @@ export function pruefungHtml(p) {
     h += `<h2>Melderprüfung</h2><p>${z.ok} geprüft · ${z.mangel} mit Mangel · ${z.np} nicht prüfpflichtig · ${z.pnm} Prüfen nicht möglich · ${alle.length} Melder gesamt${quelle ? ` · davon ${quelle} aus Schnittstelle/Ereignisspeicher übernommen` : ''}</p>
       ${vollOk.length ? `<p class="mg-voll">Alle Melder geprüft, ohne Mangel: Meldegruppen ${esc(ZF.bereichText(vollOk))} (${vollOk.length} ${vollOk.length === 1 ? 'Gruppe' : 'Gruppen'}).</p>` : ''}
       ${proGruppe ? `<table><tr><th>Gruppe</th><th>Text</th><th>Geprüfte Melder</th><th>Mangel</th></tr>${proGruppe}</table>` : ''}
+      ${melderBemerkungen(alle, E)}
       <p>${offen.length ? `Im Jahr ${p.jahr} noch nicht geprüft: ${esc(Object.entries(offen.reduce((o, m) => { (o[m.mg] = o[m.mg] || []).push(m.nr); return o; }, {})).map(([mg, l]) => `MG ${mg}: ${bereiche(l)}`).join('; '))}` : `Alle Melder sind im Jahr ${p.jahr} geprüft.`}</p>
       ${p.abgleich ? `<p class="mut">Ereignisabgleich: ${p.abgleich.zahl.ok} bestätigt, ${p.abgleich.zahl.fehlt} ohne Ereignis, ${p.abgleich.zahl.zeit} mit abweichender Zeit, ${p.abgleich.zahl.extra} nur im Ereignisspeicher (${p.abgleich.ereignisse} Ereignisse).</p>` : ''}
       ${p.kette ? `<p class="mut">Prüfsumme der Melderreihenfolge (SHA-256): ${esc(p.kette.slice(0, 32))}…</p>` : ''}`;
@@ -129,6 +131,11 @@ function altHtml(p, a) {
 // ---------------------------------------------------------------- Inbetriebnahme
 /** Abschnitte, die Module dem IBN-Protokoll vor dem Ergebnis hinzufügen: (p, a) => HTML */
 export const IBN_ZUSATZ = [];
+/** Auftrag 13.12.2026: Bemerkungen zu Meldern und alle „Prüfen nicht möglich“ / „nicht prüfpflichtig“ als Tabelle */
+function melderBemerkungen(M, E) {
+  const Z = MP.bemerkungsZeilen(M, E);
+  return Z.length ? `<table class="melder-bem"><tr><th style="width:28%">Melder</th><th style="width:24%">Ergebnis</th><th>Bemerkung</th></tr>${Z.map(z => `<tr><td>${esc(z.wo)}</td><td class="${z.e === 'mangel' ? 'rot' : ''}">${esc(z.ergebnis)}</td><td>${esc(z.bem)}</td></tr>`).join('')}</table>` : '';
+}
 export function ibnHtml(p) {
   const a = hol(p.anlage) || {}, K0 = F.KAT.ibn[a.typ] || F.KAT.ibn.ALLG, K = a.typ && !F.notstromDa(a) ? { ...K0, abschnitte: K0.abschnitte.filter(s => s.liste !== 'netzteile') } : K0;
   if (p.importiert) return altHtml(p, a);
@@ -159,6 +166,8 @@ export function ibnHtml(p) {
   const M = (p.neueMaengel || []).map(hol).filter(Boolean);
   const vermerke = protokollText(notizenAusPruefung(p)), bemerk = [p.bem, vermerke].filter(x => String(x || '').trim()).join('\n');
   h += IBN_ZUSATZ.map(f => f(p, a)).join('');
+  if (F.typInfo(a.typ || '')?.melder) { const E = {}; for (const [kk, v] of Object.entries(p)) if (kk.startsWith('m_') && v) for (const [nr, e] of Object.entries(v)) E[`${kk.slice(2)}/${nr}`] = e;
+    const t = melderBemerkungen(Object.keys(E).map(k => ({ key: k, mg: +k.split('/')[0], nr: +k.split('/')[1] })).sort((x, y) => x.mg - y.mg || x.nr - y.nr), E); if (t) h += `<h2>Prüfung der Melder – Bemerkungen</h2>${t}`; }
   h += `<h2>Ergebnis</h2><p><b>${esc(p.ergebnis || '–')}</b></p>${bemerk ? `<h3>Bemerkungen</h3><p>${esc(bemerk).replace(/\n/g, '<br>')}</p>` : ''}${M.length ? `<h3>Angelegte Mängel</h3><ul>${M.map(m => `<li>${esc(m.text)}</li>`).join('')}</ul>` : ''}`;
   h += sigs(p.unterschriften || {}, [['techniker', 'Errichter / Techniker'], ['betreiber', 'Betreiber']]);
   return seite(`${mt ? 'Meldertausch' : 'Inbetriebnahme'} ${a.bez || ''} ${de(p.datum)}`, h);
