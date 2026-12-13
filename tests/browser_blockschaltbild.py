@@ -17,7 +17,7 @@ try:
         pg.goto(U.host + "/#/anlage/a1"); pid = ibn_starten(pg)
         pg.click('[data-reiter="anlage"]'); pg.click('[data-a="iaImport"]')
         pg.set_input_files("dialog[open] #mi-datei", os.path.join(HIER, "beispieldaten", "hekatron_subscriberdata.csv")); pg.wait_for_selector("#mi-ibn"); ok(pg)
-        pg.wait_for_selector("#ringliste"); pr = hol(pg, pid)
+        pg.click('#ia-reiter [data-r="ringe"]'); pg.wait_for_selector("#ringliste"); pr = hol(pg, pid)   # seit der Liste vom 12.12.2026 ein eigener Reiter
         rings = [k for k in pr if k.startswith("tn_")]
         L.pruefe(len(rings) == 6 and len(pr["tn_1_1"]) == 74, "Teilnehmer je Ring in der IBN (6 Ringe, Ring 1 mit 74)", rings)
         # Ringliste: verschieben und stapeln
@@ -28,9 +28,26 @@ try:
         pg.locator('#ringliste details[data-feld="tn_1_1"] [data-a="rlStapeln"]').first.click(); pg.wait_for_timeout(200)
         L.pruefe(len(hol(pg, pid)["tn_1_1"]) == 73 and hol(pg, pid)["tn_1_1"][0].get("stapel"), "Stapeln nur auf Klick (zwei Teilnehmer an einer Position)")
         # Blockschaltbild erzeugen
-        pg.click('[data-reiter="dokumentation"]'); pg.click('#dk-bsb [data-art="anlage"]'); pg.wait_for_selector("dialog[open] #bo-cat7")
+        pg.click('[data-reiter="dokumentation"]'); pg.click('#dk-bsb [data-art="zentrale"]'); pg.wait_for_selector("dialog[open] #bo-cat7")
         L.pruefe(pg.locator("dialog[open] #bo-fibs").count() == 1 and pg.input_value("dialog[open] #bo-fibs") == "gruppe" and pg.locator('dialog[open] #bo-fibs option[value="einzeln"]').count() == 1, "Erzeugen: FIBS wahlweise als Gruppe oder einzeln (Rückmeldung 11.12.)"); ok(pg)
-        warte(pg, "location.hash.startsWith('#/dokument/')"); did = pg.evaluate("location.hash.split('/')[2]"); pg.wait_for_selector("#bsb-svg svg")
+        warte(pg, "location.hash.startsWith('#/dokument/')"); zid = pg.evaluate("location.hash.split('/')[2]"); pg.wait_for_selector("#bsb-svg svg")
+        # Liste 12.12.2026: zwei Dokumente – Zentrale/Peripherie und Ringe
+        dz = hol(pg, zid); L.pruefe(dz["titel"] == "Blockschaltbild Zentrale/Peripherie" and dz["bild"].get("teil") == "allgemein" and pg.locator("#bsb-svg .ringname").count() == 0 and pg.locator('#bsb-svg .geraet[data-id="FSD"]').count() == 1, "Blockschaltbild Zentrale/Peripherie: nur die Blätter „Allgemein“", dz["titel"])
+        pg.go_back(); pg.wait_for_selector("#dk-bsb"); pg.click('#dk-bsb [data-art="ringe"]'); warte(pg, "location.hash.startsWith('#/dokument/') && !location.hash.includes('%s')" % zid); rid = pg.evaluate("location.hash.split('/')[2]"); pg.wait_for_selector("#bsb-svg .ringname")
+        dr = hol(pg, rid); L.pruefe(dr["titel"] == "Blockschaltbild Ringe" and dr["bild"].get("teil") == "ringe" and pg.locator('#bsb-svg .geraet[data-id="FSD"]').count() == 0 and pg.locator("dialog[open]").count() == 0, "Blockschaltbild Ringe: ohne Rückfrage, nur Ringblätter", dr["titel"])
+        L.pruefe(pg.locator('[data-a="bsbRingeNeu"]').count() == 1 and pg.locator('[data-a="bsbGeraet"]').count() == 0 and pg.locator("#bsb-editor details").count() == 0, "Editor der Ringe: „Ringdaten neu einlesen“, keine Knöpfe und Kabelliste der Peripherie")
+        r0 = dr["bild"]["ringe"][0]; t0 = r0["teilnehmer"][1]
+        pg.locator('#bsb-svg .geraet[data-id="%s"]' % t0).dispatch_event("click"); pg.wait_for_selector('dialog[open] button[value="spaeter"]'); pg.click('dialog[open] button[value="spaeter"]'); warte(pg, "!document.querySelector('dialog[open]')")
+        L.pruefe(hol(pg, rid)["bild"]["ringe"][0]["teilnehmer"][2] == t0, "Ringteilnehmer über sein Menü eine Stelle später")
+        pg.locator('#bsb-svg .geraet[data-id="%s"]' % t0).dispatch_event("click"); pg.wait_for_selector("dialog[open] #bg-symbol"); pg.select_option("dialog[open] #bg-symbol", "DKM"); pg.fill("dialog[open] #bg-aus", "Sirene Halle"); ok(pg); warte(pg, "!document.querySelector('dialog[open]')")
+        pg.click('[data-a="bsbRingeNeu"]'); pg.wait_for_selector("dialog[open]"); L.pruefe("0 neu, 0 entfallen" in pg.inner_text("dialog[open]"), "Ringdaten neu einlesen: Rückfrage nennt neue und entfallene Teilnehmer", pg.inner_text("dialog[open]")[:160]); ok(pg); warte(pg, "!document.querySelector('dialog[open]')")
+        dn = hol(pg, rid)["bild"]; tn = [k for k in dn["knoten"] if k["id"] == t0][0]
+        L.pruefe(dn["ringe"][0]["teilnehmer"][1] == t0 and tn.get("symbol") == "DKM" and tn["ports"][0]["text"] == "Sirene Halle", "neu eingelesen: Reihenfolge wieder wie in der Ringliste, Symbol und Ausgang von Hand bleiben", tn)
+        html = pg.evaluate("async id => { const M = await import('./js/dokumenteditor.js'), S = await import('./js/speicher.js'); return M.dokHtml(S.hol(id)); }", rid)
+        L.pruefe("dokkopf" not in html.split("</style>")[1] and "dokfuss" not in html.split("</style>")[1] and "<table" not in html.split("</style>")[1] and html.count("svgblock blatt") == len(hol(pg, rid)["bloecke"]), "Druck des Blockschaltbilds: nur die Blätter, ohne Kopfleiste, Fuß und Tabellen")
+        # bisheriger Aufbau (beide Teile in einem Dokument, bis 1.11.0) für die folgenden Prüfungen
+        did = pg.evaluate("async pid => { const S = await import('./js/speicher.js'), M = await import('./js/bsbeditor.js'), D = await import('./js/dokumenteditor.js'); const p = S.hol(pid), a = S.hol(p.anlage); return M.bsbErzeugen(a, p, D.kopfVon(a), 'anlage', { fibs: 'gruppe' }); }", pid)
+        pg.goto(U.host + "/#/dokument/" + did); pg.wait_for_selector("#bsb-svg svg")
         n = pg.locator("#bsb-svg .geraet").count(); L.pruefe(n > 200, "jedes Gerät einzeln gezeichnet", n)
         bild = lambda: hol(pg, did)["bild"]
         kante = lambda kid: [x for x in bild()["kanten"] if x["id"] == kid][0]
@@ -79,7 +96,7 @@ try:
         expect(pg.locator("dialog[open] .fehler")).to_contain_text("nicht mehr angeschlossen"); L.gut("Umführen, das die ÜG ohne Kabel ließe, wird abgelehnt"); pg.click("dialog[open] [data-zu]")
         nk = len(bild()["kanten"]); pg.click('[data-a="bsbKabel"]'); pg.wait_for_selector("dialog[open] #bn2-von"); pg.select_option("dialog[open] #bn2-von", "FSE"); pg.select_option("dialog[open] #bn2-nach", "FSD"); pg.fill("dialog[open] #bn2-kabel", "J-Y(St)Y 2×2×0,8"); pg.fill("dialog[open] #bn2-text", "Blitzleuchte"); ok(pg); pg.wait_for_timeout(300)
         quer = [x for x in bild()["kanten"] if x["von"] == "FSE" and x["nach"] == "FSD"]
-        L.pruefe(len(bild()["kanten"]) == nk + 1 and len(quer) == 1 and "Blitzleuchte" in pg.locator('#bsb-svg .kante[data-id="%s"]' % quer[0]["id"]).inner_html(), "＋ Kabel: Querverbindung FSE–FSD gezeichnet")
+        L.pruefe(len(bild()["kanten"]) == nk + 1 and len(quer) == 1 and "Blitzleuchte" in pg.locator('#bsb-svg .kante[data-id="%s"]' % quer[0]["id"]).first.inner_html() and pg.locator('#bsb-svg .kante[data-id="%s"]' % quer[0]["id"]).count() in (1, 2), "＋ Kabel: Querverbindung FSE–FSD gezeichnet (geführt oder – wenn sie andere Leitungen kreuzen würde – an beiden Geräten abgekürzt)")
         klick(quer[0]["id"]); pg.wait_for_selector("dialog[open] #bk-von"); pg.click('dialog[open] button[value="weniger"]'); warte(pg, "!document.querySelector('dialog[open]')"); pg.wait_for_timeout(300)
         L.pruefe(len(bild()["kanten"]) == nk, "Querverbindung wieder entfernt")
         rk = [x for x in bild()["kanten"] if x.get("ring") == "1|2" and not x.get("rueck")][3]; klick(rk["id"])
@@ -150,9 +167,9 @@ try:
         pg.click('[data-a="bsbGeraet"]'); pg.fill("dialog[open] #bz-name", "Bedienfeld Pforte"); pg.select_option("dialog[open] #bz-symbol", "ABF"); ok(pg); pg.wait_for_timeout(300)
         abf = [x for x in hol(pg, did)["bild"]["knoten"] if x["name"] == "Bedienfeld Pforte"][0]
         L.pruefe(abf.get("symbol") == "ABF" and pg.locator('#bsb-svg .geraet[data-id="%s"] circle' % abf["id"]).count() == 2, "Gerät mit frei gewähltem BHE-Symbol (ABF – Abgesetztes Bedienfeld)", abf)
-        warte(pg, "document.querySelector('#dk-vorschau').contentDocument && document.querySelector('#dk-vorschau').contentDocument.querySelectorAll('.kachel').length === 3")
+        warte(pg, "document.querySelector('#dk-vorschau').contentDocument && document.querySelector('#dk-vorschau').contentDocument.querySelectorAll('.svgblock.blatt svg').length > 0")
         fr = pg.frame_locator("#dk-vorschau")
-        L.pruefe(fr.locator(".svgblock.blatt svg").count() == pg.locator("#bsb-svg svg.blatt").count() and "rotate(90" in fr.locator(".svgblock.blatt svg").first.inner_html() and fr.locator("table.kopfdaten").count() == 0, "Druck: je Blatt eine Seite, gedreht, ohne Kopfdaten-Tabelle (Schriftfeld)")
+        L.pruefe(fr.locator(".svgblock.blatt svg").count() == pg.locator("#bsb-svg svg.blatt").count() and "rotate(90" in fr.locator(".svgblock.blatt svg").first.inner_html() and fr.locator("table.kopfdaten").count() == 0 and fr.locator(".kachel, footer").count() == 0, "Druck: je Blatt eine Seite, gedreht, ohne Kopfdaten-Tabelle, Kopfleiste und Fuß (Schriftfeld)")
         # Bild im alten Aufbau (eine Zentrale für Ringe zweier Zentralen): wird umgestellt gezeigt und beim Bearbeiten so gespeichert (Review Important 3)
         alt = {"titel": "Blockschaltbild", "knoten": [{"id": "BMZ", "name": "Alt", "rolle": "zentrale"}, {"id": "t1", "rolle": "melder", "typ": "ORM", "mg": 1, "nr": 1, "ring": "1|101"}, {"id": "t2", "rolle": "melder", "typ": "ORM", "mg": 2, "nr": 1, "ring": "3|201"}],
                "kanten": [{"id": "k1", "von": "BMZ", "nach": "t1", "farbe": "rot", "art": "ring", "ring": "1|101"}, {"id": "k2", "von": "t1", "nach": "BMZ", "farbe": "rot", "art": "ring", "ring": "1|101", "rueck": True}, {"id": "k3", "von": "BMZ", "nach": "t2", "farbe": "rot", "art": "ring", "ring": "3|201"}, {"id": "k4", "von": "t2", "nach": "BMZ", "farbe": "rot", "art": "ring", "ring": "3|201", "rueck": True}],
@@ -163,13 +180,26 @@ try:
         pg.locator('#bsb-svg .zentrale[data-id="BMZ_3"]').last.dispatch_event("click"); pg.wait_for_selector("dialog[open] #bzt-zusatz"); pg.fill("dialog[open] #bzt-zusatz", "Halle 2"); ok(pg); pg.wait_for_timeout(300)
         d2 = hol(pg, did2)
         L.pruefe(d2["bild"].get("form") == 2 and [k["id"] for k in d2["bild"]["knoten"] if k["rolle"] == "zentrale"] == ["BMZ", "BMZ_3"] and [x["art"] for x in d2["bloecke"]] == ["svg", "svg", "svg", "text"] and d2["bloecke"][3]["text"] == "Hinweis von Hand" and [k for k in d2["bild"]["kanten"] if k["id"] == "k3"][0]["von"] == "BMZ_3", "altes Bild wird beim Bearbeiten umgestellt gespeichert; von Hand ergänzter Textblock bleibt, alte Kopfdaten-Tabelle entfällt", d2["bild"]["knoten"][:3])
+        # Regeln der Zeichnung (Rückmeldung 13.12.2026): zweites Kabel von der Unterverteilung wird am Gerät abgekürzt, nichts kreuzt sich
+        pg.goto(U.host + "/#/dokument/" + did); pg.wait_for_selector("#bsb-svg svg"); pg.click('[data-a="bsbKabel"]'); pg.select_option("dialog[open] #bn2-von", "NETZ"); pg.select_option("dialog[open] #bn2-nach", "FSDH"); pg.fill("dialog[open] #bn2-kabel", "NYM-J 3×1,5"); ok(pg); warte(pg, "!document.querySelector('dialog[open]')")
+        expect(pg.locator("#bsb-svg .kante.stich")).to_have_count(1)
+        st = pg.locator("#bsb-svg .kante.stich").first.inner_html(); kf = pg.evaluate("async id => { const S = await import('./js/speicher.js'), B = await import('./js/blockschaltbild.js'); return B.blaetter(S.hol(id).bild).map(b => b.konflikte.kreuzungen.length + b.konflikte.schriften.length); }", did)
+        L.pruefe("NYM-J 3×1,5" in st and "von Unterverteilung" in st and sum(kf) == 0 and pg.locator("#bsb-regel").count() == 0, "zweites Kabel Unterverteilung → FSD-Heizung: Pfeil mit Kommentar am Gerät, keine Kreuzung, keine überlappende Schrift", [st[:200], kf])
+        pg.locator("#bsb-svg .kante.stich .treffer").first.dispatch_event("click"); pg.wait_for_selector("dialog[open] #bk-kabel")
+        L.pruefe(pg.input_value("dialog[open] #bk-kabel") == "NYM-J 3×1,5", "das abgekürzte Kabel lässt sich antippen und bearbeiten"); pg.click("dialog[open] [data-zu]")
         # G1/G2
-        pg.goto(U.host + "/#/ibn/%s/dokumentation" % pid); pg.click('#dk-bsb [data-art="netzwerk"]'); pg.fill("dialog[open] #bn-z", "BMZ Haus A\nBMZ Haus B\nBMZ Haus C"); pg.fill("dialog[open] #bn-l", "1-2 LWL\n2-3 Cat. 7"); ok(pg)
+        pg.goto(U.host + "/#/ibn/%s/dokumentation" % pid); pg.click('#dk-bsb [data-art="netzwerk"]')
         warte(pg, "location.hash.startsWith('#/dokument/')"); pg.wait_for_selector("#bsb-svg svg"); nid = pg.evaluate("location.hash.split('/')[2]")
-        bn = hol(pg, nid)["bild"]; L.pruefe(len([k for k in bn["knoten"] if k["rolle"] == "zentrale"]) == 3 and len([k for k in bn["kanten"] if k["art"] == "netz"]) == 2, "Netzwerk aus drei Zentralen mit zwei Verbindungen")
-        pg.goto(U.host + "/#/ibn/%s/dokumentation" % pid); pg.click('#dk-bsb [data-art="bedienteile"]'); pg.fill("dialog[open] #bb-b", "ABF EG\nABF 1.OG"); pg.check("dialog[open] #bb-ring"); ok(pg)
-        warte(pg, "location.hash.startsWith('#/dokument/')"); pg.wait_for_selector("#bsb-svg svg"); bid = pg.evaluate("location.hash.split('/')[2]")
-        bb = hol(pg, bid)["bild"]; L.pruefe(any(k.get("rueck") for k in bb["kanten"]) and {"FAT", "FBF"} <= {k["id"] for k in bb["knoten"]}, "Bedienteile mit FAT/FBF auf einem BUS als Ringleitung")
+        bn = hol(pg, nid)["bild"]; L.pruefe(pg.locator("dialog[open]").count() == 0 and len([k for k in bn["knoten"] if k["rolle"] == "zentrale"]) == 2 and len([k for k in bn["kanten"] if k["art"] == "netz"]) == 1, "Netzwerk: ohne Textdialog, Startbild mit zwei Zentralen und einer Verbindung")
+        pg.click('[data-a="bsbZentrale"]'); pg.fill("dialog[open] #bzn-name", "BMZ Haus C"); ok(pg); warte(pg, "!document.querySelector('dialog[open]')")
+        z3 = [k for k in hol(pg, nid)["bild"]["knoten"] if k["rolle"] == "zentrale"]
+        pg.click('[data-a="bsbKabel"]'); pg.select_option("dialog[open] #bn2-von", z3[1]["id"]); pg.select_option("dialog[open] #bn2-nach", z3[2]["id"]); pg.fill("dialog[open] #bn2-kabel", "Cat. 7"); ok(pg); warte(pg, "!document.querySelector('dialog[open]')")
+        bn = hol(pg, nid)["bild"]; L.pruefe(len(z3) == 3 and len([k for k in bn["kanten"] if {k["von"], k["nach"]} == {z3[1]["id"], z3[2]["id"]}]) == 1 and pg.locator("#bsb-svg .zentrale").count() >= 3, "Netzwerk im Editor erweitert: dritte Zentrale und Kabel")
+        pg.goto(U.host + "/#/ibn/%s/dokumentation" % pid); pg.click('#dk-bsb [data-art="bedienteile"]')
+        warte(pg, "location.hash.startsWith('#/dokument/') && !location.hash.includes('%s')" % nid); pg.wait_for_selector("#bsb-svg svg"); bid = pg.evaluate("location.hash.split('/')[2]")
+        bb = hol(pg, bid)["bild"]; L.pruefe(pg.locator("dialog[open]").count() == 0 and {"FAT", "FBF"} <= {k["id"] for k in bb["knoten"]}, "Bedienteile: ohne Textdialog, Startbild mit FAT und FBF am BUS")
+        pg.click('[data-a="bsbGeraet"]'); pg.fill("dialog[open] #bz-name", "ABF 1. OG"); pg.select_option("dialog[open] #bz-symbol", "ABF"); pg.select_option("dialog[open] #bz-an", "FBF"); ok(pg); warte(pg, "!document.querySelector('dialog[open]')")
+        bb = hol(pg, bid)["bild"]; L.pruefe(any(k["name"] == "ABF 1. OG" for k in bb["knoten"]) and any(k["von"] == "FBF" or k["nach"] == "FBF" for k in bb["kanten"] if k.get("art") == "zusatz"), "Bedienteile im Editor erweitert: weiteres Bedienteil hinter dem FBF")
         L.pruefe(not pg.fehler, "keine Seitenfehler", pg.fehler)
         b.close()
 finally:

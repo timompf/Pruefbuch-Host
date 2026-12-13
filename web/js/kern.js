@@ -98,6 +98,24 @@ const nachAbgleich = e => {
   }
 };
 if (typeof document !== 'undefined') { document.addEventListener('input', nachAbgleich); document.addEventListener('change', nachAbgleich); }
+// Feldart „auswahl“ (Liste 12.12.2026): Auswahlliste; „anderer Wert …“ macht daraus ein Textfeld. Abhängige Listen (opt.nach) folgen dem Oberfeld.
+const FREI = '\u0001frei';
+const auswahlOptionen = (W, v) => `<option value="">– bitte wählen –</option>${v && !W.some(x => String(x) === String(v)) ? `<option selected>${esc(v)}</option>` : ''}${W.map(x => `<option ${String(x) === String(v) ? 'selected' : ''}>${esc(x)}</option>`).join('')}<option value="${FREI}">anderer Wert …</option>`;
+/** Wert in ein Formularfeld setzen; eine Auswahlliste bekommt den Wert als Eintrag, wenn er fehlt */
+export function feldSetzen(el, v) {
+  if (el?.tagName === 'SELECT' && v && ![...el.options].some(o => o.value === String(v))) el.insertAdjacentHTML('afterbegin', `<option>${esc(v)}</option>`);
+  if (el) el.value = v;
+}
+if (typeof document !== 'undefined') document.addEventListener('change', e => {
+  const el = e.target;
+  if (el?.tagName === 'SELECT' && el.dataset.frei && el.value === FREI) {   // „anderer Wert …“: Textfeld an derselben Stelle
+    const i = document.createElement('input'); i.id = el.id; i.dataset.k = el.dataset.k; i.maxLength = 200; i.placeholder = 'Wert eingeben'; if (el.required) i.required = true; if (el.dataset.nach) i.dataset.nachfrei = el.dataset.nach;
+    el.replaceWith(i); i.focus(); return;
+  }
+  if (!el?.dataset?.k) return;
+  const box = el.closest('dialog') || el.closest('.raster') || document;
+  for (const f of box.querySelectorAll(`select[data-frei][data-nach="${el.dataset.k}"]`)) { const n = NACH.get(f.id); if (n) { const W = werteNach(n.G, el.value, n.form); f.innerHTML = auswahlOptionen(W, W.some(x => String(x) === f.value) ? f.value : ''); } }
+});
 export function felder(liste, werte = {}, praefix = 'f-') {
   return liste.map(([k, name, art = 'text', opt = {}]) => {
     const v = werte[k] ?? opt.std ?? '', id = praefix + k, pf = opt.pflicht ? ' required' : '', ro = opt.nurLesen ? ' disabled' : '';
@@ -108,8 +126,14 @@ export function felder(liste, werte = {}, praefix = 'f-') {
     if (art === 'textlang') feld = `<textarea id="${id}" data-k="${k}" rows="${opt.zeilen || 3}" maxlength="${opt.max || 4000}"${pf}${ro}>${esc(v)}</textarea>`;
     else if (art === 'wahl' || art === 'janein') {
       const w = art === 'janein' ? ['Ja', 'Nein'] : (typeof opt.werte === 'function' ? opt.werte() : opt.werte || []);
-      const hat = w.some(x => (Array.isArray(x) ? x[0] : x) === v);
-      feld = `<select id="${id}" data-k="${k}"${pf}${ro}><option value="">– bitte wählen –</option>${!hat && v ? `<option selected>${esc(v)}</option>` : ''}${w.map(x => { const [wv, wt] = Array.isArray(x) ? x : [x, x]; return `<option value="${esc(wv)}" ${String(wv) === String(v) ? 'selected' : ''}>${esc(wt)}</option>`; }).join('')}</select>`;
+      const GR = opt.gruppen || null, alle = GR ? GR.flatMap(g => g.werte) : w;   // opt.gruppen = [{ name, werte }]: Liste mit Gruppenüberschriften
+      const hat = alle.some(x => (Array.isArray(x) ? x[0] : x) === v);
+      const o1 = x => { const [wv, wt] = Array.isArray(x) ? x : [x, x]; return `<option value="${esc(wv)}" ${String(wv) === String(v) ? 'selected' : ''}>${esc(wt)}</option>`; };
+      feld = `<select id="${id}" data-k="${k}"${pf}${ro}><option value="">– bitte wählen –</option>${!hat && v ? `<option selected>${esc(v)}</option>` : ''}${GR ? GR.map(g => `<optgroup label="${esc(g.name)}">${g.werte.map(o1).join('')}</optgroup>`).join('') : w.map(o1).join('')}</select>${opt.symbolwahl ? `<button type="button" class="b klein symwahl" data-symwahl="${id}">Symbol wählen …</button>` : ''}`;
+    } else if (art === 'auswahl') {
+      const nach = opt.nach; let W = typeof opt.werte === 'function' ? opt.werte() : opt.werte || [];
+      if (nach) { const G = typeof nach.gruppen === 'function' ? nach.gruppen() : nach.gruppen; NACH.set(id, { G, form: nach.form }); W = werteNach(G, werte[nach.feld], nach.form); }
+      feld = `<select id="${id}" data-k="${k}" data-frei="1"${nach ? ` data-nach="${esc(nach.feld)}"` : ''}${pf}${ro}>${auswahlOptionen(W, v)}</select>`;
     } else if (art === 'liste') {
       const lid = id + '-l', nach = opt.nach;   // nach = { feld, gruppen, form? }: Werte abhängig vom Feld „feld“ (z. B. Typen des gewählten Herstellers)
       let W = typeof opt.werte === 'function' ? opt.werte() : opt.werte || [];

@@ -35,7 +35,7 @@ with sync_playwright() as p:
     # Netzteil mit überfälligem Akku anlegen
     pg.goto(URL + "/#/anlage/a1/technik/netz")
     pg.click("text=＋ Netzteil"); d = pg.locator("dialog[open]")
-    d.locator("#f-ort").fill("Unterverteiler"); d.locator("#f-ah").fill("7"); d.locator("#f-anz").fill("2"); d.locator("#f-ub").select_option("24")
+    d.locator("#f-ort").fill("Unterverteiler"); d.locator("#f-ah").select_option("7"); d.locator("#f-anz").fill("2"); d.locator("#f-ub").select_option("24")
     d.locator("#f-din").select_option("72"); d.locator("#f-ir").fill("100"); d.locator("#f-ia").fill("400"); d.locator("#f-einbau").fill("2020-01-15"); ok(pg)
     expect(pg.locator("td", has_text="Akkutausch fällig").first).to_be_visible()
 
@@ -84,7 +84,7 @@ with sync_playwright() as p:
     expect(pg.locator("h1", has_text="EMA Haus A")).to_be_visible()
     pg.click("text=＋ Meldegruppe"); d = pg.locator("dialog[open]")
     expect(d.locator("#f-typ")).to_have_count(0)                                  # keine Brandmelder-Art bei der EMA
-    d.locator("#f-nr").fill("1-3"); d.locator("#f-text").fill("EG Fenster"); ok(pg)
+    d.locator("#mw-bis").fill("3"); d.locator("#f-text").fill("EG Fenster"); ok(pg)
     pg.click("text=Einzelne Melder"); d = pg.locator("dialog[open]")
     d.locator('[data-m="0"][data-f="atyp"]').fill("Einbruch"); d.locator('[data-m="0"][data-f="mtyp"]').fill("Magnetkontakt"); d.locator('[data-m="0"][data-f="ort"]').fill("Fenster Büro"); ok(pg)
     pg.click(".unterreiter >> text=Übertragungsgerät"); pg.click("text=＋ Übertragungsgerät")

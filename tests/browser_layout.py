@@ -365,7 +365,10 @@ def a_wischen(ctx, ids):
     if pg.locator("table.matrix").count():
         wisch(pg, "table.matrix", -120); pruef(pg.evaluate("location.hash") == "#/anlage/a1/matrix", "Wischen auf der Steuermatrix wechselt nicht")
     gehe(pg, "#/anlage/a1/uebersicht", 0.6)
-    wisch(pg, "#haupt input, #haupt select", -120); pruef(pg.evaluate("location.hash") == "#/anlage/a1/uebersicht" or pg.locator("#haupt input, #haupt select").count() == 0, "Wischen in einem Eingabefeld wechselt nicht")
+    # Die Prüfung „Wischen in einem Eingabefeld wechselt nicht“ an dieser Stelle war wirkungslos: Sie traf ein Häkchen (auf dem das Wischen laut wischen.js zählt) und
+    # galt als bestanden, weil die Folgeseite kein Feld hatte. Seit dem 13.12.2026 hat „Meldegruppen“ Felder – deshalb hier die tatsächliche Regel; Textfelder prüft „Start im Eingabefeld mit Schreibmarke“.
+    if pg.locator('#haupt input[type=checkbox]').count():
+        wisch(pg, "#haupt input[type=checkbox]", -120); pruef(pg.evaluate("location.hash") == "#/anlage/a1/technik", "Start auf einem Häkchen zählt (nächster Reiter)", pg.evaluate("location.hash"))
     gehe(pg, "#/vorgaenge/auftraege", 0.5)
     wisch(pg, "#haupt h1", -120); pruef(pg.evaluate("location.hash") == "#/vorgaenge/instandsetzung", "Vorgänge: Wischen wechselt den Unterreiter", pg.evaluate("location.hash"))
     gehe(pg, "#/anlage/a1/uebersicht", 0.5); wisch(pg, "#haupt h1", -110, 70, dauer=850)

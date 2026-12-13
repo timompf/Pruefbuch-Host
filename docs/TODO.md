@@ -7,6 +7,9 @@ Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/su
 - keine
 
 ## Geplant
+- **Zwei Geräte schließen offline dieselbe Prüfung ab** (Entscheidung B2, vom Auftraggeber am 12.12.2026 bestätigt): Der zweite Abschluss wird automatisch eine Revision mit den Ergebnissen beider Geräte – eigener Auftrag, noch nicht begonnen
+- Liste vom 12.12.2026: vom Auftraggeber am 13.12.2026 beantwortet und umgesetzt (Tab durch alle Felder, Planstand mit Revisionsnummer, Rückfrage zum Fertigstellen der Dokumente, Zusammenfassung im Wartungsprotokoll passt, Meldegruppen am Bereich und „In Inbetriebnahme holen“ als Auswahl). Noch offen: Soll die Lage „Doppelboden“ am Melder (Inbetriebnahme › Melder bearbeiten) bleiben? – **Timon**
+- Weitere Eingaben als Liste mit Komma (nicht Teil der Rückmeldung, bei Bedarf umstellen): Rollen im Unterschriftenblock eines Dokuments, Schlagworte im Wiki, „Reihenfolge laut Ereignisspeicher“ der Kontrollliste
 - Blockschaltbild: Geräte frei mit der Maus verschieben (bisher nur Reihenfolge ▲/▼); Symbole FSD/FSE/Blitzleuchte gegen DIN 14034-6 prüfen, sobald die Norm vorliegt – **Timon**
 - ~~TAB-Zuordnung nach Postleitzahl~~ erledigt (`feature/tab-plz`); offen: Stand der TAB Hameln-Pyrmont/Holzminden (12/2021 oder 2026) klären – **Timon**
 - Checklistenpunkte Unterweisung/Übergabe: Liste des Auftraggebers (ersetzt die Vorgabe aus der Recherche)
@@ -20,4 +23,4 @@ Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/su
 ## Offen / wartet auf Entscheidung
 - ~~BHE-Symbole~~ erledigt: 55 Symbole nachgezeichnet (`feature/bhe-symbole`)
 - Notifier-Teilnehmerdaten: keine Beispieldaten vorhanden (Auftraggeber hat keine) – ruht
-- Zwei Geräte schließen offline gleichzeitig eine Prüfung an derselben Anlage ab → Konflikt statt Zusammenführung – **Entscheidung nötig**: abgeschlossene Protokolle sind unveränderlich; Vorschlag: zweiter Abschluss wird automatisch eine Revision mit den Ergebnissen beider Geräte
+- ~~Zwei Geräte schließen offline dieselbe Prüfung ab~~ entschieden am 12.12.2026 (siehe „Geplant“)

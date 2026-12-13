@@ -16,7 +16,7 @@ try:
         pg.click("[data-plan]"); pg.wait_for_selector("#pl-svg"); warte(pg, "document.querySelector('#pl-bild').naturalWidth > 0")
         pg.fill("#pl-dunkel", "50"); pg.dispatch_event("#pl-dunkel", "input")
         L.pruefe(abs(float(pg.eval_on_selector("#pl-bild", "e => e.style.opacity")) - 0.5) < 0.01, "Regler „Plan abdunkeln“ ändert die Deckkraft")
-        pg.check("#pl-setzen"); box = pg.locator("#pl-svg").bounding_box()
+        pg.check("#pl-setzen"); pg.evaluate("scrollTo(0, document.querySelector('#pl-svg').getBoundingClientRect().top + scrollY - 80)"); box = pg.locator("#pl-svg").bounding_box()   # Plan in den sichtbaren Bereich (Werkzeug ist höher geworden)
         pg.mouse.click(box["x"] + box["width"] * 0.25, box["y"] + box["height"] * 0.5)
         pg.wait_for_selector("dialog[open]"); pg.fill("dialog[open] #mk-mg", "1"); pg.fill("dialog[open] #mk-nr", "2"); ok(pg)
         expect(pg.locator("dialog[open]")).to_contain_text("Meldertyp"); L.gut("Marker setzen verlangt den Meldertyp")

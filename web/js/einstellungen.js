@@ -3,6 +3,7 @@ import { A, UI, $, $$, esc, de, dialog, frage, felder, lesen, pflicht, toast, ko
 import * as SP from './speicher.js';
 import { S, hol, liste, speichere, api } from './speicher.js';
 import * as F from './fach.js';
+import * as PL from './plaene.js';
 import * as TB from './tab.js';
 import { anlagentypenAnsicht } from './katalogeditor.js';
 import { vorgabenAnsicht, importvorlagenAnsicht } from './vorgaben.js';
@@ -286,13 +287,14 @@ addEventListener('hashchange', () => { LE = null; });
 function leStart() {
   const L = F.listen();
   LE = { h: Object.fromEntries(Object.keys(HGRUPPEN).map(k => [k, (L[k] || []).map(([n, t]) => ({ n, t: [...(t || [])] }))])), ak: F.akkuListe(), l: Object.fromEntries(Object.keys(LISTEN_NAMEN).map(k => [k, [...(L[k] || [])]])),
-    gruppe: 'hersteller', hs: 0, as: 0, ls: 'art', m: {} };
+    gruppe: 'hersteller', hs: 0, as: 0, ls: 'art', m: {}, sy: PL.symbolOrdnung(F.MELDERTYPEN, hol('listen')?.symbole || null), sg: 0, ss: 0 };
 }
 const leBenutzt = n => LE.gruppe === 'hersteller' ? F.anlagen(a => klein(a.hersteller) === klein(n) && a.typ !== 'EMA').length : LE.gruppe === 'emaHersteller' ? F.anlagen(a => klein(a.hersteller) === klein(n) && a.typ === 'EMA').length : 0;
 function listen(c) {
   if (!LE) leStart();
   const H = LE.h[LE.gruppe]; LE.hs = Math.max(0, Math.min(LE.hs, H.length - 1)); const x = H[LE.hs];
   LE.as = Math.max(0, Math.min(LE.as, LE.ak.length - 1)); const y = LE.ak[LE.as], E = LE.l[LE.ls];
+  LE.sg = Math.max(0, Math.min(LE.sg, LE.sy.length - 1)); const SG = LE.sy[LE.sg], SW = SG ? SG.werte : []; LE.ss = Math.max(0, Math.min(LE.ss, SW.length - 1)); const sym = SW[LE.ss];
   const knopf = (akt, w, text, an = true) => `<button type="button" class="b mini" data-a="${akt}" data-w="${w}" ${an ? '' : 'disabled'}>${text}</button>`;
   const fuss = k => `<p class="knopfreihe links"><button class="b primaer" data-a="leSpeichern" data-k="${k}">Liste speichern</button> <span class="mut" id="le-m-${k}">${esc(LE.m[k] || '')}</span></p>`;
   c.innerHTML = `<h2>Auswahllisten</h2>
@@ -310,7 +312,14 @@ function listen(c) {
     <div class="karte" id="le-l"><h3>Weitere Auswahllisten</h3><p class="mut klein">Die Ergebnisse „Defekt“, „Eingeschränkt funktionsfähig“ und „Austausch erforderlich“ legen Mängel an und sollten erhalten bleiben. Die Reihenfolge gilt in den Auswahlfeldern.</p>
       <div class="hed"><div><label for="le-ll">Liste</label><select id="le-ll" size="8" data-c="leWahl" data-w="ls">${Object.entries(LISTEN_NAMEN).map(([k, n]) => `<option value="${k}" ${k === LE.ls ? 'selected' : ''}>${esc(n)} (${LE.l[k].length})</option>`).join('')}</select></div>
       <div><label for="le-le">Einträge</label><select id="le-le" size="8">${E.map((t, i) => `<option value="${i}">${esc(t)}</option>`).join('')}</select>
-        <p class="knopfreihe links">${knopf('leL', 'neu', 'Neu')}${knopf('leL', 'um', 'Umbenennen', !!E.length)}${knopf('leL', 'weg', 'Entfernen', !!E.length)}${knopf('leL', 'auf', '▲', E.length > 1)}${knopf('leL', 'ab', '▼', E.length > 1)}</p></div></div>${fuss('l')}</div>`;
+        <p class="knopfreihe links">${knopf('leL', 'neu', 'Neu')}${knopf('leL', 'um', 'Umbenennen', !!E.length)}${knopf('leL', 'weg', 'Entfernen', !!E.length)}${knopf('leL', 'auf', '▲', E.length > 1)}${knopf('leL', 'ab', '▼', E.length > 1)}</p></div></div>${fuss('l')}</div>
+    <div class="karte" id="le-s"><h3>Symbole (Pläne und Blockschaltbild)</h3><p class="mut klein">Gruppen und Reihenfolge der Symbole in den Auswahllisten und im Fenster „Symbol wählen“. Ausgeblendete Symbole werden nicht mehr angeboten; wo sie schon verwendet sind, bleiben sie stehen. In der Vorgabe sind BHE-Symbole ausgeblendet, die dasselbe Zeichen wie ein Meldertyp tragen (z. B. RMO = ORM).</p>
+      <div class="hed"><div><label for="le-sg">Gruppen</label><select id="le-sg" size="9" data-c="leWahl" data-w="sg">${LE.sy.map((g, i) => `<option value="${i}" ${i === LE.sg ? 'selected' : ''}>${esc(g.name)} (${g.werte.filter(w => !w[2]).length}${g.werte.some(w => w[2]) ? ' + ' + g.werte.filter(w => w[2]).length + ' ausgeblendet' : ''})</option>`).join('')}</select>
+        <p class="knopfreihe links">${knopf('leS', 'gneu', 'Neu')}${knopf('leS', 'gum', 'Umbenennen', !!SG)}${knopf('leS', 'gweg', 'Entfernen', !!SG && !SW.length)}${knopf('leS', 'gauf', '▲', LE.sy.length > 1)}${knopf('leS', 'gab', '▼', LE.sy.length > 1)}</p></div>
+      <div><label for="le-ss">Symbole${SG ? ' in „' + esc(SG.name) + '“' : ''}</label><select id="le-ss" size="9" data-c="leWahl" data-w="ss">${SW.map(([k, t, aus], i) => `<option value="${i}" ${i === LE.ss ? 'selected' : ''}>${esc(k)} – ${esc(t)}${aus ? ' (ausgeblendet)' : ''}</option>`).join('')}</select>
+        <p class="knopfreihe links">${knopf('leS', 'auf', '▲', SW.length > 1)}${knopf('leS', 'ab', '▼', SW.length > 1)}${knopf('leS', 'nach', 'In andere Gruppe …', !!sym && LE.sy.length > 1)}${knopf('leS', 'aus', sym?.[2] ? 'Einblenden' : 'Ausblenden', !!sym)}</p></div>
+      <div class="le-symbild" id="le-symbild">${sym ? `<svg viewBox="0 0 24 24" width="72" height="72" aria-hidden="true">${PL.symbolFuer(sym[0])}</svg><b>${esc(sym[0])}</b><small>${esc(sym[1])}</small>` : ''}</div></div>
+      <p class="knopfreihe links"><button class="b primaer" data-a="leSymSpeichern">Symbole speichern</button><button class="b" data-a="leSymVorgabe">Vorgabe wiederherstellen</button> <span class="mut" id="le-m-s">${esc(LE.m.s || '')}</span></p></div>`;
 }
 const leNeu = (m = {}) => { LE.m = m; listen($('.inhalt')); };
 const leIdx = id => { const s = $('#' + id); return s && s.value !== '' ? +s.value : -1; };
@@ -322,8 +331,25 @@ async function leName(titel, alt, liste, feld = 'Name') {
     if (liste.some(y => klein(y) === klein(n) && y !== alt)) throw new Error(`„${n}“ steht schon in der Liste.`);
     return n; } });
 }
+/** Symbole: Gruppen anlegen, umbenennen, ordnen; Symbole ordnen, in eine andere Gruppe legen, aus- und einblenden (Rückmeldung 13.12.2026) */
+A.leS = async el => {
+  const G = LE.sy, g = G[LE.sg], w = el.dataset.w, i = LE.ss, tausche = (L, a, b) => { if (b < 0 || b >= L.length) return false; [L[a], L[b]] = [L[b], L[a]]; return true; };
+  if (w === 'gneu') { const n = await leName('Gruppe hinzufügen', '', G.map(x => x.name)); if (!n) return; G.push({ name: n, werte: [] }); LE.sg = G.length - 1; LE.ss = 0; }
+  else if (w === 'gum') { const n = await leName('Gruppe umbenennen', g.name, G.map(x => x.name)); if (!n) return; g.name = n; }
+  else if (w === 'gweg') { if (g.werte.length) return; G.splice(LE.sg, 1); }
+  else if (w === 'gauf' || w === 'gab') { const j = LE.sg + (w === 'gauf' ? -1 : 1); if (!tausche(G, LE.sg, j)) return; LE.sg = j; }
+  else if (w === 'auf' || w === 'ab') { const j = i + (w === 'auf' ? -1 : 1); if (!tausche(g.werte, i, j)) return; LE.ss = j; }
+  else if (w === 'aus') { if (g.werte[i]) g.werte[i][2] = !g.werte[i][2]; }
+  else if (w === 'nach') {
+    const z = await dialog(`${g.werte[i][0]} in eine andere Gruppe legen`, felder([['g', 'Gruppe', 'wahl', { werte: G.map((x, n) => [String(n), x.name]).filter((x, n) => n !== LE.sg), pflicht: true }]], {}, 'ls-'), { okText: 'Verschieben', beiOk: d => { pflicht(d); return lesen(d).g; } });
+    if (z == null || z === false) return; G[+z].werte.push(g.werte.splice(i, 1)[0]);
+  }
+  leNeu({ s: 'Noch nicht gespeichert.' });
+};
+A.leSymSpeichern = () => { speichere('einstellung', 'listen', { symbole: PL.symbolEinstellung(LE.sy) }); toast('Symbole gespeichert.'); leNeu({ s: 'Gespeichert.' }); };
+A.leSymVorgabe = async () => { if (!await frage('Vorgabe wiederherstellen', 'Gruppen, Reihenfolge und ausgeblendete Symbole auf die Vorgabe zurücksetzen?', 'Zurücksetzen')) return; speichere('einstellung', 'listen', { symbole: null }); LE.sy = PL.symbolOrdnung(F.MELDERTYPEN, null); LE.sg = 0; LE.ss = 0; toast('Vorgabe wiederhergestellt.'); leNeu({ s: 'Vorgabe wiederhergestellt.' }); };
 A.leGruppe = el => { LE.gruppe = el.value; LE.hs = 0; leNeu(); };
-A.leWahl = el => { LE[el.dataset.w] = el.dataset.w === 'ls' ? el.value : +el.value; leNeu(); };
+A.leWahl = el => { LE[el.dataset.w] = el.dataset.w === 'ls' ? el.value : +el.value; if (el.dataset.w === 'sg') LE.ss = 0; leNeu(['sg', 'ss'].includes(el.dataset.w) ? { s: LE.m.s || '' } : {}); };
 A.leH = async el => {
   const H = LE.h[LE.gruppe], x = H[LE.hs], w = el.dataset.w, i = leIdx('le-ht');
   if (w === 'neu') { const n = await leName('Hersteller hinzufügen', '', H.map(h => h.n)); if (!n) return; H.push({ n, t: [] }); LE.hs = H.length - 1; }

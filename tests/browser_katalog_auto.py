@@ -11,7 +11,7 @@ try:
     with sync_playwright() as p:
         b, pg = browser(U, p)
         pg.goto(U.host + "/#/anlage/a1"); pg.wait_for_selector("#haupt h1"); pid = ibn_starten(pg)
-        pg.click('[data-reiter="anlage"]'); pg.click('[data-a="iaGruppeNeu"]'); pg.fill("dialog[open] #f-mg", "2"); pg.fill("dialog[open] #f-nr", "1-3"); ok(pg)
+        pg.click('[data-reiter="anlage"]'); pg.click('[data-a="iaGruppeNeu"]'); pg.fill("dialog[open] #f-mg", "2"); pg.fill("dialog[open] #mw-bis", "3"); ok(pg)
         speichere(pg, "pruefung", pid, {"m_2": {"1": {"e": "ok"}, "2": {"e": "ok"}, "3": {"e": "ok"}}})
         pg.goto(U.host + "/#/ibn/%s/melder" % pid); pg.wait_for_selector('[data-auto="m10"]')
         L.pruefe("3 ×" in pg.inner_text('[data-auto="m10"]') and "OK" in pg.inner_text('[data-auto="m10"]') and "Melder-Matrix" in pg.inner_text('[data-auto="m10"]'), "Rauchmelder: Anzahl und Ergebnis aus der Matrix", pg.inner_text('[data-auto="m10"]'))

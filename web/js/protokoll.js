@@ -1,5 +1,6 @@
 // BMA Servicebuch – Protokolle zum Drucken bzw. Speichern als PDF (Wartung/Inspektion, Inbetriebnahme, Einsatz, Steuermatrix)
 // Die Fassung beim Abschließen wird im Datensatz gespeichert und danach unverändert angezeigt.
+import * as ZF from './zusammenfassung.js';
 import { esc, de, komma, zahl, bereiche } from './kern.js';
 import { hol, liste } from './speicher.js';
 import * as F from './fach.js';
@@ -78,9 +79,12 @@ export function pruefungHtml(p) {
     const E = {}; for (const [kk, v] of Object.entries(p)) if (kk.startsWith('m_') && v) for (const [nr, e] of Object.entries(v)) E[`${kk.slice(2)}/${nr}`] = e;
     const alle = F.melderVon(a), z = { ok: 0, mangel: 0, np: 0, pnm: 0 }; for (const m of alle) if (E[m.key]?.e) z[E[m.key].e]++;
     const js = F.jahresStand(a.id, p.jahr, p.id), offen = alle.filter(m => !E[m.key]?.e && !js.has(m.key));
-    const proGruppe = F.gruppenVon(a).map(g => { const l = (g.melder || []).filter(m => E[`${g.mg}/${m.nr}`]?.e === 'ok').map(m => m.nr), mg = (g.melder || []).filter(m => E[`${g.mg}/${m.nr}`]?.e === 'mangel').map(m => m.nr); return l.length || mg.length ? `<tr><td>MG ${g.mg}</td><td>${esc(g.text || '')}</td><td>${bereiche(l)}</td><td class="rot">${bereiche(mg)}</td></tr>` : ''; }).join('');
+    // Liste 12.12.2026: vollständig und mängelfrei geprüfte Meldegruppen stehen in einer Zeile; einzeln nur teilweise geprüfte Gruppen und Gruppen mit Mangel
+    const vollOk = F.gruppenVon(a).filter(g => (g.melder || []).length && (g.melder || []).every(m => E[`${g.mg}/${m.nr}`]?.e === 'ok')).map(g => g.mg), vollSet = new Set(vollOk);
+    const proGruppe = F.gruppenVon(a).filter(g => !vollSet.has(g.mg)).map(g => { const l = (g.melder || []).filter(m => E[`${g.mg}/${m.nr}`]?.e === 'ok').map(m => m.nr), mg = (g.melder || []).filter(m => E[`${g.mg}/${m.nr}`]?.e === 'mangel').map(m => m.nr); return l.length || mg.length ? `<tr><td>MG ${g.mg}</td><td>${esc(g.text || '')}</td><td>${bereiche(l)}</td><td class="rot">${bereiche(mg)}</td></tr>` : ''; }).join('');
     const quelle = Object.values(E).filter(e => e.q).length;
     h += `<h2>Melderprüfung</h2><p>${z.ok} geprüft · ${z.mangel} mit Mangel · ${z.np} nicht prüfpflichtig · ${z.pnm} Prüfen nicht möglich · ${alle.length} Melder gesamt${quelle ? ` · davon ${quelle} aus Schnittstelle/Ereignisspeicher übernommen` : ''}</p>
+      ${vollOk.length ? `<p class="mg-voll">Alle Melder geprüft, ohne Mangel: Meldegruppen ${esc(ZF.bereichText(vollOk))} (${vollOk.length} ${vollOk.length === 1 ? 'Gruppe' : 'Gruppen'}).</p>` : ''}
       ${proGruppe ? `<table><tr><th>Gruppe</th><th>Text</th><th>Geprüfte Melder</th><th>Mangel</th></tr>${proGruppe}</table>` : ''}
       <p>${offen.length ? `Im Jahr ${p.jahr} noch nicht geprüft: ${esc(Object.entries(offen.reduce((o, m) => { (o[m.mg] = o[m.mg] || []).push(m.nr); return o; }, {})).map(([mg, l]) => `MG ${mg}: ${bereiche(l)}`).join('; '))}` : `Alle Melder sind im Jahr ${p.jahr} geprüft.`}</p>
       ${p.abgleich ? `<p class="mut">Ereignisabgleich: ${p.abgleich.zahl.ok} bestätigt, ${p.abgleich.zahl.fehlt} ohne Ereignis, ${p.abgleich.zahl.zeit} mit abweichender Zeit, ${p.abgleich.zahl.extra} nur im Ereignisspeicher (${p.abgleich.ereignisse} Ereignisse).</p>` : ''}
@@ -138,10 +142,15 @@ export function ibnHtml(p) {
     if (s.checkliste && p.ckab) continue;      // seit der Checkliste „Abnahme & Aufschaltung“ (Spec 2026-12-11) dort
     const S2 = p['i_' + s.id] || {};
     if (s.liste === 'schall' && !(S2.raeume || []).length) continue;      // seit 1.7.0 im Reiter „Schallmessung“ (eigener Abschnitt)
-    h += `<h2>${esc(s.t)}</h2>`;
+    if (!(s.liste === 'netzteile' && K.abschnitte.some(x => x.id === 'energie' && !x.liste))) h += `<h2>${esc(s.t)}</h2>`;   // Netzteile stehen im Abschnitt „Energieversorgung“ (Liste 12.12.2026)
     if (s.liste === 'schall') h += (S2.raeume || []).length ? `<table><tr><th>Raum</th><th>Soll dB(A)</th><th>Gemessen dB(A)</th><th>Bemerkung</th></tr>${S2.raeume.map(r => `<tr><td>${esc(r.raum)}</td><td>${esc(r.soll)}</td><td class="${zahl(r.ist) < zahl(r.soll) ? 'rot' : ''}">${esc(r.ist)}</td><td>${esc(r.bem || '')}</td></tr>`).join('')}</table>` : '<p class="mut">keine Messungen</p>';
     else if (s.liste) {
       const E = s.liste === 'netzteile' ? (a.netz || []).map(n => ({ key: n.id, name: n.ort })) : s.liste === 'gruppen' ? F.gruppenVon(a).map(g => ({ key: 'g' + g.mg, name: `MG ${g.mg} ${g.text || ''}` })) : s.liste === 'steuer' ? (a.steuer || []).map(x => ({ key: x.id, name: x.gruppe })) : (((a.geraete || {})[s.liste.slice(6)]) || []).map(r => ({ key: r.id, name: Object.values(r).find(v => typeof v === 'string' && v && v !== r.id) || '?' }));
+      if (s.liste === 'gruppen' && E.length) {   // Liste 12.12.2026: Meldegruppen mit gleichem Ergebnis in einer Tabelle; einzeln nur mit Abweichung oder Bemerkung
+        const sig = w => s.p.map(x => { const v = w?.[x[0]] || {}; return [v.anz || '', v.e || '', v.wert || ''].join('~'); }).join('|');
+        const Z = ZF.gleicheZusammen(F.gruppenVon(a).map(g => { const w = S2['g' + g.mg]; return { key: 'g' + g.mg, nr: g.mg, sig: sig(w), einzeln: s.p.some(x => w?.[x[0]]?.bem || w?.[x[0]]?.e === 'Nicht OK'), name: `MG ${g.mg} ${g.text || ''}`.trim() }; }));
+        h += Z.map(z => `<h3>${z.einzeln || z.nummern.length === 1 ? esc(z.erster.name) : `Meldegruppen ${esc(ZF.bereichText(z.nummern))} <small>(${z.nummern.length} Gruppen)</small>`}</h3>${tab(s.p, S2[z.keys[0]])}`).join('');
+      } else
       h += E.length ? E.map(e => `<h3>${esc(e.name)}</h3>${tab(s.p, S2[e.key])}`).join('') : '<p class="mut">keine Einträge</p>';
     } else h += tab(s.p, S2);
   }

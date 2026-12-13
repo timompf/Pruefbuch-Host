@@ -1,7 +1,18 @@
 // BMA Servicebuch – Marker auf Plänen (seit 1.7.0, Spec 3). Rein, ohne Imports.
 // Ebenen: melder (mit Melder verknüpft: Meldegruppe/Nummer), messpunkt, notiz. Koordinaten relativ zur Seite (0…1).
 // Darstellung je Marker: symbol (Symbol des Meldertyps) · ring (Ring mit Nummer) · original (Farbe des Originals, kein Statuscode).
-export const ZUSATZ = [['', '–'], ['zd', 'ZD Zwischendecke'], ['zb', 'ZB Zwischenboden'], ['db', 'Doppelboden']];
+export const ZUSATZ = [['', '–'], ['zd', 'ZD Zwischendecke'], ['zb', 'ZB Zwischenboden']];   // „Doppelboden“ ist seit der Liste vom 12.12.2026 nicht mehr wählbar
+/** Name eines Zusatzes – auch für Marker aus früheren Versionen (db) */
+export const zusatzName = z => (ZUSATZ.find(x => x[0] === z) || [0, { db: 'Doppelboden' }[z] || String(z || '').toUpperCase()])[1];
+/** Nächste freie Messpunkt-Nummer aus vorhandenen Messpunkten/Markern */
+export const messNr = L => String(Math.max(0, ...(L || []).map(m => +m.nr || 0)) + 1);
+export const MESSARTEN = { schall: 'Schallpegel', stipa: 'STIPA (Sprachverständlichkeit)' };
+/** Messwerte eines Messpunkts als kurzer Text (Tooltip, Beschriftung) */
+export function messText(m) {
+  const hat = v => v != null && String(v).trim() !== '';
+  if (m.mart === 'stipa' || m.art === 'stipa') return hat(m.sti) ? `STI ${m.sti}` : '';
+  return [hat(m.ruhe) ? `Ruhe ${m.ruhe}` : '', hat(m.alarm) ? `Alarm ${m.alarm}` : ''].filter(Boolean).join(' · ') + (hat(m.ruhe) || hat(m.alarm) ? ' dB(A)' : '');
+}
 export const EBENEN = { melder: 'Melder', messpunkt: 'Messpunkte', notiz: 'Notizen' };
 export const DARSTELLUNG = { symbol: 'Symbol des Meldertyps', ring: 'Nummer im Kreis', original: 'nur Farbpunkt (Plan zeigt das Symbol schon)' };
 const in01 = v => typeof v === 'number' && isFinite(v) && v >= 0 && v <= 1;
@@ -142,6 +153,42 @@ export const BHE = [
   ['RWA', 'Rauch- und Wärmeabzugszentrale', 'rwa'], ['ET', 'Entrauchungstableau', 'rwa'], ['LT', 'Lüftertaster', 'rwa'], ['M=', 'Gleichstrommotor', 'rwa'], ['M~', 'Wechselstrommotor', 'rwa'], ['BSK', 'Brandschutzklappe', 'rwa']];
 /** BHE-Kürzel zu den Meldertypen des Programms (für Legende und Auswahl) */
 const ALIAS = { ORM: 'RMO', 'O/T': 'OT', ION: 'RMI', T: 'WMD', TDM: 'WMD', TMM: 'WMM', RAS: 'ASR', LRM: 'RL', LWM: 'WLM', FM: 'FMM', DKM: 'NAM', FSE: 'FSE' };
+/** Vorgabe der Symbolordnung (Rückmeldung 13.12.2026): Brandmelder sind auch Meldertypen – die Meldertypen des Programms stehen deshalb vorn in der
+ *  Gruppe „Brandmelder“ (bzw. in der BHE-Gruppe ihres Symbols, z. B. FSE bei der Feuerwehrperipherie). BHE-Symbole, die dasselbe Zeichen wie ein
+ *  Meldertyp tragen (RMO = ORM …), sind ausgeblendet. → { gruppen: [{ name, kuerzel }], aus: [kürzel] } */
+export function symbolStandard(meldertypen = []) {
+  const hat = new Set(meldertypen.map(m => m[0])), gruppeVon = k => (BHE.find(x => x[0] === (ALIAS[k] || k)) || BHE.find(x => x[0] === k) || [0, 0, 'melder'])[2];
+  return { gruppen: Object.entries(BHE_GRUPPEN).map(([g, name]) => ({ name, kuerzel: [...meldertypen.map(m => m[0]).filter(k => gruppeVon(k) === g), ...BHE.filter(x => x[2] === g && !hat.has(x[0])).map(x => x[0])] })),
+    aus: [...new Set(meldertypen.map(m => ALIAS[m[0]]).filter(k => k && !hat.has(k)))] };
+}
+/** Ordnung aller Symbole für die Einstellungen: [{ name, werte: [[kürzel, bezeichnung, ausgeblendet]] }]. einst = gespeicherte Ordnung
+ *  ({ gruppen, aus }) oder null (Vorgabe). Unbekannte Kürzel entfallen; Symbole, die in der gespeicherten Ordnung fehlen (neu im Programm),
+ *  kommen in ihre Vorgabe-Gruppe. */
+export function symbolOrdnung(meldertypen = [], einst = null) {
+  const std = symbolStandard(meldertypen), E = einst && Array.isArray(einst.gruppen) ? einst : std, aus = new Set(E.aus || []), stdAus = new Set(std.aus), gesehen = new Set();
+  const name = k => (meldertypen.find(m => m[0] === k) || BHE.find(x => x[0] === k) || [])[1];
+  const G = E.gruppen.map(g => ({ name: String(g.name || '').slice(0, 60), werte: (g.kuerzel || []).filter(k => name(k) && !gesehen.has(k) && gesehen.add(k)).map(k => [k, name(k), aus.has(k)]) }));
+  for (const sg of std.gruppen) for (const k of sg.kuerzel) if (!gesehen.has(k)) { let g = G.find(x => x.name === sg.name); if (!g) G.push(g = { name: sg.name, werte: [] }); g.werte.push([k, name(k), E === std ? aus.has(k) : stdAus.has(k)]); gesehen.add(k); }
+  return G;
+}
+/** Ordnung (aus den Einstellungen bearbeitet) → Form zum Speichern */
+export const symbolEinstellung = ordnung => ({ gruppen: ordnung.map(g => ({ name: g.name, kuerzel: g.werte.map(w => w[0]) })), aus: ordnung.flatMap(g => g.werte.filter(w => w[2]).map(w => w[0])) });
+/** Symbole in Gruppen für Auswahllisten und das Auswahlfenster – nur die sichtbaren, leere Gruppen entfallen */
+export function symbolGruppen(meldertypen = [], einst = null) {
+  return symbolOrdnung(meldertypen, einst).map((g, i) => ({ id: 'g' + i, name: g.name, werte: g.werte.filter(w => !w[2]).map(([k, t]) => [k, t]) })).filter(g => g.werte.length);
+}
+/** Planstände (gesperrte Kopien) tragen je Plan eine fortlaufende Revisionsnummer, beginnend mit R00 (Rückmeldung 13.12.2026) */
+export const planstandRevText = rev => 'R' + String(+rev || 0).padStart(2, '0');
+/** nächste Revisionsnummer für einen Planstand des Plans; ältere Stände ohne Nummer zählen mit, eine vergebene Nummer wird nie wiederverwendet */
+export function planstandRev(staende, planId) {
+  const S_ = (staende || []).filter(s => s.kopieVon === planId);
+  return Math.max(S_.length, ...S_.map(s => Number.isInteger(s.rev) ? s.rev + 1 : 0));
+}
+/** Revisionsnummer eines abgelegten Planstands; ältere ohne Nummer nach der Reihenfolge ihrer Ablage */
+export function planstandRevVon(stand, staende) {
+  if (Number.isInteger(stand.rev)) return stand.rev;
+  return (staende || []).filter(s => s.kopieVon === stand.kopieVon).sort((a, b) => String(a.zeit).localeCompare(String(b.zeit))).findIndex(s => s === stand || (s.id && s.id === stand.id));
+}
 export const bheKuerzel = typ => ALIAS[typ] || (BHE.some(x => x[0] === typ) ? typ : '');
 const txt = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const S_ = 'stroke="currentColor"', K = `fill="none" ${S_} stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"`;
