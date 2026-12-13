@@ -853,3 +853,14 @@ dialog.planpopup{width:min(1500px,96vw);max-width:96vw}dialog.planpopup .dlg-inh
 @media (max-width:820px){.planwerkzeug>.schalterreihe{grid-column:1/-1;flex-direction:row!important;flex-wrap:wrap;align-items:center!important}.planwerkzeug>.b.schalter{justify-content:center}}
 /* Liste 13.12.2026 – Editoren (Plan, Blockschaltbild, Dokument) im Rahmen ihrer Herkunft: Zurück-Schaltfläche vor dem Titel */
 .editorkopf .zurueck{vertical-align:middle;margin-right:8px;font-weight:400;text-decoration:none}.editorkopf h2{margin:0}
+/* Auftraggeber 13.12.2026 (18:18): Auswahlfelder über dem Plan geordnet – je Zeile, was zusammengehört: Ansicht (Abdunkeln, Zoom) · Anzeigen (nur MG,
+   nur ungeprüfte, Meine Marker aus) · Beschriftung · Ebenen · Setzen mit den Voreinstellungen in den Zeilen Melder / Nummer / Adresse / Setzen */
+.planleiste>.werkzeug{gap:8px 12px}.zoomwahl{gap:6px;row-gap:6px}.ebenenwahl{gap:4px}
+.planleiste .planvor-felder{display:flex!important;flex-direction:column;gap:8px;align-items:stretch;padding:6px 0 2px}
+.planleiste .planvor:not([open]) .planvor-felder{display:none!important}
+.pv-zeile{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}.pv-name{flex:none;width:5rem;color:var(--mut);font-size:.86rem;font-weight:600}
+.pv-zeile>.pw-feld{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}.pv-zeile select{max-width:100%}
+@media (max-width:820px){.pv-zeile{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 10px;align-items:end}.pv-name{grid-column:1/-1;width:auto}
+  .pv-zeile>.pw-feld{flex-direction:column;align-items:stretch;gap:2px;white-space:normal;min-width:0;font-size:.86rem;font-weight:600;color:var(--mut)}
+  .pv-zeile>.pw-feld>input,.pv-zeile>.pw-feld>select{width:100%;min-width:0;box-sizing:border-box;font-size:1rem;font-weight:400;color:var(--text)}
+  .pv-zeile>.b.schalter,.planwerkzeug>.b.schalter{justify-content:center;white-space:normal}}
