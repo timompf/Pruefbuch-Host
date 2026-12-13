@@ -866,3 +866,6 @@ dialog.planpopup{width:min(1500px,96vw);max-width:96vw}dialog.planpopup .dlg-inh
   .pv-zeile>.b.schalter,.planwerkzeug>.b.schalter{justify-content:center;white-space:normal}}
 @media (max-width:820px){.planwerkzeug>.zoomwahl.pw-feld{gap:6px!important}}
 @media (min-width:821px){.pv-zeile{position:relative;padding-left:calc(5rem + 12px)}.pv-name{position:absolute;left:0;top:.55rem;width:5rem}#pl-vtyp{max-width:21rem}#pl-darstellung{max-width:15rem}}
+/* To-Do 13.12.2026 (Bilder „einstellungen 1 / 2“): Symbol-Einstellungen im festen Raster – die Vorschau hat eine feste Breite, die Listen rücken nicht, wenn ein Symbol mit längerem Namen gewählt wird */
+#le-s .hed{grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) 12rem}#le-s .le-symbild{width:12rem;min-width:0;max-width:none;box-sizing:border-box;min-height:9.5rem;text-align:center}
+@media (max-width:700px){#le-s .hed{grid-template-columns:1fr}#le-s .le-symbild{width:auto}}

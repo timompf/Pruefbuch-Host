@@ -273,6 +273,14 @@ try:
             L.pruefe(pg.locator(".seitenmenue a.aktiv").get_attribute("data-reiter") == "dokumentation" and pg.locator("#haupt [data-zurueck]").get_attribute("href") == "#/ibn/%s/dokumentation" % pid, "Dokument der Inbetriebnahme: ihr Menü bleibt, „Dokumentation“ aktiv")
             pg.goto(U.host + "/#/plan/" + PL); pg.wait_for_selector("#pl-svg")
             L.pruefe(pg.locator(".seitenmenue a.aktiv").inner_text().strip() == "Pläne", "Adresse ohne Herkunft (Lesezeichen): Rahmen der Anlage")
+        if teil("einstellungen"):
+            # Bilder „einstellungen 1 / 2“ (To-Do 13.12.2026): Die Listen der Symbol-Einstellungen dürfen nicht rücken, wenn ein Symbol mit längerem Namen gewählt wird
+            pg.goto(U.host + "/#/einstellungen/listen"); pg.wait_for_selector("#le-s #le-sg"); pg.select_option("#le-sg", index=3); pg.wait_for_timeout(200)
+            S2 = pg.locator("#le-s .hed select").nth(1); n = S2.locator("option").count(); lagen = []
+            for i in range(n):
+                pg.locator("#le-s .hed select").nth(1).select_option(index=i); pg.wait_for_timeout(120)
+                lagen.append(pg.evaluate("() => [...document.querySelectorAll('#le-s .hed select')].map(s => { const r = s.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.width)]; }).concat([[Math.round(document.querySelector('#le-symbild').getBoundingClientRect().left), Math.round(document.querySelector('#le-symbild').getBoundingClientRect().width)]])"))
+            L.pruefe(n >= 5 and all(x == lagen[0] for x in lagen), "Symbol-Einstellungen: Listen und Vorschau stehen bei jedem Symbol an derselben Stelle (festes Raster)", [x for x in lagen if x != lagen[0]][:2] + lagen[:1])
         L.pruefe(not pg.fehler, "keine Skriptfehler", pg.fehler)
         b.close()
 finally:
