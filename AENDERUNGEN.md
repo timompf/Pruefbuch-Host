@@ -43,6 +43,9 @@ Grundlage: Arbeitsauftrag vom 13.12.2026, Entwurf `docs/superpowers/specs/2026-1
 - **„Einpassen“** steht immer in der Leiste (bei 100 % ausgegraut) – beim Zoomen rückt nichts.
 - **Adressen hochzählen:** Voreinstellungen Melder › „Adresse zählen“, „nächste“ und „Max.“. Jeder neue Melder-Marker bekommt die nächste Adresse; bei der Max.-Adresse erscheint „Max.-Adresse … erreicht“, danach hält die Zählung an, bis eine neue Startadresse eingetragen ist (Marker lassen sich weiter setzen, ohne Adresse). Mit Rückfrage steht die vorgeschlagene Adresse im Dialog und ist änderbar; danach zählt es von der vergebenen Adresse weiter. Die Zusammenfassung zeigt „Adr. 17 / 127“ (`P.adrWeiter`).
 
+**Einstellungen**
+- **Symbole (Pläne und Blockschaltbild) im festen Raster** (To-Do 13.12.2026, Bilder „einstellungen 1 / 2“): Die Vorschau hat eine feste Breite; die Listen „Gruppen“ und „Symbole in …“ rücken nicht mehr, wenn ein Symbol mit längerem Namen gewählt wird.
+
 **Navigation in den Editoren**
 - **Plan, Blockschaltbild und jedes Dokument öffnen sich im Rahmen ihrer Herkunft:** Kopf und Seitenmenü der Anlage (Reiter „Pläne“ bzw. „Dokumente“ aktiv) oder der laufenden Inbetriebnahme bleiben stehen; vor dem Titel steht **„← Zurück“** und führt genau dorthin zurück. Die Adressen `#/plan/…` und `#/dokument/…` bleiben. Aus einer Wartung oder einem Auftrag geöffnet, zeigt der Editor vorerst das Menü der Anlage; „← Zurück“ führt trotzdem in die Wartung bzw. den Auftrag.
 - Für Mitarbeitende: `web/js/rahmen.js: herkunft(zurueck, satz)` (rein), `app.js: rahmenFuer(el, h, reiter)`, `anlageAnsicht(el, id, reiter, unter, eigen)` und `ibnAnsicht(el, id, seite, { eigen })` zeichnen den Rahmen und übergeben den Inhaltsbereich.
