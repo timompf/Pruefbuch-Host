@@ -1644,7 +1644,8 @@ class Handler(BaseHTTPRequestHandler):
 
     # --- Dateien
     def dokument_pdf(self, q, ich):
-        """Dokument fertigstellen (1.7.0): HTML → PDF mit dem Browser des Servers, Ablage an der Anlage (kat „Dokumentation“, nicht bearbeitbar)."""
+        """Dokument fertigstellen (1.7.0): HTML → PDF mit dem Browser des Servers, Ablage an der Anlage (kat „Dokumentation“, nicht bearbeitbar).
+        Liste 13.12.2026: mit kat=Plan (abgelegter Plan aus dem Planeditor) in der Kategorie „Plan“; andere Kategorien nimmt die Route nicht an."""
         self.darf(ich, 1)
         d = db()
         g = lambda k, s="": (q.get(k) or [s])[0]
@@ -1666,7 +1667,7 @@ class Handler(BaseHTTPRequestHandler):
         name = (re.sub(r"[^\w .-]+", "_", g("name") or "Dokument")[:150]) + ".pdf"
         datei_schreiben(datei_pfad(nid), pdf)
         d.execute("INSERT INTO dateien(id,anlage,name,endung,kat,bezug,groesse,sha,von,zeit,meta) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
-                  (nid, anlage[:64], name, "pdf", "Dokumentation", g("bezug")[:120], len(pdf), hashlib.sha256(pdf).hexdigest(), ich["name"], jetzt(), json.dumps({"gesperrt": True}, ensure_ascii=False)))
+                  (nid, anlage[:64], name, "pdf", "Plan" if g("kat") == "Plan" else "Dokumentation", g("bezug")[:120], len(pdf), hashlib.sha256(pdf).hexdigest(), ich["name"], jetzt(), json.dumps({"gesperrt": True}, ensure_ascii=False)))
         K.zustand["dateien"] = True
         return self.antwort(200, {"id": nid, "name": name})
 

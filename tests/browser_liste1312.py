@@ -368,6 +368,21 @@ try:
             L.pruefe(pg.locator('#pl-svg [data-marker="%s"].hervor' % m1).count() == 1, "„Auf Plan zeigen“ hebt den Marker hervor")
             pg.goto(U.host + "/#/anlage/a1/technik/gruppen"); pg.wait_for_selector("#at-matrix .mz"); pg.click('#at-matrix .mz[data-k="1/1"]'); pg.wait_for_selector("dialog[open] [data-f='adresse']")
             L.pruefe(pg.input_value("dialog[open] [data-m='0'][data-f='adresse']") == "77", "Anlagentechnik › Melder der Gruppe: Feld „Adresse/SN“ zeigt den Wert"); pg.click("dialog[open] [data-zu]")
+        if teil("planablage"):
+            # D7 – Plan unter Dokumente ablegen: PDF (Kategorie „Plan“) und Planstand mit Revisionsnummer; abgelegt wird, was gerade zu sehen ist
+            PA_ = plan_anlegen(pg, "Plan Ablage"); a1 = marker(pg, PA_, ref="1/1", typ="ORM"); a2 = marker(pg, PA_, ref="2/4", typ="T", x=0.6); a3 = marker(pg, PA_, ebene="notiz", art="notiz", notiz="Zugang Keller", x=0.5, y=0.7)
+            pg.goto(U.host + "/#/plan/" + PA_); pg.wait_for_selector("#pl-svg [data-marker]"); warte(pg, "document.querySelector('#pl-bild').naturalWidth > 0")
+            pg.click('#pl-ebenen [data-a="plEbeneAn"][data-id="notiz"]'); pg.select_option("#pl-mg", "1"); pg.wait_for_timeout(300)
+            dateien = lambda: pg.evaluate("async () => { const m = await import('./js/speicher.js'); const r = await m.dateienListe('a1'); return (r.liste || r).filter(d => d.kat === 'Plan' && d.name.startsWith('Plan Ablage')).map(d => [d.name, d.endung, d.bezug]); }")
+            staende = lambda: sorted([x for x in liste(pg, "plan") if x.get("kopieVon") == PA_], key=lambda x: x.get("rev") or 0)
+            pg.click('[data-a="plAblegen"]'); ok(pg); warte(pg, "document.querySelector('#toasts, .toast') && /abgelegt/i.test(document.body.innerText)", 40000); pg.wait_for_timeout(500)
+            D1 = dateien(); S1 = staende(); M1 = [m.get("ref") or m.get("notiz") for m in liste(pg, "marker") if S1 and m["plan"] == S1[-1]["id"]]
+            L.pruefe(len(D1) == 1 and D1[0][1] == "pdf" and re.fullmatch(r"Plan Ablage - \d\d\.\d\d\.\d{4}\.pdf", D1[0][0]) and D1[0][2] == "plan:" + PA_, "abgelegt als PDF unter Dateien, Kategorie „Plan“, Name „<Plan> – <Datum>“", D1)
+            L.pruefe(len(S1) == 1 and S1[0].get("gesperrt") and isinstance(S1[0].get("rev"), int) and M1 == ["1/1"], "Planstand mit Revisionsnummer, der nur die sichtbaren Marker enthält (Ebene Notizen aus, nur MG 1)", [[(s.get("rev"), s.get("name")) for s in S1], M1])
+            pg.route("**/api/dokument/pdf**", lambda r: r.abort()); pg.click('[data-a="plAblegen"]'); ok(pg); warte(pg, "/Bild/.test(document.body.innerText)", 40000); pg.wait_for_timeout(1500); pg.unroute("**/api/dokument/pdf**")
+            D2 = dateien(); S2 = staende()
+            L.pruefe(len(S2) == 2 and S2[-1].get("rev") == S2[0].get("rev") + 1 and len(D2) == 2 and sorted(d[1] for d in D2) == ["pdf", "png"], "PDF nicht möglich: Planstand mit der nächsten Revisionsnummer und statt der PDF ein Bild (PNG), der Hinweis nennt das", [[s.get("rev") for s in S2], D2])
+            L.pruefe(len([m for m in liste(pg, "marker") if m["plan"] == PA_]) == 3, "der Plan selbst behält alle Marker")
         if teil("rahmen"):
             # E1 – Plan, Blockschaltbild und Dokument im Rahmen ihrer Herkunft: Seitenmenü bleibt, „← Zurück“ führt genau zurück
             PL = plan_anlegen(pg, "Plan Rahmen"); pg.goto(U.host + "/#/anlage/a1/plaene"); pg.wait_for_selector('[data-plan="%s"]' % PL); pg.click('[data-plan="%s"]' % PL); pg.wait_for_selector("#pl-svg")

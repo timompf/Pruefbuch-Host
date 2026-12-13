@@ -89,10 +89,11 @@ export async function planAnsicht(el, planId, o = {}) {
   const n = (p.seiten || []).length; ZUSTAND.seite = Math.min(Math.max(1, ZUSTAND.seite), Math.max(1, n));
   const MG = P.gruppenAufPlan(M); if (ZUSTAND.mg && !MG.some(g => g.mg === +ZUSTAND.mg)) ZUSTAND.mg = '';
   const sicht = P.markerFilter(M.filter(m => (m.seite || 1) === ZUSTAND.seite && P.gezeichnet(m)), { mg: ZUSTAND.mg, nurUngeprueft: ZUSTAND.nurUngeprueft, eigeneAus: ZUSTAND.eigeneAus, aus: ZUSTAND.aus }, geprueft);
+  SICHT = { plan: planId, ids: sicht.map(m => m.id), ebenen: EB.filter(e => !ZUSTAND.aus.has(e.id)).map(e => e.id) };
   FARBEN = Object.fromEntries(P.ebenenVon(p).map(e => [e.id, e]));
   DOPPELT = ZUSTAND.adrHinweis ? P.doppelteAdr(adrGruppe(p.anlage)) : new Set();
   el.innerHTML = `${o.rahmen ? '' : `<p class="pfad"><a href="#/">Übersicht</a> › <a href="${esc(H.zurueck)}">${a ? esc(F.anlageTitel(a)) : 'Anlage'}</a> › Plan</p>`}
-    <div class="titelzeile editorkopf"><${HT}><a class="b klein zurueck" href="${esc(H.zurueck)}" data-zurueck title="Zurück (Alt + ←)">← Zurück</a> ${esc(p.name)} ${p.gesperrt ? '<span class="marke grau">Planstand (nicht bearbeitbar)</span>' : ''}</${HT}><div class="knopfreihe">${n > 1 ? `<button class="b" data-a="plSeite" data-d="-1" ${ZUSTAND.seite <= 1 ? 'disabled' : ''}>‹</button><span>Seite ${ZUSTAND.seite} / ${n}</span><button class="b" data-a="plSeite" data-d="1" ${ZUSTAND.seite >= n ? 'disabled' : ''}>›</button>` : ''}</div></div>
+    <div class="titelzeile editorkopf"><${HT}><a class="b klein zurueck" href="${esc(H.zurueck)}" data-zurueck title="Zurück (Alt + ←)">← Zurück</a> ${esc(p.name)} ${p.gesperrt ? '<span class="marke grau">Planstand (nicht bearbeitbar)</span>' : ''}</${HT}><div class="knopfreihe">${p.kopieVon ? '' : `<button class="b klein" data-a="plAblegen" data-plan="${esc(planId)}" title="Den Plan, wie er gerade zu sehen ist, als PDF unter Dokumente › Dateien und als Planstand ablegen">Unter Dokumente ablegen …</button>`}${n > 1 ? `<button class="b" data-a="plSeite" data-d="-1" ${ZUSTAND.seite <= 1 ? 'disabled' : ''}>‹</button><span>Seite ${ZUSTAND.seite} / ${n}</span><button class="b" data-a="plSeite" data-d="1" ${ZUSTAND.seite >= n ? 'disabled' : ''}>›</button>` : ''}</div></div>
     <div class="planleiste"><b class="pl-gruppe">Ansicht</b><div class="werkzeug planwerkzeug" id="pl-ansicht">
       <label class="pw-feld">Plan abdunkeln <input type="range" id="pl-dunkel" min="0" max="80" value="${ZUSTAND.dunkel}" data-i="plDunkel"></label>
       <span class="zoomwahl pw-feld"><span class="pw-name">Zoom</span><button class="b klein" data-a="plZoom" data-d="-1" title="Verkleinern (−)" ${ZUSTAND.zoom <= 1 ? 'disabled' : ''}>−</button><span id="pl-zoomwert">${Math.round(ZUSTAND.zoom * 100)} %</span><button class="b klein" data-a="plZoom" data-d="1" title="Vergrößern (+)" ${ZUSTAND.zoom >= 8 ? 'disabled' : ''}>＋</button><button class="b klein" data-a="plZoom" data-d="0" title="Ganzen Plan zeigen (0)" ${ZUSTAND.zoom > 1 ? '' : 'disabled'}>Einpassen</button></span></div>
@@ -373,14 +374,15 @@ export function zumPlan(aid, key, zurueck = '') {
   return true;
 }
 /** Planstand als nicht bearbeitbare Kopie (beim Abschluss der IBN für die Dokumentation) */
-export function planstandKopieren(aid, grund, o = {}) {   // o: { plaene?: Pläne statt aller der Anlage, ohneNotizen?: Ebenen der Art „Notizen“ weglassen, extra?: weitere Felder der Kopie }
+export function planstandKopieren(aid, grund, o = {}) {   // o: { plaene?: Pläne statt aller der Anlage, ohneNotizen?: Ebenen der Art „Notizen“ weglassen, extra?: weitere Felder der Kopie, nurMarker?: Set der Marker, die mitgehen, ebenen?: Kennungen der Ebenen, die mitgehen }
   const ids = [];
   for (const p of o.plaene || planeVon(aid)) {
-    const eb = Object.fromEntries(Object.entries(p).filter(([k]) => /^eb_/.test(k)));   // 1.9.0: alle Ebenen übernehmen
+    const eb = Object.fromEntries(Object.entries(p).filter(([k]) => /^eb_/.test(k) && (!o.ebenen || o.ebenen.includes(k.slice(3)))));   // 1.9.0: alle Ebenen übernehmen
     const rev = P.planstandRev(liste('plan', x => x.kopieVon === p.id), p.id);   // Rückmeldung 13.12.2026: fortlaufende Revisionsnummer je Plan
     const id = speichere('plan', null, { anlage: p.anlage || aid, ...(p.objekt ? { objekt: p.objekt } : {}), name: `${p.name} – Planstand ${P.planstandRevText(rev)} · ${de(jetztIso().slice(0, 10))}`, seiten: p.seiten, ebenen: p.ebenen, ...eb, kopieVon: p.id, gesperrt: true, rev, grund, zeit: jetztIso(), ...(o.extra || {}) });
     for (const m of markerVon(p.id)) {
       const art = P.artVon(p, m.ebene) || m.art || m.ebene; if (o.ohneNotizen && art === 'notiz') continue;
+      if (o.nurMarker && !o.nurMarker.has(m.id)) continue;
       const { id: _, ...rest } = m, satz = art === 'messpunkt' ? messSatz(m) : null;   // Messwerte der Messliste am Planstand festhalten
       speichere('marker', null, { ...rest, ...(satz ? { mart: m.mart || satz.art, ort: satz.ort || '', ruhe: satz.ruhe ?? '', alarm: satz.alarm ?? '', sti: satz.sti ?? '', schlaf: !!satz.schlaf, pruefung: '' } : {}), plan: id });
     }
@@ -388,5 +390,32 @@ export function planstandKopieren(aid, grund, o = {}) {   // o: { plaene?: Plän
   }
   return ids;
 }
+// ---------- Liste 13.12.2026 (D7): Plan unter Dokumente ablegen – was gerade zu sehen ist, als PDF (Kategorie „Plan“) und als Planstand
+let SICHT = { plan: '', ids: [], ebenen: [] };
+const markerStil = () => { const R = []; for (const s of document.styleSheets) { let L = []; try { L = [...s.cssRules]; } catch (e) { continue; } for (const r of L) if (r.selectorText && r.selectorText.includes('.planflaeche .marker')) R.push(r.cssText); } return R.join('\n'); };
+/** → { stand, pdf? , bild?, meldung } */
+export async function planAblegen(planId) {
+  const p = hol(planId), aid = p.anlage || '', img = $('#pl-bild'), svg = $('#pl-svg'); if (!p || !img || !svg || SICHT.plan !== planId) throw new Error('Der Plan ist nicht geöffnet.');
+  const name = `${p.name} - ${de(jetztIso().slice(0, 10))}`, bezug = 'plan:' + planId;   // Bindestrich: der Server lässt in Dateinamen nur Buchstaben, Ziffern, Leerzeichen, Punkt und Bindestrich zu
+  const [stand] = planstandKopieren(aid, 'Unter Dokumente abgelegt', { plaene: [p], nurMarker: new Set(SICHT.ids), ebenen: SICHT.ebenen });
+  const k = svg.cloneNode(true); k.setAttribute('xmlns', 'http://www.w3.org/2000/svg'); k.removeAttribute('id'); for (const e of k.querySelectorAll('.hervor')) e.classList.remove('hervor');
+  const stil = markerStil(), svgText = new XMLSerializer().serializeToString(k), deck = (100 - ZUSTAND.dunkel) / 100;
+  let bild = ''; try { const c = document.createElement('canvas'), f = Math.min(1, 3000 / (img.naturalWidth || 1)); c.width = Math.round(img.naturalWidth * f); c.height = Math.round(img.naturalHeight * f); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); bild = c.toDataURL('image/jpeg', 0.9); } catch (e) { /* ohne Bild bleibt die Zeichnung der Marker */ }
+  if (!/^data:image\/jpeg/.test(bild) || bild.length < 200) bild = '';
+  const filter = [ZUSTAND.mg ? `nur MG ${ZUSTAND.mg}` : '', ZUSTAND.nurUngeprueft ? 'nur ungeprüfte' : '', (p.seiten || []).length > 1 ? `Seite ${ZUSTAND.seite}` : ''].filter(Boolean).join(' · ');
+  const html = `<!doctype html><html lang="de"><head><meta charset="utf-8"><title>${esc(name)}</title><style>@page{size:A4 landscape;margin:10mm}body{margin:0;font:10pt system-ui,sans-serif}h1{font-size:12pt;margin:0 0 3mm}h1 small{font-weight:400;color:#555}.planflaeche{position:relative;width:${Math.min(277, Math.floor(172 / (ZUSTAND.r || 0.75)))}mm;margin:0 auto;break-inside:avoid;page-break-inside:avoid}.planflaeche img{display:block;width:100%;opacity:${deck}}.planflaeche svg{position:absolute;left:0;top:0;width:100%;height:100%}.planflaeche.ohnebild svg{position:static;height:auto}${stil}</style></head><body><h1>${esc(name)}${filter ? ` <small>${esc(filter)}</small>` : ''}</h1><div class="planflaeche${bild ? '' : ' ohnebild'}">${bild ? `<img src="${bild}" alt="">` : ''}${svgText}</div></body></html>`;
+  try { const r = await api(`dokument/pdf?${new URLSearchParams({ anlage: aid, name, bezug, kat: 'Plan' })}`, { methode: 'POST', roh: html, kopf: { 'Content-Type': 'text/html; charset=utf-8' } }); return { stand, pdf: r.id, meldung: 'Plan als PDF unter Dokumente › Dateien und als Planstand abgelegt.' }; }
+  catch (e) {   // ohne Verbindung oder ohne PDF-Wandler: ein Bild (PNG) – es wird hochgeladen, sobald der Server erreichbar ist
+    const B = img.naturalWidth || 1600, H = Math.round(B * ZUSTAND.r) || img.naturalHeight || 1200, c = document.createElement('canvas'); c.width = B; c.height = H; const x = c.getContext('2d');
+    x.fillStyle = '#fff'; x.fillRect(0, 0, B, H); if (img.naturalWidth) { x.globalAlpha = deck; x.drawImage(img, 0, 0, B, H); x.globalAlpha = 1; }
+    k.setAttribute('width', B); k.setAttribute('height', H); k.insertAdjacentHTML('afterbegin', `<style>${esc(stil.replaceAll('.planflaeche ', ''))}</style>`);
+    await new Promise(ok => { const i = new Image(); i.onload = () => { x.drawImage(i, 0, 0, B, H); ok(); }; i.onerror = () => ok(); i.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(k)); });
+    const blob = await new Promise(ok => c.toBlob(ok, 'image/png')); const id = await dateiAblegen({ anlage: aid, name: name + '.png', kat: 'Plan', bezug, blob });
+    return { stand, bild: id, meldung: `Planstand abgelegt. Statt der PDF liegt ein Bild (PNG) unter Dokumente › Dateien – ${e.message || 'der Server war nicht erreichbar'}` };
+  }
+}
+A.plAblegen = async el => { const id = el.dataset.plan;
+  if (!await frage('Unter Dokumente ablegen', 'Abgelegt wird, was gerade zu sehen ist (Seite, Ebenen, Filter, Beschriftung, Abdunkelung): als PDF unter Dokumente › Dateien (Kategorie „Plan“) und als Planstand mit Revisionsnummer.', 'Ablegen')) return;
+  try { const r = await planAblegen(id); toast(r.meldung, r.pdf ? 'ok' : 'warn'); } catch (e) { toast(e.message, 'fehler'); } UI.neuZeichnen(); };
 /** Abgelegte Planstände einer Anlage (gesperrte Kopien), neueste zuerst */
 export const planstaendeVon = aid => { const ob = hol(aid)?.objekt; return liste('plan', p => (p.anlage === aid || (ob && p.objekt === ob)) && p.kopieVon).sort((a, b) => String(b.zeit).localeCompare(String(a.zeit))); };
