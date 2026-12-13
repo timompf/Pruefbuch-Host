@@ -402,6 +402,27 @@ try:
             L.pruefe(pg.locator(".seitenmenue a.aktiv").get_attribute("data-reiter") == "dokumentation" and pg.locator("#haupt [data-zurueck]").get_attribute("href") == "#/ibn/%s/dokumentation" % pid, "Dokument der Inbetriebnahme: ihr Menü bleibt, „Dokumentation“ aktiv")
             pg.goto(U.host + "/#/plan/" + PL); pg.wait_for_selector("#pl-svg")
             L.pruefe(pg.locator(".seitenmenue a.aktiv").inner_text().strip() == "Pläne", "Adresse ohne Herkunft (Lesezeichen): Rahmen der Anlage")
+        if teil("messtabelle"):
+            # D8 – Tabelle der Schall-/STIPA-Messpunkte unter „Pläne“ (Anlage, Inbetriebnahme) und unter dem geöffneten Plan; Werte in der Zeile eintragbar
+            PM = plan_anlegen(pg, "Plan Messung"); mm = marker(pg, PM, ebene="messpunkt", art="messpunkt", mart="schall", nr="1", ort="Flur EG", x=0.4, y=0.5)
+            pg.goto(U.host + "/#/anlage/a1/plaene"); pg.wait_for_selector("#mess-tabelle tr[data-mt]")
+            z1 = '#mess-tabelle tr[data-mt="%s"]' % mm
+            pg.fill(z1 + ' [data-f="alarm"]', "70"); pg.press(z1 + ' [data-f="alarm"]', "Tab"); pg.wait_for_timeout(300)
+            L.pruefe(hol(pg, mm).get("alarm") == "70" and "bestanden" in pg.inner_text(z1 + " .mt-bew") and "nicht" not in pg.inner_text(z1 + " .mt-bew"), "Anlage › Pläne ohne laufende Inbetriebnahme: Wert landet am Marker, Bewertung in der Zeile", [hol(pg, mm).get("alarm"), pg.inner_text(z1 + " .mt-bew")])
+            L.pruefe(pg.evaluate("() => { const a = document.activeElement; return !!a.closest('#mess-tabelle') && a.dataset.f !== 'alarm'; }"), "Tab läuft in der Tabelle von Feld zu Feld (die Zeile wird nicht neu gezeichnet)")
+            pid = ibn_starten(pg); mp1 = speichere(pg, "messpunkt", None, {"pruefung": pid, "anlage": "a1", "nr": "1", "art": "schall", "ort": "Flur EG", "etage": "EG"}); mp2 = speichere(pg, "messpunkt", None, {"pruefung": pid, "anlage": "a1", "nr": "2", "art": "schall", "ort": "Lager"})
+            speichere(pg, "marker", mm, {"pruefung": pid})
+            pg.goto(U.host + "/#/ibn/%s/plaene" % pid); pg.wait_for_selector("#mess-tabelle tr[data-mt]")
+            zs = '#mess-tabelle tr[data-mt="%s"]' % mp1
+            L.pruefe(pg.locator("#mess-tabelle tr[data-mt]").count() == 2, "Inbetriebnahme › Pläne zeigt die Messpunkte der Messliste", pg.locator("#mess-tabelle tr[data-mt]").count())
+            pg.fill(zs + ' [data-f="alarm"]', "60"); pg.press(zs + ' [data-f="alarm"]', "Tab"); pg.wait_for_timeout(300)
+            L.pruefe(hol(pg, mp1).get("alarm") == "60" and "nicht bestanden" in pg.inner_text(zs + " .mt-bew"), "Alarmpegel in der Zeile eingetragen: steht in der Messliste, Bewertung „nicht bestanden“", hol(pg, mp1).get("alarm"))
+            pg.fill(zs + ' [data-f="ruhe"]', "abc"); pg.press(zs + ' [data-f="ruhe"]', "Tab"); pg.wait_for_timeout(300)
+            L.pruefe(not hol(pg, mp1).get("ruhe") and pg.locator(zs + ' [data-f="ruhe"].ungueltig').count() == 1, "keine Zahl: Wert wird nicht gespeichert, das Feld ist markiert")
+            pg.goto(U.host + "/#/ibn/%s/schallmessung" % pid); pg.wait_for_selector(".mpliste tr[data-mp]")
+            L.pruefe("60" in pg.inner_text('.mpliste tr[data-mp="%s"]' % mp1) and "nicht bestanden" in pg.inner_text('.mpliste tr[data-mp="%s"]' % mp1), "Reiter Schallmessung zeigt denselben Wert und die Bewertung")
+            pg.goto(U.host + "/#/plan/" + PM); pg.wait_for_selector("#mess-tabelle tr[data-mt]")
+            L.pruefe(pg.locator("#mess-tabelle tr[data-mt]").count() == 1 and pg.input_value('#mess-tabelle tr[data-mt] [data-f="alarm"]') == "60", "geöffneter Plan: nur die Messpunkte dieses Plans, mit dem Wert der Messliste", pg.locator("#mess-tabelle tr[data-mt]").count())
         if teil("einstellungen"):
             # Bilder „einstellungen 1 / 2“ (To-Do 13.12.2026): Die Listen der Symbol-Einstellungen dürfen nicht rücken, wenn ein Symbol mit längerem Namen gewählt wird
             pg.goto(U.host + "/#/einstellungen/listen"); pg.wait_for_selector("#le-s #le-sg"); pg.select_option("#le-sg", index=3); pg.wait_for_timeout(200)
