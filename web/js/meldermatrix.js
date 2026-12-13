@@ -3,6 +3,7 @@
 import { A, $, $$, esc } from './kern.js';
 import { symbolFuer } from './plaene.js';
 import * as MP from './melderpruefung.js';
+import { istAuto } from './fach.js';
 
 const FILTER = { ort: '', text: '', status: '', typ: '', ring: '' };
 let MELDER = [], OPT = {};
@@ -52,10 +53,28 @@ export const RECHTS = {
   ring: ['Primärleitung', L => kurzListe(einzig(L.map(m => m.ring)), 'Leitungen')],
   typ: ['Typ', L => kurzListe(einzig(L.map(m => m.art)), 'Typen')],
 };
+/** Angaben, die im Gruppenkopf stehen (Typ · geprüft/von · Ring) – sie erscheinen nicht noch einmal als Spalte rechts */
+const IM_KOPF = new Set(['gesamt', 'ok', 'ring', 'typ']);
+const zwei = n => String(n).padStart(2, '0');
+/** Gruppenkopf als festes Raster (Auftraggeber 13.12.2026, 19:59): MG über dem Text, daneben klein untereinander Typ · geprüft/von · Ring, Schaltflächen untereinander.
+    Typ: einheitlicher Meldertyp, bei verschiedenen automatischen Typen „autom.“, sonst „gemischt“ · geprüft: geprüft, Mangel oder früher im Jahr geprüft */
+function kopfRaster(z, L, o) {
+  const k = z.querySelector(':scope > .mkopf'); if (!k) return;
+  const A = einzig(L.map(m => m.art)), R = einzig(L.map(m => m.ring)), n = L.length || z.querySelectorAll('.mz[data-k]').length;
+  const typ = A.length === 1 ? A[0] : !A.length ? '–' : A.every(istAuto) ? 'autom.' : 'gemischt', gepr = L.filter(m => ['ok', 'mangel', 'frueher'].includes(m.zustand)).length;
+  const ring = R.length === 1 ? (R[0].replace(/^(ring|loop|primärleitung)\s*/i, '') || R[0]) : R.length ? R.length + ' Ltg.' : '–';   // „Ring 7“ → 7: die Zeile ist die Primärleitung, der volle Name steht im Hinweis
+  const M = [...k.querySelectorAll(':scope > .marke')]; if (M.length) { const w = document.createElement('span'); w.className = 'mmarken'; k.querySelector(':scope > b').after(w); w.append(...M); }
+  k.classList.toggle('mm', !!k.querySelector(':scope > .mmarken')); k.classList.toggle('mc', !!k.querySelector(':scope > input[type=checkbox]'));
+  k.querySelector(':scope > .minfo')?.remove();
+  const html = `<span class="minfo"><span data-i="typ" title="Meldertyp${A.length > 1 ? ': ' + esc(A.join(', ')) : ''}">${esc(typ)}</span><span data-i="stand" title="${o.ohneStand ? 'Melder in der Gruppe' : (o.standTitel || 'geprüft') + ' / Melder in der Gruppe'}">${o.ohneStand ? zwei(n) : zwei(gepr) + '/' + zwei(n)}</span><span data-i="ring" title="Primärleitung${R.length ? ': ' + esc(R.join(', ')) : ''}">${esc(ring)}</span></span>`;
+  (k.querySelector(':scope > small') || k.querySelector(':scope > b')).insertAdjacentHTML('afterend', html);
+  const K = [...k.querySelectorAll(':scope > .b')]; k.classList.toggle('kb2', K.length > 2);
+  K.forEach((b, i) => { b.dataset.kp = (i >> 1) + '' + (i & 1); });   // Platz der Schaltfläche: Spalte, Zeile
+}
 const ROLL = new Map();
 /** Matrix ins Raster setzen. o.rechts: Kennungen aus RECHTS oder eigene Spalten [kennung, titel, (mg, Melder) → Text] · o.melder: Melder, falls keine Filterleiste sie liefert */
 export function raster(c = document, o = OPT) {
-  const M = o.melder || MELDER, SP = (o.rechts || ['gesamt', 'ok', 'mangel', 'offen', 'ring', 'typ']).map(s => Array.isArray(s) ? { k: s[0], t: s[1], f: (L, z) => s[2](z.dataset.mg, L) } : { k: s, t: RECHTS[s][0], f: RECHTS[s][1], cls: RECHTS[s][2] });
+  const M = o.melder || MELDER, SP = (o.rechts || ['mangel', 'offen']).filter(s => !IM_KOPF.has(Array.isArray(s) ? s[0] : s)).map(s => Array.isArray(s) ? { k: s[0], t: s[1], f: (L, z) => s[2](z.dataset.mg, L) } : { k: s, t: RECHTS[s][0], f: RECHTS[s][1], cls: RECHTS[s][2] });
   for (const mx of $$('.melder-matrix', c)) {
     const Z = $$(':scope > .mzeile', mx); if (!Z.length) { mx.classList.remove('raster'); continue; }
     const B = $$('.mz[data-k]', mx), max = MP.rasterSpalten([{ melder: B.map(b => ({ nr: b.dataset.k.split('/')[1] })) }]);
@@ -72,9 +91,10 @@ export function raster(c = document, o = OPT) {
     mx.parentElement?.querySelector(':scope > .mx-zeichen')?.remove();
     if (lagen.size || eigen) mx.insertAdjacentHTML('afterend', `<p class="legende mx-zeichen">${lagen.has('zd') ? ' <span class="lg"><span class="mz zd"></span> Zwischendecke</span>' : ''}${lagen.has('zb') ? ' <span class="lg"><span class="mz zb"></span> Zwischenboden</span>' : ''}${eigen ? ' <span class="lg"><span class="mz eigen"></span> eigene Primärleitung oder eigenes Melderalter</span>' : ''}</p>`);
     mx.querySelector(':scope > .mxkopfz')?.remove();
-    mx.insertAdjacentHTML('afterbegin', `<div class="mxkopfz" aria-hidden="true"><div class="mkopf"><b>MG</b></div><div class="mzellen">${Array.from({ length: max }, (_, i) => `<span class="mxnr" style="grid-column:${i + 1}">${i + 1}</span>`).join('')}</div><div class="mrechts">${SP.map(s => `<span data-s="${esc(s.k)}">${esc(s.t)}</span>`).join('')}</div></div>`);
+    mx.insertAdjacentHTML('afterbegin', `<div class="mxkopfz" aria-hidden="true"><div class="mkopf"><b>MG</b><span class="minfo-k">${o.ohneStand ? 'Typ · Melder · Ring' : 'Typ · geprüft/von · Ring'}</span></div><div class="mzellen">${Array.from({ length: max }, (_, i) => `<span class="mxnr" style="grid-column:${i + 1}">${i + 1}</span>`).join('')}</div><div class="mrechts">${SP.map(s => `<span data-s="${esc(s.k)}">${esc(s.t)}</span>`).join('')}</div></div>`);
     for (const z of Z) {
       const L = M.filter(m => String(m.mg) === String(z.dataset.mg)), t = z.querySelector('.mkopf > small'); if (t && !t.title) t.title = t.textContent;
+      kopfRaster(z, L, o);
       z.querySelector(':scope > .mrechts')?.remove();
       z.insertAdjacentHTML('beforeend', `<div class="mrechts">${SP.map(s => { const w = s.f(L, z); return `<span data-s="${esc(s.k)}" data-t="${esc(s.t)}" class="${w && s.cls ? s.cls : ''}" title="${esc(s.t)}">${esc(w === 0 || w === '' || w == null ? '–' : w)}</span>`; }).join('')}</div>`);
     }
@@ -84,6 +104,7 @@ export function raster(c = document, o = OPT) {
 }
 /** Die rechten Spalten bleiben beim Rollen nur stehen, wenn zwischen Gruppe und Zahlen noch mindestens zwölf Melder Platz haben */
 function rechtsFest(mx) {
+  mx.classList.toggle('ziehbar', mx.scrollWidth > mx.clientWidth + 1);
   const k = mx.querySelector('.mzeile .mkopf'), r = mx.querySelector('.mzeile .mrechts'), z = mx.querySelector('.mzeile .mz[data-k]'); if (!k || !r || !z) return;
   mx.classList.toggle('rfest', innerWidth > 820 && mx.clientWidth - k.offsetWidth - r.offsetWidth >= 12 * (z.offsetWidth + 4));
 }

@@ -46,8 +46,8 @@ try:
             xk = x_von(pg, "#pr-matrix .mxkopfz .mxnr:nth-child(9)")
             L.pruefe(abs(xk - x9[0]) <= 1, "Nummer im Kopf steht über ihrer Spalte", [xk, x9[0]])
             re_ = pg.locator('#pr-matrix .mzeile[data-mg="2"] .mrechts [data-s="offen"]').inner_text().strip()
-            L.pruefe(re_ == "12" and pg.locator('#pr-matrix .mzeile[data-mg="1"] .mrechts [data-s="gesamt"]').inner_text().strip() == "5", "rechte Spalten: Gesamt und Offen je Gruppe", re_)
-            L.pruefe("Gesamt" in pg.inner_text("#pr-matrix .mxkopfz .mrechts") and "Typ" in pg.inner_text("#pr-matrix .mxkopfz .mrechts"), "Titel der rechten Spalten im Kopf")
+            L.pruefe(re_ == "12" and pg.locator('#pr-matrix .mzeile[data-mg="1"] .minfo [data-i="stand"]').inner_text().strip().endswith("/05"), "rechte Spalte Offen je Gruppe; die Zahl der Melder steht im Gruppenkopf (Nachtrag 19:59)", re_)
+            L.pruefe("Offen" in pg.inner_text("#pr-matrix .mxkopfz .mrechts") and "Mängel" in pg.inner_text("#pr-matrix .mxkopfz .mrechts"), "Titel der rechten Spalten im Kopf")
             pg.set_viewport_size({"width": 520, "height": 900}); pg.wait_for_timeout(200)
             pg.evaluate("() => { document.querySelector('#pr-matrix').scrollLeft = 300; }"); pg.wait_for_timeout(100)
             lage = pg.evaluate("() => { const m = document.querySelector('#pr-matrix').getBoundingClientRect(), k = document.querySelector('#pr-matrix .mzeile[data-mg=\"2\"] .mkopf').getBoundingClientRect(); return [document.querySelector('#pr-matrix').scrollLeft, Math.round(k.left - m.left)]; }")
@@ -73,6 +73,35 @@ try:
             L.pruefe(abs(x4[0] - x4[1]) <= 1, "mit Filter bleibt der Melder in seiner Spalte", x4)
             pg.click("#mx-leer"); pg.wait_for_timeout(100)
             L.pruefe(x_von(pg, '.melder-matrix .mz[data-k="2/5"]') == vor, "Filter gelöscht: alles steht wieder am Platz")
+        if teil("kopf"):
+            # Nachtrag des Auftraggebers 19:59: Gruppenkopf als festes Raster – MG über dem Text, daneben klein Typ · geprüft/von · Ring, Schaltflächen untereinander
+            pg.set_viewport_size({"width": 1280, "height": 950}); pg.goto(U.host + "/#/pruefung/pw/melder"); pg.wait_for_selector("#pr-matrix .mkopf .minfo")
+            info = lambda mx, mg: pg.locator('%s .mzeile[data-mg="%s"] .minfo > span' % (mx, mg)).all_inner_texts()
+            st0 = info("#pr-matrix", 1)[1]; n0 = int(info("#pr-matrix", 2)[1].split("/")[0])
+            L.pruefe(re.fullmatch(r"\d\d/05", st0) and info("#pr-matrix", 1)[0] == "ORM" and info("#pr-matrix", 1)[2] == "1", "Gruppenkopf MG 1: Typ ORM · geprüft/von · Ring 1", info("#pr-matrix", 1))
+            L.pruefe(info("#pr-matrix", 2)[0] == "autom." and info("#pr-matrix", 2)[1].endswith("/12"), "verschiedene automatische Typen in einer Gruppe: „autom.“", info("#pr-matrix", 2))
+            L.pruefe(info("#pr-matrix", 3)[0] == "DKM" and info("#pr-matrix", 3)[2] == "2", "Gruppe mit Handfeuermeldern: DKM, Ring 2", info("#pr-matrix", 3))
+            offen = pg.locator('#pr-matrix .mzeile[data-mg="2"] .mz[data-k]:not(.ok):not(.mangel):not(.frueher):not(.pnm):not(.np)').first; k = offen.get_attribute("data-k"); offen.click()
+            warte(pg, "document.querySelector('.melder-matrix .mz[data-k=\"%s\"]').classList.contains('ok')" % k)
+            L.pruefe(info("#pr-matrix", 2)[1] == "%02d/12" % (n0 + 1), "ein Melder geprüft: Zähler geprüft/von zählt mit", info("#pr-matrix", 2))
+            m = pg.evaluate("""() => [...document.querySelectorAll('#pr-matrix > .mzeile')].map(z => { const r = s => { const e = z.querySelector(s); return e ? e.getBoundingClientRect() : null; }, k = r('.mkopf'), b = r('.mkopf > b'), t = r('.mkopf > small'), i = r('.minfo'), K = [...z.querySelectorAll('.mkopf > .b')].map(e => e.getBoundingClientRect());
+                return { h: Math.round(k.height), kb: Math.round(k.width), ix: Math.round(i.left - k.left), iw: Math.round(i.width), bx: K.map(x => Math.round(x.left - k.left)), bw: K.map(x => Math.round(x.width)), unter: b.bottom <= t.top + 1 && Math.abs(b.left - t.left) <= 1, knopf: K.length < 2 || (K[0].bottom <= K[1].top + 1 && Math.abs(K[0].left - K[1].left) <= 1),
+                    neben: t.right <= i.left + 1 && i.right <= K[0].left + 1, innen: K.every(x => x.right <= k.right + 1 && x.bottom <= k.bottom + 1) && t.bottom <= k.bottom + 1 && i.bottom <= k.bottom + 1 }; })""")
+            gleich = lambda f: len({str(x[f]) for x in m}) == 1
+            L.pruefe(all(x["unter"] and x["knopf"] and x["neben"] and x["innen"] for x in m), "Gruppenkopf: MG über dem Text, Angaben daneben, Schaltflächen untereinander, nichts ragt heraus", m)
+            L.pruefe(all(gleich(f) for f in ("h", "kb", "ix", "iw", "bx", "bw")), "feste Größen: jede Gruppe gleich hoch, Kopf, Angaben und Schaltflächen gleich breit und an derselben Stelle (auch bei langem Text)", m)
+            L.pruefe(pg.locator('#pr-matrix .mrechts [data-s="gesamt"], #pr-matrix .mrechts [data-s="ok"], #pr-matrix .mrechts [data-s="ring"], #pr-matrix .mrechts [data-s="typ"]').count() == 0 and pg.locator('#pr-matrix .mzeile[data-mg="2"] .mrechts [data-s="offen"]').count() == 1, "rechte Spalten: nur noch Mängel und Offen (Typ, geprüft/von und Ring stehen im Gruppenkopf)")
+            pg.goto(U.host + "/#/anlage/a1/technik/gruppen"); pg.wait_for_selector("#at-matrix .mkopf .minfo")
+            ia = info("#at-matrix", 3); ma = pg.evaluate("() => [...document.querySelectorAll('#at-matrix > .mzeile')].map(z => [Math.round(z.querySelector('.mkopf').getBoundingClientRect().height), Math.round(z.querySelector('.mkopf').getBoundingClientRect().width), Math.round(z.querySelector('.minfo').getBoundingClientRect().left)])")
+            L.pruefe(ia[0] == "DKM" and ia[1].endswith("/03") and ia[2] == "2" and len({str(x) for x in ma}) == 1, "Anlagentechnik: derselbe Gruppenkopf (Typ · im Jahr geprüft/von · Ring), feste Größen", [ia, ma])
+            # große Gruppen: Matrix mit der Maus ziehen (drag-and-drop), ohne dass dabei ein Melder angeklickt wird
+            pg.set_viewport_size({"width": 900, "height": 900}); pg.goto(U.host + "/#/pruefung/pw/melder"); pg.wait_for_selector("#pr-matrix.ziehbar .mz")
+            vor = pg.evaluate("() => [...document.querySelectorAll('#pr-matrix .mz.ok')].length"); bx = zelle(pg, "2/4").bounding_box()
+            cur = pg.evaluate("() => getComputedStyle(document.querySelector('#pr-matrix .mzellen')).cursor")
+            pg.mouse.move(bx["x"] + 10, bx["y"] + 10); pg.mouse.down(); pg.mouse.move(bx["x"] - 150, bx["y"] + 12, steps=6); pg.mouse.up(); pg.wait_for_timeout(200)
+            sl = pg.evaluate("() => [document.querySelector('#pr-matrix').scrollLeft, [...document.querySelectorAll('#pr-matrix .mz.ok')].length]")
+            L.pruefe(sl[0] >= 100 and sl[1] == vor and cur == "grab", "breite Matrix: mit der Maus ziehen verschiebt sie (Zeiger „Hand“), kein Melder wird dabei umgeschaltet", [sl, vor, cur])
+            pg.set_viewport_size({"width": 1280, "height": 950})
         if teil("technik"):
             # A1 – ein Reiter „Meldegruppen und Melder“ in der Optik der Matrix mit allen Funktionen; A2 – Steuermatrix als Reiter
             pg.goto(U.host + "/#/anlage/a1/technik"); pg.wait_for_selector("#at-matrix .mz")
@@ -91,7 +120,7 @@ try:
             L.pruefe(pos() == vor, "Schaltflächen stehen mit Auswahl am selben Platz", [vor, pos()])
             pg.click('#mg-auswahl [data-w="ring"]'); pg.locator("dialog[open] #ma-ring").select_option(label="anderer Wert …"); pg.locator("dialog[open] #ma-ring").fill("Ring 7"); ok(pg); pg.wait_for_timeout(300)
             L.pruefe([g.get("ring") for g in hol(pg, "a1")["gruppen"]] == ["Ring 7"] * 3, "Sammelaktion „Primärleitung zuweisen“ wirkt auf die Auswahl")
-            L.pruefe("Ring 7" in pg.inner_text('#at-matrix .mzeile[data-mg="2"] .mrechts') and "2021" in pg.inner_text('#at-matrix .mzeile[data-mg="1"] .mrechts') and "nicht automatisch" in pg.inner_text('#at-matrix .mzeile[data-mg="3"] .mrechts'), "rechte Spalten: Art, Typ, Primärleitung, Melderalter", pg.inner_text('#at-matrix .mzeile[data-mg="1"] .mrechts'))
+            L.pruefe("7" == pg.inner_text('#at-matrix .mzeile[data-mg="2"] .minfo [data-i="ring"]').strip() and "2021" in pg.inner_text('#at-matrix .mzeile[data-mg="1"] .mrechts') and "nicht automatisch" in pg.inner_text('#at-matrix .mzeile[data-mg="3"] .mrechts'), "rechte Spalten Art und Melderalter; Typ und Primärleitung im Gruppenkopf (Nachtrag 19:59)", pg.inner_text('#at-matrix .mzeile[data-mg="1"] .mrechts'))
             pg.click('[data-a="mgKeine"]')
             zelle(pg, "2/4").click(); pg.wait_for_selector("dialog[open]")
             L.pruefe("Melder" in pg.inner_text("dialog[open] h2, dialog[open] .dtitel, dialog[open] header") , "Klick auf einen Melder öffnet die Melder der Gruppe", pg.inner_text("dialog[open]")[:80])
