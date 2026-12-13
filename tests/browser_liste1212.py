@@ -163,7 +163,7 @@ try:
             pg.click("#pl-vmelder summary"); pg.click('[data-a="plZoom"][data-d="1"]'); pg.wait_for_timeout(300)
             L.pruefe(pg.locator("#pl-vmelder").get_attribute("open") is None, "eingeklappt bleibt eingeklappt (nach dem Neuzeichnen)")
             L.pruefe(pg.locator("#pl-vmelder .planvor-felder").evaluate("e => getComputedStyle(e).display") == "none", "eingeklappt: die Felder sind wirklich ausgeblendet (auch ohne Hilfe des Browsers)")
-            pg.click('[data-a="plZoom"][data-d="0"]'); pg.click("#pl-vmelder summary"); pg.select_option("#pl-beschr", "alles"); pg.wait_for_timeout(300)
+            pg.click('[data-a="plZoom"][data-d="0"]'); pg.click("#pl-vmelder summary"); pg.check("#pl-z-notiz"); pg.wait_for_timeout(300)
             L.pruefe(pg.locator("#pl-vmelder").get_attribute("open") is not None, "aufgeklappt bleibt aufgeklappt")
             # Messpunkte: Voreinstellungen, ohne Rückfrage, Messliste der Inbetriebnahme
             pg.check("#pl-setzen"); pg.select_option("#pl-ebene", "messpunkt")

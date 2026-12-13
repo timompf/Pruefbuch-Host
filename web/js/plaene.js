@@ -89,21 +89,32 @@ export function adrPruefen(v) {
   return a;
 }
 /** Adressen/SN, die mehrfach vorkommen (Vergleich ohne Groß/Klein) – nur für Hinweise, nicht eindeutig gefordert */
+/** Marker, die eine Adresse/SN tragen können: nicht Notizen, Messpunkte, freie Markierungen und Fotos (Liste 13.12.2026) */
+export const hatAdresse = m => !['notiz', 'messpunkt', 'frei', 'datei'].includes(m?.art || m?.ebene);
 export function doppelteAdr(M) {
-  const n = new Map(); for (const m of M || []) { const a = String(m.adr || '').trim().toLowerCase(); if (a) n.set(a, (n.get(a) || 0) + 1); }
+  const n = new Map(); for (const m of M || []) { const a = hatAdresse(m) ? String(m.adr || '').trim().toLowerCase() : ''; if (a) n.set(a, (n.get(a) || 0) + 1); }
   return new Set([...n].filter(([, c]) => c > 1).map(([a]) => a));
 }
 export const BESCHRIFTUNG = { aus: 'keine', nr: 'MG/Nr.', alles: 'MG/Nr. und Notiz' };
-/** Beschriftung am Marker: zeilen (MG/Nr., Notiz gekürzt auf max Zeichen), gekuerzt = Notiz zu lang (voller Text in der Liste unter dem Plan) */
+/** Schalter der Beschriftung im Plan und der Spalten der Gerätelisten (Liste 13.12.2026) */
+export const ZEIGEN = [['nr', 'MG/Nr.'], ['typ', 'Meldertyp'], ['notiz', 'Notiz'], ['adr', 'Adresse/SN']];
+/** Beschriftung eines Markers. modus: Schalter { nr, typ, notiz, adr } oder (bis 1.12.1) 'aus' | 'nr' | 'alles' mit o.adr.
+ *  → { zeilen, gekuerzt, adr? }; die Notiz wird auf max Zeichen gekürzt. Notiz-Marker tragen nie eine Adresse/SN. */
 export function beschriftung(m, modus = 'nr', max = 24, o = {}) {
-  const adr = o.adr && String(m.adr || '').trim() ? { adr: String(m.adr).trim() } : {};
-  if (modus === 'aus') return { zeilen: [], gekuerzt: false, ...adr };
-  const art = m.art || m.ebene, Z = [];
-  if (art === 'melder' && m.ref) Z.push(String(m.ref));
+  const z = typeof modus === 'object' && modus ? modus : { nr: modus !== 'aus', typ: false, notiz: modus === 'alles', adr: !!o.adr, alt: true, aus: modus === 'aus' };
+  const art = m.art || m.ebene, adr = z.adr && hatAdresse(m) && String(m.adr || '').trim() ? { adr: String(m.adr).trim() } : {}, Z = [];
+  if (z.aus) return { zeilen: [], gekuerzt: false, ...adr };
+  const kopf = [z.nr && art === 'melder' && m.ref ? String(m.ref) : '', z.typ && art === 'melder' && m.typ ? String(m.typ) : ''].filter(Boolean).join(' · ');
+  if (kopf) Z.push(kopf);
   const n = String(m.notiz || '').trim().replace(/\s+/g, ' ');
   let gekuerzt = false;
-  if (n && (modus === 'alles' || art === 'notiz') && art !== 'frei' && art !== 'datei') { gekuerzt = n.length > max; Z.push(gekuerzt ? n.slice(0, max - 1).trimEnd() + '…' : n); }
+  if (n && (z.notiz || (z.alt && art === 'notiz')) && art !== 'frei' && art !== 'datei') { gekuerzt = n.length > max; Z.push(gekuerzt ? n.slice(0, max - 1).trimEnd() + '…' : n); }
   return { zeilen: Z, gekuerzt, ...adr };
+}
+/** Meldegruppen, die auf einem Plan Marker haben: [{ mg, n }] aufsteigend – für die Auswahl „nur MG“ */
+export function gruppenAufPlan(M) {
+  const n = new Map(); for (const m of M || []) { const mg = (m.art || m.ebene) === 'melder' && m.ref ? +String(m.ref).split('/')[0] : NaN; if (Number.isFinite(mg)) n.set(mg, (n.get(mg) || 0) + 1); }
+  return [...n].sort((a, b) => a[0] - b[0]).map(([mg, c]) => ({ mg, n: c }));
 }
 /** Ebene löschen: eigene und feste Ebenen als Feld eb_<id> mit weg: true (die Marker löscht der Editor nach Rückfrage) */
 export function ebeneLoeschen(plan, id) {

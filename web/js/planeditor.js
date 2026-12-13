@@ -17,7 +17,7 @@ export const markerVon = planId => liste('marker', m => m.plan === planId);
 let KONTEXT = { melder: aid => F.melderVon(hol(aid)).map(m => ({ key: m.key, art: m.art, ort: m.ort })), geprueft: () => new Set(), pid: '' };
 export const kontextSetzen = k => { KONTEXT = { ...KONTEXT, ...k }; };
 const ZUSTAND = { r: 0.7, dunkel: 0, ebene: 'melder', setzen: false, mg: '', nurUngeprueft: false, eigeneAus: false, seite: 1, darstellung: 'symbol', aus: new Set(), vorgang: '',
-  zoom: 1, beschr: 'nr', mitte: null, adrZeigen: true, adrHinweis: (() => { try { return localStorage.getItem('sb_adrHinweis') !== '0'; } catch (e) { return true; } })(),
+  zoom: 1, zeigen: { nr: true, typ: false, notiz: false, adr: true }, mitte: null, adrHinweis: (() => { try { return localStorage.getItem('sb_adrHinweis') !== '0'; } catch (e) { return true; } })(),
   vor: { typ: '', mg: '', nr: '', zaehlen: 'nr', zusatz: '', direkt: true },   // Voreinstellungen neuer Melder-Marker (Wunsch 11.12.2026)
   vorM: { art: 'schall', direkt: false } };   // Voreinstellungen neuer Messpunkte (Liste 12.12.2026): Messart; ohne Rückfrage oder Messwerte gleich eintragen
 const TYPGRUPPEN = () => F.melderTypGruppen().map(g => ({ ...g, werte: g.werte.map(([k, t]) => [k, `${k} – ${t}`]) }));
@@ -69,6 +69,9 @@ A.plNeu = async el => {
   if (ok) { toast('Plan hochgeladen.'); UI.neuZeichnen(); }
 };
 
+/** Schaltfläche mit zwei Zuständen (Liste 13.12.2026, statt Checkbox): aus = normale Schaltfläche, an = Akzentfarbe */
+const schalter = (id, aktion, an, inhalt, titel = '', extra = '') => `<button type="button" class="b klein schalter${an ? ' an' : ''}" ${id ? `id="${id}"` : ''} role="switch" aria-checked="${an ? 'true' : 'false'}" data-a="${aktion}" ${extra} ${titel ? `title="${esc(titel)}"` : ''}>${inhalt}</button>`;
+const schalten = (el, an) => { el.classList.toggle('an', an); el.setAttribute('aria-checked', an ? 'true' : 'false'); return an; };
 /** Plan-Editor: Seite mit SVG-Ebene; o.springeZu = Melderschlüssel (Marker hervorheben) */
 export async function planAnsicht(el, planId, o = {}) {
   const p = hol(planId);
@@ -81,6 +84,7 @@ export async function planAnsicht(el, planId, o = {}) {
   const ziel = o.marker ? M.find(m => m.id === o.marker) : o.springeZu ? P.markerFuerMelder(M, o.springeZu) : null;
   if (ziel) ZUSTAND.seite = ziel.seite || 1;
   const n = (p.seiten || []).length; ZUSTAND.seite = Math.min(Math.max(1, ZUSTAND.seite), Math.max(1, n));
+  const MG = P.gruppenAufPlan(M); if (ZUSTAND.mg && !MG.some(g => g.mg === +ZUSTAND.mg)) ZUSTAND.mg = '';
   const sicht = P.markerFilter(M.filter(m => (m.seite || 1) === ZUSTAND.seite && P.gezeichnet(m)), { mg: ZUSTAND.mg, nurUngeprueft: ZUSTAND.nurUngeprueft, eigeneAus: ZUSTAND.eigeneAus, aus: ZUSTAND.aus }, geprueft);
   FARBEN = Object.fromEntries(P.ebenenVon(p).map(e => [e.id, e]));
   DOPPELT = ZUSTAND.adrHinweis ? P.doppelteAdr(adrGruppe(p.anlage)) : new Set();
@@ -88,26 +92,23 @@ export async function planAnsicht(el, planId, o = {}) {
     <div class="titelzeile"><h1>${esc(p.name)} ${p.gesperrt ? '<span class="marke grau">Planstand (nicht bearbeitbar)</span>' : ''}</h1><div class="knopfreihe">${n > 1 ? `<button class="b" data-a="plSeite" data-d="-1" ${ZUSTAND.seite <= 1 ? 'disabled' : ''}>‹</button><span>Seite ${ZUSTAND.seite} / ${n}</span><button class="b" data-a="plSeite" data-d="1" ${ZUSTAND.seite >= n ? 'disabled' : ''}>›</button>` : ''}</div></div>
     <div class="planleiste"><b class="pl-gruppe">Ansicht</b><div class="werkzeug planwerkzeug">
       <label class="pw-feld">Plan abdunkeln <input type="range" id="pl-dunkel" min="0" max="80" value="${ZUSTAND.dunkel}" data-i="plDunkel"></label>
-      <span class="zoomwahl pw-feld"><span class="pw-name">Zoom</span><button class="b klein" data-a="plZoom" data-d="-1" title="Verkleinern" ${ZUSTAND.zoom <= 1 ? 'disabled' : ''}>−</button><span id="pl-zoomwert">${Math.round(ZUSTAND.zoom * 100)} %</span><button class="b klein" data-a="plZoom" data-d="1" title="Vergrößern" ${ZUSTAND.zoom >= 8 ? 'disabled' : ''}>＋</button>${ZUSTAND.zoom > 1 ? '<button class="b klein" data-a="plZoom" data-d="0" title="Ganzen Plan zeigen">Einpassen</button>' : ''}</span>
-      <label class="pw-feld">Beschriftung <select id="pl-beschr" data-c="plBeschr">${Object.entries(P.BESCHRIFTUNG).map(([k, t]) => `<option value="${k}" ${ZUSTAND.beschr === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
-      <label class="pw-feld">nur MG <input id="pl-mg" size="4" inputmode="numeric" value="${esc(ZUSTAND.mg)}" data-c="plMg" title="nur diese Meldegruppe zeigen"></label>
-      <label class="check" title="Adresse/SN an den Markern zeigen"><input type="checkbox" id="pl-adr" data-c="plAdr" ${ZUSTAND.adrZeigen ? 'checked' : ''}> Adresse/SN</label>
-      <label class="check pw-breit" title="Doppelte Adressen/SN markieren und beim Speichern melden"><input type="checkbox" id="pl-adrhinweis" data-c="plAdrHinweis" ${ZUSTAND.adrHinweis ? 'checked' : ''}> Hinweis bei doppelter Adresse/SN</label>
-      <label class="check"><input type="checkbox" id="pl-ungeprueft" data-c="plUngeprueft" ${ZUSTAND.nurUngeprueft ? 'checked' : ''}> nur ungeprüfte</label>
-      <label class="check"><input type="checkbox" id="pl-eigene" data-c="plEigene" ${ZUSTAND.eigeneAus ? 'checked' : ''}> Meine Marker aus</label></div>
-    ${ed ? `<b class="pl-gruppe">Setzen</b><div class="werkzeug planwerkzeug" id="pl-vor"><label class="check"><input type="checkbox" id="pl-setzen" data-c="plSetzen" ${ZUSTAND.setzen ? 'checked' : ''}> Marker setzen</label>
+      <span class="zoomwahl pw-feld"><span class="pw-name">Zoom</span><button class="b klein" data-a="plZoom" data-d="-1" title="Verkleinern (−)" ${ZUSTAND.zoom <= 1 ? 'disabled' : ''}>−</button><span id="pl-zoomwert">${Math.round(ZUSTAND.zoom * 100)} %</span><button class="b klein" data-a="plZoom" data-d="1" title="Vergrößern (+)" ${ZUSTAND.zoom >= 8 ? 'disabled' : ''}>＋</button><button class="b klein" data-a="plZoom" data-d="0" title="Ganzen Plan zeigen (0)" ${ZUSTAND.zoom > 1 ? '' : 'disabled'}>Einpassen</button></span>
+      <label class="pw-feld">nur MG <select id="pl-mg" data-c="plMg" title="nur diese Meldegruppe zeigen"><option value="">alle (${MG.reduce((s, g) => s + g.n, 0)})</option>${MG.map(g => `<option value="${g.mg}" ${+ZUSTAND.mg === g.mg ? 'selected' : ''}>MG ${g.mg} (${g.n})</option>`).join('')}</select></label>
+      <span class="pw-feld schalterreihe" id="pl-zeigen"><span class="pw-name">Beschriftung</span>${P.ZEIGEN.map(([k, n]) => schalter('pl-z-' + k, 'plZeigen', ZUSTAND.zeigen[k], esc(n), `${n} an den Markern und in den Listen zeigen`, `data-k="${k}"`)).join('')}</span>
+      <span class="pw-feld schalterreihe">${schalter('pl-adrhinweis', 'plAdrHinweis', ZUSTAND.adrHinweis, 'Hinweis bei doppelter Adresse/SN', 'Doppelte Adressen/SN markieren und beim Speichern melden')}${schalter('pl-ungeprueft', 'plUngeprueft', ZUSTAND.nurUngeprueft, 'nur ungeprüfte')}${schalter('pl-eigene', 'plEigene', ZUSTAND.eigeneAus, 'Meine Marker aus')}</span></div>
+    ${ed ? `<b class="pl-gruppe">Setzen</b><div class="werkzeug planwerkzeug" id="pl-vor">${schalter('pl-setzen', 'plSetzen', ZUSTAND.setzen, 'Marker setzen', 'Antippen des Plans setzt einen Marker (M)')}
       <label class="pw-feld">Ebene <select id="pl-ebene" data-c="plEbene" title="Ebene neuer Marker">${EB.map(e => `<option value="${esc(e.id)}" ${ZUSTAND.ebene === e.id ? 'selected' : ''}>${esc(e.name)}</option>`).join('')}</select></label>
       <details id="pl-vmelder" class="planvor" ${ebArt === 'melder' ? '' : 'hidden'} ${(ZUSTAND.vorOffen ?? innerWidth > 700) ? 'open' : ''}><summary>Voreinstellungen Melder <b id="pl-vsum">${esc(vorText())}</b></summary><div class="planvor-felder"><label class="pw-feld pw-breit">Meldertyp <select id="pl-vtyp" data-c="plVor" data-k="typ"><option value="">– bei jedem Marker fragen –</option>${F.melderTypGruppen().map(g => `<optgroup label="${esc(g.name)}">${g.werte.map(([k, t]) => `<option value="${esc(k)}" ${ZUSTAND.vor.typ === k ? 'selected' : ''}>${esc(k)} – ${esc(t)}</option>`).join('')}</optgroup>`).join('')}</select></label>
       <label class="pw-feld">MG <input id="pl-vmg" size="3" inputmode="numeric" value="${esc(ZUSTAND.vor.mg)}" data-c="plVor" data-k="mg"></label><label class="pw-feld">Nr. <input id="pl-vnr" size="3" inputmode="numeric" value="${esc(ZUSTAND.vor.nr)}" data-c="plVor" data-k="nr"></label>
       <label class="pw-feld">danach <select id="pl-vzaehlen" data-c="plVor" data-k="zaehlen">${[['nr', 'Nr. + 1'], ['mg', 'MG + 1'], ['aus', 'gleich lassen']].map(([k, t]) => `<option value="${k}" ${ZUSTAND.vor.zaehlen === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
       <label class="pw-feld">Zusatz <select id="pl-vzusatz" data-c="plVor" data-k="zusatz">${P.ZUSATZ.map(([k, t]) => `<option value="${k}" ${ZUSTAND.vor.zusatz === k ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
       <label class="pw-feld" title="Wie neue Melder-Marker gezeichnet werden">Darstellung <select id="pl-darstellung" data-c="plDarstellung">${Object.entries(P.DARSTELLUNG).map(([k, t]) => `<option value="${k}" ${ZUSTAND.darstellung === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
-      <label class="check pw-breit" title="Mit Meldertyp: Antippen setzt den Marker sofort mit diesen Angaben"><input type="checkbox" id="pl-vdirekt" data-c="plVor" data-k="direkt" ${ZUSTAND.vor.direkt ? 'checked' : ''}> ohne Rückfrage setzen</label></div></details>
+      ${schalter('pl-vdirekt', 'plVorSchalter', ZUSTAND.vor.direkt, 'ohne Rückfrage setzen', 'Mit Meldertyp: Antippen setzt den Marker sofort mit diesen Angaben', 'data-k="direkt"')}</div></details>
       <details id="pl-vmess" class="planvor" ${ebArt === 'messpunkt' ? '' : 'hidden'} ${(ZUSTAND.vorMOffen ?? innerWidth > 700) ? 'open' : ''}><summary>Voreinstellungen Messpunkte <b id="pl-vmsum">${esc(vorMText())}</b></summary><div class="planvor-felder">
       <label class="pw-feld">Messart <select id="pl-vmart" data-c="plVorM" data-k="art">${Object.entries(P.MESSARTEN).map(([k, t]) => `<option value="${k}" ${ZUSTAND.vorM.art === k ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
-      <label class="check pw-breit" title="Aus: Beim Setzen fragt ein Fenster nach Ort und Messwerten. An: Antippen setzt den Messpunkt sofort mit der nächsten Nummer."><input type="checkbox" id="pl-vmdirekt" data-c="plVorM" data-k="direkt" ${ZUSTAND.vorM.direkt ? 'checked' : ''}> ohne Rückfrage setzen</label>
+      ${schalter('pl-vmdirekt', 'plVorMSchalter', ZUSTAND.vorM.direkt, 'ohne Rückfrage setzen', 'Aus: Beim Setzen fragt ein Fenster nach Ort und Messwerten. An: Antippen setzt den Messpunkt sofort mit der nächsten Nummer.', 'data-k="direkt"')}
       <small class="mut pw-breit" id="pl-vmhin">${messPid(p.anlage) ? 'Die Messpunkte stehen auch in der Messliste der laufenden Inbetriebnahme (Reiter Schallmessung).' : 'Ohne laufende Inbetriebnahme bleiben die Messwerte am Marker.'}</small></div></details></div>` : ''}
-    <b class="pl-gruppe">Ebenen${ZUSTAND.vorgang ? ' dieser Phase' : ''}</b><div class="werkzeug" id="pl-ebenen">${EB.map(e => `<span class="ebenenwahl"><label class="check" title="${esc(P.EBENENARTEN[e.art])}"><input type="checkbox" data-c="plEbeneAn" data-id="${esc(e.id)}" ${ZUSTAND.aus.has(e.id) ? '' : 'checked'}> <span class="farbpunkt" style="background:${esc(e.farbe || '#888')}"></span> ${esc(e.name)}</label>${ed ? `<button class="b klein ohnerand" data-a="plEbeneWeg" data-plan="${esc(planId)}" data-id="${esc(e.id)}" title="Ebene „${esc(e.name)}“ löschen" aria-label="Ebene ${esc(e.name)} löschen">×</button>` : ''}</span>`).join(' ')}
+    <b class="pl-gruppe">Ebenen${ZUSTAND.vorgang ? ' dieser Phase' : ''}</b><div class="werkzeug" id="pl-ebenen">${EB.map(e => `<span class="ebenenwahl">${schalter('', 'plEbeneAn', !ZUSTAND.aus.has(e.id), `<span class="farbpunkt" style="background:${esc(e.farbe || '#888')}"></span> ${esc(e.name)}`, `${P.EBENENARTEN[e.art]} ein- oder ausblenden`, `data-id="${esc(e.id)}"`)}${ed ? `<button class="b klein ohnerand" data-a="plEbeneWeg" data-plan="${esc(planId)}" data-id="${esc(e.id)}" title="Ebene „${esc(e.name)}“ löschen" aria-label="Ebene ${esc(e.name)} löschen">×</button>` : ''}</span>`).join(' ')}
       ${ed ? `<button class="b klein" data-a="plEbeneNeu" data-plan="${esc(planId)}">＋ Ebene</button>` : ''}</div></div>
     <div class="planflaeche" id="pl-flaeche" data-plan="${esc(planId)}"><div class="planinhalt" id="pl-inhalt" style="width:${ZUSTAND.zoom * 100}%"><img id="pl-bild" alt="Plan" draggable="false" style="opacity:${(100 - ZUSTAND.dunkel) / 100}"><svg id="pl-svg" viewBox="0 0 1000 ${Math.round(1000 * ZUSTAND.r)}">${sicht.map(m => markerSvg(m, m === ziel, geprueft)).join('')}</svg></div></div>
     <p class="mut klein">${sicht.length} von ${M.length} Markern sichtbar. ${ed ? 'Marker antippen für Details, ziehen zum Verschieben.' : ''} Zoomen: ＋/−, zwei Finger oder Strg + Mausrad; verschieben durch Ziehen auf dem Plan.</p>
@@ -137,7 +138,7 @@ const bezugText = m => { const r = m.ref && hol(m.ref); return m.art === 'aufgab
 function markerSvg(m, hervor, geprueft) {
   const art = m.art || m.ebene, eb = FARBEN[m.ebene] || {}, fb = esc(eb.farbe || P.FARBE[art] || '#888');
   const x = m.x * 1000, y = m.y * 1000 * ZUSTAND.r, nr = String(m.ref || m.nr || '').split('/').pop(), cls = `marker ebene-${art}${hervor ? ' hervor' : ''}${m.ref && geprueft.has(m.ref) ? ' geprueft' : ''}`;
-  const t = `${eb.name || P.EBENENARTEN[art] || ''}${art === 'melder' && m.ref ? ' ' + m.ref : ''}${m.typ ? ' · ' + m.typ : ''}${m.zusatz ? ' · ' + P.zusatzName(m.zusatz) : ''}${bezugText(m) ? ' · ' + bezugText(m) : ''}${art === 'messpunkt' ? messTitel(m) : ''}${m.adr && art !== 'messpunkt' ? ' · Adresse/SN ' + m.adr : ''}${m.notiz && art !== 'datei' ? ' · ' + m.notiz : ''}`;
+  const t = `${eb.name || P.EBENENARTEN[art] || ''}${art === 'melder' && m.ref ? ' ' + m.ref : ''}${m.typ ? ' · ' + m.typ : ''}${m.zusatz ? ' · ' + P.zusatzName(m.zusatz) : ''}${bezugText(m) ? ' · ' + bezugText(m) : ''}${art === 'messpunkt' ? messTitel(m) : ''}${m.adr && P.hatAdresse(m) ? ' · Adresse/SN ' + m.adr : ''}${m.notiz && art !== 'datei' ? ' · ' + m.notiz : ''}`;
   let g;
   if (art === 'aufgabe') g = `<rect x="-10" y="-10" width="20" height="20" rx="4" fill="${fb}"/><text y="5" text-anchor="middle" font-size="12" fill="#fff">A</text>`;
   else if (art === 'mangel') g = `<path d="M0 -12 L12 10 L-12 10 Z" fill="${fb}"/><text y="7" text-anchor="middle" font-size="12" fill="#fff">!</text>`;
@@ -148,7 +149,7 @@ function markerSvg(m, hervor, geprueft) {
   else if (m.darstellung === 'ring') g = `<circle r="12" class="ringmarke"/><text y="4" text-anchor="middle" font-size="11">${esc(nr)}</text>`;
   else if (m.darstellung === 'original') g = `<circle r="7" fill="${esc(m.farbe || '#c62828')}" stroke="#fff" stroke-width="2"/>`;
   else g = `<g transform="translate(-12,-12)" class="symbol">${P.symbolFuer(m.symbol || m.typ)}</g>`;
-  const B = P.beschriftung(m, ZUSTAND.beschr, 24, { adr: ZUSTAND.adrZeigen }), k = Math.round(1000 / Math.sqrt(ZUSTAND.zoom)) / 1000;   // Marker wachsen beim Zoomen nur mäßig mit
+  const B = P.beschriftung(m, ZUSTAND.zeigen, 24), k = Math.round(1000 / Math.sqrt(ZUSTAND.zoom)) / 1000;   // Marker wachsen beim Zoomen nur mäßig mit
   const nz = B.zeilen.length + (B.adr ? 1 : 0), dop = B.adr && DOPPELT.has(B.adr.toLowerCase());
   const lab = B.zeilen.map((z, i) => `<text x="15" y="${i * 13 - (nz - 1) * 6.5 + 4}" class="mlabel${i ? ' mnotiz' : ''}">${esc(z)}</text>`).join('')
     + (B.adr ? `<text x="15" y="${B.zeilen.length * 13 - (nz - 1) * 6.5 + 4}" class="mlabel madr${dop ? ' doppelt' : ''}">${dop ? '⚠ ' : ''}${esc(B.adr)}</text>` : '');
@@ -163,10 +164,10 @@ export function markerBild(planId, seite, r, hervor = '') {
 }
 /** Notizen der sichtbaren Marker in voller Länge unter dem Plan (gekürzte Beschriftungen) */
 function notizListe(sicht) {
-  if (ZUSTAND.beschr === 'aus') return '';
+  if (!ZUSTAND.zeigen.notiz && !ZUSTAND.zeigen.nr) return '';
   const N = sicht.filter(m => String(m.notiz || '').trim() && !['frei', 'datei'].includes(m.art || m.ebene));
   if (!N.length) return '';
-  const L = N.map(m => [m, P.beschriftung(m, 'alles', 24)]).sort((a, b) => String(a[0].ref || '').localeCompare(String(b[0].ref || ''), 'de', { numeric: true }));
+  const L = N.map(m => [m, P.beschriftung(m, { nr: true, notiz: true }, 24)]).sort((a, b) => String(a[0].ref || '').localeCompare(String(b[0].ref || ''), 'de', { numeric: true }));
   return `<details class="notizliste" ${L.some(([, b]) => b.gekuerzt) ? 'open' : ''}><summary>Notizen auf dieser Seite (${N.length})</summary><ul>${L.map(([m]) => `<li><a href="javascript:void 0" data-a="plMarkerZeigen" data-id="${esc(m.id)}">${esc(m.ref || (FARBEN[m.ebene] || {}).name || 'Notiz')}</a> ${esc(m.notiz)}</li>`).join('')}</ul></details>`;
 }
 function binden(planId, ed) {
@@ -273,7 +274,7 @@ async function markerDetails(id) {
   const mp = art === 'messpunkt', satz = mp ? messSatz(m) : null, mw = satz || m, mart = m.mart || satz?.art || 'schall';
   const mb = mp && mart !== 'stipa' && String(mw.alarm ?? '') !== '' ? ME.bewerteSchall(mw) : null;
   const ok = await dialog(`${(FARBEN[m.ebene] || {}).name || P.EBENENARTEN[art] || ''}${art === 'melder' && m.ref ? ' ' + m.ref : bezugText(m) ? ': ' + bezugText(m) : ''}`, `<dl class="daten">${mp ? `<dt>Messpunkt</dt><dd>Nr. ${esc(m.nr || '')} · ${esc(P.MESSARTEN[mart] || '')}${satz ? ' · in der Messliste der Inbetriebnahme' : ''}</dd>${mb ? `<dt>Bewertung</dt><dd class="${mb.ok ? '' : 'rot'}">${mb.ok ? 'bestanden' : 'nicht bestanden: ' + esc(mb.gruende.join('; '))}</dd>` : ''}` : ''}${m.typ ? `<dt>Meldertyp</dt><dd>${esc(F.melderTypName(m.typ))} (${esc(m.typ)})</dd>` : ''}${m.zusatz ? `<dt>Zusatz</dt><dd>${esc(P.zusatzName(m.zusatz))}</dd>` : ''}${m.adr && !mp ? `<dt>Adresse/SN</dt><dd>${esc(m.adr)}</dd>` : ''}${m.notiz && !mp ? `<dt>Notiz</dt><dd>${esc(m.notiz)}</dd>` : ''}${fehlt ? '<dt>Melder</dt><dd>noch nicht angelegt – der Marker wird verknüpft, sobald es den Melder gibt</dd>' : ''}<dt>Gesetzt von</dt><dd>${esc(m.von || '')}</dd></dl>
-    ${ed ? `<div class="raster">${felder([...(art === 'melder' ? [['mg', 'Meldegruppe', 'zahl'], ['nr', 'Meldernummer', 'zahl'], ['typ', 'Meldertyp', 'wahl', { gruppen: TYPGRUPPEN() }], ['darstellung', 'Darstellung', 'wahl', { werte: Object.entries(P.DARSTELLUNG) }]] : []), ...(art === 'melder' ? [['symbol', 'Symbol tauschen', 'wahl', { gruppen: symbolListe(), symbolwahl: true }], ['farbe', 'Farbe (Original)', 'text', { max: 9, platz: '#c62828' }]] : []), ...(mp ? messFelder(mart) : [...(['frei', 'datei'].includes(art) ? [] : [['adr', 'Adresse/SN', 'text', { max: 6, hilfe: 'höchstens 6 Zeichen, muss nicht eindeutig sein' }]]), ['notiz', 'Notiz', 'text', { max: 200 }]])], { ...T, adr: m.adr, typ: m.typ, darstellung: m.darstellung, symbol: m.symbol || m.typ, farbe: m.farbe, notiz: m.notiz, ...(mp ? { ort: mw.ort, schlaf: mw.schlaf, ruhe: mw.ruhe, alarm: mw.alarm, sti: mw.sti } : {}) }, 'md-')}</div>` : ''}`, {
+    ${ed ? `<div class="raster">${felder([...(art === 'melder' ? [['mg', 'Meldegruppe', 'zahl'], ['nr', 'Meldernummer', 'zahl'], ['typ', 'Meldertyp', 'wahl', { gruppen: TYPGRUPPEN() }], ['darstellung', 'Darstellung', 'wahl', { werte: Object.entries(P.DARSTELLUNG) }]] : []), ...(art === 'melder' ? [['symbol', 'Symbol tauschen', 'wahl', { gruppen: symbolListe(), symbolwahl: true }], ['farbe', 'Farbe (Original)', 'text', { max: 9, platz: '#c62828' }]] : []), ...(mp ? messFelder(mart) : [...(!P.hatAdresse(m) ? [] : [['adr', 'Adresse/SN', 'text', { max: 6, hilfe: 'höchstens 6 Zeichen, muss nicht eindeutig sein' }]]), ['notiz', 'Notiz', 'text', { max: 200 }]])], { ...T, adr: m.adr, typ: m.typ, darstellung: m.darstellung, symbol: m.symbol || m.typ, farbe: m.farbe, notiz: m.notiz, ...(mp ? { ort: mw.ort, schlaf: mw.schlaf, ruhe: mw.ruhe, alarm: mw.alarm, sti: mw.sti } : {}) }, 'md-')}</div>` : ''}`, {
     knoepfe: `${offenbar ? '<button class="b" value="oeffnen">Öffnen</button>' : ''}${art === 'messpunkt' && m.pruefung ? '<button class="b" value="liste">Zur Messliste</button>' : ''}${ed ? '<button class="b gefahr" value="weg">Entfernen</button><button type="button" class="b" data-zu>Schließen</button><button class="b primaer" value="ok">Speichern</button>' : '<button class="b primaer" value="zu">Schließen</button>'}`,
     beiOk: d => {
       const v = lesen(d), ref = art === 'melder' ? P.meldeRef(v.mg, v.nr) : null;
@@ -284,7 +285,7 @@ async function markerDetails(id) {
         if (satz) speichere('messpunkt', satz.id, w);
         speichere('marker', id, { notiz: v.notiz || '', mart, ...(satz ? {} : w) }); return;
       }
-      const adr = ['frei', 'datei'].includes(art) ? m.adr || '' : P.adrPruefen(v.adr);
+      const adr = !P.hatAdresse(m) ? m.adr || '' : P.adrPruefen(v.adr);
       speichere('marker', id, { adr, darstellung: v.darstellung || m.darstellung || 'symbol', ...(art === 'melder' ? { ref, typ: v.typ || m.typ, symbol: v.symbol && v.symbol !== v.typ ? v.symbol : '', farbe: v.farbe || '' } : {}), notiz: v.notiz || '' });
       if (adr && adr !== m.adr) adrMelden(id);
     }
@@ -296,10 +297,13 @@ async function markerDetails(id) {
 }
 A.plSeite = el => { ZUSTAND.seite += +el.dataset.d; UI.neuZeichnen(); };
 A.plDunkel = el => { ZUSTAND.dunkel = +el.value; const i = $('#pl-bild'); if (i) i.style.opacity = (100 - ZUSTAND.dunkel) / 100; };
-A.plSetzen = el => { ZUSTAND.setzen = el.checked; };
+A.plSetzen = el => { ZUSTAND.setzen = schalten(el, !ZUSTAND.setzen); };
 A.plEbene = el => { ZUSTAND.ebene = el.value; const p = hol($('#pl-flaeche')?.dataset.plan), art = P.artVon(p, el.value) || el.value, v = $('#pl-vmelder'), w = $('#pl-vmess'); if (v) v.hidden = art !== 'melder'; if (w) w.hidden = art !== 'messpunkt'; };
 A.plVorM = el => { ZUSTAND.vorM[el.dataset.k] = el.type === 'checkbox' ? el.checked : el.value; const t = $('#pl-vmsum'); if (t) t.textContent = vorMText(); };
-A.plEbeneAn = el => { if (el.checked) ZUSTAND.aus.delete(el.dataset.id); else ZUSTAND.aus.add(el.dataset.id); UI.neuZeichnen(); };
+A.plVorMSchalter = el => { ZUSTAND.vorM[el.dataset.k] = schalten(el, !ZUSTAND.vorM[el.dataset.k]); const t = $('#pl-vmsum'); if (t) t.textContent = vorMText(); };
+A.plVorSchalter = el => { ZUSTAND.vor[el.dataset.k] = schalten(el, !ZUSTAND.vor[el.dataset.k]); const t = $('#pl-vsum'); if (t) t.textContent = vorText(); };
+A.plZeigen = el => { const k = el.dataset.k; ZUSTAND.zeigen[k] = schalten(el, !ZUSTAND.zeigen[k]); UI.neuZeichnen(); };
+A.plEbeneAn = el => { const an = schalten(el, ZUSTAND.aus.has(el.dataset.id)); if (an) ZUSTAND.aus.delete(el.dataset.id); else ZUSTAND.aus.add(el.dataset.id); UI.neuZeichnen(); };
 /** 1.9.0: Ebene frei anlegen (Name, Farbe, Art, optional Phase) */
 A.plEbeneNeu = async el => {
   const p = hol(el.dataset.plan); if (!p) return;
@@ -319,9 +323,7 @@ async function bezugOeffnen(m) {
 }
 A.plDarstellung = el => { ZUSTAND.darstellung = el.value; };
 A.plVor = el => { const k = el.dataset.k; ZUSTAND.vor[k] = el.type === 'checkbox' ? el.checked : el.value.trim(); const t = $('#pl-vsum'); if (t) t.textContent = vorText(); };
-A.plAdr = el => { ZUSTAND.adrZeigen = el.checked; UI.neuZeichnen(); };
-A.plAdrHinweis = el => { ZUSTAND.adrHinweis = el.checked; try { localStorage.setItem('sb_adrHinweis', el.checked ? '1' : '0'); } catch (e) { /* nur Komfort */ } UI.neuZeichnen(); };
-A.plBeschr = el => { ZUSTAND.beschr = el.value; UI.neuZeichnen(); };
+A.plAdrHinweis = el => { ZUSTAND.adrHinweis = schalten(el, !ZUSTAND.adrHinweis); try { localStorage.setItem('sb_adrHinweis', ZUSTAND.adrHinweis ? '1' : '0'); } catch (e) { /* nur Komfort */ } UI.neuZeichnen(); };
 A.plZoom = el => {
   const d = +el.dataset.d, z = ZUSTAND.zoom, fl = $('#pl-flaeche');
   ZUSTAND.zoom = d === 0 ? 1 : d > 0 ? (ZOOM.find(x => x > z + 0.01) || 8) : ([...ZOOM].reverse().find(x => x < z - 0.01) || 1);
@@ -340,8 +342,8 @@ A.plEbeneWeg = async el => {
   toast(`Ebene „${e.name}“ gelöscht.`); UI.neuZeichnen();
 };
 A.plMg = el => { ZUSTAND.mg = el.value.trim(); UI.neuZeichnen(); };
-A.plUngeprueft = el => { ZUSTAND.nurUngeprueft = el.checked; UI.neuZeichnen(); };
-A.plEigene = el => { ZUSTAND.eigeneAus = el.checked; UI.neuZeichnen(); };
+A.plUngeprueft = el => { ZUSTAND.nurUngeprueft = schalten(el, !ZUSTAND.nurUngeprueft); UI.neuZeichnen(); };
+A.plEigene = el => { ZUSTAND.eigeneAus = schalten(el, !ZUSTAND.eigeneAus); UI.neuZeichnen(); };
 /** Messpunkt aus der Messliste auf dem Plan setzen: Setzen-Modus mit Ebene „Messpunkte“ und vorgegebener Nummer */
 export const messpunktSetzen = ({ nr, pruefung, art = '' }) => { Object.assign(ZUSTAND, { setzen: true, ebene: 'messpunkt', vorNr: String(nr), vorArt: art, vorPruefung: pruefung, seite: 1 }); ZUSTAND.aus.delete('messpunkt'); };
 /** Sprung zum Plan für einen Melder: öffnet den Plan mit dem Marker oder meldet „noch nicht auf einem Plan“ */
