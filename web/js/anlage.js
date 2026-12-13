@@ -324,9 +324,9 @@ A.gruppenSchnell = async () => {
 A.melderEinzeln = async el => {
   const a = hol(AID), G = [...(a.gruppen || [])], g = G.find(x => x.mg === +el.dataset.mg), ema = a.typ === 'EMA', L = F.listen();
   const SP = ema ? [['atyp', 'Alarmtyp', L.emaAlarm], ['mtyp', 'Meldertyp', L.emaMelder], ['text', 'Text'], ['ort', 'Installationsort'], ['bereich', 'Bereich']]
-    : [['art', 'Meldertyp', null, true], ['ort', 'Einbauort / Text'], ['lage', 'Lage', null, false, [['', '–'], ['zd', 'Zwischendecke'], ['db', 'Doppelboden']]], ['alter', 'Melderalter']];
+    : [['art', 'Meldertyp', null, true], ['ort', 'Einbauort / Text'], ['lage', 'Lage', null, false, MP.LAGE], ['alter', 'Melderalter']];
   const zelle = (m, k, [f, , werte, typSel, opt]) => typSel ? `<select data-m="${k}" data-f="${f}"><option value="">wie Gruppe</option>${F.MELDERTYPEN.map(([t]) => `<option ${m[f] === t ? 'selected' : ''}>${t}</option>`).join('')}</select>`
-    : opt ? `<select data-m="${k}" data-f="${f}">${opt.map(([v, t]) => `<option value="${v}" ${(m[f] || '') === v ? 'selected' : ''}>${t}</option>`).join('')}</select>`
+    : opt ? `<select data-m="${k}" data-f="${f}">${opt.map(([v, t]) => `<option value="${v}" ${(f === 'lage' ? MP.lageWert(m[f]) : m[f] || '') === v ? 'selected' : ''}>${t}</option>`).join('')}</select>`
     : `<input data-m="${k}" data-f="${f}" value="${esc(m[f] || '')}" maxlength="80" ${werte ? `list="dl-${f}"` : ''} ${f === 'alter' ? 'size="7"' : ''}>`;
   const ok = await dialog(`Melder der Meldegruppe ${g.mg}`, `<p class="mut">${ema ? 'Angaben je Melder wie in der Melderprüfliste der EMA-Wartungsmappe (Vorschläge, freie Eingabe möglich).' : `Abweichungen je Melder; leer = wie die Gruppe (${esc(g.art || '–')}).`}</p>
     ${SP.filter(x => x[2]).map(([f, , w]) => `<datalist id="dl-${f}">${w.map(v => `<option value="${esc(v)}">`).join('')}</datalist>`).join('')}

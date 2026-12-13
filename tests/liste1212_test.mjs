@@ -40,7 +40,7 @@ const nachher = SE.flatMap(g => g.werte.map(x => x[0]));
 ok(nachher.includes('WMD') && new Set(nachher).size === nachher.length && SE.find(g => g.name === PL.BHE_GRUPPEN.signal).werte.every(x => x[0] !== 'SO'), 'Symbole, die in der gespeicherten Ordnung fehlen (neu im Programm), erscheinen in ihrer Vorgabe-Gruppe; nichts doppelt');
 const zurueck = PL.symbolEinstellung(PL.symbolOrdnung(MT, EI));
 ok(JSON.stringify(PL.symbolGruppen(MT, zurueck)) === JSON.stringify(SE), 'Ordnung → Einstellung → Ordnung bleibt gleich');
-ok(!PL.ZUSATZ.some(z => /Doppelboden/.test(z[1])) && PL.zusatzName('db') === 'Doppelboden' && PL.zusatzName('zd') === 'ZD Zwischendecke', 'Zusatz „Doppelboden“ nicht mehr wählbar, an alten Markern weiter lesbar');
+ok(!PL.ZUSATZ.some(z => /Doppelboden/.test(z[1])) && PL.zusatzName('db') === 'ZB Zwischenboden' && PL.zusatzName('zd') === 'ZD Zwischendecke', 'Zusatz „Doppelboden“ nicht mehr wählbar, an alten Markern weiter lesbar');
 ok(PL.messNr([{ nr: '1' }, { nr: 4 }, { nr: 'x' }]) === '5' && PL.messNr([]) === '1', 'nächste freie Messpunkt-Nummer');
 ok(PL.messText({ mart: 'schall', ruhe: '42', alarm: '78' }) === 'Ruhe 42 · Alarm 78 dB(A)' && PL.messText({ mart: 'stipa', sti: '0,52' }) === 'STI 0,52' && PL.messText({ mart: 'schall' }) === '', 'Messwerte als Text am Marker');
 
