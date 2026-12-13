@@ -93,3 +93,15 @@ export function starten(wurzel) {
 document.addEventListener('click', e => { for (const m of document.querySelectorAll('details.mehr[open]')) if (!m.contains(e.target) || e.target.closest('.mehr-liste a, .mehr-liste button')) m.open = false; });
 document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; for (const m of document.querySelectorAll('details.mehr[open]')) { m.open = false; m.querySelector('summary')?.focus(); } });
 document.addEventListener('focusout', e => { const m = e.target.closest?.('details.mehr[open]'); if (m && e.relatedTarget && !m.contains(e.relatedTarget)) m.open = false; });
+// Aufklappliste ganz im Bild halten (Rückmeldung 13.12.2026, App): Die Liste hängt rechts an „Mehr“ bzw. „⋯“; steht der Knopf weit links
+// oder sind die Einträge lang, ragte sie links aus dem Bildschirm. Beim Öffnen messen und so weit verschieben, dass sie ganz zu sehen ist.
+export function listeEinpassen(d) {
+  const l = d.querySelector(':scope > .mehr-liste'); if (!l) return;
+  l.style.left = ''; l.style.right = ''; l.style.maxWidth = '';
+  const W = document.documentElement.clientWidth, RAND = 8; l.style.maxWidth = (W - 2 * RAND) + 'px';
+  const r = l.getBoundingClientRect(), dr = d.getBoundingClientRect();
+  if (r.left < RAND) { l.style.right = 'auto'; l.style.left = (RAND - dr.left) + 'px'; }
+  else if (r.right > W - RAND) { l.style.right = (dr.right - (W - RAND)) + 'px'; }
+}
+document.addEventListener('toggle', e => { const d = e.target; if (d.matches?.('details.mehr') && d.open) listeEinpassen(d); }, true);
+addEventListener('resize', () => { for (const d of document.querySelectorAll('details.mehr[open]')) listeEinpassen(d); });

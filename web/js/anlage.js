@@ -45,6 +45,7 @@ function uebersicht(c, a) {
     <div class="kachel"><h3>Wartung ${jj}</h3><div class="qreihe">${(() => { const qs = [1, 2, 3, 4].map(q => F.quartalStatus(a, jj, q)); return F.felderVon(a).map(f => { const q = f.q ? qs[f.q - 1] : qs[Math.ceil((new Date().getMonth() + 1) / 3) - 1]; return `<span class="q ${q.s === '-' ? 'strich' : q.s}" title="${esc(f.t)}">${esc(f.t)}</span>`; }).join(''); })()}</div></div>
     <div class="kachel"><h3>Offene Mängel</h3><p class="gross"><a href="#/anlage/${a.id}/maengel">${F.offeneMaengel(a.id).length}</a></p></div>
     <div class="kachel"><h3>Letzte Prüfung</h3><p>${pr ? `<a href="#/${F.ibnArt(pr.art) ? 'ibn' : 'pruefung'}/${pr.id}">${esc(pr.art)} ${de(pr.datum)}</a>` : '<span class="mut">keine</span>'}</p></div>
+    <div class="kachel"><h3>Dokumentation</h3><p>${(() => { const n = liste('dokument', d => d.anlage === a.id && !d.weg).length; return n ? `<a href="#/anlage/${a.id}/dokumente" data-a="dokErstellen">${mehrzahl(n, 'Dokument', 'Dokumente')}</a>` : '<span class="mut">noch keine</span>'; })()}</p>${ed ? `<button class="b klein" data-a="dokErstellen" data-id="${a.id}">Dokumentation erstellen</button>` : ''}</div>
     <div class="kachel"><h3>Nächster Termin</h3><p>${te ? `${de(te.datum)} ${esc(te.art || '')}` : '<span class="mut">keiner</span>'}</p>${ed ? `<button class="b klein" data-a="terminPlanen" data-id="${a.id}">Termin planen</button>` : ''}</div></div>
     ${(() => { const an = plausAnlage(a), ne = (a.netz || []).flatMap(n => plausNetz(n, a, null).map(h => ({ ...h, text: `${n.ort}: ${h.text}`, netz: n.id }))); if (!an.length && !ne.length) return '';
       const offen = plausOffen(a).length;
@@ -739,14 +740,19 @@ A.auftragBearb = el => (!hol(el.dataset.id)?.intern && nichtFrei('auftraege')) |
 
 // ---------------------------------------------------------------- Dokumente
 const DOKKAT = ['Plan', 'Feuerwehrlaufkarten', 'Steuermatrix', 'Brandschutzkonzept', 'TAB', 'Datenblatt', 'Programmierung', 'Prüfbericht', 'Protokoll', 'Foto', 'Angebot', 'Vertrag', 'Sonstiges'];
-const DOK = { alte: false, tab: 'dok' };
+const DOK = { alte: false, tab: 'dk' };   // Rückmeldung 13.12.2026: zuerst die Dokumentation (erstellen, auch ohne Vorgang), dann Dateien und Pläne
 export const PLANART = ['Plan', 'Feuerwehrlaufkarten'], PLAN_WARN = 5 * 1048576;
 const mb = n => komma(n / 1048576, n < 1048576 ? 2 : 1) + ' MB';
 const versandInfo = f => f.versand ? `<br><small class="mut versandt" title="Versandnachweis">✉ versendet ${de(f.versand.zeit)} an ${esc(f.versand.an)}</small>` : '';
 async function dokumente(c, a) {
-  const ed = F.darf(1), plan = DOK.tab === 'pl';
-  c.innerHTML = `<div class="titelzeile"><h2>Dokumentation</h2>${ed ? (plan ? '<button class="b primaer" data-a="plaHoch">＋ Pläne hinzufügen</button>' : '<button class="b primaer" data-a="dokHoch">＋ Dateien hochladen</button>') : ''}</div>
-    <div class="reiterleiste" id="doktab" role="tablist"><button class="${plan ? '' : 'aktiv'}" data-a="dokTab" data-dt="dok" role="tab">Dokumente</button><button class="${plan ? 'aktiv' : ''}" data-a="dokTab" data-dt="pl" role="tab">Pläne</button></div><div id="dokl"><p class="mut">Lade …</p></div>`;
+  const ed = F.darf(1), plan = DOK.tab === 'pl', erst = DOK.tab === 'dk', reiter = (k, t) => `<button class="${DOK.tab === k ? 'aktiv' : ''}" data-a="dokTab" data-dt="${k}" role="tab">${t}</button>`;
+  c.innerHTML = `<div class="titelzeile"><h2>Dokumentation</h2>${ed && !erst ? (plan ? '<button class="b primaer" data-a="plaHoch">＋ Pläne hinzufügen</button>' : '<button class="b primaer" data-a="dokHoch">＋ Dateien hochladen</button>') : ''}</div>
+    <div class="reiterleiste" id="doktab" role="tablist">${reiter('dk', 'Dokumentation erstellen')}${reiter('dok', 'Dateien')}${reiter('pl', 'Pläne')}</div><div id="dokl"><p class="mut">Lade …</p></div>`;
+  if (erst) {   // Dokumente aus den Daten der Anlage – ohne laufenden Vorgang und im Nachhinein (Rückmeldung 13.12.2026)
+    const [DE, IB] = await Promise.all([import('./dokumenteditor.js'), import('./ibn.js')]), z = $('#dokl'); if (!z) return;
+    const k = IB.anlageDokKontext(a, DE); DE.dokListe(z, a, { p: null, daten: k.daten, kontext: k.kontext });
+    z.querySelector('h2')?.remove(); return;
+  }
   let L = [];
   try { L = (await dateienListe(a.id)).liste; } catch (e) { $('#dokl').innerHTML = `<p class="hinweis">Die Dokumentablage liegt auf dem Server und ist ohne Verbindung nicht abrufbar. Neue Dateien werden trotzdem angenommen und später hochgeladen.</p>`; return; }
   const ws = (await import('./speicher.js')).warteschlange, wl = (await ws()).filter(f => f.anlage === a.id);
@@ -802,6 +808,7 @@ A.plaVersion = async el => {
   await dateiAblegen({ anlage: AID, name: f.name, kat: el.dataset.kat, blob: f, meta: { ...ok, planart: el.dataset.kat, nurPdf: true, ersetzt: el.dataset.id } }); toast('Wird hochgeladen.'); setTimeout(() => UI.neuZeichnen(), 1500);
 };
 A.dokTab = el => { DOK.tab = el.dataset.dt; UI.neuZeichnen(); };
+A.dokErstellen = () => { DOK.tab = 'dk'; const h = `#/anlage/${AID}/dokumente`; if (location.hash === h) UI.neuZeichnen(); else location.hash = h; };
 A.dokMail = el => import('./mail.js').then(m => m.mailDialog({ anlage: AID, dateien: [{ id: el.dataset.id, name: el.dataset.name }] }));
 A.dokMailWahl = () => { const w = $$('.dokwahl:checked').map(c => ({ id: c.dataset.id, name: c.dataset.name })); if (!w.length) { toast('Bitte zuerst Dokumente ankreuzen.', 'fehler'); return; } import('./mail.js').then(m => m.mailDialog({ anlage: AID, dateien: w })); };
 A.dokAlte = el => { DOK.alte = el.checked; UI.neuZeichnen(); };

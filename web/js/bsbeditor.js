@@ -7,7 +7,8 @@ import * as F from './fach.js';
 import * as BS from './blockschaltbild.js';
 import * as P from './plaene.js';
 import { symbolListe } from './symbolwahl.js';
-import { entwurfMitBestand, holeInUmbau } from './entwurf.js';
+import { ringDaten } from './dokumenteditor.js';
+import { entwurfMitBestand, entwurfAusAnlage, holeInUmbau } from './entwurf.js';
 
 const feldName = (z, r) => `tn_${String(z).replace(/[^A-Za-z0-9]/g, '')}_${String(r).replace(/[^A-Za-z0-9]/g, '')}`.slice(0, 40);
 /** Teilnehmer aus einem Import je Ring in die IBN schreiben */
@@ -45,15 +46,15 @@ const blattOpt = d => ({ kopf: d.kopf || {}, datum: d.zeit ? de(String(d.zeit).s
 /** Dokumentblöcke: je Blatt eine Seite, für A4 hoch um 90° gedreht (das Schriftfeld ersetzt die Kopfdaten-Tabelle) */
 export function bsbBloecke(bild, d = {}) { return BS.bsbSeiten(bild, { ...blattOpt(d), hoch: true }).map(svg => ({ art: 'svg', blatt: true, svg })); }
 export function bsbErzeugen(a, p, kopf, art = 'anlage', o = {}) {
-  const T = teilnehmerVon(p).flatMap(x => x.liste);
+  const T = o.teilnehmer || teilnehmerVon(p).flatMap(x => x.liste);   // Rückmeldung 13.12.2026: auch aus dem Import an der Anlage oder aus den Meldegruppen
   // Liste 12.12.2026: 'zentrale' = Zentrale/Peripherie, 'ringe' = Ringe (zwei Dokumente); 'anlage' = beides in einem (bis 1.11.0).
   // Netzwerk und Bedienteile beginnen ohne Angaben mit einem Startbild und werden im Editor aufgebaut.
   const zName = [a?.hersteller, a?.modell].filter(Boolean).join(' ');
   let bild = art === 'netzwerk' ? (o.zentralen ? BS.netzwerkBild(o.zentralen, o.links || []) : BS.netzwerkStart(zName)) : art === 'bedienteile' ? (o.bus ? BS.bedienteileBild(o) : BS.bedienteileStart()) : BS.bildAusAnlage(a, T, o);
   if (art === 'zentrale') bild = BS.bildTeil(bild, 'allgemein'); else if (art === 'ringe') bild = BS.bildTeil(bild, 'ringe');
-  if (['anlage', 'zentrale', 'ringe'].includes(art) && p) {                                         // Symbol der Melder aus dem Entwurf (Meldertyp des Imports statt Herstellertyp)
-    const G = entwurfMitBestand(p, a.gruppen).gruppen || {}, unbekannt = P.symbolFuer('?');
-    for (const k of bild.knoten) { const t = k.mg != null && k.nr != null && G[String(k.mg)]?.melder?.[String(k.nr)]?.art; if (t && P.symbolFuer(t) !== unbekannt) k.symbol = t; }
+  if (['anlage', 'zentrale', 'ringe'].includes(art)) {                                               // Symbol der Melder aus dem Entwurf bzw. den Meldegruppen (Meldertyp statt Herstellertyp)
+    const G = (p ? entwurfMitBestand(p, a.gruppen) : o.entwurf || entwurfAusAnlage(a.gruppen || [])).gruppen || {}, unbekannt = P.symbolFuer('?');
+    for (const k of bild.knoten) { const g = k.mg != null && k.nr != null && G[String(k.mg)], t = g && (g.melder?.[String(k.nr)]?.art || g.art); if (t && P.symbolFuer(t) !== unbekannt) k.symbol = t; }   // Typ des Melders, sonst der Gruppe
   }
   const d = { anlage: a.id, pruefung: p?.id || '', art: 'blockschaltbild', titel: bild.titel, kopf, bild, zeit: jetztIso(), von: S.benutzer.name };
   return speichere('dokument', null, { ...d, bloecke: bsbBloecke(bild, d) });
@@ -64,8 +65,8 @@ const bildVon = d => BS.bildUmstellen(d.bild);
 const nameVon = k => k.rolle === 'zentrale' ? [k.nr != null && k.nr !== '' ? `BMZ ${k.nr}` : 'BMZ', k.name].filter(Boolean).join(' – ') : k.mg ? `${k.mg}/${k.nr ?? ''}` : k.name || k.typ || k.id;
 /** Editor über dem Dokument: Blätter wie im Druck (quer); Klick auf Kabel, Gerät oder Zentrale öffnet das Menü */
 export function bsbEditor(el, d, ed, logo = '') {
-  const teil = bildVon(d).teil || '', nurRinge = teil === 'ringe', hatRingliste = !!(d.pruefung && teilnehmerVon(hol(d.pruefung)).length);
-  const knoepfe = nurRinge ? `<button class="b klein" data-a="bsbRingeNeu" title="Verlauf und Teilnehmer der Ringe neu aus der Ringliste der Inbetriebnahme übernehmen; von Hand Geändertes bleibt" ${hatRingliste ? '' : 'disabled'}>Ringdaten neu einlesen</button><button class="b klein" data-a="bsbRingliste" ${d.pruefung ? '' : 'disabled'} title="Zur Ringliste der Inbetriebnahme: Melder neu importieren, Reihenfolge ändern, Adressen stapeln">Ringliste / Import …</button><button class="b klein" data-a="bsbZentrale" title="Weitere Zentrale anlegen; Ringe lassen sich danach zuordnen">＋ Zentrale</button>`
+  const teil = bildVon(d).teil || '', nurRinge = teil === 'ringe', RD = ringDatenVon(d), hatRingliste = RD.T.length > 0;
+  const knoepfe = nurRinge ? `<button class="b klein" data-a="bsbRingeNeu" title="Verlauf und Teilnehmer der Ringe neu übernehmen – ${esc(RD.T.length ? RD.text : RD.grund)}; von Hand Geändertes bleibt" ${hatRingliste ? '' : 'disabled'}>Ringdaten neu einlesen</button>${d.pruefung ? '<button class="b klein" data-a="bsbRingliste" title="Zur Ringliste der Inbetriebnahme: Melder neu importieren, Reihenfolge ändern, Adressen stapeln">Ringliste / Import …</button>' : '<button class="b klein" data-a="bsbMeldergruppen" title="Melder importieren oder die Primärleitung der Meldegruppen angeben">Meldegruppen / Import …</button>'}<button class="b klein" data-a="bsbZentrale" title="Weitere Zentrale anlegen; Ringe lassen sich danach zuordnen">＋ Zentrale</button>`
     : '<button class="b klein" data-a="bsbModul">＋ Modul</button><button class="b klein" data-a="bsbGeraet">＋ Gerät</button><button class="b klein" data-a="bsbKabel" title="Kabel zwischen zwei Komponenten außerhalb der Ringe">＋ Kabel</button><button class="b klein" data-a="bsbZentrale" title="Weitere Zentrale anlegen; Ringe lassen sich danach zuordnen">＋ Zentrale</button>' + (BS.kannGruppeBilden(bildVon(d)) ? '<button class="b klein" data-a="bsbFibs" title="FAT, FBF und Prüfmelder als Gruppe FIBS darstellen">FIBS als Gruppe</button>' : '') + '<button class="b klein" data-a="bsbOption" data-o="cat7">Cat. 7 / Netzwerk</button><button class="b klein" data-a="bsbOption" data-o="pa">Potentialausgleich</button>';
   DID = d.id; const B = BS.blaetter(bildVon(d), blattOpt(d)).map(b => ({ ...b, svg: BS.logoEinsetzen(b.svg, logo) })), n = id => { const x = bildVon(d).knoten.find(y => y.id === id); return x ? nameVon(x) : id; };
   // Regeln der Zeichnung (Rückmeldung 13.12.2026): Die Zeichnung vermeidet Kreuzungen und überlappende Schrift selbst; was übrig bleibt, wird hier genannt
@@ -83,11 +84,14 @@ export function bsbEditor(el, d, ed, logo = '') {
   fl.addEventListener('wheel', e => { if (!e.ctrlKey) return; e.preventDefault(); zoomen(e.deltaY < 0 ? 1 : -1); }, { passive: false });
 }
 A.bsbKante = el => kanteDialog(el.dataset.id);
+/** Ringdaten eines Blockschaltbilds: Inbetriebnahme des Dokuments, sonst Import an der Anlage, frühere Inbetriebnahme oder Meldegruppen */
+function ringDatenVon(d) { const a = hol(d.anlage), p = d.pruefung ? hol(d.pruefung) : null; return a ? ringDaten(a, p, p ? entwurfMitBestand(p, a.gruppen) : null) : { T: [], text: '', grund: 'Anlage nicht gefunden' }; }
+A.bsbMeldergruppen = () => { const d = hol(DID); location.hash = `#/anlage/${d.anlage}/technik/gruppen`; };
 A.bsbRingeNeu = async () => {
-  const d = hol(DID), p = d.pruefung && hol(d.pruefung), T = p ? teilnehmerVon(p).flatMap(x => x.liste) : [];
-  if (!T.length) { toast('Keine Ringdaten vorhanden – zuerst die Melder der Zentrale importieren (Inbetriebnahme › Anlage › Ringe).', 'fehler'); return; }
+  const d = hol(DID), RD = ringDatenVon(d), T = RD.T;
+  if (!T.length) { toast(RD.grund || 'Keine Ringdaten vorhanden.', 'fehler'); return; }
   const r = BS.ringeNeuEinlesen(bildVon(d), T), n = new Set(T.map(t => `${t.zentrale}|${t.ring}`)).size;
-  if (!await frage('Ringdaten neu einlesen', `Die Ringliste der Inbetriebnahme hat ${T.length} Teilnehmer in ${n} ${n === 1 ? 'Ring' : 'Ringen'}. Übernehmen? ${r.neu} neu, ${r.weg} entfallen; Reihenfolge wie in der Ringliste. Symbole, Bezeichnungen, Abschnitte, Ein-/Ausgänge und Kabelangaben bleiben.`, 'Übernehmen')) return;
+  if (!await frage('Ringdaten neu einlesen', `Die Ringdaten (${RD.text}) haben ${T.length} Teilnehmer in ${n} ${n === 1 ? 'Ring' : 'Ringen'}. Übernehmen? ${r.neu} neu, ${r.weg} entfallen; Reihenfolge wie in der Ringliste. Symbole, Bezeichnungen, Abschnitte, Ein-/Ausgänge und Kabelangaben bleiben.`, 'Übernehmen')) return;
   bildSetzen(r.bild); toast(`Ringdaten übernommen: ${r.neu} neu, ${r.weg} entfallen.`);
 };
 A.bsbRingliste = async () => { const d = hol(DID); if (!d.pruefung) return; (await import('./ibnanlage.js')).reiterSetzen('ringe'); location.hash = `#/ibn/${d.pruefung}/anlage`; };
