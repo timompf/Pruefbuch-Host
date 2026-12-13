@@ -27,7 +27,7 @@ try:
         pg.click('#ia-reiter [data-r="netz"]'); pg.click('[data-a="iaListeNeu"][data-l="netz"]'); pg.fill("dialog[open] #f-ort", "UV 2. OG"); ok(pg)
         expect(pg.locator('table[data-liste="netz"]')).to_contain_text("UV 2. OG"); L.gut("Netzteil im Entwurf angezeigt"); pg.click('#ia-reiter [data-r="mg"]')
         L.pruefe(len(hol(pg, "a1")["netz"]) == 1, "Netzteil im Entwurf nicht in a.netz")
-        pg.click('[data-a="iaHolen"]'); pg.fill("dialog[open] #f-mg", "1"); pg.fill("dialog[open] #f-nr", "3"); pg.select_option("dialog[open] #f-art", "getauscht"); ok(pg)
+        pg.click('[data-a="iaHolen"]'); pg.click('dialog[open] .gwchip[data-mg="1"]'); pg.check('dialog[open] input[name="ih-melder"][value="nur"]'); pg.fill("dialog[open] #ih-von", "3"); pg.select_option("dialog[open] #f-art", "getauscht"); ok(pg)
         expect(pg.locator('#ia-matrix [data-k="1/3"]')).to_have_class(re.compile("ent-getauscht")); L.gut("Melder per Dialog als getauscht gekennzeichnet")
         if os.environ.get("IBN_TEIL") == "A2":
             raise SystemExit

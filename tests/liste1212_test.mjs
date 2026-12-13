@@ -81,6 +81,20 @@ const tb = sd.bloecke.filter(x => x.art === 'tabelle');
 ok(tb[0].titel === 'Prüfpunkte' && tb[0].zeilen.length === 2 && tb[0].zeilen[1].join('|') === 'Alarm-Schallpegel > 65 dB|Nicht OK|Lager zu leise' && tb[1].titel === 'Schallpegel', 'Schallmessprotokoll: Prüfpunkte vor den Messwerten', tb.map(x => x.titel));
 ok(DK.dokumentAusDaten('schallmessung', { id: 'a1' }, null, { id: 'p1' }, { messpunkte: [] }).bloecke.filter(x => x.titel === 'Prüfpunkte').length === 0, 'ohne Prüfpunkte kein leerer Block');
 
+// Rückmeldung 13.12.2026 (zweite Runde): Planstand mit Revisionsnummer, Meldegruppen auswählen statt eintippen
+const PLr = await import('../web/js/plaene.js');
+ok(PLr.planstandRev([], 'p1') === 0 && PLr.planstandRevText(0) === 'R00' && PLr.planstandRevText(3) === 'R03', 'erster Planstand eines Plans ist R00');
+ok(PLr.planstandRev([{ kopieVon: 'p1', rev: 0 }, { kopieVon: 'p1', rev: 1 }, { kopieVon: 'p2', rev: 7 }], 'p1') === 2, 'Revision zählt je Plan weiter');
+ok(PLr.planstandRev([{ kopieVon: 'p1', zeit: '2026-01-01' }, { kopieVon: 'p1', zeit: '2026-02-01' }], 'p1') === 2, 'ältere Planstände ohne Nummer zählen mit');
+ok(PLr.planstandRev([{ kopieVon: 'p1', rev: 4 }], 'p1') === 5, 'nach einem gelöschten Stand wird keine Nummer doppelt vergeben');
+const ST = [{ id: 'k2', kopieVon: 'p1', zeit: '2026-02-01' }, { id: 'k1', kopieVon: 'p1', zeit: '2026-01-01' }, { id: 'k3', kopieVon: 'p1', zeit: '2026-03-01', rev: 2 }];
+ok(PLr.planstandRevVon(ST[0], ST) === 1 && PLr.planstandRevVon(ST[1], ST) === 0 && PLr.planstandRevVon(ST[2], ST) === 2, 'ältere Planstände bekommen ihre Nummer nach der Reihenfolge der Ablage');
+const BERr = await import('../web/js/bereiche.js');
+const GK = BERr.gruppenKacheln([{ mg: 2, text: 'Flur OG' }, { mg: 1, text: 'Flur EG' }, { mg: 3 }], [3, 20]);
+ok(GK.map(k => k.mg).join() === '1,2,3,20' && GK.map(k => +k.an).join() === '0,0,1,1' && GK[3].fehlt && !GK[2].fehlt && GK[0].text === 'Flur EG', 'Kacheln: vorhandene Gruppen aufsteigend, gewählte markiert, nicht angelegte gekennzeichnet', GK);
+ok(BERr.reihe('3', '6', 9999).join() === '3,4,5,6' && BERr.reihe('7', '', 9999).join() === '7' && BERr.reihe('', '', 9999).length === 0, 'Reihe „von – bis“; „bis“ leer = eine Nummer');
+for (const [v, b] of [['0', '3'], ['5', '2'], ['1', '10000'], ['a', ''], ['1.5', '']]) { let f = ''; try { BERr.reihe(v, b, 9999); } catch (e) { f = e.message; } ok(/1 bis 9999/.test(f), `Reihe ${v}–${b} wird abgelehnt`, f); }
+
 // Offline: jede Skriptdatei der Oberfläche steht in der Cache-Liste des Service Workers (sonst startet die App ohne Netz nicht)
 const { readdirSync } = await import('node:fs');
 const SW = readFileSync(new URL('../web/sw.js', import.meta.url), 'utf8'), FEHLT = readdirSync(new URL('../web/js/', import.meta.url)).filter(f => f.endsWith('.js') && !SW.includes(`'js/${f}'`));

@@ -751,3 +751,9 @@ table.k-mg tr.gewaehlt>td{background:var(--akzent-h)}
 .mw-neu,.gs-reihe{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}.mw-neu label,.gs-reihe label{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 fieldset.gs-reihe{margin-bottom:10px;flex-direction:row;justify-content:flex-start;align-items:center;text-align:left}fieldset.gs-reihe input,fieldset.gs-reihe select{width:auto}table.gs-tabelle input,table.gs-tabelle select{width:100%;min-width:0;box-sizing:border-box}table.gs-tabelle td:nth-child(1){width:5.5rem}table.gs-tabelle td:nth-child(2){width:5rem}table.gs-tabelle td:nth-child(6){width:2.6rem}
 @media (max-width:700px){.mgleiste{grid-template-columns:1fr;gap:4px}.mgl-name{margin-top:4px}}
+/* Rückmeldung 13.12.2026 (zweite Runde): Meldegruppen antippen statt eintippen, Rückfrage bei der Ablage, Revisionsnummer am Planstand */
+.gruppenwahl,.ih-melder,.ab-frage{display:flex;flex-direction:column;gap:8px}.gw-chips{display:flex;flex-wrap:wrap;gap:5px;max-height:11.5rem;overflow-y:auto}.gw-chips:empty{display:none}
+.gwchip{min-width:44px;height:36px;padding:0 6px;border:1px solid var(--linie);border-radius:5px;background:var(--flaeche);color:var(--text);font:600 .85rem system-ui;cursor:pointer}
+.gwchip.an{border-color:var(--akzent);background:var(--akzent);color:var(--akzent-t)}.gwchip.fehlt{border-style:dashed}.gwchip:focus-visible{outline:2px solid var(--akzent);outline-offset:2px}
+.gw-reihe,.ih-nur{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}.gw-vb{display:inline-flex;gap:8px;align-items:center;flex-wrap:nowrap}.gw-reihe label,.ih-nur label{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}.gw-vb input:not([type=radio]){width:4.2rem;min-width:0}
+.gruppenwahl .leer{margin:0}.ab-frage{margin:8px 0 4px}.planrev{font-variant-numeric:tabular-nums}
