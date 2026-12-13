@@ -55,4 +55,13 @@ ok(BZ[1].wo === 'MG 2 / Melder 1' && BZ[1].ergebnis === 'Prüfen nicht möglich'
 ok(BZ[2].wo === 'MG 3 / Melder 1–2' && BZ[2].bem === 'Raum verschlossen' && BZ[3].wo === 'MG 12 / Melder 1' && BZ[3].ergebnis === 'geprüft', 'gleiches Ergebnis und gleiche Bemerkung in einer Gruppe: eine Zeile', BZ);
 ok(MP.bemerkungsZeilen(M, { '1/1': { e: 'ok' } }).length === 0, 'geprüft ohne Bemerkung: keine Zeile');
 
+// Antwort vom 13.12.2026: „Doppelboden und ZB sind dasselbe“ – Lage am Melder nur noch ZD/ZB; alte Angabe „db“ gilt als ZB
+const FA = MP;   // reine Teile stehen in melderpruefung.js
+ok(FA.LAGE.map(x => x[0]).join() === ',zd,zb' && !FA.LAGE.some(x => /Doppelboden/.test(x[1])), 'Lage am Melder: –, ZD, ZB (kein Doppelboden)', FA.LAGE);
+ok(FA.lageWert('db') === 'zb' && FA.lageWert('zd') === 'zd' && FA.lageWert('') === '' && FA.lageWert(undefined) === '', 'alte Lage „Doppelboden“ wird als ZB gelesen');
+ok(FA.lageText('db') === 'ZB' && FA.lageText('zb') === 'ZB' && FA.lageText('zd') === 'ZD' && FA.lageText('') === '', 'Lage im Dokument als Kürzel');
+// Entwurf der Inbetriebnahme: Klickfolge am Bestandsmelder
+ok(MP.naechsterEntwurf('bestand') === 'umbau' && MP.naechsterEntwurf('umbau') === 'getauscht' && MP.naechsterEntwurf('getauscht') === 'bestand', 'Entwurf: Klick schaltet in Umbau → getauscht → zurück in den Bestand');
+ok(MP.naechsterEntwurf('neu') === null && MP.naechsterEntwurf('entfaellt') === null, 'neue und entfallende Melder schaltet der Klick nicht');
+
 console.log(`melderpruefung_test: ${n} Prüfungen bestanden`);

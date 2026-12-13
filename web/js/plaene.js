@@ -3,7 +3,7 @@
 // Darstellung je Marker: symbol (Symbol des Meldertyps) · ring (Ring mit Nummer) · original (Farbe des Originals, kein Statuscode).
 export const ZUSATZ = [['', '–'], ['zd', 'ZD Zwischendecke'], ['zb', 'ZB Zwischenboden']];   // „Doppelboden“ ist seit der Liste vom 12.12.2026 nicht mehr wählbar
 /** Name eines Zusatzes – auch für Marker aus früheren Versionen (db) */
-export const zusatzName = z => (ZUSATZ.find(x => x[0] === z) || [0, { db: 'Doppelboden' }[z] || String(z || '').toUpperCase()])[1];
+export const zusatzName = z => { const k = z === 'db' ? 'zb' : z; return (ZUSATZ.find(x => x[0] === k) || [0, String(z || '').toUpperCase()])[1]; };   // „Doppelboden“ = ZB (Antwort vom 13.12.2026)
 /** Nächste freie Messpunkt-Nummer aus vorhandenen Messpunkten/Markern */
 export const messNr = L => String(Math.max(0, ...(L || []).map(m => +m.nr || 0)) + 1);
 export const MESSARTEN = { schall: 'Schallpegel', stipa: 'STIPA (Sprachverständlichkeit)' };
