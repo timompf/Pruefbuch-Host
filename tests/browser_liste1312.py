@@ -459,6 +459,33 @@ try:
             L.pruefe("Keine Steuerung löst aus" in e1 and "Aufzug" in e2 and "Lösen aus" in e2, "UND-Verknüpfung: erst mit beiden Meldegruppen löst die Steuerung aus", [e1, e2])
             pg.locator('#mx-sim [data-a="simWeg"]').nth(1).click(); pg.wait_for_timeout(200)
             L.pruefe(pg.locator("#mx-sim .sim-zeile").count() == 1 and "Keine Steuerung löst aus" in pg.inner_text("#mx-simerg"), "× entfernt die Zeile, das Ergebnis folgt")
+        if teil("bedienung"):
+            # F1 – Bedienhilfen: „?“ zeigt die Tasten der Ansicht, „/“ springt ins Filterfeld, Pfeiltasten und Umschalt-Klick in der Matrix, Tasten im Planeditor
+            pg.goto(U.host + "/#/pruefung/pw/melder"); pg.wait_for_selector("#pr-matrix .mz"); pg.locator("h1, h2").first.click()
+            pg.keyboard.press("/"); L.pruefe(pg.evaluate("() => document.activeElement.id") == "mx-text" and pg.input_value("#mx-text") == "", "„/“ springt in das Filterfeld der Matrix (ohne das Zeichen einzutragen)", pg.evaluate("() => document.activeElement.id"))
+            pg.keyboard.type("m?"); L.pruefe(pg.input_value("#mx-text") == "m?" and pg.locator("#tastenhilfe").count() == 0, "Tippen in ein Eingabefeld löst keine Taste aus"); pg.fill("#mx-text", ""); pg.wait_for_timeout(200)
+            pg.locator("h1, h2").first.click(); pg.keyboard.press("?"); pg.wait_for_selector("dialog[open]#tastenhilfe")
+            th = pg.inner_text("#tastenhilfe"); L.pruefe("Pfeiltasten" in th and "Umschalt" in th and "Filterfeld" in th and "Marker setzen" not in th, "„?“ öffnet die Liste der Tasten dieser Ansicht (Matrix, nicht Planeditor)", th[:200])
+            pg.keyboard.press("Escape"); pg.wait_for_timeout(200); L.pruefe(pg.locator("dialog[open]").count() == 0, "Esc schließt die Liste")
+            offene = pg.locator('#pr-matrix .mzeile[data-mg="2"] .mz[data-z="offen"]').evaluate_all("E => E.map(e => e.dataset.k)")
+            z0 = '#pr-matrix .mz[data-k="%s"]' % offene[0]; pg.focus(z0); pg.keyboard.press("ArrowRight")
+            nb = pg.evaluate("() => document.activeElement.dataset.k"); pg.keyboard.press("ArrowUp"); ob = pg.evaluate("() => document.activeElement.dataset.k")
+            L.pruefe(nb == "2/%d" % (int(offene[0].split("/")[1]) + 1) and ob.startswith("1/"), "Pfeiltasten bewegen in der Matrix: rechts zum nächsten Melder, hoch in die Gruppe darüber", [offene[0], nb, ob])
+            a_, b_ = offene[1], offene[4]; pg.click('#pr-matrix .mz[data-k="%s"]' % a_); warte(pg, "document.querySelector('#pr-matrix .mz[data-k=\"%s\"]').classList.contains('ok')" % a_)
+            pg.click('#pr-matrix .mz[data-k="%s"]' % b_, modifiers=["Shift"]); pg.wait_for_timeout(600)
+            st = [pg.get_attribute('#pr-matrix .mz[data-k="%s"]' % k, "data-z") for k in offene[1:6]]
+            L.pruefe(st[:4] == ["ok"] * 4 and st[4] == "offen", "Umschalt-Klick in der Matrix: alle Melder vom zuletzt angeklickten bis zu diesem bekommen dessen Stand", st)
+            PB = plan_anlegen(pg, "Plan Tasten"); marker(pg, PB, ref="1/1", typ="ORM"); pg.goto(U.host + "/#/plan/" + PB); pg.wait_for_selector("#pl-svg [data-marker]"); warte(pg, "document.querySelector('#pl-bild').naturalWidth > 0"); pg.locator(".editorkopf").click(position={"x": 400, "y": 10})
+            z = lambda: pg.inner_text("#pl-zoomwert").strip(); z1 = z(); pg.keyboard.press("+"); pg.wait_for_timeout(300); z2 = z(); pg.keyboard.press("0"); pg.wait_for_timeout(300); z3 = z()
+            s1 = pg.get_attribute("#pl-setzen", "aria-checked"); pg.keyboard.press("m"); pg.wait_for_timeout(200); s2 = pg.get_attribute("#pl-setzen", "aria-checked")
+            L.pruefe(z1 == "100 %" and z2 != z1 and z3 == "100 %" and s1 != s2, "Planeditor: „+“ vergrößert, „0“ passt ein, „M“ schaltet „Marker setzen“", [z1, z2, z3, s1, s2])
+            pg.fill("#pl-vmg", ""); pg.focus("#pl-vmg"); pg.keyboard.type("0"); pg.wait_for_timeout(200); s3 = pg.get_attribute("#pl-setzen", "aria-checked"); pg.keyboard.type("m")
+            L.pruefe(pg.get_attribute("#pl-setzen", "aria-checked") == s3, "im Eingabefeld schaltet „m“ nichts")
+            pg.keyboard.press("Escape"); pg.locator(".editorkopf").click(position={"x": 400, "y": 10}); pg.keyboard.press("?"); pg.wait_for_selector("dialog[open]#tastenhilfe")
+            L.pruefe("Marker setzen" in pg.inner_text("#tastenhilfe"), "„?“ im Planeditor nennt die Tasten des Editors"); pg.keyboard.press("Escape")
+            pg.goto(U.host + "/#/anlage/a1/technik/gruppen"); pg.wait_for_selector('[data-a="gruppeNeu"]'); pg.click('[data-a="gruppeNeu"]'); pg.wait_for_selector("dialog[open] #f-mg, dialog[open] input")
+            vor = len(hol(pg, "a1")["gruppen"]); pg.locator("dialog[open] input").first.fill("88"); pg.keyboard.press("Control+Enter"); pg.wait_for_timeout(500)
+            L.pruefe(pg.locator("dialog[open]").count() == 0 and len(hol(pg, "a1")["gruppen"]) == vor + 1, "Strg + Enter speichert den Dialog", [pg.locator("dialog[open]").count(), len(hol(pg, "a1")["gruppen"]), vor])
         if teil("einstellungen"):
             # Bilder „einstellungen 1 / 2“ (To-Do 13.12.2026): Die Listen der Symbol-Einstellungen dürfen nicht rücken, wenn ein Symbol mit längerem Namen gewählt wird
             pg.goto(U.host + "/#/einstellungen/listen"); pg.wait_for_selector("#le-s #le-sg"); pg.select_option("#le-sg", index=3); pg.wait_for_timeout(200)

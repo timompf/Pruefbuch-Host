@@ -26,6 +26,7 @@ function rahmenFuer(el, h, reiter) {
   return c;
 }
 import './matrixmenue.js';
+import './bedienung.js';
 import { dokumentAnsicht } from './dokumenteditor.js';
 import { einsatzAnsicht, einsaetzeTabelle, einsatzNeu } from './einsatz.js';
 import { einstellungenAnsicht } from './einstellungen.js';
