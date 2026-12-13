@@ -29,4 +29,9 @@ ok(z1.art === 'bem' && z1.bem === 'geklärt mit Betreiber' && z1.ok === true && 
 ok(PS.plausZeile({ id: 'a', text: 'H', quelle: 'N' }, { ok: true, grund: 'TAB' }).grund === 'TAB' && PS.plausZeile({ id: 'a', text: 'H', quelle: 'N' }, undefined).ok === false, 'plausZeile: Begründung der Abweichung; offen ist nicht bearbeitet');
 ok(PS.plausText({ ok: true, art: 'mangel', bem: 'Akku zu klein' }) === 'Als Mangel aufgenommen: Akku zu klein' && PS.plausText({ ok: true, grund: 'TAB' }) === 'Als zulässige Abweichung bestätigt: TAB' && PS.plausText({ ok: true, art: 'bem', bem: 'ok' }) === 'Bemerkung: ok' && PS.plausText({}) === 'Nicht bestätigt.', 'plausText: Zeile für das Protokoll');
 
+// A0 – zusätzliche Markierungen aus dem Service Assistant: Farbstreifen nach Art des Melders
+ok(['ORM', 'T', 'O/T', 'DKM', 'RAS', 'FM', 'LWM', 'LRM', 'CO', 'TM', 'FSE', 'SONST'].map(MP.melderKategorie).join(' ') === 'o t m h r f lt lo c x fse y', 'melderKategorie: Kürzel → Art des Streifens');
+ok(MP.melderKategorie('') === '' && MP.melderKategorie(undefined) === '' && MP.melderKategorie('orm') === 'o' && MP.melderKategorie('Eigenbau') === 'y', 'melderKategorie: ohne Typ kein Streifen, Unbekanntes „Sonstige“');
+ok(MP.KATEGORIEN.length === 14 && MP.KATEGORIEN.every(([k, n]) => k && n), 'KATEGORIEN: Namen für die Legende');
+
 console.log(`liste1312_test: ${n} Prüfungen bestanden`);

@@ -232,7 +232,7 @@ A.prBlockOk = el => { const p = hol(PID), a = hol(p.anlage), b = F.bloecke(a, p.
 /** Melder einer Prüfung für Filter und Zusammenfassung der Matrix (frueher: Map Schlüssel → { q } der früher im Jahr geprüften) */
 export function matrixMelder(p, a, frueher = null) {
   const E = melderErg(p), G = new Map((p.art === 'Inbetriebnahme' || p.art === 'Meldertausch' ? Object.values(ENT.entwurfMitBestand(p, a.gruppen).gruppen || {}) : F.gruppenVon(a)).map(g => [+g.mg, g]));
-  return melderListe(p, a).map(m => { const g = G.get(+m.mg) || {}, e = E[m.key]; return { ...m, artName: F.melderTypName(m.art), text: g.text || '', ring: g.ring || '', zustand: MP.zustand(e, frueher?.get(m.key)), bem: e?.bem || '' }; });
+  return melderListe(p, a).map(m => { const g = G.get(+m.mg) || {}, e = E[m.key]; const gm = (Array.isArray(g.melder) ? g.melder : Object.values(g.melder || {})).find(x => +x.nr === +m.nr) || {}; return { ...m, artName: F.melderTypName(m.art), text: g.text || '', ring: g.ring || '', zustand: MP.zustand(e, frueher?.get(m.key)), bem: e?.bem || '', lage: m.lage || gm.lage || '', fe: frueher?.get(m.key)?.e || '' }; });
 }
 const MATRIX_HINWEIS = '<p class="mut klein" id="mx-hinweis">Ein Klick schaltet weiter: geprüft → Mangel → nicht möglich → offen. Rechtsklick (am Handy: lange drücken) öffnet das Menü mit allen Ergebnissen, Bemerkung, Plan und Notiz – auch an der Gruppe („⋯“).</p>';
 function melder(c, p, a) {

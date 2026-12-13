@@ -27,7 +27,7 @@ const messPid = aid => (hol(ZUSTAND.vorPruefung)?.anlage === aid && hol(ZUSTAND.
 /** Messpunkt der Messliste zu einem Marker (gleiche Prüfung, Nummer und Messart) */
 const messSatz = m => m.pruefung ? liste('messpunkt', x => x.pruefung === m.pruefung && !x.weg && String(x.nr) === String(m.nr) && (!m.mart || x.art === m.mart))[0] || null : null;
 const messFelder = (art, vor = {}) => [['ort', 'Ort / Raum', 'text', { max: 120, std: vor.ort }], ...(art === 'stipa' ? [['sti', 'STI-Wert', 'zahl', { platz: 'z. B. 0,52', std: vor.sti }]]
-  : [['schlaf', 'Schlafraum', 'check'], ['ruhe', 'Ruhepegel (Betriebsschall) dB(A)', 'zahl', { std: vor.ruhe }], ['alarm', 'Alarmschallpegel dB(A)', 'zahl', { std: vor.alarm }]]), ['notiz', 'Notiz', 'text', { max: 200, std: vor.notiz }]];
+  : [['schlaf', 'Schlafraum', 'check'], ['ruhe', 'Ruhepegel (Betriebsschall) dB(A)', 'zahl', { std: vor.ruhe }], ['alarm', 'Alarmschallpegel dB(A)', 'zahl', { std: vor.alarm }]]), ['notiz', 'Notiz', 'text', { max: 200, std: vor.notiz, breit: true }]];
 function messWerte(v, art) {
   const o = { ort: v.ort || '' };
   for (const k of art === 'stipa' ? ['sti'] : ['ruhe', 'alarm']) { const w = String(v[k] ?? '').trim(); if (w && !isFinite(+w.replace(',', '.'))) throw new Error('Messwerte bitte als Zahl (Komma erlaubt).'); o[k] = w; }

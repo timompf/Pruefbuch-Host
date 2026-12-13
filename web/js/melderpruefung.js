@@ -5,6 +5,11 @@
     unsicher = als „erneut prüfen“ markiert: der Klick prüft. */
 export const naechstes = (cur, unsicher = false) => (unsicher ? 'ok' : cur === 'ok' ? 'mangel' : cur === 'mangel' ? 'pnm' : cur ? '' : 'ok');
 /** Zustand für Anzeige, Filter und Zusammenfassung: ok | mangel | pnm | np | frueher (früher im Jahr geprüft) | offen */
+/** Art eines Melders für den Farbstreifen im Feld der Matrix (wie im Service Assistant, Auftraggeber 13.12.2026); '' = kein Streifen */
+const KAT = { ORM: 'o', ION: 'o', VID: 'o', T: 't', TDM: 't', TMM: 't', 'O/T': 'm', OTM: 'm', DKM: 'h', RAS: 'r', LKM: 'k', FM: 'f', FUNK: 'f', LWM: 'lt', LRM: 'lo', CO: 'c', GAS: 'c', SPK: 's', TM: 'x', FSE: 'fse' };
+export const KATEGORIEN = [['o', 'optisch'], ['t', 'thermisch'], ['m', 'Mehrkriterien (optisch/thermisch)'], ['h', 'Handfeuermelder'], ['r', 'Ansaugrauchmelder'], ['k', 'Lüftungskanalmelder'], ['f', 'Flammen / Funken'],
+  ['lt', 'linienförmig Wärme'], ['lo', 'linienförmig Rauch'], ['c', 'Gas / CO'], ['s', 'Sprinkler'], ['x', 'technischer Melder'], ['fse', 'Freischaltelement'], ['y', 'Sonstige']];
+export const melderKategorie = art => !art ? '' : KAT[String(art).toUpperCase()] || 'y';
 /** Zahl der Spalten der Matrix im Raster: die höchste Meldernummer über alle Gruppen (nur ganze Nummern ab 1), mindestens 1 */
 export const rasterSpalten = gruppen => Math.max(1, ...(gruppen || []).flatMap(g => (g?.melder || []).map(m => +m.nr).filter(n => Number.isInteger(n) && n >= 1)));
 export const zustand = (e, frueher) => (e?.e ? e.e : frueher ? 'frueher' : 'offen');
