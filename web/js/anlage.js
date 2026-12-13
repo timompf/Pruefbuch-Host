@@ -146,47 +146,117 @@ function melderMatrix(z, a) {
         return `<button class="mz ${f ? 'frueher' : ''}" ${ed ? `data-a="melderEinzeln" data-mg="${g.mg}"` : ''} data-k="${k}" title="MG ${g.mg} / Melder ${m.nr} · ${esc(F.melderTypName(art))}${m.ort ? ' · ' + esc(m.ort) : ''}${f ? ` · geprüft Q${f.q}` : ''}">${f ? 'Q' + f.q : m.nr}</button>`; }).join('')}</div></div>`).join('')}</div>
     ${G.length ? '' : '<p class="leer">Noch keine Meldegruppen.</p>'}`;
 }
-// --- Meldegruppen
+// --- Meldegruppen (Rückmeldung 13.12.2026: anlegen, zuweisen und anpassen über Felder, Auswahl und Sammelaktionen statt über Komma-Listen)
+const MGW = { aid: '', sel: new Set(), letzte: null, shift: false };
+if (typeof document !== 'undefined') document.addEventListener('click', e => { if (e.target?.matches?.('input[data-c="mgWahl"]')) MGW.shift = e.shiftKey; }, true);
+export const ringeVon = G => [...new Set((G || []).map(g => g.ring).filter(Boolean))].sort((x, y) => String(x).localeCompare(String(y), 'de', { numeric: true }));
 function gruppen(z, a) {
   const G = F.gruppenVon(a), ed = F.darf(1), alle = F.melderVon(a);
-  const auto = alle.filter(m => F.istAuto(m.art)).length, ema = a.typ === 'EMA';
+  const auto = alle.filter(m => F.istAuto(m.art)).length, ema = a.typ === 'EMA', wahl = ed && !ema && G.length > 0;
+  if (MGW.aid !== a.id) { MGW.aid = a.id; MGW.sel = new Set(); MGW.letzte = null; }
+  for (const mg of [...MGW.sel]) if (!G.some(g => g.mg === mg)) MGW.sel.delete(mg);
+  const n = MGW.sel.size, aus = n ? '' : 'disabled', akt = (w, t, titel) => `<button class="b klein${w === 'weg' ? ' gefahr' : ''}" data-a="mgAktion" data-w="${w}" title="${titel}" ${aus}>${t}</button>`;
   z.innerHTML = `<div class="titelzeile"><h2>Meldegruppen <small class="mut">${mehrzahl(G.length, 'Gruppe', 'Gruppen')}, ${mehrzahl(alle.length, 'Melder', 'Melder')}${ema ? '' : ` (${auto} automatisch)`}</small></h2>
-    ${ed ? `<div class="knopfreihe"><button class="b primaer" data-a="gruppeNeu">＋ Meldegruppe</button>${ema ? '' : '<button class="b" data-a="gruppenSchnell">Mehrere anlegen</button><button class="b" data-a="melderImport">Melder importieren</button>'}${G.length && !ema ? '<button class="b" data-a="zwStart">Zuweisen-Modus</button><button class="b" data-a="ringeSchnell">Primärleitungen zuordnen</button><button class="b" data-a="alterSchnell">Melderalter eintragen</button>' : ''}${G.length ? '<button class="b" data-a="mgWord">Meldegruppenverzeichnis (Word)</button>' : ''}</div>` : ''}</div>
-    ${ZW.ring && ed ? `<div class="karte hinweis zwleiste">Zuweisen-Modus: Ein Klick auf eine Meldegruppe ordnet sie der Primärleitung <b>${esc(ZW.ring)}</b> zu. <button class="b mini" data-a="zwStart">Andere Primärleitung</button> <button class="b mini primaer" data-a="zwEnde">Beenden</button></div>` : ''}
-    <div class="tabelle-rahmen"><table class="liste k-mg"><thead><tr><th>MG</th><th>Art</th><th>Meldertyp</th><th>Melder</th><th>Text / Bereich</th><th>Primärleitung</th><th>Melderalter</th><th></th></tr></thead><tbody>
+    ${ed ? `<div class="knopfreihe"><button class="b primaer" data-a="gruppeNeu">＋ Meldegruppe</button>${ema ? '' : '<button class="b" data-a="gruppenSchnell">Mehrere anlegen</button><button class="b" data-a="melderImport">Melder importieren</button>'}${G.length ? '<button class="b" data-a="mgWord">Meldegruppenverzeichnis (Word)</button>' : ''}</div>` : ''}</div>
+    ${wahl ? `<div class="mgleiste" id="mg-auswahl"><b class="mgl-name">Auswahl</b>
+      <div class="mgl-zeile"><label>MG von <input id="mg-von" size="4" inputmode="numeric" aria-label="Meldegruppe von"></label><label>bis <input id="mg-bis" size="4" inputmode="numeric" aria-label="Meldegruppe bis"></label><button class="b klein" data-a="mgBereich">Auswählen</button>
+        <span id="mg-anz" class="${n ? '' : 'mut'}">${n} ${n === 1 ? 'Gruppe' : 'Gruppen'} gewählt</span><button class="b klein" data-a="mgKeine" ${aus}>Auswahl aufheben</button></div>
+      <b class="mgl-name">Für die Auswahl</b>
+      <div class="mgl-zeile">${akt('ring', 'Primärleitung zuweisen', 'Ring/Loop der gewählten Gruppen setzen')}${akt('typ', 'Art / Meldertyp', 'Art der Gruppe und Meldertyp ändern')}${akt('alter', 'Melderalter', 'Melderalter für die gewählten Gruppen oder einzelne Melder eintragen')}${akt('frist', 'Austauschfrist', 'Austausch nach Jahren')}${akt('weg', 'Löschen', 'Gewählte Gruppen löschen')}</div></div>
+    <p class="mut klein">Gruppen über das Häkchen wählen – mit Umschalt-Klick einen ganzen Bereich – oder über „MG von – bis“.</p>` : ''}
+    <div class="tabelle-rahmen"><table class="liste k-mg"><thead><tr><th>${wahl ? `<input type="checkbox" data-c="mgAlle" aria-label="alle Gruppen wählen" ${n && n === G.length ? 'checked' : ''}> ` : ''}MG</th><th>Art</th><th>Meldertyp</th><th>Melder</th><th>Text / Bereich</th><th>Primärleitung</th><th>Melderalter</th><th></th></tr></thead><tbody>
     ${G.map(g => { const n = (g.melder || []).length, zu = !ema && n > F.grenzeMG(g), typen = [...new Set((g.melder || []).map(m => m.art || g.art).filter(Boolean))];
-      return `<tr class="${zu ? 'warn' : ''}${ZW.ring ? ' zwzeile' : ''}" ${ZW.ring && ed ? `data-a="zwZuweisen" data-mg="${g.mg}" title="Zu ${esc(ZW.ring)} zuordnen"` : ''}><td><b>${g.mg}</b></td><td>${ema ? 'Einbruch' : g.typ === 'hand' ? 'nicht automatisch' : g.typ === 'tech' ? 'technisch' : 'automatisch'}</td><td title="${esc(typen.map(F.melderTypName).join(', '))}">${esc(typen.join(', ') || '–')}</td>
+      return `<tr class="${zu ? 'warn' : ''}${MGW.sel.has(g.mg) ? ' gewaehlt' : ''}"><td>${wahl ? `<label class="mgwahl"><input type="checkbox" data-c="mgWahl" data-mg="${g.mg}" aria-label="Meldegruppe ${g.mg} wählen" ${MGW.sel.has(g.mg) ? 'checked' : ''}> <b>${g.mg}</b></label>` : `<b>${g.mg}</b>`}</td><td>${ema ? 'Einbruch' : g.typ === 'hand' ? 'nicht automatisch' : g.typ === 'tech' ? 'technisch' : 'automatisch'}</td><td title="${esc(typen.map(F.melderTypName).join(', '))}">${esc(typen.join(', ') || '–')}</td>
       <td>${n}${zu ? ` <span class="marke rot" title="Normgrenze: höchstens ${F.grenzeMG(g)} Melder je Gruppe">über ${F.grenzeMG(g)}</span>` : ''}<br><small class="mut">${esc(bereiche((g.melder || []).map(m => m.nr)))}</small></td>
       <td>${esc(g.text || '')}</td><td>${esc(g.ring || '')}</td><td>${esc(g.alter || '')}${(g.melder || []).some(m => { const t = F.melderTausch(m.alter || g.alter, F.fristVon(g, a, m)); return t && t <= heute(); }) ? ` <span class="marke gelb" title="Austausch nach ${esc(g.frist)} Jahren fällig">Austausch</span>` : ''}</td>
       <td class="aktionen">${ed ? `<button class="b mini" data-a="gruppeBearb" data-mg="${g.mg}">Bearbeiten</button><button class="b mini" data-a="melderEinzeln" data-mg="${g.mg}">Einzelne Melder</button>` : ''}</td></tr>`; }).join('')}
     </tbody></table></div>${G.length ? '' : '<p class="leer">Noch keine Meldegruppen. Lege sie an oder importiere sie aus der Datei der Zentrale (Esser, Hekatron, Hertek, Notifier).</p>'}
     ${ema ? '<p class="mut klein">Je Melder lassen sich Alarmtyp, Meldertyp, Text, Installationsort und Bereich erfassen („Einzelne Melder“).</p>' : '<p class="mut klein">Normgrenze je Meldegruppe: höchstens 32 automatische bzw. 10 nicht automatische Melder. Austausch: Melderalter plus Frist.</p>'}`;
 }
-const ZW = { ring: '' };
-A.zwStart = async () => {
-  const ringe = [...new Set(F.gruppenVon(hol(AID)).map(g => g.ring).filter(Boolean))];
-  const ok = await dialog('Zuweisen-Modus', `<p class="mut">Primärleitung wählen oder neu eingeben; danach Meldegruppen in der Tabelle anklicken.</p>${felder([['ring', 'Primärleitung', 'liste', { werte: ringe, pflicht: true, platz: 'z. B. Ring 1' }]], { ring: ZW.ring })}`, { okText: 'Starten', beiOk: d => { pflicht(d); return lesen(d).ring.trim(); } });
-  if (ok) { ZW.ring = ok; UI.neuZeichnen(); }
+A.mgWahl = el => {
+  const mg = +el.dataset.mg, G = F.gruppenVon(hol(AID)).map(g => g.mg);
+  if (MGW.shift && MGW.letzte != null && G.includes(MGW.letzte)) { const [i, j] = [G.indexOf(MGW.letzte), G.indexOf(mg)].sort((x, y) => x - y); for (const m of G.slice(i, j + 1)) el.checked ? MGW.sel.add(m) : MGW.sel.delete(m); }
+  else if (el.checked) MGW.sel.add(mg); else MGW.sel.delete(mg);
+  MGW.letzte = mg; MGW.shift = false; UI.neuZeichnen();
 };
-A.zwEnde = () => { ZW.ring = ''; UI.neuZeichnen(); };
-A.zwZuweisen = (el, e) => { if (e?.target?.closest('button')) return; const a = hol(AID); speichere('anlage', AID, { gruppen: (a.gruppen || []).map(g => g.mg === +el.dataset.mg ? { ...g, ring: g.ring === ZW.ring ? '' : ZW.ring } : g) }); UI.neuZeichnen(); };
+A.mgAlle = el => { MGW.sel = new Set(el.checked ? F.gruppenVon(hol(AID)).map(g => g.mg) : []); UI.neuZeichnen(); };
+A.mgKeine = () => { MGW.sel = new Set(); MGW.letzte = null; UI.neuZeichnen(); };
+A.mgBereich = () => {
+  const v = +$('#mg-von').value, b = +($('#mg-bis').value || v);
+  if (!(v >= 1) || !(b >= v)) { toast('Bitte „MG von“ (und „bis“) als Zahl eintragen.', 'fehler'); return; }
+  const T = F.gruppenVon(hol(AID)).map(g => g.mg).filter(m => m >= v && m <= b);
+  if (!T.length) { toast(`Zwischen ${v} und ${b} gibt es keine Meldegruppe.`, 'fehler'); return; }
+  for (const m of T) MGW.sel.add(m); UI.neuZeichnen();
+};
+/** Sammelaktionen für die gewählten Meldegruppen */
+A.mgAktion = async el => {
+  const a = hol(AID), S_ = MGW.sel, w = el.dataset.w, n = S_.size; if (!n) return;
+  const setze = f => speichere('anlage', AID, { gruppen: (a.gruppen || []).map(g => S_.has(g.mg) ? f(g) : g) }), wen = `${mehrzahl(n, 'Meldegruppe', 'Meldegruppen')} (${bereiche([...S_])})`;
+  let ok = null;
+  if (w === 'ring') ok = await dialog('Primärleitung zuweisen', `<p class="mut">${esc(wen)}</p>${felder([['ring', 'Primärleitung (Ring/Loop)', 'auswahl', { werte: ringeVon(a.gruppen), hilfe: 'leer lassen = Zuordnung entfernen' }]], {}, 'ma-')}`, { okText: 'Zuweisen', beiOk: d => { const r = lesen(d).ring.slice(0, 60); setze(g => ({ ...g, ring: r })); return r || true; } });
+  else if (w === 'typ') ok = await dialog('Art der Gruppe und Meldertyp', `<p class="mut">${esc(wen)} · leere Felder bleiben unverändert</p><div class="raster">${felder([['typ', 'Art der Gruppe', 'wahl', { werte: [['auto', 'automatische Melder'], ['hand', 'nicht automatisch / Handfeuermelder'], ['tech', 'technische Melder']] }], ['art', 'Meldertyp', 'wahl', { gruppen: F.melderTypGruppen().map(x => ({ ...x, werte: x.werte.map(([k, t]) => [k, `${k} – ${t}`]) })) }]], {}, 'ma-')}</div>`, { okText: 'Ändern', beiOk: d => { const x = lesen(d); if (!x.typ && !x.art) throw new Error('Bitte Art oder Meldertyp wählen.'); setze(g => ({ ...g, ...(x.typ ? { typ: x.typ } : {}), ...(x.art ? { art: x.art } : {}) })); } });
+  else if (w === 'frist') ok = await dialog('Austausch nach Jahren', `<p class="mut">${esc(wen)}</p>${felder([['frist', 'Austausch nach Jahren', 'wahl', { werte: F.listen().frist, pflicht: true }]], {}, 'ma-')}`, { okText: 'Ändern', beiOk: d => { pflicht(d); const f = lesen(d).frist; setze(g => ({ ...g, frist: f })); } });
+  else if (w === 'alter') ok = await dialog('Melderalter eintragen', `<p class="mut">${esc(wen)}</p><div class="raster">${felder([['monat', 'Monat (optional)', 'wahl', { werte: Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, '0')) }], ['jahr', 'Jahr der Herstellung', 'zahl', { pflicht: true, platz: 'z. B. 2021', max: 4 }],
+      ['von', 'nur Melder Nr. von (optional)', 'zahl', { max: 3 }], ['bis', 'bis', 'zahl', { max: 3 }]], {}, 'ma-')}</div><p class="mut klein">Ohne Melder-Nummern gilt das Alter für die ganze Gruppe (einzelne Abweichungen entfallen).</p>`, { okText: 'Eintragen', beiOk: d => {
+      pflicht(d); const x = lesen(d), j = +x.jahr, von = +x.von || 0, bis = +x.bis || von;
+      if (!(j >= 1980 && j <= +heute().slice(0, 4))) throw new Error('Das Jahr muss zwischen 1980 und heute liegen.');
+      if (von && bis < von) throw new Error('„bis“ darf nicht kleiner als „von“ sein.');
+      const al = x.monat ? `${x.monat}.${String(j).slice(2)}` : String(j); let z = 0;
+      const neu = (a.gruppen || []).map(g => { if (!S_.has(g.mg)) return g;
+        if (!von) { z += (g.melder || []).length; return { ...g, alter: al, melder: (g.melder || []).map(m => { const c = { ...m }; delete c.alter; return c; }) }; }
+        return { ...g, melder: (g.melder || []).map(m => +m.nr >= von && +m.nr <= bis ? (z++, { ...m, alter: al }) : m) }; });
+      if (!z) throw new Error('Keine passenden Melder in den gewählten Gruppen.');
+      speichere('anlage', AID, { gruppen: neu }); return z; } });
+  else if (w === 'weg') { const m = (a.gruppen || []).filter(g => S_.has(g.mg)).reduce((x, g) => x + (g.melder || []).length, 0);
+    if (await frage('Meldegruppen löschen', `${wen} mit ${mehrzahl(m, 'Melder', 'Meldern')} löschen? Gespeicherte Protokolle bleiben.`, 'Löschen')) { speichere('anlage', AID, { gruppen: (a.gruppen || []).filter(g => !S_.has(g.mg)) }); MGW.sel = new Set(); ok = true; } }
+  if (ok) { if (w !== 'weg') toast(w === 'alter' ? `Melderalter bei ${mehrzahl(ok, 'Melder', 'Meldern')} eingetragen.` : 'Geändert.'); UI.neuZeichnen(); }
+};
+/** Melder einer Gruppe als Felder statt als Nummernliste: vorhandene Melder als Knöpfe (Antippen markiert zum Entfernen), weitere als „von – bis“ */
+const mwChip = (nr, neu = false) => `<button type="button" class="mwchip${neu ? ' neu' : ''}" data-nr="${nr}" title="Melder ${nr}${neu ? ' (neu – antippen entfernt ihn wieder)' : ' – antippen: entfernen / behalten'}">${nr}</button>`;
+export function melderWahlHtml(nrs = [], o = {}) {
+  const S_ = [...nrs].map(Number).sort((x, y) => x - y);
+  return `<fieldset class="feld breit melderwahl" id="mw" data-max="${o.max || 255}"><legend>Melder${S_.length ? ` <small class="mut">${S_.length} vorhanden</small>` : ''}</legend>
+    <div class="mw-chips" id="mw-chips">${S_.map(n => mwChip(n)).join('')}</div>
+    <div class="mw-neu"><label>${S_.length ? 'weitere Melder ' : ''}Nr. von <input id="mw-von" inputmode="numeric" size="4" maxlength="3" value="${S_.length ? Math.max(...S_) + 1 : o.von ?? 1}"></label><label>bis <input id="mw-bis" inputmode="numeric" size="4" maxlength="3" value="${o.bis ?? ''}"></label><button type="button" class="b klein" data-mwplus>＋ ${S_.length ? 'Hinzufügen' : 'weitere Reihe'}</button></div>
+    <small class="mut">${S_.length ? 'Einen Melder antippen, um ihn zu entfernen (noch einmal antippen: behalten). „Hinzufügen“ fügt die Reihe „von – bis“ an.' : '„bis“ leer = ein einzelner Melder. Für Lücken „＋ weitere Reihe“.'}</small></fieldset>`;
+}
+const mwReihe = (d, pflichtBis) => { const v = $('#mw-von', d).value.trim(), b = $('#mw-bis', d).value.trim(), max = +$('#mw', d).dataset.max; if (!v || (pflichtBis && !b)) return [];
+  const von = +v, bis = b ? +b : von; if (!(von >= 1) || !(bis >= von) || bis > max || !Number.isInteger(von) || !Number.isInteger(bis)) throw new Error(`Melder-Nummern bitte als Zahlen von 1 bis ${max} („von“ nicht größer als „bis“).`);
+  return Array.from({ length: bis - von + 1 }, (_, i) => von + i); };
+/** gewählte Melder-Nummern: Knöpfe ohne die zum Entfernen markierten, dazu die offene Reihe „von – bis“ (in einer vorhandenen Gruppe nur mit „bis“) */
+export function melderWahlLesen(d) {
+  const C = $$('#mw-chips .mwchip', d), nrs = new Set(C.filter(c => !c.classList.contains('weg')).map(c => +c.dataset.nr));
+  for (const n of mwReihe(d, C.length > 0)) nrs.add(n);
+  return [...nrs].sort((x, y) => x - y);
+}
+if (typeof document !== 'undefined') document.addEventListener('click', e => {
+  const c = e.target?.closest?.('.mwchip'), p = e.target?.closest?.('[data-mwplus]');
+  if (c) { if (c.classList.contains('neu')) c.remove(); else c.classList.toggle('weg'); return; }
+  if (!p) return;
+  const d = p.closest('dialog'), f = d.querySelector('.fehler'); f.textContent = '';
+  try { const R = mwReihe(d, false), hat = new Set($$('#mw-chips .mwchip', d).map(x => +x.dataset.nr)); if (!R.length) throw new Error('Bitte „von“ eintragen.');
+    for (const n of R) if (!hat.has(n)) $('#mw-chips', d).insertAdjacentHTML('beforeend', mwChip(n, true));
+    $('#mw-von', d).value = Math.max(...R, ...hat) + 1; $('#mw-bis', d).value = ''; }
+  catch (err) { f.textContent = err.message; }
+});
 const GFELD_EMA = () => [['mg', 'Meldegruppe (Nummer)', 'zahl', { pflicht: true }], ['art', 'Meldertyp (Vorgabe)', 'liste', { werte: F.listen().emaMelder }],
-  ['nr', 'Melder-Nummern', 'text', { pflicht: true, platz: 'z. B. 1-8', hilfe: 'Bereiche mit Bindestrich, getrennt durch Komma' }], ['text', 'Text / Bereich', 'text']];
-export const GFELD = () => [['mg', 'Meldegruppe (Nummer)', 'zahl', { pflicht: true }], ['typ', 'Art der Gruppe', 'wahl', { werte: [['auto', 'automatische Melder (höchstens 32)'], ['hand', 'nicht automatisch / Handfeuermelder (höchstens 10)'], ['tech', 'technische Melder']], pflicht: true }],
-  ['art', 'Meldertyp', 'wahl', { werte: F.MELDERTYPEN.map(([k, n]) => [k, `${k} – ${n}`]) }], ['nr', 'Melder-Nummern', 'text', { pflicht: true, platz: 'z. B. 1-12', hilfe: 'Bereiche mit Bindestrich, getrennt durch Komma' }],
-  ['text', 'Text / Bereich', 'text'], ['ring', 'Primärleitung (Ring/Loop)', 'text'], ['alter', 'Melderalter (MM.JJ, Jahr oder Alter)', 'text'], ['modell', 'Meldermodell', 'text'], ['frist', 'Austausch nach Jahren', 'wahl', { werte: F.listen().frist }]];
+  ['text', 'Text / Bereich', 'text']];
+/** Felder einer Meldegruppe; die Melder selbst stehen im Feldblock melderWahlHtml (seit 13.12.2026 keine Nummernliste mehr). ringe = vorhandene Primärleitungen zur Auswahl */
+export const GFELD = (ringe = []) => [['mg', 'Meldegruppe (Nummer)', 'zahl', { pflicht: true }], ['typ', 'Art der Gruppe', 'wahl', { werte: [['auto', 'automatische Melder (höchstens 32)'], ['hand', 'nicht automatisch / Handfeuermelder (höchstens 10)'], ['tech', 'technische Melder']], pflicht: true }],
+  ['art', 'Meldertyp', 'wahl', { gruppen: F.melderTypGruppen().map(x => ({ ...x, werte: x.werte.map(([k, n]) => [k, `${k} – ${n}`]) })) }],
+  ['text', 'Text / Bereich', 'text'], ['ring', 'Primärleitung (Ring/Loop)', 'auswahl', { werte: ringe }], ['alter', 'Melderalter (MM.JJ, Jahr oder Alter)', 'text'], ['modell', 'Meldermodell', 'text'], ['frist', 'Austausch nach Jahren', 'wahl', { werte: F.listen().frist }]];
 async function gruppeDialog(mg) {
   const a = hol(AID), G = [...(a.gruppen || [])], i = mg != null ? G.findIndex(g => g.mg === mg) : -1, g = i >= 0 ? G[i] : { typ: 'auto', art: 'ORM', frist: '8' };
-  const w = { ...g, mg: g.mg ?? (Math.max(0, ...G.map(x => x.mg)) + 1), nr: bereiche((g.melder || []).map(m => m.nr)) || '1' };
+  const w = { ...g, mg: g.mg ?? (Math.max(0, ...G.map(x => x.mg)) + 1) };
   const ema = a.typ === 'EMA';
   if (ema && i < 0) { w.art = ''; w.typ = 'auto'; }
-  const ok = await dialog(i >= 0 ? `Meldegruppe ${g.mg} bearbeiten` : 'Meldegruppe anlegen', `<div class="raster">${felder(ema ? GFELD_EMA() : GFELD(), w)}</div>`, {
+  const ok = await dialog(i >= 0 ? `Meldegruppe ${g.mg} bearbeiten` : 'Meldegruppe anlegen', `<div class="raster">${felder(ema ? GFELD_EMA() : GFELD(ringeVon(G)), w)}${melderWahlHtml((g.melder || []).map(m => m.nr))}</div>`, {
     knoepfe: `${i >= 0 ? '<button class="b gefahr" value="weg">Löschen</button>' : ''}<button type="button" class="b" data-zu>Abbrechen</button><button class="b primaer" value="ok">Speichern</button>`,
     beiOk: d => {
       pflicht(d); const x = lesen(d), n = +x.mg;
       if (!(n >= 1 && n <= 9999)) throw new Error('Die Gruppennummer muss eine Zahl von 1 bis 9999 sein.');
       if (G.some((y, k) => k !== i && y.mg === n)) throw new Error(`Die Meldegruppe ${n} gibt es schon.`);
-      const nrs = nummern(x.nr, 255); if (!nrs.length) throw new Error('Bitte die Melder-Nummern angeben, z. B. 1-12.');
+      const nrs = melderWahlLesen(d); if (!nrs.length) throw new Error('Bitte mindestens einen Melder angeben (Nr. von – bis).');
       if (ema) x.typ = 'auto';
       const max = ema ? 255 : x.typ === 'hand' ? 10 : 32;
       if (!ema && x.typ !== 'hand' && x.art === 'DKM' && !d._dkm) { d._dkm = 1; throw new Error('Handfeuermelder (DKM) gehören in eine Gruppe „nicht automatisch“. Zum Speichern trotzdem noch einmal klicken.'); }
@@ -194,7 +264,7 @@ async function gruppeDialog(mg) {
       const alt = new Map((g.melder || []).map(m => [m.nr, m]));
       const weg = [...alt.keys()].filter(nr => !nrs.includes(nr));
       if (weg.length && !d._weg) { d._weg = 1; throw new Error(`Melder ${bereiche(weg)} entfallen samt ihren eigenen Angaben. Gespeicherte Protokolle bleiben. Zum Bestätigen noch einmal klicken.`); }
-      const neu = { ...g, ...x, id: g.id || 'g' + n, mg: n, melder: nrs.map(nr => alt.get(nr) || { nr }) }; delete neu.nr;
+      const neu = { ...g, ...x, id: g.id || 'g' + n, mg: n, melder: nrs.map(nr => alt.get(nr) || { nr }) };
       if (i >= 0) G[i] = neu; else G.push(neu);
       speichere('anlage', AID, { gruppen: G });
     }
@@ -204,67 +274,44 @@ async function gruppeDialog(mg) {
 }
 A.gruppeNeu = () => gruppeDialog(null);
 A.gruppeBearb = el => gruppeDialog(+el.dataset.mg);
-// Primärleitungen schnell aufteilen: je Zeile „Bezeichnung = MG-Bereich“ (Service Assistant)
-A.ringeSchnell = async () => {
-  const a = hol(AID), G = F.gruppenVon(a), je = new Map();
-  for (const g of G) if (g.ring) { if (!je.has(g.ring)) je.set(g.ring, []); je.get(g.ring).push(g.mg); }
-  const vor = [...je].map(([r, l]) => `${r} = ${bereiche(l)}`).join('\n');
-  let neu = null;
-  const ok = await dialog('Primärleitungen zuordnen', `<p class="mut">Je Zeile eine Primärleitung (Ring oder Stich) mit den zugehörigen Meldegruppen, z. B.<br><code>Ring 1 = 1-12</code><br><code>Ring 2 = 13-20, 25</code><br>Gruppen, die in keiner Zeile stehen, behalten ihre bisherige Zuordnung.</p>
-    <label class="feld breit"><span>Zuordnung</span><textarea id="rs-t" rows="8">${esc(vor)}</textarea></label>`, {
-    okText: 'Übernehmen', beiOk: d => {
-      const zu = new Map(), vorh = new Set(G.map(g => g.mg));
-      for (const [i, z] of $('#rs-t', d).value.split(/\r?\n/).entries()) {
-        if (!z.trim()) continue;
-        const m = z.match(/^(.+?)\s*[=:]\s*(.+)$/); if (!m) throw new Error(`Zeile ${i + 1}: bitte „Bezeichnung = Gruppen“ schreiben.`);
-        const l = nummern(m[2], 9999); if (!l.length) throw new Error(`Zeile ${i + 1}: keine Meldegruppen erkannt.`);
-        const fehlt = l.filter(n => !vorh.has(n)); if (fehlt.length) throw new Error(`Zeile ${i + 1}: Meldegruppe(n) ${bereiche(fehlt)} gibt es nicht.`);
-        for (const n of l) { if (zu.has(n) && zu.get(n) !== m[1].trim()) throw new Error(`Meldegruppe ${n} steht in zwei Primärleitungen.`); zu.set(n, m[1].trim().slice(0, 60)); }
-      }
-      neu = (a.gruppen || []).map(g => zu.has(g.mg) ? { ...g, ring: zu.get(g.mg) } : g);
-      speichere('anlage', AID, { gruppen: neu });
-    }
-  });
-  if (ok) { toast('Primärleitungen zugeordnet.'); UI.neuZeichnen(); }
-};
-// Melderalter schnell eintragen: Gruppen- und Melderbereich, Alter als MM.JJ oder Jahr
-A.alterSchnell = async () => {
-  const a = hol(AID);
-  const ok = await dialog('Melderalter eintragen', `<div class="raster">${felder([['mg', 'Meldegruppen', 'text', { pflicht: true, platz: 'z. B. 1-12, 15' }], ['nr', 'Melder (leer = alle Melder der Gruppen)', 'text', { platz: 'z. B. 1-5' }],
-    ['alter', 'Melderalter / Herstellungsdatum', 'text', { pflicht: true, platz: 'MM.JJ, z. B. 03.21, oder Jahr 2021' }]])}</div>`, {
-    okText: 'Eintragen', beiOk: d => {
-      pflicht(d); const x = lesen(d), mgs = nummern(x.mg, 9999), nrs = nummern(x.nr, 9999), al = x.alter.trim();
-      if (!/^(\d{1,2}[./](\d{2}|\d{4})|\d{4})$/.test(al) || !F.alterJahr(al) || F.alterJahr(al) < 1980 || F.alterJahr(al) > +heute().slice(0, 4)) throw new Error('Melderalter bitte als MM.JJ (z. B. 03.21) oder als Jahr (z. B. 2021) eintragen, nicht in der Zukunft.');
-      if (/^(\d{1,2})[./]/.test(al) && +al.split(/[./]/)[0] > 12) throw new Error('Der Monat muss zwischen 1 und 12 liegen.');
-      let n = 0;
-      const neu = (a.gruppen || []).map(g => {
-        if (!mgs.includes(g.mg)) return g;
-        if (!nrs.length) { n += (g.melder || []).length; return { ...g, alter: al, melder: (g.melder || []).map(m => { const c = { ...m }; delete c.alter; return c; }) }; }
-        return { ...g, melder: (g.melder || []).map(m => nrs.includes(+m.nr) ? (n++, { ...m, alter: al }) : m) };
-      });
-      if (!n) throw new Error('Keine passenden Melder gefunden.');
-      speichere('anlage', AID, { gruppen: neu }); toast(`Melderalter bei ${mehrzahl(n, 'Melder', 'Meldern')} eingetragen.`);
-    }
-  });
-  if (ok) UI.neuZeichnen();
-};
+/** Mehrere Meldegruppen anlegen: Tabelle mit einer Zeile je Gruppe; „Reihe eintragen“ füllt sie für einen Bereich von Gruppen (Rückmeldung 13.12.2026) */
 A.gruppenSchnell = async () => {
-  const ok = await dialog('Mehrere Meldegruppen anlegen', `<p class="mut">Je Zeile eine Gruppe: <code>MG; Anzahl Melder; Meldertyp; Text; Primärleitung</code>, z. B. <code>12; 8; ORM; Flur 1.OG; 2</code>. Statt der Anzahl geht auch ein Bereich wie 1-8. Vorhandene Gruppen bleiben unverändert.</p>
-    <textarea id="gs" rows="10" class="voll"></textarea>`, {
-    beiOk: d => {
-      const a = hol(AID), G = [...(a.gruppen || [])], neu = [];
-      for (const z of $('#gs', d).value.split(/\r?\n/)) {
-        if (!z.trim()) continue; const c = z.split(/[;\t]/).map(s => s.trim()), mg = +c[0];
-        if (!(mg >= 1)) throw new Error(`Zeile „${z}“: keine Gruppennummer.`);
-        if (G.some(g => g.mg === mg) || neu.some(g => g.mg === mg)) continue;
-        const nrs = /[-–,]/.test(c[1] || '') ? nummern(c[1]) : Array.from({ length: Math.min(255, +c[1] || 1) }, (_, k) => k + 1);
-        const art = (c[2] || 'ORM').toUpperCase();
-        neu.push({ id: 'g' + mg, mg, typ: art === 'DKM' ? 'hand' : art === 'TM' ? 'tech' : 'auto', art, text: c[3] || '', ring: c[4] || '', melder: nrs.map(nr => ({ nr })) });
+  const a = hol(AID), G0 = a.gruppen || [], ringe = ringeVon(G0), naechste = Math.max(0, ...G0.map(g => g.mg)) + 1;
+  const typen = v => F.melderTypGruppen().map(x => `<optgroup label="${esc(x.name)}">${x.werte.map(([k, t]) => `<option value="${esc(k)}" ${k === v ? 'selected' : ''}>${esc(k)} – ${esc(t)}</option>`).join('')}</optgroup>`).join('');
+  const zeile = (x = {}) => `<tr><td><input data-f="mg" inputmode="numeric" size="5" maxlength="4" value="${esc(x.mg ?? '')}" aria-label="Meldegruppe"></td><td><input data-f="anz" inputmode="numeric" size="4" maxlength="3" value="${esc(x.anz ?? '')}" aria-label="Anzahl Melder"></td>
+    <td><select data-f="art" aria-label="Meldertyp">${typen(x.art || 'ORM')}</select></td><td><input data-f="text" maxlength="80" value="${esc(x.text ?? '')}" aria-label="Text / Bereich"></td><td><input data-f="ring" maxlength="60" list="gs-ringe" value="${esc(x.ring ?? '')}" aria-label="Primärleitung"></td>
+    <td><button type="button" class="b mini" data-gsweg aria-label="Zeile entfernen">×</button></td></tr>`;
+  const ok = await dialog('Mehrere Meldegruppen anlegen', `<datalist id="gs-ringe">${ringe.map(r => `<option value="${esc(r)}">`).join('')}</datalist>
+    <fieldset class="feld breit gs-reihe" id="gs-reihe"><legend>Reihe eintragen</legend><label>MG von <input id="gr-von" inputmode="numeric" size="5" maxlength="4"></label><label>bis <input id="gr-bis" inputmode="numeric" size="5" maxlength="4"></label><label>Melder je Gruppe <input id="gr-anz" inputmode="numeric" size="4" maxlength="3"></label>
+      <label>Meldertyp <select id="gr-art">${typen('ORM')}</select></label><label>Primärleitung <input id="gr-ring" maxlength="60" list="gs-ringe" size="10"></label><button type="button" class="b klein" data-gsreihe>Zeilen eintragen</button></fieldset>
+    <div class="tabelle-rahmen hoch"><table class="liste eng gs-tabelle"><thead><tr><th>MG</th><th>Melder</th><th>Meldertyp</th><th>Text / Bereich</th><th>Primärleitung</th><th></th></tr></thead><tbody id="gs-zeilen">${zeile({ mg: naechste })}</tbody></table></div>
+    <p class="knopfreihe links"><button type="button" class="b klein" data-gsplus>＋ Zeile</button> <small class="mut">Die Melder einer Gruppe werden von 1 an durchnummeriert. Handfeuermelder (DKM) werden „nicht automatisch“, technische Melder (TM) „technisch“. Vorhandene Gruppen bleiben unverändert.</small></p>`, {
+    breit: true, okText: 'Anlegen', beiOk: d => {
+      const G = [...(hol(AID).gruppen || [])], neu = [];
+      for (const [i, tr] of $$('#gs-zeilen tr', d).entries()) {
+        const f = k => $(`[data-f="${k}"]`, tr).value.trim(); if (!f('mg') && !f('anz')) continue;
+        const mg = +f('mg'), anz = +f('anz'), art = f('art');
+        if (!(mg >= 1 && mg <= 9999 && Number.isInteger(mg))) throw new Error(`Zeile ${i + 1}: Die Gruppennummer muss eine Zahl von 1 bis 9999 sein.`);
+        if (!(anz >= 1 && anz <= 255 && Number.isInteger(anz))) throw new Error(`Zeile ${i + 1} (MG ${mg}): Bitte die Zahl der Melder angeben (1 bis 255).`);
+        if (G.some(g => g.mg === mg)) throw new Error(`Zeile ${i + 1}: Die Meldegruppe ${mg} gibt es schon.`);
+        if (neu.some(g => g.mg === mg)) throw new Error(`Die Meldegruppe ${mg} steht zweimal in der Tabelle.`);
+        neu.push({ id: 'g' + mg, mg, typ: art === 'DKM' ? 'hand' : art === 'TM' ? 'tech' : 'auto', art, text: f('text'), ring: f('ring'), melder: Array.from({ length: anz }, (_, k) => ({ nr: k + 1 })) });
       }
-      if (!neu.length) throw new Error('Keine neuen Gruppen erkannt.');
+      if (!neu.length) throw new Error('Bitte mindestens eine Zeile mit Gruppe und Zahl der Melder ausfüllen.');
       speichere('anlage', AID, { gruppen: [...G, ...neu] }); toast(mehrzahl(neu.length, 'Gruppe angelegt', 'Gruppen angelegt'));
     }
-  });
+  }, d => d.addEventListener('click', e => {
+    const tb = $('#gs-zeilen', d), f = d.querySelector('.fehler');
+    if (e.target.closest('[data-gsweg]')) { e.target.closest('tr').remove(); if (!tb.children.length) tb.insertAdjacentHTML('beforeend', zeile()); return; }
+    if (e.target.closest('[data-gsplus]')) { const M = $$('[data-f="mg"]', tb).map(i => +i.value || 0), l = tb.lastElementChild; tb.insertAdjacentHTML('beforeend', zeile({ mg: Math.max(0, ...M) ? Math.max(...M) + 1 : '', art: l ? $('[data-f="art"]', l).value : 'ORM', ring: l ? $('[data-f="ring"]', l).value : '' })); $('[data-f="anz"]', tb.lastElementChild).focus(); return; }
+    if (!e.target.closest('[data-gsreihe]')) return;
+    f.textContent = ''; const v = +$('#gr-von', d).value, b = +($('#gr-bis', d).value || v), anz = +$('#gr-anz', d).value;
+    if (!(v >= 1) || !(b >= v) || b - v > 499) { f.textContent = 'Reihe: bitte „MG von“ und „bis“ als Zahlen eintragen (höchstens 500 Gruppen).'; return; }
+    if (!(anz >= 1 && anz <= 255)) { f.textContent = 'Reihe: bitte die Zahl der Melder je Gruppe eintragen (1 bis 255).'; return; }
+    for (const tr of $$('tr', tb)) if (!$('[data-f="anz"]', tr).value.trim() && !$('[data-f="text"]', tr).value.trim()) tr.remove();   // leere Zeilen weichen der Reihe
+    const hat = new Set($$('[data-f="mg"]', tb).map(i => +i.value));
+    for (let mg = v; mg <= b; mg++) if (!hat.has(mg)) tb.insertAdjacentHTML('beforeend', zeile({ mg, anz, art: $('#gr-art', d).value, ring: $('#gr-ring', d).value.trim() }));
+  }));
   if (ok) UI.neuZeichnen();
 };
 A.melderEinzeln = async el => {

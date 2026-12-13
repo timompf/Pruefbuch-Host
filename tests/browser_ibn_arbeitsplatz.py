@@ -17,7 +17,7 @@ try:
         pg.click('[data-reiter="anlage"]'); pg.wait_for_selector("#ia-matrix")
         L.pruefe(pg.locator('#ia-matrix .mzeile[data-mg="1"] .marke').first.inner_text() == "Bestand", "MG 1 mit Marke „Bestand“")
         L.pruefe(pg.locator('#ia-matrix .mz.ent-bestand').count() == 3, "drei Bestandsmelder gesperrt")
-        pg.click('[data-a="iaGruppeNeu"]'); pg.fill("dialog[open] #f-mg", "2"); pg.fill("dialog[open] #f-nr", "1-4"); ok(pg)
+        pg.click('[data-a="iaGruppeNeu"]'); pg.fill("dialog[open] #f-mg", "2"); pg.fill("dialog[open] #mw-bis", "4"); ok(pg)
         expect(pg.locator('#ia-matrix .mzeile[data-mg="2"] .mz.ent-neu')).to_have_count(4); L.gut("Gruppe 2 im Entwurf mit vier neuen Meldern")
         pg.click('#ia-matrix [data-k="1/2"]')
         expect(pg.locator('#ia-matrix [data-k="1/2"]')).to_have_class(re.compile("ent-umbau")); L.gut("„in Inbetriebnahme holen“ an 1/2 → in Umbau")
@@ -74,7 +74,7 @@ try:
         L.pruefe(re.search(r"davon \d+ in Betrieb genommen", pr.get("protokoll") or ""), "Protokoll nennt die in Betrieb genommenen Melder je Typ")
         # Abbrechen einer zweiten IBN lässt den Bestand unberührt
         pg.goto(U.host + "/#/anlage/a1"); pid2 = ibn_starten(pg)
-        pg.click('[data-reiter="anlage"]'); pg.click('[data-a="iaGruppeNeu"]'); pg.fill("dialog[open] #f-mg", "9"); pg.fill("dialog[open] #f-nr", "1"); ok(pg)
+        pg.click('[data-reiter="anlage"]'); pg.click('[data-a="iaGruppeNeu"]'); pg.fill("dialog[open] #f-mg", "9"); ok(pg)
         pg.click('[data-a="ibVerwerfen"]'); ok(pg); warte(pg, "location.hash.includes('/pruefungen')")
         L.pruefe(9 not in [x["mg"] for x in hol(pg, "a1")["gruppen"]], "abgebrochene IBN ändert den Bestand nicht")
         # entfällt-Melder: Rückfrage beim Abschluss

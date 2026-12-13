@@ -84,7 +84,7 @@ with sync_playwright() as p:
     expect(pg.locator("h1", has_text="EMA Haus A")).to_be_visible()
     pg.click("text=＋ Meldegruppe"); d = pg.locator("dialog[open]")
     expect(d.locator("#f-typ")).to_have_count(0)                                  # keine Brandmelder-Art bei der EMA
-    d.locator("#f-nr").fill("1-3"); d.locator("#f-text").fill("EG Fenster"); ok(pg)
+    d.locator("#mw-bis").fill("3"); d.locator("#f-text").fill("EG Fenster"); ok(pg)
     pg.click("text=Einzelne Melder"); d = pg.locator("dialog[open]")
     d.locator('[data-m="0"][data-f="atyp"]').fill("Einbruch"); d.locator('[data-m="0"][data-f="mtyp"]').fill("Magnetkontakt"); d.locator('[data-m="0"][data-f="ort"]').fill("Fenster Büro"); ok(pg)
     pg.click(".unterreiter >> text=Übertragungsgerät"); pg.click("text=＋ Übertragungsgerät")

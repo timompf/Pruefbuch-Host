@@ -6,7 +6,7 @@ import { A, UI, $, $$, esc, dialog, frage, felder, lesen, pflicht, toast, nummer
 import { hol, speichere } from './speicher.js';
 import * as F from './fach.js';
 import * as E from './entwurf.js';
-import { GFELD, SFELD, NFELD, GLF, feldArt, bereichGeraete, bereichFormular, bereichLesen, bereichZeilen } from './anlage.js';
+import { GFELD, SFELD, NFELD, GLF, feldArt, bereichGeraete, bereichFormular, bereichLesen, bereichZeilen, melderWahlHtml, melderWahlLesen, ringeVon } from './anlage.js';
 import { ringlisteBlock } from './bsbeditor.js';
 
 let PID = '';
@@ -94,10 +94,10 @@ A.iaHolen = async () => {
 };
 A.iaGruppeNeu = async () => {
   const p = hol(PID), w = entwurfVon(p), G = Object.values(w.gruppen);
-  const ok = await dialog('Meldegruppe im Entwurf', `<p class="mut">Neue Meldegruppe anlegen oder einer vorhandenen Gruppe neue Melder hinzufügen (vorhandene Nummern bleiben unverändert).</p><div class="raster">${felder(GFELD().filter(f => ['mg', 'typ', 'art', 'nr', 'text', 'ring'].includes(f[0])), { mg: Math.max(0, ...G.map(g => +g.mg)) + 1, typ: 'auto', art: 'ORM', nr: '1' })}</div>`, {
+  const ok = await dialog('Meldegruppe im Entwurf', `<p class="mut">Neue Meldegruppe anlegen oder einer vorhandenen Gruppe neue Melder hinzufügen (vorhandene Nummern bleiben unverändert).</p><div class="raster">${felder(GFELD(ringeVon(G)).filter(f => ['mg', 'typ', 'art', 'text', 'ring'].includes(f[0])), { mg: Math.max(0, ...G.map(g => +g.mg)) + 1, typ: 'auto', art: 'ORM' })}${melderWahlHtml([], { von: 1 })}</div>`, {
     beiOk: d => {
       pflicht(d); const x = lesen(d), mg = +x.mg; if (!(mg >= 1 && mg <= 9999)) throw new Error('Die Gruppennummer muss eine Zahl von 1 bis 9999 sein.');
-      const nrs = nummern(x.nr, 255); if (!nrs.length) throw new Error('Bitte die Melder-Nummern angeben, z. B. 1-12.');
+      const nrs = melderWahlLesen(d); if (!nrs.length) throw new Error('Bitte die Melder angeben (Nr. von – bis).');
       const n = JSON.parse(JSON.stringify(w)); let g = n.gruppen[String(mg)];
       if (!g) g = n.gruppen[String(mg)] = { mg, art: x.art || '', typ: x.typ || 'auto', text: x.text || '', ring: x.ring || '', melder: {} };
       let neu = 0; for (const nr of nrs) if (!g.melder[String(nr)]) { g.melder[String(nr)] = { nr, status: 'neu', ...(g.bestand && x.art && x.art !== g.art ? { art: x.art } : {}) }; neu++; }
