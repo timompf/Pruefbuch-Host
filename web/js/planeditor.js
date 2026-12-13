@@ -5,6 +5,7 @@ import { A, UI, $, $$, esc, de, jetztIso, uid, dialog, frage, felder, lesen, pfl
 import { S, hol, liste, speichere, loesche, api, dateiUrl, dateiAblegen, dateienListe } from './speicher.js';
 import * as F from './fach.js';
 import * as P from './plaene.js';
+import { geraeteHtml } from './plangeraete.js';
 import * as RA from './rahmen.js';
 import * as ME from './messung.js';
 import { symbolListe } from './symbolwahl.js';
@@ -83,7 +84,7 @@ export async function planAnsicht(el, planId, o = {}) {
   const EB = P.ebenenVon(p, ZUSTAND.vorgang), ebIds = new Set(EB.map(e => e.id)), M = markerVon(planId).filter(m => ebIds.has(m.ebene) || !P.ebenenVon(p).some(e => e.id === m.ebene));
   if (!EB.some(e => e.id === ZUSTAND.ebene)) ZUSTAND.ebene = EB[0]?.id || 'melder';
   const ebArt = P.artVon(p, ZUSTAND.ebene) || ZUSTAND.ebene;
-  const ziel = o.marker ? M.find(m => m.id === o.marker) : o.springeZu ? P.markerFuerMelder(M, o.springeZu) : null;
+  const ziel = o.marker ? M.find(m => m.id === o.marker) : o.springeZu ? P.markerFuerMelder(M, o.springeZu) : HERVOR ? M.find(m => m.id === HERVOR) : null;
   if (ziel) ZUSTAND.seite = ziel.seite || 1;
   const n = (p.seiten || []).length; ZUSTAND.seite = Math.min(Math.max(1, ZUSTAND.seite), Math.max(1, n));
   const MG = P.gruppenAufPlan(M); if (ZUSTAND.mg && !MG.some(g => g.mg === +ZUSTAND.mg)) ZUSTAND.mg = '';
@@ -120,7 +121,7 @@ export async function planAnsicht(el, planId, o = {}) {
       <small class="mut pw-breit" id="pl-vmhin">${messPid(p.anlage) ? 'Die Messpunkte stehen auch in der Messliste der laufenden Inbetriebnahme (Reiter Schallmessung).' : 'Ohne laufende Inbetriebnahme bleiben die Messwerte am Marker.'}</small></div></details></div>` : ''}</div>
     <div class="planflaeche" id="pl-flaeche" data-plan="${esc(planId)}"><div class="planinhalt" id="pl-inhalt" style="width:${ZUSTAND.zoom * 100}%"><img id="pl-bild" alt="Plan" draggable="false" style="opacity:${(100 - ZUSTAND.dunkel) / 100}"><svg id="pl-svg" viewBox="0 0 1000 ${Math.round(1000 * ZUSTAND.r)}">${sicht.map(m => markerSvg(m, m === ziel, geprueft)).join('')}</svg></div></div>
     <p class="mut klein">${sicht.length} von ${M.length} Markern sichtbar. ${ed ? 'Marker antippen für Details, ziehen zum Verschieben.' : ''} Zoomen: ＋/−, zwei Finger oder Strg + Mausrad; verschieben durch Ziehen auf dem Plan.</p>
-    ${notizListe(sicht)}`;
+    ${notizListe(sicht)}${p.kopieVon ? '' : geraeteHtml(planId, ZUSTAND.zeigen, ed)}`;
   const sid = (p.seiten || [])[ZUSTAND.seite - 1];
   if (sid) dateiUrl(sid).then(u => { const i = $('#pl-bild'); if (!i) return; i.onload = () => { const r = i.naturalHeight / i.naturalWidth; if (r > 0 && Math.abs(r - ZUSTAND.r) > 0.001) { ZUSTAND.r = r; UI.neuZeichnen(); } }; i.src = u; }).catch(() => { const i = $('#pl-bild'); if (i) i.alt = 'Seite nicht verfügbar (offline)'; });
   const fl = $('#pl-flaeche');
@@ -282,6 +283,10 @@ async function messpunktNeu(p, planId, x, y, ebene) {
     <p class="mut klein">${pid ? 'Der Messpunkt steht auch in der Messliste der Inbetriebnahme.' : 'Es läuft keine Inbetriebnahme – die Werte bleiben am Marker.'} Messwerte lassen sich später nachtragen (Marker antippen).</p>`, { beiOk: d => { pflicht(d); return setzen({ ...lesen(d), mitWerten: true }); } });
   if (ok) UI.neuZeichnen();
 }
+let HERVOR = '';
+/** Marker auf dem Plan hervorheben (aus der Geräteliste unter dem Plan): Seite wechseln, Marker in die Mitte */
+export function markerHervor(id) { const m = hol(id); if (!m) return; HERVOR = id; ZUSTAND.seite = m.seite || 1; UI.neuZeichnen(); }
+export const markerOeffnen = id => markerDetails(id);
 async function markerDetails(id) {
   const m = hol(id); if (!m) return; const ed = F.darf(1) && !hol(m.plan)?.gesperrt, art = m.art || m.ebene, offenbar = ['aufgabe', 'mangel', 'datei'].includes(art) && m.ref;
   const fehlt = art === 'melder' && m.ref && !KONTEXT.melder(m.anlage || hol(m.plan)?.anlage).some(x => x.key === m.ref), T = P.meldeTeile(m.ref);

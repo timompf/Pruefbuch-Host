@@ -327,10 +327,10 @@ A.gruppenSchnell = async () => {
 A.melderEinzeln = async el => {
   const a = hol(AID), G = [...(a.gruppen || [])], g = G.find(x => x.mg === +el.dataset.mg), ema = a.typ === 'EMA', L = F.listen();
   const SP = ema ? [['atyp', 'Alarmtyp', L.emaAlarm], ['mtyp', 'Meldertyp', L.emaMelder], ['text', 'Text'], ['ort', 'Installationsort'], ['bereich', 'Bereich']]
-    : [['art', 'Meldertyp', null, true], ['ort', 'Einbauort / Text'], ['lage', 'Lage', null, false, MP.LAGE], ['alter', 'Melderalter']];
+    : [['art', 'Meldertyp', null, true], ['ort', 'Einbauort / Text'], ['lage', 'Lage', null, false, MP.LAGE], ['alter', 'Melderalter'], ['adresse', 'Adresse/SN']];   // Adresse/SN: wird mit den Markern der Pläne verglichen (Liste 13.12.2026)
   const zelle = (m, k, [f, , werte, typSel, opt]) => typSel ? `<select data-m="${k}" data-f="${f}"><option value="">wie Gruppe</option>${F.MELDERTYPEN.map(([t]) => `<option ${m[f] === t ? 'selected' : ''}>${t}</option>`).join('')}</select>`
     : opt ? `<select data-m="${k}" data-f="${f}">${opt.map(([v, t]) => `<option value="${v}" ${(f === 'lage' ? MP.lageWert(m[f]) : m[f] || '') === v ? 'selected' : ''}>${t}</option>`).join('')}</select>`
-    : `<input data-m="${k}" data-f="${f}" value="${esc(m[f] || '')}" maxlength="80" ${werte ? `list="dl-${f}"` : ''} ${f === 'alter' ? 'size="7"' : ''}>`;
+    : `<input data-m="${k}" data-f="${f}" value="${esc(m[f] || '')}" maxlength="80" ${werte ? `list="dl-${f}"` : ''} ${f === 'alter' || f === 'adresse' ? 'size="7"' : ''}>`;
   const ok = await dialog(`Melder der Meldegruppe ${g.mg}`, `<p class="mut">${ema ? 'Angaben je Melder wie in der Melderprüfliste der EMA-Wartungsmappe (Vorschläge, freie Eingabe möglich).' : `Abweichungen je Melder; leer = wie die Gruppe (${esc(g.art || '–')}).`}</p>
     ${SP.filter(x => x[2]).map(([f, , w]) => `<datalist id="dl-${f}">${w.map(v => `<option value="${esc(v)}">`).join('')}</datalist>`).join('')}
     <div class="tabelle-rahmen hoch"><table class="liste eng"><thead><tr><th>Nr.</th>${SP.map(x => `<th>${x[1]}</th>`).join('')}</tr></thead><tbody>
@@ -370,12 +370,12 @@ function steuer(z, a) {
     ${L.map((s, i) => `<tr>${SFELD.map(f => `<td>${f[0] === 'orte' ? `<small>${F.steuerEinheiten(s).filter(x => x.ort).map(x => `${x.n}: ${esc(x.ort)}`).join('<br>')}</small>` : esc(s[f[0]] || '')}</td>`).join('')}<td>${(() => { const d = F.ketteZuletzt(a.id, s.id); const alt = !d || d < `${+heute().slice(0, 4) - 3}${heute().slice(4)}`; return `<small class="${alt ? 'rot' : 'mut'}">${d ? 'zuletzt ' + de(d) : 'noch nicht erfasst'}${alt ? ' (fällig, alle 3 Jahre)' : ''}</small>`; })()}</td><td>${ed ? `<button class="b mini" data-a="steuerBearb" data-i="${i}">Bearbeiten</button>` : ''}</td></tr>`).join('')}</tbody></table>
     ${L.length ? '' : '<p class="leer">Keine Steuergruppen.</p>'}<p class="mut klein">Steuerungen mit dem Ergebnis „Defekt“, „Eingeschränkt“ oder „Austausch“ werden in der Wartung automatisch als Mangel angelegt.</p>`;
 }
-async function listenDialog(feld, titel, FELDER, i) {
-  const a = hol(AID), L = [...(a[feld] || [])], w = i >= 0 ? L[i] : {};
+async function listenDialog(feld, titel, FELDER, i, vor = {}, dazu = {}) {   // vor: Vorbelegung eines neuen Eintrags · dazu: weitere Felder der Anlage, die mit dem Eintrag gespeichert werden
+  const a = hol(AID), L = [...(a[feld] || [])], w = i >= 0 ? L[i] : vor;
   const pruef = feld === 'steuer' ? x => { const n = parseInt(x.anz, 10) || 1, z = String(x.orte || '').split(/\r?\n/).filter(t => t.trim()).length; if (n > 200) throw new Error('Höchstens 200 Einheiten je Steuergruppe.'); if (z > n) throw new Error(`Es sind ${z} Ortstexte eingetragen, aber nur ${n} Einheit(en). Bitte die Anzahl anpassen.`); } : () => {};
   const ok = await dialog(titel, `<div class="raster">${felder(FELDER, w)}</div>`, {
     knoepfe: `${i >= 0 ? '<button class="b gefahr" value="weg">Löschen</button>' : ''}<button type="button" class="b" data-zu>Abbrechen</button><button class="b primaer" value="ok">Speichern</button>`,
-    beiOk: d => { pflicht(d); const x = lesen(d); pruef(x); x.id = w.id || feld[0] + Date.now().toString(36); if (i >= 0) L[i] = { ...w, ...x }; else L.push(x); speichere('anlage', AID, { [feld]: L }); }
+    beiOk: d => { pflicht(d); const x = lesen(d); pruef(x); x.id = w.id || feld[0] + Date.now().toString(36); if (i >= 0) L[i] = { ...w, ...x }; else L.push({ ...vor, ...x }); speichere('anlage', AID, { [feld]: L, ...dazu }); }
   });
   if (ok === 'weg' && await frage('Löschen', 'Eintrag wirklich löschen?', 'Löschen')) { L.splice(i, 1); speichere('anlage', AID, { [feld]: L }); }
   if (ok) UI.neuZeichnen();
@@ -477,11 +477,15 @@ A.berBearb = el => berDialog(el.dataset.id);
 // --- Geräteaufstellung (wie die Servex-Geräteaufstellung; Word-Ausgabe und -Einlesen)
 export const GLF = [['anz', 'Anzahl', 'zahl'], ['bez', 'Bezeichnung', 'text', { pflicht: true }], ['hersteller', 'Hersteller', 'text'], ['typ', 'Typ', 'text'], ['vds', 'VdS-Nummer', 'text'], ['bem', 'Bemerkung', 'text']];
 function geraeteliste(z, a) {
-  const L = a.geraeteliste || [], ed = F.darf(1);
+  const L = a.geraeteliste || [], ed = F.darf(1), V = Object.entries(a).filter(([k, v]) => k.startsWith('gv_') && v);
   z.innerHTML = `<div class="titelzeile"><h2>Geräteaufstellung</h2><div class="knopfreihe">${ed ? '<button class="b primaer" data-a="glNeu">＋ Gerät</button><button class="b" data-a="glEinlesen">Aus Word/Excel einlesen</button>' : ''}${L.length ? '<button class="b" data-a="glWord">Geräteaufstellung (Word)</button>' : ''}</div></div>
     <table class="liste"><thead><tr>${GLF.map(f => `<th>${f[1]}</th>`).join('')}<th></th></tr></thead><tbody>${L.map((g, i) => `<tr>${GLF.map(f => `<td>${esc(g[f[0]] ?? '')}</td>`).join('')}<td>${ed ? `<button class="b mini" data-a="glBearb" data-i="${i}">Bearbeiten</button>` : ''}</td></tr>`).join('')}</tbody></table>
-    ${L.length ? '' : '<p class="leer">Noch keine Geräte erfasst (z. B. Zentrale, Bedienfelder, Netzteile, Koppler, Signalgeber mit VdS-Nummer).</p>'}`;
+    ${L.length ? '' : '<p class="leer">Noch keine Geräte erfasst (z. B. Zentrale, Bedienfelder, Netzteile, Koppler, Signalgeber mit VdS-Nummer).</p>'}
+    ${V.length ? `<div class="karte" id="gl-vorgemerkt"><h3>Aus dem Plan vorgemerkt <small class="mut">${V.length}</small></h3><p class="mut klein">Symbole ohne MG/Nr., die im Planeditor „übernommen“ wurden. Sie stehen erst nach „Übernehmen …“ in der Geräteaufstellung.</p>
+      <table class="liste eng"><thead><tr><th>Bezeichnung</th><th>Typ</th><th>Adresse/SN</th><th>Plan</th><th></th></tr></thead><tbody>${V.map(([k, v]) => `<tr><td>${esc(v.name || '')}</td><td>${esc(v.typ || '')}</td><td>${esc(v.adr || '')}</td><td>${esc(hol(v.plan)?.name || '')}</td><td class="aktion">${ed ? `<button class="b mini" data-a="glVorUeber" data-k="${esc(k)}">Übernehmen …</button><button class="b mini gefahr" data-a="glVorWeg" data-k="${esc(k)}">Verwerfen</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : ''}`;
 }
+A.glVorUeber = el => { const k = el.dataset.k, v = hol(AID)[k]; if (v) listenDialog('geraeteliste', 'Gerät aus dem Plan übernehmen', GLF, -1, { anz: 1, bez: v.name || '', typ: v.typ || '', bem: v.adr ? `Adresse/SN ${v.adr}` : '', marker: k.slice(3), adr: v.adr || '' }, { [k]: null }); };
+A.glVorWeg = async el => { if (await frage('Vormerkung verwerfen', 'Diese Vormerkung aus dem Plan verwerfen? Der Marker auf dem Plan bleibt.', 'Verwerfen')) { speichere('anlage', AID, { [el.dataset.k]: null }); UI.neuZeichnen(); } };
 A.glNeu = () => listenDialog('geraeteliste', 'Gerät', GLF, -1);
 A.glBearb = el => listenDialog('geraeteliste', 'Gerät bearbeiten', GLF, +el.dataset.i);
 async function wordHerunterladen(art, blob, a) { const { herunterladen } = await import('./kern.js'); herunterladen(`${art} ${(a.anr || a.bez || 'Anlage').replace(/[^\w äöüÄÖÜß.-]+/g, '_')}.docx`, blob, blob.type); }

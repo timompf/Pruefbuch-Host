@@ -920,3 +920,9 @@ dialog.planpopup{width:min(1500px,96vw);max-width:96vw}dialog.planpopup .dlg-inh
 .tnports{display:flex;flex-wrap:wrap;gap:4px;align-items:center}.tnport{display:inline-flex;align-items:center;gap:2px;padding:1px 2px 1px 7px;border:1px solid var(--linie);border-radius:999px;font-size:.82rem;white-space:nowrap}
 .tn-tab td.aktion{white-space:nowrap}.tn-tab td.aktion>.b{margin-left:4px}
 #bsb-svg .geraet.hervor>rect:first-of-type,#bsb-svg .geraet.hervor>circle:first-of-type,#bsb-svg .geraet.hervor>path:first-of-type{stroke:#e65100;stroke-width:3}#bsb-svg .geraet.hervor{filter:drop-shadow(0 0 5px #ff9800)}
+/* Gerätelisten unter dem Plan (Liste 13.12.2026) */
+.plgeraete{margin-top:12px}.plgeraete>summary{cursor:pointer;font-weight:600}.pg-leiste{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0;padding:0;border:0;background:none}
+.pg-tab td.pg-a,.pg-tab th.pg-a{background:color-mix(in srgb,var(--linie) 22%,transparent)}
+.pg-tab td{vertical-align:middle}.pg-tab td.aktion{white-space:nowrap}.pg-tab td.aktion>.b{margin-left:4px}.pg-tab tr.gewaehlt>td{background:var(--akzent-h)}.pg-unt{color:var(--mut)}
+.pg-tab .marke.blau{background:#dbe9ff;color:#0d3c7a}
+.pg-tab .pg-stand{white-space:nowrap}.pg-tab .pg-unt{display:block}
