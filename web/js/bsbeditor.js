@@ -77,12 +77,48 @@ export function bsbEditor(el, d, ed, logo = '') {
     ${B.length ? '' : `<p class="leer">${nurRinge ? 'Noch keine Ringe. Die Ringdaten kommen aus dem Melderimport der Zentrale (Inbetriebnahme › Anlage › Ringe) – danach „Ringdaten neu einlesen“.' : 'Noch nichts zu zeichnen.'}</p>`}
     <p class="knopfreihe bsbzoom"><button class="b klein" data-a="bsbZoom" data-d="-1" title="Verkleinern" ${ZOOMB <= 1 ? 'disabled' : ''}>−</button><span id="bsb-zoomwert">${Math.round(ZOOMB * 100)} %</span><button class="b klein" data-a="bsbZoom" data-d="1" title="Vergrößern" ${ZOOMB >= 3 ? 'disabled' : ''}>＋</button>${ZOOMB > 1 ? '<button class="b klein" data-a="bsbZoom" data-d="0">Einpassen</button>' : ''}</p>
     <div class="bsbflaeche" id="bsb-svg">${B.map((b, i) => `<div class="bsbblatt" data-blatt="${i + 1}" style="width:${ZOOMB * 100}%;min-width:${Math.round(1040 * ZOOMB)}px" title="Blatt ${i + 1}: ${esc(b.titel)}">${b.svg}</div>`).join('')}</div>
+    ${teil !== 'allgemein' ? tnListen(bildVon(d), ed) : ''}
     ${ed && !nurRinge ? `<details><summary>Kabel außerhalb der Ringe als Liste (${bildVon(d).kanten.filter(k => !k.ring).length})</summary><div class="tabelle-rahmen hoch"><table class="liste eng"><thead><tr><th>von</th><th>nach</th><th>Kabel</th><th>Kommentar</th><th></th></tr></thead><tbody>${bildVon(d).kanten.filter(k => !k.ring).map(k => `<tr><td>${esc(n(k.von))}</td><td>${esc(n(k.nach))}</td><td>${esc(k.kabel || '')}${k.farbe ? ` <span class="marke">${esc((BS.FARBEN[k.farbe] || [k.farbe])[0])}</span>` : ''}</td><td>${esc(k.text || '')}</td><td><button class="b mini" data-a="bsbKante" data-id="${esc(k.id)}">Bearbeiten</button></td></tr>`).join('')}</tbody></table></div></details>` : ''}</div>`);
   const fl = $('#bsb-svg'); if (ROLL && ROLL.did === d.id && fl) { fl.scrollTop = ROLL.top; fl.scrollLeft = ROLL.left; } ROLL = null;
+  for (const l of $$('.bsb-tnliste', el)) l.addEventListener('toggle', () => { if (l.open) TN_OFFEN.add(l.dataset.ring); else TN_OFFEN.delete(l.dataset.ring); });
+  hervorheben();
   if (!ed) return;
   fl.addEventListener('click', e => { const k = e.target.closest('.kante'), g = e.target.closest('.geraet'), z = e.target.closest('.zentrale, .zentrale-ports'), r = e.target.closest('.ringname'); if (k) kanteDialog(k.dataset.id); else if (g) geraetDialog(g.dataset.id); else if (r) ringDialog(r.dataset.ring); else if (z) zentraleDialog(z.dataset.id); });
   fl.addEventListener('wheel', e => { if (!e.ctrlKey) return; e.preventDefault(); zoomen(e.deltaY < 0 ? 1 : -1); }, { passive: false });
 }
+// ---------- Liste 13.12.2026 (C3): Teilnehmerliste je Ring – jede Zeile lässt sich direkt bearbeiten, Liste und Zeichnung zeigen denselben Stand
+const TN_OFFEN = new Set(); let TN_ZEIG = '';
+const tnSymbol = t => `<svg class="tn-sym" viewBox="0 0 24 24" aria-hidden="true">${P.symbolFuer(t.symbol || t.typ || '?')}</svg>`;
+const tnRef = t => t.mg ? `${t.mg}/${t.nr ?? ''}` : t.adresse !== '' ? `Adr. ${t.adresse}` : '–';
+function tnListen(bild, ed) {
+  const KW = kabelWerte(), SG = symbolListe(), ro = ed ? '' : ' disabled';
+  return (bild.ringe || []).map(r => { const L = BS.ringTeilnehmer(bild, r.id), z = bild.knoten.find(k => k.id === BS.zentraleVon(bild, r.id));
+    return `<details class="bsb-tnliste" data-ring="${esc(r.id)}" ${TN_OFFEN.has(r.id) ? 'open' : ''}><summary>Teilnehmer ${esc(r.name || 'Ring ' + (r.nr ?? ''))}${z ? ` <small class="mut">${esc(nameVon(z))}</small>` : ''} (${L.length})</summary>
+      ${L.length ? `<div class="tabelle-rahmen hoch"><table class="liste eng tn-tab"><thead><tr><th>Pos.</th><th>Symbol</th><th>MG/Nr.</th><th>Bezeichnung</th><th>Abschnitt beginnt hier</th><th>Kabel bis hierher</th><th>Ein-/Ausgänge</th><th></th></tr></thead><tbody>${L.map(t => `<tr data-tn="${esc(t.id)}" class="${TN_ZEIG === t.id ? 'gewaehlt' : ''}">
+        <td data-th="Pos."><input class="tn-pos" type="number" min="1" max="${L.length}" value="${t.pos}" data-c="bsbTnPos" aria-label="Position im Ring"${ro}></td>
+        <td data-th="Symbol"><span class="tn-symfeld">${tnSymbol(t)}<select data-c="bsbTnSymbol" aria-label="Symbol"${ro}><option value="">${esc(t.typ || '–')} (aus dem Typ)</option>${SG.map(g => `<optgroup label="${esc(g.name)}">${g.werte.map(([k, n]) => `<option value="${esc(k)}" ${t.symbol === k ? 'selected' : ''}>${esc(n)}</option>`).join('')}</optgroup>`).join('')}</select></span></td>
+        <td data-th="MG/Nr." class="tn-ref" title="Antippen zeigt den Teilnehmer in der Zeichnung">${esc(tnRef(t))}${t.stapel ? ` <span class="marke grau" title="mehrere Adressen an einem Gerät">＋${t.stapel.length}</span>` : ''}</td>
+        <td data-th="Bezeichnung"><input value="${esc(t.name)}" maxlength="60" data-c="bsbTnName" aria-label="Bezeichnung"${ro}></td>
+        <td data-th="Abschnitt"><input value="${esc(t.abschnitt)}" maxlength="40" data-c="bsbTnAbschnitt" aria-label="Abschnitt beginnt hier" placeholder="–"${ro}></td>
+        <td data-th="Kabel"><select data-c="bsbTnKabel" aria-label="Kabel bis hierher"${ro}>${[...new Set([t.kabel, ...KW].filter(Boolean))].map(k => `<option ${k === t.kabel ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select></td>
+        <td data-th="Ein-/Ausgänge"><span class="tnports">${t.ports.map((p, i) => `<span class="tnport" title="${p.art === 'ein' ? 'Eingang' : 'Ausgang'}">${p.art === 'ein' ? '→' : '←'} ${esc(p.text)}${ed ? `<button class="b mini ohnerand" data-a="bsbTnPortWeg" data-i="${i}" aria-label="${p.art === 'ein' ? 'Eingang' : 'Ausgang'} ${esc(p.text)} entfernen">×</button>` : ''}</span>`).join('')}${ed ? '<button class="b mini" data-a="bsbTnPort" title="Ein- oder Ausgang hinzufügen" aria-label="Ein- oder Ausgang hinzufügen">＋</button>' : ''}</span></td>
+        <td class="aktion">${ed ? `<button class="b mini" data-a="bsbTnSchieb" data-d="-1" title="eine Stelle früher" aria-label="eine Stelle früher" ${t.pos === 1 ? 'disabled' : ''}>▲</button><button class="b mini" data-a="bsbTnSchieb" data-d="1" title="eine Stelle später" aria-label="eine Stelle später" ${t.pos === L.length ? 'disabled' : ''}>▼</button><button class="b mini gefahr" data-a="bsbTnWeg" title="Teilnehmer entfernen">Entfernen</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : '<p class="leer">Dieser Ring hat keine Teilnehmer.</p>'}</details>`; }).join('');
+}
+const tnId = el => el.closest('tr[data-tn]')?.dataset.tn || '';
+function hervorheben() { for (const g of $$('#bsb-svg .geraet')) g.classList.toggle('hervor', !!TN_ZEIG && g.dataset.id === TN_ZEIG); for (const z of $$('.bsb-tnliste tr[data-tn]')) z.classList.toggle('gewaehlt', !!TN_ZEIG && z.dataset.tn === TN_ZEIG); }
+A.bsbTnPos = el => { const id = tnId(el); TN_ZEIG = id; bildSetzen(BS.ringPosition(bildVon(hol(DID)), id, el.value)); };
+A.bsbTnSymbol = el => bildSetzen(BS.symbolTauschen(bildVon(hol(DID)), tnId(el), el.value));
+A.bsbTnName = el => bildSetzen(BS.knotenSetzen(bildVon(hol(DID)), tnId(el), { name: el.value.trim() }));
+A.bsbTnAbschnitt = el => bildSetzen(BS.knotenSetzen(bildVon(hol(DID)), tnId(el), { abschnitt: el.value.trim() }));
+A.bsbTnKabel = el => { const b = bildVon(hol(DID)), id = tnId(el), k = b.kanten.find(x => x.ring && x.nach === id && !x.rueck); if (k) bildSetzen(BS.kanteSetzen(b, k.id, { kabel: el.value })); };
+A.bsbTnSchieb = el => { const id = tnId(el); TN_ZEIG = id; bildSetzen(BS.ringSchieben(bildVon(hol(DID)), id, +el.dataset.d)); };
+A.bsbTnPort = async el => { const id = tnId(el);
+  const x = await dialog('Ein- oder Ausgang hinzufügen', `<div class="raster">${felder([['art', 'Art', 'wahl', { werte: [['ein', 'Eingang (Pfeil zum Gerät)'], ['aus', 'Ausgang (Pfeil vom Gerät)']], pflicht: true }], ['text', 'Text am Pfeil', 'text', { max: 60, pflicht: true }]], { art: 'ein' }, 'tp-')}</div>`, { beiOk: dl => { pflicht(dl); return lesen(dl); } });
+  if (!x) return; const b = bildVon(hol(DID)), k = b.knoten.find(q => q.id === id); if (k) bildSetzen(BS.portsSetzen(b, id, [...(k.ports || []), { art: x.art, text: x.text }].slice(0, 12))); };
+A.bsbTnPortWeg = el => { const id = tnId(el), b = bildVon(hol(DID)), k = b.knoten.find(q => q.id === id); if (k) bildSetzen(BS.portsSetzen(b, id, (k.ports || []).filter((_, i) => i !== +el.dataset.i))); };
+A.bsbTnWeg = async el => { const id = tnId(el); if (await frage('Teilnehmer entfernen', 'Diesen Teilnehmer aus dem Bild entfernen? Der Ring bleibt geschlossen.', 'Entfernen')) { if (TN_ZEIG === id) TN_ZEIG = ''; bildSetzen(BS.knotenWeg(bildVon(hol(DID)), id)); } };
+if (typeof document !== 'undefined') document.addEventListener('click', e => { const z = e.target.closest?.('.bsb-tnliste tr[data-tn]'); if (!z || e.target.closest('input,select,button,a')) return;
+  TN_ZEIG = TN_ZEIG === z.dataset.tn ? '' : z.dataset.tn; hervorheben(); if (TN_ZEIG) $(`#bsb-svg .geraet[data-id="${CSS.escape(TN_ZEIG)}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); });
 // Liste 13.12.2026: Bild durch Ziehen verschieben (Maus; am Handy rollt der Finger von selbst). Wer zieht, löst danach keinen Klick auf Kabel oder Gerät aus.
 if (typeof document !== 'undefined') {
   let zieh = null;
