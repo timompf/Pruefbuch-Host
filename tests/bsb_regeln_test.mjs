@@ -79,5 +79,20 @@ sauber(B.bildAusAnlage(A, [T(1), T(2)], { fibs: 'einzeln', cat7: true, pa: true 
   const BL = B.blaetter(B.bildAusAnlage(A, TN, {})).filter(x => x.art === 'ring'), K = BL.flatMap(x => [...x.konflikte.kreuzungen, ...x.konflikte.schriften]);
   t(K.length === 0, 'Ringblatt mit 40 Teilnehmern: keine Kreuzung, keine überlappende Schrift', K.slice(0, 4));
 }
+// Liste 13.12.2026 (C5) – Kabelbeschriftung am Ring nur am Anfang eines Abschnitts mit gleichem Kabel, auch über einen Umbruch der Reihe hinweg
+{
+  const b = B.bildAusAnlage(A, Array.from({ length: 30 }, (_, i) => T(i + 1)), {}), rid = b.ringe[0].id, TN = b.ringe[0].teilnehmer;
+  const E = b.kanten.filter(k => k.ring === rid), zu = id => E.find(k => k.nach === id && !k.rueck);
+  const Z = B.kabelZeigen(b, rid);
+  t(Z.size === 1 && Z.has(zu(TN[0]).id), 'gleicher Kabeltyp im ganzen Ring: Beschriftung nur an der ersten Verbindung', [...Z]);
+  const tok = s => String(s).split(' ')[0].replace(/[()]/g, '\\$&'), zahl = (s, k) => (s.match(new RegExp('<text[^>]*>' + tok(k), 'g')) || []).length;
+  const ringSvg = bb => B.blaetter(bb).filter(x => x.art === 'ring').map(x => x.svg).join('');
+  t(zahl(ringSvg(b), B.KABEL.ring) === 1, 'gezeichnet: der Kabeltyp steht einmal, obwohl der Ring in mehrere Reihen umbricht', zahl(ringSvg(b), B.KABEL.ring));
+  const b2 = B.kanteSetzen(b, zu(TN[19]).id, { kabel: 'JE-H(St)H 2×2×0,8 E30' }), Z2 = B.kabelZeigen(b2, rid);
+  t(Z2.size === 3 && Z2.has(zu(TN[0]).id) && Z2.has(zu(TN[19]).id) && Z2.has(zu(TN[20]).id), 'Wechsel des Kabels: Beschriftung an der Stelle des Wechsels und beim Zurückwechseln', [...Z2]);
+  t(zahl(ringSvg(b2), B.KABEL.ring) === 2 && zahl(ringSvg(b2), 'JE-H(St)H') === 1, 'gezeichnet: zweimal das Ringkabel, einmal das andere', [zahl(ringSvg(b2), B.KABEL.ring), zahl(ringSvg(b2), 'JE-H(St)H')]);
+  t(B.kabelZeigen(b, 'gibtsnicht').size === 0 && B.kabelZeigen({ knoten: [], kanten: [], ringe: [{ id: 'r', teilnehmer: [] }] }, 'r').size === 0, 'unbekannter oder leerer Ring: nichts zu beschriften');
+}
+
 console.log(`Blockschaltbild-Regeln: ${ok} bestanden, ${nok} fehlgeschlagen`);
 process.exit(nok ? 1 : 0);

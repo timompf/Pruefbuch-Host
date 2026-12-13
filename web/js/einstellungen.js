@@ -1,5 +1,6 @@
 // BMA Servicebuch – Einstellungen: Konto, E-Mail, Benutzer und Rollen, Auswahllisten, Server, Datenübernahme, dieses Gerät
 import { A, UI, $, $$, esc, de, dialog, frage, felder, lesen, pflicht, toast, komma, herunterladen, dateiWahl, designAnwenden, btListe, btAuswahl, btGewaehlt, klein, mehrzahl, fristRest } from './kern.js';
+import { kabelListe } from './blockschaltbild.js';
 import * as SP from './speicher.js';
 import { S, hol, liste, speichere, api } from './speicher.js';
 import * as F from './fach.js';
@@ -280,12 +281,12 @@ A.bnBearb = el => bnDialog(JSON.parse(el.dataset.w));
 // ---------- Auswahllisten in der Form des Service Assistant (Administrator › Anlagen, Akkus): links die Hersteller bzw. Listen, rechts die
 // Typen bzw. Einträge, darunter Neu / Umbenennen / Entfernen; geändert wird eine Arbeitskopie, übernommen mit „Liste speichern“.
 const LISTEN_NAMEN = { art: 'Wartungsarten', punkt: 'Prüfergebnisse', zustand: 'Anlagenzustände', din: 'Geforderte Überbrückungszeiten BMA (h)', faktor: 'Bemessungsfaktor (erster Eintrag = Vorbelegung)',
-  emaDin: 'Überbrückungszeiten EMA (h)', frist: 'Austauschfristen Melder (Jahre)', auftragstatus: 'Auftragsstatus (letzter Eintrag = erledigt)', vertrag: 'Vertragsarten', zone: 'Fahrzonen', emaAlarm: 'EMA Alarmtypen', emaMelder: 'EMA Meldertypen', kundenrolle: 'Kundenrollen (Vorschläge; Rolle ist frei eingebbar)', terminzweck: 'Terminzwecke' };
+  emaDin: 'Überbrückungszeiten EMA (h)', frist: 'Austauschfristen Melder (Jahre)', kabel: 'Kabeltypen (Blockschaltbild)', auftragstatus: 'Auftragsstatus (letzter Eintrag = erledigt)', vertrag: 'Vertragsarten', zone: 'Fahrzonen', emaAlarm: 'EMA Alarmtypen', emaMelder: 'EMA Meldertypen', kundenrolle: 'Kundenrollen (Vorschläge; Rolle ist frei eingebbar)', terminzweck: 'Terminzwecke' };
 const HGRUPPEN = { hersteller: 'Brandmeldeanlagen', emaHersteller: 'Einbruchmeldeanlagen', ueHersteller: 'Übertragungseinrichtungen' };
 let LE = null;
 addEventListener('hashchange', () => { LE = null; });
 function leStart() {
-  const L = F.listen();
+  const L = { kabel: kabelListe(), ...F.listen() };   // Kabeltypen: Vorgabe aus dem Blockschaltbild, bis eine eigene Liste gespeichert ist
   LE = { h: Object.fromEntries(Object.keys(HGRUPPEN).map(k => [k, (L[k] || []).map(([n, t]) => ({ n, t: [...(t || [])] }))])), ak: F.akkuListe(), l: Object.fromEntries(Object.keys(LISTEN_NAMEN).map(k => [k, [...(L[k] || [])]])),
     gruppe: 'hersteller', hs: 0, as: 0, ls: 'art', m: {}, sy: PL.symbolOrdnung(F.MELDERTYPEN, hol('listen')?.symbole || null), sg: 0, ss: 0 };
 }

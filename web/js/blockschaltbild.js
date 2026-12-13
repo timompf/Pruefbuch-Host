@@ -506,6 +506,18 @@ function ringGeraetSvg(k, cx, cy) {
 }
 const kabelLabel = (k, x, y, a = 'middle') => kabelZeilen(k.kabel).map((z, i) => tx(x, y + i * 8.5, z, { g: 7.5, a, f: farbeVon(k) })).join('');
 const gleichesKabel = (a, b) => a && b && a.kabel === b.kabel && (a.farbe || '') === (b.farbe || '') && linieVon(a) === linieVon(b);
+/** Vorgabe der Auswahlliste „Kabeltypen“ (Einstellungen › Auswahllisten, Liste 13.12.2026) */
+export const kabelListe = () => [...new Set([...Object.values(KABEL), 'J-Y(St)Y 4×2×0,8', 'JE-H(St)H 2×2×0,8', E30.kabel, 'JE-H(St)H 4×2×0,8 E30', 'NHXH-J 3×1,5 E30', 'LWL'])];
+/** Verbindungen eines Rings, an denen der Kabeltyp steht (Liste 13.12.2026): die erste und jede, deren Kabel, Linie oder Farbe von der vorigen abweicht –
+ *  über Reihen- und Blattumbrüche hinweg; die Rückleitung zur Zentrale zählt als letzte Verbindung. → Set der Kennungen */
+export function kabelZeigen(bild, ringId) {
+  const r = (bild.ringe || []).find(x => x.id === ringId), Z = new Set(); if (!r) return Z;
+  const ein = new Map(); let rueck = null;
+  for (const k of bild.kanten || []) if (k.ring === ringId) { if (k.rueck) rueck = k; else ein.set(k.nach, k); }
+  let vor = null;
+  for (const k of [...(r.teilnehmer || []).map(id => ein.get(id)).filter(Boolean), ...(rueck ? [rueck] : [])]) { if (!gleichesKabel(k, vor)) Z.add(k.id); vor = k; }
+  return Z;
+}
 function ringBlaetter(bild) {
   const K = new Map(bild.knoten.map(k => [k.id, k])), ein = new Map(), rueck = new Map();
   for (const k of bild.kanten) if (k.ring) { if (k.rueck) rueck.set(k.ring, k); else ein.set(k.nach, k); }
@@ -530,24 +542,24 @@ function ringBlaetter(bild) {
     let kab = '', ger = '';
     for (const t of bl.teile) {
       const r = t.r, rname = r.nr != null ? `Ring ${r.nr}` : `Ring ${String(r.id).split('|')[1] ?? r.name ?? ''}`, alle = bild.ringe.find(x => x.id === r.id).teilnehmer.filter(id => K.has(id));
-      let vor = null, vorK = null, gi = t.ab, lr = true;
+      let vor = null, vorK = null, gi = t.ab, lr = true; const ZEIG = kabelZeigen(bild, r.id), lab = (k, ...p) => ZEIG.has(k.id) ? kabelLabel(k, ...p) : '';
       t.reihen.forEach((reihe, ri) => {
         lr = ri === 0 || reihe.abschnitt ? true : !lr;                    // Schlangenlinie; ein Abschnitt beginnt wieder links
         const cy = reihe.y + 62 + reihe.up, cxVon = i => RX0 + (lr ? i : RN - 1 - i) * RP;
         if (reihe.abschnitt) ger += `<g class="abschnitt"><path d="M${ZR + 74} ${reihe.y + 6}H1440" stroke="#555" stroke-width="1" stroke-dasharray="2 4" fill="none"/>${tx(1440, reihe.y + 21, kurz(reihe.abschnitt, 40), { g: 12, a: 'end' })}</g>`;
         reihe.ids.forEach((id, i) => { const k = K.get(id), cx = cxVon(i), e = ein.get(id), s = lr ? 1 : -1, xin = cx - s * SY / 2; ger += ringGeraetSvg(k, cx, cy);
-          const ef = e || { id: 'x' + id, kabel: '', art: 'ring', ring: r.id }, komm = ef.text ? kurz(ef.text, 22) : '', KZ = zweiZeilen(ef.text || '', 20), zeig = !gleichesKabel(ef, vorK);
+          const ef = e || { id: 'x' + id, kabel: '', art: 'ring', ring: r.id }, komm = ef.text ? kurz(ef.text, 22) : '', KZ = zweiZeilen(ef.text || '', 20), zeig = ZEIG.has(ef.id);
           if (gi === 0) kab += kabelSvg(ef, `M${ZR} ${cy}H${xin}`, `${tx(ZR + 8, cy - 5, kurz([ef.kabel, ef.text].filter(Boolean).join(' · '), 30), { g: 7.5, f: farbeVon(ef) })}`);
-          else if (!vor) kab += kabelSvg(ef, `M${ZR + 30} ${cy}H${xin}`, `${pfeil(ZR + 30, cy, 'l')}${tx(ZR + 30, cy - 6, `Blatt-Nr. ${bi + bild._ab}`, { g: 8.5, f: '#111' })}${kabelLabel(ef, ZR + 96, cy + 11)}${komm ? tx(ZR + 96, cy + 30, komm, { g: 7, a: 'middle', f: farbeVon(ef) }) : ''}`);
+          else if (!vor) kab += kabelSvg(ef, `M${ZR + 30} ${cy}H${xin}`, `${pfeil(ZR + 30, cy, 'l')}${tx(ZR + 30, cy - 6, `Blatt-Nr. ${bi + bild._ab}`, { g: 8.5, f: '#111' })}${lab(ef, ZR + 96, cy + 11)}${komm ? tx(ZR + 96, cy + 30, komm, { g: 7, a: 'middle', f: farbeVon(ef) }) : ''}`);
           else if (i === 0 && cx !== vor.cx) { const xo = vor.cx + vor.s * (SY / 2 + 26) + (vor.s > 0 ? 2.2 * vor.weit : 0), ym = reihe.y - 2, xl = cx - s * 58;   // Reihe endet nicht über dem Anfang der nächsten (Abschnitt): zwischen den Reihen zurückführen
-            kab += kabelSvg(ef, `M${vor.cx + vor.s * SY / 2} ${vor.cy}H${xo}V${ym}H${xl}V${cy}H${xin}`, `${kabelLabel(ef, xl - s * 5, (ym + cy) / 2 - 2, s > 0 ? 'end' : 'start')}${komm ? tx(xl - s * 5, (ym + cy) / 2 + 16, komm, { g: 7, a: s > 0 ? 'end' : 'start', f: farbeVon(ef) }) : ''}`); }
-          else if (i === 0) { const xt = vor.cx + (lr ? -58 : 58 + vor.weit); kab += kabelSvg(ef, `M${vor.cx + (lr ? -1 : 1) * SY / 2} ${vor.cy}H${xt}V${cy}H${xin}`, `${kabelLabel(ef, xt + (lr ? -5 : 5), (vor.cy + cy) / 2 - 2, lr ? 'end' : 'start')}${komm ? tx(xt + (lr ? -5 : 5), (vor.cy + cy) / 2 + 16, komm, { g: 7, a: lr ? 'end' : 'start', f: farbeVon(ef) }) : ''}`); }
+            kab += kabelSvg(ef, `M${vor.cx + vor.s * SY / 2} ${vor.cy}H${xo}V${ym}H${xl}V${cy}H${xin}`, `${lab(ef, xl - s * 5, (ym + cy) / 2 - 2, s > 0 ? 'end' : 'start')}${komm ? tx(xl - s * 5, (ym + cy) / 2 + 16, komm, { g: 7, a: s > 0 ? 'end' : 'start', f: farbeVon(ef) }) : ''}`); }
+          else if (i === 0) { const xt = vor.cx + (lr ? -58 : 58 + vor.weit); kab += kabelSvg(ef, `M${vor.cx + (lr ? -1 : 1) * SY / 2} ${vor.cy}H${xt}V${cy}H${xin}`, `${lab(ef, xt + (lr ? -5 : 5), (vor.cy + cy) / 2 - 2, lr ? 'end' : 'start')}${komm ? tx(xt + (lr ? -5 : 5), (vor.cy + cy) / 2 + 16, komm, { g: 7, a: lr ? 'end' : 'start', f: farbeVon(ef) }) : ''}`); }
           else kab += kabelSvg(ef, `M${vor.cx + s * SY / 2} ${cy}H${xin}`, `${zeig ? kabelLabel(ef, (vor.cx + cx) / 2, cy + 11) : ''}${KZ.map((zl, zi) => tx((vor.cx + cx) / 2, cy - 5 - (KZ.length - 1 - zi) * 8, zl, { g: 7, a: 'middle', f: farbeVon(ef) })).join('')}`);
           vor = { cx, cy, s, id, weit: (k.ports || []).some(pt => pt.art === 'aus') ? 20 : 0 }; vorK = ef; gi++; });
         if (ri === 0) { ger += `<g class="ringname" data-ring="${esc(r.id)}"><title>Ring ${esc(r.nr ?? '')}: Zentrale und Nummer ändern</title>${tx(ZR + 8, cy + 17, rname, { g: 11.5, w: 1 })}</g>`; if (r.sicher === false && t.erster) ger += tx(ZR + 8, cy + 29, 'Adressreihenfolge', { g: 7, f: '#b26a00' }) + tx(ZR + 8, cy + 37, 'gilt als Topologie', { g: 7, f: '#b26a00' }); }
       });
       const lz = t.reihen.at(-1), ende = vor && vor.id === alle.at(-1), rk = rueck.get(r.id);
-      if (vor && t.letzter && ende && rk) { const yb = lz.y + lz.h - 18, xo = vor.cx + vor.s * (SY / 2 + 26) + (vor.s > 0 ? 2.2 * vor.weit : 0); kab += kabelSvg(rk, `M${vor.cx + vor.s * SY / 2} ${vor.cy}H${xo}V${yb}H${ZR}`, tx(ZR + 8, yb - 5, kurz([rk.kabel, rk.text].filter(Boolean).join(' · '), 60), { g: 7.5, f: farbeVon(rk) })); }
+      if (vor && t.letzter && ende && rk) { const yb = lz.y + lz.h - 18, xo = vor.cx + vor.s * (SY / 2 + 26) + (vor.s > 0 ? 2.2 * vor.weit : 0); kab += kabelSvg(rk, `M${vor.cx + vor.s * SY / 2} ${vor.cy}H${xo}V${yb}H${ZR}`, tx(ZR + 8, yb - 5, kurz([ZEIG.has(rk.id) ? rk.kabel : '', rk.text].filter(Boolean).join(' · '), 60), { g: 7.5, f: farbeVon(rk) })); }
       else if (vor && !t.letzter) { const xo = vor.cx + vor.s * (SY / 2 + 40); kab += `<g class="weiter" color="#111"><path d="M${vor.cx + vor.s * SY / 2} ${vor.cy}H${xo}" stroke="#111" stroke-width="1.6" fill="none"/>${pfeil(xo, vor.cy, vor.s > 0 ? 'r' : 'l')}${tx(xo, vor.cy + 16, `Blatt-Nr. ${bi + 2 + bild._ab}`, { g: 8.5, a: vor.s > 0 ? 'end' : 'start' })}</g>`; }
     }
     const R = [...new Set(bl.teile.map(t => t.r))], namen = R.map(r => r.nr != null ? String(r.nr) : String(r.id).split('|')[1] ?? '');
