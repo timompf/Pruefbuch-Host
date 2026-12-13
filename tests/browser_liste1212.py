@@ -216,6 +216,50 @@ try:
             pg.reload(); pg.wait_for_selector("#le-s"); L.pruefe(pg.locator("#le-sg option").first.inner_text().startswith("Häufig gebraucht (1)"), "nach dem Neuladen steht die eigene Ordnung in den Einstellungen")
             pg.click('[data-a="leSymVorgabe"]'); ok(pg); pg.wait_for_timeout(300)
             L.pruefe([g["name"] for g in sym()] == [g["name"] for g in g0] and "ION" in [x[0] for g in sym() for x in g["werte"]], "„Vorgabe wiederherstellen“ setzt Gruppen und Ausblendungen zurück")
+        if TEIL in ("alle", "gruppen"):
+            # Rückmeldung 13.12.2026: Anlagentechnik › Meldegruppen und Melder ohne Komma-Listen – Felder, Auswahl und Sammelaktionen
+            gr = lambda mg: ([g for g in hol(pg, "a1")["gruppen"] if g["mg"] == mg] or [None])[0]
+            nrn = lambda mg: [m["nr"] for m in gr(mg)["melder"]]
+            zu = lambda: warte(pg, "!document.querySelector('dialog[open]')")
+            pg.goto(U.host + "/#/anlage/a1/technik/gruppen"); pg.wait_for_selector("#mg-auswahl")
+            t = pg.inner_text("#tinhalt")
+            L.pruefe("Zuweisen-Modus" not in t and "Primärleitungen zuordnen" not in t and pg.locator('#mg-auswahl [data-a="mgAktion"]').count() >= 5 and pg.locator('#mg-auswahl [data-a="mgAktion"]').first.is_disabled(), "Sammelaktionen in einer Leiste; ohne Auswahl gesperrt", t[:200])
+            # ＋ Meldegruppe: Melder als „von – bis“, Primärleitung als Auswahl
+            pg.click('[data-a="gruppeNeu"]'); d = pg.locator("dialog[open]")
+            L.pruefe(d.locator("#f-nr").count() == 0 and d.locator("#mw-von").input_value() == "1" and d.locator("#f-ring").evaluate("e => e.tagName") == "SELECT" and "1" in d.locator("#f-ring option").all_text_contents(), "Meldegruppe anlegen: Melder von/bis statt Nummernliste, Primärleitung zur Auswahl")
+            d.locator("#f-mg").fill("10"); d.locator("#mw-bis").fill("4"); d.locator("#f-text").fill("Lager"); d.locator("#f-ring").select_option(label="anderer Wert …"); d.locator("#f-ring").fill("Ring 2"); ok(pg); zu()
+            L.pruefe(nrn(10) == [1, 2, 3, 4] and gr(10)["ring"] == "Ring 2" and gr(10)["text"] == "Lager", "Meldegruppe 10 mit Meldern 1–4 angelegt", gr(10))
+            # Bearbeiten: Melder einzeln entfernen, weitere anfügen
+            pg.click('[data-a="gruppeBearb"][data-mg="10"]'); d = pg.locator("dialog[open]"); d.locator("#mw-chips .mwchip").first.wait_for()
+            L.pruefe(d.locator("#mw-chips .mwchip").count() == 4 and d.locator("#mw-von").input_value() == "5", "Bearbeiten zeigt die Melder als Felder; „von“ schlägt die nächste Nummer vor")
+            d.locator('#mw-chips .mwchip[data-nr="2"]').click(); d.locator("#mw-von").fill("7"); d.locator("#mw-bis").fill("8"); d.locator("[data-mwplus]").click()
+            L.pruefe(d.locator("#mw-chips .mwchip").count() == 6 and "weg" in d.locator('#mw-chips .mwchip[data-nr="2"]').get_attribute("class"), "Melder 2 zum Entfernen markiert, 7–8 angefügt")
+            ok(pg); pg.wait_for_selector("dialog[open] .fehler:not(:empty)"); ok(pg); zu()
+            L.pruefe(nrn(10) == [1, 3, 4, 7, 8], "gespeichert: Melder 1, 3, 4, 7, 8 (Entfernen nach Rückfrage)", nrn(10))
+            # Mehrere anlegen: Tabelle statt Textzeilen; Reihe ausfüllen
+            pg.click('[data-a="gruppenSchnell"]'); d = pg.locator("dialog[open]"); d.locator("#gs-zeilen tr").first.wait_for()
+            L.pruefe(d.locator("textarea").count() == 0 and d.locator('#gs-zeilen tr').first.locator('[data-f="mg"]').input_value() == "11", "Mehrere anlegen: Tabelle, erste Zeile mit der nächsten freien Gruppe")
+            d.locator("#gr-von").fill("20"); d.locator("#gr-bis").fill("22"); d.locator("#gr-anz").fill("5"); d.locator("#gr-art").select_option("ORM"); d.locator("#gr-ring").fill("Ring 3"); d.locator("[data-gsreihe]").click()
+            Z = d.locator("#gs-zeilen tr"); L.pruefe(Z.count() == 3 and [Z.nth(i).locator('[data-f="mg"]').input_value() for i in range(3)] == ["20", "21", "22"] and Z.nth(2).locator('[data-f="anz"]').input_value() == "5", "„Reihe eintragen“ füllt MG 20–22", Z.count())
+            Z.nth(1).locator('[data-f="text"]').fill("Flur 2. OG"); d.locator("[data-gsplus]").click(); z4 = d.locator("#gs-zeilen tr").nth(3)
+            z4.locator('[data-f="mg"]').fill("30"); z4.locator('[data-f="anz"]').fill("2"); z4.locator('[data-f="art"]').select_option("DKM"); ok(pg); zu()
+            L.pruefe(nrn(20) == [1, 2, 3, 4, 5] and gr(21)["text"] == "Flur 2. OG" and gr(22)["ring"] == "Ring 3" and gr(30)["typ"] == "hand" and nrn(30) == [1, 2], "vier Gruppen aus der Tabelle angelegt; Handfeuermelder als „nicht automatisch“", [gr(21), gr(30)])
+            # Auswahl mit Umschalt-Klick, Primärleitung zuweisen
+            pg.locator('input[data-c="mgWahl"][data-mg="20"]').click(); pg.locator('input[data-c="mgWahl"][data-mg="22"]').click(modifiers=["Shift"])
+            L.pruefe(pg.inner_text("#mg-anz").startswith("3 ") and pg.locator('input[data-c="mgWahl"]:checked').count() == 3, "Umschalt-Klick wählt den Bereich MG 20–22", pg.inner_text("#mg-anz"))
+            pg.click('#mg-auswahl [data-w="ring"]'); pg.locator("dialog[open] #ma-ring").select_option(label="anderer Wert …"); pg.locator("dialog[open] #ma-ring").fill("Ring 9"); ok(pg); zu()
+            L.pruefe([gr(m)["ring"] for m in (20, 21, 22)] == ["Ring 9"] * 3 and gr(10)["ring"] == "Ring 2", "Primärleitung den gewählten Gruppen zugewiesen")
+            # Auswahl „MG von – bis“, Melderalter mit Monat und Jahr
+            pg.click('[data-a="mgKeine"]'); pg.fill("#mg-von", "1"); pg.fill("#mg-bis", "3"); pg.click('[data-a="mgBereich"]')
+            L.pruefe(pg.inner_text("#mg-anz").startswith("3 "), "Auswahl über „MG von – bis“")
+            pg.click('#mg-auswahl [data-w="alter"]'); pg.locator("dialog[open] #ma-monat").select_option("03"); pg.locator("dialog[open] #ma-jahr").fill("2021"); ok(pg); zu()
+            L.pruefe([gr(m).get("alter") for m in (1, 2, 3)] == ["03.21"] * 3 and not gr(10).get("alter"), "Melderalter 03.21 bei MG 1–3 eingetragen", [gr(m).get("alter") for m in (1, 2, 3)])
+            pg.click('#mg-auswahl [data-w="alter"]'); pg.locator("dialog[open] #ma-jahr").fill("2019"); pg.locator("dialog[open] #ma-von").fill("2"); pg.locator("dialog[open] #ma-bis").fill("3"); ok(pg); zu()
+            L.pruefe([m.get("alter") for m in gr(1)["melder"]] == [None, "2019", "2019"] and gr(1)["alter"] == "03.21", "Melderalter nur für die Melder 2–3 der gewählten Gruppen", gr(1)["melder"])
+            pg.click('#mg-auswahl [data-w="typ"]'); pg.locator("dialog[open] #ma-art").select_option("O/T"); ok(pg); zu()
+            L.pruefe([gr(m)["art"] for m in (1, 2)] == ["O/T", "O/T"] and gr(1)["typ"] == "auto", "Meldertyp für die Auswahl geändert, Art der Gruppe unverändert")
+            pg.click('[data-a="mgKeine"]'); pg.locator('input[data-c="mgWahl"][data-mg="30"]').click(); pg.click('#mg-auswahl [data-w="weg"]'); ok(pg); zu()
+            L.pruefe(gr(30) is None and gr(22) is not None and pg.inner_text("#mg-anz").startswith("0 "), "gewählte Gruppe gelöscht (nach Rückfrage)")
         L.pruefe(not pg.fehler, "keine Seitenfehler", pg.fehler)
         b.close()
 finally:

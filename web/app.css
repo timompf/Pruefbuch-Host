@@ -739,3 +739,15 @@ details:not([open])>:not(summary){display:none!important}
 .le-symbild{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:9rem;max-width:12rem;padding:10px;border:1px solid var(--linie);border-radius:8px;background:#fff;color:#111;text-align:center;align-self:flex-start;margin-top:1.4rem}
 .le-symbild svg{color:#111}.le-symbild small{font-size:.78rem;color:#444;overflow-wrap:anywhere}
 #le-s .hed{grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) auto}@media (max-width:700px){#le-s .hed{grid-template-columns:1fr}.le-symbild{margin-top:0;max-width:none}}
+/* Anlagentechnik › Meldegruppen (Rückmeldung 13.12.2026): Auswahl mit Sammelaktionen, Melder als Felder, Tabelle „Mehrere anlegen“ */
+.mgleiste{display:grid;grid-template-columns:8rem minmax(0,1fr);gap:8px 14px;align-items:center;padding:10px 14px;margin:8px 0 6px;border:1px solid var(--linie);border-radius:10px;background:var(--flaeche)}
+.mgl-name{color:var(--mut);font-size:.86rem;font-weight:600}.mgl-zeile{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center}.mgl-zeile label{display:inline-flex;align-items:center;gap:6px}
+#mg-anz{margin-left:6px;font-weight:600}
+.mgwahl{display:inline-flex;align-items:center;gap:8px;cursor:pointer}.mgwahl input,th input[data-c="mgAlle"]{width:18px;height:18px;flex:none}
+table.k-mg tr.gewaehlt>td{background:var(--akzent-h)}
+.melderwahl{display:flex;flex-direction:column;gap:8px}.mw-chips{display:flex;flex-wrap:wrap;gap:5px}.mw-chips:empty{display:none}
+.mwchip{min-width:38px;height:34px;border:1px solid var(--linie);border-radius:5px;background:var(--flaeche);color:var(--text);font:600 .82rem system-ui;cursor:pointer}
+.mwchip.neu{border-color:var(--gruen);background:var(--gruen-h);color:var(--gruen)}.mwchip.weg{text-decoration:line-through;background:var(--rot-h);border-color:var(--rot);color:var(--rot)}
+.mw-neu,.gs-reihe{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}.mw-neu label,.gs-reihe label{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+fieldset.gs-reihe{margin-bottom:10px;flex-direction:row;justify-content:flex-start;align-items:center;text-align:left}fieldset.gs-reihe input,fieldset.gs-reihe select{width:auto}table.gs-tabelle input,table.gs-tabelle select{width:100%;min-width:0;box-sizing:border-box}table.gs-tabelle td:nth-child(1){width:5.5rem}table.gs-tabelle td:nth-child(2){width:5rem}table.gs-tabelle td:nth-child(6){width:2.6rem}
+@media (max-width:700px){.mgleiste{grid-template-columns:1fr;gap:4px}.mgl-name{margin-top:4px}}
