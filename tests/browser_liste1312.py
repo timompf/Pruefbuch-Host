@@ -238,6 +238,13 @@ try:
             PL = plan_anlegen(pg, "Plan Adressen"); pg.goto(U.host + "/#/plan/" + PL); pg.wait_for_selector("#pl-svg"); warte(pg, "document.querySelector('#pl-bild').naturalWidth > 0"); pg.wait_for_timeout(300)
             pg.check("#pl-setzen"); pg.select_option("#pl-vtyp", "ORM"); pg.fill("#pl-vmg", "7"); pg.dispatch_event("#pl-vmg", "change"); pg.fill("#pl-vnr", "1"); pg.dispatch_event("#pl-vnr", "change")
             L.pruefe(pg.locator("#pl-vadran").count() == 1 and pg.locator("#pl-vadr").count() == 1 and pg.locator("#pl-vadrmax").count() == 1, "Voreinstellungen Melder: Adresse zählen, nächste Adresse, Max.-Adresse")
+            # Nachtrag des Auftraggebers 19:04: Zeile heißt „Adresse/SN“, Reihenfolge Nr [] max. [] [+1]
+            z = pg.evaluate("""() => { const Z = document.querySelector('#pl-vadresse'), n = Z.querySelector('.pv-name'), F = [...Z.querySelectorAll('input,button')];
+                return { name: n.textContent.trim(), folge: F.map(e => e.id), texte: [...Z.querySelectorAll('label')].map(l => l.textContent.trim()), knopf: Z.querySelector('#pl-vadran').textContent.trim(),
+                    frei: n.getBoundingClientRect().right <= (F[0].closest('label') || F[0]).getBoundingClientRect().left + 0.5 && n.scrollWidth <= n.clientWidth + 1,
+                    links: [...Z.querySelectorAll('label,button')].map(e => Math.round(e.getBoundingClientRect().left)), oben: [...new Set([...Z.querySelectorAll('input,button')].map(e => Math.round(e.getBoundingClientRect().top + e.getBoundingClientRect().height / 2)))] }; }""")
+            L.pruefe(z["name"] == "Adresse/SN" and z["folge"] == ["pl-vadr", "pl-vadrmax", "pl-vadran"] and z["texte"] == ["Nr", "max."] and z["knopf"] == "+1", "Adresszeile: Name „Adresse/SN“, Reihenfolge Nr [] max. [] [+1]", z)
+            L.pruefe(z["frei"] and z["links"] == sorted(z["links"]) and len(z["oben"]) == 1, "Adresszeile: Name ragt nicht in die Felder, Felder stehen in einer Zeile von links nach rechts", z)
             pg.check("#pl-vadran"); pg.fill("#pl-vadr", "126"); pg.dispatch_event("#pl-vadr", "change"); pg.fill("#pl-vadrmax", "127"); pg.dispatch_event("#pl-vadrmax", "change")
             L.pruefe("Adr. 126 / 127" in pg.inner_text("#pl-vsum"), "Zusammenfassung nennt nächste und Max.-Adresse", pg.inner_text("#pl-vsum"))
             if not pg.locator("#pl-vdirekt").get_attribute("aria-checked") == "true": pg.check("#pl-vdirekt")
