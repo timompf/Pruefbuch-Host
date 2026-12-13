@@ -926,3 +926,6 @@ dialog.planpopup{width:min(1500px,96vw);max-width:96vw}dialog.planpopup .dlg-inh
 .pg-tab td{vertical-align:middle}.pg-tab td.aktion{white-space:nowrap}.pg-tab td.aktion>.b{margin-left:4px}.pg-tab tr.gewaehlt>td{background:var(--akzent-h)}.pg-unt{color:var(--mut)}
 .pg-tab .marke.blau{background:#dbe9ff;color:#0d3c7a}
 .pg-tab .pg-stand{white-space:nowrap}.pg-tab .pg-unt{display:block}
+/* Messtabelle unter „Pläne“ (Liste 13.12.2026): Eingabe in der Zeile */
+#mess-tabelle{margin-top:14px}.mt-tab td{vertical-align:middle}.mt-tab input:not([type=checkbox]){width:100%;min-width:4rem;box-sizing:border-box}.mt-tab .mt-ruhe,.mt-tab .mt-alarm,.mt-tab .mt-sti{min-width:4.2rem;text-align:right}
+.mt-tab .mt-ort,.mt-tab .mt-bem{min-width:9rem}.mt-tab input.ungueltig{border-color:var(--rot);outline:1px solid var(--rot)}.mt-tab .mt-bew{white-space:nowrap}
