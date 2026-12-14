@@ -14,6 +14,7 @@ import { plausWartung, plausNetz, plausHtml, plausStand, sidVon } from './plaus.
 import * as MP from './melderpruefung.js';
 import * as MX from './meldermatrix.js';
 import { inRev, revZeile, revKnopf, revFassungen, revSigFehlt, revAbschlussFelder, sigAlt, revName, revNr } from './revision.js';
+import { voKnopf, startenBeimAnlegen } from './vorortui.js';
 
 let PID = '';
 const ART = () => F.listen().art;
@@ -54,7 +55,8 @@ export async function pruefungStarten(aid, art) {
     okText: 'Starten', beiOk: d => {
       pflicht(d); const x = lesen(d);
       if (F.laufende().some(p => p.anlage === aid)) throw new Error('Für diese Anlage läuft schon eine Prüfung.');
-      return speichere('pruefung', null, { anlage: aid, art: x.art, jahr: +x.jahr, quartal: +x.quartal, tage: [x.datum], datum: x.datum, techniker: [x.techniker], status: 'laufend', begonnen: jetztIso(), kopf: {}, punkte: {}, netz: {}, steuer: {}, geraete: {}, abgestellt: {}, termin: termin?.id || null });
+      const id = speichere('pruefung', null, { anlage: aid, art: x.art, jahr: +x.jahr, quartal: +x.quartal, tage: [x.datum], datum: x.datum, techniker: [x.techniker], status: 'laufend', begonnen: jetztIso(), kopf: {}, punkte: {}, netz: {}, steuer: {}, geraete: {}, abgestellt: {}, termin: termin?.id || null });
+      startenBeimAnlegen('pruefung', id, x.datum); return id;   // Vor-Ort-Eintrag (Spec C)
     }
   });
   if (ok) location.hash = `#/pruefung/${ok}/kopf`;
@@ -73,7 +75,7 @@ A.prVerwaistBeenden = async () => {
 };
 /** Knöpfe der laufenden Prüfung (Seite und Phasenkopf des Auftrags) */
 export function pruefungKnoepfe(p, kopf = false) { PID = p.id; const ab = F.darf(1) && !inRev(p);
-  return `<button class="b" data-a="prVorschau">Protokoll ansehen</button>${!ab ? '' : kopf ? '<details class="mehr punkte"><summary title="Weitere Aktionen">⋯</summary><div class="mehr-liste"><a href="#" data-a="prAbbrechen">Prüfung abbrechen</a></div></details>' : '<button class="b gefahr" data-a="prAbbrechen">Prüfung abbrechen</button>'}`; }
+  return `${kopf ? '' : voKnopf('pruefung', p.id)}<button class="b" data-a="prVorschau">Protokoll ansehen</button>${!ab ? '' : kopf ? '<details class="mehr punkte"><summary title="Weitere Aktionen">⋯</summary><div class="mehr-liste"><a href="#" data-a="prAbbrechen">Prüfung abbrechen</a></div></details>' : '<button class="b gefahr" data-a="prAbbrechen">Prüfung abbrechen</button>'}`; }
 export function pruefungAnsicht(el, id, schritt, { eingebettet = false, eigen = null } = {}) {   // eigen: Plan, Blockschaltbild oder Dokument im Rahmen der Wartung (Liste 13.12.2026)
   const p = hol(id); PID = id;
   if (!p) { el.innerHTML = '<h1>Prüfung nicht gefunden</h1>'; return; }

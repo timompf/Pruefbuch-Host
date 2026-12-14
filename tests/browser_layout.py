@@ -710,9 +710,9 @@ def a_verwaist(ctx, ids):
     # 2. Bestand: Anlage und Kunde schon gelöscht (z. B. auf einem anderen Gerät oder vor 1.5.5) → Prüfung lässt sich beenden
     pg.evaluate("""async id => { const m = await import('/js/speicher.js'), a = m.hol(id); m.loesche(id); m.loesche(a.objekt); m.loesche(a.kunde); }""", aid)
     gehe(pg, "#/", 0.6)
-    h = pg.locator("#haupt .karte.hinweis", has_text="Laufende Prüfungen")
-    pruef(h.count() == 1 and "Anlage gelöscht" in h.inner_text(), "Übersicht: verwaiste Prüfung als „Anlage gelöscht“ gekennzeichnet", h.inner_text() if h.count() else "")
-    h.locator("a", has_text="Anlage gelöscht").click(); pg.wait_for_timeout(500)
+    # Liste 14.12.2026 (Spec C): der gelbe Hinweis „Laufende Prüfungen“ in der Übersicht entfällt – die Prüfung wird direkt geöffnet
+    pruef(pg.locator("#haupt .karte.hinweis", has_text="Laufende Prüfungen").count() == 0, "Übersicht ohne Hinweis „Laufende Prüfungen“ (entfällt, Liste 14.12.)")
+    gehe(pg, "#/pruefung/%s" % pid, 0.5)
     pruef(pg.locator('[data-a="prVerwaistBeenden"]').count() == 1, "Prüfung ohne Anlage: Knopf zum Beenden")
     pg.locator('[data-a="prVerwaistBeenden"]').click(); pg.locator("dialog[open] button[value=ok]").last.click(); pg.wait_for_timeout(500)
     st = pg.evaluate("async id => (await import('/js/speicher.js')).hol(id)", pid)

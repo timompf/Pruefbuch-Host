@@ -57,3 +57,10 @@ export function fehlenStunden(v, buchungen, techniker, datum, gleich = GLEICH) {
 }
 /** Vorschlag für die Stundenbuchung: auf 0,25 h gerundet, mindestens 0,25 */
 export const vorschlagStunden = min => Math.max(0.25, Math.round((+min || 0) / 15) / 4);
+/** Ziel des Vorgangs für Starten/Pausieren: Prüfung oder Einsatz mit Auftrag → der Auftrag, sonst der Vorgang selbst.
+ *  v = Datensatz mit „quelle“ ('pruefung' | 'einsatz' | 'auftrag', wie in den Phasen) → { art, id } bzw. null */
+export function vorgangZiel(v) {
+  if (!v || !v.quelle || !v.id) return null;
+  if (v.quelle !== 'auftrag' && v.auftrag) return { art: 'auftrag', id: v.auftrag };
+  return { art: v.quelle, id: v.id };
+}
