@@ -14,7 +14,9 @@ t(r.k === 'rot' && /Server nicht erreichbar/.test(r.t) && /3 ausstehend/.test(r.
 r = z({ online: false });
 t(r.k === 'rot' && r.t === 'Server nicht erreichbar', 'nicht erreichbar ohne ausstehende', r);
 r = z({ fehler: 'Boom', offen: 2 });
-t(r.k === 'rot' && r.z === '⚠', 'Fehler → rot', r);
+t(r.k === 'rot' && r.z === '⚠' && /2 ausstehend/.test(r.t), 'Fehler → rot mit Zahl der ausstehenden Daten', r);
+r = z({ online: false, warte: 2, offen: 0 });
+t(r.k === 'rot' && /2 ausstehend/.test(r.t), 'nicht erreichbar zählt auch wartende Dateien', r);
 r = z({ offen: 2 });
 t(r.k === 'gelb' && r.z === '2' && r.t === '2 ausstehend', 'offen 2 → gelb', r);
 r = z({ offen: 1, warte: 2 });
