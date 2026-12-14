@@ -4,6 +4,7 @@ Wer eine Aufgabe übernimmt, schreibt seinen Namen dahinter und legt einen Branc
 Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/superpowers/specs/` bzw. `docs/superpowers/plans/`.
 
 ## In Arbeit
+- Mein Bereich, Pausieren, Zeiten vor Ort (`feature/mein-bereich`, baut auf `feature/techniker-verwaltung` auf) – Pull Request offen – **Timon**
 - Technikerverwaltung (`feature/techniker-verwaltung`) – Pull Request offen – **Timon**
 
 ## Geplant
