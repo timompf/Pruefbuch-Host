@@ -55,6 +55,8 @@ export function meineDaten({ daten, istMein, heute, faellig, kundeVon, kundeName
   const vorgaenge = [];
   const suche = (...t) => t.filter(Boolean).join(' ').toLowerCase();
   const stand = v => (v.pausiert === true ? 'pausiert' : 'laufend');   // bei Phasen wird der Auftrag übergeben: dort liegt pausiert (Spec C)
+  // Auftrag selbst: ohne Vor-Ort-Eintrag (vo_<id>) und nicht pausiert = „offen“ (noch nie gestartet); laufende Phasen bleiben „laufend“
+  const standAuftrag = au => (au.pausiert === true ? 'pausiert' : Object.keys(au).some(k => k.startsWith('vo_') && au[k] && typeof au[k] === 'object') ? 'laufend' : 'offen');
   for (const p of liste(daten, 'pruefung')) {
     if (p.status !== 'laufend' || !mein(istMein, p.techniker)) continue;
     const a = A.get(p.anlage), k = kundeAn(a), au = alleAuftraege.get(p.auftrag);
@@ -65,7 +67,7 @@ export function meineDaten({ daten, istMein, heute, faellig, kundeVon, kundeName
     const a = A.get(e.anlage), k = kundeAn(a), au = alleAuftraege.get(e.auftrag);
     vorgaenge.push({ art: 'einsatz', id: e.id, titel: a ? titelAn(a) : 'Einsatz ohne Anlage', stand: stand(au || e), suchtext: suche(k && k.name, au && kundeNameVonAuftrag(au), sucheAn(a), au && au.nummer, au && au.titel, a ? '' : 'einsatz ohne anlage') });
   }
-  for (const au of meineAuftraege) vorgaenge.push({ art: 'auftrag', id: au.id, titel: `${au.nummer || ''} ${au.titel || ''}`.trim() || 'Auftrag', stand: stand(au), suchtext: suche(kundeNameVonAuftrag(au), au.nummer, au.titel, ...anlagenVon(au).map(sucheAn)) });
+  for (const au of meineAuftraege) vorgaenge.push({ art: 'auftrag', id: au.id, titel: `${au.nummer || ''} ${au.titel || ''}`.trim() || 'Auftrag', stand: standAuftrag(au), suchtext: suche(kundeNameVonAuftrag(au), au.nummer, au.titel, ...anlagenVon(au).map(sucheAn)) });
 
   const auftraege = meineAuftraege.map(au => ({ id: au.id, nummer: au.nummer || '', titel: au.titel || '', prio: au.prioritaet || '', frist: au.frist || '', kunde: kundeNameVonAuftrag(au), status: au.status || '' }))
     .sort((x, y) => (x.frist && y.frist ? x.frist.localeCompare(y.frist) : x.frist ? -1 : y.frist ? 1 : 0) || String(x.nummer).localeCompare(String(y.nummer)));
@@ -80,7 +82,7 @@ export function meineDaten({ daten, istMein, heute, faellig, kundeVon, kundeName
   return { termine, dringend, vorgaenge, auftraege, wartungen, kunden };
 }
 
-/** Meine Vorgänge filtern: `suche` (alle Wörter im Suchtext, ohne Groß/Klein), `stand` ('laufend'|'pausiert'|'alle'/leer), `art` ('pruefung'|'einsatz'|'auftrag'/leer). */
+/** Meine Vorgänge filtern: `suche` (alle Wörter im Suchtext, ohne Groß/Klein), `stand` ('laufend'|'pausiert'|'offen'|'alle'/leer; „offen“ = Auftrag noch nie gestartet), `art` ('pruefung'|'einsatz'|'auftrag'/leer). */
 export function filtern(vorgaenge, { suche = '', stand = '', art = '' } = {}) {
   const w = klein(suche).split(/\s+/).filter(Boolean);
   return (vorgaenge || []).filter(v => (!stand || stand === 'alle' || v.stand === stand) && (!art || v.art === art) && w.every(x => klein(v.suchtext).includes(x)));

@@ -1,7 +1,7 @@
 // BMA Servicebuch – Seite „Mein Bereich“ (#/mein, Spec C, Liste vom 14.12.2026): Startseite des angemeldeten Technikers.
 // Abschnitte: Meine nächsten Termine · Dringend · Meine Vorgänge (Suche, Filter Stand und Art) · Meine Aufträge · Meine fälligen Wartungen · Meine Kunden.
 // Die Auswahl rechnet meinliste.js (rein); „mein“ = Name gehört zu meinen Namen (Konto, Person, Aliase; personen.js).
-import { A, $, esc, de, heute } from './kern.js';
+import { A, UI, $, esc, de, heute } from './kern.js';
 import { S, hol, liste } from './speicher.js';
 import * as F from './fach.js';
 import * as PH from './phasen.js';
@@ -9,7 +9,8 @@ import * as PE from './personen.js';
 import { meineDaten, filtern } from './meinliste.js';
 
 /** Zustand von Suche und Filtern (bleibt beim Seitenwechsel erhalten, wie UE/TE in app.js) */
-const ME = { suche: '', stand: 'alle', art: '' };
+const ME = { suche: '', stand: 'alle', art: '', alle: {} };   // alle[teil]: Abschnitt „Dringend“ bzw. „Wartungen“ aufgeklappt
+const MAX = 20;   // Dringend und fällige Wartungen: höchstens 20 Einträge, dann „alle anzeigen (N)“
 const ART = { pruefung: 'Prüfung', einsatz: 'Einsatz', auftrag: 'Auftrag' };
 
 /** Fälligkeit einer Anlage wie in der Übersicht (Filter „Überfällig“/„Fällig in 30 Tagen“): nur Anlagen mit Wartungsvertrag */
@@ -56,6 +57,9 @@ const fristText = (f, ueber) => f ? `<span class="${ueber ? 'fehler' : 'mut'}">F
 const abschnitt = (teil, titel, inhalt, extra = '') => `<section class="karte mein-teil" data-teil="${teil}"><div class="mein-kopf"><h2>${titel}</h2>${extra}</div>${inhalt}</section>`;
 const leer = t => `<p class="leer">${esc(t)}</p>`;
 const zeile = (inhalt, attr = '') => `<li ${attr}>${inhalt}</li>`;
+/** Höchstens MAX Einträge, außer der Abschnitt ist aufgeklappt → [Einträge, Knopf] */
+const begrenzt = (teil, l) => (ME.alle[teil] || l.length <= MAX ? [l, ''] : [l.slice(0, MAX), `<button type="button" class="b klein mein-alle" data-a="meAlle" data-teil="${teil}">alle anzeigen (${l.length})</button>`]);
+const STAND = { laufend: ['gelb', 'läuft'], pausiert: ['grau', 'pausiert'], offen: ['', 'offen'] };
 
 function vorgaengeHtml(alle) {
   const l = filtern(alle, ME);
@@ -63,7 +67,7 @@ function vorgaengeHtml(alle) {
   return `<ul class="mein-liste">${l.map(v => {
     const r = hol(v.id), art = v.art === 'einsatz' && r ? PH.PHASENARTEN[PH.phasenArt(r, 'einsatz')] || ART.einsatz : v.art === 'pruefung' && r ? (r.art || ART.pruefung) : ART[v.art];
     const au = v.art !== 'auftrag' && r?.auftrag ? hol(r.auftrag) : null, k = r && hol(r.anlage) ? F.kundeVon(hol(r.anlage)) : null;
-    return zeile(`<a href="${vorgangZiel(v)}">${esc(v.titel)}</a> <span class="marke ${v.stand === 'pausiert' ? 'grau' : 'gelb'}">${v.stand === 'pausiert' ? 'pausiert' : 'läuft'}</span>
+    return zeile(`<a href="${vorgangZiel(v)}">${esc(v.titel)}</a> <span class="marke ${(STAND[v.stand] || STAND.laufend)[0]}">${(STAND[v.stand] || STAND.laufend)[1]}</span>
       <br><small class="mut">${esc(art || '')}${k ? ' · ' + esc(k.name || '') : ''}${au ? ' · Auftrag ' + esc(au.nummer || '') : ''}</small>`, `data-vg="${esc(v.id)}"`);
   }).join('')}</ul>`;
 }
@@ -74,17 +78,18 @@ export function meinBereichAnsicht(el) {
     return zeile(`<b>${esc(de(t.datum))}${t.zeit ? ' ' + esc(t.zeit) : ''}</b> <a href="${terminZiel(t)}">${esc(t.art || t.titel || 'Termin')}</a>
       <br><small class="mut">${a ? esc(F.anlageTitel(a)) : esc(t.titel || '')}${au ? ' · Auftrag ' + esc(au.nummer || '') : ''}</small>`, `data-termin="${esc(t.id)}"`); }).join('')}</ul>` : leer('Keine Termine ab heute.');
   const DART = { wartung: 'Wartung überfällig', auftrag: 'Auftrag', aufgabe: 'Aufgabe' };
-  const dringend = D.dringend.length ? `<ul class="mein-liste">${D.dringend.map(d => { const b = d.bezug || {};
+  const [dl, dk] = begrenzt('dringend', D.dringend), [wl, wk] = begrenzt('wartungen', D.wartungen);
+  const dringend = D.dringend.length ? `<ul class="mein-liste">${dl.map(d => { const b = d.bezug || {};
     const bez = [b.nummer ? 'Auftrag ' + b.nummer : '', b.phaseName || '', b.kunde || ''].filter(Boolean).map(esc).join(' · ');
     return zeile(`<a href="${dringendZiel(d)}">${esc(d.art === 'auftrag' ? [b.nummer, d.titel].filter(Boolean).join(' ') : d.titel)}</a> ${prioMarke(d.prio)}
-      <br><small><span class="mut">${esc(DART[d.art] || '')}${bez && d.art !== 'auftrag' ? ' · ' : ''}${d.art === 'auftrag' ? (b.kunde ? ' · ' + esc(b.kunde) : '') : bez}</span> ${d.art === 'wartung' ? `<span class="fehler">fällig seit ${esc(de(d.frist))}</span>` : fristText(d.frist, d.ueberfaellig)}</small>`, `data-dringend="${esc(d.art + ':' + d.id)}"`); }).join('')}</ul>` : leer('Nichts Dringendes.');
+      <br><small><span class="mut">${esc(DART[d.art] || '')}${bez && d.art !== 'auftrag' ? ' · ' : ''}${d.art === 'auftrag' ? (b.kunde ? ' · ' + esc(b.kunde) : '') : bez}</span> ${d.art === 'wartung' ? `<span class="fehler">fällig seit ${esc(de(d.frist))}</span>` : fristText(d.frist, d.ueberfaellig)}</small>`, `data-dringend="${esc(d.art + ':' + d.id)}"`); }).join('')}</ul>${dk}` : leer('Nichts Dringendes.');
   const werkzeug = `<div class="werkzeug"><input type="search" id="me-suche" placeholder="Suchen: Kunde, Objekt, Anlage, Nummer …" value="${esc(ME.suche)}" data-i="meSuche" aria-label="Meine Vorgänge durchsuchen">
-    <select data-c="meStand" aria-label="Stand">${[['alle', 'Alle'], ['laufend', 'Laufend'], ['pausiert', 'Pausiert']].map(([v, t]) => `<option value="${v}" ${ME.stand === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
+    <select data-c="meStand" aria-label="Stand">${[['laufend', 'Laufend'], ['pausiert', 'Pausiert'], ['offen', 'Offen (nicht gestartet)'], ['alle', 'Alle']].map(([v, t]) => `<option value="${v}" ${ME.stand === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
     <select data-c="meArt" aria-label="Art">${[['', 'Alle Arten'], ['pruefung', 'Prüfungen'], ['einsatz', 'Einsätze'], ['auftrag', 'Aufträge']].map(([v, t]) => `<option value="${v}" ${ME.art === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div>`;
   const auftraege = D.auftraege.length ? `<ul class="mein-liste">${D.auftraege.map(au => zeile(`<a href="#/auftrag/${encodeURIComponent(au.id)}">${esc([au.nummer, au.titel].filter(Boolean).join(' ') || 'Auftrag')}</a> ${prioMarke(au.prio)}
       <br><small class="mut">${esc([au.kunde, au.status].filter(Boolean).join(' · '))}</small> <small>${fristText(au.frist, au.frist && au.frist < heute())}</small>`, `data-auftrag="${esc(au.id)}"`)).join('')}</ul>` : leer('Keine offenen Aufträge.');
-  const wartungen = D.wartungen.length ? `<ul class="mein-liste">${D.wartungen.map(w => zeile(`<a href="#/anlage/${encodeURIComponent(w.id)}">${esc(w.titel)}</a>
-      <br><small><span class="mut">${esc(w.kunde)}</span> <span class="${w.ueberfaellig ? 'fehler' : 'mut'}">${w.ueberfaellig ? 'überfällig seit' : 'fällig ab'} ${esc(de(w.datum))}</span></small>`, `data-wartung="${esc(w.id)}"`)).join('')}</ul>` : leer('Keine Wartung in den nächsten 30 Tagen fällig.');
+  const wartungen = D.wartungen.length ? `<ul class="mein-liste">${wl.map(w => zeile(`<a href="#/anlage/${encodeURIComponent(w.id)}">${esc(w.titel)}</a>
+      <br><small><span class="mut">${esc(w.kunde)}</span> <span class="${w.ueberfaellig ? 'fehler' : 'mut'}">${w.ueberfaellig ? 'überfällig seit' : 'fällig ab'} ${esc(de(w.datum))}</span></small>`, `data-wartung="${esc(w.id)}"`)).join('')}</ul>${wk}` : leer('Keine Wartung in den nächsten 30 Tagen fällig.');
   const kunden = D.kunden.length ? `<ul class="mein-liste mein-kunden">${D.kunden.map(k => zeile(`<a href="#/kunde/${encodeURIComponent(k.id)}">${esc(k.name || '–')}</a>`)).join('')}</ul>` : leer('Keine Anlagen mit dir als Techniker.');
   el.innerHTML = `<div class="titelzeile"><h1>Mein Bereich</h1></div>
     <div class="mein-raster">
@@ -101,3 +106,4 @@ const listeNeu = () => { const z = $('#me-vg'); if (z) z.innerHTML = vorgaengeHt
 A.meSuche = el => { ME.suche = el.value; clearTimeout(A._me); A._me = setTimeout(listeNeu, 150); };
 A.meStand = el => { ME.stand = el.value; listeNeu(); };
 A.meArt = el => { ME.art = el.value; listeNeu(); };
+A.meAlle = el => { ME.alle[el.dataset.teil] = true; UI.neuZeichnen(); };

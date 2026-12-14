@@ -79,6 +79,8 @@ try:
             pg.goto(U.host + "/#/auftrag/au1/phase-pz"); pg.wait_for_selector(".phasenkopf"); pg.wait_for_selector('.titelzeile [data-a="voWeiter"]')
             pg.click('.titelzeile [data-a="voWeiter"]'); pg.wait_for_selector('.titelzeile [data-a="voPause"]')
             L.pruefe(hol(pg, "pz")["tage"] == ["2026-12-03"] and hol(pg, "au1")["pausiert"] is False, "abgeschlossene Phase: Fortsetzen ändert tage nicht, Eintrag am Auftrag", hol(pg, "pz"))
+            # Abschluss-Review C: Fortsetzen am Auftrag trägt heute in meine laufenden Prüfungsphasen des Auftrags ein (pa: IBN, laufend, Ada Admin)
+            L.pruefe(HEUTE in hol(pg, "pa")["tage"] and "2026-12-02" in hol(pg, "pa")["tage"], "Fortsetzen am Auftrag: heute in tage der eigenen laufenden Prüfungsphase", hol(pg, "pa"))
             # Fix-Runde 1, Nr. 3: Kopf aus Sicht des Technikers – eigener Eintrag offen → „Pausieren“, auch wenn ein anderer pausiert hat
             pg.goto(U.host + "/#/auftrag/au3/uebersicht"); pg.wait_for_selector("#au-daten")
             L.pruefe(pg.locator('.titelzeile [data-a="voPause"]').count() == 1 and pg.locator('[data-a="voWeiter"]').count() == 0, "eigener Eintrag offen: Kopf zeigt „⏸ Pausieren“ trotz pausiert:true")
@@ -92,6 +94,18 @@ try:
             pg.wait_for_selector("dialog[open]"); ok(pg); warte(pg, "location.hash.includes('/phase-')")
             au2, es = hol(pg, "au2"), [x for x in liste(pg, "einsatz") if x.get("auftrag") == "au2"]
             L.pruefe(len(vo(au2)) == 2 and len([e for e in vo(au2).values() if e["bis"] == "" and e["datum"] == HEUTE]) == 1 and au2["pausiert"] is False and len(es) == 1 and not vo(es[0]) and "pausiert" not in es[0], "Einsatz im Auftrag anlegen: neuer Eintrag am Auftrag", [au2, es])
+            # Abschluss-Review C: Vorgang für einen anderen Techniker anlegen (Büro) → kein Vor-Ort-Eintrag in meinem Namen
+            zu = {k: dict(e, bis=e["bis"] or "23:59") for k, e in vo(hol(pg, "au2")).items()}
+            speichere(pg, "auftrag", "au2", {**zu, "pausiert": True})   # eigenen Eintrag schließen: sonst setzte Starten nur pausiert:false
+            n_vo = len(vo(hol(pg, "au2")))
+            pg.evaluate("async () => { const m = await import('./js/einsatz.js'); m.einsatzNeu('a1', { art: 'stoerung', auftrag: 'au2', titel: 'Für Bert', techniker: 'Bert Zwei' }); }")
+            pg.wait_for_selector("dialog[open]"); ok(pg); warte(pg, "location.hash.includes('/phase-') || location.hash.startsWith('#/einsatz/')")
+            es = [x for x in liste(pg, "einsatz") if x.get("titel") == "Für Bert"]
+            L.pruefe(len(es) == 1 and es[0]["techniker"] == "Bert Zwei" and len(vo(hol(pg, "au2"))) == n_vo and hol(pg, "au2")["pausiert"] is True and not vo(es[0]), "Einsatz für anderen Techniker: kein vo_-Eintrag, Auftrag bleibt pausiert", [hol(pg, "au2"), es])
+            pg.evaluate("async () => { const m = await import('./js/pruefung.js'); m.pruefungStarten('a2', 'Wartung'); }")
+            pg.wait_for_selector("dialog[open] #f-techniker"); pg.fill("dialog[open] #f-techniker", "Bert Zwei"); ok(pg); warte(pg, "location.hash.startsWith('#/pruefung/')")
+            pf = hol(pg, pg.evaluate("location.hash.split('/')[2]"))
+            L.pruefe(pf["techniker"] == ["Bert Zwei"] and not vo(pf) and "pausiert" not in pf, "Prüfung für anderen Techniker: kein vo_-Eintrag", pf)
             # Übersicht ohne gelben Hinweis „Laufende Prüfungen“
             pg.goto(U.host + "/#/"); pg.wait_for_selector("#ue-suche")
             L.pruefe(pg.locator(".karte.hinweis", has_text="Laufende Prüfungen").count() == 0, "Übersicht ohne Hinweis „Laufende Prüfungen“")
@@ -193,6 +207,14 @@ try:
             L.pruefe("A-77" in d and "Melder tauschen" in d and "Seitenkunde AG" in d and "BMZ Seite" in d, "Dringend: Auftrag, Aufgabe, überfällige Wartung, Kunde", d)
             L.pruefe("Seitenkunde AG" in pt.inner_text('[data-teil="kunden"]') and pt.locator('[data-teil="kunden"] a[href="#/kunde/k7"]').count() == 1, "Meine Kunden über den Alias", pt.inner_text('[data-teil="kunden"]'))
             L.pruefe("A-77" in pt.inner_text('[data-teil="auftraege"]') and "Hoch" in pt.inner_text('[data-teil="auftraege"]'), "Meine Aufträge mit Priorität", pt.inner_text('[data-teil="auftraege"]'))
+            # Abschluss-Review C: Filter laufend · pausiert · offen · alle; Auftrag ohne Vor-Ort-Eintrag = „offen“
+            L.pruefe(pt.evaluate("[...document.querySelectorAll('[data-c=meStand] option')].map(o => o.value)") == ["laufend", "pausiert", "offen", "alle"] and pt.input_value('[data-c="meStand"]') == "alle", "Filter Stand: laufend · pausiert · offen · alle (Vorgabe alle)")
+            L.pruefe("offen" in pt.inner_text('[data-vg="au7"]') and "läuft" not in pt.inner_text('[data-vg="au7"]'), "Auftrag ohne vo_ und nicht pausiert: „offen“", pt.inner_text('[data-vg="au7"]'))
+            pt.select_option('[data-c="meStand"]', "offen"); pt.wait_for_timeout(300)
+            L.pruefe(pt.locator('[data-vg="au7"]').count() == 1 and pt.locator('[data-vg="e8"]').count() == 0 and pt.locator('[data-vg="p7"]').count() == 0, "Filter „offen“: nur nie gestartete Aufträge")
+            pt.select_option('[data-c="meStand"]', "laufend"); pt.wait_for_timeout(300)
+            L.pruefe(pt.locator('[data-vg="au7"]').count() == 0 and pt.locator('[data-vg="e8"]').count() == 1, "Filter „laufend“ ohne offene Aufträge")
+            pt.select_option('[data-c="meStand"]', "alle"); pt.wait_for_timeout(300)
             # Filter Stand „pausiert“: laufende verschwinden
             pt.select_option('[data-c="meStand"]', "pausiert"); pt.wait_for_timeout(300)
             L.pruefe(pt.locator('[data-vg="e7"]').count() == 1 and pt.locator('[data-vg="e8"]').count() == 0 and pt.locator('[data-vg="px"]').count() == 0, "Filter „pausiert“ blendet laufende aus")
@@ -221,6 +243,24 @@ try:
             L.pruefe(pt.evaluate("location.hash") == "#/mein", "Aufruf ohne Adresse → #/mein", pt.evaluate("location.hash"))
             pt.goto(U.host + "/#/"); pt.wait_for_selector("#ue-suche")
             L.pruefe(pt.locator("h1", has_text="Übersicht").count() == 1, "#/ bleibt die Übersicht")
+            # Abschluss-Review C: „Dringend“ und „Meine fälligen Wartungen“ höchstens 20 Einträge, dann „alle anzeigen (N)“
+            viele = [{"id": "aw%d" % i, "art": "anlage", "basis": 0, "felder": {"objekt": "o7", "kunde": "k7", "typ": "BMA", "bez": "BMZ Viele %d" % i, "techniker": "T. Tech", "soll": [True] * 4, "intervall": 3, "start": 1, "gruppen": []}} for i in range(22)]
+            U.sync(U.host, U.A, *viele)
+            pt.reload(); pt.wait_for_selector('#haupt h1')
+            for _ in range(100):
+                if pt.evaluate("async () => !!(await import('./js/speicher.js')).hol('aw21')"): break
+                time.sleep(0.1)
+            pt.goto(U.host + "/#/"); pt.wait_for_selector("#ue-suche"); pt.goto(U.host + "/#/mein"); pt.wait_for_selector('#haupt [data-teil="wartungen"]')
+            for teil_, attr in (("dringend", "data-dringend"), ("wartungen", "data-wartung")):
+                n = pt.locator('[data-teil="%s"] li[%s]' % (teil_, attr)).count(); kn = pt.locator('[data-teil="%s"] [data-a="meAlle"]' % teil_)
+                L.pruefe(n == 20 and kn.count() == 1, "%s: 20 Einträge und Knopf „alle anzeigen“" % teil_, n)
+                m = __import__("re").search(r"alle anzeigen \((\d+)\)", kn.inner_text() if kn.count() else "")
+                gesamt = int(m.group(1)) if m else 0
+                L.pruefe(gesamt >= 23, "%s: Knopf nennt die Gesamtzahl" % teil_, kn.inner_text() if kn.count() else "")
+                if kn.count(): kn.click(); pt.wait_for_timeout(300)
+                L.pruefe(pt.locator('[data-teil="%s"] li[%s]' % (teil_, attr)).count() == gesamt and pt.locator('[data-teil="%s"] [data-a="meAlle"]' % teil_).count() == 0, "%s: aufgeklappt alle %d" % (teil_, gesamt))
+            pt.goto(U.host + "/#/"); pt.wait_for_selector("#ue-suche"); pt.goto(U.host + "/#/mein"); pt.wait_for_selector('#haupt [data-teil="wartungen"]')
+            L.pruefe(pt.locator('[data-teil="dringend"] [data-a="meAlle"]').count() == 0 and pt.locator('[data-teil="dringend"] li[data-dringend]').count() > 20, "aufgeklappt bleibt beim Seitenwechsel")
             # Handy: kein waagerechter Überlauf
             pt.set_viewport_size({"width": 390, "height": 844}); pt.goto(U.host + "/#/mein"); pt.wait_for_selector('#haupt [data-vg="e7"]'); pt.wait_for_timeout(300)
             w = pt.evaluate("[document.documentElement.scrollWidth, document.documentElement.clientWidth]")

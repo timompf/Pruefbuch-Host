@@ -66,3 +66,11 @@ export function vorgangZiel(v) {
 }
 /** Läuft der Vorgang für diesen Techniker? = er hat heute („datum“) einen offenen Eintrag. Das gemeinsame Feld „pausiert“ zählt hier nicht. */
 export const laeuftFuer = (v, techniker, datum, gleich = GLEICH) => !!offenHeute(v, datum, techniker, gleich);
+/** Gehört der Vorgang mir? techniker = Name oder Liste (Prüfung); istMein(name) → bool liefert der Aufrufer (personen.js) */
+export const istMeinVorgang = (v, istMein) => !!v && (Array.isArray(v.techniker) ? v.techniker : [v.techniker]).some(n => typeof n === 'string' && !!n.trim() && istMein(n));
+/** Starten am Auftrag: heute in „tage“ meiner laufenden Prüfungsphasen dieses Auftrags (wie „＋ Tag“) → [{ id, tage }] (nur geänderte) */
+export function tageNachtragen(pruefungen, auftragId, heute, istMein) {
+  if (!auftragId) return [];
+  return (pruefungen || []).filter(p => p && p.auftrag === auftragId && p.status === 'laufend' && istMeinVorgang(p, istMein) && !(p.tage || []).includes(heute))
+    .map(p => ({ id: p.id, tage: [...(p.tage || []), heute].sort() }));
+}
