@@ -1,0 +1,69 @@
+// Vor-Ort-Zeiten (Spec C): starten, pausieren, Zeilen, Summe, Stundenvorschlag. Aufruf: node tests/vorort_test.mjs
+import path from 'path'; import { fileURLToPath, pathToFileURL } from 'url';
+const BASIS = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+const V = await import(pathToFileURL(BASIS + '/web/js/vorort.js').href);
+let ok = 0, nok = 0; const t = (b, n, x) => { if (b) ok++; else { nok++; console.log('FEHLER', n, x === undefined ? '' : JSON.stringify(x).slice(0, 400)); } };
+const mit = (v, f) => ({ ...v, ...f });
+// starten und pausieren an einem Tag: 07:30 bis 15:45 = 495 min
+let v = { id: 'a1' };
+const f1 = V.starten(v, { jetzt: '2026-12-14T07:30', techniker: 'Hans Müller', neueId: 'n1' });
+t(JSON.stringify(f1) === JSON.stringify({ vo_n1: { datum: '2026-12-14', von: '07:30', bis: '', techniker: 'Hans Müller' }, pausiert: false }), 'starten legt offenen Eintrag an', f1);
+v = mit(v, f1);
+const f2 = V.pausieren(v, { jetzt: '2026-12-14T15:45', techniker: 'Hans Müller' });
+t(f2.vo_n1?.bis === '15:45' && f2.vo_n1.von === '07:30' && f2.pausiert === true, 'pausieren schließt den Eintrag', f2);
+v = mit(v, f2);
+const z = V.zeilen(v, [], '2026-12-14');
+t(z.length === 1 && z[0].dauerMin === 495 && z[0].offen === false && z[0].endeFehlt === false && z[0].stunden === null && z[0].id === 'n1', 'Zeile: Dauer 495 min', z);
+t(V.summe(z).minuten === 495 && V.summe(z).stunden === 8.25, 'Summe 495 min = 8,25 h', V.summe(z));
+t(V.vorschlagStunden(495) === 8.25 && V.vorschlagStunden(1) === 0.25 && V.vorschlagStunden(0) === 0.25 && V.vorschlagStunden(10) === 0.25 && V.vorschlagStunden(20) === 0.25 && V.vorschlagStunden(60) === 1, 'vorschlagStunden', [V.vorschlagStunden(495), V.vorschlagStunden(1), V.vorschlagStunden(20)]);
+// Doppeltes Starten am selben Tag: kein zweiter Eintrag
+let w = mit({ id: 'a2' }, V.starten({}, { jetzt: '2026-12-14T08:00', techniker: 'Eva Alt', neueId: 'e1' }));
+const d = V.starten(w, { jetzt: '2026-12-14T09:00', techniker: 'Eva Alt', neueId: 'e2' });
+t(JSON.stringify(d) === '{"pausiert":false}', 'doppeltes Starten legt nichts an', d);
+t(V.eintraege(mit(w, d)).length === 1, 'weiterhin ein Eintrag');
+// Review Focus 1: zwei Techniker am selben Auftrag
+let x = { id: 'a3' };
+x = mit(x, V.starten(x, { jetzt: '2026-12-14T07:00', techniker: 'A Eins', neueId: 'ea' }));
+x = mit(x, V.starten(x, { jetzt: '2026-12-14T07:10', techniker: 'B Zwei', neueId: 'eb' }));
+t(V.eintraege(x).length === 2, 'beide Techniker haben einen Eintrag', x);
+const pa = V.pausieren(x, { jetzt: '2026-12-14T12:00', techniker: 'A Eins' });
+t(pa.vo_ea?.bis === '12:00' && !('vo_eb' in pa), 'Pausieren von A lässt B offen', pa);
+// Abgleich beider Geräte (je Feld): B pausiert auf seinem Gerät später, nach dem Abgleich stehen beide Einträge
+const pb = V.pausieren(x, { jetzt: '2026-12-14T16:00', techniker: 'B Zwei' });
+const abgeglichen = { ...x, ...pa, ...pb };
+const za = V.zeilen(abgeglichen, [], '2026-12-14');
+t(za.length === 2 && za.every(e => !e.offen) && za.find(e => e.techniker === 'A Eins').dauerMin === 300 && za.find(e => e.techniker === 'B Zwei').dauerMin === 530, 'nach Abgleich beide Einträge geschlossen', za);
+t(V.summe(za).minuten === 830, 'Summe beider Techniker', V.summe(za));
+// Namen getrimmt vergleichen
+const pt = V.pausieren(x, { jetzt: '2026-12-14T12:00', techniker: ' A Eins ' });
+t(pt.vo_ea?.bis === '12:00', 'Techniker getrimmt verglichen', pt);
+// Review Focus 2: gestern nicht pausiert
+let g = { id: 'a4' };
+g = mit(g, V.starten(g, { jetzt: '2026-12-13T07:30', techniker: 'Hans Müller', neueId: 'alt' }));
+const gz = V.zeilen(g, [], '2026-12-14');
+t(gz[0].offen === true && gz[0].endeFehlt === true && gz[0].dauerMin === null, 'offener Eintrag vom Vortag: Ende fehlt', gz);
+t(V.summe(gz).minuten === 0, 'Eintrag mit fehlendem Ende zählt nicht in die Summe', V.summe(gz));
+const pg = V.pausieren(g, { jetzt: '2026-12-14T08:00', techniker: 'Hans Müller' });
+t(JSON.stringify(pg) === '{"pausiert":true}', 'Pausieren heute schließt den Eintrag von gestern nicht', pg);
+const sg = V.starten(g, { jetzt: '2026-12-14T08:00', techniker: 'Hans Müller', neueId: 'neu' });
+t(sg.vo_neu?.datum === '2026-12-14' && sg.vo_neu.bis === '' && sg.pausiert === false && !('vo_alt' in sg), 'Fortsetzen legt neuen Eintrag für heute an', sg);
+const g2 = mit(g, sg), gz2 = V.zeilen(g2, [], '2026-12-14');
+t(gz2.length === 2 && gz2[0].id === 'alt' && gz2[0].endeFehlt && gz2[1].offen && !gz2[1].endeFehlt, 'alter bleibt „Ende fehlt“, neuer offen', gz2);
+// Heute offen: offen, aber nicht endeFehlt, zählt nicht
+const h = V.zeilen(w, [], '2026-12-14');
+t(h[0].offen && !h[0].endeFehlt && h[0].dauerMin === null && V.summe(h).minuten === 0, 'heute offen', h);
+// Stunden aus Buchungen (Datum + Techniker)
+const bu = [{ typ: 'stunde', datum: '2026-12-14', techniker: 'Hans Müller ', std: 8 }, { typ: 'stunde', datum: '2026-12-14', techniker: 'Hans Müller', std: 0.5 }, { typ: 'stunde', datum: '2026-12-14', techniker: 'Eva Alt', std: 3 }, { typ: 'lieferung', datum: '2026-12-14', menge: 1 }, { typ: 'stunde', datum: '2026-12-13', techniker: 'Hans Müller', std: 2 }];
+const sz = V.zeilen(mit(mit({ id: 'a5' }, f1), f2), bu, '2026-12-14');
+t(sz[0].stunden === 8.5, 'stunden = Summe gleicher Tag und Techniker', sz);
+// fehlenStunden
+const fv = mit(mit({ id: 'a5' }, f1), f2);
+t(V.fehlenStunden(fv, [], 'Hans Müller', '2026-12-14') === true, 'fehlenStunden: Zeit ohne Buchung');
+t(V.fehlenStunden(fv, bu, 'Hans Müller', '2026-12-14') === false, 'fehlenStunden: Buchung vorhanden');
+t(V.fehlenStunden(fv, [], 'Eva Alt', '2026-12-14') === false && V.fehlenStunden(fv, [], 'Hans Müller', '2026-12-13') === false, 'fehlenStunden: keine Zeit, kein Hinweis');
+t(V.fehlenStunden(g, [], 'Hans Müller', '2026-12-13') === false, 'fehlenStunden: offener Eintrag ohne Ende zählt nicht');
+// Sortierung, Fremdfelder, leere Vorgänge
+const s = { vo_1: { datum: '2026-12-14', von: '13:00', bis: '14:00', techniker: 'A' }, vo_2: { datum: '2026-12-13', von: '15:00', bis: '16:00', techniker: 'A' }, vo_3: { datum: '2026-12-14', von: '08:00', bis: '09:00', techniker: 'A' }, name: 'x' };
+t(V.eintraege(s).map(e => e.id).join() === '2,3,1', 'sortiert nach Datum und Von', V.eintraege(s));
+t(V.eintraege(null).length === 0 && V.eintraege({}).length === 0 && V.summe([]).minuten === 0, 'leer');
+console.log(`vorort_test: ${ok} bestanden, ${nok} Fehler`); process.exit(nok ? 1 : 0);
