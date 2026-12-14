@@ -41,6 +41,21 @@ t(plan.filter(e => e.id === 'p1').length === 1, 'Plan: ein Eintrag je Datensatz'
 t(P.zusammenfuehrenPlan('Hans Müller', ['MÜLLER HANS', 'Hans Müller'], { pruefung: [{ id: 'p', techniker: ['MÜLLER HANS', 'Hans Müller'] }] })[0].felder.techniker.join() === 'Hans Müller', 'Plan: [alt, ziel] wird [ziel]');
 t(P.zusammenfuehrenPlan('Hans Müller', ['MÜLLER HANS'], { pruefung: [{ id: 'p', techniker: ['Anna', 'MÜLLER HANS'] }] })[0].felder.techniker.join() === 'Anna,Hans Müller', 'Plan: andere Namen bleiben');
 t(P.zusammenfuehrenPlan('Hans Müller', [], daten).length === 0, 'Plan ohne alte Namen leer');
+// Nur betroffene Datensätze: unberührte Werte bleiben unverändert (kein Trimmen, keine Normalisierung)
+const rein = P.zusammenfuehrenPlan('Hans Müller', ['MÜLLER HANS'], {
+  anlage: [{ id: 'n1', techniker: '  Eva Alt  ' }, { id: 'n2', techniker: '   ' }, { id: 'n3', techniker: 'MÜLLER HANS' }],
+  pruefung: [{ id: 'n4', techniker: ['Eva Alt ', 'Eva Alt'] }, { id: 'n5', techniker: ['Anna', 'MÜLLER HANS'] }],
+});
+t(rein.length === 2 && rein.map(e => e.id).join() === 'n3,n5', 'Plan: nur Datensätze mit altem Namen', rein);
+// Ende-zu-Ende: drei Schreibweisen, Plan anwenden, Aliase am Ziel
+const e2e = { anlage: [{ id: 'a1', techniker: 'MÜLLER HANS' }, { id: 'a2', techniker: 'Hans Müller' }], termin: [{ id: 't1', techniker: 'hans müller ' }], pruefung: [{ id: 'p1', techniker: ['MÜLLER HANS', 'Eva'] }], buchung: [{ id: 'b1', techniker: 'hans müller' }] };
+const alte = ['MÜLLER HANS', 'hans müller '], ziel = 'Hans Müller';
+const pl = P.zusammenfuehrenPlan(ziel, alte, e2e);
+for (const e of pl) Object.assign(e2e[e.art].find(d => d.id === e.id), e.felder);
+const alleNamen = Object.values(e2e).flat().flatMap(d => [].concat(d.techniker || []));
+t(!alleNamen.includes('MÜLLER HANS') && !alleNamen.includes('hans müller ') && !alleNamen.includes('hans müller'), 'E2E: keine alte Schreibweise mehr', alleNamen);
+const set2 = P.meineNamen({ id: 'k1', name: 'Hans Müller' }, [{ id: 'x1', name: ziel, konto: 'k1', aliase: alte }]);
+t(Object.values(e2e).flat().filter(d => [].concat(d.techniker || []).some(n => P.istMein(n, set2))).length === 5, 'E2E: istMein trifft weiterhin alle Datensätze');
 // Persönlicher Reiter
 const set = P.meineNamen({ id: 'k1', name: 'hans mueller' }, [{ id: 'x1', name: 'Hans Müller', konto: 'k1', aliase: ['MÜLLER HANS', 'H. Müller'] }, { id: 'x9', name: 'Anderer', konto: 'k9', aliase: ['Fremd'] }]);
 t(set instanceof Set && set.has(S('H. Müller')) && !set.has(S('Fremd')) && !set.has(S('Anderer')), 'meineNamen enthält Aliase, keine fremden', [...set]);
