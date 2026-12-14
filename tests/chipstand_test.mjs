@@ -1,0 +1,26 @@
+// Zustand des Abgleich-Punkts (Liste 14.12., A5): blau/grau/rot/gelb/grün. Aufruf: node tests/chipstand_test.mjs
+import path from 'path'; import { fileURLToPath, pathToFileURL } from 'url';
+const BASIS = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+const C = await import(pathToFileURL(BASIS + '/web/js/chipstand.js').href);
+let ok = 0, nok = 0; const t = (b, n, x) => { if (b) ok++; else { nok++; console.log('FEHLER', n, x === undefined ? '' : JSON.stringify(x).slice(0, 400)); } };
+const basis = { laeuft: false, online: true, fehler: '', offen: 0, warte: 0, nurLokal: false };
+const z = o => C.chipZustand({ ...basis, ...o });
+t(z({ laeuft: true }).k === 'blau' && z({ laeuft: true }).z === '↻', 'läuft → blau');
+t(z({ laeuft: true, nurLokal: true, online: false, fehler: 'x' }).k === 'blau', 'läuft hat Vorrang');
+let r = z({ nurLokal: true, online: false, offen: 3 });
+t(r.k === 'grau' && r.t === 'Ohne Server', 'ohne Server → grau', r);
+r = z({ online: false, offen: 3 });
+t(r.k === 'rot' && /Server nicht erreichbar/.test(r.t) && /3 ausstehend/.test(r.t), 'Server nicht erreichbar + 3 ausstehend → rot', r);
+r = z({ online: false });
+t(r.k === 'rot' && r.t === 'Server nicht erreichbar', 'nicht erreichbar ohne ausstehende', r);
+r = z({ fehler: 'Boom', offen: 2 });
+t(r.k === 'rot' && r.z === '⚠', 'Fehler → rot', r);
+r = z({ offen: 2 });
+t(r.k === 'gelb' && r.z === '2' && r.t === '2 ausstehend', 'offen 2 → gelb', r);
+r = z({ offen: 1, warte: 2 });
+t(r.k === 'gelb' && r.z === '3', 'offen + warte werden addiert', r);
+t(z({ offen: 150 }).z === '99+', '150 → 99+');
+t(z({ offen: 99 }).z === '99', '99 bleibt 99');
+r = z({});
+t(r.k === 'gruen' && r.z === '✓' && r.t === 'Abgeglichen', 'sonst grün', r);
+console.log(`chipstand_test: ${ok} ok, ${nok} Fehler`); process.exit(nok ? 1 : 0);

@@ -8,7 +8,7 @@ let idb = null;
 const alle = new Map();                // id -> {id, art, d, v, weg, dirty:{feld:1}, wegDirty}
 const nachArt = new Map();             // art -> Set(id)
 const hoerer = new Set();
-export const S = { token: '', benutzer: null, kennung: '', seq: 0, online: navigator.onLine, laeuft: false, fehler: '', zuletzt: '', offen: 0, warte: 0, nurLokal: false,
+export const S = { token: '', benutzer: null, kennung: '', seq: 0, online: navigator.onLine, laeuft: false, fehler: '', zuletzt: '', offen: 0, warte: 0, nurLokal: false, keinServer: false,
   umfang: '', plus: [], server: {}, geraet: null };     // geraet: Status, wenn die Oberfläche auf einem Gerät mit eigenem (verschlüsseltem) Servicebuch läuft     // umfang: '' = alles, was die Rechte erlauben · 'zugewiesen' = nur eigene Anlagen (+ plus: einzeln nachgeladene); server: Fähigkeiten des Servers
 
 // ---------- IndexedDB
@@ -149,8 +149,8 @@ export async function api(pfad, { methode = 'GET', daten, roh, kopf = {}, antwor
   try { r = await fetch('/api/' + pfad, { method: methode, headers: h, body, cache: 'no-store' }); }
   catch (e) { S.online = false; throw new Error('Keine Verbindung zum Server.'); }
   // Geräte-Dienst (Android-App, geraet.py): Er meldet einen nicht erreichbaren Server mit 502 und Kennzeichen – das Gerät arbeitet dann offline weiter
-  if (r.status === 502 && r.headers.get('X-Servicebuch-Geraet')) { S.online = false; throw new Error(r.headers.get('X-Servicebuch-Geraet') === 'kein-server' ? 'Es ist noch kein Server eingetragen.' : 'Keine Verbindung zum Server.'); }
-  S.online = true;
+  if (r.status === 502 && r.headers.get('X-Servicebuch-Geraet')) { S.online = false; S.keinServer = r.headers.get('X-Servicebuch-Geraet') === 'kein-server'; throw new Error(S.keinServer ? 'Es ist noch kein Server eingetragen.' : 'Keine Verbindung zum Server.'); }
+  S.online = true; S.keinServer = false;
   if (r.status === 401 && S.token && !pfad.startsWith('anmelden')) {   // Anmeldung abgelaufen: Zugang vergessen, sonst fragt der Takt immer wieder
     S.fehler = 'Anmeldung abgelaufen'; S.token = ''; metaSetz('sitzung', null); ausgeloggt();
   }
