@@ -66,4 +66,20 @@ t(V.fehlenStunden(g, [], 'Hans Müller', '2026-12-13') === false, 'fehlenStunden
 const s = { vo_1: { datum: '2026-12-14', von: '13:00', bis: '14:00', techniker: 'A' }, vo_2: { datum: '2026-12-13', von: '15:00', bis: '16:00', techniker: 'A' }, vo_3: { datum: '2026-12-14', von: '08:00', bis: '09:00', techniker: 'A' }, name: 'x' };
 t(V.eintraege(s).map(e => e.id).join() === '2,3,1', 'sortiert nach Datum und Von', V.eintraege(s));
 t(V.eintraege(null).length === 0 && V.eintraege({}).length === 0 && V.summe([]).minuten === 0, 'leer');
+// Schreibweisen (Paket B): gleich() über einen Schlüssel
+const key = n => String(n || '').toLowerCase().trim().split(/\s+/).sort().join(' ');
+const gl = (a, b) => key(a) === key(b);
+let m = mit({ id: 'a6' }, V.starten({}, { jetzt: '2026-12-14T07:00', techniker: 'MÜLLER HANS', neueId: 'm1' }));
+t(V.pausieren(m, { jetzt: '2026-12-14T10:00', techniker: 'Hans Müller' }).vo_m1 === undefined, 'ohne gleich: andere Schreibweise findet nichts');
+const pm = V.pausieren(m, { jetzt: '2026-12-14T10:00', techniker: 'Hans Müller' }, gl);
+t(pm.vo_m1?.bis === '10:00' && pm.vo_m1.techniker === 'MÜLLER HANS', 'pausieren mit gleich schließt den Eintrag', pm);
+t(JSON.stringify(V.starten(m, { jetzt: '2026-12-14T11:00', techniker: 'Hans Müller', neueId: 'm2' }, gl)) === '{"pausiert":false}', 'starten mit gleich legt keinen zweiten an');
+m = mit(m, pm);
+const bm = [{ typ: 'stunde', datum: '2026-12-14', techniker: 'Hans Müller', std: 3 }];
+t(V.zeilen(m, bm, '2026-12-14', gl)[0].stunden === 3 && V.zeilen(m, bm, '2026-12-14')[0].stunden === null, 'zeilen ordnet Buchung per gleich zu');
+t(V.fehlenStunden(m, bm, 'Hans Müller', '2026-12-14', gl) === false && V.fehlenStunden(m, [], 'Hans Müller', '2026-12-14', gl) === true, 'fehlenStunden mit gleich');
+// Ende vor Beginn
+const fe = { vo_f: { datum: '2026-12-14', von: '15:00', bis: '14:00', techniker: 'A' }, vo_g: { datum: '2026-12-14', von: '08:00', bis: '09:00', techniker: 'A' } };
+const fz = V.zeilen(fe, [], '2026-12-14');
+t(fz.find(e => e.id === 'f').fehlerhaft === true && fz.find(e => e.id === 'f').dauerMin === null && fz.find(e => e.id === 'g').fehlerhaft === false && V.summe(fz).minuten === 60, 'Ende vor Beginn: fehlerhaft, nicht in Summe', fz);
 console.log(`vorort_test: ${ok} bestanden, ${nok} Fehler`); process.exit(nok ? 1 : 0);
