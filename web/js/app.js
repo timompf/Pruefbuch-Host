@@ -39,6 +39,7 @@ import { wikiAnsicht, wikiLaden } from './wiki.js';
 import { qrOeffnen } from './qr.js';
 import { listenAnsicht, kalenderAnsicht, statistikAnsicht, eigenerTermin, berichtWaehlen } from './listen.js';
 import { intervallVon } from './kundenplan.js';
+import { vorgangBeenden } from './vorortui.js';
 
 const haupt = () => $('#haupt');
 let aktuelleAnsicht = null;
@@ -708,7 +709,7 @@ A.laufzettelEinlesen = async () => {
     if (!kd) t(`Kunde „${r.kunde || knr}“ wurde nicht gefunden; bitte die Anlage im Auftrag wählen.`, 'fehler');
   } catch (e) { toast(e.message, 'fehler'); }
 };
-A.auftragArchiv = el => { const x = hol(el.dataset.id); speichere('auftrag', x.id, { archiv: !x.archiv }); neuZeichnen(); };
+A.auftragArchiv = el => { const x = hol(el.dataset.id); speichere('auftrag', x.id, { archiv: !x.archiv }); if (!x.archiv) vorgangBeenden('auftrag', x.id); neuZeichnen(); };
 
 A.kundenImport = () => { location.hash = '#/kundenimport'; };
 A.pruefungNeu = el => { const t = el.dataset.art === 'Inbetriebnahme' ? ['inbetriebnahme'] : el.dataset.art === 'Meldertausch' ? ['wartung', 'inbetriebnahme', 'instandsetzung'] : ['wartung', 'inspektion']; if (!t.some(x => F.darfTaetig(x, hol(el.dataset.id)))) { toast(`Die Tätigkeit „${F.TAETIGKEITEN[t[0]]}“ ist für dich nicht freigegeben.`, 'fehler'); return; } pruefungStarten(el.dataset.id, el.dataset.art); };

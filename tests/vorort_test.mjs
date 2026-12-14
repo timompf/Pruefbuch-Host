@@ -90,4 +90,14 @@ t(zs({ quelle: 'pruefung', id: 'p2', art: 'Wartung' }) === '{"art":"pruefung","i
 t(zs({ quelle: 'einsatz', id: 'e2', auftrag: '' }) === '{"art":"einsatz","id":"e2"}', 'Einsatz ohne Auftrag → er selbst');
 t(zs({ quelle: 'auftrag', id: 'au3' }) === '{"art":"auftrag","id":"au3"}', 'Auftrag → er selbst');
 t(V.vorgangZiel(null) === null && V.vorgangZiel({ id: 'x' }) === null, 'ohne Quelle oder Vorgang: null');
+// Fix-Runde 1: läuft der Vorgang für diesen Techniker? (eigener offener Eintrag von heute)
+let lf = { id: 'l1' };
+lf = mit(lf, V.starten(lf, { jetzt: '2026-12-14T07:00', techniker: 'A Eins', neueId: 'la' }));
+lf = mit(lf, V.starten(lf, { jetzt: '2026-12-14T07:05', techniker: 'B Zwei', neueId: 'lb' }));
+t(V.laeuftFuer(lf, 'A Eins', '2026-12-14') && V.laeuftFuer(lf, 'B Zwei', '2026-12-14'), 'beide laufen');
+lf = mit(lf, V.pausieren(lf, { jetzt: '2026-12-14T12:00', techniker: 'A Eins' }));
+t(lf.pausiert === true && !V.laeuftFuer(lf, 'A Eins', '2026-12-14') && V.laeuftFuer(lf, 'B Zwei', '2026-12-14'), 'A pausiert: B läuft weiter (trotz pausiert:true)', lf);
+t(!V.laeuftFuer(lf, 'B Zwei', '2026-12-15'), 'offener Eintrag vom Vortag läuft nicht');
+t(V.laeuftFuer(lf, 'zwei b', '2026-12-14', gl) && !V.laeuftFuer(lf, 'zwei b', '2026-12-14'), 'laeuftFuer mit gleich');
+t(!V.laeuftFuer(null, 'A', '2026-12-14') && !V.laeuftFuer({}, 'A', '2026-12-14'), 'laeuftFuer leer');
 console.log(`vorort_test: ${ok} bestanden, ${nok} Fehler`); process.exit(nok ? 1 : 0);
