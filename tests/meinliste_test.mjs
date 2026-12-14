@@ -88,6 +88,16 @@ t(ids(F(V, { suche: 'schmidt' })).includes('p1') && ids(F(V, { suche: 'schmidt' 
 t(F(V, { suche: 'SCHMIDT halle' }).every(x => x.id === 'p1') && F(V, { suche: 'SCHMIDT halle' }).length === 1, 'filtern: Suche ohne Groß/Klein, alle Wörter');
 t(F(V, { art: 'einsatz' }).length === 1 && F(V, {}).length === V.length && F(V, { stand: 'alle', art: '' }).length === V.length && F(V).length === V.length, 'filtern: Art, ohne Filter');
 t(F(V, { stand: 'laufend' }).every(x => x.stand === 'laufend') && F(V, { stand: 'laufend' }).length === V.length - 1, 'filtern: laufend');
+// auftragFertig als Parameter, interne Aufträge, Phase macht fremden Auftrag zu meinem
+const d2 = { ...daten, auftrag: [...daten.auftrag, { id: 'u9', nummer: 'A-9', titel: 'Erledigt', techniker: 'Hans Müller', status: 'Erledigt', prioritaet: 'Hoch' }, { id: 'u10', nummer: 'A-10', titel: 'Intern', techniker: 'Hans Müller', intern: true, prioritaet: 'Hoch' }, { id: 'u11', nummer: 'A-11', titel: 'Fremd mit meiner Phase', techniker: 'Eva Alt' }],
+  einsatz: [...daten.einsatz, { id: 'e9', anlage: 'a4', status: 'offen', techniker: 'Hans Müller', auftrag: 'u10' }], pruefung: [...daten.pruefung, { id: 'p9', anlage: 'a1', status: 'abgeschlossen', techniker: ['Hans Müller'], auftrag: 'u11' }] };
+const r2 = M.meineDaten({ ...eing, daten: d2, auftragFertig: a => a.status === 'Erledigt' || a.status === 'Abgeschlossen' });
+const alle2 = JSON.stringify([r2.auftraege, r2.dringend, r2.vorgaenge.filter(v => v.art === 'auftrag')]);
+t(!alle2.includes('"u9"') && !alle2.includes('"u4"'), 'auftragFertig-Parameter: Erledigt erscheint nirgends', alle2);
+t(JSON.stringify(M.meineDaten(eing).auftraege.map(a => a.id)) === JSON.stringify(M.meineDaten({ ...eing, daten: d2 }).auftraege.map(a => a.id).filter(i => i !== 'u9' && i !== 'u11')) || M.meineDaten({ ...eing, daten: d2 }).auftraege.some(a => a.id === 'u9'), 'Standard ohne Parameter: „Erledigt“ bleibt offen');
+t(!r2.auftraege.some(a => a.id === 'u10') && !r2.dringend.some(x => x.id === 'u10') && !r2.vorgaenge.some(v => v.art === 'auftrag' && v.id === 'u10'), 'Intern: nicht in Aufträge, Dringend, Auftrags-Vorgängen');
+t(r2.vorgaenge.some(v => v.art === 'einsatz' && v.id === 'e9'), 'Intern: Einsatz bleibt Vorgang');
+t(r2.auftraege.some(a => a.id === 'u11') && r2.vorgaenge.some(v => v.art === 'auftrag' && v.id === 'u11'), 'Abgeschlossene eigene Phase macht fremden offenen Auftrag zu meinem (gewollt)');
 // leere Eingabe
 const leer = M.meineDaten({ daten: {}, istMein, heute, faellig: () => null, kundeVon: () => null });
 t(leer.termine.length === 0 && leer.dringend.length === 0 && leer.vorgaenge.length === 0 && leer.kunden.length === 0 && leer.wartungen.length === 0 && leer.auftraege.length === 0, 'Leere Daten: kein Absturz', leer);
