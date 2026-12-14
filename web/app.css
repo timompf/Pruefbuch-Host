@@ -565,7 +565,8 @@ tr.gesperrt td{color:var(--mut)}
 .bsbflaeche .kante{cursor:pointer}.bsbflaeche .kante path{stroke-linecap:round}.bsbflaeche .kante:hover path.sicht{stroke-width:3.2}.bsbflaeche .geraet{cursor:pointer}.bsbflaeche .geraet:hover rect{stroke:#ff6f00}
 .dokeditor{display:grid;grid-template-columns:minmax(260px,1fr) 2fr;gap:12px}.dokblock{border:1px solid var(--linie);border-radius:6px;padding:6px;margin-bottom:6px}.dokblock textarea,.dokblock input{width:100%}
 .dokvorschau{min-height:70vh;width:100%}tr.markiert td{background:var(--akzent-h)}
-@media (max-width:820px){.dokeditor{grid-template-columns:1fr}}
+@media (max-width:820px){.dokeditor{grid-template-columns:minmax(0,1fr)}}
+.dokeditor>*{min-width:0}
 
 /* 1.9.0 Auftrag mit Phasen: eingebettete Seiten ohne eigenen Pfad */
 .auftragsseite #au-inhalt>.pfad,.phase-inhalt>.pfad{display:none}.phasenkopf h2{margin-top:0}

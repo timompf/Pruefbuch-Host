@@ -8,7 +8,11 @@ from ibn_helfer import Lauf, aufbauen, browser, hol, liste, speichere, warte, ok
 L = Lauf("Liste 14.12.")
 TEIL = sys.argv[1:] or ["alle"]
 teil = lambda t: "alle" in TEIL or t in TEIL
-U = aufbauen()
+U = aufbauen(weitere=(
+    {"id": "au9", "art": "auftrag", "basis": 0, "felder": {"anlage": "a1", "anlagen": ["a1"], "nummer": "A-9", "titel": "Neubau Halle", "datum": "2026-12-01", "status": "offen"}},
+    {"id": "p96", "art": "pruefung", "basis": 0, "felder": {"anlage": "a1", "auftrag": "au9", "art": "Inbetriebnahme", "jahr": 2026, "tage": ["2026-12-06"], "datum": "2026-12-06", "status": "laufend", "techniker": ["Ada Admin"]}},
+    {"id": "p97", "art": "pruefung", "basis": 0, "felder": {"anlage": "a1", "art": "Inbetriebnahme", "jahr": 2026, "tage": ["2026-12-07"], "datum": "2026-12-07", "status": "laufend", "techniker": ["Ada Admin"]}},
+))
 def plan_anlegen(pg, name="Grundriss EG"):
     """Plan (Bild) an der Anlage a1 hochladen; liefert die Kennung"""
     vorher = {x["id"] for x in liste(pg, "plan")}
@@ -66,6 +70,51 @@ try:
             G2 = M.evaluate_all("L => L.map(b => { const r = b.getBoundingClientRect(); return [r.width, r.height]; })"); F2 = pg.evaluate(FS)
             L.pruefe(all(w >= 36 and h >= 36 for w, h in G2) and all(abs(f - e) < 0.5 for f, e in F2), "Mail-Knopf am Handy (390 x 844): mindestens 36 x 36 px, Schrift 1,25 x Wurzelschrift", [G2, F2])
             pg.set_viewport_size({"width": 1280, "height": 950})
+        if teil("dokument"):
+            # A6 – Dokument-Ansichten bei 390 px ohne waagerechten Überlauf; A7 – „Zurück“ führt zur Herkunft
+            pg.set_viewport_size({"width": 390, "height": 844})
+            wende = lambda: warte(pg, "(() => { const f = document.querySelector('#dk-vorschau'); return f && f.contentDocument && f.contentDocument.querySelector('main'); })()")
+            MESS = """() => { const f = document.querySelector('#dk-vorschau'), D = f.contentDocument;
+              const ts = [...document.querySelectorAll('#haupt table')].concat([...D.querySelectorAll('table')]);
+              const lose = ts.filter(t => { let e = t.parentElement; while (e && e.tagName !== 'BODY' && e.id !== 'haupt') { if (/auto|scroll/.test(getComputedStyle(e).overflowX)) return false; e = e.parentElement; } return true; }).length;
+              return [document.documentElement.scrollWidth, D.documentElement.scrollWidth, f.clientWidth, lose]; }"""
+            pg.goto(U.host + "/#/anlage/a1/dokumente"); pg.wait_for_selector("#dk-erzeugen")
+            arten = pg.locator("#dk-erzeugen [data-art]:not([disabled])").evaluate_all("L => L.map(b => b.dataset.art)")
+            L.pruefe(len(arten) >= 2, "mindestens zwei Dokumentarten mit Daten erzeugbar", arten)
+            for art in arten:
+                pg.goto(U.host + "/#/anlage/a1/dokumente"); pg.wait_for_selector("#dk-erzeugen")
+                pg.click('#dk-erzeugen [data-art="%s"]' % art); warte(pg, "location.hash.startsWith('#/dokument/')"); wende(); pg.wait_for_timeout(200)
+                m = pg.evaluate(MESS)
+                L.pruefe(m[0] <= 390 and m[1] <= m[2] and m[3] == 0, "%s: bei 390 px kein Überlauf der Seite, Tabellen im rollbaren Rahmen" % art, m)
+            # breite Tabelle und lange Wörter in einem eigenen Dokument
+            kopf = {"kunde": "Musterbau GmbH", "kundeAdresse": "Hauptstr. 1", "objekt": "Halle", "objektAdresse": "Werkweg 5", "kundenNr": "1001", "auftragsNr": "A-1"}
+            wid = speichere(pg, "dokument", None, {"anlage": "a1", "pruefung": "", "art": "frei", "titel": "Breit Breit Breit Breit Breit Breit Breit", "kopf": kopf, "zeit": "2026-12-14T10:00:00", "von": "t",
+                "bloecke": [{"art": "kopfdaten"}, {"art": "tabelle", "titel": "Breit", "kopf": ["Spalte %d" % i for i in range(12)], "zeilen": [["Wert%02d-langerlangerText" % i for i in range(12)]]}]})
+            pg.goto(U.host + "/#/dokument/" + wid); wende(); pg.wait_for_timeout(200)
+            m = pg.evaluate(MESS)
+            L.pruefe(m[0] <= 390 and m[1] <= m[2] and m[3] == 0, "breite Tabelle: kein Überlauf der Seite, Tabellen rollen im Rahmen", m)
+            kf = pg.evaluate("() => { const D = document.querySelector('#dk-vorschau').contentDocument; return [...D.querySelectorAll('header.dokkopf .kachel')].map(k => k.getBoundingClientRect().right <= D.documentElement.clientWidth + 1); }")
+            L.pruefe(kf and all(kf), "Kopfkacheln bleiben im Bild", kf)
+            # A7 – Zurück: Dokumentliste der Anlage
+            pg.set_viewport_size({"width": 1280, "height": 950})
+            pg.goto(U.host + "/#/anlage/a1/dokumente"); pg.wait_for_selector("#dk-liste a[href*='#/dokument/']")
+            pg.click("#dk-liste tbody tr >> nth=0 >> a"); warte(pg, "location.hash.startsWith('#/dokument/')"); pg.wait_for_selector("#haupt [data-zurueck]")
+            h = pg.locator("#haupt [data-zurueck]").get_attribute("href")
+            L.pruefe(h == "#/anlage/a1/dokumente" and "zurueck=" in pg.evaluate("location.hash"), "aus der Dokumentliste der Anlage geöffnet: Zurück zur Dokumentliste", [h, pg.evaluate("location.hash")])
+            pg.click("#haupt [data-zurueck]"); warte(pg, "location.hash === '#/anlage/a1/dokumente'")
+            # A7 – Zurück: IBN › Dokumentation (neu erzeugt) und Phase eines Auftrags
+            ph_dok = "#/auftrag/au9/phase-p96/dokumentation"
+            pg.goto(U.host + "/" + ph_dok); pg.wait_for_selector("#dk-erzeugen [data-art]:not([disabled])")
+            pg.click("#dk-erzeugen [data-art]:not([disabled]) >> nth=0"); warte(pg, "location.hash.startsWith('#/dokument/')"); pg.wait_for_selector("#haupt [data-zurueck]")
+            h = pg.locator("#haupt [data-zurueck]").get_attribute("href")
+            L.pruefe(h == ph_dok, "neu in einer Auftragsphase erzeugt: Zurück zur Phase (Dokumentation)", [h, ph_dok])
+            pg.click("#haupt [data-zurueck]"); warte(pg, "location.hash === %s" % __import__("json").dumps(ph_dok))
+            pg.wait_for_selector("#dk-liste a[href*='#/dokument/']"); pg.click("#dk-liste tbody tr >> nth=0 >> a"); warte(pg, "location.hash.startsWith('#/dokument/')"); pg.wait_for_selector("#haupt [data-zurueck]")
+            L.pruefe(pg.locator("#haupt [data-zurueck]").get_attribute("href") == ph_dok, "aus der Dokumentliste der Phase geöffnet: Zurück zur Phase")
+            pg.goto(U.host + "/#/ibn/p97/dokumentation"); pg.wait_for_selector("#dk-erzeugen [data-art]:not([disabled])")
+            pg.click("#dk-erzeugen [data-art]:not([disabled]) >> nth=0"); warte(pg, "location.hash.startsWith('#/dokument/')"); pg.wait_for_selector("#haupt [data-zurueck]")
+            h = pg.locator("#haupt [data-zurueck]").get_attribute("href")
+            L.pruefe(h == "#/ibn/p97/dokumentation", "neu in IBN › Dokumentation erzeugt: Zurück zum Reiter Dokumentation", h)
         L.pruefe(not pg.fehler, "keine Skriptfehler", pg.fehler)
         b.close()
 finally:
