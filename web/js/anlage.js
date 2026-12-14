@@ -166,7 +166,7 @@ function gruppen(z, a) {
         <span id="mg-anz" class="${n ? '' : 'mut'}">${n} ${n === 1 ? 'Gruppe' : 'Gruppen'} gewählt</span><button class="b klein" data-a="mgKeine" ${aus}>Auswahl aufheben</button></div>
       <b class="mgl-name">Bearbeiten</b>
       <div class="mgl-zeile mgl-bearb">${akt('ring', 'Primärleitung zuweisen', 'Ring/Loop der gewählten Gruppen setzen')}${akt('typ', 'Art / Meldertyp', 'Art der Gruppe und Meldertyp ändern')}${akt('alter', 'Melderalter', 'Melderalter für die gewählten Gruppen oder einzelne Melder eintragen')}${akt('frist', 'Austauschfrist', 'Austausch nach Jahren')}</div>
-      <b class="mgl-name">Löschen</b>
+      <b class="mgl-name weg">Löschen</b>
       <div class="mgl-zeile mgl-weg">${akt('weg', 'Löschen', 'Gewählte Gruppen löschen')}</div></div>` : ''}
     ${G.length ? MX.filterLeiste('a:' + a.id, M, { frueher: true, stand: ['offen', 'frueher'], standTitel: `im Jahr ${jahr} geprüft`, rechts: ['gesamt', ['art', 'Art', mg => gruppenArt(GM.get(String(mg)) || {}, ema)], 'typ', 'ring', ['alter', 'Melderalter', mg => GM.get(String(mg))?.alter || '']] }) : ''}
     ${G.length ? `<p class="legende"><span class="lg"><span class="mz frueher qf2">Q2</span> im Jahr ${jahr} geprüft</span> <span class="lg"><span class="mz">1</span> noch ungeprüft</span>${ed ? ' · Klick öffnet die Melder der Gruppe, Rechtsklick (am Handy: lange drücken) das Menü – auch an der Gruppe („⋯“)' : ''}${wahl ? ' · Gruppen über das Häkchen wählen, mit Umschalt-Klick einen ganzen Bereich' : ''}</p>` : ''}

@@ -59,6 +59,13 @@ try:
             L.pruefe(M.count() >= 1, "mindestens ein Mail-Knopf am Dokument", [s, x])
             G = M.evaluate_all("L => L.map(b => { const r = b.getBoundingClientRect(); return [b.classList.contains('mailknopf'), r.width, r.height]; })")
             L.pruefe(all(k and w >= 36 and h >= 36 for k, w, h in G), "jeder Mail-Knopf hat die Klasse mailknopf und mindestens 36 x 36 px", G)
+            FS = "() => { const w = parseFloat(getComputedStyle(document.documentElement).fontSize); return [...document.querySelectorAll('[data-a=dokMail]')].map(b => [parseFloat(getComputedStyle(b).fontSize), w * 1.25]); }"
+            F1 = pg.evaluate(FS)
+            L.pruefe(all(abs(f - e) < 0.5 for f, e in F1), "Mail-Knopf: Schrift 1,25 x Wurzelschrift (nicht von .b.mini überschrieben)", F1)
+            pg.set_viewport_size({"width": 390, "height": 844}); pg.wait_for_timeout(300)
+            G2 = M.evaluate_all("L => L.map(b => { const r = b.getBoundingClientRect(); return [r.width, r.height]; })"); F2 = pg.evaluate(FS)
+            L.pruefe(all(w >= 36 and h >= 36 for w, h in G2) and all(abs(f - e) < 0.5 for f, e in F2), "Mail-Knopf am Handy (390 x 844): mindestens 36 x 36 px, Schrift 1,25 x Wurzelschrift", [G2, F2])
+            pg.set_viewport_size({"width": 1280, "height": 950})
         L.pruefe(not pg.fehler, "keine Skriptfehler", pg.fehler)
         b.close()
 finally:
