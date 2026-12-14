@@ -66,3 +66,14 @@ def kontakt_mails(kontakte):
             if m:
                 out.append({"email": str(m), "name": name, "haupt": bool(k.get("haupt"))})
     return out
+
+
+# Leerraum wie \s in JavaScript (web/js/personen.js), nicht wie str.split() in Python (das trennt zusätzlich an \x1c–\x1f)
+_JS_LEER = re.compile("[\t\n\v\f\r    -     　﻿]+")
+
+
+def schluessel(name):
+    """Vergleichsschlüssel eines Technikernamens – dieselben Regeln wie `schluessel` in web/js/personen.js (Technikerverwaltung, Spec B):
+    klein, ä→ae, ö→oe, ü→ue, ß→ss, Wörter sortiert (nach UTF-16-Codeeinheiten wie Array.sort in JS), einfache Leerzeichen."""
+    s = str("" if name is None else name).lower().replace("ä", "ae").replace("ö", "oe").replace("ü", "ue").replace("ß", "ss")
+    return " ".join(sorted((w for w in _JS_LEER.split(s) if w), key=lambda w: w.encode("utf-16-be")))

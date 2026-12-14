@@ -35,8 +35,10 @@ export function personenListe(personen, konten, namenMap) {
   for (const p of personen || []) {
     if (!p || p.zusammengefuehrt) continue;
     if (p.konto) mitKonto.add(p.konto);
-    const e = { name: p.name, person: p, zaehler: zaehlen([p.name, ...(p.aliase || [])].map(n => String(n).trim())) };
-    const k = p.konto && (konten || []).find(x => x.id === p.konto); if (k) e.konto = k;
+    const k = p.konto && (konten || []).find(x => x.id === p.konto);
+    // Kontoname zählt mit: Datensätze mit dem Namen des Kontos gehören zu dieser Person, auch wenn ihr Name anders lautet; gleiche Namen nur einmal
+    const e = { name: p.name, person: p, zaehler: zaehlen([...new Set([p.name, ...(p.aliase || []), ...(k ? [k.name] : [])].map(n => String(n).trim()))]) };
+    if (k) e.konto = k;
     liste.push(e);
   }
   const verg = new Set(liste.map(e => e.name));
@@ -72,6 +74,23 @@ export function zusammenfuehrenPlan(zielName, alteNamen, daten) {
   return plan;
 }
 
+/** Darf der Datensatz beim Zusammenführen geändert werden? Wie am Server: abgeschlossene/abgebrochene Prüfungen, abgeschlossene Einsätze
+ *  und stornierte Protokolle sind unveränderlich (409) – sie behalten die alte Schreibweise, die als Alias der Person zugeordnet bleibt. */
+export function beschreibbar(art, d) {
+  if (art !== 'pruefung' && art !== 'einsatz') return true;
+  if (!d) return true;
+  if (d.storno) return false;
+  return art === 'pruefung' ? !['abgeschlossen', 'abgebrochen'].includes(d.status) : d.status !== 'abgeschlossen';
+}
+
+/** Vorschau des Zusammenführens: `plan` nur mit beschreibbaren Datensätzen, `gesperrt` = Zahl betroffener, aber unveränderlicher Protokolle. */
+export function zusammenfuehrenVorschau(zielName, alteNamen, daten) {
+  const voll = zusammenfuehrenPlan(zielName, alteNamen, daten), d = {};
+  for (const art of ARTEN) for (const x of (daten && daten[art]) || []) d[art + '\u0000' + x.id] = x;
+  const plan = voll.filter(e => beschreibbar(e.art, d[e.art + '\u0000' + e.id]));
+  return { plan, gesperrt: voll.length - plan.length };
+}
+
 /** Schlüssel aller Namen eines Kontos: Kontoname plus Name und Aliase der ihm zugeordneten Personen. */
 export function meineNamen(konto, personen) {
   const s = new Set();
@@ -83,11 +102,12 @@ export function meineNamen(konto, personen) {
 
 export const istMein = (name, namenSet) => { const k = schluessel(name); return !!k && !!namenSet && namenSet.has(k); };
 
-/** Namen aus `namen` (so geschrieben wie in der Anlage), für die es weder Konto noch aktive Person noch Alias mit gleichem Schlüssel gibt; je Schlüssel einmal. */
+/** Namen aus `namen` (so geschrieben wie in der Anlage), für die es weder Konto noch Person (auch inaktiv, z. B. Ehemalige) noch Alias mit gleichem Schlüssel gibt;
+ *  je Schlüssel einmal. Zusammengeführte Personen zählen nicht (ihre Namen stehen als Alias am Ziel). */
 export function fehlendePersonen(namen, personen, konten) {
   const bekannt = new Set();
   for (const k of konten || []) bekannt.add(schluessel(k && k.name));
-  for (const p of personen || []) if (p && p.aktiv !== false && !p.zusammengefuehrt) for (const n of [p.name, ...(p.aliase || [])]) bekannt.add(schluessel(n));
+  for (const p of personen || []) if (p && !p.zusammengefuehrt) for (const n of [p.name, ...(p.aliase || [])]) bekannt.add(schluessel(n));
   const r = [];
   for (const n of namen || []) { const s = schluessel(n); if (!s || bekannt.has(s)) continue; bekannt.add(s); r.push(String(n).trim()); }
   return r;

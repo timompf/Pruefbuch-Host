@@ -64,10 +64,28 @@ try:
             speichere(pg, "person", None, {"name": "ADMIN ADA", "aliase": [], "aktiv": True})
             F = pg.evaluate("async () => (await import('./js/fach.js')).technikerListe().map(x => x.name)")
             L.pruefe(sum(1 for n in F if re.sub(r"\W", "", n.lower()) in ("adaadmin", "adminada")) == 1, "gleicher Schlüssel erscheint einmal (Konto gewinnt)", F)
+            speichere(pg, "person", "pkk", {"name": "Kurt Kurz", "kuerzel": "KK", "aliase": [], "aktiv": True})
+            F = pg.evaluate("async () => (await import('./js/fach.js')).technikerListe()")
+            L.pruefe(any(x["name"] == "Kurt Kurz" and x.get("kuerzel") == "KK" for x in F), "technikerListe: Kürzel der Person", F)
         if teil("techniker"):
             speichere(pg, "anlage", "a1", {"techniker": "MÜLLER HANS"})
             speichere(pg, "termin", None, {"anlage": "a1", "techniker": "Hans Müller", "jahr": 2026, "quartal": 4})
             speichere(pg, "termin", "tmh", {"anlage": "a1", "techniker": "MÜLLER HANS", "jahr": 2026, "quartal": 3})
+            # abgeschlossenes Protokoll mit alter Schreibweise: bleibt unverändert, kein 409, kein Konflikt (Abschluss B, Review 1)
+            speichere(pg, "pruefung", "pz", {"anlage": "a1", "art": "Wartung", "techniker": ["MÜLLER HANS"], "status": "abgeschlossen", "datum": "2026-01-10"})
+            for _ in range(60):
+                st_pz = req(U.host, "/api/sync?seit=0", None, U.tok["admin"])[1]
+                if any(e["id"] == "pz" and (e.get("d") or {}).get("status") == "abgeschlossen" for e in st_pz["eintraege"]):
+                    break
+                time.sleep(0.25)
+            sync_fehler = []
+            def mitschreiben(r):
+                if "/api/sync" in r.url and r.request.method == "POST":
+                    try:
+                        sync_fehler.extend((r.json() or {}).get("fehler") or [])
+                    except Exception:
+                        pass
+            pg.on("response", mitschreiben)
             pg.goto(U.host + "/#/einstellungen/techniker"); pg.wait_for_selector("table.k-techniker")
             zeilen = lambda: pg.locator("table.k-techniker tbody tr")
             warte(pg, "document.querySelectorAll('table.k-techniker tbody tr .marke').length >= 2", 8000)
@@ -83,12 +101,23 @@ try:
             pg.locator("dialog[open] select").select_option(label="Hans Müller"); ok(pg)
             pg.wait_for_selector("dialog[open]:has-text('Datensätze werden geändert')")
             L.pruefe("2 Datensätze werden geändert" in pg.inner_text("dialog[open]"), "Vorschau nennt genau 2 Datensätze (Anlage a1 und Termin tmh)", pg.inner_text("dialog[open]"))
+            L.pruefe("1 abgeschlossenes Protokoll bleibt unverändert (die alte Schreibweise bleibt als Alias zugeordnet)" in pg.inner_text("dialog[open]"), "Vorschau nennt das abgeschlossene Protokoll", pg.inner_text("dialog[open]"))
             ok(pg)
             warte(pg, "[...document.querySelectorAll('table.k-techniker tbody tr')].filter(r => /müller/i.test(r.innerText) && r.querySelector('.marke')).length === 0", 8000)
             L.pruefe(hol(pg, "a1").get("techniker") == "Hans Müller", "Anlage a1 hat jetzt „Hans Müller“", hol(pg, "a1").get("techniker"))
             P = personen(pg)
             hm = [x for x in P if x["name"] == "Hans Müller"]
             L.pruefe(len(hm) == 1 and "MÜLLER HANS" in hm[0].get("aliase", []) and not any(x["name"] == "MÜLLER HANS" for x in P), "Person „Hans Müller“ mit Alias „MÜLLER HANS“", P)
+            pg.wait_for_timeout(1500)
+            for _ in range(40):
+                if pg.evaluate("async () => (await import('./js/speicher.js')).S.offen") == 0:
+                    break
+                time.sleep(0.25)
+            pg.remove_listener("response", mitschreiben)
+            L.pruefe(not sync_fehler, "Zusammenführen: Server lehnt nichts ab (kein 409 für das abgeschlossene Protokoll)", sync_fehler)
+            kf = req(U.host, "/api/konflikte", None, U.tok["admin"])[1]
+            L.pruefe("pz" not in str(kf), "kein Konflikt-Eintrag für das abgeschlossene Protokoll", kf)
+            L.pruefe(hol(pg, "pz").get("techniker") == ["MÜLLER HANS"], "abgeschlossene Prüfung behält die alte Schreibweise", hol(pg, "pz"))
             # Konto zuordnen
             zeilen().filter(has_text="Hans Müller").locator('[data-a="peBearb"]').click(); pg.wait_for_selector("dialog[open] #f-konto")
             pg.locator("dialog[open] #f-konto").select_option(label="Ada Admin (admin)"); ok(pg)
@@ -122,6 +151,28 @@ try:
             pg.locator('[data-a="peZusammen"]').click()
             warte(pg, "document.body.innerText.includes('Zwei Konten sind zwei Personen')", 5000)
             L.pruefe(pg.locator("dialog[open]").count() == 0, "zwei Konten: keine Zielauswahl, Meldung mit Grund")
+            # Konto unter den Zeilen: Kontozeile ist als Ziel vorgewählt; anderes Ziel → Rückfrage mit Grund (Abschluss B, Review 2c)
+            speichere(pg, "anlage", "a1", {"techniker": "H. Müller"})
+            pg.goto(U.host + "/#/einstellungen/techniker"); pg.wait_for_selector('[aria-label="H. Müller auswählen"]'); pg.wait_for_timeout(800)
+            pg.locator('[data-pe][aria-label="H. Müller auswählen"]').check(); pg.locator('[data-pe][aria-label="Hans Müller auswählen"]').check()
+            pg.locator('[data-a="peZusammen"]').click(); pg.wait_for_selector("dialog[open] select")
+            gew = pg.evaluate("(() => { const s = document.querySelector('dialog[open] select'); return s.options[s.selectedIndex].text; })()")
+            L.pruefe(gew == "Hans Müller", "Ziel mit Konto vorgewählt", gew)
+            pg.locator("dialog[open] select").select_option(label="H. Müller"); ok(pg)
+            pg.wait_for_selector("dialog[open]:has-text('erkennen das Konto über seinen Namen')")
+            L.pruefe("nur zugewiesene Anlagen" in pg.inner_text("dialog[open]"), "anderes Ziel als das Konto: Rückfrage mit Grund", pg.inner_text("dialog[open]"))
+            pg.locator("dialog[open] button[value=abbrechen], dialog[open] button:has-text('Abbrechen')").first.click(); pg.wait_for_timeout(500)
+            L.pruefe(hol(pg, "a1").get("techniker") == "H. Müller", "nach Abbrechen bleibt alles unverändert", hol(pg, "a1"))
+            # mehr als 50 Schreibweisen: Fehlermeldung statt stillem Abschneiden
+            speichere(pg, "person", "pviel", {"name": "Viel Namen", "aliase": ["V%d" % i for i in range(50)], "aktiv": True})
+            pg.goto(U.host + "/#/einstellungen/techniker"); pg.wait_for_selector('[aria-label="Viel Namen auswählen"]')
+            pg.locator("table.k-techniker tbody tr", has=pg.locator('[aria-label="Viel Namen auswählen"]')).locator('[data-a="peBearb"]').click()
+            pg.wait_for_selector("dialog[open] #f-name"); pg.fill("dialog[open] #f-name", "Viel Namen Neu"); ok(pg)
+            warte(pg, "document.body.innerText.includes('Zu viele Schreibweisen')", 5000)
+            L.pruefe("Zu viele Schreibweisen" in pg.inner_text("body"), "mehr als 50 Schreibweisen: Fehlermeldung", pg.inner_text("dialog[open]") if pg.locator("dialog[open]").count() else "")
+            L.pruefe(len(hol(pg, "pviel").get("aliase")) == 50 and hol(pg, "pviel").get("name") == "Viel Namen", "Person unverändert (nichts abgeschnitten)", hol(pg, "pviel"))
+            if pg.locator("dialog[open]").count():
+                pg.keyboard.press("Escape")
             # Techniker ohne Reiter
             t = req(U.host, "/api/benutzer", {"login": "tom", "name": "Tom Tech", "rolle": "Techniker", "passwort": "start12345"}, U.tok["admin"])
             tk = req(U.host, "/api/anmelden", {"login": "tom", "passwort": "start12345"})[1]["token"]

@@ -431,7 +431,7 @@ export function technikerListe() {
   for (const p of ps) {
     const k = PE.schluessel(p.name);
     if (!k || s.has(k) || (p.konto && kontoIds.has(p.konto))) continue;
-    s.add(k); l.push({ name: String(p.name).trim(), kuerzel: '', person: p.id });
+    s.add(k); l.push({ name: String(p.name).trim(), kuerzel: p.kuerzel || '', person: p.id });
   }
   return l;
 }
