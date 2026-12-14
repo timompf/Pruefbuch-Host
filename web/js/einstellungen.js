@@ -119,6 +119,7 @@ async function benutzer(c) {
 let PE_LISTE = [], PE_KONTEN = [];
 const PE_ARTEN = { anlage: 'Anlagen', termin: 'Termine', auftrag: 'Aufträge', pruefung: 'Prüfungen', buchung: 'Buchungen', einsatz: 'Einsätze' };
 const peDaten = () => Object.fromEntries(Object.keys(PE.FELDER).map(a => [a, liste(a)]));
+const PE_MAX_ALIASE = 50, PE_MAX_NAME = 80;   // wie die Feldprüfung der Person am Server
 const peZaehlText = z => Object.entries(PE_ARTEN).filter(([a]) => z[a]).map(([a, n]) => `${z[a]} ${n}`).join(', ') || '–';
 async function technikerAnsicht(c) {
   c.innerHTML = '<h2>Techniker</h2><p class="mut">Lade …</p>';
@@ -139,7 +140,9 @@ async function peDialog(e) {
     ['konto', 'Konto', 'wahl', { werte: [...PE_KONTEN.map(b => [b.id, `${b.name} (${b.login})${b.aktiv === false ? ' (gesperrt)' : ''}`]), ...(werte.konto && !PE_KONTEN.some(b => b.id === werte.konto) ? [[werte.konto, 'unbekanntes Konto']] : [])] }], ['aktiv', 'Aktiv (in Auswahllisten anbieten)', 'check'], ['aliase', 'Weitere Schreibweisen', 'mehrfach', { max: 80, platz: 'z. B. MÜLLER HANS' }]], werte)}</div>`, {
     beiOk: async d => {
       pflicht(d); const x = lesen(d); if (x.name.length > 80) throw new Error('Der Name ist zu lang (höchstens 80 Zeichen).');
-      const alt = werte.name.trim(), aliase = [...new Set([...x.aliase, ...(p && alt && alt !== x.name ? [alt] : [])])].filter(n => n !== x.name).slice(0, 50);
+      if (x.kuerzel.length > 20) throw new Error('Das Kürzel ist zu lang (höchstens 20 Zeichen).');
+      const alt = werte.name.trim(), aliase = [...new Set([...x.aliase, ...(p && alt && alt !== x.name ? [alt] : [])])].filter(n => n !== x.name);
+      if (aliase.length > PE_MAX_ALIASE) throw new Error(`Zu viele Schreibweisen (${aliase.length}, höchstens ${PE_MAX_ALIASE}). Bitte nicht mehr benötigte entfernen.`);
       speichere('person', p?.id, { name: x.name, kuerzel: x.kuerzel, konto: x.konto || null, aktiv: x.aktiv, aliase });
     } });
   if (ok) { toast('Gespeichert.'); UI.neuZeichnen(); }
@@ -150,20 +153,33 @@ A.peKonto = el => { const e = PE_LISTE[+el.dataset.i]; if (e?.konto) bnDialog(e.
 A.peZusammen = async () => {
   const E = $$('[data-pe]:checked').map(c => PE_LISTE[+c.dataset.pe]).filter(Boolean);
   if (E.length < 2) { toast('Bitte mindestens zwei Zeilen ankreuzen.', 'fehler'); return; }
-  if (new Set(E.map(e => e.konto?.id || e.person?.konto).filter(Boolean)).size > 1) { toast('Zwei Konten sind zwei Personen – erst eines lösen.', 'fehler'); return; }
+  const kontoVon = e => e.konto?.id || e.person?.konto || null;
+  if (new Set(E.map(kontoVon).filter(Boolean)).size > 1) { toast('Zwei Konten sind zwei Personen – erst eines lösen.', 'fehler'); return; }
+  const mitKonto = E.findIndex(kontoVon);   // ein Konto unter den Zeilen: seine Zeile ist als Ziel vorgewählt
   let ziel = null;
-  const ok = await dialog('Techniker zusammenführen', `<p>Welcher Name bleibt bestehen? Die anderen Schreibweisen werden in allen Datensätzen durch ihn ersetzt.</p><div class="raster">${felder([['ziel', 'Zielperson', 'wahl', { werte: E.map((e, i) => [String(i), e.name]), pflicht: true }]], { ziel: '0' })}</div>`, {
+  const ok = await dialog('Techniker zusammenführen', `<p>Welcher Name bleibt bestehen? Die anderen Schreibweisen werden in allen Datensätzen durch ihn ersetzt.</p><div class="raster">${felder([['ziel', 'Zielperson', 'wahl', { werte: E.map((e, i) => [String(i), e.name]), pflicht: true }]], { ziel: String(Math.max(mitKonto, 0)) })}</div>`, {
     okText: 'Weiter', beiOk: d => { pflicht(d); ziel = E[+lesen(d).ziel]; } });
   if (!ok || !ziel) return;
-  const quellen = E.filter(e => e !== ziel), konten = new Set(E.map(e => e.konto?.id || e.person?.konto).filter(Boolean));
+  if (mitKonto >= 0 && ziel !== E[mitKonto] && !await frage('Anderer Name als das Konto', `„${E[mitKonto].name}“ gehört zu einem Konto. Geräte mit „nur zugewiesene Anlagen“ erkennen das Konto über seinen Namen und die Aliase der ihm zugeordneten Person. Die zusammengeführte Person „${ziel.name}“ wird dem Konto zugeordnet; alle alten Schreibweisen bleiben als Aliase erhalten – die Anlagen bleiben dem Konto also zugeordnet. Trotzdem „${ziel.name}“ als Namen verwenden?`, 'Weiter')) return;
   const namen = e => [e.name, ...(e.person?.aliase || [])].map(n => String(n).trim()).filter(Boolean);
-  const alte = [...new Set(E.flatMap(namen))], plan = PE.zusammenfuehrenPlan(ziel.name, alte, peDaten());
-  if (!await frage('Zusammenführen', `${plan.length === 1 ? '1 Datensatz wird' : plan.length + ' Datensätze werden'} geändert: Alle Schreibweisen (${alte.filter(n => n !== ziel.name).join(', ')}) werden zu „${ziel.name}“. Fortfahren?`, 'Zusammenführen')) return;
-  const kontoId = [...konten][0] || null;
-  const zid = speichere('person', ziel.person?.id, { name: ziel.person?.name || ziel.name, aliase: [...new Set([...(ziel.person?.aliase || []), ...alte])].filter(n => n !== (ziel.person?.name || ziel.name)).slice(0, 50), ...(ziel.person ? {} : { aktiv: true }), ...(kontoId ? { konto: kontoId } : {}) });
-  for (const q of quellen) if (q.person) speichere('person', q.person.id, { zusammengefuehrt: zid });
-  for (const pl of plan) speichere(pl.art, pl.id, pl.felder);
-  toast(`Zusammengeführt: ${plan.length} Datensätze geändert.`); UI.neuZeichnen();
+  const alte = [...new Set(E.flatMap(namen))], zielName = ziel.person?.name || ziel.name;
+  const aliase = [...new Set([...(ziel.person?.aliase || []), ...alte])].filter(n => n !== zielName);
+  if (aliase.length > PE_MAX_ALIASE) { toast(`Zu viele Schreibweisen (${aliase.length}, höchstens ${PE_MAX_ALIASE}) – bitte zuerst nicht mehr benötigte Schreibweisen an den Personen entfernen.`, 'fehler'); return; }
+  const lang = aliase.find(n => n.length > PE_MAX_NAME);
+  if (lang) { toast(`Die Schreibweise „${lang.slice(0, 40)}…“ ist zu lang (höchstens ${PE_MAX_NAME} Zeichen) – bitte zuerst im Datensatz kürzen.`, 'fehler'); return; }
+  const v0 = PE.zusammenfuehrenVorschau(ziel.name, alte, peDaten());
+  const zahl = n => n === 1 ? '1 Datensatz wird' : n + ' Datensätze werden';
+  const fest = n => n ? ` ${n === 1 ? '1 abgeschlossenes Protokoll bleibt' : n + ' abgeschlossene Protokolle bleiben'} unverändert (die alte Schreibweise bleibt als Alias zugeordnet).` : '';
+  if (!await frage('Zusammenführen', `${zahl(v0.plan.length)} geändert: Alle Schreibweisen (${alte.filter(n => n !== ziel.name).join(', ')}) werden zu „${ziel.name}“.${fest(v0.gesperrt)} Fortfahren?`, 'Zusammenführen')) return;
+  const kontoId = E.map(kontoVon).find(Boolean) || null;
+  // Plan erst jetzt berechnen: während der Rückfragen kann ein Abgleich Datensätze geändert haben (z. B. ein Protokoll abgeschlossen)
+  const { plan, gesperrt } = PE.zusammenfuehrenVorschau(ziel.name, alte, peDaten());
+  SP.stapel(() => {
+    const zid = speichere('person', ziel.person?.id, { name: zielName, aliase, ...(ziel.person ? {} : { aktiv: true }), ...(kontoId ? { konto: kontoId } : {}) });
+    for (const q of E) if (q !== ziel && q.person) speichere('person', q.person.id, { zusammengefuehrt: zid });
+    for (const pl of plan) speichere(pl.art, pl.id, pl.felder);
+  });
+  toast(`Zusammengeführt: ${plan.length} Datensätze geändert.${gesperrt ? ` ${gesperrt} abgeschlossene Protokolle unverändert.` : ''}`); UI.neuZeichnen();
 };
 /** Kopplungsanfragen: eigene Anfrage (anfordern, Code einmal abholen); Administrator und Projektleiter geben frei oder lehnen ab */
 async function hubAnfragen() {

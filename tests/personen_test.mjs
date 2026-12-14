@@ -69,6 +69,23 @@ const kn = [{ id: 'k1', name: 'Hans Müller' }], pe = [{ id: 'x1', name: 'Eva Sc
 t(P.fehlendePersonen(['Karl Meier'], pe, kn).join() === 'Karl Meier', 'fehlendePersonen: unbekannter Name');
 t(P.fehlendePersonen(['MÜLLER HANS', 'SCHMIDT EVA', 'eva schmidt', ''], pe, kn).length === 0, 'fehlendePersonen: Konto, Alias, Person bekannt; leer ignoriert');
 t(P.fehlendePersonen(['Karl Meier', 'MEIER KARL', 'Karl Meier'], pe, kn).join() === 'Karl Meier', 'fehlendePersonen: gleiche Schlüssel nur einmal');
-t(P.fehlendePersonen(['Alt Mann'], pe, kn).join() === 'Alt Mann', 'fehlendePersonen: inaktive Person zählt nicht');
+t(P.fehlendePersonen(['Alt Mann', 'MANN ALT'], pe, kn).length === 0, 'fehlendePersonen: inaktive Person (ehemaliger Mitarbeiter) gilt als bekannt – keine doppelte aktive Person');
 t(P.fehlendePersonen(['Xy'], [{ id: 'z', name: 'Xy', zusammengefuehrt: 'x1' }], []).join() === 'Xy', 'fehlendePersonen: zusammengeführte zählt nicht');
+// Abschluss B (Review): Kontoname zählt an der Person mit, auch wenn der Personenname anders lautet
+const mk = P.namenAusDaten({ anlage: [{ id: 'q1', techniker: 'Johann Müller' }, { id: 'q2', techniker: 'Hans Müller' }], termin: [{ id: 'q3', techniker: 'HM' }] });
+const lk = P.personenListe([{ id: 'y1', name: 'Hans Müller', konto: 'k7', aliase: ['HM'] }], [{ id: 'k7', name: 'Johann Müller', rolle: 'Techniker' }], mk);
+const ek = lk.find(e => e.person && e.person.id === 'y1');
+t(ek && ek.zaehler.anlage === 2 && ek.zaehler.termin === 1, 'personenListe zählt den Kontonamen an der Person mit', lk);
+t(!lk.some(e => e.name === 'Johann Müller' && !e.person), 'Kontoname steht nicht als eigener „Name in Daten“', lk);
+const lk2 = P.personenListe([{ id: 'y1', name: 'Hans Müller', konto: 'k7', aliase: ['Hans Müller'] }], [{ id: 'k7', name: 'Hans Müller', rolle: 'Techniker' }], mk);
+t(lk2[0].zaehler.anlage === 1, 'personenListe zählt gleiche Namen (Person/Alias/Konto) nur einmal', lk2);
+// Abschluss B (Review): abgeschlossene Protokolle sind unveränderlich – beim Zusammenführen überspringen
+t(P.beschreibbar('pruefung', { status: 'laufend' }) && P.beschreibbar('pruefung', {}) && !P.beschreibbar('pruefung', { status: 'abgeschlossen' }) && !P.beschreibbar('pruefung', { status: 'abgebrochen' }), 'beschreibbar: Prüfung');
+t(!P.beschreibbar('pruefung', { status: 'laufend', storno: { grund: 'x' } }) && !P.beschreibbar('einsatz', { status: 'abgeschlossen', storno: {} }), 'beschreibbar: storniert');
+t(P.beschreibbar('einsatz', { status: 'offen' }) && !P.beschreibbar('einsatz', { status: 'abgeschlossen' }) && P.beschreibbar('einsatz', { status: 'abgebrochen' }), 'beschreibbar: Einsatz (wie Server: nur abgeschlossen gesperrt)');
+t(P.beschreibbar('anlage', { status: 'abgeschlossen' }) && P.beschreibbar('auftrag', { status: 'abgeschlossen' }) && P.beschreibbar('termin', {}), 'beschreibbar: andere Arten immer');
+const vd = { anlage: [{ id: 'v1', techniker: 'MÜLLER HANS' }], pruefung: [{ id: 'v2', status: 'abgeschlossen', techniker: ['MÜLLER HANS'] }, { id: 'v3', status: 'laufend', techniker: ['MÜLLER HANS'] }, { id: 'v4', status: 'abgeschlossen', techniker: ['Eva'] }],
+  einsatz: [{ id: 'v5', status: 'abgeschlossen', techniker: 'MÜLLER HANS' }, { id: 'v6', status: 'offen', techniker: 'MÜLLER HANS' }] };
+const vv = P.zusammenfuehrenVorschau('Hans Müller', ['MÜLLER HANS'], vd);
+t(vv.plan.map(e => e.id).join() === 'v1,v3,v6' && vv.gesperrt === 2, 'zusammenfuehrenVorschau: abgeschlossene Protokolle getrennt gezählt, nicht im Plan', vv);
 console.log(`Personen: ${ok} bestanden, ${nok} fehlgeschlagen`); process.exit(nok ? 1 : 0);
