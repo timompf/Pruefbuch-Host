@@ -5,6 +5,16 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Mein Bereich, Pausieren, Zeiten vor Ort (Branch `feature/mein-bereich`)
+Grundlage: Liste vom 14.12.2026, Abschnitt C im Entwurf `docs/superpowers/specs/2026-12-14-liste-14-12-design.md`. Baut auf `feature/techniker-verwaltung` auf.
+
+- **Mein Bereich (`#/mein`) ist die neue Startseite** und der erste Menüeintrag; die Marke im Kopf führt dorthin, der Kalender bleibt im Menü. Die Seite zeigt Termine, Dringendes, Vorgänge (mit Suche und Filtern), Aufträge, Wartungen und Kunden des angemeldeten Technikers (`web/js/meinbereich.js`, reine Logik in `web/js/meinliste.js`). Die Suche findet auch Objekt und Anschrift; Aufträge werden über ihre Anlagen gefunden; interne Aufträge sind ausgeblendet.
+- **Pausieren und Fortsetzen:** In Wartung, Inbetriebnahme, Einsatz und Auftrag gibt es ▶ Starten, ⏸ Pausieren und ▶ Fortsetzen. Beim Pausieren fragt der Dialog „Stunden für heute“. Phasen eines Auftrags werden am Auftrag pausiert. Beim Abschließen, Abbrechen oder Fertigstellen wird der eigene offene Eintrag geschlossen. Der gelbe Hinweis „Laufende Prüfungen“ entfällt (`web/js/vorortui.js`). `status` bleibt unverändert; „pausiert“ ist das eigene Feld `pausiert`.
+- **Zeiten vor Ort:** Tabelle mit Beginn, Ende, Stunden und Techniker in Auftrag (Übersicht, Phase Zeiten) und Prüfung (Kopfdaten), schreibgeschützt in abgeschlossenen Prüfungen und Inbetriebnahmen. Läuft ein Eintrag noch, steht „läuft“; ein am Vortag nicht beendeter Eintrag bleibt mit „Ende fehlt ⚠“ stehen und zählt nicht in die Summe; Fortsetzen legt einen neuen Eintrag für heute an. ✎ korrigiert einen Eintrag (`web/js/vorortui.js`, `web/js/vorort.js`).
+- **Auftrag: Priorität und Frist:** Die vorhandene Priorität (`prioritaet`: Niedrig, Mittel, Hoch) wird als Marke in der Übersicht gezeigt, neu ist die optionale Frist `frist` im Auftragsdialog (`web/js/fach.js`).
+- **Entscheidungen:** Mein Bereich ist die Startseite. Priorität ist das bestehende Feld `prioritaet`, kein zweites Feld. Die Vor-Ort-Einträge liegen je Techniker in `vo_<id>` (ein Feld je Eintrag), damit zwei Techniker am selben Auftrag offline ohne Konflikt arbeiten; Pausieren schließt nur den eigenen offenen Eintrag.
+- Für Mitarbeitende: neue reine Module `web/js/vorort.js` (`pausieren`, `starten`, `zeilen`, `summe`, `laeuftFuer`, `vorgangZiel`), `web/js/meinliste.js`; neue Tests `tests/vorort_test.mjs`, `tests/meinliste_test.mjs`, `tests/browser_mein.py`; 13 bestehende Browsertests an die neue Startseite angepasst (begründet im Pull Request). `web/sw.js` Cache-Liste um die neuen Module ergänzt.
+
 ### Technikerverwaltung (Branch `feature/techniker-verwaltung`)
 Grundlage: Liste vom 14.12.2026, Abschnitt B im Entwurf `docs/superpowers/specs/2026-12-14-liste-14-12-design.md`.
 
