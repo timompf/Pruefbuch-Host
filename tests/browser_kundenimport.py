@@ -37,7 +37,7 @@ with sync_playwright() as p:
     pg.on("pageerror", lambda e: fehler.append("pageerror: " + str(e)))
     pg.goto(URL)
     pg.fill("#f-name", "Anna Admin"); pg.fill("#f-login", "anna"); pg.fill("#f-passwort", "geheim123"); pg.click("text=Einrichten")
-    expect(pg.locator("h1", has_text="Kalender")).to_be_visible()
+    expect(pg.locator("h1", has_text="Mein Bereich")).to_be_visible()
     T = api("anmelden", {"login": "anna", "passwort": "geheim123"})["token"]
     api("benutzer", {"login": "joerg", "name": "Jörg Müller", "rolle": "Techniker", "passwort": "start1234", "kuerzel": "JM"}, T)
     pg.reload(); time.sleep(1.5)
@@ -202,7 +202,7 @@ with sync_playwright() as p:
     ctx2 = b.new_context(viewport={"width": 1500, "height": 950}); p2 = ctx2.new_page()
     p2.on("pageerror", lambda e: fehler.append("pageerror (petra): " + str(e)))
     p2.goto(URL); p2.fill("#f-login", "petra"); p2.fill("#f-passwort", "petra12345"); p2.locator("form button.primaer").click()
-    expect(p2.locator("h1", has_text="Kalender")).to_be_visible(); time.sleep(1)
+    expect(p2.locator("h1", has_text="Mein Bereich")).to_be_visible(); time.sleep(1)
     p2.goto(URL + "/#/"); expect(p2.locator("h1", has_text="Übersicht")).to_be_visible()
     expect(p2.locator('[data-a="kundenImport"]')).to_have_count(0)
     p2.goto(URL + "/#/kundenimport"); expect(p2.locator("#ki-nur-voll")).to_contain_text("nur mit uneingeschränkter Sicht"); expect(p2.locator("#ki-datei")).to_have_count(0)

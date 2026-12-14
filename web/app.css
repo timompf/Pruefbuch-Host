@@ -422,6 +422,7 @@ table.k-ue td[data-l="Intervall"] small{white-space:nowrap}
   .menuefeld{position:fixed;inset:0;z-index:60;background:var(--grund);display:flex;flex-direction:column;justify-content:flex-end;gap:12px;padding:16px 12px max(16px,env(safe-area-inset-bottom))}
   .menuefeld .mf-kopf{margin-bottom:auto;padding:8px 4px;font-size:1.05rem}
   .menuefeld nav{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .menuefeld nav a:first-child{grid-column:1/-1}   /* „Mein Bereich“ (Startseite) über die ganze Breite: 9 Einträge ohne Lücke */
   .menuefeld nav a{display:flex;align-items:center;justify-content:center;min-height:3.5rem;border:1px solid var(--linie);border-radius:var(--radius);background:var(--flaeche);color:var(--text);text-decoration:none;font-weight:600;font-size:1.02rem}
   .menuefeld nav a.aktiv{border-color:var(--akzent);background:var(--akzent-h);color:var(--akzent)}
   .menuefeld .mf-fuss{display:grid;grid-template-columns:1fr 1fr;gap:8px}.menuefeld .mf-fuss .b{min-height:3rem;justify-content:center}
@@ -953,3 +954,9 @@ dialog.planpopup{width:min(1500px,96vw);max-width:96vw}dialog.planpopup .dlg-inh
 .pg-tab .pg-gruppen th{position:static}
 .vo-zeiten tfoot td{background:var(--grund);border-top:2px solid var(--linie)}
 .vo-zeiten tr.fehlerhaft td{background:var(--rot-h)}
+/* Mein Bereich (#/mein, Liste 14.12.2026): Abschnitte als Karten, am PC zweispaltig, am Handy untereinander */
+.mein-raster{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:4px 14px;align-items:start}
+.mein-teil{min-width:0}.mein-teil[data-teil="vorgaenge"]{grid-column:1/-1}
+.mein-kopf{display:flex;align-items:center;justify-content:space-between;gap:8px}.mein-kopf h2{margin:4px 0}
+.mein-liste{list-style:none;margin:0;padding:0}.mein-liste li{padding:7px 0;border-top:1px solid var(--linie);overflow-wrap:anywhere}.mein-liste li:first-child{border-top:0}
+.mein-kunden{display:flex;flex-wrap:wrap;gap:4px 14px}.mein-kunden li{border-top:0;padding:3px 0}
