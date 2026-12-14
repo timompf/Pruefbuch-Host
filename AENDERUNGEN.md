@@ -5,6 +5,11 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Liste vom 14.12.2026 (Branch `fix/korrekturen-14-12`)
+- **Dokumente am Handy (A6):** Bei 390 px Breite läuft keine Dokumentansicht mehr waagerecht über. Breite Tabellen rollen in ihrem Rahmen (`.dok-tabelle` in `dokument.js`), Kopfkacheln und Fuß brechen um, der Editor hält sich an die Spaltenbreite (`app.css`: `.dokeditor`).
+- **„Zurück“ im Dokument (A7):** Führt direkt zur Stelle, von der aus das Dokument geöffnet wurde (Dokumentliste der Anlage, IBN › Dokumentation, Phase eines Auftrags). Links und neue Dokumente tragen `?zurueck=` (`dokumenteditor.js`: `dokLink()`).
+- Für Mitarbeitende: Die Kennung eines Dokuments steht in der Adresse vor einem `?` – Tests lesen sie mit `location.hash.split('/')[2].split('?')[0]` (fünf bestehende Browsertests angepasst).
+
 ## Version 1.13.0 – Liste vom 13.12.2026
 
 Release vom 13.12.2026 (PR #28). Version in `server.py`, „Über“, `LIES MICH.txt` und `web/sw.js` STAND auf 1.13.0.
