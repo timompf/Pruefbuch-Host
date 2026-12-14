@@ -17,7 +17,7 @@ SCHNELL = "--schnell" in ARG
 BREITEN = [int(x) for x in opt("--breiten", "390,1366" if SCHNELL else "390,820,1366").split(",")]
 JE_MUSTER = 1 if SCHNELL else 2
 MAX = int(opt("--max", "200"))
-START = ["#/kalender", "#/termine", "#/", "#/vorgaenge", "#/wiki", "#/listen", "#/statistik", "#/einstellungen", "#/kundenimport"]
+START = ["#/mein", "#/kalender", "#/termine", "#/", "#/vorgaenge", "#/wiki", "#/listen", "#/statistik", "#/einstellungen", "#/kundenimport"]
 
 
 def muster(h):

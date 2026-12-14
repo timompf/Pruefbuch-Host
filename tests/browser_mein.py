@@ -5,11 +5,14 @@ import sys, os, time
 from playwright.sync_api import sync_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ibn_helfer import Lauf, aufbauen, browser, hol, liste, speichere, warte, ok
+from sicherheit_test import req
+import datetime
 
 L = Lauf("Mein Bereich (Paket C)")
 TEIL = sys.argv[1:] or ["alle"]
 teil = lambda t: "alle" in TEIL or t in TEIL
 HEUTE = time.strftime("%Y-%m-%d")
+TAG = lambda n: (datetime.date.today() + datetime.timedelta(days=n)).isoformat()
 offen = {"datum": HEUTE, "von": "00:00", "bis": "", "techniker": "Ada Admin"}   # 00:00: die Dauer bis jetzt ist nie negativ
 U = aufbauen(weitere=(
     {"id": "a2", "art": "anlage", "basis": 0, "felder": {"objekt": "o1", "typ": "BMA", "name": "BMZ Lager", "anr": "4712", "gruppen": [{"id": "g1", "mg": 1, "typ": "auto", "art": "ORM", "text": "Lager", "melder": [{"nr": 1}]}]}},
@@ -152,6 +155,69 @@ try:
             pg.select_option("dialog[open] #f-prioritaet", "Niedrig"); pg.fill("dialog[open] #au-frist", ""); ok(pg); warte(pg, "!document.querySelector('dialog[open]')")
             pg.wait_for_function("!document.querySelector('#au-daten .marke')")
             L.pruefe(hol(pg, "au5")["prioritaet"] == "Niedrig" and "Frist" not in pg.inner_text("#au-daten"), "Niedrig: keine Marke, Frist leer", hol(pg, "au5"))
+        if teil("seite"):
+            # Techniker „Tom Tech“ mit Person (Alias „T. Tech“); seine Daten unter beiden Schreibweisen
+            req(U.host, "/api/benutzer", {"login": "tom", "name": "Tom Tech", "rolle": "Techniker", "passwort": "start12345"}, U.A)
+            tid = [x["id"] for x in req(U.host, "/api/benutzer", None, U.A)[1]["liste"] if x["login"] == "tom"][0]
+            tk = req(U.host, "/api/anmelden", {"login": "tom", "passwort": "start12345"})[1]["token"]
+            req(U.host, "/api/passwort", {"alt": "start12345", "neu": "tomgeheim1"}, tk)
+            U.sync(U.host, U.A,
+                {"id": "pt", "art": "person", "basis": 0, "felder": {"name": "Tom Tech", "aliase": ["T. Tech"], "aktiv": True, "konto": tid}},
+                {"id": "k7", "art": "kunde", "basis": 0, "felder": {"name": "Seitenkunde AG", "nr": "7007", "strasse": "Weg 7", "plz": "30159", "ort": "Hannover"}},
+                {"id": "o7", "art": "objekt", "basis": 0, "felder": {"name": "Seitenobjekt", "kunde": "k7", "strasse": "Weg 7", "plz": "30159", "ort": "Hannover"}},
+                {"id": "a7", "art": "anlage", "basis": 0, "felder": {"objekt": "o7", "kunde": "k7", "typ": "BMA", "bez": "BMZ Seite", "techniker": "T. Tech", "soll": [True] * 4, "intervall": 3, "start": 1, "gruppen": []}},
+                {"id": "k8", "art": "kunde", "basis": 0, "felder": {"name": "Anderer Kunde KG", "nr": "8008", "strasse": "Weg 8", "plz": "30159", "ort": "Hannover"}},
+                {"id": "o8", "art": "objekt", "basis": 0, "felder": {"name": "Anderes Objekt", "kunde": "k8", "strasse": "Weg 8", "plz": "30159", "ort": "Hannover"}},
+                {"id": "a8", "art": "anlage", "basis": 0, "felder": {"objekt": "o8", "kunde": "k8", "typ": "BMA", "bez": "BMZ Andere", "techniker": "Tom Tech", "soll": [True] * 4, "intervall": 3, "start": 1, "gruppen": []}},
+                {"id": "t7", "art": "termin", "basis": 0, "felder": {"anlage": "a7", "datum": TAG(2), "zeit": "09:00", "art": "Wartung", "techniker": "T. Tech", "jahr": int(TAG(2)[:4]), "quartal": (int(TAG(2)[5:7]) + 2) // 3, "erledigt": False}},
+                {"id": "au7", "art": "auftrag", "basis": 0, "felder": {"anlage": "a7", "anlagen": ["a7"], "nummer": "A-77", "titel": "Seitenauftrag", "datum": HEUTE, "status": "offen", "positionen": [], "techniker": "T. Tech", "prioritaet": "Hoch", "frist": TAG(5)}},
+                {"id": "p7", "art": "pruefung", "basis": 0, "felder": {"anlage": "a7", "auftrag": "au7", "art": "Wartung", "jahr": 2026, "quartal": 4, "tage": [HEUTE], "datum": HEUTE, "status": "laufend", "techniker": ["Tom Tech"]}},
+                {"id": "g7", "art": "aufgabe", "basis": 0, "felder": {"auftrag": "au7", "vorgang": "p7", "titel": "Melder tauschen", "frist": TAG(3), "erledigt": False}},
+                {"id": "e7", "art": "einsatz", "basis": 0, "felder": {"anlage": "a7", "art": "stoerung", "titel": "Störung Seite", "datum": HEUTE, "status": "offen", "techniker": "T. Tech", "pausiert": True}},
+                {"id": "e8", "art": "einsatz", "basis": 0, "felder": {"anlage": "a8", "art": "instandsetzung", "titel": "Instandsetzung Andere", "datum": HEUTE, "status": "offen", "techniker": "Tom Tech", "pausiert": False}},
+                {"id": "px", "art": "pruefung", "basis": 0, "felder": {"art": "Wartung", "jahr": 2026, "quartal": 4, "tage": [HEUTE], "datum": HEUTE, "status": "laufend", "techniker": ["T. Tech"]}})
+            pt = b.new_page(viewport={"width": 1300, "height": 900}); pt.fehler = []; pt.on("pageerror", lambda e: pt.fehler.append("pageerror: %s" % e))
+            pt.goto(U.host); pt.fill("#f-login", "tom"); pt.fill("#f-passwort", "tomgeheim1"); pt.click("#anm button.primaer"); pt.wait_for_selector("#haupt")
+            warte(pt, "location.hash === '#/mein'", 5000)
+            L.pruefe(pt.evaluate("location.hash") == "#/mein", "nach der Anmeldung: #/mein", pt.evaluate("location.hash"))
+            L.pruefe([x.strip() for x in pt.locator(".kopf nav a").all_inner_texts()][:1] == ["Mein Bereich"] and pt.locator('.kopf nav a[href="#/kalender"]').count() == 1, "Menü: „Mein Bereich“ zuerst, Kalender bleibt")
+            pt.wait_for_selector('#haupt [data-vg="e7"]')
+            T = pt.evaluate("[...document.querySelectorAll('#haupt [data-teil]')].map(e => e.dataset.teil)")
+            L.pruefe(T == ["termine", "dringend", "vorgaenge", "auftraege", "wartungen", "kunden"], "Abschnitte: Termine, Dringend, Vorgänge, Aufträge, Wartungen, Kunden", T)
+            h2 = [x.strip() for x in pt.locator("#haupt [data-teil] h2").all_inner_texts()]
+            L.pruefe(h2[:1] == ["Meine nächsten Termine"] and "Dringend" in h2[1] and "Meine Kunden" in h2[5], "Überschriften", h2)
+            L.pruefe(pt.locator('[data-teil="termine"] a[href="#/kalender"]').count() >= 1 and "BMZ Seite" in pt.inner_text('[data-teil="termine"]'), "Termin mit Anlage, „alle“ führt in den Kalender", pt.inner_text('[data-teil="termine"]'))
+            L.pruefe("pausiert" in pt.inner_text('[data-vg="e7"]') and "pausiert" not in pt.inner_text('[data-vg="e8"]'), "pausierter Vorgang mit „pausiert“", [pt.inner_text('[data-vg="e7"]'), pt.inner_text('[data-vg="e8"]')])
+            L.pruefe(pt.locator('[data-vg="px"] a[href="#/pruefung/px"]').count() == 1, "verwaiste Prüfung mit Link", pt.inner_html('[data-teil="vorgaenge"]')[:400])
+            d = pt.inner_text('[data-teil="dringend"]')
+            L.pruefe("A-77" in d and "Melder tauschen" in d and "Seitenkunde AG" in d and "BMZ Seite" in d, "Dringend: Auftrag, Aufgabe, überfällige Wartung, Kunde", d)
+            L.pruefe("Seitenkunde AG" in pt.inner_text('[data-teil="kunden"]') and pt.locator('[data-teil="kunden"] a[href="#/kunde/k7"]').count() == 1, "Meine Kunden über den Alias", pt.inner_text('[data-teil="kunden"]'))
+            L.pruefe("A-77" in pt.inner_text('[data-teil="auftraege"]') and "Hoch" in pt.inner_text('[data-teil="auftraege"]'), "Meine Aufträge mit Priorität", pt.inner_text('[data-teil="auftraege"]'))
+            # Filter Stand „pausiert“: laufende verschwinden
+            pt.select_option('[data-c="meStand"]', "pausiert"); pt.wait_for_timeout(300)
+            L.pruefe(pt.locator('[data-vg="e7"]').count() == 1 and pt.locator('[data-vg="e8"]').count() == 0 and pt.locator('[data-vg="px"]').count() == 0, "Filter „pausiert“ blendet laufende aus")
+            pt.select_option('[data-c="meStand"]', "alle"); pt.wait_for_timeout(300)
+            # Suche nach dem Kundennamen; Fokus bleibt im Suchfeld
+            pt.click("#me-suche"); pt.keyboard.type("Anderer Kun", delay=40); pt.wait_for_timeout(600)
+            L.pruefe(pt.locator('[data-vg="e8"]').count() == 1 and pt.locator('[data-vg="e7"]').count() == 0, "Suche nach dem Kundennamen findet ihn", pt.inner_text('[data-teil="vorgaenge"]'))
+            L.pruefe(pt.evaluate("document.activeElement && document.activeElement.id") == "me-suche" and pt.input_value("#me-suche") == "Anderer Kun", "Suchfeld behält den Fokus beim Tippen", pt.evaluate("document.activeElement && document.activeElement.outerHTML.slice(0, 80)"))
+            pt.fill("#me-suche", ""); pt.wait_for_timeout(500)
+            # Klick auf die dringende Aufgabe → Phase
+            pt.locator('[data-teil="dringend"] a', has_text="Melder tauschen").click(); pt.wait_for_timeout(500)
+            L.pruefe(pt.evaluate("location.hash").startswith("#/auftrag/au7/phase-p7"), "Klick auf dringende Aufgabe → #/auftrag/au7/phase-p7", pt.evaluate("location.hash"))
+            # Marke im Kopf führt zu „Mein Bereich“; Aufruf ohne Adresse ebenso
+            pt.locator(".kopf a.marke").click(); warte(pt, "location.hash === '#/mein'", 3000)
+            L.pruefe(pt.evaluate("location.hash") == "#/mein", "„BMA Servicebuch“ im Kopf → #/mein")
+            pt.goto(U.host + "/"); pt.wait_for_selector('#haupt [data-teil="termine"]')
+            L.pruefe(pt.evaluate("location.hash") == "#/mein", "Aufruf ohne Adresse → #/mein", pt.evaluate("location.hash"))
+            pt.goto(U.host + "/#/"); pt.wait_for_selector("#ue-suche")
+            L.pruefe(pt.locator("h1", has_text="Übersicht").count() == 1, "#/ bleibt die Übersicht")
+            # Handy: kein waagerechter Überlauf
+            pt.set_viewport_size({"width": 390, "height": 844}); pt.goto(U.host + "/#/mein"); pt.wait_for_selector('#haupt [data-vg="e7"]'); pt.wait_for_timeout(300)
+            w = pt.evaluate("[document.documentElement.scrollWidth, document.documentElement.clientWidth]")
+            L.pruefe(w[0] <= w[1], "390 px: kein waagerechter Überlauf", w)
+            L.pruefe(not pt.fehler, "Mein Bereich: keine Skriptfehler", pt.fehler)
+            pt.close()
         L.pruefe(not pg.fehler, "keine Skriptfehler", pg.fehler)
         b.close()
 finally:

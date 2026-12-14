@@ -40,6 +40,7 @@ import { qrOeffnen } from './qr.js';
 import { listenAnsicht, kalenderAnsicht, statistikAnsicht, eigenerTermin, berichtWaehlen } from './listen.js';
 import { intervallVon } from './kundenplan.js';
 import { vorgangBeenden } from './vorortui.js';
+import { meinBereichAnsicht } from './meinbereich.js';
 
 const haupt = () => $('#haupt');
 let aktuelleAnsicht = null;
@@ -277,9 +278,9 @@ async function passwortPflicht() {
 A.abmelden = async () => { if (S.offen && !await frage('Abmelden', `${mehrzahl(S.offen, 'Änderung ist', 'Änderungen sind')} noch nicht mit dem Server abgeglichen. Sie bleiben auf diesem Gerät gespeichert und werden nach der nächsten Anmeldung gesendet.`, 'Trotzdem abmelden')) return; await SP.abmelden(); location.hash = ''; anmeldung(); };
 
 // ---------------------------------------------------------------- Rahmen und Navigation
-const MENUE = [['#/kalender', 'Kalender'], ['#/termine', 'Termine'], ['#/', 'Übersicht'], ['#/vorgaenge', 'Vorgänge'], ['#/wiki', 'Wiki'], ['#/listen', 'Listen'], ['#/statistik', 'Statistik'], ['#/einstellungen', 'Einstellungen']];
+const MENUE = [['#/mein', 'Mein Bereich'], ['#/kalender', 'Kalender'], ['#/termine', 'Termine'], ['#/', 'Übersicht'], ['#/vorgaenge', 'Vorgänge'], ['#/wiki', 'Wiki'], ['#/listen', 'Listen'], ['#/statistik', 'Statistik'], ['#/einstellungen', 'Einstellungen']];
 function rahmen() {
-  document.body.innerHTML = `<a class="sprung" href="#haupt">Zum Inhalt</a><header class="kopf"><a class="marke" href="#/kalender">BMA Servicebuch</a>
+  document.body.innerHTML = `<a class="sprung" href="#haupt">Zum Inhalt</a><header class="kopf"><a class="marke" href="#/mein">BMA Servicebuch</a>
     <button type="button" class="b menueknopf" id="menue-knopf" aria-expanded="false" aria-controls="menue-feld" aria-label="Menü" data-a="menueUmschalten">☰<span class="nurpc"> Menü</span></button>
     <nav aria-label="Hauptmenü" id="hauptmenue">${MENUE.map(([h, t]) => `<a href="${h}" data-nav="${h}">${t}</a>`).join('')}</nav>
     <button class="chip" id="chip" data-a="syncJetzt" title="Abgleich mit dem Server"></button>
@@ -369,7 +370,7 @@ function zeigen(still = false) {
 function zeichnen(el, still) {
   const teile = (location.hash.replace(/^#\/?/, '') || '').split('/').map(decodeURIComponent);
   const [seite, id, unter] = teile;
-  if (location.hash === '' || location.hash === '#') { location.replace('#/kalender'); return; }      // Startseite ist der Kalender (seit 1.5.4); #/ bleibt die Übersicht
+  if (location.hash === '' || location.hash === '#') { location.replace('#/mein'); return; }      // Startseite ist „Mein Bereich“ (Liste 14.12.2026, vorher seit 1.5.4 der Kalender); #/ bleibt die Übersicht
   const weiter = { auftraege: '#/vorgaenge/auftraege', einsaetze: '#/vorgaenge/instandsetzung', maengel: '#/listen' };      // alte Lesezeichen (bis 1.5.2)
   if (weiter[seite]) { if (seite === 'maengel') berichtWaehlen('maengel'); location.replace(weiter[seite]); return; }
   if (['einsatz', 'pruefung', 'ibn'].includes(seite) && id) { const v = hol(id), z = v && hol(v.auftrag) ? PH.zielRoute(v) : null;   // nur, wenn der Auftrag hier vorhanden ist (beschränkte Sicht)
@@ -401,6 +402,7 @@ function zeichnen(el, still) {
     else if (seite === 'kundenimport') kundenImportAnsicht(el);
     else if (seite === 'wiki') wikiAnsicht(el, id);
     else if (seite === 'qr') qrOeffnen(el, id);
+    else if (seite === 'mein') meinBereichAnsicht(el);
     else if (seite === 'kalender') kalenderAnsicht(el);
     else if (seite === 'statistik') statistikAnsicht(el);
     else if (seite === 'termine') termineListe(el);
