@@ -27,6 +27,8 @@ export const eigeneGeraetetypen = () => { const l = hol('listen')?.geraetetypen;
 export const markeVon = h => GT.markeVon(h, GERAETETYPEN);
 export const typenFuer = q => GT.typenFuer(GERAETETYPEN, q, eigeneGeraetetypen());
 export const typFinden = t => GT.typFinden(GERAETETYPEN, t, eigeneGeraetetypen());
+/** Geräteverzeichnis (Task D2): [[anz, bez, hersteller, gerätetyp, vds]] mit Typliste, eigenen Typen und Meldertyp-Namen */
+export const geraeteverzeichnis = q => GT.geraeteverzeichnis({ katalog: GERAETETYPEN, eigene: eigeneGeraetetypen(), melderName: melderTypName, ...q });
 // ---------------------------------------------------------------- TAB-Profile und Checklisten (Spec 2026-12-11)
 export let TAB = { profile: [] };
 export async function tabLaden() { try { TAB = await (await fetch('tab.json', { cache: 'no-cache' })).json(); } catch (e) { /* offline ohne Cache: nur Grundlisten */ } return TAB; }

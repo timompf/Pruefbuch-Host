@@ -25,8 +25,9 @@ const ctx = { kopf, unterwiesen: [{ name: 'Herr Meier', funktion: 'Hausmeister' 
 const mg = D.dokumentAusDaten('mgverz', a, entwurf, p, ctx);
 const mgt = mg.bloecke.find(b => b.art === 'tabelle');
 t(mgt && mgt.zeilen.length === 2 && mgt.zeilen[0][0] === '1' && mgt.zeilen[0].includes('2') && mgt.zeilen[1].includes('1'), 'Meldegruppenverzeichnis: je Gruppe eine Zeile mit Anzahl (ohne entfallene)', mgt);
-const ge = D.dokumentAusDaten('geraete', a, entwurf, p, ctx), get = ge.bloecke.filter(b => b.art === 'tabelle');
-t(get.some(b => b.zeilen.some(z => z.includes('Ausgang Nord'))) && get.some(b => b.zeilen.some(z => z.includes('BMZ'))), 'Geräteverzeichnis: Melder und zusätzliche Komponenten', get);
+const ge = D.dokumentAusDaten('geraete', a, entwurf, p, { ...ctx, melderName: k => ({ ORM: 'Optischer Rauchmelder', DKM: 'Druckknopfmelder' })[k] || k }), get = ge.bloecke.filter(b => b.art === 'tabelle');
+t(get.length === 1 && JSON.stringify(get[0].kopf) === JSON.stringify(['Anzahl', 'Bezeichnung', 'Hersteller', 'Gerätetyp', 'VdS-Nummer']), 'Geräteverzeichnis: genau eine Tabelle mit fünf Spalten (ohne MG)', get);
+t(get[0].zeilen.some(z => z.includes('BMZ')) && get[0].zeilen.some(z => z[0] === '1' && z[1] === 'Druckknopfmelder' && z[3] === 'Druckknopfmelder (Typ unbekannt)') && !get[0].zeilen.some(z => z.includes('Ausgang Nord')), 'Geräteverzeichnis: Geräte und Melder zusammengefasst', get);
 const sm = D.dokumentAusDaten('steuermatrix', a, entwurf, p, ctx).bloecke.find(b => b.art === 'tabelle');
 t(sm && sm.zeilen.length === 1 && sm.zeilen[0].includes('Lüftung EG'), 'Steuermatrix: je Steuerung eine Zeile', sm);
 const ip = D.dokumentAusDaten('ibnprotokoll', a, entwurf, p, ctx), ipt = JSON.stringify(ip);

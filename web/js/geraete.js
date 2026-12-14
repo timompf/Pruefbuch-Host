@@ -41,3 +41,34 @@ export function typFinden(katalog, typ, eigene = []) {
   const t = [...(katalog?.typen || []), ...(Array.isArray(eigene) ? eigene : [])].find(x => x && (k(x.typ) === s || (x.artnr && k(x.artnr) === s)));
   return t ? { ...t } : null;
 }
+
+// ---------- Geräteverzeichnis (Task D2)
+const ROLLEN = { modul: ['Modul', 3], steuerung: ['Steuermodul', 3], eingang: ['Eingangsmodul', 3], signalgeber: ['Signalgeber', 4] };
+const KATRANG = { zentrale: 0, fwp: 1 };
+
+/** Geräteverzeichnis als eine Tabelle: [[anz, bez, hersteller, gerätetyp, vds]]. Gleiche Hersteller + Gerätetyp + Bezeichnung werden gezählt.
+ *  Melder (ohne entfallene) aus dem Entwurf: Gerätetyp vom Teilnehmer mit gleicher MG/Nr., sonst „<Meldertyp-Name> (Typ unbekannt)“;
+ *  Module und Signalgeber aus den Teilnehmern; Geräte mit anz; Netzteile mit typ. VdS-Nr. aus der Typliste, wenn leer.
+ *  Reihenfolge: Zentrale, Feuerwehrperipherie, Melder, Module, Signalgeber, Netzteile, Sonstige. melderName: Meldertyp-Schlüssel → Name. */
+export function geraeteverzeichnis({ entwurf = null, geraete = [], netz = [], teilnehmer = [], katalog = null, eigene = [], melderName = x => x } = {}) {
+  const Z = new Map(), TN = Array.isArray(teilnehmer) ? teilnehmer : [];
+  const add = (rang, anz, bez, hersteller, typ, vds) => {
+    const f = typFinden(katalog, typ, eigene), h = String(hersteller || '').trim() || (f ? markeVon(f.marke, katalog) : ''), v = String(vds || '').trim() || f?.vds || '';
+    const b = String(bez || '').trim(), ty = String(typ || '').trim(), key = [k(h), k(ty), k(b)].join('|');
+    const z = Z.get(key); if (z) z.anz += anz; else Z.set(key, { rang, anz, z: [b, h, ty, v] });
+  };
+  for (const g of geraete || []) {
+    if (!g) continue; const f = typFinden(katalog, g.typ, eigene), n = parseInt(g.anz, 10);
+    add(KATRANG[f?.kat] ?? 6, n > 0 ? n : 1, g.bez || f?.bez || g.typ || '', g.hersteller, g.typ, g.vds);
+  }
+  const melder = [];
+  for (const g of Object.values(entwurf?.gruppen || {})) for (const m of Object.values(g.melder || {})) if (m && m.status !== 'entfaellt') melder.push({ mg: g.mg, nr: m.nr, art: m.art || g.art });
+  const tm = new Map(TN.filter(t => t && t.rolle === 'melder').map(t => [t.mg + '/' + t.nr, t]));
+  for (const m of melder) {
+    const name = melderName(m.art) || m.art || 'Melder', t = tm.get(m.mg + '/' + m.nr);
+    if (t?.typ) add(2, 1, name, '', t.typ, ''); else add(2, 1, name, '', `${name} (Typ unbekannt)`, '');
+  }
+  for (const t of TN) { const r = t && ROLLEN[t.rolle]; if (r) add(r[1], 1, r[0], '', t.typ || '', ''); }
+  for (const n of netz || []) if (n) add(5, 1, 'Netzteil', n.hersteller, n.typ, '');
+  return [...Z.values()].map((x, i) => ({ ...x, i })).sort((a, b) => a.rang - b.rang || a.i - b.i).map(x => [String(x.anz), x.z[0], x.z[1], x.z[2], x.z[3]]);
+}
