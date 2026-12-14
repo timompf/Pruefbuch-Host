@@ -56,16 +56,16 @@ export function personenListe(personen, konten, namenMap) {
 export function zusammenfuehrenPlan(zielName, alteNamen, daten) {
   const alt = new Set((alteNamen || []).map(schluessel).filter(Boolean)), plan = [];
   if (!alt.size) return plan;
-  const neu = n => (n !== zielName && alt.has(schluessel(n)) ? zielName : n);
+  const trifft = n => typeof n === 'string' && alt.has(schluessel(n));
   for (const art of ARTEN) for (const d of (daten && daten[art]) || []) {
     const felder = {};
     for (const f of FELDER[art]) {
       const k = feldName(f), v = d[k];
       if (f.endsWith('[]')) {
-        if (!Array.isArray(v)) continue;
-        const r = [...new Set(v.map(n => (typeof n === 'string' ? neu(n.trim()) : n)))];
+        if (!Array.isArray(v) || !v.some(trifft)) continue; // nur Datensätze mit einem alten Namen; andere Werte bleiben unverändert
+        const r = [...new Set(v.map(n => (trifft(n) ? zielName : n)))];
         if (r.length !== v.length || r.some((n, i) => n !== v[i])) felder[k] = r;
-      } else if (typeof v === 'string' && neu(v.trim()) !== v) felder[k] = neu(v.trim());
+      } else if (trifft(v) && v !== zielName) felder[k] = zielName;
     }
     if (Object.keys(felder).length) plan.push({ art, id: d.id, felder });
   }

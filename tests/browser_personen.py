@@ -3,6 +3,7 @@ Aufruf: python tests/browser_personen.py [personen_import|techniker]"""
 import sys, os, re, time
 from playwright.sync_api import sync_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from sicherheit_test import req
 from ibn_helfer import Lauf, aufbauen, browser, hol, liste, speichere, warte, ok, expect, HIER
 
 L = Lauf("Technikerverwaltung")
@@ -63,6 +64,44 @@ try:
             speichere(pg, "person", None, {"name": "ADMIN ADA", "aliase": [], "aktiv": True})
             F = pg.evaluate("async () => (await import('./js/fach.js')).technikerListe().map(x => x.name)")
             L.pruefe(sum(1 for n in F if re.sub(r"\W", "", n.lower()) in ("adaadmin", "adminada")) == 1, "gleicher Schlüssel erscheint einmal (Konto gewinnt)", F)
+        if teil("techniker"):
+            speichere(pg, "anlage", "a1", {"techniker": "MÜLLER HANS"})
+            speichere(pg, "termin", None, {"anlage": "a1", "techniker": "Hans Müller", "jahr": 2026, "quartal": 4})
+            pg.goto(U.host + "/#/einstellungen/techniker"); pg.wait_for_selector("table.k-techniker")
+            zeilen = lambda: pg.locator("table.k-techniker tbody tr")
+            warte(pg, "document.querySelectorAll('table.k-techniker tbody tr .marke').length >= 2", 8000)
+            m = pg.locator("table.k-techniker tbody tr", has_text="vermutlich dieselbe Person")
+            L.pruefe(m.count() == 2 and "MÜLLER HANS" in m.all_inner_texts()[0] + m.all_inner_texts()[1] and "Hans Müller" in m.all_inner_texts()[0] + m.all_inner_texts()[1], "beide Schreibweisen tragen die Marke „vermutlich dieselbe Person“", m.all_inner_texts())
+            L.pruefe(zeilen().filter(has_text="Ada Admin").count() == 1, "Konto „Ada Admin“ steht in der Liste")
+            # Zusammenführen auf „Hans Müller“
+            pg.locator('[data-pe][aria-label="MÜLLER HANS auswählen"]').check()
+            pg.locator('[data-pe][aria-label="Hans Müller auswählen"]').check()
+            pg.locator('[data-a="peZusammen"]').click(); pg.wait_for_selector("dialog[open] select")
+            pg.locator("dialog[open] select").select_option(label="Hans Müller"); ok(pg)
+            pg.wait_for_selector("dialog[open]:has-text('Datensätze werden geändert')")
+            L.pruefe("1 Datensätze werden geändert" in pg.inner_text("dialog[open]") or "2 Datensätze werden geändert" in pg.inner_text("dialog[open]"), "Vorschau nennt die Zahl der Datensätze", pg.inner_text("dialog[open]"))
+            ok(pg)
+            warte(pg, "document.querySelectorAll('table.k-techniker tbody tr .marke').length === 0", 8000)
+            L.pruefe(hol(pg, "a1").get("techniker") == "Hans Müller", "Anlage a1 hat jetzt „Hans Müller“", hol(pg, "a1").get("techniker"))
+            P = personen(pg)
+            L.pruefe(len(P) == 1 and P[0]["name"] == "Hans Müller" and "MÜLLER HANS" in P[0].get("aliase", []), "Person „Hans Müller“ mit Alias „MÜLLER HANS“", P)
+            # Konto zuordnen
+            zeilen().filter(has_text="Hans Müller").locator('[data-a="peBearb"]').click(); pg.wait_for_selector("dialog[open] #f-konto")
+            pg.locator("dialog[open] #f-konto").select_option(label="Ada Admin (admin)"); ok(pg)
+            warte(pg, "[...document.querySelectorAll('table.k-techniker tbody tr')].some(r => r.innerText.includes('Hans Müller') && r.innerText.includes('Ada Admin'))", 8000)
+            L.pruefe(zeilen().filter(has_text="Hans Müller").locator("td").nth(3).inner_text().strip() == "Ada Admin", "Spalte Konto zeigt „Ada Admin“")
+            # Neuer Techniker
+            pg.locator('[data-a="peNeu"]').click(); pg.wait_for_selector("dialog[open] #f-name"); pg.fill("dialog[open] #f-name", "Neu Mann"); ok(pg)
+            warte(pg, "[...document.querySelectorAll('table.k-techniker tbody tr')].some(r => r.innerText.includes('Neu Mann'))", 8000)
+            L.pruefe(any(x["name"] == "Neu Mann" for x in personen(pg)), "Techniker per ＋ angelegt")
+            # Techniker ohne Reiter
+            t = req(U.host, "/api/benutzer", {"login": "tom", "name": "Tom Tech", "rolle": "Techniker", "passwort": "start12345"}, U.tok["admin"])
+            tk = req(U.host, "/api/anmelden", {"login": "tom", "passwort": "start12345"})[1]["token"]
+            req(U.host, "/api/passwort", {"alt": "start12345", "neu": "tomgeheim1"}, tk)
+            pg2 = b.new_page(viewport={"width": 1300, "height": 900}); pg2.goto(U.host)
+            pg2.fill("#f-login", "tom"); pg2.fill("#f-passwort", "tomgeheim1"); pg2.click("#anm button.primaer"); pg2.wait_for_selector("#haupt")
+            pg2.goto(U.host + "/#/einstellungen/"); pg2.wait_for_selector(".seitenmenue")
+            L.pruefe(pg2.locator('.seitenmenue a[href="#/einstellungen/techniker"]').count() == 0 and pg2.locator('.seitenmenue a[href="#/einstellungen/abgleich"]').count() == 1, "als Techniker fehlt der Reiter „Techniker“")
         L.pruefe(not pg.fehler, "keine Skriptfehler", pg.fehler)
         b.close()
 finally:
