@@ -93,6 +93,22 @@ try:
             pg.goto(U.host + "/#/dokument/" + wid); wende(); pg.wait_for_timeout(200)
             m = pg.evaluate(MESS)
             L.pruefe(m[0] <= 390 and m[1] <= m[2] and m[3] == 0, "breite Tabelle: kein Überlauf der Seite, Tabellen rollen im Rahmen", m)
+            # alle übrigen Arten aus ARTEN: Dokument aus Beispieldaten (dokumentAusDaten) anlegen und gleich messen
+            REST = ["steuermatrix", "schallmessung", "uebergabe", "unterweisung", "abnahme", "maengelbericht"]
+            ids = pg.evaluate("""async arten => {
+              const D = await import('./js/dokument.js'), S = await import('./js/speicher.js'), F = await import('./js/fach.js'), E = await import('./js/dokumenteditor.js');
+              const a = S.hol('a1'), lang = 'Sehr langer Text im Feld ohne Leerzeichen-Umbruch-Test-Testtest', out = {};
+              const ctx = { steuer: [{ gruppe: 'Aufzug ' + lang, art: 'Aufzug', anz: '2', durch: 'MG 1 ' + lang }], messpunkte: [1, 2].map(n => ({ art: 'schall', nr: n, ort: lang, etage: 'EG', bereich: 'Flur', ruhe: 40, alarm: 70 })),
+                schallpunkte: [['Punkt', 'ok', lang]], maengel: [{ id: 'm1', anlage: 'a1', text: lang, status: 'offen' }], ibnMaengel: [], abnahme: { datum: '2026-12-01', svName: lang, maengel: [] }, unterweisung: { datum: '2026-12-01', unterweisender: lang, punkte: [{ gruppe: 'Gruppe', punkte: [lang] }], personen: [{ name: lang, funktion: lang, telefon: '0511 123456789' }] }, uebergabe: {}, kopf: {} };
+              for (const art of arten) { try { const d = D.dokumentAusDaten(art, a, null, { datum: '2026-12-01' }, ctx); out[art] = S.speichere('dokument', null, { anlage: 'a1', pruefung: '', ...d, zeit: '2026-12-14T10:00:00', von: 't' }); } catch (e) { out[art] = 'FEHLER ' + e.message; } }
+              return out; }""", REST)
+            for art in REST:
+                L.pruefe(not str(ids[art]).startswith("FEHLER"), "%s: Dokument aus Beispieldaten erzeugt" % art, ids[art])
+                if str(ids[art]).startswith("FEHLER"): continue
+                pg.goto(U.host + "/#/dokument/" + ids[art]); wende(); pg.wait_for_timeout(200)
+                m = pg.evaluate(MESS)
+                L.pruefe(m[0] <= 390 and m[1] <= m[2] and m[3] == 0, "%s: bei 390 px kein Überlauf der Seite, Tabellen im rollbaren Rahmen" % art, m)
+            pg.goto(U.host + "/#/dokument/" + wid); wende(); pg.wait_for_timeout(200)
             kf = pg.evaluate("() => { const D = document.querySelector('#dk-vorschau').contentDocument; return [...D.querySelectorAll('header.dokkopf .kachel')].map(k => k.getBoundingClientRect().right <= D.documentElement.clientWidth + 1); }")
             L.pruefe(kf and all(kf), "Kopfkacheln bleiben im Bild", kf)
             # A7 – Zurück: Dokumentliste der Anlage

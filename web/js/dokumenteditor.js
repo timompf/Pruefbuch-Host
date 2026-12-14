@@ -19,7 +19,8 @@ export function ringDaten(a, p = null, entwurf = null) {
   return teilnehmerQuelle({ ibn: tnVon(p), anlage: a.teilnehmer || [], frueher, gruppen: entwurf ? Object.values(entwurf.gruppen || {}) : a.gruppen || [] });
 }
 /** Adresse eines Dokuments mit Herkunft (?zurueck=): „Zurück“ führt zur Stelle, von der aus geöffnet wurde. Aus einem Dokument heraus (Neuer Stand) bleibt dessen Herkunft. */
-export function dokLink(id, hash = decodeURIComponent(location.hash)) {
+export function dokLink(id, hash = location.hash) {
+  try { hash = decodeURIComponent(hash); } catch (e) { /* fehlerhaftes % in der Adresse: unverändert lassen */ }
   const m = /^#\/dokument\/[^?]*\?(.*)$/.exec(hash);
   const von = m ? new URLSearchParams(m[1]).get('zurueck') || '' : hash;
   return `#/dokument/${id}${/^#\/(anlage|ibn|pruefung|auftrag)\//.test(von) ? '?zurueck=' + encodeURIComponent(von) : ''}`;
