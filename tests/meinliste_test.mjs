@@ -87,7 +87,14 @@ t(JSON.stringify(ids(F(V, { stand: 'pausiert' })).sort()) === '["p1","u3"]', 'fi
 t(ids(F(V, { suche: 'schmidt' })).includes('p1') && ids(F(V, { suche: 'schmidt' })).includes('u1') && !ids(F(V, { suche: 'schmidt' })).includes('e1'), 'filtern: Suche im Kundennamen', ids(F(V, { suche: 'schmidt' })));
 t(F(V, { suche: 'SCHMIDT halle' }).every(x => x.id === 'p1') && F(V, { suche: 'SCHMIDT halle' }).length === 1, 'filtern: Suche ohne Groß/Klein, alle Wörter');
 t(F(V, { art: 'einsatz' }).length === 1 && F(V, {}).length === V.length && F(V, { stand: 'alle', art: '' }).length === V.length && F(V).length === V.length, 'filtern: Art, ohne Filter');
-t(F(V, { stand: 'laufend' }).every(x => x.stand === 'laufend') && F(V, { stand: 'laufend' }).length === V.length - 2, 'filtern: laufend');
+t(F(V, { stand: 'laufend' }).every(x => x.stand === 'laufend') && F(V, { stand: 'laufend' }).length === V.filter(x => x.stand === 'laufend').length && F(V, { stand: 'laufend' }).length < V.length - 2, 'filtern: laufend (ohne pausierte und offene)');
+// Abschluss-Review C: Auftrag ohne Vor-Ort-Eintrag und nicht pausiert = „offen“ (noch nie gestartet); mit Eintrag „laufend“
+t(V.find(x => x.id === 'u1').stand === 'offen', 'Auftrag ohne vo_ und nicht pausiert: offen', V.find(x => x.id === 'u1'));
+t(F(V, { stand: 'offen' }).length > 0 && F(V, { stand: 'offen' }).every(x => x.stand === 'offen' && x.art === 'auftrag') && ids(F(V, { stand: 'offen' })).includes('u1') && !ids(F(V, { stand: 'laufend' })).includes('u1'), 'filtern: offen', ids(F(V, { stand: 'offen' })));
+const d5 = { ...daten, auftrag: [{ id: 'uv', nummer: 'A-V', techniker: 'Hans Müller', vo_1: { datum: '2026-12-13', von: '08:00', bis: '12:00', techniker: 'Hans Müller' }, pausiert: false }, { id: 'uo', nummer: 'A-O', techniker: 'Hans Müller', pausiert: false }, { id: 'uq', nummer: 'A-Q', techniker: 'Hans Müller', pausiert: true }],
+  pruefung: [{ id: 'pq', anlage: 'a1', status: 'laufend', techniker: ['Hans Müller'], auftrag: 'uo' }], einsatz: [] };
+const V5 = M.meineDaten({ ...eing, daten: d5 }).vorgaenge, st5 = id => V5.find(x => x.id === id)?.stand;
+t(st5('uv') === 'laufend' && st5('uo') === 'offen' && st5('uq') === 'pausiert' && st5('pq') === 'laufend', 'Stand Auftrag: mit Eintrag laufend, ohne offen, pausiert; laufende Phase bleibt laufend', V5.map(x => [x.id, x.stand]));
 // auftragFertig als Parameter, interne Aufträge, Phase macht fremden Auftrag zu meinem
 const d2 = { ...daten, auftrag: [...daten.auftrag, { id: 'u9', nummer: 'A-9', titel: 'Erledigt', techniker: 'Hans Müller', status: 'Erledigt', prioritaet: 'Hoch' }, { id: 'u10', nummer: 'A-10', titel: 'Intern', techniker: 'Hans Müller', intern: true, prioritaet: 'Hoch' }, { id: 'u11', nummer: 'A-11', titel: 'Fremd mit meiner Phase', techniker: 'Eva Alt' }],
   einsatz: [...daten.einsatz, { id: 'e9', anlage: 'a4', status: 'offen', techniker: 'Hans Müller', auftrag: 'u10' }], pruefung: [...daten.pruefung, { id: 'p9', anlage: 'a1', status: 'abgeschlossen', techniker: ['Hans Müller'], auftrag: 'u11' }] };

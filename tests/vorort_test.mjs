@@ -100,4 +100,19 @@ t(lf.pausiert === true && !V.laeuftFuer(lf, 'A Eins', '2026-12-14') && V.laeuftF
 t(!V.laeuftFuer(lf, 'B Zwei', '2026-12-15'), 'offener Eintrag vom Vortag läuft nicht');
 t(V.laeuftFuer(lf, 'zwei b', '2026-12-14', gl) && !V.laeuftFuer(lf, 'zwei b', '2026-12-14'), 'laeuftFuer mit gleich');
 t(!V.laeuftFuer(null, 'A', '2026-12-14') && !V.laeuftFuer({}, 'A', '2026-12-14'), 'laeuftFuer leer');
+// Abschluss-Review C: Starten beim Anlegen nur für eigene Vorgänge; Starten am Auftrag trägt heute in meine laufenden Prüfungsphasen ein
+const ich = n => ['hans müller', 'h. müller'].includes(String(n || '').trim().toLowerCase());
+t(V.istMeinVorgang({ techniker: 'Hans Müller' }, ich) && V.istMeinVorgang({ techniker: ['Eva Alt', 'h. Müller'] }, ich), 'istMeinVorgang: Name bzw. ein Name der Liste');
+t(!V.istMeinVorgang({ techniker: 'Eva Alt' }, ich) && !V.istMeinVorgang({ techniker: ['Eva Alt'] }, ich) && !V.istMeinVorgang({}, ich) && !V.istMeinVorgang(null, ich) && !V.istMeinVorgang({ techniker: '' }, ich), 'istMeinVorgang: fremd, leer');
+const PR = [
+  { id: 'p1', auftrag: 'au', status: 'laufend', techniker: ['Hans Müller'], tage: ['2026-12-10'] },
+  { id: 'p2', auftrag: 'au', status: 'laufend', techniker: ['Eva Alt'], tage: [] },
+  { id: 'p3', auftrag: 'au', status: 'abgeschlossen', techniker: ['Hans Müller'], tage: ['2026-12-01'] },
+  { id: 'p4', auftrag: 'anderer', status: 'laufend', techniker: ['Hans Müller'], tage: [] },
+  { id: 'p5', auftrag: 'au', status: 'laufend', techniker: ['h. müller'], tage: ['2026-12-14'] },
+  { id: 'p6', auftrag: 'au', status: 'laufend', techniker: ['Hans Müller'], tage: ['2026-12-20', '2026-12-01'] },
+];
+const TN = V.tageNachtragen(PR, 'au', '2026-12-14', ich);
+t(JSON.stringify(TN) === JSON.stringify([{ id: 'p1', tage: ['2026-12-10', '2026-12-14'] }, { id: 'p6', tage: ['2026-12-01', '2026-12-14', '2026-12-20'] }]), 'tageNachtragen: nur meine laufenden Phasen des Auftrags, ohne doppelte, sortiert', TN);
+t(V.tageNachtragen(null, 'au', '2026-12-14', ich).length === 0 && V.tageNachtragen(PR, '', '2026-12-14', ich).length === 0, 'tageNachtragen: leer');
 console.log(`vorort_test: ${ok} bestanden, ${nok} Fehler`); process.exit(nok ? 1 : 0);

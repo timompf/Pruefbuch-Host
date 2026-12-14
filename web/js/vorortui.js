@@ -11,6 +11,8 @@ import * as BU from './buchung.js';
 const gleich = (a, b) => PE.schluessel(a) === PE.schluessel(b);
 const jetzt = () => { const d = new Date(), p = n => String(n).padStart(2, '0'); return `${heute()}T${p(d.getHours())}:${p(d.getMinutes())}`; };
 const techniker = () => S.benutzer?.name || '';
+/** „mein“ = Name gehört zu meinen Namen (Konto, Personen, Aliase; personen.js) */
+const istMeinName = () => { const n = PE.meineNamen(S.benutzer, liste('person')); return name => PE.istMein(name, n); };
 
 /** Ziel (Datenart und Kennung) eines Vorgangs; fehlt der Auftrag auf diesem Gerät (beschränkte Sicht), der Vorgang selbst */
 export function ziel(quelle, id) {
@@ -36,9 +38,12 @@ export function vorgangStarten(quelle, id) {
   speichere(z.art, z.id, V.starten(hol(z.id), { jetzt: jetzt(), techniker: techniker(), neueId: uid() }, gleich));
   const v = hol(id);
   if (quelle === 'pruefung' && v && v.status === 'laufend' && !(v.tage || []).includes(heute())) speichere('pruefung', id, { tage: [...(v.tage || []), heute()].sort() });   // wie „＋ Tag“
+  // am Auftrag: heute auch in „tage“ meiner übrigen laufenden Prüfungsphasen dieses Auftrags
+  if (z.art === 'auftrag') for (const x of V.tageNachtragen(liste('pruefung'), z.id, heute(), istMeinName())) speichere('pruefung', x.id, { tage: x.tage });
 }
-/** Starten beim Anlegen eines Vorgangs, wenn er für heute angelegt wird (nachträglich erfasste Vorgänge bekommen keinen Vor-Ort-Eintrag) */
-export function startenBeimAnlegen(quelle, id, datum) { if (id && datum === heute()) vorgangStarten(quelle, id); }
+/** Starten beim Anlegen eines Vorgangs: nur wenn er für heute und für mich angelegt wird (Techniker gehört zu meinen Namen).
+ *  Nachträglich erfasste Vorgänge und Vorgänge für andere Techniker (Büro legt an) bekommen keinen Vor-Ort-Eintrag in meinem Namen. */
+export function startenBeimAnlegen(quelle, id, datum) { if (id && datum === heute() && V.istMeinVorgang(hol(id), istMeinName())) vorgangStarten(quelle, id); }
 
 /** Beim Abschließen/Abbrechen eines eigenständigen Vorgangs bzw. Fertigstellen eines Auftrags: offenen Eintrag des eigenen Technikers
  *  von heute schließen (wie Pausieren, ohne Stundendialog). Ist das Ziel ein Auftrag, bleibt sein Eintrag beim Ende einer Phase offen. */
