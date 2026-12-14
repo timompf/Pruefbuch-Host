@@ -78,6 +78,8 @@ const schalter = (id, aktion, an, inhalt, titel = '', extra = '') => `<button ty
 const schalten = (el, an) => { el.classList.toggle('an', an); el.setAttribute('aria-checked', an ? 'true' : 'false'); return an; };
 /** Plan-Editor: Seite mit SVG-Ebene; o.springeZu = Melderschlüssel (Marker hervorheben) */
 export async function planAnsicht(el, planId, o = {}) {
+  // vor dem Aufbau des Rahmens messen (er leert die Ansicht): Rollstand und Höhe der Planfläche, damit das Neuzeichnen nicht springt (Liste 14.12.2026)
+  const vorFl = $('#pl-flaeche'), vorHoehe = vorFl && vorFl.dataset.plan === planId && vorFl.dataset.seite === String(ZUSTAND.seite) ? Math.round(vorFl.getBoundingClientRect().height) : 0, vorY = window.scrollY;
   const p = hol(planId);
   if (!p) { el.innerHTML = '<h1>Plan nicht gefunden</h1>'; return; }
   const H = RA.herkunft(o.zurueck, { anlage: p.anlage, reiter: 'plaene' }), HT = o.rahmen ? 'h2' : 'h1'; if (o.rahmen) el = o.rahmen(H);
@@ -94,8 +96,6 @@ export async function planAnsicht(el, planId, o = {}) {
   SICHT = { plan: planId, ids: sicht.map(m => m.id), ebenen: EB.filter(e => !ZUSTAND.aus.has(e.id)).map(e => e.id) };
   FARBEN = Object.fromEntries(P.ebenenVon(p).map(e => [e.id, e]));
   DOPPELT = ZUSTAND.adrHinweis ? P.doppelteAdr(adrGruppe(p.anlage)) : new Set();
-  // Neu zeichnen ohne Sprung (Liste 14.12.2026): Rollstand und Höhe der Planfläche merken, danach wiederherstellen
-  const vorFl = el.querySelector?.('#pl-flaeche'), vorHoehe = vorFl && vorFl.dataset.plan === planId ? Math.round(vorFl.getBoundingClientRect().height) : 0, vorY = window.scrollY;
   el.innerHTML = `${o.rahmen ? '' : `<p class="pfad"><a href="#/">Übersicht</a> › <a href="${esc(H.zurueck)}">${a ? esc(F.anlageTitel(a)) : 'Anlage'}</a> › Plan</p>`}
     <div class="titelzeile editorkopf"><${HT}><a class="b klein zurueck" href="${esc(H.zurueck)}" data-zurueck title="Zurück (Alt + ←)">← Zurück</a> ${esc(p.name)} ${p.gesperrt ? '<span class="marke grau">Planstand (nicht bearbeitbar)</span>' : ''}</${HT}><div class="knopfreihe">${p.kopieVon ? '' : `<button class="b klein" data-a="plAblegen" data-plan="${esc(planId)}" title="Den Plan, wie er gerade zu sehen ist, als PDF unter Dokumente › Dateien und als Planstand ablegen">Unter Dokumente ablegen …</button>`}${n > 1 ? `<button class="b" data-a="plSeite" data-d="-1" ${ZUSTAND.seite <= 1 ? 'disabled' : ''}>‹</button><span>Seite ${ZUSTAND.seite} / ${n}</span><button class="b" data-a="plSeite" data-d="1" ${ZUSTAND.seite >= n ? 'disabled' : ''}>›</button>` : ''}</div></div>
     <div class="planleiste"><b class="pl-gruppe">Ansicht</b><div class="werkzeug planwerkzeug" id="pl-ansicht">
@@ -124,11 +124,11 @@ export async function planAnsicht(el, planId, o = {}) {
       <div class="pv-zeile"><span class="pv-name">Messung</span><div class="pv-felder"><label class="pw-feld">Messart <select id="pl-vmart" data-c="plVorM" data-k="art">${Object.entries(P.MESSARTEN).map(([k, t]) => `<option value="${k}" ${ZUSTAND.vorM.art === k ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
         ${schalter('pl-vmdirekt', 'plVorMSchalter', ZUSTAND.vorM.direkt, 'ohne Rückfrage setzen', 'Aus: Beim Setzen fragt ein Fenster nach Ort und Messwerten. An: Antippen setzt den Messpunkt sofort mit der nächsten Nummer.', 'data-k="direkt"')}</div></div>
       <small class="mut pw-breit" id="pl-vmhin">${messPid(p.anlage) ? 'Die Messpunkte stehen auch in der Messliste der laufenden Inbetriebnahme (Reiter Schallmessung).' : 'Ohne laufende Inbetriebnahme bleiben die Messwerte am Marker.'}</small></div></details></div>` : ''}</div>
-    <div class="planflaeche" id="pl-flaeche" data-plan="${esc(planId)}"${vorHoehe ? ` style="min-height:${vorHoehe}px"` : ''}><div class="planinhalt" id="pl-inhalt" style="width:${ZUSTAND.zoom * 100}%"><img id="pl-bild" alt="Plan" draggable="false" style="opacity:${(100 - ZUSTAND.dunkel) / 100}"><svg id="pl-svg" viewBox="0 0 1000 ${Math.round(1000 * ZUSTAND.r)}">${sicht.map(m => markerSvg(m, m === ziel, geprueft)).join('')}</svg></div></div>
+    <div class="planflaeche" id="pl-flaeche" data-plan="${esc(planId)}" data-seite="${ZUSTAND.seite}"${vorHoehe ? ` style="min-height:${vorHoehe}px"` : ''}><div class="planinhalt" id="pl-inhalt" style="width:${ZUSTAND.zoom * 100}%"><img id="pl-bild" alt="Plan" draggable="false" style="opacity:${(100 - ZUSTAND.dunkel) / 100}"><svg id="pl-svg" viewBox="0 0 1000 ${Math.round(1000 * ZUSTAND.r)}">${sicht.map(m => markerSvg(m, m === ziel, geprueft)).join('')}</svg></div></div>
     <p class="mut klein">${sicht.length} von ${M.length} Markern sichtbar. ${ed ? 'Marker antippen für Details, ziehen zum Verschieben.' : ''} Zoomen: ＋/−, zwei Finger oder Strg + Mausrad; verschieben durch Ziehen auf dem Plan.</p>
     ${notizListe(sicht)}${p.kopieVon ? '' : messTabelleHtml({ anlage: p.anlage, pruefung: messPid(p.anlage), plan: planId })}${p.kopieVon ? '' : geraeteHtml(planId, ZUSTAND.zeigen, ed)}`;
   const sid = (p.seiten || [])[ZUSTAND.seite - 1];
-  const bildSetzen = u => { const i = $('#pl-bild'); if (!i) return; i.onload = () => { const r = i.naturalHeight / i.naturalWidth; if (r > 0 && Math.abs(r - ZUSTAND.r) > 0.001) { ZUSTAND.r = r; UI.neuZeichnen(); } }; i.src = u; };
+  const bildSetzen = u => { const i = $('#pl-bild'); if (!i) return; i.onload = () => { const fl2 = $('#pl-flaeche'); if (fl2) fl2.style.minHeight = ''; const r = i.naturalHeight / i.naturalWidth; if (r > 0 && Math.abs(r - ZUSTAND.r) > 0.001) { ZUSTAND.r = r; UI.neuZeichnen(); } }; i.src = u; };
   if (sid && BILDURL.has(sid)) bildSetzen(BILDURL.get(sid));   // schon geladen: sofort, kein Flackern
   else if (sid) dateiUrl(sid).then(u => { BILDURL.set(sid, u); bildSetzen(u); }).catch(() => { const i = $('#pl-bild'); if (i) i.alt = 'Seite nicht verfügbar (offline)'; });
   if (vorY && window.scrollY !== vorY) window.scrollTo(0, vorY);

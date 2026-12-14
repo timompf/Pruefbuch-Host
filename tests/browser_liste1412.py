@@ -28,7 +28,11 @@ try:
             y0 = pg.evaluate("scrollY"); h0 = pg.evaluate("document.querySelector('#pl-flaeche').getBoundingClientRect().height")
             L.pruefe(abs(y0 - 400) <= 2, "Ausgangslage: Fenster auf 400 gerollt", y0)
             for sel in ("#pl-ungeprueft", "#pl-z-typ", "#pl-adrhinweis"):
-                pg.evaluate("s => document.querySelector(s).click()", sel); pg.wait_for_timeout(500)   # click() rollt nicht von selbst (Playwright würde die Schaltfläche erst ins Bild rollen)
+                # Zwischenzustand: Klick und Messung im selben Zug, bevor das Bild neu geladen ist
+                z = pg.evaluate("s => { document.querySelector(s).click(); const f = document.querySelector('#pl-flaeche'); return [scrollY, f.getBoundingClientRect().height, !!document.querySelector('#pl-bild').getAttribute('src')]; }", sel)
+                L.pruefe(z[2], "%s: Bild hat sofort ein src" % sel, z)
+                L.pruefe(abs(z[0] - 400) <= 2 and abs(z[1] - h0) <= 2, "%s: sofort nach dem Klick weder Sprung noch eingefallene Planfläche" % sel, [z[0], z[1], h0])
+                pg.wait_for_timeout(500)
                 y = pg.evaluate("scrollY"); h = pg.evaluate("document.querySelector('#pl-flaeche').getBoundingClientRect().height")
                 L.pruefe(abs(y - 400) <= 2, "%s: Fenster springt nicht" % sel, y)
                 L.pruefe(abs(h - h0) <= 2, "%s: Höhe der Planfläche bleibt" % sel, [h0, h])
