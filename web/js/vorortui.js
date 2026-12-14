@@ -17,8 +17,9 @@ export function ziel(quelle, id) {
   const v = hol(id), z = v && V.vorgangZiel({ ...v, quelle, id });
   return z && hol(z.id) ? z : v ? { art: quelle, id } : null;
 }
-/** Läuft der Vorgang (nicht pausiert)? Ohne Eintrag und ohne Feld „pausiert“ gilt er als noch nicht gestartet. */
-const laeuft = r => r.pausiert === false || (r.pausiert == null && V.eintraege(r).length > 0);
+/** Läuft der Vorgang aus Sicht des angemeldeten Technikers? = eigener offener Eintrag von heute.
+ *  Das gemeinsame Feld „pausiert“ (für Filter in „Mein Bereich“) entscheidet den Knopf nicht: pausiert A, läuft er für B weiter. */
+const laeuft = r => V.laeuftFuer(r, techniker(), heute(), gleich);
 
 /** Schaltfläche im Kopf: „⏸ Pausieren“ bzw. „▶ Fortsetzen“ (noch nie gestartet: „▶ Starten“) */
 export function voKnopf(quelle, id) {
@@ -34,11 +35,18 @@ export function vorgangStarten(quelle, id) {
   const z = ziel(quelle, id); if (!z) return;
   speichere(z.art, z.id, V.starten(hol(z.id), { jetzt: jetzt(), techniker: techniker(), neueId: uid() }, gleich));
   const v = hol(id);
-  if (quelle === 'pruefung' && v && !(v.tage || []).includes(heute())) speichere('pruefung', id, { tage: [...(v.tage || []), heute()].sort() });   // wie „＋ Tag“
+  if (quelle === 'pruefung' && v && v.status === 'laufend' && !(v.tage || []).includes(heute())) speichere('pruefung', id, { tage: [...(v.tage || []), heute()].sort() });   // wie „＋ Tag“
 }
 /** Starten beim Anlegen eines Vorgangs, wenn er für heute angelegt wird (nachträglich erfasste Vorgänge bekommen keinen Vor-Ort-Eintrag) */
 export function startenBeimAnlegen(quelle, id, datum) { if (id && datum === heute()) vorgangStarten(quelle, id); }
 
+/** Beim Abschließen/Abbrechen eines eigenständigen Vorgangs bzw. Fertigstellen eines Auftrags: offenen Eintrag des eigenen Technikers
+ *  von heute schließen (wie Pausieren, ohne Stundendialog). Ist das Ziel ein Auftrag, bleibt sein Eintrag beim Ende einer Phase offen. */
+export function vorgangBeenden(quelle, id) {
+  const z = ziel(quelle, id); if (!z || z.art !== quelle || z.id !== id) return;
+  const r = hol(id); if (!r || !laeuft(r)) return;
+  speichere(quelle, id, V.pausieren(r, { jetzt: jetzt(), techniker: techniker() }, gleich));
+}
 /** Pausieren: schließt den offenen Eintrag des eigenen Technikers von heute. Am Auftrag: fehlen für heute Stunden, fragt ein Dialog. */
 export async function vorgangPausieren(quelle, id) {
   const z = ziel(quelle, id); if (!z) return;

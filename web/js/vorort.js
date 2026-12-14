@@ -64,3 +64,5 @@ export function vorgangZiel(v) {
   if (v.quelle !== 'auftrag' && v.auftrag) return { art: 'auftrag', id: v.auftrag };
   return { art: v.quelle, id: v.id };
 }
+/** Läuft der Vorgang für diesen Techniker? = er hat heute („datum“) einen offenen Eintrag. Das gemeinsame Feld „pausiert“ zählt hier nicht. */
+export const laeuftFuer = (v, techniker, datum, gleich = GLEICH) => !!offenHeute(v, datum, techniker, gleich);

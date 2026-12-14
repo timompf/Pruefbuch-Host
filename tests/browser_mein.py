@@ -14,6 +14,8 @@ U = aufbauen(weitere=(
     {"id": "a2", "art": "anlage", "basis": 0, "felder": {"objekt": "o1", "typ": "BMA", "name": "BMZ Lager", "anr": "4712", "gruppen": [{"id": "g1", "mg": 1, "typ": "auto", "art": "ORM", "text": "Lager", "melder": [{"nr": 1}]}]}},
     {"id": "au1", "art": "auftrag", "basis": 0, "felder": {"anlage": "a1", "anlagen": ["a1"], "nummer": "A-1", "titel": "Umbau", "datum": "2026-12-01", "status": "offen", "positionen": [], "vo_x1": offen, "pausiert": False}},
     {"id": "pa", "art": "pruefung", "basis": 0, "felder": {"anlage": "a1", "auftrag": "au1", "art": "Inbetriebnahme", "jahr": 2026, "tage": ["2026-12-02"], "datum": "2026-12-02", "status": "laufend", "techniker": ["Ada Admin"]}},
+    {"id": "pz", "art": "pruefung", "basis": 0, "felder": {"anlage": "a1", "auftrag": "au1", "art": "Wartung", "jahr": 2026, "quartal": 4, "tage": ["2026-12-03"], "datum": "2026-12-03", "status": "abgeschlossen", "techniker": ["Ada Admin"]}},
+    {"id": "au3", "art": "auftrag", "basis": 0, "felder": {"anlage": "a1", "anlagen": ["a1"], "nummer": "A-3", "titel": "Zwei Techniker", "datum": "2026-12-01", "status": "offen", "positionen": [], "vo_z1": offen, "vo_z2": {"datum": HEUTE, "von": "00:00", "bis": "00:01", "techniker": "Bert Zwei"}, "pausiert": True}},
     {"id": "au2", "art": "auftrag", "basis": 0, "felder": {"anlage": "a1", "anlagen": ["a1"], "nummer": "A-2", "titel": "Störung", "datum": "2026-12-01", "status": "offen", "positionen": [], "vo_y1": offen, "pausiert": False}},
 ))
 vo = lambda r: {k: v for k, v in r.items() if k.startswith("vo_")}
@@ -44,6 +46,12 @@ try:
             pg.click('.titelzeile [data-a="voWeiter"]'); pg.wait_for_selector('.titelzeile [data-a="voPause"]')
             r = hol(pg, pid); E = [e for e in vo(r).values() if e["bis"] == ""]
             L.pruefe(len(vo(r)) == 2 and len(E) == 1 and r["pausiert"] is False and HEUTE in r["tage"] and "2026-12-01" in r["tage"], "Fortsetzen: neuer Eintrag, pausiert:false, heute in tage", r)
+            # Fix-Runde 1, Nr. 2: ohne Pausieren abschließen → der eigene offene Eintrag von heute wird geschlossen
+            pg.goto(U.host + "/#/pruefung/%s/abschluss" % pid); pg.wait_for_selector('[data-a="prAbschliessen"]')
+            speichere(pg, "pruefung", pid, {"zustand": "Anlage betriebsbereit"}); pg.wait_for_selector('[data-a="prAbschliessen"]')
+            pg.click('[data-a="prAbschliessen"]'); ok(pg); pg.wait_for_timeout(800)
+            r = hol(pg, pid)
+            L.pruefe(r["status"] == "abgeschlossen" and all(e["bis"] for e in vo(r).values()), "Abschließen ohne Pausieren: Eintrag hat „bis“", r)
             # Phase eines Auftrags: Pausieren schreibt am Auftrag; Stundendialog mit Vorschlag; Speichern bucht Stunden
             pg.goto(U.host + "/#/auftrag/au1/phase-pa"); pg.wait_for_selector(".phasenkopf"); pg.wait_for_selector('.titelzeile [data-a="voPause"]')
             pg.click('.titelzeile [data-a="voPause"]'); pg.wait_for_selector("dialog[open] #vs-std")
@@ -55,6 +63,13 @@ try:
             L.pruefe(len(B) == 1 and B[0]["typ"] == "stunde" and B[0]["std"] == 2.5 and B[0]["datum"] == HEUTE and B[0]["techniker"] == "Ada Admin" and B[0].get("vorgang") == "pa", "Speichern legt eine Stundenbuchung am Auftrag an", B)
             pg.wait_for_selector('.titelzeile [data-a="voWeiter"]')
             L.pruefe(pg.locator('[data-a="voWeiter"]').count() == 1, "Auftrag zeigt „▶ Fortsetzen“ (einmal)")
+            # Fix-Runde 1, Nr. 1: Fortsetzen auf einer abgeschlossenen Prüfungsphase lässt deren tage unverändert
+            pg.goto(U.host + "/#/auftrag/au1/phase-pz"); pg.wait_for_selector(".phasenkopf"); pg.wait_for_selector('.titelzeile [data-a="voWeiter"]')
+            pg.click('.titelzeile [data-a="voWeiter"]'); pg.wait_for_selector('.titelzeile [data-a="voPause"]')
+            L.pruefe(hol(pg, "pz")["tage"] == ["2026-12-03"] and hol(pg, "au1")["pausiert"] is False, "abgeschlossene Phase: Fortsetzen ändert tage nicht, Eintrag am Auftrag", hol(pg, "pz"))
+            # Fix-Runde 1, Nr. 3: Kopf aus Sicht des Technikers – eigener Eintrag offen → „Pausieren“, auch wenn ein anderer pausiert hat
+            pg.goto(U.host + "/#/auftrag/au3/uebersicht"); pg.wait_for_selector("#au-daten")
+            L.pruefe(pg.locator('.titelzeile [data-a="voPause"]').count() == 1 and pg.locator('[data-a="voWeiter"]').count() == 0, "eigener Eintrag offen: Kopf zeigt „⏸ Pausieren“ trotz pausiert:true")
             # „Später“ schließt ohne Buchung
             pg.goto(U.host + "/#/auftrag/au2/uebersicht"); pg.wait_for_selector('.titelzeile [data-a="voPause"]')
             pg.click('.titelzeile [data-a="voPause"]'); pg.wait_for_selector("dialog[open] #vs-std")
