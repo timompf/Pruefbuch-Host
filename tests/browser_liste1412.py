@@ -1,13 +1,13 @@
 """Browsertest – Liste vom 14.12.2026 (docs/superpowers/plans/2026-12-14-liste-14-12-plan.md).
-Aufruf: python tests/browser_liste1412.py [planeditor|leiste|mail|dokument|personen_import|techniker]"""
+Aufruf: python tests/browser_liste1412.py [Teile: planeditor|leiste|mail|dokument|personen_import|techniker]"""
 import sys, os
 from playwright.sync_api import sync_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from ibn_helfer import Lauf, aufbauen, browser, hol, liste, speichere, warte, ok, ibn_starten, expect, HIER
+from ibn_helfer import Lauf, aufbauen, browser, hol, liste, speichere, warte, ok, ibn_starten, expect, HIER, req
 
 L = Lauf("Liste 14.12.")
-TEIL = sys.argv[1] if len(sys.argv) > 1 else "alle"
-teil = lambda t: TEIL in ("alle", t)
+TEIL = sys.argv[1:] or ["alle"]
+teil = lambda t: "alle" in TEIL or t in TEIL
 U = aufbauen()
 def plan_anlegen(pg, name="Grundriss EG"):
     """Plan (Bild) an der Anlage a1 hochladen; liefert die Kennung"""
@@ -40,6 +40,25 @@ try:
             L.pruefe(t == "⚠ doppelte Adr./SN", "Schalter heißt „⚠ doppelte Adr./SN“", t)
             ha, hu = [pg.evaluate("s => document.querySelector(s).getBoundingClientRect().height", s) for s in ("#pl-adrhinweis", "#pl-ungeprueft")]
             L.pruefe(abs(ha - hu) <= 1, "Schalter doppelte Adr./SN so hoch wie „nur ungeprüfte“", [ha, hu])
+        if teil("leiste"):
+            # A3 – Leiste der Sammelaktionen: Auswahl → Bearbeiten → Löschen (ganz rechts, abgesetzt)
+            pg.goto(U.host + "/#/anlage/a1/technik"); pg.wait_for_selector("#mg-auswahl")
+            N = [x.strip() for x in pg.locator("#mg-auswahl .mgl-name").all_inner_texts()]
+            L.pruefe(N == ["Auswahl", "Bearbeiten", "Löschen"], "Leiste: Abschnitte Auswahl, Bearbeiten, Löschen in dieser Reihenfolge", N)
+            B = pg.locator("#mg-auswahl [data-a=mgAktion]").evaluate_all("L => L.map(b => [b.dataset.w, !!b.closest('.mgl-bearb')])")
+            L.pruefe([w for w, i in B if i] == ["ring", "typ", "alter", "frist"] and [w for w, i in B if not i] == ["weg"], "Primärleitung, Art / Meldertyp, Melderalter, Austauschfrist unter „Bearbeiten“, Löschen getrennt", B)
+            L.pruefe(B[-1][0] == "weg", "Löschen ist die letzte Schaltfläche", B)
+            r = pg.evaluate("() => { const l = document.querySelector('#mg-auswahl [data-w=weg]').getBoundingClientRect(), a = document.querySelector('#mg-auswahl [data-w=frist]').getBoundingClientRect(), k = document.querySelector('#mg-auswahl').getBoundingClientRect(); return [l.left, a.right, k.right]; }")
+            L.pruefe(r[0] > r[1] + 20 and r[2] - r[0] < 200, "Löschen steht abgesetzt am rechten Rand der Leiste", r)
+        if teil("mail"):
+            # A4 – Mail-Schaltflächen groß genug zum Antippen
+            s, x = req(U.host, "/api/dateien?anlage=a1&name=Bericht.pdf&kat=Protokoll", None, U.A, "POST", roh=b"%PDF-1.4 test")
+            pg.goto(U.host + "/#/anlage/a1/dokumente"); pg.wait_for_selector('[data-dt="dok"]'); pg.click('[data-dt="dok"]')
+            pg.wait_for_selector('[data-a="dokMail"]')
+            M = pg.locator('[data-a="dokMail"]')
+            L.pruefe(M.count() >= 1, "mindestens ein Mail-Knopf am Dokument", [s, x])
+            G = M.evaluate_all("L => L.map(b => { const r = b.getBoundingClientRect(); return [b.classList.contains('mailknopf'), r.width, r.height]; })")
+            L.pruefe(all(k and w >= 36 and h >= 36 for k, w, h in G), "jeder Mail-Knopf hat die Klasse mailknopf und mindestens 36 x 36 px", G)
         L.pruefe(not pg.fehler, "keine Skriptfehler", pg.fehler)
         b.close()
 finally:
