@@ -67,24 +67,28 @@ try:
         if teil("techniker"):
             speichere(pg, "anlage", "a1", {"techniker": "MÜLLER HANS"})
             speichere(pg, "termin", None, {"anlage": "a1", "techniker": "Hans Müller", "jahr": 2026, "quartal": 4})
+            speichere(pg, "termin", "tmh", {"anlage": "a1", "techniker": "MÜLLER HANS", "jahr": 2026, "quartal": 3})
             pg.goto(U.host + "/#/einstellungen/techniker"); pg.wait_for_selector("table.k-techniker")
             zeilen = lambda: pg.locator("table.k-techniker tbody tr")
             warte(pg, "document.querySelectorAll('table.k-techniker tbody tr .marke').length >= 2", 8000)
-            m = pg.locator("table.k-techniker tbody tr", has_text="vermutlich dieselbe Person")
-            L.pruefe(m.count() == 2 and "MÜLLER HANS" in m.all_inner_texts()[0] + m.all_inner_texts()[1] and "Hans Müller" in m.all_inner_texts()[0] + m.all_inner_texts()[1], "beide Schreibweisen tragen die Marke „vermutlich dieselbe Person“", m.all_inner_texts())
+            m = pg.locator("table.k-techniker tbody tr", has=pg.locator('[aria-label="MÜLLER HANS auswählen"], [aria-label="Hans Müller auswählen"]')).filter(has_text="vermutlich dieselbe Person")
+            L.pruefe(m.count() == 2, "beide Schreibweisen tragen die Marke „vermutlich dieselbe Person“", m.all_inner_texts())
             L.pruefe(zeilen().filter(has_text="Ada Admin").count() == 1, "Konto „Ada Admin“ steht in der Liste")
             # Zusammenführen auf „Hans Müller“
+            pg.wait_for_timeout(2000)   # nach dem Import laufen noch Abgleiche, die die Liste neu zeichnen
+            pg.reload(); pg.wait_for_selector("table.k-techniker"); pg.wait_for_timeout(1500)
             pg.locator('[data-pe][aria-label="MÜLLER HANS auswählen"]').check()
             pg.locator('[data-pe][aria-label="Hans Müller auswählen"]').check()
             pg.locator('[data-a="peZusammen"]').click(); pg.wait_for_selector("dialog[open] select")
             pg.locator("dialog[open] select").select_option(label="Hans Müller"); ok(pg)
             pg.wait_for_selector("dialog[open]:has-text('Datensätze werden geändert')")
-            L.pruefe("1 Datensätze werden geändert" in pg.inner_text("dialog[open]") or "2 Datensätze werden geändert" in pg.inner_text("dialog[open]"), "Vorschau nennt die Zahl der Datensätze", pg.inner_text("dialog[open]"))
+            L.pruefe("2 Datensätze werden geändert" in pg.inner_text("dialog[open]"), "Vorschau nennt genau 2 Datensätze (Anlage a1 und Termin tmh)", pg.inner_text("dialog[open]"))
             ok(pg)
-            warte(pg, "document.querySelectorAll('table.k-techniker tbody tr .marke').length === 0", 8000)
+            warte(pg, "[...document.querySelectorAll('table.k-techniker tbody tr')].filter(r => /müller/i.test(r.innerText) && r.querySelector('.marke')).length === 0", 8000)
             L.pruefe(hol(pg, "a1").get("techniker") == "Hans Müller", "Anlage a1 hat jetzt „Hans Müller“", hol(pg, "a1").get("techniker"))
             P = personen(pg)
-            L.pruefe(len(P) == 1 and P[0]["name"] == "Hans Müller" and "MÜLLER HANS" in P[0].get("aliase", []), "Person „Hans Müller“ mit Alias „MÜLLER HANS“", P)
+            hm = [x for x in P if x["name"] == "Hans Müller"]
+            L.pruefe(len(hm) == 1 and "MÜLLER HANS" in hm[0].get("aliase", []) and not any(x["name"] == "MÜLLER HANS" for x in P), "Person „Hans Müller“ mit Alias „MÜLLER HANS“", P)
             # Konto zuordnen
             zeilen().filter(has_text="Hans Müller").locator('[data-a="peBearb"]').click(); pg.wait_for_selector("dialog[open] #f-konto")
             pg.locator("dialog[open] #f-konto").select_option(label="Ada Admin (admin)"); ok(pg)
@@ -94,6 +98,30 @@ try:
             pg.locator('[data-a="peNeu"]').click(); pg.wait_for_selector("dialog[open] #f-name"); pg.fill("dialog[open] #f-name", "Neu Mann"); ok(pg)
             warte(pg, "[...document.querySelectorAll('table.k-techniker tbody tr')].some(r => r.innerText.includes('Neu Mann'))", 8000)
             L.pruefe(any(x["name"] == "Neu Mann" for x in personen(pg)), "Techniker per ＋ angelegt")
+            # gesperrtes Konto: Zuordnung bleibt erhalten, Kürzel ändern lässt konto unverändert
+            req(U.host, "/api/benutzer", {"login": "gina", "name": "Gina Gesperrt", "rolle": "Techniker", "passwort": "start12345"}, U.tok["admin"])
+            gid = [x["id"] for x in req(U.host, "/api/benutzer", None, U.tok["admin"])[1]["liste"] if x["login"] == "gina"][0]
+            req(U.host, "/api/benutzer/" + gid, {"aktiv": False}, U.tok["admin"], "PUT")
+            speichere(pg, "person", "pgina", {"name": "Gina Gesperrt", "aliase": [], "aktiv": True, "konto": gid})
+            pg.goto(U.host + "/#/einstellungen/techniker"); pg.wait_for_selector("table.k-techniker")
+            zg = pg.locator("table.k-techniker tbody tr", has=pg.locator('[aria-label="Gina Gesperrt auswählen"]'))
+            L.pruefe("(gesperrt)" in zg.locator("td").nth(3).inner_text(), "gesperrtes Konto steht mit „(gesperrt)“ in der Konto-Spalte", zg.inner_text())
+            zg.locator('[data-a="peBearb"]').click(); pg.wait_for_selector("dialog[open] #f-kuerzel"); pg.fill("dialog[open] #f-kuerzel", "GG"); ok(pg)
+            warte(pg, "[...document.querySelectorAll('table.k-techniker tbody tr')].some(r => r.innerText.includes('GG'))", 8000)
+            gp = hol(pg, "pgina")
+            L.pruefe(gp.get("konto") == gid and gp.get("kuerzel") == "GG", "Bearbeiten mit gesperrtem Konto behält konto", gp)
+            # unbekanntes Konto bleibt erhalten
+            speichere(pg, "person", "pfremd", {"name": "Fritz Fremd", "aliase": [], "aktiv": True, "konto": "kgibtesnicht"})
+            pg.goto(U.host + "/#/einstellungen/techniker"); pg.wait_for_selector("table.k-techniker")
+            pg.locator("table.k-techniker tbody tr", has=pg.locator('[aria-label="Fritz Fremd auswählen"]')).locator('[data-a="peBearb"]').click()
+            pg.wait_for_selector("dialog[open] #f-kuerzel"); pg.fill("dialog[open] #f-kuerzel", "FF"); ok(pg)
+            warte(pg, "document.body.innerText.includes('FF')", 8000)
+            L.pruefe(hol(pg, "pfremd").get("konto") == "kgibtesnicht", "unbekanntes Konto wird nicht auf null gesetzt", hol(pg, "pfremd"))
+            # zwei verschiedene Konten: abgelehnt vor der Zielauswahl
+            pg.locator('[data-pe][aria-label="Gina Gesperrt auswählen"]').check(); pg.locator('[data-pe][aria-label="Hans Müller auswählen"]').check()
+            pg.locator('[data-a="peZusammen"]').click()
+            warte(pg, "document.body.innerText.includes('Zwei Konten sind zwei Personen')", 5000)
+            L.pruefe(pg.locator("dialog[open]").count() == 0, "zwei Konten: keine Zielauswahl, Meldung mit Grund")
             # Techniker ohne Reiter
             t = req(U.host, "/api/benutzer", {"login": "tom", "name": "Tom Tech", "rolle": "Techniker", "passwort": "start12345"}, U.tok["admin"])
             tk = req(U.host, "/api/anmelden", {"login": "tom", "passwort": "start12345"})[1]["token"]
@@ -102,6 +130,8 @@ try:
             pg2.fill("#f-login", "tom"); pg2.fill("#f-passwort", "tomgeheim1"); pg2.click("#anm button.primaer"); pg2.wait_for_selector("#haupt")
             pg2.goto(U.host + "/#/einstellungen/"); pg2.wait_for_selector(".seitenmenue")
             L.pruefe(pg2.locator('.seitenmenue a[href="#/einstellungen/techniker"]').count() == 0 and pg2.locator('.seitenmenue a[href="#/einstellungen/abgleich"]').count() == 1, "als Techniker fehlt der Reiter „Techniker“")
+            pg2.goto(U.host + "/#/einstellungen/techniker"); pg2.wait_for_selector(".seitenmenue"); pg2.wait_for_timeout(500)
+            L.pruefe(pg2.locator("table.k-techniker").count() == 0, "Direktaufruf #/einstellungen/techniker als Techniker zeigt die Verwaltung nicht")
         L.pruefe(not pg.fehler, "keine Skriptfehler", pg.fehler)
         b.close()
 finally:
