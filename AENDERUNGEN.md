@@ -5,6 +5,16 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Technikerverwaltung (Branch `feature/techniker-verwaltung`)
+Grundlage: Liste vom 14.12.2026, Abschnitt B im Entwurf `docs/superpowers/specs/2026-12-14-liste-14-12-design.md`.
+
+- **Personen als eigene Datenart:** Techniker gibt es jetzt auch ohne Benutzerkonto (Monteure, Subunternehmer, Ehemalige). Eine Person hat Name, Kürzel, Konto, alte Schreibweisen (Aliase) und „aktiv“; Personen sind für alle Konten sichtbar (`server.py`, `lib/kopplung.py`).
+- **Einstellungen › Benutzer › Techniker (nur Administrator):** Liste aller Personen, aller Konten ab Rolle Techniker und aller Namen, die in Daten vorkommen, aber noch keine Person sind – mit Verwendung in Anlagen, Terminen, Prüfungen, Aufträgen und Stunden. Neu anlegen, bearbeiten, Konto zuordnen (gesperrte Konten stehen als „(gesperrt)“ da), ausblenden (`web/js/einstellungen.js`).
+- **Zusammenführen:** mehrere Einträge auf ein Ziel, mit Vorschau der Zahl der betroffenen Datensätze. Danach steht der Name in allen Datensätzen des Ziels; alte Schreibweisen landen in den Aliasen, zusammengeführte Personen werden ausgeblendet. Bei Schreibweisen wie „MÜLLER HANS“ und „Hans Müller“ erscheint der Vorschlag „vermutlich dieselbe Person“. Es werden nur betroffene Datensätze einzeln geschrieben (`web/js/personen.js`, `web/js/fach.js`).
+- **Technikerauswahl:** Die Auswahllisten zeigen Konten und Personen. „Als Text übernehmen“ im Kundenlisten-Import legt für neue Namen eine Person ohne Konto an (`web/js/kundenimport.js`).
+- **Rechte:** Schreiben ab Projektleiter, Löschen nur Administrator.
+- Für Mitarbeitende: neue Datenart `person` (`{ name, kuerzel, konto, aliase, aktiv, zusammengefuehrt? }`) in `server.py` mit Feldprüfungen (Typen, Länge, `aliase` als Liste) und Bluetooth-`STAMM_ARTEN`; reine Logik in `web/js/personen.js` (`schluessel`, `personenListe`, `zusammenfuehrenPlan`, `meineNamen`/`istMein`, `fehlendePersonen`). Neue Tests: `tests/server_test_personen.py` (in `tests/alle.sh` eingetragen), `tests/personen_test.mjs`, `tests/browser_personen.py`. `web/sw.js` Cache-Liste um `personen.js` ergänzt.
+
 ## Version 1.13.0 – Liste vom 13.12.2026
 
 Release vom 13.12.2026 (PR #28). Version in `server.py`, „Über“, `LIES MICH.txt` und `web/sw.js` STAND auf 1.13.0.
