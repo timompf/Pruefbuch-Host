@@ -314,6 +314,7 @@ function listen(c) {
       <div class="hed"><div><label for="le-ll">Liste</label><select id="le-ll" size="8" data-c="leWahl" data-w="ls">${Object.entries(LISTEN_NAMEN).map(([k, n]) => `<option value="${k}" ${k === LE.ls ? 'selected' : ''}>${esc(n)} (${LE.l[k].length})</option>`).join('')}</select></div>
       <div><label for="le-le">Einträge</label><select id="le-le" size="8">${E.map((t, i) => `<option value="${i}">${esc(t)}</option>`).join('')}</select>
         <p class="knopfreihe links">${knopf('leL', 'neu', 'Neu')}${knopf('leL', 'um', 'Umbenennen', !!E.length)}${knopf('leL', 'weg', 'Entfernen', !!E.length)}${knopf('leL', 'auf', '▲', E.length > 1)}${knopf('leL', 'ab', '▼', E.length > 1)}</p></div></div>${fuss('l')}</div>
+    ${leGtKarte()}
     <div class="karte" id="le-s"><h3>Symbole (Pläne und Blockschaltbild)</h3><p class="mut klein">Gruppen und Reihenfolge der Symbole in den Auswahllisten und im Fenster „Symbol wählen“. Ausgeblendete Symbole werden nicht mehr angeboten; wo sie schon verwendet sind, bleiben sie stehen. In der Vorgabe sind BHE-Symbole ausgeblendet, die dasselbe Zeichen wie ein Meldertyp tragen (z. B. RMO = ORM).</p>
       <div class="hed"><div><label for="le-sg">Gruppen</label><select id="le-sg" size="9" data-c="leWahl" data-w="sg">${LE.sy.map((g, i) => `<option value="${i}" ${i === LE.sg ? 'selected' : ''}>${esc(g.name)} (${g.werte.filter(w => !w[2]).length}${g.werte.some(w => w[2]) ? ' + ' + g.werte.filter(w => w[2]).length + ' ausgeblendet' : ''})</option>`).join('')}</select>
         <p class="knopfreihe links">${knopf('leS', 'gneu', 'Neu')}${knopf('leS', 'gum', 'Umbenennen', !!SG)}${knopf('leS', 'gweg', 'Entfernen', !!SG && !SW.length)}${knopf('leS', 'gauf', '▲', LE.sy.length > 1)}${knopf('leS', 'gab', '▼', LE.sy.length > 1)}</p></div>
@@ -322,6 +323,43 @@ function listen(c) {
       <div class="le-symbild" id="le-symbild">${sym ? `<svg viewBox="0 0 24 24" width="72" height="72" aria-hidden="true">${PL.symbolFuer(sym[0])}</svg><b>${esc(sym[0])}</b><small>${esc(sym[1])}</small>` : ''}</div></div>
       <p class="knopfreihe links"><button class="b primaer" data-a="leSymSpeichern">Symbole speichern</button><button class="b" data-a="leSymVorgabe">Vorgabe wiederherstellen</button> <span class="mut" id="le-m-s">${esc(LE.m.s || '')}</span></p></div>`;
 }
+/** Eigene Gerätetypen (Liste vom 14.12.2026, Paket D): Ergänzung der eingebauten Typliste web/geraetetypen.json; die eingebaute Liste
+ *  bleibt unverändert. Gespeichert in der Einstellung „listen“, Feld geraetetypen; jede Änderung wird sofort gespeichert. */
+function leGtKarte() {
+  const L = F.eigeneGeraetetypen(), KT = F.GERAETETYPEN.kategorien || {};
+  const z = (t, i) => `<tr><td>${esc(KT[t.kat] || t.kat || '')}</td><td>${esc(t.unterart || '')}</td><td>${esc(t.marke || '')}</td><td>${esc(t.bez || '')}</td><td><b>${esc(t.typ)}</b></td><td>${esc(t.artnr || '')}</td><td>${esc(t.vds || '')}</td>
+    <td class="knopfreihe"><button type="button" class="b mini" data-a="leGT" data-w="um" data-i="${i}">Ändern</button><button type="button" class="b mini" data-a="leGT" data-w="weg" data-i="${i}">Entfernen</button></td></tr>`;
+  return `<div class="karte" id="le-gt"><h3>Gerätetypen (eigene Einträge)</h3><p class="mut klein">Die mitgelieferte Typliste (${F.GERAETETYPEN.typen?.length || 0} Typen aus den Herstellerkatalogen) bleibt unverändert. Eigene Typen erscheinen in der Auswahl nach den mitgelieferten Typen desselben Herstellers.</p>
+    ${L.length ? `<div class="tabelle-rahmen"><table class="liste eng" id="le-gt-t"><thead><tr><th>Kategorie</th><th>Unterart</th><th>Hersteller</th><th>Bezeichnung</th><th>Typ</th><th>Art.-Nr.</th><th>VdS-Nr.</th><th></th></tr></thead><tbody>${L.map(z).join('')}</tbody></table></div>` : '<p class="mut">Noch keine eigenen Gerätetypen.</p>'}
+    <p class="knopfreihe links"><button type="button" class="b" data-a="leGT" data-w="neu">＋ Gerätetyp</button> <span class="mut" id="le-m-gt">${esc(LE.m.gt || '')}</span></p></div>`;
+}
+A.leGT = async el => {
+  const L = F.eigeneGeraetetypen().map(x => ({ ...x })), w = el.dataset.w, i = +el.dataset.i;
+  if (w === 'weg') {
+    if (!L[i] || !await frage('Gerätetyp entfernen', `„${L[i].typ}“ aus den eigenen Gerätetypen entfernen? Bereits erfasste Geräte bleiben unverändert.`, 'Entfernen')) return;
+    L.splice(i, 1);
+  } else {
+    const alt = w === 'um' ? L[i] : {}, GT = F.GERAETETYPEN;
+    const marken = [...new Set([...Object.keys(GT.marken || {}), ...Object.values(GT.marken || {}).flat(), ...(GT.unabhaengig || []), ...F.herstellerListe()])].sort((a, b) => a.localeCompare(b, 'de'));
+    const r = await dialog(w === 'um' ? 'Gerätetyp ändern' : 'Gerätetyp hinzufügen', `<div class="raster">${felder([
+      ['kat', 'Kategorie', 'wahl', { pflicht: true, werte: Object.entries(GT.kategorien || {}) }],
+      ['unterart', 'Unterart (nur Feuerwehrperipherie)', 'wahl', { werte: GT.unterarten?.fwp || [] }],
+      ['marke', 'Hersteller', 'liste', { pflicht: true, werte: marken, max: 60 }],
+      ['bez', 'Bezeichnung', 'text', { max: 120 }],
+      ['typ', 'Typ', 'text', { pflicht: true, max: 60 }],
+      ['artnr', 'Artikelnummer', 'text', { max: 40 }],
+      ['vds', 'VdS-Nr.', 'text', { max: 12, platz: 'G 123456' }]], alt, 'gt-')}</div>`, { okText: 'Übernehmen', beiOk: d => {
+      pflicht(d); const v = lesen(d), vds = v.vds.replace(/\s+/g, ' ').toUpperCase();
+      if (vds && !/^G ?\d{3} ?\d{3}$/.test(vds)) throw new Error('VdS-Nr. bitte im Format „G 123456“ eintragen.');
+      if (v.unterart && v.kat !== 'fwp') throw new Error('Eine Unterart gibt es nur bei Feuerwehrperipherie.');
+      if (L.some((x, k) => k !== (w === 'um' ? i : -1) && klein(x.typ) === klein(v.typ) && klein(x.marke) === klein(v.marke) && x.kat === v.kat)) throw new Error(`„${v.typ}“ steht für ${v.marke} schon in der Liste.`);
+      const t = { kat: v.kat, unterart: v.unterart, marke: v.marke, bez: v.bez, typ: v.typ, artnr: v.artnr, vds };
+      for (const k of Object.keys(t)) if (!t[k]) delete t[k];
+      return t; } });
+    if (!r) return; if (w === 'um') L[i] = r; else L.push(r);
+  }
+  speichere('einstellung', 'listen', { geraetetypen: L }); toast('Gerätetypen gespeichert.'); leNeu({ gt: 'Gespeichert.' });
+};
 const leNeu = (m = {}) => { LE.m = m; listen($('.inhalt')); };
 const leIdx = id => { const s = $('#' + id); return s && s.value !== '' ? +s.value : -1; };
 /** Name erfragen: nicht leer, höchstens 60 Zeichen, noch nicht in der Liste */
