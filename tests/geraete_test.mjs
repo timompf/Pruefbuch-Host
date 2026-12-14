@@ -86,5 +86,17 @@ t(V[0][1] === 'BMZ', 'D2: Zentrale steht zuerst', V[0]);
 t(V.findIndex(z => z[3] === '808623') < V.findIndex(z => z[3] === 'SG-X') && V.findIndex(z => z[3] === 'SG-X') < V.findIndex(z => z[3] === 'BNW562'), 'D2: Reihenfolge Module, Signalgeber, Netzteile', V);
 t(G.geraeteverzeichnis({}).length === 0 && G.geraeteverzeichnis({ entwurf: ent }).length === 2, 'D2: ohne Angaben kein Absturz', G.geraeteverzeichnis({ entwurf: ent }));
 
+// D2 Fix: Word-Hin- und Rückweg der Geräteaufstellung (nur geraeteliste, fünf Spalten) zählt nichts doppelt
+const GL = [{ anz: '2', bez: 'Akustischer Signalgeber', hersteller: 'Hekatron', typ: 'SG-X', vds: 'G 111111', bem: 'EG' }, { anz: '1', bez: 'BMZ', hersteller: 'Esser', typ: 'Compact', vds: '' }];
+const zl = G.geraetelisteZeilen(GL);
+t(zl.length === 2 && zl.every(z => z.length === 5) && zl[0][0] === '2' && zl[0][3] === 'SG-X', 'D2: Geräteaufstellung für Word: nur die Geräteliste in fünf Spalten', zl);
+const zurueck = zl.map(z => ({ anz: z[0], bez: z[1], hersteller: z[2], typ: z[3], vds: z[4], bem: '' }));   // wie wordLesen die Zeilen liefert
+const V1 = G.geraeteverzeichnis({ geraete: GL, katalog: K }), V2 = G.geraeteverzeichnis({ geraete: zurueck, katalog: K });
+t(JSON.stringify(V1) === JSON.stringify(V2) && V2.reduce((s, z) => s + +z[0], 0) === 3, 'D2: Word-Rundweg der Geräteliste: nichts doppelt gezählt', V2);
+// KATRANG
+const tk = kat => K.typen.find(x => x.kat === kat)?.typ;
+const rg = G.geraeteverzeichnis({ geraete: [{ bez: 'Sonst', typ: 'gibtsnicht' }, { bez: 'N', typ: tk('netzteil') }, { bez: 'S', typ: tk('signalgeber') }, { bez: 'Mod', typ: tk('modul') }, { bez: 'So', typ: tk('sonder') }, { bez: 'FBF', typ: tk('fwp') }, { bez: 'Z', typ: tk('zentrale') }], katalog: K });
+t(rg.map(z => z[1]).join() === 'Z,FBF,So,Mod,S,N,Sonst', 'D2: Sortierung Zentrale, FWP, Sonder, Modul, Signalgeber, Netzteil, Sonstige', rg.map(z => z[1]));
+
 console.log(`geraete: ${ok} ok, ${nok} Fehler`);
 if (nok) process.exit(1);
