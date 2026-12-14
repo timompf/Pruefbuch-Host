@@ -78,11 +78,11 @@ try:
               const ts = [...document.querySelectorAll('#haupt table')].concat([...D.querySelectorAll('table')]);
               const lose = ts.filter(t => { let e = t.parentElement; while (e && e.tagName !== 'BODY' && e.id !== 'haupt') { if (/auto|scroll/.test(getComputedStyle(e).overflowX)) return false; e = e.parentElement; } return true; }).length;
               return [document.documentElement.scrollWidth, D.documentElement.scrollWidth, f.clientWidth, lose]; }"""
-            pg.goto(U.host + "/#/anlage/a1/dokumente"); pg.wait_for_selector("#dk-erzeugen")
+            pg.goto(U.host + "/#/anlage/a1/dokumente"); pg.wait_for_selector("#doktab"); pg.click('#doktab [data-dt="dk"]'); pg.wait_for_selector("#dk-erzeugen")
             arten = pg.locator("#dk-erzeugen [data-art]:not([disabled])").evaluate_all("L => L.map(b => b.dataset.art)")
             L.pruefe(len(arten) >= 2, "mindestens zwei Dokumentarten mit Daten erzeugbar", arten)
             for art in arten:
-                pg.goto(U.host + "/#/anlage/a1/dokumente"); pg.wait_for_selector("#dk-erzeugen")
+                pg.goto(U.host + "/#/anlage/a1/dokumente"); pg.wait_for_selector("#doktab"); pg.click('#doktab [data-dt="dk"]'); pg.wait_for_selector("#dk-erzeugen")
                 pg.click('#dk-erzeugen [data-art="%s"]' % art); warte(pg, "location.hash.startsWith('#/dokument/')"); wende(); pg.wait_for_timeout(200)
                 m = pg.evaluate(MESS)
                 L.pruefe(m[0] <= 390 and m[1] <= m[2] and m[3] == 0, "%s: bei 390 px kein Überlauf der Seite, Tabellen im rollbaren Rahmen" % art, m)
