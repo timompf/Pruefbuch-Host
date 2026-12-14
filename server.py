@@ -410,6 +410,17 @@ def stamm_pruefen(art, felder):
     ok_id = lambda v: isinstance(v, str) and bool(ID_OK.match(v))
     if art in ("anlage", "auftrag") and "kunde" in felder and felder["kunde"] not in (None, "") and not ok_id(felder["kunde"]):
         raise Fehler(400, "Ungültiger Kunde.")
+    if art == "person":   # Technikerverwaltung (B3): Name, Schreibweisen, Konto, Zusammenführung
+        al = felder.get("aliase")
+        if "aliase" in felder and al is not None and (not isinstance(al, list) or len(al) > 50 or any(not isinstance(x, str) or len(x) > 80 for x in al)):
+            raise Fehler(400, "Ungültige Schreibweisen der Person.")
+        if "name" in felder and (not isinstance(felder["name"], str) or len(felder["name"]) > 80):
+            raise Fehler(400, "Ungültiger Name der Person.")
+        for k in ("konto", "zusammengefuehrt"):
+            if k in felder and felder[k] not in (None, "") and not ok_id(felder[k]):
+                raise Fehler(400, "Ungültiger Verweis der Person.")
+        if "aktiv" in felder and felder["aktiv"] is not None and not isinstance(felder["aktiv"], bool):
+            raise Fehler(400, "Ungültiger Wert „aktiv“.")
     if art == "objekt":
         if "kunde" in felder and felder["kunde"] not in (None, "") and not ok_id(felder["kunde"]):
             raise Fehler(400, "Ungültiger Kunde.")

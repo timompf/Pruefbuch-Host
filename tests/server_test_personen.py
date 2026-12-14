@@ -44,6 +44,17 @@ try:
     pruefe("pe2" in ids and "a2" not in ids, "Techniker mit „zugewiesen“ erhält Personen, fremde Anlagen nicht", ids)
     st, x = req(U.host, "/api/sync?seit=0&umfang=zugewiesen", None, U.A)
     pruefe("pe2" in {e["id"] for e in x["eintraege"]}, "Gerät mit umfang=zugewiesen erhält Personen")
+    # B3: Feldprüfung der Person
+    schlecht = [({"aliase": "Hans"}, "aliase keine Liste"), ({"aliase": [1]}, "alias keine Zeichenkette"), ({"aliase": ["x" * 81]}, "alias zu lang"),
+                ({"aliase": ["a%d" % i for i in range(51)]}, "mehr als 50 Aliase"), ({"konto": "../x"}, "ungültiges Konto"), ({"name": "x" * 81}, "Name zu lang"),
+                ({"name": 5}, "Name keine Zeichenkette"), ({"aktiv": "ja"}, "aktiv kein bool"), ({"zusammengefuehrt": "a b"}, "ungültige Zusammenführung")]
+    for i, (f, t) in enumerate(schlecht):
+        st, x = aend(U.A, U, {"id": "pf%d" % i, "art": "person", "basis": 0, "felder": {"name": "Test", **f}})
+        pruefe(code(st, x) == 400, "Person abgelehnt: " + t, (st, x))
+    st, x = aend(U.A, U, {"id": "pg1", "art": "person", "basis": 0, "felder": {"name": "Gut", "aliase": ["G."], "konto": "", "aktiv": True, "zusammengefuehrt": ""}})
+    pruefe(code(st, x) == 200, "gültige Person angenommen", (st, x))
+    st, x = aend(U.A, U, {"id": "pg2", "art": "person", "basis": 0, "felder": {"name": "Gut2", "konto": U.id["tom"], "zusammengefuehrt": "pg1"}})
+    pruefe(code(st, x) == 200, "Person mit Konto und Zusammenführung angenommen", (st, x))
 finally:
     U.ende()
 print("%d ok, %d Fehler" % (ok, len(fehler)))
