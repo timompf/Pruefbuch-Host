@@ -70,5 +70,21 @@ t(G.typFinden(K, ' BNW562 ')?.typ === 'BNW562', 'typFinden ignoriert Leerzeichen
 t(G.typFinden(K, 'gibt es nicht') === null && G.typFinden(K, '') === null && G.typFinden(null, 'BNW562') === null, 'typFinden: nichts gefunden → null');
 t(G.typFinden(K, 'xy-1', eigene)?.typ === 'XY-1', 'typFinden findet eigene Einträge');
 
+// D2: Geräteverzeichnis
+const MN = { ORM: 'Optischer Rauchmelder', DKM: 'Druckknopfmelder' };
+const ent = { gruppen: { 1: { mg: 1, art: 'ORM', melder: { 1: { nr: 1 }, 2: { nr: 2 }, 3: { nr: 3 }, 4: { nr: 4, status: 'entfaellt' } } }, 2: { mg: 2, art: 'DKM', melder: { 1: { nr: 1 } } } } };
+const tn = [1, 2, 3].map(n => ({ rolle: 'melder', mg: 1, nr: n, typ: 'ES Line' })).concat([{ rolle: 'modul', typ: '808623', adresse: '5' }, { rolle: 'signalgeber', typ: 'SG-X', adresse: '6' }]);
+const V = G.geraeteverzeichnis({ entwurf: ent, geraete: [{ anz: '1', bez: 'BMZ', hersteller: 'Esser', typ: 'Compact' }], netz: [{ ort: 'UV', typ: 'BNW562' }], teilnehmer: tn, katalog: K, melderName: k => MN[k] || k });
+t(V.every(z => z.length === 5), 'D2: jede Zeile hat fünf Spalten', V);
+const zm = V.filter(z => z[1] === 'Optischer Rauchmelder');
+t(zm.length === 1 && zm[0][0] === '3' && zm[0][3] === 'ES Line', 'D2: drei Melder gleichen Teilnehmertyps → eine Zeile mit Anzahl 3 (entfallene zählen nicht)', zm);
+t(V.some(z => z[0] === '1' && z[1] === 'Druckknopfmelder' && z[3] === 'Druckknopfmelder (Typ unbekannt)'), 'D2: Melder ohne Teilnehmer → „<Meldertyp> (Typ unbekannt)“', V);
+const nz = V.find(z => z[3] === 'BNW562');
+t(nz && nz[4] === 'G 511007' && nz[2] === 'Hertek', 'D2: Netzteil BNW562 erhält Hersteller und VdS aus der Typliste', nz);
+t(V.some(z => z[3] === '808623' && z[4] === 'G 210020') && V.some(z => z[3] === 'SG-X'), 'D2: Module und Signalgeber aus den Teilnehmern', V);
+t(V[0][1] === 'BMZ', 'D2: Zentrale steht zuerst', V[0]);
+t(V.findIndex(z => z[3] === '808623') < V.findIndex(z => z[3] === 'SG-X') && V.findIndex(z => z[3] === 'SG-X') < V.findIndex(z => z[3] === 'BNW562'), 'D2: Reihenfolge Module, Signalgeber, Netzteile', V);
+t(G.geraeteverzeichnis({}).length === 0 && G.geraeteverzeichnis({ entwurf: ent }).length === 2, 'D2: ohne Angaben kein Absturz', G.geraeteverzeichnis({ entwurf: ent }));
+
 console.log(`geraete: ${ok} ok, ${nok} Fehler`);
 if (nok) process.exit(1);

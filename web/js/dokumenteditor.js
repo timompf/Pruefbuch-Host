@@ -8,8 +8,16 @@ import * as D from './dokument.js';
 import * as G from './signatur.js';
 import * as DS from './dokstand.js';
 import { teilnehmerQuelle } from './ringquelle.js';
+import { listeEntwurf } from './ibnanlage.js';
 
 let DID = '';
+/** Dokument erzeugen; ergänzt für das Geräteverzeichnis (Liste vom 14.12.2026, D2) Typliste, Teilnehmer (Ringliste, sonst leer), Netzteile, Meldertyp-Namen */
+function dokAus(art, a, entwurf, p, c = {}) {
+  if (art !== 'geraete') return D.dokumentAusDaten(art, a, entwurf, p, c);
+  const rd = ringDaten(a, p, null);   // Ringliste: dieser Inbetriebnahme, der Anlage oder einer früheren
+  return D.dokumentAusDaten(art, a, entwurf, p, { ...c, katalogGeraete: F.GERAETETYPEN, eigeneGeraete: F.eigeneGeraetetypen(), teilnehmer: rd.quelle === 'gruppen' ? [] : rd.T,   // nur echte Importlisten: aus Meldegruppen abgeleitete Teilnehmer haben keinen Gerätetyp
+     netz: p ? listeEntwurf(p, 'netz', a) : a.netz || [], melderName: F.melderTypName });
+}
 /** Ringlisten (Felder tn_…) einer Inbetriebnahme, flach */
 const tnVon = p => Object.entries(p || {}).filter(([k, v]) => k.startsWith('tn_') && Array.isArray(v)).sort(([x], [y]) => x.localeCompare(y, 'de', { numeric: true })).flatMap(([, v]) => v);
 /** Teilnehmer für das Blockschaltbild Ringe (Rückmeldung 13.12.2026): Ringliste der Inbetriebnahme, des Melderimports an der Anlage,
@@ -66,7 +74,7 @@ function quellenInfo(a, p, c = {}, besitzer = p) {
 }
 A.dkErzeugen = el => {
   const { a, p, daten, kontext } = DOK_KONTEXT, c = kontext();
-  const d = D.dokumentAusDaten(el.dataset.art, a, c.entwurf, daten, c);
+  const d = dokAus(el.dataset.art, a, c.entwurf, daten, c);
   const id = speichere('dokument', null, { anlage: a.id, pruefung: p?.id || '', ...d, zeit: jetztIso(), von: S.benutzer.name });
   location.hash = `#/dokument/${id}`;
 };
@@ -85,7 +93,7 @@ A.dkAlle = async () => {
   }
   for (const k of ARTEN) {
     const q = DS.quellen(k, info); if (!q.ok) { fehlt.push(`${D.ARTEN[k]}: ${q.grund}`); continue; }
-    const st = DS.standListe(L.filter(d => d.art === k))[0]?.neuester, d = D.dokumentAusDaten(k, a, c.entwurf, daten, c);
+    const st = DS.standListe(L.filter(d => d.art === k))[0]?.neuester, d = dokAus(k, a, c.entwurf, daten, c);
     if (st && (st.fertig || Object.keys(st.unterschriften || {}).length)) continue;
     if (st && st.vonHand && behalten) continue;
     if (st) { speichere('dokument', st.id, { kopf: d.kopf, bloecke: d.bloecke, zeit: jetztIso(), vonHand: null }); akt.push(D.ARTEN[k]); }
@@ -228,7 +236,7 @@ A.dkStand = async () => {
     ${felder([['notiz', 'Änderung (erscheint in der Revisionstabelle)', 'textlang', { zeilen: 2, max: 500 }]], {}, 'dk-')}</div>`, { okText: 'Anlegen', beiOk: dd => ({ quelle: $('input[name=dk-quelle]:checked', dd)?.value || 'inhalt', notiz: lesen(dd).notiz }) });
   if (!x) return;
   let neuErzeugt = null;
-  if (x.quelle === 'daten') { const I = await import('./ibn.js'), c = I.dokKontextVon(d.pruefung, { kopfVon }); neuErzeugt = D.dokumentAusDaten(d.art, hol(d.anlage), c.entwurf, hol(d.pruefung), c); }
+  if (x.quelle === 'daten') { const I = await import('./ibn.js'), c = I.dokKontextVon(d.pruefung, { kopfVon }); neuErzeugt = dokAus(d.art, hol(d.anlage), c.entwurf, hol(d.pruefung), c); }
   const id = speichere('dokument', null, { ...DS.neuerStand(d, { neuErzeugt, notiz: x.notiz, von: S.benutzer.name, datum: heute() }), zeit: jetztIso(), von: S.benutzer.name });
   toast(`Neuer Stand ${DS.revText((+d.rev || 0) + 1)} angelegt.`); location.hash = '#/dokument/' + id;
 };
