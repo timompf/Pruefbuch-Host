@@ -5,9 +5,15 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
-### Liste vom 14.12.2026 (Branch `fix/korrekturen-14-12`)
-- **Dokumente am Handy (A6):** Bei 390 px Breite läuft keine Dokumentansicht mehr waagerecht über. Breite Tabellen rollen in ihrem Rahmen (`.dok-tabelle` in `dokument.js`), Kopfkacheln und Fuß brechen um, der Editor hält sich an die Spaltenbreite (`app.css`: `.dokeditor`).
-- **„Zurück“ im Dokument (A7):** Führt direkt zur Stelle, von der aus das Dokument geöffnet wurde (Dokumentliste der Anlage, IBN › Dokumentation, Phase eines Auftrags). Links und neue Dokumente tragen `?zurueck=` (`dokumenteditor.js`: `dokLink()`).
+### Korrekturen vom 14.12.2026 (Branch `fix/korrekturen-14-12`)
+Grundlage: Entwurf `docs/superpowers/specs/2026-12-14-liste-14-12-design.md` (Branch `docs/plan-14-12`), Paket A.
+- **Sync-Symbol (A1):** Rot bei nicht erreichbarem Server oder Fehler beim Abgleich, gelb bei ausstehenden Daten (mit Zahl), blau beim Abgleich, grün abgeglichen, grau nur auf einem Gerät ohne eingetragenen Server. Rot hat Vorrang vor Gelb; der Hinweistext nennt dann auch die Zahl der ausstehenden Daten. Reine Logik in `web/js/chipstand.js`, neues Merkmal `S.keinServer` in `speicher.js`, Anzeige in `app.js`.
+- **Planeditor springt nicht mehr (A2):** Nach jedem Neuzeichnen (Schalter, Zoom, Marker) bleiben Rollposition und Höhe der Planfläche gleich; das Planbild wird bei gleicher Seite nicht neu geladen (`planeditor.js`).
+- **Schalter „⚠ doppelte Adr./SN“ (A2):** Kurze Aufschrift statt „Hinweis bei doppelter Adresse/SN“, die volle Erklärung steht im Hinweistext (`planeditor.js`).
+- **Sammelaktionen der Meldegruppen (A3):** Die Leiste in Anlagentechnik › Meldegruppen und Melder ist gegliedert in Auswahl, Bearbeiten (Primärleitung, Art / Meldertyp, Melderalter, Austauschfrist) und Löschen, abgesetzt am rechten Rand (`anlage.js`, `app.css`).
+- **Mail-Knöpfe größer (A3):** Alle ✉-Schaltflächen (`.b.mini.mailknopf`) haben Schrift 1,25 rem und mindestens 2,25 rem × 2,25 rem, auch am Handy (`anlage.js`, `app.css`).
+- **Dokumente am Handy (A4):** Bei 390 px Breite läuft keine Dokumentansicht mehr waagerecht über. Breite Tabellen rollen in ihrem Rahmen (`.dok-tabelle` in `dokument.js`), Kopfkacheln und Fuß brechen um, der Editor hält sich an die Spaltenbreite (`app.css`: `.dokeditor`).
+- **„Zurück“ im Dokument (A4):** Führt direkt zur Stelle, von der aus das Dokument geöffnet wurde (Dokumentliste der Anlage, IBN › Dokumentation, Phase eines Auftrags). Links und neue Dokumente tragen `?zurueck=` (`dokumenteditor.js`: `dokLink()`).
 
 ## Version 1.13.0 – Liste vom 13.12.2026
 
