@@ -16,7 +16,7 @@ import * as KA from './katalogauto.js';
 import { kontrollBlock, klNurSetzen } from './kontrollliste.js';
 import { ibnAnlageAnsicht, listeEntwurf, entwurfGruppen, listenUebernahme } from './ibnanlage.js';
 import { inRev, revZeile, revKnopf, revFassungen, revSigFehlt, revAbschlussFelder, revSigBlock, sigAlt } from './revision.js';
-import { voKnopf, startenBeimAnlegen, vorgangBeenden } from './vorortui.js';
+import { voKnopf, zeitenFuer, startenBeimAnlegen, vorgangBeenden } from './vorortui.js';
 
 let PID = '';
 /** Liste 12.12.2026: „Netzteile und Akkus“ steht mit auf der Seite „Energieversorgung“ (gespeichert wird getrennt wie bisher).
@@ -427,7 +427,7 @@ A.ibAbschliessen = async () => {
 function abgeschlossen(el, p, a, eingebettet = false) {
   el.innerHTML = `${eingebettet ? '' : `<p class="pfad"><a href="#/">Übersicht</a> › <a href="#/anlage/${a.id}/pruefungen">${esc(F.anlageTitel(a))}</a> › Inbetriebnahme</p>
     <div class="titelzeile"><h1>Inbetriebnahme <small class="mut">${de(p.datum)}</small></h1><div class="knopfreihe">${abgeschlossenKnoepfe(p)}</div></div>`}
-    ${revFassungen('pruefung', p)}    ${p.status === 'abgebrochen' ? `<p class="hinweis">Abgebrochen: ${esc(p.abgebrochen?.grund || '')}</p>` : ''}${p.storno ? `<p class="hinweis">Storniert am ${de(p.storno.datum)} von ${esc(p.storno.von)}: ${esc(p.storno.grund)}</p>` : ''}<iframe class="protokoll" title="Protokoll" sandbox="allow-same-origin"></iframe>`;
+    ${revFassungen('pruefung', p)}    ${p.status === 'abgebrochen' ? `<p class="hinweis">Abgebrochen: ${esc(p.abgebrochen?.grund || '')}</p>` : ''}${p.storno ? `<p class="hinweis">Storniert am ${de(p.storno.datum)} von ${esc(p.storno.von)}: ${esc(p.storno.grund)}</p>` : ''}${eingebettet ? '' : zeitenFuer('pruefung', p.id, true)}<iframe class="protokoll" title="Protokoll" sandbox="allow-same-origin"></iframe>`;
   $('iframe.protokoll').srcdoc = p.protokoll || ibnHtml(p);
 }
 /** Knöpfe einer abgeschlossenen bzw. abgebrochenen IBN (Seite und Phasenkopf) */

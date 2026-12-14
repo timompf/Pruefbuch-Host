@@ -72,10 +72,10 @@ A.voPause = async el => { await vorgangPausieren(el.dataset.q, el.dataset.id); U
 const hm = min => `${Math.floor(min / 60)}:${String(min % 60).padStart(2, '0')}`;
 /** Tabelle „Zeiten vor Ort“. v = Datensatz mit den Einträgen vo_<id> (Ziel), buchungen = Stundenbuchungen des Auftrags
  *  (null bei eigenständiger Prüfung: „Stunden erfasst“ zeigt dann „–“), art = Datenart von v (für ✎). Leer, wenn es keine Einträge gibt. */
-export function zeitenTabelle(v, buchungen, art = 'auftrag') {
+export function zeitenTabelle(v, buchungen, art = 'auftrag', nurLesen = false) {
   const Z = V.zeilen(v, buchungen || [], heute(), gleich);
   if (!Z.length) return '';
-  const ed = F.darf(1), sm = V.summe(Z), erfasst = Math.round((buchungen || []).filter(b => b && b.typ === 'stunde').reduce((s, b) => s + (+b.std || 0), 0) * 100) / 100;
+  const ed = F.darf(1) && !nurLesen, sm = V.summe(Z), erfasst = Math.round((buchungen || []).filter(b => b && b.typ === 'stunde').reduce((s, b) => s + (+b.std || 0), 0) * 100) / 100;
   const zeile = e => {
     const dauer = e.fehlerhaft ? '<span class="rot">Ende vor Beginn ⚠</span>' : e.endeFehlt ? '<span class="rot">Ende fehlt ⚠</span>' : e.offen ? '<b>läuft</b>' : hm(e.dauerMin ?? 0);
     const std = e.stunden != null ? komma(e.stunden, 2) : buchungen && e.bis && !e.fehlerhaft ? '<span class="rot" title="Für diesen Tag und Techniker ist keine Stundenbuchung erfasst">⚠</span>' : '–';
@@ -85,9 +85,9 @@ export function zeitenTabelle(v, buchungen, art = 'auftrag') {
     <tfoot><tr><td colspan="7"><b>Summe ${hm(sm.minuten)}</b> · erfasst ${buchungen ? komma(erfasst, 2) + ' h' : '–'}</td></tr></tfoot></table></div>`;
 }
 /** Tabelle für einen Vorgang oder Auftrag: Einträge und Stundenbuchungen am Ziel (Prüfung im Auftrag → die des Auftrags) */
-export function zeitenFuer(quelle, id) {
+export function zeitenFuer(quelle, id, nurLesen = false) {
   const z = ziel(quelle, id), r = z && hol(z.id); if (!r) return '';
-  return zeitenTabelle(r, z.art === 'auftrag' ? liste('buchung', b => b.auftrag === z.id && b.typ === 'stunde' && !b.weg) : null, z.art);
+  return zeitenTabelle(r, z.art === 'auftrag' ? liste('buchung', b => b.auftrag === z.id && b.typ === 'stunde' && !b.weg) : null, z.art, nurLesen);
 }
 A.voBearb = async el => {
   const { art, id, e } = el.dataset, r = hol(id), E = r && V.eintraege(r).find(x => x.id === e); if (!E) return;

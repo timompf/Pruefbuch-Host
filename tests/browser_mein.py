@@ -1,13 +1,14 @@
 """Browsertest – Paket C der Liste vom 14.12.2026 (Mein Bereich, Pausieren, Zeiten vor Ort, Priorität).
-Aufruf: python tests/browser_mein.py [pausieren]   (weitere Teile folgen: zeiten, prio, seite)"""
+Aufruf: python tests/browser_mein.py [pausieren]   (weitere Teile: zeiten, prio, seite)
+  Mehrere Teile: python tests/browser_mein.py prio zeiten"""
 import sys, os, time
 from playwright.sync_api import sync_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ibn_helfer import Lauf, aufbauen, browser, hol, liste, speichere, warte, ok
 
 L = Lauf("Mein Bereich (Paket C)")
-TEIL = sys.argv[1] if len(sys.argv) > 1 else "alle"
-teil = lambda t: TEIL in ("alle", t)
+TEIL = sys.argv[1:] or ["alle"]
+teil = lambda t: "alle" in TEIL or t in TEIL
 HEUTE = time.strftime("%Y-%m-%d")
 offen = {"datum": HEUTE, "von": "00:00", "bis": "", "techniker": "Ada Admin"}   # 00:00: die Dauer bis jetzt ist nie negativ
 U = aufbauen(weitere=(
@@ -20,6 +21,10 @@ U = aufbauen(weitere=(
     {"id": "bz1", "art": "buchung", "basis": 0, "felder": {"typ": "stunde", "auftrag": "au4", "datum": "2026-12-06", "techniker": "Ada Admin", "std": 1}},
     {"id": "pw", "art": "pruefung", "basis": 0, "felder": {"anlage": "a1", "auftrag": "au4", "art": "Wartung", "jahr": 2026, "quartal": 4, "tage": ["2026-12-06"], "datum": "2026-12-06", "status": "laufend", "techniker": ["Ada Admin"]}},
     {"id": "ps", "art": "pruefung", "basis": 0, "felder": {"anlage": "a1", "art": "Wartung", "jahr": 2026, "quartal": 3, "tage": ["2026-09-01"], "datum": "2026-09-01", "status": "laufend", "techniker": ["Ada Admin"], "vo_s1": {"datum": "2026-09-01", "von": "09:00", "bis": "10:00", "techniker": "Ada Admin"}}},
+    {"id": "pc", "art": "pruefung", "basis": 0, "felder": {"anlage": "a1", "art": "Wartung", "jahr": 2026, "quartal": 2, "tage": ["2026-05-04"], "datum": "2026-05-04", "status": "abgeschlossen", "techniker": ["Ada Admin"], "vo_c1": {"datum": "2026-05-04", "von": "08:00", "bis": "09:30", "techniker": "Ada Admin"}}},
+    {"id": "ic", "art": "pruefung", "basis": 0, "felder": {"anlage": "a1", "art": "Inbetriebnahme", "jahr": 2026, "tage": ["2026-05-05"], "datum": "2026-05-05", "status": "abgeschlossen", "techniker": ["Ada Admin"], "vo_i1": {"datum": "2026-05-05", "von": "10:00", "bis": "12:00", "techniker": "Ada Admin"}}},
+    {"id": "au5", "art": "auftrag", "basis": 0, "felder": {"anlage": "a1", "anlagen": ["a1"], "nummer": "A-5", "titel": "Ohne Angaben", "datum": "2026-12-01", "status": "offen", "positionen": []}},
+    {"id": "au6", "art": "auftrag", "basis": 0, "felder": {"anlage": "a1", "anlagen": ["a1"], "nummer": "A-6", "titel": "Hoch", "datum": "2026-12-01", "status": "offen", "positionen": [], "prio": "hoch"}},
     {"id": "au2", "art": "auftrag", "basis": 0, "felder": {"anlage": "a1", "anlagen": ["a1"], "nummer": "A-2", "titel": "Störung", "datum": "2026-12-01", "status": "offen", "positionen": [], "vo_y1": offen, "pausiert": False}},
 ))
 vo = lambda r: {k: v for k, v in r.items() if k.startswith("vo_")}
@@ -119,6 +124,37 @@ try:
             pg.click('table.vo-zeiten tr[data-vo="s1"] [data-a="voBearb"]'); pg.wait_for_selector("dialog[open] #vz-bis")
             pg.fill("#vz-bis", "10:30"); ok(pg); warte(pg, "!document.querySelector('dialog[open]')")
             L.pruefe(hol(pg, "ps")["vo_s1"]["bis"] == "10:30", "Prüfung: ✎ schreibt am eigenen Vorgang")
+            # Zeiten vor Ort auch in der Ansicht einer abgeschlossenen eigenständigen Prüfung bzw. IBN (nur lesen)
+            for pid_, eid, std in (("pc", "c1", "1:30"), ("ic", "i1", "2:00")):
+                pg.goto(U.host + "/#/"); pg.wait_for_selector("#ue-suche"); pg.goto(U.host + "/#/pruefung/%s" % pid_); pg.wait_for_selector("iframe.protokoll")
+                T = "table.vo-zeiten"; pg.wait_for_selector(T + ' tr[data-vo="%s"]' % eid, timeout=3000)
+                L.pruefe(std in pg.inner_text(T + ' tr[data-vo="%s"]' % eid) and "Summe " + std in pg.inner_text(T + " tfoot") and pg.locator(T + " [data-a=voBearb]").count() == 0, "abgeschlossen (%s): Zeiten vor Ort nur lesen, ohne ✎" % pid_, pg.inner_text(T))
+        if teil("prio"):
+            # Dialog: Felder optional, Speichern ohne Angaben geht
+            pg.goto(U.host + "/#/auftrag/au5/uebersicht"); pg.wait_for_selector("#au-daten")
+            L.pruefe(pg.locator("#au-daten .marke").count() == 0 and "Frist" not in pg.inner_text("#au-daten"), "ohne Angaben: keine Marke, keine Frist in der Übersicht", pg.inner_text("#au-daten"))
+            pg.click('[data-a="auftragBearb"]'); pg.wait_for_selector("dialog[open] #au-prio")
+            sel = "dialog[open] #au-prio"; fr = "dialog[open] #au-frist"
+            L.pruefe(pg.locator(sel).count() == 1 and pg.locator(fr).count() == 1 and pg.get_attribute(fr, "type") == "date" and pg.get_attribute(sel, "required") is None and pg.get_attribute(fr, "required") is None, "Dialog hat Priorität und Frist, beide optional")
+            L.pruefe([x.strip() for x in pg.locator(sel + " option").all_inner_texts()][1:] == ["hoch", "dringend"] and pg.input_value(sel) == "", "Priorität: leer · hoch · dringend")
+            ok(pg); warte(pg, "!document.querySelector('dialog[open]')")
+            au = hol(pg, "au5")
+            L.pruefe(au.get("prio", "") == "" and au.get("frist", "") == "", "Speichern ohne Angaben geht", au)
+            # mit Angaben: dringend (rot) + Frist
+            pg.click('[data-a="auftragBearb"]'); pg.wait_for_selector("dialog[open] #au-prio")
+            pg.select_option("dialog[open] #au-prio", "dringend"); pg.fill("dialog[open] #au-frist", "2026-12-18"); ok(pg); warte(pg, "!document.querySelector('dialog[open]')")
+            pg.wait_for_selector("#au-daten .marke.rot")
+            t = pg.inner_text("#au-daten"); au = hol(pg, "au5")
+            L.pruefe(au["prio"] == "dringend" and au["frist"] == "2026-12-18" and "dringend" in pg.inner_text("#au-daten .marke.rot") and "Frist 18.12.2026" in t, "Übersicht: Marke „dringend“ (rot) und „Frist 18.12.2026“", [t, au])
+            # hoch (gelb), ohne Frist
+            pg.goto(U.host + "/#/auftrag/au6/uebersicht"); pg.wait_for_selector("#au-daten .marke.gelb")
+            L.pruefe("hoch" in pg.inner_text("#au-daten .marke.gelb") and "Frist" not in pg.inner_text("#au-daten"), "Übersicht: Marke „hoch“ (gelb), ohne Frist", pg.inner_text("#au-daten"))
+            # zurücksetzen auf leer
+            pg.goto(U.host + "/#/auftrag/au5/uebersicht"); pg.wait_for_selector("#au-daten"); pg.click('[data-a="auftragBearb"]'); pg.wait_for_selector("dialog[open] #au-prio")
+            L.pruefe(pg.input_value("dialog[open] #au-prio") == "dringend" and pg.input_value("dialog[open] #au-frist") == "2026-12-18", "Dialog zeigt gespeicherte Werte")
+            pg.select_option("dialog[open] #au-prio", ""); pg.fill("dialog[open] #au-frist", ""); ok(pg); warte(pg, "!document.querySelector('dialog[open]')")
+            pg.wait_for_function("!document.querySelector('#au-daten .marke')")
+            L.pruefe(hol(pg, "au5")["prio"] == "" and hol(pg, "au5")["frist"] == "", "Zurücksetzen auf leer", hol(pg, "au5"))
         L.pruefe(not pg.fehler, "keine Skriptfehler", pg.fehler)
         b.close()
 finally:
