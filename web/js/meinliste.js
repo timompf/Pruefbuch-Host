@@ -15,8 +15,8 @@ const klein = s => String(s || '').toLowerCase();
 /** Alles für „Mein Bereich“ → { termine, dringend, vorgaenge, auftraege, wartungen, kunden }.
  *  Eingabe: { daten: { anlage, termin, auftrag, pruefung, einsatz, aufgabe }, istMein(name), heute: 'YYYY-MM-DD',
  *  faellig(anlage) → { datum, ueberfaellig } | null, kundeVon(anlage) → { id, name } | null,
- *  kundeName?(kundenId) → Name (Auftragskunde `auftrag.kunde`), anlageTitel?(anlage) → Text, phaseName?(vorgang) → Text } */
-export function meineDaten({ daten, istMein, heute, faellig, kundeVon, kundeName, anlageTitel, phaseName }) {
+ *  kundeName?(kundenId) → Name (Auftragskunde `auftrag.kunde`), auftragFertig?(auftrag) → bool (Standard: archiv oder Status „abgeschlossen“; die Oberfläche übergibt `F.auftragFertig`), anlageTitel?(anlage) → Text, phaseName?(vorgang) → Text } */
+export function meineDaten({ daten, istMein, heute, faellig, kundeVon, kundeName, anlageTitel, phaseName, auftragFertig }) {
   const anlagen = liste(daten, 'anlage'), A = new Map(anlagen.map(a => [a.id, a]));
   const kundeAn = a => (a && kundeVon && kundeVon(a)) || null;
   const titelAn = a => (a ? (anlageTitel ? anlageTitel(a) : a.bez || '') : '');
@@ -25,7 +25,7 @@ export function meineDaten({ daten, istMein, heute, faellig, kundeVon, kundeName
   const phaseVon = new Map([...liste(daten, 'pruefung'), ...liste(daten, 'einsatz')].map(v => [v.id, v]));
   const auMitPhase = new Set(meinePhasen.map(v => v.auftrag).filter(Boolean));
   const alleAuftraege = new Map(liste(daten, 'auftrag').map(a => [a.id, a]));
-  const meineAuftraege = liste(daten, 'auftrag').filter(a => !fertig(a) && (mein(istMein, a.techniker) || auMitPhase.has(a.id)));
+  const meineAuftraege = liste(daten, 'auftrag').filter(a => !a.intern && !(auftragFertig || fertig)(a) && (mein(istMein, a.techniker) || auMitPhase.has(a.id)));
   // Kundenname eines Auftrags: Auftragskunde (`au.kunde`, über `kundeName`), sonst Kunde seiner ersten Anlage
   const kundeNameVonAuftrag = au => { const n = au.kunde && kundeName && kundeName(au.kunde); if (n) return n; const a = A.get(au.anlage) || (Array.isArray(au.anlagen) ? au.anlagen.map(i => A.get(i)).find(Boolean) : null); const k = kundeAn(a); return k ? k.name : ''; };
 
