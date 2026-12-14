@@ -27,6 +27,7 @@ function daten() {
     daten: { anlage: liste('anlage', a => !a.zusammengefuehrt), termin: liste('termin'), auftrag: liste('auftrag'), pruefung: liste('pruefung'), einsatz: liste('einsatz'), aufgabe: liste('aufgabe') },
     istMein: n => PE.istMein(n, namen), heute: heute(), faellig, kundeVon: a => F.kundeVon(a),
     kundeName: id => hol(id)?.name || '', anlageTitel: a => F.anlageTitel(a, true),
+    suchtextAnlage: a => [F.anlageTitel(a), F.anschrift(F.objektVon(a))].join(' '),   // Suche: Kunde › Objekt › Anlage und Anschrift; Anzeige bleibt kurz
     phaseName: v => PH.PHASENARTEN[PH.phasenArt(v, einsaetze.has(v.id) ? 'einsatz' : 'pruefung')] || '',
     auftragFertig: F.auftragFertig,
   });

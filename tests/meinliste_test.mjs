@@ -17,7 +17,7 @@ const daten = {
   auftrag: [
     { id: 'u1', nummer: 'A-1', titel: 'Eigener', techniker: 'Hans Müller', kunde: 'k1', prioritaet: 'Hoch' },
     { id: 'u2', nummer: 'A-2', titel: 'Fremd', techniker: 'Eva Alt', kunde: 'k2', prioritaet: 'Hoch', frist: '2026-12-10' },
-    { id: 'u3', nummer: 'A-3', titel: 'Über Phase', techniker: 'Eva Alt', kunde: 'k1', frist: '2026-12-21' },
+    { id: 'u3', nummer: 'A-3', titel: 'Über Phase', techniker: 'Eva Alt', kunde: 'k1', frist: '2026-12-21', pausiert: true },
     { id: 'u4', nummer: 'A-4', titel: 'Fertig', techniker: 'Hans Müller', status: 'Abgeschlossen', prioritaet: 'Hoch' },
     { id: 'u5', nummer: 'A-5', titel: 'Spät', techniker: 'Hans Müller', frist: '2026-12-22', prioritaet: 'Mittel' },
     { id: 'u6', nummer: 'A-6', titel: 'Überfällig', techniker: 'Hans Müller', frist: '2026-12-01' },
@@ -25,7 +25,7 @@ const daten = {
     { id: 'u8', nummer: 'A-8', titel: 'Gleiche Frist Hoch', techniker: 'Hans Müller', frist: '2026-12-18', prioritaet: 'Hoch' },
   ],
   pruefung: [
-    { id: 'p1', anlage: 'a1', status: 'laufend', techniker: ['Eva Alt', 'MÜLLER HANS'], auftrag: 'u3', pausiert: true },
+    { id: 'p1', anlage: 'a1', status: 'laufend', techniker: ['Eva Alt', 'MÜLLER HANS'], auftrag: 'u3' },
     { id: 'p2', anlage: 'a2', status: 'laufend', techniker: ['Eva Alt'] },
     { id: 'p3', anlage: 'a1', status: 'abgeschlossen', techniker: ['Hans Müller'] },
     { id: 'p4', anlage: 'weg', status: 'laufend', techniker: ['Hans Müller'] },
@@ -83,11 +83,11 @@ t(JSON.stringify(r.kunden.map(k => k.name)) === JSON.stringify(['Bäckerei Schmi
 t(!JSON.stringify(r).includes('Fremd'), 'Fremde Datensätze fehlen überall', r);
 // filtern
 const F = M.filtern;
-t(JSON.stringify(ids(F(V, { stand: 'pausiert' }))) === '["p1"]', 'filtern: pausiert', ids(F(V, { stand: 'pausiert' })));
+t(JSON.stringify(ids(F(V, { stand: 'pausiert' })).sort()) === '["p1","u3"]', 'filtern: pausiert', ids(F(V, { stand: 'pausiert' })));
 t(ids(F(V, { suche: 'schmidt' })).includes('p1') && ids(F(V, { suche: 'schmidt' })).includes('u1') && !ids(F(V, { suche: 'schmidt' })).includes('e1'), 'filtern: Suche im Kundennamen', ids(F(V, { suche: 'schmidt' })));
 t(F(V, { suche: 'SCHMIDT halle' }).every(x => x.id === 'p1') && F(V, { suche: 'SCHMIDT halle' }).length === 1, 'filtern: Suche ohne Groß/Klein, alle Wörter');
 t(F(V, { art: 'einsatz' }).length === 1 && F(V, {}).length === V.length && F(V, { stand: 'alle', art: '' }).length === V.length && F(V).length === V.length, 'filtern: Art, ohne Filter');
-t(F(V, { stand: 'laufend' }).every(x => x.stand === 'laufend') && F(V, { stand: 'laufend' }).length === V.length - 1, 'filtern: laufend');
+t(F(V, { stand: 'laufend' }).every(x => x.stand === 'laufend') && F(V, { stand: 'laufend' }).length === V.length - 2, 'filtern: laufend');
 // auftragFertig als Parameter, interne Aufträge, Phase macht fremden Auftrag zu meinem
 const d2 = { ...daten, auftrag: [...daten.auftrag, { id: 'u9', nummer: 'A-9', titel: 'Erledigt', techniker: 'Hans Müller', status: 'Erledigt', prioritaet: 'Hoch' }, { id: 'u10', nummer: 'A-10', titel: 'Intern', techniker: 'Hans Müller', intern: true, prioritaet: 'Hoch' }, { id: 'u11', nummer: 'A-11', titel: 'Fremd mit meiner Phase', techniker: 'Eva Alt' }],
   einsatz: [...daten.einsatz, { id: 'e9', anlage: 'a4', status: 'offen', techniker: 'Hans Müller', auftrag: 'u10' }], pruefung: [...daten.pruefung, { id: 'p9', anlage: 'a1', status: 'abgeschlossen', techniker: ['Hans Müller'], auftrag: 'u11' }] };
@@ -98,6 +98,15 @@ t(JSON.stringify(M.meineDaten(eing).auftraege.map(a => a.id)) === JSON.stringify
 t(!r2.auftraege.some(a => a.id === 'u10') && !r2.dringend.some(x => x.id === 'u10') && !r2.vorgaenge.some(v => v.art === 'auftrag' && v.id === 'u10'), 'Intern: nicht in Aufträge, Dringend, Auftrags-Vorgängen');
 t(r2.vorgaenge.some(v => v.art === 'einsatz' && v.id === 'e9'), 'Intern: Einsatz bleibt Vorgang');
 t(r2.auftraege.some(a => a.id === 'u11') && r2.vorgaenge.some(v => v.art === 'auftrag' && v.id === 'u11'), 'Abgeschlossene eigene Phase macht fremden offenen Auftrag zu meinem (gewollt)');
+// Fix-Runde 1 (Review C6): Stand einer Phase = Stand ihres Auftrags; eigenes Feld am Vorgang zählt dann nicht
+const d3 = { ...daten, auftrag: [{ id: 'up', nummer: 'A-P', titel: 'Pausiert', techniker: 'Hans Müller', pausiert: true }, { id: 'ul', nummer: 'A-L', titel: 'Läuft', techniker: 'Hans Müller', pausiert: false }],
+  pruefung: [{ id: 'pp', anlage: 'a1', status: 'laufend', techniker: ['Hans Müller'], auftrag: 'up', pausiert: false }, { id: 'pl', anlage: 'a1', status: 'laufend', techniker: ['Hans Müller'], auftrag: 'ul', pausiert: true }, { id: 'po', anlage: 'a1', status: 'laufend', techniker: ['Hans Müller'], pausiert: true }],
+  einsatz: [{ id: 'ep', anlage: 'a4', status: 'offen', techniker: 'Hans Müller', auftrag: 'up' }] };
+const V3 = M.meineDaten({ ...eing, daten: d3 }).vorgaenge, st = id => V3.find(x => x.id === id)?.stand;
+t(st('pp') === 'pausiert' && st('ep') === 'pausiert' && st('pl') === 'laufend' && st('po') === 'pausiert', 'Phase eines pausierten Auftrags: pausiert; ohne Auftrag: eigenes Feld', V3.map(x => [x.id, x.stand]));
+// Fix-Runde 1: Suchtext über suchtextAnlage (z. B. langer Titel mit Objekt), Anzeige bleibt kurz
+const V4 = M.meineDaten({ ...eing, daten: { ...daten, auftrag: daten.auftrag.map(x => x.id === 'u1' ? { ...x, anlagen: ['a1'] } : x) }, suchtextAnlage: a => 'Objekt ' + a.bez + ' Hauptstraße' }).vorgaenge;
+t(ids(F(V4, { suche: 'hauptstraße' })).includes('p1') && ids(F(V4, { suche: 'hauptstraße' })).includes('e1') && ids(F(V4, { suche: 'hauptstraße' })).includes('u1') && V4.find(x => x.id === 'p1').titel === 'BMZ Halle', 'suchtextAnlage: Objekt findbar (auch Auftrag über seine Anlage), Titel kurz', V4.map(x => [x.id, x.titel, x.suchtext]));
 // leere Eingabe
 const leer = M.meineDaten({ daten: {}, istMein, heute, faellig: () => null, kundeVon: () => null });
 t(leer.termine.length === 0 && leer.dringend.length === 0 && leer.vorgaenge.length === 0 && leer.kunden.length === 0 && leer.wartungen.length === 0 && leer.auftraege.length === 0, 'Leere Daten: kein Absturz', leer);
