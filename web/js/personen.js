@@ -82,3 +82,13 @@ export function meineNamen(konto, personen) {
 }
 
 export const istMein = (name, namenSet) => { const k = schluessel(name); return !!k && !!namenSet && namenSet.has(k); };
+
+/** Namen aus `namen` (so geschrieben wie in der Anlage), für die es weder Konto noch aktive Person noch Alias mit gleichem Schlüssel gibt; je Schlüssel einmal. */
+export function fehlendePersonen(namen, personen, konten) {
+  const bekannt = new Set();
+  for (const k of konten || []) bekannt.add(schluessel(k && k.name));
+  for (const p of personen || []) if (p && p.aktiv !== false && !p.zusammengefuehrt) for (const n of [p.name, ...(p.aliase || [])]) bekannt.add(schluessel(n));
+  const r = [];
+  for (const n of namen || []) { const s = schluessel(n); if (!s || bekannt.has(s)) continue; bekannt.add(s); r.push(String(n).trim()); }
+  return r;
+}

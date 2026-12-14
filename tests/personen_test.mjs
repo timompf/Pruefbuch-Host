@@ -49,4 +49,11 @@ t(!P.istMein('Eva Alt', set) && !P.istMein('', set) && !P.istMein(undefined, set
 // Datensätze des persönlichen Reiters nach dem Zusammenführen und davor
 const mein = daten.pruefung.filter(x => (x.techniker || []).some(n => P.istMein(n, set))).map(x => x.id);
 t(mein.join() === 'p1', 'Reiter findet Prüfung mit alten Schreibweisen', mein);
+// Übernahme „als Text“ aus dem Kundenlisten-Import (B3)
+const kn = [{ id: 'k1', name: 'Hans Müller' }], pe = [{ id: 'x1', name: 'Eva Schmidt', aliase: ['SCHMIDT EVA'] }, { id: 'x2', name: 'Alt Mann', aktiv: false }];
+t(P.fehlendePersonen(['Karl Meier'], pe, kn).join() === 'Karl Meier', 'fehlendePersonen: unbekannter Name');
+t(P.fehlendePersonen(['MÜLLER HANS', 'SCHMIDT EVA', 'eva schmidt', ''], pe, kn).length === 0, 'fehlendePersonen: Konto, Alias, Person bekannt; leer ignoriert');
+t(P.fehlendePersonen(['Karl Meier', 'MEIER KARL', 'Karl Meier'], pe, kn).join() === 'Karl Meier', 'fehlendePersonen: gleiche Schlüssel nur einmal');
+t(P.fehlendePersonen(['Alt Mann'], pe, kn).join() === 'Alt Mann', 'fehlendePersonen: inaktive Person zählt nicht');
+t(P.fehlendePersonen(['Xy'], [{ id: 'z', name: 'Xy', zusammengefuehrt: 'x1' }], []).join() === 'Xy', 'fehlendePersonen: zusammengeführte zählt nicht');
 console.log(`Personen: ${ok} bestanden, ${nok} fehlgeschlagen`); process.exit(nok ? 1 : 0);

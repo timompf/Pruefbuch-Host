@@ -9,6 +9,7 @@ import { xlsxErzeugen } from './dateien.js';
 import { aenderungenAus } from './importaenderungen.js';
 import { offeneKlaerungen } from './klaerungsansicht.js';
 import { anwenden } from './importuebernahme.js';
+import { fehlendePersonen } from './personen.js';
 import { STUFE, KACHELN, JE_SEITE, kachelnHtml, filterVon, sortiert, passtSuche, tabelleHtml, rueckfragenHtml, kuendigungHtml, zahlenHtml, protokollHtml } from './importansicht.js';
 
 const KI = { rows: null, blaetter: [], blatt: 0, datei: '', opt: { einheit: 'min', techniker: 'auto', unbekannteTypen: 'eigen', korrekturen: {}, zusammen: [], technikerWahl: {}, vollstaendig: false }, plan: null, fehler: '',
@@ -159,6 +160,11 @@ A.kiImport = async () => {
 
 /** Speicher für die Übernahme (importuebernahme.js) über speicher.js: Rücksetzen mit Schnappschuss, neue Datensätze spurlos verwerfen */
 const SPEICHER = { hol, speichere, alle: art => liste(art), schnappschuss, zuruecksetzen, entferne: verwerfeNeu };
+/** Technikernamen „als Text“ (so wie in die Anlage geschrieben): ohne Konto, aktive Person oder Schreibweise gleichen Schlüssels entsteht eine Person (Technikerverwaltung, B3) */
+function personenAnlegen(namen) {
+  const konten = F.technikerListe().filter(t => t.konto);
+  for (const n of fehlendePersonen(namen, liste('person'), konten)) speichere('person', uid('pe'), { name: n, aliase: [], aktiv: true });
+}
 /** Plan übernehmen – ganz oder gar nicht (Spec 4.9): Änderungsliste (importaenderungen.js) prüfen und schreiben (importuebernahme.js).
  *  zeilen: gewählte Zeilen (neu/geändert); kuendigen: angekreuzte Kennungen aus P.kuendigen (Spec 4.6); rueckfragen: {schluessel: wahl} (Standard aus P);
  *  aenderungAus: abgewählte Einzeländerungen (Kennungen siehe importaenderungen.js). → { ok: true, text, zahlen } | { ok: false, fehler } */
@@ -166,7 +172,11 @@ export function kundenUebernehmen(P, zeilen, kuendigen = [], { rueckfragen = {},
   const gewaehlt = new Set(zeilen.map(z => z.zeile));
   const w = { aus: new Set(P.zeilen.filter(z => (z.status === 'neu' || z.status === 'geaendert') && !gewaehlt.has(z.zeile)).map(z => z.zeile)), rueckfragen, kuendigen: new Set(kuendigen), aenderungAus, kuendigungDatei: new Set(kuendigungDatei) };
   const L = aenderungenAus(P, w, ctxAus());
-  const r = stapel(() => anwenden(L.ops, SPEICHER, { stand: L.stand }));   // synchron: kein Abgleich dazwischen; gebündelt geschrieben (eine Transaktion, eine Meldung)
+  const r = stapel(() => {   // synchron: kein Abgleich dazwischen; gebündelt geschrieben (eine Transaktion, eine Meldung)
+    const x = anwenden(L.ops, SPEICHER, { stand: L.stand });
+    if (x.ok) personenAnlegen(L.ops.filter(o => o.art === 'anlage' && o.felder).map(o => o.felder.techniker).filter(n => typeof n === 'string'));
+    return x;
+  });
   if (!r.ok) return r;
   if (L.ops.some(o => o.id === 'katalog')) F.katalogAnwenden();
   UI.neuZeichnen?.();
