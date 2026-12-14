@@ -123,20 +123,20 @@ const peZaehlText = z => Object.entries(PE_ARTEN).filter(([a]) => z[a]).map(([a,
 async function technikerAnsicht(c) {
   c.innerHTML = '<h2>Techniker</h2><p class="mut">Lade …</p>';
   let off = '';
-  try { PE_KONTEN = (await api('benutzer')).liste.filter(b => !b.antrag && b.aktiv !== false); } catch (e) { PE_KONTEN = []; off = `<p class="hinweis">${esc(e.message)} – ohne Verbindung zum Server fehlen die Konten in dieser Liste.</p>`; }
+  try { PE_KONTEN = (await api('benutzer')).liste.filter(b => !b.antrag); /* auch gesperrte Konten: sonst ginge ihre Zuordnung verloren */ } catch (e) { PE_KONTEN = []; off = `<p class="hinweis">${esc(e.message)} – ohne Verbindung zum Server fehlen die Konten in dieser Liste.</p>`; }
   PE_LISTE = PE.personenListe(liste('person'), PE_KONTEN, PE.namenAusDaten(peDaten())).sort((a, b) => (a.vorschlag || PE.schluessel(a.name)).localeCompare(b.vorschlag || PE.schluessel(b.name), 'de') || a.name.localeCompare(b.name, 'de'));
   c.innerHTML = `<div class="titelzeile"><h2>Techniker</h2><div class="knopfreihe"><button class="b" data-a="peZusammen">Ausgewählte zusammenführen …</button><button class="b primaer" data-a="peNeu">＋ Techniker</button></div></div>
     <p class="mut">Hier stehen alle Namen, die als Techniker in Anlagen, Terminen, Aufträgen, Prüfungen, Buchungen und Einsätzen vorkommen, sowie die Konten. Namen, die vermutlich dieselbe Person sind, tragen eine Marke. Zum Zusammenführen die Zeilen ankreuzen und „Ausgewählte zusammenführen“ wählen: Alle alten Schreibweisen werden in den Datensätzen durch den Namen der Zielperson ersetzt und bleiben als Schreibweisen der Person erhalten.</p>${off}
     <table class="liste k-techniker"><thead><tr><th></th><th>Name</th><th>Kürzel</th><th>Konto</th><th>Status</th><th>Vorkommen</th><th></th></tr></thead><tbody>
     ${PE_LISTE.map((e, i) => `<tr data-i="${i}" class="${e.person && e.person.aktiv === false ? 'erledigt' : ''}"><td><input type="checkbox" data-pe="${i}" aria-label="${esc(e.name)} auswählen"></td>
       <td>${esc(e.name)}${e.vorschlag ? ' <span class="marke gelb" title="Gleicher Name in anderer Schreibweise">vermutlich dieselbe Person</span>' : ''}${e.person?.aliase?.length ? `<br><small class="mut">auch: ${esc(e.person.aliase.join(', '))}</small>` : ''}</td>
-      <td>${esc(e.person?.kuerzel || e.konto?.kuerzel || '')}</td><td>${e.konto ? esc(e.konto.name) : ''}</td><td>${e.person ? (e.person.aktiv === false ? 'inaktiv' : 'aktiv') : e.konto ? 'nur Konto' : 'nur Name in Daten'}</td><td><small>${esc(peZaehlText(e.zaehler))}</small></td>
+      <td>${esc(e.person?.kuerzel || e.konto?.kuerzel || '')}</td><td>${e.konto ? esc(e.konto.name) + (e.konto.aktiv === false ? ' (gesperrt)' : '') : e.person?.konto ? '<span class="mut">unbekanntes Konto</span>' : ''}</td><td>${e.person ? (e.person.aktiv === false ? 'inaktiv' : 'aktiv') : e.konto ? 'nur Konto' : 'nur Name in Daten'}</td><td><small>${esc(peZaehlText(e.zaehler))}</small></td>
       <td><button class="b mini" data-a="peBearb" data-i="${i}">Bearbeiten</button>${e.konto ? ` <button class="b mini" data-a="peKonto" data-i="${i}">Konto</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="7" class="mut">Noch keine Techniker.</td></tr>'}</tbody></table>`;
 }
 async function peDialog(e) {
   const p = e?.person, werte = { name: p?.name || e?.name || '', kuerzel: p?.kuerzel || e?.konto?.kuerzel || '', konto: p?.konto || e?.konto?.id || '', aktiv: p ? p.aktiv !== false : true, aliase: p?.aliase || [] };
   const ok = await dialog(e ? 'Techniker bearbeiten' : 'Techniker anlegen', `<div class="raster">${felder([['name', 'Name', 'text', { pflicht: true }], ['kuerzel', 'Kürzel', 'text'],
-    ['konto', 'Konto', 'wahl', { werte: PE_KONTEN.map(b => [b.id, `${b.name} (${b.login})`]) }], ['aktiv', 'Aktiv (in Auswahllisten anbieten)', 'check'], ['aliase', 'Weitere Schreibweisen', 'mehrfach', { max: 80, platz: 'z. B. MÜLLER HANS' }]], werte)}</div>`, {
+    ['konto', 'Konto', 'wahl', { werte: [...PE_KONTEN.map(b => [b.id, `${b.name} (${b.login})${b.aktiv === false ? ' (gesperrt)' : ''}`]), ...(werte.konto && !PE_KONTEN.some(b => b.id === werte.konto) ? [[werte.konto, 'unbekanntes Konto']] : [])] }], ['aktiv', 'Aktiv (in Auswahllisten anbieten)', 'check'], ['aliase', 'Weitere Schreibweisen', 'mehrfach', { max: 80, platz: 'z. B. MÜLLER HANS' }]], werte)}</div>`, {
     beiOk: async d => {
       pflicht(d); const x = lesen(d); if (x.name.length > 80) throw new Error('Der Name ist zu lang (höchstens 80 Zeichen).');
       const alt = werte.name.trim(), aliase = [...new Set([...x.aliase, ...(p && alt && alt !== x.name ? [alt] : [])])].filter(n => n !== x.name).slice(0, 50);
@@ -150,17 +150,17 @@ A.peKonto = el => { const e = PE_LISTE[+el.dataset.i]; if (e?.konto) bnDialog(e.
 A.peZusammen = async () => {
   const E = $$('[data-pe]:checked').map(c => PE_LISTE[+c.dataset.pe]).filter(Boolean);
   if (E.length < 2) { toast('Bitte mindestens zwei Zeilen ankreuzen.', 'fehler'); return; }
+  if (new Set(E.map(e => e.konto?.id || e.person?.konto).filter(Boolean)).size > 1) { toast('Zwei Konten sind zwei Personen – erst eines lösen.', 'fehler'); return; }
   let ziel = null;
   const ok = await dialog('Techniker zusammenführen', `<p>Welcher Name bleibt bestehen? Die anderen Schreibweisen werden in allen Datensätzen durch ihn ersetzt.</p><div class="raster">${felder([['ziel', 'Zielperson', 'wahl', { werte: E.map((e, i) => [String(i), e.name]), pflicht: true }]], { ziel: '0' })}</div>`, {
     okText: 'Weiter', beiOk: d => { pflicht(d); ziel = E[+lesen(d).ziel]; } });
   if (!ok || !ziel) return;
-  const quellen = E.filter(e => e !== ziel), konten = new Set([ziel.konto?.id, ...quellen.map(e => e.konto?.id)].filter(Boolean));
-  if (konten.size > 1) { toast('Die Auswahl enthält mehrere verschiedene Konten – bitte nur Namen eines Kontos zusammenführen.', 'fehler'); return; }
+  const quellen = E.filter(e => e !== ziel), konten = new Set(E.map(e => e.konto?.id || e.person?.konto).filter(Boolean));
   const namen = e => [e.name, ...(e.person?.aliase || [])].map(n => String(n).trim()).filter(Boolean);
   const alte = [...new Set(E.flatMap(namen))], plan = PE.zusammenfuehrenPlan(ziel.name, alte, peDaten());
-  if (!await frage('Zusammenführen', `${plan.length} Datensätze werden geändert: Alle Schreibweisen (${alte.filter(n => n !== ziel.name).join(', ')}) werden zu „${ziel.name}“. Fortfahren?`, 'Zusammenführen')) return;
+  if (!await frage('Zusammenführen', `${plan.length === 1 ? '1 Datensatz wird' : plan.length + ' Datensätze werden'} geändert: Alle Schreibweisen (${alte.filter(n => n !== ziel.name).join(', ')}) werden zu „${ziel.name}“. Fortfahren?`, 'Zusammenführen')) return;
   const kontoId = [...konten][0] || null;
-  const zid = speichere('person', ziel.person?.id, { name: ziel.person?.name || ziel.name, aliase: [...new Set([...(ziel.person?.aliase || []), ...alte])].filter(n => n !== (ziel.person?.name || ziel.name)).slice(0, 50), aktiv: true, ...(kontoId ? { konto: kontoId } : {}) });
+  const zid = speichere('person', ziel.person?.id, { name: ziel.person?.name || ziel.name, aliase: [...new Set([...(ziel.person?.aliase || []), ...alte])].filter(n => n !== (ziel.person?.name || ziel.name)).slice(0, 50), ...(ziel.person ? {} : { aktiv: true }), ...(kontoId ? { konto: kontoId } : {}) });
   for (const q of quellen) if (q.person) speichere('person', q.person.id, { zusammengefuehrt: zid });
   for (const pl of plan) speichere(pl.art, pl.id, pl.felder);
   toast(`Zusammengeführt: ${plan.length} Datensätze geändert.`); UI.neuZeichnen();
