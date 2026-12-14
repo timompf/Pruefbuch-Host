@@ -78,6 +78,14 @@ try:
     st, x = aend(A, U, {"id": "pz1", "art": "pruefung", "basis": 0, "felder": {"anlage": "a2", "art": "Wartung", "status": "laufend", "vo_x": dict(VO, datum="gestern")}})
     pruefe(code(st, x) == 400, "vo_ an Prüfung wird ebenso geprüft (400)", (st, x))
 
+    # ---- Nachprüfung: gelöschter fremder Auftrag darf über vo_/pausiert nicht wiederauferstehen
+    req(U.host, "/api/benutzer/" + U.id["tom"], {"rechte": {"zugewiesen": True, "taetig": ["wartung"]}}, A, "PUT")
+    U.sync(U.host, A, {"id": "au3", "art": "auftrag", "basis": 999, "weg": True, "felder": {}})
+    st, x = aend(U.tok["tom"], U, {"id": "au3", "art": "auftrag", "basis": 999, "felder": {"pausiert": False}})
+    pruefe(code(st, x) == 403, "gelöschter fremder Auftrag: pausiert schreiben verboten (403)", (st, x))
+    pruefe(U.hol(U.host, A, "au3").get("weg") is True, "gelöschter Auftrag bleibt gelöscht", U.hol(U.host, A, "au3"))
+    st, x = aend(U.tok["tom"], U, {"id": "au2", "art": "auftrag", "basis": 999, "felder": {"vo_t5": VO, "pausiert": False}})
+    pruefe(code(st, x) == 200, "sichtbarer, nicht gelöschter Auftrag nimmt vo_ weiter an (taetig nur Wartung, zugewiesen)", (st, x))
     # ---- (3) Sicht „nur zugewiesene“: offene Aufträge und Einsätze mit mir als Techniker
     U.sync(U.host, A, {"id": "a4", "art": "anlage", "basis": 0, "felder": {"objekt": "o1", "typ": "bma", "name": "BMZ Werk 4", "techniker": "Bob Bau", "qr": "AAAAAAAAAAAAAAA4"}},
            {"id": "a5", "art": "anlage", "basis": 0, "felder": {"objekt": "o1", "typ": "bma", "name": "BMZ Werk 5", "techniker": "Bob Bau", "qr": "AAAAAAAAAAAAAAA5"}},
