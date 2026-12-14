@@ -14,7 +14,7 @@ import { plausWartung, plausNetz, plausHtml, plausStand, sidVon } from './plaus.
 import * as MP from './melderpruefung.js';
 import * as MX from './meldermatrix.js';
 import { inRev, revZeile, revKnopf, revFassungen, revSigFehlt, revAbschlussFelder, sigAlt, revName, revNr } from './revision.js';
-import { voKnopf, startenBeimAnlegen, vorgangBeenden } from './vorortui.js';
+import { zeitenFuer, voKnopf, startenBeimAnlegen, vorgangBeenden } from './vorortui.js';
 
 let PID = '';
 const ART = () => F.listen().art;
@@ -147,6 +147,7 @@ function kopf(c, p, a) {
   const k = p.kopf || {};
   c.innerHTML = `<h2>Kopfdaten</h2><div class="raster karte" id="kopff">${felder([['art', 'Art', 'wahl', { werte: ART(), pflicht: true }], ['jahr', 'Vertragsjahr', 'zahl'], ['quartal', 'Quartal dieser Arbeit', 'wahl', { werte: ['1', '2', '3', '4'] }]], { art: p.art, jahr: p.jahr, quartal: String(p.quartal) }, 'pk-')}
     <fieldset class="feld breit"><legend>Wartungstage</legend><div id="tage">${(p.tage || []).map((t, i) => `<span class="tag"><input type="date" value="${t}" data-c="prTag" data-i="${i}" aria-label="Wartungstag ${i + 1}">${i ? `<button class="b mini" data-a="prTagWeg" data-i="${i}" aria-label="Tag entfernen">×</button>` : ''}</span>`).join('')}<button class="b mini" data-a="prTagNeu">＋ Tag</button></div></fieldset>
+    <div class="feld breit">${zeitenFuer('pruefung', p.id)}</div>
     <label class="feld breit"><span>Techniker (vollständige Namen, je Zeile einer)</span><textarea rows="2" data-c="prTechniker">${esc((p.techniker || []).join('\n'))}</textarea></label>
     ${felder([['gruppen', 'Abgeschaltete Gruppen zu Wartungsbeginn', 'text', { platz: 'keine' }], ['zaehler', 'Alarmzähler', 'text']], k, 'kf-')}</div>
     <p class="mut klein">Bei einer Inspektion werden reine Wartungspunkte ausgeblendet; ohne Notstromversorgung entfallen die Akkupunkte.</p>
