@@ -1,5 +1,5 @@
 """Browsertest – Liste vom 14.12.2026 (docs/superpowers/plans/2026-12-14-liste-14-12-plan.md).
-Aufruf: python tests/browser_liste1412.py [Teile: planeditor|leiste|mail|dokument|personen_import|techniker]"""
+Aufruf: python tests/browser_liste1412.py [Teile: planeditor|leiste|mail|dokument]"""
 import sys, os
 from playwright.sync_api import sync_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -108,6 +108,12 @@ try:
                 pg.goto(U.host + "/#/dokument/" + ids[art]); wende(); pg.wait_for_timeout(200)
                 m = pg.evaluate(MESS)
                 L.pruefe(m[0] <= 390 and m[1] <= m[2] and m[3] == 0, "%s: bei 390 px kein Überlauf der Seite, Tabellen im rollbaren Rahmen" % art, m)
+            # Blockschaltbild (Anlage › Dokumente › Dokumentation erstellen): eigene Ansicht ohne Vorschau-Rahmen, am Handy ohne Überlauf der Seite
+            pg.goto(U.host + "/#/anlage/a1/dokumente"); pg.wait_for_selector("#dk-bsb"); pg.click('#dk-bsb [data-art="zentrale"]'); pg.wait_for_selector("dialog[open]"); ok(pg)
+            warte(pg, "location.hash.startsWith('#/dokument/')"); pg.wait_for_selector("#bsb-svg svg"); pg.wait_for_timeout(300)
+            m = pg.evaluate("""() => [document.documentElement.scrollWidth, document.body.scrollWidth, document.documentElement.clientWidth,
+              [...document.querySelectorAll('#haupt table')].filter(t => !t.closest('.kartenrahmen') && (() => { let e = t.parentElement; while (e && e.id !== 'haupt') { if (/auto|scroll/.test(getComputedStyle(e).overflowX)) return false; e = e.parentElement; } return true; })()).length]""")  # Tabellen als Karten (.kartenrahmen) stapeln sich am Handy und laufen nicht über
+            L.pruefe(m[0] <= 390 and m[1] <= 390 and m[3] == 0, "blockschaltbild: bei 390 px kein Überlauf der Seite", m)
             pg.goto(U.host + "/#/dokument/" + wid); wende(); pg.wait_for_timeout(200)
             kf = pg.evaluate("() => { const D = document.querySelector('#dk-vorschau').contentDocument; return [...D.querySelectorAll('header.dokkopf .kachel')].map(k => k.getBoundingClientRect().right <= D.documentElement.clientWidth + 1); }")
             L.pruefe(kf and all(kf), "Kopfkacheln bleiben im Bild", kf)

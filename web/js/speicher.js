@@ -8,7 +8,7 @@ let idb = null;
 const alle = new Map();                // id -> {id, art, d, v, weg, dirty:{feld:1}, wegDirty}
 const nachArt = new Map();             // art -> Set(id)
 const hoerer = new Set();
-export const S = { token: '', benutzer: null, kennung: '', seq: 0, online: navigator.onLine, laeuft: false, fehler: '', zuletzt: '', offen: 0, warte: 0, nurLokal: false, keinServer: false,
+export const S = { token: '', benutzer: null, kennung: '', seq: 0, online: navigator.onLine, laeuft: false, fehler: '', zuletzt: '', offen: 0, warte: 0, nurLokal: false, geraetSt: null,
   umfang: '', plus: [], server: {}, geraet: null };     // geraet: Status, wenn die Oberfläche auf einem Gerät mit eigenem (verschlüsseltem) Servicebuch läuft     // umfang: '' = alles, was die Rechte erlauben · 'zugewiesen' = nur eigene Anlagen (+ plus: einzeln nachgeladene); server: Fähigkeiten des Servers
 
 // ---------- IndexedDB
@@ -41,7 +41,7 @@ function persist(recs, weg = []) {
 export async function start() {
   idb = await oeffnen();
   if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});
-  S.geraet = await geraetStatus();
+  S.geraet = await geraetStatus(); S.geraetSt = S.geraet;
   if (S.geraet) { await req(tx('daten', 'readwrite').clear()); await metaSetz('seq', 0); await metaSetz('sicht', null); await metaSetz('offline', null); }   // keine unverschlüsselte Kopie im Speicher der Oberfläche
   else { const recs = await req(tx('daten').getAll()); for (const r of recs) einsetzen(r); }
   const sitz = await metaHol('sitzung');
@@ -148,9 +148,7 @@ export async function api(pfad, { methode = 'GET', daten, roh, kopf = {}, antwor
   let r;
   try { r = await fetch('/api/' + pfad, { method: methode, headers: h, body, cache: 'no-store' }); }
   catch (e) { S.online = false; throw new Error('Keine Verbindung zum Server.'); }
-  // Geräte-Dienst (Android-App, geraet.py): Er meldet einen nicht erreichbaren Server mit 502 und Kennzeichen – das Gerät arbeitet dann offline weiter
-  if (r.status === 502 && r.headers.get('X-Servicebuch-Geraet')) { S.online = false; S.keinServer = r.headers.get('X-Servicebuch-Geraet') === 'kein-server'; throw new Error(S.keinServer ? 'Es ist noch kein Server eingetragen.' : 'Keine Verbindung zum Server.'); }
-  S.online = true; S.keinServer = false;
+  S.online = true;
   if (r.status === 401 && S.token && !pfad.startsWith('anmelden')) {   // Anmeldung abgelaufen: Zugang vergessen, sonst fragt der Takt immer wieder
     S.fehler = 'Anmeldung abgelaufen'; S.token = ''; metaSetz('sitzung', null); ausgeloggt();
   }
@@ -277,8 +275,10 @@ export async function abgleich(voll = false) {
   } catch (e) {
     if (e.code === 403 && e.extra?.wechseln) { S.benutzer.wechseln = true; ausgeloggt(); }
     S.fehler = S.online ? e.message : '';
-  } finally { S.laeuft = false; zaehlen(); melden(); }
+  } finally { S.laeuft = false; zaehlen(); await geraetStand(); melden(); }
 }
+/** Auf einem Gerät: Kopplung, Netz und offene Daten des lokalen Dienstes für den Abgleich-Punkt merken (Fehler: letzter Stand bleibt) */
+async function geraetStand() { if (!S.geraet) return; const g = await geraetStatus(); if (g) S.geraetSt = g; }
 /** Abgleich ohne Netz (Ersatz für die Bluetooth-Brücke des Service Assistant): alle noch nicht abgeglichenen Änderungen und wartenden Dateien als Datei */
 export async function abgleichsdatei() {
   const aenderungen = [];
