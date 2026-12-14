@@ -465,8 +465,9 @@ def vo_gueltig(v):
 
 def nur_vorort(art, row, felder, weg):
     """Änderung am bestehenden Auftrag, die nur Zeiten vor Ort (vo_<id>) und/oder „pausiert“ setzt: Starten, Pausieren, Fortsetzen (Spec C).
-    Das darf jedes Konto ab Stufe 1, das den Auftrag sieht – ohne Tätigkeit „Aufträge“ und auch, wenn weitere Anlagen des Auftrags nicht freigegeben sind."""
-    return art == "auftrag" and bool(row) and not weg and bool(felder) and all(k.startswith("vo_") or k == "pausiert" for k in felder)
+    Das darf jedes Konto ab Stufe 1, das den Auftrag sieht – ohne Tätigkeit „Aufträge“ und auch, wenn weitere Anlagen des Auftrags nicht freigegeben sind.
+    Nicht für gelöschte Aufträge: sonst entfielen Sicht- und Tätigkeitsprüfung, und die Änderung holte den Auftrag zurück (weg = 0)."""
+    return art == "auftrag" and bool(row) and not row["weg"] and not weg and bool(felder) and all(k.startswith("vo_") or k == "pausiert" for k in felder)
 
 
 def stamm_pruefen(art, felder):
