@@ -1,0 +1,74 @@
+// Gerätetypen (Liste vom 14.12.2026, Paket D, Task D1): Typliste web/geraetetypen.json und Auswahl-Logik web/js/geraete.js. Aufruf: node tests/geraete_test.mjs
+import path from 'path'; import { readFileSync } from 'fs'; import { fileURLToPath, pathToFileURL } from 'url';
+const BASIS = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+const G = await import(pathToFileURL(BASIS + '/web/js/geraete.js').href);
+const K = JSON.parse(readFileSync(BASIS + '/web/geraetetypen.json', 'utf8'));
+let ok = 0, nok = 0; const t = (b, n, x) => { if (b) ok++; else { nok++; console.log('FEHLER', n, x === undefined ? '' : JSON.stringify(x).slice(0, 400)); } };
+
+// Aufbau der Typliste
+const KATS = ['zentrale', 'netzteil', 'fwp', 'sonder', 'modul', 'signalgeber'];
+t(KATS.every(k => K.kategorien?.[k]), 'Kategorien zentrale, netzteil, fwp, sonder, modul, signalgeber', K.kategorien);
+t(JSON.stringify(K.marken?.Hekatron) === JSON.stringify(['Securiton', 'Schrack']), 'Securiton und Schrack laufen unter Hekatron', K.marken);
+t(["IFAM", "KRUSE", "re'graph", 'Schraner', 'NSC', 'SeTec'].every(m => K.unabhaengig?.includes(m)), 'unabhängige Hersteller', K.unabhaengig);
+t(['FAT', 'FBF', 'FIBS', 'FSD', 'SDA', 'FSD-Heizung', 'FSE', 'ÜE', 'Laufkartendepot', 'FGB'].every(u => K.unterarten?.fwp?.includes(u)), 'Unterarten der Feuerwehrperipherie', K.unterarten);
+t(Array.isArray(K.typen) && K.typen.length > 100, 'Typliste gefüllt', K.typen?.length);
+const ohne = K.typen.filter(x => !x.kat || !x.marke || !x.typ);
+t(!ohne.length, 'jeder Typ hat kat, marke und typ', ohne.slice(0, 3));
+const falscheKat = K.typen.filter(x => !KATS.includes(x.kat));
+t(!falscheKat.length, 'nur bekannte Kategorien', falscheKat.slice(0, 3));
+const falscheVds = K.typen.filter(x => x.vds && !/^G ?\d{3} ?\d{3}$/.test(x.vds));
+t(!falscheVds.length, 'VdS-Nr. leer oder im Format G 123456', falscheVds.slice(0, 3));
+const falscheUa = K.typen.filter(x => x.unterart && !(K.unterarten[x.kat] || []).includes(x.unterart));
+t(!falscheUa.length, 'Unterart nur aus der Liste der Kategorie', falscheUa.slice(0, 3));
+t(!K.typen.some(x => x.marke === 'Securiton' || x.marke === 'Schrack'), 'keine Marke Securiton oder Schrack in typen');
+const marken = new Set([...Object.keys(K.marken), ...K.unabhaengig]);
+t(K.typen.every(x => marken.has(x.marke)), 'jede Marke ist Vertriebsmarke oder unabhängiger Hersteller', [...new Set(K.typen.map(x => x.marke))].filter(m => !marken.has(m)));
+t(['Esser', 'Hekatron', 'Hertek', 'Notifier'].every(m => K.typen.some(x => x.marke === m && x.kat === 'netzteil')), 'Netzteile unter den Vertriebsfirmen');
+t(['Esser', 'Hekatron', 'Hertek', 'Notifier'].every(m => K.typen.some(x => x.marke === m && x.kat === 'signalgeber' && /blitz/i.test(x.bez || ''))), 'Blitzleuchten je Vertriebsfirma (Kategorie signalgeber)');
+t(!K.typen.some(x => x.kat === 'fwp' && /blitz/i.test(x.unterart || '')), 'keine eigene Unterart Blitzleuchte');
+t(K.unabhaengig.every(m => K.typen.some(x => x.marke === m && x.kat === 'fwp')), 'jeder unabhängige Hersteller hat Feuerwehrperipherie');
+const doppelt = K.typen.filter((x, i) => K.typen.findIndex(y => y.marke === x.marke && y.typ.toLowerCase() === x.typ.toLowerCase() && y.kat === x.kat) !== i);
+t(!doppelt.length, 'keine doppelten Typen je Marke und Kategorie', doppelt.slice(0, 3));
+
+// markeVon
+t(G.markeVon('Securiton', K) === 'Hekatron' && G.markeVon('Schrack', K) === 'Hekatron' && G.markeVon('schrack', K) === 'Hekatron', 'markeVon: Securiton und Schrack → Hekatron');
+t(G.markeVon('Hertek', K) === 'Hertek' && G.markeVon('esser', K) === 'Esser' && G.markeVon(' kruse ', K) === 'KRUSE', 'markeVon: bekannte Marken in eigener Schreibweise', [G.markeVon('esser', K), G.markeVon(' kruse ', K)]);
+t(G.markeVon('Firma X', K) === 'Firma X' && G.markeVon('', K) === '' && G.markeVon(null, K) === '', 'markeVon: unbekannt bleibt, leer bleibt leer');
+
+// typenFuer
+const fsd = G.typenFuer(K, { kat: 'fwp', unterart: 'FSD', hersteller: 'Securiton' });
+const ersteFremd = fsd.findIndex(x => x.fremd);
+t(fsd.length && fsd[0].marke === 'Hekatron' && !fsd[0].fremd, 'FSD bei Securiton: zuerst Hekatron', fsd.slice(0, 2));
+t(ersteFremd > 0 && fsd.slice(0, ersteFremd).every(x => x.marke === 'Hekatron') && fsd.slice(ersteFremd).every(x => x.fremd), 'danach nur noch unabhängige Hersteller mit fremd:true', fsd.map(x => x.marke + (x.fremd ? '*' : '')));
+t(fsd.some(x => x.marke === 'KRUSE' && x.fremd === true), 'KRUSE erscheint mit fremd:true', fsd.filter(x => x.fremd));
+t(fsd.every(x => x.kat === 'fwp' && x.unterart === 'FSD'), 'nur Typen der Unterart FSD', fsd.filter(x => x.unterart !== 'FSD'));
+t(!K.typen.some(x => x.fremd), 'eingebaute Liste bleibt unverändert (kein fremd in der Liste)');
+const nt = G.typenFuer(K, { kat: 'netzteil', hersteller: 'Hertek' });
+t(nt.some(x => x.typ === 'BNW562'), 'Netzteile Hertek enthalten BNW562', nt.map(x => x.typ));
+t(nt.every(x => x.marke === 'Hertek' && x.kat === 'netzteil' && !x.fremd), 'Netzteile: nur Hertek, keine fremden', nt.filter(x => x.marke !== 'Hertek'));
+t(!G.typenFuer(K, { kat: 'netzteil', hersteller: 'KRUSE' }).length, 'Netzteile: keine unabhängigen Hersteller');
+const unbekannt = G.typenFuer(K, { kat: 'fwp', unterart: 'FAT', hersteller: 'Firma X' });
+t(unbekannt.length && unbekannt.every(x => x.fremd), 'unbekannter Hersteller: bei fwp nur die unabhängigen', unbekannt.slice(0, 2));
+t(G.typenFuer(K, { kat: 'zentrale' }).length >= 10, 'ohne Hersteller: alle Typen der Kategorie');
+
+// eigene Einträge
+const eigene = [{ kat: 'netzteil', marke: 'Hertek', typ: 'XY-1' }, { kat: 'netzteil', marke: 'Esser', typ: 'ZZ-9' }, { kat: 'fwp', unterart: 'FSD', marke: 'Securiton', typ: 'FSD eigen' }];
+const nte = G.typenFuer(K, { kat: 'netzteil', hersteller: 'Hertek' }, eigene);
+const ix = nte.findIndex(x => x.typ === 'XY-1');
+t(ix === nte.length - 1 && ix > 0 && nte.slice(0, ix).every(x => !x.eigen) && nte[ix].eigen === true, 'eigener Eintrag nach den eingebauten Typen, markiert eigen', nte.slice(-2));
+t(!nte.some(x => x.typ === 'ZZ-9'), 'eigene Einträge anderer Marken erscheinen nicht');
+t(G.typenFuer(K, { kat: 'fwp', unterart: 'FSD', hersteller: 'Hekatron' }, eigene).some(x => x.typ === 'FSD eigen'), 'eigener Eintrag mit Marke Securiton erscheint bei Hekatron');
+t(G.typenFuer(K, { kat: 'netzteil', hersteller: 'Hertek' }, [{ kat: 'netzteil', marke: 'Hertek', typ: 'bnw562' }]).filter(x => x.typ.toLowerCase() === 'bnw562').length === 1, 'eigener Eintrag mit gleichem Typ wie ein eingebauter erscheint nicht doppelt');
+t(G.typenFuer(K, { kat: 'netzteil', hersteller: 'Hertek' }, null).length === nt.length && G.typenFuer(null, { kat: 'netzteil', hersteller: 'Hertek' }, eigene).length === 1, 'ohne eigene bzw. ohne Katalog kein Absturz');
+
+// typFinden
+const f = G.typFinden(K, 'bnw562');
+t(f && f.typ === 'BNW562' && f.marke === 'Hertek', 'typFinden: „bnw562“ findet BNW562', f);
+const fa = K.typen.find(x => x.artnr && x.artnr !== x.typ);
+t(fa && G.typFinden(K, fa.artnr.toUpperCase())?.typ === fa.typ, 'typFinden über die Artikelnummer', fa);
+t(G.typFinden(K, ' BNW562 ')?.typ === 'BNW562', 'typFinden ignoriert Leerzeichen am Rand');
+t(G.typFinden(K, 'gibt es nicht') === null && G.typFinden(K, '') === null && G.typFinden(null, 'BNW562') === null, 'typFinden: nichts gefunden → null');
+t(G.typFinden(K, 'xy-1', eigene)?.typ === 'XY-1', 'typFinden findet eigene Einträge');
+
+console.log(`geraete: ${ok} ok, ${nok} Fehler`);
+if (nok) process.exit(1);

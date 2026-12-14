@@ -5,6 +5,7 @@ import { OHNE_VERTRAG, mitVertrag } from './vertrag.js';
 import * as ST from './stamm.js';
 import * as CL from './checklisten.js';
 import * as TB from './tab.js';
+import * as GT from './geraete.js';
 
 export let KAT = null;
 let BASIS = null;
@@ -18,6 +19,14 @@ export function katalogAnwenden() {
   KAT = { ...BASIS, typen };
   return KAT;
 }
+// ---------------------------------------------------------------- Gerätetypen (Liste vom 14.12.2026, Paket D): web/geraetetypen.json + eigene Einträge
+export let GERAETETYPEN = { marken: {}, unabhaengig: [], kategorien: {}, unterarten: {}, typen: [] };
+export async function geraetetypenLaden() { try { GERAETETYPEN = await (await fetch('geraetetypen.json', { cache: 'no-cache' })).json(); } catch (e) { /* offline ohne Cache: nur eigene Einträge */ } return GERAETETYPEN; }
+/** Eigene Gerätetypen aus Einstellungen › Auswahllisten › Gerätetypen (Feld listen.geraetetypen) */
+export const eigeneGeraetetypen = () => { const l = hol('listen')?.geraetetypen; return Array.isArray(l) ? l.filter(x => x && x.typ) : []; };
+export const markeVon = h => GT.markeVon(h, GERAETETYPEN);
+export const typenFuer = q => GT.typenFuer(GERAETETYPEN, q, eigeneGeraetetypen());
+export const typFinden = t => GT.typFinden(GERAETETYPEN, t, eigeneGeraetetypen());
 // ---------------------------------------------------------------- TAB-Profile und Checklisten (Spec 2026-12-11)
 export let TAB = { profile: [] };
 export async function tabLaden() { try { TAB = await (await fetch('tab.json', { cache: 'no-cache' })).json(); } catch (e) { /* offline ohne Cache: nur Grundlisten */ } return TAB; }
