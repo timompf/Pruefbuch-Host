@@ -44,7 +44,7 @@ export function typFinden(katalog, typ, eigene = []) {
 
 // ---------- Geräteverzeichnis (Task D2)
 const ROLLEN = { modul: ['Modul', 3], steuerung: ['Steuermodul', 3], eingang: ['Eingangsmodul', 3], signalgeber: ['Signalgeber', 4] };
-const KATRANG = { zentrale: 0, fwp: 1 };
+const KATRANG = { zentrale: 0, fwp: 1, sonder: 2, modul: 3, signalgeber: 4, netzteil: 5 };
 
 /** Geräteverzeichnis als eine Tabelle: [[anz, bez, hersteller, gerätetyp, vds]]. Gleiche Hersteller + Gerätetyp + Bezeichnung werden gezählt.
  *  Melder (ohne entfallene) aus dem Entwurf: Gerätetyp vom Teilnehmer mit gleicher MG/Nr., sonst „<Meldertyp-Name> (Typ unbekannt)“;
@@ -72,3 +72,7 @@ export function geraeteverzeichnis({ entwurf = null, geraete = [], netz = [], te
   for (const n of netz || []) if (n) add(5, 1, 'Netzteil', n.hersteller, n.typ, '');
   return [...Z.values()].map((x, i) => ({ ...x, i })).sort((a, b) => a.rang - b.rang || a.i - b.i).map(x => [String(x.anz), x.z[0], x.z[1], x.z[2], x.z[3]]);
 }
+
+/** Geräteaufstellung (nur die Geräteliste der Anlage) als Zeilen für Word: [[Anzahl, Bezeichnung, Hersteller, Typ, VdS-Nummer]].
+ *  Gegenstück zu wordLesen (Art „geraete“); das volle Verzeichnis mit Meldern usw. gehört nur in das Dokument „Geräteverzeichnis“. */
+export const geraetelisteZeilen = liste => (liste || []).filter(Boolean).map(g => [String(g.anz ?? ''), g.bez || '', g.hersteller || '', g.typ || '', g.vds || '']);

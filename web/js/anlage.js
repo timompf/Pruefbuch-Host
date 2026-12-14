@@ -4,7 +4,6 @@ import { A, UI, $, $$, esc, de, heute, jetztIso, dialog, frage, hinweis, felder,
 import { S, hol, liste, speichere, loesche, dateiAblegen, dateiUrl, dateienListe, api } from './speicher.js';
 import * as F from './fach.js';
 import * as BER from './bereiche.js';
-import { entwurfAusAnlage } from './entwurf.js';
 import * as MP from './melderpruefung.js';
 import * as MX from './meldermatrix.js';
 import { gruppenWahlHtml, gruppenWahlLesen } from './gruppenwahl.js';
@@ -490,7 +489,7 @@ A.glVorWeg = async el => { if (await frage('Vormerkung verwerfen', 'Diese Vormer
 A.glNeu = () => listenDialog('geraeteliste', 'Gerät', GLF, -1);
 A.glBearb = el => listenDialog('geraeteliste', 'Gerät bearbeiten', GLF, +el.dataset.i);
 async function wordHerunterladen(art, blob, a) { const { herunterladen } = await import('./kern.js'); herunterladen(`${art} ${(a.anr || a.bez || 'Anlage').replace(/[^\w äöüÄÖÜß.-]+/g, '_')}.docx`, blob, blob.type); }
-A.glWord = async () => { const a = hol(AID), o = F.objektVon(a), k = F.kundeVon(a); try { const W = await import('./word.js'); await wordHerunterladen('Geraeteaufstellung', await W.geraeteErzeugen(a, o, k, F.geraeteverzeichnis({ entwurf: entwurfAusAnlage(a.gruppen || []), geraete: a.geraeteliste || [], netz: a.netz || [], teilnehmer: a.teilnehmer || [] }), F.typName(a.typ)), a); } catch (e) { toast(e.message, 'fehler'); } };
+A.glWord = async () => { const a = hol(AID), o = F.objektVon(a), k = F.kundeVon(a); try { const W = await import('./word.js'); await wordHerunterladen('Geraeteaufstellung', await W.geraeteErzeugen(a, o, k, a.geraeteliste || [], F.typName(a.typ)), a); } catch (e) { toast(e.message, 'fehler'); } };
 A.mgWord = async () => { const a = hol(AID), o = F.objektVon(a), k = F.kundeVon(a); try { const W = await import('./word.js'); await wordHerunterladen('Meldegruppenverzeichnis', await W.mgVerzeichnisErzeugen(a, o, k, F.gruppenVon(a), F.typName(a.typ)), a); } catch (e) { toast(e.message, 'fehler'); } };
 A.glEinlesen = async () => {
   const f = await dateiWahl('.docx,.xlsx,.csv'); if (!f) return;
