@@ -16,6 +16,10 @@ U = aufbauen(weitere=(
     {"id": "pa", "art": "pruefung", "basis": 0, "felder": {"anlage": "a1", "auftrag": "au1", "art": "Inbetriebnahme", "jahr": 2026, "tage": ["2026-12-02"], "datum": "2026-12-02", "status": "laufend", "techniker": ["Ada Admin"]}},
     {"id": "pz", "art": "pruefung", "basis": 0, "felder": {"anlage": "a1", "auftrag": "au1", "art": "Wartung", "jahr": 2026, "quartal": 4, "tage": ["2026-12-03"], "datum": "2026-12-03", "status": "abgeschlossen", "techniker": ["Ada Admin"]}},
     {"id": "au3", "art": "auftrag", "basis": 0, "felder": {"anlage": "a1", "anlagen": ["a1"], "nummer": "A-3", "titel": "Zwei Techniker", "datum": "2026-12-01", "status": "offen", "positionen": [], "vo_z1": offen, "vo_z2": {"datum": HEUTE, "von": "00:00", "bis": "00:01", "techniker": "Bert Zwei"}, "pausiert": True}},
+    {"id": "au4", "art": "auftrag", "basis": 0, "felder": {"anlage": "a1", "anlagen": ["a1"], "nummer": "A-4", "titel": "Zeiten", "datum": "2026-12-01", "status": "offen", "positionen": [], "vo_za": offen, "vo_zb": {"datum": "2026-12-05", "von": "08:00", "bis": "10:30", "techniker": "Ada Admin"}, "vo_zc": {"datum": "2026-12-06", "von": "08:00", "bis": "09:00", "techniker": "Ada Admin"}, "vo_zd": {"datum": "2026-12-04", "von": "08:00", "bis": "", "techniker": "Bert <b>Zwei</b>"}, "pausiert": False}},
+    {"id": "bz1", "art": "buchung", "basis": 0, "felder": {"typ": "stunde", "auftrag": "au4", "datum": "2026-12-06", "techniker": "Ada Admin", "std": 1}},
+    {"id": "pw", "art": "pruefung", "basis": 0, "felder": {"anlage": "a1", "auftrag": "au4", "art": "Wartung", "jahr": 2026, "quartal": 4, "tage": ["2026-12-06"], "datum": "2026-12-06", "status": "laufend", "techniker": ["Ada Admin"]}},
+    {"id": "ps", "art": "pruefung", "basis": 0, "felder": {"anlage": "a1", "art": "Wartung", "jahr": 2026, "quartal": 3, "tage": ["2026-09-01"], "datum": "2026-09-01", "status": "laufend", "techniker": ["Ada Admin"], "vo_s1": {"datum": "2026-09-01", "von": "09:00", "bis": "10:00", "techniker": "Ada Admin"}}},
     {"id": "au2", "art": "auftrag", "basis": 0, "felder": {"anlage": "a1", "anlagen": ["a1"], "nummer": "A-2", "titel": "Störung", "datum": "2026-12-01", "status": "offen", "positionen": [], "vo_y1": offen, "pausiert": False}},
 ))
 vo = lambda r: {k: v for k, v in r.items() if k.startswith("vo_")}
@@ -83,6 +87,38 @@ try:
             # Übersicht ohne gelben Hinweis „Laufende Prüfungen“
             pg.goto(U.host + "/#/"); pg.wait_for_selector("#ue-suche")
             L.pruefe(pg.locator(".karte.hinweis", has_text="Laufende Prüfungen").count() == 0, "Übersicht ohne Hinweis „Laufende Prüfungen“")
+        if teil("zeiten"):
+            pg.goto(U.host + "/#/auftrag/au4/uebersicht"); pg.wait_for_selector("table.vo-zeiten")
+            T = "table.vo-zeiten"; zeile = lambda i: pg.inner_text(f'{T} tr[data-vo="{i}"]')
+            L.pruefe([x.strip() for x in pg.locator(T + " thead th").all_inner_texts()][:6] == ["Datum", "Beginn", "Ende", "Dauer", "Stunden erfasst", "Techniker"], "Spalten", pg.inner_text(T + " thead"))
+            L.pruefe("läuft" in zeile("za") and "Ende fehlt" in zeile("zd") and "⚠" in zeile("zb") and "⚠" not in zeile("zc") and "1" in zeile("zc"), "läuft / Ende fehlt ⚠ / ⚠ bei fehlenden Stunden", pg.inner_text(T))
+            L.pruefe(pg.locator(T + ' tr[data-vo="zd"] b').count() == 0 and "Bert <b>Zwei</b>" in zeile("zd"), "Techniker wird maskiert ausgegeben")
+            fuss = pg.inner_text(T + " tfoot")
+            L.pruefe("Summe 3:30" in fuss and "erfasst 1" in fuss and "h" in fuss, "Summe 3:30 · erfasst 1 h", fuss)
+            pg.click(f'{T} tr[data-vo="zb"] [data-a="voBearb"]'); pg.wait_for_selector("dialog[open] #vz-bis")
+            L.pruefe(pg.input_value("#vz-datum") == "2026-12-05" and pg.input_value("#vz-von") == "08:00" and pg.input_value("#vz-bis") == "10:30" and pg.input_value("#vz-techniker") == "Ada Admin", "Dialog mit den Werten des Eintrags")
+            pg.fill("#vz-bis", "11:30"); ok(pg); warte(pg, "!document.querySelector('dialog[open]')")
+            pg.wait_for_function("document.querySelector('table.vo-zeiten tr[data-vo=zb]').innerText.includes('3:30')")
+            au = hol(pg, "au4")
+            L.pruefe(au["vo_zb"]["bis"] == "11:30" and au["vo_za"] == offen and au["vo_zc"]["bis"] == "09:00", "✎ ändert nur das eigene vo_<id>", au)
+            L.pruefe("Summe 4:30" in pg.inner_text(T + " tfoot"), "Summe neu", pg.inner_text(T + " tfoot"))
+            # Ende vor Beginn: fehlerhaft
+            pg.click(f'{T} tr[data-vo="zb"] [data-a="voBearb"]'); pg.wait_for_selector("dialog[open] #vz-bis")
+            pg.fill("#vz-bis", "07:00"); ok(pg); warte(pg, "!document.querySelector('dialog[open]')")
+            pg.wait_for_selector(f'{T} tr[data-vo="zb"].fehlerhaft')
+            L.pruefe("Summe 1:00" in pg.inner_text(T + " tfoot"), "fehlerhafte Zeile zählt nicht in die Summe")
+            # Phase: Tabelle des Auftrags
+            pg.goto(U.host + "/#/auftrag/au1/phase-pa/zeiten"); pg.wait_for_selector("table.vo-zeiten")
+            L.pruefe("läuft" in pg.inner_text("table.vo-zeiten tr[data-vo=x1]"), "Abschnitt Zeiten der Phase zeigt die Tabelle des Auftrags")
+            # Prüfung im Auftrag: Kopfdaten
+            pg.goto(U.host + "/#/auftrag/au4/phase-pw/kopf"); pg.wait_for_selector("table.vo-zeiten")
+            L.pruefe(pg.locator("table.vo-zeiten tr[data-vo=za]").count() == 1, "Prüfung im Auftrag: Kopfdaten zeigen die Einträge des Auftrags")
+            # eigenständige Prüfung: Stunden erfasst „–“
+            pg.goto(U.host + "/#/pruefung/ps/kopf"); pg.wait_for_selector("table.vo-zeiten")
+            L.pruefe(pg.locator("table.vo-zeiten tr[data-vo=s1]").count() == 1 and "–" in pg.inner_text("table.vo-zeiten tr[data-vo=s1]") and "⚠" not in pg.inner_text("table.vo-zeiten tr[data-vo=s1]"), "eigenständige Prüfung: „–“ bei Stunden erfasst", pg.inner_text("table.vo-zeiten"))
+            pg.click('table.vo-zeiten tr[data-vo="s1"] [data-a="voBearb"]'); pg.wait_for_selector("dialog[open] #vz-bis")
+            pg.fill("#vz-bis", "10:30"); ok(pg); warte(pg, "!document.querySelector('dialog[open]')")
+            L.pruefe(hol(pg, "ps")["vo_s1"]["bis"] == "10:30", "Prüfung: ✎ schreibt am eigenen Vorgang")
         L.pruefe(not pg.fehler, "keine Skriptfehler", pg.fehler)
         b.close()
 finally:
