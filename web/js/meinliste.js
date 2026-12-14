@@ -15,11 +15,14 @@ const klein = s => String(s || '').toLowerCase();
 /** Alles für „Mein Bereich“ → { termine, dringend, vorgaenge, auftraege, wartungen, kunden }.
  *  Eingabe: { daten: { anlage, termin, auftrag, pruefung, einsatz, aufgabe }, istMein(name), heute: 'YYYY-MM-DD',
  *  faellig(anlage) → { datum, ueberfaellig } | null, kundeVon(anlage) → { id, name } | null,
- *  kundeName?(kundenId) → Name (Auftragskunde `auftrag.kunde`), auftragFertig?(auftrag) → bool (Standard: archiv oder Status „abgeschlossen“; die Oberfläche übergibt `F.auftragFertig`), anlageTitel?(anlage) → Text, phaseName?(vorgang) → Text } */
-export function meineDaten({ daten, istMein, heute, faellig, kundeVon, kundeName, anlageTitel, phaseName, auftragFertig }) {
+ *  kundeName?(kundenId) → Name (Auftragskunde `auftrag.kunde`), auftragFertig?(auftrag) → bool (Standard: archiv oder Status „abgeschlossen“; die Oberfläche übergibt `F.auftragFertig`), anlageTitel?(anlage) → Text (Anzeige), phaseName?(vorgang) → Text,
+ *  suchtextAnlage?(anlage) → Text für die Suche (z. B. langer Titel mit Kunde und Objekt; Standard: anlageTitel) } */
+export function meineDaten({ daten, istMein, heute, faellig, kundeVon, kundeName, anlageTitel, phaseName, auftragFertig, suchtextAnlage }) {
   const anlagen = liste(daten, 'anlage'), A = new Map(anlagen.map(a => [a.id, a]));
   const kundeAn = a => (a && kundeVon && kundeVon(a)) || null;
   const titelAn = a => (a ? (anlageTitel ? anlageTitel(a) : a.bez || '') : '');
+  const sucheAn = a => (a ? (suchtextAnlage ? suchtextAnlage(a) : titelAn(a)) : '');
+  const anlagenVon = au => [au.anlage, ...(Array.isArray(au.anlagen) ? au.anlagen : [])].map(i => A.get(i)).filter((a, i, l) => a && l.indexOf(a) === i);
   const grenze = plusTage(heute, TAGE), grenzeW = plusTage(heute, WARTUNG_TAGE);
   const meinePhasen = [...liste(daten, 'pruefung'), ...liste(daten, 'einsatz')].filter(v => mein(istMein, v.techniker));
   const phaseVon = new Map([...liste(daten, 'pruefung'), ...liste(daten, 'einsatz')].map(v => [v.id, v]));
@@ -51,18 +54,18 @@ export function meineDaten({ daten, istMein, heute, faellig, kundeVon, kundeName
 
   const vorgaenge = [];
   const suche = (...t) => t.filter(Boolean).join(' ').toLowerCase();
-  const stand = v => (v.pausiert === true ? 'pausiert' : 'laufend');
+  const stand = v => (v.pausiert === true ? 'pausiert' : 'laufend');   // bei Phasen wird der Auftrag übergeben: dort liegt pausiert (Spec C)
   for (const p of liste(daten, 'pruefung')) {
     if (p.status !== 'laufend' || !mein(istMein, p.techniker)) continue;
     const a = A.get(p.anlage), k = kundeAn(a), au = alleAuftraege.get(p.auftrag);
-    vorgaenge.push({ art: 'pruefung', id: p.id, titel: a ? titelAn(a) : 'Prüfung ohne Anlage', stand: stand(p), suchtext: suche(k && k.name, au && kundeNameVonAuftrag(au), titelAn(a), au && au.nummer, au && au.titel, a ? '' : 'prüfung ohne anlage') });
+    vorgaenge.push({ art: 'pruefung', id: p.id, titel: a ? titelAn(a) : 'Prüfung ohne Anlage', stand: stand(au || p), suchtext: suche(k && k.name, au && kundeNameVonAuftrag(au), sucheAn(a), au && au.nummer, au && au.titel, a ? '' : 'prüfung ohne anlage') });
   }
   for (const e of liste(daten, 'einsatz')) {
     if (e.status !== 'offen' || !mein(istMein, e.techniker)) continue;
     const a = A.get(e.anlage), k = kundeAn(a), au = alleAuftraege.get(e.auftrag);
-    vorgaenge.push({ art: 'einsatz', id: e.id, titel: a ? titelAn(a) : 'Einsatz ohne Anlage', stand: stand(e), suchtext: suche(k && k.name, au && kundeNameVonAuftrag(au), titelAn(a), au && au.nummer, au && au.titel, a ? '' : 'einsatz ohne anlage') });
+    vorgaenge.push({ art: 'einsatz', id: e.id, titel: a ? titelAn(a) : 'Einsatz ohne Anlage', stand: stand(au || e), suchtext: suche(k && k.name, au && kundeNameVonAuftrag(au), sucheAn(a), au && au.nummer, au && au.titel, a ? '' : 'einsatz ohne anlage') });
   }
-  for (const au of meineAuftraege) vorgaenge.push({ art: 'auftrag', id: au.id, titel: `${au.nummer || ''} ${au.titel || ''}`.trim() || 'Auftrag', stand: stand(au), suchtext: suche(kundeNameVonAuftrag(au), au.nummer, au.titel) });
+  for (const au of meineAuftraege) vorgaenge.push({ art: 'auftrag', id: au.id, titel: `${au.nummer || ''} ${au.titel || ''}`.trim() || 'Auftrag', stand: stand(au), suchtext: suche(kundeNameVonAuftrag(au), au.nummer, au.titel, ...anlagenVon(au).map(sucheAn)) });
 
   const auftraege = meineAuftraege.map(au => ({ id: au.id, nummer: au.nummer || '', titel: au.titel || '', prio: au.prioritaet || '', frist: au.frist || '', kunde: kundeNameVonAuftrag(au), status: au.status || '' }))
     .sort((x, y) => (x.frist && y.frist ? x.frist.localeCompare(y.frist) : x.frist ? -1 : y.frist ? 1 : 0) || String(x.nummer).localeCompare(String(y.nummer)));
