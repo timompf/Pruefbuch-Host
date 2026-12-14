@@ -16,6 +16,7 @@ import * as KA from './katalogauto.js';
 import { kontrollBlock, klNurSetzen } from './kontrollliste.js';
 import { ibnAnlageAnsicht, listeEntwurf, entwurfGruppen, listenUebernahme } from './ibnanlage.js';
 import { inRev, revZeile, revKnopf, revFassungen, revSigFehlt, revAbschlussFelder, revSigBlock, sigAlt } from './revision.js';
+import { voKnopf, startenBeimAnlegen } from './vorortui.js';
 
 let PID = '';
 /** Liste 12.12.2026: „Netzteile und Akkus“ steht mit auf der Seite „Energieversorgung“ (gespeichert wird getrennt wie bisher).
@@ -36,7 +37,8 @@ export async function ibnStarten(aid, vor0 = {}) {
       const vor = { zentrale: [a.hersteller, a.modell].filter(Boolean).join(' '), gruppen: G.length ? `${G.filter(g => g.typ !== 'hand').length} automatisch / ${G.filter(g => g.typ === 'hand').length} Handfeuermelder` : '' };
       const ibk = {}; for (const k of katalog(a).kopf) if (k[3]?.aus && vor[k[3].aus]) ibk[k[0]] = vor[k[3].aus];
       if (a.firmware) for (const k of katalog(a).kopf) if (/firmware/i.test(k[1]) && !ibk[k[0]]) ibk[k[0]] = a.firmware;
-      return speichere('pruefung', null, { anlage: aid, art: 'Inbetriebnahme', jahr: +x.datum.slice(0, 4), tage: [x.datum], datum: x.datum, techniker: [x.techniker], status: 'laufend', begonnen: jetztIso(), ibk, ckab: true, ...((x.auftrag || vor0.auftrag) ? { auftrag: x.auftrag || vor0.auftrag } : {}) });
+      const id = speichere('pruefung', null, { anlage: aid, art: 'Inbetriebnahme', jahr: +x.datum.slice(0, 4), tage: [x.datum], datum: x.datum, techniker: [x.techniker], status: 'laufend', begonnen: jetztIso(), ibk, ckab: true, ...((x.auftrag || vor0.auftrag) ? { auftrag: x.auftrag || vor0.auftrag } : {}) });
+      startenBeimAnlegen('pruefung', id, x.datum); return id;   // Vor-Ort-Eintrag am Auftrag bzw. an der IBN (Spec C)
     }
   });
   if (ok) location.hash = `#/ibn/${ok}/kopf`;
@@ -50,7 +52,7 @@ export async function meldertauschStarten(aid, vor = {}) {
   if (laeuft) { toast('Für diese Anlage läuft schon eine Prüfung – sie wird geöffnet.'); location.hash = `#/${F.ibnArt(laeuft.art) ? 'ibn' : 'pruefung'}/${laeuft.id}`; return laeuft.id; }
   const ok = await dialog('Meldertausch starten', `<p class="mut">${esc(F.anlageTitel(a))}</p><div class="raster">${felder([['datum', 'Datum', 'datum', { pflicht: true }], ['techniker', 'Techniker (Vor- und Nachname)', 'liste', { werte: F.techniker, pflicht: true }]], { datum: heute(), techniker: S.benutzer.name })}</div>
     <p class="mut klein">Getauschte Melder gelten als ungeprüft (frühere Prüfungen des Jahres zählen für sie nicht mehr) und beginnen ihr Melderalter neu. Die Prüfung im Meldertausch zählt wie eine Wartungsprüfung des Jahres.</p>`, {
-    okText: 'Starten', beiOk: d => { pflicht(d); const x = lesen(d); return speichere('pruefung', null, { anlage: aid, art: 'Meldertausch', jahr: +x.datum.slice(0, 4), tage: [x.datum], datum: x.datum, techniker: [x.techniker], status: 'laufend', begonnen: jetztIso(), ...(vor.auftrag ? { auftrag: vor.auftrag } : {}) }); }
+    okText: 'Starten', beiOk: d => { pflicht(d); const x = lesen(d); const id = speichere('pruefung', null, { anlage: aid, art: 'Meldertausch', jahr: +x.datum.slice(0, 4), tage: [x.datum], datum: x.datum, techniker: [x.techniker], status: 'laufend', begonnen: jetztIso(), ...(vor.auftrag ? { auftrag: vor.auftrag } : {}) }); startenBeimAnlegen('pruefung', id, x.datum); return id; }
   });
   if (ok) location.hash = `#/ibn/${ok}/anlage`;
   return ok || '';
@@ -77,7 +79,7 @@ export function ibnAnsicht(el, id, seite, { eingebettet = false, eigen = null } 
   const L = reiter(p, a);
   if (netzIn(katalog(a))?.id === seite) seite = 'energie';   // alter Link auf „Netzteile und Akkus“
   const akt = L.find(x => x[0] === seite) ? seite : 'kopf';
-  const knoepfe = eingebettet ? ibnKnoepfe(p) : `<button class="b" data-a="ibVorschau">Protokoll ansehen</button>${inRev(p) ? '' : '<button class="b gefahr" data-a="ibVerwerfen">Abbrechen</button>'}`;
+  const knoepfe = eingebettet ? ibnKnoepfe(p) : `${voKnopf('pruefung', p.id)}<button class="b" data-a="ibVorschau">Protokoll ansehen</button>${inRev(p) ? '' : '<button class="b gefahr" data-a="ibVerwerfen">Abbrechen</button>'}`;
   const ids = new Set(katalog(a).abschnitte.map(s => s.id)), punkte = eingebettet && ids.has(akt);
   const M = eingebettet ? (punkte ? L.filter(x => ids.has(x[0])) : []) : L, ix = M.findIndex(x => x[0] === akt);   // im Auftrag: Seitenleiste nur in den Prüfpunkten (Spec 2026-12-11, B2)
   const menue = M.length ? `<nav class="seitenmenue">${M.map(([k, n, gr]) => { const o = offen(p, a, k); return `${gr && !eingebettet ? `<span class="menuegruppe">${esc(gr)}</span>` : ''}<a href="#/ibn/${id}/${k}" data-reiter="${k}" class="${k === akt ? 'aktiv' : ''}">${n}<span class="stand">${standText(o)}</span></a>`; }).join('')}</nav>` : '';

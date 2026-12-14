@@ -15,6 +15,7 @@ import * as PT from './phasenteile.js';
 import * as ES from './einsatz.js';
 import * as IB from './ibn.js';
 import * as PR from './pruefung.js';
+import { voKnopf } from './vorortui.js';
 
 /** Vorgänge des Auftrags als Phasen (Einsätze und Prüfungen) */
 export function phasenVon(auftragId) {
@@ -35,7 +36,7 @@ export async function auftragSeite(el, id, reiter, abschnitt, eigen = null) {   
   if (r.vorgang && !ph) { location.replace(`#/auftrag/${id}`); return; }
   const L = [['uebersicht', 'Übersicht'], ['termine', 'Termine'], ['plaene', 'Pläne'], ...P.map(p => ['phase-' + p.id, PH.reiterName(p)]), ['gesamt', 'Gesamt']];
   el.innerHTML = `<p class="pfad"><a href="#/">Übersicht</a> › <a href="#/vorgaenge">Vorgänge</a> › Auftrag ${esc(au.nummer || '')}</p>
-    <div class="titelzeile"><h1>Auftrag ${esc(au.nummer || '')} <small class="mut">${esc(au.titel || '')}</small></h1></div>
+    <div class="titelzeile"><h1>Auftrag ${esc(au.nummer || '')} <small class="mut">${esc(au.titel || '')}</small></h1><div class="knopfreihe">${F.auftragFertig(au) ? '' : ph ? voKnopf(ph.quelle, ph.id) : voKnopf('auftrag', id)}</div></div>
     <div class="seitenlayout auftragsseite"><nav class="seitenmenue" id="au-reiter" aria-label="Reiter des Auftrags">${L.map(([k, n]) => `${k === 'phase-' + (P[0]?.id) ? '<span class="menuegruppe">Phasen</span>' : ''}<a href="#/auftrag/${esc(id)}/${k}" data-reiter="${esc(k)}" class="${k === r.reiter ? 'aktiv' : ''} ${k.startsWith('phase-') ? punkt(P.find(x => 'phase-' + x.id === k)) : ''}">${esc(n)}</a>`).join('')}</nav>
     <section class="inhalt" id="au-inhalt"></section></div>`;
   const c = $('#au-inhalt');

@@ -82,4 +82,12 @@ t(V.fehlenStunden(m, bm, 'Hans Müller', '2026-12-14', gl) === false && V.fehlen
 const fe = { vo_f: { datum: '2026-12-14', von: '15:00', bis: '14:00', techniker: 'A' }, vo_g: { datum: '2026-12-14', von: '08:00', bis: '09:00', techniker: 'A' } };
 const fz = V.zeilen(fe, [], '2026-12-14');
 t(fz.find(e => e.id === 'f').fehlerhaft === true && fz.find(e => e.id === 'f').dauerMin === null && fz.find(e => e.id === 'g').fehlerhaft === false && V.summe(fz).minuten === 60, 'Ende vor Beginn: fehlerhaft, nicht in Summe', fz);
+// Ziel des Vorgangs (Task C2): Prüfung/Einsatz mit Auftrag → der Auftrag, sonst der Vorgang selbst
+const zs = x => JSON.stringify(V.vorgangZiel(x));
+t(zs({ quelle: 'pruefung', id: 'p1', auftrag: 'au1' }) === '{"art":"auftrag","id":"au1"}', 'Prüfung mit Auftrag → Auftrag', V.vorgangZiel({ quelle: 'pruefung', id: 'p1', auftrag: 'au1' }));
+t(zs({ quelle: 'einsatz', id: 'e1', auftrag: 'au2' }) === '{"art":"auftrag","id":"au2"}', 'Einsatz mit Auftrag → Auftrag');
+t(zs({ quelle: 'pruefung', id: 'p2', art: 'Wartung' }) === '{"art":"pruefung","id":"p2"}', 'eigenständige Prüfung → sie selbst');
+t(zs({ quelle: 'einsatz', id: 'e2', auftrag: '' }) === '{"art":"einsatz","id":"e2"}', 'Einsatz ohne Auftrag → er selbst');
+t(zs({ quelle: 'auftrag', id: 'au3' }) === '{"art":"auftrag","id":"au3"}', 'Auftrag → er selbst');
+t(V.vorgangZiel(null) === null && V.vorgangZiel({ id: 'x' }) === null, 'ohne Quelle oder Vorgang: null');
 console.log(`vorort_test: ${ok} bestanden, ${nok} Fehler`); process.exit(nok ? 1 : 0);
