@@ -156,9 +156,9 @@ def _nf_mdb():
         "tblDevices": [
             _dev(1, 1, 1, "MULTI", "EG Flur"), _dev(2, 1, 2, "THERMO", "EG Flur"), _dev(3, 2, 1, "DKM", "Handmelder EG"),
             _dev(10, 120, 1, "Steuer", "Klappe Lüftung OG"),
-            _dev(20, 101, 1, "AKUSTIK", "steu. 101 SIR. OG R114a"), _dev(21, 102, 1, "AKUSTIK", "steu. 102 SIR. OG R115"),
-            _dev(22, 103, 3, "AKUSTIK", "steu. 103 SIR. UG R001"),
-            _dev(30, 98, 1, "ÜBW", "Überwachung Sprinkler"),
+            _dev(20, 101, 1, "AKUSTIK", "steu. 101 SIR. 1. OG Raum 7"), _dev(21, 102, 1, "AKUSTIK", "steu. 102 SIR. 1. OG Raum 8"),
+            _dev(22, 103, 3, "AKUSTIK", "steu. 103 SIR. 2. OG Raum 9"),
+            _dev(30, 98, 1, "ÜBW", "Überwachung Sprühwasser Halle 2"),
             _dev(40, None, None, "Steuer", "ohne Nummern"),
         ],
         "tblZoneReference": [{"NetworkZoneID": 1, "Description": "Testhaus EG Flur"}],
@@ -178,7 +178,7 @@ def test_nf_mdb():
     st = [t for t in T if t["rolle"] == "steuerung" and t.get("mg") == 120]
     pruefe("NF-mdb: Steuer = Rolle steuerung mit MG 120, Text, Typ", len(st) == 1 and (st[0]["typ"], st[0]["ort"], st[0]["nr"]) == ("Steuer", "Klappe Lüftung OG", 1), st)
     sg = sorted((t["mg"], t["nr"], t["ort"]) for t in T if t["rolle"] == "signalgeber")
-    pruefe("NF-mdb: AKUSTIK = signalgeber MG 101–103 mit Text", sg == [(101, 1, "steu. 101 SIR. OG R114a"), (102, 1, "steu. 102 SIR. OG R115"), (103, 3, "steu. 103 SIR. UG R001")], sg)
+    pruefe("NF-mdb: AKUSTIK = signalgeber MG 101–103 mit Text", sg == [(101, 1, "steu. 101 SIR. 1. OG Raum 7"), (102, 1, "steu. 102 SIR. 1. OG Raum 8"), (103, 3, "steu. 103 SIR. 2. OG Raum 9")], sg)
     ei = [t for t in T if t["rolle"] == "eingang"]
     pruefe("NF-mdb: ÜBW = eingang MG 98", len(ei) == 1 and ei[0]["mg"] == 98 and ei[0]["typ"] == "ÜBW", ei)
     pruefe("NF-mdb: ohne Nummern als Teilnehmer ohne mg/nr", any(t["ort"] == "ohne Nummern" and "mg" not in t and "nr" not in t for t in T), T)
@@ -204,7 +204,7 @@ def test_nf_export():
     z = [kopf,
          "Ring 1/ Melder Adr: 1\tMULTI\tFlur\t1\t1\tTesthaus EG",
          "Ring 1/ Modul Adr.: 5\tSteuer\tKlappe OG\t120\t1\tSteuergruppe",
-         "Ring 2/ Modul Adr.: 7\tAKUSTIK\tsteu. 101 SIR. OG R114a\t101\t1\tSirenen",
+         "Ring 2/ Modul Adr.: 7\tAKUSTIK\tsteu. 101 SIR. 1. OG Raum 7\t101\t1\tSirenen",
          "Ring 2/ Modul Adr.:  8\tÜBW\tSprinkler\t98\t1\tÜberwachung",
          "Ring 2/ Modul Adr.: 9\tISOLATOR\tiso\t5\t1\tx"]
     P = I.notifier_export("\n".join(z))
@@ -212,7 +212,7 @@ def test_nf_export():
     T = P.get("teilnehmer", [])
     pruefe("NF-Export: Rollen steuerung/signalgeber/eingang", sorted(t["rolle"] for t in T) == ["eingang", "signalgeber", "steuerung"], T)
     sg = next((t for t in T if t["rolle"] == "signalgeber"), {})
-    pruefe("NF-Export: Signalgeber Ring 2, Adresse M7, MG 101, Ort", (sg.get("ring"), sg.get("adresse"), sg.get("mg"), sg.get("nr"), sg.get("ort")) == ("2", "M7", 101, 1, "steu. 101 SIR. OG R114a"), sg)
+    pruefe("NF-Export: Signalgeber Ring 2, Adresse M7, MG 101, Ort", (sg.get("ring"), sg.get("adresse"), sg.get("mg"), sg.get("nr"), sg.get("ort")) == ("2", "M7", 101, 1, "steu. 101 SIR. 1. OG Raum 7"), sg)
     pruefe("NF-Export: Hinweis nur noch für ISOLATOR", [s["t"] for s in P["skip"]] == ["kein Melder (ISOLATOR)"], P["skip"])
     pruefe("NF-Export: pos je Ring ab 1", [(t["ring"], t["pos"]) for t in T] == [("1", 1), ("2", 1), ("2", 2)], T)
 
