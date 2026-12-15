@@ -54,7 +54,7 @@ export function dokumentAusDaten(art, a, entwurf, p, ctx = {}) {
     B.push({ art: 'tabelle', kopf: ['MG', 'Art', 'Meldertyp', 'Anzahl', 'Text / Bereich', 'Primärleitung'], zeilen: G });
   } else if (art === 'geraete') {
     // Liste vom 14.12.2026 (D2): eine Tabelle; Melder nach Gerätetyp zusammengefasst (ohne MG/Nr.)
-    B.push({ art: 'tabelle', kopf: GERAETE_KOPF, zeilen: geraeteverzeichnis({ entwurf, geraete: [...(a.geraeteliste || []), ...(ctx.komponenten || [])], netz: ctx.netz ?? a.netz ?? [], teilnehmer: ctx.teilnehmer || [], katalog: ctx.katalogGeraete, eigene: ctx.eigeneGeraete || [], melderName: ctx.melderName }) });
+    B.push({ art: 'tabelle', kopf: GERAETE_KOPF, zeilen: geraeteverzeichnis({ entwurf, geraete: [...(a.geraeteliste || []), ...(ctx.komponenten || [])], netz: ctx.netz ?? a.netz ?? [], teilnehmer: ctx.teilnehmer || [], katalog: ctx.katalogGeraete, eigene: ctx.eigeneGeraete || [], melderName: ctx.melderName, hersteller: a.hersteller || '' }) });
   } else if (art === 'steuermatrix') {
     B.push({ art: 'tabelle', kopf: ['Steuergruppe', 'Art', 'Anzahl', 'Auslösung durch', 'Anschluss', 'Kontakt', 'Bemerkung'], zeilen: [...(a.steuer || []), ...(ctx.steuer || [])].map(s => [s.gruppe || '', s.art || '', String(s.anz || '1'), s.durch || '', s.anschluss || '', s.kontakt || '', s.bem || '']) });
   } else if (art === 'ibnprotokoll') {

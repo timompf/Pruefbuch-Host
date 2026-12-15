@@ -487,7 +487,12 @@ A.berBearb = el => berDialog(el.dataset.id);
 // --- Geräteaufstellung (wie die Servex-Geräteaufstellung; Word-Ausgabe und -Einlesen)
 // Geräte mit Typ (Liste vom 14.12.2026, Paket D): Kategorie (Einträge ohne kat gelten als „sonstige“), Unterart nur bei Feuerwehrperipherie,
 // Hersteller → Typ aus der Typliste (web/geraetetypen.json + eigene Gerätetypen), „anderer Wert …“ erlaubt; alsSteuer nur bei Modulen (Steuergruppe, Task D4)
-const GKAT = () => [...Object.entries(F.GERAETETYPEN.kategorien || {}), ['sonstige', 'Sonstige']];
+// Abschluss-Review 15.12.2026: Netzteile gehören unter „Netzteile und Akkus“ – für neue Geräte keine Kategorie „Netzteil“ (ein gespeichertes
+// Gerät mit kat netzteil behält sie: felder() ergänzt den Wert, geraetSichtbar beschriftet ihn)
+const GKAT = () => [...Object.entries(F.GERAETETYPEN.kategorien || {}).filter(([k]) => k !== 'netzteil'), ['sonstige', 'Sonstige']];
+export const NETZ_HINWEIS = 'Netzteile unter ‚Netzteile und Akkus‘ erfassen';
+export const FBL = 'Feuerwehr-Blitzleuchte';
+const istFbl = b => /feuerwehr[-\s]?blitzleuchte/i.test(String(b ?? ''));
 /** Name der Kategorie eines Geräts; ohne kat „Sonstige“ */
 export const katName = g => (F.GERAETETYPEN.kategorien || {})[g?.kat || 'sonstige'] || 'Sonstige';
 /** Herstellerliste für Geräte und Netzteile: Auswahlliste „Hersteller“ plus Marken und unabhängige Hersteller der Typliste */
@@ -502,34 +507,66 @@ export function typOptionen({ kat = '', unterart = '', hersteller = '' } = {}) {
   for (const t of F.typenFuer({ kat: k, unterart: k === 'fwp' ? unterart : '', hersteller })) {
     const n = t.fremd ? 'andere Hersteller' : t.marke || 'Typen';
     if (!G.has(n)) G.set(n, []);
-    G.get(n).push([t.typ, `${t.fremd ? t.marke + ' ' : ''}${t.typ}${t.bez ? ' – ' + t.bez : ''}`, { marke: t.marke || '' }]);
+    G.get(n).push([t.typ, `${t.fremd ? t.marke + ' ' : ''}${t.typ}${t.bez ? ' – ' + t.bez : ''}${t.unsicher ? ' (unsicher)' : ''}`, { marke: t.marke || '' }]);   // unsicher: nicht aus Katalog/Datenblatt belegt
   }
   return [...G].map(([name, werte]) => ({ name, werte }));
 }
-export const GLF = [['kat', 'Kategorie', 'wahl', { werte: GKAT, std: 'sonstige' }], ['unterart', 'Unterart', 'wahl', { werte: () => F.GERAETETYPEN.unterarten?.fwp || [] }],
+export const GLF = [['kat', 'Kategorie', 'wahl', { werte: GKAT, std: 'sonstige', hilfe: NETZ_HINWEIS }], ['unterart', 'Unterart', 'wahl', { werte: () => F.GERAETETYPEN.unterarten?.fwp || [] }],
   ['hersteller', 'Hersteller', 'auswahl', { werte: geraetHersteller }], ['typ', 'Typ', 'auswahl', { nach: { feld: ['hersteller', 'kat', 'unterart'], optionen: typOptionen } }],
-  ['bez', 'Bezeichnung', 'text', { pflicht: true }], ['anz', 'Anzahl', 'zahl'], ['vds', 'VdS-Nummer', 'text'], ['bem', 'Bemerkung', 'text'], ['alsSteuer', 'als Steuergruppe anlegen', 'check']];
-/** Geräte-Dialog nach dem Öffnen bzw. bei Wechsel der Kategorie: Unterart nur bei fwp, Häkchen nur bei modul */
-export function geraetSichtbar(d) {
-  const kat = d.querySelector('#f-kat')?.value || 'sonstige';
-  for (const [sel, an] of [['#f-unterart', kat === 'fwp'], ['#f-alsSteuer', kat === 'modul']]) { const l = d.querySelector(sel)?.closest('label'); if (l) l.hidden = !an; }
+  ['bez', 'Bezeichnung', 'text', { pflicht: true }], ['fbl', `${FBL} (Blockschaltbild)`, 'check'], ['anz', 'Anzahl', 'zahl'], ['vds', 'VdS-Nummer', 'text'], ['bem', 'Bemerkung', 'text'], ['alsSteuer', 'als Steuergruppe anlegen', 'check']];
+/** Typ des Geräte-Dialogs (Marke aus der gewählten Option, sonst Suche über Typ und Hersteller) */
+function dialogTyp(d) {
+  const e = d.querySelector('#f-typ'), w = e?.value; if (!w) return null;
+  const m = (e.tagName === 'SELECT' ? e.selectedOptions[0]?.dataset.marke : '') || '';
+  return (m && F.typenFuer({ hersteller: m }).find(x => x.typ === w)) || F.typFinden(w, d.querySelector('#f-hersteller')?.value || '');
 }
-/** Gelesenen Geräte-Eintrag bereinigen: ausgeblendete Felder leer */
-export const geraetLesen = x => ({ ...x, kat: x.kat || 'sonstige', unterart: x.kat === 'fwp' ? x.unterart || '' : '', alsSteuer: x.kat === 'modul' && !!x.alsSteuer });
+/** Hinweis unter der VdS-Nr., solange sie von einem unsicheren Typ stammt */
+function vdsHinweis(d) {
+  const v = d.querySelector('#f-vds'); if (!v) return;
+  let h = d.querySelector('#gl-vds-unsicher');
+  if (!h) { v.closest('label')?.insertAdjacentHTML('beforeend', '<small class="klein rot" id="gl-vds-unsicher" hidden>VdS-Nr. unsicher – bitte am Typschild prüfen</small>'); h = d.querySelector('#gl-vds-unsicher'); }
+  const t = dialogTyp(d); if (h) h.hidden = !(t?.unsicher && t.vds && v.value.trim() === t.vds);
+}
+/** Geräte-Dialog nach dem Öffnen bzw. bei Wechsel der Kategorie: Unterart nur bei fwp, Häkchen „als Steuergruppe“ nur bei modul,
+ *  Häkchen „Feuerwehr-Blitzleuchte“ nur bei signalgeber (beim Öffnen gesetzt, wenn die Bezeichnung so lautet) */
+export function geraetSichtbar(d) {
+  const ks = d.querySelector('#f-kat'), kat = ks?.value || 'sonstige';
+  if (!d.dataset.glAuf) {
+    d.dataset.glAuf = '1';
+    const o = ks?.selectedOptions[0]; if (o && o.value === 'netzteil') { o.value = 'netzteil'; o.textContent = (F.GERAETETYPEN.kategorien || {}).netzteil || 'Netzteil'; }
+    const fb = d.querySelector('#f-fbl'); if (fb) fb.checked = istFbl(d.querySelector('#f-bez')?.value);
+    vdsHinweis(d);
+  }
+  for (const [sel, an] of [['#f-unterart', kat === 'fwp'], ['#f-alsSteuer', kat === 'modul'], ['#f-fbl', kat === 'signalgeber']]) { const l = d.querySelector(sel)?.closest('label'); if (l) l.hidden = !an; }
+}
+/** Gelesenen Geräte-Eintrag bereinigen: ausgeblendete Felder leer; das Häkchen fbl wird nicht gespeichert (es setzt nur die Bezeichnung) */
+export const geraetLesen = ({ fbl, ...x }) => ({ ...x, ...(fbl && x.kat === 'signalgeber' ? { bez: FBL } : {}), kat: x.kat || 'sonstige', unterart: x.kat === 'fwp' ? x.unterart || '' : '', alsSteuer: x.kat === 'modul' && !!x.alsSteuer });
 // Typwahl im Geräte-Dialog: Bezeichnung und VdS-Nr. vorbelegen, solange leer (bzw. selbst vorbelegt); Typ eines anderen Herstellers setzt dessen Namen
 document.addEventListener('change', e => {
   const d = e.target.closest?.('dialog'); if (!d || !d.querySelector('#f-alsSteuer')) return;
   if (e.target.id === 'f-kat') return geraetSichtbar(d);
-  if (e.target.id !== 'f-typ' || !e.target.value) return;
-  const o = e.target.tagName === 'SELECT' ? e.target.selectedOptions[0] : null, m = o?.dataset.marke || '', w = e.target.value;
-  const t = (m && F.typenFuer({ hersteller: m }).find(x => x.typ === w)) || F.typFinden(w); if (!t) return;
-  const he = d.querySelector('#f-hersteller');
-  if (he && m && F.markeVon(he.value) !== m) feldSetzen(he, m);
-  for (const [k, v] of [['bez', t.bez], ['vds', t.vds]]) { const f = d.querySelector('#f-' + k); if (f && v && (!f.value || f.dataset.auto)) { f.value = v; f.dataset.auto = '1'; } }
+  if (e.target.id === 'f-fbl') {   // Häkchen „Feuerwehr-Blitzleuchte“: Bezeichnung setzen bzw. wieder leeren
+    const b = d.querySelector('#f-bez'); if (!b) return; delete b.dataset.auto;
+    if (e.target.checked) b.value = FBL; else if (istFbl(b.value)) b.value = '';
+    return;
+  }
+  if (e.target.id !== 'f-typ') return;
+  const o = e.target.tagName === 'SELECT' ? e.target.selectedOptions[0] : null, m = o?.dataset.marke || '';
+  const t = e.target.value ? dialogTyp(d) : null;
+  if (t) {
+    const he = d.querySelector('#f-hersteller');
+    if (he && m && F.markeVon(he.value) !== m) feldSetzen(he, m);
+    for (const [k, v] of [['bez', t.bez], ['vds', t.vds]]) { const f = d.querySelector('#f-' + k); if (f && v && (!f.value || f.dataset.auto)) { f.value = v; f.dataset.auto = '1'; } }
+  }
+  vdsHinweis(d);
 });
-document.addEventListener('input', e => { if (e.target.closest?.('dialog') && (e.target.id === 'f-bez' || e.target.id === 'f-vds')) delete e.target.dataset.auto; });
-const GLSP = [['kat', 'Kategorie'], ['anz', 'Anzahl'], ['bez', 'Bezeichnung'], ['hersteller', 'Hersteller'], ['typ', 'Typ'], ['vds', 'VdS-Nummer'], ['bem', 'Bemerkung']];
-const glZelle = (g, k) => k === 'kat' ? `${esc(katName(g))}${g.kat === 'fwp' && g.unterart ? `<br><small class="mut">${esc(g.unterart)}</small>` : ''}` : esc(g[k] ?? '');
+document.addEventListener('input', e => {
+  const d = e.target.closest?.('dialog'); if (!d) return;
+  if (e.target.id === 'f-bez' || e.target.id === 'f-vds') delete e.target.dataset.auto;
+  if (e.target.id === 'f-vds' && d.querySelector('#f-alsSteuer')) vdsHinweis(d);
+});
+export const GLSP = [['kat', 'Kategorie'], ['anz', 'Anzahl'], ['bez', 'Bezeichnung'], ['hersteller', 'Hersteller'], ['typ', 'Typ'], ['vds', 'VdS-Nummer'], ['bem', 'Bemerkung']];
+export const glZelle = (g, k) => k === 'kat' ? `${esc(katName(g))}${g.kat === 'fwp' && g.unterart ? `<br><small class="mut">${esc(g.unterart)}</small>` : ''}` : esc(g[k] ?? '');
 function geraeteliste(z, a) {
   const L = a.geraeteliste || [], ed = F.darf(1), V = Object.entries(a).filter(([k, v]) => k.startsWith('gv_') && v);
   z.innerHTML = `<div class="titelzeile"><h2>Geräteaufstellung</h2><div class="knopfreihe">${ed ? '<button class="b primaer" data-a="glNeu">＋ Gerät</button><button class="b" data-a="glEinlesen">Aus Word/Excel einlesen</button>' : ''}${L.length ? '<button class="b" data-a="glWord">Geräteaufstellung (Word)</button>' : ''}</div></div>

@@ -35,10 +35,12 @@ export function typenFuer(katalog, { kat = '', unterart = '', hersteller = '' } 
   return r;
 }
 
-/** Typ über Typbezeichnung oder Artikelnummer suchen (Groß-/Kleinschreibung und Leerzeichen am Rand egal); eingebaute zuerst. */
-export function typFinden(katalog, typ, eigene = []) {
+/** Typ über Typbezeichnung oder Artikelnummer suchen (Groß-/Kleinschreibung und Leerzeichen am Rand egal); eingebaute zuerst.
+ *  Mit marke (Hersteller des Geräts, über markeVon): gibt es den Typ unter mehreren Marken (z. B. „FSE PZ“), gewinnt der Treffer dieser Marke. */
+export function typFinden(katalog, typ, eigene = [], marke = '') {
   const s = k(typ); if (!s) return null;
-  const t = [...(katalog?.typen || []), ...(Array.isArray(eigene) ? eigene : [])].find(x => x && (k(x.typ) === s || (x.artnr && k(x.artnr) === s)));
+  const T = [...(katalog?.typen || []), ...(Array.isArray(eigene) ? eigene : [])].filter(x => x && (k(x.typ) === s || (x.artnr && k(x.artnr) === s)));
+  const m = k(markeVon(marke, katalog)), t = (m && T.find(x => k(markeVon(x.marke, katalog)) === m)) || T[0];
   return t ? { ...t } : null;
 }
 
@@ -49,24 +51,28 @@ const KATRANG = { zentrale: 0, fwp: 1, sonder: 2, modul: 3, signalgeber: 4, netz
 /** Geräteverzeichnis als eine Tabelle: [[anz, bez, hersteller, gerätetyp, vds]]. Gleiche Hersteller + Gerätetyp + Bezeichnung werden gezählt.
  *  Melder (ohne entfallene) aus dem Entwurf: Gerätetyp vom Teilnehmer mit gleicher MG/Nr., sonst „<Meldertyp-Name> (Typ unbekannt)“;
  *  Module und Signalgeber aus den Teilnehmern; Geräte mit anz; Netzteile mit typ. VdS-Nr. aus der Typliste, wenn leer.
- *  Reihenfolge: Zentrale, Feuerwehrperipherie, Melder, Module, Signalgeber, Netzteile, Sonstige. melderName: Meldertyp-Schlüssel → Name. */
-export function geraeteverzeichnis({ entwurf = null, geraete = [], netz = [], teilnehmer = [], katalog = null, eigene = [], melderName = x => x } = {}) {
+ *  Reihenfolge: Zentrale, Feuerwehrperipherie, Melder, Module, Signalgeber, Netzteile, Sonstige (Rang aus der Kategorie des Geräts, sonst des Typs).
+ *  Abschluss-Review 15.12.2026: Gibt es eine Ringliste, zählen Module nur aus ihr (Geräte der Kategorie modul – auch Altgeräte, deren Typ ein
+ *  Modul ist – entfallen dann); Netzteile gehören unter „Netzteile und Akkus“ (netz), vorhandene Geräte kat netzteil zählen weiter.
+ *  hersteller: Hersteller der Anlage – für Melder, deren Typ aus dem Import kommt. melderName: Meldertyp-Schlüssel → Name. */
+export function geraeteverzeichnis({ entwurf = null, geraete = [], netz = [], teilnehmer = [], katalog = null, eigene = [], melderName = x => x, hersteller = '' } = {}) {
   const Z = new Map(), TN = Array.isArray(teilnehmer) ? teilnehmer : [];
   const add = (rang, anz, bez, hersteller, typ, vds) => {
-    const f = typFinden(katalog, typ, eigene), h = String(hersteller || '').trim() || (f ? markeVon(f.marke, katalog) : ''), v = String(vds || '').trim() || f?.vds || '';
+    const f = typFinden(katalog, typ, eigene, hersteller), h = String(hersteller || '').trim() || (f ? markeVon(f.marke, katalog) : ''), v = String(vds || '').trim() || f?.vds || '';
     const b = String(bez || '').trim(), ty = String(typ || '').trim(), key = [k(h), k(ty), k(b)].join('|');
     const z = Z.get(key); if (z) z.anz += anz; else Z.set(key, { rang, anz, z: [b, h, ty, v] });
   };
   for (const g of geraete || []) {
-    if (!g) continue; const f = typFinden(katalog, g.typ, eigene), n = parseInt(g.anz, 10);
-    add(KATRANG[f?.kat] ?? 6, n > 0 ? n : 1, g.bez || f?.bez || g.typ || '', g.hersteller, g.typ, g.vds);
+    if (!g) continue; const f = typFinden(katalog, g.typ, eigene, g.hersteller), n = parseInt(g.anz, 10);
+    if (TN.length && (g.kat || f?.kat) === 'modul') continue;   // Ringliste ist für Module maßgeblich
+    add(KATRANG[g.kat] ?? KATRANG[f?.kat] ?? 6, n > 0 ? n : 1, g.bez || f?.bez || g.typ || '', g.hersteller, g.typ, g.vds);
   }
   const melder = [];
   for (const g of Object.values(entwurf?.gruppen || {})) for (const m of Object.values(g.melder || {})) if (m && m.status !== 'entfaellt') melder.push({ mg: g.mg, nr: m.nr, art: m.art || g.art });
   const tm = new Map(TN.filter(t => t && t.rolle === 'melder').map(t => [t.mg + '/' + t.nr, t]));
   for (const m of melder) {
     const name = melderName(m.art) || m.art || 'Melder', t = tm.get(m.mg + '/' + m.nr);
-    if (t?.typ) add(2, 1, name, '', t.typ, ''); else add(2, 1, name, '', `${name} (Typ unbekannt)`, '');
+    if (t?.typ) add(2, 1, name, hersteller, t.typ, ''); else add(2, 1, name, '', `${name} (Typ unbekannt)`, '');
   }
   for (const t of TN) { const r = t && ROLLEN[t.rolle]; if (r) add(r[1], 1, r[0], '', t.typ || '', ''); }
   for (const n of netz || []) if (n) add(5, 1, 'Netzteil', n.hersteller, n.typ, '');
@@ -90,3 +96,27 @@ export function steuerAusGeraet(g, vorhandene = []) {
 }
 /** Gerät der Feuerwehrperipherie mit Unterart ÜE (setzt bei der BMA a.ue = true) */
 export const istUeGeraet = g => !!g && g.kat === 'fwp' && ['ÜE', 'UE'].includes(String(g.unterart ?? '').trim());
+
+// ---------- Blockschaltbild: Altgeräte ohne Kategorie (Abschluss-Review 15.12.2026)
+const NAMEN = [['FSD-Heizung', /FSD[-\s]?Heizung/i], ['SDA', /(^|[^\wÄÖÜäöü])SDA($|[^\wÄÖÜäöü])|FSD[-\s]?Adapter|Schlüsseldepot[-\s]?Adapter/i],
+  ['FIBS', /(^|[^\wÄÖÜäöü])FIBS($|[^\wÄÖÜäöü])/i], ['FAT', /(^|[^\wÄÖÜäöü])FAT($|[^\wÄÖÜäöü])|Anzeigetableau/i], ['FBF', /(^|[^\wÄÖÜäöü])FBF($|[^\wÄÖÜäöü])|Bedienfeld/i],
+  ['FSD', /(^|[^\wÄÖÜäöü])FSD($|[^\wÄÖÜäöü])|Schlüsseldepot/i], ['FSE', /(^|[^\wÄÖÜäöü])FSE($|[^\wÄÖÜäöü])|Freischaltelement/i], ['ÜE', /(^|[^\wÄÖÜäöü])ÜE($|[^\wÄÖÜäöü])|Übertragungseinrichtung/i]];
+/** Unterart der Feuerwehrperipherie aus einer Bezeichnung (FAT und FBF zusammen → FIBS); '' wenn nichts passt */
+export function unterartAusName(bez) {
+  const b = String(bez ?? ''), T = NAMEN.filter(([, r]) => r.test(b)).map(([u]) => u);
+  if (T.includes('FAT') && T.includes('FBF')) return 'FIBS';
+  return T[0] || '';
+}
+/** Geräte für das Blockschaltbild: Einträge ohne Kategorie (oder „sonstige“) erhalten kat/unterart aus der Typliste (typFinden), sonst über den
+ *  Namen (FAT, FBF, FIBS, FSD, FSE, ÜE …; „Feuerwehr-Blitzleuchte“ → signalgeber). Liefert Kopien – an den Geräten wird nichts gespeichert. */
+export function fwpAbleiten(geraete, katalog = null, eigene = []) {
+  return (geraete || []).map(g => {
+    if (!g || (g.kat && g.kat !== 'sonstige')) return g;
+    const f = typFinden(katalog, g.typ, eigene, g.hersteller);
+    if (f?.kat) return { ...g, kat: f.kat, unterart: f.kat === 'fwp' ? f.unterart || '' : '' };
+    const u = unterartAusName(g.bez);
+    if (u) return { ...g, kat: 'fwp', unterart: u };
+    if (/feuerwehr[-\s]?blitzleuchte/i.test(String(g.bez ?? ''))) return { ...g, kat: 'signalgeber' };
+    return { ...g };
+  });
+}

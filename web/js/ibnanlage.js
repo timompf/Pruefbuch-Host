@@ -6,7 +6,7 @@ import { A, UI, $, $$, esc, dialog, frage, felder, lesen, pflicht, toast, mehrza
 import { hol, speichere } from './speicher.js';
 import * as F from './fach.js';
 import * as E from './entwurf.js';
-import { GFELD, SFELD, NFELD, GLF, geraetSichtbar, geraetLesen, feldArt, bereichGeraete, bereichFormular, bereichLesen, bereichZeilen, melderWahlHtml, melderWahlLesen, ringeVon } from './anlage.js';
+import { GFELD, SFELD, NFELD, GLF, GLSP, glZelle, geraetSichtbar, geraetLesen, feldArt, bereichGeraete, bereichFormular, bereichLesen, bereichZeilen, melderWahlHtml, melderWahlLesen, ringeVon } from './anlage.js';
 import { ringlisteBlock } from './bsbeditor.js';
 import { steuerAusGeraet, istUeGeraet } from './geraete.js';
 import { gruppenWahlHtml, gruppenWahlLesen } from './gruppenwahl.js';
@@ -65,7 +65,8 @@ export function ibnAnlageAnsicht(el, pid) {
   } else {
     const [k, titel, FL, haupt] = LI.find(x => x[0] === akt), L = listeEntwurf(p, k, a);
     c.innerHTML = `<div class="titelzeile"><h3>${esc(titel)}</h3><button class="b" data-a="iaListeNeu" data-l="${k}">＋ Neu im Entwurf</button></div>
-      ${L.length ? `<div class="tabelle-rahmen"><table class="liste eng" data-liste="${k}"><thead><tr><th>${esc((FL.find(f => f[0] === haupt) || FL[0])[1])}</th><th>Stand</th><th></th></tr></thead><tbody>${L.map(x => `<tr class="${x.bestand ? 'gesperrt' : ''}"><td>${esc(x[haupt] || x.bez || x.name || '–')}</td><td>${x.bestand ? '<span class="marke grau">Bestand</span>' : '<span class="marke gruen">neu</span>'}</td><td class="aktionen">${x.bestand ? '' : `<button class="b mini" data-a="iaListeBearb" data-l="${k}" data-id="${esc(x.id)}">Bearbeiten</button>`}</td></tr>`).join('')}</tbody></table></div>` : '<p class="leer">Noch keine Einträge.</p>'}`;
+      ${L.length && k === 'geraeteliste' ? `<div class="tabelle-rahmen"><table class="liste eng" data-liste="${k}"><thead><tr>${GLSP.map(f => `<th>${f[1]}</th>`).join('')}<th>Stand</th><th></th></tr></thead><tbody>${L.map(x => `<tr class="${x.bestand ? 'gesperrt' : ''}">${GLSP.map(([f]) => `<td>${glZelle(x, f)}</td>`).join('')}<td>${x.bestand ? '<span class="marke grau">Bestand</span>' : '<span class="marke gruen">neu</span>'}</td><td class="aktionen">${x.bestand ? '' : `<button class="b mini" data-a="iaListeBearb" data-l="${k}" data-id="${esc(x.id)}">Bearbeiten</button>`}</td></tr>`).join('')}</tbody></table></div>`   // Geräte: Spalten wie Anlagentechnik › Geräteaufstellung (Kategorie, Typ …)
+      : L.length ? `<div class="tabelle-rahmen"><table class="liste eng" data-liste="${k}"><thead><tr><th>${esc((FL.find(f => f[0] === haupt) || FL[0])[1])}</th><th>Stand</th><th></th></tr></thead><tbody>${L.map(x => `<tr class="${x.bestand ? 'gesperrt' : ''}"><td>${esc(x[haupt] || x.bez || x.name || '–')}</td><td>${x.bestand ? '<span class="marke grau">Bestand</span>' : '<span class="marke gruen">neu</span>'}</td><td class="aktionen">${x.bestand ? '' : `<button class="b mini" data-a="iaListeBearb" data-l="${k}" data-id="${esc(x.id)}">Bearbeiten</button>`}</td></tr>`).join('')}</tbody></table></div>` : '<p class="leer">Noch keine Einträge.</p>'}`;
   }
 }
 /** Geräte für die Zuordnung zu Bereichen: Bestand der Anlage plus Einträge im Entwurf */

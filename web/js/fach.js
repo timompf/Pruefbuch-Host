@@ -26,7 +26,9 @@ export async function geraetetypenLaden() { try { GERAETETYPEN = await (await fe
 export const eigeneGeraetetypen = () => { const l = hol('listen')?.geraetetypen; return Array.isArray(l) ? l.filter(x => x && x.typ) : []; };
 export const markeVon = h => GT.markeVon(h, GERAETETYPEN);
 export const typenFuer = q => GT.typenFuer(GERAETETYPEN, q, eigeneGeraetetypen());
-export const typFinden = t => GT.typFinden(GERAETETYPEN, t, eigeneGeraetetypen());
+export const typFinden = (t, marke = '') => GT.typFinden(GERAETETYPEN, t, eigeneGeraetetypen(), marke);
+/** Geräte für das Blockschaltbild: Altgeräte ohne Kategorie mit abgeleiteter kat/unterart (Kopien, nichts wird gespeichert) */
+export const fwpAbleiten = g => GT.fwpAbleiten(g, GERAETETYPEN, eigeneGeraetetypen());
 /** Geräteverzeichnis (Task D2): [[anz, bez, hersteller, gerätetyp, vds]] mit Typliste, eigenen Typen und Meldertyp-Namen */
 export const geraeteverzeichnis = q => GT.geraeteverzeichnis({ katalog: GERAETETYPEN, eigene: eigeneGeraetetypen(), melderName: melderTypName, ...q });
 // ---------------------------------------------------------------- TAB-Profile und Checklisten (Spec 2026-12-11)
