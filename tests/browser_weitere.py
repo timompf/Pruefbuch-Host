@@ -158,7 +158,7 @@ with sync_playwright() as p:
         pgx.click("text=Bearbeiten >> nth=2") if False else pgx.click('[data-a="anlageBearb"]')
         pgx.locator("dialog[open] #f-standort").fill(wert); ok(pgx)
         expect(pgx.locator("dd", has_text=wert)).to_be_visible()
-    expect(pg.locator("#chip")).to_contain_text("Offline")
+    expect(pg.locator("#chip")).to_contain_text("Server nicht erreichbar")   # Liste 14.12.2026 (A1): ohne Netz ist der Chip rot, nicht mehr „Offline“ (grau nur ohne eingetragenen Server)
     pg.reload()                                                        # Neustart ohne Netz (Service Worker)
     expect(pg.locator("dd", has_text="Keller links")).to_be_visible()
     ctx.set_offline(False); pg.evaluate("dispatchEvent(new Event('online'))"); time.sleep(2.5)

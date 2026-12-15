@@ -566,7 +566,8 @@ tr.gesperrt td{color:var(--mut)}
 .bsbflaeche .kante{cursor:pointer}.bsbflaeche .kante path{stroke-linecap:round}.bsbflaeche .kante:hover path.sicht{stroke-width:3.2}.bsbflaeche .geraet{cursor:pointer}.bsbflaeche .geraet:hover rect{stroke:#ff6f00}
 .dokeditor{display:grid;grid-template-columns:minmax(260px,1fr) 2fr;gap:12px}.dokblock{border:1px solid var(--linie);border-radius:6px;padding:6px;margin-bottom:6px}.dokblock textarea,.dokblock input{width:100%}
 .dokvorschau{min-height:70vh;width:100%}tr.markiert td{background:var(--akzent-h)}
-@media (max-width:820px){.dokeditor{grid-template-columns:1fr}}
+@media (max-width:820px){.dokeditor{grid-template-columns:minmax(0,1fr)}}
+.dokeditor>*{min-width:0}
 
 /* 1.9.0 Auftrag mit Phasen: eingebettete Seiten ohne eigenen Pfad */
 .auftragsseite #au-inhalt>.pfad,.phase-inhalt>.pfad{display:none}.phasenkopf h2{margin-top:0}
@@ -751,6 +752,9 @@ table.k-mg tr.gewaehlt>td{background:var(--akzent-h)}
 .mwchip.neu{border-color:var(--gruen);background:var(--gruen-h);color:var(--gruen)}.mwchip.weg{text-decoration:line-through;background:var(--rot-h);border-color:var(--rot);color:var(--rot)}
 .mw-neu,.gs-reihe{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}.mw-neu label,.gs-reihe label{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 fieldset.gs-reihe{margin-bottom:10px;flex-direction:row;justify-content:flex-start;align-items:center;text-align:left}fieldset.gs-reihe input,fieldset.gs-reihe select{width:auto}table.gs-tabelle input,table.gs-tabelle select{width:100%;min-width:0;box-sizing:border-box}table.gs-tabelle td:nth-child(1){width:5.5rem}table.gs-tabelle td:nth-child(2){width:5rem}table.gs-tabelle td:nth-child(6){width:2.6rem}
+/* Liste 14.12.2026 (A3): Löschen am rechten Rand, abgesetzt von „Bearbeiten“; Mail-Knöpfe antippbar */
+.mgl-weg{justify-content:flex-end}.mgl-name.weg,.mgl-weg{border-top:1px solid var(--linie);padding-top:8px}
+.b.mini.mailknopf{font-size:1.25rem;min-width:max(2.25rem,36px);min-height:max(2.25rem,36px)}
 @media (max-width:700px){.mgleiste{grid-template-columns:1fr;gap:4px}.mgl-name{margin-top:4px}}
 /* Rückmeldung 13.12.2026 (zweite Runde): Meldegruppen antippen statt eintippen, Rückfrage bei der Ablage, Revisionsnummer am Planstand */
 .gruppenwahl,.ih-melder,.ab-frage{display:flex;flex-direction:column;gap:8px}.gw-chips{display:flex;flex-wrap:wrap;gap:5px;max-height:11.5rem;overflow-y:auto}.gw-chips:empty{display:none}
