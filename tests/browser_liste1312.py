@@ -327,9 +327,11 @@ try:
             L.pruefe(A_ == {"7/1": "126", "7/2": "127", "7/3": ""}, "Adressen 126 und 127 vergeben, danach keine mehr", A_)
             L.pruefe("Max.-Adresse 127 erreicht" in hin, "Hinweis beim Erreichen der Max.-Adresse", hin[-200:])
             L.pruefe(pg.input_value("#pl-vadr") == "" and "Adr. – / 127" in pg.inner_text("#pl-vsum"), "die Zählung hält an, bis eine neue Startadresse eingetragen ist", [pg.input_value("#pl-vadr"), pg.inner_text("#pl-vsum")])
-            pg.fill("#pl-vadr", "10"); pg.dispatch_event("#pl-vadr", "change"); pg.uncheck("#pl-vdirekt"); bx = pg.locator("#pl-svg").bounding_box(); pg.mouse.click(bx["x"] + bx["width"] * 0.65, bx["y"] + bx["height"] * 0.4); pg.wait_for_selector("dialog[open] #mk-adr")
+            pg.fill("#pl-vadr", "10"); pg.dispatch_event("#pl-vadr", "change"); pg.uncheck("#pl-vdirekt")
+            # uncheck rollt zum Schalter; mit breiterer Schrift (GitHub Actions) lag der Klickpunkt danach unter dem Fensterrand → Klick über den Locator (rollt ihn ins Bild)
+            bx = pg.locator("#pl-svg").bounding_box(); pg.locator("#pl-svg").click(position={"x": bx["width"] * 0.65, "y": bx["height"] * 0.4}); pg.wait_for_selector("dialog[open] #mk-adr")
             L.pruefe(pg.input_value("dialog[open] #mk-adr") == "10", "mit Rückfrage: die vorgeschlagene Adresse steht im Dialog und ist änderbar", pg.input_value("dialog[open] #mk-adr"))
-            pg.fill("dialog[open] #mk-adr", "20"); ok(pg); warte(pg, "!document.querySelector('dialog[open]')"); pg.wait_for_timeout(200)
+            pg.fill("dialog[open] #mk-adr", "20"); ok(pg); warte(pg, "!document.querySelector('dialog[open]') && document.querySelectorAll('#pl-svg .ebene-melder').length === 4")
             L.pruefe(pg.input_value("#pl-vadr") == "21", "nach einer geänderten Adresse zählt es von dort weiter", pg.input_value("#pl-vadr"))
         if teil("geraete"):
             # D6 – Gerätelisten unter dem Plan: geplant (Marker) und angelegt (Melder der Anlage) zeilenweise zugeordnet
