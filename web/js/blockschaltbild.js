@@ -6,7 +6,7 @@ import { symbolFuer, BHE_SVG, BHE_KASTEN } from './plaene.js';
 const kopie = x => JSON.parse(JSON.stringify(x));
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const KABEL = { ring: 'J-Y(St)Y 2×2×0,8', netz230: 'NYM-J 3×1,5', cat7: 'Cat. 7 S/FTP', pa: 'NYM-J 1×6', bus: 'J-Y(St)Y 2×2×0,8' };
-export const STANDARD = [['FAT', 'Feuerwehr-Anzeigetableau'], ['FBF', 'Feuerwehr-Bedienfeld'], ['FSE', 'Freischaltelement'], ['FSD', 'Feuerwehr-Schlüsseldepot'], ['UE', 'Übertragungseinrichtung'], ['SDA', 'FSD-Adapter'], ['FSDH', 'FSD-Heizung (Netzteil)'], ['FBL', 'Feuerwehr-Blitzleuchte']];
+export const STANDARD = [['FAT', 'Feuerwehr-Anzeigetableau'], ['FBF', 'Feuerwehr-Bedienfeld'], ['FSE', 'Freischaltelement'], ['FSD', 'Feuerwehr-Schlüsseldepot'], ['UE', 'Übertragungseinrichtung'], ['SDA', 'FSD-Adapter'], ['FSDH', 'FSD-Heizung (Netzteil)'], ['FBL', 'Feuerwehr-Blitzleuchte'], ['FGB', 'Feuerwehr-Gebäudefunk'], ['LKD', 'Laufkartendepot']];
 
 // ---------------------------------------------------------------- Ringliste (F2)
 export function ringlisteBilden(t) {
@@ -54,10 +54,10 @@ let NID = 0; const nid = p => p + (++NID).toString(36);
 const neueId = (bild, p) => { const V = new Set([...bild.knoten, ...bild.kanten].map(x => x.id)); let i = bild.knoten.length + bild.kanten.length + 1, id; do id = p + (i++).toString(36); while (V.has(id)); return id; };
 const zNum = (a, b) => String(a).localeCompare(String(b), 'de', { numeric: true });
 export const KEINE_FWP = 'Keine Feuerwehrperipherie erfasst';
-const FWP_KNOTEN = { FAT: 'FAT', FBF: 'FBF', FIBS: 'FIBS', 'ÜE': 'UE', UE: 'UE', SDA: 'SDA', FSD: 'FSD', 'FSD-Heizung': 'FSDH', FSE: 'FSE' };
-/** Geräte (Liste vom 14.12.2026: { kat, unterart, bez, typ }) → Knoten der Feuerwehrperipherie, die gezeichnet werden. Unterarten ohne
- *  bisherige Verbindung (Laufkartendepot, FGB) und Module zählen nicht; eine 24-V-Blitzleuchte (Signalgeber) mit der Bezeichnung
- *  „Feuerwehr-Blitzleuchte“ wird als FBL gezeichnet. */
+const FWP_KNOTEN = { FAT: 'FAT', FBF: 'FBF', FIBS: 'FIBS', 'ÜE': 'UE', UE: 'UE', SDA: 'SDA', FSD: 'FSD', 'FSD-Heizung': 'FSDH', FSE: 'FSE', FGB: 'FGB', Laufkartendepot: 'LKD' };
+/** Geräte (Liste vom 14.12.2026: { kat, unterart, bez, typ }) → Knoten der Feuerwehrperipherie, die gezeichnet werden. FGB und
+ *  Laufkartendepot (LKD) als beschriftete Kästen an der Zentrale (kein BHE-Symbol); Module zählen nicht; eine 24-V-Blitzleuchte
+ *  (Signalgeber) mit der Bezeichnung „Feuerwehr-Blitzleuchte“ wird als FBL gezeichnet. */
 export function fwpArten(geraete) {
   const W = new Set();
   for (const g of geraete || []) {
@@ -80,7 +80,7 @@ export function bildAusAnlage(a, teilnehmer, o = {}) {
   // Liste vom 14.12.2026 (D4): mit o.fwp (Geräte der Anlage bzw. des Entwurfs) nur die erfassten Geräte; leer → keine Kette, Hinweis am Bild.
   // Ohne o.fwp (bisherige Aufrufer, Tests) die Vorgabekette wie bisher; der Dokumenteditor übergibt o.fwp immer.
   const S = (id, typ = id, an = 'BMZ', x = {}) => { knoten.push({ id, name: (STANDARD.find(q => q[0] === id) || [])[1] || id, rolle: 'standard', typ }); K(an, id, { kabel: KABEL.bus, art: 'standard', ...x }); };
-  const W = Array.isArray(o.fwp) ? fwpArten(o.fwp) : new Set(['FIBS', 'UE', 'SDA', 'FSD', 'FSDH', 'FSE', 'FBL']), hinweise = [];
+  const W = Array.isArray(o.fwp) ? fwpArten(o.fwp) : new Set(['FIBS', 'UE', 'SDA', 'FSD', 'FSDH', 'FSE', 'FBL']), hinweise = [];   // ohne o.fwp: bisherige Vorgabekette (ohne FGB, Laufkartendepot)
   if (W.has('FIBS') || (W.has('FAT') && W.has('FBF'))) {
     if (o.fibs === 'einzeln') { S('FAT'); S('FBF'); }
     else { knoten.push({ id: 'FIBS', name: 'FIBS', rolle: 'gruppe', teile: ['FAT', 'FBF', 'Prüfmelder'] }); K('BMZ', 'FIBS', { kabel: KABEL.bus, text: 'FAT', art: 'standard' }); K('BMZ', 'FIBS', { kabel: KABEL.bus, text: 'FBF', art: 'standard' }); }
@@ -91,7 +91,8 @@ export function bildAusAnlage(a, teilnehmer, o = {}) {
   if (W.has('FSDH')) { const an = W.has('SDA') ? 'SDA' : W.has('FSD') ? 'FSD' : 'BMZ'; knoten.push({ id: 'FSDH', name: 'FSD-Heizung (Netzteil)', rolle: 'standard', typ: 'NG' }); K('FSDH', an, { kabel: KABEL.bus, text: 'Heizung', art: 'standard' }); }
   if (W.has('FSE')) S('FSE');
   if (W.has('FBL')) S('FBL');
-  if (!W.size) hinweise.push(KEINE_FWP);
+  if (W.has('FGB')) S('FGB'); if (W.has('LKD')) S('LKD');
+  if (Array.isArray(o.fwp) && !W.size && !o.fwp.some(g => g?.kat === 'fwp')) hinweise.push(KEINE_FWP);   // Hinweis nur, wenn gar keine Feuerwehrperipherie erfasst ist
   knoten.push({ id: 'NETZ', name: 'Unterverteilung', rolle: 'versorgung' }); K('NETZ', 'BMZ', { kabel: KABEL.netz230, text: 'Zuleitung 230 V', art: 'versorgung' });
   if (o.cat7) { knoten.push({ id: 'NETZWERK', name: 'Netzwerk', rolle: 'versorgung' }); K('BMZ', 'NETZWERK', { kabel: KABEL.cat7, text: 'Netzwerkleitung', art: 'versorgung' }); }
   if (o.pa) { knoten.push({ id: 'PA', name: 'Potentialausgleich', rolle: 'versorgung' }); K('BMZ', 'PA', { kabel: KABEL.pa, text: 'Potentialausgleich', art: 'versorgung' }); }

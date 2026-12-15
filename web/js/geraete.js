@@ -76,3 +76,17 @@ export function geraeteverzeichnis({ entwurf = null, geraete = [], netz = [], te
 /** Geräteaufstellung (nur die Geräteliste der Anlage) als Zeilen für Word: [[Anzahl, Bezeichnung, Hersteller, Typ, VdS-Nummer]].
  *  Gegenstück zu wordLesen (Art „geraete“); das volle Verzeichnis mit Meldern usw. gehört nur in das Dokument „Geräteverzeichnis“. */
 export const geraetelisteZeilen = liste => (liste || []).filter(Boolean).map(g => [String(g.anz ?? ''), g.bez || '', g.hersteller || '', g.typ || '', g.vds || '']);
+
+// ---------- Weitergabe (Task D4)
+const schl = s => String(s ?? '').trim().toLowerCase();
+/** Steuergruppe zu einem Gerät mit Haken „als Steuergruppe anlegen“: { gruppe: Bezeichnung, art: 'Sonstiges', anz? } (anz nur, wenn angegeben);
+ *  null ohne Haken, ohne Bezeichnung oder wenn es die Steuergruppe in vorhandene (Bestand und Entwurf) schon gibt – Groß-/Kleinschreibung
+ *  und Leerzeichen am Rand egal. Die Kennung vergibt der Aufrufer. */
+export function steuerAusGeraet(g, vorhandene = []) {
+  const n = String(g?.bez ?? '').trim();
+  if (!g || !g.alsSteuer || !n || (vorhandene || []).some(x => x && schl(x.gruppe) === schl(n))) return null;
+  const anz = String(g.anz ?? '').trim();
+  return { gruppe: n, art: 'Sonstiges', ...(anz ? { anz: g.anz } : {}) };
+}
+/** Gerät der Feuerwehrperipherie mit Unterart ÜE (setzt bei der BMA a.ue = true) */
+export const istUeGeraet = g => !!g && g.kat === 'fwp' && ['ÜE', 'UE'].includes(String(g.unterart ?? '').trim());
