@@ -1,0 +1,54 @@
+// Steuergruppen-Vorschlag aus Importen (Task E3, rein). Aufruf: node tests/steuergruppen_test.mjs
+import path from 'path'; import { fileURLToPath, pathToFileURL } from 'url';
+const BASIS = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+const S = await import(pathToFileURL(BASIS + '/web/js/steuergruppen.js').href);
+let ok = 0, nok = 0; const t = (b, n, x) => { if (b) ok++; else { nok++; console.log('FEHLER', n, x === undefined ? '' : JSON.stringify(x)); } };
+const sg = (i, ort, extra = {}) => ({ zentrale: 'Z1', ring: '1', pos: i, adresse: String(i), rolle: 'signalgeber', typ: 'Sirene', mg: 100 + i, ort, topologieSicher: true, ...extra });
+const gesamt = v => v.reduce((s, g) => s + g.mitglieder.length, 0);
+
+// 12 Signalgeber SIR. OG in MG 101–112 -> eine Gruppe
+const zwoelf = Array.from({ length: 12 }, (_, i) => sg(i + 1, `SIR. OG Flur ${i + 1}`));
+let v = S.vorschlag(zwoelf);
+t(v.length === 1 && v[0].mitglieder.length === 12, '12 Signalgeber eine Gruppe', v);
+t(v[0].gruppe === 'SIR. OG' && v[0].art === 'Sirene/Akustik' && v[0].id, 'Gruppentext, Art, Id', v[0]);
+t(v[0].mitglieder[0] === 'Z1|1|1' && new Set(v[0].mitglieder).size === 12, 'Schlüssel', v[0].mitglieder);
+// OG und EG getrennt
+v = S.vorschlag([sg(1, 'SIR. OG Flur 1'), sg(2, 'SIR. EG Halle 2'), sg(3, 'sir. og  Treppe 3')]);
+t(v.length === 2 && v.map(g => g.mitglieder.length).sort().join() === '1,2', 'OG und EG getrennt, case-insensitiv', v);
+// einzelner Signalgeber, fehlende Felder
+v = S.vorschlag([{ zentrale: 'Z1', rolle: 'signalgeber' }]);
+t(v.length === 1 && v[0].mitglieder.length === 1 && v[0].art === 'Sirene/Akustik' && typeof v[0].gruppe === 'string' && v[0].gruppe, 'einzelner Signalgeber ohne Felder', v);
+// keine Steuerungen / leer / andere Rollen
+t(S.vorschlag([]).length === 0 && S.vorschlag(undefined).length === 0, 'leer');
+t(S.vorschlag([{ zentrale: 'Z1', rolle: 'melder', adresse: '1', ort: 'x' }, { zentrale: 'Z1', rolle: 'eingang', adresse: '2' }]).length === 0, 'keine Steuerungen -> []');
+// Art
+v = S.vorschlag([sg(1, 'Blitz OG 1', { typ: 'Blitzleuchte' }), { zentrale: 'Z1', ring: '', adresse: 'D5', rolle: 'steuerung', zweck: 'DAMPER_OUTPUT', ort: 'Klappe 1 KG' }, { zentrale: 'Z1', ring: '', adresse: 'D6', rolle: 'steuerung', ort: 'Aufzug' }]);
+const art = Object.fromEntries(v.map(g => [g.art, g]));
+t(art['Blitzleuchte'] && art['Brandschutzklappe'] && art['Sonstiges'], 'Arten', v.map(g => g.art));
+// steu.-Präfix, Ziffernwort, Rolle trennt
+v = S.vorschlag([{ zentrale: 'Z', ring: '', adresse: 'D1', rolle: 'steuerung', ort: 'Steu. 101 Klappe 1 Flur' }, { zentrale: 'Z', ring: '', adresse: 'D2', rolle: 'steuerung', ort: 'steu. 102 Klappe 2 Halle' }, { zentrale: 'Z', ring: '', adresse: 'D3', rolle: 'signalgeber', ort: 'Klappe 3' }]);
+t(v.length === 2 && v.some(g => g.mitglieder.length === 2 && g.gruppe === 'Klappe'), 'steu.-Präfix gestrichen, Rolle trennt', v);
+// MG-Gruppierung ohne Textanfang, Zonen nicht mit MG vermischt
+v = S.vorschlag([sg(1, '', { mg: 7 }), sg(2, '', { mg: 7 }), { zentrale: 'Z1', ring: '', adresse: 'S1', rolle: 'signalgeber', zone: 'Alarmzone 7' }]);
+t(v.length === 2 && v.some(g => g.mitglieder.length === 2 && g.gruppe === 'MG 7') && v.some(g => g.gruppe === 'Alarmzone 7'), 'mg und zone getrennt', v);
+// Schlüssel: ohne Adresse mg:, sonst pos:, Kollision #n
+v = S.vorschlag([{ zentrale: 'Z', rolle: 'signalgeber', mg: 5 }, { zentrale: 'Z', rolle: 'signalgeber', pos: 9 }, { zentrale: 'Z', ring: '1', adresse: '3', rolle: 'signalgeber' }, { zentrale: 'Z', ring: '1', adresse: '3', rolle: 'signalgeber' }]);
+const ks = v.flatMap(g => g.mitglieder);
+t(ks.includes('mg:5') && ks.includes('pos:Z|9') && ks.includes('Z|1|3') && ks.includes('Z|1|3#2') && new Set(ks).size === 4, 'Schlüssel', ks);
+// Bearbeiten
+v = S.vorschlag(zwoelf.slice(0, 4).map((x, i) => sg(i + 1, `SIR. ${['OG', 'EG', 'KG', 'DG'][i]} x`)));
+t(v.length === 4, 'vier Gruppen', v);
+const z = S.zusammenlegen(v, [v[0].id, v[1].id]);
+t(z.length === 3 && gesamt(z) === 4 && z[0].mitglieder.length === 2, 'zusammenlegen', z);
+const a = S.aufteilen(z, z[0].id, [z[0].mitglieder[0]]);
+t(a.length === 4 && gesamt(a) === 4 && new Set(a.map(g => g.id)).size === 4, 'aufteilen', a);
+const m = S.verschieben(a, a[a.length - 1].mitglieder[0], a[0].id);
+t(m.length === 3 && gesamt(m) === 4, 'verschieben, leere Gruppe entfällt', m);
+t(gesamt(S.verschieben(a, 'unbekannt', a[0].id)) === 4 && S.aufteilen(a, 'nix', ['x']).length === 4, 'unbekannte Eingaben ändern nichts');
+t(JSON.stringify(v) === JSON.stringify(S.vorschlag(zwoelf.slice(0, 4).map((x, i) => sg(i + 1, `SIR. ${['OG', 'EG', 'KG', 'DG'][i]} x`)))), 'Originale unverändert/deterministisch');
+// freigeben
+const tn = zwoelf.slice(0, 3);
+const f = S.freigeben(S.vorschlag(tn), tn);
+t(f.length === 1 && f[0].anz === 3 && f[0].orte === 'SIR. OG Flur 1\nSIR. OG Flur 2\nSIR. OG Flur 3' && f[0].art === 'Sirene/Akustik' && f[0].gruppe === 'SIR. OG' && f[0].id, 'freigeben', f);
+t(S.freigeben(S.vorschlag(tn), tn, g => 'x_' + g.id)[0].id.startsWith('x_'), 'Id-Erzeuger');
+console.log(`steuergruppen_test: ${ok} Prüfungen bestanden`); if (nok) { console.log(nok + ' FEHLER'); process.exit(1); }
