@@ -4,10 +4,10 @@ Ereignislogs (liefern normierte Ereignisse, siehe ev()):
   Hekatron Revisionsliste („100 % Revision“, CSV und XML) – je Melder der erste und der letzte Prüfzeitpunkt
   Hekatron EventBuffer (CSV) · Esser Ereignisspeicher (CSV) · Notifier Ereignisspeicher (Ausdruck der Zentrale, Text)
 Melderquellen (liefern eine Tabelle für die vorhandene Melder-Import-Vorschau):
-  Notifier Export (Tabulator-Text, „.xls“) · Notifier Datenbank (.mdb)
+  Notifier Export (Tabulator-Text, „.xls“) · Notifier Datenbank (.mdb) · Notifier Inspire Export (.zip, zusätzlich Teilnehmer, Geräte, Akkus)
 Erkannt wird immer am Inhalt, nie am Dateinamen. Was nicht eindeutig zuordenbar oder fehlerhaft ist, wird gekennzeichnet und nicht still verworfen.
 """
-import re, json, hashlib
+import re, json, hashlib, io, zipfile
 from datetime import datetime
 import xml.etree.ElementTree as ET
 
@@ -516,8 +516,260 @@ def notifier_mdb(b: bytes):
     return P if len(P["rows"]) > 1 else None
 
 
+# ---------------------------------------------------------------- Melderquelle Notifier Inspire (Zip-Export der Programmiersoftware)
+# Aufbau (am echten Export gelernt, Namensräume werden ignoriert):
+#   configuration.xml: site/zones/{detection_zone|alarm_zone|control_zone}[@id,@uid] – detection_zone = Meldegruppe (MG)
+#     site/logical_hierarchy/…/managed_area/zone(uid)/point(uid) – Zuordnung Punkt → Zone über die uid des inneren Elements
+#     site/panels/GLSS_panel(id „1,<Seriennummer>“)/modules/…: fire_loop_modules/*/user_settings/loop[@id = Ring]/devices/
+#       sensor(address, type_code, inneres Element = Gerätemodell wie NFXI-OPT mit number_in_zone)
+#       module(address, type_code, MCP | M701[@channel_id]/{alarm_output|fire_protection_output|control_output|…input})
+#     Steckplätze: fare_fre_module (FARE/FRE, darin keysafe), fat_fbf_module, charger_module/…/battery_set/identifier,
+#       input_output_module/…/channel[@channel_id]/{control_output|input/mcp_input}
+#   labels.xml: label[@uid,@type] = Text je Zone (DETECTION/ALARM/CONTROL) und je Punkt (SENSOR/MODULE/ALARM OUTPUT …)
+INSPIRE_TYP = {"CLIP-OPT": "ORM", "CLIP-MULTI": "O/T", "CLIP-HEAT": "T", "CLIP-MCP": "DKM"}
+INSPIRE_ZONE = {"detection_zone": "Meldegruppe", "alarm_zone": "Alarmzone", "control_zone": "Steuerzone"}
+INSPIRE_GERAET_AUS = {"address", "brand", "model", "serial_number", "family", "blink_mode", "type_code", "remote_LED"}
+# Steckplätze ohne Geräte-Vorschlag (werden ausgewertet bzw. sind Teil der Zentrale)
+INSPIRE_STECKPLATZ_BEKANNT = {"main_cpu_module", "fire_loop_modules", "serial_interface_module", "input_output_module",
+                              "fare_fre_module", "fat_fbf_module", "charger_module"}
+
+
+def _ln(tag):
+    return str(tag).rsplit("}", 1)[-1]
+
+
+def _a(e, name):
+    """Attribut ohne Rücksicht auf den Namensraum (der Export schreibt p4:uid, p4:id, p4:type, aber loop@id ohne Präfix)."""
+    if e is None:
+        return None
+    v = e.get(name)
+    if v is not None:
+        return v
+    return next((w for k, w in e.attrib.items() if k.endswith("}" + name)), None)
+
+
+def _kind(e, name):
+    return next((c for c in e if _ln(c.tag) == name), None)
+
+
+def _ktext(e, name):
+    c = _kind(e, name) if e is not None else None
+    return (c.text or "").strip() if c is not None and c.text else ""
+
+
+def _int(s):
+    try:
+        return int(str(s).strip())
+    except (TypeError, ValueError):
+        return None
+
+
+def _zip_datei(z, name):
+    """Datei im Zip nach dem Dateinamen (ohne Ordner, Groß-/Kleinschreibung egal); bei mehreren die mit dem kürzesten Pfad."""
+    k = sorted((n for n in z.namelist() if n.rsplit("/", 1)[-1].lower() == name), key=len)
+    return k[0] if k else None
+
+
+def inspire_zip(b: bytes):
+    """Notifier Inspire – Export (Zip). Liefert wie die übrigen Melderquellen rows/hin/skip/mg und zusätzlich
+    teilnehmer (je Ringteilnehmer und Kanal der Zentrale), geraete (Vorschläge aus den Steckplätzen) und akkus."""
+    try:
+        z = zipfile.ZipFile(io.BytesIO(b))
+        namen = z.namelist()
+    except (zipfile.BadZipFile, zipfile.LargeZipFile, ValueError, OSError):
+        raise ImportFehler("Die Zip-Datei ist beschädigt oder unvollständig und lässt sich nicht öffnen. Bitte den Inspire-Export erneut erzeugen.")
+    cfg = _zip_datei(z, "configuration.xml")
+    if not cfg:
+        raise ImportFehler("Die Zip-Datei enthält keine configuration.xml – das ist kein Notifier-Inspire-Export.")
+    try:
+        wurzel = ET.fromstring(z.read(cfg))
+    except ET.ParseError as e:
+        raise ImportFehler(f"Die configuration.xml im Inspire-Export ist fehlerhaft: {e}")
+    except (zipfile.BadZipFile, OSError, RuntimeError, EOFError) as e:
+        raise ImportFehler(f"Die configuration.xml lässt sich nicht aus der Zip-Datei lesen: {e}")
+
+    P = _p("Notifier Inspire – Export (Zip)")
+    P.update(teilnehmer=[], geraete=[], akkus=[])
+
+    # Texte aus labels.xml (uid → Text)
+    texte = {}
+    lab = _zip_datei(z, "labels.xml")
+    if not lab:
+        P["hin"].append("labels.xml fehlt im Zip – Gruppentexte und Ortstexte der Melder fehlen.")
+    else:
+        try:
+            for l in ET.fromstring(z.read(lab)).iter():
+                if _ln(l.tag) == "label" and _a(l, "uid") and (l.text or "").strip():
+                    texte[_a(l, "uid")] = l.text.strip()
+        except (ET.ParseError, zipfile.BadZipFile, OSError, RuntimeError, EOFError) as e:
+            P["hin"].append(f"labels.xml ist fehlerhaft ({e}) – Gruppentexte und Ortstexte der Melder fehlen.")
+
+    # Zonen und Zuordnung Punkt → Zone
+    zonen = {}   # uid → (art, nr)
+    for e in wurzel.iter():
+        art = _ln(e.tag)
+        if art in INSPIRE_ZONE and _a(e, "uid") and _int(_a(e, "id")) is not None:
+            zonen[_a(e, "uid")] = (art, _int(_a(e, "id")))
+    punkt_zone = {}
+    for lh in (e for e in wurzel.iter() if _ln(e.tag) == "logical_hierarchy"):
+        for zo in (e for e in lh.iter() if _ln(e.tag) == "zone"):
+            zu = _ktext(zo, "uid")
+            for p in zo:
+                if _ln(p.tag) == "point" and _ktext(p, "uid"):
+                    punkt_zone[_ktext(p, "uid")] = zu
+    if not punkt_zone:
+        P["hin"].append("Die configuration.xml enthält keine Zuordnung der Punkte zu Zonen – Meldegruppen fehlen.")
+
+    def zone_von(*uids):
+        for u in uids:
+            if u and punkt_zone.get(u) in zonen:
+                return zonen[punkt_zone[u]], punkt_zone[u]
+        return (None, None), None
+
+    gesehen, unbekannt, panels = set(), {}, 0
+
+    def teilnehmer(zentrale, ring, adr, sort, rolle, typ, innen, ort_uids, kanal=None, zweck=None):
+        (zart, znr), zuid = zone_von(_a(innen, "uid"), *ort_uids)
+        nr = _int(_ktext(innen, "number_in_zone")) if innen is not None else None
+        ort = next((texte[u] for u in ort_uids if u in texte), "") or (texte.get(zuid, "") if zuid else "")
+        t = {"zentrale": zentrale, "ring": ring, "pos": 0, "adresse": adr, "rolle": rolle, "typ": typ}
+        if zart == "detection_zone":
+            t["mg"] = znr
+            if nr is not None:
+                t["nr"] = nr
+        elif zart:
+            t["zone"] = f"{INSPIRE_ZONE[zart]} {znr}"
+        t["ort"] = ort
+        if kanal is not None:
+            t["kanal"] = kanal
+        if zweck:
+            t["zweck"] = zweck
+        t["topologieSicher"] = False
+        t["_sort"] = sort
+        P["teilnehmer"].append(t)
+        return t, zart, znr, nr, zuid
+
+    def melderzeile(t, zart, znr, nr, zuid, tc, ring):
+        typ = INSPIRE_TYP.get(tc.upper()) or notifier_typ(tc)
+        if typ == "-":
+            _skip(P, f"kein Melder ({tc})", znr if zart == "detection_zone" else None)
+            return
+        if zart != "detection_zone" or nr is None or znr < 1 or nr < 1:
+            _skip(P, f"ohne Gruppen-/Meldernummer ({tc or 'ohne Typ'})")
+            return
+        if (znr, nr) in gesehen:
+            P["hin"].append(f"MG {znr}/{nr} kommt mehrfach vor (Ring {ring}, Adresse {t['adresse']}) – nur der erste Eintrag wird übernommen.")
+            return
+        gesehen.add((znr, nr))
+        P["rows"].append([str(znr), str(nr), typ or tc, texte.get(zuid, ""), ring, ""])
+
+    for panel in (e for e in wurzel.iter() if _ln(e.tag) == "GLSS_panel" or (_ln(e.tag).endswith("_panel") and _kind(e, "modules") is not None)):
+        panels += 1
+        zentrale = (_ktext(panel, "id").split(",")[0].strip() or str(panels))
+        module = _kind(panel, "modules")
+        if module is None:
+            P["hin"].append(f"Zentrale {zentrale}: keine Steckplätze (modules) in der configuration.xml.")
+            continue
+        # Ringe
+        for loop in (e for e in module.iter() if _ln(e.tag) == "loop" and _kind(e, "devices") is not None):
+            ring = str(_int(_a(loop, "id")) if _int(_a(loop, "id")) is not None else (_a(loop, "id") or ""))
+            for d in _kind(loop, "devices"):
+                art = _ln(d.tag)
+                adr, tc = _int(_ktext(d, "address")), _ktext(d, "type_code")
+                if art not in ("sensor", "module") or adr is None:
+                    unbekannt[f"Ring {ring}: Element „{art}“ ohne Adresse"] = 1
+                    continue
+                innen = [c for c in d if _ln(c.tag) not in INSPIRE_GERAET_AUS]
+                if art == "sensor":
+                    el = next((c for c in innen if _a(c, "uid")), None)
+                    t = teilnehmer(zentrale, ring, f"S{adr}", (adr, 0, 0), "melder", _ln(el.tag) if el is not None else tc, el, [_a(d, "uid"), _a(el, "uid") if el is not None else None])
+                    melderzeile(*t, tc, ring)
+                    continue
+                # Modul: Handmelder oder Kanäle (M701 …)
+                mcp = next((c for c in innen if _a(c, "uid") and (_ln(c.tag) == "MCP" or _a(c, "type") == "MANUAL CALL POINT")), None)
+                if mcp is not None or tc.upper() == "CLIP-MCP":
+                    t = teilnehmer(zentrale, ring, f"M{adr}", (adr, 1, 0), "melder", tc or "MCP", mcp, [_a(d, "uid"), _a(mcp, "uid") if mcp is not None else None])
+                    melderzeile(*t, tc or "CLIP-MCP", ring)
+                    continue
+                kanaele = [(c, k) for c in innen for k in c if _a(k, "uid")]
+                if not kanaele:
+                    teilnehmer(zentrale, ring, f"M{adr}", (adr, 1, 0), "modul", tc, None, [_a(d, "uid")])
+                    unbekannt[f"Modul {tc or '?'} ohne auswertbaren Kanal (als Modul übernommen)"] = 1
+                    continue
+                mehr = len(kanaele) > 1
+                for c, k in kanaele:
+                    ka = _int(_a(c, "channel_id"))
+                    kt = _ln(k.tag)
+                    if kt == "alarm_output":
+                        rolle, zweck = "signalgeber", None
+                    elif kt in ("fire_protection_output", "control_output"):
+                        rolle, zweck = "steuerung", _ktext(k, "fire_protection_type") or None
+                    elif "input" in kt:
+                        rolle, zweck = "eingang", None
+                    else:
+                        rolle, zweck = "modul", None
+                        unbekannt[f"Kanal „{kt}“ (als Modul übernommen)"] = 1
+                    teilnehmer(zentrale, ring, f"M{adr}.{ka}" if mehr and ka is not None else f"M{adr}", (adr, 1, ka or 0), rolle,
+                               _ln(c.tag), k, [_a(k, "uid"), _a(d, "uid")], kanal=ka, zweck=zweck)
+        # Steckplätze der Zentrale
+        for m in module:
+            mt = _ln(m.tag)
+            slot = _ktext(m, "slot")
+            if mt == "fare_fre_module":
+                P["geraete"].append({"kat": "fwp", "unterart": "ÜE", "bez": "Ansteuerung ÜE (FARE/FRE)", "typ": ""})
+            elif mt == "fat_fbf_module":
+                P["geraete"].append({"kat": "fwp", "unterart": "FAT", "bez": "Feuerwehr-Anzeigetableau (FAT/FBF-Modul)", "typ": ""})
+                P["geraete"].append({"kat": "fwp", "unterart": "FBF", "bez": "Feuerwehr-Bedienfeld (FAT/FBF-Modul)", "typ": ""})
+            elif mt == "charger_module":
+                P["geraete"].append({"kat": "netzteil", "unterart": "", "bez": "Ladeteil der Zentrale", "typ": ""})
+                for bs in (e for e in m.iter() if _ln(e.tag) == "battery_set"):
+                    ident = _ktext(bs, "identifier")
+                    if ident:
+                        P["akkus"].append({"typ": ident})
+                    else:
+                        P["hin"].append(f"Zentrale {zentrale}: Akkusatz ohne Typangabe (identifier).")
+            elif mt not in INSPIRE_STECKPLATZ_BEKANNT:
+                P["hin"].append(f"Zentrale {zentrale}: Steckplatz {slot or '?'} „{mt}“ wird nicht ausgewertet.")
+            if any(_ln(e.tag) == "keysafe" for e in m.iter()):
+                P["geraete"].append({"kat": "fwp", "unterart": "FSD", "bez": "Feuerwehr-Schlüsseldepot (Keysafe-Anschluss)", "typ": ""})
+            # Kanäle der Zentrale (Ein-/Ausgabemodul): Steuerausgänge und Eingänge ohne Ring
+            if mt == "input_output_module":
+                for ch in (e for e in m.iter() if _ln(e.tag) == "channel"):
+                    ka = _int(_a(ch, "channel_id"))
+                    for k in ch.iter():
+                        kt = _ln(k.tag)
+                        if not _a(k, "uid"):
+                            continue
+                        rolle = "steuerung" if kt.endswith("_output") else "eingang" if "input" in kt else None
+                        if not rolle:
+                            continue
+                        teilnehmer(zentrale, "", f"Steckplatz {slot or '?'}.{ka}", (_int(slot) or 0, 2, ka or 0), rolle,
+                                   _ln(m.tag), k, [_a(k, "uid")], kanal=ka, zweck=_ktext(k, "fire_protection_type") or None)
+    if not panels:
+        P["hin"].append("Die configuration.xml enthält keine Zentrale (GLSS_panel).")
+
+    # Reihenfolge je Ring: Adressen aufsteigend, Melder vor Modulen (die echte Reihenfolge im Ring enthält der Export nicht)
+    P["teilnehmer"].sort(key=lambda t: (_int(t["zentrale"]) or 0, t["zentrale"], t["ring"] == "", _int(t["ring"]) or 0, t["_sort"]))
+    je = {}
+    for t in P["teilnehmer"]:
+        je[(t["zentrale"], t["ring"])] = je.get((t["zentrale"], t["ring"]), 0) + 1
+        t["pos"] = je[(t["zentrale"], t["ring"])]
+        del t["_sort"]
+    for h in unbekannt:
+        P["hin"].append(f"Inspire: {h}.")
+    ringe = len({(t["zentrale"], t["ring"]) for t in P["teilnehmer"] if t["ring"]})
+    P["hin"].append(f"Inspire: {panels} Zentrale(n), {ringe} Ring(e), {len(P['teilnehmer'])} Teilnehmer. Die Reihenfolge im Ring ist nicht bekannt – die Adressreihenfolge gilt als Topologie.")
+    P["hin"].append("Primärleitung = Ring der Zentrale. Ein Melderalter enthält der Export nicht.")
+    return P if len(P["rows"]) > 1 or P["teilnehmer"] else None
+
+
 def melderquelle(b: bytes, name=""):
-    """Notifier-Melderquelle erkennen: Access-Datenbank oder Export-Text."""
+    """Notifier-Melderquelle erkennen: Access-Datenbank, Inspire-Export (Zip mit configuration.xml) oder Export-Text."""
+    if b[:2] == b"PK":
+        P = inspire_zip(b)
+        if not P:
+            raise ImportFehler("Der Inspire-Export enthält weder Melder noch Ringteilnehmer.")
+        return P
     if b[:4] == b"\x00\x01\x00\x00" and b[4:19] == b"Standard Jet DB":
         try:
             P = notifier_mdb(b)
