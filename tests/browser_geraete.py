@@ -122,7 +122,7 @@ try:
             L.pruefe({"FIBS", "UE", "FSD", "SDA"} <= set(knoten(alt)) and not alt["bild"].get("hinweise"), "Ausgangslage: gespeichertes Bild mit Vorgabekette", knoten(alt))
             # ohne erfasste Feuerwehrperipherie: neues Bild ohne Kette, Hinweis im Editor
             pg.goto(U.host + "/#/ibn/" + pid); pg.click('[data-reiter="dokumentation"]'); pg.click('#dk-bsb [data-art="zentrale"]'); pg.wait_for_selector("dialog[open] #bo-cat7"); ok(pg)
-            warte(pg, "location.hash.startsWith('#/dokument/')"); d1 = pg.evaluate("location.hash.split('/')[2]"); pg.wait_for_selector("#bsb-editor")
+            warte(pg, "location.hash.startsWith('#/dokument/')"); d1 = pg.evaluate("location.hash.split('/')[2].split('?')[0]"); pg.wait_for_selector("#bsb-editor")
             n1 = hol(pg, d1)
             L.pruefe(knoten(n1) == [] and n1["bild"].get("hinweise") == ["Keine Feuerwehrperipherie erfasst"], "ohne Feuerwehrperipherie: keine Standardkette, Hinweis am Bild", [knoten(n1), n1["bild"].get("hinweise")])
             L.pruefe(pg.locator("#bsb-hinweise").count() == 1 and "Keine Feuerwehrperipherie erfasst" in pg.inner_text("#bsb-hinweise"), "Hinweis „Keine Feuerwehrperipherie erfasst“ im Editor")
@@ -149,7 +149,7 @@ try:
             pg.click('#ia-reiter [data-r="steuer"]'); pg.wait_for_selector('table[data-liste="steuer"]')
             L.pruefe("Steuerung Aufzug <i>" in pg.inner_text('table[data-liste="steuer"]') and "Klappe Nord" in pg.inner_text('table[data-liste="steuer"]'), "Steuergruppe steht sofort in der Liste Steuergruppen der IBN (maskiert)")
             pg.goto(U.host + "/#/ibn/" + pid); pg.click('[data-reiter="dokumentation"]'); pg.click('#dk-bsb [data-art="zentrale"]'); pg.wait_for_selector("dialog[open] #bo-cat7"); ok(pg)
-            warte(pg, "location.hash.startsWith('#/dokument/') && !location.hash.includes('%s')" % d1); d2 = pg.evaluate("location.hash.split('/')[2]"); pg.wait_for_selector("#bsb-editor")
+            warte(pg, "location.hash.startsWith('#/dokument/') && !location.hash.includes('%s')" % d1); d2 = pg.evaluate("location.hash.split('/')[2].split('?')[0]"); pg.wait_for_selector("#bsb-editor")
             n2 = hol(pg, d2)
             L.pruefe(knoten(n2) == ["FSD", "SDA", "UE"] and not n2["bild"].get("hinweise") and pg.locator("#bsb-hinweise").count() == 0, "Blockschaltbild mit den erfassten Geräten: FSD, SDA, ÜE (keine FAT, FBF, FIBS), kein Hinweis", knoten(n2))
             L.pruefe(any(k["von"] == "SDA" and k["nach"] == "FSD" for k in n2["bild"]["kanten"]), "Verbindung FSD-Adapter – FSD wie bisher")
