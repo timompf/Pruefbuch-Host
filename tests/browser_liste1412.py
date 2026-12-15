@@ -3,7 +3,7 @@ Aufruf: python tests/browser_liste1412.py [Teile: planeditor|leiste|mail|dokumen
 import sys, os
 from playwright.sync_api import sync_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from ibn_helfer import Lauf, aufbauen, browser, hol, liste, speichere, warte, ok, ibn_starten, expect, HIER, req, reiter
+from ibn_helfer import Lauf, aufbauen, browser, hol, liste, speichere, warte, ok, ibn_starten, expect, HIER, req, reiter, stabil
 
 L = Lauf("Liste 14.12.")
 TEIL = sys.argv[1:] or ["alle"]
@@ -55,9 +55,17 @@ try:
             r = pg.evaluate("() => { const l = document.querySelector('#mg-auswahl [data-w=weg]').getBoundingClientRect(), a = document.querySelector('#mg-auswahl [data-w=frist]').getBoundingClientRect(), k = document.querySelector('#mg-auswahl').getBoundingClientRect(); return [l.left, a.right, k.right]; }")
             L.pruefe(r[0] > r[1] + 20 and r[2] - r[0] < 200, "Löschen steht abgesetzt am rechten Rand der Leiste", r)
             # Zähler „n Gruppe(n) gewählt“ hat feste Breite: die Schaltfläche „Auswahl aufheben“ wandert bei Auswahl nicht (CI-Schrift ist breiter als lokal)
-            pg.set_viewport_size({"width": 390, "height": 844}); pg.wait_for_timeout(300)
-            r = pg.evaluate("() => { const l = document.querySelector('#mg-auswahl [data-w=weg]').getBoundingClientRect(), k = document.querySelector('#mg-auswahl').getBoundingClientRect(); return [l.right, k.right]; }")
-            L.pruefe(abs(r[0] - (r[1] - 14)) <= 16 and r[0] <= r[1] + 2, "bei 390 px: Löschen liegt innerhalb der Leiste am rechten Rand", r)
+            v0 = pg.viewport_size
+            pg.set_viewport_size({"width": 390, "height": 844}); stabil(pg, "document.querySelector('#mg-auswahl').getBoundingClientRect().width")
+            # rechte Kante von Löschen = rechte Kante des Inhalts der Leiste (ohne Rand und Innenabstand von #mg-auswahl) ± 2 px
+            RK = """() => { const l = document.querySelector('#mg-auswahl [data-w=weg]').getBoundingClientRect(), K = document.querySelector('#mg-auswahl'), k = K.getBoundingClientRect(), s = getComputedStyle(K);
+              return [l.right, k.right - parseFloat(s.borderRightWidth) - parseFloat(s.paddingRight)]; }"""
+            am_rand = lambda r: abs(r[0] - r[1]) <= 2
+            r = pg.evaluate(RK)
+            L.pruefe(am_rand(r), "bei 390 px: rechte Kante von Löschen = rechte Kante der Leiste (Inhalt) ± 2 px", r)
+            # Gegenprobe: um 10 px nach links verschobenes Löschen muss die Prüfung erkennen
+            r2 = pg.evaluate("rk => { const b = document.querySelector('#mg-auswahl [data-w=weg]'); b.style.marginRight = '10px'; const r = (" + RK + ")(); b.style.marginRight = ''; return r; }", None)
+            L.pruefe(not am_rand(r2), "Gegenprobe: Löschen mit margin-right 10 px fällt in der Prüfung auf", r2)
             XK = "() => document.querySelector('#mg-auswahl [data-a=mgKeine]').getBoundingClientRect().left"
             x0 = pg.evaluate(XK)
             for txt in ("0 Gruppen gewählt", "1 Gruppe gewählt", "999 Gruppen gewählt"):
@@ -65,7 +73,7 @@ try:
                 w = pg.evaluate("() => { const e = document.querySelector('#mg-anz'); return [e.getBoundingClientRect().width, e.scrollWidth]; }")
                 x1 = pg.evaluate(XK)
                 L.pruefe(abs(x1 - x0) <= 1 and w[0] >= w[1] - 1, "Zähler „%s“: „Auswahl aufheben“ wandert nicht (390 px)" % txt, [x0, x1, w])
-            pg.set_viewport_size({"width": 1280, "height": 950})
+            pg.set_viewport_size(v0)   # vorige Fenstergröße
         if teil("mail"):
             # A4 – Mail-Schaltflächen groß genug zum Antippen
             s, x = req(U.host, "/api/dateien?anlage=a1&name=Bericht.pdf&kat=Protokoll", None, U.A, "POST", roh=b"%PDF-1.4 test")
