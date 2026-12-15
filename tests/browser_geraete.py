@@ -210,6 +210,13 @@ try:
             pg.click('[data-a="glBearb"][data-i="%d"]' % i); pg.wait_for_selector("dialog[open] #f-kat")
             L.pruefe(pg.is_checked("dialog[open] #f-fbl"), "Bearbeiten: Häkchen Feuerwehr-Blitzleuchte gesetzt")
             pg.click("dialog[open] [data-zu]")
+            # Re-Review: Speichern ändert eine längere Bezeichnung nicht; nach dem Häkchen getippter Name bleibt
+            gl = hol(pg, "a4")["geraeteliste"]; gl[i] = {**gl[i], "bez": "Feuerwehr-Blitzleuchte Eingang Nord"}; speichere(pg, "anlage", "a4", {"geraeteliste": gl})
+            pg.click('[data-a="glBearb"][data-i="%d"]' % i); pg.wait_for_selector("dialog[open] #f-kat"); ok(pg); warte(pg, "!document.querySelector('dialog[open]')")
+            L.pruefe(hol(pg, "a4")["geraeteliste"][i]["bez"] == "Feuerwehr-Blitzleuchte Eingang Nord", "unverändert gespeichert: Bezeichnung bleibt", hol(pg, "a4")["geraeteliste"][i])
+            pg.click('[data-a="glNeu"]'); pg.wait_for_selector("dialog[open] #f-kat"); pg.select_option("dialog[open] #f-kat", "signalgeber")
+            pg.check("dialog[open] #f-fbl"); pg.fill("dialog[open] #f-bez", "Feuerwehr-Blitzleuchte Tor 2"); ok(pg); warte(pg, "!document.querySelector('dialog[open]')")
+            L.pruefe(any(x.get("bez") == "Feuerwehr-Blitzleuchte Tor 2" for x in hol(pg, "a4")["geraeteliste"]), "Häkchen, dann längerer Name getippt: Name bleibt", [x.get("bez") for x in hol(pg, "a4")["geraeteliste"]])
             # vorhandenes Gerät kat netzteil bleibt bearbeitbar
             pg.click('[data-a="glBearb"][data-i="0"]'); pg.wait_for_selector("dialog[open] #f-kat")
             sel = pg.evaluate("() => { const s = document.querySelector('dialog[open] #f-kat'); return [s.value, s.selectedOptions[0].textContent]; }")

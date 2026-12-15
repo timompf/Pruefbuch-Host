@@ -64,7 +64,7 @@ export function geraeteverzeichnis({ entwurf = null, geraete = [], netz = [], te
   };
   for (const g of geraete || []) {
     if (!g) continue; const f = typFinden(katalog, g.typ, eigene, g.hersteller), n = parseInt(g.anz, 10);
-    if (TN.length && (g.kat || f?.kat) === 'modul') continue;   // Ringliste ist für Module maßgeblich
+    if (TN.length && (g.kat && g.kat !== 'sonstige' ? g.kat : f?.kat) === 'modul') continue;   // Ringliste ist für Module maßgeblich
     add(KATRANG[g.kat] ?? KATRANG[f?.kat] ?? 6, n > 0 ? n : 1, g.bez || f?.bez || g.typ || '', g.hersteller, g.typ, g.vds);
   }
   const melder = [];
