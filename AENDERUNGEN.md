@@ -5,6 +5,9 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Korrekturen vom 15.12.2026 (Branch `fix/offene-punkte-15-12`)
+- **Meldegruppen, Zähler der Auswahl (P1.1):** „n Gruppe(n) gewählt“ hat eine feste Breite (`17ch`, Ziffern tabellarisch); „Auswahl aufheben“ wandert beim Wählen nicht mehr (`web/app.css`, Test `tests/browser_liste1412.py`).
+
 ## Version 1.14.0 – Liste vom 14.12.2026
 
 ### Korrekturen vom 14.12.2026 (Branch `fix/korrekturen-14-12`)

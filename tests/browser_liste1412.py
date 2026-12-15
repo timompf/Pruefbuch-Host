@@ -54,6 +54,17 @@ try:
             L.pruefe(B[-1][0] == "weg", "Löschen ist die letzte Schaltfläche", B)
             r = pg.evaluate("() => { const l = document.querySelector('#mg-auswahl [data-w=weg]').getBoundingClientRect(), a = document.querySelector('#mg-auswahl [data-w=frist]').getBoundingClientRect(), k = document.querySelector('#mg-auswahl').getBoundingClientRect(); return [l.left, a.right, k.right]; }")
             L.pruefe(r[0] > r[1] + 20 and r[2] - r[0] < 200, "Löschen steht abgesetzt am rechten Rand der Leiste", r)
+            # Zähler „n Gruppe(n) gewählt“ hat feste Breite: die Schaltfläche „Auswahl aufheben“ wandert bei Auswahl nicht (CI-Schrift ist breiter als lokal)
+            pg.set_viewport_size({"width": 390, "height": 844}); pg.wait_for_timeout(300)
+            r = pg.evaluate("() => { const l = document.querySelector('#mg-auswahl [data-w=weg]').getBoundingClientRect(), k = document.querySelector('#mg-auswahl').getBoundingClientRect(); return [l.right, k.right]; }")
+            L.pruefe(abs(r[0] - (r[1] - 14)) <= 16 and r[0] <= r[1] + 2, "bei 390 px: Löschen liegt innerhalb der Leiste am rechten Rand", r)
+            XK = "() => document.querySelector('#mg-auswahl [data-a=mgKeine]').getBoundingClientRect().left"
+            x0 = pg.evaluate(XK)
+            pg.evaluate("() => { const e = document.querySelector('#mg-anz'); e.textContent = '999 Gruppen gewählt'; }")
+            w = pg.evaluate("() => { const e = document.querySelector('#mg-anz'); return [e.getBoundingClientRect().width, parseFloat(getComputedStyle(e).minWidth), e.scrollWidth]; }")
+            x1 = pg.evaluate(XK)
+            L.pruefe(abs(x1 - x0) <= 1 and w[0] >= w[2] - 1, "Zähler: „Auswahl aufheben“ wandert nicht, auch nicht bei „999 Gruppen gewählt“", [x0, x1, w])
+            pg.set_viewport_size({"width": 1280, "height": 950})
         if teil("mail"):
             # A4 – Mail-Schaltflächen groß genug zum Antippen
             s, x = req(U.host, "/api/dateien?anlage=a1&name=Bericht.pdf&kat=Protokoll", None, U.A, "POST", roh=b"%PDF-1.4 test")
