@@ -5,6 +5,32 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Gerätetypen und Geräteverzeichnis (Branch `feature/geraete-typen`)
+Grundlage: Liste vom 14.12.2026, Paket D (Entwurf `docs/superpowers/specs/2026-12-14-liste-14-12-design.md`).
+
+**Typliste** (`web/geraetetypen.json`, Logik `web/js/geraete.js`)
+- 491 Gerätetypen mit Vertriebsmarke und Originalhersteller, je Kategorie und Unterart. Securiton und Schrack stehen unter Hekatron; unabhängige Hersteller (IFAM, KRUSE, re'graph, Schraner, NSC, SeTec) eigenständig; 24-V-Blitzleuchten unter Signalgeber.
+- Quellen: Herstellerkataloge (Esser 2023, Hekatron 2024, Hertek 2024, Notifier 2025) und Recherche vom 14.12.2026. 23 Einträge sind mit `unsicher: true` markiert (nicht aus Katalog oder Datenblatt belegt) und in der Auswahl als unsicher erkennbar. Herstellerdateien liegen nicht im Repository.
+- Einstellungen › Auswahllisten › Gerätetypen: eigene Typen ergänzen (`web/js/einstellungen.js`).
+
+**Geräteverzeichnis** (`web/js/anlage.js`, `web/js/dokument.js`, `web/js/dokumenteditor.js`)
+- Eine Tabelle: Anzahl · Bezeichnung · Hersteller · Gerätetyp · VdS-Nummer. Gezählt werden dieselben Geräte wie bisher (Melder-Typen aus dem Import-Teilnehmer, Module und Signalgeber aus den Ringlisten, Netzteile mit Typ).
+- Der Word-Export von Anlagentechnik › Geräteaufstellung bleibt nur die Geräteliste (`web/js/word.js`).
+
+**Geräte mit Typ** (`web/js/ibnanlage.js`, `web/js/anlage.js`, `web/js/kern.js`)
+- Inbetriebnahme (Liste heißt jetzt „Geräte“) und Anlagentechnik: Kategorie, Unterart, Hersteller, Typ als abhängige Auswahl, „andere Hersteller“, VdS-Nummer wird vorbelegt. Netzteile mit Hersteller und Typ.
+- `kern.js` `auswahl` unterstützt mehrere Abhängigkeiten.
+
+**Blockschaltbild und Steuergruppen** (`web/js/blockschaltbild.js`, `web/js/bsbeditor.js`, `web/js/ibnanlage.js`)
+- Das Blockschaltbild zeichnet nur erfasste Feuerwehrperipherie (FIBS-Gruppierung, FGB/Laufkartendepot, Feuerwehr-Blitzleuchte). Ohne sie erscheint „Keine Feuerwehrperipherie erfasst“. Gespeicherte Dokumente bleiben unverändert.
+- ÜE-Geräte setzen `ue`. Module mit „als Steuergruppe anlegen“ erzeugen Steuergruppen (Entwurf der Inbetriebnahme und Anlagentechnik).
+
+**Für Mitarbeitende: bewusst geänderte bestehende Tests**
+- `tests/dokument_test.mjs`: Geräteverzeichnis ist eine Tabelle mit fünf Spalten (ohne MG), Melder und Geräte zusammengefasst.
+- `tests/browser_liste1212.py`: Reiter „Geräte“ statt „Zusätzliche Komponenten“.
+- `tests/browser_v13.py`: Hersteller ist jetzt eine Auswahlliste (`select_option`).
+- `tests/browser_blockschaltbild.py`: Das Blockschaltbild entsteht nur mit erfasster Feuerwehrperipherie; der Test legt dafür ein FSD an.
+
 ## Version 1.13.0 – Liste vom 13.12.2026
 
 Release vom 13.12.2026 (PR #28). Version in `server.py`, „Über“, `LIES MICH.txt` und `web/sw.js` STAND auf 1.13.0.

@@ -4,7 +4,7 @@ Wer eine Aufgabe übernimmt, schreibt seinen Namen dahinter und legt einen Branc
 Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/superpowers/specs/` bzw. `docs/superpowers/plans/`.
 
 ## In Arbeit
-- keine
+- Gerätetypen und Geräteverzeichnis (`feature/geraete-typen`) – Pull Request offen – **Timon**
 
 ## Geplant
 - Aus der Liste vom 13.12.2026 offen: Durchsicht aller übrigen Ansichten auf doppelte Schaltflächen; Prüfer „Zustandswechsel“ auf weitere Ansichten ausdehnen; Entf für einzelne Marker im Plan; Marker-Messwerte beim Start einer Inbetriebnahme in die Messliste übernehmen (bei Bedarf)
