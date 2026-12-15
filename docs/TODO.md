@@ -7,6 +7,7 @@ Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/su
 - Gerätetypen und Geräteverzeichnis (`feature/geraete-typen`) – Pull Request offen – **Timon**
 
 ## Geplant
+- **Liste vom 14.12.2026** – Entwurf `docs/superpowers/specs/2026-12-14-liste-14-12-design.md`, Plan `docs/superpowers/plans/2026-12-14-liste-14-12-plan.md`; fünf Pakete nacheinander: A `fix/korrekturen-14-12` → B `feature/techniker-verwaltung` → C `feature/mein-bereich` → D `feature/geraete-typen` → E `feature/import-steuergruppen` – **Timon**
 - Aus der Liste vom 13.12.2026 offen: Durchsicht aller übrigen Ansichten auf doppelte Schaltflächen; Prüfer „Zustandswechsel“ auf weitere Ansichten ausdehnen; Entf für einzelne Marker im Plan; Marker-Messwerte beim Start einer Inbetriebnahme in die Messliste übernehmen (bei Bedarf)
 - Melderprüfung (Auftrag 13.12.2026, `feature/melderpruefung`): Festlegungen 1–8 in `docs/superpowers/plans/2026-12-13-melderpruefung-plan.md` vom Auftraggeber bestätigen lassen – **Timon**
 - **Zwei Geräte schließen offline dieselbe Prüfung ab** (Entscheidung B2, vom Auftraggeber am 12.12.2026 bestätigt): Der zweite Abschluss wird automatisch eine Revision mit den Ergebnissen beider Geräte – eigener Auftrag, noch nicht begonnen

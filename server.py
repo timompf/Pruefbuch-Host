@@ -71,10 +71,11 @@ SCHREIBEN = {
     "aufgabe": 1,                     # Aufgaben einer Auftragsphase (1.9.0)
     "terminserie": 1,                 # Regel einer Terminserie; Vorkommen sind Termine (1.9.0)
     "einstellung": 3,
+    "person": 2,                      # Technikerverwaltung: Personen (Name, Schreibweisen, Zusammenführung), ohne Anlagenbezug wie `wiki` (Liste 14.12.2026)
 }
 IMPORTPROTOKOLL = "importlog"         # Einstellung „Importprotokoll“: schreibt schon der Projektleiter (Import ab Projektleiter), löschen nur der Administrator
 LOESCHEN = {"kunde": 2, "objekt": 2, "anlage": 2, "pruefung": 2, "mangel": 2, "wiki": 2, "klaerung": 2, "einstellung": 3,
-           "buchung": 1, "lieferschein": 1, "plan": 2, "marker": 1, "messpunkt": 1, "dokument": 2, "aufgabe": 1, "terminserie": 1}   # Mängel werden als „gelöscht“ vermerkt, nicht entfernt
+           "buchung": 1, "lieferschein": 1, "plan": 2, "marker": 1, "messpunkt": 1, "dokument": 2, "aufgabe": 1, "terminserie": 1, "person": 3}   # Mängel werden als „gelöscht“ vermerkt, nicht entfernt
 ARTEN = set(SCHREIBEN)
 ID_OK = re.compile(r"^[A-Za-z0-9_\-]{1,64}$")
 FELD_OK = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,39}$")     # keine internen Felder mit „_“ am Anfang
@@ -322,6 +323,41 @@ def klaerung_schreibbar(d, ich, V, geraet=None):
     return True
 
 
+def meine_namen(d, ich):
+    """Namensschlüssel eines Kontos (Technikerverwaltung, Spec B – wie `meineNamen` in web/js/personen.js): Kontoname plus Name und Aliase
+    aller nicht zusammengeführten Personen mit diesem Konto. Damit erkennt „nur zugewiesene Anlagen“ auch alte Schreibweisen nach dem Zusammenführen."""
+    out = {ST.schluessel(ich["name"])}
+    for r in d.execute("SELECT d FROM daten WHERE art='person' AND weg=0"):
+        p = _json(r["d"], {})
+        if not isinstance(p, dict) or p.get("zusammengefuehrt") or not p.get("konto") or p.get("konto") != ich.get("id"):
+            continue
+        al = p.get("aliase") if isinstance(p.get("aliase"), list) else []
+        out.update(ST.schluessel(n) for n in [p.get("name")] + al if isinstance(n, str))
+    out.discard("")
+    return out
+
+
+_KATALOG_STATUS = {}
+
+
+def auftrag_fertig_regel(d):
+    """Wie F.auftragFertig (web/js/fach.js): fertig = archiv, letzter Eintrag der Liste „Auftragsstatus“ (Einstellungen › Auswahllisten,
+    sonst Vorgabe aus web/katalog.json) oder Status „abgeschlossen“. Liefert eine Funktion auftrag → bool."""
+    r = d.execute("SELECT d FROM daten WHERE id='listen' AND art='einstellung' AND weg=0").fetchone()
+    l = (_json(r["d"], {}) if r else {}).get("auftragstatus")
+    if not isinstance(l, list):
+        pf = os.path.join(pfad(cfg["web"]), "katalog.json")
+        if pf not in _KATALOG_STATUS:
+            try:
+                with open(pf, encoding="utf-8") as f:
+                    _KATALOG_STATUS[pf] = ((json.load(f).get("listen") or {}).get("auftragstatus") or [])
+            except (OSError, ValueError):
+                _KATALOG_STATUS[pf] = []
+        l = _KATALOG_STATUS[pf]
+    letzter = l[-1] if l else None
+    return lambda x: bool(x.get("archiv")) or (letzter is not None and x.get("status") == letzter) or str(x.get("status") or "").lower() == "abgeschlossen"
+
+
 def sicht(d, ich, geraet=None):
     """Sichtbare Anlagen eines Benutzers: None = alle (Administrator, keine Einschränkung), sonst Menge der Anlagen-Kennungen.
     geraet = {"umfang": "zugewiesen", "plus": {Anlagen}}: Auswahl des Geräts beim Abgleich (seit 1.4) – schränkt nur weiter ein, nie mehr als die Rechte erlauben."""
@@ -344,7 +380,7 @@ def sicht(d, ich, geraet=None):
             x = _json(r["d"], {})
             if isinstance(x.get("kunde"), str) and x["kunde"] in listen["kunden"]:
                 durch_auftrag |= auftrag_anlagen(x)
-    name = re.sub(r"\s+", " ", ich["name"].strip().lower())
+    namen = meine_namen(d, ich)
     nahe = set()
     if zug or gz:
         tage = int(vorgaben_server(d).get("vorschauTage") or 14)
@@ -353,7 +389,18 @@ def sicht(d, ich, geraet=None):
             x = _json(r["d"], {})
             tech = x.get("techniker")
             techs = tech if isinstance(tech, list) else [tech]
-            if any(re.sub(r"\s+", " ", str(t or "").strip().lower()) == name for t in techs) and (x.get("status") == "laufend" or von <= str(x.get("datum") or "") <= bis):
+            if any(isinstance(t, str) and ST.schluessel(t) in namen for t in techs) and (x.get("status") == "laufend" or von <= str(x.get("datum") or "") <= bis):
+                nahe.add(r["anlage"])
+        # offene Aufträge und offene Einsätze mit mir als Techniker (Spec C, Abschluss-Review): ihre Anlagen gehören dazu, unabhängig vom Datum
+        mein = lambda t: isinstance(t, str) and ST.schluessel(t) in namen
+        fertig = auftrag_fertig_regel(d)
+        for r in d.execute("SELECT d FROM daten WHERE art='auftrag' AND weg=0"):
+            x = _json(r["d"], {})
+            if isinstance(x, dict) and mein(x.get("techniker")) and not fertig(x):
+                nahe |= auftrag_anlagen(x)
+        for r in d.execute("SELECT anlage,d FROM daten WHERE art='einsatz' AND weg=0 AND anlage IS NOT NULL"):
+            x = _json(r["d"], {})
+            if isinstance(x, dict) and x.get("status") == "offen" and mein(x.get("techniker")):
                 nahe.add(r["anlage"])
     out = set()
     for r in d.execute("SELECT id,d FROM daten WHERE art='anlage' AND weg=0"):
@@ -362,7 +409,7 @@ def sicht(d, ich, geraet=None):
         frei = (not listen["kunden"] and not listen["anlagen"]) or bool(kunden & listen["kunden"]) or r["id"] in durch_auftrag or r["id"] in listen["anlagen"]
         if not frei or (listen["typen"] and a.get("typ") not in listen["typen"]) or (listen["hersteller"] and a.get("hersteller") not in listen["hersteller"]):
             continue
-        eigen = re.sub(r"\s+", " ", str(a.get("techniker") or "").strip().lower()) == name or r["id"] in nahe
+        eigen = (isinstance(a.get("techniker"), str) and ST.schluessel(a["techniker"]) in namen) or r["id"] in nahe
         if zug and not eigen:
             continue
         if gz and not eigen and r["id"] not in plus:
@@ -403,12 +450,51 @@ def loeschen_zuletzt(aend):
     return [a for a in aend if not (isinstance(a, dict) and a.get("weg"))] + [a for a in aend if isinstance(a, dict) and a.get("weg")]
 
 
+VO_DATUM = re.compile(r"^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$")
+VO_ZEIT = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
+
+
+def vo_gueltig(v):
+    """Eintrag „Zeit vor Ort“ (vo_<id>, Spec C): Datum JJJJ-MM-TT, Beginn HH:MM, Ende HH:MM oder leer (läuft), Techniker höchstens 80 Zeichen."""
+    return (isinstance(v, dict) and not set(v) - {"datum", "von", "bis", "techniker"}
+            and isinstance(v.get("datum"), str) and bool(VO_DATUM.match(v["datum"]))
+            and isinstance(v.get("von"), str) and bool(VO_ZEIT.match(v["von"]))
+            and isinstance(v.get("bis", ""), str) and (v.get("bis", "") == "" or bool(VO_ZEIT.match(v["bis"])))
+            and isinstance(v.get("techniker", ""), str) and len(v.get("techniker", "")) <= 80)
+
+
+def nur_vorort(art, row, felder, weg):
+    """Änderung am bestehenden Auftrag, die nur Zeiten vor Ort (vo_<id>) und/oder „pausiert“ setzt: Starten, Pausieren, Fortsetzen (Spec C).
+    Das darf jedes Konto ab Stufe 1, das den Auftrag sieht – ohne Tätigkeit „Aufträge“ und auch, wenn weitere Anlagen des Auftrags nicht freigegeben sind.
+    Nicht für gelöschte Aufträge: sonst entfielen Sicht- und Tätigkeitsprüfung, und die Änderung holte den Auftrag zurück (weg = 0)."""
+    return art == "auftrag" and bool(row) and not row["weg"] and not weg and bool(felder) and all(k.startswith("vo_") or k == "pausiert" for k in felder)
+
+
 def stamm_pruefen(art, felder):
     """Kundenverweise (1.8.0): anlage.kunde/auftrag.kunde leer oder gültige Kennung; kr_<kunde> = None oder {kunde, rolle, protokolle},
     Feldname passend zur Kennung. Sonst 400 – ein falscher Typ legte sonst die Sichtberechnung aller beschränkten Benutzer lahm."""
     ok_id = lambda v: isinstance(v, str) and bool(ID_OK.match(v))
     if art in ("anlage", "auftrag") and "kunde" in felder and felder["kunde"] not in (None, "") and not ok_id(felder["kunde"]):
         raise Fehler(400, "Ungültiger Kunde.")
+    if art == "person":   # Technikerverwaltung (B3): Name, Schreibweisen, Konto, Zusammenführung
+        al = felder.get("aliase")
+        if "aliase" in felder and al is not None and (not isinstance(al, list) or len(al) > 50 or any(not isinstance(x, str) or len(x) > 80 for x in al)):
+            raise Fehler(400, "Ungültige Schreibweisen der Person.")
+        if "name" in felder and (not isinstance(felder["name"], str) or len(felder["name"]) > 80):
+            raise Fehler(400, "Ungültiger Name der Person.")
+        for k in ("konto", "zusammengefuehrt"):
+            if k in felder and felder[k] not in (None, "") and not ok_id(felder[k]):
+                raise Fehler(400, "Ungültiger Verweis der Person.")
+        if "kuerzel" in felder and felder["kuerzel"] is not None and (not isinstance(felder["kuerzel"], str) or len(felder["kuerzel"]) > 20):
+            raise Fehler(400, "Ungültiges Kürzel der Person (höchstens 20 Zeichen).")
+        if "aktiv" in felder and felder["aktiv"] is not None and not isinstance(felder["aktiv"], bool):
+            raise Fehler(400, "Ungültiger Wert „aktiv“.")
+    if art in ("auftrag", "pruefung", "einsatz"):   # Zeiten vor Ort (Spec C): vo_<id> = {datum, von, bis, techniker}, pausiert = bool
+        for k, v in felder.items():
+            if k.startswith("vo_") and v is not None and not vo_gueltig(v):
+                raise Fehler(400, "Ungültige Zeit vor Ort (Datum JJJJ-MM-TT, Beginn und Ende HH:MM, Techniker).")
+        if "pausiert" in felder and felder["pausiert"] is not None and not isinstance(felder["pausiert"], bool):
+            raise Fehler(400, "Ungültiger Wert „pausiert“.")
     if art == "objekt":
         if "kunde" in felder and felder["kunde"] not in (None, "") and not ok_id(felder["kunde"]):
             raise Fehler(400, "Ungültiger Kunde.")
@@ -655,6 +741,15 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None):
     schreib = 2 if (art == "einstellung" and rid == IMPORTPROTOKOLL) else SCHREIBEN[art]
     if stufe < schreib or (weg and stufe < noetig):
         raise Fehler(403, "Dafür fehlt die Berechtigung (Rolle %s)." % ich["rolle"])
+    if art == "person" and not weg and stufe < 3:
+        # Konto und Schreibweisen bestimmen, welche Anlagen ein Konto mit „nur zugewiesene Anlagen“ sieht (meine_namen) – das ordnet nur der Administrator zu.
+        # Der Projektleiter legt Personen ohne Konto und ohne Aliase an (Kundenlisten-Import) und ändert Name, Kürzel, aktiv; Unverändertes darf mitkommen.
+        alt_p = _json(row["d"], {}) if row else {}
+        leer = lambda v: v in (None, "", [])
+        for k in ("konto", "aliase"):
+            if k in felder and felder[k] != alt_p.get(k) and not (leer(felder[k]) and leer(alt_p.get(k))):
+                raise Fehler(403, "Konto und Schreibweisen eines Technikers ordnet nur der Administrator zu.")
+    nur_vo = nur_vorort(art, row, felder, weg)   # Starten/Pausieren am Auftrag: nur Sicht nötig (Spec C)
     V = sicht(d, ich)
     if art == "klaerung" and not klaerung_schreibbar(d, ich, V, geraet):
         # wie beim Lesen: nur Projektleiter mit uneingeschränkter Sicht (Abschluss 1.6.0) – sonst setzte ein Gerät, das den entschiedenen Fall nicht kennt,
@@ -666,12 +761,12 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None):
             ob, ku = sicht_filter(d, V, ich)
             if rid not in (ob if art == "objekt" else ku):
                 raise Fehler(403, "Dieser Eintrag ist für dich nicht freigegeben.")
-        elif ziel and ziel not in V:
+        elif ziel and ziel not in V and not (nur_vo and sichtbar_mehrfach(row, V)):
             raise Fehler(403, "Diese Anlage ist für dich nicht freigegeben.")
-        if art == "auftrag" and not auftrag_anlagen(json.loads(row["d"])) <= V:
+        if art == "auftrag" and not nur_vo and not auftrag_anlagen(json.loads(row["d"])) <= V:
             raise Fehler(403, "Der Auftrag umfasst eine Anlage, die für dich nicht freigegeben ist.")
     if V is not None and not weg:
-        if art not in ("anlage", "objekt", "kunde", "einstellung", "wiki", "wikivorschlag") and felder.get("anlage") and felder["anlage"] not in V:
+        if art not in ("anlage", "objekt", "kunde", "einstellung", "wiki", "wikivorschlag", "person") and felder.get("anlage") and felder["anlage"] not in V:
             raise Fehler(403, "Diese Anlage ist für dich nicht freigegeben.")   # neuer Eintrag oder Umhängen an eine fremde Anlage
         if art == "auftrag" and isinstance(felder.get("anlagen"), list) and not set(x for x in felder["anlagen"] if isinstance(x, str)) <= V:
             raise Fehler(403, "Der Auftrag umfasst eine Anlage, die für dich nicht freigegeben ist.")
@@ -721,7 +816,7 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None):
         if frei != felder["nummer"]:
             felder = dict(felder, nummer=frei)
             vom_server.add("nummer")
-    if art == "auftrag" and row and not json.loads(row["d"]).get("intern") and not darf_taetig(ich, "auftraege", anlage_daten(d, row["anlage"])):
+    if art == "auftrag" and row and not nur_vo and not json.loads(row["d"]).get("intern") and not darf_taetig(ich, "auftraege", anlage_daten(d, row["anlage"])):
         raise Fehler(403, "Aufträge ändern ist für dich nicht freigegeben.")
     if art == "mangel" and felder.get("status") == "behoben" and not darf_taetig(ich, "maengel", anlage_daten(d, (row["anlage"] if row else None) or felder.get("anlage"))):
         raise Fehler(403, "Mängel abstellen ist für dich nicht freigegeben.")

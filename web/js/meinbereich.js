@@ -1,0 +1,109 @@
+// BMA Servicebuch – Seite „Mein Bereich“ (#/mein, Spec C, Liste vom 14.12.2026): Startseite des angemeldeten Technikers.
+// Abschnitte: Meine nächsten Termine · Dringend · Meine Vorgänge (Suche, Filter Stand und Art) · Meine Aufträge · Meine fälligen Wartungen · Meine Kunden.
+// Die Auswahl rechnet meinliste.js (rein); „mein“ = Name gehört zu meinen Namen (Konto, Person, Aliase; personen.js).
+import { A, UI, $, esc, de, heute } from './kern.js';
+import { S, hol, liste } from './speicher.js';
+import * as F from './fach.js';
+import * as PH from './phasen.js';
+import * as PE from './personen.js';
+import { meineDaten, filtern } from './meinliste.js';
+
+/** Zustand von Suche und Filtern (bleibt beim Seitenwechsel erhalten, wie UE/TE in app.js) */
+const ME = { suche: '', stand: 'alle', art: '', alle: {} };   // alle[teil]: Abschnitt „Dringend“ bzw. „Wartungen“ aufgeklappt
+const MAX = 20;   // Dringend und fällige Wartungen: höchstens 20 Einträge, dann „alle anzeigen (N)“
+const ART = { pruefung: 'Prüfung', einsatz: 'Einsatz', auftrag: 'Auftrag' };
+
+/** Fälligkeit einer Anlage wie in der Übersicht (Filter „Überfällig“/„Fällig in 30 Tagen“): nur Anlagen mit Wartungsvertrag */
+function faellig(a) {
+  if (!F.mitVertrag(a) || a.zusammengefuehrt) return null;
+  const f = F.faelligVon(a, heute());
+  if (f.ueber.length) return { datum: f.ueber[0], ueberfaellig: true };
+  return f.naechste ? { datum: f.naechste, ueberfaellig: false } : null;
+}
+
+function daten() {
+  const einsaetze = new Set(liste('einsatz').map(e => e.id));
+  const namen = PE.meineNamen(S.benutzer, liste('person'));
+  return meineDaten({
+    daten: { anlage: liste('anlage', a => !a.zusammengefuehrt), termin: liste('termin'), auftrag: liste('auftrag'), pruefung: liste('pruefung'), einsatz: liste('einsatz'), aufgabe: liste('aufgabe') },
+    istMein: n => PE.istMein(n, namen), heute: heute(), faellig, kundeVon: a => F.kundeVon(a),
+    kundeName: id => hol(id)?.name || '', anlageTitel: a => F.anlageTitel(a, true),
+    suchtextAnlage: a => [F.anlageTitel(a), F.anschrift(F.objektVon(a))].join(' '),   // Suche: Kunde › Objekt › Anlage und Anschrift; Anzeige bleibt kurz
+    phaseName: v => PH.PHASENARTEN[PH.phasenArt(v, einsaetze.has(v.id) ? 'einsatz' : 'pruefung')] || '',
+    auftragFertig: F.auftragFertig,
+  });
+}
+
+/** Ziel eines Vorgangs: Prüfung bzw. Inbetriebnahme (verwaiste Prüfungen zeigt pruefung.js), Einsatz, Auftrag; mit Auftrag leitet der Router in die Phase */
+function vorgangZiel(v) {
+  if (v.art === 'auftrag') return `#/auftrag/${encodeURIComponent(v.id)}`;
+  if (v.art === 'einsatz') return `#/einsatz/${encodeURIComponent(v.id)}`;
+  const p = hol(v.id);
+  return `#/${p && p.anlage && hol(p.anlage) && F.ibnArt(p.art) ? 'ibn' : 'pruefung'}/${encodeURIComponent(v.id)}`;
+}
+function terminZiel(t) {
+  if (t.auftrag && hol(t.auftrag)) return `#/auftrag/${encodeURIComponent(t.auftrag)}/${t.vorgang ? 'phase-' + encodeURIComponent(t.vorgang) : 'termine'}`;
+  if (t.anlage && hol(t.anlage)) return `#/anlage/${encodeURIComponent(t.anlage)}/termine`;
+  return '#/kalender';
+}
+function dringendZiel(d) {
+  if (d.art === 'wartung') return `#/anlage/${encodeURIComponent(d.id)}`;
+  if (d.art === 'auftrag') return `#/auftrag/${encodeURIComponent(d.id)}`;
+  const b = d.bezug || {};
+  return b.auftrag ? `#/auftrag/${encodeURIComponent(b.auftrag)}/${b.phase ? 'phase-' + encodeURIComponent(b.phase) : 'gesamt'}` : '#/mein';
+}
+const prioMarke = p => p === 'Hoch' ? '<span class="marke rot">Priorität Hoch</span>' : p === 'Mittel' ? '<span class="marke gelb">Priorität Mittel</span>' : '';
+const fristText = (f, ueber) => f ? `<span class="${ueber ? 'fehler' : 'mut'}">Frist ${esc(de(f))}${ueber ? ' (überfällig)' : ''}</span>` : '';
+const abschnitt = (teil, titel, inhalt, extra = '') => `<section class="karte mein-teil" data-teil="${teil}"><div class="mein-kopf"><h2>${titel}</h2>${extra}</div>${inhalt}</section>`;
+const leer = t => `<p class="leer">${esc(t)}</p>`;
+const zeile = (inhalt, attr = '') => `<li ${attr}>${inhalt}</li>`;
+/** Höchstens MAX Einträge, außer der Abschnitt ist aufgeklappt → [Einträge, Knopf] */
+const begrenzt = (teil, l) => (ME.alle[teil] || l.length <= MAX ? [l, ''] : [l.slice(0, MAX), `<button type="button" class="b klein mein-alle" data-a="meAlle" data-teil="${teil}">alle anzeigen (${l.length})</button>`]);
+const STAND = { laufend: ['gelb', 'läuft'], pausiert: ['grau', 'pausiert'], offen: ['', 'offen'] };
+
+function vorgaengeHtml(alle) {
+  const l = filtern(alle, ME);
+  if (!l.length) return leer(alle.length ? 'Kein Vorgang passt zu Suche und Filter.' : 'Keine laufenden oder pausierten Vorgänge.');
+  return `<ul class="mein-liste">${l.map(v => {
+    const r = hol(v.id), art = v.art === 'einsatz' && r ? PH.PHASENARTEN[PH.phasenArt(r, 'einsatz')] || ART.einsatz : v.art === 'pruefung' && r ? (r.art || ART.pruefung) : ART[v.art];
+    const au = v.art !== 'auftrag' && r?.auftrag ? hol(r.auftrag) : null, k = r && hol(r.anlage) ? F.kundeVon(hol(r.anlage)) : null;
+    return zeile(`<a href="${vorgangZiel(v)}">${esc(v.titel)}</a> <span class="marke ${(STAND[v.stand] || STAND.laufend)[0]}">${(STAND[v.stand] || STAND.laufend)[1]}</span>
+      <br><small class="mut">${esc(art || '')}${k ? ' · ' + esc(k.name || '') : ''}${au ? ' · Auftrag ' + esc(au.nummer || '') : ''}</small>`, `data-vg="${esc(v.id)}"`);
+  }).join('')}</ul>`;
+}
+
+export function meinBereichAnsicht(el) {
+  const D = daten();
+  const termine = D.termine.length ? `<ul class="mein-liste">${D.termine.map(t => { const a = hol(t.anlage), au = t.auftrag && hol(t.auftrag);
+    return zeile(`<b>${esc(de(t.datum))}${t.zeit ? ' ' + esc(t.zeit) : ''}</b> <a href="${terminZiel(t)}">${esc(t.art || t.titel || 'Termin')}</a>
+      <br><small class="mut">${a ? esc(F.anlageTitel(a)) : esc(t.titel || '')}${au ? ' · Auftrag ' + esc(au.nummer || '') : ''}</small>`, `data-termin="${esc(t.id)}"`); }).join('')}</ul>` : leer('Keine Termine ab heute.');
+  const DART = { wartung: 'Wartung überfällig', auftrag: 'Auftrag', aufgabe: 'Aufgabe' };
+  const [dl, dk] = begrenzt('dringend', D.dringend), [wl, wk] = begrenzt('wartungen', D.wartungen);
+  const dringend = D.dringend.length ? `<ul class="mein-liste">${dl.map(d => { const b = d.bezug || {};
+    const bez = [b.nummer ? 'Auftrag ' + b.nummer : '', b.phaseName || '', b.kunde || ''].filter(Boolean).map(esc).join(' · ');
+    return zeile(`<a href="${dringendZiel(d)}">${esc(d.art === 'auftrag' ? [b.nummer, d.titel].filter(Boolean).join(' ') : d.titel)}</a> ${prioMarke(d.prio)}
+      <br><small><span class="mut">${esc(DART[d.art] || '')}${bez && d.art !== 'auftrag' ? ' · ' : ''}${d.art === 'auftrag' ? (b.kunde ? ' · ' + esc(b.kunde) : '') : bez}</span> ${d.art === 'wartung' ? `<span class="fehler">fällig seit ${esc(de(d.frist))}</span>` : fristText(d.frist, d.ueberfaellig)}</small>`, `data-dringend="${esc(d.art + ':' + d.id)}"`); }).join('')}</ul>${dk}` : leer('Nichts Dringendes.');
+  const werkzeug = `<div class="werkzeug"><input type="search" id="me-suche" placeholder="Suchen: Kunde, Objekt, Anlage, Nummer …" value="${esc(ME.suche)}" data-i="meSuche" aria-label="Meine Vorgänge durchsuchen">
+    <select data-c="meStand" aria-label="Stand">${[['laufend', 'Laufend'], ['pausiert', 'Pausiert'], ['offen', 'Offen (nicht gestartet)'], ['alle', 'Alle']].map(([v, t]) => `<option value="${v}" ${ME.stand === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
+    <select data-c="meArt" aria-label="Art">${[['', 'Alle Arten'], ['pruefung', 'Prüfungen'], ['einsatz', 'Einsätze'], ['auftrag', 'Aufträge']].map(([v, t]) => `<option value="${v}" ${ME.art === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div>`;
+  const auftraege = D.auftraege.length ? `<ul class="mein-liste">${D.auftraege.map(au => zeile(`<a href="#/auftrag/${encodeURIComponent(au.id)}">${esc([au.nummer, au.titel].filter(Boolean).join(' ') || 'Auftrag')}</a> ${prioMarke(au.prio)}
+      <br><small class="mut">${esc([au.kunde, au.status].filter(Boolean).join(' · '))}</small> <small>${fristText(au.frist, au.frist && au.frist < heute())}</small>`, `data-auftrag="${esc(au.id)}"`)).join('')}</ul>` : leer('Keine offenen Aufträge.');
+  const wartungen = D.wartungen.length ? `<ul class="mein-liste">${wl.map(w => zeile(`<a href="#/anlage/${encodeURIComponent(w.id)}">${esc(w.titel)}</a>
+      <br><small><span class="mut">${esc(w.kunde)}</span> <span class="${w.ueberfaellig ? 'fehler' : 'mut'}">${w.ueberfaellig ? 'überfällig seit' : 'fällig ab'} ${esc(de(w.datum))}</span></small>`, `data-wartung="${esc(w.id)}"`)).join('')}</ul>${wk}` : leer('Keine Wartung in den nächsten 30 Tagen fällig.');
+  const kunden = D.kunden.length ? `<ul class="mein-liste mein-kunden">${D.kunden.map(k => zeile(`<a href="#/kunde/${encodeURIComponent(k.id)}">${esc(k.name || '–')}</a>`)).join('')}</ul>` : leer('Keine Anlagen mit dir als Techniker.');
+  el.innerHTML = `<div class="titelzeile"><h1>Mein Bereich</h1></div>
+    <div class="mein-raster">
+    ${abschnitt('termine', 'Meine nächsten Termine', termine, '<a class="b klein" href="#/kalender">alle</a>')}
+    ${abschnitt('dringend', `Dringend${D.dringend.length ? ` <span class="zaehler">${D.dringend.length}</span>` : ''}`, dringend)}
+    ${abschnitt('vorgaenge', 'Meine Vorgänge', werkzeug + `<div id="me-vg">${vorgaengeHtml(D.vorgaenge)}</div>`)}
+    ${abschnitt('auftraege', 'Meine Aufträge', auftraege)}
+    ${abschnitt('wartungen', 'Meine fälligen Wartungen', wartungen)}
+    ${abschnitt('kunden', 'Meine Kunden', kunden)}</div>`;
+}
+
+/** Nur die Liste der Vorgänge neu zeichnen: das Suchfeld bleibt stehen und behält Fokus und Schreibmarke */
+const listeNeu = () => { const z = $('#me-vg'); if (z) z.innerHTML = vorgaengeHtml(daten().vorgaenge); };
+A.meSuche = el => { ME.suche = el.value; clearTimeout(A._me); A._me = setTimeout(listeNeu, 150); };
+A.meStand = el => { ME.stand = el.value; listeNeu(); };
+A.meArt = el => { ME.art = el.value; listeNeu(); };
+A.meAlle = el => { ME.alle[el.dataset.teil] = true; UI.neuZeichnen(); };
