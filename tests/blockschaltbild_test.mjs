@@ -270,4 +270,40 @@ const BR = B.bedienteileBild({ bus: [{ name: 'ABF EG' }], ring: true }); t(BR.ka
   const b = B.bildAusAnlage({ hersteller: 'Esser' }, [], { fwp: GT.fwpAbleiten(alt, K) }), ids = b.knoten.filter(k => ['standard', 'gruppe'].includes(k.rolle)).map(k => k.id).sort();
   t(ids.join() === 'FIBS,FSD,UE' && !b.hinweise, 'Altgeräte ohne kat: FSD (Typliste), FIBS und ÜE (Name) werden gezeichnet, kein Hinweis', ids);
   t(!alt[0].kat && !alt[1].unterart, 'Altgeräte bleiben ohne kat'); }
+// Liste vom 14.12.2026 (E5): Netzteil an einem Modul – Knoten „versorgung“, Kante nur zum Modul-Teilnehmer
+{ const TT = [T(1), T(2, { rolle: 'modul', typ: 'E/A', adresse: '97', mg: undefined, nr: undefined }), T(3), T(4, { rolle: 'modul', typ: 'E/A', adresse: 'D12', ring: '', zentrale: '1', mg: undefined, nr: undefined })];
+  const nt = { id: 'n1', ort: 'NT <b>Lager</b>', hersteller: 'Hertek', typ: 'BNW562', modul: `${B.tnFeld('1', '1')}#97` }, nt2 = { id: 'n2', ort: 'NT D12', modul: `${B.tnFeld('1', '')}#D12` }, ntLos = { id: 'n3', ort: 'Zentral-NT' }, ntWeg = { id: 'n4', ort: 'verwaist', modul: 'tn_9_9#1' };
+  const b0 = B.bildAusAnlage({ hersteller: 'Esser' }, TT, { fwp: [] }), b = B.bildAusAnlage({ hersteller: 'Esser' }, TT, { fwp: [], netz: [nt, nt2, ntLos, ntWeg] });
+  const m97 = b.knoten.find(k => k.adresse === '97'), mD = b.knoten.find(k => k.adresse === 'D12'), N = b.knoten.filter(k => k.rolle === 'versorgung' && k.netzAn);
+  t(N.length === 2 && N.some(k => k.netzAn === m97.id) && N.some(k => k.netzAn === mD.id), 'Netzteile mit modul werden Knoten „versorgung“ am Modul (Ring auch leer, Adresse auch D12); ohne/unbekanntes Modul keiner', N);
+  const nk = N.find(k => k.netzAn === m97.id), kn = b.kanten.filter(k => k.von === nk.id || k.nach === nk.id);
+  t(kn.length === 1 && kn[0].von === nk.id && kn[0].nach === m97.id && !kn[0].ring && !b.kanten.some(k => (k.von === nk.id || k.nach === nk.id) && !k.ring && k.nach !== m97.id), 'genau eine Kante Netzteil → Modul 97, keine Kante zum Ring oder zur BMZ', kn);
+  t(b0.knoten.length + 2 === b.knoten.length && b0.kanten.length + 2 === b.kanten.length && JSON.stringify(b0.knoten.filter(k => k.rolle !== 'versorgung' || k.id === 'NETZ').map(k => k.id)) === JSON.stringify(b.knoten.filter(k => !k.netzAn).map(k => k.id)), 'übrige Knoten unverändert');
+  const bl = B.blaetter(b), sv = bl.map(x => x.svg).join('');
+  t(sv.includes('NT &lt;b&gt;Lager') && !sv.includes('<b>') && /class="netzteil/.test(sv), 'Netzteil am Modul im Ringblatt gezeichnet, Text maskiert');
+  t(B.blaetter(b0).map(x => x.svg).join('') !== sv && !B.blaetter(b0).map(x => x.svg).join('').includes('netzteil'), 'ohne Netzteil am Modul keine Zeichnung');
+  const r = B.ringeNeuEinlesen(b, TT.slice(0, 2)); t(!r.bild.knoten.some(k => k.netzAn === mD.id) && r.bild.knoten.some(k => k.netzAn) && r.bild.kanten.every(k => r.bild.knoten.some(x => x.id === k.von) && r.bild.knoten.some(x => x.id === k.nach)), 'erneutes Einlesen der Ringe: Netzteil eines entfallenen Moduls und seine Kante entfallen', r.bild.kanten.length); }
+// E5-Review: Netzteile am Modul beim erneuten Einlesen der Ringe abgleichen
+{ const TT = [T(1), T(2, { rolle: 'modul', typ: 'E/A', adresse: '97', mg: undefined, nr: undefined })], nt = { id: 'n1', ort: 'NT Lager', modul: 'tn_1_1#97' };
+  const b0 = B.bildAusAnlage({ hersteller: 'Esser' }, TT, { fwp: [] }), id1 = b0.knoten.find(k => k.rolle === 'melder').id, b0m = B.knotenSetzen(b0, id1, { name: 'von Hand' });
+  const r1 = B.ringeNeuEinlesen(b0m, TT, [nt]), N1 = r1.bild.knoten.filter(k => k.netzAn), m = r1.bild.knoten.find(k => k.adresse === '97');
+  t(N1.length === 1 && N1[0].netzAn === m.id && r1.bild.kanten.filter(k => k.von === N1[0].id || k.nach === N1[0].id).length === 1 && r1.bild.knoten.find(k => k.id === id1).name === 'von Hand', 'nachträgliches Netzteil erscheint beim Neu-Einlesen, Handänderungen bleiben');
+  const r2 = B.ringeNeuEinlesen(r1.bild, TT, [nt]); t(r2.bild.knoten.filter(k => k.netzAn).length === 1 && r2.bild.knoten.find(k => k.netzAn).id === N1[0].id, 'wiederholtes Einlesen: Netzteil nicht doppelt, Id bleibt');
+  const r3 = B.ringeNeuEinlesen(r1.bild, TT, [{ ...nt, modul: '' }]); t(!r3.bild.knoten.some(k => k.netzAn) && !r3.bild.kanten.some(k => k.von === N1[0].id || k.nach === N1[0].id), 'Verweis entfallen: Netzteil und Kante entfernt');
+  const r4 = B.ringeNeuEinlesen(r1.bild, TT, []); t(!r4.bild.knoten.some(k => k.netzAn), 'Netzteileintrag entfallen: Knoten entfernt'); }
+// Abschluss Paket E (E6): Netzteil-Knoten über die Id des Eintrags (netzId) wiedererkennen – Umbenennen von Hand oder des Orts behält Knoten und Änderungen
+{ const TT = [T(1), T(2, { rolle: 'modul', typ: 'E/A', adresse: '97', mg: undefined, nr: undefined })], nt = { id: 'n1', ort: 'NT Lager', modul: 'tn_1_1#97' };
+  const b = B.bildAusAnlage({ hersteller: 'Esser' }, TT, { fwp: [], netz: [nt] }), k0 = b.knoten.find(k => k.netzAn);
+  t(k0.netzId === 'n1', 'bildAusAnlage merkt die Id des Netzteil-Eintrags (netzId)', k0);
+  const bh = B.knotenSetzen(b, k0.id, { name: 'NT von Hand', symbol: 'x' });
+  const r1 = B.ringeNeuEinlesen(bh, TT, [nt]), N1 = r1.bild.knoten.filter(k => k.netzAn);
+  t(N1.length === 1 && N1[0].id === k0.id && N1[0].name === 'NT von Hand' && N1[0].symbol === 'x', 'Knoten von Hand umbenannt: bleibt mit seinen Änderungen', N1);
+  const r2 = B.ringeNeuEinlesen(bh, TT, [{ ...nt, ort: 'NT Lager neu' }]), N2 = r2.bild.knoten.filter(k => k.netzAn);
+  t(N2.length === 1 && N2[0].id === k0.id && N2[0].name === 'NT von Hand', 'Ort des Eintrags geändert: Knoten bleibt', N2);
+  const alt = { ...b, knoten: b.knoten.map(k => k.netzAn ? (({ netzId, ...x }) => x)(k) : k) };   // Knoten aus E5 ohne netzId
+  const r3 = B.ringeNeuEinlesen(alt, TT, [nt]), N3 = r3.bild.knoten.filter(k => k.netzAn);
+  t(N3.length === 1 && N3[0].id === k0.id && N3[0].netzId === 'n1', 'Knoten ohne netzId: über Modul und Name erkannt, netzId nachgetragen', N3);
+  const r4 = B.ringeNeuEinlesen(B.ringeNeuEinlesen(B.bildAusAnlage({ hersteller: 'Esser' }, TT, { fwp: [] }), TT, [nt]).bild, TT, [{ ...nt, ort: 'anders' }]), N4 = r4.bild.knoten.filter(k => k.netzAn);
+  t(N4.length === 1 && N4[0].netzId === 'n1', 'beim Neu-Einlesen ergänzter Knoten trägt netzId', N4);
+  const r5 = B.ringeNeuEinlesen(bh, TT, [{ ...nt, id: 'n9' }]); t(r5.bild.knoten.filter(k => k.netzAn).length === 1 && r5.bild.knoten.find(k => k.netzAn).netzId === 'n9', 'anderer Eintrag (andere Id): neuer Knoten statt des alten'); }
 console.log(`Blockschaltbild: ${ok} bestanden, ${nok} fehlgeschlagen`); process.exit(nok ? 1 : 0);

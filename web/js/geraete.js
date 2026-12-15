@@ -74,7 +74,8 @@ export function geraeteverzeichnis({ entwurf = null, geraete = [], netz = [], te
     const name = melderName(m.art) || m.art || 'Melder', t = tm.get(m.mg + '/' + m.nr);
     if (t?.typ) add(2, 1, name, hersteller, t.typ, ''); else add(2, 1, name, '', `${name} (Typ unbekannt)`, '');
   }
-  for (const t of TN) { const r = t && ROLLEN[t.rolle]; if (r) add(r[1], 1, r[0], '', t.typ || '', ''); }
+  const gezaehlt = new Set();   // Final-Review Paket E: Inspire liefert je Kanal eines Moduls einen Teilnehmer – ein Gerät je Zentrale, Ring und Adresse
+  for (const t of TN) { const r = t && ROLLEN[t.rolle]; if (!r) continue; const ad = String(t.adresse ?? '').trim(), key = `${t.zentrale ?? ''}|${t.ring ?? ''}|${ad}`; if (ad && gezaehlt.has(key)) continue; if (ad) gezaehlt.add(key); add(r[1], 1, r[0], '', t.typ || '', ''); }
   for (const n of netz || []) if (n) add(5, 1, 'Netzteil', n.hersteller, n.typ, '');
   return [...Z.values()].map((x, i) => ({ ...x, i })).sort((a, b) => a.rang - b.rang || a.i - b.i).map(x => [String(x.anz), x.z[0], x.z[1], x.z[2], x.z[3]]);
 }

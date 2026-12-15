@@ -2,17 +2,19 @@
 // Gerätelisten und Geräte (mit Typ, bis 14.12.2026 „zusätzliche Komponenten“) werden als Entwurf in der IBN angelegt und gehen erst beim Abschluss in die Anlage über.
 // Der Bestand der Anlage ist gesperrt; Bestandsmelder lassen sich in die IBN holen (Umbau/Versetzen) oder als getauscht kennzeichnen.
 // Speicherung fein: je Meldegruppe ein Feld eg_<mg>, je Listeneintrag ein Feld el_<liste>_<id> (zwei Geräte überschreiben sich nicht).
-import { A, UI, $, $$, esc, dialog, frage, felder, lesen, pflicht, toast, mehrzahl, jetztIso } from './kern.js';
+import { A, UI, $, $$, esc, dialog, frage, felder, lesen, pflicht, toast, mehrzahl, jetztIso, uid } from './kern.js';
 import { hol, speichere } from './speicher.js';
 import * as F from './fach.js';
 import * as E from './entwurf.js';
-import { GFELD, SFELD, NFELD, GLF, GLSP, glZelle, geraetSichtbar, geraetLesen, feldArt, bereichGeraete, bereichFormular, bereichLesen, bereichZeilen, melderWahlHtml, melderWahlLesen, ringeVon } from './anlage.js';
+import { GFELD, SFELD, NFELD, GLF, GLSP, glZelle, geraetSichtbar, geraetLesen, katName, feldArt, bereichGeraete, bereichFormular, bereichLesen, bereichZeilen, melderWahlHtml, melderWahlLesen, ringeVon } from './anlage.js';
 import { ringlisteBlock } from './bsbeditor.js';
+import { modulRef, modulAdresse } from './blockschaltbild.js';
 import { steuerAusGeraet, istUeGeraet } from './geraete.js';
 import { gruppenWahlHtml, gruppenWahlLesen } from './gruppenwahl.js';
 import { reihe } from './bereiche.js';
 import { zelleInhalt, raster } from './meldermatrix.js';
 import * as MP from './melderpruefung.js';
+import * as SG from './steuergruppen.js';
 
 let PID = '';
 const MOD = { reiter: '' };
@@ -56,7 +58,7 @@ export function ibnAnlageAnsicht(el, pid) {
     ${G.length ? '' : '<p class="leer">Noch keine Meldegruppen – lege sie im Entwurf an oder importiere die Melderliste der Zentrale.</p>'}`;
     // Raster wie in den übrigen Melder-Matrizen (Liste 13.12.2026); rechts: Zahl der Melder, Primärleitung, Meldertyp
     raster(c, { melder: G.flatMap(g => Object.values(g.melder || {}).map(m => ({ mg: g.mg, nr: m.nr, key: `${g.mg}/${m.nr}`, art: m.art || g.art, ring: m.ring || g.ring, zustand: m.status, lage: m.lage || '' }))), rechts: [], ohneStand: true });
-  } else if (akt === 'ringe') { ringlisteBlock(c, p); if (!c.firstChild) c.innerHTML = '<div class="titelzeile"><h3>Ringe</h3><button class="b" data-a="iaImport">Melder importieren</button></div><p class="leer">Noch keine Ringdaten. Sie kommen aus dem Melderimport der Zentrale (Ring und Adresse je Teilnehmer) und sind die Grundlage für das „Blockschaltbild Ringe“.</p>'; }
+  } else if (akt === 'ringe') { ringlisteBlock(c, p); if (!c.firstChild) c.innerHTML = '<div class="titelzeile"><h3>Ringe</h3><button class="b" data-a="iaImport">Melder importieren</button></div><p class="leer">Noch keine Ringdaten. Sie kommen aus dem Melderimport der Zentrale (Ring und Adresse je Teilnehmer) und sind die Grundlage für das „Blockschaltbild Ringe“.</p>'; if (!LI.some(x => x[0] === 'steuer')) c.insertAdjacentHTML('afterbegin', vorschlagKarte(p, false)); }
   else if (akt === 'bereiche') {
     const L = listeEntwurf(p, 'bereiche', a);
     c.innerHTML = `<div class="titelzeile"><h3>Bereiche</h3><button class="b" data-a="iaListeNeu" data-l="bereiche">＋ Neu im Entwurf</button></div>
@@ -64,9 +66,9 @@ export function ibnAnlageAnsicht(el, pid) {
       ${L.length ? `<div class="tabelle-rahmen"><table class="liste eng k-bereiche" data-liste="bereiche"><thead><tr><th>Bereich</th>${t.melder ? '<th>Meldegruppen</th>' : ''}<th>Geräte</th><th>Notizen</th><th>Stand</th><th></th></tr></thead><tbody>${bereichZeilen(L, geraeteImEntwurf(p, a), t.melder, x => `<td>${x.bestand ? '<span class="marke grau">Bestand</span>' : '<span class="marke gruen">neu</span>'}</td><td class="aktionen">${x.bestand ? '' : `<button class="b mini" data-a="iaListeBearb" data-l="bereiche" data-id="${esc(x.id)}">Bearbeiten</button>`}<button class="b mini" data-a="iaListeNeu" data-l="bereiche" data-eltern="${esc(x.id)}" title="Unterbereich von „${esc(x.name)}“ anlegen">＋ Unterbereich</button></td>`)}</tbody></table></div>` : '<p class="leer">Noch keine Bereiche.</p>'}`;
   } else {
     const [k, titel, FL, haupt] = LI.find(x => x[0] === akt), L = listeEntwurf(p, k, a);
-    c.innerHTML = `<div class="titelzeile"><h3>${esc(titel)}</h3><button class="b" data-a="iaListeNeu" data-l="${k}">＋ Neu im Entwurf</button></div>
+    c.innerHTML = `${k === 'steuer' ? vorschlagKarte(p, true) : ''}<div class="titelzeile"><h3>${esc(titel)}</h3><button class="b" data-a="iaListeNeu" data-l="${k}">＋ Neu im Entwurf</button></div>
       ${L.length && k === 'geraeteliste' ? `<div class="tabelle-rahmen"><table class="liste eng" data-liste="${k}"><thead><tr>${GLSP.map(f => `<th>${f[1]}</th>`).join('')}<th>Stand</th><th></th></tr></thead><tbody>${L.map(x => `<tr class="${x.bestand ? 'gesperrt' : ''}">${GLSP.map(([f]) => `<td>${glZelle(x, f)}</td>`).join('')}<td>${x.bestand ? '<span class="marke grau">Bestand</span>' : '<span class="marke gruen">neu</span>'}</td><td class="aktionen">${x.bestand ? '' : `<button class="b mini" data-a="iaListeBearb" data-l="${k}" data-id="${esc(x.id)}">Bearbeiten</button>`}</td></tr>`).join('')}</tbody></table></div>`   // Geräte: Spalten wie Anlagentechnik › Geräteaufstellung (Kategorie, Typ …)
-      : L.length ? `<div class="tabelle-rahmen"><table class="liste eng" data-liste="${k}"><thead><tr><th>${esc((FL.find(f => f[0] === haupt) || FL[0])[1])}</th><th>Stand</th><th></th></tr></thead><tbody>${L.map(x => `<tr class="${x.bestand ? 'gesperrt' : ''}"><td>${esc(x[haupt] || x.bez || x.name || '–')}</td><td>${x.bestand ? '<span class="marke grau">Bestand</span>' : '<span class="marke gruen">neu</span>'}</td><td class="aktionen">${x.bestand ? '' : `<button class="b mini" data-a="iaListeBearb" data-l="${k}" data-id="${esc(x.id)}">Bearbeiten</button>`}</td></tr>`).join('')}</tbody></table></div>` : '<p class="leer">Noch keine Einträge.</p>'}`;
+      : L.length ? `<div class="tabelle-rahmen"><table class="liste eng" data-liste="${k}"><thead><tr><th>${esc((FL.find(f => f[0] === haupt) || FL[0])[1])}</th><th>Stand</th><th></th></tr></thead><tbody>${L.map(x => `<tr class="${x.bestand ? 'gesperrt' : ''}"><td>${esc(x[haupt] || x.bez || x.name || '–')}${x.modul ? ` <small class="mut">an Modul ${esc(modulAdresse(x.modul))}</small>` : ''}</td><td>${x.bestand ? '<span class="marke grau">Bestand</span>' : '<span class="marke gruen">neu</span>'}</td><td class="aktionen">${x.bestand ? '' : `<button class="b mini" data-a="iaListeBearb" data-l="${k}" data-id="${esc(x.id)}">Bearbeiten</button>`}</td></tr>`).join('')}</tbody></table></div>` : '<p class="leer">Noch keine Einträge.</p>'}`;
   }
 }
 /** Geräte für die Zuordnung zu Bereichen: Bestand der Anlage plus Einträge im Entwurf */
@@ -161,11 +163,11 @@ async function bereichDialog(id, eltern = '') {
   }
   if (ok) UI.neuZeichnen();
 }
-async function listeDialog(liste, id, el = null) {
+async function listeDialog(liste, id, el = null, vor = {}) {   // vor: Vorbelegung eines neuen Eintrags (z. B. modul beim Netzteil aus der Ringliste)
   if (liste === 'bereiche') return bereichDialog(id, el?.dataset?.eltern || '');
   const p = hol(PID), a = hol(p.anlage), def = entwurfListen(a).find(x => x[0] === liste), feld = `el_${liste}_${id || ''}`;
-  const alt = id ? p[feld] || {} : {};
-  const ok = await dialog(`${def[1]} – ${id ? 'Eintrag im Entwurf bearbeiten' : 'neu im Entwurf'}`, `<div class="raster">${felder(def[2], alt)}</div>`, {
+  const alt = id ? p[feld] || {} : vor;
+  const ok = await dialog(`${def[1]} – ${id ? 'Eintrag im Entwurf bearbeiten' : 'neu im Entwurf'}`, `${liste === 'netz' && alt.modul ? `<p class="mut" id="nt-modul">an Modul ${esc(modulAdresse(alt.modul))}</p>` : ''}<div class="raster">${felder(def[2], alt)}</div>`, {
     knoepfe: `${id ? '<button class="b gefahr" value="weg">Entfernen</button>' : ''}<button type="button" class="b" data-zu>Abbrechen</button><button class="b primaer" value="ok">Speichern</button>`,
     beiOk: d => { pflicht(d); const x = liste === 'geraeteliste' ? geraetLesen(lesen(d)) : lesen(d), nid = id || (liste[0] + Date.now().toString(36));
       // Liste vom 14.12.2026 (D4): Gerät mit Haken „als Steuergruppe anlegen“ → sofort Steuergruppe im Entwurf, sofern es den Namen nicht schon gibt
@@ -176,7 +178,65 @@ async function listeDialog(liste, id, el = null) {
   if (ok) UI.neuZeichnen();
 }
 A.iaListeNeu = el => listeDialog(el.dataset.l, '', el);
+A.rlNetzteil = el => listeDialog('netz', '', null, { modul: modulRef(el.dataset.feld, el.dataset.adresse) });   // „＋ Netzteil“ an einem Modul der Ringliste (Liste 14.12.2026, E5)
 A.iaListeBearb = el => listeDialog(el.dataset.l, el.dataset.id);
+
+// ---------------------------------------------------------------- Vorschlag aus dem Import (Liste 14.12.2026, Task E4)
+// Feld sgv der Prüfung (importe.js › vorschlagVon): { gruppen, tn, geraete, fmt, zeit } – ein Feld für den ganzen Vorschlag, nur ein Gerät bearbeitet ihn.
+// Erst „Freigeben“ legt Steuergruppen an (je Gruppe ein Feld el_steuer_<id>, mit tnk = Schlüssel der Teilnehmer, E6); „Übernehmen“ legt ein Gerät (el_geraeteliste_<id>) bzw. Netzteil (el_netz_<id>) an.
+const SGARTEN = SFELD.find(f => f[0] === 'art')[3].werte;
+const sgLeer = v => !v || (!(v.gruppen || []).length && !(v.geraete || []).length);
+function vorschlagKarte(p, mitGruppen) {
+  const v = p.sgv; if (sgLeer(v) || (!mitGruppen && !(v.geraete || []).length)) return '';
+  const tn = v.tn || [], keys = SG.schluessel(tn), nach = new Map(keys.map((k, i) => [k, tn.filter(t => t && typeof t === 'object')[i]])), G = mitGruppen ? v.gruppen || [] : [];
+  const tnZeile = (g, k) => { const t = nach.get(k) || {}, info = [t.ring ? `Ring ${t.ring}` : '', t.adresse, t.typ, t.mg != null && t.mg !== '' ? `MG ${t.mg}` : t.zone].filter(Boolean).join(' · ');
+    return `<li><label class="check"><input type="checkbox" data-sgm="${esc(k)}"> ${esc(t.ort || t.adresse || k)}</label> <small class="mut">${esc(info)}</small>${G.length > 1 ? ` <select data-c="sgVerschieben" data-sgk="${esc(k)}" aria-label="${esc(t.ort || k)} in eine andere Gruppe verschieben"><option value="">verschieben nach …</option>${G.filter(x => x !== g).map(x => `<option value="${esc(x.id)}">${esc(x.gruppe)}</option>`).join('')}</select>` : ''}</li>`; };
+  const gruppen = G.length ? `<ul class="sg-liste">${G.map(g => `<li class="sg-gruppe" data-sgg="${esc(g.id)}"><div class="sg-kopf"><input type="checkbox" data-sgwahl="${esc(g.id)}" aria-label="Gruppe ${esc(g.gruppe)} wählen">
+      <input data-c="sgGruppe" data-id="${esc(g.id)}" data-f="gruppe" value="${esc(g.gruppe)}" maxlength="80" aria-label="Name der Steuergruppe">
+      <select data-c="sgGruppe" data-id="${esc(g.id)}" data-f="art" aria-label="Steuerungsart">${[...new Set([...SGARTEN, g.art].filter(Boolean))].map(a => `<option ${a === g.art ? 'selected' : ''}>${esc(a)}</option>`).join('')}</select>
+      <span class="marke grau" title="Teilnehmer">${g.mitglieder.length}</span></div><ul class="sg-mitglieder">${g.mitglieder.map(k => tnZeile(g, k)).join('')}</ul></li>`).join('')}</ul>
+    <div class="knopfreihe"><button class="b" data-a="sgZusammen" title="angehakte Gruppen zu einer zusammenlegen">Zusammenlegen</button><button class="b" data-a="sgAufteilen" title="angehakte Teilnehmer einer Gruppe in eine neue Gruppe">Aufteilen</button><button class="b primaer" data-a="sgFreigeben">Freigeben</button><button class="b gefahr" data-a="sgVerwerfen">Verwerfen</button></div>` : '';
+  const ger = (v.geraete || []).length ? `<div id="sg-geraete"><div class="titelzeile"><h4>Geräte aus dem Import</h4><button class="b mini" data-a="sgGeraeteWeg" title="alle Geräte-Vorschläge verwerfen">alle verwerfen</button></div><ul class="sg-liste">${v.geraete.map(g => `<li><span>${esc(g.bez || '–')}</span> <small class="mut">${esc(g.ziel === 'netz' ? 'Netzteile und Akkus' : katName(g) + (g.unterart ? ' · ' + g.unterart : ''))}${g.typ ? ' · ' + esc(g.typ) : ''}${g.akkutyp ? ' · Akku ' + esc(g.akkutyp) : ''}${g.bem ? ' · ' + esc(g.bem) : ''}</small>
+      <span class="sg-knoepfe"><button class="b mini" data-a="sgGeraet" data-id="${esc(g.id)}">Übernehmen</button><button class="b mini" data-a="sgGeraetWeg" data-id="${esc(g.id)}" aria-label="Vorschlag ${esc(g.bez)} verwerfen" title="Vorschlag verwerfen">×</button></span></li>`).join('')}</ul></div>` : '';
+  return `<div class="karte" id="sg-vorschlag"><h3>Vorschlag ${G.length ? 'Steuergruppen' : 'aus dem Import'} <small class="mut">${esc(v.fmt || 'Import')}</small></h3>
+    ${G.length ? '<p class="mut klein">Erst „Freigeben“ legt die Steuergruppen im Entwurf an. Gruppen zum Zusammenlegen anhaken, Teilnehmer zum Aufteilen anhaken oder einzeln verschieben.</p>' : ''}${gruppen}${ger}</div>`;
+}
+const sgSpeichern = v => { speichere('pruefung', PID, { sgv: sgLeer(v) ? null : v }); UI.neuZeichnen(); };
+const sgGruppen = f => { const v = hol(PID).sgv; if (v) sgSpeichern({ ...v, gruppen: f(v.gruppen || []) }); };
+const angehakt = sel => $$(`#sg-vorschlag ${sel}:checked`);
+A.sgZusammen = () => { const ids = angehakt('[data-sgwahl]').map(c => c.dataset.sgwahl); if (ids.length < 2) { toast('Bitte mindestens zwei Gruppen anhaken.'); return; } sgGruppen(v => SG.zusammenlegen(v, ids)); };
+A.sgAufteilen = () => {
+  const C = angehakt('[data-sgm]'), gs = [...new Set(C.map(c => c.closest('[data-sgg]').dataset.sgg))];
+  if (gs.length !== 1) { toast(gs.length ? 'Bitte nur Teilnehmer einer Gruppe anhaken.' : 'Bitte die Teilnehmer anhaken, die eine neue Gruppe bilden.'); return; }
+  sgGruppen(v => SG.aufteilen(v, gs[0], C.map(c => c.dataset.sgm)));
+};
+A.sgVerschieben = el => { if (el.value) sgGruppen(v => SG.verschieben(v, el.dataset.sgk, el.value)); };
+A.sgGruppe = el => { const w = el.value.trim(); if (el.dataset.f === 'gruppe' && !w) { toast('Die Steuergruppe braucht einen Namen.'); UI.neuZeichnen(); return; } sgGruppen(v => v.map(g => g.id === el.dataset.id ? { ...g, [el.dataset.f]: w } : g)); };
+A.sgFreigeben = () => {
+  const p = hol(PID), v = p.sgv; if (!v?.gruppen?.length) return;
+  const da = new Set(listeEntwurf(p, 'steuer').map(x => x.id)), neueId = () => { let i; do i = uid('s'); while (da.has(i)); da.add(i); return i; };   // nie eine Id des Bestands oder Entwurfs
+  const S = SG.freigeben(v.gruppen, v.tn, neueId).filter(x => x.anz > 0);
+  speichere('pruefung', PID, { ...Object.fromEntries(S.map(x => [`el_steuer_${x.id}`, x])), sgv: (v.geraete || []).length ? { ...v, gruppen: [] } : null });
+  toast(`${mehrzahl(S.length, 'Steuergruppe', 'Steuergruppen')} im Entwurf angelegt.`); UI.neuZeichnen();
+};
+A.sgVerwerfen = async () => { if (!await frage('Vorschlag verwerfen', 'Den Vorschlag der Steuergruppen verwerfen? Es wird keine Steuergruppe angelegt.', 'Verwerfen')) return; const v = hol(PID).sgv; if (v) sgSpeichern({ ...v, gruppen: [] }); };
+/** Akku-Hersteller und Kapazität zu einem Akkutyp aus der Akkuliste */
+function akkuVon(typ) {
+  const t = String(typ || '').trim(); if (!t) return {};
+  for (const h of F.akkuListe()) { const x = h.t.find(y => y.t.toLowerCase() === t.toLowerCase()); if (x) return { akku: h.n, akkutyp: x.t, ...(x.kap ? { ah: String(x.kap).replace('.', ',') } : {}) }; }
+  return { akkutyp: t };
+}
+A.sgGeraet = el => {
+  const p = hol(PID), a = hol(p.anlage), v = p.sgv, g = (v?.geraete || []).find(x => x.id === el.dataset.id); if (!g) return;
+  const her = String(a.hersteller || ''), netz = g.ziel === 'netz', id = uid(netz ? 'n' : 'g');   // Netzteile nur unter „Netzteile und Akkus“ (Paket D)
+  const e = netz ? { id, ort: g.bez || 'Netzteil', ...(her ? { hersteller: her } : {}), ...(g.typ ? { typ: g.typ } : {}), ...akkuVon(g.akkutyp), ...(g.bem ? { bem: g.bem } : {}) }
+    : { ...geraetLesen({ kat: g.kat, unterart: g.unterart, hersteller: her, typ: g.typ, bez: g.bez || 'Gerät', anz: '1', vds: '', bem: g.bem || '' }), id };
+  const rest = { ...v, geraete: v.geraete.filter(x => x !== g) };
+  speichere('pruefung', PID, { [`el_${netz ? 'netz' : 'geraeteliste'}_${id}`]: e, sgv: sgLeer(rest) ? null : rest });
+  toast(`„${g.bez}“ ${netz ? 'unter Netzteile und Akkus' : 'in die Geräteliste'} übernommen.`); UI.neuZeichnen();
+};
+A.sgGeraeteWeg = async () => { const v = hol(PID).sgv; if (!v?.geraete?.length || !await frage('Geräte-Vorschläge verwerfen', `Alle ${mehrzahl(v.geraete.length, 'Geräte-Vorschlag', 'Geräte-Vorschläge')} aus dem Import verwerfen? Es wird kein Gerät angelegt.`, 'Verwerfen')) return; sgSpeichern({ ...hol(PID).sgv, geraete: [] }); };
+A.sgGeraetWeg = el => { const v = hol(PID).sgv; if (v) sgSpeichern({ ...v, geraete: (v.geraete || []).filter(x => x.id !== el.dataset.id) }); };
 
 /** Übernahme der Listeneinträge beim Abschluss: { netz: [...], steuer: [...], bereiche: [...], geraeteliste: [...], geraete: {...} } */
 export function listenUebernahme(p, a) {

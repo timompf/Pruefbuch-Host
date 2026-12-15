@@ -4,7 +4,7 @@ Wer eine Aufgabe übernimmt, schreibt seinen Namen dahinter und legt einen Branc
 Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/superpowers/specs/` bzw. `docs/superpowers/plans/`.
 
 ## In Arbeit
-- Gerätetypen und Geräteverzeichnis (`feature/geraete-typen`) – Pull Request offen – **Timon**
+- Importe und Steuergruppen (`feature/import-steuergruppen`, Liste vom 14.12.2026 Paket E: Inspire-Import, NF-Steuerungen, Steuergruppen-Vorschlag, Netzteil am Modul) – umgesetzt, Pull Request offen – **Claude**
 
 ## Geplant
 - **Liste vom 14.12.2026** – Entwurf `docs/superpowers/specs/2026-12-14-liste-14-12-design.md`, Plan `docs/superpowers/plans/2026-12-14-liste-14-12-plan.md`; fünf Pakete nacheinander: A `fix/korrekturen-14-12` → B `feature/techniker-verwaltung` → C `feature/mein-bereich` → D `feature/geraete-typen` → E `feature/import-steuergruppen` – **Timon**
@@ -27,5 +27,6 @@ Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/su
 
 ## Offen / wartet auf Entscheidung
 - ~~BHE-Symbole~~ erledigt: 55 Symbole nachgezeichnet (`feature/bhe-symbole`)
-- Notifier-Teilnehmerdaten: keine Beispieldaten vorhanden (Auftraggeber hat keine) – ruht
+- ~~Notifier-Teilnehmerdaten~~ erledigt: Inspire-Export (Zip) und NF-Datenbank mit Steuerungen, Signalgebern und Eingängen (`feature/import-steuergruppen`)
+- Paket E, bekannte Grenzen: Steuergruppen-Vorschlag nur beim Import in der Inbetriebnahme; zwei Geräte, die offline denselben Vorschlag freigeben, erzeugen doppelte Steuergruppen; Verweis Netzteil → Modul bricht, wenn ein neuer Import Adresse oder Ring des Moduls ändert
 - ~~Zwei Geräte schließen offline dieselbe Prüfung ab~~ entschieden am 12.12.2026 (siehe „Geplant“)

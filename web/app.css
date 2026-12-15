@@ -964,3 +964,12 @@ dialog.planpopup{width:min(1500px,96vw);max-width:96vw}dialog.planpopup .dlg-inh
 .mein-kopf{display:flex;align-items:center;justify-content:space-between;gap:8px}.mein-kopf h2{margin:4px 0}
 .mein-liste{list-style:none;margin:0;padding:0}.mein-liste li{padding:7px 0;border-top:1px solid var(--linie);overflow-wrap:anywhere}.mein-liste li:first-child{border-top:0}
 .mein-kunden{display:flex;flex-wrap:wrap;gap:4px 14px}.mein-kunden li{border-top:0;padding:3px 0}
+/* Vorschlag Steuergruppen und Geräte aus dem Import (Liste 14.12.2026, E4) */
+#sg-vorschlag .sg-liste{list-style:none;padding:0;margin:6px 0}
+#sg-vorschlag .sg-liste>li{border-top:1px solid var(--linie);padding:6px 0}
+#sg-vorschlag .sg-kopf{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+#sg-vorschlag .sg-kopf input:not([type=checkbox]){flex:1 1 10em;min-width:0}
+#sg-vorschlag .sg-mitglieder{list-style:none;padding-left:1.6em;margin:4px 0}
+#sg-vorschlag .sg-mitglieder li{margin:3px 0;overflow-wrap:anywhere}
+#sg-vorschlag .sg-mitglieder select{max-width:100%}
+#sg-vorschlag .sg-knoepfe{display:inline-flex;gap:4px;margin-left:4px}

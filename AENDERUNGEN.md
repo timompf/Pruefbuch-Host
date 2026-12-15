@@ -44,6 +44,39 @@ Grundlage: Liste vom 14.12.2026, Abschnitt B im Entwurf `docs/superpowers/specs/
 - **Kleinigkeiten:** Die Spalte „Vorkommen“ zählt den Kontonamen bei der Person mit; ehemalige (inaktive) Personen gelten beim Import als bekannt, es entsteht keine zweite Person; die Technikerauswahl zeigt das Kürzel der Person; Kürzel höchstens 20 Zeichen (`web/js/personen.js`, `web/js/fach.js`, `server.py`).
 - Für Mitarbeitende: neue Datenart `person` (`{ name, kuerzel, konto, aliase, aktiv, zusammengefuehrt? }`) in `server.py` mit Feldprüfungen (Typen, Länge, `aliase` als Liste) und Bluetooth-`STAMM_ARTEN`; reine Logik in `web/js/personen.js` (`schluessel`, `personenListe`, `zusammenfuehrenPlan`, `meineNamen`/`istMein`, `fehlendePersonen`). Neue Tests: `tests/server_test_personen.py` (in `tests/alle.sh` eingetragen), `tests/personen_test.mjs`, `tests/browser_personen.py`. `web/sw.js` Cache-Liste um `personen.js` ergänzt.
 
+### Importe und Steuergruppen (Branch `feature/import-steuergruppen`)
+Grundlage: Liste vom 14.12.2026, Paket E (Entwurf `docs/superpowers/specs/2026-12-14-liste-14-12-design.md`).
+
+**Inspire-Import** (`lib/importe.py`, `web/js/importe.js`)
+- „Melder importieren“ (Anlagentechnik und Inbetriebnahme) liest den Notifier-Inspire-Export (`.zip`) über den Server: Ringe, Melder, Handmelder, Module mit Kanälen, Steckplätze und Akkus aus `configuration.xml`, Gruppen- und Ortstexte aus `labels.xml`. Fehlt `labels.xml`, erscheint ein Hinweis (Texte fehlen); ein kaputtes Zip oder eine fehlende `configuration.xml` meldet einen Fehler. Entpackt werden höchstens 100 MB je Datei und zusammen (Schutz vor manipulierten Zip-Dateien).
+- Die Ringteilnehmer kommen wie bei den anderen Zentralen in die Ringliste (Grundlage für das Blockschaltbild). Ein- und Ausgänge eines E/A-Moduls in der Zentrale (ohne Ring) kommen nur in den Steuergruppen-Vorschlag, nicht in die Ringliste. Im Geräteverzeichnis zählt ein Modul mit mehreren Kanälen einmal (je Zentrale, Ring und Adresse; `web/js/geraete.js`).
+
+**Notifier NF: Datenbank (.mdb) und Export (Text)** (`lib/importe.py`, `web/js/importe.js`)
+- Steuerungen, Signalgeber und Eingänge (Arten Steuer, AKUSTIK, ÜBW) werden gelesen und kommen in den Steuergruppen-Vorschlag; der Hinweis „kein Melder“ entfällt für diese Arten. Die Ringliste bleibt bei NF-Importen unberührt (sie wird weiter aus den Meldegruppen abgeleitet), weil diese Dateien die Melder nicht als Ringteilnehmer liefern. In die Ringliste schreibt ein Import nur, wenn er auch die Melder als Teilnehmer liefert (Inspire, Hekatron, Hertek, Esser-Melderservice), und nur Teilnehmer mit Ring.
+
+**Steuergruppen-Vorschlag mit Freigabe** (`web/js/steuergruppen.js`, `web/js/ibnanlage.js`, `web/js/importe.js`)
+- Nach einem Import in den Entwurf der Inbetriebnahme schlägt das Programm Steuergruppen aus den Steuerungen und Signalgebern vor (gleiche Meldegruppe bzw. Zone, dann gleicher Textanfang wie „SIR. OG“; Art Sirene/Akustik, Blitzleuchte, Brandschutzklappe oder Sonstiges). Die Karte „Vorschlag Steuergruppen“ steht im Reiter Steuergruppen: Gruppen zusammenlegen, Teilnehmer aufteilen oder verschieben, Name und Art ändern. Erst „Freigeben“ legt die Steuergruppen im Entwurf an (Anzahl und Orte aus den Teilnehmern); „Verwerfen“ legt nichts an.
+- Ein wiederholter Import schlägt Teilnehmer, die schon in einer freigegebenen Steuergruppe stehen, nicht erneut vor (die Gruppe merkt sich ihre Teilnehmer im Feld `tnk`; ältere Steuergruppen ohne `tnk` werden über ihre Orte erkannt).
+- Ist beim erneuten Import noch ein (bearbeiteter) Vorschlag offen, fragt das Programm „Offener Steuergruppen-Vorschlag wird ersetzt?“. „Behalten“ lässt den bisherigen Vorschlag stehen und ergänzt nur neue Geräte-Vorschläge; „Ersetzen“ übernimmt den neuen Vorschlag.
+- Anlagenarten ohne Steuergruppen-Liste bekommen nur die Geräte-Vorschläge (im Reiter Ringe); die Meldung nach dem Import nennt dann keine Steuergruppen.
+
+**Geräte aus dem Import** (`web/js/ibnanlage.js`, `web/js/steuergruppen.js`)
+- Steckplätze und Akkus des Imports erscheinen unter „Geräte aus dem Import“: „Übernehmen“ legt das Gerät in der Geräteliste an (z. B. ÜE als Feuerwehrperipherie, Hersteller der Anlage) bzw. ein Ladeteil unter „Netzteile und Akkus“ mit Akkutyp. „×“ verwirft einen Vorschlag, „alle verwerfen“ alle. Schon übernommene Geräte werden nicht erneut vorgeschlagen.
+
+**Netzteil an einem Modul** (`web/js/bsbeditor.js`, `web/js/ibnanlage.js`, `web/js/anlage.js`, `web/js/blockschaltbild.js`, `web/js/dokumenteditor.js`)
+- In der Ringliste (Inbetriebnahme › Anlage › Ringe) hat jedes Modul und jede Steuerung mit Adresse die Schaltfläche „＋ Netzteil“. Sie öffnet den Netzteil-Dialog; das Netzteil merkt sich das Modul im Feld `modul` (`<Ringliste>#<Adresse>`). Die Ringzeile trägt danach die Marke „Netzteil“, die Netzteilliste zeigt „an Modul <Adresse>“.
+- Blockschaltbild: Ein Netzteil mit `modul` wird im Ringblatt als Kasten am Modul gezeichnet (Kante Netzteil → Modul, nicht zum Ring oder zur Zentrale). Netzteile ohne `modul` und alle gespeicherten Bilder bleiben unverändert. „Ringdaten neu einlesen“ ergänzt später angelegte Netzteile an Modulen und entfernt entfallene; der Knoten wird über die Id des Netzteil-Eintrags (`netzId`) wiedererkannt, sodass Umbenennen am Bild oder im Eintrag Knoten und Handänderungen behält.
+
+**Grenzen**
+- Der Steuergruppen-Vorschlag entsteht nur beim Import in der Inbetriebnahme, nicht beim Import in der Anlagentechnik.
+- Esser-Importe (Übersicht der Meldergruppen, Melderdaten-PDF) liefern keine Steuerungen oder Signalgeber – daraus entsteht kein Steuergruppen-Vorschlag. Der Esser-Melderservice (CSV) kennt nur Signalgeber; Steuerungen stehen dort als Module und kommen nicht in den Vorschlag.
+- Den Vorschlag (Feld `sgv` der Prüfung) bearbeitet ein Gerät; geben zwei Geräte denselben Vorschlag offline frei, können Steuergruppen doppelt entstehen (im Entwurf löschen).
+- Das Netzteil am Modul erscheint nur im Ringblatt des Blockschaltbilds. Ändert ein neuer Import Adresse oder Ring des Moduls, passt der Verweis nicht mehr: Das Netzteil bleibt in „Netzteile und Akkus“ stehen, fehlt aber am Bild, bis es erneut einem Modul zugeordnet wird.
+
+**Für Mitarbeitende: bewusst geänderte bestehende Tests**
+- `tests/browser_geraete.py steuervorschlag`: Nach der Freigabe schlägt der wiederholte Import keine Gruppen mehr vor; der Teil „Verwerfen“ entfernt deshalb vorher die freigegebenen Gruppen und prüft zusätzlich Rückfrage, „Behalten“/„Ersetzen“ und „alle verwerfen“.
+- Neu: `tests/browser_geraete.py ringliste` (NF-Import lässt Ringlisten unberührt, Kanäle der Zentrale nur im Vorschlag); `tests/importe_inspire_test.py` (in `tests/alle.sh`), `tests/steuergruppen_test.mjs`, Beispieldatei `tests/beispieldaten/inspire_export.zip` (erfunden, erzeugt von `tests/helfer/inspire_beispiel.py`).
+
 ### Gerätetypen und Geräteverzeichnis (Branch `feature/geraete-typen`)
 Grundlage: Liste vom 14.12.2026, Paket D (Entwurf `docs/superpowers/specs/2026-12-14-liste-14-12-design.md`).
 
