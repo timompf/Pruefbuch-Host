@@ -539,8 +539,9 @@ export function geraetSichtbar(d) {
   }
   for (const [sel, an] of [['#f-unterart', kat === 'fwp'], ['#f-alsSteuer', kat === 'modul'], ['#f-fbl', kat === 'signalgeber']]) { const l = d.querySelector(sel)?.closest('label'); if (l) l.hidden = !an; }
 }
-/** Gelesenen Geräte-Eintrag bereinigen: ausgeblendete Felder leer; das Häkchen fbl wird nicht gespeichert (es setzt nur die Bezeichnung) */
-export const geraetLesen = ({ fbl, ...x }) => ({ ...x, ...(fbl && x.kat === 'signalgeber' ? { bez: FBL } : {}), kat: x.kat || 'sonstige', unterart: x.kat === 'fwp' ? x.unterart || '' : '', alsSteuer: x.kat === 'modul' && !!x.alsSteuer });
+/** Gelesenen Geräte-Eintrag bereinigen: ausgeblendete Felder leer; das Häkchen fbl wird nicht gespeichert; die Bezeichnung
+ *  setzt allein der change-Handler beim Anhaken – beim Speichern bleibt bez, wie sie im Feld steht */
+export const geraetLesen = ({ fbl, ...x }) => ({ ...x, kat: x.kat || 'sonstige', unterart: x.kat === 'fwp' ? x.unterart || '' : '', alsSteuer: x.kat === 'modul' && !!x.alsSteuer });
 // Typwahl im Geräte-Dialog: Bezeichnung und VdS-Nr. vorbelegen, solange leer (bzw. selbst vorbelegt); Typ eines anderen Herstellers setzt dessen Namen
 document.addEventListener('change', e => {
   const d = e.target.closest?.('dialog'); if (!d || !d.querySelector('#f-alsSteuer')) return;

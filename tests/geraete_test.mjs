@@ -117,6 +117,8 @@ t(rg.map(z => z[1]).join() === 'Z,FBF,So,Mod,S,N,Sonst', 'D2: Sortierung Zentral
   t(mitRing.reduce((s, z) => s + +z[0], 0) === 1 && mitRing[0][1] === 'Modul', 'R2: mit Ringliste nur die Module der Ringliste (Gerät kat modul nicht doppelt)', mitRing);
   const ohneKatModul = G.geraeteverzeichnis({ geraete: [{ anz: '1', bez: 'Koppler alt', typ: '808623' }], teilnehmer: [{ rolle: 'melder', mg: 1, nr: 1, typ: 'X' }], katalog: K });
   t(!ohneKatModul.some(z => z[1] === 'Koppler alt'), 'R2: Altgerät ohne kat, dessen Typ ein Modul ist, zählt mit Ringliste ebenfalls nicht', ohneKatModul);
+  const sonst = G.geraeteverzeichnis({ geraete: [{ anz: '1', kat: 'sonstige', bez: 'Koppler sonstig', typ: '808623' }], teilnehmer: [{ rolle: 'melder', mg: 1, nr: 1, typ: 'X' }], katalog: K });
+  t(!sonst.some(z => z[1] === 'Koppler sonstig'), 'R2: Gerät kat „sonstige“ mit Modul-Typ zählt mit Ringliste nicht (wie ohne kat)', sonst);
   const nt = G.geraeteverzeichnis({ geraete: [{ anz: '1', kat: 'netzteil', bez: 'NT alt', typ: 'BNW562' }], teilnehmer: [{ rolle: 'modul', typ: 'M' }], katalog: K });
   t(nt.some(z => z[1] === 'NT alt'), 'R2: vorhandenes Gerät kat netzteil zählt weiter', nt);
   // (3) Sortierung nach der eigenen Kategorie des Geräts zuerst
