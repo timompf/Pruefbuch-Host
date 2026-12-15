@@ -11,7 +11,7 @@ with sync_playwright() as p:
     pg.on("pageerror", lambda e: fehler.append(f"pageerror: {e}"))
     pg.on("console", lambda m: fehler.append("console: " + m.text) if m.type == "error" and "Failed to load resource" not in m.text else None)
     pg.goto(URL); pg.fill("#f-name", "Anna Admin"); pg.fill("#f-login", "anna"); pg.fill("#f-passwort", "geheim123"); pg.click("text=Einrichten")
-    expect(pg.locator("h1", has_text="Kalender")).to_be_visible()
+    expect(pg.locator("h1", has_text="Mein Bereich")).to_be_visible()
     jahr = time.localtime().tm_year
     pg.evaluate("""async (j) => { const S = await import('./js/speicher.js');
       S.speichere('kunde', 'k1', { name: 'Zeta GmbH', nr: '600' }); S.speichere('objekt', 'o1', { kunde: 'k1', name: 'Lager' });

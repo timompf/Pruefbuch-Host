@@ -26,6 +26,13 @@ export function ringDaten(a, p = null, entwurf = null) {
   const frueher = liste('pruefung', x => x.anlage === a.id && x.id !== p?.id && F.ibnArt(x.art) && x.status !== 'abgebrochen').sort((x, y) => String(y.datum || '').localeCompare(String(x.datum || ''))).map(tnVon).find(L => L.length) || [];
   return teilnehmerQuelle({ ibn: tnVon(p), anlage: a.teilnehmer || [], frueher, gruppen: entwurf ? Object.values(entwurf.gruppen || {}) : a.gruppen || [] });
 }
+/** Adresse eines Dokuments mit Herkunft (?zurueck=): „Zurück“ führt zur Stelle, von der aus geöffnet wurde. Aus einem Dokument heraus (Neuer Stand) bleibt dessen Herkunft. */
+export function dokLink(id, hash = location.hash) {
+  try { hash = decodeURIComponent(hash); } catch (e) { /* fehlerhaftes % in der Adresse: unverändert lassen */ }
+  const m = /^#\/dokument\/[^?]*\?(.*)$/.exec(hash);
+  const von = m ? new URLSearchParams(m[1]).get('zurueck') || '' : hash;
+  return `#/dokument/${id}${/^#\/(anlage|ibn|pruefung|auftrag)\//.test(von) ? '?zurueck=' + encodeURIComponent(von) : ''}`;
+}
 export const dokumenteVon = (aid, pid = '') => liste('dokument', d => d.anlage === aid && (!pid || d.pruefung === pid)).sort((a, b) => String(b.zeit).localeCompare(String(a.zeit)));
 /** Kopfdaten aus Kunde, Objekt, Anlage und Auftrag */
 export function kopfVon(a, auftrag = null, art = '') {
@@ -57,8 +64,8 @@ export function dokListe(el, a, { p = null, daten = p, kontext = null } = {}) { 
       <div class="knopfreihe" id="dk-erzeugen">${Object.entries(D.ARTEN).filter(([k]) => !['frei', 'blockschaltbild'].includes(k)).map(([k, n]) => knopf(k, n)).join('')}</div><div class="knopfreihe" id="dk-bsb"><button class="b klein" data-a="dkBsb" data-art="zentrale">Blockschaltbild Zentrale/Peripherie</button><button class="b klein" data-a="dkBsb" data-art="ringe" ${info.ringe ? `title="${esc(info.ringeText)}"` : `disabled title="${esc(info.ringeGrund)}"`}>Blockschaltbild Ringe</button><button class="b klein" data-a="dkBsb" data-art="netzwerk">Blockschaltbild Netzwerk</button><button class="b klein" data-a="dkBsb" data-art="bedienteile">Blockschaltbild Bedienteile</button></div>
       ${Object.entries(D.ARTEN).filter(([k]) => !['frei', 'blockschaltbild'].includes(k) && !DS.quellen(k, info).ok).length ? `<p class="mut klein" id="dk-fehlt">Noch ohne Daten: ${Object.entries(D.ARTEN).filter(([k]) => !['frei', 'blockschaltbild'].includes(k) && !DS.quellen(k, info).ok).map(([k, n]) => `${esc(n)} (${esc(DS.quellen(k, info).grund)})`).join(' · ')}</p>` : ''}
       <p class="mut klein" id="dk-hinweis">${p ? 'Meldegruppen- und Geräteverzeichnis entstehen aus dem Entwurf (Bestand + neu).' : `Aus den Daten der Anlage${daten ? ` und der letzten Inbetriebnahme vom ${esc(de(daten.datum))}` : ''} – auch im Nachhinein, ohne laufenden Vorgang.`} Blockschaltbild Ringe: ${esc(info.ringe ? info.ringeText : info.ringeGrund)}. Fertige Dokumente bleiben; ein weiterer Stand entsteht über „Neuer Stand“ im Dokument.</p></div>`; })() : ''}
-    ${L.length ? `<table class="liste" id="dk-liste"><thead><tr><th>Dokument</th><th>Revision</th><th>Stand</th><th></th></tr></thead><tbody>${DS.standListe(L).map(({ neuester: d, frueher, doppelt }) => `<tr data-reihe="${esc(d.reihe || d.id)}"><td><a href="#/dokument/${d.id}">${esc(d.titel)}</a>${doppelt ? ' <span class="marke rot" title="Zwei Stände derselben Revision (offline gleichzeitig angelegt)">doppelt – einen löschen</span>' : ''}
-      ${frueher.length ? `<details class="dk-frueher"><summary class="mut klein">frühere Stände (${frueher.length})</summary><ul class="schlicht">${frueher.map(x => `<li><a href="#/dokument/${x.id}">${esc(DS.revText(x.rev) || 'Erstausgabe')}</a> ${standMarke(x)}</li>`).join('')}</ul></details>` : ''}</td>
+    ${L.length ? `<table class="liste" id="dk-liste"><thead><tr><th>Dokument</th><th>Revision</th><th>Stand</th><th></th></tr></thead><tbody>${DS.standListe(L).map(({ neuester: d, frueher, doppelt }) => `<tr data-reihe="${esc(d.reihe || d.id)}"><td><a href="${esc(dokLink(d.id))}">${esc(d.titel)}</a>${doppelt ? ' <span class="marke rot" title="Zwei Stände derselben Revision (offline gleichzeitig angelegt)">doppelt – einen löschen</span>' : ''}
+      ${frueher.length ? `<details class="dk-frueher"><summary class="mut klein">frühere Stände (${frueher.length})</summary><ul class="schlicht">${frueher.map(x => `<li><a href="${esc(dokLink(x.id))}">${esc(DS.revText(x.rev) || 'Erstausgabe')}</a> ${standMarke(x)}</li>`).join('')}</ul></details>` : ''}</td>
       <td>${esc(DS.revText(d.rev) || '–')}</td><td>${standMarke(d)}</td><td>${d.pdf ? `<button class="b mini" data-a="dkPdfAnsehen" data-id="${esc(d.pdf)}">PDF</button>` : ''}</td></tr>`).join('')}</tbody></table>` : '<p class="leer">Noch keine Dokumente.</p>'}`;
   DOK_KONTEXT = { a, p, daten, kontext };
 }
@@ -76,7 +83,7 @@ A.dkErzeugen = el => {
   const { a, p, daten, kontext } = DOK_KONTEXT, c = kontext();
   const d = dokAus(el.dataset.art, a, c.entwurf, daten, c);
   const id = speichere('dokument', null, { anlage: a.id, pruefung: p?.id || '', ...d, zeit: jetztIso(), von: S.benutzer.name });
-  location.hash = `#/dokument/${id}`;
+  location.hash = dokLink(id);
 };
 /** „Anlagendokumentation erstellen“ (B7): alle Dokumente mit Daten in einem Zug; nicht fertiggestellte Entwürfe werden aktualisiert, fertige und unterschriebene bleiben */
 A.dkAlle = async () => {
@@ -108,7 +115,7 @@ A.dkNeu = async () => {
   if (!t) return;
   const au = p?.auftrag && hol(p.auftrag);
   const id = speichere('dokument', null, { anlage: a.id, pruefung: p?.id || '', art: 'frei', titel: t, kopf: kopfVon(a, au), bloecke: [{ art: 'kopfdaten' }], zeit: jetztIso(), von: S.benutzer.name });
-  location.hash = `#/dokument/${id}`;
+  location.hash = dokLink(id);
 };
 A.dkVorlage = async () => {
   const { a, p } = DOK_KONTEXT, f = (await dateiWahl('.docx,.xlsx'))[0]; if (!f) return;
@@ -118,7 +125,7 @@ A.dkVorlage = async () => {
     else { const { xlsxBlaetter } = await import('./importe.js'); const B = await xlsxBlaetter(buf); ein = { absaetze: [], tabellen: B.map(b => (b.rows || []).filter(r => r.some(x => String(x).trim()))).filter(t => t.length) }; }
     const au = p?.auftrag && hol(p.auftrag);
     const id = speichere('dokument', null, { anlage: a.id, pruefung: p?.id || '', art: 'frei', titel: f.name.replace(/\.(docx|xlsx)$/i, ''), kopf: kopfVon(a, au), bloecke: D.vorlageZuBloecken(ein), vorlage: f.name, zeit: jetztIso(), von: S.benutzer.name });
-    location.hash = `#/dokument/${id}`;
+    location.hash = dokLink(id);
   } catch (e) { toast('Die Vorlage konnte nicht gelesen werden: ' + e.message, 'fehler'); }
 };
 A.dkBsb = async el => {
@@ -130,7 +137,7 @@ A.dkBsb = async el => {
   // Liste vom 14.12.2026 (D4): nur die erfasste Feuerwehrperipherie – Geräte des Entwurfs (Bestand + neu) bzw. der Anlage; ohne Geräte keine Vorgabekette
   // Altgeräte ohne Kategorie: kat/unterart aus Typliste bzw. Namen (Abschluss-Review 15.12.2026), nur für dieses Bild
   const fwp = F.fwpAbleiten(p ? listeEntwurf(p, 'geraeteliste', a) : a.geraeteliste || []);
-  const id = M.bsbErzeugen(a, p, c.kopf, art, { ...o, teilnehmer: rd.T, entwurf: c.entwurf, fwp, netz: p ? listeEntwurf(p, 'netz', a) : a.netz || [] }); location.hash = `#/dokument/${id}`;
+  const id = M.bsbErzeugen(a, p, c.kopf, art, { ...o, teilnehmer: rd.T, entwurf: c.entwurf, fwp, netz: p ? listeEntwurf(p, 'netz', a) : a.netz || [] }); location.hash = dokLink(id);
 };
 A.dkPdfAnsehen = async el => { const u = await dateiUrl(el.dataset.id); if (u) window.open(u, '_blank'); };
 
@@ -241,5 +248,5 @@ A.dkStand = async () => {
   let neuErzeugt = null;
   if (x.quelle === 'daten') { const I = await import('./ibn.js'), c = I.dokKontextVon(d.pruefung, { kopfVon }); neuErzeugt = dokAus(d.art, hol(d.anlage), c.entwurf, hol(d.pruefung), c); }
   const id = speichere('dokument', null, { ...DS.neuerStand(d, { neuErzeugt, notiz: x.notiz, von: S.benutzer.name, datum: heute() }), zeit: jetztIso(), von: S.benutzer.name });
-  toast(`Neuer Stand ${DS.revText((+d.rev || 0) + 1)} angelegt.`); location.hash = '#/dokument/' + id;
+  toast(`Neuer Stand ${DS.revText((+d.rev || 0) + 1)} angelegt.`); location.hash = dokLink(id);
 };
