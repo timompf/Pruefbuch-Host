@@ -945,7 +945,7 @@ dialog.planpopup{width:min(1500px,96vw);max-width:96vw}dialog.planpopup .dlg-inh
 .tastenhilfe kbd{display:inline-block;padding:1px 7px;border:1px solid var(--linie);border-bottom-width:2px;border-radius:5px;font:600 .85rem system-ui;white-space:nowrap;background:var(--grund,transparent)}
 .melder-matrix .mz:focus-visible{outline:3px solid var(--akzent);outline-offset:1px;z-index:1}
 /* Feste Raster (Liste 13.12.2026, F2): Zähler mit fester Breite, damit die Schaltflächen daneben nicht wandern; Platz für die Bildlaufleiste bleibt reserviert, damit Filtern die Zeile nicht verschiebt */
-#mg-anz{display:inline-block;min-width:9.2rem}#pl-ganz{display:inline-block;min-width:5.6rem}#mx-treffer{display:inline-block;min-width:9rem}
+#mg-anz{display:inline-block;min-width:17ch;font-variant-numeric:tabular-nums}#pl-ganz{display:inline-block;min-width:5.6rem}#mx-treffer{display:inline-block;min-width:9rem}
 @media (min-width:821px){html{scrollbar-gutter:stable}}   /* nur am Schreibtisch: am Handy liegen Bildlaufleisten über dem Inhalt und brauchen keinen Platz */
 #bsb-zoomwert{display:inline-block;min-width:3.8rem;text-align:center;font-variant-numeric:tabular-nums}
 /* Befunde des Layout-Rundgangs (13.12.2026): Karten statt Tabelle dürfen nicht in einem Rahmen fester Höhe stecken (sie liefen am Handy über das Folgende); Abstand zwischen Feld und „×“ */
