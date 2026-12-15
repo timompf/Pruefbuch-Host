@@ -53,6 +53,21 @@ export const E30 = { kabel: 'JE-H(St)H 2×2×0,8 E30', farbe: 'rot', linie: 'dur
 let NID = 0; const nid = p => p + (++NID).toString(36);
 const neueId = (bild, p) => { const V = new Set([...bild.knoten, ...bild.kanten].map(x => x.id)); let i = bild.knoten.length + bild.kanten.length + 1, id; do id = p + (i++).toString(36); while (V.has(id)); return id; };
 const zNum = (a, b) => String(a).localeCompare(String(b), 'de', { numeric: true });
+export const KEINE_FWP = 'Keine Feuerwehrperipherie erfasst';
+const FWP_KNOTEN = { FAT: 'FAT', FBF: 'FBF', FIBS: 'FIBS', 'ÜE': 'UE', UE: 'UE', SDA: 'SDA', FSD: 'FSD', 'FSD-Heizung': 'FSDH', FSE: 'FSE' };
+/** Geräte (Liste vom 14.12.2026: { kat, unterart, bez, typ }) → Knoten der Feuerwehrperipherie, die gezeichnet werden. Unterarten ohne
+ *  bisherige Verbindung (Laufkartendepot, FGB) und Module zählen nicht; eine 24-V-Blitzleuchte (Signalgeber) mit der Bezeichnung
+ *  „Feuerwehr-Blitzleuchte“ wird als FBL gezeichnet. */
+export function fwpArten(geraete) {
+  const W = new Set();
+  for (const g of geraete || []) {
+    if (!g) continue;
+    const kat = g.kat || '', id = FWP_KNOTEN[String(g.unterart || '').trim()];
+    if (id && (!kat || kat === 'fwp')) W.add(id);
+    else if ((!kat || kat === 'signalgeber' || kat === 'fwp') && /feuerwehr[-\s]?blitzleuchte/i.test(String(g.bez || ''))) W.add('FBL');
+  }
+  return W;
+}
 export function bildAusAnlage(a, teilnehmer, o = {}) {
   NID = 0;
   const R = ringlisteBilden(teilnehmer), Z = [...new Set(Object.keys(R).map(k => k.split('|')[0]))].sort(zNum), zName = [a?.hersteller, a?.modell].filter(Boolean).join(' ') || 'Brandmelderzentrale';
@@ -62,12 +77,21 @@ export function bildAusAnlage(a, teilnehmer, o = {}) {
   const K = (von, nach, x) => kanten.push({ id: nid('k'), von, nach, text: '', linie: 'durchgehend', farbe: '', ...x });
   // Feuerwehrperipherie (Vorgabe Auftraggeber 12.12.2026): FIBS als Gruppe oder einzeln (o.fibs), ÜE direkt an der Zentrale,
   // BMZ – FSD-Adapter – FSD, FSD-Heizung (Netzteil) – Adapter, BMZ – FSE, BMZ – Feuerwehr-Blitzleuchte. Alles im Editor änderbar.
+  // Liste vom 14.12.2026 (D4): mit o.fwp (Geräte der Anlage bzw. des Entwurfs) nur die erfassten Geräte; leer → keine Kette, Hinweis am Bild.
+  // Ohne o.fwp (bisherige Aufrufer, Tests) die Vorgabekette wie bisher; der Dokumenteditor übergibt o.fwp immer.
   const S = (id, typ = id, an = 'BMZ', x = {}) => { knoten.push({ id, name: (STANDARD.find(q => q[0] === id) || [])[1] || id, rolle: 'standard', typ }); K(an, id, { kabel: KABEL.bus, art: 'standard', ...x }); };
-  if (o.fibs === 'einzeln') { S('FAT'); S('FBF'); }
-  else { knoten.push({ id: 'FIBS', name: 'FIBS', rolle: 'gruppe', teile: ['FAT', 'FBF', 'Prüfmelder'] }); K('BMZ', 'FIBS', { kabel: KABEL.bus, text: 'FAT', art: 'standard' }); K('BMZ', 'FIBS', { kabel: KABEL.bus, text: 'FBF', art: 'standard' }); }
-  S('UE', 'ÜE'); S('SDA'); S('FSD', 'FSD', 'SDA', { kabel: 'J-Y(St)Y 4×2×0,8' });
-  knoten.push({ id: 'FSDH', name: 'FSD-Heizung (Netzteil)', rolle: 'standard', typ: 'NG' }); K('FSDH', 'SDA', { kabel: KABEL.bus, text: 'Heizung', art: 'standard' });
-  S('FSE'); S('FBL');
+  const W = Array.isArray(o.fwp) ? fwpArten(o.fwp) : new Set(['FIBS', 'UE', 'SDA', 'FSD', 'FSDH', 'FSE', 'FBL']), hinweise = [];
+  if (W.has('FIBS') || (W.has('FAT') && W.has('FBF'))) {
+    if (o.fibs === 'einzeln') { S('FAT'); S('FBF'); }
+    else { knoten.push({ id: 'FIBS', name: 'FIBS', rolle: 'gruppe', teile: ['FAT', 'FBF', 'Prüfmelder'] }); K('BMZ', 'FIBS', { kabel: KABEL.bus, text: 'FAT', art: 'standard' }); K('BMZ', 'FIBS', { kabel: KABEL.bus, text: 'FBF', art: 'standard' }); }
+  } else { if (W.has('FAT')) S('FAT'); if (W.has('FBF')) S('FBF'); }
+  if (W.has('UE')) S('UE', 'ÜE');
+  if (W.has('SDA')) S('SDA');
+  if (W.has('FSD')) S('FSD', 'FSD', W.has('SDA') ? 'SDA' : 'BMZ', W.has('SDA') ? { kabel: 'J-Y(St)Y 4×2×0,8' } : {});
+  if (W.has('FSDH')) { const an = W.has('SDA') ? 'SDA' : W.has('FSD') ? 'FSD' : 'BMZ'; knoten.push({ id: 'FSDH', name: 'FSD-Heizung (Netzteil)', rolle: 'standard', typ: 'NG' }); K('FSDH', an, { kabel: KABEL.bus, text: 'Heizung', art: 'standard' }); }
+  if (W.has('FSE')) S('FSE');
+  if (W.has('FBL')) S('FBL');
+  if (!W.size) hinweise.push(KEINE_FWP);
   knoten.push({ id: 'NETZ', name: 'Unterverteilung', rolle: 'versorgung' }); K('NETZ', 'BMZ', { kabel: KABEL.netz230, text: 'Zuleitung 230 V', art: 'versorgung' });
   if (o.cat7) { knoten.push({ id: 'NETZWERK', name: 'Netzwerk', rolle: 'versorgung' }); K('BMZ', 'NETZWERK', { kabel: KABEL.cat7, text: 'Netzwerkleitung', art: 'versorgung' }); }
   if (o.pa) { knoten.push({ id: 'PA', name: 'Potentialausgleich', rolle: 'versorgung' }); K('BMZ', 'PA', { kabel: KABEL.pa, text: 'Potentialausgleich', art: 'versorgung' }); }
@@ -80,7 +104,7 @@ export function bildAusAnlage(a, teilnehmer, o = {}) {
     if (L.length) K(vor, zen, { kabel: KABEL.ring, linie: 'gestrichelt', art: 'ring', ring: k, rueck: true });
     ringe.push(ring);
   }
-  return { titel: 'Blockschaltbild', form: 2, knoten, kanten, ringe, unsicher: ringe.some(r => !r.sicher) };
+  return { titel: 'Blockschaltbild', form: 2, knoten, kanten, ringe, unsicher: ringe.some(r => !r.sicher), ...(hinweise.length ? { hinweise } : {}) };
 }
 /** Zentrale (Knoten-ID) eines Rings; alte Bilder ohne Angabe: Zentrale mit der Nummer aus der Ringkennung, sonst die erste */
 export function zentraleVon(bild, ringId) {

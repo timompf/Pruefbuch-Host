@@ -23,6 +23,11 @@ const kante = (b, von, nach) => b.kanten.filter(k => !k.ring && ((k.von === von 
 // Vorgabe und Optionen
 sauber(B.bildAusAnlage(A, [T(1), T(2)], {}), 'Vorgabe (FIBS als Gruppe)');
 sauber(B.bildAusAnlage(A, [T(1), T(2)], { fibs: 'einzeln', cat7: true, pa: true }), 'FIBS einzeln, Netzwerk, Potentialausgleich');
+// Liste vom 14.12.2026 (D4): nur erfasste Feuerwehrperipherie, auch ohne Adapter bzw. ganz ohne Peripherie sauber gezeichnet
+{ const fw = u => ({ kat: 'fwp', unterart: u, bez: u });
+  sauber(B.bildAusAnlage(A, [T(1), T(2)], { fwp: [fw('FSD'), fw('SDA')] }), 'nur FSD und Adapter');
+  sauber(B.bildAusAnlage(A, [T(1), T(2)], { fwp: [fw('FSD'), fw('FSD-Heizung'), fw('ÜE')], cat7: true }), 'FSD mit Heizung ohne Adapter, ÜE, Netzwerk');
+  const L0 = sauber(B.bildAusAnlage(A, [T(1), T(2)], { fwp: [], pa: true }), 'ohne Feuerwehrperipherie'); t(L0.length === 1 && L0[0].svg.includes('BMZ 1'), 'ohne Feuerwehrperipherie: Blatt Allgemein mit Zentrale'); }
 // Foto „Blockschaltbild – Leitungen“: zweites Kabel von der Unterverteilung zur FSD-Heizung
 {
   const b = B.kabelNeu(B.bildAusAnlage(A, [T(1)], {}), { von: 'NETZ', nach: 'FSDH', kabel: 'NYM-J 3×1,5', text: '' }), BL = sauber(b, 'zweites Kabel Unterverteilung → FSD-Heizung'), k = kante(b, 'NETZ', 'FSDH')[0];

@@ -51,7 +51,7 @@ export function bsbErzeugen(a, p, kopf, art = 'anlage', o = {}) {
   // Netzwerk und Bedienteile beginnen ohne Angaben mit einem Startbild und werden im Editor aufgebaut.
   const zName = [a?.hersteller, a?.modell].filter(Boolean).join(' ');
   let bild = art === 'netzwerk' ? (o.zentralen ? BS.netzwerkBild(o.zentralen, o.links || []) : BS.netzwerkStart(zName)) : art === 'bedienteile' ? (o.bus ? BS.bedienteileBild(o) : BS.bedienteileStart()) : BS.bildAusAnlage(a, T, o);
-  if (art === 'zentrale') bild = BS.bildTeil(bild, 'allgemein'); else if (art === 'ringe') bild = BS.bildTeil(bild, 'ringe');
+  if (art === 'zentrale') bild = BS.bildTeil(bild, 'allgemein'); else if (art === 'ringe') { bild = BS.bildTeil(bild, 'ringe'); delete bild.hinweise; }   // Hinweis zur Feuerwehrperipherie gehört nicht zu den Ringen
   if (['anlage', 'zentrale', 'ringe'].includes(art)) {                                               // Symbol der Melder aus dem Entwurf bzw. den Meldegruppen (Meldertyp statt Herstellertyp)
     const G = (p ? entwurfMitBestand(p, a.gruppen) : o.entwurf || entwurfAusAnlage(a.gruppen || [])).gruppen || {}, unbekannt = P.symbolFuer('?');
     for (const k of bild.knoten) { const g = k.mg != null && k.nr != null && G[String(k.mg)], t = g && (g.melder?.[String(k.nr)]?.art || g.art); if (t && P.symbolFuer(t) !== unbekannt) k.symbol = t; }   // Typ des Melders, sonst der Gruppe
@@ -59,6 +59,8 @@ export function bsbErzeugen(a, p, kopf, art = 'anlage', o = {}) {
   const d = { anlage: a.id, pruefung: p?.id || '', art: 'blockschaltbild', titel: bild.titel, kopf, bild, zeit: jetztIso(), von: S.benutzer.name };
   return speichere('dokument', null, { ...d, bloecke: bsbBloecke(bild, d) });
 }
+/** Hinweise am Bild (Liste vom 14.12.2026: „Keine Feuerwehrperipherie erfasst“); entfällt, sobald im Editor ein Gerät neben der Zentrale ergänzt wurde */
+const hinweiseVon = (bild, nurRinge) => nurRinge ? [] : (bild.hinweise || []).filter(h => h !== BS.KEINE_FWP || !bild.knoten.some(k => !k.ring && !['zentrale', 'versorgung'].includes(k.rolle)));
 let DID = '', ROLL = null, ZOOMB = 1;
 /** Bild des Dokuments; Bilder im alten Aufbau werden beim Anzeigen und vor jeder Änderung umgestellt (je Zentrale ein Knoten) */
 const bildVon = d => BS.bildUmstellen(d.bild);
@@ -73,6 +75,7 @@ export function bsbEditor(el, d, ed, logo = '') {
   const regel = B.map((b, i) => { const k = b.konflikte || {}, n = (k.kreuzungen || []).length, m = (k.schriften || []).length; return n || m ? `Blatt ${i + 1}: ${[n ? `${n} ${n === 1 ? 'Kreuzung' : 'Kreuzungen'}` : '', m ? `${m}-mal überlappende Schrift` : ''].filter(Boolean).join(', ')}` : ''; }).filter(Boolean);
   el.insertAdjacentHTML('afterbegin', `<div class="karte" id="bsb-editor"><div class="titelzeile"><h3>Blockschaltbild bearbeiten <small class="mut">${B.length} ${B.length === 1 ? 'Blatt' : 'Blätter'}</small></h3>${ed ? `<div class="knopfreihe">${knoepfe}</div>` : ''}</div>
     <p class="mut klein">${ed ? 'Kabel antippen: Kabeltyp, Kommentar, gestrichelt/durchgehend, Farbe (E30), Kabelführung (von/nach), weitere Kabel. Gerät antippen: Symbol, Bezeichnung, Ein-/Ausgänge. Zentrale antippen: Nummer, Bezeichnung, Ein-/Ausgänge. Ringname antippen: Zentrale und Nummer des Rings. Die Reihenfolge im Ring kommt aus der Ringliste; ein Teilnehmer lässt sich über sein Menü um eine Stelle verschieben. Leitungen kreuzen sich nicht: Ein zusätzliches Kabel wird nur geführt, wenn es nichts kreuzt und keine Schrift verdeckt – sonst, und immer zu Unterverteilung, Netzwerk und Potentialausgleich, steht es als Pfeil mit Kommentar am Gerät.' : 'Das Dokument ist gesperrt.'}</p>
+    ${hinweiseVon(bildVon(d), nurRinge).length ? `<p class="hinweis" id="bsb-hinweise">${hinweiseVon(bildVon(d), nurRinge).map(esc).join(' · ')}. Geräte der Feuerwehrperipherie werden unter Inbetriebnahme › Anlage › Geräte bzw. Anlagentechnik › Geräte erfasst; danach das Blockschaltbild neu erzeugen oder hier mit „＋ Gerät“ ergänzen.</p>` : ''}
     ${regel.length ? `<p class="hinweis" id="bsb-regel">Hier ließ sich die Zeichnung nicht ohne Überschneidung setzen: ${esc(regel.join('; '))}. Meist hilft es, ein Kabel anders zu führen (Kabel antippen › Kabelführung) oder ein Gerät in der Reihenfolge zu verschieben.</p>` : ''}
     ${B.length ? '' : `<p class="leer">${nurRinge ? 'Noch keine Ringe. Die Ringdaten kommen aus dem Melderimport der Zentrale (Inbetriebnahme › Anlage › Ringe) – danach „Ringdaten neu einlesen“.' : 'Noch nichts zu zeichnen.'}</p>`}
     <p class="knopfreihe bsbzoom"><button class="b klein" data-a="bsbZoom" data-d="-1" title="Verkleinern" ${ZOOMB <= 1 ? 'disabled' : ''}>−</button><span id="bsb-zoomwert">${Math.round(ZOOMB * 100)} %</span><button class="b klein" data-a="bsbZoom" data-d="1" title="Vergrößern" ${ZOOMB >= 3 ? 'disabled' : ''}>＋</button>${ZOOMB > 1 ? '<button class="b klein" data-a="bsbZoom" data-d="0">Einpassen</button>' : ''}</p>

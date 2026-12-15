@@ -1,15 +1,20 @@
 """Browsertest – Geräte mit Typ (Liste vom 14.12.2026, Paket D): in der IBN und in der Anlagentechnik.
-Aufruf: python tests/browser_geraete.py [anlegen]   (Teile weitergabe, steuervorschlag, modulnetz folgen mit D4/E)"""
+Aufruf: python tests/browser_geraete.py [anlegen|weitergabe]   (Teile steuervorschlag, modulnetz folgen mit E)"""
 import sys, os
 from playwright.sync_api import sync_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from ibn_helfer import Lauf, aufbauen, browser, hol, ok, warte, ibn_starten, expect
+from ibn_helfer import Lauf, aufbauen, browser, hol, ok, warte, ibn_starten, expect, speichere
 
 L = Lauf("Geräte")
 TEIL = sys.argv[1] if len(sys.argv) > 1 else "alle"
 teil = lambda t: TEIL in ("alle", t)
 # vorhandener Eintrag aus der Zeit vor Paket D (ohne kat) → gilt als „sonstige“
-U = aufbauen(anlage={"geraeteliste": [{"id": "galt", "anz": "1", "bez": "Altgerät <b>fett</b>", "hersteller": "Esser", "typ": "X-1"}]})
+# Teil weitergabe: eigene Anlage a2 (BMA, ausdrücklich ohne ÜE, eine Steuergruppe „Lüftung“ vorhanden)
+A2 = {"objekt": "o1", "typ": "BMA", "name": "BMZ Lager", "anr": "4712", "hersteller": "Hekatron", "modell": "Integral", "ue": False,
+      "gruppen": [{"id": "g1", "mg": 1, "typ": "auto", "art": "ORM", "text": "Lager", "ring": "1", "melder": [{"nr": 1}, {"nr": 2}]}],
+      "steuer": [{"id": "st1", "gruppe": "Lüftung", "art": "Lüftung"}]}
+U = aufbauen(anlage={"geraeteliste": [{"id": "galt", "anz": "1", "bez": "Altgerät <b>fett</b>", "hersteller": "Esser", "typ": "X-1"}]},
+             weitere=[{"id": "a2", "art": "anlage", "basis": 0, "felder": A2}])
 sichtbar = lambda pg, sel: pg.evaluate("s => { const e = document.querySelector(s); const l = e && e.closest('label'); return !!e && !!l && !l.hidden && l.offsetParent !== null; }", sel)
 optionen = lambda pg, sel: pg.evaluate("s => [...document.querySelectorAll(s + ' option')].map(o => [o.parentElement.tagName === 'OPTGROUP' ? o.parentElement.label : '', o.value, o.textContent])", sel)
 eintraege = lambda pg, pid, liste: [v for k, v in hol(pg, pid).items() if k.startswith("el_%s_" % liste) and v and not v.get("weg")]
@@ -104,6 +109,47 @@ try:
             L.pruefe(len(neu) == 1 and neu[0]["kat"] == "sonstige" and neu[0]["hersteller"] == "Esser" and neu[0]["alsSteuer"] is False, "Anlagentechnik: neues Gerät gespeichert (Kategorie „Sonstige“)", neu)
             pg.goto(U.host + "/#/anlage/a1/technik/netz"); pg.wait_for_selector('[data-a="netzNeu"]')
             L.pruefe("BNW562" in pg.inner_text("#haupt"), "Anlagentechnik › Netzteile zeigt den Typ")
+        if teil("weitergabe"):
+            knoten = lambda d: sorted(k["id"] for k in d["bild"]["knoten"] if not k.get("ring") and k.get("rolle") not in ("zentrale", "versorgung"))
+            pg.goto(U.host + "/#/anlage/a2"); pg.wait_for_selector("h1")
+            pid = ibn_starten(pg, "a2")
+            # gespeichertes Blockschaltbild von früher (mit Vorgabekette) – bleibt unverändert (Review Focus 4)
+            alt_id = pg.evaluate("async pid => { const S = await import('./js/speicher.js'), M = await import('./js/bsbeditor.js'), D = await import('./js/dokumenteditor.js'); const p = S.hol(pid), a = S.hol(p.anlage); return M.bsbErzeugen(a, p, D.kopfVon(a), 'zentrale', { fibs: 'gruppe' }); }", pid)
+            alt = hol(pg, alt_id); alt_json = (alt["bild"], alt["bloecke"])
+            L.pruefe({"FIBS", "UE", "FSD", "SDA"} <= set(knoten(alt)) and not alt["bild"].get("hinweise"), "Ausgangslage: gespeichertes Bild mit Vorgabekette", knoten(alt))
+            # ohne erfasste Feuerwehrperipherie: neues Bild ohne Kette, Hinweis im Editor
+            pg.goto(U.host + "/#/ibn/" + pid); pg.click('[data-reiter="dokumentation"]'); pg.click('#dk-bsb [data-art="zentrale"]'); pg.wait_for_selector("dialog[open] #bo-cat7"); ok(pg)
+            warte(pg, "location.hash.startsWith('#/dokument/')"); d1 = pg.evaluate("location.hash.split('/')[2]"); pg.wait_for_selector("#bsb-editor")
+            n1 = hol(pg, d1)
+            L.pruefe(knoten(n1) == [] and n1["bild"].get("hinweise") == ["Keine Feuerwehrperipherie erfasst"], "ohne Feuerwehrperipherie: keine Standardkette, Hinweis am Bild", [knoten(n1), n1["bild"].get("hinweise")])
+            L.pruefe(pg.locator("#bsb-hinweise").count() == 1 and "Keine Feuerwehrperipherie erfasst" in pg.inner_text("#bsb-hinweise"), "Hinweis „Keine Feuerwehrperipherie erfasst“ im Editor")
+            pg.goto(U.host + "/#/dokument/" + alt_id); pg.wait_for_selector("#bsb-editor")
+            L.pruefe(pg.locator("#bsb-hinweise").count() == 0 and pg.locator('#bsb-svg .geraet[data-id="FSD"]').count() == 1, "gespeichertes Bild: Kette bleibt, kein Hinweis")
+            # Geräte im Entwurf: ÜE, FSD, FSD-Adapter, zwei Module „als Steuergruppe“ (eines davon gibt es schon als Steuergruppe)
+            G = {"gue": {"kat": "fwp", "unterart": "ÜE", "hersteller": "Hekatron", "typ": "", "bez": "Übertragungseinrichtung", "anz": "1"},
+                 "gfsd": {"kat": "fwp", "unterart": "FSD", "hersteller": "KRUSE", "typ": "FSD basic PZ", "bez": "Schlüsseldepot", "anz": "1"},
+                 "gsda": {"kat": "fwp", "unterart": "SDA", "hersteller": "KRUSE", "typ": "", "bez": "FSD-Adapter", "anz": "1"},
+                 "gm1": {"kat": "modul", "hersteller": "Hekatron", "typ": "", "bez": "Steuerung Aufzug <i>", "anz": "2", "alsSteuer": True},
+                 "gm2": {"kat": "modul", "hersteller": "Hekatron", "typ": "", "bez": "lüftung ", "anz": "1", "alsSteuer": True},
+                 "gm3": {"kat": "modul", "hersteller": "Hekatron", "typ": "", "bez": "Koppler ohne Haken", "anz": "1", "alsSteuer": False}}
+            speichere(pg, "pruefung", pid, {"el_geraeteliste_%s" % k: {**v, "id": k} for k, v in G.items()})
+            pg.goto(U.host + "/#/ibn/" + pid); pg.click('[data-reiter="dokumentation"]'); pg.click('#dk-bsb [data-art="zentrale"]'); pg.wait_for_selector("dialog[open] #bo-cat7"); ok(pg)
+            warte(pg, "location.hash.startsWith('#/dokument/') && !location.hash.includes('%s')" % d1); d2 = pg.evaluate("location.hash.split('/')[2]"); pg.wait_for_selector("#bsb-editor")
+            n2 = hol(pg, d2)
+            L.pruefe(knoten(n2) == ["FSD", "SDA", "UE"] and not n2["bild"].get("hinweise") and pg.locator("#bsb-hinweise").count() == 0, "Blockschaltbild mit den erfassten Geräten: FSD, SDA, ÜE (keine FAT, FBF, FIBS), kein Hinweis", knoten(n2))
+            L.pruefe(any(k["von"] == "SDA" and k["nach"] == "FSD" for k in n2["bild"]["kanten"]), "Verbindung FSD-Adapter – FSD wie bisher")
+            # Abschluss: ÜE → a.ue = true; Module mit Haken → Steuergruppen (nicht doppelt)
+            pg.goto(U.host + "/#/ibn/" + pid); pg.click('[data-reiter="abschluss"]'); pg.wait_for_selector("#ibab"); pg.select_option("#ia-ergebnis", index=1)
+            pg.click('[data-a="ibAbschliessen"]'); pg.wait_for_selector("dialog[open]"); ok(pg)
+            warte(pg, "document.querySelector('iframe.protokoll')", 10000)
+            a2 = hol(pg, "a2"); st = a2.get("steuer", [])
+            L.pruefe(a2.get("ue") is True, "Abschluss mit ÜE-Gerät: Anlage hat ue = true", a2.get("ue"))
+            neu = [x for x in st if x.get("gruppe") == "Steuerung Aufzug <i>"]
+            L.pruefe(len(neu) == 1 and neu[0]["art"] == "Sonstiges" and str(neu[0].get("anz")) == "2" and neu[0].get("id"), "Modul mit Haken: Steuergruppe (Bezeichnung, Sonstiges, Anzahl)", st)
+            L.pruefe(len([x for x in st if x["gruppe"].strip().lower() == "lüftung"]) == 1 and not any(x["gruppe"] == "Koppler ohne Haken" for x in st) and len(st) == 2, "vorhandene Steuergruppe nicht doppelt, Modul ohne Haken keine Steuergruppe", st)
+            L.pruefe(hol(pg, alt_id)["bild"] == alt_json[0] and hol(pg, alt_id)["bloecke"] == alt_json[1], "gespeichertes Blockschaltbild nach allem unverändert")
+            pg.goto(U.host + "/#/anlage/a2/technik/steuer"); pg.wait_for_selector("#haupt table.liste")
+            L.pruefe("Steuerung Aufzug <i>" in pg.inner_text("#haupt table.liste"), "Steuergruppe in der Anlagentechnik, maskiert")
         L.pruefe(not pg.fehler, "keine Skriptfehler", pg.fehler)
         b.close()
 finally:
