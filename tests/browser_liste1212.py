@@ -213,7 +213,7 @@ try:
             kn = pg.locator("#dk-erzeugen").bounding_box(); bs = pg.locator("#dk-bsb").bounding_box()
             L.pruefe(bs["y"] - (kn["y"] + kn["height"]) >= 6, "Abstand zwischen den Knopfzeilen „Aus den Daten erzeugen“ (Foto 3)", [kn, bs])
             L.pruefe([t.strip() for t in pg.locator("#dk-bsb button").all_text_contents()] == ["Blockschaltbild Zentrale/Peripherie", "Blockschaltbild Ringe", "Blockschaltbild Netzwerk", "Blockschaltbild Bedienteile"] and pg.locator('#dk-bsb [data-art="ringe"]').is_enabled() and "Meldegruppen" in (pg.locator('#dk-bsb [data-art="ringe"]').get_attribute("title") or ""), "vier Blockschaltbilder; „Ringe“ ohne Import aus den Meldegruppen (seit 13.12.2026 nicht mehr gesperrt)")
-            pg.click('#dk-erzeugen [data-art="schallmessung"]'); warte(pg, "location.hash.startsWith('#/dokument/')"); sid = pg.evaluate("location.hash.split('/')[2]")
+            pg.click('#dk-erzeugen [data-art="schallmessung"]'); warte(pg, "location.hash.startsWith('#/dokument/')"); sid = pg.evaluate("location.hash.split('/')[2].split('?')[0]")
             tb = [x for x in hol(pg, sid)["bloecke"] if x["art"] == "tabelle"]
             L.pruefe(tb[0].get("titel") == "Prüfpunkte" and len(tb[0]["zeilen"]) == 3 and tb[0]["zeilen"][1][1:] == ["Nicht OK", "Lager zu leise"], "Schallmessprotokoll beginnt mit den Prüfpunkten", tb[0])
             # D – Auftrag abschließen: Dokumente und Planstand an der Anlage ablegen, Notizen nur nach Rückfrage
