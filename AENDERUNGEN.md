@@ -5,6 +5,16 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Korrekturen vom 14.12.2026 (Branch `fix/korrekturen-14-12`)
+Grundlage: Entwurf `docs/superpowers/specs/2026-12-14-liste-14-12-design.md` (Branch `docs/plan-14-12`), Paket A.
+- **Planeditor springt nicht mehr (A1):** Nach jedem Neuzeichnen (Schalter, Zoom, Marker) bleiben Rollposition und Höhe der Planfläche gleich; das Planbild wird bei gleicher Seite nicht neu geladen (`planeditor.js`).
+- **Schalter „⚠ doppelte Adr./SN“ (A2):** Kurze Aufschrift statt „Hinweis bei doppelter Adresse/SN“, die volle Erklärung steht im Hinweistext (`planeditor.js`).
+- **Sammelaktionen der Meldegruppen (A3):** Die Leiste in Anlagentechnik › Meldegruppen und Melder ist gegliedert in Auswahl, Bearbeiten (Primärleitung, Art / Meldertyp, Melderalter, Austauschfrist) und Löschen, abgesetzt am rechten Rand (`anlage.js`, `app.css`).
+- **Mail-Knöpfe größer (A4):** Alle ✉-Schaltflächen (`.b.mini.mailknopf`) haben Schrift 1,25 rem und mindestens 2,25 rem × 2,25 rem, auch am Handy (`anlage.js`, `app.css`).
+- **Sync-Symbol (A5):** Rot bei nicht erreichbarem Server oder Fehler beim Abgleich, gelb bei ausstehenden Daten (mit Zahl), blau beim Abgleich, grün abgeglichen, grau auf einem Gerät, das noch nicht mit einem Server gekoppelt ist. Rot hat Vorrang vor Gelb; der Hinweistext nennt dann auch die Zahl der ausstehenden Daten. Reine Logik in `web/js/chipstand.js`, auf Geräten (Android-App, `geraet.py`) aus `/geraet/status` (`chipEingang()`, `S.geraetSt` in `speicher.js`), Anzeige in `app.js`.
+- **Dokumente am Handy (A6):** Bei 390 px Breite läuft keine Dokumentansicht mehr waagerecht über. Breite Tabellen rollen in ihrem Rahmen (`.dok-tabelle` in `dokument.js`), Kopfkacheln und Fuß brechen um, der Editor hält sich an die Spaltenbreite (`app.css`: `.dokeditor`).
+- **„Zurück“ im Dokument (A7):** Führt direkt zur Stelle, von der aus das Dokument geöffnet wurde (Dokumentliste der Anlage, IBN › Dokumentation, Phase eines Auftrags). Links und neue Dokumente tragen `?zurueck=` (`dokumenteditor.js`: `dokLink()`).
+
 ### Mein Bereich, Pausieren, Zeiten vor Ort (Branch `feature/mein-bereich`)
 Grundlage: Liste vom 14.12.2026, Abschnitt C im Entwurf `docs/superpowers/specs/2026-12-14-liste-14-12-design.md`. Baut auf `feature/techniker-verwaltung` auf.
 

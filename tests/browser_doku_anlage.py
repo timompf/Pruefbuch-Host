@@ -24,7 +24,7 @@ try:
             L.pruefe(pg.locator('#doktab [data-dt="dk"]').get_attribute("class") == "aktiv" and pg.locator('[data-a="dokHoch"]').count() == 0, "„Dokumentation erstellen“ öffnet Anlage › Dokumente › Dokumentation erstellen")
             an = lambda art: pg.locator('#dk-erzeugen [data-art="%s"]' % art).is_enabled()
             L.pruefe(an("mgverz") and an("geraete") and an("steuermatrix") and not an("ibnprotokoll"), "ohne Vorgang erzeugbar: Meldegruppen-, Geräteverzeichnis, Steuermatrix; Inbetriebnahmeprotokoll nicht")
-            pg.click('#dk-erzeugen [data-art="mgverz"]'); warte(pg, "location.hash.startsWith('#/dokument/')"); did = pg.evaluate("location.hash.split('/')[2]")
+            pg.click('#dk-erzeugen [data-art="mgverz"]'); warte(pg, "location.hash.startsWith('#/dokument/')"); did = pg.evaluate("location.hash.split('/')[2].split('?')[0]")
             d = hol(pg, did); tb = [x for x in d["bloecke"] if x["art"] == "tabelle"][0]
             L.pruefe(d.get("pruefung") == "" and d.get("anlage") == "a1" and [z[0] for z in tb["zeilen"]] == ["1", "2", "3"], "Meldegruppenverzeichnis aus den Meldegruppen der Anlage, ohne Vorgang", [d.get("pruefung"), tb["zeilen"]])
             L.pruefe(pg.locator("#haupt [data-zurueck]").get_attribute("href") == "#/anlage/a1/dokumente" and pg.locator(".seitenmenue a.aktiv").inner_text().strip() == "Dokumente", "zurück führt zur Dokumentation der Anlage (seit der Liste vom 13.12.2026: Zurück-Schaltfläche im Rahmen der Anlage)")
@@ -39,7 +39,7 @@ try:
             pg.goto(U.host + "/#/anlage/a1/dokumente"); pg.wait_for_selector("#dk-bsb")
             k = pg.locator('#dk-bsb [data-art="ringe"]')
             L.pruefe(k.is_enabled() and "Meldegruppen" in (k.get_attribute("title") or ""), "Blockschaltbild Ringe ist ohne Import erzeugbar (aus den Meldegruppen)", k.get_attribute("title"))
-            k.click(); warte(pg, "location.hash.startsWith('#/dokument/')"); bid = pg.evaluate("location.hash.split('/')[2]")
+            k.click(); warte(pg, "location.hash.startsWith('#/dokument/')"); bid = pg.evaluate("location.hash.split('/')[2].split('?')[0]")
             bild = hol(pg, bid)["bild"]; R = {r["nr"]: [next(x for x in bild["knoten"] if x["id"] == t) for t in r["teilnehmer"]] for r in bild["ringe"]}
             L.pruefe(sorted(R) == ["1", "2"] and [(x["mg"], x["nr"]) for x in R["1"]] == [(1, 1), (1, 2), (1, 3), (2, 1)] and [(x["mg"], x["nr"]) for x in R["2"]] == [(3, 1), (3, 2)], "Ringe nach Primärleitung, Melder nach MG/Nr.", {k_: [(x["mg"], x["nr"]) for x in v] for k_, v in R.items()})
             L.pruefe(next(x for x in R["1"] if x["mg"] == 2)["symbol"] == "DKM" and hol(pg, bid).get("pruefung") == "", "Symbol aus dem Meldertyp; Dokument ohne Vorgang")
@@ -48,7 +48,7 @@ try:
             T = [{"zentrale": "1", "ring": "1", "pos": i + 1, "adresse": str(i + 1), "rolle": "melder", "typ": "ORM", "mg": 1, "nr": nr, "ort": "", "topologieSicher": True} for i, nr in enumerate((3, 1, 2))]
             speichere(pg, "anlage", "a1", {"teilnehmer": T}); pg.goto(U.host + "/#/anlage/a1/uebersicht"); pg.goto(U.host + "/#/anlage/a1/dokumente"); pg.wait_for_selector("#dk-bsb")
             L.pruefe("Melderimport der Anlage" in (pg.locator('#dk-bsb [data-art="ringe"]').get_attribute("title") or ""), "mit Ringliste an der Anlage: Quelle ist der Melderimport")
-            pg.click('#dk-bsb [data-art="ringe"]'); warte(pg, "location.hash.startsWith('#/dokument/') && location.hash.split('/')[2] !== '%s'" % bid); b2 = pg.evaluate("location.hash.split('/')[2]")
+            pg.click('#dk-bsb [data-art="ringe"]'); warte(pg, "location.hash.startsWith('#/dokument/') && location.hash.split('/')[2].split('?')[0] !== '%s'" % bid); b2 = pg.evaluate("location.hash.split('/')[2].split('?')[0]")
             bild = hol(pg, b2)["bild"]; r1 = bild["ringe"][0]
             L.pruefe(len(bild["ringe"]) == 1 and [next(x for x in bild["knoten"] if x["id"] == t)["nr"] for t in r1["teilnehmer"]] == [3, 1, 2], "Reihenfolge der Ringliste aus dem Import", r1)
             # Import über Anlagentechnik speichert die Ringliste an der Anlage

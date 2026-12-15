@@ -1,6 +1,7 @@
 // BMA Servicebuch – Start, Anmeldung, Navigation, Übersicht (Wartungsverzeichnis), Kunden/Objekte/Anlagen, Termine, Vorgänge (Aufträge und Einsätze)
 import { A, UI, $, $$, esc, de, heute, fristRest, dialog, frage, felder, lesen, pflicht, toast, klein, sortDe, jahrVon, quartalVon, mehrzahl, btListe, btAuswahl, btGewaehlt } from './kern.js';
 import * as SP from './speicher.js';
+import { chipZustand, chipEingang } from './chipstand.js';
 import { wahlFeld, waehle, setze as wahlSetzen } from './suchwahl.js';
 import { kundeAnsicht } from './kunde.js';
 import { beschriften } from './karten.js';      // Listen am Handy als Karten (seit 1.5.3)
@@ -315,14 +316,8 @@ document.addEventListener('contextmenu', e => { if (e.target.closest('#chip')) {
 export function chipNeu() { chip(); }
 function chip() {
   const c = $('#chip'); if (!c) return;
-  let t, k;
-  let z;      // Kurzzeichen für den Abgleich-Punkt am Handy (immer gleich groß)
-  const n = S.offen + S.warte, zahl = n > 99 ? '99+' : String(n);
-  if (S.laeuft) { t = 'Abgleich läuft …'; k = 'blau'; z = '↻'; }
-  else if (!S.online) { t = `Offline${S.offen ? ' · ' + S.offen + ' ausstehend' : ''}`; k = 'grau'; z = '⦸'; }
-  else if (S.fehler) { t = 'Fehler beim Abgleich'; k = 'rot'; z = '⚠'; }
-  else if (n) { t = `${n} ausstehend`; k = 'gelb'; z = zahl; }
-  else { t = 'Abgeglichen'; k = 'gruen'; z = '✓'; }
+  // Auf einem Gerät (S.geraet) kommen Kopplung/Netz/offene Daten aus /geraet/status (S.geraetSt); S.nurLokal heißt „Offline-Anmeldung“ und bleibt davon getrennt
+  const { k, t, z } = chipZustand(chipEingang(S, S.geraet ? S.geraetSt : null));
   c.innerHTML = `<span class="lang">${esc(t)}</span><span class="kurz" aria-hidden="true">${z}</span>`; c.className = 'chip ' + k; c.setAttribute('aria-label', t + ' – antippen: jetzt abgleichen, gedrückt halten: Einstellungen › Synchronisierung');
   c.title = (S.fehler ? S.fehler + '\n' : '') + (S.zuletzt ? 'Zuletzt abgeglichen: ' + S.zuletzt : 'Noch nicht abgeglichen') + (S.warte ? `\n${S.warte} Datei(en) warten auf das Hochladen` : '');
 }
