@@ -270,4 +270,17 @@ const BR = B.bedienteileBild({ bus: [{ name: 'ABF EG' }], ring: true }); t(BR.ka
   const b = B.bildAusAnlage({ hersteller: 'Esser' }, [], { fwp: GT.fwpAbleiten(alt, K) }), ids = b.knoten.filter(k => ['standard', 'gruppe'].includes(k.rolle)).map(k => k.id).sort();
   t(ids.join() === 'FIBS,FSD,UE' && !b.hinweise, 'Altgeräte ohne kat: FSD (Typliste), FIBS und ÜE (Name) werden gezeichnet, kein Hinweis', ids);
   t(!alt[0].kat && !alt[1].unterart, 'Altgeräte bleiben ohne kat'); }
+// Liste vom 14.12.2026 (E5): Netzteil an einem Modul – Knoten „versorgung“, Kante nur zum Modul-Teilnehmer
+{ const TT = [T(1), T(2, { rolle: 'modul', typ: 'E/A', adresse: '97', mg: undefined, nr: undefined }), T(3), T(4, { rolle: 'modul', typ: 'E/A', adresse: 'D12', ring: '', zentrale: '1', mg: undefined, nr: undefined })];
+  const nt = { id: 'n1', ort: 'NT <b>Lager</b>', hersteller: 'Hertek', typ: 'BNW562', modul: `${B.tnFeld('1', '1')}#97` }, nt2 = { id: 'n2', ort: 'NT D12', modul: `${B.tnFeld('1', '')}#D12` }, ntLos = { id: 'n3', ort: 'Zentral-NT' }, ntWeg = { id: 'n4', ort: 'verwaist', modul: 'tn_9_9#1' };
+  const b0 = B.bildAusAnlage({ hersteller: 'Esser' }, TT, { fwp: [] }), b = B.bildAusAnlage({ hersteller: 'Esser' }, TT, { fwp: [], netz: [nt, nt2, ntLos, ntWeg] });
+  const m97 = b.knoten.find(k => k.adresse === '97'), mD = b.knoten.find(k => k.adresse === 'D12'), N = b.knoten.filter(k => k.rolle === 'versorgung' && k.netzAn);
+  t(N.length === 2 && N.some(k => k.netzAn === m97.id) && N.some(k => k.netzAn === mD.id), 'Netzteile mit modul werden Knoten „versorgung“ am Modul (Ring auch leer, Adresse auch D12); ohne/unbekanntes Modul keiner', N);
+  const nk = N.find(k => k.netzAn === m97.id), kn = b.kanten.filter(k => k.von === nk.id || k.nach === nk.id);
+  t(kn.length === 1 && kn[0].von === nk.id && kn[0].nach === m97.id && !kn[0].ring && !b.kanten.some(k => (k.von === nk.id || k.nach === nk.id) && !k.ring && k.nach !== m97.id), 'genau eine Kante Netzteil → Modul 97, keine Kante zum Ring oder zur BMZ', kn);
+  t(b0.knoten.length + 2 === b.knoten.length && b0.kanten.length + 2 === b.kanten.length && JSON.stringify(b0.knoten.filter(k => k.rolle !== 'versorgung' || k.id === 'NETZ').map(k => k.id)) === JSON.stringify(b.knoten.filter(k => !k.netzAn).map(k => k.id)), 'übrige Knoten unverändert');
+  const bl = B.blaetter(b), sv = bl.map(x => x.svg).join('');
+  t(sv.includes('NT &lt;b&gt;Lager') && !sv.includes('<b>') && /class="netzteil/.test(sv), 'Netzteil am Modul im Ringblatt gezeichnet, Text maskiert');
+  t(B.blaetter(b0).map(x => x.svg).join('') !== sv && !B.blaetter(b0).map(x => x.svg).join('').includes('netzteil'), 'ohne Netzteil am Modul keine Zeichnung');
+  const r = B.ringeNeuEinlesen(b, TT.slice(0, 2)); t(!r.bild.knoten.some(k => k.netzAn === mD.id) && r.bild.knoten.some(k => k.netzAn) && r.bild.kanten.every(k => r.bild.knoten.some(x => x.id === k.von) && r.bild.knoten.some(x => x.id === k.nach)), 'erneutes Einlesen der Ringe: Netzteil eines entfallenen Moduls und seine Kante entfallen', r.bild.kanten.length); }
 console.log(`Blockschaltbild: ${ok} bestanden, ${nok} fehlgeschlagen`); process.exit(nok ? 1 : 0);

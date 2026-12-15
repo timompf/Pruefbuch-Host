@@ -8,6 +8,7 @@ import * as F from './fach.js';
 import * as E from './entwurf.js';
 import { GFELD, SFELD, NFELD, GLF, GLSP, glZelle, geraetSichtbar, geraetLesen, katName, feldArt, bereichGeraete, bereichFormular, bereichLesen, bereichZeilen, melderWahlHtml, melderWahlLesen, ringeVon } from './anlage.js';
 import { ringlisteBlock } from './bsbeditor.js';
+import { modulRef, modulAdresse } from './blockschaltbild.js';
 import { steuerAusGeraet, istUeGeraet } from './geraete.js';
 import { gruppenWahlHtml, gruppenWahlLesen } from './gruppenwahl.js';
 import { reihe } from './bereiche.js';
@@ -67,7 +68,7 @@ export function ibnAnlageAnsicht(el, pid) {
     const [k, titel, FL, haupt] = LI.find(x => x[0] === akt), L = listeEntwurf(p, k, a);
     c.innerHTML = `${k === 'steuer' ? vorschlagKarte(p, true) : ''}<div class="titelzeile"><h3>${esc(titel)}</h3><button class="b" data-a="iaListeNeu" data-l="${k}">＋ Neu im Entwurf</button></div>
       ${L.length && k === 'geraeteliste' ? `<div class="tabelle-rahmen"><table class="liste eng" data-liste="${k}"><thead><tr>${GLSP.map(f => `<th>${f[1]}</th>`).join('')}<th>Stand</th><th></th></tr></thead><tbody>${L.map(x => `<tr class="${x.bestand ? 'gesperrt' : ''}">${GLSP.map(([f]) => `<td>${glZelle(x, f)}</td>`).join('')}<td>${x.bestand ? '<span class="marke grau">Bestand</span>' : '<span class="marke gruen">neu</span>'}</td><td class="aktionen">${x.bestand ? '' : `<button class="b mini" data-a="iaListeBearb" data-l="${k}" data-id="${esc(x.id)}">Bearbeiten</button>`}</td></tr>`).join('')}</tbody></table></div>`   // Geräte: Spalten wie Anlagentechnik › Geräteaufstellung (Kategorie, Typ …)
-      : L.length ? `<div class="tabelle-rahmen"><table class="liste eng" data-liste="${k}"><thead><tr><th>${esc((FL.find(f => f[0] === haupt) || FL[0])[1])}</th><th>Stand</th><th></th></tr></thead><tbody>${L.map(x => `<tr class="${x.bestand ? 'gesperrt' : ''}"><td>${esc(x[haupt] || x.bez || x.name || '–')}</td><td>${x.bestand ? '<span class="marke grau">Bestand</span>' : '<span class="marke gruen">neu</span>'}</td><td class="aktionen">${x.bestand ? '' : `<button class="b mini" data-a="iaListeBearb" data-l="${k}" data-id="${esc(x.id)}">Bearbeiten</button>`}</td></tr>`).join('')}</tbody></table></div>` : '<p class="leer">Noch keine Einträge.</p>'}`;
+      : L.length ? `<div class="tabelle-rahmen"><table class="liste eng" data-liste="${k}"><thead><tr><th>${esc((FL.find(f => f[0] === haupt) || FL[0])[1])}</th><th>Stand</th><th></th></tr></thead><tbody>${L.map(x => `<tr class="${x.bestand ? 'gesperrt' : ''}"><td>${esc(x[haupt] || x.bez || x.name || '–')}${x.modul ? ` <small class="mut">an Modul ${esc(modulAdresse(x.modul))}</small>` : ''}</td><td>${x.bestand ? '<span class="marke grau">Bestand</span>' : '<span class="marke gruen">neu</span>'}</td><td class="aktionen">${x.bestand ? '' : `<button class="b mini" data-a="iaListeBearb" data-l="${k}" data-id="${esc(x.id)}">Bearbeiten</button>`}</td></tr>`).join('')}</tbody></table></div>` : '<p class="leer">Noch keine Einträge.</p>'}`;
   }
 }
 /** Geräte für die Zuordnung zu Bereichen: Bestand der Anlage plus Einträge im Entwurf */
@@ -162,11 +163,11 @@ async function bereichDialog(id, eltern = '') {
   }
   if (ok) UI.neuZeichnen();
 }
-async function listeDialog(liste, id, el = null) {
+async function listeDialog(liste, id, el = null, vor = {}) {   // vor: Vorbelegung eines neuen Eintrags (z. B. modul beim Netzteil aus der Ringliste)
   if (liste === 'bereiche') return bereichDialog(id, el?.dataset?.eltern || '');
   const p = hol(PID), a = hol(p.anlage), def = entwurfListen(a).find(x => x[0] === liste), feld = `el_${liste}_${id || ''}`;
-  const alt = id ? p[feld] || {} : {};
-  const ok = await dialog(`${def[1]} – ${id ? 'Eintrag im Entwurf bearbeiten' : 'neu im Entwurf'}`, `<div class="raster">${felder(def[2], alt)}</div>`, {
+  const alt = id ? p[feld] || {} : vor;
+  const ok = await dialog(`${def[1]} – ${id ? 'Eintrag im Entwurf bearbeiten' : 'neu im Entwurf'}`, `${liste === 'netz' && alt.modul ? `<p class="mut" id="nt-modul">an Modul ${esc(modulAdresse(alt.modul))}</p>` : ''}<div class="raster">${felder(def[2], alt)}</div>`, {
     knoepfe: `${id ? '<button class="b gefahr" value="weg">Entfernen</button>' : ''}<button type="button" class="b" data-zu>Abbrechen</button><button class="b primaer" value="ok">Speichern</button>`,
     beiOk: d => { pflicht(d); const x = liste === 'geraeteliste' ? geraetLesen(lesen(d)) : lesen(d), nid = id || (liste[0] + Date.now().toString(36));
       // Liste vom 14.12.2026 (D4): Gerät mit Haken „als Steuergruppe anlegen“ → sofort Steuergruppe im Entwurf, sofern es den Namen nicht schon gibt
@@ -177,6 +178,7 @@ async function listeDialog(liste, id, el = null) {
   if (ok) UI.neuZeichnen();
 }
 A.iaListeNeu = el => listeDialog(el.dataset.l, '', el);
+A.rlNetzteil = el => listeDialog('netz', '', null, { modul: modulRef(el.dataset.feld, el.dataset.adresse) });   // „＋ Netzteil“ an einem Modul der Ringliste (Liste 14.12.2026, E5)
 A.iaListeBearb = el => listeDialog(el.dataset.l, el.dataset.id);
 
 // ---------------------------------------------------------------- Vorschlag aus dem Import (Liste 14.12.2026, Task E4)
