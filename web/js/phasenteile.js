@@ -10,6 +10,7 @@ import * as CL from './checklisten.js';
 import * as TB from './tab.js';
 import * as PE from './planeditor.js';
 import * as AB from './auftragsbuch.js';
+import { zeitenFuer } from './vorortui.js';
 
 let PH_ = null;
 let PLAENE = () => [];   // Pläne des Auftrags (planeditor.js wird beim Zeichnen nachgeladen)   // aktuelle Phase { id, quelle, art, anlage }
@@ -42,7 +43,7 @@ const TEILE = {
         return TT.length || AA.length ? `<ul class="schlicht">${TT.map(t => `<li>📅 ${de(t.datum)}${t.zeit ? ' ' + esc(t.zeit) : ''} · ${esc(t.art || '')}${t.notiz ? ` <small class="mut">${esc(t.notiz)}</small>` : ''}</li>`).join('')}${AA.map(x => `<li>☐ ${esc(x.titel)}${x.frist ? ` <small class="${x.frist < heute() ? 'rot' : 'mut'}">bis ${de(x.frist)}</small>` : ''}</li>`).join('')}</ul>${offen.length > 5 ? `<p class="klein"><a href="#/auftrag/${esc(au.id)}/phase-${esc(ph.id)}/aufgaben">alle ${offen.length} Aufgaben</a></p>` : ''}` : '<p class="leer">Nichts geplant.</p>'; })()}</div>
       ${(() => { const PL = PLAENE(au); return PL.length ? `<div class="karte" id="ph-plaene"><h3>Pläne mit den Ebenen dieser Phase</h3><ul class="schlicht">${PL.map(p => `<li><a href="#/plan/${esc(p.id)}?vorgang=${esc(ph.id)}&zurueck=${encodeURIComponent('#/auftrag/' + au.id + '/phase-' + ph.id)}">${esc(p.name)}</a></li>`).join('')}</ul></div>` : ''; })()}`;
   },
-  zeiten(d, au, ph) { d.innerHTML = ''; AB.phasenBuch(d, au.id, ph.id, [0]); if (!darf()) nurLesen(d); },
+  zeiten(d, au, ph) { d.innerHTML = zeitenFuer('auftrag', au.id); AB.phasenBuch(d, au.id, ph.id, [0]); if (!darf()) nurLesen(d); },
   material(d, au, ph) { d.innerHTML = ''; AB.phasenBuch(d, au.id, ph.id, [1, 2]); if (!darf()) nurLesen(d); },
   async dokumente(d, au, ph) {
     d.innerHTML = `<div class="karte" id="ph-dokumente"><div class="titelzeile"><h3>Dokumente</h3>${darf() ? `<div class="knopfreihe"><select id="ph-kat"></select><label class="b klein">＋ Datei<input type="file" id="ph-datei" hidden data-c="phDatei"></label></div>` : ''}</div><div id="ph-dokliste"><p class="mut">Lade …</p></div></div>`;
