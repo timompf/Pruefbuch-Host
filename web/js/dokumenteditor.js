@@ -137,7 +137,7 @@ A.dkBsb = async el => {
   // Liste vom 14.12.2026 (D4): nur die erfasste Feuerwehrperipherie – Geräte des Entwurfs (Bestand + neu) bzw. der Anlage; ohne Geräte keine Vorgabekette
   // Altgeräte ohne Kategorie: kat/unterart aus Typliste bzw. Namen (Abschluss-Review 15.12.2026), nur für dieses Bild
   const fwp = F.fwpAbleiten(p ? listeEntwurf(p, 'geraeteliste', a) : a.geraeteliste || []);
-  const id = M.bsbErzeugen(a, p, c.kopf, art, { ...o, teilnehmer: rd.T, entwurf: c.entwurf, fwp }); location.hash = dokLink(id);
+  const id = M.bsbErzeugen(a, p, c.kopf, art, { ...o, teilnehmer: rd.T, entwurf: c.entwurf, fwp, netz: p ? listeEntwurf(p, 'netz', a) : a.netz || [] }); location.hash = dokLink(id);
 };
 A.dkPdfAnsehen = async el => { const u = await dateiUrl(el.dataset.id); if (u) window.open(u, '_blank'); };
 
