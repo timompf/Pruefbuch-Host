@@ -27,6 +27,7 @@ sauber(B.bildAusAnlage(A, [T(1), T(2)], { fibs: 'einzeln', cat7: true, pa: true 
 { const fw = u => ({ kat: 'fwp', unterart: u, bez: u });
   sauber(B.bildAusAnlage(A, [T(1), T(2)], { fwp: [fw('FSD'), fw('SDA')] }), 'nur FSD und Adapter');
   sauber(B.bildAusAnlage(A, [T(1), T(2)], { fwp: [fw('FSD'), fw('FSD-Heizung'), fw('ÜE')], cat7: true }), 'FSD mit Heizung ohne Adapter, ÜE, Netzwerk');
+  sauber(B.bildAusAnlage(A, [T(1), T(2)], { fwp: ['FAT', 'FBF', 'ÜE', 'SDA', 'FSD', 'FSD-Heizung', 'FSE', 'FGB', 'Laufkartendepot'].map(fw), pa: true }), 'alle Unterarten mit FGB und Laufkartendepot');
   const L0 = sauber(B.bildAusAnlage(A, [T(1), T(2)], { fwp: [], pa: true }), 'ohne Feuerwehrperipherie'); t(L0.length === 1 && L0[0].svg.includes('BMZ 1'), 'ohne Feuerwehrperipherie: Blatt Allgemein mit Zentrale'); }
 // Foto „Blockschaltbild – Leitungen“: zweites Kabel von der Unterverteilung zur FSD-Heizung
 {

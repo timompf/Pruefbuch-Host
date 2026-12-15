@@ -98,5 +98,14 @@ const tk = kat => K.typen.find(x => x.kat === kat)?.typ;
 const rg = G.geraeteverzeichnis({ geraete: [{ bez: 'Sonst', typ: 'gibtsnicht' }, { bez: 'N', typ: tk('netzteil') }, { bez: 'S', typ: tk('signalgeber') }, { bez: 'Mod', typ: tk('modul') }, { bez: 'So', typ: tk('sonder') }, { bez: 'FBF', typ: tk('fwp') }, { bez: 'Z', typ: tk('zentrale') }], katalog: K });
 t(rg.map(z => z[1]).join() === 'Z,FBF,So,Mod,S,N,Sonst', 'D2: Sortierung Zentrale, FWP, Sonder, Modul, Signalgeber, Netzteil, Sonstige', rg.map(z => z[1]));
 
+// Task D4 (Fix): Steuergruppe aus einem Gerät mit Haken, ÜE aus einem Gerät fwp/ÜE
+{ const V = [{ gruppe: 'Lüftung' }, { gruppe: ' Klappe NORD ' }];
+  const s1 = G.steuerAusGeraet({ kat: 'modul', bez: ' Steuerung Aufzug ', anz: '2', alsSteuer: true }, V);
+  t(s1 && s1.gruppe === 'Steuerung Aufzug' && s1.art === 'Sonstiges' && s1.anz === '2' && !('id' in s1), 'Steuergruppe aus Gerät: Bezeichnung, Sonstiges, Anzahl (ohne id)', s1);
+  const s2 = G.steuerAusGeraet({ kat: 'modul', bez: 'Neu', anz: '', alsSteuer: true }, V);
+  t(s2 && !('anz' in s2), 'leere Anzahl: Feld anz fehlt', s2);
+  t(G.steuerAusGeraet({ bez: 'LÜFTUNG  ', alsSteuer: true }, V) === null && G.steuerAusGeraet({ bez: 'klappe nord', alsSteuer: true }, V) === null, 'Name schon vorhanden (Groß-/Kleinschreibung, Leerzeichen egal): keine Steuergruppe');
+  t(G.steuerAusGeraet({ bez: 'X', alsSteuer: false }, V) === null && G.steuerAusGeraet({ bez: '  ', alsSteuer: true }, V) === null && G.steuerAusGeraet(null, V) === null, 'ohne Haken bzw. ohne Bezeichnung: keine Steuergruppe');
+  t(G.istUeGeraet({ kat: 'fwp', unterart: 'ÜE' }) && !G.istUeGeraet({ kat: 'fwp', unterart: 'FSD' }) && !G.istUeGeraet({ kat: 'modul', unterart: 'ÜE' }) && !G.istUeGeraet(null), 'ÜE-Gerät erkannt (nur fwp/ÜE)'); }
 console.log(`geraete: ${ok} ok, ${nok} Fehler`);
 if (nok) process.exit(1);

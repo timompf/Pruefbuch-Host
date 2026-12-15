@@ -1,5 +1,5 @@
 """Browsertest – Geräte mit Typ (Liste vom 14.12.2026, Paket D): in der IBN und in der Anlagentechnik.
-Aufruf: python tests/browser_geraete.py [anlegen|weitergabe]   (Teile steuervorschlag, modulnetz folgen mit E)"""
+Aufruf: python tests/browser_geraete.py [anlegen|weitergabe|technik]   (Teile steuervorschlag, modulnetz folgen mit E)"""
 import sys, os
 from playwright.sync_api import sync_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -14,7 +14,7 @@ A2 = {"objekt": "o1", "typ": "BMA", "name": "BMZ Lager", "anr": "4712", "herstel
       "gruppen": [{"id": "g1", "mg": 1, "typ": "auto", "art": "ORM", "text": "Lager", "ring": "1", "melder": [{"nr": 1}, {"nr": 2}]}],
       "steuer": [{"id": "st1", "gruppe": "Lüftung", "art": "Lüftung"}]}
 U = aufbauen(anlage={"geraeteliste": [{"id": "galt", "anz": "1", "bez": "Altgerät <b>fett</b>", "hersteller": "Esser", "typ": "X-1"}]},
-             weitere=[{"id": "a2", "art": "anlage", "basis": 0, "felder": A2}])
+             weitere=[{"id": "a2", "art": "anlage", "basis": 0, "felder": A2}, {"id": "a3", "art": "anlage", "basis": 0, "felder": {**A2, "name": "BMZ Werkstatt", "anr": "4713"}}])
 sichtbar = lambda pg, sel: pg.evaluate("s => { const e = document.querySelector(s); const l = e && e.closest('label'); return !!e && !!l && !l.hidden && l.offsetParent !== null; }", sel)
 optionen = lambda pg, sel: pg.evaluate("s => [...document.querySelectorAll(s + ' option')].map(o => [o.parentElement.tagName === 'OPTGROUP' ? o.parentElement.label : '', o.value, o.textContent])", sel)
 eintraege = lambda pg, pid, liste: [v for k, v in hol(pg, pid).items() if k.startswith("el_%s_" % liste) and v and not v.get("weg")]
@@ -129,10 +129,22 @@ try:
             G = {"gue": {"kat": "fwp", "unterart": "ÜE", "hersteller": "Hekatron", "typ": "", "bez": "Übertragungseinrichtung", "anz": "1"},
                  "gfsd": {"kat": "fwp", "unterart": "FSD", "hersteller": "KRUSE", "typ": "FSD basic PZ", "bez": "Schlüsseldepot", "anz": "1"},
                  "gsda": {"kat": "fwp", "unterart": "SDA", "hersteller": "KRUSE", "typ": "", "bez": "FSD-Adapter", "anz": "1"},
-                 "gm1": {"kat": "modul", "hersteller": "Hekatron", "typ": "", "bez": "Steuerung Aufzug <i>", "anz": "2", "alsSteuer": True},
-                 "gm2": {"kat": "modul", "hersteller": "Hekatron", "typ": "", "bez": "lüftung ", "anz": "1", "alsSteuer": True},
                  "gm3": {"kat": "modul", "hersteller": "Hekatron", "typ": "", "bez": "Koppler ohne Haken", "anz": "1", "alsSteuer": False}}
             speichere(pg, "pruefung", pid, {"el_geraeteliste_%s" % k: {**v, "id": k} for k, v in G.items()})
+            # Module mit Haken „als Steuergruppe anlegen“ über den Dialog: die Steuergruppe steht sofort im Entwurf (Spec D)
+            def modul(bez, anz, haken=True):
+                pg.goto(U.host + "/#/ibn/" + pid); pg.click('[data-reiter="anlage"]'); pg.click('#ia-reiter [data-r="geraeteliste"]')
+                pg.click('[data-a="iaListeNeu"][data-l="geraeteliste"]'); pg.wait_for_selector("dialog[open] #f-kat")
+                pg.select_option("dialog[open] #f-kat", "modul"); pg.fill("dialog[open] #f-bez", bez); pg.fill("dialog[open] #f-anz", anz)
+                if haken: pg.check("dialog[open] #f-alsSteuer")
+                ok(pg); warte(pg, "!document.querySelector('dialog[open]')")
+            modul("Steuerung Aufzug <i>", "2"); modul("lüftung ", "1"); modul(" STEUERUNG aufzug <i>", ""); modul("Klappe Nord", "")
+            es = eintraege(pg, pid, "steuer")
+            L.pruefe(sorted(x["gruppe"] for x in es) == ["Klappe Nord", "Steuerung Aufzug <i>"], "Haken: je Bezeichnung eine Steuergruppe im Entwurf, keine Dublette zu Bestand („Lüftung“) oder Entwurf", es)
+            sa = [x for x in es if x["gruppe"] == "Steuerung Aufzug <i>"][0]; kn = [x for x in es if x["gruppe"] == "Klappe Nord"][0]
+            L.pruefe(sa["art"] == "Sonstiges" and str(sa.get("anz")) == "2" and "anz" not in kn and sa.get("id"), "Steuergruppe im Entwurf: Art Sonstiges, Anzahl übernommen, ohne Anzahl kein Feld anz", es)
+            pg.click('#ia-reiter [data-r="steuer"]'); pg.wait_for_selector('table[data-liste="steuer"]')
+            L.pruefe("Steuerung Aufzug <i>" in pg.inner_text('table[data-liste="steuer"]') and "Klappe Nord" in pg.inner_text('table[data-liste="steuer"]'), "Steuergruppe steht sofort in der Liste Steuergruppen der IBN (maskiert)")
             pg.goto(U.host + "/#/ibn/" + pid); pg.click('[data-reiter="dokumentation"]'); pg.click('#dk-bsb [data-art="zentrale"]'); pg.wait_for_selector("dialog[open] #bo-cat7"); ok(pg)
             warte(pg, "location.hash.startsWith('#/dokument/') && !location.hash.includes('%s')" % d1); d2 = pg.evaluate("location.hash.split('/')[2]"); pg.wait_for_selector("#bsb-editor")
             n2 = hol(pg, d2)
@@ -146,10 +158,26 @@ try:
             L.pruefe(a2.get("ue") is True, "Abschluss mit ÜE-Gerät: Anlage hat ue = true", a2.get("ue"))
             neu = [x for x in st if x.get("gruppe") == "Steuerung Aufzug <i>"]
             L.pruefe(len(neu) == 1 and neu[0]["art"] == "Sonstiges" and str(neu[0].get("anz")) == "2" and neu[0].get("id"), "Modul mit Haken: Steuergruppe (Bezeichnung, Sonstiges, Anzahl)", st)
-            L.pruefe(len([x for x in st if x["gruppe"].strip().lower() == "lüftung"]) == 1 and not any(x["gruppe"] == "Koppler ohne Haken" for x in st) and len(st) == 2, "vorhandene Steuergruppe nicht doppelt, Modul ohne Haken keine Steuergruppe", st)
+            L.pruefe(len([x for x in st if x["gruppe"].strip().lower() == "lüftung"]) == 1 and not any(x["gruppe"] == "Koppler ohne Haken" for x in st) and len(st) == 3, "Abschluss übernimmt die Entwurfs-Steuergruppen: vorhandene nicht doppelt, Modul ohne Haken keine Steuergruppe", st)
             L.pruefe(hol(pg, alt_id)["bild"] == alt_json[0] and hol(pg, alt_id)["bloecke"] == alt_json[1], "gespeichertes Blockschaltbild nach allem unverändert")
             pg.goto(U.host + "/#/anlage/a2/technik/steuer"); pg.wait_for_selector("#haupt table.liste")
             L.pruefe("Steuerung Aufzug <i>" in pg.inner_text("#haupt table.liste"), "Steuergruppe in der Anlagentechnik, maskiert")
+        if teil("technik"):
+            # Anlagentechnik › Geräteaufstellung (ohne IBN): ÜE-Gerät setzt ue, Haken legt eine Steuergruppe der Anlage an
+            def geraet(kat, bez, unterart="", anz="", haken=False):
+                pg.goto(U.host + "/#/anlage/a3/technik/geraeteliste"); pg.click('[data-a="glNeu"]'); pg.wait_for_selector("dialog[open] #f-kat")
+                pg.select_option("dialog[open] #f-kat", kat)
+                if unterart: pg.select_option("dialog[open] #f-unterart", unterart)
+                pg.fill("dialog[open] #f-bez", bez); pg.fill("dialog[open] #f-anz", anz)
+                if haken: pg.check("dialog[open] #f-alsSteuer")
+                ok(pg); warte(pg, "!document.querySelector('dialog[open]')")
+            pg.goto(U.host + "/#/anlage/a3"); pg.wait_for_selector("h1")
+            geraet("fwp", "Übertragungseinrichtung", "ÜE", "1")
+            L.pruefe(hol(pg, "a3").get("ue") is True, "Anlagentechnik: ÜE-Gerät setzt bei der BMA ue = true", hol(pg, "a3").get("ue"))
+            geraet("modul", "Koppler RWA", anz="3", haken=True); geraet("modul", "lüftung", haken=True); geraet("modul", "Koppler ohne Haken")
+            st = hol(pg, "a3").get("steuer", [])
+            L.pruefe(len(st) == 2 and st[1]["gruppe"] == "Koppler RWA" and st[1]["art"] == "Sonstiges" and str(st[1]["anz"]) == "3" and st[1].get("id") and st[1]["id"] != st[0]["id"], "Anlagentechnik: Haken legt eine Steuergruppe an (keine Dublette zu „Lüftung“, ohne Haken keine)", st)
+            L.pruefe(len(hol(pg, "a3").get("geraeteliste", [])) == 4, "alle Geräte in der Geräteaufstellung")
         L.pruefe(not pg.fehler, "keine Skriptfehler", pg.fehler)
         b.close()
 finally:

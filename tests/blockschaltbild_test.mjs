@@ -252,9 +252,12 @@ const BR = B.bedienteileBild({ bus: [{ name: 'ABF EG' }], ring: true }); t(BR.ka
   const b3 = B.bildAusAnlage(a, [T(1)], { fwp: [] });
   t(ids(b3).join() === '' && JSON.stringify(b3.hinweise) === JSON.stringify(['Keine Feuerwehrperipherie erfasst']) && b3.knoten.some(k => k.id === 'NETZ') && b3.ringe.length === 1, 'leere Feuerwehrperipherie: keine Standardkette, Hinweis am Bild, Zentrale, Versorgung und Ringe bleiben', b3.hinweise);
   const b4 = B.bildAusAnlage(a, [], { fwp: [fw('SDA'), fw('FSD-Heizung'), fw('FSE'), { kat: 'signalgeber', bez: 'Feuerwehr-Blitzleuchte', typ: 'BL 24' }, { kat: 'signalgeber', bez: 'Blitzleuchte Flur', typ: 'BL 24' }, { kat: 'modul', bez: 'Koppler', typ: 'X' }, fw('Laufkartendepot')] });
-  t(ids(b4).join() === 'FBL,FSDH,FSE,SDA' && hat(b4, 'FSDH', 'SDA') && hat(b4, 'BMZ', 'FSE') && hat(b4, 'BMZ', 'FBL'), 'FSD-Heizung am Adapter, FSE und Feuerwehr-Blitzleuchte (Signalgeber) an der Zentrale; andere Blitzleuchten und Module nicht', ids(b4));
+  t(ids(b4).join() === 'FBL,FSDH,FSE,LKD,SDA' && hat(b4, 'FSDH', 'SDA') && hat(b4, 'BMZ', 'FSE') && hat(b4, 'BMZ', 'FBL') && hat(b4, 'BMZ', 'LKD'), 'FSD-Heizung am Adapter, FSE, Laufkartendepot und Feuerwehr-Blitzleuchte (Signalgeber) an der Zentrale; andere Blitzleuchten und Module nicht', ids(b4));
   t(ids(B.bildAusAnlage(a, [], { fwp: [fw('FSD'), fw('FSD-Heizung')] })).join() === 'FSD,FSDH' && hat(B.bildAusAnlage(a, [], { fwp: [fw('FSD'), fw('FSD-Heizung')] }), 'FSD', 'BMZ'), 'FSD ohne Adapter direkt an der Zentrale');
-  t(JSON.stringify(B.bildAusAnlage(a, [], { fwp: [fw('Laufkartendepot')] }).hinweise) === '["Keine Feuerwehrperipherie erfasst"]', 'nur nicht gezeichnete Geräte (Laufkartendepot): Hinweis');
+  { const bf = B.bildAusAnlage(a, [], { fwp: [fw('FGB')] }), k = bf.knoten.find(x => x.id === 'FGB');
+    t(ids(bf).join() === 'FGB' && k.rolle === 'standard' && hat(bf, 'BMZ', 'FGB') && !bf.hinweise && B.blaetter(bf)[0].svg.includes('data-id="FGB"'), 'nur ein FGB erfasst: Knoten FGB (standard, an der BMZ, gezeichnet), kein Hinweis', bf.hinweise); }
+  t(!B.bildAusAnlage(a, [], { fwp: [{ kat: 'fwp', unterart: '', bez: 'Sonstiges FW-Gerät' }] }).hinweise, 'fwp-Gerät ohne zeichenbare Unterart: kein Hinweis');
+  t(JSON.stringify(B.bildAusAnlage(a, [], { fwp: [{ kat: 'modul', bez: 'Koppler' }, { kat: 'signalgeber', bez: 'Blitzleuchte Flur' }] }).hinweise) === '["Keine Feuerwehrperipherie erfasst"]', 'nur Module und Signalgeber ohne Feuerwehr-Blitzleuchte: Hinweis');
   const alt = B.bildAusAnlage(a, [T(1)], {});
   t(['FIBS', 'UE', 'SDA', 'FSD', 'FSDH', 'FSE', 'FBL'].every(id => alt.knoten.some(k => k.id === id)) && !alt.hinweise, 'ohne o.fwp (bisherige Aufrufer): Vorgabekette wie bisher, kein Hinweis');
   // Review Focus 4: ein gespeichertes Bild (Dokument) bleibt, nur Neuerzeugung ist betroffen
