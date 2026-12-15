@@ -396,7 +396,7 @@ table.liste.karten>tbody>tr:has(>td>input,>td>select){align-items:end}table.list
 .fehler:empty{display:none}
 ul.kontakte li a{overflow-wrap:anywhere}
 .kterm{overflow-wrap:anywhere}
-@media (min-width:701px) and (max-width:1250px){.kopf nav a{padding-left:8px;padding-right:8px}.kopf nav{gap:0}}
+@media (min-width:701px) and (max-width:1400px){.kopf nav a{padding-left:8px;padding-right:8px}.kopf nav{gap:0}}
 @media (min-width:701px) and (max-width:1300px){.kopf .wer small{display:none}}
 /* Version 1.5.5: Wartungsfelder je Intervall (1–4 Felder in einer Zelle), ganze Zeile der Übersicht anklickbar */
 td.qzelle{min-width:13rem;padding-top:6px;padding-bottom:6px}
@@ -422,6 +422,7 @@ table.k-ue td[data-l="Intervall"] small{white-space:nowrap}
   .menuefeld{position:fixed;inset:0;z-index:60;background:var(--grund);display:flex;flex-direction:column;justify-content:flex-end;gap:12px;padding:16px 12px max(16px,env(safe-area-inset-bottom))}
   .menuefeld .mf-kopf{margin-bottom:auto;padding:8px 4px;font-size:1.05rem}
   .menuefeld nav{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .menuefeld nav a:first-child{grid-column:1/-1}   /* „Mein Bereich“ (Startseite) über die ganze Breite: 9 Einträge ohne Lücke */
   .menuefeld nav a{display:flex;align-items:center;justify-content:center;min-height:3.5rem;border:1px solid var(--linie);border-radius:var(--radius);background:var(--flaeche);color:var(--text);text-decoration:none;font-weight:600;font-size:1.02rem}
   .menuefeld nav a.aktiv{border-color:var(--akzent);background:var(--akzent-h);color:var(--akzent)}
   .menuefeld .mf-fuss{display:grid;grid-template-columns:1fr 1fr;gap:8px}.menuefeld .mf-fuss .b{min-height:3rem;justify-content:center}
@@ -565,7 +566,8 @@ tr.gesperrt td{color:var(--mut)}
 .bsbflaeche .kante{cursor:pointer}.bsbflaeche .kante path{stroke-linecap:round}.bsbflaeche .kante:hover path.sicht{stroke-width:3.2}.bsbflaeche .geraet{cursor:pointer}.bsbflaeche .geraet:hover rect{stroke:#ff6f00}
 .dokeditor{display:grid;grid-template-columns:minmax(260px,1fr) 2fr;gap:12px}.dokblock{border:1px solid var(--linie);border-radius:6px;padding:6px;margin-bottom:6px}.dokblock textarea,.dokblock input{width:100%}
 .dokvorschau{min-height:70vh;width:100%}tr.markiert td{background:var(--akzent-h)}
-@media (max-width:820px){.dokeditor{grid-template-columns:1fr}}
+@media (max-width:820px){.dokeditor{grid-template-columns:minmax(0,1fr)}}
+.dokeditor>*{min-width:0}
 
 /* 1.9.0 Auftrag mit Phasen: eingebettete Seiten ohne eigenen Pfad */
 .auftragsseite #au-inhalt>.pfad,.phase-inhalt>.pfad{display:none}.phasenkopf h2{margin-top:0}
@@ -750,6 +752,9 @@ table.k-mg tr.gewaehlt>td{background:var(--akzent-h)}
 .mwchip.neu{border-color:var(--gruen);background:var(--gruen-h);color:var(--gruen)}.mwchip.weg{text-decoration:line-through;background:var(--rot-h);border-color:var(--rot);color:var(--rot)}
 .mw-neu,.gs-reihe{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}.mw-neu label,.gs-reihe label{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 fieldset.gs-reihe{margin-bottom:10px;flex-direction:row;justify-content:flex-start;align-items:center;text-align:left}fieldset.gs-reihe input,fieldset.gs-reihe select{width:auto}table.gs-tabelle input,table.gs-tabelle select{width:100%;min-width:0;box-sizing:border-box}table.gs-tabelle td:nth-child(1){width:5.5rem}table.gs-tabelle td:nth-child(2){width:5rem}table.gs-tabelle td:nth-child(6){width:2.6rem}
+/* Liste 14.12.2026 (A3): Löschen am rechten Rand, abgesetzt von „Bearbeiten“; Mail-Knöpfe antippbar */
+.mgl-weg{justify-content:flex-end}.mgl-name.weg,.mgl-weg{border-top:1px solid var(--linie);padding-top:8px}
+.b.mini.mailknopf{font-size:1.25rem;min-width:max(2.25rem,36px);min-height:max(2.25rem,36px)}
 @media (max-width:700px){.mgleiste{grid-template-columns:1fr;gap:4px}.mgl-name{margin-top:4px}}
 /* Rückmeldung 13.12.2026 (zweite Runde): Meldegruppen antippen statt eintippen, Rückfrage bei der Ablage, Revisionsnummer am Planstand */
 .gruppenwahl,.ih-melder,.ab-frage{display:flex;flex-direction:column;gap:8px}.gw-chips{display:flex;flex-wrap:wrap;gap:5px;max-height:11.5rem;overflow-y:auto}.gw-chips:empty{display:none}
@@ -951,6 +956,14 @@ dialog.planpopup{width:min(1500px,96vw);max-width:96vw}dialog.planpopup .dlg-inh
 .pg-tab .pg-gruppen th{text-align:center;font-size:.86rem;padding:5px 8px;border-bottom:1px solid var(--linie)}.pg-tab .pg-gruppen th.pg-p{background:color-mix(in srgb,var(--akzent) 12%,transparent)}
 .pg-tab:not(.karten) .pg-grenze{border-left:3px solid var(--linie)}.pg-tab th.pg-a{background:color-mix(in srgb,var(--linie) 22%,transparent)}
 .pg-tab .pg-gruppen th{position:static}
+.vo-zeiten tfoot td{background:var(--grund);border-top:2px solid var(--linie)}
+.vo-zeiten tr.fehlerhaft td{background:var(--rot-h)}
+/* Mein Bereich (#/mein, Liste 14.12.2026): Abschnitte als Karten, am PC zweispaltig, am Handy untereinander */
+.mein-raster{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:4px 14px;align-items:start}
+.mein-teil{min-width:0}.mein-teil[data-teil="vorgaenge"]{grid-column:1/-1}
+.mein-kopf{display:flex;align-items:center;justify-content:space-between;gap:8px}.mein-kopf h2{margin:4px 0}
+.mein-liste{list-style:none;margin:0;padding:0}.mein-liste li{padding:7px 0;border-top:1px solid var(--linie);overflow-wrap:anywhere}.mein-liste li:first-child{border-top:0}
+.mein-kunden{display:flex;flex-wrap:wrap;gap:4px 14px}.mein-kunden li{border-top:0;padding:3px 0}
 /* Vorschlag Steuergruppen und Geräte aus dem Import (Liste 14.12.2026, E4) */
 #sg-vorschlag .sg-liste{list-style:none;padding:0;margin:6px 0}
 #sg-vorschlag .sg-liste>li{border-top:1px solid var(--linie);padding:6px 0}

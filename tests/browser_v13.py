@@ -31,7 +31,7 @@ with sync_playwright() as p:
     pg = seite(ctx, "admin")
     pg.goto(URL)
     pg.fill("#f-name", "Anna Admin"); pg.fill("#f-login", "anna"); pg.fill("#f-passwort", "geheim123"); pg.click("text=Einrichten")
-    expect(pg.locator("h1", has_text="Kalender")).to_be_visible()
+    expect(pg.locator("h1", has_text="Mein Bereich")).to_be_visible()
     pg.goto(URL + "/#/einstellungen/uebernahme")
     with pg.expect_file_chooser() as fc: pg.click("text=Sicherung wählen …")
     fc.value.set_files(os.path.join(BSP, "pruefbuch_sicherung.json"))
@@ -141,7 +141,7 @@ with sync_playwright() as p:
     expect(pg.locator("h3", has_text="Offene Registrierungen")).to_be_visible()
     pg.locator('[data-a="rgFrei"]').click(); time.sleep(0.8)
     pg2.locator("form button.primaer").click()
-    expect(pg2.locator("h1", has_text="Kalender")).to_be_visible()
+    expect(pg2.locator("h1", has_text="Mein Bereich")).to_be_visible()
 
     # --- Rechte: Nina sieht nur zugewiesene Anlagen
     api("sync", {"aenderungen": [{"id": "a1", "art": "anlage", "basis": 0, "felder": {"techniker": "Nina Neu"}}]}, T)
