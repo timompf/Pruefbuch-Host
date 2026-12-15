@@ -14,6 +14,7 @@ import { plausWartung, plausNetz, plausHtml, plausStand, sidVon } from './plaus.
 import * as MP from './melderpruefung.js';
 import * as MX from './meldermatrix.js';
 import { inRev, revZeile, revKnopf, revFassungen, revSigFehlt, revAbschlussFelder, sigAlt, revName, revNr } from './revision.js';
+import { zeitenFuer, voKnopf, startenBeimAnlegen, vorgangBeenden } from './vorortui.js';
 
 let PID = '';
 const ART = () => F.listen().art;
@@ -54,7 +55,8 @@ export async function pruefungStarten(aid, art) {
     okText: 'Starten', beiOk: d => {
       pflicht(d); const x = lesen(d);
       if (F.laufende().some(p => p.anlage === aid)) throw new Error('Für diese Anlage läuft schon eine Prüfung.');
-      return speichere('pruefung', null, { anlage: aid, art: x.art, jahr: +x.jahr, quartal: +x.quartal, tage: [x.datum], datum: x.datum, techniker: [x.techniker], status: 'laufend', begonnen: jetztIso(), kopf: {}, punkte: {}, netz: {}, steuer: {}, geraete: {}, abgestellt: {}, termin: termin?.id || null });
+      const id = speichere('pruefung', null, { anlage: aid, art: x.art, jahr: +x.jahr, quartal: +x.quartal, tage: [x.datum], datum: x.datum, techniker: [x.techniker], status: 'laufend', begonnen: jetztIso(), kopf: {}, punkte: {}, netz: {}, steuer: {}, geraete: {}, abgestellt: {}, termin: termin?.id || null });
+      startenBeimAnlegen('pruefung', id, x.datum); return id;   // Vor-Ort-Eintrag (Spec C)
     }
   });
   if (ok) location.hash = `#/pruefung/${ok}/kopf`;
@@ -73,7 +75,7 @@ A.prVerwaistBeenden = async () => {
 };
 /** Knöpfe der laufenden Prüfung (Seite und Phasenkopf des Auftrags) */
 export function pruefungKnoepfe(p, kopf = false) { PID = p.id; const ab = F.darf(1) && !inRev(p);
-  return `<button class="b" data-a="prVorschau">Protokoll ansehen</button>${!ab ? '' : kopf ? '<details class="mehr punkte"><summary title="Weitere Aktionen">⋯</summary><div class="mehr-liste"><a href="#" data-a="prAbbrechen">Prüfung abbrechen</a></div></details>' : '<button class="b gefahr" data-a="prAbbrechen">Prüfung abbrechen</button>'}`; }
+  return `${kopf ? '' : voKnopf('pruefung', p.id)}<button class="b" data-a="prVorschau">Protokoll ansehen</button>${!ab ? '' : kopf ? '<details class="mehr punkte"><summary title="Weitere Aktionen">⋯</summary><div class="mehr-liste"><a href="#" data-a="prAbbrechen">Prüfung abbrechen</a></div></details>' : '<button class="b gefahr" data-a="prAbbrechen">Prüfung abbrechen</button>'}`; }
 export function pruefungAnsicht(el, id, schritt, { eingebettet = false, eigen = null } = {}) {   // eigen: Plan, Blockschaltbild oder Dokument im Rahmen der Wartung (Liste 13.12.2026)
   const p = hol(id); PID = id;
   if (!p) { el.innerHTML = '<h1>Prüfung nicht gefunden</h1>'; return; }
@@ -145,6 +147,7 @@ function kopf(c, p, a) {
   const k = p.kopf || {};
   c.innerHTML = `<h2>Kopfdaten</h2><div class="raster karte" id="kopff">${felder([['art', 'Art', 'wahl', { werte: ART(), pflicht: true }], ['jahr', 'Vertragsjahr', 'zahl'], ['quartal', 'Quartal dieser Arbeit', 'wahl', { werte: ['1', '2', '3', '4'] }]], { art: p.art, jahr: p.jahr, quartal: String(p.quartal) }, 'pk-')}
     <fieldset class="feld breit"><legend>Wartungstage</legend><div id="tage">${(p.tage || []).map((t, i) => `<span class="tag"><input type="date" value="${t}" data-c="prTag" data-i="${i}" aria-label="Wartungstag ${i + 1}">${i ? `<button class="b mini" data-a="prTagWeg" data-i="${i}" aria-label="Tag entfernen">×</button>` : ''}</span>`).join('')}<button class="b mini" data-a="prTagNeu">＋ Tag</button></div></fieldset>
+    <div class="feld breit">${zeitenFuer('pruefung', p.id)}</div>
     <label class="feld breit"><span>Techniker (vollständige Namen, je Zeile einer)</span><textarea rows="2" data-c="prTechniker">${esc((p.techniker || []).join('\n'))}</textarea></label>
     ${felder([['gruppen', 'Abgeschaltete Gruppen zu Wartungsbeginn', 'text', { platz: 'keine' }], ['zaehler', 'Alarmzähler', 'text']], k, 'kf-')}</div>
     <p class="mut klein">Bei einer Inspektion werden reine Wartungspunkte ausgeblendet; ohne Notstromversorgung entfallen die Akkupunkte.</p>
@@ -505,7 +508,7 @@ A.prAbbrechen = async () => {
   const g = await dialog('Prüfung abbrechen', `<p>Die Prüfung wird mit ihrem Stand als „abgebrochen“ aufbewahrt, zählt aber nicht für Quartal und Prüfzyklus und lässt sich nicht fortsetzen. In dieser Prüfung aufgenommene Mängel bleiben bestehen.</p>
     ${F.ueDa(hol(p.anlage)) && !p.ue?.ohne && (p.ueab || []).some(z => !z.an) ? '<p class="hinweis">Die ÜE ist noch abgemeldet – bitte wieder anmelden.</p>' : ''}${felder([['grund', 'Grund (freiwillig)', 'text']])}`, { okText: 'Prüfung abbrechen', beiOk: d => lesen(d).grund || '–' });
   if (!g) return;
-  speichere('pruefung', PID, { status: 'abgebrochen', abgebrochen: { grund: g, zeit: jetztIso(), von: S.benutzer.name } });
+  speichere('pruefung', PID, { status: 'abgebrochen', abgebrochen: { grund: g, zeit: jetztIso(), von: S.benutzer.name } }); vorgangBeenden('pruefung', PID);
   location.hash = p.auftrag ? `#/auftrag/${p.auftrag}/phase-${p.id}` : `#/anlage/${p.anlage}/pruefungen`;   // im Auftrag bleiben
 };
 A.prAbschliessen = async () => {
@@ -548,6 +551,7 @@ A.prAbschliessen = async () => {
   if (inRev(p)) { const U = { ...(p.unterschriften || {}) }; for (const r of Object.keys(U)) if (sigAlt(p, U[r])) delete U[r]; revF.unterschriften = U; }   // Unterschriften der früheren Fassung gelten nicht für die neue
   speichere('pruefung', p.id, { ...revF, punkte: { ...fehlend, ...(p.punkte || {}) }, status: 'abgeschlossen', abgeschlossen: jetztIso(), datum, neueMaengel: [...(inRev(p) ? p.neueMaengel || [] : []), ...neu], plaus: plausEnde, hinweise: hw, zusatz: zusatzEnde, abgleich: ab ? { zahl: ab.zahl, ereignisse: ab.ereignisse } : null, bloeckeListe: F.bloecke(a, p.art).map(b => ({ titel: b.titel, punkte: b.punkte.map(x => ({ id: x.id, n: x.n })) })) });
   speichere('pruefung', p.id, { protokoll: pruefungHtml(hol(p.id)) });     // unveränderliche Fassung des Protokolls
+  vorgangBeenden('pruefung', p.id);   // offenen Vor-Ort-Eintrag von heute schließen (Spec C)
   if (p.termin && hol(p.termin)) speichere('termin', p.termin, { erledigt: true });
   for (const t of F.quartalsTermine(a.id, p.jahr, p.quartal)) speichere('termin', t.id, { erledigt: true });
   toast('Prüfung abgeschlossen.' + (neu.length ? ` ${mehrzahl(neu.length, 'Mangel', 'Mängel')} angelegt.` : ''));
@@ -564,6 +568,7 @@ function abgeschlossenAnsicht(el, p, a, eingebettet = false) {
     ${revFassungen('pruefung', p)}
     ${p.storno ? `<p class="hinweis">Storniert am ${de(p.storno.datum)} von ${esc(p.storno.von)}: ${esc(p.storno.grund)}</p>` : ''}
     ${p.status === 'abgebrochen' ? `<p class="hinweis">Abgebrochen am ${de(p.abgebrochen?.zeit)} von ${esc(p.abgebrochen?.von || '')}: ${esc(p.abgebrochen?.grund || '')}. Der Stand ist nur zur Ansicht und zählt nicht.</p>` : ''}
+    ${eingebettet ? '' : zeitenFuer('pruefung', p.id, true)}
     <iframe class="protokoll" title="Protokoll" sandbox="allow-same-origin"></iframe>`;
   $('iframe.protokoll').srcdoc = p.protokoll || pruefungHtml(p);
 }

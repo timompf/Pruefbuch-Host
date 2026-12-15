@@ -16,7 +16,7 @@ with sync_playwright() as p:
     # Einrichtung
     pg.fill("#f-name", "Erika Muster"); pg.fill("#f-login", "admin"); pg.fill("#f-passwort", "geheim123")
     pg.click("text=Einrichten")
-    expect(pg.locator("h1", has_text="Kalender")).to_be_visible()
+    expect(pg.locator("h1", has_text="Mein Bereich")).to_be_visible()
     # Kunde / Anlage
     pg.goto(URL + "/#/"); pg.click("text=＋ Neuer Kunde / neue Anlage")
     d = pg.locator("dialog[open]")
