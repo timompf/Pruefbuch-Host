@@ -5,6 +5,10 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Importe und Steuergruppen (Branch `feature/import-steuergruppen`)
+- **Netzteil an einem Modul:** In der Ringliste (`web/js/bsbeditor.js`, Inbetriebnahme › Anlage › Ringe) hat jedes Modul und jede Steuerung die Schaltfläche „＋ Netzteil“. Sie öffnet den Netzteil-Dialog (`web/js/ibnanlage.js`); das Netzteil merkt sich das Modul im Feld `modul` (`<Ringliste>#<Adresse>`). Die Ringzeile trägt danach die Marke „Netzteil“, die Netzteilliste (`web/js/anlage.js`, `web/js/ibnanlage.js`) zeigt „an Modul <Adresse>“.
+- **Blockschaltbild** (`web/js/blockschaltbild.js`, `web/js/dokumenteditor.js`): Ein Netzteil mit `modul` wird im Ringblatt als Kasten am Modul gezeichnet (Kante Netzteil → Modul, nicht zum Ring oder zur Zentrale). Netzteile ohne `modul` und alle bestehenden Bilder bleiben unverändert.
+
 ### Gerätetypen und Geräteverzeichnis (Branch `feature/geraete-typen`)
 Grundlage: Liste vom 14.12.2026, Paket D (Entwurf `docs/superpowers/specs/2026-12-14-liste-14-12-design.md`).
 
