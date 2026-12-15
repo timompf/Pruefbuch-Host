@@ -127,7 +127,9 @@ A.dkBsb = async el => {
   if (art === 'zentrale') { o = await dialog('Blockschaltbild Zentrale/Peripherie', felder([['fibs', 'FAT, FBF und Prüfmelder', 'wahl', { werte: [['gruppe', 'als Gruppe FIBS'], ['einzeln', 'als einzelne Geräte']], pflicht: true }], ['cat7', 'Netzwerkleitung (Cat. 7)', 'check'], ['pa', 'Potentialausgleich', 'check']], { fibs: 'gruppe' }, 'bo-'), { okText: 'Erzeugen', beiOk: d => lesen(d) }); if (!o) return; }
   // Ringe, Netzwerk und Bedienteile entstehen ohne Rückfrage (Liste 12.12.2026) und werden im Editor angepasst
   const rd = ringDaten(a, p, p ? c.entwurf : null);
-  const id = M.bsbErzeugen(a, p, c.kopf, art, { ...o, teilnehmer: rd.T, entwurf: c.entwurf }); location.hash = `#/dokument/${id}`;
+  // Liste vom 14.12.2026 (D4): nur die erfasste Feuerwehrperipherie – Geräte des Entwurfs (Bestand + neu) bzw. der Anlage; ohne Geräte keine Vorgabekette
+  const fwp = p ? listeEntwurf(p, 'geraeteliste', a) : a.geraeteliste || [];
+  const id = M.bsbErzeugen(a, p, c.kopf, art, { ...o, teilnehmer: rd.T, entwurf: c.entwurf, fwp }); location.hash = `#/dokument/${id}`;
 };
 A.dkPdfAnsehen = async el => { const u = await dateiUrl(el.dataset.id); if (u) window.open(u, '_blank'); };
 

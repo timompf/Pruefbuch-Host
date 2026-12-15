@@ -182,6 +182,17 @@ export function listenUebernahme(p, a) {
     if (k.startsWith('s') && k !== 'steuer') { out.geraete = out.geraete || { ...(a.geraete || {}) }; const sid = k.slice(1); out.geraete[sid] = [...(out.geraete[sid] || []), ...neu.filter(x => !(out.geraete[sid] || []).some(y => y.id === x.id))]; }
     else out[k] = [...(a[k] || []), ...neu.filter(x => !(a[k] || []).some(y => y.id === x.id))];
   }
+  // Liste vom 14.12.2026 (D4): ein Gerät Feuerwehrperipherie/ÜE setzt bei der BMA die ÜE (Prüfpunkte erscheinen); neue Geräte mit Haken
+  // „als Steuergruppe anlegen“ ergeben je eine Steuergruppe (Bezeichnung, „Sonstiges“, Anzahl), sofern es keine mit gleicher Bezeichnung gibt
+  const G = listeEntwurf(p, 'geraeteliste', a);
+  if (a.typ === 'BMA' && a.ue !== true && G.some(g => g.kat === 'fwp' && ['ÜE', 'UE'].includes(String(g.unterart || '').trim()))) out.ue = true;
+  if (F.typInfo(a.typ).steuer) {
+    const st = out.steuer || a.steuer || [], schl = x => String(x ?? '').trim().toLowerCase(), da = new Set(st.map(x => schl(x.gruppe))), neu = [];
+    for (const g of G) if (g.entwurf && g.alsSteuer && schl(g.bez) && !da.has(schl(g.bez))) {   // nur in dieser IBN erfasste Geräte; gelöschte Steuergruppen kommen nicht wieder
+      da.add(schl(g.bez)); neu.push({ id: 's' + Date.now().toString(36) + neu.length, gruppe: String(g.bez).trim(), art: 'Sonstiges', anz: g.anz ?? '' });
+    }
+    if (neu.length) out.steuer = [...st, ...neu];
+  }
   return out;
 }
 export const entwurfGruppen = (p, a = hol(p.anlage)) => Object.values(entwurfVon(p, a).gruppen).sort((x, y) => x.mg - y.mg).map(g => ({ ...g, melder: Object.values(g.melder || {}).filter(m => m.status !== 'entfaellt').sort((x, y) => x.nr - y.nr) }));

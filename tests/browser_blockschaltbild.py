@@ -7,7 +7,7 @@ Ein-/Ausgänge an der Zentrale, weitere Zentrale und Ringzuordnung von Hand, Abs
 Aufruf: python tests/browser_blockschaltbild.py"""
 import os, sys, re
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from ibn_helfer import warte, Lauf, aufbauen, browser, hol, liste, ok, ibn_starten, sync_playwright, expect, HIER
+from ibn_helfer import warte, Lauf, aufbauen, browser, hol, liste, ok, ibn_starten, sync_playwright, expect, HIER, speichere
 
 L = Lauf("Blockschaltbild")
 U = aufbauen()
@@ -27,7 +27,8 @@ try:
         pg.locator('#ringliste details[data-feld="tn_1_1"] summary').click()
         pg.locator('#ringliste details[data-feld="tn_1_1"] [data-a="rlStapeln"]').first.click(); pg.wait_for_timeout(200)
         L.pruefe(len(hol(pg, pid)["tn_1_1"]) == 73 and hol(pg, pid)["tn_1_1"][0].get("stapel"), "Stapeln nur auf Klick (zwei Teilnehmer an einer Position)")
-        # Blockschaltbild erzeugen
+        # Blockschaltbild erzeugen – seit der Liste vom 14.12.2026 nur mit der erfassten Feuerwehrperipherie (hier ein FSD im Entwurf)
+        speichere(pg, "pruefung", pid, {"el_geraeteliste_gfsd": {"id": "gfsd", "kat": "fwp", "unterart": "FSD", "bez": "Schlüsseldepot", "anz": "1"}})
         pg.click('[data-reiter="dokumentation"]'); pg.click('#dk-bsb [data-art="zentrale"]'); pg.wait_for_selector("dialog[open] #bo-cat7")
         L.pruefe(pg.locator("dialog[open] #bo-fibs").count() == 1 and pg.input_value("dialog[open] #bo-fibs") == "gruppe" and pg.locator('dialog[open] #bo-fibs option[value="einzeln"]').count() == 1, "Erzeugen: FIBS wahlweise als Gruppe oder einzeln (Rückmeldung 11.12.)"); ok(pg)
         warte(pg, "location.hash.startsWith('#/dokument/')"); zid = pg.evaluate("location.hash.split('/')[2]"); pg.wait_for_selector("#bsb-svg svg")
