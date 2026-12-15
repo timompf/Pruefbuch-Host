@@ -205,7 +205,7 @@ def test_nf_export():
          "Ring 1/ Melder Adr: 1\tMULTI\tFlur\t1\t1\tTesthaus EG",
          "Ring 1/ Modul Adr.: 5\tSteuer\tKlappe OG\t120\t1\tSteuergruppe",
          "Ring 2/ Modul Adr.: 7\tAKUSTIK\tsteu. 101 SIR. 1. OG Raum 7\t101\t1\tSirenen",
-         "Ring 2/ Modul Adr.:  8\tÜBW\tSprinkler\t98\t1\tÜberwachung",
+         "Ring 2/ Modul Adr.:  8\tÜBW\tSprühwasser Halle 2\t98\t1\tÜberwachung",
          "Ring 2/ Modul Adr.: 9\tISOLATOR\tiso\t5\t1\tx"]
     P = I.notifier_export("\n".join(z))
     pruefe("NF-Export: 1 Melderzeile", len(P["rows"]) == 2 and P["rows"][1][:3] == ["1", "1", "O/T"], P["rows"])
