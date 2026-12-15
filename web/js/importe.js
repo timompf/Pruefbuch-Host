@@ -408,11 +408,12 @@ export async function melderImportDialog(aid, pid = '') {
         const std = $('#mi-std', d)?.value || 'ORM', aus = new Set($$('[data-miaus]', d).filter(c => !c.checked).map(c => +c.dataset.miaus));
         const vorher = ENT.entwurfMitBestand(hol(pid), hol(aid).gruppen), r = ENT.importAbgleichen(vorher, zeilenFuerEntwurf(P, std, aus), { ausgenommen: [...aus] });
         const f = ENT.geaenderteFelder(vorher, r.entwurf); if (Object.keys(f).length) speichere('pruefung', pid, f);
-        if (P.teilnehmer?.length) import('./bsbeditor.js').then(m => { const b = m.teilnehmerSpeichern(pid, P.teilnehmer); if (b.length) toast(`Ringliste von Hand bearbeitet und nicht ersetzt: ${b.length} ${b.length === 1 ? 'Ring' : 'Ringe'}.`); });   // Ringliste für das Blockschaltbild
+        const RT = SG.ringTeilnehmer(P.teilnehmer);   // Final-Review Paket E: nur mit Meldern als Teilnehmer und nur mit Ring (NF: Ringliste bleibt aus den Meldegruppen); Vorschlag nutzt alle
+        if (RT.length) import('./bsbeditor.js').then(m => { const b = m.teilnehmerSpeichern(pid, RT); if (b.length) toast(`Ringliste von Hand bearbeitet und nicht ersetzt: ${b.length} ${b.length === 1 ? 'Ring' : 'Ringe'}.`); });   // Ringliste für das Blockschaltbild
         // Liste 14.12.2026 (E4/E6): Vorschlag Steuergruppen und Geräte – erst die Freigabe legt etwas an; Freigegebenes und Übernommenes nicht erneut
         const p = hol(pid), a = hol(aid), mitGruppen = !!F.typInfo(a.typ).steuer;
         nachher = { sgv: vorschlagVon(P, { mitGruppen, geraeteDa: vorhandeneGeraete(p, a), steuer: mitGruppen ? [...(a.steuer || []), ...Object.entries(p).filter(([k, v]) => k.startsWith('el_steuer_') && v && !v.weg).map(([, v]) => v)] : [] }), mitGruppen,
-          text: `${r.bestand.length} Bestand · ${r.neu.length} neu · ${r.entfaellt.length} entfällt${P.teilnehmer?.length ? ` · ${P.teilnehmer.length} Teilnehmer in der Ringliste` : ''}` };
+          text: `${r.bestand.length} Bestand · ${r.neu.length} neu · ${r.entfaellt.length} entfällt${RT.length ? ` · ${RT.length} Teilnehmer in der Ringliste` : ''}` };
         return 'ok';
       }
     });
@@ -452,8 +453,9 @@ export async function melderImportDialog(aid, pid = '') {
         g.melder.sort((x, y) => x.nr - y.nr);
       }
       // Ringliste (Ring, Adresse, Reihenfolge) auch an der Anlage behalten – Grundlage für das Blockschaltbild Ringe ohne Inbetriebnahme (13.12.2026)
-      speichere('anlage', aid, { gruppen: [...G.values()].sort((x, y) => x.mg - y.mg), ...(P.teilnehmer?.length ? { teilnehmer: P.teilnehmer } : {}) });
-      toast(`${mehrzahl(neuG, 'neue Gruppe', 'neue Gruppen')}, ${mehrzahl(neuM, 'neuer Melder', 'neue Melder')} übernommen.${P.teilnehmer?.length ? ` Ringliste mit ${P.teilnehmer.length} Teilnehmern für das Blockschaltbild.` : ''}`);
+      const RT = SG.ringTeilnehmer(P.teilnehmer);   // wie in der IBN: NF-Importe lassen die Ringliste unberührt, Kanäle der Zentrale (ohne Ring) gehören nicht hinein
+      speichere('anlage', aid, { gruppen: [...G.values()].sort((x, y) => x.mg - y.mg), ...(RT.length ? { teilnehmer: RT } : {}) });
+      toast(`${mehrzahl(neuG, 'neue Gruppe', 'neue Gruppen')}, ${mehrzahl(neuM, 'neuer Melder', 'neue Melder')} übernommen.${RT.length ? ` Ringliste mit ${RT.length} Teilnehmern für das Blockschaltbild.` : ''}`);
     }
   });
   if (ok) UI.neuZeichnen();

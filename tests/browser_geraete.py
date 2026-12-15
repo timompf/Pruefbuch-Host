@@ -1,5 +1,5 @@
 """Browsertest – Geräte mit Typ (Liste vom 14.12.2026, Paket D): in der IBN und in der Anlagentechnik.
-Aufruf: python tests/browser_geraete.py [anlegen|weitergabe|technik|review|steuervorschlag|modulnetz]   """
+Aufruf: python tests/browser_geraete.py [anlegen|weitergabe|technik|review|steuervorschlag|ringliste|modulnetz]   """
 import sys, os
 from playwright.sync_api import sync_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -340,6 +340,43 @@ try:
             L.pruefe(not sgv or not sgv.get("gruppen"), "Verwerfen entfernt den Gruppen-Vorschlag", sgv)
             L.pruefe(not eintraege(pg, pid, "steuer"), "Verwerfen legt keine Steuergruppen an", eintraege(pg, pid, "steuer"))
             pg.set_viewport_size({"width": 1300, "height": 950})
+        if teil("ringliste"):
+            # Final-Review Paket E: NF-Importe (nur Steuerungen/Signalgeber/Eingänge als Teilnehmer) lassen die Ringliste unberührt, der Vorschlag kommt trotzdem;
+            # Inspire: Kanäle der Zentrale (Ring leer) nur im Vorschlag, nicht in tn_* (kein „Ring “ ohne Nummer im Blockschaltbild)
+            sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "helfer")); import inspire_beispiel as IB
+            NF = "\n".join(["Adresse:\tElementtyp:\tOrtsbezeichnung:\tGruppennummer:\tMeldernummer:\tGruppentext:",
+                            "Ring 1/ Melder Adr: 1\tMULTI\tFlur\t1\t1\tTesthaus EG", "Ring 1/ Modul Adr.: 5\tSteuer\tKlappe OG\t120\t1\tSteuergruppe",
+                            "Ring 2/ Modul Adr.: 7\tAKUSTIK\tsteu. 101 SIR. 1. OG Raum 7\t101\t1\tSirenen", "Ring 2/ Modul Adr.: 8\tAKUSTIK\tsteu. 102 SIR. 1. OG Raum 8\t102\t1\tSirenen"]).encode("utf-8")
+            nf_datei = {"name": "nf_export.txt", "mimeType": "text/plain", "buffer": NF}
+            TN0 = [{"zentrale": "1", "ring": "1", "pos": 1, "adresse": "1", "rolle": "melder", "typ": "ORM", "mg": 1, "nr": 1, "topologieSicher": True}]
+            pg.set_viewport_size({"width": 1300, "height": 950})
+            pg.goto(U.host + "/#/anlage/a5"); pg.wait_for_selector("h1")
+            speichere(pg, "anlage", "a5", {"teilnehmer": TN0})
+            pg.evaluate("async () => { const m = await import('./js/importe.js'); m.melderImportDialog('a5'); }"); pg.wait_for_selector("dialog[open] #mi-datei")
+            pg.set_input_files("dialog[open] #mi-datei", nf_datei); warte(pg, "(document.querySelector('#mi-vorschau') || {}).textContent.includes('Notifier')")
+            ok(pg); pg.wait_for_selector("dialog[open]", state="detached"); warte(pg, "true")
+            a5 = hol(pg, "a5")
+            L.pruefe(a5.get("teilnehmer") == TN0, "Anlagentechnik: NF-Export lässt die Ringliste der Anlage unberührt", a5.get("teilnehmer"))
+            L.pruefe(any(g["mg"] == 101 for g in a5.get("gruppen", [])) or any(g["mg"] == 1 for g in a5.get("gruppen", [])), "Anlagentechnik: Melder des NF-Exports übernommen", [g["mg"] for g in a5.get("gruppen", [])])
+            pid = ibn_starten(pg, "a5")
+            speichere(pg, "pruefung", pid, {"tn_1_1": TN0})
+            pg.click('[data-reiter="anlage"]'); pg.wait_for_selector("#ia-reiter"); pg.evaluate("document.querySelector('#ia-reiter [data-r=\"mg\"]').click()")
+            pg.click('[data-a="iaImport"]'); pg.set_input_files("dialog[open] #mi-datei", nf_datei)
+            pg.wait_for_selector("#mi-ibn"); ok(pg); pg.wait_for_selector("dialog[open]", state="detached"); warte(pg, "true")
+            pr = hol(pg, pid); tn = {k: v for k, v in pr.items() if k.startswith("tn_")}
+            L.pruefe(tn == {"tn_1_1": TN0}, "IBN: NF-Export lässt die Ringlisten (tn_*) unberührt", list(tn))
+            L.pruefe(pr.get("sgv") and len(pr["sgv"]["gruppen"]) >= 1 and len(pr["sgv"]["tn"]) == 3, "IBN: Vorschlag aus den NF-Steuerungen trotzdem vorhanden", pr.get("sgv"))
+            speichere(pg, "pruefung", pid, {"sgv": None, "tn_1_1": None})
+            zipb = IB.erzeuge(mit_io=True)
+            pg.click('[data-a="iaImport"]'); pg.set_input_files("dialog[open] #mi-datei", {"name": "inspire.zip", "mimeType": "application/zip", "buffer": zipb})
+            pg.wait_for_selector("#mi-ibn"); ok(pg); pg.wait_for_selector("dialog[open]", state="detached"); warte(pg, "true")
+            pr = hol(pg, pid); tn = {k: v for k, v in pr.items() if k.startswith("tn_") and v}
+            L.pruefe(sorted(tn) == ["tn_1_1", "tn_1_2"] and all(t.get("ring") for v in tn.values() for t in v), "Inspire: nur Ringe mit Nummer in tn_* (keine Kanäle der Zentrale)", {k: len(v) for k, v in tn.items()})
+            L.pruefe(any(t.get("adresse") == "Steckplatz 6.1" for t in (pr.get("sgv") or {}).get("tn", [])), "Inspire: Steuerausgang der Zentrale steht im Vorschlag", (pr.get("sgv") or {}).get("tn"))
+            ringe = pg.evaluate("""async pid => { const B = await import('./js/blockschaltbild.js'), S = await import('./js/speicher.js'), p = S.hol(pid);
+                const T = Object.entries(p).filter(([k, v]) => k.startsWith('tn_') && Array.isArray(v)).flatMap(([, v]) => v);
+                return B.bildAusAnlage({ hersteller: 'Notifier' }, T, { fwp: [] }).ringe.map(r => r.name); }""", pid)
+            L.pruefe(ringe and all(r.strip() != "Ring" for r in ringe), "Blockschaltbild: kein „Ring “ ohne Nummer", ringe)
         if teil("modulnetz"):
             # Liste vom 14.12.2026 (E5): „＋ Netzteil“ am Modul der Ringliste → Netzteil-Dialog; danach trägt die Ringliste die Marke „Netzteil“
             pg.set_viewport_size({"width": 1300, "height": 950})

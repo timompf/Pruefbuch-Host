@@ -108,6 +108,10 @@ t(rg.map(z => z[1]).join() === 'Z,FBF,So,Mod,S,N,Sonst', 'D2: Sortierung Zentral
   t(G.steuerAusGeraet({ bez: 'X', alsSteuer: false }, V) === null && G.steuerAusGeraet({ bez: '  ', alsSteuer: true }, V) === null && G.steuerAusGeraet(null, V) === null, 'ohne Haken bzw. ohne Bezeichnung: keine Steuergruppe');
   t(G.istUeGeraet({ kat: 'fwp', unterart: 'ÜE' }) && !G.istUeGeraet({ kat: 'fwp', unterart: 'FSD' }) && !G.istUeGeraet({ kat: 'modul', unterart: 'ÜE' }) && !G.istUeGeraet(null), 'ÜE-Gerät erkannt (nur fwp/ÜE)'); }
 
+// Final-Review Paket E: Inspire-Module mit mehreren Kanälen (je Kanal ein Teilnehmer) zählen einmal je Zentrale, Ring und Adresse
+{ const kanal = (ka, rolle = 'steuerung') => ({ zentrale: '1', ring: '1', adresse: '7', rolle, typ: 'M710', kanal: ka });
+  const V = G.geraeteverzeichnis({ teilnehmer: [kanal(1), kanal(2), kanal(3, 'eingang'), { ...kanal(1), adresse: '8' }, { ...kanal(1), ring: '2' }, { zentrale: '1', ring: '1', rolle: 'steuerung', typ: 'M710' }], katalog: K });
+  t(V.reduce((s, z) => s + +z[0], 0) === 4, 'Modul mit drei Kanälen zählt einmal; andere Adresse/Ring bzw. ohne Adresse je einzeln', V); }
 // Abschluss-Review Paket D (15.12.2026)
 { // (2) Module: Ringlisten sind maßgeblich – Geräte kat modul zählen nur ohne Ringliste; Netzteile (kat netzteil) zählen weiter
   const mod = { anz: '2', kat: 'modul', bez: 'Koppler', hersteller: 'Esser', typ: '808623' };
