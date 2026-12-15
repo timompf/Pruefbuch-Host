@@ -41,7 +41,7 @@ def einrichten(pg):
     """Administrator, Datenübernahme der Beispieldaten und eigene Testdaten mit langen Namen und leeren Feldern."""
     pg.goto(URL)
     pg.fill("#f-name", "Anna Admin"); pg.fill("#f-login", "anna"); pg.fill("#f-passwort", "geheim123"); pg.click("text=Einrichten")
-    expect(pg.locator("h1", has_text="Kalender")).to_be_visible()
+    expect(pg.locator("h1", has_text="Mein Bereich")).to_be_visible()
     pg.goto(URL + "/#/einstellungen/uebernahme")
     with pg.expect_file_chooser() as fc:
         pg.click("text=Sicherung wählen …")
@@ -103,7 +103,7 @@ def a_kopplung(ctx, ids):
     pg.keyboard.press("Escape"); pg.close()
 
 
-MENUE = ["Kalender", "Termine", "Übersicht", "Vorgänge", "Wiki", "Listen", "Statistik", "Einstellungen"]
+MENUE = ["Mein Bereich", "Kalender", "Termine", "Übersicht", "Vorgänge", "Wiki", "Listen", "Statistik", "Einstellungen"]
 VGTAB = ["Aufträge", "Instandsetzung", "Errichtung", "Inbetriebnahme", "Abnahme / SV", "Übergabe / Unterweisung", "Klärung"]   # 1.6.0: Unterreiter „Klärung“ (Spec 4.5/6, ab Projektleiter)
 
 
@@ -141,7 +141,7 @@ def a_meinegeraete(ctx, ids):
         return [x.strip() for x in pg.locator("#einh h2, #einh h3").all_inner_texts()]
     gehe(pg, "#/einstellungen", 0.6)
     t = [x.strip() for x in pg.locator(".seitenmenue a").all_inner_texts()]
-    pruef(t == ["Konto & Geräte", "E-Mail", "Synchronisierung", "Benutzer", "Auswahllisten", "Anlagentypen", "Vorgaben", "Checklisten", "Importvorlagen", "Dokumente", "Server und Sicherung", "Datenübernahme", "Darstellung", "Über"], "Reiter der Einstellungen in neuer Ordnung", t)
+    pruef(t == ["Konto & Geräte", "E-Mail", "Synchronisierung", "Benutzer", "Techniker", "Auswahllisten", "Anlagentypen", "Vorgaben", "Checklisten", "Importvorlagen", "Dokumente", "Server und Sicherung", "Datenübernahme", "Darstellung", "Über"], "Reiter der Einstellungen in neuer Ordnung", t)
     k = kopf(""); pruef(k[:3] == ["Mein Konto", "Passwort ändern", "Automatisch abmelden"] and all(x in k for x in ("Meine Geräte", "Smartphone koppeln", "Meine gekoppelten Geräte", "Meine angemeldeten Geräte", "Dieses Gerät", "Gerät weitergeben")), "Konto & Geräte: Konto, Passwort, Abmelden, Geräte", k)
     gehe(pg, "#/einstellungen/geraet", 0.8); pruef(pg.locator(".seitenmenue a.aktiv").inner_text().strip() == "Konto & Geräte" and pg.locator("#einh h2", has_text="Meine Geräte").count() == 1, "alte Adresse …/geraet zeigt Konto & Geräte")
     k = kopf("darstellung"); pruef(k == ["Darstellung"] and pg.locator('#einh [data-c="gtDesign"]').count() == 3 and pg.locator("#einh select, #einh input, #einh button").count() == 3, "Darstellung: nur Farbmodus, Design, Form", k)
@@ -161,7 +161,7 @@ REITER = ["uebersicht", "technik", "matrix", "pruefungen", "maengel", "termine",
 
 
 def seiten(ids):
-    l = ["#/kalender", "#/termine", "#/", "#/wiki", "#/listen", "#/statistik"] + ["#/vorgaenge/" + k for k in ("auftraege", "instandsetzung", "errichtung", "ibn", "abnahme", "uebergabe", "klaerung")]
+    l = ["#/mein", "#/kalender", "#/termine", "#/", "#/wiki", "#/listen", "#/statistik"] + ["#/vorgaenge/" + k for k in ("auftraege", "instandsetzung", "errichtung", "ibn", "abnahme", "uebergabe", "klaerung")]
     l += ["#/vorgaenge/klaerung/" + ids["klid"]] if ids.get("klid") else []   # 1.6.0: Klärungsliste und Fallansicht
     l += ["#/einstellungen/" + k for k in EINST] + ["#/anlage/a1/" + r for r in REITER] + ["#/anlage/%s/%s" % (ids["aid"], r) for r in REITER]
     l += ["#/kunde/" + ids["kid"], "#/einsatz/" + ids["eid"]] + (["#/pruefung/" + ids["pid"]] if ids.get("pid") else [])
@@ -310,7 +310,7 @@ def a_menue(ctx, ids):
     m = pg.locator("#menue-feld")
     box = pg.evaluate("(() => { const b = document.querySelector('#menue-feld').getBoundingClientRect(); const l = [...document.querySelectorAll('#menue-feld nav a')].map(a => a.getBoundingClientRect()); return { w: b.width, h: b.height, min: Math.min(...l.map(x => x.height)), oben: Math.min(...l.map(x => x.top)), sp: getComputedStyle(document.querySelector('#menue-feld nav')).gridTemplateColumns.split(' ').length }; })()")
     pruef(m.is_visible() and box["w"] >= 389 and box["h"] >= 843 and k.get_attribute("aria-expanded") == "true", "Menü legt sich über den ganzen Bildschirm", box)
-    pruef(pg.locator("#menue-feld nav a").count() == 8 and box["min"] >= 48 and box["oben"] > 844 * 0.3 and box["sp"] == 2, "große Einträge in 2 Spalten im unteren Bereich", box)
+    pruef(pg.locator("#menue-feld nav a").count() == len(MENUE) and box["min"] >= 48 and box["oben"] > 844 * 0.3 and box["sp"] == 2, "große Einträge in 2 Spalten im unteren Bereich", box)
     pruef(pg.locator('#menue-feld [data-a="abmelden"]').is_visible() and "Anna Admin" in m.inner_text(), "Menü: Name und Abmelden")
     pruef(pg.evaluate("getComputedStyle(document.body).overflow") == "hidden", "Seite dahinter scrollt nicht")
     pg.locator("#menue-feld nav a", has_text="Vorgänge").click(); pg.wait_for_timeout(400)
@@ -506,13 +506,13 @@ def a_suchwahl(ctx, ids):
 
 
 def a_navigation2(ctx, ids):
-    """Kalender als Startseite, Anlage-Reiter Vorgänge, Anlegen in den Unterreitern von Vorgänge."""
+    """„Mein Bereich“ als Startseite (Liste 14.12.2026, vorher Kalender), Anlage-Reiter Vorgänge, Anlegen in den Unterreitern von Vorgänge."""
     c2 = ctx.browser.new_context(viewport={"width": 1400, "height": 900}); pg = seite(c2, "start")
     pg.goto(URL); pg.fill("#f-login", "anna"); pg.fill("#f-passwort", "geheim123"); pg.click("#anm button.primaer")
-    expect(pg.locator("h1", has_text="Kalender")).to_be_visible()
-    pruef(pg.evaluate("location.hash") == "#/kalender", "nach der Anmeldung: Kalender", pg.evaluate("location.hash"))
+    expect(pg.locator("h1", has_text="Mein Bereich")).to_be_visible()
+    pruef(pg.evaluate("location.hash") == "#/mein", "nach der Anmeldung: Mein Bereich", pg.evaluate("location.hash"))
     gehe(pg, "#/", 0.4); pruef(pg.locator("h1", has_text="Übersicht").is_visible(), "#/ bleibt die Übersicht")
-    pg.locator(".kopf a.marke").click(); pg.wait_for_timeout(300); pruef(pg.evaluate("location.hash") == "#/kalender", "Klick auf „BMA Servicebuch“ → Kalender")
+    pg.locator(".kopf a.marke").click(); pg.wait_for_timeout(300); pruef(pg.evaluate("location.hash") == "#/mein", "Klick auf „BMA Servicebuch“ → Mein Bereich")
     c2.close()
     pg = seite(ctx); gehe(pg, "#/anlage/%s/vorgaenge" % ids["aid"], 0.6)
     t = [x.strip().split("\n")[0] for x in pg.locator(".seitenmenue a").all_inner_texts()]
@@ -710,9 +710,9 @@ def a_verwaist(ctx, ids):
     # 2. Bestand: Anlage und Kunde schon gelöscht (z. B. auf einem anderen Gerät oder vor 1.5.5) → Prüfung lässt sich beenden
     pg.evaluate("""async id => { const m = await import('/js/speicher.js'), a = m.hol(id); m.loesche(id); m.loesche(a.objekt); m.loesche(a.kunde); }""", aid)
     gehe(pg, "#/", 0.6)
-    h = pg.locator("#haupt .karte.hinweis", has_text="Laufende Prüfungen")
-    pruef(h.count() == 1 and "Anlage gelöscht" in h.inner_text(), "Übersicht: verwaiste Prüfung als „Anlage gelöscht“ gekennzeichnet", h.inner_text() if h.count() else "")
-    h.locator("a", has_text="Anlage gelöscht").click(); pg.wait_for_timeout(500)
+    # Liste 14.12.2026 (Spec C): der gelbe Hinweis „Laufende Prüfungen“ in der Übersicht entfällt – die Prüfung wird direkt geöffnet
+    pruef(pg.locator("#haupt .karte.hinweis", has_text="Laufende Prüfungen").count() == 0, "Übersicht ohne Hinweis „Laufende Prüfungen“ (entfällt, Liste 14.12.)")
+    gehe(pg, "#/pruefung/%s" % pid, 0.5)
     pruef(pg.locator('[data-a="prVerwaistBeenden"]').count() == 1, "Prüfung ohne Anlage: Knopf zum Beenden")
     pg.locator('[data-a="prVerwaistBeenden"]').click(); pg.locator("dialog[open] button[value=ok]").last.click(); pg.wait_for_timeout(500)
     st = pg.evaluate("async id => (await import('/js/speicher.js')).hol(id)", pid)

@@ -15,6 +15,7 @@ import * as PT from './phasenteile.js';
 import * as ES from './einsatz.js';
 import * as IB from './ibn.js';
 import * as PR from './pruefung.js';
+import { voKnopf, zeitenFuer } from './vorortui.js';
 
 /** Vorgänge des Auftrags als Phasen (Einsätze und Prüfungen) */
 export function phasenVon(auftragId) {
@@ -35,7 +36,7 @@ export async function auftragSeite(el, id, reiter, abschnitt, eigen = null) {   
   if (r.vorgang && !ph) { location.replace(`#/auftrag/${id}`); return; }
   const L = [['uebersicht', 'Übersicht'], ['termine', 'Termine'], ['plaene', 'Pläne'], ...P.map(p => ['phase-' + p.id, PH.reiterName(p)]), ['gesamt', 'Gesamt']];
   el.innerHTML = `<p class="pfad"><a href="#/">Übersicht</a> › <a href="#/vorgaenge">Vorgänge</a> › Auftrag ${esc(au.nummer || '')}</p>
-    <div class="titelzeile"><h1>Auftrag ${esc(au.nummer || '')} <small class="mut">${esc(au.titel || '')}</small></h1></div>
+    <div class="titelzeile"><h1>Auftrag ${esc(au.nummer || '')} <small class="mut">${esc(au.titel || '')}</small></h1><div class="knopfreihe">${F.auftragFertig(au) ? '' : ph ? voKnopf(ph.quelle, ph.id) : voKnopf('auftrag', id)}</div></div>
     <div class="seitenlayout auftragsseite"><nav class="seitenmenue" id="au-reiter" aria-label="Reiter des Auftrags">${L.map(([k, n]) => `${k === 'phase-' + (P[0]?.id) ? '<span class="menuegruppe">Phasen</span>' : ''}<a href="#/auftrag/${esc(id)}/${k}" data-reiter="${esc(k)}" class="${k === r.reiter ? 'aktiv' : ''} ${k.startsWith('phase-') ? punkt(P.find(x => 'phase-' + x.id === k)) : ''}">${esc(n)}</a>`).join('')}</nav>
     <section class="inhalt" id="au-inhalt"></section></div>`;
   const c = $('#au-inhalt');
@@ -100,9 +101,10 @@ function uebersicht(c, au, P, AB) {
       <dt>Objekt</dt><dd>${OB.length ? OB.map(o => `<a href="#/objekt/${esc(o.id)}">${esc(o.name)}</a>`).join(', ') : '–'}</dd>
       <dt>Anlagen</dt><dd>${AN.length ? AN.map(a => `<a href="#/anlage/${esc(a.id)}">${esc(F.anlageTitel(a))}</a>`).join('<br>') : '–'}</dd>
       <dt>Ansprechpartner</dt><dd>${kontakte ? `<ul class="schlicht">${kontakte}</ul>` : leer(au.ansprechpartner)}</dd>
-      <dt>Datum</dt><dd>${au.datum ? de(au.datum) : '–'}</dd><dt>Techniker</dt><dd>${leer(au.techniker)}</dd><dt>Status</dt><dd>${leer(au.status)}</dd><dt>Fahrzone</dt><dd>${leer(au.zone || k?.fz)}</dd><dt>Dokumentation</dt><dd>${ABL.ablageZeile(au, ed)}</dd></dl>
+      <dt>Datum</dt><dd>${au.datum ? de(au.datum) : '–'}</dd><dt>Techniker</dt><dd>${leer(au.techniker)}</dd><dt>Status</dt><dd>${leer(au.status)}</dd>${(au.prioritaet === 'Hoch' || au.prioritaet === 'Mittel') || au.frist ? `<dt>Priorität</dt><dd>${au.prioritaet === 'Hoch' || au.prioritaet === 'Mittel' ? `<span class="marke ${au.prioritaet === 'Hoch' ? 'rot' : 'gelb'}">Priorität ${esc(au.prioritaet)}</span>` : ''}${(au.prioritaet === 'Hoch' || au.prioritaet === 'Mittel') && au.frist ? ' · ' : ''}${au.frist ? `Frist ${de(au.frist)}` : ''}</dd>` : ''}<dt>Fahrzone</dt><dd>${leer(au.zone || k?.fz)}</dd><dt>Dokumentation</dt><dd>${ABL.ablageZeile(au, ed)}</dd></dl>
     ${PT.kennzahlZeile('au-kennzahlen', [['stunden', komma(K.stunden, 2), 'h', 'h', `#/auftrag/${au.id}/gesamt`], ['material', K.positionen, 'Material', 'Material', `#/auftrag/${au.id}/gesamt`], ['nachweis', K.offeneNachweise, 'noch nachzuweisen', 'noch nachzuweisen', `#/auftrag/${au.id}/gesamt`],
       ['aufgaben', K.aufgabenOffen, 'Aufgabe offen', 'Aufgaben offen', `#/auftrag/${au.id}/gesamt`], ...(K.aufgabenUeberfaellig ? [['ueberfaellig', K.aufgabenUeberfaellig, 'überfällig', 'überfällig', `#/auftrag/${au.id}/gesamt`, true]] : []), ['dokumente', K.dokumente, 'Dokument', 'Dokumente', `#/auftrag/${au.id}/gesamt`], ['maengel', K.maengelOffen, 'Mangel offen', 'Mängel offen', `#/auftrag/${au.id}/gesamt`, true]])}
+    ${zeitenFuer('auftrag', au.id)}
     <div class="karte" id="au-phasen"><div class="titelzeile"><h3>Phasen <small class="mut">${P.length}</small></h3>${ed ? '<button class="b primaer klein" data-a="auVorgang" title="Vorgang an einer Anlage des Auftrags anlegen (Inbetriebnahme, Montage, Unterweisung …)">＋ Phase</button>' : ''}</div>
       ${P.length ? `<table class="liste eng k-phasen"><thead><tr><th>Phase</th><th>Datum</th>${mitAnlage ? '<th>Anlage</th>' : ''}<th>Status</th><th>Nächster Termin</th><th>Offene Aufgaben</th></tr></thead><tbody>${P.map(p => { const t = T.find(x => x.vorgang === p.id), n = AU.filter(x => x.vorgang === p.id).length, an = hol(p.anlage);
         return `<tr data-anlage="${esc(p.anlage)}"><td><a href="#/auftrag/${esc(au.id)}/phase-${esc(p.id)}" data-vg="${esc(p.id)}">${esc(PH.reiterName(p))}</a>${p.titel ? ` <small class="mut">${esc(p.titel)}</small>` : ''}</td><td>${p.datum ? de(p.datum) : '–'}</td>${mitAnlage ? `<td>${an ? esc(F.anlageTitel(an, true)) : '–'}</td>` : ''}<td>${STATUS(p.status)}</td><td class="${t ? '' : 'leerwert'}">${t ? de(t.datum) + (t.zeit ? ' ' + esc(t.zeit) : '') : '–'}</td><td class="${n ? '' : 'leerwert'}">${n || '–'}</td></tr>`; }).join('')}</tbody></table>` : '<p class="leer">Noch keine Phase. Eine Phase ist ein Vorgang an einer Anlage des Auftrags – z. B. Montage, Inbetriebnahme oder Unterweisung.</p>'}</div>

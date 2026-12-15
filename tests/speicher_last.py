@@ -34,13 +34,13 @@ with sync_playwright() as p:
     pg.on("pageerror", lambda e: fehler.append("pageerror: " + str(e)))
     pg.goto(URL)
     pg.fill("#f-name", "Anna Admin"); pg.fill("#f-login", "anna"); pg.fill("#f-passwort", "geheim123"); pg.click("text=Einrichten")
-    expect(pg.locator("h1", has_text="Kalender")).to_be_visible()
+    expect(pg.locator("h1", has_text="Mein Bereich")).to_be_visible()
     pg.route("**/api/sync**", lambda r: r.abort())   # kein Abgleich der Testdatensätze mit dem Server
     # 25 000 abgeglichene Datensätze direkt in IndexedDB, dann neu laden (die App liest sie beim Start)
     pg.evaluate("""() => new Promise(res => { const q = indexedDB.open('bma-servicebuch'); q.onsuccess = () => { const t = q.result.transaction('daten', 'readwrite'), s = t.objectStore('daten');
       for (let i = 0; i < 25000; i++) s.put({ id: 'kl' + i, art: 'kunde', d: { name: 'Kunde ' + i, nr: String(100000 + i) }, v: 1, weg: false, dirty: {}, wegDirty: false });
       t.oncomplete = () => { q.result.close(); res(); }; }; })""")
-    pg.reload(); expect(pg.locator("h1", has_text="Kalender")).to_be_visible(); time.sleep(1)
+    pg.reload(); expect(pg.locator("h1", has_text="Mein Bereich")).to_be_visible(); time.sleep(1)
     hat_stapel = pg.evaluate("async () => !!(await import('/js/speicher.js')).stapel")
     a = pg.evaluate(LAUF, {"prefix": "la", "n": 5000, "mitStapel": False, "fehlerAmEnde": False, "aendern": None})
     print(f"einzeln:   5000 ops auf 25 000 Datensätzen: {a['sync']} ms synchron, {a['mitIdb']} ms bis IndexedDB fertig, {a['meldungen']} Meldungen ({a})")
@@ -59,7 +59,7 @@ with sync_playwright() as p:
     pruefe(not d["ok"] and "nichts übernommen" in d["fehler"] and d["meldungen"] == 1 and d["anzahl"] == 30000 and d["offen"] == 5000, f"Ausnahme: zurückgesetzt, eine Meldung ({d})")
     keys = set(pg.evaluate(IDB_ZAHL))
     pruefe("lb0" in keys and "lb4999" in keys and not any(k.startswith("la") or k.startswith("lc") for k in keys), "IndexedDB: gebündelt geschrieben, verworfene/zurückgesetzte neue Datensätze weg")
-    pg.reload(); expect(pg.locator("h1", has_text="Kalender")).to_be_visible(); time.sleep(1)
+    pg.reload(); expect(pg.locator("h1", has_text="Mein Bereich")).to_be_visible(); time.sleep(1)
     n = pg.evaluate("async () => { const SP = await import('/js/speicher.js'); return [SP.liste('anlage').length, SP.hol('kl7').name, SP.istLokal('kl7'), SP.hol('lb17')?.bez, SP.S.offen]; }")
     pruefe(n == [5000, "Kunde 7", False, "BMA 17", 5000], f"nach Neuladen: Stand wie vor der Ausnahme ({n})")
     # Task 6: Abbruch der Transaktion – ein synchroner Fehler mitten im Schreiben (put wirft beim 16. Datensatz, wie DataCloneError) darf nichts teilweise schreiben

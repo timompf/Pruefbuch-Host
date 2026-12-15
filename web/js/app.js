@@ -1,6 +1,7 @@
 // BMA Servicebuch – Start, Anmeldung, Navigation, Übersicht (Wartungsverzeichnis), Kunden/Objekte/Anlagen, Termine, Vorgänge (Aufträge und Einsätze)
 import { A, UI, $, $$, esc, de, heute, fristRest, dialog, frage, felder, lesen, pflicht, toast, klein, sortDe, jahrVon, quartalVon, mehrzahl, btListe, btAuswahl, btGewaehlt } from './kern.js';
 import * as SP from './speicher.js';
+import { chipZustand, chipEingang } from './chipstand.js';
 import { wahlFeld, waehle, setze as wahlSetzen } from './suchwahl.js';
 import { kundeAnsicht } from './kunde.js';
 import { beschriften } from './karten.js';      // Listen am Handy als Karten (seit 1.5.3)
@@ -39,6 +40,8 @@ import { wikiAnsicht, wikiLaden } from './wiki.js';
 import { qrOeffnen } from './qr.js';
 import { listenAnsicht, kalenderAnsicht, statistikAnsicht, eigenerTermin, berichtWaehlen } from './listen.js';
 import { intervallVon } from './kundenplan.js';
+import { vorgangBeenden } from './vorortui.js';
+import { meinBereichAnsicht } from './meinbereich.js';
 
 const haupt = () => $('#haupt');
 let aktuelleAnsicht = null;
@@ -276,9 +279,9 @@ async function passwortPflicht() {
 A.abmelden = async () => { if (S.offen && !await frage('Abmelden', `${mehrzahl(S.offen, 'Änderung ist', 'Änderungen sind')} noch nicht mit dem Server abgeglichen. Sie bleiben auf diesem Gerät gespeichert und werden nach der nächsten Anmeldung gesendet.`, 'Trotzdem abmelden')) return; await SP.abmelden(); location.hash = ''; anmeldung(); };
 
 // ---------------------------------------------------------------- Rahmen und Navigation
-const MENUE = [['#/kalender', 'Kalender'], ['#/termine', 'Termine'], ['#/', 'Übersicht'], ['#/vorgaenge', 'Vorgänge'], ['#/wiki', 'Wiki'], ['#/listen', 'Listen'], ['#/statistik', 'Statistik'], ['#/einstellungen', 'Einstellungen']];
+const MENUE = [['#/mein', 'Mein Bereich'], ['#/kalender', 'Kalender'], ['#/termine', 'Termine'], ['#/', 'Übersicht'], ['#/vorgaenge', 'Vorgänge'], ['#/wiki', 'Wiki'], ['#/listen', 'Listen'], ['#/statistik', 'Statistik'], ['#/einstellungen', 'Einstellungen']];
 function rahmen() {
-  document.body.innerHTML = `<a class="sprung" href="#haupt">Zum Inhalt</a><header class="kopf"><a class="marke" href="#/kalender">BMA Servicebuch</a>
+  document.body.innerHTML = `<a class="sprung" href="#haupt">Zum Inhalt</a><header class="kopf"><a class="marke" href="#/mein">BMA Servicebuch</a>
     <button type="button" class="b menueknopf" id="menue-knopf" aria-expanded="false" aria-controls="menue-feld" aria-label="Menü" data-a="menueUmschalten">☰<span class="nurpc"> Menü</span></button>
     <nav aria-label="Hauptmenü" id="hauptmenue">${MENUE.map(([h, t]) => `<a href="${h}" data-nav="${h}">${t}</a>`).join('')}</nav>
     <button class="chip" id="chip" data-a="syncJetzt" title="Abgleich mit dem Server"></button>
@@ -313,14 +316,8 @@ document.addEventListener('contextmenu', e => { if (e.target.closest('#chip')) {
 export function chipNeu() { chip(); }
 function chip() {
   const c = $('#chip'); if (!c) return;
-  let t, k;
-  let z;      // Kurzzeichen für den Abgleich-Punkt am Handy (immer gleich groß)
-  const n = S.offen + S.warte, zahl = n > 99 ? '99+' : String(n);
-  if (S.laeuft) { t = 'Abgleich läuft …'; k = 'blau'; z = '↻'; }
-  else if (!S.online) { t = `Offline${S.offen ? ' · ' + S.offen + ' ausstehend' : ''}`; k = 'grau'; z = '⦸'; }
-  else if (S.fehler) { t = 'Fehler beim Abgleich'; k = 'rot'; z = '⚠'; }
-  else if (n) { t = `${n} ausstehend`; k = 'gelb'; z = zahl; }
-  else { t = 'Abgeglichen'; k = 'gruen'; z = '✓'; }
+  // Auf einem Gerät (S.geraet) kommen Kopplung/Netz/offene Daten aus /geraet/status (S.geraetSt); S.nurLokal heißt „Offline-Anmeldung“ und bleibt davon getrennt
+  const { k, t, z } = chipZustand(chipEingang(S, S.geraet ? S.geraetSt : null));
   c.innerHTML = `<span class="lang">${esc(t)}</span><span class="kurz" aria-hidden="true">${z}</span>`; c.className = 'chip ' + k; c.setAttribute('aria-label', t + ' – antippen: jetzt abgleichen, gedrückt halten: Einstellungen › Synchronisierung');
   c.title = (S.fehler ? S.fehler + '\n' : '') + (S.zuletzt ? 'Zuletzt abgeglichen: ' + S.zuletzt : 'Noch nicht abgeglichen') + (S.warte ? `\n${S.warte} Datei(en) warten auf das Hochladen` : '');
 }
@@ -368,7 +365,7 @@ function zeigen(still = false) {
 function zeichnen(el, still) {
   const teile = (location.hash.replace(/^#\/?/, '') || '').split('/').map(decodeURIComponent);
   const [seite, id, unter] = teile;
-  if (location.hash === '' || location.hash === '#') { location.replace('#/kalender'); return; }      // Startseite ist der Kalender (seit 1.5.4); #/ bleibt die Übersicht
+  if (location.hash === '' || location.hash === '#') { location.replace('#/mein'); return; }      // Startseite ist „Mein Bereich“ (Liste 14.12.2026, vorher seit 1.5.4 der Kalender); #/ bleibt die Übersicht
   const weiter = { auftraege: '#/vorgaenge/auftraege', einsaetze: '#/vorgaenge/instandsetzung', maengel: '#/listen' };      // alte Lesezeichen (bis 1.5.2)
   if (weiter[seite]) { if (seite === 'maengel') berichtWaehlen('maengel'); location.replace(weiter[seite]); return; }
   if (['einsatz', 'pruefung', 'ibn'].includes(seite) && id) { const v = hol(id), z = v && hol(v.auftrag) ? PH.zielRoute(v) : null;   // nur, wenn der Auftrag hier vorhanden ist (beschränkte Sicht)
@@ -400,6 +397,7 @@ function zeichnen(el, still) {
     else if (seite === 'kundenimport') kundenImportAnsicht(el);
     else if (seite === 'wiki') wikiAnsicht(el, id);
     else if (seite === 'qr') qrOeffnen(el, id);
+    else if (seite === 'mein') meinBereichAnsicht(el);
     else if (seite === 'kalender') kalenderAnsicht(el);
     else if (seite === 'statistik') statistikAnsicht(el);
     else if (seite === 'termine') termineListe(el);
@@ -449,14 +447,12 @@ function uebersicht(el) {
     faellig: (x, y) => y.off - x.off, maengel: (x, y) => y.mg - x.mg, auftraege: (x, y) => y.au - x.au, typ: (x, y) => sortDe(x.a.typ, y.a.typ) };
   zeilen.sort((x, y) => (SORT[UE.sort] || grund)(x, y) || grund(x, y));
   const tech = [...new Set(F.anlagen().map(a => a.techniker).filter(Boolean))].sort(sortDe);
-  const lauf = F.laufende();
   el.innerHTML = `<div class="titelzeile"><h1>Übersicht</h1><div class="knopfreihe"><button class="b" data-a="qrScannen">QR scannen</button>${F.volleSicht() ? '<button class="b" data-a="kundenImport">Kundenliste importieren</button>' : ''}${F.darf(1) ? '<button class="b primaer" data-a="neueAnlage">＋ Neuer Kunde / neue Anlage</button>' : ''}</div></div>
         <div class="werkzeug"><input type="search" id="ue-suche" placeholder="Suchen: Kunde, Objekt, Ort, Anlage, Techniker …" value="${esc(UE.suche)}" data-i="ueSuche" aria-label="Suchen">
     <select data-c="ueJahr" aria-label="Jahr">${[jj - 2, jj - 1, jj, jj + 1].map(j => `<option ${j === UE.jahr ? 'selected' : ''}>${j}</option>`).join('')}</select>
     <select data-c="ueTech" aria-label="Techniker"><option value="">Alle Techniker</option>${tech.map(t => `<option ${t === UE.tech ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>
     <select data-c="ueFilter" aria-label="Filter">${[['', 'Alle Anlagen'], ['ueber', 'Überfällig'], ['f30', 'Fällig in 30 Tagen'], ['f90', 'Fällig in 90 Tagen'], ['offen', 'Mit offener Wartung im Jahr'], ['jetzt', `Jetzt fällig (Q${jq})`], ['ohnevertrag', 'Ohne Wartungsvertrag'], ['ehemalig', 'Ehemalige Anlagen']].map(([v, t]) => `<option value="${v}" ${UE.filter === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
     <select data-c="ueSort" aria-label="Sortieren" title="Sortieren">${[['kunde', 'Kunde'], ['nr', 'Kundennummer'], ['ort', 'PLZ/Ort'], ['typ', 'Anlagentyp'], ['tech', 'Techniker'], ['faellig', 'Offene Wartungen'], ['maengel', 'Offene Mängel'], ['auftraege', 'Offene Aufträge']].map(([v, t]) => `<option value="${v}" ${UE.sort === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
-${lauf.length ? `<div class="karte hinweis"><b>Laufende Prüfungen:</b> ${lauf.map(p => `<a href="#/${F.ibnArt(p.art) ? 'ibn' : 'pruefung'}/${p.id}">${hol(p.anlage) ? esc(F.anlageTitel(hol(p.anlage))) : 'Anlage gelöscht'} (${esc(p.art)})</a>`).join(' · ')}</div>` : ''}
     <p class="legende"><span class="q ok">Q</span> durchgeführt <span class="q plan">Q</span> Termin geplant <span class="q offen">Q</span> offen ohne Termin <span class="q strich">–</span> nicht erforderlich · ${mehrzahl(zeilen.length, 'Anlage', 'Anlagen')}${ohneV && UE.filter !== 'ehemalig' && UE.filter !== 'ohnevertrag' ? ` <span class="mut">(${ohneV} ohne Wartungsvertrag ausgeblendet – Filter „Ohne Wartungsvertrag“)</span>` : ''}</p>
     <div class="tabelle-rahmen"><table class="liste ue k-ue"><thead><tr><th>Kunde</th><th>Objekt</th><th>Anlage</th><th>Wartung ${UE.jahr}</th><th>Intervall</th><th>Techniker</th><th>Mängel</th><th>Aufträge</th><th></th></tr></thead><tbody>
     ${zeilen.map(({ a, o, k, qs, mg, au }) => `<tr data-anlage="${a.id}" data-a="ueZeile"><td><b>${k ? `<a href="#/kunde/${k.id}" class="kundelink">${esc(k.name || '–')}</a>` : '–'}</b><br><small class="mut">${esc(k?.nr || '')}</small></td><td>${esc(o?.name || '')}<br><small class="mut">${esc(F.anschrift(o))}</small>${o?.hname && klein(o.hname) !== 'keine' ? `<br><small>${esc(o.hname)}${o.htel ? ' · <a href="tel:' + esc(o.htel.replace(/[^\d+]/g, '')) + '">' + esc(o.htel) + '</a>' : ''}</small>` : ''}</td>
@@ -710,7 +706,7 @@ A.laufzettelEinlesen = async () => {
     if (!kd) t(`Kunde „${r.kunde || knr}“ wurde nicht gefunden; bitte die Anlage im Auftrag wählen.`, 'fehler');
   } catch (e) { toast(e.message, 'fehler'); }
 };
-A.auftragArchiv = el => { const x = hol(el.dataset.id); speichere('auftrag', x.id, { archiv: !x.archiv }); neuZeichnen(); };
+A.auftragArchiv = el => { const x = hol(el.dataset.id); speichere('auftrag', x.id, { archiv: !x.archiv }); if (!x.archiv) vorgangBeenden('auftrag', x.id); neuZeichnen(); };
 
 A.kundenImport = () => { location.hash = '#/kundenimport'; };
 A.pruefungNeu = el => { const t = el.dataset.art === 'Inbetriebnahme' ? ['inbetriebnahme'] : el.dataset.art === 'Meldertausch' ? ['wartung', 'inbetriebnahme', 'instandsetzung'] : ['wartung', 'inspektion']; if (!t.some(x => F.darfTaetig(x, hol(el.dataset.id)))) { toast(`Die Tätigkeit „${F.TAETIGKEITEN[t[0]]}“ ist für dich nicht freigegeben.`, 'fehler'); return; } pruefungStarten(el.dataset.id, el.dataset.art); };
