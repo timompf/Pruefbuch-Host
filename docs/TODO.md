@@ -4,6 +4,7 @@ Wer eine Aufgabe übernimmt, schreibt seinen Namen dahinter und legt einen Branc
 Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/superpowers/specs/` bzw. `docs/superpowers/plans/`.
 
 ## In Arbeit
+- Plan zum Auftrag vom 15.12.2026 (offene Punkte, Steuergruppen-Abgleich, Import-Hilfe, Revision, Blockschaltbild, Lager): `docs/superpowers/plans/2026-12-15-offene-punkte-lager-plan.md` – **Claude** (`docs/plan-15-12`)
 
 ## Geplant
 - Browsertests auf GitHub: `browser_ueberlappung` (Auswahl einer Meldegruppe verschiebt „Auswahl aufheben“ um 10 px bei 390 px), `browser_liste1412`/`browser_liste1312` nur dort rot – prüfen
