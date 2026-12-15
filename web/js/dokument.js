@@ -1,4 +1,6 @@
-// BMA Servicebuch – Dokumentmodell (seit 1.7.0, Spec 5). Rein, ohne Imports.
+// BMA Servicebuch – Dokumentmodell (seit 1.7.0, Spec 5). Rein, importiert nur das reine Modul geraete.js.
+import { geraeteverzeichnis } from './geraete.js';
+export const GERAETE_KOPF = ['Anzahl', 'Bezeichnung', 'Hersteller', 'Gerätetyp', 'VdS-Nummer'];
 // Ein Dokument besteht aus Blöcken (kopfdaten, tabelle, text, unterschrift, bild). Kopfleiste aus drei umrahmten Kacheln:
 // links Firmenlogo, Mitte Titel, rechts „Seite n / m“. Fußleiste ohne Kacheln: links JJJJ-MM-TT-OBJEKT-DOKUMENT (Datum der
 // Fertigstellung), rechts Datum des Ausdrucks (TT.MM.JJJJ).
@@ -47,15 +49,15 @@ ${nurBlaetter ? '' : `<footer class="dokfuss"><span class="fname">${esc(name)}</
 const melderListe = w => { const o = []; for (const g of Object.values(w?.gruppen || {}).sort((a, b) => a.mg - b.mg)) for (const m of Object.values(g.melder || {}).sort((a, b) => a.nr - b.nr)) if (m.status !== 'entfaellt') o.push({ g, m }); return o; };
 const pruefOk = (p, mg, nr) => p?.['m_' + mg]?.[nr]?.e === 'ok';
 const protokollVermerke = p => Object.entries(p || {}).filter(([k, v]) => k.startsWith('no_') && v && !v.weg && v.art === 'protokoll').map(([, v]) => v).sort((a, b) => String(a.ts).localeCompare(String(b.ts))).map(v => v.text).join('\n');
-/** Dokument aus Anlage, Entwurf und Prüfung; ctx = { kopf, unterwiesen, messpunkte, katalog, aufgeschaltet } */
+/** Dokument aus Anlage, Entwurf und Prüfung; ctx = { kopf, unterwiesen, messpunkte, katalog, aufgeschaltet, katalogGeraete, eigeneGeraete, teilnehmer, netz, melderName } */
 export function dokumentAusDaten(art, a, entwurf, p, ctx = {}) {
   const titel = ARTEN[art] || 'Dokument', B = [{ art: 'kopfdaten', zusatz: [['Anlage', [a.anr, a.hersteller, a.modell].filter(Boolean).join(' · ')]] }];
   if (art === 'mgverz') {
     const G = Object.values(entwurf?.gruppen || {}).sort((x, y) => x.mg - y.mg).map(g => { const M = Object.values(g.melder || {}).filter(m => m.status !== 'entfaellt'); return [String(g.mg), g.typ === 'hand' ? 'nicht automatisch' : g.typ === 'tech' ? 'technisch' : 'automatisch', g.art || '', String(M.length), g.text || '', g.ring || '']; }).filter(z => z[3] !== '0');
     B.push({ art: 'tabelle', kopf: ['MG', 'Art', 'Meldertyp', 'Anzahl', 'Text / Bereich', 'Primärleitung'], zeilen: G });
   } else if (art === 'geraete') {
-    B.push({ art: 'tabelle', titel: 'Melder', kopf: ['MG', 'Nr.', 'Meldertyp', 'Einbauort', 'Lage', 'Stand'], zeilen: melderListe(entwurf).map(({ g, m }) => [String(g.mg), String(m.nr), m.art || g.art || '', m.ort || '', (m.lage === 'db' ? 'zb' : m.lage || '').toUpperCase(), m.status === 'bestand' ? 'Bestand' : m.status === 'neu' ? 'neu' : m.status === 'umbau' ? 'geändert' : 'getauscht']) });
-    B.push({ art: 'tabelle', titel: 'Zusätzliche Komponenten', kopf: ['Anzahl', 'Bezeichnung', 'Hersteller', 'Typ', 'VdS-Nr.', 'Bemerkung'], zeilen: [...(a.geraeteliste || []), ...(ctx.komponenten || [])].map(x => [String(x.anz ?? ''), x.bez || '', x.hersteller || '', x.typ || '', x.vds || '', x.bem || '']) });
+    // Liste vom 14.12.2026 (D2): eine Tabelle; Melder nach Gerätetyp zusammengefasst (ohne MG/Nr.)
+    B.push({ art: 'tabelle', kopf: GERAETE_KOPF, zeilen: geraeteverzeichnis({ entwurf, geraete: [...(a.geraeteliste || []), ...(ctx.komponenten || [])], netz: ctx.netz ?? a.netz ?? [], teilnehmer: ctx.teilnehmer || [], katalog: ctx.katalogGeraete, eigene: ctx.eigeneGeraete || [], melderName: ctx.melderName, hersteller: a.hersteller || '' }) });
   } else if (art === 'steuermatrix') {
     B.push({ art: 'tabelle', kopf: ['Steuergruppe', 'Art', 'Anzahl', 'Auslösung durch', 'Anschluss', 'Kontakt', 'Bemerkung'], zeilen: [...(a.steuer || []), ...(ctx.steuer || [])].map(s => [s.gruppe || '', s.art || '', String(s.anz || '1'), s.durch || '', s.anschluss || '', s.kontakt || '', s.bem || '']) });
   } else if (art === 'ibnprotokoll') {

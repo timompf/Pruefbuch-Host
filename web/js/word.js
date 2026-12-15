@@ -2,6 +2,7 @@
 // einlesen und aus den Servex-Vorlagen (web/vorlagen bzw. eigene Vorlagen unter Einstellungen › Importvorlagen) erzeugen.
 import { zipLesen, zipSchreiben } from './dateien.js';
 import { api } from './speicher.js';
+import { geraetelisteZeilen } from './geraete.js';
 
 const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main', W14 = 'http://schemas.microsoft.com/office/word/2010/wordml';
 const dec = new TextDecoder();
@@ -79,7 +80,7 @@ export async function mgVerzeichnisErzeugen(a, o, k, gruppen, typName) {
 export async function geraeteErzeugen(a, o, k, liste_, typName) {
   const { z, doc } = await oeffnen(await vorlageLaden('geraete'));
   kopfBlock(doc, a, o, k, typName);
-  tabelleFuellen(doc, 'Anzahl', liste_.map(g => [g.anz, g.bez, g.hersteller, g.typ, g.vds]));
+  tabelleFuellen(doc, 'Anzahl', liste_.map(g => Array.isArray(g) ? g : geraetelisteZeilen([g])[0]));
   return speichern(z, doc);
 }
 function kopfBlock(doc, a, o, k, typName) {

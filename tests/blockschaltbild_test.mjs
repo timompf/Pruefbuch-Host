@@ -239,4 +239,35 @@ const BR = B.bedienteileBild({ bus: [{ name: 'ABF EG' }], ring: true }); t(BR.ka
   const bk = B.kanteSetzen(b0, L0[1].kante, { kabel: B.E30.kabel, farbe: 'rot' }), b2 = B.ringPosition(bk, t2, 3), L2 = B.ringTeilnehmer(b2, r0.id);
   t(L2.find(x => x.id === t2).pos === 3 && L2.find(x => x.id === t2).kabel === B.E30.kabel, 'das Kabel bis zum Teilnehmer wandert beim Umordnen mit', L2.map(x => [x.pos, x.kabel]));
   t(B.ringTeilnehmer(b0, 'kein|ring').length === 0, 'unbekannter Ring: leere Liste'); }
+// Liste vom 14.12.2026 (Task D4): nur die erfasste Feuerwehrperipherie (o.fwp) wird gezeichnet; ohne o.fwp (alte Aufrufer) bleibt die Vorgabekette
+{ const a = { hersteller: 'Hekatron', modell: 'Integral' }, fw = (unterart, x = {}) => ({ kat: 'fwp', unterart, bez: unterart, typ: '', ...x }), ids = b => b.knoten.filter(k => !k.ring && !['zentrale', 'versorgung'].includes(k.rolle)).map(k => k.id).sort();
+  const hat = (b, v, n) => b.kanten.some(k => (k.von === v && k.nach === n) || (k.von === n && k.nach === v));
+  const b1 = B.bildAusAnlage(a, [T(1)], { fwp: [fw('FSD'), fw('SDA')] });
+  t(ids(b1).join() === 'FSD,SDA' && hat(b1, 'BMZ', 'SDA') && hat(b1, 'SDA', 'FSD') && !(b1.hinweise || []).length, 'nur FSD und SDA erfasst: Knoten FSD und SDA (BMZ–SDA–FSD), keine FAT, FBF oder ÜE, kein Hinweis', ids(b1));
+  const b2 = B.bildAusAnlage(a, [T(1)], { fwp: [fw('FAT'), fw('FBF'), fw('ÜE')] });
+  t(ids(b2).join() === 'FIBS,UE' && b2.knoten.find(k => k.id === 'FIBS').rolle === 'gruppe' && b2.kanten.filter(k => k.von === 'BMZ' && k.nach === 'FIBS').length === 2 && hat(b2, 'BMZ', 'UE'), 'FAT und FBF erfasst: Gruppe FIBS (zwei Kabel), ÜE an der Zentrale', ids(b2));
+  const b2e = B.bildAusAnlage(a, [T(1)], { fwp: [fw('FAT'), fw('FBF')], fibs: 'einzeln' });
+  t(ids(b2e).join() === 'FAT,FBF', 'FAT und FBF mit Vorgabe „einzeln“: zwei Geräte', ids(b2e));
+  t(ids(B.bildAusAnlage(a, [], { fwp: [fw('FIBS')] })).join() === 'FIBS' && ids(B.bildAusAnlage(a, [], { fwp: [fw('FAT')] })).join() === 'FAT', 'Gerät FIBS → Gruppe; nur FAT → nur FAT');
+  const b3 = B.bildAusAnlage(a, [T(1)], { fwp: [] });
+  t(ids(b3).join() === '' && JSON.stringify(b3.hinweise) === JSON.stringify(['Keine Feuerwehrperipherie erfasst']) && b3.knoten.some(k => k.id === 'NETZ') && b3.ringe.length === 1, 'leere Feuerwehrperipherie: keine Standardkette, Hinweis am Bild, Zentrale, Versorgung und Ringe bleiben', b3.hinweise);
+  const b4 = B.bildAusAnlage(a, [], { fwp: [fw('SDA'), fw('FSD-Heizung'), fw('FSE'), { kat: 'signalgeber', bez: 'Feuerwehr-Blitzleuchte', typ: 'BL 24' }, { kat: 'signalgeber', bez: 'Blitzleuchte Flur', typ: 'BL 24' }, { kat: 'modul', bez: 'Koppler', typ: 'X' }, fw('Laufkartendepot')] });
+  t(ids(b4).join() === 'FBL,FSDH,FSE,LKD,SDA' && hat(b4, 'FSDH', 'SDA') && hat(b4, 'BMZ', 'FSE') && hat(b4, 'BMZ', 'FBL') && hat(b4, 'BMZ', 'LKD'), 'FSD-Heizung am Adapter, FSE, Laufkartendepot und Feuerwehr-Blitzleuchte (Signalgeber) an der Zentrale; andere Blitzleuchten und Module nicht', ids(b4));
+  t(ids(B.bildAusAnlage(a, [], { fwp: [fw('FSD'), fw('FSD-Heizung')] })).join() === 'FSD,FSDH' && hat(B.bildAusAnlage(a, [], { fwp: [fw('FSD'), fw('FSD-Heizung')] }), 'FSD', 'BMZ'), 'FSD ohne Adapter direkt an der Zentrale');
+  { const bf = B.bildAusAnlage(a, [], { fwp: [fw('FGB')] }), k = bf.knoten.find(x => x.id === 'FGB');
+    t(ids(bf).join() === 'FGB' && k.rolle === 'standard' && hat(bf, 'BMZ', 'FGB') && !bf.hinweise && B.blaetter(bf)[0].svg.includes('data-id="FGB"'), 'nur ein FGB erfasst: Knoten FGB (standard, an der BMZ, gezeichnet), kein Hinweis', bf.hinweise); }
+  t(!B.bildAusAnlage(a, [], { fwp: [{ kat: 'fwp', unterart: '', bez: 'Sonstiges FW-Gerät' }] }).hinweise, 'fwp-Gerät ohne zeichenbare Unterart: kein Hinweis');
+  t(JSON.stringify(B.bildAusAnlage(a, [], { fwp: [{ kat: 'modul', bez: 'Koppler' }, { kat: 'signalgeber', bez: 'Blitzleuchte Flur' }] }).hinweise) === '["Keine Feuerwehrperipherie erfasst"]', 'nur Module und Signalgeber ohne Feuerwehr-Blitzleuchte: Hinweis');
+  const alt = B.bildAusAnlage(a, [T(1)], {});
+  t(['FIBS', 'UE', 'SDA', 'FSD', 'FSDH', 'FSE', 'FBL'].every(id => alt.knoten.some(k => k.id === id)) && !alt.hinweise, 'ohne o.fwp (bisherige Aufrufer): Vorgabekette wie bisher, kein Hinweis');
+  // Review Focus 4: ein gespeichertes Bild (Dokument) bleibt, nur Neuerzeugung ist betroffen
+  const gespeichert = JSON.stringify(alt), dok = { bild: JSON.parse(gespeichert) };
+  t(JSON.stringify(B.bildUmstellen(dok.bild)) === gespeichert && JSON.stringify(B.bildTeil(dok.bild, 'allgemein').knoten) === JSON.stringify(alt.knoten) && JSON.stringify(dok.bild) === gespeichert && !B.bildTeil(dok.bild, 'allgemein').hinweise, 'gespeichertes Bild mit Vorgabekette bleibt beim Anzeigen unverändert, ohne Hinweis');
+  t(JSON.stringify(B.bildTeil(b3, 'allgemein').hinweise) === '["Keine Feuerwehrperipherie erfasst"]', 'Hinweis bleibt am Teilbild Zentrale/Peripherie'); }
+// Abschluss-Review Paket D (15.12.2026): Altgeräte ohne kat – Kategorie/Unterart über die Typliste bzw. den Namen (geraete.js fwpAbleiten)
+{ const GT = await import(pathToFileURL(BASIS + '/web/js/geraete.js').href), K = JSON.parse((await import('fs')).readFileSync(BASIS + '/web/geraetetypen.json', 'utf8'));
+  const alt = [{ bez: 'Schlüsseldepot', typ: 'FSD basic PZ' }, { bez: 'Bedienfeld FBF und FAT', typ: '' }, { bez: 'ÜE', typ: '' }];
+  const b = B.bildAusAnlage({ hersteller: 'Esser' }, [], { fwp: GT.fwpAbleiten(alt, K) }), ids = b.knoten.filter(k => ['standard', 'gruppe'].includes(k.rolle)).map(k => k.id).sort();
+  t(ids.join() === 'FIBS,FSD,UE' && !b.hinweise, 'Altgeräte ohne kat: FSD (Typliste), FIBS und ÜE (Name) werden gezeichnet, kein Hinweis', ids);
+  t(!alt[0].kat && !alt[1].unterart, 'Altgeräte bleiben ohne kat'); }
 console.log(`Blockschaltbild: ${ok} bestanden, ${nok} fehlgeschlagen`); process.exit(nok ? 1 : 0);

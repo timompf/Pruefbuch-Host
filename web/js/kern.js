@@ -100,7 +100,15 @@ const nachAbgleich = e => {
 if (typeof document !== 'undefined') { document.addEventListener('input', nachAbgleich); document.addEventListener('change', nachAbgleich); }
 // Feldart „auswahl“ (Liste 12.12.2026): Auswahlliste; „anderer Wert …“ macht daraus ein Textfeld. Abhängige Listen (opt.nach) folgen dem Oberfeld.
 const FREI = '\u0001frei';
-const auswahlOptionen = (W, v) => `<option value="">– bitte wählen –</option>${v && !W.some(x => String(x) === String(v)) ? `<option selected>${esc(v)}</option>` : ''}${W.map(x => `<option ${String(x) === String(v) ? 'selected' : ''}>${esc(x)}</option>`).join('')}<option value="${FREI}">anderer Wert …</option>`;
+// Einträge: 'wert' · [wert, text, { daten }] (data-* am Eintrag) · { name, werte: [...] } als Gruppe (optgroup)
+const wertVon = x => String(Array.isArray(x) ? x[0] : x);
+const flach = W => W.flatMap(x => x && typeof x === 'object' && !Array.isArray(x) ? x.werte || [] : [x]);
+const auswahlOption = (x, v) => { const [w, t, d] = Array.isArray(x) ? x : [x, x]; return `<option value="${esc(w)}"${Object.entries(d || {}).map(([k, y]) => ` data-${k}="${esc(y)}"`).join('')} ${String(w) === String(v) ? 'selected' : ''}>${esc(t ?? w)}</option>`; };
+const auswahlOptionen = (W, v) => { let erst = true; const o = x => { const h = auswahlOption(x, erst ? v : '\u0002'); if (String(wertVon(x)) === String(v)) erst = false; return h; };   // gleicher Wert mehrfach: nur der erste ist gewählt
+  return `<option value="">– bitte wählen –</option>${v && !flach(W).some(x => wertVon(x) === String(v)) ? `<option selected>${esc(v)}</option>` : ''}${W.map(x => x && typeof x === 'object' && !Array.isArray(x) ? `<optgroup label="${esc(x.name)}">${(x.werte || []).map(o).join('')}</optgroup>` : o(x)).join('')}<option value="${FREI}">anderer Wert …</option>`; };
+/** Werte einer abhängigen Auswahl: nach.optionen(werte der Oberfelder) oder Gruppen nach dem einen Oberfeld */
+const nachWerte = (n, wert, box) => n.optionen ? n.optionen(Object.fromEntries(n.felder.map(f => [f, typeof box === 'function' ? box(f) : box?.querySelector(`[data-k="${f}"]`)?.value ?? '']))) : werteNach(n.G, wert, n.form);
+const nachFelder = nach => Array.isArray(nach.feld) ? nach.feld : [nach.feld];
 /** Wert in ein Formularfeld setzen; eine Auswahlliste bekommt den Wert als Eintrag, wenn er fehlt */
 export function feldSetzen(el, v) {
   if (el?.tagName === 'SELECT' && v && ![...el.options].some(o => o.value === String(v))) el.insertAdjacentHTML('afterbegin', `<option>${esc(v)}</option>`);
@@ -114,7 +122,7 @@ if (typeof document !== 'undefined') document.addEventListener('change', e => {
   }
   if (!el?.dataset?.k) return;
   const box = el.closest('dialog') || el.closest('.raster') || document;
-  for (const f of box.querySelectorAll(`select[data-frei][data-nach="${el.dataset.k}"]`)) { const n = NACH.get(f.id); if (n) { const W = werteNach(n.G, el.value, n.form); f.innerHTML = auswahlOptionen(W, W.some(x => String(x) === f.value) ? f.value : ''); } }
+  for (const f of box.querySelectorAll(`select[data-frei][data-nach~="${el.dataset.k}"]`)) { const n = NACH.get(f.id); if (n) { const W = nachWerte(n, el.value, box); f.innerHTML = auswahlOptionen(W, flach(W).some(x => wertVon(x) === f.value) ? f.value : ''); } }
 });
 const mfEintrag = (x, max, platz, name) => `<span class="mf-eintrag"><input value="${esc(x)}" maxlength="${max}" placeholder="${esc(platz)}" aria-label="${esc(name)}"><button type="button" class="b mini ohnerand" data-mfweg title="Eintrag entfernen" aria-label="Eintrag entfernen">×</button></span>`;
 if (typeof document !== 'undefined') document.addEventListener('click', e => {
@@ -141,9 +149,10 @@ export function felder(liste, werte = {}, praefix = 'f-') {
       const o1 = x => { const [wv, wt] = Array.isArray(x) ? x : [x, x]; return `<option value="${esc(wv)}" ${String(wv) === String(v) ? 'selected' : ''}>${esc(wt)}</option>`; };
       feld = `<select id="${id}" data-k="${k}"${pf}${ro}><option value="">– bitte wählen –</option>${!hat && v ? `<option selected>${esc(v)}</option>` : ''}${GR ? GR.map(g => `<optgroup label="${esc(g.name)}">${g.werte.map(o1).join('')}</optgroup>`).join('') : w.map(o1).join('')}</select>${opt.symbolwahl ? `<button type="button" class="b klein symwahl" data-symwahl="${id}">Symbol wählen …</button>` : ''}`;
     } else if (art === 'auswahl') {
+      // nach = { feld, gruppen, form } (eine Oberliste) oder { feld: [felder], optionen: werte => Einträge } (mehrere Oberfelder, Gruppen möglich)
       const nach = opt.nach; let W = typeof opt.werte === 'function' ? opt.werte() : opt.werte || [];
-      if (nach) { const G = typeof nach.gruppen === 'function' ? nach.gruppen() : nach.gruppen; NACH.set(id, { G, form: nach.form }); W = werteNach(G, werte[nach.feld], nach.form); }
-      feld = `<select id="${id}" data-k="${k}" data-frei="1"${nach ? ` data-nach="${esc(nach.feld)}"` : ''}${pf}${ro}>${auswahlOptionen(W, v)}</select>`;
+      if (nach) { const G = typeof nach.gruppen === 'function' ? nach.gruppen() : nach.gruppen, n = { G, form: nach.form, optionen: nach.optionen, felder: nachFelder(nach) }; NACH.set(id, n); W = nachWerte(n, werte[n.felder[0]], f => werte[f] ?? liste.find(x => x[0] === f)?.[3]?.std ?? ''); }
+      feld = `<select id="${id}" data-k="${k}" data-frei="1"${nach ? ` data-nach="${esc(nachFelder(nach).join(' '))}"` : ''}${pf}${ro}>${auswahlOptionen(W, v)}</select>`;
     } else if (art === 'liste') {
       const lid = id + '-l', nach = opt.nach;   // nach = { feld, gruppen, form? }: Werte abhängig vom Feld „feld“ (z. B. Typen des gewählten Herstellers)
       let W = typeof opt.werte === 'function' ? opt.werte() : opt.werte || [];
