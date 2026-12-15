@@ -1,13 +1,14 @@
 // BMA Servicebuch – Reiter „Anlage“ der Inbetriebnahme (seit 1.7.0, Spec 1.3): Melder, Meldegruppen, Netzteile, Steuerungen, Bereiche,
-// Gerätelisten und zusätzliche Komponenten werden als Entwurf in der IBN angelegt und gehen erst beim Abschluss in die Anlage über.
+// Gerätelisten und Geräte (mit Typ, bis 14.12.2026 „zusätzliche Komponenten“) werden als Entwurf in der IBN angelegt und gehen erst beim Abschluss in die Anlage über.
 // Der Bestand der Anlage ist gesperrt; Bestandsmelder lassen sich in die IBN holen (Umbau/Versetzen) oder als getauscht kennzeichnen.
 // Speicherung fein: je Meldegruppe ein Feld eg_<mg>, je Listeneintrag ein Feld el_<liste>_<id> (zwei Geräte überschreiben sich nicht).
 import { A, UI, $, $$, esc, dialog, frage, felder, lesen, pflicht, toast, mehrzahl, jetztIso } from './kern.js';
 import { hol, speichere } from './speicher.js';
 import * as F from './fach.js';
 import * as E from './entwurf.js';
-import { GFELD, SFELD, NFELD, GLF, feldArt, bereichGeraete, bereichFormular, bereichLesen, bereichZeilen, melderWahlHtml, melderWahlLesen, ringeVon } from './anlage.js';
+import { GFELD, SFELD, NFELD, GLF, GLSP, glZelle, geraetSichtbar, geraetLesen, feldArt, bereichGeraete, bereichFormular, bereichLesen, bereichZeilen, melderWahlHtml, melderWahlLesen, ringeVon } from './anlage.js';
 import { ringlisteBlock } from './bsbeditor.js';
+import { steuerAusGeraet, istUeGeraet } from './geraete.js';
 import { gruppenWahlHtml, gruppenWahlLesen } from './gruppenwahl.js';
 import { reihe } from './bereiche.js';
 import { zelleInhalt, raster } from './meldermatrix.js';
@@ -22,7 +23,7 @@ export function entwurfListen(a) {
   if (t.steuer) L.push(['steuer', 'Steuergruppen', SFELD, 'gruppe']);
   L.push(['bereiche', 'Bereiche', [['name', 'Bezeichnung', 'text', { pflicht: true, max: 80 }], ['notiz', 'Notizen', 'textlang']], 'name']);
   for (const s of t.seiten || []) if (s.art === 'liste') { const fl = t.felder.filter(f => f.bereich === s.id); L.push(['s' + s.id, s.titel, fl.map(feldArt), (fl.find(f => f.haupt) || fl[0])?.id]); }
-  L.push(['geraeteliste', 'Zusätzliche Komponenten', GLF, 'bez']);
+  L.push(['geraeteliste', 'Geräte', GLF, 'bez']);   // Liste vom 14.12.2026: Geräte mit Kategorie und Typ (vorher „Zusätzliche Komponenten“)
   return L;
 }
 const bestandVon = (a, liste) => liste.startsWith('s') && liste !== 'steuer' ? ((a.geraete || {})[liste.slice(1)] || []) : (a[liste] || []);
@@ -64,7 +65,8 @@ export function ibnAnlageAnsicht(el, pid) {
   } else {
     const [k, titel, FL, haupt] = LI.find(x => x[0] === akt), L = listeEntwurf(p, k, a);
     c.innerHTML = `<div class="titelzeile"><h3>${esc(titel)}</h3><button class="b" data-a="iaListeNeu" data-l="${k}">＋ Neu im Entwurf</button></div>
-      ${L.length ? `<div class="tabelle-rahmen"><table class="liste eng" data-liste="${k}"><thead><tr><th>${esc((FL.find(f => f[0] === haupt) || FL[0])[1])}</th><th>Stand</th><th></th></tr></thead><tbody>${L.map(x => `<tr class="${x.bestand ? 'gesperrt' : ''}"><td>${esc(x[haupt] || x.bez || x.name || '–')}</td><td>${x.bestand ? '<span class="marke grau">Bestand</span>' : '<span class="marke gruen">neu</span>'}</td><td class="aktionen">${x.bestand ? '' : `<button class="b mini" data-a="iaListeBearb" data-l="${k}" data-id="${esc(x.id)}">Bearbeiten</button>`}</td></tr>`).join('')}</tbody></table></div>` : '<p class="leer">Noch keine Einträge.</p>'}`;
+      ${L.length && k === 'geraeteliste' ? `<div class="tabelle-rahmen"><table class="liste eng" data-liste="${k}"><thead><tr>${GLSP.map(f => `<th>${f[1]}</th>`).join('')}<th>Stand</th><th></th></tr></thead><tbody>${L.map(x => `<tr class="${x.bestand ? 'gesperrt' : ''}">${GLSP.map(([f]) => `<td>${glZelle(x, f)}</td>`).join('')}<td>${x.bestand ? '<span class="marke grau">Bestand</span>' : '<span class="marke gruen">neu</span>'}</td><td class="aktionen">${x.bestand ? '' : `<button class="b mini" data-a="iaListeBearb" data-l="${k}" data-id="${esc(x.id)}">Bearbeiten</button>`}</td></tr>`).join('')}</tbody></table></div>`   // Geräte: Spalten wie Anlagentechnik › Geräteaufstellung (Kategorie, Typ …)
+      : L.length ? `<div class="tabelle-rahmen"><table class="liste eng" data-liste="${k}"><thead><tr><th>${esc((FL.find(f => f[0] === haupt) || FL[0])[1])}</th><th>Stand</th><th></th></tr></thead><tbody>${L.map(x => `<tr class="${x.bestand ? 'gesperrt' : ''}"><td>${esc(x[haupt] || x.bez || x.name || '–')}</td><td>${x.bestand ? '<span class="marke grau">Bestand</span>' : '<span class="marke gruen">neu</span>'}</td><td class="aktionen">${x.bestand ? '' : `<button class="b mini" data-a="iaListeBearb" data-l="${k}" data-id="${esc(x.id)}">Bearbeiten</button>`}</td></tr>`).join('')}</tbody></table></div>` : '<p class="leer">Noch keine Einträge.</p>'}`;
   }
 }
 /** Geräte für die Zuordnung zu Bereichen: Bestand der Anlage plus Einträge im Entwurf */
@@ -165,8 +167,11 @@ async function listeDialog(liste, id, el = null) {
   const alt = id ? p[feld] || {} : {};
   const ok = await dialog(`${def[1]} – ${id ? 'Eintrag im Entwurf bearbeiten' : 'neu im Entwurf'}`, `<div class="raster">${felder(def[2], alt)}</div>`, {
     knoepfe: `${id ? '<button class="b gefahr" value="weg">Entfernen</button>' : ''}<button type="button" class="b" data-zu>Abbrechen</button><button class="b primaer" value="ok">Speichern</button>`,
-    beiOk: d => { pflicht(d); const x = lesen(d), nid = id || (liste[0] + Date.now().toString(36)); speichere('pruefung', PID, { [`el_${liste}_${nid}`]: { ...alt, ...x, id: nid } }); }
-  });
+    beiOk: d => { pflicht(d); const x = liste === 'geraeteliste' ? geraetLesen(lesen(d)) : lesen(d), nid = id || (liste[0] + Date.now().toString(36));
+      // Liste vom 14.12.2026 (D4): Gerät mit Haken „als Steuergruppe anlegen“ → sofort Steuergruppe im Entwurf, sofern es den Namen nicht schon gibt
+      const st = liste === 'geraeteliste' && entwurfListen(a).some(l => l[0] === 'steuer') ? steuerAusGeraet(x, listeEntwurf(p, 'steuer', a)) : null, sid = 's' + Date.now().toString(36) + 'g';
+      speichere('pruefung', PID, { [`el_${liste}_${nid}`]: { ...alt, ...x, id: nid }, ...(st ? { [`el_steuer_${sid}`]: { ...st, id: sid } } : {}) }); }
+  }, liste === 'geraeteliste' ? geraetSichtbar : null);
   if (ok === 'weg') speichere('pruefung', PID, { [feld]: { ...alt, weg: true } });
   if (ok) UI.neuZeichnen();
 }
@@ -182,6 +187,9 @@ export function listenUebernahme(p, a) {
     if (k.startsWith('s') && k !== 'steuer') { out.geraete = out.geraete || { ...(a.geraete || {}) }; const sid = k.slice(1); out.geraete[sid] = [...(out.geraete[sid] || []), ...neu.filter(x => !(out.geraete[sid] || []).some(y => y.id === x.id))]; }
     else out[k] = [...(a[k] || []), ...neu.filter(x => !(a[k] || []).some(y => y.id === x.id))];
   }
+  // Liste vom 14.12.2026 (D4): ein Gerät Feuerwehrperipherie/ÜE setzt bei der BMA die ÜE (Prüfpunkte erscheinen). Steuergruppen aus Geräten
+  // mit Haken entstehen schon beim Speichern im Entwurf (listeDialog) und kommen mit der Liste „steuer“ in die Anlage.
+  if (a.typ === 'BMA' && a.ue !== true && listeEntwurf(p, 'geraeteliste', a).some(istUeGeraet)) out.ue = true;
   return out;
 }
 export const entwurfGruppen = (p, a = hol(p.anlage)) => Object.values(entwurfVon(p, a).gruppen).sort((x, y) => x.mg - y.mg).map(g => ({ ...g, melder: Object.values(g.melder || {}).filter(m => m.status !== 'entfaellt').sort((x, y) => x.nr - y.nr) }));

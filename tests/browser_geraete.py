@@ -1,0 +1,236 @@
+"""Browsertest – Geräte mit Typ (Liste vom 14.12.2026, Paket D): in der IBN und in der Anlagentechnik.
+Aufruf: python tests/browser_geraete.py [anlegen|weitergabe|technik|review]   (Teile steuervorschlag, modulnetz folgen mit E)"""
+import sys, os
+from playwright.sync_api import sync_playwright
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from ibn_helfer import Lauf, aufbauen, browser, hol, ok, warte, ibn_starten, expect, speichere
+
+L = Lauf("Geräte")
+TEIL = sys.argv[1] if len(sys.argv) > 1 else "alle"
+teil = lambda t: TEIL in ("alle", t)
+# vorhandener Eintrag aus der Zeit vor Paket D (ohne kat) → gilt als „sonstige“
+# Teil weitergabe: eigene Anlage a2 (BMA, ausdrücklich ohne ÜE, eine Steuergruppe „Lüftung“ vorhanden)
+A2 = {"objekt": "o1", "typ": "BMA", "name": "BMZ Lager", "anr": "4712", "hersteller": "Hekatron", "modell": "Integral", "ue": False,
+      "gruppen": [{"id": "g1", "mg": 1, "typ": "auto", "art": "ORM", "text": "Lager", "ring": "1", "melder": [{"nr": 1}, {"nr": 2}]}],
+      "steuer": [{"id": "st1", "gruppe": "Lüftung", "art": "Lüftung"}]}
+U = aufbauen(anlage={"geraeteliste": [{"id": "galt", "anz": "1", "bez": "Altgerät <b>fett</b>", "hersteller": "Esser", "typ": "X-1"}]},
+             weitere=[{"id": "a2", "art": "anlage", "basis": 0, "felder": A2}, {"id": "a3", "art": "anlage", "basis": 0, "felder": {**A2, "name": "BMZ Werkstatt", "anr": "4713"}},
+                     {"id": "a4", "art": "anlage", "basis": 0, "felder": {**A2, "name": "BMZ Halle", "anr": "4714", "geraeteliste": [
+                         {"id": "gnt", "kat": "netzteil", "bez": "NT alt", "hersteller": "Hertek", "typ": "BNW562", "anz": "1"},
+                         {"id": "gfbf", "kat": "fwp", "unterart": "FBF", "bez": "Bedienfeld <b>Ost</b>", "hersteller": "Esser", "typ": "FBF 4000", "anz": "1"}]}}])
+sichtbar = lambda pg, sel: pg.evaluate("s => { const e = document.querySelector(s); const l = e && e.closest('label'); return !!e && !!l && !l.hidden && l.offsetParent !== null; }", sel)
+optionen = lambda pg, sel: pg.evaluate("s => [...document.querySelectorAll(s + ' option')].map(o => [o.parentElement.tagName === 'OPTGROUP' ? o.parentElement.label : '', o.value, o.textContent])", sel)
+eintraege = lambda pg, pid, liste: [v for k, v in hol(pg, pid).items() if k.startswith("el_%s_" % liste) and v and not v.get("weg")]
+try:
+    with sync_playwright() as p:
+        b, pg = browser(U, p)
+        if teil("anlegen"):
+            pg.goto(U.host + "/#/anlage/a1"); pg.wait_for_selector("h1")
+            pid = ibn_starten(pg)
+            pg.click('[data-reiter="anlage"]'); pg.wait_for_selector("#ia-reiter")
+            R = pg.locator("#ia-reiter a").all_inner_texts()
+            L.pruefe("Geräte" in R and "Zusätzliche Komponenten" not in R, "Unterreiter „Geräte“ statt „Zusätzliche Komponenten“", R)
+            pg.click('#ia-reiter [data-r="geraeteliste"]'); pg.wait_for_selector('[data-a="iaListeNeu"][data-l="geraeteliste"]')
+            # FSD von Hekatron
+            pg.click('[data-a="iaListeNeu"][data-l="geraeteliste"]'); pg.wait_for_selector("dialog[open] #f-kat")
+            L.pruefe(not sichtbar(pg, "dialog[open] #f-unterart") and not sichtbar(pg, "dialog[open] #f-alsSteuer"), "ohne Kategorie fwp/modul: keine Unterart, kein Häkchen „als Steuergruppe“")
+            pg.select_option("dialog[open] #f-kat", "fwp")
+            L.pruefe(sichtbar(pg, "dialog[open] #f-unterart") and not sichtbar(pg, "dialog[open] #f-alsSteuer"), "Kategorie Feuerwehrperipherie: Unterart erscheint")
+            ua = [o[1] for o in optionen(pg, "dialog[open] #f-unterart")]
+            L.pruefe(all(x in ua for x in ("FAT", "FBF", "FIBS", "FSD", "SDA", "FSD-Heizung", "FSE", "ÜE", "Laufkartendepot", "FGB")), "Unterarten der Feuerwehrperipherie", ua)
+            pg.select_option("dialog[open] #f-unterart", "FSD")
+            L.pruefe("Hekatron" in [o[1] for o in optionen(pg, "dialog[open] #f-hersteller")] and "KRUSE" in [o[1] for o in optionen(pg, "dialog[open] #f-hersteller")], "Herstellerliste mit Marken und unabhängigen Herstellern")
+            pg.select_option("dialog[open] #f-hersteller", "Hekatron")
+            o = optionen(pg, "dialog[open] #f-typ")
+            eigen = [x for x in o if x[0] == "Hekatron"]; fremd = [x for x in o if x[0] == "andere Hersteller"]
+            L.pruefe(eigen and all("FSD basic" in x[2] for x in eigen), "Typauswahl: FSD-Typen von Hekatron", o)
+            L.pruefe(any("KRUSE" in x[2] for x in fremd) and not any("Esser" in x[2] for x in fremd), "unter „andere Hersteller“ KRUSE (nicht Esser)", fremd)
+            L.pruefe(any(x[1].startswith("\u0001") for x in o), "„anderer Wert …“ wählbar")
+            L.pruefe(o.index(eigen[0]) < o.index(fremd[0]), "Marke vor den anderen Herstellern")
+            pg.select_option("dialog[open] #f-typ", "FSD basic PZ")
+            L.pruefe(pg.input_value("dialog[open] #f-vds") == "G 103133", "VdS-Nr. aus dem Typ vorbelegt", pg.input_value("dialog[open] #f-vds"))
+            L.pruefe(pg.input_value("dialog[open] #f-bez") == "Schlüsseldepot Kruse (Profilzylinder)", "Bezeichnung aus dem Typ vorbelegt", pg.input_value("dialog[open] #f-bez"))
+            pg.fill("dialog[open] #f-anz", "1"); ok(pg); warte(pg, "!document.querySelector('dialog[open]')")
+            g = eintraege(pg, pid, "geraeteliste")
+            L.pruefe(len(g) == 1 and g[0]["kat"] == "fwp" and g[0]["unterart"] == "FSD" and g[0]["hersteller"] == "Hekatron" and g[0]["typ"] == "FSD basic PZ" and g[0]["vds"] == "G 103133" and not g[0].get("alsSteuer"), "FSD im Entwurf gespeichert (el_geraeteliste_<id>)", g)
+            # Typ eines anderen Herstellers: dessen Name kommt in das Feld Hersteller (das Gerät stammt von ihm)
+            pg.click('[data-a="iaListeNeu"][data-l="geraeteliste"]'); pg.wait_for_selector("dialog[open] #f-kat")
+            pg.select_option("dialog[open] #f-kat", "fwp"); pg.select_option("dialog[open] #f-unterart", "FSD"); pg.select_option("dialog[open] #f-hersteller", "Hertek")
+            ix = [i for i, x in enumerate(optionen(pg, "dialog[open] #f-typ")) if x[0] == "andere Hersteller" and x[2].startswith("KRUSE FSD basic –")][0]
+            pg.select_option("dialog[open] #f-typ", index=ix)
+            L.pruefe(pg.input_value("dialog[open] #f-hersteller") == "KRUSE" and pg.input_value("dialog[open] #f-vds") == "G 103133", "Typ unter „andere Hersteller“ gewählt: Hersteller KRUSE, VdS vorbelegt", pg.input_value("dialog[open] #f-hersteller"))
+            pg.click("dialog[open] [data-zu]")
+            # vorbelegte Bezeichnung wird nicht überschrieben
+            pg.click('[data-a="iaListeNeu"][data-l="geraeteliste"]'); pg.wait_for_selector("dialog[open] #f-kat")
+            pg.select_option("dialog[open] #f-kat", "modul")
+            L.pruefe(sichtbar(pg, "dialog[open] #f-alsSteuer") and not sichtbar(pg, "dialog[open] #f-unterart"), "Kategorie Modul: Häkchen „als Steuergruppe anlegen“, keine Unterart")
+            pg.select_option("dialog[open] #f-hersteller", "Esser")
+            mo = [x for x in optionen(pg, "dialog[open] #f-typ") if x[1] and not x[1].startswith("\u0001")]
+            L.pruefe(mo and not any(x[0] == "andere Hersteller" for x in mo), "Module: nur Typen der Marke (keine anderen Hersteller)", mo[:3])
+            pg.fill("dialog[open] #f-bez", "Koppler Lüftung"); pg.select_option("dialog[open] #f-typ", mo[0][1])
+            L.pruefe(pg.input_value("dialog[open] #f-bez") == "Koppler Lüftung", "eigene Bezeichnung bleibt bei Typwahl stehen")
+            pg.check("dialog[open] #f-alsSteuer"); ok(pg); warte(pg, "!document.querySelector('dialog[open]')")
+            m = [x for x in eintraege(pg, pid, "geraeteliste") if x.get("kat") == "modul"]
+            L.pruefe(len(m) == 1 and m[0]["alsSteuer"] is True and m[0]["typ"] == mo[0][1] and not m[0].get("unterart"), "Modul mit alsSteuer gespeichert", m)
+            # Bearbeiten: Werte und Sichtbarkeit wie gespeichert
+            pg.click('table[data-liste="geraeteliste"] [data-a="iaListeBearb"] >> nth=0'); pg.wait_for_selector("dialog[open] #f-kat")
+            L.pruefe(pg.input_value("dialog[open] #f-kat") == "fwp" and sichtbar(pg, "dialog[open] #f-unterart") and pg.input_value("dialog[open] #f-typ") == "FSD basic PZ", "Bearbeiten: Kategorie, Unterart und Typ vorbelegt")
+            pg.click("dialog[open] [data-zu]")
+            # Netzteil mit Hersteller Hertek
+            pg.click('#ia-reiter [data-r="netz"]'); pg.click('[data-a="iaListeNeu"][data-l="netz"]'); pg.wait_for_selector("dialog[open] #f-hersteller")
+            pg.fill("dialog[open] #f-ort", "UV Keller"); pg.select_option("dialog[open] #f-hersteller", "Hertek")
+            nt = [x[1] for x in optionen(pg, "dialog[open] #f-typ")]
+            L.pruefe("BNW562" in nt and not any("FSD" in x for x in nt), "Netzteil: Typ BNW562 wählbar (nur Netzteile)", nt)
+            pg.select_option("dialog[open] #f-typ", "BNW562"); ok(pg); warte(pg, "!document.querySelector('dialog[open]')")
+            n = eintraege(pg, pid, "netz")
+            L.pruefe(len(n) == 1 and n[0]["hersteller"] == "Hertek" and n[0]["typ"] == "BNW562", "Netzteil mit Hersteller und Typ im Entwurf", n)
+            # Abschluss: Geräte in die Anlage
+            pg.click('[data-reiter="abschluss"]'); pg.wait_for_selector("#ibab"); pg.select_option("#ia-ergebnis", index=1)
+            pg.click('[data-a="ibAbschliessen"]'); pg.wait_for_selector("dialog[open]"); ok(pg)
+            warte(pg, "document.querySelector('iframe.protokoll')", 10000)
+            a = hol(pg, "a1")
+            L.pruefe(any(x.get("typ") == "FSD basic PZ" and x.get("kat") == "fwp" for x in a.get("geraeteliste", [])), "nach Abschluss: FSD in a.geraeteliste", a.get("geraeteliste"))
+            L.pruefe(any(x.get("typ") == "BNW562" and x.get("hersteller") == "Hertek" for x in a.get("netz", [])), "nach Abschluss: Netzteil mit Typ in a.netz", a.get("netz"))
+            pg.goto(U.host + "/#/anlage/a1/technik/geraeteliste"); pg.wait_for_selector('[data-a="glNeu"]')
+            t = pg.inner_text("#haupt table.liste")
+            L.pruefe("FSD basic PZ" in t and "Hekatron" in t and "G 103133" in t and "Feuerwehrperipherie" in t and "FSD" in t, "Anlagentechnik › Geräteaufstellung zeigt das FSD mit Kategorie", t)
+            L.pruefe("Altgerät <b>fett</b>" in t and "Sonstige" in t, "Eintrag ohne Kategorie erscheint als „Sonstige“, maskiert", t)
+            L.pruefe(pg.locator("#haupt table.liste thead th").all_inner_texts().count("als Steuergruppe anlegen") == 0, "Häkchen ist keine Spalte der Aufstellung")
+            # Bearbeiten in der Anlagentechnik: Altgerät → kat „sonstige“; Hersteller/Typ-Auswahl wie in der IBN
+            i = [x["id"] for x in hol(pg, "a1")["geraeteliste"]].index("galt")
+            pg.click('[data-a="glBearb"][data-i="%d"]' % i); pg.wait_for_selector("dialog[open] #f-kat")
+            L.pruefe(pg.input_value("dialog[open] #f-kat") == "sonstige" and pg.input_value("dialog[open] #f-typ") == "X-1", "Altgerät: Kategorie „Sonstige“, alter Typ bleibt", [pg.input_value("dialog[open] #f-kat"), pg.input_value("dialog[open] #f-typ")])
+            pg.select_option("dialog[open] #f-kat", "fwp"); pg.select_option("dialog[open] #f-unterart", "ÜE"); pg.select_option("dialog[open] #f-hersteller", "Hekatron")
+            ue = [x for x in optionen(pg, "dialog[open] #f-typ") if x[0] == "Hekatron"]
+            L.pruefe(len(ue) == 4 and not any("FSD" in x[2] for x in ue), "Typliste folgt Kategorie und Unterart (vier ÜE von Hekatron)", ue)
+            pg.click("dialog[open] [data-zu]")
+            # neues Gerät direkt in der Anlagentechnik
+            pg.click('[data-a="glNeu"]'); pg.wait_for_selector("dialog[open] #f-kat")
+            pg.fill("dialog[open] #f-bez", "Brandmelderzentrale"); pg.select_option("dialog[open] #f-hersteller", "Esser"); ok(pg)
+            warte(pg, "!document.querySelector('dialog[open]')")
+            neu = [x for x in hol(pg, "a1")["geraeteliste"] if x.get("bez") == "Brandmelderzentrale"]
+            L.pruefe(len(neu) == 1 and neu[0]["kat"] == "sonstige" and neu[0]["hersteller"] == "Esser" and neu[0]["alsSteuer"] is False, "Anlagentechnik: neues Gerät gespeichert (Kategorie „Sonstige“)", neu)
+            pg.goto(U.host + "/#/anlage/a1/technik/netz"); pg.wait_for_selector('[data-a="netzNeu"]')
+            L.pruefe("BNW562" in pg.inner_text("#haupt"), "Anlagentechnik › Netzteile zeigt den Typ")
+        if teil("weitergabe"):
+            knoten = lambda d: sorted(k["id"] for k in d["bild"]["knoten"] if not k.get("ring") and k.get("rolle") not in ("zentrale", "versorgung"))
+            pg.goto(U.host + "/#/anlage/a2"); pg.wait_for_selector("h1")
+            pid = ibn_starten(pg, "a2")
+            # gespeichertes Blockschaltbild von früher (mit Vorgabekette) – bleibt unverändert (Review Focus 4)
+            alt_id = pg.evaluate("async pid => { const S = await import('./js/speicher.js'), M = await import('./js/bsbeditor.js'), D = await import('./js/dokumenteditor.js'); const p = S.hol(pid), a = S.hol(p.anlage); return M.bsbErzeugen(a, p, D.kopfVon(a), 'zentrale', { fibs: 'gruppe' }); }", pid)
+            alt = hol(pg, alt_id); alt_json = (alt["bild"], alt["bloecke"])
+            L.pruefe({"FIBS", "UE", "FSD", "SDA"} <= set(knoten(alt)) and not alt["bild"].get("hinweise"), "Ausgangslage: gespeichertes Bild mit Vorgabekette", knoten(alt))
+            # ohne erfasste Feuerwehrperipherie: neues Bild ohne Kette, Hinweis im Editor
+            pg.goto(U.host + "/#/ibn/" + pid); pg.click('[data-reiter="dokumentation"]'); pg.click('#dk-bsb [data-art="zentrale"]'); pg.wait_for_selector("dialog[open] #bo-cat7"); ok(pg)
+            warte(pg, "location.hash.startsWith('#/dokument/')"); d1 = pg.evaluate("location.hash.split('/')[2].split('?')[0]"); pg.wait_for_selector("#bsb-editor")
+            n1 = hol(pg, d1)
+            L.pruefe(knoten(n1) == [] and n1["bild"].get("hinweise") == ["Keine Feuerwehrperipherie erfasst"], "ohne Feuerwehrperipherie: keine Standardkette, Hinweis am Bild", [knoten(n1), n1["bild"].get("hinweise")])
+            L.pruefe(pg.locator("#bsb-hinweise").count() == 1 and "Keine Feuerwehrperipherie erfasst" in pg.inner_text("#bsb-hinweise"), "Hinweis „Keine Feuerwehrperipherie erfasst“ im Editor")
+            pg.goto(U.host + "/#/dokument/" + alt_id); pg.wait_for_selector("#bsb-editor")
+            L.pruefe(pg.locator("#bsb-hinweise").count() == 0 and pg.locator('#bsb-svg .geraet[data-id="FSD"]').count() == 1, "gespeichertes Bild: Kette bleibt, kein Hinweis")
+            # Geräte im Entwurf: ÜE, FSD, FSD-Adapter, zwei Module „als Steuergruppe“ (eines davon gibt es schon als Steuergruppe)
+            G = {"gue": {"kat": "fwp", "unterart": "ÜE", "hersteller": "Hekatron", "typ": "", "bez": "Übertragungseinrichtung", "anz": "1"},
+                 "gfsd": {"kat": "fwp", "unterart": "FSD", "hersteller": "KRUSE", "typ": "FSD basic PZ", "bez": "Schlüsseldepot", "anz": "1"},
+                 "gsda": {"kat": "fwp", "unterart": "SDA", "hersteller": "KRUSE", "typ": "", "bez": "FSD-Adapter", "anz": "1"},
+                 "gm3": {"kat": "modul", "hersteller": "Hekatron", "typ": "", "bez": "Koppler ohne Haken", "anz": "1", "alsSteuer": False}}
+            speichere(pg, "pruefung", pid, {"el_geraeteliste_%s" % k: {**v, "id": k} for k, v in G.items()})
+            # Module mit Haken „als Steuergruppe anlegen“ über den Dialog: die Steuergruppe steht sofort im Entwurf (Spec D)
+            def modul(bez, anz, haken=True):
+                pg.goto(U.host + "/#/ibn/" + pid); pg.click('[data-reiter="anlage"]'); pg.click('#ia-reiter [data-r="geraeteliste"]')
+                pg.click('[data-a="iaListeNeu"][data-l="geraeteliste"]'); pg.wait_for_selector("dialog[open] #f-kat")
+                pg.select_option("dialog[open] #f-kat", "modul"); pg.fill("dialog[open] #f-bez", bez); pg.fill("dialog[open] #f-anz", anz)
+                if haken: pg.check("dialog[open] #f-alsSteuer")
+                ok(pg); warte(pg, "!document.querySelector('dialog[open]')")
+            modul("Steuerung Aufzug <i>", "2"); modul("lüftung ", "1"); modul(" STEUERUNG aufzug <i>", ""); modul("Klappe Nord", "")
+            es = eintraege(pg, pid, "steuer")
+            L.pruefe(sorted(x["gruppe"] for x in es) == ["Klappe Nord", "Steuerung Aufzug <i>"], "Haken: je Bezeichnung eine Steuergruppe im Entwurf, keine Dublette zu Bestand („Lüftung“) oder Entwurf", es)
+            sa = [x for x in es if x["gruppe"] == "Steuerung Aufzug <i>"][0]; kn = [x for x in es if x["gruppe"] == "Klappe Nord"][0]
+            L.pruefe(sa["art"] == "Sonstiges" and str(sa.get("anz")) == "2" and "anz" not in kn and sa.get("id"), "Steuergruppe im Entwurf: Art Sonstiges, Anzahl übernommen, ohne Anzahl kein Feld anz", es)
+            pg.click('#ia-reiter [data-r="steuer"]'); pg.wait_for_selector('table[data-liste="steuer"]')
+            L.pruefe("Steuerung Aufzug <i>" in pg.inner_text('table[data-liste="steuer"]') and "Klappe Nord" in pg.inner_text('table[data-liste="steuer"]'), "Steuergruppe steht sofort in der Liste Steuergruppen der IBN (maskiert)")
+            pg.goto(U.host + "/#/ibn/" + pid); pg.click('[data-reiter="dokumentation"]'); pg.click('#dk-bsb [data-art="zentrale"]'); pg.wait_for_selector("dialog[open] #bo-cat7"); ok(pg)
+            warte(pg, "location.hash.startsWith('#/dokument/') && !location.hash.includes('%s')" % d1); d2 = pg.evaluate("location.hash.split('/')[2].split('?')[0]"); pg.wait_for_selector("#bsb-editor")
+            n2 = hol(pg, d2)
+            L.pruefe(knoten(n2) == ["FSD", "SDA", "UE"] and not n2["bild"].get("hinweise") and pg.locator("#bsb-hinweise").count() == 0, "Blockschaltbild mit den erfassten Geräten: FSD, SDA, ÜE (keine FAT, FBF, FIBS), kein Hinweis", knoten(n2))
+            L.pruefe(any(k["von"] == "SDA" and k["nach"] == "FSD" for k in n2["bild"]["kanten"]), "Verbindung FSD-Adapter – FSD wie bisher")
+            # Abschluss: ÜE → a.ue = true; Module mit Haken → Steuergruppen (nicht doppelt)
+            pg.goto(U.host + "/#/ibn/" + pid); pg.click('[data-reiter="abschluss"]'); pg.wait_for_selector("#ibab"); pg.select_option("#ia-ergebnis", index=1)
+            pg.click('[data-a="ibAbschliessen"]'); pg.wait_for_selector("dialog[open]"); ok(pg)
+            warte(pg, "document.querySelector('iframe.protokoll')", 10000)
+            a2 = hol(pg, "a2"); st = a2.get("steuer", [])
+            L.pruefe(a2.get("ue") is True, "Abschluss mit ÜE-Gerät: Anlage hat ue = true", a2.get("ue"))
+            neu = [x for x in st if x.get("gruppe") == "Steuerung Aufzug <i>"]
+            L.pruefe(len(neu) == 1 and neu[0]["art"] == "Sonstiges" and str(neu[0].get("anz")) == "2" and neu[0].get("id"), "Modul mit Haken: Steuergruppe (Bezeichnung, Sonstiges, Anzahl)", st)
+            L.pruefe(len([x for x in st if x["gruppe"].strip().lower() == "lüftung"]) == 1 and not any(x["gruppe"] == "Koppler ohne Haken" for x in st) and len(st) == 3, "Abschluss übernimmt die Entwurfs-Steuergruppen: vorhandene nicht doppelt, Modul ohne Haken keine Steuergruppe", st)
+            L.pruefe(hol(pg, alt_id)["bild"] == alt_json[0] and hol(pg, alt_id)["bloecke"] == alt_json[1], "gespeichertes Blockschaltbild nach allem unverändert")
+            pg.goto(U.host + "/#/anlage/a2/technik/steuer"); pg.wait_for_selector("#haupt table.liste")
+            L.pruefe("Steuerung Aufzug <i>" in pg.inner_text("#haupt table.liste"), "Steuergruppe in der Anlagentechnik, maskiert")
+        if teil("technik"):
+            # Anlagentechnik › Geräteaufstellung (ohne IBN): ÜE-Gerät setzt ue, Haken legt eine Steuergruppe der Anlage an
+            def geraet(kat, bez, unterart="", anz="", haken=False):
+                pg.goto(U.host + "/#/anlage/a3/technik/geraeteliste"); pg.click('[data-a="glNeu"]'); pg.wait_for_selector("dialog[open] #f-kat")
+                pg.select_option("dialog[open] #f-kat", kat)
+                if unterart: pg.select_option("dialog[open] #f-unterart", unterart)
+                pg.fill("dialog[open] #f-bez", bez); pg.fill("dialog[open] #f-anz", anz)
+                if haken: pg.check("dialog[open] #f-alsSteuer")
+                ok(pg); warte(pg, "!document.querySelector('dialog[open]')")
+            pg.goto(U.host + "/#/anlage/a3"); pg.wait_for_selector("h1")
+            geraet("fwp", "Übertragungseinrichtung", "ÜE", "1")
+            L.pruefe(hol(pg, "a3").get("ue") is True, "Anlagentechnik: ÜE-Gerät setzt bei der BMA ue = true", hol(pg, "a3").get("ue"))
+            geraet("modul", "Koppler RWA", anz="3", haken=True); geraet("modul", "lüftung", haken=True); geraet("modul", "Koppler ohne Haken")
+            st = hol(pg, "a3").get("steuer", [])
+            L.pruefe(len(st) == 2 and st[1]["gruppe"] == "Koppler RWA" and st[1]["art"] == "Sonstiges" and str(st[1]["anz"]) == "3" and st[1].get("id") and st[1]["id"] != st[0]["id"], "Anlagentechnik: Haken legt eine Steuergruppe an (keine Dublette zu „Lüftung“, ohne Haken keine)", st)
+            L.pruefe(len(hol(pg, "a3").get("geraeteliste", [])) == 4, "alle Geräte in der Geräteaufstellung")
+        if teil("review"):
+            # Abschluss-Review Paket D (15.12.2026): unsichere Typen, keine neuen Netzteile im Geräte-Dialog, Feuerwehr-Blitzleuchte, IBN-Tabelle
+            pg.goto(U.host + "/#/anlage/a4/technik/geraeteliste"); pg.wait_for_selector('[data-a="glNeu"]')
+            pg.click('[data-a="glNeu"]'); pg.wait_for_selector("dialog[open] #f-kat")
+            kv = [o[1] for o in optionen(pg, "dialog[open] #f-kat")]
+            L.pruefe("netzteil" not in kv and "fwp" in kv, "neues Gerät: Kategorie „Netzteil“ wird nicht angeboten", kv)
+            L.pruefe("Netzteile unter ‚Netzteile und Akkus‘ erfassen" in pg.inner_text("dialog[open]"), "Hinweis: Netzteile unter „Netzteile und Akkus“ erfassen")
+            pg.select_option("dialog[open] #f-kat", "fwp"); pg.select_option("dialog[open] #f-unterart", "FBF"); pg.select_option("dialog[open] #f-hersteller", "Esser")
+            o = {x[1]: x[2] for x in optionen(pg, "dialog[open] #f-typ") if x[0] == "Esser"}
+            L.pruefe("(unsicher)" in o.get("FBF 2001", "") and "(unsicher)" not in o.get("FBF 4000", "x"), "unsicherer Typ in der Auswahl mit „(unsicher)“ gekennzeichnet", [o.get("FBF 2001"), o.get("FBF 4000")])
+            hinw = lambda: pg.evaluate("() => { const h = document.querySelector('dialog[open] #gl-vds-unsicher'); return !!h && !h.hidden ? h.textContent : ''; }")
+            L.pruefe(hinw() == "", "ohne Typ kein Hinweis zur VdS-Nr.")
+            pg.select_option("dialog[open] #f-typ", "FBF 2001")
+            L.pruefe(pg.input_value("dialog[open] #f-vds") == "G 299034" and "VdS-Nr. unsicher – bitte am Typschild prüfen" in hinw(), "unsicherer Typ: VdS-Nr. vorbelegt (unverändert), Hinweis unter dem Feld", [pg.input_value("dialog[open] #f-vds"), hinw()])
+            pg.select_option("dialog[open] #f-typ", "FBF 4000")
+            L.pruefe(pg.input_value("dialog[open] #f-vds") == "G 213057" and hinw() == "", "sicherer Typ: Hinweis verschwindet", hinw())
+            # Signalgeber: Häkchen „Feuerwehr-Blitzleuchte“ setzt die Bezeichnung
+            L.pruefe(not sichtbar(pg, "dialog[open] #f-fbl"), "Häkchen Feuerwehr-Blitzleuchte nur bei Signalgebern")
+            pg.select_option("dialog[open] #f-kat", "signalgeber")
+            L.pruefe(sichtbar(pg, "dialog[open] #f-fbl"), "Signalgeber: Häkchen „Feuerwehr-Blitzleuchte“ sichtbar")
+            pg.check("dialog[open] #f-fbl")
+            L.pruefe(pg.input_value("dialog[open] #f-bez") == "Feuerwehr-Blitzleuchte", "Häkchen setzt die Bezeichnung „Feuerwehr-Blitzleuchte“", pg.input_value("dialog[open] #f-bez"))
+            pg.fill("dialog[open] #f-anz", "1"); ok(pg); warte(pg, "!document.querySelector('dialog[open]')")
+            fb = [x for x in hol(pg, "a4")["geraeteliste"] if x.get("kat") == "signalgeber"]
+            L.pruefe(len(fb) == 1 and fb[0]["bez"] == "Feuerwehr-Blitzleuchte" and "fbl" not in fb[0], "Blitzleuchte gespeichert (ohne Hilfsfeld fbl)", fb)
+            i = [x["id"] for x in hol(pg, "a4")["geraeteliste"]].index(fb[0]["id"])
+            pg.click('[data-a="glBearb"][data-i="%d"]' % i); pg.wait_for_selector("dialog[open] #f-kat")
+            L.pruefe(pg.is_checked("dialog[open] #f-fbl"), "Bearbeiten: Häkchen Feuerwehr-Blitzleuchte gesetzt")
+            pg.click("dialog[open] [data-zu]")
+            # Re-Review: Speichern ändert eine längere Bezeichnung nicht; nach dem Häkchen getippter Name bleibt
+            gl = hol(pg, "a4")["geraeteliste"]; gl[i] = {**gl[i], "bez": "Feuerwehr-Blitzleuchte Eingang Nord"}; speichere(pg, "anlage", "a4", {"geraeteliste": gl})
+            pg.click('[data-a="glBearb"][data-i="%d"]' % i); pg.wait_for_selector("dialog[open] #f-kat"); ok(pg); warte(pg, "!document.querySelector('dialog[open]')")
+            L.pruefe(hol(pg, "a4")["geraeteliste"][i]["bez"] == "Feuerwehr-Blitzleuchte Eingang Nord", "unverändert gespeichert: Bezeichnung bleibt", hol(pg, "a4")["geraeteliste"][i])
+            pg.click('[data-a="glNeu"]'); pg.wait_for_selector("dialog[open] #f-kat"); pg.select_option("dialog[open] #f-kat", "signalgeber")
+            pg.check("dialog[open] #f-fbl"); pg.fill("dialog[open] #f-bez", "Feuerwehr-Blitzleuchte Tor 2"); ok(pg); warte(pg, "!document.querySelector('dialog[open]')")
+            L.pruefe(any(x.get("bez") == "Feuerwehr-Blitzleuchte Tor 2" for x in hol(pg, "a4")["geraeteliste"]), "Häkchen, dann längerer Name getippt: Name bleibt", [x.get("bez") for x in hol(pg, "a4")["geraeteliste"]])
+            # vorhandenes Gerät kat netzteil bleibt bearbeitbar
+            pg.click('[data-a="glBearb"][data-i="0"]'); pg.wait_for_selector("dialog[open] #f-kat")
+            sel = pg.evaluate("() => { const s = document.querySelector('dialog[open] #f-kat'); return [s.value, s.selectedOptions[0].textContent]; }")
+            L.pruefe(sel == ["netzteil", "Netzteil"], "vorhandenes Netzteil-Gerät: Kategorie „Netzteil“ bleibt gewählt", sel)
+            ok(pg); warte(pg, "!document.querySelector('dialog[open]')")
+            L.pruefe(hol(pg, "a4")["geraeteliste"][0]["kat"] == "netzteil", "vorhandenes Netzteil-Gerät bleibt beim Speichern Netzteil")
+            # IBN › Geräte: Kategorie und Typ wie in der Anlagentechnik
+            pid = ibn_starten(pg, "a4")
+            pg.click('[data-reiter="anlage"]'); pg.wait_for_selector("#ia-reiter"); pg.click('#ia-reiter [data-r="geraeteliste"]'); pg.wait_for_selector('table[data-liste="geraeteliste"]')
+            th = pg.locator('table[data-liste="geraeteliste"] thead th').all_inner_texts(); tx = pg.inner_text('table[data-liste="geraeteliste"] tbody')
+            L.pruefe("Kategorie" in th and "Typ" in th and "Bezeichnung" in th, "IBN › Geräte: Spalten Kategorie, Bezeichnung, Typ", th)
+            L.pruefe("Feuerwehrperipherie" in tx and "FBF 4000" in tx and "Bedienfeld <b>Ost</b>" in tx and "Netzteil" in tx, "IBN › Geräte: Kategorie (mit Unterart) und Typ je Zeile, maskiert", tx)
+        L.pruefe(not pg.fehler, "keine Skriptfehler", pg.fehler)
+        b.close()
+finally:
+    U.ende()
+L.ende()
