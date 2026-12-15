@@ -1,7 +1,7 @@
 // BMA Servicebuch – Importe: Melderlisten und Ereignisspeicher der Zentralen (Esser, Hekatron, Hertek, Notifier)
 // Die Leser für Excel (.xlsx), CSV, PDF-Ausdrucke und die Herstellerformate stammen aus dem Service Assistant (v86) und laufen
 // ohne Verbindung im Browser. Notifier-Datenbanken (.mdb), Notifier-Ausdrucke und Hekatron-Revisionslisten liest der Server.
-import { UI, $, $$, esc, de, jetztIso, dialog, toast, mehrzahl, bereiche } from './kern.js';
+import { UI, $, $$, esc, de, jetztIso, dialog, frage, toast, mehrzahl, bereiche } from './kern.js';
 import { hol, liste, speichere, api } from './speicher.js';
 import * as F from './fach.js';
 import * as ENT from './entwurf.js';
@@ -376,20 +376,30 @@ function zeilenFuerEntwurf(P, std = 'ORM', aus = new Set()) {
   }
   return out;
 }
-/** Vorschlag aus einem Import (Liste 14.12.2026, E4): Steuergruppen aus Steuerungen/Signalgebern und Geräte aus Steckplätzen/Akkus.
- *  Feld sgv der Prüfung: { gruppen, tn (nur Steuerungen/Signalgeber, Grundlage der Schlüssel für die Freigabe), geraete, fmt, zeit } – null, wenn der Import nichts vorschlägt */
-export function vorschlagVon(P, vorhanden = new Set()) {
-  const tn = (P?.teilnehmer || []).filter(t => t && (t.rolle === 'steuerung' || t.rolle === 'signalgeber'));
-  const gruppen = SG.vorschlag(tn), geraete = SG.geraeteVorschlag(P?.geraete, P?.akkus).filter(g => !vorhanden.has(`${g.ziel}|${g.bez.toLowerCase()}`));   // wiederholter Import: Übernommenes nicht erneut vorschlagen
-  return gruppen.length || geraete.length ? { gruppen, tn, geraete, fmt: String(P.fmt || ''), zeit: jetztIso() } : null;
+/** Vorschlag aus einem Import (Liste 14.12.2026, E4; Abschluss E6): Steuergruppen aus Steuerungen/Signalgebern und Geräte aus Steckplätzen/Akkus.
+ *  Feld sgv der Prüfung: { gruppen, tn (nur Steuerungen/Signalgeber, Grundlage der Schlüssel für die Freigabe), geraete, fmt, zeit } – null, wenn der Import nichts vorschlägt.
+ *  o: { geraeteDa, mitGruppen, steuer } wie steuergruppen.js › importVorschlag (bereits Übernommenes bzw. Freigegebenes nicht erneut vorschlagen) */
+export function vorschlagVon(P, o = {}) {
+  const v = SG.importVorschlag(P, o); return v ? { ...v, zeit: jetztIso() } : null;
 }
 /** Bezeichnungen der Geräte und Netzteile in Anlage und Entwurf („geraeteliste|bez“, „netz|ort“, klein) */
 const vorhandeneGeraete = (p, a) => new Set([...(a?.geraeteliste || []).map(g => `geraeteliste|${g.bez}`), ...(a?.netz || []).map(n => `netz|${n.ort}`),
   ...Object.entries(p || {}).filter(([k, v]) => v && !v.weg && /^el_(geraeteliste|netz)_/.test(k)).map(([k, v]) => k.startsWith('el_netz_') ? `netz|${v.ort}` : `geraeteliste|${v.bez}`)].map(x => String(x).toLowerCase()));
+/** Vorschlag nach dem Import an der Prüfung merken (E6): ein offener, abweichender (z. B. bearbeiteter) Gruppen-Vorschlag wird nur nach Rückfrage ersetzt;
+ *  „Behalten“ lässt die alten Gruppen stehen und ergänzt nur die Geräte des neuen Imports. */
+async function vorschlagSpeichern(pid, { sgv, mitGruppen, text }) {
+  const alt = hol(pid).sgv;   // schlägt der neue Import nichts vor, bleibt ein offener Vorschlag unberührt
+  let v = sgv;
+  if (sgv && SG.ersetzenFragen(alt, sgv) && !await frage('Steuergruppen-Vorschlag', 'Offener Steuergruppen-Vorschlag wird ersetzt? Änderungen am bisherigen Vorschlag gehen verloren. „Behalten“ lässt ihn stehen und ergänzt nur die Geräte aus dem Import.', 'Ersetzen', 'Behalten')) v = SG.vorschlagBehalten(alt, sgv);
+  if (v) speichere('pruefung', pid, { sgv: v });
+  const teile = v ? [mitGruppen && v.gruppen.length ? mehrzahl(v.gruppen.length, 'Steuergruppe', 'Steuergruppen') : '', v.geraete.length ? mehrzahl(v.geraete.length, 'Gerät', 'Geräte') : ''].filter(Boolean) : [];
+  toast(`${text}${teile.length ? ` · Vorschlag: ${teile.join(', ')} (Reiter ${mitGruppen ? 'Steuergruppen' : 'Ringe'})` : ''}`);
+}
 /** Melder importieren; mit pid (seit 1.7.0) in den Entwurf der Inbetriebnahme: Vorschau „Bestand · neu · entfällt“, nie direkt in die Anlage */
 export async function melderImportDialog(aid, pid = '') {
   const a = hol(aid); setTimeout(() => { const d = $('dialog[open]'); if (d) { d._aid = aid; d._pid = pid; } });
   if (pid) {
+    let nachher = null;
     const ok = await dialog('Melder in den Entwurf importieren', `<p class="mut">Datei der Zentrale wählen oder Zellen einfügen (Esser, Hekatron, Hertek, Notifier, Tabellen). Der Import schreibt in den Entwurf dieser Inbetriebnahme; Melder werden über Meldegruppe und Meldernummer erkannt. Wiederholter Import derselben Datei ändert nichts.</p>
       <p><input type="file" id="mi-datei" accept=".csv,.txt,.xlsx,.docx,.pdf,.mdb,.zip,.xls"> <label class="check"><input type="checkbox" id="mi-wr" checked> Hekatron: Melderalter aus der Betriebszeit berechnen</label></p>
       <textarea id="mi-text" rows="3" class="voll" placeholder="… oder hier Zellen einfügen (Strg+V)"></textarea><div id="mi-vorschau"></div>`, {
@@ -399,11 +409,14 @@ export async function melderImportDialog(aid, pid = '') {
         const vorher = ENT.entwurfMitBestand(hol(pid), hol(aid).gruppen), r = ENT.importAbgleichen(vorher, zeilenFuerEntwurf(P, std, aus), { ausgenommen: [...aus] });
         const f = ENT.geaenderteFelder(vorher, r.entwurf); if (Object.keys(f).length) speichere('pruefung', pid, f);
         if (P.teilnehmer?.length) import('./bsbeditor.js').then(m => { const b = m.teilnehmerSpeichern(pid, P.teilnehmer); if (b.length) toast(`Ringliste von Hand bearbeitet und nicht ersetzt: ${b.length} ${b.length === 1 ? 'Ring' : 'Ringe'}.`); });   // Ringliste für das Blockschaltbild
-        const sgv = vorschlagVon(P, vorhandeneGeraete(hol(pid), hol(aid))); if (sgv) speichere('pruefung', pid, { sgv });   // Liste 14.12.2026 (E4): Vorschlag Steuergruppen und Geräte – erst die Freigabe legt etwas an
-        toast(`${r.bestand.length} Bestand · ${r.neu.length} neu · ${r.entfaellt.length} entfällt${P.teilnehmer?.length ? ` · ${P.teilnehmer.length} Teilnehmer in der Ringliste` : ''}${sgv ? ` · Vorschlag: ${mehrzahl(sgv.gruppen.length, 'Steuergruppe', 'Steuergruppen')}, ${mehrzahl(sgv.geraete.length, 'Gerät', 'Geräte')} (Reiter ${F.typInfo(hol(aid).typ).steuer ? 'Steuergruppen' : 'Ringe'})` : ''}`);
+        // Liste 14.12.2026 (E4/E6): Vorschlag Steuergruppen und Geräte – erst die Freigabe legt etwas an; Freigegebenes und Übernommenes nicht erneut
+        const p = hol(pid), a = hol(aid), mitGruppen = !!F.typInfo(a.typ).steuer;
+        nachher = { sgv: vorschlagVon(P, { mitGruppen, geraeteDa: vorhandeneGeraete(p, a), steuer: mitGruppen ? [...(a.steuer || []), ...Object.entries(p).filter(([k, v]) => k.startsWith('el_steuer_') && v && !v.weg).map(([, v]) => v)] : [] }), mitGruppen,
+          text: `${r.bestand.length} Bestand · ${r.neu.length} neu · ${r.entfaellt.length} entfällt${P.teilnehmer?.length ? ` · ${P.teilnehmer.length} Teilnehmer in der Ringliste` : ''}` };
         return 'ok';
       }
     });
+    if (ok && nachher) await vorschlagSpeichern(pid, nachher);
     if (ok) UI.neuZeichnen();
     return;
   }

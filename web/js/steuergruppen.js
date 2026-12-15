@@ -84,7 +84,8 @@ export function freigeben(v, teilnehmer, idGen) {
   const alle = nurObjekte(teilnehmer), keys = schluessel(alle), nach = new Map(keys.map((k, i) => [k, alle[i]]));
   return (v || []).map(g => {
     const ts = g.mitglieder.map(k => nach.get(k)).filter(Boolean);
-    return { id: idGen ? idGen(g) : g.id, gruppe: g.gruppe, art: g.art, anz: ts.length, orte: ts.map(t => s(t.ort) || s(t.adresse)).join('\n') };
+    const da = g.mitglieder.filter(k => nach.has(k));   // tnk: Schlüssel der Teilnehmer – ein wiederholter Import schlägt sie nicht erneut vor (E6)
+    return { id: idGen ? idGen(g) : g.id, gruppe: g.gruppe, art: g.art, anz: ts.length, orte: ts.map(t => s(t.ort) || s(t.adresse)).join('\n'), tnk: da.join('\n') };
   });
 }
 
@@ -98,4 +99,28 @@ export function geraeteVorschlag(geraete, akkus) {
   if (K.length) netz.forEach((n, i) => { n.akkutyp = K[Math.min(i, K.length - 1)]; });
   if (K.length > netz.length) { const rest = K.slice(netz.length); netz[0].bem = `weitere Akkus: ${rest.join(', ')}`; }
   return out.map((g, i) => ({ id: `gv${i + 1}`, ...g }));
+}
+
+// Vorschlag aus einem Import (E4, Abschluss E6). P: Ergebnis des Imports ({ teilnehmer, geraete, akkus, fmt }).
+// o.mitGruppen: Anlagentyp mit Steuergruppen (sonst gruppen: [] und nur Geräte); o.steuer: Steuergruppen in Anlage und Entwurf –
+// Teilnehmer, deren Schlüssel in tnk einer freigegebenen Gruppe steht (bzw. deren Ort in orte einer Gruppe ohne tnk), werden nicht erneut vorgeschlagen;
+// o.geraeteDa: Set „ziel|bez“ (klein) bereits übernommener Geräte. → { gruppen, tn, geraete, fmt } oder null, wenn nichts vorzuschlagen ist.
+export function importVorschlag(P, o = {}) {
+  const tn = o.mitGruppen ? nurObjekte(P?.teilnehmer).filter(t => ROLLEN.includes(t.rolle)) : [], keys = schluessel(tn);
+  const tnk = new Set(), orte = new Set();
+  for (const x of nurObjekte(o.steuer)) { if (s(x.tnk)) s(x.tnk).split('\n').forEach(k => tnk.add(k)); else s(x.orte).split(/\r?\n/).map(z => z.trim().toLowerCase()).filter(Boolean).forEach(z => orte.add(z)); }
+  const ort = new Map(keys.map((k, i) => [k, (s(tn[i].ort) || s(tn[i].adresse)).toLowerCase()]));
+  const gruppen = vorschlag(tn).map(g => ({ ...g, mitglieder: g.mitglieder.filter(k => !tnk.has(k) && !orte.has(ort.get(k))) })).filter(g => g.mitglieder.length);
+  const da = o.geraeteDa || new Set(), geraete = geraeteVorschlag(P?.geraete, P?.akkus).filter(g => !da.has(`${g.ziel}|${g.bez.toLowerCase()}`));
+  return gruppen.length || geraete.length ? { gruppen, tn, geraete, fmt: s(P?.fmt) } : null;
+}
+// Rückfrage vor dem Ersetzen: nur wenn ein offener Gruppen-Vorschlag vom neuen abweicht (z. B. von Hand bearbeitet).
+export function ersetzenFragen(alt, neu) {
+  const a = alt?.gruppen || []; return a.length > 0 && JSON.stringify(a) !== JSON.stringify(neu?.gruppen || []);
+}
+// „Behalten“: alter Vorschlag bleibt; Geräte des neuen Imports kommen dazu (gleiche Bezeichnung und Ziel nicht doppelt, eigene Id).
+export function vorschlagBehalten(alt, neu) {
+  const G = [...(alt?.geraete || [])], da = new Set(G.map(g => `${g.ziel}|${s(g.bez).toLowerCase()}`)), ids = new Set(G.map(g => g.id));
+  for (const g of neu?.geraete || []) { const k = `${g.ziel}|${s(g.bez).toLowerCase()}`; if (da.has(k)) continue; da.add(k); let n = G.length + 1; while (ids.has(`gv${n}`)) n++; ids.add(`gv${n}`); G.push({ ...g, id: `gv${n}` }); }
+  return { ...alt, geraete: G };
 }

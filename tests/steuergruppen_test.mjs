@@ -59,6 +59,30 @@ let vn; try { vn = S.vorschlag([null, 5, 'x', ...tn, undefined]); } catch (e) { 
 t(Array.isArray(vn) && vn.length === 1 && vn[0].mitglieder.length === 3, 'null/Nicht-Objekte übergangen', vn);
 let fn; try { fn = S.freigeben(S.vorschlag(tn), [null, ...tn]); } catch (e) { fn = e.message; }
 t(Array.isArray(fn) && fn[0].anz === 3, 'freigeben mit null in Teilnehmern', fn);
+// Abschluss Paket E (E6): Schlüssel der Teilnehmer an der freigegebenen Steuergruppe (tnk), wiederholter Import, Anlagen ohne Steuergruppen
+t(f[0].tnk === 'Z1|1|1\nZ1|1|2\nZ1|1|3', 'freigeben merkt die Teilnehmer-Schlüssel (tnk)', f[0]);
+t(f2[0].tnk.split('\n').length === 3 && !f2[0].tnk.includes('fehlt'), 'tnk nur gefundene Teilnehmer', f2[0]);
+{ const P = { fmt: 'Inspire', teilnehmer: [...zwoelf.slice(0, 3), sg(4, 'SIR. EG Halle 4'), sg(5, 'SIR. KG Keller 5'), { zentrale: 'Z1', ring: '1', adresse: '9', rolle: 'melder', ort: 'M' }], geraete: [{ kat: 'fwp', unterart: 'ÜE', bez: 'ÜE' }], akkus: [] };
+  const v0 = S.importVorschlag(P, { mitGruppen: true });
+  t(v0 && v0.gruppen.length === 3 && v0.tn.length === 5 && v0.geraete.length === 1 && v0.fmt === 'Inspire', 'importVorschlag: Gruppen, Teilnehmer (nur Steuerungen/Signalgeber), Geräte', v0);
+  const fr = S.freigeben(v0.gruppen.filter(g => g.gruppe === 'SIR. OG'), v0.tn);
+  const v1 = S.importVorschlag(P, { mitGruppen: true, steuer: [{ id: 'sgalt', gruppe: 'Alt', orte: 'sir. kg keller 5' }, ...fr] });
+  t(v1.gruppen.length === 1 && v1.gruppen[0].mitglieder.join() === 'Z1|1|4', 'wiederholter Import: freigegebene Teilnehmer (tnk) und Orte älterer Gruppen ohne tnk nicht erneut vorgeschlagen', v1.gruppen);
+  t(v1.tn.length === 5, 'Teilnehmerliste bleibt vollständig (Schlüssel passen zur Freigabe)');
+  const teil = S.freigeben([{ ...v0.gruppen[0], mitglieder: v0.gruppen[0].mitglieder.slice(0, 1) }], v0.tn);
+  const v2 = S.importVorschlag(P, { mitGruppen: true, steuer: teil });
+  t(v2.gruppen.length === 3 && v2.gruppen.find(g => g.gruppe === 'SIR. OG').mitglieder.length === 2, 'teilweise freigegebene Gruppe: nur die übrigen Teilnehmer', v2.gruppen);
+  t(S.importVorschlag(P, { mitGruppen: true, steuer: S.freigeben(v0.gruppen, v0.tn), geraeteDa: new Set(['geraeteliste|üe']) }) === null, 'alles freigegeben und übernommen → kein Vorschlag');
+  const v3 = S.importVorschlag(P, { mitGruppen: false });
+  t(v3 && v3.gruppen.length === 0 && v3.tn.length === 0 && v3.geraete.length === 1, 'Anlagentyp ohne Steuergruppen: nur Geräte (gruppen: [])', v3);
+  t(S.importVorschlag({ ...P, geraete: [] }, { mitGruppen: false }) === null && S.importVorschlag(null, {}) === null, 'ohne Steuergruppen und ohne Geräte → null');
+  // offener, bearbeiteter Vorschlag: fragen; behalten → alte Gruppen, Geräte zusammengeführt
+  const alt = { ...v0, gruppen: v0.gruppen.map((g, i) => i ? g : { ...g, gruppe: 'von Hand' }) };
+  t(S.ersetzenFragen(alt, v0) && !S.ersetzenFragen(v0, { ...v0, zeit: 'x' }) && !S.ersetzenFragen({ ...v0, gruppen: [] }, v0) && !S.ersetzenFragen(null, v0) && S.ersetzenFragen(alt, null), 'Rückfrage nur bei offenem, abweichendem Gruppen-Vorschlag', [S.ersetzenFragen(alt, v0)]);
+  const neuG = S.geraeteVorschlag([{ kat: 'fwp', unterart: 'ÜE', bez: 'ÜE' }, { kat: 'fwp', unterart: 'FSD', bez: 'FSD' }], []);
+  const b = S.vorschlagBehalten(alt, { ...v0, gruppen: [], geraete: neuG });
+  t(b.gruppen[0].gruppe === 'von Hand' && b.tn === alt.tn && b.geraete.map(g => g.bez).join() === 'ÜE,FSD' && new Set(b.geraete.map(g => g.id)).size === 2, 'Behalten: alte Gruppen, neue Geräte ohne Doppel und mit eigener Id', b);
+  t(S.vorschlagBehalten(alt, null).geraete.length === 1, 'Behalten ohne neuen Vorschlag'); }
 // Geräte-Vorschläge aus dem Import (E4): Netzteile mit Akkutyp → netz, übrige → Geräteliste
 let gv = S.geraeteVorschlag([{ kat: 'netzteil', unterart: '', bez: 'Ladeteil', typ: '' }, { kat: 'fwp', unterart: 'ÜE', bez: 'ÜE <b>', typ: '' }, null, 'x'], [{ typ: 'NP38-12' }]);
 t(gv.length === 2 && gv[0].ziel === 'netz' && gv[0].akkutyp === 'NP38-12' && gv[1].ziel === 'geraeteliste' && gv[1].kat === 'fwp' && gv[1].unterart === 'ÜE' && gv[0].id !== gv[1].id, 'Geräte-Vorschlag', gv);

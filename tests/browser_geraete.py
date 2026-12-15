@@ -301,16 +301,44 @@ try:
             L.pruefe(not sgv or not sgv.get("gruppen"), "Vorschlag nach Freigabe erledigt", sgv)
             t = pg.inner_text('table[data-liste="steuer"]')
             L.pruefe("Alt" in t and "Klappen <b>OG</b>" in t, "Steuergruppen-Liste zeigt Bestand und freigegebene Gruppen", t)
-            # Verwerfen: neuer Import, dann verwerfen
-            reiter("mg"); pg.click('[data-a="iaImport"]'); pg.set_input_files("dialog[open] #mi-datei", os.path.join(os.path.dirname(os.path.abspath(__file__)), "beispieldaten", "inspire_export.zip"))
-            pg.wait_for_selector("#mi-ibn"); ok(pg); pg.wait_for_selector("dialog[open]", state="detached")
-            warte(pg, "true"); reiter("steuer"); pg.wait_for_selector("#sg-vorschlag [data-a=\"sgVerwerfen\"]")
+            ZIP = os.path.join(os.path.dirname(os.path.abspath(__file__)), "beispieldaten", "inspire_export.zip")
+            def importieren():
+                reiter("mg"); pg.click('[data-a="iaImport"]'); pg.set_input_files("dialog[open] #mi-datei", ZIP)
+                pg.wait_for_selector("#mi-ibn"); ok(pg); warte(pg, "!document.querySelector('dialog[open] #mi-datei')")
+            # Abschluss Paket E (E6): wiederholter Import nach der Freigabe schlägt die freigegebenen Teilnehmer nicht erneut vor
+            importieren(); pg.wait_for_selector("dialog[open]", state="detached"); warte(pg, "true")
+            sgv = hol(pg, pid).get("sgv")
+            L.pruefe(sgv and not sgv.get("gruppen"), "wiederholter Import nach der Freigabe: keine Steuergruppen erneut vorgeschlagen (tnk)", sgv and sgv.get("gruppen"))
+            L.pruefe(all(x.get("tnk") for x in eintraege(pg, pid, "steuer") if x["id"] in ids), "freigegebene Steuergruppen merken die Teilnehmer (tnk)", eintraege(pg, pid, "steuer"))
+            ga = [g["bez"] for g in (sgv or {}).get("geraete", [])]
+            L.pruefe("Ansteuerung ÜE (FARE/FRE)" not in ga and "Ladeteil der Zentrale" not in ga and "Feuerwehr-Schlüsseldepot (Keysafe-Anschluss)" in ga, "wiederholter Import schlägt Übernommenes nicht erneut vor", ga)
+            # „alle verwerfen“ für die Geräte-Vorschläge
+            reiter("steuer"); pg.wait_for_selector('#sg-geraete [data-a="sgGeraeteWeg"]')
+            pg.click('#sg-geraete [data-a="sgGeraeteWeg"]'); pg.wait_for_selector("dialog[open]"); ok(pg); warte(pg, "!document.querySelector('#sg-geraete')")
+            sgv = hol(pg, pid).get("sgv")
+            L.pruefe(not sgv or not sgv.get("geraete"), "„alle verwerfen“ entfernt alle Geräte-Vorschläge", sgv)
+            L.pruefe(len(eintraege(pg, pid, "geraeteliste")) == 1 and len(eintraege(pg, pid, "netz")) == 1, "„alle verwerfen“ legt kein Gerät an")
+            # freigegebene Gruppen im Entwurf entfernt → der Import schlägt sie wieder vor; offener, bearbeiteter Vorschlag nur nach Rückfrage ersetzt
+            pr = hol(pg, pid); speichere(pg, "pruefung", pid, {"el_steuer_" + i: {**pr["el_steuer_" + i], "weg": True} for i in ids})
+            importieren(); pg.wait_for_selector("dialog[open]", state="detached"); warte(pg, "true")
+            v = hol(pg, pid)["sgv"]["gruppen"]
+            L.pruefe(len(v) == 2, "nach dem Entfernen der Steuergruppen wieder zwei Gruppen vorgeschlagen", v)
+            reiter("steuer"); pg.wait_for_selector("#sg-vorschlag")
+            pg.fill('#sg-vorschlag input[data-f="gruppe"][data-id="%s"]' % v[0]["id"], "Von Hand"); pg.press('#sg-vorschlag input[data-f="gruppe"][data-id="%s"]' % v[0]["id"], "Tab")
+            warte(pg, "true"); L.pruefe(hol(pg, pid)["sgv"]["gruppen"][0]["gruppe"] == "Von Hand", "Vorschlag von Hand bearbeitet")
+            importieren(); pg.wait_for_selector("dialog[open] h2:has-text('Steuergruppen-Vorschlag')")
+            L.pruefe("Offener Steuergruppen-Vorschlag wird ersetzt" in pg.inner_text("dialog[open]"), "wiederholter Import fragt vor dem Ersetzen", pg.inner_text("dialog[open]"))
+            pg.click("dialog[open] [data-zu]:has-text('Behalten')"); pg.wait_for_selector("dialog[open]", state="detached"); warte(pg, "true")
+            sgv = hol(pg, pid)["sgv"]
+            L.pruefe(sgv["gruppen"][0]["gruppe"] == "Von Hand" and "Feuerwehr-Schlüsseldepot (Keysafe-Anschluss)" in [g["bez"] for g in sgv["geraete"]], "„Behalten“: bearbeiteter Vorschlag bleibt, Geräte aus dem Import kommen dazu", sgv)
+            importieren(); pg.wait_for_selector("dialog[open] h2:has-text('Steuergruppen-Vorschlag')"); ok(pg); pg.wait_for_selector("dialog[open]", state="detached"); warte(pg, "true")
+            L.pruefe(hol(pg, pid)["sgv"]["gruppen"][0]["gruppe"] != "Von Hand", "„Ersetzen“: neuer Vorschlag aus dem Import", hol(pg, pid)["sgv"]["gruppen"])
+            # Verwerfen
+            reiter("steuer"); pg.wait_for_selector("#sg-vorschlag [data-a=\"sgVerwerfen\"]")
             pg.click('#sg-vorschlag [data-a="sgVerwerfen"]'); pg.wait_for_selector("dialog[open]"); ok(pg); warte(pg, "!document.querySelector('#sg-vorschlag [data-a=\"sgVerwerfen\"]')")
             sgv = hol(pg, pid).get("sgv")
             L.pruefe(not sgv or not sgv.get("gruppen"), "Verwerfen entfernt den Gruppen-Vorschlag", sgv)
-            L.pruefe(len(eintraege(pg, pid, "steuer")) == 2, "Verwerfen legt keine Steuergruppen an")
-            ga = [g["bez"] for g in (sgv or {}).get("geraete", [])]
-            L.pruefe("Ansteuerung ÜE (FARE/FRE)" not in ga and "Ladeteil der Zentrale" not in ga and "Feuerwehr-Schlüsseldepot (Keysafe-Anschluss)" in ga, "wiederholter Import schlägt Übernommenes nicht erneut vor", ga)
+            L.pruefe(not eintraege(pg, pid, "steuer"), "Verwerfen legt keine Steuergruppen an", eintraege(pg, pid, "steuer"))
             pg.set_viewport_size({"width": 1300, "height": 950})
         if teil("modulnetz"):
             # Liste vom 14.12.2026 (E5): „＋ Netzteil“ am Modul der Ringliste → Netzteil-Dialog; danach trägt die Ringliste die Marke „Netzteil“
