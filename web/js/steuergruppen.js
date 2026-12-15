@@ -2,12 +2,14 @@
 // Vorschlag: [{ id, gruppe, art, text, mitglieder: [schluessel] }] – nur Rollen steuerung und signalgeber.
 const ROLLEN = ['steuerung', 'signalgeber'];
 const s = v => (v == null ? '' : String(v)).trim();
+// Nur Objekte zählen (null, Zahlen, Texte werden übergangen) – vorschlag und freigeben nutzen dieselbe Liste, damit die Schlüssel passen.
+const nurObjekte = l => (Array.isArray(l) ? l : []).filter(t => t && typeof t === 'object' && !Array.isArray(t));
 const EBENE = /^\d*\.?(kg|eg|og|dg|ug)\.?$/i;
 
 // Eindeutige Schlüssel je Teilnehmer der ganzen Liste (Kollision: #2, #3 …).
 export function schluessel(liste) {
   const benutzt = new Set();
-  return (liste || []).map(t => {
+  return nurObjekte(liste).map(t => {
     let k = s(t.adresse) ? `${s(t.zentrale)}|${s(t.ring)}|${s(t.adresse)}` : t.mg != null && s(t.mg) !== '' ? `mg:${s(t.mg)}` : `pos:${s(t.zentrale)}|${s(t.pos)}`;
     const basis = k; for (let n = 2; benutzt.has(k); n++) k = `${basis}#${n}`;
     benutzt.add(k); return k;
@@ -26,7 +28,7 @@ const art = (rolle, ms) => rolle === 'signalgeber'
   : ms.some(t => /damper/i.test(s(t.zweck))) ? 'Brandschutzklappe' : 'Sonstiges';
 
 export function vorschlag(teilnehmer) {
-  const alle = Array.isArray(teilnehmer) ? teilnehmer : [], keys = schluessel(alle);
+  const alle = nurObjekte(teilnehmer), keys = schluessel(alle);
   // Schritt 1: gleiche MG (sonst gleiche Zone, nie vermischt) und gleiche Rolle
   const g1 = new Map();
   alle.forEach((t, i) => {
@@ -79,9 +81,21 @@ export function verschieben(v, schl, zielId) {
 
 // Format SFELD (web/js/anlage.js): { id, gruppe, art, anz, orte }, orte = Texte zeilenweise. idGen(gruppe) → neue Id (Vorgabe: Id des Vorschlags).
 export function freigeben(v, teilnehmer, idGen) {
-  const alle = Array.isArray(teilnehmer) ? teilnehmer : [], keys = schluessel(alle), nach = new Map(keys.map((k, i) => [k, alle[i]]));
+  const alle = nurObjekte(teilnehmer), keys = schluessel(alle), nach = new Map(keys.map((k, i) => [k, alle[i]]));
   return (v || []).map(g => {
     const ts = g.mitglieder.map(k => nach.get(k)).filter(Boolean);
-    return { id: idGen ? idGen(g) : g.id, gruppe: g.gruppe, art: g.art, anz: g.mitglieder.length, orte: ts.map(t => s(t.ort) || s(t.adresse)).join('\n') };
+    return { id: idGen ? idGen(g) : g.id, gruppe: g.gruppe, art: g.art, anz: ts.length, orte: ts.map(t => s(t.ort) || s(t.adresse)).join('\n') };
   });
+}
+
+// Geräte-Vorschläge aus dem Import (Task E4): geraete [{kat, unterart, bez, typ}], akkus [{typ}] → [{ id, ziel, kat, unterart, bez, typ, akkutyp?, bem? }].
+// Netzteile gehören nach „Netzteile und Akkus“ (ziel netz) und bekommen den Akkutyp; alle übrigen Geräte gehen in die Geräteliste.
+export function geraeteVorschlag(geraete, akkus) {
+  const G = nurObjekte(geraete), K = nurObjekte(akkus).map(x => s(x.typ)).filter(Boolean);
+  const out = G.map(g => ({ ziel: g.kat === 'netzteil' ? 'netz' : 'geraeteliste', kat: s(g.kat) || 'sonstige', unterart: s(g.unterart), bez: s(g.bez), typ: s(g.typ) }));
+  const netz = out.filter(g => g.ziel === 'netz');
+  if (K.length && !netz.length) { const n = { ziel: 'netz', kat: 'netzteil', unterart: '', bez: 'Akkus der Zentrale', typ: '' }; out.unshift(n); netz.push(n); }
+  if (K.length) netz.forEach((n, i) => { n.akkutyp = K[Math.min(i, K.length - 1)]; });
+  if (K.length > netz.length) { const rest = K.slice(netz.length); netz[0].bem = `weitere Akkus: ${rest.join(', ')}`; }
+  return out.map((g, i) => ({ id: `gv${i + 1}`, ...g }));
 }

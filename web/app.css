@@ -951,3 +951,12 @@ dialog.planpopup{width:min(1500px,96vw);max-width:96vw}dialog.planpopup .dlg-inh
 .pg-tab .pg-gruppen th{text-align:center;font-size:.86rem;padding:5px 8px;border-bottom:1px solid var(--linie)}.pg-tab .pg-gruppen th.pg-p{background:color-mix(in srgb,var(--akzent) 12%,transparent)}
 .pg-tab:not(.karten) .pg-grenze{border-left:3px solid var(--linie)}.pg-tab th.pg-a{background:color-mix(in srgb,var(--linie) 22%,transparent)}
 .pg-tab .pg-gruppen th{position:static}
+/* Vorschlag Steuergruppen und Geräte aus dem Import (Liste 14.12.2026, E4) */
+#sg-vorschlag .sg-liste{list-style:none;padding:0;margin:6px 0}
+#sg-vorschlag .sg-liste>li{border-top:1px solid var(--linie);padding:6px 0}
+#sg-vorschlag .sg-kopf{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+#sg-vorschlag .sg-kopf input:not([type=checkbox]){flex:1 1 10em;min-width:0}
+#sg-vorschlag .sg-mitglieder{list-style:none;padding-left:1.6em;margin:4px 0}
+#sg-vorschlag .sg-mitglieder li{margin:3px 0;overflow-wrap:anywhere}
+#sg-vorschlag .sg-mitglieder select{max-width:100%}
+#sg-vorschlag .sg-knoepfe{display:inline-flex;gap:4px;margin-left:4px}

@@ -51,4 +51,20 @@ const tn = zwoelf.slice(0, 3);
 const f = S.freigeben(S.vorschlag(tn), tn);
 t(f.length === 1 && f[0].anz === 3 && f[0].orte === 'SIR. OG Flur 1\nSIR. OG Flur 2\nSIR. OG Flur 3' && f[0].art === 'Sirene/Akustik' && f[0].gruppe === 'SIR. OG' && f[0].id, 'freigeben', f);
 t(S.freigeben(S.vorschlag(tn), tn, g => 'x_' + g.id)[0].id.startsWith('x_'), 'Id-Erzeuger');
+// anz = Zahl der gefundenen Teilnehmer (wie Zeilen in orte); null/Nicht-Objekte werden übergangen
+const vt = S.vorschlag(tn); vt[0].mitglieder.push('fehlt|1|99');
+const f2 = S.freigeben(vt, tn);
+t(f2[0].anz === 3 && f2[0].orte.split('\n').length === 3, 'anz = gefundene Teilnehmer', f2);
+let vn; try { vn = S.vorschlag([null, 5, 'x', ...tn, undefined]); } catch (e) { vn = e.message; }
+t(Array.isArray(vn) && vn.length === 1 && vn[0].mitglieder.length === 3, 'null/Nicht-Objekte übergangen', vn);
+let fn; try { fn = S.freigeben(S.vorschlag(tn), [null, ...tn]); } catch (e) { fn = e.message; }
+t(Array.isArray(fn) && fn[0].anz === 3, 'freigeben mit null in Teilnehmern', fn);
+// Geräte-Vorschläge aus dem Import (E4): Netzteile mit Akkutyp → netz, übrige → Geräteliste
+let gv = S.geraeteVorschlag([{ kat: 'netzteil', unterart: '', bez: 'Ladeteil', typ: '' }, { kat: 'fwp', unterart: 'ÜE', bez: 'ÜE <b>', typ: '' }, null, 'x'], [{ typ: 'NP38-12' }]);
+t(gv.length === 2 && gv[0].ziel === 'netz' && gv[0].akkutyp === 'NP38-12' && gv[1].ziel === 'geraeteliste' && gv[1].kat === 'fwp' && gv[1].unterart === 'ÜE' && gv[0].id !== gv[1].id, 'Geräte-Vorschlag', gv);
+gv = S.geraeteVorschlag([], [{ typ: 'NP12-12' }]);
+t(gv.length === 1 && gv[0].ziel === 'netz' && gv[0].akkutyp === 'NP12-12' && gv[0].bez, 'Akkus ohne Ladeteil → ein Netzteil-Vorschlag', gv);
+t(S.geraeteVorschlag(undefined, undefined).length === 0, 'Geräte-Vorschlag leer');
+gv = S.geraeteVorschlag([{ kat: 'netzteil', bez: 'L' }], [{ typ: 'A' }, { typ: 'B' }]);
+t(gv.length === 1 && gv[0].akkutyp === 'A' && /B/.test(gv[0].bem), 'weitere Akkutypen als Bemerkung', gv);
 console.log(`steuergruppen_test: ${ok} Prüfungen bestanden`); if (nok) { console.log(nok + ' FEHLER'); process.exit(1); }

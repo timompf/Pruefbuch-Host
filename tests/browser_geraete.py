@@ -1,5 +1,5 @@
 """Browsertest – Geräte mit Typ (Liste vom 14.12.2026, Paket D): in der IBN und in der Anlagentechnik.
-Aufruf: python tests/browser_geraete.py [anlegen|weitergabe|technik|review]   (Teile steuervorschlag, modulnetz folgen mit E)"""
+Aufruf: python tests/browser_geraete.py [anlegen|weitergabe|technik|review|steuervorschlag]   (Teil modulnetz folgt mit E)"""
 import sys, os
 from playwright.sync_api import sync_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -17,7 +17,9 @@ U = aufbauen(anlage={"geraeteliste": [{"id": "galt", "anz": "1", "bez": "Altger�
              weitere=[{"id": "a2", "art": "anlage", "basis": 0, "felder": A2}, {"id": "a3", "art": "anlage", "basis": 0, "felder": {**A2, "name": "BMZ Werkstatt", "anr": "4713"}},
                      {"id": "a4", "art": "anlage", "basis": 0, "felder": {**A2, "name": "BMZ Halle", "anr": "4714", "geraeteliste": [
                          {"id": "gnt", "kat": "netzteil", "bez": "NT alt", "hersteller": "Hertek", "typ": "BNW562", "anz": "1"},
-                         {"id": "gfbf", "kat": "fwp", "unterart": "FBF", "bez": "Bedienfeld <b>Ost</b>", "hersteller": "Esser", "typ": "FBF 4000", "anz": "1"}]}}])
+                         {"id": "gfbf", "kat": "fwp", "unterart": "FBF", "bez": "Bedienfeld <b>Ost</b>", "hersteller": "Esser", "typ": "FBF 4000", "anz": "1"}]}},
+                     # Teil steuervorschlag (Liste 14.12., Task E4): Notifier-Anlage mit einer Steuergruppe im Bestand (Id sg1 – wie die Ids im Vorschlag)
+                     {"id": "a5", "art": "anlage", "basis": 0, "felder": {**A2, "name": "BMZ Inspire", "anr": "4715", "hersteller": "Notifier", "modell": "Inspire", "steuer": [{"id": "sg1", "gruppe": "Alt", "art": "Lüftung"}]}}])
 sichtbar = lambda pg, sel: pg.evaluate("s => { const e = document.querySelector(s); const l = e && e.closest('label'); return !!e && !!l && !l.hidden && l.offsetParent !== null; }", sel)
 optionen = lambda pg, sel: pg.evaluate("s => [...document.querySelectorAll(s + ' option')].map(o => [o.parentElement.tagName === 'OPTGROUP' ? o.parentElement.label : '', o.value, o.textContent])", sel)
 eintraege = lambda pg, pid, liste: [v for k, v in hol(pg, pid).items() if k.startswith("el_%s_" % liste) and v and not v.get("weg")]
@@ -229,6 +231,87 @@ try:
             th = pg.locator('table[data-liste="geraeteliste"] thead th').all_inner_texts(); tx = pg.inner_text('table[data-liste="geraeteliste"] tbody')
             L.pruefe("Kategorie" in th and "Typ" in th and "Bezeichnung" in th, "IBN › Geräte: Spalten Kategorie, Bezeichnung, Typ", th)
             L.pruefe("Feuerwehrperipherie" in tx and "FBF 4000" in tx and "Bedienfeld <b>Ost</b>" in tx and "Netzteil" in tx, "IBN › Geräte: Kategorie (mit Unterart) und Typ je Zeile, maskiert", tx)
+        if teil("steuervorschlag"):
+            # Liste 14.12.2026 (E4): Inspire-Zip in laufender IBN → Vorschlag Steuergruppen und Geräte aus dem Import, erst „Freigeben“ legt Steuergruppen an
+            pg.set_viewport_size({"width": 390, "height": 900})
+            reiter = lambda r: pg.evaluate("r => document.querySelector('#ia-reiter [data-r=\"' + r + '\"]').click()", r)   # schmal: Unterreiter teils im Überlauf
+            pg.goto(U.host + "/#/anlage/a5"); pg.wait_for_selector("h1")
+            pid = ibn_starten(pg, "a5")
+            pg.click('[data-reiter="anlage"]'); pg.wait_for_selector("#ia-reiter"); reiter("mg")
+            pg.click('[data-a="iaImport"]'); pg.set_input_files("dialog[open] #mi-datei", os.path.join(os.path.dirname(os.path.abspath(__file__)), "beispieldaten", "inspire_export.zip"))
+            pg.wait_for_selector("#mi-ibn"); L.pruefe("Inspire" in pg.inner_text("#mi-vorschau"), "Inspire-Zip über den Server gelesen", pg.inner_text("#mi-vorschau")[:200])
+            ok(pg); pg.wait_for_selector("dialog[open]", state="detached")
+            pr = hol(pg, pid)
+            L.pruefe(pr.get("sgv") and len(pr["sgv"]["gruppen"]) == 2, "Vorschlag an der Prüfung gemerkt (sgv, zwei Gruppen)", pr.get("sgv"))
+            L.pruefe(not eintraege(pg, pid, "steuer"), "bis zur Freigabe keine neue Steuergruppe im Entwurf")
+            warte(pg, "true")
+            tn = {k: v for k, v in hol(pg, pid).items() if k.startswith("tn_")}
+            L.pruefe(len(tn) == 2 and any(t.get("rolle") == "melder" and t.get("typ") == "NFXI-OPT" for v in tn.values() for t in v), "Teilnehmertypen der Melder in den Ringlisten (tn_*)", list(tn))
+            reiter("steuer"); pg.wait_for_selector("#sg-vorschlag")
+            t = pg.inner_text("#sg-vorschlag")
+            L.pruefe("Alarmzone 201" in t and "Klappe Lüftung OG" in t and "Sirene EG" in t, "Karte zeigt Gruppen mit Teilnehmern", t)
+            L.pruefe(pg.evaluate("() => document.querySelector('#sg-vorschlag').scrollWidth <= document.documentElement.clientWidth + 1"), "Karte passt auf 390 px")
+            gid = lambda: [g["id"] for g in hol(pg, pid)["sgv"]["gruppen"]]
+            for i in gid(): pg.check('#sg-vorschlag [data-sgwahl="%s"]' % i)
+            pg.click('#sg-vorschlag [data-a="sgZusammen"]'); warte(pg, "document.querySelectorAll('#sg-vorschlag [data-sgwahl]').length === 1")
+            v = hol(pg, pid)["sgv"]["gruppen"]
+            L.pruefe(len(v) == 1 and len(v[0]["mitglieder"]) == 3, "zwei Gruppen zusammengelegt", v)
+            # Signalgeber „Sirene OG“ herausnehmen (Aufteilen) → eigene Gruppe
+            k_og = pg.evaluate("() => [...document.querySelectorAll('#sg-vorschlag [data-sgm]')].find(c => c.closest('li').textContent.includes('Sirene OG')).dataset.sgm")
+            pg.check('#sg-vorschlag [data-sgm="%s"]' % k_og); pg.click('#sg-vorschlag [data-a="sgAufteilen"]')
+            warte(pg, "document.querySelectorAll('#sg-vorschlag [data-sgwahl]').length === 2")
+            v = hol(pg, pid)["sgv"]["gruppen"]
+            L.pruefe(len(v) == 2 and v[1]["mitglieder"] == [k_og], "Signalgeber herausgenommen (Aufteilen)", v)
+            # „Sirene EG“ in die Gruppe von „Sirene OG“ verschieben
+            k_eg = pg.evaluate("() => [...document.querySelectorAll('#sg-vorschlag [data-sgm]')].find(c => c.closest('li').textContent.includes('Sirene EG')).dataset.sgm")
+            pg.select_option('#sg-vorschlag select[data-sgk="%s"]' % k_eg, v[1]["id"])
+            warte(pg, "(() => { const t = document.querySelector('#sg-vorschlag'); return t && t.querySelectorAll('[data-sgwahl]').length === 2; })()")
+            v = hol(pg, pid)["sgv"]["gruppen"]
+            L.pruefe(len(v) == 2 and sorted(len(g["mitglieder"]) for g in v) == [1, 2] and k_eg in v[1]["mitglieder"], "Signalgeber verschoben", v)
+            # Gruppe der Klappe umbenennen, Art ändern
+            pg.fill('#sg-vorschlag input[data-f="gruppe"][data-id="%s"]' % v[0]["id"], "Klappen <b>OG</b>"); pg.press('#sg-vorschlag input[data-f="gruppe"][data-id="%s"]' % v[0]["id"], "Tab")
+            warte(pg, "true"); pg.select_option('#sg-vorschlag select[data-f="art"][data-id="%s"]' % v[0]["id"], "Brandschutzklappe")
+            v = hol(pg, pid)["sgv"]["gruppen"]
+            L.pruefe(v[0]["gruppe"] == "Klappen <b>OG</b>" and v[0]["art"] == "Brandschutzklappe", "Name und Art einer Gruppe geändert", v[0])
+            L.pruefe(pg.locator("#sg-vorschlag b").count() == 0, "Gruppenname maskiert (esc)")
+            L.pruefe(not eintraege(pg, pid, "steuer"), "nach dem Bearbeiten weiterhin keine Steuergruppe")
+            # Geräte aus dem Import: ÜE übernehmen
+            tg = pg.inner_text("#sg-geraete")
+            L.pruefe("Ansteuerung ÜE" in tg and "Ladeteil der Zentrale" in tg and "NP38-12" in tg, "Geräte aus dem Import (ÜE, Ladeteil mit Akku)", tg)
+            pg.click('#sg-geraete li:has-text("Ansteuerung ÜE") [data-a="sgGeraet"]')
+            warte(pg, "!document.querySelector('#sg-geraete') || !document.querySelector('#sg-geraete').textContent.includes('Ansteuerung ÜE')")
+            g = eintraege(pg, pid, "geraeteliste")
+            L.pruefe(len(g) == 1 and g[0]["kat"] == "fwp" and g[0]["unterart"] == "ÜE" and g[0]["hersteller"] == "Notifier" and g[0]["bez"] == "Ansteuerung ÜE (FARE/FRE)", "ÜE übernommen → Geräteliste (Hersteller der Anlage)", g)
+            pg.click('#sg-geraete li:has-text("Ladeteil der Zentrale") [data-a="sgGeraet"]')
+            warte(pg, "!document.querySelector('#sg-geraete') || !document.querySelector('#sg-geraete').textContent.includes('Ladeteil')")
+            n = eintraege(pg, pid, "netz")
+            L.pruefe(len(n) == 1 and n[0]["ort"] == "Ladeteil der Zentrale" and n[0]["akkutyp"] == "NP38-12" and n[0]["akku"] == "Yuasa", "Ladeteil → Netzteile und Akkus (mit Akkutyp), nicht in die Geräteliste", n)
+            L.pruefe(len(eintraege(pg, pid, "geraeteliste")) == 1, "Netzteil nicht in der Geräteliste")
+            reiter("geraeteliste"); pg.wait_for_selector('table[data-liste="geraeteliste"]')
+            L.pruefe("Ansteuerung ÜE" in pg.inner_text('table[data-liste="geraeteliste"]'), "ÜE steht in der Geräteliste")
+            # Freigeben
+            reiter("steuer"); pg.wait_for_selector("#sg-vorschlag")
+            pg.click('#sg-vorschlag [data-a="sgFreigeben"]'); warte(pg, "!document.querySelector('#sg-vorschlag [data-a=\"sgFreigeben\"]')")
+            st = sorted(eintraege(pg, pid, "steuer"), key=lambda x: x["anz"])
+            L.pruefe(len(st) == 2 and [x["anz"] for x in st] == [1, 2] and st[0]["orte"] == "Klappe Lüftung OG" and st[0]["art"] == "Brandschutzklappe" and st[0]["gruppe"] == "Klappen <b>OG</b>"
+                     and st[1]["orte"] == "Sirene OG\nSirene EG" and st[1]["art"] == "Sirene/Akustik", "Freigeben → Steuergruppen im Entwurf mit Anzahl und Ortstexten", st)
+            ids = [x["id"] for x in st]
+            L.pruefe(len(set(ids)) == 2 and "sg1" not in ids and all(("el_steuer_" + i) in hol(pg, pid) for i in ids), "neue Ids ohne Kollision mit dem Bestand (sg1)", ids)
+            sgv = hol(pg, pid).get("sgv")
+            L.pruefe(not sgv or not sgv.get("gruppen"), "Vorschlag nach Freigabe erledigt", sgv)
+            t = pg.inner_text('table[data-liste="steuer"]')
+            L.pruefe("Alt" in t and "Klappen <b>OG</b>" in t, "Steuergruppen-Liste zeigt Bestand und freigegebene Gruppen", t)
+            # Verwerfen: neuer Import, dann verwerfen
+            reiter("mg"); pg.click('[data-a="iaImport"]'); pg.set_input_files("dialog[open] #mi-datei", os.path.join(os.path.dirname(os.path.abspath(__file__)), "beispieldaten", "inspire_export.zip"))
+            pg.wait_for_selector("#mi-ibn"); ok(pg); pg.wait_for_selector("dialog[open]", state="detached")
+            warte(pg, "true"); reiter("steuer"); pg.wait_for_selector("#sg-vorschlag [data-a=\"sgVerwerfen\"]")
+            pg.click('#sg-vorschlag [data-a="sgVerwerfen"]'); pg.wait_for_selector("dialog[open]"); ok(pg); warte(pg, "!document.querySelector('#sg-vorschlag [data-a=\"sgVerwerfen\"]')")
+            sgv = hol(pg, pid).get("sgv")
+            L.pruefe(not sgv or not sgv.get("gruppen"), "Verwerfen entfernt den Gruppen-Vorschlag", sgv)
+            L.pruefe(len(eintraege(pg, pid, "steuer")) == 2, "Verwerfen legt keine Steuergruppen an")
+            ga = [g["bez"] for g in (sgv or {}).get("geraete", [])]
+            L.pruefe("Ansteuerung ÜE (FARE/FRE)" not in ga and "Ladeteil der Zentrale" not in ga and "Feuerwehr-Schlüsseldepot (Keysafe-Anschluss)" in ga, "wiederholter Import schlägt Übernommenes nicht erneut vor", ga)
+            pg.set_viewport_size({"width": 1300, "height": 950})
         L.pruefe(not pg.fehler, "keine Skriptfehler", pg.fehler)
         b.close()
 finally:
