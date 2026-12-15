@@ -183,7 +183,7 @@ A.iaListeBearb = el => listeDialog(el.dataset.l, el.dataset.id);
 
 // ---------------------------------------------------------------- Vorschlag aus dem Import (Liste 14.12.2026, Task E4)
 // Feld sgv der Prüfung (importe.js › vorschlagVon): { gruppen, tn, geraete, fmt, zeit } – ein Feld für den ganzen Vorschlag, nur ein Gerät bearbeitet ihn.
-// Erst „Freigeben“ legt Steuergruppen an (je Gruppe ein Feld el_steuer_<id>); „Übernehmen“ legt ein Gerät (el_geraeteliste_<id>) bzw. Netzteil (el_netz_<id>) an.
+// Erst „Freigeben“ legt Steuergruppen an (je Gruppe ein Feld el_steuer_<id>, mit tnk = Schlüssel der Teilnehmer, E6); „Übernehmen“ legt ein Gerät (el_geraeteliste_<id>) bzw. Netzteil (el_netz_<id>) an.
 const SGARTEN = SFELD.find(f => f[0] === 'art')[3].werte;
 const sgLeer = v => !v || (!(v.gruppen || []).length && !(v.geraete || []).length);
 function vorschlagKarte(p, mitGruppen) {
@@ -196,7 +196,7 @@ function vorschlagKarte(p, mitGruppen) {
       <select data-c="sgGruppe" data-id="${esc(g.id)}" data-f="art" aria-label="Steuerungsart">${[...new Set([...SGARTEN, g.art].filter(Boolean))].map(a => `<option ${a === g.art ? 'selected' : ''}>${esc(a)}</option>`).join('')}</select>
       <span class="marke grau" title="Teilnehmer">${g.mitglieder.length}</span></div><ul class="sg-mitglieder">${g.mitglieder.map(k => tnZeile(g, k)).join('')}</ul></li>`).join('')}</ul>
     <div class="knopfreihe"><button class="b" data-a="sgZusammen" title="angehakte Gruppen zu einer zusammenlegen">Zusammenlegen</button><button class="b" data-a="sgAufteilen" title="angehakte Teilnehmer einer Gruppe in eine neue Gruppe">Aufteilen</button><button class="b primaer" data-a="sgFreigeben">Freigeben</button><button class="b gefahr" data-a="sgVerwerfen">Verwerfen</button></div>` : '';
-  const ger = (v.geraete || []).length ? `<div id="sg-geraete"><h4>Geräte aus dem Import</h4><ul class="sg-liste">${v.geraete.map(g => `<li><span>${esc(g.bez || '–')}</span> <small class="mut">${esc(g.ziel === 'netz' ? 'Netzteile und Akkus' : katName(g) + (g.unterart ? ' · ' + g.unterart : ''))}${g.typ ? ' · ' + esc(g.typ) : ''}${g.akkutyp ? ' · Akku ' + esc(g.akkutyp) : ''}${g.bem ? ' · ' + esc(g.bem) : ''}</small>
+  const ger = (v.geraete || []).length ? `<div id="sg-geraete"><div class="titelzeile"><h4>Geräte aus dem Import</h4><button class="b mini" data-a="sgGeraeteWeg" title="alle Geräte-Vorschläge verwerfen">alle verwerfen</button></div><ul class="sg-liste">${v.geraete.map(g => `<li><span>${esc(g.bez || '–')}</span> <small class="mut">${esc(g.ziel === 'netz' ? 'Netzteile und Akkus' : katName(g) + (g.unterart ? ' · ' + g.unterart : ''))}${g.typ ? ' · ' + esc(g.typ) : ''}${g.akkutyp ? ' · Akku ' + esc(g.akkutyp) : ''}${g.bem ? ' · ' + esc(g.bem) : ''}</small>
       <span class="sg-knoepfe"><button class="b mini" data-a="sgGeraet" data-id="${esc(g.id)}">Übernehmen</button><button class="b mini" data-a="sgGeraetWeg" data-id="${esc(g.id)}" aria-label="Vorschlag ${esc(g.bez)} verwerfen" title="Vorschlag verwerfen">×</button></span></li>`).join('')}</ul></div>` : '';
   return `<div class="karte" id="sg-vorschlag"><h3>Vorschlag ${G.length ? 'Steuergruppen' : 'aus dem Import'} <small class="mut">${esc(v.fmt || 'Import')}</small></h3>
     ${G.length ? '<p class="mut klein">Erst „Freigeben“ legt die Steuergruppen im Entwurf an. Gruppen zum Zusammenlegen anhaken, Teilnehmer zum Aufteilen anhaken oder einzeln verschieben.</p>' : ''}${gruppen}${ger}</div>`;
@@ -235,6 +235,7 @@ A.sgGeraet = el => {
   speichere('pruefung', PID, { [`el_${netz ? 'netz' : 'geraeteliste'}_${id}`]: e, sgv: sgLeer(rest) ? null : rest });
   toast(`„${g.bez}“ ${netz ? 'unter Netzteile und Akkus' : 'in die Geräteliste'} übernommen.`); UI.neuZeichnen();
 };
+A.sgGeraeteWeg = async () => { const v = hol(PID).sgv; if (!v?.geraete?.length || !await frage('Geräte-Vorschläge verwerfen', `Alle ${mehrzahl(v.geraete.length, 'Geräte-Vorschlag', 'Geräte-Vorschläge')} aus dem Import verwerfen? Es wird kein Gerät angelegt.`, 'Verwerfen')) return; sgSpeichern({ ...hol(PID).sgv, geraete: [] }); };
 A.sgGeraetWeg = el => { const v = hol(PID).sgv; if (v) sgSpeichern({ ...v, geraete: (v.geraete || []).filter(x => x.id !== el.dataset.id) }); };
 
 /** Übernahme der Listeneinträge beim Abschluss: { netz: [...], steuer: [...], bereiche: [...], geraeteliste: [...], geraete: {...} } */

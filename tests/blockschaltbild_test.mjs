@@ -291,4 +291,19 @@ const BR = B.bedienteileBild({ bus: [{ name: 'ABF EG' }], ring: true }); t(BR.ka
   const r2 = B.ringeNeuEinlesen(r1.bild, TT, [nt]); t(r2.bild.knoten.filter(k => k.netzAn).length === 1 && r2.bild.knoten.find(k => k.netzAn).id === N1[0].id, 'wiederholtes Einlesen: Netzteil nicht doppelt, Id bleibt');
   const r3 = B.ringeNeuEinlesen(r1.bild, TT, [{ ...nt, modul: '' }]); t(!r3.bild.knoten.some(k => k.netzAn) && !r3.bild.kanten.some(k => k.von === N1[0].id || k.nach === N1[0].id), 'Verweis entfallen: Netzteil und Kante entfernt');
   const r4 = B.ringeNeuEinlesen(r1.bild, TT, []); t(!r4.bild.knoten.some(k => k.netzAn), 'Netzteileintrag entfallen: Knoten entfernt'); }
+// Abschluss Paket E (E6): Netzteil-Knoten über die Id des Eintrags (netzId) wiedererkennen – Umbenennen von Hand oder des Orts behält Knoten und Änderungen
+{ const TT = [T(1), T(2, { rolle: 'modul', typ: 'E/A', adresse: '97', mg: undefined, nr: undefined })], nt = { id: 'n1', ort: 'NT Lager', modul: 'tn_1_1#97' };
+  const b = B.bildAusAnlage({ hersteller: 'Esser' }, TT, { fwp: [], netz: [nt] }), k0 = b.knoten.find(k => k.netzAn);
+  t(k0.netzId === 'n1', 'bildAusAnlage merkt die Id des Netzteil-Eintrags (netzId)', k0);
+  const bh = B.knotenSetzen(b, k0.id, { name: 'NT von Hand', symbol: 'x' });
+  const r1 = B.ringeNeuEinlesen(bh, TT, [nt]), N1 = r1.bild.knoten.filter(k => k.netzAn);
+  t(N1.length === 1 && N1[0].id === k0.id && N1[0].name === 'NT von Hand' && N1[0].symbol === 'x', 'Knoten von Hand umbenannt: bleibt mit seinen Änderungen', N1);
+  const r2 = B.ringeNeuEinlesen(bh, TT, [{ ...nt, ort: 'NT Lager neu' }]), N2 = r2.bild.knoten.filter(k => k.netzAn);
+  t(N2.length === 1 && N2[0].id === k0.id && N2[0].name === 'NT von Hand', 'Ort des Eintrags geändert: Knoten bleibt', N2);
+  const alt = { ...b, knoten: b.knoten.map(k => k.netzAn ? (({ netzId, ...x }) => x)(k) : k) };   // Knoten aus E5 ohne netzId
+  const r3 = B.ringeNeuEinlesen(alt, TT, [nt]), N3 = r3.bild.knoten.filter(k => k.netzAn);
+  t(N3.length === 1 && N3[0].id === k0.id && N3[0].netzId === 'n1', 'Knoten ohne netzId: über Modul und Name erkannt, netzId nachgetragen', N3);
+  const r4 = B.ringeNeuEinlesen(B.ringeNeuEinlesen(B.bildAusAnlage({ hersteller: 'Esser' }, TT, { fwp: [] }), TT, [nt]).bild, TT, [{ ...nt, ort: 'anders' }]), N4 = r4.bild.knoten.filter(k => k.netzAn);
+  t(N4.length === 1 && N4[0].netzId === 'n1', 'beim Neu-Einlesen ergänzter Knoten trägt netzId', N4);
+  const r5 = B.ringeNeuEinlesen(bh, TT, [{ ...nt, id: 'n9' }]); t(r5.bild.knoten.filter(k => k.netzAn).length === 1 && r5.bild.knoten.find(k => k.netzAn).netzId === 'n9', 'anderer Eintrag (andere Id): neuer Knoten statt des alten'); }
 console.log(`Blockschaltbild: ${ok} bestanden, ${nok} fehlgeschlagen`); process.exit(nok ? 1 : 0);
