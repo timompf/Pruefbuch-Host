@@ -164,8 +164,10 @@ function gruppen(z, a) {
     ${wahl ? `<div class="mgleiste" id="mg-auswahl"><b class="mgl-name">Auswahl</b>
       <div class="mgl-zeile"><label class="check"><input type="checkbox" data-c="mgAlle" aria-label="alle Gruppen wählen" ${n && n === G.length ? 'checked' : ''}> alle</label><label>MG von <input id="mg-von" size="4" inputmode="numeric" aria-label="Meldegruppe von"></label><label>bis <input id="mg-bis" size="4" inputmode="numeric" aria-label="Meldegruppe bis"></label><button class="b klein" data-a="mgBereich">Auswählen</button>
         <span id="mg-anz" class="${n ? '' : 'mut'}">${n} ${n === 1 ? 'Gruppe' : 'Gruppen'} gewählt</span><button class="b klein" data-a="mgKeine" ${aus}>Auswahl aufheben</button></div>
-      <b class="mgl-name">Für die Auswahl</b>
-      <div class="mgl-zeile">${akt('ring', 'Primärleitung zuweisen', 'Ring/Loop der gewählten Gruppen setzen')}${akt('typ', 'Art / Meldertyp', 'Art der Gruppe und Meldertyp ändern')}${akt('alter', 'Melderalter', 'Melderalter für die gewählten Gruppen oder einzelne Melder eintragen')}${akt('frist', 'Austauschfrist', 'Austausch nach Jahren')}${akt('weg', 'Löschen', 'Gewählte Gruppen löschen')}</div></div>` : ''}
+      <b class="mgl-name">Bearbeiten</b>
+      <div class="mgl-zeile mgl-bearb">${akt('ring', 'Primärleitung zuweisen', 'Ring/Loop der gewählten Gruppen setzen')}${akt('typ', 'Art / Meldertyp', 'Art der Gruppe und Meldertyp ändern')}${akt('alter', 'Melderalter', 'Melderalter für die gewählten Gruppen oder einzelne Melder eintragen')}${akt('frist', 'Austauschfrist', 'Austausch nach Jahren')}</div>
+      <b class="mgl-name weg">Löschen</b>
+      <div class="mgl-zeile mgl-weg">${akt('weg', 'Löschen', 'Gewählte Gruppen löschen')}</div></div>` : ''}
     ${G.length ? MX.filterLeiste('a:' + a.id, M, { frueher: true, stand: ['offen', 'frueher'], standTitel: `im Jahr ${jahr} geprüft`, rechts: ['gesamt', ['art', 'Art', mg => gruppenArt(GM.get(String(mg)) || {}, ema)], 'typ', 'ring', ['alter', 'Melderalter', mg => GM.get(String(mg))?.alter || '']] }) : ''}
     ${G.length ? `<p class="legende"><span class="lg"><span class="mz frueher qf2">Q2</span> im Jahr ${jahr} geprüft</span> <span class="lg"><span class="mz">1</span> noch ungeprüft</span>${ed ? ' · Klick öffnet die Melder der Gruppe, Rechtsklick (am Handy: lange drücken) das Menü – auch an der Gruppe („⋯“)' : ''}${wahl ? ' · Gruppen über das Häkchen wählen, mit Umschalt-Klick einen ganzen Bereich' : ''}</p>` : ''}
     <div class="melder-matrix" id="at-matrix">${G.map(g => { const nm = (g.melder || []).length, zu = !ema && nm > F.grenzeMG(g);
@@ -773,7 +775,7 @@ async function dokumente(c, a) {
   const ws = (await import('./speicher.js')).warteschlange, wl = (await ws()).filter(f => f.anlage === a.id);
   const gilt = f => f.meta?.gueltig !== false;
   const wartet = wl.length ? `<p class="hinweis">${mehrzahl(wl.length, 'Datei wartet', 'Dateien warten')} auf das Hochladen: ${wl.map(f => esc(f.name)).join(', ')}</p>` : '';
-  const mail = f => F.darfTaetig('mail', a) ? ` <button class="b mini" data-a="dokMail" data-id="${f.id}" data-name="${esc(f.name)}" title="Per E-Mail senden" aria-label="Per E-Mail senden">✉</button>` : '';
+  const mail = f => F.darfTaetig('mail', a) ? ` <button class="b mini mailknopf" data-a="dokMail" data-id="${f.id}" data-name="${esc(f.name)}" title="Per E-Mail senden" aria-label="Per E-Mail senden">✉</button>` : '';
   if (plan) return plaene(a, L.filter(f => PLANART.includes(f.kat)), gilt, wartet, mail);
   const sicht = L.filter(f => DOK.alte || gilt(f)), alt = L.length - L.filter(gilt).length;
   const gruppen = DOKKAT.map(k => [k, sicht.filter(f => f.kat === k)]).filter(([, l]) => l.length);
