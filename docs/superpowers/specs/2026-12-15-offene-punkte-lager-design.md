@@ -784,3 +784,14 @@ Vom Auftraggeber über die Steuerung so vorgegeben bzw. bei der Ausarbeitung erg
     - Mail über ein Absenderkonto des Administrators;
     - Android-Benachrichtigung über **JobScheduler statt WorkManager** (keine neue Abhängigkeit).
 14. **Reihenfolge:** P1 → P2 → P3; P4 und P5 nach P1, auch gleichzeitig möglich; P6 in fünf Stufen zuletzt.
+
+## Festlegungen zu den offenen Fragen (Claude, 15.12.2026)
+Der Auftraggeber hat am 15.12.2026 freigegeben, alles umzusetzen. Diese Punkte entscheidet Claude so; sie sind im Pull Request zur Prüfung genannt.
+1. `anlage.steuer` wird je Id über `listenBasis` zusammengeführt (nur diese Liste; `netz` und `geraeteliste` später).
+2. Zweiter Abschluss einer IBN: Anlagendaten (`gruppen`, `netz`) laufen weiter über den Abgleich je Feld; die Revision erhält nur einen Hinweis.
+3. Doppelte Mängel aus zwei Abschlüssen werden markiert („erledigt (doppelt)“), nicht gelöscht.
+4. Regel B2 gilt auch für Einsätze.
+5. Lager-Mails versendet ein vom Administrator gewähltes Konto über dessen hinterlegten SMTP-Zugang.
+6. Offline-Buchungen, die den Bestand negativ machen würden, nimmt der Server mit Status „klaerung“ an; sie zählen nicht im Bestand, bis die Korrektur geklärt ist.
+7. CI-Zeitüberschreitungen: zuerst die Browserprotokolle aus GitHub Actions auswerten, Ursache im Pull Request nennen.
+8. PDF-Auftragsimport und Datanorm mit erfundenen Beispielen und korrigierbarer Vorschau; nachschärfen, sobald die echten Muster vorliegen.
