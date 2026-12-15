@@ -1,4 +1,4 @@
-BMA Servicebuch – Version 1.13.0
+BMA Servicebuch – Version 1.14.0
 ================================
 
 Neu aufgebaute Zusammenführung von „BMA Prüfbuch“ (Server-Hosting V 0.0.9.7 / Version 97) und
@@ -119,6 +119,22 @@ Neu in Version 1.3 (die zuvor weggelassenen Funktionen beider Programme, Importe
 - Dokumentversionen (Revision, Gültig ab, ersetzte Versionen), Vorgaben (Firma im Protokoll, Akkutausch-Jahre …),
   Ansprechpartner mit Vor- und Nachname, Designs je Gerät, „Abgleich per Datei“ für Geräte ohne Netz,
   verschlüsselte Sicherungen.
+
+
+Neu in Version 1.14.0 (Liste vom 14.12.2026)
+- „Mein Bereich“ ist die neue Startseite: oben die nächsten Termine, darunter eigene Kunden, fällige Wartungen, laufende
+  und pausierte Vorgänge sowie Aufträge; Suche und Filter, Dringendes und nahe Fristen (auch Aufgaben) hervorgehoben.
+- Vorgänge starten, pausieren und fortsetzen: Datum und Uhrzeit vor Ort werden erfasst und als Tabelle am Vorgang gezeigt.
+  Das gelbe Hinweisfenster zu pausierten Vorgängen entfällt. Aufträge haben optional Priorität und Frist.
+- Technikerverwaltung (Administrator): Techniker auch ohne Konto, Konto und alte Schreibweisen zuordnen, Zusammenführen
+  mit Vorschau.
+- Gerätetypen nach Hersteller (Securiton und Schrack unter Hekatron); Geräte mit Typ auch während der IBN anlegen;
+  Geräteverzeichnis als eine Tabelle (Anzahl, Bezeichnung, Hersteller, Gerätetyp, VdS-Nummer, gleiche Typen gezählt).
+- Blockschaltbild zeigt nur die erfasste Feuerwehrperipherie; Netzteile können an einem Modul hängen.
+- Notifier-Inspire-Import (Zip) und Notifier NF mit Steuerungen; Steuergruppen werden vorgeschlagen und erst nach
+  „Freigeben“ angelegt; Geräte aus dem Import lassen sich übernehmen.
+- Kleinigkeiten: Planeditor springt nicht mehr, größere Mail-Knöpfe, Sync-Symbol gelb (ausstehend) bzw. rot (Server nicht
+  erreichbar), Dokumente am Handy ohne Überlauf, „Zurück“ im Dokument führt zur Herkunft.
 
 
 Neu in Version 1.13.0 (Liste vom 13.12.2026)
