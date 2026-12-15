@@ -264,4 +264,10 @@ const BR = B.bedienteileBild({ bus: [{ name: 'ABF EG' }], ring: true }); t(BR.ka
   const gespeichert = JSON.stringify(alt), dok = { bild: JSON.parse(gespeichert) };
   t(JSON.stringify(B.bildUmstellen(dok.bild)) === gespeichert && JSON.stringify(B.bildTeil(dok.bild, 'allgemein').knoten) === JSON.stringify(alt.knoten) && JSON.stringify(dok.bild) === gespeichert && !B.bildTeil(dok.bild, 'allgemein').hinweise, 'gespeichertes Bild mit Vorgabekette bleibt beim Anzeigen unverändert, ohne Hinweis');
   t(JSON.stringify(B.bildTeil(b3, 'allgemein').hinweise) === '["Keine Feuerwehrperipherie erfasst"]', 'Hinweis bleibt am Teilbild Zentrale/Peripherie'); }
+// Abschluss-Review Paket D (15.12.2026): Altgeräte ohne kat – Kategorie/Unterart über die Typliste bzw. den Namen (geraete.js fwpAbleiten)
+{ const GT = await import(pathToFileURL(BASIS + '/web/js/geraete.js').href), K = JSON.parse((await import('fs')).readFileSync(BASIS + '/web/geraetetypen.json', 'utf8'));
+  const alt = [{ bez: 'Schlüsseldepot', typ: 'FSD basic PZ' }, { bez: 'Bedienfeld FBF und FAT', typ: '' }, { bez: 'ÜE', typ: '' }];
+  const b = B.bildAusAnlage({ hersteller: 'Esser' }, [], { fwp: GT.fwpAbleiten(alt, K) }), ids = b.knoten.filter(k => ['standard', 'gruppe'].includes(k.rolle)).map(k => k.id).sort();
+  t(ids.join() === 'FIBS,FSD,UE' && !b.hinweise, 'Altgeräte ohne kat: FSD (Typliste), FIBS und ÜE (Name) werden gezeichnet, kein Hinweis', ids);
+  t(!alt[0].kat && !alt[1].unterart, 'Altgeräte bleiben ohne kat'); }
 console.log(`Blockschaltbild: ${ok} bestanden, ${nok} fehlgeschlagen`); process.exit(nok ? 1 : 0);

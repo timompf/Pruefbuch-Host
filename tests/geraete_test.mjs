@@ -107,5 +107,41 @@ t(rg.map(z => z[1]).join() === 'Z,FBF,So,Mod,S,N,Sonst', 'D2: Sortierung Zentral
   t(G.steuerAusGeraet({ bez: 'LÜFTUNG  ', alsSteuer: true }, V) === null && G.steuerAusGeraet({ bez: 'klappe nord', alsSteuer: true }, V) === null, 'Name schon vorhanden (Groß-/Kleinschreibung, Leerzeichen egal): keine Steuergruppe');
   t(G.steuerAusGeraet({ bez: 'X', alsSteuer: false }, V) === null && G.steuerAusGeraet({ bez: '  ', alsSteuer: true }, V) === null && G.steuerAusGeraet(null, V) === null, 'ohne Haken bzw. ohne Bezeichnung: keine Steuergruppe');
   t(G.istUeGeraet({ kat: 'fwp', unterart: 'ÜE' }) && !G.istUeGeraet({ kat: 'fwp', unterart: 'FSD' }) && !G.istUeGeraet({ kat: 'modul', unterart: 'ÜE' }) && !G.istUeGeraet(null), 'ÜE-Gerät erkannt (nur fwp/ÜE)'); }
+
+// Abschluss-Review Paket D (15.12.2026)
+{ // (2) Module: Ringlisten sind maßgeblich – Geräte kat modul zählen nur ohne Ringliste; Netzteile (kat netzteil) zählen weiter
+  const mod = { anz: '2', kat: 'modul', bez: 'Koppler', hersteller: 'Esser', typ: '808623' };
+  const ohneRing = G.geraeteverzeichnis({ geraete: [mod], katalog: K });
+  t(ohneRing.length === 1 && ohneRing[0][0] === '2' && ohneRing[0][3] === '808623', 'R2: ohne Ringliste zählt das Modul aus der Geräteliste', ohneRing);
+  const mitRing = G.geraeteverzeichnis({ geraete: [mod], teilnehmer: [{ rolle: 'modul', typ: '808623', adresse: '5' }], katalog: K });
+  t(mitRing.reduce((s, z) => s + +z[0], 0) === 1 && mitRing[0][1] === 'Modul', 'R2: mit Ringliste nur die Module der Ringliste (Gerät kat modul nicht doppelt)', mitRing);
+  const ohneKatModul = G.geraeteverzeichnis({ geraete: [{ anz: '1', bez: 'Koppler alt', typ: '808623' }], teilnehmer: [{ rolle: 'melder', mg: 1, nr: 1, typ: 'X' }], katalog: K });
+  t(!ohneKatModul.some(z => z[1] === 'Koppler alt'), 'R2: Altgerät ohne kat, dessen Typ ein Modul ist, zählt mit Ringliste ebenfalls nicht', ohneKatModul);
+  const nt = G.geraeteverzeichnis({ geraete: [{ anz: '1', kat: 'netzteil', bez: 'NT alt', typ: 'BNW562' }], teilnehmer: [{ rolle: 'modul', typ: 'M' }], katalog: K });
+  t(nt.some(z => z[1] === 'NT alt'), 'R2: vorhandenes Gerät kat netzteil zählt weiter', nt);
+  // (3) Sortierung nach der eigenen Kategorie des Geräts zuerst
+  const r3 = G.geraeteverzeichnis({ geraete: [{ kat: 'signalgeber', bez: 'Blitz', typ: 'frei' }, { kat: 'zentrale', bez: 'BMZ', typ: 'frei2' }, { kat: 'zentrale', bez: 'BMZ Typliste-fremd', typ: tk('netzteil') }], katalog: K });
+  t(r3.map(z => z[1]).join() === 'BMZ,BMZ Typliste-fremd,Blitz', 'R3: Rang aus g.kat vor der Kategorie des Typs', r3.map(z => z[1]));
+  // (4) typFinden mit Marke
+  t(G.typFinden(K, 'FSE PZ')?.marke === 'Esser' && G.typFinden(K, 'FSE PZ', [], 'Securiton')?.marke === 'Hekatron' && G.typFinden(K, 'fbf 4000', [], 'IFAM')?.marke === 'IFAM' && G.typFinden(K, 'SDA 3000', [], 'kruse')?.marke === 'KRUSE', 'R4: typFinden bevorzugt die Marke');
+  t(G.typFinden(K, 'FSE PZ', [], 'Firma X')?.marke === 'Esser' && G.typFinden(K, 'BNW562', [], 'Esser')?.marke === 'Hertek', 'R4: ohne Treffer der Marke der erste Treffer');
+  const r4 = G.geraeteverzeichnis({ geraete: [{ anz: '1', hersteller: 'Hekatron', typ: 'FSE PZ' }], katalog: K });
+  t(r4[0][1] === 'Freischaltelement Profilzylinder' && r4[0][2] === 'Hekatron', 'R4: Geräteverzeichnis nimmt den Typ der Marke des Geräts', r4);
+  // (5) Melder: Hersteller der Anlage, wenn der Typ aus dem Import kommt
+  const ent5 = { gruppen: { 1: { mg: 1, art: 'ORM', melder: { 1: { nr: 1 }, 2: { nr: 2 } } } } };
+  const r5 = G.geraeteverzeichnis({ entwurf: ent5, teilnehmer: [{ rolle: 'melder', mg: 1, nr: 1, typ: 'XY 123' }], katalog: K, hersteller: 'Esser', melderName: x => x });
+  t(r5.find(z => z[3] === 'XY 123')?.[2] === 'Esser' && r5.find(z => /Typ unbekannt/.test(z[3]))?.[2] === '', 'R5: Melder mit Importtyp → Hersteller der Anlage; Typ unbekannt → leer', r5);
+  const r5b = G.geraeteverzeichnis({ entwurf: ent5, teilnehmer: [{ rolle: 'melder', mg: 1, nr: 1, typ: 'XY 123' }], katalog: K, melderName: x => x });
+  t(r5b.find(z => z[3] === 'XY 123')?.[2] === '', 'R5: Hersteller der Anlage unbekannt → leer', r5b);
+  // (6) Altgeräte ohne kat: Kategorie/Unterart für das Blockschaltbild ableiten, nicht zurückschreiben
+  const alt = [{ bez: 'Schlüsseldepot', typ: 'FSD basic PZ' }, { bez: 'FAT/FBF am Eingang', typ: '' }, { bez: 'ÜE Telekom', typ: 'xy' }, { bez: 'FSD-Heizung', typ: '' },
+    { bez: 'Feuerwehr-Blitzleuchte', kat: 'sonstige' }, { bez: 'Sonstwas', typ: '' }, { kat: 'modul', bez: 'FSD-Koppler' }, { kat: 'sonstige', bez: 'Freischaltelement' }];
+  const kopie = JSON.stringify(alt), D = G.fwpAbleiten(alt, K, []);
+  t(JSON.stringify(alt) === kopie, 'R6: Ableitung schreibt nicht zurück');
+  t(D[0].kat === 'fwp' && D[0].unterart === 'FSD', 'R6: Typ aus der Typliste → fwp/FSD', D[0]);
+  t(D[1].kat === 'fwp' && D[1].unterart === 'FIBS', 'R6: FAT und FBF in der Bezeichnung → FIBS', D[1]);
+  t(D[2].unterart === 'ÜE' && D[3].unterart === 'FSD-Heizung' && D[7].unterart === 'FSE', 'R6: ÜE, FSD-Heizung, FSE über den Namen', [D[2], D[3], D[7]]);
+  t(D[4].kat === 'signalgeber' && !D[5].kat && D[6].kat === 'modul' && !D[6].unterart, 'R6: Blitzleuchte → signalgeber; unbekannt bleibt; gesetzte Kategorie bleibt', [D[4], D[5], D[6]]);
+}
 console.log(`geraete: ${ok} ok, ${nok} Fehler`);
 if (nok) process.exit(1);

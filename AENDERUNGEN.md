@@ -10,24 +10,27 @@ Grundlage: Liste vom 14.12.2026, Paket D (Entwurf `docs/superpowers/specs/2026-1
 
 **Typliste** (`web/geraetetypen.json`, Logik `web/js/geraete.js`)
 - 491 Gerätetypen mit Vertriebsmarke und Originalhersteller, je Kategorie und Unterart. Securiton und Schrack stehen unter Hekatron; unabhängige Hersteller (IFAM, KRUSE, re'graph, Schraner, NSC, SeTec) eigenständig; 24-V-Blitzleuchten unter Signalgeber.
-- Quellen: Herstellerkataloge (Esser 2023, Hekatron 2024, Hertek 2024, Notifier 2025) und Recherche vom 14.12.2026. 23 Einträge sind mit `unsicher: true` markiert (nicht aus Katalog oder Datenblatt belegt) und in der Auswahl als unsicher erkennbar. Herstellerdateien liegen nicht im Repository.
+- Quellen: Herstellerkataloge (Esser 2023, Hekatron 2024, Hertek 2024, Notifier 2025) und Recherche vom 14.12.2026. 22 Einträge sind mit `unsicher: true` markiert (nicht aus Katalog oder Datenblatt belegt). In der Typauswahl steht hinter ihnen „(unsicher)“; belegt ein solcher Typ die VdS-Nr. vor, erscheint unter dem Feld „VdS-Nr. unsicher – bitte am Typschild prüfen“ (`web/js/anlage.js`). Herstellerdateien liegen nicht im Repository.
 - Einstellungen › Auswahllisten › Gerätetypen: eigene Typen ergänzen (`web/js/einstellungen.js`).
 
 **Geräteverzeichnis** (`web/js/anlage.js`, `web/js/dokument.js`, `web/js/dokumenteditor.js`)
 - Eine Tabelle: Anzahl · Bezeichnung · Hersteller · Gerätetyp · VdS-Nummer. Gezählt werden dieselben Geräte wie bisher (Melder-Typen aus dem Import-Teilnehmer, Module und Signalgeber aus den Ringlisten, Netzteile mit Typ).
+- Nichts doppelt: Gibt es eine Ringliste, zählen Module nur aus ihr (Geräte der Kategorie „Modul“ entfallen dann im Verzeichnis); Netzteile kommen aus „Netzteile und Akkus“. Gerätetypen, die es unter mehreren Marken gibt (z. B. „FSE PZ“), werden der Marke des Geräts zugeordnet. Melder mit Typ aus dem Import erhalten den Hersteller der Anlage (`web/js/geraete.js`, `web/js/dokument.js`).
 - Der Word-Export von Anlagentechnik › Geräteaufstellung bleibt nur die Geräteliste (`web/js/word.js`).
 
 **Geräte mit Typ** (`web/js/ibnanlage.js`, `web/js/anlage.js`, `web/js/kern.js`)
-- Inbetriebnahme (Liste heißt jetzt „Geräte“) und Anlagentechnik: Kategorie, Unterart, Hersteller, Typ als abhängige Auswahl, „andere Hersteller“, VdS-Nummer wird vorbelegt. Netzteile mit Hersteller und Typ.
+- Inbetriebnahme (Liste heißt jetzt „Geräte“, Tabelle mit Kategorie, Bezeichnung, Hersteller, Typ, VdS-Nummer wie in der Anlagentechnik) und Anlagentechnik: Kategorie, Unterart, Hersteller, Typ als abhängige Auswahl, „andere Hersteller“, VdS-Nummer wird vorbelegt. Netzteile mit Hersteller und Typ.
+- Neue Geräte bieten die Kategorie „Netzteil“ nicht mehr an (Hinweis „Netzteile unter ‚Netzteile und Akkus‘ erfassen“); vorhandene Netzteil-Geräte bleiben bearbeitbar. Bei Signalgebern setzt das Häkchen „Feuerwehr-Blitzleuchte (Blockschaltbild)“ die Bezeichnung „Feuerwehr-Blitzleuchte“.
 - `kern.js` `auswahl` unterstützt mehrere Abhängigkeiten.
 
 **Blockschaltbild und Steuergruppen** (`web/js/blockschaltbild.js`, `web/js/bsbeditor.js`, `web/js/ibnanlage.js`)
-- Das Blockschaltbild zeichnet nur erfasste Feuerwehrperipherie (FIBS-Gruppierung, FGB/Laufkartendepot, Feuerwehr-Blitzleuchte). Ohne sie erscheint „Keine Feuerwehrperipherie erfasst“. Gespeicherte Dokumente bleiben unverändert.
+- Das Blockschaltbild zeichnet nur erfasste Feuerwehrperipherie (FIBS-Gruppierung, FGB/Laufkartendepot, Feuerwehr-Blitzleuchte). Ohne sie erscheint „Keine Feuerwehrperipherie erfasst“. Gespeicherte Dokumente bleiben unverändert. Ältere Geräte ohne Kategorie werden über ihren Typ (Typliste) oder ihren Namen (FAT, FBF, FIBS, FSD, FSE, ÜE …) erkannt; an den Geräten wird dabei nichts gespeichert (`web/js/geraete.js` `fwpAbleiten`, `web/js/dokumenteditor.js`).
 - ÜE-Geräte setzen `ue`. Module mit „als Steuergruppe anlegen“ erzeugen Steuergruppen (Entwurf der Inbetriebnahme und Anlagentechnik).
 
 **Für Mitarbeitende: bewusst geänderte bestehende Tests**
 - `tests/dokument_test.mjs`: Geräteverzeichnis ist eine Tabelle mit fünf Spalten (ohne MG), Melder und Geräte zusammengefasst.
 - `tests/browser_liste1212.py`: Reiter „Geräte“ statt „Zusätzliche Komponenten“.
+- Neu: `tests/browser_geraete.py review` (Abschluss-Review: unsichere Typen, Netzteil-Hinweis, Feuerwehr-Blitzleuchte, IBN-Tabelle).
 - `tests/browser_v13.py`: Hersteller ist jetzt eine Auswahlliste (`select_option`).
 - `tests/browser_blockschaltbild.py`: Das Blockschaltbild entsteht nur mit erfasster Feuerwehrperipherie; der Test legt dafür ein FSD an.
 
