@@ -4,7 +4,7 @@ Wer eine Aufgabe übernimmt, schreibt seinen Namen dahinter und legt einen Branc
 Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/superpowers/specs/` bzw. `docs/superpowers/plans/`.
 
 ## In Arbeit
-- Korrekturen vom 14.12.2026 (`fix/korrekturen-14-12`) – Pull Request offen – **Timon**
+- Technikerverwaltung (`feature/techniker-verwaltung`) – Pull Request offen – **Timon**
 
 ## Geplant
 - **Liste vom 14.12.2026** – Entwurf `docs/superpowers/specs/2026-12-14-liste-14-12-design.md`, Plan `docs/superpowers/plans/2026-12-14-liste-14-12-plan.md`; fünf Pakete nacheinander: A `fix/korrekturen-14-12` → B `feature/techniker-verwaltung` → C `feature/mein-bereich` → D `feature/geraete-typen` → E `feature/import-steuergruppen` – **Timon**
