@@ -111,6 +111,29 @@ def test_fehler():
     pruefe("unbekannter Typ bleibt als Rohtext", any(r[2] == "CLIP-XYZ" for r in P["rows"][1:]), P["rows"])
 
 
+def test_zu_gross():
+    """Schutz vor Zip-Bomben: entpackte Größe je Datei und in Summe begrenzt (INSPIRE_MAX), sonst ImportFehler."""
+    alt = I.INSPIRE_MAX
+    try:
+        I.INSPIRE_MAX = 2000   # configuration.xml des Beispiels ist größer
+        try:
+            I.melderquelle(B.erzeuge(), "x.zip")
+            pruefe("zu große configuration.xml → ImportFehler", False, "kein Fehler")
+        except I.ImportFehler as e:
+            pruefe("zu große configuration.xml → ImportFehler „zu groß“", "zu groß" in str(e), str(e))
+        cfg = len(B.configuration().encode("utf-8"))
+        I.INSPIRE_MAX = cfg + 100   # configuration.xml passt, zusammen mit labels.xml nicht mehr
+        try:
+            I.melderquelle(B.erzeuge(), "x.zip")
+            pruefe("Summe der gelesenen Dateien zu groß → ImportFehler", False, "kein Fehler")
+        except I.ImportFehler as e:
+            pruefe("Summe der gelesenen Dateien zu groß → ImportFehler „zu groß“", "zu groß" in str(e), str(e))
+    finally:
+        I.INSPIRE_MAX = alt
+    pruefe("Grenze 100 MB", I.INSPIRE_MAX == 100 * 1024 * 1024)
+    pruefe("Beispiel mit normaler Grenze gelesen", I.melderquelle(B.erzeuge(), "x.zip") is not None)
+
+
 def _zip(dateien):
     b = io.BytesIO()
     with zipfile.ZipFile(b, "w") as z:
@@ -120,7 +143,7 @@ def _zip(dateien):
 
 
 if __name__ == "__main__":
-    for f in [test_beispieldatei_aktuell, test_melderzeilen, test_teilnehmer, test_geraete_akkus, test_ohne_labels, test_eingabemodul, test_fehler]:
+    for f in [test_beispieldatei_aktuell, test_melderzeilen, test_teilnehmer, test_geraete_akkus, test_ohne_labels, test_eingabemodul, test_fehler, test_zu_gross]:
         try:
             f()
         except Exception as e:

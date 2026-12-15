@@ -526,6 +526,8 @@ def notifier_mdb(b: bytes):
 #     Steckplätze: fare_fre_module (FARE/FRE, darin keysafe), fat_fbf_module, charger_module/…/battery_set/identifier,
 #       input_output_module/…/channel[@channel_id]/{control_output|input/mcp_input}
 #   labels.xml: label[@uid,@type] = Text je Zone (DETECTION/ALARM/CONTROL) und je Punkt (SENSOR/MODULE/ALARM OUTPUT …)
+# Schutz vor Zip-Bomben: entpackte Größe je gelesener Datei und in Summe (der Server begrenzt nur den Upload auf 64 MB)
+INSPIRE_MAX = 100 * 1024 * 1024
 INSPIRE_TYP = {"CLIP-OPT": "ORM", "CLIP-MULTI": "O/T", "CLIP-HEAT": "T", "CLIP-MCP": "DKM"}
 INSPIRE_ZONE = {"detection_zone": "Meldegruppe", "alarm_zone": "Alarmzone", "control_zone": "Steuerzone"}
 INSPIRE_GERAET_AUS = {"address", "brand", "model", "serial_number", "family", "blink_mode", "type_code", "remote_LED"}
@@ -578,11 +580,22 @@ def inspire_zip(b: bytes):
         namen = z.namelist()
     except (zipfile.BadZipFile, zipfile.LargeZipFile, ValueError, OSError):
         raise ImportFehler("Die Zip-Datei ist beschädigt oder unvollständig und lässt sich nicht öffnen. Bitte den Inspire-Export erneut erzeugen.")
+    gelesen = [0]
+
+    def lesen(n):
+        """Datei aus dem Zip lesen – vorher die angegebene entpackte Größe gegen INSPIRE_MAX prüfen (je Datei und in Summe)."""
+        g = z.getinfo(n).file_size
+        if g > INSPIRE_MAX or gelesen[0] + g > INSPIRE_MAX:
+            raise ImportFehler(f"Inspire-Export zu groß: „{n}“ wäre entpackt {g / 1048576:.1f} MB groß "
+                               f"(erlaubt sind zusammen {INSPIRE_MAX / 1048576:.0f} MB). Ist das wirklich ein Inspire-Export?")
+        gelesen[0] += g
+        return z.read(n)
+
     cfg = _zip_datei(z, "configuration.xml")
     if not cfg:
         raise ImportFehler("Die Zip-Datei enthält keine configuration.xml – das ist kein Notifier-Inspire-Export.")
     try:
-        wurzel = ET.fromstring(z.read(cfg))
+        wurzel = ET.fromstring(lesen(cfg))
     except ET.ParseError as e:
         raise ImportFehler(f"Die configuration.xml im Inspire-Export ist fehlerhaft: {e}")
     except (zipfile.BadZipFile, OSError, RuntimeError, EOFError) as e:
@@ -598,7 +611,7 @@ def inspire_zip(b: bytes):
         P["hin"].append("labels.xml fehlt im Zip – Gruppentexte und Ortstexte der Melder fehlen.")
     else:
         try:
-            for l in ET.fromstring(z.read(lab)).iter():
+            for l in ET.fromstring(lesen(lab)).iter():
                 if _ln(l.tag) == "label" and _a(l, "uid") and (l.text or "").strip():
                     texte[_a(l, "uid")] = l.text.strip()
         except (ET.ParseError, zipfile.BadZipFile, OSError, RuntimeError, EOFError) as e:
