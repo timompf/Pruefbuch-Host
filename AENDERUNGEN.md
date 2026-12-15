@@ -5,6 +5,8 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+## Version 1.14.0 – Liste vom 14.12.2026
+
 ### Korrekturen vom 14.12.2026 (Branch `fix/korrekturen-14-12`)
 Grundlage: Entwurf `docs/superpowers/specs/2026-12-14-liste-14-12-design.md` (Branch `docs/plan-14-12`), Paket A.
 - **Planeditor springt nicht mehr (A1):** Nach jedem Neuzeichnen (Schalter, Zoom, Marker) bleiben Rollposition und Höhe der Planfläche gleich; das Planbild wird bei gleicher Seite nicht neu geladen (`planeditor.js`).

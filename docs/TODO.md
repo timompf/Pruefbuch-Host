@@ -4,10 +4,10 @@ Wer eine Aufgabe übernimmt, schreibt seinen Namen dahinter und legt einen Branc
 Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/superpowers/specs/` bzw. `docs/superpowers/plans/`.
 
 ## In Arbeit
-- Importe und Steuergruppen (`feature/import-steuergruppen`, Liste vom 14.12.2026 Paket E: Inspire-Import, NF-Steuerungen, Steuergruppen-Vorschlag, Netzteil am Modul) – umgesetzt, Pull Request offen – **Claude**
 
 ## Geplant
-- **Liste vom 14.12.2026** – Entwurf `docs/superpowers/specs/2026-12-14-liste-14-12-design.md`, Plan `docs/superpowers/plans/2026-12-14-liste-14-12-plan.md`; fünf Pakete nacheinander: A `fix/korrekturen-14-12` → B `feature/techniker-verwaltung` → C `feature/mein-bereich` → D `feature/geraete-typen` → E `feature/import-steuergruppen` – **Timon**
+- Browsertests auf GitHub: `browser_ueberlappung` (Auswahl einer Meldegruppe verschiebt „Auswahl aufheben“ um 10 px bei 390 px), `browser_liste1412`/`browser_liste1312` nur dort rot – prüfen
+- Gelöschte Datensätze: Jedes Konto mit Schreibrecht kann sie durch eine Änderung wiederherstellen (bestand schon vor 1.14.0) – Server-Regel nötig
 - Aus der Liste vom 13.12.2026 offen: Durchsicht aller übrigen Ansichten auf doppelte Schaltflächen; Prüfer „Zustandswechsel“ auf weitere Ansichten ausdehnen; Entf für einzelne Marker im Plan; Marker-Messwerte beim Start einer Inbetriebnahme in die Messliste übernehmen (bei Bedarf)
 - Melderprüfung (Auftrag 13.12.2026, `feature/melderpruefung`): Festlegungen 1–8 in `docs/superpowers/plans/2026-12-13-melderpruefung-plan.md` vom Auftraggeber bestätigen lassen – **Timon**
 - **Zwei Geräte schließen offline dieselbe Prüfung ab** (Entscheidung B2, vom Auftraggeber am 12.12.2026 bestätigt): Der zweite Abschluss wird automatisch eine Revision mit den Ergebnissen beider Geräte – eigener Auftrag, noch nicht begonnen
@@ -18,6 +18,7 @@ Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/su
 - Lagerverwaltung (Lastenheft beim Auftraggeber, noch nicht im Repository)
 
 ## Erledigt
+- Liste vom 14.12.2026 (Pakete A–E): Korrekturen, Technikerverwaltung, Mein Bereich mit Pausieren und Zeiten vor Ort, Gerätetypen und Geräteverzeichnis, Inspire-Import und Steuergruppen-Vorschlag – Release 1.14.0 (15.12.2026)
 - Liste vom 13.12.2026: Melder-Matrix, Anlagentechnik, Planeditor mit Gerätelisten, Ablage und Messtabelle, Teilnehmerliste je Ring, Felder statt Komma-Listen, Bedienhilfen – Release 1.13.0 (13.12.2026)
 - Dokumentation an der Anlage ohne Vorgang, Blockschaltbild Ringe aus vorhandenen Daten, Aufklapplisten am Handy – Release 1.12.1 (13.12.2026)
 - Melderprüfung (Klickfolge, Menü, Symbole, Filter, Zusammenfassungen), Liste vom 12.12.2026 mit den Antworten vom 13.12., schlankere GitHub-Tests – Release 1.12.0 (13.12.2026)
