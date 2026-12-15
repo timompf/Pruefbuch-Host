@@ -346,7 +346,7 @@ Neue Artikel in `web/wiki.json` › `artikel`, Kategorie `bedienung` („Bedienu
 1. **„So bekommst du die Datei“**:
    - Belegte Schritte stehen in der Form „Laut Importanleitung von 7systems/BMAcloud (Stand 2024) …; bitte mit der eigenen Softwareversion prüfen“.
    - Nicht Belegtes steht als „nach Handbuch des Herstellers exportieren; Datei unverändert hochladen“.
-   - Quelle ist ausschließlich `.superpowers/ref/recherche-export.md`, umschrieben, nicht abgeschrieben. Die URLs und Titel dort kommen in `quellen`.
+   - Quelle ist ausschließlich `docs/recherche/2026-12-15-export-herstellersoftware.md`, umschrieben, nicht abgeschrieben. Die URLs und Titel dort kommen in `quellen`.
 2. **„Was das Servicebuch daraus liest“**, genau nach Code:
    - **Esser:**
      - Übersicht der Meldergruppen CSV (Kopf `Nr.;Zusatztext;Installationsort;Gruppentyp;…`, `hvEsserCsv`), eine Zeile je Gruppe;
@@ -531,7 +531,7 @@ Neue reine Python-Funktion `abschluesse_zusammenfuehren(server, geraet)` in `lib
 
 ## P6 – Lagerverwaltung (Stufen `feature/lager-1-kern` … `feature/lager-5-prognose`)
 
-**Grundlage:** das Lastenheft `.superpowers/ref/lagerverwaltung-entwurf.md` mit den Antworten des Nutzers in den Abschnitten 5 und 12. Diese Antworten sind **verbindlich**:
+**Grundlage:** das Lastenheft `docs/superpowers/specs/2026-12-05-lagerverwaltung-lastenheft.md` mit den Antworten des Nutzers in den Abschnitten 5 und 12. Diese Antworten sind **verbindlich**:
 - **Negativbestand nicht möglich.** Stattdessen wird eine Korrektur erfragt, denn das Material war vermutlich vorher nicht erfasst.
 - **Umbuchung** Hauptlager → Fahrzeug über „unterwegs“ und eine Empfangsbestätigung des Besitzers.
 - **Reservierung:** Der Projektleiter darf das Umbuchen erzwingen, auch vor Ablauf. Reserviertes zählt im Hauptlager mit und wird als „reserviert von …“ ausgewiesen.

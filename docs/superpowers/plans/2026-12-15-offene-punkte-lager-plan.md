@@ -24,7 +24,7 @@
   - Playwright `tests/browser_*.py` (Gerüst `tests/ibn_helfer.py`, neue Tests über `tests/helfer/browser.py` aus Task P1-2).
 - pruefbuch-android: Kotlin, Chaquopy; Tests `python ci/pruefen.py` und `PYTHONPATH=host:host/lib:app/src/main/python python ci/smoke.py`.
 
-**Spec:** `docs/superpowers/specs/2026-12-15-offene-punkte-lager-design.md` (verbindlich auch der Abschnitt „Festlegungen zu den offenen Fragen“). Lastenheft Lager: `.superpowers/ref/lagerverwaltung-entwurf.md`; Export-Recherche: `.superpowers/ref/recherche-export.md` (beide nur lokal, nicht im Repository).
+**Spec:** `docs/superpowers/specs/2026-12-15-offene-punkte-lager-design.md` (verbindlich auch der Abschnitt „Festlegungen zu den offenen Fragen“). Lastenheft Lager: `docs/superpowers/specs/2026-12-05-lagerverwaltung-lastenheft.md`; Export-Recherche: `docs/recherche/2026-12-15-export-herstellersoftware.md` (beide nur lokal, nicht im Repository).
 
 ## Global Constraints
 - **Sprache und Code:**
@@ -383,7 +383,7 @@
 - Test: `tests/wiki_test.mjs` (neu)
 
 **Interfaces:**
-- Produces: Artikel `bedienung-import`, `bedienung-import-esser`, `bedienung-import-hekatron`, `bedienung-import-hertek`, `bedienung-import-notifier-nf`, `bedienung-import-inspire`, `bedienung-import-tabellen`; Schema wie `bedienung-tasten` (`id, titel, kategorie:'bedienung', schlagworte, inhalt, quellen, status:'freigegeben', version:1, geaendert, autor:'Servicebuch', bezug:[], sort`). Je Herstellerartikel die Abschnitte „So bekommst du die Datei“, „Was das Servicebuch daraus liest“, „Häufige Fehler“; Inhalt und Titel wie Spec P3 (Tabelle und Aufzählungen), Exportschritte nur aus `.superpowers/ref/recherche-export.md` umschrieben mit „Laut Importanleitung von 7systems/BMAcloud (Stand 2024) …; bitte mit der eigenen Softwareversion prüfen“, sonst „nach Handbuch des Herstellers exportieren; Datei unverändert hochladen“. Fehlermeldungen wörtlich aus `importe.js`/`lib/importe.py`.
+- Produces: Artikel `bedienung-import`, `bedienung-import-esser`, `bedienung-import-hekatron`, `bedienung-import-hertek`, `bedienung-import-notifier-nf`, `bedienung-import-inspire`, `bedienung-import-tabellen`; Schema wie `bedienung-tasten` (`id, titel, kategorie:'bedienung', schlagworte, inhalt, quellen, status:'freigegeben', version:1, geaendert, autor:'Servicebuch', bezug:[], sort`). Je Herstellerartikel die Abschnitte „So bekommst du die Datei“, „Was das Servicebuch daraus liest“, „Häufige Fehler“; Inhalt und Titel wie Spec P3 (Tabelle und Aufzählungen), Exportschritte nur aus `docs/recherche/2026-12-15-export-herstellersoftware.md` umschrieben mit „Laut Importanleitung von 7systems/BMAcloud (Stand 2024) …; bitte mit der eigenen Softwareversion prüfen“, sonst „nach Handbuch des Herstellers exportieren; Datei unverändert hochladen“. Fehlermeldungen wörtlich aus `importe.js`/`lib/importe.py`.
 
 - [ ] Test: JSON gültig; die sieben Ids mit `kategorie === 'bedienung'` und allen Pflichtfeldern; jeder `[[id]]` in allen Artikeln zeigt auf einen vorhandenen Artikel; jeder Herstellerartikel hat `quellen.length ≥ 1` und die drei Überschriften; `inhalt` von `bedienung-import-hertek` enthält „Alte Excel-Datei (.xls): bitte in Excel als .xlsx speichern“.
 - [ ] FAIL → Artikel schreiben → `node tests/wiki_test.mjs` → PASS. Commit.
