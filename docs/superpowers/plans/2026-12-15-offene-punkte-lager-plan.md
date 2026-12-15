@@ -21,7 +21,7 @@
 - Tests:
   - Node `tests/*_test.mjs` (laufen automatisch über `tests/alle.sh`);
   - Python `tests/*.py` (**neue Dateien in die Liste der Servertests in `tests/alle.sh` eintragen**);
-  - Playwright `tests/browser_*.py` (Gerüst `tests/ibn_helfer.py`, neue Tests über `tests/helfer/browser.py` aus Task P1-2).
+  - Playwright `tests/browser_*.py` (Gerüst `tests/ibn_helfer.py`, neue Tests über `tests/helfer/browser.py` aus Task P1.2).
 - pruefbuch-android: Kotlin, Chaquopy; Tests `python ci/pruefen.py` und `PYTHONPATH=host:host/lib:app/src/main/python python ci/smoke.py`.
 
 **Spec:** `docs/superpowers/specs/2026-12-15-offene-punkte-lager-design.md` (verbindlich auch der Abschnitt „Festlegungen zu den offenen Fragen“). Lastenheft Lager: `docs/superpowers/specs/2026-12-05-lagerverwaltung-lastenheft.md`; Export-Recherche: `docs/recherche/2026-12-15-export-herstellersoftware.md` (beide nur lokal, nicht im Repository).
@@ -45,21 +45,21 @@
   - Jeder Task: Test zuerst rot, dann grün; danach die genannten Tests und `bash tests/alle.sh` grün.
   - Ende jedes Pakets/jeder Stufe: Abschluss-Task mit `AENDERUNGEN.md` (Unveröffentlicht, mit Dateinamen), `docs/TODO.md` (Name **Claude** und Branch ein-, beim Abschluss austragen), `bash tests/alle.sh --browser` grün (Ausgabe lesen, `WACKELIG`-Zeilen und fremde rote Tests im Pull Request nennen), Push und Pull Request nach `main` mit `.github/pull_request_template.md`.
   - Geänderte bestehende Tests im Pull Request begründen.
-- **Android:** pruefbuch-android bleibt unberührt außer in Task P6-22…P6-24. Neue Dateien des Hauptprogramms nur unter `lib/` und `web/`; keine Umbenennungen.
+- **Android:** pruefbuch-android bleibt unberührt außer in Task P6.22…P6.24. Neue Dateien des Hauptprogramms nur unter `lib/` und `web/`; keine Umbenennungen.
 - **Lager:** keine Preise (Datanorm-Preise werden nicht gespeichert, auch nicht im Rohtext), keine Seriennummern, Chargen, Lagerplätze; Ersatzteile beim Kunden und Werkzeug gehören nicht dazu. Vorgaben: Aufschlag 50 %, Reservierung 14 Tage, Verbrauch 12 Monate. Benachrichtigungs- und Mail-Texte neutral: „Servicebuch: neue Meldung“ bzw. „Servicebuch: neue Meldung im Lager“.
 
 ## Review Focus
-1. **Abgleichsdatei und gekoppeltes Gerät mit Änderung an einem gelöschten Datensatz:** Sie beleben nicht wieder; der Server antwortet 409 und legt die Felder in `konflikte` ab (Tests in Task P1-3: Abgleichsdatei ohne Kennzeichen; Task P1-4: `hub_aus` ohne `extra`).
-2. **Rechte eines Kontos ändern sich (Rolle, `rechte`, Name) oder zwei Techniker werden zusammengeführt:** Der nächste `sicht()`-Aufruf rechnet neu, kein veralteter Treffer (Test in Task P1-6: `PUT benutzer` mit eingeschränkten `rechte.anlagen` → sofort 403 auf die nun fremde Anlage).
-3. **Altes Gerät ohne `listenBasis` und neues Gerät ändern `anlage.steuer` gleichzeitig:** Das alte Gerät verhält sich wie heute (spätere Änderung gewinnt, die andere Fassung in `konflikte`), keine Ausnahme am Server (Test in Task P2-2).
-4. **Zweiter Abschluss mit `protokoll`-Feld im selben Paket:** Das mitgeschickte HTML des zweiten Geräts wird nicht übernommen; `protokoll_neu` bleibt gesetzt, bis ein Gerät das neu erzeugte Protokoll sendet (Test in Task P4-3).
-5. **Zwei Geräte entnehmen offline zusammen mehr als da ist und eine der Buchungen wird danach storniert:** Der Bestand wird nie negativ; die Klärungsbuchung lässt sich erst auf `gebucht` setzen, wenn der Bestand reicht (Test in Task P6-2).
+1. **Abgleichsdatei und gekoppeltes Gerät mit Änderung an einem gelöschten Datensatz:** Sie beleben nicht wieder; der Server antwortet 409 und legt die Felder in `konflikte` ab (Tests in Task P1.3: Abgleichsdatei ohne Kennzeichen; Task P1.4: `hub_aus` ohne `extra`).
+2. **Rechte eines Kontos ändern sich (Rolle, `rechte`, Name) oder zwei Techniker werden zusammengeführt:** Der nächste `sicht()`-Aufruf rechnet neu, kein veralteter Treffer (Test in Task P1.6: `PUT benutzer` mit eingeschränkten `rechte.anlagen` → sofort 403 auf die nun fremde Anlage).
+3. **Altes Gerät ohne `listenBasis` und neues Gerät ändern `anlage.steuer` gleichzeitig:** Das alte Gerät verhält sich wie heute (spätere Änderung gewinnt, die andere Fassung in `konflikte`), keine Ausnahme am Server (Test in Task P2.2).
+4. **Zweiter Abschluss mit `protokoll`-Feld im selben Paket:** Das mitgeschickte HTML des zweiten Geräts wird nicht übernommen; `protokoll_neu` bleibt gesetzt, bis ein Gerät das neu erzeugte Protokoll sendet (Test in Task P4.3).
+5. **Zwei Geräte entnehmen offline zusammen mehr als da ist und eine der Buchungen wird danach storniert:** Der Bestand wird nie negativ; die Klärungsbuchung lässt sich erst auf `gebucht` setzen, wenn der Bestand reicht (Test in Task P6.2).
 
 ---
 
 ## Paket P1 – Korrekturen (`fix/offene-punkte-15-12`, von `main` nach Merge von `docs/plan-15-12`)
 
-### Task P1-1: Zähler der Meldegruppen-Auswahl mit fester Breite (P1.1, A3)
+### Task P1.1: Zähler der Meldegruppen-Auswahl mit fester Breite (P1.1, A3)
 
 **Files:**
 - Modify: `web/js/anlage.js` (`gruppen()`, `#mg-anz`), `web/app.css`
@@ -73,7 +73,7 @@
 - [ ] CSS setzen; Text „999 Gruppen gewählt“ passt in die Mindestbreite.
 - [ ] `python3 tests/browser_ueberlappung.py`, `python3 tests/browser_liste1412.py leiste` → PASS. Commit `Meldegruppen: Zähler der Auswahl mit fester Breite`.
 
-### Task P1-2: Zeitüberschreitungen der Browsertests in CI (P1.1)
+### Task P1.2: Zeitüberschreitungen der Browsertests in CI (P1.1)
 
 **Files:**
 - Create: `tests/helfer/browser.py`
@@ -88,7 +88,7 @@
 - [ ] `python3 tests/helfer/browser.py`, `PARALLEL=2 bash tests/alle.sh --nur-browser` lokal → grün; Push des Branches, Lauf „Tests“ auf GitHub ohne `WACKELIG` für `browser_liste1312`, `browser_liste1412`, `browser_ueberlappung`. Bleibt einer wackelig: in `ALLEIN` eintragen und begründen.
 - [ ] Commit `Browsertests: Bedingungen statt fester Wartezeiten, gemeinsamer Browser-Helfer`.
 
-### Task P1-3: Server – Wiederbeleben nur ausdrücklich (P1.2)
+### Task P1.3: Server – Wiederbeleben nur ausdrücklich (P1.2)
 
 **Files:**
 - Modify: `server.py` (`zusammenfuehren`, `sync_senden`, Endpunkt `abgleichsdatei`), `tests/alle.sh`
@@ -112,7 +112,7 @@
 - [ ] Umsetzen; Test in `tests/alle.sh` eintragen.
 - [ ] Test, `python3 tests/server_test_v19.py`, `python3 tests/sicherheit_test.py` → PASS. Commit `Gelöschte Datensätze: Wiederherstellen nur mit Kennzeichen und Löschrecht`.
 
-### Task P1-4: Gerät und Kopplung – Kennzeichen `wiederherstellen` (P1.2)
+### Task P1.4: Gerät und Kopplung – Kennzeichen `wiederherstellen` (P1.2)
 
 **Files:**
 - Modify: `web/js/speicher.js` (`speichere`, neu `wiederherstellen`, `ausstehend`, `senden`, `abgleichsdatei`), `lib/kopplung.py` (`hub_aus`, `merken`, `senden`)
@@ -132,7 +132,7 @@
 - [ ] Umsetzen. Toast bei der Ablehnung bleibt `'Nicht übernommen: ' + f.fehler`.
 - [ ] Beide Tests, `node tests/import_uebernahme_test.mjs` → PASS. Commit `Gerät: Wiederherstellen ausdrücklich, Kennzeichen über gekoppelte Geräte`.
 
-### Task P1-5: „Eintrag wiederherstellen“ in Einstellungen › Konflikte (P1.2)
+### Task P1.5: „Eintrag wiederherstellen“ in Einstellungen › Konflikte (P1.2)
 
 **Files:**
 - Modify: `web/js/fach.js` (`LOESCHEN`, `darfLoeschen`), `web/js/einstellungen.js` (`konflikte`, neu `A.kfWiederherstellen`)
@@ -147,7 +147,7 @@
   - Browser: Mangel löschen (Admin am Server), Projektleiter-Sitzung ändert ihn offline → Konfliktzeile hat Knopf „Eintrag wiederherstellen“ statt „Verworfenen übernehmen“; Klick → Mangel wieder sichtbar mit dem Text. Als Techniker fehlt der Knopf.
 - [ ] FAIL → umsetzen → `node tests/fach_test.mjs`, `python3 tests/browser_liste1412.py wiederherstellen` → PASS. Commit.
 
-### Task P1-6: Zwischenspeicher für `sicht()` (P1.3)
+### Task P1.6: Zwischenspeicher für `sicht()` (P1.3)
 
 **Files:**
 - Modify: `server.py` (`sicht`, `sicht_filter`, `zusammenfuehren`, Benutzer-Endpunkt `benutzer`), `tests/alle.sh`
@@ -167,7 +167,7 @@
 - [ ] `python3 tests/server_test_sicht.py` → FAIL. Umsetzen, eintragen.
 - [ ] Test, `python3 tests/server_test_v19.py`, `python3 tests/server_test_personen.py`, `python3 tests/sicherheit_test.py` → PASS. `python3 tests/speicher_last.py` vorher/nachher, Werte für den Pull Request notieren. Commit.
 
-### Task P1-7: Gleicher Namensschlüssel zweier Konten (P1.4)
+### Task P1.7: Gleicher Namensschlüssel zweier Konten (P1.4)
 
 **Files:**
 - Modify: `server.py` (`meine_namen`), `web/js/personen.js` (`meineNamen`), `web/js/einstellungen.js` (`technikerAnsicht`), Aufrufer von `meineNamen` (`vorortui.js`, `meinbereich.js`) bekommen die Kontenliste aus dem Techniker-Cache
@@ -184,7 +184,7 @@
   - Node: dieselben Fälle für `meineNamen`; `namenMehrdeutig` true für beide ohne Person.
 - [ ] FAIL → umsetzen (Marke in der Technikerliste) → beide Tests, `python3 tests/browser_mein.py seite` → PASS. Commit.
 
-### Task P1-8: Kleinigkeiten A und B (P1.5)
+### Task P1.8: Kleinigkeiten A und B (P1.5)
 
 **Files:**
 - Modify: `web/js/chipstand.js` (`chipEingang`: `fehler: S.fehler || g.fehler`), `web/js/planeditor.js` (`min-height` bei `error` des Bildes zurücksetzen), `web/js/dokumenteditor.js` (`dokLink`, `RA.herkunft`), `web/js/personen.js` (`zusammenfuehrenPlan`), `server.py` (`zusammenfuehren`: Kürzel-Länge nur bei Änderung; Person mit Konto: `name`/`zusammengefuehrt` nur Administrator)
@@ -202,7 +202,7 @@
   - Browser: Planbild-Route auf 404 → `#pl-flaeche` hat nach dem Fehler kein `min-height`.
 - [ ] FAIL → umsetzen → genannte Tests PASS. Commit `Kleinigkeiten aus dem 14.12.: Sync-Symbol, Planbild, Herkunft, Personen`.
 
-### Task P1-9: Kleinigkeiten C (P1.5)
+### Task P1.9: Kleinigkeiten C (P1.5)
 
 **Files:**
 - Modify: `web/js/vorortui.js` (`ziel`; Dialog ✎: „Eintrag löschen“), `web/js/vorort.js` (`zeilen`: Stunden je Tag und Techniker einmal), `web/js/auftragsbuch.js` (Marke Priorität/Frist), `web/js/meinbereich.js` (Suche 200 ms verzögert), `web/js/pruefung.js` (Abschluss eigenständiger Prüfung schließt offene `vo_*`)
@@ -220,7 +220,7 @@
   - Browser `beenden`: je ein Pfad von `vorgangBeenden` (Abbruch, IBN, Einsatz, Auftrag fertig, Archiv) setzt `bis` am offenen Eintrag; `zeiten`: Löschen über ✎ entfernt die Zeile; Auftragsliste zeigt Marke „dringend“.
 - [ ] FAIL → umsetzen (nebenbei: toter Zweig der Ende-Spalte, Neuzeichnen nach Abbrechen) → `node tests/vorort_test.mjs`, `node tests/meinliste_test.mjs`, `python3 tests/browser_mein.py beenden zeiten seite` → PASS. Commit.
 
-### Task P1-10: Kleinigkeiten D und E (P1.5)
+### Task P1.10: Kleinigkeiten D und E (P1.5)
 
 **Files:**
 - Modify: `web/js/anlage.js` (Typauswahl; `katName` offline aus `web/geraetetypen.json` im Cache von `web/sw.js`), `web/js/geraete.js` (`typenFuer`, `steuerAusGeraet`), `web/js/ibnanlage.js` (`listeDialog`: Gerät merkt `steuerId`), `web/js/blockschaltbild.js` (`bildAusAnlage` ohne Rückfall, `hinweise` nicht im gespeicherten Bild, `tnFeld`), `web/js/dokumenteditor.js` (Bild ohne `hinweise` speichern), `web/js/steuergruppen.js` (`vorschlag`: „Steuergruppe 1“, „Steuergruppe 2“), `web/js/bsbeditor.js` (Kante Netzteil → Modul öffnet `kanteDialog`)
@@ -242,7 +242,7 @@
   - Browser `typwahl`: Freitext-Hersteller „Muster AG“ bleibt nach Typwahl; Typ bleibt beim Wechsel der Unterart, solange er passt; offline (`set_offline`) zeigt die Geräteliste „Feuerwehrperipherie“ statt „Sonstige“; Klick auf Kante Netzteil → Modul öffnet den Kabeldialog.
 - [ ] FAIL → umsetzen → genannte Tests, `python3 tests/browser_blockschaltbild.py` → PASS. Commit.
 
-### Task P1-11: `steuerId` und Modulverweis nach Import (P1.6)
+### Task P1.11: `steuerId` und Modulverweis nach Import (P1.6)
 
 **Files:**
 - Modify: `web/js/steuergruppen.js` (neu `steuerId`, `fnv1a`), `web/js/ibnanlage.js` (`A.sgFreigeben` nutzt `steuerId`), `web/js/blockschaltbild.js` (neu `modulVerweisNeu`), `web/js/bsbeditor.js` bzw. `web/js/ibnanlage.js` (Ringliste: Hinweis mit Modulauswahl)
@@ -259,7 +259,7 @@
   - Browser: zweimal „Freigeben“ desselben Vorschlags auf zwei Sitzungen → genau ein Feld `el_steuer_sg…`.
 - [ ] FAIL → umsetzen (Ringliste zeigt „⚠ Modul nicht gefunden – bitte neu zuordnen“ mit `<select>` der Module; eindeutiger Fall passt `el_netz_<id>` bzw. `a.netz` still an) → PASS. Commit.
 
-### Task P1-12: Prüfungen „doppelte Schaltflächen“ und weitere Zustandswechsel (P1.7)
+### Task P1.12: Prüfungen „doppelte Schaltflächen“ und weitere Zustandswechsel (P1.7)
 
 **Files:**
 - Modify: `tests/layout_pruefer.py` (neu `doppelte_knoepfe`), `tests/layout_rundgang.py` (`gezielt`/`zustaende`), betroffene Ansichten in `web/js/` je nach Befund
@@ -271,7 +271,7 @@
 - [ ] `python3 tests/browser_ueberlappung.py` → FAIL bzw. Befunde; jeden Befund in der Ansicht beheben, Liste für den Pull Request führen.
 - [ ] `python3 tests/browser_ueberlappung.py`, `python3 tests/browser_layout.py` → PASS. Commit.
 
-### Task P1-13: Entf im Plan-Editor und Marker-Messwerte beim Start der IBN (P1.7)
+### Task P1.13: Entf im Plan-Editor und Marker-Messwerte beim Start der IBN (P1.7)
 
 **Files:**
 - Modify: `web/js/planeditor.js` (Tastendruck), `web/js/tasten.js` (Hilfe), `web/js/messung.js` (neu `markerUebernahme`), `web/js/ibn.js` (Startdialog)
@@ -285,23 +285,23 @@
   - Browser: ein Marker gewählt, Fokus auf der Fläche, **Entf** → Rückfrage „Marker entfernen?“ → Marker weg; in einem Eingabefeld löscht Entf nichts; Hilfe „?“ nennt „Entf“. IBN starten an Anlage mit Messmarker → Dialog „1 Messpunkte mit Werten von den Plänen in die Messliste übernehmen?“ → „Übernehmen“ legt `messpunkt` an, Marker hat `pruefung`.
 - [ ] FAIL → umsetzen → PASS. Commit.
 
-### Task P1-14: Abschluss Paket P1 (P1.8)
+### Task P1.14: Abschluss Paket P1 (P1.8)
 - [ ] `docs/TODO.md`: Melderprüfung (Festlegungen 1–8), TAB Hameln-Pyrmont (Stand wie `web/tab.json`), Checkliste Unterweisung/Übergabe nach „Erledigt“; in `docs/superpowers/plans/2026-12-13-melderpruefung-plan.md` „bestätigt am 15.12.2026“ vermerken; Paket-E-Grenzen und übernommene „Geplant“-Einträge mit Verweis auf P1–P6 umschreiben.
 - [ ] `AENDERUNGEN.md` (Abschnitt „Korrekturen 15.12.2026“).
-- [ ] `bash tests/alle.sh --browser` grün; Push; Pull Request „Korrekturen vom 15.12.2026“ mit CI-Ursache (P1-2), Messwerten (P1-6), Liste der behobenen Doppel (P1-12) und den F-Punkten der Tabelle P1.5 mit Grund.
+- [ ] `bash tests/alle.sh --browser` grün; Push; Pull Request „Korrekturen vom 15.12.2026“ mit CI-Ursache (P1.2), Messwerten (P1.6), Liste der behobenen Doppel (P1.12) und den F-Punkten der Tabelle P1.5 mit Grund.
 
 ---
 
 ## Paket P2 – Gegenüberstellung der Steuergruppen (`feature/steuergruppen-abgleich`, von `main` nach Merge von P1)
 
-### Task P2-1: Reine Logik der Gegenüberstellung
+### Task P2.1: Reine Logik der Gegenüberstellung
 
 **Files:**
 - Modify: `web/js/steuergruppen.js`
 - Test: `tests/steuergruppen_test.mjs`
 
 **Interfaces:**
-- Consumes: P1-11 `steuerId`.
+- Consumes: P1.11 `steuerId`.
 - Produces:
   - `textWoerter(text) → string[]`: klein, ä→ae, ö→oe, ü→ue, ß→ss, Punkte/Bindestriche weg.
   - `textAehnlich(a: {gruppe, orte, art}, b) → number`: gemeinsame Wörter / Wörter der kürzeren Seite; Wörter passen bei Gleichheit oder Präfix mit kürzerem ≥ 2 Zeichen; gleiche `art` +0,2, ungleiche −0,3. Vergleichstext = `gruppe` + `textanfang` jeder Ortszeile. Konstante `SCHWELLE = 0.6`.
@@ -316,14 +316,14 @@
   - `zuordnenAnwenden({gruppe:'Sirenen OG', art:'Sirene/Akustik', bem:'Handanlage', bed:'MG 1', anz:2, orte:'A\nB'}, v, tn, {anzOrte:false})` → nur `tnk` neu; mit `anzOrte:true` → `anz 3`, `orte` beginnt `'A\nB\n'`.
 - [ ] FAIL → implementieren → `node tests/steuergruppen_test.mjs` PASS. Commit.
 
-### Task P2-2: `anlage.steuer` je Id zusammenführen (`listenBasis`)
+### Task P2.2: `anlage.steuer` je Id zusammenführen (`listenBasis`)
 
 **Files:**
-- Modify: `server.py` (`LISTEN_JE_ID`, `zusammenfuehren`), `web/js/speicher.js` (`speichere`, `ausstehend`), `lib/kopplung.py` (`extra.listenBasis` aus P1-4), `tests/alle.sh`
+- Modify: `server.py` (`LISTEN_JE_ID`, `zusammenfuehren`), `web/js/speicher.js` (`speichere`, `ausstehend`), `lib/kopplung.py` (`extra.listenBasis` aus P1.4), `tests/alle.sh`
 - Test: `tests/server_test_listen.py` (neu), `tests/speicher_test.mjs`
 
 **Interfaces:**
-- Consumes: P1-4 `ausstehend`, `hub_aus.extra`.
+- Consumes: P1.4 `ausstehend`, `hub_aus.extra`.
 - Produces:
   - `LISTEN_JE_ID = {("anlage", "steuer")}`; `liste_je_id(server_liste, geraet_liste, basis_ids) → (liste, konflikt_eintraege)`: Ergebnis = Gerät + Server-Einträge, deren Id weder in Gerät noch in `basis_ids`; gleiche Id → Gerät gewinnt, Server-Eintrag als Konflikt. Greift nur bei `fv[k] > basis` und vorhandenem `aend["listenBasis"][k]`.
   - `speicher.js`: `LISTEN_JE_ID = { anlage: ['steuer'] }`; beim ersten Ändern merkt `r.listenBasis[k]` die Ids des letzten Server-Stands; `ausstehend()` sendet `listenBasis`, gelöscht mit dem Ergebnis.
@@ -335,14 +335,14 @@
   - Node: `speichere('anlage','a1',{steuer:[…]})` zweimal → `ausstehend()[0].listenBasis.steuer` = Ids des ersten Stands.
 - [ ] FAIL → umsetzen, eintragen → `python3 tests/server_test_listen.py`, `node tests/speicher_test.mjs`, `python3 tests/kopplung_test.py` → PASS. Commit.
 
-### Task P2-3: Karte „Steuergruppen: Import und Anlage“ in der IBN
+### Task P2.3: Karte „Steuergruppen: Import und Anlage“ in der IBN
 
 **Files:**
 - Modify: `web/js/ibnanlage.js` (`vorschlagKarte`, `A.sgFreigeben` → `A.sgUebernehmen`, neu `A.sgWahl`, `A.sgAnzOrte`, `listenUebernahme`, `listeEntwurf` zeigt „Bestand · ergänzt“), `web/js/importe.js` (`vorschlagVon`: Teilnehmer aus `sgi` ausschließen), `web/app.css`
 - Test: `tests/browser_steuerabgleich.py` (neu, Gerüst `ibn_helfer.py`), `tests/beispieldaten/steuerabgleich_hekatron.csv` (erfunden, drei Signalgeber „SIR. OG …“, eine Steuerung)
 
 **Interfaces:**
-- Consumes: P2-1, P1-11.
+- Consumes: P2.1, P1.11.
 - Produces:
   - `sgv.zuordnung` (Ergebnis von `gegenueberstellung`, vom Benutzer änderbar) und `sgv.anzOrte: bool` im Feld `sgv`.
   - `A.sgUebernehmen`: „neu“ → `el_steuer_<steuerId(tnk)>`; „zu“ Entwurfsgruppe → `el_steuer_<id>` mit `zuordnenAnwenden`; „zu“ Bestandsgruppe → `ez_steuer_<id> = { tnk, anz?, orte? }`; „ignorieren“ → `sgi` (Liste der Schlüssel) ergänzt; danach `sgv.gruppen = []`. „Verwerfen“ bleibt; der Hilfetext der Karte beschreibt Zuordnung und „Übernehmen“.
@@ -356,27 +356,27 @@
   - Erneuter Import → keine Karte.
 - [ ] FAIL → umsetzen → `python3 tests/browser_steuerabgleich.py ibn`, `python3 tests/browser_geraete.py steuervorschlag`, `python3 tests/browser_ibn_import.py` → PASS (Anpassungen am bestehenden `steuervorschlag` wegen „Freigeben“ → „Übernehmen“ begründen). Commit.
 
-### Task P2-4: Vorschlag auch in Anlagentechnik
+### Task P2.4: Vorschlag auch in Anlagentechnik
 
 **Files:**
 - Modify: `web/js/importe.js` (`melderImportDialog` ohne `pid`, `vorschlagSpeichern(ziel: {art:'pruefung'|'anlage', id}, …)`), `web/js/anlage.js` (Reiter Steuergruppen: Karte aus `a.sgv`), `web/js/ibnanlage.js` (`vorschlagKarte` und Aktionen für beide Ziele)
 - Test: `tests/browser_steuerabgleich.py` Teil `anlage`
 
 **Interfaces:**
-- Consumes: P2-2 (`listenBasis` greift automatisch), P2-3 Aktionen.
+- Consumes: P2.2 (`listenBasis` greift automatisch), P2.3 Aktionen.
 - Produces: `a.sgv`, `a.sgi`; „Übernehmen“ schreibt `a.steuer` (neue Einträge mit `steuerId` angehängt, ergänzte nach Id mit `zuordnenAnwenden`). Vorschlag nur, wenn `F.typInfo(a.typ).steuer`.
 
 - [ ] Browsertest: dieselbe Anlage ohne IBN, Import in Anlagentechnik › Meldegruppen und Melder → Karte im Reiter Steuergruppen mit Vorbelegung; „Übernehmen“ → eine Sirenen-Gruppe, `bem` unverändert; „Steuerung Zentrale“ bleibt; erneuter Import → keine Karte; Anlagentyp ohne Steuergruppen → keine Karte.
 - [ ] FAIL → umsetzen → `python3 tests/browser_steuerabgleich.py`, `python3 tests/browser_import.py` → PASS. Commit.
 
-### Task P2-5: Abschluss Paket P2
+### Task P2.5: Abschluss Paket P2
 - [ ] `AENDERUNGEN.md`, `docs/TODO.md`; `bash tests/alle.sh --browser` grün; Push und Pull Request „Steuergruppen: Import und Anlage gegenüberstellen“.
 
 ---
 
 ## Paket P3 – Import-Hilfe im Wiki (`docs/wiki-import`, von `main` nach Merge von P2)
 
-### Task P3-1: Sieben Wiki-Artikel
+### Task P3.1: Sieben Wiki-Artikel
 
 **Files:**
 - Modify: `web/wiki.json` (`artikel`, `ausgabe` → `2026-12-15.1`, `stand` → `2026-12-15`)
@@ -388,7 +388,7 @@
 - [ ] Test: JSON gültig; die sieben Ids mit `kategorie === 'bedienung'` und allen Pflichtfeldern; jeder `[[id]]` in allen Artikeln zeigt auf einen vorhandenen Artikel; jeder Herstellerartikel hat `quellen.length ≥ 1` und die drei Überschriften; `inhalt` von `bedienung-import-hertek` enthält „Alte Excel-Datei (.xls): bitte in Excel als .xlsx speichern“.
 - [ ] FAIL → Artikel schreiben → `node tests/wiki_test.mjs` → PASS. Commit.
 
-### Task P3-2: Tabulator-Erkennung und hilfreiche Fehlermeldung
+### Task P3.2: Tabulator-Erkennung und hilfreiche Fehlermeldung
 
 **Files:**
 - Modify: `web/js/importe.js` (Leserteil zwischen `const pad = n =>` und „Ende der übernommenen Leser“: `hvTab`, `importHinweis`; Aufruf in der Dateiauswahl `#mi-datei` und in `vorschau`), `lib/importe.py` (Meldungen von `ereignislog` und `melderquelle` mit „Anleitung: Wiki › Anlagendaten importieren“)
@@ -404,7 +404,7 @@
 - [ ] Tests: `hvHekatron(hvTab(tab))` liefert dieselben Zeilen wie `hvHekatron` der `;`-Fassung; Hertek ebenso; `importHinweis('Integral … Meldergruppe', 'x.csv')` enthält „Teilnehmerdaten“ und „Wiki › Import: Hekatron“; ohne Spur enthält „Esser“ und „INSPIRE“; Server: `ereignislog(b"xyz")` wirft `ImportFehler` mit „Anleitung: Wiki“.
 - [ ] FAIL → umsetzen → `node tests/leser_test.mjs`, `python3 tests/importe_inspire_test.py` → PASS. Commit.
 
-### Task P3-3: Link „? Anleitung“ in den Dialogen
+### Task P3.3: Link „? Anleitung“ in den Dialogen
 
 **Files:**
 - Modify: `web/js/importe.js` (`melderImportDialog`, `ereignisImportDialog`), `web/js/kundenimport.js`, `web/js/wiki.js` (Zuordnung Hersteller → Artikel: `anleitungFuer(hersteller) → id`)
@@ -416,14 +416,14 @@
 - [ ] Browsertest: Anlage mit Hersteller Hekatron, „Melder importieren“ → Link `href` endet `#/wiki/bedienung-import-hekatron`, `target="_blank"`; Öffnen in neuer Seite zeigt Titel „Import: Hekatron (Integral, IAC)“; Dialog bleibt offen. Ereignisspeicher- und Kundenlisten-Dialog haben den Link.
 - [ ] FAIL → umsetzen → `python3 tests/browser_import.py anleitung` → PASS. Commit.
 
-### Task P3-4: Abschluss Paket P3
+### Task P3.4: Abschluss Paket P3
 - [ ] `AENDERUNGEN.md`, `docs/TODO.md`; `bash tests/alle.sh --browser` grün; Push und Pull Request „Import-Anleitungen im Wiki“.
 
 ---
 
 ## Paket P4 – Zweiter Abschluss wird Revision (`feature/abschluss-revision`, von `main` nach Merge von P1; unabhängig von P5)
 
-### Task P4-1: Regeln der Zusammenführung in Python und JS
+### Task P4.1: Regeln der Zusammenführung in Python und JS
 
 **Files:**
 - Create: `lib/revision2.py`, `web/js/abschluss.js` (rein; `revision.js` exportiert es weiter), `tests/beispieldaten/abschluesse_faelle.json`
@@ -442,14 +442,14 @@
 - [ ] Beide implementieren; Python-Test in `tests/alle.sh`.
 - [ ] Beide → PASS. Commit `Zwei Abschlüsse: Regeln der Zusammenführung (Server und Gerät gleich)`.
 
-### Task P4-2: Erkennung und Revision am Server
+### Task P4.2: Erkennung und Revision am Server
 
 **Files:**
 - Modify: `server.py` (`REV_GRUENDE` + „Zusammenführung zweier Abschlüsse“, `zusammenfuehren` vor `storno_pruefen`, Rückgabe `revision_zusammen`), `web/js/revision.js` (`REV_GRUENDE`), `tests/alle.sh`
 - Test: `tests/server_test_abschluss.py` (neu)
 
 **Interfaces:**
-- Consumes: P4-1 `abschluesse_zusammenfuehren`.
+- Consumes: P4.1 `abschluesse_zusammenfuehren`.
 - Produces:
   - `zweiter_abschluss(art, alt, felder, fv, basis) → bool`: `art in ("pruefung","einsatz")`, `alt.status == "abgeschlossen"`, nicht `storno`, kein `rev`, `felder.status == "abgeschlossen"`, `fv["status"] > basis`, kein `felder["rev"]`.
   - Ablauf: `rev_alt += [{nr: rev_nr or 1, html: alt.protokoll, bis: jetzt(), abgeschlossen}]`, `rev_nr += 1`, `rev_log += [{nr, zeit, von: ich.name, grund: "Zusammenführung zweier Abschlüsse", bem: zusammenfassung (+ " Anlagendaten aus zwei Abschlüssen – bitte prüfen" bei IBN)}]`, `protokoll_neu: True`, Konflikte mit `von = "zweiter Abschluss"`; Ergebnis `{…, "revision_zusammen": n}`.
@@ -464,7 +464,7 @@
   - zwei Mängel mit gleichem `bezug`/`text` → der zweite `doppelt` und „erledigt (doppelt)“, keiner gelöscht.
 - [ ] FAIL → umsetzen, eintragen → `python3 tests/server_test_abschluss.py`, `python3 tests/server_test.py`, `python3 tests/server_test_v16.py` → PASS. Commit.
 
-### Task P4-3: Protokoll neu erzeugen – Ausnahme und Sperre
+### Task P4.3: Protokoll neu erzeugen – Ausnahme und Sperre
 
 **Files:**
 - Modify: `server.py` (`storno_pruefen` bzw. Aufrufer: bei `alt.protokoll_neu` sind genau `{"protokoll", "protokoll_neu"}` mit `protokoll_neu: None` erlaubt; Mail-Endpunkt `senden`: Protokoll mit `bezug` auf Datensatz mit `protokoll_neu` → 409 „Protokoll wird neu erstellt – bitte einen Moment“)
@@ -481,7 +481,7 @@
   - `POST /api/senden` mit `protokolle:[{bezug:'p1', html:'x'}]` während `protokoll_neu` → 409 mit dem Text.
 - [ ] FAIL → umsetzen → PASS. Commit.
 
-### Task P4-4: Gerät – Toast, Hinweis, Protokoll neu erzeugen
+### Task P4.4: Gerät – Toast, Hinweis, Protokoll neu erzeugen
 
 **Files:**
 - Modify: `web/js/einstellungen.js` (`A.kfUebernehmen`: Konflikt an abgeschlossener Prüfung/Einsatz startet eine normale Revision über `revStart` mit dem Wert vorbelegt, statt direkt zu speichern), `web/js/speicher.js` (`senden`: Ergebnis mit `revision_zusammen` → Toast), `web/js/pruefung.js`, `web/js/ibn.js`, `web/js/einsatz.js` (Ansicht: Hinweis „Revision R0n wird gerade erstellt“, PDF/Mail gesperrt; bei `protokoll_neu` und `F.darf(1)` Protokoll mit `pruefungHtml`/`ibnHtml`/Einsatz-HTML erzeugen und `{protokoll, protokoll_neu: null}` speichern)
@@ -494,14 +494,14 @@
 - [ ] Browsertest: zwei Sitzungen, beide offline (`context.set_offline(True)`), beide schließen dieselbe Wartung mit verschiedenen Meldern ab; A online → abgeglichen; B online → Toast mit „Revision R02“; Ansicht zeigt Revisionszeile „R02 vom … – Zusammenführung zweier Abschlüsse · ersetzt R01“, unter „Frühere Fassungen“ R01; nach kurzer Zeit `protokoll` enthält Melder beider Sitzungen und `protokoll_neu` fehlt; Einstellungen › Konflikte (Projektleiter) zeigt Einträge, wenn Werte abwichen; „Verworfenen übernehmen“ dort öffnet „Protokoll bearbeiten“ (Prüfung in Revision R03).
 - [ ] FAIL → umsetzen → `python3 tests/browser_abschluss.py`, `python3 tests/browser_pruefung2.py` → PASS. Commit.
 
-### Task P4-5: Abschluss Paket P4
+### Task P4.5: Abschluss Paket P4
 - [ ] `AENDERUNGEN.md`, `docs/TODO.md` (B2 nach „Erledigt“); `bash tests/alle.sh --browser` grün; Push und Pull Request „Zweiter Abschluss wird Revision“ mit den Festlegungen 2–4 zur Prüfung.
 
 ---
 
 ## Paket P5 – Blockschaltbild frei verschieben (`feature/blockschaltbild-frei`, von `main` nach Merge von P1; unabhängig von P4)
 
-### Task P5-1: Feste Positionen im Layout
+### Task P5.1: Feste Positionen im Layout
 
 **Files:**
 - Modify: `web/js/blockschaltbild.js` (`allgemeinSetzen`, `ringBlaetter`, Kantenführung; neu `posSetzen`, `posWeg`, `posAlleWeg`, `RASTER`)
@@ -522,7 +522,7 @@
   - `blattKonflikte` meldet für das Beispiel keine neuen Überdeckungen.
 - [ ] FAIL → implementieren → `node tests/blockschaltbild_test.mjs`, `node tests/bsb_regeln_test.mjs` → PASS. Commit.
 
-### Task P5-2: Positionen bleiben beim Neu-Erzeugen
+### Task P5.2: Positionen bleiben beim Neu-Erzeugen
 
 **Files:**
 - Modify: `web/js/blockschaltbild.js` (`ringeNeuEinlesen`: `pos` mit übernehmen; neu `posUebernehmen(alt, neu)`), `web/js/dokumenteditor.js` bzw. `web/js/bsbeditor.js` (`bsbErzeugen` mit vorhandenem Bild ruft `posUebernehmen`)
@@ -534,7 +534,7 @@
 - [ ] Tests: Ring-Teilnehmer Z1/Ring 1/Adresse 7 mit `pos` → nach `ringeNeuEinlesen` mit neuer Reihenfolge im Ring und neuer Knoten-Id (gleicher Modulschlüssel `tn_Z1_1#7`) → `pos` erhalten; entfallener Teilnehmer → keine `pos` im Ergebnis; Netzteil mit `netzId` behält `pos`; `dokstand.neuerStand` kopiert `bild.knoten[].pos`.
 - [ ] FAIL → umsetzen → PASS. Commit.
 
-### Task P5-3: Bedienung – Ziehen, langer Druck, Tastatur
+### Task P5.3: Bedienung – Ziehen, langer Druck, Tastatur
 
 **Files:**
 - Modify: `web/js/bsbeditor.js` (Zeigerereignisse Z. 131–137 erweitern; Dialog „Automatisch setzen“, „Auf Blatt …“; Werkzeugleiste „Alle automatisch“), `web/js/blockschaltbild.js` (`.geraet` mit `tabindex="0"`), `web/js/tasten.js` (Hilfe: Pfeiltasten, Umschalt+Pfeil, Pos1), `web/app.css` (Schatten `.bsb-schatten`)
@@ -552,7 +552,7 @@
   - „Alle automatisch“ nach Rückfrage → keine `pos` auf dem Blatt.
 - [ ] FAIL → umsetzen → `python3 tests/browser_blockschaltbild.py`, `python3 tests/browser_ueberlappung.py` → PASS. Commit.
 
-### Task P5-4: Abschluss Paket P5
+### Task P5.4: Abschluss Paket P5
 - [ ] `docs/TODO.md`: Vermerk „Symbole FSD/FSE/Blitzleuchte nach DIN 14034-6 prüfen, sobald die Norm vorliegt“; `AENDERUNGEN.md`; `bash tests/alle.sh --browser` grün; Push und Pull Request „Blockschaltbild: Geräte frei verschieben“.
 
 ---
@@ -563,7 +563,7 @@ Gemeinsam für alle Stufen (Spec P6 „Abbildung auf diese Codebasis“): Datena
 
 ### Stufe 1 – Kern (`feature/lager-1-kern`, von `main` nach Merge von P5)
 
-#### Task P6-1: Bestand und Verfügbarkeit (Python und JS gleich)
+#### Task P6.1: Bestand und Verfügbarkeit (Python und JS gleich)
 
 **Files:**
 - Create: `web/js/lagerbestand.js` (rein), `lib/lager.py` (zunächst nur Bestand), `tests/beispieldaten/lager_faelle.json`
@@ -581,14 +581,14 @@ Gemeinsam für alle Stufen (Spec P6 „Abbildung auf diese Codebasis“): Datena
 - [ ] Falldatei: Wareneingang 10, Entnahme 3 → 7; Umbuchung 2 `unterwegs` → Haupt 5, Fahrzeug 0; bestätigt → Fahrzeug 2; Storno der Entnahme → Haupt 8; Klärungsbuchung 20 zählt nicht; Reservierung 4 aktiv → `frei` 4; `artikel_id('Hekatron','ORS 142')` gleich in beiden.
 - [ ] FAIL → implementieren → `node tests/lagerbestand_test.mjs`, `python3 tests/lager_test.py` → PASS; Python-Test eintragen. Commit.
 
-#### Task P6-2: Datenarten, Rechte und Regeln am Server
+#### Task P6.2: Datenarten, Rechte und Regeln am Server
 
 **Files:**
 - Modify: `lib/lager.py` (`LAGER_ARTEN`, `lager_rechte`, `lager_darf`, `lager_regeln`, `lager_sichtbar`), `server.py` (`SCHREIBEN` Stufe 0 für alle Lager-Arten – die Prüfung macht allein `lager_regeln`; Aufruf von `lager_regeln` in `zusammenfuehren`, `lager_sichtbar` in `sync_holen`; `db_start` legt `lager-haupt` an; neuer Helfer `datensatz_anlegen(d, art, rid, felder, von="Servicebuch")` schreibt die von `lager_regeln` gelieferten `neue` Datensätze in derselben Transaktion), `tests/alle.sh`
 - Test: `tests/server_test_lager.py` (neu)
 
 **Interfaces:**
-- Consumes: P6-1 `bestand`.
+- Consumes: P6.1 `bestand`.
 - Produces:
   - `RECHTE_VORGABE = {"Benutzer": ["sehen"], "Techniker": ["sehen","fahrzeug"], "Projektleiter": ["sehen","fahrzeug","alleFahrzeuge","verwalten","bestellen"], "Administrator": [alle sechs]}`; `lager_rechte(ich) → set` (aus `rechte.lager`, sonst Vorgabe); `lager_darf(ich, recht) → bool`.
   - `lager_regeln(d, art, alt, felder, ich, weg) → (felder, vom_server: set, neue: [aend])` – wirft `Fehler(403/409)`; `bewegung`: nur anlegen; danach nur `status` in den Übergängen `unterwegs→bestaetigt|abgelehnt`, `klaerung→gebucht` (nur `verwalten`, nur wenn Bestand reicht); `weg` → 409 für alle Lager-Arten außer `zuordnung` (`artikel` nur `aktiv: false`); `zeitServer` vom Server; Abgang unter 0 → `status: "klaerung"` und `meldung` an Buchenden und alle Konten mit `verwalten` („Bestand reicht nicht – bitte Korrektur“). Tabelle „Bewegungsarten und Regeln“ der Spec für `wareneingang`, `entnahme`, `umbuchung`, `rueck_auftrag` (`auftrag` Pflicht), `rueck_lager`, `ausschuss` (optional `anfrage` Art `rma`), `storno`.
@@ -603,7 +603,7 @@ Gemeinsam für alle Stufen (Spec P6 „Abbildung auf diese Codebasis“): Datena
   - `rueck_auftrag` ohne `auftrag` → 400.
 - [ ] FAIL → umsetzen, eintragen → `python3 tests/server_test_lager.py`, `python3 tests/sicherheit_test.py` → PASS. Commit.
 
-#### Task P6-3: Datanorm 4 und 5 lesen
+#### Task P6.3: Datanorm 4 und 5 lesen
 
 **Files:**
 - Create: `web/js/datanorm.js` (rein), `tests/beispieldaten/datanorm4.001`, `tests/beispieldaten/datanorm5.001` (erfunden, CP850 bzw. CP1252 mit Umlauten, Sätze `V`, `A`, `B`, `P`)
@@ -615,7 +615,7 @@ Gemeinsam für alle Stufen (Spec P6 „Abbildung auf diese Codebasis“): Datena
 - [ ] Tests: Version 4 und 5 erkannt; Artikelzahl wie in der Datei; Bezeichnung mit „Ö“ korrekt; `JSON.stringify(ergebnis)` enthält keinen der Preise der Beispieldatei; eine CSV-Datei → `null`.
 - [ ] FAIL → implementieren → PASS. Commit.
 
-#### Task P6-4: Reiter „Lager“, Katalog-Import und Lagerartikel
+#### Task P6.4: Reiter „Lager“, Katalog-Import und Lagerartikel
 
 **Files:**
 - Create: `web/js/lager.js` (Ansicht mit Unterreitern Mein Fahrzeug · Hauptlager · Katalog · Bestellungen und Bedarf · Inventur · Journal)
@@ -623,7 +623,7 @@ Gemeinsam für alle Stufen (Spec P6 „Abbildung auf diese Codebasis“): Datena
 - Test: `tests/browser_lager.py` (neu) Teile `katalog`, `rechte`
 
 **Interfaces:**
-- Consumes: P6-1 `artikelId`, `bestaende`; P6-3 `datanormLesen`.
+- Consumes: P6.1 `artikelId`, `bestaende`; P6.3 `datanormLesen`.
 - Produces: `lagerRechte(benutzer) → Set` (JS, gleiche Vorgaben wie `RECHTE_VORGABE`); Katalog-Vorschau „neu · geändert · unverändert“; Speichern in `stapel()` zu je 500.
 
 - [ ] Browsertest:
@@ -633,14 +633,14 @@ Gemeinsam für alle Stufen (Spec P6 „Abbildung auf diese Codebasis“): Datena
   - Techniker sieht Reiter „Lager“, Konto mit leeren `rechte.lager` nicht; Admin legt Fahrzeuglager für tom an, Vorlage „Techniker“ setzt `["sehen","fahrzeug"]`.
 - [ ] FAIL → umsetzen → `python3 tests/browser_lager.py katalog rechte`, `python3 tests/browser_layout.py` → PASS. Commit.
 
-#### Task P6-5: Buchen und Bestandsübersicht
+#### Task P6.5: Buchen und Bestandsübersicht
 
 **Files:**
 - Modify: `web/js/lager.js` (Dialoge Entnahme, Rückbuchung Auftrag/Lager, Umbuchung, Empfang bestätigen/ablehnen, Ausschuss mit „für RMA vormerken“, Storno; Übersicht Haupt/Fahrzeug)
 - Test: `tests/browser_lager.py` Teile `buchen`, `umbuchung`
 
 **Interfaces:**
-- Consumes: P6-1 `buchungMoeglich`, P6-2 Regeln.
+- Consumes: P6.1 `buchungMoeglich`, P6.2 Regeln.
 - Produces: Sperrmeldung exakt „Bestand reicht nicht (<n> da). War das Material vorher nicht erfasst? → Korrektur anfragen“ mit Knopf, der `anfrage` Art `korrektur` anlegt.
 
 - [ ] Browsertest:
@@ -651,12 +651,12 @@ Gemeinsam für alle Stufen (Spec P6 „Abbildung auf diese Codebasis“): Datena
   - Rückbuchung Auftrag ohne Nummer → Pflichtfeld-Hinweis.
 - [ ] FAIL → umsetzen → `python3 tests/browser_lager.py buchen umbuchung` → PASS. Commit.
 
-#### Task P6-6: Abschluss Stufe 1
+#### Task P6.6: Abschluss Stufe 1
 - [ ] `AENDERUNGEN.md`, `docs/TODO.md`; `bash tests/alle.sh --browser` grün; Push und Pull Request „Lager 1: Kern“ (neue Dateien `lib/lager.py`, `web/js/lager*.js`, `web/js/datanorm.js` für pruefbuch-android nennen).
 
 ### Stufe 2 – Bestellwesen (`feature/lager-2-bestellung`, von `main` nach Merge von Stufe 1)
 
-#### Task P6-7: Reservierung, Bestellung, Fehlmengen (rein)
+#### Task P6.7: Reservierung, Bestellung, Fehlmengen (rein)
 
 **Files:**
 - Modify: `web/js/lagerbestand.js`, `lib/lager.py`, `tests/beispieldaten/lager_faelle.json`
@@ -672,7 +672,7 @@ Gemeinsam für alle Stufen (Spec P6 „Abbildung auf diese Codebasis“): Datena
 - [ ] Falldatei ergänzen: Reservierung abgelaufen zählt nicht; Teillieferung 6 von 10 → offen, nach 4 weiteren erledigt; Soll 5 Ist 2 → fehlt 3; Zählung Ist 7 bei Bestand 8 → `diff -1`.
 - [ ] FAIL → implementieren → PASS. Commit.
 
-#### Task P6-8: Regeln am Server für Bestellwesen und Inventur
+#### Task P6.8: Regeln am Server für Bestellwesen und Inventur
 
 **Files:**
 - Modify: `lib/lager.py` (`lager_regeln` für `bestellung`, `reservierung`, `anfrage`, `zaehlung`, `lager.soll_*`), `server.py` (Einstellung `lager.reservierungTage` lesen)
@@ -687,7 +687,7 @@ Gemeinsam für alle Stufen (Spec P6 „Abbildung auf diese Codebasis“): Datena
 - [ ] Test: Techniker übergeht fremde Reservierung → 403, Projektleiter → 200; Zählung freigeben über gekoppeltes Gerät (`Umgebung.start_geraet`) → 409, direkt → 200 und Korrekturbewegung mit `menge` 1 von Haupt; Storno einer älteren Buchung danach → 409; `soll_<artikel>` am fremden Fahrzeug durch Techniker → 403.
 - [ ] FAIL → umsetzen → PASS. Commit.
 
-#### Task P6-9: Oberfläche Bestellwesen und Inventur
+#### Task P6.9: Oberfläche Bestellwesen und Inventur
 
 **Files:**
 - Modify: `web/js/lager.js` (Bestellungen und Bedarf, Reservierung mit Ablauf/Verlängern/Freigabe-Anfrage/Übergehen, Materialanfrage „dringend“, Fahrzeug-Soll, Inventur mit Freigabe offline gesperrt, Wareneingang gegen Bestellung, Angebot offener Klärungsbuchungen nach Freigabe)
@@ -696,12 +696,12 @@ Gemeinsam für alle Stufen (Spec P6 „Abbildung auf diese Codebasis“): Datena
 - [ ] Browsertest: Bestellung 10, Wareneingang 6 → „offen (6 von 10)“; Inventur Fahrzeug mit Differenz → Freigabe-Knopf offline `disabled`, online → Korrekturbewegung im Journal; danach Klärungsbuchung mit „jetzt buchen“; Reservierung von tom zeigt im Hauptlager „reserviert von Tom …“, `frei` sinkt.
 - [ ] FAIL → umsetzen → PASS. Commit.
 
-#### Task P6-10: Abschluss Stufe 2
+#### Task P6.10: Abschluss Stufe 2
 - [ ] `AENDERUNGEN.md`, `docs/TODO.md`; `bash tests/alle.sh --browser` grün; Push und Pull Request „Lager 2: Bestellwesen und Inventur“.
 
 ### Stufe 3 – Scan (`feature/lager-3-scan`, von `main` nach Merge von Stufe 2)
 
-#### Task P6-11: Prüfpunkt Kamera und Code-Zuordnung (rein)
+#### Task P6.11: Prüfpunkt Kamera und Code-Zuordnung (rein)
 
 **Files:**
 - Modify: `web/js/lagerbestand.js`
@@ -710,11 +710,11 @@ Gemeinsam für alle Stufen (Spec P6 „Abbildung auf diese Codebasis“): Datena
 **Interfaces:**
 - Produces: `eanNormal(code) → string | null` (Ziffern, Prüfziffer EAN-13/EAN-8 gültig, sonst Code128/DataMatrix/QR unverändert getrimmt); `artikelZuCode(artikelListe, code) → artikel | null` (über `ean_<code>` und `hnr`); `favoriten(lager, bewegungen, n = 12) → [artikelId]` (Grundausstattung zuerst, dann häufigste Entnahmen).
 
-- [ ] **Prüfpunkt vor dem Bauen:** In der App (Android-WebView, aktueller APK-Stand) mit `codeScan(['EAN-13','EAN-8','Code128','DataMatrix','QRCode'])` einen EAN-13 lesen; Ergebnis (gelesen ja/nein, Dauer, Gerät) für den Pull Request notieren. Liest die Kamera nicht: Task P6-12 nur mit Suche, Scan-Knopf ausgeblendet.
+- [ ] **Prüfpunkt vor dem Bauen:** In der App (Android-WebView, aktueller APK-Stand) mit `codeScan(['EAN-13','EAN-8','Code128','DataMatrix','QRCode'])` einen EAN-13 lesen; Ergebnis (gelesen ja/nein, Dauer, Gerät) für den Pull Request notieren. Liest die Kamera nicht: Task P6.12 nur mit Suche, Scan-Knopf ausgeblendet.
 - [ ] Tests: `eanNormal('4006381333931') === '4006381333931'`, `eanNormal('4006381333932') === null`; `artikelZuCode` findet über `ean_4006381333931`; `favoriten` mit Soll A und häufigster Entnahme B → `[A, B, …]`.
 - [ ] FAIL → implementieren → PASS. Commit.
 
-#### Task P6-12: Scan in der Oberfläche
+#### Task P6.12: Scan in der Oberfläche
 
 **Files:**
 - Modify: `web/js/lager.js` (Buchungsdialog: Scan-Knopf, unbekannter Code → „Welcher Artikel ist das?“ mit Katalogsuche → `ean_<code> = { von, datum }`; Korrektur nur mit `katalog`; Favoriten), `web/js/scan.js` (Formate durchreichen, falls nicht schon möglich)
@@ -723,25 +723,25 @@ Gemeinsam für alle Stufen (Spec P6 „Abbildung auf diese Codebasis“): Datena
 - [ ] Browsertest: Scan eines unbekannten EAN → Frage, Artikel wählen → `ean_<code>` am Artikel; zweiter Scan öffnet direkt die Entnahme dieses Artikels; Favoritenleiste zeigt Grundausstattung zuerst.
 - [ ] FAIL → umsetzen → PASS. Commit.
 
-#### Task P6-13: Abschluss Stufe 3
+#### Task P6.13: Abschluss Stufe 3
 - [ ] `AENDERUNGEN.md`, `docs/TODO.md`; `bash tests/alle.sh --browser` grün; Push und Pull Request „Lager 3: Scan“ mit dem Ergebnis des Prüfpunkts.
 
 ### Stufe 4 – Aufträge (`feature/lager-4-auftrag`, von `main` nach Merge von Stufe 3)
 
-#### Task P6-14: Auftragspositionen mit Artikel und Bestandsprüfung
+#### Task P6.14: Auftragspositionen mit Artikel und Bestandsprüfung
 
 **Files:**
 - Modify: `web/js/fach.js` (`positionen`: optional `art`), `web/js/auftrag.js` (Positionen: Artikelwahl, „frei verfügbar: n“, rot bei Fehlmenge; Feld `arbeitsstunden`)
 - Test: `tests/fach_test.mjs`, `tests/browser_lager.py` Teil `auftrag`
 
 **Interfaces:**
-- Consumes: P6-1 `frei`.
+- Consumes: P6.1 `frei`.
 - Produces: `positionFehlmenge(pos, frei) → number` (in `lagerbestand.js`); Fehlmengen je Auftrag für Stufe 5: `auftragFehlmengen(auftraege, bewegungen, reservierungen) → [{ artikel, menge, auftrag }]`.
 
 - [ ] Tests: Position ohne `art` bleibt unverändert (`positionen()` liefert sie gleich); `positionFehlmenge({anz:5, art:'a1'}, 3) === 2`; Browser: Position mit Artikel zeigt „frei verfügbar: 3“ in Rot bei Menge 5; keine Reservierung entsteht.
 - [ ] FAIL → umsetzen → PASS. Commit.
 
-#### Task P6-15: Auftrag aus PDF-Text (rein)
+#### Task P6.15: Auftrag aus PDF-Text (rein)
 
 **Files:**
 - Create: `web/js/lagerimport.js` (rein), `tests/beispieldaten/auftrag_beispiel.pdf` (erfunden, echter Text; Erzeugung über `tests/helfer/auftrag_pdf.py` mit `lib/pdfwandler.py` › `html_zu_pdf`)
@@ -751,12 +751,12 @@ Gemeinsam für alle Stufen (Spec P6 „Abbildung auf diese Codebasis“): Datena
 **Interfaces:**
 - Produces:
   - `auftragAusPdf(zeilen: string[]) → { positionen: [{ menge, einheit, bez, hnr? }], arbeitsstunden: number, hinweise: [] }`; Zeilen mit Einheit `h`, `Std.`, `Stunden` addieren sich zu `arbeitsstunden`.
-  - `aehnlichkeit(a, b) → number` (Wort-Präfix-Vergleich wie `textAehnlich` aus P2-1, ohne Art); `zuordnungVorschlag(zeile, artikel, zuordnungen) → { artikel?, grund: 'artikelnummer'|'gemerkt'|'aehnlich'|'' }` in dieser Reihenfolge.
+  - `aehnlichkeit(a, b) → number` (Wort-Präfix-Vergleich wie `textAehnlich` aus P2.1, ohne Art); `zuordnungVorschlag(zeile, artikel, zuordnungen) → { artikel?, grund: 'artikelnummer'|'gemerkt'|'aehnlich'|'' }` in dieser Reihenfolge.
 
 - [ ] Tests: Zeilen „2 Stk Optischer Rauchmelder ORS 142“, „3,5 Std. Montage“, „1 h Inbetriebnahme“ → zwei Arbeitszeitzeilen nicht in `positionen`, `arbeitsstunden === 4.5`, Position mit `menge 2`, `einheit 'Stk'`; `zuordnungVorschlag` bevorzugt `hnr` vor gemerkter Zuordnung vor Ähnlichkeit; „Rauchm. opt.“ ↔ „Optischer Rauchmelder“ ≥ 0,6.
 - [ ] FAIL → implementieren → PASS. Commit.
 
-#### Task P6-16: PDF-Auftragsimport mit Vorschau
+#### Task P6.16: PDF-Auftragsimport mit Vorschau
 
 **Files:**
 - Modify: `web/js/lager.js` bzw. `web/js/auftragsbuch.js` (Knopf „Auftrag aus PDF“), Vorschau mit Korrektur je Zeile und Auswahl „zuordnen zu …“ · „als neuen Artikel in den Katalog“ · „mit bestehendem zusammenführen“ · „Freitext lassen“; Zusammenführen merkt `zuordnung`
@@ -765,12 +765,12 @@ Gemeinsam für alle Stufen (Spec P6 „Abbildung auf diese Codebasis“): Datena
 - [ ] Browsertest: Beispiel-PDF laden → Vorschau mit zwei Positionen und 4,5 Arbeitsstunden; Zeile korrigieren; eine Zeile „mit bestehendem zusammenführen“ → `zuordnung` angelegt; Auftrag anlegen → `positionen` mit `art`, `arbeitsstunden 4.5`; zweiter Import derselben Datei schlägt die gemerkte Zuordnung vor; Bezeichnung mit `<i>` erscheint als Text.
 - [ ] FAIL → umsetzen → PASS. Commit.
 
-#### Task P6-17: Abschluss Stufe 4
+#### Task P6.17: Abschluss Stufe 4
 - [ ] `AENDERUNGEN.md`, `docs/TODO.md` (echte Auftrags-PDFs „folgt“); `bash tests/alle.sh --browser` grün; Push und Pull Request „Lager 4: Aufträge“.
 
 ### Stufe 5 – Prognose und Meldungen (`feature/lager-5-prognose`, von `main` nach Merge von Stufe 4)
 
-#### Task P6-18: Prognose und Bedarf (rein)
+#### Task P6.18: Prognose und Bedarf (rein)
 
 **Files:**
 - Create: `web/js/lagerprognose.js` (rein)
@@ -786,19 +786,19 @@ Gemeinsam für alle Stufen (Spec P6 „Abbildung auf diese Codebasis“): Datena
 - [ ] Tests: 365 Tage mit 73 Entnahmen à 1 → `verbrauchJeTag ≈ 0.2`; `mindestbestand({verbrauch:0.2, lieferzeitTage:10, tausche:4, quote:0.5})` === 5; `minHand: 8` → 8; Bestellung offen über Bedarf → Artikel fehlt; Sortierung Hersteller A vor B, dringend zuerst.
 - [ ] FAIL → implementieren → PASS. Commit.
 
-#### Task P6-19: Bedarfsmeldung, „bestellt“, Mail mit PDF
+#### Task P6.19: Bedarfsmeldung, „bestellt“, Mail mit PDF
 
 **Files:**
 - Modify: `web/js/lager.js` (Ansicht „Bedarfsmeldung“, „als bestellt markieren“ → `bestellung`, Mail über vorhandenen Versand `api('senden', {protokolle:[{name:'Bedarfsmeldung', html}]})`), `web/js/einstellungen.js` (Einstellung `lager`: `lieferzeitTage`, `aufschlagProzent` 50, `reservierungTage` 14, `verbrauchMonate` 12, `startquote`, `dringendSchwelle`, `mailAbsender`)
 - Test: `tests/browser_lager.py` Teil `bedarf`
 
 **Interfaces:**
-- Consumes: P6-18 `bedarf`; Tauschzahlen aus `F.melderTauschFaellig`, `F.akkuFaellig` über alle Anlagen.
+- Consumes: P6.18 `bedarf`; Tauschzahlen aus `F.melderTauschFaellig`, `F.akkuFaellig` über alle Anlagen.
 
 - [ ] Browsertest: Bedarfsmeldung zeigt Hersteller-Gruppen, dringende Zeile rot oben; „als bestellt markieren“ → Zeile verschwindet, `bestellung` angelegt; Einstellungen › Lager speichert Vorgaben 50/14/12.
 - [ ] FAIL → umsetzen → PASS. Commit.
 
-#### Task P6-20: Meldungen in der App, Mail-Einstellungen und Versand
+#### Task P6.20: Meldungen in der App, Mail-Einstellungen und Versand
 
 **Files:**
 - Modify: `server.py` (Tabelle `benachrichtigung(benutzer PRIMARY KEY, d)`, Endpunkt `api/benachrichtigung` GET/PUT, Versand im `hintergrund` über `kontomail` des Kontos `lager.mailAbsender`; neuer Endpunkt `api/meldungen/zahl` → `{zahl}`), `lib/kopplung.py` (`geraet_offen`: `GET /geraet/meldungen` → `sync()` wenn gekoppelt, dann `{zahl}` ungelesener `meldung` mit `an == hub_gebunden`), `web/js/app.js` (Marke am Menüeintrag „Lager“), `web/js/meinbereich.js` (Abschnitt „Meldungen“), `web/js/einstellungen.js` (eigene Mail-Einstellung; Administrator: `erlaubt`)
@@ -817,26 +817,26 @@ Gemeinsam für alle Stufen (Spec P6 „Abbildung auf diese Codebasis“): Datena
   - Browser: Marke „1“ am Menü „Lager“, Abschnitt „Meldungen“ in Mein Bereich; Öffnen setzt `gelesen`.
 - [ ] FAIL → umsetzen → PASS. Commit.
 
-#### Task P6-21: Abschluss Stufe 5 (Hauptprogramm)
+#### Task P6.21: Abschluss Stufe 5 (Hauptprogramm)
 - [ ] `AENDERUNGEN.md`, `docs/TODO.md` (Lagerverwaltung nach „Erledigt“, Android-PR verlinken); `bash tests/alle.sh --browser` grün; Push und Pull Request „Lager 5: Prognose und Meldungen“ (neuer Endpunkt `/geraet/meldungen` für pruefbuch-android nennen).
 
 ### pruefbuch-android – Benachrichtigung (`feature/lager-benachrichtigung`, von `main` von pruefbuch-android nach Merge von P6 Stufe 5; `HOST_REF` auf `main` bzw. den Branch von Stufe 5 während der Entwicklung)
 
-#### Task P6-22: Prüfpunkt und `meldungen_zahl()`
+#### Task P6.22: Prüfpunkt und `meldungen_zahl()`
 
 **Files:**
 - Modify: `app/src/main/python/android_main.py` (neu `meldungen_zahl()`), `ci/smoke.py`
 - Test: `ci/smoke.py`
 
 **Interfaces:**
-- Consumes: P6-20 `GET /geraet/meldungen`.
+- Consumes: P6.20 `GET /geraet/meldungen`.
 - Produces: `meldungen_zahl() → int`: GET `http://127.0.0.1:<_port>/geraet/meldungen` mit Kopf `X-SB-Lokal: lokal_token()`, Zeitgrenze 20 s; Fehler oder kein Dienst → `-1`.
 
-- [ ] **Prüfpunkt vor dem Bauen:** Auf einem echten Gerät JobScheduler-Auftrag startet `PythonHost.port()` in < 10 s (Messung im Pull Request). Wenn nicht: `meldungen_zahl()` fragt stattdessen den Server direkt (`/api/meldungen/zahl` mit dem Geräteschlüssel) – dann diesen Weg in P6-23 nutzen.
+- [ ] **Prüfpunkt vor dem Bauen:** Auf einem echten Gerät JobScheduler-Auftrag startet `PythonHost.port()` in < 10 s (Messung im Pull Request). Wenn nicht: `meldungen_zahl()` fragt stattdessen den Server direkt (`/api/meldungen/zahl` mit dem Geräteschlüssel) – dann diesen Weg in P6.23 nutzen.
 - [ ] Smoke-Test ergänzen: nach „ohne Server einrichten und anmelden“ `android_main.meldungen_zahl() == 0`. `PYTHONPATH=host:host/lib:app/src/main/python python ci/smoke.py` → FAIL.
 - [ ] Implementieren → Smoke-Test, `python ci/pruefen.py` → PASS. Commit.
 
-#### Task P6-23: Hintergrundauftrag und Benachrichtigung
+#### Task P6.23: Hintergrundauftrag und Benachrichtigung
 
 **Files:**
 - Create: `app/src/main/java/de/servicebuch/MeldungsJob.kt` (`JobService`)
@@ -849,6 +849,6 @@ Gemeinsam für alle Stufen (Spec P6 „Abbildung auf diese Codebasis“): Datena
 - [ ] `ci/pruefen.py` ergänzen: Manifest enthält `POST_NOTIFICATIONS` und den Dienst mit `BIND_JOB_SERVICE`; `build.gradle.kts` enthält kein `androidx.work` und kein `firebase`; `MeldungsJob.kt` enthält den Text „Servicebuch: neue Meldung“ und sonst keine weiteren `setContentText`-Werte. `python ci/pruefen.py` → FAIL.
 - [ ] Umsetzen → `python ci/pruefen.py`, Smoke-Test → PASS; APK-Bau im Pull Request grün. Commit.
 
-#### Task P6-24: Abschluss pruefbuch-android
+#### Task P6.24: Abschluss pruefbuch-android
 - [ ] `AENDERUNGEN.md` (Unveröffentlicht); Push und Pull Request „Benachrichtigung bei neuen Lager-Meldungen“ nach `main` von pruefbuch-android mit Prüfpunkt-Ergebnis; `HOST_REF` zeigt auf einen Stand mit `/geraet/meldungen`.
 - [ ] Danach Release-Paket (ZIP/APK in den Ordner „Claude“, alte Stände nach „Vergangene Versionen“) nur auf ausdrücklichen Auftrag „Release <Version>“.
