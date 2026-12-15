@@ -457,6 +457,11 @@ def _nf_teilnehmer(P, zentrale, ring, adresse, rolle, typ, mg, nr, ort):
     P["teilnehmer"].append(t)
 
 
+def _nf_export_teilnehmer(P, adr, ring, rolle, typ, mg, nr, ort):
+    am = re.search(r"Adr\.?:?\s*(\d+)", adr)
+    _nf_teilnehmer(P, "1", ring, ("M" + am.group(1)) if am else f"Z{len(P['teilnehmer']) + 1}", rolle, typ, mg, nr, ort)
+
+
 def _nf_abschluss(P):
     """pos je (Zentrale, Ring) fortlaufend ab 1 (Reihenfolge der Datei) und ein Hinweis zur Anzahl."""
     je = {}
@@ -501,14 +506,12 @@ def notifier_export(t):
             mg, nr = int(g(iG)), int(g(iN))
         except ValueError:
             if rolle:
-                am = re.search(r"Adr\.?:?\s*(\d+)", adr)
-                _nf_teilnehmer(P, "1", m.group(1), ("M" + am.group(1)) if am else f"Z{len(P['teilnehmer']) + 1}", rolle, g(iT), None, None, g(iO))
+                _nf_export_teilnehmer(P, adr, m.group(1), rolle, g(iT), None, None, g(iO))
                 continue
             _skip(P, f"ohne Gruppen-/Meldernummer ({g(iT) or m.group(2)})")
             continue
         if rolle:
-            am = re.search(r"Adr\.?:?\s*(\d+)", adr)
-            _nf_teilnehmer(P, "1", m.group(1), ("M" + am.group(1)) if am else f"Z{len(P['teilnehmer']) + 1}", rolle, g(iT), mg, nr, g(iO))
+            _nf_export_teilnehmer(P, adr, m.group(1), rolle, g(iT), mg, nr, g(iO))
             continue
         if typ == "-":
             _skip(P, f"kein Melder ({g(iT)})", mg)
