@@ -432,6 +432,43 @@ def _skip(P, grund, mg=None):
         s["mg"].append(mg)
 
 
+def _nf_rolle(t):
+    """Rolle eines NF-Elements, das kein Melder ist: Steuerung, Signalgeber (akustisch/optisch) oder Eingang (Überwachung); sonst None."""
+    x = re.sub(r"[\s\-_]", "", str(t or "").lower())
+    if re.search(r"dkm|hand|callpoint", x):
+        return None
+    if "steuer" in x:
+        return "steuerung"
+    if re.search(r"akust|sounder|beacon|strobe", x):
+        return "signalgeber"
+    if re.search(r"ubw|übw|monitor", x):
+        return "eingang"
+    return None
+
+
+def _nf_teilnehmer(P, zentrale, ring, adresse, rolle, typ, mg, nr, ort):
+    t = {"zentrale": zentrale, "ring": ring, "pos": 0, "adresse": adresse, "rolle": rolle, "typ": typ}
+    if isinstance(mg, int) and mg >= 1:
+        t["mg"] = mg
+        if isinstance(nr, int) and nr >= 1:
+            t["nr"] = nr
+    t["ort"] = ort
+    t["topologieSicher"] = False
+    P["teilnehmer"].append(t)
+
+
+def _nf_abschluss(P):
+    """pos je (Zentrale, Ring) fortlaufend ab 1 (Reihenfolge der Datei) und ein Hinweis zur Anzahl."""
+    je = {}
+    for t in P["teilnehmer"]:
+        k = (t["zentrale"], t["ring"])
+        je[k] = je.get(k, 0) + 1
+        t["pos"] = je[k]
+    if P["teilnehmer"]:
+        n = {r: sum(t["rolle"] == r for t in P["teilnehmer"]) for r in ("steuerung", "signalgeber", "eingang")}
+        P["hin"].append(f"{len(P['teilnehmer'])} Teilnehmer außer Meldern übernommen ({n['steuerung']} Steuerung, {n['signalgeber']} Signalgeber, {n['eingang']} Eingang). Die Reihenfolge im Ring ist nicht bekannt.")
+
+
 def notifier_export(t):
     """Notifier Export (Tabulator-Text mit Kopf „Adresse: / Elementtyp: / … / Gruppennummer: / Meldernummer: / Gruppentext:“)."""
     Z = _csv_zeilen(t)
@@ -441,6 +478,7 @@ def notifier_export(t):
     K = [c.strip().strip('"') for c in Z[k].split("\t")]
     K = [c for c in K]
     P = _p("Notifier – Export (Text/„.xls“)")
+    P["teilnehmer"] = []
     kopf = [c for c in K if c]
     idx = {c: i for i, c in enumerate(K) if c}
     iA, iT, iO, iG, iN, iX = (idx.get(n, -1) for n in ("Adresse:", "Elementtyp:", "Ortsbezeichnung:", "Gruppennummer:", "Meldernummer:", "Gruppentext:"))
@@ -458,10 +496,19 @@ def notifier_export(t):
             ohne += 1
             continue
         typ = notifier_typ(g(iT))
+        rolle = _nf_rolle(g(iT)) if typ == "-" else None
         try:
             mg, nr = int(g(iG)), int(g(iN))
         except ValueError:
+            if rolle:
+                am = re.search(r"Adr\.?:?\s*(\d+)", adr)
+                _nf_teilnehmer(P, "1", m.group(1), ("M" + am.group(1)) if am else f"Z{len(P['teilnehmer']) + 1}", rolle, g(iT), None, None, g(iO))
+                continue
             _skip(P, f"ohne Gruppen-/Meldernummer ({g(iT) or m.group(2)})")
+            continue
+        if rolle:
+            am = re.search(r"Adr\.?:?\s*(\d+)", adr)
+            _nf_teilnehmer(P, "1", m.group(1), ("M" + am.group(1)) if am else f"Z{len(P['teilnehmer']) + 1}", rolle, g(iT), mg, nr, g(iO))
             continue
         if typ == "-":
             _skip(P, f"kein Melder ({g(iT)})", mg)
@@ -476,7 +523,8 @@ def notifier_export(t):
     if ohne:
         P["hin"].append(f"{ohne} Zeile(n) ohne Adresse „Ring n/…“ übersprungen (Kopfzeilen).")
     P["hin"].append("Primärleitung = Ring der Zentrale. Ein Melderalter enthält die Datei nicht.")
-    return P if len(P["rows"]) > 1 else None
+    _nf_abschluss(P)
+    return P if len(P["rows"]) > 1 or P["teilnehmer"] else None
 
 
 def notifier_mdb(b: bytes):
@@ -492,11 +540,19 @@ def notifier_mdb(b: bytes):
             if z.get("NetworkZoneID") is not None and z.get("Description"):
                 zonen.setdefault(int(z["NetworkZoneID"]), z["Description"].strip())
     P = _p("Notifier – Datenbank (Access)")
+    P["teilnehmer"] = []
     gesehen = set()
     D = db.zeilen("tblDevices")
     for d in sorted(D, key=lambda r: (r.get("NetworkZoneNum") or 0, r.get("ZoneRefNum") or 0, r.get("DeviceID") or 0)):
         mg, nr = d.get("NetworkZoneNum"), d.get("ZoneRefNum")
         typ = notifier_typ(d.get("PhysicalDevType"))
+        rolle = _nf_rolle(d.get("PhysicalDevType")) if typ == "-" else None
+        if rolle:
+            did = d.get("DeviceID")
+            _nf_teilnehmer(P, str(d.get("PanelID") or 1), "", f"D{did}" if did is not None else f"Z{len(P['teilnehmer']) + 1}", rolle,
+                           str(d.get("PhysicalDevType")), mg if isinstance(mg, int) else None, nr if isinstance(nr, int) else None,
+                           re.sub(r"^\s*\d+\s*/\s*\d+\s*", "", d.get("Description") or "").strip())
+            continue
         if typ == "-":
             _skip(P, f"kein Melder ({d.get('PhysicalDevType')})", mg)
             continue
@@ -513,7 +569,8 @@ def notifier_mdb(b: bytes):
     if kunden:
         P["hin"].append(f"Zentrale: {kunden[0].get('Signature') or ''} {('– ' + kunden[0]['Description']) if kunden[0].get('Description') else ''}".strip())
     P["hin"].append("Die Datenbank enthält keine Primärleitung (Ring) und kein Melderalter der Melder.")
-    return P if len(P["rows"]) > 1 else None
+    _nf_abschluss(P)
+    return P if len(P["rows"]) > 1 or P["teilnehmer"] else None
 
 
 # ---------------------------------------------------------------- Melderquelle Notifier Inspire (Zip-Export der Programmiersoftware)
