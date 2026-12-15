@@ -5,6 +5,7 @@ Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/su
 
 ## In Arbeit
 - Gerätetypen und Geräteverzeichnis (`feature/geraete-typen`) – Pull Request offen – **Timon**
+- Importe und Steuergruppen (`feature/import-steuergruppen`, Liste vom 14.12.2026 Paket E: Inspire-Import, NF-Steuerungen, Steuergruppen-Vorschlag, Netzteil am Modul) – umgesetzt, Pull Request offen – **Claude**
 
 ## Geplant
 - Aus der Liste vom 13.12.2026 offen: Durchsicht aller übrigen Ansichten auf doppelte Schaltflächen; Prüfer „Zustandswechsel“ auf weitere Ansichten ausdehnen; Entf für einzelne Marker im Plan; Marker-Messwerte beim Start einer Inbetriebnahme in die Messliste übernehmen (bei Bedarf)
@@ -26,5 +27,6 @@ Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/su
 
 ## Offen / wartet auf Entscheidung
 - ~~BHE-Symbole~~ erledigt: 55 Symbole nachgezeichnet (`feature/bhe-symbole`)
-- Notifier-Teilnehmerdaten: keine Beispieldaten vorhanden (Auftraggeber hat keine) – ruht
+- ~~Notifier-Teilnehmerdaten~~ erledigt: Inspire-Export (Zip) und NF-Datenbank mit Steuerungen, Signalgebern und Eingängen (`feature/import-steuergruppen`)
+- Paket E, bekannte Grenzen: Steuergruppen-Vorschlag nur beim Import in der Inbetriebnahme; zwei Geräte, die offline denselben Vorschlag freigeben, erzeugen doppelte Steuergruppen; Verweis Netzteil → Modul bricht, wenn ein neuer Import Adresse oder Ring des Moduls ändert
 - ~~Zwei Geräte schließen offline dieselbe Prüfung ab~~ entschieden am 12.12.2026 (siehe „Geplant“)
