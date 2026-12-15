@@ -71,10 +71,11 @@ SCHREIBEN = {
     "aufgabe": 1,                     # Aufgaben einer Auftragsphase (1.9.0)
     "terminserie": 1,                 # Regel einer Terminserie; Vorkommen sind Termine (1.9.0)
     "einstellung": 3,
+    "person": 2,                      # Technikerverwaltung: Personen (Name, Schreibweisen, Zusammenführung), ohne Anlagenbezug wie `wiki` (Liste 14.12.2026)
 }
 IMPORTPROTOKOLL = "importlog"         # Einstellung „Importprotokoll“: schreibt schon der Projektleiter (Import ab Projektleiter), löschen nur der Administrator
 LOESCHEN = {"kunde": 2, "objekt": 2, "anlage": 2, "pruefung": 2, "mangel": 2, "wiki": 2, "klaerung": 2, "einstellung": 3,
-           "buchung": 1, "lieferschein": 1, "plan": 2, "marker": 1, "messpunkt": 1, "dokument": 2, "aufgabe": 1, "terminserie": 1}   # Mängel werden als „gelöscht“ vermerkt, nicht entfernt
+           "buchung": 1, "lieferschein": 1, "plan": 2, "marker": 1, "messpunkt": 1, "dokument": 2, "aufgabe": 1, "terminserie": 1, "person": 3}   # Mängel werden als „gelöscht“ vermerkt, nicht entfernt
 ARTEN = set(SCHREIBEN)
 ID_OK = re.compile(r"^[A-Za-z0-9_\-]{1,64}$")
 FELD_OK = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,39}$")     # keine internen Felder mit „_“ am Anfang
@@ -322,6 +323,20 @@ def klaerung_schreibbar(d, ich, V, geraet=None):
     return True
 
 
+def meine_namen(d, ich):
+    """Namensschlüssel eines Kontos (Technikerverwaltung, Spec B – wie `meineNamen` in web/js/personen.js): Kontoname plus Name und Aliase
+    aller nicht zusammengeführten Personen mit diesem Konto. Damit erkennt „nur zugewiesene Anlagen“ auch alte Schreibweisen nach dem Zusammenführen."""
+    out = {ST.schluessel(ich["name"])}
+    for r in d.execute("SELECT d FROM daten WHERE art='person' AND weg=0"):
+        p = _json(r["d"], {})
+        if not isinstance(p, dict) or p.get("zusammengefuehrt") or not p.get("konto") or p.get("konto") != ich.get("id"):
+            continue
+        al = p.get("aliase") if isinstance(p.get("aliase"), list) else []
+        out.update(ST.schluessel(n) for n in [p.get("name")] + al if isinstance(n, str))
+    out.discard("")
+    return out
+
+
 def sicht(d, ich, geraet=None):
     """Sichtbare Anlagen eines Benutzers: None = alle (Administrator, keine Einschränkung), sonst Menge der Anlagen-Kennungen.
     geraet = {"umfang": "zugewiesen", "plus": {Anlagen}}: Auswahl des Geräts beim Abgleich (seit 1.4) – schränkt nur weiter ein, nie mehr als die Rechte erlauben."""
@@ -344,7 +359,7 @@ def sicht(d, ich, geraet=None):
             x = _json(r["d"], {})
             if isinstance(x.get("kunde"), str) and x["kunde"] in listen["kunden"]:
                 durch_auftrag |= auftrag_anlagen(x)
-    name = re.sub(r"\s+", " ", ich["name"].strip().lower())
+    namen = meine_namen(d, ich)
     nahe = set()
     if zug or gz:
         tage = int(vorgaben_server(d).get("vorschauTage") or 14)
@@ -353,7 +368,7 @@ def sicht(d, ich, geraet=None):
             x = _json(r["d"], {})
             tech = x.get("techniker")
             techs = tech if isinstance(tech, list) else [tech]
-            if any(re.sub(r"\s+", " ", str(t or "").strip().lower()) == name for t in techs) and (x.get("status") == "laufend" or von <= str(x.get("datum") or "") <= bis):
+            if any(isinstance(t, str) and ST.schluessel(t) in namen for t in techs) and (x.get("status") == "laufend" or von <= str(x.get("datum") or "") <= bis):
                 nahe.add(r["anlage"])
     out = set()
     for r in d.execute("SELECT id,d FROM daten WHERE art='anlage' AND weg=0"):
@@ -362,7 +377,7 @@ def sicht(d, ich, geraet=None):
         frei = (not listen["kunden"] and not listen["anlagen"]) or bool(kunden & listen["kunden"]) or r["id"] in durch_auftrag or r["id"] in listen["anlagen"]
         if not frei or (listen["typen"] and a.get("typ") not in listen["typen"]) or (listen["hersteller"] and a.get("hersteller") not in listen["hersteller"]):
             continue
-        eigen = re.sub(r"\s+", " ", str(a.get("techniker") or "").strip().lower()) == name or r["id"] in nahe
+        eigen = (isinstance(a.get("techniker"), str) and ST.schluessel(a["techniker"]) in namen) or r["id"] in nahe
         if zug and not eigen:
             continue
         if gz and not eigen and r["id"] not in plus:
@@ -409,6 +424,19 @@ def stamm_pruefen(art, felder):
     ok_id = lambda v: isinstance(v, str) and bool(ID_OK.match(v))
     if art in ("anlage", "auftrag") and "kunde" in felder and felder["kunde"] not in (None, "") and not ok_id(felder["kunde"]):
         raise Fehler(400, "Ungültiger Kunde.")
+    if art == "person":   # Technikerverwaltung (B3): Name, Schreibweisen, Konto, Zusammenführung
+        al = felder.get("aliase")
+        if "aliase" in felder and al is not None and (not isinstance(al, list) or len(al) > 50 or any(not isinstance(x, str) or len(x) > 80 for x in al)):
+            raise Fehler(400, "Ungültige Schreibweisen der Person.")
+        if "name" in felder and (not isinstance(felder["name"], str) or len(felder["name"]) > 80):
+            raise Fehler(400, "Ungültiger Name der Person.")
+        for k in ("konto", "zusammengefuehrt"):
+            if k in felder and felder[k] not in (None, "") and not ok_id(felder[k]):
+                raise Fehler(400, "Ungültiger Verweis der Person.")
+        if "kuerzel" in felder and felder["kuerzel"] is not None and (not isinstance(felder["kuerzel"], str) or len(felder["kuerzel"]) > 20):
+            raise Fehler(400, "Ungültiges Kürzel der Person (höchstens 20 Zeichen).")
+        if "aktiv" in felder and felder["aktiv"] is not None and not isinstance(felder["aktiv"], bool):
+            raise Fehler(400, "Ungültiger Wert „aktiv“.")
     if art == "objekt":
         if "kunde" in felder and felder["kunde"] not in (None, "") and not ok_id(felder["kunde"]):
             raise Fehler(400, "Ungültiger Kunde.")
@@ -655,6 +683,14 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None):
     schreib = 2 if (art == "einstellung" and rid == IMPORTPROTOKOLL) else SCHREIBEN[art]
     if stufe < schreib or (weg and stufe < noetig):
         raise Fehler(403, "Dafür fehlt die Berechtigung (Rolle %s)." % ich["rolle"])
+    if art == "person" and not weg and stufe < 3:
+        # Konto und Schreibweisen bestimmen, welche Anlagen ein Konto mit „nur zugewiesene Anlagen“ sieht (meine_namen) – das ordnet nur der Administrator zu.
+        # Der Projektleiter legt Personen ohne Konto und ohne Aliase an (Kundenlisten-Import) und ändert Name, Kürzel, aktiv; Unverändertes darf mitkommen.
+        alt_p = _json(row["d"], {}) if row else {}
+        leer = lambda v: v in (None, "", [])
+        for k in ("konto", "aliase"):
+            if k in felder and felder[k] != alt_p.get(k) and not (leer(felder[k]) and leer(alt_p.get(k))):
+                raise Fehler(403, "Konto und Schreibweisen eines Technikers ordnet nur der Administrator zu.")
     V = sicht(d, ich)
     if art == "klaerung" and not klaerung_schreibbar(d, ich, V, geraet):
         # wie beim Lesen: nur Projektleiter mit uneingeschränkter Sicht (Abschluss 1.6.0) – sonst setzte ein Gerät, das den entschiedenen Fall nicht kennt,
@@ -671,7 +707,7 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None):
         if art == "auftrag" and not auftrag_anlagen(json.loads(row["d"])) <= V:
             raise Fehler(403, "Der Auftrag umfasst eine Anlage, die für dich nicht freigegeben ist.")
     if V is not None and not weg:
-        if art not in ("anlage", "objekt", "kunde", "einstellung", "wiki", "wikivorschlag") and felder.get("anlage") and felder["anlage"] not in V:
+        if art not in ("anlage", "objekt", "kunde", "einstellung", "wiki", "wikivorschlag", "person") and felder.get("anlage") and felder["anlage"] not in V:
             raise Fehler(403, "Diese Anlage ist für dich nicht freigegeben.")   # neuer Eintrag oder Umhängen an eine fremde Anlage
         if art == "auftrag" and isinstance(felder.get("anlagen"), list) and not set(x for x in felder["anlagen"] if isinstance(x, str)) <= V:
             raise Fehler(403, "Der Auftrag umfasst eine Anlage, die für dich nicht freigegeben ist.")

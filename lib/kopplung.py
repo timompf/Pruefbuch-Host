@@ -44,7 +44,7 @@ CREATE TABLE IF NOT EXISTS kopplung_anfragen(id TEXT PRIMARY KEY, benutzer TEXT 
   von TEXT, entschieden TEXT, abhol TEXT);
 """
 BT_DATEI_MAX = 100 * 1024          # über Bluetooth gehen nur Dateien bis zu dieser Größe; Bilder und PDFs darüber nur über das Netzwerk
-STAMM_ARTEN = ("kunde", "objekt", "anlage", "einstellung")     # Stammdaten: das überträgt Bluetooth von selbst, alles andere auf Anforderung
+STAMM_ARTEN = ("kunde", "objekt", "anlage", "einstellung", "person")     # Stammdaten: das überträgt Bluetooth von selbst, alles andere auf Anforderung
 # Inhalte, die auf einem Gerät verschlüsselt in der Datenbank liegen (Tabelle → Spalten); gelesen und geschrieben wird über gleichnamige Sichten
 GEHEIM = {"daten": ("d",), "konflikte": ("verworfen", "behalten"), "dateien": ("name", "meta"), "postausgang": ("d", "fehler"),
           "mailversand": ("an", "betreff", "anhaenge"), "kontomail": ("d", "pw"), "verlauf": ("ziel",), "hub_aus": ("felder",)}

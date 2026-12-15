@@ -5,6 +5,7 @@ import { OHNE_VERTRAG, mitVertrag } from './vertrag.js';
 import * as ST from './stamm.js';
 import * as CL from './checklisten.js';
 import * as TB from './tab.js';
+import * as PE from './personen.js';
 
 export let KAT = null;
 let BASIS = null;
@@ -423,8 +424,18 @@ export function mangelOrt(m) {
 }
 let TECHNIKER = [];
 export const technikerSetzen = l => { TECHNIKER = Array.isArray(l) ? l : []; };
-export const techniker = () => TECHNIKER.map(t => t.name);
-export const technikerListe = () => TECHNIKER.map(t => ({ name: t.name, kuerzel: t.kuerzel || '' }));
+/** Auswahl der Techniker: Konten (`konto` = Kennung) und aktive Personen ohne Konto in der Liste (`person` = Kennung); gleicher Namensschlüssel nur einmal, das Konto gewinnt. */
+export function technikerListe() {
+  const l = TECHNIKER.map(t => ({ name: t.name, kuerzel: t.kuerzel || '', konto: t.id })), s = new Set(l.map(t => PE.schluessel(t.name))), kontoIds = new Set(TECHNIKER.map(t => t.id));
+  const ps = liste('person', p => p.aktiv !== false && !p.zusammengefuehrt).sort((a, b) => sortDe(a.name, b.name));
+  for (const p of ps) {
+    const k = PE.schluessel(p.name);
+    if (!k || s.has(k) || (p.konto && kontoIds.has(p.konto))) continue;
+    s.add(k); l.push({ name: String(p.name).trim(), kuerzel: p.kuerzel || '', person: p.id });
+  }
+  return l;
+}
+export const techniker = () => technikerListe().map(t => t.name);
 export const NICHTS = /^(-+|–|nein|nichts|keine?( neuen?)?( mängel)?|ohne befund|o\.?\s?b\.?|i\.?\s?o\.?|ok|in ordnung|entfällt)[\s.!]*$/i;
 
 // Aufträge: offen, solange der letzte Stand der Liste (Abgeschlossen) nicht erreicht und der Auftrag nicht archiviert ist
