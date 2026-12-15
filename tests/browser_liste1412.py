@@ -60,10 +60,11 @@ try:
             L.pruefe(abs(r[0] - (r[1] - 14)) <= 16 and r[0] <= r[1] + 2, "bei 390 px: Löschen liegt innerhalb der Leiste am rechten Rand", r)
             XK = "() => document.querySelector('#mg-auswahl [data-a=mgKeine]').getBoundingClientRect().left"
             x0 = pg.evaluate(XK)
-            pg.evaluate("() => { const e = document.querySelector('#mg-anz'); e.textContent = '999 Gruppen gewählt'; }")
-            w = pg.evaluate("() => { const e = document.querySelector('#mg-anz'); return [e.getBoundingClientRect().width, parseFloat(getComputedStyle(e).minWidth), e.scrollWidth]; }")
-            x1 = pg.evaluate(XK)
-            L.pruefe(abs(x1 - x0) <= 1 and w[0] >= w[2] - 1, "Zähler: „Auswahl aufheben“ wandert nicht, auch nicht bei „999 Gruppen gewählt“", [x0, x1, w])
+            for txt in ("0 Gruppen gewählt", "1 Gruppe gewählt", "999 Gruppen gewählt"):
+                pg.evaluate("t => { document.querySelector('#mg-anz').textContent = t; }", txt)
+                w = pg.evaluate("() => { const e = document.querySelector('#mg-anz'); return [e.getBoundingClientRect().width, e.scrollWidth]; }")
+                x1 = pg.evaluate(XK)
+                L.pruefe(abs(x1 - x0) <= 1 and w[0] >= w[1] - 1, "Zähler „%s“: „Auswahl aufheben“ wandert nicht (390 px)" % txt, [x0, x1, w])
             pg.set_viewport_size({"width": 1280, "height": 950})
         if teil("mail"):
             # A4 – Mail-Schaltflächen groß genug zum Antippen
