@@ -3,7 +3,7 @@ Aufruf: python tests/browser_liste1412.py [Teile: planeditor|leiste|mail|dokumen
 import sys, os
 from playwright.sync_api import sync_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from ibn_helfer import Lauf, aufbauen, browser, hol, liste, speichere, warte, ok, ibn_starten, expect, HIER, req
+from ibn_helfer import Lauf, aufbauen, browser, hol, liste, speichere, warte, ok, ibn_starten, expect, HIER, req, reiter
 
 L = Lauf("Liste 14.12.")
 TEIL = sys.argv[1:] or ["alle"]
@@ -85,24 +85,24 @@ try:
         if teil("dokument"):
             # A6 – Dokument-Ansichten bei 390 px ohne waagerechten Überlauf; A7 – „Zurück“ führt zur Herkunft
             pg.set_viewport_size({"width": 390, "height": 844})
-            wende = lambda: warte(pg, "(() => { const f = document.querySelector('#dk-vorschau'); return f && f.contentDocument && f.contentDocument.querySelector('main'); })()")
+            wende = lambda: warte(pg, "(() => { const f = document.querySelector('#dk-vorschau'); return f && f.contentDocument && f.contentDocument.readyState === 'complete' && f.contentDocument.querySelector('main'); })()")   # Vorschau fertig geladen (statt fester Wartezeit)
             MESS = """() => { const f = document.querySelector('#dk-vorschau'), D = f.contentDocument;
               const ts = [...document.querySelectorAll('#haupt table')].concat([...D.querySelectorAll('table')]);
               const lose = ts.filter(t => { let e = t.parentElement; while (e && e.tagName !== 'BODY' && e.id !== 'haupt') { if (/auto|scroll/.test(getComputedStyle(e).overflowX)) return false; e = e.parentElement; } return true; }).length;
               return [document.documentElement.scrollWidth, D.documentElement.scrollWidth, f.clientWidth, lose]; }"""
-            pg.goto(U.host + "/#/anlage/a1/dokumente"); pg.wait_for_selector("#doktab"); pg.click('#doktab [data-dt="dk"]'); pg.wait_for_selector("#dk-erzeugen")
+            pg.goto(U.host + "/#/anlage/a1/dokumente"); reiter(pg, '#doktab [data-dt="dk"]'); pg.wait_for_selector("#dk-erzeugen")
             arten = pg.locator("#dk-erzeugen [data-art]:not([disabled])").evaluate_all("L => L.map(b => b.dataset.art)")
             L.pruefe(len(arten) >= 2, "mindestens zwei Dokumentarten mit Daten erzeugbar", arten)
             for art in arten:
-                pg.goto(U.host + "/#/anlage/a1/dokumente"); pg.wait_for_selector("#doktab"); pg.click('#doktab [data-dt="dk"]'); pg.wait_for_selector("#dk-erzeugen")
-                pg.click('#dk-erzeugen [data-art="%s"]' % art); warte(pg, "location.hash.startsWith('#/dokument/')"); wende(); pg.wait_for_timeout(200)
+                pg.goto(U.host + "/#/anlage/a1/dokumente"); reiter(pg, '#doktab [data-dt="dk"]'); pg.wait_for_selector("#dk-erzeugen")
+                pg.click('#dk-erzeugen [data-art="%s"]' % art); warte(pg, "location.hash.startsWith('#/dokument/')"); wende()
                 m = pg.evaluate(MESS)
                 L.pruefe(m[0] <= 390 and m[1] <= m[2] and m[3] == 0, "%s: bei 390 px kein Überlauf der Seite, Tabellen im rollbaren Rahmen" % art, m)
             # breite Tabelle und lange Wörter in einem eigenen Dokument
             kopf = {"kunde": "Musterbau GmbH", "kundeAdresse": "Hauptstr. 1", "objekt": "Halle", "objektAdresse": "Werkweg 5", "kundenNr": "1001", "auftragsNr": "A-1"}
             wid = speichere(pg, "dokument", None, {"anlage": "a1", "pruefung": "", "art": "frei", "titel": "Breit Breit Breit Breit Breit Breit Breit", "kopf": kopf, "zeit": "2026-12-14T10:00:00", "von": "t",
                 "bloecke": [{"art": "kopfdaten"}, {"art": "tabelle", "titel": "Breit", "kopf": ["Spalte %d" % i for i in range(12)], "zeilen": [["Wert%02d-langerlangerText" % i for i in range(12)]]}]})
-            pg.goto(U.host + "/#/dokument/" + wid); wende(); pg.wait_for_timeout(200)
+            pg.goto(U.host + "/#/dokument/" + wid); wende()
             m = pg.evaluate(MESS)
             L.pruefe(m[0] <= 390 and m[1] <= m[2] and m[3] == 0, "breite Tabelle: kein Überlauf der Seite, Tabellen rollen im Rahmen", m)
             # alle übrigen Arten aus ARTEN: Dokument aus Beispieldaten (dokumentAusDaten) anlegen und gleich messen
@@ -117,16 +117,16 @@ try:
             for art in REST:
                 L.pruefe(not str(ids[art]).startswith("FEHLER"), "%s: Dokument aus Beispieldaten erzeugt" % art, ids[art])
                 if str(ids[art]).startswith("FEHLER"): continue
-                pg.goto(U.host + "/#/dokument/" + ids[art]); wende(); pg.wait_for_timeout(200)
+                pg.goto(U.host + "/#/dokument/" + ids[art]); wende()
                 m = pg.evaluate(MESS)
                 L.pruefe(m[0] <= 390 and m[1] <= m[2] and m[3] == 0, "%s: bei 390 px kein Überlauf der Seite, Tabellen im rollbaren Rahmen" % art, m)
             # Blockschaltbild (Anlage › Dokumente › Dokumentation erstellen): eigene Ansicht ohne Vorschau-Rahmen, am Handy ohne Überlauf der Seite
             pg.goto(U.host + "/#/anlage/a1/dokumente"); pg.wait_for_selector("#dk-bsb"); pg.click('#dk-bsb [data-art="zentrale"]'); pg.wait_for_selector("dialog[open]"); ok(pg)
-            warte(pg, "location.hash.startsWith('#/dokument/')"); pg.wait_for_selector("#bsb-svg svg"); pg.wait_for_timeout(300)
+            warte(pg, "location.hash.startsWith('#/dokument/')"); pg.wait_for_selector("#bsb-svg svg"); warte(pg, "document.querySelector('#bsb-svg svg').getBoundingClientRect().width > 0")
             m = pg.evaluate("""() => [document.documentElement.scrollWidth, document.body.scrollWidth, document.documentElement.clientWidth,
               [...document.querySelectorAll('#haupt table')].filter(t => !t.closest('.kartenrahmen') && (() => { let e = t.parentElement; while (e && e.id !== 'haupt') { if (/auto|scroll/.test(getComputedStyle(e).overflowX)) return false; e = e.parentElement; } return true; })()).length]""")  # Tabellen als Karten (.kartenrahmen) stapeln sich am Handy und laufen nicht über
             L.pruefe(m[0] <= 390 and m[1] <= 390 and m[3] == 0, "blockschaltbild: bei 390 px kein Überlauf der Seite", m)
-            pg.goto(U.host + "/#/dokument/" + wid); wende(); pg.wait_for_timeout(200)
+            pg.goto(U.host + "/#/dokument/" + wid); wende()
             kf = pg.evaluate("() => { const D = document.querySelector('#dk-vorschau').contentDocument; return [...D.querySelectorAll('header.dokkopf .kachel')].map(k => k.getBoundingClientRect().right <= D.documentElement.clientWidth + 1); }")
             L.pruefe(kf and all(kf), "Kopfkacheln bleiben im Bild", kf)
             # A7 – Zurück: Dokumentliste der Anlage
