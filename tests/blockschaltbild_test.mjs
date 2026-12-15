@@ -283,4 +283,12 @@ const BR = B.bedienteileBild({ bus: [{ name: 'ABF EG' }], ring: true }); t(BR.ka
   t(sv.includes('NT &lt;b&gt;Lager') && !sv.includes('<b>') && /class="netzteil/.test(sv), 'Netzteil am Modul im Ringblatt gezeichnet, Text maskiert');
   t(B.blaetter(b0).map(x => x.svg).join('') !== sv && !B.blaetter(b0).map(x => x.svg).join('').includes('netzteil'), 'ohne Netzteil am Modul keine Zeichnung');
   const r = B.ringeNeuEinlesen(b, TT.slice(0, 2)); t(!r.bild.knoten.some(k => k.netzAn === mD.id) && r.bild.knoten.some(k => k.netzAn) && r.bild.kanten.every(k => r.bild.knoten.some(x => x.id === k.von) && r.bild.knoten.some(x => x.id === k.nach)), 'erneutes Einlesen der Ringe: Netzteil eines entfallenen Moduls und seine Kante entfallen', r.bild.kanten.length); }
+// E5-Review: Netzteile am Modul beim erneuten Einlesen der Ringe abgleichen
+{ const TT = [T(1), T(2, { rolle: 'modul', typ: 'E/A', adresse: '97', mg: undefined, nr: undefined })], nt = { id: 'n1', ort: 'NT Lager', modul: 'tn_1_1#97' };
+  const b0 = B.bildAusAnlage({ hersteller: 'Esser' }, TT, { fwp: [] }), id1 = b0.knoten.find(k => k.rolle === 'melder').id, b0m = B.knotenSetzen(b0, id1, { name: 'von Hand' });
+  const r1 = B.ringeNeuEinlesen(b0m, TT, [nt]), N1 = r1.bild.knoten.filter(k => k.netzAn), m = r1.bild.knoten.find(k => k.adresse === '97');
+  t(N1.length === 1 && N1[0].netzAn === m.id && r1.bild.kanten.filter(k => k.von === N1[0].id || k.nach === N1[0].id).length === 1 && r1.bild.knoten.find(k => k.id === id1).name === 'von Hand', 'nachträgliches Netzteil erscheint beim Neu-Einlesen, Handänderungen bleiben');
+  const r2 = B.ringeNeuEinlesen(r1.bild, TT, [nt]); t(r2.bild.knoten.filter(k => k.netzAn).length === 1 && r2.bild.knoten.find(k => k.netzAn).id === N1[0].id, 'wiederholtes Einlesen: Netzteil nicht doppelt, Id bleibt');
+  const r3 = B.ringeNeuEinlesen(r1.bild, TT, [{ ...nt, modul: '' }]); t(!r3.bild.knoten.some(k => k.netzAn) && !r3.bild.kanten.some(k => k.von === N1[0].id || k.nach === N1[0].id), 'Verweis entfallen: Netzteil und Kante entfernt');
+  const r4 = B.ringeNeuEinlesen(r1.bild, TT, []); t(!r4.bild.knoten.some(k => k.netzAn), 'Netzteileintrag entfallen: Knoten entfernt'); }
 console.log(`Blockschaltbild: ${ok} bestanden, ${nok} fehlgeschlagen`); process.exit(nok ? 1 : 0);

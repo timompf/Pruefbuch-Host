@@ -28,6 +28,8 @@ let PID = '';
 /** Netzteile (Bestand der Anlage und Entwurf der Inbetriebnahme) mit Verweis auf ein Modul: Menge der Verweise '<Feld>#<Adresse>' */
 const modulNetze = p => new Set([...(hol(p.anlage)?.netz || []), ...Object.entries(p || {}).filter(([k, v]) => k.startsWith('el_netz_') && v && !v.weg).map(([, v]) => v)].map(n => n.modul).filter(Boolean));
 const MODUL_ROLLEN = ['modul', 'steuerung'];
+/** Netzteile zum Bild: Bestand der Anlage plus Entwurf der Inbetriebnahme des Dokuments */
+const netzVon = d => { const a = hol(d.anlage), p = d.pruefung ? hol(d.pruefung) : null; return [...(a?.netz || []), ...Object.entries(p || {}).filter(([k, v]) => k.startsWith('el_netz_') && v && !v.weg).map(([, v]) => v)]; };
 export function ringlisteBlock(el, p) {
   PID = p.id; const R = teilnehmerVon(p); if (!R.length) return;
   const NM = modulNetze(p);
@@ -36,7 +38,7 @@ export function ringlisteBlock(el, p) {
       return `<details class="block" data-feld="${esc(feld)}"><summary>Zentrale ${esc(L[0]?.zentrale)} · Ring ${esc(L[0]?.ring)} – ${L.length} Teilnehmer${sicher ? '' : ' <span class="marke gelb">Adressreihenfolge gilt als Topologie</span>'}</summary>
       ${sv.length ? `<p class="hinweis">Vorschlag: ${sv.map(x => `${esc(L[x.melder].adresse)} + ${esc(L[x.signalgeber].adresse)} <button class="b mini" data-a="rlStapeln" data-feld="${esc(feld)}" data-a1="${x.melder}" data-b="${x.signalgeber}">stapeln</button>`).join(' · ')}</p>` : ''}
       <div class="tabelle-rahmen hoch"><table class="liste eng"><thead><tr><th>Pos.</th><th>Adresse</th><th>Rolle</th><th>Typ</th><th>MG/Nr.</th><th></th></tr></thead><tbody>${L.map((t, i) => `<tr><td>${i + 1}</td><td>${esc(t.stapel ? t.stapel.map(s => s.adresse).join(' + ') : t.adresse)}</td><td>${esc(t.stapel ? t.stapel.map(s => s.rolle).join(' + ') : t.rolle)}</td><td>${esc(t.typ || '')}</td><td>${t.mg ? `${t.mg}/${t.nr ?? ''}` : ''}</td>
-        <td class="aktionen">${(t.stapel || [t]).map(x => MODUL_ROLLEN.includes(x.rolle) ? (NM.has(BS.modulRef(feld, x.adresse)) ? `<span class="marke gruen" data-netzteil="${esc(x.adresse)}">Netzteil</span>` : '') + (F.darf(1) ? `<button class="b mini" data-a="rlNetzteil" data-feld="${esc(feld)}" data-adresse="${esc(x.adresse)}" title="Netzteil an diesem Modul anlegen">＋ Netzteil</button>` : '') : '').join('')}<button class="b mini" data-a="rlVerschiebe" data-feld="${esc(feld)}" data-i="${i}" data-d="-1" ${i ? '' : 'disabled'}>↑</button><button class="b mini" data-a="rlVerschiebe" data-feld="${esc(feld)}" data-i="${i}" data-d="1" ${i < L.length - 1 ? '' : 'disabled'}>↓</button>${t.stapel ? `<button class="b mini" data-a="rlEntstapeln" data-feld="${esc(feld)}" data-i="${i}">trennen</button>` : i < L.length - 1 ? `<button class="b mini" data-a="rlStapeln" data-feld="${esc(feld)}" data-a1="${i}" data-b="${i + 1}" title="mit dem nächsten Teilnehmer an einer Ringposition stapeln">stapeln</button>` : ''}</td></tr>`).join('')}</tbody></table></div></details>`; }).join('')}</div>`);
+        <td class="aktionen">${(t.stapel || [t]).map(x => MODUL_ROLLEN.includes(x.rolle) && x.adresse != null && String(x.adresse) !== '' ? (NM.has(BS.modulRef(feld, x.adresse)) ? `<span class="marke gruen" data-netzteil="${esc(x.adresse)}">Netzteil</span>` : '') + (F.darf(1) ? `<button class="b mini" data-a="rlNetzteil" data-feld="${esc(feld)}" data-adresse="${esc(x.adresse)}" title="Netzteil an diesem Modul anlegen">＋ Netzteil</button>` : '') : '').join('')}<button class="b mini" data-a="rlVerschiebe" data-feld="${esc(feld)}" data-i="${i}" data-d="-1" ${i ? '' : 'disabled'}>↑</button><button class="b mini" data-a="rlVerschiebe" data-feld="${esc(feld)}" data-i="${i}" data-d="1" ${i < L.length - 1 ? '' : 'disabled'}>↓</button>${t.stapel ? `<button class="b mini" data-a="rlEntstapeln" data-feld="${esc(feld)}" data-i="${i}">trennen</button>` : i < L.length - 1 ? `<button class="b mini" data-a="rlStapeln" data-feld="${esc(feld)}" data-a1="${i}" data-b="${i + 1}" title="mit dem nächsten Teilnehmer an einer Ringposition stapeln">stapeln</button>` : ''}</td></tr>`).join('')}</tbody></table></div></details>`; }).join('')}</div>`);
 }
 const rlSetzen = (feld, f) => { const p = hol(PID), L = p[feld]; speichere('pruefung', PID, { [feld]: f(L), tnHand: { ...(p.tnHand || {}), [feld]: true } }); UI.neuZeichnen(); };   // von Hand bearbeitet: ein erneuter Import ersetzt den Ring nicht
 A.rlSub = el => { RL.sub = el.checked; UI.neuZeichnen(); };
@@ -144,7 +146,7 @@ A.bsbMeldergruppen = () => { const d = hol(DID); location.hash = `#/anlage/${d.a
 A.bsbRingeNeu = async () => {
   const d = hol(DID), RD = ringDatenVon(d), T = RD.T;
   if (!T.length) { toast(RD.grund || 'Keine Ringdaten vorhanden.', 'fehler'); return; }
-  const r = BS.ringeNeuEinlesen(bildVon(d), T), n = new Set(T.map(t => `${t.zentrale}|${t.ring}`)).size;
+  const r = BS.ringeNeuEinlesen(bildVon(d), T, netzVon(d)), n = new Set(T.map(t => `${t.zentrale}|${t.ring}`)).size;
   if (!await frage('Ringdaten neu einlesen', `Die Ringdaten (${RD.text}) haben ${T.length} Teilnehmer in ${n} ${n === 1 ? 'Ring' : 'Ringen'}. Übernehmen? ${r.neu} neu, ${r.weg} entfallen; Reihenfolge wie in der Ringliste. Symbole, Bezeichnungen, Abschnitte, Ein-/Ausgänge und Kabelangaben bleiben.`, 'Übernehmen')) return;
   bildSetzen(r.bild); toast(`Ringdaten übernommen: ${r.neu} neu, ${r.weg} entfallen.`);
 };
