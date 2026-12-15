@@ -83,6 +83,11 @@ t(f2[0].tnk.split('\n').length === 3 && !f2[0].tnk.includes('fehlt'), 'tnk nur g
   const b = S.vorschlagBehalten(alt, { ...v0, gruppen: [], geraete: neuG });
   t(b.gruppen[0].gruppe === 'von Hand' && b.tn === alt.tn && b.geraete.map(g => g.bez).join() === 'ÜE,FSD' && new Set(b.geraete.map(g => g.id)).size === 2, 'Behalten: alte Gruppen, neue Geräte ohne Doppel und mit eigener Id', b);
   t(S.vorschlagBehalten(alt, null).geraete.length === 1, 'Behalten ohne neuen Vorschlag'); }
+// Final-Review Paket E: Ringliste nur mit Meldern als Teilnehmer und nur Einträge mit Ring (NF: nichts; Inspire: ohne Kanäle der Zentrale)
+{ const M = { zentrale: '1', ring: '1', adresse: '1', rolle: 'melder' }, St = { zentrale: '1', ring: '1', adresse: '5', rolle: 'steuerung' }, Zk = { zentrale: '1', ring: '', adresse: 'Steckplatz 6.1', rolle: 'steuerung' };
+  t(JSON.stringify(S.ringTeilnehmer([M, St, Zk, null])) === JSON.stringify([M, St]), 'Inspire: Kanäle der Zentrale (ohne Ring) nicht in die Ringliste', S.ringTeilnehmer([M, St, Zk]));
+  t(S.ringTeilnehmer([St, Zk]).length === 0 && S.ringTeilnehmer([{ ...St, ring: '' }]).length === 0, 'NF (keine Melder als Teilnehmer): Ringliste unberührt');
+  t(S.ringTeilnehmer(undefined).length === 0 && S.ringTeilnehmer([]).length === 0, 'leer'); }
 // Geräte-Vorschläge aus dem Import (E4): Netzteile mit Akkutyp → netz, übrige → Geräteliste
 let gv = S.geraeteVorschlag([{ kat: 'netzteil', unterart: '', bez: 'Ladeteil', typ: '' }, { kat: 'fwp', unterart: 'ÜE', bez: 'ÜE <b>', typ: '' }, null, 'x'], [{ typ: 'NP38-12' }]);
 t(gv.length === 2 && gv[0].ziel === 'netz' && gv[0].akkutyp === 'NP38-12' && gv[1].ziel === 'geraeteliste' && gv[1].kat === 'fwp' && gv[1].unterart === 'ÜE' && gv[0].id !== gv[1].id, 'Geräte-Vorschlag', gv);

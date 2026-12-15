@@ -124,3 +124,10 @@ export function vorschlagBehalten(alt, neu) {
   for (const g of neu?.geraete || []) { const k = `${g.ziel}|${s(g.bez).toLowerCase()}`; if (da.has(k)) continue; da.add(k); let n = G.length + 1; while (ids.has(`gv${n}`)) n++; ids.add(`gv${n}`); G.push({ ...g, id: `gv${n}` }); }
   return { ...alt, geraete: G };
 }
+
+// Teilnehmer für die Ringliste (tn_*, Anlage teilnehmer) – Final-Review Paket E: nur wenn der Import auch die Melder als Teilnehmer liefert
+// (Inspire, Hekatron, Hertek, Esser), und nur Einträge mit Ring. NF-Datenbank und NF-Export liefern nur Steuerungen/Signalgeber/Eingänge →
+// [] (Ringliste bleibt aus den Meldegruppen abgeleitet); Kanäle der Zentrale (Inspire, Ring leer) gehören nur in den Vorschlag.
+export function ringTeilnehmer(teilnehmer) {
+  const T = nurObjekte(teilnehmer); return T.some(t => t.rolle === 'melder') ? T.filter(t => s(t.ring) !== '') : [];
+}
