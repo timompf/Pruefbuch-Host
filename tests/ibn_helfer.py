@@ -103,3 +103,29 @@ def reiter(pg, sel):
     if pg.locator(sel).evaluate("e => !!e.closest('details.mehr:not([open])')"):
         pg.locator(sel).evaluate("e => e.closest('details.mehr').open = true")
     pg.click(sel)
+
+
+def ruhig(pg, timeout=None):
+    """Wartet, bis kein Abgleich läuft und nichts mehr auf das Senden wartet (danach zeichnet kein Abgleich die Seite im Hintergrund neu)."""
+    ende = time.time() + (timeout or TEST_ZEIT) / 1000
+    while time.time() < ende:
+        if pg.evaluate("async () => { const m = await import('./js/speicher.js'); return !m.S.laeuft && !m.S.offen; }"):
+            return True
+        time.sleep(0.1)
+    raise TimeoutError("Abgleich kommt nicht zur Ruhe")
+
+
+def stabil(pg, ausdruck, timeout=None):
+    """Wartet, bis der Wert von ausdruck (JavaScript) über drei Abfragen im Abstand von 100 ms gleich bleibt (z. B. sanftes Rollen); liefert ihn"""
+    ende, alt, n = time.time() + (timeout or TEST_ZEIT) / 1000, object(), 0
+    while time.time() < ende:
+        w = pg.evaluate("() => (%s)" % ausdruck); n = n + 1 if w == alt else 0; alt = w
+        if n >= 2:
+            return w
+        time.sleep(0.1)
+    raise TimeoutError("Wert kommt nicht zur Ruhe: " + ausdruck)
+
+
+def steht(pg, sel, timeout=None):
+    """Wartet, bis das Element sel nicht mehr durch Neuzeichnen ersetzt wird (dasselbe Element über drei Abfragen)"""
+    return stabil(pg, "(() => { const e = document.querySelector(%r); return e ? (e.dataset.testKennung ||= String(Math.random())) : ''; })()" % sel, timeout)

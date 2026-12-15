@@ -3,7 +3,7 @@ Aufruf: python tests/browser_liste1312.py [matrix|technik|planpopup|plaus|raster
 import sys, os, re
 from playwright.sync_api import sync_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from ibn_helfer import Lauf, aufbauen, browser, hol, liste, speichere, warte, ok, ibn_starten, expect, HIER
+from ibn_helfer import Lauf, aufbauen, browser, hol, liste, speichere, warte, ok, ibn_starten, expect, HIER, ruhig, stabil, steht
 
 L = Lauf("Liste 13.12.")
 TEIL = sys.argv[1] if len(sys.argv) > 1 else "alle"
@@ -215,19 +215,21 @@ try:
             pg.goto(U.host + "/#/einstellungen/listen"); pg.wait_for_timeout(600)
             L.pruefe("Kabeltypen" in pg.inner_text("#haupt"), "Einstellungen › Auswahllisten führt die Kabeltypen")
             pg.goto(U.host + "/#/dokument/" + did); pg.wait_for_selector("#bsb-svg svg")
-            pg.click('[data-a="bsbZoom"][data-d="1"]'); pg.wait_for_timeout(200); pg.click('[data-a="bsbZoom"][data-d="1"]'); pg.wait_for_timeout(300)
-            fl = pg.locator("#bsb-svg"); fl.scroll_into_view_if_needed(); box = fl.bounding_box()
+            # Bedingungen statt fester Wartezeiten (GitHub Actions: Neuzeichnen nach dem Zoomen oder durch den Abgleich ersetzte #bsb-svg mitten im Rollen)
+            ruhig(pg); pg.click('[data-a="bsbZoom"][data-d="1"]'); warte(pg, "document.querySelector('#bsb-zoomwert')?.textContent.trim() === '150 %'")
+            pg.click('[data-a="bsbZoom"][data-d="1"]'); warte(pg, "document.querySelector('#bsb-zoomwert')?.textContent.trim() === '200 %'"); ruhig(pg); steht(pg, "#bsb-svg")
+            box = pg.evaluate("() => { const f = document.querySelector('#bsb-svg'); f.scrollIntoViewIfNeeded(true); const r = f.getBoundingClientRect(); return { x: r.x, y: r.y }; }")
             pg.evaluate("() => { const f = document.querySelector('#bsb-svg'); f.scrollLeft = 300; f.scrollTop = 250; }")
-            pg.mouse.move(box["x"] + 500, box["y"] + 300); pg.mouse.down(); pg.mouse.move(box["x"] + 380, box["y"] + 220, steps=6); pg.mouse.up(); pg.wait_for_timeout(150)
-            sl = pg.evaluate("() => { const f = document.querySelector('#bsb-svg'); return [f.scrollLeft, f.scrollTop]; }")
+            pg.mouse.move(box["x"] + 500, box["y"] + 300); pg.mouse.down(); pg.mouse.move(box["x"] + 380, box["y"] + 220, steps=6); pg.mouse.up()
+            sl = stabil(pg, "(() => { const f = document.querySelector('#bsb-svg'); return [f.scrollLeft, f.scrollTop]; })()")
             L.pruefe(abs(sl[0] - 420) <= 6 and abs(sl[1] - 330) <= 6 and pg.locator("dialog[open]").count() == 0, "Ziehen auf der Fläche verschiebt das Bild (und öffnet keinen Dialog)", sl)
-            pg.evaluate("() => scrollTo(0, 260)"); pg.wait_for_timeout(100)
+            pg.evaluate("() => scrollTo(0, 260)"); stabil(pg, "scrollY")
             stand = lambda: pg.evaluate("() => { const f = document.querySelector('#bsb-svg'); return [Math.round(scrollY), Math.round(f.scrollLeft), Math.round(f.scrollTop)]; }")
             vor = stand()
-            pg.evaluate("async () => { const K = await import('./js/kern.js'); K.UI.neuZeichnen(); await new Promise(r => setTimeout(r, 400)); K.UI.neuZeichnen(); }"); pg.wait_for_timeout(700)
+            pg.evaluate("async () => { const K = await import('./js/kern.js'); K.UI.neuZeichnen(); await new Promise(r => setTimeout(r, 400)); K.UI.neuZeichnen(); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); }"); ruhig(pg)
             L.pruefe(all(abs(a - b) <= 2 for a, b in zip(vor, stand())), "Neuzeichnen im Hintergrund (Abgleich): Seite und Bildausschnitt bleiben stehen", [vor, stand()])
             gid = pg.locator("#bsb-svg .geraet[data-id]").first.get_attribute("data-id")
-            pg.locator('#bsb-svg .geraet[data-id="%s"]' % gid).first.dispatch_event("click"); pg.wait_for_selector("dialog[open] #bg-name"); pg.fill("dialog[open] #bg-name", "Umbenannt"); ok(pg); warte(pg, "!document.querySelector('dialog[open]')"); pg.wait_for_timeout(700)
+            pg.locator('#bsb-svg .geraet[data-id="%s"]' % gid).first.dispatch_event("click"); pg.wait_for_selector("dialog[open] #bg-name"); pg.fill("dialog[open] #bg-name", "Umbenannt"); ok(pg); warte(pg, "!document.querySelector('dialog[open]') && document.querySelector('#bsb-svg').textContent.includes('Umbenannt')"); ruhig(pg); pg.evaluate("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
             L.pruefe(all(abs(a - b) <= 2 for a, b in zip(vor, stand())), "nach einer Änderung im Dialog: Position gehalten", [vor, stand()])
         if teil("ringliste"):
             # C3 – Teilnehmerliste je Ring unter den Blättern, in beide Richtungen mit der Zeichnung verbunden
