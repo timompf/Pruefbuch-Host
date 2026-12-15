@@ -284,7 +284,7 @@ const frischFuer = b => { const V = new Set([...b.knoten, ...b.kanten].map(x => 
 /** Ringdaten neu einlesen (erneuter Import bzw. geänderte Ringliste): Verlauf und Teilnehmer der Ringe kommen neu aus der Ringliste; was am Bild von
  *  Hand geändert wurde, bleibt (Symbol, Bezeichnung, Abschnitt, Ein-/Ausgänge je Teilnehmer; Zentrale, Nummer und Kabel je Ring). Alles außerhalb
  *  der Ringe bleibt unberührt. → { bild, neu, weg } (Zahl neuer und entfallener Teilnehmer) */
-export function ringeNeuEinlesen(bild, teilnehmer) {
+export function ringeNeuEinlesen(bild, teilnehmer, netz) {
   const alt = kopie(bildUmstellen(bild)), R = ringlisteBilden(teilnehmer), frisch = frischFuer(alt);
   const key = k => [k.ring, k.rolle, k.adresse ?? '', k.mg ?? '', k.nr ?? ''].join('\u0001'), altK = new Map();
   for (const k of alt.knoten) if (k.ring && !altK.has(key(k))) altK.set(key(k), k);
@@ -301,6 +301,14 @@ export function ringeNeuEinlesen(bild, teilnehmer) {
       const id = wieder ? a0.id : frisch('t'); b.knoten.push({ id, ...kn }); ring.teilnehmer.push(id);
     }
     b.ringe.push(ring); ringLeitungNeu(b, ring, alt.kanten, frisch);
+  }
+  if (Array.isArray(netz)) {   // Netzteile an Modulen abgleichen: fehlende ergänzen, entfallene (Eintrag oder Verweis weg) entfernen; übrige Knoten bleiben, wie sie sind
+    const tnId = new Map(); for (const r of b.ringe) { const [zn, rn] = r.id.split('|'); for (const id of r.teilnehmer) { const k = b.knoten.find(q => q.id === id); for (const x of k?.stapel || [k]) if (x) tnId.set(modulRef(tnFeld(zn, rn), x.adresse), id); } }
+    const soll = []; for (const n of netz) { const an = n?.modul && tnId.get(String(n.modul)); if (an) soll.push({ an, name: n.ort || 'Netzteil', typ: [n.hersteller, n.typ].filter(Boolean).join(' ') }); }
+    const rest = [...soll], behalten = new Set();
+    for (const k of b.knoten) if (k.netzAn) { const i = rest.findIndex(q => q.an === k.netzAn && q.name === k.name); if (i >= 0) { rest.splice(i, 1); behalten.add(k.id); } }
+    b.knoten = b.knoten.filter(k => !k.netzAn || behalten.has(k.id));
+    for (const q of rest) { const id = frisch('n'); b.knoten.push({ id, name: q.name, rolle: 'versorgung', typ: q.typ, netzAn: q.an }); b.kanten.push({ id: frisch('k'), von: id, nach: q.an, kabel: KABEL.bus, text: '24 V', linie: 'durchgehend', farbe: '', art: 'versorgung' }); }
   }
   const da = new Set(b.knoten.map(k => k.id)); b.knoten = b.knoten.filter(k => !k.netzAn || da.has(k.netzAn));   // Netzteil eines entfallenen Moduls entfällt mit seiner Kante
   const da2 = new Set(b.knoten.map(k => k.id)); b.kanten = b.kanten.filter(k => k.ring || (da2.has(k.von) && da2.has(k.nach)));

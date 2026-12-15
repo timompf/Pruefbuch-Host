@@ -344,6 +344,9 @@ try:
             pg.fill("dialog[open] #f-ort", "NT Lager neu"); ok(pg); warte(pg, "!document.querySelector('dialog[open]')")
             N = {x["ort"]: x for x in eintraege(pg, pid, "netz")}
             L.pruefe(N.get("NT Lager neu", {}).get("modul") == "tn_1_1#97", "Bearbeiten behält das Feld modul", N)
+            speichere(pg, "pruefung", pid, {"tn_1_1": hol(pg, pid)["tn_1_1"] + [{**tn(5, "", "modul", "ohne Adresse"), "adresse": None}]})
+            pg.evaluate("document.querySelector('#ia-reiter [data-r=\"ringe\"]').click()"); pg.wait_for_selector("#ringliste"); pg.locator('#ringliste details[data-feld="tn_1_1"] summary').click()
+            L.pruefe(pg.locator('#ringliste [data-a="rlNetzteil"]').count() == 2, "kein „＋ Netzteil“ für ein Modul ohne Adresse", pg.locator('#ringliste [data-a="rlNetzteil"]').count())
             # Bestehendes Netzteil ohne modul bleibt ohne Verweis (Anlage a1 hat n1 „BMZ“)
             L.pruefe("modul" not in {k: v for k, v in hol(pg, "a1")["netz"][0].items() if v}, "Netzteil ohne modul bleibt ohne modul")
         L.pruefe(not pg.fehler, "keine Skriptfehler", pg.fehler)
