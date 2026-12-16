@@ -30,4 +30,6 @@ t(!q('schallmessung', { messpunkte: 0 }).ok && !q('steuermatrix', {}).ok && !q('
 t(D.neuerStand({ id: 'd1', vonHand: true, bloecke: [] }).vonHand === true && D.neuerStand({ id: 'd1', vonHand: true, bloecke: [] }, { neuErzeugt: { bloecke: [] } }).vonHand === undefined, 'neuer Stand mit übernommenem Inhalt bleibt „von Hand“ (Review Important 6)');
 { const n = D.neuerStand({ id: 'd1', art: 'blockschaltbild', bild: { knoten: [{ id: 'BMZ' }], kanten: [], ringe: [] }, bloecke: [] }), q = { id: 'd1', bild: { knoten: [{ id: 'BMZ' }] } }; const m = D.neuerStand(q); m.bild.knoten[0].id = 'x';
   t(n.bild?.knoten[0].id === 'BMZ' && q.bild.knoten[0].id === 'BMZ' && !('bild' in D.neuerStand({ id: 'd2' })), 'neuer Stand eines Blockschaltbilds behält das bearbeitbare Bild (Kopie)'); }
+{ const q = { id: 'd1', art: 'blockschaltbild', bild: { knoten: [{ id: 'FSD', pos: { blatt: 0, x: 300, y: 450 } }], kanten: [], ringe: [] }, bloecke: [] }, n = D.neuerStand(q);   // P5.2: feste Positionen gehen in den neuen Stand
+  t(JSON.stringify(n.bild.knoten[0].pos) === '{"blatt":0,"x":300,"y":450}' && n.bild.knoten[0] !== q.bild.knoten[0], 'neuer Stand kopiert knoten[].pos'); }
 console.log(`Dokumentstände: ${ok} bestanden, ${nok} fehlgeschlagen`); if (nok) process.exit(1);
