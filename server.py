@@ -755,7 +755,8 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None):
         # wie beim Lesen: nur Projektleiter mit uneingeschränkter Sicht (Abschluss 1.6.0) – sonst setzte ein Gerät, das den entschiedenen Fall nicht kennt,
         # ihn beim Import zurück; die Antwort nennt keinen Inhalt des Falls
         raise Fehler(403, "Klärungsfälle sind nur mit uneingeschränkter Sicht freigegeben.")
-    if V is not None and row and not row["weg"]:
+    # Sicht auch für gelöschte Datensätze prüfen (P1.2): sonst holte ein Konto mit eingeschränkter Sicht fremde gelöschte Einträge zurück
+    if V is not None and row:
         ziel = rid if art == "anlage" else row["anlage"]
         if art in ("kunde", "objekt"):
             ob, ku = sicht_filter(d, V, ich)
@@ -765,6 +766,16 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None):
             raise Fehler(403, "Diese Anlage ist für dich nicht freigegeben.")
         if art == "auftrag" and not nur_vo and not auftrag_anlagen(json.loads(row["d"])) <= V:
             raise Fehler(403, "Der Auftrag umfasst eine Anlage, die für dich nicht freigegeben ist.")
+    if row and row["weg"] and not weg and felder:
+        # Wiederbeleben (P1.2): nur ausdrücklich (Kennzeichen neben den Feldern) und mit dem Recht, diese Art zu löschen –
+        # ohne die Sonderregel „laufende Prüfung verwerfen“. Abgelehnte Felder hebt der Aufrufer in `konflikte` auf (extra „ablegen“).
+        if aend.get("wiederherstellen") is not True:
+            z = str(row["zeit"] or "")[:10]
+            datum = ".".join(reversed(z.split("-"))) if z else "?"
+            raise Fehler(409, "Dieser Eintrag wurde inzwischen gelöscht (am %s von %s). Deine Änderung wurde nicht übernommen; "
+                              "sie ist unter Einstellungen › Konflikte aufgehoben." % (datum, row["von"] or "?"), {"ablegen": True})
+        if stufe < LOESCHEN.get(art, SCHREIBEN[art]):
+            raise Fehler(403, "Wiederherstellen ist für dich nicht freigegeben.", {"ablegen": True})
     if V is not None and not weg:
         if art not in ("anlage", "objekt", "kunde", "einstellung", "wiki", "wikivorschlag", "person") and felder.get("anlage") and felder["anlage"] not in V:
             raise Fehler(403, "Diese Anlage ist für dich nicht freigegeben.")   # neuer Eintrag oder Umhängen an eine fremde Anlage
@@ -884,6 +895,22 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None):
     if cfg.get("geraet"):
         K.merken(d, aend)          # gekoppeltes Gerät: dieselbe Änderung später dem Server vorlegen
     return {"id": rid, "v": seq, "d": dd, "weg": weg, "konflikt": konflikt}
+
+
+def konflikt_ablegen(d, a, e, von, ohne_datensatz=False):
+    """Felder einer abgelehnten Änderung als Konflikt aufheben (verworfen = Wert des Geräts, behalten = Stand des Servers), damit nichts verloren geht.
+    Ohne gespeicherten Datensatz nur mit ohne_datensatz (gekoppeltes Gerät). e = der Fehler (nur zur Nachvollziehbarkeit im Aufruf)."""
+    if not (isinstance(a, dict) and isinstance(a.get("felder"), dict) and isinstance(a.get("id"), str) and ID_OK.match(a["id"])):
+        return
+    alt = d.execute("SELECT d FROM daten WHERE id=?", (a["id"],)).fetchone()
+    if not alt and not ohne_datensatz:
+        return
+    dd = _json(alt["d"], {}) if alt else {}
+    felder = dict(a["felder"], **({"weg": True} if a.get("weg") else {}))
+    for k, v in list(felder.items())[:200]:
+        if FELD_OK.match(str(k)) and k not in REV_FELDER and k != "protokoll" and dd.get(k) != v:
+            d.execute("INSERT INTO konflikte(datensatz,art,feld,verworfen,behalten,von,zeit) VALUES(?,?,?,?,?,?,?)",
+                      (a["id"], a.get("art"), k, json.dumps(v, ensure_ascii=False)[:200000], json.dumps(dd.get(k), ensure_ascii=False)[:200000], von, jetzt()))
 
 
 class Fehler(Exception):
@@ -1608,18 +1635,12 @@ class Handler(BaseHTTPRequestHandler):
                         # Revision und Abgleich: Hat ein Gerät an einem Protokoll weitergearbeitet, das am Server inzwischen abgeschlossen ist
                         # (oder umgekehrt), bleibt der Stand des Servers; die Fassung des Geräts wird als Konflikt aufgehoben statt verworfen.
                         # Seit 1.5.2 gilt das für jede abgelehnte Änderung eines gekoppelten Geräts (z. B. Rechte inzwischen geändert): nichts geht verloren.
+                        # Seit P1.2 (15.12.2026) ebenso jede Änderung an einem inzwischen gelöschten Datensatz (Fehler mit extra „ablegen“).
                         protokoll_konflikt = e.code == 409 and isinstance(a, dict) and a.get("art") in ("pruefung", "einsatz")
                         vom_hub = bool(ich.get("hub")) and e.code in (403, 409, 422)      # eigener Name: „geraet“ ist der Umfang des sendenden Geräts (gilt für das ganze Paket)
-                        if (protokoll_konflikt or vom_hub) and isinstance(a, dict) and isinstance(a.get("felder"), dict) and isinstance(a.get("id"), str) and ID_OK.match(a["id"]):
-                            alt = d.execute("SELECT d FROM daten WHERE id=?", (a["id"],)).fetchone()
-                            if alt or vom_hub:
-                                dd = _json(alt["d"], {}) if alt else {}
-                                von = ich["name"] if not vom_hub else ("%s · %s (nicht übernommen: %s)" % (ich["name"], ich.get("hub_name") or "Gerät", e.text))[:300]
-                                felder = dict(a["felder"], **({"weg": True} if a.get("weg") else {}))
-                                for k, v in list(felder.items())[:200]:
-                                    if FELD_OK.match(str(k)) and k not in REV_FELDER and k != "protokoll" and dd.get(k) != v:
-                                        d.execute("INSERT INTO konflikte(datensatz,art,feld,verworfen,behalten,von,zeit) VALUES(?,?,?,?,?,?,?)",
-                                                  (a["id"], a.get("art"), k, json.dumps(v, ensure_ascii=False)[:200000], json.dumps(dd.get(k), ensure_ascii=False)[:200000], von, jetzt()))
+                        if protokoll_konflikt or vom_hub or e.extra.get("ablegen"):
+                            von = ich["name"] if not vom_hub else ("%s · %s (nicht übernommen: %s)" % (ich["name"], ich.get("hub_name") or "Gerät", e.text))[:300]
+                            konflikt_ablegen(d, a, e, von, ohne_datensatz=vom_hub)
                 d.execute("COMMIT")
             except Exception:
                 d.execute("ROLLBACK")
@@ -2195,7 +2216,10 @@ class Handler(BaseHTTPRequestHandler):
                         zusammenfuehren(d, wer, a_, ich)
                         erg += 1
                     except Fehler as e:
-                        fehler.append({"id": a_.get("id") if isinstance(a_, dict) else None, "fehler": e.text})
+                        fehler.append({"id": a_.get("id") if isinstance(a_, dict) else None, "code": e.code, "fehler": e.text})
+                        protokoll_konflikt = e.code == 409 and isinstance(a_, dict) and a_.get("art") in ("pruefung", "einsatz")
+                        if protokoll_konflikt or e.extra.get("ablegen"):
+                            konflikt_ablegen(d, a_, e, wer)       # wie beim Abgleich: abgelehnte Felder unter Einstellungen › Konflikte (P1.2)
                 d.execute("COMMIT")
             except Exception:
                 d.execute("ROLLBACK")
