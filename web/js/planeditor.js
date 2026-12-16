@@ -220,12 +220,24 @@ function binden(planId, ed) {
   svg.addEventListener('pointercancel', e => { ende(e); zieh = null; schieb = null; });
   svg.addEventListener('pointerup', e => {
     if (ende(e)) return;
-    if (zieh) { const id = zieh.dataset.marker, p = pos(e); const g = zieh; zieh = null; if (bewegt) { const m = hol(id); speichere('marker', id, P.verschieben(m, p.x, p.y)); return; } markerDetails(g.dataset.marker); return; }
+    if (zieh) { const id = zieh.dataset.marker, p = pos(e); const g = zieh; zieh = null; if (bewegt) { const m = hol(id); speichere('marker', id, P.verschieben(m, p.x, p.y)); return; } ZUSTAND.letzter = g.dataset.marker; markerDetails(g.dataset.marker); return; }
     const s0 = schieb; schieb = null; if (s0?.bewegt) return;
-    if (e.target.closest('[data-marker]')) { markerDetails(e.target.closest('[data-marker]').dataset.marker); return; }
+    if (e.target.closest('[data-marker]')) { ZUSTAND.letzter = e.target.closest('[data-marker]').dataset.marker; markerDetails(e.target.closest('[data-marker]').dataset.marker); return; }
     if (ed && ZUSTAND.setzen) { const p = pos(e); markerNeu(planId, p.x, p.y); }
   });
 }
+/** Entf / Rücktaste im Plan-Editor (Liste 15.12.2026): mehrere gewählte Marker → „Auswahl entfernen“, genau ein gewählter oder zuletzt
+ *  angetippter Marker → Rückfrage „Marker entfernen?“; nicht in Eingabefeldern und Fenstern, ohne Schreibrecht gibt es die Schaltflächen nicht */
+if (typeof document !== 'undefined') document.addEventListener('keydown', e => {
+  if ((e.key !== 'Delete' && e.key !== 'Backspace') || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || e.defaultPrevented) return;
+  if (!$('#pl-flaeche') || !$('#pl-geraete [data-a="plGSelWeg"]') || document.querySelector('dialog[open], .kontextmenue') || e.target?.closest?.('input, textarea, select, [contenteditable=""], [contenteditable="true"]')) return;
+  const sel = $$('#pl-geraete tbody tr.gewaehlt');
+  if (sel.length > 1) { const b = $('#pl-geraete [data-a="plGSelWeg"]'); if (b && !b.disabled) { e.preventDefault(); b.click(); } return; }
+  if (sel.length === 1) { const b = sel[0].querySelector('[data-a="plGWeg"]'); if (b) { e.preventDefault(); b.click(); } return; }
+  const id = ZUSTAND.letzter, m = id && hol(id); if (!m || m.weg || !$(`#pl-svg [data-marker="${CSS.escape(id)}"]`)) return;
+  e.preventDefault();
+  frage('Marker entfernen', `Marker ${m.ref || m.nr || m.typ || ''} vom Plan entfernen?`, 'Entfernen').then(ja => { if (ja) { loesche(id); ZUSTAND.letzter = ''; UI.neuZeichnen(); } });
+});
 async function markerNeu(planId, x, y) {
   const p = hol(planId), ML = KONTEXT.melder(p.anlage), ebene = ZUSTAND.ebene, art = P.artVon(p, ebene) || ebene, eb = P.ebenenVon(p).find(e => e.id === ebene) || {};
   const AU = art === 'aufgabe' ? liste('aufgabe', x => !x.weg && !x.erledigt && (x.anlage === p.anlage || (p.objekt && hol(x.anlage)?.objekt === p.objekt)) && (!eb.vorgang || x.vorgang === eb.vorgang)) : [];

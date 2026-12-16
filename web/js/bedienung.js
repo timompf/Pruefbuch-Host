@@ -16,7 +16,7 @@ export function tasten(ansicht = {}) {
     { taste: 'Umschalt + Klick', text: 'alle Melder vom zuletzt angeklickten bis zu diesem auf dessen Stand (geprüft oder offen)' }, { taste: 'Menütaste / Umschalt + F10', text: 'Menü des Melders oder der Gruppe' });
   if (ansicht.liste) T.push({ taste: 'Umschalt + Klick', text: 'einen Bereich von Häkchen wählen' }, { taste: 'Strg + A', text: 'alle Zeilen der Liste wählen' }, { taste: 'Entf', text: 'die Auswahl entfernen (mit Rückfrage)' });
   if (ansicht.tabelle) T.push({ taste: '↑ / ↓', text: 'in Tabellen mit Eingabefeldern in die Zeile darüber bzw. darunter' });
-  if (ansicht.plan) T.push({ taste: '＋ / − / 0', text: 'Plan vergrößern, verkleinern, einpassen' }, { taste: 'Pfeiltasten', text: 'Ausschnitt des Plans verschieben' }, { taste: 'M', text: '„Marker setzen“ ein- oder ausschalten' });
+  if (ansicht.plan) T.push({ taste: '＋ / − / 0', text: 'Plan vergrößern, verkleinern, einpassen' }, { taste: 'Pfeiltasten', text: 'Ausschnitt des Plans verschieben' }, { taste: 'M', text: '„Marker setzen“ ein- oder ausschalten' }, { taste: 'Entf / Rücktaste', text: 'den gewählten bzw. zuletzt angetippten Marker entfernen (mit Rückfrage)' });
   if (ansicht.bsb) T.push({ taste: '＋ / − / 0', text: 'Blockschaltbild vergrößern, verkleinern, einpassen' }, { taste: 'Pfeiltasten', text: 'Ausschnitt des Blockschaltbilds verschieben' });
   const gesehen = new Set(); return T.filter(t => { const k = t.taste + '|' + t.text; if (gesehen.has(k)) return false; gesehen.add(k); return true; });
 }
@@ -63,7 +63,7 @@ if (typeof document !== 'undefined') {
     if (k === '?') { e.preventDefault(); hilfe(); return; }
     if (k === '/') { const f = qq('#mx-text, input[type=search], #mg-von').find(sichtbar); if (f) { e.preventDefault(); f.focus(); f.select?.(); } return; }
     if (k === 'Escape') { if (klick('#pl-geraete [data-a="plGKeine"], #mg-auswahl [data-a="mgKeine"]')) e.preventDefault(); return; }
-    if (k === 'Delete') { if (klick('#pl-geraete [data-a="plGSelWeg"], #mg-auswahl [data-w="weg"]')) e.preventDefault(); return; }
+    if (k === 'Delete') { if (q('#pl-flaeche')) return; if (klick('#pl-geraete [data-a="plGSelWeg"], #mg-auswahl [data-w="weg"]')) e.preventDefault(); return; }
     const plan = q('#pl-flaeche'), bsb = q('#bsb-svg'), fl = plan || bsb;
     if (!fl) return;
     const zoom = plan ? '[data-a="plZoom"]' : '[data-a="bsbZoom"]';
