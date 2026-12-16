@@ -64,6 +64,17 @@ for (const id of HERSTELLER) { const a = nach.get(id); if (!a) continue;
 for (const id of ['bedienung-import-esser', 'bedienung-import-hekatron', 'bedienung-import-hertek', 'bedienung-import-notifier-nf'])
   t(/laut Importanleitung eines Drittanbieters \(7systems\/BMAcloud, Stand 20\d\d\)/.test(nach.get(id)?.inhalt || '') && /mit der eigenen Softwareversion prüfen/.test(nach.get(id)?.inhalt || ''), `${id}: Drittanbieter-Schritte gekennzeichnet`);
 
+// P3.2: Tabulator-Fassungen, hilfreiche Meldung, Kundenliste auch .txt, .mdb im Ereignisspeicher-Dialog
+const inh = id => nach.get(id)?.inhalt || '';
+t(/Kundenliste[\s\S]*`\.txt`/.test(inh('bedienung-import').split('## Kundenliste')[1] || ''), 'Überblick › Kundenliste nennt auch .txt');
+t(/Tabulator/.test(inh('bedienung-import-hekatron').split('## Was das Servicebuch daraus liest')[1]?.split('**Meldergruppen-Export')[0] || ''), 'Hekatron: Teilnehmerdaten auch mit Tabulator');
+t(/Tabulator/.test(inh('bedienung-import-hertek')), 'Hertek: Teilnehmer auch mit Tabulator');
+t(inh('bedienung-import-hekatron').includes('„Hekatron-Meldergruppenexport: Spalten bitte prüfen“'), 'Hekatron: Hinweis zum Meldergruppenexport');
+for (const [id, wort] of [['bedienung-import-hekatron', 'Die Datei sieht nach Hekatron aus'], ['bedienung-import-hertek', 'Die Datei sieht nach Hertek aus'], ['bedienung-import-esser', 'Die Datei sieht nach Esser aus']])
+  t(new RegExp(`\\*\\*Meldung:\\*\\* „${wort}`).test(inh(id)), `${id}: Meldung „${wort} …“ zitiert`);
+t(/Anleitung: Wiki › Anlagendaten importieren/.test(inh('bedienung-import')), 'Überblick erklärt den Verweis in der Meldung');
+t(/\.mdb/.test(inh('bedienung-import').split('## Ereignisspeicher')[1]?.split('## Kundenliste')[0] || ''), 'Überblick › Ereignisspeicher: .mdb gehört in den Melder-Import');
+
 // Meldungen des Programms stehen wörtlich im Code (Format im Artikel: **Meldung:** „…“ – **Abhilfe:** …)
 const QUELLEN = ['web/js/importe.js', 'web/js/word.js', 'web/js/speicher.js', 'web/js/kundenimport.js', 'lib/importe.py', 'lib/mdb.py', 'server.py'].map(f => readFileSync(path.join(BASIS, f), 'utf8')).join('\n');
 const meldungen = A.filter(a => TITEL[a.id]).flatMap(a => [...a.inhalt.matchAll(/\*\*Meldung:\*\* „(.+?)“ – \*\*Abhilfe:\*\*/g)].map(m => [a.id, m[1]]));
