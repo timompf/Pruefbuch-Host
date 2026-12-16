@@ -887,7 +887,7 @@ def mangel_doppelt_beim_eintreffen(d, rid, felder):
     s = _mangel_schluessel(felder)
     if not s:
         return felder
-    for r in d.execute("SELECT id,d FROM daten WHERE art='mangel' AND weg=0 AND id<>? ORDER BY v", (rid,)):
+    for r in d.execute("SELECT id,d FROM daten WHERE art='mangel' AND weg=0 AND anlage=? AND id<>? ORDER BY v", (felder.get("anlage") or "", rid)):
         m = _json(r["d"], {})
         if not m.get("doppelt") and _mangel_schluessel(m) == s:
             return dict(felder, doppelt=r["id"], status=DOPPELT)
@@ -916,10 +916,9 @@ def maengel_doppelt_nachtragen(d, art, rid, p, wer):
 def abschluss_als_revision(d, art, rid, alt, felder, ich, wer):
     """Zweiten Abschluss als Revision rev_nr + 1 einarbeiten (Spec P4 „Ablauf am Server“). → (felder, vom_server, nr) bzw. (felder, set(), None),
     wenn die Zusammenführung nichts Neues ergibt (z. B. derselbe Abschluss noch einmal gesendet: dann nichts schreiben, kein 409).
-    vom_server: alle Felder, die die Zusammenführung bestimmt (keine Konflikte je Feld – abweichende Werte legt sie selbst ab); Felder je Eintrag
-    (vo_*, no_*, el_*, ez_*) laufen weiter über den normalen Abgleich."""
+    vom_server: nur die Felder, die R2 selbst zusammenführt (abweichende Werte legt sie selbst ab), dazu Revision, status, protokoll_neu; alle
+    übrigen (bem, arbeiten, unterschriften, vo_* …) laufen durch den normalen Abgleich je Feld (Fix-Runde 1)."""
     zus, konfl, kurz = R2.abschluesse_zusammenfuehren(alt, felder)
-    je_eintrag = lambda k: re.match(r"^(vo|no|el|ez)_", k) is not None
     ohne_pos = lambda x: {n: ({kk: vv for kk, vv in e.items() if kk != "pos"} if isinstance(e, dict) else e) for n, e in x.items()} if isinstance(x, dict) else x
     konfl = [c for c in konfl if ohne_pos(c[1]) != ohne_pos(c[2])]      # nur die Reihenfolge (pos, neu durchgezählt) verschieden: kein Konflikt
     neu = {k for k, v in zus.items() if k not in R2.VOM_GERAET and alt.get(k) != v}
@@ -941,7 +940,11 @@ def abschluss_als_revision(d, art, rid, alt, felder, ich, wer):
                   (rid, art, feld, json.dumps(verworfen, ensure_ascii=False), json.dumps(behalten, ensure_ascii=False), ZUSAMMEN_VON, jetzt()))
     zus = dict(zus, status="abgeschlossen", rev_nr=nr, rev_log=log_, rev_alt=alte, protokoll_neu=True)
     maengel_doppelt_nachtragen(d, art, rid, alt, wer)
-    return zus, {k for k in zus if not je_eintrag(k)}, nr
+    # vom Server bestimmt sind nur die Felder, die R2 selbst zusammenführt, dazu Revision, status, protokoll_neu; alle übrigen (bem, arbeiten,
+    # unterschriften, kette, vo_* …) laufen durch den normalen Abgleich: wurde das Feld seit der Basis geändert und ist es verschieden → Konflikt
+    r2 = lambda k: (R2._mg_feld(k) or k in R2.JE_SCHLUESSEL or k.startswith("i_") or k in ("tage", "techniker", "neueMaengel", "kette_vermerk")
+                    or k in R2.SPAETER)
+    return zus, {k for k in zus if r2(k)} | {"status", "protokoll_neu", "rev_nr", "rev_log", "rev_alt"}, nr
 
 
 def zusammenfuehren(d, wer, aend, ich, geraet=None):
@@ -1077,7 +1080,12 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None):
         if not weg and "rev" not in vom_server and zweiter_abschluss(art, alt_z, roh_felder, json.loads(row["fv"] or "{}"), basis, aend.get("zweiterAbschluss")):
             # zweiter Abschluss (P4.2): Revision mit den Ergebnissen beider Geräte statt 409 (storno_pruefen unten wird übersprungen)
             felder, vom_server, zusammen = abschluss_als_revision(d, art, rid, alt_z, felder, ich, wer)
-            zusammen = zusammen or 0
+            if not zusammen:
+                # nichts Neues (z. B. derselbe Abschluss noch einmal): nichts schreiben, kein 409; ein gekoppeltes Gerät reicht die Änderung mit
+                # Kennzeichen weiter, damit auch der Server sie als zweiten Abschluss erkennt (sonst storno_pruefen → 409, Scheinkonflikte)
+                if cfg.get("geraet"):
+                    K.merken(d, dict(aend, zweiterAbschluss=True))
+                return {"id": rid, "v": row["v"], "d": alt_z, "weg": bool(row["weg"]), "konflikt": []}
     if art == "mangel" and not row and not weg:
         felder = mangel_doppelt_beim_eintreffen(d, rid, felder)      # doppelter Mangel aus zwei Abschlüssen (Festlegung 3)
     if art == "auftrag" and not weg and felder.get("nummer") and (felder.get("intern") or (row and json.loads(row["d"]).get("intern") and "intern" not in felder)):
@@ -1167,7 +1175,7 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None):
     if cfg.get("geraet"):
         # gekoppeltes Gerät: dieselbe Änderung später dem Server vorlegen (je Id geführte Listen zusammengeführt, siehe weiter_lb)
         weiter = dict(aend, felder=dict(aend.get("felder") or {}, **{k: dd.get(k) for k in weiter_lb}), listenBasis=weiter_lb) if weiter_lb else aend
-        if zusammen:
+        if zusammen is not None:
             # hier erkannt (das Gerät kennt den Abschluss schon, die Oberfläche nicht): der Server erkennt es am Kennzeichen, nicht an der Basis
             weiter = dict(weiter, zweiterAbschluss=True)
         K.merken(d, weiter)

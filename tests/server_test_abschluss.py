@@ -79,12 +79,16 @@ try:
     pruefe(p.get("tage") == ["2026-12-10", "2026-12-11"] and p.get("abgeschlossen") == "2026-12-11 09:00", "tage vereinigt, spätere Abschlusszeit", [p.get("tage"), p.get("abgeschlossen")])
     pruefe(p.get("unterschriften", {}).get("techniker", {}).get("sid") == "s2", "Unterschrift des zweiten Geräts gilt")
     pruefe(p.get("kette_vermerk", {}).get("art") == "zusammengeführt", "Vermerk zur Prüfkette", p.get("kette_vermerk"))
-    pruefe(not konflikte(U, "p1"), "ohne abweichende Werte keine Konflikte (auch keine Scheinkonflikte je Feld)", konflikte(U, "p1"))
+    k = konflikte(U, "p1")
+    pruefe([z["feld"] for z in k] == ["unterschriften"] and json.loads(k[0]["verworfen"])["techniker"]["sid"] == "s1",
+           "nur die Unterschrift des ersten Abschlusses als Konflikt (normaler Abgleich), keine Scheinkonflikte der zusammengeführten Felder", k)
     # derselbe Abschluss noch einmal (Wiederholung nach verlorener Antwort): keine weitere Revision
+    v_vor = hol(U, A, "p1")["v"]
     x = sync(U, P, abschluss("p1", v0, m_3={"1": melder("2026-12-10T11:00:00")}, tage=["2026-12-11"], abgeschlossen="2026-12-11 09:00",
                              unterschriften={"techniker": SIG("s2")}, protokoll="<p>R01 von A</p>"))
     p = hol(U, A, "p1")["d"]
     pruefe(p.get("rev_nr") == 2 and len(p.get("rev_alt") or []) == 1, "wiederholt gesendeter Abschluss ohne neue Werte: keine dritte Fassung", [x, p.get("rev_nr")])
+    pruefe(hol(U, A, "p1")["v"] == v_vor, "… und kein neuer Stand (nichts geschrieben)", [v_vor, hol(U, A, "p1")["v"]])
     x = sync(U, T, abschluss("p1", v0, m_1={"1": melder("2026-12-10T10:00:00")}, tage=["2026-12-10"], abgeschlossen="2026-12-10 10:05",
                              unterschriften={"techniker": SIG("s1")}, protokoll="<p>R01 von A</p>"))
     p = hol(U, A, "p1")["d"]
@@ -176,6 +180,30 @@ try:
     mx, my = hol(U, A, "mX")["d"], hol(U, A, "mY")["d"]
     pruefe(not mx.get("doppelt") and my.get("doppelt") == "mX" and my.get("status") == "erledigt (doppelt)", "beim Zusammenführen nachträglich markiert", [mx, my])
 
+    # ---------------- einfache Felder (Fix-Runde 1): normaler Abgleich – abweichender Wert des ersten Abschlusses als Konflikt
+    v0 = anlegen(U, T, "p13")
+    sync(U, T, abschluss("p13", v0, m_1={"1": melder("2026-12-10T10:00:00")}, bem="Bemerkung A"))
+    x = sync(U, P, abschluss("p13", v0, m_3={"1": melder("2026-12-10T11:00:00")}, bem="Bemerkung B"))
+    p, k = hol(U, A, "p13")["d"], konflikte(U, "p13")
+    pruefe(p.get("rev_nr") == 2 and len(k) == 1 and k[0]["feld"] == "bem" and json.loads(k[0]["verworfen"]) == "Bemerkung A" and json.loads(k[0]["behalten"]) == "Bemerkung B"
+           and k[0]["von"] == "Paula Projekt", "bem verschieden: genau ein Konflikt, Wert des ersten Abschlusses nachvollziehbar", [p.get("bem"), k])
+    v0 = anlegen(U, T, "e2", "einsatz")
+    sync(U, T, abschluss("e2", v0, "einsatz", arbeiten="Akku getauscht"))
+    x = sync(U, P, abschluss("e2", v0, "einsatz", arbeiten="Akku getauscht, Ladespannung gemessen", tage=["2026-12-11"]))
+    e, k = hol(U, A, "e2")["d"], konflikte(U, "e2")
+    pruefe(e.get("rev_nr") == 2 and len(k) == 1 and k[0]["feld"] == "arbeiten" and json.loads(k[0]["verworfen"]) == "Akku getauscht",
+           "Einsatz: arbeiten verschieden → genau ein Konflikt", [e.get("arbeiten"), k])
+
+    # ---------------- Konto ohne die Tätigkeit: 403, Felder in den Konflikten (Fix-Runde 1)
+    v0 = anlegen(U, T, "p12")
+    sync(U, T, abschluss("p12", v0, m_1={"1": melder("2026-12-10T10:00:00")}))
+    s, _ = req(U.host, "/api/benutzer/%s" % U.id["paula"], {"rechte": {"taetig": ["instandsetzung"], "taetigV": 2}}, A, "PUT")
+    x = sync(U, P, abschluss("p12", v0, m_3={"1": melder("2026-12-10T11:00:00")}))
+    p = hol(U, A, "p12")["d"]
+    pruefe(s == 200 and x["fehler"] and x["fehler"][0]["code"] == 403 and not p.get("rev_nr") and "m_3" not in p
+           and any(z["feld"] == "m_3" for z in konflikte(U, "p12")), "ohne Tätigkeit „Wartung“: 403, Ergebnisse in den Konflikten", [x, p.get("rev_nr")])
+    req(U.host, "/api/benutzer/%s" % U.id["paula"], {"rechte": {}}, A, "PUT")
+
     # ---------------- Abgleichsdatei: derselbe Ablauf
     v0 = anlegen(U, T, "p8")
     sync(U, T, abschluss("p8", v0, m_1={"1": melder("2026-12-10T10:00:00")}, protokoll="<p>R01</p>"))
@@ -215,6 +243,13 @@ try:
     pruefe(not x["fehler"] and x["ergebnisse"][0].get("revision_zusammen") == 2, "Gerät: Revision schon lokal", x)
     pruefe(warte(lambda: hol(U, U.A, "p10")["d"].get("rev_nr") == 2 and "m_8" in hol(U, U.A, "p10")["d"], 60), "… und am Server ebenso", hol(U, U.A, "p10")["d"])
     pruefe(not konflikte(U, "p10"), "… ohne abgelegte Konflikte", konflikte(U, "p10"))
+    # derselbe Abschluss noch einmal (Wiederholung ohne Neues, Fix-Runde 1): am Gerät nichts Neues, am Server kein 409, keine Konflikte
+    ab0 = int(U.meta("g1", "hub_abgelehnt") or 0)
+    x = sync(U, GT, abschluss("p10", vg, m_8={"1": melder("2026-12-10T11:00:00")}), basis_url=U.url("g1"))
+    pruefe(not x["fehler"], "Wiederholung am Gerät angenommen", x)
+    pruefe(warte(lambda: req(U.url("g1"), "/geraet/status")[1]["offen"] == 0, 30), "Wiederholung gesendet")
+    pruefe(int(U.meta("g1", "hub_abgelehnt") or 0) == ab0 and not konflikte(U, "p10") and hol(U, U.A, "p10")["d"].get("rev_nr") == 2,
+           "Wiederholung: kein 409, keine Konflikte, keine dritte Fassung", [U.meta("g1", "hub_abgelehnt"), konflikte(U, "p10")])
 finally:
     U.ende()
 
