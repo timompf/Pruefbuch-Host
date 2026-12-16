@@ -197,16 +197,51 @@ export function gegenueberstellung(vorschlag, vorhandene, tn) {
 }
 
 /** „Zu bestehender Gruppe“ ergänzt nur: tnk vereinigt (vorhandene zuerst); mit anzOrte anz = max(anz, Mitglieder nach Vereinigung) und fehlende Orte angehängt.
- *  gruppe, art, bem, bed, durch, anschluss, kontakt bleiben unverändert; das Original wird nicht verändert. */
+ *  gruppe, art, bem, bed, durch, anschluss, kontakt bleiben unverändert; das Original wird nicht verändert.
+ *  P2.3: dieselbe Regel wie ergaenzungAnwenden (Ergänzung { tnk, orte?, anz? } aus den Mitgliedern des Vorschlags). */
 export function zuordnenAnwenden(gruppe, vorschlagGruppe, tn, { anzOrte = false } = {}) {
   const alle = nurObjekte(tn), keys = schluessel(alle), nach = new Map(keys.map((k, i) => [k, alle[i]]));
   const neu = (vorschlagGruppe?.mitglieder || []).map(String).filter(k => nach.has(k));
   if (!neu.length) return { ...gruppe };
-  const tnk = [...new Set([...tnkListe(gruppe), ...neu])], out = { ...gruppe, tnk: tnk.join('\n') };
-  if (anzOrte) {
-    const text = Array.isArray(gruppe?.orte) ? gruppe.orte.join('\n') : String(gruppe?.orte ?? ''), da = new Set(zeilen(text).map(o => o.toLowerCase())), neuO = [];
-    for (const k of neu) { const o = ortVon(nach.get(k)); if (o && !da.has(o.toLowerCase())) { da.add(o.toLowerCase()); neuO.push(o); } }
-    out.anz = Math.max(Number(gruppe?.anz) || 0, tnk.length); out.orte = [text, ...neuO].filter((x, i) => i ? true : x !== '').join('\n');
+  return ergaenzungAnwenden(gruppe, { tnk: neu.join('\n'), ...(anzOrte ? { anz: 0, orte: neu.map(k => ortVon(nach.get(k))).filter(Boolean).join('\n') } : {}) });
+}
+const ortText = o => Array.isArray(o) ? o.join('\n') : String(o ?? '');
+/** P2.3 (Spec P2, Speicherung je Ort): Ergänzung { tnk, anz?, orte? } auf eine Gruppe anwenden – tnk vereinigt (vorhandene zuerst);
+ *  nur wenn anz oder orte angegeben sind: fehlende Orte angehängt (vorhandener Text bleibt im Wortlaut), anz = max(anz, ez.anz, Mitglieder nach Vereinigung).
+ *  Für ez_steuer_<id> an der Prüfung (Bestandsgruppe in der IBN) und beim Abschluss (listenUebernahme). Original bleibt unverändert. */
+export function ergaenzungAnwenden(gruppe, ez) {
+  const neu = tnkListe(ez), mitAO = !!ez && typeof ez === 'object' && ('anz' in ez || 'orte' in ez);
+  if (!neu.length && !mitAO) return { ...gruppe };
+  const tnk = [...new Set([...tnkListe(gruppe), ...neu])], out = { ...gruppe, ...(tnk.length ? { tnk: tnk.join('\n') } : {}) };
+  if (mitAO) {
+    const text = ortText(gruppe?.orte), da = new Set(zeilen(text).map(o => o.toLowerCase())), neuO = [];
+    for (const o of zeilen(ez.orte)) if (!da.has(o.toLowerCase())) { da.add(o.toLowerCase()); neuO.push(o); }
+    out.anz = Math.max(Number(gruppe?.anz) || 0, Number(ez.anz) || 0, tnk.length); out.orte = [text, ...neuO].filter((x, i) => i ? true : x !== '').join('\n');
   }
   return out;
+}
+/** P2.3: Ergänzung zwischen einer Gruppe (basis) und ihrer ergänzten Fassung (neu, z. B. aus zuordnenAnwenden) → { tnk, anz?, orte? } nur mit dem Hinzugekommenen
+ *  (anz und orte nur, wenn sie sich geändert haben); null, wenn nichts hinzukam. */
+export function ergaenzungAus(basis, neu) {
+  const alt = new Set(tnkListe(basis)), tnk = tnkListe(neu).filter(k => !alt.has(k)), out = {};
+  if (tnk.length) out.tnk = tnk.join('\n');
+  if (ortText(neu?.orte) !== ortText(basis?.orte) || (Number(neu?.anz) || 0) !== (Number(basis?.anz) || 0)) {
+    const da = new Set(zeilen(basis?.orte).map(o => o.toLowerCase()));
+    out.anz = Number(neu?.anz) || 0; out.orte = zeilen(neu?.orte).filter(o => !da.has(o.toLowerCase())).join('\n');
+  }
+  return Object.keys(out).length ? out : null;
+}
+/** P2.3: wirksame Zuordnung der Karte – gespeicherte Wahl (sgv.zuordnung) je Vorschlag, sonst die Vorbelegung aus gegenueberstellung;
+ *  eine Wahl „zu“ mit einem Ziel, das es nicht mehr gibt, fällt auf die Vorbelegung zurück. nurAnlage: vorhandene Gruppen ohne Import-Mitglied (tnk)
+ *  und ohne Zuordnung. → { zuordnung: [{ vid, wahl, ziel?, grund, wert }], nurAnlage: [id] } */
+export function zuordnungWirksam(vorschlag, vorhandene, tn, gespeichert) {
+  const V = nurObjekte(vorschlag), H = nurObjekte(vorhandene).filter(h => h.id != null && s(h.id) !== ''), ids = new Set(H.map(h => String(h.id)));
+  const vor = gegenueberstellung(V, H, tn), G = new Map(nurObjekte(gespeichert).map(z => [String(z.vid), z]));
+  const zuordnung = vor.zuordnung.map(d => {
+    const g = G.get(String(d.vid)); if (!g || !['neu', 'zu', 'ignorieren'].includes(g.wahl) || (g.wahl === 'zu' && !ids.has(String(g.ziel)))) return d;
+    if (g.wahl === d.wahl && (g.wahl !== 'zu' || String(g.ziel) === d.ziel)) return d;
+    return { vid: d.vid, wahl: g.wahl, ...(g.wahl === 'zu' ? { ziel: String(g.ziel) } : {}), grund: 'gewählt', wert: d.wert };
+  });
+  const M = new Set(V.flatMap(v => (v.mitglieder || []).map(String))), ziele = new Set(zuordnung.filter(z => z.wahl === 'zu').map(z => z.ziel));
+  return { zuordnung, nurAnlage: H.map(h => String(h.id)).filter(id => !ziele.has(id) && !tnkListe(H.find(h => String(h.id) === id)).some(k => M.has(k))) };
 }

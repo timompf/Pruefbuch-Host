@@ -188,4 +188,31 @@ t(gv.length === 1 && gv[0].akkutyp === 'A' && /B/.test(gv[0].bem), 'weitere Akku
   t(g2.zuordnung.length === 2 && g2.zuordnung.every(z => z.ziel === 'h1') && g2.nurAnlage.length === 0, 'zwei Vorschläge, dasselbe Ziel', g2);
   const v2z = S.zuordnenAnwenden(S.zuordnenAnwenden(hand, zwei[0], T, {}), zwei[1], T, {});
   t(v2z.tnk === 'Z1|1|1\nZ1|1|2', 'zwei Vorschläge in dieselbe Gruppe: Mitglieder vereinigt', v2z); }
+// P2.3: Ergänzung einer Bestandsgruppe (ez_steuer_<id>) und wirksame Zuordnung der Karte
+{ const T = [sg(1, 'SIR. OG Flur 1'), sg(2, 'SIR. OG Flur 2'), sg(3, 'SIR. OG <b>x</b>'), sg(4, 'BL OG Halle 4', { typ: 'Blitzleuchte' })];
+  const vs = S.vorschlag(T), sir = vs.find(g => g.gruppe === 'SIR. OG'), bl = vs.find(g => g.gruppe === 'BL OG');
+  const hand = { id: 'h1', gruppe: 'Sirenen OG', art: 'Sirene/Akustik', bem: 'Handanlage', anz: 2, orte: 'Flur OG links\nFlur OG rechts' };
+  for (const anzOrte of [false, true]) {
+    const z = S.zuordnenAnwenden(hand, sir, T, { anzOrte }), ez = S.ergaenzungAus(hand, z);
+    t(ez && ez.tnk === 'Z1|1|1\nZ1|1|2\nZ1|1|3' && (anzOrte ? ez.anz === 3 && ez.orte === 'SIR. OG Flur 1\nSIR. OG Flur 2\nSIR. OG <b>x</b>' : !('anz' in ez) && !('orte' in ez)), `ergaenzungAus: nur die Ergänzung (anzOrte ${anzOrte})`, ez);
+    t(JSON.stringify(S.ergaenzungAnwenden(hand, ez)) === JSON.stringify(z), `ergaenzungAnwenden(ergaenzungAus) = zuordnenAnwenden (anzOrte ${anzOrte})`, [S.ergaenzungAnwenden(hand, ez), z]);
+  }
+  t(S.ergaenzungAus(hand, { ...hand }) === null, 'ergaenzungAus: nichts ergänzt → null');
+  const ezA = S.ergaenzungAus(hand, S.zuordnenAnwenden(hand, sir, T, { anzOrte: true }));
+  // Bestand wurde inzwischen geändert (andere Orte, größere Anzahl): Ergänzung hängt nur an, ändert Name, Art, bem nicht
+  const b2 = { ...hand, anz: 9, orte: 'Flur OG links\nSIR. OG Flur 2', tnk: 'Z1|1|2', bem: 'geändert' }, e2 = S.ergaenzungAnwenden(b2, ezA);
+  t(e2.anz === 9 && e2.orte === 'Flur OG links\nSIR. OG Flur 2\nSIR. OG Flur 1\nSIR. OG <b>x</b>' && e2.tnk === 'Z1|1|2\nZ1|1|1\nZ1|1|3' && e2.bem === 'geändert' && e2.gruppe === 'Sirenen OG', 'ergaenzungAnwenden auf geänderten Bestand: vereinigt, hängt an', e2);
+  t(JSON.stringify(S.ergaenzungAnwenden(hand, null)) === JSON.stringify(hand) && JSON.stringify(S.ergaenzungAnwenden(hand, {})) === JSON.stringify(hand), 'ergaenzungAnwenden ohne Ergänzung: unverändert');
+  t(hand.tnk === undefined && hand.anz === 2, 'Original unverändert');
+  // wirksame Zuordnung: gespeicherte Wahl gilt, sonst Vorbelegung; nurAnlage folgt der Wahl
+  const vorh = [hand, { id: 'h2', gruppe: 'Steuerung Zentrale', art: 'Sonstiges', anz: 1, orte: 'Zentrale' }];
+  let W = S.zuordnungWirksam(vs, vorh, T, undefined);
+  const zw = id => W.zuordnung.find(z => z.vid === id);
+  t(zw(sir.id).wahl === 'zu' && zw(sir.id).ziel === 'h1' && zw(bl.id).wahl === 'neu' && JSON.stringify(W.nurAnlage) === '["h2"]', 'zuordnungWirksam ohne Gespeichertes = Vorbelegung', W);
+  W = S.zuordnungWirksam(vs, vorh, T, [{ vid: sir.id, wahl: 'neu' }, { vid: bl.id, wahl: 'zu', ziel: 'h2' }]);
+  t(zw(sir.id).wahl === 'neu' && zw(sir.id).ziel === undefined && zw(bl.id).ziel === 'h2' && JSON.stringify(W.nurAnlage) === '["h1"]', 'gespeicherte Wahl gilt, nurAnlage nach der Wahl', W);
+  W = S.zuordnungWirksam(vs, vorh, T, [{ vid: sir.id, wahl: 'zu', ziel: 'weg' }, { vid: bl.id, wahl: 'ignorieren' }, { vid: 'altes', wahl: 'neu' }]);
+  t(zw(sir.id).ziel === 'h1' && zw(bl.id).wahl === 'ignorieren' && W.zuordnung.length === 2, 'Ziel nicht mehr vorhanden → Vorbelegung; ignorieren bleibt; fremde vid übergangen', W);
+  W = S.zuordnungWirksam(vs, [{ ...hand, tnk: 'Z1|1|9' }, { id: 'h3', gruppe: 'x', art: 'y', tnk: 'Z1|1|4' }], T, [{ vid: bl.id, wahl: 'neu' }]);
+  t(!W.nurAnlage.includes('h3') && W.nurAnlage.length === 0, 'nurAnlage: Gruppe mit Import-Mitglied (tnk) nie „nur an der Anlage“', W); }
 console.log(`steuergruppen_test: ${ok} Prüfungen bestanden`); if (nok) { console.log(nok + ' FEHLER'); process.exit(1); }
