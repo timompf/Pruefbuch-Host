@@ -8,6 +8,7 @@ import { beschriften } from './karten.js';      // Listen am Handy als Karten (s
 import './wischen.js';     // Reiterwechsel per Wischen (seit 1.5.3)
 import './tasten.js';      // Tasten zum Reiterwechsel unten (seit 1.5.5)
 import { S, hol, liste, speichere, loesche, api, beobachte } from './speicher.js';
+import { istDringend } from './meinliste.js';
 import * as F from './fach.js';
 import * as LE from './leiste.js';
 import * as ST from './stamm.js';
@@ -678,10 +679,9 @@ function vorgaengeAnsicht(el, unter, fall = '') {
     .filter(({ x, a }) => !s || s.split(/\s+/).every(w => klein([x.nummer, x.titel, x.text, x.status, F.anlageTitel(a), (x.positionen || []).map(p => p.artikel).join(' ')].join(' ')).includes(w)))
     .sort((p, q) => sortDe(q.x.datum, p.x.datum) || sortDe(p.x.nummer, q.x.nummer));
   const vg = x => F.verknuepft(x.id).length;
-  const bald = new Date(Date.now() + 7 * 864e5 - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
-  /** Marken in der Auftragsliste: „dringend“ bei Priorität Hoch oder Frist innerhalb von 7 Tagen (wie „Mein Bereich“), sonst Priorität Mittel und Frist */
-  const auftragMarke = x => { const hoch = x.prioritaet === 'Hoch', dr = !F.auftragFertig(x) && (hoch || (!!x.frist && x.frist <= bald));
-    return `${dr ? ' <span class="marke rot">dringend</span>' : x.prioritaet === 'Mittel' ? ' <span class="marke gelb">Priorität Mittel</span>' : ''}${x.frist ? ` <small class="${x.frist < heute() && !F.auftragFertig(x) ? 'fehler' : 'mut'}">Frist ${de(x.frist)}</small>` : ''}`; };
+  /** Marken in der Auftragsliste: „dringend“ (Regel wie in „Mein Bereich“, nur offene Aufträge) und die Frist */
+  const auftragMarke = x => { const dr = !F.auftragFertig(x) && istDringend(x, heute());
+    return `${dr ? ' <span class="marke rot">dringend</span>' : ''}${x.frist ? ` <small class="${x.frist < heute() && !F.auftragFertig(x) ? 'fehler' : 'mut'}">Frist ${de(x.frist)}</small>` : ''}`; };
   el.innerHTML = `${kopf}
     <div class="werkzeug"><input type="search" id="au-suche" placeholder="Suchen: Nummer, Titel, Anlage, Artikel …" value="${esc(AU.suche)}" data-i="auSuche" aria-label="Suchen">
     <select data-c="auFilter" aria-label="Filter">${[['offen', 'Offene'], ['fertig', 'Abgeschlossene'], ['archiv', 'Archiv'], ['alle', 'Alle'], ['intern', 'Interne Aufträge']].map(([v, t]) => `<option value="${v}" ${AU.filter === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
