@@ -172,6 +172,29 @@ pruefe(not d.in_transaction, "rollback() beendet die Transaktion")
 schreibe(ADMIN, "o1", "objekt", {"name": "Testobjekt 3"})
 pruefe("a1" in S.sicht(d, TOM), "auch nach Connection.rollback(): kein veralteter Treffer", S.sicht(d, TOM))
 
+# --- Sicherheit (Review P1.6): in der verworfenen Transaktion freigegeben → danach kein Zugriff
+pruefe("a2" not in S.sicht(d, TOM), "vor der Transaktion: a2 nicht sichtbar")
+for wie in ("ROLLBACK", "rollback()"):
+    d.execute("BEGIN IMMEDIATE")
+    schreibe(ADMIN, "a2", "anlage", {"techniker": "Tom Tech"})
+    pruefe("a2" in S.sicht(d, TOM), "%s: in der Transaktion freigegeben (Zwischenspeicher gefüllt)" % wie)
+    d.execute("ROLLBACK") if wie == "ROLLBACK" else d.rollback()
+    pruefe("a2" not in S.sicht(d, TOM), "%s: direkt danach kein Zugriff auf a2" % wie, S.sicht(d, TOM))
+    schreibe(ADMIN, "o1", "objekt", {"name": "Testobjekt " + wie})     # Sichtstand erreicht den Wert aus der verworfenen Transaktion
+    pruefe("a2" not in S.sicht(d, TOM), "%s: auch bei gleichem Sichtstand kein Zugriff auf a2" % wie, S.sicht(d, TOM))
+
+# --- Review P1.6: der Speicher wird auch VOR dem ROLLBACK geleert (kein Treffer aus der Transaktion, während sie zurückgerollt wird)
+_orig_leeren, aufrufe = S.sicht_leeren, []
+S.sicht_leeren = lambda: (aufrufe.append(d.in_transaction), _orig_leeren())
+try:
+    for wie in ("ROLLBACK", "rollback()"):
+        aufrufe.clear()
+        d.execute("BEGIN IMMEDIATE")
+        d.execute("ROLLBACK") if wie == "ROLLBACK" else d.rollback()
+        pruefe(aufrufe == [True, False], "%s: sicht_leeren vor und nach dem Zurückrollen" % wie, aufrufe)
+finally:
+    S.sicht_leeren = _orig_leeren
+
 # --- sicht_filter: Treffer bei gleichem V, neu bei anderem V oder neuem Stand
 V = S.sicht(d, TOM)
 zahl["filter"] = 0
@@ -242,7 +265,16 @@ def teil2():
         pruefe(s == 200, "Admin ändert toms Rechte erneut", (s, x))
         pruefe(warte(lambda: (U.jetzt("G1", TG) or True) and U.meta("G1", "sicht_stand") != st, 30), "Kontenabgleich am Gerät erhöht den Sichtstand")
         s, x = req(U.url("G1"), "/api/daten/a1", None, TG)
-        pruefe(s == 200, "Gerät: tom sieht a1 nach dem Abgleich", (s, x))
+        pruefe(s == 200 and not x.get("fehlt"), "Gerät: tom sieht a1 nach dem Abgleich", (s, x))
+        # Entzug (Review P1.6): nach dem Kontenabgleich sofort kein Zugriff mehr auf a1 am Gerät
+        st = U.meta("G1", "sicht_stand")
+        s, x = req(U.host, "/api/benutzer/" + U.id["tom"], {"rechte": {"anlagen": ["a2"]}}, U.A, methode="PUT")
+        pruefe(s == 200, "Admin entzieht tom a1", (s, x))
+        pruefe(warte(lambda: (U.jetzt("G1", TG) or True) and U.meta("G1", "sicht_stand") != st, 30), "Kontenabgleich am Gerät (Entzug) erhöht den Sichtstand")
+        s, x = req(U.url("G1"), "/api/daten/a1", None, TG)
+        pruefe(s != 200 or x.get("fehlt"), "Gerät: nach dem Entzug kein Zugriff auf a1", (s, x))
+        s, x = req(U.url("G1"), "/api/daten/a2", None, TG)
+        pruefe(s == 200 and not x.get("fehlt"), "Gerät: a2 bleibt sichtbar", (s, x))
     finally:
         U.ende()
 

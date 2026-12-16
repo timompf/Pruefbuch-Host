@@ -423,9 +423,11 @@ def sicht_ausloeser(d):
 
 
 class _Verbindung(sqlite3.Connection):
-    """Datenbankverbindung, die bei ROLLBACK den Sicht-Zwischenspeicher leert (siehe oben)."""
+    """Datenbankverbindung, die bei ROLLBACK den Sicht-Zwischenspeicher leert (siehe oben) – vorher und nachher: vorher, damit kein Treffer aus der
+    verworfenen Transaktion mehr ausgegeben wird, während sie zurückgerollt wird; nachher, damit auch Rechnungen aus dieser Zeit nicht abgelegt werden."""
     def execute(self, sql, *a):
         if type(sql) is str and sql.lstrip()[:8].upper() == "ROLLBACK":
+            sicht_leeren()
             try:
                 return super().execute(sql, *a)
             finally:
@@ -433,6 +435,7 @@ class _Verbindung(sqlite3.Connection):
         return super().execute(sql, *a)
 
     def rollback(self):
+        sicht_leeren()
         try:
             return super().rollback()
         finally:
