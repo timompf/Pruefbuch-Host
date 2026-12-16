@@ -165,7 +165,7 @@ export function ibnHtml(p) {
   }
   if (p.ckab && !mt) { const D = CL.fuerDokument(F.ckStand(p)), tt = F.ckTabText(p);
     if (D.length || tt) h += `<h2>Abnahme und Aufschaltung</h2>${tt ? `<p><b>Geltende TAB:</b> ${esc(tt)}</p>` : ''}${D.map(g => `<h3>${esc(g.gruppe)}</h3><ul>${g.punkte.map(t => `<li>${esc(t)}</li>`).join('')}</ul>`).join('')}`; }
-  const M = (p.neueMaengel || []).map(hol).filter(Boolean);
+  const M = (p.neueMaengel || []).map(hol).filter(Boolean).filter(F.mangelSichtbar);   // M4: doppelte Mängel nicht zweimal
   const vermerke = protokollText(notizenAusPruefung(p)), bemerk = [p.bem, vermerke].filter(x => String(x || '').trim()).join('\n');
   h += IBN_ZUSATZ.map(f => f(p, a)).join('');
   if (F.typInfo(a.typ || '')?.melder) { const E = {}; for (const [kk, v] of Object.entries(p)) if (kk.startsWith('m_') && v) for (const [nr, e] of Object.entries(v)) E[`${kk.slice(2)}/${nr}`] = e;

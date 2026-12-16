@@ -8,7 +8,11 @@ Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/su
 
 ## Geplant
 - Zurückgestellt aus P4: Das Protokoll wird nach einem zweiten Abschluss nur beim Öffnen der Ansicht neu erzeugt (nicht schon beim Abgleich) – bei Bedarf im Abgleich nachholen
-- Zurückgestellt aus P4: Für den zweiten Abschluss reicht die Tätigkeit der Prüf- bzw. Einsatzart; das Recht „revision“ wird dafür nicht verlangt – prüfen, ob das gewollt bleibt
+- Zurückgestellt aus P4: `u_*` = false vom Gerät überschreibt beim zweiten Abschluss ein „erneut prüfen“ des ersten
+- Zurückgestellt aus P4: `ck_*` und das Festschreiben der Checkliste kommen beim zweiten Abschluss vom Gerät (keine Zusammenführung)
+- Zurückgestellt aus P4: Storno, solange `protokoll_neu` gesetzt ist, lässt die Neuerzeugung weiter zu
+- Zurückgestellt aus P4: Kein Toast „… als Revision zusammengeführt“, wenn erst der Server den zweiten Abschluss erkennt (Browser kannte den Abschluss, Gerät nicht)
+- Zurückgestellt aus P4: Die JS-Regeln (`abschluesseZusammenfuehren` in `web/js/abschluss.js`) dienen nur dem Gleichlauf mit dem Server bzw. den Tests – die Oberfläche führt selbst nicht zusammen
 - Zurückgestellt aus P4: Gleiche Werte mit anderer Unterschrift (zweiter Abschluss) werden verworfen, nicht als Konflikt gemeldet
 - Zurückgestellt aus P4: Konflikte „zweiter Abschluss“ erscheinen an einem gekoppelten Gerät doppelt (Gerät und Server); die Spalte „Feld“ in Einstellungen › Konflikte zeigt noch den internen Namen (m_1)
 - Zurückgestellt aus P3: `hvTab` erst ab der Kopfzeile anwenden; Vorschau-Format „Hekatron (Tabulator)“; Querverweis auf fehlenden Wiki-Artikel im Anleitungsfenster mit Hinweis statt Hash-Wechsel; Überblick-Artikel um Hertek-Tabulator und Bedienung des Anleitungsfensters ergänzen; Quellen im Artikel „Tabellen und Word“

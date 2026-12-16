@@ -58,4 +58,25 @@ t(AB.feldLesbar('bem') === 'Bemerkung' && AB.feldLesbar('arbeiten') === 'Arbeite
 t(AB.feldLesbar('punkte') === 'Prüfpunkte' && AB.feldLesbar('i_netz') === 'Abschnitt netz', 'feldLesbar: Prüfpunkte, i_<abschnitt>', [AB.feldLesbar('punkte'), AB.feldLesbar('i_netz')]);
 t(AB.feldLesbar('irgendwas') === 'irgendwas', 'feldLesbar: Unbekanntes bleibt wie es ist');
 
+// Fix P4, Befund 2: Unterschriften aus einem Konflikt werden an abgeschlossenen Protokollen nicht übernommen (a); ersetzte Unterschriften
+// (sig_frueher, vom Server gesetzt) zählen in einer Revision nicht als neu (b)
+{ const p = { status: 'abgeschlossen' };
+  const h = AB.uebernahmeHinweis({ art: 'pruefung', feld: 'unterschriften' }, p);
+  t(typeof h === 'string' && h.includes('Unterschriften werden nicht übernommen') && h.includes('neu unterschreiben'), 'uebernahmeHinweis: Unterschriften an abgeschlossener Prüfung', h);
+  t(!!AB.uebernahmeHinweis({ art: 'einsatz', feld: 'personen' }, p), 'uebernahmeHinweis: Personen (Unterschriften) am Einsatz');
+  t(AB.uebernahmeHinweis({ art: 'pruefung', feld: 'm_1' }, p) === '', 'uebernahmeHinweis: Melder werden übernommen');
+  t(AB.uebernahmeHinweis({ art: 'pruefung', feld: 'unterschriften' }, { status: 'laufend' }) === '', 'uebernahmeHinweis: laufende Prüfung normal');
+  t(AB.uebernahmeHinweis({ art: 'mangel', feld: 'unterschriften' }, p) === '', 'uebernahmeHinweis: andere Arten normal'); }
+{ const x = { unterschriften: { techniker: { sid: 's2' }, betreiber: { ts: 't9' } }, personen: [{ sid: 'p1' }], sig_frueher: ['s1'] };
+  t(gleich(AB.sigZeiten(x).sort(), ['p1', 's1', 's2', 't9']), 'sigZeiten: aktuelle Unterschriften und sig_frueher', AB.sigZeiten(x));
+  t(gleich(AB.sigZeiten({}), []) && AB.sigKennung({ ts: 'a' }) === 'a' && AB.sigKennung({ sid: 'b', ts: 'a' }) === 'b', 'sigZeiten leer, sigKennung'); }
+t(/sigZeiten[^\n]*from '\.\/abschluss\.js'|import \{[^}]*sigZeiten[^}]*\} from '\.\/abschluss\.js'/.test(fs.readFileSync(BASIS + '/web/js/revision.js', 'utf8')), 'revision.js nimmt sigZeiten aus abschluss.js');
+// M3: Konflikt erst erledigen, wenn der übernommene Wert im Datensatz steht
+{ const teil = { feld: 'm_1', wert: { '1': { e: 'ok', ts: 'a', pos: 3 } }, teil: true };
+  t(AB.wertEingemischt(teil, { m_1: { '1': { e: 'ok', ts: 'a', pos: 1 }, '2': { e: 'ok' } } }), 'wertEingemischt: Teilwert eingemischt (pos egal)');
+  t(!AB.wertEingemischt(teil, { m_1: { '1': { e: 'mangel', ts: 'b', pos: 1 } } }), 'wertEingemischt: Teilwert fehlt');
+  t(!AB.wertEingemischt(teil, {}), 'wertEingemischt: Feld fehlt');
+  t(AB.wertEingemischt({ feld: 'bem', wert: 'x' }, { bem: 'x' }) && !AB.wertEingemischt({ feld: 'bem', wert: 'x' }, { bem: 'y' }), 'wertEingemischt: ganzer Wert');
+  t(AB.wertEingemischt({ feld: 'punkte', wert: { a: { e: 1 }, b: 2 } }, { punkte: { b: 2, a: { e: 1 } } }), 'wertEingemischt: Reihenfolge der Schlüssel egal'); }
+
 console.log(`${ok} ok, ${nok} Fehler`); process.exit(nok ? 1 : 0);
