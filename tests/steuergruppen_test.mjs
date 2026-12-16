@@ -117,4 +117,8 @@ t(gv.length === 1 && gv[0].akkutyp === 'A' && /B/.test(gv[0].bem), 'weitere Akku
   const T2 = [sg(1, 'SIR. OG Flur 1'), sg(2, 'SIR. OG Flur 2')], v2 = S.vorschlag(T2), seen = [];
   const F2 = S.freigeben(v2, T2, (g, tnk) => { seen.push(tnk); return S.steuerId(tnk); });
   t(F2[0].id === S.steuerId(['Z1|1|1', 'Z1|1|2']) && JSON.stringify(seen) === JSON.stringify([['Z1|1|1', 'Z1|1|2']]), 'freigeben: idGen(g, tnk) – Id aus den Mitgliedern', [F2[0].id, seen]); }
+// P1.11 Review: dieselben Mitglieder, anderer Name → dieselbe Id
+{ const T3 = [sg(1, 'SIR. OG Flur 1'), sg(2, 'SIR. OG Flur 2')], v3 = S.vorschlag(T3), idg = (g, tnk) => S.steuerId(tnk);
+  const a3 = S.freigeben(v3, T3, idg), b3 = S.freigeben(v3.map(g => ({ ...g, gruppe: 'Ganz anders', art: 'Blitzleuchte' })), T3, idg);
+  t(a3[0].id === b3[0].id && a3[0].gruppe !== b3[0].gruppe, 'gleiche Mitglieder, anderer Name/Art → dieselbe steuerId', [a3[0], b3[0]]); }
 console.log(`steuergruppen_test: ${ok} Prüfungen bestanden`); if (nok) { console.log(nok + ' FEHLER'); process.exit(1); }

@@ -6,7 +6,7 @@ import { hol, liste, speichere, api } from './speicher.js';
 import * as F from './fach.js';
 import * as ENT from './entwurf.js';
 import * as SG from './steuergruppen.js';
-import { verweiseAnpassen } from './blockschaltbild.js';
+import { verweiseAnpassen, teilnehmerMitFeldern } from './blockschaltbild.js';
 
 const pad = n => String(n).padStart(2, '0');
 /* ===================== aus dem Service Assistant übernommen (unverändert bis auf Kommentare) ===================== */
@@ -456,8 +456,10 @@ export async function melderImportDialog(aid, pid = '') {
       // Ringliste (Ring, Adresse, Reihenfolge) auch an der Anlage behalten – Grundlage für das Blockschaltbild Ringe ohne Inbetriebnahme (13.12.2026)
       const RT = SG.ringTeilnehmer(P.teilnehmer);   // wie in der IBN: NF-Importe lassen die Ringliste unberührt, Kanäle der Zentrale (ohne Ring) gehören nicht hinein
       // P1.11 (Spec P1.6.4): Verweise Netzteil → Modul, die sich mit der neuen Ringliste nicht mehr auflösen, still anpassen (nur eindeutige Fälle)
-      const VA = RT.length ? verweiseAnpassen(hol(aid).netz || [], RT) : { geaendert: 0 };
-      speichere('anlage', aid, { gruppen: [...G.values()].sort((x, y) => x.mg - y.mg), ...(RT.length ? { teilnehmer: RT } : {}), ...(VA.geaendert ? { netz: VA.liste } : {}) });
+      // Review P1.11: Ringe, die es an der Anlage schon gab, behalten ihren Namen (_feld am Teilnehmer, wie die Felder tn_* in der IBN)
+      const RTF = RT.length ? teilnehmerMitFeldern(RT, hol(aid).teilnehmer || []) : RT;
+      const VA = RT.length ? verweiseAnpassen(hol(aid).netz || [], RTF) : { geaendert: 0 };
+      speichere('anlage', aid, { gruppen: [...G.values()].sort((x, y) => x.mg - y.mg), ...(RT.length ? { teilnehmer: RTF } : {}), ...(VA.geaendert ? { netz: VA.liste } : {}) });
       toast(`${mehrzahl(neuG, 'neue Gruppe', 'neue Gruppen')}, ${mehrzahl(neuM, 'neuer Melder', 'neue Melder')} übernommen.${RT.length ? ` Ringliste mit ${RT.length} Teilnehmern für das Blockschaltbild.` : ''}`);
     }
   });

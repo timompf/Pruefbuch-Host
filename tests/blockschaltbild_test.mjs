@@ -354,4 +354,19 @@ const BR = B.bedienteileBild({ bus: [{ name: 'ABF EG' }], ring: true }); t(BR.ka
   // verweiseAnpassen: Liste der Netzteile → angepasste Liste (eindeutige Fälle), Anzahl
   const VA = B.verweiseAnpassen([{ id: 'n1', modul: 'tn_Z1_1#97' }, { id: 'n2', modul: 'tn_Z1_1#55' }, { id: 'n3' }], L1);
   t(VA.geaendert === 1 && VA.liste[0].modul === 'tn_Z1_Loop1#97' && VA.liste[1].modul === 'tn_Z1_1#55' && !('modul' in VA.liste[2]) && VA.liste[0].id === 'n1', 'verweiseAnpassen: nur eindeutige Fälle, übrige bleiben stehen', VA); }
+// P1.11 Review: Zentrale roh vergleichen; Ringdaten einer Prüfung; stabile Namen an der Anlage
+{ const tm = (z, r, ad, rolle = 'modul') => ({ zentrale: z, ring: r, pos: 1, adresse: ad, rolle });
+  const h = B.modulVerweisNeu({ modul: 'tn_1A_1#97' }, [tm('1-A', 'Loop 1', '97'), tm('1A', 'Loop 1', '5', 'melder')]);
+  t(h && h.hinweis && !h.modul, 'Zentralen „1-A“ und „1A“ (bereinigt gleich): nicht geraten → Hinweis', h);
+  t(JSON.stringify(B.modulVerweisNeu({ modul: 'tn_1A_1#97' }, [tm('1-A', 'Loop 1', '97')])) === JSON.stringify({ modul: 'tn_1A_Loop1#97' }), 'nur eine Zentrale mit diesem Namen: Modul gefunden');
+  const P = { id: 'p1', tn_2_1: [tm('2', '1', '3')], tn_1_1: [tm('1', '1', '4')], tn_x: null, el_netz_a: {} }, TP = B.tnAusPruefung(P);
+  t(TP.length === 2 && TP[0]._feld === 'tn_1_1' && TP[1]._feld === 'tn_2_1' && B.tnAusPruefung(null).length === 0, 'tnAusPruefung: Ringlisten tn_* einer Prüfung mit _feld, sortiert', TP);
+  const alt = [tm('1A', '1', '5')], neu = B.teilnehmerMitFeldern([tm('1-A', '1', '8'), tm('1A', '1', '9')], alt);
+  t(neu.find(x => x.zentrale === '1A')._feld === 'tn_1A_1' && neu.find(x => x.zentrale === '1-A')._feld === 'tn_1A_1_2', 'Anlage: neuer Import behält den Namen des vorhandenen Rings „1A“, „1-A“ bekommt _2', neu);
+  const F2 = B.tnFelder(neu); t(F2.get('1A|1') === 'tn_1A_1' && F2.get('1-A|1') === 'tn_1A_1_2', 'gespeicherte _feld gelten für die Zeichnung', [...F2]);
+  const neu2 = B.teilnehmerMitFeldern([tm('1A', '1', '9')], neu);
+  t(neu2[0]._feld === 'tn_1A_1', 'erneuter Teil-Import an der Anlage: Name bleibt', neu2);
+  const L1 = [tm('Z1', 'Loop 1', '97'), tm('Z1', 'Loop 1', 'D12', 'steuerung')], mo = B.modulOffen({ modul: 'tn_Z1_1#97' }, L1);
+  t(mo && mo.hinweis && mo.vorschlag === 'tn_Z1_Loop1#97' && mo.auswahl.length === 2 && B.modulOffen({ modul: 'tn_Z1_Loop1#97' }, L1) === null, 'modulOffen: auch eindeutiger Fall als Hinweis mit Vorschlag (Bestand nicht still ändern)', mo);
+  t(!('vorschlag' in B.modulOffen({ modul: 'tn_Z1_1#98' }, L1)), 'modulOffen: ohne passende Adresse kein Vorschlag'); }
 console.log(`Blockschaltbild: ${ok} bestanden, ${nok} fehlgeschlagen`); process.exit(nok ? 1 : 0);
