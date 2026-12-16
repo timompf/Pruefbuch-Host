@@ -163,11 +163,27 @@ export function textWoerter(text) {
     .split(/[^a-z0-9]+/).filter(Boolean);
 }
 const zeilen = o => (Array.isArray(o) ? o : String(o ?? '').split(/\r?\n/)).map(z => s(z)).filter(Boolean);
-const vergleichsWoerter = g => [...new Set(textWoerter([s(g?.gruppe), ...zeilen(g?.orte).map(textanfang)].join(' ')))];
+// Review P2.3: allgemeine Wörter zählen beim Vergleich nicht („Steuerung Lüftung“ ↔ „Steuerung Zentrale“, „Steuergruppe 1“ ↔ „Steuergruppe 2“)
+export const ALLGEMEIN = new Set(['steuerung', 'ansteuerung', 'steuergruppe', 'steu', 'gruppe', 'sg']);
+// Geschosse: kg, ug, eg, og, dg, auch mit Nummer („1og“ aus „1.OG“, „1. OG“ → „1“ „og“ wird zu „1og“)
+const GESCHOSS = /^\d*(kg|ug|eg|og|dg)$/;
+function vergleichsWoerter(g) {
+  const w = textWoerter([s(g?.gruppe), ...zeilen(g?.orte).map(textanfang)].join(' ')), out = [];
+  for (let i = 0; i < w.length; i++) {
+    if (/^\d+$/.test(w[i]) && /^(kg|ug|eg|og|dg)$/.test(w[i + 1] || '')) { out.push(w[i] + w[i + 1]); i++; continue; }
+    if (!ALLGEMEIN.has(w[i])) out.push(w[i]);
+  }
+  return [...new Set(out)];
+}
 const passt = (x, y) => { const [k, l] = x.length <= y.length ? [x, y] : [y, x]; return k === l || (k.length >= 2 && l.startsWith(k)); };
-/** Ähnlichkeit zweier Gruppen { gruppe, orte (Text zeilenweise oder Liste), art }: gemeinsame Wörter / Wörter der kürzeren Seite, gleiche Art +0,2, ungleiche −0,3. */
+/** Ähnlichkeit zweier Gruppen { gruppe, orte (Text zeilenweise oder Liste), art }: gemeinsame Wörter / Wörter der kürzeren Seite, gleiche Art +0,2, ungleiche −0,3.
+ *  Allgemeine Wörter (ALLGEMEIN) zählen nicht; ohne gemeinsames Fachwort (nicht Geschoss, nicht Zahl) oder mit verschiedenen Geschossen auf beiden Seiten → 0. */
 export function textAehnlich(a, b) {
   const A = vergleichsWoerter(a), B = vergleichsWoerter(b); if (!A.length || !B.length) return 0;
+  const gA = A.filter(x => GESCHOSS.test(x)), gB = B.filter(x => GESCHOSS.test(x));
+  const gleichG = (x, y) => x === y || (/^\D/.test(x) && y.endsWith(x)) || (/^\D/.test(y) && x.endsWith(y));   // „OG“ ohne Nummer passt zu „1og“
+  if (gA.length && gB.length && !gA.some(x => gB.some(y => gleichG(x, y)))) return 0;
+  if (!A.some(x => !GESCHOSS.test(x) && !/^\d+$/.test(x) && B.some(y => !GESCHOSS.test(y) && passt(x, y)))) return 0;
   const [k, l] = A.length <= B.length ? [A, B] : [B, A];
   const wert = k.filter(x => l.some(y => passt(x, y))).length / k.length + (s(a?.art) === s(b?.art) ? 0.2 : -0.3);
   return Math.round(wert * 1000) / 1000;
