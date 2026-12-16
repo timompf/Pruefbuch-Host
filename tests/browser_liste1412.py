@@ -1,9 +1,10 @@
 """Browsertest – Liste vom 14.12.2026 (docs/superpowers/plans/2026-12-14-liste-14-12-plan.md).
-Aufruf: python tests/browser_liste1412.py [Teile: planeditor|leiste|mail|dokument]"""
+Aufruf: python tests/browser_liste1412.py [Teile: planeditor|leiste|mail|dokument|wiederherstellen]"""
 import sys, os
 from playwright.sync_api import sync_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ibn_helfer import Lauf, aufbauen, browser, hol, liste, speichere, warte, ok, ibn_starten, expect, HIER, req, reiter, stabil
+from sicherheit_test import PW
 
 L = Lauf("Liste 14.12.")
 TEIL = sys.argv[1:] or ["alle"]
@@ -157,6 +158,61 @@ try:
             pg.click("#dk-erzeugen [data-art]:not([disabled]) >> nth=0"); warte(pg, "location.hash.startsWith('#/dokument/')"); pg.wait_for_selector("#haupt [data-zurueck]")
             h = pg.locator("#haupt [data-zurueck]").get_attribute("href")
             L.pruefe(h == "#/ibn/p97/dokumentation", "neu in IBN › Dokumentation erzeugt: Zurück zum Reiter Dokumentation", h)
+        if teil("wiederherstellen"):
+            # P1.2 (Auftrag 15.12.2026) – Änderung ohne Verbindung an einem inzwischen gelöschten Mangel: Konflikt mit „Eintrag wiederherstellen“
+            def konto(login, name, rolle):
+                req(U.host, "/api/benutzer", {"login": login, "name": name, "rolle": rolle, "passwort": "start12345"}, U.A)
+                t = req(U.host, "/api/anmelden", {"login": login, "passwort": "start12345"})[1]["token"]
+                req(U.host, "/api/passwort", {"alt": "start12345", "neu": PW[login]}, t)
+            def anmelden(login):
+                ctx = b.new_context(viewport={"width": 1280, "height": 950}); s = ctx.new_page(); s.fehler = []
+                s.on("pageerror", lambda e: s.fehler.append("pageerror: %s" % e))
+                s.goto(U.host); s.fill("#f-login", login); s.fill("#f-passwort", PW[login]); s.click("#anm button.primaer"); s.wait_for_selector("#haupt")
+                return ctx, s
+            def warte_sp(seite, bedingung):
+                """warten, bis bedingung (JavaScript mit S = speicher.js) wahr ist – warte() aus ibn_helfer wartet nicht auf Promises"""
+                import time
+                from browser import TEST_ZEIT
+                ende = time.time() + TEST_ZEIT / 1000
+                while time.time() < ende:
+                    if seite.evaluate("async () => { const S = await import('./js/speicher.js'); return !!(%s); }" % bedingung):
+                        return True
+                    time.sleep(0.1)
+                raise TimeoutError("Bedingung nicht erfüllt: " + bedingung)
+            konto("paula", "Paula Projekt", "Projektleiter"); konto("tom", "Tom Tech", "Techniker")
+            U.sync(U.host, U.A, {"id": "mw1", "art": "mangel", "basis": 0, "felder": {"anlage": "a1", "text": "Melder verschmutzt", "status": "offen"}})
+            cp, pp = anmelden("paula")
+            warte_sp(pp, "S.hol('mw1')?.text === 'Melder verschmutzt'")
+            cp.set_offline(True)
+            v = U.hol(U.host, U.A, "mw1")["v"]
+            U.sync(U.host, U.A, {"id": "mw1", "art": "mangel", "basis": v, "weg": True, "felder": {}})       # Administrator löscht am Server
+            speichere(pp, "mangel", "mw1", {"text": "Melder gereinigt"})                                     # Projektleiterin ändert ohne Verbindung
+            cp.set_offline(False)
+            pp.evaluate("async () => (await import('./js/speicher.js')).abgleich()")
+            warte_sp(pp, "S.hol('mw1') === null && !S.istLokal('mw1')")
+            r = U.hostdb().execute("SELECT weg FROM daten WHERE id='mw1'").fetchone()
+            L.pruefe(r and r[0] == 1, "Änderung ohne Verbindung belebt den gelöschten Mangel nicht", r)
+            pp.goto(U.host + "/#/einstellungen/abgleich"); pp.wait_for_selector('#ab-konflikte [data-a="kfWiederherstellen"][data-ds="mw1"]')
+            zeile = pp.locator('#ab-konflikte tr:has([data-ds="mw1"])')
+            L.pruefe(zeile.count() == 1 and zeile.locator('[data-a="kfUebernehmen"]').count() == 0 and zeile.locator('[data-a="kfWiederherstellen"]').inner_text().strip() == "Eintrag wiederherstellen",
+                     "Konfliktzeile: „Eintrag wiederherstellen“ statt „Verworfenen übernehmen“", zeile.count())
+            ct, tp = anmelden("tom")
+            tp.goto(U.host + "/#/einstellungen/abgleich"); tp.wait_for_selector("#haupt h2")
+            warte(tp, "document.querySelector('#haupt h2')?.textContent.includes('Synchronisierung')")
+            L.pruefe(tp.locator('[data-a="kfWiederherstellen"]').count() == 0, "Techniker: kein Knopf „Eintrag wiederherstellen“")
+            ct.close()
+            pp.click('#ab-konflikte [data-a="kfWiederherstellen"][data-ds="mw1"]'); ok(pp)
+            warte_sp(pp, "S.hol('mw1')?.text === 'Melder gereinigt'")
+            pp.evaluate("async () => (await import('./js/speicher.js')).abgleich()")
+            warte_sp(pp, "!S.istLokal('mw1')")
+            r = U.hostdb().execute("SELECT weg, d FROM daten WHERE id='mw1'").fetchone()
+            L.pruefe(r and r[0] == 0 and "Melder gereinigt" in r[1], "nach dem Klick: Mangel am Server wieder sichtbar mit dem Text", r)
+            kf = [z for z in req(U.host, "/api/konflikte", None, U.A)[1]["liste"] if z["datensatz"] == "mw1"]
+            L.pruefe(not kf, "Konflikte des Mangels sind erledigt", kf)
+            pp.goto(U.host + "/#/anlage/a1/maengel"); warte(pp, "document.body.innerText.includes('Melder gereinigt')")
+            L.pruefe(True, "Mangel in der Oberfläche wieder sichtbar")
+            L.pruefe(not pp.fehler, "keine Skriptfehler (Projektleiterin)", pp.fehler)
+            cp.close()
         L.pruefe(not pg.fehler, "keine Skriptfehler", pg.fehler)
         b.close()
 finally:

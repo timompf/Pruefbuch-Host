@@ -58,6 +58,8 @@ try:
     k1 = konflikte(U, "m1")
     pruefe(k1 >= 1, "Felder als Konflikt aufgehoben", k1)
     pruefe(zeile(U, "m1")[0] == 1, "Mangel bleibt gelöscht")
+    kl = [z for z in req(U.host, "/api/konflikte", None, U.A)[1]["liste"] if z["datensatz"] == "m1"]
+    pruefe(kl and all(z["weg"] is True for z in kl) and kl[0]["verworfen"] == '"x"', "GET konflikte: Kennzeichen weg für gelöschten Datensatz (Knopf „Eintrag wiederherstellen“)", kl)
     # ---------------- Techniker mit Kennzeichen → 403 (Löschrecht fehlt), Konflikt angelegt
     c, t = senden(U, T, {"id": "m1", "art": "mangel", "basis": alt_v, "felder": {"text": "x"}, "wiederherstellen": True})
     pruefe(c == 403 and t == "Wiederherstellen ist für dich nicht freigegeben.", "Techniker mit Kennzeichen → 403", (c, t))

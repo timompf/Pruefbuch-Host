@@ -1656,7 +1656,9 @@ class Handler(BaseHTTPRequestHandler):
             if V is not None:   # eingeschränkte Projektleiter sehen nur Konflikte ihrer Anlagen
                 anl = {r["id"]: (r["id"] if r["art"] == "anlage" else r["anlage"]) for r in d.execute("SELECT id,art,anlage FROM daten WHERE id IN (%s)" % ",".join("?" * len(rows)), [r["datensatz"] for r in rows])} if rows else {}
                 rows = [r for r in rows if anl.get(r["datensatz"]) in V]
-            return self.antwort(200, {"liste": [dict(r) for r in rows]})
+            # weg: der Datensatz ist am Server gelöscht – die Oberfläche bietet dann „Eintrag wiederherstellen“ statt „Verworfenen übernehmen“ (P1.2)
+            weg = {r["id"] for r in d.execute("SELECT id FROM daten WHERE weg=1 AND id IN (%s)" % ",".join("?" * len(rows)), [r["datensatz"] for r in rows])} if rows else set()
+            return self.antwort(200, {"liste": [dict(r, weg=r["datensatz"] in weg) for r in rows]})
         if m == "POST" and kid.isdigit():
             self.darf(ich, 2)
             d.execute("UPDATE konflikte SET erledigt=1 WHERE id=?", (int(kid),))
