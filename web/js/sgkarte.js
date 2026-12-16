@@ -4,6 +4,7 @@
 // („neu anlegen“, „zu bestehender Gruppe <X>“, „ignorieren“). Erst „Übernehmen“ setzt alle Zuordnungen um – was das heißt, bestimmt das Ziel:
 // ziel = { art: 'pruefung'|'anlage', id, vorhandene: r => [Steuergruppen mit id], uebernehmen: r => … }.
 // Die Karte zeigt immer das zuletzt gezeichnete Ziel; die Aktionen (A.sg…) arbeiten auf diesem Ziel.
+// Das Modul merkt sich das zuletzt gezeichnete Ziel in ZIEL – es gibt je Seite nur eine Karte.
 import { A, UI, $$, esc, frage, toast } from './kern.js';
 import { hol, speichere } from './speicher.js';
 import * as SG from './steuergruppen.js';

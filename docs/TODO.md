@@ -4,9 +4,11 @@ Wer eine Aufgabe übernimmt, schreibt seinen Namen dahinter und legt einen Branc
 Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/superpowers/specs/` bzw. `docs/superpowers/plans/`.
 
 ## In Arbeit
-- Plan „Offene Punkte, Steuergruppen-Abgleich, Import-Hilfe, Revision, Blockschaltbild, Lager“ (`docs/superpowers/plans/2026-12-15-offene-punkte-lager-plan.md`) – **Claude**: P2 Steuergruppen-Abgleich (`feature/steuergruppen-abgleich`), P3 Import-Hilfe im Wiki (`docs/wiki-import`), P4 zweiter Abschluss wird Revision (`feature/abschluss-revision`), P5 Blockschaltbild frei verschieben (`feature/blockschaltbild-frei`), P6 Lagerverwaltung in fünf Stufen (`feature/lager-1-kern` bis `feature/lager-5-prognose`, dazu pruefbuch-android `feature/lager-benachrichtigung`)
+- Plan „Offene Punkte, Steuergruppen-Abgleich, Import-Hilfe, Revision, Blockschaltbild, Lager“ (`docs/superpowers/plans/2026-12-15-offene-punkte-lager-plan.md`) – **Claude**: P2 Steuergruppen-Abgleich erledigt (`feature/steuergruppen-abgleich`, Pull Request offen), als Nächstes P3 Import-Hilfe im Wiki (`docs/wiki-import`), dann P4 zweiter Abschluss wird Revision (`feature/abschluss-revision`), P5 Blockschaltbild frei verschieben (`feature/blockschaltbild-frei`), P6 Lagerverwaltung in fünf Stufen (`feature/lager-1-kern` bis `feature/lager-5-prognose`, dazu pruefbuch-android `feature/lager-benachrichtigung`)
 
 ## Geplant
+- Zurückgestellt aus P2: Konfliktzeilen für Steuergruppen enthalten noch die ganze Liste – Konflikte je Id in Einstellungen › Konflikte
+- Zurückgestellt aus P2: Anlagentechnik schlägt nur Steuergruppen vor, keine Geräte-Vorschläge; einen offenen Vorschlag bearbeitet jeweils nur ein Gerät
 - Zurückgestellt aus P1: Ringnamen bei kollidierenden Zentralen („1-A“/„1A“) können zwischen IBN und Anlagentechnik auseinanderlaufen – `ringeZuFeldern` (bsbeditor.js) mit `a.teilnehmer._feld` vorbelegen
 - Zurückgestellt aus P1: eingeschränktes Konto ändert einen gelöschten Datensatz einer nicht sichtbaren/gelöschten Anlage → 403 ohne Konflikteintrag im Browser; Wiederherstellen solcher Datensätze nur mit voller Sicht
 - Zurückgestellt aus P1: Netzteil-Liste je Eintrag (`listenBasis` für `netz`, bisher ganze Liste)
@@ -16,7 +18,7 @@ Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/su
 - Zurückgestellt aus P1: wackelige Browsertests `browser_liste1212`, `browser_kopplung`, `sicherheit_test` (`umbinden…`) stabilisieren
 - **Zwei Geräte schließen offline dieselbe Prüfung ab** (Entscheidung B2, vom Auftraggeber am 12.12.2026 bestätigt): Der zweite Abschluss wird automatisch eine Revision mit den Ergebnissen beider Geräte – Paket P4 des Plans
 - Blockschaltbild: Geräte frei mit der Maus verschieben (bisher nur Reihenfolge ▲/▼) – Paket P5 des Plans; Symbole FSD/FSE/Blitzleuchte gegen DIN 14034-6 prüfen, sobald die Norm vorliegt – **Timon**
-- Paket E, bekannte Grenzen: Steuergruppen-Vorschlag nur beim Import in der Inbetriebnahme; Gegenüberstellung bei Abweichungen folgt in Paket P2; Verweis Netzteil → Modul: in P1 für die IBN entschärft (Hinweis mit Modulauswahl)
+- Paket E, bekannte Grenzen: Verweis Netzteil → Modul: in P1 für die IBN entschärft (Hinweis mit Modulauswahl)
 - Lagerverwaltung – Paket P6 des Plans (Lastenheft beim Auftraggeber, nicht im Repository)
 
 ## Erledigt
