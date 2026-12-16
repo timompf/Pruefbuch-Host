@@ -36,7 +36,7 @@ CREATE TABLE IF NOT EXISTS kopplung(h TEXT PRIMARY KEY, benutzer TEXT NOT NULL, 
 CREATE TABLE IF NOT EXISTS hubgeraete(id TEXT PRIMARY KEY, name TEXT, benutzer TEXT, th TEXT NOT NULL, angelegt TEXT, zuletzt TEXT,
   gesperrt INTEGER NOT NULL DEFAULT 0, loeschen INTEGER NOT NULL DEFAULT 0, info TEXT);
 CREATE TABLE IF NOT EXISTS hub_basis(id TEXT PRIMARY KEY, hv INTEGER NOT NULL);
-CREATE TABLE IF NOT EXISTS hub_aus(n INTEGER PRIMARY KEY, id TEXT NOT NULL, art TEXT NOT NULL, felder TEXT NOT NULL, weg INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS hub_aus(n INTEGER PRIMARY KEY, id TEXT NOT NULL, art TEXT NOT NULL, felder TEXT NOT NULL, weg INTEGER NOT NULL DEFAULT 0, extra TEXT);
 CREATE INDEX IF NOT EXISTS hub_aus_id ON hub_aus(id);
 CREATE TABLE IF NOT EXISTS hub_datei(id TEXT PRIMARY KEY, fp TEXT);
 CREATE TABLE IF NOT EXISTS tresor(benutzer TEXT PRIMARY KEY, paket TEXT NOT NULL);
@@ -61,6 +61,13 @@ def schema_nach(d):
             d.execute("ALTER TABLE hubgeraete ADD COLUMN %s TEXT" % neu_sp)
     if "gesperrt_selbst" not in sp:      # seit 1.5.2: Sperre durch das gebundene Konto selbst; "gesperrt" ist die Sperre des Administrators
         d.execute("ALTER TABLE hubgeraete ADD COLUMN gesperrt_selbst INTEGER NOT NULL DEFAULT 0")
+    # Kennzeichen einer vorgemerkten Änderung neben den Feldern (P1.2: wiederherstellen; später listenBasis), JSON. Auf einem Gerät liegt die Tabelle
+    # ab dem zweiten Start unter g_hub_aus (darüber die Sicht, die sichten() danach neu anlegt), beim ersten Start und am Server unter hub_aus.
+    for t in (roh("hub_aus"), "hub_aus"):
+        if (d.execute("SELECT type FROM sqlite_master WHERE name=?", (t,)).fetchone() or [None])[0] == "table":
+            if "extra" not in [r[1] for r in d.execute("PRAGMA table_info(%s)" % t)]:
+                d.execute("ALTER TABLE %s ADD COLUMN extra TEXT" % t)
+            break
 
 
 def roh(t):
@@ -1039,12 +1046,22 @@ def status():
             "dateien": d.execute("SELECT COUNT(*) FROM dateien WHERE weg=0").fetchone()[0], "runde": m_hol("hub_runde", "0")}
 
 
+EXTRA = ("wiederherstellen", "listenBasis")      # Kennzeichen neben den Feldern, die das Gerät unverändert an den Server weiterreicht
+
+
+def extra_aus(aend):
+    """Kennzeichen einer Änderung als JSON für hub_aus.extra (None ohne Kennzeichen)."""
+    x = {k: aend[k] for k in EXTRA if k in aend and aend[k] is not None}
+    return json.dumps(x, ensure_ascii=False) if x else None
+
+
 def merken(d, aend):
-    """Eine angenommene Änderung der Oberfläche für den Server vormerken (aus zusammenfuehren, in dessen Transaktion)."""
+    """Eine angenommene Änderung der Oberfläche für den Server vormerken (aus zusammenfuehren, in dessen Transaktion).
+    Kennzeichen wie „wiederherstellen“ (P1.2) gehen in extra mit, sonst belebte der Server nicht bzw. lehnte ab."""
     if not gekoppelt():
         return    # eigenständiges Gerät: beim späteren Koppeln wird der ganze Bestand vorgemerkt (geraet_koppeln)
-    d.execute("INSERT INTO hub_aus(id,art,felder,weg) VALUES(?,?,?,?)",
-              (aend["id"], aend["art"], json.dumps(aend.get("felder") or {}, ensure_ascii=False), 1 if aend.get("weg") else 0))
+    d.execute("INSERT INTO hub_aus(id,art,felder,weg,extra) VALUES(?,?,?,?,?)",
+              (aend["id"], aend["art"], json.dumps(aend.get("felder") or {}, ensure_ascii=False), 1 if aend.get("weg") else 0, extra_aus(aend)))
 
 
 def cfg_anwenden():
@@ -1147,7 +1164,7 @@ def geraet_koppeln(x, sitzung=None):
     with S.schreib_sperre:
         if not gekoppelt() and T.offen():        # bisher eigenständig genutzt: der vorhandene Bestand geht an den Server (soweit das gebundene Konto es darf)
             for r0 in d.execute("SELECT id,art,d,weg FROM daten ORDER BY v").fetchall():
-                d.execute("INSERT INTO hub_aus(id,art,felder,weg) VALUES(?,?,?,?)", (r0["id"], r0["art"], r0["d"], r0["weg"]))
+                d.execute("INSERT INTO hub_aus(id,art,felder,weg,extra) VALUES(?,?,?,?,?)", (r0["id"], r0["art"], r0["d"], r0["weg"], None))   # Bestand: ohne Kennzeichen, gelöscht bleibt gelöscht
         kennwoerter_merken(r["token"], r.get("dtoken"))
         for k, v in (("hub_id", r.get("geraet") or frage["geraet"]), ("hub_name", name), ("hub_kennung", r.get("kennung") or ""),
                      ("hub_seit", 0), ("hub_seit_bt", 0), ("hub_sicht", ""), ("hub_gebunden", r["benutzer"]["id"]), ("hub_fehler", ""),
@@ -1370,7 +1387,8 @@ def senden():
             rid, felder = r["id"], json.loads(r["felder"])
             if zu.get(rid):
                 continue
-            heikel = bool(r["weg"]) or bool(STATUS_FELDER & set(felder))
+            extra = S._json(r["extra"], {}) if "extra" in r.keys() and r["extra"] else {}
+            heikel = bool(r["weg"]) or bool(STATUS_FELDER & set(felder)) or bool(extra)      # mit Kennzeichen: allein und in eigenem Durchgang
             if rid in dabei:
                 if heikel:
                     zu[rid] = True
@@ -1382,7 +1400,8 @@ def senden():
             if len(paket) >= 200:
                 break
             b = d.execute("SELECT hv FROM hub_basis WHERE id=?", (rid,)).fetchone()
-            paket.append({"id": rid, "art": r["art"], "basis": b["hv"] if b else 0, "felder": felder, "weg": bool(r["weg"]), "_n": [r["n"]]})
+            paket.append({"id": rid, "art": r["art"], "basis": b["hv"] if b else 0, "felder": felder, "weg": bool(r["weg"]), "_n": [r["n"]],
+                          **{k: v for k, v in extra.items() if k in EXTRA}})
             dabei[rid] = len(paket) - 1
             if heikel:
                 zu[rid] = True
