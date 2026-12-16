@@ -10,29 +10,44 @@ import { symbolListe } from './symbolwahl.js';
 import { ringDaten } from './dokumenteditor.js';
 import { entwurfMitBestand, entwurfAusAnlage, holeInUmbau } from './entwurf.js';
 
-/** Teilnehmer aus einem Import je Ring in die IBN schreiben (Feldnamen über BS.tnFelder – bei Kollision mit Zusatz _2, _3) */
+/** Teilnehmer aus einem Import je Ring in die IBN schreiben (Feldnamen über BS.tnFelder – bei Kollision mit Zusatz _2, _3; P1.11: vorhandene Ringe
+ *  behalten ihr Feld). Danach Verweise Netzteil → Modul anpassen, die sich nicht mehr auflösen (genau ein Modul gleicher Adresse in derselben Zentrale). */
 export function teilnehmerSpeichern(pid, T) {
-  const R = BS.ringlisteBilden(T || []), neu = {}, p = hol(pid), FELD = BS.tnFelder(T || []);
-  for (const [k, L] of Object.entries(R)) neu[FELD.get(k)] = L;
+  const p = hol(pid), neu = BS.ringeZuFeldern(T || [], teilnehmerVon(p));
   const vorh = {}; for (const f of Object.keys(neu)) if (Array.isArray(p[f])) vorh[f] = p[f];
   const { schreiben, behalten } = BS.ringeAbgleichen(vorh, neu, new Set(Object.keys(p.tnHand || {}).filter(f => p.tnHand[f])));
-  if (Object.keys(schreiben).length) speichere('pruefung', pid, schreiben);
+  if (Object.keys(schreiben).length) { speichere('pruefung', pid, schreiben); modulVerweiseAnpassen(pid); }
   return behalten;
 }
 export const teilnehmerVon = p => Object.entries(p || {}).filter(([k, v]) => k.startsWith('tn_') && Array.isArray(v)).sort(([a], [b]) => a.localeCompare(b, 'de', { numeric: true })).map(([k, v]) => ({ feld: k, liste: v }));
+/** P1.11 (Spec P1.6.4): Verweise der Netzteile im Entwurf (el_netz_<id>) und an der Anlage (a.netz) still anpassen, wenn es genau ein passendes Modul gibt */
+export function modulVerweiseAnpassen(pid) {
+  const p = hol(pid), a = p && hol(p.anlage), T = BS.tnMitFeld(teilnehmerVon(p)); if (!p || !T.length) return 0;
+  const el = {}; for (const [k, v] of Object.entries(p)) if (k.startsWith('el_netz_') && v && !v.weg) { const r = BS.modulVerweisNeu(v, T); if (r?.modul) el[k] = { ...v, modul: r.modul }; }
+  if (Object.keys(el).length) speichere('pruefung', pid, el);
+  const an = a ? BS.verweiseAnpassen(a.netz || [], T) : { geaendert: 0 }; if (an.geaendert) speichere('anlage', a.id, { netz: an.liste });
+  return Object.keys(el).length + an.geaendert;
+}
 
 // ---------------------------------------------------------------- Ringliste (im Reiter „Anlage“ der IBN)
 const RL = { sub: true };
 let PID = '';
 /** Netzteile (Bestand der Anlage und Entwurf der Inbetriebnahme) mit Verweis auf ein Modul: Menge der Verweise '<Feld>#<Adresse>' */
 const modulNetze = p => new Set([...(hol(p.anlage)?.netz || []), ...Object.entries(p || {}).filter(([k, v]) => k.startsWith('el_netz_') && v && !v.weg).map(([, v]) => v)].map(n => n.modul).filter(Boolean));
-const MODUL_ROLLEN = ['modul', 'steuerung'];
+const MODUL_ROLLEN = BS.MODUL_ROLLEN;
+/** Netzteile mit Verweis auf ein Modul, das es in der Ringliste nicht (mehr eindeutig) gibt → [{ quelle: 'el'|'anlage', id, n, auswahl }] (P1.11) */
+const offeneVerweise = (p, T) => [...(hol(p.anlage)?.netz || []).map(n => ['anlage', n]), ...Object.entries(p || {}).filter(([k, v]) => k.startsWith('el_netz_') && v && !v.weg).map(([k, v]) => ['el', { ...v, id: v.id || k.slice(8) }])]
+  .map(([quelle, n]) => { const r = n?.modul && BS.modulVerweisNeu(n, T); return r?.hinweis ? { quelle, id: String(n.id || ''), n, auswahl: r.auswahl } : null; }).filter(x => x && x.id);
 /** Netzteile zum Bild: Bestand der Anlage plus Entwurf der Inbetriebnahme des Dokuments */
 const netzVon = d => { const a = hol(d.anlage), p = d.pruefung ? hol(d.pruefung) : null; return [...(a?.netz || []), ...Object.entries(p || {}).filter(([k, v]) => k.startsWith('el_netz_') && v && !v.weg).map(([, v]) => v)]; };
 export function ringlisteBlock(el, p) {
   PID = p.id; const R = teilnehmerVon(p); if (!R.length) return;
-  const NM = modulNetze(p);
-  el.insertAdjacentHTML('beforeend', `<div class="karte" id="ringliste"><div class="titelzeile"><h3>Ringliste <small class="mut">für das Blockschaltbild</small></h3><label class="check"><input type="checkbox" data-c="rlSub" ${RL.sub ? 'checked' : ''}> Sub-Adressen vorschlagen</label></div>
+  const NM = modulNetze(p), T = BS.tnMitFeld(R), FELD = BS.tnFelder(T);
+  // P1.11: Netzteile, deren Modul nach einem Import nicht mehr (eindeutig) gefunden wird – Hinweis mit Auswahl der Module
+  const was = r => { const i = r.indexOf('#'), f = r.slice(0, i), ad = r.slice(i + 1), k = [...FELD].find(([, v]) => v === f)?.[0] || '|', j = k.indexOf('|'); return `Zentrale ${k.slice(0, j)} · Ring ${k.slice(j + 1)} · Adresse ${ad}`; };
+  const OV = offeneVerweise(p, T);
+  const ov = OV.length ? `<div id="rl-verweise">${OV.map(x => `<p class="hinweis" data-verweis="${esc(x.id)}">⚠ Modul nicht gefunden – bitte neu zuordnen: Netzteil „${esc(x.n.ort || 'Netzteil')}“ (bisher Modul ${esc(BS.modulAdresse(x.n.modul))})${F.darf(1) ? ` <select data-c="rlModul" data-quelle="${esc(x.quelle)}" data-id="${esc(x.id)}" aria-label="Modul für Netzteil ${esc(x.n.ort || '')} wählen"><option value="">Modul wählen …</option>${x.auswahl.map(r => `<option value="${esc(r)}">${esc(was(r))}</option>`).join('')}</select>` : ''}</p>`).join('')}</div>` : '';
+  el.insertAdjacentHTML('beforeend', `<div class="karte" id="ringliste"><div class="titelzeile"><h3>Ringliste <small class="mut">für das Blockschaltbild</small></h3><label class="check"><input type="checkbox" data-c="rlSub" ${RL.sub ? 'checked' : ''}> Sub-Adressen vorschlagen</label></div>${ov}
     ${R.map(({ feld, liste: L }) => { const sv = RL.sub ? BS.subAdressVorschlaege(L) : [], sicher = L.every(t => t.topologieSicher);
       return `<details class="block" data-feld="${esc(feld)}"><summary>Zentrale ${esc(L[0]?.zentrale)} · Ring ${esc(L[0]?.ring)} – ${L.length} Teilnehmer${sicher ? '' : ' <span class="marke gelb">Adressreihenfolge gilt als Topologie</span>'}</summary>
       ${sv.length ? `<p class="hinweis">Vorschlag: ${sv.map(x => `${esc(L[x.melder].adresse)} + ${esc(L[x.signalgeber].adresse)} <button class="b mini" data-a="rlStapeln" data-feld="${esc(feld)}" data-a1="${x.melder}" data-b="${x.signalgeber}">stapeln</button>`).join(' · ')}</p>` : ''}
@@ -41,6 +56,13 @@ export function ringlisteBlock(el, p) {
 }
 const rlSetzen = (feld, f) => { const p = hol(PID), L = p[feld]; speichere('pruefung', PID, { [feld]: f(L), tnHand: { ...(p.tnHand || {}), [feld]: true } }); UI.neuZeichnen(); };   // von Hand bearbeitet: ein erneuter Import ersetzt den Ring nicht
 A.rlSub = el => { RL.sub = el.checked; UI.neuZeichnen(); };
+/** Modul für ein Netzteil mit nicht mehr auflösbarem Verweis wählen (P1.11): Entwurf el_netz_<id> bzw. Eintrag in a.netz */
+A.rlModul = el => {
+  const r = el.value, id = el.dataset.id, p = hol(PID); if (!r || !p) return;
+  if (el.dataset.quelle === 'el') { const k = `el_netz_${id}`; if (p[k]) speichere('pruefung', PID, { [k]: { ...p[k], modul: r } }); }
+  else { const a = hol(p.anlage); if (a) speichere('anlage', a.id, { netz: (a.netz || []).map(n => n && String(n.id) === id ? { ...n, modul: r } : n) }); }
+  UI.neuZeichnen();
+};
 A.rlVerschiebe = el => rlSetzen(el.dataset.feld, L => BS.verschiebe(L, +el.dataset.i, +el.dataset.i + +el.dataset.d));
 A.rlStapeln = el => rlSetzen(el.dataset.feld, L => BS.stapeln(L, +el.dataset.a1, +el.dataset.b));
 A.rlEntstapeln = el => rlSetzen(el.dataset.feld, L => BS.entstapeln(L, +el.dataset.i));
@@ -51,7 +73,7 @@ const blattOpt = d => ({ kopf: d.kopf || {}, datum: d.zeit ? de(String(d.zeit).s
 /** Dokumentblöcke: je Blatt eine Seite, für A4 hoch um 90° gedreht (das Schriftfeld ersetzt die Kopfdaten-Tabelle) */
 export function bsbBloecke(bild, d = {}) { return BS.bsbSeiten(bild, { ...blattOpt(d), hoch: true }).map(svg => ({ art: 'svg', blatt: true, svg })); }
 export function bsbErzeugen(a, p, kopf, art = 'anlage', o = {}) {
-  const T = o.teilnehmer || teilnehmerVon(p).flatMap(x => x.liste);   // Rückmeldung 13.12.2026: auch aus dem Import an der Anlage oder aus den Meldegruppen
+  const T = o.teilnehmer || BS.tnMitFeld(teilnehmerVon(p));   // _feld: Ringe heißen wie in der Ringliste (P1.11). Rückmeldung 13.12.2026: auch aus dem Import an der Anlage oder aus den Meldegruppen
   // Liste 12.12.2026: 'zentrale' = Zentrale/Peripherie, 'ringe' = Ringe (zwei Dokumente); 'anlage' = beides in einem (bis 1.11.0).
   // Netzwerk und Bedienteile beginnen ohne Angaben mit einem Startbild und werden im Editor aufgebaut.
   const zName = [a?.hersteller, a?.modell].filter(Boolean).join(' ');
