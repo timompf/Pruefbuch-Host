@@ -67,6 +67,11 @@ export function eigenerTyp(name, kurz = '') {
 export const ROLLEN = ['Benutzer', 'Techniker', 'Projektleiter', 'Administrator'];
 export const stufe = () => ROLLEN.indexOf(S.benutzer?.rolle);
 export const darf = n => stufe() >= n;
+/** Löschrecht je Art – Kopie von LOESCHEN in server.py (tests/fach_test.mjs vergleicht beide). Arten ohne Eintrag: Schreibrecht, überall Stufe 1. */
+export const LOESCHEN = { kunde: 2, objekt: 2, anlage: 2, pruefung: 2, mangel: 2, wiki: 2, klaerung: 2, einstellung: 3,
+  buchung: 1, lieferschein: 1, plan: 2, marker: 1, messpunkt: 1, dokument: 2, aufgabe: 1, terminserie: 1, person: 3 };
+/** Darf dieses Konto Datensätze der Art löschen – und damit auch gelöschte wiederherstellen (P1.2, ohne Sonderregel „laufende Prüfung verwerfen“)? */
+export const darfLoeschen = art => stufe() >= (LOESCHEN[art] ?? 1);
 /** Uneingeschränkte Sicht (Abschluss 1.6.0): Kundenlisten-Import und Klärungsliste nur ab Projektleiter ohne Freigabeliste, nicht „zugewiesen“ und
  *  nicht auf einem Gerät mit eingeschränktem Umfang – wie der Server (klaerung_schreibbar), der Klärungsfälle sonst weder schickt noch annimmt */
 export function volleSicht() {
