@@ -320,6 +320,8 @@ async function allesLeeren() {
 }
 
 // ---------- Abgleich
+/** Funktionen, die nach jedem erfolgreichen Abgleich laufen (z. B. revision.js: Konflikt erledigen, sobald die Revision beim Server abgeschlossen ist) */
+export const NACH_ABGLEICH = [];
 export async function abgleich(voll = false) {
   if (S.laeuft || !S.token || !S.benutzer || S.benutzer.wechseln) return;
   S.laeuft = true; melden();
@@ -329,6 +331,7 @@ export async function abgleich(voll = false) {
     await holen(voll);
     S.fehler = ''; S.zuletzt = new Date().toLocaleString('de-DE'); S.nurLokal = false;
     metaSetz('zuletzt', S.zuletzt); kontaktMerken();
+    for (const f of NACH_ABGLEICH) { try { await f(); } catch (e) { console.warn('Nach dem Abgleich:', e); } }
   } catch (e) {
     if (e.code === 403 && e.extra?.wechseln) { S.benutzer.wechseln = true; ausgeloggt(); }
     S.fehler = S.online ? e.message : '';
@@ -357,6 +360,8 @@ export function ausstehend(max = Infinity) {
   }
   return out;
 }
+/** Änderung, die nur das nach einem zweiten Abschluss neu erzeugte Protokoll sendet: genau {protokoll, protokoll_neu: null} (P4.3/P4.4) */
+export const nurProtokollNeu = f => !!f && typeof f === 'object' && Object.keys(f).sort().join() === 'protokoll,protokoll_neu' && f.protokoll_neu === null;
 async function senden() {
   for (let runde = 0; runde < 20; runde++) {
     const paket = ausstehend(300);
@@ -377,12 +382,15 @@ async function senden() {
         r.listenBasis = Object.keys(lb).length ? lb : undefined;
       }
       r.d = Object.assign(e.d, lokal); r.v = e.v; r.weg = e.weg; r.wegDirty = false; r.wiederDirty = false;
-      if (e.konflikt?.length) toast(`Gleichzeitig auf einem anderen Gerät geändert (${e.konflikt.join(', ')}): dieser Stand gilt, der andere ist am Server aufgehoben und lässt sich wiederherstellen.`);
+      if (e.revision_zusammen) toast(`${r.art === 'einsatz' ? 'Der Einsatz' : 'Die Prüfung'} war auf einem anderen Gerät schon abgeschlossen. Deine Ergebnisse sind als Revision R${String(e.revision_zusammen).padStart(2, '0')} zusammengeführt.`);   // zweiter Abschluss (P4)
+      else if (e.konflikt?.length) toast(`Gleichzeitig auf einem anderen Gerät geändert (${e.konflikt.join(', ')}): dieser Stand gilt, der andere ist am Server aufgehoben und lässt sich wiederherstellen.`);
       geaenderte.push(r);
     }
     for (const f of x.fehler || []) {        // abgelehnt (z. B. fehlende Rolle): Stand des Servers zurückholen
       const r = alle.get(f.id); if (!r) continue;
-      toast('Nicht übernommen: ' + f.fehler, 'fehler');
+      // P4.4: Hat ein anderes Gerät das Protokoll nach einem zweiten Abschluss schon neu erzeugt, lehnt der Server das zweite mit 409 ab –
+      // ohne Meldung: das Protokoll ist ja da; der Stand des Servers wird wie sonst geholt
+      if (!(f.code === 409 && nurProtokollNeu(snap.get(f.id)?.felder))) toast('Nicht übernommen: ' + f.fehler, 'fehler');
       r.dirty = {}; r.wegDirty = false; r.wiederDirty = false; r.listenBasis = undefined;
       try {
         const s = await api('daten/' + encodeURIComponent(f.id));
