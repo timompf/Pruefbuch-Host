@@ -573,10 +573,15 @@ VO_ZEIT = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 
 
 def vo_gueltig(v):
-    """Eintrag „Zeit vor Ort“ (vo_<id>, Spec C): Datum JJJJ-MM-TT, Beginn HH:MM, Ende HH:MM oder leer (läuft), Techniker höchstens 80 Zeichen."""
-    return (isinstance(v, dict) and not set(v) - {"datum", "von", "bis", "techniker"}
-            and isinstance(v.get("datum"), str) and bool(VO_DATUM.match(v["datum"]))
-            and isinstance(v.get("von"), str) and bool(VO_ZEIT.match(v["von"]))
+    """Eintrag „Zeit vor Ort“ (vo_<id>, Spec C): Datum JJJJ-MM-TT, Beginn HH:MM, Ende HH:MM oder leer (läuft), Techniker höchstens 80 Zeichen.
+    Gelöschter Eintrag (P1.9, „Eintrag löschen“): weg = true (nur genau true); dann sind Datum und Beginn nicht nötig, vorhandene Felder werden geprüft."""
+    if not isinstance(v, dict) or set(v) - {"datum", "von", "bis", "techniker", "weg"}:
+        return False
+    weg = "weg" in v
+    if weg and v["weg"] is not True:
+        return False
+    return ((weg and "datum" not in v or isinstance(v.get("datum"), str) and bool(VO_DATUM.match(v["datum"])))
+            and (weg and "von" not in v or isinstance(v.get("von"), str) and bool(VO_ZEIT.match(v["von"])))
             and isinstance(v.get("bis", ""), str) and (v.get("bis", "") == "" or bool(VO_ZEIT.match(v["bis"])))
             and isinstance(v.get("techniker", ""), str) and len(v.get("techniker", "")) <= 80)
 
