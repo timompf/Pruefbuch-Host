@@ -7,7 +7,7 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ### Steuergruppen: Import und Anlage gegenüberstellen (Paket P2, Branch `feature/steuergruppen-abgleich`)
 Grundlage: Auftrag vom 15.12.2026 („Importierte Daten überschreiben nichts, was der Benutzer von Hand angelegt hat“), Plan `docs/superpowers/plans/2026-12-15-offene-punkte-lager-plan.md`.
-- **Importe ändern oder löschen keine vorhandenen Steuergruppen mehr.** Ein neuer Import legt nur einen Vorschlag ab (`web/js/steuergruppen.js`, `ibnanlage.js`, `anlage.js`).
+- **Importe ändern oder löschen nie vorhandene Steuergruppen.** Ein Import legt nur einen Vorschlag ab, der jetzt deinen vorhandenen Gruppen gegenübergestellt wird (`web/js/steuergruppen.js`, `ibnanlage.js`, `anlage.js`).
 - **Neue Karte „Steuergruppen: Import und Anlage“** in der Inbetriebnahme und in Anlagentechnik › Steuergruppen (gemeinsam in `web/js/sgkarte.js`): Links die Gruppen aus dem Import, rechts die vorhandenen; je Gruppe „zu bestehender Gruppe“, „neu anlegen“ oder „ignorieren“. Vorbelegt wird nach gleichen Mitgliedern, danach nach Namensähnlichkeit; allgemeine Wörter wie „Steuerung“ zählen nicht, Gruppen auf verschiedenen Geschossen passen nie zusammen. Der Block „nur an der Anlage“ bleibt unberührt.
 - **„Übernehmen“** (vorher „Freigeben“) fügt der bestehenden Gruppe nur Mitglieder hinzu, auf Wunsch (Haken) auch Anzahl und Orte; Ihre Texte ändert es nie. Ohne Schreibrecht zeigt die Anlagentechnik den Hinweis „Offener Steuergruppen-Vorschlag aus dem Import – Übernehmen nur mit Schreibrecht“.
 - **Inbetriebnahme:** Die Steuergruppen der Anlage werden beim Abschluss ergänzt; wurde eine Gruppe inzwischen gelöscht, nennt der Abschluss das (`web/js/ibnanlage.js`, `steuergruppen.js`).
