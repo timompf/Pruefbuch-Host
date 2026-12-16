@@ -80,7 +80,7 @@ export function verschieben(v, schl, zielId) {
 }
 
 // Format SFELD (web/js/anlage.js): { id, gruppe, art, anz, orte }, orte = Texte zeilenweise. idGen(gruppe, tnk) → neue Id (Vorgabe: Id des Vorschlags);
-// tnk: Schlüssel der Mitglieder, die es im Import gibt (P1.11: daraus bildet sgFreigeben die Id über steuerId).
+// tnk: Schlüssel der Mitglieder, die es im Import gibt (P1.11: daraus bildet sgUebernehmen die Id über steuerId).
 export function freigeben(v, teilnehmer, idGen) {
   const alle = nurObjekte(teilnehmer), keys = schluessel(alle), nach = new Map(keys.map((k, i) => [k, alle[i]]));
   return (v || []).map(g => {
@@ -153,4 +153,111 @@ export function vorschlagBehalten(alt, neu) {
 // [] (Ringliste bleibt aus den Meldegruppen abgeleitet); Kanäle der Zentrale (Inspire, Ring leer) gehören nur in den Vorschlag.
 export function ringTeilnehmer(teilnehmer) {
   const T = nurObjekte(teilnehmer); return T.some(t => t.rolle === 'melder') ? T.filter(t => s(t.ring) !== '') : [];
+}
+
+// ---- P2.1 (Spec P2): Gegenüberstellung von Import-Vorschlag und vorhandenen Steuergruppen (rein, Kopie der Textregeln in Modulen ohne Imports, R15) ----
+export const SCHWELLE = 0.6;
+/** Wörter eines Texts: klein, ä→ae ö→oe ü→ue ß→ss, Punkte und Bindestriche weg, an Leerzeichen/Satzzeichen getrennt. */
+export function textWoerter(text) {
+  return s(text).toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[.\-]/g, '')
+    .split(/[^a-z0-9]+/).filter(Boolean);
+}
+const zeilen = o => (Array.isArray(o) ? o : String(o ?? '').split(/\r?\n/)).map(z => s(z)).filter(Boolean);
+// Review P2.3: allgemeine Wörter zählen beim Vergleich nicht („Steuerung Lüftung“ ↔ „Steuerung Zentrale“, „Steuergruppe 1“ ↔ „Steuergruppe 2“)
+export const ALLGEMEIN = new Set(['steuerung', 'ansteuerung', 'steuergruppe', 'steu', 'gruppe', 'sg']);
+// Geschosse: kg, ug, eg, og, dg, auch mit Nummer („1og“ aus „1.OG“, „1. OG“ → „1“ „og“ wird zu „1og“)
+const GESCHOSS = /^\d*(kg|ug|eg|og|dg)$/;
+function vergleichsWoerter(g) {
+  const w = textWoerter([s(g?.gruppe), ...zeilen(g?.orte).map(textanfang)].join(' ')), out = [];
+  for (let i = 0; i < w.length; i++) {
+    if (/^\d+$/.test(w[i]) && /^(kg|ug|eg|og|dg)$/.test(w[i + 1] || '')) { out.push(w[i] + w[i + 1]); i++; continue; }
+    if (!ALLGEMEIN.has(w[i])) out.push(w[i]);
+  }
+  return [...new Set(out)];
+}
+const passt = (x, y) => { const [k, l] = x.length <= y.length ? [x, y] : [y, x]; return k === l || (k.length >= 2 && l.startsWith(k)); };
+/** Ähnlichkeit zweier Gruppen { gruppe, orte (Text zeilenweise oder Liste), art }: gemeinsame Wörter / Wörter der kürzeren Seite, gleiche Art +0,2, ungleiche −0,3.
+ *  Allgemeine Wörter (ALLGEMEIN) zählen nicht; ohne gemeinsames Fachwort (nicht Geschoss, nicht Zahl) oder mit verschiedenen Geschossen auf beiden Seiten → 0. */
+export function textAehnlich(a, b) {
+  const A = vergleichsWoerter(a), B = vergleichsWoerter(b); if (!A.length || !B.length) return 0;
+  const gA = A.filter(x => GESCHOSS.test(x)), gB = B.filter(x => GESCHOSS.test(x));
+  const gleichG = (x, y) => x === y || (/^\D/.test(x) && y.endsWith(x)) || (/^\D/.test(y) && x.endsWith(y));   // „OG“ ohne Nummer passt zu „1og“
+  if (gA.length && gB.length && !gA.some(x => gB.some(y => gleichG(x, y)))) return 0;
+  if (!A.some(x => !GESCHOSS.test(x) && !/^\d+$/.test(x) && B.some(y => !GESCHOSS.test(y) && passt(x, y)))) return 0;
+  const [k, l] = A.length <= B.length ? [A, B] : [B, A];
+  const wert = k.filter(x => l.some(y => passt(x, y))).length / k.length + (s(a?.art) === s(b?.art) ? 0.2 : -0.3);
+  return Math.round(wert * 1000) / 1000;
+}
+const tnkListe = g => (Array.isArray(g?.tnk) ? g.tnk : s(g?.tnk).split('\n')).map(k => s(k)).filter(Boolean);
+const ortVon = t => s(t?.ort) || s(t?.adresse);
+/** Vorbelegung der Zuordnung. vorschlag: [{ id, gruppe, art, mitglieder }], vorhandene: [{ id, gruppe, art, anz, orte, tnk }], tn: Teilnehmer des Imports (für die Orte).
+ *  → { zuordnung: [{ vid, wahl: 'neu'|'zu'|'ignorieren', ziel?, grund, wert }], nurAnlage: [id] } */
+export function gegenueberstellung(vorschlag, vorhandene, tn) {
+  const V = nurObjekte(vorschlag), H = nurObjekte(vorhandene).filter(h => h.id != null && s(h.id) !== '').map(h => ({ ...h, id: String(h.id) })), alle = nurObjekte(tn), keys = schluessel(alle), ort = new Map(keys.map((k, i) => [k, ortVon(alle[i])]));
+  const zuordnung = [], ueber = new Set(), ziele = new Set();
+  for (const v of V) {
+    const mk = (v.mitglieder || []).map(String), mset = new Set(mk);
+    let best = null;
+    for (const h of H) { const n = tnkListe(h).filter(k => mset.has(k)).length; if (n) ueber.add(h.id); if (n > (best?.n || 0) || (n && n === best.n && h.id < best.h.id)) best = { h, n }; }
+    if (best) { zuordnung.push({ vid: v.id, wahl: 'zu', ziel: best.h.id, grund: 'gleiche Teilnehmer', wert: best.n / mk.length }); ziele.add(best.h.id); continue; }
+    const a = { gruppe: v.gruppe, art: v.art, orte: mk.map(k => ort.get(k)).filter(Boolean) };
+    let top = null;
+    for (const h of H) {
+      const w = textAehnlich(a, h), d = Math.abs((Number(h.anz) || 0) - mk.length);
+      if (!top || w > top.w || (w === top.w && (d < top.d || (d === top.d && h.id < top.h.id)))) top = { h, w, d };
+    }
+    if (top && top.w >= SCHWELLE) { zuordnung.push({ vid: v.id, wahl: 'zu', ziel: top.h.id, grund: `ähnlicher Name: ${s(top.h.gruppe)}`, wert: top.w }); ziele.add(top.h.id); }
+    else zuordnung.push({ vid: v.id, wahl: 'neu', grund: 'kein Treffer', wert: top ? top.w : 0 });
+  }
+  return { zuordnung, nurAnlage: H.map(h => h.id).filter(id => !ueber.has(id) && !ziele.has(id)) };
+}
+
+/** „Zu bestehender Gruppe“ ergänzt nur: tnk vereinigt (vorhandene zuerst); mit anzOrte anz = max(anz, Mitglieder nach Vereinigung) und fehlende Orte angehängt.
+ *  gruppe, art, bem, bed, durch, anschluss, kontakt bleiben unverändert; das Original wird nicht verändert.
+ *  P2.3: dieselbe Regel wie ergaenzungAnwenden (Ergänzung { tnk, orte?, anz? } aus den Mitgliedern des Vorschlags). */
+export function zuordnenAnwenden(gruppe, vorschlagGruppe, tn, { anzOrte = false } = {}) {
+  const alle = nurObjekte(tn), keys = schluessel(alle), nach = new Map(keys.map((k, i) => [k, alle[i]]));
+  const neu = (vorschlagGruppe?.mitglieder || []).map(String).filter(k => nach.has(k));
+  if (!neu.length) return { ...gruppe };
+  return ergaenzungAnwenden(gruppe, { tnk: neu.join('\n'), ...(anzOrte ? { anz: 0, orte: neu.map(k => ortVon(nach.get(k))).filter(Boolean).join('\n') } : {}) });
+}
+const ortText = o => Array.isArray(o) ? o.join('\n') : String(o ?? '');
+/** P2.3 (Spec P2, Speicherung je Ort): Ergänzung { tnk, anz?, orte? } auf eine Gruppe anwenden – tnk vereinigt (vorhandene zuerst);
+ *  nur wenn anz oder orte angegeben sind: fehlende Orte angehängt (vorhandener Text bleibt im Wortlaut), anz = max(anz, ez.anz, Mitglieder nach Vereinigung).
+ *  Für ez_steuer_<id> an der Prüfung (Bestandsgruppe in der IBN) und beim Abschluss (listenUebernahme). Original bleibt unverändert. */
+export function ergaenzungAnwenden(gruppe, ez) {
+  const neu = tnkListe(ez), mitAO = !!ez && typeof ez === 'object' && ('anz' in ez || 'orte' in ez);
+  if (!neu.length && !mitAO) return { ...gruppe };
+  const tnk = [...new Set([...tnkListe(gruppe), ...neu])], out = { ...gruppe, ...(tnk.length ? { tnk: tnk.join('\n') } : {}) };
+  if (mitAO) {
+    const text = ortText(gruppe?.orte), da = new Set(zeilen(text).map(o => o.toLowerCase())), neuO = [];
+    for (const o of zeilen(ez.orte)) if (!da.has(o.toLowerCase())) { da.add(o.toLowerCase()); neuO.push(o); }
+    out.anz = Math.max(Number(gruppe?.anz) || 0, Number(ez.anz) || 0, tnk.length); out.orte = [text, ...neuO].filter((x, i) => i ? true : x !== '').join('\n');
+  }
+  return out;
+}
+/** P2.3: Ergänzung zwischen einer Gruppe (basis) und ihrer ergänzten Fassung (neu, z. B. aus zuordnenAnwenden) → { tnk, anz?, orte? } nur mit dem Hinzugekommenen
+ *  (anz und orte nur, wenn sie sich geändert haben); null, wenn nichts hinzukam. */
+export function ergaenzungAus(basis, neu) {
+  const alt = new Set(tnkListe(basis)), tnk = tnkListe(neu).filter(k => !alt.has(k)), out = {};
+  if (tnk.length) out.tnk = tnk.join('\n');
+  if (ortText(neu?.orte) !== ortText(basis?.orte) || (Number(neu?.anz) || 0) !== (Number(basis?.anz) || 0)) {
+    const da = new Set(zeilen(basis?.orte).map(o => o.toLowerCase()));
+    out.anz = Number(neu?.anz) || 0; out.orte = zeilen(neu?.orte).filter(o => !da.has(o.toLowerCase())).join('\n');
+  }
+  return Object.keys(out).length ? out : null;
+}
+/** P2.3: wirksame Zuordnung der Karte – gespeicherte Wahl (sgv.zuordnung) je Vorschlag, sonst die Vorbelegung aus gegenueberstellung;
+ *  eine Wahl „zu“ mit einem Ziel, das es nicht mehr gibt, fällt auf die Vorbelegung zurück. nurAnlage: vorhandene Gruppen ohne Import-Mitglied (tnk)
+ *  und ohne Zuordnung. → { zuordnung: [{ vid, wahl, ziel?, grund, wert }], nurAnlage: [id] } */
+export function zuordnungWirksam(vorschlag, vorhandene, tn, gespeichert) {
+  const V = nurObjekte(vorschlag), H = nurObjekte(vorhandene).filter(h => h.id != null && s(h.id) !== ''), ids = new Set(H.map(h => String(h.id)));
+  const vor = gegenueberstellung(V, H, tn), G = new Map(nurObjekte(gespeichert).map(z => [String(z.vid), z]));
+  const zuordnung = vor.zuordnung.map(d => {
+    const g = G.get(String(d.vid)); if (!g || !['neu', 'zu', 'ignorieren'].includes(g.wahl) || (g.wahl === 'zu' && !ids.has(String(g.ziel)))) return d;
+    if (g.wahl === d.wahl && (g.wahl !== 'zu' || String(g.ziel) === d.ziel)) return d;
+    return { vid: d.vid, wahl: g.wahl, ...(g.wahl === 'zu' ? { ziel: String(g.ziel) } : {}), grund: 'gewählt', wert: d.wert };
+  });
+  const M = new Set(V.flatMap(v => (v.mitglieder || []).map(String))), ziele = new Set(zuordnung.filter(z => z.wahl === 'zu').map(z => z.ziel));
+  return { zuordnung, nurAnlage: H.map(h => String(h.id)).filter(id => !ziele.has(id) && !tnkListe(H.find(h => String(h.id) === id)).some(k => M.has(k))) };
 }

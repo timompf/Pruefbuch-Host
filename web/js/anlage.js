@@ -15,6 +15,8 @@ import { steuerAusGeraet, istUeGeraet } from './geraete.js';
 import { modulAdresse, modulOffen, tnAusPruefung, tnFelder } from './blockschaltbild.js';
 import { teilnehmerQuelle } from './ringquelle.js';
 import { vorgangBeenden } from './vorortui.js';
+import * as SG from './steuergruppen.js';
+import * as SK from './sgkarte.js';
 const PLAUS_AUF = new Set();
 document.addEventListener('toggle', e => { const d = e.target; if (d.dataset?.plaus) d.open ? PLAUS_AUF.add(d.dataset.plaus) : PLAUS_AUF.delete(d.dataset.plaus); }, true);
 
@@ -371,10 +373,33 @@ export const SFELD = [['gruppe', 'Steuergruppe', 'text', { pflicht: true }], ['a
   ['orte', 'Ortstexte der Einheiten (eine Zeile je Einheit, z. B. „Klappe 1 – Flur EG“)', 'textlang', { zeilen: 3, breit: true }]];
 function steuer(z, a) {
   const L = a.steuer || [], ed = F.darf(1);
-  z.innerHTML = `<div class="titelzeile"><h2>Steuergruppen</h2>${ed ? '<button class="b primaer" data-a="steuerNeu">＋ Steuergruppe</button>' : ''}</div>
+  z.innerHTML = `${ed ? SK.sgKarte(sgZiel(a), a, { arten: SFELD.find(f => f[0] === 'art')[3].werte }) : (SK.sgLeer(a.sgv) ? '' : `<p class="mut klein" id="sg-nur-lesen">${esc('Offener Steuergruppen-Vorschlag aus dem Import – Übernehmen nur mit Schreibrecht')}</p>`)}<div class="titelzeile"><h2>Steuergruppen</h2>${ed ? '<button class="b primaer" data-a="steuerNeu">＋ Steuergruppe</button>' : ''}</div>
     <table class="liste"><thead><tr>${SFELD.map(f => `<th>${f[0] === 'orte' ? 'Einheiten / Orte' : f[1]}</th>`).join('')}<th>Funktionale Kette</th><th></th></tr></thead><tbody>
     ${L.map((s, i) => `<tr>${SFELD.map(f => `<td>${f[0] === 'orte' ? `<small>${F.steuerEinheiten(s).filter(x => x.ort).map(x => `${x.n}: ${esc(x.ort)}`).join('<br>')}</small>` : esc(s[f[0]] || '')}</td>`).join('')}<td>${(() => { const d = F.ketteZuletzt(a.id, s.id); const alt = !d || d < `${+heute().slice(0, 4) - 3}${heute().slice(4)}`; return `<small class="${alt ? 'rot' : 'mut'}">${d ? 'zuletzt ' + de(d) : 'noch nicht erfasst'}${alt ? ' (fällig, alle 3 Jahre)' : ''}</small>`; })()}</td><td>${ed ? `<button class="b mini" data-a="steuerBearb" data-i="${i}">Bearbeiten</button>` : ''}</td></tr>`).join('')}</tbody></table>
     ${L.length ? '' : '<p class="leer">Keine Steuergruppen.</p>'}<p class="mut klein">Steuerungen mit dem Ergebnis „Defekt“, „Eingeschränkt“ oder „Austausch“ werden in der Wartung automatisch als Mangel angelegt.</p>`;
+}
+// P2.4 (Spec P2): Steuergruppen-Vorschlag aus dem Melder-Import (a.sgv) – dieselbe Karte wie in der IBN (sgkarte.js). Die Anlage ist hier nicht gesperrt:
+// „Übernehmen“ schreibt a.steuer direkt (nur mit Schreibrecht) – ergänzte Gruppen nach Id (zuordnenAnwenden), neue mit steuerId angehängt, nicht genannte unverändert;
+// „ignorieren“ merkt die Teilnehmer in a.sgi. listenBasis (Zusammenführung je Id) setzt speicher.js.
+const sgZiel = a => ({ art: 'anlage', id: a.id || AID, vorhandene: x => x.steuer || [], uebernehmen: sgUebernehmen });
+function sgUebernehmen(a) {
+  if (!F.darf(1)) { toast('Keine Berechtigung, Steuergruppen zu ändern.', 'fehler'); return; }
+  const v = a.sgv; if (!v?.gruppen?.length) return;
+  const { zuordnung } = SK.sgAbgleich(sgZiel(a), a), tn = v.tn || [], opt = { anzOrte: !!v.anzOrte }, B = a.steuer || [];
+  const belegt = new Map(B.filter(x => x && x.id != null).map(x => [String(x.id), x]));
+  const neueId = (g, tnk) => { const i = SG.steuerId(tnk, belegt); belegt.set(i, { tnk: tnk.join('\n') }); return i; };
+  const zu = new Map(), neu = [], ign = new Set((a.sgi || []).map(String)); let nZu = 0;
+  for (const g of v.gruppen) {
+    const z = zuordnung.find(x => x.vid === g.id) || { wahl: 'neu' };
+    if (z.wahl === 'ignorieren') { g.mitglieder.forEach(k => ign.add(String(k))); continue; }
+    if (z.wahl === 'zu') { const h = B.find(x => String(x?.id) === z.ziel); if (h) { zu.set(z.ziel, SG.zuordnenAnwenden(zu.get(z.ziel) || h, g, tn, opt)); nZu++; continue; } }
+    const [e] = SG.freigeben([g], tn, neueId).filter(x => x.anz > 0); if (e) neu.push(e);
+  }
+  const out = { sgv: null };
+  if (zu.size || neu.length) out.steuer = [...B.map(x => zu.get(String(x?.id)) || x), ...neu];
+  if (ign.size !== (a.sgi || []).length) out.sgi = [...ign];
+  speichere('anlage', sgZiel(a).id, out);
+  toast([neu.length ? `${mehrzahl(neu.length, 'Steuergruppe', 'Steuergruppen')} angelegt` : '', nZu ? `${mehrzahl(nZu, 'Gruppe', 'Gruppen')} einer vorhandenen Steuergruppe zugeordnet` : ''].filter(Boolean).join(' · ') || 'Vorschlag übernommen.'); UI.neuZeichnen();
 }
 /** Liste vom 14.12.2026 (D4): Gerät der Geräteaufstellung → ÜE der BMA (fwp/ÜE) und Steuergruppe der Anlage (Haken „als Steuergruppe anlegen“, keine Dublette) */
 // Liste vom 15.12.2026 (P1.5, D4): das Gerät merkt sich die Id seiner Steuergruppe (g.steuerId); Umbenennen ändert diese Gruppe, eine gelöschte

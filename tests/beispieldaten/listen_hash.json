@@ -1,0 +1,65 @@
+{
+ "hinweis": "Gemeinsame Fälle für listen_hash (lib/listen.py) und listenHash (web/js/speicher.js): FNV-1a 32 Bit über kanonisches JSON (Schlüssel sortiert, ganzzahlige Kommazahlen als Ganzzahl).",
+ "faelle": [
+  {
+   "eintrag": {
+    "id": "sX",
+    "gruppe": "Sirenen",
+    "anz": "2"
+   },
+   "hash": "20be1ba5"
+  },
+  {
+   "eintrag": {
+    "anz": "2",
+    "gruppe": "Sirenen",
+    "id": "sX"
+   },
+   "hash": "20be1ba5"
+  },
+  {
+   "eintrag": {
+    "id": "sY",
+    "gruppe": "Blitzleuchten Ü/ß – „OG“",
+    "orte": "Flur\nTreppe",
+    "tnk": [
+     "1.2",
+     "1.3"
+    ],
+    "anz": 3,
+    "aus": false,
+    "x": null
+   },
+   "hash": "6ee1fb49"
+  },
+  {
+   "eintrag": {
+    "id": "s1",
+    "n": 2.0,
+    "f": 0.5,
+    "z": {
+     "b": 1,
+     "a": [
+      true,
+      {
+       "d": "e",
+       "c": ""
+      }
+     ]
+    }
+   },
+   "hash": "826ec4fd"
+  },
+  {
+   "eintrag": {
+    "id": "s2",
+    "t": "Zeichen \"\\ \t \u0001 😀"
+   },
+   "hash": "cbe3c6d0"
+  },
+  {
+   "eintrag": {},
+   "hash": "5465b825"
+  }
+ ]
+}
