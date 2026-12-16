@@ -24,6 +24,7 @@ import threading
 import time
 from urllib.parse import quote, urlencode, urlparse
 
+import listen as L
 import tresor as T
 
 S = None                # Modul server.py (setzt es beim Start)
@@ -1051,7 +1052,10 @@ EXTRA = ("wiederherstellen", "listenBasis")      # Kennzeichen neben den Feldern
 
 def extra_aus(aend):
     """Kennzeichen einer Änderung als JSON für hub_aus.extra (None ohne Kennzeichen)."""
-    x = {k: aend[k] for k in EXTRA if k in aend and aend[k] is not None}
+    x = {k: aend[k] for k in EXTRA if k in aend and aend[k] is not None and k != "listenBasis"}
+    lb = L.listenbasis_rein(aend.get("listenBasis"), aend.get("art"))     # nur geprüft und nur je Id geführte Felder (P2.2)
+    if lb:
+        x["listenBasis"] = lb
     return json.dumps(x, ensure_ascii=False) if x else None
 
 

@@ -1,10 +1,14 @@
 """Servertests P2.2 (Auftrag 15.12.2026, Festlegung 1): `anlage.steuer` wird je Id zusammengeführt (`listenBasis` neben den Feldern).
 Zwei Geräte ändern offline verschiedene Steuergruppen → beide bleiben; dieselbe Gruppe → das spätere Gerät gewinnt, die andere Fassung als
 Konflikt je Id; Entferntes bleibt entfernt; alte Geräte ohne `listenBasis` wie bisher (spätere Änderung gewinnt, ganzer Konflikt), ohne Ausnahme.
+Seit dem Review (3-Wege-Abgleich je Id): `listenBasis.steuer` = {Id: Prüfwert des Eintrags im Basis-Stand}; die reine Id-Liste (erste Fassung) gilt weiter.
 Aufruf: python tests/server_test_listen.py"""
 import json, os, sys
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+HIER = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HIER); sys.path.insert(0, os.path.join(os.path.dirname(HIER), "lib"))
 from sicherheit_test import Umgebung, req
+import listen as LI
+import kopplung as KO
 
 ok, fehler = 0, []
 
@@ -42,6 +46,21 @@ def konflikte(U, rid):
 X = {"id": "sX", "gruppe": "Sirenen", "anz": "2"}
 Y = {"id": "sY", "gruppe": "Blitzleuchten", "anz": "1"}
 Z = {"id": "sZ", "gruppe": "Lüftung", "anz": "1"}
+
+# ---------------- reine Funktionen: Prüfwert wie in speicher.js (gemeinsame Falldatei), Kennzeichen am Gerät nur geprüft ablegen
+for f in json.load(open(os.path.join(HIER, "beispieldaten", "listen_hash.json"), encoding="utf-8"))["faelle"]:
+    pruefe(LI.listen_hash(f["eintrag"]) == f["hash"], "listen_hash wie in der Falldatei: %s" % f["hash"], LI.listen_hash(f["eintrag"]))
+pruefe(LI.basis_aus([X, {"gruppe": "ohne Id"}, Y]) == {"sX": LI.listen_hash(X), "sY": LI.listen_hash(Y)}, "basis_aus: Id → Prüfwert, Einträge ohne Id fehlen")
+KO.S = type("S", (), {})()
+ex = lambda lb: json.loads(KO.extra_aus({"id": "a1", "art": "anlage", "felder": {}, "listenBasis": lb}) or "{}")
+pruefe(ex({"steuer": ["sX"]}) == {"listenBasis": {"steuer": ["sX"]}}, "extra_aus: Id-Liste bleibt", ex({"steuer": ["sX"]}))
+pruefe(ex({"steuer": {"sX": "20be1ba5"}}) == {"listenBasis": {"steuer": {"sX": "20be1ba5"}}}, "extra_aus: Prüfwerte bleiben")
+pruefe(ex({"steuer": "x", "netz": ["n1"], "bla": 1}) == {}, "extra_aus: ungültige bzw. nicht je Id geführte Angaben werden nicht abgelegt", ex({"steuer": "x", "netz": ["n1"]}))
+pruefe(ex({"steuer": {"sX": 5}, "netz": []}) == {}, "extra_aus: Prüfwert keine Zeichenkette → nicht abgelegt")
+pruefe(ex({"steuer": ["sX"], "netz": ["n1"]}) == {"listenBasis": {"steuer": ["sX"]}}, "extra_aus: nur die gültigen Felder")
+pruefe(json.loads(KO.extra_aus({"id": "m1", "art": "mangel", "felder": {}, "listenBasis": {"steuer": ["sX"]}, "wiederherstellen": True})) == {"wiederherstellen": True},
+       "extra_aus: listenBasis nur für die Art anlage")
+hb = lambda *L: {e["id"]: LI.listen_hash(e) for e in L}
 
 U = Umgebung()
 try:
@@ -142,6 +161,58 @@ try:
                                                "aenderungen": [{"id": "a1", "art": "anlage", "basis": b9, "felder": {"steuer": [Z, dict(Y, id="sV")]}, "listenBasis": {"steuer": ["sZ", "sY"]}}]}, P)
     pruefe(s == 200 and x["uebernommen"] == 1, "Abgleichsdatei mit listenBasis eingelesen", x)
     pruefe(ids(steuer(U)) == ["sZ", "sV", "sX"], "Abgleichsdatei: Y entfernt, V neu, X (inzwischen am Server angelegt) bleibt", steuer(U))
+
+    # ================ 3-Wege-Abgleich je Id (listenBasis mit Prüfwerten)
+    nr = [0]
+
+    def fall(start, *sendungen):
+        """Neue Anlage mit steuer=start; sendungen = (Token, Liste, Basis-Einträge) in Ankunftsreihenfolge, alle mit derselben Basis.
+        → (Ergebnisliste, neue Konflikte, letzte Antwort)"""
+        nr[0] += 1; rid = "aw%d" % nr[0]
+        b = U.sync(U.host, U.A, {"id": rid, "art": "anlage", "basis": 0, "felder": {"objekt": "o1", "typ": "bma", "name": "BMZ %s" % rid, "steuer": start}})["ergebnisse"][0]["v"]
+        x = None
+        for tok, L, basis in sendungen:
+            s_, x = senden(U, tok, {"id": rid, "art": "anlage", "basis": b, "felder": {"steuer": L}, "listenBasis": {"steuer": hb(*basis)}})
+            assert s_ == 200 and not x["fehler"], (s_, x)
+        return steuer(U, rid), konflikte(U, rid), x
+
+    XA, XB = dict(X, gruppe="Sirenen Halle"), dict(X, gruppe="Sirenen OG")
+    # verschiedene Einträge angelegt: beide bleiben
+    L, k, x = fall([X], (T, [X, Y], [X]), (P, [X, Z], [X]))
+    pruefe(ids(L) == ["sX", "sZ", "sY"] and not k, "3-Wege: nur am Gerät neu → angelegt; nur am Server, nicht in der Basis → bleibt", (L, k))
+    # A entfernt X, B hängt Y an (X unverändert): in beiden Reihenfolgen [Y]
+    L, k, x = fall([X], (U.A, [], [X]), (P, [X, Y], [X]))
+    pruefe(ids(L) == ["sY"] and not k, "3-Wege: A entfernt X, danach B mit unverändertem X und neuem Y → [Y]", (L, k))
+    L, k, x = fall([X], (P, [X, Y], [X]), (U.A, [], [X]))
+    pruefe(ids(L) == ["sY"] and not k, "3-Wege: erst B (Y angehängt), dann A entfernt X → [Y]", (L, k))
+    # am Gerät unverändert, am Server umbenannt → Fassung des Servers, kein Konflikt
+    L, k, x = fall([X], (T, [XA], [X]), (P, [X, Z], [X]))
+    pruefe(L == [XA, Z] and not k, "3-Wege: am Gerät unverändert → Fassung des Servers (Umbenennung bleibt), kein Konflikt", (L, k))
+    pruefe(x["ergebnisse"][0]["d"]["steuer"] == [XA, Z] and x["ergebnisse"][0]["konflikt"] == [], "… Antwort an das Gerät mit der Fassung des Servers", x["ergebnisse"][0])
+    # beide benennen um → Gerät gewinnt, Konflikt je Id mit der Fassung des Servers
+    L, k, x = fall([X, Y], (T, [XA, Y], [X, Y]), (P, [XB, Y], [X, Y]))
+    pruefe(L == [XB, Y] and len(k) == 1 and k[0]["verworfen"] == [XA, Y] and k[0]["behalten"] == [XB, Y], "3-Wege: beide ändern denselben Eintrag → späteres Gerät gewinnt, ein Konflikt je Id", (L, k))
+    pruefe(x["ergebnisse"][0]["konflikt"] == ["steuer"], "… Antwort nennt den Konflikt", x["ergebnisse"][0])
+    # Gerät ändert, Server hat den Eintrag nicht geändert (nur Y angehängt) → Gerät gewinnt, kein Konflikt
+    L, k, x = fall([X], (T, [X, Y], [X]), (P, [XB], [X]))
+    pruefe(L == [XB, Y] and not k, "3-Wege: nur das Gerät ändert den Eintrag → Gerät gewinnt ohne Konflikt", (L, k))
+    # am Server entfernt, Gerät unverändert → bleibt entfernt; Gerät geändert → bleibt mit Konflikt
+    L, k, x = fall([X, Y], (U.A, [Y], [X, Y]), (P, [X, Y, Z], [X, Y]))
+    pruefe(ids(L) == ["sY", "sZ"] and not k, "3-Wege: am Server entfernt, am Gerät unverändert → bleibt entfernt", (L, k))
+    L, k, x = fall([X, Y], (U.A, [Y], [X, Y]), (P, [XB, Y], [X, Y]))
+    pruefe(L == [XB, Y] and len(k) == 1 and k[0]["verworfen"] == [Y] and k[0]["behalten"] == [XB, Y], "3-Wege: am Server entfernt, am Gerät geändert → bleibt, Konflikt (verworfen = ohne den Eintrag)", (L, k))
+    # am Gerät entfernt, am Server geändert → bleibt entfernt, Konflikt (verworfen = mit der Fassung des Servers)
+    L, k, x = fall([X, Y], (T, [XA, Y], [X, Y]), (P, [Y], [X, Y]))
+    pruefe(L == [Y] and len(k) == 1 and k[0]["verworfen"] == [Y, XA], "3-Wege: am Gerät entfernt, am Server geändert → entfernt, Konflikt", (L, k))
+    # am Gerät entfernt, am Server unverändert → entfernt, kein Konflikt
+    L, k, x = fall([X, Y], (T, [X, Y, Z], [X, Y]), (P, [Y], [X, Y]))
+    pruefe(ids(L) == ["sY", "sZ"] and not k, "3-Wege: am Gerät entfernt, am Server unverändert → entfernt", (L, k))
+    # beide legen dieselbe Id unabhängig an (nicht in der Basis): Gerät gewinnt, Konflikt bei Abweichung
+    L, k, x = fall([], (T, [XA], []), (P, [XB], []))
+    pruefe(L == [XB] and len(k) == 1 and k[0]["verworfen"] == [XA], "3-Wege: dieselbe Id auf beiden Seiten neu → Gerät gewinnt, Konflikt", (L, k))
+    # Prüfwert keine Zeichenkette → wie altes Gerät, Status 200
+    s, x = senden(U, T, {"id": "aw1", "art": "anlage", "basis": 1, "felder": {"steuer": [X]}, "listenBasis": {"steuer": {"sX": 5}}})
+    pruefe(s == 200 and not x["fehler"], "ungültige Prüfwerte: Status 200", x)
 
     print("listenBasis: %d bestanden, %d fehlgeschlagen" % (ok, len(fehler)))
 finally:
