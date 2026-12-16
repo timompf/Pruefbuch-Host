@@ -250,6 +250,76 @@ try:
     pruefe(warte(lambda: req(U.url("g1"), "/geraet/status")[1]["offen"] == 0, 30), "Wiederholung gesendet")
     pruefe(int(U.meta("g1", "hub_abgelehnt") or 0) == ab0 and not konflikte(U, "p10") and hol(U, U.A, "p10")["d"].get("rev_nr") == 2,
            "Wiederholung: kein 409, keine Konflikte, keine dritte Fassung", [U.meta("g1", "hub_abgelehnt"), konflikte(U, "p10")])
+    # P4.3 am Gerät: das Gerät hat die Revision lokal angelegt (protokoll_neu), erzeugt das Protokoll neu und sendet es – lokal und am Server 200
+    pruefe(hol(U, GT, "p10", U.url("g1"))["d"].get("protokoll_neu") is True, "Gerät: protokoll_neu lokal gesetzt")
+    ab1 = int(U.meta("g1", "hub_abgelehnt") or 0)
+    x = sync(U, GT, {"id": "p10", "art": "pruefung", "basis": hol(U, GT, "p10", U.url("g1"))["v"], "felder": {"protokoll": "<p>R02 vom Gerät</p>", "protokoll_neu": None}}, basis_url=U.url("g1"))
+    pruefe(not x["fehler"], "Gerät: neu erzeugtes Protokoll lokal angenommen", x)
+    pruefe(warte(lambda: req(U.url("g1"), "/geraet/status")[1]["offen"] == 0, 30), "… gesendet")
+    ps = hol(U, U.A, "p10")["d"]
+    pg = hol(U, GT, "p10", U.url("g1"))["d"]
+    pruefe(int(U.meta("g1", "hub_abgelehnt") or 0) == ab1 and ps.get("protokoll") == "<p>R02 vom Gerät</p>" and ps.get("protokoll_neu") is None and pg.get("protokoll_neu") is None,
+           "… am Server kein 409, protokoll_neu auf beiden Seiten weg", [U.meta("g1", "hub_abgelehnt"), ps.get("protokoll_neu"), pg.get("protokoll_neu")])
+    # und ohne protokoll_neu lokal bleibt die Sperre am Gerät
+    x = sync(U, GT, {"id": "p10", "art": "pruefung", "basis": hol(U, GT, "p10", U.url("g1"))["v"], "felder": {"protokoll": "<p>nochmal</p>", "protokoll_neu": None}}, basis_url=U.url("g1"))
+    pruefe(x["fehler"] and x["fehler"][0]["code"] == 409, "Gerät: ohne protokoll_neu → 409 wie bisher", x)
+
+    # ---------------- P4.3: Protokoll nach dem zweiten Abschluss neu erzeugen – Ausnahme und Sperre
+    NEU = "<p>R02 neu erzeugt</p>"
+    nr = lambda rid: hol(U, A, rid)["d"]
+    # p1/p2 stehen nach dem zweiten Abschluss auf protokoll_neu = True
+    pruefe(nr("p2").get("protokoll_neu") is True, "Ausgangslage: protokoll_neu gesetzt (p2)")
+    # nur eines der beiden Felder, weitere Felder, falscher Wert → 409 (Sperre bleibt)
+    for t, f in (("nur protokoll_neu: None (ohne Protokoll)", {"protokoll_neu": None}),
+                 ("nur protokoll (protokoll_neu bleibt)", {"protokoll": "x"}),
+                 ("protokoll + weiteres Feld (datum)", {"protokoll": "x", "protokoll_neu": None, "datum": "2026-12-12"}),
+                 ("protokoll + weiteres Feld (bem)", {"protokoll": "x", "datum": "2026-12-12"}),
+                 ("protokoll_neu: False statt None", {"protokoll": "x", "protokoll_neu": False}),
+                 ("leeres protokoll", {"protokoll": "", "protokoll_neu": None})):
+        x = sync(U, T, {"id": "p2", "art": "pruefung", "basis": hol(U, T, "p2")["v"], "felder": f})
+        pruefe(x["fehler"] and x["fehler"][0]["code"] == 409, "Sperre: " + t + " → 409", x)
+    p = nr("p2")
+    pruefe(p.get("protokoll_neu") is True and p.get("protokoll") == "<p>R01 von B</p>", "… nichts geschrieben", {k: p.get(k) for k in ("protokoll_neu", "protokoll")})
+    # Ausnahme: genau {protokoll, protokoll_neu: None}
+    x = sync(U, T, {"id": "p2", "art": "pruefung", "basis": hol(U, T, "p2")["v"], "felder": {"protokoll": NEU, "protokoll_neu": None}})
+    p = nr("p2")
+    pruefe(not x["fehler"], "neu erzeugtes Protokoll wird angenommen (200 statt 409)", x)
+    pruefe(p.get("protokoll") == NEU and p.get("protokoll_neu") is None and p["status"] == "abgeschlossen" and p["rev_nr"] == 2,
+           "protokoll_neu fehlt bzw. ist None, Protokoll ersetzt, Status/Revision unverändert", {k: p.get(k) for k in ("protokoll_neu", "protokoll", "status", "rev_nr")})
+    pruefe(p["rev_alt"][0]["html"] == "<p>R01 von B</p>", "R01 bleibt in rev_alt unverändert", p["rev_alt"])
+    # danach ist die Ausnahme verbraucht: ohne protokoll_neu am Server → 409
+    x = sync(U, T, {"id": "p2", "art": "pruefung", "basis": hol(U, T, "p2")["v"], "felder": {"protokoll": "y", "protokoll_neu": None}})
+    pruefe(x["fehler"] and x["fehler"][0]["code"] == 409 and nr("p2")["protokoll"] == NEU, "danach (kein protokoll_neu mehr): Protokoll ändern → 409", x)
+    # ohne protokoll_neu am Server von Anfang an (erster Abschluss, p4/p3) → 409
+    x = sync(U, T, {"id": "p3", "art": "pruefung", "basis": hol(U, T, "p3")["v"], "felder": {"protokoll": "x"}})
+    pruefe(x["fehler"] and x["fehler"][0]["code"] == 409, "ohne protokoll_neu am Server: {protokoll} → 409", x)
+    x = sync(U, T, {"id": "p4", "art": "pruefung", "basis": hol(U, T, "p4")["v"], "felder": {"protokoll": "x", "protokoll_neu": None}})
+    pruefe(x["fehler"] and x["fehler"][0]["code"] == 409, "ohne protokoll_neu am Server: {protokoll, protokoll_neu: None} → 409", x)
+    # Einsatz ebenso
+    x = sync(U, T, {"id": "e1", "art": "einsatz", "basis": hol(U, T, "e1")["v"], "felder": {"protokoll": NEU, "protokoll_neu": None}})
+    e = nr("e1")
+    pruefe(not x["fehler"] and e.get("protokoll") == NEU and e.get("protokoll_neu") is None, "Einsatz: neu erzeugtes Protokoll wird angenommen", [x, e.get("protokoll_neu")])
+    # Konto ohne Schreibrecht / ohne Sicht: die Ausnahme umgeht die Rechte nicht
+    v0 = anlegen(U, T, "p14")
+    sync(U, T, abschluss("p14", v0, m_1={"1": melder("2026-12-10T10:00:00")}, protokoll="<p>R01</p>"))
+    sync(U, P, abschluss("p14", v0, m_3={"1": melder("2026-12-10T11:00:00")}))
+    pruefe(nr("p14").get("protokoll_neu") is True, "p14: protokoll_neu gesetzt")
+    s, _ = req(U.host, "/api/benutzer/%s" % U.id["paula"], {"rechte": {"anlagen": ["a-fremd"]}}, A, "PUT")
+    x = sync(U, P, {"id": "p14", "art": "pruefung", "basis": hol(U, A, "p14")["v"], "felder": {"protokoll": NEU, "protokoll_neu": None}})
+    pruefe(s == 200 and x["fehler"] and x["fehler"][0]["code"] == 403 and nr("p14").get("protokoll_neu") is True, "ohne Sicht auf die Anlage: 403, Ausnahme greift nicht", x)
+    req(U.host, "/api/benutzer/%s" % U.id["paula"], {"rechte": {}}, A, "PUT")
+    # Mail: Protokoll mit bezug auf einen Datensatz mit protokoll_neu → 409 (Mail wird nicht gebaut)
+    s, _ = req(U.host, "/api/mail/einstellungen", {"absender": "t@example.org", "server": "127.0.0.1", "port": 1, "sicherheit": "keine"}, T, "PUT")
+    pruefe(s == 200, "Mail-Einstellungen gesetzt", s)
+    mail = lambda bezug: req(U.host, "/api/mail/senden", {"an": "k@example.org", "betreff": "Protokoll", "text": "t", "anlage": "a1",
+                                                           "protokolle": [{"bezug": bezug, "html": "<p>x</p>", "name": "P"}]}, T)
+    s, x = mail("p14")
+    pruefe(s == 409 and "Protokoll wird neu erstellt" in json.dumps(x, ensure_ascii=False), "senden mit bezug auf Datensatz mit protokoll_neu → 409 mit Text", [s, x])
+    s, x = mail("p2")
+    pruefe(not (s == 409 and "neu erstellt" in json.dumps(x, ensure_ascii=False)), "senden nach erledigtem Neuerzeugen: keine Sperre", [s, x])
+    s, x = mail("gibts-nicht")
+    pruefe(not (s == 409 and "neu erstellt" in json.dumps(x, ensure_ascii=False)), "senden mit unbekanntem bezug: keine Sperre", [s, x])
+
 finally:
     U.ende()
 

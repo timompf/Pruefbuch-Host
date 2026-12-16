@@ -837,8 +837,19 @@ def juengstes_protokoll(d, art, rid):
     return best
 
 
+def protokoll_neu_erzeugt(alt, felder):
+    """P4.3: Nach einem zweiten Abschluss steht `protokoll_neu` am Datensatz (das Protokoll gehört zu R01 und wird neu erzeugt). Das Gerät, das es
+    neu erzeugt hat, sendet genau {protokoll, protokoll_neu: None} – nur dann (und nur solange der Server `protokoll_neu` führt) darf ein
+    abgeschlossenes Protokoll sein HTML ändern. R6: `protokoll_neu` wird über `is None` geprüft. Rechte und Sicht prüft der Aufrufer wie sonst."""
+    return (bool(alt.get("protokoll_neu")) and isinstance(felder, dict) and set(felder) == {"protokoll", "protokoll_neu"}
+            and felder["protokoll_neu"] is None and isinstance(felder["protokoll"], str) and bool(felder["protokoll"].strip()))
+
+
 def storno_pruefen(alt, felder, text):
-    """Abgeschlossene Protokolle sind unveränderlich. Erlaubt ist genau ein Storno mit Begründung; der Status bleibt."""
+    """Abgeschlossene Protokolle sind unveränderlich. Erlaubt ist genau ein Storno mit Begründung; der Status bleibt.
+    Ausnahme: das neu erzeugte Protokoll nach einem zweiten Abschluss (`protokoll_neu_erzeugt`)."""
+    if protokoll_neu_erzeugt(alt, felder):
+        return
     geaendert = {k for k, v in felder.items() if alt.get(k) != v}
     if not geaendert:
         return
@@ -2381,6 +2392,11 @@ class Handler(BaseHTTPRequestHandler):
             for pr in x.get("protokolle") if isinstance(x.get("protokolle"), list) else []:
                 if not isinstance(pr, dict) or not isinstance(pr.get("html"), str) or not pr["html"].strip():
                     raise Fehler(400, "Ungültiges Protokoll.")
+                # P4.3: das Protokoll nach einem zweiten Abschluss wird gerade neu erzeugt – das alte HTML nicht versenden
+                if isinstance(pr.get("bezug"), str) and ID_OK.match(pr["bezug"]):
+                    br = d.execute("SELECT d,anlage FROM daten WHERE id=? AND art IN ('pruefung','einsatz') AND weg=0", (pr["bezug"],)).fetchone()
+                    if br and (V is None or br["anlage"] in V) and _json(br["d"], {}).get("protokoll_neu"):
+                        raise Fehler(409, "Protokoll wird neu erstellt – bitte einen Moment")
                 try:
                     pdf = pdfwandler.html_zu_pdf(pr["html"])      # Anhänge immer als PDF
                 except RuntimeError as e:
