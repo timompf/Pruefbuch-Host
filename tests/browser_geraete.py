@@ -1,9 +1,9 @@
 """Browsertest – Geräte mit Typ (Liste vom 14.12.2026, Paket D): in der IBN und in der Anlagentechnik.
 Aufruf: python tests/browser_geraete.py [anlegen|weitergabe|technik|review|steuervorschlag|ringliste|modulnetz|typwahl]   """
-import sys, os
+import sys, os, json
 from playwright.sync_api import sync_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from ibn_helfer import Lauf, aufbauen, browser, hol, ok, warte, ibn_starten, expect, speichere
+from ibn_helfer import Lauf, aufbauen, browser, hol, ok, warte, ibn_starten, expect, speichere, PW
 from ibn_helfer import reiter as reiter_klicken   # Reiter auch dann, wenn er in „Mehr ▾“ liegt (schmal, breitere Schrift auf GitHub Actions)
 
 L = Lauf("Geräte")
@@ -290,9 +290,40 @@ try:
             L.pruefe(len(eintraege(pg, pid, "geraeteliste")) == 1, "Netzteil nicht in der Geräteliste")
             reiter("geraeteliste"); pg.wait_for_selector('table[data-liste="geraeteliste"]')
             L.pruefe("Ansteuerung ÜE" in pg.inner_text('table[data-liste="geraeteliste"]'), "ÜE steht in der Geräteliste")
-            # Freigeben
+            # Freigeben – P1.11: zweite Sitzung gibt denselben Vorschlag ohne Verbindung frei → je Gruppe genau ein Feld el_steuer_sg…
             reiter("steuer"); pg.wait_for_selector("#sg-vorschlag")
+            def warte_sp(seite, bedingung):
+                """warten, bis bedingung (JavaScript mit S = speicher.js) wahr ist – auch nach await"""
+                import time
+                from browser import TEST_ZEIT
+                ende = time.time() + TEST_ZEIT / 1000
+                while time.time() < ende:
+                    if seite.evaluate("async () => { const S = await import('./js/speicher.js'); return !!(%s); }" % bedingung):
+                        return True
+                    time.sleep(0.1)
+                raise TimeoutError("Bedingung nicht erfüllt: " + bedingung)
+            pg.evaluate("async () => (await import('./js/speicher.js')).abgleich()"); warte_sp(pg, "!S.istLokal('%s')" % pid)
+            gruppen_vor = hol(pg, pid)["sgv"]["gruppen"]
+            ctx2 = b.new_context(viewport={"width": 1300, "height": 950}); s2 = ctx2.new_page(); s2.fehler = []
+            s2.on("pageerror", lambda e: s2.fehler.append("pageerror: %s" % e)); s2.on("dialog", lambda d: d.accept())
+            s2.goto(U.host); s2.fill("#f-login", "admin"); s2.fill("#f-passwort", PW["admin"]); s2.click("#anm button.primaer"); s2.wait_for_selector("#haupt")
+            warte_sp(s2, "JSON.stringify(S.hol('%s')?.sgv?.gruppen) === JSON.stringify(%s)" % (pid, json.dumps(gruppen_vor)))
+            s2.goto(U.host + pg.evaluate("location.hash")); reiter_klicken(s2, '[data-reiter="anlage"]'); s2.wait_for_selector("#ia-reiter")
+            s2.evaluate("document.querySelector('#ia-reiter [data-r=\"steuer\"]').click()"); s2.wait_for_selector('#sg-vorschlag [data-a="sgFreigeben"]')
+            ctx2.set_offline(True)
             pg.click('#sg-vorschlag [data-a="sgFreigeben"]'); warte(pg, "!document.querySelector('#sg-vorschlag [data-a=\"sgFreigeben\"]')")
+            s2.click('#sg-vorschlag [data-a="sgFreigeben"]'); warte(s2, "!document.querySelector('#sg-vorschlag [data-a=\"sgFreigeben\"]')")
+            pg.evaluate("async () => (await import('./js/speicher.js')).abgleich()"); warte_sp(pg, "!S.istLokal('%s')" % pid)
+            ctx2.set_offline(False)
+            s2.evaluate("async () => (await import('./js/speicher.js')).abgleich()"); warte_sp(s2, "!S.istLokal('%s')" % pid)
+            L.pruefe(not s2.fehler, "zweite Sitzung ohne Fehler", s2.fehler)
+            ctx2.close()
+            pg.evaluate("async () => (await import('./js/speicher.js')).abgleich()"); warte_sp(pg, "!S.istLokal('%s')" % pid)
+            zeile = U.hostdb().execute("SELECT d FROM daten WHERE id=?", (pid,)).fetchone()
+            felder_db = sorted(k for k in json.loads(zeile[0]) if k.startswith("el_steuer_")) if zeile and zeile[0].startswith("{") else None
+            felder_pg = sorted(k for k, v in hol(pg, pid).items() if k.startswith("el_steuer_") and v and not v.get("weg"))
+            L.pruefe(len(felder_pg) == 2 and all(k.startswith("el_steuer_sg") for k in felder_pg), "zweimal „Freigeben“ auf zwei Sitzungen: genau ein Feld el_steuer_sg… je Gruppe", felder_pg)
+            L.pruefe(felder_db == felder_pg, "am Server dieselben zwei Felder", felder_db)
             st = sorted(eintraege(pg, pid, "steuer"), key=lambda x: x["anz"])
             L.pruefe(len(st) == 2 and [x["anz"] for x in st] == [1, 2] and st[0]["orte"] == "Klappe Lüftung OG" and st[0]["art"] == "Brandschutzklappe" and st[0]["gruppe"] == "Klappen <b>OG</b>"
                      and st[1]["orte"] == "Sirene OG\nSirene EG" and st[1]["art"] == "Sirene/Akustik", "Freigeben → Steuergruppen im Entwurf mit Anzahl und Ortstexten", st)
@@ -415,6 +446,23 @@ try:
             L.pruefe(pg.locator('#ringliste [data-a="rlNetzteil"]').count() == 2, "kein „＋ Netzteil“ für ein Modul ohne Adresse", pg.locator('#ringliste [data-a="rlNetzteil"]').count())
             # Bestehendes Netzteil ohne modul bleibt ohne Verweis (Anlage a1 hat n1 „BMZ“)
             L.pruefe("modul" not in {k: v for k, v in hol(pg, "a1")["netz"][0].items() if v}, "Netzteil ohne modul bleibt ohne modul")
+            # P1.11 (Spec P1.6.4): erneuter Import benennt den Ring um („1“ → „Loop 1“); Steuerung D12 gibt es danach zweimal in Zentrale 1
+            speichere(pg, "pruefung", pid, {"tn_1_1": None})
+            neu = [{**tn(1, "1", "melder", "ORM"), "ring": "Loop 1"}, {**tn(2, "97", "modul", "Eingangsmodul"), "ring": "Loop 1"}, {**tn(3, "D12", "steuerung", "Steuerung"), "ring": "Loop 1"},
+                   {**tn(1, "D12", "steuerung", "Steuerung"), "ring": "Loop 2"}]
+            pg.evaluate("async T => (await import('./js/bsbeditor.js')).teilnehmerSpeichern('%s', T)" % pid, neu)
+            N = {x["ort"]: x for x in eintraege(pg, pid, "netz")}
+            L.pruefe(N["NT Lager neu"].get("modul") == "tn_1_Loop1#97", "eindeutiges Modul 97 in Zentrale 1: Verweis still angepasst (tn_1_Loop1#97)", N)
+            L.pruefe(N["NT Steuerung"].get("modul") == "tn_1_1#D12", "D12 zweimal: Verweis bleibt stehen", N)
+            pg.evaluate("document.querySelector('#ia-reiter [data-r=\"ringe\"]').click()"); pg.wait_for_selector("#rl-verweise")
+            hv = pg.inner_text("#rl-verweise")
+            L.pruefe("⚠ Modul nicht gefunden – bitte neu zuordnen" in hv and "NT Steuerung" in hv and "NT Lager" not in hv, "Ringliste: Hinweis nur am Netzteil mit offenem Verweis", hv)
+            o = [x[1] for x in optionen(pg, '#rl-verweise select[data-c="rlModul"]')]
+            L.pruefe(o == ["", "tn_1_Loop1#97", "tn_1_Loop1#D12", "tn_1_Loop2#D12"], "Auswahl: Module und Steuerungen der Zentrale (ohne Melder)", o)
+            pg.select_option('#rl-verweise select[data-c="rlModul"]', "tn_1_Loop2#D12")
+            warte(pg, "!document.querySelector('#rl-verweise')")
+            N = {x["ort"]: x for x in eintraege(pg, pid, "netz")}
+            L.pruefe(N["NT Steuerung"].get("modul") == "tn_1_Loop2#D12", "Auswahl setzt den Verweis im Entwurf", N)
         if teil("typwahl"):
             # P1.10 (Liste 15.12.2026, Kleinigkeiten D3, D4, E5)
             pg.set_viewport_size({"width": 1300, "height": 950})

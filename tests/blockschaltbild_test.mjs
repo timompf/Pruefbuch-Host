@@ -324,4 +324,34 @@ const BR = B.bedienteileBild({ bus: [{ name: 'ABF EG' }], ring: true }); t(BR.ka
   t(JSON.stringify(nk.sort()) === JSON.stringify([['n1', '1A|1'], ['n2', '1-A|1']]), 'Netzteile an Modulen gleicher Adresse in kollidierenden Ringen: je richtiger Ring', nk);
   const b0 = B.bildAusAnlage({ hersteller: 'X' }, [], {});
   t(!b0.knoten.some(k => ['FAT', 'FBF', 'UE', 'FIBS'].includes(k.id)) && JSON.stringify(b0.hinweise) === JSON.stringify(['Keine Feuerwehrperipherie erfasst']), 'ohne o.fwp: keine Standardkette, Hinweis „Keine Feuerwehrperipherie erfasst“', b0.hinweise); }
+// P1.11 (Spec P1.6.4 und Review P1.10): Ringnamen bleiben für vorhandene Ringe; Verweis Netzteil → Modul nach erneutem Import
+{ const tm = (z, r, ad, rolle = 'modul', extra = {}) => ({ zentrale: z, ring: r, pos: 1, adresse: ad, rolle, ...extra });
+  // vorhandene Felder behalten ihren Namen (_feld), neue Ringe weichen aus
+  const M = B.tnMitFeld([{ feld: 'tn_1A_1', liste: [tm('1-A', '1', '5')] }, { feld: 'tn_1A_1_2', liste: [tm('1A', '1', '6')] }]);
+  t(M.length === 2 && M[0]._feld === 'tn_1A_1' && M[1]._feld === 'tn_1A_1_2' && M[0].adresse === '5', 'tnMitFeld: Teilnehmer mit ihrem Feld (_feld)', M);
+  const N1 = B.ringeZuFeldern([tm('1A', '1', '7')], [{ feld: 'tn_1A_1', liste: [tm('1-A', '1', '5')] }, { feld: 'tn_1A_1_2', liste: [tm('1A', '1', '6')] }]);
+  t(JSON.stringify(Object.keys(N1)) === JSON.stringify(['tn_1A_1_2']) && N1.tn_1A_1_2[0].adresse === '7', 'Teil-Import nur „1A|1“: schreibt in tn_1A_1_2 (gehört 1A), nicht in tn_1A_1 („1-A“)', N1);
+  const N2 = B.ringeZuFeldern([tm('1-A', '1', '8')], [{ feld: 'tn_1A_1', liste: [tm('1A', '1', '5')] }]);
+  t(JSON.stringify(Object.keys(N2)) === JSON.stringify(['tn_1A_1_2']), 'neuer Ring „1-A“ neben vorhandenem „1A“ in tn_1A_1: vorhandener Name bleibt, neuer bekommt _2', N2);
+  const N3 = B.ringeZuFeldern([tm('1-A', '1', '8'), tm('1A', '1', '9')], []);
+  t(JSON.stringify(Object.keys(N3).sort()) === JSON.stringify(['tn_1A_1', 'tn_1A_1_2']) && N3.tn_1A_1[0].zentrale === '1-A', 'ohne vorhandene Ringe: wie tnFelder (sortiert)', N3);
+  const FX = B.tnFelder([...B.tnMitFeld([{ feld: 'tn_1A_1', liste: [tm('1A', '1', '5')] }]), tm('1-A', '1', '8')]);
+  t(FX.get('1A|1') === 'tn_1A_1' && FX.get('1-A|1') === 'tn_1A_1_2', 'tnFelder: _feld vor der Sortierung (Zeichnung und Ringliste nennen den Ring gleich)', [...FX]);
+  t(B.tnFelder([{ zentrale: '1', ring: '1', _feld: 'kaputt-' }]).get('1|1') === 'tn_1_1', 'tnFelder: ungültiges _feld wird übergangen');
+  const bf = B.bildAusAnlage({ hersteller: 'X' }, B.tnMitFeld([{ feld: 'tn_1A_1', liste: [tm('1A', '1', '5')] }, { feld: 'tn_1A_1_2', liste: [tm('1-A', '1', '5')] }]), { fwp: [], netz: [{ id: 'n1', modul: 'tn_1A_1#5' }] });
+  t(bf.knoten.filter(k => k.netzAn).map(k => bf.knoten.find(q => q.id === k.netzAn).ring).join() === '1A|1', 'bildAusAnlage: Netzteil am Ring des gespeicherten Feldes (_feld)', bf.knoten.filter(k => k.netzAn));
+  // modulVerweisNeu
+  const L1 = [tm('Z1', 'Loop 1', '1', 'melder'), tm('Z1', 'Loop 1', '97'), tm('Z1', 'Loop 1', 'D12', 'steuerung')];
+  t(JSON.stringify(B.modulVerweisNeu({ modul: 'tn_Z1_1#97' }, L1)) === JSON.stringify({ modul: 'tn_Z1_Loop1#97' }), 'Ring „1“ heißt jetzt „Loop 1“: Verweis tn_Z1_1#97 → tn_Z1_Loop1#97', B.modulVerweisNeu({ modul: 'tn_Z1_1#97' }, L1));
+  t(B.modulVerweisNeu({ modul: 'tn_Z1_Loop1#97' }, L1) === null && B.modulVerweisNeu({ ort: 'NT' }, L1) === null && B.modulVerweisNeu(null, L1) === null, 'Verweis passt bzw. kein Verweis → null');
+  const L2 = [...L1, tm('Z1', 'Loop 2', '97')], h2 = B.modulVerweisNeu({ modul: 'tn_Z1_1#97' }, L2);
+  t(h2 && h2.hinweis === 'Modul nicht gefunden – bitte neu zuordnen' && !h2.modul && h2.auswahl.includes('tn_Z1_Loop1#97') && h2.auswahl.includes('tn_Z1_Loop2#97') && h2.auswahl.includes('tn_Z1_Loop1#D12') && !h2.auswahl.includes('tn_Z1_Loop1#1'), 'zwei Module 97 in Z1 → Hinweis mit Auswahl der Module (ohne Melder)', h2);
+  const h3 = B.modulVerweisNeu({ modul: 'tn_Z1_1#97' }, [tm('Z1', 'Loop 1', '98')]);
+  t(h3 && h3.hinweis && JSON.stringify(h3.auswahl) === JSON.stringify(['tn_Z1_Loop1#98']), 'Adresse 98 statt 97 → Hinweis (Adresse wird nicht geraten)', h3);
+  const h4 = B.modulVerweisNeu({ modul: 'tn_Z1_1#97' }, [tm('Z2', '1', '97'), tm('Z1', 'Loop 1', '97', 'melder')]);
+  t(h4 && h4.hinweis && !h4.modul, 'Modul 97 nur in anderer Zentrale (und Melder 97 in Z1) → Hinweis', h4);
+  t(JSON.stringify(B.modulVerweisNeu({ modul: 'tn_Z1_1#97' }, [{ zentrale: 'Z1', ring: 'L1', pos: 1, adresse: '3', rolle: 'melder', stapel: [{ adresse: '3', rolle: 'melder' }, { adresse: '97', rolle: 'modul' }] }])) === JSON.stringify({ modul: 'tn_Z1_L1#97' }), 'Modul in einer gestapelten Ringposition wird gefunden');
+  // verweiseAnpassen: Liste der Netzteile → angepasste Liste (eindeutige Fälle), Anzahl
+  const VA = B.verweiseAnpassen([{ id: 'n1', modul: 'tn_Z1_1#97' }, { id: 'n2', modul: 'tn_Z1_1#55' }, { id: 'n3' }], L1);
+  t(VA.geaendert === 1 && VA.liste[0].modul === 'tn_Z1_Loop1#97' && VA.liste[1].modul === 'tn_Z1_1#55' && !('modul' in VA.liste[2]) && VA.liste[0].id === 'n1', 'verweiseAnpassen: nur eindeutige Fälle, übrige bleiben stehen', VA); }
 console.log(`Blockschaltbild: ${ok} bestanden, ${nok} fehlgeschlagen`); process.exit(nok ? 1 : 0);

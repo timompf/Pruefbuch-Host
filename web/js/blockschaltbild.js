@@ -75,8 +75,12 @@ export const tnFeld = (z, r) => `tn_${String(z).replace(/[^A-Za-z0-9]/g, '')}_${
  *  (Schlüssel nach Zeichencode sortiert), damit jedes Gerät für dieselben Teilnehmer dieselben Namen bildet. Alle Verweise auf Ringe
  *  (Ringliste der IBN, Netzteil → Modul) gehen über diese Funktion. */
 export function tnFelder(teilnehmer) {
-  const S = [...new Set((Array.isArray(teilnehmer) ? teilnehmer : []).filter(t => t && typeof t === 'object').map(t => `${t.zentrale}|${t.ring}`))].sort((a, b) => a < b ? -1 : a > b ? 1 : 0);
+  const T = (Array.isArray(teilnehmer) ? teilnehmer : []).filter(t => t && typeof t === 'object');
   const M = new Map(), benutzt = new Set();
+  // P1.11 (Review P1.10): Teilnehmer aus einem gespeicherten Feld (tnMitFeld, _feld) behalten dessen Namen – ein späterer Teil-Import oder ein neuer
+  // Ring mit gleichem Namen benennt vorhandene Ringe nicht um; nur neue Ringe weichen mit _2, _3 aus.
+  for (const t of T) { const key = `${t.zentrale}|${t.ring}`, f = t._feld; if (typeof f === 'string' && TN_FELD_OK.test(f) && !M.has(key) && !benutzt.has(f)) { M.set(key, f); benutzt.add(f); } }
+  const S = [...new Set(T.map(t => `${t.zentrale}|${t.ring}`))].filter(k => !M.has(k)).sort((a, b) => a < b ? -1 : a > b ? 1 : 0);
   for (const key of S) {
     const i = key.indexOf('|'), basis = tnFeld(key.slice(0, i), key.slice(i + 1)); let f = basis;
     for (let n = 2; benutzt.has(f); n++) f = basis.slice(0, 40 - String(n).length - 1) + '_' + n;
@@ -84,7 +88,43 @@ export function tnFelder(teilnehmer) {
   }
   return M;
 }
+const TN_FELD_OK = /^tn_[A-Za-z0-9_]{0,37}$/;
+/** Teilnehmer der gespeicherten Ringlisten [{ feld, liste }] (bsbeditor.teilnehmerVon) als eine Liste; jede Kopie trägt ihr Feld als _feld (für tnFelder) */
+export const tnMitFeld = eintraege => (eintraege || []).flatMap(e => (Array.isArray(e?.liste) ? e.liste : []).filter(t => t && typeof t === 'object').map(t => ({ ...t, _feld: e.feld })));
+/** Ringe eines Imports (T) je Feld der IBN: { feld: liste }. Namen über tnFelder aus den vorhandenen Ringen (vorhanden: [{ feld, liste }]) und dem Import –
+ *  vorhandene Ringe behalten ihr Feld (P1.11). */
+export function ringeZuFeldern(T, vorhanden = []) {
+  const R = ringlisteBilden(T || []), FELD = tnFelder([...tnMitFeld(vorhanden), ...(T || [])]), neu = {};
+  for (const [k, L] of Object.entries(R)) neu[FELD.get(k)] = L;
+  return neu;
+}
 export const modulRef = (feld, adresse) => `${feld}#${adresse}`;
+/** Rollen, an denen ein Netzteil hängen kann (Ringliste „＋ Netzteil“) */
+export const MODUL_ROLLEN = ['modul', 'steuerung'];
+const zSauber = z => String(z ?? '').replace(/[^A-Za-z0-9]/g, '');
+/** P1.11 (Spec P1.6.4): Verweis eines Netzteils (modul '<Feld>#<Adresse>') nach erneutem Import prüfen.
+ *  → null (kein Verweis oder er löst sich auf), { modul } (genau ein Modul mit derselben Adresse in derselben Zentrale – Verweis anpassen) oder
+ *  { hinweis, auswahl: [modulRef] } (keins oder mehrere; Auswahl = Module dieser Zentrale, ohne solche sonst alle). Eine geänderte Adresse wird nicht geraten. */
+export function modulVerweisNeu(netz, teilnehmer) {
+  const ref = String(netz?.modul ?? ''); if (!ref) return null;
+  const T = (Array.isArray(teilnehmer) ? teilnehmer : []).filter(t => t && typeof t === 'object'), FELD = tnFelder(T), alle = new Set(), module = [];
+  for (const t of T) for (const x of t.stapel || [t]) {
+    if (!x || x.adresse == null || String(x.adresse) === '') continue;
+    const r = modulRef(FELD.get(`${t.zentrale}|${t.ring}`), x.adresse); alle.add(r);
+    if (MODUL_ROLLEN.includes(x.rolle) && !module.some(m => m.r === r)) module.push({ r, z: zSauber(t.zentrale), ad: String(x.adresse) });
+  }
+  if (alle.has(ref)) return null;
+  const i = ref.indexOf('#'), feld = i < 0 ? ref : ref.slice(0, i), ad = i < 0 ? '' : ref.slice(i + 1), z = feld.split('_')[1] ?? '';
+  const gleicheZ = module.filter(m => m.z === z), treffer = gleicheZ.filter(m => m.ad === ad);
+  if (treffer.length === 1) return { modul: treffer[0].r };
+  return { hinweis: 'Modul nicht gefunden – bitte neu zuordnen', auswahl: (gleicheZ.length ? gleicheZ : module).map(m => m.r) };
+}
+/** Verweise einer Netzteil-Liste nach einem Import anpassen (nur eindeutige Fälle aus modulVerweisNeu) → { liste (Kopie), geaendert: Anzahl } */
+export function verweiseAnpassen(netz, teilnehmer) {
+  let geaendert = 0;
+  const liste = (netz || []).map(n => { const r = n && modulVerweisNeu(n, teilnehmer); if (r?.modul) { geaendert++; return { ...n, modul: r.modul }; } return n; });
+  return { liste, geaendert };
+}
 /** Adresse des Moduls aus dem Verweis eines Netzteils (für die Anzeige); '' ohne Verweis */
 export const modulAdresse = m => String(m || '').split('#').slice(1).join('#');
 /** Netzteile mit gesetztem modul (Liste vom 14.12.2026, E5) als Knoten „versorgung“ am Modul-Teilnehmer; Kante Netzteil → Teilnehmer.
