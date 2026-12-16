@@ -381,8 +381,15 @@ function zeilenFuerEntwurf(P, std = 'ORM', aus = new Set()) {
  *  Feld sgv der Prüfung: { gruppen, tn (nur Steuerungen/Signalgeber, Grundlage der Schlüssel für die Freigabe), geraete, fmt, zeit } – null, wenn der Import nichts vorschlägt.
  *  o: { geraeteDa, mitGruppen, steuer } wie steuergruppen.js › importVorschlag (bereits Übernommenes bzw. Freigegebenes nicht erneut vorschlagen) */
 export function vorschlagVon(P, o = {}) {
-  const v = SG.importVorschlag(P, o); return v ? { ...v, zeit: jetztIso() } : null;
+  // P2.3: „ignorieren“ merkt die Teilnehmerschlüssel (sgi) – sie werden nicht erneut vorgeschlagen; die Zuordnung je Gruppe ist vorbelegt (sgv.zuordnung)
+  const ign = new Set((Array.isArray(o.sgi) ? o.sgi : []).map(String)), v0 = SG.importVorschlag(P, o);
+  const v = v0 && ign.size ? { ...v0, gruppen: v0.gruppen.map(g => ({ ...g, mitglieder: g.mitglieder.filter(k => !ign.has(k)) })).filter(g => g.mitglieder.length) } : v0;
+  if (!v || (!v.gruppen.length && !v.geraete.length)) return null;
+  return { ...v, ...(v.gruppen.length ? { zuordnung: SG.gegenueberstellung(v.gruppen, o.steuer || [], v.tn).zuordnung } : {}), zeit: jetztIso() };
 }
+/** P2.3: Steuergruppen in Anlage und Entwurf – Bestand mit Ergänzung (ez_steuer_<id>) und Entwurfsfelder el_steuer_<id> (ohne entfernte) */
+export const steuerVorhanden = (p, a) => [...(a?.steuer || []).map(x => SG.ergaenzungAnwenden(x, p?.[`ez_steuer_${x?.id}`])),
+  ...Object.entries(p || {}).filter(([k, v]) => k.startsWith('el_steuer_') && v && !v.weg).map(([, v]) => v)];
 /** Bezeichnungen der Geräte und Netzteile in Anlage und Entwurf („geraeteliste|bez“, „netz|ort“, klein) */
 const vorhandeneGeraete = (p, a) => new Set([...(a?.geraeteliste || []).map(g => `geraeteliste|${g.bez}`), ...(a?.netz || []).map(n => `netz|${n.ort}`),
   ...Object.entries(p || {}).filter(([k, v]) => v && !v.weg && /^el_(geraeteliste|netz)_/.test(k)).map(([k, v]) => k.startsWith('el_netz_') ? `netz|${v.ort}` : `geraeteliste|${v.bez}`)].map(x => String(x).toLowerCase()));
@@ -413,7 +420,7 @@ export async function melderImportDialog(aid, pid = '') {
         if (RT.length) import('./bsbeditor.js').then(m => { const b = m.teilnehmerSpeichern(pid, RT); if (b.length) toast(`Ringliste von Hand bearbeitet und nicht ersetzt: ${b.length} ${b.length === 1 ? 'Ring' : 'Ringe'}.`); });   // Ringliste für das Blockschaltbild
         // Liste 14.12.2026 (E4/E6): Vorschlag Steuergruppen und Geräte – erst die Freigabe legt etwas an; Freigegebenes und Übernommenes nicht erneut
         const p = hol(pid), a = hol(aid), mitGruppen = !!F.typInfo(a.typ).steuer;
-        nachher = { sgv: vorschlagVon(P, { mitGruppen, geraeteDa: vorhandeneGeraete(p, a), steuer: mitGruppen ? [...(a.steuer || []), ...Object.entries(p).filter(([k, v]) => k.startsWith('el_steuer_') && v && !v.weg).map(([, v]) => v)] : [] }), mitGruppen,
+        nachher = { sgv: vorschlagVon(P, { mitGruppen, geraeteDa: vorhandeneGeraete(p, a), steuer: mitGruppen ? steuerVorhanden(p, a) : [], sgi: p.sgi }), mitGruppen,
           text: `${r.bestand.length} Bestand · ${r.neu.length} neu · ${r.entfaellt.length} entfällt${RT.length ? ` · ${RT.length} Teilnehmer in der Ringliste` : ''}` };
         return 'ok';
       }

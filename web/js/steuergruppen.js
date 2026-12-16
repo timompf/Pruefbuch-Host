@@ -80,7 +80,7 @@ export function verschieben(v, schl, zielId) {
 }
 
 // Format SFELD (web/js/anlage.js): { id, gruppe, art, anz, orte }, orte = Texte zeilenweise. idGen(gruppe, tnk) → neue Id (Vorgabe: Id des Vorschlags);
-// tnk: Schlüssel der Mitglieder, die es im Import gibt (P1.11: daraus bildet sgFreigeben die Id über steuerId).
+// tnk: Schlüssel der Mitglieder, die es im Import gibt (P1.11: daraus bildet sgUebernehmen die Id über steuerId).
 export function freigeben(v, teilnehmer, idGen) {
   const alle = nurObjekte(teilnehmer), keys = schluessel(alle), nach = new Map(keys.map((k, i) => [k, alle[i]]));
   return (v || []).map(g => {

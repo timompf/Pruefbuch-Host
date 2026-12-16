@@ -1,0 +1,112 @@
+"""Browsertest – Gegenüberstellung der Steuergruppen (Auftrag 15.12.2026, Paket P2, Task P2.3): Karte „Steuergruppen: Import und Anlage“ in der IBN.
+Eine von Hand angelegte Gruppe „Sirenen OG“ wird vom Import „SIR. OG …“ erkannt (Zuordnung vorbelegt), „Übernehmen“ ergänzt sie nur (ez_steuer_<id>),
+nach dem Abschluss gibt es genau eine Sirenen-Gruppe; „Steuerung Zentrale“ steht als „nur an der Anlage“ und bleibt unverändert.
+Teil wahl: Zuordnung zu einer Gruppe im Entwurf (dasselbe Feld el_steuer_<id>, Häkchen „Anzahl und Orte ergänzen“) und „ignorieren“ (sgi).
+Aufruf: python tests/browser_steuerabgleich.py [ibn|wahl]   """
+import sys, os, json
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from ibn_helfer import Lauf, aufbauen, browser, hol, ok, warte, ibn_starten, speichere, sync_playwright, HIER
+from ibn_helfer import reiter as reiter_klicken   # Reiter auch dann, wenn er in „Mehr ▾“ liegt
+
+L = Lauf("Steuergruppen-Abgleich")
+TEIL = sys.argv[1] if len(sys.argv) > 1 else "alle"
+teil = lambda t: TEIL in ("alle", t)
+DATEI = os.path.join(HIER, "beispieldaten", "steuerabgleich_hekatron.csv")
+SIR = {"id": "st_sir", "gruppe": "Sirenen OG", "art": "Sirene/Akustik", "anz": 2, "orte": "Flur OG links\nFlur OG rechts", "bem": "Handanlage"}
+ZEN = {"id": "st_zen", "gruppe": "Steuerung Zentrale", "art": "Feststellanlage", "anz": 1, "orte": "Zentrale"}
+A2 = {"objekt": "o1", "typ": "BMA", "name": "BMZ Werk", "anr": "4712", "hersteller": "Hekatron", "modell": "Integral", "steuer": [ZEN],
+      "gruppen": [{"id": "g1", "mg": 1, "typ": "auto", "art": "ORM", "text": "Flur", "ring": "1", "melder": [{"nr": 1}, {"nr": 2}, {"nr": 3}]}]}
+U = aufbauen(anlage={"steuer": [SIR, ZEN]}, weitere=[{"id": "a2", "art": "anlage", "basis": 0, "felder": A2}])
+try:
+    with sync_playwright() as p:
+        b, pg = browser(U, p, breite=390)
+        if teil("ibn"):
+            pg.goto(U.host + "/#/anlage/a1"); pg.wait_for_selector("h1")
+            pid = ibn_starten(pg)
+            reiter_klicken(pg, '[data-reiter="anlage"]'); pg.wait_for_selector("#ia-reiter")
+            unter = lambda r: reiter_klicken(pg, '#ia-reiter [data-r="%s"]' % r)
+
+            def importieren():
+                unter("mg"); pg.click('[data-a="iaImport"]'); pg.set_input_files("dialog[open] #mi-datei", DATEI)
+                pg.wait_for_selector("#mi-ibn"); ok(pg); pg.wait_for_selector("dialog[open]", state="detached"); warte(pg, "true")
+            importieren()
+            sgv = hol(pg, pid).get("sgv") or {}
+            L.pruefe(len(sgv.get("gruppen", [])) == 2 and len(sgv.get("zuordnung", [])) == 2, "Vorschlag mit zwei Gruppen und Zuordnung an der Prüfung (sgv.zuordnung)", sgv)
+            sir = next((g for g in sgv.get("gruppen", []) if g["gruppe"] == "SIR. OG"), None)
+            L.pruefe(sir and len(sir["mitglieder"]) == 3, "drei Signalgeber „SIR. OG …“ in einer Gruppe", sgv.get("gruppen"))
+            unter("steuer"); pg.wait_for_selector("#sg-vorschlag")
+            L.pruefe(pg.inner_text("#sg-vorschlag h3").startswith("Steuergruppen: Import und Anlage"), "Titel „Steuergruppen: Import und Anlage“", pg.inner_text("#sg-vorschlag h3"))
+            wahl = pg.evaluate("id => { const s = document.querySelector('#sg-vorschlag select[data-c=\"sgWahl\"][data-id=\"' + id + '\"]'); return s ? s.options[s.selectedIndex].textContent : null; }", sir["id"] if sir else "")
+            L.pruefe(wahl == "zu bestehender Gruppe Sirenen OG", "Auswahl „zu bestehender Gruppe Sirenen OG“ vorbelegt", wahl)
+            t = pg.inner_text("#sg-vorschlag")
+            L.pruefe("ähnlicher Name" in t, "Grund der Vorbelegung steht dabei", t[:600])
+            nur = pg.inner_text("#sg-nur-anlage") if pg.locator("#sg-nur-anlage").count() else ""
+            L.pruefe("Nicht im Import – bleibt unverändert (z. B. Steuerung direkt an der Zentrale)" in nur and "Steuerung Zentrale" in nur and "Sirenen OG" not in nur, "Block „nur an der Anlage“ nennt „Steuerung Zentrale“", nur)
+            L.pruefe("SIR. OG <b>x</b>" in t and pg.locator("#sg-vorschlag b").count() == 0, "Ortstext aus der Datei als Text (esc), kein b-Element")
+            L.pruefe("Flur OG links" in t and "Sirenen OG" in t, "vorhandene Gruppe mit Orten neben dem Vorschlag")
+            L.pruefe(pg.evaluate("() => document.querySelector('#sg-vorschlag').scrollWidth <= document.documentElement.clientWidth + 1 && document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1"), "Karte passt auf 390 px (kein Überlauf)")
+            L.pruefe(pg.locator('#sg-vorschlag [data-a="sgFreigeben"]').count() == 0 and pg.locator('#sg-vorschlag [data-a="sgUebernehmen"]').count() == 1, "„Übernehmen“ statt „Freigeben“")
+            L.pruefe(pg.locator('#sg-vorschlag [data-a="sgVerwerfen"]').count() == 1, "„Verwerfen“ bleibt")
+            pg.click('#sg-vorschlag [data-a="sgUebernehmen"]'); warte(pg, "!document.querySelector('#sg-vorschlag [data-a=\"sgUebernehmen\"]')")
+            pr = hol(pg, pid)
+            ez = pr.get("ez_steuer_st_sir")
+            L.pruefe(ez and len(ez.get("tnk", "").split("\n")) == 3 and "anz" not in ez and "orte" not in ez, "„Übernehmen“ → Feld ez_steuer_st_sir mit tnk (Häkchen „Anzahl und Orte ergänzen“ aus)", ez)
+            L.pruefe(not pr.get("el_steuer_st_sir") and not pr.get("el_steuer_st_zen") and not pr.get("ez_steuer_st_zen"), "Bestandsgruppen nicht als Entwurf kopiert, „Steuerung Zentrale“ nicht berührt")
+            el = [v for k, v in pr.items() if k.startswith("el_steuer_") and v and not v.get("weg")]
+            L.pruefe(len(el) == 1 and el[0]["gruppe"].startswith("Steuerung") and el[0].get("tnk") and el[0]["id"].startswith("sg"), "Steuerung aus dem Import „neu anlegen“ → el_steuer_<steuerId>", el)
+            L.pruefe(not (pr.get("sgv") or {}).get("gruppen"), "Gruppen-Vorschlag nach „Übernehmen“ leer", pr.get("sgv"))
+            pg.wait_for_selector('table[data-liste="steuer"]'); tl = pg.inner_text('table[data-liste="steuer"]')
+            zeile = pg.evaluate("() => [...document.querySelectorAll('table[data-liste=\"steuer\"] tbody tr')].map(r => r.textContent).find(x => x.includes('Sirenen OG')) || ''")
+            L.pruefe("Bestand · ergänzt" in zeile, "Liste zeigt „Sirenen OG“ als „Bestand · ergänzt“", zeile)
+            L.pruefe(tl.count("Sirenen OG") == 1, "Liste: eine Sirenen-Gruppe", tl)
+            # erneuter Import: nichts mehr vorzuschlagen
+            importieren(); unter("steuer"); pg.wait_for_selector('table[data-liste="steuer"]')
+            sgv = hol(pg, pid).get("sgv")
+            L.pruefe(not sgv or not sgv.get("gruppen"), "erneuter Import schlägt nichts vor", sgv)
+            L.pruefe(pg.locator("#sg-vorschlag").count() == 0, "erneuter Import → keine Karte")
+            # Abschluss: genau eine Sirenen-Gruppe in a.steuer, Text von Hand unverändert, tnk gefüllt
+            reiter_klicken(pg, '[data-reiter="abschluss"]'); pg.wait_for_selector("#ibab"); pg.select_option("#ia-ergebnis", index=1)
+            pg.click('[data-a="ibAbschliessen"]'); pg.wait_for_selector("dialog[open]"); ok(pg)
+            warte(pg, "document.querySelector('iframe.protokoll')", 10000)
+            st = hol(pg, "a1").get("steuer", [])
+            s = [x for x in st if "sir" in x.get("gruppe", "").lower()]
+            L.pruefe(len(s) == 1, "nach Abschluss genau eine Sirenen-Gruppe in a.steuer", st)
+            if s:
+                s = s[0]
+                L.pruefe(s["id"] == "st_sir" and s["gruppe"] == SIR["gruppe"] and s["art"] == SIR["art"] and s["bem"] == "Handanlage" and s["orte"] == SIR["orte"] and s["anz"] == 2, "Sirenen OG: Name, Art, bem, Orte und Anzahl von Hand unverändert", s)
+                L.pruefe(len(s.get("tnk", "").split("\n")) == 3, "Sirenen OG: tnk gefüllt (drei Teilnehmer)", s.get("tnk"))
+            z = [x for x in st if x.get("id") == "st_zen"]
+            L.pruefe(z == [ZEN], "„Steuerung Zentrale“ unverändert", z)
+            L.pruefe(len(st) == 3, "a.steuer: zwei Bestandsgruppen und die neue Steuerung", st)
+        if teil("wahl"):
+            pg.goto(U.host + "/#/anlage/a2"); pg.wait_for_selector("h1")
+            pid = ibn_starten(pg, "a2")
+            speichere(pg, "pruefung", pid, {"el_steuer_e1": {**SIR, "id": "e1"}})   # „Sirenen OG“ von Hand im Entwurf
+            reiter_klicken(pg, '[data-reiter="anlage"]'); pg.wait_for_selector("#ia-reiter")
+            unter = lambda r: reiter_klicken(pg, '#ia-reiter [data-r="%s"]' % r)
+            unter("mg"); pg.click('[data-a="iaImport"]'); pg.set_input_files("dialog[open] #mi-datei", DATEI)
+            pg.wait_for_selector("#mi-ibn"); ok(pg); pg.wait_for_selector("dialog[open]", state="detached"); warte(pg, "true")
+            G = hol(pg, pid)["sgv"]["gruppen"]; sir = [g for g in G if g["gruppe"] == "SIR. OG"][0]; stg = [g for g in G if g["gruppe"] != "SIR. OG"][0]
+            unter("steuer"); pg.wait_for_selector("#sg-vorschlag")
+            sel = '#sg-vorschlag select[data-c="sgWahl"][data-id="%s"]'
+            L.pruefe(pg.input_value(sel % sir["id"]) == "zu:e1", "Entwurfsgruppe „Sirenen OG“ vorbelegt", pg.input_value(sel % sir["id"]))
+            pg.select_option(sel % stg["id"], "ignorieren"); warte(pg, "true")
+            L.pruefe(any(z["vid"] == stg["id"] and z["wahl"] == "ignorieren" for z in hol(pg, pid)["sgv"]["zuordnung"]), "Wahl „ignorieren“ in sgv.zuordnung gemerkt")
+            L.pruefe(pg.locator("#sg-nur-anlage").count() == 1 and "Steuerung Zentrale" in pg.inner_text("#sg-nur-anlage"), "nach der Wahl weiterhin „nur an der Anlage“")
+            pg.check("#sg-anzorte"); warte(pg, "true")
+            L.pruefe(hol(pg, pid)["sgv"].get("anzOrte") is True, "Häkchen „Anzahl und Orte ergänzen“ gemerkt (sgv.anzOrte)")
+            pg.click('#sg-vorschlag [data-a="sgUebernehmen"]'); warte(pg, "!document.querySelector('#sg-vorschlag [data-a=\"sgUebernehmen\"]')")
+            pr = hol(pg, pid); e1 = pr["el_steuer_e1"]
+            L.pruefe(e1["gruppe"] == "Sirenen OG" and e1["bem"] == "Handanlage" and e1["art"] == SIR["art"] and len(e1["tnk"].split("\n")) == 3 and e1["anz"] == 3
+                     and e1["orte"] == SIR["orte"] + "\nSIR. OG Flur links\nSIR. OG Flur rechts\nSIR. OG <b>x</b>", "Entwurfsgruppe ergänzt (tnk, Anzahl, Orte angehängt), Angaben von Hand bleiben", e1)
+            L.pruefe(not any(k.startswith("ez_steuer_") for k in pr) and len([k for k, v in pr.items() if k.startswith("el_steuer_") and v]) == 1, "keine weitere Gruppe, keine Ergänzung am Bestand", [k for k in pr if "steuer" in k])
+            L.pruefe(pr.get("sgi") == stg["mitglieder"], "„ignorieren“ merkt die Teilnehmer (sgi)", pr.get("sgi"))
+            unter("mg"); pg.click('[data-a="iaImport"]'); pg.set_input_files("dialog[open] #mi-datei", DATEI)
+            pg.wait_for_selector("#mi-ibn"); ok(pg); pg.wait_for_selector("dialog[open]", state="detached"); warte(pg, "true")
+            sgv = hol(pg, pid).get("sgv")
+            L.pruefe(not sgv or not sgv.get("gruppen"), "erneuter Import: ignorierte und zugeordnete Teilnehmer nicht wieder vorgeschlagen", sgv)
+        L.pruefe(not pg.fehler, "keine Seitenfehler", pg.fehler)
+        b.close()
+finally:
+    U.ende()
+L.ende()
