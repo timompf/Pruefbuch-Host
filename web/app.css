@@ -973,3 +973,16 @@ dialog.planpopup{width:min(1500px,96vw);max-width:96vw}dialog.planpopup .dlg-inh
 #sg-vorschlag .sg-mitglieder li{margin:3px 0;overflow-wrap:anywhere}
 #sg-vorschlag .sg-mitglieder select{max-width:100%}
 #sg-vorschlag .sg-knoepfe{display:inline-flex;gap:4px;margin-left:4px}
+/* P2.3: Gegenüberstellung Import ↔ Anlage – festes Raster: links Import, rechts vorhandene Gruppen; schmal untereinander */
+#sg-vorschlag .sg-abgleich{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:12px;align-items:start}
+#sg-vorschlag .sg-abgleich h4{margin:6px 0 0}
+#sg-vorschlag .sg-vorhanden>.sg-liste>li,#sg-nur-anlage .sg-liste>li{overflow-wrap:anywhere}
+#sg-vorschlag .sg-vorhanden small{display:block}
+#sg-nur-anlage{margin-top:8px;padding:6px 8px;border:1px dashed var(--linie);border-radius:6px}
+#sg-vorschlag .sg-zuordnung{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;margin:6px 0 0 1.6em}
+#sg-vorschlag .sg-zuordnung select{width:100%;min-width:0}
+#sg-vorschlag .sg-vergleich{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin:6px 0 0 1.6em;padding:6px;background:var(--grau-h);border-radius:6px}
+#sg-vorschlag .sg-vergleich>div{display:flex;flex-direction:column;gap:2px;min-width:0;overflow-wrap:anywhere}
+#sg-vorschlag .sg-orte{list-style:none;padding:0;margin:2px 0;font-size:.88rem}
+#sg-vorschlag .sg-orte li{overflow-wrap:anywhere}
+@media (max-width:700px){#sg-vorschlag .sg-abgleich{grid-template-columns:minmax(0,1fr)}}
