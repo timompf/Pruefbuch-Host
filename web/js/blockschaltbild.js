@@ -578,15 +578,18 @@ function allgemeinSetzen(bild, quer, stich) {
   for (const k of quer) if (stich.has(k.id)) for (const [ich, o] of [[k.von, k.nach], [k.nach, k.von]]) if (nach(ich).rolle !== 'versorgung') (ST.get(ich) || ST.set(ich, []).get(ich)).push({ k, o, ein: k.nach === ich });
   // Geräte je Zentrale in Zeichenreihenfolge; Bänder über Folgeblätter fortsetzen, wenn der Platz nicht reicht (Review 11.12.2026)
   const blaetter = [], FL = []; let akt = null, y = OBEN;      // FL: feste Geräte (knoten.pos), nicht in den Reihen der Zeichenreihenfolge
+  const blattVon = f => Math.min(f.pos.blatt, blaetter.length - 1);      // feste Geräte auf einem nicht vorhandenen Blatt kommen aufs letzte
+  const sammle = id => { for (const c of kinder.get(id) || []) { const k = nach(c); if (hatPos(k) && !k.ring) { const kab = paar(c, eltern.get(c)); FL.push({ k, kab, m: knotenMass(k, kab.length, stiche(c).length), t: tiefe.get(c), pos: k.pos }); } sammle(c); } };
+  for (const z of Z) sammle(z.id);      // feste Geräte aller Zentralen vorab: die Ausweichprüfung kennt auch die der folgenden Zentralen
   const neuesBlatt = () => { akt = { baender: [] }; blaetter.push(akt); y = OBEN; };
   for (const z of Z) {
-    const rest = []; const lauf = id => { for (const c of kinder.get(id) || []) { const k = nach(c), kab = paar(c, eltern.get(c)), q = { k, kab, m: knotenMass(k, kab.length, stiche(c).length), t: tiefe.get(c) }; if (hatPos(k) && !k.ring) FL.push({ ...q, pos: k.pos }); else rest.push(q); lauf(c); } }; lauf(z.id);
+    const rest = []; const lauf = id => { for (const c of kinder.get(id) || []) { const k = nach(c), kab = paar(c, eltern.get(c)), q = { k, kab, m: knotenMass(k, kab.length, stiche(c).length), t: tiefe.get(c) }; if (!(hatPos(k) && !k.ring)) rest.push(q); lauf(c); } }; lauf(z.id);
     for (let erst = true; ;) {
       if (!akt || UNTEN - y < 306) neuesBlatt();
       const band = { z, y, slots: [], fort: !erst }; let sy = y + 34;
       while (rest.length) { const q = rest[0], grenze = q.t === 1 && !(q.k.ports || []).length && !stiche(q.k.id).length ? UNTEN - 14 : 896;   // eingerückte Geräte, Module und Zeilen rechts nicht ins Schriftfeld
         for (let weiter = true; weiter;) { weiter = false; const qx = PX + (Math.min(q.t, 3) - 1) * EINZUG, qb = Math.max(q.m.b, SY);      // automatische Geräte rücken unter ein festes Gerät, das sie überdecken würde
-          for (const f of FL) if (f.pos.blatt === blaetter.indexOf(akt) && qx < f.pos.x + Math.max(f.m.b, SY) + 6 && qx + qb > f.pos.x - 6 && sy < f.pos.y + f.m.h + 6 && sy + q.m.h > f.pos.y - 6) { sy = f.pos.y + f.m.h + LUECKE; weiter = true; } }
+          for (const f of FL) if (blattVon(f) === blaetter.indexOf(akt) && qx < f.pos.x + Math.max(f.m.b, SY) + 6 && qx + qb > f.pos.x - 6 && sy < f.pos.y + f.m.h + 6 && sy + q.m.h > f.pos.y - 6) { sy = f.pos.y + f.m.h + LUECKE; weiter = true; } }
         if (sy + q.m.h > grenze && (band.slots.length || y > OBEN)) break;
         band.slots.push({ ...q, y: sy }); sy += q.m.h + LUECKE; rest.shift(); }
       if (!band.slots.length && rest.length) { akt = null; continue; }    // hier passt nichts mehr: neues Blatt (dort wird mindestens ein Gerät gesetzt)
@@ -601,7 +604,6 @@ function allgemeinSetzen(bild, quer, stich) {
       bd[feld] = bd.ende; bd.ende += hoch; bd.h = Math.min(UNTEN - bd.y, Math.max(bd.h, bd.ende + 16 - bd.y)); y = bd.y + bd.h + 15; }
   }
   if (!blaetter.length) blaetter.push({ baender: [] });
-  const blattVon = f => Math.min(f.pos.blatt, blaetter.length - 1);      // feste Geräte auf einem nicht vorhandenen Blatt kommen aufs letzte
   const lagen = blaetter.map((bl, bi) => { const pos = new Map(); for (const b of bl.baender) { pos.set(b.z.id, { x: ZX, y: b.y, b: ZB, h: b.h }); for (const q of b.slots) pos.set(q.k.id, { x: PX + (Math.min(q.t, 3) - 1) * EINZUG, y: q.y, b: q.m.b, h: q.m.h }); } for (const f of FL) if (blattVon(f) === bi) pos.set(f.k.id, { x: f.pos.x, y: f.pos.y, b: f.m.b, h: f.m.h }); return pos; });   // ab der vierten Ebene senkrecht untereinander (lange Ketten bleiben im Rahmen)
   const wo = new Map(); lagen.forEach((pos, i) => { for (const id of pos.keys()) if (!wo.has(id)) wo.set(id, i); });
   const kurzName = id => { const k = nach(id); return kurz(!k ? id : istZ(k) ? zLabel(k) || k.name || 'Zentrale' : k.name || k.typ || k.id, 24); };
