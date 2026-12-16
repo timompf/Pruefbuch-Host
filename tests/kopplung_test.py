@@ -397,6 +397,21 @@ try:
     s, x = req(GER, "/api/sync", {"aenderungen": [{"id": "m5", "art": "mangel", "basis": 0, "felder": {"text": "wiederhergestellt"}, "wiederherstellen": True}]}, TP)
     pruefe(s == 200 and not x["fehler"], "Paula stellt m5 am Gerät wieder her", x)
     warte(lambda: hol(HOST, A, "m5").get("weg") is False and hol(HOST, A, "m5")["d"]["text"] == "wiederhergestellt", "Server: m5 über das Gerät wiederhergestellt", 60)
+
+    # ---------------------------------------------------------------- P2.2: listenBasis (anlage.steuer je Id) über ein gekoppeltes Gerät
+    # Die Oberfläche kennt nur [X]; das Gerät hat inzwischen Z vom Server geholt. Es hängt Y an → am Server X, Y, Z (Z geht nicht verloren,
+    # obwohl der Stand des Geräts am Server aktuell ist: das Gerät reicht die bei sich zusammengeführte Liste weiter).
+    SX, SY, SZ = {"id": "sX", "gruppe": "Sirenen"}, {"id": "sY", "gruppe": "Blitz"}, {"id": "sZ", "gruppe": "Lüftung"}
+    sids = lambda b, t: sorted(e["id"] for e in hol(b, t, "a2")["d"].get("steuer") or [])
+    sync(HOST, A, {"id": "a2", "art": "anlage", "basis": hol(HOST, A, "a2")["v"], "felder": {"steuer": [SX]}}); jetzt(TP)
+    warte(lambda: sids(GER, TP) == ["sX"], "Gerät kennt a2.steuer = [X]", 60)
+    V_ALT = hol(GER, TP, "a2")["v"]
+    sync(HOST, A, {"id": "a2", "art": "anlage", "basis": hol(HOST, A, "a2")["v"], "felder": {"steuer": [SX, SZ]}}); jetzt(TP)
+    warte(lambda: sids(GER, TP) == ["sX", "sZ"], "Gerät kennt Z vom Server", 60)
+    s, x = req(GER, "/api/sync", {"aenderungen": [{"id": "a2", "art": "anlage", "basis": V_ALT, "felder": {"steuer": [SX, SY]}, "listenBasis": {"steuer": ["sX"]}}]}, TP)
+    pruefe(s == 200 and not x["fehler"] and sorted(e["id"] for e in x["ergebnisse"][0]["d"]["steuer"]) == ["sX", "sY", "sZ"], "Gerät: je Id zusammengeführt", x)
+    jetzt(TP)
+    warte(lambda: sids(HOST, A) == ["sX", "sY", "sZ"], "Server: X, Y, Z über das Gerät (nichts verloren)", 60)
     s, x = req(GER, "/api/geraet/leeren", {}, TP); pruefe(s == 200, "Gerät leeren", x)
 
     # ---------------------------------------------------------------- eigenständig nutzen, später koppeln
