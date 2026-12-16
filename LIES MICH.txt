@@ -621,6 +621,7 @@ In jeder Ansicht zeigt die Taste „?“ die Tasten, die dort wirken. Dieselbe L
   ＋ / − / 0                    Plan vergrößern, verkleinern, einpassen
   Pfeiltasten                  Ausschnitt des Plans verschieben
   M                            „Marker setzen“ ein- oder ausschalten
+  Entf / Rücktaste             den gewählten bzw. zuletzt angetippten Marker entfernen (mit Rückfrage)
   ＋ / − / 0                    Blockschaltbild vergrößern, verkleinern, einpassen
   Pfeiltasten                  Ausschnitt des Blockschaltbilds verschieben
 Die Tasten wirken nicht, solange ein Eingabefeld den Fokus hat (außer Esc und Strg + Enter).
