@@ -825,6 +825,7 @@ table.mx-tab.karten>caption{display:block;padding-left:2px}table.mx-tab.mx-ring.
 .melder-matrix.raster .mrechts>[data-s="art"],.melder-matrix.raster .mrechts>[data-s="alter"]{width:6.2rem;white-space:normal;line-height:1.15;font-size:.78rem}
 /* Liste 13.12.2026 – Plan als Popup */
 dialog.planpopup{width:min(1500px,96vw);max-width:96vw}dialog.planpopup .dlg-inhalt{padding-top:4px}
+dialog.anleitungpopup .wikitext{overflow-wrap:anywhere}dialog.anleitungpopup .wikitext table{display:block;overflow-x:auto;max-width:100%}
 .pp-leiste{align-items:center;margin:0 0 8px}.pp-flaeche{max-height:72vh;cursor:grab}.pp-flaeche.zieht{cursor:grabbing;user-select:none}
 /* Liste 13.12.2026 – Hinweis der Plausibilitätsprüfung: Auswahl (offen, Abweichung, Mangel, Bemerkung) und Text in festem Raster */
 .plaus-wahl{display:grid;grid-template-columns:minmax(14rem,22rem) minmax(0,1fr) max-content;gap:6px 12px;align-items:end}.plaus-wahl .feld{margin:0}.plaus-wahl textarea{min-height:2.6rem}

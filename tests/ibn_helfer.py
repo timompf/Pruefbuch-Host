@@ -98,11 +98,18 @@ def warte(pg, ausdruck, timeout=None):
 
 def reiter(pg, sel):
     """Reiter einer Leiste anklicken, auch wenn leiste.js ihn in „Mehr ▾“ verschoben hat (schmaler Bildschirm, breitere Schrift
-    auf GitHub Actions): dann zuerst „Mehr“ öffnen."""
-    pg.wait_for_selector(sel, state="attached")
-    if pg.locator(sel).evaluate("e => !!e.closest('details.mehr:not([open])')"):
-        pg.locator(sel).evaluate("e => e.closest('details.mehr').open = true")
-    pg.click(sel)
+    auf GitHub Actions): dann zuerst „Mehr“ öffnen. Zeichnet ein Abgleich die Leiste dazwischen neu (Reiter wieder im
+    geschlossenen „Mehr“), wird erneut geöffnet und geklickt."""
+    ende = time.time() + TEST_ZEIT / 1000
+    while True:
+        pg.wait_for_selector(sel, state="attached")
+        try:
+            pg.locator(sel).evaluate("e => { const d = e.closest('details.mehr:not([open])'); if (d) d.open = true; }")
+            pg.click(sel, timeout=2000)
+            return
+        except Exception:
+            if time.time() > ende:
+                raise
 
 
 def ruhig(pg, timeout=None):

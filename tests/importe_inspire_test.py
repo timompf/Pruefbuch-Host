@@ -217,6 +217,18 @@ def test_nf_export():
     pruefe("NF-Export: pos je Ring ab 1", [(t["ring"], t["pos"]) for t in T] == [("1", 1), ("2", 1), ("2", 2)], T)
 
 
+def test_meldung_mit_wiki():
+    """P3.2: nicht erkannte Dateien – die Meldung des Servers verweist auf die Anleitung im Wiki"""
+    for name, f in [("ereignislog", I.ereignislog), ("melderquelle", I.melderquelle)]:
+        try:
+            f(b"xyz", "x.txt")
+            pruefe(name + "(b'xyz') → ImportFehler", False, "kein Fehler")
+        except I.ImportFehler as e:
+            pruefe(name + "(b'xyz') → ImportFehler mit „Anleitung: Wiki“", "Anleitung: Wiki › Anlagendaten importieren" in str(e), str(e))
+        except Exception as e:
+            pruefe(name + "(b'xyz') → ImportFehler", False, repr(e))
+
+
 def _zip(dateien):
     b = io.BytesIO()
     with zipfile.ZipFile(b, "w") as z:
@@ -226,7 +238,7 @@ def _zip(dateien):
 
 
 if __name__ == "__main__":
-    for f in [test_beispieldatei_aktuell, test_melderzeilen, test_teilnehmer, test_geraete_akkus, test_ohne_labels, test_eingabemodul, test_fehler, test_zu_gross, test_nf_mdb, test_nf_mdb_andere_arten, test_nf_export]:
+    for f in [test_beispieldatei_aktuell, test_melderzeilen, test_teilnehmer, test_geraete_akkus, test_ohne_labels, test_eingabemodul, test_fehler, test_zu_gross, test_nf_mdb, test_nf_mdb_andere_arten, test_nf_export, test_meldung_mit_wiki]:
         try:
             f()
         except Exception as e:
