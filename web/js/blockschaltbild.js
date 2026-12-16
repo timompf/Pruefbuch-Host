@@ -408,7 +408,21 @@ export function ringeNeuEinlesen(bild, teilnehmer, netz) {
   const da = new Set(b.knoten.map(k => k.id)); b.knoten = b.knoten.filter(k => !k.netzAn || da.has(k.netzAn));   // Netzteil eines entfallenen Moduls entfällt mit seiner Kante
   const da2 = new Set(b.knoten.map(k => k.id)); b.kanten = b.kanten.filter(k => k.ring || (da2.has(k.von) && da2.has(k.nach)));
   b.unsicher = b.ringe.some(r => !r.sicher);
-  return { bild: b, neu, weg: alt.knoten.filter(k => k.ring && !benutzt.has(k.id)).length };
+  return { bild: posUebernehmen(alt, b), neu, weg: alt.knoten.filter(k => k.ring && !benutzt.has(k.id)).length };
+}
+/** Feste Positionen (knoten.pos) des alten Bilds auf das neu erzeugte übertragen (P5.2). Zugeordnet wird über stabile Schlüssel statt über die Knoten-Id:
+ *  Ringteilnehmer über den Modulschlüssel modulRef(tnFeld(Zentrale, Ring), Adresse), Netzteile über netzId, übrige Geräte über die Id.
+ *  Knoten, die es neu nicht mehr gibt, verlieren ihre Position; die Eingabe bleibt unverändert. → Kopie von neuBild */
+export function posUebernehmen(altBild, neuBild) {
+  const neu = kopie(neuBild); if (!altBild || !Array.isArray(altBild.knoten) || !neu || !Array.isArray(neu.knoten)) return neu;
+  const schluessel = k => {
+    if (k.netzAn && k.netzId) return [`netz:${k.netzId}`];
+    if (k.ring) { const [z, r] = String(k.ring).split('|'), feld = tnFeld(z, r ?? ''), ad = [k.adresse, ...(k.stapel || []).map(x => x.adresse)].filter(x => x != null && x !== ''); if (ad.length) return ad.map(a => modulRef(feld, a)); }
+    return [`id:${k.id}`];
+  };
+  const alt = new Map(); for (const k of altBild.knoten) if (hatPos(k)) for (const s of schluessel(k)) if (!alt.has(s)) alt.set(s, k.pos);
+  for (const k of neu.knoten) { delete k.pos; if (istZ(k)) continue; for (const s of schluessel(k)) { const p = alt.get(s); if (p) { k.pos = { blatt: p.blatt, x: p.x, y: p.y }; break; } } }
+  return neu;
 }
 /** Ringteilnehmer um eine Stelle früher (-1) oder später (+1) im Ring; am Anfang bzw. Ende bleibt er stehen */
 export function ringSchieben(bild, id, d) {
@@ -732,7 +746,7 @@ function ringBlaetter(bild) {
         lr = ri === 0 || reihe.abschnitt ? true : !lr;                    // Schlangenlinie; ein Abschnitt beginnt wieder links
         const cyR = reihe.y + 62 + reihe.up, cxVon = i => RX0 + (lr ? i : RN - 1 - i) * RP;
         if (reihe.abschnitt) ger += `<g class="abschnitt"><path d="M${ZR + 74} ${reihe.y + 6}H1440" stroke="#555" stroke-width="1" stroke-dasharray="2 4" fill="none"/>${tx(1440, reihe.y + 21, kurz(reihe.abschnitt, 40), { g: 12, a: 'end' })}</g>`;
-        reihe.ids.forEach((id, i) => { const k = K.get(id), fest = hatPos(k) && k.pos.blatt === bi + bild._ab, cx = fest ? k.pos.x + SY / 2 : cxVon(i), cy = fest ? k.pos.y + SY / 2 : cyR, e = ein.get(id), s = fest ? (vor && cx < vor.cx ? -1 : 1) : lr ? 1 : -1, xin = cx - s * SY / 2; ger += ringGeraetSvg(k, cx, cy) + netzteilSvg(bild.knoten.filter(q => q.netzAn === id), cx, cy, bild.kanten);
+        reihe.ids.forEach((id, i) => { const k = K.get(id), fest = hatPos(k) && Math.min(k.pos.blatt, bild._ab + blaetter.length - 1) === bi + bild._ab, cx = fest ? k.pos.x + SY / 2 : cxVon(i), cy = fest ? k.pos.y + SY / 2 : cyR, e = ein.get(id), s = fest ? (vor && cx < vor.cx ? -1 : 1) : lr ? 1 : -1, xin = cx - s * SY / 2; ger += ringGeraetSvg(k, cx, cy) + netzteilSvg(bild.knoten.filter(q => q.netzAn === id), cx, cy, bild.kanten);
           const ef = e || { id: 'x' + id, kabel: '', art: 'ring', ring: r.id }, komm = ef.text ? kurz(ef.text, 22) : '', KZ = zweiZeilen(ef.text || '', 20), zeig = ZEIG.has(ef.id);
           if (fest || vor?.fest) {      // feste Position (Paket P5): rechtwinklig – waagerecht, senkrecht, waagerecht hinein; die Beschriftung steht am Ende der Leitung
             const ax = vor ? vor.cx + vor.s * SY / 2 : ZR, ay = vor ? vor.cy : cyR, xm = vor ? Math.round((ax + xin) / 2) : ZR + 20, xt = (xm + xin) / 2;

@@ -77,6 +77,7 @@ export function bsbErzeugen(a, p, kopf, art = 'anlage', o = {}) {
   const zName = [a?.hersteller, a?.modell].filter(Boolean).join(' ');
   let bild = art === 'netzwerk' ? (o.zentralen ? BS.netzwerkBild(o.zentralen, o.links || []) : BS.netzwerkStart(zName)) : art === 'bedienteile' ? (o.bus ? BS.bedienteileBild(o) : BS.bedienteileStart()) : BS.bildAusAnlage(a, T, o);
   if (art === 'zentrale') bild = BS.bildTeil(bild, 'allgemein'); else if (art === 'ringe') bild = BS.bildTeil(bild, 'ringe');
+  if (o.altBild) bild = BS.posUebernehmen(o.altBild, bild);   // P5.2: von Hand gesetzte Positionen bleiben beim Neu-Erzeugen
   delete bild.hinweise;   // Liste vom 15.12.2026 (P1.5, D4): Hinweise nicht im gespeicherten Bild – der Editor bildet sie selbst (hinweiseVon)
   if (['anlage', 'zentrale', 'ringe'].includes(art)) {                                               // Symbol der Melder aus dem Entwurf bzw. den Meldegruppen (Meldertyp statt Herstellertyp)
     const G = (p ? entwurfMitBestand(p, a.gruppen) : o.entwurf || entwurfAusAnlage(a.gruppen || [])).gruppen || {}, unbekannt = P.symbolFuer('?');

@@ -418,4 +418,40 @@ const BR = B.bedienteileBild({ bus: [{ name: 'ABF EG' }], ring: true }); t(BR.ka
       t(SR.length >= 2 && SR.every(S => S.length && S.every(q => q[0] === q[2] || q[1] === q[3])), 'Ringkanten zu und von einem festen Teilnehmer: jede Strecke waagerecht oder senkrecht', SR); }
     t(B.blaetter(bR)[ri].konflikte.kreuzungen.length <= r0[ri].konflikte.kreuzungen.length, 'Ringteilnehmer fest: keine neuen Kreuzungen'); }
 }
+// ---- P5.2 (Paket P5): Positionen bleiben beim Neu-Erzeugen (posUebernehmen, ringeNeuEinlesen)
+{ const TT = [T(1), T(2), T(7, { adresse: '7', rolle: 'modul', typ: 'E/A', mg: undefined, nr: undefined })], nt = { id: 'nz1', ort: 'NT Keller', modul: 'tn_1_1#7' };
+  const b0 = B.bildAusAnlage({ hersteller: 'Esser' }, TT, { fwp: [], netz: [nt] }), b1 = B.ringeNeuEinlesen(b0, TT, [nt]).bild;
+  const mod = b1.knoten.find(k => k.adresse === '7' && k.ring), nz = b1.knoten.find(k => k.netzId === 'nz1'), mel = b1.knoten.find(k => k.adresse === '1' && k.ring);
+  t(!!mod && !!nz && !!mel, 'P5.2 Aufbau: Modul, Netzteil und Melder vorhanden');
+  let bp = B.posSetzen(b1, mod.id, { blatt: 1, x: 300, y: 300 }); bp = B.posSetzen(bp, nz.id, { blatt: 1, x: 450, y: 300 }); bp = B.posSetzen(bp, mel.id, { blatt: 1, x: 600, y: 300 });
+  const P = (b, f) => JSON.stringify(b.knoten.find(f)?.pos);
+  // Ringreihenfolge ändert sich (Position 7 vor 1): Modul behält pos
+  const TN = [T(7, { adresse: '7', pos: 1, rolle: 'modul', typ: 'E/A', mg: undefined, nr: undefined }), T(1, { pos: 2 }), T(2, { pos: 3 })];
+  const r = B.ringeNeuEinlesen(bp, TN, [nt]).bild;
+  t(P(r, k => k.adresse === '7' && k.ring) === '{"blatt":1,"x":300,"y":300}' && P(r, k => k.adresse === '1' && k.ring) === '{"blatt":1,"x":600,"y":300}', 'ringeNeuEinlesen: pos der Teilnehmer bleibt bei neuer Reihenfolge', r.knoten.map(k => k.pos));
+  t(P(r, k => k.netzId === 'nz1') === '{"blatt":1,"x":450,"y":300}', 'ringeNeuEinlesen: Netzteil behält pos (netzId)');
+  // entfallener Teilnehmer: keine pos im Ergebnis; Eingabe bleibt unverändert
+  const r2 = B.ringeNeuEinlesen(bp, [T(1), T(2)], []).bild;
+  t(!r2.knoten.some(k => k.adresse === '7') && !r2.knoten.some(k => k.netzId === 'nz1') && P(r2, k => k.adresse === '1' && k.ring) === '{"blatt":1,"x":600,"y":300}', 'ringeNeuEinlesen: entfallene Knoten ohne pos, übrige behalten sie');
+  // posUebernehmen mit anderer Knoten-Id: Zuordnung über Modulschlüssel tn_1_1#7 bzw. netzId
+  const neuB = B.bildAusAnlage({ hersteller: 'Esser' }, TT, { fwp: [], netz: [nt] }), nm = neuB.knoten.find(k => k.adresse === '7' && k.ring), nn = neuB.knoten.find(k => k.netzId === 'nz1');
+  const alt2 = JSON.parse(JSON.stringify(bp)); for (const k of alt2.knoten) if (k.ring || k.netzAn) k.id = 'X_' + k.id;
+  for (const q of alt2.kanten) { q.von = alt2.knoten.some(k => k.id === 'X_' + q.von) ? 'X_' + q.von : q.von; q.nach = alt2.knoten.some(k => k.id === 'X_' + q.nach) ? 'X_' + q.nach : q.nach; }
+  alt2.ringe.forEach(rg => { rg.teilnehmer = rg.teilnehmer.map(i => 'X_' + i); });
+  const u = B.posUebernehmen(alt2, neuB);
+  t(JSON.stringify(u.knoten.find(k => k.id === nm.id).pos) === '{"blatt":1,"x":300,"y":300}', 'posUebernehmen: Ringteilnehmer über Modulschlüssel tn_1_1#7 trotz neuer Id', u.knoten.find(k => k.id === nm.id));
+  t(JSON.stringify(u.knoten.find(k => k.id === nn.id).pos) === '{"blatt":1,"x":450,"y":300}', 'posUebernehmen: Netzteil über netzId');
+  t(!neuB.knoten.some(k => k.pos) && u !== neuB, 'posUebernehmen ändert die Eingabe nicht');
+  t(!B.posUebernehmen(alt2, B.bildAusAnlage({ hersteller: 'Esser' }, [T(1), T(2)], { fwp: [] })).knoten.some(k => k.pos && k.adresse === '7'), 'posUebernehmen: entfallener Knoten ohne pos');
+  // Allgemeine Geräte (z. B. FSD) über gleiche Id
+  const bA = bildK(a, [T(1)], {}), fsd = bA.knoten.find(k => k.id === 'FSD'), bAp = B.posSetzen(bA, 'FSD', { blatt: 0, x: 300, y: 450 });
+  t(!!fsd && JSON.stringify(B.posUebernehmen(bAp, bildK(a, [T(1)], {})).knoten.find(k => k.id === 'FSD').pos) === '{"blatt":0,"x":300,"y":450}', 'posUebernehmen: gleiche Knoten-Id behält pos');
+  t(B.posUebernehmen(null, bA) === bA || JSON.stringify(B.posUebernehmen(null, bA)) === JSON.stringify(bA), 'posUebernehmen ohne altes Bild: unverändert'); }
+// Minor aus P5.1: feste Ringteilnehmer auf nicht vorhandenem Blatt werden wie im Allgemeinteil aufs letzte Blatt geklemmt
+{ const bP = B.bildAusAnlage({ hersteller: 'Esser' }, [T(1), T(2)], { fwp: [] }), bl = B.blaetter(bP), ri = bl.length - 1, tid = bP.ringe[0].teilnehmer[1];
+  const ort = (sv, id) => { const g = (sv.match(new RegExp(`<g class="geraet[^"]*" data-id="${id}">([\\s\\S]*?)</g>`)) || [])[1] || '', m = g.match(/translate\((-?[\d.]+),(-?[\d.]+)\)/) || g.match(/<rect x="(-?[\d.]+)" y="(-?[\d.]+)"/); return m ? [+m[1], +m[2]] : null; };
+  const k99 = JSON.parse(JSON.stringify(bP)); k99.knoten.find(k => k.id === tid).pos = { blatt: 99, x: 600, y: 600 };
+  const kOk = B.posSetzen(bP, tid, { blatt: ri, x: 600, y: 600 });
+  t(bl[ri].art === 'ring', 'Klemmung Aufbau: letztes Blatt ist ein Ringblatt', bl.map(x => x.art));
+  t(JSON.stringify(ort(B.blaetter(k99)[ri].svg, tid)) === JSON.stringify([600, 600]) && B.blaetter(k99)[ri].svg === B.blaetter(kOk)[ri].svg, 'Ringteilnehmer mit pos auf nicht vorhandenem Blatt: wie auf dem letzten Blatt', ort(B.blaetter(k99)[ri].svg, tid)); }
 console.log(`Blockschaltbild: ${ok} bestanden, ${nok} fehlgeschlagen`); process.exit(nok ? 1 : 0);
