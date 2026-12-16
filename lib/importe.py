@@ -360,7 +360,8 @@ def ereignislog(b: bytes, name=""):
         if r:
             return r
     raise ImportFehler("Das Format wurde nicht erkannt. Unterstützt: Hekatron Revisionsliste (CSV/XML) und EventBuffer (CSV), Esser Ereignisspeicher (CSV), "
-                       "Notifier Ereignisspeicher (Text). Hertek-Excel-Dateien werden in der Prüfung („Geprüfte Melder importieren“) gelesen.")
+                       "Notifier Ereignisspeicher (Text). Hertek-Excel-Dateien werden in der Prüfung („Geprüfte Melder importieren“) gelesen. "
+                       "Anleitung: Wiki › Anlagendaten importieren.")
 
 
 def anlage_melder(daten: dict):
@@ -855,4 +856,5 @@ def melderquelle(b: bytes, name=""):
     P = notifier_export(t)
     if P:
         return P
-    return None
+    raise ImportFehler("Das Format wurde nicht erkannt. Erwartet: Notifier-Datenbank (.mdb), Notifier-Export-Text (Kopf mit „Adresse:“ und „Gruppennummer:“) "
+                       "oder Inspire-Export (.zip). Anleitung: Wiki › Anlagendaten importieren.")

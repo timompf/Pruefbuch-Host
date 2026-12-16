@@ -302,7 +302,24 @@ function lgParse(text){const ev=[],R={zeilen:0,status:0,ohneOrt:0,ohneZeit:0,ev}
 async function lgLesen(f){const b=await f.arrayBuffer(),u=new Uint8Array(b);
  if(u[0]==0xFF&&u[1]==0xFE)return new TextDecoder("utf-16le").decode(b);if(u[0]==0xFE&&u[1]==0xFF)return new TextDecoder("utf-16be").decode(b);
  try{return new TextDecoder("utf-8",{fatal:true}).decode(b);}catch{return new TextDecoder("windows-1252").decode(b);}}
+/* ===== Erkennung toleranter (P3.2, Spec P3 „Erkennung toleranter machen“) =====
+   hvTab: Kopfzeile (erste nicht leere Zeile) mit Tabulator und ohne „;“ → Tabulatoren durch „;“ ersetzt, sonst null. Felder mit „;“ kommen in
+   Anführungszeichen, damit hvSplit sie ganz lässt. Wird vor den Herstellerprüfungen versucht (Hekatron und Hertek mit Tabulator). */
+function hvTab(text){const Z=hvZeilen(text),k=Z.findIndex(z=>z.trim());if(k<0||!Z[k].includes("\t")||Z[k].includes(";"))return null;
+ return Z.map(z=>z.split("\t").map(f=>f.includes(";")&&!/^\s*"/.test(f)?'"'+f.replace(/"/g,'""')+'"':f).join(";")).join("\n");}
+/* importHinweis: Meldung für eine nicht erkannte Datei. Spuren in Dateiname und den ersten 4000 Zeichen nennen den erwarteten Export
+   des Herstellers; ohne Spur eine Kurzliste aller unterstützten Exporte. Verweise auf die Wiki-Artikel „Anlagendaten importieren“. */
+const HV_SPUR=[[/Integral|TZ\/Ring/i,"Die Datei sieht nach Hekatron aus, ist aber keine Teilnehmerliste. Erwartet: Integral Analysis › Teilnehmerdaten › als CSV speichern. Anleitung: Wiki › Import: Hekatron."],
+ [/tools\s*8000/i,"Die Datei sieht nach Esser aus, ist aber keine bekannte Liste. Erwartet: tools 8000 › Meldergruppen als CSV exportieren oder Übersicht Teilnehmer › Datei › Export › .csv. Anleitung: Wiki › Import: Esser."],
+ [/Penta|Knoten/i,"Die Datei sieht nach Hertek aus, ist aber keine Teilnehmerliste. Erwartet: Penta ConfigTool › Datei › Exportieren › Teilnehmer- und MG-Infos (.txt, unverändert). Anleitung: Wiki › Import: Hertek."],
+ [/INSPIRE/i,"Die Datei sieht nach Notifier INSPIRE aus. Erwartet: der Inspire-Export als Zip-Datei, unverändert und nicht entpackt. Anleitung: Wiki › Import: Notifier INSPIRE."],
+ [/NF5000/i,"Die Datei sieht nach einer Notifier-NF-Zentrale aus. Erwartet: die Datenbank (.mdb) oder der Export-Text aus NF5000-PK, unverändert. Anleitung: Wiki › Import: Notifier NF-Zentralen."]];
+function importHinweis(text,name){const k=String(name||"")+"\n"+String(text||"").slice(0,4000),s=HV_SPUR.find(([re])=>re.test(k));if(s)return s[1];
+ return "Das Format wurde nicht erkannt. Unterstützt: Esser (tools 8000: Meldergruppen-CSV, Melderservice-CSV, Melderdaten-PDF), Hekatron (Integral: Teilnehmerdaten-CSV), Hertek (Penta: Teilnehmer- und MG-Infos, Ereignisspeicher-Excel), Notifier NF (Datenbank .mdb, Export-Text), Notifier INSPIRE (Export .zip), Tabellen und Word-Verzeichnisse mit Spalte MG. Anleitung: Wiki › Anlagendaten importieren.";}
+/* lgAccess: Kopf einer Access-Datenbank (.mdb, „Standard Jet DB“) – im Ereignisspeicher-Dialog gibt es dafür eine eigene Meldung */
+const lgAccess=u=>!!u&&u.length>=19&&u[0]===0&&u[1]===1&&u[2]===0&&u[3]===0&&String.fromCharCode(...u.subarray(4,19))==="Standard Jet DB";
 /* ===================== Ende der übernommenen Leser ===================== */
+export { hvTab, importHinweis };
 
 // ---------- Datei lesen: Text mit passender Zeichenkodierung
 async function textVon(buf) {
@@ -364,6 +381,16 @@ const BEGRIFFE = [['-', /signalgeber|koppler|sirene|blitz|reserve|modul|ein-?\/?
   ['LWM', /linien\w* ?w(ä|ae)rme|linear\w* ?w(ä|ae)rme/], ['LRM', /linear|linienf(ö|oe)rmig/], ['O/T', /multi|mehrkriterien|o2t|^ot$|\/ot|o\/t/], ['TDM', /differen[zt]ial|tdiff/], ['TMM', /maximal|tmax/],
   ['T', /w(ä|ae)rme|thermo|^t$/], ['CO', /^co|co-melder/], ['FM', /flamme/], ['ORM', /rauch|optisch|^opt|^o$|o\/so/], ['TM', /sprinkler|str(ö|oe)mung|druck(?!knopf)|technisch/]];
 const typNorm = t => { const x = String(t || '').toUpperCase().replace(/\s+/g, ''); if (!x) return ''; const ev = (typeof hol === 'function' && hol('importvorlagen')?.melder) || {}; for (const [c, l] of Object.entries(ev)) if ((l || []).some(w => w && String(t).toLowerCase().includes(String(w).toLowerCase()))) return c; if (F.MELDERTYPEN.some(m => m[0] === x)) return x; if (TYPMAP[x]) return TYPMAP[x]; const l = String(t).toLowerCase().trim(); for (const [c, re] of BEGRIFFE) if (re.test(l)) return c === '-' ? '' : c; return ''; };
+
+/** Melderliste aus Text (Datei oder eingefügte Zellen, P3.2): Herstellerformate – zuerst die Tabulator-Fassung (hvTab) –, sonst allgemeine Tabelle.
+ *  Tabelle mit Spur „Integral“ (Meldergruppen-Export des IntegralDataCenter) bekommt einen Hinweis. null = nicht erkannt (Meldung: importHinweis) */
+function melderAusText(t, wr = null) {
+  const her = x => hvEsserCsv(x) || hvEsserMelderservice(x) || hvHekatron(x, wr) || hvHertekCsv(x) || hvHertekSemikolon(x);
+  const tt = hvTab(t), H = (tt && her(tt)) || her(t); if (H) return H;
+  const P = tabelleAllgemein(xCsv(t));
+  if (P && /Integral/i.test(String(t).slice(0, 4000))) P.hin.push('Hekatron-Meldergruppenexport: Spalten bitte prüfen');
+  return P;
+}
 
 // ---------- Melder importieren (Anlagentechnik › Meldegruppen)
 /** Zeilen der Vorschau als Melderliste für den Entwurf der IBN: [{mg, nr, art, text, ring}] */
@@ -480,7 +507,7 @@ export async function melderImportDialog(aid, pid = '') {
 }
 function vorschau(d, P, fehler) {
   const v = $('#mi-vorschau', d); d._P = P;
-  if (!P) { v.innerHTML = `<p class="fehler">${esc(fehler || 'Das Format wurde nicht erkannt.')}</p>`; return; }
+  if (!P) { v.innerHTML = `<p class="fehler">${esc(fehler || importHinweis('', ''))}</p>`; return; }
   const gr = new Map(); for (const r of P.rows.slice(1)) { const mg = +r[0]; if (!gr.has(mg)) gr.set(mg, { n: 0, nrs: [], typen: new Set(), text: r[3], ring: r[4] }); const g = gr.get(mg); g.n += P.einz ? 1 : (+r[1] || 1); if (P.einz) g.nrs.push(+r[1]); if (r[2]) g.typen.add(String(r[2])); }
   const unbekannt = [...new Set(P.rows.slice(1).map(r => String(r[2] || '')).filter(t => !typNorm(t)))];
   const alt = new Map((hol(d._aid)?.gruppen || []).map(g => [g.mg, g])); d._diff = {};
@@ -524,14 +551,15 @@ document.addEventListener('change', async e => {
       else throw new Error('In diesem Word-Dokument wurde keine Tabelle mit Meldegruppen gefunden.');
     }
     else if (u[0] === 0x50 && u[1] === 0x4B && /\.zip$/i.test(f.name)) P = await serverLesen('melderquelle', f);   // Notifier-Inspire-Export (Zip mit configuration.xml, Liste 14.12.2026)
-    else if (u[0] === 0x50 && u[1] === 0x4B) { const B = await xXlsx(buf); for (const b of B) { P = hvHertekXlsx(b.rows) || tabelleAllgemein(b.rows); if (P) break; } }
+    else if (u[0] === 0x50 && u[1] === 0x4B) { const B = await xXlsx(buf); for (const b of B) { P = hvHertekXlsx(b.rows) || tabelleAllgemein(b.rows); if (P) break; }
+      if (!P) throw new Error(importHinweis(B.map(b => b.rows.slice(0, 60).map(r => r.join('\t')).join('\n')).join('\n'), f.name)); }
     else if (u[0] === 0x25 && u[1] === 0x50 && u[2] === 0x44 && u[3] === 0x46) P = hvEsserPdf(await pdfZeilen(buf));
     else if (u[0] === 0 && u[1] === 1 && u[2] === 0 && u[3] === 0) P = await serverLesen('melderquelle', f);
     else if (u[0] === 0xD0 && u[1] === 0xCF) throw new Error('Alte Excel-Datei (.xls): bitte in Excel als .xlsx speichern.');
     else {
       const t = await textVon(buf);
       if (/^"?Adresse:"?\t[^\n]*"?Gruppennummer:"?/m.test(t.slice(0, 4000))) P = await serverLesen('melderquelle', f);
-      else P = hvEsserCsv(t) || hvEsserMelderservice(t) || hvHekatron(t, wr) || hvHertekCsv(t) || hvHertekSemikolon(t) || tabelleAllgemein(xCsv(t));
+      else if (!(P = melderAusText(t, wr))) throw new Error(importHinweis(t, f.name));   // P3.2: Meldung nennt den erwarteten Export
     }
     vorschau(d, P);
   } catch (err) { vorschau(d, null, err.message); }
@@ -539,12 +567,14 @@ document.addEventListener('change', async e => {
 document.addEventListener('input', e => {
   if (e.target.id !== 'mi-text') return;
   const d = e.target.closest('dialog'), t = e.target.value;
-  clearTimeout(d._t); d._t = setTimeout(() => { if (!t.trim()) return; vorschau(d, hvEsserCsv(t) || hvHertekCsv(t) || tabelleAllgemein(xCsv(t)), 'Keine Spalte „MG“ erkannt. Die erste Zeile braucht Überschriften wie MG, Melder, Anzahl, Typ, Text.'); }, 300);
+  clearTimeout(d._t); d._t = setTimeout(() => { if (!t.trim()) return; vorschau(d, melderAusText(t), 'Keine Spalte „MG“ erkannt. Die erste Zeile braucht Überschriften wie MG, Melder, Anzahl, Typ, Text.'); }, 300);
 });
 
 // ---------- Ereignisspeicher importieren (Anlage › Ereignisse oder in der Prüfung: geprüfte Melder)
 async function logLesen(f) {
   const b = await f.arrayBuffer(), u = new Uint8Array(b);
+  // Review P3.1: eine .mdb hier nicht zeilenweise auswerten, sondern sagen, wohin sie gehört (gleiche Meldung wie lib/importe.py › ereignislog)
+  if (lgAccess(u)) throw new Error('Das ist eine Access-Datenbank (Notifier-Datenbank) – sie liefert Melder, keine Ereignisse. Bitte im Melder-Import verwenden.');
   if (u[0] === 0x50 && u[1] === 0x4B) { const R = lgXlsx(await xXlsx(b)); if (R) return R; throw new Error('In dieser Excel-Datei wurde kein Ereignisspeicher (Datum, MG, Meldernummer, Status) gefunden.'); }
   const t = await textVon(b);
   if (lgServerFmt(t)) {
