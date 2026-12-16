@@ -326,15 +326,27 @@ def klaerung_schreibbar(d, ich, V, geraet=None):
 
 
 def meine_namen(d, ich):
-    """Namensschlüssel eines Kontos (Technikerverwaltung, Spec B – wie `meineNamen` in web/js/personen.js): Kontoname plus Name und Aliase
-    aller nicht zusammengeführten Personen mit diesem Konto. Damit erkennt „nur zugewiesene Anlagen“ auch alte Schreibweisen nach dem Zusammenführen."""
-    out = {ST.schluessel(ich["name"])}
+    """Namensschlüssel eines Kontos (Technikerverwaltung, Spec B – wie `meineNamen` in web/js/personen.js): Name und Aliase aller nicht
+    zusammengeführten Personen mit diesem Konto, dazu der Kontoname. Damit erkennt „nur zugewiesene Anlagen“ auch alte Schreibweisen nach dem Zusammenführen.
+    P1.7 (Entwurf 15.12.2026, P1.4): Der Kontoname zählt nur, wenn kein anderes aktives Konto denselben Schlüssel hat und keine Person mit diesem
+    Namen oder Alias einem anderen Konto zugeordnet ist – sonst sähen zwei gleich (oder nur anders) geschriebene Konten gegenseitig ihre Anlagen."""
+    k = ST.schluessel(ich["name"])
+    out, mehrdeutig = set(), False
+    for r in d.execute("SELECT name FROM benutzer WHERE aktiv=1 AND id IS NOT ?", (ich.get("id"),)):
+        if ST.schluessel(r["name"]) == k:
+            mehrdeutig = True
     for r in d.execute("SELECT d FROM daten WHERE art='person' AND weg=0"):
         p = _json(r["d"], {})
-        if not isinstance(p, dict) or p.get("zusammengefuehrt") or not p.get("konto") or p.get("konto") != ich.get("id"):
+        if not isinstance(p, dict) or p.get("zusammengefuehrt") or not p.get("konto"):
             continue
         al = p.get("aliase") if isinstance(p.get("aliase"), list) else []
-        out.update(ST.schluessel(n) for n in [p.get("name")] + al if isinstance(n, str))
+        sl = {ST.schluessel(n) for n in [p.get("name")] + al if isinstance(n, str)}
+        if p.get("konto") == ich.get("id"):
+            out |= sl
+        elif k in sl:
+            mehrdeutig = True
+    if not mehrdeutig:
+        out.add(k)
     out.discard("")
     return out
 

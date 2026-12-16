@@ -1,5 +1,5 @@
 """Browsertest – Technikerverwaltung (Liste vom 14.12.2026, Paket B).
-Aufruf: python tests/browser_personen.py [personen_import|techniker]"""
+Aufruf: python tests/browser_personen.py [personen_import|techniker|mehrdeutig]"""
 import sys, os, re, time
 from playwright.sync_api import sync_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -183,6 +183,26 @@ try:
             L.pruefe(pg2.locator('.seitenmenue a[href="#/einstellungen/techniker"]').count() == 0 and pg2.locator('.seitenmenue a[href="#/einstellungen/abgleich"]').count() == 1, "als Techniker fehlt der Reiter „Techniker“")
             pg2.goto(U.host + "/#/einstellungen/techniker"); pg2.wait_for_selector(".seitenmenue"); pg2.wait_for_timeout(500)
             L.pruefe(pg2.locator("table.k-techniker").count() == 0, "Direktaufruf #/einstellungen/techniker als Techniker zeigt die Verwaltung nicht")
+        if teil("mehrdeutig"):
+            # P1.7 (Entwurf 15.12.2026, P1.4): zwei Konten mit gleichem Namensschlüssel tragen die Marke, bis ihnen eine Person zugeordnet ist
+            ids = {}
+            for login, name in (("jan", "Jan Müller"), ("mue", "Mueller Jan")):
+                ids[login] = req(U.host, "/api/benutzer", {"login": login, "name": name, "rolle": "Techniker", "passwort": "start12345"}, U.tok["admin"])[1]["id"]
+            marke = lambda n: pg.locator("table.k-techniker tbody tr", has=pg.locator('[aria-label="%s auswählen"]' % n)).locator(".pe-mehrdeutig")
+            if pg.locator("dialog[open]").count():
+                pg.keyboard.press("Escape")
+            pg.goto(U.host + "/#/"); pg.wait_for_selector("#haupt")
+            pg.goto(U.host + "/#/einstellungen/techniker"); pg.wait_for_selector('[aria-label="Mueller Jan auswählen"]')
+            L.pruefe(marke("Jan Müller").count() == 1 and marke("Mueller Jan").count() == 1, "beide Konten tragen die Marke „Name mehrdeutig“")
+            L.pruefe("⚠ Name mehrdeutig – bitte eine Person zuordnen" in " ".join(marke("Jan Müller").all_inner_texts()), "Text der Marke", marke("Jan Müller").all_inner_texts())
+            L.pruefe(marke("Ada Admin").count() == 0, "eindeutiges Konto ohne Marke")
+            speichere(pg, "person", "pjan", {"name": "Jan Müller", "aliase": [], "aktiv": True, "konto": ids["jan"]})
+            pg.goto(U.host + "/#/"); pg.wait_for_selector("#haupt"); pg.goto(U.host + "/#/einstellungen/techniker"); pg.wait_for_selector('[aria-label="Mueller Jan auswählen"]'); pg.wait_for_timeout(500)
+            L.pruefe(marke("Mueller Jan").count() == 1, "Konto ohne Person behält die Marke, solange eine Person des anderen Kontos so heißt")
+            zeilen = pg.locator("table.k-techniker tbody tr", has=pg.locator('[aria-label="Jan Müller auswählen"]'))
+            L.pruefe(zeilen.locator(".pe-mehrdeutig").count() == 0, "Konto mit zugeordneter Person ohne Marke", zeilen.all_inner_texts())
+            M = pg.evaluate("async () => { const PE = await import('./js/personen.js'), F = await import('./js/fach.js'); return Array.isArray(F.technikerKonten()) || F.technikerKonten() === null; }")
+            L.pruefe(M, "fach.js: technikerKonten() liefert Liste oder null")
         L.pruefe(not pg.fehler, "keine Skriptfehler", pg.fehler)
         b.close()
 finally:

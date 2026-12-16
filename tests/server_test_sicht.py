@@ -136,9 +136,10 @@ pruefe(stand() != st, "benutzer_anlegen erhöht den Sichtstand")
 # --- Rechte im Schlüssel: andere rechte.anlagen → anderes Ergebnis ohne Schreiben
 ANL = dict(TOM, rechte=json.dumps({"anlagen": ["a2"]}))
 pruefe(S.sicht(d, ANL) == {"a2"}, "rechte.anlagen gehört zum Schlüssel", S.sicht(d, ANL))
-T2 = dict(TOM, id="utom2")      # ohne Person: nur der Kontoname zählt
-pruefe(S.sicht(d, T2) == {"a1", "a5", "a6"}, "zweites Konto mit Toms Namen", S.sicht(d, T2))
-pruefe(S.sicht(d, dict(T2, name="Bob Bau")) == set(), "Name gehört zum Schlüssel", S.sicht(d, dict(T2, name="Bob Bau")))
+T2 = dict(TOM, id="utom2")      # ohne Person; P1.7: das aktive Konto utom heißt genauso → der Kontoname zählt nicht
+pruefe(S.sicht(d, T2) == set(), "zweites Konto mit Toms Namen sieht Toms Anlagen nicht (P1.7)", S.sicht(d, T2))
+pruefe(S.sicht(d, dict(T2, name="T. Technik")) == {"a4"}, "Name gehört zum Schlüssel", S.sicht(d, dict(T2, name="T. Technik")))
+pruefe(S.sicht(d, dict(T2, name="Bob Bau")) == set(), "Name gehört zum Schlüssel (fremder Name)", S.sicht(d, dict(T2, name="Bob Bau")))
 V1 = S.sicht(d, ADMIN, {"umfang": "zugewiesen", "plus": ["a1"]})
 pruefe("a1" in V1 and "a4" not in V1, "Umfang und plus des Geräts gehören zum Schlüssel", V1)
 V4 = S.sicht(d, ADMIN, {"umfang": "zugewiesen", "plus": ["a4"]})

@@ -449,6 +449,8 @@ export function mangelOrt(m) {
 }
 let TECHNIKER = [];
 export const technikerSetzen = l => { TECHNIKER = Array.isArray(l) ? l : []; };
+/** Aktive Konten aus dem Techniker-Cache für PE.meineNamen (P1.7); null, solange keiner geladen ist – dann gilt die Regel am Server. */
+export const technikerKonten = () => TECHNIKER.length ? TECHNIKER : null;
 /** Auswahl der Techniker: Konten (`konto` = Kennung) und aktive Personen ohne Konto in der Liste (`person` = Kennung); gleicher Namensschlüssel nur einmal, das Konto gewinnt. */
 export function technikerListe() {
   const l = TECHNIKER.map(t => ({ name: t.name, kuerzel: t.kuerzel || '', konto: t.id })), s = new Set(l.map(t => PE.schluessel(t.name))), kontoIds = new Set(TECHNIKER.map(t => t.id));
