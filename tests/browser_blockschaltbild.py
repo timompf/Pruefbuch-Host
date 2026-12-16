@@ -291,6 +291,17 @@ try:
         bis(lambda: pos("SDA") is not None)
         L.pruefe(h["vor"] == [1, 1] and h["nach"] == [0, 0], "Fenster verliert den Fokus mitten im Ziehen: kein Schatten, kein gezogenes Gerät mehr", h)
         L.pruefe(pos("SDA") is not None and pos("FSE") is None, "neuer Druck nach dem abgebrochenen Zug bewegt nur das neue Gerät", [pos("FSE"), pos("SDA")])
+        # Fix-Runde 2: Zeichnet ein Abgleich die Blätter mitten im Zug neu, läuft der Zug am neuen Gerät weiter (Zweig isConnected in bsbeditor.js)
+        m = ort_fest("FSE"); z0 = pos("FSE")
+        h = pg.evaluate("""async ([m, dx, dy]) => { const w = ms => new Promise(r => setTimeout(r, ms)), K = await import('./js/kern.js'), Z = () => [document.querySelectorAll('#bsb-svg .bsb-schatten').length, document.querySelectorAll('#bsb-svg .wird-gezogen').length];
+          const ev = (art, x, y, knoepfe = 1) => (document.elementFromPoint(x, y) || document.body).dispatchEvent(new PointerEvent(art, { bubbles: true, cancelable: true, pointerType: 'mouse', pointerId: 1, isPrimary: true, button: art === 'pointermove' ? -1 : 0, buttons: knoepfe, clientX: x, clientY: y }));
+          const alt = document.elementFromPoint(m.x, m.y).closest('.geraet'); ev('pointerdown', m.x, m.y); ev('pointermove', m.x + 20, m.y + 10); const vor = Z();
+          K.UI.neuZeichnen(); for (let i = 0; i < 200 && alt.isConnected; i++) await w(10);   // bis das alte Gerät aus dem Dokument ist
+          const neu = !alt.isConnected; ev('pointermove', m.x + dx / 2, m.y + dy / 2); ev('pointermove', m.x + dx, m.y + dy); const mitten = Z(); ev('pointerup', m.x + dx, m.y + dy, 0); return { vor, neu, mitten }; }""", [m, 80, 40])
+        bis(lambda: pos("FSE") is not None); bis(lambda: pg.evaluate("[document.querySelectorAll('#bsb-svg .bsb-schatten').length, document.querySelectorAll('#bsb-svg .wird-gezogen').length]") == [0, 0])
+        L.pruefe(h["vor"] == [1, 1] and h["neu"] and h["mitten"] == [1, 1], "Neuzeichnen mitten im Zug: der Zug läuft am neuen Gerät weiter", h)
+        L.pruefe(pos("FSE") == {"blatt": m["bi"], "x": raster(m["o"]["x"] + 80 / m["s"]), "y": raster(m["o"]["y"] + 40 / m["s"])}, "Neuzeichnen mitten im Zug: das Gerät liegt an der Zielposition", [z0, pos("FSE")])
+        L.pruefe(pg.evaluate("[document.querySelectorAll('#bsb-svg .bsb-schatten').length, document.querySelectorAll('#bsb-svg .wird-gezogen').length]") == [0, 0], "Neuzeichnen mitten im Zug: kein Schatten und kein gezogenes Gerät bleibt zurück")
         # G1/G2
         pg.goto(U.host + "/#/ibn/%s/dokumentation" % pid); pg.click('#dk-bsb [data-art="netzwerk"]')
         warte(pg, "location.hash.startsWith('#/dokument/')"); pg.wait_for_selector("#bsb-svg svg"); nid = pg.evaluate("location.hash.split('/')[2].split('?')[0]")

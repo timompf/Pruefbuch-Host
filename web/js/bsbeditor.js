@@ -187,8 +187,8 @@ function geraetTaste(e) {
   e.preventDefault(); e.stopPropagation();
   // Ausgang: die gespeicherte pos (bei Tastenwiederholung schon vor dem Neuzeichnen aktuell), sonst der gezeichnete Ort, zuerst auf das Raster gelegt
   const b = bildVon(hol(DID)), p = b.knoten.find(x => x.id === id)?.pos, o = p && Number.isFinite(p.x) && Number.isFinite(p.y) ? p : ORTE[bi]?.[id]; if (!o) return;
-  const q = BS.posRaster(b, id, { blatt: bi, x: o.x, y: o.y }, { blattWechsel: true }), w = BS.RASTER * (e.shiftKey ? 5 : 1); if (!q) return;
-  geraetAblegen(id, { blatt: bi, x: q.x + R[0] * w, y: q.y + R[1] * w });
+  const q = BS.posRaster(b, id, { blatt: p === o ? p.blatt : bi, x: o.x, y: o.y }, { blattWechsel: true }), w = BS.RASTER * (e.shiftKey ? 5 : 1); if (!q) return;
+  geraetAblegen(id, { blatt: q.blatt, x: q.x + R[0] * w, y: q.y + R[1] * w });
 }
 if (typeof document !== 'undefined') {
   let zieh = null, zug = null;
@@ -227,7 +227,8 @@ if (typeof document !== 'undefined') {
       if (q) { z.ziel = q; schatten(z.sv, q, z.o); }
       return;
     }
-    if (!zieh) return; const dx = e.clientX - zieh.x, dy = e.clientY - zieh.y; if (!zieh.weit && Math.hypot(dx, dy) < KLICK_PX) return; zieh.weit = true; zieh.fl.classList.add('zieht'); zieh.fl.scrollLeft = zieh.l - dx; zieh.fl.scrollTop = zieh.t - dy; });
+    if (!zieh) return; if (e.buttons === 0 && e.pointerType === 'mouse') { zieh.fl.classList.remove('zieht'); zieh = null; return; }   // Maustaste außerhalb des Fensters losgelassen
+    const dx = e.clientX - zieh.x, dy = e.clientY - zieh.y; if (!zieh.weit && Math.hypot(dx, dy) < KLICK_PX) return; zieh.weit = true; zieh.fl.classList.add('zieht'); zieh.fl.scrollLeft = zieh.l - dx; zieh.fl.scrollTop = zieh.t - dy; });
   document.addEventListener('pointerup', e => {
     if (zug) { if (e.pointerId !== zug.pid) return; const z = zugEnde(); if (z.aktiv || (!z.maus && z.bereit)) halteKlick(); if (z.aktiv && z.ziel) geraetAblegen(z.id, { blatt: z.ziel.blatt, x: z.ziel.x, y: z.ziel.y }); return; }
     if (!zieh) return; const z = zieh; zieh = null; z.fl.classList.remove('zieht');
