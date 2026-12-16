@@ -128,6 +128,9 @@ t(rg.map(z => z[1]).join() === 'Z,FBF,So,Mod,S,N,Sonst', 'D2: Sortierung Zentral
   const r2 = G.steuerAusGeraet({ bez: 'Lüftung', alsSteuer: true, steuerId: 's1' }, W, { alsSteuer: false });
   t(r2 && !r2.id && r2.gruppe === 'Lüftung' && r2.art === 'Sonstiges', 'Haken erneut gesetzt: neue Gruppe (Id vergibt der Aufrufer)', r2);
   t(G.steuerAusGeraet({ bez: 'X', alsSteuer: false, steuerId: 's1' }, [{ id: 's1', gruppe: 'Y' }]) === null, 'ohne Haken: gemerkte Gruppe bleibt unverändert');
+  // P1.11 (Review P1.10): Umbenennen mit gelöschter Anzahl übernimmt die alte Anzahl nicht
+  const r3 = G.steuerAusGeraet({ bez: 'Lüftung neu', alsSteuer: true, steuerId: 's1', anz: '' }, [{ id: 's1', gruppe: 'Lüftung', art: 'Lüftung', anz: '3', orte: 'A' }]);
+  t(r3 && r3.gruppe === 'Lüftung neu' && !('anz' in r3) && r3.orte === 'A' && r3.art === 'Lüftung', 'Umbenennen bei geleerter Anzahl: Feld anz entfällt, Übriges bleibt', r3);
   t(G.istUeGeraet({ kat: 'fwp', unterart: 'ÜE' }) && !G.istUeGeraet({ kat: 'fwp', unterart: 'FSD' }) && !G.istUeGeraet({ kat: 'modul', unterart: 'ÜE' }) && !G.istUeGeraet(null), 'ÜE-Gerät erkannt (nur fwp/ÜE)'); }
 
 // Final-Review Paket E: Inspire-Module mit mehreren Kanälen (je Kanal ein Teilnehmer) zählen einmal je Zentrale, Ring und Adresse

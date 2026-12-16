@@ -79,14 +79,37 @@ export function verschieben(v, schl, zielId) {
   return ohneLeere(w);
 }
 
-// Format SFELD (web/js/anlage.js): { id, gruppe, art, anz, orte }, orte = Texte zeilenweise. idGen(gruppe) → neue Id (Vorgabe: Id des Vorschlags).
+// Format SFELD (web/js/anlage.js): { id, gruppe, art, anz, orte }, orte = Texte zeilenweise. idGen(gruppe, tnk) → neue Id (Vorgabe: Id des Vorschlags);
+// tnk: Schlüssel der Mitglieder, die es im Import gibt (P1.11: daraus bildet sgFreigeben die Id über steuerId).
 export function freigeben(v, teilnehmer, idGen) {
   const alle = nurObjekte(teilnehmer), keys = schluessel(alle), nach = new Map(keys.map((k, i) => [k, alle[i]]));
   return (v || []).map(g => {
     const ts = g.mitglieder.map(k => nach.get(k)).filter(Boolean);
     const da = g.mitglieder.filter(k => nach.has(k));   // tnk: Schlüssel der Teilnehmer – ein wiederholter Import schlägt sie nicht erneut vor (E6)
-    return { id: idGen ? idGen(g) : g.id, gruppe: g.gruppe, art: g.art, anz: ts.length, orte: ts.map(t => s(t.ort) || s(t.adresse)).join('\n'), tnk: da.join('\n') };
+    return { id: idGen ? idGen(g, da) : g.id, gruppe: g.gruppe, art: g.art, anz: ts.length, orte: ts.map(t => s(t.ort) || s(t.adresse)).join('\n'), tnk: da.join('\n') };
   });
+}
+
+// P1.11 (Spec P1.6.2): Id einer freigegebenen Steuergruppe aus ihren Mitgliedern, damit zwei Geräte, die offline denselben Vorschlag freigeben,
+// dasselbe Feld el_steuer_<id> schreiben (der Abgleich je Feld führt sie zusammen). Nur für Gruppen aus dem Import; von Hand oder aus einem Gerät
+// angelegte Gruppen behalten ihre Id (s…g bzw. steuerId am Gerät, P1.10).
+/** FNV-1a 32 Bit über die UTF-8-Bytes des Texts, Basis 36 (höchstens 7 Zeichen) */
+export function fnv1a(text) {
+  let h = 0x811c9dc5;
+  for (const b of new TextEncoder().encode(String(text ?? ''))) { h ^= b; h = Math.imul(h, 0x01000193) >>> 0; }
+  return h.toString(36);
+}
+const mitglied = l => (Array.isArray(l) ? l : String(l ?? '').split('\n')).map(k => String(k ?? '').trim()).filter(Boolean).sort((a, b) => a < b ? -1 : a > b ? 1 : 0);
+/** 'sg' + fnv1a(sortierte Schlüssel, mit Zeilenumbruch verbunden). belegt: Map Id → tnk (Text, Liste oder Eintrag mit tnk) bzw. Liste von Einträgen
+ *  { id, tnk } – Steuergruppen der Anlage und des Entwurfs. Ist die Id dort mit anderen Mitgliedern belegt (Kollision; auch eine Gruppe ohne tnk),
+ *  folgt _2, _3 … (Unterstrich, weil Feldnamen FELD_OK erfüllen müssen). Dieselben Mitglieder → dieselbe Id. Länge höchstens 14. */
+export function steuerId(tnk, belegt = new Map()) {
+  const M = mitglied(tnk), text = M.join('\n'), basis = 'sg' + fnv1a(text);
+  const B = belegt instanceof Map ? belegt : new Map(nurObjekte(belegt).map(x => [String(x.id), x]));
+  const von = x => mitglied(x && typeof x === 'object' && !Array.isArray(x) ? x.tnk : x).join('\n');
+  let id = basis;
+  for (let n = 2; B.has(id) && von(B.get(id)) !== text; n++) id = `${basis}_${n}`;
+  return id;
 }
 
 // Geräte-Vorschläge aus dem Import (Task E4): geraete [{kat, unterart, bez, typ}], akkus [{typ}] → [{ id, ziel, kat, unterart, bez, typ, akkutyp?, bem? }].

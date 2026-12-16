@@ -105,7 +105,7 @@ export function steuerAusGeraet(g, vorhandene = [], vorher = null) {
   const sid = String(g.steuerId ?? '').trim(), eig = sid ? V.find(x => String(x.id) === sid) : null, lebt = x => x && !x.weg;
   if (lebt(eig)) {
     if (schl(eig.gruppe) === schl(n) || V.some(x => lebt(x) && x !== eig && schl(x.gruppe) === schl(n))) return null;
-    const { weg, entwurf, bestand, ...rest } = eig;
+    const { weg, entwurf, bestand, anz: _anz, ...rest } = eig;   // P1.11: geleerte Anzahl am Gerät → anz entfällt auch an der Gruppe
     return { ...rest, id: eig.id, gruppe: n, ...mitAnz };
   }
   if (sid && vorher?.alsSteuer) return null;   // gemerkte Gruppe gelöscht: kommt erst bei erneutem Setzen des Hakens wieder
