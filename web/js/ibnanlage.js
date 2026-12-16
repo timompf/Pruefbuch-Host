@@ -266,7 +266,7 @@ A.sgUebernehmen = () => {
     if (ent && !ent.weg) { const { entwurf, bestand, ergaenzt, ...x } = e; out[`el_steuer_${id}`] = x; continue; }   // Gruppe im Entwurf: dasselbe Feld, ergänzt
     // Gruppe im Bestand (gesperrt): nur die Ergänzung ez_steuer_<id> = { tnk, anz?, orte? }, beim Abschluss nach Id in a.steuer (listenUebernahme)
     const b = (a?.steuer || []).find(x => String(x.id) === id), basis = b || {}, ez = SG.ergaenzungAus(basis, e);
-    if (ez) out[`ez_steuer_${id}`] = ez;
+    if (ez) out[`ez_steuer_${id}`] = { ...ez, name: String(basis.gruppe || '') };   // name nur für den Hinweis beim Abschluss, falls die Gruppe inzwischen gelöscht ist
   }
   if (ign.size !== (p.sgi || []).length) out.sgi = [...ign];
   out.sgv = (v.geraete || []).length ? { ...v, gruppen: [], zuordnung: [] } : null;
@@ -292,6 +292,8 @@ A.sgGeraet = el => {
 A.sgGeraeteWeg = async () => { const v = hol(PID).sgv; if (!v?.geraete?.length || !await frage('Geräte-Vorschläge verwerfen', `Alle ${mehrzahl(v.geraete.length, 'Geräte-Vorschlag', 'Geräte-Vorschläge')} aus dem Import verwerfen? Es wird kein Gerät angelegt.`, 'Verwerfen')) return; sgSpeichern({ ...hol(PID).sgv, geraete: [] }); };
 A.sgGeraetWeg = el => { const v = hol(PID).sgv; if (v) sgSpeichern({ ...v, geraete: (v.geraete || []).filter(x => x.id !== el.dataset.id) }); };
 
+/** Review P2.3: Ergänzungen ez_steuer_<id>, deren Steuergruppe es an der Anlage nicht mehr gibt (gelöscht) – sie entfallen beim Abschluss; → Namen (bzw. Kennung) */
+export const ergaenzungVerwaist = (p, a) => Object.entries(p || {}).filter(([k, v]) => k.startsWith('ez_steuer_') && v && typeof v === 'object' && !(a?.steuer || []).some(x => String(x?.id) === k.slice(10))).map(([k, v]) => String(v.name || k.slice(10)));
 /** Übernahme der Listeneinträge beim Abschluss: { netz: [...], steuer: [...], bereiche: [...], geraeteliste: [...], geraete: {...} } */
 export function listenUebernahme(p, a) {
   const out = {};

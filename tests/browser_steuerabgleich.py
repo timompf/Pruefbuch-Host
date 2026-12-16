@@ -1,8 +1,9 @@
 """Browsertest – Gegenüberstellung der Steuergruppen (Auftrag 15.12.2026, Paket P2, Task P2.3): Karte „Steuergruppen: Import und Anlage“ in der IBN.
 Eine von Hand angelegte Gruppe „Sirenen OG“ wird vom Import „SIR. OG …“ erkannt (Zuordnung vorbelegt), „Übernehmen“ ergänzt sie nur (ez_steuer_<id>),
 nach dem Abschluss gibt es genau eine Sirenen-Gruppe; „Steuerung Zentrale“ steht als „nur an der Anlage“ und bleibt unverändert.
+Teil weg: Bestandsgruppe vor dem Abschluss gelöscht → Hinweis im Abschluss, Ergänzung entfällt.
 Teil wahl: Zuordnung zu einer Gruppe im Entwurf (dasselbe Feld el_steuer_<id>, Häkchen „Anzahl und Orte ergänzen“) und „ignorieren“ (sgi).
-Aufruf: python tests/browser_steuerabgleich.py [ibn|wahl]   """
+Aufruf: python tests/browser_steuerabgleich.py [ibn|wahl|weg]   """
 import sys, os, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ibn_helfer import Lauf, aufbauen, browser, hol, ok, warte, ibn_starten, speichere, sync_playwright, HIER
@@ -13,10 +14,11 @@ TEIL = sys.argv[1] if len(sys.argv) > 1 else "alle"
 teil = lambda t: TEIL in ("alle", t)
 DATEI = os.path.join(HIER, "beispieldaten", "steuerabgleich_hekatron.csv")
 SIR = {"id": "st_sir", "gruppe": "Sirenen OG", "art": "Sirene/Akustik", "anz": 2, "orte": "Flur OG links\nFlur OG rechts", "bem": "Handanlage"}
-ZEN = {"id": "st_zen", "gruppe": "Steuerung Zentrale", "art": "Feststellanlage", "anz": 1, "orte": "Zentrale"}
+ZEN = {"id": "st_zen", "gruppe": "Steuerung Zentrale", "art": "Sonstiges", "anz": 1, "orte": "Zentrale"}
 A2 = {"objekt": "o1", "typ": "BMA", "name": "BMZ Werk", "anr": "4712", "hersteller": "Hekatron", "modell": "Integral", "steuer": [ZEN],
       "gruppen": [{"id": "g1", "mg": 1, "typ": "auto", "art": "ORM", "text": "Flur", "ring": "1", "melder": [{"nr": 1}, {"nr": 2}, {"nr": 3}]}]}
-U = aufbauen(anlage={"steuer": [SIR, ZEN]}, weitere=[{"id": "a2", "art": "anlage", "basis": 0, "felder": A2}])
+U = aufbauen(anlage={"steuer": [SIR, ZEN]}, weitere=[{"id": "a2", "art": "anlage", "basis": 0, "felder": A2},
+             {"id": "a3", "art": "anlage", "basis": 0, "felder": {**A2, "name": "BMZ Lager", "anr": "4713", "steuer": [{**SIR, "gruppe": "Sirenen OG <i>"}, ZEN]}}])
 try:
     with sync_playwright() as p:
         b, pg = browser(U, p, breite=390)
@@ -105,6 +107,24 @@ try:
             pg.wait_for_selector("#mi-ibn"); ok(pg); pg.wait_for_selector("dialog[open]", state="detached"); warte(pg, "true")
             sgv = hol(pg, pid).get("sgv")
             L.pruefe(not sgv or not sgv.get("gruppen"), "erneuter Import: ignorierte und zugeordnete Teilnehmer nicht wieder vorgeschlagen", sgv)
+        if teil("weg"):
+            pg.goto(U.host + "/#/anlage/a3"); pg.wait_for_selector("h1")
+            pid = ibn_starten(pg, "a3")
+            reiter_klicken(pg, '[data-reiter="anlage"]'); pg.wait_for_selector("#ia-reiter")
+            unter = lambda r: reiter_klicken(pg, '#ia-reiter [data-r="%s"]' % r)
+            unter("mg"); pg.click('[data-a="iaImport"]'); pg.set_input_files("dialog[open] #mi-datei", DATEI)
+            pg.wait_for_selector("#mi-ibn"); ok(pg); pg.wait_for_selector("dialog[open]", state="detached"); warte(pg, "true")
+            unter("steuer"); pg.wait_for_selector('#sg-vorschlag [data-a="sgUebernehmen"]')
+            pg.click('#sg-vorschlag [data-a="sgUebernehmen"]'); warte(pg, "!document.querySelector('#sg-vorschlag [data-a=\"sgUebernehmen\"]')")
+            L.pruefe(hol(pg, pid).get("ez_steuer_st_sir"), "Ergänzung ez_steuer_st_sir angelegt")
+            speichere(pg, "anlage", "a3", {"steuer": [ZEN]})   # Gruppe an der Anlage inzwischen gelöscht
+            reiter_klicken(pg, '[data-reiter="abschluss"]'); pg.wait_for_selector("#ibab"); pg.select_option("#ia-ergebnis", index=1)
+            pg.click('[data-a="ibAbschliessen"]'); pg.wait_for_selector("dialog[open]")
+            t = pg.inner_text("dialog[open]")
+            L.pruefe("Sirenen OG <i>" in t and "entfällt" in t and pg.locator("dialog[open] i").count() == 0, "Abschluss nennt die gelöschte Steuergruppe (maskiert), Ergänzung entfällt", t)
+            ok(pg); warte(pg, "document.querySelector('iframe.protokoll')", 10000)
+            st = hol(pg, "a3").get("steuer", [])
+            L.pruefe(len([x for x in st if "sir" in x.get("gruppe", "").lower()]) == 0 and any(x.get("id") == "st_zen" for x in st), "gelöschte Gruppe kommt nicht wieder", st)
         L.pruefe(not pg.fehler, "keine Seitenfehler", pg.fehler)
         b.close()
 finally:

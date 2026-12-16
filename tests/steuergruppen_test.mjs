@@ -215,4 +215,18 @@ t(gv.length === 1 && gv[0].akkutyp === 'A' && /B/.test(gv[0].bem), 'weitere Akku
   t(zw(sir.id).ziel === 'h1' && zw(bl.id).wahl === 'ignorieren' && W.zuordnung.length === 2, 'Ziel nicht mehr vorhanden → Vorbelegung; ignorieren bleibt; fremde vid übergangen', W);
   W = S.zuordnungWirksam(vs, [{ ...hand, tnk: 'Z1|1|9' }, { id: 'h3', gruppe: 'x', art: 'y', tnk: 'Z1|1|4' }], T, [{ vid: bl.id, wahl: 'neu' }]);
   t(!W.nurAnlage.includes('h3') && W.nurAnlage.length === 0, 'nurAnlage: Gruppe mit Import-Mitglied (tnk) nie „nur an der Anlage“', W); }
+// Review P2.3: allgemeine Wörter und verschiedene Geschosse ergeben keine Vorbelegung „zu“
+{ const ST = { art: 'Sonstiges' }, SI = { art: 'Sirene/Akustik' };
+  t(S.textAehnlich({ ...ST, gruppe: 'Steuerung Lüftung KG', orte: ['Steuerung Lüftung KG 3'] }, { ...ST, gruppe: 'Steuerung Zentrale', orte: 'Zentrale' }) < S.SCHWELLE, '„Steuerung Lüftung KG 3“ ↔ „Steuerung Zentrale“: nur allgemeines Wort gemeinsam');
+  t(S.textAehnlich({ ...ST, gruppe: 'Steuerung Lüftung KG' }, { ...ST, gruppe: 'Steuerung Aufzug' }) < S.SCHWELLE, '„Steuerung Lüftung KG“ ↔ „Steuerung Aufzug“');
+  t(S.textAehnlich({ ...ST, gruppe: 'Steuergruppe 1' }, { ...ST, gruppe: 'Steuergruppe 2' }) < S.SCHWELLE, '„Steuergruppe 1“ ↔ „Steuergruppe 2“');
+  t(S.textAehnlich({ ...SI, gruppe: 'SIR. EG' }, { ...SI, gruppe: 'Sirenen OG' }) < S.SCHWELLE, '„SIR. EG“ ↔ „Sirenen OG“: verschiedene Geschosse');
+  t(S.textAehnlich({ ...SI, gruppe: 'SIR. 1. OG' }, { ...SI, gruppe: 'Sirenen 2.OG' }) < S.SCHWELLE && S.textAehnlich({ ...SI, gruppe: 'SIR. 1. OG' }, { ...SI, gruppe: 'Sirenen 1.OG' }) >= S.SCHWELLE, '„1. OG“ ↔ „2.OG“ verschieden, „1. OG“ ↔ „1.OG“ gleich');
+  t(S.textAehnlich({ ...SI, gruppe: 'SIR. 1. OG' }, { ...SI, gruppe: 'Sirenen OG' }) >= S.SCHWELLE, '„OG“ ohne Nummer passt zu „1. OG“');
+  t(S.textAehnlich({ ...SI, gruppe: 'Klappe OG' }, { ...SI, gruppe: 'Sirenen OG' }) < S.SCHWELLE, 'nur das Geschoss gemeinsam reicht nicht');
+  t(S.textAehnlich({ ...SI, gruppe: 'SIR. OG', orte: ['SIR. OG Flur 1'] }, { ...SI, gruppe: 'Sirenen OG', orte: 'Flur OG links\nFlur OG rechts' }) >= S.SCHWELLE, 'Beispiel der Spec: „SIR. OG …“ ↔ „Sirenen OG“ passt weiter');
+  t(S.textAehnlich({ ...ST, gruppe: 'Steuerung Lüftung' }, { ...ST, gruppe: 'Lüftung Steuerung' }) >= S.SCHWELLE, 'gemeinsames Fachwort trotz allgemeinem Wort');
+  const T = [sg(1, 'Steuerung Lüftung KG 3', { rolle: 'steuerung', typ: 'Relais' })], V = S.vorschlag(T);
+  const G = S.gegenueberstellung(V, [{ id: 'z', gruppe: 'Steuerung Zentrale', art: 'Sonstiges', anz: 1, orte: 'Zentrale' }], T);
+  t(G.zuordnung[0].wahl === 'neu' && JSON.stringify(G.nurAnlage) === '["z"]', 'gegenueberstellung: Import-Steuerung wird neu, „Steuerung Zentrale“ nur an der Anlage', G); }
 console.log(`steuergruppen_test: ${ok} Prüfungen bestanden`); if (nok) { console.log(nok + ' FEHLER'); process.exit(1); }
