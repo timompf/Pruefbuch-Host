@@ -376,10 +376,13 @@ function steuer(z, a) {
     ${L.length ? '' : '<p class="leer">Keine Steuergruppen.</p>'}<p class="mut klein">Steuerungen mit dem Ergebnis „Defekt“, „Eingeschränkt“ oder „Austausch“ werden in der Wartung automatisch als Mangel angelegt.</p>`;
 }
 /** Liste vom 14.12.2026 (D4): Gerät der Geräteaufstellung → ÜE der BMA (fwp/ÜE) und Steuergruppe der Anlage (Haken „als Steuergruppe anlegen“, keine Dublette) */
-function weitergabe(a, g) {
-  const z = {}, s = F.typInfo(a.typ).steuer && steuerAusGeraet(g, a.steuer || []);
+// Liste vom 15.12.2026 (P1.5, D4): das Gerät merkt sich die Id seiner Steuergruppe (g.steuerId); Umbenennen ändert diese Gruppe, eine gelöschte
+// kommt erst bei erneutem Setzen des Hakens wieder (vorher: Gerät vor der Änderung). Setzt g.steuerId bei einer neuen Gruppe.
+function weitergabe(a, g, vorher = {}) {
+  const z = {}, s = F.typInfo(a.typ).steuer && steuerAusGeraet(g, a.steuer || [], vorher);
   if (a.typ === 'BMA' && a.ue !== true && istUeGeraet(g)) z.ue = true;
-  if (s) z.steuer = [...(a.steuer || []), { id: 's' + Date.now().toString(36), ...s }];
+  if (s?.id) z.steuer = (a.steuer || []).map(x => x.id === s.id ? s : x);
+  else if (s) { const id = 's' + Date.now().toString(36); z.steuer = [...(a.steuer || []), { id, ...s }]; g.steuerId = id; }
   return z;
 }
 async function listenDialog(feld, titel, FELDER, i, vor = {}, dazu = {}) {   // vor: Vorbelegung eines neuen Eintrags · dazu: weitere Felder der Anlage, die mit dem Eintrag gespeichert werden
@@ -388,7 +391,7 @@ async function listenDialog(feld, titel, FELDER, i, vor = {}, dazu = {}) {   // 
   const gl = feld === 'geraeteliste';
   const ok = await dialog(titel, `${feld === 'netz' && w.modul ? `<p class="mut" id="nt-modul">an Modul ${esc(modulAdresse(w.modul))}</p>` : ''}<div class="raster">${felder(FELDER, w)}</div>`, {
     knoepfe: `${i >= 0 ? '<button class="b gefahr" value="weg">Löschen</button>' : ''}<button type="button" class="b" data-zu>Abbrechen</button><button class="b primaer" value="ok">Speichern</button>`,
-    beiOk: d => { pflicht(d); const x = gl ? geraetLesen(lesen(d)) : lesen(d); pruef(x); x.id = w.id || feld[0] + Date.now().toString(36); if (i >= 0) L[i] = { ...w, ...x }; else L.push({ ...vor, ...x }); speichere('anlage', AID, { [feld]: L, ...dazu, ...(gl ? weitergabe(a, x) : {}) }); }
+    beiOk: d => { pflicht(d); const x = gl ? geraetLesen(lesen(d)) : lesen(d); pruef(x); x.id = w.id || feld[0] + Date.now().toString(36); const gx = { ...w, ...x }, wg = gl ? weitergabe(a, gx, w) : {}; if (gx.steuerId) x.steuerId = gx.steuerId; if (i >= 0) L[i] = { ...w, ...x }; else L.push({ ...vor, ...x }); speichere('anlage', AID, { [feld]: L, ...dazu, ...wg }); }
   }, gl ? geraetSichtbar : null);
   if (ok === 'weg' && await frage('Löschen', 'Eintrag wirklich löschen?', 'Löschen')) { L.splice(i, 1); speichere('anlage', AID, { [feld]: L }); }
   if (ok) UI.neuZeichnen();
@@ -506,9 +509,9 @@ export function geraetHersteller() {
   return r;
 }
 /** Typauswahl als Gruppen: zuerst die Marke, bei Feuerwehrperipherie danach „andere Hersteller“, eigene Typen bei ihrer Marke */
-export function typOptionen({ kat = '', unterart = '', hersteller = '' } = {}) {
+export function typOptionen({ kat = '', unterart = '', hersteller = '', typsuche = '' } = {}) {   // P1.10: Typen erst ab Hersteller oder Suchtext
   const k = kat === 'sonstige' ? '' : kat, G = new Map();
-  for (const t of F.typenFuer({ kat: k, unterart: k === 'fwp' ? unterart : '', hersteller })) {
+  for (const t of F.typenFuer({ kat: k, unterart: k === 'fwp' ? unterart : '', hersteller, suche: typsuche })) {
     const n = t.fremd ? 'andere Hersteller' : t.marke || 'Typen';
     if (!G.has(n)) G.set(n, []);
     G.get(n).push([t.typ, `${t.fremd ? t.marke + ' ' : ''}${t.typ}${t.bez ? ' – ' + t.bez : ''}${t.unsicher ? ' (unsicher)' : ''}`, { marke: t.marke || '' }]);   // unsicher: nicht aus Katalog/Datenblatt belegt
@@ -516,7 +519,8 @@ export function typOptionen({ kat = '', unterart = '', hersteller = '' } = {}) {
   return [...G].map(([name, werte]) => ({ name, werte }));
 }
 export const GLF = [['kat', 'Kategorie', 'wahl', { werte: GKAT, std: 'sonstige', hilfe: NETZ_HINWEIS }], ['unterart', 'Unterart', 'wahl', { werte: () => F.GERAETETYPEN.unterarten?.fwp || [] }],
-  ['hersteller', 'Hersteller', 'auswahl', { werte: geraetHersteller }], ['typ', 'Typ', 'auswahl', { nach: { feld: ['hersteller', 'kat', 'unterart'], optionen: typOptionen } }],
+  ['hersteller', 'Hersteller', 'auswahl', { werte: geraetHersteller }], ['typsuche', 'Typ suchen', 'text', { max: 60, platz: 'Typ, Bezeichnung oder Art.-Nr.' }],
+  ['typ', 'Typ', 'auswahl', { nach: { feld: ['hersteller', 'kat', 'unterart', 'typsuche'], optionen: typOptionen } }],
   ['bez', 'Bezeichnung', 'text', { pflicht: true }], ['fbl', `${FBL} (Blockschaltbild)`, 'check'], ['anz', 'Anzahl', 'zahl'], ['vds', 'VdS-Nummer', 'text'], ['bem', 'Bemerkung', 'text'], ['alsSteuer', 'als Steuergruppe anlegen', 'check']];
 /** Typ des Geräte-Dialogs (Marke aus der gewählten Option, sonst Suche über Typ und Hersteller) */
 function dialogTyp(d) {
@@ -545,7 +549,7 @@ export function geraetSichtbar(d) {
 }
 /** Gelesenen Geräte-Eintrag bereinigen: ausgeblendete Felder leer; das Häkchen fbl wird nicht gespeichert; die Bezeichnung
  *  setzt allein der change-Handler beim Anhaken – beim Speichern bleibt bez, wie sie im Feld steht */
-export const geraetLesen = ({ fbl, ...x }) => ({ ...x, kat: x.kat || 'sonstige', unterart: x.kat === 'fwp' ? x.unterart || '' : '', alsSteuer: x.kat === 'modul' && !!x.alsSteuer });
+export const geraetLesen = ({ fbl, typsuche, ...x }) => ({ ...x, kat: x.kat || 'sonstige', unterart: x.kat === 'fwp' ? x.unterart || '' : '', alsSteuer: x.kat === 'modul' && !!x.alsSteuer });
 // Typwahl im Geräte-Dialog: Bezeichnung und VdS-Nr. vorbelegen, solange leer (bzw. selbst vorbelegt); Typ eines anderen Herstellers setzt dessen Namen
 document.addEventListener('change', e => {
   const d = e.target.closest?.('dialog'); if (!d || !d.querySelector('#f-alsSteuer')) return;
@@ -559,14 +563,17 @@ document.addEventListener('change', e => {
   const o = e.target.tagName === 'SELECT' ? e.target.selectedOptions[0] : null, m = o?.dataset.marke || '';
   const t = e.target.value ? dialogTyp(d) : null;
   if (t) {
-    const he = d.querySelector('#f-hersteller');
-    if (he && m && F.markeVon(he.value) !== m) feldSetzen(he, m);
+    // Typ einer anderen Marke setzt deren Namen – ein von Hand eingetragener Hersteller (Freitext, keine bekannte Marke) bleibt (P1.10, D3)
+    const he = d.querySelector('#f-hersteller'), mh = he ? F.markeVon(he.value) : '';
+    const bekannt = !mh || Object.keys(F.GERAETETYPEN.marken || {}).includes(mh) || (F.GERAETETYPEN.unabhaengig || []).some(x => x.toLowerCase() === mh.toLowerCase());
+    if (he && m && mh !== m && bekannt) feldSetzen(he, m);
     for (const [k, v] of [['bez', t.bez], ['vds', t.vds]]) { const f = d.querySelector('#f-' + k); if (f && v && (!f.value || f.dataset.auto)) { f.value = v; f.dataset.auto = '1'; } }
   }
   vdsHinweis(d);
 });
 document.addEventListener('input', e => {
   const d = e.target.closest?.('dialog'); if (!d) return;
+  if (e.target.id === 'f-typsuche' && d.querySelector('#f-alsSteuer')) { e.target.dispatchEvent(new Event('change', { bubbles: true })); return; }   // Typliste folgt dem Suchtext sofort
   if (e.target.id === 'f-bez' || e.target.id === 'f-vds') delete e.target.dataset.auto;
   if (e.target.id === 'f-vds' && d.querySelector('#f-alsSteuer')) vdsHinweis(d);
 });

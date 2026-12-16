@@ -96,4 +96,7 @@ t(gv.length === 1 && gv[0].ziel === 'netz' && gv[0].akkutyp === 'NP12-12' && gv[
 t(S.geraeteVorschlag(undefined, undefined).length === 0, 'Geräte-Vorschlag leer');
 gv = S.geraeteVorschlag([{ kat: 'netzteil', bez: 'L' }], [{ typ: 'A' }, { typ: 'B' }]);
 t(gv.length === 1 && gv[0].akkutyp === 'A' && /B/.test(gv[0].bem), 'weitere Akkutypen als Bemerkung', gv);
+// P1.10 (Liste 15.12.2026, E3): gleichnamige Ersatzgruppen werden durchnummeriert
+{ const v2 = S.vorschlag([{ zentrale: 'Z', ring: '1', adresse: '1', rolle: 'steuerung' }, { zentrale: 'Z', ring: '1', adresse: '2', rolle: 'steuerung' }, { zentrale: 'Z', ring: '1', adresse: '3', rolle: 'steuerung', ort: 'Aufzug' }]);
+  t(JSON.stringify(v2.map(g => g.gruppe)) === JSON.stringify(['Steuergruppe 1', 'Steuergruppe 2', 'Aufzug']), 'zwei namenlose Einzelsteuerungen: „Steuergruppe 1“, „Steuergruppe 2“', v2.map(g => g.gruppe)); }
 console.log(`steuergruppen_test: ${ok} Prüfungen bestanden`); if (nok) { console.log(nok + ' FEHLER'); process.exit(1); }
