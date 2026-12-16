@@ -13,6 +13,17 @@ export function artikelAlle() {
   for (const r of liste('wiki')) m.set(r.id, { ...(m.get(r.id) || {}), ...r, auslieferung: false });
   return [...m.values()];
 }
+/** Wiki-Artikel zur Import-Anleitung eines Herstellers (Securiton und Schrack laufen unter Hekatron); unbekannt → Überblick */
+export function anleitungFuer(hersteller, modell = '') {
+  const h = klein(hersteller).trim(), m = klein(modell);
+  if (/hekatron|securiton|schrack/.test(h)) return 'bedienung-import-hekatron';
+  if (/esser/.test(h)) return 'bedienung-import-esser';
+  if (/hertek/.test(h)) return 'bedienung-import-hertek';
+  if (/notifier|honeywell/.test(h)) return /inspire/.test(m) ? 'bedienung-import-inspire' : 'bedienung-import-notifier-nf';
+  return 'bedienung-import';
+}
+/** Link „? Anleitung“ für Import-Dialoge: öffnet den Artikel in neuem Tab, der Dialog bleibt offen (eigene Zeile, verschiebt keine Schaltflächen) */
+export const anleitungLink = id => `<p class="anleitung-zeile"><a class="anleitung" href="#/wiki/${esc(id)}" target="_blank" rel="noopener">? Anleitung</a></p>`;
 export const kategorien = () => [...(BASIS?.kategorien || []), ...((hol('wikikat') || {}).liste || [])];
 export const artikelZuPunkt = id => artikelAlle().filter(a => a.status !== 'archiviert' && (a.bezug || []).some(b => b.punkt === id));
 
