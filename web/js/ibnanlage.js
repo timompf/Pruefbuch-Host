@@ -170,9 +170,14 @@ async function listeDialog(liste, id, el = null, vor = {}) {   // vor: Vorbelegu
   const ok = await dialog(`${def[1]} – ${id ? 'Eintrag im Entwurf bearbeiten' : 'neu im Entwurf'}`, `${liste === 'netz' && alt.modul ? `<p class="mut" id="nt-modul">an Modul ${esc(modulAdresse(alt.modul))}</p>` : ''}<div class="raster">${felder(def[2], alt)}</div>`, {
     knoepfe: `${id ? '<button class="b gefahr" value="weg">Entfernen</button>' : ''}<button type="button" class="b" data-zu>Abbrechen</button><button class="b primaer" value="ok">Speichern</button>`,
     beiOk: d => { pflicht(d); const x = liste === 'geraeteliste' ? geraetLesen(lesen(d)) : lesen(d), nid = id || (liste[0] + Date.now().toString(36));
-      // Liste vom 14.12.2026 (D4): Gerät mit Haken „als Steuergruppe anlegen“ → sofort Steuergruppe im Entwurf, sofern es den Namen nicht schon gibt
-      const st = liste === 'geraeteliste' && entwurfListen(a).some(l => l[0] === 'steuer') ? steuerAusGeraet(x, listeEntwurf(p, 'steuer', a)) : null, sid = 's' + Date.now().toString(36) + 'g';
-      speichere('pruefung', PID, { [`el_${liste}_${nid}`]: { ...alt, ...x, id: nid }, ...(st ? { [`el_steuer_${sid}`]: { ...st, id: sid } } : {}) }); }
+      // Liste vom 14.12.2026 (D4): Gerät mit Haken „als Steuergruppe anlegen“ → sofort Steuergruppe im Entwurf, sofern es den Namen nicht schon gibt.
+      // Liste vom 15.12.2026 (P1.5, D4): das Gerät merkt die Id (steuerId). Umbenennen ändert die Entwurfsgruppe (Bestand bleibt gesperrt);
+      // eine gelöschte (weg) kommt erst bei erneutem Setzen des Hakens wieder.
+      const vorh = [...listeEntwurf(p, 'steuer', a), ...Object.entries(p).filter(([k, v]) => k.startsWith('el_steuer_') && v?.weg).map(([, v]) => v)];
+      let st = liste === 'geraeteliste' && entwurfListen(a).some(l => l[0] === 'steuer') ? steuerAusGeraet({ ...alt, ...x }, vorh, alt) : null;
+      if (st?.id && !p[`el_steuer_${st.id}`]) st = null;   // gemerkte Gruppe aus dem Bestand: im Entwurf nicht umbenennen
+      const sid = st?.id || 's' + Date.now().toString(36) + 'g', neu = { ...alt, ...x, id: nid, ...(st ? { steuerId: sid } : {}) };
+      speichere('pruefung', PID, { [`el_${liste}_${nid}`]: neu, ...(st ? { [`el_steuer_${sid}`]: { ...st, id: sid } } : {}) }); }
   }, liste === 'geraeteliste' ? geraetSichtbar : null);
   if (ok === 'weg') speichere('pruefung', PID, { [feld]: { ...alt, weg: true } });
   if (ok) UI.neuZeichnen();
@@ -214,7 +219,10 @@ A.sgVerschieben = el => { if (el.value) sgGruppen(v => SG.verschieben(v, el.data
 A.sgGruppe = el => { const w = el.value.trim(); if (el.dataset.f === 'gruppe' && !w) { toast('Die Steuergruppe braucht einen Namen.'); UI.neuZeichnen(); return; } sgGruppen(v => v.map(g => g.id === el.dataset.id ? { ...g, [el.dataset.f]: w } : g)); };
 A.sgFreigeben = () => {
   const p = hol(PID), v = p.sgv; if (!v?.gruppen?.length) return;
-  const da = new Set(listeEntwurf(p, 'steuer').map(x => x.id)), neueId = () => { let i; do i = uid('s'); while (da.has(i)); da.add(i); return i; };   // nie eine Id des Bestands oder Entwurfs
+  // P1.11 (Spec P1.6.2): Id aus den Mitgliedern (steuerId) – zwei Geräte, die offline denselben Vorschlag freigeben, schreiben dasselbe Feld el_steuer_sg….
+  // belegt: Bestand und alle Entwurfsfelder (auch entfernte); bei Kollision mit anderen Mitgliedern _2, _3. Gruppen von Hand bzw. aus Geräten behalten ihre Id.
+  const belegt = new Map([...(hol(p.anlage)?.steuer || []), ...Object.entries(p).filter(([k, v]) => k.startsWith('el_steuer_') && v).map(([k, v]) => ({ ...v, id: k.slice(10) }))].filter(x => x && x.id != null).map(x => [String(x.id), x]));
+  const neueId = (g, tnk) => { const i = SG.steuerId(tnk, belegt); belegt.set(i, { tnk: tnk.join('\n') }); return i; };
   const S = SG.freigeben(v.gruppen, v.tn, neueId).filter(x => x.anz > 0);
   speichere('pruefung', PID, { ...Object.fromEntries(S.map(x => [`el_steuer_${x.id}`, x])), sgv: (v.geraete || []).length ? { ...v, gruppen: [] } : null });
   toast(`${mehrzahl(S.length, 'Steuergruppe', 'Steuergruppen')} im Entwurf angelegt.`); UI.neuZeichnen();

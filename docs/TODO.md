@@ -4,21 +4,23 @@ Wer eine Aufgabe übernimmt, schreibt seinen Namen dahinter und legt einen Branc
 Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/superpowers/specs/` bzw. `docs/superpowers/plans/`.
 
 ## In Arbeit
-- Plan zum Auftrag vom 15.12.2026 (offene Punkte, Steuergruppen-Abgleich, Import-Hilfe, Revision, Blockschaltbild, Lager): `docs/superpowers/plans/2026-12-15-offene-punkte-lager-plan.md` – **Claude** (`docs/plan-15-12`)
+- Plan „Offene Punkte, Steuergruppen-Abgleich, Import-Hilfe, Revision, Blockschaltbild, Lager“ (`docs/superpowers/plans/2026-12-15-offene-punkte-lager-plan.md`) – **Claude**: P2 Steuergruppen-Abgleich (`feature/steuergruppen-abgleich`), P3 Import-Hilfe im Wiki (`docs/wiki-import`), P4 zweiter Abschluss wird Revision (`feature/abschluss-revision`), P5 Blockschaltbild frei verschieben (`feature/blockschaltbild-frei`), P6 Lagerverwaltung in fünf Stufen (`feature/lager-1-kern` bis `feature/lager-5-prognose`, dazu pruefbuch-android `feature/lager-benachrichtigung`)
 
 ## Geplant
-- Browsertests auf GitHub: `browser_ueberlappung` (Auswahl einer Meldegruppe verschiebt „Auswahl aufheben“ um 10 px bei 390 px), `browser_liste1412`/`browser_liste1312` nur dort rot – prüfen
-- Gelöschte Datensätze: Jedes Konto mit Schreibrecht kann sie durch eine Änderung wiederherstellen (bestand schon vor 1.14.0) – Server-Regel nötig
-- Aus der Liste vom 13.12.2026 offen: Durchsicht aller übrigen Ansichten auf doppelte Schaltflächen; Prüfer „Zustandswechsel“ auf weitere Ansichten ausdehnen; Entf für einzelne Marker im Plan; Marker-Messwerte beim Start einer Inbetriebnahme in die Messliste übernehmen (bei Bedarf)
-- Melderprüfung (Auftrag 13.12.2026, `feature/melderpruefung`): Festlegungen 1–8 in `docs/superpowers/plans/2026-12-13-melderpruefung-plan.md` vom Auftraggeber bestätigen lassen – **Timon**
-- **Zwei Geräte schließen offline dieselbe Prüfung ab** (Entscheidung B2, vom Auftraggeber am 12.12.2026 bestätigt): Der zweite Abschluss wird automatisch eine Revision mit den Ergebnissen beider Geräte – eigener Auftrag, noch nicht begonnen
-- Liste vom 12.12.2026: vom Auftraggeber am 13.12.2026 beantwortet und umgesetzt (Tab durch alle Felder, Planstand mit Revisionsnummer, Rückfrage zum Fertigstellen der Dokumente, Zusammenfassung im Wartungsprotokoll passt, Meldegruppen am Bereich und „In Inbetriebnahme holen“ als Auswahl). Lage „Doppelboden“ = ZB, entfällt (umgesetzt in `feature/melderpruefung`).
-- Blockschaltbild: Geräte frei mit der Maus verschieben (bisher nur Reihenfolge ▲/▼); Symbole FSD/FSE/Blitzleuchte gegen DIN 14034-6 prüfen, sobald die Norm vorliegt – **Timon**
-- ~~TAB-Zuordnung nach Postleitzahl~~ erledigt (`feature/tab-plz`); offen: Stand der TAB Hameln-Pyrmont/Holzminden (12/2021 oder 2026) klären – **Timon**
-- Checklistenpunkte Unterweisung/Übergabe: Liste des Auftraggebers (ersetzt die Vorgabe aus der Recherche)
-- Lagerverwaltung (Lastenheft beim Auftraggeber, noch nicht im Repository)
+- Zurückgestellt aus P1: Ringnamen bei kollidierenden Zentralen („1-A“/„1A“) können zwischen IBN und Anlagentechnik auseinanderlaufen – `ringeZuFeldern` (bsbeditor.js) mit `a.teilnehmer._feld` vorbelegen
+- Zurückgestellt aus P1: eingeschränktes Konto ändert einen gelöschten Datensatz einer nicht sichtbaren/gelöschten Anlage → 403 ohne Konflikteintrag im Browser; Wiederherstellen solcher Datensätze nur mit voller Sicht
+- Zurückgestellt aus P1: Netzteil-Liste je Eintrag (`listenBasis` für `netz`, bisher ganze Liste)
+- Zurückgestellt aus P1: `F.darf` in `melderImportDialog` ohne `pid` prüfen
+- Zurückgestellt aus P1: Netzteil-Dialog – Typ suchen wie im Geräte-Dialog
+- Zurückgestellt aus P1: restliche feste Wartezeiten in `tests/browser_liste1312.py` und `browser_liste1412.py` durch Bedingungen ersetzen
+- Zurückgestellt aus P1: wackelige Browsertests `browser_liste1212`, `browser_kopplung`, `sicherheit_test` (`umbinden…`) stabilisieren
+- **Zwei Geräte schließen offline dieselbe Prüfung ab** (Entscheidung B2, vom Auftraggeber am 12.12.2026 bestätigt): Der zweite Abschluss wird automatisch eine Revision mit den Ergebnissen beider Geräte – Paket P4 des Plans
+- Blockschaltbild: Geräte frei mit der Maus verschieben (bisher nur Reihenfolge ▲/▼) – Paket P5 des Plans; Symbole FSD/FSE/Blitzleuchte gegen DIN 14034-6 prüfen, sobald die Norm vorliegt – **Timon**
+- Paket E, bekannte Grenzen: Steuergruppen-Vorschlag nur beim Import in der Inbetriebnahme; Gegenüberstellung bei Abweichungen folgt in Paket P2; Verweis Netzteil → Modul: in P1 für die IBN entschärft (Hinweis mit Modulauswahl)
+- Lagerverwaltung – Paket P6 des Plans (Lastenheft beim Auftraggeber, nicht im Repository)
 
 ## Erledigt
+- Paket P1 „Korrekturen vom 15.12.2026“: Browsertests auf GitHub stabil (feste Breite des Zählers, Bedingungen statt Wartezeiten), gelöschte Datensätze nur ausdrücklich wiederherstellbar, Sicht-Zwischenspeicher, Konten mit gleichem Namensschlüssel, Rest der Liste vom 13.12.2026 (doppelte Schaltflächen, Zustandswechsel, Entf am Marker, Marker-Messwerte in die Messliste), Melderprüfung (Festlegungen 1–8), TAB Hameln-Pyrmont und Checklisten Unterweisung/Übergabe vom Auftraggeber bestätigt (Branch `fix/offene-punkte-15-12`)
 - Liste vom 14.12.2026 (Pakete A–E): Korrekturen, Technikerverwaltung, Mein Bereich mit Pausieren und Zeiten vor Ort, Gerätetypen und Geräteverzeichnis, Inspire-Import und Steuergruppen-Vorschlag – Release 1.14.0 (15.12.2026)
 - Liste vom 13.12.2026: Melder-Matrix, Anlagentechnik, Planeditor mit Gerätelisten, Ablage und Messtabelle, Teilnehmerliste je Ring, Felder statt Komma-Listen, Bedienhilfen – Release 1.13.0 (13.12.2026)
 - Dokumentation an der Anlage ohne Vorgang, Blockschaltbild Ringe aus vorhandenen Daten, Aufklapplisten am Handy – Release 1.12.1 (13.12.2026)
@@ -30,5 +32,3 @@ Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/su
 ## Offen / wartet auf Entscheidung
 - ~~BHE-Symbole~~ erledigt: 55 Symbole nachgezeichnet (`feature/bhe-symbole`)
 - ~~Notifier-Teilnehmerdaten~~ erledigt: Inspire-Export (Zip) und NF-Datenbank mit Steuerungen, Signalgebern und Eingängen (`feature/import-steuergruppen`)
-- Paket E, bekannte Grenzen: Steuergruppen-Vorschlag nur beim Import in der Inbetriebnahme; zwei Geräte, die offline denselben Vorschlag freigeben, erzeugen doppelte Steuergruppen; Verweis Netzteil → Modul bricht, wenn ein neuer Import Adresse oder Ring des Moduls ändert
-- ~~Zwei Geräte schließen offline dieselbe Prüfung ab~~ entschieden am 12.12.2026 (siehe „Geplant“)

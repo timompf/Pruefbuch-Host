@@ -16,6 +16,7 @@ Aufgaben:
 Start:  python server.py               (Einstellungen in einstellungen.json)
         python server.py --admin       (Administrator anlegen oder Passwort zurücksetzen)
 """
+import collections
 import datetime
 import hashlib
 import hmac
@@ -145,7 +146,7 @@ CREATE INDEX IF NOT EXISTS mailversand_anlage ON mailversand(anlage, id DESC);
 def db():
     d = getattr(lokal, "db", None)
     if d is None:
-        d = sqlite3.connect(os.path.join(pfad(cfg["daten"]), "servicebuch.db"), timeout=60, isolation_level=None)
+        d = sqlite3.connect(os.path.join(pfad(cfg["daten"]), "servicebuch.db"), timeout=60, isolation_level=None, factory=_Verbindung)
         d.row_factory = sqlite3.Row
         d.execute("PRAGMA journal_mode=WAL")
         d.execute("PRAGMA synchronous=NORMAL")
@@ -184,6 +185,7 @@ def db_start():
         d.execute("ALTER TABLE sitzungen ADD COLUMN loeschen INTEGER NOT NULL DEFAULT 0")   # 1 = Gerät soll beim nächsten Kontakt seine Daten löschen
     if cfg.get("geraet"):
         K.sichten(d)
+    sicht_ausloeser(d)
 
 
 def meta(k, std=""):
@@ -324,15 +326,27 @@ def klaerung_schreibbar(d, ich, V, geraet=None):
 
 
 def meine_namen(d, ich):
-    """Namensschlüssel eines Kontos (Technikerverwaltung, Spec B – wie `meineNamen` in web/js/personen.js): Kontoname plus Name und Aliase
-    aller nicht zusammengeführten Personen mit diesem Konto. Damit erkennt „nur zugewiesene Anlagen“ auch alte Schreibweisen nach dem Zusammenführen."""
-    out = {ST.schluessel(ich["name"])}
+    """Namensschlüssel eines Kontos (Technikerverwaltung, Spec B – wie `meineNamen` in web/js/personen.js): Name und Aliase aller nicht
+    zusammengeführten Personen mit diesem Konto, dazu der Kontoname. Damit erkennt „nur zugewiesene Anlagen“ auch alte Schreibweisen nach dem Zusammenführen.
+    P1.7 (Entwurf 15.12.2026, P1.4): Der Kontoname zählt nur, wenn kein anderes aktives Konto denselben Schlüssel hat und keine Person mit diesem
+    Namen oder Alias einem anderen Konto zugeordnet ist – sonst sähen zwei gleich (oder nur anders) geschriebene Konten gegenseitig ihre Anlagen."""
+    k = ST.schluessel(ich["name"])
+    out, mehrdeutig = set(), False
+    for r in d.execute("SELECT name FROM benutzer WHERE aktiv=1 AND id IS NOT ?", (ich.get("id"),)):
+        if ST.schluessel(r["name"]) == k:
+            mehrdeutig = True
     for r in d.execute("SELECT d FROM daten WHERE art='person' AND weg=0"):
         p = _json(r["d"], {})
-        if not isinstance(p, dict) or p.get("zusammengefuehrt") or not p.get("konto") or p.get("konto") != ich.get("id"):
+        if not isinstance(p, dict) or p.get("zusammengefuehrt") or not p.get("konto"):
             continue
         al = p.get("aliase") if isinstance(p.get("aliase"), list) else []
-        out.update(ST.schluessel(n) for n in [p.get("name")] + al if isinstance(n, str))
+        sl = {ST.schluessel(n) for n in [p.get("name")] + al if isinstance(n, str)}
+        if p.get("konto") == ich.get("id"):
+            out |= sl
+        elif k in sl:
+            mehrdeutig = True
+    if not mehrdeutig:
+        out.add(k)
     out.discard("")
     return out
 
@@ -358,7 +372,118 @@ def auftrag_fertig_regel(d):
     return lambda x: bool(x.get("archiv")) or (letzter is not None and x.get("status") == letzter) or str(x.get("status") or "").lower() == "abgeschlossen"
 
 
+# ---------------------------------------------------------------- Zwischenspeicher für sicht()/sicht_filter() (P1.3 vom 15.12.2026)
+# sicht() las bei jeder einzelnen Änderung eines Pakets alle Objekte, Aufträge, Termine, … – jetzt einmal je Sichtstand.
+# Der Sichtstand (meta.sicht_stand) zählt Auslöser in der Datenbank hoch (sicht_ausloeser): bei jedem Schreiben eines Datensatzes der SICHT_ARTEN,
+# der Einstellungen „listen“/„vorgaben“ und bei jeder Änderung an einem Konto (Tabelle benutzer, gleich von welcher Stelle: Benutzer-Endpunkt,
+# Registrierung, Kontenabgleich am Gerät, auch an fremden Konten). Auslöser statt Aufrufen an jeder Schreibstelle: keine Stelle kann es vergessen.
+# Ein ROLLBACK setzt den Sichtstand zurück; Einträge aus der verworfenen Transaktion trügen dann einen Stand, den das nächste Schreiben wieder erreicht –
+# deshalb leert jedes ROLLBACK den Speicher (_Verbindung) und erhöht die Generation (Rechnungen, die davor begannen, landen nicht mehr im Speicher).
+SICHT_ARTEN = {"anlage", "objekt", "kunde", "auftrag", "termin", "pruefung", "einsatz", "person"}
+SICHT_EINSTELLUNGEN = ("listen", "vorgaben")
+SICHT_GROESSE = 64
+_sicht_speicher = collections.OrderedDict()
+_sicht_sperre = threading.Lock()      # eigene Sperre: sicht() läuft oft unter schreib_sperre (nicht wiedereintrittsfähig)
+_sicht_gen = [0]
+
+
+def sicht_leeren():
+    """Zwischenspeicher verwerfen (ROLLBACK, Start)."""
+    with _sicht_sperre:
+        _sicht_gen[0] += 1
+        _sicht_speicher.clear()
+
+
+def sicht_stand_erhoehen(d):
+    """Sichtstand von Hand erhöhen (die Auslöser tun es beim Schreiben selbst)."""
+    d.execute("UPDATE meta SET v=CAST(CAST(v AS INTEGER)+1 AS TEXT) WHERE k='sicht_stand'")
+
+
+def sicht_ausloeser(d):
+    """Auslöser, die den Sichtstand erhöhen; bei jedem Start neu angelegt (passen so zu SICHT_ARTEN und neuen Spalten von benutzer).
+    Auf einem Gerät liegen sie an g_daten (darunter die Sicht „daten“) – id und art sind dort nicht verschlüsselt."""
+    d.execute("INSERT OR IGNORE INTO meta(k,v) VALUES('sicht_stand','0')")
+    t = "g_daten" if d.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='g_daten'").fetchone() else "daten"
+    hoch = "UPDATE meta SET v=CAST(CAST(v AS INTEGER)+1 AS TEXT) WHERE k='sicht_stand';"
+    arten = ",".join("'%s'" % a for a in sorted(SICHT_ARTEN))
+    einst = ",".join("'%s'" % a for a in SICHT_EINSTELLUNGEN)
+    wann = lambda z: "(%s.art IN (%s) OR (%s.art='einstellung' AND %s.id IN (%s)))" % (z, arten, z, z, einst)
+    sp = [r[1] for r in d.execute("PRAGMA table_info(benutzer)")]
+    geaendert = " OR ".join("OLD.%s IS NOT NEW.%s" % (n, n) for n in sp)
+    for name, sql in (
+            ("sicht_daten_i", "AFTER INSERT ON %s WHEN %s" % (t, wann("NEW"))),
+            ("sicht_daten_u", "AFTER UPDATE ON %s WHEN %s OR %s" % (t, wann("NEW"), wann("OLD"))),
+            ("sicht_daten_d", "AFTER DELETE ON %s WHEN %s" % (t, wann("OLD"))),
+            ("sicht_benutzer_i", "AFTER INSERT ON benutzer"),
+            ("sicht_benutzer_u", "AFTER UPDATE ON benutzer WHEN %s" % geaendert),
+            ("sicht_benutzer_d", "AFTER DELETE ON benutzer")):
+        d.execute("DROP TRIGGER IF EXISTS %s" % name)
+        d.execute("CREATE TRIGGER %s %s BEGIN %s END" % (name, sql, hoch))
+    sicht_leeren()
+
+
+class _Verbindung(sqlite3.Connection):
+    """Datenbankverbindung, die bei ROLLBACK den Sicht-Zwischenspeicher leert (siehe oben) – vorher und nachher: vorher, damit kein Treffer aus der
+    verworfenen Transaktion mehr ausgegeben wird, während sie zurückgerollt wird; nachher, damit auch Rechnungen aus dieser Zeit nicht abgelegt werden."""
+    def execute(self, sql, *a):
+        if type(sql) is str and sql.lstrip()[:8].upper() == "ROLLBACK":
+            sicht_leeren()
+            try:
+                return super().execute(sql, *a)
+            finally:
+                sicht_leeren()
+        return super().execute(sql, *a)
+
+    def rollback(self):
+        sicht_leeren()
+        try:
+            return super().rollback()
+        finally:
+            sicht_leeren()
+
+
+def _sicht_stand(d):
+    r = d.execute("SELECT v FROM meta WHERE k='sicht_stand'").fetchone()
+    return r[0] if r else None
+
+
+def _sicht_merken(schluessel, rechnen):
+    """Wert aus dem Speicher oder rechnen und ablegen. schluessel None (kein Sichtstand): immer rechnen."""
+    if schluessel is None:
+        return rechnen()
+    with _sicht_sperre:
+        gen = _sicht_gen[0]
+        k = (gen,) + schluessel
+        if k in _sicht_speicher:
+            _sicht_speicher.move_to_end(k)
+            return _sicht_speicher[k]
+    wert = rechnen()
+    with _sicht_sperre:
+        if _sicht_gen[0] == gen:        # inzwischen geleert (ROLLBACK): nicht ablegen
+            _sicht_speicher[k] = wert
+            _sicht_speicher.move_to_end(k)
+            while len(_sicht_speicher) > SICHT_GROESSE:
+                _sicht_speicher.popitem(last=False)
+    return wert
+
+
+def _hash(x):
+    if not isinstance(x, str):
+        x = json.dumps(x, sort_keys=True, ensure_ascii=False, default=str)
+    return hashlib.sha1(x.encode("utf-8")).hexdigest()
+
+
 def sicht(d, ich, geraet=None):
+    """Sichtbare Anlagen (siehe _sicht_rechnen), aus dem Zwischenspeicher. Liefert eine Kopie."""
+    st = _sicht_stand(d)
+    g = geraet or {}
+    k = None if st is None else ("s", cfg.get("daten"), st, ich.get("id"), ich.get("rolle"), ich.get("name"), _hash(ich.get("rechte")),
+                                g.get("umfang"), frozenset(g.get("plus") or ()), datetime.date.today().isoformat())
+    V = _sicht_merken(k, lambda: _sicht_rechnen(d, ich, geraet))
+    return None if V is None else set(V)
+
+
+def _sicht_rechnen(d, ich, geraet=None):
     """Sichtbare Anlagen eines Benutzers: None = alle (Administrator, keine Einschränkung), sonst Menge der Anlagen-Kennungen.
     geraet = {"umfang": "zugewiesen", "plus": {Anlagen}}: Auswahl des Geräts beim Abgleich (seit 1.4) – schränkt nur weiter ein, nie mehr als die Rechte erlauben."""
     admin = STUFE[ich["rolle"]] >= 3
@@ -419,6 +544,14 @@ def sicht(d, ich, geraet=None):
 
 
 def sicht_filter(d, V, ich=None):
+    """Sichtbare Objekte und Kunden (siehe _sicht_filter_rechnen), aus dem Zwischenspeicher. Liefert Kopien."""
+    st = _sicht_stand(d)
+    k = None if st is None or V is None else ("f", cfg.get("daten"), st, _hash(sorted(V)), _hash(ich.get("rechte")) if ich else None)
+    ob, ku = _sicht_merken(k, lambda: _sicht_filter_rechnen(d, V, ich))
+    return set(ob), set(ku)
+
+
+def _sicht_filter_rechnen(d, V, ich=None):
     """Kennungen der sichtbaren Objekte und Kunden zu den sichtbaren Anlagen (1.8.0): Objekte sichtbarer Anlagen und Objekte, die mit einem
     Kunden aus der Kundenliste verbunden sind; Kunden = Vertragskunden sichtbarer Anlagen, Auftragskunden sichtbarer Aufträge, Kunden sichtbarer Objekte."""
     ob, ku = set(), set()
@@ -455,10 +588,15 @@ VO_ZEIT = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 
 
 def vo_gueltig(v):
-    """Eintrag „Zeit vor Ort“ (vo_<id>, Spec C): Datum JJJJ-MM-TT, Beginn HH:MM, Ende HH:MM oder leer (läuft), Techniker höchstens 80 Zeichen."""
-    return (isinstance(v, dict) and not set(v) - {"datum", "von", "bis", "techniker"}
-            and isinstance(v.get("datum"), str) and bool(VO_DATUM.match(v["datum"]))
-            and isinstance(v.get("von"), str) and bool(VO_ZEIT.match(v["von"]))
+    """Eintrag „Zeit vor Ort“ (vo_<id>, Spec C): Datum JJJJ-MM-TT, Beginn HH:MM, Ende HH:MM oder leer (läuft), Techniker höchstens 80 Zeichen.
+    Gelöschter Eintrag (P1.9, „Eintrag löschen“): weg = true (nur genau true); dann sind Datum und Beginn nicht nötig, vorhandene Felder werden geprüft."""
+    if not isinstance(v, dict) or set(v) - {"datum", "von", "bis", "techniker", "weg"}:
+        return False
+    weg = "weg" in v
+    if weg and v["weg"] is not True:
+        return False
+    return ((weg and "datum" not in v or isinstance(v.get("datum"), str) and bool(VO_DATUM.match(v["datum"])))
+            and (weg and "von" not in v or isinstance(v.get("von"), str) and bool(VO_ZEIT.match(v["von"])))
             and isinstance(v.get("bis", ""), str) and (v.get("bis", "") == "" or bool(VO_ZEIT.match(v["bis"])))
             and isinstance(v.get("techniker", ""), str) and len(v.get("techniker", "")) <= 80)
 
@@ -470,9 +608,10 @@ def nur_vorort(art, row, felder, weg):
     return art == "auftrag" and bool(row) and not row["weg"] and not weg and bool(felder) and all(k.startswith("vo_") or k == "pausiert" for k in felder)
 
 
-def stamm_pruefen(art, felder):
+def stamm_pruefen(art, felder, alt=None):
     """Kundenverweise (1.8.0): anlage.kunde/auftrag.kunde leer oder gültige Kennung; kr_<kunde> = None oder {kunde, rolle, protokolle},
-    Feldname passend zur Kennung. Sonst 400 – ein falscher Typ legte sonst die Sichtberechnung aller beschränkten Benutzer lahm."""
+    Feldname passend zur Kennung. Sonst 400 – ein falscher Typ legte sonst die Sichtberechnung aller beschränkten Benutzer lahm.
+    alt = gespeicherte Felder des Datensatzes: Grenzen, die ältere Daten überschreiten dürfen (Kürzel der Person), gelten nur bei Änderung."""
     ok_id = lambda v: isinstance(v, str) and bool(ID_OK.match(v))
     if art in ("anlage", "auftrag") and "kunde" in felder and felder["kunde"] not in (None, "") and not ok_id(felder["kunde"]):
         raise Fehler(400, "Ungültiger Kunde.")
@@ -485,7 +624,7 @@ def stamm_pruefen(art, felder):
         for k in ("konto", "zusammengefuehrt"):
             if k in felder and felder[k] not in (None, "") and not ok_id(felder[k]):
                 raise Fehler(400, "Ungültiger Verweis der Person.")
-        if "kuerzel" in felder and felder["kuerzel"] is not None and (not isinstance(felder["kuerzel"], str) or len(felder["kuerzel"]) > 20):
+        if "kuerzel" in felder and felder["kuerzel"] is not None and felder["kuerzel"] != (alt or {}).get("kuerzel") and (not isinstance(felder["kuerzel"], str) or len(felder["kuerzel"]) > 20):
             raise Fehler(400, "Ungültiges Kürzel der Person (höchstens 20 Zeichen).")
         if "aktiv" in felder and felder["aktiv"] is not None and not isinstance(felder["aktiv"], bool):
             raise Fehler(400, "Ungültiger Wert „aktiv“.")
@@ -722,7 +861,7 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None):
     if row and row["art"] != art:
         raise Fehler(409, "Die Kennung gehört zu einem anderen Datensatz.")
     weg = bool(aend.get("weg"))
-    stamm_pruefen(art, felder)
+    stamm_pruefen(art, felder, _json(row["d"], {}) if row and art == "person" else None)
     if art == "aufgabe" and not weg:
         aufgabe_pruefen(d, {**(_json(row["d"], {}) if row else {}), **felder})
     if art == "objekt" and not weg and felder.get("kunde"):
@@ -743,19 +882,24 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None):
         raise Fehler(403, "Dafür fehlt die Berechtigung (Rolle %s)." % ich["rolle"])
     if art == "person" and not weg and stufe < 3:
         # Konto und Schreibweisen bestimmen, welche Anlagen ein Konto mit „nur zugewiesene Anlagen“ sieht (meine_namen) – das ordnet nur der Administrator zu.
-        # Der Projektleiter legt Personen ohne Konto und ohne Aliase an (Kundenlisten-Import) und ändert Name, Kürzel, aktiv; Unverändertes darf mitkommen.
+        # Der Projektleiter legt Personen ohne Konto und ohne Aliase an (Kundenlisten-Import) und ändert Name, Kürzel, aktiv (bei Personen mit Konto nur Kürzel, aktiv); Unverändertes darf mitkommen.
         alt_p = _json(row["d"], {}) if row else {}
         leer = lambda v: v in (None, "", [])
         for k in ("konto", "aliase"):
             if k in felder and felder[k] != alt_p.get(k) and not (leer(felder[k]) and leer(alt_p.get(k))):
                 raise Fehler(403, "Konto und Schreibweisen eines Technikers ordnet nur der Administrator zu.")
+        if alt_p.get("konto"):   # Person mit Konto: Name und Zusammenführung bestimmen, welche Anlagen das Konto sieht (Liste 15.12.2026)
+            for k in ("name", "zusammengefuehrt"):
+                if k in felder and felder[k] != alt_p.get(k) and not (leer(felder[k]) and leer(alt_p.get(k))):
+                    raise Fehler(403, "Name und Zusammenführung eines Technikers mit Konto ändert nur der Administrator.")
     nur_vo = nur_vorort(art, row, felder, weg)   # Starten/Pausieren am Auftrag: nur Sicht nötig (Spec C)
     V = sicht(d, ich)
     if art == "klaerung" and not klaerung_schreibbar(d, ich, V, geraet):
         # wie beim Lesen: nur Projektleiter mit uneingeschränkter Sicht (Abschluss 1.6.0) – sonst setzte ein Gerät, das den entschiedenen Fall nicht kennt,
         # ihn beim Import zurück; die Antwort nennt keinen Inhalt des Falls
         raise Fehler(403, "Klärungsfälle sind nur mit uneingeschränkter Sicht freigegeben.")
-    if V is not None and row and not row["weg"]:
+    # Sicht auch für gelöschte Datensätze prüfen (P1.2): sonst holte ein Konto mit eingeschränkter Sicht fremde gelöschte Einträge zurück
+    if V is not None and row:
         ziel = rid if art == "anlage" else row["anlage"]
         if art in ("kunde", "objekt"):
             ob, ku = sicht_filter(d, V, ich)
@@ -765,6 +909,17 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None):
             raise Fehler(403, "Diese Anlage ist für dich nicht freigegeben.")
         if art == "auftrag" and not nur_vo and not auftrag_anlagen(json.loads(row["d"])) <= V:
             raise Fehler(403, "Der Auftrag umfasst eine Anlage, die für dich nicht freigegeben ist.")
+    wieder = bool(row and row["weg"] and not weg and felder)     # an den gesendeten Feldern gemessen: vom Server ergänzte Felder (Anlage einer Aufgabe, Revision) beleben nicht
+    if wieder:
+        # Wiederbeleben (P1.2): nur ausdrücklich (Kennzeichen neben den Feldern) und mit dem Recht, diese Art zu löschen –
+        # ohne die Sonderregel „laufende Prüfung verwerfen“. Abgelehnte Felder hebt der Aufrufer in `konflikte` auf (extra „ablegen“).
+        if aend.get("wiederherstellen") is not True:
+            z = str(row["zeit"] or "")[:10]
+            datum = ".".join(reversed(z.split("-"))) if z else "?"
+            raise Fehler(409, "Dieser Eintrag wurde inzwischen gelöscht (am %s von %s). Deine Änderung wurde nicht übernommen; "
+                              "sie ist unter Einstellungen › Konflikte aufgehoben." % (datum, row["von"] or "?"), {"ablegen": True, "geloescht": True})
+        if stufe < LOESCHEN.get(art, SCHREIBEN[art]):
+            raise Fehler(403, "Wiederherstellen ist für dich nicht freigegeben.", {"ablegen": True})
     if V is not None and not weg:
         if art not in ("anlage", "objekt", "kunde", "einstellung", "wiki", "wikivorschlag", "person") and felder.get("anlage") and felder["anlage"] not in V:
             raise Fehler(403, "Diese Anlage ist für dich nicht freigegeben.")   # neuer Eintrag oder Umhängen an eine fremde Anlage
@@ -861,7 +1016,7 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None):
             else:
                 dd[k] = v
             fv[k] = seq
-        neu_weg = 1 if weg else (row["weg"] if not felder else 0)
+        neu_weg = 1 if weg else (0 if wieder else row["weg"])
         anlage = dd.get("anlage") if art != "anlage" else rid
         d.execute("UPDATE daten SET d=?, v=?, fv=?, weg=?, anlage=?, von=?, zeit=? WHERE id=?",
                   (json.dumps(dd, ensure_ascii=False), seq, json.dumps(fv), neu_weg, anlage, wer, jetzt(), rid))
@@ -884,6 +1039,29 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None):
     if cfg.get("geraet"):
         K.merken(d, aend)          # gekoppeltes Gerät: dieselbe Änderung später dem Server vorlegen
     return {"id": rid, "v": seq, "d": dd, "weg": weg, "konflikt": konflikt}
+
+
+def import_geloescht(n):
+    """Hinweis der Importe (P1.2): Einträge, die hier gelöscht sind, belebt ein Import nicht wieder (Fehler mit extra „geloescht“)."""
+    if not n:
+        return []
+    return ["1 Eintrag ist hier gelöscht und wurde nicht wiederhergestellt." if n == 1 else "%d Einträge sind hier gelöscht und wurden nicht wiederhergestellt." % n]
+
+
+def konflikt_ablegen(d, a, e, von, ohne_datensatz=False):
+    """Felder einer abgelehnten Änderung als Konflikt aufheben (verworfen = Wert des Geräts, behalten = Stand des Servers), damit nichts verloren geht.
+    Ohne gespeicherten Datensatz nur mit ohne_datensatz (gekoppeltes Gerät). e = der Fehler (nur zur Nachvollziehbarkeit im Aufruf)."""
+    if not (isinstance(a, dict) and isinstance(a.get("felder"), dict) and isinstance(a.get("id"), str) and ID_OK.match(a["id"])):
+        return
+    alt = d.execute("SELECT d FROM daten WHERE id=?", (a["id"],)).fetchone()
+    if not alt and not ohne_datensatz:
+        return
+    dd = _json(alt["d"], {}) if alt else {}
+    felder = dict(a["felder"], **({"weg": True} if a.get("weg") else {}))
+    for k, v in list(felder.items())[:200]:
+        if FELD_OK.match(str(k)) and k not in REV_FELDER and k != "protokoll" and dd.get(k) != v:
+            d.execute("INSERT INTO konflikte(datensatz,art,feld,verworfen,behalten,von,zeit) VALUES(?,?,?,?,?,?,?)",
+                      (a["id"], a.get("art"), k, json.dumps(v, ensure_ascii=False)[:200000], json.dumps(dd.get(k), ensure_ascii=False)[:200000], von, jetzt()))
 
 
 class Fehler(Exception):
@@ -1608,18 +1786,12 @@ class Handler(BaseHTTPRequestHandler):
                         # Revision und Abgleich: Hat ein Gerät an einem Protokoll weitergearbeitet, das am Server inzwischen abgeschlossen ist
                         # (oder umgekehrt), bleibt der Stand des Servers; die Fassung des Geräts wird als Konflikt aufgehoben statt verworfen.
                         # Seit 1.5.2 gilt das für jede abgelehnte Änderung eines gekoppelten Geräts (z. B. Rechte inzwischen geändert): nichts geht verloren.
+                        # Seit P1.2 (15.12.2026) ebenso jede Änderung an einem inzwischen gelöschten Datensatz (Fehler mit extra „ablegen“).
                         protokoll_konflikt = e.code == 409 and isinstance(a, dict) and a.get("art") in ("pruefung", "einsatz")
                         vom_hub = bool(ich.get("hub")) and e.code in (403, 409, 422)      # eigener Name: „geraet“ ist der Umfang des sendenden Geräts (gilt für das ganze Paket)
-                        if (protokoll_konflikt or vom_hub) and isinstance(a, dict) and isinstance(a.get("felder"), dict) and isinstance(a.get("id"), str) and ID_OK.match(a["id"]):
-                            alt = d.execute("SELECT d FROM daten WHERE id=?", (a["id"],)).fetchone()
-                            if alt or vom_hub:
-                                dd = _json(alt["d"], {}) if alt else {}
-                                von = ich["name"] if not vom_hub else ("%s · %s (nicht übernommen: %s)" % (ich["name"], ich.get("hub_name") or "Gerät", e.text))[:300]
-                                felder = dict(a["felder"], **({"weg": True} if a.get("weg") else {}))
-                                for k, v in list(felder.items())[:200]:
-                                    if FELD_OK.match(str(k)) and k not in REV_FELDER and k != "protokoll" and dd.get(k) != v:
-                                        d.execute("INSERT INTO konflikte(datensatz,art,feld,verworfen,behalten,von,zeit) VALUES(?,?,?,?,?,?,?)",
-                                                  (a["id"], a.get("art"), k, json.dumps(v, ensure_ascii=False)[:200000], json.dumps(dd.get(k), ensure_ascii=False)[:200000], von, jetzt()))
+                        if protokoll_konflikt or vom_hub or e.extra.get("ablegen"):
+                            von = ich["name"] if not vom_hub else ("%s · %s (nicht übernommen: %s)" % (ich["name"], ich.get("hub_name") or "Gerät", e.text))[:300]
+                            konflikt_ablegen(d, a, e, von, ohne_datensatz=vom_hub)
                 d.execute("COMMIT")
             except Exception:
                 d.execute("ROLLBACK")
@@ -1635,7 +1807,9 @@ class Handler(BaseHTTPRequestHandler):
             if V is not None:   # eingeschränkte Projektleiter sehen nur Konflikte ihrer Anlagen
                 anl = {r["id"]: (r["id"] if r["art"] == "anlage" else r["anlage"]) for r in d.execute("SELECT id,art,anlage FROM daten WHERE id IN (%s)" % ",".join("?" * len(rows)), [r["datensatz"] for r in rows])} if rows else {}
                 rows = [r for r in rows if anl.get(r["datensatz"]) in V]
-            return self.antwort(200, {"liste": [dict(r) for r in rows]})
+            # weg: der Datensatz ist am Server gelöscht – die Oberfläche bietet dann „Eintrag wiederherstellen“ statt „Verworfenen übernehmen“ (P1.2)
+            weg = {r["id"] for r in d.execute("SELECT id FROM daten WHERE weg=1 AND id IN (%s)" % ",".join("?" * len(rows)), [r["datensatz"] for r in rows])} if rows else set()
+            return self.antwort(200, {"liste": [dict(r, weg=r["datensatz"] in weg) for r in rows]})
         if m == "POST" and kid.isdigit():
             self.darf(ich, 2)
             d.execute("UPDATE konflikte SET erledigt=1 WHERE id=?", (int(kid),))
@@ -2125,14 +2299,18 @@ class Handler(BaseHTTPRequestHandler):
         with schreib_sperre:
             d.execute("BEGIN IMMEDIATE")
             try:
-                uebersprungen = 0
+                uebersprungen, geloescht = 0, 0
                 for rec in datensaetze:
                     try:
                         zusammenfuehren(d, ich["name"], {"id": rec["id"], "art": rec["art"], "basis": 0, "felder": rec["d"]}, ich)
-                    except Fehler:
-                        uebersprungen += 1      # z. B. schon übernommenes, abgeschlossenes Protokoll
+                    except Fehler as e:
+                        if e.extra.get("geloescht"):
+                            geloescht += 1
+                        else:
+                            uebersprungen += 1      # z. B. schon übernommenes, abgeschlossenes Protokoll
                 if uebersprungen:
                     bericht["hinweise"].append("%d Einträge waren schon vorhanden und abgeschlossen; sie blieben unverändert." % uebersprungen)
+                bericht["hinweise"] += import_geloescht(geloescht)
                 d.execute("COMMIT")
             except Exception:
                 d.execute("ROLLBACK")
@@ -2195,7 +2373,10 @@ class Handler(BaseHTTPRequestHandler):
                         zusammenfuehren(d, wer, a_, ich)
                         erg += 1
                     except Fehler as e:
-                        fehler.append({"id": a_.get("id") if isinstance(a_, dict) else None, "fehler": e.text})
+                        fehler.append({"id": a_.get("id") if isinstance(a_, dict) else None, "code": e.code, "fehler": e.text})
+                        protokoll_konflikt = e.code == 409 and isinstance(a_, dict) and a_.get("art") in ("pruefung", "einsatz")
+                        if protokoll_konflikt or e.extra.get("ablegen"):
+                            konflikt_ablegen(d, a_, e, wer)       # wie beim Abgleich: abgelehnte Felder unter Einstellungen › Konflikte (P1.2)
                 d.execute("COMMIT")
             except Exception:
                 d.execute("ROLLBACK")
@@ -2249,14 +2430,18 @@ class Handler(BaseHTTPRequestHandler):
                     r = d.execute("SELECT d FROM daten WHERE id='katalog' AND art='einstellung'").fetchone()
                     kat = _json(r["d"], {}) if r else {}
                     zusammenfuehren(d, ich["name"], {"id": "katalog", "art": "einstellung", "basis": 0, "felder": {"typen": {**(kat.get("typen") or {}), **neue_typen}, "entfernt": kat.get("entfernt") or []}}, ich)
-                fest = 0
+                fest, geloescht = 0, 0
                 for rec in datensaetze:
                     try:
                         zusammenfuehren(d, ich["name"], {"id": rec["id"], "art": rec["art"], "basis": 0, "felder": rec["d"]}, ich)
-                    except Fehler:
-                        fest += 1
+                    except Fehler as e:
+                        if e.extra.get("geloescht"):
+                            geloescht += 1
+                        else:
+                            fest += 1
                 if fest:
                     bericht["hinweise"].append("%d Einträge waren schon vorhanden und abgeschlossen; sie blieben unverändert." % fest)
+                bericht["hinweise"] += import_geloescht(geloescht)
                 d.execute("COMMIT")
             except Exception:
                 d.execute("ROLLBACK")
@@ -2296,15 +2481,19 @@ class Handler(BaseHTTPRequestHandler):
         with schreib_sperre:
             d.execute("BEGIN IMMEDIATE")
             try:
-                fest = 0
+                fest, geloescht = 0, 0
                 spaeter = {"aufgabe": 1, "termin": 1, "terminserie": 1}   # 1.9.0: erst nach Einsätzen und Prüfungen (Aufgaben prüfen ihre Phase)
                 for rec in sorted(gueltig, key=lambda r: spaeter.get(r["art"], 0)):
                     try:
                         zusammenfuehren(d, ich["name"], rec, ich)
-                    except Fehler:
-                        fest += 1
+                    except Fehler as e:
+                        if e.extra.get("geloescht"):
+                            geloescht += 1
+                        else:
+                            fest += 1
                 if fest:
                     hinweise.append("%d Einträge waren hier schon abgeschlossen und blieben unverändert." % fest)
+                hinweise += import_geloescht(geloescht)
                 d.execute("COMMIT")
             except Exception:
                 d.execute("ROLLBACK")

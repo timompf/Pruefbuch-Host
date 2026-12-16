@@ -1,6 +1,6 @@
 # Regeln für Claude – BMA Servicebuch, Hauptprogramm (Pruefbuch-Host)
 
-Diese Regeln gelten für jede Claude-Sitzung in diesem Repository, egal wer sie startet. Menschliche Regeln: `MITARBEIT.md`.
+Diese Regeln gelten für jede Claude-Sitzung in diesem Repository, egal wer sie startet. Menschliche Regeln: `MITARBEIT.md`. **Allgemeine Vorgaben des Auftraggebers für Programm und Oberfläche: `docs/VORGABEN.md` – bei jeder Aufgabe beachten und neue allgemeine Vorgaben dort ergänzen.**
 
 ## Sprache und Stil
 - Antworten, Code-Kommentare, Oberflächentexte, Commit-Nachrichten: **Deutsch**.

@@ -22,7 +22,13 @@ export function katalogAnwenden() {
 }
 // ---------------------------------------------------------------- Gerätetypen (Liste vom 14.12.2026, Paket D): web/geraetetypen.json + eigene Einträge
 export let GERAETETYPEN = { marken: {}, unabhaengig: [], kategorien: {}, unterarten: {}, typen: [] };
-export async function geraetetypenLaden() { try { GERAETETYPEN = await (await fetch('geraetetypen.json', { cache: 'no-cache' })).json(); } catch (e) { /* offline ohne Cache: nur eigene Einträge */ } return GERAETETYPEN; }
+export async function geraetetypenLaden() {
+  try { GERAETETYPEN = await (await fetch('geraetetypen.json', { cache: 'no-cache' })).json(); }
+  catch (e) {   // Liste vom 15.12.2026 (P1.5, D3): ohne Netz die Typliste aus dem Cache des Service Workers (auch wenn er die Seite noch nicht steuert)
+    try { const r = typeof caches !== 'undefined' && await caches.match('geraetetypen.json', { ignoreSearch: true }); if (r) GERAETETYPEN = await r.json(); } catch (f) { /* ohne Cache: nur eigene Einträge */ }
+  }
+  return GERAETETYPEN;
+}
 /** Eigene Gerätetypen aus Einstellungen › Auswahllisten › Gerätetypen (Feld listen.geraetetypen) */
 export const eigeneGeraetetypen = () => { const l = hol('listen')?.geraetetypen; return Array.isArray(l) ? l.filter(x => x && x.typ) : []; };
 export const markeVon = h => GT.markeVon(h, GERAETETYPEN);
@@ -67,6 +73,18 @@ export function eigenerTyp(name, kurz = '') {
 export const ROLLEN = ['Benutzer', 'Techniker', 'Projektleiter', 'Administrator'];
 export const stufe = () => ROLLEN.indexOf(S.benutzer?.rolle);
 export const darf = n => stufe() >= n;
+/** Löschrecht je Art – Kopie von LOESCHEN in server.py (tests/fach_test.mjs vergleicht beide). Arten ohne Eintrag: Schreibrecht, überall Stufe 1. */
+export const LOESCHEN = { kunde: 2, objekt: 2, anlage: 2, pruefung: 2, mangel: 2, wiki: 2, klaerung: 2, einstellung: 3,
+  buchung: 1, lieferschein: 1, plan: 2, marker: 1, messpunkt: 1, dokument: 2, aufgabe: 1, terminserie: 1, person: 3 };
+/** Darf dieses Konto Datensätze der Art löschen – und damit auch gelöschte wiederherstellen (P1.2, ohne Sonderregel „laufende Prüfung verwerfen“)? */
+export const darfLoeschen = art => stufe() >= (LOESCHEN[art] ?? 1);
+/** Felder für „Eintrag wiederherstellen“ aus den offenen Konflikten eines Datensatzes: älteste zuerst (die jüngste Fassung eines Felds gewinnt),
+ *  ohne den Löschvermerk „weg“ und ohne unlesbare Werte. → { art, felder } */
+export function wiederherstellFelder(konflikte) {
+  const felder = {};
+  for (const z of [...konflikte].sort((a, b) => a.id - b.id)) { if (z.feld === 'weg') continue; try { felder[z.feld] = JSON.parse(z.verworfen); } catch (e) { /* unlesbar: übergehen */ } }
+  return { art: konflikte[0]?.art, felder };
+}
 /** Uneingeschränkte Sicht (Abschluss 1.6.0): Kundenlisten-Import und Klärungsliste nur ab Projektleiter ohne Freigabeliste, nicht „zugewiesen“ und
  *  nicht auf einem Gerät mit eingeschränktem Umfang – wie der Server (klaerung_schreibbar), der Klärungsfälle sonst weder schickt noch annimmt */
 export function volleSicht() {
@@ -437,6 +455,8 @@ export function mangelOrt(m) {
 }
 let TECHNIKER = [];
 export const technikerSetzen = l => { TECHNIKER = Array.isArray(l) ? l : []; };
+/** Aktive Konten aus dem Techniker-Cache für PE.meineNamen (P1.7); null, solange keiner geladen ist – dann gilt die Regel am Server. */
+export const technikerKonten = () => TECHNIKER.length ? TECHNIKER : null;
 /** Auswahl der Techniker: Konten (`konto` = Kennung) und aktive Personen ohne Konto in der Liste (`person` = Kennung); gleicher Namensschlüssel nur einmal, das Konto gewinnt. */
 export function technikerListe() {
   const l = TECHNIKER.map(t => ({ name: t.name, kuerzel: t.kuerzel || '', konto: t.id })), s = new Set(l.map(t => PE.schluessel(t.name))), kontoIds = new Set(TECHNIKER.map(t => t.id));

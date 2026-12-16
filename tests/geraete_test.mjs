@@ -49,7 +49,16 @@ t(nt.every(x => x.marke === 'Hertek' && x.kat === 'netzteil' && !x.fremd), 'Netz
 t(!G.typenFuer(K, { kat: 'netzteil', hersteller: 'KRUSE' }).length, 'Netzteile: keine unabhängigen Hersteller');
 const unbekannt = G.typenFuer(K, { kat: 'fwp', unterart: 'FAT', hersteller: 'Firma X' });
 t(unbekannt.length && unbekannt.every(x => x.fremd), 'unbekannter Hersteller: bei fwp nur die unabhängigen', unbekannt.slice(0, 2));
-t(G.typenFuer(K, { kat: 'zentrale' }).length >= 10, 'ohne Hersteller: alle Typen der Kategorie');
+// P1.10 (Liste 15.12.2026, D3): ohne Hersteller und ohne Suchtext keine Typliste (vorher alle 491 Typen)
+t(G.typenFuer(K, { kat: 'melder' }).length === 0 && G.typenFuer(K, { kat: 'zentrale' }).length === 0 && G.typenFuer(K, {}).length === 0, 'ohne Hersteller und Suchtext: keine Typen', G.typenFuer(K, { kat: 'zentrale' }).length);
+{ const s1 = G.typenFuer(K, { kat: 'sonder', suche: 'titanus' });
+  t(s1.length > 0 && s1.every(x => x.kat === 'sonder' && /titanus/i.test(x.typ + ' ' + x.bez)) && new Set(s1.map(x => x.marke)).size > 1, 'mit Suchtext ohne Hersteller: passende Typen aller Marken der Kategorie', s1.map(x => x.marke + ' ' + x.typ));
+  t(G.typenFuer(K, { kat: 'melder', suche: 'ORM' }).length === 0, 'Kategorie „melder“ gibt es in der Typliste nicht (Melder kommen aus dem Melderkatalog)');
+  const s2 = G.typenFuer(K, { kat: 'sonder', hersteller: 'Esser', suche: 'titanus' });
+  t(s2.length > 0 && s2.length < s1.length && s2.every(x => x.marke === 'Esser'), 'Hersteller und Suchtext: nur Typen der Marke, die passen', s2.map(x => x.typ));
+  t(G.typenFuer(K, { kat: 'netzteil', hersteller: 'Hertek', suche: '  ' }).length === nt.length, 'Suchtext nur aus Leerzeichen zählt nicht');
+  t(G.typenFuer(K, { kat: 'sonder', suche: '801522.10' }).some(x => x.typ === 'TITANUS PRO SENS 2 EB'), 'Suche auch über die Artikelnummer');
+  t(G.typenFuer(K, { suche: 'zz-9' }, [{ kat: 'netzteil', marke: 'Esser', typ: 'ZZ-9' }]).some(x => x.typ === 'ZZ-9' && x.eigen), 'Suche findet eigene Einträge'); }
 
 // eigene Einträge
 const eigene = [{ kat: 'netzteil', marke: 'Hertek', typ: 'XY-1' }, { kat: 'netzteil', marke: 'Esser', typ: 'ZZ-9' }, { kat: 'fwp', unterart: 'FSD', marke: 'Securiton', typ: 'FSD eigen' }];
@@ -106,6 +115,22 @@ t(rg.map(z => z[1]).join() === 'Z,FBF,So,Mod,S,N,Sonst', 'D2: Sortierung Zentral
   t(s2 && !('anz' in s2), 'leere Anzahl: Feld anz fehlt', s2);
   t(G.steuerAusGeraet({ bez: 'LÜFTUNG  ', alsSteuer: true }, V) === null && G.steuerAusGeraet({ bez: 'klappe nord', alsSteuer: true }, V) === null, 'Name schon vorhanden (Groß-/Kleinschreibung, Leerzeichen egal): keine Steuergruppe');
   t(G.steuerAusGeraet({ bez: 'X', alsSteuer: false }, V) === null && G.steuerAusGeraet({ bez: '  ', alsSteuer: true }, V) === null && G.steuerAusGeraet(null, V) === null, 'ohne Haken bzw. ohne Bezeichnung: keine Steuergruppe');
+  // P1.10 (Liste 15.12.2026, D4): Gerät merkt sich die Id seiner Steuergruppe (steuerId)
+  const r1 = G.steuerAusGeraet({ bez: 'Lüftung neu', alsSteuer: true, steuerId: 's1' }, [{ id: 's1', gruppe: 'Lüftung' }]);
+  t(r1 && r1.id === 's1' && r1.gruppe === 'Lüftung neu', 'Umbenennen: gemerkte Steuergruppe wird geändert (gleiche Id)', r1);
+  const r1a = G.steuerAusGeraet({ bez: 'Lüftung neu', alsSteuer: true, steuerId: 's1', anz: '3' }, [{ id: 's1', gruppe: 'Lüftung', art: 'Lüftung', orte: 'A' }]);
+  t(r1a && r1a.art === 'Lüftung' && r1a.orte === 'A' && r1a.anz === '3', 'Umbenennen behält die übrigen Angaben der Gruppe, Anzahl aus dem Gerät', r1a);
+  t(G.steuerAusGeraet({ bez: 'lüftung ', alsSteuer: true, steuerId: 's1' }, [{ id: 's1', gruppe: 'Lüftung' }]) === null, 'Name unverändert: nichts zu tun');
+  t(G.steuerAusGeraet({ bez: 'Klappe', alsSteuer: true, steuerId: 's1' }, [{ id: 's1', gruppe: 'Lüftung' }, { id: 's2', gruppe: 'Klappe' }]) === null, 'neuer Name gehört schon einer anderen Gruppe: keine Dublette');
+  const W = [{ id: 's1', gruppe: 'Lüftung', weg: true }];
+  t(G.steuerAusGeraet({ bez: 'Lüftung', alsSteuer: true, steuerId: 's1' }, W, { alsSteuer: true }) === null, 'gelöschte Gruppe (weg) kommt beim erneuten Speichern nicht zurück');
+  t(G.steuerAusGeraet({ bez: 'Lüftung', alsSteuer: true, steuerId: 's1' }, [], { alsSteuer: true }) === null, 'entfernte Gruppe (nicht mehr in der Liste) kommt nicht zurück');
+  const r2 = G.steuerAusGeraet({ bez: 'Lüftung', alsSteuer: true, steuerId: 's1' }, W, { alsSteuer: false });
+  t(r2 && !r2.id && r2.gruppe === 'Lüftung' && r2.art === 'Sonstiges', 'Haken erneut gesetzt: neue Gruppe (Id vergibt der Aufrufer)', r2);
+  t(G.steuerAusGeraet({ bez: 'X', alsSteuer: false, steuerId: 's1' }, [{ id: 's1', gruppe: 'Y' }]) === null, 'ohne Haken: gemerkte Gruppe bleibt unverändert');
+  // P1.11 (Review P1.10): Umbenennen mit gelöschter Anzahl übernimmt die alte Anzahl nicht
+  const r3 = G.steuerAusGeraet({ bez: 'Lüftung neu', alsSteuer: true, steuerId: 's1', anz: '' }, [{ id: 's1', gruppe: 'Lüftung', art: 'Lüftung', anz: '3', orte: 'A' }]);
+  t(r3 && r3.gruppe === 'Lüftung neu' && !('anz' in r3) && r3.orte === 'A' && r3.art === 'Lüftung', 'Umbenennen bei geleerter Anzahl: Feld anz entfällt, Übriges bleibt', r3);
   t(G.istUeGeraet({ kat: 'fwp', unterart: 'ÜE' }) && !G.istUeGeraet({ kat: 'fwp', unterart: 'FSD' }) && !G.istUeGeraet({ kat: 'modul', unterart: 'ÜE' }) && !G.istUeGeraet(null), 'ÜE-Gerät erkannt (nur fwp/ÜE)'); }
 
 // Final-Review Paket E: Inspire-Module mit mehreren Kanälen (je Kanal ein Teilnehmer) zählen einmal je Zentrale, Ring und Adresse

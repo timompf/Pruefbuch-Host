@@ -48,4 +48,13 @@ r = E({ ...SB }, { gekoppelt: true, netz: true, offen: 0, laeuft: false });
 t(r.k === 'gruen', 'Gerät gekoppelt, Netz, nichts offen → grün', r);
 r = E({ ...SB, online: false }, { gekoppelt: true, netz: true, offen: 0, laeuft: false });
 t(r.k === 'gruen', 'Gerät: Netz des Geräts zählt, nicht navigator.onLine', r);
+// Liste 15.12. (P1.5): Fehler des Geräts beim Abgleich mit dem Server (hub_fehler) färbt den Punkt rot; A1: nurLokal + Fehler bleibt grau
+r = E({ ...SB, fehler: '' }, { gekoppelt: true, netz: true, fehler: 'Server antwortet nicht' });
+t(r.k === 'rot' && /Fehler beim Abgleich/.test(r.t), 'Gerät: hub_fehler → rot', r);
+r = E({ ...SB, fehler: '' }, { gekoppelt: true, netz: true, fehler: '', offen: 0, laeuft: false });
+t(r.k === 'gruen', 'Gerät: leerer hub_fehler → grün', r);
+r = C.chipZustand({ nurLokal: true, fehler: 'x' });
+t(r.k === 'grau', 'nurLokal + Fehler → grau (A1)', r);
+r = E({ ...SB, fehler: 'x' }, { gekoppelt: false, netz: false, fehler: 'y' });
+t(r.k === 'grau', 'Gerät ohne Kopplung mit Fehler → grau', r);
 console.log(`chipstand_test: ${ok} ok, ${nok} Fehler`); process.exit(nok ? 1 : 0);

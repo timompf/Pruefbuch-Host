@@ -146,6 +146,21 @@ delete F.DBT.pruefung; delete F.DBT.einsatz;
   const m = F.kundenVertrag(); t(m.get('kA') === true && !m.has('kB') && m.get('kC') === true, 'Vertrag nur über Vertragskunden (Altdaten: Objektkunde)', [...m]);
   t(F.anlageTitel(D.anlage[0]).startsWith('A › Haus'), 'Anlagentitel mit Vertragskunde');
   D.kunde = altK; D.objekt = altO; D.anlage = altA; if (altAu) D.auftrag = altAu; else delete D.auftrag; }
+// Löschrecht wie am Server (P1.2): F.LOESCHEN gleicht LOESCHEN = {…} in server.py; darfLoeschen(art) für den Knopf „Eintrag wiederherstellen“
+{ const srv = fs.readFileSync(BASIS + '/server.py', 'utf8').match(/^LOESCHEN = \{([\s\S]*?)\}/m);
+  const L = {}; for (const m of (srv ? srv[1] : '').matchAll(/"(\w+)":\s*(\d+)/g)) L[m[1]] = +m[2];
+  t(srv && F.LOESCHEN && JSON.stringify(Object.entries(F.LOESCHEN).sort()) === JSON.stringify(Object.entries(L).sort()), 'F.LOESCHEN gleicht LOESCHEN in server.py', [F.LOESCHEN, L]);
+  const alt = F.S.benutzer;
+  F.S.benutzer = { rolle: 'Techniker' };
+  t(F.darfLoeschen('mangel') === false && F.darfLoeschen('pruefung') === false && F.darfLoeschen('buchung') === true && F.darfLoeschen('notiz') === true, 'Techniker: Mangel/Prüfung nicht, Buchung und Art ohne Eintrag (Stufe 1) ja');
+  F.S.benutzer = { rolle: 'Projektleiter' };
+  t(F.darfLoeschen('mangel') === true && F.darfLoeschen('person') === false && F.darfLoeschen('einstellung') === false, 'Projektleiter: Mangel ja, Person/Einstellung nicht');
+  F.S.benutzer = alt;
+  // Felder für „Eintrag wiederherstellen“ aus den Konflikten eines Datensatzes: älteste zuerst (jüngste gewinnt), ohne „weg“
+  const K = [{ id: 7, art: 'mangel', feld: 'text', verworfen: '"neu"' }, { id: 3, art: 'mangel', feld: 'text', verworfen: '"alt"' }, { id: 5, art: 'mangel', feld: 'weg', verworfen: 'true' }, { id: 4, art: 'mangel', feld: 'x', verworfen: '{kaputt' }];
+  const W = F.wiederherstellFelder(K);
+  t(W.art === 'mangel' && JSON.stringify(W.felder) === '{"text":"neu"}', 'wiederherstellFelder: jüngste Fassung, ohne weg und Unlesbares', W);
+  t(Object.keys(F.wiederherstellFelder([{ id: 1, art: 'mangel', feld: 'weg', verworfen: 'true' }]).felder).length === 0, 'wiederherstellFelder: nur weg → keine Felder'); }
 console.log(`Fachlogik: ${ok} bestanden, ${nok} fehlgeschlagen`);
 fs.unlinkSync(MOD);
 process.exit(nok ? 1 : 0);

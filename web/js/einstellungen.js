@@ -130,7 +130,7 @@ async function technikerAnsicht(c) {
     <p class="mut">Hier stehen alle Namen, die als Techniker in Anlagen, Terminen, Aufträgen, Prüfungen, Buchungen und Einsätzen vorkommen, sowie die Konten. Namen, die vermutlich dieselbe Person sind, tragen eine Marke. Zum Zusammenführen die Zeilen ankreuzen und „Ausgewählte zusammenführen“ wählen: Alle alten Schreibweisen werden in den Datensätzen durch den Namen der Zielperson ersetzt und bleiben als Schreibweisen der Person erhalten.</p>${off}
     <table class="liste k-techniker"><thead><tr><th></th><th>Name</th><th>Kürzel</th><th>Konto</th><th>Status</th><th>Vorkommen</th><th></th></tr></thead><tbody>
     ${PE_LISTE.map((e, i) => `<tr data-i="${i}" class="${e.person && e.person.aktiv === false ? 'erledigt' : ''}"><td><input type="checkbox" data-pe="${i}" aria-label="${esc(e.name)} auswählen"></td>
-      <td>${esc(e.name)}${e.vorschlag ? ' <span class="marke gelb" title="Gleicher Name in anderer Schreibweise">vermutlich dieselbe Person</span>' : ''}${e.person?.aliase?.length ? `<br><small class="mut">auch: ${esc(e.person.aliase.join(', '))}</small>` : ''}</td>
+      <td>${esc(e.name)}${e.vorschlag ? ' <span class="marke gelb" title="Gleicher Name in anderer Schreibweise">vermutlich dieselbe Person</span>' : ''}${e.konto && e.konto.aktiv !== false && !e.konto.antrag && PE.namenMehrdeutig(e.konto, liste('person'), PE_KONTEN) ? ' <span class="marke rot pe-mehrdeutig" title="Ein anderes Konto oder eine Person eines anderen Kontos hat denselben Namen – „nur zugewiesene Anlagen“ erkennt dieses Konto erst über eine zugeordnete Person">⚠ Name mehrdeutig – bitte eine Person zuordnen</span>' : ''}${e.person?.aliase?.length ? `<br><small class="mut">auch: ${esc(e.person.aliase.join(', '))}</small>` : ''}</td>
       <td>${esc(e.person?.kuerzel || e.konto?.kuerzel || '')}</td><td>${e.konto ? esc(e.konto.name) + (e.konto.aktiv === false ? ' (gesperrt)' : '') : e.person?.konto ? '<span class="mut">unbekanntes Konto</span>' : ''}</td><td>${e.person ? (e.person.aktiv === false ? 'inaktiv' : 'aktiv') : e.konto ? 'nur Konto' : 'nur Name in Daten'}</td><td><small>${esc(peZaehlText(e.zaehler))}</small></td>
       <td><button class="b mini" data-a="peBearb" data-i="${i}">Bearbeiten</button>${e.konto ? ` <button class="b mini" data-a="peKonto" data-i="${i}">Konto</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="7" class="mut">Noch keine Techniker.</td></tr>'}</tbody></table>`;
 }
@@ -514,10 +514,14 @@ async function server(c) {
 /** Gleichzeitige Änderungen (seit 1.5.4 unter Abgleich) */
 async function konflikte(c) {
   let k; try { k = await api('konflikte'); } catch (e) { c.innerHTML = ''; return; }
-  c.innerHTML = `<h3>Gleichzeitige Änderungen (${k.liste.length})</h3><p class="mut">Haben zwei Geräte dasselbe Feld geändert, gilt die spätere Änderung. Der verworfene Wert steht hier und lässt sich übernehmen.</p>
+  // Zu einem inzwischen gelöschten Datensatz (z.weg, P1.2): „Eintrag wiederherstellen“ statt „Verworfenen übernehmen“, nur mit Löschrecht für die Art
+  const knopf = z => z.weg ? (F.darfLoeschen(z.art) ? `<button class="b mini" data-a="kfWiederherstellen" data-ds="${esc(z.datensatz)}">Eintrag wiederherstellen</button> ` : '<span class="mut klein">gelöscht</span> ')
+    : `<button class="b mini" data-a="kfUebernehmen" data-z='${esc(JSON.stringify(z))}'>Verworfenen übernehmen</button> `;
+  c.innerHTML = `<h3>Gleichzeitige Änderungen (${k.liste.length})</h3><p class="mut">Haben zwei Geräte dasselbe Feld geändert, gilt die spätere Änderung. Der verworfene Wert steht hier und lässt sich übernehmen.
+    Änderungen an einem inzwischen gelöschten Eintrag stehen ebenfalls hier; wer löschen darf, kann den Eintrag damit wiederherstellen.</p>
     <table class="liste eng"><thead><tr><th>Zeit</th><th>Datensatz</th><th>Feld</th><th>Verworfen</th><th>Behalten</th><th></th></tr></thead><tbody>
-    ${k.liste.map(z => `<tr><td>${de(z.zeit)}</td><td>${esc(z.art)} ${esc(titelVon(z))}</td><td>${esc(z.feld)}</td><td><small>${esc(String(z.verworfen).slice(0, 120))}</small></td><td><small>${esc(String(z.behalten).slice(0, 120))}</small></td>
-    <td><button class="b mini" data-a="kfUebernehmen" data-z='${esc(JSON.stringify(z))}'>Verworfenen übernehmen</button> <button class="b mini" data-a="kfErledigt" data-id="${z.id}">Erledigt</button></td></tr>`).join('')}</tbody></table>`;
+    ${k.liste.map(z => `<tr data-kf="${z.id}"><td>${de(z.zeit)}</td><td>${esc(z.art)} ${esc(titelVon(z))}</td><td>${esc(z.feld)}</td><td><small>${esc(String(z.verworfen).slice(0, 120))}</small></td><td><small>${esc(String(z.behalten).slice(0, 120))}</small></td>
+    <td>${knopf(z)}<button class="b mini" data-a="kfErledigt" data-id="${z.id}">Erledigt</button></td></tr>`).join('')}</tbody></table>`;
 }
 const geraeteTabelle = (L, admin) => `<table class="liste eng"><thead><tr>${admin ? '<th>Benutzer</th>' : ''}<th>Gerät</th><th>Angemeldet seit</th><th>Zuletzt</th><th></th></tr></thead><tbody>${L.map(g => `<tr><td>${admin ? esc(g.name) + '</td><td>' : ''}${esc(g.geraet || 'Gerät')}${g.dieses ? ' <span class="marke blau">dieses Gerät</span>' : ''}</td><td>${de(g.angelegt)}</td><td>${de(g.zuletzt)}</td>
   <td class="aktionen">${g.loeschen ? '<span class="marke rot">wird gelöscht</span>' : `${g.dieses ? '' : `<button class="b mini" data-a="gtAbmelden" data-k="${esc(g.k)}">Abmelden</button>`}${admin && !g.dieses ? ` <button class="b mini gefahr" data-a="gtFernLoeschen" data-k="${esc(g.k)}">Daten löschen</button>` : ''}`}</td></tr>`).join('')}</tbody></table>`;
@@ -527,6 +531,20 @@ function titelVon(z) { const r = hol(z.datensatz); if (!r) return ''; if (z.art 
 A.svSichern = async () => { try { const r = await api('sicherung', { methode: 'POST' }); toast('Sicherung erstellt: ' + r.datei); UI.neuZeichnen(); } catch (e) { toast(e.message, 'fehler'); } };
 A.svExport = async () => { try { const r = await api('export'); herunterladen(`servicebuch-export-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(r)); } catch (e) { toast(e.message, 'fehler'); } };
 A.kfErledigt = async el => { await api('konflikte/' + el.dataset.id, { methode: 'POST' }); UI.neuZeichnen(); };
+/** Gelöschten Eintrag mit allen aufgehobenen Feldern seiner offenen Konflikte wiederherstellen (P1.2); der Server verlangt das Löschrecht */
+A.kfWiederherstellen = async el => {
+  const ds = el.dataset.ds;
+  let k; try { k = await api('konflikte'); } catch (e) { toast(e.message, 'fehler'); return; }
+  const L = k.liste.filter(z => z.datensatz === ds);
+  if (!L.length) { UI.neuZeichnen(); return; }
+  const { felder } = F.wiederherstellFelder(L);
+  // ohne aufgehobenes Feld (nur der Löschvermerk) gäbe es nichts zu senden: der Eintrag wäre nur hier sichtbar und käme am Server nie zurück
+  if (!Object.keys(felder).length) { toast('Zu diesem Eintrag ist kein Feld aufgehoben – er lässt sich hier nicht wiederherstellen.', 'fehler'); return; }
+  if (!await frage('Eintrag wiederherstellen', `Den gelöschten Eintrag (${L[0].art}) mit ${mehrzahl(Object.keys(felder).length, 'aufgehobenem Feld', 'aufgehobenen Feldern')} wiederherstellen?`, 'Wiederherstellen')) return;
+  SP.wiederherstellen(L[0].art, ds, felder);
+  for (const z of L) await api('konflikte/' + z.id, { methode: 'POST' });
+  toast('Wiederhergestellt.'); UI.neuZeichnen();
+};
 A.kfUebernehmen = async el => {
   const z = JSON.parse(el.dataset.z), r = hol(z.datensatz);
   if (!r) { toast('Der Datensatz ist nicht mehr vorhanden.', 'fehler'); return; }

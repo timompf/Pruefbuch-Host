@@ -101,7 +101,8 @@ const d2 = { ...daten, auftrag: [...daten.auftrag, { id: 'u9', nummer: 'A-9', ti
 const r2 = M.meineDaten({ ...eing, daten: d2, auftragFertig: a => a.status === 'Erledigt' || a.status === 'Abgeschlossen' });
 const alle2 = JSON.stringify([r2.auftraege, r2.dringend, r2.vorgaenge.filter(v => v.art === 'auftrag')]);
 t(!alle2.includes('"u9"') && !alle2.includes('"u4"'), 'auftragFertig-Parameter: Erledigt erscheint nirgends', alle2);
-t(JSON.stringify(M.meineDaten(eing).auftraege.map(a => a.id)) === JSON.stringify(M.meineDaten({ ...eing, daten: d2 }).auftraege.map(a => a.id).filter(i => i !== 'u9' && i !== 'u11')) || M.meineDaten({ ...eing, daten: d2 }).auftraege.some(a => a.id === 'u9'), 'Standard ohne Parameter: „Erledigt“ bleibt offen');
+t(M.meineDaten({ ...eing, daten: d2 }).auftraege.some(a => a.id === 'u9'), 'Standard ohne Parameter: „Erledigt“ bleibt offen (erscheint)');
+t(JSON.stringify(M.meineDaten(eing).auftraege.map(a => a.id)) === JSON.stringify(M.meineDaten({ ...eing, daten: d2 }).auftraege.map(a => a.id).filter(i => i !== 'u9' && i !== 'u11')), 'Standard ohne Parameter: übrige Aufträge unverändert (ohne u9, u11)');
 t(!r2.auftraege.some(a => a.id === 'u10') && !r2.dringend.some(x => x.id === 'u10') && !r2.vorgaenge.some(v => v.art === 'auftrag' && v.id === 'u10'), 'Intern: nicht in Aufträge, Dringend, Auftrags-Vorgängen');
 t(r2.vorgaenge.some(v => v.art === 'einsatz' && v.id === 'e9'), 'Intern: Einsatz bleibt Vorgang');
 t(r2.auftraege.some(a => a.id === 'u11') && r2.vorgaenge.some(v => v.art === 'auftrag' && v.id === 'u11'), 'Abgeschlossene eigene Phase macht fremden offenen Auftrag zu meinem (gewollt)');
@@ -117,4 +118,8 @@ t(ids(F(V4, { suche: 'hauptstraße' })).includes('p1') && ids(F(V4, { suche: 'ha
 // leere Eingabe
 const leer = M.meineDaten({ daten: {}, istMein, heute, faellig: () => null, kundeVon: () => null });
 t(leer.termine.length === 0 && leer.dringend.length === 0 && leer.vorgaenge.length === 0 && leer.kunden.length === 0 && leer.wartungen.length === 0 && leer.auftraege.length === 0, 'Leere Daten: kein Absturz', leer);
+t(M.istDringend({ prioritaet: 'Hoch' }, '2026-12-15') && M.istDringend({ frist: '2026-12-22' }, '2026-12-15') && M.istDringend({ frist: '2026-12-01' }, '2026-12-15') && !M.istDringend({ frist: '2026-12-23' }, '2026-12-15') && !M.istDringend({ prioritaet: 'Mittel' }, '2026-12-15') && !M.istDringend(null, '2026-12-15'), 'istDringend: Hoch, Frist <= 7 Tage, überfällig; sonst nicht');
+{ const dw = { ...daten, auftrag: [{ id: 'uw', nummer: 'A-W', titel: 'Gelöscht', techniker: 'Hans Müller', vo_a: { datum: '2026-12-10', von: '08:00', bis: '09:00', techniker: 'Hans Müller', weg: true } }, { id: 'ul', nummer: 'A-L', titel: 'Läuft', techniker: 'Hans Müller', vo_a: { datum: '2026-12-10', von: '08:00', bis: '', techniker: 'Hans Müller' } }], pruefung: [], einsatz: [] };
+  const sw = id => M.meineDaten({ ...eing, daten: dw }).vorgaenge.find(x => x.id === id)?.stand;
+  t(sw('uw') === 'offen' && sw('ul') === 'laufend', 'Stand Auftrag: nur gelöschte Einträge (weg) → offen', [sw('uw'), sw('ul')]); }
 console.log(`meinliste_test: ${ok} ok, ${nok} Fehler`); process.exit(nok ? 1 : 0);

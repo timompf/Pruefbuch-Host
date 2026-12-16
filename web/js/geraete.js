@@ -17,16 +17,22 @@ const passt = (t, kat, unterart) => (!kat || t.kat === kat) && (!unterart || t.u
 
 /** Typen zur Auswahl: erst die der Marke, bei Feuerwehrperipherie (fwp) danach die der unabhängigen Hersteller (fremd: true),
  *  zuletzt passende eigene Einträge (eigen: true; ein eigener Typ, der schon eingebaut ist, erscheint nicht doppelt).
- *  Ohne Hersteller: alle Typen der Kategorie. Die eingebaute Liste wird nicht verändert. */
-export function typenFuer(katalog, { kat = '', unterart = '', hersteller = '' } = {}, eigene = []) {
-  const T = (katalog?.typen || []).filter(t => passt(t, kat, unterart)), U = new Set((katalog?.unabhaengig || []).map(k));
-  const m = markeVon(hersteller, katalog), alle = !m;
+ *  Liste vom 15.12.2026 (P1.5, D3): ohne Hersteller und ohne Suchtext keine Typen (vorher alle 491). Mit Suchtext (Teil von Typ, Bezeichnung,
+ *  Artikelnummer oder Marke, Groß-/Kleinschreibung egal) nur passende Typen – ohne bekannte Marke aus allen Marken der Kategorie.
+ *  Die eingebaute Liste wird nicht verändert. */
+export function typenFuer(katalog, { kat = '', unterart = '', hersteller = '', suche = '' } = {}, eigene = []) {
+  const q = k(suche), m = markeVon(hersteller, katalog);
+  if (!m && !q) return [];
+  const trifft = t => !q || [t.typ, t.bez, t.artnr, t.marke].some(x => k(x).includes(q));
+  const T = (katalog?.typen || []).filter(t => passt(t, kat, unterart) && trifft(t)), U = new Set((katalog?.unabhaengig || []).map(k));
+  const bekannt = !!m && (Object.keys(katalog?.marken || {}).includes(m) || U.has(k(m)));
+  const alle = !m || (q && !bekannt);   // Suchtext ohne (bekannte) Marke: alle Marken
   const eigenM = t => markeVon(t.marke, katalog);
   const r = alle ? T.map(t => ({ ...t })) : T.filter(t => t.marke === m).map(t => ({ ...t }));
   if (!alle && kat === 'fwp') for (const t of T) if (U.has(k(t.marke)) && t.marke !== m) r.push({ ...t, fremd: true });
   const da = new Set(r.map(t => k(t.marke) + '|' + k(t.typ)));
   for (const e of Array.isArray(eigene) ? eigene : []) {
-    if (!e || !e.typ || !passt(e, kat, unterart)) continue;
+    if (!e || !e.typ || !passt(e, kat, unterart) || !trifft({ ...e, marke: eigenM(e) })) continue;
     const em = eigenM(e), fremd = !alle && em !== m && kat === 'fwp' && U.has(k(em));
     if (!alle && em !== m && !fremd) continue;
     const s = k(em) + '|' + k(e.typ); if (da.has(s)) continue; da.add(s);
@@ -88,12 +94,23 @@ export const geraetelisteZeilen = liste => (liste || []).filter(Boolean).map(g =
 const schl = s => String(s ?? '').trim().toLowerCase();
 /** Steuergruppe zu einem Gerät mit Haken „als Steuergruppe anlegen“: { gruppe: Bezeichnung, art: 'Sonstiges', anz? } (anz nur, wenn angegeben);
  *  null ohne Haken, ohne Bezeichnung oder wenn es die Steuergruppe in vorhandene (Bestand und Entwurf) schon gibt – Groß-/Kleinschreibung
- *  und Leerzeichen am Rand egal. Die Kennung vergibt der Aufrufer. */
-export function steuerAusGeraet(g, vorhandene = []) {
+ *  und Leerzeichen am Rand egal. Die Kennung vergibt der Aufrufer und merkt sie am Gerät (steuerId).
+ *  Liste vom 15.12.2026 (P1.5, D4): Hat das Gerät eine steuerId und gibt es den Eintrag (nicht weg), wird er umbenannt
+ *  → { ...Eintrag, id, gruppe, anz? } (null, wenn der Name gleich bleibt oder einer anderen Gruppe gehört). Ist er gelöscht (weg oder nicht mehr
+ *  in vorhandene), entsteht nur dann eine neue Gruppe, wenn der Haken neu gesetzt wurde (vorher: Gerät vor der Änderung ohne alsSteuer). */
+export function steuerAusGeraet(g, vorhandene = [], vorher = null) {
   const n = String(g?.bez ?? '').trim();
-  if (!g || !g.alsSteuer || !n || (vorhandene || []).some(x => x && schl(x.gruppe) === schl(n))) return null;
-  const anz = String(g.anz ?? '').trim();
-  return { gruppe: n, art: 'Sonstiges', ...(anz ? { anz: g.anz } : {}) };
+  if (!g || !g.alsSteuer || !n) return null;
+  const V = (vorhandene || []).filter(Boolean), anz = String(g.anz ?? '').trim(), mitAnz = anz ? { anz: g.anz } : {};
+  const sid = String(g.steuerId ?? '').trim(), eig = sid ? V.find(x => String(x.id) === sid) : null, lebt = x => x && !x.weg;
+  if (lebt(eig)) {
+    if (schl(eig.gruppe) === schl(n) || V.some(x => lebt(x) && x !== eig && schl(x.gruppe) === schl(n))) return null;
+    const { weg, entwurf, bestand, anz: _anz, ...rest } = eig;   // P1.11: geleerte Anzahl am Gerät → anz entfällt auch an der Gruppe
+    return { ...rest, id: eig.id, gruppe: n, ...mitAnz };
+  }
+  if (sid && vorher?.alsSteuer) return null;   // gemerkte Gruppe gelöscht: kommt erst bei erneutem Setzen des Hakens wieder
+  if (V.some(x => lebt(x) && schl(x.gruppe) === schl(n))) return null;
+  return { gruppe: n, art: 'Sonstiges', ...mitAnz };
 }
 /** Gerät der Feuerwehrperipherie mit Unterart ÜE (setzt bei der BMA a.ue = true) */
 export const istUeGeraet = g => !!g && g.kat === 'fwp' && ['ÜE', 'UE'].includes(String(g.unterart ?? '').trim());

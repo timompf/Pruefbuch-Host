@@ -7,6 +7,9 @@ const B = await import(pathToFileURL(BASIS + '/web/js/blockschaltbild.js').href)
 let ok = 0, nok = 0; const t = (b, n, x) => { if (b) ok++; else { nok++; console.log('FEHLER', n, x === undefined ? '' : JSON.stringify(x).slice(0, 600)); } };
 const T = (pos, x = {}) => ({ zentrale: '1', ring: '1', pos, adresse: String(pos), rolle: 'melder', typ: 'ORM', mg: 1, nr: pos, topologieSicher: true, ...x });
 const A = { hersteller: 'Hekatron', modell: 'Integral' };
+// P1.10 (Liste 15.12.2026, D4): ohne o.fwp keine Vorgabekette mehr – diese Zeichentests übergeben sie als erfasste Geräte (wie früher ohne o.fwp)
+const KETTE = [{ kat: 'fwp', unterart: 'FIBS' }, { kat: 'fwp', unterart: 'ÜE' }, { kat: 'fwp', unterart: 'SDA' }, { kat: 'fwp', unterart: 'FSD' }, { kat: 'fwp', unterart: 'FSD-Heizung' }, { kat: 'fwp', unterart: 'FSE' }, { kat: 'signalgeber', bez: 'Feuerwehr-Blitzleuchte' }];
+const bildK = (a, T, o = {}) => B.bildAusAnlage(a, T, { fwp: KETTE, ...o });
 const allg = b => B.blaetter(b).filter(x => x.art === 'allgemein');
 const sauber = (b, name) => { const BL = allg(b), K = BL.flatMap((x, i) => [...x.konflikte.kreuzungen.map(k => [`Blatt ${i + 1}`, 'Kreuzung', k]), ...x.konflikte.schriften.map(k => [`Blatt ${i + 1}`, 'Schrift', k])]); t(K.length === 0, `${name}: keine Kreuzung, keine überlappende Schrift`, K.slice(0, 4)); return BL; };
 const kante = (b, von, nach) => b.kanten.filter(k => !k.ring && ((k.von === von && k.nach === nach) || (k.von === nach && k.nach === von)));
@@ -21,8 +24,8 @@ const kante = (b, von, nach) => b.kanten.filter(k => !k.ring && ((k.von === von 
   t(y.kreuzungen.length === 0 && y.schriften.length === 0, 'Prüfer: gemeinsamer Strang und Beschriftung über der eigenen Leitung sind in Ordnung', y);
 }
 // Vorgabe und Optionen
-sauber(B.bildAusAnlage(A, [T(1), T(2)], {}), 'Vorgabe (FIBS als Gruppe)');
-sauber(B.bildAusAnlage(A, [T(1), T(2)], { fibs: 'einzeln', cat7: true, pa: true }), 'FIBS einzeln, Netzwerk, Potentialausgleich');
+sauber(bildK(A, [T(1), T(2)], {}), 'Vorgabe (FIBS als Gruppe)');
+sauber(bildK(A, [T(1), T(2)], { fibs: 'einzeln', cat7: true, pa: true }), 'FIBS einzeln, Netzwerk, Potentialausgleich');
 // Liste vom 14.12.2026 (D4): nur erfasste Feuerwehrperipherie, auch ohne Adapter bzw. ganz ohne Peripherie sauber gezeichnet
 { const fw = u => ({ kat: 'fwp', unterart: u, bez: u });
   sauber(B.bildAusAnlage(A, [T(1), T(2)], { fwp: [fw('FSD'), fw('SDA')] }), 'nur FSD und Adapter');
@@ -31,17 +34,17 @@ sauber(B.bildAusAnlage(A, [T(1), T(2)], { fibs: 'einzeln', cat7: true, pa: true 
   const L0 = sauber(B.bildAusAnlage(A, [T(1), T(2)], { fwp: [], pa: true }), 'ohne Feuerwehrperipherie'); t(L0.length === 1 && L0[0].svg.includes('BMZ 1'), 'ohne Feuerwehrperipherie: Blatt Allgemein mit Zentrale'); }
 // Foto „Blockschaltbild – Leitungen“: zweites Kabel von der Unterverteilung zur FSD-Heizung
 {
-  const b = B.kabelNeu(B.bildAusAnlage(A, [T(1)], {}), { von: 'NETZ', nach: 'FSDH', kabel: 'NYM-J 3×1,5', text: '' }), BL = sauber(b, 'zweites Kabel Unterverteilung → FSD-Heizung'), k = kante(b, 'NETZ', 'FSDH')[0];
+  const b = B.kabelNeu(bildK(A, [T(1)], {}), { von: 'NETZ', nach: 'FSDH', kabel: 'NYM-J 3×1,5', text: '' }), BL = sauber(b, 'zweites Kabel Unterverteilung → FSD-Heizung'), k = kante(b, 'NETZ', 'FSDH')[0];
   const g = BL[0].svg.match(new RegExp(`<g class="kante stich" data-id="${k.id}"[\\s\\S]*?</g>`));
   t(!!g && g[0].includes('NYM-J 3×1,5') && g[0].includes('Unterverteilung') && (g[0].match(/ d="M[^"]+"/g) || []).every(d => !/V/.test(d)), 'Abkürzung an der FSD-Heizung: kurzer Pfeil mit Kabel und „Unterverteilung“ statt einer geführten Leitung', g && g[0].slice(0, 300));
   t(BL[0].svg.split(`data-id="${k.id}"`).length === 2, 'die Abkürzung steht nur am Gerät (die Unterverteilung ist nicht näher bestimmt)');
-  const c = B.kabelNeu(B.kabelNeu(B.bildAusAnlage(A, [T(1)], { cat7: true, pa: true }), { von: 'FSDH', nach: 'PA', kabel: 'NYM-J 1×6' }), { von: 'NETZWERK', nach: 'UE', kabel: 'Cat. 7' });
+  const c = B.kabelNeu(B.kabelNeu(bildK(A, [T(1)], { cat7: true, pa: true }), { von: 'FSDH', nach: 'PA', kabel: 'NYM-J 1×6' }), { von: 'NETZWERK', nach: 'UE', kabel: 'Cat. 7' });
   const CL = sauber(c, 'Potentialausgleich und Netzwerk an weiteren Geräten');
   t(CL[0].svg.includes('Potentialausgleich') && (CL[0].svg.match(/class="kante stich"/g) || []).length === 2, 'auch Potentialausgleich und Netzwerk werden am Gerät abgekürzt', (CL[0].svg.match(/class="kante stich"/g) || []).length);
 }
 // Zwei Zentralen, zwei Verbindungen (Foto: Beschriftungen lagen übereinander)
 {
-  let b = B.bildAusAnlage(A, [T(1), T(1, { zentrale: '2', ring: '1', mg: 2 })], { cat7: true });
+  let b = bildK(A, [T(1), T(1, { zentrale: '2', ring: '1', mg: 2 })], { cat7: true });
   const Z = b.knoten.filter(k => k.rolle === 'zentrale').map(k => k.id);
   b = B.kabelNeu(B.kabelNeu(b, { von: Z[0], nach: Z[1], kabel: 'J-Y(St)Y 4×2×0,8' }), { von: Z[0], nach: Z[1], kabel: 'JE-H(St)H 2×2×0,8 E30' });
   b.kanten.at(-1).farbe = 'rot';
@@ -50,7 +53,7 @@ sauber(B.bildAusAnlage(A, [T(1), T(2)], { fibs: 'einzeln', cat7: true, pa: true 
 }
 // Zentralen auf verschiedenen Blättern: Verweise stehen in eigenen Zeilen, nicht auf den Leitungen der Geräte (Foto 2)
 {
-  let b = B.bildAusAnlage(A, [T(1), T(1, { zentrale: '2', ring: '1', mg: 2 })], { cat7: true, pa: true });
+  let b = bildK(A, [T(1), T(1, { zentrale: '2', ring: '1', mg: 2 })], { cat7: true, pa: true });
   for (let i = 0; i < 16; i++) b = B.geraetHinzu(b, { name: 'Zusatz ' + (i + 1), typ: 'Z' + i });
   const Z = b.knoten.filter(k => k.rolle === 'zentrale').map(k => k.id);
   b = B.kabelNeu(B.kabelNeu(b, { von: Z[0], nach: Z[1], kabel: 'J-Y(St)Y 4×2×0,8' }), { von: Z[0], nach: Z[1], kabel: 'JE-H(St)H 2×2×0,8 E30' });
@@ -59,13 +62,13 @@ sauber(B.bildAusAnlage(A, [T(1), T(2)], { fibs: 'einzeln', cat7: true, pa: true 
 }
 // mehrere Kabel zu einem eingerückten Gerät, Geschwister darunter
 {
-  let b = B.bildAusAnlage(A, [T(1)], {}); const k = kante(b, 'SDA', 'FSD')[0];
+  let b = bildK(A, [T(1)], {}); const k = kante(b, 'SDA', 'FSD')[0];
   b = B.kabelHinzu(B.kabelHinzu(b, k.id), k.id); b = B.kanteSetzen(b, kante(b, 'SDA', 'FSD')[1].id, { text: 'Sabotage' }); b = B.kanteSetzen(b, kante(b, 'FSDH', 'SDA')[0].id, { text: 'Heizung, eigene Sicherung' });
   sauber(b, 'drei Kabel SDA → FSD, Kommentare');
 }
 // Querverbindungen zwischen eingezeichneten Geräten: geführt, wenn nichts gekreuzt wird – sonst an beiden Geräten abgekürzt
 {
-  const b0 = B.bildAusAnlage(A, [T(1)], { fibs: 'einzeln' });
+  const b0 = bildK(A, [T(1)], { fibs: 'einzeln' });
   const nah = B.kabelNeu(b0, { von: 'FSE', nach: 'FBL', kabel: 'J-Y(St)Y 2×2×0,8', text: 'Abhängigkeit' }), NL = sauber(nah, 'Querverbindung benachbarter Geräte'), kn = kante(nah, 'FSE', 'FBL')[0];
   t(new RegExp(`<g class="kante" data-id="${kn.id}"`).test(NL[0].svg) && /V/.test(NL[0].svg.match(new RegExp(`data-id="${kn.id}"[\\s\\S]*?class="sicht" d="([^"]+)"`))[1]), 'benachbarte Geräte: Leitung wird geführt');
   const fern = B.kabelNeu(b0, { von: 'FAT', nach: 'FBL', kabel: 'J-Y(St)Y 2×2×0,8' }), FL = sauber(fern, 'Querverbindung über andere Geräte hinweg'), kf = kante(fern, 'FAT', 'FBL')[0];
@@ -75,19 +78,19 @@ sauber(B.bildAusAnlage(A, [T(1), T(2)], { fibs: 'einzeln', cat7: true, pa: true 
 }
 // Module mit Ein-/Ausgängen und Abkürzung am selben Gerät
 {
-  let b = B.modulHinzu(B.bildAusAnlage(A, [T(1)], {}), { name: 'Koppler Lüftung', eingaenge: ['Störung'], ausgaenge: ['Lüftung AUS', 'Klappe ZU'] });
+  let b = B.modulHinzu(bildK(A, [T(1)], {}), { name: 'Koppler Lüftung', eingaenge: ['Störung'], ausgaenge: ['Lüftung AUS', 'Klappe ZU'] });
   const m = b.knoten.find(k => k.name === 'Koppler Lüftung');
   sauber(B.kabelNeu(b, { von: 'NETZ', nach: m.id, kabel: 'NYM-J 3×1,5' }), 'Modul mit Ein-/Ausgängen und abgekürztem Kabel');
 }
 // Ringblätter: Regel gilt auch dort
 {
   const TN = []; for (let i = 1; i <= 40; i++) TN.push(T(i, { nr: ((i - 1) % 20) + 1, mg: 1 + Math.floor((i - 1) / 20) }));
-  const BL = B.blaetter(B.bildAusAnlage(A, TN, {})).filter(x => x.art === 'ring'), K = BL.flatMap(x => [...x.konflikte.kreuzungen, ...x.konflikte.schriften]);
+  const BL = B.blaetter(bildK(A, TN, {})).filter(x => x.art === 'ring'), K = BL.flatMap(x => [...x.konflikte.kreuzungen, ...x.konflikte.schriften]);
   t(K.length === 0, 'Ringblatt mit 40 Teilnehmern: keine Kreuzung, keine überlappende Schrift', K.slice(0, 4));
 }
 // Liste 13.12.2026 (C5) – Kabelbeschriftung am Ring nur am Anfang eines Abschnitts mit gleichem Kabel, auch über einen Umbruch der Reihe hinweg
 {
-  const b = B.bildAusAnlage(A, Array.from({ length: 30 }, (_, i) => T(i + 1)), {}), rid = b.ringe[0].id, TN = b.ringe[0].teilnehmer;
+  const b = bildK(A, Array.from({ length: 30 }, (_, i) => T(i + 1)), {}), rid = b.ringe[0].id, TN = b.ringe[0].teilnehmer;
   const E = b.kanten.filter(k => k.ring === rid), zu = id => E.find(k => k.nach === id && !k.rueck);
   const Z = B.kabelZeigen(b, rid);
   t(Z.size === 1 && Z.has(zu(TN[0]).id), 'gleicher Kabeltyp im ganzen Ring: Beschriftung nur an der ersten Verbindung', [...Z]);

@@ -71,10 +71,22 @@ try:
     pruefe(code(st, x) == 403, "unsichtbarer Auftrag: vo_ schreiben verboten (403)", (st, x))
     schlecht = [({"vo_x": "07:30"}, "vo_ keine Zuordnung"), ({"vo_x": dict(VO, datum="14.12.2026")}, "Datum falsch"), ({"vo_x": dict(VO, von="7:30")}, "Beginn falsch"),
                 ({"vo_x": dict(VO, bis="25:00")}, "Ende falsch"), ({"vo_x": dict(VO, techniker=5)}, "Techniker keine Zeichenkette"), ({"vo_x": dict(VO, techniker="x" * 81)}, "Techniker zu lang"),
-                ({"vo_x": dict(VO, von="")}, "Beginn leer"), ({"vo_x": dict(VO, mehr="x")}, "unbekannter Schlüssel"), ({"pausiert": "ja"}, "pausiert kein bool")]
+                ({"vo_x": dict(VO, von="")}, "Beginn leer"), ({"vo_x": dict(VO, mehr="x")}, "unbekannter Schlüssel"), ({"pausiert": "ja"}, "pausiert kein bool"),
+                ({"vo_x": dict(VO, weg="ja")}, "weg kein bool"), ({"vo_x": dict(VO, weg=1)}, "weg = 1 statt true"), ({"vo_x": dict(VO, weg=False)}, "weg = false"),
+                ({"vo_x": {"weg": "true"}}, "nur weg als Zeichenkette"), ({"vo_x": dict(VO, weg=True, datum="gestern")}, "gelöscht, aber Datum falsch"),
+                ({"vo_x": {"weg": True, "mehr": 1}}, "gelöscht mit unbekanntem Schlüssel")]
     for f, t in schlecht:
         st, x = aend(U.tok["tom"], U, {"id": "au2", "art": "auftrag", "basis": 999, "felder": f})
         pruefe(code(st, x) == 400, "abgelehnt (400): " + t, (st, x))
+    # ---- Zeit löschen (P1.9, Dialog ✎ „Eintrag löschen“): vo_<id> mit weg: true wird übernommen, auch ohne weitere Felder
+    st, x = aend(U.tok["tom"], U, {"id": "au1", "art": "auftrag", "basis": 999, "felder": {"vo_t1": dict(VO, bis="16:00", weg=True)}})
+    pruefe(code(st, x) == 200, "Zeit löschen: vollständiger Eintrag mit weg: true angenommen", (st, x))
+    st, x = aend(U.tok["tom"], U, {"id": "au1", "art": "auftrag", "basis": 999, "felder": {"vo_tw": {"weg": True}}})
+    pruefe(code(st, x) == 200, "Zeit löschen: nur weg: true (ohne weitere Felder) angenommen", (st, x))
+    d = U.hol(U.host, A, "au1")["d"]
+    pruefe(d.get("vo_t1", {}).get("weg") is True and d.get("vo_tw") == {"weg": True}, "Server-Stand: gelöschte Zeiten gespeichert", d)
+    st, x = aend(U.tok["tom"], U, {"id": "au1", "art": "auftrag", "basis": 999, "felder": {"vo_t9": VO}})
+    pruefe(code(st, x) == 200, "normaler Eintrag ohne weg weiter angenommen", (st, x))
     st, x = aend(A, U, {"id": "pz1", "art": "pruefung", "basis": 0, "felder": {"anlage": "a2", "art": "Wartung", "status": "laufend", "vo_x": dict(VO, datum="gestern")}})
     pruefe(code(st, x) == 400, "vo_ an Prüfung wird ebenso geprüft (400)", (st, x))
 

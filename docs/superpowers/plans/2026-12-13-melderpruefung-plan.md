@@ -25,6 +25,8 @@ Auftrag vom 13.12.2026 (Timon), Branch `feature/melderpruefung` (baut auf `featu
 | Filter | Freitext (Gruppe „3“, „1-5“, Melder „3/2“, Typ, Ort, Text der Gruppe, Bemerkung) plus Auswahl Stand, Meldertyp, Primärleitung; „Filter löschen“. Bleibt beim Abhaken bestehen. | `melderpruefung.js: passt`, `meldermatrix.js` |
 
 ## Festlegungen (nicht ausdrücklich vorgegeben – bitte bestätigen oder korrigieren)
+**Bestätigt am 15.12.2026** (Festlegungen 1–8, vom Auftraggeber).
+
 1. **Mangel per Klick** legt den Mangel nicht sofort an (sonst entstünde er schon beim Durchklicken zu „nicht möglich“), sondern **beim Abschließen** aus der Matrix: Text „MG x / Melder y: <Bemerkung>“ bzw. „… Mangel bei der Wartung“. Über das Menü beschriebene Mängel sind sofort angelegt; es entsteht kein zweiter.
 2. **Ganze Gruppe mit Mangel:** ein Mangel für die Gruppe (Bezug Gruppe), alle ihre Melder tragen „Mangel“ und die Beschreibung als Bemerkung. Einzelne Mängel dieser Prüfung an Meldern der Gruppe gehen darin auf. Tragen alle Melder einer Gruppe per Klick „Mangel“ mit gleicher Bemerkung, entsteht beim Abschließen ebenfalls nur ein Mangel für die Gruppe.
 3. **Weiterklicken von „Mangel“:** Ein in dieser Prüfung über das Menü aufgenommener Mangel wird ohne Rückfrage zurückgenommen (Status „gelöscht“, Hinweis am Bildschirmrand) – bisher kam eine Frage.

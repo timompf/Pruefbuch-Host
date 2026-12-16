@@ -70,7 +70,79 @@ export function fwpArten(geraete) {
 }
 /** Feldname der Ringliste in der Inbetriebnahme (tn_<Zentrale>_<Ring>); Netzteile an Modulen verweisen darauf (modul: '<Feld>#<Adresse>') */
 export const tnFeld = (z, r) => `tn_${String(z).replace(/[^A-Za-z0-9]/g, '')}_${String(r).replace(/[^A-Za-z0-9]/g, '')}`.slice(0, 40);
+/** Feldnamen aller Ringe der Teilnehmer: Map „<Zentrale>|<Ring>“ → Feld (tnFeld). Liste vom 15.12.2026 (P1.5, E5): Ergeben zwei Ringe denselben
+ *  Namen (z. B. Zentrale „1-A“ und „1A“), bekommt der spätere den Zusatz _2, _3 … (gekürzt, damit es bei 40 Zeichen bleibt). Die Reihenfolge ist fest
+ *  (Schlüssel nach Zeichencode sortiert), damit jedes Gerät für dieselben Teilnehmer dieselben Namen bildet. Alle Verweise auf Ringe
+ *  (Ringliste der IBN, Netzteil → Modul) gehen über diese Funktion. */
+export function tnFelder(teilnehmer) {
+  const T = (Array.isArray(teilnehmer) ? teilnehmer : []).filter(t => t && typeof t === 'object');
+  const M = new Map(), benutzt = new Set();
+  // P1.11 (Review P1.10): Teilnehmer aus einem gespeicherten Feld (tnMitFeld, _feld) behalten dessen Namen – ein späterer Teil-Import oder ein neuer
+  // Ring mit gleichem Namen benennt vorhandene Ringe nicht um; nur neue Ringe weichen mit _2, _3 aus.
+  for (const t of T) { const key = `${t.zentrale}|${t.ring}`, f = t._feld; if (typeof f === 'string' && TN_FELD_OK.test(f) && !M.has(key) && !benutzt.has(f)) { M.set(key, f); benutzt.add(f); } }
+  const S = [...new Set(T.map(t => `${t.zentrale}|${t.ring}`))].filter(k => !M.has(k)).sort((a, b) => a < b ? -1 : a > b ? 1 : 0);
+  for (const key of S) {
+    const i = key.indexOf('|'), basis = tnFeld(key.slice(0, i), key.slice(i + 1)); let f = basis;
+    for (let n = 2; benutzt.has(f); n++) f = basis.slice(0, 40 - String(n).length - 1) + '_' + n;
+    benutzt.add(f); M.set(key, f);
+  }
+  return M;
+}
+const TN_FELD_OK = /^tn_[A-Za-z0-9_]{0,37}$/;
+/** Teilnehmer der gespeicherten Ringlisten [{ feld, liste }] (bsbeditor.teilnehmerVon) als eine Liste; jede Kopie trägt ihr Feld als _feld (für tnFelder) */
+export const tnMitFeld = eintraege => (eintraege || []).flatMap(e => (Array.isArray(e?.liste) ? e.liste : []).filter(t => t && typeof t === 'object').map(t => ({ ...t, _feld: e.feld })));
+/** Ringlisten tn_* einer Prüfung als eine Liste mit _feld (Felder nach Namen sortiert) */
+export const tnAusPruefung = p => tnMitFeld(Object.entries(p || {}).filter(([k, v]) => k.startsWith('tn_') && Array.isArray(v)).sort(([x], [y]) => x.localeCompare(y, 'de', { numeric: true })).map(([feld, liste]) => ({ feld, liste })));
+/** Teilnehmer eines Imports an der Anlage (a.teilnehmer, eine Liste ohne Felder) mit gespeichertem Ringnamen _feld: Ringe, die es in alt schon gab,
+ *  behalten ihren Namen (tnFelder(alt)); neue weichen mit _2, _3 aus (Review P1.11, wie in der IBN) */
+export function teilnehmerMitFeldern(T, alt = []) {
+  const A = (Array.isArray(alt) ? alt : []).filter(t => t && typeof t === 'object'), FA = tnFelder(A);
+  const fest = [...FA].map(([k, f]) => { const i = k.indexOf('|'); return { zentrale: k.slice(0, i), ring: k.slice(i + 1), _feld: f }; });
+  const N = (Array.isArray(T) ? T : []).filter(t => t && typeof t === 'object'), keys = new Set(N.map(t => `${t.zentrale}|${t.ring}`));
+  const FN = tnFelder([...fest.filter(x => keys.has(`${x.zentrale}|${x.ring}`)), ...fest.filter(x => !keys.has(`${x.zentrale}|${x.ring}`)), ...N.map(({ _feld, ...t }) => t)]);
+  return N.map(({ _feld, ...t }) => ({ ...t, _feld: FN.get(`${t.zentrale}|${t.ring}`) }));
+}
+/** Ringe eines Imports (T) je Feld der IBN: { feld: liste }. Namen über tnFelder aus den vorhandenen Ringen (vorhanden: [{ feld, liste }]) und dem Import –
+ *  vorhandene Ringe behalten ihr Feld (P1.11). */
+export function ringeZuFeldern(T, vorhanden = []) {
+  const R = ringlisteBilden(T || []), FELD = tnFelder([...tnMitFeld(vorhanden), ...(T || [])]), neu = {};
+  for (const [k, L] of Object.entries(R)) neu[FELD.get(k)] = L;
+  return neu;
+}
 export const modulRef = (feld, adresse) => `${feld}#${adresse}`;
+/** Rollen, an denen ein Netzteil hängen kann (Ringliste „＋ Netzteil“) */
+export const MODUL_ROLLEN = ['modul', 'steuerung'];
+const zSauber = z => String(z ?? '').replace(/[^A-Za-z0-9]/g, '');
+/** P1.11 (Spec P1.6.4): Verweis eines Netzteils (modul '<Feld>#<Adresse>') nach erneutem Import prüfen.
+ *  → null (kein Verweis oder er löst sich auf), { modul } (genau ein Modul mit derselben Adresse in derselben Zentrale – Verweis anpassen) oder
+ *  { hinweis, auswahl: [modulRef] } (keins oder mehrere; Auswahl = Module dieser Zentrale, ohne solche sonst alle). Eine geänderte Adresse wird nicht geraten. */
+export function modulVerweisNeu(netz, teilnehmer) {
+  const o = modulOffen(netz, teilnehmer); return !o ? null : o.vorschlag ? { modul: o.vorschlag } : { hinweis: o.hinweis, auswahl: o.auswahl };
+}
+/** Wie modulVerweisNeu, aber für Verweise, die nicht still angepasst werden dürfen (Bestand während der IBN, Review P1.11):
+ *  → null (passt) oder { hinweis, auswahl, vorschlag? } – vorschlag = das eindeutige Modul gleicher Adresse, wenn es eins gibt */
+export function modulOffen(netz, teilnehmer) {
+  const ref = String(netz?.modul ?? ''); if (!ref) return null;
+  const T = (Array.isArray(teilnehmer) ? teilnehmer : []).filter(t => t && typeof t === 'object'), FELD = tnFelder(T), alle = new Set(), module = [];
+  for (const t of T) for (const x of t.stapel || [t]) {
+    if (!x || x.adresse == null || String(x.adresse) === '') continue;
+    const r = modulRef(FELD.get(`${t.zentrale}|${t.ring}`), x.adresse); alle.add(r);
+    if (MODUL_ROLLEN.includes(x.rolle) && !module.some(m => m.r === r)) module.push({ r, z: String(t.zentrale ?? ''), ad: String(x.adresse) });
+  }
+  if (alle.has(ref)) return null;
+  // Der Verweis nennt die Zentrale nur bereinigt (tn_<Zentrale>_…). Verglichen wird der rohe Wert: Passt der bereinigte Name zu genau einer Zentrale
+  // der Teilnehmer, gilt sie; passt er zu mehreren (z. B. „1-A“ und „1A“), wird nicht geraten (Review P1.11).
+  const i = ref.indexOf('#'), feld = i < 0 ? ref : ref.slice(0, i), ad = i < 0 ? '' : ref.slice(i + 1), zs = feld.split('_')[1] ?? '';
+  const roh = [...new Set(T.map(t => String(t.zentrale ?? '')).filter(z => zSauber(z) === zs))];
+  const gleicheZ = module.filter(m => roh.includes(m.z)), treffer = roh.length === 1 ? gleicheZ.filter(m => m.ad === ad) : [];
+  return { hinweis: 'Modul nicht gefunden – bitte neu zuordnen', auswahl: (gleicheZ.length ? gleicheZ : module).map(m => m.r), ...(treffer.length === 1 ? { vorschlag: treffer[0].r } : {}) };
+}
+/** Verweise einer Netzteil-Liste nach einem Import anpassen (nur eindeutige Fälle aus modulVerweisNeu) → { liste (Kopie), geaendert: Anzahl } */
+export function verweiseAnpassen(netz, teilnehmer) {
+  let geaendert = 0;
+  const liste = (netz || []).map(n => { const r = n && modulVerweisNeu(n, teilnehmer); if (r?.modul) { geaendert++; return { ...n, modul: r.modul }; } return n; });
+  return { liste, geaendert };
+}
 /** Adresse des Moduls aus dem Verweis eines Netzteils (für die Anzeige); '' ohne Verweis */
 export const modulAdresse = m => String(m || '').split('#').slice(1).join('#');
 /** Netzteile mit gesetztem modul (Liste vom 14.12.2026, E5) als Knoten „versorgung“ am Modul-Teilnehmer; Kante Netzteil → Teilnehmer.
@@ -91,10 +163,11 @@ export function bildAusAnlage(a, teilnehmer, o = {}) {
   const K = (von, nach, x) => kanten.push({ id: nid('k'), von, nach, text: '', linie: 'durchgehend', farbe: '', ...x });
   // Feuerwehrperipherie (Vorgabe Auftraggeber 12.12.2026): FIBS als Gruppe oder einzeln (o.fibs), ÜE direkt an der Zentrale,
   // BMZ – FSD-Adapter – FSD, FSD-Heizung (Netzteil) – Adapter, BMZ – FSE, BMZ – Feuerwehr-Blitzleuchte. Alles im Editor änderbar.
-  // Liste vom 14.12.2026 (D4): mit o.fwp (Geräte der Anlage bzw. des Entwurfs) nur die erfassten Geräte; leer → keine Kette, Hinweis am Bild.
-  // Ohne o.fwp (bisherige Aufrufer, Tests) die Vorgabekette wie bisher; der Dokumenteditor übergibt o.fwp immer.
+  // Liste vom 14.12.2026 (D4): mit o.fwp (Geräte der Anlage bzw. des Entwurfs) nur die erfassten Geräte; leer → keine Kette, Hinweis.
+  // Liste vom 15.12.2026 (P1.5, D4): ohne o.fwp kein Rückfall mehr auf die Vorgabekette (wie leer). hinweise stehen nur im Rückgabewert;
+  // gespeichert wird das Bild ohne sie (bsbeditor.js › bsbErzeugen), der Editor bildet den Hinweis selbst (hinweiseVon).
   const S = (id, typ = id, an = 'BMZ', x = {}) => { knoten.push({ id, name: (STANDARD.find(q => q[0] === id) || [])[1] || id, rolle: 'standard', typ }); K(an, id, { kabel: KABEL.bus, art: 'standard', ...x }); };
-  const W = Array.isArray(o.fwp) ? fwpArten(o.fwp) : new Set(['FIBS', 'UE', 'SDA', 'FSD', 'FSDH', 'FSE', 'FBL']), hinweise = [];   // ohne o.fwp: bisherige Vorgabekette (ohne FGB, Laufkartendepot)
+  const fw = Array.isArray(o.fwp) ? o.fwp : [], W = fwpArten(fw), hinweise = [];
   if (W.has('FIBS') || (W.has('FAT') && W.has('FBF'))) {
     if (o.fibs === 'einzeln') { S('FAT'); S('FBF'); }
     else { knoten.push({ id: 'FIBS', name: 'FIBS', rolle: 'gruppe', teile: ['FAT', 'FBF', 'Prüfmelder'] }); K('BMZ', 'FIBS', { kabel: KABEL.bus, text: 'FAT', art: 'standard' }); K('BMZ', 'FIBS', { kabel: KABEL.bus, text: 'FBF', art: 'standard' }); }
@@ -106,16 +179,16 @@ export function bildAusAnlage(a, teilnehmer, o = {}) {
   if (W.has('FSE')) S('FSE');
   if (W.has('FBL')) S('FBL');
   if (W.has('FGB')) S('FGB'); if (W.has('LKD')) S('LKD');
-  if (Array.isArray(o.fwp) && !W.size && !o.fwp.some(g => g?.kat === 'fwp')) hinweise.push(KEINE_FWP);   // Hinweis nur, wenn gar keine Feuerwehrperipherie erfasst ist
+  if (!W.size && !fw.some(g => g?.kat === 'fwp')) hinweise.push(KEINE_FWP);   // Hinweis nur, wenn gar keine Feuerwehrperipherie erfasst ist
   knoten.push({ id: 'NETZ', name: 'Unterverteilung', rolle: 'versorgung' }); K('NETZ', 'BMZ', { kabel: KABEL.netz230, text: 'Zuleitung 230 V', art: 'versorgung' });
   if (o.cat7) { knoten.push({ id: 'NETZWERK', name: 'Netzwerk', rolle: 'versorgung' }); K('BMZ', 'NETZWERK', { kabel: KABEL.cat7, text: 'Netzwerkleitung', art: 'versorgung' }); }
   if (o.pa) { knoten.push({ id: 'PA', name: 'Potentialausgleich', rolle: 'versorgung' }); K('BMZ', 'PA', { kabel: KABEL.pa, text: 'Potentialausgleich', art: 'versorgung' }); }
-  const ringe = [], tnId = new Map();
+  const ringe = [], tnId = new Map(), FELD = tnFelder(teilnehmer);
   for (const k of Object.keys(R).sort(zNum)) {
     const L = R[k], [znr, rnr] = k.split('|'), zen = zId[znr];
     const ring = { id: k, name: `Ring ${rnr}`, nr: rnr, zentrale: zen, sicher: L.every(x => x.topologieSicher), teilnehmer: [] };
     let vor = zen;
-    for (const t of L) { const id = nid('t'); knoten.push({ id, name: t.ort || '', rolle: t.rolle, typ: t.typ, adresse: t.adresse, mg: t.mg, nr: t.nr, ring: k, ...(t.stapel ? { stapel: t.stapel.map(x => ({ rolle: x.rolle, typ: x.typ, adresse: x.adresse, mg: x.mg, nr: x.nr })) } : {}) }); K(vor, id, { kabel: KABEL.ring, linie: 'gestrichelt', art: 'ring', ring: k }); ring.teilnehmer.push(id); vor = id; for (const x of t.stapel || [t]) tnId.set(modulRef(tnFeld(znr, rnr), x.adresse), id); }
+    for (const t of L) { const id = nid('t'); knoten.push({ id, name: t.ort || '', rolle: t.rolle, typ: t.typ, adresse: t.adresse, mg: t.mg, nr: t.nr, ring: k, ...(t.stapel ? { stapel: t.stapel.map(x => ({ rolle: x.rolle, typ: x.typ, adresse: x.adresse, mg: x.mg, nr: x.nr })) } : {}) }); K(vor, id, { kabel: KABEL.ring, linie: 'gestrichelt', art: 'ring', ring: k }); ring.teilnehmer.push(id); vor = id; for (const x of t.stapel || [t]) tnId.set(modulRef(FELD.get(k), x.adresse), id); }
     if (L.length) K(vor, zen, { kabel: KABEL.ring, linie: 'gestrichelt', art: 'ring', ring: k, rueck: true });
     ringe.push(ring);
   }
@@ -303,7 +376,7 @@ export function ringeNeuEinlesen(bild, teilnehmer, netz) {
     b.ringe.push(ring); ringLeitungNeu(b, ring, alt.kanten, frisch);
   }
   if (Array.isArray(netz)) {   // Netzteile an Modulen abgleichen: fehlende ergänzen, entfallene (Eintrag oder Verweis weg) entfernen; übrige Knoten bleiben, wie sie sind
-    const tnId = new Map(); for (const r of b.ringe) { const [zn, rn] = r.id.split('|'); for (const id of r.teilnehmer) { const k = b.knoten.find(q => q.id === id); for (const x of k?.stapel || [k]) if (x) tnId.set(modulRef(tnFeld(zn, rn), x.adresse), id); } }
+    const tnId = new Map(), FELD = tnFelder(teilnehmer); for (const r of b.ringe) { const fd = FELD.get(r.id); for (const id of r.teilnehmer) { const k = b.knoten.find(q => q.id === id); for (const x of k?.stapel || [k]) if (x) tnId.set(modulRef(fd, x.adresse), id); } }
     const soll = []; for (const n of netz) { const an = n?.modul && tnId.get(String(n.modul)); if (an) soll.push({ an, name: n.ort || 'Netzteil', typ: [n.hersteller, n.typ].filter(Boolean).join(' '), netzId: n.id ? String(n.id) : '' }); }
     // Wiedererkennen (E6): zuerst über die Id des Eintrags (netzId, Umbenennen von Hand oder des Orts schadet nicht), Knoten ohne netzId (aus E5) über Modul und Name
     const rest = [...soll], behalten = new Set(), nimm = (k, i) => { const q = rest.splice(i, 1)[0]; behalten.add(k.id); if (q.netzId && !k.netzId) k.netzId = q.netzId; };
@@ -561,9 +634,13 @@ const portZeile = (p, x, py) => { const aus = p.art === 'aus'; return `<g class=
 /** Ringteilnehmer: Melder nur mit MG/Nr. unter dem Symbol; andere Geräte zusätzlich mit Bezeichnung darüber. Eingänge über dem Symbol
  *  (Pfeil zum Gerät), Ausgänge darunter (Pfeil vom Gerät), je mit Kommentar. */
 /** Netzteil(e) am Modul: kleiner Kasten unter der Adresse, Linie zum Modul (24 V) */
-function netzteilSvg(N, cx, cy) {
-  return N.map((n, i) => { const y = cy + SY / 2 + 24 + i * 22, x = cx + SY / 2 + 4;
-    return `<g class="netzteil" data-id="${esc(n.id)}"><title>${esc(['Netzteil', n.name, n.typ].filter(Boolean).join(' · '))}</title><path d="M${cx + SY / 2} ${cy}H${x + 14}V${y}" stroke="#111" stroke-width="1.3" fill="none"/><rect x="${x}" y="${y}" width="${58}" height="18" fill="#fff" stroke="#111" stroke-width="1.3"/>${tx(x + 29, y + 12.5, kurz(n.name || 'Netzteil', 14), { g: 7.5, a: 'middle' })}</g>`; }).join('');
+// Liste vom 15.12.2026 (P1.5, E5): die Leitung Netzteil → Modul ist anklickbar (g.netzkante mit data-kante) und öffnet im Editor den Kabeldialog;
+// Farbe und Linie folgen der Kante. Bewusst nicht class="kante": blattKonflikte prüft diese kurze Stichleitung wie bisher nicht.
+function netzteilSvg(N, cx, cy, kanten = []) {
+  return N.map((n, i) => { const y = cy + SY / 2 + 24 + i * 22, x = cx + SY / 2 + 4, d = `M${cx + SY / 2} ${cy}H${x + 14}V${y}`, k = kanten.find(q => q.von === n.id && q.nach === n.netzAn);
+    const ltg = k ? `<g class="netzkante" data-kante="${esc(k.id)}"><title>${esc(['Kabel Netzteil – Modul', k.kabel, k.text].filter(Boolean).join(' · '))}</title><path class="treffer" d="${d}" fill="none" stroke="transparent" stroke-width="11" pointer-events="stroke"/><path d="${d}" stroke="${farbeVon(k)}" stroke-width="1.3" fill="none"${linieVon(k) === 'gestrichelt' ? ' stroke-dasharray="7 4"' : ''}/></g>`
+      : `<path d="${d}" stroke="#111" stroke-width="1.3" fill="none"/>`;
+    return `${ltg}<g class="netzteil" data-id="${esc(n.id)}"><title>${esc(['Netzteil', n.name, n.typ].filter(Boolean).join(' · '))}</title><rect x="${x}" y="${y}" width="${58}" height="18" fill="#fff" stroke="#111" stroke-width="1.3"/>${tx(x + 29, y + 12.5, kurz(n.name || 'Netzteil', 14), { g: 7.5, a: 'middle' })}</g>`; }).join('');
 }
 function ringGeraetSvg(k, cx, cy) {
   const doppelt = k.mg != null && [`gruppe${k.mg}/${k.nr ?? ''}`, `mg${k.mg}/${k.nr ?? ''}`].includes(String(k.name || '').toLowerCase().replace(/\s+/g, ''));
@@ -618,7 +695,7 @@ function ringBlaetter(bild) {
         lr = ri === 0 || reihe.abschnitt ? true : !lr;                    // Schlangenlinie; ein Abschnitt beginnt wieder links
         const cy = reihe.y + 62 + reihe.up, cxVon = i => RX0 + (lr ? i : RN - 1 - i) * RP;
         if (reihe.abschnitt) ger += `<g class="abschnitt"><path d="M${ZR + 74} ${reihe.y + 6}H1440" stroke="#555" stroke-width="1" stroke-dasharray="2 4" fill="none"/>${tx(1440, reihe.y + 21, kurz(reihe.abschnitt, 40), { g: 12, a: 'end' })}</g>`;
-        reihe.ids.forEach((id, i) => { const k = K.get(id), cx = cxVon(i), e = ein.get(id), s = lr ? 1 : -1, xin = cx - s * SY / 2; ger += ringGeraetSvg(k, cx, cy) + netzteilSvg(bild.knoten.filter(q => q.netzAn === id), cx, cy);
+        reihe.ids.forEach((id, i) => { const k = K.get(id), cx = cxVon(i), e = ein.get(id), s = lr ? 1 : -1, xin = cx - s * SY / 2; ger += ringGeraetSvg(k, cx, cy) + netzteilSvg(bild.knoten.filter(q => q.netzAn === id), cx, cy, bild.kanten);
           const ef = e || { id: 'x' + id, kabel: '', art: 'ring', ring: r.id }, komm = ef.text ? kurz(ef.text, 22) : '', KZ = zweiZeilen(ef.text || '', 20), zeig = ZEIG.has(ef.id);
           if (gi === 0) kab += kabelSvg(ef, `M${ZR} ${cy}H${xin}`, `${tx(ZR + 8, cy - 5, kurz([ef.kabel, ef.text].filter(Boolean).join(' · '), 30), { g: 7.5, f: farbeVon(ef) })}`);
           else if (!vor) kab += kabelSvg(ef, `M${ZR + 30} ${cy}H${xin}`, `${pfeil(ZR + 30, cy, 'l')}${tx(ZR + 30, cy - 6, `Blatt-Nr. ${bi + bild._ab}`, { g: 8.5, f: '#111' })}${lab(ef, ZR + 96, cy + 11)}${komm ? tx(ZR + 96, cy + 30, komm, { g: 7, a: 'middle', f: farbeVon(ef) }) : ''}`);

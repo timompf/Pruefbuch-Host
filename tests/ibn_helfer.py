@@ -5,6 +5,8 @@ import os, sys, json, time
 from playwright.sync_api import sync_playwright, expect
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from sicherheit_test import Umgebung, req, PW
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "helfer"))
+from browser import starten, TEST_ZEIT   # gemeinsamer Browser-Helfer (Chrome-Schalter, Wartezeit aus TEST_ZEIT)
 
 HIER = os.path.dirname(os.path.abspath(__file__))
 
@@ -43,10 +45,10 @@ def aufbauen(anlage=None, weitere=()):
     return U
 
 
-def browser(U, p, breite=1300):
-    b = p.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--no-sandbox"])
+def browser(U, p, breite=1300, zusatz=()):
+    """Chrome über tests/helfer/browser.py starten (zusatz: weitere Chrome-Schalter), angemeldet als Administrator"""
+    b = starten(p, *zusatz)   # setzt auch die Wartezeit von expect (TEST_ZEIT; GitHub Actions: 20000)
     pg = b.new_page(viewport={"width": breite, "height": 950})
-    expect.set_options(timeout=10000)   # langsame Rechner (GitHub Actions)
     pg.fehler = []
     pg.on("pageerror", lambda e: pg.fehler.append("pageerror: %s" % e))
     pg.on("dialog", lambda d: d.accept())
@@ -82,11 +84,48 @@ def ibn_starten(pg, aid="a1", url=None):
     return pg.evaluate("location.hash.includes('/phase-') ? location.hash.split('phase-')[1].split('/')[0] : location.hash.split('/')[2]")
 
 
-def warte(pg, ausdruck, timeout=10000):
-    """Wartet, bis ausdruck (JavaScript) im Browser wahr ist. Ersatz für wait_for_function: die Oberfläche verbietet eval (CSP)."""
+def warte(pg, ausdruck, timeout=None):
+    """Wartet, bis ausdruck (JavaScript) im Browser wahr ist. Ersatz für wait_for_function: die Oberfläche verbietet eval (CSP).
+    Ohne timeout: TEST_ZEIT (ms)."""
+    timeout = timeout or TEST_ZEIT
     ende = time.time() + timeout / 1000
     while time.time() < ende:
         if pg.evaluate("() => !!(%s)" % ausdruck):
             return True
         time.sleep(0.1)
     raise TimeoutError("Bedingung nicht erfüllt: " + ausdruck)
+
+
+def reiter(pg, sel):
+    """Reiter einer Leiste anklicken, auch wenn leiste.js ihn in „Mehr ▾“ verschoben hat (schmaler Bildschirm, breitere Schrift
+    auf GitHub Actions): dann zuerst „Mehr“ öffnen."""
+    pg.wait_for_selector(sel, state="attached")
+    if pg.locator(sel).evaluate("e => !!e.closest('details.mehr:not([open])')"):
+        pg.locator(sel).evaluate("e => e.closest('details.mehr').open = true")
+    pg.click(sel)
+
+
+def ruhig(pg, timeout=None):
+    """Wartet, bis kein Abgleich läuft und nichts mehr auf das Senden wartet (danach zeichnet kein Abgleich die Seite im Hintergrund neu)."""
+    ende = time.time() + (timeout or TEST_ZEIT) / 1000
+    while time.time() < ende:
+        if pg.evaluate("async () => { const m = await import('./js/speicher.js'); return !m.S.laeuft && !m.S.offen; }"):
+            return True
+        time.sleep(0.1)
+    raise TimeoutError("Abgleich kommt nicht zur Ruhe")
+
+
+def stabil(pg, ausdruck, timeout=None):
+    """Wartet, bis der Wert von ausdruck (JavaScript) über drei Abfragen im Abstand von 100 ms gleich bleibt (z. B. sanftes Rollen); liefert ihn"""
+    ende, alt, n = time.time() + (timeout or TEST_ZEIT) / 1000, object(), 0
+    while time.time() < ende:
+        w = pg.evaluate("() => (%s)" % ausdruck); n = n + 1 if w == alt else 0; alt = w
+        if n >= 2:
+            return w
+        time.sleep(0.1)
+    raise TimeoutError("Wert kommt nicht zur Ruhe: " + ausdruck)
+
+
+def steht(pg, sel, timeout=None):
+    """Wartet, bis das Element sel nicht mehr durch Neuzeichnen ersetzt wird (dasselbe Element über drei Abfragen)"""
+    return stabil(pg, "(() => { const e = document.querySelector(%r); return e ? (e.dataset.testKennung ||= String(Math.random())) : ''; })()" % sel, timeout)
