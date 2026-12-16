@@ -20,13 +20,13 @@ export function teilnehmerSpeichern(pid, T) {
   return behalten;
 }
 export const teilnehmerVon = p => Object.entries(p || {}).filter(([k, v]) => k.startsWith('tn_') && Array.isArray(v)).sort(([a], [b]) => a.localeCompare(b, 'de', { numeric: true })).map(([k, v]) => ({ feld: k, liste: v }));
-/** P1.11 (Spec P1.6.4): Verweise der Netzteile im Entwurf (el_netz_<id>) und an der Anlage (a.netz) still anpassen, wenn es genau ein passendes Modul gibt */
+/** P1.11 (Spec P1.6.4): Verweise der Netzteile im Entwurf (el_netz_<id>, je Feld) still anpassen, wenn es genau ein passendes Modul gibt.
+ *  Der Bestand (a.netz) bleibt während der IBN gesperrt (Review P1.11): offene Verweise dort zeigt die Ringliste, zugeordnet wird in der Anlagentechnik. */
 export function modulVerweiseAnpassen(pid) {
-  const p = hol(pid), a = p && hol(p.anlage), T = BS.tnMitFeld(teilnehmerVon(p)); if (!p || !T.length) return 0;
+  const p = hol(pid), T = BS.tnMitFeld(teilnehmerVon(p)); if (!p || !T.length) return 0;
   const el = {}; for (const [k, v] of Object.entries(p)) if (k.startsWith('el_netz_') && v && !v.weg) { const r = BS.modulVerweisNeu(v, T); if (r?.modul) el[k] = { ...v, modul: r.modul }; }
   if (Object.keys(el).length) speichere('pruefung', pid, el);
-  const an = a ? BS.verweiseAnpassen(a.netz || [], T) : { geaendert: 0 }; if (an.geaendert) speichere('anlage', a.id, { netz: an.liste });
-  return Object.keys(el).length + an.geaendert;
+  return Object.keys(el).length;
 }
 
 // ---------------------------------------------------------------- Ringliste (im Reiter „Anlage“ der IBN)
@@ -37,7 +37,7 @@ const modulNetze = p => new Set([...(hol(p.anlage)?.netz || []), ...Object.entri
 const MODUL_ROLLEN = BS.MODUL_ROLLEN;
 /** Netzteile mit Verweis auf ein Modul, das es in der Ringliste nicht (mehr eindeutig) gibt → [{ quelle: 'el'|'anlage', id, n, auswahl }] (P1.11) */
 const offeneVerweise = (p, T) => [...(hol(p.anlage)?.netz || []).map(n => ['anlage', n]), ...Object.entries(p || {}).filter(([k, v]) => k.startsWith('el_netz_') && v && !v.weg).map(([k, v]) => ['el', { ...v, id: v.id || k.slice(8) }])]
-  .map(([quelle, n]) => { const r = n?.modul && BS.modulVerweisNeu(n, T); return r?.hinweis ? { quelle, id: String(n.id || ''), n, auswahl: r.auswahl } : null; }).filter(x => x && x.id);
+  .map(([quelle, n]) => { const r = n?.modul && (quelle === 'anlage' ? BS.modulOffen(n, T) : BS.modulVerweisNeu(n, T)); return r?.hinweis ? { quelle, id: String(n.id || ''), n, auswahl: r.auswahl } : null; }).filter(x => x && x.id);   // Bestand: auch eindeutige Fälle nur als Hinweis
 /** Netzteile zum Bild: Bestand der Anlage plus Entwurf der Inbetriebnahme des Dokuments */
 const netzVon = d => { const a = hol(d.anlage), p = d.pruefung ? hol(d.pruefung) : null; return [...(a?.netz || []), ...Object.entries(p || {}).filter(([k, v]) => k.startsWith('el_netz_') && v && !v.weg).map(([, v]) => v)]; };
 export function ringlisteBlock(el, p) {
@@ -46,7 +46,7 @@ export function ringlisteBlock(el, p) {
   // P1.11: Netzteile, deren Modul nach einem Import nicht mehr (eindeutig) gefunden wird – Hinweis mit Auswahl der Module
   const was = r => { const i = r.indexOf('#'), f = r.slice(0, i), ad = r.slice(i + 1), k = [...FELD].find(([, v]) => v === f)?.[0] || '|', j = k.indexOf('|'); return `Zentrale ${k.slice(0, j)} · Ring ${k.slice(j + 1)} · Adresse ${ad}`; };
   const OV = offeneVerweise(p, T);
-  const ov = OV.length ? `<div id="rl-verweise">${OV.map(x => `<p class="hinweis" data-verweis="${esc(x.id)}">⚠ Modul nicht gefunden – bitte neu zuordnen: Netzteil „${esc(x.n.ort || 'Netzteil')}“ (bisher Modul ${esc(BS.modulAdresse(x.n.modul))})${F.darf(1) ? ` <select data-c="rlModul" data-quelle="${esc(x.quelle)}" data-id="${esc(x.id)}" aria-label="Modul für Netzteil ${esc(x.n.ort || '')} wählen"><option value="">Modul wählen …</option>${x.auswahl.map(r => `<option value="${esc(r)}">${esc(was(r))}</option>`).join('')}</select>` : ''}</p>`).join('')}</div>` : '';
+  const ov = OV.length ? `<div id="rl-verweise">${OV.map(x => `<p class="hinweis" data-verweis="${esc(x.id)}">⚠ Modul nicht gefunden – bitte neu zuordnen: Netzteil „${esc(x.n.ort || 'Netzteil')}“ (bisher Modul ${esc(BS.modulAdresse(x.n.modul))})${x.quelle === 'anlage' ? ' <small class="mut">– im Bestand der Anlage: in der Anlagentechnik unter „Netzteile und Akkus“ zuordnen</small>' : F.darf(1) ? ` <select data-c="rlModul" data-quelle="${esc(x.quelle)}" data-id="${esc(x.id)}" aria-label="Modul für Netzteil ${esc(x.n.ort || '')} wählen"><option value="">Modul wählen …</option>${x.auswahl.map(r => `<option value="${esc(r)}">${esc(was(r))}</option>`).join('')}</select>` : ''}</p>`).join('')}</div>` : '';
   el.insertAdjacentHTML('beforeend', `<div class="karte" id="ringliste"><div class="titelzeile"><h3>Ringliste <small class="mut">für das Blockschaltbild</small></h3><label class="check"><input type="checkbox" data-c="rlSub" ${RL.sub ? 'checked' : ''}> Sub-Adressen vorschlagen</label></div>${ov}
     ${R.map(({ feld, liste: L }) => { const sv = RL.sub ? BS.subAdressVorschlaege(L) : [], sicher = L.every(t => t.topologieSicher);
       return `<details class="block" data-feld="${esc(feld)}"><summary>Zentrale ${esc(L[0]?.zentrale)} · Ring ${esc(L[0]?.ring)} – ${L.length} Teilnehmer${sicher ? '' : ' <span class="marke gelb">Adressreihenfolge gilt als Topologie</span>'}</summary>
@@ -56,12 +56,10 @@ export function ringlisteBlock(el, p) {
 }
 const rlSetzen = (feld, f) => { const p = hol(PID), L = p[feld]; speichere('pruefung', PID, { [feld]: f(L), tnHand: { ...(p.tnHand || {}), [feld]: true } }); UI.neuZeichnen(); };   // von Hand bearbeitet: ein erneuter Import ersetzt den Ring nicht
 A.rlSub = el => { RL.sub = el.checked; UI.neuZeichnen(); };
-/** Modul für ein Netzteil mit nicht mehr auflösbarem Verweis wählen (P1.11): Entwurf el_netz_<id> bzw. Eintrag in a.netz */
+/** Modul für ein Netzteil des Entwurfs (el_netz_<id>) mit nicht mehr auflösbarem Verweis wählen (P1.11); der Bestand bleibt in der IBN gesperrt */
 A.rlModul = el => {
-  const r = el.value, id = el.dataset.id, p = hol(PID); if (!r || !p) return;
-  if (el.dataset.quelle === 'el') { const k = `el_netz_${id}`; if (p[k]) speichere('pruefung', PID, { [k]: { ...p[k], modul: r } }); }
-  else { const a = hol(p.anlage); if (a) speichere('anlage', a.id, { netz: (a.netz || []).map(n => n && String(n.id) === id ? { ...n, modul: r } : n) }); }
-  UI.neuZeichnen();
+  const r = el.value, k = `el_netz_${el.dataset.id}`, p = hol(PID); if (!r || !p?.[k] || el.dataset.quelle !== 'el' || !F.darf(1)) return;
+  speichere('pruefung', PID, { [k]: { ...p[k], modul: r } }); UI.neuZeichnen();
 };
 A.rlVerschiebe = el => rlSetzen(el.dataset.feld, L => BS.verschiebe(L, +el.dataset.i, +el.dataset.i + +el.dataset.d));
 A.rlStapeln = el => rlSetzen(el.dataset.feld, L => BS.stapeln(L, +el.dataset.a1, +el.dataset.b));

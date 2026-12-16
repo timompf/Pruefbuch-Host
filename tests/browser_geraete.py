@@ -448,21 +448,35 @@ try:
             L.pruefe("modul" not in {k: v for k, v in hol(pg, "a1")["netz"][0].items() if v}, "Netzteil ohne modul bleibt ohne modul")
             # P1.11 (Spec P1.6.4): erneuter Import benennt den Ring um („1“ → „Loop 1“); Steuerung D12 gibt es danach zweimal in Zentrale 1
             speichere(pg, "pruefung", pid, {"tn_1_1": None})
+            netz_a1 = hol(pg, "a1")["netz"]   # Review P1.11: Netzteil im Bestand mit Verweis auf Modul 97 – während der IBN gesperrt
+            speichere(pg, "anlage", "a1", {"netz": netz_a1 + [{"id": "nb", "ort": "NT Bestand", "modul": "tn_1_1#97"}]})
             neu = [{**tn(1, "1", "melder", "ORM"), "ring": "Loop 1"}, {**tn(2, "97", "modul", "Eingangsmodul"), "ring": "Loop 1"}, {**tn(3, "D12", "steuerung", "Steuerung"), "ring": "Loop 1"},
                    {**tn(1, "D12", "steuerung", "Steuerung"), "ring": "Loop 2"}]
             pg.evaluate("async T => (await import('./js/bsbeditor.js')).teilnehmerSpeichern('%s', T)" % pid, neu)
             N = {x["ort"]: x for x in eintraege(pg, pid, "netz")}
             L.pruefe(N["NT Lager neu"].get("modul") == "tn_1_Loop1#97", "eindeutiges Modul 97 in Zentrale 1: Verweis still angepasst (tn_1_Loop1#97)", N)
             L.pruefe(N["NT Steuerung"].get("modul") == "tn_1_1#D12", "D12 zweimal: Verweis bleibt stehen", N)
+            nb = [n for n in hol(pg, "a1")["netz"] if n.get("id") == "nb"]
+            L.pruefe(nb and nb[0].get("modul") == "tn_1_1#97", "Bestand (a.netz) bleibt in der IBN unverändert, auch bei eindeutigem Modul", nb)
             pg.evaluate("document.querySelector('#ia-reiter [data-r=\"ringe\"]').click()"); pg.wait_for_selector("#rl-verweise")
             hv = pg.inner_text("#rl-verweise")
             L.pruefe("⚠ Modul nicht gefunden – bitte neu zuordnen" in hv and "NT Steuerung" in hv and "NT Lager" not in hv, "Ringliste: Hinweis nur am Netzteil mit offenem Verweis", hv)
+            L.pruefe("NT Bestand" in hv and "in der Anlagentechnik" in hv and pg.locator('#rl-verweise select').count() == 1, "Bestand: Hinweis ohne Auswahl (in der Anlagentechnik zuordnen)", hv)
             o = [x[1] for x in optionen(pg, '#rl-verweise select[data-c="rlModul"]')]
             L.pruefe(o == ["", "tn_1_Loop1#97", "tn_1_Loop1#D12", "tn_1_Loop2#D12"], "Auswahl: Module und Steuerungen der Zentrale (ohne Melder)", o)
             pg.select_option('#rl-verweise select[data-c="rlModul"]', "tn_1_Loop2#D12")
-            warte(pg, "!document.querySelector('#rl-verweise')")
+            warte(pg, "!document.querySelector('#rl-verweise select')")
             N = {x["ort"]: x for x in eintraege(pg, pid, "netz")}
             L.pruefe(N["NT Steuerung"].get("modul") == "tn_1_Loop2#D12", "Auswahl setzt den Verweis im Entwurf", N)
+            # Anlagentechnik › Netzteile: Hinweis mit Auswahl, der Benutzer ordnet zu; nur der gewählte Eintrag ändert sich
+            pg.goto(U.host + "/#/anlage/a1/technik/netz"); pg.wait_for_selector('select[data-c="netzModul"]')
+            L.pruefe(pg.locator('[data-verweis]').count() == 1 and "Modul nicht gefunden" in pg.inner_text('[data-verweis="nb"]'), "Anlagentechnik: Hinweis am Netzteil im Bestand")
+            o = [x[1] for x in optionen(pg, 'select[data-c="netzModul"]')]
+            L.pruefe(o == ["", "tn_1_Loop1#97", "tn_1_Loop1#D12", "tn_1_Loop2#D12"], "Anlagentechnik: Auswahl der Module aus der Ringliste der IBN", o)
+            vor = [n for n in hol(pg, "a1")["netz"] if n.get("id") != "nb"]
+            pg.select_option('select[data-c="netzModul"]', "tn_1_Loop1#97"); warte(pg, "!document.querySelector('select[data-c=\"netzModul\"]')")
+            na = hol(pg, "a1")["netz"]
+            L.pruefe([n for n in na if n.get("id") == "nb"][0].get("modul") == "tn_1_Loop1#97" and [n for n in na if n.get("id") != "nb"] == vor, "Auswahl ändert nur modul des gewählten Netzteils", na)
         if teil("typwahl"):
             # P1.10 (Liste 15.12.2026, Kleinigkeiten D3, D4, E5)
             pg.set_viewport_size({"width": 1300, "height": 950})

@@ -91,6 +91,17 @@ export function tnFelder(teilnehmer) {
 const TN_FELD_OK = /^tn_[A-Za-z0-9_]{0,37}$/;
 /** Teilnehmer der gespeicherten Ringlisten [{ feld, liste }] (bsbeditor.teilnehmerVon) als eine Liste; jede Kopie trägt ihr Feld als _feld (für tnFelder) */
 export const tnMitFeld = eintraege => (eintraege || []).flatMap(e => (Array.isArray(e?.liste) ? e.liste : []).filter(t => t && typeof t === 'object').map(t => ({ ...t, _feld: e.feld })));
+/** Ringlisten tn_* einer Prüfung als eine Liste mit _feld (Felder nach Namen sortiert) */
+export const tnAusPruefung = p => tnMitFeld(Object.entries(p || {}).filter(([k, v]) => k.startsWith('tn_') && Array.isArray(v)).sort(([x], [y]) => x.localeCompare(y, 'de', { numeric: true })).map(([feld, liste]) => ({ feld, liste })));
+/** Teilnehmer eines Imports an der Anlage (a.teilnehmer, eine Liste ohne Felder) mit gespeichertem Ringnamen _feld: Ringe, die es in alt schon gab,
+ *  behalten ihren Namen (tnFelder(alt)); neue weichen mit _2, _3 aus (Review P1.11, wie in der IBN) */
+export function teilnehmerMitFeldern(T, alt = []) {
+  const A = (Array.isArray(alt) ? alt : []).filter(t => t && typeof t === 'object'), FA = tnFelder(A);
+  const fest = [...FA].map(([k, f]) => { const i = k.indexOf('|'); return { zentrale: k.slice(0, i), ring: k.slice(i + 1), _feld: f }; });
+  const N = (Array.isArray(T) ? T : []).filter(t => t && typeof t === 'object'), keys = new Set(N.map(t => `${t.zentrale}|${t.ring}`));
+  const FN = tnFelder([...fest.filter(x => keys.has(`${x.zentrale}|${x.ring}`)), ...fest.filter(x => !keys.has(`${x.zentrale}|${x.ring}`)), ...N.map(({ _feld, ...t }) => t)]);
+  return N.map(({ _feld, ...t }) => ({ ...t, _feld: FN.get(`${t.zentrale}|${t.ring}`) }));
+}
 /** Ringe eines Imports (T) je Feld der IBN: { feld: liste }. Namen über tnFelder aus den vorhandenen Ringen (vorhanden: [{ feld, liste }]) und dem Import –
  *  vorhandene Ringe behalten ihr Feld (P1.11). */
 export function ringeZuFeldern(T, vorhanden = []) {
@@ -106,18 +117,25 @@ const zSauber = z => String(z ?? '').replace(/[^A-Za-z0-9]/g, '');
  *  → null (kein Verweis oder er löst sich auf), { modul } (genau ein Modul mit derselben Adresse in derselben Zentrale – Verweis anpassen) oder
  *  { hinweis, auswahl: [modulRef] } (keins oder mehrere; Auswahl = Module dieser Zentrale, ohne solche sonst alle). Eine geänderte Adresse wird nicht geraten. */
 export function modulVerweisNeu(netz, teilnehmer) {
+  const o = modulOffen(netz, teilnehmer); return !o ? null : o.vorschlag ? { modul: o.vorschlag } : { hinweis: o.hinweis, auswahl: o.auswahl };
+}
+/** Wie modulVerweisNeu, aber für Verweise, die nicht still angepasst werden dürfen (Bestand während der IBN, Review P1.11):
+ *  → null (passt) oder { hinweis, auswahl, vorschlag? } – vorschlag = das eindeutige Modul gleicher Adresse, wenn es eins gibt */
+export function modulOffen(netz, teilnehmer) {
   const ref = String(netz?.modul ?? ''); if (!ref) return null;
   const T = (Array.isArray(teilnehmer) ? teilnehmer : []).filter(t => t && typeof t === 'object'), FELD = tnFelder(T), alle = new Set(), module = [];
   for (const t of T) for (const x of t.stapel || [t]) {
     if (!x || x.adresse == null || String(x.adresse) === '') continue;
     const r = modulRef(FELD.get(`${t.zentrale}|${t.ring}`), x.adresse); alle.add(r);
-    if (MODUL_ROLLEN.includes(x.rolle) && !module.some(m => m.r === r)) module.push({ r, z: zSauber(t.zentrale), ad: String(x.adresse) });
+    if (MODUL_ROLLEN.includes(x.rolle) && !module.some(m => m.r === r)) module.push({ r, z: String(t.zentrale ?? ''), ad: String(x.adresse) });
   }
   if (alle.has(ref)) return null;
-  const i = ref.indexOf('#'), feld = i < 0 ? ref : ref.slice(0, i), ad = i < 0 ? '' : ref.slice(i + 1), z = feld.split('_')[1] ?? '';
-  const gleicheZ = module.filter(m => m.z === z), treffer = gleicheZ.filter(m => m.ad === ad);
-  if (treffer.length === 1) return { modul: treffer[0].r };
-  return { hinweis: 'Modul nicht gefunden – bitte neu zuordnen', auswahl: (gleicheZ.length ? gleicheZ : module).map(m => m.r) };
+  // Der Verweis nennt die Zentrale nur bereinigt (tn_<Zentrale>_…). Verglichen wird der rohe Wert: Passt der bereinigte Name zu genau einer Zentrale
+  // der Teilnehmer, gilt sie; passt er zu mehreren (z. B. „1-A“ und „1A“), wird nicht geraten (Review P1.11).
+  const i = ref.indexOf('#'), feld = i < 0 ? ref : ref.slice(0, i), ad = i < 0 ? '' : ref.slice(i + 1), zs = feld.split('_')[1] ?? '';
+  const roh = [...new Set(T.map(t => String(t.zentrale ?? '')).filter(z => zSauber(z) === zs))];
+  const gleicheZ = module.filter(m => roh.includes(m.z)), treffer = roh.length === 1 ? gleicheZ.filter(m => m.ad === ad) : [];
+  return { hinweis: 'Modul nicht gefunden – bitte neu zuordnen', auswahl: (gleicheZ.length ? gleicheZ : module).map(m => m.r), ...(treffer.length === 1 ? { vorschlag: treffer[0].r } : {}) };
 }
 /** Verweise einer Netzteil-Liste nach einem Import anpassen (nur eindeutige Fälle aus modulVerweisNeu) → { liste (Kopie), geaendert: Anzahl } */
 export function verweiseAnpassen(netz, teilnehmer) {
