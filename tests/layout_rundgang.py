@@ -233,6 +233,45 @@ def zustaende(pg, extra):
                 p(zustandswechsel(pg, ".bsbzoom, #bsb-editor .titelzeile", lambda: pg.locator('[data-a="bsbZoom"][data-d="1"]:not([disabled]), [data-a="bsbZoom"][data-d="-1"]:not([disabled])').first.click()), "Blockschaltbild: Zoom verschiebt keine Schaltfläche" + n)
             if pg.locator(".bsb-tnliste > summary").count():
                 p(zustandswechsel(pg, ".bsbzoom, #bsb-editor .titelzeile", lambda: pg.locator(".bsb-tnliste > summary").first.click()), "Blockschaltbild: Aufklappen der Teilnehmerliste verschiebt nichts darüber" + n)
+        # P1.12 (Liste 13.12.2026, P1.7): weitere Ansichten. Fehlt der Anlass in den Beispieldaten, wird das gemeldet und gilt als Fehler.
+        def da(sel, text):
+            if pg.locator(sel).count():
+                return True
+            p(["Anlass fehlt: " + sel], text + " – übersprungen" + n); return False
+        def zu():
+            pg.keyboard.press("Escape"); pg.wait_for_timeout(200)
+        laden(pg, "#/anlage/%s/technik/steuer" % aid)
+        if da('#tinhalt [data-a="steuerBearb"]', "Steuergruppen"):
+            pg.locator('#tinhalt [data-a="steuerBearb"]').first.click(); pg.wait_for_selector("dialog[open]")
+            p(zustandswechsel(pg, "#tinhalt .titelzeile, .unterreiter", zu), "Steuergruppen: Schließen des Bearbeiten-Dialogs verschiebt keine Schaltfläche" + n)
+        laden(pg, "#/anlage/%s/technik/netz" % aid)
+        if da('#tinhalt [data-a="netzBearb"]', "Netzteile"):
+            pg.locator('#tinhalt [data-a="netzBearb"]').first.click(); pg.wait_for_selector("dialog[open]")
+            p(zustandswechsel(pg, "#tinhalt .titelzeile, .unterreiter, #tinhalt table.liste td:last-child", zu), "Netzteile: Zeile bearbeiten und schließen verschiebt keine Schaltfläche" + n)
+        ibn = next((x for x in extra if x.startswith("#/ibn/")), None)
+        if ibn:
+            laden(pg, "#/ibn/%s/kopf" % ibn.split("/")[2])
+            if da('#haupt a[data-reiter="anlage"]', "IBN › Anlage"):
+                p(zustandswechsel(pg, "#haupt .titelzeile, #haupt .seitenmenue, #haupt .pfad", lambda: pg.locator('#haupt a[data-reiter="anlage"]').first.click()), "IBN: Wechsel auf den Reiter „Anlage“ verschiebt keine Schaltfläche in Titelzeile und Seitenleiste" + n)
+        laden(pg, "#/mein")
+        if da('#haupt select[data-c="meStand"]', "Mein Bereich"):
+            p(zustandswechsel(pg, "#haupt .werkzeug, #haupt .titelzeile", lambda: pg.select_option('#haupt select[data-c="meStand"]', "alle")), "Mein Bereich: Filter „Stand“ verschiebt keine Schaltfläche der Werkzeugzeile" + n)
+        laden(pg, "#/kalender")
+        if da('#haupt [data-a="kaMonat"][data-s="1"]', "Kalender"):
+            p(zustandswechsel(pg, "#haupt .titelzeile, #haupt .werkzeug", lambda: pg.click('#haupt [data-a="kaMonat"][data-s="1"]')), "Kalender: Monat vor verschiebt keine Schaltfläche" + n)
+            p(zustandswechsel(pg, "#haupt .titelzeile, #haupt .werkzeug", lambda: pg.click('#haupt [data-a="kaMonat"][data-s="-1"]')), "Kalender: Monat zurück verschiebt keine Schaltfläche" + n)
+        laden(pg, "#/wiki")
+        if da('#haupt [data-a="wkKat"][data-k]:not([data-k=""])', "Wiki"):
+            p(zustandswechsel(pg, "#haupt .titelzeile, #haupt .wikinav", lambda: pg.locator('#haupt [data-a="wkKat"]:not([data-k=""])').first.click()), "Wiki: Kategorie wählen verschiebt keine Schaltfläche in Titelzeile und Navigation" + n)
+        laden(pg, "#/einstellungen/techniker")
+        if da('#haupt input[data-pe]', "Einstellungen › Techniker"):
+            p(zustandswechsel(pg, "#haupt .titelzeile, #haupt .knopfreihe, #haupt .werkzeug", lambda: pg.locator('#haupt input[data-pe]').first.click()), "Einstellungen › Benutzer › Techniker: Auswahl verschiebt keine Schaltfläche der Leiste" + n)
+        for dok in doks:
+            laden(pg, dok)
+            if pg.locator('[data-a="bsbTnSchieb"][data-d="1"]:not([disabled])').count():
+                p(zustandswechsel(pg, ".bsbzoom, #bsb-editor .titelzeile", lambda: pg.locator('[data-a="bsbTnSchieb"][data-d="1"]:not([disabled])').first.click()), "Ringliste: ▼ verschiebt keine Schaltfläche darüber" + n)
+                p(zustandswechsel(pg, ".bsbzoom, #bsb-editor .titelzeile", lambda: pg.locator('[data-a="bsbTnSchieb"][data-d="-1"]:not([disabled])').first.click()), "Ringliste: ▲ verschiebt keine Schaltfläche darüber" + n)
+                break
         laden(pg, "#/vorgaenge/auftraege")
         if pg.locator("#haupt input[type=search]:visible").count():
             p(zustandswechsel(pg, "#haupt .titelzeile, #haupt .werkzeug", lambda: (pg.locator("#haupt input[type=search]:visible").first.fill("zzz"), pg.wait_for_timeout(300))), "Auftragsliste: Filtern verschiebt keine Schaltfläche in Titel- und Werkzeugzeile" + n)
@@ -299,7 +338,7 @@ def main():
     for e in erg:
         if befunde(e):
             print("\n== %s %s @%d" % (e["seite"], e["reiter"], e["breite"]))
-            for k in ("ueber", "abgeschnitten", "raus", "abst"):
+            for k in ("ueber", "abgeschnitten", "raus", "abst", "doppelt"):
                 for x in e[k][:12]:
                     print("  %-6s %s" % (k[:6], x))
             if e["breit"]:

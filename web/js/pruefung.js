@@ -485,7 +485,7 @@ function abschluss(c, p, a) {
     <h3>${inRev(p) ? `Unterschriften zur Revision ${revName(revNr(p))} (Techniker ist Pflicht)` : 'Unterschriften (freiwillig)'}</h3><div class="sigs">${['techniker', 'betreiber'].map(r => `<div class="sig">${p.unterschriften?.[r] && !sigAlt(p, p.unterschriften[r]) ? `${sigHtml(p.unterschriften[r])}<small>${esc(p.unterschriften[r].name)} · ${esc(p.unterschriften[r].ts)}</small>` : '<div class="sigleer"></div>'}
       <button class="b klein" data-a="prSign" data-r="${r}">${r === 'techniker' ? 'Techniker' : 'Betreiber'} unterschreibt</button></div>`).join('')}</div>
     ${l.length ? `<div class="hinweis"><b>Noch offen:</b><ul>${l.map(x => `<li>${esc(x)}</li>`).join('')}</ul>Der Termin kann trotzdem beendet werden; offene Punkte stehen im Protokoll.</div>` : '<p class="ok">Alle Punkte sind ausgefüllt.</p>'}
-    <div class="knopfreihe"><button class="b" data-a="prVorschau">Protokoll ansehen</button><button class="b primaer" data-a="prAbschliessen">Prüfung abschließen</button></div>`;
+    <div class="knopfreihe"><button class="b primaer" data-a="prAbschliessen">Prüfung abschließen</button></div>`;
   $$('#absf [data-k]').forEach(i => i.addEventListener('change', () => {
     if (i.dataset.k === 'zustand') { setze({ zustand: i.value }); UI.neuZeichnen(); } else setze({ texte: { ...(hol(PID).texte || {}), [i.dataset.k]: i.value } });
   }));

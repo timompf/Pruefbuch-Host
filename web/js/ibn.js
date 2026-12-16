@@ -392,7 +392,7 @@ function abschluss(c, p, a, K) {
     <h3>Mängel, die beim Abschließen angelegt werden (${M.length})</h3>${M.length ? `<ul>${M.map(m => `<li>${esc(m.text)}</li>`).join('')}</ul>` : '<p class="mut">keine</p>'}
     ${(() => { const T = [...NO.offeneTodos(NO.notizenAusPruefung(p)), ...liste('aufgabe', x => x.vorgang === p.id && !x.erledigt && !x.weg).map(x => ({ text: x.titel }))]; return T.length ? `<div class="hinweis" id="ib-todos"><b>Offene To-dos:</b><ul>${T.map(n => `<li>${esc(n.text)}</li>`).join('')}</ul></div>` : ''; })()}
     ${off.length ? `<div class="hinweis"><b>Unbeantwortete Punkte:</b> ${off.map(([t, n]) => `${esc(t)} (${n})`).join(', ')}</div>` : ''}
-    ${revSigBlock('pruefung', p)}<div class="knopfreihe"><button class="b" data-a="ibVorschau">Protokoll ansehen</button><button class="b primaer" data-a="ibAbschliessen">Inbetriebnahme abschließen</button></div>`;
+    ${revSigBlock('pruefung', p)}<div class="knopfreihe"><button class="b primaer" data-a="ibAbschliessen">Inbetriebnahme abschließen</button></div>`;
   $$('#ibab [data-k]').forEach(i => i.addEventListener('change', () => speichere('pruefung', PID, { [i.dataset.k]: i.value })));
 }
 A.ibVorschau = () => { const q = hol(PID); autoAbgleich(q, hol(q.anlage)); pruefungDrucken(hol(PID), false); };
