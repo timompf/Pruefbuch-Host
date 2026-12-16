@@ -177,23 +177,23 @@ const ortVon = t => s(t?.ort) || s(t?.adresse);
 /** Vorbelegung der Zuordnung. vorschlag: [{ id, gruppe, art, mitglieder }], vorhandene: [{ id, gruppe, art, anz, orte, tnk }], tn: Teilnehmer des Imports (für die Orte).
  *  → { zuordnung: [{ vid, wahl: 'neu'|'zu'|'ignorieren', ziel?, grund, wert }], nurAnlage: [id] } */
 export function gegenueberstellung(vorschlag, vorhandene, tn) {
-  const V = nurObjekte(vorschlag), H = nurObjekte(vorhandene), alle = nurObjekte(tn), keys = schluessel(alle), ort = new Map(keys.map((k, i) => [k, ortVon(alle[i])]));
+  const V = nurObjekte(vorschlag), H = nurObjekte(vorhandene).filter(h => h.id != null && s(h.id) !== '').map(h => ({ ...h, id: String(h.id) })), alle = nurObjekte(tn), keys = schluessel(alle), ort = new Map(keys.map((k, i) => [k, ortVon(alle[i])]));
   const zuordnung = [], ueber = new Set(), ziele = new Set();
   for (const v of V) {
     const mk = (v.mitglieder || []).map(String), mset = new Set(mk);
     let best = null;
-    for (const h of H) { const n = tnkListe(h).filter(k => mset.has(k)).length; if (n) ueber.add(String(h.id)); if (n > (best?.n || 0)) best = { h, n }; }
-    if (best) { zuordnung.push({ vid: v.id, wahl: 'zu', ziel: best.h.id, grund: 'gleiche Teilnehmer', wert: best.n / mk.length }); ziele.add(String(best.h.id)); continue; }
+    for (const h of H) { const n = tnkListe(h).filter(k => mset.has(k)).length; if (n) ueber.add(h.id); if (n > (best?.n || 0) || (n && n === best.n && h.id < best.h.id)) best = { h, n }; }
+    if (best) { zuordnung.push({ vid: v.id, wahl: 'zu', ziel: best.h.id, grund: 'gleiche Teilnehmer', wert: best.n / mk.length }); ziele.add(best.h.id); continue; }
     const a = { gruppe: v.gruppe, art: v.art, orte: mk.map(k => ort.get(k)).filter(Boolean) };
     let top = null;
     for (const h of H) {
       const w = textAehnlich(a, h), d = Math.abs((Number(h.anz) || 0) - mk.length);
-      if (!top || w > top.w || (w === top.w && d < top.d)) top = { h, w, d };
+      if (!top || w > top.w || (w === top.w && (d < top.d || (d === top.d && h.id < top.h.id)))) top = { h, w, d };
     }
-    if (top && top.w >= SCHWELLE) { zuordnung.push({ vid: v.id, wahl: 'zu', ziel: top.h.id, grund: `ähnlicher Name: ${s(top.h.gruppe)}`, wert: top.w }); ziele.add(String(top.h.id)); }
+    if (top && top.w >= SCHWELLE) { zuordnung.push({ vid: v.id, wahl: 'zu', ziel: top.h.id, grund: `ähnlicher Name: ${s(top.h.gruppe)}`, wert: top.w }); ziele.add(top.h.id); }
     else zuordnung.push({ vid: v.id, wahl: 'neu', grund: 'kein Treffer', wert: top ? top.w : 0 });
   }
-  return { zuordnung, nurAnlage: H.map(h => String(h.id)).filter(id => !ueber.has(id) && !ziele.has(id)) };
+  return { zuordnung, nurAnlage: H.map(h => h.id).filter(id => !ueber.has(id) && !ziele.has(id)) };
 }
 
 /** „Zu bestehender Gruppe“ ergänzt nur: tnk vereinigt (vorhandene zuerst); mit anzOrte anz = max(anz, Mitglieder nach Vereinigung) und fehlende Orte angehängt.
@@ -201,11 +201,12 @@ export function gegenueberstellung(vorschlag, vorhandene, tn) {
 export function zuordnenAnwenden(gruppe, vorschlagGruppe, tn, { anzOrte = false } = {}) {
   const alle = nurObjekte(tn), keys = schluessel(alle), nach = new Map(keys.map((k, i) => [k, alle[i]]));
   const neu = (vorschlagGruppe?.mitglieder || []).map(String).filter(k => nach.has(k));
+  if (!neu.length) return { ...gruppe };
   const tnk = [...new Set([...tnkListe(gruppe), ...neu])], out = { ...gruppe, tnk: tnk.join('\n') };
   if (anzOrte) {
-    const orte = zeilen(gruppe?.orte), da = new Set(orte.map(o => o.toLowerCase()));
-    for (const k of neu) { const o = ortVon(nach.get(k)); if (o && !da.has(o.toLowerCase())) { da.add(o.toLowerCase()); orte.push(o); } }
-    out.anz = Math.max(Number(gruppe?.anz) || 0, tnk.length); out.orte = orte.join('\n');
+    const text = Array.isArray(gruppe?.orte) ? gruppe.orte.join('\n') : String(gruppe?.orte ?? ''), da = new Set(zeilen(text).map(o => o.toLowerCase())), neuO = [];
+    for (const k of neu) { const o = ortVon(nach.get(k)); if (o && !da.has(o.toLowerCase())) { da.add(o.toLowerCase()); neuO.push(o); } }
+    out.anz = Math.max(Number(gruppe?.anz) || 0, tnk.length); out.orte = [text, ...neuO].filter((x, i) => i ? true : x !== '').join('\n');
   }
   return out;
 }
