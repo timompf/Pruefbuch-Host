@@ -1,0 +1,85 @@
+// BMA Servicebuch – zweiter Abschluss derselben Prüfung wird Revision (P4, Entscheidung B2; Festlegungen 2–4 vom 15.12.2026). Rein, ohne Imports.
+// abschluesseZusammenfuehren(server, geraet) → { felder, konflikte: [{ feld, verworfen, behalten }], zusammenfassung }.
+// Dieselben Regeln wie lib/revision2.py (Server); beide werden gegen tests/beispieldaten/abschluesse_faelle.json geprüft
+// (tests/abschluss_test.mjs, tests/revision2_test.py). Eine Änderung hier gehört immer auch dort hin.
+
+/** = mangelstatus in web/katalog.json (der Server lädt den Katalog nicht; der Test prüft die Gleichheit) */
+export const MANGELSTATUS = ['Defekt', 'Eingeschränkt funktionsfähig', 'Austausch erforderlich'];
+const JE_SCHLUESSEL = new Set(['punkte', 'steuer', 'geraete', 'netz', 'bau', 'zusatz', 'ibk']);   // dazu IBN-Abschnitte i_<id>
+const SPAETER = new Set(['datum', 'abgeschlossen']);
+const NIE = new Set(['protokoll']);
+export const KETTE_ZUSAMMEN = 'zusammengeführt';
+
+const kanon = v => Array.isArray(v) ? v.map(kanon) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, kanon(v[k])])) : v;
+const json = v => JSON.stringify(kanon(v));
+const gleich = (a, b) => json(a) === json(b);
+const kopie = v => v === undefined ? v : JSON.parse(JSON.stringify(v));
+const istObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
+/** Sortierschlüssel: Ziffernfolgen als Zahl (MG 2 vor MG 12) – wie _natuerlich in lib/revision2.py */
+const nat = s => { s = String(s); return /^[0-9]+$/.test(s) ? s.padStart(12, '0') : s; };
+const vgl = (a, b) => a < b ? -1 : a > b ? 1 : 0;
+const natSort = L => [...L].sort((a, b) => vgl(nat(a), nat(b)));
+const istMangel = v => { const w = istObj(v) ? v.e : v; return typeof w === 'string' && MANGELSTATUS.includes(w); };
+
+/** Melder-Ergebnisse (m_<mg>, u_<mg>) je Nr.: spätere Zeit (ts) gewinnt, bei gleicher Zeit das Gerät */
+function jeNr(feld, s, g, K) {
+  const erg = { ...s }, neu = [];
+  for (const nr of natSort(Object.keys(g))) {
+    const gw = g[nr];
+    if (!(nr in s)) { erg[nr] = gw; neu.push(nr); continue; }
+    const sw = s[nr]; if (gleich(sw, gw)) continue;
+    const sts = istObj(sw) ? String(sw.ts || '') : '', gts = istObj(gw) ? String(gw.ts || '') : '';
+    if (sts > gts) K.push({ feld, verworfen: { [nr]: gw }, behalten: { [nr]: sw } });
+    else { erg[nr] = gw; K.push({ feld, verworfen: { [nr]: sw }, behalten: { [nr]: gw } }); }
+  }
+  return [erg, neu];
+}
+/** Objekte je Schlüssel: gleicher Schlüssel mit anderem Wert → Mangelstatus vor „ok“, sonst Gerät */
+function jeSchluessel(feld, s, g, K) {
+  const erg = { ...s };
+  for (const k of natSort(Object.keys(g))) {
+    const gw = g[k];
+    if (!(k in s)) { erg[k] = gw; continue; }
+    const sw = s[k]; if (gleich(sw, gw)) continue;
+    if (istMangel(sw) && !istMangel(gw)) K.push({ feld, verworfen: { [k]: gw }, behalten: { [k]: sw } });
+    else { erg[k] = gw; K.push({ feld, verworfen: { [k]: sw }, behalten: { [k]: gw } }); }
+  }
+  return erg;
+}
+
+export function abschluesseZusammenfuehren(server, geraet) {
+  const S = kopie(server || {}), G = kopie(geraet || {}), felder = {}, konflikte = [], neuJeMg = {};
+  let beideMelder = false;
+  for (const k of natSort(Object.keys(G))) {
+    const gw = G[k], sw = S[k];
+    if (NIE.has(k)) continue;
+    if (/^[mu]_./.test(k) && istObj(gw)) {
+      let neu;
+      if (istObj(sw)) { [felder[k], neu] = jeNr(k, sw, gw, konflikte); if (k.startsWith('m_') && Object.keys(sw).length && Object.keys(gw).length) beideMelder = true; }
+      else { felder[k] = gw; neu = natSort(Object.keys(gw)); }
+      if (k.startsWith('m_') && neu.length) neuJeMg[k.slice(2)] = neu.length;
+    } else if ((JE_SCHLUESSEL.has(k) || k.startsWith('i_')) && istObj(gw)) felder[k] = istObj(sw) ? jeSchluessel(k, sw, gw, konflikte) : gw;
+    else if ((k === 'tage' || k === 'techniker') && Array.isArray(gw)) felder[k] = [...new Set([...gw, ...(Array.isArray(sw) ? sw : [])])].sort(vgl);
+    else if (k === 'neueMaengel' && Array.isArray(gw)) {
+      const id = x => json(istObj(x) ? x.id : x), erg = Array.isArray(sw) ? [...sw] : [], da = new Set(erg.map(id));
+      for (const x of gw) if (!da.has(id(x))) { erg.push(x); da.add(id(x)); }
+      felder[k] = erg;
+    } else if (SPAETER.has(k)) felder[k] = (gw || sw) ? [String(gw || ''), String(sw || '')].sort(vgl)[1] : gw;
+    else felder[k] = gw;   // unterschriften, plaus, hinweise, abgleich, vo_*/no_*/el_*/ez_* (Felder je Eintrag) und alle übrigen: vom Gerät
+  }
+  if (Object.keys(G).some(k => k.startsWith('m_'))) {
+    // alle Meldegruppen gehören zur neuen Zählung: pos nach ts neu durchgezählt (auch Gruppen nur am Server)
+    for (const [k, v] of Object.entries(S)) if (k.startsWith('m_') && istObj(v) && !(k in felder)) felder[k] = { ...v };
+    const alle = [];
+    for (const k of Object.keys(felder)) if (k.startsWith('m_') && istObj(felder[k])) {
+      felder[k] = Object.fromEntries(Object.entries(felder[k]).map(([nr, e]) => [nr, istObj(e) ? { ...e } : e]));
+      for (const [nr, e] of Object.entries(felder[k])) if (istObj(e)) alle.push([String(e.ts || ''), nat(k.slice(2)), nat(nr), k, nr]);
+    }
+    alle.sort((a, b) => vgl(a[0], b[0]) || vgl(a[1], b[1]) || vgl(a[2], b[2]) || vgl(a[3], b[3]) || vgl(a[4], b[4]));
+    alle.forEach(([, , , k, nr], i) => { felder[k][nr].pos = i + 1; });
+    if (beideMelder) felder.kette = KETTE_ZUSAMMEN;
+  }
+  const teile = natSort(Object.keys(neuJeMg)).map(mg => `MG ${mg}: ${neuJeMg[mg]} Melder vom zweiten Gerät`);
+  if (konflikte.length) teile.push(konflikte.length === 1 ? '1 abweichendes Ergebnis (siehe Konflikte)' : `${konflikte.length} abweichende Ergebnisse (siehe Konflikte)`);
+  return { felder, konflikte, zusammenfassung: teile.join('; ') || 'keine neuen Ergebnisse vom zweiten Gerät' };
+}

@@ -5,6 +5,8 @@ import { A, UI, esc, de, dialog, frage, felder, lesen, toast, jetztIso, pad, uid
 import { S, hol, speichere } from './speicher.js';
 import * as F from './fach.js';
 import { sigHtml, hatSig, sigBinden } from './signatur.js';
+// Zweiter Abschluss wird Revision (P4.1): reine Regeln der Zusammenführung, gleich wie lib/revision2.py am Server
+export { abschluesseZusammenfuehren, MANGELSTATUS, KETTE_ZUSAMMEN } from './abschluss.js';
 
 export const REV_GRUENDE = ['Nachprüfung', 'Anpassung', 'Korrektur eines Eingabefehlers', 'Nachtrag fehlender Angaben', 'Änderung auf Wunsch des Betreibers', 'Sonstiges'];
 const OFFEN = { pruefung: 'laufend', einsatz: 'offen' };
