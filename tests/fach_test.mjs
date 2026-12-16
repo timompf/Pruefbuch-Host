@@ -155,7 +155,12 @@ delete F.DBT.pruefung; delete F.DBT.einsatz;
   t(F.darfLoeschen('mangel') === false && F.darfLoeschen('pruefung') === false && F.darfLoeschen('buchung') === true && F.darfLoeschen('notiz') === true, 'Techniker: Mangel/Prüfung nicht, Buchung und Art ohne Eintrag (Stufe 1) ja');
   F.S.benutzer = { rolle: 'Projektleiter' };
   t(F.darfLoeschen('mangel') === true && F.darfLoeschen('person') === false && F.darfLoeschen('einstellung') === false, 'Projektleiter: Mangel ja, Person/Einstellung nicht');
-  F.S.benutzer = alt; }
+  F.S.benutzer = alt;
+  // Felder für „Eintrag wiederherstellen“ aus den Konflikten eines Datensatzes: älteste zuerst (jüngste gewinnt), ohne „weg“
+  const K = [{ id: 7, art: 'mangel', feld: 'text', verworfen: '"neu"' }, { id: 3, art: 'mangel', feld: 'text', verworfen: '"alt"' }, { id: 5, art: 'mangel', feld: 'weg', verworfen: 'true' }, { id: 4, art: 'mangel', feld: 'x', verworfen: '{kaputt' }];
+  const W = F.wiederherstellFelder(K);
+  t(W.art === 'mangel' && JSON.stringify(W.felder) === '{"text":"neu"}', 'wiederherstellFelder: jüngste Fassung, ohne weg und Unlesbares', W);
+  t(Object.keys(F.wiederherstellFelder([{ id: 1, art: 'mangel', feld: 'weg', verworfen: 'true' }]).felder).length === 0, 'wiederherstellFelder: nur weg → keine Felder'); }
 console.log(`Fachlogik: ${ok} bestanden, ${nok} fehlgeschlagen`);
 fs.unlinkSync(MOD);
 process.exit(nok ? 1 : 0);
