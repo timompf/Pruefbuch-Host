@@ -41,6 +41,7 @@ VERSION = "1.14.0"
 BASIS = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(BASIS, "lib"))
 import stamm as ST  # noqa: E402  Stammdaten-Regeln (1.8.0)
+import listen as LI  # noqa: E402  Listenfelder je Id zusammenführen (P2.2)
 import phasen as PHS  # noqa: E402  Auftrag mit Phasen (1.9.0)
 
 EINST = os.path.join(BASIS, "einstellungen.json")
@@ -271,6 +272,15 @@ EINSATZ_TAET = {"instandsetzung": "instandsetzung", "stoerung": "instandsetzung"
 REV_GRUENDE = ["Nachprüfung", "Anpassung", "Korrektur eines Eingabefehlers", "Nachtrag fehlender Angaben", "Änderung auf Wunsch des Betreibers", "Sonstiges"]
 REV_FELDER = ("rev", "rev_nr", "rev_log", "rev_alt")
 TEXT_MAX = 20000
+# Listenfelder, die der Server je Id zusammenführt (P2.2, Festlegung 1 vom 15.12.2026): Regeln und Prüfwert in lib/listen.py
+LISTEN_JE_ID = LI.LISTEN_JE_ID
+
+
+def listen_basis(aend, art, k):
+    """Geprüfte Basis des Felds k aus aend["listenBasis"] (Menge der Ids oder dict Id → Prüfwert) – None, wenn das Feld nicht je Id geführt
+    wird oder die Angabe fehlt bzw. ungültig ist (dann wie bei alten Geräten: spätere Änderung gewinnt, die andere Fassung ganz als Konflikt)."""
+    lb = LI.listenbasis_rein(aend.get("listenBasis"), art)
+    return LI.basis_rein(lb[k]) if lb and k in lb else None
 
 
 def vorgaben_server(d):
@@ -1004,10 +1014,24 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None):
             storno_pruefen(alt, felder, "Der Einsatz ist abgeschlossen und kann nicht mehr geändert werden.")
     seq = naechste_seq(d)
     konflikt = []
+    # gekoppeltes Gerät (P2.2): je Id geführte Listen gehen in der hier zusammengeführten Fassung an den Server, mit der Basis = Stand vor
+    # dieser Änderung (Prüfwerte); sonst ginge ein Eintrag verloren, den das Gerät inzwischen vom Server kennt
+    alt_d = _json(row["d"], {}) if row else {}
+    weiter_lb = {k: LI.basis_aus(alt_d.get(k)) for k in felder if listen_basis(aend, art, k) is not None} if cfg.get("geraet") and not weg else {}
     if row:
         dd, fv = json.loads(row["d"]), json.loads(row["fv"] or "{}")
         for k, v in felder.items():
-            if fv.get(k, 0) > basis and dd.get(k) != v and k not in vom_server:
+            lb = listen_basis(aend, art, k) if fv.get(k, 0) > basis and k not in vom_server and not weg else None
+            if lb is not None and isinstance(v, list):
+                # je Id statt des ganzen Felds (R5: dann kein Konflikt des ganzen Felds, er höbe die Zusammenführung auf)
+                v, streit = LI.liste_je_id(dd.get(k), v, lb)
+                for verworfen in streit:
+                    # „Verworfenen übernehmen“ setzt das ganze Feld: verworfen = Ergebnis, in dem nur dieser Eintrag die Fassung des Servers hat
+                    d.execute("INSERT INTO konflikte(datensatz,art,feld,verworfen,behalten,von,zeit) VALUES(?,?,?,?,?,?,?)",
+                              (rid, art, k, json.dumps(verworfen, ensure_ascii=False), json.dumps(v, ensure_ascii=False), wer, jetzt()))
+                if streit:
+                    konflikt.append(k)
+            elif fv.get(k, 0) > basis and dd.get(k) != v and k not in vom_server:
                 konflikt.append(k)
                 d.execute("INSERT INTO konflikte(datensatz,art,feld,verworfen,behalten,von,zeit) VALUES(?,?,?,?,?,?,?)",
                           (rid, art, k, json.dumps(dd.get(k), ensure_ascii=False), json.dumps(v, ensure_ascii=False), wer, jetzt()))
@@ -1037,7 +1061,8 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None):
                 d.execute("INSERT INTO verlauf(zeit,wer,aktion,ziel) VALUES(?,?,?,?)",
                           (jetzt(), wer, "Klärungsfall", ("%s: %s" % (dd.get("grund") or rid, str(e.get("was") or "")))[:300]))
     if cfg.get("geraet"):
-        K.merken(d, aend)          # gekoppeltes Gerät: dieselbe Änderung später dem Server vorlegen
+        # gekoppeltes Gerät: dieselbe Änderung später dem Server vorlegen (je Id geführte Listen zusammengeführt, siehe weiter_lb)
+        K.merken(d, dict(aend, felder=dict(aend.get("felder") or {}, **{k: dd.get(k) for k in weiter_lb}), listenBasis=weiter_lb) if weiter_lb else aend)
     return {"id": rid, "v": seq, "d": dd, "weg": weg, "konflikt": konflikt}
 
 

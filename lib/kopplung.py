@@ -24,6 +24,7 @@ import threading
 import time
 from urllib.parse import quote, urlencode, urlparse
 
+import listen as L
 import tresor as T
 
 S = None                # Modul server.py (setzt es beim Start)
@@ -1051,7 +1052,10 @@ EXTRA = ("wiederherstellen", "listenBasis")      # Kennzeichen neben den Feldern
 
 def extra_aus(aend):
     """Kennzeichen einer Änderung als JSON für hub_aus.extra (None ohne Kennzeichen)."""
-    x = {k: aend[k] for k in EXTRA if k in aend and aend[k] is not None}
+    x = {k: aend[k] for k in EXTRA if k in aend and aend[k] is not None and k != "listenBasis"}
+    lb = L.listenbasis_rein(aend.get("listenBasis"), aend.get("art"))     # nur geprüft und nur je Id geführte Felder (P2.2)
+    if lb:
+        x["listenBasis"] = lb
     return json.dumps(x, ensure_ascii=False) if x else None
 
 
@@ -1344,7 +1348,11 @@ def lokal_setzen(d, e):
     behalten den Stand des Geräts, bis der Server sie verarbeitet hat. Gibt True zurück, wenn sich am Gerät etwas geändert hat."""
     rid, neu, weg = e["id"], dict(e.get("d") or {}), 1 if e.get("weg") else 0
     row = d.execute("SELECT * FROM daten WHERE id=?", (rid,)).fetchone()
-    d.execute("INSERT INTO hub_basis(id,hv) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET hv=excluded.hv", (rid, int(e.get("v") or 0)))
+    # Wartet noch eine Änderung mit listenBasis (P2.2), bleibt der Server-Stand, auf dem sie beruht: sonst sähe der Server keine Änderung seit
+    # der Basis und übernähme die wartende Liste ganz – ein inzwischen woanders angelegter Eintrag ginge verloren
+    wartet_lb = any("listenBasis" in S._json(x["extra"], {}) for x in d.execute("SELECT extra FROM hub_aus WHERE id=? AND extra IS NOT NULL", (rid,)))
+    if not wartet_lb:
+        d.execute("INSERT INTO hub_basis(id,hv) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET hv=excluded.hv", (rid, int(e.get("v") or 0)))
     anlage = neu.get("anlage") if e["art"] != "anlage" else rid
     if not row:
         seq = S.naechste_seq(d)
@@ -1388,13 +1396,18 @@ def senden():
             if zu.get(rid):
                 continue
             extra = S._json(r["extra"], {}) if "extra" in r.keys() and r["extra"] else {}
-            heikel = bool(r["weg"]) or bool(STATUS_FELDER & set(felder)) or bool(extra)      # mit Kennzeichen: allein und in eigenem Durchgang
+            # mit Kennzeichen: allein und in eigenem Durchgang – außer listenBasis (P2.2): aufeinanderfolgende Änderungen gehen zusammen, mit den
+            # neuesten Feldern und der Basis der ersten (sonst hätte der Server nach dem ersten Durchgang den neuen Stand als Basis und übernähme
+            # die Liste der zweiten ganz – ein woanders angelegter Eintrag ginge verloren)
+            heikel = bool(r["weg"]) or bool(STATUS_FELDER & set(felder)) or bool(set(extra) - {"listenBasis"})
             if rid in dabei:
                 if heikel:
                     zu[rid] = True
                     continue
                 p = paket[dabei[rid]]
                 p["felder"].update(felder)
+                for k, v in (extra.get("listenBasis") or {}).items():
+                    p.setdefault("listenBasis", {}).setdefault(k, v)
                 p["_n"].append(r["n"])
                 continue
             if len(paket) >= 200:

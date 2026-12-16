@@ -26,8 +26,8 @@ ok = 0
 procs = {}
 
 
-def start(wer):
-    cmd = [sys.executable, "server.py"] if wer == "host" else [sys.executable, "geraet.py", "--port", str(GP), "--daten", GDATEN, "--takt", "0.5"]
+def start(wer, takt="0.5"):
+    cmd = [sys.executable, "server.py"] if wer == "host" else [sys.executable, "geraet.py", "--port", str(GP), "--daten", GDATEN, "--takt", takt]
     procs[wer] = subprocess.Popen(cmd, cwd=tmp, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=dict(os.environ, SB_BT_TEST=HOST))
     for _ in range(100):
         try:
@@ -397,6 +397,49 @@ try:
     s, x = req(GER, "/api/sync", {"aenderungen": [{"id": "m5", "art": "mangel", "basis": 0, "felder": {"text": "wiederhergestellt"}, "wiederherstellen": True}]}, TP)
     pruefe(s == 200 and not x["fehler"], "Paula stellt m5 am Gerät wieder her", x)
     warte(lambda: hol(HOST, A, "m5").get("weg") is False and hol(HOST, A, "m5")["d"]["text"] == "wiederhergestellt", "Server: m5 über das Gerät wiederhergestellt", 60)
+
+    # ---------------------------------------------------------------- P2.2: listenBasis (anlage.steuer je Id) über ein gekoppeltes Gerät
+    # Die Oberfläche kennt nur [X]; das Gerät hat inzwischen Z vom Server geholt. Es hängt Y an → am Server X, Y, Z (Z geht nicht verloren,
+    # obwohl der Stand des Geräts am Server aktuell ist: das Gerät reicht die bei sich zusammengeführte Liste weiter).
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib")); import listen as LI
+    SX, SY, SZ = {"id": "sX", "gruppe": "Sirenen"}, {"id": "sY", "gruppe": "Blitz"}, {"id": "sZ", "gruppe": "Lüftung"}
+    sids = lambda b, t: sorted(e["id"] for e in hol(b, t, "a2")["d"].get("steuer") or [])
+    sync(HOST, A, {"id": "a2", "art": "anlage", "basis": hol(HOST, A, "a2")["v"], "felder": {"steuer": [SX]}}); jetzt(TP)
+    warte(lambda: sids(GER, TP) == ["sX"], "Gerät kennt a2.steuer = [X]", 60)
+    V_ALT = hol(GER, TP, "a2")["v"]
+    sync(HOST, A, {"id": "a2", "art": "anlage", "basis": hol(HOST, A, "a2")["v"], "felder": {"steuer": [SX, SZ]}}); jetzt(TP)
+    warte(lambda: sids(GER, TP) == ["sX", "sZ"], "Gerät kennt Z vom Server", 60)
+    s, x = req(GER, "/api/sync", {"aenderungen": [{"id": "a2", "art": "anlage", "basis": V_ALT, "felder": {"steuer": [SX, SY]}, "listenBasis": {"steuer": {"sX": LI.listen_hash(SX)}}}]}, TP)
+    pruefe(s == 200 and not x["fehler"] and sorted(e["id"] for e in x["ergebnisse"][0]["d"]["steuer"]) == ["sX", "sY", "sZ"], "Gerät: je Id zusammengeführt", x)
+    jetzt(TP)
+    warte(lambda: sids(HOST, A) == ["sX", "sY", "sZ"], "Server: X, Y, Z über das Gerät (nichts verloren)", 60)
+    # Review P2.2: Gerät ohne Abgleich im Hintergrund (Takt 1 h), damit die Reihenfolge feststeht
+    stopp("geraet"); start("geraet", "3600")
+    s, x = req(GER, "/api/anmelden", {"login": "paula", "passwort": "paulageheim1"}); TP = x["token"]; jetzt(TP)
+    hb = lambda *L: {e["id"]: LI.listen_hash(e) for e in L}
+    lb_senden = lambda L, *basis: req(GER, "/api/sync", {"aenderungen": [{"id": "a2", "art": "anlage", "basis": hol(GER, TP, "a2")["v"], "felder": {"steuer": L},
+                                                                            "listenBasis": {"steuer": hb(*basis)}}]}, TP)
+    SQ = {"id": "sQ", "gruppe": "Wasser"}
+    # (a) zwei Änderungen offline am Gerät, am Server inzwischen Z angelegt → Z bleibt
+    sync(HOST, A, {"id": "a2", "art": "anlage", "basis": hol(HOST, A, "a2")["v"], "felder": {"steuer": [SX]}}); jetzt(TP)
+    pruefe(sids(GER, TP) == ["sX"], "Gerät kennt a2.steuer = [X]", sids(GER, TP))
+    sync(HOST, A, {"id": "a2", "art": "anlage", "basis": hol(HOST, A, "a2")["v"], "felder": {"steuer": [SX, SZ]}})
+    s, x = lb_senden([SX, SY], SX); pruefe(s == 200 and not x["fehler"], "Gerät: erste Änderung (Y)", x)
+    s, x = lb_senden([SX, SY, SQ], SX, SY); pruefe(s == 200 and not x["fehler"], "Gerät: zweite Änderung (Q)", x)
+    jetzt(TP)
+    pruefe(sids(HOST, A) == ["sQ", "sX", "sY", "sZ"], "zwei Änderungen offline + Z am Server: Z bleibt", sids(HOST, A))
+    jetzt(TP)
+    pruefe(sids(GER, TP) == ["sQ", "sX", "sY", "sZ"], "… und kommt aufs Gerät", sids(GER, TP))
+    # (b) Änderung zwischen Senden und Holen: Holen bringt Z, während die Änderung noch wartet → Z bleibt
+    sync(HOST, A, {"id": "a2", "art": "anlage", "basis": hol(HOST, A, "a2")["v"], "felder": {"steuer": [SX]}}); jetzt(TP)
+    pruefe(sids(GER, TP) == ["sX"], "Gerät kennt wieder [X]", sids(GER, TP))
+    sync(HOST, A, {"id": "a2", "art": "anlage", "basis": hol(HOST, A, "a2")["v"], "felder": {"steuer": [SX, SZ]}})
+    s, x = lb_senden([SX, SY], SX); pruefe(s == 200 and not x["fehler"], "Gerät: Änderung (Y) wartet", x)
+    s, x = req(GER, "/api/geraet/laden", {"anlage": "a2"}, TP); pruefe(s == 200, "Gerät holt (ohne zu senden) den Stand mit Z", x)
+    jetzt(TP)
+    pruefe(sids(HOST, A) == ["sX", "sY", "sZ"], "Änderung zwischen Senden und Holen: Z bleibt", sids(HOST, A))
+    stopp("geraet"); start("geraet")
+    s, x = req(GER, "/api/anmelden", {"login": "paula", "passwort": "paulageheim1"}); TP = x["token"]
     s, x = req(GER, "/api/geraet/leeren", {}, TP); pruefe(s == 200, "Gerät leeren", x)
 
     # ---------------------------------------------------------------- eigenständig nutzen, später koppeln

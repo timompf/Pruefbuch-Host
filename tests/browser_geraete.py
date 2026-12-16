@@ -24,6 +24,16 @@ U = aufbauen(anlage={"geraeteliste": [{"id": "galt", "anz": "1", "bez": "Altger�
 sichtbar = lambda pg, sel: pg.evaluate("s => { const e = document.querySelector(s); const l = e && e.closest('label'); return !!e && !!l && !l.hidden && l.offsetParent !== null; }", sel)
 optionen = lambda pg, sel: pg.evaluate("s => [...document.querySelectorAll(s + ' option')].map(o => [o.parentElement.tagName === 'OPTGROUP' ? o.parentElement.label : '', o.value, o.textContent])", sel)
 eintraege = lambda pg, pid, liste: [v for k, v in hol(pg, pid).items() if k.startswith("el_%s_" % liste) and v and not v.get("weg")]
+
+
+def warte_tn(pg, pid, anzahl):
+    """Warten, bis die Prüfung anzahl gefüllte Ringlisten (tn_*) hat. Der Melder-Import schreibt sie erst nach dem Schließen des Dialogs
+    (importe.js: import('./bsbeditor.js').then(…) – lokal 20–60 ms nach dem sgv, auf GitHub Actions länger). Kein Fehler bei Zeitablauf: das meldet die Prüfung danach."""
+    import time
+    from browser import TEST_ZEIT
+    ende = time.time() + TEST_ZEIT / 1000
+    while time.time() < ende and len([k for k, v in hol(pg, pid).items() if k.startswith("tn_") and v]) < anzahl:
+        time.sleep(0.1)
 try:
     with sync_playwright() as p:
         b, pg = browser(U, p)
@@ -233,7 +243,7 @@ try:
             L.pruefe("Kategorie" in th and "Typ" in th and "Bezeichnung" in th, "IBN › Geräte: Spalten Kategorie, Bezeichnung, Typ", th)
             L.pruefe("Feuerwehrperipherie" in tx and "FBF 4000" in tx and "Bedienfeld <b>Ost</b>" in tx and "Netzteil" in tx, "IBN › Geräte: Kategorie (mit Unterart) und Typ je Zeile, maskiert", tx)
         if teil("steuervorschlag"):
-            # Liste 14.12.2026 (E4): Inspire-Zip in laufender IBN → Vorschlag Steuergruppen und Geräte aus dem Import, erst „Freigeben“ legt Steuergruppen an
+            # Liste 14.12.2026 (E4): Inspire-Zip in laufender IBN → Vorschlag Steuergruppen und Geräte aus dem Import, erst „Übernehmen“ (bis P2.3 „Freigeben“) legt Steuergruppen an
             pg.set_viewport_size({"width": 390, "height": 900})
             reiter = lambda r: pg.evaluate("r => document.querySelector('#ia-reiter [data-r=\"' + r + '\"]').click()", r)   # schmal: Unterreiter teils im Überlauf
             pg.goto(U.host + "/#/anlage/a5"); pg.wait_for_selector("h1")
@@ -244,8 +254,8 @@ try:
             ok(pg); pg.wait_for_selector("dialog[open]", state="detached")
             pr = hol(pg, pid)
             L.pruefe(pr.get("sgv") and len(pr["sgv"]["gruppen"]) == 2, "Vorschlag an der Prüfung gemerkt (sgv, zwei Gruppen)", pr.get("sgv"))
-            L.pruefe(not eintraege(pg, pid, "steuer"), "bis zur Freigabe keine neue Steuergruppe im Entwurf")
-            warte(pg, "true")
+            L.pruefe(not eintraege(pg, pid, "steuer"), "bis zum „Übernehmen“ keine neue Steuergruppe im Entwurf")
+            warte_tn(pg, pid, 2)
             tn = {k: v for k, v in hol(pg, pid).items() if k.startswith("tn_")}
             L.pruefe(len(tn) == 2 and any(t.get("rolle") == "melder" and t.get("typ") == "NFXI-OPT" for v in tn.values() for t in v), "Teilnehmertypen der Melder in den Ringlisten (tn_*)", list(tn))
             reiter("steuer"); pg.wait_for_selector("#sg-vorschlag")
@@ -290,7 +300,7 @@ try:
             L.pruefe(len(eintraege(pg, pid, "geraeteliste")) == 1, "Netzteil nicht in der Geräteliste")
             reiter("geraeteliste"); pg.wait_for_selector('table[data-liste="geraeteliste"]')
             L.pruefe("Ansteuerung ÜE" in pg.inner_text('table[data-liste="geraeteliste"]'), "ÜE steht in der Geräteliste")
-            # Freigeben – P1.11: zweite Sitzung gibt denselben Vorschlag ohne Verbindung frei → je Gruppe genau ein Feld el_steuer_sg…
+            # Übernehmen (P2.3, vorher „Freigeben“) – P1.11: zweite Sitzung übernimmt denselben Vorschlag ohne Verbindung → je Gruppe genau ein Feld el_steuer_sg…
             reiter("steuer"); pg.wait_for_selector("#sg-vorschlag")
             def warte_sp(seite, bedingung):
                 """warten, bis bedingung (JavaScript mit S = speicher.js) wahr ist – auch nach await"""
@@ -309,10 +319,10 @@ try:
             s2.goto(U.host); s2.fill("#f-login", "admin"); s2.fill("#f-passwort", PW["admin"]); s2.click("#anm button.primaer"); s2.wait_for_selector("#haupt")
             warte_sp(s2, "JSON.stringify(S.hol('%s')?.sgv?.gruppen) === JSON.stringify(%s)" % (pid, json.dumps(gruppen_vor)))
             s2.goto(U.host + pg.evaluate("location.hash")); reiter_klicken(s2, '[data-reiter="anlage"]'); s2.wait_for_selector("#ia-reiter")
-            s2.evaluate("document.querySelector('#ia-reiter [data-r=\"steuer\"]').click()"); s2.wait_for_selector('#sg-vorschlag [data-a="sgFreigeben"]')
+            s2.evaluate("document.querySelector('#ia-reiter [data-r=\"steuer\"]').click()"); s2.wait_for_selector('#sg-vorschlag [data-a="sgUebernehmen"]')
             ctx2.set_offline(True)
-            pg.click('#sg-vorschlag [data-a="sgFreigeben"]'); warte(pg, "!document.querySelector('#sg-vorschlag [data-a=\"sgFreigeben\"]')")
-            s2.click('#sg-vorschlag [data-a="sgFreigeben"]'); warte(s2, "!document.querySelector('#sg-vorschlag [data-a=\"sgFreigeben\"]')")
+            pg.click('#sg-vorschlag [data-a="sgUebernehmen"]'); warte(pg, "!document.querySelector('#sg-vorschlag [data-a=\"sgUebernehmen\"]')")
+            s2.click('#sg-vorschlag [data-a="sgUebernehmen"]'); warte(s2, "!document.querySelector('#sg-vorschlag [data-a=\"sgUebernehmen\"]')")
             pg.evaluate("async () => (await import('./js/speicher.js')).abgleich()"); warte_sp(pg, "!S.istLokal('%s')" % pid)
             ctx2.set_offline(False)
             s2.evaluate("async () => (await import('./js/speicher.js')).abgleich()"); warte_sp(s2, "!S.istLokal('%s')" % pid)
@@ -322,15 +332,15 @@ try:
             zeile = U.hostdb().execute("SELECT d FROM daten WHERE id=?", (pid,)).fetchone()
             felder_db = sorted(k for k in json.loads(zeile[0]) if k.startswith("el_steuer_")) if zeile and zeile[0].startswith("{") else None
             felder_pg = sorted(k for k, v in hol(pg, pid).items() if k.startswith("el_steuer_") and v and not v.get("weg"))
-            L.pruefe(len(felder_pg) == 2 and all(k.startswith("el_steuer_sg") for k in felder_pg), "zweimal „Freigeben“ auf zwei Sitzungen: genau ein Feld el_steuer_sg… je Gruppe", felder_pg)
+            L.pruefe(len(felder_pg) == 2 and all(k.startswith("el_steuer_sg") for k in felder_pg), "zweimal „Übernehmen“ auf zwei Sitzungen: genau ein Feld el_steuer_sg… je Gruppe", felder_pg)
             L.pruefe(felder_db == felder_pg, "am Server dieselben zwei Felder", felder_db)
             st = sorted(eintraege(pg, pid, "steuer"), key=lambda x: x["anz"])
             L.pruefe(len(st) == 2 and [x["anz"] for x in st] == [1, 2] and st[0]["orte"] == "Klappe Lüftung OG" and st[0]["art"] == "Brandschutzklappe" and st[0]["gruppe"] == "Klappen <b>OG</b>"
-                     and st[1]["orte"] == "Sirene OG\nSirene EG" and st[1]["art"] == "Sirene/Akustik", "Freigeben → Steuergruppen im Entwurf mit Anzahl und Ortstexten", st)
+                     and st[1]["orte"] == "Sirene OG\nSirene EG" and st[1]["art"] == "Sirene/Akustik", "Übernehmen → Steuergruppen im Entwurf mit Anzahl und Ortstexten", st)
             ids = [x["id"] for x in st]
             L.pruefe(len(set(ids)) == 2 and "sg1" not in ids and all(("el_steuer_" + i) in hol(pg, pid) for i in ids), "neue Ids ohne Kollision mit dem Bestand (sg1)", ids)
             sgv = hol(pg, pid).get("sgv")
-            L.pruefe(not sgv or not sgv.get("gruppen"), "Vorschlag nach Freigabe erledigt", sgv)
+            L.pruefe(not sgv or not sgv.get("gruppen"), "Vorschlag nach „Übernehmen“ erledigt", sgv)
             t = pg.inner_text('table[data-liste="steuer"]')
             L.pruefe("Alt" in t and "Klappen <b>OG</b>" in t, "Steuergruppen-Liste zeigt Bestand und freigegebene Gruppen", t)
             ZIP = os.path.join(os.path.dirname(os.path.abspath(__file__)), "beispieldaten", "inspire_export.zip")
@@ -401,7 +411,7 @@ try:
             speichere(pg, "pruefung", pid, {"sgv": None, "tn_1_1": None})
             zipb = IB.erzeuge(mit_io=True)
             pg.click('[data-a="iaImport"]'); pg.set_input_files("dialog[open] #mi-datei", {"name": "inspire.zip", "mimeType": "application/zip", "buffer": zipb})
-            pg.wait_for_selector("#mi-ibn"); ok(pg); pg.wait_for_selector("dialog[open]", state="detached"); warte(pg, "true")
+            pg.wait_for_selector("#mi-ibn"); ok(pg); pg.wait_for_selector("dialog[open]", state="detached"); warte_tn(pg, pid, 2)
             pr = hol(pg, pid); tn = {k: v for k, v in pr.items() if k.startswith("tn_") and v}
             L.pruefe(sorted(tn) == ["tn_1_1", "tn_1_2"] and all(t.get("ring") for v in tn.values() for t in v), "Inspire: nur Ringe mit Nummer in tn_* (keine Kanäle der Zentrale)", {k: len(v) for k, v in tn.items()})
             L.pruefe(any(t.get("adresse") == "Steckplatz 6.1" for t in (pr.get("sgv") or {}).get("tn", [])), "Inspire: Steuerausgang der Zentrale steht im Vorschlag", (pr.get("sgv") or {}).get("tn"))

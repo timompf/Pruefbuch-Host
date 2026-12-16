@@ -5,9 +5,52 @@ import { sha256, toast, uid } from './kern.js';
 
 const DBNAME = 'bma-servicebuch', TAKT = 20000, VERZUG = 1200;
 let idb = null;
-const alle = new Map();                // id -> {id, art, d, v, weg, dirty:{feld:1}, wegDirty, wiederDirty}
+const alle = new Map();                // id -> {id, art, d, v, weg, dirty:{feld:1}, wegDirty, wiederDirty, listenBasis?:{feld:[Ids]}}
 const nachArt = new Map();             // art -> Set(id)
 const hoerer = new Set();
+// Listenfelder, die der Server je Id zusammenführt (P2.2, Festlegung 1 vom 15.12.2026; netz und geraeteliste später): beim ersten Ändern
+// merkt der Datensatz den letzten Server-Stand als {Id: Prüfwert} (r.listenBasis[feld]); ausstehend() sendet ihn neben den Feldern mit.
+// Der Server führt damit je Id in drei Wegen zusammen (lib/listen.py); dieselbe Regel setzt hier eine noch nicht gesendete Liste auf einen
+// neuen Stand des Servers um (holen, senden).
+export const LISTEN_JE_ID = { anlage: ['steuer'] };
+const kanon = v => Array.isArray(v) ? '[' + v.map(kanon).join(',') + ']'
+  : v && typeof v === 'object' ? '{' + Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + kanon(v[k])).join(',') + '}' : JSON.stringify(v ?? null);
+/** Prüfwert eines Listeneintrags – gleich wie listen_hash in lib/listen.py (FNV-1a 32 Bit über kanonisches JSON, Falldatei tests/beispieldaten/listen_hash.json) */
+export function listenHash(e) {
+  let h = 0x811c9dc5;
+  for (const b of new TextEncoder().encode(kanon(e))) h = Math.imul(h ^ b, 0x01000193) >>> 0;
+  return h.toString(16).padStart(8, '0');
+}
+const eid = e => e && typeof e === 'object' && (typeof e.id === 'string' || typeof e.id === 'number') && e.id !== '' ? String(e.id) : null;
+/** {Id: Prüfwert} eines Stands (Einträge ohne Id fehlen) */
+export const basisAus = L => Object.fromEntries((Array.isArray(L) ? L : []).filter(e => eid(e) !== null).map(e => [eid(e), listenHash(e)]));
+const gleich = (a, b) => kanon(a) === kanon(b);
+/** Noch nicht gesendete Liste (lokal, Basis basis) auf einen neuen Stand des Servers umsetzen – Regel wie liste_je_id in lib/listen.py.
+ *  → { liste, basis }: neue Basis = Stand des Servers; bei Ids mit Konflikt bleibt der alte Prüfwert, damit der Server den Konflikt anlegt. */
+export function listeUmsetzen(server, lokal, basis) {
+  const S_ = (Array.isArray(server) ? server : []).filter(e => eid(e) !== null), L = Array.isArray(lokal) ? lokal : [];
+  const beimServer = new Map(S_.map(e => [eid(e), e])), beiMir = new Set(L.map(eid).filter(i => i !== null)), alt = basis || {};
+  const liste = [], streit = new Set();
+  for (const e of L) {
+    const i = eid(e);
+    if (i === null) liste.push(e);
+    else if (beimServer.has(i)) {
+      const s = beimServer.get(i);
+      if (i in alt && listenHash(e) === alt[i]) liste.push(s);
+      else { liste.push(e); if (!gleich(s, e) && (!(i in alt) || listenHash(s) !== alt[i])) streit.add(i); }
+    } else if (i in alt) { if (listenHash(e) !== alt[i]) { liste.push(e); streit.add(i); } }
+    else liste.push(e);
+  }
+  for (const s of S_) {
+    const i = eid(s);
+    if (beiMir.has(i)) continue;
+    if (i in alt) { if (listenHash(s) !== alt[i]) streit.add(i); }
+    else liste.push(s);
+  }
+  const nb = basisAus(S_);
+  for (const i of streit) { if (i in alt) nb[i] = alt[i]; else delete nb[i]; }
+  return { liste, basis: nb };
+}
 export const S = { token: '', benutzer: null, kennung: '', seq: 0, online: navigator.onLine, laeuft: false, fehler: '', zuletzt: '', offen: 0, warte: 0, nurLokal: false, geraetSt: null,
   umfang: '', plus: [], server: {}, geraet: null };     // geraet: Status, wenn die Oberfläche auf einem Gerät mit eigenem (verschlüsseltem) Servicebuch läuft     // umfang: '' = alles, was die Rechte erlauben · 'zugewiesen' = nur eigene Anlagen (+ plus: einzeln nachgeladene); server: Fähigkeiten des Servers
 
@@ -32,7 +75,7 @@ function persist(recs, weg = []) {
     const fehl = e => new Error((e?.target?.error || t.error || {}).message || 'Speichern abgebrochen');   // im onerror ist t.error noch leer: der Fehler steckt im Ereignis
     t.oncomplete = res; t.onerror = e => rej(e?.target?.error || t.error || fehl(e)); t.onabort = e => rej(t.error || e?.target?.error || fehl(e));      // nie halb geschrieben: ein Abbruch verwirft die ganze Transaktion
     try {
-      for (const r of recs) s.put({ id: r.id, art: r.art, d: r.d, v: r.v, weg: r.weg, dirty: r.dirty, wegDirty: r.wegDirty || false, wiederDirty: r.wiederDirty || false });
+      for (const r of recs) s.put({ id: r.id, art: r.art, d: r.d, v: r.v, weg: r.weg, dirty: r.dirty, wegDirty: r.wegDirty || false, wiederDirty: r.wiederDirty || false, ...(r.listenBasis ? { listenBasis: r.listenBasis } : {}) });
       for (const id of weg) s.delete(id);
     } catch (e) { try { t.abort(); } catch { /* schon beendet */ } rej(e); }
   });
@@ -89,6 +132,7 @@ function felderSetzen(r, felder, immer) {
   for (const [k, v] of Object.entries(felder)) {
     if (k === 'id' || k === '_v') continue;
     if (!immer && JSON.stringify(r.d[k]) === JSON.stringify(v)) continue;
+    if (!r.dirty[k] && LISTEN_JE_ID[r.art]?.includes(k)) r.listenBasis = { ...(r.listenBasis || {}), [k]: basisAus(r.d[k]) };   // Stand des Servers vor der ersten Änderung
     r.d[k] = v === undefined ? null : JSON.parse(JSON.stringify(v));
     r.dirty[k] = 1;
   }
@@ -130,10 +174,10 @@ export function stapel(fn) {
   }
 }
 // Rücksetzen einer Übernahme (importuebernahme.js, Spec 4.9): Stand eines Datensatzes merken und genau so wiederherstellen (Felder und ausstehende Änderungen)
-export const schnappschuss = id => { const r = alle.get(id); return r ? JSON.parse(JSON.stringify({ d: r.d, dirty: r.dirty, weg: r.weg, wegDirty: r.wegDirty || false, v: r.v })) : null; };
+export const schnappschuss = id => { const r = alle.get(id); return r ? JSON.parse(JSON.stringify({ d: r.d, dirty: r.dirty, weg: r.weg, wegDirty: r.wegDirty || false, v: r.v, listenBasis: r.listenBasis || null })) : null; };
 export function zuruecksetzen(id, s) {
   const r = alle.get(id); if (!r || !s) return;
-  Object.assign(r, { d: JSON.parse(JSON.stringify(s.d)), dirty: { ...s.dirty }, weg: s.weg, wegDirty: s.wegDirty });
+  Object.assign(r, { d: JSON.parse(JSON.stringify(s.d)), dirty: { ...s.dirty }, weg: s.weg, wegDirty: s.wegDirty, listenBasis: s.listenBasis ? JSON.parse(JSON.stringify(s.listenBasis)) : undefined });
   geschrieben(r, false);
 }
 /** neu angelegten, nie abgeglichenen Datensatz spurlos verwerfen (kein Löschvermerk, nichts zum Abgleichen). false, wenn er schon abgeglichen ist */
@@ -299,7 +343,7 @@ export async function abgleichsdatei() {
   for (const f of w) { const u = new Uint8Array(await f.blob.arrayBuffer()); let b = ''; for (let i = 0; i < u.length; i += 0x8000) b += String.fromCharCode(...u.subarray(i, i + 0x8000)); dateien.push({ id: f.id, anlage: f.anlage, name: f.name, kat: f.kat, bezug: f.bezug, meta: f.meta || null, inhalt: btoa(b) }); }
   return { app: 'BMA Servicebuch', art: 'abgleichsdatei', kennung: S.kennung, von: S.benutzer?.name || '', erstellt: new Date().toISOString(), aenderungen, dateien };
 }
-/** Noch nicht abgeglichene Änderungen als Paket für den Server: {id, art, basis, felder, weg?, wiederherstellen?} – Grundlage für senden() und abgleichsdatei() */
+/** Noch nicht abgeglichene Änderungen als Paket für den Server: {id, art, basis, felder, weg?, wiederherstellen?, listenBasis?} – Grundlage für senden() und abgleichsdatei() */
 export function ausstehend(max = Infinity) {
   const out = [];
   for (const r of alle.values()) {
@@ -307,7 +351,9 @@ export function ausstehend(max = Infinity) {
     const f = Object.keys(r.dirty);
     if (!f.length && !r.wegDirty) continue;
     const felder = {}; for (const k of f) felder[k] = r.d[k];
-    out.push({ id: r.id, art: r.art, basis: r.v, felder, ...(r.wegDirty ? { weg: true } : {}), ...(r.wiederDirty ? { wiederherstellen: true } : {}) });
+    const lb = Object.entries(r.listenBasis || {}).filter(([k]) => k in felder);      // nur zu gesendeten Listenfeldern (P2.2)
+    out.push({ id: r.id, art: r.art, basis: r.v, felder, ...(r.wegDirty ? { weg: true } : {}), ...(r.wiederDirty ? { wiederherstellen: true } : {}),
+      ...(lb.length ? { listenBasis: Object.fromEntries(lb) } : {}) });
   }
   return out;
 }
@@ -323,6 +369,13 @@ async function senden() {
       const alt = JSON.parse(p._snap);
       for (const k of Object.keys(alt)) if (JSON.stringify(r.d[k]) === JSON.stringify(alt[k])) delete r.dirty[k];
       const lokal = {}; for (const k of Object.keys(r.dirty)) lokal[k] = r.d[k];
+      // listenBasis (P2.2): mit dem Ergebnis gelöscht; ist das Feld inzwischen wieder geändert, wird die lokale Liste auf das Ergebnis des Servers
+      // umgesetzt (Basis der späteren Änderung = gesendete Liste), neue Basis = Ergebnis des Servers
+      if (r.listenBasis) {
+        const lb = {};
+        for (const k of Object.keys(r.listenBasis)) if (r.dirty[k]) { const u = listeUmsetzen(e.d[k], lokal[k], k in alt ? basisAus(alt[k]) : r.listenBasis[k]); lokal[k] = u.liste; r.d[k] = u.liste; lb[k] = u.basis; }
+        r.listenBasis = Object.keys(lb).length ? lb : undefined;
+      }
       r.d = Object.assign(e.d, lokal); r.v = e.v; r.weg = e.weg; r.wegDirty = false; r.wiederDirty = false;
       if (e.konflikt?.length) toast(`Gleichzeitig auf einem anderen Gerät geändert (${e.konflikt.join(', ')}): dieser Stand gilt, der andere ist am Server aufgehoben und lässt sich wiederherstellen.`);
       geaenderte.push(r);
@@ -330,7 +383,7 @@ async function senden() {
     for (const f of x.fehler || []) {        // abgelehnt (z. B. fehlende Rolle): Stand des Servers zurückholen
       const r = alle.get(f.id); if (!r) continue;
       toast('Nicht übernommen: ' + f.fehler, 'fehler');
-      r.dirty = {}; r.wegDirty = false; r.wiederDirty = false;
+      r.dirty = {}; r.wegDirty = false; r.wiederDirty = false; r.listenBasis = undefined;
       try {
         const s = await api('daten/' + encodeURIComponent(f.id));
         if (s.fehlt) { alle.delete(r.id); nachArt.get(r.art)?.delete(r.id); await req(tx('daten', 'readwrite').delete(r.id)); }
@@ -359,6 +412,9 @@ async function holen(voll) {
       if (!r) { r = { id: e.id, art: e.art, d: e.d, v: e.v, weg: e.weg, dirty: {} }; einsetzen(r); }
       else {
         const lokal = {}; for (const k of Object.keys(r.dirty)) lokal[k] = r.d[k];
+        // je Id geführte Liste noch nicht gesendet (P2.2): auf den neuen Stand umsetzen – sonst ginge ein woanders angelegter Eintrag verloren
+        // (r.v steigt, der Server sähe keine Änderung seit der Basis und übernähme die Liste ganz)
+        for (const k of Object.keys(r.listenBasis || {})) if (r.dirty[k]) { const u = listeUmsetzen(e.d[k], lokal[k], r.listenBasis[k]); lokal[k] = u.liste; r.listenBasis[k] = u.basis; }
         r.d = Object.assign(e.d, lokal); r.v = e.v; if (!r.wegDirty && !r.wiederDirty) r.weg = e.weg;
       }
       neu.push(r);
