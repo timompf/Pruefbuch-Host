@@ -161,6 +161,12 @@ delete F.DBT.pruefung; delete F.DBT.einsatz;
   const W = F.wiederherstellFelder(K);
   t(W.art === 'mangel' && JSON.stringify(W.felder) === '{"text":"neu"}', 'wiederherstellFelder: jüngste Fassung, ohne weg und Unlesbares', W);
   t(Object.keys(F.wiederherstellFelder([{ id: 1, art: 'mangel', feld: 'weg', verworfen: 'true' }]).felder).length === 0, 'wiederherstellFelder: nur weg → keine Felder'); }
+// P4.4 (Ruling 3): doppelter Mangel aus zwei Abschlüssen zählt nicht als offen
+t(F.MANGEL_DOPPELT === 'erledigt (doppelt)', 'MANGEL_DOPPELT = Server');
+t(!F.istOffen({ status: 'erledigt (doppelt)', doppelt: 'm1' }) && F.istOffen({ status: 'offen' }) && !F.istOffen({ status: 'behoben' }), 'istOffen: „erledigt (doppelt)“ ist nicht offen');
+t(F.mangelStatusHtml({ status: 'erledigt (doppelt)', doppelt: 'm1' }).includes('doppelt') && !F.mangelStatusHtml({ status: 'erledigt (doppelt)' }).includes('offen'), 'mangelStatusHtml: doppelt statt offen', F.mangelStatusHtml({ status: 'erledigt (doppelt)' }));
+t(F.mangelSichtbar({ status: 'offen' }) && F.mangelSichtbar({ status: 'behoben' }) && !F.mangelSichtbar({ status: 'geloescht' }) && !F.mangelSichtbar({ status: 'erledigt (doppelt)' }), 'mangelSichtbar: ohne gelöschte und doppelte');
+
 console.log(`Fachlogik: ${ok} bestanden, ${nok} fehlgeschlagen`);
 fs.unlinkSync(MOD);
 process.exit(nok ? 1 : 0);

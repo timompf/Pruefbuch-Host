@@ -87,3 +87,24 @@ export function abschluesseZusammenfuehren(server, geraet) {
   if (konflikte.length) teile.push(konflikte.length === 1 ? '1 abweichendes Ergebnis (siehe Konflikte)' : `${konflikte.length} abweichende Ergebnisse (siehe Konflikte)`);
   return { felder, konflikte, zusammenfassung: teile.join('; ') || 'keine neuen Ergebnisse vom zweiten Gerät' };
 }
+
+// ---------------------------------------------------------------- Anzeige am Gerät (P4.4)
+/** „von“ der Konflikte aus einem zweiten Abschluss (= ZUSAMMEN_VON in server.py): verworfen/behalten sind Teilwerte ({nr: …} bzw. {schlüssel: …}) */
+export const ZUSAMMEN_VON = 'zweiter Abschluss';
+const kurzKette = h => String(h).slice(0, 32) + '…';
+/** Text zur Prüfkette (ohne HTML, der Aufrufer escapt): ohne Vermerk wie bisher die Prüfsumme; mit kette_vermerk beide Ketten und „zusammengeführt“ */
+export function ketteText(p) {
+  const v = p?.kette_vermerk;
+  if (istObj(v)) {
+    const t = [v.server && `erster Abschluss ${kurzKette(v.server)}`, v.geraet && `zweiter Abschluss ${kurzKette(v.geraet)}`].filter(Boolean);
+    return `Prüfsumme der Melderreihenfolge (SHA-256): ${v.art || KETTE_ZUSAMMEN} aus zwei Abschlüssen${t.length ? ' – ' + t.join('; ') : ''}`;
+  }
+  return p?.kette ? `Prüfsumme der Melderreihenfolge (SHA-256): ${kurzKette(p.kette)}` : '';
+}
+/** Wert für „Verworfenen übernehmen“: z = Konflikt (verworfen als JSON-Text), aktuell = heutiger Wert des Felds.
+ *  Bei einem Konflikt aus einem zweiten Abschluss ist verworfen ein Teilwert und wird in den vorhandenen Wert eingemischt; sonst ersetzt er das Feld. */
+export function verworfenenWert(z, aktuell) {
+  const v = typeof z?.verworfen === 'string' ? JSON.parse(z.verworfen) : kopie(z?.verworfen);
+  if (z?.von === ZUSAMMEN_VON && istObj(v)) return { ...(istObj(aktuell) ? kopie(aktuell) : {}), ...v };
+  return v;
+}
