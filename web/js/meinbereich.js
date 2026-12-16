@@ -23,7 +23,7 @@ function faellig(a) {
 
 function daten() {
   const einsaetze = new Set(liste('einsatz').map(e => e.id));
-  const namen = PE.meineNamen(S.benutzer, liste('person'));
+  const namen = PE.meineNamen(S.benutzer, liste('person'), F.technikerKonten());
   return meineDaten({
     daten: { anlage: liste('anlage', a => !a.zusammengefuehrt), termin: liste('termin'), auftrag: liste('auftrag'), pruefung: liste('pruefung'), einsatz: liste('einsatz'), aufgabe: liste('aufgabe') },
     istMein: n => PE.istMein(n, namen), heute: heute(), faellig, kundeVon: a => F.kundeVon(a),

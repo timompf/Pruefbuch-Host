@@ -107,6 +107,37 @@ try:
     st, x = req(U.host, "/api/sync?seit=0&umfang=zugewiesen", None, U.tok["paula"])
     ids = {e["id"] for e in x["eintraege"] if not e.get("weg") and e.get("art") == "anlage"}
     pruefe("a8" in ids and "a4" not in ids, "Gerät umfang=zugewiesen (Projektleiter): eigener Alias ja, fremder nein", ids)
+
+    # P1.7 (Entwurf 15.12.2026, P1.4): zwei Konten mit gleichem Namensschlüssel sehen nicht gegenseitig ihre Anlagen
+    def konto(login, name):
+        s, x = req(U.host, "/api/benutzer", {"login": login, "name": name, "rolle": "Techniker", "passwort": "start12345"}, U.A)
+        assert s == 200, (s, x)
+        req(U.host, "/api/benutzer/" + x["id"], {"rechte": {"zugewiesen": True}}, U.A, "PUT")
+        t = req(U.host, "/api/anmelden", {"login": login, "passwort": "start12345"})[1]["token"]
+        return x["id"], req(U.host, "/api/passwort", {"alt": "start12345", "neu": login + "geheim1"}, t)[1]["token"]
+
+    def anlagen(tok):
+        st, x = req(U.host, "/api/sync?seit=0", None, tok)
+        return {e["id"] for e in x["eintraege"] if not e.get("weg") and e.get("art") == "anlage"}
+
+    U.sync(U.host, U.A, {"id": "b1", "art": "anlage", "basis": 0, "felder": {"objekt": "o1", "typ": "bma", "name": "BMZ Jan", "techniker": "Jan Müller"}})
+    jan_id, jan = konto("jan", "Jan Müller")
+    pruefe("b1" in anlagen(jan), "P1.7: einziges Konto „Jan Müller“ sieht seine Anlage", anlagen(jan))
+    mue_id, mue = konto("mue", "Mueller Jan")
+    pruefe("b1" not in anlagen(jan), "P1.7: zweites Konto mit gleichem Schlüssel angelegt → sofort nicht mehr sichtbar für „Jan Müller“", anlagen(jan))
+    pruefe("b1" not in anlagen(mue), "P1.7: „Mueller Jan“ sieht die Anlage von „Jan Müller“ nicht", anlagen(mue))
+    req(U.host, "/api/benutzer/" + mue_id, {"name": "Karl Kraus"}, U.A, "PUT")
+    pruefe("b1" in anlagen(jan), "P1.7: anderes Konto umbenannt → sofort wieder sichtbar", anlagen(jan))
+    req(U.host, "/api/benutzer/" + mue_id, {"name": "Mueller Jan"}, U.A, "PUT")
+    pruefe("b1" not in anlagen(jan), "P1.7: wieder gleich benannt → sofort nicht sichtbar", anlagen(jan))
+    st, x = aend(U.A, U, {"id": "pj1", "art": "person", "basis": 0, "felder": {"name": "Jan Müller", "konto": jan_id}})
+    pruefe(code(st, x) == 200, "P1.7: Person „Jan Müller“ dem Konto jan zugeordnet", (st, x))
+    pruefe("b1" in anlagen(jan), "P1.7: mit zugeordneter Person sieht jan die Anlage", anlagen(jan))
+    pruefe("b1" not in anlagen(mue), "P1.7: mue weiterhin nicht", anlagen(mue))
+    req(U.host, "/api/benutzer/" + jan_id, {"aktiv": False}, U.A, "PUT")
+    pruefe("b1" not in anlagen(mue), "P1.7: Konto jan gesperrt, Person aber jan zugeordnet → mue sieht die Anlage nicht", anlagen(mue))
+    aend(U.A, U, {"id": "pj1", "art": "person", "basis": 999, "weg": True, "felder": {}})
+    pruefe("b1" in anlagen(mue), "P1.7: kein anderes aktives Konto und keine fremde Person → Kontoname zählt", anlagen(mue))
 finally:
     U.ende()
 print("%d ok, %d Fehler" % (ok, len(fehler)))

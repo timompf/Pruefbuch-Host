@@ -12,7 +12,7 @@ const gleich = (a, b) => PE.schluessel(a) === PE.schluessel(b);
 const jetzt = () => { const d = new Date(), p = n => String(n).padStart(2, '0'); return `${heute()}T${p(d.getHours())}:${p(d.getMinutes())}`; };
 const techniker = () => S.benutzer?.name || '';
 /** „mein“ = Name gehört zu meinen Namen (Konto, Personen, Aliase; personen.js) */
-const istMeinName = () => { const n = PE.meineNamen(S.benutzer, liste('person')); return name => PE.istMein(name, n); };
+const istMeinName = () => { const n = PE.meineNamen(S.benutzer, liste('person'), F.technikerKonten()); return name => PE.istMein(name, n); };
 
 /** Ziel (Datenart und Kennung) eines Vorgangs. Gehört der Vorgang zu einem Auftrag, der auf diesem Gerät fehlt (beschränkte Sicht,
  *  noch nicht abgeglichen), gibt es kein Ziel (null): die Zeiten würden sonst auf zwei Datensätze verteilt. Aufrufer: hinweisAuftragFehlt(). */

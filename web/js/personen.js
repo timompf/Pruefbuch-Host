@@ -91,13 +91,29 @@ export function zusammenfuehrenVorschau(zielName, alteNamen, daten) {
   return { plan, gesperrt: voll.length - plan.length };
 }
 
-/** Schlüssel aller Namen eines Kontos: Kontoname plus Name und Aliase der ihm zugeordneten Personen. */
-export function meineNamen(konto, personen) {
+/** P1.7 (Entwurf 15.12.2026, P1.4), wie meine_namen in server.py: Der Kontoname ist mehrdeutig, wenn ein anderes aktives Konto denselben Schlüssel hat
+ *  oder eine (nicht zusammengeführte) Person mit diesem Namen oder Alias einem anderen Konto zugeordnet ist. `konten = null` (kein Techniker-Cache): nie –
+ *  die Regel am Server ist ohnehin maßgeblich. Konten ohne `aktiv` gelten als aktiv (Techniker-Cache enthält nur aktive Konten). */
+function kontonameMehrdeutig(konto, personen, konten) {
+  if (!konto || !konten) return false;
+  const k = schluessel(konto.name);
+  if (!k) return false;
+  if (konten.some(b => b && b.id !== konto.id && b.aktiv !== false && schluessel(b.name) === k)) return true;
+  return (personen || []).some(p => p && !p.zusammengefuehrt && p.konto && p.konto !== konto.id && [p.name, ...(Array.isArray(p.aliase) ? p.aliase : [])].some(n => schluessel(n) === k));
+}
+
+/** Schlüssel aller Namen eines Kontos: Name und Aliase der ihm zugeordneten Personen, dazu der Kontoname, sofern er nicht mehrdeutig ist (siehe oben). */
+export function meineNamen(konto, personen, konten = null) {
   const s = new Set();
   const add = n => { const k = schluessel(n); if (k) s.add(k); };
-  if (konto) add(konto.name);
-  for (const p of personen || []) if (p && konto && p.konto === konto.id) { add(p.name); (p.aliase || []).forEach(add); }
+  if (konto && !kontonameMehrdeutig(konto, personen, konten)) add(konto.name);
+  for (const p of personen || []) if (p && konto && !p.zusammengefuehrt && p.konto === konto.id) { add(p.name); (Array.isArray(p.aliase) ? p.aliase : []).forEach(add); }
   return s;
+}
+
+/** Marke „⚠ Name mehrdeutig – bitte eine Person zuordnen“ (Einstellungen › Benutzer › Techniker): Kontoname mehrdeutig und dem Konto ist noch keine Person zugeordnet. */
+export function namenMehrdeutig(konto, personen, konten) {
+  return kontonameMehrdeutig(konto, personen, konten) && !(personen || []).some(p => p && !p.zusammengefuehrt && p.konto === konto.id);
 }
 
 export const istMein = (name, namenSet) => { const k = schluessel(name); return !!k && !!namenSet && namenSet.has(k); };
