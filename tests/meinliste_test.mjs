@@ -118,4 +118,8 @@ t(ids(F(V4, { suche: 'hauptstraße' })).includes('p1') && ids(F(V4, { suche: 'ha
 // leere Eingabe
 const leer = M.meineDaten({ daten: {}, istMein, heute, faellig: () => null, kundeVon: () => null });
 t(leer.termine.length === 0 && leer.dringend.length === 0 && leer.vorgaenge.length === 0 && leer.kunden.length === 0 && leer.wartungen.length === 0 && leer.auftraege.length === 0, 'Leere Daten: kein Absturz', leer);
+t(M.istDringend({ prioritaet: 'Hoch' }, '2026-12-15') && M.istDringend({ frist: '2026-12-22' }, '2026-12-15') && M.istDringend({ frist: '2026-12-01' }, '2026-12-15') && !M.istDringend({ frist: '2026-12-23' }, '2026-12-15') && !M.istDringend({ prioritaet: 'Mittel' }, '2026-12-15') && !M.istDringend(null, '2026-12-15'), 'istDringend: Hoch, Frist <= 7 Tage, überfällig; sonst nicht');
+{ const dw = { ...daten, auftrag: [{ id: 'uw', nummer: 'A-W', titel: 'Gelöscht', techniker: 'Hans Müller', vo_a: { datum: '2026-12-10', von: '08:00', bis: '09:00', techniker: 'Hans Müller', weg: true } }, { id: 'ul', nummer: 'A-L', titel: 'Läuft', techniker: 'Hans Müller', vo_a: { datum: '2026-12-10', von: '08:00', bis: '', techniker: 'Hans Müller' } }], pruefung: [], einsatz: [] };
+  const sw = id => M.meineDaten({ ...eing, daten: dw }).vorgaenge.find(x => x.id === id)?.stand;
+  t(sw('uw') === 'offen' && sw('ul') === 'laufend', 'Stand Auftrag: nur gelöschte Einträge (weg) → offen', [sw('uw'), sw('ul')]); }
 console.log(`meinliste_test: ${ok} ok, ${nok} Fehler`); process.exit(nok ? 1 : 0);
