@@ -128,9 +128,10 @@ export async function planAnsicht(el, planId, o = {}) {
     <p class="mut klein">${sicht.length} von ${M.length} Markern sichtbar. ${ed ? 'Marker antippen für Details, ziehen zum Verschieben.' : ''} Zoomen: ＋/−, zwei Finger oder Strg + Mausrad; verschieben durch Ziehen auf dem Plan.</p>
     ${notizListe(sicht)}${p.kopieVon ? '' : messTabelleHtml({ anlage: p.anlage, pruefung: messPid(p.anlage), plan: planId })}${p.kopieVon ? '' : geraeteHtml(planId, ZUSTAND.zeigen, ed)}`;
   const sid = (p.seiten || [])[ZUSTAND.seite - 1];
-  const bildSetzen = u => { const i = $('#pl-bild'); if (!i) return; i.onload = () => { const fl2 = $('#pl-flaeche'); if (fl2) fl2.style.minHeight = ''; const r = i.naturalHeight / i.naturalWidth; if (r > 0 && Math.abs(r - ZUSTAND.r) > 0.001) { ZUSTAND.r = r; UI.neuZeichnen(); } }; i.src = u; };
+  const hoeheFrei = () => { const fl2 = $('#pl-flaeche'); if (fl2) fl2.style.minHeight = ''; };   // gemerkte Höhe nur bis Bild geladen oder gescheitert (Liste 15.12.2026)
+  const bildSetzen = u => { const i = $('#pl-bild'); if (!i) return; i.onerror = () => { hoeheFrei(); i.alt = 'Seite nicht verfügbar'; }; i.onload = () => { hoeheFrei(); const r = i.naturalHeight / i.naturalWidth; if (r > 0 && Math.abs(r - ZUSTAND.r) > 0.001) { ZUSTAND.r = r; UI.neuZeichnen(); } }; i.src = u; };
   if (sid && BILDURL.has(sid)) bildSetzen(BILDURL.get(sid));   // schon geladen: sofort, kein Flackern
-  else if (sid) dateiUrl(sid).then(u => { BILDURL.set(sid, u); bildSetzen(u); }).catch(() => { const i = $('#pl-bild'); if (i) i.alt = 'Seite nicht verfügbar (offline)'; });
+  else if (sid) dateiUrl(sid).then(u => { BILDURL.set(sid, u); bildSetzen(u); }).catch(() => { hoeheFrei(); const i = $('#pl-bild'); if (i) i.alt = 'Seite nicht verfügbar (offline)'; });
   if (vorY && window.scrollY !== vorY) window.scrollTo(0, vorY);
   const fl = $('#pl-flaeche');
   // Zustand sofort beim Antippen merken: das toggle-Ereignis kommt verzögert – wurde dazwischen neu gezeichnet, sprang der Block zurück (Liste 12.12.2026)

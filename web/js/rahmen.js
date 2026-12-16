@@ -10,3 +10,13 @@ export function herkunft(zurueck = '', satz = {}) {
   if (satz.pruefung) return { art: 'ibn', id: satz.pruefung, reiter: satz.reiter || 'dokumentation', zurueck: `#/ibn/${satz.pruefung}/${satz.reiter || 'dokumentation'}` };
   return { art: 'anlage', id: satz.anlage || '', reiter: satz.reiter || 'plaene', zurueck: `#/anlage/${satz.anlage || ''}/${satz.reiter || 'plaene'}` };
 }
+
+/** Herkunft „?zurueck=“ aus einer Adresse (location.hash, noch kodiert) lesen (Liste 15.12.2026, P1.5 A4). Ohne URLSearchParams, denn das macht
+ *  aus „+“ ein Leerzeichen; die Angabe wird genau einmal mit decodeURIComponent dekodiert. Fehlerhaftes % (URIError) → ''. */
+export function herkunftLesen(hash = '') {
+  const h = String(hash || ''), i = h.indexOf('?'); if (i < 0) return '';
+  const teil = h.slice(i + 1).split('&').find(x => x.startsWith('zurueck=')); if (!teil) return '';
+  try { return decodeURIComponent(teil.slice(8)); } catch (e) { return ''; }
+}
+/** Adresse eines Dokuments mit Herkunft: von wird mit encodeURIComponent kodiert, &, / und + bleiben so beim Lesen erhalten. */
+export const herkunftAnhaengen = (id, von) => `#/dokument/${id}?zurueck=${encodeURIComponent(von)}`;

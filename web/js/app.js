@@ -2,6 +2,7 @@
 import { A, UI, $, $$, esc, de, heute, fristRest, dialog, frage, felder, lesen, pflicht, toast, klein, sortDe, jahrVon, quartalVon, mehrzahl, btListe, btAuswahl, btGewaehlt } from './kern.js';
 import * as SP from './speicher.js';
 import { chipZustand, chipEingang } from './chipstand.js';
+import { herkunftLesen } from './rahmen.js';
 import { wahlFeld, waehle, setze as wahlSetzen } from './suchwahl.js';
 import { kundeAnsicht } from './kunde.js';
 import { beschriften } from './karten.js';      // Listen am Handy als Karten (seit 1.5.3)
@@ -364,7 +365,7 @@ function zeigen(still = false) {
   if (fokus) { const setzen = () => fokusSetzen(el, fokus); setzen(); setTimeout(setzen, 0); setTimeout(setzen, 120); }
 }
 function zeichnen(el, still) {
-  const teile = (location.hash.replace(/^#\/?/, '') || '').split('/').map(decodeURIComponent);
+  const teile = (location.hash.replace(/^#\/?/, '') || '').split('/').map(x => { try { return decodeURIComponent(x); } catch (e) { return x; } });   // fehlerhaftes % bricht die Anzeige nicht ab
   const [seite, id, unter] = teile;
   if (location.hash === '' || location.hash === '#') { location.replace('#/mein'); return; }      // Startseite ist „Mein Bereich“ (Liste 14.12.2026, vorher seit 1.5.4 der Kalender); #/ bleibt die Übersicht
   const weiter = { auftraege: '#/vorgaenge/auftraege', einsaetze: '#/vorgaenge/instandsetzung', maengel: '#/listen' };      // alte Lesezeichen (bis 1.5.2)
@@ -388,8 +389,8 @@ function zeichnen(el, still) {
     else if (seite === 'pruefung') pruefungAnsicht(el, id, unter);
     else if (seite === 'ibn') ibnAnsicht(el, id, unter);
     else if (seite === 'auftrag') auftragSeite(el, id, unter, teile[3]);
-    else if (seite === 'dokument') { const [did, qs] = String(id || '').split('?'); dokumentAnsicht(el, did, { zurueck: new URLSearchParams(qs || '').get('zurueck') || '', rahmen: h => rahmenFuer(el, h, 'dokumente') }); }
-    else if (seite === 'plan') { const [pid, qs] = String(id || '').split('?'), q = new URLSearchParams(qs || ''); planAnsicht(el, pid, { springeZu: q.get('melder') || '', marker: q.get('marker') || '', zurueck: q.get('zurueck') || '', vorgang: q.get('vorgang') || '', rahmen: h => rahmenFuer(el, h, 'plaene') }); }
+    else if (seite === 'dokument') { const [did] = String(id || '').split('?'); dokumentAnsicht(el, did, { zurueck: herkunftLesen(location.hash), rahmen: h => rahmenFuer(el, h, 'dokumente') }); }
+    else if (seite === 'plan') { const [pid, qs] = String(id || '').split('?'), q = new URLSearchParams(qs || ''); planAnsicht(el, pid, { springeZu: q.get('melder') || '', marker: q.get('marker') || '', zurueck: herkunftLesen(location.hash), vorgang: q.get('vorgang') || '', rahmen: h => rahmenFuer(el, h, 'plaene') }); }
     else if (seite === 'einsatz') einsatzAnsicht(el, id);
     else if (seite === 'vorgaenge') vorgaengeAnsicht(el, id, unter);
     else if (seite === 'kunde') kundeAnsicht(el, id);

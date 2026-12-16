@@ -30,10 +30,9 @@ export function ringDaten(a, p = null, entwurf = null) {
 }
 /** Adresse eines Dokuments mit Herkunft (?zurueck=): „Zurück“ führt zur Stelle, von der aus geöffnet wurde. Aus einem Dokument heraus (Neuer Stand) bleibt dessen Herkunft. */
 export function dokLink(id, hash = location.hash) {
-  try { hash = decodeURIComponent(hash); } catch (e) { /* fehlerhaftes % in der Adresse: unverändert lassen */ }
-  const m = /^#\/dokument\/[^?]*\?(.*)$/.exec(hash);
-  const von = m ? new URLSearchParams(m[1]).get('zurueck') || '' : hash;
-  return `#/dokument/${id}${/^#\/(anlage|ibn|pruefung|auftrag)\//.test(von) ? '?zurueck=' + encodeURIComponent(von) : ''}`;
+  let von = RA.herkunftLesen(hash);       // im Dokument: dessen Herkunft (ohne URLSearchParams, das &, / und + verfälscht; Liste 15.12.2026)
+  if (!/^#\/dokument\//.test(hash)) { von = hash; try { von = decodeURIComponent(hash); } catch (e) { /* fehlerhaftes % in der Adresse: unverändert lassen */ } }
+  return /^#\/(anlage|ibn|pruefung|auftrag)\//.test(von) ? RA.herkunftAnhaengen(id, von) : `#/dokument/${id}`;
 }
 export const dokumenteVon = (aid, pid = '') => liste('dokument', d => d.anlage === aid && (!pid || d.pruefung === pid)).sort((a, b) => String(b.zeit).localeCompare(String(a.zeit)));
 /** Kopfdaten aus Kunde, Objekt, Anlage und Auftrag */
