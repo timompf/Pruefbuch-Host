@@ -135,9 +135,13 @@ ZUSTAND_JS = """(sel) => [...document.querySelectorAll(sel)].flatMap((z, zi) => 
 def zustandswechsel(pg, zeile_selektor, aktion, warten=350):
     """Feste Raster (Liste 13.12.2026): Position aller Bedienelemente der Zeile(n) vor und nach einer Aktion (Auswahl, Zoom, Aufklappen, Filter).
     Meldet jedes Element, das um mehr als 1 px gewandert oder in eine andere Zeile umgebrochen ist → Liste von Texten. Elemente, die neu
-    erscheinen oder verschwinden, zählen nicht – wohl aber, was sie dabei verschieben."""
+    erscheinen oder verschwinden, zählen nicht – wohl aber, was sie dabei verschieben. Findet der Selektor kein sichtbares Bedienelement,
+    ist das selbst ein Befund."""
     lesen = lambda: {k: (x, y) for k, x, y in pg.evaluate(ZUSTAND_JS, zeile_selektor)}
-    vor = lesen(); aktion(); pg.wait_for_timeout(warten); nach = lesen()
+    vor = lesen()
+    if not vor:  # ein Selektor ohne Treffer darf die Prüfung nicht still bestehen lassen (Review P1.12)
+        return ["Selektor ohne sichtbares Bedienelement: " + zeile_selektor]
+    aktion(); pg.wait_for_timeout(warten); nach = lesen()
     return ["%s: (%d, %d) → (%d, %d)" % (k, x, y, nach[k][0], nach[k][1]) for k, (x, y) in vor.items() if k in nach and (abs(nach[k][0] - x) > 1 or abs(nach[k][1] - y) > 1)]
 
 
