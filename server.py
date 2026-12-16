@@ -43,6 +43,7 @@ sys.path.insert(0, os.path.join(BASIS, "lib"))
 import stamm as ST  # noqa: E402  Stammdaten-Regeln (1.8.0)
 import listen as LI  # noqa: E402  Listenfelder je Id zusammenführen (P2.2)
 import phasen as PHS  # noqa: E402  Auftrag mit Phasen (1.9.0)
+import revision2 as R2  # noqa: E402  zweiter Abschluss wird Revision (P4)
 
 EINST = os.path.join(BASIS, "einstellungen.json")
 STANDARD = {
@@ -269,7 +270,8 @@ TAETIGKEITEN = {"wartung": "Wartung", "inspektion": "Inspektion", "inbetriebnahm
                 "maengel": "Mängel abstellen", "auftraege": "Aufträge anlegen und ändern", "mail": "Dokumente per E-Mail versenden"}
 EINSATZ_TAET = {"instandsetzung": "instandsetzung", "stoerung": "instandsetzung", "errichtung": "errichtung", "abnahme": "abnahme", "sv": "abnahme",
                 "uebergabe": "uebergabe", "unterweisung": "uebergabe"}
-REV_GRUENDE = ["Nachprüfung", "Anpassung", "Korrektur eines Eingabefehlers", "Nachtrag fehlender Angaben", "Änderung auf Wunsch des Betreibers", "Sonstiges"]
+REV_GRUENDE = ["Nachprüfung", "Anpassung", "Korrektur eines Eingabefehlers", "Nachtrag fehlender Angaben", "Änderung auf Wunsch des Betreibers", "Sonstiges",
+               "Zusammenführung zweier Abschlüsse"]   # letzter Grund: setzt nur der Server (P4.2)
 REV_FELDER = ("rev", "rev_nr", "rev_log", "rev_alt")
 TEXT_MAX = 20000
 # Listenfelder, die der Server je Id zusammenführt (P2.2, Festlegung 1 vom 15.12.2026): Regeln und Prüfwert in lib/listen.py
@@ -849,6 +851,99 @@ def storno_pruefen(alt, felder, text):
         raise Fehler(409, "Ein Storno braucht eine Begründung.")
 
 
+ZUSAMMEN_GRUND = "Zusammenführung zweier Abschlüsse"
+ZUSAMMEN_VON = "zweiter Abschluss"      # „von“ der Konflikte: verworfen/behalten sind Teilwerte ({nr: …} bzw. {schlüssel: …}) des Felds
+ZUSAMMEN_IBN = " Anlagendaten aus zwei Abschlüssen – bitte prüfen"
+DOPPELT = "erledigt (doppelt)"
+
+
+def zweiter_abschluss(art, alt, felder, fv, basis, kennzeichen=False):
+    """Zweiter Abschluss derselben Prüfung bzw. desselben Einsatzes (P4, Entscheidung B2): am Server abgeschlossen (nicht storniert, keine laufende
+    Revision), die Änderung schließt ab, ohne eigene Revision, und das Gerät kannte den Abschluss nicht (fv.status > basis; kennzeichen: ein
+    gekoppeltes Gerät hat ihn schon bei sich erkannt). felder = die gesendeten Felder, VOR revision_regeln (R6: sonst sähe eine offline begonnene
+    Revision („sofort“) ohne ihr rev wie ein zweiter Abschluss aus)."""
+    return (art in ("pruefung", "einsatz") and isinstance(alt, dict) and alt.get("status") == "abgeschlossen" and not alt.get("storno") and not alt.get("rev")
+            and isinstance(felder, dict) and felder.get("status") == "abgeschlossen" and not felder.get("rev")
+            and (int(fv.get("status", 0) or 0) > basis or kennzeichen is True))
+
+
+def _mangel_schluessel(m):
+    """Gleicher Mangel aus zwei Abschlüssen: gleiche Prüfung (bzw. Vorgang), gleicher Bezug, gleicher Text. Mängel aus Einsätzen tragen keinen
+    Verweis: dort zählen Anlage, Quelle und Datum. Ohne Verweis und ohne Quelle (von Hand angelegt) → None (nie doppelt)."""
+    if not isinstance(m, dict) or not str(m.get("text") or "").strip() or m.get("status") == "geloescht":
+        return None
+    ref = m.get("pruefung") or m.get("vorgang")
+    if ref:
+        k = ["p", str(ref)]
+    elif m.get("quelle"):
+        k = ["q", str(m.get("anlage") or ""), str(m["quelle"]), str(m.get("datum") or "")]
+    else:
+        return None
+    return json.dumps(k + [m.get("bezug"), " ".join(str(m["text"]).split())], sort_keys=True, ensure_ascii=False)
+
+
+def mangel_doppelt_beim_eintreffen(d, rid, felder):
+    """Neuer Mangel (Festlegung 3): gibt es schon denselben (älteren, nicht selbst doppelten) Mangel, wird der neue markiert statt gelöscht."""
+    s = _mangel_schluessel(felder)
+    if not s:
+        return felder
+    for r in d.execute("SELECT id,d FROM daten WHERE art='mangel' AND weg=0 AND id<>? ORDER BY v", (rid,)):
+        m = _json(r["d"], {})
+        if not m.get("doppelt") and _mangel_schluessel(m) == s:
+            return dict(felder, doppelt=r["id"], status=DOPPELT)
+    return felder
+
+
+def maengel_doppelt_nachtragen(d, art, rid, p, wer):
+    """Beim Zusammenführen zweier Abschlüsse: schon vorhandene gleiche Mängel nachträglich markieren (der früher gespeicherte bleibt)."""
+    erst = {}
+    for r in d.execute("SELECT id,d,fv FROM daten WHERE art='mangel' AND weg=0 AND anlage=? ORDER BY v", (p.get("anlage") or "",)).fetchall():
+        m = _json(r["d"], {})
+        bezug = m.get("pruefung") == rid or m.get("vorgang") == rid or (art == "einsatz" and not m.get("pruefung") and not m.get("vorgang"))
+        s = _mangel_schluessel(m) if bezug else None
+        if not s or m.get("doppelt"):
+            continue
+        if s not in erst:
+            erst[s] = r["id"]
+            continue
+        seq = naechste_seq(d)
+        m.update(doppelt=erst[s], status=DOPPELT)
+        fv = _json(r["fv"], {})
+        fv.update(doppelt=seq, status=seq)
+        d.execute("UPDATE daten SET d=?, v=?, fv=?, von=?, zeit=? WHERE id=?", (json.dumps(m, ensure_ascii=False), seq, json.dumps(fv), wer, jetzt(), r["id"]))
+
+
+def abschluss_als_revision(d, art, rid, alt, felder, ich, wer):
+    """Zweiten Abschluss als Revision rev_nr + 1 einarbeiten (Spec P4 „Ablauf am Server“). → (felder, vom_server, nr) bzw. (felder, set(), None),
+    wenn die Zusammenführung nichts Neues ergibt (z. B. derselbe Abschluss noch einmal gesendet: dann nichts schreiben, kein 409).
+    vom_server: alle Felder, die die Zusammenführung bestimmt (keine Konflikte je Feld – abweichende Werte legt sie selbst ab); Felder je Eintrag
+    (vo_*, no_*, el_*, ez_*) laufen weiter über den normalen Abgleich."""
+    zus, konfl, kurz = R2.abschluesse_zusammenfuehren(alt, felder)
+    je_eintrag = lambda k: re.match(r"^(vo|no|el|ez)_", k) is not None
+    ohne_pos = lambda x: {n: ({kk: vv for kk, vv in e.items() if kk != "pos"} if isinstance(e, dict) else e) for n, e in x.items()} if isinstance(x, dict) else x
+    konfl = [c for c in konfl if ohne_pos(c[1]) != ohne_pos(c[2])]      # nur die Reihenfolge (pos, neu durchgezählt) verschieden: kein Konflikt
+    neu = {k for k, v in zus.items() if k not in R2.VOM_GERAET and alt.get(k) != v}
+    if not neu and not konfl:
+        return {}, set(), None
+    t = {"Inbetriebnahme": "inbetriebnahme", "Inspektion": "inspektion"}.get(str(alt.get("art")), "wartung") if art == "pruefung" else \
+        EINSATZ_TAET.get(str(alt.get("art")), "instandsetzung")
+    if not darf_taetig(ich, t, anlage_daten(d, alt.get("anlage"))):
+        raise Fehler(403, "Die Tätigkeit „%s“ ist für dich nicht freigegeben." % TAETIGKEITEN[t], {"ablegen": True})
+    bisher = int(alt.get("rev_nr") or 1)
+    nr = bisher + 1
+    if art == "pruefung" and alt.get("art") == "Inbetriebnahme":
+        kurz += "." + ZUSAMMEN_IBN
+    alte = list(alt.get("rev_alt") or []) + [{"nr": bisher, "html": str(alt.get("protokoll") or ""), "bis": jetzt(), "abgeschlossen": alt.get("abgeschlossen") or ""}]
+    log_ = list(alt.get("rev_log") or []) + [{"nr": nr, "zeit": jetzt(), "von": ich["name"], "grund": ZUSAMMEN_GRUND, "bem": kurz[:500]}]
+    for feld, verworfen, behalten in konfl:
+        # Teilwerte je Melder-Nr. bzw. Schlüssel: „Wert übernehmen“ (P4.3) setzt sie in das Feld ein, statt es ganz zu ersetzen (von = ZUSAMMEN_VON)
+        d.execute("INSERT INTO konflikte(datensatz,art,feld,verworfen,behalten,von,zeit) VALUES(?,?,?,?,?,?,?)",
+                  (rid, art, feld, json.dumps(verworfen, ensure_ascii=False), json.dumps(behalten, ensure_ascii=False), ZUSAMMEN_VON, jetzt()))
+    zus = dict(zus, status="abgeschlossen", rev_nr=nr, rev_log=log_, rev_alt=alte, protokoll_neu=True)
+    maengel_doppelt_nachtragen(d, art, rid, alt, wer)
+    return zus, {k for k in zus if not je_eintrag(k)}, nr
+
+
 def zusammenfuehren(d, wer, aend, ich, geraet=None):
     """Eine Änderung einarbeiten. aend = {id, art, basis, felder:{…}, weg?}.
     Je Feld gilt: wurde es seit dem Stand des Geräts (basis) am Server nicht geändert, wird es übernommen.
@@ -974,8 +1069,17 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None):
             if ab:
                 felder = dict(felder, anlage=ab)
                 vom_server.add("anlage")
+    zusammen = None
     if art in ("pruefung", "einsatz") and row:
+        roh_felder = felder
         felder, vom_server = revision_regeln(d, art, json.loads(row["d"]), felder, ich, weg)
+        alt_z = json.loads(row["d"])
+        if not weg and "rev" not in vom_server and zweiter_abschluss(art, alt_z, roh_felder, json.loads(row["fv"] or "{}"), basis, aend.get("zweiterAbschluss")):
+            # zweiter Abschluss (P4.2): Revision mit den Ergebnissen beider Geräte statt 409 (storno_pruefen unten wird übersprungen)
+            felder, vom_server, zusammen = abschluss_als_revision(d, art, rid, alt_z, felder, ich, wer)
+            zusammen = zusammen or 0
+    if art == "mangel" and not row and not weg:
+        felder = mangel_doppelt_beim_eintreffen(d, rid, felder)      # doppelter Mangel aus zwei Abschlüssen (Festlegung 3)
     if art == "auftrag" and not weg and felder.get("nummer") and (felder.get("intern") or (row and json.loads(row["d"]).get("intern") and "intern" not in felder)):
         frei = intern_nummer_frei(d, rid, felder["nummer"])
         if frei != felder["nummer"]:
@@ -988,7 +1092,7 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None):
     if art == "pruefung" and row and not weg:
         alt = json.loads(row["d"])
         # abgeschlossene Prüfungen sind unveränderlich; erlaubt ist nur das Stornieren (mit Begründung)
-        if alt.get("status") in ("abgeschlossen", "abgebrochen") and "rev" not in vom_server:
+        if alt.get("status") in ("abgeschlossen", "abgebrochen") and "rev" not in vom_server and zusammen is None:
             storno_pruefen(alt, felder, "Die Prüfung ist abgeschlossen bzw. abgebrochen und kann nicht mehr geändert werden.")
     if art in ("kunde", "objekt", "anlage") and row and weg and not row["weg"]:
         jung = juengstes_protokoll(d, art, rid)
@@ -1010,7 +1114,7 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None):
         raise Fehler(409, "Abgeschlossene Protokolle werden nicht gelöscht, sondern storniert.")
     if art == "einsatz" and row and not weg:
         alt = json.loads(row["d"])
-        if alt.get("status") == "abgeschlossen" and "rev" not in vom_server:
+        if alt.get("status") == "abgeschlossen" and "rev" not in vom_server and zusammen is None:
             storno_pruefen(alt, felder, "Der Einsatz ist abgeschlossen und kann nicht mehr geändert werden.")
     seq = naechste_seq(d)
     konflikt = []
@@ -1062,8 +1166,15 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None):
                           (jetzt(), wer, "Klärungsfall", ("%s: %s" % (dd.get("grund") or rid, str(e.get("was") or "")))[:300]))
     if cfg.get("geraet"):
         # gekoppeltes Gerät: dieselbe Änderung später dem Server vorlegen (je Id geführte Listen zusammengeführt, siehe weiter_lb)
-        K.merken(d, dict(aend, felder=dict(aend.get("felder") or {}, **{k: dd.get(k) for k in weiter_lb}), listenBasis=weiter_lb) if weiter_lb else aend)
-    return {"id": rid, "v": seq, "d": dd, "weg": weg, "konflikt": konflikt}
+        weiter = dict(aend, felder=dict(aend.get("felder") or {}, **{k: dd.get(k) for k in weiter_lb}), listenBasis=weiter_lb) if weiter_lb else aend
+        if zusammen:
+            # hier erkannt (das Gerät kennt den Abschluss schon, die Oberfläche nicht): der Server erkennt es am Kennzeichen, nicht an der Basis
+            weiter = dict(weiter, zweiterAbschluss=True)
+        K.merken(d, weiter)
+    erg = {"id": rid, "v": seq, "d": dd, "weg": weg, "konflikt": konflikt}
+    if zusammen:
+        erg["revision_zusammen"] = zusammen     # Hinweis für das Gerät: „… als Revision R0n zusammengeführt“
+    return erg
 
 
 def import_geloescht(n):

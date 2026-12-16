@@ -1047,7 +1047,7 @@ def status():
             "dateien": d.execute("SELECT COUNT(*) FROM dateien WHERE weg=0").fetchone()[0], "runde": m_hol("hub_runde", "0")}
 
 
-EXTRA = ("wiederherstellen", "listenBasis")      # Kennzeichen neben den Feldern, die das Gerät unverändert an den Server weiterreicht
+EXTRA = ("wiederherstellen", "listenBasis", "zweiterAbschluss")      # Kennzeichen neben den Feldern, die das Gerät unverändert an den Server weiterreicht
 
 
 def extra_aus(aend):
@@ -1400,9 +1400,21 @@ def senden():
             # neuesten Feldern und der Basis der ersten (sonst hätte der Server nach dem ersten Durchgang den neuen Stand als Basis und übernähme
             # die Liste der zweiten ganz – ein woanders angelegter Eintrag ginge verloren)
             heikel = bool(r["weg"]) or bool(STATUS_FELDER & set(felder)) or bool(set(extra) - {"listenBasis"})
+            # Abschluss einer Prüfung bzw. eines Einsatzes (ohne eigene Revision) geht mit den vorigen Feldänderungen zusammen (P4.2): sonst lehnte
+            # der Server die Ergebnisse ab, wenn ein anderes Gerät inzwischen abgeschlossen hat, und der zweite Abschluss käme danach mit dem neuen
+            # Stand als Basis an – er würde nicht als zweiter Abschluss erkannt und landete ganz in den Konflikten
+            abschluss = (r["art"] in ("pruefung", "einsatz") and not r["weg"] and felder.get("status") == "abgeschlossen" and not felder.get("rev")
+                         and not (STATUS_FELDER - {"status", "unterschriften", "protokoll"}) & set(felder) and set(extra) <= {"zweiterAbschluss"})
             if rid in dabei:
+                if heikel and not abschluss:
+                    zu[rid] = True
+                    continue
                 if heikel:
                     zu[rid] = True
+                    p = paket[dabei[rid]]
+                    p["felder"].update(felder)
+                    p.update({k: v for k, v in extra.items() if k in EXTRA})
+                    p["_n"].append(r["n"])
                     continue
                 p = paket[dabei[rid]]
                 p["felder"].update(felder)
