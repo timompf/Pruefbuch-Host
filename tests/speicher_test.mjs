@@ -128,5 +128,38 @@ pruefe(!('wiederherstellen' in SP.ausstehend()[0]), 'wiederDirty nach dem Senden
     'holen: neue Basis = Stand des Servers, bei Konflikt (sY) bleibt der alte Prüfwert', a5);
 }
 
+// ---------- P4.4: zweiter Abschluss → Toast mit Revision; 409 beim Neu-Erzeugen des Protokolls ohne Meldung
+{
+  toasts.length = 0;
+  SP.__einsetzen({ id: 'pz', art: 'pruefung', d: { anlage: 'a1', status: 'laufend' }, v: 3, weg: false });
+  SP.speichere('pruefung', 'pz', { status: 'abgeschlossen' });
+  SP.__einsetzen({ id: 'ez', art: 'einsatz', d: { anlage: 'a1', status: 'offen' }, v: 3, weg: false });
+  SP.speichere('einsatz', 'ez', { status: 'abgeschlossen' });
+  SP.__einsetzen({ id: 'pn', art: 'pruefung', d: { anlage: 'a1', status: 'abgeschlossen', protokoll_neu: true, protokoll: 'alt' }, v: 4, weg: false });
+  SP.speichere('pruefung', 'pn', { protokoll: '<p>neu</p>', protokoll_neu: null });
+  SP.__einsetzen({ id: 'px', art: 'pruefung', d: { anlage: 'a1', status: 'abgeschlossen' }, v: 4, weg: false });
+  SP.speichere('pruefung', 'px', { bem: 'x' });
+  globalThis.fetch = async (url, o) => {
+    if (url.startsWith('/api/daten/pn')) return { ok: true, status: 200, json: async () => ({ d: { anlage: 'a1', status: 'abgeschlossen', protokoll: '<p>vom anderen</p>' }, v: 9, weg: false }) };
+    if (url.startsWith('/api/daten/px')) return { ok: true, status: 200, json: async () => ({ d: { anlage: 'a1', status: 'abgeschlossen' }, v: 9, weg: false }) };
+    const body = JSON.parse(o.body), ergebnisse = [], fehler = [];
+    for (const a of body.aenderungen) {
+      if (a.id === 'pz') ergebnisse.push({ id: 'pz', v: 7, d: { ...a.felder, rev_nr: 2, protokoll_neu: true }, weg: false, konflikt: ['bem'], revision_zusammen: 2 });
+      else if (a.id === 'ez') ergebnisse.push({ id: 'ez', v: 8, d: { ...a.felder, rev_nr: 3 }, weg: false, konflikt: [], revision_zusammen: 3 });
+      else if (a.id === 'pn' || a.id === 'px') fehler.push({ id: a.id, code: 409, fehler: 'Die Prüfung ist abgeschlossen bzw. abgebrochen und kann nicht mehr geändert werden.' });
+      else ergebnisse.push({ id: a.id, v: 10, d: { ...a.felder }, weg: !!a.weg, konflikt: [] });
+    }
+    return { ok: true, status: 200, json: async () => ({ ergebnisse, fehler }) };
+  };
+  await SP.__senden();
+  pruefe(toasts.includes('Die Prüfung war auf einem anderen Gerät schon abgeschlossen. Deine Ergebnisse sind als Revision R02 zusammengeführt.'), 'senden: revision_zusammen → Toast mit R02', toasts);
+  pruefe(toasts.includes('Der Einsatz war auf einem anderen Gerät schon abgeschlossen. Deine Ergebnisse sind als Revision R03 zusammengeführt.'), 'senden: Einsatz → Toast mit R03', toasts);
+  pruefe(!toasts.some(t => t.startsWith('Gleichzeitig')), 'senden: beim Zusammenführen kein zweiter Toast „Gleichzeitig …“', toasts);
+  pruefe(SP.hol('pn')?.protokoll === '<p>vom anderen</p>' && !SP.ausstehend().some(a => a.id === 'pn'), 'senden: 409 beim Neu-Erzeugen → Stand des Servers', SP.hol('pn'));
+  pruefe(toasts.filter(t => t.startsWith('Nicht übernommen')).length === 1, 'senden: 409 beim Neu-Erzeugen ohne Fehlermeldung, andere 409 weiter mit Meldung', toasts);
+  pruefe(SP.nurProtokollNeu({ protokoll: 'x', protokoll_neu: null }) && !SP.nurProtokollNeu({ protokoll: 'x', protokoll_neu: null, bem: 1 }) && !SP.nurProtokollNeu({ protokoll: 'x' }) && !SP.nurProtokollNeu(null),
+    'nurProtokollNeu: genau {protokoll, protokoll_neu: null}');
+}
+
 console.log(`Speicher: ${ok} bestanden, ${nok} fehlgeschlagen`);
 process.exit(nok ? 1 : 0);

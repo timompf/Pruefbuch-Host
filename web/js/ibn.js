@@ -16,7 +16,7 @@ import * as CL from './checklisten.js';
 import * as KA from './katalogauto.js';
 import { kontrollBlock, klNurSetzen } from './kontrollliste.js';
 import { ibnAnlageAnsicht, listeEntwurf, entwurfGruppen, listenUebernahme, ergaenzungVerwaist } from './ibnanlage.js';
-import { inRev, revZeile, revKnopf, revFassungen, revSigFehlt, revAbschlussFelder, revSigBlock, sigAlt } from './revision.js';
+import { inRev, revZeile, revKnopf, revFassungen, revSigFehlt, revAbschlussFelder, revSigBlock, sigAlt, protokollNeuHinweis, protokollSperre, protokollGesperrt, protokollNeuErzeugen } from './revision.js';
 import { voKnopf, zeitenFuer, startenBeimAnlegen, vorgangBeenden } from './vorortui.js';
 
 let PID = '';
@@ -194,7 +194,7 @@ function dokKontext(p0, m) {
     ...(eu ? { unterweisung: { datum: eu.datum, dauer: eu.dauer, unterweisender: eu.unterweisender || eu.techniker, qualifikation: eu.qualifikation, personen: eu.personen || [], punkte: punkte(eu), bemerkungen: bem(eu) } } : {}),
     ...(eue ? { uebergabePhase: { datum: eue.datum, uebergebender: eue.uebergebender || eue.techniker, uebernehmender: eue.uebernehmender, punkte: punkte(eue) } } : {}),
     ...(ud ? { unterweisungDok: { datum: ud.fertig, rev: ud.rev } } : {}),
-    ...(() => { const eab = ph('abnahme') || ph('sv'), mz = m => ({ ort: F.mangelOrt(m), text: m.text, art: m.art, datum: m.datum, quelle: m.quelle || '', status: m.status }), lebend = m => m.status !== 'geloescht';   // 1.9.0 (B7)
+    ...(() => { const eab = ph('abnahme') || ph('sv'), mz = m => ({ ort: F.mangelOrt(m), text: m.text, art: m.art, datum: m.datum, quelle: m.quelle || '', status: m.status }), lebend = F.mangelSichtbar;   // P4.4: ohne doppelte Mängel   // 1.9.0 (B7)
       return { ibnMaengel: liste('mangel', m => (m.vorgang === p.id || m.pruefung === p.id) && lebend(m)).map(mz), maengel: liste('mangel', m => m.anlage === a.id && F.istOffen(m)).map(mz),
         ...(eab ? { abnahme: { datum: eab.datum, svName: eab.svName, svDatum: eab.svDatum, svErgebnis: eab.svErgebnis, maengel: liste('mangel', m => m.vorgang === eab.id && lebend(m)).map(mz), bemerkungen: bem(eab) } } : {}) }; })(),
     steuer: listeEntwurf(p, 'steuer', a).filter(x => x.entwurf), komponenten: listeEntwurf(p, 'geraeteliste', a).filter(x => x.entwurf) };
@@ -443,11 +443,12 @@ A.ibAbschliessen = async () => {
 function abgeschlossen(el, p, a, eingebettet = false) {
   el.innerHTML = `${eingebettet ? '' : `<p class="pfad"><a href="#/">Übersicht</a> › <a href="#/anlage/${a.id}/pruefungen">${esc(F.anlageTitel(a))}</a> › Inbetriebnahme</p>
     <div class="titelzeile"><h1>Inbetriebnahme <small class="mut">${de(p.datum)}</small></h1><div class="knopfreihe">${abgeschlossenKnoepfe(p)}</div></div>`}
-    ${revFassungen('pruefung', p)}    ${p.status === 'abgebrochen' ? `<p class="hinweis">Abgebrochen: ${esc(p.abgebrochen?.grund || '')}</p>` : ''}${p.storno ? `<p class="hinweis">Storniert am ${de(p.storno.datum)} von ${esc(p.storno.von)}: ${esc(p.storno.grund)}</p>` : ''}${eingebettet ? '' : zeitenFuer('pruefung', p.id, true)}<iframe class="protokoll" title="Protokoll" sandbox="allow-same-origin"></iframe>`;
+    ${revFassungen('pruefung', p)}${protokollNeuHinweis(p)}    ${p.status === 'abgebrochen' ? `<p class="hinweis">Abgebrochen: ${esc(p.abgebrochen?.grund || '')}</p>` : ''}${p.storno ? `<p class="hinweis">Storniert am ${de(p.storno.datum)} von ${esc(p.storno.von)}: ${esc(p.storno.grund)}</p>` : ''}${eingebettet ? '' : zeitenFuer('pruefung', p.id, true)}<iframe class="protokoll" title="Protokoll" sandbox="allow-same-origin"></iframe>`;
   $('iframe.protokoll').srcdoc = p.protokoll || ibnHtml(p);
+  protokollNeuErzeugen('pruefung', p);    // nach einem zweiten Abschluss (P4.4)
 }
 /** Knöpfe einer abgeschlossenen bzw. abgebrochenen IBN (Seite und Phasenkopf) */
-function abgeschlossenKnoepfe(p) { return `<button class="b primaer" data-a="ibDruck">Drucken / PDF</button><button class="b" data-a="mailProtokoll" data-art="pruefung" data-id="${p.id}">Per E-Mail …</button>${revKnopf('pruefung', p)}${F.darf(2) && !p.storno && !p.importiert && p.status === 'abgeschlossen' ? '<button class="b gefahr" data-a="ibStorno">Stornieren</button>' : ''}`; }
+function abgeschlossenKnoepfe(p) { return `<button class="b primaer" data-a="ibDruck"${protokollSperre(p)}>Drucken / PDF</button><button class="b" data-a="mailProtokoll" data-art="pruefung" data-id="${p.id}"${protokollSperre(p)}>Per E-Mail …</button>${revKnopf('pruefung', p)}${F.darf(2) && !p.storno && !p.importiert && p.status === 'abgeschlossen' ? '<button class="b gefahr" data-a="ibStorno">Stornieren</button>' : ''}`; }
 /** Knöpfe der IBN im Phasenkopf des Auftrags (Spec 2026-12-11, B1) – für jeden Abschnitt gleich */
 export function ibnKnoepfe(p) {
   if (!p) return '';
@@ -455,7 +456,7 @@ export function ibnKnoepfe(p) {
   if (p.status !== 'laufend') return abgeschlossenKnoepfe(p);
   return `<button class="b" data-a="ibVorschau" data-id="${esc(p.id)}">Protokoll ansehen</button>${inRev(p) ? '' : `<details class="mehr punkte"><summary title="Weitere Aktionen">⋯</summary><div class="mehr-liste"><a href="#" data-a="ibVerwerfen" data-id="${esc(p.id)}">${esc(p.art)} abbrechen</a></div></details>`}`;
 }
-A.ibDruck = () => pruefungDrucken(hol(PID), true);
+A.ibDruck = () => { const p = hol(PID); if (!protokollGesperrt(p)) pruefungDrucken(p, true); };
 A.ibStorno = async () => {
   const g = await dialog('Inbetriebnahme stornieren', `<p>Das Protokoll bleibt erhalten, gilt aber nicht mehr. Angelegte Mängel bleiben und sollten geprüft werden.</p>${felder([['grund', 'Begründung', 'textlang', { pflicht: true }]])}`, { okText: 'Stornieren', beiOk: d => { pflicht(d); return lesen(d).grund; } });
   if (g) { speichere('pruefung', PID, { storno: { grund: g, datum: heute(), von: S.benutzer.name } }); UI.neuZeichnen(); }
