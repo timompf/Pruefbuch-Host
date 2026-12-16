@@ -16,6 +16,7 @@ Aufgaben:
 Start:  python server.py               (Einstellungen in einstellungen.json)
         python server.py --admin       (Administrator anlegen oder Passwort zurücksetzen)
 """
+import collections
 import datetime
 import hashlib
 import hmac
@@ -145,7 +146,7 @@ CREATE INDEX IF NOT EXISTS mailversand_anlage ON mailversand(anlage, id DESC);
 def db():
     d = getattr(lokal, "db", None)
     if d is None:
-        d = sqlite3.connect(os.path.join(pfad(cfg["daten"]), "servicebuch.db"), timeout=60, isolation_level=None)
+        d = sqlite3.connect(os.path.join(pfad(cfg["daten"]), "servicebuch.db"), timeout=60, isolation_level=None, factory=_Verbindung)
         d.row_factory = sqlite3.Row
         d.execute("PRAGMA journal_mode=WAL")
         d.execute("PRAGMA synchronous=NORMAL")
@@ -184,6 +185,7 @@ def db_start():
         d.execute("ALTER TABLE sitzungen ADD COLUMN loeschen INTEGER NOT NULL DEFAULT 0")   # 1 = Gerät soll beim nächsten Kontakt seine Daten löschen
     if cfg.get("geraet"):
         K.sichten(d)
+    sicht_ausloeser(d)
 
 
 def meta(k, std=""):
@@ -358,7 +360,115 @@ def auftrag_fertig_regel(d):
     return lambda x: bool(x.get("archiv")) or (letzter is not None and x.get("status") == letzter) or str(x.get("status") or "").lower() == "abgeschlossen"
 
 
+# ---------------------------------------------------------------- Zwischenspeicher für sicht()/sicht_filter() (P1.3 vom 15.12.2026)
+# sicht() las bei jeder einzelnen Änderung eines Pakets alle Objekte, Aufträge, Termine, … – jetzt einmal je Sichtstand.
+# Der Sichtstand (meta.sicht_stand) zählt Auslöser in der Datenbank hoch (sicht_ausloeser): bei jedem Schreiben eines Datensatzes der SICHT_ARTEN,
+# der Einstellungen „listen“/„vorgaben“ und bei jeder Änderung an einem Konto (Tabelle benutzer, gleich von welcher Stelle: Benutzer-Endpunkt,
+# Registrierung, Kontenabgleich am Gerät, auch an fremden Konten). Auslöser statt Aufrufen an jeder Schreibstelle: keine Stelle kann es vergessen.
+# Ein ROLLBACK setzt den Sichtstand zurück; Einträge aus der verworfenen Transaktion trügen dann einen Stand, den das nächste Schreiben wieder erreicht –
+# deshalb leert jedes ROLLBACK den Speicher (_Verbindung) und erhöht die Generation (Rechnungen, die davor begannen, landen nicht mehr im Speicher).
+SICHT_ARTEN = {"anlage", "objekt", "kunde", "auftrag", "termin", "pruefung", "einsatz", "person"}
+SICHT_EINSTELLUNGEN = ("listen", "vorgaben")
+SICHT_GROESSE = 64
+_sicht_speicher = collections.OrderedDict()
+_sicht_sperre = threading.Lock()      # eigene Sperre: sicht() läuft oft unter schreib_sperre (nicht wiedereintrittsfähig)
+_sicht_gen = [0]
+
+
+def sicht_leeren():
+    """Zwischenspeicher verwerfen (ROLLBACK, Start)."""
+    with _sicht_sperre:
+        _sicht_gen[0] += 1
+        _sicht_speicher.clear()
+
+
+def sicht_stand_erhoehen(d):
+    """Sichtstand von Hand erhöhen (die Auslöser tun es beim Schreiben selbst)."""
+    d.execute("UPDATE meta SET v=CAST(CAST(v AS INTEGER)+1 AS TEXT) WHERE k='sicht_stand'")
+
+
+def sicht_ausloeser(d):
+    """Auslöser, die den Sichtstand erhöhen; bei jedem Start neu angelegt (passen so zu SICHT_ARTEN und neuen Spalten von benutzer).
+    Auf einem Gerät liegen sie an g_daten (darunter die Sicht „daten“) – id und art sind dort nicht verschlüsselt."""
+    d.execute("INSERT OR IGNORE INTO meta(k,v) VALUES('sicht_stand','0')")
+    t = "g_daten" if d.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='g_daten'").fetchone() else "daten"
+    hoch = "UPDATE meta SET v=CAST(CAST(v AS INTEGER)+1 AS TEXT) WHERE k='sicht_stand';"
+    arten = ",".join("'%s'" % a for a in sorted(SICHT_ARTEN))
+    einst = ",".join("'%s'" % a for a in SICHT_EINSTELLUNGEN)
+    wann = lambda z: "(%s.art IN (%s) OR (%s.art='einstellung' AND %s.id IN (%s)))" % (z, arten, z, z, einst)
+    sp = [r[1] for r in d.execute("PRAGMA table_info(benutzer)")]
+    geaendert = " OR ".join("OLD.%s IS NOT NEW.%s" % (n, n) for n in sp)
+    for name, sql in (
+            ("sicht_daten_i", "AFTER INSERT ON %s WHEN %s" % (t, wann("NEW"))),
+            ("sicht_daten_u", "AFTER UPDATE ON %s WHEN %s OR %s" % (t, wann("NEW"), wann("OLD"))),
+            ("sicht_daten_d", "AFTER DELETE ON %s WHEN %s" % (t, wann("OLD"))),
+            ("sicht_benutzer_i", "AFTER INSERT ON benutzer"),
+            ("sicht_benutzer_u", "AFTER UPDATE ON benutzer WHEN %s" % geaendert),
+            ("sicht_benutzer_d", "AFTER DELETE ON benutzer")):
+        d.execute("DROP TRIGGER IF EXISTS %s" % name)
+        d.execute("CREATE TRIGGER %s %s BEGIN %s END" % (name, sql, hoch))
+    sicht_leeren()
+
+
+class _Verbindung(sqlite3.Connection):
+    """Datenbankverbindung, die bei ROLLBACK den Sicht-Zwischenspeicher leert (siehe oben)."""
+    def execute(self, sql, *a):
+        if type(sql) is str and sql.lstrip()[:8].upper() == "ROLLBACK":
+            try:
+                return super().execute(sql, *a)
+            finally:
+                sicht_leeren()
+        return super().execute(sql, *a)
+
+    def rollback(self):
+        try:
+            return super().rollback()
+        finally:
+            sicht_leeren()
+
+
+def _sicht_stand(d):
+    r = d.execute("SELECT v FROM meta WHERE k='sicht_stand'").fetchone()
+    return r[0] if r else None
+
+
+def _sicht_merken(schluessel, rechnen):
+    """Wert aus dem Speicher oder rechnen und ablegen. schluessel None (kein Sichtstand): immer rechnen."""
+    if schluessel is None:
+        return rechnen()
+    with _sicht_sperre:
+        gen = _sicht_gen[0]
+        k = (gen,) + schluessel
+        if k in _sicht_speicher:
+            _sicht_speicher.move_to_end(k)
+            return _sicht_speicher[k]
+    wert = rechnen()
+    with _sicht_sperre:
+        if _sicht_gen[0] == gen:        # inzwischen geleert (ROLLBACK): nicht ablegen
+            _sicht_speicher[k] = wert
+            _sicht_speicher.move_to_end(k)
+            while len(_sicht_speicher) > SICHT_GROESSE:
+                _sicht_speicher.popitem(last=False)
+    return wert
+
+
+def _hash(x):
+    if not isinstance(x, str):
+        x = json.dumps(x, sort_keys=True, ensure_ascii=False, default=str)
+    return hashlib.sha1(x.encode("utf-8")).hexdigest()
+
+
 def sicht(d, ich, geraet=None):
+    """Sichtbare Anlagen (siehe _sicht_rechnen), aus dem Zwischenspeicher. Liefert eine Kopie."""
+    st = _sicht_stand(d)
+    g = geraet or {}
+    k = None if st is None else ("s", cfg.get("daten"), st, ich.get("id"), ich.get("rolle"), ich.get("name"), _hash(ich.get("rechte")),
+                                g.get("umfang"), frozenset(g.get("plus") or ()), datetime.date.today().isoformat())
+    V = _sicht_merken(k, lambda: _sicht_rechnen(d, ich, geraet))
+    return None if V is None else set(V)
+
+
+def _sicht_rechnen(d, ich, geraet=None):
     """Sichtbare Anlagen eines Benutzers: None = alle (Administrator, keine Einschränkung), sonst Menge der Anlagen-Kennungen.
     geraet = {"umfang": "zugewiesen", "plus": {Anlagen}}: Auswahl des Geräts beim Abgleich (seit 1.4) – schränkt nur weiter ein, nie mehr als die Rechte erlauben."""
     admin = STUFE[ich["rolle"]] >= 3
@@ -419,6 +529,14 @@ def sicht(d, ich, geraet=None):
 
 
 def sicht_filter(d, V, ich=None):
+    """Sichtbare Objekte und Kunden (siehe _sicht_filter_rechnen), aus dem Zwischenspeicher. Liefert Kopien."""
+    st = _sicht_stand(d)
+    k = None if st is None or V is None else ("f", cfg.get("daten"), st, _hash(sorted(V)), _hash(ich.get("rechte")) if ich else None)
+    ob, ku = _sicht_merken(k, lambda: _sicht_filter_rechnen(d, V, ich))
+    return set(ob), set(ku)
+
+
+def _sicht_filter_rechnen(d, V, ich=None):
     """Kennungen der sichtbaren Objekte und Kunden zu den sichtbaren Anlagen (1.8.0): Objekte sichtbarer Anlagen und Objekte, die mit einem
     Kunden aus der Kundenliste verbunden sind; Kunden = Vertragskunden sichtbarer Anlagen, Auftragskunden sichtbarer Aufträge, Kunden sichtbarer Objekte."""
     ob, ku = set(), set()
