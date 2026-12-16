@@ -325,6 +325,26 @@ export function geraetHinzu(bild, g) {
   const b = kopie(bild), id = neueId(b, 'g'), an = g.an && b.knoten.some(k => k.id === g.an) ? g.an : (b.knoten.find(k => k.rolle === 'zentrale') || {}).id || 'BMZ';
   b.knoten.push({ id, name: g.name || 'Gerät', rolle: g.rolle || 'zusatz', typ: g.typ || '', ...(g.symbol ? { symbol: String(g.symbol) } : {}) }); b.kanten.push({ id: neueId(b, 'k'), von: an, nach: id, kabel: g.kabel || '', text: g.text || '', linie: 'durchgehend', farbe: '', art: 'zusatz' }); return b;
 }
+// ---------------------------------------------------------------- feste Positionen (Paket P5)
+/** Raster der festen Positionen in Blattkoordinaten (BLATT 1485 × 1050) */
+export const RASTER = 15;
+const festMass = k => { const m = knotenMass(k, 1, 0); return { b: Math.max(m.b, SY), h: m.h }; };
+/** Knoten fest auf ein Blatt setzen: knoten.pos = { blatt, x, y } (obere linke Ecke des Geräts). Rundet auf RASTER, hält den Knoten im Zeichenrahmen
+ *  und außerhalb des Schriftfelds (dann darüber). Das bisherige Blatt bleibt, außer o.blattWechsel (Dialog „Auf Blatt …“). Zentralen sind nie fest. */
+export function posSetzen(bild, id, p, o = {}) {
+  const b = kopie(bild), k = b.knoten.find(x => x.id === id); if (!k || istZ(k) || !p) return b;
+  const alt = Number.isInteger(k.pos?.blatt) && k.pos.blatt >= 0 ? k.pos.blatt : null, neuB = Number.isInteger(p.blatt) && p.blatt >= 0 ? p.blatt : null;
+  const blatt = o.blattWechsel || alt == null ? neuB ?? alt ?? 0 : alt, { b: w, h } = festMass(k);
+  const runde = v => Math.round((Number(v) || 0) / RASTER) * RASTER, x0 = 48, y0 = 50, x1 = BLATT.b - 28, y1 = BLATT.h - 28;   // Innenrand des Zeichenrahmens
+  let x = Math.max(Math.ceil(x0 / RASTER) * RASTER, Math.min(Math.floor((x1 - w) / RASTER) * RASTER, runde(p.x)));
+  let y = Math.max(Math.ceil(y0 / RASTER) * RASTER, Math.min(Math.floor((y1 - h) / RASTER) * RASTER, runde(p.y)));
+  if (x + w > SCHRIFT.x0 && y + h > SCHRIFT.y0 - 4) y = Math.floor((SCHRIFT.y0 - 6 - h) / RASTER) * RASTER;   // nicht ins Schriftfeld
+  k.pos = { blatt, x, y }; return b;
+}
+export function posWeg(bild, id) { const b = kopie(bild), k = b.knoten.find(x => x.id === id); if (k) delete k.pos; return b; }
+/** Alle festen Positionen eines Blatts aufheben (ohne Angabe: aller Blätter) */
+export function posAlleWeg(bild, blatt) { const b = kopie(bild); for (const k of b.knoten) if (k.pos && (blatt == null || k.pos.blatt === blatt)) delete k.pos; return b; }
+const hatPos = k => !!k && !istZ(k) && k.pos && Number.isFinite(k.pos.x) && Number.isFinite(k.pos.y) && Number.isInteger(k.pos.blatt) && k.pos.blatt >= 0;
 export const symbolTauschen = (bild, id, typ) => { const b = kopie(bild); const k = b.knoten.find(x => x.id === id); if (k) k.symbol = typ; return b; };
 /** Knoten entfernen. Ringteilnehmer: der Ring bleibt geschlossen (Vorgänger → Nachfolger, die abgehende Leitung bleibt mit ihren Angaben). Gerät mit
  *  Untergeräten: deren Kabel gehen an das übergeordnete Gerät. Zentralen nur, wenn nichts daran hängt und eine andere bleibt. */
@@ -433,6 +453,7 @@ export function bedienteileBild(o = {}) {
 // Blatt „Allgemein“: Zentralen untereinander, rechts ihre Peripherie (mehrere Kabel je Verbindung). Ringblätter: die Zentrale des Rings und
 // die Teilnehmer in Schlangenlinie; Ringe verschiedener Zentralen stehen nie auf demselben Blatt.
 export const BLATT = { b: 1485, h: 1050 };
+const SCHRIFT = { x0: 930, y0: 912 };   // linke obere Ecke des Schriftfelds (wie in schriftfeld())
 const ZX = 64, ZB = 200, ZR = ZX + ZB, OBEN = 62, UNTEN = 1010, RX0 = 404, RP = 112, RN = 9, SY = 36, PX = 640, EINZUG = 150;
 const farbeVon = k => (FARBEN[k.farbe] || FARBEN[''])[1];
 /** Linienart eines Kabels; ohne Angabe: Ringleitung ohne Farbe gestrichelt, alles andere durchgehend (auch die Zuleitung) */
@@ -556,14 +577,16 @@ function allgemeinSetzen(bild, quer, stich) {
   const ST = new Map(), stiche = id => ST.get(id) || [];      // abgekürzte Kabel je Gerät bzw. Zentrale (am nicht näher bestimmten Ende steht nichts)
   for (const k of quer) if (stich.has(k.id)) for (const [ich, o] of [[k.von, k.nach], [k.nach, k.von]]) if (nach(ich).rolle !== 'versorgung') (ST.get(ich) || ST.set(ich, []).get(ich)).push({ k, o, ein: k.nach === ich });
   // Geräte je Zentrale in Zeichenreihenfolge; Bänder über Folgeblätter fortsetzen, wenn der Platz nicht reicht (Review 11.12.2026)
-  const blaetter = []; let akt = null, y = OBEN;
+  const blaetter = [], FL = []; let akt = null, y = OBEN;      // FL: feste Geräte (knoten.pos), nicht in den Reihen der Zeichenreihenfolge
   const neuesBlatt = () => { akt = { baender: [] }; blaetter.push(akt); y = OBEN; };
   for (const z of Z) {
-    const rest = []; const lauf = id => { for (const c of kinder.get(id) || []) { const k = nach(c), kab = paar(c, eltern.get(c)); rest.push({ k, kab, m: knotenMass(k, kab.length, stiche(c).length), t: tiefe.get(c) }); lauf(c); } }; lauf(z.id);
+    const rest = []; const lauf = id => { for (const c of kinder.get(id) || []) { const k = nach(c), kab = paar(c, eltern.get(c)), q = { k, kab, m: knotenMass(k, kab.length, stiche(c).length), t: tiefe.get(c) }; if (hatPos(k) && !k.ring) FL.push({ ...q, pos: k.pos }); else rest.push(q); lauf(c); } }; lauf(z.id);
     for (let erst = true; ;) {
       if (!akt || UNTEN - y < 306) neuesBlatt();
       const band = { z, y, slots: [], fort: !erst }; let sy = y + 34;
       while (rest.length) { const q = rest[0], grenze = q.t === 1 && !(q.k.ports || []).length && !stiche(q.k.id).length ? UNTEN - 14 : 896;   // eingerückte Geräte, Module und Zeilen rechts nicht ins Schriftfeld
+        for (let weiter = true; weiter;) { weiter = false; const qx = PX + (Math.min(q.t, 3) - 1) * EINZUG, qb = Math.max(q.m.b, SY);      // automatische Geräte rücken unter ein festes Gerät, das sie überdecken würde
+          for (const f of FL) if (f.pos.blatt === blaetter.indexOf(akt) && qx < f.pos.x + Math.max(f.m.b, SY) + 6 && qx + qb > f.pos.x - 6 && sy < f.pos.y + f.m.h + 6 && sy + q.m.h > f.pos.y - 6) { sy = f.pos.y + f.m.h + LUECKE; weiter = true; } }
         if (sy + q.m.h > grenze && (band.slots.length || y > OBEN)) break;
         band.slots.push({ ...q, y: sy }); sy += q.m.h + LUECKE; rest.shift(); }
       if (!band.slots.length && rest.length) { akt = null; continue; }    // hier passt nichts mehr: neues Blatt (dort wird mindestens ein Gerät gesetzt)
@@ -578,7 +601,8 @@ function allgemeinSetzen(bild, quer, stich) {
       bd[feld] = bd.ende; bd.ende += hoch; bd.h = Math.min(UNTEN - bd.y, Math.max(bd.h, bd.ende + 16 - bd.y)); y = bd.y + bd.h + 15; }
   }
   if (!blaetter.length) blaetter.push({ baender: [] });
-  const lagen = blaetter.map(bl => { const pos = new Map(); for (const b of bl.baender) { pos.set(b.z.id, { x: ZX, y: b.y, b: ZB, h: b.h }); for (const q of b.slots) pos.set(q.k.id, { x: PX + (Math.min(q.t, 3) - 1) * EINZUG, y: q.y, b: q.m.b, h: q.m.h }); } return pos; });   // ab der vierten Ebene senkrecht untereinander (lange Ketten bleiben im Rahmen)
+  const blattVon = f => Math.min(f.pos.blatt, blaetter.length - 1);      // feste Geräte auf einem nicht vorhandenen Blatt kommen aufs letzte
+  const lagen = blaetter.map((bl, bi) => { const pos = new Map(); for (const b of bl.baender) { pos.set(b.z.id, { x: ZX, y: b.y, b: ZB, h: b.h }); for (const q of b.slots) pos.set(q.k.id, { x: PX + (Math.min(q.t, 3) - 1) * EINZUG, y: q.y, b: q.m.b, h: q.m.h }); } for (const f of FL) if (blattVon(f) === bi) pos.set(f.k.id, { x: f.pos.x, y: f.pos.y, b: f.m.b, h: f.m.h }); return pos; });   // ab der vierten Ebene senkrecht untereinander (lange Ketten bleiben im Rahmen)
   const wo = new Map(); lagen.forEach((pos, i) => { for (const id of pos.keys()) if (!wo.has(id)) wo.set(id, i); });
   const kurzName = id => { const k = nach(id); return kurz(!k ? id : istZ(k) ? zLabel(k) || k.name || 'Zentrale' : k.name || k.typ || k.id, 24); };
   const abkuerzen = [];
@@ -603,6 +627,17 @@ function allgemeinSetzen(bild, quer, stich) {
             kab += kabelSvg(k, `M${vx} ${e.y + e.h}V${ky}H${p.x}`, n === 1 ? tx(vx + 6, ky - 3.5, kurz(k.kabel || '', platz), { g: 8, f }) + zweiZeilen(k.text || '', Math.min(30, platz)).map((zl, zi) => tx(vx + 6, ky + 10 + zi * 9, zl, { g: 8, f })).join('') : tx(vx + 6, ky - 3.5, kurz(lab, platz), { g: 8, f })); }
           else kab += kabelSvg(k, `M${p.x - 84} ${ky}H${p.x}`, `${pfeil(p.x - 84, ky, 'l')}${tx(p.x - 92, ky + 3, kurz(`${kurzName(el)} · Blatt-Nr. ${(wo.get(el) ?? 0) + 1}${lab ? ' · ' + lab : ''}`, 70), { g: 8, a: 'end', f: '#111' })}`); });   // Elterngerät steht auf einem anderen Blatt
       }
+    }
+    // feste Geräte (Paket P5): genau an pos; Kabel zum Elterngerät rechtwinklig – senkrecht aus dem Anschlusspunkt, waagerecht, senkrecht hinein (Mitte der Ober- bzw. Unterkante)
+    for (const f of FL) { if (blattVon(f) !== bi) continue;
+      const p = pos.get(f.k.id), el = eltern.get(f.k.id), e = pos.get(el), n = f.kab.length;
+      ger += peripherieSvg(f.k, p.x, p.y, f.m, mitText(f.k.id));
+      f.kab.forEach((k, j) => { const lab = [k.kabel, k.text].filter(Boolean).join(' · '), fa = farbeVon(k), bx = p.x + p.b / 2 + (j - (n - 1) / 2) * 8;
+        if (!e) { const ky = p.y + p.h / 2 + (j - (n - 1) / 2) * 16; kab += kabelSvg(k, `M${p.x - 84} ${ky}H${p.x}`, `${pfeil(p.x - 84, ky, 'l')}${tx(p.x - 92, ky + 3, kurz(`${kurzName(el)} · Blatt-Nr. ${(wo.get(el) ?? 0) + 1}${lab ? ' · ' + lab : ''}`, 70), { g: 8, a: 'end', f: '#111' })}`); return; }
+        if (istZ(nach(el))) { const ay = Math.min(e.y + e.h - 8, e.y + 40 + j * 14), oben = p.y > ay + 8, by = oben ? p.y : p.y + p.h;
+          kab += kabelSvg(k, `M${ZR} ${ay}H${bx}V${by}`, tx(ZR + 12, ay - 3.5, kurz(lab, 60), { g: 8, f: fa })); return; }
+        const ax = e.x + e.b / 2 + (j - (n - 1) / 2) * 8, ab = e.y + e.h, oben = p.y >= ab + 12, by = oben ? p.y : p.y + p.h, ym = oben ? Math.round((ab + p.y) / 2) : Math.max(ab, p.y + p.h) + 14;
+        kab += kabelSvg(k, `M${ax} ${ab}V${ym}H${bx}V${by}`, lab ? tx(bx + 6, oben ? p.y - 5 : p.y + p.h + 11, kurz(lab, 40), { g: 8, f: fa }) : ''); });
     }
     // übrige Verbindungen: geführt, wenn nichts gekreuzt und keine Schrift überdeckt wird – sonst abkürzen (nächste Runde)
     const kaesten = [...pos].map(([id, p]) => ({ id, k: [p.x, p.y, p.x + p.b, p.y + p.h] })).filter(x => x.k[2] > x.k[0]);
@@ -693,21 +728,24 @@ function ringBlaetter(bild) {
       let vor = null, vorK = null, gi = t.ab, lr = true; const ZEIG = kabelZeigen(bild, r.id), lab = (k, ...p) => ZEIG.has(k.id) ? kabelLabel(k, ...p) : '';
       t.reihen.forEach((reihe, ri) => {
         lr = ri === 0 || reihe.abschnitt ? true : !lr;                    // Schlangenlinie; ein Abschnitt beginnt wieder links
-        const cy = reihe.y + 62 + reihe.up, cxVon = i => RX0 + (lr ? i : RN - 1 - i) * RP;
+        const cyR = reihe.y + 62 + reihe.up, cxVon = i => RX0 + (lr ? i : RN - 1 - i) * RP;
         if (reihe.abschnitt) ger += `<g class="abschnitt"><path d="M${ZR + 74} ${reihe.y + 6}H1440" stroke="#555" stroke-width="1" stroke-dasharray="2 4" fill="none"/>${tx(1440, reihe.y + 21, kurz(reihe.abschnitt, 40), { g: 12, a: 'end' })}</g>`;
-        reihe.ids.forEach((id, i) => { const k = K.get(id), cx = cxVon(i), e = ein.get(id), s = lr ? 1 : -1, xin = cx - s * SY / 2; ger += ringGeraetSvg(k, cx, cy) + netzteilSvg(bild.knoten.filter(q => q.netzAn === id), cx, cy, bild.kanten);
+        reihe.ids.forEach((id, i) => { const k = K.get(id), fest = hatPos(k) && k.pos.blatt === bi + bild._ab, cx = fest ? k.pos.x + SY / 2 : cxVon(i), cy = fest ? k.pos.y + SY / 2 : cyR, e = ein.get(id), s = fest ? (vor && cx < vor.cx ? -1 : 1) : lr ? 1 : -1, xin = cx - s * SY / 2; ger += ringGeraetSvg(k, cx, cy) + netzteilSvg(bild.knoten.filter(q => q.netzAn === id), cx, cy, bild.kanten);
           const ef = e || { id: 'x' + id, kabel: '', art: 'ring', ring: r.id }, komm = ef.text ? kurz(ef.text, 22) : '', KZ = zweiZeilen(ef.text || '', 20), zeig = ZEIG.has(ef.id);
-          if (gi === 0) kab += kabelSvg(ef, `M${ZR} ${cy}H${xin}`, `${tx(ZR + 8, cy - 5, kurz([ef.kabel, ef.text].filter(Boolean).join(' · '), 30), { g: 7.5, f: farbeVon(ef) })}`);
+          if (fest || vor?.fest) {      // feste Position (Paket P5): rechtwinklig – waagerecht, senkrecht, waagerecht hinein; die Beschriftung steht am Ende der Leitung
+            const ax = vor ? vor.cx + vor.s * SY / 2 : ZR, ay = vor ? vor.cy : cyR, xm = vor ? Math.round((ax + xin) / 2) : ZR + 20, xt = (xm + xin) / 2;
+            kab += kabelSvg(ef, `M${ax} ${ay}H${xm}V${cy}H${xin}`, `${vor ? (zeig ? kabelLabel(ef, xt, cy + 11) : '') + KZ.map((zl, zi) => tx(xt, cy - 5 - (KZ.length - 1 - zi) * 8, zl, { g: 7, a: 'middle', f: farbeVon(ef) })).join('') : tx(ZR + 8, ay - 5, kurz([ef.kabel, ef.text].filter(Boolean).join(' · '), 30), { g: 7.5, f: farbeVon(ef) })}`); }
+          else if (gi === 0) kab += kabelSvg(ef, `M${ZR} ${cy}H${xin}`, `${tx(ZR + 8, cy - 5, kurz([ef.kabel, ef.text].filter(Boolean).join(' · '), 30), { g: 7.5, f: farbeVon(ef) })}`);
           else if (!vor) kab += kabelSvg(ef, `M${ZR + 30} ${cy}H${xin}`, `${pfeil(ZR + 30, cy, 'l')}${tx(ZR + 30, cy - 6, `Blatt-Nr. ${bi + bild._ab}`, { g: 8.5, f: '#111' })}${lab(ef, ZR + 96, cy + 11)}${komm ? tx(ZR + 96, cy + 30, komm, { g: 7, a: 'middle', f: farbeVon(ef) }) : ''}`);
           else if (i === 0 && cx !== vor.cx) { const xo = vor.cx + vor.s * (SY / 2 + 26) + (vor.s > 0 ? 2.2 * vor.weit : 0), ym = reihe.y - 2, xl = cx - s * 58;   // Reihe endet nicht über dem Anfang der nächsten (Abschnitt): zwischen den Reihen zurückführen
             kab += kabelSvg(ef, `M${vor.cx + vor.s * SY / 2} ${vor.cy}H${xo}V${ym}H${xl}V${cy}H${xin}`, `${lab(ef, xl - s * 5, (ym + cy) / 2 - 2, s > 0 ? 'end' : 'start')}${komm ? tx(xl - s * 5, (ym + cy) / 2 + 16, komm, { g: 7, a: s > 0 ? 'end' : 'start', f: farbeVon(ef) }) : ''}`); }
           else if (i === 0) { const xt = vor.cx + (lr ? -58 : 58 + vor.weit); kab += kabelSvg(ef, `M${vor.cx + (lr ? -1 : 1) * SY / 2} ${vor.cy}H${xt}V${cy}H${xin}`, `${lab(ef, xt + (lr ? -5 : 5), (vor.cy + cy) / 2 - 2, lr ? 'end' : 'start')}${komm ? tx(xt + (lr ? -5 : 5), (vor.cy + cy) / 2 + 16, komm, { g: 7, a: lr ? 'end' : 'start', f: farbeVon(ef) }) : ''}`); }
           else kab += kabelSvg(ef, `M${vor.cx + s * SY / 2} ${cy}H${xin}`, `${zeig ? kabelLabel(ef, (vor.cx + cx) / 2, cy + 11) : ''}${KZ.map((zl, zi) => tx((vor.cx + cx) / 2, cy - 5 - (KZ.length - 1 - zi) * 8, zl, { g: 7, a: 'middle', f: farbeVon(ef) })).join('')}`);
-          vor = { cx, cy, s, id, weit: (k.ports || []).some(pt => pt.art === 'aus') ? 20 : 0 }; vorK = ef; gi++; });
-        if (ri === 0) { ger += `<g class="ringname" data-ring="${esc(r.id)}"><title>Ring ${esc(r.nr ?? '')}: Zentrale und Nummer ändern</title>${tx(ZR + 8, cy + 17, rname, { g: 11.5, w: 1 })}</g>`; if (r.sicher === false && t.erster) ger += tx(ZR + 8, cy + 29, 'Adressreihenfolge', { g: 7, f: '#b26a00' }) + tx(ZR + 8, cy + 37, 'gilt als Topologie', { g: 7, f: '#b26a00' }); }
+          vor = { cx, cy, s, id, fest, weit: (k.ports || []).some(pt => pt.art === 'aus') ? 20 : 0 }; vorK = ef; gi++; });
+        if (ri === 0) { ger += `<g class="ringname" data-ring="${esc(r.id)}"><title>Ring ${esc(r.nr ?? '')}: Zentrale und Nummer ändern</title>${tx(ZR + 8, cyR + 17, rname, { g: 11.5, w: 1 })}</g>`; if (r.sicher === false && t.erster) ger += tx(ZR + 8, cyR + 29, 'Adressreihenfolge', { g: 7, f: '#b26a00' }) + tx(ZR + 8, cyR + 37, 'gilt als Topologie', { g: 7, f: '#b26a00' }); }
       });
       const lz = t.reihen.at(-1), ende = vor && vor.id === alle.at(-1), rk = rueck.get(r.id);
-      if (vor && t.letzter && ende && rk) { const yb = lz.y + lz.h - 18, xo = vor.cx + vor.s * (SY / 2 + 26) + (vor.s > 0 ? 2.2 * vor.weit : 0); kab += kabelSvg(rk, `M${vor.cx + vor.s * SY / 2} ${vor.cy}H${xo}V${yb}H${ZR}`, tx(ZR + 8, yb - 5, kurz([ZEIG.has(rk.id) ? rk.kabel : '', rk.text].filter(Boolean).join(' · '), 60), { g: 7.5, f: farbeVon(rk) })); }
+      if (vor && t.letzter && ende && rk) { const yb = vor.fest ? Math.min(UNTEN - 8, Math.max(lz.y + lz.h - 18, vor.cy + 40)) : lz.y + lz.h - 18, xo = vor.cx + vor.s * (SY / 2 + 26) + (vor.s > 0 ? 2.2 * vor.weit : 0); kab += kabelSvg(rk, `M${vor.cx + vor.s * SY / 2} ${vor.cy}H${xo}V${yb}H${ZR}`, tx(ZR + 8, yb - 5, kurz([ZEIG.has(rk.id) ? rk.kabel : '', rk.text].filter(Boolean).join(' · '), 60), { g: 7.5, f: farbeVon(rk) })); }
       else if (vor && !t.letzter) { const xo = vor.cx + vor.s * (SY / 2 + 40); kab += `<g class="weiter" color="#111"><path d="M${vor.cx + vor.s * SY / 2} ${vor.cy}H${xo}" stroke="#111" stroke-width="1.6" fill="none"/>${pfeil(xo, vor.cy, vor.s > 0 ? 'r' : 'l')}${tx(xo, vor.cy + 16, `Blatt-Nr. ${bi + 2 + bild._ab}`, { g: 8.5, a: vor.s > 0 ? 'end' : 'start' })}</g>`; }
     }
     const R = [...new Set(bl.teile.map(t => t.r))], namen = R.map(r => r.nr != null ? String(r.nr) : String(r.id).split('|')[1] ?? '');
