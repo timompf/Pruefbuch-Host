@@ -101,7 +101,8 @@ const d2 = { ...daten, auftrag: [...daten.auftrag, { id: 'u9', nummer: 'A-9', ti
 const r2 = M.meineDaten({ ...eing, daten: d2, auftragFertig: a => a.status === 'Erledigt' || a.status === 'Abgeschlossen' });
 const alle2 = JSON.stringify([r2.auftraege, r2.dringend, r2.vorgaenge.filter(v => v.art === 'auftrag')]);
 t(!alle2.includes('"u9"') && !alle2.includes('"u4"'), 'auftragFertig-Parameter: Erledigt erscheint nirgends', alle2);
-t(JSON.stringify(M.meineDaten(eing).auftraege.map(a => a.id)) === JSON.stringify(M.meineDaten({ ...eing, daten: d2 }).auftraege.map(a => a.id).filter(i => i !== 'u9' && i !== 'u11')) || M.meineDaten({ ...eing, daten: d2 }).auftraege.some(a => a.id === 'u9'), 'Standard ohne Parameter: „Erledigt“ bleibt offen');
+t(M.meineDaten({ ...eing, daten: d2 }).auftraege.some(a => a.id === 'u9'), 'Standard ohne Parameter: „Erledigt“ bleibt offen (erscheint)');
+t(JSON.stringify(M.meineDaten(eing).auftraege.map(a => a.id)) === JSON.stringify(M.meineDaten({ ...eing, daten: d2 }).auftraege.map(a => a.id).filter(i => i !== 'u9' && i !== 'u11')), 'Standard ohne Parameter: übrige Aufträge unverändert (ohne u9, u11)');
 t(!r2.auftraege.some(a => a.id === 'u10') && !r2.dringend.some(x => x.id === 'u10') && !r2.vorgaenge.some(v => v.art === 'auftrag' && v.id === 'u10'), 'Intern: nicht in Aufträge, Dringend, Auftrags-Vorgängen');
 t(r2.vorgaenge.some(v => v.art === 'einsatz' && v.id === 'e9'), 'Intern: Einsatz bleibt Vorgang');
 t(r2.auftraege.some(a => a.id === 'u11') && r2.vorgaenge.some(v => v.art === 'auftrag' && v.id === 'u11'), 'Abgeschlossene eigene Phase macht fremden offenen Auftrag zu meinem (gewollt)');

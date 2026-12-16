@@ -7,6 +7,7 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ### Korrekturen vom 15.12.2026 (Branch `fix/offene-punkte-15-12`)
 - **Meldegruppen, Zähler der Auswahl (P1.1):** „n Gruppe(n) gewählt“ hat eine feste Breite (`20ch`, Ziffern tabellarisch); „Auswahl aufheben“ wandert beim Wählen nicht mehr (`web/app.css`, Test `tests/browser_liste1412.py`).
+- **Zeiten vor Ort und Mein Bereich, Kleinigkeiten (P1.9):** gebuchte Stunden eines Tages zählen je Techniker einmal, weitere Zeilen zeigen „↑“ (`web/js/vorort.js`, `vorortui.js`); „Eintrag löschen“ im Dialog ✎ mit Rückfrage; ohne geladenen Auftrag erscheint „Auftrag noch nicht geladen – bitte abgleichen“ statt Zeiten auf zwei Datensätze zu verteilen; der Abschluss einer eigenständigen Prüfung schließt auch offene Einträge anderer Techniker (`web/js/pruefung.js`); Auftragsliste zeigt die Marke „dringend“ und die Frist (`web/js/app.js`); Suche in „Mein Bereich“ mit 200 ms Verzögerung (`web/js/meinbereich.js`).
 
 ## Version 1.14.0 – Liste vom 14.12.2026
 
