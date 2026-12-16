@@ -212,6 +212,31 @@ try:
     pruefe(F2 not in [f["id"] for f in req(HOST, "/api/dateien?anlage=a1", None, A)[1]["liste"]], "… ist auch am Server gelöscht")
     pruefe([f for f in req(GER, "/api/dateien?anlage=a1", None, T)[1]["liste"] if f["id"] == F1][0]["meta"].get("titel") == "Lageplan EG", "Angaben einer Datei vom Server übernommen")
 
+    # ---------------------------------------------------------------- P1.2: Änderung ohne Verbindung an einem inzwischen am Server gelöschten Datensatz
+    # belebt ihn nicht wieder (hub_aus ohne Kennzeichen): der Server lehnt ab und hebt die Felder als Konflikt auf; das Gerät übernimmt „gelöscht“.
+    sync(GER, T, {"id": "m5", "art": "mangel", "basis": 0, "felder": {"anlage": "a1", "text": "vor dem Löschen", "status": "offen"}})
+    warte(lambda: hol(HOST, A, "m5").get("d", {}).get("text") == "vor dem Löschen" and req(GER, "/geraet/status")[1]["offen"] == 0, "Mangel m5 vom Gerät am Server")
+    stopp("host")
+    sync(GER, T, {"id": "m5", "art": "mangel", "basis": hol(GER, T, "m5")["v"], "felder": {"text": "ohne Netz geändert"}})
+    hdb = sqlite3.connect(os.path.join(tmp, "daten", "servicebuch.db"), timeout=30)       # „Administrator löscht m5 am Server“, während das Gerät keine Verbindung hat
+    seq = int(hdb.execute("SELECT v FROM meta WHERE k='seq'").fetchone()[0]) + 1
+    hdb.execute("UPDATE meta SET v=? WHERE k='seq'", (str(seq),))
+    hdb.execute("UPDATE daten SET weg=1, v=?, von='Ada Admin', zeit='2026-12-15T10:00:00' WHERE id='m5'", (seq,)); hdb.commit(); hdb.close()
+    abgelehnt = req(GER, "/geraet/status")[1]["abgelehnt"]
+    start("host")
+    s, x = req(HOST, "/api/anmelden", {"login": "admin", "passwort": "geheim123"}); A = x["token"]
+    warte(lambda: req(GER, "/geraet/status")[1]["offen"] == 0 and req(GER, "/geraet/status")[1]["abgelehnt"] > abgelehnt, "Gerät: Änderung an gelöschtem Mangel vom Server nicht übernommen", 90)
+    st = req(GER, "/geraet/status")[1]
+    pruefe("Dieser Eintrag wurde inzwischen gelöscht (am 15.12.2026 von Ada Admin)" in st["hinweis"], "Gerät: Hinweis nennt die Löschung", st["hinweis"])
+    hdb = sqlite3.connect(os.path.join(tmp, "daten", "servicebuch.db"), timeout=30)
+    pruefe(hdb.execute("SELECT weg FROM daten WHERE id='m5'").fetchone()[0] == 1, "Server: m5 bleibt gelöscht")
+    pruefe(hdb.execute("SELECT COUNT(*) FROM konflikte WHERE datensatz='m5' AND feld='text' AND verworfen=?", (json.dumps("ohne Netz geändert", ensure_ascii=False),)).fetchone()[0] == 1, "Server: Fassung des Geräts als Konflikt aufgehoben")
+    hdb.close()
+    pruefe(hol(GER, T, "m5").get("weg") is True, "Gerät: m5 ist danach auch dort gelöscht", hol(GER, T, "m5"))
+    pruefe(con.execute("SELECT COUNT(*) FROM g_hub_aus WHERE id='m5'").fetchone()[0] == 0, "Gerät: nichts mehr vorgemerkt")
+    s, x = req(GER, "/api/sync", {"aenderungen": [{"id": "m5", "art": "mangel", "basis": 0, "felder": {"text": "zurück"}, "wiederherstellen": True}]}, T)
+    pruefe(s == 200 and x["fehler"] and x["fehler"][0]["code"] == 403, "Gerät: Techniker darf nicht wiederherstellen (schon am Gerät abgelehnt)", x)
+
     # ---------------------------------------------------------------- Kennung einer nicht geladenen Anlage, Umfang, Bereinigen
     s, st = req(GER, "/api/geraet/umfang", {"umfang": "zugewiesen"}, T); pruefe(s == 200 and st["umfang"] == "zugewiesen", "Umfang: nur eigene Anlagen", st)
     pruefe(hol(GER, T, "a2").get("fehlt") and hol(GER, T, "a1")["d"]["name"] == "BMZ Halle", "fremde Anlage ist vom Gerät entfernt, eigene bleibt")
@@ -363,6 +388,16 @@ try:
     pruefe(antw.startswith(b"HTTP/1.") and b"BMA Servicebuch" in antw and btbruecke.ZUSTAND["verbindungen"] == 1, "Brücke: Anfrage kommt beim Server an, Antwort zurück", antw[:60])
     s, x = req(HOST, "/api/kopplung/bluetooth", None, A); pruefe(s == 200 and "moeglich" in x and not x["an"] and x["kanal"] == 22, "Bluetooth-Abgleich am Server: Status", x)
     s, x = req(HOST, "/api/kopplung/bluetooth", None, T_HOST); pruefe(s == 403, "… schaltet nur der Administrator")
+
+    # ---------------------------------------------------------------- P1.2: Kennzeichen „wiederherstellen“ geht über ein gekoppeltes Gerät an den Server
+    s, x = req(HOST, "/api/benutzer", None, A); PAULA = [b for b in x["liste"] if b["login"] == "paula"][0]["id"]
+    s, x = req(HOST, "/api/kopplung", {"benutzer": PAULA}, A); CODE = x["code"]
+    s, x = req(GER, "/geraet/koppeln", {"adresse": HOST, "code": CODE, "name": "Tablet Paula"}); pruefe(s == 200, "Gerät an Paula (Projektleiterin) gekoppelt", x)
+    s, x = req(GER, "/api/anmelden", {"login": "paula", "passwort": "paulageheim1"}); TP = x["token"]; jetzt(TP)
+    s, x = req(GER, "/api/sync", {"aenderungen": [{"id": "m5", "art": "mangel", "basis": 0, "felder": {"text": "wiederhergestellt"}, "wiederherstellen": True}]}, TP)
+    pruefe(s == 200 and not x["fehler"], "Paula stellt m5 am Gerät wieder her", x)
+    warte(lambda: hol(HOST, A, "m5").get("weg") is False and hol(HOST, A, "m5")["d"]["text"] == "wiederhergestellt", "Server: m5 über das Gerät wiederhergestellt", 60)
+    s, x = req(GER, "/api/geraet/leeren", {}, TP); pruefe(s == 200, "Gerät leeren", x)
 
     # ---------------------------------------------------------------- eigenständig nutzen, später koppeln
     s, x = req(GER, "/api/einrichten", {"login": "lokal", "name": "Lena Lokal", "passwort": "lokal12345"}); TL = x["token"]; pruefe(s == 200, "Gerät ohne Server einrichten")

@@ -53,6 +53,8 @@ jobs:
       - name: Pakete (Chrome ist auf dem Runner unter /usr/bin/google-chrome vorhanden)
         run: python -m pip install --quiet cryptography playwright openpyxl
       - name: Browsertests
+        # TEST_ZEIT: Wartezeit der Browsertests in ms (tests/helfer/browser.py; lokal 10000)
+        env: { TEST_ZEIT: 20000 }
         run: PARALLEL=2 bash tests/alle.sh --nur-browser
       - name: Protokolle
         if: failure()

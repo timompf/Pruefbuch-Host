@@ -10,30 +10,44 @@ import { symbolListe } from './symbolwahl.js';
 import { ringDaten } from './dokumenteditor.js';
 import { entwurfMitBestand, entwurfAusAnlage, holeInUmbau } from './entwurf.js';
 
-const feldName = BS.tnFeld;
-/** Teilnehmer aus einem Import je Ring in die IBN schreiben */
+/** Teilnehmer aus einem Import je Ring in die IBN schreiben (Feldnamen über BS.tnFelder – bei Kollision mit Zusatz _2, _3; P1.11: vorhandene Ringe
+ *  behalten ihr Feld). Danach Verweise Netzteil → Modul anpassen, die sich nicht mehr auflösen (genau ein Modul gleicher Adresse in derselben Zentrale). */
 export function teilnehmerSpeichern(pid, T) {
-  const R = BS.ringlisteBilden(T || []), neu = {}, p = hol(pid);
-  for (const [k, L] of Object.entries(R)) { const [z, r] = k.split('|'); neu[feldName(z, r)] = L; }
+  const p = hol(pid), neu = BS.ringeZuFeldern(T || [], teilnehmerVon(p));
   const vorh = {}; for (const f of Object.keys(neu)) if (Array.isArray(p[f])) vorh[f] = p[f];
   const { schreiben, behalten } = BS.ringeAbgleichen(vorh, neu, new Set(Object.keys(p.tnHand || {}).filter(f => p.tnHand[f])));
-  if (Object.keys(schreiben).length) speichere('pruefung', pid, schreiben);
+  if (Object.keys(schreiben).length) { speichere('pruefung', pid, schreiben); modulVerweiseAnpassen(pid); }
   return behalten;
 }
 export const teilnehmerVon = p => Object.entries(p || {}).filter(([k, v]) => k.startsWith('tn_') && Array.isArray(v)).sort(([a], [b]) => a.localeCompare(b, 'de', { numeric: true })).map(([k, v]) => ({ feld: k, liste: v }));
+/** P1.11 (Spec P1.6.4): Verweise der Netzteile im Entwurf (el_netz_<id>, je Feld) still anpassen, wenn es genau ein passendes Modul gibt.
+ *  Der Bestand (a.netz) bleibt während der IBN gesperrt (Review P1.11): offene Verweise dort zeigt die Ringliste, zugeordnet wird in der Anlagentechnik. */
+export function modulVerweiseAnpassen(pid) {
+  const p = hol(pid), T = BS.tnMitFeld(teilnehmerVon(p)); if (!p || !T.length) return 0;
+  const el = {}; for (const [k, v] of Object.entries(p)) if (k.startsWith('el_netz_') && v && !v.weg) { const r = BS.modulVerweisNeu(v, T); if (r?.modul) el[k] = { ...v, modul: r.modul }; }
+  if (Object.keys(el).length) speichere('pruefung', pid, el);
+  return Object.keys(el).length;
+}
 
 // ---------------------------------------------------------------- Ringliste (im Reiter „Anlage“ der IBN)
 const RL = { sub: true };
 let PID = '';
 /** Netzteile (Bestand der Anlage und Entwurf der Inbetriebnahme) mit Verweis auf ein Modul: Menge der Verweise '<Feld>#<Adresse>' */
 const modulNetze = p => new Set([...(hol(p.anlage)?.netz || []), ...Object.entries(p || {}).filter(([k, v]) => k.startsWith('el_netz_') && v && !v.weg).map(([, v]) => v)].map(n => n.modul).filter(Boolean));
-const MODUL_ROLLEN = ['modul', 'steuerung'];
+const MODUL_ROLLEN = BS.MODUL_ROLLEN;
+/** Netzteile mit Verweis auf ein Modul, das es in der Ringliste nicht (mehr eindeutig) gibt → [{ quelle: 'el'|'anlage', id, n, auswahl }] (P1.11) */
+const offeneVerweise = (p, T) => [...(hol(p.anlage)?.netz || []).map(n => ['anlage', n]), ...Object.entries(p || {}).filter(([k, v]) => k.startsWith('el_netz_') && v && !v.weg).map(([k, v]) => ['el', { ...v, id: v.id || k.slice(8) }])]
+  .map(([quelle, n]) => { const r = n?.modul && (quelle === 'anlage' ? BS.modulOffen(n, T) : BS.modulVerweisNeu(n, T)); return r?.hinweis ? { quelle, id: String(n.id || ''), n, auswahl: r.auswahl } : null; }).filter(x => x && x.id);   // Bestand: auch eindeutige Fälle nur als Hinweis
 /** Netzteile zum Bild: Bestand der Anlage plus Entwurf der Inbetriebnahme des Dokuments */
 const netzVon = d => { const a = hol(d.anlage), p = d.pruefung ? hol(d.pruefung) : null; return [...(a?.netz || []), ...Object.entries(p || {}).filter(([k, v]) => k.startsWith('el_netz_') && v && !v.weg).map(([, v]) => v)]; };
 export function ringlisteBlock(el, p) {
   PID = p.id; const R = teilnehmerVon(p); if (!R.length) return;
-  const NM = modulNetze(p);
-  el.insertAdjacentHTML('beforeend', `<div class="karte" id="ringliste"><div class="titelzeile"><h3>Ringliste <small class="mut">für das Blockschaltbild</small></h3><label class="check"><input type="checkbox" data-c="rlSub" ${RL.sub ? 'checked' : ''}> Sub-Adressen vorschlagen</label></div>
+  const NM = modulNetze(p), T = BS.tnMitFeld(R), FELD = BS.tnFelder(T);
+  // P1.11: Netzteile, deren Modul nach einem Import nicht mehr (eindeutig) gefunden wird – Hinweis mit Auswahl der Module
+  const was = r => { const i = r.indexOf('#'), f = r.slice(0, i), ad = r.slice(i + 1), k = [...FELD].find(([, v]) => v === f)?.[0] || '|', j = k.indexOf('|'); return `Zentrale ${k.slice(0, j)} · Ring ${k.slice(j + 1)} · Adresse ${ad}`; };
+  const OV = offeneVerweise(p, T);
+  const ov = OV.length ? `<div id="rl-verweise">${OV.map(x => `<p class="hinweis" data-verweis="${esc(x.id)}">⚠ Modul nicht gefunden – bitte neu zuordnen: Netzteil „${esc(x.n.ort || 'Netzteil')}“ (bisher Modul ${esc(BS.modulAdresse(x.n.modul))})${x.quelle === 'anlage' ? ' <small class="mut">– im Bestand der Anlage: in der Anlagentechnik unter „Netzteile und Akkus“ zuordnen</small>' : F.darf(1) ? ` <select data-c="rlModul" data-quelle="${esc(x.quelle)}" data-id="${esc(x.id)}" aria-label="Modul für Netzteil ${esc(x.n.ort || '')} wählen"><option value="">Modul wählen …</option>${x.auswahl.map(r => `<option value="${esc(r)}">${esc(was(r))}</option>`).join('')}</select>` : ''}</p>`).join('')}</div>` : '';
+  el.insertAdjacentHTML('beforeend', `<div class="karte" id="ringliste"><div class="titelzeile"><h3>Ringliste <small class="mut">für das Blockschaltbild</small></h3><label class="check"><input type="checkbox" data-c="rlSub" ${RL.sub ? 'checked' : ''}> Sub-Adressen vorschlagen</label></div>${ov}
     ${R.map(({ feld, liste: L }) => { const sv = RL.sub ? BS.subAdressVorschlaege(L) : [], sicher = L.every(t => t.topologieSicher);
       return `<details class="block" data-feld="${esc(feld)}"><summary>Zentrale ${esc(L[0]?.zentrale)} · Ring ${esc(L[0]?.ring)} – ${L.length} Teilnehmer${sicher ? '' : ' <span class="marke gelb">Adressreihenfolge gilt als Topologie</span>'}</summary>
       ${sv.length ? `<p class="hinweis">Vorschlag: ${sv.map(x => `${esc(L[x.melder].adresse)} + ${esc(L[x.signalgeber].adresse)} <button class="b mini" data-a="rlStapeln" data-feld="${esc(feld)}" data-a1="${x.melder}" data-b="${x.signalgeber}">stapeln</button>`).join(' · ')}</p>` : ''}
@@ -42,6 +56,11 @@ export function ringlisteBlock(el, p) {
 }
 const rlSetzen = (feld, f) => { const p = hol(PID), L = p[feld]; speichere('pruefung', PID, { [feld]: f(L), tnHand: { ...(p.tnHand || {}), [feld]: true } }); UI.neuZeichnen(); };   // von Hand bearbeitet: ein erneuter Import ersetzt den Ring nicht
 A.rlSub = el => { RL.sub = el.checked; UI.neuZeichnen(); };
+/** Modul für ein Netzteil des Entwurfs (el_netz_<id>) mit nicht mehr auflösbarem Verweis wählen (P1.11); der Bestand bleibt in der IBN gesperrt */
+A.rlModul = el => {
+  const r = el.value, k = `el_netz_${el.dataset.id}`, p = hol(PID); if (!r || !p?.[k] || el.dataset.quelle !== 'el' || !F.darf(1)) return;
+  speichere('pruefung', PID, { [k]: { ...p[k], modul: r } }); UI.neuZeichnen();
+};
 A.rlVerschiebe = el => rlSetzen(el.dataset.feld, L => BS.verschiebe(L, +el.dataset.i, +el.dataset.i + +el.dataset.d));
 A.rlStapeln = el => rlSetzen(el.dataset.feld, L => BS.stapeln(L, +el.dataset.a1, +el.dataset.b));
 A.rlEntstapeln = el => rlSetzen(el.dataset.feld, L => BS.entstapeln(L, +el.dataset.i));
@@ -52,12 +71,13 @@ const blattOpt = d => ({ kopf: d.kopf || {}, datum: d.zeit ? de(String(d.zeit).s
 /** Dokumentblöcke: je Blatt eine Seite, für A4 hoch um 90° gedreht (das Schriftfeld ersetzt die Kopfdaten-Tabelle) */
 export function bsbBloecke(bild, d = {}) { return BS.bsbSeiten(bild, { ...blattOpt(d), hoch: true }).map(svg => ({ art: 'svg', blatt: true, svg })); }
 export function bsbErzeugen(a, p, kopf, art = 'anlage', o = {}) {
-  const T = o.teilnehmer || teilnehmerVon(p).flatMap(x => x.liste);   // Rückmeldung 13.12.2026: auch aus dem Import an der Anlage oder aus den Meldegruppen
+  const T = o.teilnehmer || BS.tnMitFeld(teilnehmerVon(p));   // _feld: Ringe heißen wie in der Ringliste (P1.11). Rückmeldung 13.12.2026: auch aus dem Import an der Anlage oder aus den Meldegruppen
   // Liste 12.12.2026: 'zentrale' = Zentrale/Peripherie, 'ringe' = Ringe (zwei Dokumente); 'anlage' = beides in einem (bis 1.11.0).
   // Netzwerk und Bedienteile beginnen ohne Angaben mit einem Startbild und werden im Editor aufgebaut.
   const zName = [a?.hersteller, a?.modell].filter(Boolean).join(' ');
   let bild = art === 'netzwerk' ? (o.zentralen ? BS.netzwerkBild(o.zentralen, o.links || []) : BS.netzwerkStart(zName)) : art === 'bedienteile' ? (o.bus ? BS.bedienteileBild(o) : BS.bedienteileStart()) : BS.bildAusAnlage(a, T, o);
-  if (art === 'zentrale') bild = BS.bildTeil(bild, 'allgemein'); else if (art === 'ringe') { bild = BS.bildTeil(bild, 'ringe'); delete bild.hinweise; }   // Hinweis zur Feuerwehrperipherie gehört nicht zu den Ringen
+  if (art === 'zentrale') bild = BS.bildTeil(bild, 'allgemein'); else if (art === 'ringe') bild = BS.bildTeil(bild, 'ringe');
+  delete bild.hinweise;   // Liste vom 15.12.2026 (P1.5, D4): Hinweise nicht im gespeicherten Bild – der Editor bildet sie selbst (hinweiseVon)
   if (['anlage', 'zentrale', 'ringe'].includes(art)) {                                               // Symbol der Melder aus dem Entwurf bzw. den Meldegruppen (Meldertyp statt Herstellertyp)
     const G = (p ? entwurfMitBestand(p, a.gruppen) : o.entwurf || entwurfAusAnlage(a.gruppen || [])).gruppen || {}, unbekannt = P.symbolFuer('?');
     for (const k of bild.knoten) { const g = k.mg != null && k.nr != null && G[String(k.mg)], t = g && (g.melder?.[String(k.nr)]?.art || g.art); if (t && P.symbolFuer(t) !== unbekannt) k.symbol = t; }   // Typ des Melders, sonst der Gruppe
@@ -65,8 +85,9 @@ export function bsbErzeugen(a, p, kopf, art = 'anlage', o = {}) {
   const d = { anlage: a.id, pruefung: p?.id || '', art: 'blockschaltbild', titel: bild.titel, kopf, bild, zeit: jetztIso(), von: S.benutzer.name };
   return speichere('dokument', null, { ...d, bloecke: bsbBloecke(bild, d) });
 }
-/** Hinweise am Bild (Liste vom 14.12.2026: „Keine Feuerwehrperipherie erfasst“); entfällt, sobald im Editor ein Gerät neben der Zentrale ergänzt wurde */
-const hinweiseVon = (bild, nurRinge) => nurRinge ? [] : (bild.hinweise || []).filter(h => h !== BS.KEINE_FWP || !bild.knoten.some(k => !k.ring && !['zentrale', 'versorgung'].includes(k.rolle)));
+/** Hinweise am Bild (Liste vom 14.12.2026: „Keine Feuerwehrperipherie erfasst“); entfällt, sobald im Editor ein Gerät neben der Zentrale ergänzt wurde.
+ *  Seit P1.10 nicht mehr gespeichert, sondern aus dem Bild bestimmt: Bild der Zentrale/Peripherie (nicht Ringe, Netzwerk, Bedienteile) ohne Gerät neben Zentrale und Versorgung. */
+const hinweiseVon = (bild, nurRinge) => nurRinge || bild.art || bild.teil === 'ringe' || bild.knoten.some(k => !k.ring && !['zentrale', 'versorgung'].includes(k.rolle)) ? [] : [BS.KEINE_FWP];
 let DID = '', ROLL = null, ZOOMB = 1;
 /** Bild des Dokuments; Bilder im alten Aufbau werden beim Anzeigen und vor jeder Änderung umgestellt (je Zentrale ein Knoten) */
 const bildVon = d => BS.bildUmstellen(d.bild);
@@ -92,7 +113,7 @@ export function bsbEditor(el, d, ed, logo = '') {
   for (const l of $$('.bsb-tnliste', el)) l.addEventListener('toggle', () => { const war = TN_OFFEN.has(l.dataset.ring); if (l.open) TN_OFFEN.add(l.dataset.ring); else TN_OFFEN.delete(l.dataset.ring); if (l.open && !war) { const f = $('#bsb-svg'); if (f) ROLL = { did: DID, top: f.scrollTop, left: f.scrollLeft }; UI.neuZeichnen(); } });   // die Tabelle entsteht erst beim Aufklappen
   hervorheben();
   if (!ed) return;
-  fl.addEventListener('click', e => { const k = e.target.closest('.kante'), g = e.target.closest('.geraet'), z = e.target.closest('.zentrale, .zentrale-ports'), r = e.target.closest('.ringname'); if (k) kanteDialog(k.dataset.id); else if (g) geraetDialog(g.dataset.id); else if (r) ringDialog(r.dataset.ring); else if (z) zentraleDialog(z.dataset.id); });
+  fl.addEventListener('click', e => { const nk = e.target.closest('.netzkante'); if (nk) return kanteDialog(nk.dataset.kante); const k = e.target.closest('.kante'), g = e.target.closest('.geraet'), z = e.target.closest('.zentrale, .zentrale-ports'), r = e.target.closest('.ringname'); if (k) kanteDialog(k.dataset.id); else if (g) geraetDialog(g.dataset.id); else if (r) ringDialog(r.dataset.ring); else if (z) zentraleDialog(z.dataset.id); });
   fl.addEventListener('wheel', e => { if (!e.ctrlKey) return; e.preventDefault(); zoomen(e.deltaY < 0 ? 1 : -1); }, { passive: false });
 }
 // ---------- Liste 13.12.2026 (C3): Teilnehmerliste je Ring – jede Zeile lässt sich direkt bearbeiten, Liste und Zeichnung zeigen denselben Stand
@@ -163,12 +184,14 @@ const linieJetzt = BS.linieVon;
 async function kanteDialog(id) {
   const d = hol(DID), k = bildVon(d).kanten.find(x => x.id === id); if (!k) return;
   const ring = k.ring && bildVon(d).ringe.find(r => r.id === k.ring), n = BS.kabelZahl(bildVon(d), id), enden = bildVon(d).knoten.filter(q => !q.ring).map(q => [q.id, nameVon(q)]), kn = i => { const x = bildVon(d).knoten.find(y => y.id === i); return x ? nameVon(x) : i; };
-  const pruefen = dl => { const v = lesen(dl); if (!ring) { pflicht(dl); if (v.von !== k.von || v.nach !== k.nach) BS.kabelFuehren(bildVon(d), id, v.von, v.nach); } return v; };
-  const x = await dialog(ring ? `Ringleitung ${ring.nr != null ? 'Ring ' + ring.nr : ring.name || ''}` : `Kabel ${kn(k.von)} – ${kn(k.nach)}${n > 1 ? ` (eines von ${n})` : ''}`, `<div class="raster">${felder([['kabel', 'Kabeltyp', 'auswahl', { werte: kabelWerte() }],
+  // Liste vom 15.12.2026 (P1.5, E5): Kante Netzteil → Modul (Ringteilnehmer) – Kabel, Linie, Farbe, Kommentar; Enden stehen fest
+  const netzModul = !ring && bildVon(d).knoten.some(q => q.id === k.von && q.netzAn === k.nach), fest = !!ring || netzModul;
+  const pruefen = dl => { const v = lesen(dl); if (!fest) { pflicht(dl); if (v.von !== k.von || v.nach !== k.nach) BS.kabelFuehren(bildVon(d), id, v.von, v.nach); } return v; };
+  const x = await dialog(ring ? `Ringleitung ${ring.nr != null ? 'Ring ' + ring.nr : ring.name || ''}` : netzModul ? `Kabel Netzteil ${kn(k.von)} – Modul ${kn(k.nach)}` : `Kabel ${kn(k.von)} – ${kn(k.nach)}${n > 1 ? ` (eines von ${n})` : ''}`, `<div class="raster">${felder([['kabel', 'Kabeltyp', 'auswahl', { werte: kabelWerte() }],
     ['linie', 'Linie', 'wahl', { werte: Object.entries(BS.LINIEN) }], ['farbe', 'Farbe', 'wahl', { werte: Object.entries(BS.FARBEN).map(([f, v]) => [f || 'schwarz', v[0]]) }], ['text', 'Kommentar', 'text', { max: 60 }],
-    ...(ring ? [['ring', 'Kabeltyp, Linie und Farbe für alle Verbindungen dieses Rings übernehmen', 'check', { breit: true }]] : [['von', 'Kabel von', 'wahl', { werte: enden, pflicht: true }], ['nach', 'Kabel nach', 'wahl', { werte: enden, pflicht: true }]])], { von: k.von, nach: k.nach, kabel: k.kabel || '', linie: linieJetzt(k), farbe: k.farbe || 'schwarz', text: k.text || '' }, 'bk-')}</div>
+    ...(ring ? [['ring', 'Kabeltyp, Linie und Farbe für alle Verbindungen dieses Rings übernehmen', 'check', { breit: true }]] : netzModul ? [] : [['von', 'Kabel von', 'wahl', { werte: enden, pflicht: true }], ['nach', 'Kabel nach', 'wahl', { werte: enden, pflicht: true }]])], { von: k.von, nach: k.nach, kabel: k.kabel || '', linie: linieJetzt(k), farbe: k.farbe || 'schwarz', text: k.text || '' }, 'bk-')}</div>
     <p class="knopfreihe"><button type="button" class="b klein" data-bk="e30">E30 (rot, durchgehend)</button><button type="button" class="b klein" data-bk="std">Standard (schwarz, ${ring ? 'gestrichelt' : 'durchgehend'})</button></p>`, {
-    knoepfe: `${ring ? '' : `<button type="button" class="b" value="mehr" data-bk="mehr" title="Weiteres Kabel zwischen diesen beiden Komponenten; die Angaben oben werden vorher gespeichert">＋ weiteres Kabel</button>${BS.kabelEntfernbar(bildVon(d), id) ? '<button class="b gefahr" value="weniger">Kabel entfernen</button>' : ''}`}<button type="button" class="b" data-zu>Abbrechen</button><button class="b primaer" value="ok">Speichern</button>`,
+    knoepfe: `${fest ? '' : `<button type="button" class="b" value="mehr" data-bk="mehr" title="Weiteres Kabel zwischen diesen beiden Komponenten; die Angaben oben werden vorher gespeichert">＋ weiteres Kabel</button>${BS.kabelEntfernbar(bildVon(d), id) ? '<button class="b gefahr" value="weniger">Kabel entfernen</button>' : ''}`}<button type="button" class="b" data-zu>Abbrechen</button><button class="b primaer" value="ok">Speichern</button>`,
     beiOk: dl => pruefen(dl) }, dl => dl.addEventListener('click', e => { const b = e.target.closest('[data-bk]'); if (!b) return;
       if (b.dataset.bk === 'mehr') { try { dl._fertig({ ...pruefen(dl), _mehr: true }); } catch (f) { $('.fehler', dl).textContent = f.message || String(f); } return; }
       const v = b.dataset.bk === 'e30' ? { ...BS.E30 } : { kabel: ring ? BS.KABEL.ring : $('#bk-kabel', dl).value, farbe: 'schwarz', linie: ring ? 'gestrichelt' : 'durchgehend' };
@@ -176,7 +199,7 @@ async function kanteDialog(id) {
   if (x === 'weniger') { bildSetzen(BS.kabelWeg(bildVon(d), id)); return; }
   if (!x) return;
   const p = { kabel: x.kabel || '', linie: BS.LINIEN[x.linie] ? x.linie : linieJetzt(k), farbe: x.farbe === 'schwarz' || !BS.FARBEN[x.farbe] ? '' : x.farbe };
-  const basis = x.ring && k.ring ? BS.ringKabelSetzen(bildVon(d), k.ring, p) : !k.ring && (x.von !== k.von || x.nach !== k.nach) ? BS.kabelFuehren(bildVon(d), id, x.von, x.nach) : bildVon(d);
+  const basis = x.ring && k.ring ? BS.ringKabelSetzen(bildVon(d), k.ring, p) : !fest && (x.von !== k.von || x.nach !== k.nach) ? BS.kabelFuehren(bildVon(d), id, x.von, x.nach) : bildVon(d);
   const neu = BS.kanteSetzen(basis, id, { ...p, text: x.text || '' });
   if (x._mehr) { bildSetzen(BS.kabelHinzu(neu, id)); toast('Angaben gespeichert, weiteres Kabel hinzugefügt – zum Bearbeiten antippen.'); return; }
   bildSetzen(neu);

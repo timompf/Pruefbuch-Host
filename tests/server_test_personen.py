@@ -107,6 +107,65 @@ try:
     st, x = req(U.host, "/api/sync?seit=0&umfang=zugewiesen", None, U.tok["paula"])
     ids = {e["id"] for e in x["eintraege"] if not e.get("weg") and e.get("art") == "anlage"}
     pruefe("a8" in ids and "a4" not in ids, "Gerät umfang=zugewiesen (Projektleiter): eigener Alias ja, fremder nein", ids)
+
+    # P1.7 (Entwurf 15.12.2026, P1.4): zwei Konten mit gleichem Namensschlüssel sehen nicht gegenseitig ihre Anlagen
+    def konto(login, name):
+        s, x = req(U.host, "/api/benutzer", {"login": login, "name": name, "rolle": "Techniker", "passwort": "start12345"}, U.A)
+        assert s == 200, (s, x)
+        req(U.host, "/api/benutzer/" + x["id"], {"rechte": {"zugewiesen": True}}, U.A, "PUT")
+        t = req(U.host, "/api/anmelden", {"login": login, "passwort": "start12345"})[1]["token"]
+        return x["id"], req(U.host, "/api/passwort", {"alt": "start12345", "neu": login + "geheim1"}, t)[1]["token"]
+
+    def anlagen(tok):
+        st, x = req(U.host, "/api/sync?seit=0", None, tok)
+        return {e["id"] for e in x["eintraege"] if not e.get("weg") and e.get("art") == "anlage"}
+
+    U.sync(U.host, U.A, {"id": "b1", "art": "anlage", "basis": 0, "felder": {"objekt": "o1", "typ": "bma", "name": "BMZ Jan", "techniker": "Jan Müller"}})
+    jan_id, jan = konto("jan", "Jan Müller")
+    pruefe("b1" in anlagen(jan), "P1.7: einziges Konto „Jan Müller“ sieht seine Anlage", anlagen(jan))
+    mue_id, mue = konto("mue", "Mueller Jan")
+    pruefe("b1" not in anlagen(jan), "P1.7: zweites Konto mit gleichem Schlüssel angelegt → sofort nicht mehr sichtbar für „Jan Müller“", anlagen(jan))
+    pruefe("b1" not in anlagen(mue), "P1.7: „Mueller Jan“ sieht die Anlage von „Jan Müller“ nicht", anlagen(mue))
+    req(U.host, "/api/benutzer/" + mue_id, {"name": "Karl Kraus"}, U.A, "PUT")
+    pruefe("b1" in anlagen(jan), "P1.7: anderes Konto umbenannt → sofort wieder sichtbar", anlagen(jan))
+    req(U.host, "/api/benutzer/" + mue_id, {"name": "Mueller Jan"}, U.A, "PUT")
+    pruefe("b1" not in anlagen(jan), "P1.7: wieder gleich benannt → sofort nicht sichtbar", anlagen(jan))
+    st, x = aend(U.A, U, {"id": "pj1", "art": "person", "basis": 0, "felder": {"name": "Jan Müller", "konto": jan_id}})
+    pruefe(code(st, x) == 200, "P1.7: Person „Jan Müller“ dem Konto jan zugeordnet", (st, x))
+    pruefe("b1" in anlagen(jan), "P1.7: mit zugeordneter Person sieht jan die Anlage", anlagen(jan))
+    pruefe("b1" not in anlagen(mue), "P1.7: mue weiterhin nicht", anlagen(mue))
+    req(U.host, "/api/benutzer/" + jan_id, {"aktiv": False}, U.A, "PUT")
+    pruefe("b1" not in anlagen(mue), "P1.7: Konto jan gesperrt, Person aber jan zugeordnet → mue sieht die Anlage nicht", anlagen(mue))
+    aend(U.A, U, {"id": "pj1", "art": "person", "basis": 999, "weg": True, "felder": {}})
+    pruefe("b1" in anlagen(mue), "P1.7: kein anderes aktives Konto und keine fremde Person → Kontoname zählt", anlagen(mue))
+
+    # Liste 15.12. (P1.5): B1 – Feldprüfung der Person (steht in stamm_pruefen; hier die fehlenden Fälle)
+    st, x = aend(U.A, U, {"id": "pv1", "art": "person", "basis": 0, "felder": {"name": "V", "aliase": "x"}})
+    pruefe(code(st, x) == 400, "P1.5 B1: aliase als Text statt Liste → 400", (st, x))
+    st, x = aend(U.A, U, {"id": "pv2", "art": "person", "basis": 0, "felder": {"name": "V", "konto": "a b"}})
+    pruefe(code(st, x) == 400, "P1.5 B1: konto nicht nach ID_OK → 400", (st, x))
+    # Final B: an einer Person mit Konto ändert nur der Administrator name und zusammengefuehrt
+    aend(U.A, U, {"id": "pk1", "art": "person", "basis": 0, "felder": {"name": "Tom Konto", "konto": U.id["tom"], "aktiv": True, "kuerzel": "TK"}})
+    aend(U.A, U, {"id": "pk2", "art": "person", "basis": 0, "felder": {"name": "Ziel Person"}})
+    st, x = aend(U.tok["paula"], U, {"id": "pk1", "art": "person", "basis": 999, "felder": {"name": "Tom Anders"}})
+    pruefe(code(st, x) == 403, "P1.5: Projektleiter setzt name an Person mit Konto → 403", (st, x))
+    st, x = aend(U.tok["paula"], U, {"id": "pk1", "art": "person", "basis": 999, "felder": {"zusammengefuehrt": "pk2"}})
+    pruefe(code(st, x) == 403, "P1.5: Projektleiter setzt zusammengefuehrt an Person mit Konto → 403", (st, x))
+    st, x = aend(U.tok["paula"], U, {"id": "pk1", "art": "person", "basis": 999, "felder": {"name": "Tom Konto", "kuerzel": "TKO", "aktiv": False}})
+    pruefe(code(st, x) == 200, "P1.5: Projektleiter ändert Kürzel und aktiv an Person mit Konto, unveränderter Name darf mitkommen", (st, x))
+    aend(U.tok["paula"], U, {"id": "po1", "art": "person", "basis": 0, "felder": {"name": "Ohne Konto"}})
+    st, x = aend(U.tok["paula"], U, {"id": "po1", "art": "person", "basis": 999, "felder": {"name": "Ohne Konto Neu", "zusammengefuehrt": "pk2"}})
+    pruefe(code(st, x) == 200, "P1.5: Projektleiter ändert name und zusammengefuehrt an Person ohne Konto", (st, x))
+    st, x = aend(U.A, U, {"id": "pk1", "art": "person", "basis": 999, "felder": {"name": "Tom Anders", "zusammengefuehrt": "pk2"}})
+    pruefe(code(st, x) == 200, "P1.5: Administrator ändert name und zusammengefuehrt an Person mit Konto", (st, x))
+    # Final B: Kürzel älterer Daten (> 20 Zeichen) – Länge nur prüfen, wenn sich das Feld ändert
+    aend(U.A, U, {"id": "pa1", "art": "person", "basis": 0, "felder": {"name": "Alt Daten", "kuerzel": "AD", "aktiv": True}})
+    lang = "K" * 25
+    c = U.hostdb(); c.execute("UPDATE daten SET d=json_set(d, '$.kuerzel', ?) WHERE id='pa1'", (lang,)); c.commit(); c.close()
+    st, x = aend(U.tok["paula"], U, {"id": "pa1", "art": "person", "basis": 999, "felder": {"aktiv": False, "kuerzel": lang}})
+    pruefe(code(st, x) == 200, "P1.5: Altdaten-Kürzel mit 25 Zeichen unverändert mitgesendet, nur aktiv geändert → 200", (st, x))
+    st, x = aend(U.tok["paula"], U, {"id": "pa1", "art": "person", "basis": 999, "felder": {"kuerzel": "L" * 25}})
+    pruefe(code(st, x) == 400, "P1.5: geändertes Kürzel mit 25 Zeichen → 400", (st, x))
 finally:
     U.ende()
 print("%d ok, %d Fehler" % (ok, len(fehler)))

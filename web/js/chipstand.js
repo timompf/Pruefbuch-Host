@@ -12,8 +12,9 @@ export function chipZustand({ laeuft, online, fehler, offen = 0, warte = 0, nurL
   return { k: 'gruen', t: 'Abgeglichen', z: '✓' };
 }
 // Eingabe für chipZustand: im Browser aus dem Zustand der Oberfläche S; auf einem Gerät (Android-App, geraet.py) sprechen Oberfläche
-// und lokaler Dienst über 127.0.0.1 – dort zählen Kopplung, Netz, offene Daten und Lauf des Geräts (g = Antwort von /geraet/status, sonst null).
+// und lokaler Dienst über 127.0.0.1 – dort zählen Kopplung, Netz, offene Daten und Lauf des Geräts (g = Antwort von /geraet/status, sonst null);
+// g.fehler ist der letzte Fehler des Geräts beim Abgleich mit dem Server (hub_fehler) und färbt den Punkt rot.
 export function chipEingang(S, g) {
   if (!g) return { laeuft: S.laeuft, online: S.online, fehler: S.fehler, offen: S.offen, warte: S.warte, nurLokal: false };
-  return { laeuft: !!(S.laeuft || g.laeuft), online: !!g.netz, fehler: S.fehler, offen: (S.offen || 0) + (g.offen || 0), warte: S.warte, nurLokal: !g.gekoppelt };
+  return { laeuft: !!(S.laeuft || g.laeuft), online: !!g.netz, fehler: S.fehler || g.fehler, offen: (S.offen || 0) + (g.offen || 0), warte: S.warte, nurLokal: !g.gekoppelt };
 }

@@ -5,7 +5,7 @@ import { sha256, toast, uid } from './kern.js';
 
 const DBNAME = 'bma-servicebuch', TAKT = 20000, VERZUG = 1200;
 let idb = null;
-const alle = new Map();                // id -> {id, art, d, v, weg, dirty:{feld:1}, wegDirty}
+const alle = new Map();                // id -> {id, art, d, v, weg, dirty:{feld:1}, wegDirty, wiederDirty}
 const nachArt = new Map();             // art -> Set(id)
 const hoerer = new Set();
 export const S = { token: '', benutzer: null, kennung: '', seq: 0, online: navigator.onLine, laeuft: false, fehler: '', zuletzt: '', offen: 0, warte: 0, nurLokal: false, geraetSt: null,
@@ -32,7 +32,7 @@ function persist(recs, weg = []) {
     const fehl = e => new Error((e?.target?.error || t.error || {}).message || 'Speichern abgebrochen');   // im onerror ist t.error noch leer: der Fehler steckt im Ereignis
     t.oncomplete = res; t.onerror = e => rej(e?.target?.error || t.error || fehl(e)); t.onabort = e => rej(t.error || e?.target?.error || fehl(e));      // nie halb geschrieben: ein Abbruch verwirft die ganze Transaktion
     try {
-      for (const r of recs) s.put({ id: r.id, art: r.art, d: r.d, v: r.v, weg: r.weg, dirty: r.dirty, wegDirty: r.wegDirty || false });
+      for (const r of recs) s.put({ id: r.id, art: r.art, d: r.d, v: r.v, weg: r.weg, dirty: r.dirty, wegDirty: r.wegDirty || false, wiederDirty: r.wiederDirty || false });
       for (const id of weg) s.delete(id);
     } catch (e) { try { t.abort(); } catch { /* schon beendet */ } rej(e); }
   });
@@ -75,18 +75,31 @@ export const istLokal = id => { const r = alle.get(id); return !!r && (Object.ke
 
 // ---------- Schreiben
 let timer = null;
-/** Felder eines Datensatzes setzen (legt ihn an, wenn es ihn noch nicht gibt). Gibt die Kennung zurück. */
+/** Felder eines Datensatzes setzen (legt ihn an, wenn es ihn noch nicht gibt). Gibt die Kennung zurück.
+ *  Ein gelöschter Datensatz bleibt gelöscht (P1.2): die Änderung geht an den Server, der sie ablehnt und als Konflikt aufhebt. Zurück nur über wiederherstellen(). */
 export function speichere(art, id, felder) {
   id = id || uid(art[0]);
   let r = alle.get(id);
   if (!r) { r = { id, art, d: {}, v: 0, weg: false, dirty: {} }; einsetzen(r); }
+  felderSetzen(r, felder, false);
+  geschrieben(r, true);
+  return id;
+}
+function felderSetzen(r, felder, immer) {
   for (const [k, v] of Object.entries(felder)) {
     if (k === 'id' || k === '_v') continue;
-    if (JSON.stringify(r.d[k]) === JSON.stringify(v)) continue;
+    if (!immer && JSON.stringify(r.d[k]) === JSON.stringify(v)) continue;
     r.d[k] = v === undefined ? null : JSON.parse(JSON.stringify(v));
     r.dirty[k] = 1;
   }
-  if (r.weg && Object.keys(felder).length) { r.weg = false; r.wegDirty = false; }
+}
+/** Gelöschten Datensatz ausdrücklich wiederherstellen (P1.2): Felder setzen (auch unveränderte werden gesendet), sichtbar machen,
+ *  Kennzeichen „wiederherstellen“ an den Server. Der Server verlangt dafür das Löschrecht der Art. Gibt die Kennung zurück. */
+export function wiederherstellen(art, id, felder) {
+  let r = alle.get(id);
+  if (!r) { r = { id, art, d: {}, v: 0, weg: false, dirty: {} }; einsetzen(r); }
+  felderSetzen(r, felder, true);
+  r.weg = false; r.wegDirty = false; r.wiederDirty = true;
   geschrieben(r, true);
   return id;
 }
@@ -281,39 +294,43 @@ export async function abgleich(voll = false) {
 async function geraetStand() { if (!S.geraet) return; const g = await geraetStatus(); if (g) S.geraetSt = g; }
 /** Abgleich ohne Netz (Ersatz für die Bluetooth-Brücke des Service Assistant): alle noch nicht abgeglichenen Änderungen und wartenden Dateien als Datei */
 export async function abgleichsdatei() {
-  const aenderungen = [];
-  for (const r of alle.values()) { const f = Object.keys(r.dirty); if (!f.length && !r.wegDirty) continue; const felder = {}; for (const k of f) felder[k] = r.d[k]; aenderungen.push({ id: r.id, art: r.art, basis: r.v, felder, ...(r.wegDirty ? { weg: true } : {}) }); }
-  const w = await req(tx('warteschlange').getAll()), dateien = [];
+  const aenderungen = ausstehend();
+  const w = idb ? await req(tx('warteschlange').getAll()) : [], dateien = [];
   for (const f of w) { const u = new Uint8Array(await f.blob.arrayBuffer()); let b = ''; for (let i = 0; i < u.length; i += 0x8000) b += String.fromCharCode(...u.subarray(i, i + 0x8000)); dateien.push({ id: f.id, anlage: f.anlage, name: f.name, kat: f.kat, bezug: f.bezug, meta: f.meta || null, inhalt: btoa(b) }); }
   return { app: 'BMA Servicebuch', art: 'abgleichsdatei', kennung: S.kennung, von: S.benutzer?.name || '', erstellt: new Date().toISOString(), aenderungen, dateien };
 }
+/** Noch nicht abgeglichene Änderungen als Paket für den Server: {id, art, basis, felder, weg?, wiederherstellen?} – Grundlage für senden() und abgleichsdatei() */
+export function ausstehend(max = Infinity) {
+  const out = [];
+  for (const r of alle.values()) {
+    if (out.length >= max) break;
+    const f = Object.keys(r.dirty);
+    if (!f.length && !r.wegDirty) continue;
+    const felder = {}; for (const k of f) felder[k] = r.d[k];
+    out.push({ id: r.id, art: r.art, basis: r.v, felder, ...(r.wegDirty ? { weg: true } : {}), ...(r.wiederDirty ? { wiederherstellen: true } : {}) });
+  }
+  return out;
+}
 async function senden() {
   for (let runde = 0; runde < 20; runde++) {
-    const paket = [];
-    for (const r of alle.values()) {
-      const f = Object.keys(r.dirty);
-      if (!f.length && !r.wegDirty) continue;
-      const felder = {}; for (const k of f) felder[k] = r.d[k];
-      paket.push({ id: r.id, art: r.art, basis: r.v, felder, weg: r.wegDirty || undefined, _snap: JSON.stringify(felder) });
-      if (paket.length >= 300) break;
-    }
+    const paket = ausstehend(300);
     if (!paket.length) return;
-    const x = await api(S.umfang === 'zugewiesen' ? 'sync?umfang=zugewiesen' : 'sync', { methode: 'POST', daten: { aenderungen: paket.map(({ _snap, ...p }) => p) } });   // Umfang nennen: Server nimmt dann keine Klärungsfälle an
-    const snap = new Map(paket.map(p => [p.id, p])), geaenderte = [];
+    const x = await api(S.umfang === 'zugewiesen' ? 'sync?umfang=zugewiesen' : 'sync', { methode: 'POST', daten: { aenderungen: paket } });   // Umfang nennen: Server nimmt dann keine Klärungsfälle an
+    const snap = new Map(paket.map(p => [p.id, { ...p, _snap: JSON.stringify(p.felder) }])), geaenderte = [];
     for (const e of x.ergebnisse) {
       const r = alle.get(e.id), p = snap.get(e.id); if (!r) continue;
       // Felder, die sich während des Sendens nicht geändert haben, sind jetzt sauber
       const alt = JSON.parse(p._snap);
       for (const k of Object.keys(alt)) if (JSON.stringify(r.d[k]) === JSON.stringify(alt[k])) delete r.dirty[k];
       const lokal = {}; for (const k of Object.keys(r.dirty)) lokal[k] = r.d[k];
-      r.d = Object.assign(e.d, lokal); r.v = e.v; r.weg = e.weg; r.wegDirty = false;
+      r.d = Object.assign(e.d, lokal); r.v = e.v; r.weg = e.weg; r.wegDirty = false; r.wiederDirty = false;
       if (e.konflikt?.length) toast(`Gleichzeitig auf einem anderen Gerät geändert (${e.konflikt.join(', ')}): dieser Stand gilt, der andere ist am Server aufgehoben und lässt sich wiederherstellen.`);
       geaenderte.push(r);
     }
     for (const f of x.fehler || []) {        // abgelehnt (z. B. fehlende Rolle): Stand des Servers zurückholen
       const r = alle.get(f.id); if (!r) continue;
       toast('Nicht übernommen: ' + f.fehler, 'fehler');
-      r.dirty = {}; r.wegDirty = false;
+      r.dirty = {}; r.wegDirty = false; r.wiederDirty = false;
       try {
         const s = await api('daten/' + encodeURIComponent(f.id));
         if (s.fehlt) { alle.delete(r.id); nachArt.get(r.art)?.delete(r.id); await req(tx('daten', 'readwrite').delete(r.id)); }
@@ -342,7 +359,7 @@ async function holen(voll) {
       if (!r) { r = { id: e.id, art: e.art, d: e.d, v: e.v, weg: e.weg, dirty: {} }; einsetzen(r); }
       else {
         const lokal = {}; for (const k of Object.keys(r.dirty)) lokal[k] = r.d[k];
-        r.d = Object.assign(e.d, lokal); r.v = e.v; if (!r.wegDirty) r.weg = e.weg;
+        r.d = Object.assign(e.d, lokal); r.v = e.v; if (!r.wegDirty && !r.wiederDirty) r.weg = e.weg;
       }
       neu.push(r);
     }

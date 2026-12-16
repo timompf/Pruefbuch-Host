@@ -7,6 +7,7 @@ import * as F from './fach.js';
 import { ibnHtml, pruefungDrucken, IBN_ZUSATZ } from './protokoll.js';
 import * as ENT from './entwurf.js';
 import * as MU from './messungui.js';
+import * as ME from './messung.js';
 import { melderListe, melderSetzen, melderErg, melderErgebnis, matrixMelder } from './pruefung.js';
 import * as MP from './melderpruefung.js';
 import * as MX from './meldermatrix.js';
@@ -41,7 +42,20 @@ export async function ibnStarten(aid, vor0 = {}) {
       startenBeimAnlegen('pruefung', id, x.datum); return id;   // Vor-Ort-Eintrag am Auftrag bzw. an der IBN (Spec C)
     }
   });
-  if (ok) location.hash = `#/ibn/${ok}/kopf`;
+  if (ok) { await markerWerteAnbieten(ok, aid); location.hash = `#/ibn/${ok}/kopf`; }
+}
+/** Beim Start der Inbetriebnahme: Messwerte, die Messpunkt-Marker der Pläne der Anlage ohne laufende Prüfung am Marker tragen, in die Messliste
+ *  übernehmen (Liste 15.12.2026, P1.7). Der Marker bekommt danach die Prüfung; gleiche Art und Nummer werden nicht doppelt angelegt. */
+async function markerWerteAnbieten(pid, aid) {
+  if (!F.darf(1)) return;
+  const kopien = new Set(liste('plan', q => q.kopieVon).map(q => q.id));
+  const u = ME.markerUebernahme(liste('marker', m => (m.art || m.ebene) === 'messpunkt' && !m.weg && !kopien.has(m.plan) && (m.anlage || hol(m.plan)?.anlage) === aid), liste('messpunkt', x => x.pruefung === pid), pid);
+  if (!u.neu.length || !await frage('Messpunkte übernehmen', `${u.neu.length} Messpunkte mit Werten von den Plänen in die Messliste übernehmen?`, 'Übernehmen', 'Nicht übernehmen')) return;
+  for (const n of u.neu) {
+    speichere('messpunkt', null, { ...n.werte, ort: n.ort, nr: n.nr, art: n.art, pruefung: pid, anlage: aid, von: S.benutzer.name, zeit: jetztIso() });
+    speichere('marker', n.marker, { pruefung: pid, mart: n.art });
+  }
+  toast(`${u.neu.length} Messpunkte in die Messliste übernommen.`);
 }
 
 /** Meldertausch (Spec 1.3/1.4, seit 1.7.0): eigener Vorgang an der Anlage mit derselben Mechanik wie die IBN (Entwurf, Prüfumfang,
@@ -378,7 +392,7 @@ function abschluss(c, p, a, K) {
     <h3>Mängel, die beim Abschließen angelegt werden (${M.length})</h3>${M.length ? `<ul>${M.map(m => `<li>${esc(m.text)}</li>`).join('')}</ul>` : '<p class="mut">keine</p>'}
     ${(() => { const T = [...NO.offeneTodos(NO.notizenAusPruefung(p)), ...liste('aufgabe', x => x.vorgang === p.id && !x.erledigt && !x.weg).map(x => ({ text: x.titel }))]; return T.length ? `<div class="hinweis" id="ib-todos"><b>Offene To-dos:</b><ul>${T.map(n => `<li>${esc(n.text)}</li>`).join('')}</ul></div>` : ''; })()}
     ${off.length ? `<div class="hinweis"><b>Unbeantwortete Punkte:</b> ${off.map(([t, n]) => `${esc(t)} (${n})`).join(', ')}</div>` : ''}
-    ${revSigBlock('pruefung', p)}<div class="knopfreihe"><button class="b" data-a="ibVorschau">Protokoll ansehen</button><button class="b primaer" data-a="ibAbschliessen">Inbetriebnahme abschließen</button></div>`;
+    ${revSigBlock('pruefung', p)}<div class="knopfreihe"><button class="b primaer" data-a="ibAbschliessen">Inbetriebnahme abschließen</button></div>`;
   $$('#ibab [data-k]').forEach(i => i.addEventListener('change', () => speichere('pruefung', PID, { [i.dataset.k]: i.value })));
 }
 A.ibVorschau = () => { const q = hol(PID); autoAbgleich(q, hol(q.anlage)); pruefungDrucken(hol(PID), false); };

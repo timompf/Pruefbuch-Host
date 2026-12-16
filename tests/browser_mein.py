@@ -1,5 +1,5 @@
 """Browsertest – Paket C der Liste vom 14.12.2026 (Mein Bereich, Pausieren, Zeiten vor Ort, Priorität).
-Aufruf: python tests/browser_mein.py [pausieren]   (weitere Teile: zeiten, prio, seite)
+Aufruf: python tests/browser_mein.py [pausieren]   (weitere Teile: beenden, zeiten, prio, seite)
   Mehrere Teile: python tests/browser_mein.py prio zeiten"""
 import sys, os, time
 from playwright.sync_api import sync_playwright
@@ -28,6 +28,12 @@ U = aufbauen(weitere=(
     {"id": "ic", "art": "pruefung", "basis": 0, "felder": {"anlage": "a1", "art": "Inbetriebnahme", "jahr": 2026, "tage": ["2026-05-05"], "datum": "2026-05-05", "status": "abgeschlossen", "techniker": ["Ada Admin"], "vo_i1": {"datum": "2026-05-05", "von": "10:00", "bis": "12:00", "techniker": "Ada Admin"}}},
     {"id": "au5", "art": "auftrag", "basis": 0, "felder": {"anlage": "a1", "anlagen": ["a1"], "nummer": "A-5", "titel": "Ohne Angaben", "datum": "2026-12-01", "status": "offen", "positionen": []}},
     {"id": "au6", "art": "auftrag", "basis": 0, "felder": {"anlage": "a1", "anlagen": ["a1"], "nummer": "A-6", "titel": "Hoch", "datum": "2026-12-01", "status": "offen", "positionen": [], "prioritaet": "Mittel"}},
+    {"id": "pb1", "art": "pruefung", "basis": 0, "felder": {"anlage": "a1", "art": "Wartung", "jahr": 2026, "quartal": 1, "tage": [HEUTE], "datum": HEUTE, "status": "laufend", "techniker": ["Ada Admin"], "vo_b1": offen, "pausiert": False}},
+    {"id": "pf1", "art": "pruefung", "basis": 0, "felder": {"anlage": "a1", "art": "Wartung", "jahr": 2026, "quartal": 2, "tage": [HEUTE], "datum": HEUTE, "status": "laufend", "techniker": ["Ada Admin"], "kopf": {}, "punkte": {}, "netz": {}, "steuer": {}, "geraete": {}, "abgestellt": {}, "vo_f1": offen, "pausiert": False}},
+    {"id": "ib1", "art": "pruefung", "basis": 0, "felder": {"anlage": "a1", "art": "Inbetriebnahme", "jahr": 2026, "tage": [HEUTE], "datum": HEUTE, "status": "laufend", "techniker": ["Ada Admin"], "vo_i1": offen, "pausiert": False}},
+    {"id": "es1", "art": "einsatz", "basis": 0, "felder": {"anlage": "a1", "art": "stoerung", "titel": "Ohne Auftrag", "datum": HEUTE, "status": "offen", "techniker": "Ada Admin", "vo_e1": offen, "pausiert": False}},
+    {"id": "au8", "art": "auftrag", "basis": 0, "felder": {"anlage": "a1", "anlagen": ["a1"], "nummer": "A-8", "titel": "Wird fertig", "datum": "2026-12-01", "status": "offen", "positionen": [], "vo_f1": offen, "pausiert": False}},
+    {"id": "au9", "art": "auftrag", "basis": 0, "felder": {"anlage": "a1", "anlagen": ["a1"], "nummer": "A-9", "titel": "Wird archiviert", "datum": "2026-12-01", "status": "offen", "positionen": [], "vo_g1": offen, "pausiert": False}},
     {"id": "au2", "art": "auftrag", "basis": 0, "felder": {"anlage": "a1", "anlagen": ["a1"], "nummer": "A-2", "titel": "Störung", "datum": "2026-12-01", "status": "offen", "positionen": [], "vo_y1": offen, "pausiert": False}},
 ))
 vo = lambda r: {k: v for k, v in r.items() if k.startswith("vo_")}
@@ -109,6 +115,39 @@ try:
             # Übersicht ohne gelben Hinweis „Laufende Prüfungen“
             pg.goto(U.host + "/#/"); pg.wait_for_selector("#ue-suche")
             L.pruefe(pg.locator(".karte.hinweis", has_text="Laufende Prüfungen").count() == 0, "Übersicht ohne Hinweis „Laufende Prüfungen“")
+        if teil("beenden"):
+            # P1.9: je ein Pfad von vorgangBeenden schließt den offenen Eintrag von heute (bis gesetzt)
+            geschl = lambda r: all(e["bis"] for e in vo(r).values())
+            # Abbruch einer eigenständigen Prüfung
+            pg.goto(U.host + "/#/pruefung/pb1/abschluss"); pg.wait_for_selector('[data-a="prAbbrechen"]')
+            pg.click('[data-a="prAbbrechen"]'); pg.wait_for_selector("dialog[open]"); ok(pg); warte(pg, "!document.querySelector('dialog[open]')")
+            r = hol(pg, "pb1"); L.pruefe(r["status"] == "abgebrochen" and geschl(r) and len(vo(r)) == 1, "Abbruch: offener Eintrag geschlossen", r)
+            # IBN abbrechen
+            pg.goto(U.host + "/#/ibn/ib1/abschluss"); pg.wait_for_selector('[data-a="ibVerwerfen"]')
+            pg.click('[data-a="ibVerwerfen"]'); pg.wait_for_selector("dialog[open]"); ok(pg); warte(pg, "!document.querySelector('dialog[open]')")
+            r = hol(pg, "ib1"); L.pruefe(r["status"] == "abgebrochen" and geschl(r), "IBN abbrechen: offener Eintrag geschlossen", r)
+            # Einsatz ohne Auftrag (Abschluss verlangt Unterschriften: hier der Aufruf, den esAbschluss macht)
+            pg.goto(U.host + "/#/einsatz/es1"); pg.wait_for_selector("#haupt h1")
+            pg.evaluate("async () => (await import('./js/vorortui.js')).vorgangBeenden('einsatz', 'es1')")
+            r = hol(pg, "es1"); L.pruefe(geschl(r) and len(vo(r)) == 1, "Einsatz: offener Eintrag geschlossen", r)
+            # Auftrag fertig: Status auf den letzten Eintrag der Statusliste
+            pg.goto(U.host + "/#/auftrag/au8/uebersicht"); pg.wait_for_selector('[data-a="auftragBearb"]')
+            pg.click('[data-a="auftragBearb"]'); pg.wait_for_selector("dialog[open] #f-status")
+            pg.select_option("dialog[open] #f-status", index=pg.locator("dialog[open] #f-status option").count() - 1); ok(pg)
+            warte(pg, "!document.querySelector('dialog[open] #f-status')")
+            pg.wait_for_timeout(500)
+            r = hol(pg, "au8"); L.pruefe(geschl(r) and len(vo(r)) == 1, "Auftrag fertig: offener Eintrag geschlossen", r)
+            # Archivieren in der Auftragsliste
+            pg.goto(U.host + "/#/vorgaenge/auftraege"); pg.wait_for_selector('[data-a="auftragArchiv"][data-id="au9"]')
+            pg.click('[data-a="auftragArchiv"][data-id="au9"]'); pg.wait_for_timeout(500)
+            r = hol(pg, "au9"); L.pruefe(r.get("archiv") is True and geschl(r), "Archiv: offener Eintrag geschlossen", r)
+            # Abschluss einer eigenständigen Prüfung schließt auch fremde offene Einträge
+            pid = "pf1"   # eigene Prüfung: unabhängig von den Teilen davor (an a2 läuft nach „pausieren“ schon eine, dann öffnet pruefungStarten keinen Dialog)
+            speichere(pg, "pruefung", pid, {"vo_fremd": {"datum": "2026-12-14", "von": "08:00", "bis": "", "techniker": "Bert Zwei"}, "zustand": "Anlage betriebsbereit"})
+            pg.goto(U.host + "/#/pruefung/%s/abschluss" % pid); pg.wait_for_selector('[data-a="prAbschliessen"]')
+            pg.click('[data-a="prAbschliessen"]'); ok(pg); warte(pg, "!document.querySelector('dialog[open]')"); pg.wait_for_timeout(800)
+            r = hol(pg, pid)
+            L.pruefe(r["status"] == "abgeschlossen" and len(vo(r)) == 2 and geschl(r) and vo(r)["vo_fremd"]["techniker"] == "Bert Zwei", "Abschluss: auch der offene Eintrag eines anderen Technikers geschlossen", r)
         if teil("zeiten"):
             speichere(pg, "auftrag", "au1", {"vo_x1": offen, "pausiert": False})   # Stand vor dem Teil: „pausieren“ hat x1 geschlossen
             pg.goto(U.host + "/#/auftrag/au4/uebersicht"); pg.wait_for_selector("table.vo-zeiten")
@@ -130,6 +169,22 @@ try:
             pg.fill("#vz-bis", "07:00"); ok(pg); warte(pg, "!document.querySelector('dialog[open]')")
             pg.wait_for_selector(f'{T} tr[data-vo="zb"].fehlerhaft')
             L.pruefe("Summe 1:00" in pg.inner_text(T + " tfoot"), "fehlerhafte Zeile zählt nicht in die Summe")
+            # P1.9: Eintrag löschen über ✎ (Rückfrage), Abbrechen ändert nichts
+            pg.click(f'{T} tr[data-vo="zc"] [data-a="voBearb"]'); pg.wait_for_selector("dialog[open] [data-vo-loeschen]")
+            pg.click("dialog[open] [data-zu]"); warte(pg, "!document.querySelector('dialog[open]')")
+            L.pruefe(not hol(pg, "au4")["vo_zc"].get("weg") and pg.locator(T + ' tr[data-vo="zc"]').count() == 1, "Abbrechen: Eintrag bleibt")
+            pg.click(f'{T} tr[data-vo="zc"] [data-a="voBearb"]'); pg.wait_for_selector("dialog[open] [data-vo-loeschen]")
+            pg.click("dialog[open] [data-vo-loeschen]"); pg.wait_for_selector("dialog[open] .primaer:has-text('Löschen')")
+            L.pruefe("Eintrag löschen?" in pg.inner_text("dialog[open] h2"), "Rückfrage „Eintrag löschen?“", pg.inner_text("dialog[open]"))
+            ok(pg); warte(pg, "!document.querySelector('dialog[open]')")
+            pg.wait_for_function("!document.querySelector('table.vo-zeiten tr[data-vo=zc]')")
+            zc = hol(pg, "au4")["vo_zc"]
+            L.pruefe(zc.get("weg") is True and zc["von"] == "08:00" and zc["techniker"] == "Ada Admin", "gelöscht: {…eintrag, weg: true}", zc)
+            # Auftragsliste: Marke „dringend“ (Priorität Hoch) und Frist
+            speichere(pg, "auftrag", "au3", {"prioritaet": "Hoch", "frist": "2026-12-20"})
+            pg.goto(U.host + "/#/vorgaenge/auftraege"); pg.wait_for_selector('[data-a="auftragArchiv"]')
+            zl = pg.locator("table.k-auftrag tbody tr", has_text="A-3").first.inner_text()
+            L.pruefe("dringend" in zl and "20.12.2026" in zl, "Auftragsliste: Marke „dringend“ und Frist", zl)
             # Phase: Tabelle des Auftrags
             pg.goto(U.host + "/#/auftrag/au1/phase-pa/zeiten"); pg.wait_for_selector("table.vo-zeiten")
             L.pruefe("läuft" in pg.inner_text("table.vo-zeiten tr[data-vo=x1]"), "Abschnitt Zeiten der Phase zeigt die Tabelle des Auftrags")

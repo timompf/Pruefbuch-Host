@@ -8,6 +8,7 @@ import * as D from './dokument.js';
 import * as G from './signatur.js';
 import * as DS from './dokstand.js';
 import { teilnehmerQuelle } from './ringquelle.js';
+import { tnMitFeld } from './blockschaltbild.js';
 import { listeEntwurf } from './ibnanlage.js';
 
 let DID = '';
@@ -19,7 +20,8 @@ function dokAus(art, a, entwurf, p, c = {}) {
      netz: p ? listeEntwurf(p, 'netz', a) : a.netz || [], melderName: F.melderTypName });
 }
 /** Ringlisten (Felder tn_…) einer Inbetriebnahme, flach */
-const tnVon = p => Object.entries(p || {}).filter(([k, v]) => k.startsWith('tn_') && Array.isArray(v)).sort(([x], [y]) => x.localeCompare(y, 'de', { numeric: true })).flatMap(([, v]) => v);
+// P1.11: Teilnehmer tragen ihr Feld (_feld), damit die Zeichnung die Ringe so nennt wie die Ringliste (Verweis Netzteil → Modul)
+const tnVon = p => tnMitFeld(Object.entries(p || {}).filter(([k, v]) => k.startsWith('tn_') && Array.isArray(v)).sort(([x], [y]) => x.localeCompare(y, 'de', { numeric: true })).map(([feld, liste]) => ({ feld, liste })));
 /** Teilnehmer für das Blockschaltbild Ringe (Rückmeldung 13.12.2026): Ringliste der Inbetriebnahme, des Melderimports an der Anlage,
  *  einer früheren Inbetriebnahme – sonst aus den Meldegruppen (Primärleitung). → teilnehmerQuelle() */
 export function ringDaten(a, p = null, entwurf = null) {
@@ -28,10 +30,9 @@ export function ringDaten(a, p = null, entwurf = null) {
 }
 /** Adresse eines Dokuments mit Herkunft (?zurueck=): „Zurück“ führt zur Stelle, von der aus geöffnet wurde. Aus einem Dokument heraus (Neuer Stand) bleibt dessen Herkunft. */
 export function dokLink(id, hash = location.hash) {
-  try { hash = decodeURIComponent(hash); } catch (e) { /* fehlerhaftes % in der Adresse: unverändert lassen */ }
-  const m = /^#\/dokument\/[^?]*\?(.*)$/.exec(hash);
-  const von = m ? new URLSearchParams(m[1]).get('zurueck') || '' : hash;
-  return `#/dokument/${id}${/^#\/(anlage|ibn|pruefung|auftrag)\//.test(von) ? '?zurueck=' + encodeURIComponent(von) : ''}`;
+  let von = RA.herkunftLesen(hash);       // im Dokument: dessen Herkunft (ohne URLSearchParams, das &, / und + verfälscht; Liste 15.12.2026)
+  if (!/^#\/dokument\//.test(hash)) { von = hash; try { von = decodeURIComponent(hash); } catch (e) { /* fehlerhaftes % in der Adresse: unverändert lassen */ } }
+  return /^#\/(anlage|ibn|pruefung|auftrag)\//.test(von) ? RA.herkunftAnhaengen(id, von) : `#/dokument/${id}`;
 }
 export const dokumenteVon = (aid, pid = '') => liste('dokument', d => d.anlage === aid && (!pid || d.pruefung === pid)).sort((a, b) => String(b.zeit).localeCompare(String(a.zeit)));
 /** Kopfdaten aus Kunde, Objekt, Anlage und Auftrag */

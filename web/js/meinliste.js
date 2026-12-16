@@ -7,6 +7,8 @@
 const TAGE = 7, WARTUNG_TAGE = 30, MAX_TERMINE = 10;
 const PRIO_RANG = { Hoch: 0, Mittel: 1 };
 const plusTage = (datum, n) => { const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(datum || ''); if (!m) return ''; return new Date(Date.UTC(+m[1], +m[2] - 1, +m[3] + n)).toISOString().slice(0, 10); };
+/** „Dringend“: Priorität Hoch oder Frist innerhalb der nächsten 7 Tage (auch überfällig); heute = 'YYYY-MM-DD' */
+export const istDringend = (au, heute) => !!au && (au.prioritaet === 'Hoch' || (!!au.frist && au.frist <= plusTage(heute, TAGE)));
 const liste = (daten, art) => (daten && Array.isArray(daten[art]) ? daten[art] : []).filter(Boolean);
 const mein = (istMein, v) => (Array.isArray(v) ? v : [v]).some(n => typeof n === 'string' && n.trim() && istMein(n));
 const fertig = a => !!a.archiv || String(a.status || '').trim().toLowerCase() === 'abgeschlossen';
@@ -41,8 +43,7 @@ export function meineDaten({ daten, istMein, heute, faellig, kundeVon, kundeName
   const dringend = [];
   for (const a of meineAn) { const f = faellig && faellig(a); if (f && f.ueberfaellig) { const k = kundeAn(a); dringend.push({ art: 'wartung', id: a.id, titel: titelAn(a), frist: f.datum || '', prio: '', ueberfaellig: true, bezug: { kunde: k ? k.name : '' } }); } }
   for (const au of meineAuftraege) {
-    const hoch = au.prioritaet === 'Hoch', bald = !!au.frist && au.frist <= grenze;
-    if (hoch || bald) dringend.push({ art: 'auftrag', id: au.id, titel: au.titel || au.nummer || '', frist: au.frist || '', prio: au.prioritaet || '', ueberfaellig: !!au.frist && au.frist < heute, bezug: bezugAu(au) });
+    if (istDringend(au, heute)) dringend.push({ art: 'auftrag', id: au.id, titel: au.titel || au.nummer || '', frist: au.frist || '', prio: au.prioritaet || '', ueberfaellig: !!au.frist && au.frist < heute, bezug: bezugAu(au) });
   }
   const meineId = new Set(meineAuftraege.map(a => a.id));
   for (const g of liste(daten, 'aufgabe')) {
@@ -56,7 +57,7 @@ export function meineDaten({ daten, istMein, heute, faellig, kundeVon, kundeName
   const suche = (...t) => t.filter(Boolean).join(' ').toLowerCase();
   const stand = v => (v.pausiert === true ? 'pausiert' : 'laufend');   // bei Phasen wird der Auftrag übergeben: dort liegt pausiert (Spec C)
   // Auftrag selbst: ohne Vor-Ort-Eintrag (vo_<id>) und nicht pausiert = „offen“ (noch nie gestartet); laufende Phasen bleiben „laufend“
-  const standAuftrag = au => (au.pausiert === true ? 'pausiert' : Object.keys(au).some(k => k.startsWith('vo_') && au[k] && typeof au[k] === 'object') ? 'laufend' : 'offen');
+  const standAuftrag = au => (au.pausiert === true ? 'pausiert' : Object.keys(au).some(k => k.startsWith('vo_') && au[k] && typeof au[k] === 'object' && !au[k].weg) ? 'laufend' : 'offen');
   for (const p of liste(daten, 'pruefung')) {
     if (p.status !== 'laufend' || !mein(istMein, p.techniker)) continue;
     const a = A.get(p.anlage), k = kundeAn(a), au = alleAuftraege.get(p.auftrag);

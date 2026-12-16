@@ -12,7 +12,8 @@ import { matrixDrucken } from './protokoll.js';
 import { plausOffen, plausAnlage, plausNetz, plausHtml } from './plaus.js';
 import { revMarke, inRev } from './revision.js';
 import { steuerAusGeraet, istUeGeraet } from './geraete.js';
-import { modulAdresse } from './blockschaltbild.js';
+import { modulAdresse, modulOffen, tnAusPruefung, tnFelder } from './blockschaltbild.js';
+import { teilnehmerQuelle } from './ringquelle.js';
 import { vorgangBeenden } from './vorortui.js';
 const PLAUS_AUF = new Set();
 document.addEventListener('toggle', e => { const d = e.target; if (d.dataset?.plaus) d.open ? PLAUS_AUF.add(d.dataset.plaus) : PLAUS_AUF.delete(d.dataset.plaus); }, true);
@@ -376,10 +377,13 @@ function steuer(z, a) {
     ${L.length ? '' : '<p class="leer">Keine Steuergruppen.</p>'}<p class="mut klein">Steuerungen mit dem Ergebnis „Defekt“, „Eingeschränkt“ oder „Austausch“ werden in der Wartung automatisch als Mangel angelegt.</p>`;
 }
 /** Liste vom 14.12.2026 (D4): Gerät der Geräteaufstellung → ÜE der BMA (fwp/ÜE) und Steuergruppe der Anlage (Haken „als Steuergruppe anlegen“, keine Dublette) */
-function weitergabe(a, g) {
-  const z = {}, s = F.typInfo(a.typ).steuer && steuerAusGeraet(g, a.steuer || []);
+// Liste vom 15.12.2026 (P1.5, D4): das Gerät merkt sich die Id seiner Steuergruppe (g.steuerId); Umbenennen ändert diese Gruppe, eine gelöschte
+// kommt erst bei erneutem Setzen des Hakens wieder (vorher: Gerät vor der Änderung). Setzt g.steuerId bei einer neuen Gruppe.
+function weitergabe(a, g, vorher = {}) {
+  const z = {}, s = F.typInfo(a.typ).steuer && steuerAusGeraet(g, a.steuer || [], vorher);
   if (a.typ === 'BMA' && a.ue !== true && istUeGeraet(g)) z.ue = true;
-  if (s) z.steuer = [...(a.steuer || []), { id: 's' + Date.now().toString(36), ...s }];
+  if (s?.id) z.steuer = (a.steuer || []).map(x => x.id === s.id ? s : x);
+  else if (s) { const id = 's' + Date.now().toString(36); z.steuer = [...(a.steuer || []), { id, ...s }]; g.steuerId = id; }
   return z;
 }
 async function listenDialog(feld, titel, FELDER, i, vor = {}, dazu = {}) {   // vor: Vorbelegung eines neuen Eintrags · dazu: weitere Felder der Anlage, die mit dem Eintrag gespeichert werden
@@ -388,7 +392,7 @@ async function listenDialog(feld, titel, FELDER, i, vor = {}, dazu = {}) {   // 
   const gl = feld === 'geraeteliste';
   const ok = await dialog(titel, `${feld === 'netz' && w.modul ? `<p class="mut" id="nt-modul">an Modul ${esc(modulAdresse(w.modul))}</p>` : ''}<div class="raster">${felder(FELDER, w)}</div>`, {
     knoepfe: `${i >= 0 ? '<button class="b gefahr" value="weg">Löschen</button>' : ''}<button type="button" class="b" data-zu>Abbrechen</button><button class="b primaer" value="ok">Speichern</button>`,
-    beiOk: d => { pflicht(d); const x = gl ? geraetLesen(lesen(d)) : lesen(d); pruef(x); x.id = w.id || feld[0] + Date.now().toString(36); if (i >= 0) L[i] = { ...w, ...x }; else L.push({ ...vor, ...x }); speichere('anlage', AID, { [feld]: L, ...dazu, ...(gl ? weitergabe(a, x) : {}) }); }
+    beiOk: d => { pflicht(d); const x = gl ? geraetLesen(lesen(d)) : lesen(d); pruef(x); x.id = w.id || feld[0] + Date.now().toString(36); const gx = { ...w, ...x }, wg = gl ? weitergabe(a, gx, w) : {}; if (gx.steuerId) x.steuerId = gx.steuerId; if (i >= 0) L[i] = { ...w, ...x }; else L.push({ ...vor, ...x }); speichere('anlage', AID, { [feld]: L, ...dazu, ...wg }); }
   }, gl ? geraetSichtbar : null);
   if (ok === 'weg' && await frage('Löschen', 'Eintrag wirklich löschen?', 'Löschen')) { L.splice(i, 1); speichere('anlage', AID, { [feld]: L }); }
   if (ok) UI.neuZeichnen();
@@ -402,13 +406,28 @@ export const NFELD = () => [['ort', 'Standort / Bezeichnung', 'text', { pflicht:
   ['anz', 'Anzahl Akkus', 'zahl'], ['ub', 'Betriebsspannung (V)', 'wahl', { werte: ['12', '24'] }], ['bf', 'Bemessungsfaktor', 'wahl', { werte: ['1', '1,25'] }],
   ['din', 'Geforderte Überbrückungszeit (h)', 'wahl', { werte: hol(AID)?.typ === 'EMA' ? F.listen().emaDin : F.listen().din }], ['ul', 'Ladespannung (V)', 'zahl'], ['ua', 'Akkuspannung (V)', 'zahl'], ['ir', 'Ruhestrom (mA)', 'zahl'], ['ia', 'Alarmstrom (mA)', 'zahl'],
   ['temp', 'Temperatur (°C)', 'zahl'], ['sich', 'Sicherungsbezeichnung', 'text'], ['bem', 'Bemerkung', 'text']];
+/** Ringdaten der Anlage für Verweise Netzteil → Modul (wie das Blockschaltbild ohne IBN: Import an der Anlage, frühere Inbetriebnahme, Meldegruppen) */
+function ringeAnlage(a) {
+  const frueher = liste('pruefung', x => x.anlage === a.id && F.ibnArt(x.art) && x.status !== 'abgebrochen').sort((x, y) => String(y.datum || '').localeCompare(String(x.datum || ''))).map(tnAusPruefung).find(L => L.length) || [];
+  return teilnehmerQuelle({ anlage: a.teilnehmer || [], frueher, gruppen: a.gruppen || [] }).T;
+}
+/** P1.11: Hinweis an einem Netzteil, dessen Modul es in den Ringdaten nicht (mehr eindeutig) gibt – Auswahl der Module nur mit Schreibrecht */
+function netzVerweis(n, T, FELD, ed) {
+  const r = n?.modul && n.id && T.length ? modulOffen(n, T) : null; if (!r) return '';   // auch der eindeutige Fall: zuordnen tut der Benutzer
+  const was = ref => { const i = ref.indexOf('#'), f = ref.slice(0, i), k = [...FELD].find(([, v]) => v === f)?.[0] || '|', j = k.indexOf('|'); return `Zentrale ${k.slice(0, j)} · Ring ${k.slice(j + 1)} · Adresse ${ref.slice(i + 1)}`; };
+  return `<br><span class="hinweis" data-verweis="${esc(n.id)}">⚠ Modul nicht gefunden – bitte neu zuordnen</span>${ed ? ` <select data-c="netzModul" data-id="${esc(n.id)}" aria-label="Modul für Netzteil ${esc(n.ort || '')} wählen"><option value="">Modul wählen …</option>${r.auswahl.map(x => `<option value="${esc(x)}">${esc(was(x))}${x === r.vorschlag ? ' (Vorschlag: gleiche Adresse)' : ''}</option>`).join('')}</select>` : ''}`;
+}
+A.netzModul = el => {   // nur durch den Benutzer, nur mit Schreibrecht; ändert nur modul am gewählten Eintrag (Liste aus dem aktuellen Stand)
+  const a = hol(AID), id = el.dataset.id; if (!el.value || !a || !F.darf(1) || !(a.netz || []).some(n => n && String(n.id) === id)) return;
+  speichere('anlage', AID, { netz: a.netz.map(n => n && String(n.id) === id ? { ...n, modul: el.value } : n) }); UI.neuZeichnen();
+};
 function netz(z, a) {
-  const L = a.netz || [], ed = F.darf(1);
+  const L = a.netz || [], ed = F.darf(1), RT = L.some(n => n?.modul) ? ringeAnlage(a) : [], RF = tnFelder(RT);
   z.innerHTML = `<div class="titelzeile"><h2>Netzteile und Akkus</h2>${ed ? '<button class="b primaer" data-a="netzNeu">＋ Netzteil</button>' : ''}</div>
     ${!F.notstromDa(a) ? '<p class="hinweis">Laut Anlagendaten keine Notstromversorgung – Akkupunkte entfallen in der Prüfung.</p>' : ''}
     <table class="liste"><thead><tr><th>Standort</th><th>Akku</th><th>Einbau / Tausch</th><th>Messwerte</th><th>Überbrückung</th><th>Hinweise</th><th></th></tr></thead><tbody>
     ${L.map((n, i) => { const h = F.stunden(n), t = F.tauschAm(n.einbau);
-      return `<tr><td><b>${esc(n.ort)}</b>${n.modul ? `<br><small class="mut">an Modul ${esc(modulAdresse(n.modul))}</small>` : ''}${n.hersteller || n.typ ? `<br><small>${esc([n.hersteller, n.typ].filter(Boolean).join(' '))}</small>` : ''}<br><small class="mut">${esc(n.sich || '')}</small></td><td>${esc(F.akkuName(n))} ${n.anz ? esc(n.anz) + ' × ' : ''}${n.ah ? esc(n.ah) + ' Ah' : ''}<br><small class="mut">${esc(n.ub || '')} V</small></td>
+      return `<tr><td><b>${esc(n.ort)}</b>${n.modul ? `<br><small class="mut">an Modul ${esc(modulAdresse(n.modul))}</small>${netzVerweis(n, RT, RF, ed)}` : ''}${n.hersteller || n.typ ? `<br><small>${esc([n.hersteller, n.typ].filter(Boolean).join(' '))}</small>` : ''}<br><small class="mut">${esc(n.sich || '')}</small></td><td>${esc(F.akkuName(n))} ${n.anz ? esc(n.anz) + ' × ' : ''}${n.ah ? esc(n.ah) + ' Ah' : ''}<br><small class="mut">${esc(n.ub || '')} V</small></td>
       <td>${de(n.einbau)}<br><small class="${t && t <= heute() ? 'rot' : 'mut'}">Tausch ${de(t)}</small></td><td><small>U<sub>L</sub> ${esc(n.ul || '–')} V · U<sub>A</sub> ${esc(n.ua || '–')} V<br>I<sub>R</sub> ${esc(n.ir || '–')} mA · I<sub>A</sub> ${esc(n.ia || '–')} mA</small></td>
       <td>${h === null ? '<span class="mut">nicht berechenbar</span>' : `<b class="${zahl(n.din) && h < zahl(n.din) ? 'rot' : ''}">${komma(h, 1)} h</b>`}<br><small class="mut">gefordert ${esc(n.din || '–')} h</small></td>
       <td><small>${F.messHinweise(n).map(esc).join('<br>')}</small></td><td>${ed ? `<button class="b mini" data-a="netzBearb" data-i="${i}">Bearbeiten</button>` : ''}</td></tr>
@@ -506,9 +525,9 @@ export function geraetHersteller() {
   return r;
 }
 /** Typauswahl als Gruppen: zuerst die Marke, bei Feuerwehrperipherie danach „andere Hersteller“, eigene Typen bei ihrer Marke */
-export function typOptionen({ kat = '', unterart = '', hersteller = '' } = {}) {
+export function typOptionen({ kat = '', unterart = '', hersteller = '', typsuche = '' } = {}) {   // P1.10: Typen erst ab Hersteller oder Suchtext
   const k = kat === 'sonstige' ? '' : kat, G = new Map();
-  for (const t of F.typenFuer({ kat: k, unterart: k === 'fwp' ? unterart : '', hersteller })) {
+  for (const t of F.typenFuer({ kat: k, unterart: k === 'fwp' ? unterart : '', hersteller, suche: typsuche })) {
     const n = t.fremd ? 'andere Hersteller' : t.marke || 'Typen';
     if (!G.has(n)) G.set(n, []);
     G.get(n).push([t.typ, `${t.fremd ? t.marke + ' ' : ''}${t.typ}${t.bez ? ' – ' + t.bez : ''}${t.unsicher ? ' (unsicher)' : ''}`, { marke: t.marke || '' }]);   // unsicher: nicht aus Katalog/Datenblatt belegt
@@ -516,7 +535,8 @@ export function typOptionen({ kat = '', unterart = '', hersteller = '' } = {}) {
   return [...G].map(([name, werte]) => ({ name, werte }));
 }
 export const GLF = [['kat', 'Kategorie', 'wahl', { werte: GKAT, std: 'sonstige', hilfe: NETZ_HINWEIS }], ['unterart', 'Unterart', 'wahl', { werte: () => F.GERAETETYPEN.unterarten?.fwp || [] }],
-  ['hersteller', 'Hersteller', 'auswahl', { werte: geraetHersteller }], ['typ', 'Typ', 'auswahl', { nach: { feld: ['hersteller', 'kat', 'unterart'], optionen: typOptionen } }],
+  ['hersteller', 'Hersteller', 'auswahl', { werte: geraetHersteller }], ['typsuche', 'Typ suchen', 'text', { max: 60, platz: 'Typ, Bezeichnung oder Art.-Nr.' }],
+  ['typ', 'Typ', 'auswahl', { nach: { feld: ['hersteller', 'kat', 'unterart', 'typsuche'], optionen: typOptionen } }],
   ['bez', 'Bezeichnung', 'text', { pflicht: true }], ['fbl', `${FBL} (Blockschaltbild)`, 'check'], ['anz', 'Anzahl', 'zahl'], ['vds', 'VdS-Nummer', 'text'], ['bem', 'Bemerkung', 'text'], ['alsSteuer', 'als Steuergruppe anlegen', 'check']];
 /** Typ des Geräte-Dialogs (Marke aus der gewählten Option, sonst Suche über Typ und Hersteller) */
 function dialogTyp(d) {
@@ -545,7 +565,7 @@ export function geraetSichtbar(d) {
 }
 /** Gelesenen Geräte-Eintrag bereinigen: ausgeblendete Felder leer; das Häkchen fbl wird nicht gespeichert; die Bezeichnung
  *  setzt allein der change-Handler beim Anhaken – beim Speichern bleibt bez, wie sie im Feld steht */
-export const geraetLesen = ({ fbl, ...x }) => ({ ...x, kat: x.kat || 'sonstige', unterart: x.kat === 'fwp' ? x.unterart || '' : '', alsSteuer: x.kat === 'modul' && !!x.alsSteuer });
+export const geraetLesen = ({ fbl, typsuche, ...x }) => ({ ...x, kat: x.kat || 'sonstige', unterart: x.kat === 'fwp' ? x.unterart || '' : '', alsSteuer: x.kat === 'modul' && !!x.alsSteuer });
 // Typwahl im Geräte-Dialog: Bezeichnung und VdS-Nr. vorbelegen, solange leer (bzw. selbst vorbelegt); Typ eines anderen Herstellers setzt dessen Namen
 document.addEventListener('change', e => {
   const d = e.target.closest?.('dialog'); if (!d || !d.querySelector('#f-alsSteuer')) return;
@@ -559,14 +579,17 @@ document.addEventListener('change', e => {
   const o = e.target.tagName === 'SELECT' ? e.target.selectedOptions[0] : null, m = o?.dataset.marke || '';
   const t = e.target.value ? dialogTyp(d) : null;
   if (t) {
-    const he = d.querySelector('#f-hersteller');
-    if (he && m && F.markeVon(he.value) !== m) feldSetzen(he, m);
+    // Typ einer anderen Marke setzt deren Namen – ein von Hand eingetragener Hersteller (Freitext, keine bekannte Marke) bleibt (P1.10, D3)
+    const he = d.querySelector('#f-hersteller'), mh = he ? F.markeVon(he.value) : '';
+    const bekannt = !mh || Object.keys(F.GERAETETYPEN.marken || {}).includes(mh) || (F.GERAETETYPEN.unabhaengig || []).some(x => x.toLowerCase() === mh.toLowerCase());
+    if (he && m && mh !== m && bekannt) feldSetzen(he, m);
     for (const [k, v] of [['bez', t.bez], ['vds', t.vds]]) { const f = d.querySelector('#f-' + k); if (f && v && (!f.value || f.dataset.auto)) { f.value = v; f.dataset.auto = '1'; } }
   }
   vdsHinweis(d);
 });
 document.addEventListener('input', e => {
   const d = e.target.closest?.('dialog'); if (!d) return;
+  if (e.target.id === 'f-typsuche' && d.querySelector('#f-alsSteuer')) { e.target.dispatchEvent(new Event('change', { bubbles: true })); return; }   // Typliste folgt dem Suchtext sofort
   if (e.target.id === 'f-bez' || e.target.id === 'f-vds') delete e.target.dataset.auto;
   if (e.target.id === 'f-vds' && d.querySelector('#f-alsSteuer')) vdsHinweis(d);
 });

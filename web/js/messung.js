@@ -18,3 +18,20 @@ export function bewerteStipa(punkte) {
   const mittel = Math.round(w.reduce((s, x) => s + x, 0) / w.length * 1e6) / 1e6, einzelUnter = w.map((x, i) => x < GRENZEN.stiPunkt ? i : -1).filter(i => i >= 0);
   return { ok: !einzelUnter.length && mittel > GRENZEN.stiMittel, mittel, einzelUnter };
 }
+
+/** Marker-Messwerte beim Start einer Inbetriebnahme in die Messliste (Liste 15.12.2026, P1.7): nur Messpunkt-Marker mit Werten und ohne
+ *  Prüfung; gleiche Art und Nummer wie ein vorhandener Messpunkt der Prüfung (oder ein früherer Marker) wird nicht doppelt angelegt.
+ *  → { neu: [{ art, nr, ort, werte, pruefung, marker }], marker: [Kennung der Marker, die danach die Prüfung bekommen] } */
+export function markerUebernahme(marker, messpunkte, pid) {
+  const da = new Set((messpunkte || []).filter(x => x.pruefung === pid && !x.weg).map(x => `${x.art || 'schall'}|${x.nr}`)), neu = [], ids = [];
+  for (const m of marker || []) {
+    if ((m.art || m.ebene) !== 'messpunkt' || m.pruefung || m.weg) continue;
+    const art = m.mart || 'schall', stipa = art === 'stipa', schluessel = stipa ? ['sti'] : ['ruhe', 'alarm'];
+    const werte = {}; for (const k of schluessel) werte[k] = m[k] == null ? '' : String(m[k]);
+    if (!stipa) werte.schlaf = !!m.schlaf;
+    if (!schluessel.some(k => String(werte[k]).trim() !== '')) continue;
+    const s = `${art}|${m.nr}`; if (da.has(s)) continue; da.add(s);
+    neu.push({ art, nr: String(m.nr), ort: m.ort || '', werte, pruefung: pid, marker: m.id }); ids.push(m.id);
+  }
+  return { neu, marker: ids };
+}

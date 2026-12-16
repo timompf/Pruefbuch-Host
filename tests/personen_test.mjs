@@ -41,6 +41,11 @@ t(plan.filter(e => e.id === 'p1').length === 1, 'Plan: ein Eintrag je Datensatz'
 t(P.zusammenfuehrenPlan('Hans Müller', ['MÜLLER HANS', 'Hans Müller'], { pruefung: [{ id: 'p', techniker: ['MÜLLER HANS', 'Hans Müller'] }] })[0].felder.techniker.join() === 'Hans Müller', 'Plan: [alt, ziel] wird [ziel]');
 t(P.zusammenfuehrenPlan('Hans Müller', ['MÜLLER HANS'], { pruefung: [{ id: 'p', techniker: ['Anna', 'MÜLLER HANS'] }] })[0].felder.techniker.join() === 'Anna,Hans Müller', 'Plan: andere Namen bleiben');
 t(P.zusammenfuehrenPlan('Hans Müller', [], daten).length === 0, 'Plan ohne alte Namen leer');
+// Liste 15.12. (P1.5 B4): nur der ersetzte Name wird entdoppelt, unbeteiligte exakte Dubletten bleiben
+const dub = P.zusammenfuehrenPlan('Hans Müller', ['MÜLLER HANS'], { pruefung: [{ id: 'p1', techniker: ['MÜLLER HANS', 'Eva', 'Eva'] }] });
+t(JSON.stringify(dub[0]?.felder.techniker) === '["Hans Müller","Eva","Eva"]', 'Plan: unbeteiligte Dublette bleibt', dub);
+const dub2 = P.zusammenfuehrenPlan('Hans Müller', ['MÜLLER HANS'], { pruefung: [{ id: 'p1', techniker: ['Eva', 'MÜLLER HANS', 'Eva', 'Hans Müller'] }] });
+t(JSON.stringify(dub2[0]?.felder.techniker) === '["Eva","Hans Müller","Eva"]', 'Plan: Zielname einmal an erster Stelle, Dublette Eva bleibt', dub2);
 // Nur betroffene Datensätze: unberührte Werte bleiben unverändert (kein Trimmen, keine Normalisierung)
 const rein = P.zusammenfuehrenPlan('Hans Müller', ['MÜLLER HANS'], {
   anlage: [{ id: 'n1', techniker: '  Eva Alt  ' }, { id: 'n2', techniker: '   ' }, { id: 'n3', techniker: 'MÜLLER HANS' }],
@@ -88,4 +93,24 @@ const vd = { anlage: [{ id: 'v1', techniker: 'MÜLLER HANS' }], pruefung: [{ id:
   einsatz: [{ id: 'v5', status: 'abgeschlossen', techniker: 'MÜLLER HANS' }, { id: 'v6', status: 'offen', techniker: 'MÜLLER HANS' }] };
 const vv = P.zusammenfuehrenVorschau('Hans Müller', ['MÜLLER HANS'], vd);
 t(vv.plan.map(e => e.id).join() === 'v1,v3,v6' && vv.gesperrt === 2, 'zusammenfuehrenVorschau: abgeschlossene Protokolle getrennt gezählt, nicht im Plan', vv);
+// P1.7 (Entwurf 15.12.2026, P1.4): gleicher Namensschlüssel zweier Konten – dieselbe Regel wie meine_namen in server.py
+{
+  const tom = { id: 'tom', name: 'Jan Müller' }, bob = { id: 'bob', name: 'Mueller Jan' }, konten = [tom, bob, { id: 'ada', name: 'Ada Admin' }];
+  const k = S('Jan Müller');
+  t(!P.meineNamen(tom, [], konten).has(k) && !P.meineNamen(bob, [], konten).has(k), 'P1.7: zwei Konten mit gleichem Schlüssel – Kontoname zählt für keines');
+  t(P.meineNamen(tom, [], null).has(k), 'P1.7: ohne Kontenliste (kein Cache) zählt der Kontoname');
+  t(P.meineNamen(tom, []).has(k), 'P1.7: Kontenliste weggelassen = null');
+  t(P.meineNamen(tom, [], [tom, { id: 'bob', name: 'Mueller Jan', aktiv: false }]).has(k), 'P1.7: gesperrtes zweites Konto zählt nicht');
+  t(P.meineNamen(tom, [], [tom]).has(k), 'P1.7: Kontenliste nur mit dem eigenen Konto');
+  const pe = [{ id: 'p1', name: 'Jan Müller', konto: 'tom', aliase: [] }];
+  t(P.meineNamen(tom, pe, konten).has(k), 'P1.7: Person „Jan Müller“ mit konto=tom → tom erkennt den Namen');
+  t(!P.meineNamen(bob, pe, konten).has(k), 'P1.7: … bob nicht');
+  t(!P.meineNamen(bob, pe, [bob]).has(k), 'P1.7: Person eines anderen Kontos macht den Namen mehrdeutig, auch ohne zweites aktives Konto');
+  t(!P.meineNamen(bob, [{ id: 'p2', name: 'Jemand', konto: 'tom', aliase: ['MÜLLER JAN'] }], [bob]).has(k), 'P1.7: Alias einer Person eines anderen Kontos genauso');
+  t(P.meineNamen(bob, [{ id: 'p3', name: 'Jan Müller', konto: 'tom', zusammengefuehrt: 'p1' }], [bob]).has(k), 'P1.7: zusammengeführte Person zählt nicht');
+  t(P.meineNamen(bob, [{ id: 'p4', name: 'Jan Müller', konto: null }], [bob]).has(k), 'P1.7: Person ohne Konto zählt nicht');
+  t(P.namenMehrdeutig(tom, [], konten) === true && P.namenMehrdeutig(bob, [], konten) === true, 'P1.7: namenMehrdeutig für beide ohne Person');
+  t(P.namenMehrdeutig(tom, pe, konten) === false && P.namenMehrdeutig(bob, pe, konten) === true, 'P1.7: namenMehrdeutig – tom hat eine Person, bob nicht');
+  t(P.namenMehrdeutig(tom, [], [tom]) === false && P.namenMehrdeutig(tom, [], null) === false, 'P1.7: namenMehrdeutig ohne Konflikt bzw. ohne Kontenliste false');
+}
 console.log(`Personen: ${ok} bestanden, ${nok} fehlgeschlagen`); process.exit(nok ? 1 : 0);
