@@ -24,6 +24,16 @@ U = aufbauen(anlage={"geraeteliste": [{"id": "galt", "anz": "1", "bez": "Altger�
 sichtbar = lambda pg, sel: pg.evaluate("s => { const e = document.querySelector(s); const l = e && e.closest('label'); return !!e && !!l && !l.hidden && l.offsetParent !== null; }", sel)
 optionen = lambda pg, sel: pg.evaluate("s => [...document.querySelectorAll(s + ' option')].map(o => [o.parentElement.tagName === 'OPTGROUP' ? o.parentElement.label : '', o.value, o.textContent])", sel)
 eintraege = lambda pg, pid, liste: [v for k, v in hol(pg, pid).items() if k.startswith("el_%s_" % liste) and v and not v.get("weg")]
+
+
+def warte_tn(pg, pid, anzahl):
+    """Warten, bis die Prüfung anzahl gefüllte Ringlisten (tn_*) hat. Der Melder-Import schreibt sie erst nach dem Schließen des Dialogs
+    (importe.js: import('./bsbeditor.js').then(…) – lokal 20–60 ms nach dem sgv, auf GitHub Actions länger). Kein Fehler bei Zeitablauf: das meldet die Prüfung danach."""
+    import time
+    from browser import TEST_ZEIT
+    ende = time.time() + TEST_ZEIT / 1000
+    while time.time() < ende and len([k for k, v in hol(pg, pid).items() if k.startswith("tn_") and v]) < anzahl:
+        time.sleep(0.1)
 try:
     with sync_playwright() as p:
         b, pg = browser(U, p)
@@ -245,7 +255,7 @@ try:
             pr = hol(pg, pid)
             L.pruefe(pr.get("sgv") and len(pr["sgv"]["gruppen"]) == 2, "Vorschlag an der Prüfung gemerkt (sgv, zwei Gruppen)", pr.get("sgv"))
             L.pruefe(not eintraege(pg, pid, "steuer"), "bis zum „Übernehmen“ keine neue Steuergruppe im Entwurf")
-            warte(pg, "true")
+            warte_tn(pg, pid, 2)
             tn = {k: v for k, v in hol(pg, pid).items() if k.startswith("tn_")}
             L.pruefe(len(tn) == 2 and any(t.get("rolle") == "melder" and t.get("typ") == "NFXI-OPT" for v in tn.values() for t in v), "Teilnehmertypen der Melder in den Ringlisten (tn_*)", list(tn))
             reiter("steuer"); pg.wait_for_selector("#sg-vorschlag")
@@ -401,7 +411,7 @@ try:
             speichere(pg, "pruefung", pid, {"sgv": None, "tn_1_1": None})
             zipb = IB.erzeuge(mit_io=True)
             pg.click('[data-a="iaImport"]'); pg.set_input_files("dialog[open] #mi-datei", {"name": "inspire.zip", "mimeType": "application/zip", "buffer": zipb})
-            pg.wait_for_selector("#mi-ibn"); ok(pg); pg.wait_for_selector("dialog[open]", state="detached"); warte(pg, "true")
+            pg.wait_for_selector("#mi-ibn"); ok(pg); pg.wait_for_selector("dialog[open]", state="detached"); warte_tn(pg, pid, 2)
             pr = hol(pg, pid); tn = {k: v for k, v in pr.items() if k.startswith("tn_") and v}
             L.pruefe(sorted(tn) == ["tn_1_1", "tn_1_2"] and all(t.get("ring") for v in tn.values() for t in v), "Inspire: nur Ringe mit Nummer in tn_* (keine Kanäle der Zentrale)", {k: len(v) for k, v in tn.items()})
             L.pruefe(any(t.get("adresse") == "Steckplatz 6.1" for t in (pr.get("sgv") or {}).get("tn", [])), "Inspire: Steuerausgang der Zentrale steht im Vorschlag", (pr.get("sgv") or {}).get("tn"))
