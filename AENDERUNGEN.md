@@ -5,6 +5,14 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Blockschaltbild: Geräte frei verschieben (Paket P5, Branch `feature/blockschaltbild-frei`)
+- **Ziehen:** Geräte im Blockschaltbild-Editor lassen sich mit der Maus an eine feste Stelle ziehen (ein Schatten zeigt den Rasterpunkt); am Handy und Tablet nach 0,4 s langem Druck (`web/js/bsbeditor.js`, `web/js/blockschaltbild.js`, `web/app.css`). Ziehen auf freier Fläche verschiebt weiter den Ausschnitt.
+- **Tastatur:** Pfeil ±15, Umschalt+Pfeil ±75, Pos1 = wieder automatisch, Enter/Leertaste = Menü (`web/js/bsbeditor.js`; Hilfe in `web/js/bedienung.js`, `web/wiki.json`, `LIES MICH.txt`).
+- **Gerätedialog:** neu „Automatisch setzen“ und „Auf Blatt …“ (`web/js/bsbeditor.js`).
+- **„Alle automatisch“** hebt alle festen Positionen des Blatts auf, nach Rückfrage.
+- **Positionen bleiben** beim Neu-Einlesen der Ringe und im neuen Stand erhalten (`web/js/blockschaltbild.js`).
+- **Warnung „⚠ Überschneidung“**, wenn ein Gerät auf Leitungen liegt – unter der Zeichnung mit dem Weg zurück, als Marke in der Zoomleiste.
+
 ### Import-Anleitungen im Wiki (Paket P3, Branch `docs/wiki-import`)
 Grundlage: Auftrag vom 15.12.2026, Plan `docs/superpowers/plans/2026-12-15-offene-punkte-lager-plan.md`.
 - **Sieben neue Wiki-Artikel** unter Wiki › Bedienung des Servicebuchs: „Anlagendaten importieren – Überblick“ sowie je ein Artikel für Esser (tools 8000), Hekatron (Integral, IAC), Hertek (Penta), Notifier NF-Zentralen (NF5000-PK), Notifier INSPIRE und Tabellen/Word-Verzeichnisse. Jeder Herstellerartikel erklärt „So bekommst du die Datei“, „Was das Servicebuch daraus liest“ und „Häufige Fehler“; Export-Schritte, die aus der Anleitung eines Drittanbieters stammen (z. B. 7systems/BMAcloud), sind so gekennzeichnet und mit der eigenen Softwareversion zu prüfen; nicht öffentlich beschriebene Menüs werden nicht erfunden, sondern auf das Handbuch des Herstellers verwiesen; Quellen sind angegeben (`web/wiki.json`, Ausgabe 2026-12-16.1; Test `tests/wiki_test.mjs`).
