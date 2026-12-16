@@ -117,3 +117,26 @@ export function feldLesbar(feld) {
   if (/^i_./.test(k)) return `Abschnitt ${k.slice(2)}`;
   return FELD_TEXT[k] || k;
 }
+
+// ---------------------------------------------------------------- Fix P4 (Befund 2, M3)
+/** Kennung einer Unterschrift: eigene Kennung (seit 1.4), sonst ihr Zeitstempel (= sig_kennung in server.py) */
+export const sigKennung = s => String(s?.sid || s?.ts || '');
+/** Kennungen aller Unterschriften eines Protokolls, dazu die von einem zweiten Abschluss ersetzten (sig_frueher, setzt nur der Server):
+ *  keine davon zählt in einer Revision als neue Unterschrift (= sig_zeiten + sig_frueher in server.py) */
+export const sigZeiten = x => [...Object.values(istObj(x?.unterschriften) ? x.unterschriften : {}), ...(Array.isArray(x?.personen) ? x.personen : [])].map(sigKennung)
+  .concat(Array.isArray(x?.sig_frueher) ? x.sig_frueher.map(String) : []).filter(Boolean);
+const SIG_FELDER = new Set(['unterschriften', 'personen']);
+/** Einstellungen › Konflikte › „Verworfenen übernehmen“: Unterschriften werden an abgeschlossenen Protokollen nicht übernommen – sonst gälte
+ *  die alte Unterschrift in der Revision als neu. → Hinweistext (der Konflikt lässt sich dann erledigen) bzw. '' (normal übernehmen) */
+export function uebernahmeHinweis(z, r) {
+  if (!['pruefung', 'einsatz'].includes(z?.art) || r?.status !== 'abgeschlossen' || !SIG_FELDER.has(z?.feld)) return '';
+  return 'Unterschriften werden nicht übernommen – zum Abschluss neu unterschreiben (Protokoll bearbeiten).';
+}
+const ohnePos = e => istObj(e) ? Object.fromEntries(Object.entries(e).filter(([k]) => k !== 'pos')) : e;
+/** M3: steht der übernommene Wert im Datensatz? m = { feld, wert, teil } (teil: Teilwerte je Melder-Nr. bzw. Schlüssel eines Konflikts
+ *  „zweiter Abschluss“ – eingemischt, pos wird beim Zusammenführen neu gezählt), sonst der ganze Wert des Felds */
+export function wertEingemischt(m, x) {
+  const ist = x?.[m?.feld];
+  if (m?.teil && istObj(m.wert)) return istObj(ist) && Object.entries(m.wert).every(([k, v]) => gleich(ohnePos(ist[k]), ohnePos(v)));
+  return gleich(ist, m?.wert);
+}

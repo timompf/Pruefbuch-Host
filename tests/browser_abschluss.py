@@ -57,7 +57,7 @@ try:
 
         def anmelden(login):
             ctx = b.new_context(viewport={"width": 1300, "height": 950}); s = ctx.new_page(); s.fehler = []
-            s.on("pageerror", lambda e: s.fehler.append("pageerror: %s" % e))
+            s.on("pageerror", lambda e: s.fehler.append("pageerror: %s %s" % (e, (getattr(e, "stack", "") or "")[:400])))
             s.on("dialog", lambda d: d.accept())
             s.goto(U.host); s.fill("#f-login", login); s.fill("#f-passwort", PW[login]); s.click("#anm button.primaer"); s.wait_for_selector("#haupt")
             return ctx, s

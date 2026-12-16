@@ -1445,6 +1445,8 @@ def senden():
                         lokal_setzen(d, dict(erg[p["id"]], art=p["art"]))
                     elif p["id"] in abg:
                         nach.append(p["id"])
+                        if abg[p["id"]].get("code") == 409 and set(p["felder"]) == {"protokoll", "protokoll_neu"} and p["felder"]["protokoll_neu"] is None:
+                            continue     # M7: Protokoll nach zweitem Abschluss schon anderswo neu erzeugt – kein „Nicht übernommen“; Stand des Servers holen
                         S.verlauf("Abgleich", "Vom Server nicht übernommen", "%s: %s" % (p["art"], abg[p["id"]].get("fehler") or "")[:300])
                         m_setz("hub_abgelehnt", int(m_zahl("hub_abgelehnt")) + 1)
                         m_setz("hub_hinweis", "Nicht übernommen (%s): %s Die Fassung dieses Geräts liegt am Server bei den gleichzeitigen Änderungen "

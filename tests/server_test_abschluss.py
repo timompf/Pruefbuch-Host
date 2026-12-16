@@ -204,6 +204,81 @@ try:
            and any(z["feld"] == "m_3" for z in konflikte(U, "p12")), "ohne Tätigkeit „Wartung“: 403, Ergebnisse in den Konflikten", [x, p.get("rev_nr")])
     req(U.host, "/api/benutzer/%s" % U.id["paula"], {"rechte": {}}, A, "PUT")
 
+    # ---------------- Fix P4, Befund 1: der zweite Abschluss braucht das Recht „revision“ (basis und Kennzeichen kommen vom Client)
+    v0 = anlegen(U, T, "p16")
+    sync(U, T, abschluss("p16", v0, m_1={"1": melder("2026-12-10T10:00:00")}, protokoll="<p>R01</p>"))
+    s, _ = req(U.host, "/api/benutzer/%s" % U.id["paula"], {"rechte": {"taetig": ["wartung"], "taetigV": 2}}, A, "PUT")
+    x = sync(U, P, abschluss("p16", 0, m_3={"1": melder("2026-12-10T11:00:00")}))
+    p = hol(U, A, "p16")["d"]
+    pruefe(s == 200 and x["fehler"] and x["fehler"][0]["code"] == 403 and not p.get("rev_nr") and "m_3" not in p and not p.get("protokoll_neu")
+           and any(z["feld"] == "m_3" for z in konflikte(U, "p16")), "nur Tätigkeit „Wartung“ (ohne „Revision“): zweiter Abschluss 403, Felder in den Konflikten", [x, p.get("rev_nr")])
+    x = sync(U, P, {"id": "p16", "art": "pruefung", "basis": 0, "felder": {"protokoll": "<p>fremd</p>", "protokoll_neu": None}})
+    pruefe(x["fehler"] and hol(U, A, "p16")["d"].get("protokoll") == "<p>R01</p>", "… und kann das Protokoll danach nicht ersetzen", x)
+    req(U.host, "/api/benutzer/%s" % U.id["paula"], {"rechte": {}}, A, "PUT")
+    # Kennzeichen zweiterAbschluss vom Browser (kein gekoppeltes Gerät) wird ignoriert: Gerät kannte den Abschluss → 409 wie bisher
+    v0 = anlegen(U, T, "p17")
+    sync(U, T, abschluss("p17", v0, m_1={"1": melder("2026-12-10T10:00:00")}))
+    a = abschluss("p17", hol(U, A, "p17")["v"], m_3={"1": melder("2026-12-10T11:00:00")})
+    a["zweiterAbschluss"] = True
+    x = sync(U, P, a)
+    p = hol(U, A, "p17")["d"]
+    pruefe(x["fehler"] and x["fehler"][0]["code"] == 409 and not p.get("rev_nr") and "m_3" not in p, "Browser mit Kennzeichen zweiterAbschluss: ignoriert, 409", [x, p.get("rev_nr")])
+
+    # ---------------- Fix P4, Befund 2b: ersetzte Unterschriften (sig_frueher) zählen in einer späteren Revision nicht als neu
+    v0 = anlegen(U, T, "p18")
+    sync(U, T, abschluss("p18", v0, unterschriften={"techniker": SIG("s21")}, protokoll="<p>R01</p>"))
+    sync(U, P, abschluss("p18", v0, m_3={"1": melder("2026-12-10T11:00:00")}, unterschriften={"techniker": SIG("s22")}))
+    p = hol(U, A, "p18")["d"]
+    pruefe(p.get("rev_nr") == 2 and "s21" in (p.get("sig_frueher") or []), "zweiter Abschluss merkt die ersetzte Unterschrift in sig_frueher", p.get("sig_frueher"))
+    # M1: neu erzeugtes Protokoll nur, wenn das Gerät den Stand mit protokoll_neu kannte
+    x = sync(U, T, {"id": "p18", "art": "pruefung", "basis": v0, "felder": {"protokoll": "<p>alt</p>", "protokoll_neu": None}})
+    pruefe(x["fehler"] and x["fehler"][0]["code"] == 409 and hol(U, A, "p18")["d"].get("protokoll_neu") is True, "M1: Neuerzeugung mit älterer Basis → 409", x)
+    x = sync(U, T, {"id": "p18", "art": "pruefung", "basis": hol(U, T, "p18")["v"], "felder": {"protokoll": "<p>R02</p>", "protokoll_neu": None}})
+    pruefe(not x["fehler"] and hol(U, A, "p18")["d"].get("protokoll_neu") is None, "M1: mit aktueller Basis angenommen", x)
+    x = sync(U, T, {"id": "p18", "art": "pruefung", "basis": hol(U, T, "p18")["v"], "felder": {"status": "laufend", "rev": {"grund": "Nachprüfung", "html": "<p>R02</p>"}}})
+    pruefe(not x["fehler"] and hol(U, A, "p18")["d"].get("rev"), "Revision begonnen", x)
+    x = sync(U, T, {"id": "p18", "art": "pruefung", "basis": hol(U, T, "p18")["v"], "felder": {"status": "abgeschlossen", "unterschriften": {"techniker": SIG("s21")},
+                                                                                         "rev": {"nr": 3, "grund": "Nachprüfung", "html": "<p>R02</p>", "fertig": True}}})
+    pruefe(x["fehler"] and x["fehler"][0]["code"] == 409 and "neue Unterschrift" in x["fehler"][0]["fehler"] and hol(U, A, "p18")["d"].get("rev_nr") == 2,
+           "Revision mit der Unterschrift aus R01 → Abschluss abgelehnt", x)
+    x = sync(U, T, {"id": "p18", "art": "pruefung", "basis": hol(U, T, "p18")["v"], "felder": {"status": "abgeschlossen", "unterschriften": {"techniker": SIG("s23")},
+                                                                                         "rev": {"nr": 3, "grund": "Nachprüfung", "html": "<p>R02</p>", "fertig": True}}})
+    pruefe(not x["fehler"] and hol(U, A, "p18")["d"].get("rev_nr") == 3, "… mit neuer Unterschrift R03", x)
+
+    # ---------------- M1: weiterer Abschluss, solange protokoll_neu gesetzt ist → vorige Fassung „nicht erzeugt“ statt des HTML von R01
+    v0 = anlegen(U, T, "p19")
+    sync(U, T, abschluss("p19", v0, m_1={"1": melder("2026-12-10T10:00:00")}, protokoll="<p>R01</p>"))
+    sync(U, P, abschluss("p19", v0, m_3={"1": melder("2026-12-10T11:00:00")}))
+    x = sync(U, A, abschluss("p19", v0, m_5={"1": melder("2026-12-10T12:00:00")}))
+    p = hol(U, A, "p19")["d"]
+    ra = p.get("rev_alt") or []
+    pruefe(not x["fehler"] and p.get("rev_nr") == 3 and len(ra) == 2 and ra[0]["html"] == "<p>R01</p>" and ra[1]["nr"] == 2 and ra[1]["html"] == ""
+           and ra[1].get("nicht_erzeugt") is True and p.get("protokoll_neu") is True, "M1: R02 nie erzeugt → rev_alt mit nicht_erzeugt statt HTML von R01", ra)
+
+    # ---------------- M6: wiederholter erster Abschluss nach dem zweiten → keine Schein-R03
+    v0 = anlegen(U, T, "p15")
+    erst = abschluss("p15", v0, m_1={"1": melder("2026-12-10T10:00:00", "ok")}, unterschriften={"techniker": SIG("s30")}, protokoll="<p>R01</p>")
+    sync(U, T, erst)
+    sync(U, P, abschluss("p15", v0, m_1={"1": melder("2026-12-10T12:00:00", "mangel")}, unterschriften={"techniker": SIG("s31")}))
+    n_k = len(konflikte(U, "p15"))
+    x = sync(U, T, erst)
+    p = hol(U, A, "p15")["d"]
+    pruefe(not x["fehler"] and p.get("rev_nr") == 2 and len(konflikte(U, "p15")) == n_k, "M6: Wiederholung des ersten Abschlusses → keine R03, keine neuen Konflikte",
+           [x, p.get("rev_nr"), konflikte(U, "p15")])
+
+    # ---------------- M5: Mangelstatus „erledigt (doppelt)“ vom Client nur mit dem Recht „Mängel abstellen“
+    req(U.host, "/api/benutzer/%s" % U.id["paula"], {"rechte": {"taetig": ["wartung"], "taetigV": 2}}, A, "PUT")
+    mgP = lambda mid, txt: {"id": mid, "art": "mangel", "basis": 0, "felder": {"anlage": "a1", "pruefung": "p15", "bezug": {"typ": "melder", "mg": 1, "nr": 1}, "text": txt, "status": "offen", "art": "Defekt"}}
+    sync(U, T, mgP("mD", "Melder 1/1 Kappe fehlt"))
+    x = sync(U, P, mgP("mE", "Melder 1/1 Kappe fehlt"))
+    pruefe(not x["fehler"] and x["ergebnisse"][0]["d"].get("status") == "erledigt (doppelt)", "M5: vom Server gesetzt – auch ohne das Recht", x)
+    x = sync(U, P, mgP("mF", "anderer Mangel"))
+    x = sync(U, P, {"id": "mF", "art": "mangel", "basis": hol(U, P, "mF")["v"], "felder": {"status": "erledigt (doppelt)"}})
+    pruefe(x["fehler"] and x["fehler"][0]["code"] == 403 and hol(U, A, "mF")["d"]["status"] == "offen", "M5: vom Client ohne „Mängel abstellen“ → 403", x)
+    req(U.host, "/api/benutzer/%s" % U.id["paula"], {"rechte": {}}, A, "PUT")
+    x = sync(U, P, {"id": "mF", "art": "mangel", "basis": hol(U, P, "mF")["v"], "felder": {"status": "erledigt (doppelt)"}})
+    pruefe(not x["fehler"], "M5: mit dem Recht angenommen", x)
+
     # ---------------- Abgleichsdatei: derselbe Ablauf
     v0 = anlegen(U, T, "p8")
     sync(U, T, abschluss("p8", v0, m_1={"1": melder("2026-12-10T10:00:00")}, protokoll="<p>R01</p>"))
@@ -263,6 +338,24 @@ try:
     # und ohne protokoll_neu lokal bleibt die Sperre am Gerät
     x = sync(U, GT, {"id": "p10", "art": "pruefung", "basis": hol(U, GT, "p10", U.url("g1"))["v"], "felder": {"protokoll": "<p>nochmal</p>", "protokoll_neu": None}}, basis_url=U.url("g1"))
     pruefe(x["fehler"] and x["fehler"][0]["code"] == 409, "Gerät: ohne protokoll_neu → 409 wie bisher", x)
+    # M7: Server hat das Protokoll inzwischen selbst neu erzeugt → 409 auf {protokoll, protokoll_neu: None} zählt am Gerät nicht als abgelehnt
+    v0 = anlegen(U, U.A, "p20")
+    sync(U, T, abschluss("p20", v0, m_1={"1": melder("2026-12-10T10:00:00")}, protokoll="<p>R01</p>"))
+    sync(U, P, abschluss("p20", v0, m_3={"1": melder("2026-12-10T11:00:00")}))
+    pruefe(warte(lambda: hol(U, GT, "p20", U.url("g1")).get("d", {}).get("protokoll_neu") is True, 30), "M7: Gerät kennt protokoll_neu")
+    U.stopp("host")
+    x = sync(U, GT, {"id": "p20", "art": "pruefung", "basis": hol(U, GT, "p20", U.url("g1"))["v"], "felder": {"protokoll": "<p>vom Gerät</p>", "protokoll_neu": None}}, basis_url=U.url("g1"))
+    pruefe(not x["fehler"], "M7: Gerät erzeugt ohne Verbindung neu", x)
+    U.stopp("g1")
+    U.start_host(); U.admin_neu()
+    x = sync(U, U.A, {"id": "p20", "art": "pruefung", "basis": hol(U, U.A, "p20")["v"], "felder": {"protokoll": "<p>am Server</p>", "protokoll_neu": None}})
+    pruefe(not x["fehler"], "M7: am Server zuerst neu erzeugt", x)
+    ab2, hw2 = int(U.meta("g1", "hub_abgelehnt") or 0), U.meta("g1", "hub_hinweis")
+    U.start_geraet("g1"); GT = U.anmelden("g1", "tom")
+    pruefe(warte(lambda: req(U.url("g1"), "/geraet/status")[1]["offen"] == 0 and hol(U, GT, "p20", U.url("g1"))["d"].get("protokoll") == "<p>am Server</p>", 60),
+           "M7: Gerät übernimmt das Protokoll des Servers", hol(U, GT, "p20", U.url("g1"))["d"])
+    pruefe(int(U.meta("g1", "hub_abgelehnt") or 0) == ab2 and U.meta("g1", "hub_hinweis") == hw2, "M7: kein „Nicht übernommen“ am Gerät",
+           [U.meta("g1", "hub_abgelehnt"), U.meta("g1", "hub_hinweis")])
 
     # ---------------- P4.3: Protokoll nach dem zweiten Abschluss neu erzeugen – Ausnahme und Sperre
     NEU = "<p>R02 neu erzeugt</p>"
