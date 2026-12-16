@@ -29,6 +29,7 @@ U = aufbauen(weitere=(
     {"id": "au5", "art": "auftrag", "basis": 0, "felder": {"anlage": "a1", "anlagen": ["a1"], "nummer": "A-5", "titel": "Ohne Angaben", "datum": "2026-12-01", "status": "offen", "positionen": []}},
     {"id": "au6", "art": "auftrag", "basis": 0, "felder": {"anlage": "a1", "anlagen": ["a1"], "nummer": "A-6", "titel": "Hoch", "datum": "2026-12-01", "status": "offen", "positionen": [], "prioritaet": "Mittel"}},
     {"id": "pb1", "art": "pruefung", "basis": 0, "felder": {"anlage": "a1", "art": "Wartung", "jahr": 2026, "quartal": 1, "tage": [HEUTE], "datum": HEUTE, "status": "laufend", "techniker": ["Ada Admin"], "vo_b1": offen, "pausiert": False}},
+    {"id": "pf1", "art": "pruefung", "basis": 0, "felder": {"anlage": "a1", "art": "Wartung", "jahr": 2026, "quartal": 2, "tage": [HEUTE], "datum": HEUTE, "status": "laufend", "techniker": ["Ada Admin"], "kopf": {}, "punkte": {}, "netz": {}, "steuer": {}, "geraete": {}, "abgestellt": {}, "vo_f1": offen, "pausiert": False}},
     {"id": "ib1", "art": "pruefung", "basis": 0, "felder": {"anlage": "a1", "art": "Inbetriebnahme", "jahr": 2026, "tage": [HEUTE], "datum": HEUTE, "status": "laufend", "techniker": ["Ada Admin"], "vo_i1": offen, "pausiert": False}},
     {"id": "es1", "art": "einsatz", "basis": 0, "felder": {"anlage": "a1", "art": "stoerung", "titel": "Ohne Auftrag", "datum": HEUTE, "status": "offen", "techniker": "Ada Admin", "vo_e1": offen, "pausiert": False}},
     {"id": "au8", "art": "auftrag", "basis": 0, "felder": {"anlage": "a1", "anlagen": ["a1"], "nummer": "A-8", "titel": "Wird fertig", "datum": "2026-12-01", "status": "offen", "positionen": [], "vo_f1": offen, "pausiert": False}},
@@ -141,12 +142,7 @@ try:
             pg.click('[data-a="auftragArchiv"][data-id="au9"]'); pg.wait_for_timeout(500)
             r = hol(pg, "au9"); L.pruefe(r.get("archiv") is True and geschl(r), "Archiv: offener Eintrag geschlossen", r)
             # Abschluss einer eigenständigen Prüfung schließt auch fremde offene Einträge
-            for _ in range(100):
-                if pg.evaluate("async () => !!(await import('./js/speicher.js')).hol('a2')"): break
-                time.sleep(0.1)
-            pg.evaluate("async () => { const m = await import('./js/pruefung.js'); m.pruefungStarten('a2', 'Wartung'); }")
-            pg.wait_for_selector("dialog[open]"); ok(pg); warte(pg, "location.hash.startsWith('#/pruefung/')")
-            pid = pg.evaluate("location.hash.split('/')[2]")
+            pid = "pf1"   # eigene Prüfung: unabhängig von den Teilen davor (an a2 läuft nach „pausieren“ schon eine, dann öffnet pruefungStarten keinen Dialog)
             speichere(pg, "pruefung", pid, {"vo_fremd": {"datum": "2026-12-14", "von": "08:00", "bis": "", "techniker": "Bert Zwei"}, "zustand": "Anlage betriebsbereit"})
             pg.goto(U.host + "/#/pruefung/%s/abschluss" % pid); pg.wait_for_selector('[data-a="prAbschliessen"]')
             pg.click('[data-a="prAbschliessen"]'); ok(pg); warte(pg, "!document.querySelector('dialog[open]')"); pg.wait_for_timeout(800)
