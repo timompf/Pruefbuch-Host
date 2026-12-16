@@ -766,14 +766,15 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None):
             raise Fehler(403, "Diese Anlage ist für dich nicht freigegeben.")
         if art == "auftrag" and not nur_vo and not auftrag_anlagen(json.loads(row["d"])) <= V:
             raise Fehler(403, "Der Auftrag umfasst eine Anlage, die für dich nicht freigegeben ist.")
-    if row and row["weg"] and not weg and felder:
+    wieder = bool(row and row["weg"] and not weg and felder)     # an den gesendeten Feldern gemessen: vom Server ergänzte Felder (Anlage einer Aufgabe, Revision) beleben nicht
+    if wieder:
         # Wiederbeleben (P1.2): nur ausdrücklich (Kennzeichen neben den Feldern) und mit dem Recht, diese Art zu löschen –
         # ohne die Sonderregel „laufende Prüfung verwerfen“. Abgelehnte Felder hebt der Aufrufer in `konflikte` auf (extra „ablegen“).
         if aend.get("wiederherstellen") is not True:
             z = str(row["zeit"] or "")[:10]
             datum = ".".join(reversed(z.split("-"))) if z else "?"
             raise Fehler(409, "Dieser Eintrag wurde inzwischen gelöscht (am %s von %s). Deine Änderung wurde nicht übernommen; "
-                              "sie ist unter Einstellungen › Konflikte aufgehoben." % (datum, row["von"] or "?"), {"ablegen": True})
+                              "sie ist unter Einstellungen › Konflikte aufgehoben." % (datum, row["von"] or "?"), {"ablegen": True, "geloescht": True})
         if stufe < LOESCHEN.get(art, SCHREIBEN[art]):
             raise Fehler(403, "Wiederherstellen ist für dich nicht freigegeben.", {"ablegen": True})
     if V is not None and not weg:
@@ -872,7 +873,7 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None):
             else:
                 dd[k] = v
             fv[k] = seq
-        neu_weg = 1 if weg else (row["weg"] if not felder else 0)
+        neu_weg = 1 if weg else (0 if wieder else row["weg"])
         anlage = dd.get("anlage") if art != "anlage" else rid
         d.execute("UPDATE daten SET d=?, v=?, fv=?, weg=?, anlage=?, von=?, zeit=? WHERE id=?",
                   (json.dumps(dd, ensure_ascii=False), seq, json.dumps(fv), neu_weg, anlage, wer, jetzt(), rid))
@@ -895,6 +896,13 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None):
     if cfg.get("geraet"):
         K.merken(d, aend)          # gekoppeltes Gerät: dieselbe Änderung später dem Server vorlegen
     return {"id": rid, "v": seq, "d": dd, "weg": weg, "konflikt": konflikt}
+
+
+def import_geloescht(n):
+    """Hinweis der Importe (P1.2): Einträge, die hier gelöscht sind, belebt ein Import nicht wieder (Fehler mit extra „geloescht“)."""
+    if not n:
+        return []
+    return ["1 Eintrag ist hier gelöscht und wurde nicht wiederhergestellt." if n == 1 else "%d Einträge sind hier gelöscht und wurden nicht wiederhergestellt." % n]
 
 
 def konflikt_ablegen(d, a, e, von, ohne_datensatz=False):
@@ -2148,14 +2156,18 @@ class Handler(BaseHTTPRequestHandler):
         with schreib_sperre:
             d.execute("BEGIN IMMEDIATE")
             try:
-                uebersprungen = 0
+                uebersprungen, geloescht = 0, 0
                 for rec in datensaetze:
                     try:
                         zusammenfuehren(d, ich["name"], {"id": rec["id"], "art": rec["art"], "basis": 0, "felder": rec["d"]}, ich)
-                    except Fehler:
-                        uebersprungen += 1      # z. B. schon übernommenes, abgeschlossenes Protokoll
+                    except Fehler as e:
+                        if e.extra.get("geloescht"):
+                            geloescht += 1
+                        else:
+                            uebersprungen += 1      # z. B. schon übernommenes, abgeschlossenes Protokoll
                 if uebersprungen:
                     bericht["hinweise"].append("%d Einträge waren schon vorhanden und abgeschlossen; sie blieben unverändert." % uebersprungen)
+                bericht["hinweise"] += import_geloescht(geloescht)
                 d.execute("COMMIT")
             except Exception:
                 d.execute("ROLLBACK")
@@ -2275,14 +2287,18 @@ class Handler(BaseHTTPRequestHandler):
                     r = d.execute("SELECT d FROM daten WHERE id='katalog' AND art='einstellung'").fetchone()
                     kat = _json(r["d"], {}) if r else {}
                     zusammenfuehren(d, ich["name"], {"id": "katalog", "art": "einstellung", "basis": 0, "felder": {"typen": {**(kat.get("typen") or {}), **neue_typen}, "entfernt": kat.get("entfernt") or []}}, ich)
-                fest = 0
+                fest, geloescht = 0, 0
                 for rec in datensaetze:
                     try:
                         zusammenfuehren(d, ich["name"], {"id": rec["id"], "art": rec["art"], "basis": 0, "felder": rec["d"]}, ich)
-                    except Fehler:
-                        fest += 1
+                    except Fehler as e:
+                        if e.extra.get("geloescht"):
+                            geloescht += 1
+                        else:
+                            fest += 1
                 if fest:
                     bericht["hinweise"].append("%d Einträge waren schon vorhanden und abgeschlossen; sie blieben unverändert." % fest)
+                bericht["hinweise"] += import_geloescht(geloescht)
                 d.execute("COMMIT")
             except Exception:
                 d.execute("ROLLBACK")
@@ -2322,15 +2338,19 @@ class Handler(BaseHTTPRequestHandler):
         with schreib_sperre:
             d.execute("BEGIN IMMEDIATE")
             try:
-                fest = 0
+                fest, geloescht = 0, 0
                 spaeter = {"aufgabe": 1, "termin": 1, "terminserie": 1}   # 1.9.0: erst nach Einsätzen und Prüfungen (Aufgaben prüfen ihre Phase)
                 for rec in sorted(gueltig, key=lambda r: spaeter.get(r["art"], 0)):
                     try:
                         zusammenfuehren(d, ich["name"], rec, ich)
-                    except Fehler:
-                        fest += 1
+                    except Fehler as e:
+                        if e.extra.get("geloescht"):
+                            geloescht += 1
+                        else:
+                            fest += 1
                 if fest:
                     hinweise.append("%d Einträge waren hier schon abgeschlossen und blieben unverändert." % fest)
+                hinweise += import_geloescht(geloescht)
                 d.execute("COMMIT")
             except Exception:
                 d.execute("ROLLBACK")

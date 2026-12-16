@@ -105,6 +105,21 @@ try:
     pruefe(st == 200 and x.get("uebernommen") == 0 and len(x.get("fehler") or []) == 1, "Abgleichsdatei: Änderung abgelehnt", (st, x))
     pruefe(zeile(U, "m1")[0] == 1, "Abgleichsdatei: Mangel bleibt gelöscht")
     pruefe(konflikte(U, "m1") > k2, "Abgleichsdatei: Konflikt angelegt")
+    # ---------------- Nachprüfung: Felder, die der Server selbst ergänzt (Anlage einer Aufgabe aus ihrer Phase), beleben nicht
+    U.sync(U.host, U.A, {"id": "au1", "art": "auftrag", "basis": 0, "felder": {"anlage": "a1", "anlagen": ["a1", "a2"], "nummer": "A-1", "titel": "Zwei Anlagen"}},
+           {"id": "e1", "art": "einsatz", "basis": 0, "felder": {"anlage": "a1", "auftrag": "au1", "art": "errichtung", "datum": "2026-12-01"}},
+           {"id": "ag1", "art": "aufgabe", "basis": 0, "felder": {"auftrag": "au1", "vorgang": "e1", "titel": "Kabel ziehen"}})
+    U.sync(U.host, U.A, {"id": "ag1", "art": "aufgabe", "basis": 999999, "weg": True, "felder": {}})
+    U.sync(U.host, U.A, {"id": "e1", "art": "einsatz", "basis": 999999, "felder": {"anlage": "a2"}})
+    c, t = senden(U, U.A, {"id": "ag1", "art": "aufgabe", "basis": 0, "felder": {}})
+    pruefe(zeile(U, "ag1")[0] == 1, "leere Änderung an gelöschter Aufgabe: vom Server ergänzte Anlage belebt nicht", (c, t, tuple(zeile(U, "ag1"))))
+    # ---------------- Importe: gelöschte Einträge mit eigener Meldung, nicht als „abgeschlossen“
+    U.sync(U.host, U.A, {"id": "m3", "art": "mangel", "basis": 0, "felder": {"anlage": "a1", "text": "importiert"}})
+    U.sync(U.host, U.A, {"id": "m3", "art": "mangel", "basis": 999999, "weg": True, "felder": {}})
+    st, x = req(U.host, "/api/import/servicebuch", {"app": "BMA Servicebuch", "version": "1.14.0", "daten": [{"id": "m3", "art": "mangel", "d": {"anlage": "a1", "text": "importiert neu"}}]}, U.A)
+    h = (x.get("bericht") or {}).get("hinweise") or []
+    pruefe(st == 200 and "1 Eintrag ist hier gelöscht und wurde nicht wiederhergestellt." in h and not any("abgeschlossen" in z for z in h), "Import: gelöschter Eintrag mit eigener Meldung", h)
+    pruefe(zeile(U, "m3")[0] == 1, "Import: gelöschter Eintrag bleibt gelöscht")
     # Löschen bleibt wie bisher; Listenfelder mit weg (no_<id>) sind keine gelöschten Datensätze
     U.sync(U.host, T, {"id": "a1", "art": "anlage", "basis": 999999, "felder": {"no_x1": {"text": "Notiz", "weg": True}}})
     pruefe(zeile(U, "a1")[0] == 0, "Listeneintrag mit weg ändert den Datensatz nicht")
