@@ -987,3 +987,5 @@ dialog.anleitungpopup .wikitext{overflow-wrap:anywhere}dialog.anleitungpopup .wi
 #sg-vorschlag .sg-orte{list-style:none;padding:0;margin:2px 0;font-size:.88rem}
 #sg-vorschlag .sg-orte li{overflow-wrap:anywhere}
 @media (max-width:700px){#sg-vorschlag .sg-abgleich{grid-template-columns:minmax(0,1fr)}}
+/* P5.3: Geräte im Blockschaltbild frei verschieben – Schatten am Rasterpunkt, gezogenes Gerät, Fokus; langer Druck markiert nichts */
+#bsb-svg{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.bsbflaeche .geraet[tabindex]{cursor:move}#bsb-svg .geraet[tabindex]:focus{outline:none}#bsb-svg .geraet[tabindex]:focus-visible{filter:drop-shadow(0 0 3px var(--akzent)) drop-shadow(0 0 3px var(--akzent))}#bsb-svg .geraet.wird-gezogen{opacity:.45}#bsb-svg .bsb-schatten{fill:rgba(255,111,0,.15);stroke:#e65100;stroke-width:2;stroke-dasharray:6 4;pointer-events:none}

@@ -332,14 +332,20 @@ const festMass = k => { const m = knotenMass(k, 1, 0); return { b: Math.max(m.b,
 /** Knoten fest auf ein Blatt setzen: knoten.pos = { blatt, x, y } (obere linke Ecke des Geräts). Rundet auf RASTER, hält den Knoten im Zeichenrahmen
  *  und außerhalb des Schriftfelds (dann darüber). Das bisherige Blatt bleibt, außer o.blattWechsel (Dialog „Auf Blatt …“). Zentralen sind nie fest. */
 export function posSetzen(bild, id, p, o = {}) {
-  const b = kopie(bild), k = b.knoten.find(x => x.id === id); if (!k || istZ(k) || !p) return b;
+  const b = kopie(bild), k = b.knoten.find(x => x.id === id), q = posRaster(bild, id, p, o); if (!k || !q) return b;
+  k.pos = { blatt: q.blatt, x: q.x, y: q.y }; return b;
+}
+/** Rasterpunkt, auf den posSetzen einen Knoten legen würde → { blatt, x, y, b, h } (b, h: Maß des Geräts), ohne das Bild zu kopieren oder zu
+ *  ändern – für den Schatten beim Ziehen (P5.3). Zentrale, unbekannte Kennung oder keine Angabe → null */
+export function posRaster(bild, id, p, o = {}) {
+  const k = (bild?.knoten || []).find(x => x.id === id); if (!k || istZ(k) || !p) return null;
   const alt = Number.isInteger(k.pos?.blatt) && k.pos.blatt >= 0 ? k.pos.blatt : null, neuB = Number.isInteger(p.blatt) && p.blatt >= 0 ? p.blatt : null;
   const blatt = o.blattWechsel || alt == null ? neuB ?? alt ?? 0 : alt, { b: w, h } = festMass(k);
   const runde = v => Math.round((Number(v) || 0) / RASTER) * RASTER, x0 = 48, y0 = 50, x1 = BLATT.b - 28, y1 = BLATT.h - 28;   // Innenrand des Zeichenrahmens
-  let x = Math.max(Math.ceil(x0 / RASTER) * RASTER, Math.min(Math.floor((x1 - w) / RASTER) * RASTER, runde(p.x)));
+  const x = Math.max(Math.ceil(x0 / RASTER) * RASTER, Math.min(Math.floor((x1 - w) / RASTER) * RASTER, runde(p.x)));
   let y = Math.max(Math.ceil(y0 / RASTER) * RASTER, Math.min(Math.floor((y1 - h) / RASTER) * RASTER, runde(p.y)));
   if (x + w > SCHRIFT.x0 && y + h > SCHRIFT.y0 - 4) y = Math.floor((SCHRIFT.y0 - 6 - h) / RASTER) * RASTER;   // nicht ins Schriftfeld
-  k.pos = { blatt, x, y }; return b;
+  return { blatt, x, y, b: w, h };
 }
 export function posWeg(bild, id) { const b = kopie(bild), k = b.knoten.find(x => x.id === id); if (k) delete k.pos; return b; }
 /** Alle festen Positionen eines Blatts aufheben (ohne Angabe: aller Blätter) */
@@ -415,9 +421,14 @@ export function ringeNeuEinlesen(bild, teilnehmer, netz) {
  *  Knoten, die es neu nicht mehr gibt, verlieren ihre Position; die Eingabe bleibt unverändert. → Kopie von neuBild */
 export function posUebernehmen(altBild, neuBild) {
   const neu = kopie(neuBild); if (!altBild || !Array.isArray(altBild.knoten) || !neu || !Array.isArray(neu.knoten)) return neu;
+  // Feldname je Ring wie tnFelder (Trennung an der ersten „|“, bei gleichem Namen Zusatz _2, _3): eine Zuordnung für alte und neue Ringe zusammen,
+  // damit z. B. Zentrale „1-A“ und „1A“ nicht auf denselben Schlüssel fallen (Minor aus der Prüfung von P5.2)
+  const RK = [...new Set([altBild, neu].flatMap(b => [...(b.ringe || []).map(r => r.id), ...b.knoten.map(k => k.ring)]).filter(r => r != null && r !== '').map(String))];
+  const FELD = tnFelder(RK.map(r => { const i = r.indexOf('|'); return i < 0 ? { zentrale: r, ring: '' } : { zentrale: r.slice(0, i), ring: r.slice(i + 1) }; }));
+  const feldVon = r => { const i = r.indexOf('|'); return FELD.get(i < 0 ? `${r}|` : r); };
   const schluessel = k => {
     if (k.netzAn && k.netzId) return [`netz:${k.netzId}`];
-    if (k.ring) { const [z, r] = String(k.ring).split('|'), feld = tnFeld(z, r ?? ''), ad = [k.adresse, ...(k.stapel || []).map(x => x.adresse)].filter(x => x != null && x !== ''); if (ad.length) return ad.map(a => modulRef(feld, a)); }
+    if (k.ring) { const feld = feldVon(String(k.ring)), ad = [k.adresse, ...(k.stapel || []).map(x => x.adresse)].filter(x => x != null && x !== ''); if (ad.length) return ad.map(a => modulRef(feld, a)); }
     return [`id:${k.id}`];
   };
   const alt = new Map(); for (const k of altBild.knoten) if (hatPos(k)) for (const s of schluessel(k)) if (!alt.has(s)) alt.set(s, k.pos);
@@ -673,7 +684,8 @@ function allgemeinSetzen(bild, quer, stich) {
         teil = kabelSvg(k, `M${g.x + g.b / 2 + 8} ${g.y + g.h}V${yu}H${ZR}`, tx(ZR + 12, yu - 3.5, kurz(lab, 60), { g: 8, f })); }
       if (passt(k, teil)) { kab += teil; if (za && zb) zz++; else if (!za && !zb) qq++; } else abkuerzen.push(k.id);
     }
-    return { art: 'allgemein', titel: bi ? `Allgemein ${bi + 1}` : 'Allgemein', zentralen: bl.baender.map(b => b.z.id), ringe: [], inhalt: kab + ger };
+    const orte = {}; for (const [id, p] of pos) if (!istZ(nach(id) || {})) orte[id] = { x: p.x, y: p.y, b: p.b, h: p.h };   // P5.3: Ort je Gerät (obere linke Ecke wie knoten.pos) für das Ziehen im Editor
+    return { art: 'allgemein', titel: bi ? `Allgemein ${bi + 1}` : 'Allgemein', zentralen: bl.baender.map(b => b.z.id), ringe: [], orte, inhalt: kab + ger };
   });
   return { blaetter: fertig, abkuerzen };
 }
@@ -738,7 +750,7 @@ function ringBlaetter(bild) {
     }
   }
   return blaetter.map((bl, bi) => {
-    let kab = '', ger = '';
+    let kab = '', ger = ''; const orte = {};   // P5.3: Ort je Teilnehmer (obere linke Ecke des Symbols wie knoten.pos)
     for (const t of bl.teile) {
       const r = t.r, rname = r.nr != null ? `Ring ${r.nr}` : `Ring ${String(r.id).split('|')[1] ?? r.name ?? ''}`, alle = bild.ringe.find(x => x.id === r.id).teilnehmer.filter(id => K.has(id));
       let vor = null, vorK = null, gi = t.ab, lr = true; const ZEIG = kabelZeigen(bild, r.id), lab = (k, ...p) => ZEIG.has(k.id) ? kabelLabel(k, ...p) : '';
@@ -746,7 +758,7 @@ function ringBlaetter(bild) {
         lr = ri === 0 || reihe.abschnitt ? true : !lr;                    // Schlangenlinie; ein Abschnitt beginnt wieder links
         const cyR = reihe.y + 62 + reihe.up, cxVon = i => RX0 + (lr ? i : RN - 1 - i) * RP;
         if (reihe.abschnitt) ger += `<g class="abschnitt"><path d="M${ZR + 74} ${reihe.y + 6}H1440" stroke="#555" stroke-width="1" stroke-dasharray="2 4" fill="none"/>${tx(1440, reihe.y + 21, kurz(reihe.abschnitt, 40), { g: 12, a: 'end' })}</g>`;
-        reihe.ids.forEach((id, i) => { const k = K.get(id), fest = hatPos(k) && Math.min(k.pos.blatt, bild._ab + blaetter.length - 1) === bi + bild._ab, cx = fest ? k.pos.x + SY / 2 : cxVon(i), cy = fest ? k.pos.y + SY / 2 : cyR, e = ein.get(id), s = fest ? (vor && cx < vor.cx ? -1 : 1) : lr ? 1 : -1, xin = cx - s * SY / 2; ger += ringGeraetSvg(k, cx, cy) + netzteilSvg(bild.knoten.filter(q => q.netzAn === id), cx, cy, bild.kanten);
+        reihe.ids.forEach((id, i) => { const k = K.get(id), fest = hatPos(k) && Math.min(k.pos.blatt, bild._ab + blaetter.length - 1) === bi + bild._ab, cx = fest ? k.pos.x + SY / 2 : cxVon(i), cy = fest ? k.pos.y + SY / 2 : cyR, e = ein.get(id), s = fest ? (vor && cx < vor.cx ? -1 : 1) : lr ? 1 : -1, xin = cx - s * SY / 2; orte[id] = { x: cx - SY / 2, y: cy - SY / 2, b: SY, h: SY }; ger += ringGeraetSvg(k, cx, cy) + netzteilSvg(bild.knoten.filter(q => q.netzAn === id), cx, cy, bild.kanten);
           const ef = e || { id: 'x' + id, kabel: '', art: 'ring', ring: r.id }, komm = ef.text ? kurz(ef.text, 22) : '', KZ = zweiZeilen(ef.text || '', 20), zeig = ZEIG.has(ef.id);
           if (fest || vor?.fest) {      // feste Position (Paket P5): rechtwinklig – waagerecht, senkrecht, waagerecht hinein; die Beschriftung steht am Ende der Leitung
             const ax = vor ? vor.cx + vor.s * SY / 2 : ZR, ay = vor ? vor.cy : cyR, xm = vor ? Math.round((ax + xin) / 2) : ZR + 20, xt = (xm + xin) / 2;
@@ -765,7 +777,7 @@ function ringBlaetter(bild) {
       else if (vor && !t.letzter) { const xo = vor.cx + vor.s * (SY / 2 + 40); kab += `<g class="weiter" color="#111"><path d="M${vor.cx + vor.s * SY / 2} ${vor.cy}H${xo}" stroke="#111" stroke-width="1.6" fill="none"/>${pfeil(xo, vor.cy, vor.s > 0 ? 'r' : 'l')}${tx(xo, vor.cy + 16, `Blatt-Nr. ${bi + 2 + bild._ab}`, { g: 8.5, a: vor.s > 0 ? 'end' : 'start' })}</g>`; }
     }
     const R = [...new Set(bl.teile.map(t => t.r))], namen = R.map(r => r.nr != null ? String(r.nr) : String(r.id).split('|')[1] ?? '');
-    return { art: 'ring', titel: `Ring ${namen.join(', ')}`, zentralen: [bl.z.id], ringe: R.map(r => r.id), inhalt: kab + ger + zentraleSvg(bl.z, OBEN + 8, UNTEN - OBEN - 8, zweiZeilen(`Ring ${namen.join(', ')}`, 20)) };
+    return { art: 'ring', titel: `Ring ${namen.join(', ')}`, zentralen: [bl.z.id], ringe: R.map(r => r.id), orte, inhalt: kab + ger + zentraleSvg(bl.z, OBEN + 8, UNTEN - OBEN - 8, zweiZeilen(`Ring ${namen.join(', ')}`, 20)) };
   });
 }
 /** Alle Blätter eines Bildes: { art, titel, zentralen, ringe, svg }. o: { kopf, datum, name, firma, hoch } – hoch dreht das Blatt für A4 hoch */
