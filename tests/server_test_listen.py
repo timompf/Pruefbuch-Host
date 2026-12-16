@@ -62,6 +62,30 @@ pruefe(json.loads(KO.extra_aus({"id": "m1", "art": "mangel", "felder": {}, "list
        "extra_aus: listenBasis nur für die Art anlage")
 hb = lambda *L: {e["id"]: LI.listen_hash(e) for e in L}
 
+# ---------------- gekoppeltes Gerät: lokal_setzen hebt den Server-Stand (hub_basis) nicht an, solange eine Änderung mit listenBasis wartet
+# (sonst übernähme der Server die wartende Liste später ganz, ein woanders angelegter Eintrag ginge verloren – Review P2.2)
+import sqlite3
+dbg = sqlite3.connect(":memory:"); dbg.row_factory = sqlite3.Row
+dbg.executescript("""CREATE TABLE daten(id TEXT PRIMARY KEY, art TEXT, d TEXT, v INTEGER, fv TEXT, weg INTEGER, anlage TEXT, von TEXT, zeit TEXT);
+CREATE TABLE meta(k TEXT PRIMARY KEY, v TEXT); INSERT INTO meta VALUES('seq','10');
+CREATE TABLE hub_basis(id TEXT PRIMARY KEY, hv INTEGER NOT NULL);
+CREATE TABLE hub_aus(n INTEGER PRIMARY KEY, id TEXT NOT NULL, art TEXT NOT NULL, felder TEXT NOT NULL, weg INTEGER NOT NULL DEFAULT 0, extra TEXT);""")
+def _seq(d):
+    n = int(d.execute("SELECT v FROM meta WHERE k='seq'").fetchone()[0]) + 1
+    d.execute("UPDATE meta SET v=? WHERE k='seq'", (str(n),)); return n
+KO.S.naechste_seq, KO.S.jetzt, KO.S._json = staticmethod(_seq), staticmethod(lambda: "2026-12-16T10:00:00"), staticmethod(lambda t, std: json.loads(t) if t else std)
+dbg.execute("INSERT INTO daten VALUES('a7','anlage',?,5,'{}',0,'a7','x','')", (json.dumps({"name": "N", "steuer": [X, Y]}),))
+dbg.execute("INSERT INTO hub_basis VALUES('a7', 3)")
+dbg.execute("INSERT INTO hub_aus(id,art,felder,weg,extra) VALUES('a7','anlage',?,0,?)", (json.dumps({"steuer": [X, Y]}), json.dumps({"listenBasis": {"steuer": hb(X)}})))
+KO.lokal_setzen(dbg, {"id": "a7", "art": "anlage", "v": 8, "weg": False, "d": {"name": "M", "steuer": [X, Z]}})
+pruefe(dbg.execute("SELECT hv FROM hub_basis WHERE id='a7'").fetchone()[0] == 3, "lokal_setzen: hub_basis bleibt, solange eine Änderung mit listenBasis wartet")
+dd = json.loads(dbg.execute("SELECT d FROM daten WHERE id='a7'").fetchone()[0])
+pruefe(dd["steuer"] == [X, Y] and dd["name"] == "M", "lokal_setzen: wartende Liste bleibt, übrige Felder vom Server", dd)
+dbg.execute("DELETE FROM hub_aus")
+dbg.execute("INSERT INTO hub_aus(id,art,felder,weg,extra) VALUES('a7','anlage',?,0,NULL)", (json.dumps({"name": "lokal"}),))
+KO.lokal_setzen(dbg, {"id": "a7", "art": "anlage", "v": 9, "weg": False, "d": {"name": "M", "steuer": [X, Z]}})
+pruefe(dbg.execute("SELECT hv FROM hub_basis WHERE id='a7'").fetchone()[0] == 9, "lokal_setzen: ohne wartende listenBasis wie bisher angehoben")
+
 U = Umgebung()
 try:
     U.start_host(); U.einrichten(("tom", "paula"))
