@@ -8,7 +8,9 @@ import { sigHtml, hatSig, sigBinden } from './signatur.js';
 // Zweiter Abschluss wird Revision (P4.1): reine Regeln der Zusammenführung, gleich wie lib/revision2.py am Server
 export { abschluesseZusammenfuehren, MANGELSTATUS, KETTE_ZUSAMMEN } from './abschluss.js';
 
-export const REV_GRUENDE = ['Nachprüfung', 'Anpassung', 'Korrektur eines Eingabefehlers', 'Nachtrag fehlender Angaben', 'Änderung auf Wunsch des Betreibers', 'Sonstiges'];
+export const REV_GRUENDE = ['Nachprüfung', 'Anpassung', 'Korrektur eines Eingabefehlers', 'Nachtrag fehlender Angaben', 'Änderung auf Wunsch des Betreibers', 'Sonstiges',
+  'Zusammenführung zweier Abschlüsse'];   // letzter Grund setzt nur der Server (P4.2), nicht zur Auswahl
+export const ZUSAMMEN_GRUND = REV_GRUENDE[REV_GRUENDE.length - 1];
 const OFFEN = { pruefung: 'laufend', einsatz: 'offen' };
 /** läuft gerade eine Bearbeitung (Revision)? */
 export const inRev = x => !!x?.rev && !x.rev.verwerfen && !x.rev.fertig;
@@ -51,7 +53,7 @@ A.revStart = async el => {
   const n = revNr(x) + 1;
   const w = await dialog('Protokoll bearbeiten', `<p>Das abgeschlossene Protokoll wird wieder geöffnet. Beim erneuten Abschließen entsteht die Fassung <b>${revName(n)}</b>; dafür ist eine neue Unterschrift des Technikers nötig.
     Die bisherige Fassung ${revName(n - 1)} bleibt erhalten und gilt bis dahin weiter. „Bearbeitung verwerfen“ stellt sie wieder her.</p>
-    <div class="raster">${felder([['grund', 'Begründung (freiwillig)', 'wahl', { werte: REV_GRUENDE }], ['bem', 'Bemerkung (freiwillig)', 'text', { max: 500, breit: true }]], {}, 'rv-')}</div>`, { okText: 'Bearbeiten', beiOk: d => lesen(d) });
+    <div class="raster">${felder([['grund', 'Begründung (freiwillig)', 'wahl', { werte: REV_GRUENDE.filter(g => g !== ZUSAMMEN_GRUND) }], ['bem', 'Bemerkung (freiwillig)', 'text', { max: 500, breit: true }]], {}, 'rv-')}</div>`, { okText: 'Bearbeiten', beiOk: d => lesen(d) });
   if (!w) return;
   const basis = { ...x }; delete basis.id; delete basis._v; delete basis.rev;
   speichere(art, x.id, { status: OFFEN[art], rev: { nr: n, grund: w.grund || '', bem: w.bem || '', von: S.benutzer.name, seit: jetztIso(), sigAlt: sigZeiten(x), basis, ...(x.protokoll ? {} : { html: await altHtml(art, x) }) } });
