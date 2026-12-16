@@ -13,7 +13,7 @@ import { artikelZuPunkt } from './wiki.js';
 import { plausWartung, plausNetz, plausHtml, plausStand, sidVon } from './plaus.js';
 import * as MP from './melderpruefung.js';
 import * as MX from './meldermatrix.js';
-import { inRev, revZeile, revKnopf, revFassungen, revSigFehlt, revAbschlussFelder, sigAlt, revName, revNr } from './revision.js';
+import { inRev, revZeile, revKnopf, revFassungen, revSigFehlt, revAbschlussFelder, sigAlt, revName, revNr, protokollNeuHinweis, protokollSperre, protokollGesperrt, protokollNeuErzeugen } from './revision.js';
 import { zeitenFuer, voKnopf, startenBeimAnlegen, vorgangBeenden, vorgangAlleBeenden } from './vorortui.js';
 
 let PID = '';
@@ -560,19 +560,20 @@ A.prAbschliessen = async () => {
 
 // ---------------------------------------------------------------- abgeschlossen / storniert
 /** Knöpfe einer abgeschlossenen Prüfung (Seite und Phasenkopf des Auftrags) */
-export function abgeschlossenKnoepfe(p) { PID = p.id; return `<button class="b primaer" data-a="prDruck">Drucken / PDF</button><button class="b" data-a="mailProtokoll" data-art="pruefung" data-id="${p.id}">Per E-Mail …</button>${revKnopf('pruefung', p)}${F.darf(2) && !p.storno && !p.importiert && p.status === 'abgeschlossen' ? '<button class="b gefahr" data-a="prStorno">Stornieren</button>' : ''}`; }
+export function abgeschlossenKnoepfe(p) { PID = p.id; return `<button class="b primaer" data-a="prDruck"${protokollSperre(p)}>Drucken / PDF</button><button class="b" data-a="mailProtokoll" data-art="pruefung" data-id="${p.id}"${protokollSperre(p)}>Per E-Mail …</button>${revKnopf('pruefung', p)}${F.darf(2) && !p.storno && !p.importiert && p.status === 'abgeschlossen' ? '<button class="b gefahr" data-a="prStorno">Stornieren</button>' : ''}`; }
 function abgeschlossenAnsicht(el, p, a, eingebettet = false) {
   el.innerHTML = `${eingebettet ? '' : `<p class="pfad"><a href="#/">Übersicht</a> › <a href="#/anlage/${a.id}/pruefungen">${esc(F.anlageTitel(a))}</a> › Protokoll</p>
     <div class="titelzeile"><h1>${esc(p.art)} ${p.quartal ? `Q${p.quartal}/${p.jahr}` : ''} <small class="mut">${de(p.datum)}</small></h1>
     <div class="knopfreihe">${abgeschlossenKnoepfe(p)}</div></div>`}
-    ${revFassungen('pruefung', p)}
+    ${revFassungen('pruefung', p)}${protokollNeuHinweis(p)}
     ${p.storno ? `<p class="hinweis">Storniert am ${de(p.storno.datum)} von ${esc(p.storno.von)}: ${esc(p.storno.grund)}</p>` : ''}
     ${p.status === 'abgebrochen' ? `<p class="hinweis">Abgebrochen am ${de(p.abgebrochen?.zeit)} von ${esc(p.abgebrochen?.von || '')}: ${esc(p.abgebrochen?.grund || '')}. Der Stand ist nur zur Ansicht und zählt nicht.</p>` : ''}
     ${eingebettet ? '' : zeitenFuer('pruefung', p.id, true)}
     <iframe class="protokoll" title="Protokoll" sandbox="allow-same-origin"></iframe>`;
   $('iframe.protokoll').srcdoc = p.protokoll || pruefungHtml(p);
+  protokollNeuErzeugen('pruefung', p);    // nach einem zweiten Abschluss (P4.4)
 }
-A.prDruck = () => pruefungDrucken(hol(PID), true);
+A.prDruck = () => { const p = hol(PID); if (!protokollGesperrt(p)) pruefungDrucken(p, true); };
 A.prStorno = async () => {
   const g = await dialog('Protokoll stornieren', `<p>Für falsch gespeicherte Protokolle. Es bleibt im Archiv, gilt aber nicht mehr; das Quartal wird zurückgesetzt. Mängel bleiben und sollten geprüft werden.</p>${felder([['grund', 'Begründung', 'textlang', { pflicht: true }]])}`, { okText: 'Stornieren', beiOk: d => { pflicht(d); return lesen(d).grund; } });
   if (g) { speichere('pruefung', PID, { storno: { grund: g, datum: heute(), von: S.benutzer.name } }); UI.neuZeichnen(); }

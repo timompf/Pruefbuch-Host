@@ -2,11 +2,17 @@
 // ändern, neu unterschreiben und abschließen. Die frühere Fassung bleibt erhalten (R01, R02 …). Der Server sichert die gültige Fassung selbst
 // (rev.basis) und vergibt die Nummern; ohne Verbindung arbeitet das Gerät mit seiner eigenen Sicherung weiter.
 import { A, UI, esc, de, dialog, frage, felder, lesen, toast, jetztIso, pad, uid } from './kern.js';
-import { S, hol, speichere } from './speicher.js';
+import { S, hol, speichere, api, NACH_ABGLEICH } from './speicher.js';
 import * as F from './fach.js';
 import { sigHtml, hatSig, sigBinden } from './signatur.js';
+// Zweiter Abschluss wird Revision (P4.1): reine Regeln der Zusammenführung, gleich wie lib/revision2.py am Server
+export { abschluesseZusammenfuehren, MANGELSTATUS, KETTE_ZUSAMMEN, ZUSAMMEN_VON, ketteText, verworfenenWert, feldLesbar, uebernahmeHinweis } from './abschluss.js';
+import { sigKennung, sigZeiten, wertEingemischt } from './abschluss.js';
+export { sigKennung, sigZeiten };
 
-export const REV_GRUENDE = ['Nachprüfung', 'Anpassung', 'Korrektur eines Eingabefehlers', 'Nachtrag fehlender Angaben', 'Änderung auf Wunsch des Betreibers', 'Sonstiges'];
+export const REV_GRUENDE = ['Nachprüfung', 'Anpassung', 'Korrektur eines Eingabefehlers', 'Nachtrag fehlender Angaben', 'Änderung auf Wunsch des Betreibers', 'Sonstiges',
+  'Zusammenführung zweier Abschlüsse'];   // letzter Grund setzt nur der Server (P4.2), nicht zur Auswahl
+export const ZUSAMMEN_GRUND = REV_GRUENDE[REV_GRUENDE.length - 1];
 const OFFEN = { pruefung: 'laufend', einsatz: 'offen' };
 /** läuft gerade eine Bearbeitung (Revision)? */
 export const inRev = x => !!x?.rev && !x.rev.verwerfen && !x.rev.fertig;
@@ -20,11 +26,10 @@ export function revText(x) {
   return `${revName(n)} vom ${de(String(e.zeit || '').slice(0, 10))}${e.grund ? ' – ' + e.grund : ''}${e.bem ? ' (' + e.bem + ')' : ''} · ersetzt ${revName(n - 1)}`;
 }
 /** Unterschrift aus der früheren Fassung? Sie zählt in der Revision nicht – es muss neu unterschrieben werden. */
-export const sigKennung = s => String(s?.sid || s?.ts || '');
+// sigKennung, sigZeiten (mit sig_frueher: von einem zweiten Abschluss ersetzte Unterschriften, Fix P4) stehen in abschluss.js
 export const sigAlt = (x, sig) => inRev(x) && !!sigKennung(sig) && (x.rev.sigAlt || []).includes(sigKennung(sig));
-export const sigZeiten = x => [...Object.values(x.unterschriften || {}), ...(x.personen || [])].map(sigKennung).filter(Boolean);
 /** darf dieser Benutzer das Protokoll nachträglich bearbeiten? */
-export const revErlaubt = x => F.darf(1) && F.darfTaetig('revision', hol(x.anlage)) && x.status === 'abgeschlossen' && !x.storno && !x.importiert && !x.rev;
+export const revErlaubt = x => F.darf(1) && F.darfTaetig('revision', hol(x.anlage)) && x.status === 'abgeschlossen' && !x.storno && !x.importiert && !x.rev && !x.protokoll_neu;   // P4.4: erst wenn das Protokoll neu erzeugt ist
 
 /** Knopf „Protokoll bearbeiten“ für die Ansicht eines abgeschlossenen Protokolls */
 export const revKnopf = (art, x) => revErlaubt(x) ? `<button class="b" data-a="revStart" data-art="${art}" data-id="${x.id}">Protokoll bearbeiten</button>` : '';
@@ -39,27 +44,60 @@ export function revZeile(art, x) {
 /** frühere Fassungen in der Ansicht des abgeschlossenen Protokolls */
 export function revFassungen(art, x) {
   const L = x.rev_alt || []; if (revNr(x) < 2 && !L.length) return '';
-  return `<p class="revinfo"><span class="marke blau">${revName(revNr(x))}</span> ${esc(revText(x))}${L.length ? ' · Frühere Fassungen: ' + L.map(f => `<button class="b mini" data-a="revAlt" data-art="${art}" data-id="${x.id}" data-nr="${f.nr}">${revName(f.nr)} ansehen</button>`).join(' ') : ''}</p>`;
+  return `<p class="revinfo"><span class="marke blau">${revName(revNr(x))}</span> ${esc(revText(x))}${L.length ? ' · Frühere Fassungen: ' + L.map(f => f.nicht_erzeugt ? `<span class="mut" title="Das Protokoll dieser Fassung wurde nie erzeugt (gleich danach erneut zusammengeführt)">${revName(f.nr)} (nicht erzeugt)</span>` : `<button class="b mini" data-a="revAlt" data-art="${art}" data-id="${x.id}" data-nr="${f.nr}">${revName(f.nr)} ansehen</button>`).join(' ') : ''}</p>`;
 }
 /** Marke für Listen: „R02“ bzw. „in Bearbeitung (R02)“ */
 export const revMarke = x => inRev(x) ? ` <span class="marke gelb">in Bearbeitung (${revName(revNr(x))})</span>` : revNr(x) > 1 ? ` <span class="marke blau" title="${esc(revText(x))}">${revName(revNr(x))}</span>` : '';
 
-A.revStart = async el => {
-  const art = el.dataset.art, x = hol(el.dataset.id); if (!x || !revErlaubt(x)) return;
+A.revStart = async el => { await revBeginnen(el.dataset.art, hol(el.dataset.id)); };
+/** Revision beginnen (Dialog „Protokoll bearbeiten“). vorbelegt: Felder, die gleich in die Revision geschrieben werden (z. B. ein übernommener
+ *  Wert aus Einstellungen › Konflikte, P4.4); hinweis: Zeile im Dialog dazu. → true, wenn begonnen */
+export async function revBeginnen(art, x, { vorbelegt = null, hinweis = '', bem = '', konflikt = null } = {}) {
+  if (!x || !revErlaubt(x)) return false;
   const n = revNr(x) + 1;
   const w = await dialog('Protokoll bearbeiten', `<p>Das abgeschlossene Protokoll wird wieder geöffnet. Beim erneuten Abschließen entsteht die Fassung <b>${revName(n)}</b>; dafür ist eine neue Unterschrift des Technikers nötig.
-    Die bisherige Fassung ${revName(n - 1)} bleibt erhalten und gilt bis dahin weiter. „Bearbeitung verwerfen“ stellt sie wieder her.</p>
-    <div class="raster">${felder([['grund', 'Begründung (freiwillig)', 'wahl', { werte: REV_GRUENDE }], ['bem', 'Bemerkung (freiwillig)', 'text', { max: 500, breit: true }]], {}, 'rv-')}</div>`, { okText: 'Bearbeiten', beiOk: d => lesen(d) });
-  if (!w) return;
+    Die bisherige Fassung ${revName(n - 1)} bleibt erhalten und gilt bis dahin weiter. „Bearbeitung verwerfen“ stellt sie wieder her.</p>${hinweis ? `<p class="hinweis">${esc(hinweis)}</p>` : ''}
+    <div class="raster">${felder([['grund', 'Begründung (freiwillig)', 'wahl', { werte: REV_GRUENDE.filter(g => g !== ZUSAMMEN_GRUND) }], ['bem', 'Bemerkung (freiwillig)', 'text', { max: 500, breit: true }]], { bem }, 'rv-')}</div>`, { okText: 'Bearbeiten', beiOk: d => lesen(d) });
+  if (!w) return false;
   const basis = { ...x }; delete basis.id; delete basis._v; delete basis.rev;
-  speichere(art, x.id, { status: OFFEN[art], rev: { nr: n, grund: w.grund || '', bem: w.bem || '', von: S.benutzer.name, seit: jetztIso(), sigAlt: sigZeiten(x), basis, ...(x.protokoll ? {} : { html: await altHtml(art, x) }) } });
+  // html immer mitsenden: nach einem zweiten Abschluss hat der Server evtl. noch das Protokoll der Fassung davor (P4.4)
+  speichere(art, x.id, { status: OFFEN[art], rev: { nr: n, grund: w.grund || '', bem: w.bem || '', von: S.benutzer.name, seit: jetztIso(), sigAlt: sigZeiten(x), basis, html: x.protokoll || await altHtml(art, x) } });
+  if (vorbelegt) speichere(art, x.id, vorbelegt);
+  if (konflikt) konfliktMerken(x.id, n, konflikt);   // konflikt = { id, feld, wert, teil } (M3)
   toast(`Bearbeitung begonnen (${revName(n)}).`);
-  if (art === 'pruefung') location.hash = `#/${x.art === 'Inbetriebnahme' ? 'ibn' : 'pruefung'}/${x.id}`; else UI.neuZeichnen();
+  if (art === 'pruefung') location.hash = `#/${x.art === 'Inbetriebnahme' ? 'ibn' : 'pruefung'}/${x.id}`; else if (vorbelegt) location.hash = `#/einsatz/${x.id}`;   // aus Einstellungen › Konflikte zum Einsatz
   UI.neuZeichnen();
-};
+  return true;
+}
 async function altHtml(art, x) {
   const P = await import('./protokoll.js');
-  return art === 'einsatz' ? P.einsatzHtml(x) : x.art === 'Inbetriebnahme' ? P.ibnHtml(x) : P.pruefungHtml(x);
+  return art === 'einsatz' ? P.einsatzHtml(x) : F.ibnArt(x.art) ? P.ibnHtml(x) : P.pruefungHtml(x);
+}
+
+// ---------------------------------------------------------------- Protokoll nach einem zweiten Abschluss neu erzeugen (P4.3/P4.4)
+/** Hinweis in der Ansicht, solange der Server protokoll_neu führt (das gespeicherte HTML gehört noch zur Fassung davor) */
+export const protokollNeuHinweis = x => x?.protokoll_neu ? `<p class="hinweis" id="protokoll-neu">Revision ${revName(revNr(x))} wird gerade erstellt. Drucken, PDF und E-Mail sind bis dahin gesperrt.</p>` : '';
+/** Attribute für Drucken/PDF und E-Mail: gesperrt, solange das Protokoll neu erstellt wird */
+export const protokollSperre = x => x?.protokoll_neu ? ' disabled title="Protokoll wird neu erstellt – bitte einen Moment"' : '';
+/** gesperrt? (für die Aktionen selbst) – mit Meldung */
+export function protokollGesperrt(x) { if (!x?.protokoll_neu) return false; toast('Protokoll wird neu erstellt – bitte einen Moment.', 'fehler'); return true; }
+const erzeugt = new Set();
+/** Protokoll aus den zusammengeführten Daten erzeugen und als {protokoll, protokoll_neu: null} speichern – nur mit Schreibrecht, einmal je
+ *  Datensatz, Revision und Sitzung (Schutz gegen doppeltes Senden). Erzeugt ein anderes Gerät es gleichzeitig, antwortet der Server dem
+ *  zweiten mit 409; speicher.js holt dann ohne Meldung den Stand des Servers. */
+export async function protokollNeuErzeugen(art, x) {
+  if (!x?.protokoll_neu || x.status !== 'abgeschlossen' || !F.darf(1)) return;
+  const k = `${x.id}:${revNr(x)}`; if (erzeugt.has(k)) return; erzeugt.add(k);
+  try {
+    const y = hol(x.id); if (!y?.protokoll_neu) return;
+    const html = await altHtml(art, y);
+    if (!hol(x.id)?.protokoll_neu) return;   // inzwischen vom Server gekommen
+    speichere(art, x.id, { protokoll: html, protokoll_neu: null });
+    UI.neuZeichnen();
+  } catch (e) {
+    erzeugt.delete(k);   // ein späterer Versuch (nächstes Öffnen der Ansicht) bleibt möglich; kein Dialog
+    console.warn('Protokoll neu erzeugen fehlgeschlagen:', e);
+  }
 }
 A.revVerwerfen = async el => {
   const art = el.dataset.art, x = hol(el.dataset.id); if (!inRev(x)) return;
@@ -97,5 +135,31 @@ export function revAbschlussFelder(x) {
   if (!inRev(x)) return {};
   return { rev: { nr: x.rev.nr, grund: x.rev.grund, bem: x.rev.bem, html: x.rev.html || x.rev.basis?.protokoll || '', fertig: true } };
 }
+// ---------------------------------------------------------------- Konflikt erst mit dem Abschluss der Revision erledigen (P4.5)
+// Einstellungen › Konflikte › „Verworfenen übernehmen“ beginnt eine Revision. Der Konflikt gilt erst als erledigt, wenn der Server sie abgeschlossen
+// hat; wird die Bearbeitung verworfen, bleibt er offen. Die Zuordnung steht nur auf diesem Gerät (abgeschlossene Protokolle sind am Server unveränderlich).
+const KF_SCHLUESSEL = 'servicebuch-rev-konflikte';
+const kfLesen = () => { try { return JSON.parse(localStorage.getItem(KF_SCHLUESSEL) || '{}') || {}; } catch { return {}; } };
+const kfSchreiben = o => { try { localStorage.setItem(KF_SCHLUESSEL, JSON.stringify(o)); } catch { /* ohne Speicher: Konflikt bleibt offen */ } };
+function konfliktMerken(id, nr, k) {
+  const o = kfLesen();
+  o[id] = typeof k === 'object' ? { nr, konflikt: k.id, feld: k.feld, wert: k.wert, teil: !!k.teil } : { nr, konflikt: k };
+  kfSchreiben(o);
+}
+/** nach jedem Abgleich: Revision abgeschlossen (rev_nr ≥ nr, keine laufende Bearbeitung) und der übernommene Wert steht im Datensatz (M3) →
+ *  Konflikt erledigen; sonst (verworfen, abgelehnt, Wert nicht angekommen) nur die Zuordnung löschen – der Konflikt bleibt offen */
+export async function konflikteNachAbgleich() {
+  const o = kfLesen(), ids = Object.keys(o); if (!ids.length) return;
+  let geaendert = false;
+  for (const id of ids) {
+    const x = hol(id), m = o[id], { nr, konflikt } = m;
+    if (!x) { delete o[id]; geaendert = true; continue; }
+    if (x.rev || x.status !== 'abgeschlossen') continue;   // läuft noch
+    if (+x.rev_nr >= nr && (!m.feld || wertEingemischt(m, x))) { try { await api('konflikte/' + konflikt, { methode: 'POST' }); } catch (e) { if (e?.code !== 404) { console.warn('Konflikt nicht erledigt:', e); continue; } } }
+    delete o[id]; geaendert = true;
+  }
+  if (geaendert) kfSchreiben(o);
+}
+NACH_ABGLEICH.push(konflikteNachAbgleich);
 /** vor dem Abschließen: fehlt die neue Unterschrift des Technikers? */
 export const revSigFehlt = x => inRev(x) && (!x.unterschriften?.techniker || sigAlt(x, x.unterschriften.techniker));

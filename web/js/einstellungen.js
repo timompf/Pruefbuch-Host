@@ -513,6 +513,7 @@ async function server(c) {
 }
 /** Gleichzeitige Änderungen (seit 1.5.4 unter Abgleich) */
 async function konflikte(c) {
+  if (!c) return;
   let k; try { k = await api('konflikte'); } catch (e) { c.innerHTML = ''; return; }
   // Zu einem inzwischen gelöschten Datensatz (z.weg, P1.2): „Eintrag wiederherstellen“ statt „Verworfenen übernehmen“, nur mit Löschrecht für die Art
   const knopf = z => z.weg ? (F.darfLoeschen(z.art) ? `<button class="b mini" data-a="kfWiederherstellen" data-ds="${esc(z.datensatz)}">Eintrag wiederherstellen</button> ` : '<span class="mut klein">gelöscht</span> ')
@@ -545,11 +546,28 @@ A.kfWiederherstellen = async el => {
   for (const z of L) await api('konflikte/' + z.id, { methode: 'POST' });
   toast('Wiederhergestellt.'); UI.neuZeichnen();
 };
+/** Verworfenen Wert übernehmen. Konflikte aus einem zweiten Abschluss (von „zweiter Abschluss“) tragen Teilwerte ({nr: …}): sie werden in den
+ *  vorhandenen Wert eingemischt. An einer abgeschlossenen Prüfung bzw. einem abgeschlossenen Einsatz beginnt dafür eine normale Revision
+ *  („Protokoll bearbeiten“) mit dem Wert vorbelegt (P4.4) – ein abgeschlossenes Protokoll wird nie direkt geändert. */
 A.kfUebernehmen = async el => {
-  const z = JSON.parse(el.dataset.z), r = hol(z.datensatz);
+  const z = JSON.parse(el.dataset.z); let r = hol(z.datensatz);
   if (!r) { toast('Der Datensatz ist nicht mehr vorhanden.', 'fehler'); return; }
+  const R = await import('./revision.js');
+  let wert; try { wert = R.verworfenenWert(z, r[z.feld]); } catch (e) { toast('Der verworfene Wert ist nicht lesbar.', 'fehler'); return; }
+  if (['pruefung', 'einsatz'].includes(z.art) && r.status === 'abgeschlossen') {
+    // Fix P4 (Befund 2a): Unterschriften nicht in eine Revision übernehmen – die alte Unterschrift gälte dort sonst als neu
+    const hw = R.uebernahmeHinweis(z, r);
+    if (hw) { if (await frage('Wert übernehmen', hw, 'Konflikt erledigen')) { await api('konflikte/' + z.id, { methode: 'POST' }); UI.neuZeichnen(); } return; }
+    if (r.protokoll_neu && F.darf(1)) { await R.protokollNeuErzeugen(z.art, r); r = hol(z.datensatz) || r; }   // M2: erst das Protokoll neu erzeugen, dann weiter
+    if (r.protokoll_neu) { toast('Das Protokoll wird gerade neu erstellt. Bitte zuerst die Prüfung bzw. den Einsatz öffnen.', 'fehler'); return; }
+    if (!R.revErlaubt(r)) { toast('Das Protokoll lässt sich hier nicht bearbeiten (storniert, übernommen oder Tätigkeit „Revision“ nicht freigegeben).', 'fehler'); return; }
+    const was = R.feldLesbar(z.feld);
+    // der Konflikt bleibt offen und wird erst beim Abschluss der Revision erledigt (revKonfliktErledigen); verwirft der Benutzer sie, ist er noch da
+    if (!await R.revBeginnen(z.art, r, { vorbelegt: { [z.feld]: wert }, hinweis: `Übernommen wird der verworfene Wert im Feld „${was}“. Der Konflikt gilt als erledigt, sobald die Revision abgeschlossen ist.`, bem: `Verworfenen Wert übernommen (${was})`, konflikt: { id: z.id, feld: z.feld, wert: z.von === R.ZUSAMMEN_VON ? (typeof z.verworfen === 'string' ? JSON.parse(z.verworfen) : z.verworfen) : wert, teil: z.von === R.ZUSAMMEN_VON } })) return;
+    return;
+  }
   if (!await frage('Wert übernehmen', `Im Feld „${z.feld}“ den verworfenen Wert wiederherstellen?`, 'Übernehmen')) return;
-  speichere(z.art, z.datensatz, { [z.feld]: JSON.parse(z.verworfen) }); await api('konflikte/' + z.id, { methode: 'POST' }); toast('Übernommen.'); UI.neuZeichnen();
+  speichere(z.art, z.datensatz, { [z.feld]: wert }); await api('konflikte/' + z.id, { methode: 'POST' }); toast('Übernommen.'); UI.neuZeichnen();
 };
 
 function uebernahme(c) {
@@ -677,7 +695,7 @@ async function abgleich(c) {
     ${pl ? '<div id="ab-konflikte"></div>' : ''}`;
   geraetNach(gd);
   if (admin) hubBt();
-  if (pl) konflikte($('#ab-konflikte'));
+  if (pl) konflikte(c.querySelector('#ab-konflikte'));   // c kann inzwischen ersetzt sein (neu gezeichnet): nicht im Dokument suchen
 }
 A.abFrist = async () => {
   const n = Math.round(+$('#ab-frist').value); if (!(n >= 0 && n <= 3650)) return toast('Sperrfrist: 0 bis 3650 Tage.', 'fehler');

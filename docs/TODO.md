@@ -4,9 +4,19 @@ Wer eine Aufgabe übernimmt, schreibt seinen Namen dahinter und legt einen Branc
 Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/superpowers/specs/` bzw. `docs/superpowers/plans/`.
 
 ## In Arbeit
-- Plan „Offene Punkte, Steuergruppen-Abgleich, Import-Hilfe, Revision, Blockschaltbild, Lager“ (`docs/superpowers/plans/2026-12-15-offene-punkte-lager-plan.md`) – **Claude**: P2 Steuergruppen-Abgleich, P3 Import-Hilfe im Wiki und P5 Blockschaltbild frei verschieben erledigt (`feature/steuergruppen-abgleich`, `docs/wiki-import`, `feature/blockschaltbild-frei`), als Nächstes P4 zweiter Abschluss wird Revision (`feature/abschluss-revision`), P6 Lagerverwaltung in fünf Stufen (`feature/lager-1-kern` bis `feature/lager-5-prognose`, dazu pruefbuch-android `feature/lager-benachrichtigung`)
+- (nichts)
 
 ## Geplant
+- Zurückgestellt aus P4: Das Protokoll wird nach einem zweiten Abschluss nur beim Öffnen der Ansicht neu erzeugt (nicht schon beim Abgleich) – bei Bedarf im Abgleich nachholen
+- Zurückgestellt aus P4: `u_*` = false vom Gerät überschreibt beim zweiten Abschluss ein „erneut prüfen“ des ersten
+- Zurückgestellt aus P4: `ck_*` und das Festschreiben der Checkliste kommen beim zweiten Abschluss vom Gerät (keine Zusammenführung)
+- Zurückgestellt aus P4: Storno, solange `protokoll_neu` gesetzt ist, lässt die Neuerzeugung weiter zu
+- Zurückgestellt aus P4: Kein Toast „… als Revision zusammengeführt“, wenn erst der Server den zweiten Abschluss erkennt (Browser kannte den Abschluss, Gerät nicht)
+- Zurückgestellt aus P4: Die JS-Regeln (`abschluesseZusammenfuehren` in `web/js/abschluss.js`) dienen nur dem Gleichlauf mit dem Server bzw. den Tests – die Oberfläche führt selbst nicht zusammen
+- Zurückgestellt aus P4: Gleiche Werte mit anderer Unterschrift (zweiter Abschluss) werden verworfen, nicht als Konflikt gemeldet
+- Zurückgestellt aus P4: Wiederholungserkennung über die Techniker-Unterschrift (`server.py`, `abschluss_als_revision`) vergleicht auch mit den aktuellen Unterschriften – ging die Antwort auf B's Unterschrift verloren und schließt A ohne Unterschrift ab, werden B's erneut gesendete Ergebnisse verworfen; Vorschlag: nur gegen `sig_frueher` prüfen
+- Zurückgestellt aus P4: Tests fehlen für Neuerzeugung aus „Verworfenen übernehmen“, Filter doppelter Mängel im IBN-Protokoll und Positivfall eingeschränktes Konto mit „Revision“
+- Zurückgestellt aus P4: Konflikte „zweiter Abschluss“ erscheinen an einem gekoppelten Gerät doppelt (Gerät und Server); die Spalte „Feld“ in Einstellungen › Konflikte zeigt noch den internen Namen (m_1)
 - Zurückgestellt aus P3: `hvTab` erst ab der Kopfzeile anwenden; Vorschau-Format „Hekatron (Tabulator)“; Querverweis auf fehlenden Wiki-Artikel im Anleitungsfenster mit Hinweis statt Hash-Wechsel; Überblick-Artikel um Hertek-Tabulator und Bedienung des Anleitungsfensters ergänzen; Quellen im Artikel „Tabellen und Word“
 - Zurückgestellt aus P3: Menüpfade in den Import-Artikeln (Herstellerprogramme tools 8000, Hekatron, Hertek, Notifier) mit den eigenen Programmversionen prüfen und ggf. berichtigen – **Timon**
 - Zurückgestellt aus P3: Spuren für den Hinweis bei nicht erkannter Datei sind breit („Knoten“ → Hertek, „Integral“ → Hekatron) und können bei fremden Dateien den falschen Hersteller nennen – bei Bedarf enger fassen (`importHinweis` in `web/js/importe.js`)
@@ -30,10 +40,11 @@ Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/su
 - Zurückgestellt aus P5: `bsbErzeugen(o.altBild)` hat keinen Aufrufer – „Erzeugen“ legt immer ein neues Dokument an
 - Zurückgestellt aus P5: Reihenfolge per Ziehen (D5) folgt im Lastenheft vom 16.12., Schritt 5
 - Paket E, bekannte Grenzen: Verweis Netzteil → Modul: in P1 für die IBN entschärft (Hinweis mit Modulauswahl)
-- Lagerverwaltung – Paket P6 des Plans (Lastenheft beim Auftraggeber, nicht im Repository)
+- Lagerverwaltung – Paket P6 des Plans: vorerst nicht begonnen, der Auftraggeber passt den Plan an (Lastenheft beim Auftraggeber, nicht im Repository)
 
 ## Erledigt
 - Paket P5 „Blockschaltbild: Geräte frei verschieben“: Geräte mit Maus oder Finger ziehen, Tastatur, „Automatisch setzen“ und „Auf Blatt …“, „Alle automatisch“, Warnung bei Überschneidung (Branch `feature/blockschaltbild-frei`)
+- Paket P4 „Zweiter Abschluss wird Revision“ (Entscheidung B2, auch für Einsätze): zweiter Abschluss am Server und am gekoppelten Gerät als Revision R0n, Toast, Hinweis „wird gerade erstellt“ mit Sperre von PDF/E-Mail, Protokoll automatisch neu erzeugt, Konflikte „zweiter Abschluss“ per Revision übernehmen (erledigt erst mit dem Abschluss), doppelte Mängel „erledigt (doppelt)“, IBN nur Vermerk (Branch `feature/abschluss-revision`)
 - Paket P3 „Import-Hilfe im Wiki“: sieben Artikel unter Wiki › Bedienung des Servicebuchs, „? Anleitung“ als Fenster in den Import-Dialogen, tolerante Erkennung (Tabulator), hilfreiche Meldung bei nicht erkannter Datei, .mdb im Ereignisspeicher-Dialog (Branch `docs/wiki-import`)
 - Paket P1 „Korrekturen vom 15.12.2026“: Browsertests auf GitHub stabil (feste Breite des Zählers, Bedingungen statt Wartezeiten), gelöschte Datensätze nur ausdrücklich wiederherstellbar, Sicht-Zwischenspeicher, Konten mit gleichem Namensschlüssel, Rest der Liste vom 13.12.2026 (doppelte Schaltflächen, Zustandswechsel, Entf am Marker, Marker-Messwerte in die Messliste), Melderprüfung (Festlegungen 1–8), TAB Hameln-Pyrmont und Checklisten Unterweisung/Übergabe vom Auftraggeber bestätigt (Branch `fix/offene-punkte-15-12`)
 - Liste vom 14.12.2026 (Pakete A–E): Korrekturen, Technikerverwaltung, Mein Bereich mit Pausieren und Zeiten vor Ort, Gerätetypen und Geräteverzeichnis, Inspire-Import und Steuergruppen-Vorschlag – Release 1.14.0 (15.12.2026)

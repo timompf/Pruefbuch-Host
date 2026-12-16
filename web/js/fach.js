@@ -439,8 +439,13 @@ export function faelligVon(a, h = heute()) {
 /** fällig innerhalb von n Tagen ab heute (Überfällige nicht mitgezählt) */
 export const faelligIn = (f, h, n) => { if (!f.naechste) return false; const g = new Date(h + 'T12:00:00'); g.setDate(g.getDate() + n); return f.naechste <= g.toISOString().slice(0, 10); };
 /** offen = weder abgestellt noch als Fehleingabe gelöscht (gelöschte bleiben mit Vermerk im Verlauf, wie im Service Assistant) */
-export const istOffen = m => m.status !== 'behoben' && m.status !== 'geloescht';
+/** Status eines doppelten Mangels aus zwei Abschlüssen derselben Prüfung (P4, = DOPPELT in server.py): erledigt, nicht offen */
+export const MANGEL_DOPPELT = 'erledigt (doppelt)';
+export const istOffen = m => m.status !== 'behoben' && m.status !== 'geloescht' && m.status !== MANGEL_DOPPELT;
+/** in Mängellisten einer Prüfung bzw. Phase zu zeigen: alle außer gelöschten und doppelten (P4.4) */
+export const mangelSichtbar = m => m.status !== 'geloescht' && m.status !== MANGEL_DOPPELT;
 export function mangelStatusHtml(m, lang = false) {
+  if (m.status === MANGEL_DOPPELT) return '<span class="marke grau">doppelt (erledigt)</span>';
   if (m.status === 'behoben') return `<span class="marke gruen">abgestellt ${(m.behoben?.datum || '').split('-').reverse().join('.')}</span>${lang ? `<br><small class="mut">${m.behoben?.von || ''} ${m.behoben?.bem || ''}</small>` : ''}`;
   if (m.status === 'geloescht') return `<span class="marke grau">gelöscht ${(m.geloescht?.datum || '').split('-').reverse().join('.')}</span>${lang ? `<br><small class="mut">${m.geloescht?.von || ''} ${m.geloescht?.grund || ''}</small>` : ''}`;
   return '<span class="marke rot">offen</span>';

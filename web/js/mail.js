@@ -60,6 +60,7 @@ document.addEventListener('click', e => { const b = e.target.closest?.('[data-ma
 A.mailProtokoll = async el => {
   const x = hol(el.dataset.id); if (!x) return;
   const P = await import('./protokoll.js'), R = await import('./revision.js'), E = await import('./einsatz.js');
+  if (x.status === 'abgeschlossen' && R.protokollGesperrt(x)) return;   // Protokoll wird nach einem zweiten Abschluss neu erstellt (P4.4)
   const html = (x.status === 'abgeschlossen' && x.protokoll) || (el.dataset.art === 'einsatz' ? P.einsatzHtml(x) : F.ibnArt(x.art) ? P.ibnHtml(x) : P.pruefungHtml(x));
   const a = hol(x.anlage), was = el.dataset.art === 'einsatz' ? (E.EARTEN[x.art] || 'Einsatz') : x.art;
   const name = `${was} ${x.quartal ? `Q${x.quartal}-${x.jahr} ` : ''}${de(x.datum || x.tage?.[0] || '')} ${a?.bez || ''}${R.revNr(x) > 1 ? ' ' + R.revName(R.revNr(x)) : ''}`.replace(/\s+/g, ' ').trim();
