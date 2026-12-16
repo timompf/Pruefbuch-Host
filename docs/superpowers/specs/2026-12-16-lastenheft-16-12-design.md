@@ -34,7 +34,7 @@ P2–P5 bleiben wie im Entwurf vom 15.12. festgelegt und werden in die Schritte 
 | Schritt | Branch | Inhalt | baut auf |
 |---|---|---|---|
 | 0 | `fix/offene-punkte-15-12` | PR #38 zusammenführen (Auftraggeber) | – |
-| 1 | `fix/bedienung-16-12` | Globale Regeln, Anlage nur über Vorgang (1.0), A1–A3, G1–G4, Ringe in der Anlage, Zentrale bei IBN, Geräteverzeichnis gegliedert | 0 |
+| 1 | `fix/bedienung-16-12` | Globale Regeln, Anlage nur über Vorgang (1.0), jeder Vorgang mit (internem) Auftrag (1.0a), A1–A3, G1–G4, Ringe in der Anlage, Zentrale bei IBN, Geräteverzeichnis gegliedert | 0 |
 | 2 | `feature/dokumente-unterschrift` (+ PR in `pruefbuch-android` für das Querformat) | C1, C2, D1–D4, E inkl. Wartungsprotokoll als Dokument und Unterschrift im Querformat, Checkliste in der IBN | 1 |
 | 3 | `feature/steuergruppen-abgleich` (P2), danach `feature/steuermatrix` | P2, B1–B4 | 1 |
 | 4 | `feature/import-datacenter` + `docs/wiki-import` (P3) | F1–F4, A4, P3 | 3 (Steuerungen landen in der Gegenüberstellung) |
@@ -107,6 +107,32 @@ Schritte 2 und 3 berühren verschiedene Dateien und können nach Schritt 1 gleic
 - Bestehende Einsätze, die heute schon Anlagendaten ändern (`einsatz.js`), werden auf denselben Entwurfsweg umgestellt, soweit sie es nicht schon tun.
 
 **Tests:** Browser: Anlagentechnik ohne Vorgang zeigt keine Eingabefelder; „✎ Ändern“ → Einsatz „Anlagenänderung“ → Netzteil ändern → Abschluss → Anlage geändert. Server: keine Änderung, nur Anzeige (Sperre in der Oberfläche) [Claude: eine Server-Sperre würde Abgleich und Importe alter Geräte brechen; kann später folgen].
+
+### 1.0a Jeder Vorgang hängt an einem Auftrag (interner Auftrag)
+
+**Ausgangslage:** Ein Einsatz ohne Auftrag legt heute einen internen Auftrag an (`einsatz.js` Z. 3, 30, 54–55: Nummer „IA“ + Jahr + KW + laufende Nummer je Gerät, `intern: true`, nicht im Reiter „Aufträge“, in einen echten Auftrag umwandelbar `anlage.js` Z. 833 ff.). Wartung, Inspektion, Inbetriebnahme und Anlagenänderung (1.0) tun das nicht.
+
+**Festlegung [Auftraggeber, 16.12.]:**
+- **Jeder Vorgang, der gestartet wird, hängt an einem Auftrag.** Das gilt für Wartung, Inspektion, IBN, Anlagenänderung, Einsatz und alle Phasen-Vorgänge. Wird er nicht aus einem vorhandenen Auftrag heraus gestartet, entsteht beim Start ein **interner Auftrag**. Es wird dieselbe Funktion wie beim Einsatz verwendet (`internNummer`), in ein gemeinsames Modul verschoben.
+- Im internen Auftrag werden **mindestens im Hintergrund** erfasst:
+  - Zeiten vor Ort (`vo_<id>`, wie heute am Auftrag);
+  - Stunden;
+  - Material;
+  - Notizen;
+  - Dokumente des Vorgangs.
+
+  Der Vorgang schreibt dorthin wie heute die Phasen in den Auftrag (Vorgabe Dez. 2026: „Stunden, Material, Notizen werden am Vorgang erfasst und im Auftrag gesammelt“).
+- Am Vorgang steht der Auftrag in der Übersicht. Ein interner Auftrag ist mit „intern“ markiert und nicht im Reiter „Aufträge“. „In Auftrag umwandeln“ bleibt.
+- Wählt man beim Start einen vorhandenen Auftrag, entsteht **kein** interner. Wird ein Vorgang nachträglich einem echten Auftrag zugeordnet, gehen Zeiten, Material und Notizen dorthin über, und der leere interne Auftrag wird ausgeblendet (`zusammengefuehrt: <id>`). [Claude]
+- Ein Vorgang, der offline auf zwei Geräten gestartet wird, erzeugt zwei interne Aufträge mit verschiedenen Nummern. Das ist zulässig, denn die Nummern sind je Gerät eindeutig.
+- **Keine Migration** bestehender Prüfungen ohne Auftrag. Sie bekommen einen internen Auftrag erst, wenn sie fortgesetzt werden. [Claude]
+
+**Tests:**
+- Node: `internNummer` im neuen Modul (Format `IA` + JJ + KW + nnnn, Block je Gerät).
+- Browser:
+  - Wartung ohne Auftrag starten → interner Auftrag mit Zeiteintrag „läuft“;
+  - Material im Vorgang erfassen → erscheint im internen Auftrag;
+  - IBN aus einem echten Auftrag starten → kein interner Auftrag.
 
 ### 1.1 Kein Springen (global)
 

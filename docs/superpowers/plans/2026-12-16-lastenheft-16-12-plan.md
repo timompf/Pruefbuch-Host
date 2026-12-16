@@ -150,6 +150,38 @@ Dazu kommen die laufenden Pakete P2–P5 vom 15.12.
 - [ ] **Step 3:** `melderImportDialog` ohne `pid` ist an der Anlage nicht mehr erreichbar. Der Import läuft im Vorgang.
 - [ ] **Step 4: Run** `python3 tests/browser_anlage_gesperrt.py` und alle Browsertests. Bestehende Tests, die an der Anlage direkt bearbeiten, auf den Vorgang umstellen; im PR begründen (gewollte Verhaltensänderung). Commit.
 
+### Task 1.4a: Jeder Vorgang hängt an einem Auftrag (interner Auftrag)
+
+**Files:**
+- Create: `web/js/internauftrag.js` (rein), `tests/internauftrag_test.mjs`
+- Modify:
+  - `web/js/einsatz.js` (`internNummer` und Anlegen dorthin verschieben, importieren);
+  - `web/js/pruefung.js` und `web/js/ibn.js` (Start von Wartung, Inspektion, IBN, Anlagenänderung);
+  - `web/js/vorortui.js`/`vorort.js` (Zeiten am Auftrag);
+  - Material- und Notizerfassung am Vorgang (gleiche Ziele wie die Phasen eines Auftrags);
+  - `web/js/auftrag.js` (Übersicht zeigt die Vorgänge des internen Auftrags).
+- Test: `tests/browser_vorgang_auftrag.py`
+
+**Interfaces:**
+- Produces (rein):
+  - `internNummer(datum: string, geraetBlock: number, vorhandene: string[]) → string`. Format und Zählweise unverändert aus `einsatz.js` (IA + JJ + KW + nnnn, Tausenderblock je Gerät).
+  - `internerAuftrag(vorgang: { anlage, datum, titel, art }, nummer) → auftragDaten`: `{ anlage, nummer, intern: true, datum, titel: '<Art>: <Titel>', status }`.
+- UI-seitig: `vorgangAuftragSichern(art: 'pruefung'|'einsatz', id) → auftragId`. Hat der Vorgang `auftrag`, wird dieser zurückgegeben; sonst wird ein interner Auftrag angelegt und `auftrag` am Vorgang gesetzt. Aufruf beim **Start** jedes Vorgangs und beim Fortsetzen eines alten Vorgangs ohne Auftrag.
+- Nachträgliche Zuordnung zu einem echten Auftrag: Zeiten (`vo_*`), Material und Notizen des internen Auftrags gehen über, dieser bekommt `zusammengefuehrt: <id>` und ist ausgeblendet.
+
+- [ ] **Step 1: Failing test** `tests/internauftrag_test.mjs`:
+  - `internNummer('2026-12-16', 1, [])` beginnt mit `IA2651`, das Ergebnis ist gleich der bisherigen Funktion aus `einsatz.js` (Vergleich mit drei Datumswerten);
+  - zweiter Aufruf mit der ersten Nummer in `vorhandene` → laufende Nummer +1;
+  - `internerAuftrag({art:'wartung',titel:'Q4',…})` → `intern:true`, Titel „Wartung: Q4“.
+- [ ] **Step 2: Run** `node tests/internauftrag_test.mjs`. Erwartet: FEHLER.
+- [ ] **Step 3: Implement** Modul und `vorgangAuftragSichern`. `einsatz.js` nutzt das Modul (Verhalten unverändert, `tests/browser_*` der Einsätze bleiben grün). Start von Wartung, Inspektion, IBN und Anlagenänderung ruft `vorgangAuftragSichern`. Zeiten, Material und Notizen des Vorgangs landen im Auftrag wie bei den Phasen.
+- [ ] **Step 4: Browser test:**
+  - Wartung ohne Auftrag starten → am Vorgang „Auftrag IA… (intern)“; der Auftrag hat einen Zeiteintrag „läuft“ und steht nicht im Reiter „Aufträge“;
+  - Material im Vorgang erfassen → erscheint im internen Auftrag;
+  - IBN aus einem echten Auftrag starten → kein neuer interner Auftrag;
+  - Wartung nachträglich einem echten Auftrag zuordnen → Zeiten dort, interner ausgeblendet.
+- [ ] **Step 5: Run** alle Tests. Commit.
+
 ### Task 1.5: Teilnehmer frei stapeln (A1)
 
 **Files:** Modify `web/js/blockschaltbild.js` (`stapeln`), `web/js/bsbeditor.js` (Zeilen 39–47). Test `tests/blockschaltbild_test.mjs`, `tests/browser_liste1312.py` (oder neu `browser_stapeln.py`)
@@ -303,7 +335,7 @@ Dazu kommen die laufenden Pakete P2–P5 vom 15.12.
 ### Task 1.15: Abschluss Schritt 1
 
 - [ ] `bash tests/alle.sh --browser` grün, Ausgabe gelesen.
-- [ ] `AENDERUNGEN.md`, `docs/TODO.md`, Lastenheft am PC markieren (A1–A3, G1–G4, Ringe, Zentrale, Geräteverzeichnis, globale Regeln).
+- [ ] `AENDERUNGEN.md`, `docs/TODO.md`, Lastenheft am PC markieren (Anlage nur über Vorgang, interner Auftrag je Vorgang, A1–A3, G1–G4, Ringe, Zentrale, Geräteverzeichnis, globale Regeln).
 - [ ] PR nach `main` mit Testcheckliste.
 
 ---
