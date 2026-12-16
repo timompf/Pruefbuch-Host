@@ -121,4 +121,45 @@ t(gv.length === 1 && gv[0].akkutyp === 'A' && /B/.test(gv[0].bem), 'weitere Akku
 { const T3 = [sg(1, 'SIR. OG Flur 1'), sg(2, 'SIR. OG Flur 2')], v3 = S.vorschlag(T3), idg = (g, tnk) => S.steuerId(tnk);
   const a3 = S.freigeben(v3, T3, idg), b3 = S.freigeben(v3.map(g => ({ ...g, gruppe: 'Ganz anders', art: 'Blitzleuchte' })), T3, idg);
   t(a3[0].id === b3[0].id && a3[0].gruppe !== b3[0].gruppe, 'gleiche Mitglieder, anderer Name/Art → dieselbe steuerId', [a3[0], b3[0]]); }
+// P2.1 (Spec P2): Gegenüberstellung von Import-Vorschlag und vorhandenen Steuergruppen
+{ t(JSON.stringify(S.textWoerter('SIR. Größe-Süd Ölstraße Äpfel')) === JSON.stringify(['sir', 'groessesued', 'oelstrasse', 'aepfel']), 'textWoerter: klein, Umlaute, ß, Punkte und Bindestriche weg', S.textWoerter('SIR. Größe-Süd Ölstraße Äpfel'));
+  t(S.textWoerter(null).length === 0 && S.textWoerter('  ').length === 0, 'textWoerter: leer');
+  t(S.SCHWELLE === 0.6, 'SCHWELLE 0.6');
+  const sirV = { gruppe: 'SIR. OG', art: 'Sirene/Akustik', orte: ['SIR. OG Flur 1'] }, sirB = { gruppe: 'Sirenen OG', art: 'Sirene/Akustik', orte: 'Flur OG links' };
+  t(S.textAehnlich(sirV, sirB) >= S.SCHWELLE && S.textAehnlich(sirV, sirB) === S.textAehnlich(sirB, sirV), 'textAehnlich: „SIR. OG“ ↔ „Sirenen OG“ ähnlich, symmetrisch', S.textAehnlich(sirV, sirB));
+  t(S.textAehnlich({ gruppe: 'BL OG', art: 'Blitzleuchte', orte: [] }, sirB) < S.SCHWELLE, 'textAehnlich: Blitzleuchte ↔ Sirene unter der Schwelle');
+  t(S.textAehnlich({ gruppe: 'a x', art: 'Sonstiges' }, { gruppe: 'ab y', art: 'Sonstiges' }) < S.textAehnlich({ gruppe: 'ab x', art: 'Sonstiges' }, { gruppe: 'ab y', art: 'Sonstiges' }), 'textAehnlich: Präfix braucht mindestens 2 Zeichen');
+  t(S.textAehnlich({ gruppe: '', art: 'x' }, sirB) === 0 || S.textAehnlich({ gruppe: '', art: 'x' }, sirB) < 0, 'textAehnlich: leerer Text ohne Treffer');
+  const T = [sg(1, 'SIR. OG Flur 1'), sg(2, 'SIR. OG Flur 2'), sg(3, 'SIR. OG Flur 3'), sg(4, 'BL OG Halle 4', { typ: 'Blitzleuchte' })];
+  const vs = S.vorschlag(T), sirenOG = vs.find(g => g.gruppe === 'SIR. OG'), blOG = vs.find(g => g.gruppe === 'BL OG');
+  const vorh = [{ id: 'h1', gruppe: 'Sirenen OG', art: 'Sirene/Akustik', anz: 2, orte: 'Flur OG links\nFlur OG rechts' }, { id: 'h2', gruppe: 'Steuerung Zentrale', art: 'Sonstiges', anz: 1, orte: 'Zentrale' }];
+  let G = S.gegenueberstellung(vs, vorh, T);
+  const zu = id => G.zuordnung.find(z => z.vid === id);
+  t(zu(sirenOG.id).wahl === 'zu' && zu(sirenOG.id).ziel === 'h1' && /^ähnlicher Name/.test(zu(sirenOG.id).grund), '„SIR. OG“ ↔ „Sirenen OG“: zu, ähnlicher Name', G);
+  t(zu(blOG.id).wahl === 'neu' && zu(blOG.id).ziel === undefined, 'Blitzleuchte „BL OG“ ↔ „Sirenen OG“: neu', zu(blOG.id));
+  t(JSON.stringify(G.nurAnlage) === JSON.stringify(['h2']), 'Gruppe „Steuerung Zentrale“ ohne tnk und ohne Treffer: nur an der Anlage', G.nurAnlage);
+  // Überschneidung in tnk hat Vorrang vor dem Text
+  G = S.gegenueberstellung(vs, [{ id: 'X', gruppe: 'Ganz anders', art: 'Sonstiges', anz: 1, orte: '', tnk: 'Z1|1|2\nZ1|1|99' }, ...vorh], T);
+  t(zu(sirenOG.id).ziel === 'X' && zu(sirenOG.id).wahl === 'zu' && zu(sirenOG.id).grund === 'gleiche Teilnehmer', 'Überschneidung in tnk vor Text: ziel X, „gleiche Teilnehmer“', zu(sirenOG.id));
+  t(!G.nurAnlage.includes('X') && G.nurAnlage.includes('h2') && G.nurAnlage.includes('h1'), 'nurAnlage: Gruppe mit Überschneidung nicht, ohne Überschneidung und Zuordnung (h1, h2) ja', G.nurAnlage);
+  // größte Überschneidung gewinnt (tnk als Liste möglich)
+  G = S.gegenueberstellung(vs, [{ id: 'k1', gruppe: 'a', art: 'x', tnk: ['Z1|1|1'] }, { id: 'k2', gruppe: 'b', art: 'x', tnk: 'Z1|1|1\nZ1|1|2' }], T);
+  t(zu(sirenOG.id).ziel === 'k2', 'größte Überschneidung gewinnt', zu(sirenOG.id));
+  // Gleichstand der Ähnlichkeit: passendere Anzahl
+  G = S.gegenueberstellung([sirenOG], [{ id: 'g5', gruppe: 'Sirenen OG', art: 'Sirene/Akustik', anz: 9, orte: '' }, { id: 'g3', gruppe: 'Sirenen OG', art: 'Sirene/Akustik', anz: 3, orte: '' }], T);
+  t(G.zuordnung[0].ziel === 'g3', 'Gleichstand: passendere anz', G);
+  t(G.zuordnung[0].vid === sirenOG.id && typeof G.zuordnung[0].wert === 'number', 'Eintrag hat vid und wert');
+  // leere Eingaben, Eingabe unverändert
+  t(S.gegenueberstellung([], [], []).zuordnung.length === 0 && S.gegenueberstellung(undefined, undefined, undefined).nurAnlage.length === 0, 'leer');
+  t(S.gegenueberstellung([sirenOG], [], T).zuordnung[0].wahl === 'neu' && S.gegenueberstellung([sirenOG], [null, 'x'], T).zuordnung[0].wahl === 'neu', 'ohne Vorhandene: neu');
+  // zuordnenAnwenden
+  const hand = { id: 'h1', gruppe: 'Sirenen OG', art: 'Sirene/Akustik', bem: 'Handanlage', bed: 'MG 1', durch: 'D', anschluss: 'A', kontakt: 'K', anz: 2, orte: 'A\nB' };
+  const z0 = S.zuordnenAnwenden(hand, sirenOG, T, { anzOrte: false });
+  t(z0.tnk === 'Z1|1|1\nZ1|1|2\nZ1|1|3' && z0.anz === 2 && z0.orte === 'A\nB' && z0.gruppe === hand.gruppe && z0.art === hand.art && z0.bem === 'Handanlage' && z0.bed === 'MG 1' && z0.durch === 'D' && z0.anschluss === 'A' && z0.kontakt === 'K', 'zuordnenAnwenden ohne anzOrte: nur tnk neu', z0);
+  const z1 = S.zuordnenAnwenden(hand, sirenOG, T, { anzOrte: true });
+  t(z1.anz === 3 && z1.orte.startsWith('A\nB\n') && z1.orte.split('\n').length === 5 && z1.gruppe === hand.gruppe && z1.bem === 'Handanlage', 'zuordnenAnwenden mit anzOrte: anz 3, Orte angehängt', z1);
+  t(hand.anz === 2 && hand.tnk === undefined && hand.orte === 'A\nB', 'zuordnenAnwenden ändert das Original nicht');
+  const z2 = S.zuordnenAnwenden({ ...hand, anz: 7, tnk: 'Z1|1|1\nQ|9|9', orte: 'SIR. OG Flur 1' }, sirenOG, T, { anzOrte: true });
+  t(z2.tnk === 'Z1|1|1\nQ|9|9\nZ1|1|2\nZ1|1|3' && z2.anz === 7 && z2.orte === 'SIR. OG Flur 1\nSIR. OG Flur 2\nSIR. OG Flur 3', 'tnk vereinigt ohne Doppel, anz bleibt bei größerem Wert, vorhandener Ort nicht doppelt', z2);
+  t(S.zuordnenAnwenden(hand, { mitglieder: ['fehlt|1|1'] }, T, {}).tnk === '' || S.zuordnenAnwenden(hand, { mitglieder: ['fehlt|1|1'] }, T, {}).tnk === undefined, 'unbekannte Mitglieder werden nicht übernommen'); }
 console.log(`steuergruppen_test: ${ok} Prüfungen bestanden`); if (nok) { console.log(nok + ' FEHLER'); process.exit(1); }

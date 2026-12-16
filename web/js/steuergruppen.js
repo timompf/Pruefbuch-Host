@@ -154,3 +154,58 @@ export function vorschlagBehalten(alt, neu) {
 export function ringTeilnehmer(teilnehmer) {
   const T = nurObjekte(teilnehmer); return T.some(t => t.rolle === 'melder') ? T.filter(t => s(t.ring) !== '') : [];
 }
+
+// ---- P2.1 (Spec P2): Gegenüberstellung von Import-Vorschlag und vorhandenen Steuergruppen (rein, Kopie der Textregeln in Modulen ohne Imports, R15) ----
+export const SCHWELLE = 0.6;
+/** Wörter eines Texts: klein, ä→ae ö→oe ü→ue ß→ss, Punkte und Bindestriche weg, an Leerzeichen/Satzzeichen getrennt. */
+export function textWoerter(text) {
+  return s(text).toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[.\-]/g, '')
+    .split(/[^a-z0-9]+/).filter(Boolean);
+}
+const zeilen = o => (Array.isArray(o) ? o : String(o ?? '').split(/\r?\n/)).map(z => s(z)).filter(Boolean);
+const vergleichsWoerter = g => [...new Set(textWoerter([s(g?.gruppe), ...zeilen(g?.orte).map(textanfang)].join(' ')))];
+const passt = (x, y) => { const [k, l] = x.length <= y.length ? [x, y] : [y, x]; return k === l || (k.length >= 2 && l.startsWith(k)); };
+/** Ähnlichkeit zweier Gruppen { gruppe, orte (Text zeilenweise oder Liste), art }: gemeinsame Wörter / Wörter der kürzeren Seite, gleiche Art +0,2, ungleiche −0,3. */
+export function textAehnlich(a, b) {
+  const A = vergleichsWoerter(a), B = vergleichsWoerter(b); if (!A.length || !B.length) return 0;
+  const [k, l] = A.length <= B.length ? [A, B] : [B, A];
+  const wert = k.filter(x => l.some(y => passt(x, y))).length / k.length + (s(a?.art) === s(b?.art) ? 0.2 : -0.3);
+  return Math.round(wert * 1000) / 1000;
+}
+const tnkListe = g => (Array.isArray(g?.tnk) ? g.tnk : s(g?.tnk).split('\n')).map(k => s(k)).filter(Boolean);
+const ortVon = t => s(t?.ort) || s(t?.adresse);
+/** Vorbelegung der Zuordnung. vorschlag: [{ id, gruppe, art, mitglieder }], vorhandene: [{ id, gruppe, art, anz, orte, tnk }], tn: Teilnehmer des Imports (für die Orte).
+ *  → { zuordnung: [{ vid, wahl: 'neu'|'zu'|'ignorieren', ziel?, grund, wert }], nurAnlage: [id] } */
+export function gegenueberstellung(vorschlag, vorhandene, tn) {
+  const V = nurObjekte(vorschlag), H = nurObjekte(vorhandene), alle = nurObjekte(tn), keys = schluessel(alle), ort = new Map(keys.map((k, i) => [k, ortVon(alle[i])]));
+  const zuordnung = [], ueber = new Set(), ziele = new Set();
+  for (const v of V) {
+    const mk = (v.mitglieder || []).map(String), mset = new Set(mk);
+    let best = null;
+    for (const h of H) { const n = tnkListe(h).filter(k => mset.has(k)).length; if (n) ueber.add(String(h.id)); if (n > (best?.n || 0)) best = { h, n }; }
+    if (best) { zuordnung.push({ vid: v.id, wahl: 'zu', ziel: best.h.id, grund: 'gleiche Teilnehmer', wert: best.n / mk.length }); ziele.add(String(best.h.id)); continue; }
+    const a = { gruppe: v.gruppe, art: v.art, orte: mk.map(k => ort.get(k)).filter(Boolean) };
+    let top = null;
+    for (const h of H) {
+      const w = textAehnlich(a, h), d = Math.abs((Number(h.anz) || 0) - mk.length);
+      if (!top || w > top.w || (w === top.w && d < top.d)) top = { h, w, d };
+    }
+    if (top && top.w >= SCHWELLE) { zuordnung.push({ vid: v.id, wahl: 'zu', ziel: top.h.id, grund: `ähnlicher Name: ${s(top.h.gruppe)}`, wert: top.w }); ziele.add(String(top.h.id)); }
+    else zuordnung.push({ vid: v.id, wahl: 'neu', grund: 'kein Treffer', wert: top ? top.w : 0 });
+  }
+  return { zuordnung, nurAnlage: H.map(h => String(h.id)).filter(id => !ueber.has(id) && !ziele.has(id)) };
+}
+
+/** „Zu bestehender Gruppe“ ergänzt nur: tnk vereinigt (vorhandene zuerst); mit anzOrte anz = max(anz, Mitglieder nach Vereinigung) und fehlende Orte angehängt.
+ *  gruppe, art, bem, bed, durch, anschluss, kontakt bleiben unverändert; das Original wird nicht verändert. */
+export function zuordnenAnwenden(gruppe, vorschlagGruppe, tn, { anzOrte = false } = {}) {
+  const alle = nurObjekte(tn), keys = schluessel(alle), nach = new Map(keys.map((k, i) => [k, alle[i]]));
+  const neu = (vorschlagGruppe?.mitglieder || []).map(String).filter(k => nach.has(k));
+  const tnk = [...new Set([...tnkListe(gruppe), ...neu])], out = { ...gruppe, tnk: tnk.join('\n') };
+  if (anzOrte) {
+    const orte = zeilen(gruppe?.orte), da = new Set(orte.map(o => o.toLowerCase()));
+    for (const k of neu) { const o = ortVon(nach.get(k)); if (o && !da.has(o.toLowerCase())) { da.add(o.toLowerCase()); orte.push(o); } }
+    out.anz = Math.max(Number(gruppe?.anz) || 0, tnk.length); out.orte = orte.join('\n');
+  }
+  return out;
+}
