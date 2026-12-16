@@ -4,9 +4,11 @@ Wer eine Aufgabe übernimmt, schreibt seinen Namen dahinter und legt einen Branc
 Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/superpowers/specs/` bzw. `docs/superpowers/plans/`.
 
 ## In Arbeit
-- Plan „Offene Punkte, Steuergruppen-Abgleich, Import-Hilfe, Revision, Blockschaltbild, Lager“ (`docs/superpowers/plans/2026-12-15-offene-punkte-lager-plan.md`) – **Claude**: P2 Steuergruppen-Abgleich erledigt (`feature/steuergruppen-abgleich`, Pull Request offen), als Nächstes P3 Import-Hilfe im Wiki (`docs/wiki-import`), dann P4 zweiter Abschluss wird Revision (`feature/abschluss-revision`), P5 Blockschaltbild frei verschieben (`feature/blockschaltbild-frei`), P6 Lagerverwaltung in fünf Stufen (`feature/lager-1-kern` bis `feature/lager-5-prognose`, dazu pruefbuch-android `feature/lager-benachrichtigung`)
+- Plan „Offene Punkte, Steuergruppen-Abgleich, Import-Hilfe, Revision, Blockschaltbild, Lager“ (`docs/superpowers/plans/2026-12-15-offene-punkte-lager-plan.md`) – **Claude**: P2 Steuergruppen-Abgleich und P3 Import-Hilfe im Wiki erledigt (`feature/steuergruppen-abgleich`, `docs/wiki-import`), als Nächstes P4 zweiter Abschluss wird Revision (`feature/abschluss-revision`), P5 Blockschaltbild frei verschieben (`feature/blockschaltbild-frei`), P6 Lagerverwaltung in fünf Stufen (`feature/lager-1-kern` bis `feature/lager-5-prognose`, dazu pruefbuch-android `feature/lager-benachrichtigung`)
 
 ## Geplant
+- Zurückgestellt aus P3: Menüpfade in den Import-Artikeln (Herstellerprogramme tools 8000, Hekatron, Hertek, Notifier) mit den eigenen Programmversionen prüfen und ggf. berichtigen – **Timon**
+- Zurückgestellt aus P3: Spuren für den Hinweis bei nicht erkannter Datei sind breit („Knoten“ → Hertek, „Integral“ → Hekatron) und können bei fremden Dateien den falschen Hersteller nennen – bei Bedarf enger fassen (`importHinweis` in `web/js/importe.js`)
 - Zurückgestellt aus P2: Konfliktzeilen für Steuergruppen enthalten noch die ganze Liste – Konflikte je Id in Einstellungen › Konflikte
 - Zurückgestellt aus P2: Anlagentechnik schlägt nur Steuergruppen vor, keine Geräte-Vorschläge; einen offenen Vorschlag bearbeitet jeweils nur ein Gerät
 - Zurückgestellt aus P1: Ringnamen bei kollidierenden Zentralen („1-A“/„1A“) können zwischen IBN und Anlagentechnik auseinanderlaufen – `ringeZuFeldern` (bsbeditor.js) mit `a.teilnehmer._feld` vorbelegen
@@ -22,6 +24,7 @@ Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/su
 - Lagerverwaltung – Paket P6 des Plans (Lastenheft beim Auftraggeber, nicht im Repository)
 
 ## Erledigt
+- Paket P3 „Import-Hilfe im Wiki“: sieben Artikel unter Wiki › Bedienung des Servicebuchs, „? Anleitung“ als Fenster in den Import-Dialogen, tolerante Erkennung (Tabulator), hilfreiche Meldung bei nicht erkannter Datei, .mdb im Ereignisspeicher-Dialog (Branch `docs/wiki-import`)
 - Paket P1 „Korrekturen vom 15.12.2026“: Browsertests auf GitHub stabil (feste Breite des Zählers, Bedingungen statt Wartezeiten), gelöschte Datensätze nur ausdrücklich wiederherstellbar, Sicht-Zwischenspeicher, Konten mit gleichem Namensschlüssel, Rest der Liste vom 13.12.2026 (doppelte Schaltflächen, Zustandswechsel, Entf am Marker, Marker-Messwerte in die Messliste), Melderprüfung (Festlegungen 1–8), TAB Hameln-Pyrmont und Checklisten Unterweisung/Übergabe vom Auftraggeber bestätigt (Branch `fix/offene-punkte-15-12`)
 - Liste vom 14.12.2026 (Pakete A–E): Korrekturen, Technikerverwaltung, Mein Bereich mit Pausieren und Zeiten vor Ort, Gerätetypen und Geräteverzeichnis, Inspire-Import und Steuergruppen-Vorschlag – Release 1.14.0 (15.12.2026)
 - Liste vom 13.12.2026: Melder-Matrix, Anlagentechnik, Planeditor mit Gerätelisten, Ablage und Messtabelle, Teilnehmerliste je Ring, Felder statt Komma-Listen, Bedienhilfen – Release 1.13.0 (13.12.2026)
