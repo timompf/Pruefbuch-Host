@@ -103,7 +103,7 @@ export function meinBereichAnsicht(el) {
 
 /** Nur die Liste der Vorgänge neu zeichnen: das Suchfeld bleibt stehen und behält Fokus und Schreibmarke */
 const listeNeu = () => { const z = $('#me-vg'); if (z) z.innerHTML = vorgaengeHtml(daten().vorgaenge); };
-A.meSuche = el => { ME.suche = el.value; clearTimeout(A._me); A._me = setTimeout(listeNeu, 150); };
+A.meSuche = el => { ME.suche = el.value; clearTimeout(A._me); A._me = setTimeout(listeNeu, 200); };
 A.meStand = el => { ME.stand = el.value; listeNeu(); };
 A.meArt = el => { ME.art = el.value; listeNeu(); };
 A.meAlle = el => { ME.alle[el.dataset.teil] = true; UI.neuZeichnen(); };

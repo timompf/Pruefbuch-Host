@@ -11,7 +11,7 @@ const rund = x => Math.round(x * 100) / 100;
 /** Alle Einträge (Felder vo_*), sortiert nach Datum und Beginn */
 export function eintraege(v) {
   const l = [];
-  for (const [k, e] of Object.entries(v || {})) if (k.startsWith('vo_') && e && typeof e === 'object') l.push({ id: k.slice(3), datum: e.datum || '', von: e.von || '', bis: e.bis || '', techniker: tn(e.techniker) });
+  for (const [k, e] of Object.entries(v || {})) if (k.startsWith('vo_') && e && typeof e === 'object' && !e.weg) l.push({ id: k.slice(3), datum: e.datum || '', von: e.von || '', bis: e.bis || '', techniker: tn(e.techniker) });
   return l.sort((a, b) => a.datum.localeCompare(b.datum) || a.von.localeCompare(b.von) || a.id.localeCompare(b.id));
 }
 const offenHeute = (v, datum, techniker, gleich) => eintraege(v).find(e => !e.bis && e.datum === datum && gleich(e.techniker, techniker));
@@ -29,20 +29,29 @@ export function pausieren(v, { jetzt, techniker }, gleich = GLEICH) {
   return { ['vo_' + e.id]: { datum: e.datum, von: e.von, bis: zeit(jetzt), techniker: e.techniker }, pausiert: true };
 }
 
+/** Schließt alle offenen Einträge (beliebiger Techniker) mit der Uhrzeit „bisZeit“ ('HH:MM') → Felder vo_<id> (nur die geänderten) */
+export function offeneSchliessen(v, bisZeit) {
+  const f = {};
+  for (const e of eintraege(v)) if (!e.bis) f['vo_' + e.id] = { datum: e.datum, von: e.von, bis: bisZeit, techniker: e.techniker };
+  return f;
+}
 const heuteVon = (buchungen, datum, techniker, gleich) => {
   const b = (buchungen || []).filter(x => x && x.typ === 'stunde' && x.datum === datum && gleich(x.techniker, techniker));
   return b.length ? rund(b.reduce((s, x) => s + (+x.std || 0), 0)) : null;
 };
-/** Zeilen für die Anzeige. stunden = gebuchte Stunden desselben Tags und Technikers (null ohne Buchung);
+/** Zeilen für die Anzeige. stunden = gebuchte Stunden desselben Tags und Technikers, nur in der ersten Zeile dieses Tags (null ohne Buchung; stundenSiehe = steht in einer früheren Zeile);
  *  endeFehlt = offener Eintrag eines früheren Tages als „heute“ (vergessen zu pausieren).
  *  Dritter Parameter „heute“ ('YYYY-MM-DD') ist für Tests; ohne Angabe gilt das lokale Tagesdatum. */
 export function zeilen(v, buchungen, heute, gleich = GLEICH) {
   const h = heute || (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; })();
+  const gesehen = []; // Tag und Techniker, deren gebuchte Stunden schon in einer Zeile stehen: jede Buchung zählt einmal
   return eintraege(v).map(e => {
     const offen = !e.bis, a = minuten(e.von), b = minuten(e.bis);
     const fehlerhaft = !offen && a != null && b != null && b < a; // Ende vor Beginn: keine Dauer, nicht in der Summe
     const dauerMin = !offen && a != null && b != null && !fehlerhaft ? b - a : null;
-    return { ...e, dauerMin, stunden: heuteVon(buchungen, e.datum, e.techniker, gleich), offen, endeFehlt: offen && e.datum < h, fehlerhaft };
+    const gebucht = heuteVon(buchungen, e.datum, e.techniker, gleich), schon = gesehen.some(g => g.datum === e.datum && gleich(g.techniker, e.techniker));
+    if (!schon) gesehen.push({ datum: e.datum, techniker: e.techniker });
+    return { ...e, dauerMin, stunden: schon ? null : gebucht, stundenSiehe: schon && gebucht !== null, offen, endeFehlt: offen && e.datum < h, fehlerhaft };
   });
 }
 /** Summe der abgeschlossenen Einträge; offene (auch „Ende fehlt“) zählen nicht */

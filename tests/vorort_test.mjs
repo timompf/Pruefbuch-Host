@@ -115,4 +115,21 @@ const PR = [
 const TN = V.tageNachtragen(PR, 'au', '2026-12-14', ich);
 t(JSON.stringify(TN) === JSON.stringify([{ id: 'p1', tage: ['2026-12-10', '2026-12-14'] }, { id: 'p6', tage: ['2026-12-01', '2026-12-14', '2026-12-20'] }]), 'tageNachtragen: nur meine laufenden Phasen des Auftrags, ohne doppelte, sortiert', TN);
 t(V.tageNachtragen(null, 'au', '2026-12-14', ich).length === 0 && V.tageNachtragen(PR, '', '2026-12-14', ich).length === 0, 'tageNachtragen: leer');
+// P1.9: Stunden je Tag und Techniker einmal; offene Einträge schließen; gelöschte Einträge (weg) überspringen
+{
+  const vv = { id: 'au', vo_a1: { datum: '2026-12-15', von: '08:00', bis: '10:00', techniker: 'Anna' }, vo_a2: { datum: '2026-12-15', von: '11:00', bis: '12:00', techniker: 'Anna' }, vo_b1: { datum: '2026-12-15', von: '08:00', bis: '09:00', techniker: 'Bert' } };
+  const bu = [{ typ: 'stunde', datum: '2026-12-15', techniker: 'Anna', std: 4 }];
+  const zz = V.zeilen(vv, bu, '2026-12-15');
+  const za = zz.filter(e => e.techniker === 'Anna');
+  t(za[0].stunden === 4 && za[1].stunden === null && za[1].stundenSiehe === true, 'Stunden je Tag und Techniker nur in der ersten Zeile', za);
+  t(zz.find(e => e.id === 'b1').stunden === null && !zz.find(e => e.id === 'b1').stundenSiehe, 'anderer Techniker: keine Stunden, kein Verweis');
+  t(V.summe(zz).stunden === 4 && V.zeilen(vv, bu, '2026-12-15').reduce((s, e) => s + (e.stunden || 0), 0) === 4, 'Summe der Stunden zählt 4 h einmal');
+  const of = { id: 'o', vo_x: { datum: '2026-12-15', von: '08:00', bis: '', techniker: 'Anna' }, vo_y: { datum: '2026-12-15', von: '09:00', bis: '', techniker: 'Bert' }, vo_z: { datum: '2026-12-15', von: '07:00', bis: '07:30', techniker: 'Anna' } };
+  const sf = V.offeneSchliessen(of, '16:30');
+  t(JSON.stringify(Object.keys(sf).sort()) === '["vo_x","vo_y"]' && sf.vo_x.bis === '16:30' && sf.vo_x.von === '08:00' && sf.vo_y.bis === '16:30' && sf.vo_y.techniker === 'Bert', 'offeneSchliessen: zwei Techniker, geschlossene bleiben', sf);
+  t(Object.keys(V.offeneSchliessen({ id: 'k' }, '16:30')).length === 0, 'offeneSchliessen ohne offene Einträge: leer');
+  const wg = { id: 'w', vo_a: { datum: '2026-12-15', von: '08:00', bis: '09:00', techniker: 'Anna' }, vo_b: { datum: '2026-12-15', von: '10:00', bis: '', techniker: 'Anna', weg: true } };
+  t(V.eintraege(wg).length === 1 && V.eintraege(wg)[0].id === 'a', 'weg: Eintrag fehlt in eintraege', V.eintraege(wg));
+  t(Object.keys(V.offeneSchliessen(wg, '16:00')).length === 0 && V.laeuftFuer(wg, 'Anna', '2026-12-15') === false, 'weg: nicht offen, läuft nicht');
+}
 console.log(`vorort_test: ${ok} bestanden, ${nok} Fehler`); process.exit(nok ? 1 : 0);
