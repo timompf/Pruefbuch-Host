@@ -129,7 +129,7 @@ t(gv.length === 1 && gv[0].akkutyp === 'A' && /B/.test(gv[0].bem), 'weitere Akku
   t(S.textAehnlich(sirV, sirB) >= S.SCHWELLE && S.textAehnlich(sirV, sirB) === S.textAehnlich(sirB, sirV), 'textAehnlich: „SIR. OG“ ↔ „Sirenen OG“ ähnlich, symmetrisch', S.textAehnlich(sirV, sirB));
   t(S.textAehnlich({ gruppe: 'BL OG', art: 'Blitzleuchte', orte: [] }, sirB) < S.SCHWELLE, 'textAehnlich: Blitzleuchte ↔ Sirene unter der Schwelle');
   t(S.textAehnlich({ gruppe: 'a x', art: 'Sonstiges' }, { gruppe: 'ab y', art: 'Sonstiges' }) < S.textAehnlich({ gruppe: 'ab x', art: 'Sonstiges' }, { gruppe: 'ab y', art: 'Sonstiges' }), 'textAehnlich: Präfix braucht mindestens 2 Zeichen');
-  t(S.textAehnlich({ gruppe: '', art: 'x' }, sirB) === 0 || S.textAehnlich({ gruppe: '', art: 'x' }, sirB) < 0, 'textAehnlich: leerer Text ohne Treffer');
+  t(S.textAehnlich({ gruppe: '', art: 'x' }, sirB) === 0, 'textAehnlich: leerer Text ohne Treffer');
   const T = [sg(1, 'SIR. OG Flur 1'), sg(2, 'SIR. OG Flur 2'), sg(3, 'SIR. OG Flur 3'), sg(4, 'BL OG Halle 4', { typ: 'Blitzleuchte' })];
   const vs = S.vorschlag(T), sirenOG = vs.find(g => g.gruppe === 'SIR. OG'), blOG = vs.find(g => g.gruppe === 'BL OG');
   const vorh = [{ id: 'h1', gruppe: 'Sirenen OG', art: 'Sirene/Akustik', anz: 2, orte: 'Flur OG links\nFlur OG rechts' }, { id: 'h2', gruppe: 'Steuerung Zentrale', art: 'Sonstiges', anz: 1, orte: 'Zentrale' }];
@@ -161,5 +161,31 @@ t(gv.length === 1 && gv[0].akkutyp === 'A' && /B/.test(gv[0].bem), 'weitere Akku
   t(hand.anz === 2 && hand.tnk === undefined && hand.orte === 'A\nB', 'zuordnenAnwenden ändert das Original nicht');
   const z2 = S.zuordnenAnwenden({ ...hand, anz: 7, tnk: 'Z1|1|1\nQ|9|9', orte: 'SIR. OG Flur 1' }, sirenOG, T, { anzOrte: true });
   t(z2.tnk === 'Z1|1|1\nQ|9|9\nZ1|1|2\nZ1|1|3' && z2.anz === 7 && z2.orte === 'SIR. OG Flur 1\nSIR. OG Flur 2\nSIR. OG Flur 3', 'tnk vereinigt ohne Doppel, anz bleibt bei größerem Wert, vorhandener Ort nicht doppelt', z2);
-  t(S.zuordnenAnwenden(hand, { mitglieder: ['fehlt|1|1'] }, T, {}).tnk === '' || S.zuordnenAnwenden(hand, { mitglieder: ['fehlt|1|1'] }, T, {}).tnk === undefined, 'unbekannte Mitglieder werden nicht übernommen'); }
+  const zu0 = S.zuordnenAnwenden(hand, { mitglieder: ['fehlt|1|1'] }, T, { anzOrte: true });
+  t(zu0.tnk === undefined && zu0.anz === 2 && zu0.orte === 'A\nB' && JSON.stringify(zu0) === JSON.stringify(hand), 'unbekannte Mitglieder: Gruppe bleibt unverändert (kein tnk: \'\')', zu0);
+  // Review: Reihenfolge von vorhandene darf nichts ändern (Gleichstand nach Id)
+  const gl = [{ id: 'b', gruppe: 'Sirenen OG', art: 'Sirene/Akustik', anz: 3, orte: '' }, { id: 'a', gruppe: 'Sirenen OG', art: 'Sirene/Akustik', anz: 3, orte: '' }];
+  t(S.gegenueberstellung([sirenOG], gl, T).zuordnung[0].ziel === 'a' && S.gegenueberstellung([sirenOG], [...gl].reverse(), T).zuordnung[0].ziel === 'a', 'Gleichstand Ähnlichkeit/Anzahl: kleinste Id, unabhängig von der Reihenfolge');
+  const ul = [{ id: 'b', gruppe: 'x', art: 'x', tnk: 'Z1|1|1' }, { id: 'a', gruppe: 'y', art: 'x', tnk: 'Z1|1|1' }];
+  t(S.gegenueberstellung([sirenOG], ul, T).zuordnung[0].ziel === 'a' && S.gegenueberstellung([sirenOG], [...ul].reverse(), T).zuordnung[0].ziel === 'a', 'Gleichstand Überschneidung: kleinste Id, unabhängig von der Reihenfolge');
+  // Ortszeilen bleiben im Wortlaut (auch Leerzeichen, Leerzeilen, CRLF); neue Orte werden nur angehängt
+  const zo = S.zuordnenAnwenden({ ...hand, orte: ' Flur  OG links \r\n\r\nFlur OG rechts' }, sirenOG, T, { anzOrte: true });
+  t(zo.orte.startsWith(' Flur  OG links \r\n\r\nFlur OG rechts\n') && zo.orte.endsWith('SIR. OG Flur 3'), 'vorhandener Ortstext unverändert, neue Orte angehängt', zo.orte);
+  t(S.zuordnenAnwenden({ ...hand, orte: '' }, sirenOG, T, { anzOrte: true }).orte === 'SIR. OG Flur 1\nSIR. OG Flur 2\nSIR. OG Flur 3', 'leerer Ortstext: ohne führenden Umbruch');
+  // Gruppen ohne Id werden übergangen, Ids einheitlich als Text
+  const oi = S.gegenueberstellung([sirenOG], [{ gruppe: 'Sirenen OG', art: 'Sirene/Akustik' }, { id: 7, gruppe: 'Sirenen OG', art: 'Sirene/Akustik', anz: 3 }], T);
+  t(oi.zuordnung[0].ziel === '7' && oi.nurAnlage.length === 0, 'Gruppe ohne Id übergangen, Id als Text', oi);
+  // doppelte Teilnehmerschlüssel (#2), null in tn, zwei Vorschläge mit demselben Ziel
+  const D = [sg(1, 'SIR. OG Flur 1'), null, sg(1, 'SIR. OG Flur 1b', { mg: 55 })], DV = S.vorschlag(D);
+  const Dk = DV.flatMap(g => g.mitglieder);
+  t(Dk.includes('Z1|1|1') && Dk.includes('Z1|1|1#2'), 'doppelter Schlüssel: #2', Dk);
+  const zd = S.zuordnenAnwenden({ id: 'h', gruppe: 'G', art: 'x', anz: 0, orte: '' }, { mitglieder: ['Z1|1|1#2', 'Z1|1|1'] }, D, { anzOrte: true });
+  t(zd.tnk === 'Z1|1|1#2\nZ1|1|1' && zd.orte === 'SIR. OG Flur 1b\nSIR. OG Flur 1' && zd.anz === 2, 'zuordnenAnwenden mit #2-Schlüssel und null in tn', zd);
+  const gd = S.gegenueberstellung(DV, [{ id: 'h', gruppe: 'SIR. OG', art: 'Sirene/Akustik', anz: 2 }], D);
+  t(gd.zuordnung.every(z => z.wahl === 'zu' && z.ziel === 'h') && gd.nurAnlage.length === 0, 'gegenueberstellung mit #2 und null in tn', gd);
+  const zwei = [{ id: 'v1', gruppe: 'SIR. OG', art: 'Sirene/Akustik', mitglieder: ['Z1|1|1'] }, { id: 'v2', gruppe: 'SIR. OG', art: 'Sirene/Akustik', mitglieder: ['Z1|1|2'] }];
+  const g2 = S.gegenueberstellung(zwei, [{ id: 'h1', gruppe: 'Sirenen OG', art: 'Sirene/Akustik', anz: 2 }], T);
+  t(g2.zuordnung.length === 2 && g2.zuordnung.every(z => z.ziel === 'h1') && g2.nurAnlage.length === 0, 'zwei Vorschläge, dasselbe Ziel', g2);
+  const v2z = S.zuordnenAnwenden(S.zuordnenAnwenden(hand, zwei[0], T, {}), zwei[1], T, {});
+  t(v2z.tnk === 'Z1|1|1\nZ1|1|2', 'zwei Vorschläge in dieselbe Gruppe: Mitglieder vereinigt', v2z); }
 console.log(`steuergruppen_test: ${ok} Prüfungen bestanden`); if (nok) { console.log(nok + ' FEHLER'); process.exit(1); }
