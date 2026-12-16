@@ -9,6 +9,7 @@ import { xlsxErzeugen } from './dateien.js';
 import { aenderungenAus } from './importaenderungen.js';
 import { offeneKlaerungen } from './klaerungsansicht.js';
 import { anwenden } from './importuebernahme.js';
+import { anleitungLink } from './wiki.js';
 import { fehlendePersonen } from './personen.js';
 import { STUFE, KACHELN, JE_SEITE, kachelnHtml, filterVon, sortiert, passtSuche, tabelleHtml, rueckfragenHtml, kuendigungHtml, zahlenHtml, protokollHtml } from './importansicht.js';
 
@@ -55,7 +56,7 @@ export function kundenImportAnsicht(el = $('#haupt')) {
   const P = KI.plan, o = KI.opt;
   const opt = (k, werte, t) => `<label>${t} <select data-c="kiOpt" data-k="${k}">${werte.map(([v, x]) => `<option value="${v}" ${o[k] === v ? 'selected' : ''}>${x}</option>`).join('')}</select></label>`;
   let h = `<p class="pfad"><a href="#/">Übersicht</a> › Kundenliste importieren</p><div class="titelzeile"><h1>Kundenliste importieren</h1><div class="knopfreihe"><button class="b" data-a="kiAusgabe">Kundenliste als Excel-Datei ausgeben</button></div></div>
-    <div class="karte" id="ki-kopf"><p>Excel (.xlsx) oder CSV, eine Zeile je Anlage – z. B. die Servex-Kundenliste (Kunde, KdName, Ort/PlZ, Straße, Kunden-Nr., Zone, Wt-Intervall, Typ, AdName, Standort-Str., Standort-Ort, Techniker, Vertrag, Zeit pro Jahr, Zeit pro Wartung, Anlagennummer, Fabrikat, Typ).
+    <div class="karte" id="ki-kopf">${anleitungLink('bedienung-import-tabellen')}<p>Excel (.xlsx) oder CSV, eine Zeile je Anlage – z. B. die Servex-Kundenliste (Kunde, KdName, Ort/PlZ, Straße, Kunden-Nr., Zone, Wt-Intervall, Typ, AdName, Standort-Str., Standort-Ort, Techniker, Vertrag, Zeit pro Jahr, Zeit pro Wartung, Anlagennummer, Fabrikat, Typ).
     Nichts wird übernommen, bevor du die Zusammenfassung bestätigt hast. Vorhandene Kunden und Anlagen werden erkannt und nur ergänzt bzw. geändert, Anschriften nie überschrieben, Technik, Prüfungen und Mängel bleiben unberührt.</p>
     <p class="ki-datei"><input type="file" id="ki-datei" accept=".xlsx,.csv,.txt" aria-label="Kundenliste wählen"> ${KI.datei ? `<span>Datei: <b>${esc(KI.datei)}</b>${KI.blaetter.length ? ` · Blatt: <b>${esc(KI.blaetter[KI.blatt]?.name || '')}</b>` : ''}</span>` : ''}
     ${KI.blaetter.length > 1 ? `<label>Tabellenblatt <select data-c="kiBlatt">${KI.blaetter.map((b, i) => `<option value="${i}" ${i === KI.blatt ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}</select></label>` : ''}</p>

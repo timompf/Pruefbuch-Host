@@ -13,6 +13,31 @@ export function artikelAlle() {
   for (const r of liste('wiki')) m.set(r.id, { ...(m.get(r.id) || {}), ...r, auslieferung: false });
   return [...m.values()];
 }
+export { anleitungFuer } from './anleitung.js';
+/** Link „? Anleitung“ für Import-Dialoge (eigene Zeile, verschiebt keine Schaltflächen). Ein normaler Klick öffnet den Artikel als Popup über dem Dialog
+ *  (anleitungPopup) – kein neuer Tab, denn die WebView der Android-App kennt keine weiteren Fenster und der offene Dialog ginge verloren. href bleibt für Mittelklick. */
+export const anleitungLink = id => `<p class="anleitung-zeile"><a class="anleitung" href="#/wiki/${esc(id)}" data-anleitung="${esc(id)}">? Anleitung</a></p>`;
+/** Wiki-Artikel als zweiter <dialog> über dem offenen Dialog (wie planpopup.js); Querverweise [[…]] wechseln im Popup, Schließen bzw. Escape führt zurück. */
+export async function anleitungPopup(id) {
+  await wikiLaden();
+  const finde = x => artikelAlle().find(a => a.id === x);
+  const a = finde(id);
+  if (!a) { toast('Die Anleitung ist in diesem Wiki nicht vorhanden.'); return; }
+  const inhalt = x => `<article class="wikitext">${markdown(x.inhalt)}</article>`;
+  await dialog(a.titel, inhalt(a), { breit: true, knoepfe: '<button type="button" class="b primaer" data-zu>Schließen</button>' }, d => {
+    d.id = 'anleitung-popup'; d.classList.add('anleitungpopup'); d.dataset.artikel = a.id;
+    d.addEventListener('click', e => {
+      const l = e.target.closest('.dlg-inhalt a[href^="#/wiki/"]'); if (!l) return;
+      const z = finde(l.getAttribute('href').slice(7)); if (!z) return;
+      e.preventDefault(); d.dataset.artikel = z.id; $('header h2', d).textContent = z.titel; const f = $('.dlg-inhalt', d); f.innerHTML = inhalt(z); f.scrollTop = 0;
+    });
+  });
+}
+if (typeof document !== 'undefined') document.addEventListener('click', e => {
+  const l = e.target.closest?.('a[data-anleitung]');
+  if (!l || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;   // Mittelklick und Strg-Klick: Browser öffnet href
+  e.preventDefault(); anleitungPopup(l.dataset.anleitung);
+});
 export const kategorien = () => [...(BASIS?.kategorien || []), ...((hol('wikikat') || {}).liste || [])];
 export const artikelZuPunkt = id => artikelAlle().filter(a => a.status !== 'archiviert' && (a.bezug || []).some(b => b.punkt === id));
 
