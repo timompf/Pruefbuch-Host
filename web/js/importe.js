@@ -6,6 +6,7 @@ import { hol, liste, speichere, api } from './speicher.js';
 import * as F from './fach.js';
 import * as ENT from './entwurf.js';
 import * as SG from './steuergruppen.js';
+import { anleitungFuer, anleitungLink } from './wiki.js';
 import { verweiseAnpassen, teilnehmerMitFeldern } from './blockschaltbild.js';
 
 const pad = n => String(n).padStart(2, '0');
@@ -303,9 +304,9 @@ async function lgLesen(f){const b=await f.arrayBuffer(),u=new Uint8Array(b);
  if(u[0]==0xFF&&u[1]==0xFE)return new TextDecoder("utf-16le").decode(b);if(u[0]==0xFE&&u[1]==0xFF)return new TextDecoder("utf-16be").decode(b);
  try{return new TextDecoder("utf-8",{fatal:true}).decode(b);}catch{return new TextDecoder("windows-1252").decode(b);}}
 /* ===== Erkennung toleranter (P3.2, Spec P3 „Erkennung toleranter machen“) =====
-   hvTab: Kopfzeile (erste nicht leere Zeile) mit Tabulator und ohne „;“ → Tabulatoren durch „;“ ersetzt, sonst null. Felder mit „;“ kommen in
+   hvTab: Kopfzeile (erste Zeile mit Tabulator und ohne „;“, Titelzeilen davor sind erlaubt) → Tabulatoren durch „;“ ersetzt, sonst null. Felder mit „;“ kommen in
    Anführungszeichen, damit hvSplit sie ganz lässt. Wird vor den Herstellerprüfungen versucht (Hekatron und Hertek mit Tabulator). */
-function hvTab(text){const Z=hvZeilen(text),k=Z.findIndex(z=>z.trim());if(k<0||!Z[k].includes("\t")||Z[k].includes(";"))return null;
+function hvTab(text){const Z=hvZeilen(text),k=Z.findIndex(z=>z.includes("\t")&&!z.includes(";"));if(k<0)return null;
  return Z.map(z=>z.split("\t").map(f=>f.includes(";")&&!/^\s*"/.test(f)?'"'+f.replace(/"/g,'""')+'"':f).join(";")).join("\n");}
 /* importHinweis: Meldung für eine nicht erkannte Datei. Spuren in Dateiname und den ersten 4000 Zeichen nennen den erwarteten Export
    des Herstellers; ohne Spur eine Kurzliste aller unterstützten Exporte. Verweise auf die Wiki-Artikel „Anlagendaten importieren“. */
@@ -435,7 +436,7 @@ export async function melderImportDialog(aid, pid = '') {
   const a = hol(aid); setTimeout(() => { const d = $('dialog[open]'); if (d) { d._aid = aid; d._pid = pid; } });
   if (pid) {
     let nachher = null;
-    const ok = await dialog('Melder in den Entwurf importieren', `<p class="mut">Datei der Zentrale wählen oder Zellen einfügen (Esser, Hekatron, Hertek, Notifier, Tabellen). Der Import schreibt in den Entwurf dieser Inbetriebnahme; Melder werden über Meldegruppe und Meldernummer erkannt. Wiederholter Import derselben Datei ändert nichts.</p>
+    const ok = await dialog('Melder in den Entwurf importieren', `${anleitungLink(anleitungFuer(a.hersteller, a.modell))}<p class="mut">Datei der Zentrale wählen oder Zellen einfügen (Esser, Hekatron, Hertek, Notifier, Tabellen). Der Import schreibt in den Entwurf dieser Inbetriebnahme; Melder werden über Meldegruppe und Meldernummer erkannt. Wiederholter Import derselben Datei ändert nichts.</p>
       <p><input type="file" id="mi-datei" accept=".csv,.txt,.xlsx,.docx,.pdf,.mdb,.zip,.xls"> <label class="check"><input type="checkbox" id="mi-wr" checked> Hekatron: Melderalter aus der Betriebszeit berechnen</label></p>
       <textarea id="mi-text" rows="3" class="voll" placeholder="… oder hier Zellen einfügen (Strg+V)"></textarea><div id="mi-vorschau"></div>`, {
       breit: true, okText: 'In den Entwurf übernehmen', beiOk: d => {
@@ -457,7 +458,7 @@ export async function melderImportDialog(aid, pid = '') {
     return;
   }
   let nachher = null;
-  const ok = await dialog('Melder importieren', `<p class="mut">Datei der Zentrale wählen oder Zellen aus Excel einfügen. Erkannt werden am Inhalt: Esser (Übersicht der Meldergruppen als CSV, Melderdaten-Ausdruck als PDF),
+  const ok = await dialog('Melder importieren', `${anleitungLink(anleitungFuer(a.hersteller, a.modell))}<p class="mut">Datei der Zentrale wählen oder Zellen aus Excel einfügen. Erkannt werden am Inhalt: Esser (Übersicht der Meldergruppen als CSV, Melderdaten-Ausdruck als PDF),
     Hekatron (Subscriber data, CSV), Hertek (Teilnehmer-Info CSV, Ereignisspeicher-Export Excel), Notifier (Datenbank .mdb, Export, Inspire-Export .zip – über den Server), Meldegruppenverzeichnisse aus Word (.docx) und Tabellen mit Spalten wie MG, Melder, Anzahl, Typ, Text, Ring – Spalten lassen sich auch von Hand zuordnen.</p>
     <p><input type="file" id="mi-datei" accept=".csv,.txt,.xlsx,.docx,.pdf,.mdb,.zip,.xls"> <label class="check"><input type="checkbox" id="mi-wr" checked> Hekatron: Melderalter aus der Betriebszeit berechnen</label></p>
     <textarea id="mi-text" rows="4" class="voll" placeholder="… oder hier Zellen einfügen (Strg+V)"></textarea>
@@ -589,9 +590,9 @@ async function logLesen(f) {
 }
 export async function ereignisImportDialog(aid, pid, { nurSpeichern = false } = {}) {
   const p = pid && hol(pid), a = hol(aid);
-  const ok = await dialog(pid ? 'Geprüfte Melder aus dem Ereignisspeicher' : 'Ereignisspeicher importieren', `<p class="mut">Erkannt werden: Esser Ereignisspeicher (CSV), Hekatron EventBuffer und Revisionsliste (CSV/XML), Hertek Ereignisspeicher (Excel), Notifier-Ausdruck (Text) und allgemeine Textprotokolle.
+  const ok = await dialog(pid ? 'Geprüfte Melder aus dem Ereignisspeicher' : 'Ereignisspeicher importieren', `${anleitungLink(anleitungFuer(a.hersteller, a.modell))}<p class="mut">Erkannt werden: Esser Ereignisspeicher (CSV), Hekatron EventBuffer und Revisionsliste (CSV/XML), Hertek Ereignisspeicher (Excel), Notifier-Ausdruck (Text) und allgemeine Textprotokolle.
     Gezählt werden Feuer-, Test- und Revisionsalarme mit Gruppe und Melder; Gruppenmeldungen nur, wenn die Gruppe genau einen Melder hat. „Alarm simulieren“, Störungen und Rückstellungen zählen nicht.</p>
-    <p><input type="file" id="ei-datei" accept=".csv,.txt,.log,.xlsx,.xml"></p><div id="ei-info"></div>
+    <p><input type="file" id="ei-datei" accept=".csv,.txt,.log,.xlsx,.xml,.mdb"></p><div id="ei-info"></div>
     ${pid && !nurSpeichern ? `<fieldset class="feld"><legend>Zeitraum</legend><label class="radio"><input type="radio" name="eiz" value="tage" checked> nur Wartungstage dieser Prüfung (${esc((p.tage || []).map(de).join(', '))})</label><label class="radio"><input type="radio" name="eiz" value="alle"> gesamter Ereignisspeicher</label></fieldset>` : ''}`, {
     breit: true, okText: pid ? 'Melder übernehmen' : 'Importieren', beiOk: d => {
       const R = d._R; if (!R) throw new Error('Bitte zuerst eine Datei wählen.');

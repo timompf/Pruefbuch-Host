@@ -43,6 +43,7 @@ try:
         pg.keyboard.press("Escape"); pg.wait_for_selector("dialog[open]", state="detached")
         # Ereignisspeicher-Dialog: .mdb → eigene Meldung statt zeilenweiser Auswertung
         pg.evaluate("async () => { (await import('./js/importe.js')).ereignisImportDialog('a1'); }"); pg.wait_for_selector("dialog[open] #ei-datei")
+        L.pruefe(".mdb" in (pg.get_attribute("dialog[open] #ei-datei", "accept") or ""), "Dateiauswahl im Ereignisspeicher-Dialog bietet .mdb an")
         pg.set_input_files("dialog[open] #ei-datei", datei("projekt.mdb", b"\x00\x01\x00\x00Standard Jet DB\x00" + b"\x00" * 200))
         pg.wait_for_selector("dialog[open] #ei-info .fehler")
         t = pg.locator("dialog[open] #ei-info").inner_text()

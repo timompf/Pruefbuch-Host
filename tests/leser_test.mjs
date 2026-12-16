@@ -86,6 +86,8 @@ pruefe(T.typNorm('Signalgeber') === '' && T.typNorm('Freischaltelement') === 'FS
   pruefe(L.hvHertekSemikolon(tabT) === null && c && d && JSON.stringify(c.rows) === JSON.stringify(d.rows) && JSON.stringify(c.teilnehmer) === JSON.stringify(d.teilnehmer), 'Hertek Tabulator: dieselben Zeilen wie die ;-Fassung', c && c.rows);
   pruefe(c && c.rows.some(r => r[3] === 'Büro; EG'), 'Hertek Tabulator: Semikolon im Text bleibt erhalten', c && c.rows);
   pruefe(L.hvTab('MG;Text\tx\n1;a') === null && L.hvTab('Nummer,Typ\n1,2') === null && L.hvTab('') === null, 'hvTab: Kopfzeile mit Semikolon oder ohne Tabulator → null');
+  { const mitTitel = 'Teilnehmerdaten Export vom 04.12.2026\n\n' + tabH, o = L.hvTab(mitTitel), e = L.hvHekatron(o, wr), a2 = L.hvHekatron(L.hvTab(tabH), wr);
+    pruefe(o !== null && e && a2 && JSON.stringify(e.rows) === JSON.stringify(a2.rows), 'hvTab: Titelzeile (ohne Tabulator) vor der Kopfzeile → Datei wird trotzdem umgesetzt', e && e.rows); }
   // hilfreiche Fehlermeldung
   let h = L.importHinweis('Integral Daten Meldergruppe\nMG\tText', 'x.csv');
   pruefe(/Teilnehmerdaten/.test(h) && /Wiki › Import: Hekatron/.test(h), 'importHinweis: Hekatron-Spur nennt den Teilnehmerdaten-Export', h);
