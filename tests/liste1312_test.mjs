@@ -52,6 +52,8 @@ ok(RA.herkunft('javascript:alert(1)', { anlage: 'a1', reiter: 'plaene' }).zuruec
   { const alle = BD.tasten({ matrix: 1, plan: 1, bsb: 1, liste: 1, tabelle: 1 }), wiki = JSON.parse(readFileSync(new URL('../web/wiki.json', import.meta.url))).artikel.find(a => a.id === 'bedienung-tasten'), lies = readFileSync(new URL('../LIES MICH.txt', import.meta.url), 'utf8');
     ok(wiki && alle.every(t => wiki.inhalt.includes(t.text) && lies.includes(t.text)), 'dieselbe Liste der Tasten steht im Wiki („Bedienung“) und in LIES MICH.txt: ' + alle.filter(t => !wiki?.inhalt.includes(t.text) || !lies.includes(t.text)).map(t => t.taste).join(', ')); }
   ok(T0.some(t => t.taste === '?') && T0.some(t => t.taste === '/') && T0.some(t => /Strg \+ Enter/.test(t.taste)) && !T0.some(t => t.taste === 'M'), 'tasten: allgemeine Tasten immer, „M“ nur im Planeditor');
+  { const TB = BD.tasten({ bsb: true });   // P5.3: Geräte im Blockschaltbild mit der Tastatur verschieben
+    ok(TB.some(t => t.taste === 'Pfeiltasten' && /Gerät/.test(t.text) && /Rasterfeld/.test(t.text)) && TB.some(t => /Umschalt \+ Pfeiltasten/.test(t.taste) && /fünf/.test(t.text)) && TB.some(t => t.taste === 'Pos1' && /automatisch/.test(t.text)) && !T0.some(t => t.taste === 'Pos1'), 'tasten: Blockschaltbild – Pfeiltasten, Umschalt + Pfeiltasten und Pos1 für das gewählte Gerät'); }
   ok(TP.some(t => t.taste === 'M') && TP.some(t => /＋|\+/.test(t.taste)) && TM.some(t => /Pfeiltasten/.test(t.taste)) && TM.some(t => /Umschalt/.test(t.taste)) && [...T0, ...TP, ...TM].every(t => t.taste && t.text), 'tasten: Planeditor (M, Zoom) und Matrix (Pfeiltasten, Umschalt-Klick) mit Text'); }
 
 console.log(`liste1312_test: ${n} Prüfungen bestanden`);

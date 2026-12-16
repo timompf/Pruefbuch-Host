@@ -454,4 +454,31 @@ const BR = B.bedienteileBild({ bus: [{ name: 'ABF EG' }], ring: true }); t(BR.ka
   const kOk = B.posSetzen(bP, tid, { blatt: ri, x: 600, y: 600 });
   t(bl[ri].art === 'ring', 'Klemmung Aufbau: letztes Blatt ist ein Ringblatt', bl.map(x => x.art));
   t(JSON.stringify(ort(B.blaetter(k99)[ri].svg, tid)) === JSON.stringify([600, 600]) && B.blaetter(k99)[ri].svg === B.blaetter(kOk)[ri].svg, 'Ringteilnehmer mit pos auf nicht vorhandenem Blatt: wie auf dem letzten Blatt', ort(B.blaetter(k99)[ri].svg, tid)); }
+// ---- P5.3 (Paket P5): Bedienung – Orte der Geräte je Blatt (orte), Rasterpunkt ohne Kopie (posRaster), Ring-Schlüssel wie tnFelder
+{ const TT = [T(1), T(2), T(3)], b0 = bildK({ hersteller: 'Esser' }, TT, {}), BL = b0 && B.blaetter(b0), ri = BL.findIndex(x => x.art === 'ring');
+  t(BL.every(x => x.orte && typeof x.orte === 'object'), 'blaetter: jedes Blatt nennt die Orte seiner Geräte (orte)', BL.map(x => !!x.orte));
+  t(!Object.keys(BL[0].orte).some(id => b0.knoten.find(k => k.id === id)?.rolle === 'zentrale') && Object.keys(BL[0].orte).includes('FSD') && Object.values(BL[0].orte).every(o => [o.x, o.y, o.b, o.h].every(Number.isFinite)), 'orte: Geräte mit x, y, b, h, ohne Zentralen', BL[0].orte);
+  const bF = B.posSetzen(b0, 'FSD', { blatt: 0, x: 300, y: 450 }), oF = B.blaetter(bF)[0].orte.FSD;
+  t(oF.x === 300 && oF.y === 450, 'orte: festes Gerät steht an seiner pos', oF);
+  const tid = b0.ringe[0].teilnehmer[1], bR = B.posSetzen(b0, tid, { blatt: ri, x: 600, y: 600 }), oR = B.blaetter(bR)[ri].orte[tid];
+  t(oR && oR.x === 600 && oR.y === 600 && !B.blaetter(bR)[0].orte[tid], 'orte: fester Ringteilnehmer auf seinem Ringblatt an pos', oR);
+  const oA = BL[ri].orte[tid], bA = B.posSetzen(b0, tid, { blatt: ri, x: oA.x, y: oA.y });
+  t(oA && Math.abs(B.blaetter(bA)[ri].orte[tid].x - oA.x) <= 7.5 && Math.abs(B.blaetter(bA)[ri].orte[tid].y - oA.y) <= 7.5, 'orte: automatisch gesetzter Teilnehmer, fest an seinem Ort, bleibt (bis aufs Raster) stehen', [oA, B.blaetter(bA)[ri].orte[tid]]);
+  const q = B.posRaster(b0, 'FSD', { blatt: 0, x: 308, y: 458 });
+  t(q && q.blatt === 0 && q.x === 315 && q.y === 465 && q.b >= 36 && q.h > 0 && !b0.knoten.find(k => k.id === 'FSD').pos, 'posRaster: Rasterpunkt mit Maß, ohne das Bild zu ändern', q);
+  t(JSON.stringify(B.posSetzen(b0, 'FSD', { blatt: 0, x: 5000, y: 990 }).knoten.find(k => k.id === 'FSD').pos) === JSON.stringify((({ blatt, x, y }) => ({ blatt, x, y }))(B.posRaster(b0, 'FSD', { blatt: 0, x: 5000, y: 990 }))), 'posRaster und posSetzen liefern denselben Punkt (auch geklemmt)');
+  t(B.posRaster(b0, 'BMZ', { blatt: 0, x: 1, y: 1 }) === null && B.posRaster(b0, 'gibtsnicht', { blatt: 0, x: 1, y: 1 }) === null, 'posRaster: Zentrale und unbekannte Kennung → null');
+}
+// Minor aus der Prüfung von P5.2: Ring-Schlüssel in posUebernehmen wie tnFelder (Trennung an der ersten „|“, Zusatz _2 bei gleichem Feldnamen)
+{ const mk = (z, r, extra = {}) => ({ zentrale: z, ring: r, pos: 1, adresse: '5', rolle: 'melder', typ: 'ORM', topologieSicher: true, ...extra });
+  const pruef = (TT, name) => {
+    const b0 = B.bildAusAnlage({ hersteller: 'Esser' }, TT, { fwp: [] }), ids = b0.ringe.map(r => r.teilnehmer[0]);
+    let bp = b0; ids.forEach((id, i) => { bp = B.posSetzen(bp, id, { blatt: 1, x: 300 + i * 150, y: 300 }); });
+    const alt = JSON.parse(JSON.stringify(bp)); for (const k of alt.knoten) if (k.ring) k.id = 'X_' + k.id;
+    const u = B.posUebernehmen(alt, b0), soll = b0.ringe.map((r, i) => [r.id, 300 + i * 150]), ist = b0.ringe.map(r => [r.id, u.knoten.find(k => k.id === r.teilnehmer[0])?.pos?.x]);
+    t(b0.ringe.length === 2 && JSON.stringify(ist) === JSON.stringify(soll), name, { soll, ist });
+  };
+  pruef([mk('1-A', '1'), mk('1A', '1')], 'posUebernehmen: Ringe mit gleichem Feldnamen (Zentrale „1-A“ und „1A“) behalten je ihre Position (_2 wie tnFelder)');
+  pruef([mk('1', '2|3'), mk('1', '2')], 'posUebernehmen: Ringname mit „|“ – getrennt wird an der ersten „|“ (wie tnFelder)');
+}
 console.log(`Blockschaltbild: ${ok} bestanden, ${nok} fehlgeschlagen`); process.exit(nok ? 1 : 0);
