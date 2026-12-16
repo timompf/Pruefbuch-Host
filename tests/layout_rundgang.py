@@ -252,6 +252,8 @@ def zustaende(pg, extra):
         if ibn:
             laden(pg, "#/ibn/%s/kopf" % ibn.split("/")[2])
             if da('#haupt a[data-reiter="anlage"]', "IBN › Anlage"):
+                # Reiter kann (breitere Schrift auf GitHub Actions) in „Mehr ▾“ liegen: dann vorher öffnen (wie ibn_helfer.reiter)
+                pg.locator('#haupt a[data-reiter="anlage"]').first.evaluate("e => { const m = e.closest('details.mehr:not([open])'); if (m) m.open = true; }")
                 p(zustandswechsel(pg, "#haupt .titelzeile, #haupt .seitenmenue, #haupt .pfad", lambda: pg.locator('#haupt a[data-reiter="anlage"]').first.click()), "IBN: Wechsel auf den Reiter „Anlage“ verschiebt keine Schaltfläche in Titelzeile und Seitenleiste" + n)
         laden(pg, "#/mein")
         if da('#haupt select[data-c="meStand"]', "Mein Bereich"):
