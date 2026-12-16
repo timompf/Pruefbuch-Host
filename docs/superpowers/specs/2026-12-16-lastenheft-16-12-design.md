@@ -35,6 +35,7 @@ P2–P5 bleiben wie im Entwurf vom 15.12. festgelegt und werden in die Schritte 
 |---|---|---|---|
 | 0 | `fix/offene-punkte-15-12` | PR #38 zusammenführen (Auftraggeber) | – |
 | 1 | `fix/bedienung-16-12` | Globale Regeln, Anlage nur über Vorgang (1.0), jeder Vorgang mit (internem) Auftrag (1.0a), A1–A3, G1–G4, Ringe in der Anlage, Zentrale bei IBN, Geräteverzeichnis gegliedert | 0 |
+| 1b | `feature/auftrag-einheitlich` | Nur noch Auftragsansicht, Phasen als Abschnitte, Bericht/Zeiten/Material/Aufgaben am Auftrag, Errichtung entfällt (1.0b) | 1 |
 | 2 | `feature/dokumente-unterschrift` (+ PR in `pruefbuch-android` für das Querformat) | C1, C2, D1–D4, E inkl. Wartungsprotokoll als Dokument und Unterschrift im Querformat, Checkliste in der IBN | 1 |
 | 3 | `feature/steuergruppen-abgleich` (P2), danach `feature/steuermatrix` | P2, B1–B4 | 1 |
 | 4 | `feature/import-datacenter` + `docs/wiki-import` (P3) | F1–F4, A4, P3 | 3 (Steuerungen landen in der Gegenüberstellung) |
@@ -133,6 +134,48 @@ Schritte 2 und 3 berühren verschiedene Dateien und können nach Schritt 1 gleic
   - Wartung ohne Auftrag starten → interner Auftrag mit Zeiteintrag „läuft“;
   - Material im Vorgang erfassen → erscheint im internen Auftrag;
   - IBN aus einem echten Auftrag starten → kein interner Auftrag.
+
+### 1.0b Nur noch die Auftragsansicht – Phasen als Abschnitte (eigener Schritt 1b, `feature/auftrag-einheitlich`)
+
+**Ausgangslage:**
+- Seit 1.9.0 hat der Auftrag Phasenreiter (`auftrag.js`, Route `#/auftrag/<id>/phase-<pid>[/<abschnitt>]`). Jede Phase hat eigene Abschnitte (`phasen.js` › `ABSCHNITTE`). Bei Errichtung, Störung, Instandsetzung, Abnahme und SV sind das vor allem Bericht, Aufgaben, Zeiten, Material, Dokumente, Notizen, Bemerkungen und Mängel.
+- Einsatz, IBN und Prüfung haben daneben eigene Seiten (`#/einsatz/…`, `#/ibn/…`, `#/pruefung/…`). `app.js` leitet nur Schrittlinks in den Phasenreiter um.
+- Eine Gesamtsicht gibt es als `#/auftrag/<id>/gesamt` (Kennzahlen Stunden, Material, Aufgaben).
+
+**Festlegung [Auftraggeber, 16.12.]:**
+1. **Alles hängt am Auftrag.** Was aus einem Vorgang heraus zusätzlich angelegt wird (Unterweisung, Übergabe, Abnahme, SV-Begleitung, Meldertausch, Instandsetzung …), wird eine **Phase desselben Auftrags**, auch beim internen Auftrag (1.0a). Es entsteht kein eigener Auftrag.
+2. **Bericht, Zeiten, Material und Aufgaben gehören dem Auftrag.**
+   - Sie werden in den Phasen nicht mehr als eigene Abschnitte geführt, sondern als Abschnitte des **Auftrags** neben „Übersicht“. Dort sind sie die Gesamtübersicht des ganzen Vorgangs.
+   - Jeder Eintrag trägt optional die Phase, zu der er gehört: Auswahl beim Erfassen, Vorgabe ist die geöffnete Phase. Die Liste lässt sich nach Phase filtern und zeigt sie als Spalte.
+   - Erfasst man in einer Phase etwas (Stunden beim Pausieren, Material bei der Prüfung), landet es dort mit dieser Phase.
+   - **Speicherung [Claude]:** Die Einträge bleiben am Vorgang, ein Feld je Eintrag wie heute; neue Einträge ohne Phase liegen am Auftrag (`be_<id>`, `ze_<id>`, `ma_<id>`, `af_<id>`). Der Auftrag sammelt sie für die Anzeige. So gibt es keine Migration und keine Konflikte offline.
+   - **Bericht [Claude]:** Einträge mit Datum, Techniker, Text und optionaler Phase, chronologisch. Die bisherigen Berichtstexte der Phasen erscheinen dort als Einträge der Phase.
+3. **Die Phase „Errichtung / Montage“ entfällt.** Ihr Inhalt besteht genau aus den Abschnitten, die jetzt am Auftrag stehen.
+   - Sie lässt sich nicht mehr anlegen (Auswahllisten, `PHASENARTEN`, `EINSATZ_TAET`).
+   - Vorhandene Errichtungsphasen bleiben lesbar. Ihre Einträge erscheinen in den Abschnitten des Auftrags mit der Phase „Errichtung (alt)“.
+   - Die Tätigkeit „Errichtung / Montage“ in den Rechten bleibt für Aufträge mit Montage. [Claude]
+4. **Phasen behalten nur ihre fachlichen Abschnitte:**
+   - IBN: Pläne, Anlage, Prüfung, Prüfpunkte, Schallmessung, Checkliste, Dokumentation, Notizen, Bemerkungen, Mängel, Abschluss;
+   - Wartung/Inspektion: Schritte, Notizen, Bemerkungen, Mängel, Abschluss;
+   - Unterweisung/Übergabe: Checkliste, Dokumente, Notizen;
+   - Störung/Instandsetzung/Abnahme/SV/Anlagenänderung: Überblick, Dokumente, Notizen, Bemerkungen, Mängel (Anlagenänderung zusätzlich Anlage).
+
+   „Bericht“ bei Phasen mit Unterschrift (Abnahme, Übergabe) bleibt dort, wo er Teil des Protokolls ist. Der Builder prüft das je Art an `dokument.js` und nennt es im PR. [Claude]
+5. **Nur noch die Auftragsansicht.**
+   - Jeder Link auf einen Vorgang führt nach `#/auftrag/<auftrag>/phase-<vorgang>`: Mein Bereich, Kalender, Termine, Anlage › Vorgänge/Prüfungen, Suche, Mängel, Dokumente, Benachrichtigungen, Abschluss-Checklisten, Zurück-Links der Editoren.
+   - Die alten Adressen `#/einsatz/<id>`, `#/ibn/<id>`, `#/pruefung/<id>` leiten dorthin um (`location.replace`). Eigenständige Vorgangsseiten gibt es nicht mehr.
+   - Der Reiter „Vorgänge“ im Hauptmenü listet Aufträge (auch interne, Filter „intern“), keine einzelnen Phasen mehr. Innerhalb eines Auftrags sind die Phasen als Zeilen aufklappbar. [Claude]
+   - **Ältere Vorgänge ohne Auftrag** werden im selben Rahmen als „Vorgang ohne Auftrag“ gezeigt. Ein interner Auftrag wird erst angelegt, wenn der Vorgang fortgesetzt oder geändert wird (1.0a); bloßes Öffnen schreibt nichts. [Claude]
+6. **Reiterleiste des Auftrags** (Vorgabe „Mehr“): Übersicht · Bericht · Zeiten · Material · Aufgaben · <Phasen in Reihenfolge> · Dokumente · Pläne. Was nicht passt, steht unter „Mehr“.
+
+**Tests:**
+- Node: `phasen.js`: `ABSCHNITTE` ohne bericht/zeiten/material/aufgaben (Ausnahmen laut Punkt 4); `PHASENARTEN` ohne `errichtung` für neue Phasen; Sammeln der Einträge aus Phasen und Auftrag mit Phasenfilter.
+- Browser:
+  - `#/ibn/<id>` → landet in `#/auftrag/<au>/phase-<id>`;
+  - in der IBN pausieren → Stunden im Auftrag › Zeiten mit Phase „Inbetriebnahme“;
+  - aus der IBN „Unterweisung anlegen“ → neue Phase im selben Auftrag;
+  - Mein Bereich und Kalender verlinken in die Auftragsansicht;
+  - alter Vorgang ohne Auftrag öffnen → keine Schreiboperation.
 
 ### 1.1 Kein Springen (global)
 

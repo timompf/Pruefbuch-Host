@@ -2,8 +2,9 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Das Lastenheft vom 16.12.2026 in fünf Schritten umsetzen:
+**Goal:** Das Lastenheft vom 16.12.2026 in fünf Schritten (plus 1b) umsetzen:
 - Bedienung und Korrekturen;
+- nur noch die Auftragsansicht mit Phasen als Abschnitten (1b);
 - Prüfungen und Dokumente mit Siegel und Unterschrift;
 - Steuergruppen und Steuermatrix;
 - Importe (Hekatron DataCenter/Integral, Artikel, Topologie);
@@ -29,6 +30,7 @@ Dazu kommen die laufenden Pakete P2–P5 vom 15.12.
 - Deutsch in Oberfläche, Kommentaren und Commits. Keine neuen Abhängigkeiten. Jede Datenausgabe über `esc()`.
 - Versionsnummer nicht ändern. Nie auf `main` pushen oder zusammenführen. Branches:
   - Schritt 1 `fix/bedienung-16-12`;
+  - Schritt 1b `feature/auftrag-einheitlich`;
   - Schritt 2 `feature/dokumente-unterschrift` (+ `pruefbuch-android`: `feature/unterschrift-querformat`);
   - Schritt 3 `feature/steuergruppen-abgleich` (P2), dann `feature/steuermatrix`;
   - Schritt 4 `feature/import-datacenter`, `docs/wiki-import` (P3);
@@ -337,6 +339,84 @@ Dazu kommen die laufenden Pakete P2–P5 vom 15.12.
 - [ ] `bash tests/alle.sh --browser` grün, Ausgabe gelesen.
 - [ ] `AENDERUNGEN.md`, `docs/TODO.md`, Lastenheft am PC markieren (Anlage nur über Vorgang, interner Auftrag je Vorgang, A1–A3, G1–G4, Ringe, Zentrale, Geräteverzeichnis, globale Regeln).
 - [ ] PR nach `main` mit Testcheckliste.
+
+---
+
+## Schritt 1b – Nur noch die Auftragsansicht (`feature/auftrag-einheitlich`, nach Schritt 1)
+
+### Task 1b.1: Phasen ohne Bericht/Zeiten/Material/Aufgaben, Errichtung entfällt (rein)
+
+**Files:** Modify `web/js/phasen.js`, `web/js/fach.js` (`EINSATZ_TAET`, Auswahl der Einsatzarten). Test `tests/phasen_test.mjs` (vorhanden oder neu)
+
+**Interfaces:**
+- Produces:
+  - `AUFTRAG_ABSCHNITTE = ['uebersicht','bericht','zeiten','material','aufgaben']`;
+  - `ABSCHNITTE[art]` ohne `bericht|zeiten|material|aufgaben`. Ausnahme: `bericht` bleibt bei `abnahme` und `uebergabe`, wenn er in `dokument.js` ins Protokoll geht; prüfen und im Test festhalten;
+  - `PHASENARTEN_NEU` = `PHASENARTEN` ohne `errichtung`, plus `aenderung: 'Anlagenänderung'`;
+  - `PHASENARTEN` behält `errichtung` mit Anzeige „Errichtung (alt)“;
+  - `abschnittZiel(art, abschnitt)` leitet `bericht|zeiten|material|aufgaben` einer Phase auf den Auftrag um: `{ ebene: 'auftrag', abschnitt, phase }`.
+
+- [ ] **Step 1: Failing tests:**
+  - `ABSCHNITTE.ibn` enthält weder `zeiten` noch `material`;
+  - `'errichtung' in PHASENARTEN_NEU === false`;
+  - `abschnittZiel('stoerung','zeiten')` → `{ebene:'auftrag',abschnitt:'zeiten',phase:true}`.
+- [ ] **Step 2–4:** Implement, run, commit.
+
+### Task 1b.2: Sammeln der Einträge am Auftrag (rein)
+
+**Files:** Create `web/js/auftragsammlung.js`, `tests/auftragsammlung_test.mjs`
+
+**Interfaces:**
+- Produces:
+  - `sammeln(auftrag, phasen: Vorgang[], art: 'bericht'|'zeiten'|'material'|'aufgaben') → [{ quelle: 'auftrag'|phaseId, phaseName, eintrag }]`. Quellen:
+    - Felder `be_/ze_/ma_/af_<id>` am Auftrag;
+    - die bisherigen Felder der Phasen (Zeiten `vo_*`, Stunden, Material, Aufgaben, Berichtstext; vorhandene Namen in `vorort.js`, `phasenteile.js` ermitteln);
+    - eine Errichtungsphase als „Errichtung (alt)“.
+  - `filtern(liste, phaseId|null) → liste`;
+  - `summe(liste, 'zeiten'|'material')`.
+
+- [ ] **Step 1: Failing tests:**
+  - Auftrag mit IBN (2 Zeiteinträge) + Störung (1) + 1 Eintrag am Auftrag → 4 Zeilen, je richtige Phase;
+  - Filter IBN → 2;
+  - Errichtungsphase → `phaseName === 'Errichtung (alt)'`;
+  - Bericht chronologisch.
+- [ ] **Step 2–4:** Implement, run, commit.
+
+### Task 1b.3: Auftragsansicht mit Abschnitten Bericht, Zeiten, Material, Aufgaben
+
+**Files:** Modify `web/js/auftrag.js` (Reiterleiste, Seiten), `web/js/phasenteile.js` (`TEILE` für bericht/zeiten/material/aufgaben auf Auftragsebene mit Phasenspalte, Filter und Phasenwahl beim Erfassen), `web/js/vorortui.js` (Pausieren schreibt mit Phase). Test `tests/browser_auftrag_einheitlich.py`
+
+**Interfaces:**
+- Consumes: 1b.1, 1b.2.
+- Reiter: Übersicht · Bericht · Zeiten · Material · Aufgaben · <Phasen> · Dokumente · Pläne, Rest unter „Mehr“. `#/auftrag/<id>/gesamt` leitet auf `/zeiten` um.
+
+- [ ] **Step 1: Browser test (rot):**
+  - IBN pausieren → Auftrag › Zeiten zeigt den Eintrag mit Phase „Inbetriebnahme“;
+  - Material in der Phase Störung erfassen → Auftrag › Material, Spalte Phase „Störungseinsatz“, Filter Störung zeigt nur diesen;
+  - neuer Berichtseintrag ohne Phase → steht am Auftrag;
+  - im Phasenreiter gibt es keinen Abschnitt „Zeiten“.
+- [ ] **Step 2–4:** Implement, run, commit.
+
+### Task 1b.4: Folge-Vorgänge als Phasen desselben Auftrags, alle Links in die Auftragsansicht
+
+**Files:** Modify `web/js/app.js` (Routen `#/einsatz`, `#/ibn`, `#/pruefung` → `location.replace('#/auftrag/<au>/phase-<id>')`), `web/js/meinbereich.js`, `web/js/termine.js`/Kalender, `web/js/anlage.js` (Listen der Vorgänge/Prüfungen), Mängel, Suche, `dokumenteditor.js` (`?zurueck=`), Menü „Vorgänge“ (Liste der Aufträge, Phasen aufklappbar), Stellen, die aus einem Vorgang neue Vorgänge anlegen (IBN › Unterweisung/Übergabe, Abnahme …). Test `tests/browser_auftrag_einheitlich.py`; bestehende Browsertests mit alten Adressen anpassen (im PR begründen)
+
+**Interfaces:**
+- Produces:
+  - `vorgangLink(vorgang) → string`: `#/auftrag/<auftrag>/phase-<id>`; ohne Auftrag `#/auftrag/-/phase-<id>` (Rahmen „Vorgang ohne Auftrag“, nur lesen bis zum Fortsetzen);
+  - `folgePhaseAnlegen(auftragId, art, vorlage) → vorgangId`: setzt `auftrag` der neuen Phase.
+
+- [ ] **Step 1: Browser test (rot):**
+  - `#/ibn/<id>` öffnen → URL ist `#/auftrag/<au>/phase-<id>`;
+  - in der IBN „Unterweisung anlegen“ → Phase im selben Auftrag, kein neuer Auftrag;
+  - Mein Bereich, Kalendertermin und Anlage › Prüfungen verlinken auf `#/auftrag/…`;
+  - Wartung von 1.14 ohne Auftrag öffnen → Rahmen „Vorgang ohne Auftrag“, Datenbank unverändert (Anzahl Datensätze und Änderungszeit vorher = nachher);
+  - neuer Einsatz: Art „Errichtung“ nicht wählbar.
+- [ ] **Step 2–4:** Implement, run alle Browsertests, commit.
+
+### Task 1b.5: Abschluss Schritt 1b
+
+- [ ] Wie Task 1.15. Im Lastenheft am PC die Punkte vom 16.12. (Auftrag als Gesamtübersicht, Errichtung entfällt, nur Auftragsansicht) markieren.
 
 ---
 
