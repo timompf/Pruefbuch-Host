@@ -99,4 +99,22 @@ t(gv.length === 1 && gv[0].akkutyp === 'A' && /B/.test(gv[0].bem), 'weitere Akku
 // P1.10 (Liste 15.12.2026, E3): gleichnamige Ersatzgruppen werden durchnummeriert
 { const v2 = S.vorschlag([{ zentrale: 'Z', ring: '1', adresse: '1', rolle: 'steuerung' }, { zentrale: 'Z', ring: '1', adresse: '2', rolle: 'steuerung' }, { zentrale: 'Z', ring: '1', adresse: '3', rolle: 'steuerung', ort: 'Aufzug' }]);
   t(JSON.stringify(v2.map(g => g.gruppe)) === JSON.stringify(['Steuergruppe 1', 'Steuergruppe 2', 'Aufzug']), 'zwei namenlose Einzelsteuerungen: „Steuergruppe 1“, „Steuergruppe 2“', v2.map(g => g.gruppe)); }
+// P1.11 (Spec P1.6.2): Id einer freigegebenen Steuergruppe aus den Mitgliedern (gleich auf jedem Gerät)
+{ t(S.fnv1a('a') === (0xe40c292c).toString(36) && S.fnv1a('') === (0x811c9dc5).toString(36), 'fnv1a: FNV-1a-32 in Basis 36', [S.fnv1a('a'), S.fnv1a('')]);
+  t(S.fnv1a('ä') === S.fnv1a('ä') && S.fnv1a('ä') !== S.fnv1a('a'), 'fnv1a: Umlaute über UTF-8');
+  const i1 = S.steuerId(['Z1|1|5', 'Z1|1|3']), i2 = S.steuerId('Z1|1|3\nZ1|1|5');
+  t(i1 === i2 && i1.startsWith('sg') && i1.length <= 14 && /^[A-Za-z][A-Za-z0-9_]*$/.test(i1), 'steuerId: unabhängig von Reihenfolge und Form (Liste/Text), sg…, höchstens 14 Zeichen', [i1, i2]);
+  t(i1 === 'sg' + S.fnv1a('Z1|1|3\nZ1|1|5'), 'steuerId: sg + fnv1a der sortierten Schlüssel mit Zeilenumbruch', i1);
+  t(S.steuerId(['Z1|1|3']) !== i1, 'steuerId: andere Mitglieder → andere Id');
+  t(S.steuerId(['Z1|1|5', 'Z1|1|3'], new Map([[i1, 'Z1|1|5\nZ1|1|3']])) === i1, 'steuerId: gleiche Id mit denselben Mitgliedern in belegt (wiederholte Freigabe) → dieselbe Id');
+  const k2 = S.steuerId(['Z1|1|5', 'Z1|1|3'], new Map([[i1, 'X|9|9']]));
+  t(k2 === i1 + '_2' && k2.length <= 14 && /^[A-Za-z][A-Za-z0-9_]{0,39}$/.test('el_steuer_' + k2), 'steuerId: Kollision mit anderen Mitgliedern → Zusatz _2 (FELD_OK)', k2);
+  t(S.steuerId(['Z1|1|5', 'Z1|1|3'], new Map([[i1, 'X|9|9'], [i1 + '_2', ['Y|1|1']]])) === i1 + '_3', 'steuerId: _2 auch belegt → _3', S.steuerId(['Z1|1|5', 'Z1|1|3'], new Map([[i1, 'X|9|9'], [i1 + '_2', ['Y|1|1']]])));
+  t(S.steuerId(['Z1|1|5', 'Z1|1|3'], new Map([[i1, 'X|9|9'], [i1 + '_2', 'Z1|1|5\nZ1|1|3']])) === i1 + '_2', 'steuerId: _2 mit denselben Mitgliedern → _2 (wiederholte Freigabe nach Kollision)');
+  t(S.steuerId(['Z1|1|5', 'Z1|1|3'], [{ id: i1, tnk: 'X|9|9' }]) === i1 + '_2' && S.steuerId(['Z1|1|5', 'Z1|1|3'], new Map([[i1, { tnk: 'X' }]])) === i1 + '_2', 'steuerId: belegt auch als Liste von Einträgen bzw. Map auf Einträge');
+  t(S.steuerId(['Z1|1|5', 'Z1|1|3'], new Map([[i1, '']])) === i1 + '_2', 'steuerId: Gruppe ohne tnk mit derselben Id (von Hand) gilt als belegt');
+  // freigeben gibt idGen die tnk der Gruppe mit
+  const T2 = [sg(1, 'SIR. OG Flur 1'), sg(2, 'SIR. OG Flur 2')], v2 = S.vorschlag(T2), seen = [];
+  const F2 = S.freigeben(v2, T2, (g, tnk) => { seen.push(tnk); return S.steuerId(tnk); });
+  t(F2[0].id === S.steuerId(['Z1|1|1', 'Z1|1|2']) && JSON.stringify(seen) === JSON.stringify([['Z1|1|1', 'Z1|1|2']]), 'freigeben: idGen(g, tnk) – Id aus den Mitgliedern', [F2[0].id, seen]); }
 console.log(`steuergruppen_test: ${ok} Prüfungen bestanden`); if (nok) { console.log(nok + ' FEHLER'); process.exit(1); }

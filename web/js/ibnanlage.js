@@ -219,7 +219,10 @@ A.sgVerschieben = el => { if (el.value) sgGruppen(v => SG.verschieben(v, el.data
 A.sgGruppe = el => { const w = el.value.trim(); if (el.dataset.f === 'gruppe' && !w) { toast('Die Steuergruppe braucht einen Namen.'); UI.neuZeichnen(); return; } sgGruppen(v => v.map(g => g.id === el.dataset.id ? { ...g, [el.dataset.f]: w } : g)); };
 A.sgFreigeben = () => {
   const p = hol(PID), v = p.sgv; if (!v?.gruppen?.length) return;
-  const da = new Set(listeEntwurf(p, 'steuer').map(x => x.id)), neueId = () => { let i; do i = uid('s'); while (da.has(i)); da.add(i); return i; };   // nie eine Id des Bestands oder Entwurfs
+  // P1.11 (Spec P1.6.2): Id aus den Mitgliedern (steuerId) – zwei Geräte, die offline denselben Vorschlag freigeben, schreiben dasselbe Feld el_steuer_sg….
+  // belegt: Bestand und alle Entwurfsfelder (auch entfernte); bei Kollision mit anderen Mitgliedern _2, _3. Gruppen von Hand bzw. aus Geräten behalten ihre Id.
+  const belegt = new Map([...(hol(p.anlage)?.steuer || []), ...Object.entries(p).filter(([k, v]) => k.startsWith('el_steuer_') && v).map(([k, v]) => ({ ...v, id: k.slice(10) }))].filter(x => x && x.id != null).map(x => [String(x.id), x]));
+  const neueId = (g, tnk) => { const i = SG.steuerId(tnk, belegt); belegt.set(i, { tnk: tnk.join('\n') }); return i; };
   const S = SG.freigeben(v.gruppen, v.tn, neueId).filter(x => x.anz > 0);
   speichere('pruefung', PID, { ...Object.fromEntries(S.map(x => [`el_steuer_${x.id}`, x])), sgv: (v.geraete || []).length ? { ...v, gruppen: [] } : null });
   toast(`${mehrzahl(S.length, 'Steuergruppe', 'Steuergruppen')} im Entwurf angelegt.`); UI.neuZeichnen();
