@@ -22,7 +22,13 @@ export function katalogAnwenden() {
 }
 // ---------------------------------------------------------------- Gerätetypen (Liste vom 14.12.2026, Paket D): web/geraetetypen.json + eigene Einträge
 export let GERAETETYPEN = { marken: {}, unabhaengig: [], kategorien: {}, unterarten: {}, typen: [] };
-export async function geraetetypenLaden() { try { GERAETETYPEN = await (await fetch('geraetetypen.json', { cache: 'no-cache' })).json(); } catch (e) { /* offline ohne Cache: nur eigene Einträge */ } return GERAETETYPEN; }
+export async function geraetetypenLaden() {
+  try { GERAETETYPEN = await (await fetch('geraetetypen.json', { cache: 'no-cache' })).json(); }
+  catch (e) {   // Liste vom 15.12.2026 (P1.5, D3): ohne Netz die Typliste aus dem Cache des Service Workers (auch wenn er die Seite noch nicht steuert)
+    try { const r = typeof caches !== 'undefined' && await caches.match('geraetetypen.json', { ignoreSearch: true }); if (r) GERAETETYPEN = await r.json(); } catch (f) { /* ohne Cache: nur eigene Einträge */ }
+  }
+  return GERAETETYPEN;
+}
 /** Eigene Gerätetypen aus Einstellungen › Auswahllisten › Gerätetypen (Feld listen.geraetetypen) */
 export const eigeneGeraetetypen = () => { const l = hol('listen')?.geraetetypen; return Array.isArray(l) ? l.filter(x => x && x.typ) : []; };
 export const markeVon = h => GT.markeVon(h, GERAETETYPEN);

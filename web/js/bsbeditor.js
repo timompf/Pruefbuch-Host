@@ -10,11 +10,10 @@ import { symbolListe } from './symbolwahl.js';
 import { ringDaten } from './dokumenteditor.js';
 import { entwurfMitBestand, entwurfAusAnlage, holeInUmbau } from './entwurf.js';
 
-const feldName = BS.tnFeld;
-/** Teilnehmer aus einem Import je Ring in die IBN schreiben */
+/** Teilnehmer aus einem Import je Ring in die IBN schreiben (Feldnamen über BS.tnFelder – bei Kollision mit Zusatz _2, _3) */
 export function teilnehmerSpeichern(pid, T) {
-  const R = BS.ringlisteBilden(T || []), neu = {}, p = hol(pid);
-  for (const [k, L] of Object.entries(R)) { const [z, r] = k.split('|'); neu[feldName(z, r)] = L; }
+  const R = BS.ringlisteBilden(T || []), neu = {}, p = hol(pid), FELD = BS.tnFelder(T || []);
+  for (const [k, L] of Object.entries(R)) neu[FELD.get(k)] = L;
   const vorh = {}; for (const f of Object.keys(neu)) if (Array.isArray(p[f])) vorh[f] = p[f];
   const { schreiben, behalten } = BS.ringeAbgleichen(vorh, neu, new Set(Object.keys(p.tnHand || {}).filter(f => p.tnHand[f])));
   if (Object.keys(schreiben).length) speichere('pruefung', pid, schreiben);
@@ -57,7 +56,8 @@ export function bsbErzeugen(a, p, kopf, art = 'anlage', o = {}) {
   // Netzwerk und Bedienteile beginnen ohne Angaben mit einem Startbild und werden im Editor aufgebaut.
   const zName = [a?.hersteller, a?.modell].filter(Boolean).join(' ');
   let bild = art === 'netzwerk' ? (o.zentralen ? BS.netzwerkBild(o.zentralen, o.links || []) : BS.netzwerkStart(zName)) : art === 'bedienteile' ? (o.bus ? BS.bedienteileBild(o) : BS.bedienteileStart()) : BS.bildAusAnlage(a, T, o);
-  if (art === 'zentrale') bild = BS.bildTeil(bild, 'allgemein'); else if (art === 'ringe') { bild = BS.bildTeil(bild, 'ringe'); delete bild.hinweise; }   // Hinweis zur Feuerwehrperipherie gehört nicht zu den Ringen
+  if (art === 'zentrale') bild = BS.bildTeil(bild, 'allgemein'); else if (art === 'ringe') bild = BS.bildTeil(bild, 'ringe');
+  delete bild.hinweise;   // Liste vom 15.12.2026 (P1.5, D4): Hinweise nicht im gespeicherten Bild – der Editor bildet sie selbst (hinweiseVon)
   if (['anlage', 'zentrale', 'ringe'].includes(art)) {                                               // Symbol der Melder aus dem Entwurf bzw. den Meldegruppen (Meldertyp statt Herstellertyp)
     const G = (p ? entwurfMitBestand(p, a.gruppen) : o.entwurf || entwurfAusAnlage(a.gruppen || [])).gruppen || {}, unbekannt = P.symbolFuer('?');
     for (const k of bild.knoten) { const g = k.mg != null && k.nr != null && G[String(k.mg)], t = g && (g.melder?.[String(k.nr)]?.art || g.art); if (t && P.symbolFuer(t) !== unbekannt) k.symbol = t; }   // Typ des Melders, sonst der Gruppe
@@ -65,8 +65,9 @@ export function bsbErzeugen(a, p, kopf, art = 'anlage', o = {}) {
   const d = { anlage: a.id, pruefung: p?.id || '', art: 'blockschaltbild', titel: bild.titel, kopf, bild, zeit: jetztIso(), von: S.benutzer.name };
   return speichere('dokument', null, { ...d, bloecke: bsbBloecke(bild, d) });
 }
-/** Hinweise am Bild (Liste vom 14.12.2026: „Keine Feuerwehrperipherie erfasst“); entfällt, sobald im Editor ein Gerät neben der Zentrale ergänzt wurde */
-const hinweiseVon = (bild, nurRinge) => nurRinge ? [] : (bild.hinweise || []).filter(h => h !== BS.KEINE_FWP || !bild.knoten.some(k => !k.ring && !['zentrale', 'versorgung'].includes(k.rolle)));
+/** Hinweise am Bild (Liste vom 14.12.2026: „Keine Feuerwehrperipherie erfasst“); entfällt, sobald im Editor ein Gerät neben der Zentrale ergänzt wurde.
+ *  Seit P1.10 nicht mehr gespeichert, sondern aus dem Bild bestimmt: Bild der Zentrale/Peripherie (nicht Ringe, Netzwerk, Bedienteile) ohne Gerät neben Zentrale und Versorgung. */
+const hinweiseVon = (bild, nurRinge) => nurRinge || bild.art || bild.teil === 'ringe' || bild.knoten.some(k => !k.ring && !['zentrale', 'versorgung'].includes(k.rolle)) ? [] : [BS.KEINE_FWP];
 let DID = '', ROLL = null, ZOOMB = 1;
 /** Bild des Dokuments; Bilder im alten Aufbau werden beim Anzeigen und vor jeder Änderung umgestellt (je Zentrale ein Knoten) */
 const bildVon = d => BS.bildUmstellen(d.bild);
@@ -92,7 +93,7 @@ export function bsbEditor(el, d, ed, logo = '') {
   for (const l of $$('.bsb-tnliste', el)) l.addEventListener('toggle', () => { const war = TN_OFFEN.has(l.dataset.ring); if (l.open) TN_OFFEN.add(l.dataset.ring); else TN_OFFEN.delete(l.dataset.ring); if (l.open && !war) { const f = $('#bsb-svg'); if (f) ROLL = { did: DID, top: f.scrollTop, left: f.scrollLeft }; UI.neuZeichnen(); } });   // die Tabelle entsteht erst beim Aufklappen
   hervorheben();
   if (!ed) return;
-  fl.addEventListener('click', e => { const k = e.target.closest('.kante'), g = e.target.closest('.geraet'), z = e.target.closest('.zentrale, .zentrale-ports'), r = e.target.closest('.ringname'); if (k) kanteDialog(k.dataset.id); else if (g) geraetDialog(g.dataset.id); else if (r) ringDialog(r.dataset.ring); else if (z) zentraleDialog(z.dataset.id); });
+  fl.addEventListener('click', e => { const nk = e.target.closest('.netzkante'); if (nk) return kanteDialog(nk.dataset.kante); const k = e.target.closest('.kante'), g = e.target.closest('.geraet'), z = e.target.closest('.zentrale, .zentrale-ports'), r = e.target.closest('.ringname'); if (k) kanteDialog(k.dataset.id); else if (g) geraetDialog(g.dataset.id); else if (r) ringDialog(r.dataset.ring); else if (z) zentraleDialog(z.dataset.id); });
   fl.addEventListener('wheel', e => { if (!e.ctrlKey) return; e.preventDefault(); zoomen(e.deltaY < 0 ? 1 : -1); }, { passive: false });
 }
 // ---------- Liste 13.12.2026 (C3): Teilnehmerliste je Ring – jede Zeile lässt sich direkt bearbeiten, Liste und Zeichnung zeigen denselben Stand
@@ -163,12 +164,14 @@ const linieJetzt = BS.linieVon;
 async function kanteDialog(id) {
   const d = hol(DID), k = bildVon(d).kanten.find(x => x.id === id); if (!k) return;
   const ring = k.ring && bildVon(d).ringe.find(r => r.id === k.ring), n = BS.kabelZahl(bildVon(d), id), enden = bildVon(d).knoten.filter(q => !q.ring).map(q => [q.id, nameVon(q)]), kn = i => { const x = bildVon(d).knoten.find(y => y.id === i); return x ? nameVon(x) : i; };
-  const pruefen = dl => { const v = lesen(dl); if (!ring) { pflicht(dl); if (v.von !== k.von || v.nach !== k.nach) BS.kabelFuehren(bildVon(d), id, v.von, v.nach); } return v; };
-  const x = await dialog(ring ? `Ringleitung ${ring.nr != null ? 'Ring ' + ring.nr : ring.name || ''}` : `Kabel ${kn(k.von)} – ${kn(k.nach)}${n > 1 ? ` (eines von ${n})` : ''}`, `<div class="raster">${felder([['kabel', 'Kabeltyp', 'auswahl', { werte: kabelWerte() }],
+  // Liste vom 15.12.2026 (P1.5, E5): Kante Netzteil → Modul (Ringteilnehmer) – Kabel, Linie, Farbe, Kommentar; Enden stehen fest
+  const netzModul = !ring && bildVon(d).knoten.some(q => q.id === k.von && q.netzAn === k.nach), fest = !!ring || netzModul;
+  const pruefen = dl => { const v = lesen(dl); if (!fest) { pflicht(dl); if (v.von !== k.von || v.nach !== k.nach) BS.kabelFuehren(bildVon(d), id, v.von, v.nach); } return v; };
+  const x = await dialog(ring ? `Ringleitung ${ring.nr != null ? 'Ring ' + ring.nr : ring.name || ''}` : netzModul ? `Kabel Netzteil ${kn(k.von)} – Modul ${kn(k.nach)}` : `Kabel ${kn(k.von)} – ${kn(k.nach)}${n > 1 ? ` (eines von ${n})` : ''}`, `<div class="raster">${felder([['kabel', 'Kabeltyp', 'auswahl', { werte: kabelWerte() }],
     ['linie', 'Linie', 'wahl', { werte: Object.entries(BS.LINIEN) }], ['farbe', 'Farbe', 'wahl', { werte: Object.entries(BS.FARBEN).map(([f, v]) => [f || 'schwarz', v[0]]) }], ['text', 'Kommentar', 'text', { max: 60 }],
-    ...(ring ? [['ring', 'Kabeltyp, Linie und Farbe für alle Verbindungen dieses Rings übernehmen', 'check', { breit: true }]] : [['von', 'Kabel von', 'wahl', { werte: enden, pflicht: true }], ['nach', 'Kabel nach', 'wahl', { werte: enden, pflicht: true }]])], { von: k.von, nach: k.nach, kabel: k.kabel || '', linie: linieJetzt(k), farbe: k.farbe || 'schwarz', text: k.text || '' }, 'bk-')}</div>
+    ...(ring ? [['ring', 'Kabeltyp, Linie und Farbe für alle Verbindungen dieses Rings übernehmen', 'check', { breit: true }]] : netzModul ? [] : [['von', 'Kabel von', 'wahl', { werte: enden, pflicht: true }], ['nach', 'Kabel nach', 'wahl', { werte: enden, pflicht: true }]])], { von: k.von, nach: k.nach, kabel: k.kabel || '', linie: linieJetzt(k), farbe: k.farbe || 'schwarz', text: k.text || '' }, 'bk-')}</div>
     <p class="knopfreihe"><button type="button" class="b klein" data-bk="e30">E30 (rot, durchgehend)</button><button type="button" class="b klein" data-bk="std">Standard (schwarz, ${ring ? 'gestrichelt' : 'durchgehend'})</button></p>`, {
-    knoepfe: `${ring ? '' : `<button type="button" class="b" value="mehr" data-bk="mehr" title="Weiteres Kabel zwischen diesen beiden Komponenten; die Angaben oben werden vorher gespeichert">＋ weiteres Kabel</button>${BS.kabelEntfernbar(bildVon(d), id) ? '<button class="b gefahr" value="weniger">Kabel entfernen</button>' : ''}`}<button type="button" class="b" data-zu>Abbrechen</button><button class="b primaer" value="ok">Speichern</button>`,
+    knoepfe: `${fest ? '' : `<button type="button" class="b" value="mehr" data-bk="mehr" title="Weiteres Kabel zwischen diesen beiden Komponenten; die Angaben oben werden vorher gespeichert">＋ weiteres Kabel</button>${BS.kabelEntfernbar(bildVon(d), id) ? '<button class="b gefahr" value="weniger">Kabel entfernen</button>' : ''}`}<button type="button" class="b" data-zu>Abbrechen</button><button class="b primaer" value="ok">Speichern</button>`,
     beiOk: dl => pruefen(dl) }, dl => dl.addEventListener('click', e => { const b = e.target.closest('[data-bk]'); if (!b) return;
       if (b.dataset.bk === 'mehr') { try { dl._fertig({ ...pruefen(dl), _mehr: true }); } catch (f) { $('.fehler', dl).textContent = f.message || String(f); } return; }
       const v = b.dataset.bk === 'e30' ? { ...BS.E30 } : { kabel: ring ? BS.KABEL.ring : $('#bk-kabel', dl).value, farbe: 'schwarz', linie: ring ? 'gestrichelt' : 'durchgehend' };
@@ -176,7 +179,7 @@ async function kanteDialog(id) {
   if (x === 'weniger') { bildSetzen(BS.kabelWeg(bildVon(d), id)); return; }
   if (!x) return;
   const p = { kabel: x.kabel || '', linie: BS.LINIEN[x.linie] ? x.linie : linieJetzt(k), farbe: x.farbe === 'schwarz' || !BS.FARBEN[x.farbe] ? '' : x.farbe };
-  const basis = x.ring && k.ring ? BS.ringKabelSetzen(bildVon(d), k.ring, p) : !k.ring && (x.von !== k.von || x.nach !== k.nach) ? BS.kabelFuehren(bildVon(d), id, x.von, x.nach) : bildVon(d);
+  const basis = x.ring && k.ring ? BS.ringKabelSetzen(bildVon(d), k.ring, p) : !fest && (x.von !== k.von || x.nach !== k.nach) ? BS.kabelFuehren(bildVon(d), id, x.von, x.nach) : bildVon(d);
   const neu = BS.kanteSetzen(basis, id, { ...p, text: x.text || '' });
   if (x._mehr) { bildSetzen(BS.kabelHinzu(neu, id)); toast('Angaben gespeichert, weiteres Kabel hinzugefügt – zum Bearbeiten antippen.'); return; }
   bildSetzen(neu);

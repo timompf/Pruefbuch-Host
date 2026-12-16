@@ -46,10 +46,10 @@ export function vorschlag(teilnehmer) {
     if (!g2.has(key)) g2.set(key, { rolle: g.rolle, prefix: p ? textanfang(g.ms[0].t.ort) : '', name: g.name, ms: [] });
     g2.get(key).ms.push(...g.ms);
   }
-  let n = 0;
+  let n = 0, ohne = 0;   // Liste vom 15.12.2026 (P1.5, E3): Gruppen ohne Namen werden durchnummeriert („Steuergruppe 1“, „Steuergruppe 2“)
   return [...g2.values()].map(g => {
     const ts = g.ms.map(m => m.t);
-    const gruppe = g.prefix || g.name || (g.ms.length === 1 && s(ts[0].ort)) || 'Steuergruppe';
+    const gruppe = g.prefix || g.name || (g.ms.length === 1 && s(ts[0].ort)) || `Steuergruppe ${++ohne}`;
     return { id: `sg${++n}`, gruppe, art: art(g.rolle, ts), text: g.prefix, mitglieder: g.ms.map(m => m.k) };
   });
 }

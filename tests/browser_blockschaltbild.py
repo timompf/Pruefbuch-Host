@@ -47,7 +47,7 @@ try:
         html = pg.evaluate("async id => { const M = await import('./js/dokumenteditor.js'), S = await import('./js/speicher.js'); return M.dokHtml(S.hol(id)); }", rid)
         L.pruefe("dokkopf" not in html.split("</style>")[1] and "dokfuss" not in html.split("</style>")[1] and "<table" not in html.split("</style>")[1] and html.count("svgblock blatt") == len(hol(pg, rid)["bloecke"]), "Druck des Blockschaltbilds: nur die Blätter, ohne Kopfleiste, Fuß und Tabellen")
         # bisheriger Aufbau (beide Teile in einem Dokument, bis 1.11.0) für die folgenden Prüfungen
-        did = pg.evaluate("async pid => { const S = await import('./js/speicher.js'), M = await import('./js/bsbeditor.js'), D = await import('./js/dokumenteditor.js'); const p = S.hol(pid), a = S.hol(p.anlage); return M.bsbErzeugen(a, p, D.kopfVon(a), 'anlage', { fibs: 'gruppe' }); }", pid)
+        did = pg.evaluate("async pid => { const S = await import('./js/speicher.js'), M = await import('./js/bsbeditor.js'), D = await import('./js/dokumenteditor.js'); const p = S.hol(pid), a = S.hol(p.anlage); return M.bsbErzeugen(a, p, D.kopfVon(a), 'anlage', { fibs: 'gruppe', fwp: [...['FIBS', 'ÜE', 'SDA', 'FSD', 'FSD-Heizung', 'FSE'].map(u => ({ kat: 'fwp', unterart: u })), { kat: 'signalgeber', bez: 'Feuerwehr-Blitzleuchte' }] }); }", pid)   # P1.10: ohne o.fwp keine Vorgabekette mehr – die Kette kommt als erfasste Geräte
         pg.goto(U.host + "/#/dokument/" + did); pg.wait_for_selector("#bsb-svg svg")
         n = pg.locator("#bsb-svg .geraet").count(); L.pruefe(n > 200, "jedes Gerät einzeln gezeichnet", n)
         bild = lambda: hol(pg, did)["bild"]
