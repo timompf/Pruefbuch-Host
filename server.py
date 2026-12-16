@@ -608,9 +608,10 @@ def nur_vorort(art, row, felder, weg):
     return art == "auftrag" and bool(row) and not row["weg"] and not weg and bool(felder) and all(k.startswith("vo_") or k == "pausiert" for k in felder)
 
 
-def stamm_pruefen(art, felder):
+def stamm_pruefen(art, felder, alt=None):
     """Kundenverweise (1.8.0): anlage.kunde/auftrag.kunde leer oder gültige Kennung; kr_<kunde> = None oder {kunde, rolle, protokolle},
-    Feldname passend zur Kennung. Sonst 400 – ein falscher Typ legte sonst die Sichtberechnung aller beschränkten Benutzer lahm."""
+    Feldname passend zur Kennung. Sonst 400 – ein falscher Typ legte sonst die Sichtberechnung aller beschränkten Benutzer lahm.
+    alt = gespeicherte Felder des Datensatzes: Grenzen, die ältere Daten überschreiten dürfen (Kürzel der Person), gelten nur bei Änderung."""
     ok_id = lambda v: isinstance(v, str) and bool(ID_OK.match(v))
     if art in ("anlage", "auftrag") and "kunde" in felder and felder["kunde"] not in (None, "") and not ok_id(felder["kunde"]):
         raise Fehler(400, "Ungültiger Kunde.")
@@ -623,7 +624,7 @@ def stamm_pruefen(art, felder):
         for k in ("konto", "zusammengefuehrt"):
             if k in felder and felder[k] not in (None, "") and not ok_id(felder[k]):
                 raise Fehler(400, "Ungültiger Verweis der Person.")
-        if "kuerzel" in felder and felder["kuerzel"] is not None and (not isinstance(felder["kuerzel"], str) or len(felder["kuerzel"]) > 20):
+        if "kuerzel" in felder and felder["kuerzel"] is not None and felder["kuerzel"] != (alt or {}).get("kuerzel") and (not isinstance(felder["kuerzel"], str) or len(felder["kuerzel"]) > 20):
             raise Fehler(400, "Ungültiges Kürzel der Person (höchstens 20 Zeichen).")
         if "aktiv" in felder and felder["aktiv"] is not None and not isinstance(felder["aktiv"], bool):
             raise Fehler(400, "Ungültiger Wert „aktiv“.")
@@ -860,7 +861,7 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None):
     if row and row["art"] != art:
         raise Fehler(409, "Die Kennung gehört zu einem anderen Datensatz.")
     weg = bool(aend.get("weg"))
-    stamm_pruefen(art, felder)
+    stamm_pruefen(art, felder, _json(row["d"], {}) if row and art == "person" else None)
     if art == "aufgabe" and not weg:
         aufgabe_pruefen(d, {**(_json(row["d"], {}) if row else {}), **felder})
     if art == "objekt" and not weg and felder.get("kunde"):
@@ -881,12 +882,16 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None):
         raise Fehler(403, "Dafür fehlt die Berechtigung (Rolle %s)." % ich["rolle"])
     if art == "person" and not weg and stufe < 3:
         # Konto und Schreibweisen bestimmen, welche Anlagen ein Konto mit „nur zugewiesene Anlagen“ sieht (meine_namen) – das ordnet nur der Administrator zu.
-        # Der Projektleiter legt Personen ohne Konto und ohne Aliase an (Kundenlisten-Import) und ändert Name, Kürzel, aktiv; Unverändertes darf mitkommen.
+        # Der Projektleiter legt Personen ohne Konto und ohne Aliase an (Kundenlisten-Import) und ändert Name, Kürzel, aktiv (bei Personen mit Konto nur Kürzel, aktiv); Unverändertes darf mitkommen.
         alt_p = _json(row["d"], {}) if row else {}
         leer = lambda v: v in (None, "", [])
         for k in ("konto", "aliase"):
             if k in felder and felder[k] != alt_p.get(k) and not (leer(felder[k]) and leer(alt_p.get(k))):
                 raise Fehler(403, "Konto und Schreibweisen eines Technikers ordnet nur der Administrator zu.")
+        if alt_p.get("konto"):   # Person mit Konto: Name und Zusammenführung bestimmen, welche Anlagen das Konto sieht (Liste 15.12.2026)
+            for k in ("name", "zusammengefuehrt"):
+                if k in felder and felder[k] != alt_p.get(k) and not (leer(felder[k]) and leer(alt_p.get(k))):
+                    raise Fehler(403, "Name und Zusammenführung eines Technikers mit Konto ändert nur der Administrator.")
     nur_vo = nur_vorort(art, row, felder, weg)   # Starten/Pausieren am Auftrag: nur Sicht nötig (Spec C)
     V = sicht(d, ich)
     if art == "klaerung" and not klaerung_schreibbar(d, ich, V, geraet):

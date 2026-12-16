@@ -41,6 +41,11 @@ t(plan.filter(e => e.id === 'p1').length === 1, 'Plan: ein Eintrag je Datensatz'
 t(P.zusammenfuehrenPlan('Hans Müller', ['MÜLLER HANS', 'Hans Müller'], { pruefung: [{ id: 'p', techniker: ['MÜLLER HANS', 'Hans Müller'] }] })[0].felder.techniker.join() === 'Hans Müller', 'Plan: [alt, ziel] wird [ziel]');
 t(P.zusammenfuehrenPlan('Hans Müller', ['MÜLLER HANS'], { pruefung: [{ id: 'p', techniker: ['Anna', 'MÜLLER HANS'] }] })[0].felder.techniker.join() === 'Anna,Hans Müller', 'Plan: andere Namen bleiben');
 t(P.zusammenfuehrenPlan('Hans Müller', [], daten).length === 0, 'Plan ohne alte Namen leer');
+// Liste 15.12. (P1.5 B4): nur der ersetzte Name wird entdoppelt, unbeteiligte exakte Dubletten bleiben
+const dub = P.zusammenfuehrenPlan('Hans Müller', ['MÜLLER HANS'], { pruefung: [{ id: 'p1', techniker: ['MÜLLER HANS', 'Eva', 'Eva'] }] });
+t(JSON.stringify(dub[0]?.felder.techniker) === '["Hans Müller","Eva","Eva"]', 'Plan: unbeteiligte Dublette bleibt', dub);
+const dub2 = P.zusammenfuehrenPlan('Hans Müller', ['MÜLLER HANS'], { pruefung: [{ id: 'p1', techniker: ['Eva', 'MÜLLER HANS', 'Eva', 'Hans Müller'] }] });
+t(JSON.stringify(dub2[0]?.felder.techniker) === '["Eva","Hans Müller","Eva"]', 'Plan: Zielname einmal an erster Stelle, Dublette Eva bleibt', dub2);
 // Nur betroffene Datensätze: unberührte Werte bleiben unverändert (kein Trimmen, keine Normalisierung)
 const rein = P.zusammenfuehrenPlan('Hans Müller', ['MÜLLER HANS'], {
   anlage: [{ id: 'n1', techniker: '  Eva Alt  ' }, { id: 'n2', techniker: '   ' }, { id: 'n3', techniker: 'MÜLLER HANS' }],

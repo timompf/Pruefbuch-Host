@@ -65,7 +65,9 @@ export function zusammenfuehrenPlan(zielName, alteNamen, daten) {
       const k = feldName(f), v = d[k];
       if (f.endsWith('[]')) {
         if (!Array.isArray(v) || !v.some(trifft)) continue; // nur Datensätze mit einem alten Namen; andere Werte bleiben unverändert
-        const r = [...new Set(v.map(n => (trifft(n) ? zielName : n)))];
+        // nur den ersetzten Namen entdoppeln (Zielname bleibt einmal an erster Stelle); unbeteiligte exakte Dubletten bleiben (Liste 15.12.2026)
+        let schon = false;
+        const r = v.map(n => (trifft(n) ? zielName : n)).filter(n => n !== zielName || (!schon && (schon = true)));
         if (r.length !== v.length || r.some((n, i) => n !== v[i])) felder[k] = r;
       } else if (trifft(v) && v !== zielName) felder[k] = zielName;
     }

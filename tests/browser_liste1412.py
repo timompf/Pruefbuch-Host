@@ -45,6 +45,22 @@ try:
             L.pruefe(t == "⚠ doppelte Adr./SN", "Schalter heißt „⚠ doppelte Adr./SN“", t)
             ha, hu = [pg.evaluate("s => document.querySelector(s).getBoundingClientRect().height", s) for s in ("#pl-adrhinweis", "#pl-ungeprueft")]
             L.pruefe(abs(ha - hu) <= 1, "Schalter doppelte Adr./SN so hoch wie „nur ungeprüfte“", [ha, hu])
+            # Liste 15.12. (P1.5 A2): lädt das Planbild nie, bleibt keine Mindesthöhe an der Planfläche stehen
+            MH = "() => document.querySelector('#pl-flaeche').style.minHeight"
+            # a) Bild selbst meldet error (Adresse ungültig geworden), nach einem Neuzeichnen mit gemerkter Höhe
+            pg.evaluate("() => { const i = document.querySelector('#pl-bild'); if (i.src.startsWith('blob:')) URL.revokeObjectURL(i.src); }")
+            pg.evaluate("() => document.querySelector('#pl-ungeprueft').click()")
+            warte(pg, "document.querySelector('#pl-bild') && document.querySelector('#pl-bild').complete")
+            pg.wait_for_timeout(300)
+            L.pruefe(pg.evaluate(MH) == "", "Bild mit error: #pl-flaeche ohne min-height", pg.evaluate(MH))
+            # b) Planbild-Route antwortet 404 (frisch geladen, nichts zwischengespeichert)
+            pg.route("**/api/dateien/**", lambda r: r.fulfill(status=404, content_type="application/json", body='{"fehler": "nicht gefunden"}'))
+            pg.goto(U.host + "/#/plan/" + pid); pg.reload(); pg.wait_for_selector("#pl-flaeche")
+            pg.wait_for_timeout(500)
+            pg.evaluate("() => document.querySelector('#pl-ungeprueft').click()")
+            pg.wait_for_timeout(800)
+            L.pruefe(pg.evaluate(MH) == "", "Planbild-Route 404: #pl-flaeche hat nach dem Fehler kein min-height", pg.evaluate(MH))
+            pg.unroute("**/api/dateien/**")
         if teil("leiste"):
             # A3 – Leiste der Sammelaktionen: Auswahl → Bearbeiten → Löschen (ganz rechts, abgesetzt)
             pg.goto(U.host + "/#/anlage/a1/technik"); pg.wait_for_selector("#mg-auswahl")
