@@ -75,7 +75,7 @@ def pruefe(pg):
 
 def befunde(e):
     """Anzahl der echten Befunde (Überlappung, Überlauf, abgeschnitten)."""
-    return len(e["ueber"]) + (1 if e["breit"] else 0) + len(e["abgeschnitten"]) + (len(e["raus"]) if e["dialog"] else 0) + len(e.get("abst", []))
+    return len(e["ueber"]) + (1 if e["breit"] else 0) + len(e["abgeschnitten"]) + (len(e["raus"]) if e["dialog"] else 0) + len(e.get("abst", [])) + len(e.get("doppelt", []))
 
 
 
@@ -141,7 +141,34 @@ def zustandswechsel(pg, zeile_selektor, aktion, warten=350):
     return ["%s: (%d, %d) → (%d, %d)" % (k, x, y, nach[k][0], nach[k][1]) for k, (x, y) in vor.items() if k in nach and (abs(nach[k][0] - x) > 1 or abs(nach[k][1] - y) > 1)]
 
 
+# Doppelte Schaltflächen (P1.12, Liste 13.12.2026): derselbe Knopf (gleiche Beschriftung, gleiche data-*-Werte) darf in einer Ansicht
+# bzw. im obersten Dialog nicht zweimal sichtbar sein. Ausnahmen: Beschriftungen, die je Zeile wiederkehren dürfen.
+AUSNAHMEN = {"▲", "▼", "×", "✎"}
+DOPPELT_JS = r"""
+(ausnahmen) => {
+  const dlg = [...document.querySelectorAll('dialog[open]')].pop(), wurzel = dlg || document.body, z = new Map();
+  const sicht = el => el.checkVisibility ? el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }) : el.offsetParent !== null;
+  for (const k of wurzel.querySelectorAll('[data-a]')) {
+    if (!dlg && k.closest('dialog')) continue;
+    if (k.closest('template, svg, tr[hidden]') || !sicht(k)) continue;
+    const r = k.getBoundingClientRect(); if (r.width < 2 || r.height < 2) continue;
+    const t = (k.innerText || k.value || k.getAttribute('aria-label') || k.title || '').trim().replace(/\s+/g, ' ');
+    if (ausnahmen.includes(t)) continue;
+    const d = Object.keys(k.dataset).sort().map(n => 'data-' + n.replace(/[A-Z]/g, c => '-' + c.toLowerCase()) + '=' + k.dataset[n]).join(' ');
+    const key = t + '\u0000' + d; z.set(key, [...(z.get(key) || []), k]);
+  }
+  return [...z].filter(([, L]) => L.length > 1).map(([key, L]) => { const [t, d] = key.split('\u0000'); return `${location.hash || '#/'}: ${t || '(ohne Text)'} (${d}) ${L.length === 2 ? 'zweimal' : L.length + 'mal'}`; });
+}
+"""
+
+
+def doppelte_knoepfe(pg, ausnahmen=AUSNAHMEN):
+    """Schaltflächen mit gleichem Text und gleichen data-*-Werten, die in der Ansicht (bzw. im obersten Dialog) mehrfach sichtbar sind
+    → Liste „<Seite>: <Text> (data-a=…) zweimal“. Ausnahmen: Beschriftungen aus `ausnahmen` (▲/▼ je Zeile)."""
+    return pg.evaluate(DOPPELT_JS, sorted(ausnahmen))
+
+
 def messen(pg):
     """Layoutprüfung und Abstände der Schaltflächen in einem Ergebnis (Feld „abst“)."""
-    e = pruefe(pg); e["abst"] = abstaende(pg)
+    e = pruefe(pg); e["abst"] = abstaende(pg); e["doppelt"] = doppelte_knoepfe(pg)
     return e
