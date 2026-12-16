@@ -41,6 +41,7 @@ VERSION = "1.14.0"
 BASIS = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(BASIS, "lib"))
 import stamm as ST  # noqa: E402  Stammdaten-Regeln (1.8.0)
+import listen as LI  # noqa: E402  Listenfelder je Id zusammenführen (P2.2)
 import phasen as PHS  # noqa: E402  Auftrag mit Phasen (1.9.0)
 
 EINST = os.path.join(BASIS, "einstellungen.json")
@@ -271,44 +272,15 @@ EINSATZ_TAET = {"instandsetzung": "instandsetzung", "stoerung": "instandsetzung"
 REV_GRUENDE = ["Nachprüfung", "Anpassung", "Korrektur eines Eingabefehlers", "Nachtrag fehlender Angaben", "Änderung auf Wunsch des Betreibers", "Sonstiges"]
 REV_FELDER = ("rev", "rev_nr", "rev_log", "rev_alt")
 TEXT_MAX = 20000
-# Listenfelder, die der Server je Id zusammenführt (P2.2, Festlegung 1 vom 15.12.2026): das Gerät schickt neben den Feldern
-# „listenBasis“ = {Feld: [Ids, die es beim letzten Abgleich kannte]}. netz und geraeteliste folgen später.
-LISTEN_JE_ID = {("anlage", "steuer")}
-LISTEN_BASIS_MAX = 2000
+# Listenfelder, die der Server je Id zusammenführt (P2.2, Festlegung 1 vom 15.12.2026): Regeln und Prüfwert in lib/listen.py
+LISTEN_JE_ID = LI.LISTEN_JE_ID
 
 
 def listen_basis(aend, art, k):
-    """Ids aus aend["listenBasis"][k] als Menge – None, wenn das Feld nicht je Id geführt wird oder die Angabe fehlt bzw. ungültig ist
-    (dann gilt wie bei alten Geräten: spätere Änderung gewinnt, die andere Fassung ganz als Konflikt)."""
-    if (art, k) not in LISTEN_JE_ID:
-        return None
-    lb = aend.get("listenBasis")
-    L = lb.get(k) if isinstance(lb, dict) else None
-    if not isinstance(L, list) or len(L) > LISTEN_BASIS_MAX or not all(isinstance(x, str) for x in L):
-        return None
-    return set(L)
-
-
-def liste_je_id(server_liste, geraet_liste, basis_ids):
-    """Liste je Id zusammenführen (P2.2): Ergebnis = Liste des Geräts plus die Einträge des Servers, deren Id weder in der Liste des Geräts
-    noch in basis_ids steht (inzwischen woanders angelegt) – was das Gerät bewusst entfernt hat, bleibt entfernt. Gleiche Id: der Eintrag des
-    Geräts gilt; weicht der des Servers ab, kommt er in die Konfliktliste. Server-Einträge ohne Id werden nicht angehängt (das Gerät ging von
-    ihnen aus). → (liste, konflikt_eintraege)"""
-    geraet = list(geraet_liste) if isinstance(geraet_liste, list) else []
-    eid = lambda e: e.get("id") if isinstance(e, dict) and isinstance(e.get("id"), (str, int)) and e.get("id") != "" else None
-    beim_geraet = {str(eid(e)): e for e in geraet if eid(e) is not None}
-    liste, konflikt = list(geraet), []
-    for e in server_liste if isinstance(server_liste, list) else []:
-        i = eid(e)
-        if i is None:
-            continue
-        i = str(i)
-        if i in beim_geraet:
-            if beim_geraet[i] != e:
-                konflikt.append(e)
-        elif i not in basis_ids:
-            liste.append(e)
-    return liste, konflikt
+    """Geprüfte Basis des Felds k aus aend["listenBasis"] (Menge der Ids oder dict Id → Prüfwert) – None, wenn das Feld nicht je Id geführt
+    wird oder die Angabe fehlt bzw. ungültig ist (dann wie bei alten Geräten: spätere Änderung gewinnt, die andere Fassung ganz als Konflikt)."""
+    lb = LI.listenbasis_rein(aend.get("listenBasis"), art)
+    return LI.basis_rein(lb[k]) if lb and k in lb else None
 
 
 def vorgaben_server(d):
@@ -1042,18 +1014,19 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None):
             storno_pruefen(alt, felder, "Der Einsatz ist abgeschlossen und kann nicht mehr geändert werden.")
     seq = naechste_seq(d)
     konflikt = []
-    je_id = {}          # Listenfelder, die je Id zusammengeführt wurden (P2.2) → zusammengeführte Liste (geht auf einem Gerät so an den Server)
+    # gekoppeltes Gerät (P2.2): je Id geführte Listen gehen in der hier zusammengeführten Fassung an den Server, mit der Basis = Stand vor
+    # dieser Änderung (Prüfwerte); sonst ginge ein Eintrag verloren, den das Gerät inzwischen vom Server kennt
+    alt_d = _json(row["d"], {}) if row else {}
+    weiter_lb = {k: LI.basis_aus(alt_d.get(k)) for k in felder if listen_basis(aend, art, k) is not None} if cfg.get("geraet") and not weg else {}
     if row:
         dd, fv = json.loads(row["d"]), json.loads(row["fv"] or "{}")
         for k, v in felder.items():
             lb = listen_basis(aend, art, k) if fv.get(k, 0) > basis and k not in vom_server and not weg else None
             if lb is not None and isinstance(v, list):
                 # je Id statt des ganzen Felds (R5: dann kein Konflikt des ganzen Felds, er höbe die Zusammenführung auf)
-                v, streit = liste_je_id(dd.get(k), v, lb)
-                je_id[k] = v
-                for e in streit:
+                v, streit = LI.liste_je_id(dd.get(k), v, lb)
+                for verworfen in streit:
                     # „Verworfenen übernehmen“ setzt das ganze Feld: verworfen = Ergebnis, in dem nur dieser Eintrag die Fassung des Servers hat
-                    verworfen = [e if isinstance(x, dict) and str(x.get("id")) == str(e.get("id")) else x for x in v]
                     d.execute("INSERT INTO konflikte(datensatz,art,feld,verworfen,behalten,von,zeit) VALUES(?,?,?,?,?,?,?)",
                               (rid, art, k, json.dumps(verworfen, ensure_ascii=False), json.dumps(v, ensure_ascii=False), wer, jetzt()))
                 if streit:
@@ -1088,9 +1061,8 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None):
                 d.execute("INSERT INTO verlauf(zeit,wer,aktion,ziel) VALUES(?,?,?,?)",
                           (jetzt(), wer, "Klärungsfall", ("%s: %s" % (dd.get("grund") or rid, str(e.get("was") or "")))[:300]))
     if cfg.get("geraet"):
-        # gekoppeltes Gerät: dieselbe Änderung später dem Server vorlegen – je Id zusammengeführte Listen (P2.2) in der zusammengeführten Fassung,
-        # sonst ginge ein Eintrag verloren, den das Gerät inzwischen vom Server kennt (sein Stand dort ist dann aktuell, der Server übernähme die Liste ganz)
-        K.merken(d, dict(aend, felder=dict(aend.get("felder") or {}, **je_id)) if je_id else aend)
+        # gekoppeltes Gerät: dieselbe Änderung später dem Server vorlegen (je Id geführte Listen zusammengeführt, siehe weiter_lb)
+        K.merken(d, dict(aend, felder=dict(aend.get("felder") or {}, **{k: dd.get(k) for k in weiter_lb}), listenBasis=weiter_lb) if weiter_lb else aend)
     return {"id": rid, "v": seq, "d": dd, "weg": weg, "konflikt": konflikt}
 
 

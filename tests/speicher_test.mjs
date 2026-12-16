@@ -11,7 +11,7 @@ const src = fs.readFileSync(BASIS + '/web/js/speicher.js', 'utf8').replace(/^imp
 const toasts = [];
 const pre = `let __n = 0; const sha256 = x => x, toast = (t) => globalThis.__toasts.push(t), uid = p => p + 'u' + (++__n);\n`;
 const MOD = path.join(BASIS, 'tests', '.speicher_test_mod.mjs');
-fs.writeFileSync(MOD, pre + src + '\nexport const __einsetzen = r => einsetzen(r);   // nur im Test\nexport const __senden = () => senden();   // nur im Test\n');
+fs.writeFileSync(MOD, pre + src + '\nexport const __einsetzen = r => einsetzen(r);   // nur im Test\nexport const __senden = () => senden();   // nur im Test\nexport const __holen = v => holen(v);   // nur im Test\nexport const __idbFake = () => { const q = w => { const r = { result: w }; setTimeout(() => r.onsuccess && r.onsuccess()); return r; }; idb = { transaction: () => ({ objectStore: () => ({ get: () => q(undefined), put: () => q(), delete: () => q(), getAll: () => q([]) }) }) }; };   // nur im Test\n');
 globalThis.__toasts = toasts;
 if (!globalThis.navigator) globalThis.navigator = { onLine: false };
 let SP; try { SP = await import(pathToFileURL(MOD).href + '?' + Date.now()); } finally { fs.unlinkSync(MOD); }
@@ -70,19 +70,24 @@ pruefe(SP.hol('m2') === null && toasts.some(t => t === 'Nicht übernommen: Wiede
 SP.speichere('mangel', 'm1', { text: 'z' });
 pruefe(!('wiederherstellen' in SP.ausstehend()[0]), 'wiederDirty nach dem Senden gelöscht', SP.ausstehend());
 
-// ---------- P2.2: anlage.steuer – Ids des letzten Server-Stands als listenBasis
+// ---------- P2.2: anlage.steuer – Basis = {Id: Prüfwert} des letzten Server-Stands (3-Wege-Abgleich je Id, Review)
 {
+  // Prüfwert wie in lib/listen.py (gemeinsame Falldatei)
+  for (const f of JSON.parse(fs.readFileSync(BASIS + '/tests/beispieldaten/listen_hash.json', 'utf8')).faelle)
+    pruefe(SP.listenHash(f.eintrag) === f.hash, 'listenHash wie in der Falldatei: ' + f.hash, SP.listenHash(f.eintrag));
+  const h = SP.listenHash, kb = L => Object.fromEntries(L.map(e => [e.id, h(e)]));
+  const X = { id: 'sX', gruppe: 'Sirenen' }, Q = { id: 'sQ', gruppe: 'Lüftung' }, Y = { id: 'sY', gruppe: 'Blitz' };
   globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ({ ergebnisse: [], fehler: [] }) });
-  SP.__einsetzen({ id: 'a1', art: 'anlage', d: { name: 'BMZ', steuer: [{ id: 'sX', gruppe: 'Sirenen' }, { id: 'sQ', gruppe: 'Lüftung' }] }, v: 4, weg: false });
-  SP.speichere('anlage', 'a1', { steuer: [{ id: 'sX', gruppe: 'Sirenen' }, { id: 'sY', gruppe: 'Blitz' }] });
-  SP.speichere('anlage', 'a1', { steuer: [{ id: 'sY', gruppe: 'Blitz' }] });
+  SP.__einsetzen({ id: 'a1', art: 'anlage', d: { name: 'BMZ', steuer: [X, Q] }, v: 4, weg: false });
+  SP.speichere('anlage', 'a1', { steuer: [X, Y] });
+  SP.speichere('anlage', 'a1', { steuer: [Y] });
   let a = SP.ausstehend().find(x => x.id === 'a1');
-  pruefe(JSON.stringify(a?.listenBasis) === JSON.stringify({ steuer: ['sX', 'sQ'] }), 'listenBasis: Ids des ersten Stands (vor der ersten Änderung)', a);
+  pruefe(JSON.stringify(a?.listenBasis) === JSON.stringify({ steuer: kb([X, Q]) }), 'listenBasis: Prüfwerte des ersten Stands (vor der ersten Änderung)', a);
   SP.speichere('anlage', 'a1', { name: 'BMZ 2' });
   a = SP.ausstehend().find(x => x.id === 'a1');
   pruefe(Object.keys(a.listenBasis).join() === 'steuer' && a.felder.name === 'BMZ 2', 'listenBasis nur für je Id geführte Felder', a);
   const x = await SP.abgleichsdatei();
-  pruefe(JSON.stringify(x.aenderungen.find(y => y.id === 'a1')?.listenBasis) === JSON.stringify({ steuer: ['sX', 'sQ'] }), 'abgleichsdatei: listenBasis im Paket', x.aenderungen);
+  pruefe(JSON.stringify(x.aenderungen.find(y => y.id === 'a1')?.listenBasis) === JSON.stringify({ steuer: kb([X, Q]) }), 'abgleichsdatei: listenBasis im Paket', x.aenderungen);
   // andere Arten/Felder: keine listenBasis
   SP.__einsetzen({ id: 'n7', art: 'notiz', d: { steuer: [{ id: 'q' }] }, v: 1, weg: false });
   SP.speichere('notiz', 'n7', { steuer: [] });
@@ -90,22 +95,37 @@ pruefe(!('wiederherstellen' in SP.ausstehend()[0]), 'wiederDirty nach dem Senden
   pruefe(!('listenBasis' in SP.ausstehend().find(y => y.id === 'n7')) && !('netz' in SP.ausstehend().find(y => y.id === 'a1').listenBasis), 'keine listenBasis für andere Arten und Felder', SP.ausstehend());
   // neue Anlage ohne Stand: Basis leer
   SP.speichere('anlage', 'a9', { steuer: [{ id: 'sN' }] });
-  pruefe(JSON.stringify(SP.ausstehend().find(y => y.id === 'a9')?.listenBasis) === JSON.stringify({ steuer: [] }), 'neue Anlage: listenBasis leer', SP.ausstehend().find(y => y.id === 'a9'));
-  // senden: Feld sauber → listenBasis gelöscht; während des Sendens erneut geändert → Basis = Ids des Ergebnisses des Servers
+  pruefe(JSON.stringify(SP.ausstehend().find(y => y.id === 'a9')?.listenBasis) === JSON.stringify({ steuer: {} }), 'neue Anlage: listenBasis leer', SP.ausstehend().find(y => y.id === 'a9'));
+  // senden: Feld sauber → listenBasis gelöscht; während des Sendens erneut geändert → auf das Ergebnis des Servers umgesetzt
   const gesendet2 = [];
   globalThis.fetch = async (url, o) => {
     const body = JSON.parse(o.body); gesendet2.push(body);
     if (gesendet2.length === 1) SP.speichere('anlage', 'a9', { steuer: [{ id: 'sN' }, { id: 'sM' }] });   // Änderung während des Sendens
     return { ok: true, status: 200, json: async () => ({ fehler: [], ergebnisse: body.aenderungen.map(a => ({ id: a.id, v: 20, weg: false, konflikt: [],
-      d: { ...a.felder, ...(a.id === 'a1' ? { steuer: [...a.felder.steuer, { id: 'sZ' }] } : {}) } })) }) };
+      d: { ...a.felder, ...(a.felder.steuer && gesendet2.length === 1 ? { steuer: [...a.felder.steuer, { id: a.id === 'a1' ? 'sZ' : 'sK' }] } : {}) } })) }) };
   };
   await SP.__senden();
-  pruefe(gesendet2[0].aenderungen.find(y => y.id === 'a1')?.listenBasis?.steuer?.join() === 'sX,sQ', 'senden: listenBasis im Paket', gesendet2[0]);
+  pruefe(JSON.stringify(gesendet2[0].aenderungen.find(y => y.id === 'a1')?.listenBasis?.steuer) === JSON.stringify(kb([X, Q])), 'senden: listenBasis im Paket', gesendet2[0]);
   pruefe(!SP.ausstehend().some(y => y.id === 'a1'), 'senden: a1 abgeglichen', SP.ausstehend());
   SP.speichere('anlage', 'a1', { steuer: [] });
-  pruefe(SP.ausstehend().find(y => y.id === 'a1')?.listenBasis?.steuer?.join() === 'sY,sZ', 'nach dem Senden: neue Basis = Stand des Servers', SP.ausstehend().find(y => y.id === 'a1'));
-  pruefe(gesendet2.length >= 2 && gesendet2[1].aenderungen.find(y => y.id === 'a9')?.listenBasis?.steuer?.join() === 'sN',
-    'während des Sendens geändert: Basis = Ids aus dem Ergebnis des Servers', gesendet2.map(g => g.aenderungen));
+  pruefe(Object.keys(SP.ausstehend().find(y => y.id === 'a1')?.listenBasis?.steuer || {}).join() === 'sY,sZ', 'nach dem Senden: neue Basis = Stand des Servers', SP.ausstehend().find(y => y.id === 'a1'));
+  const a9 = gesendet2[1]?.aenderungen.find(y => y.id === 'a9');
+  pruefe(a9 && a9.felder.steuer.map(e => e.id).join() === 'sN,sM,sK' && Object.keys(a9.listenBasis.steuer).join() === 'sN,sK',
+    'während des Sendens geändert: lokale Liste auf das Ergebnis umgesetzt (sK bleibt), Basis = Ergebnis des Servers', gesendet2.map(g => g.aenderungen));
+
+  // holen, während steuer geändert ist: lokale Liste auf den neuen Stand des Servers umsetzen (nichts geht verloren, Entferntes bleibt entfernt)
+  SP.__idbFake();
+  const XA = { id: 'sX', gruppe: 'Sirenen Halle' }, YB = { id: 'sY', gruppe: 'Blitz OG' }, Z = { id: 'sZ', gruppe: 'Rauch' }, L = { id: 'sL', gruppe: 'Lokal' }, W = { id: 'sW', gruppe: 'Weg' };
+  SP.__einsetzen({ id: 'a5', art: 'anlage', d: { name: 'BMZ 5', steuer: [X, Y, W] }, v: 3, weg: false });
+  SP.speichere('anlage', 'a5', { steuer: [X, YB, W, L] });       // lokal: Y umbenannt, L neu (W unverändert)
+  globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ({ eintraege: [{ id: 'a5', art: 'anlage', v: 9, weg: false, d: { name: 'BMZ 5', steuer: [XA, Z] } }], bis: 9, mehr: false }) });
+  await SP.__holen(false);
+  const r5 = SP.hol('a5');
+  pruefe(r5.steuer.map(e => e.gruppe).join() === 'Sirenen Halle,Blitz OG,Lokal,Rauch' && r5._v === 9,
+    'holen: X in der Fassung des Servers, YB (lokal geändert, am Server entfernt) bleibt, W (am Server entfernt) entfernt, L bleibt, Z dazu', r5);
+  const a5 = SP.ausstehend().find(y => y.id === 'a5');
+  pruefe(a5 && a5.basis === 9 && JSON.stringify(Object.entries(a5.listenBasis.steuer).sort()) === JSON.stringify(Object.entries({ sX: h(XA), sY: h(Y), sZ: h(Z) }).sort()),
+    'holen: neue Basis = Stand des Servers, bei Konflikt (sY) bleibt der alte Prüfwert', a5);
 }
 
 console.log(`Speicher: ${ok} bestanden, ${nok} fehlgeschlagen`);
