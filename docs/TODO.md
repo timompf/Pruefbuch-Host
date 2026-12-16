@@ -4,9 +4,11 @@ Wer eine Aufgabe übernimmt, schreibt seinen Namen dahinter und legt einen Branc
 Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/superpowers/specs/` bzw. `docs/superpowers/plans/`.
 
 ## In Arbeit
-- Plan „Offene Punkte, Steuergruppen-Abgleich, Import-Hilfe, Revision, Blockschaltbild, Lager“ (`docs/superpowers/plans/2026-12-15-offene-punkte-lager-plan.md`) – **Claude**: P1 Korrekturen (Branch `fix/offene-punkte-15-12`); danach P2 Steuergruppen-Abgleich (`feature/steuergruppen-abgleich`), P3 Import-Hilfe im Wiki (`docs/wiki-import`), P4 zweiter Abschluss wird Revision (`feature/abschluss-revision`), P5 Blockschaltbild frei verschieben (`feature/blockschaltbild-frei`), P6 Lagerverwaltung in fünf Stufen (`feature/lager-1-kern` bis `feature/lager-5-prognose`, dazu pruefbuch-android `feature/lager-benachrichtigung`)
+- Plan „Offene Punkte, Steuergruppen-Abgleich, Import-Hilfe, Revision, Blockschaltbild, Lager“ (`docs/superpowers/plans/2026-12-15-offene-punkte-lager-plan.md`) – **Claude**: P2 Steuergruppen-Abgleich (`feature/steuergruppen-abgleich`), P3 Import-Hilfe im Wiki (`docs/wiki-import`), P4 zweiter Abschluss wird Revision (`feature/abschluss-revision`), P5 Blockschaltbild frei verschieben (`feature/blockschaltbild-frei`), P6 Lagerverwaltung in fünf Stufen (`feature/lager-1-kern` bis `feature/lager-5-prognose`, dazu pruefbuch-android `feature/lager-benachrichtigung`)
 
 ## Geplant
+- Zurückgestellt aus P1: Ringnamen bei kollidierenden Zentralen („1-A“/„1A“) können zwischen IBN und Anlagentechnik auseinanderlaufen – `ringeZuFeldern` (bsbeditor.js) mit `a.teilnehmer._feld` vorbelegen
+- Zurückgestellt aus P1: eingeschränktes Konto ändert einen gelöschten Datensatz einer nicht sichtbaren/gelöschten Anlage → 403 ohne Konflikteintrag im Browser; Wiederherstellen solcher Datensätze nur mit voller Sicht
 - Zurückgestellt aus P1: Netzteil-Liste je Eintrag (`listenBasis` für `netz`, bisher ganze Liste)
 - Zurückgestellt aus P1: `F.darf` in `melderImportDialog` ohne `pid` prüfen
 - Zurückgestellt aus P1: Netzteil-Dialog – Typ suchen wie im Geräte-Dialog
