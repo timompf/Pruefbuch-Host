@@ -392,18 +392,30 @@ const BR = B.bedienteileBild({ bus: [{ name: 'ABF EG' }], ring: true }); t(BR.ka
   { const c = B.posSetzen(B.posSetzen(b1, 'FSE', { blatt: 0, x: 600, y: 300 }), 'UE', { blatt: 1, x: 600, y: 300 }), w = B.posAlleWeg(c, 0);
     t(!w.knoten.find(k => k.id === 'FSD').pos && !w.knoten.find(k => k.id === 'FSE').pos && w.knoten.find(k => k.id === 'UE').pos, 'posAlleWeg(bild, blatt) nur für dieses Blatt'); }
   // automatischer Knoten an derselben Stelle rückt weiter
+  // „in der Reihe weiter“ heißt: gleiche Spalte (x bleibt), y unter dem festen Gerät (y + Höhe 36 + Abstand 30; ort() liest bei Kästen ohne Symbol +2)
   { const nat = ort(svg0, 'UE'), bU = B.posSetzen(bP, 'FSD', { blatt: 0, x: nat[0], y: nat[1] }), sU = B.blaetter(bU)[0].svg, oU = ort(sU, 'UE'), oF = ort(sU, 'FSD');
-    t(oU && (oU[0] !== nat[0] || oU[1] !== nat[1]) && oF[0] === Math.round(nat[0] / 15) * 15 && !(Math.abs(oU[0] - oF[0]) < 36 && Math.abs(oU[1] - oF[1]) < 36), 'automatischer Knoten an derselben Stelle weicht aus', [nat, oU, oF]); }
+    t(JSON.stringify(nat) === '[640,230]' && JSON.stringify(oF) === '[645,225]' && oU[0] === nat[0] && oU[1] === oF[1] + 36 + 30 + 2, 'automatischer Knoten an derselben Stelle rückt in seiner Spalte unter das feste Gerät (x gleich, y = 291; +2 ist der Versatz des Kastens im Symbol)', [nat, oU, oF]); }
+  // feste Geräte einer späteren Zentrale und auf einem nicht vorhandenen Blatt gelten für die Ausweichprüfung (geklemmt aufs letzte Blatt)
+  { const nat = ort(svg0, 'UE'), bK = B.posSetzen(bP, 'FSD', { blatt: 5, x: nat[0], y: nat[1] }), sK = B.blaetter(bK)[0].svg;
+    t(ort(sK, 'FSD')[1] === 225 && ort(sK, 'UE')[1] === 293, 'Ausweichprüfung nutzt das geklemmte Blatt (pos.blatt 5 → letztes Blatt)', [ort(sK, 'FSD'), ort(sK, 'UE')]); }
+  { const zz = bildK(a, [T(1), T(1, { zentrale: '3', ring: '201', mg: 7 })], {}), gz = B.geraetHinzu(zz, { name: 'Zusatz', an: 'BMZ_3' }), gid = gz.knoten.at(-1).id, s0 = B.blaetter(gz).find(x => x.zentralen.includes('BMZ_3')), bi0 = B.blaetter(gz).indexOf(s0);
+    const nat = ort(B.blaetter(gz)[0].svg, 'UE'), bz = B.posSetzen(gz, gid, { blatt: 0, x: nat[0], y: nat[1] }), s1 = B.blaetter(bz)[0].svg;
+    t(nat && ort(s1, gid) && ort(s1, 'UE')[1] > ort(s1, gid)[1] + 30, 'festes Gerät der zweiten Zentrale: Gerät der ersten Zentrale weicht aus', [nat, ort(s1, gid), ort(s1, 'UE'), bi0]); }
   // Kante zum festen Knoten: rechtwinklig, letzter Punkt = Anschlusspunkt (Mitte der Oberkante)
   { const kf = bP.kanten.find(k => k.nach === 'FSD'), d = pfadVon(sv1, kf.id), S = B.pfadStrecken(d), L = S.at(-1);
     t(S.length >= 2 && S.every(q => q[0] === q[2] || q[1] === q[3]) && L[2] === 318 && L[3] === 450, 'Kante zum festen Knoten rechtwinklig, endet am Anschlusspunkt', [d, S]); }
   { const alt = B.blaetter(bP)[0].konflikte, neu = B.blaetter(B.posSetzen(bP, 'FSD', { blatt: 0, x: 1095, y: 300 }))[0].konflikte;   // freie Fläche rechts: nichts gekreuzt oder überdeckt
-    t(neu.kreuzungen.length <= alt.kreuzungen.length && neu.schriften.length <= alt.schriften.length, 'feste Position: keine neuen Überdeckungen im Beispiel', [alt, neu]); }
+    t(neu.kreuzungen.length === alt.kreuzungen.length && neu.schriften.length === alt.schriften.length, 'feste Position auf freier Fläche: keine neuen Überdeckungen', [alt, neu]); }
+  // mitten im Leitungsbereich darf gekreuzt werden (der Nutzer wählt den Ort), aber blaetter() meldet es in konflikte (Grundlage der Warnung im Editor)
+  { const alt = B.blaetter(bP)[0].konflikte, neu = B.blaetter(b1)[0].konflikte;
+    t(neu.kreuzungen.length > alt.kreuzungen.length && neu.schriften.length > alt.schriften.length, 'feste Position im Leitungsbereich: neue Kreuzungen und Überdeckungen werden in konflikte gemeldet', [alt, neu]); }
   // Reihenfolge (▲/▼) funktioniert weiter, feste Knoten stören nicht
   { const bs = B.knotenSchieben(b1, 'UE', 1); t(bs.knoten.find(k => k.id === 'FSD').pos.x === 300 && B.blaetter(bs)[0].svg.includes('data-id="UE"'), 'knotenSchieben mit festem Knoten im Bild unverändert nutzbar'); }
   // Ringteilnehmer fest
   { const r0 = B.blaetter(bP), ri = r0.findIndex(x => x.art === 'ring'), tid = bP.ringe[0].teilnehmer[1], bR = B.posSetzen(bP, tid, { blatt: ri, x: 600, y: 600 }), sR = B.blaetter(bR)[ri].svg;
     t(ort(sR, tid)?.[0] === 600 && ort(sR, tid)?.[1] === 600, 'Ringteilnehmer fest an pos', [ort(sR, tid)]);
+    { const SR = bR.kanten.filter(k => k.ring && (k.nach === tid || k.von === tid)).map(k => B.pfadStrecken(pfadVon(sR, k.id)));
+      t(SR.length >= 2 && SR.every(S => S.length && S.every(q => q[0] === q[2] || q[1] === q[3])), 'Ringkanten zu und von einem festen Teilnehmer: jede Strecke waagerecht oder senkrecht', SR); }
     t(B.blaetter(bR)[ri].konflikte.kreuzungen.length <= r0[ri].konflikte.kreuzungen.length, 'Ringteilnehmer fest: keine neuen Kreuzungen'); }
 }
 console.log(`Blockschaltbild: ${ok} bestanden, ${nok} fehlgeschlagen`); process.exit(nok ? 1 : 0);
