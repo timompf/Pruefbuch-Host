@@ -3,7 +3,7 @@ Aufruf: python tests/mit_server.py tests/browser_doppelte_knoepfe.py"""
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from playwright.sync_api import sync_playwright
-from layout_pruefer import doppelte_knoepfe
+from layout_pruefer import doppelte_knoepfe, zustandswechsel
 
 fehler = []
 
@@ -28,6 +28,14 @@ with sync_playwright() as p:
     pruef(doppelte_knoepfe(pg) == [], "Ausnahmen ▲ ▼ werden nicht gemeldet", doppelte_knoepfe(pg))
     pg.set_content('<button data-a="x" data-id="1">Neu</button><dialog open><button data-a="x" data-id="1">Neu</button></dialog>')
     pruef(doppelte_knoepfe(pg) == [], "Knopf unter einem offenen Dialog zählt nicht mit der Seite dahinter", doppelte_knoepfe(pg))
+    # zustandswechsel: Selektor ohne Treffer ist ein Befund, kein stilles Bestehen
+    pg.set_content('<div class="zeile"><button data-a="x">A</button></div>')
+    r = zustandswechsel(pg, ".gibt-es-nicht", lambda: None, warten=10)
+    pruef(len(r) == 1 and "Selektor" in r[0], "zustandswechsel: Selektor ohne Treffer meldet einen Befund", r)
+    r = zustandswechsel(pg, ".zeile", lambda: None, warten=10)
+    pruef(r == [], "zustandswechsel: unveränderte Zeile ohne Befund", r)
+    r = zustandswechsel(pg, ".zeile", lambda: pg.evaluate("document.querySelector('.zeile').style.marginTop = '20px'"), warten=10)
+    pruef(len(r) == 1, "zustandswechsel: verschobene Schaltfläche wird gemeldet", r)
     b.close()
 print("\n%d Fehler" % len(fehler))
 sys.exit(1 if fehler else 0)
