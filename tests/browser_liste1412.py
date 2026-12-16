@@ -211,6 +211,15 @@ try:
             L.pruefe(not kf, "Konflikte des Mangels sind erledigt", kf)
             pp.goto(U.host + "/#/anlage/a1/maengel"); warte(pp, "document.body.innerText.includes('Melder gereinigt')")
             L.pruefe(True, "Mangel in der Oberfläche wieder sichtbar")
+            # Anforderung am Einsatz, deren Termin anderswo gelöscht wurde: Bearbeiten legt einen neuen Termin an statt in den gelöschten zu schreiben
+            pg.evaluate("""async () => { const S = await import('./js/speicher.js');
+              S.speichere('termin', 'tw1', { anlage: 'a1', datum: '2027-01-10', art: 'Montage', notiz: 'Aufzug' }); S.loesche('tw1');
+              S.speichere('einsatz', 'ew1', { anlage: 'a1', art: 'errichtung', datum: '2027-01-05', status: 'offen',
+                anforderungen: [{ t: 'Aufzug', art: 'Ansteuerung', termin: '2027-01-10', terminId: 'tw1', status: 'offen' }] }); }""")
+            pg.goto(U.host + "/#/einsatz/ew1"); pg.wait_for_selector('[data-a="esAfBearb"][data-i="0"]')
+            pg.click('[data-a="esAfBearb"][data-i="0"]'); pg.wait_for_selector("dialog[open]"); ok(pg); warte(pg, "!document.querySelector('dialog[open]')")
+            e = hol(pg, "ew1"); tid = (e.get("anforderungen") or [{}])[0].get("terminId")
+            L.pruefe(tid and tid != "tw1" and (hol(pg, tid) or {}).get("datum") == "2027-01-10" and hol(pg, "tw1") is None, "Anforderung mit gelöschtem Termin: neuer Termin, der gelöschte bleibt gelöscht", [tid, e.get("anforderungen")])
             L.pruefe(not pp.fehler, "keine Skriptfehler (Projektleiterin)", pp.fehler)
             cp.close()
         L.pruefe(not pg.fehler, "keine Skriptfehler", pg.fehler)

@@ -72,6 +72,13 @@ export const LOESCHEN = { kunde: 2, objekt: 2, anlage: 2, pruefung: 2, mangel: 2
   buchung: 1, lieferschein: 1, plan: 2, marker: 1, messpunkt: 1, dokument: 2, aufgabe: 1, terminserie: 1, person: 3 };
 /** Darf dieses Konto Datensätze der Art löschen – und damit auch gelöschte wiederherstellen (P1.2, ohne Sonderregel „laufende Prüfung verwerfen“)? */
 export const darfLoeschen = art => stufe() >= (LOESCHEN[art] ?? 1);
+/** Felder für „Eintrag wiederherstellen“ aus den offenen Konflikten eines Datensatzes: älteste zuerst (die jüngste Fassung eines Felds gewinnt),
+ *  ohne den Löschvermerk „weg“ und ohne unlesbare Werte. → { art, felder } */
+export function wiederherstellFelder(konflikte) {
+  const felder = {};
+  for (const z of [...konflikte].sort((a, b) => a.id - b.id)) { if (z.feld === 'weg') continue; try { felder[z.feld] = JSON.parse(z.verworfen); } catch (e) { /* unlesbar: übergehen */ } }
+  return { art: konflikte[0]?.art, felder };
+}
 /** Uneingeschränkte Sicht (Abschluss 1.6.0): Kundenlisten-Import und Klärungsliste nur ab Projektleiter ohne Freigabeliste, nicht „zugewiesen“ und
  *  nicht auf einem Gerät mit eingeschränktem Umfang – wie der Server (klaerung_schreibbar), der Klärungsfälle sonst weder schickt noch annimmt */
 export function volleSicht() {

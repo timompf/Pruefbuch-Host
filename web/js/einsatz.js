@@ -149,7 +149,8 @@ async function afDialog(i) {
     ['beteiligte', 'Beteiligte (z. B. Aufzugsfirma)', 'text'], ['zustaendig', 'Zuständig', 'liste', { werte: F.techniker }], ['notiz', 'Notiz', 'text']], w)}</div>`, {
     beiOk: d => {
       pflicht(d); const x = { ...w, ...lesen(d) };
-      if (x.termin) x.terminId = speichere('termin', w.terminId || null, { anlage: e.anlage, datum: x.termin, zeit: x.zeit, jahr: +x.termin.slice(0, 4), quartal: Math.ceil(+x.termin.slice(5, 7) / 3), art: 'Montage', techniker: x.zustaendig, notiz: `${x.t}${x.beteiligte ? ' – ' + x.beteiligte : ''}`, erledigt: x.status !== 'offen' });
+      // Termin anderswo gelöscht: neuer Termin statt Schreiben in den gelöschten (der bliebe gelöscht, P1.2)
+      if (x.termin) x.terminId = speichere('termin', hol(w.terminId) ? w.terminId : null, { anlage: e.anlage, datum: x.termin, zeit: x.zeit, jahr: +x.termin.slice(0, 4), quartal: Math.ceil(+x.termin.slice(5, 7) / 3), art: 'Montage', techniker: x.zustaendig, notiz: `${x.t}${x.beteiligte ? ' – ' + x.beteiligte : ''}`, erledigt: x.status !== 'offen' });
       else if (w.terminId) { loesche(w.terminId); x.terminId = null; }
       if (i >= 0) L[i] = x; else L.push(x); setz({ anforderungen: L });
     }

@@ -535,10 +535,11 @@ A.kfErledigt = async el => { await api('konflikte/' + el.dataset.id, { methode: 
 A.kfWiederherstellen = async el => {
   const ds = el.dataset.ds;
   let k; try { k = await api('konflikte'); } catch (e) { toast(e.message, 'fehler'); return; }
-  const L = k.liste.filter(z => z.datensatz === ds).sort((a, b) => a.id - b.id);     // älteste zuerst: die jüngste Fassung eines Felds gewinnt
+  const L = k.liste.filter(z => z.datensatz === ds);
   if (!L.length) { UI.neuZeichnen(); return; }
-  const felder = {};
-  for (const z of L) { if (z.feld === 'weg') continue; try { felder[z.feld] = JSON.parse(z.verworfen); } catch (e) { /* unlesbarer Wert: übergehen */ } }
+  const { felder } = F.wiederherstellFelder(L);
+  // ohne aufgehobenes Feld (nur der Löschvermerk) gäbe es nichts zu senden: der Eintrag wäre nur hier sichtbar und käme am Server nie zurück
+  if (!Object.keys(felder).length) { toast('Zu diesem Eintrag ist kein Feld aufgehoben – er lässt sich hier nicht wiederherstellen.', 'fehler'); return; }
   if (!await frage('Eintrag wiederherstellen', `Den gelöschten Eintrag (${L[0].art}) mit ${mehrzahl(Object.keys(felder).length, 'aufgehobenem Feld', 'aufgehobenen Feldern')} wiederherstellen?`, 'Wiederherstellen')) return;
   SP.wiederherstellen(L[0].art, ds, felder);
   for (const z of L) await api('konflikte/' + z.id, { methode: 'POST' });
