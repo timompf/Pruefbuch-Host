@@ -15,6 +15,7 @@ import { reihe } from './bereiche.js';
 import { zelleInhalt, raster } from './meldermatrix.js';
 import * as MP from './melderpruefung.js';
 import * as SG from './steuergruppen.js';
+import * as SK from './sgkarte.js';
 
 let PID = '';
 const MOD = { reiter: '' };
@@ -195,61 +196,18 @@ A.iaListeBearb = el => listeDialog(el.dataset.l, el.dataset.id);
 // zu Bestandsgruppe → ez_steuer_<id> (nur die Ergänzung), ignorieren → sgi. Ein Import ändert keine vorhandene Steuergruppe.
 // „Übernehmen“ an einem Gerät legt ein Gerät (el_geraeteliste_<id>) bzw. Netzteil (el_netz_<id>) an.
 const SGARTEN = SFELD.find(f => f[0] === 'art')[3].werte;
-const sgLeer = v => !v || (!(v.gruppen || []).length && !(v.geraete || []).length);
-const zeilenVon = o => (Array.isArray(o) ? o : String(o ?? '').split(/\r?\n/)).map(z => String(z ?? '').trim()).filter(Boolean);
-/** vorhandene Steuergruppen (Bestand mit Ergänzung und Entwurf) und wirksame Zuordnung des Vorschlags */
-function sgAbgleich(p, a = hol(p.anlage)) {
-  const v = p.sgv || {}, H = listeEntwurf(p, 'steuer', a).filter(x => x.id != null && String(x.id) !== '');
-  return { H, ...SG.zuordnungWirksam(v.gruppen || [], H, v.tn || [], v.zuordnung || []) };
-}
-const sgListe = L => L.length ? `<ul class="sg-orte">${L.map(o => `<li>${esc(o)}</li>`).join('')}</ul>` : '<span class="mut">–</span>';
+// P2.4: Karte und Aktionen gemeinsam mit Anlagentechnik in sgkarte.js; hier das Ziel „Prüfung“ (Bestand gesperrt, Entwurfsfelder) und die Geräte-Vorschläge
+const ZIEL = () => ({ art: 'pruefung', id: PID, vorhandene: p => listeEntwurf(p, 'steuer', hol(p.anlage)), uebernehmen: ibnUebernehmen });
 function vorschlagKarte(p, mitGruppen) {
-  const v = p.sgv; if (sgLeer(v) || (!mitGruppen && !(v.geraete || []).length)) return '';
-  const tn = v.tn || [], keys = SG.schluessel(tn), nach = new Map(keys.map((k, i) => [k, tn.filter(t => t && typeof t === 'object')[i]])), G = mitGruppen ? v.gruppen || [] : [];
-  const AB = G.length ? sgAbgleich(p) : { H: [], zuordnung: [], nurAnlage: [] }, HN = new Map(AB.H.map(h => [String(h.id), h]));
-  const tnZeile = (g, k) => { const t = nach.get(k) || {}, info = [t.ring ? `Ring ${t.ring}` : '', t.adresse, t.typ, t.mg != null && t.mg !== '' ? `MG ${t.mg}` : t.zone].filter(Boolean).join(' · ');
-    return `<li><label class="check"><input type="checkbox" data-sgm="${esc(k)}"> ${esc(t.ort || t.adresse || k)}</label> <small class="mut">${esc(info)}</small>${G.length > 1 ? ` <select data-c="sgVerschieben" data-sgk="${esc(k)}" aria-label="${esc(t.ort || k)} in eine andere Gruppe verschieben"><option value="">verschieben nach …</option>${G.filter(x => x !== g).map(x => `<option value="${esc(x.id)}">${esc(x.gruppe)}</option>`).join('')}</select>` : ''}</li>`; };
-  const hName = h => `${h.gruppe || '–'}${h.bestand ? '' : ' (Entwurf)'}`;
-  // Zuordnung je Gruppe mit den Unterschieden nebeneinander (Anzahl und Orte, nur im Import bzw. nur in der Gruppe)
-  const zuordnung = g => {
-    const z = AB.zuordnung.find(x => x.vid === g.id) || { wahl: 'neu', grund: '' }, wert = z.wahl === 'zu' ? `zu:${z.ziel}` : z.wahl, h = z.wahl === 'zu' ? HN.get(z.ziel) : null;
-    const io = g.mitglieder.map(k => { const t = nach.get(k) || {}; return String(t.ort || t.adresse || k).trim(); }).filter(Boolean), ho = h ? zeilenVon(h.orte) : [];
-    const klein = L => new Set(L.map(x => x.toLowerCase())), ik = klein(io), hk = klein(ho);
-    const vergleich = h ? `<div class="sg-vergleich"><div><strong>Import</strong><span>Anzahl ${g.mitglieder.length}</span><small class="mut">nur im Import</small>${sgListe(io.filter(o => !hk.has(o.toLowerCase())))}</div>
-      <div><strong>${esc(h.gruppe || '–')}</strong><span>Anzahl ${esc(h.anz ?? '–')}</span><small class="mut">nur in der Gruppe</small>${sgListe(ho.filter(o => !ik.has(o.toLowerCase())))}</div></div>` : '';
-    return `<div class="sg-zuordnung"><select data-c="sgWahl" data-id="${esc(g.id)}" aria-label="Zuordnung der Gruppe ${esc(g.gruppe)}"><option value="neu" ${wert === 'neu' ? 'selected' : ''}>neu anlegen</option>${AB.H.map(x => `<option value="zu:${esc(x.id)}" ${wert === `zu:${x.id}` ? 'selected' : ''}>zu bestehender Gruppe ${esc(hName(x))}</option>`).join('')}<option value="ignorieren" ${wert === 'ignorieren' ? 'selected' : ''}>ignorieren</option></select>
-      ${z.grund && z.grund !== 'kein Treffer' ? `<small class="mut">${esc(z.grund)}</small>` : ''}</div>${vergleich}`;
-  };
-  const vorhanden = AB.H.length ? `<div class="sg-vorhanden"><h4>Vorhandene Steuergruppen</h4><ul class="sg-liste">${AB.H.filter(h => !AB.nurAnlage.includes(String(h.id))).map(h => `<li><strong>${esc(h.gruppe || '–')}</strong> <span class="marke ${h.bestand ? 'grau' : 'gruen'}">${h.ergaenzt ? 'Bestand · ergänzt' : h.bestand ? 'Bestand' : 'Entwurf'}</span><small class="mut">${esc(h.art || '')}${h.anz != null && h.anz !== '' ? ` · Anzahl ${esc(h.anz)}` : ''}</small>${sgListe(zeilenVon(h.orte))}</li>`).join('')}</ul>
-      ${AB.nurAnlage.length ? `<div id="sg-nur-anlage"><p class="mut klein">Nicht im Import – bleibt unverändert (z. B. Steuerung direkt an der Zentrale)</p><ul class="sg-liste">${AB.nurAnlage.map(id => HN.get(id)).map(h => `<li><strong>${esc(h.gruppe || '–')}</strong> <small class="mut">${esc(h.art || '')}${h.anz != null && h.anz !== '' ? ` · Anzahl ${esc(h.anz)}` : ''}</small>${sgListe(zeilenVon(h.orte))}</li>`).join('')}</ul></div>` : ''}</div>` : '';
-  const gruppen = G.length ? `<div class="sg-abgleich"><div class="sg-import"><h4>Aus dem Import</h4><ul class="sg-liste">${G.map(g => `<li class="sg-gruppe" data-sgg="${esc(g.id)}"><div class="sg-kopf"><input type="checkbox" data-sgwahl="${esc(g.id)}" aria-label="Gruppe ${esc(g.gruppe)} wählen">
-      <input data-c="sgGruppe" data-id="${esc(g.id)}" data-f="gruppe" value="${esc(g.gruppe)}" maxlength="80" aria-label="Name der Steuergruppe">
-      <select data-c="sgGruppe" data-id="${esc(g.id)}" data-f="art" aria-label="Steuerungsart">${[...new Set([...SGARTEN, g.art].filter(Boolean))].map(a => `<option ${a === g.art ? 'selected' : ''}>${esc(a)}</option>`).join('')}</select>
-      <span class="marke grau" title="Teilnehmer">${g.mitglieder.length}</span></div>${zuordnung(g)}<ul class="sg-mitglieder">${g.mitglieder.map(k => tnZeile(g, k)).join('')}</ul></li>`).join('')}</ul></div>${vorhanden}</div>
-    <label class="check"><input type="checkbox" id="sg-anzorte" data-c="sgAnzOrte" ${v.anzOrte ? 'checked' : ''}> Anzahl und Orte ergänzen (bei „zu bestehender Gruppe“)</label>
-    <div class="knopfreihe"><button class="b" data-a="sgZusammen" title="angehakte Gruppen zu einer zusammenlegen">Zusammenlegen</button><button class="b" data-a="sgAufteilen" title="angehakte Teilnehmer einer Gruppe in eine neue Gruppe">Aufteilen</button><button class="b primaer" data-a="sgUebernehmen">Übernehmen</button><button class="b gefahr" data-a="sgVerwerfen">Verwerfen</button></div>` : '';
+  const v = p.sgv; if (SK.sgLeer(v)) return '';
   const ger = (v.geraete || []).length ? `<div id="sg-geraete"><div class="titelzeile"><h4>Geräte aus dem Import</h4><button class="b mini" data-a="sgGeraeteWeg" title="alle Geräte-Vorschläge verwerfen">alle verwerfen</button></div><ul class="sg-liste">${v.geraete.map(g => `<li><span>${esc(g.bez || '–')}</span> <small class="mut">${esc(g.ziel === 'netz' ? 'Netzteile und Akkus' : katName(g) + (g.unterart ? ' · ' + g.unterart : ''))}${g.typ ? ' · ' + esc(g.typ) : ''}${g.akkutyp ? ' · Akku ' + esc(g.akkutyp) : ''}${g.bem ? ' · ' + esc(g.bem) : ''}</small>
       <span class="sg-knoepfe"><button class="b mini" data-a="sgGeraet" data-id="${esc(g.id)}">Übernehmen</button><button class="b mini" data-a="sgGeraetWeg" data-id="${esc(g.id)}" aria-label="Vorschlag ${esc(g.bez)} verwerfen" title="Vorschlag verwerfen">×</button></span></li>`).join('')}</ul></div>` : '';
-  return `<div class="karte" id="sg-vorschlag"><h3>${G.length ? 'Steuergruppen: Import und Anlage' : 'Vorschlag aus dem Import'} <small class="mut">${esc(v.fmt || 'Import')}</small></h3>
-    ${G.length ? '<p class="mut klein">Je Gruppe aus dem Import wählen: „neu anlegen“, „zu bestehender Gruppe“ (ergänzt nur die Teilnehmer; Name, Art und Angaben von Hand bleiben, Anzahl und Orte nur mit Häkchen) oder „ignorieren“ (wird beim nächsten Import nicht wieder vorgeschlagen). Erst „Übernehmen“ setzt alle Zuordnungen auf einmal um; vorhandene Gruppen werden nie entfernt. Gruppen zum Zusammenlegen anhaken, Teilnehmer zum Aufteilen anhaken oder einzeln verschieben.</p>' : ''}${gruppen}${ger}</div>`;
+  return SK.sgKarte(ZIEL(), p, { arten: SGARTEN, mitGruppen, geraeteHtml: ger });
 }
-const sgSpeichern = v => { speichere('pruefung', PID, { sgv: sgLeer(v) ? null : v }); UI.neuZeichnen(); };
-const sgGruppen = f => { const v = hol(PID).sgv; if (v) sgSpeichern({ ...v, gruppen: f(v.gruppen || []) }); };
-const angehakt = sel => $$(`#sg-vorschlag ${sel}:checked`);
-A.sgZusammen = () => { const ids = angehakt('[data-sgwahl]').map(c => c.dataset.sgwahl); if (ids.length < 2) { toast('Bitte mindestens zwei Gruppen anhaken.'); return; } sgGruppen(v => SG.zusammenlegen(v, ids)); };
-A.sgAufteilen = () => {
-  const C = angehakt('[data-sgm]'), gs = [...new Set(C.map(c => c.closest('[data-sgg]').dataset.sgg))];
-  if (gs.length !== 1) { toast(gs.length ? 'Bitte nur Teilnehmer einer Gruppe anhaken.' : 'Bitte die Teilnehmer anhaken, die eine neue Gruppe bilden.'); return; }
-  sgGruppen(v => SG.aufteilen(v, gs[0], C.map(c => c.dataset.sgm)));
-};
-A.sgVerschieben = el => { if (el.value) sgGruppen(v => SG.verschieben(v, el.dataset.sgk, el.value)); };
-A.sgGruppe = el => { const w = el.value.trim(); if (el.dataset.f === 'gruppe' && !w) { toast('Die Steuergruppe braucht einen Namen.'); UI.neuZeichnen(); return; } sgGruppen(v => v.map(g => g.id === el.dataset.id ? { ...g, [el.dataset.f]: w } : g)); };
-A.sgWahl = el => { const v = hol(PID).sgv; if (!v) return; const [wahl, ...z] = el.value.split(':'), ziel = z.join(':');
-  sgSpeichern({ ...v, zuordnung: [...(v.zuordnung || []).filter(x => x.vid !== el.dataset.id), { vid: el.dataset.id, wahl, ...(wahl === 'zu' ? { ziel } : {}) }] }); };
-A.sgAnzOrte = el => { const v = hol(PID).sgv; if (v) sgSpeichern({ ...v, anzOrte: !!el.checked }); };
-A.sgUebernehmen = () => {
-  const p = hol(PID), a = hol(p.anlage), v = p.sgv; if (!v?.gruppen?.length) return;
-  const { H, zuordnung } = sgAbgleich(p, a), tn = v.tn || [], opt = { anzOrte: !!v.anzOrte };
+const sgSpeichern = SK.sgSpeichern;
+function ibnUebernehmen(p) {
+  const a = hol(p.anlage), v = p.sgv; if (!v?.gruppen?.length) return;
+  const { H, zuordnung } = SK.sgAbgleich(ZIEL(), p), tn = v.tn || [], opt = { anzOrte: !!v.anzOrte };
   // P1.11 (Spec P1.6.2): Id neuer Gruppen aus den Mitgliedern (steuerId) – zwei Geräte, die offline denselben Vorschlag übernehmen, schreiben dasselbe Feld el_steuer_sg….
   // belegt: Bestand und alle Entwurfsfelder (auch entfernte); bei Kollision mit anderen Mitgliedern _2, _3 (R1). Gruppen von Hand bzw. aus Geräten behalten ihre Id.
   const belegt = new Map([...(a?.steuer || []), ...Object.entries(p).filter(([k, x]) => k.startsWith('el_steuer_') && x).map(([k, x]) => ({ ...x, id: k.slice(10) }))].filter(x => x && x.id != null).map(x => [String(x.id), x]));
@@ -272,8 +230,7 @@ A.sgUebernehmen = () => {
   out.sgv = (v.geraete || []).length ? { ...v, gruppen: [], zuordnung: [] } : null;
   speichere('pruefung', PID, out);
   toast([nNeu ? `${mehrzahl(nNeu, 'Steuergruppe', 'Steuergruppen')} im Entwurf angelegt` : '', nZu ? `${mehrzahl(nZu, 'Gruppe', 'Gruppen')} einer vorhandenen Steuergruppe zugeordnet` : ''].filter(Boolean).join(' · ') || 'Vorschlag übernommen.'); UI.neuZeichnen();
-};
-A.sgVerwerfen = async () => { if (!await frage('Vorschlag verwerfen', 'Den Vorschlag der Steuergruppen verwerfen? Es wird keine Steuergruppe angelegt.', 'Verwerfen')) return; const v = hol(PID).sgv; if (v) sgSpeichern({ ...v, gruppen: [] }); };
+}
 /** Akku-Hersteller und Kapazität zu einem Akkutyp aus der Akkuliste */
 function akkuVon(typ) {
   const t = String(typ || '').trim(); if (!t) return {};
@@ -286,7 +243,7 @@ A.sgGeraet = el => {
   const e = netz ? { id, ort: g.bez || 'Netzteil', ...(her ? { hersteller: her } : {}), ...(g.typ ? { typ: g.typ } : {}), ...akkuVon(g.akkutyp), ...(g.bem ? { bem: g.bem } : {}) }
     : { ...geraetLesen({ kat: g.kat, unterart: g.unterart, hersteller: her, typ: g.typ, bez: g.bez || 'Gerät', anz: '1', vds: '', bem: g.bem || '' }), id };
   const rest = { ...v, geraete: v.geraete.filter(x => x !== g) };
-  speichere('pruefung', PID, { [`el_${netz ? 'netz' : 'geraeteliste'}_${id}`]: e, sgv: sgLeer(rest) ? null : rest });
+  speichere('pruefung', PID, { [`el_${netz ? 'netz' : 'geraeteliste'}_${id}`]: e, sgv: SK.sgLeer(rest) ? null : rest });
   toast(`„${g.bez}“ ${netz ? 'unter Netzteile und Akkus' : 'in die Geräteliste'} übernommen.`); UI.neuZeichnen();
 };
 A.sgGeraeteWeg = async () => { const v = hol(PID).sgv; if (!v?.geraete?.length || !await frage('Geräte-Vorschläge verwerfen', `Alle ${mehrzahl(v.geraete.length, 'Geräte-Vorschlag', 'Geräte-Vorschläge')} aus dem Import verwerfen? Es wird kein Gerät angelegt.`, 'Verwerfen')) return; sgSpeichern({ ...hol(PID).sgv, geraete: [] }); };

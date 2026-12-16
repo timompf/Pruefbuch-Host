@@ -3,7 +3,9 @@ Eine von Hand angelegte Gruppe „Sirenen OG“ wird vom Import „SIR. OG …�
 nach dem Abschluss gibt es genau eine Sirenen-Gruppe; „Steuerung Zentrale“ steht als „nur an der Anlage“ und bleibt unverändert.
 Teil weg: Bestandsgruppe vor dem Abschluss gelöscht → Hinweis im Abschluss, Ergänzung entfällt.
 Teil wahl: Zuordnung zu einer Gruppe im Entwurf (dasselbe Feld el_steuer_<id>, Häkchen „Anzahl und Orte ergänzen“) und „ignorieren“ (sgi).
-Aufruf: python tests/browser_steuerabgleich.py [ibn|wahl|weg]   """
+Teil anlage (P2.4): dieselbe Karte in Anlagentechnik › Steuergruppen nach dem Melder-Import ohne IBN (a.sgv); „Übernehmen“ schreibt a.steuer direkt
+(ergänzte Gruppe nach Id, neue mit steuerId), „ignorieren“ merkt a.sgi; Anlagentyp ohne Steuergruppen → kein Vorschlag.
+Aufruf: python tests/browser_steuerabgleich.py [ibn|wahl|weg|anlage]   """
 import sys, os, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ibn_helfer import Lauf, aufbauen, browser, hol, ok, warte, ibn_starten, speichere, sync_playwright, HIER
@@ -18,7 +20,10 @@ ZEN = {"id": "st_zen", "gruppe": "Steuerung Zentrale", "art": "Sonstiges", "anz"
 A2 = {"objekt": "o1", "typ": "BMA", "name": "BMZ Werk", "anr": "4712", "hersteller": "Hekatron", "modell": "Integral", "steuer": [ZEN],
       "gruppen": [{"id": "g1", "mg": 1, "typ": "auto", "art": "ORM", "text": "Flur", "ring": "1", "melder": [{"nr": 1}, {"nr": 2}, {"nr": 3}]}]}
 U = aufbauen(anlage={"steuer": [SIR, ZEN]}, weitere=[{"id": "a2", "art": "anlage", "basis": 0, "felder": A2},
-             {"id": "a3", "art": "anlage", "basis": 0, "felder": {**A2, "name": "BMZ Lager", "anr": "4713", "steuer": [{**SIR, "gruppe": "Sirenen OG <i>"}, ZEN]}}])
+             {"id": "a3", "art": "anlage", "basis": 0, "felder": {**A2, "name": "BMZ Lager", "anr": "4713", "steuer": [{**SIR, "gruppe": "Sirenen OG <i>"}, ZEN]}},
+             {"id": "a4", "art": "anlage", "basis": 0, "felder": {**A2, "name": "BMZ Büro", "anr": "4714", "steuer": [SIR, ZEN]}},
+             {"id": "a5", "art": "anlage", "basis": 0, "felder": {**A2, "name": "BMZ Wahl", "anr": "4715", "steuer": [SIR, ZEN]}},
+             {"id": "a6", "art": "anlage", "basis": 0, "felder": {**A2, "typ": "RWA", "name": "RWA Halle", "anr": "4716", "steuer": []}}])
 try:
     with sync_playwright() as p:
         b, pg = browser(U, p, breite=390)
@@ -125,6 +130,57 @@ try:
             ok(pg); warte(pg, "document.querySelector('iframe.protokoll')", 10000)
             st = hol(pg, "a3").get("steuer", [])
             L.pruefe(len([x for x in st if "sir" in x.get("gruppe", "").lower()]) == 0 and any(x.get("id") == "st_zen" for x in st), "gelöschte Gruppe kommt nicht wieder", st)
+        if teil("anlage"):
+            def anl_import(aid):
+                pg.goto(U.host + "/#/anlage/%s/technik/gruppen" % aid); pg.wait_for_selector('[data-a="melderImport"]')
+                pg.click('[data-a="melderImport"]'); pg.set_input_files("dialog[open] #mi-datei", DATEI)
+                pg.wait_for_selector("dialog[open] #mi-vorschau table"); ok(pg); pg.wait_for_selector("dialog[open]", state="detached"); warte(pg, "true")
+            def steuer_reiter(aid):
+                pg.goto(U.host + "/#/anlage/%s/technik/steuer" % aid); pg.wait_for_selector("#tinhalt h2")
+            anl_import("a4")
+            a = hol(pg, "a4"); sgv = a.get("sgv") or {}
+            L.pruefe(len(sgv.get("gruppen", [])) == 2 and len(sgv.get("zuordnung", [])) == 2, "Anlagentechnik: Vorschlag mit zwei Gruppen und Zuordnung an der Anlage (a.sgv)", sgv)
+            L.pruefe(a.get("steuer") == [SIR, ZEN], "Import ändert a.steuer nicht", a.get("steuer"))
+            sir = next((g for g in sgv.get("gruppen", []) if g["gruppe"] == "SIR. OG"), None)
+            steuer_reiter("a4"); pg.wait_for_selector("#sg-vorschlag")
+            L.pruefe(pg.inner_text("#sg-vorschlag h3").startswith("Steuergruppen: Import und Anlage"), "Karte „Steuergruppen: Import und Anlage“ im Reiter Steuergruppen", pg.inner_text("#sg-vorschlag h3"))
+            wahl = pg.evaluate("id => { const s = document.querySelector('#sg-vorschlag select[data-c=\"sgWahl\"][data-id=\"' + id + '\"]'); return s ? s.options[s.selectedIndex].textContent : null; }", sir["id"] if sir else "")
+            L.pruefe(wahl == "zu bestehender Gruppe Sirenen OG", "Anlagentechnik: „zu bestehender Gruppe Sirenen OG“ vorbelegt", wahl)
+            nur = pg.inner_text("#sg-nur-anlage") if pg.locator("#sg-nur-anlage").count() else ""
+            L.pruefe("Steuerung Zentrale" in nur and "Sirenen OG" not in nur, "Anlagentechnik: „Steuerung Zentrale“ nur an der Anlage", nur)
+            L.pruefe("SIR. OG <b>x</b>" in pg.inner_text("#sg-vorschlag") and pg.locator("#sg-vorschlag b").count() == 0, "Anlagentechnik: Ortstext maskiert (esc)")
+            pg.click('#sg-vorschlag [data-a="sgUebernehmen"]'); warte(pg, "!document.querySelector('#sg-vorschlag [data-a=\"sgUebernehmen\"]')")
+            a = hol(pg, "a4"); st = a.get("steuer", [])
+            s = [x for x in st if "sir" in x.get("gruppe", "").lower()]
+            L.pruefe(len(s) == 1, "Anlagentechnik: nach „Übernehmen“ genau eine Sirenen-Gruppe", st)
+            if s:
+                s = s[0]
+                L.pruefe(s["id"] == "st_sir" and s["gruppe"] == SIR["gruppe"] and s["art"] == SIR["art"] and s["bem"] == "Handanlage" and s["orte"] == SIR["orte"] and s["anz"] == 2 and len(s.get("tnk", "").split("\n")) == 3,
+                         "Sirenen OG ergänzt (tnk), bem, Name, Orte und Anzahl unverändert", s)
+            L.pruefe([x for x in st if x.get("id") == "st_zen"] == [ZEN], "„Steuerung Zentrale“ bleibt unverändert", st)
+            nst = [x for x in st if x.get("id") not in ("st_sir", "st_zen")]
+            L.pruefe(len(nst) == 1 and nst[0]["id"].startswith("sg") and nst[0].get("tnk") and nst[0]["gruppe"].startswith("Steuerung"), "neue Gruppe mit steuerId angehängt", nst)
+            L.pruefe(not (a.get("sgv") or {}).get("gruppen") and not any(k in x for x in st for k in ("bestand", "entwurf", "ergaenzt")), "Vorschlag leer, keine Anzeige-Kennzeichen in a.steuer", a.get("sgv"))
+            pg.wait_for_selector("#tinhalt table.liste"); L.pruefe(pg.inner_text("#tinhalt table.liste").count("Sirenen OG") == 1, "Liste der Steuergruppen: eine Sirenen-Gruppe")
+            anl_import("a4"); steuer_reiter("a4")
+            sgv = hol(pg, "a4").get("sgv")
+            L.pruefe(not sgv or not sgv.get("gruppen"), "erneuter Import in Anlagentechnik schlägt nichts vor", sgv)
+            L.pruefe(pg.locator("#sg-vorschlag").count() == 0, "erneuter Import → keine Karte")
+            # „ignorieren“ in Anlagentechnik: a.sgi, nächster Import schlägt die Teilnehmer nicht wieder vor
+            anl_import("a5"); G = hol(pg, "a5")["sgv"]["gruppen"]; stg = [g for g in G if g["gruppe"] != "SIR. OG"][0]
+            steuer_reiter("a5"); pg.wait_for_selector("#sg-vorschlag")
+            pg.select_option('#sg-vorschlag select[data-c="sgWahl"][data-id="%s"]' % stg["id"], "ignorieren"); warte(pg, "true")
+            pg.click('#sg-vorschlag [data-a="sgUebernehmen"]'); warte(pg, "!document.querySelector('#sg-vorschlag [data-a=\"sgUebernehmen\"]')")
+            a = hol(pg, "a5")
+            L.pruefe(a.get("sgi") == stg["mitglieder"] and len(a.get("steuer", [])) == 2, "„ignorieren“ merkt a.sgi, keine neue Gruppe", [a.get("sgi"), a.get("steuer")])
+            anl_import("a5"); sgv = hol(pg, "a5").get("sgv")
+            L.pruefe(not sgv or not sgv.get("gruppen"), "erneuter Import: ignorierte Teilnehmer (a.sgi) nicht wieder vorgeschlagen", sgv)
+            # Anlagentyp ohne Steuergruppen (RWA, dort ohne Knopf „Melder importieren“): Dialog direkt öffnen → kein Vorschlag
+            pg.goto(U.host + "/#/anlage/a6/technik"); pg.wait_for_selector("#tinhalt")
+            pg.evaluate("async () => { (await import('./js/importe.js')).melderImportDialog('a6'); }"); pg.wait_for_selector("dialog[open] #mi-datei")
+            pg.set_input_files("dialog[open] #mi-datei", DATEI); pg.wait_for_selector("dialog[open] #mi-vorschau table"); ok(pg); pg.wait_for_selector("dialog[open]", state="detached"); warte(pg, "true")
+            L.pruefe(len(hol(pg, "a6").get("gruppen", [])) >= 1, "RWA: Melder übernommen", hol(pg, "a6").get("gruppen"))
+            L.pruefe(not hol(pg, "a6").get("sgv"), "Anlagentyp ohne Steuergruppen → kein Vorschlag", hol(pg, "a6").get("sgv"))
         L.pruefe(not pg.fehler, "keine Seitenfehler", pg.fehler)
         b.close()
 finally:
