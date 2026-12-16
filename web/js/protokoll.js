@@ -9,6 +9,7 @@ import * as ST from './stamm.js';
 import { sigHtml, hatSig } from './signatur.js';
 import { notizenAusPruefung, protokollText } from './notizen.js';
 import { revText } from './revision.js';
+import { ketteText } from './abschluss.js';
 import { plausText } from './plausstand.js';
 import * as CL from './checklisten.js';
 
@@ -91,7 +92,7 @@ export function pruefungHtml(p) {
       ${melderBemerkungen(alle, E)}
       <p>${offen.length ? `Im Jahr ${p.jahr} noch nicht geprüft: ${esc(Object.entries(offen.reduce((o, m) => { (o[m.mg] = o[m.mg] || []).push(m.nr); return o; }, {})).map(([mg, l]) => `MG ${mg}: ${bereiche(l)}`).join('; '))}` : `Alle Melder sind im Jahr ${p.jahr} geprüft.`}</p>
       ${p.abgleich ? `<p class="mut">Ereignisabgleich: ${p.abgleich.zahl.ok} bestätigt, ${p.abgleich.zahl.fehlt} ohne Ereignis, ${p.abgleich.zahl.zeit} mit abweichender Zeit, ${p.abgleich.zahl.extra} nur im Ereignisspeicher (${p.abgleich.ereignisse} Ereignisse).</p>` : ''}
-      ${p.kette ? `<p class="mut">Prüfsumme der Melderreihenfolge (SHA-256): ${esc(p.kette.slice(0, 32))}…</p>` : ''}`;
+      ${ketteText(p) ? `<p class="mut" id="pr-kette">${esc(ketteText(p))}</p>` : ''}`;
   }
   if ((a.netz || []).length && F.notstromDa(a)) h += `<h2>Netzteile und Akkus</h2><table><tr><th>Standort</th><th>Akku</th><th>Einbau</th><th>U<sub>L</sub> V</th><th>U<sub>A</sub> V</th><th>I<sub>R</sub> mA</th><th>I<sub>A</sub> mA</th><th>Temp. °C</th><th>Überbrückung</th></tr>${(a.netz || []).map(n => { const w = { ...n, ...(p.netz?.[n.id] || {}) }, st = F.stunden(w);
     return `<tr><td>${esc(n.ort)}</td><td>${esc(F.akkuName(n))} ${n.anz ? esc(n.anz) + '×' : ''}${esc(n.ah || '')} Ah</td><td>${de(w.einbau)}</td>${['ul', 'ua', 'ir', 'ia', 'temp'].map(f => `<td>${esc(p.netz?.[n.id]?.[f] ?? '–')}</td>`).join('')}<td class="${st !== null && zahl(n.din) && st < zahl(n.din) ? 'rot' : ''}">${st === null ? '–' : komma(st, 1) + ' h'} (Soll ${esc(n.din || '–')} h)</td></tr>`; }).join('')}</table>`;
@@ -195,7 +196,7 @@ export function einsatzHtml(e) {
   const beh = (e.behoben || []).map(hol).filter(Boolean);
   if (beh.length) h += `<h2>Behobene Mängel</h2><ul>${beh.map(m => `<li>${esc(F.mangelOrt(m))}: ${esc(m.text)}</li>`).join('')}</ul>`;
   if (e.neueMaengel?.trim()) h += `<h2>${e.art === 'sv' || e.art === 'abnahme' ? 'Mängel aus dem SV-Bericht' : 'Neue Mängel'} (bisherige Angabe)</h2><p>${esc(e.neueMaengel).replace(/\n/g, '<br>')}</p>`;
-  const pm = liste('mangel', m => m.vorgang === e.id && m.status !== 'geloescht' && !(e.neueMaengelIds || []).includes(m.id));   // 1.9.0: Mängel der Phase
+  const pm = liste('mangel', m => m.vorgang === e.id && F.mangelSichtbar(m) && !(e.neueMaengelIds || []).includes(m.id));   // 1.9.0: Mängel der Phase
   if (pm.length) h += `<h2>${e.art === 'sv' || e.art === 'abnahme' ? 'Mängel aus dem SV-Bericht' : 'Mängel'}</h2><ul>${pm.map(m => `<li>${esc(F.mangelOrt(m))}: ${esc(m.text)}</li>`).join('')}</ul>`;
   const bem = protokollText(notizenAusPruefung(e));   // 1.9.0: Bemerkungen der Phase
   if (bem) h += `<h2>Bemerkungen</h2><p>${esc(bem).replace(/\n/g, '<br>')}</p>`;

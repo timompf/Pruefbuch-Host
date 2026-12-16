@@ -32,4 +32,23 @@ t(fs.readFileSync(BASIS + '/web/sw.js', 'utf8').includes("'js/abschluss.js'"), '
 // rein: keine Imports
 t(!/^\s*import\s/m.test(fs.readFileSync(BASIS + '/web/js/abschluss.js', 'utf8')), 'abschluss.js ohne Imports');
 
+// P4.4: Anzeige der Prüfkette mit Vermerk (Ruling 1) – Text ohne HTML, die Ausgabe escapt der Aufrufer
+t(AB.ketteText({}) === '', 'ketteText: ohne Kette leer');
+t(AB.ketteText({ kette: 'a'.repeat(64) }) === 'Prüfsumme der Melderreihenfolge (SHA-256): ' + 'a'.repeat(32) + '…', 'ketteText: eine Kette wie bisher', AB.ketteText({ kette: 'a'.repeat(64) }));
+{ const x = AB.ketteText({ kette: 'k'.repeat(64), kette_vermerk: { server: 's'.repeat(64), geraet: 'g'.repeat(64), art: 'zusammengeführt' } });
+  t(x.includes('zusammengeführt') && x.includes('s'.repeat(32) + '…') && x.includes('g'.repeat(32) + '…') && x.includes('erster Abschluss') && x.includes('zweiter Abschluss') && !x.includes('k'.repeat(10)),
+    'ketteText: mit Vermerk beide Ketten und „zusammengeführt“', x); }
+{ const x = AB.ketteText({ kette_vermerk: { server: '', geraet: '<b>', art: 'zusammengeführt' } });
+  t(x.includes('zusammengeführt') && x.includes('<b>') && !x.includes('erster Abschluss'), 'ketteText: leere Kette entfällt, Text unverändert (esc beim Aufrufer)', x); }
+// P4.4: „Verworfenen übernehmen“ bei Teilwerten (Ruling 2): einmischen statt ersetzen
+t(AB.ZUSAMMEN_VON === 'zweiter Abschluss', 'ZUSAMMEN_VON = Server');
+{ const ist = { 1: { e: 'ok', ts: '1' }, 2: { e: 'mangel', ts: '3' }, 3: { e: 'ok', ts: '2' } };
+  const w = AB.verworfenenWert({ von: 'zweiter Abschluss', verworfen: JSON.stringify({ 2: { e: 'ok', ts: '2' } }) }, ist);
+  t(gleich(w, { 1: { e: 'ok', ts: '1' }, 2: { e: 'ok', ts: '2' }, 3: { e: 'ok', ts: '2' } }), 'verworfenenWert: Teilwert {nr} eingemischt', w);
+  t(gleich(ist[2], { e: 'mangel', ts: '3' }), 'verworfenenWert: vorhandener Wert unverändert'); }
+t(gleich(AB.verworfenenWert({ von: 'zweiter Abschluss', verworfen: '{"p1":{"e":"ok"}}' }, undefined), { p1: { e: 'ok' } }), 'verworfenenWert: ohne vorhandenen Wert');
+t(gleich(AB.verworfenenWert({ von: 'Ada Admin', verworfen: '{"2":{"e":"ok"}}' }, { 1: 1 }), { 2: { e: 'ok' } }), 'verworfenenWert: normaler Konflikt ersetzt das ganze Feld');
+t(AB.verworfenenWert({ von: 'zweiter Abschluss', verworfen: '"alt"' }, 'neu') === 'alt', 'verworfenenWert: einfacher Wert (bem) ersetzt');
+t(AB.verworfenenWert({ von: 'zweiter Abschluss', verworfen: '{"2":1}' }, 'Text') !== 'Text' && gleich(AB.verworfenenWert({ von: 'zweiter Abschluss', verworfen: '{"2":1}' }, 'Text'), { 2: 1 }), 'verworfenenWert: vorhandener Wert kein Objekt → Teilwert');
+
 console.log(`${ok} ok, ${nok} Fehler`); process.exit(nok ? 1 : 0);

@@ -545,11 +545,23 @@ A.kfWiederherstellen = async el => {
   for (const z of L) await api('konflikte/' + z.id, { methode: 'POST' });
   toast('Wiederhergestellt.'); UI.neuZeichnen();
 };
+/** Verworfenen Wert übernehmen. Konflikte aus einem zweiten Abschluss (von „zweiter Abschluss“) tragen Teilwerte ({nr: …}): sie werden in den
+ *  vorhandenen Wert eingemischt. An einer abgeschlossenen Prüfung bzw. einem abgeschlossenen Einsatz beginnt dafür eine normale Revision
+ *  („Protokoll bearbeiten“) mit dem Wert vorbelegt (P4.4) – ein abgeschlossenes Protokoll wird nie direkt geändert. */
 A.kfUebernehmen = async el => {
   const z = JSON.parse(el.dataset.z), r = hol(z.datensatz);
   if (!r) { toast('Der Datensatz ist nicht mehr vorhanden.', 'fehler'); return; }
+  const R = await import('./revision.js');
+  let wert; try { wert = R.verworfenenWert(z, r[z.feld]); } catch (e) { toast('Der verworfene Wert ist nicht lesbar.', 'fehler'); return; }
+  if (['pruefung', 'einsatz'].includes(z.art) && r.status === 'abgeschlossen') {
+    if (r.protokoll_neu) { toast('Das Protokoll wird gerade neu erstellt – bitte einen Moment und dann noch einmal.', 'fehler'); return; }
+    if (!R.revErlaubt(r)) { toast('Das Protokoll lässt sich hier nicht bearbeiten (storniert, übernommen oder Tätigkeit „Revision“ nicht freigegeben).', 'fehler'); return; }
+    if (!await R.revBeginnen(z.art, r, { vorbelegt: { [z.feld]: wert }, hinweis: `Übernommen wird der verworfene Wert im Feld „${z.feld}“.`, bem: `Verworfenen Wert übernommen (${z.feld})` })) return;
+    await api('konflikte/' + z.id, { methode: 'POST' });
+    return;
+  }
   if (!await frage('Wert übernehmen', `Im Feld „${z.feld}“ den verworfenen Wert wiederherstellen?`, 'Übernehmen')) return;
-  speichere(z.art, z.datensatz, { [z.feld]: JSON.parse(z.verworfen) }); await api('konflikte/' + z.id, { methode: 'POST' }); toast('Übernommen.'); UI.neuZeichnen();
+  speichere(z.art, z.datensatz, { [z.feld]: wert }); await api('konflikte/' + z.id, { methode: 'POST' }); toast('Übernommen.'); UI.neuZeichnen();
 };
 
 function uebernahme(c) {
