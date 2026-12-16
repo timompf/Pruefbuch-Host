@@ -2,7 +2,8 @@
 
 abschluesse_zusammenfuehren(server, geraet) führt die Felder eines zweiten, offline erfolgten Abschlusses (geraet: gesendete Felder)
 mit der gültigen Fassung am Server (server: Datensatz d) zusammen. Ergebnis (felder, konflikte, zusammenfassung):
-- felder: die zu schreibenden Felder (nur Schlüssel des Geräts, dazu alle Meldegruppen m_* und der Vermerk „kette“, wenn Melder zusammengeführt wurden);
+- felder: die zu schreibenden Felder (nur Schlüssel des Geräts, dazu alle Meldegruppen m_* und der Vermerk „kette_vermerk“, wenn Melder zusammengeführt wurden);
+  „kette“ und „h“ bleiben je Quelle (Prüfkette nachvollziehbar); kette_vermerk = {server: Kette des Servers, geraet: Kette des Geräts, art: „zusammengeführt“};
 - konflikte: [(feld, verworfen, behalten)], je Melder-Nr. bzw. Schlüssel ein Eintrag {nr/schlüssel: wert};
 - zusammenfassung: Kurzfassung für rev_log.bem, z. B. „MG 3: 4 Melder vom zweiten Gerät; 2 abweichende Ergebnisse (siehe Konflikte)“.
 
@@ -20,6 +21,16 @@ VOM_GERAET = {"unterschriften", "plaus", "hinweise", "abgleich"}
 SPAETER = {"datum", "abgeschlossen"}
 NIE = {"protokoll"}
 KETTE = "zusammengeführt"
+
+
+def _text_liste(L):
+    """Einträge von tage/techniker als Text; Objekte, Listen, null und Wahrheitswerte entfallen (wie web/js/abschluss.js)"""
+    erg = []
+    for x in L if isinstance(L, list) else []:
+        if isinstance(x, bool) or not isinstance(x, (str, int, float)):
+            continue
+        erg.append(str(int(x)) if isinstance(x, float) and x.is_integer() else str(x))
+    return erg
 
 
 def _kanon(v):
@@ -91,7 +102,6 @@ def abschluesse_zusammenfuehren(server, geraet):
     server = copy.deepcopy(server or {})
     geraet = copy.deepcopy(geraet or {})
     felder, konflikte, neu_je_mg = {}, [], {}
-    beide_melder = False
     for k in sorted(geraet, key=_natuerlich):
         gw, sw = geraet[k], server.get(k)
         if k in NIE:
@@ -99,8 +109,6 @@ def abschluesse_zusammenfuehren(server, geraet):
         if _mg_feld(k) and isinstance(gw, dict):
             if isinstance(sw, dict):
                 felder[k], neu = _je_nr(k, sw, gw, konflikte)
-                if k.startswith("m_") and sw and gw:
-                    beide_melder = True
             else:
                 felder[k], neu = gw, sorted(gw, key=_natuerlich)
             if k.startswith("m_") and neu:
@@ -108,7 +116,7 @@ def abschluesse_zusammenfuehren(server, geraet):
         elif (k in JE_SCHLUESSEL or k.startswith("i_")) and isinstance(gw, dict):
             felder[k] = _je_schluessel(k, sw, gw, konflikte) if isinstance(sw, dict) else gw
         elif k in ("tage", "techniker") and isinstance(gw, list):
-            felder[k] = sorted(set(gw) | set(sw if isinstance(sw, list) else []))
+            felder[k] = sorted(set(_text_liste(gw)) | set(_text_liste(sw)))
         elif k == "neueMaengel" and isinstance(gw, list):
             ids = lambda x: x.get("id") if isinstance(x, dict) else x
             erg = list(sw) if isinstance(sw, list) else []
@@ -136,8 +144,10 @@ def abschluesse_zusammenfuehren(server, geraet):
                         alle.append((str(e.get("ts") or ""), _natuerlich(k[2:]), _natuerlich(nr), k, nr))
         for i, (_, _, _, k, nr) in enumerate(sorted(alle)):
             felder[k][nr]["pos"] = i + 1
-        if beide_melder:
-            felder["kette"] = KETTE
+        # Vermerk, sobald beide Seiten Melder haben (auch in verschiedenen Meldegruppen); kette selbst bleibt unverändert
+        hat = lambda d: any(k.startswith("m_") and isinstance(v, dict) and v for k, v in d.items())
+        if hat(server) and hat(geraet):
+            felder["kette_vermerk"] = {"server": str(server.get("kette") or ""), "geraet": str(geraet.get("kette") or ""), "art": KETTE}
     teile = [f"MG {mg}: {n} Melder vom zweiten Gerät" for mg, n in sorted(neu_je_mg.items(), key=lambda x: _natuerlich(x[0]))]
     if konflikte:
         teile.append(f"1 abweichendes Ergebnis (siehe Konflikte)" if len(konflikte) == 1 else f"{len(konflikte)} abweichende Ergebnisse (siehe Konflikte)")

@@ -1,5 +1,6 @@
 // BMA Servicebuch – zweiter Abschluss derselben Prüfung wird Revision (P4, Entscheidung B2; Festlegungen 2–4 vom 15.12.2026). Rein, ohne Imports.
 // abschluesseZusammenfuehren(server, geraet) → { felder, konflikte: [{ feld, verworfen, behalten }], zusammenfassung }.
+// „kette“ und „h“ bleiben je Quelle (Prüfkette nachvollziehbar); der Vermerk steht in kette_vermerk = { server, geraet, art: 'zusammengeführt' }.
 // Dieselben Regeln wie lib/revision2.py (Server); beide werden gegen tests/beispieldaten/abschluesse_faelle.json geprüft
 // (tests/abschluss_test.mjs, tests/revision2_test.py). Eine Änderung hier gehört immer auch dort hin.
 
@@ -19,6 +20,8 @@ const istObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
 const nat = s => { s = String(s); return /^[0-9]+$/.test(s) ? s.padStart(12, '0') : s; };
 const vgl = (a, b) => a < b ? -1 : a > b ? 1 : 0;
 const natSort = L => [...L].sort((a, b) => vgl(nat(a), nat(b)));
+/** Einträge von tage/techniker als Text; Objekte, Listen, null und Wahrheitswerte entfallen (wie _text_liste in lib/revision2.py) */
+const textListe = L => (Array.isArray(L) ? L : []).filter(x => typeof x === 'string' || (typeof x === 'number' && Number.isFinite(x))).map(String);
 const istMangel = v => { const w = istObj(v) ? v.e : v; return typeof w === 'string' && MANGELSTATUS.includes(w); };
 
 /** Melder-Ergebnisse (m_<mg>, u_<mg>) je Nr.: spätere Zeit (ts) gewinnt, bei gleicher Zeit das Gerät */
@@ -49,17 +52,16 @@ function jeSchluessel(feld, s, g, K) {
 
 export function abschluesseZusammenfuehren(server, geraet) {
   const S = kopie(server || {}), G = kopie(geraet || {}), felder = {}, konflikte = [], neuJeMg = {};
-  let beideMelder = false;
   for (const k of natSort(Object.keys(G))) {
     const gw = G[k], sw = S[k];
     if (NIE.has(k)) continue;
     if (/^[mu]_./.test(k) && istObj(gw)) {
       let neu;
-      if (istObj(sw)) { [felder[k], neu] = jeNr(k, sw, gw, konflikte); if (k.startsWith('m_') && Object.keys(sw).length && Object.keys(gw).length) beideMelder = true; }
+      if (istObj(sw)) [felder[k], neu] = jeNr(k, sw, gw, konflikte);
       else { felder[k] = gw; neu = natSort(Object.keys(gw)); }
       if (k.startsWith('m_') && neu.length) neuJeMg[k.slice(2)] = neu.length;
     } else if ((JE_SCHLUESSEL.has(k) || k.startsWith('i_')) && istObj(gw)) felder[k] = istObj(sw) ? jeSchluessel(k, sw, gw, konflikte) : gw;
-    else if ((k === 'tage' || k === 'techniker') && Array.isArray(gw)) felder[k] = [...new Set([...gw, ...(Array.isArray(sw) ? sw : [])])].sort(vgl);
+    else if ((k === 'tage' || k === 'techniker') && Array.isArray(gw)) felder[k] = [...new Set([...textListe(gw), ...textListe(sw)])].sort(vgl);
     else if (k === 'neueMaengel' && Array.isArray(gw)) {
       const id = x => json(istObj(x) ? x.id : x), erg = Array.isArray(sw) ? [...sw] : [], da = new Set(erg.map(id));
       for (const x of gw) if (!da.has(id(x))) { erg.push(x); da.add(id(x)); }
@@ -77,7 +79,9 @@ export function abschluesseZusammenfuehren(server, geraet) {
     }
     alle.sort((a, b) => vgl(a[0], b[0]) || vgl(a[1], b[1]) || vgl(a[2], b[2]) || vgl(a[3], b[3]) || vgl(a[4], b[4]));
     alle.forEach(([, , , k, nr], i) => { felder[k][nr].pos = i + 1; });
-    if (beideMelder) felder.kette = KETTE_ZUSAMMEN;
+    // Vermerk, sobald beide Seiten Melder haben (auch in verschiedenen Meldegruppen); kette selbst bleibt unverändert
+    const hat = d => Object.entries(d).some(([k, v]) => k.startsWith('m_') && istObj(v) && Object.keys(v).length);
+    if (hat(S) && hat(G)) felder.kette_vermerk = { server: String(S.kette || ''), geraet: String(G.kette || ''), art: KETTE_ZUSAMMEN };
   }
   const teile = natSort(Object.keys(neuJeMg)).map(mg => `MG ${mg}: ${neuJeMg[mg]} Melder vom zweiten Gerät`);
   if (konflikte.length) teile.push(konflikte.length === 1 ? '1 abweichendes Ergebnis (siehe Konflikte)' : `${konflikte.length} abweichende Ergebnisse (siehe Konflikte)`);

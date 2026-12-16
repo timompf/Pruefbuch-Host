@@ -1,139 +1,1004 @@
 {
-  "_hinweis": "Erfundene Fälle für die Zusammenführung zweier Abschlüsse derselben Prüfung (P4.1, Entscheidung B2). Geprüft von tests/revision2_test.py (lib/revision2.py) und tests/abschluss_test.mjs (web/js/abschluss.js). felder: erwartete Ausschnitte (Schlüssel und Wert gleich); fehlt: Schlüssel, die nicht im Ergebnis stehen dürfen; konflikte: vollständige Liste in fester Reihenfolge (Felder sortiert, darin Nr./Schlüssel natürlich sortiert).",
-  "faelle": [
-    {
-      "name": "Melder disjunkt: MG 3, 4 Melder nur am Gerät",
-      "server": {"status": "abgeschlossen", "kette": "h2",
-        "m_3": {"1": {"e": "ok", "ts": "2026-12-15T08:00:00", "pos": 1, "h": "h1"}, "2": {"e": "ok", "ts": "2026-12-15T08:01:00", "pos": 2, "h": "h2"}}},
-      "geraet": {"status": "abgeschlossen", "kette": "g4",
-        "m_3": {"3": {"e": "ok", "ts": "2026-12-15T09:00:00", "pos": 1, "h": "g1"}, "4": {"e": "ok", "ts": "2026-12-15T09:01:00", "pos": 2, "h": "g2"},
-                "5": {"e": "mangel", "ts": "2026-12-15T09:02:00", "pos": 3, "h": "g3", "bem": "verschmutzt"}, "6": {"e": "ok", "ts": "2026-12-15T07:59:00", "pos": 4, "h": "g4"}}},
-      "erwartet": {
-        "felder": {
-          "m_3": {"1": {"e": "ok", "ts": "2026-12-15T08:00:00", "pos": 2, "h": "h1"}, "2": {"e": "ok", "ts": "2026-12-15T08:01:00", "pos": 3, "h": "h2"},
-                  "3": {"e": "ok", "ts": "2026-12-15T09:00:00", "pos": 4, "h": "g1"}, "4": {"e": "ok", "ts": "2026-12-15T09:01:00", "pos": 5, "h": "g2"},
-                  "5": {"e": "mangel", "ts": "2026-12-15T09:02:00", "pos": 6, "h": "g3", "bem": "verschmutzt"}, "6": {"e": "ok", "ts": "2026-12-15T07:59:00", "pos": 1, "h": "g4"}},
-          "kette": "zusammengeführt", "status": "abgeschlossen"},
-        "fehlt": [],
-        "konflikte": [],
-        "zusammenfassung": "MG 3: 4 Melder vom zweiten Gerät"
-      }
-    },
-    {
-      "name": "Gleicher Melder, Gerät später: Gerät gewinnt, Serverwert als Konflikt",
-      "server": {"m_7": {"1": {"e": "ok", "ts": "2026-12-15T08:00:00", "pos": 1, "h": "h1"}}},
-      "geraet": {"m_7": {"1": {"e": "mangel", "ts": "2026-12-15T10:00:00", "pos": 1, "h": "g1", "bem": "Sockel lose"}}},
-      "erwartet": {
-        "felder": {"m_7": {"1": {"e": "mangel", "ts": "2026-12-15T10:00:00", "pos": 1, "h": "g1", "bem": "Sockel lose"}}, "kette": "zusammengeführt"},
-        "fehlt": [],
-        "konflikte": [{"feld": "m_7", "verworfen": {"1": {"e": "ok", "ts": "2026-12-15T08:00:00", "pos": 1, "h": "h1"}}, "behalten": {"1": {"e": "mangel", "ts": "2026-12-15T10:00:00", "pos": 1, "h": "g1", "bem": "Sockel lose"}}}],
-        "zusammenfassung": "1 abweichendes Ergebnis (siehe Konflikte)"
-      }
-    },
-    {
-      "name": "Gleicher Melder, Server später: Server gewinnt, Gerätewert als Konflikt",
-      "server": {"m_7": {"1": {"e": "pnm", "ts": "2026-12-15T11:00:00", "pos": 1, "h": "h1", "bem": "nicht erreichbar"}}},
-      "geraet": {"m_7": {"1": {"e": "ok", "ts": "2026-12-15T10:00:00", "pos": 1, "h": "g1"}}},
-      "erwartet": {
-        "felder": {"m_7": {"1": {"e": "pnm", "ts": "2026-12-15T11:00:00", "pos": 1, "h": "h1", "bem": "nicht erreichbar"}}},
-        "fehlt": [],
-        "konflikte": [{"feld": "m_7", "verworfen": {"1": {"e": "ok", "ts": "2026-12-15T10:00:00", "pos": 1, "h": "g1"}}, "behalten": {"1": {"e": "pnm", "ts": "2026-12-15T11:00:00", "pos": 1, "h": "h1", "bem": "nicht erreichbar"}}}],
-        "zusammenfassung": "1 abweichendes Ergebnis (siehe Konflikte)"
-      }
-    },
-    {
-      "name": "Prüfpunkte: Mangelstatus vor „ok“, sonst Gerät; Schlüssel nur am Server bleiben",
-      "server": {"punkte": {"p1": {"e": "Defekt", "bem": "Summer leise"}, "p2": {"e": "ok"}, "p4": {"e": "ok"}, "p5": {"e": "Geprüft"}},
-                 "steuer": {"s1": {"e": "ok"}, "s2": {"e": "Eingeschränkt funktionsfähig"}}},
-      "geraet": {"punkte": {"p1": {"e": "ok"}, "p2": {"e": "Austausch erforderlich"}, "p3": {"e": "ok"}, "p5": {"e": "ok"}},
-                 "steuer": {"s1": {"e": "ok"}, "s2": {"e": "Defekt"}}},
-      "erwartet": {
-        "felder": {
-          "punkte": {"p1": {"e": "Defekt", "bem": "Summer leise"}, "p2": {"e": "Austausch erforderlich"}, "p3": {"e": "ok"}, "p4": {"e": "ok"}, "p5": {"e": "ok"}},
-          "steuer": {"s1": {"e": "ok"}, "s2": {"e": "Defekt"}}},
-        "fehlt": ["kette"],
-        "konflikte": [
-          {"feld": "punkte", "verworfen": {"p1": {"e": "ok"}}, "behalten": {"p1": {"e": "Defekt", "bem": "Summer leise"}}},
-          {"feld": "punkte", "verworfen": {"p2": {"e": "ok"}}, "behalten": {"p2": {"e": "Austausch erforderlich"}}},
-          {"feld": "punkte", "verworfen": {"p5": {"e": "Geprüft"}}, "behalten": {"p5": {"e": "ok"}}},
-          {"feld": "steuer", "verworfen": {"s2": {"e": "Eingeschränkt funktionsfähig"}}, "behalten": {"s2": {"e": "Defekt"}}}],
-        "zusammenfassung": "4 abweichende Ergebnisse (siehe Konflikte)"
-      }
-    },
-    {
-      "name": "IBN-Abschnitte, Netz, Bau, Geräte, Zusatz und Kopf je Schlüssel",
-      "server": {"i_s1": {"a": {"e": "ok"}, "b": {"e": "ok"}}, "netz": {"n1": {"ul": "27,1"}}, "bau": {"b1": {"e": "ok"}}, "geraete": {"g_1": {"e": "Defekt"}}, "zusatz": {"z1": "a"}, "ibk": {"k01": "Meier"}},
-      "geraet": {"i_s1": {"a": {"e": "ok"}, "c": {"e": "Defekt"}}, "netz": {"n2": {"ul": "27,3"}}, "bau": {"b1": {"e": "ok"}}, "geraete": {"g_1": {"e": "Geprüft"}}, "zusatz": {"z2": "b"}, "ibk": {"k02": "Halle 3"}},
-      "erwartet": {
-        "felder": {"i_s1": {"a": {"e": "ok"}, "b": {"e": "ok"}, "c": {"e": "Defekt"}}, "netz": {"n1": {"ul": "27,1"}, "n2": {"ul": "27,3"}}, "bau": {"b1": {"e": "ok"}},
-                   "geraete": {"g_1": {"e": "Defekt"}}, "zusatz": {"z1": "a", "z2": "b"}, "ibk": {"k01": "Meier", "k02": "Halle 3"}},
-        "fehlt": [],
-        "konflikte": [{"feld": "geraete", "verworfen": {"g_1": {"e": "Geprüft"}}, "behalten": {"g_1": {"e": "Defekt"}}}],
-        "zusammenfassung": "1 abweichendes Ergebnis (siehe Konflikte)"
-      }
-    },
-    {
-      "name": "Tage und Techniker vereinigt und sortiert",
-      "server": {"tage": ["2026-12-15"], "techniker": ["Meier"]},
-      "geraet": {"tage": ["2026-12-16", "2026-12-15", "2026-12-14"], "techniker": ["Schulz", "Meier"]},
-      "erwartet": {
-        "felder": {"tage": ["2026-12-14", "2026-12-15", "2026-12-16"], "techniker": ["Meier", "Schulz"]},
-        "fehlt": [],
-        "konflikte": [],
-        "zusammenfassung": "keine neuen Ergebnisse vom zweiten Gerät"
-      }
-    },
-    {
-      "name": "Protokoll am Gerät fehlt im Ergebnis; Unterschriften, Plausibilität vom Gerät; Datum spätere Zeit; Mängel vereinigt; Felder je Eintrag unverändert",
-      "server": {"protokoll": "<p>R01</p>", "datum": "2026-12-15", "abgeschlossen": "2026-12-15T12:00:00", "unterschriften": {"techniker": {"sid": "s1"}},
-                 "plaus": {"n": 1}, "hinweise": ["alt"], "abgleich": {"zahl": 1}, "neueMaengel": ["mA", "mB"], "no_n1": {"text": "Server", "ts": "1"}},
-      "geraet": {"protokoll": "<p>zweites Gerät</p>", "datum": "2026-12-14", "abgeschlossen": "2026-12-15T13:00:00", "unterschriften": {"techniker": {"sid": "s2"}},
-                 "plaus": {"n": 2}, "hinweise": ["neu"], "abgleich": {"zahl": 2}, "neueMaengel": ["mB", "mC"],
-                 "no_n1": {"text": "Gerät", "ts": "2"}, "vo_v1": {"x": 1}, "el_e1": {"y": 2}, "ez_steuer_s1": {"z": 3}},
-      "erwartet": {
-        "felder": {"datum": "2026-12-15", "abgeschlossen": "2026-12-15T13:00:00", "unterschriften": {"techniker": {"sid": "s2"}}, "plaus": {"n": 2}, "hinweise": ["neu"],
-                   "abgleich": {"zahl": 2}, "neueMaengel": ["mA", "mB", "mC"], "no_n1": {"text": "Gerät", "ts": "2"}, "vo_v1": {"x": 1}, "el_e1": {"y": 2}, "ez_steuer_s1": {"z": 3}},
-        "fehlt": ["protokoll", "kette"],
-        "konflikte": [],
-        "zusammenfassung": "keine neuen Ergebnisse vom zweiten Gerät"
-      }
-    },
-    {
-      "name": "Zusammen: MG 3 mit 4 neuen Meldern, 2 abweichende Melder, MG 5 nur am Server, unsichere Melder",
-      "server": {"kette": "h3",
-        "m_3": {"1": {"e": "ok", "ts": "2026-12-15T08:00:00", "pos": 1, "h": "h1"}, "2": {"e": "ok", "ts": "2026-12-15T08:05:00", "pos": 2, "h": "h2"}},
-        "m_5": {"1": {"e": "ok", "ts": "2026-12-15T08:10:00", "pos": 3, "h": "h3"}},
-        "u_3": {"1": true}},
-      "geraet": {"kette": "g6",
-        "m_3": {"1": {"e": "mangel", "ts": "2026-12-15T09:00:00", "pos": 1, "h": "g1"}, "2": {"e": "pnm", "ts": "2026-12-15T07:00:00", "pos": 2, "h": "g2"},
-                "3": {"e": "ok", "ts": "2026-12-15T09:01:00", "pos": 3, "h": "g3"}, "4": {"e": "ok", "ts": "2026-12-15T09:02:00", "pos": 4, "h": "g4"},
-                "10": {"e": "ok", "ts": "2026-12-15T09:03:00", "pos": 5, "h": "g5"}, "11": {"e": "ok", "ts": "2026-12-15T09:04:00", "pos": 6, "h": "g6"}},
-        "u_3": {"4": true}},
-      "erwartet": {
-        "felder": {
-          "m_3": {"1": {"e": "mangel", "ts": "2026-12-15T09:00:00", "pos": 3, "h": "g1"}, "2": {"e": "ok", "ts": "2026-12-15T08:05:00", "pos": 1, "h": "h2"},
-                  "3": {"e": "ok", "ts": "2026-12-15T09:01:00", "pos": 4, "h": "g3"}, "4": {"e": "ok", "ts": "2026-12-15T09:02:00", "pos": 5, "h": "g4"},
-                  "10": {"e": "ok", "ts": "2026-12-15T09:03:00", "pos": 6, "h": "g5"}, "11": {"e": "ok", "ts": "2026-12-15T09:04:00", "pos": 7, "h": "g6"}},
-          "m_5": {"1": {"e": "ok", "ts": "2026-12-15T08:10:00", "pos": 2, "h": "h3"}},
-          "u_3": {"1": true, "4": true},
-          "kette": "zusammengeführt"},
-        "fehlt": [],
-        "konflikte": [
-          {"feld": "m_3", "verworfen": {"1": {"e": "ok", "ts": "2026-12-15T08:00:00", "pos": 1, "h": "h1"}}, "behalten": {"1": {"e": "mangel", "ts": "2026-12-15T09:00:00", "pos": 1, "h": "g1"}}},
-          {"feld": "m_3", "verworfen": {"2": {"e": "pnm", "ts": "2026-12-15T07:00:00", "pos": 2, "h": "g2"}}, "behalten": {"2": {"e": "ok", "ts": "2026-12-15T08:05:00", "pos": 2, "h": "h2"}}}],
-        "zusammenfassung": "MG 3: 4 Melder vom zweiten Gerät; 2 abweichende Ergebnisse (siehe Konflikte)"
-      }
-    },
-    {
-      "name": "Zwei Meldegruppen neu, natürlich sortiert; leere Seite am Server",
-      "server": {},
-      "geraet": {"m_12": {"1": {"e": "ok", "ts": "2026-12-15T09:00:00", "pos": 1, "h": "g1"}}, "m_2": {"1": {"e": "ok", "ts": "2026-12-15T09:01:00", "pos": 2, "h": "g2"}, "2": {"e": "ok", "ts": "2026-12-15T09:02:00", "pos": 3, "h": "g3"}}},
-      "erwartet": {
-        "felder": {"m_12": {"1": {"e": "ok", "ts": "2026-12-15T09:00:00", "pos": 1, "h": "g1"}}, "m_2": {"1": {"e": "ok", "ts": "2026-12-15T09:01:00", "pos": 2, "h": "g2"}, "2": {"e": "ok", "ts": "2026-12-15T09:02:00", "pos": 3, "h": "g3"}}},
-        "fehlt": ["kette"],
-        "konflikte": [],
-        "zusammenfassung": "MG 2: 2 Melder vom zweiten Gerät; MG 12: 1 Melder vom zweiten Gerät"
-      }
+ "_hinweis": "Erfundene Fälle für die Zusammenführung zweier Abschlüsse derselben Prüfung (P4.1, Entscheidung B2). Geprüft von tests/revision2_test.py (lib/revision2.py) und tests/abschluss_test.mjs (web/js/abschluss.js). felder: erwartete Ausschnitte (Schlüssel und Wert gleich); fehlt: Schlüssel, die nicht im Ergebnis stehen dürfen; konflikte: vollständige Liste in fester Reihenfolge (Felder sortiert, darin Nr./Schlüssel natürlich sortiert). kette bleibt je Quelle (Gerätewert wie jedes übrige Feld); der Vermerk der Zusammenführung steht in kette_vermerk {server, geraet, art} mit beiden vollständigen Kettenwerten, sobald der Server irgendeinen Melder (m_*) hat und das Gerät irgendeinen sendet.",
+ "faelle": [
+  {
+   "name": "Melder disjunkt: MG 3, 4 Melder nur am Gerät",
+   "server": {
+    "status": "abgeschlossen",
+    "kette": "h2",
+    "m_3": {
+     "1": {
+      "e": "ok",
+      "ts": "2026-12-15T08:00:00",
+      "pos": 1,
+      "h": "h1"
+     },
+     "2": {
+      "e": "ok",
+      "ts": "2026-12-15T08:01:00",
+      "pos": 2,
+      "h": "h2"
+     }
     }
-  ]
+   },
+   "geraet": {
+    "status": "abgeschlossen",
+    "kette": "g4",
+    "m_3": {
+     "3": {
+      "e": "ok",
+      "ts": "2026-12-15T09:00:00",
+      "pos": 1,
+      "h": "g1"
+     },
+     "4": {
+      "e": "ok",
+      "ts": "2026-12-15T09:01:00",
+      "pos": 2,
+      "h": "g2"
+     },
+     "5": {
+      "e": "mangel",
+      "ts": "2026-12-15T09:02:00",
+      "pos": 3,
+      "h": "g3",
+      "bem": "verschmutzt"
+     },
+     "6": {
+      "e": "ok",
+      "ts": "2026-12-15T07:59:00",
+      "pos": 4,
+      "h": "g4"
+     }
+    }
+   },
+   "erwartet": {
+    "felder": {
+     "m_3": {
+      "1": {
+       "e": "ok",
+       "ts": "2026-12-15T08:00:00",
+       "pos": 2,
+       "h": "h1"
+      },
+      "2": {
+       "e": "ok",
+       "ts": "2026-12-15T08:01:00",
+       "pos": 3,
+       "h": "h2"
+      },
+      "3": {
+       "e": "ok",
+       "ts": "2026-12-15T09:00:00",
+       "pos": 4,
+       "h": "g1"
+      },
+      "4": {
+       "e": "ok",
+       "ts": "2026-12-15T09:01:00",
+       "pos": 5,
+       "h": "g2"
+      },
+      "5": {
+       "e": "mangel",
+       "ts": "2026-12-15T09:02:00",
+       "pos": 6,
+       "h": "g3",
+       "bem": "verschmutzt"
+      },
+      "6": {
+       "e": "ok",
+       "ts": "2026-12-15T07:59:00",
+       "pos": 1,
+       "h": "g4"
+      }
+     },
+     "kette": "g4",
+     "status": "abgeschlossen",
+     "kette_vermerk": {
+      "server": "h2",
+      "geraet": "g4",
+      "art": "zusammengeführt"
+     }
+    },
+    "fehlt": [],
+    "konflikte": [],
+    "zusammenfassung": "MG 3: 4 Melder vom zweiten Gerät"
+   }
+  },
+  {
+   "name": "Gleicher Melder, Gerät später: Gerät gewinnt, Serverwert als Konflikt",
+   "server": {
+    "m_7": {
+     "1": {
+      "e": "ok",
+      "ts": "2026-12-15T08:00:00",
+      "pos": 1,
+      "h": "h1"
+     }
+    }
+   },
+   "geraet": {
+    "m_7": {
+     "1": {
+      "e": "mangel",
+      "ts": "2026-12-15T10:00:00",
+      "pos": 1,
+      "h": "g1",
+      "bem": "Sockel lose"
+     }
+    }
+   },
+   "erwartet": {
+    "felder": {
+     "m_7": {
+      "1": {
+       "e": "mangel",
+       "ts": "2026-12-15T10:00:00",
+       "pos": 1,
+       "h": "g1",
+       "bem": "Sockel lose"
+      }
+     },
+     "kette_vermerk": {
+      "server": "",
+      "geraet": "",
+      "art": "zusammengeführt"
+     }
+    },
+    "fehlt": [
+     "kette"
+    ],
+    "konflikte": [
+     {
+      "feld": "m_7",
+      "verworfen": {
+       "1": {
+        "e": "ok",
+        "ts": "2026-12-15T08:00:00",
+        "pos": 1,
+        "h": "h1"
+       }
+      },
+      "behalten": {
+       "1": {
+        "e": "mangel",
+        "ts": "2026-12-15T10:00:00",
+        "pos": 1,
+        "h": "g1",
+        "bem": "Sockel lose"
+       }
+      }
+     }
+    ],
+    "zusammenfassung": "1 abweichendes Ergebnis (siehe Konflikte)"
+   }
+  },
+  {
+   "name": "Gleicher Melder, Server später: Server gewinnt, Gerätewert als Konflikt",
+   "server": {
+    "m_7": {
+     "1": {
+      "e": "pnm",
+      "ts": "2026-12-15T11:00:00",
+      "pos": 1,
+      "h": "h1",
+      "bem": "nicht erreichbar"
+     }
+    }
+   },
+   "geraet": {
+    "m_7": {
+     "1": {
+      "e": "ok",
+      "ts": "2026-12-15T10:00:00",
+      "pos": 1,
+      "h": "g1"
+     }
+    }
+   },
+   "erwartet": {
+    "felder": {
+     "m_7": {
+      "1": {
+       "e": "pnm",
+       "ts": "2026-12-15T11:00:00",
+       "pos": 1,
+       "h": "h1",
+       "bem": "nicht erreichbar"
+      }
+     },
+     "kette_vermerk": {
+      "server": "",
+      "geraet": "",
+      "art": "zusammengeführt"
+     }
+    },
+    "fehlt": [],
+    "konflikte": [
+     {
+      "feld": "m_7",
+      "verworfen": {
+       "1": {
+        "e": "ok",
+        "ts": "2026-12-15T10:00:00",
+        "pos": 1,
+        "h": "g1"
+       }
+      },
+      "behalten": {
+       "1": {
+        "e": "pnm",
+        "ts": "2026-12-15T11:00:00",
+        "pos": 1,
+        "h": "h1",
+        "bem": "nicht erreichbar"
+       }
+      }
+     }
+    ],
+    "zusammenfassung": "1 abweichendes Ergebnis (siehe Konflikte)"
+   }
+  },
+  {
+   "name": "Prüfpunkte: Mangelstatus vor „ok“, sonst Gerät; Schlüssel nur am Server bleiben",
+   "server": {
+    "punkte": {
+     "p1": {
+      "e": "Defekt",
+      "bem": "Summer leise"
+     },
+     "p2": {
+      "e": "ok"
+     },
+     "p4": {
+      "e": "ok"
+     },
+     "p5": {
+      "e": "Geprüft"
+     }
+    },
+    "steuer": {
+     "s1": {
+      "e": "ok"
+     },
+     "s2": {
+      "e": "Eingeschränkt funktionsfähig"
+     }
+    }
+   },
+   "geraet": {
+    "punkte": {
+     "p1": {
+      "e": "ok"
+     },
+     "p2": {
+      "e": "Austausch erforderlich"
+     },
+     "p3": {
+      "e": "ok"
+     },
+     "p5": {
+      "e": "ok"
+     }
+    },
+    "steuer": {
+     "s1": {
+      "e": "ok"
+     },
+     "s2": {
+      "e": "Defekt"
+     }
+    }
+   },
+   "erwartet": {
+    "felder": {
+     "punkte": {
+      "p1": {
+       "e": "Defekt",
+       "bem": "Summer leise"
+      },
+      "p2": {
+       "e": "Austausch erforderlich"
+      },
+      "p3": {
+       "e": "ok"
+      },
+      "p4": {
+       "e": "ok"
+      },
+      "p5": {
+       "e": "ok"
+      }
+     },
+     "steuer": {
+      "s1": {
+       "e": "ok"
+      },
+      "s2": {
+       "e": "Defekt"
+      }
+     }
+    },
+    "fehlt": [
+     "kette",
+     "kette_vermerk"
+    ],
+    "konflikte": [
+     {
+      "feld": "punkte",
+      "verworfen": {
+       "p1": {
+        "e": "ok"
+       }
+      },
+      "behalten": {
+       "p1": {
+        "e": "Defekt",
+        "bem": "Summer leise"
+       }
+      }
+     },
+     {
+      "feld": "punkte",
+      "verworfen": {
+       "p2": {
+        "e": "ok"
+       }
+      },
+      "behalten": {
+       "p2": {
+        "e": "Austausch erforderlich"
+       }
+      }
+     },
+     {
+      "feld": "punkte",
+      "verworfen": {
+       "p5": {
+        "e": "Geprüft"
+       }
+      },
+      "behalten": {
+       "p5": {
+        "e": "ok"
+       }
+      }
+     },
+     {
+      "feld": "steuer",
+      "verworfen": {
+       "s2": {
+        "e": "Eingeschränkt funktionsfähig"
+       }
+      },
+      "behalten": {
+       "s2": {
+        "e": "Defekt"
+       }
+      }
+     }
+    ],
+    "zusammenfassung": "4 abweichende Ergebnisse (siehe Konflikte)"
+   }
+  },
+  {
+   "name": "IBN-Abschnitte, Netz, Bau, Geräte, Zusatz und Kopf je Schlüssel",
+   "server": {
+    "i_s1": {
+     "a": {
+      "e": "ok"
+     },
+     "b": {
+      "e": "ok"
+     }
+    },
+    "netz": {
+     "n1": {
+      "ul": "27,1"
+     }
+    },
+    "bau": {
+     "b1": {
+      "e": "ok"
+     }
+    },
+    "geraete": {
+     "g_1": {
+      "e": "Defekt"
+     }
+    },
+    "zusatz": {
+     "z1": "a"
+    },
+    "ibk": {
+     "k01": "Meier"
+    }
+   },
+   "geraet": {
+    "i_s1": {
+     "a": {
+      "e": "ok"
+     },
+     "c": {
+      "e": "Defekt"
+     }
+    },
+    "netz": {
+     "n2": {
+      "ul": "27,3"
+     }
+    },
+    "bau": {
+     "b1": {
+      "e": "ok"
+     }
+    },
+    "geraete": {
+     "g_1": {
+      "e": "Geprüft"
+     }
+    },
+    "zusatz": {
+     "z2": "b"
+    },
+    "ibk": {
+     "k02": "Halle 3"
+    }
+   },
+   "erwartet": {
+    "felder": {
+     "i_s1": {
+      "a": {
+       "e": "ok"
+      },
+      "b": {
+       "e": "ok"
+      },
+      "c": {
+       "e": "Defekt"
+      }
+     },
+     "netz": {
+      "n1": {
+       "ul": "27,1"
+      },
+      "n2": {
+       "ul": "27,3"
+      }
+     },
+     "bau": {
+      "b1": {
+       "e": "ok"
+      }
+     },
+     "geraete": {
+      "g_1": {
+       "e": "Defekt"
+      }
+     },
+     "zusatz": {
+      "z1": "a",
+      "z2": "b"
+     },
+     "ibk": {
+      "k01": "Meier",
+      "k02": "Halle 3"
+     }
+    },
+    "fehlt": [],
+    "konflikte": [
+     {
+      "feld": "geraete",
+      "verworfen": {
+       "g_1": {
+        "e": "Geprüft"
+       }
+      },
+      "behalten": {
+       "g_1": {
+        "e": "Defekt"
+       }
+      }
+     }
+    ],
+    "zusammenfassung": "1 abweichendes Ergebnis (siehe Konflikte)"
+   }
+  },
+  {
+   "name": "Tage und Techniker vereinigt und sortiert",
+   "server": {
+    "tage": [
+     "2026-12-15"
+    ],
+    "techniker": [
+     "Meier"
+    ]
+   },
+   "geraet": {
+    "tage": [
+     "2026-12-16",
+     "2026-12-15",
+     "2026-12-14"
+    ],
+    "techniker": [
+     "Schulz",
+     "Meier"
+    ]
+   },
+   "erwartet": {
+    "felder": {
+     "tage": [
+      "2026-12-14",
+      "2026-12-15",
+      "2026-12-16"
+     ],
+     "techniker": [
+      "Meier",
+      "Schulz"
+     ]
+    },
+    "fehlt": [],
+    "konflikte": [],
+    "zusammenfassung": "keine neuen Ergebnisse vom zweiten Gerät"
+   }
+  },
+  {
+   "name": "Protokoll am Gerät fehlt im Ergebnis; Unterschriften, Plausibilität vom Gerät; Datum spätere Zeit; Mängel vereinigt; Felder je Eintrag unverändert",
+   "server": {
+    "protokoll": "<p>R01</p>",
+    "datum": "2026-12-15",
+    "abgeschlossen": "2026-12-15T12:00:00",
+    "unterschriften": {
+     "techniker": {
+      "sid": "s1"
+     }
+    },
+    "plaus": {
+     "n": 1
+    },
+    "hinweise": [
+     "alt"
+    ],
+    "abgleich": {
+     "zahl": 1
+    },
+    "neueMaengel": [
+     "mA",
+     "mB"
+    ],
+    "no_n1": {
+     "text": "Server",
+     "ts": "1"
+    }
+   },
+   "geraet": {
+    "protokoll": "<p>zweites Gerät</p>",
+    "datum": "2026-12-14",
+    "abgeschlossen": "2026-12-15T13:00:00",
+    "unterschriften": {
+     "techniker": {
+      "sid": "s2"
+     }
+    },
+    "plaus": {
+     "n": 2
+    },
+    "hinweise": [
+     "neu"
+    ],
+    "abgleich": {
+     "zahl": 2
+    },
+    "neueMaengel": [
+     "mB",
+     "mC"
+    ],
+    "no_n1": {
+     "text": "Gerät",
+     "ts": "2"
+    },
+    "vo_v1": {
+     "x": 1
+    },
+    "el_e1": {
+     "y": 2
+    },
+    "ez_steuer_s1": {
+     "z": 3
+    }
+   },
+   "erwartet": {
+    "felder": {
+     "datum": "2026-12-15",
+     "abgeschlossen": "2026-12-15T13:00:00",
+     "unterschriften": {
+      "techniker": {
+       "sid": "s2"
+      }
+     },
+     "plaus": {
+      "n": 2
+     },
+     "hinweise": [
+      "neu"
+     ],
+     "abgleich": {
+      "zahl": 2
+     },
+     "neueMaengel": [
+      "mA",
+      "mB",
+      "mC"
+     ],
+     "no_n1": {
+      "text": "Gerät",
+      "ts": "2"
+     },
+     "vo_v1": {
+      "x": 1
+     },
+     "el_e1": {
+      "y": 2
+     },
+     "ez_steuer_s1": {
+      "z": 3
+     }
+    },
+    "fehlt": [
+     "protokoll",
+     "kette",
+     "kette_vermerk"
+    ],
+    "konflikte": [],
+    "zusammenfassung": "keine neuen Ergebnisse vom zweiten Gerät"
+   }
+  },
+  {
+   "name": "Zusammen: MG 3 mit 4 neuen Meldern, 2 abweichende Melder, MG 5 nur am Server, unsichere Melder",
+   "server": {
+    "kette": "h3",
+    "m_3": {
+     "1": {
+      "e": "ok",
+      "ts": "2026-12-15T08:00:00",
+      "pos": 1,
+      "h": "h1"
+     },
+     "2": {
+      "e": "ok",
+      "ts": "2026-12-15T08:05:00",
+      "pos": 2,
+      "h": "h2"
+     }
+    },
+    "m_5": {
+     "1": {
+      "e": "ok",
+      "ts": "2026-12-15T08:10:00",
+      "pos": 3,
+      "h": "h3"
+     }
+    },
+    "u_3": {
+     "1": true
+    }
+   },
+   "geraet": {
+    "kette": "g6",
+    "m_3": {
+     "1": {
+      "e": "mangel",
+      "ts": "2026-12-15T09:00:00",
+      "pos": 1,
+      "h": "g1"
+     },
+     "2": {
+      "e": "pnm",
+      "ts": "2026-12-15T07:00:00",
+      "pos": 2,
+      "h": "g2"
+     },
+     "3": {
+      "e": "ok",
+      "ts": "2026-12-15T09:01:00",
+      "pos": 3,
+      "h": "g3"
+     },
+     "4": {
+      "e": "ok",
+      "ts": "2026-12-15T09:02:00",
+      "pos": 4,
+      "h": "g4"
+     },
+     "10": {
+      "e": "ok",
+      "ts": "2026-12-15T09:03:00",
+      "pos": 5,
+      "h": "g5"
+     },
+     "11": {
+      "e": "ok",
+      "ts": "2026-12-15T09:04:00",
+      "pos": 6,
+      "h": "g6"
+     }
+    },
+    "u_3": {
+     "4": true
+    }
+   },
+   "erwartet": {
+    "felder": {
+     "m_3": {
+      "1": {
+       "e": "mangel",
+       "ts": "2026-12-15T09:00:00",
+       "pos": 3,
+       "h": "g1"
+      },
+      "2": {
+       "e": "ok",
+       "ts": "2026-12-15T08:05:00",
+       "pos": 1,
+       "h": "h2"
+      },
+      "3": {
+       "e": "ok",
+       "ts": "2026-12-15T09:01:00",
+       "pos": 4,
+       "h": "g3"
+      },
+      "4": {
+       "e": "ok",
+       "ts": "2026-12-15T09:02:00",
+       "pos": 5,
+       "h": "g4"
+      },
+      "10": {
+       "e": "ok",
+       "ts": "2026-12-15T09:03:00",
+       "pos": 6,
+       "h": "g5"
+      },
+      "11": {
+       "e": "ok",
+       "ts": "2026-12-15T09:04:00",
+       "pos": 7,
+       "h": "g6"
+      }
+     },
+     "m_5": {
+      "1": {
+       "e": "ok",
+       "ts": "2026-12-15T08:10:00",
+       "pos": 2,
+       "h": "h3"
+      }
+     },
+     "u_3": {
+      "1": true,
+      "4": true
+     },
+     "kette": "g6",
+     "kette_vermerk": {
+      "server": "h3",
+      "geraet": "g6",
+      "art": "zusammengeführt"
+     }
+    },
+    "fehlt": [],
+    "konflikte": [
+     {
+      "feld": "m_3",
+      "verworfen": {
+       "1": {
+        "e": "ok",
+        "ts": "2026-12-15T08:00:00",
+        "pos": 1,
+        "h": "h1"
+       }
+      },
+      "behalten": {
+       "1": {
+        "e": "mangel",
+        "ts": "2026-12-15T09:00:00",
+        "pos": 1,
+        "h": "g1"
+       }
+      }
+     },
+     {
+      "feld": "m_3",
+      "verworfen": {
+       "2": {
+        "e": "pnm",
+        "ts": "2026-12-15T07:00:00",
+        "pos": 2,
+        "h": "g2"
+       }
+      },
+      "behalten": {
+       "2": {
+        "e": "ok",
+        "ts": "2026-12-15T08:05:00",
+        "pos": 2,
+        "h": "h2"
+       }
+      }
+     }
+    ],
+    "zusammenfassung": "MG 3: 4 Melder vom zweiten Gerät; 2 abweichende Ergebnisse (siehe Konflikte)"
+   }
+  },
+  {
+   "name": "Zwei Meldegruppen neu, natürlich sortiert; leere Seite am Server",
+   "server": {},
+   "geraet": {
+    "m_12": {
+     "1": {
+      "e": "ok",
+      "ts": "2026-12-15T09:00:00",
+      "pos": 1,
+      "h": "g1"
+     }
+    },
+    "m_2": {
+     "1": {
+      "e": "ok",
+      "ts": "2026-12-15T09:01:00",
+      "pos": 2,
+      "h": "g2"
+     },
+     "2": {
+      "e": "ok",
+      "ts": "2026-12-15T09:02:00",
+      "pos": 3,
+      "h": "g3"
+     }
+    }
+   },
+   "erwartet": {
+    "felder": {
+     "m_12": {
+      "1": {
+       "e": "ok",
+       "ts": "2026-12-15T09:00:00",
+       "pos": 1,
+       "h": "g1"
+      }
+     },
+     "m_2": {
+      "1": {
+       "e": "ok",
+       "ts": "2026-12-15T09:01:00",
+       "pos": 2,
+       "h": "g2"
+      },
+      "2": {
+       "e": "ok",
+       "ts": "2026-12-15T09:02:00",
+       "pos": 3,
+       "h": "g3"
+      }
+     }
+    },
+    "fehlt": [
+     "kette",
+     "kette_vermerk"
+    ],
+    "konflikte": [],
+    "zusammenfassung": "MG 2: 2 Melder vom zweiten Gerät; MG 12: 1 Melder vom zweiten Gerät"
+   }
+  },
+  {
+   "name": "Verschiedene Meldegruppen: Server nur MG 5, Gerät nur MG 3 – Vermerk trotzdem",
+   "server": {
+    "kette": "h1",
+    "m_5": {
+     "1": {
+      "e": "ok",
+      "ts": "2026-12-15T08:00:00",
+      "pos": 1,
+      "h": "h1"
+     }
+    }
+   },
+   "geraet": {
+    "kette": "g2",
+    "m_3": {
+     "1": {
+      "e": "ok",
+      "ts": "2026-12-15T07:00:00",
+      "pos": 1,
+      "h": "g1"
+     },
+     "2": {
+      "e": "ok",
+      "ts": "2026-12-15T09:00:00",
+      "pos": 2,
+      "h": "g2"
+     }
+    }
+   },
+   "erwartet": {
+    "felder": {
+     "m_3": {
+      "1": {
+       "e": "ok",
+       "ts": "2026-12-15T07:00:00",
+       "pos": 1,
+       "h": "g1"
+      },
+      "2": {
+       "e": "ok",
+       "ts": "2026-12-15T09:00:00",
+       "pos": 3,
+       "h": "g2"
+      }
+     },
+     "m_5": {
+      "1": {
+       "e": "ok",
+       "ts": "2026-12-15T08:00:00",
+       "pos": 2,
+       "h": "h1"
+      }
+     },
+     "kette": "g2",
+     "kette_vermerk": {
+      "server": "h1",
+      "geraet": "g2",
+      "art": "zusammengeführt"
+     }
+    },
+    "fehlt": [],
+    "konflikte": [],
+    "zusammenfassung": "MG 3: 2 Melder vom zweiten Gerät"
+   }
+  },
+  {
+   "name": "Tage und Techniker robust: Zahlen als Text, Objekte, Listen, null und Wahrheitswerte entfallen",
+   "server": {
+    "tage": [
+     "2026-12-15",
+     {
+      "x": 1
+     },
+     null
+    ],
+    "techniker": "Meier"
+   },
+   "geraet": {
+    "tage": [
+     "2026-12-14",
+     [
+      "a"
+     ],
+     true,
+     "2026-12-15"
+    ],
+    "techniker": [
+     "Schulz",
+     7,
+     "7"
+    ]
+   },
+   "erwartet": {
+    "felder": {
+     "tage": [
+      "2026-12-14",
+      "2026-12-15"
+     ],
+     "techniker": [
+      "7",
+      "Schulz"
+     ]
+    },
+    "fehlt": [],
+    "konflikte": [],
+    "zusammenfassung": "keine neuen Ergebnisse vom zweiten Gerät"
+   }
+  }
+ ]
 }
