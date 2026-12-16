@@ -11,7 +11,24 @@ try:
         b, pg = browser(U, p)
         pg.goto(U.host + "/#/anlage/a1/plaene"); pg.click('[data-a="plNeu"]'); pg.fill("dialog[open] #pl-name", "Grundriss"); pg.set_input_files("dialog[open] #pl-datei", os.path.join(HIER, "beispieldaten", "plan_bild.png")); ok(pg)
         pg.wait_for_selector("[data-plan]")
-        pg.goto(U.host + "/#/anlage/a1"); pid = ibn_starten(pg)
+        # Marker-Messwerte ohne laufende IBN werden beim Start in die Messliste übernommen (Liste 15.12.2026, P1.7)
+        plan = liste(pg, "plan")[0]["id"]; basis = {"plan": plan, "anlage": "a1", "seite": 1, "ebene": "messpunkt", "art": "messpunkt", "mart": "schall", "x": 0.2, "y": 0.5}
+        speichere(pg, "marker", None, {**basis, "nr": "7", "ort": "Treppenhaus", "ruhe": "45", "alarm": "72", "schlaf": False})
+        speichere(pg, "marker", None, {**basis, "nr": "8", "x": 0.3})   # ohne Werte: wird nicht übernommen
+        pg.goto(U.host + "/#/anlage/a1")
+        for _ in range(100):
+            if pg.evaluate("async () => !!(await import('./js/speicher.js')).hol('a1')"): break
+            pg.wait_for_timeout(100)
+        pg.evaluate("async () => { (await import('./js/ibn.js')).ibnStarten('a1'); }"); pg.wait_for_selector("dialog[open]"); ok(pg)
+        pg.wait_for_selector("dialog[open]:has-text('Messpunkte mit Werten von den Plänen')")
+        L.pruefe("1 Messpunkte mit Werten von den Plänen in die Messliste übernehmen?" in pg.inner_text("dialog[open]"), "Startdialog fragt nach den Marker-Messwerten", pg.inner_text("dialog[open]"))
+        pg.locator("dialog[open] button[value=ok]").last.click(); warte(pg, "location.hash.startsWith('#/ibn/')")
+        pid = pg.evaluate("location.hash.split('/')[2]")
+        mp7 = [m for m in liste(pg, "messpunkt") if m.get("pruefung") == pid]
+        L.pruefe(len(mp7) == 1 and mp7[0]["nr"] == "7" and mp7[0]["alarm"] == "72" and mp7[0]["ruhe"] == "45" and mp7[0]["ort"] == "Treppenhaus" and mp7[0]["art"] == "schall", "Messpunkt 7 mit Werten in der Messliste", mp7)
+        m7 = [m for m in liste(pg, "marker") if m.get("nr") == "7"][0]
+        L.pruefe(m7.get("pruefung") == pid and not [m for m in liste(pg, "marker") if m.get("nr") == "8" and m.get("pruefung")], "Marker 7 hat die Prüfung, Marker 8 ohne Werte nicht")
+        pg.evaluate("async id => { (await import('./js/speicher.js')).loesche(id); }", mp7[0]["id"]); pg.evaluate("async id => { (await import('./js/speicher.js')).loesche(id); }", m7["id"])   # Aufräumen: der Rest des Tests zählt Gruppen und Marker
         pg.click('[data-reiter="schallmessung"]'); pg.wait_for_selector('[data-a="mpNeu"]')
         def mp(nr, ort, bereich, ruhe, alarm, schlaf=False):
             pg.click('[data-a="mpNeu"]'); pg.fill("dialog[open] #mp-nr", str(nr)); pg.fill("dialog[open] #mp-ort", ort); pg.fill("dialog[open] #mp-bereich", bereich)
@@ -31,7 +48,7 @@ try:
         warte(pg, "document.querySelector('#pl-bild').naturalWidth > 0"); bx = pg.locator("#pl-svg").bounding_box()
         pg.mouse.click(bx["x"] + bx["width"] * 0.4, bx["y"] + bx["height"] * 0.3); pg.wait_for_selector("#pl-svg .ebene-messpunkt")
         L.pruefe(pg.locator("dialog[open]").count() == 0, "Messpunkt aus der Messliste wird ohne weitere Rückfrage gesetzt (Liste 12.12.2026)")
-        mk = [m for m in liste(pg, "marker") if m["ebene"] == "messpunkt"][0]
+        mk = [m for m in liste(pg, "marker") if m["ebene"] == "messpunkt" and m["nr"] == "1"][0]
         L.pruefe(mk["nr"] == "1" and mk.get("pruefung") == pid, "Marker mit gleicher Nummer und Bezug zur IBN", mk)
         pg.uncheck("#pl-setzen"); pg.locator('[data-marker="%s"]' % mk["id"]).click(); pg.wait_for_selector("dialog[open]")
         pg.click('dialog[open] button[value="liste"]'); warte(pg, "location.hash.includes('/schallmessung')"); pg.wait_for_selector("#mp-1.markiert"); L.gut("Klick auf den Marker springt zur Zeile")
