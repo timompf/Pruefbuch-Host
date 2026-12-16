@@ -393,13 +393,13 @@ export const steuerVorhanden = (p, a) => [...(a?.steuer || []).map(x => SG.ergae
 /** Bezeichnungen der Geräte und Netzteile in Anlage und Entwurf („geraeteliste|bez“, „netz|ort“, klein) */
 const vorhandeneGeraete = (p, a) => new Set([...(a?.geraeteliste || []).map(g => `geraeteliste|${g.bez}`), ...(a?.netz || []).map(n => `netz|${n.ort}`),
   ...Object.entries(p || {}).filter(([k, v]) => v && !v.weg && /^el_(geraeteliste|netz)_/.test(k)).map(([k, v]) => k.startsWith('el_netz_') ? `netz|${v.ort}` : `geraeteliste|${v.bez}`)].map(x => String(x).toLowerCase()));
-/** Vorschlag nach dem Import an der Prüfung merken (E6): ein offener, abweichender (z. B. bearbeiteter) Gruppen-Vorschlag wird nur nach Rückfrage ersetzt;
- *  „Behalten“ lässt die alten Gruppen stehen und ergänzt nur die Geräte des neuen Imports. */
-async function vorschlagSpeichern(pid, { sgv, mitGruppen, text }) {
-  const alt = hol(pid).sgv;   // schlägt der neue Import nichts vor, bleibt ein offener Vorschlag unberührt
+/** Vorschlag nach dem Import an der Prüfung bzw. (P2.4) an der Anlage merken (E6): ein offener, abweichender (z. B. bearbeiteter) Gruppen-Vorschlag wird nur nach Rückfrage ersetzt;
+ *  „Behalten“ lässt die alten Gruppen stehen und ergänzt nur die Geräte des neuen Imports. ziel: { art: 'pruefung'|'anlage', id } */
+async function vorschlagSpeichern(ziel, { sgv, mitGruppen, text }) {
+  const alt = hol(ziel.id)?.sgv;   // schlägt der neue Import nichts vor, bleibt ein offener Vorschlag unberührt
   let v = sgv;
   if (sgv && SG.ersetzenFragen(alt, sgv) && !await frage('Steuergruppen-Vorschlag', 'Offener Steuergruppen-Vorschlag wird ersetzt? Änderungen am bisherigen Vorschlag gehen verloren. „Behalten“ lässt ihn stehen und ergänzt nur die Geräte aus dem Import.', 'Ersetzen', 'Behalten')) v = SG.vorschlagBehalten(alt, sgv);
-  if (v) speichere('pruefung', pid, { sgv: v });
+  if (v) speichere(ziel.art, ziel.id, { sgv: v });
   const teile = v ? [mitGruppen && v.gruppen.length ? mehrzahl(v.gruppen.length, 'Steuergruppe', 'Steuergruppen') : '', v.geraete.length ? mehrzahl(v.geraete.length, 'Gerät', 'Geräte') : ''].filter(Boolean) : [];
   toast(`${text}${teile.length ? ` · Vorschlag: ${teile.join(', ')} (Reiter ${mitGruppen ? 'Steuergruppen' : 'Ringe'})` : ''}`);
 }
@@ -425,10 +425,11 @@ export async function melderImportDialog(aid, pid = '') {
         return 'ok';
       }
     });
-    if (ok && nachher) await vorschlagSpeichern(pid, nachher);
+    if (ok && nachher) await vorschlagSpeichern({ art: 'pruefung', id: pid }, nachher);
     if (ok) UI.neuZeichnen();
     return;
   }
+  let nachher = null;
   const ok = await dialog('Melder importieren', `<p class="mut">Datei der Zentrale wählen oder Zellen aus Excel einfügen. Erkannt werden am Inhalt: Esser (Übersicht der Meldergruppen als CSV, Melderdaten-Ausdruck als PDF),
     Hekatron (Subscriber data, CSV), Hertek (Teilnehmer-Info CSV, Ereignisspeicher-Export Excel), Notifier (Datenbank .mdb, Export, Inspire-Export .zip – über den Server), Meldegruppenverzeichnisse aus Word (.docx) und Tabellen mit Spalten wie MG, Melder, Anzahl, Typ, Text, Ring – Spalten lassen sich auch von Hand zuordnen.</p>
     <p><input type="file" id="mi-datei" accept=".csv,.txt,.xlsx,.docx,.pdf,.mdb,.zip,.xls"> <label class="check"><input type="checkbox" id="mi-wr" checked> Hekatron: Melderalter aus der Betriebszeit berechnen</label></p>
@@ -467,9 +468,14 @@ export async function melderImportDialog(aid, pid = '') {
       const RTF = RT.length ? teilnehmerMitFeldern(RT, hol(aid).teilnehmer || []) : RT;
       const VA = RT.length ? verweiseAnpassen(hol(aid).netz || [], RTF) : { geaendert: 0 };
       speichere('anlage', aid, { gruppen: [...G.values()].sort((x, y) => x.mg - y.mg), ...(RT.length ? { teilnehmer: RTF } : {}), ...(VA.geaendert ? { netz: VA.liste } : {}) });
-      toast(`${mehrzahl(neuG, 'neue Gruppe', 'neue Gruppen')}, ${mehrzahl(neuM, 'neuer Melder', 'neue Melder')} übernommen.${RT.length ? ` Ringliste mit ${RT.length} Teilnehmern für das Blockschaltbild.` : ''}`);
+      const text = `${mehrzahl(neuG, 'neue Gruppe', 'neue Gruppen')}, ${mehrzahl(neuM, 'neuer Melder', 'neue Melder')} übernommen.${RT.length ? ` Ringliste mit ${RT.length} Teilnehmern für das Blockschaltbild.` : ''}`;
+      // P2.4 (Spec P2): Steuergruppen-Vorschlag auch hier (a.sgv, Karte in Anlagentechnik › Steuergruppen), wenn der Anlagentyp Steuergruppen hat.
+      // Nur Gruppen (Geräte-Vorschläge gibt es nur in der IBN); vorhandene Gruppen (tnk/Orte) und ignorierte Teilnehmer (a.sgi) nicht erneut.
+      const an = hol(aid), sv = F.typInfo(an.typ).steuer ? vorschlagVon(P, { mitGruppen: true, steuer: an.steuer || [], sgi: an.sgi }) : null;
+      if (sv?.gruppen.length) nachher = { sgv: { ...sv, geraete: [] }, mitGruppen: true, text }; else toast(text);
     }
   });
+  if (ok && nachher) await vorschlagSpeichern({ art: 'anlage', id: aid }, nachher);
   if (ok) UI.neuZeichnen();
 }
 function vorschau(d, P, fehler) {
