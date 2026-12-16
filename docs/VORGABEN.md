@@ -1,0 +1,30 @@
+# Vorgaben des Auftraggebers für das ganze Programm
+
+Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und App), egal wer sie umsetzt. Sie stammen vom Auftraggeber (Timon). Neue allgemeine Vorgaben hier ergänzen, mit Datum. Fachliche Einzelentscheidungen stehen in den Entwürfen unter `docs/superpowers/specs/`.
+
+## Betrieb und Daten
+- Die App ist vollständig offline nutzbar. Der Abgleich mit dem Server läuft über die Kopplung (Netzwerk, Bluetooth nur für Stammdaten). Die lokale Datenbank lässt sich bereinigen.
+- Daten liegen nach Möglichkeit verschlüsselt auf dem Server.
+- Kunden, Objekte und Anlagen werden getrennt angelegt und einander zugewiesen. Ein Objekt kann mehrere Anlagen und mehrere Kunden (mit Rollen) haben, ein Kunde mehrere Objekte. Aufträge können einen eigenen Kunden haben.
+- Folgeschritte eines Auftrags werden in den bestehenden Auftrag eingebaut, nicht als neuer Auftrag angelegt.
+- Quellen bei Prüfpunkten nur aus Normen oder offiziellen Dokumenten (DIN, VDE, VdS), nicht aus Webseiten.
+- Hersteller: Hekatron, Securiton und Schrack laufen unter Hekatron. Bei Netzteilen gilt die Vertriebsfirma als Hersteller.
+- Importierte Daten überschreiben nichts, was der Benutzer von Hand angelegt hat. Bei Abweichungen zeigt das Programm eine Gegenüberstellung zur Auswahl (15.12.2026, Beispiel Steuergruppen).
+
+## Oberfläche
+- Beim Wählen eines Reiters springt die Reiterliste nicht an den Anfang. Beim Öffnen eines Reiters oder Popups springt der Cursor nicht sofort ins Textfeld.
+- Reiterleisten: was nicht passt, steht im Dropdown „Mehr“ – überall gleich wie bei den Vorgängen.
+- Listen am Handy als Karten mit festem Raster (Ausnahmen: Kalender, einzelne Tabellen).
+- Feste Raster: erscheinen neue Schaltflächen, verschieben sich andere Schaltflächen nicht und rutschen nicht in eine andere Zeile.
+- Wo Kunde, Objekt, Anlage oder anderes zugeordnet wird, lässt es sich direkt neu anlegen.
+- Auswahllisten sind durchsuchbar und hängen voneinander ab (z. B. Hersteller → passende Typen).
+- Keine Komma- oder Semikolon-Listen in Eingabefeldern, sondern klar getrennte Felder.
+- Schalter sehen aus wie Schaltflächen und sind aktiv in der Akzentfarbe hinterlegt.
+- Editoren (Plan, Blockschaltbild, Dokumente) öffnen im Rahmen ihrer Herkunft, mit „← Zurück“ an die Stelle, von der sie geöffnet wurden.
+- Startseite ist „Mein Bereich“.
+- Einstellungen und Auswahllisten in der Form des Service Assistant (Administrator – Anlagen; Akkus; Vorgaben).
+
+## Arbeitsweise
+- Änderungen in Branches mit Pull Request; zusammengeführt wird erst, wenn der Auftraggeber es will.
+- Neue Versionen als ZIP und APK im Ordner „Claude“ auf dem PC des Auftraggebers, ältere nach „Vergangene versionen“.
+- Dateien, die der Auftraggeber noch ansehen soll, kommen in den Ordner „Zum Ansehen“. Herstellerunterlagen liegen im Ordner „Fachwissen“ (nicht im Repository).
