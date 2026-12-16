@@ -7,7 +7,7 @@ bearbeiten“ und mischt den Teilwert in die Revision R03 ein. Aufruf: python3 t
 import os, sys, time
 from playwright.sync_api import sync_playwright, expect
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from ibn_helfer import Lauf, aufbauen, browser, hol, ok, ruhig, warte, req, PW, TEST_ZEIT
+from ibn_helfer import Lauf, aufbauen, browser, hol, ok, ruhig, warte, req, reiter, PW, TEST_ZEIT
 
 L = Lauf("Zweiter Abschluss wird Revision (P4.4)")
 PW = dict(PW, lea="leageheim1")
@@ -45,7 +45,7 @@ def melder(seite, key, e, ts):
 
 def abschliessen(seite):
     seite.goto(U.host + "/#/pruefung/p1"); seite.wait_for_selector(".seitenmenue")
-    seite.click(".seitenmenue >> text=Abschluss"); seite.locator("#ab-zustand").select_option("Voll funktionsfähig"); time.sleep(0.3)
+    reiter(seite, '.seitenmenue a[href$="/abschluss"]'); seite.locator("#ab-zustand").select_option("Voll funktionsfähig"); time.sleep(0.3)
     seite.click("text=Prüfung abschließen"); ok(seite)
     expect(seite.locator("iframe.protokoll")).to_be_visible()
 
@@ -129,8 +129,38 @@ try:
         abgleich(pb)
         x = server("p1")
         L.pruefe((x.get("rev") or {}).get("nr") == 3 and x["m_1"]["2"]["e"] == "ok", "Server: Revision R03 mit dem übernommenen Wert", {k: x.get(k) for k in ("rev", "m_1")})
-        k = req(U.host, "/api/konflikte", None, U.A)[1]["liste"]
-        L.pruefe(not any(z["feld"] == "m_1" and '"2"' in z["verworfen"] for z in k), "Konflikt erledigt", [(z["feld"], z["von"]) for z in k])
+
+        def konflikt_offen():
+            k = req(U.host, "/api/konflikte", None, U.A)[1]["liste"]
+            return any(z["feld"] == "m_1" and '"2"' in z["verworfen"] for z in k)
+        L.pruefe(konflikt_offen(), "Konflikt bleibt offen, solange die Revision läuft")
+        # ---- Bearbeitung verwerfen: der Konflikt ist noch da
+        pb.goto(U.host + "/#/pruefung/p1"); pb.wait_for_selector('[data-a="revVerwerfen"]')
+        pb.click('[data-a="revVerwerfen"]'); ok(pb)
+        sp(pb, "!S.hol('p1')?.rev?.nr && S.hol('p1')?.status === 'abgeschlossen'")
+        abgleich(pb)
+        x = server("p1")
+        L.pruefe(x["status"] == "abgeschlossen" and not x.get("rev") and x.get("rev_nr") == 2 and x["m_1"]["2"]["e"] == "mangel", "Bearbeitung verworfen: wieder R02 ohne den Teilwert", {k: x.get(k) for k in ("status", "rev", "rev_nr")})
+        L.pruefe(konflikt_offen(), "Nach „Bearbeitung verwerfen“ ist der Konflikt weiter offen")
+        # ---- noch einmal übernehmen und die Revision abschließen: erst dann ist der Konflikt erledigt
+        pb.goto(U.host + "/#/einstellungen/abgleich"); pb.wait_for_selector("#ab-konflikte table")
+        pb.locator("#ab-konflikte tr", has=pb.locator("td", has_text="m_1")).first.locator('[data-a="kfUebernehmen"]').click()
+        L.pruefe("Meldegruppe 1" in pb.inner_text("dialog[open]") and "m_1" not in pb.inner_text("dialog[open]"), "Dialog nennt „Meldegruppe 1“ statt m_1", pb.inner_text("dialog[open]")[:300])
+        ok(pb)
+        sp(pb, "S.hol('p1')?.rev?.nr === 3")
+        pb.goto(U.host + "/#/pruefung/p1"); pb.wait_for_selector("#revbar")
+        reiter(pb, '.seitenmenue a[href$="/abschluss"]'); pb.wait_for_selector('[data-a="prSign"][data-r="techniker"]')
+        pb.click('[data-a="prSign"][data-r="techniker"]')
+        bx = pb.locator("dialog[open] canvas").bounding_box()
+        pb.mouse.move(bx["x"] + 20, bx["y"] + 40); pb.mouse.down(); pb.mouse.move(bx["x"] + 200, bx["y"] + 80, steps=8); pb.mouse.up(); ok(pb)
+        pb.click("text=Prüfung abschließen"); ok(pb)
+        expect(pb.locator("iframe.protokoll")).to_be_visible()
+        ende = time.time() + TEST_ZEIT / 1000
+        while time.time() < ende and konflikt_offen():
+            abgleich(pb); time.sleep(0.3)
+        x = server("p1")
+        L.pruefe(x.get("rev_nr") == 3 and not x.get("rev") and x["m_1"]["2"]["e"] == "ok", "R03 abgeschlossen, Teilwert gilt", {k: x.get(k) for k in ("rev", "rev_nr")})
+        L.pruefe(not konflikt_offen(), "Konflikt erst mit dem Abschluss der Revision erledigt")
         f = pa.fehler + pb.fehler + pc.fehler
         L.pruefe(not f, "keine Skriptfehler", f)
         b.close()

@@ -51,4 +51,11 @@ t(gleich(AB.verworfenenWert({ von: 'Ada Admin', verworfen: '{"2":{"e":"ok"}}' },
 t(AB.verworfenenWert({ von: 'zweiter Abschluss', verworfen: '"alt"' }, 'neu') === 'alt', 'verworfenenWert: einfacher Wert (bem) ersetzt');
 t(AB.verworfenenWert({ von: 'zweiter Abschluss', verworfen: '{"2":1}' }, 'Text') !== 'Text' && gleich(AB.verworfenenWert({ von: 'zweiter Abschluss', verworfen: '{"2":1}' }, 'Text'), { 2: 1 }), 'verworfenenWert: vorhandener Wert kein Objekt → Teilwert');
 
+// feldLesbar: Feldnamen im Dialog „Protokoll bearbeiten“ (Einstellungen › Konflikte)
+t(AB.feldLesbar('m_1') === 'Meldegruppe 1' && AB.feldLesbar('m_12') === 'Meldegruppe 12', 'feldLesbar: m_<mg> → Meldegruppe <mg>');
+t(AB.feldLesbar('u_3') === 'Meldegruppe 3 (unsichere Melder)', 'feldLesbar: u_<mg>', AB.feldLesbar('u_3'));
+t(AB.feldLesbar('bem') === 'Bemerkung' && AB.feldLesbar('arbeiten') === 'Arbeiten' && AB.feldLesbar('unterschriften') === 'Unterschriften', 'feldLesbar: bekannte einfache Felder');
+t(AB.feldLesbar('punkte') === 'Prüfpunkte' && AB.feldLesbar('i_netz') === 'Abschnitt netz', 'feldLesbar: Prüfpunkte, i_<abschnitt>', [AB.feldLesbar('punkte'), AB.feldLesbar('i_netz')]);
+t(AB.feldLesbar('irgendwas') === 'irgendwas', 'feldLesbar: Unbekanntes bleibt wie es ist');
+
 console.log(`${ok} ok, ${nok} Fehler`); process.exit(nok ? 1 : 0);

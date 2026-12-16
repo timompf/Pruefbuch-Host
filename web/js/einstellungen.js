@@ -556,8 +556,9 @@ A.kfUebernehmen = async el => {
   if (['pruefung', 'einsatz'].includes(z.art) && r.status === 'abgeschlossen') {
     if (r.protokoll_neu) { toast('Das Protokoll wird gerade neu erstellt – bitte einen Moment und dann noch einmal.', 'fehler'); return; }
     if (!R.revErlaubt(r)) { toast('Das Protokoll lässt sich hier nicht bearbeiten (storniert, übernommen oder Tätigkeit „Revision“ nicht freigegeben).', 'fehler'); return; }
-    if (!await R.revBeginnen(z.art, r, { vorbelegt: { [z.feld]: wert }, hinweis: `Übernommen wird der verworfene Wert im Feld „${z.feld}“.`, bem: `Verworfenen Wert übernommen (${z.feld})` })) return;
-    await api('konflikte/' + z.id, { methode: 'POST' });
+    const was = R.feldLesbar(z.feld);
+    // der Konflikt bleibt offen und wird erst beim Abschluss der Revision erledigt (revKonfliktErledigen); verwirft der Benutzer sie, ist er noch da
+    if (!await R.revBeginnen(z.art, r, { vorbelegt: { [z.feld]: wert }, hinweis: `Übernommen wird der verworfene Wert im Feld „${was}“. Der Konflikt gilt als erledigt, sobald die Revision abgeschlossen ist.`, bem: `Verworfenen Wert übernommen (${was})`, konflikt: z.id })) return;
     return;
   }
   if (!await frage('Wert übernehmen', `Im Feld „${z.feld}“ den verworfenen Wert wiederherstellen?`, 'Übernehmen')) return;

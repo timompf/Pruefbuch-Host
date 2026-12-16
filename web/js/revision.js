@@ -2,11 +2,11 @@
 // ändern, neu unterschreiben und abschließen. Die frühere Fassung bleibt erhalten (R01, R02 …). Der Server sichert die gültige Fassung selbst
 // (rev.basis) und vergibt die Nummern; ohne Verbindung arbeitet das Gerät mit seiner eigenen Sicherung weiter.
 import { A, UI, esc, de, dialog, frage, felder, lesen, toast, jetztIso, pad, uid } from './kern.js';
-import { S, hol, speichere } from './speicher.js';
+import { S, hol, speichere, api, NACH_ABGLEICH } from './speicher.js';
 import * as F from './fach.js';
 import { sigHtml, hatSig, sigBinden } from './signatur.js';
 // Zweiter Abschluss wird Revision (P4.1): reine Regeln der Zusammenführung, gleich wie lib/revision2.py am Server
-export { abschluesseZusammenfuehren, MANGELSTATUS, KETTE_ZUSAMMEN, ZUSAMMEN_VON, ketteText, verworfenenWert } from './abschluss.js';
+export { abschluesseZusammenfuehren, MANGELSTATUS, KETTE_ZUSAMMEN, ZUSAMMEN_VON, ketteText, verworfenenWert, feldLesbar } from './abschluss.js';
 
 export const REV_GRUENDE = ['Nachprüfung', 'Anpassung', 'Korrektur eines Eingabefehlers', 'Nachtrag fehlender Angaben', 'Änderung auf Wunsch des Betreibers', 'Sonstiges',
   'Zusammenführung zweier Abschlüsse'];   // letzter Grund setzt nur der Server (P4.2), nicht zur Auswahl
@@ -51,7 +51,7 @@ export const revMarke = x => inRev(x) ? ` <span class="marke gelb">in Bearbeitun
 A.revStart = async el => { await revBeginnen(el.dataset.art, hol(el.dataset.id)); };
 /** Revision beginnen (Dialog „Protokoll bearbeiten“). vorbelegt: Felder, die gleich in die Revision geschrieben werden (z. B. ein übernommener
  *  Wert aus Einstellungen › Konflikte, P4.4); hinweis: Zeile im Dialog dazu. → true, wenn begonnen */
-export async function revBeginnen(art, x, { vorbelegt = null, hinweis = '', bem = '' } = {}) {
+export async function revBeginnen(art, x, { vorbelegt = null, hinweis = '', bem = '', konflikt = '' } = {}) {
   if (!x || !revErlaubt(x)) return false;
   const n = revNr(x) + 1;
   const w = await dialog('Protokoll bearbeiten', `<p>Das abgeschlossene Protokoll wird wieder geöffnet. Beim erneuten Abschließen entsteht die Fassung <b>${revName(n)}</b>; dafür ist eine neue Unterschrift des Technikers nötig.
@@ -62,6 +62,7 @@ export async function revBeginnen(art, x, { vorbelegt = null, hinweis = '', bem 
   // html immer mitsenden: nach einem zweiten Abschluss hat der Server evtl. noch das Protokoll der Fassung davor (P4.4)
   speichere(art, x.id, { status: OFFEN[art], rev: { nr: n, grund: w.grund || '', bem: w.bem || '', von: S.benutzer.name, seit: jetztIso(), sigAlt: sigZeiten(x), basis, html: x.protokoll || await altHtml(art, x) } });
   if (vorbelegt) speichere(art, x.id, vorbelegt);
+  if (konflikt) konfliktMerken(x.id, n, konflikt);
   toast(`Bearbeitung begonnen (${revName(n)}).`);
   if (art === 'pruefung') location.hash = `#/${x.art === 'Inbetriebnahme' ? 'ibn' : 'pruefung'}/${x.id}`; else if (vorbelegt) location.hash = `#/einsatz/${x.id}`;   // aus Einstellungen › Konflikte zum Einsatz
   UI.neuZeichnen();
@@ -86,11 +87,16 @@ const erzeugt = new Set();
 export async function protokollNeuErzeugen(art, x) {
   if (!x?.protokoll_neu || x.status !== 'abgeschlossen' || !F.darf(1)) return;
   const k = `${x.id}:${revNr(x)}`; if (erzeugt.has(k)) return; erzeugt.add(k);
-  const y = hol(x.id); if (!y?.protokoll_neu) return;
-  const html = await altHtml(art, y);
-  if (!hol(x.id)?.protokoll_neu) return;   // inzwischen vom Server gekommen
-  speichere(art, x.id, { protokoll: html, protokoll_neu: null });
-  UI.neuZeichnen();
+  try {
+    const y = hol(x.id); if (!y?.protokoll_neu) return;
+    const html = await altHtml(art, y);
+    if (!hol(x.id)?.protokoll_neu) return;   // inzwischen vom Server gekommen
+    speichere(art, x.id, { protokoll: html, protokoll_neu: null });
+    UI.neuZeichnen();
+  } catch (e) {
+    erzeugt.delete(k);   // ein späterer Versuch (nächstes Öffnen der Ansicht) bleibt möglich; kein Dialog
+    console.warn('Protokoll neu erzeugen fehlgeschlagen:', e);
+  }
 }
 A.revVerwerfen = async el => {
   const art = el.dataset.art, x = hol(el.dataset.id); if (!inRev(x)) return;
@@ -128,5 +134,26 @@ export function revAbschlussFelder(x) {
   if (!inRev(x)) return {};
   return { rev: { nr: x.rev.nr, grund: x.rev.grund, bem: x.rev.bem, html: x.rev.html || x.rev.basis?.protokoll || '', fertig: true } };
 }
+// ---------------------------------------------------------------- Konflikt erst mit dem Abschluss der Revision erledigen (P4.5)
+// Einstellungen › Konflikte › „Verworfenen übernehmen“ beginnt eine Revision. Der Konflikt gilt erst als erledigt, wenn der Server sie abgeschlossen
+// hat; wird die Bearbeitung verworfen, bleibt er offen. Die Zuordnung steht nur auf diesem Gerät (abgeschlossene Protokolle sind am Server unveränderlich).
+const KF_SCHLUESSEL = 'servicebuch-rev-konflikte';
+const kfLesen = () => { try { return JSON.parse(localStorage.getItem(KF_SCHLUESSEL) || '{}') || {}; } catch { return {}; } };
+const kfSchreiben = o => { try { localStorage.setItem(KF_SCHLUESSEL, JSON.stringify(o)); } catch { /* ohne Speicher: Konflikt bleibt offen */ } };
+function konfliktMerken(id, nr, konflikt) { const o = kfLesen(); o[id] = { nr, konflikt }; kfSchreiben(o); }
+/** nach jedem Abgleich: Revision abgeschlossen (rev_nr ≥ nr, keine laufende Bearbeitung) → Konflikt erledigen; verworfen → Zuordnung löschen */
+export async function konflikteNachAbgleich() {
+  const o = kfLesen(), ids = Object.keys(o); if (!ids.length) return;
+  let geaendert = false;
+  for (const id of ids) {
+    const x = hol(id), { nr, konflikt } = o[id];
+    if (!x) { delete o[id]; geaendert = true; continue; }
+    if (x.rev || x.status !== 'abgeschlossen') continue;   // läuft noch
+    if (+x.rev_nr >= nr) { try { await api('konflikte/' + konflikt, { methode: 'POST' }); } catch (e) { if (e?.code !== 404) { console.warn('Konflikt nicht erledigt:', e); continue; } } }
+    delete o[id]; geaendert = true;
+  }
+  if (geaendert) kfSchreiben(o);
+}
+NACH_ABGLEICH.push(konflikteNachAbgleich);
 /** vor dem Abschließen: fehlt die neue Unterschrift des Technikers? */
 export const revSigFehlt = x => inRev(x) && (!x.unterschriften?.techniker || sigAlt(x, x.unterschriften.techniker));

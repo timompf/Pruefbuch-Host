@@ -320,6 +320,8 @@ async function allesLeeren() {
 }
 
 // ---------- Abgleich
+/** Funktionen, die nach jedem erfolgreichen Abgleich laufen (z. B. revision.js: Konflikt erledigen, sobald die Revision beim Server abgeschlossen ist) */
+export const NACH_ABGLEICH = [];
 export async function abgleich(voll = false) {
   if (S.laeuft || !S.token || !S.benutzer || S.benutzer.wechseln) return;
   S.laeuft = true; melden();
@@ -329,6 +331,7 @@ export async function abgleich(voll = false) {
     await holen(voll);
     S.fehler = ''; S.zuletzt = new Date().toLocaleString('de-DE'); S.nurLokal = false;
     metaSetz('zuletzt', S.zuletzt); kontaktMerken();
+    for (const f of NACH_ABGLEICH) { try { await f(); } catch (e) { console.warn('Nach dem Abgleich:', e); } }
   } catch (e) {
     if (e.code === 403 && e.extra?.wechseln) { S.benutzer.wechseln = true; ausgeloggt(); }
     S.fehler = S.online ? e.message : '';

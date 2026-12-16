@@ -108,3 +108,12 @@ export function verworfenenWert(z, aktuell) {
   if (z?.von === ZUSAMMEN_VON && istObj(v)) return { ...(istObj(aktuell) ? kopie(aktuell) : {}), ...v };
   return v;
 }
+/** Feldname eines Konflikts in lesbarer Form (Dialog „Protokoll bearbeiten“): m_1 → „Meldegruppe 1“ */
+const FELD_TEXT = { bem: 'Bemerkung', arbeiten: 'Arbeiten', unterschriften: 'Unterschriften', punkte: 'Prüfpunkte', steuer: 'Steuergruppen', geraete: 'Geräte', netz: 'Netzteile', bau: 'Bauliches', zusatz: 'Zusatzangaben', ibk: 'Inbetriebnahmeprotokoll', tage: 'Prüftage', techniker: 'Techniker' };
+export function feldLesbar(feld) {
+  const k = String(feld || '');
+  if (/^m_./.test(k)) return `Meldegruppe ${k.slice(2)}`;
+  if (/^u_./.test(k)) return `Meldegruppe ${k.slice(2)} (unsichere Melder)`;
+  if (/^i_./.test(k)) return `Abschnitt ${k.slice(2)}`;
+  return FELD_TEXT[k] || k;
+}
