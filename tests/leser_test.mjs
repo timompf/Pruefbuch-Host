@@ -3,8 +3,8 @@ import { readFileSync } from 'fs';
 import vm from 'vm';
 const src = readFileSync(new URL('../web/js/importe.js', import.meta.url), 'utf8');
 const teil = src.slice(src.indexOf('const pad = n =>'), src.indexOf('/* ===================== Ende der übernommenen Leser'));
-const ctx = { TextDecoder, Uint8Array, DataView, Blob, Response, console }; vm.createContext(ctx);
-vm.runInContext(teil + '\n;this.L={xCsv,hvEsserCsv,hvHekatron,hvHertekCsv,hvHertekXlsx,lgCsvH,lgParse,lgXlsx,lgZeit,lgOrt,lgServerFmt,hvTypEsser,hvTypHekatron,hvTypHertek,hvEsserMelderservice,hvHertekSemikolon};', ctx);
+const ctx = { TextDecoder, TextEncoder, Uint8Array, DataView, Blob, Response, console }; vm.createContext(ctx);
+vm.runInContext(teil + '\n;this.L={xCsv,hvEsserCsv,hvHekatron,hvHertekCsv,hvHertekXlsx,lgCsvH,lgParse,lgXlsx,lgZeit,lgOrt,lgServerFmt,hvTypEsser,hvTypHekatron,hvTypHertek,hvEsserMelderservice,hvHertekSemikolon,hvTab,importHinweis,lgAccess};', ctx);
 const L = ctx.L; let ok = 0, fehl = 0;
 const pruefe = (b, t) => { if (b) ok++; else { fehl++; console.log('FEHLER:', t); } };
 const bsp = n => readFileSync(new URL('beispieldaten/' + n, import.meta.url), n.includes('ereignis') ? 'latin1' : 'utf8');
@@ -48,7 +48,7 @@ pruefe(rows[1][1] === 'Flur; EG' && rows[2][1] === 'Sagt "Hallo"', 'CSV mit Anf�
 // Allgemeine Tabelle (Spalten an der Überschrift, ohne Überschrift geraten, MG/Nr in einer Spalte, Servex-MG-Verzeichnis)
 const t2 = src.slice(src.indexOf('const SPALTEN = {'), src.indexOf('// ---------- Melder importieren'));
 const ctx2 = { ...ctx, F: { MELDERTYPEN: [['ORM'], ['O/T'], ['T'], ['TDM'], ['TMM'], ['DKM'], ['FSE'], ['RAS'], ['LRM'], ['LWM'], ['FM'], ['CO'], ['TM']] } }; vm.createContext(ctx2);
-vm.runInContext(teil + '\n' + t2.replace(/^export /gm, '') + '\n;this.T={tabelleAllgemein,typNorm,tabelleSpalten};', ctx2);
+vm.runInContext(teil + '\n' + t2.replace(/^export /gm, '') + '\n;this.T={tabelleAllgemein,typNorm,tabelleSpalten,melderAusText};', ctx2);
 const T = ctx2.T;
 P = T.tabelleAllgemein([['Gruppen-nummer', 'Melder-Anzahl', 'Melder-Art', 'Melder-Typ', 'Meldebereich', 'Etage', 'Melder-Ort', 'Ring'], ['1', '5', 'automatisch', 'Optischer Rauchmelder', 'Büros', 'EG', 'Flur', '1'], ['2', '3', 'nicht automatisch', 'Handfeuermelder', 'Treppenhaus', '1.OG', '', '1']]);
 pruefe(P && !P.einz && P.rows[1][1] === '5' && T.typNorm(P.rows[1][2]) === 'ORM' && T.typNorm(P.rows[2][2]) === 'DKM' && P.rows[1][3].startsWith('EG'), 'Servex-MG-Verzeichnis: Melder-Anzahl, Typbegriffe, Etage');
@@ -75,5 +75,41 @@ pruefe(T.typNorm('Signalgeber') === '' && T.typNorm('Freischaltelement') === 'FS
   const h = P.teilnehmer.filter(t => t.zentrale === '1' && t.ring === '1'); pruefe(h[0].adresse === '1' && h[0].pos === 1 && h[1].pos === 2, 'Hertek: pos nach Adresse');
   P = L.hvHertekSemikolon('Knoten;Loop;Adresse;MG-Nr.;Teilnehmertext;Teilnehmertyp;Teilnehmer Info;Melder-Nr.\n1;1;74;45;;opt. Rauchmelder;2;3\n1;1;74.1;45;;Signalgeber;;\n1;1;75;45;;opt. Rauchmelder;2;4\n');
   const sg = P && P.teilnehmer.find(t => t.adresse === '74.1'); pruefe(sg && sg.rolle === 'signalgeber' && sg.pos === 2, 'Hertek: Sub-Adresse 74.1 als Text erhalten, Signalgeber an 74'); }
+// P3.2 (Spec P3 „Erkennung toleranter machen“): Tabulator-Fassungen von Hekatron und Hertek, hilfreiche Fehlermeldung
+{ const tabH = bsp('hekatron_subscriber_tab.txt'), wr = new Date(2026, 11, 4);
+  pruefe(L.hvTab(tabH) !== null && L.hvHekatron(tabH, wr) === null, 'hvTab: Hekatron mit Tabulator wird umgesetzt, hvHekatron allein erkennt ihn nicht');
+  const a = L.hvHekatron(L.hvTab(tabH), wr), b = L.hvHekatron(bsp('hekatron_subscriber.csv'), wr);
+  pruefe(a && b && JSON.stringify(a.rows) === JSON.stringify(b.rows) && JSON.stringify(a.teilnehmer) === JSON.stringify(b.teilnehmer), 'Hekatron Tabulator: dieselben Zeilen und Teilnehmer wie die ;-Fassung', a && a.rows);
+  const tabT = bsp('hertek_teilnehmer_tab.txt');
+  const semi = 'Knoten;Loop;Adresse;MG-Nr.;Teilnehmertext;Teilnehmertyp;Teilnehmer Info;Melder-Nr.\n1;1;1;5;Lager Nord;opt. Rauchmelder;2;1\n1;1;2;5;Lager Nord;Handmelder;6;2\n1;1;3;6;Halle;Wärmemelder;2;1\n1;1;3.1;6;Halle;Signalgeber;;\n1;2;1;7;"Büro; EG";opt. Rauchmelder;2;1\n';
+  const c = L.hvHertekSemikolon(L.hvTab(tabT)), d = L.hvHertekSemikolon(semi);
+  pruefe(L.hvHertekSemikolon(tabT) === null && c && d && JSON.stringify(c.rows) === JSON.stringify(d.rows) && JSON.stringify(c.teilnehmer) === JSON.stringify(d.teilnehmer), 'Hertek Tabulator: dieselben Zeilen wie die ;-Fassung', c && c.rows);
+  pruefe(c && c.rows.some(r => r[3] === 'Büro; EG'), 'Hertek Tabulator: Semikolon im Text bleibt erhalten', c && c.rows);
+  pruefe(L.hvTab('MG;Text\tx\n1;a') === null && L.hvTab('Nummer,Typ\n1,2') === null && L.hvTab('') === null, 'hvTab: Kopfzeile mit Semikolon oder ohne Tabulator → null');
+  // hilfreiche Fehlermeldung
+  let h = L.importHinweis('Integral Daten Meldergruppe\nMG\tText', 'x.csv');
+  pruefe(/Teilnehmerdaten/.test(h) && /Wiki › Import: Hekatron/.test(h), 'importHinweis: Hekatron-Spur nennt den Teilnehmerdaten-Export', h);
+  pruefe(h === 'Die Datei sieht nach Hekatron aus, ist aber keine Teilnehmerliste. Erwartet: Integral Analysis › Teilnehmerdaten › als CSV speichern. Anleitung: Wiki › Import: Hekatron.', 'importHinweis: Wortlaut wie im Entwurf', h);
+  pruefe(/Hekatron/.test(L.importHinweis('a;b;TZ/Ring\n', 'x.csv')), 'importHinweis: Spur TZ/Ring');
+  pruefe(/Esser/.test(L.importHinweis('Export aus tools 8000\n', 'x.csv')) && /Wiki › Import: Esser/.test(L.importHinweis('tools 8000', '')), 'importHinweis: Esser-Spur');
+  pruefe(/Wiki › Import: Hertek/.test(L.importHinweis('Penta ConfigTool', '')) && /Wiki › Import: Hertek/.test(L.importHinweis('Knoten,Loop', '')), 'importHinweis: Hertek-Spuren Penta, Knoten');
+  pruefe(/Wiki › Import: Notifier INSPIRE/.test(L.importHinweis('INSPIRE', '')) && /Wiki › Import: Notifier NF/.test(L.importHinweis('NF5000', '')), 'importHinweis: Notifier-Spuren');
+  h = L.importHinweis('irgendwas\nohne Spur', 'liste.csv');
+  pruefe(/Esser/.test(h) && /INSPIRE/.test(h) && /Hekatron/.test(h) && /Hertek/.test(h) && /Anleitung: Wiki › Anlagendaten importieren/.test(h), 'importHinweis ohne Spur: Kurzliste aller Exporte und Verweis auf den Überblick', h);
+  pruefe(L.importHinweis('x'.repeat(4000) + 'Integral', '').startsWith('Das Format wurde nicht erkannt.'), 'importHinweis: nur die ersten 4000 Zeichen');
+  // Access-Datenbank am Kopf erkannt (Ereignisspeicher-Dialog: hilfreiche Meldung statt allgemeiner Zeilenauswertung)
+  const mdb = new Uint8Array(32); mdb.set([0, 1, 0, 0]); mdb.set([...'Standard Jet DB'].map(z => z.charCodeAt(0)), 4);
+  pruefe(L.lgAccess(mdb) && !L.lgAccess(new Uint8Array([0, 1, 0, 0, 65])) && !L.lgAccess(new TextEncoder().encode('Nr.;Datum')), 'lgAccess erkennt die Access-Datenbank');
+  // Melder-Import aus Text: Tabulator-Fassungen, Rückfall Tabelle mit Hinweis bei Integral-Spur, sonst null
+  let P = T.melderAusText(tabH, wr);
+  pruefe(P && /Hekatron/.test(P.fmt) && P.rows.length === 4, 'melderAusText: Hekatron mit Tabulator', P && P.fmt);
+  P = T.melderAusText(tabT, null);
+  pruefe(P && /Hertek/.test(P.fmt) && P.teilnehmer.length === 5, 'melderAusText: Hertek mit Tabulator', P && P.fmt);
+  P = T.melderAusText('MG\tText\tAnzahl\tQuelle\n1\tFlur EG\t3\tIntegralDataCenter\n2\tBüro\t2\tIntegralDataCenter\n', null);
+  pruefe(P && /Tabelle/.test(P.fmt) && P.rows.length === 3 && P.hin.includes('Hekatron-Meldergruppenexport: Spalten bitte prüfen'), 'melderAusText: Integral-Meldergruppenexport als Tabelle mit Hinweis', P && P.hin);
+  P = T.melderAusText('MG;Text\n1;Flur\n', null);
+  pruefe(P && !P.hin.includes('Hekatron-Meldergruppenexport: Spalten bitte prüfen'), 'melderAusText: ohne Integral-Spur kein Hekatron-Hinweis');
+  pruefe(T.melderAusText('Hallo Welt\nnichts', null) === null, 'melderAusText: unbekannt → null');
+  pruefe(T.melderAusText(bsp('esser_meldergruppen.csv'), null)?.fmt === L.hvEsserCsv(bsp('esser_meldergruppen.csv')).fmt, 'melderAusText: Esser wie bisher'); }
 console.log(`Lesertests: ${ok} bestanden, ${fehl} fehlgeschlagen`);
 process.exit(fehl ? 1 : 0);

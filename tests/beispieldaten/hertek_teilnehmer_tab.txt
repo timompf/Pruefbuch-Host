@@ -1,0 +1,6 @@
+Knoten	Loop	Adresse	MG-Nr.	Teilnehmertext	Teilnehmertyp	Teilnehmer Info	Melder-Nr.
+1	1	1	5	Lager Nord	opt. Rauchmelder	2	1
+1	1	2	5	Lager Nord	Handmelder	6	2
+1	1	3	6	Halle	Wärmemelder	2	1
+1	1	3.1	6	Halle	Signalgeber		
+1	2	1	7	Büro; EG	opt. Rauchmelder	2	1
