@@ -334,6 +334,27 @@ Dazu kommen die laufenden Pakete P2–P5 vom 15.12.
 - [ ] **Step 1: Failing test:** drei Fälle, einer mit eigenem Wert → `importiert` → zwei Felder umgestellt, `eigeneBleiben === 1`.
 - [ ] **Step 2–4:** Zwei Schaltflächen über der Liste, die nur sichtbare (gefilterte) Fälle setzen; Anzeige „gemischt“. Run, commit.
 
+### Task 1.14a: Fahrzone aus dem Objekt, im Auftrag überschreibbar
+
+**Files:** Modify `web/js/buchung.js` (`fahrzoneFuer`), `web/js/auftragsbuch.js` (Z. 76, 80–82, 109–113), `web/js/auftrag.js` (Übersicht), `web/js/anlage.js` (`auftragDialog`), `web/js/aufmass.js` (nutzt die neue Reihenfolge über `mitZone`). Test `tests/buchung_test.mjs`, `tests/browser_fahrzone.py`
+
+**Interfaces:**
+- Produces:
+  - `fahrzoneFuer({ zeile?, auftrag?, objekt?, zeileObjekt?, kunde? }) → string`. Reihenfolge: `zeile.zone` → `auftrag.zone` → `zeileObjekt.zone` (Objekt der Anlage der Zeile) → `objekt.zone` (Objekt der ersten Anlage des Auftrags) → `kunde.fz` → `''`.
+  - `fahrzoneQuelle(…) → 'zeile'|'auftrag'|'objekt'|'kunde'|''` für die Anzeige „(aus Objekt)“.
+  - UI-Hilfe `objektVonAuftrag(au)` in `auftragsbuch.js`: über `F.objektVon(hol(erste Anlage))`.
+
+- [ ] **Step 1: Failing tests** (Node):
+  - `fahrzoneFuer({objekt:{zone:'3'},kunde:{fz:'1'}})==='3'`;
+  - mit `auftrag:{zone:'4'}` → `'4'`;
+  - ohne Objektzone → `'1'`;
+  - `zeileObjekt:{zone:'5'}` → `'5'`;
+  - `fahrzoneQuelle` jeweils passend.
+- [ ] **Step 2: Run** `node tests/buchung_test.mjs`. Erwartet: FEHLER.
+- [ ] **Step 3: Implement.** Feld „Fahrzone“ im Auftragsdialog und in der Übersicht: Platzhalter „aus Objekt: <z>“, „↺ aus Objekt“ leert `au.zone`. Hinweis bei Objekten mit verschiedenen Zonen. Beim Speichern einer Stundenzeile die Zone nur speichern, wenn sie von `fahrzoneFuer` ohne Zeile abweicht (bisherige Regel, Z. 113).
+- [ ] **Step 4: Browser test:** Objekt Zone 3 → Auftrag zeigt „3 (aus Objekt)“ → auf 4 setzen → „＋ Stunden“ vorbelegt 4 → „↺ aus Objekt“ → 3; das Aufmaß zählt „Anfahrt Zone 3“.
+- [ ] **Step 5: Run.** Commit.
+
 ### Task 1.15: Abschluss Schritt 1
 
 - [ ] `bash tests/alle.sh --browser` grün, Ausgabe gelesen.

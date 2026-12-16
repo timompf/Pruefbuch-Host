@@ -34,7 +34,7 @@ P2–P5 bleiben wie im Entwurf vom 15.12. festgelegt und werden in die Schritte 
 | Schritt | Branch | Inhalt | baut auf |
 |---|---|---|---|
 | 0 | `fix/offene-punkte-15-12` | PR #38 zusammenführen (Auftraggeber) | – |
-| 1 | `fix/bedienung-16-12` | Globale Regeln, Anlage nur über Vorgang (1.0), jeder Vorgang mit (internem) Auftrag (1.0a), A1–A3, G1–G4, Ringe in der Anlage, Zentrale bei IBN, Geräteverzeichnis gegliedert | 0 |
+| 1 | `fix/bedienung-16-12` | Globale Regeln, Anlage nur über Vorgang (1.0), jeder Vorgang mit (internem) Auftrag (1.0a), A1–A3, G1–G4, Ringe in der Anlage, Zentrale bei IBN, Geräteverzeichnis gegliedert, Fahrzone aus dem Objekt (1.14) | 0 |
 | 1b | `feature/auftrag-einheitlich` | Nur noch Auftragsansicht, Phasen als Abschnitte, Bericht/Zeiten/Material/Aufgaben am Auftrag, Errichtung entfällt (1.0b) | 1 |
 | 2 | `feature/dokumente-unterschrift` (+ PR in `pruefbuch-android` für das Querformat) | C1, C2, D1–D4, E inkl. Wartungsprotokoll als Dokument und Unterschrift im Querformat, Checkliste in der IBN | 1 |
 | 3 | `feature/steuergruppen-abgleich` (P2), danach `feature/steuermatrix` | P2, B1–B4 | 1 |
@@ -368,6 +368,31 @@ Weitere Festlegungen:
 - Danach zeigt der Kopf „gemischt“, sobald ein Feld einzeln geändert wird.
 
 **Tests:** Browser: drei Fälle, einer mit eigenem Wert → „importiert“ → zwei umgestellt, eigener Wert bleibt.
+
+### 1.14 Fahrzone des Auftrags aus dem Objekt
+
+**Ausgangslage:**
+- `buchung.js` › `fahrzoneFuer` sucht in der Reihenfolge Zeile → Auftrag (`au.zone`) → **Kunde** (`kunde.fz`). Die Fahrzone des Objekts (`objekt.zone`, `anlage.js` Z. 66, `app.js` Z. 499/580) wird nie verwendet.
+- Geändert wird die Zone nur in der Stundenkarte („Fahrzone für alle Nachweise“, `auftragsbuch.js` Z. 82). Sie steht nicht im Auftragsdialog und nicht in der Übersicht.
+
+**Festlegung [Auftraggeber, 16.12.]:**
+- Die Fahrzone des Auftrags kommt aus dem **Objekt**. Reihenfolge: Zeile → Auftrag (von Hand überschrieben) → Objekt der (ersten) Anlage des Auftrags → Kunde (Rückfall, wie bisher).
+- Hat ein Auftrag Anlagen in Objekten mit verschiedenen Zonen, gilt die Zone des Objekts der ersten Anlage. Die Übersicht zeigt dann den Hinweis „Objekte mit verschiedenen Fahrzonen: …“. Eine Stundenzeile mit Anlage nimmt die Zone des Objekts dieser Anlage. [Claude]
+- **Überschreiben:** Feld „Fahrzone“ im Auftragsdialog und in der Übersicht des Auftrags (auch beim internen Auftrag):
+  - vorbelegt als Platzhalter mit der Zone aus dem Objekt („aus Objekt: 3“);
+  - ein eingetragener Wert überschreibt;
+  - „↺ aus Objekt“ setzt zurück (Feld leer).
+
+  Das Feld in der Stundenkarte bleibt und zeigt dasselbe.
+- Gespeichert wird nur der überschriebene Wert (`au.zone`), damit eine spätere Änderung am Objekt wirkt, solange nicht überschrieben ist.
+
+**Tests:**
+- Node (`tests/buchung_test.mjs`):
+  - ohne `au.zone` → Zone des Objekts;
+  - mit `au.zone` → diese;
+  - ohne Objektzone → Kundenzone;
+  - Stundenzeile mit Anlage in anderem Objekt → dessen Zone.
+- Browser: Auftrag zu einem Objekt mit Zone 3 → Übersicht „Fahrzone 3 (aus Objekt)“ → auf 4 überschreiben → Stundenbuchung vorbelegt mit 4 → „↺ aus Objekt“ → wieder 3.
 
 ---
 
