@@ -99,7 +99,7 @@ export function dialog(titel, inhalt, { breit = false, knoepfe = null, beiOk = n
 /** Lastenheft 16.12.2026 (1.1, kein Springen): container mit html neu füllen, ohne dass die Seite springt.
  *  Gemerkt und wiederhergestellt werden Rollposition des Fensters und aller gerollten Nachfahren, offene <details> und der Fokus
  *  samt Cursor. Für den ersten Aufbau einer Seite (Adresswechsel) bleibt container.innerHTML = … */
-const datenVon = el => ({ ...(el.dataset || {}) });
+const datenVon = el => { const { lp, testKennung, ...d } = el.dataset || {}; return d; };   // lp: Lage in der Reiterleiste (leiste.js), ändert sich beim Neuzeichnen
 const schluesselVon = (el, c) => {
   const d = el.dataset || {}, kl = (el.classList && el.classList[0]) || '';
   const index = kl ? [...c.querySelectorAll('.' + CSS.escape(kl))].indexOf(el) : 0;
