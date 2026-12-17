@@ -276,3 +276,16 @@ export function ueZusammenfuehren(gruppen) {
 }
 /** Steuerung aus einem Import als ÜE-Meldung erkennen: BMZ-Subtyp „Hauptmelder“ oder Text mit ÜE/TUE/Hauptmelder bzw. „Störung/Abschaltung … zu …“ */
 export const ueErkennen = x => /^hauptmelder$/i.test(s(x?.subtyp)) || /(^|[^\wÄÖÜäöü])(ÜE|TUE|Hauptmelder)($|[^\wÄÖÜäöü])/i.test(s(x?.text)) || /^(Störung|Abschaltung)\b.*\bzu\b/i.test(s(x?.text));
+/** Meldungen eines ÜE-Geräts mit den Steuergruppen abgleichen → { neu: Gruppen anzulegen, weg: Ids zu löschen, aendern: Gruppen mit weniger Meldungen }
+ *  (vorher: Gerät vor der Änderung). Gelöscht bzw. geändert wird erst nach Rückfrage (Oberfläche). */
+export function ueAbgleich(g, vorher, steuer) {
+  const jetzt = (g?.meldungen || []).map(s).filter(Boolean), raus = new Set((vorher?.meldungen || []).map(s).filter(m => m && !jetzt.includes(m)));
+  const eigene = nurObjekte(steuer).filter(x => x.ue === g.id);
+  const neu = ueMeldungen(g, jetzt.filter(m => !eigene.some(x => (x.meldungen || []).includes(m)))), weg = [], aendern = [];
+  for (const x of eigene) {
+    const M = x.meldungen || []; if (!M.some(m => raus.has(m))) continue;
+    const rest = M.filter(m => !raus.has(m));
+    if (!rest.length) weg.push(x.id); else aendern.push({ ...x, meldungen: rest, gruppe: ueName(g, rest) });
+  }
+  return { neu, weg, aendern };
+}

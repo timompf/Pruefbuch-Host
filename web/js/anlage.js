@@ -414,7 +414,7 @@ A.ueBearb = el => listenDialog('uegeraete', 'Übertragungsgerät', UEFELD(), +el
 A.ueWachSpeichern = () => { const a = hol(AID); speichere('anlage', AID, { seiten: { ...(a.seiten || {}), ...lesen($('#uewach')) } }); toast('Gespeichert.'); };
 
 // --- Steuergruppen
-export const SFELD = [['gruppe', 'Steuergruppe', 'text', { pflicht: true }], ['art', 'Steuerungsart', 'auswahl', { werte: ['Feuerwehraufzug', 'Aufzug', 'Brandschutzklappe', 'Lüftung', 'RWA', 'Feststellanlage', 'Löschanlage', 'Sirene/Akustik', 'Blitzleuchte', 'Fluchttür', 'Gaszufuhr', 'SAA/ELA', 'Sonstiges'] }],
+export const SFELD = [['gruppe', 'Steuergruppe', 'text', { pflicht: true }], ['art', 'Steuerungsart', 'auswahl', { werte: ['Feuerwehraufzug', 'Aufzug', 'Brandschutzklappe', 'Lüftung', 'RWA', 'Feststellanlage', 'Löschanlage', 'Sirene/Akustik', 'Blitzleuchte', 'Fluchttür', 'Gaszufuhr', 'SAA/ELA', 'ÜE-Meldung', 'Sonstiges'] }],
   ['anz', 'Anzahl', 'zahl'], ['durch', 'Auslösung durch', 'text'], ['anschluss', 'Anschluss', 'text'], ['kontakt', 'Kontaktart', 'wahl', { werte: ['Öffner', 'Schließer'] }], ['bem', 'Bemerkungen', 'text'],
   ['orte', 'Ortstexte der Einheiten (eine Zeile je Einheit, z. B. „Klappe 1 – Flur EG“)', 'textlang', { zeilen: 3, breit: true }]];
 function steuer(z, a) {
@@ -427,7 +427,7 @@ function steuer(z, a) {
       ${E.length ? `<details class="sg-orte"><summary class="klein">Orte (${E.length})</summary><ul class="schlicht klein">${E.map(x => `<li>${x.n}: ${esc(x.ort)}</li>`).join('')}</ul></details>` : ''}
       <div class="klein ${alt ? 'rot' : 'mut'}">Funktionale Kette: ${d ? 'zuletzt ' + de(d) : 'noch nicht erfasst'}${alt ? ' (fällig, alle 3 Jahre)' : ''}</div>
       <div class="sg-fuss knopfreihe">${ed ? `<button class="b mini" data-a="steuerBearb" data-i="${i}">Bearbeiten</button>` : ''}<a class="b mini" data-a="sgMatrix" href="#/anlage/${esc(a.id)}/technik/steuermatrix">Steuermatrix</a>${ed ? `<button class="b mini gefahr" data-a="steuerWeg" data-i="${i}">Löschen</button>` : ''}</div></div>`; };
-  z.innerHTML = `${ed ? SK.sgKarte(sgZiel(a), a, { arten: SFELD.find(f => f[0] === 'art')[3].werte }) : (SK.sgLeer(a.sgv) ? '' : `<p class="mut klein" id="sg-nur-lesen">${esc('Offener Steuergruppen-Vorschlag aus dem Import – Übernehmen nur mit Schreibrecht')}</p>`)}<div class="titelzeile"><h2>Steuergruppen</h2>${ed ? '<button class="b primaer" data-a="steuerNeu">＋ Steuergruppe</button>' : ''}</div>
+  z.innerHTML = `${ed ? SK.sgKarte(sgZiel(a), a, { arten: SFELD.find(f => f[0] === 'art')[3].werte }) : (SK.sgLeer(a.sgv) ? '' : `<p class="mut klein" id="sg-nur-lesen">${esc('Offener Steuergruppen-Vorschlag aus dem Import – Übernehmen nur mit Schreibrecht')}</p>`)}<div class="titelzeile"><h2>Steuergruppen</h2>${ed ? `<div class="knopfreihe">${L.filter(x => x.art === 'ÜE-Meldung').length > 1 ? '<button class="b" data-a="ueZusammenAnlage">ÜE-Meldungen zusammenführen</button>' : ''}<button class="b primaer" data-a="steuerNeu">＋ Steuergruppe</button></div>` : ''}</div>
     <div class="sg-karten" id="sg-karten">${L.map(karte).join('')}</div>
     ${L.length ? '' : '<p class="leer">Keine Steuergruppen.</p>'}<p class="mut klein">Steuerungen mit dem Ergebnis „Defekt“, „Eingeschränkt“ oder „Austausch“ werden in der Wartung automatisch als Mangel angelegt.</p>`;
 }
@@ -472,13 +472,37 @@ async function listenDialog(feld, titel, FELDER, i, vor = {}, dazu = {}) {   // 
   const a = hol(AID), L = [...(a[feld] || [])], w = i >= 0 ? L[i] : vor;
   const pruef = feld === 'steuer' ? x => { const n = parseInt(x.anz, 10) || 1, z = String(x.orte || '').split(/\r?\n/).filter(t => t.trim()).length; if (n > 200) throw new Error('Höchstens 200 Einheiten je Steuergruppe.'); if (z > n) throw new Error(`Es sind ${z} Ortstexte eingetragen, aber nur ${n} Einheit(en). Bitte die Anzahl anpassen.`); } : () => {};
   const gl = feld === 'geraeteliste';
-  const ok = await dialog(titel, `${feld === 'netz' && w.modul ? `<p class="mut" id="nt-modul">an Modul ${esc(modulAdresse(w.modul))}</p>` : ''}<div class="raster">${felder(FELDER, w)}</div>${feld === 'netz' ? netzRechnungHtml(w) : ''}`, {
+  const ok = await dialog(titel, `${feld === 'netz' && w.modul ? `<p class="mut" id="nt-modul">an Modul ${esc(modulAdresse(w.modul))}</p>` : ''}<div class="raster">${felder(FELDER, w)}</div>${feld === 'netz' ? netzRechnungHtml(w) : ''}${gl && F.typInfo(a.typ).steuer ? ueBlockHtml(w) : ''}`, {
     knoepfe: `${i >= 0 ? '<button class="b gefahr" value="weg">Löschen</button>' : ''}<button type="button" class="b" data-zu>Abbrechen</button><button class="b primaer" value="ok">Speichern</button>`,
-    beiOk: d => { pflicht(d); const x = gl ? geraetLesen(lesen(d)) : (({ typsuche, ...r }) => r)(lesen(d)); pruef(x); x.id = w.id || feld[0] + Date.now().toString(36); const gx = { ...w, ...x }, wg = gl ? weitergabe(a, gx, w) : {}; if (gx.steuerId) x.steuerId = gx.steuerId; if (i >= 0) L[i] = { ...w, ...x }; else L.push({ ...vor, ...x }); speichere('anlage', AID, { [feld]: L, ...dazu, ...wg }); }
+    beiOk: d => { pflicht(d); const x = gl ? ueLesen(d, geraetLesen(lesen(d))) : (({ typsuche, ...r }) => r)(lesen(d)); pruef(x); x.id = w.id || feld[0] + Date.now().toString(36); const gx = { ...w, ...x }, wg = gl ? weitergabe(a, gx, w) : {}; if (gx.steuerId) x.steuerId = gx.steuerId; if (i >= 0) L[i] = { ...w, ...x }; else L.push({ ...vor, ...x }); speichere('anlage', AID, { [feld]: L, ...dazu, ...wg }); }
   }, gl ? geraetSichtbar : feld === 'netz' ? netzRechnungBinden : null);
   if (ok === 'weg' && await frage('Löschen', 'Eintrag wirklich löschen?', 'Löschen')) { L.splice(i, 1); speichere('anlage', AID, { [feld]: L }); }
+  if (ok && ok !== 'weg' && gl && F.typInfo(a.typ).steuer) await ueSteuerungAnlage(w);
   if (ok) UI.neuZeichnen();
 }
+/** 3.4 B4: nach dem Speichern eines ÜE-Geräts an der Anlage die Steuerungen der Meldungen abgleichen */
+async function ueSteuerungAnlage(vorher) {
+  const a = hol(AID), g = (a.geraeteliste || []).find(x => x.id === vorher.id) || (a.geraeteliste || []).at(-1); if (!g || (!istUeGeraet(g) && !(vorher.meldungen || []).length)) return;
+  const ab = SG.ueAbgleich(istUeGeraet(g) ? g : { ...g, meldungen: [] }, vorher, a.steuer || []), f = {};
+  let L = [...(a.steuer || []), ...ab.neu];
+  for (const n of ab.neu) { const z = ueBrandZuordnung(n, F.gruppenVon(a).map(x => x.mg)); if (z) f['sm_' + uid()] = z; }
+  if (await ueEntfernenFragen(ab, a.steuer || [])) L = L.filter(x => !ab.weg.includes(x.id)).map(x => ab.aendern.find(y => y.id === x.id) || x);
+  if (ab.neu.length || L.length !== (a.steuer || []).length || ab.aendern.length) speichere('anlage', AID, { steuer: L, ...f });
+}
+/** 3.4 B4: mehrere ÜE-Steuerungen zu einer Gruppe zusammenführen (z. B. „Störung + Abschaltung“ auf einem Kontakt) – Auswahl im Dialog */
+export async function ueZusammenDialog(gruppen) {
+  const G = gruppen.filter(x => x.art === 'ÜE-Meldung'); if (G.length < 2) { toast('Es gibt keine zwei ÜE-Steuerungen zum Zusammenführen.'); return null; }
+  return dialog('ÜE-Meldungen zusammenführen', `<p class="mut">Welche Steuerungen liegen auf einem gemeinsamen Kontakt? Die Meldungen bleiben in der Gruppe einzeln aufgeführt.</p>
+    ${G.map(x => `<label class="check"><input type="checkbox" data-ue-st="${esc(x.id)}" data-ue="${esc(x.ue || '')}"> ${esc(x.gruppe)}</label>`).join('<br>')}`, {
+    okText: 'Zusammenführen', beiOk: d => { const ids = $$('[data-ue-st]:checked', d).map(c => c.dataset.ueSt); if (ids.length < 2) throw new Error('Bitte mindestens zwei Steuerungen wählen.');
+      if (new Set($$('[data-ue-st]:checked', d).map(c => c.dataset.ue)).size > 1) throw new Error('Nur Meldungen derselben Übertragungseinrichtung zusammenführen.'); return ids; } });
+}
+A.ueZusammenAnlage = async () => {
+  const a = hol(AID); if (!technikEd(a)) return; const ids = await ueZusammenDialog(a.steuer || []); if (!ids) return;
+  const Z = SG.ueZusammenfuehren(ids.map(id => a.steuer.find(x => x.id === id))), f = { steuer: (a.steuer || []).filter(x => !ids.slice(1).includes(x.id)).map(x => x.id === Z.id ? Z : x) };
+  for (const z of SMX.zuordnungenAus(a)) if ((z.steuer || []).some(s => ids.slice(1).includes(s))) { const { id, ...r } = z; f['sm_' + id] = { ...r, steuer: [...new Set(z.steuer.map(s => ids.includes(s) ? Z.id : s))] }; }
+  speichere('anlage', AID, f); UI.neuZeichnen();
+};
 A.steuerNeu = () => listenDialog('steuer', 'Steuergruppe anlegen', SFELD, -1);
 A.steuerBearb = el => listenDialog('steuer', 'Steuergruppe bearbeiten', SFELD, +el.dataset.i);
 
@@ -659,6 +683,25 @@ export function geraetSichtbar(d) {
     vdsHinweis(d);
   }
   for (const [sel, an] of [['#f-unterart', kat === 'fwp'], ['#f-alsSteuer', kat === 'modul'], ['#f-fbl', kat === 'signalgeber']]) { const l = d.querySelector(sel)?.closest('label'); if (l) l.hidden = !an; }
+  const ue = d.querySelector('#ue-meldungen'); if (ue) ue.hidden = !istUeGeraet({ kat, unterart: d.querySelector('#f-unterart')?.value });   // 3.4 B4
+}
+// ---------- Lastenheft 16.12.2026 (3.4 B4): Übertragungseinrichtung – „Übertragene Meldungen“, je Meldung ein Feld; jede Meldung wird eine Steuerung
+const ueZeile = m => `<span class="ue-zeile"><input class="ue-m" value="${esc(m)}" maxlength="80" aria-label="Meldung"><button type="button" class="b mini ohnerand" data-a="ueMeldungWeg" aria-label="Meldung entfernen">×</button></span>`;
+export const ueBlockHtml = g => `<fieldset class="feld breit" id="ue-meldungen" ${istUeGeraet(g) ? '' : 'hidden'}><legend>Übertragene Meldungen</legend>
+  <div class="knopfreihe">${SG.UE_VORSCHLAEGE.map(m => `<button type="button" class="b klein" data-a="ueVorschlag" data-m="${esc(m)}">${esc(m)}</button>`).join('')}<button type="button" class="b klein" data-a="ueMeldungPlus">＋ Meldung</button></div>
+  <div id="ue-liste">${(g?.meldungen || []).map(ueZeile).join('')}</div><p class="mut klein">Jede Meldung wird eine Steuerung „ÜE … : Meldung“ (Art ÜE-Meldung). „Brand“ bekommt in der Steuermatrix die Zuordnung „alle Meldegruppen, jeder Melder“.</p></fieldset>`;
+A.ueVorschlag = el => { const d = el.closest('dialog'), m = el.dataset.m; if ($$('.ue-m', d).some(i => i.value.trim() === m)) return; $('#ue-liste', d).insertAdjacentHTML('beforeend', ueZeile(m)); };
+A.ueMeldungPlus = el => { const d = el.closest('dialog'); $('#ue-liste', d).insertAdjacentHTML('beforeend', ueZeile('')); $$('.ue-m', d).at(-1)?.focus(); };
+A.ueMeldungWeg = el => el.closest('.ue-zeile')?.remove();
+/** Meldungen aus dem Dialog an den gelesenen Geräte-Eintrag (nur bei einer ÜE) */
+export const ueLesen = (d, x) => { const { meldungen, ...r } = x; if (!istUeGeraet(r)) return r; const M = [...new Set($$('.ue-m', d).map(i => i.value.trim()).filter(Boolean))]; return M.length ? { ...r, meldungen: M } : r; };
+/** Vorgabe-Zuordnung der Steuermatrix für eine Steuerung „Brand“: alle Meldegruppen, jeder Melder */
+export const ueBrandZuordnung = (g, mgListe) => (g.meldungen || []).some(m => /brand|feuer/i.test(m)) && mgListe.length ? { steuer: [g.id], art: 'mg', mg: [...mgListe].sort((x, y) => x - y), bereiche: [], bedingung: 'jeder' } : null;
+/** Rückfrage vor dem Löschen bzw. Ändern von ÜE-Steuerungen, deren Meldung entfernt wurde → true, wenn gelöscht werden soll */
+export async function ueEntfernenFragen(ab, steuer) {
+  if (!ab.weg.length && !ab.aendern.length) return false;
+  const N = [...ab.weg.map(id => (steuer.find(x => x.id === id) || {}).gruppe), ...ab.aendern.map(x => `${(steuer.find(y => y.id === x.id) || {}).gruppe} → ${x.gruppe}`)].filter(Boolean);
+  return frage('Steuerung der Meldung löschen?', `Die entfernte Meldung ist eine Steuerung: ${N.join('; ')}. Soll die Steuerung gelöscht bzw. angepasst werden?`, 'Löschen');
 }
 /** Gelesenen Geräte-Eintrag bereinigen: ausgeblendete Felder leer; das Häkchen fbl wird nicht gespeichert; die Bezeichnung
  *  setzt allein der change-Handler beim Anhaken – beim Speichern bleibt bez, wie sie im Feld steht */
@@ -666,7 +709,7 @@ export const geraetLesen = ({ fbl, typsuche, ...x }) => ({ ...x, kat: x.kat || '
 // Typwahl im Geräte-Dialog: Bezeichnung und VdS-Nr. vorbelegen, solange leer (bzw. selbst vorbelegt); Typ eines anderen Herstellers setzt dessen Namen
 document.addEventListener('change', e => {
   const d = e.target.closest?.('dialog'); if (!d || !d.querySelector('#f-alsSteuer')) return;
-  if (e.target.id === 'f-kat') return geraetSichtbar(d);
+  if (e.target.id === 'f-kat' || e.target.id === 'f-unterart') return geraetSichtbar(d);
   if (e.target.id === 'f-fbl') {   // Häkchen „Feuerwehr-Blitzleuchte“: Bezeichnung setzen bzw. wieder leeren
     const b = d.querySelector('#f-bez'); if (!b) return; delete b.dataset.auto;
     if (e.target.checked) b.value = FBL; else if (istFbl(b.value)) b.value = '';
