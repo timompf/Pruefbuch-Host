@@ -307,12 +307,15 @@ async function lgLesen(f){const b=await f.arrayBuffer(),u=new Uint8Array(b);
    hvTab: Kopfzeile (erste Zeile mit Tabulator und ohne „;“, Titelzeilen davor sind erlaubt) → Tabulatoren durch „;“ ersetzt, sonst null. Felder mit „;“ kommen in
    Anführungszeichen, damit hvSplit sie ganz lässt. Wird vor den Herstellerprüfungen versucht (Hekatron und Hertek mit Tabulator). */
 function hvTab(text){const Z=hvZeilen(text),k=Z.findIndex(z=>z.includes("\t")&&!z.includes(";"));if(k<0)return null;
- return Z.map(z=>z.split("\t").map(f=>f.includes(";")&&!/^\s*"/.test(f)?'"'+f.replace(/"/g,'""')+'"':f).join(";")).join("\n");}
+ return Z.map((z,i)=>i<k?z:z.split("\t").map(f=>f.includes(";")&&!/^\s*"/.test(f)?'"'+f.replace(/"/g,'""')+'"':f).join(";")).join("\n");}   /* K3.1: erst ab der Kopfzeile */
+/* hvTabFmt: Ergebnis eines Herstellerlesers aus der Tabulator-Fassung – die Vorschau nennt „(Tabulator)“ statt „(CSV)“ (K3.1) */
+function hvTabFmt(P){if(!P)return P;const f=String(P.fmt||"");return {...P,fmt:/\((CSV|Text)\)$/.test(f)?f.replace(/\((CSV|Text)\)$/,"(Tabulator)"):f+" (Tabulator)"};}
 /* importHinweis: Meldung für eine nicht erkannte Datei. Spuren in Dateiname und den ersten 4000 Zeichen nennen den erwarteten Export
    des Herstellers; ohne Spur eine Kurzliste aller unterstützten Exporte. Verweise auf die Wiki-Artikel „Anlagendaten importieren“. */
-const HV_SPUR=[[/Integral|TZ\/Ring/i,"Die Datei sieht nach Hekatron aus, ist aber keine Teilnehmerliste. Erwartet: Integral Analysis › Teilnehmerdaten › als CSV speichern. Anleitung: Wiki › Import: Hekatron."],
+/* K3.1: einzelne allgemeine Wörter („Knoten“, „Integral“) reichen nicht – erst zusammen mit einem Fachbegriff des Herstellerexports */
+const HV_SPUR=[[/Integral\s*(Analysis|Data\s*Center|Application)|Integral[\s\S]{0,4000}(Teilnehmer|Meldergruppe|Melder|Subscriber|Hekatron)|(Teilnehmer|Meldergruppe|Melder|Subscriber|Hekatron)[\s\S]{0,4000}Integral|TZ\/Ring/i,"Die Datei sieht nach Hekatron aus, ist aber keine Teilnehmerliste. Erwartet: Integral Analysis › Teilnehmerdaten › als CSV speichern. Anleitung: Wiki › Import: Hekatron."],
  [/tools\s*8000/i,"Die Datei sieht nach Esser aus, ist aber keine bekannte Liste. Erwartet: tools 8000 › Meldergruppen als CSV exportieren oder Übersicht Teilnehmer › Datei › Export › .csv. Anleitung: Wiki › Import: Esser."],
- [/Penta|Knoten/i,"Die Datei sieht nach Hertek aus, ist aber keine Teilnehmerliste. Erwartet: Penta ConfigTool › Datei › Exportieren › Teilnehmer- und MG-Infos (.txt, unverändert). Anleitung: Wiki › Import: Hertek."],
+ [/Penta|Knoten[\s\S]{0,200}(Loop|Adresse|Teilnehmer|MG)/i,"Die Datei sieht nach Hertek aus, ist aber keine Teilnehmerliste. Erwartet: Penta ConfigTool › Datei › Exportieren › Teilnehmer- und MG-Infos (.txt, unverändert). Anleitung: Wiki › Import: Hertek."],
  [/INSPIRE/i,"Die Datei sieht nach Notifier INSPIRE aus. Erwartet: der Inspire-Export als Zip-Datei, unverändert und nicht entpackt. Anleitung: Wiki › Import: Notifier INSPIRE."],
  [/NF5000/i,"Die Datei sieht nach einer Notifier-NF-Zentrale aus. Erwartet: die Datenbank (.mdb) oder der Export-Text aus NF5000-PK, unverändert. Anleitung: Wiki › Import: Notifier NF-Zentralen."]];
 function importHinweis(text,name){const k=String(name||"")+"\n"+String(text||"").slice(0,4000),s=HV_SPUR.find(([re])=>re.test(k));if(s)return s[1];
@@ -320,7 +323,7 @@ function importHinweis(text,name){const k=String(name||"")+"\n"+String(text||"")
 /* lgAccess: Kopf einer Access-Datenbank (.mdb, „Standard Jet DB“) – im Ereignisspeicher-Dialog gibt es dafür eine eigene Meldung */
 const lgAccess=u=>!!u&&u.length>=19&&u[0]===0&&u[1]===1&&u[2]===0&&u[3]===0&&String.fromCharCode(...u.subarray(4,19))==="Standard Jet DB";
 /* ===================== Ende der übernommenen Leser ===================== */
-export { hvTab, importHinweis };
+export { hvTab, hvTabFmt, importHinweis };
 
 // ---------- Datei lesen: Text mit passender Zeichenkodierung
 async function textVon(buf) {
@@ -387,7 +390,8 @@ const typNorm = t => { const x = String(t || '').toUpperCase().replace(/\s+/g, '
  *  Tabelle mit Spur „Integral“ (Meldergruppen-Export des IntegralDataCenter) bekommt einen Hinweis. null = nicht erkannt (Meldung: importHinweis) */
 function melderAusText(t, wr = null) {
   const her = x => hvEsserCsv(x) || hvEsserMelderservice(x) || hvHekatron(x, wr) || hvHertekCsv(x) || hvHertekSemikolon(x);
-  const tt = hvTab(t), H = (tt && her(tt)) || her(t); if (H) return H;
+  const tt = hvTab(t), HT = tt && her(tt); if (HT) return hvTabFmt(HT);   // K3.1: Vorschau nennt „(Tabulator)“
+  const H = her(t); if (H) return H;
   const P = tabelleAllgemein(xCsv(t));
   if (P && /Integral/i.test(String(t).slice(0, 4000))) P.hin.push('Hekatron-Meldergruppenexport: Spalten bitte prüfen');
   return P;

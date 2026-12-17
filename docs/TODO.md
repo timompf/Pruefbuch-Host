@@ -10,13 +10,9 @@ Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/su
 - Zurückgestellt aus K2: Gleichzeitiges Verschieben im selben Blockschaltbild kann für die gezeichneten Blätter (Feld bloecke) noch einen Konflikt ablegen; die Positionen selbst bleiben erhalten
 - Grenze aus P4: Die JS-Regeln (`abschluesseZusammenfuehren` in `web/js/abschluss.js`) dienen nur dem Gleichlauf mit dem Server bzw. den Tests – die Oberfläche führt selbst nicht zusammen
 - Zurückgestellt aus K1: Browsertests für die Neuerzeugung aus „Verworfenen übernehmen“ und für den Filter doppelter Mängel im IBN-Protokoll
-- Zurückgestellt aus P3: `hvTab` erst ab der Kopfzeile anwenden; Vorschau-Format „Hekatron (Tabulator)“; Querverweis auf fehlenden Wiki-Artikel im Anleitungsfenster mit Hinweis statt Hash-Wechsel; Überblick-Artikel um Hertek-Tabulator und Bedienung des Anleitungsfensters ergänzen; Quellen im Artikel „Tabellen und Word“
 - Zurückgestellt aus P3: Menüpfade in den Import-Artikeln (Herstellerprogramme tools 8000, Hekatron, Hertek, Notifier) mit den eigenen Programmversionen prüfen und ggf. berichtigen – **Timon**
-- Zurückgestellt aus P3: Spuren für den Hinweis bei nicht erkannter Datei sind breit („Knoten“ → Hertek, „Integral“ → Hekatron) und können bei fremden Dateien den falschen Hersteller nennen – bei Bedarf enger fassen (`importHinweis` in `web/js/importe.js`)
 - Zurückgestellt aus P2: Anlagentechnik schlägt nur Steuergruppen vor, keine Geräte-Vorschläge; einen offenen Vorschlag bearbeitet jeweils nur ein Gerät
-- Zurückgestellt aus P1: Ringnamen bei kollidierenden Zentralen („1-A“/„1A“) können zwischen IBN und Anlagentechnik auseinanderlaufen – `ringeZuFeldern` (bsbeditor.js) mit `a.teilnehmer._feld` vorbelegen
 - Zurückgestellt aus P1: `F.darf` in `melderImportDialog` ohne `pid` prüfen
-- Zurückgestellt aus P1: Netzteil-Dialog – Typ suchen wie im Geräte-Dialog
 - Zurückgestellt aus P1: restliche feste Wartezeiten in `tests/browser_liste1312.py` und `browser_liste1412.py` durch Bedingungen ersetzen
 - Zurückgestellt aus P1: wackelige Browsertests `browser_liste1212`, `browser_kopplung`, `sicherheit_test` (`umbinden…`) stabilisieren
 - Symbole FSD/FSE/Blitzleuchte nach DIN 14034-6 prüfen, sobald die Norm vorliegt – **Timon**
@@ -33,6 +29,7 @@ Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/su
 - Lagerverwaltung – Paket P6 des Plans: vorerst nicht begonnen, der Auftraggeber passt den Plan an (Lastenheft beim Auftraggeber, nicht im Repository)
 
 ## Erledigt
+- K3 „Import und Wiki – Nachträge“: Tabulator-Umsetzung erst ab der Kopfzeile, Vorschau „(Tabulator)“, Herstellerhinweis nur bei echten Merkmalen, Hinweis statt Seitenwechsel bei fehlendem Artikel im Anleitungsfenster, Überblick erklärt das Anleitungsfenster, Quellen im Tabellen-Artikel, Ringnamen kollidierender Zentralen wie an der Anlage, Netzteil-Dialog mit Typsuche (Branch `fix/import-nachtrag`)
 - K2 „Abgleich je Eintrag“: Netzteile je Id, Konflikte je Id nur mit dem einen Eintrag, Blockschaltbild-Positionen je Gerät (bpos_<id>), Pfeiltasten speichern gesammelt, Änderungen an nicht mehr sichtbaren Anlagen unter Konflikte (Branch `fix/abgleich-je-eintrag`)
 - K1 „Zweiter Abschluss – Nachträge“: „erneut prüfen“ bleibt, Checklistenpunkte je Punkt mit Konflikt, Festschreiben bleibt, abweichende Unterschrift als Konflikt statt verworfen, Wiederholung nur über frühere Unterschriften, Storno sperrt die Neuerzeugung, Protokoll gleich nach dem Abgleich neu erzeugt, Hinweis auch bei Zusammenführung am Server, Konflikte am Gerät nicht doppelt, Spalte „Feld“ lesbar (Branch `fix/revision-nachtrag`)
 - Paket P5 „Blockschaltbild: Geräte frei verschieben“: Geräte mit Maus oder Finger ziehen, Tastatur, „Automatisch setzen“ und „Auf Blatt …“, „Alle automatisch“, Warnung bei Überschneidung (Branch `feature/blockschaltbild-frei`)

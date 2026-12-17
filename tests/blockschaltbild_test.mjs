@@ -520,4 +520,15 @@ const BR = B.bedienteileBild({ bus: [{ name: 'ABF EG' }], ring: true }); t(BR.ka
   const beide = B.posAusFeldern(bild, { ...d, ...A, ...Bf });
   t(beide.knoten.find(k => k.id === 'FAT').pos?.x === 900 && beide.knoten.find(k => k.id === 'UE').pos?.x === 1200, 'zwei Geräte, verschiedene Geräte verschoben → beide Positionen', beide.knoten);
 }
+
+// ---------------- K3.3: Ringnamen kollidierender Zentralen („1-A“/„1A“) in der IBN wie an der Anlage (a.teilnehmer mit _feld)
+{
+  const T = [{ zentrale: '1A', ring: '1', adresse: 1 }, { zentrale: '1-A', ring: '1', adresse: 1 }];
+  const anlage = [{ zentrale: '1A', ring: '1', adresse: 1, _feld: 'tn_1A_1' }, { zentrale: '1-A', ring: '1', adresse: 1, _feld: 'tn_1A_1_2' }];   // an der Anlage umgekehrt benannt als die Sortierung
+  const ohne = B.ringeZuFeldern(T, []), mit = B.ringeZuFeldern(T, [], anlage);
+  t(mit.tn_1A_1?.[0]?.zentrale === '1A' && mit.tn_1A_1_2?.[0]?.zentrale === '1-A', 'K3.3: ringeZuFeldern übernimmt die Ringnamen der Anlage (a.teilnehmer._feld)', mit);
+  t(ohne.tn_1A_1?.[0]?.zentrale === '1-A' || ohne.tn_1A_1?.[0]?.zentrale === '1A', 'K3.3: ohne Angaben der Anlage wie bisher');
+  const ibn = [{ feld: 'tn_1A_1', liste: [{ zentrale: '1-A', ring: '1', adresse: 1 }] }], v = B.ringeZuFeldern(T, ibn, anlage);
+  t(v.tn_1A_1?.[0]?.zentrale === '1-A', 'K3.3: vorhandene Ringe der IBN gehen vor die der Anlage', v);
+}
 console.log(`Blockschaltbild: ${ok} bestanden, ${nok} fehlgeschlagen`); process.exit(nok ? 1 : 0);
