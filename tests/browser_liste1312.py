@@ -3,7 +3,7 @@ Aufruf: python tests/browser_liste1312.py [matrix|technik|planpopup|plaus|raster
 import sys, os, re
 from playwright.sync_api import sync_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from ibn_helfer import ruhe, Lauf, aufbauen, browser, hol, liste, speichere, warte, ok, ibn_starten, expect, HIER, ruhig, stabil, steht
+from ibn_helfer import ruhe, box, Lauf, aufbauen, browser, hol, liste, speichere, warte, ok, ibn_starten, expect, HIER, ruhig, stabil, steht
 
 L = Lauf("Liste 13.12.")
 TEIL = sys.argv[1] if len(sys.argv) > 1 else "alle"
@@ -14,7 +14,7 @@ G = [{"id": "g1", "mg": 1, "typ": "auto", "art": "ORM", "text": "Flur EG", "ring
 U = aufbauen(anlage={"gruppen": G, "steuer": [{"id": "s1", "gruppe": "Aufzug", "art": "Aufzug"}]},
              weitere=({"id": "pw", "art": "pruefung", "basis": 0, "felder": {"anlage": "a1", "art": "Wartung", "jahr": "2026", "quartal": "4", "datum": "2026-12-10", "tage": ["2026-12-10"], "status": "laufend", "techniker": ["Ada Admin"]}},))
 zelle = lambda pg, k: pg.locator('.melder-matrix .mz[data-k="%s"]' % k)
-x_von = lambda pg, sel: pg.locator(sel).first.evaluate("e => Math.round(e.getBoundingClientRect().left)")
+x_von = lambda pg, sel: ruhe(pg) and pg.locator(sel).first.evaluate("e => Math.round(e.getBoundingClientRect().left)")
 def plan_anlegen(pg, name="Grundriss EG"):
     """Plan (Bild) an der Anlage a1 hochladen; liefert die Kennung"""
     vorher = {x["id"] for x in liste(pg, "plan")}
@@ -96,11 +96,18 @@ try:
             L.pruefe(ia[0] == "DKM" and ia[1].endswith("/03") and ia[2] == "2" and len({str(x) for x in ma}) == 1, "Anlagentechnik: derselbe Gruppenkopf (Typ · im Jahr geprüft/von · Ring), feste Größen", [ia, ma])
             # große Gruppen: Matrix mit der Maus ziehen (drag-and-drop), ohne dass dabei ein Melder angeklickt wird
             pg.set_viewport_size({"width": 900, "height": 900}); pg.goto(U.host + "/#/pruefung/pw/melder"); pg.wait_for_selector("#pr-matrix.ziehbar .mz")
-            vor = pg.evaluate("() => [...document.querySelectorAll('#pr-matrix .mz.ok')].length"); bx = zelle(pg, "2/4").bounding_box()
+            vor = pg.evaluate("() => [...document.querySelectorAll('#pr-matrix .mz.ok')].length"); bx = box(pg, zelle(pg, "2/4"))
             cur = pg.evaluate("() => getComputedStyle(document.querySelector('#pr-matrix .mzellen')).cursor")
             pg.mouse.move(bx["x"] + 10, bx["y"] + 10); pg.mouse.down(); pg.mouse.move(bx["x"] - 150, bx["y"] + 12, steps=6); pg.mouse.up(); ruhe(pg)
             sl = pg.evaluate("() => [document.querySelector('#pr-matrix').scrollLeft, [...document.querySelectorAll('#pr-matrix .mz.ok')].length]")
             L.pruefe(sl[0] >= 100 and sl[1] == vor and cur == "grab", "breite Matrix: mit der Maus ziehen verschiebt sie (Zeiger „Hand“), kein Melder wird dabei umgeschaltet", [sl, vor, cur])
+            # K4.2: zeichnet ein Abgleich die Matrix während des Ziehens neu, zieht die Maus die neue Matrix weiter
+            pg.evaluate("() => { document.querySelector('#pr-matrix').scrollLeft = 0; }"); ruhe(pg); bx = box(pg, zelle(pg, "2/4"))
+            pg.mouse.move(bx["x"] + 10, bx["y"] + 10); pg.mouse.down(); pg.mouse.move(bx["x"] - 40, bx["y"] + 12, steps=3)
+            pg.evaluate("async () => (await import('./js/kern.js')).UI.neuZeichnen()")
+            pg.mouse.move(bx["x"] - 150, bx["y"] + 12, steps=3); pg.mouse.up(); ruhe(pg)
+            sl2 = pg.evaluate("() => document.querySelector('#pr-matrix').scrollLeft")
+            L.pruefe(sl2 >= 100, "K4.2: Neuzeichnen mitten im Ziehen – die Matrix folgt weiter der Maus", sl2)
             pg.set_viewport_size({"width": 1280, "height": 950})
         if teil("technik"):
             # A1 – ein Reiter „Meldegruppen und Melder“ in der Optik der Matrix mit allen Funktionen; A2 – Steuermatrix als Reiter
@@ -218,9 +225,9 @@ try:
             # Bedingungen statt fester Wartezeiten (GitHub Actions: Neuzeichnen nach dem Zoomen oder durch den Abgleich ersetzte #bsb-svg mitten im Rollen)
             ruhig(pg); pg.click('[data-a="bsbZoom"][data-d="1"]'); warte(pg, "document.querySelector('#bsb-zoomwert')?.textContent.trim() === '150 %'")
             pg.click('[data-a="bsbZoom"][data-d="1"]'); warte(pg, "document.querySelector('#bsb-zoomwert')?.textContent.trim() === '200 %'"); ruhig(pg); steht(pg, "#bsb-svg")
-            box = pg.evaluate("() => { const f = document.querySelector('#bsb-svg'); f.scrollIntoViewIfNeeded(true); const r = f.getBoundingClientRect(); return { x: r.x, y: r.y }; }")
+            fl_box = pg.evaluate("() => { const f = document.querySelector('#bsb-svg'); f.scrollIntoViewIfNeeded(true); const r = f.getBoundingClientRect(); return { x: r.x, y: r.y }; }")
             pg.evaluate("() => { const f = document.querySelector('#bsb-svg'); f.scrollLeft = 300; f.scrollTop = 250; }")
-            pg.mouse.move(box["x"] + 500, box["y"] + 300); pg.mouse.down(); pg.mouse.move(box["x"] + 380, box["y"] + 220, steps=6); pg.mouse.up()
+            pg.mouse.move(fl_box["x"] + 500, fl_box["y"] + 300); pg.mouse.down(); pg.mouse.move(fl_box["x"] + 380, fl_box["y"] + 220, steps=6); pg.mouse.up()
             sl = stabil(pg, "(() => { const f = document.querySelector('#bsb-svg'); return [f.scrollLeft, f.scrollTop]; })()")
             L.pruefe(abs(sl[0] - 420) <= 6 and abs(sl[1] - 330) <= 6 and pg.locator("dialog[open]").count() == 0, "Ziehen auf der Fläche verschiebt das Bild (und öffnet keinen Dialog)", sl)
             pg.evaluate("() => scrollTo(0, 260)"); stabil(pg, "scrollY")
@@ -322,7 +329,7 @@ try:
             if not pg.locator("#pl-vdirekt").get_attribute("aria-checked") == "true": pg.check("#pl-vdirekt")
             pg.evaluate("scrollTo(0, document.querySelector('#pl-svg').getBoundingClientRect().top + scrollY - 80)")
             def setze(fx, n):
-                pg.evaluate("document.querySelectorAll('.toast').forEach(t => t.remove())"); bx = pg.locator("#pl-svg").bounding_box(); pg.mouse.click(bx["x"] + bx["width"] * fx, bx["y"] + bx["height"] * 0.4)
+                pg.evaluate("document.querySelectorAll('.toast').forEach(t => t.remove())"); bx = box(pg, pg.locator("#pl-svg")); pg.mouse.click(bx["x"] + bx["width"] * fx, bx["y"] + bx["height"] * 0.4)
                 warte(pg, "document.querySelectorAll('#pl-svg .ebene-melder').length === %d" % n)
             setze(0.2, 1); setze(0.35, 2); hin = pg.inner_text("body"); setze(0.5, 3)
             A_ = {m["ref"]: m.get("adr", "") for m in liste(pg, "marker") if m.get("plan") == PL}
@@ -331,7 +338,7 @@ try:
             L.pruefe(pg.input_value("#pl-vadr") == "" and "Adr. – / 127" in pg.inner_text("#pl-vsum"), "die Zählung hält an, bis eine neue Startadresse eingetragen ist", [pg.input_value("#pl-vadr"), pg.inner_text("#pl-vsum")])
             pg.fill("#pl-vadr", "10"); pg.dispatch_event("#pl-vadr", "change"); pg.uncheck("#pl-vdirekt")
             # uncheck rollt zum Schalter; mit breiterer Schrift (GitHub Actions) lag der Klickpunkt danach unter dem Fensterrand → Klick über den Locator (rollt ihn ins Bild)
-            bx = pg.locator("#pl-svg").bounding_box(); pg.locator("#pl-svg").click(position={"x": bx["width"] * 0.65, "y": bx["height"] * 0.4}); pg.wait_for_selector("dialog[open] #mk-adr")
+            bx = box(pg, pg.locator("#pl-svg")); pg.locator("#pl-svg").click(position={"x": bx["width"] * 0.65, "y": bx["height"] * 0.4}); pg.wait_for_selector("dialog[open] #mk-adr")
             L.pruefe(pg.input_value("dialog[open] #mk-adr") == "10", "mit Rückfrage: die vorgeschlagene Adresse steht im Dialog und ist änderbar", pg.input_value("dialog[open] #mk-adr"))
             pg.fill("dialog[open] #mk-adr", "20"); ok(pg); warte(pg, "!document.querySelector('dialog[open]') && document.querySelectorAll('#pl-svg .ebene-melder').length === 4")
             L.pruefe(pg.input_value("#pl-vadr") == "21", "nach einer geänderten Adresse zählt es von dort weiter", pg.input_value("#pl-vadr"))

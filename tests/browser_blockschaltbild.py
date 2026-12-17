@@ -7,7 +7,7 @@ Ein-/Ausgänge an der Zentrale, weitere Zentrale und Ringzuordnung von Hand, Abs
 Aufruf: python tests/browser_blockschaltbild.py"""
 import os, sys, re, math, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from ibn_helfer import warte, Lauf, aufbauen, browser, hol, liste, ok, ibn_starten, sync_playwright, expect, HIER, speichere, TEST_ZEIT
+from ibn_helfer import ruhe, box, warte, Lauf, aufbauen, browser, hol, liste, ok, ibn_starten, sync_playwright, expect, HIER, speichere, TEST_ZEIT
 from layout_pruefer import zustandswechsel
 
 
@@ -146,15 +146,15 @@ try:
         if pg.locator("dialog[open]").count(): pg.click("dialog[open] [data-zu]")
         L.pruefe([x for x in bild()["knoten"] if x["id"] == ab["id"]][0].get("abschnitt") == "1. Obergeschoss" and pg.locator("#bsb-svg .abschnitt").count() == 1 and "1. Obergeschoss" in pg.locator("#bsb-svg .abschnitt").inner_html(), "Abschnitt ab einem Ringteilnehmer: Trennlinie mit Überschrift")
         # Reihenfolge der Peripherie
-        yv = pg.locator('#bsb-svg .geraet[data-id="FSE"]').first.bounding_box()["y"]; ys = pg.locator('#bsb-svg .geraet[data-id="SDA"]').first.bounding_box()["y"]
+        yv = box(pg, pg.locator('#bsb-svg .geraet[data-id="FSE"]').first)["y"]; ys = box(pg, pg.locator('#bsb-svg .geraet[data-id="SDA"]').first)["y"]
         pg.locator('#bsb-svg .geraet[data-id="FSE"]').first.dispatch_event("click"); pg.wait_for_selector('dialog[open] button[value="hoch"]'); pg.click('dialog[open] button[value="hoch"]'); warte(pg, "!document.querySelector('dialog[open]')"); pg.wait_for_timeout(300)
-        yn = pg.locator('#bsb-svg .geraet[data-id="FSE"]').first.bounding_box()["y"]; ys2 = pg.locator('#bsb-svg .geraet[data-id="SDA"]').first.bounding_box()["y"]
+        yn = box(pg, pg.locator('#bsb-svg .geraet[data-id="FSE"]').first)["y"]; ys2 = box(pg, pg.locator('#bsb-svg .geraet[data-id="SDA"]').first)["y"]
         L.pruefe(yv > ys and yn < ys2, "Gerät in der Reihenfolge nach oben geschoben (FSE vor den FSD-Adapter)", [yv, ys, yn, ys2])
         # Zoom der Blätter
-        bw = pg.locator("#bsb-svg .bsbblatt").first.bounding_box()["width"]; pg.click('[data-a="bsbZoom"][data-d="1"]'); pg.wait_for_timeout(300)
-        L.pruefe("150" in pg.inner_text("#bsb-zoomwert") and pg.locator("#bsb-svg .bsbblatt").first.bounding_box()["width"] > bw * 1.4, "Blätter vergrößern (150 %)")
-        pg.click('[data-a="bsbZoom"][data-d="0"]'); pg.wait_for_timeout(300)
-        L.pruefe("100" in pg.inner_text("#bsb-zoomwert") and abs(pg.locator("#bsb-svg .bsbblatt").first.bounding_box()["width"] - bw) < 3, "Einpassen stellt 100 % wieder her")
+        bw = box(pg, pg.locator("#bsb-svg .bsbblatt").first)["width"]; pg.click('[data-a="bsbZoom"][data-d="1"]'); ruhe(pg)
+        L.pruefe("150" in pg.inner_text("#bsb-zoomwert") and box(pg, pg.locator("#bsb-svg .bsbblatt").first)["width"] > bw * 1.4, "Blätter vergrößern (150 %)")
+        pg.click('[data-a="bsbZoom"][data-d="0"]'); ruhe(pg)
+        L.pruefe("100" in pg.inner_text("#bsb-zoomwert") and abs(box(pg, pg.locator("#bsb-svg .bsbblatt").first)["width"] - bw) < 3, "Einpassen stellt 100 % wieder her")
         mo = [x for x in bild()["knoten"] if x.get("rolle") == "modul" and x.get("ring")][0]
         pg.locator('#bsb-svg .geraet[data-id="%s"]' % mo["id"]).dispatch_event("click"); pg.wait_for_selector("dialog[open] #bg-ein")
         pg.select_option("dialog[open] #bg-symbol", "STR"); pg.fill("dialog[open] #bg-ein", "Rückmeldung RWA"); pg.fill("dialog[open] #bg-aus", "RWA AUF\nAufzug Brandfall"); ok(pg)
@@ -184,8 +184,12 @@ try:
         abf = [x for x in hol(pg, did)["bild"]["knoten"] if x["name"] == "Bedienfeld Pforte"][0]
         L.pruefe(abf.get("symbol") == "ABF" and pg.locator('#bsb-svg .geraet[data-id="%s"] circle' % abf["id"]).count() == 2, "Gerät mit frei gewähltem BHE-Symbol (ABF – Abgesetztes Bedienfeld)", abf)
         warte(pg, "document.querySelector('#dk-vorschau').contentDocument && document.querySelector('#dk-vorschau').contentDocument.querySelectorAll('.svgblock.blatt svg').length > 0")
-        fr = pg.frame_locator("#dk-vorschau")
-        L.pruefe(fr.locator(".svgblock.blatt svg").count() == pg.locator("#bsb-svg svg.blatt").count() and "rotate(90" in fr.locator(".svgblock.blatt svg").first.inner_html() and fr.locator("table.kopfdaten").count() == 0 and fr.locator(".kachel, footer").count() == 0, "Druck: je Blatt eine Seite, gedreht, ohne Kopfdaten-Tabelle, Kopfleiste und Fuß (Schriftfeld)")
+        fr = pg.frame_locator("#dk-vorschau"); ruhe(pg)
+        bis(lambda: fr.locator(".svgblock.blatt svg").count() == pg.locator("#bsb-svg svg.blatt").count())   # die Vorschau zeichnet nach dem Editor
+        DRUCK = lambda: fr.locator(".svgblock.blatt svg").count() == pg.locator("#bsb-svg svg.blatt").count() and "rotate(90" in fr.locator(".svgblock.blatt svg").first.inner_html() and fr.locator("table.kopfdaten").count() == 0 and fr.locator(".kachel, footer").count() == 0
+        bis(lambda: DRUCK())   # die Vorschau lädt nach Änderungen neu: nicht mitten im Neuladen lesen
+        L.pruefe(fr.locator(".svgblock.blatt svg").count() == pg.locator("#bsb-svg svg.blatt").count() and "rotate(90" in fr.locator(".svgblock.blatt svg").first.inner_html() and fr.locator("table.kopfdaten").count() == 0 and fr.locator(".kachel, footer").count() == 0, "Druck: je Blatt eine Seite, gedreht, ohne Kopfdaten-Tabelle, Kopfleiste und Fuß (Schriftfeld)",
+                 [fr.locator(".svgblock.blatt svg").count(), pg.locator("#bsb-svg svg.blatt").count(), "rotate(90" in fr.locator(".svgblock.blatt svg").first.inner_html(), fr.locator("table.kopfdaten").count(), fr.locator(".kachel, footer").count()])
         # Bild im alten Aufbau (eine Zentrale für Ringe zweier Zentralen): wird umgestellt gezeigt und beim Bearbeiten so gespeichert (Review Important 3)
         alt = {"titel": "Blockschaltbild", "knoten": [{"id": "BMZ", "name": "Alt", "rolle": "zentrale"}, {"id": "t1", "rolle": "melder", "typ": "ORM", "mg": 1, "nr": 1, "ring": "1|101"}, {"id": "t2", "rolle": "melder", "typ": "ORM", "mg": 2, "nr": 1, "ring": "3|201"}],
                "kanten": [{"id": "k1", "von": "BMZ", "nach": "t1", "farbe": "rot", "art": "ring", "ring": "1|101"}, {"id": "k2", "von": "t1", "nach": "BMZ", "farbe": "rot", "art": "ring", "ring": "1|101", "rueck": True}, {"id": "k3", "von": "BMZ", "nach": "t2", "farbe": "rot", "art": "ring", "ring": "3|201"}, {"id": "k4", "von": "t2", "nach": "BMZ", "farbe": "rot", "art": "ring", "ring": "3|201", "rueck": True}],
@@ -269,6 +273,7 @@ try:
         L.pruefe(pos(neu) is not None and pos(neu) != pn, "K4.3: Pfeil allein verschiebt das Gerät weiterhin", [pn, pos(neu)])
         pg.keyboard.press("Home"); bis(lambda: pos(neu) is None)
         # Ziehen um 4 px ist ein Klick und öffnet den Gerätedialog – mit „Automatisch setzen“ und „Auf Blatt …“
+        bis(lambda: pg.evaluate(BL_JS, did)); ruhe(pg)   # gesammeltes Speichern der Blätter abwarten, sonst zeichnet es zwischen Drücken und Loslassen neu
         m = ort_fest("FSE"); pg.mouse.move(m["x"], m["y"]); pg.mouse.down(); pg.mouse.move(m["x"] + 4, m["y"], steps=2); pg.mouse.up()
         pg.wait_for_selector("dialog[open] #bg-name")
         L.pruefe(pos("FSE") is None and pg.locator('dialog[open] button[value="auto"]').count() == 1 and pg.locator('dialog[open] button[value="blatt"]').count() == 1, "Ziehen um 4 px öffnet den Gerätedialog (ohne pos) mit „Automatisch setzen“ und „Auf Blatt …“")
