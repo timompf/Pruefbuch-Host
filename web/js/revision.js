@@ -121,7 +121,7 @@ export async function dokumentNachZusammenfuehrung(p) {
  *  (2) Hinweis „… als Revision R0n zusammengeführt“, wenn der Server einen hier gesendeten Abschluss erst später zusammengeführt hat
  *  (gekoppeltes Gerät, Abgleichsdatei). Einträge älter als 14 Tage verfallen. */
 export async function abschlussNachAbgleich() {
-  for (const art of ['pruefung', 'einsatz']) for (const x of liste(art, y => y.protokoll_neu && y.status === 'abgeschlossen')) await protokollNeuErzeugen(art, x);
+  // 5.0: zuerst der Hinweis, dann neu erzeugen – ein neuer Dokumentstand (Siegel, PDF) dauert länger als früher das HTML
   const o = abschluesseLesen(); let geaendert = false;
   for (const [id, m] of Object.entries(o)) {
     const x = hol(id), nr = zusammenMeldung(m, x, S.benutzer?.name);
@@ -129,6 +129,7 @@ export async function abschlussNachAbgleich() {
     if (nr || !x || Date.now() - (+m.zeit || 0) > 14 * 864e5) { delete o[id]; geaendert = true; }
   }
   if (geaendert) abschluesseSchreiben(o);
+  for (const art of ['pruefung', 'einsatz']) for (const x of liste(art, y => y.protokoll_neu && y.status === 'abgeschlossen')) await protokollNeuErzeugen(art, x);
 }
 NACH_ABGLEICH.push(abschlussNachAbgleich);
 A.revVerwerfen = async el => {
@@ -144,8 +145,10 @@ A.revAlt = async el => {
   const f = (x.rev_alt || []).find(y => +y.nr === nr);
   const html = f?.html || (inRev(x) && nr === revNr(x) - 1 ? x.rev.html || x.rev.basis?.protokoll : '') || '';
   if (!html && !f?.nicht_erzeugt) {   // 5.0: Protokoll als Dokument – die frühere Fassung ist ein früherer Stand des Dokuments
+    if (x.art === 'Inbetriebnahme') (await import('./ibn.js')).ibnProtokollVon(x.id); else (await import('./pruefung.js')).pruefprotokollVon(x.id);   // zwei Erstfassungen erst zu einer Reihe
     const D = liste('dokument', d => d.pruefung === x.id && (d.art === 'pruefprotokoll' || d.art === 'ibnprotokoll') && !d.geloescht).sort((a, b) => (+a.rev || 0) - (+b.rev || 0) || String(a.zeit || '').localeCompare(String(b.zeit || '')));
-    if (D.length) { location.hash = (await import('./dokumenteditor.js')).dokLink(D[Math.min(nr, D.length) - 1].id); return; }
+    const erster = D.filter(d => !d.vorgaenger).sort((a, b) => String(a.zeit || '').localeCompare(String(b.zeit || '')))[0];
+    if (D.length) { location.hash = (await import('./dokumenteditor.js')).dokLink((nr <= 1 && erster ? erster : D[Math.min(nr, D.length) - 1]).id); return; }
   }
   if (!html) { toast('Diese Fassung ist auf dem Gerät nicht vorhanden.', 'fehler'); return; }
   const P = await import('./protokoll.js');
