@@ -3,7 +3,8 @@ import { readFileSync } from 'fs';
 import vm from 'vm';
 const src = readFileSync(new URL('../web/js/importe.js', import.meta.url), 'utf8');
 const teil = src.slice(src.indexOf('const pad = n =>'), src.indexOf('/* ===================== Ende der übernommenen Leser'));
-const ctx = { TextDecoder, TextEncoder, Uint8Array, DataView, Blob, Response, console }; vm.createContext(ctx);
+const DC = await import(new URL('../web/js/datacenter.js', import.meta.url)), IX = await import(new URL('../web/js/integralxml.js', import.meta.url));   // 16.12.2026 (4.1/4.2): neue reine Leser
+const ctx = { TextDecoder, TextEncoder, Uint8Array, DataView, Blob, Response, console, DC, IX }; vm.createContext(ctx);
 vm.runInContext(teil + '\n;this.L={xCsv,hvEsserCsv,hvHekatron,hvHertekCsv,hvHertekXlsx,lgCsvH,lgParse,lgXlsx,lgZeit,lgOrt,lgServerFmt,hvTypEsser,hvTypHekatron,hvTypHertek,hvEsserMelderservice,hvHertekSemikolon,hvTab,hvTabFmt,importHinweis,lgAccess};', ctx);
 const L = ctx.L; let ok = 0, fehl = 0;
 const pruefe = (b, t) => { if (b) ok++; else { fehl++; console.log('FEHLER:', t); } };

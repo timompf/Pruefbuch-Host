@@ -146,3 +146,23 @@ export function fwpAbleiten(geraete, katalog = null, eigene = []) {
     return { ...g };
   });
 }
+
+// ---------- Lastenheft 16.12.2026 (4.4 F4): Artikel aus Importen dem Katalog zuordnen (alle Hersteller) – kein Raten
+/** Schreibweisen eines Typs zum Vergleich: klein, ohne Leerzeichen/Bindestriche; ohne Suffix „-05“; ohne „X“ am Ende */
+const kn = v => k(v).replace(/[\s\-_.]+/g, '');
+function formen(t) {
+  const roh = String(t ?? '').trim(); if (!roh) return [];
+  const a = roh.replace(/-\d\d$/, ''), F = [roh, a].map(kn).filter(Boolean);
+  return [...new Set([...F, ...F.map(x => x.replace(/x$/, ''))])].filter(x => x.length >= 3);
+}
+/** { marke?, typ?, artnr? } → { treffer: Typ|null, grund: 'artnr'|'typ'|'synonym'|null }. Reihenfolge: Artikelnummer exakt, Typ normalisiert, Synonyme je Hersteller. */
+export function artikelZuordnen(e, katalog, eigene = []) {
+  const T = [...(katalog?.typen || []), ...(Array.isArray(eigene) ? eigene : [])].filter(x => x && x.typ), m = k(markeVon(e?.marke || '', katalog));
+  const passend = L => (m && L.find(x => k(markeVon(x.marke, katalog)) === m)) || L[0] || null;
+  const an = k(e?.artnr); if (an) { const t = passend(T.filter(x => x.artnr && k(x.artnr) === an)); if (t) return { treffer: { ...t }, grund: 'artnr' }; }
+  const F = formen(e?.typ); if (!F.length) return { treffer: null, grund: null };
+  const t = passend(T.filter(x => formen(x.typ).some(f => F.includes(f)))); if (t) return { treffer: { ...t }, grund: 'typ' };
+  const S = katalog?.synonyme || {}, nach = [...(m ? Object.entries(S).filter(([h]) => k(h) === m) : []), ...Object.entries(S).filter(([h]) => h !== '_hinweis' && k(h) !== m)];
+  for (const [, tab] of nach) for (const f of F) { const ziel = tab?.[f] || tab?.[f.replace(/x$/, '')]; if (ziel) { const z = passend(T.filter(x => kn(x.typ) === kn(ziel))); if (z) return { treffer: { ...z }, grund: 'synonym' }; } }
+  return { treffer: null, grund: null };
+}
