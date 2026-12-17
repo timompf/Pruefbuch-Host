@@ -189,8 +189,8 @@ try:
             L.pruefe(len(neu) == 1 and neu[0]["art"] == "Sonstiges" and str(neu[0].get("anz")) == "2" and neu[0].get("id"), "Modul mit Haken: Steuergruppe (Bezeichnung, Sonstiges, Anzahl)", st)
             L.pruefe(len([x for x in st if x["gruppe"].strip().lower() == "lüftung"]) == 1 and not any(x["gruppe"] == "Koppler ohne Haken" for x in st) and len(st) == 3, "Abschluss übernimmt die Entwurfs-Steuergruppen: vorhandene nicht doppelt, Modul ohne Haken keine Steuergruppe", st)
             L.pruefe(hol(pg, alt_id)["bild"] == alt_json[0] and hol(pg, alt_id)["bloecke"] == alt_json[1], "gespeichertes Blockschaltbild nach allem unverändert")
-            pg.goto(U.host + "/#/anlage/a2/technik/steuer"); pg.wait_for_selector("#haupt table.liste")
-            L.pruefe("Steuerung Aufzug <i>" in pg.inner_text("#haupt table.liste"), "Steuergruppe in der Anlagentechnik, maskiert")
+            pg.goto(U.host + "/#/anlage/a2/technik/steuer"); pg.wait_for_selector("#sg-karten")   # 16.12.2026 (3.1 B1): Karten
+            L.pruefe("Steuerung Aufzug <i>" in pg.inner_text("#sg-karten"), "Steuergruppe in der Anlagentechnik, maskiert")
         if teil("technik"):
             # Anlagentechnik › Geräteaufstellung (ohne IBN): ÜE-Gerät setzt ue, Haken legt eine Steuergruppe der Anlage an
             def geraet(kat, bez, unterart="", anz="", haken=False):

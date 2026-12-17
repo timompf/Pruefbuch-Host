@@ -5,6 +5,16 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Steuergruppen und Steuermatrix (Lastenheft 16.12.2026, Schritt 3, Branch `feature/steuermatrix`)
+- **Neue Steuermatrix aus Zuordnungen:** „＋ Zuordnung“ wählt Steuerungen und Auslöser: Meldegruppen und Bereiche als einzelne Felder, Alarmierungsbereich, Eingang, Extern, Störung, ÜE, Taste, Tag/Nacht oder Verzögerungsebene, dazu die Bedingung jeder Melder, 2-Melder oder 2-Gruppen und optional eine Verzögerung. Ansicht als Liste oder als Matrix (fester Kopf, 5er-Linien, Zelle öffnet die Zuordnung). Die Simulation zeigt, was bei wie vielen Meldern auslöst (`web/js/steuermatrix.js`, `web/js/steuermatrixui.js`).
+- **Bearbeiten im Vorgang:** Inbetriebnahme und Anlagenänderung bearbeiten die Steuermatrix im Entwurf; der Abschluss übernimmt sie. An der Anlage gibt es nur Ansicht und Simulation (`web/js/ibnanlage.js`, `web/js/anlage.js`).
+- **Alte Klick-Matrix** erscheint grau als „aus alter Matrix“; „übernehmen“ legt daraus Zuordnungen an. UND sowie „k aus n“ stehen dann als Bemerkung.
+- **Dokument Steuermatrix:** Spalte „Auslösung durch“ aus den Zuordnungen, neue Spalte „Bedingung“ (`web/js/dokument.js`).
+- **Steuergruppen als Karten** in Anlagentechnik: Name, Art und Anzahl, „ausgelöst durch“, Anschluss und Kontakt, Orte eingeklappt, Stand der funktionalen Kette. Am Kartenfuß: Bearbeiten, Steuermatrix, Löschen.
+- **Steuergruppen in der Prüfung:** je Gruppe eine Zeile mit Ergebnis-Combobox für alle Einheiten; ⌄ klappt Einheiten und Bemerkung auf. „Alle offenen Gruppen i. O.“ steht oben, die funktionale Kette am Listenende (`web/js/pruefung.js`).
+- **Übertragungseinrichtung:** Im Geräte-Dialog einer ÜE gibt es den Block „Übertragene Meldungen“ (Brand/Feuer, Störung, Abschaltung/Revision, Sabotage, ＋ Meldung). Jede Meldung wird eine Steuerung „ÜE …: Meldung“; „Brand“ bekommt die Zuordnung „alle Meldegruppen, jeder Melder“. Entfernen fragt nach, Zusammenführen mehrerer ÜE-Steuerungen ist möglich. Der Import schlägt erkannte ÜE-Meldungen vor, die ÜE wird per Auswahl zugeordnet (`web/js/steuergruppen.js`, `web/js/sgkarte.js`).
+- **Steuergruppen-Vorschlag** aus dem Import funktioniert auch im Vorgang „Anlagenänderung“.
+
 ### Dokumente, Unterschrift, Prüfergebnisse (Lastenheft 16.12.2026, Schritt 2, Branch `feature/dokumente-unterschrift`)
 - **Fertigstellen versiegelt:** Fertigstellen setzt ein Siegel über den Inhalt und legt das PDF an der Anlage ab. Danach unterschreibt jede vorgesehene Rolle einzeln, auch später und auf einem anderen Gerät („nachholen“); nach jeder Unterschrift ersetzt ein neues PDF das vorige. Protokolle fragen beim Fertigstellen nach der Unterschrift, Verzeichnisse, Steuermatrix, Blockschaltbild und Pläne nicht (`web/js/dokumenteditor.js`, `web/js/signatur.js`, `server.py`).
 - **Ändern eines fertigen Dokuments:** „Ändern …“ bietet „Revision anlegen“ (neuer Stand, die unterschriebene Fassung bleibt) oder – mit Recht „Siegel aufheben“ – „Ändern, Unterschriften werden ungültig“. Der Server lehnt Änderungen am versiegelten Inhalt ohne dieses Recht und Unterschriften zu einem anderen Stand ab (`server.py`).

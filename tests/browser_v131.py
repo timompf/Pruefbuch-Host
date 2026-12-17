@@ -36,14 +36,14 @@ with sync_playwright() as p:
     ws = openpyxl.load_workbook("/tmp/kl131.xlsx").active; kopf = [c.value for c in ws[1]]
     wert = ws.cell(row=2, column=kopf.index("Wt-Intervall") + 1).value
     assert str(wert) == "24", wert
-    # k aus n: k größer als zugeordnete Gruppen
+    # Zuordnung der Steuermatrix prüft vor dem Speichern (16.12.2026, 3.3; „k aus n“ der alten Matrix entfällt)
     pg.goto(URL + "/#/anlage/a1/matrix"); frei(pg, "a1")
-    pg.locator('[data-a="matrixBed"][data-s="s1"]').click(); d = pg.locator("dialog[open]"); d.locator("#f-art").select_option("kausn"); d.locator("#f-k").fill("3"); ok(pg)
-    expect(pg.locator("dialog[open] .fehler", has_text="nie auslösen")).to_be_visible()
-    d.locator("#f-k").fill("2"); d.locator("#f-verz").fill("-5"); ok(pg)
-    expect(pg.locator("dialog[open] .fehler", has_text="Verzögerung")).to_be_visible()
-    d.locator("#f-verz").fill("10"); ok(pg); pg.wait_for_timeout(300)
-    expect(pg.locator("th.senkrecht .marke", has_text="2 aus n")).to_be_visible()
+    pg.click('[data-a="smNeu"]'); d = pg.locator("dialog[open]"); ok(pg)
+    expect(pg.locator("dialog[open] .fehler", has_text="Steuerung")).to_be_visible()
+    d.locator('[data-sm-st="s1"]').check(); ok(pg)
+    expect(pg.locator("dialog[open] .fehler", has_text="Meldegruppe")).to_be_visible()
+    d.locator('[data-a="smMgPlus"]').click(); d.locator(".sm-mg").last.fill("1"); d.locator("#sm-verz").fill("10"); ok(pg); pg.wait_for_timeout(300)
+    expect(pg.locator("#sm-liste .sm-gruppe", has_text="Lüftung")).to_contain_text("MG 1")
     # Termin löschen fragt nach
     pg.goto(URL + "/#/anlage/a1"); pg.click("text=Termin planen"); ok(pg); pg.wait_for_timeout(300)
     pg.goto(URL + "/#/termine"); pg.locator('[data-a="terminBearbeiten"]').first.click()
