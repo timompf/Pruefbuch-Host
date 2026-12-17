@@ -57,7 +57,7 @@ def _ist_mangel(v):
 
 
 def _je_nr(feld, s, g, konflikte):
-    """Melder-Ergebnisse m_*/u_* je Nr.: spätere Zeit (ts) gewinnt, bei gleicher Zeit das Gerät → (Ergebnis, neue Nrn. vom Gerät)"""
+    """Melder-Ergebnisse m_* je Nr.: spätere Zeit (ts) gewinnt, bei gleicher Zeit das Gerät → (Ergebnis, neue Nrn. vom Gerät)"""
     erg, neu = dict(s), []
     for nr in sorted(g, key=_natuerlich):
         gw = g[nr]
@@ -74,6 +74,28 @@ def _je_nr(feld, s, g, konflikte):
             erg[nr] = gw
             konflikte.append((feld, {nr: sw}, {nr: gw}))
     return erg, neu
+
+
+def _unsicher(s, g):
+    """u_<mg> (erneut prüfen) je Nr.: gilt, sobald eine Seite es verlangt (logisches ODER, kein Konflikt)"""
+    erg = dict(s)
+    for nr in sorted(g, key=_natuerlich):
+        if nr not in s or not s[nr]:
+            erg[nr] = g[nr]
+    return erg, [nr for nr in sorted(g, key=_natuerlich) if nr not in s]
+
+
+def _punkt(feld, s, g, konflikte):
+    """Checklistenpunkt ck_<id> (ganzer Wert oder null): spätere Zeit (ts) gewinnt, bei gleicher Zeit das Gerät; Unterlegener als Konflikt"""
+    if _gleich(s, g):
+        return g
+    sts = str(s.get("ts") or "") if isinstance(s, dict) else ""
+    gts = str(g.get("ts") or "") if isinstance(g, dict) else ""
+    if sts > gts:
+        konflikte.append((feld, g, s))
+        return s
+    konflikte.append((feld, s, g))
+    return g
 
 
 def _je_schluessel(feld, s, g, konflikte):
@@ -106,9 +128,13 @@ def abschluesse_zusammenfuehren(server, geraet):
         gw, sw = geraet[k], server.get(k)
         if k in NIE:
             continue
-        if _mg_feld(k) and isinstance(gw, dict):
+        if k.startswith("ck_") and len(k) > 3:
+            felder[k] = _punkt(k, sw, gw, konflikte) if k in server else gw
+        elif k == "ckfest":
+            felder[k] = True if (gw or sw) else gw
+        elif _mg_feld(k) and isinstance(gw, dict):
             if isinstance(sw, dict):
-                felder[k], neu = _je_nr(k, sw, gw, konflikte)
+                felder[k], neu = (_unsicher(sw, gw) if k.startswith("u_") else _je_nr(k, sw, gw, konflikte))
             else:
                 felder[k], neu = gw, sorted(gw, key=_natuerlich)
             if k.startswith("m_") and neu:
@@ -130,6 +156,8 @@ def abschluesse_zusammenfuehren(server, geraet):
         else:
             # VOM_GERAET, vo_*/no_*/el_*/ez_* (Felder je Eintrag) und alle übrigen: unverändert vom Gerät
             felder[k] = gw
+    if server.get("ckfest") and "ckfest" not in felder and any(k.startswith("ck") for k in geraet):
+        felder["ckfest"] = True   # festgeschrieben bleibt es, auch wenn das Gerät es nicht sendet
     if any(k.startswith("m_") for k in geraet):
         # alle Meldegruppen gehören zur neuen Zählung: pos nach ts neu durchgezählt (auch Gruppen nur am Server)
         for k, v in server.items():

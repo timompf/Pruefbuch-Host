@@ -37,6 +37,19 @@ function jeNr(feld, s, g, K) {
   }
   return [erg, neu];
 }
+/** u_<mg> (erneut prüfen) je Nr.: gilt, sobald eine Seite es verlangt (logisches ODER, kein Konflikt) */
+function unsicher(s, g) {
+  const erg = { ...s };
+  for (const nr of natSort(Object.keys(g))) if (!(nr in s) || !s[nr]) erg[nr] = g[nr];
+  return [erg, natSort(Object.keys(g)).filter(nr => !(nr in s))];
+}
+/** Checklistenpunkt ck_<id> (ganzer Wert oder null): spätere Zeit (ts) gewinnt, bei gleicher Zeit das Gerät; Unterlegener als Konflikt */
+function punkt(feld, s, g, K) {
+  if (gleich(s, g)) return g;
+  const sts = istObj(s) ? String(s.ts || '') : '', gts = istObj(g) ? String(g.ts || '') : '';
+  if (sts > gts) { K.push({ feld, verworfen: g, behalten: s }); return s; }
+  K.push({ feld, verworfen: s, behalten: g }); return g;
+}
 /** Objekte je Schlüssel: gleicher Schlüssel mit anderem Wert → Mangelstatus vor „ok“, sonst Gerät */
 function jeSchluessel(feld, s, g, K) {
   const erg = { ...s };
@@ -55,9 +68,11 @@ export function abschluesseZusammenfuehren(server, geraet) {
   for (const k of natSort(Object.keys(G))) {
     const gw = G[k], sw = S[k];
     if (NIE.has(k)) continue;
-    if (/^[mu]_./.test(k) && istObj(gw)) {
+    if (/^ck_./.test(k)) felder[k] = k in S ? punkt(k, sw, gw, konflikte) : gw;
+    else if (k === 'ckfest') felder[k] = (gw || sw) ? true : gw;
+    else if (/^[mu]_./.test(k) && istObj(gw)) {
       let neu;
-      if (istObj(sw)) [felder[k], neu] = jeNr(k, sw, gw, konflikte);
+      if (istObj(sw)) [felder[k], neu] = k.startsWith('u_') ? unsicher(sw, gw) : jeNr(k, sw, gw, konflikte);
       else { felder[k] = gw; neu = natSort(Object.keys(gw)); }
       if (k.startsWith('m_') && neu.length) neuJeMg[k.slice(2)] = neu.length;
     } else if ((JE_SCHLUESSEL.has(k) || k.startsWith('i_')) && istObj(gw)) felder[k] = istObj(sw) ? jeSchluessel(k, sw, gw, konflikte) : gw;
@@ -69,6 +84,7 @@ export function abschluesseZusammenfuehren(server, geraet) {
     } else if (SPAETER.has(k)) felder[k] = (gw || sw) ? [String(gw || ''), String(sw || '')].sort(vgl)[1] : gw;
     else felder[k] = gw;   // unterschriften, plaus, hinweise, abgleich, vo_*/no_*/el_*/ez_* (Felder je Eintrag) und alle übrigen: vom Gerät
   }
+  if (S.ckfest && !('ckfest' in felder) && Object.keys(G).some(k => k.startsWith('ck'))) felder.ckfest = true;   // festgeschrieben bleibt es, auch wenn das Gerät es nicht sendet
   if (Object.keys(G).some(k => k.startsWith('m_'))) {
     // alle Meldegruppen gehören zur neuen Zählung: pos nach ts neu durchgezählt (auch Gruppen nur am Server)
     for (const [k, v] of Object.entries(S)) if (k.startsWith('m_') && istObj(v) && !(k in felder)) felder[k] = { ...v };
