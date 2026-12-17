@@ -72,6 +72,7 @@ export function dokumentAusDaten(art, a, entwurf, p, ctx = {}) {
     B.push({ art: 'text', titel: 'Melder', text: `Prüfumfang ${ML.length} Melder, geprüft ${gepr.length}. Davon ${nNeu} in Betrieb genommen: ${Object.entries(neuT).map(([t, n]) => `${t} × ${n}`).join(', ') || '–'}` });
     const MP = (ctx.messpunkte || []).filter(m => m.art === 'schall');
     if (MP.length) B.push({ art: 'tabelle', titel: 'Messwerte Schallpegel', kopf: ['Nr.', 'Ort', 'Ruhepegel dB(A)', 'Alarm dB(A)'], zeilen: MP.map(m => [String(m.nr), m.ort || '', String(m.ruhe ?? ''), String(m.alarm ?? '')]) });
+    if ((ctx.offeneMelder || []).length) B.push({ art: 'text', titel: 'Offene bzw. erneut zu prüfende Melder', text: ctx.offeneMelder.join(', ') + (p.abschlussBem ? '\nBemerkung: ' + p.abschlussBem : '') });   // 16.12.2026 (2.6, E1)
     const bem = [p.bem, protokollVermerke(p)].filter(Boolean).join('\n'); if (bem) B.push({ art: 'text', titel: 'Bemerkungen', text: bem });
     if ((ctx.ibnMaengel || []).length) B.push(maengelTabelle('Mängel der Inbetriebnahme', ctx.ibnMaengel));   // 1.9.0: Mängel der IBN-Phase
     B.push({ art: 'unterschrift', rollen: ['Errichter', 'Betreiber'] });

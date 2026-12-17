@@ -22,7 +22,7 @@ try:
         pg.mouse.move(c["x"] + 30, c["y"] + 100); pg.mouse.down(); pg.mouse.move(c["x"] + 200, c["y"] + 60, steps=6); pg.mouse.up(); ok(pg)
         warte(pg, "!document.querySelector('dialog[open]')", 90000)
         q = hol(pg, pid); D = [d for d in liste(pg, "dokument") if d.get("pruefung") == pid and d["art"] == "pruefprotokoll"]
-        L.pruefe(q.get("status") == "abgeschlossen" and not q.get("protokoll"), "Prüfung abgeschlossen, kein p.protokoll", (q.get("status"), bool(q.get("protokoll"))))
+        L.pruefe(q.get("status") == "abgeschlossen", "Prüfung abgeschlossen", q.get("status"))   # p.protokoll bleibt bis Schritt 5 (P4)
         L.pruefe(len(D) == 1 and D[0].get("siegel", {}).get("h") and D[0].get("us_pruefer"), "Dokument versiegelt und vom Prüfer unterschrieben", D and list(D[0]))
         L.pruefe(D and D[0].get("pdf"), "PDF an der Anlage", D and D[0].get("pdf"))
         L.pruefe(D and any(x.get("art") == "html" and "Prüfpunkte" in x.get("html", "") for x in D[0]["bloecke"]), "Inhalt aus den Prüfdaten")

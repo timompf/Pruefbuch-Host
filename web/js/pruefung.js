@@ -599,7 +599,8 @@ A.prAbschliessen = async () => {
   const revF = revAbschlussFelder(p);
   if (inRev(p)) { const U = { ...(p.unterschriften || {}) }; for (const r of Object.keys(U)) if (sigAlt(p, U[r])) delete U[r]; revF.unterschriften = U; }   // Unterschriften der früheren Fassung gelten nicht für die neue
   speichere('pruefung', p.id, { ...revF, punkte: { ...fehlend, ...(p.punkte || {}) }, status: 'abgeschlossen', abgeschlossen: jetztIso(), datum, neueMaengel: [...(inRev(p) ? p.neueMaengel || [] : []), ...neu], plaus: plausEnde, hinweise: hw, zusatz: zusatzEnde, abgleich: ab ? { zahl: ab.zahl, ereignisse: ab.ereignisse } : null, bloeckeListe: F.bloecke(a, p.art).map(b => ({ titel: b.titel, punkte: b.punkte.map(x => ({ id: x.id, n: x.n })) })) });
-  // Lastenheft 16.12.2026 (2.8): das Protokoll ist ein Dokument (versiegelt, PDF an der Anlage, Unterschriften nachholbar) statt p.protokoll
+  speichere('pruefung', p.id, { protokoll: pruefungHtml(hol(p.id)) });     // bleibt bis Schritt 5 (P4: zweiter Abschluss/Revision am Server hängt daran)
+  // Lastenheft 16.12.2026 (2.8): das Protokoll ist zusätzlich ein Dokument (versiegelt, PDF an der Anlage, Unterschriften nachholbar)
   const did = await pruefprotokollAblegen(p.id, { notiz: inRev(p) ? 'Revision der Prüfung' : '' });
   vorgangBeenden('pruefung', p.id); vorgangAlleBeenden('pruefung', p.id); internerAuftragFertig(p.id);   // offenen Vor-Ort-Eintrag von heute schließen (Spec C), bei eigenständiger Prüfung auch fremde offene
   if (p.termin && hol(p.termin)) speichere('termin', p.termin, { erledigt: true });
@@ -636,12 +637,13 @@ function abgeschlossenAnsicht(el, p, a, eingebettet = false) {
     ${p.status === 'abgebrochen' ? `<p class="hinweis">Abgebrochen am ${de(p.abgebrochen?.zeit)} von ${esc(p.abgebrochen?.von || '')}: ${esc(p.abgebrochen?.grund || '')}. Der Stand ist nur zur Ansicht und zählt nicht.</p>` : ''}
     ${eingebettet ? '' : zeitenFuer('pruefung', p.id, true)}
     <iframe class="protokoll" title="Protokoll" sandbox="allow-same-origin"></iframe>`;
-  const d = p.protokoll || p.status !== 'abgeschlossen' ? null : pruefprotokollVon(p.id), f = $('iframe.protokoll');
+  const d = p.status !== 'abgeschlossen' ? null : pruefprotokollVon(p.id), f = $('iframe.protokoll');
   if (d && f) {   // Lastenheft 16.12.2026 (2.8): Protokoll ist das Dokument
     const st = { entwurf: 'in Bearbeitung', versiegelt: 'fertig, noch ohne Unterschrift', teilweise: 'fertig, Unterschriften teilweise', vollstaendig: 'fertig und unterschrieben', ungueltig: 'Unterschrift ungültig' }[dokStand(d)];
     f.insertAdjacentHTML('beforebegin', `<div class="karte" id="pr-protokoll"><h3>Protokoll</h3><p><a href="#" data-a="prProtokollAuf">${esc(d.titel)}</a>${d.rev ? ` <small class="mut">${esc(DST.revText(d.rev))}</small>` : ''} · <span class="mut">${esc(st || '')}</span></p></div>`);
-    f.remove();
-  } else if (f) f.srcdoc = p.protokoll || pruefungHtml(p);   // ältere Prüfungen: Protokoll wie bisher
+    if (!p.protokoll) f.remove();
+  }
+  if (f?.isConnected) f.srcdoc = p.protokoll || pruefungHtml(p);   // Prüfdaten-Ansicht wie bisher (ältere Prüfungen nur so)
   protokollNeuErzeugen('pruefung', p);    // nach einem zweiten Abschluss (P4.4)
 }
 A.prDruck = () => { const p = hol(PID); if (!protokollGesperrt(p)) pruefungDrucken(p, true); };

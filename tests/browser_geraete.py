@@ -103,7 +103,7 @@ try:
             # Abschluss: Geräte in die Anlage
             ibn_zu(pg, "abschluss"); pg.wait_for_selector("#ibab"); pg.select_option("#ia-ergebnis", index=1)
             pg.click('[data-a="ibAbschliessen"]'); pg.wait_for_selector("dialog[open]"); ok(pg)
-            warte(pg, "document.querySelector('iframe.protokoll')", 10000)
+            warte(pg, "document.querySelector('iframe.protokoll, #ib-protokoll')", 10000)   # 16.12.2026 (2.6): IBN verlinkt das Protokolldokument
             a = hol(pg, "a1")
             L.pruefe(any(x.get("typ") == "FSD basic PZ" and x.get("kat") == "fwp" for x in a.get("geraeteliste", [])), "nach Abschluss: FSD in a.geraeteliste", a.get("geraeteliste"))
             L.pruefe(any(x.get("typ") == "BNW562" and x.get("hersteller") == "Hertek" for x in a.get("netz", [])), "nach Abschluss: Netzteil mit Typ in a.netz", a.get("netz"))
@@ -182,7 +182,7 @@ try:
             # Abschluss: ÜE → a.ue = true; Module mit Haken → Steuergruppen (nicht doppelt)
             pg.goto(U.host + "/#/ibn/" + pid); ibn_zu(pg, "abschluss"); pg.wait_for_selector("#ibab"); pg.select_option("#ia-ergebnis", index=1)
             pg.click('[data-a="ibAbschliessen"]'); pg.wait_for_selector("dialog[open]"); ok(pg)
-            warte(pg, "document.querySelector('iframe.protokoll')", 10000)
+            warte(pg, "document.querySelector('iframe.protokoll, #ib-protokoll')", 10000)   # 16.12.2026 (2.6): IBN verlinkt das Protokolldokument
             a2 = hol(pg, "a2"); st = a2.get("steuer", [])
             L.pruefe(a2.get("ue") is True, "Abschluss mit ÜE-Gerät: Anlage hat ue = true", a2.get("ue"))
             neu = [x for x in st if x.get("gruppe") == "Steuerung Aufzug <i>"]
