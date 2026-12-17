@@ -3,7 +3,7 @@ Aufruf: python tests/browser_liste1212.py [ibn|anlage|plan|doku]"""
 import sys, os
 from playwright.sync_api import sync_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from ibn_helfer import Lauf, aufbauen, browser, hol, liste, speichere, warte, ok, ibn_starten, expect, HIER
+from ibn_helfer import ruhe, Lauf, aufbauen, browser, hol, liste, speichere, warte, ok, ibn_starten, expect, HIER
 
 L = Lauf("Liste 12.12.")
 TEIL = sys.argv[1] if len(sys.argv) > 1 else "alle"
@@ -149,11 +149,15 @@ try:
             pg.goto(U.host + "/#/ibn/%s/plaene" % pid); pg.wait_for_selector('[data-a="plNeu"]')
             pg.click('[data-a="plNeu"]'); pg.fill("dialog[open] #pl-name", "EG"); pg.set_input_files("dialog[open] #pl-datei", os.path.join(HIER, "beispieldaten", "plan_bild.png")); ok(pg)
             pg.wait_for_selector("[data-plan]"); pg.click("[data-plan]"); pg.wait_for_selector("#pl-svg"); warte(pg, "document.querySelector('#pl-bild').naturalWidth > 0")
+            def box(sel):   # Lage erst messen, wenn kein Abgleich die Planfläche mehr neu zeichnet (sonst ist das Element kurz weg: bounding_box() None)
+                for _ in range(20):
+                    ruhe(pg); pg.evaluate("document.querySelectorAll('.toast').forEach(t => t.remove())"); bx = pg.locator(sel).first.bounding_box()
+                    if bx: return bx
+                raise TimeoutError("nicht messbar: " + sel)
             def klick(fx, fy):
-                pg.evaluate("document.querySelectorAll('.toast').forEach(t => t.remove())"); bx = pg.locator("#pl-svg").bounding_box()
-                pg.mouse.click(bx["x"] + bx["width"] * fx, bx["y"] + bx["height"] * fy)
+                bx = box("#pl-svg"); pg.mouse.click(bx["x"] + bx["width"] * fx, bx["y"] + bx["height"] * fy)
             def tippe(mid):   # Marker antippen (echter Mausklick auf seine Mitte)
-                pg.evaluate("document.querySelectorAll('.toast').forEach(t => t.remove())"); bx = pg.locator('#pl-svg [data-marker="%s"] circle, #pl-svg [data-marker="%s"] .symbol' % (mid, mid)).first.bounding_box()
+                bx = box('#pl-svg [data-marker="%s"] circle, #pl-svg [data-marker="%s"] .symbol' % (mid, mid))
                 pg.mouse.click(bx["x"] + bx["width"] / 2, bx["y"] + bx["height"] / 2)
             marker = lambda art: sorted([x for x in liste(pg, "marker") if (x.get("art") or x.get("ebene")) == art], key=lambda x: str(x.get("nr", "")))
             L.pruefe("Doppelboden" not in pg.inner_text("#pl-vzusatz"), "Zusatz „Doppelboden“ entfernt", pg.inner_text("#pl-vzusatz"))

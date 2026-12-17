@@ -626,6 +626,7 @@ In jeder Ansicht zeigt die Taste „?“ die Tasten, die dort wirken. Dieselbe L
   Pfeiltasten                  Ausschnitt des Blockschaltbilds verschieben
   Pfeiltasten                  gewähltes Gerät im Blockschaltbild um ein Rasterfeld verschieben
   Umschalt + Pfeiltasten       gewähltes Gerät um fünf Rasterfelder verschieben
+  Strg + Pfeiltasten           zum nächsten Gerät in Pfeilrichtung wechseln (Tab verlässt die Zeichnung)
   Pos1                         gewähltes Gerät wieder automatisch setzen
 Die Tasten wirken nicht, solange ein Eingabefeld den Fokus hat (außer Esc und Strg + Enter).
 Breite Ansichten (Melder-Matrix, Blockschaltbild, Plan) lassen sich mit der Maus ziehen.

@@ -114,7 +114,9 @@ if (typeof document !== 'undefined') {
   document.addEventListener('scroll', e => { const m = e.target; if (m?.classList?.contains('melder-matrix') && m.id) ROLL.set(m.id, m.scrollLeft); }, true);
   let zieh = null;
   document.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse' || e.button) return; const mx = e.target.closest?.('.melder-matrix.raster'); if (mx && mx.scrollWidth > mx.clientWidth) zieh = { mx, x: e.clientX, l: mx.scrollLeft, weit: false }; });
-  document.addEventListener('pointermove', e => { if (!zieh) return; const d = e.clientX - zieh.x; if (!zieh.weit && Math.abs(d) < 6) return; zieh.weit = true; zieh.mx.classList.add('zieht'); zieh.mx.scrollLeft = zieh.l - d; });
+  document.addEventListener('pointermove', e => { if (!zieh) return; const d = e.clientX - zieh.x; if (!zieh.weit && Math.abs(d) < 6) return; zieh.weit = true;
+    if (!zieh.mx.isConnected && zieh.mx.id) zieh.mx = document.getElementById(zieh.mx.id) || zieh.mx;   // ein Abgleich hat die Matrix neu gezeichnet: an der neuen weiterziehen
+    zieh.mx.classList.add('zieht'); zieh.mx.scrollLeft = zieh.l - d; if (zieh.mx.id) ROLL.set(zieh.mx.id, zieh.mx.scrollLeft); });
   document.addEventListener('pointerup', () => { if (!zieh) return; const z = zieh; zieh = null; z.mx.classList.remove('zieht');
     if (z.weit) { const halt = ev => { ev.stopPropagation(); ev.preventDefault(); }; document.addEventListener('click', halt, { capture: true, once: true }); setTimeout(() => document.removeEventListener('click', halt, true), 0); } });
 }
