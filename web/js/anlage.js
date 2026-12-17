@@ -10,6 +10,7 @@ import * as MX from './meldermatrix.js';
 import { gruppenWahlHtml, gruppenWahlLesen } from './gruppenwahl.js';
 import { melderImportDialog, ereignisImportDialog } from './importe.js';
 import * as SMU from './steuermatrixui.js';
+import * as SMX from './steuermatrix.js';
 import { plausOffen, plausAnlage, plausNetz, plausHtml } from './plaus.js';
 import { revMarke, inRev } from './revision.js';
 import { steuerAusGeraet, istUeGeraet } from './geraete.js';
@@ -417,12 +418,23 @@ export const SFELD = [['gruppe', 'Steuergruppe', 'text', { pflicht: true }], ['a
   ['anz', 'Anzahl', 'zahl'], ['durch', 'Auslösung durch', 'text'], ['anschluss', 'Anschluss', 'text'], ['kontakt', 'Kontaktart', 'wahl', { werte: ['Öffner', 'Schließer'] }], ['bem', 'Bemerkungen', 'text'],
   ['orte', 'Ortstexte der Einheiten (eine Zeile je Einheit, z. B. „Klappe 1 – Flur EG“)', 'textlang', { zeilen: 3, breit: true }]];
 function steuer(z, a) {
-  const L = a.steuer || [], ed = technikEd(a);
+  const L = a.steuer || [], ed = technikEd(a), Z = SMX.zuordnungenAus(a), ZA = Z.length ? Z : SMX.ausAlterMatrix(a.matrix || {}, L);
+  // Lastenheft 16.12.2026 (3.1 B1): je Steuergruppe eine Karte im Raster – Kopf, „ausgelöst durch“ aus der Steuermatrix, Anschluss/Kontakt, Orte eingeklappt
+  const karte = (s, i) => { const E = F.steuerEinheiten(s).filter(x => x.ort), kf = SMX.kurzfassung(s.id, ZA), d = F.ketteZuletzt(a.id, s.id), alt = !d || d < `${+heute().slice(0, 4) - 3}${heute().slice(4)}`;
+    return `<div class="karte sg-karte" data-id="${esc(s.id)}"><div class="sg-kopf"${ed ? ` data-a="steuerBearb" data-i="${i}" role="button" tabindex="0" title="Bearbeiten"` : ''}><b>${esc(s.gruppe || '')}</b> <small class="mut">${esc([s.art, `${s.anz || 1}×`].filter(Boolean).join(' · '))}</small></div>
+      <div class="sg-durch">ausgelöst durch ${kf ? esc(kf) : s.durch ? esc(s.durch) : '<span class="mut">–</span>'}</div>
+      ${s.anschluss || s.kontakt ? `<div class="mut klein">${esc([s.anschluss, s.kontakt].filter(Boolean).join(' · '))}</div>` : ''}${s.bem ? `<div class="klein">${esc(s.bem)}</div>` : ''}
+      ${E.length ? `<details class="sg-orte"><summary class="klein">Orte (${E.length})</summary><ul class="schlicht klein">${E.map(x => `<li>${x.n}: ${esc(x.ort)}</li>`).join('')}</ul></details>` : ''}
+      <div class="klein ${alt ? 'rot' : 'mut'}">Funktionale Kette: ${d ? 'zuletzt ' + de(d) : 'noch nicht erfasst'}${alt ? ' (fällig, alle 3 Jahre)' : ''}</div>
+      <div class="sg-fuss knopfreihe">${ed ? `<button class="b mini" data-a="steuerBearb" data-i="${i}">Bearbeiten</button>` : ''}<a class="b mini" data-a="sgMatrix" href="#/anlage/${esc(a.id)}/technik/steuermatrix">Steuermatrix</a>${ed ? `<button class="b mini gefahr" data-a="steuerWeg" data-i="${i}">Löschen</button>` : ''}</div></div>`; };
   z.innerHTML = `${ed ? SK.sgKarte(sgZiel(a), a, { arten: SFELD.find(f => f[0] === 'art')[3].werte }) : (SK.sgLeer(a.sgv) ? '' : `<p class="mut klein" id="sg-nur-lesen">${esc('Offener Steuergruppen-Vorschlag aus dem Import – Übernehmen nur mit Schreibrecht')}</p>`)}<div class="titelzeile"><h2>Steuergruppen</h2>${ed ? '<button class="b primaer" data-a="steuerNeu">＋ Steuergruppe</button>' : ''}</div>
-    <table class="liste"><thead><tr>${SFELD.map(f => `<th>${f[0] === 'orte' ? 'Einheiten / Orte' : f[1]}</th>`).join('')}<th>Funktionale Kette</th><th></th></tr></thead><tbody>
-    ${L.map((s, i) => `<tr>${SFELD.map(f => `<td>${f[0] === 'orte' ? `<small>${F.steuerEinheiten(s).filter(x => x.ort).map(x => `${x.n}: ${esc(x.ort)}`).join('<br>')}</small>` : esc(s[f[0]] || '')}</td>`).join('')}<td>${(() => { const d = F.ketteZuletzt(a.id, s.id); const alt = !d || d < `${+heute().slice(0, 4) - 3}${heute().slice(4)}`; return `<small class="${alt ? 'rot' : 'mut'}">${d ? 'zuletzt ' + de(d) : 'noch nicht erfasst'}${alt ? ' (fällig, alle 3 Jahre)' : ''}</small>`; })()}</td><td>${ed ? `<button class="b mini" data-a="steuerBearb" data-i="${i}">Bearbeiten</button>` : ''}</td></tr>`).join('')}</tbody></table>
+    <div class="sg-karten" id="sg-karten">${L.map(karte).join('')}</div>
     ${L.length ? '' : '<p class="leer">Keine Steuergruppen.</p>'}<p class="mut klein">Steuerungen mit dem Ergebnis „Defekt“, „Eingeschränkt“ oder „Austausch“ werden in der Wartung automatisch als Mangel angelegt.</p>`;
 }
+A.sgMatrix = el => { location.hash = el.getAttribute('href'); };
+A.steuerWeg = async el => { const a = hol(AID), L = [...(a.steuer || [])], s = L[+el.dataset.i]; if (!s || !technikEd(a)) return;
+  if (!await frage('Steuergruppe löschen', `„${s.gruppe}“ löschen? Zuordnungen der Steuermatrix verlieren diese Steuerung.`, 'Löschen')) return;
+  L.splice(+el.dataset.i, 1); speichere('anlage', AID, { steuer: L }); UI.neuZeichnen(); };
 // P2.4 (Spec P2): Steuergruppen-Vorschlag aus dem Melder-Import (a.sgv) – dieselbe Karte wie in der IBN (sgkarte.js). Die Anlage ist hier nicht gesperrt:
 // „Übernehmen“ schreibt a.steuer direkt (nur mit Schreibrecht) – ergänzte Gruppen nach Id (zuordnenAnwenden), neue mit steuerId angehängt, nicht genannte unverändert;
 // „ignorieren“ merkt die Teilnehmer in a.sgi. listenBasis (Zusammenführung je Id) setzt speicher.js.
