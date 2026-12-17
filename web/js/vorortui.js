@@ -7,6 +7,7 @@ import * as F from './fach.js';
 import * as V from './vorort.js';
 import * as PE from './personen.js';
 import * as BU from './buchung.js';
+import { vorgangAuftragSichern } from './vorgangauftrag.js';
 
 const gleich = (a, b) => PE.schluessel(a) === PE.schluessel(b);
 const jetzt = () => { const d = new Date(), p = n => String(n).padStart(2, '0'); return `${heute()}T${p(d.getHours())}:${p(d.getMinutes())}`; };
@@ -38,6 +39,7 @@ export function voKnopf(quelle, id) {
 
 /** Starten bzw. Fortsetzen: offener Eintrag des eigenen Technikers für heute am Ziel; bei Prüfungen heute zusätzlich in „tage“ */
 export function vorgangStarten(quelle, id) {
+  if (quelle === 'pruefung' || quelle === 'einsatz') vorgangAuftragSichern(quelle, id);   // Lastenheft 16.12. (1.0a): alter Vorgang ohne Auftrag bekommt beim Fortsetzen einen internen
   const z = ziel(quelle, id); if (!z) { if (auftragFehlt(quelle, id)) toast(FEHLT, 'fehler'); return; }
   speichere(z.art, z.id, V.starten(hol(z.id), { jetzt: jetzt(), techniker: techniker(), neueId: uid() }, gleich));
   const v = hol(id);

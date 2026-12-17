@@ -851,7 +851,7 @@ export async function auftragDialog(id, aid = AID, vorgabe = null) {
   const vorgaenge = !id ? '' : `<h3>Vorgänge</h3><div id="auvg">${VG.length ? `<ul class="schlicht">${VG.map(e => `<li><a href="#/einsatz/${e.id}" data-zu>${de(e.datum)} · ${esc(E.EARTEN[e.art] || e.art)}: ${esc(e.titel || '')}</a> <span class="marke ${e.status === 'abgeschlossen' ? 'gruen' : 'gelb'}">${e.status === 'abgeschlossen' ? 'abgeschlossen' : 'offen'}</span></li>`).join('')}</ul>` : '<p class="mut">Noch keine Vorgänge in diesem Auftrag.</p>'}
     ${anlVg && F.darf(1) ? `<div class="knopfreihe">${['errichtung', 'unterweisung', 'abnahme', 'uebergabe', 'instandsetzung'].filter(k => F.darfTaetig(F.EINSATZ_TAET[k], anlVg)).map(k => `<button type="button" class="b klein" data-auvgneu="${k}">＋ ${esc(E.EARTEN[k])}</button>`).join('')}</div>` : ''}</div>`;
   const anl = !aid ? `<div class="feld breit"><span>Anlage</span>${(await import('./suchwahl.js')).wahlFeld('au-anlage', 'anlage', '')}</div>` : '';
-  const ok = await dialog(id ? (w.intern ? 'Interner Auftrag' : 'Auftrag bearbeiten') : 'Auftrag anlegen', `${w.intern ? `<p class="hinweis" id="auintern">Interner Auftrag zu einem Einsatz ohne Auftrag. Er steht nicht im Reiter „Aufträge“. Mit einer echten Auftragsnummer wird er zu einem normalen Auftrag: <button type="button" class="b klein" data-a="auUmwandeln" data-id="${id}">In Auftrag umwandeln</button></p>` : ''}<div class="raster">${anl}${felder([['nummer', w.intern ? 'Interne Nummer' : 'Auftragsnummer', 'text', { pflicht: true, max: 32, nurLesen: !!w.intern }], ['datum', 'Datum', 'datum', { pflicht: true }], ['titel', 'Titel', 'text', { pflicht: true, max: 150 }], ['status', 'Stand', 'wahl', { werte: F.listen().auftragstatus }],
+  const ok = await dialog(id ? (w.intern ? 'Interner Auftrag' : 'Auftrag bearbeiten') : 'Auftrag anlegen', `${w.intern ? `<p class="hinweis" id="auintern">Interner Auftrag zu einem Vorgang ohne Auftrag. Er steht nicht im Reiter „Aufträge“. Mit einer echten Auftragsnummer wird er zu einem normalen Auftrag, oder er geht in einem vorhandenen Auftrag auf: <button type="button" class="b klein" data-a="auUmwandeln" data-id="${id}">In Auftrag umwandeln</button> <button type="button" class="b klein" data-a="auZuordnen" data-id="${id}">Einem Auftrag zuordnen</button></p>` : ''}<div class="raster">${anl}${felder([['nummer', w.intern ? 'Interne Nummer' : 'Auftragsnummer', 'text', { pflicht: true, max: 32, nurLesen: !!w.intern }], ['datum', 'Datum', 'datum', { pflicht: true }], ['titel', 'Titel', 'text', { pflicht: true, max: 150 }], ['status', 'Stand', 'wahl', { werte: F.listen().auftragstatus }],
     ['prioritaet', 'Priorität', 'wahl', { werte: ['Niedrig', 'Mittel', 'Hoch'] }], ['massnahme', 'Grund der Maßnahme', 'textlang', { zeilen: 2 }],
     ['text', 'Beschreibung / Leistung', 'textlang', { zeilen: 3 }], ['zeit', 'Zeitaufwand', 'text'], ['besonderheiten', 'Besonderheiten', 'text'], ['techniker', 'Techniker', 'liste', { werte: F.techniker }], ['notiz', 'Notiz (nur im Auftrag sichtbar)', 'text']], w)}
     ${felder([['frist', 'Frist', 'datum']], w, 'au-')}
@@ -894,6 +894,20 @@ A.auNeuInWahl = async el => {
   const au = hol(nid); s.insertAdjacentHTML('beforeend', `<option value="${esc(nid)}">${esc(au?.nummer || '')} · ${esc(au?.titel || '')}</option>`); s.value = nid;
 };
 /** internen Auftrag in einen echten umwandeln: bekommt eine echte Auftragsnummer und steht danach bei den Aufträgen */
+/** Lastenheft 16.12. (1.0a): internen Auftrag nachträglich einem vorhandenen echten Auftrag derselben Anlage zuordnen. Vorgänge, Buchungen,
+ *  Aufgaben, Termine, Lieferscheine und Dokumente hängen danach am echten Auftrag; Zeiten, Notizen und Positionen gehen mit; der interne wird ausgeblendet. */
+A.auZuordnen = async el => {
+  const au = hol(el.dataset.id); if (!au?.intern || nichtFrei('auftraege')) return;
+  const IA = await import('./internauftrag.js'), Z = liste('auftrag', y => !y.intern && !y.zusammengefuehrt && y.id !== au.id && F.auftragAnlagen(y).includes(au.anlage)).sort((a, b) => String(b.datum).localeCompare(String(a.datum)));
+  if (!Z.length) { toast('Für diese Anlage gibt es keinen anderen Auftrag.', 'fehler'); return; }
+  const ziel = await dialog('Einem Auftrag zuordnen', `<p>Der interne Auftrag ${esc(au.nummer)} geht in einem vorhandenen Auftrag auf: Vorgänge, Zeiten, Notizen und Positionen hängen danach dort.</p><div class="raster">${felder([['ziel', 'Auftrag', 'wahl', { werte: Z.map(y => [y.id, `${y.nummer || ''} · ${y.titel || ''}`]), pflicht: true }]], {}, 'zu-')}</div>`, { okText: 'Zuordnen', beiOk: d => { pflicht(d); return lesen(d).ziel; } });
+  if (!ziel || ziel === true) return;
+  const zr = hol(ziel), r = IA.zuordnen(au, zr);
+  if (Object.keys(r.ziel).length) speichere('auftrag', ziel, r.ziel);
+  for (const art of IA.AN_AUFTRAG) for (const x of liste(art, y => y.auftrag === au.id)) speichere(art, x.id, { auftrag: ziel });
+  speichere('auftrag', au.id, { ...r.intern, verlauf: [...(au.verlauf || []), { stand: `zugeordnet zu ${zr.nummer || ziel}`, zeit: jetztIso(), von: S.benutzer.name }] });
+  toast(`Dem Auftrag ${zr.nummer || ''} zugeordnet.`); document.querySelectorAll('dialog[open]').forEach(d => d._fertig?.(null)); UI.neuZeichnen();
+};
 A.auUmwandeln = async el => {
   const au = hol(el.dataset.id); if (!au?.intern || nichtFrei('auftraege')) return;
   const ok = await dialog('In Auftrag umwandeln', `<p>Der interne Auftrag ${esc(au.nummer)} bekommt eine echte Auftragsnummer. Seine Vorgänge bleiben daran hängen.</p><div class="raster">${felder([['nummer', 'Auftragsnummer', 'text', { pflicht: true, max: 32 }]], {}, 'um-')}</div>`, {
