@@ -415,10 +415,10 @@ async function listenDialog(feld, titel, FELDER, i, vor = {}, dazu = {}) {   // 
   const a = hol(AID), L = [...(a[feld] || [])], w = i >= 0 ? L[i] : vor;
   const pruef = feld === 'steuer' ? x => { const n = parseInt(x.anz, 10) || 1, z = String(x.orte || '').split(/\r?\n/).filter(t => t.trim()).length; if (n > 200) throw new Error('Höchstens 200 Einheiten je Steuergruppe.'); if (z > n) throw new Error(`Es sind ${z} Ortstexte eingetragen, aber nur ${n} Einheit(en). Bitte die Anzahl anpassen.`); } : () => {};
   const gl = feld === 'geraeteliste';
-  const ok = await dialog(titel, `${feld === 'netz' && w.modul ? `<p class="mut" id="nt-modul">an Modul ${esc(modulAdresse(w.modul))}</p>` : ''}<div class="raster">${felder(FELDER, w)}</div>`, {
+  const ok = await dialog(titel, `${feld === 'netz' && w.modul ? `<p class="mut" id="nt-modul">an Modul ${esc(modulAdresse(w.modul))}</p>` : ''}<div class="raster">${felder(FELDER, w)}</div>${feld === 'netz' ? netzRechnungHtml(w) : ''}`, {
     knoepfe: `${i >= 0 ? '<button class="b gefahr" value="weg">Löschen</button>' : ''}<button type="button" class="b" data-zu>Abbrechen</button><button class="b primaer" value="ok">Speichern</button>`,
     beiOk: d => { pflicht(d); const x = gl ? geraetLesen(lesen(d)) : (({ typsuche, ...r }) => r)(lesen(d)); pruef(x); x.id = w.id || feld[0] + Date.now().toString(36); const gx = { ...w, ...x }, wg = gl ? weitergabe(a, gx, w) : {}; if (gx.steuerId) x.steuerId = gx.steuerId; if (i >= 0) L[i] = { ...w, ...x }; else L.push({ ...vor, ...x }); speichere('anlage', AID, { [feld]: L, ...dazu, ...wg }); }
-  }, gl ? geraetSichtbar : null);
+  }, gl ? geraetSichtbar : feld === 'netz' ? netzRechnungBinden : null);
   if (ok === 'weg' && await frage('Löschen', 'Eintrag wirklich löschen?', 'Löschen')) { L.splice(i, 1); speichere('anlage', AID, { [feld]: L }); }
   if (ok) UI.neuZeichnen();
 }
@@ -432,6 +432,20 @@ export const NFELD = () => [['ort', 'Standort / Bezeichnung', 'text', { pflicht:
   ['anz', 'Anzahl Akkus', 'zahl'], ['ub', 'Betriebsspannung (V)', 'wahl', { werte: ['12', '24'] }], ['bf', 'Bemessungsfaktor', 'wahl', { werte: ['1', '1,25'] }],
   ['din', 'Geforderte Überbrückungszeit (h)', 'wahl', { werte: hol(AID)?.typ === 'EMA' ? F.listen().emaDin : F.listen().din }], ['ul', 'Ladespannung (V)', 'zahl'], ['ua', 'Akkuspannung (V)', 'zahl'], ['ir', 'Ruhestrom (mA)', 'zahl'], ['ia', 'Alarmstrom (mA)', 'zahl'],
   ['temp', 'Temperatur (°C)', 'zahl'], ['sich', 'Sicherungsbezeichnung', 'text'], ['bem', 'Bemerkung', 'text']];
+/** Lastenheft 16.12.2026 (A2): im Netzteil-Dialog unter den Messwerten live die Überbrückungszeit; ohne Alarmstrom der Schalter
+ *  „Alarmstrom fehlt: 2 × Ruhestrom ansetzen“ (Feld richtwert, Vorgabe aus). Gleich in der Anlage und im Entwurf der Inbetriebnahme. */
+export const netzRechnungHtml = w => `<input type="hidden" data-k="richtwert" id="nt-rw" value="${w?.richtwert ? 'true' : ''}"><div class="netzrechnung-zeile"><p class="netzrechnung" id="nt-ueb" aria-live="polite"></p>
+  <button type="button" class="b klein schalter" id="nt-rwknopf" aria-checked="false" role="switch">Alarmstrom fehlt: 2 × Ruhestrom ansetzen</button></div>`;
+export function netzRechnungBinden(d) {
+  const rw = d.querySelector('#nt-rw'), k = d.querySelector('#nt-rwknopf'), aus = d.querySelector('#nt-ueb'); if (!rw || !k || !aus) return;
+  const zeigen = () => {
+    const x = lesen(d), iaDa = String(x.ia || '').trim() !== '', an = !!rw.value;
+    k.hidden = iaDa; k.setAttribute('aria-checked', an ? 'true' : 'false');
+    aus.textContent = 'Überbrückungszeit: ' + F.ueberbrueckungText({ ...x, richtwert: an });
+  };
+  k.addEventListener('click', () => { rw.value = rw.value ? '' : 'true'; zeigen(); });
+  d.addEventListener('input', zeigen); d.addEventListener('change', zeigen); zeigen();
+}
 /** Ringdaten der Anlage für Verweise Netzteil → Modul (wie das Blockschaltbild ohne IBN: Import an der Anlage, frühere Inbetriebnahme, Meldegruppen) */
 function ringeAnlage(a) {
   const frueher = liste('pruefung', x => x.anlage === a.id && F.ibnArt(x.art) && x.status !== 'abgebrochen').sort((x, y) => String(y.datum || '').localeCompare(String(x.datum || ''))).map(tnAusPruefung).find(L => L.length) || [];
@@ -452,10 +466,10 @@ function netz(z, a) {
   z.innerHTML = `<div class="titelzeile"><h2>Netzteile und Akkus</h2>${ed ? '<button class="b primaer" data-a="netzNeu">＋ Netzteil</button>' : ''}</div>
     ${!F.notstromDa(a) ? '<p class="hinweis">Laut Anlagendaten keine Notstromversorgung – Akkupunkte entfallen in der Prüfung.</p>' : ''}
     <table class="liste"><thead><tr><th>Standort</th><th>Akku</th><th>Einbau / Tausch</th><th>Messwerte</th><th>Überbrückung</th><th>Hinweise</th><th></th></tr></thead><tbody>
-    ${L.map((n, i) => { const h = F.stunden(n), t = F.tauschAm(n.einbau);
+    ${L.map((n, i) => { const ub = F.ueberbrueckung(n), h = ub.h, t = F.tauschAm(n.einbau);
       return `<tr><td><b>${esc(n.ort)}</b>${n.modul ? `<br><small class="mut">an Modul ${esc(modulAdresse(n.modul))}</small>${netzVerweis(n, RT, RF, ed)}` : ''}${n.hersteller || n.typ ? `<br><small>${esc([n.hersteller, n.typ].filter(Boolean).join(' '))}</small>` : ''}<br><small class="mut">${esc(n.sich || '')}</small></td><td>${esc(F.akkuName(n))} ${n.anz ? esc(n.anz) + ' × ' : ''}${n.ah ? esc(n.ah) + ' Ah' : ''}<br><small class="mut">${esc(n.ub || '')} V</small></td>
       <td>${de(n.einbau)}<br><small class="${t && t <= heute() ? 'rot' : 'mut'}">Tausch ${de(t)}</small></td><td><small>U<sub>L</sub> ${esc(n.ul || '–')} V · U<sub>A</sub> ${esc(n.ua || '–')} V<br>I<sub>R</sub> ${esc(n.ir || '–')} mA · I<sub>A</sub> ${esc(n.ia || '–')} mA</small></td>
-      <td>${h === null ? '<span class="mut">nicht berechenbar</span>' : `<b class="${zahl(n.din) && h < zahl(n.din) ? 'rot' : ''}">${komma(h, 1)} h</b>`}<br><small class="mut">gefordert ${esc(n.din || '–')} h</small></td>
+      <td>${h === null ? `<span class="mut">${esc(F.ueberbrueckungText(n))}</span>` : `<b class="${zahl(n.din) && h < zahl(n.din) ? 'rot' : ''}">${komma(h, 1)} h</b>${ub.richtwert ? '<br><small class="marke gelb" title="Alarmstrom = 2 × Ruhestrom">Richtwert</small>' : ''}`}<br><small class="mut">gefordert ${esc(n.din || '–')} h</small></td>
       <td><small>${F.messHinweise(n).map(esc).join('<br>')}</small></td><td>${ed ? `<button class="b mini" data-a="netzBearb" data-i="${i}">Bearbeiten</button>` : ''}</td></tr>
       ${(() => { const pl = plausNetz(n, a, null); return pl.length ? `<tr><td colspan="7">${plausHtml(pl, n.abw, `n:${a.id}:${n.id}`, !ed)}</td></tr>` : ''; })()}`; }).join('')}</tbody></table>
     ${L.length ? '' : '<p class="leer">Keine Netzteile erfasst.</p>'}<p class="mut klein">Überbrückungszeit = (Kapazität ÷ Bemessungsfaktor − Alarmstrom × 0,5 h) ÷ Ruhestrom. Akkutausch nach 4 Jahren.</p>`;
@@ -776,7 +790,7 @@ export async function mangelAbstellen(id, pid = null) {
 A.mangelGeloescht = async el => {
   const m = hol(el.dataset.id);
   const ok = await dialog('Mangel löschen', `<p>${esc(F.mangelOrt(m))}: ${esc(m.text)}</p><p class="mut">Der Mangel bleibt mit Datum, Name und Grund im Verlauf sichtbar, zählt aber nicht mehr als offen.</p>${felder([['grund', 'Grund (z. B. Fehleingabe)', 'text']])}`, {
-    okText: 'Als gelöscht vermerken', beiOk: d => { speichere('mangel', m.id, { status: 'geloescht', geloescht: { datum: heute(), von: S.benutzer.name, grund: lesen(d).grund } }); }
+    okText: 'Als gelöscht vermerken', gefahr: true, beiOk: d => { speichere('mangel', m.id, { status: 'geloescht', geloescht: { datum: heute(), von: S.benutzer.name, grund: lesen(d).grund } }); }
   });
   if (ok) UI.neuZeichnen();
 };
