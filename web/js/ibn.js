@@ -313,8 +313,8 @@ document.addEventListener('keydown', e => {
   else if (k === 'arrowright' || k === 'arrowleft') { e.preventDefault(); paar[(paar.indexOf(b) + (k === 'arrowright' ? 1 : paar.length - 1)) % paar.length]?.focus(); }
 });
 function netzRechnung(n, w = {}) {
-  const nn = { ...n, ul: w.ul?.wert || n.ul, ir: w.ir?.wert || n.ir, ia: w.ia?.wert || n.ia }, h = F.stunden(nn);
-  return `<p class="netzrechnung ${h !== null && zahl(n.din) && h < zahl(n.din) ? 'rot' : 'mut'}">Überbrückungszeit: ${h === null ? 'nicht berechenbar (Akku, Ruhe- und Alarmstrom nötig)' : komma(h, 1) + ' h'} · gefordert ${esc(n.din || '–')} h</p>`;
+  const nn = { ...n, ul: w.ul?.wert || n.ul, ir: w.ir?.wert || n.ir, ia: w.ia?.wert || n.ia }, h = F.ueberbrueckung(nn).h;
+  return `<p class="netzrechnung ${h !== null && zahl(n.din) && h < zahl(n.din) ? 'rot' : 'mut'}">Überbrückungszeit: ${esc(F.ueberbrueckungText(nn))} · gefordert ${esc(n.din || '–')} h</p>`;
 }
 function setzeWert(pfad, id, f, v) {
   const [sid, key] = pfad.split('|'), p = hol(PID), W = JSON.parse(JSON.stringify(p[feld(sid)] || {}));
@@ -376,7 +376,7 @@ export function ibnMaengel(p, a) {
     const pruefe = (w, x, wo) => { if (!w || w.auto) return; if (w.e === 'Nicht OK') out.push({ text: `${x[1]}: Nicht OK${w.bem ? ' – ' + w.bem : ''}`, bezug: { typ: 'frei', label: wo } }); if (aussen(x, w.wert)) out.push({ text: `${x[1]}: Messwert ${w.wert} ${x[3]?.e || ''} außerhalb der Grenze`, bezug: { typ: 'frei', label: wo } }); };
     if (s.liste) for (const e of listenEintraege(a, s.liste, p)) {
       for (const x of s.p) pruefe(W[e.key]?.[x[0]], x, `${s.t} – ${e.name}`);
-      if (s.liste === 'netzteile') { const w = W[e.key] || {}, nn = { ...e.n, ul: w.ul?.wert || e.n.ul, ir: w.ir?.wert || e.n.ir, ia: w.ia?.wert || e.n.ia }, h = F.stunden(nn); if (h !== null && zahl(e.n.din) && h < zahl(e.n.din)) out.push({ text: `Überbrückungszeit ${komma(h, 1)} h unter gefordert ${e.n.din} h`, bezug: { typ: 'netz', id: e.key, label: 'Netzteil ' + e.name } }); }
+      if (s.liste === 'netzteile') { const w = W[e.key] || {}, nn = { ...e.n, ul: w.ul?.wert || e.n.ul, ir: w.ir?.wert || e.n.ir, ia: w.ia?.wert || e.n.ia }, h = F.ueberbrueckung(nn).h; if (h !== null && zahl(e.n.din) && h < zahl(e.n.din)) out.push({ text: `Überbrückungszeit ${komma(h, 1)} h unter gefordert ${e.n.din} h`, bezug: { typ: 'netz', id: e.key, label: 'Netzteil ' + e.name } }); }
     }
     else for (const x of s.p) pruefe(W[x[0]], x, s.t);
   }
@@ -458,6 +458,6 @@ export function ibnKnoepfe(p) {
 }
 A.ibDruck = () => { const p = hol(PID); if (!protokollGesperrt(p)) pruefungDrucken(p, true); };
 A.ibStorno = async () => {
-  const g = await dialog('Inbetriebnahme stornieren', `<p>Das Protokoll bleibt erhalten, gilt aber nicht mehr. Angelegte Mängel bleiben und sollten geprüft werden.</p>${felder([['grund', 'Begründung', 'textlang', { pflicht: true }]])}`, { okText: 'Stornieren', beiOk: d => { pflicht(d); return lesen(d).grund; } });
+  const g = await dialog('Inbetriebnahme stornieren', `<p>Das Protokoll bleibt erhalten, gilt aber nicht mehr. Angelegte Mängel bleiben und sollten geprüft werden.</p>${felder([['grund', 'Begründung', 'textlang', { pflicht: true }]])}`, { okText: 'Stornieren', gefahr: true, beiOk: d => { pflicht(d); return lesen(d).grund; } });
   if (g) { speichere('pruefung', PID, { storno: { grund: g, datum: heute(), von: S.benutzer.name } }); UI.neuZeichnen(); }
 };

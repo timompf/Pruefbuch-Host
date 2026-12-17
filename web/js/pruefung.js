@@ -339,10 +339,10 @@ const MESS = [['ul', 'Ladespannung (V)'], ['ua', 'Akkuspannung (V)'], ['ir', 'Ru
 function netz(c, p, a) {
   const L = a.netz || [];
   c.innerHTML = `<h2>Netzteile und Akkus</h2><p class="mut">Akku-Einbaudatum zuerst (bearbeitbar), Temperatur zuletzt. Die Überbrückungszeit wird berechnet; reicht sie nicht, wird beim Abschließen ein Mangel angelegt.</p>
-    ${L.map(n => { const w = { einbau: n.einbau, ...(p.netz?.[n.id] || {}) }, nn = { ...n, ...w }, h = F.stunden(nn), hin = F.messHinweise(nn);
+    ${L.map(n => { const w = { einbau: n.einbau, ...(p.netz?.[n.id] || {}) }, nn = { ...n, ...w }, h = F.ueberbrueckung(nn).h, hin = F.messHinweise(nn);
       return `<div class="karte netzteil"><h3>${esc(n.ort)} <small class="mut">${esc(F.akkuName(n))} ${n.anz ? esc(n.anz) + ' × ' : ''}${n.ah ? esc(n.ah) + ' Ah' : ''} · ${esc(n.ub || '')} V · gefordert ${esc(n.din || '–')} h</small></h3>
       <div class="raster">${felder([['einbau', 'Einbaudatum Akku', 'datum'], ...MESS.map(([k, t]) => [k, t, 'zahl'])], w, `nt-${n.id}-`)}
-      <label class="feld"><span>Überbrückung (h, berechnet)</span><output class="${h !== null && zahl(n.din) && h < zahl(n.din) ? 'rot' : ''}">${h === null ? '–' : komma(h, 1)}</output></label></div>
+      <label class="feld"><span>Überbrückung (h, berechnet)</span><output class="${h !== null && zahl(n.din) && h < zahl(n.din) ? 'rot' : ''}">${h === null ? '–' : komma(h, 1)}</output>${h === null || F.ueberbrueckung(nn).richtwert ? `<small class="mut">${esc(F.ueberbrueckungText(nn).replace(/^[\d,]+ h – /, ''))}</small>` : ''}</label></div>
       ${(() => { const v = F.netzVergleich(a, n, p.id), z = (o, t) => o ? `<span>${t} ${de(o.datum)}: ${['ul', 'ua', 'ir', 'ia'].filter(k => String(o[k] ?? '').trim()).map(k => `${{ ul: 'U<sub>L</sub>', ua: 'U<sub>A</sub>', ir: 'I<sub>R</sub>', ia: 'I<sub>A</sub>' }[k]} ${esc(o[k])} ${k[0] === 'u' ? 'V' : 'mA'}`).join(' · ')}</span>` : ''; const ab = F.netzAbweichung(n, nn);
         return v.ref || v.vor || ab ? `<p class="mut klein vergleich">${[z(v.ref, 'Referenz Inbetriebnahme'), z(v.vor, 'Letzte Wartung')].filter(Boolean).join('<br>')}${ab ? `<br><b class="rot">${esc(ab)}</b>` : ''}</p>` : ''; })()}
       ${hin.length ? `<p class="hinweis">${hin.map(esc).join(' · ')}</p>` : ''}
@@ -533,7 +533,7 @@ A.prAbschliessen = async () => {
   for (const r of geraeteZeilen(a)) { const e = p.geraete?.[r.key]; if (e && F.KAT.mangelstatus.includes(e.e)) mangel(`${r.seite} ${r.name}: ${e.e}${e.bem ? ' – ' + e.bem : ''}`, { typ: 'geraet', id: r.key, label: r.seite + ' ' + r.name }, e.e); }
   const mitNetz = F.notstromDa(a);
   const netzNeu = (a.netz || []).map(n => {
-    const w = p.netz?.[n.id] || {}, nn = { ...n, ...w }, h = F.stunden(nn);
+    const w = p.netz?.[n.id] || {}, nn = { ...n, ...w }, h = F.ueberbrueckung(nn).h;
     if (mitNetz && h !== null && zahl(n.din) && h < zahl(n.din)) mangel(`${n.ort}: Überbrückungszeit nicht ausreichend (${komma(h, 1)} h von ${n.din} h)`, { typ: 'netz', id: n.id, label: 'Netzteil ' + n.ort }, null);
     if (mitNetz && F.akkuFaellig(nn, datum)) mangel(`${n.ort}: Akkutausch überfällig (fällig seit ${de(F.tauschAm(nn.einbau))})`, { typ: 'akku', id: n.id, label: 'Netzteil ' + n.ort }, 'Austausch erforderlich');
     return Object.keys(w).length ? { ...n, ...w } : n;
@@ -575,6 +575,6 @@ function abgeschlossenAnsicht(el, p, a, eingebettet = false) {
 }
 A.prDruck = () => { const p = hol(PID); if (!protokollGesperrt(p)) pruefungDrucken(p, true); };
 A.prStorno = async () => {
-  const g = await dialog('Protokoll stornieren', `<p>Für falsch gespeicherte Protokolle. Es bleibt im Archiv, gilt aber nicht mehr; das Quartal wird zurückgesetzt. Mängel bleiben und sollten geprüft werden.</p>${felder([['grund', 'Begründung', 'textlang', { pflicht: true }]])}`, { okText: 'Stornieren', beiOk: d => { pflicht(d); return lesen(d).grund; } });
+  const g = await dialog('Protokoll stornieren', `<p>Für falsch gespeicherte Protokolle. Es bleibt im Archiv, gilt aber nicht mehr; das Quartal wird zurückgesetzt. Mängel bleiben und sollten geprüft werden.</p>${felder([['grund', 'Begründung', 'textlang', { pflicht: true }]])}`, { okText: 'Stornieren', gefahr: true, beiOk: d => { pflicht(d); return lesen(d).grund; } });
   if (g) { speichere('pruefung', PID, { storno: { grund: g, datum: heute(), von: S.benutzer.name } }); UI.neuZeichnen(); }
 };
