@@ -32,4 +32,6 @@ t(D.neuerStand({ id: 'd1', vonHand: true, bloecke: [] }).vonHand === true && D.n
   t(n.bild?.knoten[0].id === 'BMZ' && q.bild.knoten[0].id === 'BMZ' && !('bild' in D.neuerStand({ id: 'd2' })), 'neuer Stand eines Blockschaltbilds behält das bearbeitbare Bild (Kopie)'); }
 { const q = { id: 'd1', art: 'blockschaltbild', bild: { knoten: [{ id: 'FSD', pos: { blatt: 0, x: 300, y: 450 } }], kanten: [], ringe: [] }, bloecke: [] }, n = D.neuerStand(q);   // P5.2: feste Positionen gehen in den neuen Stand
   t(JSON.stringify(n.bild.knoten[0].pos) === '{"blatt":0,"x":300,"y":450}' && n.bild.knoten[0] !== q.bild.knoten[0], 'neuer Stand kopiert knoten[].pos'); }
+{ const q = { id: 'd2', art: 'blockschaltbild', bild: { knoten: [{ id: 'FSD' }, { id: 'UE', pos: { blatt: 0, x: 1, y: 1 } }], kanten: [], ringe: [] }, bloecke: [], bpos_FSD: { blatt: 0, x: 300, y: 450 }, bpos_UE: null }, n = D.neuerStand(q);   // K2.2
+  t(JSON.stringify(n.bpos_FSD) === '{"blatt":0,"x":300,"y":450}' && n.bpos_UE === null && n.bpos_FSD !== q.bpos_FSD, 'K2.2: neuer Stand kopiert die Positionsfelder bpos_*', n); }
 console.log(`Dokumentstände: ${ok} bestanden, ${nok} fehlgeschlagen`); if (nok) process.exit(1);
