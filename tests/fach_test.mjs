@@ -20,6 +20,14 @@ let ok = 0, nok = 0; const t = (b, n, x) => { if (b) ok++; else { nok++; console
 t(Math.abs(F.stunden({ ah: '12', anz: '2', ub: '24', ir: '200', ia: '800', bf: '1,25' }) - 46) < 1e-9, 'Überbrückung 24 V', F.stunden({ ah: '12', anz: '2', ub: '24', ir: '200', ia: '800', bf: '1,25' }));
 t(Math.abs(F.stunden({ ah: '7,2', anz: '2', ub: '12', ir: '100', ia: '500', bf: '1,25' }) - (14.4/1.25-0.25)/0.1) < 1e-9, 'zwei parallel an 12 V');
 t(F.stunden({ ah: '12', anz: '1', ub: '24', ir: '200' }) === 0, 'ein Akku an 24 V = keine Kapazität');
+// Lastenheft 16.12. (1.6, A2): Überbrückungszeit mit Richtwert (fehlender Alarmstrom = 2 × Ruhestrom, nur auf Wunsch)
+{ const N = { ah: '12', anz: '2', ub: '24', ir: '200', bf: '1,25' }, mit = F.ueberbrueckung({ ...N, ia: '800' });
+  t(mit.richtwert === false && Math.abs(mit.h - F.stunden({ ...N, ia: '800' })) < 1e-9, 'A2: mit Alarmstrom → Wert wie stunden, kein Richtwert', mit);
+  const ohne = F.ueberbrueckung(N); t(ohne.h === null && ohne.grund === 'alarmstrom fehlt' && !ohne.richtwert, 'A2: ohne Alarmstrom und ohne Richtwert → nicht berechenbar', ohne);
+  const rw = F.ueberbrueckung({ ...N, richtwert: true }); t(rw.richtwert === true && Math.abs(rw.h - F.stunden({ ...N, ia: '400' })) < 1e-9, 'A2: Richtwert → Alarmstrom = 2 × Ruhestrom', rw);
+  const rw2 = F.ueberbrueckung({ ...N, ia: '800', richtwert: true }); t(rw2.richtwert === false && Math.abs(rw2.h - mit.h) < 1e-9, 'A2: eingetragener Alarmstrom geht dem Richtwert vor', rw2);
+  t(F.ueberbrueckung({ ...N, ir: '', ia: '800' }).h === null, 'A2: ohne Ruhestrom nicht berechenbar');
+  t(F.ueberbrueckungText({ ...N, richtwert: true }).includes('Richtwert (Alarmstrom = 2 × Ruhestrom)') && F.ueberbrueckungText(N) === 'nicht berechenbar – Alarmstrom fehlt' && /^\d/.test(F.ueberbrueckungText({ ...N, ia: '800' })), 'A2: Kennzeichnung im Text', [F.ueberbrueckungText({ ...N, richtwert: true }), F.ueberbrueckungText(N)]); }
 t(F.stunden({ ah: '12', anz: '2', ub: '24', ir: '0' }) === null, 'ohne Ruhestrom keine Rechnung');
 t(Math.abs(F.stunden({ ah: '12', anz: '4', ub: '24', ir: '200', ia: '0' }) - 96) < 1e-9, 'zwei Stränge an 24 V');
 // Akkutausch
