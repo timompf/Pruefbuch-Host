@@ -4,6 +4,7 @@ import * as ABL from './auftragablage.js';
 import { A, $, esc, de, heute, komma } from './kern.js';
 import { hol, liste } from './speicher.js';
 import * as F from './fach.js';
+import * as BU from './buchung.js';
 import * as PH from './phasen.js';
 import * as KT from './kontakte.js';
 import { kontaktFunktion } from './stamm.js';
@@ -101,7 +102,7 @@ function uebersicht(c, au, P, AB) {
       <dt>Objekt</dt><dd>${OB.length ? OB.map(o => `<a href="#/objekt/${esc(o.id)}">${esc(o.name)}</a>`).join(', ') : '–'}</dd>
       <dt>Anlagen</dt><dd>${AN.length ? AN.map(a => `<a href="#/anlage/${esc(a.id)}">${esc(F.anlageTitel(a))}</a>`).join('<br>') : '–'}</dd>
       <dt>Ansprechpartner</dt><dd>${kontakte ? `<ul class="schlicht">${kontakte}</ul>` : leer(au.ansprechpartner)}</dd>
-      <dt>Datum</dt><dd>${au.datum ? de(au.datum) : '–'}</dd><dt>Techniker</dt><dd>${leer(au.techniker)}</dd><dt>Status</dt><dd>${leer(au.status)}</dd>${(au.prioritaet === 'Hoch' || au.prioritaet === 'Mittel') || au.frist ? `<dt>Priorität</dt><dd>${au.prioritaet === 'Hoch' || au.prioritaet === 'Mittel' ? `<span class="marke ${au.prioritaet === 'Hoch' ? 'rot' : 'gelb'}">Priorität ${esc(au.prioritaet)}</span>` : ''}${(au.prioritaet === 'Hoch' || au.prioritaet === 'Mittel') && au.frist ? ' · ' : ''}${au.frist ? `Frist ${de(au.frist)}` : ''}</dd>` : ''}<dt>Fahrzone</dt><dd>${leer(au.zone || k?.fz)}</dd><dt>Dokumentation</dt><dd>${ABL.ablageZeile(au, ed)}</dd></dl>
+      <dt>Datum</dt><dd>${au.datum ? de(au.datum) : '–'}</dd>${(() => { const q = { kunde: F.auftragskundeVon(au), auftrag: au, objekt: F.objektVon(hol(F.auftragAnlagen(au)[0])) }, z = BU.fahrzoneFuer(q), k = BU.fahrzoneQuelle(q); return `<dt>Fahrzone</dt><dd id="au-fahrzone">${z ? `${esc(z)} <small class="mut">(${{ auftrag: 'im Auftrag überschrieben', objekt: 'aus Objekt', kunde: 'aus Kunde' }[k] || ''})</small>` : '–'}</dd>`; })()}<dt>Techniker</dt><dd>${leer(au.techniker)}</dd><dt>Status</dt><dd>${leer(au.status)}</dd>${(au.prioritaet === 'Hoch' || au.prioritaet === 'Mittel') || au.frist ? `<dt>Priorität</dt><dd>${au.prioritaet === 'Hoch' || au.prioritaet === 'Mittel' ? `<span class="marke ${au.prioritaet === 'Hoch' ? 'rot' : 'gelb'}">Priorität ${esc(au.prioritaet)}</span>` : ''}${(au.prioritaet === 'Hoch' || au.prioritaet === 'Mittel') && au.frist ? ' · ' : ''}${au.frist ? `Frist ${de(au.frist)}` : ''}</dd>` : ''}<dt>Fahrzone</dt><dd>${leer(au.zone || k?.fz)}</dd><dt>Dokumentation</dt><dd>${ABL.ablageZeile(au, ed)}</dd></dl>
     ${PT.kennzahlZeile('au-kennzahlen', [['stunden', komma(K.stunden, 2), 'h', 'h', `#/auftrag/${au.id}/gesamt`], ['material', K.positionen, 'Material', 'Material', `#/auftrag/${au.id}/gesamt`], ['nachweis', K.offeneNachweise, 'noch nachzuweisen', 'noch nachzuweisen', `#/auftrag/${au.id}/gesamt`],
       ['aufgaben', K.aufgabenOffen, 'Aufgabe offen', 'Aufgaben offen', `#/auftrag/${au.id}/gesamt`], ...(K.aufgabenUeberfaellig ? [['ueberfaellig', K.aufgabenUeberfaellig, 'überfällig', 'überfällig', `#/auftrag/${au.id}/gesamt`, true]] : []), ['dokumente', K.dokumente, 'Dokument', 'Dokumente', `#/auftrag/${au.id}/gesamt`], ['maengel', K.maengelOffen, 'Mangel offen', 'Mängel offen', `#/auftrag/${au.id}/gesamt`, true]])}
     ${zeitenFuer('auftrag', au.id)}

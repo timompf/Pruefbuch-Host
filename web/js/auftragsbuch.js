@@ -72,17 +72,23 @@ const kundeVon = au => F.auftragskundeVon(au);
 const fahrtAn = au => au.fahrtErfassen ?? ((au.grund || []).includes('Störungsbeseitigung') || F.verknuepft(au.id).some(v => v.art === 'stoerung'));
 const anlName = aid => { const a = hol(aid); return a ? F.anlageTitel(a, true) : ''; };
 const nachweisZelle = x => `<label class="check" title="${x.nachweis === 'nachgewiesen' ? `nachgewiesen ${esc(de(x.nachweisTs || ''))} (${x.nachweisQuelle === 'programm' ? 'im Programm' : 'von Hand'})` : 'noch nachzuweisen'}"><input type="checkbox" data-c="buNachweis" data-id="${x.id}" ${x.nachweis === 'nachgewiesen' ? 'checked' : ''}> ${x.nachweis === 'nachgewiesen' ? 'nachgewiesen' : 'offen'}</label>`;
-/** wirksame Fahrzone je Stundenzeile (Zeile → Auftrag → Kunde) */
-const mitZone = (au, B) => B.map(x => x.typ === 'stunde' ? { ...x, zone: BU.fahrzoneFuer({ kunde: kundeVon(au), auftrag: au, zeile: x }) } : x);
+/** Lastenheft 16.12.2026 (1.14): Objekt der ersten Anlage des Auftrags bzw. der Anlage einer Stundenzeile – dessen Fahrzone gilt vor der des Kunden */
+export const objektVonAuftrag = au => F.objektVon(hol(F.auftragAnlagen(au)[0])) || null;
+const zoneQ = (au, x = null) => ({ kunde: kundeVon(au), auftrag: au, objekt: objektVonAuftrag(au), ...(x ? { zeile: x, zeileObjekt: x.anlage ? F.objektVon(hol(x.anlage)) : null } : {}) });
+/** Objekte der Anlagen des Auftrags mit verschiedenen Fahrzonen → Hinweistext oder '' */
+const zonenHinweis = au => { const Z = [...new Map(F.auftragAnlagen(au).map(id => F.objektVon(hol(id))).filter(o => o && String(o.zone || '').trim()).map(o => [o.id, o])).values()];
+  return new Set(Z.map(o => String(o.zone).trim())).size > 1 ? `Objekte mit verschiedenen Fahrzonen: ${Z.map(o => `${o.name || 'Objekt'} (${o.zone})`).join(', ')}` : ''; };
+/** wirksame Fahrzone je Stundenzeile (Zeile → Auftrag → Objekt → Kunde) */
+const mitZone = (au, B) => B.map(x => x.typ === 'stunde' ? { ...x, zone: BU.fahrzoneFuer(zoneQ(au, x)) } : x);
 const posName = (au, pid) => F.positionen(au).find(p => p.pid === pid)?.artikel || '';
 ABSCHNITTE.push((el, au) => {
   const B = buchungen(au.id), S_ = B.filter(x => x.typ === 'stunde').sort((x, y) => String(x.datum).localeCompare(String(y.datum)) || String(x.techniker).localeCompare(String(y.techniker))), ed = F.darf(1), fa = fahrtAn(au);
-  const kz = kundeVon(au)?.fz || '';
+  const ohneHand = { ...zoneQ(au), auftrag: { ...au, zone: '' } }, kz = BU.fahrzoneFuer(ohneHand), kq = BU.fahrzoneQuelle(ohneHand), zh = zonenHinweis(au);
   el.insertAdjacentHTML('beforeend', `<div class="karte" id="au-stunden"><div class="titelzeile"><h2>Stunden <small class="mut">${komma(S_.reduce((s, x) => s + (+x.std || 0), 0), 2)} h</small></h2>${ed ? '<button class="b klein" data-a="buStunde">＋ Stunden</button>' : ''}</div>
-    <div class="werkzeug"><label>Fahrzone für alle Nachweise <input id="au-zone" size="4" value="${esc(au.zone || '')}" placeholder="${esc(kz || '–')}" data-c="auZone" ${ed ? '' : 'disabled'}></label><small class="mut">${kz ? `Kunde: Zone ${esc(kz)}` : 'beim Kunden keine Fahrzone hinterlegt'}</small>
+    <div class="werkzeug"><label>Fahrzone für alle Nachweise <input id="au-zone" size="4" value="${esc(au.zone || '')}" placeholder="${esc(kz ? `aus ${kq === 'objekt' ? 'Objekt' : 'Kunde'}: ${kz}` : '–')}" data-c="auZone" ${ed ? '' : 'disabled'}></label>${ed && au.zone ? '<button type="button" class="b mini" data-a="auZoneAusObjekt" title="Überschriebene Fahrzone entfernen">↺ aus Objekt</button>' : ''}<small class="mut">${kz ? `${kq === 'objekt' ? 'Objekt' : 'Kunde'}: Zone ${esc(kz)}` : 'bei Objekt und Kunde keine Fahrzone hinterlegt'}${zh ? ` · ${esc(zh)}` : ''}</small>
       <label class="check"><input type="checkbox" id="au-fahrt" data-c="auFahrt" ${fa ? 'checked' : ''} ${ed ? '' : 'disabled'}> Fahrzeit und Kilometer erfassen</label></div>
     ${S_.length ? `<table class="liste eng k-stunden" id="au-stundenliste"><thead><tr><th>Datum</th><th>Techniker</th><th>Stunden</th><th>Fahrzone</th>${fa ? '<th>Fahrzeit</th><th>km</th>' : ''}<th>Anlage</th><th>Nachweis</th><th></th></tr></thead><tbody>
-      ${S_.map(x => `<tr><td>${de(x.datum)}</td><td>${esc(x.techniker)}</td><td>${komma(x.std, 2)}</td><td>${esc(BU.fahrzoneFuer({ kunde: kundeVon(au), auftrag: au, zeile: x }) || '–')}</td>${fa ? `<td>${x.fahrzeit != null ? komma(x.fahrzeit, 2) + ' h' : ''}</td><td>${x.km ?? ''}</td>` : ''}<td>${esc(anlName(x.anlage))}</td><td>${nachweisZelle(x)}</td><td>${ed ? `<button class="b mini" data-a="buWeg" data-id="${x.id}">×</button>` : ''}</td></tr>`).join('')}</tbody></table>` : '<p class="leer klein">Noch keine Stunden. Eine Zeile je Tag und Techniker.</p>'}</div>`);
+      ${S_.map(x => `<tr><td>${de(x.datum)}</td><td>${esc(x.techniker)}</td><td>${komma(x.std, 2)}</td><td>${esc(BU.fahrzoneFuer(zoneQ(au, x)) || '–')}</td>${fa ? `<td>${x.fahrzeit != null ? komma(x.fahrzeit, 2) + ' h' : ''}</td><td>${x.km ?? ''}</td>` : ''}<td>${esc(anlName(x.anlage))}</td><td>${nachweisZelle(x)}</td><td>${ed ? `<button class="b mini" data-a="buWeg" data-id="${x.id}">×</button>` : ''}</td></tr>`).join('')}</tbody></table>` : '<p class="leer klein">Noch keine Stunden. Eine Zeile je Tag und Techniker.</p>'}</div>`);
 }, (el, au) => {
   const B = buchungen(au.id).filter(x => x.typ !== 'stunde').sort((x, y) => String(x.datum).localeCompare(String(y.datum))), ed = F.darf(1), LS = lieferscheine(au.id);
   el.insertAdjacentHTML('beforeend', `<div class="karte" id="au-material"><div class="titelzeile"><h2>Material</h2>${ed ? '<div class="knopfreihe"><button class="b klein" data-a="buLieferung">＋ Lieferung</button><button class="b klein" data-a="buLieferung" data-rueck="1">＋ Rücklieferung</button></div>' : ''}</div>
@@ -100,14 +106,15 @@ ABSCHNITTE.push((el, au) => {
   const O = BU.offeneNachweise(buchungen(au.id));
   el.insertAdjacentHTML('beforeend', `<div class="karte" id="au-nachweis"><h2>Noch nachzuweisen <small class="mut">${O.length}</small></h2>${O.length ? `<ul class="schlicht">${O.map(x => `<li>${de(x.datum)} · ${x.typ === 'stunde' ? `${esc(x.techniker)} ${komma(x.std, 2)} h` : `${x.typ === 'rueck' ? 'Rücklieferung' : 'Lieferung'} ${komma(x.menge, 3)} ${esc(x.pid ? posName(au, x.pid) : x.text || '')}`} ${nachweisZelle(x)}</li>`).join('')}</ul>` : '<p class="mut klein">Alles nachgewiesen.</p>'}<p class="mut klein">Nachweise schreibst du von Hand (Haken) oder im Programm: der Bericht einer Inbetriebnahme setzt den Stand der Buchungen ihrer Tage automatisch.</p></div>`);
 });
-A.auZone = el => speichere('auftrag', AUID, { zone: el.value.trim() });
+A.auZone = el => { speichere('auftrag', AUID, { zone: el.value.trim() }); UI.neuZeichnen(); };
+A.auZoneAusObjekt = () => { speichere('auftrag', AUID, { zone: '' }); UI.neuZeichnen(); };   // Lastenheft 16.12. (1.14): Überschreiben zurücknehmen
 A.auFahrt = el => { speichere('auftrag', AUID, { fahrtErfassen: el.checked }); UI.neuZeichnen(); };
 A.auGezaehlt = el => { const au = hol(AUID), G = { ...(au.gezaehlt || {}) }, v = el.value.trim(); if (v) { const z = zahl(v); if (!(z >= 0)) { toast('Bitte eine Zahl eintragen.', 'fehler'); return; } G[el.dataset.pid] = String(v); } else delete G[el.dataset.pid]; speichere('auftrag', AUID, { gezaehlt: G }); UI.neuZeichnen(); };
 A.buNachweis = el => { const b = hol(el.dataset.id); if (!b) return; speichere('buchung', b.id, el.checked ? BU.nachweisSetzen({}, { ts: jetztIso(), quelle: 'hand' }) : { nachweis: 'offen', nachweisTs: '', nachweisQuelle: '' }); UI.neuZeichnen(); };
 A.buWeg = async el => { if (await frage('Buchung löschen', 'Diese Zeile löschen?', 'Löschen')) { loesche(el.dataset.id); UI.neuZeichnen(); } };
 A.buStunde = async () => {
-  const au = hol(AUID), AN = F.auftragAnlagen(au), fa = fahrtAn(au), zone = BU.fahrzoneFuer({ kunde: kundeVon(au), auftrag: au });
-  const ok = await dialog('Stunden buchen', `<p class="mut">Eine Zeile je Tag und Techniker. Die Fahrzone ist vorbelegt (Auftrag, sonst Kunde) und je Zeile änderbar.</p><div class="raster">${felder([['datum', 'Datum', 'datum', { pflicht: true }], ['techniker', 'Techniker', 'liste', { werte: F.techniker, pflicht: true }], ['std', 'Stunden', 'zahl', { pflicht: true, platz: 'z. B. 7,5' }], ['zone', 'Fahrzone', 'text', { max: 10 }],
+  const au = hol(AUID), AN = F.auftragAnlagen(au), fa = fahrtAn(au), zone = BU.fahrzoneFuer(zoneQ(au));
+  const ok = await dialog('Stunden buchen', `<p class="mut">Eine Zeile je Tag und Techniker. Die Fahrzone ist vorbelegt (Auftrag, sonst Objekt, sonst Kunde) und je Zeile änderbar.</p><div class="raster">${felder([['datum', 'Datum', 'datum', { pflicht: true }], ['techniker', 'Techniker', 'liste', { werte: F.techniker, pflicht: true }], ['std', 'Stunden', 'zahl', { pflicht: true, platz: 'z. B. 7,5' }], ['zone', 'Fahrzone', 'text', { max: 10 }],
     ...(AN.length > 1 ? [['anlage', 'Anlage (optional)', 'wahl', { werte: AN.map(a => [a, anlName(a)]) }]] : []), ...(fa ? [['fahrzeit', 'Fahrzeit (h)', 'zahl'], ['km', 'Kilometer', 'zahl']] : [])], { datum: heute(), techniker: S.benutzer.name, zone }, 'bs-')}</div>`, {
     beiOk: d => {
       pflicht(d); const x = lesen(d), z = BU.stundenZeile({ ...x, zone: x.zone && x.zone !== zone ? x.zone : '' });   // Zone nur speichern, wenn sie von Auftrag/Kunde abweicht
