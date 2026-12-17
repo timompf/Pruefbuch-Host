@@ -229,4 +229,13 @@ t(gv.length === 1 && gv[0].akkutyp === 'A' && /B/.test(gv[0].bem), 'weitere Akku
   const T = [sg(1, 'Steuerung Lüftung KG 3', { rolle: 'steuerung', typ: 'Relais' })], V = S.vorschlag(T);
   const G = S.gegenueberstellung(V, [{ id: 'z', gruppe: 'Steuerung Zentrale', art: 'Sonstiges', anz: 1, orte: 'Zentrale' }], T);
   t(G.zuordnung[0].wahl === 'neu' && JSON.stringify(G.nurAnlage) === '["z"]', 'gegenueberstellung: Import-Steuerung wird neu, „Steuerung Zentrale“ nur an der Anlage', G); }
+// Lastenheft 16.12.2026 (3.4 B4): ÜE – übertragene Meldungen werden Steuerungen
+{ const ue = { id: 'g7', bez: 'TUE Siemens' }, M = S.ueMeldungen(ue, ['Brand/Feuer', 'Störung', 'Abschaltung/Revision']);
+  t(M.length === 3 && M.every(g => g.art === 'ÜE-Meldung' && g.ue === 'g7' && g.anz === 1 && g.meldungen.length === 1) && M[1].gruppe === 'ÜE TUE Siemens: Störung', 'drei Meldungen → drei Steuerungen', M);
+  t(JSON.stringify(S.ueMeldungen(ue, ['Störung'])[0].id) === JSON.stringify(M[1].id) && new Set(M.map(g => g.id)).size === 3, 'Ids stabil und verschieden');
+  const Z = S.ueZusammenfuehren([M[1], M[2]]);
+  t(Z.id === M[1].id && JSON.stringify(Z.meldungen) === '["Störung","Abschaltung/Revision"]' && Z.gruppe === 'ÜE TUE Siemens: Störung + Abschaltung/Revision' && Z.ue === 'g7', 'zwei zusammenführen → eine Gruppe mit zwei Meldungen', Z);
+  t(S.ueErkennen({ subtyp: 'Hauptmelder', text: 'Hauptmelder Feuer zu Siemens' }) && S.ueErkennen({ text: 'Störung zu Siemens' }) && S.ueErkennen({ text: 'TUE Feuer' }) && !S.ueErkennen({ text: 'Blitzleuchte' }) && !S.ueErkennen({ text: 'Störungsleuchte Flur' }), 'ueErkennen');
+  const V = S.vorschlag([{ adresse: '1', rolle: 'steuerung', ort: 'Hauptmelder Feuer zu Siemens', subtyp: 'Hauptmelder' }, { adresse: '2', rolle: 'steuerung', ort: 'Lüftung Halle' }]);
+  t(V.find(g => g.gruppe.startsWith('Hauptmelder'))?.art === 'ÜE-Meldung' && V.find(g => g.gruppe.startsWith('Lüftung'))?.art !== 'ÜE-Meldung', 'Import-Vorschlag erkennt die ÜE-Meldung', V); }
 console.log(`steuergruppen_test: ${ok} Prüfungen bestanden`); if (nok) { console.log(nok + ' FEHLER'); process.exit(1); }

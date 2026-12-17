@@ -50,7 +50,7 @@ export function vorschlag(teilnehmer) {
   return [...g2.values()].map(g => {
     const ts = g.ms.map(m => m.t);
     const gruppe = g.prefix || g.name || (g.ms.length === 1 && s(ts[0].ort)) || `Steuergruppe ${++ohne}`;
-    return { id: `sg${++n}`, gruppe, art: art(g.rolle, ts), text: g.prefix, mitglieder: g.ms.map(m => m.k) };
+    return { id: `sg${++n}`, gruppe, art: ts.some(t => ueErkennen({ subtyp: t.subtyp, text: t.ort })) ? 'ÜE-Meldung' : art(g.rolle, ts), text: g.prefix, mitglieder: g.ms.map(m => m.k) };   // 3.4 B4: ÜE-Meldung erkannt
   });
 }
 
@@ -261,3 +261,18 @@ export function zuordnungWirksam(vorschlag, vorhandene, tn, gespeichert) {
   const M = new Set(V.flatMap(v => (v.mitglieder || []).map(String))), ziele = new Set(zuordnung.filter(z => z.wahl === 'zu').map(z => z.ziel));
   return { zuordnung, nurAnlage: H.map(h => String(h.id)).filter(id => !ziele.has(id) && !tnkListe(H.find(h => String(h.id) === id)).some(k => M.has(k))) };
 }
+
+// ---------- Lastenheft 16.12.2026 (3.4 B4): Übertragungseinrichtung – jede übertragene Meldung wird eine Steuerung
+export const UE_VORSCHLAEGE = ['Brand/Feuer', 'Störung', 'Abschaltung/Revision', 'Sabotage'];
+const ueName = (ue, M) => `ÜE ${s(ue?.bez) || s(ue?.typ) || 'Übertragungseinrichtung'}: ${M.join(' + ')}`;
+/** Steuergruppen zu den Meldungen einer ÜE (Gerät der Geräteaufstellung): Name „ÜE <Name>: <Meldung>“, Art „ÜE-Meldung“, Id stabil je ÜE und Meldung */
+export const ueMeldungen = (ue, meldungen) => (meldungen || []).map(m => s(m)).filter(Boolean)
+  .map(m => ({ id: steuerId(['ue:' + ue.id + ':' + m]), gruppe: ueName(ue, [m]), art: 'ÜE-Meldung', anz: 1, ue: ue.id, meldungen: [m] }));
+/** mehrere ÜE-Steuerungen zu einer Gruppe (z. B. „Störung + Abschaltung“ auf einem Kontakt); Id, Anschluss und Kontakt der ersten bleiben */
+export function ueZusammenfuehren(gruppen) {
+  const G = nurObjekte(gruppen); if (!G.length) return null;
+  const M = [...new Set(G.flatMap(g => g.meldungen || []))], ue = G[0].ue, name = String(G[0].gruppe || '').replace(/:.*$/, '');
+  return { ...G[0], meldungen: M, gruppe: `${name}: ${M.join(' + ')}`, anz: 1, ue };
+}
+/** Steuerung aus einem Import als ÜE-Meldung erkennen: BMZ-Subtyp „Hauptmelder“ oder Text mit ÜE/TUE/Hauptmelder bzw. „Störung/Abschaltung … zu …“ */
+export const ueErkennen = x => /^hauptmelder$/i.test(s(x?.subtyp)) || /(^|[^\wÄÖÜäöü])(ÜE|TUE|Hauptmelder)($|[^\wÄÖÜäöü])/i.test(s(x?.text)) || /^(Störung|Abschaltung)\b.*\bzu\b/i.test(s(x?.text));
