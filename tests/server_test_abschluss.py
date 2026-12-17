@@ -224,6 +224,26 @@ try:
     p = hol(U, A, "p17")["d"]
     pruefe(x["fehler"] and x["fehler"][0]["code"] == 409 and not p.get("rev_nr") and "m_3" not in p, "Browser mit Kennzeichen zweiterAbschluss: ignoriert, 409", [x, p.get("rev_nr")])
 
+    # ---------------- Lastenheft 16.12.2026 (5.0): Prüfung ohne gespeichertes Protokoll (Protokoll ist das Dokument „pruefprotokoll“)
+    v0 = anlegen(U, T, "lh5a")
+    sync(U, T, abschluss("lh5a", v0, unterschriften={"techniker": SIG("s31")}))
+    sync(U, P, abschluss("lh5a", v0, m_3={"1": melder("2026-12-10T12:00:00")}, unterschriften={"techniker": SIG("s32")}))
+    p = hol(U, A, "lh5a")["d"]
+    pruefe(p.get("rev_nr") == 2 and p.get("protokoll_neu") is True and not p.get("protokoll"), "ohne Protokoll: zweiter Abschluss wird Revision, protokoll_neu gesetzt", {k: p.get(k) for k in ("rev_nr", "protokoll_neu", "protokoll")})
+    x = sync(U, T, {"id": "lh5a", "art": "pruefung", "basis": v0, "felder": {"protokoll_neu": None}})
+    pruefe(x["fehler"] and x["fehler"][0]["code"] == 409 and hol(U, A, "lh5a")["d"].get("protokoll_neu") is True, "nur protokoll_neu: None mit älterer Basis → 409", x)
+    x = sync(U, T, {"id": "lh5a", "art": "pruefung", "basis": hol(U, T, "lh5a")["v"], "felder": {"protokoll_neu": None, "bem": "nebenbei"}})
+    pruefe(x["fehler"] and x["fehler"][0]["code"] == 409 and hol(U, A, "lh5a")["d"].get("bem") != "nebenbei", "weitere Felder neben protokoll_neu → 409", x)
+    s_, x = req(U.host, "/api/sync", {"aenderungen": [{"id": "lh5d", "art": "dokument", "basis": 0, "felder": {"anlage": "a1", "pruefung": "lh5a", "art": "pruefprotokoll", "titel": "Prüf- und Wartungsprotokoll",
+                                                                                     "rev": 2, "bloecke": [{"art": "html", "html": "<p>R02</p>"}], "vorher": "d30"}}]}, T)
+    pruefe(s_ == 200 and not x["fehler"] and hol(U, A, "lh5d")["d"].get("rev") == 2, "neuer Stand des Dokuments zur Revision wird angenommen", x)
+    x = sync(U, T, {"id": "lh5a", "art": "pruefung", "basis": hol(U, T, "lh5a")["v"], "felder": {"protokoll_neu": None}})
+    pruefe(not x["fehler"] and hol(U, A, "lh5a")["d"].get("protokoll_neu") is None, "nur protokoll_neu: None mit aktueller Basis angenommen (Prüfung ohne Protokoll)", x)
+    x = sync(U, T, {"id": "lh5b", "art": "pruefung", "basis": 0, "felder": {"anlage": "a1", "art": "Wartung", "status": "laufend", "datum": "2026-12-10"}})
+    v = hol(U, T, "lh5b")["v"]; sync(U, T, abschluss("lh5b", v, unterschriften={"techniker": SIG("s41")}, protokoll="<p>R01</p>")); sync(U, P, abschluss("lh5b", v, m_3={"1": melder("2026-12-10T12:30:00")}, unterschriften={"techniker": SIG("s42")}))
+    x = sync(U, T, {"id": "lh5b", "art": "pruefung", "basis": hol(U, T, "lh5b")["v"], "felder": {"protokoll_neu": None}})
+    pruefe(x["fehler"] and x["fehler"][0]["code"] == 409 and hol(U, A, "lh5b")["d"].get("protokoll_neu") is True, "mit gespeichertem Protokoll braucht es das neue HTML → 409", x)
+
     # ---------------- Fix P4, Befund 2b: ersetzte Unterschriften (sig_frueher) zählen in einer späteren Revision nicht als neu
     v0 = anlegen(U, T, "p18")
     sync(U, T, abschluss("p18", v0, unterschriften={"techniker": SIG("s21")}, protokoll="<p>R01</p>"))

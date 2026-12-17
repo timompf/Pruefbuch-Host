@@ -4,10 +4,9 @@ Wer eine Aufgabe übernimmt, schreibt seinen Namen dahinter und legt einen Branc
 Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/superpowers/specs/` bzw. `docs/superpowers/plans/`. Erledigte Entwürfe und Pläne werden entfernt; sie bleiben im Git-Verlauf.
 
 ## In Arbeit
-- Lastenheft 16.12.2026 (Bedienung, Anlagenänderung, Import, Abläufe, Blockschaltbild) – Claude – Schritte 1 und 1b erledigt (PR #49, #50), Schritt 2 erledigt (PR #51), Schritt 3 erledigt (PR #52), Schritt 4 in `feature/import-datacenter`, Schritt 5 folgt. Lager (P6) zurückgestellt.
+- Lastenheft 16.12.2026 (Bedienung, Anlagenänderung, Import, Abläufe, Blockschaltbild) – Claude – Schritte 1–4 und 5.0 erledigt (PR #49–#54), D5 (Blockschaltbild-Reihenfolge, mehrere Geräte) in `feature/blockschaltbild-reihe` als letzter Teil. Lager (P6) zurückgestellt.
 
 ## Geplant
-- Schritt 5 (P4): Wartungs-/Inspektionsprotokoll nur noch als Dokument – `p.protokoll` entfällt für neue Prüfungen, die Regeln des zweiten Abschlusses (`protokoll_neu`) auf den neuen Stand des Dokuments übertragen (Schritt 2 schreibt beides).
 - Gefunden in 1b: Lehnt der Server ein Feld eines neuen Datensatzes ab (z. B. unbekannter Schlüssel in vo_<id>), verwirft das Gerät den ganzen neuen Datensatz – hier wäre ein interner Auftrag verloren gegangen. Besser: nur das Feld verwerfen und als Konflikt melden
 - Zurückgestellt aus 1b: Unterreiter „Instandsetzung“, „Inbetriebnahme“, „Abnahme/SV“, „Übergabe/Unterweisung“ unter Vorgänge bleiben als Arbeitslisten (Spec: nur Aufträge) – mit dem Auftraggeber klären
 - Zurückgestellt aus K2: Gleichzeitiges Verschieben im selben Blockschaltbild kann für die gezeichneten Blätter (Feld bloecke) noch einen Konflikt ablegen; die Positionen selbst bleiben erhalten
@@ -20,6 +19,7 @@ Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/su
 - Zurückgestellt aus P2: Anlagentechnik schlägt nur Steuergruppen vor, keine Geräte-Vorschläge; einen offenen Vorschlag bearbeitet jeweils nur ein Gerät
 - Grenze aus Schritt 4: Auslöser-Nummern mit Sonderzeichen (z. B. „1/2“) erscheinen in der Matrix-Spalte mit Bindestrich („1-2“), weil der Schlüssel des Felds `aus_<art>_<nr>` keine Sonderzeichen enthält
 - Grenze aus D5: Ziehen auf die Gerätereihe ordnet nur unter Geschwistern (gleiches übergeordnetes Gerät); ein Gerät an ein anderes Gerät hängen geht weiter über den Gerätedialog bzw. „Kabel führen“
+- Grenze aus Schritt 5: E-Mail und Druck einer neuen Wartung/Inspektion erzeugen das Protokoll aus den Prüfdaten (wie vor dem Abschluss); das versiegelte PDF liegt am Dokument und an der Anlage
 - Zurückgestellt aus P1: `F.darf` in `melderImportDialog` ohne `pid` prüfen
 - Symbole FSD/FSE/Blitzleuchte nach DIN 14034-6 prüfen, sobald die Norm vorliegt – **Timon**
 - Zurückgestellt aus P5: Langer Druck (Finger, 0,4 s) nur synthetisch getestet – am Android-Gerät ausprobieren – **Timon**

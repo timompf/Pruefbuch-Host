@@ -939,14 +939,19 @@ def juengstes_protokoll(d, art, rid):
 
 def protokoll_neu_erzeugt(alt, felder, fv=None, basis=None):
     """P4.3: Nach einem zweiten Abschluss steht `protokoll_neu` am Datensatz (das Protokoll gehört zu R01 und wird neu erzeugt). Das Gerät, das es
-    neu erzeugt hat, sendet genau {protokoll, protokoll_neu: None} – nur dann (und nur solange der Server `protokoll_neu` führt) darf ein
+    neu erzeugt hat, sendet genau {protokoll, protokoll_neu: None} (ohne gespeichertes Protokoll nur {protokoll_neu: None}) – nur dann (und nur solange der Server `protokoll_neu` führt) darf ein
     abgeschlossenes Protokoll sein HTML ändern. R6: `protokoll_neu` wird über `is None` geprüft. Rechte und Sicht prüft der Aufrufer wie sonst.
     Fix P4 (M1): nur wenn das Gerät den Stand mit `protokoll_neu` kannte (basis ≥ Feldversion von protokoll_neu) – sonst erzeugte es das
     Protokoll aus einer älteren Fassung."""
     if fv is not None and int(fv.get("protokoll_neu", 0) or 0) > int(basis or 0):
         return False
-    return (bool(alt.get("protokoll_neu")) and not alt.get("storno") and isinstance(felder, dict) and set(felder) == {"protokoll", "protokoll_neu"}
-            and felder["protokoll_neu"] is None and isinstance(felder["protokoll"], str) and bool(felder["protokoll"].strip()))
+    if not (bool(alt.get("protokoll_neu")) and not alt.get("storno") and isinstance(felder, dict) and felder.get("protokoll_neu", 0) is None):
+        return False
+    # Lastenheft 16.12.2026 (5.0): Prüfungen ohne gespeichertes Protokoll (das Protokoll ist das Dokument „pruefprotokoll“/„ibnprotokoll“, dessen
+    # neuer Stand ein eigener Datensatz ist) senden nur {protokoll_neu: None}; mit gespeichertem Protokoll braucht es weiter das neue HTML.
+    if set(felder) == {"protokoll_neu"}:
+        return not str(alt.get("protokoll") or "").strip()
+    return set(felder) == {"protokoll", "protokoll_neu"} and isinstance(felder["protokoll"], str) and bool(felder["protokoll"].strip())
 
 
 def storno_pruefen(alt, felder, text, fv=None, basis=None):
