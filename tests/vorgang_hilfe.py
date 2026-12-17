@@ -27,3 +27,12 @@ def zentrale(pg):
     if pg.locator("dialog[open] #ib-zentrale").count():
         from ibn_helfer import zentrale_waehlen
         zentrale_waehlen(pg)
+
+
+def unterschrift_spaeter(pg, warten=4000):
+    """Lastenheft 16.12.2026 (2.8): Nach dem Abschluss einer Prüfung fragt das Programm nach der Unterschrift – im Test später nachholen."""
+    try:
+        pg.wait_for_selector("dialog[open] #sigc", timeout=warten)
+        pg.locator("dialog[open] [data-zu]").last.click(); pg.wait_for_selector("dialog[open] #sigc", state="detached")
+    except Exception:
+        pass

@@ -1,6 +1,6 @@
 """Browsertest 1.7.0: Inbetriebnahme als Arbeitsplatz – Reiter, Entwurf (A2), Notizen (A4), Prüfung per Matrix (A5), Abschluss (A7).
 Aufruf: python tests/browser_ibn_arbeitsplatz.py"""
-import os, sys, re
+import os, sys, re, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ibn_helfer import warte, Lauf, aufbauen, browser, hol, liste, speichere, ok, ibn_starten, sync_playwright, expect, ibn_zu
 
@@ -64,16 +64,18 @@ try:
         expect(pg.locator(".toast").last).to_contain_text("Bemerkung", timeout=5000); L.gut("Abschluss mit offenen Meldern ohne Bemerkung abgelehnt")
         pg.fill("#ia-abschlussBem", "1/3 nicht erreichbar, Hubsteiger fehlte"); pg.dispatch_event("#ia-abschlussBem", "change")
         pg.click('[data-a="ibAbschliessen"]'); pg.wait_for_selector("dialog[open]"); ok(pg)
-        warte(pg, "document.querySelector('iframe.protokoll')", 10000)
+        warte(pg, "document.querySelector('iframe.protokoll, #ib-protokoll')", 10000)   # 16.12.2026 (2.6): IBN verlinkt das Protokolldokument
         a = hol(pg, "a1"); g = {x["mg"]: x for x in a["gruppen"]}
         L.pruefe(2 in g and len(g[2]["melder"]) == 4, "neue Gruppe 2 in a.gruppen übernommen", a["gruppen"])
         m3 = [m for m in g[1]["melder"] if m["nr"] == 3][0]
         L.pruefe(m3.get("tauschTs"), "getauschter Melder trägt tauschTs", m3)
         L.pruefe(any(n["ort"] == "UV 2. OG" for n in a.get("netz", [])), "Netzteil aus dem Entwurf übernommen", a.get("netz"))
-        pr = hol(pg, pid)
-        L.pruefe("1/3" in (pr.get("protokoll") or ""), "Protokoll nennt den offenen Melder")
-        L.pruefe("Melder 3/4 neu beschriftet" in (pr.get("protokoll") or ""), "Vermerk „fürs Protokoll“ steht im Protokoll")
-        L.pruefe(re.search(r"davon \d+ in Betrieb genommen", pr.get("protokoll") or ""), "Protokoll nennt die in Betrieb genommenen Melder je Typ")
+        # Lastenheft 16.12.2026 (2.6, E1): das Protokoll ist das Dokument „Inbetriebnahmeprotokoll“ (kein p.protokoll mehr)
+        did = pg.evaluate("async pid => (await import('./js/ibn.js')).ibnProtokollAnlegen(pid)", pid)
+        prot = json.dumps(hol(pg, did).get("bloecke"), ensure_ascii=False)
+        L.pruefe("1/3" in prot, "Protokoll nennt den offenen Melder", prot[:300])
+        L.pruefe("Melder 3/4 neu beschriftet" in prot, "Vermerk „fürs Protokoll“ steht im Protokoll")
+        L.pruefe(re.search(r"[Dd]avon \d+ in Betrieb genommen", prot), "Protokoll nennt die in Betrieb genommenen Melder je Typ")
         # Abbrechen einer zweiten IBN lässt den Bestand unberührt
         pg.goto(U.host + "/#/anlage/a1"); pid2 = ibn_starten(pg)
         ibn_zu(pg, "anlage"); pg.click('[data-a="iaGruppeNeu"]'); pg.fill("dialog[open] #f-mg", "9"); ok(pg)
@@ -88,7 +90,7 @@ try:
         expect(pg.locator("dialog[open]")).to_contain_text("entfällt"); L.gut("Rückfrage zu entfallenden Meldern")
         pg.locator("dialog[open] [data-entf]").first.check(); ok(pg)
         pg.wait_for_selector("dialog[open]"); ok(pg)
-        warte(pg, "document.querySelector('iframe.protokoll')", 10000)
+        warte(pg, "document.querySelector('iframe.protokoll, #ib-protokoll')", 10000)   # 16.12.2026 (2.6): IBN verlinkt das Protokolldokument
         L.pruefe(1 not in [m["nr"] for m in [x for x in hol(pg, "a1")["gruppen"] if x["mg"] == 1][0]["melder"]], "entfallender Melder nach Rückfrage entfernt")
         L.pruefe(not pg.fehler, "keine Seitenfehler", pg.fehler)
         b.close()

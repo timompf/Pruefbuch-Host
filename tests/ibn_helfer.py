@@ -68,6 +68,15 @@ def speichere(pg, art, rid, felder):
     return pg.evaluate("async ([art, id, f]) => { const m = await import('./js/speicher.js'); const r = m.speichere(art, id, f); (await import('./js/kern.js')).UI.neuZeichnen(); return r; }", [art, rid, felder])
 
 
+def unterschrift_spaeter(pg, warten=4000):
+    """Lastenheft 16.12.2026 (2.8): Nach dem Abschluss einer Prüfung fragt das Programm nach der Unterschrift – im Test später nachholen."""
+    try:
+        pg.wait_for_selector("dialog[open] #sigc", timeout=warten)
+        pg.locator("dialog[open] [data-zu]").last.click(); pg.wait_for_selector("dialog[open] #sigc", state="detached")
+    except Exception:
+        pass
+
+
 def ok(pg):
     # Lastenheft 16.12.2026 (1.9): eine IBN an einer Anlage ohne Zentrale verlangt Hersteller und Typ – „Starten“ ist bis dahin gesperrt
     if pg.locator("dialog[open] #ib-zentrale").count() and pg.locator("dialog[open] button[value=ok]").last.is_disabled(): zentrale_waehlen(pg)

@@ -87,4 +87,7 @@ t(bl.findIndex(b => b.art === 'text') > 0, 'Reihenfolge der Vorlage');
 { const h = D.dokumentHtml({ titel: 'Wartungsprotokoll', kopf: {}, bloecke: [{ art: 'html', html: '<h2>Prüfpunkte</h2><table><tr><td class="rot" onclick="x()">Nicht OK</td></tr></table><script>alert(1)</script><iframe src="file:///etc"></iframe>' }] });
   t(h.includes('class="protokollinhalt"') && h.includes('<h2>Prüfpunkte</h2>') && h.includes('Nicht OK') && !/<script|onclick|<iframe/i.test(h.split('protokollinhalt')[1] || ''), 'Block html: Inhalt im Rahmen, ohne Skript/Ereignis/iframe', h.slice(-400));
   t(D.ARTEN.pruefprotokoll === 'Prüf- und Wartungsprotokoll', 'Dokumentart pruefprotokoll'); }
+// Lastenheft 16.12.2026 (2.6, E1): das Dokument ersetzt das Abschlussprotokoll – offene Melder und Bemerkung dazu stehen darin
+{ const ib = D.dokumentAusDaten('ibnprotokoll', { typ: 'BMA', bez: 'BMZ' }, {}, { datum: '2026-12-17', ergebnis: 'ok', abschlussBem: 'Hubsteiger fehlte' }, { offeneMelder: ['1/3', '2/1'] }), j = JSON.stringify(ib.bloecke);
+  t(j.includes('Offene bzw. erneut zu prüfende Melder') && j.includes('1/3, 2/1') && j.includes('Hubsteiger fehlte'), 'IBN-Dokument nennt offene Melder mit Bemerkung', ib.bloecke); }
 console.log(`Dokument: ${ok} bestanden, ${nok} fehlgeschlagen`); process.exit(nok ? 1 : 0);

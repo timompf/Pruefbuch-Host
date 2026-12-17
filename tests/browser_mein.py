@@ -4,7 +4,7 @@ Aufruf: python tests/browser_mein.py [pausieren]   (weitere Teile: beenden, zeit
 import sys, os, time
 from playwright.sync_api import sync_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from ibn_helfer import Lauf, aufbauen, browser, hol, liste, speichere, warte, ok, vorgang_offen
+from ibn_helfer import Lauf, aufbauen, browser, hol, liste, speichere, warte, ok, vorgang_offen, unterschrift_spaeter
 from sicherheit_test import req
 import datetime
 
@@ -68,7 +68,7 @@ try:
             # Fix-Runde 1, Nr. 2: ohne Pausieren abschließen → der eigene offene Eintrag von heute wird geschlossen (jetzt am internen Auftrag)
             pg.goto(U.host + "/#/pruefung/%s/abschluss" % pid); pg.wait_for_selector('[data-a="prAbschliessen"]')
             speichere(pg, "pruefung", pid, {"zustand": "Anlage betriebsbereit"}); pg.wait_for_selector('[data-a="prAbschliessen"]')
-            pg.click('[data-a="prAbschliessen"]'); ok(pg); pg.wait_for_timeout(800)
+            pg.click('[data-a="prAbschliessen"]'); ok(pg); unterschrift_spaeter(pg)   # 16.12.2026 (2.8): Unterschrift später
             L.pruefe(hol(pg, pid)["status"] == "abgeschlossen" and all(e["bis"] for e in vo(hol(pg, aid)).values()), "Abschließen ohne Pausieren: Eintrag hat „bis“", [hol(pg, pid)["status"], vo(hol(pg, aid))])
             L.pruefe(hol(pg, aid).get("status") == pg.evaluate("async () => (await import('./js/fach.js')).listen().auftragstatus.at(-1)"), "letzter Vorgang abgeschlossen → interner Auftrag fertig", hol(pg, aid).get("status"))
             # Phase eines Auftrags: Pausieren schreibt am Auftrag; Stundendialog mit Vorschlag; Speichern bucht Stunden
@@ -145,7 +145,7 @@ try:
             pid = "pf1"   # eigene Prüfung: unabhängig von den Teilen davor (an a2 läuft nach „pausieren“ schon eine, dann öffnet pruefungStarten keinen Dialog)
             speichere(pg, "pruefung", pid, {"vo_fremd": {"datum": "2026-12-14", "von": "08:00", "bis": "", "techniker": "Bert Zwei"}, "zustand": "Anlage betriebsbereit"})
             pg.goto(U.host + "/#/pruefung/%s/abschluss" % pid); pg.wait_for_selector('[data-a="prAbschliessen"]')
-            pg.click('[data-a="prAbschliessen"]'); ok(pg); warte(pg, "!document.querySelector('dialog[open]')"); pg.wait_for_timeout(800)
+            pg.click('[data-a="prAbschliessen"]'); ok(pg); unterschrift_spaeter(pg); warte(pg, "!document.querySelector('dialog[open]')")
             r = hol(pg, pid)
             L.pruefe(r["status"] == "abgeschlossen" and len(vo(r)) == 2 and geschl(r) and vo(r)["vo_fremd"]["techniker"] == "Bert Zwei", "Abschluss: auch der offene Eintrag eines anderen Technikers geschlossen", r)
         if teil("zeiten"):
@@ -201,7 +201,7 @@ try:
             L.pruefe(hol(pg, "ps")["vo_s1"]["bis"] == "10:30", "Prüfung: ✎ schreibt am eigenen Vorgang")
             # Zeiten vor Ort auch in der Ansicht einer abgeschlossenen eigenständigen Prüfung bzw. IBN (nur lesen)
             for pid_, eid, std in (("pc", "c1", "1:30"), ("ic", "i1", "2:00")):
-                pg.goto(U.host + "/#/"); pg.wait_for_selector("#ue-suche"); pg.goto(U.host + "/#/pruefung/%s" % pid_); pg.wait_for_selector("iframe.protokoll")
+                pg.goto(U.host + "/#/"); pg.wait_for_selector("#ue-suche"); pg.goto(U.host + "/#/pruefung/%s" % pid_); pg.wait_for_selector("iframe.protokoll, #ib-protokoll")   # 16.12.2026 (2.6): IBN ohne altes Protokoll
                 T = "table.vo-zeiten"; pg.wait_for_selector(T + ' tr[data-vo="%s"]' % eid, timeout=3000)
                 L.pruefe(std in pg.inner_text(T + ' tr[data-vo="%s"]' % eid) and "Summe " + std in pg.inner_text(T + " tfoot") and pg.locator(T + " [data-a=voBearb]").count() == 0, "abgeschlossen (%s): Zeiten vor Ort nur lesen, ohne ✎" % pid_, pg.inner_text(T))
         if teil("prio"):
