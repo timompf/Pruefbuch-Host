@@ -18,7 +18,7 @@ import { pruefungAnsicht, pruefungStarten } from './pruefung.js';
 import { ibnAnsicht } from './ibn.js';
 import { auftragAnsicht } from './auftragsbuch.js';
 import * as PH from './phasen.js';
-import { auftragSeite } from './auftrag.js';
+import { auftragSeite, phasenVon } from './auftrag.js';
 import { planAnsicht } from './planeditor.js';
 /** Rahmen der Herkunft (Liste 13.12.2026): zeichnet Kopf und Seitenmenü der Inbetriebnahme bzw. der Anlage und liefert den Bereich für den Inhalt.
  *  h = herkunft(...) aus rahmen.js; reiter = aktiver Reiter der Anlage, wenn die Herkunft kein Reiter der Inbetriebnahme ist. */
@@ -664,7 +664,7 @@ A.teErl = el => { TE.erledigt = el.checked; termineListe(haupt()); };
 
 // ---------------------------------------------------------------- Vorgänge: Aufträge und Einsätze aller Anlagen (seit 1.5.3 ein Reiter)
 const AU = { suche: '', filter: 'offen', tab: 'auftraege' };
-const VGTAB = [['auftraege', 'Aufträge'], ['instandsetzung', 'Instandsetzung'], ['errichtung', 'Errichtung'], ['ibn', 'Inbetriebnahme'], ['abnahme', 'Abnahme / SV'], ['uebergabe', 'Übergabe / Unterweisung'], ['klaerung', 'Klärung']];
+const VGTAB = [['auftraege', 'Aufträge'], ['instandsetzung', 'Instandsetzung'], ['ibn', 'Inbetriebnahme'], ['abnahme', 'Abnahme / SV'], ['uebergabe', 'Übergabe / Unterweisung'], ['klaerung', 'Klärung']];
 const VG_ARTEN = { auftraege: null, instandsetzung: ['instandsetzung', 'stoerung'], errichtung: ['errichtung'], ibn: [], abnahme: ['abnahme', 'sv'], uebergabe: ['uebergabe', 'unterweisung'], klaerung: [] };
 const VG_KURZ = { instandsetzung: 'Instandsetzung', stoerung: 'Störungseinsatz', errichtung: 'Errichtung', abnahme: 'Abnahme', sv: 'SV-Begleitung', uebergabe: 'Übergabe', unterweisung: 'Unterweisung' };
 const IBN_STAND = p => p.status === 'abgeschlossen' ? '<span class="marke gruen">abgeschlossen</span>' : p.status === 'abgebrochen' ? '<span class="marke grau">abgebrochen</span>' : '<span class="marke gelb">läuft</span>';
@@ -695,7 +695,8 @@ function vorgaengeAnsicht(el, unter, fall = '') {
   const l = liste('auftrag', x => x.zusammengefuehrt ? false : AU.filter === 'intern' ? !!x.intern : !x.intern && (AU.filter === 'alle' || (AU.filter === 'offen' ? !F.auftragFertig(x) : AU.filter === 'archiv' ? !!x.archiv : F.auftragFertig(x) && !x.archiv))).map(x => ({ x, a: hol(x.anlage) }))
     .filter(({ x, a }) => !s || s.split(/\s+/).every(w => klein([x.nummer, x.titel, x.text, x.status, F.anlageTitel(a), (x.positionen || []).map(p => p.artikel).join(' ')].join(' ')).includes(w)))
     .sort((p, q) => sortDe(q.x.datum, p.x.datum) || sortDe(p.x.nummer, q.x.nummer));
-  const vg = x => F.verknuepft(x.id).length;
+  // Lastenheft 16.12.2026 (1.0b): Phasen des Auftrags aufklappbar, jede öffnet in der Auftragsansicht
+  const phasenZelle = x => { const P = phasenVon(x.id); return !P.length ? '' : `<details class="au-phasen-zeile"><summary>${P.length} ${P.length === 1 ? 'Phase' : 'Phasen'}</summary><ul class="schlicht">${P.map(p => `<li><a href="#/auftrag/${esc(x.id)}/phase-${esc(p.id)}">${esc(PH.reiterName(p))}</a> <small class="mut">${p.datum ? de(p.datum) : ''}</small></li>`).join('')}</ul></details>`; };
   /** Marken in der Auftragsliste: „dringend“ (Regel wie in „Mein Bereich“, nur offene Aufträge) und die Frist */
   const auftragMarke = x => { const dr = !F.auftragFertig(x) && istDringend(x, heute());
     return `${dr ? ' <span class="marke rot">dringend</span>' : ''}${x.frist ? ` <small class="${x.frist < heute() && !F.auftragFertig(x) ? 'fehler' : 'mut'}">Frist ${de(x.frist)}</small>` : ''}`; };
@@ -704,7 +705,7 @@ function vorgaengeAnsicht(el, unter, fall = '') {
     <select data-c="auFilter" aria-label="Filter">${[['offen', 'Offene'], ['fertig', 'Abgeschlossene'], ['archiv', 'Archiv'], ['alle', 'Alle'], ['intern', 'Interne Aufträge']].map(([v, t]) => `<option value="${v}" ${AU.filter === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
     <table class="liste k-auftrag"><thead><tr><th>Datum</th><th>Nummer</th><th>Anlage</th><th>Titel</th><th>Positionen</th><th>Vorgänge</th><th>Stand</th><th></th></tr></thead><tbody>
     ${l.map(({ x, a }) => `<tr><td>${de(x.datum)}</td><td><a href="#/auftrag/${x.id}">${esc(x.nummer || '')}</a>${x.intern ? ' <span class="marke grau">intern</span>' : ''}${auftragMarke(x)}${F.auftragAnlagen(x).length > 1 ? ` <span class="marke blau" title="Auftrag mit mehreren Anlagen">${F.auftragAnlagen(x).length} Anlagen</span>` : ''}</td><td>${a ? `<a href="#/anlage/${a.id}/notizen">${esc(F.anlageTitel(a))}</a>` : '<span class="mut">–</span>'}</td>
-      <td>${esc(x.titel || '')}</td><td><small>${posText(x, '<br>')}</small></td><td>${vg(x) || ''}</td>
+      <td>${esc(x.titel || '')}</td><td><small>${posText(x, '<br>')}</small></td><td>${phasenZelle(x)}</td>
       <td><span class="marke ${F.auftragFertig(x) ? 'gruen' : 'gelb'}">${esc(x.status || 'offen')}</span>${x.archiv ? ' <small class="mut">(Archiv)</small>' : ''}${(x.verlauf || []).length ? `<br><small class="mut">seit ${de(x.verlauf.at(-1).zeit.slice(0, 10))}</small>` : ''}</td>
       <td class="aktionen">${ed ? `<button class="b klein" data-a="auftragBearb" data-id="${x.id}">${x.intern ? 'Öffnen' : 'Bearbeiten'}</button> ${x.intern ? `<button class="b klein" data-a="auUmwandeln" data-id="${x.id}">In Auftrag umwandeln</button>` : `<button class="b klein" data-a="auftragArchiv" data-id="${x.id}">${x.archiv ? 'Zurückholen' : 'Archivieren'}</button>`}` : ''} ${x.intern ? '' : `<button class="b klein" data-a="laufzettelWord" data-id="${x.id}">Laufzettel</button>`}</td></tr>`).join('')}</tbody></table>${l.length ? '' : `<p class="leer">${AU.filter === 'intern' ? 'Keine internen Aufträge.' : 'Keine Aufträge.'}</p>`}`;
 }

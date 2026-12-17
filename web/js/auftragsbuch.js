@@ -53,7 +53,7 @@ A.auAnlageWeg = async el => {
 /** „＋ Vorgang“: Anlage des Auftrags und Art wählen; der Vorgang entsteht an der Anlage und ist sofort verknüpft */
 A.auVorgang = async () => {
   const au = hol(AUID), AN = F.auftragAnlagen(au).filter(hol);
-  const ARTEN = [['ibn', 'Inbetriebnahme'], ['meldertausch', 'Meldertausch'], ['errichtung', 'Errichtung / Montage'], ['unterweisung', 'Unterweisung'], ['abnahme', 'Abnahme (Sachverständiger)'], ['uebergabe', 'Übergabe an den Betreiber'], ['instandsetzung', 'Instandsetzung'], ['stoerung', 'Störungseinsatz']];
+  const ARTEN = [['ibn', 'Inbetriebnahme'], ['meldertausch', 'Meldertausch'], ['unterweisung', 'Unterweisung'], ['abnahme', 'Abnahme (Sachverständiger)'], ['uebergabe', 'Übergabe an den Betreiber'], ['instandsetzung', 'Instandsetzung'], ['stoerung', 'Störungseinsatz']];
   const x = await dialog('Phase anlegen', `<p class="mut">Eine Phase ist ein Vorgang an einer Anlage des Auftrags ${esc(au.nummer || '')} – z. B. Montage, Inbetriebnahme oder Unterweisung.</p><div class="raster">${felder([['anlage', 'Anlage', 'wahl', { werte: AN.map(a => [a, F.anlageTitel(hol(a))]), pflicht: true, std: AN.length === 1 ? AN[0] : '' }], ['art', 'Art', 'wahl', { werte: ARTEN, pflicht: true }]], {}, 'vg-')}</div>`, { okText: 'Weiter', beiOk: d => { pflicht(d); return lesen(d); } });
   if (!x) return;
   if (x.art === 'ibn') return (await import('./ibn.js')).ibnStarten(x.anlage, { auftrag: AUID });

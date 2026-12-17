@@ -1,4 +1,4 @@
-// BMA Servicebuch – Abschnitte eines Phasenreiters (1.9.0, Spec B3): Überblick, Zeiten, Material, Dokumente, Notizen, Bemerkungen, Mängel.
+// BMA Servicebuch – Abschnitte eines Phasenreiters (1.9.0, Spec B3): Überblick, Dokumente, Notizen, Bemerkungen, Mängel, Checkliste (Zeiten, Material, Aufgaben seit dem 16.12.2026 am Auftrag).
 // Notizen und Bemerkungen sind Notizen am Vorgang (je Notiz ein Feld no_<id>; Bemerkungen = Art „fürs Protokoll“).
 import { A, UI, $, $$, esc, de, heute, jetztIso, uid, frage, toast, komma, dialog, felder, lesen } from './kern.js';
 import { S, hol, liste, speichere, dateiAblegen, dateiUrl, dateienListe, warteschlange, api } from './speicher.js';
@@ -9,8 +9,6 @@ import * as AG from './aufgaben.js';
 import * as CL from './checklisten.js';
 import * as TB from './tab.js';
 import * as PE from './planeditor.js';
-import * as AB from './auftragsbuch.js';
-import { zeitenFuer } from './vorortui.js';
 
 let PH_ = null;
 let PLAENE = () => [];   // Pläne des Auftrags (planeditor.js wird beim Zeichnen nachgeladen)   // aktuelle Phase { id, quelle, art, anlage }
@@ -30,6 +28,13 @@ export function kennzahlZeile(id, L) {
   return `<p class="kennzahlen" id="${id}">${L.map(([k, w, e, m, href, rot]) => { const n = Number(String(w).replace(/\./g, '').replace(',', '.')) || 0;   // „1.234,5“
     return `<a class="kz ${n ? (rot ? 'rot' : '') : 'null'}" data-k="${k}" ${href ? `href="${esc(href)}"` : ''}><b>${esc(w)}</b> ${esc(n === 1 ? e : m)}</a>`; }).join('<span class="mut"> · </span>')}</p>`;
 }
+/** Lastenheft 16.12.2026 (1.0b): aus einer Phase weitere Phasen desselben Auftrags anlegen (kein eigener Auftrag) */
+const FOLGEARTEN = ['unterweisung', 'uebergabe', 'abnahme', 'sv', 'instandsetzung'];
+export const folgeKarte = (au, ph) => { const a = hol(ph.anlage); if (!a || !F.darf(1) || F.auftragFertig(au)) return '';
+  const L = FOLGEARTEN.filter(k => F.darfTaetig(F.EINSATZ_TAET[k], a)); if (!L.length) return '';
+  return `<details class="mehr punkte" id="ph-folge"><summary title="Weitere Phase in diesem Auftrag anlegen">＋ Phase</summary><div class="mehr-liste">${L.map(k => `<button type="button" class="b klein" data-a="phFolge" data-art="${k}" data-au="${esc(au.id)}" data-ph="${esc(ph.id)}">${esc(PH.PHASENARTEN[k])}</button>`).join('')}</div></details>`; };
+A.phFolge = async el => { const ph = hol(el.dataset.ph), au = hol(el.dataset.au); if (!ph || !au) return;
+  (await import('./einsatz.js')).einsatzNeu(ph.anlage, { art: el.dataset.art, auftrag: au.id, folgeVon: ph.id, titel: au.titel || '', techniker: [].concat(ph.techniker || [])[0] || '' }); };
 const TEILE = {
   ueberblick(d, au, ph) {
     const B = liste('buchung', b => b.vorgang === ph.id), AU = liste('aufgabe', x => x.vorgang === ph.id && !x.weg);
@@ -43,8 +48,6 @@ const TEILE = {
         return TT.length || AA.length ? `<ul class="schlicht">${TT.map(t => `<li>📅 ${de(t.datum)}${t.zeit ? ' ' + esc(t.zeit) : ''} · ${esc(t.art || '')}${t.notiz ? ` <small class="mut">${esc(t.notiz)}</small>` : ''}</li>`).join('')}${AA.map(x => `<li>☐ ${esc(x.titel)}${x.frist ? ` <small class="${x.frist < heute() ? 'rot' : 'mut'}">bis ${de(x.frist)}</small>` : ''}</li>`).join('')}</ul>${offen.length > 5 ? `<p class="klein"><a href="#/auftrag/${esc(au.id)}/phase-${esc(ph.id)}/aufgaben">alle ${offen.length} Aufgaben</a></p>` : ''}` : '<p class="leer">Nichts geplant.</p>'; })()}</div>
       ${(() => { const PL = PLAENE(au); return PL.length ? `<div class="karte" id="ph-plaene"><h3>Pläne mit den Ebenen dieser Phase</h3><ul class="schlicht">${PL.map(p => `<li><a href="#/plan/${esc(p.id)}?vorgang=${esc(ph.id)}&zurueck=${encodeURIComponent('#/auftrag/' + au.id + '/phase-' + ph.id)}">${esc(p.name)}</a></li>`).join('')}</ul></div>` : ''; })()}`;
   },
-  zeiten(d, au, ph) { d.innerHTML = zeitenFuer('auftrag', au.id); AB.phasenBuch(d, au.id, ph.id, [0]); if (!darf()) nurLesen(d); },
-  material(d, au, ph) { d.innerHTML = ''; AB.phasenBuch(d, au.id, ph.id, [1, 2]); if (!darf()) nurLesen(d); },
   async dokumente(d, au, ph) {
     d.innerHTML = `<div class="karte" id="ph-dokumente"><div class="titelzeile"><h3>Dokumente</h3>${darf() ? `<div class="knopfreihe"><select id="ph-kat"></select><label class="b klein">＋ Datei<input type="file" id="ph-datei" hidden data-c="phDatei"></label></div>` : ''}</div><div id="ph-dokliste"><p class="mut">Lade …</p></div></div>`;
     const bezug = 'vorgang:' + ph.id, ziel = d.querySelector('#ph-dokliste'), katSel = d.querySelector('#ph-kat');   // vor dem Warten merken: Antwort nur in diese Phase
@@ -56,7 +59,6 @@ const TEILE = {
     const Z = [...wl.map(f => ({ id: f.id, name: f.name, kat: f.kat, warte: true })), ...L];
     ziel.innerHTML = (fehler ? `<p class="mut klein">${esc(fehler)}</p>` : '') + (Z.length ? `<ul class="schlicht">${Z.map(f => `<li data-datei="${esc(f.id)}"><a href="#" data-a="phDateiAuf" data-id="${esc(f.id)}">${esc(f.name)}</a> <small class="mut">${esc(f.kat || '')}</small>${f.warte ? ' <span class="marke gelb">wartet auf Upload</span>' : ''}${darf() && !f.warte ? ` <button class="b mini gefahr" data-a="phDateiWeg" data-id="${esc(f.id)}">entfernen</button>` : ''}</li>`).join('')}</ul>` : '<p class="leer">Noch keine Dokumente.</p>');
   },
-  aufgaben(d, au, ph) { aufgabenListe(d, au, ph.id, darf()); },
   checkliste(d, au, ph) { checkliste(d, ph); },
   notizen(d) { notizen(d, 'frei', 'Notizen', 'Freitext, erscheint nicht im Protokoll.'); },
   bemerkungen(d) { notizen(d, 'protokoll', 'Bemerkungen', 'Erscheinen im Protokoll dieser Phase unter „Bemerkungen“.'); },
@@ -67,7 +69,6 @@ const TEILE = {
       <p class="mut klein">Erscheinen im Protokoll dieser Phase und in der Mängelverfolgung der Anlage.</p></div>`;
   },
 };
-const nurLesen = d => d.querySelectorAll('button, input, select').forEach(x => { if (x.tagName === 'BUTTON' && !/Nachweis|PDF/.test(x.textContent)) x.remove(); else x.disabled = true; });
 function notizen(d, nart, titel, hilfe) {
   const v = hol(PH_.id), N = NO.notizenAusPruefung(v).filter(n => n.art === nart || (nart === 'frei' && n.art === 'todo')), ed = darf();   // To-dos (z. B. von Geräten vor 1.9.0) bleiben unter Notizen sichtbar
   d.innerHTML = `<div class="karte" id="ph-${nart}"><h3>${esc(titel)} <small class="mut">${N.length}</small></h3><p class="mut klein">${esc(hilfe)}</p>

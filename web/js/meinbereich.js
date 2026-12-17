@@ -37,9 +37,8 @@ function daten() {
 /** Ziel eines Vorgangs: Prüfung bzw. Inbetriebnahme (verwaiste Prüfungen zeigt pruefung.js), Einsatz, Auftrag; mit Auftrag leitet der Router in die Phase */
 function vorgangZiel(v) {
   if (v.art === 'auftrag') return `#/auftrag/${encodeURIComponent(v.id)}`;
-  if (v.art === 'einsatz') return `#/einsatz/${encodeURIComponent(v.id)}`;
-  const p = hol(v.id);
-  return `#/${p && p.anlage && hol(p.anlage) && F.ibnArt(p.art) ? 'ibn' : 'pruefung'}/${encodeURIComponent(v.id)}`;
+  const r = hol(v.id);   // Lastenheft 16.12.2026 (1.0b): nur noch die Auftragsansicht (ohne geladenen Auftrag: Rahmen „Vorgang ohne Auftrag“)
+  return r ? PH.vorgangLink({ id: r.id, auftrag: r.auftrag && hol(r.auftrag) ? r.auftrag : '' }) : `#/${v.art === 'einsatz' ? 'einsatz' : 'pruefung'}/${encodeURIComponent(v.id)}`;
 }
 function terminZiel(t) {
   if (t.auftrag && hol(t.auftrag)) return `#/auftrag/${encodeURIComponent(t.auftrag)}/${t.vorgang ? 'phase-' + encodeURIComponent(t.vorgang) : 'termine'}`;
