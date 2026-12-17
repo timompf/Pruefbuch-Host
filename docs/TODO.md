@@ -7,16 +7,8 @@ Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/su
 - (nichts)
 
 ## Geplant
-- Zurückgestellt aus P4: Das Protokoll wird nach einem zweiten Abschluss nur beim Öffnen der Ansicht neu erzeugt (nicht schon beim Abgleich) – bei Bedarf im Abgleich nachholen
-- Zurückgestellt aus P4: `u_*` = false vom Gerät überschreibt beim zweiten Abschluss ein „erneut prüfen“ des ersten
-- Zurückgestellt aus P4: `ck_*` und das Festschreiben der Checkliste kommen beim zweiten Abschluss vom Gerät (keine Zusammenführung)
-- Zurückgestellt aus P4: Storno, solange `protokoll_neu` gesetzt ist, lässt die Neuerzeugung weiter zu
-- Zurückgestellt aus P4: Kein Toast „… als Revision zusammengeführt“, wenn erst der Server den zweiten Abschluss erkennt (Browser kannte den Abschluss, Gerät nicht)
-- Zurückgestellt aus P4: Die JS-Regeln (`abschluesseZusammenfuehren` in `web/js/abschluss.js`) dienen nur dem Gleichlauf mit dem Server bzw. den Tests – die Oberfläche führt selbst nicht zusammen
-- Zurückgestellt aus P4: Gleiche Werte mit anderer Unterschrift (zweiter Abschluss) werden verworfen, nicht als Konflikt gemeldet
-- Zurückgestellt aus P4: Wiederholungserkennung über die Techniker-Unterschrift (`server.py`, `abschluss_als_revision`) vergleicht auch mit den aktuellen Unterschriften – ging die Antwort auf B's Unterschrift verloren und schließt A ohne Unterschrift ab, werden B's erneut gesendete Ergebnisse verworfen; Vorschlag: nur gegen `sig_frueher` prüfen
-- Zurückgestellt aus P4: Tests fehlen für Neuerzeugung aus „Verworfenen übernehmen“, Filter doppelter Mängel im IBN-Protokoll und Positivfall eingeschränktes Konto mit „Revision“
-- Zurückgestellt aus P4: Konflikte „zweiter Abschluss“ erscheinen an einem gekoppelten Gerät doppelt (Gerät und Server); die Spalte „Feld“ in Einstellungen › Konflikte zeigt noch den internen Namen (m_1)
+- Grenze aus P4: Die JS-Regeln (`abschluesseZusammenfuehren` in `web/js/abschluss.js`) dienen nur dem Gleichlauf mit dem Server bzw. den Tests – die Oberfläche führt selbst nicht zusammen
+- Zurückgestellt aus K1: Browsertests für die Neuerzeugung aus „Verworfenen übernehmen“ und für den Filter doppelter Mängel im IBN-Protokoll
 - Zurückgestellt aus P3: `hvTab` erst ab der Kopfzeile anwenden; Vorschau-Format „Hekatron (Tabulator)“; Querverweis auf fehlenden Wiki-Artikel im Anleitungsfenster mit Hinweis statt Hash-Wechsel; Überblick-Artikel um Hertek-Tabulator und Bedienung des Anleitungsfensters ergänzen; Quellen im Artikel „Tabellen und Word“
 - Zurückgestellt aus P3: Menüpfade in den Import-Artikeln (Herstellerprogramme tools 8000, Hekatron, Hertek, Notifier) mit den eigenen Programmversionen prüfen und ggf. berichtigen – **Timon**
 - Zurückgestellt aus P3: Spuren für den Hinweis bei nicht erkannter Datei sind breit („Knoten“ → Hertek, „Integral“ → Hekatron) und können bei fremden Dateien den falschen Hersteller nennen – bei Bedarf enger fassen (`importHinweis` in `web/js/importe.js`)
@@ -45,6 +37,7 @@ Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/su
 - Lagerverwaltung – Paket P6 des Plans: vorerst nicht begonnen, der Auftraggeber passt den Plan an (Lastenheft beim Auftraggeber, nicht im Repository)
 
 ## Erledigt
+- K1 „Zweiter Abschluss – Nachträge“: „erneut prüfen“ bleibt, Checklistenpunkte je Punkt mit Konflikt, Festschreiben bleibt, abweichende Unterschrift als Konflikt statt verworfen, Wiederholung nur über frühere Unterschriften, Storno sperrt die Neuerzeugung, Protokoll gleich nach dem Abgleich neu erzeugt, Hinweis auch bei Zusammenführung am Server, Konflikte am Gerät nicht doppelt, Spalte „Feld“ lesbar (Branch `fix/revision-nachtrag`)
 - Paket P5 „Blockschaltbild: Geräte frei verschieben“: Geräte mit Maus oder Finger ziehen, Tastatur, „Automatisch setzen“ und „Auf Blatt …“, „Alle automatisch“, Warnung bei Überschneidung (Branch `feature/blockschaltbild-frei`)
 - Paket P4 „Zweiter Abschluss wird Revision“ (Entscheidung B2, auch für Einsätze): zweiter Abschluss am Server und am gekoppelten Gerät als Revision R0n, Toast, Hinweis „wird gerade erstellt“ mit Sperre von PDF/E-Mail, Protokoll automatisch neu erzeugt, Konflikte „zweiter Abschluss“ per Revision übernehmen (erledigt erst mit dem Abschluss), doppelte Mängel „erledigt (doppelt)“, IBN nur Vermerk (Branch `feature/abschluss-revision`)
 - Paket P3 „Import-Hilfe im Wiki“: sieben Artikel unter Wiki › Bedienung des Servicebuchs, „? Anleitung“ als Fenster in den Import-Dialogen, tolerante Erkennung (Tabulator), hilfreiche Meldung bei nicht erkannter Datei, .mdb im Ereignisspeicher-Dialog (Branch `docs/wiki-import`)

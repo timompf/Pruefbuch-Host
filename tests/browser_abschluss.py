@@ -83,17 +83,36 @@ try:
         cb.set_offline(False); abgleich(pb)
         expect(pb.locator(".toast", has_text="Die Prüfung war auf einem anderen Gerät schon abgeschlossen. Deine Ergebnisse sind als Revision R02 zusammengeführt.").last).to_be_visible()
         L.gut("B: Toast „… als Revision R02 zusammengeführt“")
+        # ---- K1.3: B erzeugt das Protokoll gleich nach dem Abgleich neu – ohne die Ansicht zu öffnen (B steht auf der Startseite)
+        ende = time.time() + TEST_ZEIT / 1000
+        while time.time() < ende and server("p1").get("protokoll_neu"):
+            time.sleep(0.2)
         x = server("p1")
-        L.pruefe(x.get("rev_nr") == 2 and x.get("protokoll_neu") is True and set(x.get("m_1", {})) == {"1", "2", "3"}, "Server: R02, protokoll_neu, Melder beider Sitzungen",
+        L.pruefe(x.get("rev_nr") == 2 and not x.get("protokoll_neu") and set(x.get("m_1", {})) == {"1", "2", "3"} and pb.url.endswith("/#/"),
+                 "Server: R02 mit Meldern beider Sitzungen, Protokoll nach dem Abgleich neu erzeugt (ohne Öffnen der Ansicht)",
                  {k: x.get(k) for k in ("rev_nr", "protokoll_neu", "m_1")})
-        # ---- dritte Sitzung ohne Schreibrecht: Hinweis, Drucken/PDF und E-Mail gesperrt; erzeugt nichts
+        # ---- dritte Sitzung ohne Schreibrecht (p2: zweiter Abschluss direkt am Server, keine schreibberechtigte Sitzung online):
+        # Hinweis, Drucken/PDF und E-Mail gesperrt; erzeugt nichts. Danach gleicht B ab → Protokoll ohne Öffnen neu erzeugt.
+        pa.context.set_offline(True); cb.set_offline(True)
+        tp = req(U.host, "/api/anmelden", {"login": "paula", "passwort": PW["paula"]})[1]["token"]
+        req(U.host, "/api/sync", {"aenderungen": [{"id": "p2", "art": "pruefung", "basis": 0, "felder": {"anlage": "a1", "art": "Wartung", "jahr": 2026, "quartal": 4, "datum": "2026-12-16", "status": "laufend"}}]}, U.A)
+        v0 = U.hol(U.host, U.A, "p2")["v"]
+        req(U.host, "/api/sync", {"aenderungen": [{"id": "p2", "art": "pruefung", "basis": v0, "felder": {"status": "abgeschlossen", "protokoll": "<p>R01</p>", "m_1": {"1": {"e": "ok", "ts": "2026-12-16T08:00:00", "pos": 1, "h": "h1"}}}}]}, U.A)
+        req(U.host, "/api/sync", {"aenderungen": [{"id": "p2", "art": "pruefung", "basis": v0, "felder": {"status": "abgeschlossen", "m_1": {"3": {"e": "ok", "ts": "2026-12-16T09:00:00", "pos": 1, "h": "h3"}}}}]}, tp)
+        L.pruefe(server("p2").get("protokoll_neu") is True and server("p2").get("rev_nr") == 2, "p2: zweiter Abschluss am Server → R02, protokoll_neu", server("p2").get("rev_nr"))
         cc, pc = anmelden("lea")
-        sp(pc, "S.hol('p1')?.protokoll_neu === true")
-        pc.goto(U.host + "/#/pruefung/p1"); pc.wait_for_selector("#protokoll-neu")
+        sp(pc, "S.hol('p2')?.protokoll_neu === true")
+        pc.goto(U.host + "/#/pruefung/p2"); pc.wait_for_selector("#protokoll-neu")
         L.pruefe("Revision R02 wird gerade erstellt" in pc.inner_text("#protokoll-neu"), "Benutzer: Hinweis „Revision R02 wird gerade erstellt“", pc.inner_text("#protokoll-neu"))
         L.pruefe(pc.locator('[data-a="prDruck"]').is_disabled() and pc.locator('[data-a="mailProtokoll"]').is_disabled(), "Benutzer: Drucken/PDF und E-Mail gesperrt")
-        time.sleep(1)
-        L.pruefe(server("p1").get("protokoll_neu") is True and not pc.evaluate("async () => (await import('./js/speicher.js')).istLokal('p1')"), "Benutzer ohne Schreibrecht erzeugt das Protokoll nicht")
+        abgleich(pc)
+        L.pruefe(server("p2").get("protokoll_neu") is True and not pc.evaluate("async () => (await import('./js/speicher.js')).istLokal('p2')"), "Benutzer ohne Schreibrecht erzeugt das Protokoll nicht")
+        pa.context.set_offline(False); cb.set_offline(False)
+        pb.goto(U.host + "/#/"); pb.wait_for_selector("#haupt h1"); abgleich(pb)
+        ende = time.time() + TEST_ZEIT / 1000
+        while time.time() < ende and server("p2").get("protokoll_neu"):
+            time.sleep(0.2)
+        L.pruefe(not server("p2").get("protokoll_neu") and pb.url.endswith("/#/"), "p2: B erzeugt das Protokoll nach dem Abgleich neu, ohne die Ansicht zu öffnen")
         # ---- B zeigt die Prüfung: Revisionszeile, frühere Fassung R01, Protokoll wird neu erzeugt
         pb.goto(U.host + "/#/pruefung/p1"); pb.wait_for_selector(".revinfo")
         z = pb.inner_text(".revinfo")
@@ -111,13 +130,13 @@ try:
         fr = pb.frame_locator("iframe.protokoll")
         expect(fr.locator("text=zusammengeführt").first).to_be_visible()
         L.gut("Protokoll: Prüfkette mit Vermerk „zusammengeführt“")
-        abgleich(pc); pc.goto(U.host + "/#/"); pc.goto(U.host + "/#/pruefung/p1"); pc.wait_for_selector(".revinfo")
+        abgleich(pc); pc.goto(U.host + "/#/"); pc.goto(U.host + "/#/pruefung/p2"); pc.wait_for_selector(".revinfo")
         L.pruefe(pc.locator("#protokoll-neu").count() == 0 and not pc.locator('[data-a="prDruck"]').is_disabled(), "Benutzer nach dem Abgleich: Hinweis weg, Drucken/PDF frei")
         cc.close()
         # ---- Einstellungen › Konflikte (Projektleiterin): abweichender Melder; „Verworfenen übernehmen“ → Revision R03 mit eingemischtem Teilwert
         pb.goto(U.host + "/#/einstellungen/abgleich"); pb.wait_for_selector("#ab-konflikte table")
-        zeile = pb.locator("#ab-konflikte tr", has=pb.locator("td", has_text="m_1"))
-        L.pruefe(zeile.count() >= 1, "Konflikte: Eintrag zum Melderfeld m_1", pb.inner_text("#ab-konflikte"))
+        zeile = pb.locator("#ab-konflikte tr", has=pb.locator("td", has_text="Meldegruppe 1"))
+        L.pruefe(zeile.count() >= 1, "Konflikte: Eintrag zum Melderfeld, Spalte „Feld“ lesbar (Meldegruppe 1)", pb.inner_text("#ab-konflikte"))
         zeile.first.locator('[data-a="kfUebernehmen"]').click()
         d = pb.locator("dialog[open]")
         expect(d.locator("h2", has_text="Protokoll bearbeiten")).to_be_visible(); L.gut("„Verworfenen übernehmen“ öffnet „Protokoll bearbeiten“")
@@ -144,7 +163,7 @@ try:
         L.pruefe(konflikt_offen(), "Nach „Bearbeitung verwerfen“ ist der Konflikt weiter offen")
         # ---- noch einmal übernehmen und die Revision abschließen: erst dann ist der Konflikt erledigt
         pb.goto(U.host + "/#/einstellungen/abgleich"); pb.wait_for_selector("#ab-konflikte table")
-        pb.locator("#ab-konflikte tr", has=pb.locator("td", has_text="m_1")).first.locator('[data-a="kfUebernehmen"]').click()
+        pb.locator("#ab-konflikte tr", has=pb.locator("td", has_text="Meldegruppe 1")).first.locator('[data-a="kfUebernehmen"]').click()
         L.pruefe("Meldegruppe 1" in pb.inner_text("dialog[open]") and "m_1" not in pb.inner_text("dialog[open]"), "Dialog nennt „Meldegruppe 1“ statt m_1", pb.inner_text("dialog[open]")[:300])
         ok(pb)
         sp(pb, "S.hol('p1')?.rev?.nr === 3")
