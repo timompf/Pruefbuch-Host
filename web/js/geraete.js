@@ -51,8 +51,13 @@ export function typFinden(katalog, typ, eigene = [], marke = '') {
 }
 
 // ---------- Geräteverzeichnis (Task D2)
-const ROLLEN = { modul: ['Modul', 3], steuerung: ['Steuermodul', 3], eingang: ['Eingangsmodul', 3], signalgeber: ['Signalgeber', 4] };
-const KATRANG = { zentrale: 0, fwp: 1, sonder: 2, modul: 3, signalgeber: 4, netzteil: 5 };
+/** Lastenheft 16.12.2026 (1.10): Abschnitte des Geräteverzeichnisses in dieser Reihenfolge, getrennt durch je eine leere Zeile (ohne Überschriften) */
+export const ABSCHNITTE = ['zentrale', 'fwp', 'netzteil', 'melder', 'sonder', 'modul', 'signalgeber'];
+const KATRANG = Object.fromEntries(ABSCHNITTE.map((k, i) => [k, i]));   // sonst (z. B. „sonstige“) am Ende als eigener Abschnitt
+const RANG_SONST = ABSCHNITTE.length;
+const ROLLEN = { modul: ['Modul', KATRANG.modul], steuerung: ['Steuermodul', KATRANG.modul], eingang: ['Eingangsmodul', KATRANG.modul], signalgeber: ['Signalgeber', KATRANG.signalgeber] };
+/** Sondermelder (Linienmelder, Ansaugrauchmelder, Flammenmelder, Lüftungskanal …) nach Kürzel oder Name, wenn kein Katalogeintrag die Kategorie vorgibt */
+export const sonderTyp = t => /^(LKM|ASR|ASM|RAS|FLM|FM|LRM|LM|RZ)\b|ansaug|flammen|linear|lüftungskanal|kanalmelder|strahlen/i.test(String(t || '').trim());
 
 /** Geräteverzeichnis als eine Tabelle: [[anz, bez, hersteller, gerätetyp, vds]]. Gleiche Hersteller + Gerätetyp + Bezeichnung werden gezählt.
  *  Melder (ohne entfallene) aus dem Entwurf: Gerätetyp vom Teilnehmer mit gleicher MG/Nr., sonst „<Meldertyp-Name> (Typ unbekannt)“;
@@ -71,19 +76,22 @@ export function geraeteverzeichnis({ entwurf = null, geraete = [], netz = [], te
   for (const g of geraete || []) {
     if (!g) continue; const f = typFinden(katalog, g.typ, eigene, g.hersteller), n = parseInt(g.anz, 10);
     if (TN.length && (g.kat && g.kat !== 'sonstige' ? g.kat : f?.kat) === 'modul') continue;   // Ringliste ist für Module maßgeblich
-    add(KATRANG[g.kat] ?? KATRANG[f?.kat] ?? 6, n > 0 ? n : 1, g.bez || f?.bez || g.typ || '', g.hersteller, g.typ, g.vds);
+    add(KATRANG[g.kat] ?? KATRANG[f?.kat] ?? RANG_SONST, n > 0 ? n : 1, g.bez || f?.bez || g.typ || '', g.hersteller, g.typ, g.vds);
   }
   const melder = [];
   for (const g of Object.values(entwurf?.gruppen || {})) for (const m of Object.values(g.melder || {})) if (m && m.status !== 'entfaellt') melder.push({ mg: g.mg, nr: m.nr, art: m.art || g.art });
   const tm = new Map(TN.filter(t => t && t.rolle === 'melder').map(t => [t.mg + '/' + t.nr, t]));
   for (const m of melder) {
-    const name = melderName(m.art) || m.art || 'Melder', t = tm.get(m.mg + '/' + m.nr);
-    if (t?.typ) add(2, 1, name, hersteller, t.typ, ''); else add(2, 1, name, '', `${name} (Typ unbekannt)`, '');
+    const name = melderName(m.art) || m.art || 'Melder', t = tm.get(m.mg + '/' + m.nr), kk = t?.typ ? typFinden(katalog, t.typ, eigene, hersteller)?.kat : '';
+    const rang = kk === 'sonder' || kk === 'melder' ? KATRANG[kk] : sonderTyp(m.art) || sonderTyp(name) ? KATRANG.sonder : KATRANG.melder;
+    if (t?.typ) add(rang, 1, name, hersteller, t.typ, ''); else add(rang, 1, name, '', `${name} (Typ unbekannt)`, '');
   }
   const gezaehlt = new Set();   // Final-Review Paket E: Inspire liefert je Kanal eines Moduls einen Teilnehmer – ein Gerät je Zentrale, Ring und Adresse
   for (const t of TN) { const r = t && ROLLEN[t.rolle]; if (!r) continue; const ad = String(t.adresse ?? '').trim(), key = `${t.zentrale ?? ''}|${t.ring ?? ''}|${ad}`; if (ad && gezaehlt.has(key)) continue; if (ad) gezaehlt.add(key); add(r[1], 1, r[0], '', t.typ || '', ''); }
-  for (const n of netz || []) if (n) add(5, 1, 'Netzteil', n.hersteller, n.typ, '');
-  return [...Z.values()].map((x, i) => ({ ...x, i })).sort((a, b) => a.rang - b.rang || a.i - b.i).map(x => [String(x.anz), x.z[0], x.z[1], x.z[2], x.z[3]]);
+  for (const n of netz || []) if (n) add(KATRANG.netzteil, 1, 'Netzteil', n.hersteller, n.typ, '');
+  const S = [...Z.values()].map((x, i) => ({ ...x, i })).sort((a, b) => a.rang - b.rang || a.i - b.i), out = [];
+  S.forEach((x, j) => { if (j && x.rang !== S[j - 1].rang) out.push(['', '', '', '', '']); out.push([String(x.anz), x.z[0], x.z[1], x.z[2], x.z[3]]); });   // eine Leerzeile je Abschnittswechsel
+  return out;
 }
 
 /** Geräteaufstellung (nur die Geräteliste der Anlage) als Zeilen für Word: [[Anzahl, Bezeichnung, Hersteller, Typ, VdS-Nummer]].
