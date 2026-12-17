@@ -9,7 +9,9 @@ import * as F from './fach.js';
 import { sigHtml, hatSig, sigBinden } from './signatur.js';
 import * as ENT from './entwurf.js';
 import { mangelDialog } from './anlage.js';
-import { pruefungDrucken, pruefungHtml } from './protokoll.js';
+import { pruefungDrucken, pruefungHtml, pruefungTeile } from './protokoll.js';
+import * as DST from './dokstand.js';
+import { dokStand } from './signatur.js';
 import { mithoerenPanel, mithoerenAktiv } from './mitlesen.js';
 import { ereignisImportDialog } from './importe.js';
 import { artikelZuPunkt } from './wiki.js';
@@ -597,13 +599,30 @@ A.prAbschliessen = async () => {
   const revF = revAbschlussFelder(p);
   if (inRev(p)) { const U = { ...(p.unterschriften || {}) }; for (const r of Object.keys(U)) if (sigAlt(p, U[r])) delete U[r]; revF.unterschriften = U; }   // Unterschriften der früheren Fassung gelten nicht für die neue
   speichere('pruefung', p.id, { ...revF, punkte: { ...fehlend, ...(p.punkte || {}) }, status: 'abgeschlossen', abgeschlossen: jetztIso(), datum, neueMaengel: [...(inRev(p) ? p.neueMaengel || [] : []), ...neu], plaus: plausEnde, hinweise: hw, zusatz: zusatzEnde, abgleich: ab ? { zahl: ab.zahl, ereignisse: ab.ereignisse } : null, bloeckeListe: F.bloecke(a, p.art).map(b => ({ titel: b.titel, punkte: b.punkte.map(x => ({ id: x.id, n: x.n })) })) });
-  speichere('pruefung', p.id, { protokoll: pruefungHtml(hol(p.id)) });     // unveränderliche Fassung des Protokolls
+  // Lastenheft 16.12.2026 (2.8): das Protokoll ist ein Dokument (versiegelt, PDF an der Anlage, Unterschriften nachholbar) statt p.protokoll
+  const did = await pruefprotokollAblegen(p.id, { notiz: inRev(p) ? 'Revision der Prüfung' : '' });
   vorgangBeenden('pruefung', p.id); vorgangAlleBeenden('pruefung', p.id); internerAuftragFertig(p.id);   // offenen Vor-Ort-Eintrag von heute schließen (Spec C), bei eigenständiger Prüfung auch fremde offene
   if (p.termin && hol(p.termin)) speichere('termin', p.termin, { erledigt: true });
   for (const t of F.quartalsTermine(a.id, p.jahr, p.quartal)) speichere('termin', t.id, { erledigt: true });
   toast('Prüfung abgeschlossen.' + (neu.length ? ` ${mehrzahl(neu.length, 'Mangel', 'Mängel')} angelegt.` : ''));
   UI.neuZeichnen();
+  if (did) await (await import('./dokumenteditor.js')).unterschreiben(did);   // Unterschriftsfrage; später nachholbar
+  UI.neuZeichnen();
 };
+/** Dokument „Prüf- und Wartungsprotokoll“ einer Prüfung (neuester Stand) */
+export const pruefprotokollVon = pid => liste('dokument', d => d.pruefung === pid && d.art === 'pruefprotokoll' && !d.geloescht)
+  .sort((x, y) => (+y.rev || 0) - (+x.rev || 0) || String(y.zeit || '').localeCompare(String(x.zeit || '')))[0] || null;
+/** Protokoll aus den Prüfdaten als Dokument ablegen und fertigstellen (Siegel, PDF). Gibt es schon eins (Revision, Storno), entsteht ein neuer Stand. → Kennung */
+export async function pruefprotokollAblegen(pid, { notiz = '' } = {}) {
+  const p = hol(pid), a = hol(p.anlage), DE = await import('./dokumenteditor.js'), T = pruefungTeile(p), alt = pruefprotokollVon(pid);
+  const daten = { art: 'pruefprotokoll', titel: T.titel, kopf: DE.kopfVon(a, p.auftrag ? hol(p.auftrag) : null, p.art),
+    bloecke: [{ art: 'kopfdaten', zusatz: T.angaben }, { art: 'html', html: T.inhalt }, { art: 'unterschrift', rollen: ['Prüfer', 'Betreiber'] }] };
+  const id = alt ? speichere('dokument', null, { ...DST.neuerStand(alt, { neuErzeugt: daten, notiz, von: S.benutzer.name, datum: heute() }), zeit: jetztIso(), von: S.benutzer.name })
+    : speichere('dokument', null, { anlage: a.id, pruefung: pid, ...daten, zeit: jetztIso(), von: S.benutzer.name });
+  const r = await DE.dokFertigstellen(id); if (!r.ok) toast(r.meldung, 'fehler');
+  return id;
+}
+A.prProtokollAuf = async () => { const d = pruefprotokollVon(PID); if (d) location.hash = (await import('./dokumenteditor.js')).dokLink(d.id); };
 
 // ---------------------------------------------------------------- abgeschlossen / storniert
 /** Knöpfe einer abgeschlossenen Prüfung (Seite und Phasenkopf des Auftrags) */
@@ -617,11 +636,16 @@ function abgeschlossenAnsicht(el, p, a, eingebettet = false) {
     ${p.status === 'abgebrochen' ? `<p class="hinweis">Abgebrochen am ${de(p.abgebrochen?.zeit)} von ${esc(p.abgebrochen?.von || '')}: ${esc(p.abgebrochen?.grund || '')}. Der Stand ist nur zur Ansicht und zählt nicht.</p>` : ''}
     ${eingebettet ? '' : zeitenFuer('pruefung', p.id, true)}
     <iframe class="protokoll" title="Protokoll" sandbox="allow-same-origin"></iframe>`;
-  $('iframe.protokoll').srcdoc = p.protokoll || pruefungHtml(p);
+  const d = p.protokoll || p.status !== 'abgeschlossen' ? null : pruefprotokollVon(p.id), f = $('iframe.protokoll');
+  if (d && f) {   // Lastenheft 16.12.2026 (2.8): Protokoll ist das Dokument
+    const st = { entwurf: 'in Bearbeitung', versiegelt: 'fertig, noch ohne Unterschrift', teilweise: 'fertig, Unterschriften teilweise', vollstaendig: 'fertig und unterschrieben', ungueltig: 'Unterschrift ungültig' }[dokStand(d)];
+    f.insertAdjacentHTML('beforebegin', `<div class="karte" id="pr-protokoll"><h3>Protokoll</h3><p><a href="#" data-a="prProtokollAuf">${esc(d.titel)}</a>${d.rev ? ` <small class="mut">${esc(DST.revText(d.rev))}</small>` : ''} · <span class="mut">${esc(st || '')}</span></p></div>`);
+    f.remove();
+  } else if (f) f.srcdoc = p.protokoll || pruefungHtml(p);   // ältere Prüfungen: Protokoll wie bisher
   protokollNeuErzeugen('pruefung', p);    // nach einem zweiten Abschluss (P4.4)
 }
 A.prDruck = () => { const p = hol(PID); if (!protokollGesperrt(p)) pruefungDrucken(p, true); };
 A.prStorno = async () => {
   const g = await dialog('Protokoll stornieren', `<p>Für falsch gespeicherte Protokolle. Es bleibt im Archiv, gilt aber nicht mehr; das Quartal wird zurückgesetzt. Mängel bleiben und sollten geprüft werden.</p>${felder([['grund', 'Begründung', 'textlang', { pflicht: true }]])}`, { okText: 'Stornieren', gefahr: true, beiOk: d => { pflicht(d); return lesen(d).grund; } });
-  if (g) { speichere('pruefung', PID, { storno: { grund: g, datum: heute(), von: S.benutzer.name } }); UI.neuZeichnen(); }
+  if (g) { speichere('pruefung', PID, { storno: { grund: g, datum: heute(), von: S.benutzer.name } }); if (pruefprotokollVon(PID)) await pruefprotokollAblegen(PID, { notiz: 'Storno: ' + g }); UI.neuZeichnen(); }   // 16.12.2026 (2.8): neuer Stand mit Storno-Vermerk
 };
