@@ -401,6 +401,48 @@ try:
     x = sync(U, P, {"id": "p14", "art": "pruefung", "basis": hol(U, A, "p14")["v"], "felder": {"protokoll": NEU, "protokoll_neu": None}})
     pruefe(s == 200 and x["fehler"] and x["fehler"][0]["code"] == 403 and nr("p14").get("protokoll_neu") is True, "ohne Sicht auf die Anlage: 403, Ausnahme greift nicht", x)
     req(U.host, "/api/benutzer/%s" % U.id["paula"], {"rechte": {}}, A, "PUT")
+
+    # ---------------- K1.2 (zurückgestellt aus P4): Wiederholung nur über sig_frueher, Unterschrift als Konflikt, Storno, Rechte-Positivfall
+    # B's Unterschrift kam an, die Antwort ging verloren; A schließt danach ohne Unterschrift ab; B sendet erneut mit Abschluss und neuen Ergebnissen
+    v0 = anlegen(U, T, "p30")
+    sync(U, P, {"id": "p30", "art": "pruefung", "basis": v0, "felder": {"unterschriften": {"techniker": SIG("s40")}}})
+    sync(U, T, abschluss("p30", v0, m_1={"1": melder("2026-12-10T10:00:00")}))
+    x = sync(U, P, abschluss("p30", v0, m_3={"1": melder("2026-12-10T11:00:00")}, unterschriften={"techniker": SIG("s40")}))
+    p = hol(U, A, "p30")["d"]
+    pruefe(p.get("rev_nr") == 2 and "1" in (p.get("m_3") or {}), "K1.2: aktuelle Unterschrift gilt nicht als Wiederholung → B's Ergebnisse als R02 zusammengeführt",
+           [x, p.get("rev_nr"), p.get("m_3")])
+    # gleiche Ergebnisse, andere Techniker-Unterschrift → keine Revision, aber Konflikt „unterschriften“
+    v0 = anlegen(U, T, "p31")
+    gleich = {"1": melder("2026-12-10T10:00:00")}
+    sync(U, T, abschluss("p31", v0, m_1=gleich, unterschriften={"techniker": SIG("s41")}))
+    sync(U, P, abschluss("p31", v0, m_1=gleich, unterschriften={"techniker": SIG("s42")}))
+    p = hol(U, A, "p31")["d"]
+    k = [z for z in konflikte(U, "p31") if z["feld"] == "unterschriften"]
+    pruefe(not p.get("rev_nr") or p.get("rev_nr") == 1, "K1.2: gleiche Ergebnisse, andere Unterschrift → keine Revision", p.get("rev_nr"))
+    pruefe(len(k) == 1 and k[0].get("von") == "zweiter Abschluss" and "s42" in json.dumps(k[0], ensure_ascii=False),
+           "K1.2: … aber genau ein Konflikt „unterschriften“ (zweiter Abschluss) mit der verworfenen Unterschrift", k)
+    sync(U, P, abschluss("p31", v0, m_1=gleich, unterschriften={"techniker": SIG("s42")}))
+    pruefe(len([z for z in konflikte(U, "p31") if z["feld"] == "unterschriften"]) == 1, "K1.2: dieselbe Unterschrift noch einmal → kein zweiter Konflikt")
+    # Storno während protokoll_neu → Neuerzeugung gesperrt
+    v0 = anlegen(U, T, "p32")
+    sync(U, T, abschluss("p32", v0, m_1={"1": melder("2026-12-10T10:00:00")}))
+    sync(U, P, abschluss("p32", v0, m_3={"1": melder("2026-12-10T11:00:00")}))
+    h = hol(U, A, "p32")
+    sync(U, A, {"id": "p32", "art": "pruefung", "basis": h["v"], "felder": {"storno": {"grund": "falsche Anlage", "von": "Admin", "zeit": "2026-12-11"}}})
+    h = hol(U, A, "p32")
+    s, x = req(U.host, "/api/sync", {"aenderungen": [{"id": "p32", "art": "pruefung", "basis": h["v"], "felder": {"protokoll": "<p>neu</p>", "protokoll_neu": None}}]}, T)
+    h = hol(U, A, "p32")["d"]
+    pruefe(h.get("storno") and h.get("protokoll_neu") is True and "<p>neu</p>" not in str(h.get("protokoll")),
+           "K1.2: storniertes Protokoll mit protokoll_neu → Neuerzeugung abgelehnt", [s, x, h.get("protokoll_neu")])
+    # eingeschränktes Konto mit „Revision“ → zweiter Abschluss wird R02
+    req(U.host, "/api/benutzer/%s" % U.id["paula"], {"rechte": {"taetig": ["wartung", "revision"], "taetigV": 2}}, A, "PUT")
+    v0 = anlegen(U, T, "p33")
+    sync(U, T, abschluss("p33", v0, m_1={"1": melder("2026-12-10T10:00:00")}))
+    x = sync(U, P, abschluss("p33", v0, m_3={"1": melder("2026-12-10T11:00:00")}))
+    p = hol(U, A, "p33")["d"]
+    pruefe(p.get("rev_nr") == 2, "K1.2: eingeschränktes Konto mit „Wartung“ und „Revision“ → R02", [x, p.get("rev_nr")])
+    req(U.host, "/api/benutzer/%s" % U.id["paula"], {"rechte": {}}, A, "PUT")
+
     # Mail: Protokoll mit bezug auf einen Datensatz mit protokoll_neu → 409 (Mail wird nicht gebaut)
     s, _ = req(U.host, "/api/mail/einstellungen", {"absender": "t@example.org", "server": "127.0.0.1", "port": 1, "sicherheit": "keine"}, T, "PUT")
     pruefe(s == 200, "Mail-Einstellungen gesetzt", s)
