@@ -4,16 +4,25 @@ const BASIS = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const P = await import(pathToFileURL(BASIS + '/web/js/phasen.js').href);
 let ok = 0, nok = 0; const t = (b, n, x) => { if (b) ok++; else { nok++; console.log('FEHLER', n, x === undefined ? '' : JSON.stringify(x)); } };
 const A = P.ABSCHNITTE, j = x => (x || []).join(' ');
-// Tabelle B3 (+ Überblick zuerst, + Checkliste nach Bericht bei Unterweisung/Übergabe)
-const E1 = 'ueberblick bericht aufgaben zeiten material dokumente notizen bemerkungen maengel';
-t(j(A.errichtung) === E1 && j(A.stoerung) === E1 && j(A.instandsetzung) === E1, 'Montage/Störung/Instandsetzung', [A.errichtung, A.stoerung]);
-t(j(A.abnahme) === 'ueberblick bericht aufgaben zeiten dokumente notizen bemerkungen maengel' && j(A.sv) === j(A.abnahme), 'Abnahme, SV', A.abnahme);
-t(j(A.uebergabe) === 'ueberblick bericht checkliste aufgaben zeiten dokumente notizen bemerkungen maengel', 'Übergabe mit Checkliste', A.uebergabe);
-t(j(A.unterweisung) === 'ueberblick bericht checkliste aufgaben zeiten dokumente notizen bemerkungen', 'Unterweisung mit Checkliste, ohne Mängel', A.unterweisung);
-t(j(A.ibn) === 'ueberblick plaene anlage pruefung pruefpunkte schallmessung checkliste dokumentation aufgaben zeiten material notizen bemerkungen maengel bericht', 'Inbetriebnahme (mit Checkliste Abnahme & Aufschaltung)', A.ibn);
+// Lastenheft 16.12.2026 (1.0b): Zeiten, Material und Aufgaben gehören dem Auftrag; „Bericht“ bleibt in der Phase, wo er Teil des Protokolls ist
+// (Einsatzbericht mit Unterschrift bzw. Abschluss der IBN)
+const E1 = 'ueberblick bericht dokumente notizen bemerkungen maengel';
+t(j(A.errichtung) === E1 && j(A.stoerung) === E1 && j(A.instandsetzung) === E1, 'Montage (alt)/Störung/Instandsetzung', [A.errichtung, A.stoerung]);
+t(j(A.abnahme) === E1 && j(A.sv) === j(A.abnahme), 'Abnahme, SV', A.abnahme);
+t(j(A.uebergabe) === 'ueberblick bericht checkliste dokumente notizen bemerkungen maengel', 'Übergabe mit Checkliste', A.uebergabe);
+t(j(A.unterweisung) === 'ueberblick bericht checkliste dokumente notizen bemerkungen', 'Unterweisung mit Checkliste, ohne Mängel', A.unterweisung);
+t(j(A.ibn) === 'ueberblick plaene anlage pruefung pruefpunkte schallmessung checkliste dokumentation notizen bemerkungen maengel bericht', 'Inbetriebnahme (mit Checkliste Abnahme & Aufschaltung)', A.ibn);
 t(P.abschnittZiel('ibn', 'checkliste').ziel === 'phase' && P.abschnittZiel('ibn', 'checkliste').abschnitt === 'checkliste', 'IBN-Checkliste zeichnet der Auftrag');
-t(j(A.meldertausch) === 'ueberblick anlage pruefung aufgaben zeiten material dokumente notizen bemerkungen maengel bericht', 'Meldertausch', A.meldertausch);
-t(j(A.wartung) === 'ueberblick schritte aufgaben zeiten material dokumente notizen bemerkungen maengel abschluss' && j(A.inspektion) === j(A.wartung), 'Wartung, Inspektion', A.wartung);
+t(j(A.meldertausch) === 'ueberblick anlage pruefung dokumente notizen bemerkungen maengel bericht', 'Meldertausch', A.meldertausch);
+t(j(A.wartung) === 'ueberblick schritte dokumente notizen bemerkungen maengel abschluss' && j(A.inspektion) === j(A.wartung), 'Wartung, Inspektion', A.wartung);
+t(j(A.aenderung) === 'ueberblick anlage dokumente notizen abschluss', 'Anlagenänderung', A.aenderung);
+t(Object.values(A).every(L => !L.some(k => ['zeiten', 'material', 'aufgaben'].includes(k))), 'keine Phase führt Zeiten, Material oder Aufgaben');
+t(P.AUFTRAG_ABSCHNITTE.join() === 'uebersicht,bericht,zeiten,material,aufgaben', 'Abschnitte des Auftrags', P.AUFTRAG_ABSCHNITTE);
+t(!('errichtung' in P.PHASENARTEN_NEU) && P.PHASENARTEN_NEU.aenderung === 'Anlagenänderung' && P.PHASENARTEN.errichtung === 'Errichtung (alt)', 'Errichtung nicht mehr neu anlegbar, alt lesbar', P.PHASENARTEN_NEU);
+{ const z = P.abschnittZiel('stoerung', 'zeiten');
+  t(JSON.stringify(z) === '{"ebene":"auftrag","abschnitt":"zeiten","phase":true}' && P.abschnittZiel('ibn', 'material').ebene === 'auftrag' && P.abschnittZiel('wartung', 'aufgaben').abschnitt === 'aufgaben', 'Zeiten/Material/Aufgaben einer Phase → Abschnitt des Auftrags', z); }
+t(P.vorgangLink({ id: 'p1', auftrag: 'au1' }) === '#/auftrag/au1/phase-p1' && P.vorgangLink({ id: 'p2' }) === '#/auftrag/-/phase-p2', 'Link auf einen Vorgang: immer die Auftragsansicht');
+t(P.auftragRoute('au1', 'zeiten').reiter === 'zeiten' && P.auftragRoute('au1', 'zeiten', 'p1').abschnitt === 'p1' && P.auftragRoute('au1', 'bericht').reiter === 'bericht', 'Reiter Bericht/Zeiten mit Phasenfilter');
 t(Object.keys(A).every(k => A[k].every(x => P.ABSCHNITT_NAMEN[x])), 'jeder Abschnitt hat einen Namen');
 // Phasenart aus dem Vorgang
 t(P.phasenArt({ art: 'errichtung' }, 'einsatz') === 'errichtung' && P.phasenArt({ art: 'Inbetriebnahme' }, 'pruefung') === 'ibn' && P.phasenArt({ art: 'Meldertausch' }, 'pruefung') === 'meldertausch'
@@ -29,7 +38,7 @@ const V = [
 ];
 const L = P.phasenDesAuftrags('au1', V);
 t(L.map(x => x.id).join() === 'e1,p1,p2,e2', 'nach Datum sortiert, nur dieser Auftrag', L.map(x => x.id));
-t(L.map(P.reiterName).join('|') === 'Errichtung / Montage|Inbetriebnahme|Wartung|Errichtung / Montage 2', 'Reitername mit laufender Nummer', L.map(P.reiterName));
+t(L.map(P.reiterName).join('|') === 'Errichtung (alt)|Inbetriebnahme|Wartung|Errichtung (alt) 2', 'Reitername mit laufender Nummer', L.map(P.reiterName));
 t(L[0].quelle === 'einsatz' && L[1].quelle === 'pruefung' && L[1].art === 'ibn' && L[3].titel === 'Halle', 'Felder der Phase', L);
 t(P.phasenDesAuftrags('', V).length === 0 && P.phasenDesAuftrags('au1', []).length === 0, 'leer');
 // Umleitung alter Links
@@ -43,11 +52,11 @@ t(P.auftragRoute('au1', 'phase-p1', 'mg_1').abschnitt === 'mg_1' && P.auftragRou
 // Abschnitt → eigene Darstellung des Auftrags oder Ansicht des Vorgangs (bisherige Schritte)
 const z = (art, ab) => JSON.stringify(P.abschnittZiel(art, ab));
 t(z('errichtung', '') === '{"ziel":"phase","abschnitt":"ueberblick","aktiv":"ueberblick"}' && z('errichtung', 'bericht') === '{"ziel":"vorgang","schritt":"","aktiv":"bericht"}'
-  && z('errichtung', 'zeiten') === '{"ziel":"phase","abschnitt":"zeiten","aktiv":"zeiten"}', 'Einsatz', [z('errichtung', ''), z('errichtung', 'bericht')]);
+  && z('errichtung', 'dokumente') === '{"ziel":"phase","abschnitt":"dokumente","aktiv":"dokumente"}', 'Einsatz', [z('errichtung', ''), z('errichtung', 'bericht')]);
 t(z('ibn', '') === '{"ziel":"vorgang","schritt":"kopf","aktiv":"ueberblick"}' && z('ibn', 'bericht') === '{"ziel":"vorgang","schritt":"abschluss","aktiv":"bericht"}'
   && z('ibn', 'pruefpunkte') === '{"ziel":"vorgang","schritt":"__punkte","aktiv":"pruefpunkte"}' && z('ibn', 'mg_1') === '{"ziel":"vorgang","schritt":"mg_1","aktiv":"pruefpunkte"}'
   && z('ibn', 'abschluss') === '{"ziel":"vorgang","schritt":"abschluss","aktiv":"bericht"}' && z('ibn', 'kopf') === '{"ziel":"vorgang","schritt":"kopf","aktiv":"ueberblick"}'
-  && z('ibn', 'aufgaben') === '{"ziel":"phase","abschnitt":"aufgaben","aktiv":"aufgaben"}', 'IBN', [z('ibn', ''), z('ibn', 'mg_1')]);
+  && z('ibn', 'notizen') === '{"ziel":"phase","abschnitt":"notizen","aktiv":"notizen"}', 'IBN', [z('ibn', ''), z('ibn', 'mg_1')]);
 t(z('wartung', 'schritte') === '{"ziel":"vorgang","schritt":"kopf","aktiv":"schritte"}' && z('wartung', 'maengel') === '{"ziel":"vorgang","schritt":"maengel","aktiv":"maengel"}'
   && z('wartung', 'melder') === '{"ziel":"vorgang","schritt":"melder","aktiv":"schritte"}' && z('wartung', 'abschluss') === '{"ziel":"vorgang","schritt":"abschluss","aktiv":"abschluss"}'
   && z('wartung', '') === '{"ziel":"phase","abschnitt":"ueberblick","aktiv":"ueberblick"}', 'Wartung', z('wartung', 'melder'));
@@ -65,8 +74,8 @@ for (const art of Object.keys(P.ABSCHNITTE)) { const T = P.teilen(art), alle = [
   t(alle.length === P.ABSCHNITTE[art].length && P.ABSCHNITTE[art].every(k => alle.includes(k)) && new Set(alle).size === alle.length, 'teilen vollständig und disjunkt: ' + art, T);
   t(T.mehr.join() === P.ABSCHNITTE[art].filter(k => T.mehr.includes(k)).join(), 'Mehr in der Reihenfolge der Abschnitte: ' + art); }
 t(P.teilen('ibn').haupt.join() === 'ueberblick,pruefung,pruefpunkte,schallmessung,checkliste,bericht', 'IBN: Hauptabschnitte', P.teilen('ibn').haupt);
-t(P.teilen('errichtung').haupt.join() === 'ueberblick,bericht,aufgaben,zeiten,material' && P.teilen('abnahme').haupt.join() === 'ueberblick,bericht,aufgaben,zeiten', 'Einsatz: Hauptabschnitte (ohne fehlendes Material)');
-t(P.teilen('unterweisung').haupt.join() === 'ueberblick,checkliste,bericht,aufgaben' && P.teilen('meldertausch').haupt.join() === 'ueberblick,anlage,pruefung,bericht' && P.teilen('wartung').haupt.join() === 'ueberblick,schritte,maengel,abschluss', 'weitere Phasenarten');
+t(P.teilen('stoerung').haupt.join() === 'ueberblick,bericht,dokumente,notizen' && P.teilen('abnahme').haupt.join() === 'ueberblick,bericht,dokumente,notizen', 'Einsatz: Hauptabschnitte', P.teilen('stoerung').haupt);
+t(P.teilen('unterweisung').haupt.join() === 'ueberblick,checkliste,bericht,dokumente' && P.teilen('meldertausch').haupt.join() === 'ueberblick,anlage,pruefung,bericht' && P.teilen('wartung').haupt.join() === 'ueberblick,schritte,maengel,abschluss', 'weitere Phasenarten');
 t(P.teilen('gibtsnicht').haupt[0] === 'ueberblick', 'unbekannte Art wie Errichtung');
 // Lastenheft 16.12.2026 (1.0): Anlagenänderung als Phase – Überblick, Anlage und Abschluss sind Schritte des Vorgangs (ibn.js)
 { const z = P.abschnittZiel('aenderung', 'anlage'), z2 = P.abschnittZiel('aenderung', 'abschluss'), z3 = P.abschnittZiel('aenderung', 'ueberblick');
