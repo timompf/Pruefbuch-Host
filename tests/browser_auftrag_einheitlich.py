@@ -65,7 +65,7 @@ try:
         # ---------- „Gesamt“ leitet auf Zeiten um
         pg.evaluate("h => { location.hash = h; }", "#/auftrag/%s/gesamt" % au); warte(pg, "location.hash === '#/auftrag/%s/zeiten'" % au); L.gut("#/auftrag/<id>/gesamt → Zeiten")
         # ---------- 1b.4: Folgephase aus der IBN, Links in die Auftragsansicht, keine Errichtung
-        pg.goto(U.host + "/#/auftrag/%s/phase-%s/ueberblick" % (au, pid)); pg.wait_for_selector('#ph-folge'); ruhe(pg); pg.locator("#ph-folge").evaluate("d => { d.open = true; }")
+        pg.goto(U.host + "/#/auftrag/%s/phase-%s/ueberblick" % (au, pid)); pg.wait_for_selector('#ph-folge'); ruhe(pg); pg.click('#ph-folge summary')
         n_au = len(liste(pg, "auftrag"))
         pg.click('#ph-folge [data-a="phFolge"][data-art="unterweisung"]'); pg.wait_for_selector("dialog[open]")
         L.pruefe(pg.locator('dialog[open] [data-k="art"] option[value="errichtung"]').count() == 0, "neuer Einsatz: Art „Errichtung“ nicht wählbar")

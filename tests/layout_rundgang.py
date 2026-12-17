@@ -78,7 +78,7 @@ VORGAENGE_JS = r"""async () => {
   S('einsatz', 'eS2', { anlage: A, art: 'unterweisung', titel: 'Unterweisung ohne Auftrag', datum: '2026-12-04', status: 'offen', techniker: 'Anna Admin' });
   S('auftrag', 'auI', { intern: true, nummer: 'I-1', titel: 'Lager aufräumen', datum: '2026-12-01', status: 'offen', positionen: [], verlauf: [] });
   await m.abgleich?.(); return 1; }"""
-VORGANG_SEITEN = ["#/auftrag/auR", "#/auftrag/auR/gesamt", "#/auftrag/auR/phase-eR2/bericht", "#/auftrag/auR/phase-pR1/pruefung", "#/auftrag/auR/phase-pR2/schritte", "#/auftrag/auR/phase-pR3/anlage",
+VORGANG_SEITEN = ["#/auftrag/auR", "#/auftrag/auR/zeiten", "#/auftrag/auR/material", "#/auftrag/auR/aufgaben", "#/auftrag/auR/bericht", "#/auftrag/auR/phase-eR2/bericht", "#/auftrag/auR/phase-pR1/pruefung", "#/auftrag/auR/phase-pR2/schritte", "#/auftrag/auR/phase-pR3/anlage",
                   "#/auftrag/auR/phase-eR8/checkliste", "#/auftrag/auR/phase-eR5/bericht", "#/einsatz/eS1", "#/einsatz/eS2", "#/auftrag/auI", "#/vorgaenge/klaerung/kllayout"]
 
 
@@ -173,9 +173,9 @@ def gezielt(pg, extra):
     tb = pg.evaluate("(() => { const t = document.querySelector('.wikitext table'); return t ? [t.scrollWidth, t.clientWidth] : null; })()")
     p(tb is None or tb[0] <= tb[1] + 1, "Wiki-Tabelle am Handy ohne Querscrollen (Text bricht um)", tb)
     # Vorgänge, Auftrag und Phasen (12.12.2026, zweite Prüfung)
-    laden(pg, "#/auftrag/auR/phase-eR2/zeiten")
+    laden(pg, "#/auftrag/auR/phase-eR2/maengel")   # 16.12.2026 (1.0b): Zeiten gehören dem Auftrag; „Mängel“ steht unter „Mehr“
     v = pg.evaluate("(() => { const z = document.querySelector('#ph-abschnitte .ph-leiste'), a = z.querySelector('a.aktiv'), r = a && a.getBoundingClientRect(), q = z.getBoundingClientRect(); return [a ? a.textContent : '', !!r && r.left >= q.left - 1 && r.right <= q.right + 1, z.scrollWidth <= z.clientWidth + 1, new Set([...document.querySelectorAll('#ph-abschnitte a[data-abschnitt]')].map(x => x.dataset.abschnitt)).size]; })()")
-    p(v == ["Zeiten", True, True, 9], "Phase am Handy: aktiver Abschnitt ganz sichtbar, Zeile läuft nicht über, alle 9 Abschnitte erreichbar (Rest unter „Mehr“)", v)
+    p(v == ["Mängel", True, True, 6], "Phase am Handy: aktiver Abschnitt ganz sichtbar, Zeile läuft nicht über, alle 6 Abschnitte erreichbar (Rest unter „Mehr“)", v)
     laden(pg, "#/auftrag/auR/phase-eR2/bericht")
     v = pg.evaluate("(() => { const s = q => [...document.querySelectorAll(q)].filter(x => x.checkVisibility()).length; const K = [...document.querySelectorAll('#ph-inhalt .titelzeile .knopfreihe > .b')].filter(x => x.checkVisibility()).sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top || a.getBoundingClientRect().left - b.getBoundingClientRect().left).map(x => x.dataset.a); return [s('#ph-inhalt .vorgangstitel'), s('#ph-inhalt .esauftrag'), s('#esfolge li'), s('#esfolge [data-a=esFolge]') > 0, K[0], K.at(-1)]; })()")
     p(v == [0, 0, 0, True, "esAbschluss", "esWeg"], "Bericht in der Phase: Titel und Auftrag nicht doppelt, andere Phasen nur in den Reitern; am Handy „Abschließen“ zuerst, „Löschen“ zuletzt", v)

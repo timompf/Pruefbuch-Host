@@ -47,7 +47,7 @@ export async function einsatzNeu(aid, vor = {}) {
       startenBeimAnlegen('einsatz', id, x.datum); return id;   // Vor-Ort-Eintrag am Auftrag (Spec C)
     }
   });
-  if (id) location.hash = PH.vorgangLink(hol(id));   // 1.0b: Auftragsansicht
+  if (id) location.hash = PH.vorgangLink(hol(id)) + '/bericht';   // 1.0b: Auftragsansicht, gleich im Einsatzbericht (wie bisher)
   return id;
 }
 
