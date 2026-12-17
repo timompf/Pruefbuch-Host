@@ -37,4 +37,8 @@ t(G.dokHash({ a: 1, b: [2, 3] }) === G.dokHash({ b: [2, 3], a: 1 }), 'Dokument-P
   t(!G.unterschriftGueltig(d.us_betreiber, sg2, G.dokInhalt(d2)) && G.dokStand({ ...d2, siegel: sg2 }) === 'ungueltig', 'Unterschrift aus einem anderen Siegel → ungültig');
   t(G.dokStand({ ...d2, siegel: sg2, us_errichter: undefined, us_betreiber: undefined }) === 'versiegelt', 'neues Siegel ohne Unterschriften → versiegelt');
   t(G.dokStand({ ...d, rollen: [] }) === 'vollstaendig' || G.dokStand({ ...d, rollen: [] }) === 'teilweise', 'ohne vorgesehene Rollen: nicht entwurf'); }
+// Lastenheft 16.12.2026 (2.6, E5): Unterschrift am Handy quer – Fläche um 90° gedreht dargestellt, Striche zurückgerechnet
+{ const r = G.drehePunkt([0.2, 0.7], true); t(Math.abs(r[0] - 0.7) < 1e-9 && Math.abs(r[1] - 0.8) < 1e-9, 'drehePunkt([0.2, 0.7], gedreht) → [0.7, 0.8]', r);
+  t(JSON.stringify(G.drehePunkt([0.2, 0.7], false)) === '[0.2,0.7]', 'ungedreht unverändert');
+}
 console.log(`Signatur: ${ok} bestanden, ${nok} fehlgeschlagen`); process.exit(nok ? 1 : 0);

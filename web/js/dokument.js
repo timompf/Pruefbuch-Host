@@ -133,3 +133,22 @@ export function vorlageZuBloecken(inhalt) {
   }
   return out;
 }
+
+// ---------------------------------------------------------------- Lastenheft 16.12.2026 (2.5, D3/D4): Zeilen der Verzeichnisse sortieren und verschieben
+const leerZeile = z => !(z || []).some(x => String(x ?? '').trim());
+const zahlWert = v => { const s = String(v ?? '').trim().replace(',', '.'); return /^-?\d+(\.\d+)?$/.test(s) ? +s : null; };
+/** Sortieren nach Spalte (richtung 1 auf, −1 ab, 0 = original); Leerzeilen trennen Abschnitte und bleiben an ihrer Stelle */
+export function zeilenSortieren(zeilen, spalte, richtung, original = zeilen) {
+  if (!richtung) return (original || []).map(z => [...z]);
+  const vgl = (a, b) => { const x = a[spalte], y = b[spalte], nx = zahlWert(x), ny = zahlWert(y);
+    return richtung * (nx !== null && ny !== null ? nx - ny : String(x ?? '').localeCompare(String(y ?? ''), 'de', { numeric: true })); };
+  const out = []; let abschnitt = [];
+  const raus = () => { out.push(...abschnitt.sort(vgl)); abschnitt = []; };
+  for (const z of zeilen || []) { if (leerZeile(z)) { raus(); out.push([...z]); } else abschnitt.push([...z]); }
+  raus(); return out;
+}
+/** Zeile von Index „von“ nach Index „nach“ verschieben */
+export function zeileVerschieben(zeilen, von, nach) {
+  const L = (zeilen || []).map(z => [...z]); if (von < 0 || von >= L.length || nach < 0 || nach >= L.length) return L;
+  const [z] = L.splice(von, 1); L.splice(nach, 0, z); return L;
+}

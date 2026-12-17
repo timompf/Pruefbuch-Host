@@ -43,6 +43,9 @@ export function dokStand(d) {
   const R = Array.isArray(d.rollen) ? d.rollen : [];
   return R.every(r => d['us_' + r] && !d['us_' + r].weg) ? 'vollstaendig' : 'teilweise';
 }
+/** Lastenheft 16.12.2026 (2.6, E5): Punkt der um 90° gedreht dargestellten Zeichenfläche (Handy hochkant, Feld quer) in Feldkoordinaten
+ *  zurückrechnen (beide relativ 0…1): gedreht → [y, 1 − x] */
+export const drehePunkt = ([x, y], gedreht) => gedreht ? [y, 1 - x] : [x, y];
 export function signaturSvg(striche, breite = 300, hoehe = 100) {
   const d = (striche || []).filter(s => s.length).map(s => 'M' + s.map(([x, y]) => `${Math.round(x * breite * 10) / 10} ${Math.round(y * hoehe * 10) / 10}`).join(' L')).join(' ');
   return `<svg xmlns="http://www.w3.org/2000/svg" class="sigsvg" viewBox="0 0 ${breite} ${hoehe}" width="${breite}" height="${hoehe}"><path d="${d}" fill="none" stroke="#111" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
