@@ -5,9 +5,23 @@ Modul mit zwei Ausgängen, Symbol tauschen mit Rückfrage zum Entwurf, Zusatzger
 Rückmeldung 11./12.12.2026: Vorgabe der Feuerwehrperipherie (FSD-Adapter, FSD-Heizung, Blitzleuchte, ÜE an der Zentrale), FIBS als Gruppe oder einzeln,
 Ein-/Ausgänge an der Zentrale, weitere Zentrale und Ringzuordnung von Hand, Abschnitte, Reihenfolge, Zoom, „＋ weiteres Kabel“ behält Eingaben.
 Aufruf: python tests/browser_blockschaltbild.py"""
-import os, sys, re
+import os, sys, re, math, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from ibn_helfer import warte, Lauf, aufbauen, browser, hol, liste, ok, ibn_starten, sync_playwright, expect, HIER, speichere
+from ibn_helfer import warte, Lauf, aufbauen, browser, hol, liste, ok, ibn_starten, sync_playwright, expect, HIER, speichere, TEST_ZEIT
+from layout_pruefer import zustandswechsel
+
+
+def bis(f, zeit=None):
+    """Wartet, bis f() wahr ist (höchstens TEST_ZEIT); liefert, ob es eintrat – die folgende Prüfung meldet den Fehler"""
+    ende = time.time() + (zeit or TEST_ZEIT) / 1000
+    while time.time() < ende:
+        try:
+            if f():
+                return True
+        except Exception:
+            pass
+        time.sleep(0.1)
+    return False
 
 L = Lauf("Blockschaltbild")
 U = aufbauen()
@@ -188,6 +202,106 @@ try:
         L.pruefe("NYM-J 3×1,5" in st and "von Unterverteilung" in st and sum(kf) == 0 and pg.locator("#bsb-regel").count() == 0, "zweites Kabel Unterverteilung → FSD-Heizung: Pfeil mit Kommentar am Gerät, keine Kreuzung, keine überlappende Schrift", [st[:200], kf])
         pg.locator("#bsb-svg .kante.stich .treffer").first.dispatch_event("click"); pg.wait_for_selector("dialog[open] #bk-kabel")
         L.pruefe(pg.input_value("dialog[open] #bk-kabel") == "NYM-J 3×1,5", "das abgekürzte Kabel lässt sich antippen und bearbeiten"); pg.click("dialog[open] [data-zu]")
+        # P5.3 (Paket P5): Geräte frei verschieben – Ziehen mit der Maus, langer Druck mit dem Finger, Tastatur, „Automatisch setzen“, „Alle automatisch“
+        pg.goto(U.host + "/#/dokument/" + did); pg.wait_for_selector('#bsb-svg .geraet[data-id="FSE"]')
+        pos = lambda gid: [k for k in bild()["knoten"] if k["id"] == gid][0].get("pos")
+        alle_pos = lambda: {k["id"]: k.get("pos") for k in bild()["knoten"] if k.get("pos")}
+        raster = lambda v: math.floor(v / 15 + 0.5) * 15
+        ORT_JS = """async ([id, rollen]) => { const S = await import('./js/speicher.js'), B = await import('./js/blockschaltbild.js'), d = S.hol(location.hash.split('/')[2].split('?')[0]);
+          const g = document.querySelector('#bsb-svg .geraet[data-id="' + id + '"]'); if (rollen) g.scrollIntoView({ block: 'center', inline: 'center' });
+          const sv = g.ownerSVGElement, bi = +sv.closest('.bsbblatt').dataset.blatt - 1, o = B.blaetter(d.bild)[bi].orte[id], m = sv.getScreenCTM(), p = sv.createSVGPoint();
+          p.x = o.x + o.b / 2; p.y = o.y + o.h / 2; const q = p.matrixTransform(m), t = document.elementFromPoint(q.x, q.y);
+          return { x: q.x, y: q.y, s: m.a, o, bi, trifft: t?.closest('.geraet')?.dataset.id || '' }; }"""
+        ort = lambda gid, rollen=True: pg.evaluate(ORT_JS, [gid, rollen])
+        def ort_fest(gid):   # Ort erst nehmen, wenn das Gerät getroffen wird und nichts mehr rollt oder neu zeichnet
+            bis(lambda: (lambda o: o["trifft"] == gid and o == ort(gid, False))(ort(gid)))
+            return ort(gid, False)
+        m = ort("FSE"); L.pruefe(m["trifft"] == "FSE", "Mitte des Geräts FSE liegt auf dem Gerät (Treffer für die Maus)", m)
+        soll = [raster(m["o"]["x"] + 100 / m["s"]), raster(m["o"]["y"] + 50 / m["s"])]
+        pg.mouse.move(m["x"], m["y"]); pg.mouse.down(); pg.mouse.move(m["x"] + 30, m["y"] + 15, steps=3); pg.mouse.move(m["x"] + 100, m["y"] + 50, steps=6)
+        sch = pg.evaluate("() => { const r = document.querySelectorAll('#bsb-svg .bsb-schatten'); return r.length === 1 ? [+r[0].getAttribute('x'), +r[0].getAttribute('y')] : r.length; }")
+        L.pruefe(sch == soll and pos("FSE") is None, "Ziehen: Schatten am Rasterpunkt, gespeichert wird erst beim Loslassen", [sch, soll, pos("FSE")])
+        pg.mouse.up(); bis(lambda: pos("FSE") == {"blatt": m["bi"], "x": soll[0], "y": soll[1]})
+        L.pruefe(pos("FSE") == {"blatt": m["bi"], "x": soll[0], "y": soll[1]} and pg.locator("dialog[open]").count() == 0, "Gerät mit der Maus um (100, 50) gezogen: pos = gerundete Zielkoordinate, kein Dialog", [pos("FSE"), soll])
+        pg.reload(); pg.wait_for_selector('#bsb-svg .geraet[data-id="FSE"]'); m2 = ort("FSE")
+        L.pruefe(pos("FSE") == {"blatt": m["bi"], "x": soll[0], "y": soll[1]} and [m2["o"]["x"], m2["o"]["y"]] == soll and m2["bi"] == m["bi"], "nach Neuladen: pos bleibt, Gerät an derselben Stelle", [pos("FSE"), m2["o"]])
+        # Tastatur: Pfeil ± 15, Umschalt + Pfeil ± 75, Pos1 = automatisch; der Fokus bleibt nach dem Neuzeichnen am Gerät
+        pg.locator('#bsb-svg .geraet[data-id="FSE"]').focus(); pg.keyboard.press("ArrowRight"); bis(lambda: pos("FSE") == {"blatt": m["bi"], "x": soll[0] + 15, "y": soll[1]})
+        L.pruefe(pos("FSE") == {"blatt": m["bi"], "x": soll[0] + 15, "y": soll[1]}, "Pfeil rechts: pos.x + 15", pos("FSE"))
+        bis(lambda: pg.evaluate("document.activeElement?.closest?.('.geraet')?.dataset.id") == "FSE")
+        pg.evaluate("() => { const g = document.activeElement; for (let i = 0; i < 3; i++) g.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true })); }")   # Tastenwiederholung vor dem Neuzeichnen
+        bis(lambda: pos("FSE") == {"blatt": m["bi"], "x": soll[0] + 60, "y": soll[1]})
+        L.pruefe(pos("FSE") == {"blatt": m["bi"], "x": soll[0] + 60, "y": soll[1]}, "Tastenwiederholung: drei Pfeile vor dem Neuzeichnen ergeben + 45 (kein Schritt geht verloren)", pos("FSE"))
+        bis(lambda: pg.evaluate("document.activeElement?.closest?.('.geraet')?.dataset.id") == "FSE")
+        pg.keyboard.press("Shift+ArrowDown"); bis(lambda: pos("FSE") == {"blatt": m["bi"], "x": soll[0] + 60, "y": soll[1] + 75})
+        L.pruefe(pos("FSE") == {"blatt": m["bi"], "x": soll[0] + 60, "y": soll[1] + 75}, "Umschalt + Pfeil unten: pos.y + 75 (Fokus blieb nach dem Neuzeichnen am Gerät)", pos("FSE"))
+        bis(lambda: pg.evaluate("document.activeElement?.closest?.('.geraet')?.dataset.id") == "FSE")
+        pg.keyboard.press("Home"); bis(lambda: pos("FSE") is None and pg.evaluate("document.activeElement?.closest?.('.geraet')?.dataset.id") == "FSE")
+        L.pruefe(pos("FSE") is None and pg.evaluate("document.activeElement?.closest?.('.geraet')?.dataset.id") == "FSE", "Pos1: keine pos mehr (automatisch), Fokus am Gerät", pos("FSE"))
+        # Ziehen um 4 px ist ein Klick und öffnet den Gerätedialog – mit „Automatisch setzen“ und „Auf Blatt …“
+        m = ort_fest("FSE"); pg.mouse.move(m["x"], m["y"]); pg.mouse.down(); pg.mouse.move(m["x"] + 4, m["y"], steps=2); pg.mouse.up()
+        pg.wait_for_selector("dialog[open] #bg-name")
+        L.pruefe(pos("FSE") is None and pg.locator('dialog[open] button[value="auto"]').count() == 1 and pg.locator('dialog[open] button[value="blatt"]').count() == 1, "Ziehen um 4 px öffnet den Gerätedialog (ohne pos) mit „Automatisch setzen“ und „Auf Blatt …“")
+        pg.click('dialog[open] button[value="blatt"]'); pg.wait_for_selector("dialog[open] #bb-blatt")
+        werte = pg.locator("dialog[open] #bb-blatt option").evaluate_all("O => O.map(o => o.value).filter(Boolean)"); pg.select_option("dialog[open] #bb-blatt", werte[-1]); ok(pg); warte(pg, "!document.querySelector('dialog[open]')"); bis(lambda: pos("FSE") is not None)
+        L.pruefe(pos("FSE") is not None and pos("FSE")["blatt"] == int(werte[-1]) and all(int(w) < len([1 for x in pg.locator("#bsb-svg svg.blatt").all()]) for w in werte), "„Auf Blatt …“: Blatt aus den Blättern „Allgemein“ gewählt, pos.blatt gesetzt", [pos("FSE"), werte])
+        pg.locator('#bsb-svg .geraet[data-id="FSE"]').first.dispatch_event("click"); pg.wait_for_selector('dialog[open] button[value="auto"]'); pg.click('dialog[open] button[value="auto"]'); warte(pg, "!document.querySelector('dialog[open]')"); bis(lambda: pos("FSE") is None)
+        L.pruefe(pos("FSE") is None, "„Automatisch setzen“ im Gerätedialog entfernt pos")
+        # Ziehen auf freier Fläche verschiebt weiter den Ausschnitt
+        pg.click('[data-a="bsbZoom"][data-d="1"]'); bis(lambda: "150" in pg.inner_text("#bsb-zoomwert"))
+        frei = pg.evaluate("""() => { const sv = document.querySelector('#bsb-svg svg.blatt'), p = sv.createSVGPoint(); sv.scrollIntoView({ block: 'nearest' }); p.x = 30; p.y = 30; const q = p.matrixTransform(sv.getScreenCTM()), t = document.elementFromPoint(q.x, q.y); return { x: q.x, y: q.y, geraet: !!t?.closest('.geraet'), sl: document.querySelector('#bsb-svg').scrollLeft }; }""")
+        vorher = alle_pos(); pg.mouse.move(frei["x"], frei["y"]); pg.mouse.down(); pg.mouse.move(frei["x"] - 150, frei["y"], steps=6); pg.mouse.up(); bis(lambda: pg.evaluate("document.querySelector('#bsb-svg').scrollLeft") > frei["sl"] + 50)
+        L.pruefe(not frei["geraet"] and pg.evaluate("document.querySelector('#bsb-svg').scrollLeft") > frei["sl"] + 50 and alle_pos() == vorher and pg.locator("dialog[open]").count() == 0, "Ziehen auf freier Fläche ändert scrollLeft des #bsb-svg, nicht pos", [frei, pg.evaluate("document.querySelector('#bsb-svg').scrollLeft")])
+        pg.click('[data-a="bsbZoom"][data-d="0"]'); bis(lambda: "100" in pg.inner_text("#bsb-zoomwert"))
+        # Finger: erst nach langem Druck (400 ms); ein kurzes Wischen verschiebt kein Gerät
+        # Ereignisse gehen wie im Browser an das Element unter dem Finger – zeichnet ein Abgleich die Blätter neu, ist das alte Element weg
+        TOUCH_JS = """async ([x, y, dx, dy, warten]) => { const g = document.elementFromPoint(x, y), w = ms => new Promise(r => setTimeout(r, ms)), ev = (art, ziel, px, py) => (document.elementFromPoint(px, py) || document.body).dispatchEvent(new PointerEvent(art, { bubbles: true, cancelable: true, pointerType: 'touch', pointerId: 7, isPrimary: true, clientX: px, clientY: py }));
+          ev('pointerdown', g, x, y); await w(warten); let schatten = 0; for (let i = 1; i <= 5; i++) { ev('pointermove', g, x + dx * i / 5, y + dy * i / 5); schatten = Math.max(schatten, document.querySelectorAll('#bsb-svg .bsb-schatten').length); await w(20); } ev('pointerup', g, x + dx, y + dy); return schatten; }"""
+        m = ort_fest("FSE"); n = pg.evaluate(TOUCH_JS, [m["x"], m["y"], 80, 0, 100])   # das Wischen läuft im Skript bis zum pointerup
+        L.pruefe(n == 0 and pos("FSE") is None, "Finger: kurzes Wischen (100 ms) verschiebt kein Gerät", [n, pos("FSE")])
+        if pg.locator("dialog[open]").count(): pg.click("dialog[open] [data-zu]")
+        m = ort_fest("FSE"); n = pg.evaluate(TOUCH_JS, [m["x"], m["y"], 80, 40, 480]); bis(lambda: pos("FSE") is not None)   # 480 ms: bewusst länger als der lange Druck (400 ms)
+        L.pruefe(n == 1 and pos("FSE") == {"blatt": m["bi"], "x": raster(m["o"]["x"] + 80 / m["s"]), "y": raster(m["o"]["y"] + 40 / m["s"])} and pg.locator("dialog[open]").count() == 0, "Finger: nach langem Druck (400 ms) wird das Gerät gezogen", [n, pos("FSE")])
+        L.pruefe(pg.evaluate("getComputedStyle(document.querySelector('#bsb-svg')).webkitUserSelect || getComputedStyle(document.querySelector('#bsb-svg')).userSelect") == "none", "langer Druck markiert keinen Text (user-select: none)")
+        # feste Leiste: Ziehen verschiebt keine Schaltfläche der Werkzeug- und Zoomleiste (R14: Selektor des echten Editors)
+        def ziehen():
+            q = ort_fest("FSE"); pg.mouse.move(q["x"], q["y"]); pg.mouse.down(); pg.mouse.move(q["x"] + 45, q["y"], steps=5); pg.mouse.up()
+        zw = zustandswechsel(pg, "#bsb-editor .titelzeile .knopfreihe, #bsb-editor .bsbzoom", ziehen)
+        L.pruefe(not zw and pos("FSE") is not None, "Ziehen eines Geräts verschiebt keine Schaltfläche der Werkzeug- und Zoomleiste", [zw, pg.locator("#bsb-regel").count()])
+        # Warnung bei Geräten in Leitungen: der Editor nennt die Konflikte und den Weg zurück
+        konf = pg.evaluate("""async () => { const S = await import('./js/speicher.js'), B = await import('./js/blockschaltbild.js'), d = S.hol(location.hash.split('/')[2].split('?')[0]), o = B.blaetter(d.bild)[0].orte;
+          for (const id of Object.keys(o)) for (const z of Object.keys(o)) if (id !== z) { const b = B.posSetzen(d.bild, id, { blatt: 0, x: o[z].x, y: o[z].y }), k = B.blaetter(b)[0].konflikte; if (k.kreuzungen.length + k.schriften.length) return [id, o[z].x, o[z].y]; } return null; }""")
+        if konf:
+            pg.evaluate("""async ([id, x, y]) => { const S = await import('./js/speicher.js'), B = await import('./js/blockschaltbild.js'), M = await import('./js/bsbeditor.js'), K = await import('./js/kern.js'), did = location.hash.split('/')[2].split('?')[0], d = S.hol(did), b = B.posSetzen(d.bild, id, { blatt: 0, x, y }); S.speichere('dokument', did, { bild: b, bloecke: M.bsbBloecke(b, d) }); K.UI.neuZeichnen(); }""", konf)
+            pg.wait_for_selector("#bsb-regel")
+            L.pruefe("Pos1" in pg.inner_text("#bsb-regel") and "Automatisch setzen" in pg.inner_text("#bsb-regel") and pg.locator("#bsb-editor .bsbzoom #bsb-konflikt").count() == 1, "Gerät in Leitungen geschoben: Warnung unter der Zeichnung nennt den Weg zurück (Pos1, „Automatisch setzen“), Marke in der Zoomleiste", pg.inner_text("#bsb-regel"))
+        else:
+            L.pruefe(False, "Aufbau: keine Lage mit Konflikt gefunden")
+        # „Alle automatisch“ nach Rückfrage: keine pos mehr auf dem Blatt
+        L.pruefe(any(p_["blatt"] == 0 for p_ in alle_pos().values()), "Aufbau: feste Positionen auf Blatt 1", alle_pos())
+        pg.click('[data-a="bsbAlleAuto"]'); pg.wait_for_selector("dialog[open]"); L.pruefe("Blatt 1" in pg.inner_text("dialog[open]"), "„Alle automatisch“ fragt nach (mit Blatt)", pg.inner_text("dialog[open]")); ok(pg); warte(pg, "!document.querySelector('dialog[open]')"); bis(lambda: not any(p_["blatt"] == 0 for p_ in alle_pos().values()))
+        L.pruefe(not any(p_["blatt"] == 0 for p_ in alle_pos().values()) and pg.locator('[data-a="bsbAlleAuto"][disabled]').count() == (0 if alle_pos() else 1), "„Alle automatisch“: keine pos auf dem Blatt", alle_pos())
+        # Fix-Runde 1: Ein Zug ohne pointerup (Fenster verliert den Fokus, Systemdialog) bleibt nicht hängen; der nächste Druck bewegt nur sein Gerät
+        a_ = ort_fest("FSE"); b_ = ort("SDA", False); L.pruefe(a_["trifft"] == "FSE" and b_["trifft"] == "SDA" and pos("FSE") is None and pos("SDA") is None, "Aufbau: FSE und SDA sichtbar und automatisch gesetzt", [a_, b_])
+        h = pg.evaluate("""async ([a, b]) => { const w = ms => new Promise(r => setTimeout(r, ms)), Z = () => [document.querySelectorAll('#bsb-svg .bsb-schatten').length, document.querySelectorAll('#bsb-svg .wird-gezogen').length];
+          const ev = (art, x, y, knoepfe = 1) => (document.elementFromPoint(x, y) || document.body).dispatchEvent(new PointerEvent(art, { bubbles: true, cancelable: true, pointerType: 'mouse', pointerId: 1, isPrimary: true, button: art === 'pointermove' ? -1 : 0, buttons: knoepfe, clientX: x, clientY: y }));
+          ev('pointerdown', a.x, a.y); ev('pointermove', a.x + 40, a.y + 20); const vor = Z(); await w(30);
+          window.dispatchEvent(new Event('blur')); await w(30); const nach = Z();
+          ev('pointerdown', b.x, b.y); ev('pointermove', b.x + 40, b.y); ev('pointermove', b.x + 60, b.y); ev('pointerup', b.x + 60, b.y, 0); return { vor, nach }; }""", [a_, b_])
+        bis(lambda: pos("SDA") is not None)
+        L.pruefe(h["vor"] == [1, 1] and h["nach"] == [0, 0], "Fenster verliert den Fokus mitten im Ziehen: kein Schatten, kein gezogenes Gerät mehr", h)
+        L.pruefe(pos("SDA") is not None and pos("FSE") is None, "neuer Druck nach dem abgebrochenen Zug bewegt nur das neue Gerät", [pos("FSE"), pos("SDA")])
+        # Fix-Runde 2: Zeichnet ein Abgleich die Blätter mitten im Zug neu, läuft der Zug am neuen Gerät weiter (Zweig isConnected in bsbeditor.js)
+        m = ort_fest("FSE"); z0 = pos("FSE")
+        h = pg.evaluate("""async ([m, dx, dy]) => { const w = ms => new Promise(r => setTimeout(r, ms)), K = await import('./js/kern.js'), Z = () => [document.querySelectorAll('#bsb-svg .bsb-schatten').length, document.querySelectorAll('#bsb-svg .wird-gezogen').length];
+          const ev = (art, x, y, knoepfe = 1) => (document.elementFromPoint(x, y) || document.body).dispatchEvent(new PointerEvent(art, { bubbles: true, cancelable: true, pointerType: 'mouse', pointerId: 1, isPrimary: true, button: art === 'pointermove' ? -1 : 0, buttons: knoepfe, clientX: x, clientY: y }));
+          const alt = document.elementFromPoint(m.x, m.y).closest('.geraet'); ev('pointerdown', m.x, m.y); ev('pointermove', m.x + 20, m.y + 10); const vor = Z();
+          K.UI.neuZeichnen(); for (let i = 0; i < 200 && alt.isConnected; i++) await w(10);   // bis das alte Gerät aus dem Dokument ist
+          const neu = !alt.isConnected; ev('pointermove', m.x + dx / 2, m.y + dy / 2); ev('pointermove', m.x + dx, m.y + dy); const mitten = Z(); ev('pointerup', m.x + dx, m.y + dy, 0); return { vor, neu, mitten }; }""", [m, 80, 40])
+        bis(lambda: pos("FSE") is not None); bis(lambda: pg.evaluate("[document.querySelectorAll('#bsb-svg .bsb-schatten').length, document.querySelectorAll('#bsb-svg .wird-gezogen').length]") == [0, 0])
+        L.pruefe(h["vor"] == [1, 1] and h["neu"] and h["mitten"] == [1, 1], "Neuzeichnen mitten im Zug: der Zug läuft am neuen Gerät weiter", h)
+        L.pruefe(pos("FSE") == {"blatt": m["bi"], "x": raster(m["o"]["x"] + 80 / m["s"]), "y": raster(m["o"]["y"] + 40 / m["s"])}, "Neuzeichnen mitten im Zug: das Gerät liegt an der Zielposition", [z0, pos("FSE")])
+        L.pruefe(pg.evaluate("[document.querySelectorAll('#bsb-svg .bsb-schatten').length, document.querySelectorAll('#bsb-svg .wird-gezogen').length]") == [0, 0], "Neuzeichnen mitten im Zug: kein Schatten und kein gezogenes Gerät bleibt zurück")
         # G1/G2
         pg.goto(U.host + "/#/ibn/%s/dokumentation" % pid); pg.click('#dk-bsb [data-art="netzwerk"]')
         warte(pg, "location.hash.startsWith('#/dokument/')"); pg.wait_for_selector("#bsb-svg svg"); nid = pg.evaluate("location.hash.split('/')[2].split('?')[0]")

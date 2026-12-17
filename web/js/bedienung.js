@@ -17,7 +17,8 @@ export function tasten(ansicht = {}) {
   if (ansicht.liste) T.push({ taste: 'Umschalt + Klick', text: 'einen Bereich von Häkchen wählen' }, { taste: 'Strg + A', text: 'alle Zeilen der Liste wählen' }, { taste: 'Entf', text: 'die Auswahl entfernen (mit Rückfrage)' });
   if (ansicht.tabelle) T.push({ taste: '↑ / ↓', text: 'in Tabellen mit Eingabefeldern in die Zeile darüber bzw. darunter' });
   if (ansicht.plan) T.push({ taste: '＋ / − / 0', text: 'Plan vergrößern, verkleinern, einpassen' }, { taste: 'Pfeiltasten', text: 'Ausschnitt des Plans verschieben' }, { taste: 'M', text: '„Marker setzen“ ein- oder ausschalten' }, { taste: 'Entf / Rücktaste', text: 'den gewählten bzw. zuletzt angetippten Marker entfernen (mit Rückfrage)' });
-  if (ansicht.bsb) T.push({ taste: '＋ / − / 0', text: 'Blockschaltbild vergrößern, verkleinern, einpassen' }, { taste: 'Pfeiltasten', text: 'Ausschnitt des Blockschaltbilds verschieben' });
+  if (ansicht.bsb) T.push({ taste: '＋ / − / 0', text: 'Blockschaltbild vergrößern, verkleinern, einpassen' }, { taste: 'Pfeiltasten', text: 'Ausschnitt des Blockschaltbilds verschieben' },
+    { taste: 'Pfeiltasten', text: 'gewähltes Gerät im Blockschaltbild um ein Rasterfeld verschieben' }, { taste: 'Umschalt + Pfeiltasten', text: 'gewähltes Gerät um fünf Rasterfelder verschieben' }, { taste: 'Pos1', text: 'gewähltes Gerät wieder automatisch setzen' });   // P5.3: Gerät gewählt mit Klick oder Tab
   const gesehen = new Set(); return T.filter(t => { const k = t.taste + '|' + t.text; if (gesehen.has(k)) return false; gesehen.add(k); return true; });
 }
 
@@ -68,6 +69,7 @@ if (typeof document !== 'undefined') {
     if (!fl) return;
     const zoom = plan ? '[data-a="plZoom"]' : '[data-a="bsbZoom"]';
     if (k === '+' || k === '-' || k === '0') { if (klick(`${zoom}[data-d="${k === '+' ? 1 : k === '-' ? -1 : 0}"]`) || k === '0') e.preventDefault(); return; }
+    if ((k.startsWith('Arrow') || k === 'Home') && e.target.closest?.('#bsb-svg .geraet[tabindex]')) return;   // P5.3: verschiebt das gewählte Gerät (bsbeditor.js)
     if (k.startsWith('Arrow') && !e.target.closest?.('button, a, summary')) { e.preventDefault(); const s = 80; fl.scrollBy({ left: k === 'ArrowLeft' ? -s : k === 'ArrowRight' ? s : 0, top: k === 'ArrowUp' ? -s : k === 'ArrowDown' ? s : 0 }); return; }
     if (plan && k.toLowerCase() === 'm') { if (klick('#pl-setzen')) e.preventDefault(); }
   });

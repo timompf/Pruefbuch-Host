@@ -5,6 +5,14 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Blockschaltbild: Geräte frei verschieben (Paket P5, Branch `feature/blockschaltbild-frei`)
+- **Ziehen:** Geräte im Blockschaltbild-Editor lassen sich mit der Maus an eine feste Stelle ziehen (ein Schatten zeigt den Rasterpunkt); am Handy und Tablet nach 0,4 s langem Druck (`web/js/bsbeditor.js`, `web/js/blockschaltbild.js`, `web/app.css`). Ziehen auf freier Fläche verschiebt weiter den Ausschnitt.
+- **Tastatur:** Pfeil ±15, Umschalt+Pfeil ±75, Pos1 = wieder automatisch, Enter/Leertaste = Menü (`web/js/bsbeditor.js`; Hilfe in `web/js/bedienung.js`, `web/wiki.json`, `LIES MICH.txt`).
+- **Gerätedialog:** neu „Automatisch setzen“ und „Auf Blatt …“ (`web/js/bsbeditor.js`).
+- **„Alle automatisch“** hebt alle festen Positionen des Blatts auf, nach Rückfrage.
+- **Positionen bleiben** beim Neu-Einlesen der Ringe und im neuen Stand erhalten (`web/js/blockschaltbild.js`).
+- **Warnung „⚠ Überschneidung“**, wenn ein Gerät auf Leitungen liegt – unter der Zeichnung mit dem Weg zurück, als Marke in der Zoomleiste.
+
 ### Zweiter Abschluss wird Revision (Paket P4, Branch `feature/abschluss-revision`)
 Grundlage: Auftrag vom 15.12.2026 (Entscheidung B2, Festlegungen 2–4 der Spec `docs/superpowers/specs/2026-12-15-offene-punkte-lager-design.md`), Plan `docs/superpowers/plans/2026-12-15-offene-punkte-lager-plan.md`.
 - **Zwei Geräte schließen offline dieselbe Prüfung oder denselben Einsatz ab:** Der zweite Abschluss geht nicht mehr verloren und wird auch nicht abgewiesen, sondern am Server eine **Revision R0n** („Zusammenführung zweier Abschlüsse“, ersetzt die Fassung davor). Melderergebnisse beider Geräte werden je Melder zusammengeführt (bei gleichem Melder gilt das spätere Ergebnis), Mängel, Tage und Techniker vereinigt (`server.py`, `lib/revision2.py`, `web/js/abschluss.js`).
