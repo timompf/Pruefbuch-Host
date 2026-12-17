@@ -3,7 +3,7 @@ Aufruf: python tests/browser_liste1312.py [matrix|technik|planpopup|plaus|raster
 import sys, os, re
 from playwright.sync_api import sync_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from ibn_helfer import ruhe, box, Lauf, aufbauen, browser, hol, liste, speichere, warte, ok, ibn_starten, expect, HIER, ruhig, stabil, steht
+from ibn_helfer import ruhe, box, Lauf, aufbauen, browser, hol, liste, speichere, warte, ok, ibn_starten, expect, HIER, ruhig, stabil, steht, technik_frei
 
 L = Lauf("Liste 13.12.")
 TEIL = sys.argv[1] if len(sys.argv) > 1 else "alle"
@@ -34,6 +34,7 @@ def bsb_anlegen(pg, art="zentrale"):
 try:
     with sync_playwright() as p:
         b, pg = browser(U, p, breite=1280)
+        technik_frei(pg, "a1")   # Lastenheft 16.12.2026 (1.0): Dialoge der Anlagentechnik ohne Vorgang prüfen (Administrator)
         if teil("matrix"):
             # A0 – Melder-Matrix im Raster des Service Assistant (Wartung)
             pg.goto(U.host + "/#/pruefung/pw/melder"); pg.wait_for_selector("#pr-matrix .mz")
@@ -416,7 +417,9 @@ try:
             L.pruefe(any(x.startswith("Schallmessung") for x in IM) and pg.locator(".seitenmenue a.aktiv").get_attribute("data-reiter") == "plaene" and pg.locator("#haupt [data-zurueck]").get_attribute("href") == "#/ibn/%s/plaene" % pid, "Plan aus der Inbetriebnahme: Menü der Inbetriebnahme bleibt, Zurück führt in ihren Reiter Pläne", IM[:6])
             pg.click('.seitenmenue a[data-reiter="anlage"]'); warte(pg, "location.hash.endsWith('/anlage')"); L.gut("aus dem Plan in einen Reiter der Inbetriebnahme gewechselt")
             pg.goto(U.host + "/#/ibn/%s/dokumentation" % pid); pg.wait_for_selector("#dk-erzeugen"); pg.click('#dk-erzeugen [data-art="mgverz"]'); warte(pg, "location.hash.startsWith('#/dokument/')"); pg.wait_for_selector("#dk-bloecke")
-            L.pruefe(pg.locator(".seitenmenue a.aktiv").get_attribute("data-reiter") == "dokumentation" and pg.locator("#haupt [data-zurueck]").get_attribute("href") == "#/ibn/%s/dokumentation" % pid, "Dokument der Inbetriebnahme: ihr Menü bleibt, „Dokumentation“ aktiv")
+            # 16.12.2026 (1.0a): die IBN hat einen internen Auftrag – das Dokument steht im Rahmen des Auftrags, Phase der IBN aktiv, zurück zur Dokumentation der Phase
+            zr = pg.locator("#haupt [data-zurueck]").get_attribute("href") or ""
+            L.pruefe(pg.locator("#au-reiter a.aktiv").get_attribute("data-reiter") == "phase-" + pid and zr.endswith("/phase-%s/dokumentation" % pid), "Dokument der Inbetriebnahme: Rahmen des Auftrags bleibt, Phase aktiv, zurück zur Dokumentation", [pg.evaluate("location.hash"), zr])
             pg.goto(U.host + "/#/plan/" + PL); pg.wait_for_selector("#pl-svg")
             L.pruefe(pg.locator(".seitenmenue a.aktiv").inner_text().strip() == "Pläne", "Adresse ohne Herkunft (Lesezeichen): Rahmen der Anlage")
             # eigener Rahmen bei Herkunft Wartung und Auftrag (offener Punkt aus Teil 1)

@@ -128,7 +128,9 @@ A.anlageLoeschen = async () => {
 // ---------------------------------------------------------------- Anlagentechnik
 /** Lastenheft 16.12.2026 (1.0): Daten der Anlagentechnik sind an der Anlage gesperrt – geändert wird über einen Vorgang (IBN, Anlagenänderung …).
  *  Ausnahme: Administrator mit „ohne Vorgang ändern“ (nach Rückfrage, nur für diese Sitzung und Anlage, mit Vermerk an der Anlage). */
-const OHNE_VORGANG = new Set();
+// Freigabe „ohne Vorgang ändern“ gilt für diese Sitzung (Browser-Tab), auch nach Neuladen der Seite
+const OHNE_VORGANG = new Set((() => { try { return JSON.parse(sessionStorage.getItem('servicebuch-ohne-vorgang') || '[]'); } catch { return []; } })());
+const ohneVorgangMerken = () => { try { sessionStorage.setItem('servicebuch-ohne-vorgang', JSON.stringify([...OHNE_VORGANG])); } catch { /* ohne Speicher nur bis zum Neuladen */ } };
 export const anlageNurLesen = (a, ich = S.benutzer) => !(a && ich?.rolle === 'Administrator' && OHNE_VORGANG.has(a.id));
 const technikEd = a => F.darf(1) && !anlageNurLesen(a);
 A.anlOhneVorgang = async () => {
@@ -137,7 +139,7 @@ A.anlOhneVorgang = async () => {
   ohneVorgangFreigeben(a.id); UI.neuZeichnen();
 };
 /** Freigabe „ohne Vorgang“ (Administrator) mit Vermerk an der Anlage (Feld ov_<id> = { zeit, von, text }) */
-export function ohneVorgangFreigeben(aid) { if (S.benutzer?.rolle !== 'Administrator' || !hol(aid)) return false; OHNE_VORGANG.add(aid); speichere('anlage', aid, { ['ov_' + uid()]: { zeit: jetztIso(), von: S.benutzer.name, text: 'Anlagentechnik ohne Vorgang geändert' } }); return true; }
+export function ohneVorgangFreigeben(aid) { if (S.benutzer?.rolle !== 'Administrator' || !hol(aid)) return false; OHNE_VORGANG.add(aid); ohneVorgangMerken(); speichere('anlage', aid, { ['ov_' + uid()]: { zeit: jetztIso(), von: S.benutzer.name, text: 'Anlagentechnik ohne Vorgang geändert' } }); return true; }
 /** „✎ Ändern“: laufender Vorgang der Anlage (zur Bearbeitung der Anlagendaten) oder neue Anlagenänderung */
 A.anlAendern = async () => {
   const a = hol(AID); if (!a) return;

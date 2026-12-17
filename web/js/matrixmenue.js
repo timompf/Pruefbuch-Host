@@ -11,7 +11,11 @@ let timer = null, unterdruecken = false, start = null, zurueck = null;
 const zelle = el => el?.closest?.('.melder-matrix .mz[data-k]');
 const gkopf = el => el?.closest?.('#pr-matrix .mkopf, #ip-matrix .mkopf, #ia-matrix .mkopf, #at-matrix .mkopf');
 const ENTWURF = [['umbau', 'in Inbetriebnahme holen (in Umbau)'], ['getauscht', 'als getauscht kennzeichnen'], ['bestand', 'zurück in den Bestand']];
-const kontext = () => { const [seite, id] = (location.hash.replace(/^#\/?/, '') || '').split('/'); return { seite, pid: (id || '').split('?')[0], p: hol((id || '').split('?')[0]) }; };
+// Vorgang der Seite: #/pruefung/<id>, #/ibn/<id> oder als Phase eines Auftrags #/auftrag/<au>/phase-<id>/… (seit 1.9.0; seit dem Lastenheft 16.12.2026
+// hat jeder Vorgang einen Auftrag, das Menü der Matrix fehlte dort)
+const kontext = () => { const [seite, id, reiter] = (location.hash.replace(/^#\/?/, '') || '').split('/').map(x => (x || '').split('?')[0]);
+  if (seite === 'auftrag' && (reiter || '').startsWith('phase-')) { const pid = reiter.slice(6), p = hol(pid); return { seite: p && F.ibnArt(p.art) ? 'ibn' : 'pruefung', pid, p }; }
+  return { seite, pid: id, p: hol(id) }; };
 const pruefbar = (p, el) => !!p?.anlage && p.status === 'laufend' && !!el.closest('#pr-matrix, #ip-matrix');
 function menueZu(fokus = false) { const m = document.querySelector('.kontextmenue'); if (!m) return; m.remove(); if (fokus) zurueck?.focus?.(); zurueck = null; }
 function zeigen(html, daten, el, x, y) {

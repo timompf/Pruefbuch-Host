@@ -3,7 +3,7 @@ Aufruf: python tests/browser_liste1212.py [ibn|anlage|plan|doku]"""
 import sys, os
 from playwright.sync_api import sync_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from ibn_helfer import ruhe, Lauf, aufbauen, browser, hol, liste, speichere, warte, ok, ibn_starten, expect, HIER
+from ibn_helfer import ruhe, Lauf, aufbauen, browser, hol, liste, speichere, warte, ok, ibn_starten, expect, HIER, technik_frei
 
 L = Lauf("Liste 12.12.")
 TEIL = sys.argv[1] if len(sys.argv) > 1 else "alle"
@@ -16,6 +16,7 @@ aktiv = lambda pg: pg.evaluate("() => { const e = document.activeElement; return
 try:
     with sync_playwright() as p:
         b, pg = browser(U, p, breite=1280)
+        technik_frei(pg, "a1")   # Lastenheft 16.12.2026 (1.0): Dialoge der Anlagentechnik ohne Vorgang prüfen (Administrator)
         pg.goto(U.host + "/#/anlage/a1"); pid = ibn_starten(pg)
         if TEIL in ("alle", "ibn"):
             # A – eine Seite für Energieversorgung und Netzteile

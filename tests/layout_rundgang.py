@@ -258,10 +258,10 @@ def zustaende(pg, extra):
         ibn = next((x for x in extra if x.startswith("#/ibn/")), None)
         if ibn:
             laden(pg, "#/ibn/%s/kopf" % ibn.split("/")[2])
-            if da('#haupt a[data-reiter="anlage"]', "IBN › Anlage"):
+            if da('#haupt a[data-abschnitt="anlage"]', "IBN › Anlage"):
                 # Reiter kann (breitere Schrift auf GitHub Actions) in „Mehr ▾“ liegen: dann vorher öffnen (wie ibn_helfer.reiter)
-                pg.locator('#haupt a[data-reiter="anlage"]').first.evaluate("e => { const m = e.closest('details.mehr:not([open])'); if (m) m.open = true; }")
-                p(zustandswechsel(pg, "#haupt .titelzeile, #haupt .seitenmenue, #haupt .pfad", lambda: pg.locator('#haupt a[data-reiter="anlage"]').first.click()), "IBN: Wechsel auf den Reiter „Anlage“ verschiebt keine Schaltfläche in Titelzeile und Seitenleiste" + n)
+                pg.locator('#haupt a[data-abschnitt="anlage"]').first.evaluate("e => { const m = e.closest('details.mehr:not([open])'); if (m) m.open = true; }")
+                p(zustandswechsel(pg, "#haupt .titelzeile, #haupt .seitenmenue, #haupt .pfad", lambda: pg.locator('#haupt a[data-abschnitt="anlage"]').first.click()), "IBN: Wechsel auf den Reiter „Anlage“ verschiebt keine Schaltfläche in Titelzeile und Seitenleiste" + n)
         laden(pg, "#/mein")
         if da('#haupt select[data-c="meStand"]', "Mein Bereich"):
             p(zustandswechsel(pg, "#haupt .werkzeug, #haupt .titelzeile", lambda: pg.select_option('#haupt select[data-c="meStand"]', "alle")), "Mein Bereich: Filter „Stand“ verschiebt keine Schaltfläche der Werkzeugzeile" + n)

@@ -7,7 +7,7 @@ Ein-/Ausgänge an der Zentrale, weitere Zentrale und Ringzuordnung von Hand, Abs
 Aufruf: python tests/browser_blockschaltbild.py"""
 import os, sys, re, math, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from ibn_helfer import ruhe, box, warte, Lauf, aufbauen, browser, hol, liste, ok, ibn_starten, sync_playwright, expect, HIER, speichere, TEST_ZEIT
+from ibn_helfer import ruhe, box, warte, Lauf, aufbauen, browser, hol, liste, ok, ibn_starten, sync_playwright, expect, HIER, speichere, TEST_ZEIT, ibn_zu
 from layout_pruefer import zustandswechsel
 
 
@@ -29,7 +29,7 @@ try:
     with sync_playwright() as p:
         b, pg = browser(U, p, breite=1400)
         pg.goto(U.host + "/#/anlage/a1"); pid = ibn_starten(pg)
-        pg.click('[data-reiter="anlage"]'); pg.click('[data-a="iaImport"]')
+        ibn_zu(pg, "anlage"); pg.click('[data-a="iaImport"]')
         pg.set_input_files("dialog[open] #mi-datei", os.path.join(HIER, "beispieldaten", "hekatron_subscriberdata.csv")); pg.wait_for_selector("#mi-ibn"); ok(pg)
         pg.click('#ia-reiter [data-r="ringe"]'); pg.wait_for_selector("#ringliste"); pr = hol(pg, pid)   # seit der Liste vom 12.12.2026 ein eigener Reiter
         rings = [k for k in pr if k.startswith("tn_")]
@@ -38,12 +38,12 @@ try:
         pg.locator('#ringliste details[data-feld="tn_1_1"] summary').click()
         pg.locator('#ringliste details[data-feld="tn_1_1"] [data-a="rlVerschiebe"][data-d="1"]').first.click(); pg.wait_for_timeout(200)
         L.pruefe(hol(pg, pid)["tn_1_1"][0]["pos"] == 2, "Verschieben ändert die Reihenfolge")
-        pg.locator('#ringliste details[data-feld="tn_1_1"] summary').click()
-        pg.locator('#ringliste details[data-feld="tn_1_1"] [data-a="rlStapeln"]').first.click(); pg.wait_for_timeout(200)
+        pg.locator('#ringliste details[data-feld="tn_1_1"]').evaluate("d => { d.open = true; }")   # bleibt seit 16.12. (1.1) beim Neuzeichnen offen
+        pg.locator('#ringliste details[data-feld="tn_1_1"] [data-a="rlStapeln"]').first.click(); pg.wait_for_timeout(200)   # Vorschlag Melder + Signalgeber
         L.pruefe(len(hol(pg, pid)["tn_1_1"]) == 73 and hol(pg, pid)["tn_1_1"][0].get("stapel"), "Stapeln nur auf Klick (zwei Teilnehmer an einer Position)")
         # Blockschaltbild erzeugen – seit der Liste vom 14.12.2026 nur mit der erfassten Feuerwehrperipherie (hier ein FSD im Entwurf)
         speichere(pg, "pruefung", pid, {"el_geraeteliste_gfsd": {"id": "gfsd", "kat": "fwp", "unterart": "FSD", "bez": "Schlüsseldepot", "anz": "1"}})
-        pg.click('[data-reiter="dokumentation"]'); pg.click('#dk-bsb [data-art="zentrale"]'); pg.wait_for_selector("dialog[open] #bo-cat7")
+        ibn_zu(pg, "dokumentation"); pg.click('#dk-bsb [data-art="zentrale"]'); pg.wait_for_selector("dialog[open] #bo-cat7")
         L.pruefe(pg.locator("dialog[open] #bo-fibs").count() == 1 and pg.input_value("dialog[open] #bo-fibs") == "gruppe" and pg.locator('dialog[open] #bo-fibs option[value="einzeln"]').count() == 1, "Erzeugen: FIBS wahlweise als Gruppe oder einzeln (Rückmeldung 11.12.)"); ok(pg)
         warte(pg, "location.hash.startsWith('#/dokument/')"); zid = pg.evaluate("location.hash.split('/')[2].split('?')[0]"); pg.wait_for_selector("#bsb-svg svg")
         # Liste 12.12.2026: zwei Dokumente – Zentrale/Peripherie und Ringe

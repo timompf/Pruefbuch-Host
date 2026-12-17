@@ -65,6 +65,19 @@ export function vorgangAlleBeenden(quelle, id) {
   const f = V.offeneSchliessen(hol(id), jetzt().slice(11, 16));
   if (Object.keys(f).length) speichere(quelle, id, f);
 }
+/** Lastenheft 16.12.2026 (1.0a): Ist der beendete Vorgang (Abschluss, Abbruch) der letzte offene seines internen Auftrags, ist der interne Auftrag
+ *  fertig: letzter Status, offene Zeiten vor Ort aller Techniker mit der Abschlusszeit beendet – wie früher bei der eigenständigen Prüfung.
+ *  Echte Aufträge bleiben unberührt (andere Phasen laufen weiter, fertig meldet der Auftrag selbst). */
+const BEENDET = ['abgeschlossen', 'abgebrochen', 'storniert'];
+export function internerAuftragFertig(id) {
+  const v = hol(id), au = v?.auftrag ? hol(v.auftrag) : null;
+  if (!au?.intern || F.auftragFertig(au) || !F.darf(1)) return false;
+  const offen = [...liste('einsatz'), ...liste('pruefung')].filter(x => x.auftrag === au.id && x.id !== id && !BEENDET.includes(x.status));
+  if (offen.length) return false;
+  const st = F.listen().auftragstatus.at(-1);
+  speichere('auftrag', au.id, { ...V.offeneSchliessen(au, jetzt().slice(11, 16)), status: st, verlauf: [...(au.verlauf || []), { stand: st, zeit: jetztIso(), von: S.benutzer?.name || '' }] });
+  return true;
+}
 /** Pausieren: schließt den offenen Eintrag des eigenen Technikers von heute. Am Auftrag: fehlen für heute Stunden, fragt ein Dialog. */
 export async function vorgangPausieren(quelle, id) {
   const z = ziel(quelle, id); if (!z) { if (auftragFehlt(quelle, id)) toast(FEHLT, 'fehler'); return; }

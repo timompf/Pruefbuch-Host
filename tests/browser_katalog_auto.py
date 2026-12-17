@@ -3,7 +3,7 @@ Schallpunkte im Reiter Schallmessung aus den Messungen. Aufruf: python tests/bro
 import sys, os
 from playwright.sync_api import sync_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from ibn_helfer import Lauf, aufbauen, browser, hol, speichere, warte, ok, ibn_starten
+from ibn_helfer import Lauf, aufbauen, browser, hol, speichere, warte, ok, ibn_starten, ibn_zu
 
 L = Lauf("Katalog automatisch")
 U = aufbauen(weitere=({"id": "a3", "art": "anlage", "basis": 0, "felder": {"objekt": "o1", "typ": "SAA", "name": "SAA Halle", "anr": "4713"}},))
@@ -11,7 +11,7 @@ try:
     with sync_playwright() as p:
         b, pg = browser(U, p)
         pg.goto(U.host + "/#/anlage/a1"); pg.wait_for_selector("#haupt h1"); pid = ibn_starten(pg)
-        pg.click('[data-reiter="anlage"]'); pg.click('[data-a="iaGruppeNeu"]'); pg.fill("dialog[open] #f-mg", "2"); pg.fill("dialog[open] #mw-bis", "3"); ok(pg)
+        ibn_zu(pg, "anlage"); pg.click('[data-a="iaGruppeNeu"]'); pg.fill("dialog[open] #f-mg", "2"); pg.fill("dialog[open] #mw-bis", "3"); ok(pg)
         speichere(pg, "pruefung", pid, {"m_2": {"1": {"e": "ok"}, "2": {"e": "ok"}, "3": {"e": "ok"}}})
         pg.goto(U.host + "/#/ibn/%s/melder" % pid); pg.wait_for_selector('[data-auto="m10"]')
         L.pruefe("3 ×" in pg.inner_text('[data-auto="m10"]') and "OK" in pg.inner_text('[data-auto="m10"]') and "Melder-Matrix" in pg.inner_text('[data-auto="m10"]'), "Rauchmelder: Anzahl und Ergebnis aus der Matrix", pg.inner_text('[data-auto="m10"]'))
@@ -41,8 +41,10 @@ try:
         L.pruefe("Schallmessung durchgeführt" in t and "aus der Messung" in t, "Reiter Schallmessung zeigt die Schallpunkte", t[:200])
         # SAA: Abschnitt Schallmessung/STIPA nur noch im Reiter Schallmessung
         pg.goto(U.host + "/#/anlage/a3"); pg.wait_for_selector("#haupt h1"); pid3 = ibn_starten(pg, "a3")
-        pg.goto(U.host + "/#/ibn/%s/kopf" % pid3); pg.wait_for_selector(".seitenmenue")
-        r = pg.locator(".seitenmenue a").all_inner_texts()
+        # 16.12.2026 (1.0a): jede IBN liegt als Phasenreiter; Abschnitte der Phase plus Katalogabschnitte unter „Prüfpunkte“
+        pg.wait_for_selector("#ph-abschnitte"); r = pg.locator("#ph-abschnitte a").all_inner_texts()
+        pg.evaluate("() => { location.hash = location.hash.replace(/(phase-[^/]+).*$/, '$1/pruefpunkte'); }"); pg.wait_for_selector("#ph-inhalt .seitenmenue a")
+        r += pg.locator("#ph-inhalt .seitenmenue a").all_inner_texts()
         L.pruefe(not any("STIPA" in x for x in r) and any("Schallmessung" in x for x in r), "SAA: kein Prüfpunkt-Abschnitt Schallmessung/STIPA, dafür Reiter Schallmessung", r)
         speichere(pg, "messpunkt", "mp3", {"pruefung": pid3, "art": "stipa", "nr": "1", "ort": "Halle", "sti": "0,62"})
         speichere(pg, "messpunkt", "mp4", {"pruefung": pid3, "art": "stipa", "nr": "2", "ort": "Büro", "sti": "0,48"})
