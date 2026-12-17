@@ -16,7 +16,11 @@ export function stundenZeile(e) {
   return o;
 }
 /** Fahrzone: Zeile → Auftrag → Kunde (Feld fz) */
-export const fahrzoneFuer = (q = {}) => String(q.zeile?.zone || q.auftrag?.zone || q.kunde?.fz || '');
+/** Fahrzone (Lastenheft 16.12.2026, 1.14): Zeile → Auftrag (von Hand überschrieben) → Objekt der Anlage der Zeile → Objekt der (ersten) Anlage
+ *  des Auftrags → Kunde (Rückfall wie bisher) → ''. fahrzoneQuelle nennt, woher sie kommt (Anzeige „aus Objekt“). */
+const ZONE_WEG = [['zeile', q => q.zeile?.zone], ['auftrag', q => q.auftrag?.zone], ['objekt', q => q.zeileObjekt?.zone], ['objekt', q => q.objekt?.zone], ['kunde', q => q.kunde?.fz]];
+export const fahrzoneFuer = (q = {}) => { for (const [, f] of ZONE_WEG) { const v = String(f(q) ?? '').trim(); if (v) return v; } return ''; };
+export const fahrzoneQuelle = (q = {}) => { for (const [k, f] of ZONE_WEG) if (String(f(q) ?? '').trim()) return k; return ''; };
 /** Anfahrten je Zone: verschiedene Paare Datum + Techniker der Stundenbuchungen */
 export function zoneZaehlung(b) {
   const je = {};

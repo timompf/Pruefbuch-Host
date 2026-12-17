@@ -12,6 +12,12 @@ t(wirft(() => B.stundenZeile({ datum: '', techniker: 'Tom', std: '2' })), 'ohne 
 t(B.stundenZeile({ datum: '2026-12-08', techniker: 'Tom', std: 2, fahrzeit: '0,5', km: '12' }).km === 12, 'Fahrzeit und km als Zahl');
 t(B.fahrzoneFuer({ kunde: { fz: '1' }, auftrag: { zone: '2' }, zeile: { zone: '3' } }) === '3', 'Zeile vor Auftrag vor Kunde');
 t(B.fahrzoneFuer({ kunde: { fz: '1' }, auftrag: { zone: '2' }, zeile: {} }) === '2' && B.fahrzoneFuer({ kunde: { fz: '1' } }) === '1' && B.fahrzoneFuer({}) === '', 'Auftrag vor Kunde; leer');
+// Lastenheft 16.12.2026 (1.14): Zone aus dem Objekt – Zeile → Auftrag → Objekt der Anlage der Zeile → Objekt der ersten Anlage → Kunde
+t(B.fahrzoneFuer({ objekt: { zone: '3' }, kunde: { fz: '1' } }) === '3' && B.fahrzoneQuelle({ objekt: { zone: '3' }, kunde: { fz: '1' } }) === 'objekt', 'ohne au.zone → Zone des Objekts');
+t(B.fahrzoneFuer({ auftrag: { zone: '4' }, objekt: { zone: '3' }, kunde: { fz: '1' } }) === '4' && B.fahrzoneQuelle({ auftrag: { zone: '4' }, objekt: { zone: '3' } }) === 'auftrag', 'au.zone überschreibt');
+t(B.fahrzoneFuer({ objekt: {}, kunde: { fz: '1' } }) === '1' && B.fahrzoneQuelle({ objekt: {}, kunde: { fz: '1' } }) === 'kunde', 'ohne Objektzone → Kundenzone');
+t(B.fahrzoneFuer({ zeileObjekt: { zone: '5' }, objekt: { zone: '3' }, kunde: { fz: '1' } }) === '5' && B.fahrzoneQuelle({ zeileObjekt: { zone: '5' }, objekt: { zone: '3' } }) === 'objekt', 'Stundenzeile mit Anlage in anderem Objekt → dessen Zone');
+t(B.fahrzoneFuer({ zeile: { zone: '2' }, zeileObjekt: { zone: '5' } }) === '2' && B.fahrzoneQuelle({ zeile: { zone: '2' } }) === 'zeile' && B.fahrzoneQuelle({}) === '', 'Zeile zuerst; ohne alles leer');
 const Z = B.zoneZaehlung([{ typ: 'stunde', datum: 'd1', techniker: 'A', zone: '2' }, { typ: 'stunde', datum: 'd1', techniker: 'B', zone: '2' }, { typ: 'stunde', datum: 'd1', techniker: 'A', zone: '2' }, { typ: 'lieferung', datum: 'd1', zone: '2' }, { typ: 'stunde', datum: 'd2', techniker: 'A', zone: '1' }]);
 t(Z['2'] === 2 && Z['1'] === 1, 'Zone: zwei Techniker am Tag = 2, gleicher Techniker zweimal = 1', Z);
 const l = B.lieferungZeile({ datum: '2026-12-08', pid: 'p1', menge: '2,5' });
