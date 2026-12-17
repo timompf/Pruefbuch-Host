@@ -124,11 +124,11 @@ with sync_playwright() as p:
     d.locator("#ma-jahr").fill("2024"); ok(pg)
     expect(pg.locator("#at-matrix .mrechts", has_text="03.24").first).to_be_visible()   # seit der Liste vom 13.12.2026 steht das Melderalter in der rechten Spalte der Matrix
     pg.goto(URL + "/#/anlage/a1/matrix")
-    pg.locator("#mx-st").fill("Klappe"); time.sleep(0.6)
-    expect(pg.locator("th.senkrecht")).to_have_count(1)
-    pg.locator("#mx-st").fill("gibtsnicht"); time.sleep(0.6)
-    expect(pg.locator("th.senkrecht")).to_have_count(0)
-    pg.locator("#mx-st").fill(""); time.sleep(0.6)
+    pg.locator("#sm-st").fill("Klappe"); time.sleep(0.6)   # 16.12.2026 (3.3): neue Steuermatrix, Filter nach Steuergruppe
+    expect(pg.locator("#sm-liste .sm-gruppe")).to_have_count(1)
+    pg.locator("#sm-st").fill("gibtsnicht"); time.sleep(0.6)
+    expect(pg.locator("#sm-liste .sm-gruppe")).to_have_count(0); expect(pg.locator("#sm-kein")).to_be_visible()
+    pg.locator("#sm-st").fill(""); time.sleep(0.6)
 
     # Wartung: Steuergruppe mit Einheiten, funktionale Kette, Referenzwerte
     pg.goto(URL + "/#/anlage/a1"); pg.click("text=Wartung / Inspektion starten"); ok(pg)

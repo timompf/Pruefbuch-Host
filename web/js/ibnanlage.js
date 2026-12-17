@@ -2,6 +2,7 @@
 // Gerätelisten und Geräte (mit Typ, bis 14.12.2026 „zusätzliche Komponenten“) werden als Entwurf in der IBN angelegt und gehen erst beim Abschluss in die Anlage über.
 // Der Bestand der Anlage ist gesperrt; Bestandsmelder lassen sich in die IBN holen (Umbau/Versetzen) oder als getauscht kennzeichnen.
 // Speicherung fein: je Meldegruppe ein Feld eg_<mg>, je Listeneintrag ein Feld el_<liste>_<id> (zwei Geräte überschreiben sich nicht).
+import * as SMU from './steuermatrixui.js';
 import { A, UI, $, $$, esc, dialog, frage, felder, lesen, pflicht, toast, mehrzahl, jetztIso, uid } from './kern.js';
 import { hol, speichere } from './speicher.js';
 import * as F from './fach.js';
@@ -50,7 +51,7 @@ export function ibnAnlageAnsicht(el, pid) {
   PID = pid; const p = hol(pid), a = hol(p.anlage), t = F.typInfo(a.typ), w = entwurfVon(p, a), M = E.melderDesEntwurfs(w);
   const z = { bestand: 0, neu: 0, umbau: 0, getauscht: 0, entfaellt: 0 }; for (const m of M) z[m.status]++;
   const G = Object.values(w.gruppen).sort((x, y) => x.mg - y.mg);
-  const LI = entwurfListen(a), R = [...(t.melder ? [['mg', 'Meldegruppen und Melder'], ['ringe', 'Ringe']] : []), ...LI.map(x => [x[0], x[1]])];
+  const LI = entwurfListen(a), R = [...(t.melder ? [['mg', 'Meldegruppen und Melder'], ['ringe', 'Ringe']] : []), ...LI.map(x => [x[0], x[1]]), ...(t.steuer ? [['steuermatrix', 'Steuermatrix']] : [])];   // 16.12.2026 (3.3): Steuermatrix im Vorgang bearbeiten
   const akt = R.some(x => x[0] === MOD.reiter) ? MOD.reiter : R[0][0];
   el.innerHTML = `<h2>Anlage <small class="mut">Entwurf der Inbetriebnahme</small></h2>
     <p class="mut">Alles, was du hier anlegst, liegt im Entwurf dieser Inbetriebnahme und geht erst beim <b>Abschluss</b> in die Anlage über. Der Bestand bleibt bis zum Abschluss unverändert und zählt weiter in der Wartung; mit „Ändern“ legst du eine Änderung eines Bestandseintrags für den Abschluss an.</p>
@@ -66,7 +67,8 @@ export function ibnAnlageAnsicht(el, pid) {
     ${G.length ? '' : '<p class="leer">Noch keine Meldegruppen – lege sie im Entwurf an oder importiere die Melderliste der Zentrale.</p>'}`;
     // Raster wie in den übrigen Melder-Matrizen (Liste 13.12.2026); rechts: Zahl der Melder, Primärleitung, Meldertyp
     raster(c, { melder: G.flatMap(g => Object.values(g.melder || {}).map(m => ({ mg: g.mg, nr: m.nr, key: `${g.mg}/${m.nr}`, art: m.art || g.art, ring: m.ring || g.ring, zustand: m.status, lage: m.lage || '' }))), rechts: [], ohneStand: true });
-  } else if (akt === 'ringe') { ringlisteBlock(c, p); if (!c.firstChild) c.innerHTML = '<div class="titelzeile"><h3>Ringe</h3><button class="b" data-a="iaImport">Melder importieren</button></div><p class="leer">Noch keine Ringdaten. Sie kommen aus dem Melderimport der Zentrale (Ring und Adresse je Teilnehmer) und sind die Grundlage für das „Blockschaltbild Ringe“.</p>'; if (!LI.some(x => x[0] === 'steuer')) c.insertAdjacentHTML('afterbegin', vorschlagKarte(p, false)); }
+  } else if (akt === 'steuermatrix') SMU.smAnsicht(c, { aid: a.id, pid, ed: F.darf(1) && p.status !== 'abgeschlossen', steuer: listeEntwurf(p, 'steuer', a).filter(x => !x.entfernen) });
+  else if (akt === 'ringe') { ringlisteBlock(c, p); if (!c.firstChild) c.innerHTML = '<div class="titelzeile"><h3>Ringe</h3><button class="b" data-a="iaImport">Melder importieren</button></div><p class="leer">Noch keine Ringdaten. Sie kommen aus dem Melderimport der Zentrale (Ring und Adresse je Teilnehmer) und sind die Grundlage für das „Blockschaltbild Ringe“.</p>'; if (!LI.some(x => x[0] === 'steuer')) c.insertAdjacentHTML('afterbegin', vorschlagKarte(p, false)); }
   else if (akt === 'bereiche') {
     const L = listeEntwurf(p, 'bereiche', a);
     c.innerHTML = `<div class="titelzeile"><h3>Bereiche</h3><button class="b" data-a="iaListeNeu" data-l="bereiche">＋ Neu im Entwurf</button></div>
@@ -278,6 +280,7 @@ export function listenUebernahme(p, a) {
   // Liste vom 14.12.2026 (D4): ein Gerät Feuerwehrperipherie/ÜE setzt bei der BMA die ÜE (Prüfpunkte erscheinen). Steuergruppen aus Geräten
   // mit Haken entstehen schon beim Speichern im Entwurf (listeDialog) und kommen mit der Liste „steuer“ in die Anlage.
   if (a.typ === 'BMA' && a.ue !== true && listeEntwurf(p, 'geraeteliste', a).some(istUeGeraet)) out.ue = true;
+  Object.assign(out, SMU.smUebernahme(p));   // 16.12.2026 (3.3): Zuordnungen der Steuermatrix el_sm_<id> → sm_<id>
   return out;
 }
 export const entwurfGruppen = (p, a = hol(p.anlage)) => Object.values(entwurfVon(p, a).gruppen).sort((x, y) => x.mg - y.mg).map(g => ({ ...g, melder: Object.values(g.melder || {}).filter(m => m.status !== 'entfaellt').sort((x, y) => x.nr - y.nr) }));

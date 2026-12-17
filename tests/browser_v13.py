@@ -80,11 +80,12 @@ with sync_playwright() as p:
     pg.click("text=＋ Bereich"); pg.locator("dialog[open] #f-name").fill("Erdgeschoss"); pg.locator("dialog[open] #gw-von").fill("1"); pg.locator("dialog[open] #gw-bis").fill("2"); ok(pg)
     expect(pg.locator("td", has_text="Erdgeschoss")).to_be_visible()
     pg.goto(URL + "/#/anlage/a1/matrix")
-    pg.locator('[data-a="matrixBed"][data-s="s1"]').click(); pg.locator("dialog[open] #f-art").select_option("und"); ok(pg)
-    expect(pg.locator("th.senkrecht .marke", has_text="UND")).to_be_visible()
-    # seit der Liste vom 13.12.2026: Zeilen „Meldegruppe · Zahl der Melder“ statt der Texteingabe „MG 1, MG 2“
-    pg.locator("#mx-sim .sim-zeile select").first.select_option("1"); time.sleep(0.3); expect(pg.locator("#mx-simerg")).to_contain_text("Keine Steuerung löst aus")
-    pg.click('#mx-sim [data-a="simPlus"]'); pg.locator("#mx-sim .sim-zeile select").nth(1).select_option("2"); time.sleep(0.3); expect(pg.locator("#mx-simerg")).to_contain_text("Lüftung")
+    # 16.12.2026 (3.3): Zuordnung statt Klick-Matrix; 2-Gruppen-Abhängigkeit statt UND
+    pg.click('[data-a="smNeu"]'); d = pg.locator("dialog[open]"); d.locator('[data-sm-st="s1"]').check(); d.locator('[data-a="smMgPlus"]').click(); d.locator(".sm-mg").last.fill("1")
+    d.locator('[data-a="smMgPlus"]').click(); d.locator(".sm-mg").last.fill("2"); d.locator('input[name="sm-bed"][value="2g"]').check(); ok(pg); time.sleep(0.4)
+    expect(pg.locator("#sm-liste .sm-gruppe", has_text="Lüftung")).to_contain_text("MG 1, 2 (2G)")
+    pg.locator("#sm-sim .sim-zeile select").first.select_option("1"); time.sleep(0.3); expect(pg.locator("#sm-simerg")).to_contain_text("Keine Steuerung löst aus")
+    pg.click('#sm-sim [data-a="smSimPlus"]'); pg.locator("#sm-sim .sim-zeile select").nth(1).select_option("2"); time.sleep(0.3); expect(pg.locator("#sm-simerg")).to_contain_text("Lüftung")
     pg.goto(URL + "/#/anlage/a1/technik/gruppen")
     pg.locator('input[data-c="mgWahl"]').first.click(); pg.click('#mg-auswahl [data-w="ring"]')      # seit 13.12.2026: Auswahl und Sammelaktion statt Zuweisen-Modus
     pg.locator("dialog[open] #ma-ring").select_option(label="anderer Wert …"); pg.locator("dialog[open] #ma-ring").fill("Ring Z"); ok(pg); time.sleep(0.4)
