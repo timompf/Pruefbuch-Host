@@ -104,8 +104,11 @@ export function teilnehmerMitFeldern(T, alt = []) {
 }
 /** Ringe eines Imports (T) je Feld der IBN: { feld: liste }. Namen über tnFelder aus den vorhandenen Ringen (vorhanden: [{ feld, liste }]) und dem Import –
  *  vorhandene Ringe behalten ihr Feld (P1.11). */
-export function ringeZuFeldern(T, vorhanden = []) {
-  const R = ringlisteBilden(T || []), FELD = tnFelder([...tnMitFeld(vorhanden), ...(T || [])]), neu = {};
+export function ringeZuFeldern(T, vorhanden = [], anlage = []) {
+  // K3.3: Ringnamen der Anlage (a.teilnehmer mit _feld, aus Anlagentechnik) gelten nach denen der IBN – kollidierende Zentralen („1-A“/„1A“) heißen
+  // dann in IBN und Anlagentechnik gleich
+  const A = (Array.isArray(anlage) ? anlage : []).filter(t => t && typeof t === 'object' && typeof t._feld === 'string');
+  const R = ringlisteBilden(T || []), FELD = tnFelder([...tnMitFeld(vorhanden), ...A, ...(T || [])]), neu = {};
   for (const [k, L] of Object.entries(R)) neu[FELD.get(k)] = L;
   return neu;
 }
