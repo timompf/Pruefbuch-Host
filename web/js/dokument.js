@@ -157,3 +157,17 @@ export function zeileVerschieben(zeilen, von, nach) {
   const L = (zeilen || []).map(z => [...z]); if (von < 0 || von >= L.length || nach < 0 || nach >= L.length) return L;
   const [z] = L.splice(von, 1); L.splice(nach, 0, z); return L;
 }
+/** „Neu einlesen“ mit Handreihenfolge (2.5 D3/D4): Zeilen der Tabellen (gleicher Index, gleiche Spalten) nach dem Schlüssel der ersten Spalte
+ *  in der bisherigen Reihenfolge, Leerzeilen an ihrer Stelle, neue Zeilen am Ende, entfallene fehlen */
+export function handfolgeUebernehmen(altBloecke, neuBloecke) {
+  return (neuBloecke || []).map((b, i) => {
+    const a = (altBloecke || [])[i];
+    if (b?.art !== 'tabelle' || a?.art !== 'tabelle' || JSON.stringify(a.kopf || []) !== JSON.stringify(b.kopf || [])) return b;
+    const pool = (b.zeilen || []).filter(z => !leerZeile(z)), out = [];
+    for (const z of a.zeilen || []) {
+      if (leerZeile(z)) { out.push([...z]); continue; }
+      const k = pool.findIndex(x => String(x[0] ?? '') === String(z[0] ?? '')); if (k >= 0) out.push(pool.splice(k, 1)[0]);
+    }
+    return { ...b, zeilen: [...out, ...pool] };
+  });
+}

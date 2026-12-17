@@ -93,4 +93,9 @@ t(bl.findIndex(b => b.art === 'text') > 0, 'Reihenfolge der Vorlage');
 // 16.12.2026 (2.6, E1): wie das bisherige Abschlussprotokoll auch die STIPA-Messwerte
 { const ib = D.dokumentAusDaten('ibnprotokoll', { typ: 'BMA', bez: 'BMZ' }, {}, { datum: '2026-12-17', ergebnis: 'ok' }, { messpunkte: [{ art: 'stipa', nr: 1, ort: 'Halle', sti: 0.62 }] }), j = JSON.stringify(ib.bloecke);
   t(j.includes('Messwerte STIPA') && j.includes('0.62'), 'IBN-Dokument mit STIPA-Messwerten', ib.bloecke); }
+// 2.5 D3/D4: „neu einlesen“ mit Handreihenfolge – Zeilen nach dem Schlüssel (erste Spalte) wie bisher, Leerzeilen bleiben, Neue ans Ende, Entfallene fehlen
+{ const alt = [{ art: 'kopfdaten' }, { art: 'tabelle', kopf: ['MG', 'Text'], zeilen: [['3', 'a'], ['', ''], ['1', 'b'], ['7', 'weg']] }];
+  const neu = [{ art: 'kopfdaten' }, { art: 'tabelle', kopf: ['MG', 'Text'], zeilen: [['1', 'B'], ['2', 'neu'], ['3', 'A']] }];
+  const r = D.handfolgeUebernehmen(alt, neu);
+  t(JSON.stringify(r[1].zeilen) === JSON.stringify([['3', 'A'], ['', ''], ['1', 'B'], ['2', 'neu']]), 'Handreihenfolge beim Neueinlesen', r[1].zeilen); }
 console.log(`Dokument: ${ok} bestanden, ${nok} fehlgeschlagen`); process.exit(nok ? 1 : 0);
