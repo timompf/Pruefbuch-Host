@@ -174,7 +174,8 @@ try:
             pg.goto(U.host + "/#/ibn/p97/dokumentation"); pg.wait_for_selector("#dk-erzeugen [data-art]:not([disabled])")
             pg.click("#dk-erzeugen [data-art]:not([disabled]) >> nth=0"); warte(pg, "location.hash.startsWith('#/dokument/')"); pg.wait_for_selector("#haupt [data-zurueck]")
             h = pg.locator("#haupt [data-zurueck]").get_attribute("href")
-            L.pruefe(h == "#/ibn/p97/dokumentation", "neu in IBN › Dokumentation erzeugt: Zurück zum Reiter Dokumentation", h)
+            L.pruefe(h == "#/auftrag/-/phase-p97/dokumentation",   # 16.12.2026 (1.0b): Rahmen „Vorgang ohne Auftrag“
+              "neu in IBN › Dokumentation erzeugt: Zurück zum Reiter Dokumentation", h)
         if teil("wiederherstellen"):
             # P1.2 (Auftrag 15.12.2026) – Änderung ohne Verbindung an einem inzwischen gelöschten Mangel: Konflikt mit „Eintrag wiederherstellen“
             def konto(login, name, rolle):

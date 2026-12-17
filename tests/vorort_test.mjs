@@ -132,4 +132,12 @@ t(V.tageNachtragen(null, 'au', '2026-12-14', ich).length === 0 && V.tageNachtrag
   t(V.eintraege(wg).length === 1 && V.eintraege(wg)[0].id === 'a', 'weg: Eintrag fehlt in eintraege', V.eintraege(wg));
   t(Object.keys(V.offeneSchliessen(wg, '16:00')).length === 0 && V.laeuftFuer(wg, 'Anna', '2026-12-15') === false, 'weg: nicht offen, läuft nicht');
 }
+// Lastenheft 16.12.2026 (1.0b): Zeiten vor Ort tragen am Auftrag die Phase, in der gestartet wurde; Pausieren und Schließen behalten sie
+{ const f = V.starten({}, { jetzt: '2026-12-16T08:00', techniker: 'Ada', neueId: 'z1', vorgang: 'p1' });
+  t(f.vo_z1.vorgang === 'p1', 'Starten in einer Phase: Eintrag mit Phase', f);
+  const w = { ...f }, g = V.pausieren(w, { jetzt: '2026-12-16T09:30', techniker: 'Ada' });
+  t(g.vo_z1.vorgang === 'p1' && g.vo_z1.bis === '09:30', 'Pausieren behält die Phase', g);
+  t(V.offeneSchliessen(w, '17:00').vo_z1.vorgang === 'p1' && V.eintraege(w)[0].vorgang === 'p1', 'Schließen und Liste behalten die Phase');
+  const o = V.starten({}, { jetzt: '2026-12-16T08:00', techniker: 'Ada', neueId: 'z2' });
+  t(!('vorgang' in o.vo_z2) && !('vorgang' in V.pausieren(o, { jetzt: '2026-12-16T09:00', techniker: 'Ada' }).vo_z2), 'ohne Phase: kein Feld vorgang', o); }
 console.log(`vorort_test: ${ok} bestanden, ${nok} Fehler`); process.exit(nok ? 1 : 0);

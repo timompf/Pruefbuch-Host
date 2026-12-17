@@ -29,7 +29,7 @@ try:
             L.pruefe(pg.locator(".phasenkopf h2").count() == 1 and "offen" in k and "05.12.2026" in k and "Musterbau GmbH › Musterbau Halle" in k, "Kopf: Status, Datum, Kunde › Objekt", k)
             L.pruefe(hoehe(pg, "#ph-abschnitte") < 50, "Montage: Abschnittsleiste einzeilig", hoehe(pg, "#ph-abschnitte"))
             sichtbar = [x for x in pg.locator("#ph-abschnitte .ph-leiste > a").all_inner_texts()]
-            L.pruefe(sichtbar == ["Überblick", "Bericht", "Aufgaben", "Zeiten", "Material"], "Montage: Hauptabschnitte sichtbar", sichtbar)
+            L.pruefe(sichtbar == ["Überblick", "Bericht", "Dokumente", "Notizen"], "Montage (alt): Hauptabschnitte sichtbar (Zeiten, Material, Aufgaben am Auftrag)", sichtbar)
             pg.click("#ph-abschnitte details.mehr summary"); pg.click('#ph-abschnitte details.mehr a[data-abschnitt="maengel"]')
             warte(pg, "location.hash.endsWith('/maengel') && !!document.querySelector('#ph-maengel')")
             L.pruefe(pg.locator("#ph-abschnitte a.aktiv").inner_text() == "Mängel" and pg.locator("#ph-abschnitte details.mehr[open]").count() == 0, "Abschnitt aus „Mehr“: sichtbar aktiv, Menü zu")
@@ -73,8 +73,8 @@ try:
             m = pg.locator("#ph-inhalt .seitenmenue a").all_inner_texts()
             L.pruefe(not any("Mängel" in x or "Abschluss" in x for x in m) and pg.locator('.phasenkopf [data-a="prVorschau"]').count() == 1 and pg.locator("#ph-inhalt .vorgangstitel, #ph-inhalt h1").count() == 0, "Wartung: Schritte ohne Mängel/Abschluss, Knöpfe im Kopf, kein eigener Titel", m)
             for breite in (1280, 412):
-                pg.set_viewport_size({"width": breite, "height": 900}); pg.goto(U.host + "/#/auftrag/au9/phase-p96/ueberblick"); pg.wait_for_selector(".phasenkopf details.mehr.punkte")
-                pg.click(".phasenkopf details.mehr.punkte summary"); bb = pg.locator(".phasenkopf .mehr-liste").bounding_box()
+                pg.set_viewport_size({"width": breite, "height": 900}); pg.goto(U.host + "/#/auftrag/au9/phase-p96/ueberblick"); pg.wait_for_selector("#ph-knoepfe details.mehr.punkte")
+                pg.click("#ph-knoepfe details.mehr.punkte summary"); bb = pg.locator("#ph-knoepfe .mehr-liste").bounding_box()
                 L.pruefe(bb["x"] >= 0 and bb["x"] + bb["width"] <= breite, "⋯-Menü im Bild (%d px)" % breite, bb)
                 pg.keyboard.press("Escape")
                 sm = pg.locator("#ph-abschnitte details.mehr summary").bounding_box()
