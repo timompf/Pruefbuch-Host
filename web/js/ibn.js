@@ -4,6 +4,7 @@
 import { A, UI, $, $$, esc, de, heute, jetztIso, uid, dialog, frage, felder, lesen, pflicht, toast, zahl, komma, mehrzahl } from './kern.js';
 import { vorgangAuftragSichern } from './vorgangauftrag.js';
 import * as RA from './ringabgleich.js';
+import { geraetHersteller, typOptionen } from './anlage.js';
 import { ringeZuFeldern } from './blockschaltbild.js';
 import { dokHash } from './signatur.js';
 import { S, hol, liste, speichere, loesche } from './speicher.js';
@@ -30,14 +31,36 @@ export const netzIn = (K, s = null) => { const e = K.abschnitte.find(x => x.id =
 // ohne Notstromversorgung entfällt der Abschnitt „Netzteile und Akkus“ (wie in der Wartung)
 export const katalog = a => { const K = F.KAT.ibn[a.typ] || F.KAT.ibn.ALLG; return F.notstromDa(a) ? K : { ...K, abschnitte: K.abschnitte.filter(s => s.liste !== 'netzteile') }; };
 
+/** Lastenheft 16.12.2026 (1.8): Hat die Anlage noch keine Zentrale (neu angelegt), sind beim Start der IBN Hersteller und Zentralentyp Pflicht;
+ *  Zentralenbestandteile als eigene Zeilen („＋ Bestandteil“). Daraus entstehen Geräte im Entwurf (el_geraeteliste_*). */
+const zentraleDa = a => (a?.geraeteliste || []).some(g => g && g.kat === 'zentrale' && !g.bestandteil);
+const bestandteilZeile = (i, w = {}) => `<div class="zb-zeile" data-zb="${i}"><input data-zbf="bez" placeholder="Bestandteil (z. B. Bedienfeld, Ringmodul)" value="${esc(w.bez || '')}" maxlength="80" aria-label="Bestandteil"><input data-zbf="typ" placeholder="Typ" value="${esc(w.typ || '')}" maxlength="60" aria-label="Typ"><input data-zbf="anz" type="number" min="1" max="99" value="${esc(w.anz || '1')}" aria-label="Anzahl"><button type="button" class="b mini" data-zbweg aria-label="Zeile entfernen">✕</button></div>`;
+function zentraleHtml(a) {
+  return `<fieldset class="feld breit" id="ib-zentrale"><legend>Zentrale <small class="mut">(Pflicht bei neuer Anlage)</small></legend><div class="raster">${felder([
+    ['zhersteller', 'Hersteller', 'auswahl', { werte: geraetHersteller, pflicht: true }],
+    ['ztyp', 'Zentralentyp', 'auswahl', { nach: { feld: 'zhersteller', optionen: ({ zhersteller }) => typOptionen({ kat: 'zentrale', hersteller: zhersteller }) } }],
+    ['ztypfrei', 'anderer Typ (Freitext)', 'text', { max: 60 }]], { zhersteller: a.hersteller || '' }, 'zt-')}</div>
+    <p class="feldhinweis" id="zt-hinweis" aria-live="polite"></p><div id="zt-teile"></div><button type="button" class="b klein" id="zt-teilneu">＋ Bestandteil</button></fieldset>`;
+}
+function zentraleBinden(d) {
+  const ok = d.querySelector('footer button[value="ok"]'), h = $('#zt-hinweis', d), T = $('#zt-teile', d);
+  const pruefen = () => { const x = lesen($('#ib-zentrale', d)), fehlt = !String(x.zhersteller || '').trim() ? 'Hersteller' : !String(x.ztyp || x.ztypfrei || '').trim() ? 'Zentralentyp' : '';
+    if (ok) ok.disabled = !!fehlt; if (h) h.textContent = fehlt ? `Bitte ${fehlt} wählen – ohne Zentrale lässt sich die Inbetriebnahme nicht starten.` : ''; };
+  d.addEventListener('input', pruefen); d.addEventListener('change', pruefen);
+  d.addEventListener('click', e => { if (e.target.id === 'zt-teilneu') { T.insertAdjacentHTML('beforeend', bestandteilZeile(T.children.length)); T.lastElementChild.querySelector('input').focus(); } else if (e.target.closest('[data-zbweg]')) e.target.closest('.zb-zeile').remove(); });
+  pruefen();
+}
+const zentraleLesen = d => { const x = lesen($('#ib-zentrale', d)); return { hersteller: String(x.zhersteller || '').trim(), typ: String(x.ztyp || x.ztypfrei || '').trim(),
+  teile: $$('.zb-zeile', d).map(z => { const g = f => z.querySelector(`[data-zbf="${f}"]`).value.trim(); return { bez: g('bez'), typ: g('typ'), anz: g('anz') || '1' }; }).filter(t => t.bez || t.typ) }; };
 export async function ibnStarten(aid, vor0 = {}) {
-  const a = hol(aid);
+  const a = hol(aid), zNoetig = !zentraleDa(a);
   const AU = F.offeneAuftraege(aid);
-  const ok = await dialog('Inbetriebnahme starten', `<p class="mut">${esc(F.anlageTitel(a))}<br>Katalog: ${esc(katalog(a).form)}</p><div class="raster">${felder([['datum', 'Datum', 'datum', { pflicht: true }], ['techniker', 'Techniker (Vor- und Nachname)', 'liste', { werte: F.techniker, pflicht: true }],
+  const ok = await dialog('Inbetriebnahme starten', `<p class="mut">${esc(F.anlageTitel(a))}<br>Katalog: ${esc(katalog(a).form)}</p>${zNoetig ? zentraleHtml(a) : ''}<div class="raster">${felder([['datum', 'Datum', 'datum', { pflicht: true }], ['techniker', 'Techniker (Vor- und Nachname)', 'liste', { werte: F.techniker, pflicht: true }],
       ...(vor0.auftrag ? [] : [['auftrag', 'Auftrag (optional)', 'wahl', { werte: AU.map(x => [x.id, `${x.nummer || ''} · ${x.titel || ''}`]) }]])], { datum: heute(), techniker: S.benutzer.name })}${vor0.auftrag || !F.darfTaetig('auftraege', a) ? '' : `<div class="feld breit"><button type="button" class="b klein" data-a="auNeuInWahl" data-ziel="f-auftrag" data-anlage="${esc(aid)}">＋ Neuer Auftrag</button></div>`}</div>${vor0.auftrag && hol(vor0.auftrag) ? `<p>Verknüpft mit Auftrag <b>${esc(hol(vor0.auftrag).nummer || '')}</b></p>` : ''}
     <p class="mut klein">Die Prüfpunkte stammen aus dem BMA Prüfbuch V95–V97; laut Quelle sind sie fachlich noch nicht freigegeben und nicht gegen die Normtexte geprüft.</p>`, {
-    okText: 'Starten', beiOk: d => {
-      pflicht(d); const x = lesen(d), G = F.gruppenVon(a);
+    breit: zNoetig, okText: 'Starten', beiOk: d => {
+      pflicht(d); const zt = zNoetig ? zentraleLesen(d) : null; if (zt && (!zt.hersteller || !zt.typ)) throw new Error('Bitte Hersteller und Zentralentyp wählen.');
+      const x = lesen(d), G = F.gruppenVon(a);
       // Vorbelegung aus den Anlagendaten wird gespeichert, damit sie auch im Protokoll steht
       const vor = { zentrale: [a.hersteller, a.modell].filter(Boolean).join(' '), gruppen: G.length ? `${G.filter(g => g.typ !== 'hand').length} automatisch / ${G.filter(g => g.typ === 'hand').length} Handfeuermelder` : '' };
       const ibk = {}; for (const k of katalog(a).kopf) if (k[3]?.aus && vor[k[3].aus]) ibk[k[0]] = vor[k[3].aus];
@@ -45,9 +68,12 @@ export async function ibnStarten(aid, vor0 = {}) {
       const id = speichere('pruefung', null, { anlage: aid, art: 'Inbetriebnahme', jahr: +x.datum.slice(0, 4), tage: [x.datum], datum: x.datum, techniker: [x.techniker], status: 'laufend', begonnen: jetztIso(), ibk, ckab: true, ...((x.auftrag || vor0.auftrag) ? { auftrag: x.auftrag || vor0.auftrag } : {}) });
       vorgangAuftragSichern('pruefung', id);   // Lastenheft 16.12. (1.0a): jeder Vorgang hängt an einem Auftrag
       ringeInVorgang(id);   // 1.8: Ringe der Anlage als Ausgangsstand
+      if (zt) { const f = F.typFinden(zt.typ, zt.hersteller), zid = 'g' + Date.now().toString(36), Z = { [`el_geraeteliste_${zid}`]: { id: zid, kat: 'zentrale', bez: f?.bez || 'Brandmelderzentrale', hersteller: zt.hersteller, typ: zt.typ, vds: f?.vds || '', ...(f?.artnr ? { artnr: f.artnr } : {}), anz: '1' } };
+        zt.teile.forEach((t, i) => { const bid = zid + 'b' + i; Z[`el_geraeteliste_${bid}`] = { id: bid, kat: 'zentrale', bestandteil: true, bez: t.bez || 'Bestandteil', typ: t.typ, hersteller: zt.hersteller, anz: t.anz }; });
+        speichere('pruefung', id, Z); }   // 1.8 (Zentrale vollständig): Geräte im Entwurf, beim Abschluss in die Geräteaufstellung
       startenBeimAnlegen('pruefung', id, x.datum); return id;   // Vor-Ort-Eintrag am Auftrag bzw. an der IBN (Spec C)
     }
-  });
+  }, zNoetig ? zentraleBinden : null);
   if (ok) { await markerWerteAnbieten(ok, aid); location.hash = `#/ibn/${ok}/kopf`; }
 }
 /** Beim Start der Inbetriebnahme: Messwerte, die Messpunkt-Marker der Pläne der Anlage ohne laufende Prüfung am Marker tragen, in die Messliste
@@ -438,6 +464,7 @@ function abschluss(c, p, a, K) {
     <div class="karte raster" id="ibab">${felder([['ergebnis', 'Ergebnis', 'wahl', { werte: F.KAT.ibnErgebnis, pflicht: true }], ['bem', 'Bemerkungen', 'textlang'], ...(OM.length ? [['abschlussBem', 'Bemerkung zu den offenen Meldern *', 'textlang']] : [])], { ergebnis: p.ergebnis, bem: p.bem, abschlussBem: p.abschlussBem }, 'ia-')}</div>
     <h3>Mängel, die beim Abschließen angelegt werden (${M.length})</h3>${M.length ? `<ul>${M.map(m => `<li>${esc(m.text)}</li>`).join('')}</ul>` : '<p class="mut">keine</p>'}
     ${(() => { const T = [...NO.offeneTodos(NO.notizenAusPruefung(p)), ...liste('aufgabe', x => x.vorgang === p.id && !x.erledigt && !x.weg).map(x => ({ text: x.titel }))]; return T.length ? `<div class="hinweis" id="ib-todos"><b>Offene To-dos:</b><ul>${T.map(n => `<li>${esc(n.text)}</li>`).join('')}</ul></div>` : ''; })()}
+    ${(() => { const GL = listeEntwurf(p, 'geraeteliste', a), z = GL.some(g => g.kat === 'zentrale' && !g.bestandteil), b = GL.some(g => g.kat === 'zentrale' && g.bestandteil), ak = listeEntwurf(p, 'netz', a).length > 0; return z && (!b || !ak) ? `<div class="hinweis" id="ib-zentralteile"><b>Zentralenbestandteile und Akku der Zentrale erfasst?</b> ${!b ? 'Es sind keine Bestandteile der Zentrale eingetragen. ' : ''}${!ak ? 'Es ist kein Netzteil/Akku eingetragen. ' : ''}Der Abschluss ist trotzdem möglich.</div>` : ''; })()}
     ${off.length ? `<div class="hinweis"><b>Unbeantwortete Punkte:</b> ${off.map(([t, n]) => `${esc(t)} (${n})`).join(', ')}</div>` : ''}
     ${revSigBlock('pruefung', p)}<div class="knopfreihe"><button class="b primaer" data-a="ibAbschliessen">Inbetriebnahme abschließen</button></div>`;
   $$('#ibab [data-k]').forEach(i => i.addEventListener('change', () => speichere('pruefung', PID, { [i.dataset.k]: i.value })));
