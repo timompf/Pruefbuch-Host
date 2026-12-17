@@ -97,4 +97,9 @@ t(P.markerBilden({ plan: 'p', seite: 1, x: 0.1, y: 0.1, ebene: 'melder', typ: 'O
   t(P.adrWeiter({ naechste: '', max: '6' }).aus && P.adrWeiter({ naechste: '', max: '6' }).adr === '' && P.adrWeiter({ naechste: 'A1' }).aus && P.adrWeiter({ naechste: '7', max: '6' }).aus, 'adrWeiter: leer, nicht numerisch oder über Max. → keine Adresse');
   t(P.adrWeiter({ naechste: '007' }).naechste === '008' && P.adrWeiter({ naechste: '099' }).naechste === '100' && P.adrWeiter({ naechste: '12', max: '' }).naechste === '13' && !P.adrWeiter({ naechste: '12' }).erreicht, 'adrWeiter: führende Nullen bleiben; ohne Max. unbegrenzt'); }
 
+// K4.2: zwei Planstände in derselben Sekunde abgelegt – die Reihenfolge darf nicht von der Lesereihenfolge abhängen
+{ const a = { id: 'x1', kopieVon: 'p', rev: 0, zeit: '2026-12-17 10:00:00' }, b = { id: 'x2', kopieVon: 'p', rev: 1, zeit: '2026-12-17 10:00:00' }, c = { id: 'x0', kopieVon: 'q', zeit: '2026-12-16 09:00:00' };
+  const r1 = [a, b, c].sort(P.planstandFolge).map(x => x.id), r2 = [b, c, a].sort(P.planstandFolge).map(x => x.id);
+  t(JSON.stringify(r1) === '["x2","x1","x0"]' && JSON.stringify(r2) === JSON.stringify(r1), 'planstandFolge: neueste zuerst, bei gleicher Zeit höhere Revision zuerst – unabhängig von der Eingangsreihenfolge', [r1, r2]); }
+
 console.log(`Pläne: ${ok} bestanden, ${nok} fehlgeschlagen`); process.exit(nok ? 1 : 0);

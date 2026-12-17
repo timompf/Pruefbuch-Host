@@ -9,12 +9,13 @@ Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/su
 ## Geplant
 - Zurückgestellt aus K2: Gleichzeitiges Verschieben im selben Blockschaltbild kann für die gezeichneten Blätter (Feld bloecke) noch einen Konflikt ablegen; die Positionen selbst bleiben erhalten
 - Grenze aus P4: Die JS-Regeln (`abschluesseZusammenfuehren` in `web/js/abschluss.js`) dienen nur dem Gleichlauf mit dem Server bzw. den Tests – die Oberfläche führt selbst nicht zusammen
+- Zurückgestellt aus K4: Nach „Neue Version“ bzw. dem Hochladen von Plänen und Dateien zeichnet die Dokumentliste nach festen 1,2–1,5 s neu (`web/js/anlage.js`); ist der Upload langsamer, erscheint die neue Datei erst beim nächsten Neuzeichnen – besser neu zeichnen, wenn die Warteschlange leer ist
+- Zurückgestellt aus K4: Das Ziehen der Fläche im Blockschaltbild und im Planeditor hält wie früher die Melder-Matrix das alte Element fest. Zeichnet ein Abgleich mitten im Ziehen neu, bleibt die Fläche stehen (Lösung wie in `meldermatrix.js`: am neuen Element weiterziehen)
+- Zurückgestellt aus K4: `browser_kopplung`, `sicherheit_test`, `browser_auftrag_phasen`, `browser_abschluss` und `browser_import_anleitung` waren in je 9 Läufen unter Last grün – Ursache früherer Ausreißer nicht gefunden; bei erneutem Ausfall Protokoll sichern
 - Zurückgestellt aus K1: Browsertests für die Neuerzeugung aus „Verworfenen übernehmen“ und für den Filter doppelter Mängel im IBN-Protokoll
 - Zurückgestellt aus P3: Menüpfade in den Import-Artikeln (Herstellerprogramme tools 8000, Hekatron, Hertek, Notifier) mit den eigenen Programmversionen prüfen und ggf. berichtigen – **Timon**
 - Zurückgestellt aus P2: Anlagentechnik schlägt nur Steuergruppen vor, keine Geräte-Vorschläge; einen offenen Vorschlag bearbeitet jeweils nur ein Gerät
 - Zurückgestellt aus P1: `F.darf` in `melderImportDialog` ohne `pid` prüfen
-- Zurückgestellt aus P1: restliche feste Wartezeiten in `tests/browser_liste1312.py` und `browser_liste1412.py` durch Bedingungen ersetzen
-- Zurückgestellt aus P1: wackelige Browsertests `browser_liste1212`, `browser_kopplung`, `sicherheit_test` (`umbinden…`) stabilisieren
 - Symbole FSD/FSE/Blitzleuchte nach DIN 14034-6 prüfen, sobald die Norm vorliegt – **Timon**
 - Zurückgestellt aus P5: Langer Druck (Finger, 0,4 s) nur synthetisch getestet – am Android-Gerät ausprobieren – **Timon**
 - Zurückgestellt aus P5: „Auf Blatt …“ gibt es nur für Geräte außerhalb der Ringe
@@ -24,7 +25,6 @@ Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/su
 - Zurückgestellt aus P5: Ringleitungen zu festen Teilnehmern laufen waagerecht–senkrecht–waagerecht
 - Zurückgestellt aus P5: `bsbErzeugen(o.altBild)` hat keinen Aufrufer – „Erzeugen“ legt immer ein neues Dokument an
 - Zurückgestellt aus P5: Reihenfolge per Ziehen (D5) folgt im Lastenheft vom 16.12., Schritt 5
-- Zurückgestellt aus P5: Jedes Gerät hat `tabindex=0`; bei großen Ringblättern wäre ein „roving tabindex“ besser
 - Zurückgestellt aus P5: Netzteile werden mit ihrem Modul gezeichnet und haben keine eigene Position; `posUebernehmen` ordnet über `netzId` zu, das bleibt vorerst ohne Wirkung
 - Lagerverwaltung – Paket P6 des Plans: vorerst nicht begonnen, der Auftraggeber passt den Plan an (Lastenheft beim Auftraggeber, nicht im Repository)
 

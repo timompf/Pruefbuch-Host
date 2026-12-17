@@ -5,10 +5,20 @@ Aufruf: python tests/browser_v13.py http://localhost:8096   (Server mit leerem D
 import sys, time, os, json, re, zipfile, urllib.request
 from playwright.sync_api import sync_playwright, expect
 
+import tempfile
+TMP = tempfile.mkdtemp(prefix="sb_v13_")   # eigene Dateien je Lauf: parallele Läufe überschreiben sich nicht
 URL = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8096"
 BSP = os.path.join(os.path.dirname(os.path.abspath(__file__)), "beispieldaten")
 fehler = []
 def ok(pg): pg.locator("dialog[open] button[value=ok]").last.click()
+DATEIEN = "async () => { const m = await import('./js/speicher.js'); const l = await m.dateienListe('a1'); return (l.liste || []).length; }"
+def hochgeladen(pg, vorher, sek=60):
+    """Wartet, bis der Server mehr Dateien der Anlage a1 kennt als vorher (die Dateiliste kommt vom Server, nicht aus dem Gerät)"""
+    ende = time.time() + sek
+    while time.time() < ende:
+        if pg.evaluate(DATEIEN) > vorher: return
+        time.sleep(0.2)
+    raise TimeoutError("Datei kommt nicht am Server an")
 def api(pfad, daten=None, token=None, methode=None):
     r = urllib.request.Request(URL + "/api/" + pfad, data=json.dumps(daten).encode() if daten is not None else None, method=methode or ("POST" if daten is not None else "GET"))
     r.add_header("Content-Type", "application/json")
@@ -82,7 +92,7 @@ with sync_playwright() as p:
 
     # --- Word: Meldegruppenverzeichnis ausgeben und wieder einlesen
     with pg.expect_download() as dl: pg.click("text=Meldegruppenverzeichnis (Word)")
-    mgpfad = "/tmp/mgverz.docx"; dl.value.save_as(mgpfad)
+    mgpfad = os.path.join(TMP, "mgverz.docx"); dl.value.save_as(mgpfad)
     t = docx_text(mgpfad); assert "Stadtwerke" in t or "Anlagennummer" in t, t[:300]
     pg.click("text=Melder importieren"); pg.locator("#mi-datei").set_input_files(mgpfad)
     expect(pg.locator("dialog[open] h3", has_text="Meldegruppenverzeichnis (Word)")).to_be_visible()
@@ -93,16 +103,16 @@ with sync_playwright() as p:
     pg.goto(URL + "/#/anlage/a1/technik/geraeteliste")
     pg.click("text=＋ Gerät"); d = pg.locator("dialog[open]"); d.locator("#f-anz").fill("1"); d.locator("#f-bez").fill("Brandmelderzentrale"); d.locator("#f-hersteller").select_option("Esser"); d.locator("#f-vds").fill("G 208045"); ok(pg)   # Hersteller seit 14.12.2026 Auswahlliste
     with pg.expect_download() as dl: pg.click("text=Geräteaufstellung (Word)")
-    dl.value.save_as("/tmp/geraete.docx"); assert "G 208045" in docx_text("/tmp/geraete.docx")
+    dl.value.save_as(os.path.join(TMP, "geraete.docx")); assert "G 208045" in docx_text(os.path.join(TMP, "geraete.docx"))
     pg.goto(URL + "/#/anlage/a1/notizen")
     pg.click("text=＋ Auftrag"); d = pg.locator("dialog[open]")
     d.locator("#f-nummer").fill("L-1"); d.locator("#f-titel").fill("Melder tauschen"); d.locator("#f-prioritaet").select_option("Hoch"); d.locator("#f-massnahme").fill("Melder MG 2 verschmutzt")
     d.locator("#f-text").fill("3 Melder tauschen"); d.locator('[data-augrund="Störungsbeseitigung"]').check(); ok(pg)
     with pg.expect_download() as dl: pg.locator('[data-a="laufzettelWord"]').first.click()
-    dl.value.save_as("/tmp/lz.docx"); t = docx_text("/tmp/lz.docx"); assert "Melder MG 2 verschmutzt" in t and "3 Melder tauschen" in t, t[:400]
+    dl.value.save_as(os.path.join(TMP, "lz.docx")); t = docx_text(os.path.join(TMP, "lz.docx")); assert "Melder MG 2 verschmutzt" in t and "3 Melder tauschen" in t, t[:400]
     pg.goto(URL + "/#/auftraege")
     with pg.expect_file_chooser() as fc: pg.click('[data-a="laufzettelEinlesen"]')
-    fc.value.set_files("/tmp/lz.docx")
+    fc.value.set_files(os.path.join(TMP, "lz.docx"))
     d = pg.locator("dialog[open]")
     expect(d.locator("#f-massnahme")).to_have_value("Melder MG 2 verschmutzt")
     expect(d.locator("#f-prioritaet")).to_have_value("Hoch")
@@ -157,25 +167,30 @@ with sync_playwright() as p:
 
     # --- Service-Assistant-Datenbank
     pg.goto(URL + "/#/einstellungen/uebernahme")
-    pg.locator("#sa-datei").set_input_files(os.path.join(BSP, "sa_beispiel.enc")); pg.locator("#sa-pw").fill("falsch"); pg.click("text=Prüfen")
+    pg.locator("#sa-datei").set_input_files(os.path.join(BSP, "sa_beispiel.enc")); pg.locator("#sa-pw").fill("falsch")
+    # ein Abgleich zeichnet die Seite neu: gewählte Datei, Passwort und Ergebnis dürfen dabei nicht verloren gehen (CI 17.12.2026)
+    pg.evaluate("async () => { const k = await import('./js/kern.js'); k.UI.neuZeichnen(); }"); pg.wait_for_timeout(300)
+    pg.click("text=Prüfen")
     expect(pg.locator("#sainfo .fehler", has_text="Passwort ist falsch")).to_be_visible(timeout=20000)
     pg.locator("#sa-pw").fill("Test-Passwort1!"); pg.click("text=Prüfen")
     expect(pg.locator("#sainfo", has_text="2 Anlagen")).to_be_visible(timeout=20000)
+    pg.evaluate("async () => { const k = await import('./js/kern.js'); k.UI.neuZeichnen(); }"); pg.wait_for_timeout(300)
+    expect(pg.locator("#sainfo", has_text="2 Anlagen")).to_be_visible()
     pg.click("#sajetzt"); expect(pg.locator("#sainfo .ok, .toast", has_text="Übernommen").first).to_be_visible(timeout=20000); time.sleep(2)   # Meldung in der Karte oder als Hinweis (die Karte wird beim Abgleich neu gezeichnet)
     pg.goto(URL + "/#/qr/ABCDEFGHJKLMNPQR"); time.sleep(0.8)
     expect(pg.locator(".pfad", has_text="Verwaltung Ihmeplatz")).to_be_visible()
     pg.goto(URL + "/#/anlage/sa-a1/technik/gruppen"); expect(pg.locator("#at-matrix .mkopf", has_text="Flur EG")).to_be_visible()
 
     # --- Dokumentversionen
-    open("/tmp/plan.pdf", "wb").write(b"%PDF-1.4 Plan A")
+    open(os.path.join(TMP, "plan.pdf"), "wb").write(b"%PDF-1.4 Plan A")
     pg.goto(URL + "/#/anlage/a1/dokumente"); pg.click('#doktab [data-dt="dok"]')   # seit 13.12.2026 eigener Reiter „Dateien“
     with pg.expect_file_chooser() as fc: pg.click("text=＋ Dateien hochladen")
-    fc.value.set_files("/tmp/plan.pdf"); d = pg.locator("dialog[open]"); d.locator("#f-kat").select_option("Plan"); d.locator("#f-rev").fill("A"); ok(pg); time.sleep(2.5)
+    fc.value.set_files(os.path.join(TMP, "plan.pdf")); d = pg.locator("dialog[open]"); d.locator("#f-kat").select_option("Plan"); d.locator("#f-rev").fill("A"); n0 = pg.evaluate(DATEIEN); ok(pg); hochgeladen(pg, n0)
     pg.goto(URL + "/#/anlage/a1/uebersicht"); pg.goto(URL + "/#/anlage/a1/dokumente")
     expect(pg.locator("td", has_text="A").first).to_be_visible()
-    open("/tmp/plan2.pdf", "wb").write(b"%PDF-1.4 Plan B")
+    open(os.path.join(TMP, "plan2.pdf"), "wb").write(b"%PDF-1.4 Plan B")
     with pg.expect_file_chooser() as fc: pg.click("text=Neue Version")
-    fc.value.set_files("/tmp/plan2.pdf"); pg.locator("dialog[open] #f-rev").fill("B"); ok(pg); time.sleep(2.5)
+    fc.value.set_files(os.path.join(TMP, "plan2.pdf")); pg.locator("dialog[open] #f-rev").fill("B"); n0 = pg.evaluate(DATEIEN); ok(pg); hochgeladen(pg, n0)
     pg.goto(URL + "/#/anlage/a1/uebersicht"); pg.goto(URL + "/#/anlage/a1/dokumente")
     expect(pg.locator('[data-c="dokAlte"]')).to_be_visible(); pg.locator('[data-c="dokAlte"]').check(); time.sleep(1)
     expect(pg.locator(".marke", has_text="ersetzt")).to_be_visible()

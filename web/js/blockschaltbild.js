@@ -329,6 +329,18 @@ export function geraetHinzu(bild, g) {
   b.knoten.push({ id, name: g.name || 'Gerät', rolle: g.rolle || 'zusatz', typ: g.typ || '', ...(g.symbol ? { symbol: String(g.symbol) } : {}) }); b.kanten.push({ id: neueId(b, 'k'), von: an, nach: id, kabel: g.kabel || '', text: g.text || '', linie: 'durchgehend', farbe: '', art: 'zusatz' }); return b;
 }
 // ---------------------------------------------------------------- feste Positionen (Paket P5)
+/** Strg/Alt + Pfeil im Editor: das nächste Gerät in Pfeilrichtung r ([dx, dy]) von Punkt von aus (Bildschirm-Mittelpunkte {id, x, y});
+ *  Abstand in Richtung plus doppelter seitlicher Versatz, damit eine Zeile oder Spalte vor schrägen Nachbarn kommt; keines in der Richtung → null */
+export function naechstesGeraet(von, punkte, r) {
+  let best = null, bw = Infinity;
+  for (const p of punkte) {
+    if (p.id === von.id) continue;
+    const dx = p.x - von.x, dy = p.y - von.y, vor = dx * r[0] + dy * r[1], seit = Math.abs(dx * r[1] - dy * r[0]);
+    if (vor <= 1) continue;
+    const w = vor + 2 * seit; if (w < bw) { bw = w; best = p.id; }
+  }
+  return best;
+}
 /** Raster der festen Positionen in Blattkoordinaten (BLATT 1485 × 1050) */
 export const RASTER = 15;
 const festMass = k => { const m = knotenMass(k, 1, 0); return { b: Math.max(m.b, SY), h: m.h }; };
