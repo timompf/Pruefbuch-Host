@@ -164,7 +164,7 @@ try:
             nst = [x for x in st if x.get("id") not in ("st_sir", "st_zen")]
             L.pruefe(len(nst) == 1 and nst[0]["id"].startswith("sg") and nst[0].get("tnk") and nst[0]["gruppe"].startswith("Steuerung"), "neue Gruppe mit steuerId angehängt", nst)
             L.pruefe(not (a.get("sgv") or {}).get("gruppen") and not any(k in x for x in st for k in ("bestand", "entwurf", "ergaenzt")), "Vorschlag leer, keine Anzeige-Kennzeichen in a.steuer", a.get("sgv"))
-            pg.wait_for_selector("#tinhalt table.liste"); L.pruefe(pg.inner_text("#tinhalt table.liste").count("Sirenen OG") == 1, "Liste der Steuergruppen: eine Sirenen-Gruppe")
+            pg.wait_for_selector("#sg-karten"); L.pruefe(pg.inner_text("#sg-karten").count("Sirenen OG") == 1, "Liste der Steuergruppen: eine Sirenen-Gruppe")   # 16.12.2026 (3.1 B1): Karten
             anl_import("a4"); steuer_reiter("a4")
             sgv = hol(pg, "a4").get("sgv")
             L.pruefe(not sgv or not sgv.get("gruppen"), "erneuter Import in Anlagentechnik schlägt nichts vor", sgv)
