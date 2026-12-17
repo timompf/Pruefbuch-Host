@@ -517,5 +517,13 @@ for (const [akt, ohneNr] of ['zusammen', 'links', 'rechts', 'beide'].flatMap(a =
   pruefe(P.zeilen[0].kunde.stufe === 'klaerung' && P.zeilen[0].kunde.kandidaten.includes(kn) && !P.kuendigen.some(a => a.id === an?.id), 'Seed 8: Name ohne Rechtsform – angelegter Kunde Kandidat, seine Anlage nicht zur Kündigung vorgeschlagen', [P.zeilen[0].kunde, P.kuendigen.map(a => a.id)]);
 }
 
+// Lastenheft 16.12.2026 (G4): alle Felder der sichtbaren Fälle gesammelt auf „vorhanden“ bzw. „importiert“; eigene Werte bleiben
+{ const F3 = [{ keys: ['k.name', 'k.ort'], wahl: { 'k.name': 'links' } }, { keys: ['a.vertrag'], wahl: {} }, { keys: ['o.zone', 'o.name'], wahl: { 'o.zone': { eigen: '3' } } }];
+  const r = KL.alleSetzen(F3, 'importiert');
+  pruefe(r.faelle[0].wahl['k.name'] === 'rechts' && r.faelle[0].wahl['k.ort'] === 'rechts' && r.faelle[1].wahl['a.vertrag'] === 'rechts' && r.faelle[2].wahl['o.name'] === 'rechts', 'G4: alle Felder auf „importiert“ (rechts)', r);
+  pruefe(r.faelle[2].wahl['o.zone'].eigen === '3' && r.eigeneBleiben === 1 && F3[0].wahl['k.name'] === 'links', 'G4: eigener Wert bleibt und wird gezählt; Eingabe unverändert', r);
+  pruefe(KL.alleSetzen(F3, 'vorhanden').faelle[1].wahl['a.vertrag'] === 'links', 'G4: „vorhanden“ = links');
+  pruefe(KL.wahlStand([{ keys: ['a', 'b'], wahl: { a: 'links', b: 'links' } }]) === 'vorhanden' && KL.wahlStand([{ keys: ['a', 'b'], wahl: { a: 'links', b: 'rechts' } }]) === 'gemischt' && KL.wahlStand([{ keys: ['a'], wahl: { a: 'rechts' } }]) === 'importiert', 'G4: Kopf zeigt vorhanden/importiert/gemischt'); }
+
 console.log(`Klärungsliste: ${ok} bestanden, ${nok} fehlgeschlagen`);
 process.exit(nok ? 1 : 0);
