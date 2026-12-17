@@ -229,6 +229,9 @@ t(gv.length === 1 && gv[0].akkutyp === 'A' && /B/.test(gv[0].bem), 'weitere Akku
   const T = [sg(1, 'Steuerung Lüftung KG 3', { rolle: 'steuerung', typ: 'Relais' })], V = S.vorschlag(T);
   const G = S.gegenueberstellung(V, [{ id: 'z', gruppe: 'Steuerung Zentrale', art: 'Sonstiges', anz: 1, orte: 'Zentrale' }], T);
   t(G.zuordnung[0].wahl === 'neu' && JSON.stringify(G.nurAnlage) === '["z"]', 'gegenueberstellung: Import-Steuerung wird neu, „Steuerung Zentrale“ nur an der Anlage', G); }
+// 4.5 A4: Akku mit Anzahl und Kapazität aus dem Import → Netzteil-Vorschlag
+{ const V = S.geraeteVorschlag([], [{ typ: 'Akku M 2 x 44Ah', anz: 2, ah: 44 }]);
+  t(V.length === 1 && V[0].ziel === 'netz' && V[0].akkutyp === 'Akku M 2 x 44Ah' && V[0].akkuanz === 2 && V[0].ah === 44, 'Akku 2 × 44 Ah im Netzteil-Vorschlag', V); }
 // Lastenheft 16.12.2026 (3.4 B4): ÜE – übertragene Meldungen werden Steuerungen
 { const ue = { id: 'g7', bez: 'TUE Siemens' }, M = S.ueMeldungen(ue, ['Brand/Feuer', 'Störung', 'Abschaltung/Revision']);
   t(M.length === 3 && M.every(g => g.art === 'ÜE-Meldung' && g.ue === 'g7' && g.anz === 1 && g.meldungen.length === 1) && M[1].gruppe === 'ÜE TUE Siemens: Störung', 'drei Meldungen → drei Steuerungen', M);
@@ -249,4 +252,13 @@ t(gv.length === 1 && gv[0].akkutyp === 'A' && /B/.test(gv[0].bem), 'weitere Akku
   const [e] = S.freigeben([{ id: 'v', gruppe: 'Hauptmelder Feuer zu Siemens', art: 'ÜE-Meldung', ue: 'g7', mitglieder: [k] }], T);
   const [o] = S.freigeben([{ id: 'w', gruppe: 'Lüftung', art: 'Lüftung', ue: 'g7', mitglieder: [k] }], T);
   t(e.ue === 'g7' && JSON.stringify(e.meldungen) === '["Hauptmelder Feuer zu Siemens"]' && !('ue' in o), 'freigeben: ÜE-Meldung mit Zuordnung zur ÜE', [e, o]); }
+// 4.5: Steuerungen aus P.steuerungen ohne Ring (DataCenter) kommen in den Vorschlag, Steuerungen am Ring nur einmal (als Teilnehmer)
+{ const P = { teilnehmer: [{ zentrale: '1', ring: '2', pos: 13, adresse: '13', rolle: 'steuerung', ort: 'Ansteuerung RWA Halle', subtyp: 'Brandfallsteuerung', nr: 1101 }],
+    steuerungen: [{ nr: '1', text: 'Hauptmelder Feuer zu Leitstelle', subtyp: 'Hauptmelder' }, { nr: '2', text: 'Blitzleuchte Zufahrt', subtyp: 'Hauptsirene' }, { nr: '1101', text: 'Ansteuerung RWA Halle', subtyp: 'Brandfallsteuerung', ring: '2', pos: 13 }] };
+  const T = S.steuerungenOhneRing(P);
+  t(T.length === 2 && T[0].rolle === 'steuerung' && T[0].subtyp === 'Hauptmelder' && T[0].ort === 'Hauptmelder Feuer zu Leitstelle' && T[1].rolle === 'signalgeber' && T.every(x => x.ring === '' && x.adresse), 'steuerungenOhneRing', T);
+  const v = S.importVorschlag(P, { mitGruppen: true });
+  t(v.tn.length === 3 && v.gruppen.length === 3 && v.gruppen.filter(g => g.art === 'ÜE-Meldung').length === 1, 'Vorschlag: drei Steuerungen, eine ÜE-Meldung', v.gruppen);
+  const [e] = S.freigeben([v.gruppen.find(g => g.art === 'ÜE-Meldung')], v.tn); t(e && /Hauptmelder/.test(e.orte), 'Freigabe der Steuerung ohne Ring', e); }
+
 console.log(`steuergruppen_test: ${ok} Prüfungen bestanden`); if (nok) { console.log(nok + ' FEHLER'); process.exit(1); }

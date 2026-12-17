@@ -1,0 +1,21 @@
+// Hekatron Integral Analysis „Teilnehmerdaten“ (XML) (Lastenheft 16.12.2026, 4.2). Aufruf: node tests/integralxml_test.mjs
+import fs from 'fs'; import path from 'path'; import { fileURLToPath, pathToFileURL } from 'url';
+const BASIS = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+const X = await import(pathToFileURL(BASIS + '/web/js/integralxml.js').href);
+let ok = 0, nok = 0; const t = (b, n, x) => { if (b) ok++; else { nok++; console.log('FEHLER', n, x === undefined ? '' : JSON.stringify(x).slice(0, 600)); } };
+const xml = fs.readFileSync(BASIS + '/tests/beispieldaten/hekatron_teilnehmerdaten.xml', 'utf8');
+const P = X.integralLesen(xml), T = P?.teilnehmer || [];
+t(P && /Integral Analysis/.test(P.fmt), 'erkannt', P?.fmt);
+t(T.length === 5 && T.every(x => x.zentrale === '1' && Number.isInteger(x.top) && x.topologieSicher), 'fünf Teilnehmer mit Top-Adresse und Zentrale = SCU', T);
+t(JSON.stringify(T.map(x => [x.ring, x.top])) === JSON.stringify([['1', 1], ['1', 3], ['2', 2], ['2', 12], ['2', 13]]), 'Ring aus LoopNumber, je Ring nach Top sortiert', T.map(x => [x.ring, x.top]));
+const m = T.find(x => x.top === 3 && x.ring === '1');
+t(m.rolle === 'melder' && m.mg === 2 && m.nr === 1 && m.typ === 'MTD533X-05' && m.artnr === '30-5000003-01-05' && m.seriennr === '1000000101' && /Seriennummer: 1000000101/.test(m.info) && /SW: 1/.test(m.info), 'Melder: MG/Nr, Typ, Artikel, Seriennummer, SW-Stand', m);
+t(T.find(x => x.top === 1).rolle === 'melder' && T.find(x => x.top === 1).mg === 1, 'McpMelder → Melder');
+t(T.find(x => x.top === 13).rolle === 'steuerung' && T.find(x => x.top === 13).nr === 1101, 'Ausgang → Steuerung (Nummer des Elements, 65535 = frei)');
+t(T.find(x => x.top === 12).rolle === 'eingang', 'BxEingang → Eingang');
+const asd = T.find(x => x.top === 2 && x.ring === '2');
+t(asd.rolle === 'melder' && asd.mg === 5 && asd.nr === 1, 'Mehrfachgerät: erster Melder');
+t(P.rows.filter(r => r[0] === '5').length === 2 && P.rows.length === 1 + 4, 'Vorschau: je Melder eine Zeile (auch beide Melder eines ASD)', P.rows);
+t(X.integralLesen('<root><x/></root>') === null && X.integralLesen('Nummer;Typ') === null, 'anderes Format → null');
+console.log(`Integral-XML: ${ok} bestanden, ${nok} fehlgeschlagen`);
+process.exit(nok ? 1 : 0);

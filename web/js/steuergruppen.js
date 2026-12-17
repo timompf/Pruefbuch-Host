@@ -116,11 +116,11 @@ export function steuerId(tnk, belegt = new Map()) {
 // Geräte-Vorschläge aus dem Import (Task E4): geraete [{kat, unterart, bez, typ}], akkus [{typ}] → [{ id, ziel, kat, unterart, bez, typ, akkutyp?, bem? }].
 // Netzteile gehören nach „Netzteile und Akkus“ (ziel netz) und bekommen den Akkutyp; alle übrigen Geräte gehen in die Geräteliste.
 export function geraeteVorschlag(geraete, akkus) {
-  const G = nurObjekte(geraete), K = nurObjekte(akkus).map(x => s(x.typ)).filter(Boolean);
+  const G = nurObjekte(geraete), KA = nurObjekte(akkus).filter(x => s(x.typ)), K = KA.map(x => s(x.typ));
   const out = G.map(g => ({ ziel: g.kat === 'netzteil' ? 'netz' : 'geraeteliste', kat: s(g.kat) || 'sonstige', unterart: s(g.unterart), bez: s(g.bez), typ: s(g.typ) }));
   const netz = out.filter(g => g.ziel === 'netz');
   if (K.length && !netz.length) { const n = { ziel: 'netz', kat: 'netzteil', unterart: '', bez: 'Akkus der Zentrale', typ: '' }; out.unshift(n); netz.push(n); }
-  if (K.length) netz.forEach((n, i) => { n.akkutyp = K[Math.min(i, K.length - 1)]; });
+  if (K.length) netz.forEach((n, i) => { const x = KA[Math.min(i, K.length - 1)]; n.akkutyp = s(x.typ); if (x.anz) n.akkuanz = x.anz; if (x.ah) n.ah = x.ah; });   // 4.5 A4: Anzahl und Kapazität eindeutig aus dem Import
   if (K.length > netz.length) { const rest = K.slice(netz.length); netz[0].bem = `weitere Akkus: ${rest.join(', ')}`; }
   return out.map((g, i) => ({ id: `gv${i + 1}`, ...g }));
 }
@@ -129,8 +129,14 @@ export function geraeteVorschlag(geraete, akkus) {
 // o.mitGruppen: Anlagentyp mit Steuergruppen (sonst gruppen: [] und nur Geräte); o.steuer: Steuergruppen in Anlage und Entwurf –
 // Teilnehmer, deren Schlüssel in tnk einer freigegebenen Gruppe steht (bzw. deren Ort in orte einer Gruppe ohne tnk), werden nicht erneut vorgeschlagen;
 // o.geraeteDa: Set „ziel|bez“ (klein) bereits übernommener Geräte. → { gruppen, tn, geraete, fmt } oder null, wenn nichts vorzuschlagen ist.
+/** 16.12.2026 (4.5): Steuerungen des DataCenter-Imports ohne Ring (Ausgänge der Zentrale, Hauptmelder) als Teilnehmer für den Vorschlag;
+ *  Steuerungen am Ring stehen schon in P.teilnehmer. Adresse „S<nr>“ macht den Schlüssel eindeutig. */
+export function steuerungenOhneRing(P) {
+  return nurObjekte(P?.steuerungen).filter(x => !s(x.ring)).map(x => ({ zentrale: s(x.zentrale) || '1', ring: '', adresse: `S${s(x.nr)}`, nr: s(x.nr),
+    rolle: /sirene|blitz|signal/i.test(`${s(x.subtyp)} ${s(x.text)}`) ? 'signalgeber' : 'steuerung', ort: s(x.text), ...(s(x.subtyp) ? { subtyp: s(x.subtyp) } : {}) }));
+}
 export function importVorschlag(P, o = {}) {
-  const tn = o.mitGruppen ? nurObjekte(P?.teilnehmer).filter(t => ROLLEN.includes(t.rolle)) : [], keys = schluessel(tn);
+  const tn = o.mitGruppen ? [...nurObjekte(P?.teilnehmer).filter(t => ROLLEN.includes(t.rolle)), ...steuerungenOhneRing(P)] : [], keys = schluessel(tn);
   const tnk = new Set(), orte = new Set();
   for (const x of nurObjekte(o.steuer)) { if (s(x.tnk)) s(x.tnk).split('\n').forEach(k => tnk.add(k)); else s(x.orte).split(/\r?\n/).map(z => z.trim().toLowerCase()).filter(Boolean).forEach(z => orte.add(z)); }
   const ort = new Map(keys.map((k, i) => [k, (s(tn[i].ort) || s(tn[i].adresse)).toLowerCase()]));

@@ -23,7 +23,8 @@
   "fwp": "Feuerwehrperipherie",
   "sonder": "Sonderbrandmelder",
   "modul": "Ein-/Ausgabemodul",
-  "signalgeber": "Signalgeber"
+  "signalgeber": "Signalgeber",
+  "melder": "Melder"
  },
  "unterarten": {
   "fwp": [
@@ -530,6 +531,14 @@
   {"kat": "fwp", "unterart": "FBF", "marke": "NSC", "bez": "Feuerwehr-Bedienfeld", "typ": "B08000-00", "artnr": "B08000-00", "vds": "G 205138"},
   {"kat": "fwp", "unterart": "SDA", "marke": "SeTec", "bez": "Schlüsseldepot-Adapter", "typ": "SDA3", "artnr": "B10961"},
   {"kat": "fwp", "unterart": "SDA", "marke": "SeTec", "bez": "Schlüsseldepot-Adapter", "typ": "SDA3 (B10960)", "artnr": "B10960"},
-  {"kat": "fwp", "unterart": "FSD", "marke": "SeTec", "bez": "Schlüsseldepot", "typ": "SD 01.2"}
- ]
+  {"kat": "fwp", "unterart": "FSD", "marke": "SeTec", "bez": "Schlüsseldepot", "typ": "SD 01.2"},
+  {"kat": "melder", "marke": "Hekatron", "bez": "Multisensormelder MTD 533X", "typ": "MTD 533X", "vds": "", "unsicher": true},
+  {"kat": "melder", "marke": "Hekatron", "bez": "Handfeuermelder MCP 535X", "typ": "MCP 535X", "vds": "", "unsicher": true},
+  {"kat": "melder", "marke": "Hekatron", "bez": "Wärmemelder TDX 533X", "typ": "TDX 533X", "vds": "", "unsicher": true},
+  {"kat": "melder", "marke": "Hekatron", "bez": "Optischer Rauchmelder ORS 533X", "typ": "ORS 533X", "vds": "", "unsicher": true}
+ ],
+ "synonyme": {
+  "_hinweis": "Lastenheft 16.12.2026 (4.4 F4): andere Schreibweisen aus Herstellerexporten → Typ des Katalogs (Schlüssel normalisiert: klein, ohne Leerzeichen und Bindestriche)",
+  "Hekatron": {"asd5351/3": "ASD 535-1", "asd5352/4": "ASD 535-2", "mtd533xs": "MTD 533X", "mcpx": "MCP 535X"}
+ }
 }
