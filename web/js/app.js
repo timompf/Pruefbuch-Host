@@ -677,7 +677,7 @@ function vorgaengeAnsicht(el, unter, fall = '') {
       ${einsaetzeTabelle(e => arten.includes(e.art), AU.suche)}<p class="mut klein vg-hinweis">Anlegen: über die Knöpfe oben (mit Anlagensuche), an der Anlage oder in einem Auftrag als Phase.</p>`;
     return;
   }
-  const l = liste('auftrag', x => AU.filter === 'intern' ? !!x.intern : !x.intern && (AU.filter === 'alle' || (AU.filter === 'offen' ? !F.auftragFertig(x) : AU.filter === 'archiv' ? !!x.archiv : F.auftragFertig(x) && !x.archiv))).map(x => ({ x, a: hol(x.anlage) }))
+  const l = liste('auftrag', x => x.zusammengefuehrt ? false : AU.filter === 'intern' ? !!x.intern : !x.intern && (AU.filter === 'alle' || (AU.filter === 'offen' ? !F.auftragFertig(x) : AU.filter === 'archiv' ? !!x.archiv : F.auftragFertig(x) && !x.archiv))).map(x => ({ x, a: hol(x.anlage) }))
     .filter(({ x, a }) => !s || s.split(/\s+/).every(w => klein([x.nummer, x.titel, x.text, x.status, F.anlageTitel(a), (x.positionen || []).map(p => p.artikel).join(' ')].join(' ')).includes(w)))
     .sort((p, q) => sortDe(q.x.datum, p.x.datum) || sortDe(p.x.nummer, q.x.nummer));
   const vg = x => F.verknuepft(x.id).length;
