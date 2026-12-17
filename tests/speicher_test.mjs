@@ -9,7 +9,7 @@ const pruefe = (b, t, x) => { if (b) ok++; else { nok++; console.log('FEHLER:', 
 // speicher.js wie in import_uebernahme_test.mjs laden; nur im Testmodul: Datensatz einsetzen und senden() aufrufen
 const src = fs.readFileSync(BASIS + '/web/js/speicher.js', 'utf8').replace(/^import .*$/gm, '');
 const toasts = [];
-const pre = `let __n = 0; const sha256 = x => x, toast = (t) => globalThis.__toasts.push(t), uid = p => p + 'u' + (++__n);\n`;
+const pre = `import { zusammenText } from '../web/js/abschluss.js';   // reines Modul: echt laden (K1.3)\nlet __n = 0; const sha256 = x => x, toast = (t) => globalThis.__toasts.push(t), uid = p => p + 'u' + (++__n);\n`;
 const MOD = path.join(BASIS, 'tests', '.speicher_test_mod.mjs');
 fs.writeFileSync(MOD, pre + src + '\nexport const __einsetzen = r => einsetzen(r);   // nur im Test\nexport const __senden = () => senden();   // nur im Test\nexport const __holen = v => holen(v);   // nur im Test\nexport const __idbFake = () => { const q = w => { const r = { result: w }; setTimeout(() => r.onsuccess && r.onsuccess()); return r; }; idb = { transaction: () => ({ objectStore: () => ({ get: () => q(undefined), put: () => q(), delete: () => q(), getAll: () => q([]) }) }) }; };   // nur im Test\n');
 globalThis.__toasts = toasts;

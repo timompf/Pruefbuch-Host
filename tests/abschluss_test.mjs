@@ -79,4 +79,15 @@ t(/sigZeiten[^\n]*from '\.\/abschluss\.js'|import \{[^}]*sigZeiten[^}]*\} from '
   t(AB.wertEingemischt({ feld: 'bem', wert: 'x' }, { bem: 'x' }) && !AB.wertEingemischt({ feld: 'bem', wert: 'x' }, { bem: 'y' }), 'wertEingemischt: ganzer Wert');
   t(AB.wertEingemischt({ feld: 'punkte', wert: { a: { e: 1 }, b: 2 } }, { punkte: { b: 2, a: { e: 1 } } }), 'wertEingemischt: Reihenfolge der Schlüssel egal'); }
 
+// K1.3: Hinweis „… als Revision zusammengeführt“, wenn erst der Server (über das gekoppelte Gerät bzw. die Abgleichsdatei) zusammengeführt hat
+{ const G = 'Zusammenführung zweier Abschlüsse';
+  const x = { rev_nr: 2, rev_log: [{ nr: 2, grund: G, von: 'Paula Projekt' }] };
+  t(AB.zusammenMeldung({ nr: 1 }, x, 'Paula Projekt') === 2, 'zusammenMeldung: Revision nach dem gesendeten Abschluss, von mir → 2', AB.zusammenMeldung({ nr: 1 }, x, 'Paula Projekt'));
+  t(AB.zusammenMeldung({ nr: 1 }, x, 'Tom Techniker') === null, 'zusammenMeldung: Revision eines anderen (ich war der erste Abschluss) → kein Hinweis');
+  t(AB.zusammenMeldung({ nr: 2 }, x, 'Paula Projekt') === null, 'zusammenMeldung: schon bekannte Revision → kein Hinweis');
+  t(AB.zusammenMeldung({ nr: 1 }, { rev_nr: 2, rev_log: [{ nr: 2, grund: 'Korrektur eines Eingabefehlers', von: 'Paula Projekt' }] }, 'Paula Projekt') === null, 'zusammenMeldung: normale Revision → kein Hinweis');
+  t(AB.zusammenMeldung(null, x, 'Paula Projekt') === null && AB.zusammenMeldung({ nr: 1 }, null, 'Paula Projekt') === null, 'zusammenMeldung: fehlende Angaben → null');
+  t(/^Die Prüfung war auf einem anderen Gerät schon abgeschlossen\. Deine Ergebnisse sind als Revision R02 zusammengeführt\.$/.test(AB.zusammenText('pruefung', 2))
+    && AB.zusammenText('einsatz', 3).startsWith('Der Einsatz war'), 'zusammenText: Prüfung/Einsatz, R0n', AB.zusammenText('pruefung', 2)); }
+
 console.log(`${ok} ok, ${nok} Fehler`); process.exit(nok ? 1 : 0);

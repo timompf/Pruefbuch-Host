@@ -1443,6 +1443,10 @@ def senden():
                     d.execute("DELETE FROM hub_aus WHERE n IN (%s)" % ",".join("?" * len(p["_n"])), p["_n"])
                     if p["id"] in erg:
                         lokal_setzen(d, dict(erg[p["id"]], art=p["art"]))
+                        if erg[p["id"]].get("revision_zusammen"):
+                            # K1.3: Der Server hat den zweiten Abschluss zusammengeführt und führt die Konflikte „zweiter Abschluss“ selbst –
+                            # die am Gerät beim eigenen Zusammenführen abgelegten sind damit erledigt (sonst stünden sie doppelt)
+                            d.execute("UPDATE konflikte SET erledigt=1 WHERE datensatz=? AND von=? AND erledigt=0", (p["id"], getattr(S, "ZUSAMMEN_VON", "zweiter Abschluss")))
                     elif p["id"] in abg:
                         nach.append(p["id"])
                         if abg[p["id"]].get("code") == 409 and set(p["felder"]) == {"protokoll", "protokoll_neu"} and p["felder"]["protokoll_neu"] is None:

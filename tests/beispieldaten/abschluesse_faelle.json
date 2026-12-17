@@ -999,6 +999,209 @@
     "konflikte": [],
     "zusammenfassung": "keine neuen Ergebnisse vom zweiten Gerät"
    }
+  },
+  {
+   "name": "u_*: Server erneut prüfen, Gerät nicht → bleibt erneut prüfen",
+   "server": {
+    "u_3": {
+     "1": true
+    }
+   },
+   "geraet": {
+    "u_3": {
+     "1": false
+    }
+   },
+   "erwartet": {
+    "felder": {
+     "u_3": {
+      "1": true
+     }
+    },
+    "fehlt": [],
+    "konflikte": [],
+    "zusammenfassung": "keine neuen Ergebnisse vom zweiten Gerät"
+   }
+  },
+  {
+   "name": "u_*: Gerät erneut prüfen, Server nicht → erneut prüfen",
+   "server": {
+    "u_3": {
+     "1": false
+    }
+   },
+   "geraet": {
+    "u_3": {
+     "1": true
+    }
+   },
+   "erwartet": {
+    "felder": {
+     "u_3": {
+      "1": true
+     }
+    },
+    "fehlt": [],
+    "konflikte": [],
+    "zusammenfassung": "keine neuen Ergebnisse vom zweiten Gerät"
+   }
+  },
+  {
+   "name": "ck_*: Gerät später → Gerät gewinnt, Serverwert als Konflikt",
+   "server": {
+    "ck_5": {
+     "an": true,
+     "wert": "ok",
+     "ts": 1
+    }
+   },
+   "geraet": {
+    "ck_5": {
+     "an": true,
+     "wert": "nein",
+     "ts": 2
+    }
+   },
+   "erwartet": {
+    "felder": {
+     "ck_5": {
+      "an": true,
+      "wert": "nein",
+      "ts": 2
+     }
+    },
+    "fehlt": [],
+    "konflikte": [
+     {
+      "feld": "ck_5",
+      "verworfen": {
+       "an": true,
+       "wert": "ok",
+       "ts": 1
+      },
+      "behalten": {
+       "an": true,
+       "wert": "nein",
+       "ts": 2
+      }
+     }
+    ],
+    "zusammenfassung": "1 abweichendes Ergebnis (siehe Konflikte)"
+   }
+  },
+  {
+   "name": "ck_*: Server später → Server bleibt, Gerätewert als Konflikt",
+   "server": {
+    "ck_5": {
+     "an": true,
+     "wert": "ok",
+     "ts": 3
+    }
+   },
+   "geraet": {
+    "ck_5": {
+     "an": false,
+     "wert": "nein",
+     "ts": 2
+    }
+   },
+   "erwartet": {
+    "felder": {
+     "ck_5": {
+      "an": true,
+      "wert": "ok",
+      "ts": 3
+     }
+    },
+    "fehlt": [],
+    "konflikte": [
+     {
+      "feld": "ck_5",
+      "verworfen": {
+       "an": false,
+       "wert": "nein",
+       "ts": 2
+      },
+      "behalten": {
+       "an": true,
+       "wert": "ok",
+       "ts": 3
+      }
+     }
+    ],
+    "zusammenfassung": "1 abweichendes Ergebnis (siehe Konflikte)"
+   }
+  },
+  {
+   "name": "ck_*: gleich oder nur am Gerät → kein Konflikt",
+   "server": {
+    "ck_1": {
+     "an": true,
+     "ts": 1
+    }
+   },
+   "geraet": {
+    "ck_1": {
+     "an": true,
+     "ts": 1
+    },
+    "ck_2": {
+     "an": true,
+     "ts": 1
+    }
+   },
+   "erwartet": {
+    "felder": {
+     "ck_1": {
+      "an": true,
+      "ts": 1
+     },
+     "ck_2": {
+      "an": true,
+      "ts": 1
+     }
+    },
+    "fehlt": [],
+    "konflikte": [],
+    "zusammenfassung": "keine neuen Ergebnisse vom zweiten Gerät"
+   }
+  },
+  {
+   "name": "ckfest: nur der Server hat festgeschrieben → bleibt gesetzt",
+   "server": {
+    "ckfest": true
+   },
+   "geraet": {
+    "ck_1": {
+     "an": true
+    }
+   },
+   "erwartet": {
+    "felder": {
+     "ckfest": true,
+     "ck_1": {
+      "an": true
+     }
+    },
+    "fehlt": [],
+    "konflikte": [],
+    "zusammenfassung": "keine neuen Ergebnisse vom zweiten Gerät"
+   }
+  },
+  {
+   "name": "ckfest: nur das Gerät hat festgeschrieben → gesetzt",
+   "server": {},
+   "geraet": {
+    "ckfest": true
+   },
+   "erwartet": {
+    "felder": {
+     "ckfest": true
+    },
+    "fehlt": [],
+    "konflikte": [],
+    "zusammenfassung": "keine neuen Ergebnisse vom zweiten Gerät"
+   }
   }
  ]
 }

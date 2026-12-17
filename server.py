@@ -850,7 +850,7 @@ def protokoll_neu_erzeugt(alt, felder, fv=None, basis=None):
     Protokoll aus einer älteren Fassung."""
     if fv is not None and int(fv.get("protokoll_neu", 0) or 0) > int(basis or 0):
         return False
-    return (bool(alt.get("protokoll_neu")) and isinstance(felder, dict) and set(felder) == {"protokoll", "protokoll_neu"}
+    return (bool(alt.get("protokoll_neu")) and not alt.get("storno") and isinstance(felder, dict) and set(felder) == {"protokoll", "protokoll_neu"}
             and felder["protokoll_neu"] is None and isinstance(felder["protokoll"], str) and bool(felder["protokoll"].strip()))
 
 
@@ -933,22 +933,39 @@ def maengel_doppelt_nachtragen(d, art, rid, p, wer):
         d.execute("UPDATE daten SET d=?, v=?, fv=?, von=?, zeit=? WHERE id=?", (json.dumps(m, ensure_ascii=False), seq, json.dumps(fv), wer, jetzt(), r["id"]))
 
 
+def unterschrift_als_konflikt(d, art, rid, alt, felder):
+    """K1.2: Zweiter Abschluss ohne neue Ergebnisse, aber mit anderen Unterschriften/Personen → keine Revision, die Abweichung als Konflikt
+    „zweiter Abschluss“ (je Feld höchstens einmal mit demselben Wert)."""
+    for feld in ("unterschriften", "personen"):
+        v = felder.get(feld)
+        if v is None or v == alt.get(feld):
+            continue
+        verworfen = json.dumps(v, ensure_ascii=False)
+        if d.execute("SELECT 1 FROM konflikte WHERE datensatz=? AND feld=? AND verworfen=? AND von=?", (rid, feld, verworfen, ZUSAMMEN_VON)).fetchone():
+            continue
+        d.execute("INSERT INTO konflikte(datensatz,art,feld,verworfen,behalten,von,zeit) VALUES(?,?,?,?,?,?,?)",
+                  (rid, art, feld, verworfen, json.dumps(alt.get(feld), ensure_ascii=False), ZUSAMMEN_VON, jetzt()))
+
+
 def abschluss_als_revision(d, art, rid, alt, felder, ich, wer, roh=None):
     """Zweiten Abschluss als Revision rev_nr + 1 einarbeiten (Spec P4 „Ablauf am Server“). → (felder, vom_server, nr) bzw. (felder, set(), None),
     wenn die Zusammenführung nichts Neues ergibt (z. B. derselbe Abschluss noch einmal gesendet: dann nichts schreiben, kein 409).
     vom_server: nur die Felder, die R2 selbst zusammenführt (abweichende Werte legt sie selbst ab), dazu Revision, status, protokoll_neu; alle
     übrigen (bem, arbeiten, unterschriften, vo_* …) laufen durch den normalen Abgleich je Feld (Fix-Runde 1).
-    roh = die gesendeten Felder: Trägt die Techniker-Unterschrift eine Kennung, die der Datensatz schon kennt (aktuell oder in sig_frueher), ist es
-    die Wiederholung eines früheren Abschlusses (M6) – nichts Neues."""
+    roh = die gesendeten Felder: Trägt die Techniker-Unterschrift eine Kennung, die ein früherer, schon zusammengeführter Abschluss trug
+    (sig_frueher), ist es die Wiederholung dieses Abschlusses (M6) – nichts Neues. K1.2: die aktuellen Unterschriften zählen dafür nicht (ging die
+    Antwort auf eine Unterschrift verloren, würden sonst die Ergebnisse des erneut gesendeten Abschlusses still verworfen).
+    Ergeben sich keine neuen Ergebnisse, trägt der Abschluss aber eine andere Unterschrift, wird sie als Konflikt „zweiter Abschluss“ abgelegt."""
     u = (roh or felder).get("unterschriften")
     s = u.get("techniker") if isinstance(u, dict) else None
-    if isinstance(s, dict) and sig_kennung(s) and sig_kennung(s) in set(sig_zeiten(alt)) | set(sig_frueher(alt)):
+    if isinstance(s, dict) and sig_kennung(s) and sig_kennung(s) in set(sig_frueher(alt)):
         return {}, set(), None
     zus, konfl, kurz = R2.abschluesse_zusammenfuehren(alt, felder)
     ohne_pos = lambda x: {n: ({kk: vv for kk, vv in e.items() if kk != "pos"} if isinstance(e, dict) else e) for n, e in x.items()} if isinstance(x, dict) else x
     konfl = [c for c in konfl if ohne_pos(c[1]) != ohne_pos(c[2])]      # nur die Reihenfolge (pos, neu durchgezählt) verschieden: kein Konflikt
-    neu = {k for k, v in zus.items() if k not in R2.VOM_GERAET and alt.get(k) != v}
+    neu = {k for k, v in zus.items() if k not in R2.VOM_GERAET and k != "kette_vermerk" and alt.get(k) != v}
     if not neu and not konfl:
+        unterschrift_als_konflikt(d, art, rid, alt, roh or felder)
         return {}, set(), None
     t = {"Inbetriebnahme": "inbetriebnahme", "Inspektion": "inspektion"}.get(str(alt.get("art")), "wartung") if art == "pruefung" else \
         EINSATZ_TAET.get(str(alt.get("art")), "instandsetzung")

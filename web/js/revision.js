@@ -2,12 +2,12 @@
 // ändern, neu unterschreiben und abschließen. Die frühere Fassung bleibt erhalten (R01, R02 …). Der Server sichert die gültige Fassung selbst
 // (rev.basis) und vergibt die Nummern; ohne Verbindung arbeitet das Gerät mit seiner eigenen Sicherung weiter.
 import { A, UI, esc, de, dialog, frage, felder, lesen, toast, jetztIso, pad, uid } from './kern.js';
-import { S, hol, speichere, api, NACH_ABGLEICH } from './speicher.js';
+import { S, hol, speichere, api, liste, NACH_ABGLEICH, abschluesseLesen, abschluesseSchreiben } from './speicher.js';
 import * as F from './fach.js';
 import { sigHtml, hatSig, sigBinden } from './signatur.js';
 // Zweiter Abschluss wird Revision (P4.1): reine Regeln der Zusammenführung, gleich wie lib/revision2.py am Server
 export { abschluesseZusammenfuehren, MANGELSTATUS, KETTE_ZUSAMMEN, ZUSAMMEN_VON, ketteText, verworfenenWert, feldLesbar, uebernahmeHinweis } from './abschluss.js';
-import { sigKennung, sigZeiten, wertEingemischt } from './abschluss.js';
+import { sigKennung, sigZeiten, wertEingemischt, zusammenMeldung, zusammenText } from './abschluss.js';
 export { sigKennung, sigZeiten };
 
 export const REV_GRUENDE = ['Nachprüfung', 'Anpassung', 'Korrektur eines Eingabefehlers', 'Nachtrag fehlender Angaben', 'Änderung auf Wunsch des Betreibers', 'Sonstiges',
@@ -99,6 +99,20 @@ export async function protokollNeuErzeugen(art, x) {
     console.warn('Protokoll neu erzeugen fehlgeschlagen:', e);
   }
 }
+/** K1.3: nach jedem Abgleich – (1) Protokolle mit protokoll_neu gleich neu erzeugen (nicht erst beim Öffnen der Ansicht);
+ *  (2) Hinweis „… als Revision R0n zusammengeführt“, wenn der Server einen hier gesendeten Abschluss erst später zusammengeführt hat
+ *  (gekoppeltes Gerät, Abgleichsdatei). Einträge älter als 14 Tage verfallen. */
+export async function abschlussNachAbgleich() {
+  for (const art of ['pruefung', 'einsatz']) for (const x of liste(art, y => y.protokoll_neu && y.status === 'abgeschlossen')) await protokollNeuErzeugen(art, x);
+  const o = abschluesseLesen(); let geaendert = false;
+  for (const [id, m] of Object.entries(o)) {
+    const x = hol(id), nr = zusammenMeldung(m, x, S.benutzer?.name);
+    if (nr) toast(zusammenText(m.art, nr));
+    if (nr || !x || Date.now() - (+m.zeit || 0) > 14 * 864e5) { delete o[id]; geaendert = true; }
+  }
+  if (geaendert) abschluesseSchreiben(o);
+}
+NACH_ABGLEICH.push(abschlussNachAbgleich);
 A.revVerwerfen = async el => {
   const art = el.dataset.art, x = hol(el.dataset.id); if (!inRev(x)) return;
   if (!await frage('Bearbeitung verwerfen', `Alle Änderungen seit dem ${de(x.rev.seit)} gehen verloren; es gilt wieder die Fassung ${revName(revNr(x) - 1)}.`, 'Verwerfen')) return;
