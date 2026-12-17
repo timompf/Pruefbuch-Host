@@ -993,3 +993,6 @@ dialog.anleitungpopup .wikitext{overflow-wrap:anywhere}dialog.anleitungpopup .wi
 tr.zeilenklick,[data-zeilenklick]{cursor:pointer}tr.zeilenklick:focus-visible,[data-zeilenklick]:focus-visible{outline:2px solid var(--akzent);outline-offset:-2px}
 #ib-zentrale .zb-zeile{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1.5fr) 4.5rem auto;gap:6px;margin:4px 0}#ib-zentrale .feldhinweis{color:var(--rot,#b00);min-height:1.2em;margin:4px 0}
 #haupt{overflow-anchor:none}   /* Lastenheft 16.12. (1.1): beim Neuzeichnen stellt das Programm die Lage selbst wieder her – der Ausgleich des Browsers verschob sonst die Seite */
+/* Lastenheft 16.12.2026 (1.0b): Phasen in der Auftragsliste aufklappbar – schmal halten, Einträge brechen um (Tabelle bleibt im Fenster) */
+.k-auftrag .au-phasen-zeile { max-width: 13em; }
+.k-auftrag .au-phasen-zeile li { white-space: normal; overflow-wrap: anywhere; font-size: .9em; }
