@@ -86,7 +86,8 @@ export function freigeben(v, teilnehmer, idGen) {
   return (v || []).map(g => {
     const ts = g.mitglieder.map(k => nach.get(k)).filter(Boolean);
     const da = g.mitglieder.filter(k => nach.has(k));   // tnk: Schlüssel der Teilnehmer – ein wiederholter Import schlägt sie nicht erneut vor (E6)
-    return { id: idGen ? idGen(g, da) : g.id, gruppe: g.gruppe, art: g.art, anz: ts.length, orte: ts.map(t => s(t.ort) || s(t.adresse)).join('\n'), tnk: da.join('\n') };
+    return { id: idGen ? idGen(g, da) : g.id, gruppe: g.gruppe, art: g.art, anz: ts.length, orte: ts.map(t => s(t.ort) || s(t.adresse)).join('\n'), tnk: da.join('\n'),
+      ...(g.art === 'ÜE-Meldung' && s(g.ue) ? { ue: s(g.ue), meldungen: [g.gruppe] } : {}) };   // 3.4 B4: Zuordnung zur ÜE per Auswahl
   });
 }
 

@@ -438,7 +438,7 @@ A.steuerWeg = async el => { const a = hol(AID), L = [...(a.steuer || [])], s = L
 // P2.4 (Spec P2): Steuergruppen-Vorschlag aus dem Melder-Import (a.sgv) – dieselbe Karte wie in der IBN (sgkarte.js). Die Anlage ist hier nicht gesperrt:
 // „Übernehmen“ schreibt a.steuer direkt (nur mit Schreibrecht) – ergänzte Gruppen nach Id (zuordnenAnwenden), neue mit steuerId angehängt, nicht genannte unverändert;
 // „ignorieren“ merkt die Teilnehmer in a.sgi. listenBasis (Zusammenführung je Id) setzt speicher.js.
-const sgZiel = a => ({ art: 'anlage', id: a.id || AID, vorhandene: x => x.steuer || [], uebernehmen: sgUebernehmen });
+const sgZiel = a => ({ art: 'anlage', id: a.id || AID, vorhandene: x => x.steuer || [], uebernehmen: sgUebernehmen, ueGeraete: x => (x.geraeteliste || []).filter(istUeGeraet) });
 function sgUebernehmen(a) {
   if (!technikEd(a)) { toast(F.darf(1) ? 'Steuergruppen ändert man über einen Vorgang (✎ Ändern).' : 'Keine Berechtigung, Steuergruppen zu ändern.', 'fehler'); return; }
   const v = a.sgv; if (!v?.gruppen?.length) return;
