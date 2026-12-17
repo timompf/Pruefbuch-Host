@@ -583,8 +583,8 @@ function uebernahme(c) {
     <p><button class="b" data-a="ubServicebuch">Export wählen …</button></p><div id="ubsinfo"></div>
     <h2>Datenbank des Service Assistant</h2><p>Die verschlüsselte Datei <b>bma.enc</b> aus dem Programmordner des Service Assistant wählen und das Datenbank-Passwort eingeben. Übernommen werden Kunden, Objekte/Anlagen mit Meldegruppen, Ansteuerungen, Akkus,
     Steuermatrix, Bereichen und QR-Kennung (alte Anlagenschilder funktionieren weiter), Mängel, Aufträge, Termine, Prüfungen und Vorgänge (als kurze Protokolle) sowie abgelegte Dokumente. Das Entschlüsseln dauert je MB einige Sekunden.</p>
-    <div class="raster"><label class="feld"><span>Datei bma.enc</span><input type="file" id="sa-datei" accept=".enc"></label><label class="feld"><span>Datenbank-Passwort</span><input type="password" id="sa-pw" autocomplete="off"></label></div>
-    <p><button class="b primaer" data-a="saProbe">Prüfen</button></p><div id="sainfo"></div>`;
+    <div class="raster"><label class="feld"><span>Datei bma.enc</span><input type="file" id="sa-datei" accept=".enc" data-c="saDatei">${SA.datei ? `<small class="mut" id="sa-gewaehlt">gewählt: ${esc(SA.datei.name)}</small>` : ''}</label><label class="feld"><span>Datenbank-Passwort</span><input type="password" id="sa-pw" autocomplete="off" data-i="saPw" value="${esc(SA.pw)}"></label></div>
+    <p><button class="b primaer" data-a="saProbe">Prüfen</button></p><div id="sainfo">${SA.info}</div>`;
 }
 A.ubDatei = async () => {
   const f = await dateiWahl('.json,application/json'); if (!f) return;
@@ -621,16 +621,28 @@ A.gtDateiAus = async () => { const x = await SP.abgleichsdatei(); if (!x.aenderu
 A.gtDateiEin = async () => { const f = await dateiWahl('.json'); if (!f) return; try { let x; try { x = JSON.parse(await f.text()); } catch { throw new Error('Die Datei ist keine Abgleichsdatei des BMA Servicebuchs.'); } if (!await frage('Abgleichsdatei einlesen', `${x.aenderungen?.length || 0} Änderungen und ${x.dateien?.length || 0} Dateien von ${x.von || '?'} (${de(String(x.erstellt || '').slice(0, 10))}) übernehmen? Es gelten deine Rechte.`, 'Einlesen')) return; const r = await api('abgleichsdatei', { methode: 'POST', daten: x }); toast(`${r.uebernommen} Änderungen und ${r.dateien} Dateien übernommen${r.fehler.length ? `, ${r.fehler.length} abgelehnt (z. B. ${r.fehler[0].fehler})` : ''}.`); SP.abgleich(); } catch (e) { toast(e instanceof SyntaxError ? 'Die Datei ist keine Abgleichsdatei.' : e.message, 'fehler'); } };
 A.gtSperre = el => { try { localStorage.setItem('servicebuch-sperre', el.value); toast(+el.value ? 'Automatisches Abmelden eingeschaltet.' : 'Automatisches Abmelden ausgeschaltet.'); } catch (e) { toast('Dieser Browser erlaubt keine Einstellung auf dem Gerät.', 'fehler'); } };
 const b64 = async f => { const u = new Uint8Array(await f.arrayBuffer()); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(s); };
+/** Übernahme aus dem Service Assistant: Datei, Passwort und Ergebnis stehen hier, nicht nur im Formular – ein Abgleich zeichnet die Seite neu
+ *  und leert dabei das Dateifeld (CI 17.12.2026). Nur im Speicher dieser Sitzung. */
+const SA = { datei: null, pw: '', info: '', daten: null };
+const N_SA = { kunde: 'Kunden', objekt: 'Objekte', anlage: 'Anlagen', mangel: 'Mängel', auftrag: 'Aufträge', termin: 'Termine', pruefung: 'Prüfungen', einsatz: 'Vorgänge', dateien: 'Dokumente' };
+const saInfo = (html, anhaengen = false) => { SA.info = anhaengen ? SA.info + html : html; const el = $('#sainfo'); if (el) el.innerHTML = SA.info; };
+A.saDatei = el => { SA.datei = el.files[0] || null; SA.info = ''; SA.daten = null; const g = $('#sa-gewaehlt'); if (g) g.remove(); };
+A.saPw = el => { SA.pw = el.value; };
 A.saProbe = async () => {
-  const f = $('#sa-datei').files[0], pw = $('#sa-pw').value, info = $('#sainfo');
+  const f = SA.datei || $('#sa-datei')?.files[0], pw = SA.pw || $('#sa-pw')?.value;
   if (!f || !pw) { toast('Bitte Datei und Passwort angeben.', 'fehler'); return; }
-  info.innerHTML = '<p class="mut">Entschlüssele und prüfe …</p>';
+  saInfo('<p class="mut">Entschlüssele und prüfe …</p>'); SA.daten = null;
   try {
     const daten = { datei: await b64(f), passwort: pw }, r = await api('import/serviceassistant?probe=1', { methode: 'POST', daten }), b = r.bericht;
-    const N = { kunde: 'Kunden', objekt: 'Objekte', anlage: 'Anlagen', mangel: 'Mängel', auftrag: 'Aufträge', termin: 'Termine', pruefung: 'Prüfungen', einsatz: 'Vorgänge', dateien: 'Dokumente' };
-    info.innerHTML = `<div class="karte"><h3>Probe: ${esc(f.name)}</h3><ul>${Object.entries(b.anzahl).map(([k, v]) => `<li>${v} ${esc(N[k] || k)}</li>`).join('')}</ul>${b.hinweise.map(h => `<p class="hinweis">${esc(h)}</p>`).join('')}<button class="b primaer" id="sajetzt">Jetzt übernehmen</button></div>`;
-    $('#sajetzt').onclick = async () => { try { $('#sajetzt').disabled = true; info.insertAdjacentHTML('beforeend', '<p class="mut">Übernehme …</p>'); const x = await api('import/serviceassistant', { methode: 'POST', daten }); const erg = `Übernommen: ${Object.entries(x.bericht.anzahl).map(([k, v]) => `${v} ${N[k] || k}`).join(', ')}.`; info.innerHTML = `<p class="ok">${esc(erg)}</p>`; toast(erg); /* Meldung auch als Hinweis: der Abgleich zeichnet die Seite neu */ SP.abgleich(true); } catch (e) { info.insertAdjacentHTML('beforeend', `<p class="fehler">${esc(e.message)}</p>`); } };
-  } catch (e) { info.innerHTML = `<p class="fehler">${esc(e.message)}</p>`; }
+    SA.daten = daten;
+    saInfo(`<div class="karte"><h3>Probe: ${esc(f.name)}</h3><ul>${Object.entries(b.anzahl).map(([k, v]) => `<li>${v} ${esc(N_SA[k] || k)}</li>`).join('')}</ul>${b.hinweise.map(h => `<p class="hinweis">${esc(h)}</p>`).join('')}<button class="b primaer" id="sajetzt" data-a="saJetzt">Jetzt übernehmen</button></div>`);
+  } catch (e) { saInfo(`<p class="fehler">${esc(e.message)}</p>`); }
+};
+A.saJetzt = async el => {
+  if (!SA.daten) return;
+  try { el.disabled = true; saInfo('<p class="mut">Übernehme …</p>', true); const x = await api('import/serviceassistant', { methode: 'POST', daten: SA.daten }); const erg = `Übernommen: ${Object.entries(x.bericht.anzahl).map(([k, v]) => `${v} ${N_SA[k] || k}`).join(', ')}.`;
+    SA.daten = null; saInfo(`<p class="ok">${esc(erg)}</p>`); toast(erg); SP.abgleich(true); }
+  catch (e) { saInfo(`<p class="fehler">${esc(e.message)}</p>`, true); }
 };
 /** Bausteine der gerätebezogenen Einstellungen; seit 1.5.4 auf die Reiter Mein Konto, Darstellung, Meine Geräte und Abgleich verteilt */
 async function geraetTeile() {

@@ -440,4 +440,4 @@ A.plAblegen = async el => { const id = el.dataset.plan;
   if (!await frage('Unter Dokumente ablegen', 'Abgelegt wird, was gerade zu sehen ist (Seite, Ebenen, Filter, Beschriftung, Abdunkelung): als PDF unter Dokumente › Dateien (Kategorie „Plan“) und als Planstand mit Revisionsnummer.', 'Ablegen')) return;
   try { const r = await planAblegen(id); toast(r.meldung, r.pdf ? 'ok' : 'warn'); } catch (e) { toast(e.message, 'fehler'); } UI.neuZeichnen(); };
 /** Abgelegte Planstände einer Anlage (gesperrte Kopien), neueste zuerst */
-export const planstaendeVon = aid => { const ob = hol(aid)?.objekt; return liste('plan', p => (p.anlage === aid || (ob && p.objekt === ob)) && p.kopieVon).sort((a, b) => String(b.zeit).localeCompare(String(a.zeit))); };
+export const planstaendeVon = aid => { const ob = hol(aid)?.objekt; return liste('plan', p => (p.anlage === aid || (ob && p.objekt === ob)) && p.kopieVon).sort(P.planstandFolge); };
