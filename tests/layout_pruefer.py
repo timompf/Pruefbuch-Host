@@ -145,6 +145,20 @@ def zustandswechsel(pg, zeile_selektor, aktion, warten=350):
     return ["%s: (%d, %d) → (%d, %d)" % (k, x, y, nach[k][0], nach[k][1]) for k, (x, y) in vor.items() if k in nach and (abs(nach[k][0] - x) > 1 or abs(nach[k][1] - y) > 1)]
 
 
+SPRUNG_JS = """() => ({ y: Math.round(scrollY), auf: [...document.querySelectorAll('#haupt details[open]')].filter(d => d.checkVisibility()).map(d => d.id || d.dataset.auf || (d.querySelector(':scope > summary')?.textContent || '').trim()).sort() })"""
+
+
+def springen(pg, vorbereiten, aktion, warten=600):
+    """Lastenheft 16.12.2026 (1.1, kein Springen): vorbereiten() rollt bzw. klappt auf, aktion() zeichnet neu. Danach muss die Rollposition
+    des Fensters ± 2 px gleich sein und jeder vorher offene Abschnitt (<details>) offen bleiben → Liste von Befunden."""
+    vorbereiten(); pg.wait_for_timeout(250); vor = pg.evaluate(SPRUNG_JS)
+    if vor["y"] < 50:
+        return ["Seite ließ sich nicht rollen (y=%d) – Prüfung ohne Aussage" % vor["y"]]
+    aktion(); pg.wait_for_timeout(warten); nach = pg.evaluate(SPRUNG_JS)
+    F = [] if abs(nach["y"] - vor["y"]) <= 2 else ["Fenster springt: %d → %d" % (vor["y"], nach["y"])]
+    return F + ["zugeklappt: " + k for k in vor["auf"] if k not in nach["auf"]]
+
+
 # Doppelte Schaltflächen (P1.12, Liste 13.12.2026): derselbe Knopf (gleiche Beschriftung, gleiche data-*-Werte) darf in einer Ansicht
 # bzw. im obersten Dialog nicht zweimal sichtbar sein. Ausnahmen: Beschriftungen, die je Zeile wiederkehren dürfen.
 AUSNAHMEN = {"▲", "▼", "×", "✎"}
