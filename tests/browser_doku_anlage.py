@@ -4,7 +4,7 @@ Aufruf: python tests/browser_doku_anlage.py [liste|doku|ringe]"""
 import sys, os
 from playwright.sync_api import sync_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from ibn_helfer import Lauf, aufbauen, browser, hol, liste, speichere, warte, ok, ibn_starten
+from ibn_helfer import Lauf, aufbauen, browser, hol, liste, speichere, warte, ok, ibn_starten, technik_frei
 
 L = Lauf("Dokumentation an der Anlage")
 TEIL = sys.argv[1] if len(sys.argv) > 1 else "alle"
@@ -16,6 +16,7 @@ docs = lambda pg: [d for d in liste(pg, "dokument") if d.get("anlage") == "a1"]
 try:
     with sync_playwright() as p:
         b, pg = browser(U, p, breite=1280)
+        technik_frei(pg, "a1")   # Lastenheft 16.12.2026 (1.0): Dialoge der Anlagentechnik ohne Vorgang prüfen (Administrator)
         if TEIL in ("alle", "doku"):
             # ohne jeden Vorgang: Anlage › Übersicht und Anlage › Dokumente
             pg.goto(U.host + "/#/anlage/a1"); pg.wait_for_selector('[data-a="dokErstellen"]')

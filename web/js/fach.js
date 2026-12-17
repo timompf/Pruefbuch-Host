@@ -285,6 +285,20 @@ export function stunden(n) {
   const kap = ah * Math.floor(anz / (ub / 12)), h = (kap / faktor(n) - ia * 0.5 / 1000) / (ir / 1000);
   return ir > 0 && isFinite(h) ? Math.max(0, h) : null;
 }
+/** Lastenheft 16.12.2026 (A2): Überbrückungszeit mit Kennzeichnung. Fehlt der Alarmstrom, ist sie nicht berechenbar – außer auf Wunsch
+ *  (Netzteil-Feld richtwert) mit Alarmstrom = 2 × Ruhestrom als Richtwert (so im Service Assistant). → { h: Stunden|null, richtwert, grund? } */
+export function ueberbrueckung(n) {
+  const ia = String(n?.ia ?? '').trim();
+  if (ia !== '' && isFinite(zahl(ia))) return { h: stunden(n), richtwert: false };
+  if (n?.richtwert) { const ir = zahl(n.ir); return { h: ir > 0 ? stunden({ ...n, ia: String(2 * ir) }) : null, richtwert: true }; }
+  return { h: null, richtwert: false, grund: 'alarmstrom fehlt' };
+}
+/** Überbrückungszeit als Text: „46,0 h“, „46,0 h – Richtwert (Alarmstrom = 2 × Ruhestrom)“ oder „nicht berechenbar – Alarmstrom fehlt“ */
+export function ueberbrueckungText(n) {
+  const u = ueberbrueckung(n); if (u.grund) return 'nicht berechenbar – Alarmstrom fehlt';
+  if (u.h === null) return 'nicht berechenbar (Akku und Ruhestrom nötig)';
+  return u.h.toFixed(1).replace('.', ',') + ' h' + (u.richtwert ? ' – Richtwert (Alarmstrom = 2 × Ruhestrom)' : '');
+}
 export function tauschAm(einbau) { return plusJahre(einbau, +(hol('vorgaben')?.akkuJahre) || 4); }
 /** Hinweise zu Messwerten – Grenzen wie im BMA Prüfbuch (die Akkus haben 12 V; bei 24 V zwei in Reihe) */
 export function messHinweise(n) {
@@ -294,7 +308,7 @@ export function messHinweise(n) {
   if (ua !== null && (ua < 11 * f || ua > 14.4 * f)) h.push(`Akkuspannung ${n.ua} V ist ungewöhnlich (üblich etwa ${k1(11 * f)} bis ${k1(14.4 * f)} V)`);
   if (t !== null && (t < 0 || t > 40)) h.push(`Temperatur ${n.temp} °C ist ungewöhnlich`);
   if (ir !== null && ia !== null && ia < ir) h.push('Alarmstrom ist kleiner als Ruhestrom');
-  const st = stunden(n); if (st !== null && zahl(n.din) && st < zahl(n.din)) h.push(`Überbrückungszeit ${k1(st)} h unter gefordert ${n.din} h`);
+  const ub = ueberbrueckung(n), st = ub.h; if (st !== null && zahl(n.din) && st < zahl(n.din)) h.push(`Überbrückungszeit ${k1(st)} h unter gefordert ${n.din} h${ub.richtwert ? ' (Richtwert: Alarmstrom = 2 × Ruhestrom)' : ''}`);
   if (akkuFaellig(n, heute())) h.push(`Akkutausch fällig seit ${tauschAm(n.einbau).split('-').reverse().join('.')} (${+(hol('vorgaben')?.akkuJahre) || 4} Jahre)`);
   return h;
 }
@@ -400,8 +414,10 @@ export function jahresStand(aid, j, ohne) {
 }
 /** Prüfungsarten, die keine Wartung des Quartals nachweisen (zählen aber im Jahresstand der Melder) */
 /** Prüfungen mit dem Arbeitsplatz der Inbetriebnahme (Route #/ibn, Protokoll ibnHtml) */
-export const ibnArt = art => art === 'Inbetriebnahme' || art === 'Meldertausch';
-export const KEINE_WARTUNG = new Set(['Inbetriebnahme', 'Meldertausch']);
+/** Vorgänge mit der Mechanik der IBN (Entwurf el_*, Übernahme beim Abschluss). Lastenheft 16.12.2026 (1.0): auch die Anlagenänderung */
+export const AENDERUNG = 'Anlagenänderung';
+export const ibnArt = art => art === 'Inbetriebnahme' || art === 'Meldertausch' || art === AENDERUNG;
+export const KEINE_WARTUNG = new Set(['Inbetriebnahme', 'Meldertausch', AENDERUNG]);
 export function quartalStatus(a, j, q) {
   const soll = (a.soll || [true, true, true, true])[q - 1];
   const fertig = pruefungenVon(a.id).find(p => gueltig(p) && +p.jahr === +j && +p.quartal === q && !KEINE_WARTUNG.has(p.art))
@@ -477,6 +493,8 @@ export const techniker = () => technikerListe().map(t => t.name);
 export const NICHTS = /^(-+|–|nein|nichts|keine?( neuen?)?( mängel)?|ohne befund|o\.?\s?b\.?|i\.?\s?o\.?|ok|in ordnung|entfällt)[\s.!]*$/i;
 
 // Aufträge: offen, solange der letzte Stand der Liste (Abgeschlossen) nicht erreicht und der Auftrag nicht archiviert ist
+/** Lastenheft 16.12.2026 (1.0a): Kennung des echten Auftrags eines Vorgangs; ein interner Auftrag zählt wie „ohne Auftrag“ (Quellen sind dann die Vorgänge der Anlage) */
+export const echterAuftrag = v => { const au = v?.auftrag && hol(v.auftrag); return au && !au.intern ? au.id : ''; };
 export const auftragFertig = x => x.archiv || x.status === listen().auftragstatus.at(-1) || klein(x.status) === 'abgeschlossen';
 /** offene echte Aufträge; interne Aufträge (zu Einsätzen ohne Auftrag) zählen hier nicht */
 export const offeneAuftraege = aid => liste('auftrag', x => (!aid || auftragHat(x, aid)) && !x.intern && !auftragFertig(x));

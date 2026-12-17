@@ -3,13 +3,14 @@
 // Jeder Einsatz hängt an einem Auftrag; ohne Auftrag entsteht ein interner Auftrag (IA + Jahr + Kalenderwoche + laufende Nummer).
 // Folgeschritte (Unterweisung, Abnahme, Übergabe) werden im selben Auftrag angelegt, nicht als neuer Auftrag.
 import { A, UI, $, $$, esc, de, heute, jetztIso, uid, dialog, frage, felder, lesen, pflicht, toast, sortDe } from './kern.js';
+import { internNummer } from './vorgangauftrag.js';
 import { S, hol, liste, speichere, loesche } from './speicher.js';
 import * as F from './fach.js';
 import { sigHtml, hatSig, sigBinden, ohneUnterschrift } from './signatur.js';
 import { einsatzHtml, drucken } from './protokoll.js';
 import * as CL from './checklisten.js';
 import { inRev, revZeile, revKnopf, revFassungen, revSigFehlt, revAbschlussFelder, sigAlt, revMarke, protokollNeuHinweis, protokollSperre, protokollGesperrt, protokollNeuErzeugen } from './revision.js';
-import { voKnopf, startenBeimAnlegen, vorgangBeenden } from './vorortui.js';
+import { voKnopf, startenBeimAnlegen, vorgangBeenden, internerAuftragFertig } from './vorortui.js';
 
 export const EARTEN = { instandsetzung: 'Instandsetzung', stoerung: 'Störungseinsatz', errichtung: 'Errichtung / Montage', abnahme: 'Abnahme (Sachverständiger)', uebergabe: 'Übergabe an den Betreiber', unterweisung: 'Unterweisung', sv: 'Begleitung Sachverständigenprüfung' };
 /** Schritte, die nach einer Errichtung im selben Auftrag folgen */
@@ -19,21 +20,9 @@ export const UEBERGABE = ['Unterweisung des Betreibers durchgeführt', 'Betriebs
 const AF_ART = ['Ring / Primärleitung', 'Ansteuerung', 'Meldergruppe', 'Sonstiges'];
 let EID = '';
 
-// ---------- interne Aufträge
-const geraetNr = () => { let k = ''; try { k = localStorage.getItem('servicebuch-geraet') || ''; if (!k) { k = Math.random().toString(36).slice(2, 10); localStorage.setItem('servicebuch-geraet', k); } } catch (e) { k = 'x'; } let h = 0; for (const c of k) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h % 9 + 1; };
-/** ISO-Kalenderwoche: [Jahr der Woche, Woche] */
-export function isoWoche(datum) {
-  const d = new Date(datum + 'T12:00:00'); d.setDate(d.getDate() + 3 - (d.getDay() + 6) % 7);
-  const j = d.getFullYear(), e = new Date(j, 0, 4, 12); e.setDate(e.getDate() + 3 - (e.getDay() + 6) % 7);
-  return [j, 1 + Math.round((d - e) / 604800000)];
-}
-/** nächste interne Auftragsnummer dieses Geräts: IA + JJ + KW + nnnn. Jedes Gerät zählt in einem eigenen Tausenderblock, damit auch ohne
- *  Verbindung nichts doppelt entsteht; trifft doch eine Nummer zweimal ein, vergibt der Server die nächste freie (0001–0999). */
-export function internNummer(datum = heute(), block = geraetNr()) {
-  const [j, w] = isoWoche(datum), vor = `IA${String(j).slice(2)}${String(w).padStart(2, '0')}`, basis = block * 1000;
-  const n = liste('auftrag', x => String(x.nummer || '').startsWith(vor)).map(x => +String(x.nummer).slice(6)).filter(z => z > basis && z < basis + 1000);
-  return vor + String(Math.max(basis, ...n) + 1).padStart(4, '0');
-}
+// ---------- interne Aufträge (Logik in internauftrag.js, Anlegen in vorgangauftrag.js)
+export { isoWoche } from './internauftrag.js';
+export { internNummer } from './vorgangauftrag.js';
 export const auftragText = au => au ? `${au.nummer || ''}${au.intern ? ' (intern)' : ''}` : '';
 
 /** neuer Einsatz an einer Anlage. vor = {art, titel, auftrag (Kennung), techniker, folgeVon}: z. B. aus einem Auftrag oder als Folgeschritt */
@@ -200,7 +189,7 @@ A.esAbschluss = async () => {
   if (inRev(e)) { const U = { ...(e.unterschriften || {}) }; for (const r of Object.keys(U)) if (sigAlt(e, U[r])) delete U[r]; ende.unterschriften = U; ende.personen = (e.personen || []).map(p => sigAlt(e, p) ? ohneUnterschrift(p) : p); }
   speichere('einsatz', EID, { ...ende, protokoll: einsatzHtml({ ...e, ...ende }) }); vorgangBeenden('einsatz', EID);   // eigenständig: Vor-Ort-Eintrag schließen
   const au = e.auftrag && hol(e.auftrag);       // interner Auftrag: erledigt, wenn alle seine Einsätze abgeschlossen sind
-  if (au?.intern && !F.auftragFertig(au) && !liste('einsatz', x => x.auftrag === au.id && x.id !== e.id && x.status !== 'abgeschlossen').length) { const st = F.listen().auftragstatus.at(-1); speichere('auftrag', au.id, { status: st, verlauf: [...(au.verlauf || []), { stand: st, zeit: jetztIso(), von: S.benutzer.name }] }); vorgangBeenden('auftrag', au.id); }
+  internerAuftragFertig(e.id);   // letzter Vorgang des internen Auftrags: Auftrag fertig, Zeiten vor Ort beendet (vorortui.js)
   let nw = 0; if (e.auftrag && !inRev(e)) nw = (await import('./auftragsbuch.js')).nachweiseAusBericht(e.auftrag, { anlage: e.anlage, tage: [], nr: e.id });   // 1.9.0: Buchungen dieser Phase nachgewiesen
   toast('Einsatz abgeschlossen.' + (nw ? ` ${nw === 1 ? '1 Buchung' : nw + ' Buchungen'} als nachgewiesen markiert.` : '')); UI.neuZeichnen();
 };

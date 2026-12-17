@@ -4,7 +4,7 @@ Aufruf: python tests/browser_melderpruefung.py [wartung|gruppe|filter|ibn|entwur
 import sys, os, re
 from playwright.sync_api import sync_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from ibn_helfer import Lauf, aufbauen, browser, hol, liste, speichere, warte, ok, ibn_starten, expect
+from ibn_helfer import Lauf, aufbauen, browser, hol, liste, speichere, warte, ok, ibn_starten, expect, technik_frei
 
 L = Lauf("Melderprüfung")
 TEIL = sys.argv[1] if len(sys.argv) > 1 else "alle"
@@ -25,6 +25,7 @@ sichtbar = lambda pg: pg.locator(".melder-matrix .mz[data-k]").evaluate_all("L =
 try:
     with sync_playwright() as p:
         b, pg = browser(U, p, breite=1280)
+        technik_frei(pg, "a1")   # Lastenheft 16.12.2026 (1.0): Dialoge der Anlagentechnik ohne Vorgang prüfen (Administrator)
         if TEIL in ("alle", "wartung"):
             pg.goto(U.host + "/#/pruefung/pw/melder"); pg.wait_for_selector("#pr-matrix .mz")
             L.pruefe(pg.locator('input[name="mkm"]').count() == 0 and "Klick setzt" not in pg.inner_text("#haupt") and "geprüft → Mangel → nicht möglich → offen" in pg.inner_text("#mx-hinweis"), "keine Vorauswahl „Klick setzt“ mehr; Hinweis auf Klickfolge und Menü")

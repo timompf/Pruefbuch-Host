@@ -9,6 +9,13 @@ URL = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8094"
 BSP = os.path.join(os.path.dirname(os.path.abspath(__file__)), "beispieldaten")
 fehler = []
 def ok(pg): pg.locator("dialog[open] button[value=ok]").last.click()
+def frei(pg, aid=None):
+    """Lastenheft 16.12.2026 (1.0): Anlagentechnik nur über einen Vorgang – Test als Administrator mit „ohne Vorgang ändern“ (aid: sonst die Anlage der Adresse)"""
+    pg.evaluate("async aid => { aid = aid || location.hash.split('/')[2]; (await import('./js/anlage.js')).ohneVorgangFreigeben(aid); (await import('./js/kern.js')).UI.neuZeichnen(); }", aid)
+def abschluss_oeffnen(pg):
+    """Abschluss der laufenden Wartung: seit dem Lastenheft 16.12.2026 (1.0a) hängt sie an einem internen Auftrag, „Abschluss“ ist ein Abschnitt der Phase"""
+    pg.wait_for_function("() => location.hash.includes('/phase-')")
+    pg.evaluate("() => { location.hash = location.hash.replace(/(phase-[^/]+).*$/, '$1/abschluss'); }"); pg.wait_for_selector("#ab-zustand")
 
 def api(pfad, daten=None, token=None):
     r = urllib.request.Request(URL + "/api/" + pfad, data=json.dumps(daten).encode() if daten is not None else None, method="POST" if daten is not None else "GET")
@@ -104,7 +111,7 @@ with sync_playwright() as p:
     expect(pg.locator(".kachel", has_text="offene Aufträge")).to_contain_text("1")
 
     # Primärleitungen, Melderalter, Matrixfilter
-    pg.goto(URL + "/#/anlage/a1/technik")
+    pg.goto(URL + "/#/anlage/a1/technik"); frei(pg, "a1")
     # seit 13.12.2026: Gruppen wählen (MG von – bis), dann Sammelaktion – keine Textzeilen „Ring 1 = 1-12“ mehr
     pg.fill("#mg-von", "99"); pg.click('[data-a="mgBereich"]'); expect(pg.locator(".toast", has_text="gibt es keine Meldegruppe")).to_have_count(1)
     pg.fill("#mg-von", "1"); pg.fill("#mg-bis", "2"); pg.click('[data-a="mgBereich"]'); pg.click('#mg-auswahl [data-w="ring"]')
@@ -134,7 +141,7 @@ with sync_playwright() as p:
     expect(pg.locator(".vergleich", has_text="Referenz Inbetriebnahme").first).to_be_visible()
     pg.locator('[id="nt-nref-ir"]').fill("150"); pg.locator('[id="nt-nref-ir"]').blur(); time.sleep(0.5)
     expect(pg.locator(".vergleich b.rot", has_text="weicht um 50 %")).to_be_visible()
-    pg.click(".seitenmenue >> text=Abschluss")
+    abschluss_oeffnen(pg)
     pg.locator("#ab-zustand").select_option("Eingeschränkt funktionsfähig"); time.sleep(0.3)
     pg.click("text=Prüfung abschließen"); ok(pg)
     fr = pg.frame_locator("iframe.protokoll")

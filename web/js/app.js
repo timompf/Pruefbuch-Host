@@ -1,5 +1,5 @@
 // BMA Servicebuch – Start, Anmeldung, Navigation, Übersicht (Wartungsverzeichnis), Kunden/Objekte/Anlagen, Termine, Vorgänge (Aufträge und Einsätze)
-import { A, UI, $, $$, esc, de, heute, fristRest, dialog, frage, felder, lesen, pflicht, toast, klein, sortDe, jahrVon, quartalVon, mehrzahl, btListe, btAuswahl, btGewaehlt } from './kern.js';
+import { A, UI, $, $$, esc, de, heute, fristRest, dialog, frage, felder, lesen, pflicht, toast, klein, sortDe, jahrVon, quartalVon, mehrzahl, btListe, btAuswahl, btGewaehlt, zustandSichern, zustandHerstellen } from './kern.js';
 import * as SP from './speicher.js';
 import { chipZustand, chipEingang } from './chipstand.js';
 import { herkunftLesen } from './rahmen.js';
@@ -32,7 +32,7 @@ function rahmenFuer(el, h, reiter) {
   return c;
 }
 import './matrixmenue.js';
-import './bedienung.js';
+import { zeilenKlickErlaubt } from './bedienung.js';
 import { dokumentAnsicht } from './dokumenteditor.js';
 import { einsatzAnsicht, einsaetzeTabelle, einsatzNeu } from './einsatz.js';
 import { einstellungenAnsicht } from './einstellungen.js';
@@ -71,8 +71,22 @@ async function boot() {
 }
 function klick(e) {
   const a = e.target.closest('[data-a]');
-  if (a && A[a.dataset.a]) { e.preventDefault(); A[a.dataset.a](a, e); }
+  if (a && A[a.dataset.a]) { e.preventDefault(); A[a.dataset.a](a, e); return; }
+  zeileOeffnen(e);
 }
+/** Lastenheft 16.12.2026 (1.3, Zeilenklick): Klick in eine Zeile öffnet sie wie ihr Knopf „Bearbeiten“ – außer auf eigenen Bedienelementen der Zeile.
+ *  Zeilen: [data-zeilenklick="<aktion>"] (Aktion mit den data-* der Zeile; data-zeile ist in der Importansicht schon die Zeilennummer) oder Tabellenzeilen mit genau einem Bearbeiten-Knopf (data-zeilenziel bzw. data-a „…Bearb“). */
+const zeilenZiel = tr => { const k = [...tr.querySelectorAll('button[data-zeilenziel], button[data-a$="Bearb"]')].filter(b => !b.disabled); return k.length === 1 ? k[0] : null; };
+function zeileOeffnen(e) {
+  const z = e.target.closest?.('[data-zeilenklick], #haupt table.liste > tbody > tr'); if (!z || e.target.closest('dialog') && !z.closest('dialog')) return false;
+  const pfad = []; let hatA = false; for (let x = e.target; x && x !== z; x = x.parentElement) { pfad.push(x.tagName); if (x.dataset?.a || x.dataset?.c) hatA = true; }
+  if (!zeilenKlickErlaubt(pfad, hatA) || getSelection?.()?.toString()) return false;   // markierter Text: kein Öffnen
+  if (z.dataset.zeilenklick && A[z.dataset.zeilenklick]) { A[z.dataset.zeilenklick](z, e); return true; }
+  const b = zeilenZiel(z); if (!b) return false; b.click(); return true;
+}
+/** Zeilen, die sich öffnen lassen, sind per Tab erreichbar (Enter öffnet) und zeigen die Hand */
+function zeilenMarkieren(el) { for (const tr of el.querySelectorAll('table.liste > tbody > tr')) if (!tr.hasAttribute('tabindex') && zeilenZiel(tr)) { tr.tabIndex = 0; tr.classList.add('zeilenklick'); } for (const z of el.querySelectorAll('[data-zeilenklick]:not([tabindex])')) z.tabIndex = 0; }
+document.addEventListener('keydown', e => { if (e.key !== 'Enter' || e.ctrlKey || e.altKey || e.metaKey) return; const z = e.target; if (z?.matches?.('[data-zeilenklick], tr.zeilenklick') && zeileOeffnen({ target: z, preventDefault() {} })) e.preventDefault(); });
 async function appStarten() {
   rahmen();
   zeigen();
@@ -346,7 +360,7 @@ function fokusMerken(el) {
   const e = document.activeElement; if (!e || !el.contains(e) || !e.matches(FOKUS_ZIELE)) return null;
   const stelle = { tag: e.tagName, nr: [...el.querySelectorAll(FOKUS_ZIELE)].indexOf(e) };
   if (e.id) return { ...stelle, sel: '#' + CSS.escape(e.id) };
-  const D = Object.keys(e.dataset).map(k => `[data-${k.replace(/[A-Z]/g, c => '-' + c.toLowerCase())}="${CSS.escape(e.dataset[k])}"]`).join('');
+  const D = Object.keys(e.dataset).filter(k => k !== 'lp' && k !== 'testKennung').map(k => `[data-${k.replace(/[A-Z]/g, c => '-' + c.toLowerCase())}="${CSS.escape(e.dataset[k])}"]`).join('');
   return { ...stelle, sel: D ? e.tagName.toLowerCase() + D : '' };
 }
 function fokusSetzen(el, f) {
@@ -379,7 +393,7 @@ function zeichnen(el, still) {
   const pfad = [seite, id, unter].join('/');
   if (!still && seite === 'anlage' && pfad === letzterPfad && teile[3] !== undefined) still = true;
   letzterPfad = pfad;
-  const pos = still ? scrollY : 0;
+  const pos = still ? scrollY : 0, zust = still ? zustandSichern(el) : null;   // Lastenheft 16.12. (1.1): Rollpositionen innen und offene Abschnitte halten
   // Höhe festhalten, solange neu gezeichnet wird und Abschnitte nachladen – sonst rutscht die Ansicht an den Seitenanfang (seit 1.5.4)
   clearTimeout(hoeheTimer); if (still) el.style.minHeight = el.offsetHeight + 'px'; else el.style.minHeight = '';
   if (!still) { const ae = document.activeElement; if (ae && /INPUT|TEXTAREA/.test(ae.tagName)) ae.blur(); }      // beim Wechsel der Seite bzw. des Reiters bleibt kein Textfeld aktiv (keine Tastatur am Handy)
@@ -406,7 +420,9 @@ function zeichnen(el, still) {
     else if (seite === 'einstellungen') einstellungenAnsicht(el, id || '');
     else el.innerHTML = '<h1>Seite nicht gefunden</h1>';
   } catch (e) { console.error(e); el.innerHTML = `<h1>Fehler</h1><p class="fehler">${esc(e.message)}</p>`; }
+  zeilenMarkieren(el);
   beschriften(el);      // Karten sofort einordnen (nicht erst nach dem Zeichnen), damit die Seitenhöhe stimmt
+  if (zust) zustandHerstellen(el, zust);
   if (still) { scrollTo(0, pos); hoeheTimer = setTimeout(() => { el.style.minHeight = ''; }, 2500); } else { scrollTo(0, 0); }
   aktuelleAnsicht = seite;
 }
@@ -676,7 +692,7 @@ function vorgaengeAnsicht(el, unter, fall = '') {
       ${einsaetzeTabelle(e => arten.includes(e.art), AU.suche)}<p class="mut klein vg-hinweis">Anlegen: über die Knöpfe oben (mit Anlagensuche), an der Anlage oder in einem Auftrag als Phase.</p>`;
     return;
   }
-  const l = liste('auftrag', x => AU.filter === 'intern' ? !!x.intern : !x.intern && (AU.filter === 'alle' || (AU.filter === 'offen' ? !F.auftragFertig(x) : AU.filter === 'archiv' ? !!x.archiv : F.auftragFertig(x) && !x.archiv))).map(x => ({ x, a: hol(x.anlage) }))
+  const l = liste('auftrag', x => x.zusammengefuehrt ? false : AU.filter === 'intern' ? !!x.intern : !x.intern && (AU.filter === 'alle' || (AU.filter === 'offen' ? !F.auftragFertig(x) : AU.filter === 'archiv' ? !!x.archiv : F.auftragFertig(x) && !x.archiv))).map(x => ({ x, a: hol(x.anlage) }))
     .filter(({ x, a }) => !s || s.split(/\s+/).every(w => klein([x.nummer, x.titel, x.text, x.status, F.anlageTitel(a), (x.positionen || []).map(p => p.artikel).join(' ')].join(' ')).includes(w)))
     .sort((p, q) => sortDe(q.x.datum, p.x.datum) || sortDe(p.x.nummer, q.x.nummer));
   const vg = x => F.verknuepft(x.id).length;

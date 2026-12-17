@@ -2,7 +2,7 @@
 Überschreiben, Mangel beim Abschluss, STIPA-Mittelwert. Aufruf: python tests/browser_messung.py"""
 import os, sys, re
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from ibn_helfer import warte, Lauf, aufbauen, browser, hol, liste, speichere, ok, ibn_starten, sync_playwright, expect, HIER
+from ibn_helfer import warte, Lauf, aufbauen, browser, hol, liste, speichere, ok, ibn_starten, sync_playwright, expect, HIER, ibn_zu, vorgang_offen
 
 L = Lauf("Messung")
 U = aufbauen()
@@ -22,14 +22,13 @@ try:
         pg.evaluate("async () => { (await import('./js/ibn.js')).ibnStarten('a1'); }"); pg.wait_for_selector("dialog[open]"); ok(pg)
         pg.wait_for_selector("dialog[open]:has-text('Messpunkte mit Werten von den Plänen')")
         L.pruefe("1 Messpunkte mit Werten von den Plänen in die Messliste übernehmen?" in pg.inner_text("dialog[open]"), "Startdialog fragt nach den Marker-Messwerten", pg.inner_text("dialog[open]"))
-        pg.locator("dialog[open] button[value=ok]").last.click(); warte(pg, "location.hash.startsWith('#/ibn/')")
-        pid = pg.evaluate("location.hash.split('/')[2]")
+        pg.locator("dialog[open] button[value=ok]").last.click(); pid = vorgang_offen(pg)
         mp7 = [m for m in liste(pg, "messpunkt") if m.get("pruefung") == pid]
         L.pruefe(len(mp7) == 1 and mp7[0]["nr"] == "7" and mp7[0]["alarm"] == "72" and mp7[0]["ruhe"] == "45" and mp7[0]["ort"] == "Treppenhaus" and mp7[0]["art"] == "schall", "Messpunkt 7 mit Werten in der Messliste", mp7)
         m7 = [m for m in liste(pg, "marker") if m.get("nr") == "7"][0]
         L.pruefe(m7.get("pruefung") == pid and not [m for m in liste(pg, "marker") if m.get("nr") == "8" and m.get("pruefung")], "Marker 7 hat die Prüfung, Marker 8 ohne Werte nicht")
         pg.evaluate("async id => { (await import('./js/speicher.js')).loesche(id); }", mp7[0]["id"]); pg.evaluate("async id => { (await import('./js/speicher.js')).loesche(id); }", m7["id"])   # Aufräumen: der Rest des Tests zählt Gruppen und Marker
-        pg.click('[data-reiter="schallmessung"]'); pg.wait_for_selector('[data-a="mpNeu"]')
+        ibn_zu(pg, "schallmessung"); pg.wait_for_selector('[data-a="mpNeu"]')
         def mp(nr, ort, bereich, ruhe, alarm, schlaf=False):
             pg.click('[data-a="mpNeu"]'); pg.fill("dialog[open] #mp-nr", str(nr)); pg.fill("dialog[open] #mp-ort", ort); pg.fill("dialog[open] #mp-bereich", bereich)
             if schlaf: pg.check("dialog[open] #mp-schlaf")

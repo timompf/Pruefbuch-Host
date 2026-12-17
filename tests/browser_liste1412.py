@@ -3,7 +3,7 @@ Aufruf: python tests/browser_liste1412.py [Teile: planeditor|leiste|mail|dokumen
 import sys, os
 from playwright.sync_api import sync_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from ibn_helfer import ruhe, Lauf, aufbauen, browser, hol, liste, speichere, warte, ok, ibn_starten, expect, HIER, req, reiter, stabil
+from ibn_helfer import ruhe, Lauf, aufbauen, browser, hol, liste, speichere, warte, ok, ibn_starten, expect, HIER, req, reiter, stabil, technik_frei
 from sicherheit_test import PW
 
 L = Lauf("Liste 14.12.")
@@ -24,6 +24,7 @@ def plan_anlegen(pg, name="Grundriss EG"):
 try:
     with sync_playwright() as p:
         b, pg = browser(U, p, breite=1280)
+        technik_frei(pg, "a1")   # Lastenheft 16.12.2026 (1.0): Dialoge der Anlagentechnik ohne Vorgang prüfen (Administrator)
         if teil("planeditor"):
             # A1/A2 – Planeditor springt beim Schalten nicht; Schalter „⚠ doppelte Adr./SN“ so hoch wie die anderen
             pid = plan_anlegen(pg)

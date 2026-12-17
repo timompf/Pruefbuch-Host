@@ -66,6 +66,8 @@ pruefe(T.typNorm('Signalgeber') === '' && T.typNorm('Freischaltelement') === 'FS
   const r1 = P.teilnehmer.filter(t => t.ring === '1');
   pruefe(r1.length === 74 && r1.every(t => t.topologieSicher) && r1[0].pos === 1 && r1.every((t, i) => i === 0 || t.pos >= r1[i - 1].pos), 'Hekatron: Ring 1 mit 74 Teilnehmern, Positionen aus TZ/Ring/Pos, sicher');
   pruefe(P.rows.length === 214, 'Hekatron: Melderzeilen unverändert (' + P.rows.length + ')');
+  { const t = P.teilnehmer.find(x => x.ort === 'Gruppe 206/1') || {};   // Lastenheft 16.12. (A3): nicht zugeordnete Spalten → info
+    pruefe(/^Betriebszeit: 3,5 Monate$/m.test(t.info || '') && /^Seriennummer: 2226977804$/m.test(t.info || '') && /^Temperatur: 33 /m.test(t.info || '') && !/^(Nummer|Typ|TZ\/Ring\/Pos):/m.test(t.info || '') && !/: $/m.test(t.info || ''), 'Hekatron: Zusatzinfo aus den übrigen Spalten (A3) ' + JSON.stringify(t.info)); }
   P = L.hvEsserMelderservice(bsp('esser_melderservice.csv'));
   pruefe(P && zahl(P, 'melder') === 259 && zahl(P, 'modul') === 3 && P.teilnehmer.every(t => t.topologieSicher), 'Esser Melderservice: Teilnehmer je Rolle ' + JSON.stringify(P && ['melder', 'modul'].map(r => zahl(P, r))));
   const e = P.teilnehmer.find(t => t.ring === '113' && t.pos === 1); pruefe(e && e.mg === 87 && e.nr === 6 && e.typ === 'TDIFF', 'Esser: Leitung 113, KA 1 = MG 87/6');
@@ -121,5 +123,9 @@ pruefe(T.typNorm('Signalgeber') === '' && T.typNorm('Freischaltelement') === 'FS
   pruefe(P && !P.hin.includes('Hekatron-Meldergruppenexport: Spalten bitte prüfen'), 'melderAusText: ohne Integral-Spur kein Hekatron-Hinweis');
   pruefe(T.melderAusText('Hallo Welt\nnichts', null) === null, 'melderAusText: unbekannt → null');
   pruefe(T.melderAusText(bsp('esser_meldergruppen.csv'), null)?.fmt === L.hvEsserCsv(bsp('esser_meldergruppen.csv')).fmt, 'melderAusText: Esser wie bisher'); }
+// Lastenheft 16.12. (A3): auch Esser-Melderservice und Hertek-Teilnehmer schreiben nicht zugeordnete Spalten in info
+{ const E = L.hvEsserMelderservice(bsp('esser_melderservice.csv')), H = L.hvHertekSemikolon(bsp('hertek_teilnehmer.csv'));
+  pruefe(E.teilnehmer.some(t => /^Seriennummer: \S+/m.test(t.info || '')) && !E.teilnehmer.some(t => /^(Ltg|KA|Typ)/m.test(t.info || '')), 'Esser: Seriennummer als Zusatzinfo ' + JSON.stringify(E.teilnehmer[0]?.info));
+  pruefe(H.teilnehmer.every(t => !/^(Knoten|Loop|Adresse);?:/m.test(t.info || '')), 'Hertek: Knoten/Loop/Adresse nicht doppelt in info ' + JSON.stringify(H.teilnehmer[0]?.info)); }
 console.log(`Lesertests: ${ok} bestanden, ${fehl} fehlgeschlagen`);
 process.exit(fehl ? 1 : 0);

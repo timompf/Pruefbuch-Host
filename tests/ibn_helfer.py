@@ -1,7 +1,7 @@
 """Gerüst für die Browsertests der Version 1.7.0 (Inbetriebnahme als Arbeitsplatz, Aufträge, Pläne, Messungen, Dokumente):
 Server in einem Temp-Ordner (wie tests/sicherheit_test.py), Administrator, Kunde/Objekt/Anlage a1 mit MG 1 (Melder 1–3), Browser angemeldet.
 Daten liest der Test über die Seite selbst (speicher.js) oder über die API des Servers."""
-import os, sys, json, time
+import os, sys, json, time, re
 from playwright.sync_api import sync_playwright, expect
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from sicherheit_test import Umgebung, req, PW
@@ -69,7 +69,24 @@ def speichere(pg, art, rid, felder):
 
 
 def ok(pg):
+    # Lastenheft 16.12.2026 (1.9): eine IBN an einer Anlage ohne Zentrale verlangt Hersteller und Typ – „Starten“ ist bis dahin gesperrt
+    if pg.locator("dialog[open] #ib-zentrale").count() and pg.locator("dialog[open] button[value=ok]").last.is_disabled(): zentrale_waehlen(pg)
     pg.locator("dialog[open] button[value=ok]").last.click()
+
+
+def zentrale_waehlen(pg, hersteller="Esser", typ=None):
+    """Im Dialog „Inbetriebnahme starten“ Hersteller und Zentralentyp setzen (erster Katalogtyp des Herstellers, sonst Freitext)"""
+    pg.locator('dialog[open] [data-k="zhersteller"]').fill(hersteller) if pg.locator('dialog[open] input[data-k="zhersteller"]').count() else pg.select_option('dialog[open] [data-k="zhersteller"]', label=hersteller)
+    pg.locator('dialog[open] [data-k="zhersteller"]').dispatch_event("change")
+    t = typ or pg.evaluate("""() => { const s = document.querySelector('dialog[open] [data-k="ztyp"]'); const o = s && [...(s.list ? s.list.options : s.options)].map(x => x.value).find(v => v && !v.startsWith('\\u0001')); return o || ''; }""")
+    if t:
+        f = pg.locator('dialog[open] [data-k="ztyp"]')
+        if f.evaluate("e => e.tagName") == "SELECT": pg.select_option('dialog[open] [data-k="ztyp"]', t)
+        else: f.fill(t)
+        f.dispatch_event("change")
+    else:
+        pg.locator('dialog[open] [data-k="ztypfrei"]').fill("Testzentrale"); pg.locator('dialog[open] [data-k="ztypfrei"]').dispatch_event("input")
+    return t or "Testzentrale"
 
 
 def ibn_starten(pg, aid="a1", url=None):
@@ -79,7 +96,10 @@ def ibn_starten(pg, aid="a1", url=None):
             break
         time.sleep(0.1)
     pg.evaluate("async aid => { const m = await import('./js/ibn.js'); m.ibnStarten(aid); }", aid)
-    pg.wait_for_selector("dialog[open]"); ok(pg)
+    pg.wait_for_selector("dialog[open]")
+    if pg.locator("dialog[open] #ib-zentrale").count():   # Lastenheft 16.12. (1.9): Anlage ohne Zentrale → Hersteller und Typ sind Pflicht
+        zentrale_waehlen(pg)
+    ok(pg)
     warte(pg, "location.hash.startsWith('#/ibn/') || location.hash.includes('/phase-')")   # 1.9.0: IBN mit Auftrag öffnet als Phasenreiter
     return pg.evaluate("location.hash.includes('/phase-') ? location.hash.split('phase-')[1].split('/')[0] : location.hash.split('/')[2]")
 
@@ -180,3 +200,34 @@ def stabil(pg, ausdruck, timeout=None):
 def steht(pg, sel, timeout=None):
     """Wartet, bis das Element sel nicht mehr durch Neuzeichnen ersetzt wird (dasselbe Element über drei Abfragen)"""
     return stabil(pg, "(() => { const e = document.querySelector(%r); return e ? (e.dataset.testKennung ||= String(Math.random())) : ''; })()" % sel, timeout)
+
+
+FREI_JS = "async aid => { const m = await import('./js/anlage.js'); return m.ohneVorgangFreigeben(aid); }"
+def technik_frei(pg, *aids):
+    """Lastenheft 16.12.2026 (1.0): Anlagentechnik ist ohne Vorgang schreibgeschützt. Tests, die Dialoge der Anlagentechnik prüfen (nicht den Vorgang),
+    geben die Anlage als Administrator frei („Ohne Vorgang ändern“, gilt für die Sitzung des Tabs)."""
+    for aid in aids:
+        for _ in range(200):   # Anlage geladen (Abgleich nach der Anmeldung)
+            if pg.evaluate("async aid => !!(await import('./js/speicher.js')).hol(aid)", aid): break
+            time.sleep(0.1)
+        assert pg.evaluate(FREI_JS, aid), "Freigabe ohne Vorgang nur als Administrator: " + aid
+    pg.evaluate("async () => { const k = await import('./js/kern.js'); k.UI.neuZeichnen(); }")
+
+
+def ibn_zu(pg, schritt):
+    """Schritt einer IBN öffnen (anlage, pruefung, schallmessung, dokumentation, abschluss, kopf …). Seit dem Lastenheft 16.12.2026 (1.0a) hat
+    jede IBN einen (internen) Auftrag und liegt als Phasenreiter; app.js leitet #/ibn/<id>/<schritt> in den passenden Abschnitt um.
+    So ist es gleich, ob der Abschnitt in der Leiste oder unter „Mehr ▾“ steht."""
+    h = pg.evaluate("location.hash")
+    m = re.search(r"phase-([^/?]+)", h) or re.search(r"#/ibn/([^/?]+)", h)
+    assert m, "keine IBN offen: " + h
+    pg.evaluate("h => { location.hash = h; }", "#/ibn/%s/%s" % (m.group(1), schritt))
+    warte(pg, "!location.hash.startsWith('#/ibn/')"); pg.wait_for_selector("#ph-inhalt")
+    if pg.evaluate("navigator.onLine"): ruhe(pg)   # ohne Netz bleiben Änderungen offen – ruhe() wartete vergeblich
+
+
+def vorgang_offen(pg):
+    """Wartet, bis eine gestartete Wartung bzw. IBN offen ist → ihre Kennung. Seit dem Lastenheft 16.12.2026 (1.0a) hat jeder Vorgang einen
+    (internen) Auftrag und öffnet als Phasenreiter (#/auftrag/<au>/phase-<id>/…), früher als #/pruefung/<id> bzw. #/ibn/<id>."""
+    warte(pg, "location.hash.includes('/phase-') || /^#\\/(ibn|pruefung)\\/[^/]+/.test(location.hash)")
+    return pg.evaluate("location.hash.includes('/phase-') ? location.hash.split('phase-')[1].split('/')[0] : location.hash.split('/')[2]")

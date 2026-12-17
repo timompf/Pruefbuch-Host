@@ -2,7 +2,7 @@
 kein Bild im DOM, danach gesperrt), Ausdruck ohne Unterschrift, Fertigstellen mit PDF-Ablage. Aufruf: python tests/browser_dokument.py"""
 import os, sys, re
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from ibn_helfer import warte, Lauf, aufbauen, browser, hol, liste, speichere, ok, ibn_starten, sync_playwright, expect, HIER, req
+from ibn_helfer import warte, Lauf, aufbauen, browser, hol, liste, speichere, ok, ibn_starten, sync_playwright, expect, HIER, req, ibn_zu
 
 L = Lauf("Dokument")
 U = aufbauen()
@@ -13,8 +13,8 @@ try:
     with sync_playwright() as p:
         b, pg = browser(U, p)
         pg.goto(U.host + "/#/anlage/a1"); pid = ibn_starten(pg)
-        pg.click('[data-reiter="anlage"]'); pg.click('[data-a="iaGruppeNeu"]'); pg.fill("dialog[open] #f-mg", "2"); pg.fill("dialog[open] #mw-bis", "3"); ok(pg)
-        pg.click('[data-reiter="dokumentation"]'); pg.wait_for_selector("#dk-erzeugen")
+        ibn_zu(pg, "anlage"); pg.click('[data-a="iaGruppeNeu"]'); pg.fill("dialog[open] #f-mg", "2"); pg.fill("dialog[open] #mw-bis", "3"); ok(pg)
+        ibn_zu(pg, "dokumentation"); pg.wait_for_selector("#dk-erzeugen")
         pg.click('#dk-erzeugen [data-art="mgverz"]'); warte(pg, "location.hash.startsWith('#/dokument/')"); did = pg.evaluate("location.hash.split('/')[2].split('?')[0]")
         pg.wait_for_selector("#dk-vorschau"); warte(pg, "document.querySelector('#dk-vorschau').contentDocument && document.querySelector('#dk-vorschau').contentDocument.querySelector('.kachel')")
         fr = pg.frame_locator("#dk-vorschau")

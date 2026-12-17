@@ -74,7 +74,7 @@ let DOK_KONTEXT = {};
 const standMarke = d => d.fertig ? `<span class="marke gruen">fertig ${de(d.fertig)}</span>` : Object.keys(d.unterschriften || {}).length ? '<span class="marke blau">unterschrieben</span>' : '<span class="marke gelb">in Bearbeitung</span>';
 /** Datenlage für die Knöpfe (1.9.0, B9): Meldergruppen, Steuerungen, IBN, Messpunkte, Phasen des Auftrags, offene Mängel */
 function quellenInfo(a, p, c = {}, besitzer = p) {
-  const au = p?.auftrag, E = liste('einsatz', e => au ? e.auftrag === au : e.anlage === a.id);   // wie die Quelle des Übergabeberichts: Phasen des Auftrags, ohne Auftrag die Einsätze der Anlage
+  const au = F.echterAuftrag(p), E = liste('einsatz', e => au ? e.auftrag === au : e.anlage === a.id);   // wie die Quelle des Übergabeberichts: Phasen des Auftrags, ohne Auftrag die Einsätze der Anlage
   const rd = ringDaten(a, besitzer, besitzer ? c.entwurf : null);
   return { ringe: rd.T.length > 0, ringeText: rd.text, ringeGrund: rd.grund, gruppen: Object.keys(c.entwurf?.gruppen || {}).length || F.gruppenVon(a).length, steuer: (a.steuer || []).length + (c.steuer || []).length, ibn: !!p && F.ibnArt(p.art),
     messpunkte: (c.messpunkte || []).length, uebergabe: E.some(e => e.art === 'uebergabe'), unterweisung: E.some(e => e.art === 'unterweisung'), abnahme: E.some(e => e.art === 'abnahme' || e.art === 'sv'),

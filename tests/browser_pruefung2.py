@@ -8,6 +8,13 @@ URL = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8093"
 BSP = os.path.join(os.path.dirname(os.path.abspath(__file__)), "beispieldaten")
 fehler = []
 def ok(pg): pg.locator("dialog[open] button[value=ok]").last.click()
+def frei(pg, aid=None):
+    """Lastenheft 16.12.2026 (1.0): Anlagentechnik nur über einen Vorgang – Test als Administrator mit „ohne Vorgang ändern“ (aid: sonst die Anlage der Adresse)"""
+    pg.evaluate("async aid => { aid = aid || location.hash.split('/')[2]; (await import('./js/anlage.js')).ohneVorgangFreigeben(aid); (await import('./js/kern.js')).UI.neuZeichnen(); }", aid)
+def abschluss_oeffnen(pg):
+    """Abschluss der laufenden Wartung: seit dem Lastenheft 16.12.2026 (1.0a) hängt sie an einem internen Auftrag, „Abschluss“ ist ein Abschnitt der Phase"""
+    pg.wait_for_function("() => location.hash.includes('/phase-')")
+    pg.evaluate("() => { location.hash = location.hash.replace(/(phase-[^/]+).*$/, '$1/abschluss'); }"); pg.wait_for_selector("#ab-zustand")
 
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--no-sandbox"])
@@ -35,6 +42,8 @@ with sync_playwright() as p:
 
     # Netzteil mit überfälligem Akku anlegen
     pg.goto(URL + "/#/anlage/a1/technik/netz")
+    # Lastenheft 16.12.2026 (1.0): Anlagentechnik nur über einen Vorgang – hier als Administrator „ohne Vorgang ändern“
+    pg.evaluate("async () => { (await import('./js/anlage.js')).ohneVorgangFreigeben('a1'); (await import('./js/kern.js')).UI.neuZeichnen(); }")
     pg.click("text=＋ Netzteil"); d = pg.locator("dialog[open]")
     d.locator("#f-ort").fill("Unterverteiler"); d.locator("#f-ah").select_option("7"); d.locator("#f-anz").fill("2"); d.locator("#f-ub").select_option("24")
     d.locator("#f-din").select_option("72"); d.locator("#f-ir").fill("100"); d.locator("#f-ia").fill("400"); d.locator("#f-einbau").fill("2020-01-15"); ok(pg)
@@ -57,7 +66,7 @@ with sync_playwright() as p:
     pg.click(".seitenmenue >> text=Prüfpunkte")
     fbf = pg.locator(".punkt", has=pg.locator(".pname", has_text=re.compile(r"^FBF")))
     fbf.locator("select").select_option("Defekt")
-    pg.click(".seitenmenue >> text=Abschluss")
+    abschluss_oeffnen(pg)
     pg.locator("#ab-zustand").select_option("Voll funktionsfähig"); time.sleep(0.4)
     expect(pg.locator(".hinweis", has_text="obwohl")).to_be_visible()             # Widerspruch Zustand ↔ Mängel
     pg.click("text=Prüfung abschließen"); ok(pg)
@@ -73,7 +82,7 @@ with sync_playwright() as p:
     # Prüfung 2 im selben Jahr: Akkutausch-Mangel nicht noch einmal
     pg.goto(URL + "/#/anlage/a1"); pg.click("text=Wartung / Inspektion starten")
     d = pg.locator("dialog[open]"); d.locator("#f-quartal").select_option("3"); d.locator("#f-art").select_option("Inspektion"); ok(pg)
-    pg.click(".seitenmenue >> text=Abschluss"); pg.locator("#ab-zustand").select_option("Eingeschränkt funktionsfähig"); time.sleep(0.3)
+    abschluss_oeffnen(pg); pg.locator("#ab-zustand").select_option("Eingeschränkt funktionsfähig"); time.sleep(0.3)
     pg.click("text=Prüfung abschließen"); ok(pg); expect(pg.locator("iframe.protokoll")).to_be_visible()
     pg.goto(URL + "/#/anlage/a1/maengel")
     expect(pg.locator("td", has_text="Akkutausch überfällig")).to_have_count(n1)
@@ -83,7 +92,7 @@ with sync_playwright() as p:
     for art in ("kunde", "objekt"):      # seit 1.5.4: Kunde und Objekt über das Suchfenster
         d.locator(f'.suchwahl[data-art="{art}"] [data-a="swWahl"]').click(); pg.locator(".sw-treffer").first.click(); time.sleep(0.3)
     d.locator("#a-typ").select_option("EMA"); d.locator("#a-bez").fill("EMA Haus A"); d.locator("#a-vertrag").select_option("Basis"); ok(pg)
-    expect(pg.locator("h1", has_text="EMA Haus A")).to_be_visible()
+    expect(pg.locator("h1", has_text="EMA Haus A")).to_be_visible(); frei(pg)
     pg.click("text=＋ Meldegruppe"); d = pg.locator("dialog[open]")
     expect(d.locator("#f-typ")).to_have_count(0)                                  # keine Brandmelder-Art bei der EMA
     d.locator("#mw-bis").fill("3"); d.locator("#f-text").fill("EG Fenster"); ok(pg)

@@ -137,6 +137,18 @@ export function seiten(fall, ctx, { links = '' } = {}) {
 }
 /** Standardwahl: Anschriften immer von der Zielseite („vorhanden“), weitere Kunden-Nrn. vereinigt, sonst Zielseite – ein leeres Feld der Zielseite übernimmt den Wert der anderen.
  *  Gehören die Seiten eines Anlagen-Falls zu verschiedenen Kunden (S.kundeVerschieden), kommt die ganze Kundengruppe von der Zielseite (keine fremde Kunden-Nr., kein fremdes Kürzel). */
+/** Lastenheft 16.12.2026 (G4): alle Felder der übergebenen (sichtbaren) Fälle auf „vorhanden“ (links) bzw. „importiert“ (rechts) setzen.
+ *  faelle: [{ keys, wahl }] (wahl: Feldschlüssel → 'links'|'rechts'|'beide'|{ eigen }). Felder mit eigenem Wert bleiben → { faelle, eigeneBleiben } */
+export function alleSetzen(faelle, wahl) {
+  const seite = wahl === 'importiert' ? 'rechts' : 'links'; let eigeneBleiben = 0;
+  const out = (faelle || []).map(f => { const w = { ...(f.wahl || {}) }; for (const k of f.keys || []) { if (w[k] && typeof w[k] === 'object') { eigeneBleiben++; continue; } w[k] = seite; } return { ...f, wahl: w }; });
+  return { faelle: out, eigeneBleiben };
+}
+/** Stand für den Kopf „Alle Felder“: 'vorhanden' | 'importiert' | 'gemischt' (eigene Werte zählen nicht mit) */
+export function wahlStand(faelle) {
+  const S = new Set(); for (const f of faelle || []) for (const k of f.keys || []) { const v = (f.wahl || {})[k]; if (v && typeof v === 'object') continue; S.add(v === 'rechts' ? 'importiert' : v === 'links' ? 'vorhanden' : 'gemischt'); }
+  return S.size === 1 ? [...S][0] : 'gemischt';
+}
 export function standardWahl(S, { ziel = 'links' } = {}) {
   const andere = ziel === 'links' ? 'rechts' : 'links', w = {};
   // Anlagen-Fall: die Kundengruppe ist nicht Gegenstand der Entscheidung – standardmäßig ganz von der Zielseite (Kunden-Nrn. der Importzeile, ggf. die einer

@@ -543,7 +543,9 @@ def pruefung_starten(pg, aid):
     d.evaluate("d => d.querySelectorAll('[required]').forEach(e => { if (!e.value) { if (e.tagName === 'SELECT') e.selectedIndex = 1; else e.value = 'keine'; } })")
     d.locator("button[value=ok]").last.click(); pg.wait_for_timeout(700)
     while pg.locator("dialog[open]").count(): pg.locator("dialog[open] button[value=ok]").last.click(); pg.wait_for_timeout(400)
-    return pg.evaluate("location.hash").split("/")[2]
+    # 16.12.2026 (1.0a): die Wartung hängt an einem internen Auftrag und öffnet als Phase (#/auftrag/<au>/phase-<id>)
+    pg.wait_for_function("() => location.hash.includes('/phase-') || location.hash.startsWith('#/pruefung/')")
+    h = pg.evaluate("location.hash"); return h.split("phase-")[1].split("/")[0] if "/phase-" in h else h.split("/")[2]
 
 
 def a_ohne(ctx, ids):
@@ -595,6 +597,9 @@ DIALOGE = [("#/", '[data-a="neueAnlage"]'), ("#/kalender", '.titelzeile [data-a=
 def a_dialoge(ctx, ids):
     """Dialoge ohne Überlauf und innerhalb des Fensters – Handy, Tablet, Desktop."""
     pg = seite(ctx)
+    # Lastenheft 16.12.2026 (1.0): die Dialoge der Anlagentechnik gibt es ohne Vorgang nur nach „ohne Vorgang ändern“ (Administrator)
+    gehe(pg, "#/anlage/a1/uebersicht", 0.6)
+    pg.evaluate("async () => { (await import('./js/anlage.js')).ohneVorgangFreigeben('a1'); }")
     for w in (390, 820, 1440):
         pg.set_viewport_size({"width": w, "height": 900}); schlecht = {}
         for h, sel in DIALOGE:

@@ -18,6 +18,16 @@ t(v.map(x => x.nr).join() === '2,3,1' && L.map(x => x.nr).join() === '1,2,3' && 
 t(!L.some(x => x.stapel), 'ohne Aufruf kein Stapel');
 const s = B.stapeln(L, 1, 2);
 t(s.length === 2 && s[1].stapel && s[1].stapel.length === 2 && s[1].stapel.map(x => x.rolle).join() === 'melder,signalgeber', 'Stapeln nur auf Aufruf: zwei Symbole, eine Ringposition', s);
+// Lastenheft 16.12. (1.5, A1): beliebige Teilnehmer stapeln, Stapel an der Position des kleinsten Index
+{ const L10 = Array.from({ length: 10 }, (_, i) => ({ ...T(i + 1), adresse: String(i + 1) })), adr = x => (x.stapel || [x]).map(y => y.adresse);
+  const s3 = B.stapeln(L10, [1, 6, 8]);
+  t(s3.length === 8 && adr(s3[1]).join() === '2,7,9' && s3[2].adresse === '3' && s3.map(x => adr(x)[0]).join() === '1,2,3,4,5,6,8,10' && L10.length === 10 && !L10.some(x => x.stapel), 'A1: Stapel aus 2, 7, 9 an Position 2, übrige Reihenfolge erhalten, Eingabe unverändert', s3.map(adr));
+  const s4 = B.stapeln(s3, [1, 4]);
+  t(s4.length === 7 && adr(s4[1]).join() === '2,7,9,5' && !s4[1].stapel.some(x => x.stapel), 'A1: Stapel + Teilnehmer → größerer Stapel (flach)', s4.map(adr));
+  const s5 = B.stapeln(L10, [6, 1]);
+  t(adr(s5[1]).join() === '2,7', 'A1: Reihenfolge im Stapel nach Ringposition, nicht nach Wahl', adr(s5[1]));
+  t(B.stapeln(L10, [3]).length === 10 && B.stapeln(L10, []).length === 10 && B.stapeln(L10, [2, 2]).length === 10, 'A1: weniger als zwei verschiedene → nichts');
+  t(JSON.stringify(B.stapeln(L10, 2, 3)) === JSON.stringify(B.stapeln(L10, [2, 3])), 'A1: alter Aufruf mit zwei Zahlen wie vorher'); }
 const H = [{ ...T(74), adresse: '74', topologieSicher: false }, { ...T(75), adresse: '74.1', rolle: 'signalgeber', nr: undefined, topologieSicher: false }, { ...T(76), adresse: '76', topologieSicher: false }];
 const sv = B.subAdressVorschlaege(H);
 t(sv.length === 1 && sv[0].melder === 0 && sv[0].signalgeber === 1 && !H.some(x => x.stapel), 'Sub-Adressen: Vorschlag 74 + 74.1, ändert nichts', sv);
@@ -531,6 +541,15 @@ const BR = B.bedienteileBild({ bus: [{ name: 'ABF EG' }], ring: true }); t(BR.ka
   const ibn = [{ feld: 'tn_1A_1', liste: [{ zentrale: '1-A', ring: '1', adresse: 1 }] }], v = B.ringeZuFeldern(T, ibn, anlage);
   t(v.tn_1A_1?.[0]?.zentrale === '1-A', 'K3.3: vorhandene Ringe der IBN gehen vor die der Anlage', v);
 }
+// Lastenheft 16.12. (1.7, A3): Zusatzinfo je Teilnehmer
+{ const i = B.infoZusammen([['Betriebszeit', '1234 h'], ['SW-Stand', ''], ['Überwacht', 'ja'], ['', 'x']]);
+  t(i === 'Betriebszeit: 1234 h\nÜberwacht: ja', 'A3: infoZusammen – Zeilen „Bezeichnung: Wert“, leere Werte weg', i);
+  t(B.infoZusammen([['Text', 'x'.repeat(600)]]).length === 500 && B.infoZusammen([]) === '' && B.infoZusammen(null) === '', 'A3: auf 500 Zeichen gekürzt, leer → ""');
+  t(B.titelText({ mg: 1, nr: 2, typ: 'ORM', info: 'Betriebszeit: 1234 h' }).includes('Betriebszeit: 1234 h'), 'A3: titelText enthält info', B.titelText({ mg: 1, nr: 2, info: 'Betriebszeit: 1234 h' }));
+  t(B.ringKnoten({ ort: 'Flur', rolle: 'melder', adresse: '3', info: 'SW-Stand: 2' }, '1|1').info === 'SW-Stand: 2', 'A3: Knoten übernimmt info des Teilnehmers');
+  const alt = [{ zentrale: '1', ring: '1', adresse: '3', info: 'von Hand', infoHand: true }, { zentrale: '1', ring: '1', adresse: '4', info: 'alt' }];
+  const neu = [{ zentrale: '1', ring: '1', adresse: '3', info: 'Import' }, { zentrale: '1', ring: '1', adresse: '4', info: 'neu' }];
+  const m = B.infoBehalten(alt, neu); t(m[0].info === 'von Hand' && m[0].infoHand === true && m[1].info === 'neu', 'A3: erneuter Import ersetzt info nur ohne infoHand', m); }
 // K4.3: Strg + Pfeil wählt das nächste Gerät in Pfeilrichtung (Mittelpunkte am Bildschirm)
 { const P = [{ id: 'a', x: 0, y: 0 }, { id: 'b', x: 100, y: 5 }, { id: 'c', x: 60, y: 80 }, { id: 'd', x: -50, y: 0 }, { id: 'e', x: 0, y: -40 }];
   t(B.naechstesGeraet(P[0], P, [1, 0]) === 'b' && B.naechstesGeraet(P[0], P, [-1, 0]) === 'd' && B.naechstesGeraet(P[0], P, [0, 1]) === 'c' && B.naechstesGeraet(P[0], P, [0, -1]) === 'e', 'K4.3: naechstesGeraet je Richtung');

@@ -2,7 +2,7 @@
 wiederholter Import ändert nichts. Aufruf: python tests/browser_ibn_import.py"""
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from ibn_helfer import Lauf, aufbauen, browser, hol, ok, ibn_starten, sync_playwright, expect, HIER
+from ibn_helfer import Lauf, aufbauen, browser, hol, ok, ibn_starten, sync_playwright, expect, HIER, ibn_zu
 
 L = Lauf("IBN-Import")
 U = aufbauen()
@@ -12,7 +12,7 @@ try:
         b, pg = browser(U, p)
         pg.goto(U.host + "/#/anlage/a1"); pg.wait_for_selector("h1")
         pid = ibn_starten(pg)
-        pg.click('[data-reiter="anlage"]'); pg.wait_for_selector("#ia-matrix")
+        ibn_zu(pg, "anlage"); pg.wait_for_selector("#ia-matrix")
 
         def importieren(datei):
             pg.click('[data-a="iaImport"]'); pg.set_input_files("dialog[open] #mi-datei", os.path.join(BSP, datei))
