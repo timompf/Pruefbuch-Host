@@ -1,6 +1,7 @@
 // BMA Servicebuch – Wartung / Inspektion: Kopfdaten (mit Ab- und Anmeldung der ÜE), offene Mängel, Prüfpunkte, Melderprüfung
 // (Melder-Matrix, Mithören der Schnittstelle, Import geprüfter Melder, Ereignisabgleich), Netzteile, Steuergruppen, Geräte, Abschluss
 import { A, UI, $, $$, esc, de, heute, jetztIso, uid, dialog, frage, felder, lesen, pflicht, toast, sortDe, quartalVon, mehrzahl, komma, zahl, sha256, bereiche, unterschriftFeld } from './kern.js';
+import { vorgangAuftragSichern } from './vorgangauftrag.js';
 import { S, hol, liste, speichere, loesche } from './speicher.js';
 import * as F from './fach.js';
 import { sigHtml, hatSig, sigBinden } from './signatur.js';
@@ -14,7 +15,7 @@ import { plausWartung, plausNetz, plausHtml, plausStand, sidVon } from './plaus.
 import * as MP from './melderpruefung.js';
 import * as MX from './meldermatrix.js';
 import { inRev, revZeile, revKnopf, revFassungen, revSigFehlt, revAbschlussFelder, sigAlt, revName, revNr, protokollNeuHinweis, protokollSperre, protokollGesperrt, protokollNeuErzeugen } from './revision.js';
-import { zeitenFuer, voKnopf, startenBeimAnlegen, vorgangBeenden, vorgangAlleBeenden } from './vorortui.js';
+import { zeitenFuer, voKnopf, startenBeimAnlegen, vorgangBeenden, vorgangAlleBeenden, internerAuftragFertig } from './vorortui.js';
 
 let PID = '';
 const ART = () => F.listen().art;
@@ -56,6 +57,7 @@ export async function pruefungStarten(aid, art) {
       pflicht(d); const x = lesen(d);
       if (F.laufende().some(p => p.anlage === aid)) throw new Error('Für diese Anlage läuft schon eine Prüfung.');
       const id = speichere('pruefung', null, { anlage: aid, art: x.art, jahr: +x.jahr, quartal: +x.quartal, tage: [x.datum], datum: x.datum, techniker: [x.techniker], status: 'laufend', begonnen: jetztIso(), kopf: {}, punkte: {}, netz: {}, steuer: {}, geraete: {}, abgestellt: {}, termin: termin?.id || null });
+      vorgangAuftragSichern('pruefung', id);   // Lastenheft 16.12. (1.0a): jeder Vorgang hängt an einem Auftrag
       startenBeimAnlegen('pruefung', id, x.datum); return id;   // Vor-Ort-Eintrag (Spec C)
     }
   });
@@ -339,10 +341,10 @@ const MESS = [['ul', 'Ladespannung (V)'], ['ua', 'Akkuspannung (V)'], ['ir', 'Ru
 function netz(c, p, a) {
   const L = a.netz || [];
   c.innerHTML = `<h2>Netzteile und Akkus</h2><p class="mut">Akku-Einbaudatum zuerst (bearbeitbar), Temperatur zuletzt. Die Überbrückungszeit wird berechnet; reicht sie nicht, wird beim Abschließen ein Mangel angelegt.</p>
-    ${L.map(n => { const w = { einbau: n.einbau, ...(p.netz?.[n.id] || {}) }, nn = { ...n, ...w }, h = F.stunden(nn), hin = F.messHinweise(nn);
+    ${L.map(n => { const w = { einbau: n.einbau, ...(p.netz?.[n.id] || {}) }, nn = { ...n, ...w }, h = F.ueberbrueckung(nn).h, hin = F.messHinweise(nn);
       return `<div class="karte netzteil"><h3>${esc(n.ort)} <small class="mut">${esc(F.akkuName(n))} ${n.anz ? esc(n.anz) + ' × ' : ''}${n.ah ? esc(n.ah) + ' Ah' : ''} · ${esc(n.ub || '')} V · gefordert ${esc(n.din || '–')} h</small></h3>
       <div class="raster">${felder([['einbau', 'Einbaudatum Akku', 'datum'], ...MESS.map(([k, t]) => [k, t, 'zahl'])], w, `nt-${n.id}-`)}
-      <label class="feld"><span>Überbrückung (h, berechnet)</span><output class="${h !== null && zahl(n.din) && h < zahl(n.din) ? 'rot' : ''}">${h === null ? '–' : komma(h, 1)}</output></label></div>
+      <label class="feld"><span>Überbrückung (h, berechnet)</span><output class="${h !== null && zahl(n.din) && h < zahl(n.din) ? 'rot' : ''}">${h === null ? '–' : komma(h, 1)}</output>${h === null || F.ueberbrueckung(nn).richtwert ? `<small class="mut">${esc(F.ueberbrueckungText(nn).replace(/^[\d,]+ h – /, ''))}</small>` : ''}</label></div>
       ${(() => { const v = F.netzVergleich(a, n, p.id), z = (o, t) => o ? `<span>${t} ${de(o.datum)}: ${['ul', 'ua', 'ir', 'ia'].filter(k => String(o[k] ?? '').trim()).map(k => `${{ ul: 'U<sub>L</sub>', ua: 'U<sub>A</sub>', ir: 'I<sub>R</sub>', ia: 'I<sub>A</sub>' }[k]} ${esc(o[k])} ${k[0] === 'u' ? 'V' : 'mA'}`).join(' · ')}</span>` : ''; const ab = F.netzAbweichung(n, nn);
         return v.ref || v.vor || ab ? `<p class="mut klein vergleich">${[z(v.ref, 'Referenz Inbetriebnahme'), z(v.vor, 'Letzte Wartung')].filter(Boolean).join('<br>')}${ab ? `<br><b class="rot">${esc(ab)}</b>` : ''}</p>` : ''; })()}
       ${hin.length ? `<p class="hinweis">${hin.map(esc).join(' · ')}</p>` : ''}
@@ -508,8 +510,8 @@ A.prAbbrechen = async () => {
   const g = await dialog('Prüfung abbrechen', `<p>Die Prüfung wird mit ihrem Stand als „abgebrochen“ aufbewahrt, zählt aber nicht für Quartal und Prüfzyklus und lässt sich nicht fortsetzen. In dieser Prüfung aufgenommene Mängel bleiben bestehen.</p>
     ${F.ueDa(hol(p.anlage)) && !p.ue?.ohne && (p.ueab || []).some(z => !z.an) ? '<p class="hinweis">Die ÜE ist noch abgemeldet – bitte wieder anmelden.</p>' : ''}${felder([['grund', 'Grund (freiwillig)', 'text']])}`, { okText: 'Prüfung abbrechen', beiOk: d => lesen(d).grund || '–' });
   if (!g) return;
-  speichere('pruefung', PID, { status: 'abgebrochen', abgebrochen: { grund: g, zeit: jetztIso(), von: S.benutzer.name } }); vorgangBeenden('pruefung', PID);
-  location.hash = p.auftrag ? `#/auftrag/${p.auftrag}/phase-${p.id}` : `#/anlage/${p.anlage}/pruefungen`;   // im Auftrag bleiben
+  speichere('pruefung', PID, { status: 'abgebrochen', abgebrochen: { grund: g, zeit: jetztIso(), von: S.benutzer.name } }); vorgangBeenden('pruefung', PID); internerAuftragFertig(PID);
+  location.hash = F.echterAuftrag(p) ? `#/auftrag/${p.auftrag}/phase-${p.id}` : `#/anlage/${p.anlage}/pruefungen`;   // im Auftrag bleiben
 };
 A.prAbschliessen = async () => {
   const p = hol(PID), a = hol(p.anlage), l = luecken(p, a);
@@ -533,7 +535,7 @@ A.prAbschliessen = async () => {
   for (const r of geraeteZeilen(a)) { const e = p.geraete?.[r.key]; if (e && F.KAT.mangelstatus.includes(e.e)) mangel(`${r.seite} ${r.name}: ${e.e}${e.bem ? ' – ' + e.bem : ''}`, { typ: 'geraet', id: r.key, label: r.seite + ' ' + r.name }, e.e); }
   const mitNetz = F.notstromDa(a);
   const netzNeu = (a.netz || []).map(n => {
-    const w = p.netz?.[n.id] || {}, nn = { ...n, ...w }, h = F.stunden(nn);
+    const w = p.netz?.[n.id] || {}, nn = { ...n, ...w }, h = F.ueberbrueckung(nn).h;
     if (mitNetz && h !== null && zahl(n.din) && h < zahl(n.din)) mangel(`${n.ort}: Überbrückungszeit nicht ausreichend (${komma(h, 1)} h von ${n.din} h)`, { typ: 'netz', id: n.id, label: 'Netzteil ' + n.ort }, null);
     if (mitNetz && F.akkuFaellig(nn, datum)) mangel(`${n.ort}: Akkutausch überfällig (fällig seit ${de(F.tauschAm(nn.einbau))})`, { typ: 'akku', id: n.id, label: 'Netzteil ' + n.ort }, 'Austausch erforderlich');
     return Object.keys(w).length ? { ...n, ...w } : n;
@@ -551,7 +553,7 @@ A.prAbschliessen = async () => {
   if (inRev(p)) { const U = { ...(p.unterschriften || {}) }; for (const r of Object.keys(U)) if (sigAlt(p, U[r])) delete U[r]; revF.unterschriften = U; }   // Unterschriften der früheren Fassung gelten nicht für die neue
   speichere('pruefung', p.id, { ...revF, punkte: { ...fehlend, ...(p.punkte || {}) }, status: 'abgeschlossen', abgeschlossen: jetztIso(), datum, neueMaengel: [...(inRev(p) ? p.neueMaengel || [] : []), ...neu], plaus: plausEnde, hinweise: hw, zusatz: zusatzEnde, abgleich: ab ? { zahl: ab.zahl, ereignisse: ab.ereignisse } : null, bloeckeListe: F.bloecke(a, p.art).map(b => ({ titel: b.titel, punkte: b.punkte.map(x => ({ id: x.id, n: x.n })) })) });
   speichere('pruefung', p.id, { protokoll: pruefungHtml(hol(p.id)) });     // unveränderliche Fassung des Protokolls
-  vorgangBeenden('pruefung', p.id); vorgangAlleBeenden('pruefung', p.id);   // offenen Vor-Ort-Eintrag von heute schließen (Spec C), bei eigenständiger Prüfung auch fremde offene
+  vorgangBeenden('pruefung', p.id); vorgangAlleBeenden('pruefung', p.id); internerAuftragFertig(p.id);   // offenen Vor-Ort-Eintrag von heute schließen (Spec C), bei eigenständiger Prüfung auch fremde offene
   if (p.termin && hol(p.termin)) speichere('termin', p.termin, { erledigt: true });
   for (const t of F.quartalsTermine(a.id, p.jahr, p.quartal)) speichere('termin', t.id, { erledigt: true });
   toast('Prüfung abgeschlossen.' + (neu.length ? ` ${mehrzahl(neu.length, 'Mangel', 'Mängel')} angelegt.` : ''));
@@ -575,6 +577,6 @@ function abgeschlossenAnsicht(el, p, a, eingebettet = false) {
 }
 A.prDruck = () => { const p = hol(PID); if (!protokollGesperrt(p)) pruefungDrucken(p, true); };
 A.prStorno = async () => {
-  const g = await dialog('Protokoll stornieren', `<p>Für falsch gespeicherte Protokolle. Es bleibt im Archiv, gilt aber nicht mehr; das Quartal wird zurückgesetzt. Mängel bleiben und sollten geprüft werden.</p>${felder([['grund', 'Begründung', 'textlang', { pflicht: true }]])}`, { okText: 'Stornieren', beiOk: d => { pflicht(d); return lesen(d).grund; } });
+  const g = await dialog('Protokoll stornieren', `<p>Für falsch gespeicherte Protokolle. Es bleibt im Archiv, gilt aber nicht mehr; das Quartal wird zurückgesetzt. Mängel bleiben und sollten geprüft werden.</p>${felder([['grund', 'Begründung', 'textlang', { pflicht: true }]])}`, { okText: 'Stornieren', gefahr: true, beiOk: d => { pflicht(d); return lesen(d).grund; } });
   if (g) { speichere('pruefung', PID, { storno: { grund: g, datum: heute(), von: S.benutzer.name } }); UI.neuZeichnen(); }
 };

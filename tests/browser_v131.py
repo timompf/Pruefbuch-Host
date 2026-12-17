@@ -3,6 +3,7 @@ Rückfrage beim Löschen eines Anlagentermins, seitenweise Vorschau großer Kund
 Aufruf: python tests/browser_v131.py http://localhost:8098   (Server mit leerem Datenordner)"""
 import sys, os, time, json, urllib.request
 from playwright.sync_api import sync_playwright, expect
+from vorgang_hilfe import frei, vorgang_id, abschnitt
 URL = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8098"
 fehler = []
 def ok(pg): pg.locator("dialog[open] button[value=ok]").last.click()
@@ -36,7 +37,7 @@ with sync_playwright() as p:
     wert = ws.cell(row=2, column=kopf.index("Wt-Intervall") + 1).value
     assert str(wert) == "24", wert
     # k aus n: k größer als zugeordnete Gruppen
-    pg.goto(URL + "/#/anlage/a1/matrix")
+    pg.goto(URL + "/#/anlage/a1/matrix"); frei(pg, "a1")
     pg.locator('[data-a="matrixBed"][data-s="s1"]').click(); d = pg.locator("dialog[open]"); d.locator("#f-art").select_option("kausn"); d.locator("#f-k").fill("3"); ok(pg)
     expect(pg.locator("dialog[open] .fehler", has_text="nie auslösen")).to_be_visible()
     d.locator("#f-k").fill("2"); d.locator("#f-verz").fill("-5"); ok(pg)

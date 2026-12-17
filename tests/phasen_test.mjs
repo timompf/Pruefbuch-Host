@@ -68,4 +68,7 @@ t(P.teilen('ibn').haupt.join() === 'ueberblick,pruefung,pruefpunkte,schallmessun
 t(P.teilen('errichtung').haupt.join() === 'ueberblick,bericht,aufgaben,zeiten,material' && P.teilen('abnahme').haupt.join() === 'ueberblick,bericht,aufgaben,zeiten', 'Einsatz: Hauptabschnitte (ohne fehlendes Material)');
 t(P.teilen('unterweisung').haupt.join() === 'ueberblick,checkliste,bericht,aufgaben' && P.teilen('meldertausch').haupt.join() === 'ueberblick,anlage,pruefung,bericht' && P.teilen('wartung').haupt.join() === 'ueberblick,schritte,maengel,abschluss', 'weitere Phasenarten');
 t(P.teilen('gibtsnicht').haupt[0] === 'ueberblick', 'unbekannte Art wie Errichtung');
+// Lastenheft 16.12.2026 (1.0): Anlagenänderung als Phase – Überblick, Anlage und Abschluss sind Schritte des Vorgangs (ibn.js)
+{ const z = P.abschnittZiel('aenderung', 'anlage'), z2 = P.abschnittZiel('aenderung', 'abschluss'), z3 = P.abschnittZiel('aenderung', 'ueberblick');
+  t(z.ziel === 'vorgang' && z.schritt === 'anlage' && z2.ziel === 'vorgang' && z2.schritt === 'abschluss' && z3.schritt === 'kopf' && P.abschnittZiel('ibn', 'abschluss').aktiv === 'bericht', 'Anlagenänderung: Anlage/Abschluss/Überblick sind Vorgangsschritte; IBN bleibt bei „Bericht“', [z, z2, z3]); }
 console.log(`Phasen: ${ok} bestanden, ${nok} fehlgeschlagen`); if (nok) process.exit(1);

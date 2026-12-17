@@ -22,6 +22,27 @@ export function tasten(ansicht = {}) {
   const gesehen = new Set(); return T.filter(t => { const k = t.taste + '|' + t.text; if (gesehen.has(k)) return false; gesehen.add(k); return true; });
 }
 
+/** Lastenheft 16.12.2026 (1.1, kein Springen): Schlüssel, unter dem ein Element vor dem Neuzeichnen gemerkt und danach wiedergefunden wird.
+ *  Vorrang: id → data-roll/data-auf → data-a mit sortierten übrigen data-* → Klasse#Index → Text der summary; nichts davon → '' */
+export function zustandSchluessel({ id, roll, auf, a, data = {}, klasse, index, summary } = {}) {
+  if (id) return 'id:' + id;
+  if (roll) return 'roll:' + roll;
+  if (auf) return 'auf:' + auf;
+  if (a) return ['a:' + a, ...Object.keys(data || {}).filter(k => k !== 'a').sort().map(k => k + '=' + data[k])].join('|');
+  if (klasse) return 'k:' + klasse + '#' + (index ?? 0);
+  const s = String(summary ?? '').trim(); return s ? 's:' + s : '';
+}
+/** Lastenheft 16.12.2026 (1.2): Dialog mit Gefahr? Wahr, wenn der OK-Text mit Löschen/Entfernen/Verwerfen/Zurücksetzen/Abbrechen beginnt
+ *  oder der OK-Knopf die Klasse „gefahr“ trägt. Dann liegt der Fokus auf „Abbrechen“, Enter löst nichts aus, Strg+Enter bestätigt. */
+export function gefahrErkannt(okText, klasse = '') {
+  const t = String(okText ?? '').trim().toLowerCase();
+  return /^(löschen|entfernen|verwerfen|zurücksetzen|abbrechen)/.test(t) || /(^|\s)gefahr(\s|$)/.test(String(klasse || ''));
+}
+/** Lastenheft 16.12.2026 (1.3): Klick in eine Zeile mit data-zeile öffnet sie – außer der Pfad vom Ziel bis zur Zeile enthält ein eigenes Bedienelement */
+const EIGENE = new Set(['BUTTON', 'A', 'INPUT', 'SELECT', 'TEXTAREA', 'LABEL', 'SUMMARY']);
+export function zeilenKlickErlaubt(pfadTags, pfadHatDataA) {
+  return !pfadHatDataA && !(pfadTags || []).some(x => EIGENE.has(String(x).toUpperCase()));
+}
 if (typeof document !== 'undefined') {
   const q = s => document.querySelector(s), qq = (s, w = document) => [...w.querySelectorAll(s)];
   const sichtbar = e => !!e && e.offsetParent !== null && !e.disabled;

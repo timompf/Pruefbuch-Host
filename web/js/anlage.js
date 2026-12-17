@@ -1,6 +1,6 @@
 // BMA Servicebuch – Anlage: Übersicht, Anlagentechnik (Meldegruppen, Steuerungen, Netzteile, Gerätelisten), Steuermatrix,
 // Prüfungen, Mängel, Termine, Einsätze, Notizen/Aufträge, Dokumente, Ereignisse
-import { A, UI, $, $$, esc, de, heute, jetztIso, dialog, frage, hinweis, felder, lesen, pflicht, toast, klein, sortDe, nummern, bereiche, komma, mehrzahl, zahl, verkleinern, dateiWahl, herunterladen, blobB64, feldSetzen } from './kern.js';
+import { A, UI, $, $$, esc, de, heute, jetztIso, uid, dialog, frage, hinweis, felder, lesen, pflicht, toast, klein, sortDe, nummern, bereiche, komma, mehrzahl, zahl, verkleinern, dateiWahl, herunterladen, blobB64, feldSetzen } from './kern.js';
 import { S, hol, liste, speichere, loesche, dateiAblegen, dateiUrl, dateienListe, api } from './speicher.js';
 import * as F from './fach.js';
 import * as BER from './bereiche.js';
@@ -12,7 +12,8 @@ import { matrixDrucken } from './protokoll.js';
 import { plausOffen, plausAnlage, plausNetz, plausHtml } from './plaus.js';
 import { revMarke, inRev } from './revision.js';
 import { steuerAusGeraet, istUeGeraet } from './geraete.js';
-import { modulAdresse, modulOffen, tnAusPruefung, tnFelder } from './blockschaltbild.js';
+import { modulAdresse, modulOffen, tnAusPruefung, tnFelder, ringeZuFeldern } from './blockschaltbild.js';
+import * as RA from './ringabgleich.js';
 import { teilnehmerQuelle } from './ringquelle.js';
 import { vorgangBeenden } from './vorortui.js';
 import * as SG from './steuergruppen.js';
@@ -125,10 +126,38 @@ A.anlageLoeschen = async () => {
 };
 
 // ---------------------------------------------------------------- Anlagentechnik
+/** Lastenheft 16.12.2026 (1.0): Daten der Anlagentechnik sind an der Anlage gesperrt – geändert wird über einen Vorgang (IBN, Anlagenänderung …).
+ *  Ausnahme: Administrator mit „ohne Vorgang ändern“ (nach Rückfrage, nur für diese Sitzung und Anlage, mit Vermerk an der Anlage). */
+// Freigabe „ohne Vorgang ändern“ gilt für diese Sitzung (Browser-Tab), auch nach Neuladen der Seite
+const OHNE_VORGANG = new Set((() => { try { return JSON.parse(sessionStorage.getItem('servicebuch-ohne-vorgang') || '[]'); } catch { return []; } })());
+const ohneVorgangMerken = () => { try { sessionStorage.setItem('servicebuch-ohne-vorgang', JSON.stringify([...OHNE_VORGANG])); } catch { /* ohne Speicher nur bis zum Neuladen */ } };
+export const anlageNurLesen = (a, ich = S.benutzer) => !(a && ich?.rolle === 'Administrator' && OHNE_VORGANG.has(a.id));
+const technikEd = a => F.darf(1) && !anlageNurLesen(a);
+A.anlOhneVorgang = async () => {
+  const a = hol(AID); if (!a || S.benutzer?.rolle !== 'Administrator') return;
+  if (!await frage('Ohne Vorgang ändern', 'Anlagendaten ändert man sonst nur über einen Vorgang. Ohne Vorgang ist das nur für Korrekturen gedacht (z. B. Tippfehler) und wird an der Anlage vermerkt. Für diese Sitzung freigeben?', 'Freigeben')) return;
+  ohneVorgangFreigeben(a.id); UI.neuZeichnen();
+};
+/** Freigabe „ohne Vorgang“ (Administrator) mit Vermerk an der Anlage (Feld ov_<id> = { zeit, von, text }) */
+export function ohneVorgangFreigeben(aid) { if (S.benutzer?.rolle !== 'Administrator' || !hol(aid)) return false; OHNE_VORGANG.add(aid); ohneVorgangMerken(); speichere('anlage', aid, { ['ov_' + uid()]: { zeit: jetztIso(), von: S.benutzer.name, text: 'Anlagentechnik ohne Vorgang geändert' } }); return true; }
+/** „✎ Ändern“: laufender Vorgang der Anlage (zur Bearbeitung der Anlagendaten) oder neue Anlagenänderung */
+A.anlAendern = async () => {
+  const a = hol(AID); if (!a) return;
+  const L = F.laufende().filter(p => p.anlage === a.id), E = liste('einsatz', e => e.anlage === a.id && e.status !== 'abgeschlossen');
+  const w = await dialog('Anlagendaten ändern', `<p>Anlagendaten ändert man über einen Vorgang. Die Änderungen entstehen dort im Entwurf und gehen beim Abschluss in die Anlage.</p>
+    ${L.length ? `<p><b>Laufende Vorgänge:</b></p><ul class="schlicht">${L.map(p => `<li><button type="button" class="b klein" value="p:${esc(p.id)}" data-wahl>${esc(p.art)} vom ${de(p.datum)}</button></li>`).join('')}</ul>` : ''}`, {
+    knoepfe: `<button type="button" class="b" data-zu>Abbrechen</button>${S.benutzer?.rolle === 'Administrator' ? '<button class="b" value="ohne">Ohne Vorgang ändern …</button>' : ''}<button class="b primaer" value="ok">Änderung als Anlagenänderung anlegen</button>` },
+    d => d.addEventListener('click', e => { const b = e.target.closest('[data-wahl]'); if (b) d._fertig?.(b.value); }));
+  if (!w) return;
+  if (w === 'ohne') return A.anlOhneVorgang();
+  if (String(w).startsWith('p:')) { const p = hol(String(w).slice(2)); location.hash = F.ibnArt(p?.art) ? `#/ibn/${p.id}/anlage` : `#/pruefung/${p.id}`; return; }
+  (await import('./ibn.js')).aenderungStarten(a.id);
+};
 function technik(c, a, unter) {
   const t = F.typInfo(a.typ);
   const teile = [];
   if (t.melder) teile.push(['gruppen', 'Meldegruppen und Melder']);
+  if (t.melder) teile.push(['ringe', 'Ringe']);   // Lastenheft 16.12. (1.7): Ringliste der Anlage, nur Ansicht
   if (t.steuer) teile.push(['steuer', 'Steuergruppen'], ['steuermatrix', 'Steuermatrix']);
   if (unter === 'matrix') unter = 'gruppen';      // bis 1.12.1 eigener Reiter „Melder-Matrix“
   if (a.typ === 'EMA') teile.push(['ue', 'Übertragungsgerät']);
@@ -138,15 +167,30 @@ function technik(c, a, unter) {
   teile.push(['geraeteliste', 'Geräteaufstellung']);
   if (F.fehlendePunkte(a, 'Wartung').length) teile.push(['ohne', 'Nicht vorhandene Prüfpunkte']);
   const akt = teile.find(x => x[0] === unter) ? unter : teile[0]?.[0];
-  c.innerHTML = `<div class="unterreiter">${teile.map(([k, n]) => `<a href="#/anlage/${a.id}/technik/${encodeURIComponent(k)}" class="${k === akt ? 'aktiv' : ''}">${esc(n)}</a>`).join('')}</div><div id="tinhalt"></div>`;
+  const nl = anlageNurLesen(a), kopf = F.darf(1) ? `<div class="titelzeile" id="an-technikkopf"><p class="mut">${nl ? 'Nur Ansicht – geändert wird über einen Vorgang.' : '<b>Ohne Vorgang freigegeben</b> (Administrator, nur diese Sitzung).'}</p><button class="b" data-a="anlAendern">✎ Ändern</button></div>` : '';
+  c.innerHTML = `${kopf}<div class="unterreiter">${teile.map(([k, n]) => `<a href="#/anlage/${a.id}/technik/${encodeURIComponent(k)}" class="${k === akt ? 'aktiv' : ''}">${esc(n)}</a>`).join('')}</div><div id="tinhalt"></div>`;
   const z = $('#tinhalt');
   if (akt === 'ohne') z.innerHTML = `<h2>Nicht vorhandene Prüfpunkte</h2><p class="mut">Diese Prüfpunkte erscheinen bei Wartung und Inspektion dieser Anlage nicht in der Liste; im Protokoll stehen sie als „Nicht vorhanden“. Ein Punkt kommt hierher, wenn er in einer Prüfung auf „Nicht vorhanden“ gesetzt wird.</p>
-    <ul class="schlicht fehlend">${F.fehlendePunkte(a, 'Wartung').map(x => `<li><span>${esc(x.n)}</span>${x.grund === 'ue' ? '<small class="mut">keine Übertragungseinrichtung</small>' : F.darf(1) ? `<button class="b mini" data-a="anlOhneWeg" data-id="${x.id}">wieder einblenden</button>` : ''}</li>`).join('')}</ul>`;
+    <ul class="schlicht fehlend">${F.fehlendePunkte(a, 'Wartung').map(x => `<li><span>${esc(x.n)}</span>${x.grund === 'ue' ? '<small class="mut">keine Übertragungseinrichtung</small>' : technikEd(a) ? `<button class="b mini" data-a="anlOhneWeg" data-id="${x.id}">wieder einblenden</button>` : ''}</li>`).join('')}</ul>`;
+  else if (akt === 'ringe') ringeSeite(z, a);
   else if (akt === 'geraeteliste') geraeteliste(z, a);
   else if (akt === 'bereiche') bereicheSeite(z, a, t);
   else if (akt === 'steuermatrix') matrix(z, a);
   else if (akt === 'gruppen') gruppen(z, a); else if (akt === 'steuer') steuer(z, a); else if (akt === 'netz') netz(z, a); else if (akt === 'ue') ueGeraete(z, a, t);
   else if (akt?.startsWith('s:')) seite(z, a, t.seiten.find(s => s.id === akt.slice(2)), t);
+}
+
+/** Lastenheft 16.12.2026 (1.7): Ringe der Anlage (je Ring ein Feld tn_<Z>_<R>; ohne sie die flache Liste a.teilnehmer) – nur Ansicht.
+ *  Geändert werden sie im Vorgang (IBN, Anlagenänderung); beim Abschluss gehen geänderte Ringe in die Anlage. */
+function ringeSeite(z, a) {
+  const R = RA.ringeDerAnlage(a, x => ringeZuFeldern(x.teilnehmer || [], [], x.teilnehmer || [])), F_ = Object.keys(R).sort((x, y) => x.localeCompare(y, 'de', { numeric: true }));
+  const lauf = F.laufende().find(p => p.anlage === a.id && F.ibnArt(p.art));
+  const zeile = (t, i) => { const L = t.stapel || [t]; return `<tr><td>${i + 1}</td><td>${esc(L.map(x => x.adresse).join(' + '))}</td><td>${esc(L.map(x => x.rolle || '').join(' + '))}</td><td>${esc(t.typ || '')}</td><td>${t.mg ? `${t.mg}/${t.nr ?? ''}` : ''}</td><td>${esc(t.ort || '')}</td><td>${t.info ? `<span class="marke grau" title="${esc(t.info)}">ⓘ</span>` : ''}</td></tr>`; };
+  z.innerHTML = `<h2>Ringe <small class="mut">${F_.length}</small></h2>
+    ${lauf ? `<p class="hinweis" id="ri-lauf">Es läuft ${esc(lauf.art === F.AENDERUNG ? 'eine Anlagenänderung' : lauf.art === 'Inbetriebnahme' ? 'eine Inbetriebnahme' : 'ein Vorgang')} vom ${de(lauf.datum)} – geändert wird dort: <a class="b klein" href="#/ibn/${lauf.id}/anlage">Zum Vorgang</a></p>` : ''}
+    ${F_.length ? F_.map(f => { const L = R[f]; return `<details class="block" data-auf="ring-${esc(f)}"><summary>Zentrale ${esc(L[0]?.zentrale ?? '')} · Ring ${esc(L[0]?.ring ?? '')} – ${L.length} Teilnehmer</summary>
+      <div class="tabelle-rahmen hoch"><table class="liste eng"><thead><tr><th>Pos.</th><th>Adresse</th><th>Rolle</th><th>Typ</th><th>MG/Nr.</th><th>Text</th><th></th></tr></thead><tbody>${L.map(zeile).join('')}</tbody></table></div></details>`; }).join('')
+      : '<p class="leer">Noch keine Ringe. Sie entstehen über den Import im Vorgang (Inbetriebnahme oder Anlagenänderung).</p>'}`;
 }
 
 // --- Meldegruppen und Melder (Liste 13.12.2026): eine Ansicht in der Optik der Melder-Matrix mit allen Funktionen der bisherigen Reiter
@@ -156,7 +200,7 @@ if (typeof document !== 'undefined') document.addEventListener('click', e => { i
 export const ringeVon = G => [...new Set((G || []).map(g => g.ring).filter(Boolean))].sort((x, y) => String(x).localeCompare(String(y), 'de', { numeric: true }));
 const gruppenArt = (g, ema) => ema ? 'Einbruch' : g.typ === 'hand' ? 'nicht automatisch' : g.typ === 'tech' ? 'technisch' : 'automatisch';
 function gruppen(z, a) {
-  const G = F.gruppenVon(a), ed = F.darf(1), alle = F.melderVon(a), jahr = +heute().slice(0, 4), js = F.jahresStand(a.id, jahr, '');
+  const G = F.gruppenVon(a), ed = technikEd(a), alle = F.melderVon(a), jahr = +heute().slice(0, 4), js = F.jahresStand(a.id, jahr, '');
   const auto = alle.filter(m => F.istAuto(m.art)).length, ema = a.typ === 'EMA', wahl = ed && !ema && G.length > 0, GM = new Map(G.map(g => [String(g.mg), g]));
   if (MGW.aid !== a.id) { MGW.aid = a.id; MGW.sel = new Set(); MGW.letzte = null; }
   for (const mg of [...MGW.sel]) if (!G.some(g => g.mg === mg)) MGW.sel.delete(mg);
@@ -355,7 +399,7 @@ A.melderImport = () => melderImportDialog(AID);
 
 // --- Übertragungsgerät der Einbruchmeldeanlage (wie im Prüfbuch: Geräte und Wachdienst)
 function ueGeraete(z, a, t) {
-  const L = a.uegeraete || [], ed = F.darf(1), fl = t.felder.filter(f => f.bereich === 'ue');
+  const L = a.uegeraete || [], ed = technikEd(a), fl = t.felder.filter(f => f.bereich === 'ue');
   z.innerHTML = `<div class="titelzeile"><h2>Übertragungsgerät</h2>${ed ? '<button class="b primaer" data-a="ueNeu">＋ Übertragungsgerät</button>' : ''}</div>
     <table class="liste"><thead><tr><th>Hersteller</th><th>Typ</th><th>Standort</th><th>Bemerkung</th><th></th></tr></thead><tbody>
     ${L.map((u, i) => `<tr><td>${esc(u.hersteller || '')}</td><td>${esc(u.typ || '')}</td><td>${esc(u.ort || '')}</td><td>${esc(u.bem || '')}</td><td>${ed ? `<button class="b mini" data-a="ueBearb" data-i="${i}">Bearbeiten</button>` : ''}</td></tr>`).join('')}</tbody></table>
@@ -372,7 +416,7 @@ export const SFELD = [['gruppe', 'Steuergruppe', 'text', { pflicht: true }], ['a
   ['anz', 'Anzahl', 'zahl'], ['durch', 'Auslösung durch', 'text'], ['anschluss', 'Anschluss', 'text'], ['kontakt', 'Kontaktart', 'wahl', { werte: ['Öffner', 'Schließer'] }], ['bem', 'Bemerkungen', 'text'],
   ['orte', 'Ortstexte der Einheiten (eine Zeile je Einheit, z. B. „Klappe 1 – Flur EG“)', 'textlang', { zeilen: 3, breit: true }]];
 function steuer(z, a) {
-  const L = a.steuer || [], ed = F.darf(1);
+  const L = a.steuer || [], ed = technikEd(a);
   z.innerHTML = `${ed ? SK.sgKarte(sgZiel(a), a, { arten: SFELD.find(f => f[0] === 'art')[3].werte }) : (SK.sgLeer(a.sgv) ? '' : `<p class="mut klein" id="sg-nur-lesen">${esc('Offener Steuergruppen-Vorschlag aus dem Import – Übernehmen nur mit Schreibrecht')}</p>`)}<div class="titelzeile"><h2>Steuergruppen</h2>${ed ? '<button class="b primaer" data-a="steuerNeu">＋ Steuergruppe</button>' : ''}</div>
     <table class="liste"><thead><tr>${SFELD.map(f => `<th>${f[0] === 'orte' ? 'Einheiten / Orte' : f[1]}</th>`).join('')}<th>Funktionale Kette</th><th></th></tr></thead><tbody>
     ${L.map((s, i) => `<tr>${SFELD.map(f => `<td>${f[0] === 'orte' ? `<small>${F.steuerEinheiten(s).filter(x => x.ort).map(x => `${x.n}: ${esc(x.ort)}`).join('<br>')}</small>` : esc(s[f[0]] || '')}</td>`).join('')}<td>${(() => { const d = F.ketteZuletzt(a.id, s.id); const alt = !d || d < `${+heute().slice(0, 4) - 3}${heute().slice(4)}`; return `<small class="${alt ? 'rot' : 'mut'}">${d ? 'zuletzt ' + de(d) : 'noch nicht erfasst'}${alt ? ' (fällig, alle 3 Jahre)' : ''}</small>`; })()}</td><td>${ed ? `<button class="b mini" data-a="steuerBearb" data-i="${i}">Bearbeiten</button>` : ''}</td></tr>`).join('')}</tbody></table>
@@ -383,7 +427,7 @@ function steuer(z, a) {
 // „ignorieren“ merkt die Teilnehmer in a.sgi. listenBasis (Zusammenführung je Id) setzt speicher.js.
 const sgZiel = a => ({ art: 'anlage', id: a.id || AID, vorhandene: x => x.steuer || [], uebernehmen: sgUebernehmen });
 function sgUebernehmen(a) {
-  if (!F.darf(1)) { toast('Keine Berechtigung, Steuergruppen zu ändern.', 'fehler'); return; }
+  if (!technikEd(a)) { toast(F.darf(1) ? 'Steuergruppen ändert man über einen Vorgang (✎ Ändern).' : 'Keine Berechtigung, Steuergruppen zu ändern.', 'fehler'); return; }
   const v = a.sgv; if (!v?.gruppen?.length) return;
   const { zuordnung } = SK.sgAbgleich(sgZiel(a), a), tn = v.tn || [], opt = { anzOrte: !!v.anzOrte }, B = a.steuer || [];
   const belegt = new Map(B.filter(x => x && x.id != null).map(x => [String(x.id), x]));
@@ -415,10 +459,10 @@ async function listenDialog(feld, titel, FELDER, i, vor = {}, dazu = {}) {   // 
   const a = hol(AID), L = [...(a[feld] || [])], w = i >= 0 ? L[i] : vor;
   const pruef = feld === 'steuer' ? x => { const n = parseInt(x.anz, 10) || 1, z = String(x.orte || '').split(/\r?\n/).filter(t => t.trim()).length; if (n > 200) throw new Error('Höchstens 200 Einheiten je Steuergruppe.'); if (z > n) throw new Error(`Es sind ${z} Ortstexte eingetragen, aber nur ${n} Einheit(en). Bitte die Anzahl anpassen.`); } : () => {};
   const gl = feld === 'geraeteliste';
-  const ok = await dialog(titel, `${feld === 'netz' && w.modul ? `<p class="mut" id="nt-modul">an Modul ${esc(modulAdresse(w.modul))}</p>` : ''}<div class="raster">${felder(FELDER, w)}</div>`, {
+  const ok = await dialog(titel, `${feld === 'netz' && w.modul ? `<p class="mut" id="nt-modul">an Modul ${esc(modulAdresse(w.modul))}</p>` : ''}<div class="raster">${felder(FELDER, w)}</div>${feld === 'netz' ? netzRechnungHtml(w) : ''}`, {
     knoepfe: `${i >= 0 ? '<button class="b gefahr" value="weg">Löschen</button>' : ''}<button type="button" class="b" data-zu>Abbrechen</button><button class="b primaer" value="ok">Speichern</button>`,
     beiOk: d => { pflicht(d); const x = gl ? geraetLesen(lesen(d)) : (({ typsuche, ...r }) => r)(lesen(d)); pruef(x); x.id = w.id || feld[0] + Date.now().toString(36); const gx = { ...w, ...x }, wg = gl ? weitergabe(a, gx, w) : {}; if (gx.steuerId) x.steuerId = gx.steuerId; if (i >= 0) L[i] = { ...w, ...x }; else L.push({ ...vor, ...x }); speichere('anlage', AID, { [feld]: L, ...dazu, ...wg }); }
-  }, gl ? geraetSichtbar : null);
+  }, gl ? geraetSichtbar : feld === 'netz' ? netzRechnungBinden : null);
   if (ok === 'weg' && await frage('Löschen', 'Eintrag wirklich löschen?', 'Löschen')) { L.splice(i, 1); speichere('anlage', AID, { [feld]: L }); }
   if (ok) UI.neuZeichnen();
 }
@@ -432,6 +476,20 @@ export const NFELD = () => [['ort', 'Standort / Bezeichnung', 'text', { pflicht:
   ['anz', 'Anzahl Akkus', 'zahl'], ['ub', 'Betriebsspannung (V)', 'wahl', { werte: ['12', '24'] }], ['bf', 'Bemessungsfaktor', 'wahl', { werte: ['1', '1,25'] }],
   ['din', 'Geforderte Überbrückungszeit (h)', 'wahl', { werte: hol(AID)?.typ === 'EMA' ? F.listen().emaDin : F.listen().din }], ['ul', 'Ladespannung (V)', 'zahl'], ['ua', 'Akkuspannung (V)', 'zahl'], ['ir', 'Ruhestrom (mA)', 'zahl'], ['ia', 'Alarmstrom (mA)', 'zahl'],
   ['temp', 'Temperatur (°C)', 'zahl'], ['sich', 'Sicherungsbezeichnung', 'text'], ['bem', 'Bemerkung', 'text']];
+/** Lastenheft 16.12.2026 (A2): im Netzteil-Dialog unter den Messwerten live die Überbrückungszeit; ohne Alarmstrom der Schalter
+ *  „Alarmstrom fehlt: 2 × Ruhestrom ansetzen“ (Feld richtwert, Vorgabe aus). Gleich in der Anlage und im Entwurf der Inbetriebnahme. */
+export const netzRechnungHtml = w => `<input type="hidden" data-k="richtwert" id="nt-rw" value="${w?.richtwert ? 'true' : ''}"><div class="netzrechnung-zeile"><p class="netzrechnung" id="nt-ueb" aria-live="polite"></p>
+  <button type="button" class="b klein schalter" id="nt-rwknopf" aria-checked="false" role="switch">Alarmstrom fehlt: 2 × Ruhestrom ansetzen</button></div>`;
+export function netzRechnungBinden(d) {
+  const rw = d.querySelector('#nt-rw'), k = d.querySelector('#nt-rwknopf'), aus = d.querySelector('#nt-ueb'); if (!rw || !k || !aus) return;
+  const zeigen = () => {
+    const x = lesen(d), iaDa = String(x.ia || '').trim() !== '', an = !!rw.value;
+    k.hidden = iaDa; k.setAttribute('aria-checked', an ? 'true' : 'false');
+    aus.textContent = 'Überbrückungszeit: ' + F.ueberbrueckungText({ ...x, richtwert: an });
+  };
+  k.addEventListener('click', () => { rw.value = rw.value ? '' : 'true'; zeigen(); });
+  d.addEventListener('input', zeigen); d.addEventListener('change', zeigen); zeigen();
+}
 /** Ringdaten der Anlage für Verweise Netzteil → Modul (wie das Blockschaltbild ohne IBN: Import an der Anlage, frühere Inbetriebnahme, Meldegruppen) */
 function ringeAnlage(a) {
   const frueher = liste('pruefung', x => x.anlage === a.id && F.ibnArt(x.art) && x.status !== 'abgebrochen').sort((x, y) => String(y.datum || '').localeCompare(String(x.datum || ''))).map(tnAusPruefung).find(L => L.length) || [];
@@ -448,14 +506,14 @@ A.netzModul = el => {   // nur durch den Benutzer, nur mit Schreibrecht; ändert
   speichere('anlage', AID, { netz: a.netz.map(n => n && String(n.id) === id ? { ...n, modul: el.value } : n) }); UI.neuZeichnen();
 };
 function netz(z, a) {
-  const L = a.netz || [], ed = F.darf(1), RT = L.some(n => n?.modul) ? ringeAnlage(a) : [], RF = tnFelder(RT);
+  const L = a.netz || [], ed = technikEd(a), RT = L.some(n => n?.modul) ? ringeAnlage(a) : [], RF = tnFelder(RT);
   z.innerHTML = `<div class="titelzeile"><h2>Netzteile und Akkus</h2>${ed ? '<button class="b primaer" data-a="netzNeu">＋ Netzteil</button>' : ''}</div>
     ${!F.notstromDa(a) ? '<p class="hinweis">Laut Anlagendaten keine Notstromversorgung – Akkupunkte entfallen in der Prüfung.</p>' : ''}
     <table class="liste"><thead><tr><th>Standort</th><th>Akku</th><th>Einbau / Tausch</th><th>Messwerte</th><th>Überbrückung</th><th>Hinweise</th><th></th></tr></thead><tbody>
-    ${L.map((n, i) => { const h = F.stunden(n), t = F.tauschAm(n.einbau);
+    ${L.map((n, i) => { const ub = F.ueberbrueckung(n), h = ub.h, t = F.tauschAm(n.einbau);
       return `<tr><td><b>${esc(n.ort)}</b>${n.modul ? `<br><small class="mut">an Modul ${esc(modulAdresse(n.modul))}</small>${netzVerweis(n, RT, RF, ed)}` : ''}${n.hersteller || n.typ ? `<br><small>${esc([n.hersteller, n.typ].filter(Boolean).join(' '))}</small>` : ''}<br><small class="mut">${esc(n.sich || '')}</small></td><td>${esc(F.akkuName(n))} ${n.anz ? esc(n.anz) + ' × ' : ''}${n.ah ? esc(n.ah) + ' Ah' : ''}<br><small class="mut">${esc(n.ub || '')} V</small></td>
       <td>${de(n.einbau)}<br><small class="${t && t <= heute() ? 'rot' : 'mut'}">Tausch ${de(t)}</small></td><td><small>U<sub>L</sub> ${esc(n.ul || '–')} V · U<sub>A</sub> ${esc(n.ua || '–')} V<br>I<sub>R</sub> ${esc(n.ir || '–')} mA · I<sub>A</sub> ${esc(n.ia || '–')} mA</small></td>
-      <td>${h === null ? '<span class="mut">nicht berechenbar</span>' : `<b class="${zahl(n.din) && h < zahl(n.din) ? 'rot' : ''}">${komma(h, 1)} h</b>`}<br><small class="mut">gefordert ${esc(n.din || '–')} h</small></td>
+      <td>${h === null ? `<span class="mut">${esc(F.ueberbrueckungText(n))}</span>` : `<b class="${zahl(n.din) && h < zahl(n.din) ? 'rot' : ''}">${komma(h, 1)} h</b>${ub.richtwert ? '<br><small class="marke gelb" title="Alarmstrom = 2 × Ruhestrom">Richtwert</small>' : ''}`}<br><small class="mut">gefordert ${esc(n.din || '–')} h</small></td>
       <td><small>${F.messHinweise(n).map(esc).join('<br>')}</small></td><td>${ed ? `<button class="b mini" data-a="netzBearb" data-i="${i}">Bearbeiten</button>` : ''}</td></tr>
       ${(() => { const pl = plausNetz(n, a, null); return pl.length ? `<tr><td colspan="7">${plausHtml(pl, n.abw, `n:${a.id}:${n.id}`, !ed)}</td></tr>` : ''; })()}`; }).join('')}</tbody></table>
     ${L.length ? '' : '<p class="leer">Keine Netzteile erfasst.</p>'}<p class="mut klein">Überbrückungszeit = (Kapazität ÷ Bemessungsfaktor − Alarmstrom × 0,5 h) ÷ Ruhestrom. Akkutausch nach 4 Jahren.</p>`;
@@ -466,7 +524,7 @@ A.netzBearb = el => listenDialog('netz', 'Netzteil bearbeiten', NFELD(), +el.dat
 // --- Seiten der weiteren Anlagentypen (Angaben und Gerätelisten)
 export const feldArt = f => [f.id, f.name, f.art === 'wahl' ? 'wahl' : f.art === 'janein' ? 'janein' : f.art === 'zahl' ? 'zahl' : f.art === 'textlang' ? 'textlang' : f.art === 'datum' ? 'datum' : 'text', { werte: f.werte, pflicht: !!f.haupt }];
 function seite(z, a, s, t) {
-  const fl = t.felder.filter(f => f.bereich === s.id), ed = F.darf(1);
+  const fl = t.felder.filter(f => f.bereich === s.id), ed = technikEd(a);
   if (s.art === 'angaben') {
     const w = a.seiten || {};
     z.innerHTML = `<div class="titelzeile"><h2>${esc(s.titel)}</h2>${ed ? '<button class="b primaer" data-a="seiteSpeichern">Speichern</button>' : ''}</div><div class="raster karte" id="seitef" data-seite="${s.id}">${felder(fl.map(feldArt), w, 'sf-')}</div>`;
@@ -515,7 +573,7 @@ export const bereichLesen = d => { const x = lesen(d); return { name: x.name, el
 export const bereichZeilen = (L, wahl, mitMg, letzte) => BER.baumListe(L).map(b => `<tr data-tiefe="${b.tiefe}" class="${b.bestand ? 'gesperrt' : ''}"><td><span class="ber-name" style="padding-left:${b.tiefe * 1.4}rem">${b.tiefe ? '<span class="mut">└</span> ' : ''}${esc(b.name)}</span></td>${mitMg ? `<td>${esc(bereiche(b.mg || []))}</td>` : ''}
   <td>${esc(BER.geraeteNamen(wahl, b.geraete).join(', '))}</td><td class="ber-notiz">${esc(b.notiz ?? b.bem ?? '')}</td>${letzte(b)}</tr>`).join('');
 function bereicheSeite(z, a, t) {
-  const L = a.bereiche || [], ed = F.darf(1), wahl = bereichGeraete(a);
+  const L = a.bereiche || [], ed = technikEd(a), wahl = bereichGeraete(a);
   z.innerHTML = `<div class="titelzeile"><h2>Bereiche</h2>${ed ? '<button class="b primaer" data-a="berNeu">＋ Bereich</button>' : ''}</div>
     <p class="mut">Z. B. Gebäude, Geschosse oder Nutzungseinheiten – beliebig tief verschachtelt. Jedem Bereich lassen sich Notizen, Meldegruppen und Geräte zuordnen. Gibt es Bereiche, wird in der Wartung je Bereich nach baulichen Änderungen gefragt.</p>
     <div class="tabelle-rahmen"><table class="liste k-bereiche"><thead><tr><th>Bereich</th>${t.melder ? '<th>Meldegruppen</th>' : ''}<th>Geräte</th><th>Notizen</th><th></th></tr></thead><tbody>${bereichZeilen(L, wahl, t.melder, b => `<td class="aktionen">${ed ? `<button class="b mini" data-a="berBearb" data-id="${esc(b.id)}">Bearbeiten</button><button class="b mini" data-a="berNeu" data-eltern="${esc(b.id)}" title="Unterbereich von „${esc(b.name)}“ anlegen">＋ Unterbereich</button>` : ''}</td>`)}</tbody></table></div>
@@ -622,7 +680,7 @@ document.addEventListener('input', e => {
 export const GLSP = [['kat', 'Kategorie'], ['anz', 'Anzahl'], ['bez', 'Bezeichnung'], ['hersteller', 'Hersteller'], ['typ', 'Typ'], ['vds', 'VdS-Nummer'], ['bem', 'Bemerkung']];
 export const glZelle = (g, k) => k === 'kat' ? `${esc(katName(g))}${g.kat === 'fwp' && g.unterart ? `<br><small class="mut">${esc(g.unterart)}</small>` : ''}` : esc(g[k] ?? '');
 function geraeteliste(z, a) {
-  const L = a.geraeteliste || [], ed = F.darf(1), V = Object.entries(a).filter(([k, v]) => k.startsWith('gv_') && v);
+  const L = a.geraeteliste || [], ed = technikEd(a), V = Object.entries(a).filter(([k, v]) => k.startsWith('gv_') && v);
   z.innerHTML = `<div class="titelzeile"><h2>Geräteaufstellung</h2><div class="knopfreihe">${ed ? '<button class="b primaer" data-a="glNeu">＋ Gerät</button><button class="b" data-a="glEinlesen">Aus Word/Excel einlesen</button>' : ''}${L.length ? '<button class="b" data-a="glWord">Geräteaufstellung (Word)</button>' : ''}</div></div>
     <table class="liste"><thead><tr>${GLSP.map(f => `<th>${f[1]}</th>`).join('')}<th></th></tr></thead><tbody>${L.map((g, i) => `<tr>${GLSP.map(([k]) => `<td>${glZelle(g, k)}</td>`).join('')}<td>${ed ? `<button class="b mini" data-a="glBearb" data-i="${i}">Bearbeiten</button>` : ''}</td></tr>`).join('')}</tbody></table>
     ${L.length ? '' : '<p class="leer">Noch keine Geräte erfasst (z. B. Zentrale, Bedienfelder, Netzteile, Koppler, Signalgeber mit VdS-Nummer).</p>'}
@@ -661,7 +719,7 @@ A.mxMg = el => { MXF.mg = el.value; clearTimeout(A._mx); A._mx = setTimeout(() =
 A.mxSt = el => { MXF.st = el.value; clearTimeout(A._mx); A._mx = setTimeout(() => mxNeu('mx-st'), 250); };
 A.mxNur = el => { MXF.nur = el.checked; UI.neuZeichnen(); };
 function matrix(c, a) {
-  const G = F.gruppenVon(a), S_ = a.steuer || [], M = a.matrix || {}, ed = F.darf(1);
+  const G = F.gruppenVon(a), S_ = a.steuer || [], M = a.matrix || {}, ed = technikEd(a);
   if (!S_.length || !G.length) { c.innerHTML = '<h2>Steuermatrix</h2><p class="leer">Die Steuermatrix braucht Meldegruppen und Steuergruppen (Anlagentechnik).</p>'; return; }
   const fm = klein(MXF.mg), fs = klein(MXF.st), mgSet = new Set(nummern(MXF.mg, 9999));
   const GF = G.filter(g => (!fm || (mgSet.size ? mgSet.has(g.mg) : klein(g.text).includes(fm))) && (!MXF.nur || S_.some(s => (M[s.id] || []).includes(g.mg))));
@@ -776,7 +834,7 @@ export async function mangelAbstellen(id, pid = null) {
 A.mangelGeloescht = async el => {
   const m = hol(el.dataset.id);
   const ok = await dialog('Mangel löschen', `<p>${esc(F.mangelOrt(m))}: ${esc(m.text)}</p><p class="mut">Der Mangel bleibt mit Datum, Name und Grund im Verlauf sichtbar, zählt aber nicht mehr als offen.</p>${felder([['grund', 'Grund (z. B. Fehleingabe)', 'text']])}`, {
-    okText: 'Als gelöscht vermerken', beiOk: d => { speichere('mangel', m.id, { status: 'geloescht', geloescht: { datum: heute(), von: S.benutzer.name, grund: lesen(d).grund } }); }
+    okText: 'Als gelöscht vermerken', gefahr: true, beiOk: d => { speichere('mangel', m.id, { status: 'geloescht', geloescht: { datum: heute(), von: S.benutzer.name, grund: lesen(d).grund } }); }
   });
   if (ok) UI.neuZeichnen();
 };
@@ -837,9 +895,9 @@ export async function auftragDialog(id, aid = AID, vorgabe = null) {
   const vorgaenge = !id ? '' : `<h3>Vorgänge</h3><div id="auvg">${VG.length ? `<ul class="schlicht">${VG.map(e => `<li><a href="#/einsatz/${e.id}" data-zu>${de(e.datum)} · ${esc(E.EARTEN[e.art] || e.art)}: ${esc(e.titel || '')}</a> <span class="marke ${e.status === 'abgeschlossen' ? 'gruen' : 'gelb'}">${e.status === 'abgeschlossen' ? 'abgeschlossen' : 'offen'}</span></li>`).join('')}</ul>` : '<p class="mut">Noch keine Vorgänge in diesem Auftrag.</p>'}
     ${anlVg && F.darf(1) ? `<div class="knopfreihe">${['errichtung', 'unterweisung', 'abnahme', 'uebergabe', 'instandsetzung'].filter(k => F.darfTaetig(F.EINSATZ_TAET[k], anlVg)).map(k => `<button type="button" class="b klein" data-auvgneu="${k}">＋ ${esc(E.EARTEN[k])}</button>`).join('')}</div>` : ''}</div>`;
   const anl = !aid ? `<div class="feld breit"><span>Anlage</span>${(await import('./suchwahl.js')).wahlFeld('au-anlage', 'anlage', '')}</div>` : '';
-  const ok = await dialog(id ? (w.intern ? 'Interner Auftrag' : 'Auftrag bearbeiten') : 'Auftrag anlegen', `${w.intern ? `<p class="hinweis" id="auintern">Interner Auftrag zu einem Einsatz ohne Auftrag. Er steht nicht im Reiter „Aufträge“. Mit einer echten Auftragsnummer wird er zu einem normalen Auftrag: <button type="button" class="b klein" data-a="auUmwandeln" data-id="${id}">In Auftrag umwandeln</button></p>` : ''}<div class="raster">${anl}${felder([['nummer', w.intern ? 'Interne Nummer' : 'Auftragsnummer', 'text', { pflicht: true, max: 32, nurLesen: !!w.intern }], ['datum', 'Datum', 'datum', { pflicht: true }], ['titel', 'Titel', 'text', { pflicht: true, max: 150 }], ['status', 'Stand', 'wahl', { werte: F.listen().auftragstatus }],
+  const ok = await dialog(id ? (w.intern ? 'Interner Auftrag' : 'Auftrag bearbeiten') : 'Auftrag anlegen', `${w.intern ? `<p class="hinweis" id="auintern">Interner Auftrag zu einem Vorgang ohne Auftrag. Er steht nicht im Reiter „Aufträge“. Mit einer echten Auftragsnummer wird er zu einem normalen Auftrag, oder er geht in einem vorhandenen Auftrag auf: <button type="button" class="b klein" data-a="auUmwandeln" data-id="${id}">In Auftrag umwandeln</button> <button type="button" class="b klein" data-a="auZuordnen" data-id="${id}">Einem Auftrag zuordnen</button></p>` : ''}<div class="raster">${anl}${felder([['nummer', w.intern ? 'Interne Nummer' : 'Auftragsnummer', 'text', { pflicht: true, max: 32, nurLesen: !!w.intern }], ['datum', 'Datum', 'datum', { pflicht: true }], ['titel', 'Titel', 'text', { pflicht: true, max: 150 }], ['status', 'Stand', 'wahl', { werte: F.listen().auftragstatus }],
     ['prioritaet', 'Priorität', 'wahl', { werte: ['Niedrig', 'Mittel', 'Hoch'] }], ['massnahme', 'Grund der Maßnahme', 'textlang', { zeilen: 2 }],
-    ['text', 'Beschreibung / Leistung', 'textlang', { zeilen: 3 }], ['zeit', 'Zeitaufwand', 'text'], ['besonderheiten', 'Besonderheiten', 'text'], ['techniker', 'Techniker', 'liste', { werte: F.techniker }], ['notiz', 'Notiz (nur im Auftrag sichtbar)', 'text']], w)}
+    ['text', 'Beschreibung / Leistung', 'textlang', { zeilen: 3 }], ['zeit', 'Zeitaufwand', 'text'], ['zone', 'Fahrzone', 'text', { max: 10, platz: (() => { const o = F.objektVon(hol(aid || w.anlage)); return o?.zone ? `aus Objekt: ${o.zone}` : 'aus Objekt (keine hinterlegt)'; })() }], ['besonderheiten', 'Besonderheiten', 'text'], ['techniker', 'Techniker', 'liste', { werte: F.techniker }], ['notiz', 'Notiz (nur im Auftrag sichtbar)', 'text']], w)}
     ${felder([['frist', 'Frist', 'datum']], w, 'au-')}
     ${(() => { const v = KD.auftragAuswahl(aid || w.anlage); return `<div class="feld breit"><span>Kunde des Auftrags (optional)</span>${SW.wahlFeld('au-kunde', 'kunde', w.kunde || '', { leer: '– Kunde der Anlage (Vertragskunde) –', aktion: 'auKundeWechsel', knopf: 'Kunde auswählen' })}</div>
       ${KT.kontakteFeld(Array.isArray(w.kontakte) && w.kontakte.length ? w.kontakte : w.ansprechpartner ? [{ name: w.ansprechpartner, funktion: '', daten: [], quelle: '' }] : [], KT.kontaktAuswahl({ kunde: w.kunde || '', anlage: aid || w.anlage }))}
@@ -880,6 +938,20 @@ A.auNeuInWahl = async el => {
   const au = hol(nid); s.insertAdjacentHTML('beforeend', `<option value="${esc(nid)}">${esc(au?.nummer || '')} · ${esc(au?.titel || '')}</option>`); s.value = nid;
 };
 /** internen Auftrag in einen echten umwandeln: bekommt eine echte Auftragsnummer und steht danach bei den Aufträgen */
+/** Lastenheft 16.12. (1.0a): internen Auftrag nachträglich einem vorhandenen echten Auftrag derselben Anlage zuordnen. Vorgänge, Buchungen,
+ *  Aufgaben, Termine, Lieferscheine und Dokumente hängen danach am echten Auftrag; Zeiten, Notizen und Positionen gehen mit; der interne wird ausgeblendet. */
+A.auZuordnen = async el => {
+  const au = hol(el.dataset.id); if (!au?.intern || nichtFrei('auftraege')) return;
+  const IA = await import('./internauftrag.js'), Z = liste('auftrag', y => !y.intern && !y.zusammengefuehrt && y.id !== au.id && F.auftragAnlagen(y).includes(au.anlage)).sort((a, b) => String(b.datum).localeCompare(String(a.datum)));
+  if (!Z.length) { toast('Für diese Anlage gibt es keinen anderen Auftrag.', 'fehler'); return; }
+  const ziel = await dialog('Einem Auftrag zuordnen', `<p>Der interne Auftrag ${esc(au.nummer)} geht in einem vorhandenen Auftrag auf: Vorgänge, Zeiten, Notizen und Positionen hängen danach dort.</p><div class="raster">${felder([['ziel', 'Auftrag', 'wahl', { werte: Z.map(y => [y.id, `${y.nummer || ''} · ${y.titel || ''}`]), pflicht: true }]], {}, 'zu-')}</div>`, { okText: 'Zuordnen', beiOk: d => { pflicht(d); return lesen(d).ziel; } });
+  if (!ziel || ziel === true) return;
+  const zr = hol(ziel), r = IA.zuordnen(au, zr);
+  if (Object.keys(r.ziel).length) speichere('auftrag', ziel, r.ziel);
+  for (const art of IA.AN_AUFTRAG) for (const x of liste(art, y => y.auftrag === au.id)) speichere(art, x.id, { auftrag: ziel });
+  speichere('auftrag', au.id, { ...r.intern, verlauf: [...(au.verlauf || []), { stand: `zugeordnet zu ${zr.nummer || ziel}`, zeit: jetztIso(), von: S.benutzer.name }] });
+  toast(`Dem Auftrag ${zr.nummer || ''} zugeordnet.`); document.querySelectorAll('dialog[open]').forEach(d => d._fertig?.(null)); UI.neuZeichnen();
+};
 A.auUmwandeln = async el => {
   const au = hol(el.dataset.id); if (!au?.intern || nichtFrei('auftraege')) return;
   const ok = await dialog('In Auftrag umwandeln', `<p>Der interne Auftrag ${esc(au.nummer)} bekommt eine echte Auftragsnummer. Seine Vorgänge bleiben daran hängen.</p><div class="raster">${felder([['nummer', 'Auftragsnummer', 'text', { pflicht: true, max: 32 }]], {}, 'um-')}</div>`, {

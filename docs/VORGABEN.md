@@ -24,6 +24,13 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 - Startseite ist „Mein Bereich“.
 - Einstellungen und Auswahllisten in der Form des Service Assistant (Administrator – Anlagen; Akkus; Vorgaben).
 
+### 16.12.2026
+- Bestätigungsdialoge: Die Bestätigung hat den Fokus, Enter löst sie aus – nur bei Dialogen, die nichts löschen. Bei Löschen und Verwerfen liegt der Fokus auf „Abbrechen“; Enter löst dort nichts aus, Strg+Enter bestätigt.
+- Kein Springen nach Klick, Neuzeichnen oder Auf-/Zuklappen (Rollposition, offene Abschnitte und Fokus bleiben).
+- Zeilen zum Bearbeiten öffnen per Klick auf die ganze Zeile (nicht auf Haken, Knöpfen oder Feldern der Zeile).
+- Daten an der Anlage sind gesperrt. Geändert wird nur über einen Vorgang (Inbetriebnahme, Einsatz/Instandsetzung, Auftrag, Wartung, Anlagenänderung). Ansehen geht immer.
+- Unterschrift am Handy im Querformat.
+
 ## Arbeitsweise
 - Änderungen in Branches mit Pull Request; zusammengeführt wird erst, wenn der Auftraggeber es will.
 - Neue Versionen als ZIP und APK im Ordner „Claude“ auf dem PC des Auftraggebers, ältere nach „Vergangene versionen“.

@@ -2,7 +2,7 @@
 Sprung aus der Melder-Matrix per Rechtsklick ohne Änderung des Prüfstands (Wartung). Aufruf: python tests/browser_plaene.py"""
 import os, sys, re
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from ibn_helfer import warte, Lauf, aufbauen, browser, hol, liste, speichere, ok, sync_playwright, expect, HIER
+from ibn_helfer import warte, Lauf, aufbauen, browser, hol, liste, speichere, ok, sync_playwright, expect, HIER, vorgang_offen
 
 L = Lauf("Pläne")
 U = aufbauen()
@@ -39,7 +39,7 @@ try:
         pg.uncheck("#pl-eigene")
         # ---------------- C4: Sprung aus der Matrix der Wartung
         pg.goto(U.host + "/#/anlage/a1/pruefungen"); pg.click('[data-a="pruefungNeu"][data-art="Wartung"]'); ok(pg)
-        warte(pg, "location.hash.startsWith('#/pruefung/')"); pid = pg.evaluate("location.hash.split('/')[2]")
+        pid = vorgang_offen(pg)
         pg.goto(U.host + "/#/pruefung/%s/melder" % pid); pg.wait_for_selector('.melder-matrix [data-k="1/2"]')
         pg.click('.melder-matrix [data-k="1/2"]', button="right")
         expect(pg.locator(".kontextmenue")).to_contain_text("Auf Plan zeigen"); L.gut("Rechtsklick öffnet das Menü „Auf Plan zeigen · Mangel · Notiz“")

@@ -1,5 +1,6 @@
 // BMA Servicebuch – kleine Hilfen für die Oberfläche (ohne Fremdbibliotheken)
 import { werteNach } from './listenwahl.js';
+import { zustandSchluessel, gefahrErkannt } from './bedienung.js';
 /** Aktionen der Oberfläche: data-a="name" (Klick), data-c (Änderung), data-i (Eingabe) → A.name(element, ereignis) */
 export const A = {};
 /** von app.js gesetzt: aktuelle Seite neu zeichnen */
@@ -57,7 +58,7 @@ export function toast(text, art = '') {
 
 // ---------- Dialoge (Popup-Fenster)
 let offen = [];
-export function dialog(titel, inhalt, { breit = false, knoepfe = null, beiOk = null, okText = 'Speichern', abbrechen = 'Abbrechen', schliessbar = true } = {}, nachOeffnen = null) {
+export function dialog(titel, inhalt, { breit = false, knoepfe = null, beiOk = null, okText = 'Speichern', abbrechen = 'Abbrechen', schliessbar = true, gefahr } = {}, nachOeffnen = null) {
   return new Promise(res => {
     const d = document.createElement('dialog');
     d.className = 'dlg' + (breit ? ' breit' : '');
@@ -76,14 +77,73 @@ export function dialog(titel, inhalt, { breit = false, knoepfe = null, beiOk = n
       try { const r = await beiOk(d); if (r === false) return; fertig(r === undefined ? true : r); }
       catch (err) { f.textContent = err.message || String(err); }
     });
+    // Lastenheft 16.12.2026 (1.2): Ohne Gefahr hat „OK“ den Fokus und Enter (auch im einzeiligen Feld) bestätigt; mit Gefahr (Löschen, Verwerfen …)
+    // hat „Abbrechen“ den Fokus, Enter löst nichts aus, Strg+Enter bestätigt (bedienung.js). In textarea bleibt Enter ein Zeilenumbruch.
+    const okKnopf = d.querySelector('footer button[value="ok"]'), istGefahr = gefahr ?? gefahrErkannt(okKnopf ? okKnopf.textContent : okText, okKnopf?.className);
+    d.dataset.gefahr = istGefahr ? '1' : '';
+    d.addEventListener('keydown', e => {
+      if (e.key !== 'Enter' || e.defaultPrevented || e.ctrlKey || e.metaKey || e.isComposing) return;
+      const t = e.target; if (t.tagName === 'TEXTAREA' || t.isContentEditable) return;
+      if (istGefahr && (t.tagName !== 'BUTTON' || t.value === 'ok')) e.preventDefault();
+      // ohne Gefahr bestätigt Enter im Eingabefeld immer „OK“ – nicht den ersten Absende-Knopf des Formulars (das wäre z. B. „Löschen“ im Netzteil-Dialog)
+      else if (!istGefahr && okKnopf && t.tagName === 'INPUT' && !/^(button|submit|reset|checkbox|radio|file)$/.test(t.type)) { e.preventDefault(); d.querySelector('form').requestSubmit(okKnopf); }
+    });
     d.setAttribute('tabindex', '-1');
     d.showModal();
-    d.focus({ preventScroll: true });      // nicht ins erste Textfeld springen (am Handy ginge sofort die Tastatur auf); Tab bzw. Antippen führt hinein
+    const start = istGefahr ? d.querySelector('footer [data-zu]') : okKnopf;
+    (start || d).focus({ preventScroll: true });      // nicht ins erste Textfeld springen (am Handy ginge sofort die Tastatur auf); Tab bzw. Antippen führt hinein
     d._fertig = fertig;
     if (nachOeffnen) nachOeffnen(d);
   });
 }
-export const frage = (titel, text, ja = 'Ja', nein = 'Abbrechen') => dialog(titel, `<p>${esc(text)}</p>`, { okText: ja, abbrechen: nein }).then(Boolean);
+/** Lastenheft 16.12.2026 (1.1, kein Springen): container mit html neu füllen, ohne dass die Seite springt.
+ *  Gemerkt und wiederhergestellt werden Rollposition des Fensters und aller gerollten Nachfahren, offene <details> und der Fokus
+ *  samt Cursor. Für den ersten Aufbau einer Seite (Adresswechsel) bleibt container.innerHTML = … */
+const datenVon = el => { const { lp, testKennung, ...d } = el.dataset || {}; return d; };   // lp: Lage in der Reiterleiste (leiste.js), ändert sich beim Neuzeichnen
+const schluesselVon = (el, c) => {
+  const d = el.dataset || {}, kl = (el.classList && el.classList[0]) || '';
+  const index = kl ? [...c.querySelectorAll('.' + CSS.escape(kl))].indexOf(el) : 0;
+  const summary = el.tagName === 'DETAILS' ? el.querySelector(':scope > summary')?.textContent : '';
+  return zustandSchluessel({ id: el.id, roll: d.roll, auf: d.auf, a: d.a || d.c || d.i, data: datenVon(el), klasse: kl, index, summary });
+};
+function finde(c, key) {
+  if (!key) return null;
+  const [art, rest] = [key.slice(0, key.indexOf(':')), key.slice(key.indexOf(':') + 1)];
+  if (art === 'id') return c.querySelector('#' + CSS.escape(rest)) || (c.id === rest ? c : null);
+  if (art === 'roll') return c.querySelector(`[data-roll="${CSS.escape(rest)}"]`);
+  if (art === 'auf') return c.querySelector(`[data-auf="${CSS.escape(rest)}"]`);
+  if (art === 'k') { const i = rest.lastIndexOf('#'); return c.querySelectorAll('.' + CSS.escape(rest.slice(0, i)))[+rest.slice(i + 1)] || null; }
+  if (art === 's') return [...c.querySelectorAll('details')].find(d => d.querySelector(':scope > summary')?.textContent.trim() === rest) || null;
+  if (art === 'a') { const name = rest.split('|')[0]; return [...c.querySelectorAll(`[data-a="${CSS.escape(name)}"], [data-c="${CSS.escape(name)}"], [data-i="${CSS.escape(name)}"]`)].find(e => schluesselVon(e, c) === key) || null; }
+  return null;
+}
+/** Zustand eines Bereichs vor dem Neuzeichnen merken (siehe neuZeichnen) */
+export function zustandSichern(c) {
+  if (!c) return null;
+  const rollen = [], auf = [];
+  for (const el of [c, ...c.querySelectorAll('*')]) if (el.scrollTop || el.scrollLeft) rollen.push([el === c ? '' : schluesselVon(el, c), el.scrollTop, el.scrollLeft]);
+  for (const d of c.querySelectorAll('details')) { const k = schluesselVon(d, c); if (k) auf.push([k, d.open]); }
+  const ak = document.activeElement, fokus = ak && ak !== c && c.contains(ak) ? { key: schluesselVon(ak, c), a: ak.selectionStart, e: ak.selectionEnd } : null;
+  return { fx: window.scrollX, fy: window.scrollY, rollen, auf, fokus };
+}
+/** gemerkten Zustand wiederherstellen: sofort und noch einmal im nächsten Animationsschritt (Layout, nachgeladene Abschnitte) */
+export function zustandHerstellen(c, z) {
+  if (!c || !z) return;
+  const rollen = () => {
+    for (const [k, t, l] of z.rollen) { const el = k === '' ? c : finde(c, k); if (el) { if (el.scrollTop !== t) el.scrollTop = t; if (el.scrollLeft !== l) el.scrollLeft = l; } }
+    if (window.scrollX !== z.fx || window.scrollY !== z.fy) window.scrollTo(z.fx, z.fy);
+  };
+  for (const [k, o] of z.auf) { const d = finde(c, k); if (d && d.tagName === 'DETAILS' && d.open !== o) d.open = o; }
+  const ae = document.activeElement;
+  if (z.fokus && (!ae || ae === document.body)) { const el = finde(c, z.fokus.key); if (el) { el.focus({ preventScroll: true }); try { if (z.fokus.a != null && el.setSelectionRange) el.setSelectionRange(z.fokus.a, z.fokus.e); } catch { /* Feldart ohne Cursor */ } } }
+  rollen(); requestAnimationFrame(rollen);
+}
+export function neuZeichnen(c, html) {
+  if (!c) return;
+  const z = zustandSichern(c); c.innerHTML = html; zustandHerstellen(c, z);
+}
+/** Ja/Nein-Frage. Lösch-Fragen („Daten löschen“, „Löschen lassen“ …) gelten als Gefahr, auch wenn das Wort nicht vorn steht (Lastenheft 16.12., 1.2) */
+export const frage = (titel, text, ja = 'Ja', nein = 'Abbrechen') => dialog(titel, `<p>${esc(text)}</p>`, { okText: ja, abbrechen: nein, gefahr: gefahrErkannt(ja) || /lösch|entfern|verwerf|stornier|leeren/i.test(ja) }).then(Boolean);
 export const hinweis = (titel, html) => dialog(titel, html, { knoepfe: '<button class="b primaer" value="ok">OK</button>' });
 
 /** Formularfelder: [schlüssel, beschriftung, art, optionen] → HTML; art: text|zahl|datum|zeit|textlang|wahl|janein|check */

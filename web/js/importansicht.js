@@ -91,6 +91,15 @@ function gegenueber(z) {
   return L;
 }
 
+/** Lastenheft 16.12.2026 (G1): festes Raster – die Einträge einer Zeile stehen in Vorhanden, Importiert und Abweichung auf gleicher Höhe
+ *  (je Index die größte Höhe der drei Spalten). Am Handy (Karten) liegen die Spalten untereinander: dann ohne Angleichen. */
+export function dzAngleichen(w = document) {
+  if (typeof window === 'undefined' || matchMedia('(max-width: 820px)').matches) return;
+  for (const tr of w.querySelectorAll('table.k-imp tbody tr')) {
+    const S = ['td.ki-vorh', 'td.ki-imp', 'td.ki-abw'].map(q => [...(tr.querySelector(q)?.querySelectorAll(':scope > .dz') || [])]);
+    const n = Math.max(...S.map(x => x.length)); for (let i = 0; i < n; i++) { const E = S.map(x => x[i]).filter(Boolean); E.forEach(e => { e.style.minHeight = ''; }); const h = Math.max(...E.map(e => e.getBoundingClientRect().height)); E.forEach(e => { e.style.minHeight = h + 'px'; }); }
+  }
+}
 /** Eine Zeile der Übersicht. W = { aus:Set, aenderungAus:Set, kuendDatei:Set (bestätigte Kündigungen laut Datei), rueckfragen:{} } */
 export function zeileHtml(z, W, P) {
   const [f, t] = ST[z.status] || ['grau', z.status], an = schreibt(z) && !W.aus.has(z.zeile), G = gegenueber(z);
@@ -180,3 +189,4 @@ export function protokollHtml(offen = false) {
   return `<details class="karte" id="ki-protokoll"${offen ? ' open' : ''}><summary>Letzte Importe <span class="mut">(${L.length})</span></summary><div class="tabelle-rahmen"><table class="liste eng k-log"><thead><tr><th>Datum</th><th>Datei</th><th>Von</th><th>Ergebnis</th></tr></thead><tbody>
     ${L.map(x => `<tr><td>${esc(de(String(x.datum || '').replace('T', ' ').slice(0, 16)))}</td><td>${esc(x.datei || '–')}</td><td>${esc(x.von || '')}</td><td><small>${esc(kurz(x.zahlen))}</small></td></tr>`).join('')}</tbody></table></div></details>`;
 }
+if (typeof window !== 'undefined') { let t = 0; addEventListener('resize', () => { clearTimeout(t); t = setTimeout(() => { if (document.querySelector('table.k-imp')) { for (const e of document.querySelectorAll('table.k-imp .dz')) e.style.minHeight = ''; dzAngleichen(document); } }, 150); }); }   // G1: nach Breitenwechsel neu angleichen

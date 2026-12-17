@@ -71,7 +71,7 @@ export function aenderungenAus(P, wahl = {}, ctx = {}) {
   const zeilen = (P.zeilen || []).filter(z => ['neu', 'geaendert', 'vorhanden'].includes(z.status) && !aus.has(z.zeile));
   // neuer Kunde nur, wenn mindestens eine seiner Anlagen angelegt wird (nicht alle zurückgestellt: Klärungsfall, Rückfrage „später“, doppelt)
   const legtAn = (z, ob) => !ob.vorhanden && !ob.doppelt && !zurueck(ob) && !spaeter(ob);
-  const neuNoetig = new Set(zeilen.filter(z => !z.kundeDb && (z.status === 'neu' || z.status === 'geaendert') && z.ob.some(ob => legtAn(z, ob))).map(z => z.gk));
+  const neuNoetig = new Set(zeilen.filter(z => !z.kundeDb && (z.status === 'neu' || z.status === 'geaendert') && z.ob.some(ob => legtAn(z, ob) || (ob.kundenwechsel && !ob.doppelt))).map(z => z.gk));   // G3: Kundenwechsel braucht den neuen Kunden
 
   // eigene Anlagentypen zuerst (nur wer Einstellungen schreiben darf)
   const typen = { ...(ctx.typen || {}) };
@@ -159,6 +159,7 @@ export function aenderungenAus(P, wahl = {}, ctx = {}) {
           if (aus1(d.k)) continue;
           if ((d.k === 'soll' || d.k === 'intervall' || d.k === 'ehemalig') && kuendDatei && aus1('vertrag')) continue;   // Quartale, Intervall und „nicht mehr ehemalig“ gehören zur Kündigung laut Datei: mit ihr abgewählt (T4)
           if (d.ziel === 'objekt') { if (d.k === 'zone') fo.zone = d.wert; if (d.k === 'oname') fo.name = d.wert; if (d.k === 'oadr') { Object.assign(fo, { strasse: d.wert.strasse, plz: d.wert.plz, ort: d.wert.ort }); if (d.ersetzt) fo.adresseVomKunden = false; } }
+          else if (d.k === 'kundenwechsel') { if (kid) { fa.kunde = kid; if (a.objekt) Object.assign(fo, ST.verbindung(kid, { rolle: 'Betreiber', protokolle: true })); zl.kundenwechsel = 1; } }   // G3: Anlage wechselt zum neuen Kunden
           else if (d.k === 'reaktivieren') { Object.assign(fa, { vertrag: d.wert.vertrag, soll: d.wert.soll, intervall: d.wert.intervall ?? null, start: d.wert.start ?? null }); zl.reaktivierungen = 1; }   // Kündigungsvermerk bleibt als Verlauf
           else fa[d.k] = d.wert;
         }

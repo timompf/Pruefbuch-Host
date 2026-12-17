@@ -5,6 +5,22 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Bedienung und Anlagenänderung (Lastenheft 16.12.2026, Schritt 1, Branch `fix/bedienung-16-12`)
+Grundlage: `docs/superpowers/specs/2026-12-16-lastenheft-16-12-design.md`.
+- **Kein Springen:** Speichern, Verschieben oder Bearbeiten zeichnet die Seite an Ort und Stelle neu – Rollposition, offene Abschnitte und Fokus bleiben (`web/js/kern.js`, `web/js/app.js`, `web/app.css`).
+- **Enter im Dialog:** Enter bestätigt den Dialog (OK), auch wenn der erste Knopf „Löschen“ ist. Bei Lösch-, Storno- und Verwerfen-Fragen steht der Fokus auf „Abbrechen“ und Enter löst nichts aus (`web/js/kern.js`, `web/js/bedienung.js`).
+- **Zeile anklicken:** Ein Klick auf eine Listenzeile (oder Enter) öffnet den Eintrag wie der Knopf daneben (`web/js/app.js`).
+- **Anlagentechnik nur über einen Vorgang:** Geräte, Netzteile, Steuergruppen und Ringe sind außerhalb eines Vorgangs schreibgeschützt. „Anlage ändern …“ legt einen neuen Vorgang **Anlagenänderung** an (Reiter Übersicht, Anlage, Abschluss; ohne Protokoll). Administratoren können ausnahmsweise „Ohne Vorgang ändern“; das wird an der Anlage vermerkt. Im Vorgang lassen sich auch Bestandseinträge ändern oder entfernen (`web/js/anlage.js`, `web/js/ibn.js`, `web/js/ibnanlage.js`, `web/js/phasen.js`, `web/js/fach.js`).
+- **Interne Auftragsnummer:** Jeder Vorgang (Wartung, Inbetriebnahme, Anlagenänderung, Einsatz vor Ort) ohne Auftrag bekommt einen internen Auftrag (Jahr, Kalenderwoche, Gerät, laufende Nummer). Ein später angelegter echter Auftrag kann ihn übernehmen („Internen Auftrag zuordnen“) (`web/js/internauftrag.js`, `web/js/vorgangauftrag.js`).
+- **Interner Auftrag fertig:** Ist der letzte Vorgang eines internen Auftrags abgeschlossen oder abgebrochen, ist der interne Auftrag fertig und offene Zeiten vor Ort sind beendet; ein Abbruch führt zurück zur Anlage. Übergabe-, Unterweisungs- und Abnahmedaten für Dokumente kommen bei internem Auftrag wie bisher aus den Vorgängen der Anlage (`web/js/vorortui.js`, `web/js/fach.js`, `web/js/dokumenteditor.js`, `web/js/ibn.js`, `web/js/pruefung.js`, `web/js/einsatz.js`).
+- **Melder-Matrix im Auftrag:** Das Kontextmenü (Rechtsklick, Menütaste) der Melder-Matrix funktioniert auch, wenn Wartung oder Inbetriebnahme als Phase eines Auftrags offen sind (`web/js/matrixmenue.js`).
+- **Ringe:** Die Anlage zeigt die Ringe unter „Ringe“ nur zum Lesen; geändert wird im Vorgang, übernommen beim Abschluss, mit Gegenüberstellung bei Abweichung (`web/js/ringabgleich.js`, `web/js/ibn.js`). Mehrere Teilnehmer auf einmal stapeln („Ausgewählte stapeln“) (`web/js/bsbeditor.js`, `web/js/blockschaltbild.js`). Zusatzinfos aus Hekatron-, Hertek- und Esser-Exporten bleiben am Teilnehmer erhalten (ⓘ) (`web/js/importe.js`).
+- **Überbrückungszeit:** Netzteil-Dialog rechnet live; ohne Alarmstrom heißt es überall „nicht berechenbar“ statt einer falschen Zahl (`web/js/fach.js`, `web/js/anlage.js`).
+- **Inbetriebnahme ohne Zentrale:** Fehlt die Zentrale, wird sie zu Beginn mit Hersteller, Typ und Bestandteilen erfasst (`web/js/ibn.js`).
+- **Geräteliste:** Gegliedert in Abschnitte (Zentrale, Bedienteile, Melder, Steuerungen, Netzteile, Peripherie, Übertragung, Sonstige) mit Leerzeile dazwischen (`web/js/geraete.js`).
+- **Kundenimport:** Spalten von Datei und Bestand stehen gleich breit (G1); eine Zusammenführung in der Vorschau übernimmt den vorhandenen Kunden statt einen Doppelten anzulegen (G2); ein Kundenwechsel am selben Standort wird erkannt bzw. als Klärungsfall gefragt (G3); im Klärungsfall „Alle aus Datei“/„Alle aus Bestand“ (G4) (`web/js/kundenplan.js`, `web/js/importaenderungen.js`, `web/js/klaerung.js`, `web/js/klaerungsansicht.js`, `web/js/importansicht.js`).
+- **Fahrzone:** Die Zone kommt aus Zeile, Auftrag, Objekt oder Kunde; der Auftrag zeigt, woher, und kann sie vom Objekt übernehmen (`web/js/buchung.js`, `web/js/auftragsbuch.js`, `web/js/auftrag.js`).
+
 ### Tests stabil, Tastatur (Paket K4, Branch `fix/tests-stabil`)
 - **Blockschaltbild mit der Tastatur:** Nur das gewählte Gerät liegt in der Tab-Reihenfolge. **Strg + Pfeiltasten** (oder Alt + Pfeiltasten) wechseln zum nächsten Gerät in Pfeilrichtung, Tab verlässt die Zeichnung (`web/js/bsbeditor.js`, `web/js/blockschaltbild.js`; Tastenhilfe in `web/js/bedienung.js`, `web/wiki.json`, `LIES MICH.txt`).
 - **Planstände:** Zwei in derselben Sekunde abgelegte Planstände stehen immer in derselben Reihenfolge, neuere Revision zuerst (`web/js/plaene.js`, `web/js/planeditor.js`).

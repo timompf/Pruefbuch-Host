@@ -124,13 +124,15 @@ function hvEsserPdf(lines){if(!lines||!lines.some(l=>/Installationsort:/.test(l)
 function hvBetrieb(t){const s=String(t||"").trim().toLowerCase(),re=/(\d+(?:[.,]\d+)?)\s*(jahre?|j\.?|monate?|mon\.?|wochen?|tage?|t\.?)(?=\s|$|,|;)/g,F={j:365.25,m:30.4375,w:7,t:1};let m,sum=0,n=0,rest=s;
  while((m=re.exec(s))){const x=m[2][0];sum+=parseFloat(m[1].replace(",","."))*F[x=="j"?"j":x=="m"?"m":x=="w"?"w":"t"];n++;rest=rest.replace(m[0],"");}
  return n&&!rest.replace(/[\s,;und]/g,"")?sum:null;}
+/* Lastenheft 16.12.2026 (A3): Spalten, die kein eigenes Feld haben, als Zusatzinfo „Bezeichnung: Wert“ (höchstens 500 Zeichen; wie infoZusammen in blockschaltbild.js) */
+function hvInfo(K,c,ohne){return K.map((h,j)=>[String(h||"").replace(/\*+$/,"").trim(),String(c[j]??"").trim()]).filter(([h,v],j)=>h&&v&&!/^[-–?.\s"]+$/.test(v)&&!ohne.includes(j)).map(([h,v])=>h+": "+v).join("\n").slice(0,500);}
 function hvHekatron(text,wr){const Z=hvZeilen(text),k=Z.findIndex(z=>/^"?Nummer"?;"?Typ"?;/i.test(z)&&/TZ\/Ring\/Pos/i.test(z));if(k<0)return null;
  const K=hvSplit(Z[k],";"),ix=re=>K.findIndex(c=>re.test(c)),iN=ix(/^nummer$/i),iT=ix(/^typ$/i),iR=ix(/tz\/ring/i),iB=ix(/^betriebszeit$/i);
  const P={fmt:"Hekatron – Subscriber data (CSV)",rows:[HVK_E],einz:true,skip:[],mg:{},hin:[]};let wrN=0,bzLeer=0;const bzBad=new Set();
  P.teilnehmer=[];
  Z.slice(k+1).forEach(z=>{if(!z.trim()||/^"?Nummer"?;/i.test(z))return;const c=hvSplit(z,";"),m=String(c[iN]||"").match(/^Gruppe\s+(\d{1,4})\s*\/\s*(\d{1,3})/i);
   {const t=String(c[iR]||"").split("/");if(t.length>=3&&+t[1]>0){const nm=String(c[iN]||""),ty=String(c[iT]||"").trim(),rolle=m?"melder":/^steuerung/i.test(nm)?"steuerung":/signal|sirene|blitz|^sg/i.test(nm+" "+ty)?"signalgeber":"modul";   /* 1.7.0: Teilnehmer mit Topologie (TZ/Ring/Pos) */
-   P.teilnehmer.push({zentrale:String(+t[0]),ring:String(+t[1]),pos:+t[2],adresse:String(+t[2])+(t[3]&&t[3]!=="1"?"."+t[3]:""),rolle,typ:ty,...(m?{mg:+m[1],nr:+m[2]}:{}),ort:nm,topologieSicher:true});}}
+   const info=hvInfo(K,c,[iN,iT,iR]);P.teilnehmer.push({zentrale:String(+t[0]),ring:String(+t[1]),pos:+t[2],adresse:String(+t[2])+(t[3]&&t[3]!=="1"?"."+t[3]:""),rolle,typ:ty,...(m?{mg:+m[1],nr:+m[2]}:{}),ort:nm,topologieSicher:true,...(info?{info}:{})});}}
   if(!m){const a=String(c[iN]||"").match(/^[A-Za-zÄÖÜäöü]+/);hvSkip(P,a?`${a[0]} (kein Melder)`:"Zentrale/Module",null);return;}
   const mg=+m[1],typ=hvTypHekatron(c[iT]);if(typ=="-"){hvSkip(P,`kein Melder (${c[iT]})`,mg);return;}
   const ring=String(c[iR]||"").split("/"),pl=ring.length>1&&/^\d+$/.test(ring[1])?String(+ring[1]):"";let bj="";
@@ -160,7 +162,7 @@ function hvHertekSemikolon(text){const Z=hvZeilen(text),k=Z.findIndex(z=>/^"?Kno
  const P={fmt:"Hertek – Teilnehmer (CSV)",rows:[HVK_E],einz:true,skip:[],mg:{},hin:[],teilnehmer:[]};
  for(const z of Z.slice(k+1)){if(!z.trim())continue;const c=hvSplit(z,";").map(x=>String(x).trim());if(!c[iK]||!c[iL]||!c[iA])continue;
   const mg=+c[iM],nr=+c[iN],tt=c[iT]||"",typ=hvTypHertek(tt),rolle=/signal|sirene|blitz|akust/i.test(tt)?"signalgeber":/relais|eingang|ausgang|modul|koppler/i.test(tt)?"modul":"melder";
-  P.teilnehmer.push({zentrale:c[iK],ring:c[iL],pos:0,adresse:c[iA],rolle,typ:tt,...(mg>=1?{mg}:{}),...(rolle==="melder"&&nr>=1?{nr}:{}),ort:c[iTx]||"",topologieSicher:false});
+  const info=hvInfo(hvSplit(Z[k],";"),c,[iK,iL,iA,iM,iTx,iT,iN]);P.teilnehmer.push({zentrale:c[iK],ring:c[iL],pos:0,adresse:c[iA],rolle,typ:tt,...(mg>=1?{mg}:{}),...(rolle==="melder"&&nr>=1?{nr}:{}),ort:c[iTx]||"",topologieSicher:false,...(info?{info}:{})});
   if(rolle!=="melder"||typ=="-"||!(nr>=1)||!(mg>=1)){hvSkip(P,`kein Melder (${tt||"?"})`,mg>=1?mg:null);continue;}
   P.rows.push([String(mg),String(nr),typ||tt,c[iTx]||"",c[iL],""]);}
  const je={};for(const t of P.teilnehmer)(je[t.zentrale+"|"+t.ring]=je[t.zentrale+"|"+t.ring]||[]).push(t);
@@ -174,7 +176,7 @@ function hvEsserMelderservice(text){const Z=hvZeilen(text),k=Z.findIndex(z=>/^"?
  const P={fmt:"Esser – Melderservice (CSV)",rows:[HVK_E],einz:true,skip:[],mg:{},hin:[],teilnehmer:[]};
  for(const z of Z.slice(k+1)){if(!z.trim())continue;const c=hvSplit(z,";").map(x=>String(x).trim()),ka=+c[iKA];if(!c[iL]||!(ka>=1))continue;
   const tt=c[iT]||"",g=String(c[iG]||"").match(/^(\d{1,4})\s*\/\s*(\d{1,3})$/),rolle=/^alarm|signal|sirene|blitz/i.test(tt)?"signalgeber":/rel|gruppe|\dgr|fct|koppler|modul/i.test(tt)||!g?"modul":"melder";
-  P.teilnehmer.push({zentrale:String(c[iL]).slice(0,1),ring:String(c[iL]),pos:ka,adresse:String(ka),rolle,typ:tt,...(g?{mg:+g[1],nr:+g[2]}:{}),ort:"",topologieSicher:true});
+  const info=hvInfo(hvSplit(Z[k].replace(/^\uFEFF/,""),";"),c,[iL,iKA,iT,iG]);P.teilnehmer.push({zentrale:String(c[iL]).slice(0,1),ring:String(c[iL]),pos:ka,adresse:String(ka),rolle,typ:tt,...(g?{mg:+g[1],nr:+g[2]}:{}),ort:"",topologieSicher:true,...(info?{info}:{})});
   if(rolle!=="melder"){hvSkip(P,`kein Melder (${tt||"?"})`,g?+g[1]:null);continue;}
   const typ=hvTypEsser(tt,"")||tt,pd=String(c[iD]||"").match(/^(\d\d)\.(\d\d)\.(\d{4})$/);P.rows.push([g[1],g[2],typ,"",String(c[iL]),pd?`${pd[2]}.${pd[3].slice(2)}`:""]);}
  P.teilnehmer.sort((a,b)=>+a.ring-+b.ring||a.pos-b.pos);

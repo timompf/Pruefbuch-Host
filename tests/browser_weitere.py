@@ -3,6 +3,7 @@ Einsatz mit Unterschrift, RWA-Wartung mit Geräteliste, Rollen, Offline-Betrieb 
 Aufruf: python tests/browser_weitere.py http://localhost:8092   (Server mit leerem Datenordner)"""
 import sys, re, time, json, os, urllib.request
 from playwright.sync_api import sync_playwright, expect
+from vorgang_hilfe import frei, vorgang_id, abschnitt, zentrale
 
 URL = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8092"
 BSP = os.path.join(os.path.dirname(os.path.abspath(__file__)), "beispieldaten")
@@ -49,7 +50,7 @@ with sync_playwright() as p:
     pg.click('[data-a="fotoZeigen"]'); expect(pg.locator("dialog[open] img.foto-gross")).to_be_visible(); pg.keyboard.press("Escape")
 
     # --- Melder-Import Esser (neue Anlage aus Übernahme: a1 hat Gruppen 1,2 → Esser ergänzt 3; Hekatron 10, 11)
-    pg.goto(URL + "/#/anlage/a1/technik")
+    pg.goto(URL + "/#/anlage/a1/technik"); frei(pg, "a1")
     pg.click("text=Melder importieren")
     pg.set_input_files("#mi-datei", os.path.join(BSP, "esser_meldergruppen.csv"))
     expect(pg.locator("#mi-vorschau", has_text="Esser")).to_be_visible()
@@ -75,7 +76,7 @@ with sync_playwright() as p:
     ok(pg)
     expect(pg.locator('[data-k="1/3"]')).to_have_class(re.compile("ok"))
     expect(pg.locator('[data-k="3/1"]')).to_have_class(re.compile("ok"))
-    pg.click(".seitenmenue >> text=Abschluss")
+    abschnitt(pg, "abschluss")
     expect(pg.locator("text=Ereignisabgleich")).to_be_visible()
     pg.locator("#ab-zustand").select_option("Voll funktionsfähig")
     pg.click("text=Prüfung abschließen"); ok(pg)
@@ -84,13 +85,13 @@ with sync_playwright() as p:
 
     # --- Inbetriebnahme
     pg.goto(URL + "/#/anlage/a1")
-    pg.click(".knopfreihe >> text=Inbetriebnahme"); ok(pg)
+    pg.click(".knopfreihe >> text=Inbetriebnahme"); zentrale(pg); ok(pg)
     expect(pg.locator("h3", has_text="Angaben zur Anlage")).to_be_visible()
     pg.locator('select[data-id="k01"]').select_option(index=1)
-    pg.click(".seitenmenue >> text=Zentrale")
+    abschnitt(pg, "pruefpunkte"); pg.click("#ph-inhalt .seitenmenue >> text=Zentrale")   # 16.12.2026 (1.0a): IBN als Phase, Katalog unter „Prüfpunkte“
     pg.click("text=Alle offenen Prüfpunkte: OK")
     pg.locator('[data-a="ibOk"][data-e="Nicht OK"]').first.click()
-    pg.click(".seitenmenue >> text=Bericht")
+    abschnitt(pg, "bericht")
     pg.locator("#ia-ergebnis").select_option(index=1)
     expect(pg.locator("text=Mängel, die beim Abschließen angelegt werden (1)")).to_be_visible()
     pg.click("text=Inbetriebnahme abschließen"); ok(pg)
@@ -111,14 +112,14 @@ with sync_playwright() as p:
     expect(pg.frame_locator("iframe.protokoll").locator("text=Behobene Mängel")).to_be_visible()
 
     # --- RWA-Wartung mit Geräteliste
-    pg.goto(URL + "/#/anlage/a2/technik")
+    pg.goto(URL + "/#/anlage/a2/technik"); frei(pg, "a2")
     pg.click(".unterreiter >> text=Geräte")
     pg.click("text=＋ Gerät")
     pg.locator("dialog[open] #f-rwa-gbez").fill("Antrieb Dach"); ok(pg)
     pg.click("text=Wartung / Inspektion starten"); ok(pg)
     pg.click(".seitenmenue >> text=Geräteprüfung")
     pg.locator('select[data-c="prGeraet"]').first.select_option("Austausch erforderlich")
-    pg.click(".seitenmenue >> text=Abschluss")
+    abschnitt(pg, "abschluss")
     pg.locator("#ab-zustand").select_option("Eingeschränkt funktionsfähig")
     pg.click("text=Prüfung abschließen"); ok(pg)
     expect(pg.frame_locator("iframe.protokoll").locator("td", has_text="Antrieb Dach").first).to_be_visible()

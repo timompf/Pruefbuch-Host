@@ -6,7 +6,7 @@ import { A, UI, $, $$, esc, dialog, frage, felder, lesen, pflicht, toast, mehrza
 import { hol, speichere } from './speicher.js';
 import * as F from './fach.js';
 import * as E from './entwurf.js';
-import { GFELD, SFELD, NFELD, GLF, GLSP, glZelle, geraetSichtbar, geraetLesen, katName, feldArt, bereichGeraete, bereichFormular, bereichLesen, bereichZeilen, melderWahlHtml, melderWahlLesen, ringeVon } from './anlage.js';
+import { netzRechnungHtml, netzRechnungBinden, GFELD, SFELD, NFELD, GLF, GLSP, glZelle, geraetSichtbar, geraetLesen, katName, feldArt, bereichGeraete, bereichFormular, bereichLesen, bereichZeilen, melderWahlHtml, melderWahlLesen, ringeVon } from './anlage.js';
 import { ringlisteBlock } from './bsbeditor.js';
 import { modulRef, modulAdresse } from './blockschaltbild.js';
 import { steuerAusGeraet, istUeGeraet } from './geraete.js';
@@ -32,10 +32,15 @@ export function entwurfListen(a) {
 const bestandVon = (a, liste) => liste.startsWith('s') && liste !== 'steuer' ? ((a.geraete || {})[liste.slice(1)] || []) : (a[liste] || []);
 /** Einträge einer Liste: Bestand (gesperrt) plus Entwurfseinträge aus Feldern el_<liste>_<id> */
 export function listeEntwurf(p, liste, a = hol(p.anlage)) {
-  const pre = `el_${liste}_`, neu = Object.entries(p || {}).filter(([k, v]) => k.startsWith(pre) && v && !v.weg).map(([, v]) => ({ ...v, entwurf: true }));
+  const pre = `el_${liste}_`, roh = Object.entries(p || {}).filter(([k, v]) => k.startsWith(pre) && v && typeof v === 'object').map(([, v]) => v);
+  const neu = roh.filter(v => !v.weg && !v.ersetzt).map(v => ({ ...v, entwurf: true }));
+  // Lastenheft 16.12.2026 (1.0): Bestandseinträge lassen sich im Vorgang ändern (el_<liste>_<id> mit ersetzt: true) oder zum Entfernen vormerken (weg)
+  const ers = new Map(roh.filter(v => v.ersetzt && v.id != null).map(v => [String(v.id), v]));
   // P2.3: Steuergruppe im Bestand, die „Übernehmen“ ergänzt hat (ez_steuer_<id>) – gesperrt, mit Ergänzung angezeigt („Bestand · ergänzt“)
   const ez = x => liste === 'steuer' && x?.id != null ? p?.[`ez_steuer_${x.id}`] : null;
-  return [...bestandVon(a || {}, liste).map(x => ez(x) ? { ...SG.ergaenzungAnwenden(x, ez(x)), bestand: true, ergaenzt: true } : { ...x, bestand: true }), ...neu];
+  return [...bestandVon(a || {}, liste).map(x => { const e = x?.id != null && ers.get(String(x.id));
+    if (e) return e.weg ? { ...x, bestand: true, entfernen: true } : { ...e, entwurf: true, geaendert: true };
+    return ez(x) ? { ...SG.ergaenzungAnwenden(x, ez(x)), bestand: true, ergaenzt: true } : { ...x, bestand: true }; }), ...neu];
 }
 /** Entwurf der Prüfung; noch ohne Felder (z. B. IBN von vor 1.7.0) aus dem Bestand der Anlage */
 export const entwurfVon = (p, a = hol(p.anlage)) => E.entwurfMitBestand(p, a?.gruppen);
@@ -48,7 +53,7 @@ export function ibnAnlageAnsicht(el, pid) {
   const LI = entwurfListen(a), R = [...(t.melder ? [['mg', 'Meldegruppen und Melder'], ['ringe', 'Ringe']] : []), ...LI.map(x => [x[0], x[1]])];
   const akt = R.some(x => x[0] === MOD.reiter) ? MOD.reiter : R[0][0];
   el.innerHTML = `<h2>Anlage <small class="mut">Entwurf der Inbetriebnahme</small></h2>
-    <p class="mut">Alles, was du hier anlegst, liegt im Entwurf dieser Inbetriebnahme und geht erst beim <b>Abschluss</b> in die Anlage über. Der Bestand ist gesperrt; er zählt bis zum Abschluss weiter in der Wartung.</p>
+    <p class="mut">Alles, was du hier anlegst, liegt im Entwurf dieser Inbetriebnahme und geht erst beim <b>Abschluss</b> in die Anlage über. Der Bestand bleibt bis zum Abschluss unverändert und zählt weiter in der Wartung; mit „Ändern“ legst du eine Änderung eines Bestandseintrags für den Abschluss an.</p>
     <nav class="unterreiter" id="ia-reiter">${R.map(([k, n]) => `<a href="javascript:void 0" data-a="iaReiter" data-r="${esc(k)}" class="${k === akt ? 'aktiv' : ''}">${esc(n)}</a>`).join('')}</nav><div id="ia-inhalt"></div>`;
   const c = $('#ia-inhalt', el);
   if (akt === 'mg') { c.innerHTML = `<div class="titelzeile"><h3>Meldegruppen und Melder</h3><div class="knopfreihe"><button class="b primaer" data-a="iaGruppeNeu">＋ Neu im Entwurf</button><button class="b" data-a="iaImport">Melder importieren</button><button class="b" data-a="iaHolen">In Inbetriebnahme holen …</button></div></div>
@@ -71,7 +76,7 @@ export function ibnAnlageAnsicht(el, pid) {
     const [k, titel, FL, haupt] = LI.find(x => x[0] === akt), L = listeEntwurf(p, k, a);
     c.innerHTML = `${k === 'steuer' ? vorschlagKarte(p, true) : ''}<div class="titelzeile"><h3>${esc(titel)}</h3><button class="b" data-a="iaListeNeu" data-l="${k}">＋ Neu im Entwurf</button></div>
       ${L.length && k === 'geraeteliste' ? `<div class="tabelle-rahmen"><table class="liste eng" data-liste="${k}"><thead><tr>${GLSP.map(f => `<th>${f[1]}</th>`).join('')}<th>Stand</th><th></th></tr></thead><tbody>${L.map(x => `<tr class="${x.bestand ? 'gesperrt' : ''}">${GLSP.map(([f]) => `<td>${glZelle(x, f)}</td>`).join('')}<td>${x.bestand ? '<span class="marke grau">Bestand</span>' : '<span class="marke gruen">neu</span>'}</td><td class="aktionen">${x.bestand ? '' : `<button class="b mini" data-a="iaListeBearb" data-l="${k}" data-id="${esc(x.id)}">Bearbeiten</button>`}</td></tr>`).join('')}</tbody></table></div>`   // Geräte: Spalten wie Anlagentechnik › Geräteaufstellung (Kategorie, Typ …)
-      : L.length ? `<div class="tabelle-rahmen"><table class="liste eng" data-liste="${k}"><thead><tr><th>${esc((FL.find(f => f[0] === haupt) || FL[0])[1])}</th><th>Stand</th><th></th></tr></thead><tbody>${L.map(x => `<tr class="${x.bestand ? 'gesperrt' : ''}"><td>${esc(x[haupt] || x.bez || x.name || '–')}${x.modul ? ` <small class="mut">an Modul ${esc(modulAdresse(x.modul))}</small>` : ''}</td><td>${x.ergaenzt ? '<span class="marke blau" title="Bestand, durch den Import um Teilnehmer ergänzt – geht beim Abschluss in die Anlage">Bestand · ergänzt</span>' : x.bestand ? '<span class="marke grau">Bestand</span>' : '<span class="marke gruen">neu</span>'}</td><td class="aktionen">${x.bestand ? '' : `<button class="b mini" data-a="iaListeBearb" data-l="${k}" data-id="${esc(x.id)}">Bearbeiten</button>`}</td></tr>`).join('')}</tbody></table></div>` : '<p class="leer">Noch keine Einträge.</p>'}`;
+      : L.length ? `<div class="tabelle-rahmen"><table class="liste eng" data-liste="${k}"><thead><tr><th>${esc((FL.find(f => f[0] === haupt) || FL[0])[1])}</th><th>Stand</th><th></th></tr></thead><tbody>${L.map(x => `<tr class="${x.bestand ? 'gesperrt' : ''}"><td>${esc(x[haupt] || x.bez || x.name || '–')}${x.modul ? ` <small class="mut">an Modul ${esc(modulAdresse(x.modul))}</small>` : ''}</td><td>${x.ergaenzt ? '<span class="marke blau" title="Bestand, durch den Import um Teilnehmer ergänzt – geht beim Abschluss in die Anlage">Bestand · ergänzt</span>' : x.entfernen ? '<span class="marke rot">Bestand · wird entfernt</span>' : x.geaendert ? '<span class="marke gelb">Bestand · geändert</span>' : x.bestand ? '<span class="marke grau">Bestand</span>' : '<span class="marke gruen">neu</span>'}</td><td class="aktionen">${x.ergaenzt ? '' : x.bestand && x.id != null ? `<button class="b mini" data-a="iaListeBearb" data-l="${k}" data-id="${esc(x.id)}" data-bestand="1">${x.entfernen ? 'Zurückholen' : 'Ändern'}</button>` : x.bestand ? '' : `<button class="b mini" data-a="iaListeBearb" data-l="${k}" data-id="${esc(x.id)}">Bearbeiten</button>`}</td></tr>`).join('')}</tbody></table></div>` : '<p class="leer">Noch keine Einträge.</p>'}`;
   }
 }
 /** Geräte für die Zuordnung zu Bereichen: Bestand der Anlage plus Einträge im Entwurf */
@@ -169,8 +174,10 @@ async function bereichDialog(id, eltern = '') {
 async function listeDialog(liste, id, el = null, vor = {}) {   // vor: Vorbelegung eines neuen Eintrags (z. B. modul beim Netzteil aus der Ringliste)
   if (liste === 'bereiche') return bereichDialog(id, el?.dataset?.eltern || '');
   const p = hol(PID), a = hol(p.anlage), def = entwurfListen(a).find(x => x[0] === liste), feld = `el_${liste}_${id || ''}`;
-  const alt = id ? p[feld] || {} : vor;
-  const ok = await dialog(`${def[1]} – ${id ? 'Eintrag im Entwurf bearbeiten' : 'neu im Entwurf'}`, `${liste === 'netz' && alt.modul ? `<p class="mut" id="nt-modul">an Modul ${esc(modulAdresse(alt.modul))}</p>` : ''}<div class="raster">${felder(def[2], alt)}</div>`, {
+  const bes = id && !p[feld] ? bestandVon(a, liste).find(x => String(x?.id) === String(id)) : null;   // 1.0: Bestandseintrag im Vorgang ändern
+  const alt = id ? p[feld] || (bes ? { ...bes, ersetzt: true } : {}) : vor;
+  if (id && p[feld]?.ersetzt && p[feld]?.weg) { speichere('pruefung', PID, { [feld]: null }); UI.neuZeichnen(); return; }   // „Zurückholen“: Vormerkung aufheben
+  const ok = await dialog(`${def[1]} – ${id ? 'Eintrag im Entwurf bearbeiten' : 'neu im Entwurf'}`, `${liste === 'netz' && alt.modul ? `<p class="mut" id="nt-modul">an Modul ${esc(modulAdresse(alt.modul))}</p>` : ''}<div class="raster">${felder(def[2], alt)}</div>${liste === 'netz' ? netzRechnungHtml(alt) : ''}`, {
     knoepfe: `${id ? '<button class="b gefahr" value="weg">Entfernen</button>' : ''}<button type="button" class="b" data-zu>Abbrechen</button><button class="b primaer" value="ok">Speichern</button>`,
     beiOk: d => { pflicht(d); const x = liste === 'geraeteliste' ? geraetLesen(lesen(d)) : (({ typsuche, ...r }) => r)(lesen(d)), nid = id || (liste[0] + Date.now().toString(36));
       // Liste vom 14.12.2026 (D4): Gerät mit Haken „als Steuergruppe anlegen“ → sofort Steuergruppe im Entwurf, sofern es den Namen nicht schon gibt.
@@ -181,7 +188,7 @@ async function listeDialog(liste, id, el = null, vor = {}) {   // vor: Vorbelegu
       if (st?.id && !p[`el_steuer_${st.id}`]) st = null;   // gemerkte Gruppe aus dem Bestand: im Entwurf nicht umbenennen
       const sid = st?.id || 's' + Date.now().toString(36) + 'g', neu = { ...alt, ...x, id: nid, ...(st ? { steuerId: sid } : {}) };
       speichere('pruefung', PID, { [`el_${liste}_${nid}`]: neu, ...(st ? { [`el_steuer_${sid}`]: { ...st, id: sid } } : {}) }); }
-  }, liste === 'geraeteliste' ? geraetSichtbar : null);
+  }, liste === 'geraeteliste' ? geraetSichtbar : liste === 'netz' ? netzRechnungBinden : null);
   if (ok === 'weg') speichere('pruefung', PID, { [feld]: { ...alt, weg: true } });
   if (ok) UI.neuZeichnen();
 }
@@ -258,7 +265,12 @@ export function listenUebernahme(p, a) {
   const EZ = Object.entries(p || {}).filter(([k, v]) => k.startsWith('ez_steuer_') && v && typeof v === 'object').map(([k, v]) => [k.slice(10), v]);
   if (EZ.length && (a.steuer || []).some(x => EZ.some(([id]) => String(x?.id) === id))) out.steuer = (a.steuer || []).map(x => { const e = EZ.find(([id]) => String(x?.id) === id); return e ? SG.ergaenzungAnwenden(x, e[1]) : x; });
   for (const [k] of entwurfListen(a)) {
-    const neu = listeEntwurf(p, k, a).filter(x => x.entwurf).map(({ entwurf, ...x }) => x);
+    const neu = listeEntwurf(p, k, a).filter(x => x.entwurf && !x.geaendert).map(({ entwurf, ...x }) => x);
+    // Lastenheft 16.12.2026 (1.0): geänderte bzw. zum Entfernen vorgemerkte Bestandseinträge (gleiche Id) ersetzen bzw. entfernen
+    const ers = Object.entries(p || {}).filter(([kk, v]) => kk.startsWith(`el_${k}_`) && v && v.ersetzt && v.id != null).map(([, v]) => v);
+    if (ers.length && !(k.startsWith('s') && k !== 'steuer')) { let B = [...(out[k] || a[k] || [])];
+      for (const e of ers) { const i = B.findIndex(y => String(y?.id) === String(e.id)); if (i < 0) continue; if (e.weg) B.splice(i, 1); else { const { ersetzt, entwurf, geaendert, weg, ...r } = e; B[i] = r; } }
+      out[k] = B; }
     if (!neu.length) continue;
     if (k.startsWith('s') && k !== 'steuer') { out.geraete = out.geraete || { ...(a.geraete || {}) }; const sid = k.slice(1); out.geraete[sid] = [...(out.geraete[sid] || []), ...neu.filter(x => !(out.geraete[sid] || []).some(y => y.id === x.id))]; }
     else { const B = out[k] || a[k] || []; out[k] = [...B, ...neu.filter(x => !B.some(y => y.id === x.id))]; }

@@ -17,7 +17,15 @@ export function ringlisteBilden(t) {
 }
 export function verschiebe(liste, von, nach) { const L = kopie(liste); const [x] = L.splice(von, 1); L.splice(Math.max(0, Math.min(L.length, nach)), 0, x); return L; }
 /** Opt-in: Teilnehmer b auf die Ringposition von a stapeln (zwei Symbole, zwei Adressen, eine Ringposition) */
+/** Teilnehmer stapeln (eine Ringposition, mehrere Symbole). stapeln(L, i, j) wie bisher; stapeln(L, [i, j, …]) (Lastenheft 16.12., A1):
+ *  alle gewählten – vorhandene Stapel werden aufgelöst – bilden einen Stapel an der Position des kleinsten Index, in Ringreihenfolge; die übrigen behalten ihre Reihenfolge */
 export function stapeln(liste, a, b) {
+  if (Array.isArray(a)) {
+    const L0 = kopie(liste), I = [...new Set(a.map(Number))].filter(i => Number.isInteger(i) && L0[i]).sort((x, y) => x - y); if (I.length < 2) return L0;
+    const glied = x => { const { stapel, ...r } = x; return r; };
+    const neu = { ...L0[I[0]], stapel: I.flatMap(i => (L0[i].stapel || [L0[i]]).map(glied)) };
+    return L0.flatMap((x, i) => i === I[0] ? [neu] : I.includes(i) ? [] : [x]);
+  }
   const L = kopie(liste), A = L[a], Bb = L[b]; if (!A || !Bb || a === b) return L;
   const neu = { ...A, stapel: [...(A.stapel || [{ ...A, stapel: undefined }]), ...(Bb.stapel || [Bb])].map(x => { const { stapel, ...r } = x; return r; }) };
   L[a] = neu; L.splice(b, 1); return L;
@@ -34,6 +42,15 @@ export function ringeAbgleichen(vorhanden, neu, hand = new Set()) {
     schreiben[f] = L;
   }
   return { schreiben, behalten };
+}
+/** Lastenheft 16.12. (A3): Zusatzinfo aus Paaren [Bezeichnung, Wert] → Zeilen „Bezeichnung: Wert“, leere weg, höchstens 500 Zeichen */
+export const infoZusammen = paare => (paare || []).filter(([k, v]) => String(k ?? '').trim() && String(v ?? '').trim()).map(([k, v]) => `${String(k).trim()}: ${String(v).trim()}`).join('\n').slice(0, 500);
+/** Erneuter Import: info eines Teilnehmers (auch im Stapel) bleibt, wenn sie von Hand geändert wurde (infoHand); Zuordnung über Zentrale, Ring, Adresse */
+export function infoBehalten(alt, neu) {
+  const schl = x => [x.zentrale, x.ring, String(x.adresse ?? '')].join('|'), H = new Map();
+  for (const x of (alt || []).flatMap(t => t.stapel || [t])) if (x.infoHand) H.set(schl(x), x.info || '');
+  const setz = x => H.has(schl(x)) ? { ...x, info: H.get(schl(x)), infoHand: true } : x;
+  return (neu || []).map(t => t.stapel ? { ...setz(t), stapel: t.stapel.map(setz) } : setz(t));
 }
 export function entstapeln(liste, i) { const L = kopie(liste), x = L[i]; if (!x?.stapel) return L; L.splice(i, 1, ...x.stapel); return L; }
 /** Hertek-Sub-Adressen (74 / 74.1): nur Vorschläge (Index Melder, Index Signalgeber), es wird nichts geändert */
@@ -191,7 +208,7 @@ export function bildAusAnlage(a, teilnehmer, o = {}) {
     const L = R[k], [znr, rnr] = k.split('|'), zen = zId[znr];
     const ring = { id: k, name: `Ring ${rnr}`, nr: rnr, zentrale: zen, sicher: L.every(x => x.topologieSicher), teilnehmer: [] };
     let vor = zen;
-    for (const t of L) { const id = nid('t'); knoten.push({ id, name: t.ort || '', rolle: t.rolle, typ: t.typ, adresse: t.adresse, mg: t.mg, nr: t.nr, ring: k, ...(t.stapel ? { stapel: t.stapel.map(x => ({ rolle: x.rolle, typ: x.typ, adresse: x.adresse, mg: x.mg, nr: x.nr })) } : {}) }); K(vor, id, { kabel: KABEL.ring, linie: 'gestrichelt', art: 'ring', ring: k }); ring.teilnehmer.push(id); vor = id; for (const x of t.stapel || [t]) tnId.set(modulRef(FELD.get(k), x.adresse), id); }
+    for (const t of L) { const id = nid('t'); knoten.push({ id, name: t.ort || '', rolle: t.rolle, typ: t.typ, adresse: t.adresse, mg: t.mg, nr: t.nr, ring: k, ...(t.info ? { info: t.info } : {}), ...(t.stapel ? { stapel: t.stapel.map(x => ({ rolle: x.rolle, typ: x.typ, adresse: x.adresse, mg: x.mg, nr: x.nr })) } : {}) }); K(vor, id, { kabel: KABEL.ring, linie: 'gestrichelt', art: 'ring', ring: k }); ring.teilnehmer.push(id); vor = id; for (const x of t.stapel || [t]) tnId.set(modulRef(FELD.get(k), x.adresse), id); }
     if (L.length) K(vor, zen, { kabel: KABEL.ring, linie: 'gestrichelt', art: 'ring', ring: k, rueck: true });
     ringe.push(ring);
   }
@@ -413,7 +430,7 @@ export function knotenWeg(bild, id) {
 /** Liste 12.12.2026: zwei Dokumente statt eines – „Zentrale/Peripherie“ (Blätter Allgemein) und „Ringe“ (Ringblätter). Ohne teil (alte Bilder): beides. */
 export const TEIL_TITEL = { allgemein: 'Blockschaltbild Zentrale/Peripherie', ringe: 'Blockschaltbild Ringe' };
 export function bildTeil(bild, teil) { const b = kopie(bildUmstellen(bild)); b.teil = teil; b.titel = TEIL_TITEL[teil] || b.titel; return b; }
-const ringKnoten = (t, rk) => ({ name: t.ort || '', rolle: t.rolle, typ: t.typ, adresse: t.adresse, mg: t.mg, nr: t.nr, ring: rk, ...(t.stapel ? { stapel: t.stapel.map(x => ({ rolle: x.rolle, typ: x.typ, adresse: x.adresse, mg: x.mg, nr: x.nr })) } : {}) });
+export const ringKnoten = (t, rk) => ({ name: t.ort || '', rolle: t.rolle, typ: t.typ, adresse: t.adresse, mg: t.mg, nr: t.nr, ring: rk, ...(t.info ? { info: t.info } : {}), ...(t.stapel ? { stapel: t.stapel.map(x => ({ rolle: x.rolle, typ: x.typ, adresse: x.adresse, mg: x.mg, nr: x.nr })) } : {}) });
 /** Ringleitung eines Rings neu ziehen (Zentrale → Teilnehmer in Reihenfolge → Zentrale). Die Angaben eines Kabels (Typ, Farbe, Linie, Kommentar)
  *  gehören zum Teilnehmer, an dem es ankommt, und bleiben bei ihm; neue Abschnitte bekommen die Angaben des Rings. */
 function ringLeitungNeu(b, ring, altKanten, frisch) {
@@ -562,7 +579,7 @@ function symbolSvg(k, cx, cy) {
   const t = kastenText(k);
   return `<rect x="${cx - SY / 2}" y="${cy - SY / 2 + 2}" width="${SY}" height="${SY - 4}" fill="#fff" stroke="#111" stroke-width="1.5"/>${tx(cx, cy + 4, t, { g: t.length > 3 ? 9 : 11, a: 'middle' })}`;
 }
-const titelText = k => [k.mg ? `MG ${k.mg}/${k.nr ?? ''}` : '', k.adresse ? `Adresse ${k.adresse}` : '', k.typ || '', k.name || '', ...(k.ports || []).map(p => `${p.art === 'ein' ? 'Eingang' : 'Ausgang'}: ${p.text}`)].filter(Boolean).join(' · ');
+export const titelText = k => [[k.mg ? `MG ${k.mg}/${k.nr ?? ''}` : '', k.adresse ? `Adresse ${k.adresse}` : '', k.typ || '', k.name || '', ...(k.ports || []).map(p => `${p.art === 'ein' ? 'Eingang' : 'Ausgang'}: ${p.text}`)].filter(Boolean).join(' · '), k.info || ''].filter(Boolean).join('\n');
 function rahmen() {
   const x0 = 28, y0 = 30, x1 = BLATT.b - 28, y1 = BLATT.h - 28, s = 20, bw = (x1 - x0 - s) / 9, bh = (y1 - y0 - s) / 6;
   let o = `<rect x="${x0}" y="${y0}" width="${x1 - x0}" height="${y1 - y0}" fill="#fff" stroke="#111" stroke-width="2"/><path d="M${x0 + s} ${y0}V${y1}M${x0} ${y0 + s}H${x1}M${x0} ${y0}l${s} ${s}" fill="none" stroke="#111" stroke-width="1.2"/>`;

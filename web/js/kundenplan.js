@@ -384,7 +384,10 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
   // der nicht aus der Datei stammt (Bestandsname aus „Ähnliche Schreibweisen“) – eine Zusammenführung nur von Dateinamen ist keine Zuordnung zum Bestand
   const dbZiel = {}, dateiNamen = new Set(Z.map(z => txt(z.roh.name).toLowerCase()));
   for (const e of opt.zusammen || []) {
-    const zl = dbName[txt(e.ziel).toLowerCase()];
+    let zl = dbName[txt(e.ziel).toLowerCase()];
+    // Lastenheft 16.12.2026 (G2): Ziel ist ein Name aus der Datei, die Gruppe enthält aber genau einen vorhandenen Kunden → dieser Kunde ist gemeint
+    // (er bekommt den Zielnamen als Änderung), statt neben einem neuen Kunden gleichen Sinns stehen zu bleiben
+    if (!zl) { const B = [...new Set((e.namen || []).filter(n => txt(n) && !dateiNamen.has(txt(n).toLowerCase())).flatMap(n => dbName[txt(n).toLowerCase()] || []))]; if (B.length === 1) zl = B; }
     if (zl && zl.length === 1 && (e.namen || []).some(n => txt(n) && !dateiNamen.has(txt(n).toLowerCase()))) for (const n of [...(e.namen || []), e.ziel]) if (txt(n)) dbZiel[txt(n).toLowerCase()] = zl[0];
   }
   const nrText = k => k.nr ? ` (Kunden-Nr. ${k.nr})` : '';
@@ -621,6 +624,9 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
     else if (k && e.nrT && txt(k.name) !== txt(L[0].w.name)) {   // Umbenennung nur bei gleicher Kunden-Nr. (und passender Anschrift): einzeln abwählbare Änderung
       for (const z of L) z.umbenannt = { alt: k.name, neu: L[0].w.name }; umbenannt.add(k.id);
       L[0].m.push(['warnung', `Kunden-Nr. ${nr}: Der Kundenname ist anders geschrieben („${k.name}“ → „${L[0].w.name}“); Kunden-Nr. und Anschrift passen. Die Umbenennung ist als Änderung vorgeschlagen.`]);
+    } else if (k && e.erkanntUeber === 'Zusammenführung in der Vorschau' && txt(k.name) !== txt(L[0].w.name)) {   // G2: Ziel der Zusammenführung ist der Name aus der Datei
+      for (const z of L) z.umbenannt = { alt: k.name, neu: L[0].w.name }; umbenannt.add(k.id);
+      L[0].m.push(['warnung', `Kunde „${k.name}“ wird mit „${L[0].w.name}“ zusammengeführt und heißt danach „${L[0].w.name}“. Die Umbenennung ist als Änderung vorgeschlagen.`]);
     } else if (k && !e.nrT && !kNrs(k).length && txt(k.name) !== txt(L[0].w.name) && e.erkanntUeber === 'Name und Anschrift gleich'
       && nrs.some(n => !dbNr[n.toLowerCase()] && (nrNamenDatei.get(n.toLowerCase()) || new Set()).size < 2)) {
       // Runde 5: Bestandskunde ohne Nr., sicher über Name (gleicher Schlüssel) + Anschrift; die Nr. der Datei wird ergänzt – die Wiederholung erkennt ihn dann über
@@ -662,7 +668,10 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
   const keys = Object.keys(pool), eltern = Object.fromEntries(keys.map(x => [x, x]));
   const wurzel = x => { while (eltern[x] !== x) { eltern[x] = eltern[eltern[x]]; x = eltern[x]; } return x; };
   const eimer = {}; for (const x of keys) (eimer[pool[x].key.slice(0, 2)] = eimer[pool[x].key.slice(0, 2)] || []).push(x);
-  for (const L of Object.values(eimer)) for (const [i, j] of aehnlichePaare(L.map(x => pool[x].key), L.map(x => pool[x].quelle === 'Bestand'))) eltern[wurzel(L[i])] = wurzel(L[j]);
+  // G2: Paare, deren beide Namen schon in derselben Zusammenführung stehen, sind erledigt (sonst bliebe die Gruppe nach „Zusammenführen“ stehen)
+  const zgr = new Map(); (opt.zusammen || []).forEach((e, gi) => { for (const n of [...(e.namen || []), e.ziel]) if (txt(n)) zgr.set(txt(n).toLowerCase(), gi); });
+  const erledigt = (x, y) => { const a = zgr.get(txt(pool[x].name).toLowerCase()), b = zgr.get(txt(pool[y].name).toLowerCase()); return a !== undefined && a === b; };
+  for (const L of Object.values(eimer)) for (const [i, j] of aehnlichePaare(L.map(x => pool[x].key), L.map(x => pool[x].quelle === 'Bestand'))) if (!erledigt(L[i], L[j])) eltern[wurzel(L[i])] = wurzel(L[j]);
   const cl = {}; for (const x of keys) (cl[wurzel(x)] = cl[wurzel(x)] || []).push(x);
   const aehnlich = [];
   for (const L of Object.values(cl)) {
@@ -708,6 +717,22 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
   const eigene = z => z.kundeDb ? proK.get(z.kundeDb) || [] : [];
   for (const z of Z) for (const ob of z.ob) Object.assign(ob, { vorhanden: false, diff: [], dbId: null, doppelt: null, imObjekt: false, perAnr: false });
   const { benutzt } = anlagenErkennen(Z, dbA, { typen, extra: VL.typen || {}, fest: opt.anlageFest, herkunft: opt.herkunft || null });
+  // Lastenheft 16.12.2026 (G3): neuer bzw. anderer Kunde am bekannten Objekt = Kundenwechsel. Eindeutig ist er bei gleicher (normalisierter)
+  // Objektanschrift, gleichem Anlagentyp, genau einer solchen Anlage am Objekt und gleicher oder fehlender Anlagennummer: Die Anlage bleibt mit
+  // Historie, Prüfungen und Mängeln und wechselt zum neuen Kunden. Mehrere Anlagen dieses Typs oder abweichende Nummer → Klärungsfall „kundenwechsel?“.
+  const objAdrGleich = (o, adr) => { const A = adrN(adr), B = adrN(o); return !!(A.str && B.str) && adrVergleichN(A, B) === 'gleich'; };
+  for (const z of Z) z.ob.forEach(ob => {
+    if (ob.doppelt || ob.zuordnung?.stufe !== 'neu' || z.kunde?.stufe === 'klaerung' || !z.objAdr || z.objAdrVomKunde || opt.anlageFest === 'neu') return;   // nur ein echter Standort (keine aus der Kundenanschrift abgeleitete)
+    const O = new Set(dbO.filter(o => !o.adresseVomKunden && objAdrGleich(o, z.objAdr)).map(o => o.id)); if (!O.size) return;
+    const amObjekt = dbA.filter(a => !a.ehemalig && O.has(a.objekt) && a.typ === ob.typ), fremd = amObjekt.filter(a => a._kunde !== z.kundeDb);
+    if (!fremd.length || fremd.length !== amObjekt.length) return;   // eigene Anlage gleichen Typs dort: das ist kein Kundenwechsel
+    const ak = anrRein(ob.anr), passt = fremd.filter(a => !ak || !anrRein(a.anr) || anrRein(a.anr) === ak);
+    if (O.size === 1 && amObjekt.length === 1 && passt.length === 1 && !benutzt.has(passt[0].id)) {
+      const a = passt[0]; ob.dbId = a.id; benutzt.set(a.id, { z, ob });
+      ob.kundenwechsel = { anlage: a.id, objekt: a.objekt, alt: a._kunde, neu: z.kundeDb || null };
+      ob.zuordnung = { stufe: 'sicher', kandidaten: [a.id], grund: 'Kundenwechsel am Objekt', erkanntUeber: 'gleiche Objektanschrift und Anlagentyp, anderer Kunde', hinweise: [] };
+    } else ob.zuordnung = { stufe: 'klaerung', art: 'kundenwechsel?', kandidaten: [...new Set(amObjekt.map(a => a.id))].sort(), grund: 'Kundenwechsel am Objekt?', erkanntUeber: 'gleiche Objektanschrift und Anlagentyp, anderer Kunde', hinweise: [] };
+  });
   const tName = k => typen[k]?.name || k || '';
   const kName = id => (dbK.find(k => k.id === id) || {}).name || '';
   const kundeTeil = z => z.nrs?.length ? z.nrs.map(x => x.toLowerCase()).sort().join('/') : nameSchluessel(z.w.name).schluessel || '-';
@@ -774,6 +799,10 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
       if (ob.dbId) {
         const a = aIdx.get(ob.dbId); ob.vorhanden = true;
         const add = (k, feld, alt, neu, wert = neu, ziel = 'anlage') => ob.diff.push({ k, feld, alt: txt(alt), neu: txt(neu), wert, ziel, art: txt(alt) ? 'geaendert' : 'ergaenzt' });
+        if (ob.kundenwechsel) {   // G3: Vertragskunde wechselt; der bisherige Kunde bleibt am Objekt (ohne Vertrag)
+          ob.diff.push({ k: 'kundenwechsel', feld: 'Kunde (Kundenwechsel am Objekt)', alt: kName(ob.kundenwechsel.alt), neu: w.name, wert: ob.kundenwechsel, ziel: 'anlage', art: 'geaendert' });
+          z.m.push(['warnung', `Kundenwechsel am Objekt: Anlage ${nm} gehört bisher zu „${kName(ob.kundenwechsel.alt)}“ und wechselt zu „${w.name}“. Sie bleibt mit Prüfungen und Mängeln erhalten; „${kName(ob.kundenwechsel.alt)}“ bleibt am Objekt (ohne Vertrag).`]);
+        }
         // Reaktivierung (Spec 4.6): gekündigte Anlage („Kein Wartungsvertrag“, mit oder ohne Vermerk) steht sicher zugeordnet wieder in der Liste →
         // eine Änderung „wieder unter Vertrag“ mit Vertrag/Intervall aus der Datei, sonst aus gekuendigt.vorher; ohne beides bleibt sie ohne Vertrag
         let reakt = null;
