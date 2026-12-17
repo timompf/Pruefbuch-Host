@@ -4,7 +4,7 @@ import vm from 'vm';
 const src = readFileSync(new URL('../web/js/importe.js', import.meta.url), 'utf8');
 const teil = src.slice(src.indexOf('const pad = n =>'), src.indexOf('/* ===================== Ende der übernommenen Leser'));
 const ctx = { TextDecoder, TextEncoder, Uint8Array, DataView, Blob, Response, console }; vm.createContext(ctx);
-vm.runInContext(teil + '\n;this.L={xCsv,hvEsserCsv,hvHekatron,hvHertekCsv,hvHertekXlsx,lgCsvH,lgParse,lgXlsx,lgZeit,lgOrt,lgServerFmt,hvTypEsser,hvTypHekatron,hvTypHertek,hvEsserMelderservice,hvHertekSemikolon,hvTab,importHinweis,lgAccess};', ctx);
+vm.runInContext(teil + '\n;this.L={xCsv,hvEsserCsv,hvHekatron,hvHertekCsv,hvHertekXlsx,lgCsvH,lgParse,lgXlsx,lgZeit,lgOrt,lgServerFmt,hvTypEsser,hvTypHekatron,hvTypHertek,hvEsserMelderservice,hvHertekSemikolon,hvTab,hvTabFmt,importHinweis,lgAccess};', ctx);
 const L = ctx.L; let ok = 0, fehl = 0;
 const pruefe = (b, t) => { if (b) ok++; else { fehl++; console.log('FEHLER:', t); } };
 const bsp = n => readFileSync(new URL('beispieldaten/' + n, import.meta.url), n.includes('ereignis') ? 'latin1' : 'utf8');
@@ -88,6 +88,14 @@ pruefe(T.typNorm('Signalgeber') === '' && T.typNorm('Freischaltelement') === 'FS
   pruefe(L.hvTab('MG;Text\tx\n1;a') === null && L.hvTab('Nummer,Typ\n1,2') === null && L.hvTab('') === null, 'hvTab: Kopfzeile mit Semikolon oder ohne Tabulator → null');
   { const mitTitel = 'Teilnehmerdaten Export vom 04.12.2026\n\n' + tabH, o = L.hvTab(mitTitel), e = L.hvHekatron(o, wr), a2 = L.hvHekatron(L.hvTab(tabH), wr);
     pruefe(o !== null && e && a2 && JSON.stringify(e.rows) === JSON.stringify(a2.rows), 'hvTab: Titelzeile (ohne Tabulator) vor der Kopfzeile → Datei wird trotzdem umgesetzt', e && e.rows); }
+  // K3.1: Titelzeilen vor der Kopfzeile bleiben unverändert (Tabulatoren dort werden nicht umgesetzt); Vorschau nennt „(Tabulator)“
+  { const o = L.hvTab('Export;Stand\t04.12.2026\n' + tabH), z = o && o.split('\n')[0];
+    pruefe(z === 'Export;Stand\t04.12.2026' && L.hvHekatron(o, wr) && JSON.stringify(L.hvHekatron(o, wr).rows) === JSON.stringify(a.rows), 'K3.1: hvTab erst ab der Kopfzeile – Titelzeile davor unverändert', z); }
+  pruefe(L.hvTabFmt({ fmt: 'Hekatron – Subscriber data (CSV)' }).fmt === 'Hekatron – Subscriber data (Tabulator)' && L.hvTabFmt({ fmt: 'Hertek – Teilnehmer' }).fmt === 'Hertek – Teilnehmer (Tabulator)', 'K3.1: Vorschau-Format „(Tabulator)“', L.hvTabFmt({ fmt: 'Hekatron – Subscriber data (CSV)' }));
+  // K3.1: fremde Dateien mit einem einzelnen Stichwort bekommen keinen falschen Hersteller
+  for (const [txt, n] of [['Knoten;Kante;Gewicht\n1;2;3', 'graph.csv'], ['Integral der Kurve;Wert\n1;2', 'mathe.csv'], ['Ring;Größe\n1;2', 'schmuck.csv']])
+    pruefe(/^Das Format wurde nicht erkannt/.test(L.importHinweis(txt, n)), 'K3.1: fremde Datei mit „' + txt.split(';')[0] + '“ → allgemeiner Hinweis ohne Hersteller', L.importHinweis(txt, n));
+  pruefe(/Wiki › Import: Hertek/.test(L.importHinweis('Knoten;Loop;Adresse', '')) && /Wiki › Import: Hekatron/.test(L.importHinweis('Integral Teilnehmer', '')) && /Wiki › Import: Hekatron/.test(L.importHinweis('Integral Analysis\nBericht ohne Tabelle', '')), 'K3.1: echte Merkmale weiter erkannt (auch Programmname Integral Analysis)');
   // hilfreiche Fehlermeldung
   let h = L.importHinweis('Integral Daten Meldergruppe\nMG\tText', 'x.csv');
   pruefe(/Teilnehmerdaten/.test(h) && /Wiki › Import: Hekatron/.test(h), 'importHinweis: Hekatron-Spur nennt den Teilnehmerdaten-Export', h);
