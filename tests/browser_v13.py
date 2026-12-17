@@ -167,10 +167,15 @@ with sync_playwright() as p:
 
     # --- Service-Assistant-Datenbank
     pg.goto(URL + "/#/einstellungen/uebernahme")
-    pg.locator("#sa-datei").set_input_files(os.path.join(BSP, "sa_beispiel.enc")); pg.locator("#sa-pw").fill("falsch"); pg.click("text=Prüfen")
+    pg.locator("#sa-datei").set_input_files(os.path.join(BSP, "sa_beispiel.enc")); pg.locator("#sa-pw").fill("falsch")
+    # ein Abgleich zeichnet die Seite neu: gewählte Datei, Passwort und Ergebnis dürfen dabei nicht verloren gehen (CI 17.12.2026)
+    pg.evaluate("async () => { const k = await import('./js/kern.js'); k.UI.neuZeichnen(); }"); pg.wait_for_timeout(300)
+    pg.click("text=Prüfen")
     expect(pg.locator("#sainfo .fehler", has_text="Passwort ist falsch")).to_be_visible(timeout=20000)
     pg.locator("#sa-pw").fill("Test-Passwort1!"); pg.click("text=Prüfen")
     expect(pg.locator("#sainfo", has_text="2 Anlagen")).to_be_visible(timeout=20000)
+    pg.evaluate("async () => { const k = await import('./js/kern.js'); k.UI.neuZeichnen(); }"); pg.wait_for_timeout(300)
+    expect(pg.locator("#sainfo", has_text="2 Anlagen")).to_be_visible()
     pg.click("#sajetzt"); expect(pg.locator("#sainfo .ok, .toast", has_text="Übernommen").first).to_be_visible(timeout=20000); time.sleep(2)   # Meldung in der Karte oder als Hinweis (die Karte wird beim Abgleich neu gezeichnet)
     pg.goto(URL + "/#/qr/ABCDEFGHJKLMNPQR"); time.sleep(0.8)
     expect(pg.locator(".pfad", has_text="Verwaltung Ihmeplatz")).to_be_visible()
