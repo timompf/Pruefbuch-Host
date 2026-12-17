@@ -454,6 +454,23 @@ const BR = B.bedienteileBild({ bus: [{ name: 'ABF EG' }], ring: true }); t(BR.ka
   const kOk = B.posSetzen(bP, tid, { blatt: ri, x: 600, y: 600 });
   t(bl[ri].art === 'ring', 'Klemmung Aufbau: letztes Blatt ist ein Ringblatt', bl.map(x => x.art));
   t(JSON.stringify(ort(B.blaetter(k99)[ri].svg, tid)) === JSON.stringify([600, 600]) && B.blaetter(k99)[ri].svg === B.blaetter(kOk)[ri].svg, 'Ringteilnehmer mit pos auf nicht vorhandenem Blatt: wie auf dem letzten Blatt', ort(B.blaetter(k99)[ri].svg, tid)); }
+// I1 aus der Prüfung von P5: feste Ringteilnehmer bleiben fest, wenn sich die Zahl der Allgemein-Blätter davor ändert (pos.blatt wird für Ringe ignoriert)
+{ const bP = B.bildAusAnlage({ hersteller: 'Esser' }, [T(1), T(2)], { fwp: [] }), tid = bP.ringe[0].teilnehmer[1], b1 = B.posSetzen(bP, tid, { blatt: 1, x: 600, y: 600 });
+  const z = bP.knoten.find(k => k.rolle === 'zentrale'), mehr = (b, n) => { const c = JSON.parse(JSON.stringify(b)); for (let i = 0; i < n; i++) { c.knoten.push({ id: 'X' + i, name: 'Gerät ' + i, rolle: 'geraet', symbol: 'Kasten' }); c.kanten.push({ id: 'KX' + i, von: z.id, nach: 'X' + i, kabel: 'J-Y(St)Y' }); } return c; };
+  const ort = (sv, id) => { const g = (sv.match(new RegExp(`<g class="geraet[^"]*" data-id="${id}">([\\s\\S]*?)</g>`)) || [])[1] || '', m = g.match(/translate\((-?[\d.]+),(-?[\d.]+)\)/) || g.match(/<rect x="(-?[\d.]+)" y="(-?[\d.]+)"/); return m ? [+m[1], +m[2]] : null; };
+  const b2 = mehr(b1, 20), bl = B.blaetter(b2), ri = bl.findIndex(x => x.art === 'ring');
+  t(bl.filter(x => x.art === 'allgemein').length === 2 && ri === 2, 'I1 Aufbau: Allgemein hat zwei Blätter, der Ring steht auf Blatt 3', bl.map(x => x.art));
+  t(JSON.stringify(ort(bl[ri].svg, tid)) === '[600,600]' && bl[ri].orte[tid] && bl[ri].orte[tid].x === 600 && bl[ri].orte[tid].y === 600, 'I1: fester Ringteilnehmer bleibt bei 600/600, obwohl pos.blatt (1) nicht mehr sein Blatt ist', [ort(bl[ri].svg, tid), bl[ri].orte[tid]]);
+  // Pfeil rechts wie geraetTaste: Ausgang pos, Blatt = gezeichnetes Blatt, Raster, + 1 Rasterfeld, Ablegen mit blattWechsel
+  const taste = (b, bi, dx) => { const p = b.knoten.find(x => x.id === tid).pos, q = B.posRaster(b, tid, { blatt: bi, x: p.x, y: p.y }, { blattWechsel: true }); return B.posSetzen(b, tid, { blatt: q.blatt, x: q.x + dx * B.RASTER, y: q.y }, { blattWechsel: true }); };
+  const b3 = taste(b2, ri, 1), bl3 = B.blaetter(b3);
+  t(b3.knoten.find(k => k.id === tid).pos.x === 615 && b3.knoten.find(k => k.id === tid).pos.y === 600, 'I1: Pfeil rechts → pos.x 615', b3.knoten.find(k => k.id === tid).pos);
+  t(JSON.stringify(ort(bl3[ri].svg, tid)) === '[615,600]' && bl3[ri].orte[tid].x === 615, 'I1: nach dem Pfeil steht der Teilnehmer bei 615/600', ort(bl3[ri].svg, tid));
+  // posSetzen/posRaster für Ringteilnehmer: abweichendes blatt wird nicht ignoriert, sondern gilt (kein Rückfall auf das alte Blatt)
+  t(B.posSetzen(b2, tid, { blatt: ri, x: 300, y: 300 }).knoten.find(k => k.id === tid).pos.blatt === ri && B.posSetzen(b2, tid, { blatt: ri, x: 300, y: 300 }, { blattWechsel: true }).knoten.find(k => k.id === tid).pos.x === 300, 'I1: posSetzen setzt für Ringteilnehmer das übergebene (gezeichnete) Blatt');
+  t(B.posRaster(b2, tid, { blatt: ri, x: 300, y: 300 }).blatt === ri, 'I1: posRaster ohne blattWechsel nimmt für Ringteilnehmer das übergebene Blatt');
+  // Ringteilnehmer ohne pos bleibt automatisch
+  t(!ort(B.blaetter(mehr(bP, 20))[ri].svg, tid) || JSON.stringify(ort(B.blaetter(mehr(bP, 20))[ri].svg, tid)) !== '[600,600]', 'I1: ohne pos bleibt der Teilnehmer automatisch'); }
 // ---- P5.3 (Paket P5): Bedienung – Orte der Geräte je Blatt (orte), Rasterpunkt ohne Kopie (posRaster), Ring-Schlüssel wie tnFelder
 { const TT = [T(1), T(2), T(3)], b0 = bildK({ hersteller: 'Esser' }, TT, {}), BL = b0 && B.blaetter(b0), ri = BL.findIndex(x => x.art === 'ring');
   t(BL.every(x => x.orte && typeof x.orte === 'object'), 'blaetter: jedes Blatt nennt die Orte seiner Geräte (orte)', BL.map(x => !!x.orte));

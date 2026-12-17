@@ -330,7 +330,7 @@ export function geraetHinzu(bild, g) {
 export const RASTER = 15;
 const festMass = k => { const m = knotenMass(k, 1, 0); return { b: Math.max(m.b, SY), h: m.h }; };
 /** Knoten fest auf ein Blatt setzen: knoten.pos = { blatt, x, y } (obere linke Ecke des Geräts). Rundet auf RASTER, hält den Knoten im Zeichenrahmen
- *  und außerhalb des Schriftfelds (dann darüber). Das bisherige Blatt bleibt, außer o.blattWechsel (Dialog „Auf Blatt …“). Zentralen sind nie fest. */
+ *  und außerhalb des Schriftfelds (dann darüber). Das bisherige Blatt bleibt, außer o.blattWechsel (Dialog „Auf Blatt …“); Ringteilnehmer nehmen immer das übergebene Blatt (das gezeichnete). Zentralen sind nie fest. */
 export function posSetzen(bild, id, p, o = {}) {
   const b = kopie(bild), k = b.knoten.find(x => x.id === id), q = posRaster(bild, id, p, o); if (!k || !q) return b;
   k.pos = { blatt: q.blatt, x: q.x, y: q.y }; return b;
@@ -340,7 +340,7 @@ export function posSetzen(bild, id, p, o = {}) {
 export function posRaster(bild, id, p, o = {}) {
   const k = (bild?.knoten || []).find(x => x.id === id); if (!k || istZ(k) || !p) return null;
   const alt = Number.isInteger(k.pos?.blatt) && k.pos.blatt >= 0 ? k.pos.blatt : null, neuB = Number.isInteger(p.blatt) && p.blatt >= 0 ? p.blatt : null;
-  const blatt = o.blattWechsel || alt == null ? neuB ?? alt ?? 0 : alt, { b: w, h } = festMass(k);
+  const blatt = o.blattWechsel || alt == null || k.ring ? neuB ?? alt ?? 0 : alt, { b: w, h } = festMass(k);      // Ringteilnehmer wechseln das Blatt nie: es gilt das übergebene (gezeichnete) Blatt
   const runde = v => Math.round((Number(v) || 0) / RASTER) * RASTER, x0 = 48, y0 = 50, x1 = BLATT.b - 28, y1 = BLATT.h - 28;   // Innenrand des Zeichenrahmens
   const x = Math.max(Math.ceil(x0 / RASTER) * RASTER, Math.min(Math.floor((x1 - w) / RASTER) * RASTER, runde(p.x)));
   let y = Math.max(Math.ceil(y0 / RASTER) * RASTER, Math.min(Math.floor((y1 - h) / RASTER) * RASTER, runde(p.y)));
@@ -758,7 +758,7 @@ function ringBlaetter(bild) {
         lr = ri === 0 || reihe.abschnitt ? true : !lr;                    // Schlangenlinie; ein Abschnitt beginnt wieder links
         const cyR = reihe.y + 62 + reihe.up, cxVon = i => RX0 + (lr ? i : RN - 1 - i) * RP;
         if (reihe.abschnitt) ger += `<g class="abschnitt"><path d="M${ZR + 74} ${reihe.y + 6}H1440" stroke="#555" stroke-width="1" stroke-dasharray="2 4" fill="none"/>${tx(1440, reihe.y + 21, kurz(reihe.abschnitt, 40), { g: 12, a: 'end' })}</g>`;
-        reihe.ids.forEach((id, i) => { const k = K.get(id), fest = hatPos(k) && Math.min(k.pos.blatt, bild._ab + blaetter.length - 1) === bi + bild._ab, cx = fest ? k.pos.x + SY / 2 : cxVon(i), cy = fest ? k.pos.y + SY / 2 : cyR, e = ein.get(id), s = fest ? (vor && cx < vor.cx ? -1 : 1) : lr ? 1 : -1, xin = cx - s * SY / 2; orte[id] = { x: cx - SY / 2, y: cy - SY / 2, b: SY, h: SY }; ger += ringGeraetSvg(k, cx, cy) + netzteilSvg(bild.knoten.filter(q => q.netzAn === id), cx, cy, bild.kanten);
+        reihe.ids.forEach((id, i) => { const k = K.get(id), fest = hatPos(k),      /* Ringteilnehmer sind auf ihrem Ringblatt fest; pos.blatt gilt für sie nicht (die Blattzahl davor kann sich ändern) */ cx = fest ? k.pos.x + SY / 2 : cxVon(i), cy = fest ? k.pos.y + SY / 2 : cyR, e = ein.get(id), s = fest ? (vor && cx < vor.cx ? -1 : 1) : lr ? 1 : -1, xin = cx - s * SY / 2; orte[id] = { x: cx - SY / 2, y: cy - SY / 2, b: SY, h: SY }; ger += ringGeraetSvg(k, cx, cy) + netzteilSvg(bild.knoten.filter(q => q.netzAn === id), cx, cy, bild.kanten);
           const ef = e || { id: 'x' + id, kabel: '', art: 'ring', ring: r.id }, komm = ef.text ? kurz(ef.text, 22) : '', KZ = zweiZeilen(ef.text || '', 20), zeig = ZEIG.has(ef.id);
           if (fest || vor?.fest) {      // feste Position (Paket P5): rechtwinklig – waagerecht, senkrecht, waagerecht hinein; die Beschriftung steht am Ende der Leitung
             const ax = vor ? vor.cx + vor.s * SY / 2 : ZR, ay = vor ? vor.cy : cyR, xm = vor ? Math.round((ax + xin) / 2) : ZR + 20, xt = (xm + xin) / 2;

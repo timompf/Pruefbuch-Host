@@ -174,7 +174,9 @@ const schattenWeg = () => { for (const r of $$('#bsb-svg .bsb-schatten')) r.remo
  *  feste Position auf dem Blatt, auf dem das Gerät steht (das Blatt wechselt nur über „Auf Blatt …“). Spätere Ausbaustufe, hier zu unterscheiden:
  *  Ablegen auf der Gerätereihe = Reihenfolge (BS.knotenSchieben), Ablegen auf freier Fläche = feste Position. */
 function geraetAblegen(id, ziel) {
-  const b = bildVon(hol(DID)), alt = b.knoten.find(k => k.id === id)?.pos, neu = BS.posSetzen(b, id, ziel, { blattWechsel: true }), p = neu.knoten.find(k => k.id === id)?.pos;
+  const b = bildVon(hol(DID)), kn = b.knoten.find(k => k.id === id), alt = kn?.pos, di = ORTE.findIndex(o => o && o[id]);
+  if (kn?.ring && di >= 0) ziel = { ...ziel, blatt: di };      // Ringteilnehmer: immer das Blatt, auf dem sie gezeichnet sind (pos.blatt ist für sie nicht maßgeblich)
+  const neu = BS.posSetzen(b, id, ziel, { blattWechsel: true }), p = neu.knoten.find(k => k.id === id)?.pos;
   FOKUS = { did: DID, id }; if (p && JSON.stringify(p) !== JSON.stringify(alt)) bildSetzen(neu); else $(`#bsb-svg .geraet[data-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
 }
 /** Tastatur am gewählten Gerät: Pfeil ± 1 Rasterfeld, Umschalt + Pfeil ± 5, Pos1 = wieder automatisch, Enter/Leertaste = Menü */
@@ -187,7 +189,7 @@ function geraetTaste(e) {
   e.preventDefault(); e.stopPropagation();
   // Ausgang: die gespeicherte pos (bei Tastenwiederholung schon vor dem Neuzeichnen aktuell), sonst der gezeichnete Ort, zuerst auf das Raster gelegt
   const b = bildVon(hol(DID)), p = b.knoten.find(x => x.id === id)?.pos, o = p && Number.isFinite(p.x) && Number.isFinite(p.y) ? p : ORTE[bi]?.[id]; if (!o) return;
-  const q = BS.posRaster(b, id, { blatt: p === o ? p.blatt : bi, x: o.x, y: o.y }, { blattWechsel: true }), w = BS.RASTER * (e.shiftKey ? 5 : 1); if (!q) return;
+  const q = BS.posRaster(b, id, { blatt: bi, x: o.x, y: o.y }, { blattWechsel: true }), w = BS.RASTER * (e.shiftKey ? 5 : 1); if (!q) return;
   geraetAblegen(id, { blatt: q.blatt, x: q.x + R[0] * w, y: q.y + R[1] * w });
 }
 if (typeof document !== 'undefined') {
@@ -329,10 +331,10 @@ const aktuellesBlatt = () => { const fl = $('#bsb-svg'); if (!fl) return 0; cons
   for (const b of $$('.bsbblatt', fl)) { const q = b.getBoundingClientRect(), f = Math.max(0, Math.min(q.bottom, r.bottom) - Math.max(q.top, r.top)) * Math.max(0, Math.min(q.right, r.right) - Math.max(q.left, r.left)); if (f > max) { max = f; best = +b.dataset.blatt - 1; } }
   return best; };
 A.bsbAlleAuto = async () => {
-  const bild = bildVon(hol(DID)), bi = aktuellesBlatt(), da = new Set(Object.keys(ORTE[bi] || {})), fest = bild.knoten.filter(k => k.pos && (k.pos.blatt === bi || da.has(k.id)));
+  const bild = bildVon(hol(DID)), bi = aktuellesBlatt(), da = new Set(Object.keys(ORTE[bi] || {})), fest = bild.knoten.filter(k => k.pos && (k.ring ? da.has(k.id) : k.pos.blatt === bi || da.has(k.id)));
   if (!fest.length) { toast(`Auf Blatt ${bi + 1} ist kein Gerät frei verschoben.`); return; }
   if (!await frage('Alle automatisch', `Die ${fest.length === 1 ? 'Position eines frei verschobenen Geräts' : `Positionen von ${fest.length} frei verschobenen Geräten`} auf Blatt ${bi + 1} aufheben? Die Geräte werden wieder automatisch gesetzt.`, 'Automatisch setzen')) return;
-  const b = BS.posAlleWeg(bild, bi); for (const k of b.knoten) if (da.has(k.id)) delete k.pos;   // auch feste Geräte, deren Blatt es nicht (mehr) gibt und die hier stehen
+  const b = BS.posAlleWeg(bild, -1); for (const k of b.knoten) if (k.pos && (da.has(k.id) || (!k.ring && k.pos.blatt === bi))) delete k.pos;   // auch feste Geräte, deren Blatt es nicht (mehr) gibt und die hier stehen
   bildSetzen(b);
 };
 /** Menü der Zentrale: Bezeichnung, Nummer („BMZ n“), Zusatz, Ein-/Ausgänge direkt an der Zentrale; entfernen, wenn nichts daran hängt */
