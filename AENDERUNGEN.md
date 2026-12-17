@@ -5,6 +5,18 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Zweiter Abschluss – Nachträge (Paket K1, Branch `fix/revision-nachtrag`)
+Grundlage: zurückgestellte Punkte aus Paket P4 (`docs/superpowers/specs/2026-12-17-zurueckgestellte-korrekturen-design.md`).
+- **„Erneut prüfen“ bleibt:** Verlangt eine Seite bei einem Melder „erneut prüfen“, gilt es nach dem Zusammenführen weiter (`lib/revision2.py`, `web/js/abschluss.js`).
+- **Checkliste:** Punkte werden je Punkt zusammengeführt; bei Abweichung gilt der Wert des zweiten Geräts, der andere steht unter Einstellungen › Konflikte. Eine festgeschriebene Checkliste bleibt festgeschrieben.
+- **Andere Unterschrift, gleiche Ergebnisse:** keine Revision mehr, aber die abweichende Unterschrift steht als Konflikt „zweiter Abschluss“ (`server.py`).
+- **Kein stiller Verlust bei verlorener Antwort:** Ein erneut gesendeter Abschluss gilt nur noch als Wiederholung, wenn seine Unterschrift schon zu einer früheren, zusammengeführten Fassung gehört.
+- **Storniert:** Ein storniertes Protokoll wird nach einem zweiten Abschluss nicht mehr neu erzeugt.
+- **Protokoll gleich nach dem Abgleich neu erzeugt:** Ein Gerät mit Schreibrecht erzeugt das Protokoll nach dem Abgleich, ohne dass jemand die Ansicht öffnet (`web/js/revision.js`).
+- **Hinweis auch später:** Führt erst der Server den Abschluss zusammen (gekoppeltes Gerät, Abgleichsdatei), erscheint „… als Revision R0n zusammengeführt“ beim nächsten Abgleich (`web/js/speicher.js`, `revision.js`).
+- **Gekoppeltes Gerät:** Nach der Weitergabe an den Server sind die am Gerät abgelegten Konflikte „zweiter Abschluss“ erledigt – sie stehen am Server (`lib/kopplung.py`).
+- **Einstellungen › Konflikte:** Die Spalte „Feld“ zeigt lesbare Namen („Meldegruppe 1“ statt „m_1“) (`web/js/einstellungen.js`).
+
 ### Aufgeräumt (nur Repository, Branch `docs/aufraeumen`)
 - Erledigte Entwürfe und Pläne vom 05.–14.12.2026 aus `docs/superpowers/` entfernt (im Git-Verlauf erhalten); behalten: Entwurf und Plan vom 15.12. (Lager noch offen), Lastenheft Lagerverwaltung, Katalog-Streichliste. `docs/TODO.md` gekürzt (ältere erledigte Einträge stehen hier in `AENDERUNGEN.md`). Am Programm ändert sich nichts.
 
