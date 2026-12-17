@@ -2,6 +2,7 @@
 // (Melder-Matrix, Mithören der Schnittstelle, Import geprüfter Melder, Ereignisabgleich), Netzteile, Steuergruppen, Geräte, Abschluss
 import { A, UI, $, $$, esc, de, heute, jetztIso, uid, dialog, frage, felder, lesen, pflicht, toast, sortDe, quartalVon, mehrzahl, komma, zahl, sha256, bereiche, unterschriftFeld, combobox } from './kern.js';
 import * as PERG from './pruefergebnis.js';
+import * as RF from './reihenfolge.js';
 import { vorgangAuftragSichern } from './vorgangauftrag.js';
 import { S, hol, liste, speichere, loesche } from './speicher.js';
 import * as F from './fach.js';
@@ -244,6 +245,7 @@ export function matrixMelder(p, a, frueher = null) {
 const MATRIX_HINWEIS = '<p class="mut klein" id="mx-hinweis">Ein Klick schaltet weiter: geprüft → Mangel → nicht möglich → offen. Rechtsklick (am Handy: lange drücken) öffnet das Menü mit allen Ergebnissen, Bemerkung, Plan und Notiz – auch an der Gruppe („⋯“).</p>';
 function melder(c, p, a) {
   const G = F.gruppenVon(a), E = melderErg(p), js = F.jahresStand(a.id, p.jahr, p.id), alle = F.melderVon(a), M = matrixMelder(p, a, js);
+  const RFK = new Map(reihenfolgeVon(p, a).map(r => [`${r.mg}/${r.nr}`, r]));   // 16.12.2026 (2.1): Klicknummer und Reihenfolge je Melder
   const n = { ok: 0, mangel: 0, np: 0, pnm: 0 }; for (const m of alle) if (E[m.key]?.e) n[E[m.key].e]++;
   const nochJahr = alle.filter(m => !E[m.key]?.e && !js.has(m.key)).length;
   c.innerHTML = `<div class="titelzeile"><h2>Melderprüfung</h2><div class="knopfreihe"><button class="b" data-a="prLogImport">Geprüfte Melder aus Ereignisspeicher</button></div></div>
@@ -253,9 +255,9 @@ function melder(c, p, a) {
     ${G.length ? MATRIX_HINWEIS + MX.filterLeiste('p:' + p.id, M, { frueher: true }) : ''}
     <p class="legende"><span class="lg"><span class="mz ok">✓</span> geprüft</span> <span class="lg"><span class="mz mangel">✗</span> Mangel</span> <span class="lg"><span class="mz np">–</span> nicht möglich / nicht prüfpflichtig</span> <span class="lg"><span class="mz frueher">Q2</span> früher im Jahr geprüft</span> <span class="lg"><span class="mz">&nbsp;</span> offen</span> <span class="lg"><span class="mz mit-bem">&nbsp;</span> mit Bemerkung</span></p>
     <div class="melder-matrix" id="pr-matrix">${G.map(g => `<div class="mzeile" data-mg="${g.mg}"><div class="mkopf"><b>MG ${g.mg}</b><small>${esc(g.text || '')}</small><button class="b mini" data-a="prGruppeOk" data-mg="${g.mg}" title="Alle offenen Melder dieser Gruppe als geprüft">alle ✓</button><button class="b mini" data-gm="${g.mg}" title="Ganze Gruppe: Mangel, nicht möglich, zurücksetzen …" aria-label="Menü der Meldegruppe ${g.mg}">⋯</button></div>
-      <div class="mzellen">${(g.melder || []).map(m => { const k = `${g.mg}/${m.nr}`, e = E[k], f = js.get(k), art = m.art || g.art, z = MP.zustand(e, f);
+      <div class="mzellen">${(g.melder || []).map(m => { const k = `${g.mg}/${m.nr}`, e = E[k], f = js.get(k), art = m.art || g.art, z = MP.zustand(e, f), r = RFK.get(k);
         const cls = z === 'pnm' ? 'np' : z === 'offen' ? '' : z;
-        return `<button class="mz ${cls}${e?.bem ? ' mit-bem' : ''}" data-a="prMelder" data-k="${k}" data-z="${z}" title="MG ${g.mg} / Melder ${m.nr} · ${esc(F.melderTypName(art))}${m.ort ? ' · ' + esc(m.ort) : ''} · ${MP.ZUSTAND_TEXT[z]}${e?.bem ? ' · ' + esc(e.bem) : ''}${e?.ts ? ' · ' + esc(e.ts) : ''}${e?.q ? ' · aus ' + esc(e.q) : ''}${f ? ` · geprüft Q${f.q}` : ''}">${MX.zelleInhalt(art, m.nr, MX.marke(z, f))}</button>`; }).join('')}</div></div>`).join('')}</div>
+        return `<button class="mz ${cls}${e?.bem ? ' mit-bem' : ''}${r ? ' rb-' + r.stand : ''}" data-klick="${r ? r.klick : ''}" data-a="prMelder" data-k="${k}" data-z="${z}" title="MG ${g.mg} / Melder ${m.nr} · ${esc(F.melderTypName(art))}${m.ort ? ' · ' + esc(m.ort) : ''} · ${MP.ZUSTAND_TEXT[z]}${e?.bem ? ' · ' + esc(e.bem) : ''}${e?.ts ? ' · ' + esc(e.ts) : ''}${e?.q ? ' · aus ' + esc(e.q) : ''}${f ? ` · geprüft Q${f.q}` : ''}${r ? ` · Klick ${r.klick}${r.stand === 'abweichend' ? ` · ⚠ Reihenfolge abweichend (Klick ${r.klick} / Ereignis ${r.ereignis})` : r.stand === 'bestaetigt' ? ' · Reihenfolge bestätigt' : ''}` : ''}">${MX.zelleInhalt(art, m.nr, MX.marke(z, f))}</button>`; }).join('')}</div></div>`).join('')}</div>
     <p class="leer" id="mx-kein" hidden>Kein Melder passt zum Filter.</p>
     ${G.length ? '<div id="mx-auswertung" class="mx-auswertung"></div>' : '<p class="leer">Diese Anlage hat noch keine Meldegruppen. Lege sie unter Anlagentechnik an oder importiere sie.</p>'}`;
   if (Object.keys(E).length) import('./kontrollliste.js').then(m => { if (c.isConnected && !c.querySelector('#kontrollliste')) m.kontrollBlock(c, hol(p.id)); });   // Kontrollliste (seit 1.7.0)
@@ -311,6 +313,14 @@ export async function melderErgebnisFrei(pid, key) {
   const bem = k === 'mangel' ? undefined : [r.erg !== 'i. O.' && k !== 'ok' ? r.erg : '', r.bem].filter(Boolean).join(' – ');
   if (e !== 'mangel') { unsicherWeg(pid, key); melderSetzen(pid, key, e, { bem, erg: r.erg, sonst: k === 'sonstiges' }); }
   else { const p2 = hol(pid), f = 'm_' + mg, m = { ...(p2[f] || {}) }; if (m[nr]) { m[nr] = { ...m[nr], erg: String(r.erg).slice(0, 80) }; speichere('pruefung', pid, { [f]: m }); } }
+  return true;
+}
+/** Reihenfolge von Hand bestätigen: ein Melder bzw. alle bis zu ihm in der Klickfolge (Feld rb_<mg>_<nr> je Melder) */
+export function reihenfolgeBestaetigen(pid, key, bis = false) {
+  const p = hol(pid), K = RF.klickfolge(melderErg(p)).map(x => `${x.mg}/${x.nr}`), i = K.indexOf(key); if (i < 0) return false;
+  const f = {}, w = { ts: jetztIso(), von: S.benutzer?.name || '', quelle: 'hand' };
+  for (const k of bis ? K.slice(0, i + 1) : [key]) if (!p['rb_' + k.replace('/', '_')]) f['rb_' + k.replace('/', '_')] = w;
+  if (Object.keys(f).length) speichere('pruefung', pid, f);
   return true;
 }
 /** Sonderfälle (freier Ergebnistext) vor dem Abschluss klären: Mangel, Bemerkung oder in Ordnung → false bei Abbruch */
@@ -449,10 +459,16 @@ A.prGeraetBem = el => { const P = { ...(hol(PID).geraete || {}) }; P[el.dataset.
 A.prGeraeteOk = () => { const p = hol(PID), a = hol(p.anlage), P = { ...(p.geraete || {}) }; for (const r of geraeteZeilen(a)) if (!P[r.key]?.e) P[r.key] = { ...(P[r.key] || {}), e: 'Geprüft' }; setze({ geraete: P }); UI.neuZeichnen(); };
 
 // ---------------------------------------------------------------- Ereignisabgleich (Reihenfolge der Melderprüfung gegen Ereignisse)
-export function abgleich(p, a, toleranz = 120) {
-  const E = melderErg(p), ev = [];
-  const tage = new Set(p.tage || []);
+/** Auslösungen aus dem Ereignisspeicher, die zu dieser Prüfung gehören (Import an der Prüfung oder an ihren Tagen) */
+export function ereignisseVon(p, a) {
+  const ev = [], tage = new Set(p.tage || []);
   for (const r of liste('ereignisse', e => e.anlage === a.id && (e.pruefung === p.id || (e.ev || []).some(x => tage.has(String(x.ts).slice(0, 10)))))) for (const x of r.ev || []) if (x.mg && x.nr && (x.pruef || /feuer|alarm|test|revision/i.test(x.st || x.typ || '')) && (r.pruefung === p.id || tage.has(String(x.ts).slice(0, 10)))) ev.push(x);
+  return ev;
+}
+/** Lastenheft 16.12.2026 (2.1, C1): Reihenfolge je Melder (Klicknummer, erste Auslösung, Bestätigung von Hand) */
+export const reihenfolgeVon = (p, a) => RF.reihenfolgeAbgleich(RF.klickfolge(melderErg(p)), ereignisseVon(p, a), RF.bestaetigungen(p));
+export function abgleich(p, a, toleranz = 120) {
+  const E = melderErg(p), ev = ereignisseVon(p, a);
   if (!ev.length) return null;
   const nachMelder = new Map(); for (const x of ev) { const k = `${x.mg}/${x.nr}`; if (!nachMelder.has(k)) nachMelder.set(k, []); nachMelder.get(k).push(x); }
   const zeilen = [], ts = s => new Date(String(s).replace(' ', 'T')).getTime();
@@ -508,6 +524,7 @@ function abschluss(c, p, a) {
     ['notiz', 'Bemerkungen', 'textlang', { zeilen: 3 }], ['zustand', 'Anlagenzustand', 'wahl', { werte: F.listen().zustand, pflicht: true }]], w, 'ab-')}</div>${zusatzHtml(p, a, 'abschluss')}
     ${(() => { const pl = prPlaus(p, a); return pl.length ? `<h3>Plausibilitätsprüfung</h3>${plausHtml(pl, p.abw, 'p:' + p.id, !F.darf(1))}` : ''; })()}
     ${(() => { const h = abschlussHinweise(p, a); return h.length ? `<div class="hinweis"><b>Bitte prüfen:</b><ul>${h.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''; })()}
+    ${(() => { const R = reihenfolgeVon(p, a), z = RF.reihenfolgeZahlen(R); return R.length ? `<p id="rb-zahlen"><b>Reihenfolge der Melderprüfung:</b> ${z.bestaetigt} bestätigt · <span class="${z.abweichend ? 'rot' : ''}">${z.abweichend} abweichend</span> · ${z.offen} unbestätigt</p>` : ''; })()}
     ${ab ? `<h3>Ereignisabgleich <small class="mut">${ab.ereignisse} Ereignisse, Toleranz ${ab.toleranz} s</small></h3><p>${ab.zahl.ok} bestätigt · <span class="${ab.zahl.fehlt ? 'rot' : ''}">${ab.zahl.fehlt} ohne Ereignis</span> · ${ab.zahl.zeit} Zeit weicht ab · ${ab.zahl.extra} nur im Ereignisspeicher</p>
       <details><summary>Einzelheiten</summary><table class="liste eng"><tbody>${ab.zeilen.filter(x => x.s !== 'ok').map(x => `<tr><td>${esc(x.k)}</td><td>${esc(x.t)}</td></tr>`).join('') || '<tr><td>Alle geprüften Melder sind durch Ereignisse bestätigt.</td></tr>'}</tbody></table></details>
       <p class="mut klein">Ein Melder ohne passendes Ereignis gilt nicht automatisch als falsch geprüft; nicht zuordenbare Ereignisse gelten nie als Nachweis.</p>` : ''}

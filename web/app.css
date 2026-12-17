@@ -1000,3 +1000,8 @@ tr.zeilenklick,[data-zeilenklick]{cursor:pointer}tr.zeilenklick:focus-visible,[d
   background: var(--karte, #fff); border: 1px solid var(--rand, #ccc); border-radius: 6px; box-shadow: 0 4px 12px rgba(0,0,0,.15); }
 .cb-liste li { padding: 6px 10px; cursor: pointer; min-height: 32px; display: flex; align-items: center; }
 .cb-liste li.aktiv, .cb-liste li:hover { background: var(--hover, #eef3fb); }
+/* Lastenheft 16.12.2026 (2.1, C1): Nummer der Klickfolge am Melder, Reihenfolge bestätigt bzw. abweichend */
+.mz[data-klick]:not([data-klick=""]) { position: relative; }
+.mz[data-klick]:not([data-klick=""])::after { content: attr(data-klick); position: absolute; top: 1px; right: 2px; font-size: 9px; line-height: 1; opacity: .75; }
+.mz.rb-bestaetigt { box-shadow: inset 0 -3px 0 #2e7d32; }
+.mz.rb-abweichend { outline: 2px dashed #c77700; outline-offset: -2px; }
