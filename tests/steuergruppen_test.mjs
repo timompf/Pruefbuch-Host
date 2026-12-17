@@ -238,4 +238,10 @@ t(gv.length === 1 && gv[0].akkutyp === 'A' && /B/.test(gv[0].bem), 'weitere Akku
   t(S.ueErkennen({ subtyp: 'Hauptmelder', text: 'Hauptmelder Feuer zu Siemens' }) && S.ueErkennen({ text: 'Störung zu Siemens' }) && S.ueErkennen({ text: 'TUE Feuer' }) && !S.ueErkennen({ text: 'Blitzleuchte' }) && !S.ueErkennen({ text: 'Störungsleuchte Flur' }), 'ueErkennen');
   const V = S.vorschlag([{ adresse: '1', rolle: 'steuerung', ort: 'Hauptmelder Feuer zu Siemens', subtyp: 'Hauptmelder' }, { adresse: '2', rolle: 'steuerung', ort: 'Lüftung Halle' }]);
   t(V.find(g => g.gruppe.startsWith('Hauptmelder'))?.art === 'ÜE-Meldung' && V.find(g => g.gruppe.startsWith('Lüftung'))?.art !== 'ÜE-Meldung', 'Import-Vorschlag erkennt die ÜE-Meldung', V); }
+// 3.4 B4: Abgleich der Meldungen eines Geräts mit den Steuergruppen (neue anlegen, entfernte aus der Gruppe bzw. Gruppe löschen)
+{ const g = { id: 'g7', bez: 'TUE', meldungen: ['Brand/Feuer', 'Störung'] }, St = [...S.ueMeldungen(g, ['Brand/Feuer']), S.ueZusammenfuehren(S.ueMeldungen(g, ['Störung', 'Sabotage'])), { id: 'x', gruppe: 'Lüftung' }];
+  const r = S.ueAbgleich(g, { meldungen: ['Brand/Feuer', 'Störung', 'Sabotage'] }, St);
+  t(r.neu.length === 0 && r.weg.length === 0 && r.aendern.length === 1 && JSON.stringify(r.aendern[0].meldungen) === '["Störung"]' && r.aendern[0].gruppe === 'ÜE TUE: Störung', 'Meldung aus einer zusammengeführten Gruppe entfernt', r);
+  const r2 = S.ueAbgleich({ ...g, meldungen: ['Störung', 'Sabotage', 'Revision'] }, { meldungen: ['Brand/Feuer', 'Störung', 'Sabotage'] }, St);
+  t(r2.neu.length === 1 && r2.neu[0].meldungen[0] === 'Revision' && JSON.stringify(r2.weg) === JSON.stringify([St[0].id]), 'neue Meldung → neue Steuerung, entfernte einzelne → Gruppe weg', r2); }
 console.log(`steuergruppen_test: ${ok} Prüfungen bestanden`); if (nok) { console.log(nok + ' FEHLER'); process.exit(1); }

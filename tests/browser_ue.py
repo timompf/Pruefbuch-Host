@@ -1,0 +1,52 @@
+"""Browsertest Lastenheft 16.12.2026 (3.4 B4): Übertragungseinrichtung – Block „Übertragene Meldungen“ im Geräte-Dialog (Vorgang),
+jede Meldung wird eine Steuerung („ÜE <Name>: <Meldung>“), „Brand“ mit Vorgabe-Zuordnung „alle Meldegruppen, jeder Melder“,
+Zusammenführen zweier ÜE-Steuerungen, Entfernen einer Meldung fragt nach dem Löschen der Steuerung. Aufruf: python tests/browser_ue.py"""
+import os, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from ibn_helfer import warte, Lauf, aufbauen, browser, hol, ok, ibn_starten, ibn_zu, sync_playwright, ruhe
+from ibn_helfer import reiter as reiter_klicken
+
+L = Lauf("ÜE-Meldungen")
+MG = [{"id": "g1", "mg": 1, "typ": "auto", "art": "ORM", "text": "Flur", "ring": "1", "melder": [{"nr": 1}]},
+      {"id": "g2", "mg": 2, "typ": "auto", "art": "ORM", "text": "Lager", "ring": "1", "melder": [{"nr": 1}]}]
+U = aufbauen(anlage={"gruppen": MG, "steuer": []})
+aktiv = lambda p_, praefix: {k: v for k, v in p_.items() if k.startswith(praefix) and v and not v.get("weg")}
+try:
+    with sync_playwright() as p:
+        b, pg = browser(U, p, breite=1280)
+        pg.goto(U.host + "/#/anlage/a1"); pid = ibn_starten(pg)
+        ibn_zu(pg, "anlage"); reiter_klicken(pg, '#ia-reiter [data-r="geraeteliste"]')
+        pg.click('[data-a="iaListeNeu"][data-l="geraeteliste"]'); pg.wait_for_selector("dialog[open] #f-kat")
+        L.pruefe(pg.locator("dialog[open] #ue-meldungen").is_hidden(), "Block nur bei einer ÜE")
+        pg.select_option("dialog[open] #f-kat", "fwp"); pg.locator("dialog[open] #f-unterart").select_option("ÜE"); pg.dispatch_event("dialog[open] #f-unterart", "change")
+        pg.fill("dialog[open] #f-bez", "TUE Siemens")
+        pg.wait_for_selector("dialog[open] #ue-meldungen:not([hidden])")
+        L.pruefe(pg.locator('dialog[open] [data-a="ueVorschlag"]').all_inner_texts() == ["Brand/Feuer", "Störung", "Abschaltung/Revision", "Sabotage"], "Vorschläge als Schaltflächen")
+        for m in ("Brand/Feuer", "Störung", "Abschaltung/Revision"): pg.click('dialog[open] [data-a="ueVorschlag"][data-m="%s"]' % m)
+        pg.click('dialog[open] [data-a="ueMeldungPlus"]'); pg.locator("dialog[open] .ue-m").last.fill("Brandfallsteuerung aktiv")
+        L.pruefe(pg.locator("dialog[open] .ue-m").count() == 4, "je Meldung ein eigenes Feld")
+        pg.locator("dialog[open] .ue-m").last.fill(""); ok(pg); pg.wait_for_selector("dialog[open]", state="detached"); ruhe(pg)
+        q = hol(pg, pid); G = aktiv(q, "el_geraeteliste_"); g = next(v for v in G.values() if v.get("unterart") == "ÜE")   # die IBN legt auch die Zentrale an
+        ST = [v for v in aktiv(q, "el_steuer_").values() if v.get("art") == "ÜE-Meldung"]
+        L.pruefe(g.get("meldungen") == ["Brand/Feuer", "Störung", "Abschaltung/Revision"], "Meldungen am Gerät (leeres Feld zählt nicht)", g)
+        L.pruefe(len(ST) == 3 and all(s["ue"] == g["id"] for s in ST) and any(s["gruppe"] == "ÜE TUE Siemens: Störung" for s in ST), "jede Meldung eine Steuerung „ÜE <Name>: <Meldung>“", ST)
+        brand = next((s for s in ST if s["meldungen"] == ["Brand/Feuer"]), {})
+        SM = list(aktiv(q, "el_sm_").values())
+        L.pruefe(len(SM) == 1 and SM[0]["steuer"] == [brand.get("id")] and SM[0]["mg"] == [1, 2] and SM[0]["bedingung"] == "jeder", "„Brand“: Vorgabe-Zuordnung alle Meldegruppen, jeder Melder", SM)
+        # zusammenführen
+        reiter_klicken(pg, '#ia-reiter [data-r="steuer"]'); pg.click('[data-a="ueZusammen"]'); pg.wait_for_selector("dialog[open] [data-ue-st]")
+        stoer = next(s for s in ST if s["meldungen"] == ["Störung"]); ab = next(s for s in ST if s["meldungen"] == ["Abschaltung/Revision"])
+        pg.check('dialog[open] [data-ue-st="%s"]' % stoer["id"]); pg.check('dialog[open] [data-ue-st="%s"]' % ab["id"]); ok(pg); ruhe(pg)
+        ST2 = [v for v in aktiv(hol(pg, pid), "el_steuer_").values() if v.get("art") == "ÜE-Meldung"]
+        L.pruefe(len(ST2) == 2 and any(s.get("meldungen") == ["Störung", "Abschaltung/Revision"] and s["gruppe"] == "ÜE TUE Siemens: Störung + Abschaltung/Revision" for s in ST2), "zwei ÜE-Steuerungen zu einer Gruppe zusammengeführt", ST2)
+        # Meldung entfernen → Rückfrage, Steuerung löschen
+        reiter_klicken(pg, '#ia-reiter [data-r="geraeteliste"]'); pg.click('[data-a="iaListeBearb"][data-l="geraeteliste"][data-id="%s"]' % g["id"]); pg.wait_for_selector("dialog[open] .ue-m")
+        pg.locator('dialog[open] .ue-zeile', has=pg.locator('input[value="Brand/Feuer"]')).locator('[data-a="ueMeldungWeg"]').click(); ok(pg)
+        pg.wait_for_selector("dialog[open][data-gefahr]"); L.pruefe("Brand/Feuer" in pg.inner_text("dialog[open]"), "Entfernen fragt, ob die Steuerung gelöscht wird"); ok(pg); ruhe(pg)
+        ST3 = [v for v in aktiv(hol(pg, pid), "el_steuer_").values() if v.get("art") == "ÜE-Meldung"]
+        L.pruefe(len(ST3) == 1 and not any("Brand" in s["gruppe"] for s in ST3), "Steuerung „Brand“ gelöscht", ST3)
+        L.pruefe(not pg.fehler, "keine Skriptfehler", pg.fehler)
+        b.close()
+finally:
+    U.ende()
+L.ende()
