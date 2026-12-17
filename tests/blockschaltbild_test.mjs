@@ -554,4 +554,22 @@ const BR = B.bedienteileBild({ bus: [{ name: 'ABF EG' }], ring: true }); t(BR.ka
 { const P = [{ id: 'a', x: 0, y: 0 }, { id: 'b', x: 100, y: 5 }, { id: 'c', x: 60, y: 80 }, { id: 'd', x: -50, y: 0 }, { id: 'e', x: 0, y: -40 }];
   t(B.naechstesGeraet(P[0], P, [1, 0]) === 'b' && B.naechstesGeraet(P[0], P, [-1, 0]) === 'd' && B.naechstesGeraet(P[0], P, [0, 1]) === 'c' && B.naechstesGeraet(P[0], P, [0, -1]) === 'e', 'K4.3: naechstesGeraet je Richtung');
   t(B.naechstesGeraet(P[1], P, [1, 0]) === null && B.naechstesGeraet(P[0], [P[0]], [1, 0]) === null, 'K4.3: kein Gerät in der Richtung → null'); }
+// Lastenheft 16.12.2026 (D5): Ablegen auf der Gerätereihe ändert die Reihenfolge, daneben gilt die feste Position
+{ const b = bildK({ hersteller: 'Esser', modell: 'IQ8', gruppen: [] }, []), O = B.blaetter(b)[0].orte;   // Spalte der Geräte an der BMZ: FIBS, UE, SDA, FSE, FBL
+  const kinder = bb => B.baum(bb).kinder.get('BMZ').filter(x => x !== 'NETZ');
+  const z = B.ablageZiel(b, O, 'FBL', O.SDA.x + 10, O.SDA.y + 40);   // zwischen SDA (Platz 3) und FSE
+  t(z.art === 'reihe' && z.index === 3, 'D5: Ablage zwischen Gerät 3 und 4 der Reihe → Reihenfolge, Index 3', z);
+  t(B.ablageZiel(b, O, 'FBL', O.SDA.x + 100, O.SDA.y).art === 'frei' && B.ablageZiel(b, O, 'FBL', O.SDA.x, O.FBL.y + 200).art === 'frei', 'D5: 100 Einheiten neben bzw. weit unter der Reihe → frei');
+  t(B.ablageZiel(b, O, 'FSD', O.UE.x, O.UE.y).art === 'frei', 'D5: Gerät einer anderen Reihe (anderes übergeordnetes Gerät) → frei');
+  const r = B.reiheSetzen(b, 'FBL', 1);
+  t(JSON.stringify(kinder(r)) === '["FIBS","FBL","UE","SDA","FSE"]' && JSON.stringify(kinder(B.reiheSetzen(r, 'FBL', 4))) === '["FIBS","UE","SDA","FSE","FBL"]', 'D5: reiheSetzen an Platz 1 und wieder ans Ende', kinder(r));
+  t(JSON.stringify(B.reiheSetzen(b, 'FBL', 99).kanten) === JSON.stringify(b.kanten) && JSON.stringify(B.reiheSetzen(b, 'gibtsnicht', 0)) === JSON.stringify(b), 'D5: Platz außerhalb bzw. unbekanntes Gerät: unverändert');
+  const fest = B.posSetzen(b, 'FBL', { blatt: 0, x: 300, y: 300 }), rf = B.reiheSetzen(fest, 'FBL', 0);
+  t(!rf.knoten.find(k => k.id === 'FBL').pos && kinder(rf)[0] === 'FBL', 'D5: festes Gerät auf die Reihe gelegt → wieder automatisch, an der gewählten Stelle', rf.knoten.find(k => k.id === 'FBL')); }
+// D5: mehrere Geräte gleichzeitig – „Anzahl n“ legt n Geräte mit fortlaufendem Namen an
+{ const G = B.geraeteMehrfach([{ art: 'FSD', typ: 'FSD', anzahl: 2, name: 'FSD' }, { art: '', typ: 'ABF', anzahl: 1, name: 'Bedienfeld Halle' }, { name: '', anzahl: 3 }, null]);
+  t(JSON.stringify(G.map(g => g.name)) === '["FSD 1","FSD 2","Bedienfeld Halle"]' && G[0].symbol === 'FSD' && G[2].typ === 'ABF' && !G[2].symbol, 'D5: geraeteMehrfach – zwei FSD und ein Bedienfeld, leere Zeilen weg', G);
+  t(B.geraeteMehrfach([{ name: 'X', anzahl: 500 }]).length === 50, 'D5: höchstens 50 Geräte je Zeile');
+  const b = bildK({ hersteller: 'Esser', modell: 'IQ8', gruppen: [] }, []), n = b.knoten.length, b2 = B.geraeteHinzu(b, G, 'SDA');
+  t(b2.knoten.length === n + 3 && B.baum(b2).kinder.get('SDA').filter(x => b2.knoten.find(k => k.id === x)?.name.startsWith('FSD ')).length === 2, 'D5: geraeteHinzu hängt alle an das gewählte Gerät'); }
 console.log(`Blockschaltbild: ${ok} bestanden, ${nok} fehlgeschlagen`); process.exit(nok ? 1 : 0);

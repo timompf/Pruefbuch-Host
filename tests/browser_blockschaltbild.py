@@ -303,6 +303,24 @@ try:
             q = ort_fest("FSE"); pg.mouse.move(q["x"], q["y"]); pg.mouse.down(); pg.mouse.move(q["x"] + 45, q["y"], steps=5); pg.mouse.up()
         zw = zustandswechsel(pg, "#bsb-editor .titelzeile .knopfreihe, #bsb-editor .bsbzoom", ziehen)
         L.pruefe(not zw and pos("FSE") is not None, "Ziehen eines Geräts verschiebt keine Schaltfläche der Werkzeug- und Zoomleiste", [zw, pg.locator("#bsb-regel").count()])
+        # Lastenheft 16.12.2026 (D5): Ablegen auf der Gerätereihe ändert die Reihenfolge (und das Gerät steht wieder automatisch)
+        REIHE_JS = """async () => { const S = await import('./js/speicher.js'), B = await import('./js/blockschaltbild.js'), d = S.hol(location.hash.split('/')[2].split('?')[0]), b = B.posAusFeldern(B.bildUmstellen(d.bild), d);
+          return (B.baum(b).kinder.get('BMZ') || []).filter(x => x !== 'NETZ'); }"""
+        vor = pg.evaluate(REIHE_JS); m = ort_fest("FSE"); ue = ort("UE", False)
+        ziel = [ue["x"], ue["y"] - ue["o"]["h"] * ue["s"] * 0.6]   # knapp über UE, in der Spalte
+        pg.mouse.move(m["x"], m["y"]); pg.mouse.down(); pg.mouse.move(m["x"] + 20, m["y"] - 20, steps=3); pg.mouse.move(ziel[0], ziel[1], steps=8); pg.mouse.up()
+        bis(lambda: pos("FSE") is None and pg.evaluate(REIHE_JS).index("FSE") < pg.evaluate(REIHE_JS).index("UE"))
+        nach = pg.evaluate(REIHE_JS)
+        L.pruefe(pos("FSE") is None and nach.index("FSE") == vor.index("UE") and pg.locator("dialog[open]").count() == 0, "D5: Gerät auf der Reihe vor UE abgelegt → Reihenfolge geändert, keine feste Position", [vor, nach])
+        pg.reload(); pg.wait_for_selector('#bsb-svg .geraet[data-id="FSE"]')
+        L.pruefe(pg.evaluate(REIHE_JS) == nach and pos("FSE") is None, "D5: Reihenfolge nach Neuladen erhalten", pg.evaluate(REIHE_JS))
+        # D5: „＋ Geräte“ mit zwei Zeilen (2 × FSD, 1 × Bedienfeld) → drei Geräte
+        n0 = len(bild()["knoten"]); pg.click('[data-a="bsbGeraete"]'); pg.wait_for_selector("dialog[open] #bg-tabelle")
+        z = pg.locator("dialog[open] .bg-zeile").first; z.locator(".bg-typ").fill("FSD"); z.locator(".bg-anz").fill("2"); z.locator(".bg-name").fill("Schlüsseldepot")
+        pg.click('dialog[open] [data-a="bsbGeraeteZeile"]'); z2 = pg.locator("dialog[open] .bg-zeile").nth(1); z2.locator(".bg-name").fill("Bedienfeld Halle")
+        ok(pg); warte(pg, "!document.querySelector('dialog[open]')"); bis(lambda: len(bild()["knoten"]) == n0 + 3)
+        namen = [k["name"] for k in bild()["knoten"]]
+        L.pruefe(len(bild()["knoten"]) == n0 + 3 and "Schlüsseldepot 1" in namen and "Schlüsseldepot 2" in namen and "Bedienfeld Halle" in namen, "D5: „＋ Geräte“ legt aus zwei Zeilen drei Geräte an", namen[-4:])
         # Warnung bei Geräten in Leitungen: der Editor nennt die Konflikte und den Weg zurück
         konf = pg.evaluate("""async () => { const S = await import('./js/speicher.js'), B = await import('./js/blockschaltbild.js'), d = S.hol(location.hash.split('/')[2].split('?')[0]), o = B.blaetter(B.posAusFeldern(B.bildUmstellen(d.bild), d))[0].orte;
           for (const id of Object.keys(o)) for (const z of Object.keys(o)) if (id !== z) { const b = B.posSetzen(d.bild, id, { blatt: 0, x: o[z].x, y: o[z].y }), k = B.blaetter(b)[0].konflikte; if (k.kreuzungen.length + k.schriften.length) return [id, o[z].x, o[z].y]; } return null; }""")

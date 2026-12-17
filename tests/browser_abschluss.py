@@ -32,7 +32,7 @@ def sp(seite, bedingung):
 
 def abgleich(seite):
     seite.evaluate("async () => { const S = await import('./js/speicher.js'); await S.abgleich(); }")
-    ruhig(seite)
+    ruhig(seite, TEST_ZEIT * 3)   # 5.0: nach einem zweiten Abschluss entsteht ein neuer Dokumentstand mit Siegel und PDF – in CI langsamer
 
 
 def server(rid):

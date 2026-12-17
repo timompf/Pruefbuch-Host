@@ -5,6 +5,10 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Blockschaltbild: Reihenfolge per Ziehen, mehrere Geräte (Lastenheft 16.12.2026, Schritt 5, D5, Branch `feature/blockschaltbild-reihe`)
+- **Reihenfolge per Ziehen:** Ein Gerät auf einen anderen Platz seiner Gerätereihe ziehen ändert die Reihenfolge; es steht danach wieder automatisch. Auf freier Fläche abgelegt bekommt es wie bisher eine feste Position. Am Handy langer Druck (0,4 s); ▲/▼ und die Pfeiltasten bleiben (`web/js/blockschaltbild.js`, `web/js/bsbeditor.js`).
+- **＋ Geräte:** Mehrere Geräte auf einmal anlegen, je Zeile Art, Typ, Anzahl und Name; „Anzahl 2“ legt „Name 1“ und „Name 2“ an.
+
 ### Zweiter Abschluss mit Protokoll als Dokument (Lastenheft 16.12.2026, Schritt 5.0, Branch `feature/revision-dokument`)
 - **Wartung und Inspektion speichern kein eigenes Protokoll-HTML mehr:** Das Protokoll ist das Dokument „Prüf- und Wartungsprotokoll“ (`web/js/pruefung.js`).
 - **Zwei Abschlüsse derselben Prüfung** (offline auf zwei Geräten) ergeben am Dokument einen neuen Stand „Revision R0n: zwei Abschlüsse zusammengeführt“ aus den zusammengeführten Daten. Die Unterschriften der früheren Fassung bleiben dort. Das gilt auch für das Inbetriebnahmeprotokoll. Zwei Geräte, die gleichzeitig neu erzeugen, schreiben denselben Stand (`web/js/revision.js`, `web/js/ibn.js`).
