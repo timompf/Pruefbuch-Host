@@ -92,7 +92,19 @@ const nz = V.find(z => z[3] === 'BNW562');
 t(nz && nz[4] === 'G 511007' && nz[2] === 'Hertek', 'D2: Netzteil BNW562 erhält Hersteller und VdS aus der Typliste', nz);
 t(V.some(z => z[3] === '808623' && z[4] === 'G 210020') && V.some(z => z[3] === 'SG-X'), 'D2: Module und Signalgeber aus den Teilnehmern', V);
 t(V[0][1] === 'BMZ', 'D2: Zentrale steht zuerst', V[0]);
-t(V.findIndex(z => z[3] === '808623') < V.findIndex(z => z[3] === 'SG-X') && V.findIndex(z => z[3] === 'SG-X') < V.findIndex(z => z[3] === 'BNW562'), 'D2: Reihenfolge Module, Signalgeber, Netzteile', V);
+t(V.findIndex(z => z[3] === 'BNW562') < V.findIndex(z => z[1] === 'Optischer Rauchmelder') && V.findIndex(z => z[3] === '808623') < V.findIndex(z => z[3] === 'SG-X'), 'D2 (seit 16.12. gegliedert): Netzteile vor Meldern, Module vor Signalgebern', V);
+// Lastenheft 16.12. (1.10): Abschnitte Zentrale · FWP · Netzteile · Melder · Sondermelder · Module · Signalgeber, je eine Leerzeile dazwischen
+{ const leer = z => z.every(x => x === '');
+  t(JSON.stringify(G.ABSCHNITTE) === JSON.stringify(['zentrale', 'fwp', 'netzteil', 'melder', 'sonder', 'modul', 'signalgeber']), 'ABSCHNITTE', G.ABSCHNITTE);
+  const mg = { gruppen: { 1: { mg: 1, art: 'ORM', melder: Object.fromEntries(Array.from({ length: 30 }, (_, i) => [i + 1, { nr: i + 1 }])) }, 2: { mg: 2, art: 'LKM', melder: { 1: { nr: 1 } } } } };
+  const Z = G.geraeteverzeichnis({ entwurf: mg, geraete: [{ anz: '1', bez: 'BMZ', hersteller: 'Esser', typ: 'Compact', kat: 'zentrale' }], netz: [{ typ: 'BNW562' }, { typ: 'BNW562' }],
+    teilnehmer: [1, 2, 3, 4].map(n => ({ rolle: 'signalgeber', typ: 'SG-X', adresse: String(40 + n) })), katalog: K, melderName: k => ({ ORM: 'Optischer Rauchmelder', LKM: 'Melder für Lüftungskanäle' })[k] || k });
+  const L = Z.map((z, i) => leer(z) ? i : -1).filter(i => i >= 0), ab = []; let cur = []; for (const z of Z) { if (leer(z)) { ab.push(cur); cur = []; } else cur.push(z); } ab.push(cur);
+  t(ab.length === 5 && ab[0][0][1] === 'BMZ' && ab[1][0][3] === 'BNW562' && ab[1][0][0] === '2' && ab[2][0][1] === 'Optischer Rauchmelder' && ab[2][0][0] === '30' && ab[3][0][1] === 'Melder für Lüftungskanäle' && ab[4][0][3] === 'SG-X' && ab[4][0][0] === '4', '1.10: Reihenfolge Zentrale, Netzteile, Melder, Sondermelder (LKM), Signalgeber', Z);
+  t(L.length === 4 && !leer(Z[0]) && !leer(Z[Z.length - 1]) && L.every((i, j) => j === 0 || i > L[j - 1] + 1), '1.10: genau eine Leerzeile zwischen nicht leeren Abschnitten, keine am Anfang oder Ende', L);
+  const ohneNetz = G.geraeteverzeichnis({ entwurf: mg, geraete: [{ anz: '1', bez: 'BMZ', typ: 'Compact', kat: 'zentrale' }], melderName: k => k });
+  t(ohneNetz.filter(leer).length === 2 && !ohneNetz.some((z, i) => leer(z) && leer(ohneNetz[i + 1] || [1])), '1.10: ohne Netzteile keine doppelte Leerzeile', ohneNetz);
+  t(G.sonderTyp('LKM') && G.sonderTyp('ASR') && G.sonderTyp('Flammenmelder') && !G.sonderTyp('ORM') && !G.sonderTyp('DKM'), '1.10: sonderTyp'); }
 t(G.geraeteverzeichnis({}).length === 0 && G.geraeteverzeichnis({ entwurf: ent }).length === 2, 'D2: ohne Angaben kein Absturz', G.geraeteverzeichnis({ entwurf: ent }));
 
 // D2 Fix: Word-Hin- und Rückweg der Geräteaufstellung (nur geraeteliste, fünf Spalten) zählt nichts doppelt
@@ -105,7 +117,7 @@ t(JSON.stringify(V1) === JSON.stringify(V2) && V2.reduce((s, z) => s + +z[0], 0)
 // KATRANG
 const tk = kat => K.typen.find(x => x.kat === kat)?.typ;
 const rg = G.geraeteverzeichnis({ geraete: [{ bez: 'Sonst', typ: 'gibtsnicht' }, { bez: 'N', typ: tk('netzteil') }, { bez: 'S', typ: tk('signalgeber') }, { bez: 'Mod', typ: tk('modul') }, { bez: 'So', typ: tk('sonder') }, { bez: 'FBF', typ: tk('fwp') }, { bez: 'Z', typ: tk('zentrale') }], katalog: K });
-t(rg.map(z => z[1]).join() === 'Z,FBF,So,Mod,S,N,Sonst', 'D2: Sortierung Zentrale, FWP, Sonder, Modul, Signalgeber, Netzteil, Sonstige', rg.map(z => z[1]));
+t(rg.map(z => z[1]).filter(Boolean).join() === 'Z,FBF,N,So,Mod,S,Sonst', 'D2 (seit 16.12. gegliedert): Sortierung Zentrale, FWP, Netzteil, Sonder, Modul, Signalgeber, Sonstige', rg.map(z => z[1]));
 
 // Task D4 (Fix): Steuergruppe aus einem Gerät mit Haken, ÜE aus einem Gerät fwp/ÜE
 { const V = [{ gruppe: 'Lüftung' }, { gruppe: ' Klappe NORD ' }];
@@ -152,7 +164,7 @@ t(rg.map(z => z[1]).join() === 'Z,FBF,So,Mod,S,N,Sonst', 'D2: Sortierung Zentral
   t(nt.some(z => z[1] === 'NT alt'), 'R2: vorhandenes Gerät kat netzteil zählt weiter', nt);
   // (3) Sortierung nach der eigenen Kategorie des Geräts zuerst
   const r3 = G.geraeteverzeichnis({ geraete: [{ kat: 'signalgeber', bez: 'Blitz', typ: 'frei' }, { kat: 'zentrale', bez: 'BMZ', typ: 'frei2' }, { kat: 'zentrale', bez: 'BMZ Typliste-fremd', typ: tk('netzteil') }], katalog: K });
-  t(r3.map(z => z[1]).join() === 'BMZ,BMZ Typliste-fremd,Blitz', 'R3: Rang aus g.kat vor der Kategorie des Typs', r3.map(z => z[1]));
+  t(r3.map(z => z[1]).filter(Boolean).join() === 'BMZ,BMZ Typliste-fremd,Blitz', 'R3: Rang aus g.kat vor der Kategorie des Typs', r3.map(z => z[1]));
   // (4) typFinden mit Marke
   t(G.typFinden(K, 'FSE PZ')?.marke === 'Esser' && G.typFinden(K, 'FSE PZ', [], 'Securiton')?.marke === 'Hekatron' && G.typFinden(K, 'fbf 4000', [], 'IFAM')?.marke === 'IFAM' && G.typFinden(K, 'SDA 3000', [], 'kruse')?.marke === 'KRUSE', 'R4: typFinden bevorzugt die Marke');
   t(G.typFinden(K, 'FSE PZ', [], 'Firma X')?.marke === 'Esser' && G.typFinden(K, 'BNW562', [], 'Esser')?.marke === 'Hertek', 'R4: ohne Treffer der Marke der erste Treffer');
