@@ -414,8 +414,10 @@ export function jahresStand(aid, j, ohne) {
 }
 /** Prüfungsarten, die keine Wartung des Quartals nachweisen (zählen aber im Jahresstand der Melder) */
 /** Prüfungen mit dem Arbeitsplatz der Inbetriebnahme (Route #/ibn, Protokoll ibnHtml) */
-export const ibnArt = art => art === 'Inbetriebnahme' || art === 'Meldertausch';
-export const KEINE_WARTUNG = new Set(['Inbetriebnahme', 'Meldertausch']);
+/** Vorgänge mit der Mechanik der IBN (Entwurf el_*, Übernahme beim Abschluss). Lastenheft 16.12.2026 (1.0): auch die Anlagenänderung */
+export const AENDERUNG = 'Anlagenänderung';
+export const ibnArt = art => art === 'Inbetriebnahme' || art === 'Meldertausch' || art === AENDERUNG;
+export const KEINE_WARTUNG = new Set(['Inbetriebnahme', 'Meldertausch', AENDERUNG]);
 export function quartalStatus(a, j, q) {
   const soll = (a.soll || [true, true, true, true])[q - 1];
   const fertig = pruefungenVon(a.id).find(p => gueltig(p) && +p.jahr === +j && +p.quartal === q && !KEINE_WARTUNG.has(p.art))
