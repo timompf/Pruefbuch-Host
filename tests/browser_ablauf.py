@@ -88,7 +88,7 @@ with sync_playwright() as p:
         loc.fill(v); loc.blur(); time.sleep(0.1)
     # Steuergruppen
     pg.click(".seitenmenue >> text=Steuergruppen")
-    pg.locator('select[data-c="prSteuer"]').first.select_option("Geprüft")
+    pg.locator('#sg-pruefung input[data-c="prSgErg"]').first.fill("Geprüft"); pg.keyboard.press("Enter"); time.sleep(0.3)   # 16.12.2026 (3.2 B2): Combobox je Gruppe
     # Abschluss
     # 16.12.2026 (1.0a): die Wartung hängt an einem internen Auftrag – „Abschluss“ ist ein Abschnitt der Phase
     pg.evaluate("() => { location.hash = location.hash.replace(/(phase-[^/]+).*$/, '$1/abschluss'); }")
