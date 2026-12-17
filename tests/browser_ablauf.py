@@ -52,7 +52,7 @@ with sync_playwright() as p:
     pg.locator("dialog[open] button[value=ok]").click()
     # Steuermatrix
     pg.click(".seitenmenue >> text=Anlagentechnik"); pg.click(".unterreiter >> text=Steuermatrix")   # seit der Liste vom 13.12.2026 ein Reiter der Anlagentechnik
-    pg.locator('[data-a="matrixKlick"]').first.click()
+    pg.wait_for_selector("#sm-ansicht")   # 16.12.2026 (3.3): Steuermatrix aus Zuordnungen, an der Anlage nur Ansicht und Simulation
     # Wartung starten
     pg.click("text=Wartung / Inspektion starten")
     pg.locator("dialog[open] button[value=ok]").click()

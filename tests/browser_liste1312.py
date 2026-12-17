@@ -486,13 +486,14 @@ try:
             art = [x for x in liste(pg, "wiki") if x.get("titel") == "Testartikel Felder"] or [x for x in pg.evaluate("async () => (await import('./js/wiki.js')).artikelAlle ? (await import('./js/wiki.js')).artikelAlle() : []") if x.get("titel") == "Testartikel Felder"]
             L.pruefe(art and art[0]["schlagworte"] == ["Rauchmelder", "DIN 14675"], "Schlagworte als Liste gespeichert, leere Felder zählen nicht", art[:1])
             speichere(pg, "anlage", "a1", {"matrix": {"s1": [1, 2]}, "steuer": [{"id": "s1", "gruppe": "Aufzug", "art": "Aufzug", "bed": {"art": "und"}}]})
-            pg.goto(U.host + "/#/anlage/a1/technik/steuermatrix"); pg.wait_for_selector("#mx-sim .sim-zeile")
-            L.pruefe(pg.locator('[data-i="mxSim"]').count() == 0 and pg.locator("#mx-sim .sim-zeile select").first.evaluate("e => e.tagName") == "SELECT" and "MG 1=2" not in pg.locator("#mx-sim").inner_html(), "Auslösung simulieren: Zeilen „Meldegruppe · Zahl der Melder“ statt Texteingabe")
-            pg.locator("#mx-sim .sim-zeile select").first.select_option("1"); ruhe(pg); e1 = pg.inner_text("#mx-simerg")
-            pg.click('#mx-sim [data-a="simPlus"]'); pg.locator("#mx-sim .sim-zeile select").nth(1).select_option("2"); ruhe(pg); e2 = pg.inner_text("#mx-simerg")
-            L.pruefe("Keine Steuerung löst aus" in e1 and "Aufzug" in e2 and "Lösen aus" in e2, "UND-Verknüpfung: erst mit beiden Meldegruppen löst die Steuerung aus", [e1, e2])
-            pg.locator('#mx-sim [data-a="simWeg"]').nth(1).click(); ruhe(pg)
-            L.pruefe(pg.locator("#mx-sim .sim-zeile").count() == 1 and "Keine Steuerung löst aus" in pg.inner_text("#mx-simerg"), "× entfernt die Zeile, das Ergebnis folgt")
+            pg.goto(U.host + "/#/anlage/a1/technik/steuermatrix"); pg.wait_for_selector("#sm-sim .sim-zeile")   # 16.12.2026 (3.3): neue Steuermatrix, alte Zuordnungen grau
+            L.pruefe(pg.locator("#sm-sim .sim-zeile select").first.evaluate("e => e.tagName") == "SELECT" and pg.locator("#sm-sim .sim-zeile input[type=number]").count() == 1, "Auslösung simulieren: Zeilen „Meldegruppe · Zahl der Melder“ statt Texteingabe")
+            pg.locator("#sm-sim .sim-zeile select").first.select_option("1"); ruhe(pg); e1 = pg.inner_text("#sm-simerg")
+            pg.click('#sm-sim [data-a="smSimPlus"]'); pg.locator("#sm-sim .sim-zeile select").nth(1).select_option("2"); ruhe(pg); e2 = pg.inner_text("#sm-simerg")
+            # UND der alten Matrix gilt nicht mehr (Entwurf 3.3): die alten Zuordnungen lösen je Meldegruppe aus, UND steht als Bemerkung
+            L.pruefe("Aufzug" in e1 and "Lösen aus" in e1 and "Aufzug" in e2, "Simulation auf den (grauen) Zuordnungen der alten Matrix", [e1, e2])
+            pg.locator('#sm-sim [data-a="smSimWeg"]').nth(1).click(); ruhe(pg)
+            L.pruefe(pg.locator("#sm-sim .sim-zeile").count() == 1 and "Aufzug" in pg.inner_text("#sm-simerg"), "× entfernt die Zeile, das Ergebnis folgt")
         if teil("bedienung"):
             # F1 – Bedienhilfen: „?“ zeigt die Tasten der Ansicht, „/“ springt ins Filterfeld, Pfeiltasten und Umschalt-Klick in der Matrix, Tasten im Planeditor
             pg.goto(U.host + "/#/pruefung/pw/melder"); pg.wait_for_selector("#pr-matrix .mz"); pg.locator("h1, h2").first.click()

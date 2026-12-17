@@ -1028,3 +1028,16 @@ tr.zeilenklick,[data-zeilenklick]{cursor:pointer}tr.zeilenklick:focus-visible,[d
 .dk-tab tr.dk-zieht{opacity:.5}.dk-tab tr.dk-ziel td{box-shadow:inset 0 2px 0 var(--akzent,#1565c0)}
 .dk-tab th .dk-sort{margin-left:2px}
 .dk-tab th{white-space:nowrap}.dk-tab th input{display:inline-block;width:calc(100% - 3.2em)}
+/* Lastenheft 16.12.2026 (3.3 B3): Steuermatrix aus Zuordnungen – fester Kopf, Laufleiste, 5er-Linien, Simulation */
+.sm-rahmen{max-height:70vh;overflow:auto}
+.sm-matrix thead th{position:sticky;top:0;z-index:2;background:var(--flaeche,#fff)}
+.sm-matrix .sm-name{position:sticky;left:0;z-index:1;background:var(--flaeche,#fff);text-align:left;white-space:nowrap}
+.sm-matrix thead th.sm-name{z-index:3}
+.sm-matrix th.fuenf,.sm-matrix td.fuenf{border-right:2px solid var(--linie,#999)}
+.sm-matrix th.andere{background:var(--hover,#eef3fb)}
+.sm-matrix .mz{min-width:2.2em}.sm-matrix .mz.sm-alt,.sm-gruppe .sm-alt{opacity:.55}
+.sm-matrix tr.sim-an th,.sm-matrix tr.sim-an td,.sm-gruppe.sim-an{background:#fff3c4}
+#sm-liste{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:8px}
+.sm-steuer{max-height:14em;overflow:auto;display:flex;flex-direction:column}
+.sm-feld{display:inline-flex;align-items:center;gap:2px;margin:2px 6px 2px 0}.sm-feld .kurz{width:5.5em}
+input.unbekannt{outline:2px dashed #c77700}
