@@ -11,28 +11,28 @@ const rund = x => Math.round(x * 100) / 100;
 /** Alle Einträge (Felder vo_*), sortiert nach Datum und Beginn */
 export function eintraege(v) {
   const l = [];
-  for (const [k, e] of Object.entries(v || {})) if (k.startsWith('vo_') && e && typeof e === 'object' && !e.weg) l.push({ id: k.slice(3), datum: e.datum || '', von: e.von || '', bis: e.bis || '', techniker: tn(e.techniker) });
+  for (const [k, e] of Object.entries(v || {})) if (k.startsWith('vo_') && e && typeof e === 'object' && !e.weg) l.push({ id: k.slice(3), datum: e.datum || '', von: e.von || '', bis: e.bis || '', techniker: tn(e.techniker), ...(e.vorgang ? { vorgang: e.vorgang } : {}) });
   return l.sort((a, b) => a.datum.localeCompare(b.datum) || a.von.localeCompare(b.von) || a.id.localeCompare(b.id));
 }
 const offenHeute = (v, datum, techniker, gleich) => eintraege(v).find(e => !e.bis && e.datum === datum && gleich(e.techniker, techniker));
 
 /** Beginn: neuer offener Eintrag, außer heute ist für diesen Techniker schon einer offen (dann nur „nicht pausiert“) */
-export function starten(v, { jetzt, techniker, neueId }, gleich = GLEICH) {
+export function starten(v, { jetzt, techniker, neueId, vorgang = '' }, gleich = GLEICH) {   // vorgang: Phase am Auftrag (Lastenheft 16.12., 1.0b)
   const datum = dat(jetzt);
   if (offenHeute(v, datum, techniker, gleich)) return { pausiert: false };
-  return { ['vo_' + neueId]: { datum, von: zeit(jetzt), bis: '', techniker: tn(techniker) }, pausiert: false };
+  return { ['vo_' + neueId]: { datum, von: zeit(jetzt), bis: '', techniker: tn(techniker), ...(vorgang ? { vorgang } : {}) }, pausiert: false };
 }
 /** Pausieren: schließt nur den offenen Eintrag von heute dieses Technikers; Einträge früherer Tage und anderer Techniker bleiben */
 export function pausieren(v, { jetzt, techniker }, gleich = GLEICH) {
   const e = offenHeute(v, dat(jetzt), techniker, gleich);
   if (!e) return { pausiert: true };
-  return { ['vo_' + e.id]: { datum: e.datum, von: e.von, bis: zeit(jetzt), techniker: e.techniker }, pausiert: true };
+  return { ['vo_' + e.id]: { datum: e.datum, von: e.von, bis: zeit(jetzt), techniker: e.techniker, ...(e.vorgang ? { vorgang: e.vorgang } : {}) }, pausiert: true };
 }
 
 /** Schließt alle offenen Einträge (beliebiger Techniker) mit der Uhrzeit „bisZeit“ ('HH:MM') → Felder vo_<id> (nur die geänderten) */
 export function offeneSchliessen(v, bisZeit) {
   const f = {};
-  for (const e of eintraege(v)) if (!e.bis) f['vo_' + e.id] = { datum: e.datum, von: e.von, bis: bisZeit, techniker: e.techniker };
+  for (const e of eintraege(v)) if (!e.bis) f['vo_' + e.id] = { datum: e.datum, von: e.von, bis: bisZeit, techniker: e.techniker, ...(e.vorgang ? { vorgang: e.vorgang } : {}) };
   return f;
 }
 const heuteVon = (buchungen, datum, techniker, gleich) => {
