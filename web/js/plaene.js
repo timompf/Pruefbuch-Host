@@ -204,10 +204,12 @@ export function planstandRev(staende, planId) {
   const S_ = (staende || []).filter(s => s.kopieVon === planId);
   return Math.max(S_.length, ...S_.map(s => Number.isInteger(s.rev) ? s.rev + 1 : 0));
 }
+/** Reihenfolge abgelegter Planstände: neueste zuerst; gleiche Zeit (dieselbe Sekunde) nach Revision, dann Kennung – nie nach Lesereihenfolge */
+export const planstandFolge = (a, b) => String(b.zeit).localeCompare(String(a.zeit)) || ((Number.isInteger(b.rev) ? b.rev : -1) - (Number.isInteger(a.rev) ? a.rev : -1)) || String(b.id || '').localeCompare(String(a.id || ''));
 /** Revisionsnummer eines abgelegten Planstands; ältere ohne Nummer nach der Reihenfolge ihrer Ablage */
 export function planstandRevVon(stand, staende) {
   if (Number.isInteger(stand.rev)) return stand.rev;
-  return (staende || []).filter(s => s.kopieVon === stand.kopieVon).sort((a, b) => String(a.zeit).localeCompare(String(b.zeit))).findIndex(s => s === stand || (s.id && s.id === stand.id));
+  return (staende || []).filter(s => s.kopieVon === stand.kopieVon).sort((a, b) => planstandFolge(b, a)).findIndex(s => s === stand || (s.id && s.id === stand.id));
 }
 export const bheKuerzel = typ => ALIAS[typ] || (BHE.some(x => x[0] === typ) ? typ : '');
 const txt = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
