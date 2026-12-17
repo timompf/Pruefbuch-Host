@@ -41,7 +41,7 @@ export function voKnopf(quelle, id) {
 export function vorgangStarten(quelle, id) {
   if (quelle === 'pruefung' || quelle === 'einsatz') vorgangAuftragSichern(quelle, id);   // Lastenheft 16.12. (1.0a): alter Vorgang ohne Auftrag bekommt beim Fortsetzen einen internen
   const z = ziel(quelle, id); if (!z) { if (auftragFehlt(quelle, id)) toast(FEHLT, 'fehler'); return; }
-  speichere(z.art, z.id, V.starten(hol(z.id), { jetzt: jetzt(), techniker: techniker(), neueId: uid() }, gleich));
+  speichere(z.art, z.id, V.starten(hol(z.id), { jetzt: jetzt(), techniker: techniker(), neueId: uid(), vorgang: z.art === 'auftrag' && quelle !== 'auftrag' ? id : '' }, gleich));   // 1.0b: Phase am Auftrag
   const v = hol(id);
   if (quelle === 'pruefung' && v && v.status === 'laufend' && !(v.tage || []).includes(heute())) speichere('pruefung', id, { tage: [...(v.tage || []), heute()].sort() });   // wie „＋ Tag“
   // am Auftrag: heute auch in „tage“ meiner übrigen laufenden Prüfungsphasen dieses Auftrags
@@ -103,28 +103,31 @@ A.voPause = async el => { await vorgangPausieren(el.dataset.q, el.dataset.id); U
 const hm = min => `${Math.floor(min / 60)}:${String(min % 60).padStart(2, '0')}`;
 /** Tabelle „Zeiten vor Ort“. v = Datensatz mit den Einträgen vo_<id> (Ziel), buchungen = Stundenbuchungen des Auftrags
  *  (null bei eigenständiger Prüfung: „Stunden erfasst“ zeigt dann „–“), art = Datenart von v (für ✎). Leer, wenn es keine Einträge gibt. */
-export function zeitenTabelle(v, buchungen, art = 'auftrag', nurLesen = false) {
+export function zeitenTabelle(v, buchungen, art = 'auftrag', nurLesen = false, phasen = null) {   // phasen: { id: Name } → Spalte „Phase“ (Lastenheft 16.12., 1.0b)
   const Z = V.zeilen(v, buchungen || [], heute(), gleich);
   if (!Z.length) return '';
   const ed = F.darf(1) && !nurLesen, sm = V.summe(Z), erfasst = Math.round((buchungen || []).filter(b => b && b.typ === 'stunde').reduce((s, b) => s + (+b.std || 0), 0) * 100) / 100;
   const zeile = e => {
     const dauer = e.fehlerhaft ? '<span class="rot">Ende vor Beginn ⚠</span>' : e.endeFehlt ? '<span class="rot">Ende fehlt ⚠</span>' : e.offen ? '<b>läuft</b>' : hm(e.dauerMin ?? 0);
     const std = e.stunden != null ? komma(e.stunden, 2) : e.stundenSiehe ? '<span class="mut" title="Die Stunden dieses Tages stehen in der ersten Zeile des Tages">↑</span>' : buchungen && e.bis && !e.fehlerhaft ? '<span class="rot" title="Für diesen Tag und Techniker ist keine Stundenbuchung erfasst">⚠</span>' : '–';
-    return `<tr data-vo="${esc(e.id)}"${e.fehlerhaft || e.endeFehlt ? ' class="warn fehlerhaft"' : ''}><td>${e.datum ? de(e.datum) : '–'}</td><td>${esc(e.von || '–')}</td><td>${e.bis ? esc(e.bis) : '–'}</td><td>${dauer}</td><td>${std}</td><td>${esc(e.techniker || '–')}</td><td>${ed ? `<button class="b mini" data-a="voBearb" data-art="${esc(art)}" data-id="${esc(v.id)}" data-e="${esc(e.id)}" title="Eintrag bearbeiten" aria-label="Eintrag bearbeiten">✎</button>` : ''}</td></tr>`;
+    return `<tr data-vo="${esc(e.id)}"${e.fehlerhaft || e.endeFehlt ? ' class="warn fehlerhaft"' : ''}><td>${e.datum ? de(e.datum) : '–'}</td><td>${esc(e.von || '–')}</td><td>${e.bis ? esc(e.bis) : '–'}</td><td>${dauer}</td><td>${std}</td><td>${esc(e.techniker || '–')}</td>${phasen ? `<td>${esc(phasen[e.vorgang] || '')}</td>` : ''}<td>${ed ? `<button class="b mini" data-a="voBearb" data-art="${esc(art)}" data-id="${esc(v.id)}" data-e="${esc(e.id)}" title="Eintrag bearbeiten" aria-label="Eintrag bearbeiten">✎</button>` : ''}</td></tr>`;
   };
-  return `<div class="karte" id="vo-zeiten-karte"><h3>Zeiten vor Ort</h3><table class="liste eng vo-zeiten"><thead><tr><th>Datum</th><th>Beginn</th><th>Ende</th><th>Dauer</th><th>Stunden erfasst</th><th>Techniker</th><th></th></tr></thead><tbody>${Z.map(zeile).join('')}</tbody>
-    <tfoot><tr><td colspan="7"><b>Summe ${hm(sm.minuten)}</b> · erfasst ${buchungen ? komma(erfasst, 2) + ' h' : '–'}</td></tr></tfoot></table></div>`;
+  return `<div class="karte" id="vo-zeiten-karte"><h3>Zeiten vor Ort</h3><table class="liste eng vo-zeiten"><thead><tr><th>Datum</th><th>Beginn</th><th>Ende</th><th>Dauer</th><th>Stunden erfasst</th><th>Techniker</th>${phasen ? '<th>Phase</th>' : ''}<th></th></tr></thead><tbody>${Z.map(zeile).join('')}</tbody>
+    <tfoot><tr><td colspan="${phasen ? 8 : 7}"><b>Summe ${hm(sm.minuten)}</b> · erfasst ${buchungen ? komma(erfasst, 2) + ' h' : '–'}</td></tr></tfoot></table></div>`;
 }
 /** Tabelle für einen Vorgang oder Auftrag: Einträge und Stundenbuchungen am Ziel (Prüfung im Auftrag → die des Auftrags) */
-export function zeitenFuer(quelle, id, nurLesen = false) {
-  const z = ziel(quelle, id), r = z && hol(z.id); if (!r) return '';
-  return zeitenTabelle(r, z.art === 'auftrag' ? liste('buchung', b => b.auftrag === z.id && b.typ === 'stunde' && !b.weg) : null, z.art, nurLesen);
+export function zeitenFuer(quelle, id, nurLesen = false, { phasen = null, filter = '' } = {}) {
+  const z = ziel(quelle, id), r0 = z && hol(z.id); if (!r0) return '';
+  // 1.0b: Auftrag › Zeiten gefiltert auf eine Phase ('auftrag' = Einträge ohne Phase)
+  const passt = vg => !filter || (filter === 'auftrag' ? !vg : vg === filter);
+  const r = filter ? Object.fromEntries(Object.entries(r0).filter(([k, e]) => !k.startsWith('vo_') || passt(e?.vorgang))) : r0;
+  return zeitenTabelle(r, z.art === 'auftrag' ? liste('buchung', b => b.auftrag === z.id && b.typ === 'stunde' && !b.weg && passt(b.vorgang)) : null, z.art, nurLesen, phasen);
 }
 A.voBearb = async el => {
   const { art, id, e } = el.dataset, r = hol(id), E = r && V.eintraege(r).find(x => x.id === e); if (!E) return;
   const knoepfe = '<button type="button" class="b" data-zu>Abbrechen</button><button class="b" value="loeschen" data-vo-loeschen>Eintrag löschen</button><button class="b primaer" value="ok">Speichern</button>';
   const erg = await dialog('Zeit vor Ort bearbeiten', `<div class="raster">${felder([['datum', 'Datum', 'datum', { pflicht: true }], ['von', 'Beginn', 'zeit', { pflicht: true }], ['bis', 'Ende', 'zeit', { hilfe: 'leer = läuft noch' }], ['techniker', 'Techniker', 'text', { pflicht: true }]], E, 'vz-')}</div>`, {
-    knoepfe, beiOk: d => { pflicht(d); const x = lesen(d); return speichere(art, id, { ['vo_' + e]: { datum: x.datum, von: x.von, bis: x.bis, techniker: x.techniker } }); }
+    knoepfe, beiOk: d => { pflicht(d); const x = lesen(d); return speichere(art, id, { ['vo_' + e]: { datum: x.datum, von: x.von, bis: x.bis, techniker: x.techniker, ...(E.vorgang ? { vorgang: E.vorgang } : {}) } }); }
   });
   if (erg === 'loeschen') {
     if (!await frage('Eintrag löschen?', `Die Zeit vor Ort vom ${de(E.datum)} (${E.von || '–'} bis ${E.bis || '–'}, ${E.techniker || '–'}) wird gelöscht.`, 'Löschen')) return;
