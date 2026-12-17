@@ -9,6 +9,12 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 - **Reihenfolge per Ziehen:** Ein Gerät auf einen anderen Platz seiner Gerätereihe ziehen ändert die Reihenfolge; es steht danach wieder automatisch. Auf freier Fläche abgelegt bekommt es wie bisher eine feste Position. Am Handy langer Druck (0,4 s); ▲/▼ und die Pfeiltasten bleiben (`web/js/blockschaltbild.js`, `web/js/bsbeditor.js`).
 - **＋ Geräte:** Mehrere Geräte auf einmal anlegen, je Zeile Art, Typ, Anzahl und Name; „Anzahl 2“ legt „Name 1“ und „Name 2“ an.
 
+### Zweiter Abschluss mit Protokoll als Dokument (Lastenheft 16.12.2026, Schritt 5.0, Branch `feature/revision-dokument`)
+- **Wartung und Inspektion speichern kein eigenes Protokoll-HTML mehr:** Das Protokoll ist das Dokument „Prüf- und Wartungsprotokoll“ (`web/js/pruefung.js`).
+- **Zwei Abschlüsse derselben Prüfung** (offline auf zwei Geräten) ergeben am Dokument einen neuen Stand „Revision R0n: zwei Abschlüsse zusammengeführt“ aus den zusammengeführten Daten. Die Unterschriften der früheren Fassung bleiben dort. Das gilt auch für das Inbetriebnahmeprotokoll. Zwei Geräte, die gleichzeitig neu erzeugen, schreiben denselben Stand (`web/js/revision.js`, `web/js/ibn.js`).
+- „R01 ansehen“ öffnet bei solchen Prüfungen den früheren Stand des Dokuments.
+- Der Server nimmt für Prüfungen ohne gespeichertes Protokoll das Erledigen von „Protokoll wird neu erstellt“ auch ohne HTML an (`server.py`, `lib/kopplung.py`, `web/js/speicher.js`).
+
 ### Import Hekatron DataCenter und Integral (Lastenheft 16.12.2026, Schritt 4, Branch `feature/import-datacenter`)
 - **DataCenter › Daten › BMZ-Elemente** wird erkannt – als CSV, Text oder Excel. Spalten über ihren Namen, Melder mit Typ und Top-Adresse (Reihenfolge im Ring stimmt), Meldergruppen mit Text und Ring(en). „Info / Summe“ wird mit Hinweis abgewiesen (`web/js/datacenter.js`, `web/js/importe.js`).
 - **Integral Analysis: Teilnehmerdaten (XML)** wird gelesen (Seriennummer, Artikelnummer, Software-Stand je Teilnehmer, `web/js/integralxml.js`).

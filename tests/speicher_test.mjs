@@ -162,6 +162,7 @@ pruefe(!('wiederherstellen' in SP.ausstehend()[0]), 'wiederDirty nach dem Senden
   pruefe(toasts.filter(t => t.startsWith('Nicht übernommen')).length === 1, 'senden: 409 beim Neu-Erzeugen ohne Fehlermeldung, andere 409 weiter mit Meldung', toasts);
   pruefe(SP.nurProtokollNeu({ protokoll: 'x', protokoll_neu: null }) && !SP.nurProtokollNeu({ protokoll: 'x', protokoll_neu: null, bem: 1 }) && !SP.nurProtokollNeu({ protokoll: 'x' }) && !SP.nurProtokollNeu(null),
     'nurProtokollNeu: genau {protokoll, protokoll_neu: null}');
+  pruefe(SP.nurProtokollNeu({ protokoll_neu: null }) && !SP.nurProtokollNeu({ protokoll_neu: true }), 'nurProtokollNeu: auch nur {protokoll_neu: null} (Protokoll als Dokument, 5.0)');
 }
 
 console.log(`Speicher: ${ok} bestanden, ${nok} fehlgeschlagen`);
