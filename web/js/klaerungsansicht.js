@@ -1,12 +1,12 @@
 // BMA Servicebuch – Klärungsliste (Spec 4.5): Liste der Fälle (Vorgänge › Klärung) und Fallansicht #/vorgaenge/klaerung/<id>.
 // Darstellung und Bedienung; die Regeln (Gegenüberstellung, Feldwahl, Entscheidungen, Doppelsuche) stehen rein in klaerung.js.
-import { A, UI, $, esc, de, dialog, toast, klein, sortDe, heute, uid, jetztIso } from './kern.js';
+import { A, UI, $, $$, esc, de, dialog, toast, klein, sortDe, heute, uid, jetztIso, mehrzahl } from './kern.js';
 import { hol, liste, speichere, S, schnappschuss, zuruecksetzen, verwerfeNeu, stapel, dateienListe, warteschlange } from './speicher.js';
 import * as F from './fach.js';
 import * as KL from './klaerung.js';
 import { anwenden } from './importuebernahme.js';
 
-const Z = { suche: '', art: '', grund: '', status: 'offen', fall: {}, dok: {}, meldung: '' };   // fall: Kennung → { wahl, links, richtung }
+const Z = { suche: '', art: '', grund: '', status: 'offen', fall: {}, dok: {}, meldung: '', eigeneBleiben: 0 };   // fall: Kennung → { wahl, links, richtung }
 /** Speicher für anwenden() über speicher.js (wie beim Import): Rücksetzen mit Schnappschuss, neue Datensätze spurlos verwerfen */
 const SPEICHER = { hol, speichere, alle: art => liste(art), schnappschuss, zuruecksetzen, entferne: verwerfeNeu };
 const ctx = (extra = {}) => ({ hol, alle: art => liste(art), uid: art => uid(art[0]), von: S.benutzer?.name || '', datum: heute(), zeit: jetztIso(),   // Ortszeit für den Verlauf
@@ -43,6 +43,9 @@ function listeHtml() {
     && (!Z.grund || String(f.grund || '').split(' / ').includes(Z.grund)) && (!s || s.split(/\s+/).every(w => such(f).includes(w))))
     .sort((x, y) => (x.status === 'erledigt') - (y.status === 'erledigt') || sortDe(y.quelle?.datum || '', x.quelle?.datum || '') || sortDe(x.grund, y.grund));
   const opt = (v, t, w) => `<option value="${esc(v)}" ${w === v ? 'selected' : ''}>${esc(t)}</option>`;
+  // Lastenheft 16.12.2026 (G4): alle Felder der sichtbaren offenen Fälle gesammelt auf „vorhanden“ oder „importiert“ (eigene Werte bleiben)
+  const offenL = L.filter(f => f.status !== 'erledigt'), stand = offenL.length && offenL.length <= 200 ? KL.wahlStand(wahlenVon(offenL)) : '';   // Stand nur bei überschaubarer Liste berechnen (Laufzeit)
+  const alleK = offenL.length ? `<div class="schalterreihe" id="kl-alle" role="group" aria-label="Alle Felder der angezeigten Fälle"><span class="pw-name">Alle Felder:</span>${[['vorhanden', 'vorhanden'], ['importiert', 'importiert']].map(([w, t]) => `<button type="button" class="b schalter" data-a="klAlle" data-w="${w}" aria-checked="${stand === w}">${t}</button>`).join('')}<small class="mut" id="kl-alle-stand">${stand === 'gemischt' ? 'gemischt' : ''}${Z.eigeneBleiben ? ` · ${mehrzahl(Z.eigeneBleiben, 'Feld mit eigenem Wert bleibt', 'Felder mit eigenem Wert bleiben')}` : ''}</small></div>` : '';
   return `<div class="titelzeile"><h2>Klärungsliste <small class="mut">(<span id="kl-offen">${n}</span> offen)</small></h2><div class="knopfreihe"><button class="b" data-a="klDoppel">Mögliche Doppel suchen</button></div></div>
     <p class="mut kl-erklaerung">Unklare Kunden und Anlagen aus dem Kundenlisten-Import und mögliche Doppel im Bestand. Je Fall: vorhanden und importiert nebeneinander, Feldwahl, dann entscheiden – Zusammenführen, nur einen behalten, beide behalten oder später.</p>
     ${Z.meldung ? `<p class="hinweis" id="kl-meldung">${esc(Z.meldung)}</p>` : ''}
@@ -50,12 +53,25 @@ function listeHtml() {
       <select data-c="klArt" aria-label="Art">${opt('', 'Kunden und Anlagen', Z.art)}${opt('kunde', 'Kunden', Z.art)}${opt('anlage', 'Anlagen', Z.art)}</select>
       <select data-c="klGrund" aria-label="Grund">${opt('', 'Alle Gründe', Z.grund)}${gruende.map(g => opt(g, g, Z.grund)).join('')}</select>
       <select data-c="klStatus" aria-label="Status">${opt('offen', 'Offene', Z.status)}${opt('erledigt', 'Entschiedene', Z.status)}${opt('alle', 'Alle', Z.status)}</select></div>
+    ${alleK}
     ${L.length ? `<div class="tabelle-rahmen"><table class="liste k-klaer"><thead><tr><th>Status</th><th>Art</th><th>Grund</th><th>Vorhanden</th><th>Importiert / zweiter Datensatz</th><th>Quelle</th><th></th></tr></thead><tbody>
       ${L.map(f => { const [l, r] = seitenText(f); return `<tr data-fall="${esc(f.id)}"><td>${statusMarke(f)}</td><td>${f.art === 'anlage' ? 'Anlage' : 'Kunde'}${f.bestand ? ' <small class="mut">(Bestand)</small>' : ''}</td>
         <td>${esc(f.grund || '')}</td><td>${l}</td><td>${r}</td><td>${quelleText(f)}</td><td class="aktion"><a class="b klein" href="#/vorgaenge/klaerung/${encodeURIComponent(f.id)}">Öffnen</a></td></tr>`; }).join('')}</tbody></table></div>`
       : `<p class="leer">${alle.length ? 'Kein Fall passt zu Filter und Suche.' : 'Keine Klärungsfälle.'}</p>`}`;
 }
 
+/** Feldschlüssel und aktuelle Wahl je Fall (wie in der Fallansicht: Vorgabe + eigene Wahl) für „Alle Felder“ (G4) */
+function wahlenVon(faelle) {
+  const c = ctx();
+  return faelle.map(f => { try { const st = zustand(f.id), S = KL.seiten(f, c, { links: st.links }); return { id: f.id, keys: S.zeilen.map(z => z.key), wahl: { ...KL.standardWahl(S, { ziel: st.richtung === 'rechts' ? 'rechts' : 'links' }), ...st.wahl } }; }
+    catch (e) { return { id: f.id, keys: [], wahl: {} }; } });   // Fall mit fehlenden Datensätzen: nichts zu setzen
+}
+A.klAlle = el => {
+  const alle = liste('klaerung'), sichtbar = new Set($$('#haupt tr[data-fall]').map(tr => tr.dataset.fall)), F_ = alle.filter(f => sichtbar.has(f.id) && f.status !== 'erledigt');
+  const r = KL.alleSetzen(wahlenVon(F_), el.dataset.w);
+  for (const f of r.faelle) zustand(f.id).wahl = f.wahl;
+  Z.eigeneBleiben = r.eigeneBleiben; UI.neuZeichnen();
+};
 // ---------------------------------------------------------------- Fallansicht
 /** Dokumente (Server) und wartende Dateien je Anlage für die Historienprüfung zweier vorhandener Anlagen; null = nicht prüfbar */
 function dokumente(fid, ids) {
