@@ -72,6 +72,21 @@ def ok(pg):
     pg.locator("dialog[open] button[value=ok]").last.click()
 
 
+def zentrale_waehlen(pg, hersteller="Esser", typ=None):
+    """Im Dialog „Inbetriebnahme starten“ Hersteller und Zentralentyp setzen (erster Katalogtyp des Herstellers, sonst Freitext)"""
+    pg.locator('dialog[open] [data-k="zhersteller"]').fill(hersteller) if pg.locator('dialog[open] input[data-k="zhersteller"]').count() else pg.select_option('dialog[open] [data-k="zhersteller"]', label=hersteller)
+    pg.locator('dialog[open] [data-k="zhersteller"]').dispatch_event("change")
+    t = typ or pg.evaluate("""() => { const s = document.querySelector('dialog[open] [data-k="ztyp"]'); const o = s && [...(s.list ? s.list.options : s.options)].map(x => x.value).find(v => v && !v.startsWith('\\u0001')); return o || ''; }""")
+    if t:
+        f = pg.locator('dialog[open] [data-k="ztyp"]')
+        if f.evaluate("e => e.tagName") == "SELECT": pg.select_option('dialog[open] [data-k="ztyp"]', t)
+        else: f.fill(t)
+        f.dispatch_event("change")
+    else:
+        pg.locator('dialog[open] [data-k="ztypfrei"]').fill("Testzentrale"); pg.locator('dialog[open] [data-k="ztypfrei"]').dispatch_event("input")
+    return t or "Testzentrale"
+
+
 def ibn_starten(pg, aid="a1", url=None):
     """IBN über die Oberfläche der Anlage starten → Kennung der Prüfung."""
     for _ in range(100):   # Anlage geladen (sonst öffnet ibnStarten keinen Dialog)
@@ -79,7 +94,10 @@ def ibn_starten(pg, aid="a1", url=None):
             break
         time.sleep(0.1)
     pg.evaluate("async aid => { const m = await import('./js/ibn.js'); m.ibnStarten(aid); }", aid)
-    pg.wait_for_selector("dialog[open]"); ok(pg)
+    pg.wait_for_selector("dialog[open]")
+    if pg.locator("dialog[open] #ib-zentrale").count():   # Lastenheft 16.12. (1.9): Anlage ohne Zentrale → Hersteller und Typ sind Pflicht
+        zentrale_waehlen(pg)
+    ok(pg)
     warte(pg, "location.hash.startsWith('#/ibn/') || location.hash.includes('/phase-')")   # 1.9.0: IBN mit Auftrag öffnet als Phasenreiter
     return pg.evaluate("location.hash.includes('/phase-') ? location.hash.split('phase-')[1].split('/')[0] : location.hash.split('/')[2]")
 
