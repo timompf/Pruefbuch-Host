@@ -12,8 +12,9 @@ try:
         pg.goto(U.host + "/#/anlage/a1"); pg.wait_for_selector("h1")
         pid = ibn_starten(pg)
         # ---------------- A2: Reiter und Entwurf
-        nav = pg.locator(".seitenmenue").inner_text()
-        L.pruefe(all(x in nav for x in ("Übersicht", "Anlage", "Bericht")), "Reiter Übersicht · Anlage · Bericht vorhanden", nav)
+        pg.wait_for_selector("#ph-abschnitte a")   # 16.12.2026 (1.0a): IBN als Phase des internen Auftrags
+        nav = " ".join(pg.locator("#ph-abschnitte a").evaluate_all("l => l.map(e => e.textContent)"))
+        L.pruefe(all(x in nav for x in ("Überblick", "Anlage", "Bericht")), "Abschnitte Überblick · Anlage · Bericht vorhanden", nav)
         ibn_zu(pg, "anlage"); pg.wait_for_selector("#ia-matrix")
         L.pruefe(pg.locator('#ia-matrix .mzeile[data-mg="1"] .marke').first.inner_text() == "Bestand", "MG 1 mit Marke „Bestand“")
         L.pruefe(pg.locator('#ia-matrix .mz.ent-bestand').count() == 3, "drei Bestandsmelder gesperrt")
@@ -32,14 +33,15 @@ try:
         if os.environ.get("IBN_TEIL") == "A2":
             raise SystemExit
         # ---------------- A4: Notizen
-        pg.click('[data-reiter="kopf"]'); pg.wait_for_selector("#ib-notizen")
-        for art, text in (("frei", "Schlüssel beim Hausmeister"), ("todo", "Sockel MG 2 nachrüsten"), ("protokoll", "Melder 3/4 neu beschriftet")):
+        ibn_zu(pg, "kopf"); pg.wait_for_selector("#ib-notizen")
+        # 16.12.2026 (1.0a): die IBN hat einen (internen) Auftrag – To-dos stehen dort unter „Aufgaben“, die Notiz-Art „To-do“ entfällt hier
+        L.pruefe(pg.locator('#no-art option[value="todo"]').count() == 0, "IBN mit Auftrag: keine Notiz-Art To-do (Aufgaben im Auftrag)")
+        for art, text in (("frei", "Schlüssel beim Hausmeister"), ("protokoll", "Melder 3/4 neu beschriftet")):
             pg.select_option("#no-art", art); pg.fill("#no-text", text); pg.click('[data-a="noNeu"]')
             expect(pg.locator("#ib-notizen")).to_contain_text(text)
-        L.gut("drei Notizen angelegt")
-        pg.locator('#ib-notizen [data-c="noErledigt"]').first.check(); pg.wait_for_timeout(300)
+        L.gut("zwei Notizen angelegt")
         pr = hol(pg, pid); no = [v for k, v in pr.items() if k.startswith("no_")]
-        L.pruefe(len(no) == 3 and any(n.get("erledigt") for n in no), "Notizen als eigene Felder no_<id>, To-do abhakbar", no)
+        L.pruefe(len(no) == 2 and {n.get("art") for n in no} == {"frei", "protokoll"}, "Notizen als eigene Felder no_<id>", no)
         if os.environ.get("IBN_TEIL") == "A4":
             raise SystemExit
         # ---------------- A5: Prüfung über die Melder-Matrix (Prüfumfang)
@@ -75,7 +77,7 @@ try:
         # Abbrechen einer zweiten IBN lässt den Bestand unberührt
         pg.goto(U.host + "/#/anlage/a1"); pid2 = ibn_starten(pg)
         ibn_zu(pg, "anlage"); pg.click('[data-a="iaGruppeNeu"]'); pg.fill("dialog[open] #f-mg", "9"); ok(pg)
-        pg.click('[data-a="ibVerwerfen"]'); ok(pg); warte(pg, "location.hash.includes('/pruefungen')")
+        pg.locator('#ph-knoepfe details.mehr').evaluate("d => { d.open = true; }"); pg.click('[data-a="ibVerwerfen"]'); ok(pg); warte(pg, "location.hash.includes('/pruefungen')")   # Phasenkopf: unter „⋯“
         L.pruefe(9 not in [x["mg"] for x in hol(pg, "a1")["gruppen"]], "abgebrochene IBN ändert den Bestand nicht")
         # entfällt-Melder: Rückfrage beim Abschluss
         pg.goto(U.host + "/#/anlage/a1"); pid3 = ibn_starten(pg)

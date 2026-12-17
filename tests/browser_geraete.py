@@ -23,7 +23,9 @@ U = aufbauen(anlage={"geraeteliste": [{"id": "galt", "anz": "1", "bez": "Altger�
                      {"id": "a5", "art": "anlage", "basis": 0, "felder": {**A2, "name": "BMZ Inspire", "anr": "4715", "hersteller": "Notifier", "modell": "Inspire", "steuer": [{"id": "sg1", "gruppe": "Alt", "art": "Lüftung"}]}}])
 sichtbar = lambda pg, sel: pg.evaluate("s => { const e = document.querySelector(s); const l = e && e.closest('label'); return !!e && !!l && !l.hidden && l.offsetParent !== null; }", sel)
 optionen = lambda pg, sel: pg.evaluate("s => [...document.querySelectorAll(s + ' option')].map(o => [o.parentElement.tagName === 'OPTGROUP' ? o.parentElement.label : '', o.value, o.textContent])", sel)
-eintraege = lambda pg, pid, liste: [v for k, v in hol(pg, pid).items() if k.startswith("el_%s_" % liste) and v and not v.get("weg")]
+# Lastenheft 16.12.2026 (1.9): die Testanlagen haben keine Zentrale – der Start der IBN legt sie im Entwurf an (ibn_helfer.zentrale_waehlen).
+# Sie zählt hier nicht mit; geprüft wird sie in browser_bedienung_1612.
+eintraege = lambda pg, pid, liste: [v for k, v in hol(pg, pid).items() if k.startswith("el_%s_" % liste) and v and not v.get("weg") and not (liste == "geraeteliste" and v.get("kat") == "zentrale")]
 
 
 def warte_tn(pg, pid, anzahl):
@@ -87,7 +89,7 @@ try:
             m = [x for x in eintraege(pg, pid, "geraeteliste") if x.get("kat") == "modul"]
             L.pruefe(len(m) == 1 and m[0]["alsSteuer"] is True and m[0]["typ"] == mo[0][1] and not m[0].get("unterart"), "Modul mit alsSteuer gespeichert", m)
             # Bearbeiten: Werte und Sichtbarkeit wie gespeichert
-            pg.click('table[data-liste="geraeteliste"] [data-a="iaListeBearb"] >> nth=0'); pg.wait_for_selector("dialog[open] #f-kat")
+            pg.click('table[data-liste="geraeteliste"] tr:has-text("FSD basic PZ") [data-a="iaListeBearb"]'); pg.wait_for_selector("dialog[open] #f-kat")
             L.pruefe(pg.input_value("dialog[open] #f-kat") == "fwp" and sichtbar(pg, "dialog[open] #f-unterart") and pg.input_value("dialog[open] #f-typ") == "FSD basic PZ", "Bearbeiten: Kategorie, Unterart und Typ vorbelegt")
             pg.click("dialog[open] [data-zu]")
             # Netzteil mit Hersteller Hertek
@@ -439,7 +441,7 @@ try:
             speichere(pg, "pruefung", pid, {"tn_1_1": [tn(1, "1", "melder", "ORM"), tn(2, "97", "modul", "Eingangsmodul <i>E</i>"), tn(3, "D12", "steuerung", "Steuerung"), tn(4, "4", "signalgeber", "Sirene")]})
             ibn_zu(pg, "anlage"); pg.wait_for_selector("#ia-reiter")
             pg.evaluate("document.querySelector('#ia-reiter [data-r=\"ringe\"]').click()"); pg.wait_for_selector("#ringliste")
-            pg.locator('#ringliste details[data-feld="tn_1_1"] summary').click()
+            pg.locator('#ringliste details[data-feld="tn_1_1"]').first.evaluate("d => { d.open = true; }")
             L.pruefe(pg.locator('#ringliste [data-a="rlNetzteil"]').count() == 2, "„＋ Netzteil“ nur bei Modul und Steuerung (nicht bei Melder und Signalgeber)", pg.locator('#ringliste [data-a="rlNetzteil"]').count())
             L.pruefe(pg.locator("#ringliste [data-netzteil]").count() == 0, "vorher keine Marke „Netzteil“")
             pg.locator('#ringliste [data-a="rlNetzteil"][data-adresse="97"]').click(); pg.wait_for_selector("dialog[open] #f-ort")
@@ -447,7 +449,7 @@ try:
             pg.fill("dialog[open] #f-ort", "NT Lager <b>Ost</b>"); ok(pg); warte(pg, "!document.querySelector('dialog[open]')")
             N = eintraege(pg, pid, "netz")
             L.pruefe(len(N) == 1 and N[0]["ort"] == "NT Lager <b>Ost</b>" and N[0]["modul"] == "tn_1_1#97", "Netzteil im Entwurf mit modul = tn_1_1#97", N)
-            pg.locator('#ringliste details[data-feld="tn_1_1"] summary').click()
+            pg.locator('#ringliste details[data-feld="tn_1_1"]').first.evaluate("d => { d.open = true; }")
             L.pruefe(pg.locator('#ringliste [data-netzteil="97"]').count() == 1 and pg.locator('#ringliste [data-netzteil="D12"]').count() == 0, "Ringliste: Marke „Netzteil“ am Modul 97, nicht an D12")
             # Steuerung D12 (Adresse mit Buchstabe), danach Bearbeiten über die Netzteilliste behält modul
             pg.locator('#ringliste [data-a="rlNetzteil"][data-adresse="D12"]').click(); pg.wait_for_selector("dialog[open] #f-ort")
@@ -457,13 +459,13 @@ try:
             t = pg.inner_text('table[data-liste="netz"]')
             L.pruefe("an Modul 97" in t and "an Modul D12" in t, "Netzteilliste zeigt „an Modul <Adresse>“", t)
             L.pruefe("<b>" not in pg.inner_html('table[data-liste="netz"]').replace("&lt;b&gt;", ""), "Netzteilliste maskiert die Bezeichnung (esc)")
-            pg.locator('table[data-liste="netz"] [data-a="iaListeBearb"]').first.click(); pg.wait_for_selector("dialog[open] #f-ort")
+            pg.locator('table[data-liste="netz"] tr:has-text("NT Lager") [data-a="iaListeBearb"]').first.click(); pg.wait_for_selector("dialog[open] #f-ort")
             L.pruefe("an Modul" in pg.inner_text("dialog[open] #nt-modul"), "Bearbeiten: Dialog zeigt das Modul weiter an")
             pg.fill("dialog[open] #f-ort", "NT Lager neu"); ok(pg); warte(pg, "!document.querySelector('dialog[open]')")
             N = {x["ort"]: x for x in eintraege(pg, pid, "netz")}
             L.pruefe(N.get("NT Lager neu", {}).get("modul") == "tn_1_1#97", "Bearbeiten behält das Feld modul", N)
             speichere(pg, "pruefung", pid, {"tn_1_1": hol(pg, pid)["tn_1_1"] + [{**tn(5, "", "modul", "ohne Adresse"), "adresse": None}]})
-            pg.evaluate("document.querySelector('#ia-reiter [data-r=\"ringe\"]').click()"); pg.wait_for_selector("#ringliste"); pg.locator('#ringliste details[data-feld="tn_1_1"] summary').click()
+            pg.evaluate("document.querySelector('#ia-reiter [data-r=\"ringe\"]').click()"); pg.wait_for_selector("#ringliste"); pg.locator('#ringliste details[data-feld="tn_1_1"]').first.evaluate("d => { d.open = true; }")
             L.pruefe(pg.locator('#ringliste [data-a="rlNetzteil"]').count() == 2, "kein „＋ Netzteil“ für ein Modul ohne Adresse", pg.locator('#ringliste [data-a="rlNetzteil"]').count())
             # Bestehendes Netzteil ohne modul bleibt ohne Verweis (Anlage a1 hat n1 „BMZ“)
             L.pruefe("modul" not in {k: v for k, v in hol(pg, "a1")["netz"][0].items() if v}, "Netzteil ohne modul bleibt ohne modul")

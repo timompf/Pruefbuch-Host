@@ -27,6 +27,8 @@ with sync_playwright() as p:
     d.locator("#a-vertrag").select_option("Premium")
     d.locator("button[value=ok]").click()
     expect(pg.locator("h1", has_text="BMA Verwaltung")).to_be_visible()
+    # Lastenheft 16.12.2026 (1.0): Anlagentechnik nur über einen Vorgang – hier als Administrator „ohne Vorgang ändern“ (Erfassung einer Bestandsanlage)
+    pg.evaluate("async () => { const id = location.hash.split('/')[2]; (await import('./js/anlage.js')).ohneVorgangFreigeben(id); (await import('./js/kern.js')).UI.neuZeichnen(); }")
     # Meldegruppen
     pg.click("text=Mehrere anlegen")      # seit 13.12.2026 eine Tabelle statt Textzeilen
     for i, (mg, anz, art, text, ring) in enumerate(((1, 5, "ORM", "Flur EG", "1"), (2, 3, "DKM", "Treppenhaus", "1"), (3, 4, "O/T", "Büros 1.OG", "2"))):
@@ -88,7 +90,8 @@ with sync_playwright() as p:
     pg.click(".seitenmenue >> text=Steuergruppen")
     pg.locator('select[data-c="prSteuer"]').first.select_option("Geprüft")
     # Abschluss
-    pg.click(".seitenmenue >> text=Abschluss")
+    # 16.12.2026 (1.0a): die Wartung hängt an einem internen Auftrag – „Abschluss“ ist ein Abschnitt der Phase
+    pg.evaluate("() => { location.hash = location.hash.replace(/(phase-[^/]+).*$/, '$1/abschluss'); }")
     pg.locator("#ab-zustand").select_option("Voll funktionsfähig")
     pg.locator("#ab-maengel").fill("Feuerwehrlaufkarte veraltet"); pg.locator("#ab-maengel").blur()
     pg.click("text=Prüfung abschließen")

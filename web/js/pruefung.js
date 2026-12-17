@@ -511,7 +511,7 @@ A.prAbbrechen = async () => {
     ${F.ueDa(hol(p.anlage)) && !p.ue?.ohne && (p.ueab || []).some(z => !z.an) ? '<p class="hinweis">Die ÜE ist noch abgemeldet – bitte wieder anmelden.</p>' : ''}${felder([['grund', 'Grund (freiwillig)', 'text']])}`, { okText: 'Prüfung abbrechen', beiOk: d => lesen(d).grund || '–' });
   if (!g) return;
   speichere('pruefung', PID, { status: 'abgebrochen', abgebrochen: { grund: g, zeit: jetztIso(), von: S.benutzer.name } }); vorgangBeenden('pruefung', PID); internerAuftragFertig(PID);
-  location.hash = p.auftrag ? `#/auftrag/${p.auftrag}/phase-${p.id}` : `#/anlage/${p.anlage}/pruefungen`;   // im Auftrag bleiben
+  location.hash = F.echterAuftrag(p) ? `#/auftrag/${p.auftrag}/phase-${p.id}` : `#/anlage/${p.anlage}/pruefungen`;   // im Auftrag bleiben
 };
 A.prAbschliessen = async () => {
   const p = hol(PID), a = hol(p.anlage), l = luecken(p, a);

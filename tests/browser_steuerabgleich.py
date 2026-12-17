@@ -27,7 +27,7 @@ U = aufbauen(anlage={"steuer": [SIR, ZEN]}, weitere=[{"id": "a2", "art": "anlage
 try:
     with sync_playwright() as p:
         b, pg = browser(U, p, breite=390)
-        technik_frei(pg, "a6")   # Lastenheft 16.12.2026 (1.0): Dialoge der Anlagentechnik ohne Vorgang prüfen (Administrator)
+        technik_frei(pg, "a4", "a5", "a6")   # Lastenheft 16.12.2026 (1.0): Dialoge der Anlagentechnik ohne Vorgang prüfen (Administrator)
         if teil("ibn"):
             pg.goto(U.host + "/#/anlage/a1"); pg.wait_for_selector("h1")
             pid = ibn_starten(pg)

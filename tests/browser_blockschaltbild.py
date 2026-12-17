@@ -35,7 +35,7 @@ try:
         rings = [k for k in pr if k.startswith("tn_")]
         L.pruefe(len(rings) == 6 and len(pr["tn_1_1"]) == 74, "Teilnehmer je Ring in der IBN (6 Ringe, Ring 1 mit 74)", rings)
         # Ringliste: verschieben und stapeln
-        pg.locator('#ringliste details[data-feld="tn_1_1"] summary').click()
+        pg.locator('#ringliste details[data-feld="tn_1_1"]').first.evaluate("d => { d.open = true; }")
         pg.locator('#ringliste details[data-feld="tn_1_1"] [data-a="rlVerschiebe"][data-d="1"]').first.click(); pg.wait_for_timeout(200)
         L.pruefe(hol(pg, pid)["tn_1_1"][0]["pos"] == 2, "Verschieben ändert die Reihenfolge")
         pg.locator('#ringliste details[data-feld="tn_1_1"]').evaluate("d => { d.open = true; }")   # bleibt seit 16.12. (1.1) beim Neuzeichnen offen

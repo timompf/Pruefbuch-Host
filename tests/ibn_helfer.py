@@ -222,7 +222,8 @@ def ibn_zu(pg, schritt):
     m = re.search(r"phase-([^/?]+)", h) or re.search(r"#/ibn/([^/?]+)", h)
     assert m, "keine IBN offen: " + h
     pg.evaluate("h => { location.hash = h; }", "#/ibn/%s/%s" % (m.group(1), schritt))
-    warte(pg, "!location.hash.startsWith('#/ibn/')"); ruhe(pg)
+    warte(pg, "!location.hash.startsWith('#/ibn/')"); pg.wait_for_selector("#ph-inhalt")
+    if pg.evaluate("navigator.onLine"): ruhe(pg)   # ohne Netz bleiben Änderungen offen – ruhe() wartete vergeblich
 
 
 def vorgang_offen(pg):
