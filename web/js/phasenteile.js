@@ -60,6 +60,7 @@ const TEILE = {
     ziel.innerHTML = (fehler ? `<p class="mut klein">${esc(fehler)}</p>` : '') + (Z.length ? `<ul class="schlicht">${Z.map(f => `<li data-datei="${esc(f.id)}"><a href="#" data-a="phDateiAuf" data-id="${esc(f.id)}">${esc(f.name)}</a> <small class="mut">${esc(f.kat || '')}</small>${f.warte ? ' <span class="marke gelb">wartet auf Upload</span>' : ''}${darf() && !f.warte ? ` <button class="b mini gefahr" data-a="phDateiWeg" data-id="${esc(f.id)}">entfernen</button>` : ''}</li>`).join('')}</ul>` : '<p class="leer">Noch keine Dokumente.</p>');
   },
   checkliste(d, au, ph) { checkliste(d, ph); },
+  ckkarte(d, au, ph) { d.innerHTML = ckKarte(ph); },   // 16.12.2026 (2.7): Karte oben auf der IBN-Übersicht
   notizen(d) { notizen(d, 'frei', 'Notizen', 'Freitext, erscheint nicht im Protokoll.'); },
   bemerkungen(d) { notizen(d, 'protokoll', 'Bemerkungen', 'Erscheinen im Protokoll dieser Phase unter „Bemerkungen“.'); },
   maengel(d, au, ph) {
@@ -174,6 +175,23 @@ function voraussetzungen(ph) {
     ${u ? ` <a class="klein" href="#/auftrag/${esc(p.auftrag)}/phase-${esc(u.id)}/checkliste">öffnen</a>` : ` <a class="klein" href="#/auftrag/${esc(p.auftrag)}/uebersicht">im Auftrag anlegen</a>`}</div>
     <p class="mut klein">Einige TABs (z. B. Peine, Gifhorn) verlangen die Einweisung vor der Aufschaltung.</p></fieldset>`;
 }
+/** Lastenheft 16.12.2026 (2.7): Karte „Abnahme & Aufschaltung – n von m erledigt“ oben auf der IBN-Übersicht, Punkte direkt abhakbar;
+ *  Druck nur auf Wunsch („Liste drucken“), nicht Teil eines Protokolls */
+function ckKarte(ph) {
+  const v = hol(ph.id); if (ckListe(ph) !== 'ibn' || !v?.ckab) return '';
+  const c = F.ckVon(v), S_ = CL.checklisteStand(v, c.vorgabe, { tabAktiv: c.tabAktiv }), P = S_.flatMap(g => g.punkte), n = P.filter(p => p.an).length, ed = darf() && v.status !== 'abgeschlossen';
+  return `<details class="karte ck-karte" id="ph-ckkarte" ${n < P.length ? 'open' : ''}><summary><b>Abnahme & Aufschaltung</b> – <span id="ck-zahl">${n} von ${P.length} erledigt</span></summary>
+    ${S_.map(gr => `<div class="ck-gruppe-kurz"><small class="mut">${esc(gr.gruppe)}</small>${gr.punkte.map(p => `<label class="check" data-punkt="${esc(p.id)}"><input type="checkbox" data-c="ckAn" data-id="${esc(p.id)}" ${p.an ? 'checked' : ''} ${ed ? '' : 'disabled'}> ${esc(p.text)}${p.wert ? ` <small class="mut">${esc(p.wert)}</small>` : ''}</label>`).join('')}</div>`).join('')}
+    <div class="knopfreihe"><a class="b klein" href="#/auftrag/${esc(v.auftrag || '-')}/phase-${esc(ph.id)}/checkliste">Details und Werte</a><button type="button" class="b klein" data-a="ckDruck">Liste drucken</button></div></details>`;
+}
+A.ckDruck = () => {
+  const v = hol(PH_.id), S_ = F.ckStand(v), a = hol(v.anlage);
+  const html = `<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><title>Abnahme & Aufschaltung</title><style>body{font:11pt sans-serif;margin:16mm}h1{font-size:15pt}h2{font-size:12pt;margin:12px 0 4px}li{margin:2px 0;list-style:none}</style></head><body>
+    <h1>Abnahme & Aufschaltung</h1><p>${esc(F.anlageTitel(a))} · ${esc(de(v.datum || heute()))}${F.ckTabText(v) ? ' · TAB: ' + esc(F.ckTabText(v)) : ''}</p>
+    ${S_.map(g => `<h2>${esc(g.gruppe)}</h2><ul>${g.punkte.map(p => `<li>${p.an ? '☑' : '☐'} ${esc(p.text)}${p.wert ? ': ' + esc(p.wert) : ''}</li>`).join('')}</ul>`).join('')}</body></html>`;
+  const f = document.createElement('iframe'); f.style.cssText = 'position:fixed;width:0;height:0;border:0'; f.sandbox = 'allow-same-origin allow-modals'; f.srcdoc = html; document.body.appendChild(f);
+  f.onload = () => { try { f.contentWindow.print(); } catch (e) { toast('Drucken ist hier nicht möglich.', 'fehler'); } setTimeout(() => f.remove(), 60000); };
+};
 function checkliste(d, ph) {
   const v = hol(ph.id), ed = darf(), liste_ = ckListe(ph);
   if (liste_ === 'ibn' && !v?.ckab) { d.innerHTML = `<div class="karte" id="ph-checkliste"><h3>Checkliste Abnahme & Aufschaltung</h3><p class="leer">Diese Inbetriebnahme wurde vor der Checkliste angelegt – die Punkte stehen in den Prüfpunkten.</p></div>`; return; }

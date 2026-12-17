@@ -14,7 +14,7 @@ import { listeEntwurf } from './ibnanlage.js';
 
 let DID = '';
 /** Dokument erzeugen; ergänzt für das Geräteverzeichnis (Liste vom 14.12.2026, D2) Typliste, Teilnehmer (Ringliste, sonst leer), Netzteile, Meldertyp-Namen */
-function dokAus(art, a, entwurf, p, c = {}) {
+export function dokAus(art, a, entwurf, p, c = {}) {
   if (art !== 'geraete') return D.dokumentAusDaten(art, a, entwurf, p, c);
   const rd = ringDaten(a, p, null);   // Ringliste: dieser Inbetriebnahme, der Anlage oder einer früheren
   return D.dokumentAusDaten(art, a, entwurf, p, { ...c, katalogGeraete: F.GERAETETYPEN, eigeneGeraete: F.eigeneGeraetetypen(), teilnehmer: rd.quelle === 'gruppen' ? [] : rd.T,   // nur echte Importlisten: aus Meldegruppen abgeleitete Teilnehmer haben keinen Gerätetyp
@@ -83,7 +83,10 @@ export function dokListe(el, a, { p = null, daten = p, kontext = null } = {}) { 
   DOK_KONTEXT = { a, p, daten, kontext };
 }
 let DOK_KONTEXT = {};
-const standMarke = d => d.fertig ? `<span class="marke gruen">fertig ${de(d.fertig)}</span>` : Object.keys(d.unterschriften || {}).length ? '<span class="marke blau">unterschrieben</span>' : '<span class="marke gelb">in Bearbeitung</span>';
+const standMarke = d => { const st = G.dokStand(d);   // 16.12.2026 (2.6): Siegel und Unterschriften je Rolle
+  if (st === 'ungueltig') return '<span class="marke rot">Unterschrift ungültig</span>';
+  if (st === 'teilweise') return `<span class="marke blau">fertig ${de(d.fertig || '')}, Unterschrift ausstehend</span>`;
+  return d.fertig ? `<span class="marke gruen">fertig ${de(d.fertig)}</span>` : Object.keys(d.unterschriften || {}).length ? '<span class="marke blau">unterschrieben</span>' : '<span class="marke gelb">in Bearbeitung</span>'; };
 /** Datenlage für die Knöpfe (1.9.0, B9): Meldergruppen, Steuerungen, IBN, Messpunkte, Phasen des Auftrags, offene Mängel */
 function quellenInfo(a, p, c = {}, besitzer = p) {
   const au = F.echterAuftrag(p), E = liste('einsatz', e => au ? e.auftrag === au : e.anlage === a.id);   // wie die Quelle des Übergabeberichts: Phasen des Auftrags, ohne Auftrag die Einsätze der Anlage

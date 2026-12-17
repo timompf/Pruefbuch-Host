@@ -1016,3 +1016,7 @@ tr.zeilenklick,[data-zeilenklick]{cursor:pointer}tr.zeilenklick:focus-visible,[d
 /* Lastenheft 16.12.2026 (1.0b): Phasen in der Auftragsliste aufklappbar – schmal halten, Einträge brechen um (Tabelle bleibt im Fenster) */
 .k-auftrag .au-phasen-zeile { max-width: 13em; }
 .k-auftrag .au-phasen-zeile li { white-space: normal; overflow-wrap: anywhere; font-size: .9em; }
+/* Lastenheft 16.12.2026 (2.7): Karte „Abnahme & Aufschaltung“ auf der IBN-Übersicht */
+.ck-karte > summary { cursor: pointer; }
+.ck-karte .ck-gruppe-kurz { margin: 6px 0; }
+.ck-karte .check { display: flex; gap: 6px; align-items: flex-start; margin: 2px 0; }
