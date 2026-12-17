@@ -374,8 +374,9 @@ export function ausstehend(max = Infinity) {
   }
   return out;
 }
-/** Änderung, die nur das nach einem zweiten Abschluss neu erzeugte Protokoll sendet: genau {protokoll, protokoll_neu: null} (P4.3/P4.4) */
-export const nurProtokollNeu = f => !!f && typeof f === 'object' && Object.keys(f).sort().join() === 'protokoll,protokoll_neu' && f.protokoll_neu === null;
+/** Änderung, die nur das nach einem zweiten Abschluss neu erzeugte Protokoll sendet: genau {protokoll, protokoll_neu: null} (P4.3/P4.4),
+ *  bei Prüfungen mit Protokoll als Dokument nur {protokoll_neu: null} (Lastenheft 16.12.2026, 5.0) */
+export const nurProtokollNeu = f => !!f && typeof f === 'object' && ['protokoll,protokoll_neu', 'protokoll_neu'].includes(Object.keys(f).sort().join()) && f.protokoll_neu === null;
 async function senden() {
   for (let runde = 0; runde < 20; runde++) {
     const paket = ausstehend(300);
