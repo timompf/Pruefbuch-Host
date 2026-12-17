@@ -5,6 +5,10 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Blockschaltbild: Reihenfolge per Ziehen, mehrere Geräte (Lastenheft 16.12.2026, Schritt 5, D5, Branch `feature/blockschaltbild-reihe`)
+- **Reihenfolge per Ziehen:** Ein Gerät auf einen anderen Platz seiner Gerätereihe ziehen ändert die Reihenfolge; es steht danach wieder automatisch. Auf freier Fläche abgelegt bekommt es wie bisher eine feste Position. Am Handy langer Druck (0,4 s); ▲/▼ und die Pfeiltasten bleiben (`web/js/blockschaltbild.js`, `web/js/bsbeditor.js`).
+- **＋ Geräte:** Mehrere Geräte auf einmal anlegen, je Zeile Art, Typ, Anzahl und Name; „Anzahl 2“ legt „Name 1“ und „Name 2“ an.
+
 ### Import Hekatron DataCenter und Integral (Lastenheft 16.12.2026, Schritt 4, Branch `feature/import-datacenter`)
 - **DataCenter › Daten › BMZ-Elemente** wird erkannt – als CSV, Text oder Excel. Spalten über ihren Namen, Melder mit Typ und Top-Adresse (Reihenfolge im Ring stimmt), Meldergruppen mit Text und Ring(en). „Info / Summe“ wird mit Hinweis abgewiesen (`web/js/datacenter.js`, `web/js/importe.js`).
 - **Integral Analysis: Teilnehmerdaten (XML)** wird gelesen (Seriennummer, Artikelnummer, Software-Stand je Teilnehmer, `web/js/integralxml.js`).

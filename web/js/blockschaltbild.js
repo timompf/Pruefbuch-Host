@@ -303,6 +303,44 @@ export function knotenSchieben(bild, id, richtung) {
   const A = zwischen(b.kanten, id, el), N = zwischen(b.kanten, G[j], el); if (!A.length || !N.length) return b;
   b.kanten = b.kanten.filter(k => !A.includes(k)); const stelle = b.kanten.indexOf(richtung < 0 ? N[0] : N.at(-1)) + (richtung < 0 ? 0 : 1); b.kanten.splice(stelle, 0, ...A); return b;
 }
+/** Lastenheft 16.12.2026 (D5): Wohin fällt ein gezogenes Gerät? orte: gezeichnete Orte des Blatts { id: { x, y, b, h } }, (x, y) obere linke Ecke
+ *  der Ablage. Liegt sie in der Spalte der Geschwister (gleiches übergeordnetes Gerät, ohne feste Position; bis 30 Einheiten daneben, über bzw. unter
+ *  der Spalte) → { art: 'reihe', index } (Platz unter den Geschwistern ohne das Gerät selbst), sonst { art: 'frei' } (feste Position wie P5). */
+export const REIHE_ABSTAND = 30;
+export function ablageZiel(bild, orte, id, x, y) {
+  const kn = bild?.knoten?.find(k => k.id === id); if (!kn || kn.ring || kn.rolle === 'zentrale') return { art: 'frei' };
+  const B = baum(bild), el = B.eltern.get(id); if (!el) return { art: 'frei' };
+  const G = (B.kinder.get(el) || []).filter(g => g !== id && orte?.[g] && !hatPos(bild.knoten.find(k => k.id === g) || {}) && orte[g].b > 0);
+  if (!G.length) return { art: 'frei' };
+  const O = G.map(g => orte[g]), sx = Math.min(...O.map(o => o.x)), oben = Math.min(...O.map(o => o.y)), unten = Math.max(...O.map(o => o.y + o.h));
+  const m = orte[id] || { b: O[0].b, h: O[0].h }, cy = y + (m.h || 0) / 2;
+  if (Math.abs(x - sx) > REIHE_ABSTAND || cy < oben - REIHE_ABSTAND || cy > unten + REIHE_ABSTAND) return { art: 'frei' };
+  return { art: 'reihe', index: O.filter(o => o.y + o.h / 2 < cy).length };
+}
+/** D5: Gerät auf Platz index unter seinen Geschwistern setzen (über knotenSchieben; eine feste Position entfällt – es steht wieder in der Reihe) */
+export function reiheSetzen(bild, id, index) {
+  let b = bild.knoten.some(k => k.id === id && hatPos(k)) ? posWeg(bild, id) : bild;
+  for (let n = 0; n < 200; n++) {
+    const B = baum(b), G = (B.kinder.get(B.eltern.get(id)) || []).filter(g => b.knoten.find(k => k.id === g)?.rolle !== 'versorgung'), i = G.indexOf(id); if (i < 0) return b;   // Versorgung steht nicht in der Reihe
+    const z = Math.max(0, Math.min(G.length - 1, index)); if (i === z) return b;
+    const nb = knotenSchieben(b, id, z < i ? -1 : 1); if (nb.kanten.every((k, j) => k === b.kanten[j] || JSON.stringify(k) === JSON.stringify(b.kanten[j]))) return b;
+    b = nb;
+  }
+  return b;
+}
+/** D5: Zeilen des Dialogs „＋ Geräte“ [{ art (Symbol), typ, anzahl, name }] → Geräte { name, typ, symbol?, rolle }; Anzahl n > 1 → „<name> 1 … n“ (höchstens 50) */
+export function geraeteMehrfach(zeilen) {
+  const out = [];
+  for (const z of Array.isArray(zeilen) ? zeilen : []) {
+    if (!z || typeof z !== 'object') continue;
+    const name = String(z.name || '').trim() || String(z.typ || '').trim(); if (!name) continue;
+    const n = Math.max(1, Math.min(50, parseInt(z.anzahl, 10) || 1));
+    for (let i = 1; i <= n; i++) out.push({ name: n > 1 ? `${name} ${i}` : name, typ: String(z.typ || '').trim(), ...(String(z.art || '').trim() ? { symbol: String(z.art).trim() } : {}), rolle: 'standard' });
+  }
+  return out;
+}
+/** D5: mehrere Geräte an dasselbe Gerät hängen */
+export const geraeteHinzu = (bild, geraete, an) => (geraete || []).reduce((b, g) => geraetHinzu(b, { ...g, an }), bild);
 /** Zentralen und alle Geräte außerhalb der Ringe, die über Kabel von einer Zentrale aus erreichbar sind */
 function angeschlossen(bild) {
   const E = new Set(bild.knoten.filter(k => k.rolle === 'zentrale').map(k => k.id)), K = bild.kanten.filter(k => !k.ring);
