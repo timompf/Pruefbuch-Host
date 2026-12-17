@@ -178,6 +178,8 @@ t(F.mangelSichtbar({ status: 'offen' }) && F.mangelSichtbar({ status: 'behoben' 
 // Lastenheft 16.12.2026 (2.6, 7): Dokument-Rechte wie am Server
 { const m = fs.readFileSync(BASIS + '/server.py', 'utf8').match(/^DOK_RECHTE = (\{[^}]*\})/m);
   t(m && JSON.stringify(JSON.parse(m[1])) === JSON.stringify(F.DOK_RECHTE), 'F.DOK_RECHTE gleicht DOK_RECHTE in server.py', m && m[1]);
+  const n = fs.readFileSync(BASIS + '/server.py', 'utf8').match(/^DOK_RECHT_NAMEN = (\{[\s\S]*?\})\n/m);
+  t(n && JSON.stringify(JSON.parse(n[1].replace(/\n\s*/g, ' '))) === JSON.stringify(F.DOK_RECHT_NAMEN), 'F.DOK_RECHT_NAMEN gleicht server.py', n && n[1]);
   const T = { rolle: 'Techniker', name: 'Tom' }, P = { rolle: 'Projektleiter', name: 'Paula' }, A = { rolle: 'Administrator', name: 'Ada' };
   t(F.darfDok('dok_bearbeiten', null, T) && !F.darfDok('dok_siegel', { ersteller: 'Ada' }, T) && F.darfDok('dok_siegel', { ersteller: 'Tom' }, T) && F.darfDok('dok_siegel', null, P) && F.darfDok('dok_loeschen', null, A), 'Vorgaben nach Rolle, Ersteller darf Siegel aufheben');
   t(F.darfDok('dok_siegel', null, { ...T, rechte: { dok: ['dok_siegel'] } }) && !F.darfDok('dok_bearbeiten', null, { ...T, rechte: { dok: ['dok_siegel'] } }), 'Einzelrechte gelten genau'); }

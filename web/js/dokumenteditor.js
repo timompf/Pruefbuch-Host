@@ -175,7 +175,7 @@ export async function dokumentAnsicht(el, id, o = {}) {
   if (o.rahmen) el = o.rahmen(H);   // Rahmen der Herkunft erst jetzt zeichnen: bis hierher bleibt das alte Bild stehen (kein Flackern)
   el.innerHTML = `${o.rahmen ? '' : `<p class="pfad"><a href="#/">Übersicht</a> › <a href="${esc(zurueck)}">${a ? esc(F.anlageTitel(a)) : 'Anlage'}</a> › Dokument</p>`}
     <div class="titelzeile editorkopf"><${HT}><a class="b klein zurueck" href="${esc(zurueck)}" data-zurueck title="Zurück (Alt + ←)">← Zurück</a> ${esc(d.titel)}${d.rev ? ` <small class="mut">${esc(DS.revText(d.rev))}</small>` : ''} ${d.fertig ? `<span class="marke gruen">fertig ${de(d.fertig)}</span>` : gesperrt ? '<span class="marke blau">unterschrieben – gesperrt</span>' : ''}</${HT}>
-    <div class="knopfreihe">${F.darf(1) && d.kopf && !['blockschaltbild'].includes(d.art) ? '<button class="b" data-a="dkStamm" title="Stammdaten im Dokument">Stammdaten</button>' : ''}<button class="b" data-a="dkDruck" title="Vorschau zum Drucken bzw. als PDF">Vorschau</button>${F.darf(1) && !gesperrt ? '<button class="b primaer" data-a="dkFertig">Fertigstellen</button>' : F.darf(1) && DS.istNeuester(d, liste('dokument', x => !x.geloescht)) ? '<button class="b" data-a="dkAendern">Ändern …</button>' : ''}
+    <div class="knopfreihe">${F.darf(1) && d.kopf && !['blockschaltbild'].includes(d.art) ? '<button class="b" data-a="dkStamm" title="Stammdaten im Dokument">Stammdaten</button>' : ''}<button class="b" data-a="dkDruck" title="Vorschau zum Drucken bzw. als PDF">Vorschau</button>${F.darf(1) && !gesperrt && F.darfDok('dok_bearbeiten', d) ? '<button class="b primaer" data-a="dkFertig">Fertigstellen</button>' : F.darf(1) && DS.istNeuester(d, liste('dokument', x => !x.geloescht)) ? '<button class="b" data-a="dkAendern">Ändern …</button>' : ''}
       <details class="mehr punkte" id="dk-mehr"><summary title="Weitere Aktionen">⋯</summary><div class="mehr-liste"><button class="b" data-a="dkDruck" data-ohne="1">Ausdruck ohne Unterschrift</button>${d.pdf ? `<button class="b" data-a="dkPdfAnsehen" data-id="${esc(d.pdf)}">PDF ansehen</button>` : ''}${F.darf(1) && gesperrt && DS.istNeuester(d, liste('dokument', x => !x.geloescht)) ? '<button class="b" data-a="dkStand">Neuer Stand</button>' : ''}${ed && F.darfDok('dok_loeschen', d) ? '<button class="b gefahr" data-a="dkWeg">Löschen</button>' : ''}</div></details></div></div>
     ${usZeilen(d)}
     ${Object.entries(d.unterschriften || {}).map(([r, s]) => `<p class="mut klein dk-sig" data-rolle="${esc(r)}">Unterschrift ${esc(r)}: ${esc(s.name)} · ${esc(de(s.ts))} · Prüfsumme ${G.signaturPruefen(s, G.dokHash(inhalt(d))) ? '<span class="gruen">gültig</span>' : '<span class="rot">passt nicht zum Dokument</span>'}</p>`).join('')}
@@ -185,13 +185,15 @@ export async function dokumentAnsicht(el, id, o = {}) {
   if (merk) { bsb[0].ausschnittSetzen(merk.bild); scrollTo(merk.x, merk.y); }
   const f = $('#dk-vorschau'); if (f) f.srcdoc = await dokHtml(d);
 }
+/** Recht zum Unterschreiben einer Rolle: Betreiber/Kunde → „Kunden unterschreiben lassen“, sonst „als Errichter unterschreiben“ */
+const rolleRecht = r => /betreiber|kunde|auftraggeber/i.test(r) ? 'dok_kunde' : 'dok_unterschreiben';
 /** Zeilen je vorgesehener Rolle (16.12.2026, 2.6): gültig ✓, ungültig rot, ausstehend mit „nachholen“ */
 function usZeilen(d) {
   if (!d.siegel?.h) return '';
   const U = usListe(d), R = [...new Set([...(d.rollen || rollenDes(d)), ...U.map(x => x.rolle)])], st = G.dokStand(d);
   if (!R.length) return `<p class="mut klein" id="dk-us">Fertiggestellt (versiegelt) ${esc(de(d.siegel.ts || ''))}${d.siegel.von ? ' von ' + esc(d.siegel.von) : ''}.</p>`;
   return `<div class="dk-us" id="dk-us" data-stand="${esc(st)}">${R.map(r => { const x = U.find(u => u.rolle === r);
-    return `<p class="klein" data-rolle="${esc(r)}">${!x ? `○ <b>${esc(r)}</b> ausstehend ${F.darf(1) ? `<button class="b mini" data-a="dkSign" data-rolle="${esc(r)}">nachholen</button>` : ''}`
+    return `<p class="klein" data-rolle="${esc(r)}">${!x ? `○ <b>${esc(r)}</b> ausstehend ${F.darfDok(rolleRecht(r), d) ? `<button class="b mini" data-a="dkSign" data-rolle="${esc(r)}">nachholen</button>` : ''}`
       : x.gueltig ? `✓ <b>${esc(r)}</b>: ${esc(x.s.name || '')} · ${esc(de(x.s.ts || ''))}` : `<span class="rot">✗ <b>${esc(r)}</b>: ungültig – Dokument geändert</span>`}</p>`; }).join('')}</div>`;
 }
 const BN = { kopfdaten: 'Kopfdaten', text: 'Textabschnitt', tabelle: 'Tabelle', unterschrift: 'Unterschriftsfeld', svg: 'Zeichnung' };
