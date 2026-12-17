@@ -87,6 +87,10 @@ try:
     pruefe(zeile(U, "p9")[0] == 1, "fremde Prüfung bleibt gelöscht")
     c, t = senden(U, P, {"id": "p9", "art": "pruefung", "basis": 0, "felder": {"bem": "x"}})
     pruefe(c == 403 and zeile(U, "p9")[0] == 1, "gelöschte Prüfung an fremder Anlage ohne Kennzeichen → 403 (Sicht vor Wiederbeleben)", (c, t))
+    # K2.3: die abgelehnten Felder gehen nicht verloren – sie stehen als Konflikt für Projektleiter mit Sicht auf die Anlage (nicht für Paula)
+    pruefe(konflikte(U, "p9") >= 1, "K2.3: 403 an fremder bzw. nicht mehr sichtbarer Anlage → Felder in den Konflikten aufgehoben", konflikte(U, "p9"))
+    kp = [z for z in req(U.host, "/api/konflikte", None, P)[1].get("liste", []) if z["datensatz"] == "p9"]
+    pruefe(not kp, "K2.3: … das eingeschränkte Konto sieht diesen Konflikt nicht (kein Leck)", kp)
     c, t = senden(U, P, {"id": "o8", "art": "objekt", "basis": 0, "felder": {"name": "x"}, "wiederherstellen": True})
     pruefe(c == 403 and t == "Dieser Eintrag ist für dich nicht freigegeben." and zeile(U, "o8")[0] == 1, "gelöschtes fremdes Objekt mit Kennzeichen → 403", (c, t))
     # ---------------- laufende Prüfung, vom Techniker verworfen: Wiederherstellen braucht Stufe 2
