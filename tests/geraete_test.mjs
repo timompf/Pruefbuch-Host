@@ -6,7 +6,7 @@ const K = JSON.parse(readFileSync(BASIS + '/web/geraetetypen.json', 'utf8'));
 let ok = 0, nok = 0; const t = (b, n, x) => { if (b) ok++; else { nok++; console.log('FEHLER', n, x === undefined ? '' : JSON.stringify(x).slice(0, 400)); } };
 
 // Aufbau der Typliste
-const KATS = ['zentrale', 'netzteil', 'fwp', 'sonder', 'modul', 'signalgeber'];
+const KATS = ['zentrale', 'netzteil', 'fwp', 'sonder', 'modul', 'signalgeber', 'melder'];
 t(KATS.every(k => K.kategorien?.[k]), 'Kategorien zentrale, netzteil, fwp, sonder, modul, signalgeber', K.kategorien);
 t(JSON.stringify(K.marken?.Hekatron) === JSON.stringify(['Securiton', 'Schrack']), 'Securiton und Schrack laufen unter Hekatron', K.marken);
 t(["IFAM", "KRUSE", "re'graph", 'Schraner', 'NSC', 'SeTec'].every(m => K.unabhaengig?.includes(m)), 'unabhängige Hersteller', K.unabhaengig);
@@ -53,7 +53,7 @@ t(unbekannt.length && unbekannt.every(x => x.fremd), 'unbekannter Hersteller: be
 t(G.typenFuer(K, { kat: 'melder' }).length === 0 && G.typenFuer(K, { kat: 'zentrale' }).length === 0 && G.typenFuer(K, {}).length === 0, 'ohne Hersteller und Suchtext: keine Typen', G.typenFuer(K, { kat: 'zentrale' }).length);
 { const s1 = G.typenFuer(K, { kat: 'sonder', suche: 'titanus' });
   t(s1.length > 0 && s1.every(x => x.kat === 'sonder' && /titanus/i.test(x.typ + ' ' + x.bez)) && new Set(s1.map(x => x.marke)).size > 1, 'mit Suchtext ohne Hersteller: passende Typen aller Marken der Kategorie', s1.map(x => x.marke + ' ' + x.typ));
-  t(G.typenFuer(K, { kat: 'melder', suche: 'ORM' }).length === 0, 'Kategorie „melder“ gibt es in der Typliste nicht (Melder kommen aus dem Melderkatalog)');
+  t(G.typenFuer(K, { kat: 'melder', suche: 'MTD' }).length >= 1, 'Kategorie „melder“ (seit 16.12.2026, 4.4: Typen aus den Herstellerexporten, bis F5/F6 den Melderkatalog bringen)');
   const s2 = G.typenFuer(K, { kat: 'sonder', hersteller: 'Esser', suche: 'titanus' });
   t(s2.length > 0 && s2.length < s1.length && s2.every(x => x.marke === 'Esser'), 'Hersteller und Suchtext: nur Typen der Marke, die passen', s2.map(x => x.typ));
   t(G.typenFuer(K, { kat: 'netzteil', hersteller: 'Hertek', suche: '  ' }).length === nt.length, 'Suchtext nur aus Leerzeichen zählt nicht');
@@ -186,5 +186,14 @@ t(rg.map(z => z[1]).filter(Boolean).join() === 'Z,FBF,N,So,Mod,S,Sonst', 'D2 (se
   t(D[2].unterart === 'ÜE' && D[3].unterart === 'FSD-Heizung' && D[7].unterart === 'FSE', 'R6: ÜE, FSD-Heizung, FSE über den Namen', [D[2], D[3], D[7]]);
   t(D[4].kat === 'signalgeber' && !D[5].kat && D[6].kat === 'modul' && !D[6].unterart, 'R6: Blitzleuchte → signalgeber; unbekannt bleibt; gesetzte Kategorie bleibt', [D[4], D[5], D[6]]);
 }
+// Lastenheft 16.12.2026 (4.4 F4): Artikel zuordnen – Artikelnummer, Typ normalisiert, Synonyme; kein Raten
+{ const A = (x) => G.artikelZuordnen(x, K);
+  t(K.kategorien.melder && K.typen.some(x => x.kat === 'melder' && x.typ === 'MTD 533X'), 'Katalog: Kategorie melder mit Hekatron-Meldern');
+  const a = A({ marke: 'Hekatron', typ: 'MTD-533X-05' }), b = A({ marke: 'Hekatron', typ: 'MCP 535X' }), c = A({ typ: 'BX-REL4' });
+  t(a.treffer?.typ === 'MTD 533X' && a.grund === 'typ' && b.treffer?.kat === 'melder' && c.treffer?.kat === 'modul', 'MTD-533X-05 → MTD 533X; MCP 535X; BX-REL4', [a, b, c]);
+  t(A({ typ: 'ASD-535-1/3' }).treffer?.typ === 'ASD 535-1', 'ASD-535-1/3 → ASD 535-1 (Synonym)', A({ typ: 'ASD-535-1/3' }));
+  t(A({ artnr: '809041.01' }).grund === 'artnr' && A({ artnr: '809041.01' }).treffer.typ === 'ES Line', 'Artikelnummer exakt');
+  t(A({ typ: 'Gibtsnicht 99' }).treffer === null && A({ typ: '' }).treffer === null, 'unbekannter Typ → null');
+  t(A({ marke: 'Hekatron', typ: 'MTD-533X-05' }).treffer.vds === '' && A({ marke: 'Hekatron', typ: 'MTD-533X-05' }).treffer.unsicher === true, 'neue Melder ohne VdS-Nr., „zu prüfen“'); }
 console.log(`geraete: ${ok} ok, ${nok} Fehler`);
 if (nok) process.exit(1);
