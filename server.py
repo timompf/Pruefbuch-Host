@@ -597,12 +597,16 @@ def loeschen_zuletzt(aend):
 
 VO_DATUM = re.compile(r"^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$")
 VO_ZEIT = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
+VO_VORGANG = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 
 
 def vo_gueltig(v):
-    """Eintrag „Zeit vor Ort“ (vo_<id>, Spec C): Datum JJJJ-MM-TT, Beginn HH:MM, Ende HH:MM oder leer (läuft), Techniker höchstens 80 Zeichen.
+    """Eintrag „Zeit vor Ort“ (vo_<id>, Spec C): Datum JJJJ-MM-TT, Beginn HH:MM, Ende HH:MM oder leer (läuft), Techniker höchstens 80 Zeichen,
+    optional vorgang = Kennung der Phase (1.0b).
     Gelöschter Eintrag (P1.9, „Eintrag löschen“): weg = true (nur genau true); dann sind Datum und Beginn nicht nötig, vorhandene Felder werden geprüft."""
-    if not isinstance(v, dict) or set(v) - {"datum", "von", "bis", "techniker", "weg"}:
+    if not isinstance(v, dict) or set(v) - {"datum", "von", "bis", "techniker", "weg", "vorgang"}:
+        return False
+    if "vorgang" in v and not (isinstance(v["vorgang"], str) and VO_VORGANG.match(v["vorgang"])):   # Phase am Auftrag (Lastenheft 16.12.2026, 1.0b)
         return False
     weg = "weg" in v
     if weg and v["weg"] is not True:

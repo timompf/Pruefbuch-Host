@@ -5,6 +5,16 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Nur noch die Auftragsansicht (Lastenheft 16.12.2026, Schritt 1b, Branch `feature/auftrag-einheitlich`)
+- **Bericht, Zeiten, Material und Aufgaben gehören dem Auftrag:** Der Auftrag hat die Reiter Übersicht · Bericht · Zeiten · Material · Aufgaben · Phasen · Dokumente · Pläne · Termine. Jeder Eintrag zeigt seine Phase (Spalte), die Liste lässt sich nach Phase filtern, beim Erfassen ist die Phase wählbar. „Gesamt“ ist darin aufgegangen (`web/js/auftrag.js`, `web/js/auftragsbuch.js`, `web/js/phasenteile.js`, `web/js/auftragsammlung.js`).
+- **Phasen** führen nur noch ihre fachlichen Abschnitte; Zeiten, Material und Aufgaben einer Phase öffnen den Abschnitt des Auftrags, gefiltert auf die Phase (`web/js/phasen.js`).
+- **Zeiten vor Ort** merken sich die Phase, in der begonnen wurde; Pausieren und Bearbeiten behalten sie (`web/js/vorort.js`, `web/js/vorortui.js`, `server.py`).
+- **Bericht des Auftrags:** eigene Einträge (Datum, Techniker, Text, optional Phase) und die Einsatzberichte der Phasen, chronologisch.
+- **Errichtung / Montage** lässt sich nicht mehr anlegen; vorhandene heißen „Errichtung (alt)“ und bleiben lesbar (`web/js/einsatz.js`, `web/js/anlage.js`, `web/js/app.js`).
+- **Weitere Phase aus einer Phase:** „＋ Phase“ im Phasenkopf legt Unterweisung, Übergabe, Abnahme, SV-Begleitung oder Instandsetzung im selben Auftrag an.
+- **Links:** Mein Bereich, Anlage › Prüfungen und Einsätze öffnen die Auftragsansicht; alte Adressen (`#/einsatz/…`, `#/ibn/…`, `#/pruefung/…`) leiten dorthin. Ältere Vorgänge ohne Auftrag erscheinen im Rahmen „Vorgang ohne Auftrag“; Öffnen schreibt nichts (`web/js/app.js`, `web/js/meinbereich.js`).
+- **Vorgänge › Aufträge:** Phasen je Auftrag aufklappbar; Reiter „Errichtung“ entfällt.
+
 ### Bedienung und Anlagenänderung (Lastenheft 16.12.2026, Schritt 1, Branch `fix/bedienung-16-12`)
 Grundlage: `docs/superpowers/specs/2026-12-16-lastenheft-16-12-design.md`.
 - **Kein Springen:** Speichern, Verschieben oder Bearbeiten zeichnet die Seite an Ort und Stelle neu – Rollposition, offene Abschnitte und Fokus bleiben (`web/js/kern.js`, `web/js/app.js`, `web/app.css`).

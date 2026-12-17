@@ -10,12 +10,13 @@ U = aufbauen(weitere=({"id": "au1", "art": "auftrag", "basis": 0, "felder": {"an
 try:
     with sync_playwright() as p:
         b, pg = browser(U, p)
-        pg.goto(U.host + "/#/auftrag/au1/gesamt"); pg.wait_for_selector("#au-stunden")   # 1.9.0: Buchungen im Reiter Gesamt
+        pg.goto(U.host + "/#/auftrag/au1/zeiten"); pg.wait_for_selector("#au-stunden")   # 16.12.2026 (1.0b): Reiter Zeiten bzw. Material des Auftrags
         L.pruefe("Zone 2" in pg.locator("#au-stunden").inner_text(), "Fahrzone des Kunden angezeigt")
         pg.click('[data-a="buStunde"]'); L.pruefe(pg.input_value("dialog[open] #bs-zone") == "2", "Fahrzone vorbelegt (Kunde)")
         pg.fill("dialog[open] #bs-techniker", "Tom Tech"); pg.fill("dialog[open] #bs-std", "7,5"); ok(pg); pg.wait_for_selector("dialog[open]", state="detached")
         pg.click('[data-a="buStunde"]'); pg.fill("dialog[open] #bs-techniker", "Tom Tech"); pg.fill("dialog[open] #bs-std", "2"); ok(pg)
         expect(pg.locator("dialog[open]")).to_contain_text("schon eine Zeile"); L.gut("eine Zeile je Tag und Techniker"); pg.keyboard.press("Escape")
+        pg.goto(U.host + "/#/auftrag/au1/material"); pg.wait_for_selector("#au-material")
         pg.click('[data-a="buLieferung"]:not([data-rueck])'); pg.select_option("dialog[open] #bl-pid", "p1"); pg.fill("dialog[open] #bl-menge", "42"); ok(pg); pg.wait_for_selector("dialog[open]", state="detached")
         pg.click('[data-a="buLieferung"][data-rueck]'); pg.select_option("dialog[open] #bl-pid", "p1"); pg.fill("dialog[open] #bl-menge", "2"); ok(pg); pg.wait_for_selector("dialog[open]", state="detached")
         pg.click('[data-a="buLieferung"]:not([data-rueck])'); pg.select_option("dialog[open] #bl-pid", "-"); pg.fill("dialog[open] #bl-text", "Dübel"); pg.fill("dialog[open] #bl-menge", "100"); ok(pg); pg.wait_for_selector("dialog[open]", state="detached")
@@ -28,6 +29,7 @@ try:
         L.pruefe(hol(pg, "au1").get("gezaehlt", {}).get("p1") == "39", "gezählt von Hand überschreibt verbraucht")
         pg.click('[data-a="lsNeu"]'); pg.fill("dialog[open] #ls-nummer", "LS-77"); ok(pg); pg.wait_for_selector("dialog[open]", state="detached")
         expect(pg.locator("#au-lieferscheine")).to_contain_text("LS-77"); L.gut("Lieferschein angelegt")
+        pg.goto(U.host + "/#/auftrag/au1/zeiten"); pg.wait_for_selector("#au-nachweis")
         n_offen = pg.locator("#au-nachweis li").count(); L.pruefe(n_offen == 4, "vier Buchungen noch nachzuweisen", n_offen)
         pg.locator('#au-stundenliste [data-c="buNachweis"]').first.check(); pg.wait_for_timeout(300)
         bu = [x for x in liste(pg, "buchung") if x["typ"] == "stunde"][0]

@@ -186,8 +186,10 @@ try:
             zl = pg.locator("table.k-auftrag tbody tr", has_text="A-3").first.inner_text()
             L.pruefe("dringend" in zl and "20.12.2026" in zl, "Auftragsliste: Marke „dringend“ und Frist", zl)
             # Phase: Tabelle des Auftrags
-            pg.goto(U.host + "/#/auftrag/au1/phase-pa/zeiten"); pg.wait_for_selector("table.vo-zeiten")
-            L.pruefe("läuft" in pg.inner_text("table.vo-zeiten tr[data-vo=x1]"), "Abschnitt Zeiten der Phase zeigt die Tabelle des Auftrags")
+            # 16.12.2026 (1.0b): Zeiten gehören dem Auftrag; der alte Abschnitt der Phase öffnet Auftrag › Zeiten (gefiltert auf die Phase)
+            pg.goto(U.host + "/#/auftrag/au1/phase-pa/zeiten"); warte(pg, "location.hash === '#/auftrag/au1/zeiten/pa'")
+            pg.goto(U.host + "/#/auftrag/au1/zeiten"); pg.wait_for_selector("table.vo-zeiten")
+            L.pruefe("läuft" in pg.inner_text("table.vo-zeiten tr[data-vo=x1]"), "Auftrag › Zeiten zeigt die Tabelle des Auftrags")
             # Prüfung im Auftrag: Kopfdaten
             pg.goto(U.host + "/#/auftrag/au4/phase-pw/kopf"); pg.wait_for_selector("table.vo-zeiten")
             L.pruefe(pg.locator("table.vo-zeiten tr[data-vo=za]").count() == 1, "Prüfung im Auftrag: Kopfdaten zeigen die Einträge des Auftrags")
@@ -257,7 +259,7 @@ try:
             L.pruefe(h2[:1] == ["Meine nächsten Termine"] and "Dringend" in h2[1] and "Meine Kunden" in h2[5], "Überschriften", h2)
             L.pruefe(pt.locator('[data-teil="termine"] a[href="#/kalender"]').count() >= 1 and "BMZ Seite" in pt.inner_text('[data-teil="termine"]'), "Termin mit Anlage, „alle“ führt in den Kalender", pt.inner_text('[data-teil="termine"]'))
             L.pruefe("pausiert" in pt.inner_text('[data-vg="e7"]') and "pausiert" not in pt.inner_text('[data-vg="e8"]'), "pausierter Vorgang mit „pausiert“", [pt.inner_text('[data-vg="e7"]'), pt.inner_text('[data-vg="e8"]')])
-            L.pruefe(pt.locator('[data-vg="px"] a[href="#/pruefung/px"]').count() == 1, "verwaiste Prüfung mit Link", pt.inner_html('[data-teil="vorgaenge"]')[:400])
+            L.pruefe(pt.locator('[data-vg="px"] a[href="#/auftrag/-/phase-px"]').count() == 1, "verwaiste Prüfung mit Link", pt.inner_html('[data-teil="vorgaenge"]')[:400])
             d = pt.inner_text('[data-teil="dringend"]')
             L.pruefe("A-77" in d and "Melder tauschen" in d and "Seitenkunde AG" in d and "BMZ Seite" in d, "Dringend: Auftrag, Aufgabe, überfällige Wartung, Kunde", d)
             L.pruefe("Seitenkunde AG" in pt.inner_text('[data-teil="kunden"]') and pt.locator('[data-teil="kunden"] a[href="#/kunde/k7"]').count() == 1, "Meine Kunden über den Alias", pt.inner_text('[data-teil="kunden"]'))

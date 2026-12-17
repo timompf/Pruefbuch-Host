@@ -27,7 +27,7 @@ try:
         L.pruefe(pg.locator('#ph-abschnitte a[data-abschnitt="checkliste"]').count() == 0, "alte IBN (ohne ckab): kein Abschnitt Checkliste")
         pg.goto(U.host + "/#/auftrag/au9/phase-eu/ueberblick"); pg.wait_for_selector("#ph-kennzahlen")
         L.pruefe(pg.locator('#ph-kennzahlen [data-k="stunden"]').get_attribute("class").find("null") < 0, "Kennzahl mit Tausenderpunkt nicht grau", pg.inner_text("#ph-kennzahlen"))
-        L.pruefe(pg.locator('#ph-kennzahlen [data-k="material"]').get_attribute("href") is None, "Unterweisung: „Material“ ohne Link (kein Abschnitt)")
+        L.pruefe(pg.locator('#ph-kennzahlen [data-k="material"]').get_attribute("href") == "#/auftrag/au9/material/eu", "Unterweisung: „Material“ führt zu Auftrag › Material, gefiltert auf die Phase (16.12.2026, 1.0b)", pg.locator('#ph-kennzahlen [data-k="material"]').get_attribute("href"))
         pg.goto(U.host + "/#/auftrag/au9"); pg.wait_for_selector("#au-kennzahlen")
         L.pruefe(all(pg.locator('#au-kennzahlen [data-k="%s"]' % k).get_attribute("href") for k in ("dokumente", "maengel")), "Auftrag: alle Kennzahlen verlinkt")
         pg.goto(U.host + "/#/auftrag/au9/phase-pz"); pg.wait_for_selector(".phasenkopf"); pg.wait_for_timeout(500)
