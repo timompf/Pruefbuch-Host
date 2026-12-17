@@ -20,11 +20,11 @@ export function auftragKarten(el, id) {
 }
 /** 1.9.0: Stunden, Material, Lieferscheine, Aufmaß, Nachweis für den Reiter Gesamt */
 export function auftragBuch(el, id) {
-  const au = hol(id); AUID = id; VORG = ''; if (!au) return;
+  const au = hol(id); AUID = id; VORG = ''; PHN = null; if (!au) return;
   for (const f of ABSCHNITTE) f(el, au);
 }
 export function auftragAnsicht(el, id, { ohneBuch = false } = {}) {
-  const au = hol(id); AUID = id; VORG = '';
+  const au = hol(id); AUID = id; VORG = ''; PHN = null;
   if (!au) { el.innerHTML = '<h1>Auftrag nicht gefunden</h1><p><a href="#/vorgaenge">Zu den Vorgängen</a></p>'; return; }
   const AN = F.auftragAnlagen(au), ed = F.darf(1), V = F.verknuepft(id);
   el.innerHTML = `<p class="pfad"><a href="#/">Übersicht</a> › <a href="#/vorgaenge">Vorgänge</a> › Auftrag</p>
@@ -53,7 +53,7 @@ A.auAnlageWeg = async el => {
 /** „＋ Vorgang“: Anlage des Auftrags und Art wählen; der Vorgang entsteht an der Anlage und ist sofort verknüpft */
 A.auVorgang = async () => {
   const au = hol(AUID), AN = F.auftragAnlagen(au).filter(hol);
-  const ARTEN = [['ibn', 'Inbetriebnahme'], ['meldertausch', 'Meldertausch'], ['errichtung', 'Errichtung / Montage'], ['unterweisung', 'Unterweisung'], ['abnahme', 'Abnahme (Sachverständiger)'], ['uebergabe', 'Übergabe an den Betreiber'], ['instandsetzung', 'Instandsetzung'], ['stoerung', 'Störungseinsatz']];
+  const ARTEN = [['ibn', 'Inbetriebnahme'], ['meldertausch', 'Meldertausch'], ['unterweisung', 'Unterweisung'], ['abnahme', 'Abnahme (Sachverständiger)'], ['uebergabe', 'Übergabe an den Betreiber'], ['instandsetzung', 'Instandsetzung'], ['stoerung', 'Störungseinsatz']];
   const x = await dialog('Phase anlegen', `<p class="mut">Eine Phase ist ein Vorgang an einer Anlage des Auftrags ${esc(au.nummer || '')} – z. B. Montage, Inbetriebnahme oder Unterweisung.</p><div class="raster">${felder([['anlage', 'Anlage', 'wahl', { werte: AN.map(a => [a, F.anlageTitel(hol(a))]), pflicht: true, std: AN.length === 1 ? AN[0] : '' }], ['art', 'Art', 'wahl', { werte: ARTEN, pflicht: true }]], {}, 'vg-')}</div>`, { okText: 'Weiter', beiOk: d => { pflicht(d); return lesen(d); } });
   if (!x) return;
   if (x.art === 'ibn') return (await import('./ibn.js')).ibnStarten(x.anlage, { auftrag: AUID });
@@ -63,10 +63,17 @@ A.auVorgang = async () => {
 
 // ---------------------------------------------------------------- Stunden, Material, Lieferscheine, Aufmaß, Nachweis (Spec 2)
 let VORG = '';   // 1.9.0: Abschnitte Zeiten/Material eines Phasenreiters zeigen und buchen nur diese Phase
-const buchungen = id => liste('buchung', x => x.auftrag === id && !x.weg && (!VORG || x.vorgang === VORG));
-const phasenFelder = () => VORG ? { vorgang: VORG } : {};
+let PHN = null;   // Lastenheft 16.12.2026 (1.0b): Phasen des Auftrags { id: Name } → Spalte „Phase“ und Auswahl beim Erfassen
+/** Abschnitte Zeiten/Material des Auftrags: filter = Kennung der Phase, 'auftrag' (ohne Phase) oder '' (alle) */
+export function auftragAbschnitt(el, auId, teile, { filter = '', phasen = {} } = {}) { const au = hol(auId); AUID = auId; VORG = filter; PHN = phasen; if (au) for (const i of teile) ABSCHNITTE[i](el, au); }   // PHN bleibt für die Dialoge dieser Seite
+const phaseSp = x => PHN ? `<td>${esc(PHN[x.vorgang] || '')}</td>` : '';
+const phaseKopf = () => PHN ? '<th>Phase</th>' : '';
+const phaseFeld = () => PHN && Object.keys(PHN).length ? [['vorgang', 'Phase (optional)', 'wahl', { werte: Object.entries(PHN) }]] : [];
+const phaseAus = x => VORG === 'auftrag' ? {} : PHN ? (x.vorgang ? { vorgang: x.vorgang } : {}) : phasenFelder();
+const buchungen = id => liste('buchung', x => x.auftrag === id && !x.weg && (!VORG || (VORG === 'auftrag' ? !x.vorgang : x.vorgang === VORG)));
+const phasenFelder = () => VORG && VORG !== 'auftrag' ? { vorgang: VORG } : {};
 /** 1.9.0: Teile des Auftragsbuchs (0 Stunden, 1 Material/Lieferscheine, 2 Aufmaß, 3 Nachweis) für eine Phase */
-export function phasenBuch(el, auId, vorgangId, teile) { const au = hol(auId); AUID = auId; VORG = vorgangId; if (au) for (const i of teile) ABSCHNITTE[i](el, au); }
+export function phasenBuch(el, auId, vorgangId, teile) { const au = hol(auId); AUID = auId; VORG = vorgangId; PHN = null; if (au) for (const i of teile) ABSCHNITTE[i](el, au); }
 const lieferscheine = id => liste('lieferschein', x => x.auftrag === id).sort((x, y) => String(x.datum).localeCompare(String(y.datum)));
 const kundeVon = au => F.auftragskundeVon(au);
 const fahrtAn = au => au.fahrtErfassen ?? ((au.grund || []).includes('Störungsbeseitigung') || F.verknuepft(au.id).some(v => v.art === 'stoerung'));
@@ -87,13 +94,13 @@ ABSCHNITTE.push((el, au) => {
   el.insertAdjacentHTML('beforeend', `<div class="karte" id="au-stunden"><div class="titelzeile"><h2>Stunden <small class="mut">${komma(S_.reduce((s, x) => s + (+x.std || 0), 0), 2)} h</small></h2>${ed ? '<button class="b klein" data-a="buStunde">＋ Stunden</button>' : ''}</div>
     <div class="werkzeug"><label>Fahrzone für alle Nachweise <input id="au-zone" size="4" value="${esc(au.zone || '')}" placeholder="${esc(kz ? `aus ${kq === 'objekt' ? 'Objekt' : 'Kunde'}: ${kz}` : '–')}" data-c="auZone" ${ed ? '' : 'disabled'}></label>${ed && au.zone ? '<button type="button" class="b mini" data-a="auZoneAusObjekt" title="Überschriebene Fahrzone entfernen">↺ aus Objekt</button>' : ''}<small class="mut">${kz ? `${kq === 'objekt' ? 'Objekt' : 'Kunde'}: Zone ${esc(kz)}` : 'bei Objekt und Kunde keine Fahrzone hinterlegt'}${zh ? ` · ${esc(zh)}` : ''}</small>
       <label class="check"><input type="checkbox" id="au-fahrt" data-c="auFahrt" ${fa ? 'checked' : ''} ${ed ? '' : 'disabled'}> Fahrzeit und Kilometer erfassen</label></div>
-    ${S_.length ? `<table class="liste eng k-stunden" id="au-stundenliste"><thead><tr><th>Datum</th><th>Techniker</th><th>Stunden</th><th>Fahrzone</th>${fa ? '<th>Fahrzeit</th><th>km</th>' : ''}<th>Anlage</th><th>Nachweis</th><th></th></tr></thead><tbody>
-      ${S_.map(x => `<tr><td>${de(x.datum)}</td><td>${esc(x.techniker)}</td><td>${komma(x.std, 2)}</td><td>${esc(BU.fahrzoneFuer(zoneQ(au, x)) || '–')}</td>${fa ? `<td>${x.fahrzeit != null ? komma(x.fahrzeit, 2) + ' h' : ''}</td><td>${x.km ?? ''}</td>` : ''}<td>${esc(anlName(x.anlage))}</td><td>${nachweisZelle(x)}</td><td>${ed ? `<button class="b mini" data-a="buWeg" data-id="${x.id}">×</button>` : ''}</td></tr>`).join('')}</tbody></table>` : '<p class="leer klein">Noch keine Stunden. Eine Zeile je Tag und Techniker.</p>'}</div>`);
+    ${S_.length ? `<table class="liste eng k-stunden" id="au-stundenliste"><thead><tr><th>Datum</th><th>Techniker</th><th>Stunden</th><th>Fahrzone</th>${fa ? '<th>Fahrzeit</th><th>km</th>' : ''}<th>Anlage</th>${phaseKopf()}<th>Nachweis</th><th></th></tr></thead><tbody>
+      ${S_.map(x => `<tr><td>${de(x.datum)}</td><td>${esc(x.techniker)}</td><td>${komma(x.std, 2)}</td><td>${esc(BU.fahrzoneFuer(zoneQ(au, x)) || '–')}</td>${fa ? `<td>${x.fahrzeit != null ? komma(x.fahrzeit, 2) + ' h' : ''}</td><td>${x.km ?? ''}</td>` : ''}<td>${esc(anlName(x.anlage))}</td>${phaseSp(x)}<td>${nachweisZelle(x)}</td><td>${ed ? `<button class="b mini" data-a="buWeg" data-id="${x.id}">×</button>` : ''}</td></tr>`).join('')}</tbody></table>` : '<p class="leer klein">Noch keine Stunden. Eine Zeile je Tag und Techniker.</p>'}</div>`);
 }, (el, au) => {
   const B = buchungen(au.id).filter(x => x.typ !== 'stunde').sort((x, y) => String(x.datum).localeCompare(String(y.datum))), ed = F.darf(1), LS = lieferscheine(au.id);
   el.insertAdjacentHTML('beforeend', `<div class="karte" id="au-material"><div class="titelzeile"><h2>Material</h2>${ed ? '<div class="knopfreihe"><button class="b klein" data-a="buLieferung">＋ Lieferung</button><button class="b klein" data-a="buLieferung" data-rueck="1">＋ Rücklieferung</button></div>' : ''}</div>
-    ${B.length ? `<table class="liste eng k-buchung" id="au-materialliste"><thead><tr><th>Datum</th><th>Position / Material</th><th>Menge</th><th>Lieferschein</th><th>Anlage</th><th>Nachweis</th><th></th></tr></thead><tbody>
-      ${B.map(x => `<tr class="${x.typ === 'rueck' ? 'mut' : ''}"><td>${de(x.datum)}</td><td>${x.pid ? esc(posName(au, x.pid)) : `${esc(x.text || '')} <span class="marke gelb">nicht beauftragt</span>`}</td><td>${x.typ === 'rueck' ? '− ' : ''}${komma(x.menge, 3)}${x.einheit ? ' ' + esc(x.einheit) : ''}</td><td>${esc(LS.find(l => l.id === x.lieferschein)?.nummer || '')}</td><td>${esc(anlName(x.anlage))}</td><td>${nachweisZelle(x)}</td><td>${ed ? `<button class="b mini" data-a="buWeg" data-id="${x.id}">×</button>` : ''}</td></tr>`).join('')}</tbody></table>` : '<p class="leer klein">Noch keine Lieferungen.</p>'}</div>
+    ${B.length ? `<table class="liste eng k-buchung" id="au-materialliste"><thead><tr><th>Datum</th><th>Position / Material</th><th>Menge</th><th>Lieferschein</th><th>Anlage</th>${phaseKopf()}<th>Nachweis</th><th></th></tr></thead><tbody>
+      ${B.map(x => `<tr class="${x.typ === 'rueck' ? 'mut' : ''}"><td>${de(x.datum)}</td><td>${x.pid ? esc(posName(au, x.pid)) : `${esc(x.text || '')} <span class="marke gelb">nicht beauftragt</span>`}</td><td>${x.typ === 'rueck' ? '− ' : ''}${komma(x.menge, 3)}${x.einheit ? ' ' + esc(x.einheit) : ''}</td><td>${esc(LS.find(l => l.id === x.lieferschein)?.nummer || '')}</td><td>${esc(anlName(x.anlage))}</td>${phaseSp(x)}<td>${nachweisZelle(x)}</td><td>${ed ? `<button class="b mini" data-a="buWeg" data-id="${x.id}">×</button>` : ''}</td></tr>`).join('')}</tbody></table>` : '<p class="leer klein">Noch keine Lieferungen.</p>'}</div>
     <div class="karte" id="au-lieferscheine"><div class="titelzeile"><h2>Lieferscheine <small class="mut">${LS.length}</small></h2>${ed ? '<button class="b klein" data-a="lsNeu">＋ Lieferschein</button>' : ''}</div>
     ${LS.length ? `<ul class="schlicht">${LS.map(l => { const n = buchungen(au.id).filter(x => x.lieferschein === l.id).length; return `<li data-ls="${l.id}"><b>${esc(l.nummer)}</b> · ${de(l.datum)}${l.anlage ? ' · ' + esc(anlName(l.anlage)) : ''} · ${mehrzahl(n, 'Zeile', 'Zeilen')}${l.datei ? ` · <button class="b mini" data-a="lsDatei" data-id="${esc(l.datei)}">Beleg ansehen</button>` : ''}</li>`; }).join('')}</ul>` : '<p class="leer klein">Lieferscheine bündeln Lieferungen zur Übersicht (Foto oder PDF anhängbar); sie dienen nicht der Abrechnung.</p>'}</div>`);
 }, (el, au) => {
@@ -115,11 +122,11 @@ A.buWeg = async el => { if (await frage('Buchung löschen', 'Diese Zeile lösche
 A.buStunde = async () => {
   const au = hol(AUID), AN = F.auftragAnlagen(au), fa = fahrtAn(au), zone = BU.fahrzoneFuer(zoneQ(au));
   const ok = await dialog('Stunden buchen', `<p class="mut">Eine Zeile je Tag und Techniker. Die Fahrzone ist vorbelegt (Auftrag, sonst Objekt, sonst Kunde) und je Zeile änderbar.</p><div class="raster">${felder([['datum', 'Datum', 'datum', { pflicht: true }], ['techniker', 'Techniker', 'liste', { werte: F.techniker, pflicht: true }], ['std', 'Stunden', 'zahl', { pflicht: true, platz: 'z. B. 7,5' }], ['zone', 'Fahrzone', 'text', { max: 10 }],
-    ...(AN.length > 1 ? [['anlage', 'Anlage (optional)', 'wahl', { werte: AN.map(a => [a, anlName(a)]) }]] : []), ...(fa ? [['fahrzeit', 'Fahrzeit (h)', 'zahl'], ['km', 'Kilometer', 'zahl']] : [])], { datum: heute(), techniker: S.benutzer.name, zone }, 'bs-')}</div>`, {
+    ...(AN.length > 1 ? [['anlage', 'Anlage (optional)', 'wahl', { werte: AN.map(a => [a, anlName(a)]) }]] : []), ...(fa ? [['fahrzeit', 'Fahrzeit (h)', 'zahl'], ['km', 'Kilometer', 'zahl']] : []), ...phaseFeld()], { datum: heute(), techniker: S.benutzer.name, zone, vorgang: VORG !== 'auftrag' ? VORG : '' }, 'bs-')}</div>`, {
     beiOk: d => {
       pflicht(d); const x = lesen(d), z = BU.stundenZeile({ ...x, zone: x.zone && x.zone !== zone ? x.zone : '' });   // Zone nur speichern, wenn sie von Auftrag/Kunde abweicht
       if (buchungen(AUID).some(y => y.typ === 'stunde' && y.datum === z.datum && y.techniker === z.techniker)) throw new Error(`Für ${z.techniker} am ${de(z.datum)} gibt es schon eine Zeile. Bitte diese löschen und neu buchen.`);
-      speichere('buchung', null, { ...z, auftrag: AUID, anlage: z.anlage || (VORG && hol(VORG)?.anlage) || AN[0], ...phasenFelder(), nachweis: 'offen', von: S.benutzer.name, erfasst: jetztIso() });
+      const vg = phaseAus(x); speichere('buchung', null, { ...z, auftrag: AUID, anlage: z.anlage || (vg.vorgang && hol(vg.vorgang)?.anlage) || AN[0], ...vg, nachweis: 'offen', von: S.benutzer.name, erfasst: jetztIso() });
     }
   });
   if (ok) UI.neuZeichnen();
@@ -128,9 +135,9 @@ A.buLieferung = async el => {
   const au = hol(AUID), AN = F.auftragAnlagen(au), rueck = !!el.dataset.rueck, P = F.positionen(au), LS = lieferscheine(AUID);
   const ok = await dialog(rueck ? 'Rücklieferung' : 'Lieferung', `<div class="raster">${felder([['datum', 'Datum', 'datum', { pflicht: true }], ['pid', 'Position', 'wahl', { werte: [...P.map(p => [p.pid, `${p.artikel} (${p.anz} ${p.einheit || ''})`]), ['-', '– Material ohne Position (nicht beauftragt) –']], pflicht: true }],
     ['text', 'Material (nur ohne Position)', 'text', { max: 150 }], ['menge', 'Menge', 'zahl', { pflicht: true }], ['einheit', 'Einheit (nur ohne Position)', 'text', { max: 10 }],
-    ['lieferschein', 'Lieferschein (optional)', 'wahl', { werte: LS.map(l => [l.id, `${l.nummer} · ${de(l.datum)}`]) }], ...(AN.length > 1 ? [['anlage', 'Anlage (optional)', 'wahl', { werte: AN.map(a => [a, anlName(a)]) }]] : [])], { datum: heute() }, 'bl-')}
+    ['lieferschein', 'Lieferschein (optional)', 'wahl', { werte: LS.map(l => [l.id, `${l.nummer} · ${de(l.datum)}`]) }], ...(AN.length > 1 ? [['anlage', 'Anlage (optional)', 'wahl', { werte: AN.map(a => [a, anlName(a)]) }]] : []), ...phaseFeld()], { datum: heute(), vorgang: VORG !== 'auftrag' ? VORG : '' }, 'bl-')}
     <div class="feld breit knopfreihe"><button type="button" class="b klein" data-a="blPosNeu">＋ Neue Position</button><button type="button" class="b klein" data-a="blLsNeu">＋ Neuer Lieferschein</button></div></div>`, {
-    beiOk: d => { pflicht(d); const x = lesen(d), z = BU.lieferungZeile({ ...x, pid: x.pid === '-' ? '' : x.pid, rueck }); speichere('buchung', null, { ...z, auftrag: AUID, anlage: z.anlage || (VORG && hol(VORG)?.anlage) || AN[0], ...phasenFelder(), nachweis: 'offen', von: S.benutzer.name, erfasst: jetztIso() }); }
+    beiOk: d => { pflicht(d); const x = lesen(d), z = BU.lieferungZeile({ ...x, pid: x.pid === '-' ? '' : x.pid, rueck }); const vg = phaseAus(x); speichere('buchung', null, { ...z, auftrag: AUID, anlage: z.anlage || (vg.vorgang && hol(vg.vorgang)?.anlage) || AN[0], ...vg, nachweis: 'offen', von: S.benutzer.name, erfasst: jetztIso() }); }
   });
   if (ok) UI.neuZeichnen();
 };

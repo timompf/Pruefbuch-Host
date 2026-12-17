@@ -74,7 +74,8 @@ try:
                 ({"vo_x": dict(VO, von="")}, "Beginn leer"), ({"vo_x": dict(VO, mehr="x")}, "unbekannter Schlüssel"), ({"pausiert": "ja"}, "pausiert kein bool"),
                 ({"vo_x": dict(VO, weg="ja")}, "weg kein bool"), ({"vo_x": dict(VO, weg=1)}, "weg = 1 statt true"), ({"vo_x": dict(VO, weg=False)}, "weg = false"),
                 ({"vo_x": {"weg": "true"}}, "nur weg als Zeichenkette"), ({"vo_x": dict(VO, weg=True, datum="gestern")}, "gelöscht, aber Datum falsch"),
-                ({"vo_x": {"weg": True, "mehr": 1}}, "gelöscht mit unbekanntem Schlüssel")]
+                ({"vo_x": {"weg": True, "mehr": 1}}, "gelöscht mit unbekanntem Schlüssel"), ({"vo_x": dict(VO, vorgang=5)}, "Phase keine Zeichenkette"),
+                ({"vo_x": dict(VO, vorgang="x" * 65)}, "Phase zu lang"), ({"vo_x": dict(VO, vorgang="a b")}, "Phase mit unzulässigen Zeichen")]
     for f, t in schlecht:
         st, x = aend(U.tok["tom"], U, {"id": "au2", "art": "auftrag", "basis": 999, "felder": f})
         pruefe(code(st, x) == 400, "abgelehnt (400): " + t, (st, x))
@@ -87,6 +88,9 @@ try:
     pruefe(d.get("vo_t1", {}).get("weg") is True and d.get("vo_tw") == {"weg": True}, "Server-Stand: gelöschte Zeiten gespeichert", d)
     st, x = aend(U.tok["tom"], U, {"id": "au1", "art": "auftrag", "basis": 999, "felder": {"vo_t9": VO}})
     pruefe(code(st, x) == 200, "normaler Eintrag ohne weg weiter angenommen", (st, x))
+    # Lastenheft 16.12.2026 (1.0b): Zeit vor Ort am Auftrag mit der Phase, in der sie begonnen wurde
+    st, x = aend(U.tok["tom"], U, {"id": "au1", "art": "auftrag", "basis": 999, "felder": {"vo_tp": dict(VO, vorgang="p-1_x")}})
+    pruefe(code(st, x) == 200 and U.hol(U.host, A, "au1")["d"].get("vo_tp", {}).get("vorgang") == "p-1_x", "Eintrag mit Phase (vorgang) angenommen und gespeichert", (st, x))
     st, x = aend(A, U, {"id": "pz1", "art": "pruefung", "basis": 0, "felder": {"anlage": "a2", "art": "Wartung", "status": "laufend", "vo_x": dict(VO, datum="gestern")}})
     pruefe(code(st, x) == 400, "vo_ an Prüfung wird ebenso geprüft (400)", (st, x))
 
