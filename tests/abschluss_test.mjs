@@ -90,4 +90,13 @@ t(/sigZeiten[^\n]*from '\.\/abschluss\.js'|import \{[^}]*sigZeiten[^}]*\} from '
   t(/^Die Prüfung war auf einem anderen Gerät schon abgeschlossen\. Deine Ergebnisse sind als Revision R02 zusammengeführt\.$/.test(AB.zusammenText('pruefung', 2))
     && AB.zusammenText('einsatz', 3).startsWith('Der Einsatz war'), 'zusammenText: Prüfung/Einsatz, R0n', AB.zusammenText('pruefung', 2)); }
 
+// K2.1: Konflikt je Id („Verworfenen übernehmen“ setzt nur den einen Eintrag ein; gleich wie eintrag_einsetzen in lib/listen.py)
+{ const L = [{ id: 'sX', g: 'A' }, { id: 'sY', g: 'B' }];
+  const z = v => ({ verworfen: JSON.stringify(v), von: 'Tom' });
+  t(JSON.stringify(AB.verworfenenWert(z({ je_id: 'sX', aktion: 'ersetzen', eintrag: { id: 'sX', g: 'A2' } }), L)) === JSON.stringify([{ id: 'sX', g: 'A2' }, { id: 'sY', g: 'B' }]), 'je Id: ersetzen nur diesen Eintrag');
+  t(JSON.stringify(AB.verworfenenWert(z({ je_id: 'sX', aktion: 'entfernen', eintrag: null }), L)) === JSON.stringify([{ id: 'sY', g: 'B' }]), 'je Id: entfernen');
+  t(JSON.stringify(AB.verworfenenWert(z({ je_id: 'sZ', aktion: 'anhaengen', eintrag: { id: 'sZ', g: 'C' } }), L)) === JSON.stringify([...L, { id: 'sZ', g: 'C' }]), 'je Id: anhängen');
+  t(JSON.stringify(AB.verworfenenWert(z({ je_id: 'sZ', aktion: 'anhaengen', eintrag: { id: 'sZ' } }), null)) === JSON.stringify([{ id: 'sZ' }]), 'je Id: ohne Liste');
+  t(JSON.stringify(AB.verworfenenWert(z([{ id: 'alt' }]), L)) === JSON.stringify([{ id: 'alt' }]), 'alte Konfliktzeile (ganze Liste) ersetzt wie bisher das Feld'); }
+
 console.log(`${ok} ok, ${nok} Fehler`); process.exit(nok ? 1 : 0);

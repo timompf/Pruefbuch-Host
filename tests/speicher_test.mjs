@@ -91,8 +91,11 @@ pruefe(!('wiederherstellen' in SP.ausstehend()[0]), 'wiederDirty nach dem Senden
   // andere Arten/Felder: keine listenBasis
   SP.__einsetzen({ id: 'n7', art: 'notiz', d: { steuer: [{ id: 'q' }] }, v: 1, weg: false });
   SP.speichere('notiz', 'n7', { steuer: [] });
+  SP.speichere('anlage', 'a1', { geraeteliste: [{ id: 'g1' }] });
+  pruefe(!('listenBasis' in SP.ausstehend().find(y => y.id === 'n7')) && !('geraeteliste' in SP.ausstehend().find(y => y.id === 'a1').listenBasis), 'keine listenBasis für andere Arten und Felder', SP.ausstehend());
+  // K2.1: Netzteile werden je Id geführt – Basis = Stand vor der ersten Änderung (hier: kein netz)
   SP.speichere('anlage', 'a1', { netz: [{ id: 'n1' }] });
-  pruefe(!('listenBasis' in SP.ausstehend().find(y => y.id === 'n7')) && !('netz' in SP.ausstehend().find(y => y.id === 'a1').listenBasis), 'keine listenBasis für andere Arten und Felder', SP.ausstehend());
+  pruefe(JSON.stringify(SP.ausstehend().find(y => y.id === 'a1').listenBasis?.netz) === JSON.stringify({}), 'K2.1: listenBasis auch für netz', SP.ausstehend().find(y => y.id === 'a1'));
   // neue Anlage ohne Stand: Basis leer
   SP.speichere('anlage', 'a9', { steuer: [{ id: 'sN' }] });
   pruefe(JSON.stringify(SP.ausstehend().find(y => y.id === 'a9')?.listenBasis) === JSON.stringify({ steuer: {} }), 'neue Anlage: listenBasis leer', SP.ausstehend().find(y => y.id === 'a9'));
