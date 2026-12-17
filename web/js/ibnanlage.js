@@ -228,7 +228,7 @@ A.iaListeBearb = el => listeDialog(el.dataset.l, el.dataset.id);
 // „Übernehmen“ an einem Gerät legt ein Gerät (el_geraeteliste_<id>) bzw. Netzteil (el_netz_<id>) an.
 const SGARTEN = SFELD.find(f => f[0] === 'art')[3].werte;
 // P2.4: Karte und Aktionen gemeinsam mit Anlagentechnik in sgkarte.js; hier das Ziel „Prüfung“ (Bestand gesperrt, Entwurfsfelder) und die Geräte-Vorschläge
-const ZIEL = () => ({ art: 'pruefung', id: PID, vorhandene: p => listeEntwurf(p, 'steuer', hol(p.anlage)), uebernehmen: ibnUebernehmen });
+const ZIEL = () => ({ art: 'pruefung', id: PID, vorhandene: p => listeEntwurf(p, 'steuer', hol(p.anlage)), uebernehmen: ibnUebernehmen, ueGeraete: p => listeEntwurf(p, 'geraeteliste', hol(p.anlage)).filter(x => istUeGeraet(x) && !x.entfernen) });
 function vorschlagKarte(p, mitGruppen) {
   const v = p.sgv; if (SK.sgLeer(v)) return '';
   const ger = (v.geraete || []).length ? `<div id="sg-geraete"><div class="titelzeile"><h4>Geräte aus dem Import</h4><button class="b mini" data-a="sgGeraeteWeg" title="alle Geräte-Vorschläge verwerfen">alle verwerfen</button></div><ul class="sg-liste">${v.geraete.map(g => `<li><span>${esc(g.bez || '–')}</span> <small class="mut">${esc(g.ziel === 'netz' ? 'Netzteile und Akkus' : katName(g) + (g.unterart ? ' · ' + g.unterart : ''))}${g.typ ? ' · ' + esc(g.typ) : ''}${g.akkutyp ? ' · Akku ' + esc(g.akkutyp) : ''}${g.bem ? ' · ' + esc(g.bem) : ''}</small>

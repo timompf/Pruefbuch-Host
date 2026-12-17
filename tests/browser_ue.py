@@ -45,6 +45,16 @@ try:
         pg.wait_for_selector("dialog[open][data-gefahr]"); L.pruefe("Brand/Feuer" in pg.inner_text("dialog[open]"), "Entfernen fragt, ob die Steuerung gelöscht wird"); ok(pg); ruhe(pg)
         ST3 = [v for v in aktiv(hol(pg, pid), "el_steuer_").values() if v.get("art") == "ÜE-Meldung"]
         L.pruefe(len(ST3) == 1 and not any("Brand" in s["gruppe"] for s in ST3), "Steuerung „Brand“ gelöscht", ST3)
+        # Import: „Hauptmelder Feuer zu …“ wird als ÜE-Meldung vorgeschlagen, Zuordnung zur ÜE per Auswahl
+        reiter_klicken(pg, '#ia-reiter [data-r="mg"]'); pg.click('[data-a="iaImport"]'); pg.set_input_files("dialog[open] #mi-datei", os.path.join(os.path.dirname(os.path.abspath(__file__)), "beispieldaten", "ue_hauptmelder_hekatron.csv"))
+        pg.wait_for_selector("#mi-ibn"); ok(pg); pg.wait_for_selector("dialog[open]", state="detached"); ruhe(pg)
+        V = (hol(pg, pid).get("sgv") or {}).get("gruppen", []); hm = next((v for v in V if "Hauptmelder" in v["gruppe"]), {})
+        L.pruefe(hm.get("art") == "ÜE-Meldung", "Import schlägt „Hauptmelder Feuer zu …“ als ÜE-Meldung vor", V)
+        reiter_klicken(pg, '#ia-reiter [data-r="steuer"]'); pg.wait_for_selector("#sg-vorschlag")
+        pg.select_option('#sg-vorschlag select[data-f="ue"][data-id="%s"]' % hm.get("id"), g["id"]); ruhe(pg)
+        pg.click('#sg-vorschlag [data-a="sgUebernehmen"]'); ruhe(pg)
+        ST4 = [v for v in aktiv(hol(pg, pid), "el_steuer_").values() if "Hauptmelder" in v.get("gruppe", "")]
+        L.pruefe(len(ST4) == 1 and ST4[0].get("ue") == g["id"] and ST4[0].get("art") == "ÜE-Meldung", "übernommene Steuerung gehört zur gewählten ÜE", ST4)
         L.pruefe(not pg.fehler, "keine Skriptfehler", pg.fehler)
         b.close()
 finally:
