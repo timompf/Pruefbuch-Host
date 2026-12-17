@@ -11,7 +11,7 @@ import { offeneKlaerungen } from './klaerungsansicht.js';
 import { anwenden } from './importuebernahme.js';
 import { anleitungLink } from './wiki.js';
 import { fehlendePersonen } from './personen.js';
-import { STUFE, KACHELN, JE_SEITE, kachelnHtml, filterVon, sortiert, passtSuche, tabelleHtml, rueckfragenHtml, kuendigungHtml, zahlenHtml, protokollHtml } from './importansicht.js';
+import { STUFE, KACHELN, JE_SEITE, kachelnHtml, filterVon, sortiert, passtSuche, tabelleHtml, rueckfragenHtml, kuendigungHtml, zahlenHtml, protokollHtml, dzAngleichen } from './importansicht.js';
 
 const KI = { rows: null, blaetter: [], blatt: 0, datei: '', opt: { einheit: 'min', techniker: 'auto', unbekannteTypen: 'eigen', korrekturen: {}, zusammen: [], technikerWahl: {}, vollstaendig: false }, plan: null, fehler: '',
   filter: 'alle', suche: '', seite: 0, aus: new Set(), kuendigen: new Set(), kuendDatei: new Set(), rueckfragen: {}, aenderungAus: new Set(), ergebnis: null };   // kuendDatei: bestätigte Kündigungen laut Datei (Punkt 4)
@@ -95,6 +95,7 @@ export function kundenImportAnsicht(el = $('#haupt')) {
   }
   h += protokollHtml(!P);
   el.innerHTML = h;
+  dzAngleichen(el);
 }
 const zeichnen = () => kundenImportAnsicht($('#haupt'));
 const neu = () => { planen(); zeichnen(); };
