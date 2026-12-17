@@ -7,6 +7,7 @@ import * as F from './fach.js';
 import * as ENT from './entwurf.js';
 import * as SG from './steuergruppen.js';
 import * as DC from './datacenter.js';
+import * as IX from './integralxml.js';
 import { anleitungFuer, anleitungLink } from './wiki.js';
 import { verweiseAnpassen, teilnehmerMitFeldern } from './blockschaltbild.js';
 
@@ -392,6 +393,7 @@ const typNorm = t => { const x = String(t || '').toUpperCase().replace(/\s+/g, '
 /** Melderliste aus Text (Datei oder eingefügte Zellen, P3.2): Herstellerformate – zuerst die Tabulator-Fassung (hvTab) –, sonst allgemeine Tabelle.
  *  Tabelle mit Spur „Integral“ (Meldergruppen-Export des IntegralDataCenter) bekommt einen Hinweis. null = nicht erkannt (Meldung: importHinweis) */
 function melderAusText(t, wr = null) {
+  if (/^\s*(?:\uFEFF)?\s*<(\?xml|SlaveeepromDataModel)/.test(t)) { const x = IX.integralLesen(t); if (x) return x; }   // 16.12.2026 (4.2): Integral-Teilnehmerdaten (XML)
   const dc = DC.datacenterLesen(DC.zeilenAusText(t)); if (dc) { if (dc.fehler) throw new Error(dc.fehler); return dc; }   // 16.12.2026 (4.1): DataCenter BMZ-Elemente (CSV oder Tabulator)
   const her = x => hvEsserCsv(x) || hvEsserMelderservice(x) || hvHekatron(x, wr) || hvHertekCsv(x) || hvHertekSemikolon(x);
   const tt = hvTab(t), HT = tt && her(tt); if (HT) return hvTabFmt(HT);   // K3.1: Vorschau nennt „(Tabulator)“
