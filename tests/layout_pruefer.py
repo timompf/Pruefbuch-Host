@@ -148,14 +148,24 @@ def zustandswechsel(pg, zeile_selektor, aktion, warten=350):
 SPRUNG_JS = """() => ({ y: Math.round(scrollY), auf: [...document.querySelectorAll('#haupt details[open]')].filter(d => d.checkVisibility()).map(d => d.id || d.dataset.auf || (d.querySelector(':scope > summary')?.textContent || '').trim()).sort() })"""
 
 
-def springen(pg, vorbereiten, aktion, warten=600):
+def springen(pg, vorbereiten, aktion, warten=600, anker=None):
     """Lastenheft 16.12.2026 (1.1, kein Springen): vorbereiten() rollt bzw. klappt auf, aktion() zeichnet neu. Danach muss die Rollposition
-    des Fensters ± 2 px gleich sein und jeder vorher offene Abschnitt (<details>) offen bleiben → Liste von Befunden."""
-    vorbereiten(); pg.wait_for_timeout(250); vor = pg.evaluate(SPRUNG_JS)
+    des Fensters ± 2 px gleich sein und jeder vorher offene Abschnitt (<details>) offen bleiben → Liste von Befunden.
+    anker (Selektor): statt der Rollposition zählt, wo dieses Element am Bildschirm steht (± 2 px) – so zählt ein Ausgleich des Browsers
+    (scroll anchoring, z. B. wenn darüber eine Reiterleiste ihre Höhe ändert) nicht als Sprung, ein sichtbarer Sprung aber schon."""
+    vorbereiten(); pg.wait_for_timeout(250); vor = pg.evaluate(SPRUNG_JS); groesse = None
+    if vor["y"] < 50:   # Seite zu kurz für diese Fensterhöhe: niedrigeres Fenster, damit sich rollen lässt
+        groesse = pg.viewport_size; pg.set_viewport_size({"width": groesse["width"], "height": 420}); vorbereiten(); pg.wait_for_timeout(250); vor = pg.evaluate(SPRUNG_JS)
     if vor["y"] < 50:
+        if groesse: pg.set_viewport_size(groesse)
         return ["Seite ließ sich nicht rollen (y=%d) – Prüfung ohne Aussage" % vor["y"]]
-    aktion(); pg.wait_for_timeout(warten); nach = pg.evaluate(SPRUNG_JS)
-    F = [] if abs(nach["y"] - vor["y"]) <= 2 else ["Fenster springt: %d → %d" % (vor["y"], nach["y"])]
+    oben = lambda: pg.evaluate("s => { const e = document.querySelector(s); return e ? Math.round(e.getBoundingClientRect().top) : null; }", anker) if anker else None
+    a0 = oben(); aktion(); pg.wait_for_timeout(warten); nach = pg.evaluate(SPRUNG_JS); a1 = oben()
+    if groesse: pg.set_viewport_size(groesse)
+    if anker and a0 is not None:
+        F = [] if a1 is not None and abs(a1 - a0) <= 2 else ["%s springt am Bildschirm: %s → %s (Fenster %d → %d)" % (anker, a0, a1, vor["y"], nach["y"])]
+    else:
+        F = [] if abs(nach["y"] - vor["y"]) <= 2 else ["Fenster springt: %d → %d" % (vor["y"], nach["y"])]
     return F + ["zugeklappt: " + k for k in vor["auf"] if k not in nach["auf"]]
 
 

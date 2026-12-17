@@ -13,7 +13,9 @@ try:
         b, pg = browser(U, p)
         netz = lambda: hol(pg, "a1").get("netz") or []
         # Netzteil-Dialog: Fokus auf „Speichern“, Enter im Feld speichert und schließt
-        pg.goto(U.host + "/#/anlage/a1/technik/netz"); pg.wait_for_selector('#tinhalt [data-a="netzBearb"]')
+        pg.goto(U.host + "/#/anlage/a1/technik/netz"); pg.wait_for_selector("#an-technikkopf")
+        pg.evaluate("async () => { (await import('./js/anlage.js')).ohneVorgangFreigeben('a1'); (await import('./js/kern.js')).UI.neuZeichnen(); }")   # Anlage seit 16.12. nur über Vorgang – Administrator gibt frei
+        pg.wait_for_selector('#tinhalt [data-a="netzBearb"]')
         pg.locator('#tinhalt [data-a="netzBearb"]').first.click(); pg.wait_for_selector("dialog[open] #f-ort")
         L.pruefe(pg.evaluate("document.activeElement?.value") == "ok" and pg.evaluate("document.activeElement?.tagName") == "BUTTON", "Netzteil-Dialog: „Speichern“ hat den Fokus", pg.evaluate("document.activeElement?.outerHTML?.slice(0, 80)"))
         pg.locator("dialog[open] #f-ort").fill("BMZ Keller"); pg.locator("dialog[open] #f-ort").press("Enter")

@@ -360,7 +360,7 @@ function fokusMerken(el) {
   const e = document.activeElement; if (!e || !el.contains(e) || !e.matches(FOKUS_ZIELE)) return null;
   const stelle = { tag: e.tagName, nr: [...el.querySelectorAll(FOKUS_ZIELE)].indexOf(e) };
   if (e.id) return { ...stelle, sel: '#' + CSS.escape(e.id) };
-  const D = Object.keys(e.dataset).map(k => `[data-${k.replace(/[A-Z]/g, c => '-' + c.toLowerCase())}="${CSS.escape(e.dataset[k])}"]`).join('');
+  const D = Object.keys(e.dataset).filter(k => k !== 'lp' && k !== 'testKennung').map(k => `[data-${k.replace(/[A-Z]/g, c => '-' + c.toLowerCase())}="${CSS.escape(e.dataset[k])}"]`).join('');
   return { ...stelle, sel: D ? e.tagName.toLowerCase() + D : '' };
 }
 function fokusSetzen(el, f) {

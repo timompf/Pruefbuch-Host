@@ -64,17 +64,17 @@ export function auftragRoute(id, reiter = '', abschnitt = '') {
 // Abschnitte, die die bisherigen Vorgangsseiten zeigen (Schritt der Vorgangsseite); alles andere zeichnet der Auftrag selbst
 const VORGANG = {
   einsatz: { bericht: '' },
-  ibn: { ueberblick: 'kopf', plaene: 'plaene', anlage: 'anlage', pruefung: 'pruefung', pruefpunkte: '__punkte', schallmessung: 'schallmessung', dokumentation: 'dokumentation', bericht: 'abschluss' },
+  ibn: { ueberblick: 'kopf', plaene: 'plaene', anlage: 'anlage', pruefung: 'pruefung', pruefpunkte: '__punkte', schallmessung: 'schallmessung', dokumentation: 'dokumentation', bericht: 'abschluss', abschluss: 'abschluss' },
   pruefung: { schritte: 'kopf', maengel: 'maengel', abschluss: 'abschluss' },
 };
-const GRUPPE = a => ({ ibn: 'ibn', meldertausch: 'ibn', wartung: 'pruefung', inspektion: 'pruefung' })[a] || 'einsatz';
+const GRUPPE = a => ({ ibn: 'ibn', meldertausch: 'ibn', aenderung: 'ibn', wartung: 'pruefung', inspektion: 'pruefung' })[a] || 'einsatz';
 const ALT = { ibn: { kopf: 'ueberblick', abschluss: 'bericht' }, pruefung: { kopf: 'schritte' } };      // Schlüssel der alten Schrittlinks
 const SAMMEL = { einsatz: 'bericht', ibn: 'pruefpunkte', pruefung: 'schritte' };                        // übrige alte Schritte (Katalogabschnitte, Melder …)
 /** Abschnitt einer Phase auflösen: { ziel: 'phase', abschnitt, aktiv } oder { ziel: 'vorgang', schritt, aktiv } */
 export function abschnittZiel(art, abschnitt) {
   const L = ABSCHNITTE[art] || ABSCHNITTE.errichtung, g = GRUPPE(art), V = VORGANG[g];
   let k = abschnitt || L[0];
-  if (ALT[g]?.[k]) k = ALT[g][k];
+  if (ALT[g]?.[k] && !L.includes(k)) k = ALT[g][k];   // Anlagenänderung hat einen eigenen Abschnitt „abschluss“
   if (V[k] !== undefined && L.includes(k)) return { ziel: 'vorgang', schritt: V[k], aktiv: k };
   if (L.includes(k)) return { ziel: 'phase', abschnitt: k, aktiv: k };
   if (abschnitt && !ABSCHNITT_NAMEN[abschnitt]) return { ziel: 'vorgang', schritt: g === 'einsatz' ? '' : abschnitt, aktiv: SAMMEL[g] };

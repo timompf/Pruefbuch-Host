@@ -992,3 +992,4 @@ dialog.anleitungpopup .wikitext{overflow-wrap:anywhere}dialog.anleitungpopup .wi
 .netzrechnung-zeile{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;min-height:2.2rem}.netzrechnung-zeile .netzrechnung{margin:0}
 tr.zeilenklick,[data-zeilenklick]{cursor:pointer}tr.zeilenklick:focus-visible,[data-zeilenklick]:focus-visible{outline:2px solid var(--akzent);outline-offset:-2px}
 #ib-zentrale .zb-zeile{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1.5fr) 4.5rem auto;gap:6px;margin:4px 0}#ib-zentrale .feldhinweis{color:var(--rot,#b00);min-height:1.2em;margin:4px 0}
+#haupt{overflow-anchor:none}   /* Lastenheft 16.12. (1.1): beim Neuzeichnen stellt das Programm die Lage selbst wieder her – der Ausgleich des Browsers verschob sonst die Seite */

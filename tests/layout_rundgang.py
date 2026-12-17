@@ -212,6 +212,13 @@ def zustaende(pg, extra):
             F.append(text)
     aid = pg.evaluate("async () => { const m = await import('/js/speicher.js'); return (m.liste('anlage').find(a => (a.gruppen || []).length) || m.liste('anlage')[0]).id; }")
     plan = next((x for x in extra if x.startswith("#/plan/")), None); doks = [x for x in extra if x.startswith("#/dokument/")]
+    # Lastenheft 16.12.2026 (1.0): Anlagentechnik ist nur über einen Vorgang änderbar – für die Bedienprüfungen gibt der Administrator sie frei
+    pg.evaluate("async aid => { const m = await import('/js/anlage.js'); m.ohneVorgangFreigeben(aid); }", aid)
+    # Anlass für „kein Springen“ in Ringliste und Dokumenteditor: laufende IBN mit einem langen Ring, Dokument mit langer Tabelle
+    kz = pg.evaluate("""async aid => { const m = await import('/js/speicher.js'), T = Array.from({ length: 40 }, (_, i) => ({ zentrale: '1', ring: '1', adresse: String(i + 1), rolle: 'melder', typ: 'ORM', ort: 'Raum ' + (i + 1), pos: i + 1, topologieSicher: true }));
+      const pid = m.speichere('pruefung', null, { anlage: aid, art: 'Inbetriebnahme', jahr: 2026, tage: ['2026-12-16'], datum: '2026-12-16', techniker: ['Ada Admin'], status: 'laufend', begonnen: '2026-12-16T08:00:00', ibk: {}, tn_1_1: T });
+      const did = m.speichere('dokument', null, { anlage: aid, art: 'frei', titel: 'Rundgang Tabelle', kopf: {}, bloecke: [{ art: 'tabelle', kopf: ['A', 'B', 'C'], zeilen: Array.from({ length: 40 }, (_, i) => [String(i + 1), 'x', 'y']) }], zeit: '2026-12-16T08:00:00', von: 'Ada Admin' });
+      return { pid, did }; }""", aid)
     for w in (1366, 390):
         pg.set_viewport_size({"width": w, "height": 1000 if w > 600 else 844}); n = " @%d" % w
         laden(pg, "#/anlage/%s/technik/gruppen" % aid)
@@ -276,13 +283,14 @@ def zustaende(pg, extra):
                 break
         # Lastenheft 16.12.2026 (1.1): kein Springen – nach unten rollen, Aktion auslösen, Rollposition ± 2 px gleich, offene Abschnitte bleiben offen
         unten = lambda sel: pg.locator(sel).last.evaluate("e => { scrollTo(0, Math.max(0, e.getBoundingClientRect().top + scrollY - innerHeight * 0.6)); }")
-        for dok in doks:
-            laden(pg, dok)
-            if pg.locator(".bsb-tnliste > summary").count():
-                def vor_ring():
-                    pg.locator(".bsb-tnliste > summary").first.evaluate("s => { s.parentElement.open = true; }"); pg.wait_for_timeout(400); unten('.bsb-tnliste [data-a="bsbTnSchieb"][data-d="1"]:not([disabled])')
-                p(springen(pg, vor_ring, lambda: pg.locator('.bsb-tnliste [data-a="bsbTnSchieb"][data-d="1"]:not([disabled])').last.click()), "kein Springen: Ringliste ▼ (Rollposition, offene Liste)" + n)
-                break
+        laden(pg, "#/ibn/%s/anlage" % kz["pid"])
+        if pg.locator('#ia-reiter [data-r="ringe"]').count():
+            pg.click('#ia-reiter [data-r="ringe"]'); pg.wait_for_timeout(500)
+        if da('#ringliste details [data-a="rlVerschiebe"]', "Ringliste (kein Springen)"):
+            def vor_ring():
+                pg.locator("#ringliste details").first.evaluate("d => { d.open = true; }"); pg.wait_for_timeout(400); unten('#ringliste tbody tr:nth-child(21)')
+            # Klick per Skript: Playwright würde das Element vorher selbst in den Blick rollen; gemessen wird, wo Zeile 21 am Bildschirm steht
+            p(springen(pg, vor_ring, lambda: pg.locator('#ringliste [data-a="rlVerschiebe"][data-d="1"][data-i="20"]').evaluate("e => e.click()"), anker="#ringliste tbody tr:nth-child(21)"), "kein Springen: Ringliste ↓ (Lage am Bildschirm, offener Ring)" + n)
         laden(pg, "#/anlage/%s/technik/steuer" % aid)
         if da('#tinhalt [data-a="steuerBearb"]', "Steuergruppen (kein Springen)"):
             def steuer_aendern():
@@ -292,13 +300,11 @@ def zustaende(pg, extra):
         laden(pg, "#/vorgaenge/klaerung/kllayout")
         if da('#haupt input[data-c="klWahl"]:not([checked]):not([disabled])', "Klärungsliste (kein Springen)"):
             p(springen(pg, lambda: unten('#haupt input[data-c="klWahl"]:not([checked]):not([disabled])'), lambda: pg.locator('#haupt input[data-c="klWahl"]:not([checked]):not([disabled])').last.click()), "kein Springen: Klärungsfall – Wahl je Feld" + n)
-        for dok in doks:
-            laden(pg, dok)
-            if pg.locator('#haupt [data-c="dkZelle"]').count() > 3:
-                def zelle_aendern():
-                    z = pg.locator('#haupt [data-c="dkZelle"]').last; z.fill((z.input_value() or "") + "1"); z.dispatch_event("change")
-                p(springen(pg, lambda: unten('#haupt [data-c="dkZelle"]'), zelle_aendern), "kein Springen: Dokumenteditor – Zelle ändern" + n)
-                break
+        laden(pg, "#/dokument/%s" % kz["did"])
+        if da('#haupt [data-c="dkZelle"]', "Dokumenteditor (kein Springen)"):
+            def zelle_aendern():
+                pg.locator('#haupt [data-c="dkZelle"]').nth(90).evaluate("z => { z.value = (z.value || '') + '1'; z.dispatchEvent(new Event('change', { bubbles: true })); }")
+            p(springen(pg, lambda: pg.locator('#haupt [data-c="dkZelle"]').nth(90).evaluate("e => scrollTo(0, Math.max(0, e.getBoundingClientRect().top + scrollY - innerHeight * 0.6))"), zelle_aendern), "kein Springen: Dokumenteditor – Zelle ändern" + n)
         laden(pg, "#/vorgaenge/auftraege")
         if pg.locator("#haupt input[type=search]:visible").count():
             p(zustandswechsel(pg, "#haupt .titelzeile, #haupt .werkzeug", lambda: (pg.locator("#haupt input[type=search]:visible").first.fill("zzz"), pg.wait_for_timeout(300))), "Auftragsliste: Filtern verschiebt keine Schaltfläche in Titel- und Werkzeugzeile" + n)
