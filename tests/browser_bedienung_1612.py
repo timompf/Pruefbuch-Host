@@ -40,7 +40,9 @@ try:
         # Ring 1 im Vorgang umstellen (Position 1 nach unten)
         pg.click('#ia-reiter [data-r="ringe"]'); ruhe(pg)
         if pg.locator('#ringliste details').count():
-            pg.locator('#ringliste details').first.evaluate("d => { d.open = true; }")
+            for _ in range(5):   # ein Abgleich kann die Liste gerade neu zeichnen – öffnen, bis der Abschnitt offen bleibt
+                pg.locator('#ringliste details').first.evaluate("d => { d.open = true; }"); ruhe(pg)
+                if pg.locator('#ringliste [data-a="rlVerschiebe"][data-d="1"]').first.is_visible(): break
             pg.locator('#ringliste [data-a="rlVerschiebe"][data-d="1"]').first.click(); ruhe(pg)
         pg.goto(U.host + "/#/ibn/%s/abschluss" % pid); pg.wait_for_selector('[data-a="ibAbschliessen"]')
         L.pruefe("Anlagenänderung abschließen" in pg.inner_text('[data-a="ibAbschliessen"]'), "1.4: Abschluss der Anlagenänderung ohne Ergebnis und Protokoll")
