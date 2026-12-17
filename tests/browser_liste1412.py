@@ -3,7 +3,7 @@ Aufruf: python tests/browser_liste1412.py [Teile: planeditor|leiste|mail|dokumen
 import sys, os
 from playwright.sync_api import sync_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from ibn_helfer import Lauf, aufbauen, browser, hol, liste, speichere, warte, ok, ibn_starten, expect, HIER, req, reiter, stabil
+from ibn_helfer import ruhe, Lauf, aufbauen, browser, hol, liste, speichere, warte, ok, ibn_starten, expect, HIER, req, reiter, stabil
 from sicherheit_test import PW
 
 L = Lauf("Liste 14.12.")
@@ -29,7 +29,7 @@ try:
             pid = plan_anlegen(pg)
             pg.set_viewport_size({"width": 1280, "height": 800})
             pg.goto(U.host + "/#/plan/" + pid); pg.wait_for_selector("#pl-bild"); warte(pg, "document.querySelector('#pl-bild').complete && document.querySelector('#pl-bild').naturalWidth > 0")
-            pg.evaluate("() => window.scrollTo(0, 400)"); pg.wait_for_timeout(200)
+            pg.evaluate("() => window.scrollTo(0, 400)"); ruhe(pg)
             y0 = pg.evaluate("scrollY"); h0 = pg.evaluate("document.querySelector('#pl-flaeche').getBoundingClientRect().height")
             L.pruefe(abs(y0 - 400) <= 2, "Ausgangslage: Fenster auf 400 gerollt", y0)
             for sel in ("#pl-ungeprueft", "#pl-z-typ", "#pl-adrhinweis"):
@@ -37,7 +37,7 @@ try:
                 z = pg.evaluate("s => { document.querySelector(s).click(); const f = document.querySelector('#pl-flaeche'); return [scrollY, f.getBoundingClientRect().height, !!document.querySelector('#pl-bild').getAttribute('src')]; }", sel)
                 L.pruefe(z[2], "%s: Bild hat sofort ein src" % sel, z)
                 L.pruefe(abs(z[0] - 400) <= 2 and abs(z[1] - h0) <= 2, "%s: sofort nach dem Klick weder Sprung noch eingefallene Planfläche" % sel, [z[0], z[1], h0])
-                pg.wait_for_timeout(500)
+                ruhe(pg)
                 y = pg.evaluate("scrollY"); h = pg.evaluate("document.querySelector('#pl-flaeche').getBoundingClientRect().height")
                 L.pruefe(abs(y - 400) <= 2, "%s: Fenster springt nicht" % sel, y)
                 L.pruefe(abs(h - h0) <= 2, "%s: Höhe der Planfläche bleibt" % sel, [h0, h])
@@ -51,14 +51,14 @@ try:
             pg.evaluate("() => { const i = document.querySelector('#pl-bild'); if (i.src.startsWith('blob:')) URL.revokeObjectURL(i.src); }")
             pg.evaluate("() => document.querySelector('#pl-ungeprueft').click()")
             warte(pg, "document.querySelector('#pl-bild') && document.querySelector('#pl-bild').complete")
-            pg.wait_for_timeout(300)
+            ruhe(pg)
             L.pruefe(pg.evaluate(MH) == "", "Bild mit error: #pl-flaeche ohne min-height", pg.evaluate(MH))
             # b) Planbild-Route antwortet 404 (frisch geladen, nichts zwischengespeichert)
             pg.route("**/api/dateien/**", lambda r: r.fulfill(status=404, content_type="application/json", body='{"fehler": "nicht gefunden"}'))
             pg.goto(U.host + "/#/plan/" + pid); pg.reload(); pg.wait_for_selector("#pl-flaeche")
-            pg.wait_for_timeout(500)
+            ruhe(pg)
             pg.evaluate("() => document.querySelector('#pl-ungeprueft').click()")
-            pg.wait_for_timeout(800)
+            ruhe(pg)
             L.pruefe(pg.evaluate(MH) == "", "Planbild-Route 404: #pl-flaeche hat nach dem Fehler kein min-height", pg.evaluate(MH))
             pg.unroute("**/api/dateien/**")
         if teil("leiste"):
@@ -103,7 +103,7 @@ try:
             FS = "() => { const w = parseFloat(getComputedStyle(document.documentElement).fontSize); return [...document.querySelectorAll('[data-a=dokMail]')].map(b => [parseFloat(getComputedStyle(b).fontSize), w * 1.25]); }"
             F1 = pg.evaluate(FS)
             L.pruefe(all(abs(f - e) < 0.5 for f, e in F1), "Mail-Knopf: Schrift 1,25 x Wurzelschrift (nicht von .b.mini überschrieben)", F1)
-            pg.set_viewport_size({"width": 390, "height": 844}); pg.wait_for_timeout(300)
+            pg.set_viewport_size({"width": 390, "height": 844}); ruhe(pg)
             G2 = M.evaluate_all("L => L.map(b => { const r = b.getBoundingClientRect(); return [r.width, r.height]; })"); F2 = pg.evaluate(FS)
             L.pruefe(all(w >= 36 and h >= 36 for w, h in G2) and all(abs(f - e) < 0.5 for f, e in F2), "Mail-Knopf am Handy (390 x 844): mindestens 36 x 36 px, Schrift 1,25 x Wurzelschrift", [G2, F2])
             pg.set_viewport_size({"width": 1280, "height": 950})
