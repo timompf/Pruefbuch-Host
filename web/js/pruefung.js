@@ -1,6 +1,7 @@
 // BMA Servicebuch – Wartung / Inspektion: Kopfdaten (mit Ab- und Anmeldung der ÜE), offene Mängel, Prüfpunkte, Melderprüfung
 // (Melder-Matrix, Mithören der Schnittstelle, Import geprüfter Melder, Ereignisabgleich), Netzteile, Steuergruppen, Geräte, Abschluss
-import { A, UI, $, $$, esc, de, heute, jetztIso, uid, dialog, frage, felder, lesen, pflicht, toast, sortDe, quartalVon, mehrzahl, komma, zahl, sha256, bereiche, unterschriftFeld } from './kern.js';
+import { A, UI, $, $$, esc, de, heute, jetztIso, uid, dialog, frage, felder, lesen, pflicht, toast, sortDe, quartalVon, mehrzahl, komma, zahl, sha256, bereiche, unterschriftFeld, combobox } from './kern.js';
+import * as PERG from './pruefergebnis.js';
 import { vorgangAuftragSichern } from './vorgangauftrag.js';
 import { S, hol, liste, speichere, loesche } from './speicher.js';
 import * as F from './fach.js';
@@ -263,13 +264,13 @@ function melder(c, p, a) {
   MX.anwenden(c);
 }
 /** einen Melder setzen; quelle: '' (Klick) | 'Schnittstelle' | 'Ereignisspeicher'; bem: Bemerkung (undefined = die vorhandene bleibt, '' = entfernen) */
-export function melderSetzen(pid, key, e, { ts = jetztIso(), quelle = '', bem } = {}) {
+export function melderSetzen(pid, key, e, { ts = jetztIso(), quelle = '', bem, erg = '', sonst = false } = {}) {   // erg: Ergebnistext (Combobox), sonst: freier Text, beim Abschluss zu klären
   const p = hol(pid), [mg, nr] = key.split('/'), feld = 'm_' + mg, alt = { ...(p[feld] || {}) };
   if (!e) delete alt[nr];
   else {
     const vor = p.kette || '', h = sha256(vor + '|' + key + '|' + ts + '|' + e);
     const pos = Object.keys(melderErg(p)).length + 1, b = String(bem === undefined ? alt[nr]?.bem || '' : bem).trim();
-    alt[nr] = { e, ts, pos, h, ...(quelle && { q: quelle }), ...(b && { bem: b }) };
+    alt[nr] = { e, ts, pos, h, ...(quelle && { q: quelle }), ...(b && { bem: b }), ...(erg && { erg: String(erg).slice(0, 80) }), ...(sonst && { sonst: true }) };
     speichere('pruefung', pid, { [feld]: alt, kette: h });
     if (e === 'ok' && !quelle.startsWith('FSE')) { const a = hol(p.anlage), g = F.gruppenVon(a).find(x => String(x.mg) === mg), m = g?.melder?.find(x => String(x.nr) === nr); if ((m?.art || g?.art) === 'FSE') fseKoppeln(pid, false); }
     return;
@@ -295,6 +296,32 @@ export async function melderErgebnis(pid, key, neu, { mitDialog = false } = {}) 
   if (cur === 'mangel' && neu !== 'mangel') { const L = eigeneMaengel(pid, mg, nr); if (L.length) { mangelWeg(L); if (bem === undefined) bem = ''; toast(`Mangel an MG ${mg} / Melder ${nr} zurückgenommen.`); } }   // seine Beschreibung geht mit ihm
   unsicherWeg(pid, key);
   melderSetzen(pid, key, neu, { bem });
+  return true;
+}
+/** Lastenheft 16.12.2026 (2.2, C2): Ergebnis als Text mit Vorschlägen. Kategorie ok → geprüft, mangel → Mangelaufnahme, nicht geprüft → „nicht möglich“,
+ *  entfällt → „nicht prüfpflichtig“; freier Text (sonstiges) → vorläufig „nicht möglich“ mit Kennzeichen sonst, beim Abschluss zu klären */
+export async function melderErgebnisFrei(pid, key) {
+  const p = hol(pid), [mg, nr] = key.split('/'), alt = melderErg(p)[key] || {}, L = F.pruefergebnisse();
+  const r = await dialog(`MG ${mg} / Melder ${nr}: Ergebnis`, `<div class="raster"><label class="feld breit"><span>Ergebnis</span>${combobox('erg', L.map(x => x.t), alt.erg || '', { id: 'me-erg', platz: 'z. B. Verschmutzt' })}</label>
+    ${felder([['bem', 'Bemerkung', 'textlang', { zeilen: 2, max: 500 }]], { bem: alt.bem || '' }, 'me-')}</div><p class="mut klein">Freier Text ist erlaubt; er wird beim Abschluss als Sonderfall abgefragt.</p>`,
+    { okText: 'Übernehmen', beiOk: d => { const x = lesen(d); if (!x.erg) throw new Error('Bitte ein Ergebnis eingeben oder wählen.'); return x; } });
+  if (!r) return false;
+  const k = PERG.kategorie(r.erg, L), e = { ok: 'ok', mangel: 'mangel', 'nicht geprueft': 'pnm', entfaellt: 'np', sonstiges: 'pnm' }[k];
+  if (e === 'mangel' && !await melderErgebnis(pid, key, 'mangel', { mitDialog: true })) return false;
+  const bem = k === 'mangel' ? undefined : [r.erg !== 'i. O.' && k !== 'ok' ? r.erg : '', r.bem].filter(Boolean).join(' – ');
+  if (e !== 'mangel') { unsicherWeg(pid, key); melderSetzen(pid, key, e, { bem, erg: r.erg, sonst: k === 'sonstiges' }); }
+  else { const p2 = hol(pid), f = 'm_' + mg, m = { ...(p2[f] || {}) }; if (m[nr]) { m[nr] = { ...m[nr], erg: String(r.erg).slice(0, 80) }; speichere('pruefung', pid, { [f]: m }); } }
+  return true;
+}
+/** Sonderfälle (freier Ergebnistext) vor dem Abschluss klären: Mangel, Bemerkung oder in Ordnung → false bei Abbruch */
+export async function sonderfaelleKlaeren(pid) {
+  const S_ = Object.entries(melderErg(hol(pid))).filter(([, e]) => e?.sonst); if (!S_.length) return true;
+  const r = await dialog('Sonderfälle klären', `<p>Diese Melder haben ein Ergebnis außerhalb der Vorschlagsliste. Bitte je Melder festlegen, wie es zählt:</p>
+    <table class="liste eng" id="sf-liste"><tbody>${S_.map(([k, e]) => `<tr><td>MG ${esc(k.replace('/', ' / Melder '))}</td><td>${esc(e.erg || e.bem || '')}</td><td><select data-sf="${esc(k)}" aria-label="Sonderfall MG ${esc(k)}">
+      <option value="bem">Bemerkung (nicht geprüft)</option><option value="mangel">Mangel</option><option value="ok">in Ordnung</option></select></td></tr>`).join('')}</tbody></table>`,
+    { okText: 'Übernehmen', beiOk: d => Object.fromEntries($$('[data-sf]', d).map(s => [s.dataset.sf, s.value])) });
+  if (!r) return false;
+  for (const [k, v] of Object.entries(r)) { const e = melderErg(hol(pid))[k] || {}; melderSetzen(pid, k, v === 'mangel' ? 'mangel' : v === 'ok' ? 'ok' : 'pnm', { bem: e.bem || e.erg || '', erg: e.erg || '', ts: e.ts || jetztIso() }); }
   return true;
 }
 /** Bemerkung zu einem eingetragenen Ergebnis; beim Mangel ist das die Mangelaufnahme (Beschreibung, Art, Foto) */
@@ -514,6 +541,7 @@ A.prAbbrechen = async () => {
   location.hash = F.echterAuftrag(p) ? `#/auftrag/${p.auftrag}/phase-${p.id}` : `#/anlage/${p.anlage}/pruefungen`;   // im Auftrag bleiben
 };
 A.prAbschliessen = async () => {
+  if (hol(PID)?.zustand && !await sonderfaelleKlaeren(PID)) return;   // 16.12.2026 (2.2): freie Ergebnistexte zuerst klären (danach den neuen Stand lesen)
   const p = hol(PID), a = hol(p.anlage), l = luecken(p, a);
   if (!p.zustand) { toast('Bitte zuerst den Anlagenzustand wählen.', 'fehler'); return; }
   if (revSigFehlt(p)) { toast('Die Revision braucht eine neue Unterschrift des Technikers (unten bei „Unterschriften“).', 'fehler'); return; }
