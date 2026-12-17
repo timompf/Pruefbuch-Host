@@ -295,7 +295,19 @@ export function sha256(text) {
 export function unterschriftFeld(canvas) {
   // seit 1.7.0: nur Strichdaten (relativ 0…1), kein Bild – die Anzeige ist ein SVG-Pfad (signatur.js)
   const ctx = canvas.getContext('2d'); let an = false, S = [];
-  const pos = e => { const r = canvas.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; };
+  // Lastenheft 16.12.2026 (2.6): am Handy hochkant das Unterschriftsfeld quer – Vollbild mit Querformat-Sperre, sonst der Dialog um 90° gedreht;
+  // die Striche werden in Feldkoordinaten zurückgerechnet (drehePunkt in signatur.js), gespeichert wird immer „von links nach rechts“
+  const dlg = canvas.closest('dialog'), mq = matchMedia('(max-width: 700px) and (orientation: portrait)');
+  let gedreht = false;
+  const lage = () => { if (an) return; gedreht = !!dlg && mq.matches && !dlg.classList.contains('sig-gesperrt'); dlg?.classList.toggle('sig-gedreht', gedreht); };
+  if (dlg && matchMedia('(max-width: 700px)').matches) {
+    dlg.classList.add('sig-quer'); canvas.insertAdjacentHTML('beforebegin', '<p class="sig-hinweis klein mut">Handy quer halten – oder hier quer unterschreiben.</p>');
+    (async () => { try { await dlg.requestFullscreen?.(); await screen.orientation.lock('landscape'); dlg.classList.add('sig-gesperrt'); } catch (e) { /* nicht möglich: gedrehte Darstellung */ } lage(); })();
+    mq.addEventListener?.('change', lage);
+    dlg.addEventListener('close', () => { mq.removeEventListener?.('change', lage); try { screen.orientation.unlock?.(); } catch (e) { /* */ } if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {}); });
+    lage();
+  }
+  const pos = e => { const r = canvas.getBoundingClientRect(), p = [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; return gedreht ? [p[1], 1 - p[0]] : p; };
   const px = ([x, y]) => [x * canvas.width, y * canvas.height];
   ctx.lineWidth = 2.2; ctx.lineCap = 'round'; ctx.strokeStyle = '#111';
   canvas.addEventListener('pointerdown', e => { an = true; canvas.setPointerCapture(e.pointerId); const p = pos(e); S.push([p]); ctx.beginPath(); ctx.moveTo(...px(p)); });
