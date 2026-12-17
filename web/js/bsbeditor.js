@@ -13,7 +13,7 @@ import { entwurfMitBestand, entwurfAusAnlage, holeInUmbau } from './entwurf.js';
 /** Teilnehmer aus einem Import je Ring in die IBN schreiben (Feldnamen über BS.tnFelder – bei Kollision mit Zusatz _2, _3; P1.11: vorhandene Ringe
  *  behalten ihr Feld). Danach Verweise Netzteil → Modul anpassen, die sich nicht mehr auflösen (genau ein Modul gleicher Adresse in derselben Zentrale). */
 export function teilnehmerSpeichern(pid, T) {
-  const p = hol(pid), neu = BS.ringeZuFeldern(T || [], teilnehmerVon(p));
+  const p = hol(pid), neu = BS.ringeZuFeldern(T || [], teilnehmerVon(p), hol(p?.anlage)?.teilnehmer || []);   // K3.3: Ringnamen wie an der Anlage
   const vorh = {}; for (const f of Object.keys(neu)) if (Array.isArray(p[f])) vorh[f] = p[f];
   const { schreiben, behalten } = BS.ringeAbgleichen(vorh, neu, new Set(Object.keys(p.tnHand || {}).filter(f => p.tnHand[f])));
   if (Object.keys(schreiben).length) { speichere('pruefung', pid, schreiben); modulVerweiseAnpassen(pid); }

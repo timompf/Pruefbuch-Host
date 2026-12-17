@@ -73,6 +73,10 @@ t(inh('bedienung-import-hekatron').includes('„Hekatron-Meldergruppenexport: Sp
 for (const [id, wort] of [['bedienung-import-hekatron', 'Die Datei sieht nach Hekatron aus'], ['bedienung-import-hertek', 'Die Datei sieht nach Hertek aus'], ['bedienung-import-esser', 'Die Datei sieht nach Esser aus']])
   t(new RegExp(`\\*\\*Meldung:\\*\\* „${wort}`).test(inh(id)), `${id}: Meldung „${wort} …“ zitiert`);
 t(/Anleitung: Wiki › Anlagendaten importieren/.test(inh('bedienung-import')), 'Überblick erklärt den Verweis in der Meldung');
+// K3.2: Überblick erklärt das Anleitungsfenster; Tabellen-Artikel hat Quellen
+t(/## Die Anleitung im Import-Dialog/.test(inh('bedienung-import')) && /„\? Anleitung“/.test(inh('bedienung-import')) && /Escape|Schließen/.test(inh('bedienung-import')), 'K3.2: Überblick erklärt „? Anleitung“ (Fenster über dem Dialog, Schließen)');
+t(/Hertek[^\n]*Tabulator|Tabulator[^\n]*Hertek/.test(inh('bedienung-import')), 'K3.2: Überblick nennt die Hertek-Liste mit Tabulator');
+t((nach.get('bedienung-import-tabellen')?.quellen || []).length >= 1, 'K3.2: Tabellen-Artikel hat Quellen', nach.get('bedienung-import-tabellen')?.quellen);
 t(/\.mdb/.test(inh('bedienung-import').split('## Ereignisspeicher')[1]?.split('## Kundenliste')[0] || ''), 'Überblick › Ereignisspeicher: .mdb gehört in den Melder-Import');
 
 // Meldungen des Programms stehen wörtlich im Code (Format im Artikel: **Meldung:** „…“ – **Abhilfe:** …)

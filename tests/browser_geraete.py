@@ -125,6 +125,16 @@ try:
             L.pruefe(len(neu) == 1 and neu[0]["kat"] == "sonstige" and neu[0]["hersteller"] == "Esser" and neu[0]["alsSteuer"] is False, "Anlagentechnik: neues Gerät gespeichert (Kategorie „Sonstige“)", neu)
             pg.goto(U.host + "/#/anlage/a1/technik/netz"); pg.wait_for_selector('[data-a="netzNeu"]')
             L.pruefe("BNW562" in pg.inner_text("#haupt"), "Anlagentechnik › Netzteile zeigt den Typ")
+            # K3.3: Netzteil-Dialog – Typ suchen wie im Geräte-Dialog (ohne Hersteller), Suchtext wird nicht gespeichert
+            pg.click('[data-a="netzNeu"]'); pg.wait_for_selector("dialog[open] #f-typsuche")
+            pg.fill("dialog[open] #f-ort", "UV K33"); pg.fill("dialog[open] #f-typsuche", "DCU 24")
+            warte(pg, "[...document.querySelectorAll('dialog[open] #f-typ option')].some(o => o.value && o.textContent.includes('DCU'))")
+            ops = pg.locator("dialog[open] #f-typ option").evaluate_all("L => L.filter(o => o.value && !o.value.startsWith('\\u0001')).map(o => o.textContent)")
+            L.pruefe(ops and all("DCU" in o for o in ops), "K3.3: Netzteil – Typsuche filtert die Typliste ohne Hersteller", ops)
+            v = pg.locator("dialog[open] #f-typ option").evaluate_all("L => L.filter(o => o.value).map(o => o.value)")[0]
+            pg.select_option("dialog[open] #f-typ", v); ok(pg); warte(pg, "!document.querySelector('dialog[open]')")
+            nt = [x for x in hol(pg, "a1")["netz"] if x.get("ort") == "UV K33"]
+            L.pruefe(len(nt) == 1 and nt[0].get("typ") == v and "typsuche" not in nt[0], "K3.3: Netzteil mit gesuchtem Typ gespeichert, Suchtext nicht", nt)
         if teil("weitergabe"):
             knoten = lambda d: sorted(k["id"] for k in d["bild"]["knoten"] if not k.get("ring") and k.get("rolle") not in ("zentrale", "versorgung"))
             pg.goto(U.host + "/#/anlage/a2"); pg.wait_for_selector("h1")
