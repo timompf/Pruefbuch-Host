@@ -34,4 +34,13 @@ t(D.neuerStand({ id: 'd1', vonHand: true, bloecke: [] }).vonHand === true && D.n
   t(JSON.stringify(n.bild.knoten[0].pos) === '{"blatt":0,"x":300,"y":450}' && n.bild.knoten[0] !== q.bild.knoten[0], 'neuer Stand kopiert knoten[].pos'); }
 { const q = { id: 'd2', art: 'blockschaltbild', bild: { knoten: [{ id: 'FSD' }, { id: 'UE', pos: { blatt: 0, x: 1, y: 1 } }], kanten: [], ringe: [] }, bloecke: [], bpos_FSD: { blatt: 0, x: 300, y: 450 }, bpos_UE: null }, n = D.neuerStand(q);   // K2.2
   t(JSON.stringify(n.bpos_FSD) === '{"blatt":0,"x":300,"y":450}' && n.bpos_UE === null && n.bpos_FSD !== q.bpos_FSD, 'K2.2: neuer Stand kopiert die Positionsfelder bpos_*', n); }
+// Lastenheft 16.12.2026 (2.6, 1): zwei Geräte legen offline je ein IBN-Protokoll zur selben IBN an → das spätere wird R02 derselben Reihe
+{ const A = { id: 'dA', art: 'ibnprotokoll', pruefung: 'p1', rev: 1, zeit: '2026-12-17 10:00:00', siegel: { h: 'a' }, us_errichter: { h: 'x' } };
+  const B = { id: 'dB', art: 'ibnprotokoll', pruefung: 'p1', rev: 1, zeit: '2026-12-17 11:00:00' };
+  const z = D.zweiteFassung(A, B);
+  t(z && z.haupt.id === 'dB' && z.frueher.id === 'dA' && z.felder.rev === 2 && z.felder.reihe === 'dA' && z.felder.vorgaenger === 'dA', 'das spätere wird R02 der Reihe des früheren', z);
+  t(z.frueher.us_errichter.h === 'x' && !('us_errichter' in z.felder), 'das frühere behält seine Unterschriften, das spätere übernimmt keine');
+  t(JSON.stringify(D.zweiteFassung(B, A)) === JSON.stringify(z), 'Reihenfolge der Argumente egal');
+  t(D.zweiteFassung(A, { ...B, pruefung: 'p2' }) === null && D.zweiteFassung(A, { ...B, art: 'mgverz' }) === null && D.zweiteFassung(A, { ...B, reihe: 'dA', rev: 2 }) === null, 'nur gleiche Art und IBN, nur unabhängig angelegte');
+  t(D.zweiteFassung(A, A) === null, 'dasselbe Dokument: nichts'); }
 console.log(`Dokumentstände: ${ok} bestanden, ${nok} fehlgeschlagen`); if (nok) process.exit(1);

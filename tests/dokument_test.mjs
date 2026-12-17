@@ -72,4 +72,14 @@ t(bl.findIndex(b => b.art === 'text') > 0, 'Reihenfolge der Vorlage');
   t(feld(mit).includes('<image') && feld(mit).includes(logo) && !feld(mit).includes('Errichter GmbH'), 'Blatt: Logo ersetzt den Firmennamen im Schriftfeld', feld(mit));
   t(feld(ohne).includes('Errichter GmbH') && !feld(ohne).includes('<image'), 'Blatt ohne Logo: Firmenname bleibt');
   t(feld(boese).includes('Errichter GmbH') && !feld(boese).includes('<image'), 'Blatt: nur Bilddaten als Logo (keine anderen Adressen)'); }
+// Lastenheft 16.12.2026 (2.5, D3/D4): Zeilen sortieren und verschieben (Leerzeilen trennen Abschnitte und bleiben stehen)
+{ const Z = [['10', 'Halle'], ['9', 'Büro'], ['2', 'Flur'], ['', ''], ['30', 'Lager'], ['4', 'Keller']];
+  const s1 = D.zeilenSortieren(Z, 0, 1);
+  t(s1.map(z => z[0]).join() === '2,9,10,,4,30', 'Zahlen numerisch („10“ nach „9“), je Abschnitt, Leerzeile bleibt', s1);
+  t(D.zeilenSortieren(Z, 0, -1).map(z => z[0]).join() === '10,9,2,,30,4', 'absteigend');
+  t(D.zeilenSortieren(Z, 1, 1).map(z => z[1]).join() === 'Büro,Flur,Halle,,Keller,Lager', 'Text mit deutscher Sortierung');
+  t(D.zeilenSortieren(s1, 0, 0, Z) === Z || JSON.stringify(D.zeilenSortieren(s1, 0, 0, Z)) === JSON.stringify(Z), 'Richtung 0: ursprüngliche Reihenfolge');
+  t(Z[0][0] === '10', 'Eingabe bleibt unverändert');
+  t(D.zeileVerschieben(Z, 2, 0).map(z => z[0]).join() === '2,10,9,,30,4' && D.zeileVerschieben(Z, 0, 2).map(z => z[0]).join() === '9,2,10,,30,4', 'Zeile verschieben (3 → 1 und zurück)');
+  t(D.zeileVerschieben(Z, 9, 0) === Z || D.zeileVerschieben(Z, 9, 0).length === 6, 'ungültig: unverändert'); }
 console.log(`Dokument: ${ok} bestanden, ${nok} fehlgeschlagen`); process.exit(nok ? 1 : 0);

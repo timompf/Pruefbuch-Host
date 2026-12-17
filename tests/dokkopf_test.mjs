@@ -1,0 +1,21 @@
+// Lastenheft 16.12.2026 (2.4, D2): Stammdaten im Dokument – Felder des Kopfs, Änderung nur hier oder in den Stammdaten. Aufruf: node tests/dokkopf_test.mjs
+import path from 'path'; import { fileURLToPath, pathToFileURL } from 'url';
+const BASIS = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+const K = await import(pathToFileURL(BASIS + '/web/js/dokkopf.js').href);
+let ok = 0, nok = 0; const t = (b, n, x) => { if (b) ok++; else { nok++; console.log('FEHLER', n, x === undefined ? '' : JSON.stringify(x)); } };
+const kopf = { kunde: 'Musterbau GmbH', kundeAdresse: 'Hauptstr. 1, 30159 Hannover', objekt: 'Halle', objektAdresse: '', kundenNr: '1001', auftragsNr: '' };
+const F = K.kopfFelder(kopf);
+t(F.map(f => f.feld).join() === 'kunde,kundeAdresse,objekt,kundenNr', 'nur Felder, die im Dokument vorkommen (leere nicht)', F);
+t(F.find(f => f.feld === 'kunde').ziel === 'kunde' && F.find(f => f.feld === 'objekt').ziel === 'objekt' && F.find(f => f.feld === 'kundeAdresse').ziel === 'dokument', 'Ziel je Feld (Anschrift nur im Dokument)', F);
+t(K.kopfFelder(kopf, { alle: true }).length === 6, 'alle: auch leere Felder');
+let r = K.kopfAenderung(kopf, { kunde: 'Musterbau AG' }, { kunde: 'hier' });
+t(r.kopf.kunde === 'Musterbau AG' && JSON.stringify(r.stamm) === '{}' && kopf.kunde === 'Musterbau GmbH', '„hier“ ändert nur den Kopf (ohne die Vorlage zu verändern)', r);
+r = K.kopfAenderung(kopf, { kunde: 'Musterbau AG', kundenNr: '2002', objekt: 'Halle 2' }, { kunde: 'stamm', kundenNr: 'stamm', objekt: 'hier' });
+t(JSON.stringify(r.stamm) === '{"kunde":{"name":"Musterbau AG","nr":"2002"}}' && r.kopf.objekt === 'Halle 2', '„stamm“ auf Kunde → stamm.kunde', r);
+r = K.kopfAenderung(kopf, { kundeAdresse: 'Neu 2' }, { kundeAdresse: 'stamm' });
+t(JSON.stringify(r.stamm) === '{}' && r.kopf.kundeAdresse === 'Neu 2', 'Anschrift geht nie in die Stammdaten');
+r = K.kopfAenderung(kopf, { kunde: 'Musterbau GmbH' }, { kunde: 'stamm' });
+t(JSON.stringify(r.stamm) === '{}', 'unveränderter Wert: nichts in die Stammdaten');
+t(JSON.stringify(K.merker('kunde', ' X ', '2026-12-17 10:00:00', 'Ada')) === '{"feld":"kunde","wert":"X","ts":"2026-12-17 10:00:00","von":"Ada"}', 'Merker kv_<id>');
+t(K.gemerkt({ kv_a: { feld: 'kunde', wert: 'A', ts: '1' }, kv_b: { feld: 'kunde', wert: 'B', ts: '2' }, kv_c: { feld: 'objekt', wert: 'O', ts: '3' }, kv_d: { feld: 'kunde', wert: 'A', ts: '4' } }, 'kunde').join() === 'A,B', 'gemerkte Werte je Feld, neueste zuerst, ohne Doppel');
+console.log(`Dokumentkopf: ${ok} bestanden, ${nok} fehlgeschlagen`); if (nok) process.exit(1);
