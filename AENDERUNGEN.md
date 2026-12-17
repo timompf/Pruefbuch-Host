@@ -5,6 +5,13 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Import und Wiki – Nachträge (Paket K3, Branch `fix/import-nachtrag`)
+- **Tabulator-Dateien:** Zeilen vor der Kopfzeile (Titel, Exportdatum) bleiben unverändert; die Vorschau nennt das Format „… (Tabulator)“ (`web/js/importe.js`).
+- **Nicht erkannte Datei:** Ein einzelnes allgemeines Wort wie „Knoten“ oder „Integral“ reicht nicht mehr, um einen Hersteller zu nennen – erst zusammen mit einem Fachbegriff des Exports (z. B. „Loop“, „Teilnehmer“, „Integral Analysis“). Sonst erscheint der allgemeine Hinweis.
+- **Anleitungsfenster:** Ein Verweis auf einen Artikel, den es in diesem Wiki nicht gibt, zeigt einen Hinweis; Fenster und Import-Dialog bleiben offen (`web/js/wiki.js`). Der Überblick „Anlagendaten importieren“ erklärt das Fenster; der Artikel „Tabellen und Word-Verzeichnisse“ hat Quellen (`web/wiki.json`).
+- **Ringnamen:** Zwei Zentralen, deren Namen sich nur durch Sonderzeichen unterscheiden („1-A“/„1A“), heißen in der Inbetriebnahme so wie in der Anlagentechnik (`web/js/blockschaltbild.js`, `web/js/bsbeditor.js`).
+- **Netzteil-Dialog:** „Typ suchen“ wie im Geräte-Dialog – die Typliste folgt dem Suchtext, auch ohne Hersteller (`web/js/anlage.js`, `web/js/ibnanlage.js`).
+
 ### Abgleich je Eintrag (Paket K2, Branch `fix/abgleich-je-eintrag`)
 - **Netzteile je Eintrag:** Ändern zwei Geräte verschiedene Netzteile derselben Anlage, bleiben beide Änderungen erhalten; nur beim selben Netzteil entsteht ein Konflikt (`lib/listen.py`, `web/js/speicher.js`).
 - **Konflikte bei Steuergruppen und Netzteilen:** Die Konfliktzeile enthält nur die eine abweichende Steuergruppe bzw. das eine Netzteil; „Verworfenen übernehmen“ setzt nur sie ein, statt die ganze Liste zu ersetzen (`server.py`, `web/js/abschluss.js`). Ältere Konfliktzeilen funktionieren wie bisher.
