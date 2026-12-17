@@ -5,6 +5,9 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Aufgeräumt (nur Repository, Branch `docs/aufraeumen`)
+- Erledigte Entwürfe und Pläne vom 05.–14.12.2026 aus `docs/superpowers/` entfernt (im Git-Verlauf erhalten); behalten: Entwurf und Plan vom 15.12. (Lager noch offen), Lastenheft Lagerverwaltung, Katalog-Streichliste. `docs/TODO.md` gekürzt (ältere erledigte Einträge stehen hier in `AENDERUNGEN.md`). Am Programm ändert sich nichts.
+
 ### Blockschaltbild: Geräte frei verschieben (Paket P5, Branch `feature/blockschaltbild-frei`)
 - **Ziehen:** Geräte im Blockschaltbild-Editor lassen sich mit der Maus an eine feste Stelle ziehen (ein Schatten zeigt den Rasterpunkt); am Handy und Tablet nach 0,4 s langem Druck (`web/js/bsbeditor.js`, `web/js/blockschaltbild.js`, `web/app.css`). Ziehen auf freier Fläche verschiebt weiter den Ausschnitt.
 - **Tastatur:** Pfeil ±15, Umschalt+Pfeil ±75, Pos1 = wieder automatisch, Enter/Leertaste = Menü (`web/js/bsbeditor.js`; Hilfe in `web/js/bedienung.js`, `web/wiki.json`, `LIES MICH.txt`).
