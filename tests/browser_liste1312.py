@@ -149,10 +149,10 @@ try:
             pg.locator("dialog[open] [data-zu]").first.click(); pg.wait_for_selector("dialog[open]", state="detached")
             pg.goto(U.host + "/#/anlage/a1/technik/matrix"); pg.wait_for_selector("#at-matrix .mz")
             L.pruefe(pg.locator('.unterreiter a.aktiv').inner_text().strip() == "Meldegruppen und Melder", "alte Adresse …/technik/matrix zeigt die gemeinsame Ansicht")
-            pg.goto(U.host + "/#/anlage/a1/matrix"); pg.wait_for_selector("#tinhalt table.matrix")
+            pg.goto(U.host + "/#/anlage/a1/matrix"); pg.wait_for_selector("#tinhalt #sm-ansicht")   # 16.12.2026 (3.3): neue Steuermatrix
             L.pruefe(pg.locator('.unterreiter a.aktiv').inner_text().strip() == "Steuermatrix" and pg.locator('.seitenmenue a.aktiv').inner_text().strip() == "Anlagentechnik", "alte Adresse …/matrix zeigt die Steuermatrix unter Anlagentechnik")
-            pg.locator('#tinhalt table.matrix button.mz').first.click(); ruhe(pg)
-            L.pruefe(hol(pg, "a1").get("matrix", {}).get("s1") == [1], "Steuermatrix bleibt bedienbar", hol(pg, "a1").get("matrix"))
+            pg.click('[data-a="smNeu"]'); d = pg.locator("dialog[open]"); d.locator("[data-sm-st]").first.check(); d.locator('[data-a="smMgPlus"]').click(); d.locator(".sm-mg").last.fill("1"); ok(pg); ruhe(pg)
+            L.pruefe(any(k.startswith("sm_") and v and v.get("mg") == [1] for k, v in hol(pg, "a1").items()), "Steuermatrix bleibt bedienbar (Zuordnung sm_*)")
         if teil("planpopup"):
             # A3 – „Auf Plan zeigen“ öffnet den Plan als Popup; die Ansicht dahinter bleibt
             PL = plan_anlegen(pg); mk = marker(pg, PL, ref="2/4", typ="T", x=0.6, y=0.3); marker(pg, PL, ref="1/1", typ="ORM", x=0.2, y=0.2)
