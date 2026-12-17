@@ -77,3 +77,8 @@ export function reihenfolgeAbgleich(klickfolge, ereignisse, bestaetigt = {}) {
 }
 /** Zusammenfassung für die Prüfung */
 export const reihenfolgeZahlen = Z => (Z || []).reduce((z, x) => (z[x.stand]++, z), { bestaetigt: 0, abweichend: 0, offen: 0 });
+/** Klickfolge aus den Melderergebnissen { 'mg/nr': { e, pos, ts } } (nur gesetzte), nach pos und Zeit */
+export const klickfolge = E => Object.entries(E || {}).filter(([, e]) => e && e.e).sort(([, a], [, b]) => (+a.pos || 0) - (+b.pos || 0) || String(a.ts || '').localeCompare(String(b.ts || '')))
+  .map(([k]) => { const [mg, nr] = k.split('/').map(Number); return { mg, nr }; });
+/** Bestätigungen aus den Feldern rb_<mg>_<nr> einer Prüfung → { 'mg/nr': {…} } */
+export const bestaetigungen = p => Object.fromEntries(Object.entries(p || {}).filter(([k, v]) => /^rb_\d+_\d+$/.test(k) && v && !v.weg).map(([k, v]) => [k.slice(3).replace('_', '/'), v]));

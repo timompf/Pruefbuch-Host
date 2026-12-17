@@ -45,4 +45,7 @@ const t0 = Date.now(); r = R.reihenfolgeAbgleichen(A, S); t(r.muster === 'lokal'
   t(JSON.stringify(R.reihenfolgeZahlen(H)) === '{"bestaetigt":2,"abweichend":0,"offen":1}' && JSON.stringify(R.reihenfolgeZahlen(Z)) === '{"bestaetigt":1,"abweichend":2,"offen":0}', 'Zusammenfassung: bestätigt, abweichend, offen');
   const M = R.reihenfolgeAbgleich(K, EV, { '1/1': { quelle: 'hand' } });
   t(M.find(x => x.mg === 1 && x.nr === 1).stand === 'bestaetigt', 'Bestätigung von Hand gilt vor der Abweichung'); }
+{ const E = { '1/2': { e: 'ok', pos: 2, ts: 'b' }, '1/1': { e: 'ok', pos: 1, ts: 'a' }, '2/1': { e: 'mangel', pos: 7, ts: 'c' }, '3/1': { e: '', pos: 3 } };
+  t(R.klickfolge(E).map(x => `${x.mg}/${x.nr}`).join() === '1/1,1/2,2/1', 'Klickfolge aus pos (ohne zurückgesetzte Melder)', R.klickfolge(E));
+  t(JSON.stringify(R.bestaetigungen({ rb_1_2: { ts: 't', von: 'Ada', quelle: 'hand' }, rb_3_4: null, x: 1 })) === '{"1/2":{"ts":"t","von":"Ada","quelle":"hand"}}', 'Bestätigungen aus den Feldern rb_<mg>_<nr>'); }
 console.log(`Reihenfolge: ${ok} bestanden, ${nok} fehlgeschlagen`); process.exit(nok ? 1 : 0);
