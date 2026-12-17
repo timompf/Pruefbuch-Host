@@ -26,6 +26,23 @@ export function signaturBinden(striche, dok, ts, geraet) {
   return { striche: s, ts, geraet, h: sha256(stabil(s) + '|' + dok + '|' + ts + '|' + geraet) };
 }
 export const signaturPruefen = (sig, dok) => !!sig?.striche && sig.h === sha256(stabil(runden(sig.striche)) + '|' + dok + '|' + sig.ts + '|' + sig.geraet);
+// ---------------------------------------------------------------- Lastenheft 16.12.2026 (2.6, E): Siegel und zweistufige Unterschrift
+/** Inhalt eines Dokuments, den das Siegel schützt (Titel, Kopf, Blöcke) */
+export const dokInhalt = d => ({ titel: d?.titel ?? '', kopf: d?.kopf ?? null, bloecke: d?.bloecke ?? [] });
+/** Siegel: Hash des Inhalts, wer, wann. Danach unterschreiben alle Rollen dieses Siegel (auch offline auf verschiedenen Geräten) */
+export const siegeln = (inhalt, von, ts) => ({ h: dokHash(inhalt), ts, von });
+/** Unterschrift gilt, wenn sie an das Siegel gebunden ist und der Inhalt noch zum Siegel passt */
+export const unterschriftGueltig = (us, siegel, inhalt) => !!(us && siegel?.h) && signaturPruefen(us, siegel.h) && dokHash(inhalt) === siegel.h;
+/** Stand: entwurf (ohne Siegel) · versiegelt (keine Unterschrift) · teilweise · vollstaendig (alle Rollen) · ungueltig (Inhalt oder eine Unterschrift passt nicht) */
+export function dokStand(d) {
+  if (!d?.siegel?.h) return 'entwurf';
+  const inhalt = dokInhalt(d); if (dokHash(inhalt) !== d.siegel.h) return 'ungueltig';
+  const U = Object.entries(d).filter(([k, v]) => k.startsWith('us_') && v && !v.weg);
+  if (U.some(([, v]) => !unterschriftGueltig(v, d.siegel, inhalt))) return 'ungueltig';
+  if (!U.length) return 'versiegelt';
+  const R = Array.isArray(d.rollen) ? d.rollen : [];
+  return R.every(r => d['us_' + r] && !d['us_' + r].weg) ? 'vollstaendig' : 'teilweise';
+}
 export function signaturSvg(striche, breite = 300, hoehe = 100) {
   const d = (striche || []).filter(s => s.length).map(s => 'M' + s.map(([x, y]) => `${Math.round(x * breite * 10) / 10} ${Math.round(y * hoehe * 10) / 10}`).join(' L')).join(' ');
   return `<svg xmlns="http://www.w3.org/2000/svg" class="sigsvg" viewBox="0 0 ${breite} ${hoehe}" width="${breite}" height="${hoehe}"><path d="${d}" fill="none" stroke="#111" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
