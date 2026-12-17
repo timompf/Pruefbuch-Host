@@ -79,7 +79,7 @@ export function datacenterLesen(zeilen) {
         if (g(r, 'bmzmodul')) st.anschluss = { modul: g(r, 'bmzmodul'), pos: g(r, 'modulposition'), anschluss: g(r, 'anschluß') };
         if (g(r, 'ring') && zahl(g(r, 'ringposition')) !== null) { st.ring = g(r, 'ring'); st.pos = zahl(g(r, 'ringposition')); }
         P.steuerungen.push(st);
-        tn(r, /sirene|blitz|signal/i.test(bmz + ' ' + text) ? 'signalgeber' : 'steuerung', { nr: zahl(nr) ?? nr });
+        tn(r, /sirene|blitz|signal/i.test(bmz + ' ' + text) ? 'signalgeber' : 'steuerung', { nr: zahl(nr) ?? nr, ...(bmz ? { subtyp: bmz } : {}) });   // 4.5: Subtyp für die ÜE-Erkennung
         break;
       }
       case 'modul': { const v = text.replace(/^#\s*/, ''); tn(r, 'modul', v ? { verknuepft: v } : {}); break; }

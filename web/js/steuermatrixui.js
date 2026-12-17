@@ -18,12 +18,19 @@ export function zuordnungenVon(a, p = null) {
 }
 /** Übernahme beim Abschluss des Vorgangs: el_sm_<id> → sm_<id> (null löscht) */
 export function smUebernahme(p) {
-  const out = {}; for (const [k, v] of Object.entries(p || {})) if (k.startsWith('el_sm_')) { const { entwurf, ...z } = v || {}; out['sm_' + k.slice(6)] = v && !v.weg ? z : null; } return out;
+  const out = {}; for (const [k, v] of Object.entries(p || {})) {
+    if (k.startsWith('el_sm_')) { const { entwurf, ...z } = v || {}; out['sm_' + k.slice(6)] = v && !v.weg ? z : null; }
+    else if (k.startsWith('el_aus_') && v) out[k.slice(3)] = v.weg ? null : v;   // 4.5: importierte Auslöser aus dem Entwurf
+  } return out;
 }
 const sichern = (id, z) => { const f = { [(K.pid ? 'el_sm_' : 'sm_') + id]: z }; speichere(K.pid ? 'pruefung' : 'anlage', K.pid || K.aid, f); };
 const mgDerAnlage = a => new Set(F.gruppenVon(a).map(g => g.mg));
-/** importierte Auslöser an der Anlage: aus_<art>_<nr> = { nr, text } */
-const importierte = (a, art) => Object.entries(a || {}).filter(([k, v]) => k.startsWith(`aus_${art}_`) && v && !v.weg).map(([k, v]) => ({ id: k, nr: v.nr ?? k.split('_').pop(), text: v.text || '' }));
+/** importierte Auslöser an der Anlage: aus_<art>_<nr> = { nr, text }; im Vorgang überlagert vom Entwurf el_aus_<art>_<nr> (4.5) */
+const importierte = (a, art, p = null) => {
+  const M = new Map(Object.entries(a || {}).filter(([k]) => k.startsWith(`aus_${art}_`)));
+  for (const [k, v] of Object.entries(p || {})) if (k.startsWith(`el_aus_${art}_`)) M.set(k.slice(3), v);
+  return [...M].filter(([, v]) => v && !v.weg).map(([k, v]) => ({ id: k, nr: v.nr ?? k.split('_').pop(), text: v.text || '' }));
+};
 
 /** Ansicht (Liste | Matrix) mit Simulation; o = { aid, pid?, ed, steuer } */
 export function smAnsicht(el, o) {
@@ -87,15 +94,15 @@ async function zuordnungDialog(z = null, vor = {}) {
         bedingung: art === 'mg' ? ($('input[name="sm-bed"]:checked', d)?.value || 'jeder') : 'jeder' };
       const v = n($('#sm-verz', d).value), bem = $('#sm-bem', d).value.trim(); if (v) y.verz = Math.min(3600, v); if (bem) y.bem = bem;
       const f = SM.zuordnungFehler(y); if (f) throw new Error(f); return y;
-    } }, d => { artZeigen(d); mgPruefen(d); });
+    } }, d => { d._refs = x.refs || []; artZeigen(d); mgPruefen(d); });
   if (!r) return;
   sichern(z?.id && !z.alt ? z.id : uid(), r); UI.neuZeichnen();
 }
 function artZeigen(d) {
   const art = $('#sm-art', d).value, a = hol(K.aid);
   $$('[data-fuer]', d).forEach(x => { x.hidden = (x.dataset.fuer === 'mg') !== (art === 'mg'); });
-  const I = importierte(a, art), z = $('#sm-import', d);
-  if (z) z.innerHTML = I.length ? `<span class="mut">Aus dem Import:</span> ${I.map(x => `<label class="check"><input type="checkbox" data-sm-ref="${esc(x.id)}"> ${esc(x.nr)} ${esc(x.text)}</label>`).join(' ')}` : '';
+  const I = importierte(a, art, K.pid ? hol(K.pid) : null), z = $('#sm-import', d), an = new Set([...$$('[data-sm-ref]:checked', d).map(c => c.dataset.smRef), ...(d._refs || [])]);
+  if (z) z.innerHTML = I.length ? `<span class="mut">Aus dem Import:</span> ${I.map(x => `<label class="check"><input type="checkbox" data-sm-ref="${esc(x.id)}" ${an.has(x.id) ? 'checked' : ''}> ${esc(x.nr)} ${esc(x.text)}</label>`).join(' ')}` : '';
 }
 function mgPruefen(d) { const G = mgDerAnlage(hol(K.aid)); $$('.sm-mg, .sm-von, .sm-bis', d).forEach(i => { const v = parseInt(i.value, 10); i.classList.toggle('unbekannt', Number.isFinite(v) && !G.has(v)); i.title = i.classList.contains('unbekannt') ? 'Diese Meldegruppe gibt es an der Anlage (noch) nicht – sie wird trotzdem gespeichert.' : ''; }); }
 A.smArt = el => artZeigen(el.closest('dialog'));
