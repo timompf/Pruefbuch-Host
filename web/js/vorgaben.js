@@ -2,6 +2,7 @@
 import { A, UI, $, esc, de, toast, frage, dateiWahl, herunterladen } from './kern.js';
 import { hol, speichere, api, dateiAblegen } from './speicher.js';
 import * as F from './fach.js';
+import * as PERG from './pruefergebnis.js';
 import { KOPF, NAMEN } from './kundenplan.js';
 import { VORLAGEN } from './word.js';
 
@@ -17,9 +18,13 @@ const vgZeilen = () => {
     <button type="button" class="b mini" data-a="vgMlWeg" data-n="${i}" aria-label="Zeile entfernen">✕</button></div>`).join('') : '<p class="mut">Keine Lebensdauer hinterlegt – es gilt nur die Frist der Meldegruppe.</p>')
     + `<datalist id="vg-hl">${H.map(h => `<option value="${esc(h)}">`).join('')}</datalist>`;
 };
+/** Lastenheft 16.12.2026 (2.2): Vorschlagsliste „Prüfergebnisse“ – Text und Kategorie je Zeile */
+const peZeilen = () => VG.pe.map((e, i) => `<div class="vgmat vgpe"><input data-i="vgPe" data-n="${i}" data-f="t" value="${esc(e.t)}" maxlength="80" aria-label="Prüfergebnis ${i + 1}">
+  <select data-c="vgPe" data-n="${i}" data-f="k" aria-label="Kategorie ${i + 1}">${[...PERG.KATEGORIEN, 'sonstiges'].map(k => `<option value="${k}" ${k === e.k ? 'selected' : ''}>${esc(PERG.KATEGORIE_NAMEN[k])}</option>`).join('')}</select>
+  <button type="button" class="b mini" data-a="vgPeWeg" data-n="${i}" aria-label="Zeile entfernen">✕</button></div>`).join('');
 export function vorgabenAnsicht(c) {
   const v = F.vorgaben();
-  if (!VG) VG = { ml: v.lebensdauer.map(m => ({ ...m })), m: '' };
+  if (!VG) VG = { ml: v.lebensdauer.map(m => ({ ...m })), pe: F.pruefergebnisse(), m: '' };
   c.innerHTML = `<h2>Vorgaben</h2><p class="mut klein">Firmenname (Anlagenschild), Geräte der Techniker, Lebensdauer für die Austauschplanung und Übergabe-Checkliste. Wird mit den Geräten abgeglichen.</p>
     <div class="karte" id="vgbc"><div class="raster">
       <label class="feld"><span>Firmenname</span><input id="vg-firma" maxlength="60" value="${esc(v.firma)}"><small class="mut">für Anlagenschilder mit QR-Code und den Fuß der Protokolle</small></label>
@@ -30,6 +35,8 @@ export function vorgabenAnsicht(c) {
     <div id="vg-ml">${vgZeilen()}</div><p><button type="button" class="b mini" data-a="vgMlNeu">＋ Zeile</button></p>
     <div class="raster"><label class="feld"><span>Rauchmelder ohne Verschmutzungskompensation (Jahre)</span><input id="vg-ohne" type="number" min="1" max="40" step="1" inputmode="numeric" value="${esc(v.ohneKomp)}"></label>
       <label class="feld"><span>Akkus ab Einbau (Jahre)</span><input id="vg-akku" type="number" min="1" max="20" step="1" inputmode="numeric" value="${esc(v.akkuJahre)}"></label></div>
+    <h3>Prüfergebnisse</h3><p class="mut klein">Vorschläge beim Eingeben eines Ergebnisses (Melder, Steuergruppen, Prüfpunkte). Die Kategorie bestimmt, wie es zählt; freier Text gilt als „sonstiges“ und wird beim Abschluss abgefragt.</p>
+    <div id="vg-pe">${peZeilen()}</div><p class="knopfreihe links"><button type="button" class="b mini" data-a="vgPeNeu">＋ Zeile</button><button type="button" class="b mini" data-a="vgPeStd">Vorgabe wiederherstellen</button></p>
     <h3>Übergabe-Checkliste</h3><p class="mut klein">Ein Punkt je Zeile. Gilt für neue Übergaben.</p>
     <textarea id="vg-ueb" rows="8">${esc(v.uebergabe.join('\n'))}</textarea>
     <p class="knopfreihe links"><button class="b primaer" data-a="vgSpeichern">Vorgaben speichern</button><button type="button" class="b" data-a="vgUebStd">Checkliste: Vorgabe wiederherstellen</button> <span id="vg-m" class="mut">${esc(VG.m)}</span></p></div>`;
@@ -38,6 +45,10 @@ export function vorgabenAnsicht(c) {
 A.vgMl = el => { const m = VG.ml[+el.dataset.n]; if (m) m[el.dataset.f] = el.value; };
 A.vgMlNeu = () => { VG.ml.push({ typ: F.MELDERTYPEN[0][0], her: '', j: 8 }); $('#vg-ml').innerHTML = vgZeilen(); };
 A.vgMlWeg = el => { VG.ml.splice(+el.dataset.n, 1); $('#vg-ml').innerHTML = vgZeilen(); };
+A.vgPe = el => { const e = VG.pe[+el.dataset.n]; if (e) e[el.dataset.f] = el.value; };
+A.vgPeNeu = () => { VG.pe.push({ t: '', k: 'mangel' }); $('#vg-pe').innerHTML = peZeilen(); };
+A.vgPeWeg = el => { VG.pe.splice(+el.dataset.n, 1); $('#vg-pe').innerHTML = peZeilen(); };
+A.vgPeStd = () => { VG.pe = PERG.ERGEBNISSE_VORGABE.map(e => ({ ...e })); $('#vg-pe').innerHTML = peZeilen(); $('#vg-m').textContent = 'Vorgabe eingesetzt – mit „Vorgaben speichern“ übernehmen.'; };
 A.vgUebStd = () => { $('#vg-ueb').value = F.UEBERGABE_STD.join('\n'); $('#vg-m').textContent = 'Vorgabe eingesetzt – mit „Vorgaben speichern“ übernehmen.'; };
 A.vgSpeichern = () => {
   const zahl = (id, min, max, std) => { const n = parseInt($(id).value, 10); return n >= min && n <= max ? n : std; };
@@ -49,7 +60,7 @@ A.vgSpeichern = () => {
     leb.push({ typ: typ.toUpperCase(), her: String(m.her || '').trim().slice(0, 40), j: n });
   }
   speichere('einstellung', 'vorgaben', { firma: $('#vg-firma').value.trim().slice(0, 60), akkuJahre: zahl('#vg-akku', 1, 20, 4), ohneKomp: zahl('#vg-ohne', 1, 40, 5), lebensdauer: leb,
-    uebergabe: $('#vg-ueb').value.split(/\r?\n/).map(x => x.trim()).filter(Boolean), umfang: $('#vg-umfang').value, vorschauTage: zahl('#vg-vorschau', 1, 60, 14), registrierung: $('#vg-reg').checked });
+    uebergabe: $('#vg-ueb').value.split(/\r?\n/).map(x => x.trim()).filter(Boolean), umfang: $('#vg-umfang').value, vorschauTage: zahl('#vg-vorschau', 1, 60, 14), registrierung: $('#vg-reg').checked, pruefergebnisse: PERG.listeAus(VG.pe) });
   toast('Vorgaben gespeichert.'); VG = null; UI.neuZeichnen(); const z = $('#vg-m'); if (z) z.textContent = 'Gespeichert.';
 };
 

@@ -617,6 +617,97 @@ def vo_gueltig(v):
             and isinstance(v.get("techniker", ""), str) and len(v.get("techniker", "")) <= 80)
 
 
+# ---------------------------------------------------------------- Lastenheft 16.12.2026 (2.6 E): Siegel, zweistufige Unterschrift, Dokument-Rechte
+DOK_INHALT = ("titel", "kopf", "bloecke")
+DOK_RECHTE = {"dok_bearbeiten": 1, "dok_unterschreiben": 1, "dok_kunde": 1, "dok_siegel": 2, "dok_loeschen": 2}   # Vorgabe: Mindeststufe der Rolle
+DOK_RECHT_NAMEN = {"dok_bearbeiten": "Dokumente bearbeiten und erstellen", "dok_unterschreiben": "als Errichter unterschreiben",
+                   "dok_kunde": "Kunden unterschreiben lassen", "dok_siegel": "Siegel aufheben bzw. Revision anlegen", "dok_loeschen": "Dokumente löschen"}
+
+
+def _js_zahl(v):
+    """Zahl wie JSON.stringify in JavaScript (1.0 → „1“, 1e-07 → „1e-7“)"""
+    if isinstance(v, int):
+        return str(v)
+    if v != v or v in (float("inf"), float("-inf")):
+        return "null"
+    if v.is_integer() and abs(v) < 1e21:
+        return str(int(v))
+    r = repr(v)
+    return re.sub(r"e([+-])0*(\d)", r"e\1\2", r)
+
+
+def js_stabil(v):
+    """wie stabil() in web/js/signatur.js: JSON mit sortierten Schlüsseln, ohne Leerzeichen"""
+    if isinstance(v, list):
+        return "[" + ",".join(js_stabil(x) for x in v) + "]"
+    if isinstance(v, dict) and v:
+        return "{" + ",".join(json.dumps(k, ensure_ascii=False) + ":" + js_stabil(v[k]) for k in sorted(v)) + "}"
+    if isinstance(v, dict):
+        return "{}"
+    if isinstance(v, bool) or v is None:
+        return json.dumps(v)
+    if isinstance(v, (int, float)):
+        return _js_zahl(v)
+    return json.dumps(v, ensure_ascii=False)
+
+
+def dok_inhalt(dd):
+    return {"titel": dd.get("titel") if dd.get("titel") is not None else "", "kopf": dd.get("kopf"), "bloecke": dd.get("bloecke") if dd.get("bloecke") is not None else []}
+
+
+def dok_hash(inhalt):
+    """wie dokHash() in signatur.js"""
+    return hashlib.sha256(js_stabil(inhalt).encode("utf-8")).hexdigest()
+
+
+def _runden(striche):
+    import math
+    return [[[math.floor(float(p[0]) * 1e4 + 0.5) / 1e4, math.floor(float(p[1]) * 1e4 + 0.5) / 1e4] for p in (st or [])] for st in (striche or [])]
+
+
+def signatur_gueltig(sig, dok):
+    """wie signaturPruefen() in signatur.js: Unterschrift (Striche, Zeit, Gerät) an dok (hier: Hash des Siegels) gebunden"""
+    try:
+        if not isinstance(sig, dict) or not sig.get("striche") or not isinstance(sig.get("ts"), str) or not isinstance(sig.get("geraet"), str):
+            return False
+        return sig.get("h") == hashlib.sha256((js_stabil(_runden(sig["striche"])) + "|" + str(dok) + "|" + sig["ts"] + "|" + sig["geraet"]).encode("utf-8")).hexdigest()
+    except (TypeError, ValueError, IndexError):
+        return False
+
+
+def darf_dok(ich, recht, dok=None):
+    """Dokument-Recht: Administrator immer; Einzelrechte (rechte.dok = Liste) gelten genau so; sonst Vorgabe nach Rolle.
+    „Siegel aufheben“ hat außerdem der Ersteller des Dokuments."""
+    if STUFE[ich["rolle"]] >= 3:
+        return True
+    if recht == "dok_siegel" and isinstance(dok, dict) and dok.get("ersteller") and dok.get("ersteller") == ich.get("name"):
+        return True
+    rc = _json(ich.get("rechte"), {})
+    if isinstance(rc.get("dok"), list):
+        return recht in rc["dok"]
+    return STUFE[ich["rolle"]] >= DOK_RECHTE.get(recht, 3)
+
+
+def dok_pruefen(alt, felder, ich):
+    """Versiegelten Inhalt ändern oder Siegel aufheben nur mit „Siegel aufheben“ (403); Siegel muss zum Inhalt passen,
+    Unterschriften us_<rolle> zum Siegel (400)."""
+    s_alt = alt.get("siegel") if isinstance(alt.get("siegel"), dict) and alt["siegel"].get("h") else None
+    if s_alt:
+        aendert = any(k in felder and felder[k] != alt.get(k) for k in DOK_INHALT) or ("siegel" in felder and felder["siegel"] != alt.get("siegel"))
+        if aendert and not darf_dok(ich, "dok_siegel", alt):
+            raise Fehler(403, "Das Dokument ist fertiggestellt (versiegelt). Ändern oder eine Revision anlegen dürfen nur Projektleiter, Administratoren und der Ersteller.")
+    neu = {**alt, **felder}
+    s_neu = neu.get("siegel") if isinstance(neu.get("siegel"), dict) and neu["siegel"].get("h") else None
+    if "siegel" in felder and s_neu and dok_hash(dok_inhalt(neu)) != s_neu["h"]:
+        raise Fehler(400, "Das Siegel passt nicht zum Inhalt des Dokuments.")
+    if s_neu and any(k in felder for k in DOK_INHALT) and dok_hash(dok_inhalt(neu)) != s_neu["h"]:
+        raise Fehler(400, "Das Dokument ist versiegelt; der Inhalt passt nicht mehr zum Siegel. Bitte zuerst das Siegel aufheben oder eine Revision anlegen.")
+    for k, v in felder.items():
+        if k.startswith("us_") and v and not (isinstance(v, dict) and v.get("weg")):
+            if not s_neu or not signatur_gueltig(v, s_neu["h"]):
+                raise Fehler(400, "Die Unterschrift „%s“ passt nicht zum Stand des Dokuments (inzwischen geändert). Bitte neu unterschreiben." % k[3:])
+
+
 def nur_vorort(art, row, felder, weg):
     """Änderung am bestehenden Auftrag, die nur Zeiten vor Ort (vo_<id>) und/oder „pausiert“ setzt: Starten, Pausieren, Fortsetzen (Spec C).
     Das darf jedes Konto ab Stufe 1, das den Auftrag sieht – ohne Tätigkeit „Aufträge“ und auch, wenn weitere Anlagen des Auftrags nicht freigegeben sind.
@@ -1039,7 +1130,10 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None):
     if weg and art == "pruefung" and row and json.loads(row["d"]).get("status") == "laufend":
         noetig = SCHREIBEN[art]          # eine laufende Prüfung darf verwerfen, wer prüfen darf
     schreib = 2 if (art == "einstellung" and rid == IMPORTPROTOKOLL) else SCHREIBEN[art]
-    if stufe < schreib or (weg and stufe < noetig):
+    if weg and art == "dokument" and stufe >= schreib:   # Lastenheft 16.12.2026 (2.6 E): Recht „Dokumente löschen“ (Rolle oder Einzelrecht)
+        if not darf_dok(ich, "dok_loeschen"):
+            raise Fehler(403, "Dokumente löschen ist für dich nicht freigegeben.")
+    elif stufe < schreib or (weg and stufe < noetig):
         raise Fehler(403, "Dafür fehlt die Berechtigung (Rolle %s)." % ich["rolle"])
     if art == "person" and not weg and stufe < 3:
         # Konto und Schreibweisen bestimmen, welche Anlagen ein Konto mit „nur zugewiesene Anlagen“ sieht (meine_namen) – das ordnet nur der Administrator zu.
@@ -1156,6 +1250,8 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None):
         raise Fehler(403, "Aufträge ändern ist für dich nicht freigegeben.")
     if art == "mangel" and (felder.get("status") == "behoben" or doppelt_vom_client) and not darf_taetig(ich, "maengel", anlage_daten(d, (row["anlage"] if row else None) or felder.get("anlage"))):
         raise Fehler(403, "Mängel abstellen ist für dich nicht freigegeben.")
+    if art == "dokument" and not weg:
+        dok_pruefen(_json(row["d"], {}) if row else {}, felder, ich)     # Lastenheft 16.12.2026 (2.6 E)
     if art == "pruefung" and row and not weg:
         alt = json.loads(row["d"])
         # abgeschlossene Prüfungen sind unveränderlich; erlaubt ist nur das Stornieren (mit Begründung)
@@ -1719,7 +1815,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.antwort(200, {"ok": True})
         if a == "ich" and m == "GET":
             import pdfwandler
-            return self.antwort(200, {"benutzer": benutzer_info(ich), "offline_tage": offline_tage(), "taetigkeiten": TAETIGKEITEN,
+            return self.antwort(200, {"benutzer": benutzer_info(ich), "offline_tage": offline_tage(), "taetigkeiten": TAETIGKEITEN, "dokRechte": {"namen": DOK_RECHT_NAMEN, "vorgabe": DOK_RECHTE},
                                       "server": {"pdf": bool(pdfwandler.verfuegbar()), "pdf_klein": bool(pdfwandler.gs_pfad()), "rev_gruende": REV_GRUENDE, "geraet": ger}})
         if a == "passwort" and m == "POST":
             return self.passwort(ich)
@@ -2068,6 +2164,8 @@ class Handler(BaseHTTPRequestHandler):
                     her = {str(k)[:120]: [t for t in v if t in TAETIGKEITEN] for k, v in list(rc["taetigHer"].items())[:200] if isinstance(v, list) and str(k).strip()}
                     if her:
                         sauber["taetigHer"] = her
+                if isinstance(rc.get("dok"), list):   # Dokument-Rechte (Lastenheft 16.12.2026, 2.6 E); fehlt die Liste, gilt die Vorgabe der Rolle
+                    sauber["dok"] = [t for t in rc["dok"] if t in DOK_RECHTE]
                 d.execute("UPDATE benutzer SET rechte=? WHERE id=?", (json.dumps(sauber, ensure_ascii=False), bid))
             if "antrag" in x and not x.get("antrag"):
                 d.execute("UPDATE benutzer SET antrag=NULL WHERE id=?", (bid,))
@@ -2138,6 +2236,8 @@ class Handler(BaseHTTPRequestHandler):
         nid = "f" + uuid.uuid4().hex
         name = (re.sub(r"[^\w .-]+", "_", g("name") or "Dokument")[:150]) + ".pdf"
         datei_schreiben(datei_pfad(nid), pdf)
+        if g("bezug").startswith("dokument:"):   # Lastenheft 16.12.2026 (2.6): neue PDF desselben Dokuments ersetzt die vorige
+            d.execute("UPDATE dateien SET weg=1 WHERE anlage=? AND bezug=? AND weg=0", (anlage[:64], g("bezug")[:120]))
         d.execute("INSERT INTO dateien(id,anlage,name,endung,kat,bezug,groesse,sha,von,zeit,meta) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
                   (nid, anlage[:64], name, "pdf", "Plan" if g("kat") == "Plan" else "Dokumentation", g("bezug")[:120], len(pdf), hashlib.sha256(pdf).hexdigest(), ich["name"], jetzt(), json.dumps({"gesperrt": True}, ensure_ascii=False)))
         K.zustand["dateien"] = True

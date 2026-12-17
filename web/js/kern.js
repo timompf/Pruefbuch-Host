@@ -190,6 +190,38 @@ if (typeof document !== 'undefined') document.addEventListener('click', e => {
   if (plus) { const m = plus.closest('[data-mehrfach]'); plus.insertAdjacentHTML('beforebegin', mfEintrag('', m.dataset.max, m.dataset.platz, m.dataset.name)); plus.previousElementSibling.querySelector('input').focus(); }
   else if (weg) { const m = weg.closest('[data-mehrfach]'), E = m.querySelectorAll('.mf-eintrag'); if (E.length > 1) weg.closest('.mf-eintrag').remove(); else weg.closest('.mf-eintrag').querySelector('input').value = ''; m.querySelector('input')?.focus(); }
 });
+// ---------- Lastenheft 16.12.2026 (2.2, C2): Combobox – Eingabefeld mit Vorschlägen (Teiltreffer, ohne Groß-/Kleinschreibung), Pfeiltasten und Enter,
+// freier Text bleibt erlaubt. Kein <datalist> (sieht am Handy uneinheitlich aus). Enter bei offener Liste wählt und löst den Dialog nicht aus.
+export function combobox(name, werte, wert = '', { id = '', max = 120, platz = '' } = {}) {
+  const i = id || 'cb-' + name;
+  return `<div class="combobox"><input id="${esc(i)}" data-k="${esc(name)}" value="${esc(wert)}" maxlength="${max}" autocomplete="off" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="${esc(i)}-liste"
+    data-cb='${esc(JSON.stringify(werte || []))}' ${platz ? `placeholder="${esc(platz)}"` : ''}><ul class="cb-liste" id="${esc(i)}-liste" role="listbox" hidden></ul></div>`;
+}
+const cbNorm = s => String(s ?? '').toLowerCase().replace(/[\s.]+/g, '');
+const cbFeld = t => t && t.matches?.('input[data-cb]') ? t : null;
+function cbZeigen(inp, alle = false) {
+  const L = (() => { try { return JSON.parse(inp.dataset.cb); } catch { return []; } })(), s = inp.value.trim().toLowerCase(), n = cbNorm(inp.value);
+  const W = alle || !s ? L : L.filter(w => w.toLowerCase().includes(s) || (n && cbNorm(w).includes(n)));
+  const ul = inp.parentElement.querySelector('.cb-liste'); if (!ul) return;
+  ul.innerHTML = W.map((w, k) => `<li role="option" id="${esc(inp.id)}-o${k}" data-wert="${esc(w)}">${esc(w)}</li>`).join('');
+  ul.hidden = !W.length; inp.setAttribute('aria-expanded', W.length ? 'true' : 'false'); inp.removeAttribute('aria-activedescendant');
+}
+function cbZu(inp) { const ul = inp?.parentElement?.querySelector('.cb-liste'); if (ul) ul.hidden = true; inp?.setAttribute('aria-expanded', 'false'); }
+function cbWaehlen(inp, w) { inp.value = w; cbZu(inp); inp.dispatchEvent(new Event('change', { bubbles: true })); }
+document.addEventListener('focusin', e => { const f = cbFeld(e.target); if (f) cbZeigen(f, true); });
+document.addEventListener('input', e => { const f = cbFeld(e.target); if (f) cbZeigen(f); });
+document.addEventListener('focusout', e => { const f = cbFeld(e.target); if (f) setTimeout(() => { if (document.activeElement !== f) cbZu(f); }, 150); });
+document.addEventListener('mousedown', e => { const li = e.target.closest?.('.cb-liste li'); if (!li) return; e.preventDefault(); cbWaehlen(li.closest('.combobox').querySelector('input[data-cb]'), li.dataset.wert); });
+document.addEventListener('keydown', e => {
+  const f = cbFeld(e.target); if (!f) return;
+  const ul = f.parentElement.querySelector('.cb-liste'), offen = ul && !ul.hidden, L = offen ? [...ul.children] : [], akt = L.findIndex(x => x.classList.contains('aktiv'));
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault(); if (!offen) { cbZeigen(f, true); return; }
+    const n = (akt + (e.key === 'ArrowDown' ? 1 : -1) + L.length) % L.length; L.forEach((x, k) => x.classList.toggle('aktiv', k === n)); f.setAttribute('aria-activedescendant', L[n].id); L[n].scrollIntoView({ block: 'nearest' });
+  } else if (e.key === 'Enter' && offen && L.length && !e.ctrlKey && !e.metaKey) {
+    e.preventDefault(); e.stopPropagation(); cbWaehlen(f, (L[akt] || L[0]).dataset.wert);   // erster Vorschlag, wenn keiner markiert ist
+  } else if (e.key === 'Escape' && offen) { e.preventDefault(); e.stopPropagation(); cbZu(f); }
+}, true);
 export function felder(liste, werte = {}, praefix = 'f-') {
   return liste.map(([k, name, art = 'text', opt = {}]) => {
     const v = werte[k] ?? opt.std ?? '', id = praefix + k, pf = opt.pflicht ? ' required' : '', ro = opt.nurLesen ? ' disabled' : '';
@@ -263,7 +295,19 @@ export function sha256(text) {
 export function unterschriftFeld(canvas) {
   // seit 1.7.0: nur Strichdaten (relativ 0…1), kein Bild – die Anzeige ist ein SVG-Pfad (signatur.js)
   const ctx = canvas.getContext('2d'); let an = false, S = [];
-  const pos = e => { const r = canvas.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; };
+  // Lastenheft 16.12.2026 (2.6): am Handy hochkant das Unterschriftsfeld quer – Vollbild mit Querformat-Sperre, sonst der Dialog um 90° gedreht;
+  // die Striche werden in Feldkoordinaten zurückgerechnet (drehePunkt in signatur.js), gespeichert wird immer „von links nach rechts“
+  const dlg = canvas.closest('dialog'), mq = matchMedia('(max-width: 700px) and (orientation: portrait)');
+  let gedreht = false;
+  const lage = () => { if (an) return; gedreht = !!dlg && mq.matches && !dlg.classList.contains('sig-gesperrt'); dlg?.classList.toggle('sig-gedreht', gedreht); };
+  if (dlg && matchMedia('(max-width: 700px)').matches) {
+    dlg.classList.add('sig-quer'); canvas.insertAdjacentHTML('beforebegin', '<p class="sig-hinweis klein mut">Handy quer halten – oder hier quer unterschreiben.</p>');
+    (async () => { try { await dlg.requestFullscreen?.(); await screen.orientation.lock('landscape'); dlg.classList.add('sig-gesperrt'); } catch (e) { /* nicht möglich: gedrehte Darstellung */ } lage(); })();
+    mq.addEventListener?.('change', lage);
+    dlg.addEventListener('close', () => { mq.removeEventListener?.('change', lage); try { screen.orientation.unlock?.(); } catch (e) { /* */ } if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {}); });
+    lage();
+  }
+  const pos = e => { const r = canvas.getBoundingClientRect(), p = [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; return gedreht ? [p[1], 1 - p[0]] : p; };
   const px = ([x, y]) => [x * canvas.width, y * canvas.height];
   ctx.lineWidth = 2.2; ctx.lineCap = 'round'; ctx.strokeStyle = '#111';
   canvas.addEventListener('pointerdown', e => { an = true; canvas.setPointerCapture(e.pointerId); const p = pos(e); S.push([p]); ctx.beginPath(); ctx.moveTo(...px(p)); });

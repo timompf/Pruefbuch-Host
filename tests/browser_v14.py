@@ -4,7 +4,7 @@ Datenumfang des Geräts, Kennung nachladen, Bereinigen, Rechte je Hersteller, Zu
 Aufruf: python tests/browser_v14.py http://localhost:8099   (Server mit leerem Datenordner)"""
 import sys, os, re, time, json, socket, socketserver, threading, tempfile, urllib.request
 from playwright.sync_api import sync_playwright, expect
-from vorgang_hilfe import frei, vorgang_id, abschnitt
+from vorgang_hilfe import frei, vorgang_id, abschnitt, unterschrift_spaeter
 URL = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8099"
 fehler, POST = [], []
 
@@ -168,14 +168,14 @@ with sync_playwright() as p:
     # ------------------------------------------------ Revision einer Prüfung (Wartung)
     pg.goto(URL + "/#/anlage/a1"); pg.click("text=Wartung / Inspektion starten"); ok(pg); pid = vorgang_id(pg)
     pg.goto(URL + f"/#/pruefung/{pid}/abschluss"); pg.select_option("#ab-zustand", "Voll funktionsfähig"); pg.wait_for_timeout(300)
-    pg.locator('[data-a="prAbschliessen"]').click(); ok(pg); toast(pg, "Prüfung abgeschlossen"); pg.wait_for_timeout(1800)
+    pg.locator('[data-a="prAbschliessen"]').click(); ok(pg); toast(pg, "Prüfung abgeschlossen"); unterschrift_spaeter(pg); pg.wait_for_timeout(1800)
     expect(pg.locator('[data-a="revStart"]')).to_be_visible(); pg.locator('[data-a="revStart"]').click(); d = pg.locator("dialog[open]"); d.locator("#rv-grund").select_option("Nachprüfung"); ok(pg)
     expect(pg.locator("#revbar")).to_contain_text("Revision R02"); expect(pg.locator('[data-a="prAbbrechen"]')).to_have_count(0)
     pg.goto(URL + "/#/"); expect(pg.locator("table.k-ue .q.ok").first).to_be_visible()                      # zählt weiter als durchgeführt
     pg.goto(URL + f"/#/pruefung/{pid}/abschluss"); pg.fill("#ab-notiz", "MG 1 nachgeprüft"); pg.locator("#ab-notiz").dispatch_event("change")
     pg.locator('[data-a="prAbschliessen"]').click(); toast(pg, "neue Unterschrift")
     pg.locator('[data-a="prSign"][data-r="techniker"]').click(); sign(pg)
-    pg.locator('[data-a="prAbschliessen"]').click(); ok(pg); toast(pg, "Prüfung abgeschlossen"); pg.wait_for_timeout(1800)
+    pg.locator('[data-a="prAbschliessen"]').click(); ok(pg); toast(pg, "Prüfung abgeschlossen"); unterschrift_spaeter(pg); pg.wait_for_timeout(1800)
     fr = pg.frame_locator("iframe.protokoll").locator("body"); expect(fr).to_contain_text("MG 1 nachgeprüft"); expect(fr).to_contain_text("R02 vom"); expect(fr).to_contain_text("Nachprüfung")
     st = js(pg, "async id => { const S = await import('./js/speicher.js'); const e = S.hol(id); return [e.status, e.rev ?? null, e.rev_nr, e.rev_log[0].grund, S.S.offen]; }", pid)
     assert st == ["abgeschlossen", None, 2, "Nachprüfung", 0], f"Prüfung nach Revision: {st}"

@@ -1,13 +1,17 @@
 // BMA Servicebuch – Wartung / Inspektion: Kopfdaten (mit Ab- und Anmeldung der ÜE), offene Mängel, Prüfpunkte, Melderprüfung
 // (Melder-Matrix, Mithören der Schnittstelle, Import geprüfter Melder, Ereignisabgleich), Netzteile, Steuergruppen, Geräte, Abschluss
-import { A, UI, $, $$, esc, de, heute, jetztIso, uid, dialog, frage, felder, lesen, pflicht, toast, sortDe, quartalVon, mehrzahl, komma, zahl, sha256, bereiche, unterschriftFeld } from './kern.js';
+import { A, UI, $, $$, esc, de, heute, jetztIso, uid, dialog, frage, felder, lesen, pflicht, toast, sortDe, quartalVon, mehrzahl, komma, zahl, sha256, bereiche, unterschriftFeld, combobox } from './kern.js';
+import * as PERG from './pruefergebnis.js';
+import * as RF from './reihenfolge.js';
 import { vorgangAuftragSichern } from './vorgangauftrag.js';
 import { S, hol, liste, speichere, loesche } from './speicher.js';
 import * as F from './fach.js';
 import { sigHtml, hatSig, sigBinden } from './signatur.js';
 import * as ENT from './entwurf.js';
 import { mangelDialog } from './anlage.js';
-import { pruefungDrucken, pruefungHtml } from './protokoll.js';
+import { pruefungDrucken, pruefungHtml, pruefungTeile } from './protokoll.js';
+import * as DST from './dokstand.js';
+import { dokStand } from './signatur.js';
 import { mithoerenPanel, mithoerenAktiv } from './mitlesen.js';
 import { ereignisImportDialog } from './importe.js';
 import { artikelZuPunkt } from './wiki.js';
@@ -243,6 +247,7 @@ export function matrixMelder(p, a, frueher = null) {
 const MATRIX_HINWEIS = '<p class="mut klein" id="mx-hinweis">Ein Klick schaltet weiter: geprüft → Mangel → nicht möglich → offen. Rechtsklick (am Handy: lange drücken) öffnet das Menü mit allen Ergebnissen, Bemerkung, Plan und Notiz – auch an der Gruppe („⋯“).</p>';
 function melder(c, p, a) {
   const G = F.gruppenVon(a), E = melderErg(p), js = F.jahresStand(a.id, p.jahr, p.id), alle = F.melderVon(a), M = matrixMelder(p, a, js);
+  const RFK = new Map(reihenfolgeVon(p, a).map(r => [`${r.mg}/${r.nr}`, r]));   // 16.12.2026 (2.1): Klicknummer und Reihenfolge je Melder
   const n = { ok: 0, mangel: 0, np: 0, pnm: 0 }; for (const m of alle) if (E[m.key]?.e) n[E[m.key].e]++;
   const nochJahr = alle.filter(m => !E[m.key]?.e && !js.has(m.key)).length;
   c.innerHTML = `<div class="titelzeile"><h2>Melderprüfung</h2><div class="knopfreihe"><button class="b" data-a="prLogImport">Geprüfte Melder aus Ereignisspeicher</button></div></div>
@@ -252,9 +257,9 @@ function melder(c, p, a) {
     ${G.length ? MATRIX_HINWEIS + MX.filterLeiste('p:' + p.id, M, { frueher: true }) : ''}
     <p class="legende"><span class="lg"><span class="mz ok">✓</span> geprüft</span> <span class="lg"><span class="mz mangel">✗</span> Mangel</span> <span class="lg"><span class="mz np">–</span> nicht möglich / nicht prüfpflichtig</span> <span class="lg"><span class="mz frueher">Q2</span> früher im Jahr geprüft</span> <span class="lg"><span class="mz">&nbsp;</span> offen</span> <span class="lg"><span class="mz mit-bem">&nbsp;</span> mit Bemerkung</span></p>
     <div class="melder-matrix" id="pr-matrix">${G.map(g => `<div class="mzeile" data-mg="${g.mg}"><div class="mkopf"><b>MG ${g.mg}</b><small>${esc(g.text || '')}</small><button class="b mini" data-a="prGruppeOk" data-mg="${g.mg}" title="Alle offenen Melder dieser Gruppe als geprüft">alle ✓</button><button class="b mini" data-gm="${g.mg}" title="Ganze Gruppe: Mangel, nicht möglich, zurücksetzen …" aria-label="Menü der Meldegruppe ${g.mg}">⋯</button></div>
-      <div class="mzellen">${(g.melder || []).map(m => { const k = `${g.mg}/${m.nr}`, e = E[k], f = js.get(k), art = m.art || g.art, z = MP.zustand(e, f);
+      <div class="mzellen">${(g.melder || []).map(m => { const k = `${g.mg}/${m.nr}`, e = E[k], f = js.get(k), art = m.art || g.art, z = MP.zustand(e, f), r = RFK.get(k);
         const cls = z === 'pnm' ? 'np' : z === 'offen' ? '' : z;
-        return `<button class="mz ${cls}${e?.bem ? ' mit-bem' : ''}" data-a="prMelder" data-k="${k}" data-z="${z}" title="MG ${g.mg} / Melder ${m.nr} · ${esc(F.melderTypName(art))}${m.ort ? ' · ' + esc(m.ort) : ''} · ${MP.ZUSTAND_TEXT[z]}${e?.bem ? ' · ' + esc(e.bem) : ''}${e?.ts ? ' · ' + esc(e.ts) : ''}${e?.q ? ' · aus ' + esc(e.q) : ''}${f ? ` · geprüft Q${f.q}` : ''}">${MX.zelleInhalt(art, m.nr, MX.marke(z, f))}</button>`; }).join('')}</div></div>`).join('')}</div>
+        return `<button class="mz ${cls}${e?.bem ? ' mit-bem' : ''}${r ? ' rb-' + r.stand : ''}" data-klick="${r ? r.klick : ''}" data-a="prMelder" data-k="${k}" data-z="${z}" title="MG ${g.mg} / Melder ${m.nr} · ${esc(F.melderTypName(art))}${m.ort ? ' · ' + esc(m.ort) : ''} · ${MP.ZUSTAND_TEXT[z]}${e?.bem ? ' · ' + esc(e.bem) : ''}${e?.ts ? ' · ' + esc(e.ts) : ''}${e?.q ? ' · aus ' + esc(e.q) : ''}${f ? ` · geprüft Q${f.q}` : ''}${r ? ` · Klick ${r.klick}${r.stand === 'abweichend' ? ` · ⚠ Reihenfolge abweichend (Klick ${r.klick} / Ereignis ${r.ereignis})` : r.stand === 'bestaetigt' ? ' · Reihenfolge bestätigt' : ''}` : ''}">${MX.zelleInhalt(art, m.nr, MX.marke(z, f))}</button>`; }).join('')}</div></div>`).join('')}</div>
     <p class="leer" id="mx-kein" hidden>Kein Melder passt zum Filter.</p>
     ${G.length ? '<div id="mx-auswertung" class="mx-auswertung"></div>' : '<p class="leer">Diese Anlage hat noch keine Meldegruppen. Lege sie unter Anlagentechnik an oder importiere sie.</p>'}`;
   if (Object.keys(E).length) import('./kontrollliste.js').then(m => { if (c.isConnected && !c.querySelector('#kontrollliste')) m.kontrollBlock(c, hol(p.id)); });   // Kontrollliste (seit 1.7.0)
@@ -263,13 +268,13 @@ function melder(c, p, a) {
   MX.anwenden(c);
 }
 /** einen Melder setzen; quelle: '' (Klick) | 'Schnittstelle' | 'Ereignisspeicher'; bem: Bemerkung (undefined = die vorhandene bleibt, '' = entfernen) */
-export function melderSetzen(pid, key, e, { ts = jetztIso(), quelle = '', bem } = {}) {
+export function melderSetzen(pid, key, e, { ts = jetztIso(), quelle = '', bem, erg = '', sonst = false } = {}) {   // erg: Ergebnistext (Combobox), sonst: freier Text, beim Abschluss zu klären
   const p = hol(pid), [mg, nr] = key.split('/'), feld = 'm_' + mg, alt = { ...(p[feld] || {}) };
   if (!e) delete alt[nr];
   else {
     const vor = p.kette || '', h = sha256(vor + '|' + key + '|' + ts + '|' + e);
     const pos = Object.keys(melderErg(p)).length + 1, b = String(bem === undefined ? alt[nr]?.bem || '' : bem).trim();
-    alt[nr] = { e, ts, pos, h, ...(quelle && { q: quelle }), ...(b && { bem: b }) };
+    alt[nr] = { e, ts, pos, h, ...(quelle && { q: quelle }), ...(b && { bem: b }), ...(erg && { erg: String(erg).slice(0, 80) }), ...(sonst && { sonst: true }) };
     speichere('pruefung', pid, { [feld]: alt, kette: h });
     if (e === 'ok' && !quelle.startsWith('FSE')) { const a = hol(p.anlage), g = F.gruppenVon(a).find(x => String(x.mg) === mg), m = g?.melder?.find(x => String(x.nr) === nr); if ((m?.art || g?.art) === 'FSE') fseKoppeln(pid, false); }
     return;
@@ -295,6 +300,40 @@ export async function melderErgebnis(pid, key, neu, { mitDialog = false } = {}) 
   if (cur === 'mangel' && neu !== 'mangel') { const L = eigeneMaengel(pid, mg, nr); if (L.length) { mangelWeg(L); if (bem === undefined) bem = ''; toast(`Mangel an MG ${mg} / Melder ${nr} zurückgenommen.`); } }   // seine Beschreibung geht mit ihm
   unsicherWeg(pid, key);
   melderSetzen(pid, key, neu, { bem });
+  return true;
+}
+/** Lastenheft 16.12.2026 (2.2, C2): Ergebnis als Text mit Vorschlägen. Kategorie ok → geprüft, mangel → Mangelaufnahme, nicht geprüft → „nicht möglich“,
+ *  entfällt → „nicht prüfpflichtig“; freier Text (sonstiges) → vorläufig „nicht möglich“ mit Kennzeichen sonst, beim Abschluss zu klären */
+export async function melderErgebnisFrei(pid, key) {
+  const p = hol(pid), [mg, nr] = key.split('/'), alt = melderErg(p)[key] || {}, L = F.pruefergebnisse();
+  const r = await dialog(`MG ${mg} / Melder ${nr}: Ergebnis`, `<div class="raster"><label class="feld breit"><span>Ergebnis</span>${combobox('erg', L.map(x => x.t), alt.erg || '', { id: 'me-erg', platz: 'z. B. Verschmutzt' })}</label>
+    ${felder([['bem', 'Bemerkung', 'textlang', { zeilen: 2, max: 500 }]], { bem: alt.bem || '' }, 'me-')}</div><p class="mut klein">Freier Text ist erlaubt; er wird beim Abschluss als Sonderfall abgefragt.</p>`,
+    { okText: 'Übernehmen', beiOk: d => { const x = lesen(d); if (!x.erg) throw new Error('Bitte ein Ergebnis eingeben oder wählen.'); return x; } });
+  if (!r) return false;
+  const k = PERG.kategorie(r.erg, L), e = { ok: 'ok', mangel: 'mangel', 'nicht geprueft': 'pnm', entfaellt: 'np', sonstiges: 'pnm' }[k];
+  if (e === 'mangel' && !await melderErgebnis(pid, key, 'mangel', { mitDialog: true })) return false;
+  const bem = k === 'mangel' ? undefined : [r.erg !== 'i. O.' && k !== 'ok' ? r.erg : '', r.bem].filter(Boolean).join(' – ');
+  if (e !== 'mangel') { unsicherWeg(pid, key); melderSetzen(pid, key, e, { bem, erg: r.erg, sonst: k === 'sonstiges' }); }
+  else { const p2 = hol(pid), f = 'm_' + mg, m = { ...(p2[f] || {}) }; if (m[nr]) { m[nr] = { ...m[nr], erg: String(r.erg).slice(0, 80) }; speichere('pruefung', pid, { [f]: m }); } }
+  return true;
+}
+/** Reihenfolge von Hand bestätigen: ein Melder bzw. alle bis zu ihm in der Klickfolge (Feld rb_<mg>_<nr> je Melder) */
+export function reihenfolgeBestaetigen(pid, key, bis = false) {
+  const p = hol(pid), K = RF.klickfolge(melderErg(p)).map(x => `${x.mg}/${x.nr}`), i = K.indexOf(key); if (i < 0) return false;
+  const f = {}, w = { ts: jetztIso(), von: S.benutzer?.name || '', quelle: 'hand' };
+  for (const k of bis ? K.slice(0, i + 1) : [key]) if (!p['rb_' + k.replace('/', '_')]) f['rb_' + k.replace('/', '_')] = w;
+  if (Object.keys(f).length) speichere('pruefung', pid, f);
+  return true;
+}
+/** Sonderfälle (freier Ergebnistext) vor dem Abschluss klären: Mangel, Bemerkung oder in Ordnung → false bei Abbruch */
+export async function sonderfaelleKlaeren(pid) {
+  const S_ = Object.entries(melderErg(hol(pid))).filter(([, e]) => e?.sonst); if (!S_.length) return true;
+  const r = await dialog('Sonderfälle klären', `<p>Diese Melder haben ein Ergebnis außerhalb der Vorschlagsliste. Bitte je Melder festlegen, wie es zählt:</p>
+    <table class="liste eng" id="sf-liste"><tbody>${S_.map(([k, e]) => `<tr><td>MG ${esc(k.replace('/', ' / Melder '))}</td><td>${esc(e.erg || e.bem || '')}</td><td><select data-sf="${esc(k)}" aria-label="Sonderfall MG ${esc(k)}">
+      <option value="bem">Bemerkung (nicht geprüft)</option><option value="mangel">Mangel</option><option value="ok">in Ordnung</option></select></td></tr>`).join('')}</tbody></table>`,
+    { okText: 'Übernehmen', beiOk: d => Object.fromEntries($$('[data-sf]', d).map(s => [s.dataset.sf, s.value])) });
+  if (!r) return false;
+  for (const [k, v] of Object.entries(r)) { const e = melderErg(hol(pid))[k] || {}; melderSetzen(pid, k, v === 'mangel' ? 'mangel' : v === 'ok' ? 'ok' : 'pnm', { bem: e.bem || e.erg || '', erg: e.erg || '', ts: e.ts || jetztIso() }); }
   return true;
 }
 /** Bemerkung zu einem eingetragenen Ergebnis; beim Mangel ist das die Mangelaufnahme (Beschreibung, Art, Foto) */
@@ -422,10 +461,16 @@ A.prGeraetBem = el => { const P = { ...(hol(PID).geraete || {}) }; P[el.dataset.
 A.prGeraeteOk = () => { const p = hol(PID), a = hol(p.anlage), P = { ...(p.geraete || {}) }; for (const r of geraeteZeilen(a)) if (!P[r.key]?.e) P[r.key] = { ...(P[r.key] || {}), e: 'Geprüft' }; setze({ geraete: P }); UI.neuZeichnen(); };
 
 // ---------------------------------------------------------------- Ereignisabgleich (Reihenfolge der Melderprüfung gegen Ereignisse)
-export function abgleich(p, a, toleranz = 120) {
-  const E = melderErg(p), ev = [];
-  const tage = new Set(p.tage || []);
+/** Auslösungen aus dem Ereignisspeicher, die zu dieser Prüfung gehören (Import an der Prüfung oder an ihren Tagen) */
+export function ereignisseVon(p, a) {
+  const ev = [], tage = new Set(p.tage || []);
   for (const r of liste('ereignisse', e => e.anlage === a.id && (e.pruefung === p.id || (e.ev || []).some(x => tage.has(String(x.ts).slice(0, 10)))))) for (const x of r.ev || []) if (x.mg && x.nr && (x.pruef || /feuer|alarm|test|revision/i.test(x.st || x.typ || '')) && (r.pruefung === p.id || tage.has(String(x.ts).slice(0, 10)))) ev.push(x);
+  return ev;
+}
+/** Lastenheft 16.12.2026 (2.1, C1): Reihenfolge je Melder (Klicknummer, erste Auslösung, Bestätigung von Hand) */
+export const reihenfolgeVon = (p, a) => RF.reihenfolgeAbgleich(RF.klickfolge(melderErg(p)), ereignisseVon(p, a), RF.bestaetigungen(p));
+export function abgleich(p, a, toleranz = 120) {
+  const E = melderErg(p), ev = ereignisseVon(p, a);
   if (!ev.length) return null;
   const nachMelder = new Map(); for (const x of ev) { const k = `${x.mg}/${x.nr}`; if (!nachMelder.has(k)) nachMelder.set(k, []); nachMelder.get(k).push(x); }
   const zeilen = [], ts = s => new Date(String(s).replace(' ', 'T')).getTime();
@@ -481,6 +526,7 @@ function abschluss(c, p, a) {
     ['notiz', 'Bemerkungen', 'textlang', { zeilen: 3 }], ['zustand', 'Anlagenzustand', 'wahl', { werte: F.listen().zustand, pflicht: true }]], w, 'ab-')}</div>${zusatzHtml(p, a, 'abschluss')}
     ${(() => { const pl = prPlaus(p, a); return pl.length ? `<h3>Plausibilitätsprüfung</h3>${plausHtml(pl, p.abw, 'p:' + p.id, !F.darf(1))}` : ''; })()}
     ${(() => { const h = abschlussHinweise(p, a); return h.length ? `<div class="hinweis"><b>Bitte prüfen:</b><ul>${h.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''; })()}
+    ${(() => { const R = reihenfolgeVon(p, a), z = RF.reihenfolgeZahlen(R); return R.length ? `<p id="rb-zahlen"><b>Reihenfolge der Melderprüfung:</b> ${z.bestaetigt} bestätigt · <span class="${z.abweichend ? 'rot' : ''}">${z.abweichend} abweichend</span> · ${z.offen} unbestätigt</p>` : ''; })()}
     ${ab ? `<h3>Ereignisabgleich <small class="mut">${ab.ereignisse} Ereignisse, Toleranz ${ab.toleranz} s</small></h3><p>${ab.zahl.ok} bestätigt · <span class="${ab.zahl.fehlt ? 'rot' : ''}">${ab.zahl.fehlt} ohne Ereignis</span> · ${ab.zahl.zeit} Zeit weicht ab · ${ab.zahl.extra} nur im Ereignisspeicher</p>
       <details><summary>Einzelheiten</summary><table class="liste eng"><tbody>${ab.zeilen.filter(x => x.s !== 'ok').map(x => `<tr><td>${esc(x.k)}</td><td>${esc(x.t)}</td></tr>`).join('') || '<tr><td>Alle geprüften Melder sind durch Ereignisse bestätigt.</td></tr>'}</tbody></table></details>
       <p class="mut klein">Ein Melder ohne passendes Ereignis gilt nicht automatisch als falsch geprüft; nicht zuordenbare Ereignisse gelten nie als Nachweis.</p>` : ''}
@@ -514,6 +560,7 @@ A.prAbbrechen = async () => {
   location.hash = F.echterAuftrag(p) ? `#/auftrag/${p.auftrag}/phase-${p.id}` : `#/anlage/${p.anlage}/pruefungen`;   // im Auftrag bleiben
 };
 A.prAbschliessen = async () => {
+  if (hol(PID)?.zustand && !await sonderfaelleKlaeren(PID)) return;   // 16.12.2026 (2.2): freie Ergebnistexte zuerst klären (danach den neuen Stand lesen)
   const p = hol(PID), a = hol(p.anlage), l = luecken(p, a);
   if (!p.zustand) { toast('Bitte zuerst den Anlagenzustand wählen.', 'fehler'); return; }
   if (revSigFehlt(p)) { toast('Die Revision braucht eine neue Unterschrift des Technikers (unten bei „Unterschriften“).', 'fehler'); return; }
@@ -552,13 +599,31 @@ A.prAbschliessen = async () => {
   const revF = revAbschlussFelder(p);
   if (inRev(p)) { const U = { ...(p.unterschriften || {}) }; for (const r of Object.keys(U)) if (sigAlt(p, U[r])) delete U[r]; revF.unterschriften = U; }   // Unterschriften der früheren Fassung gelten nicht für die neue
   speichere('pruefung', p.id, { ...revF, punkte: { ...fehlend, ...(p.punkte || {}) }, status: 'abgeschlossen', abgeschlossen: jetztIso(), datum, neueMaengel: [...(inRev(p) ? p.neueMaengel || [] : []), ...neu], plaus: plausEnde, hinweise: hw, zusatz: zusatzEnde, abgleich: ab ? { zahl: ab.zahl, ereignisse: ab.ereignisse } : null, bloeckeListe: F.bloecke(a, p.art).map(b => ({ titel: b.titel, punkte: b.punkte.map(x => ({ id: x.id, n: x.n })) })) });
-  speichere('pruefung', p.id, { protokoll: pruefungHtml(hol(p.id)) });     // unveränderliche Fassung des Protokolls
+  speichere('pruefung', p.id, { protokoll: pruefungHtml(hol(p.id)) });     // bleibt bis Schritt 5 (P4: zweiter Abschluss/Revision am Server hängt daran)
+  // Lastenheft 16.12.2026 (2.8): das Protokoll ist zusätzlich ein Dokument (versiegelt, PDF an der Anlage, Unterschriften nachholbar)
+  const did = await pruefprotokollAblegen(p.id, { notiz: inRev(p) ? 'Revision der Prüfung' : '' });
   vorgangBeenden('pruefung', p.id); vorgangAlleBeenden('pruefung', p.id); internerAuftragFertig(p.id);   // offenen Vor-Ort-Eintrag von heute schließen (Spec C), bei eigenständiger Prüfung auch fremde offene
   if (p.termin && hol(p.termin)) speichere('termin', p.termin, { erledigt: true });
   for (const t of F.quartalsTermine(a.id, p.jahr, p.quartal)) speichere('termin', t.id, { erledigt: true });
   toast('Prüfung abgeschlossen.' + (neu.length ? ` ${mehrzahl(neu.length, 'Mangel', 'Mängel')} angelegt.` : ''));
   UI.neuZeichnen();
+  if (did) await (await import('./dokumenteditor.js')).unterschreiben(did);   // Unterschriftsfrage; später nachholbar
+  UI.neuZeichnen();
 };
+/** Dokument „Prüf- und Wartungsprotokoll“ einer Prüfung (neuester Stand) */
+export const pruefprotokollVon = pid => liste('dokument', d => d.pruefung === pid && d.art === 'pruefprotokoll' && !d.geloescht)
+  .sort((x, y) => (+y.rev || 0) - (+x.rev || 0) || String(y.zeit || '').localeCompare(String(x.zeit || '')))[0] || null;
+/** Protokoll aus den Prüfdaten als Dokument ablegen und fertigstellen (Siegel, PDF). Gibt es schon eins (Revision, Storno), entsteht ein neuer Stand. → Kennung */
+export async function pruefprotokollAblegen(pid, { notiz = '' } = {}) {
+  const p = hol(pid), a = hol(p.anlage), DE = await import('./dokumenteditor.js'), T = pruefungTeile(p), alt = pruefprotokollVon(pid);
+  const daten = { art: 'pruefprotokoll', titel: T.titel, kopf: DE.kopfVon(a, p.auftrag ? hol(p.auftrag) : null, p.art),
+    bloecke: [{ art: 'kopfdaten', zusatz: T.angaben }, { art: 'html', html: T.inhalt }, { art: 'unterschrift', rollen: ['Prüfer', 'Betreiber'] }] };
+  const id = alt ? speichere('dokument', null, { ...DST.neuerStand(alt, { neuErzeugt: daten, notiz, von: S.benutzer.name, datum: heute() }), zeit: jetztIso(), von: S.benutzer.name })
+    : speichere('dokument', null, { anlage: a.id, pruefung: pid, ...daten, zeit: jetztIso(), von: S.benutzer.name });
+  const r = await DE.dokFertigstellen(id); if (!r.ok) toast(r.meldung, 'fehler');
+  return id;
+}
+A.prProtokollAuf = async () => { const d = pruefprotokollVon(PID); if (d) location.hash = (await import('./dokumenteditor.js')).dokLink(d.id); };
 
 // ---------------------------------------------------------------- abgeschlossen / storniert
 /** Knöpfe einer abgeschlossenen Prüfung (Seite und Phasenkopf des Auftrags) */
@@ -572,11 +637,17 @@ function abgeschlossenAnsicht(el, p, a, eingebettet = false) {
     ${p.status === 'abgebrochen' ? `<p class="hinweis">Abgebrochen am ${de(p.abgebrochen?.zeit)} von ${esc(p.abgebrochen?.von || '')}: ${esc(p.abgebrochen?.grund || '')}. Der Stand ist nur zur Ansicht und zählt nicht.</p>` : ''}
     ${eingebettet ? '' : zeitenFuer('pruefung', p.id, true)}
     <iframe class="protokoll" title="Protokoll" sandbox="allow-same-origin"></iframe>`;
-  $('iframe.protokoll').srcdoc = p.protokoll || pruefungHtml(p);
+  const d = p.status !== 'abgeschlossen' ? null : pruefprotokollVon(p.id), f = $('iframe.protokoll');
+  if (d && f) {   // Lastenheft 16.12.2026 (2.8): Protokoll ist das Dokument
+    const st = { entwurf: 'in Bearbeitung', versiegelt: 'fertig, noch ohne Unterschrift', teilweise: 'fertig, Unterschriften teilweise', vollstaendig: 'fertig und unterschrieben', ungueltig: 'Unterschrift ungültig' }[dokStand(d)];
+    f.insertAdjacentHTML('beforebegin', `<div class="karte" id="pr-protokoll"><h3>Protokoll</h3><p><a href="#" data-a="prProtokollAuf">${esc(d.titel)}</a>${d.rev ? ` <small class="mut">${esc(DST.revText(d.rev))}</small>` : ''} · <span class="mut">${esc(st || '')}</span></p></div>`);
+    if (!p.protokoll) f.remove();
+  }
+  if (f?.isConnected) f.srcdoc = p.protokoll || pruefungHtml(p);   // Prüfdaten-Ansicht wie bisher (ältere Prüfungen nur so)
   protokollNeuErzeugen('pruefung', p);    // nach einem zweiten Abschluss (P4.4)
 }
 A.prDruck = () => { const p = hol(PID); if (!protokollGesperrt(p)) pruefungDrucken(p, true); };
 A.prStorno = async () => {
   const g = await dialog('Protokoll stornieren', `<p>Für falsch gespeicherte Protokolle. Es bleibt im Archiv, gilt aber nicht mehr; das Quartal wird zurückgesetzt. Mängel bleiben und sollten geprüft werden.</p>${felder([['grund', 'Begründung', 'textlang', { pflicht: true }]])}`, { okText: 'Stornieren', gefahr: true, beiOk: d => { pflicht(d); return lesen(d).grund; } });
-  if (g) { speichere('pruefung', PID, { storno: { grund: g, datum: heute(), von: S.benutzer.name } }); UI.neuZeichnen(); }
+  if (g) { speichere('pruefung', PID, { storno: { grund: g, datum: heute(), von: S.benutzer.name } }); if (pruefprotokollVon(PID)) await pruefprotokollAblegen(PID, { notiz: 'Storno: ' + g }); UI.neuZeichnen(); }   // 16.12.2026 (2.8): neuer Stand mit Storno-Vermerk
 };

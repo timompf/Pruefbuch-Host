@@ -45,7 +45,7 @@ try:
             # Menü: alle Ergebnisse, Bemerkung erst mit Ergebnis
             zelle(pg, "1/2").click(button="right"); pg.wait_for_selector(".kontextmenue")
             punkte = pg.locator(".kontextmenue [data-mm]").evaluate_all("L => L.map(b => b.dataset.mm)")
-            L.pruefe(punkte == ["e:ok", "e:mangel", "e:pnm", "e:np", "e:", "bem", "plan", "notiz"] and pg.locator('.kontextmenue [data-mm="bem"]').is_disabled() and pg.locator('.kontextmenue [data-mm="e:"]').get_attribute("aria-checked") == "true", "Menü: Ergebnisse, Bemerkung, Plan, Notiz; „Bemerkung“ erst mit Ergebnis", punkte)
+            L.pruefe(punkte == ["e:ok", "e:mangel", "e:pnm", "e:np", "e:", "erg", "bem", "plan", "notiz"] and pg.locator('.kontextmenue [data-mm="bem"]').is_disabled() and pg.locator('.kontextmenue [data-mm="e:"]').get_attribute("aria-checked") == "true", "Menü: Ergebnisse, Bemerkung, Plan, Notiz; „Bemerkung“ erst mit Ergebnis", punkte)
             pg.keyboard.press("Escape"); L.pruefe(pg.locator(".kontextmenue").count() == 0, "Escape schließt das Menü")
             # Mangel über das Menü: Beschreibung wie bisher, Mangel sofort angelegt
             menue(pg, "1/2", "e:mangel"); d = pg.locator("dialog[open]")
@@ -145,7 +145,7 @@ try:
             L.pruefe(folge == ["ok", "mangel", "pnm", ""] and pg.locator("dialog[open]").count() == 0, "Inbetriebnahme: dieselbe Klickfolge, ohne Fenster", folge)
             pg.click('#ip-matrix [data-k="1/2"]', button="right"); pg.wait_for_selector(".kontextmenue")
             punkte = pg.locator(".kontextmenue [data-mm]").evaluate_all("L => L.map(b => b.dataset.mm)")
-            L.pruefe(punkte == ["e:ok", "e:mangel", "e:pnm", "e:", "bem", "plan", "notiz"], "Inbetriebnahme: Menü ohne „nicht prüfpflichtig“", punkte)
+            L.pruefe(punkte == ["e:ok", "e:mangel", "e:pnm", "e:", "erg", "bem", "plan", "notiz"], "Inbetriebnahme: Menü ohne „nicht prüfpflichtig“", punkte)
             pg.click('.kontextmenue [data-mm="e:pnm"]'); pg.fill("dialog[open] #mb-bem", "Decke noch offen"); ok(pg); pg.wait_for_timeout(300)
             L.pruefe(erg(pg, pid, "1/2").get("e") == "pnm" and erg(pg, pid, "1/2").get("bem") == "Decke noch offen" and "nicht möglich" in pg.inner_text(".kennzahlen"), "Inbetriebnahme: „nicht möglich“ mit Bemerkung, eigene Kennzahl")
             gmenue(pg, 2, "g:mangel"); pg.fill("dialog[open] #f-text", "Glasscheiben fehlen"); ok(pg); pg.wait_for_timeout(400)

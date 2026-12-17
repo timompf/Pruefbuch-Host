@@ -8,7 +8,7 @@ const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const de = s => { const m = String(s || '').match(/^(\d{4})-(\d\d)-(\d\d)/); return m ? `${m[3]}.${m[2]}.${m[1]}` : String(s || ''); };
 const UML = { ä: 'ae', ö: 'oe', ü: 'ue', Ä: 'Ae', Ö: 'Oe', Ü: 'Ue', ß: 'ss' };
 const sauber = t => String(t || '').replace(/[äöüÄÖÜß]/g, c => UML[c]).normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
-export const ARTEN = { mgverz: 'Meldegruppenverzeichnis', geraete: 'Geräteverzeichnis', steuermatrix: 'Steuermatrix', ibnprotokoll: 'Inbetriebnahmeprotokoll', schallmessung: 'Schallmessprotokoll', uebergabe: 'Übergabebericht', unterweisung: 'Unterweisungsprotokoll', abnahme: 'Abnahmeprotokoll', maengelbericht: 'Mängelbericht', blockschaltbild: 'Blockschaltbild', frei: 'Dokument' };
+export const ARTEN = { mgverz: 'Meldegruppenverzeichnis', geraete: 'Geräteverzeichnis', steuermatrix: 'Steuermatrix', ibnprotokoll: 'Inbetriebnahmeprotokoll', schallmessung: 'Schallmessprotokoll', uebergabe: 'Übergabebericht', unterweisung: 'Unterweisungsprotokoll', abnahme: 'Abnahmeprotokoll', maengelbericht: 'Mängelbericht', pruefprotokoll: 'Prüf- und Wartungsprotokoll', blockschaltbild: 'Blockschaltbild', frei: 'Dokument' };
 export const dokumentName = (fertig, objekt, titel, rev = 0) => [String(fertig || '').slice(0, 10), sauber(objekt) || 'Objekt', sauber(titel) || 'Dokument', ...(+rev > 0 ? ['R' + String(+rev).padStart(2, '0')] : [])].join('-');   // 1.9.0: weitere Stände mit -R01 …
 
 /** Firmenlogo in das Schriftfeld eines Blockschaltbild-Blatts (Platzhalter aus blockschaltbild.js); nur Bilddaten */
@@ -19,6 +19,8 @@ function blockHtml(b, d) {
   if (b.art === 'text') return `${b.titel ? `<h2>${esc(b.titel)}</h2>` : ''}<p>${esc(b.text).replace(/\n/g, '<br>')}</p>`;
   if (b.art === 'tabelle') return `${b.titel ? `<h2>${esc(b.titel)}</h2>` : ''}<div class="dok-tabelle"><table class="daten"><thead><tr>${(b.kopf || []).map(x => `<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${(b.zeilen || []).map(z => `<tr>${z.map(x => `<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
   if (b.art === 'unterschrift') return `<div class="unterschriften">${(b.rollen || ['Errichter', 'Betreiber']).map(r => { const s = (d.unterschriften || {})[r]; return `<div class="ufeld"><div class="ulinie">${s?.svg && !d.ohneUnterschrift ? s.svg : ''}</div><div>${esc(r)}${s?.name ? ': ' + esc(s.name) : ''}${s?.ts && !d.ohneUnterschrift ? ` · ${esc(de(s.ts))}` : ''}</div></div>`; }).join('')}</div>`;
+  // Lastenheft 16.12.2026 (2.8): Inhalt eines Prüfprotokolls aus den Prüfdaten (protokoll.js, Daten dort über esc()); zur Sicherheit ohne Skripte, Rahmen und Ereignisse
+  if (b.art === 'html') return `<div class="protokollinhalt">${String(b.html || '').replace(/<(script|iframe|object|embed|base|meta|link|style)\b[\s\S]*?(<\/\1>|>)/gi, '').replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '').replace(/(href|src)\s*=\s*(["'])\s*(javascript|file):[^"']*\2/gi, '')}</div>`;
   if (b.art === 'svg') return `${b.titel ? `<h2>${esc(b.titel)}</h2>` : ''}<div class="svgblock${b.blatt ? ' blatt' : ''}">${logoImBlatt(String(b.svg || ''), d && d.logo).replace(/<script[\s\S]*?<\/script>/gi, '').replace(/\son\w+="[^"]*"/gi, '')}</div>`;
   return '';
 }
@@ -33,7 +35,7 @@ export function dokumentHtml(d, o = {}) {
 header.dokkopf{display:grid;grid-template-columns:1fr 2fr 1fr;gap:6px;margin-bottom:10px}.kachel{border:1px solid #000;padding:6px;display:flex;align-items:center;justify-content:center;min-height:42px;text-align:center}
 .kachel[data-teil=titel]{font-size:14pt;font-weight:700}.logo{max-height:40px;max-width:100%}footer.dokfuss{display:flex;justify-content:space-between;font-size:8.5pt;margin-top:14px;border-top:1px solid #000;padding-top:3px}
 table{border-collapse:collapse;width:100%;margin:6px 0}th,td{border:1px solid #444;padding:3px 5px;vertical-align:top;text-align:left}th{background:#eee}h2{font-size:12pt;margin:12px 0 4px}
-.unterschriften{display:flex;gap:24px;margin-top:24px}.ufeld{flex:1}.ulinie{border-bottom:1px solid #000;height:60px}.ulinie svg{height:58px;width:100%}.svgblock svg{max-width:100%;height:auto}.svgblock.blatt{break-inside:avoid;page-break-inside:avoid;text-align:center;margin:0 0 3mm}.svgblock.blatt svg{max-height:238mm;width:auto}
+.protokollinhalt table{border-collapse:collapse;width:100%;margin:2px 0 6px}.protokollinhalt th,.protokollinhalt td{border:1px solid #999;padding:2px 5px;text-align:left;vertical-align:top}.protokollinhalt th{background:#eee}.protokollinhalt tr{break-inside:avoid}.protokollinhalt .mut{color:#555}.protokollinhalt .rot{color:#b00020;font-weight:600}.protokollinhalt .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:2px 16px}.protokollinhalt .grid div b{display:inline-block;min-width:38%}.protokollinhalt .storno{border:3px solid #b00020;color:#b00020;padding:6px;font-weight:700;text-align:center;margin:6px 0}.unterschriften{display:flex;gap:24px;margin-top:24px}.ufeld{flex:1}.ulinie{border-bottom:1px solid #000;height:60px}.ulinie svg{height:58px;width:100%}.svgblock svg{max-width:100%;height:auto}.svgblock.blatt{break-inside:avoid;page-break-inside:avoid;text-align:center;margin:0 0 3mm}.svgblock.blatt svg{max-height:238mm;width:auto}
 .dok-tabelle{overflow-x:auto;max-width:100%}.dok-tabelle>table{margin:6px 0}
 @media (max-width:600px){header.dokkopf{grid-template-columns:1fr}footer.dokfuss{flex-wrap:wrap;gap:2px 12px}.fname{overflow-wrap:anywhere}th,td{overflow-wrap:anywhere}}
 @media print{.dok-tabelle{overflow:visible}}
@@ -63,13 +65,16 @@ export function dokumentAusDaten(art, a, entwurf, p, ctx = {}) {
   } else if (art === 'ibnprotokoll') {
     B[0].zusatz.push(['Datum', de(p.datum)], ['Ergebnis', p.ergebnis || '–']);
     for (const s of ctx.katalog?.abschnitte || []) { if (s.checkliste && p.ckab) continue; const W = p['i_' + s.id] || {}; const Z = s.liste ? [] : s.p.filter(x => W[x[0]]).map(x => [x[1], W[x[0]].e || W[x[0]].wert || '', W[x[0]].bem || '']); if (Z.length) B.push({ art: 'tabelle', titel: s.t, kopf: ['Prüfpunkt', 'Ergebnis', 'Bemerkung'], zeilen: Z }); }
-    if (ctx.checkliste) { const C = ctx.checkliste; B.push({ art: 'text', titel: 'Abnahme und Aufschaltung', text: [C.tab ? 'Geltende TAB: ' + C.tab : '', ...(C.gruppen || []).map(g => `${g.gruppe}:\n${g.punkte.map(x => '– ' + x).join('\n')}`)].filter(Boolean).join('\n\n') }); }   // Checkliste der IBN (Spec 2026-12-11)
+    // Lastenheft 16.12.2026 (2.7): „Abnahme und Aufschaltung“ steht nicht im Protokoll, sondern als Karte auf der IBN-Übersicht
     const ML = melderListe(entwurf).filter(({ m }) => m.status !== 'bestand'), neuT = {}, gepr = ML.filter(({ g, m }) => pruefOk(p, g.mg, m.nr));
     for (const { g, m } of ML) if (m.status === 'neu') neuT[m.art || g.art || '–'] = (neuT[m.art || g.art || '–'] || 0) + 1;
     const nNeu = ML.filter(({ m }) => m.status === 'neu').length;
     B.push({ art: 'text', titel: 'Melder', text: `Prüfumfang ${ML.length} Melder, geprüft ${gepr.length}. Davon ${nNeu} in Betrieb genommen: ${Object.entries(neuT).map(([t, n]) => `${t} × ${n}`).join(', ') || '–'}` });
     const MP = (ctx.messpunkte || []).filter(m => m.art === 'schall');
     if (MP.length) B.push({ art: 'tabelle', titel: 'Messwerte Schallpegel', kopf: ['Nr.', 'Ort', 'Ruhepegel dB(A)', 'Alarm dB(A)'], zeilen: MP.map(m => [String(m.nr), m.ort || '', String(m.ruhe ?? ''), String(m.alarm ?? '')]) });
+    const MS = (ctx.messpunkte || []).filter(m => m.art === 'stipa');   // 16.12.2026 (2.6, E1): wie im bisherigen Abschlussprotokoll
+    if (MS.length) B.push({ art: 'tabelle', titel: 'Messwerte STIPA', kopf: ['Nr.', 'Ort', 'Etage', 'Bereich', 'STI'], zeilen: MS.map(m => [String(m.nr), m.ort || '', m.etage || '', m.bereich || '', String(m.sti ?? '')]) });
+    if ((ctx.offeneMelder || []).length) B.push({ art: 'text', titel: 'Offene bzw. erneut zu prüfende Melder', text: ctx.offeneMelder.join(', ') + (p.abschlussBem ? '\nBemerkung: ' + p.abschlussBem : '') });   // 16.12.2026 (2.6, E1)
     const bem = [p.bem, protokollVermerke(p)].filter(Boolean).join('\n'); if (bem) B.push({ art: 'text', titel: 'Bemerkungen', text: bem });
     if ((ctx.ibnMaengel || []).length) B.push(maengelTabelle('Mängel der Inbetriebnahme', ctx.ibnMaengel));   // 1.9.0: Mängel der IBN-Phase
     B.push({ art: 'unterschrift', rollen: ['Errichter', 'Betreiber'] });
@@ -132,4 +137,37 @@ export function vorlageZuBloecken(inhalt) {
     else { const T = inhalt.tabellen[i] || []; if (!T.length) continue; out.push({ art: 'tabelle', kopf: T[0].map(String), zeilen: T.slice(1).map(z => z.map(String)) }); }
   }
   return out;
+}
+
+// ---------------------------------------------------------------- Lastenheft 16.12.2026 (2.5, D3/D4): Zeilen der Verzeichnisse sortieren und verschieben
+const leerZeile = z => !(z || []).some(x => String(x ?? '').trim());
+const zahlWert = v => { const s = String(v ?? '').trim().replace(',', '.'); return /^-?\d+(\.\d+)?$/.test(s) ? +s : null; };
+/** Sortieren nach Spalte (richtung 1 auf, −1 ab, 0 = original); Leerzeilen trennen Abschnitte und bleiben an ihrer Stelle */
+export function zeilenSortieren(zeilen, spalte, richtung, original = zeilen) {
+  if (!richtung) return (original || []).map(z => [...z]);
+  const vgl = (a, b) => { const x = a[spalte], y = b[spalte], nx = zahlWert(x), ny = zahlWert(y);
+    return richtung * (nx !== null && ny !== null ? nx - ny : String(x ?? '').localeCompare(String(y ?? ''), 'de', { numeric: true })); };
+  const out = []; let abschnitt = [];
+  const raus = () => { out.push(...abschnitt.sort(vgl)); abschnitt = []; };
+  for (const z of zeilen || []) { if (leerZeile(z)) { raus(); out.push([...z]); } else abschnitt.push([...z]); }
+  raus(); return out;
+}
+/** Zeile von Index „von“ nach Index „nach“ verschieben */
+export function zeileVerschieben(zeilen, von, nach) {
+  const L = (zeilen || []).map(z => [...z]); if (von < 0 || von >= L.length || nach < 0 || nach >= L.length) return L;
+  const [z] = L.splice(von, 1); L.splice(nach, 0, z); return L;
+}
+/** „Neu einlesen“ mit Handreihenfolge (2.5 D3/D4): Zeilen der Tabellen (gleicher Index, gleiche Spalten) nach dem Schlüssel der ersten Spalte
+ *  in der bisherigen Reihenfolge, Leerzeilen an ihrer Stelle, neue Zeilen am Ende, entfallene fehlen */
+export function handfolgeUebernehmen(altBloecke, neuBloecke) {
+  return (neuBloecke || []).map((b, i) => {
+    const a = (altBloecke || [])[i];
+    if (b?.art !== 'tabelle' || a?.art !== 'tabelle' || JSON.stringify(a.kopf || []) !== JSON.stringify(b.kopf || [])) return b;
+    const pool = (b.zeilen || []).filter(z => !leerZeile(z)), out = [];
+    for (const z of a.zeilen || []) {
+      if (leerZeile(z)) { out.push([...z]); continue; }
+      const k = pool.findIndex(x => String(x[0] ?? '') === String(z[0] ?? '')); if (k >= 0) out.push(pool.splice(k, 1)[0]);
+    }
+    return { ...b, zeilen: [...out, ...pool] };
+  });
 }

@@ -7,7 +7,7 @@ bearbeiten“ und mischt den Teilwert in die Revision R03 ein. Aufruf: python3 t
 import os, sys, time
 from playwright.sync_api import sync_playwright, expect
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from ibn_helfer import Lauf, aufbauen, browser, hol, ok, ruhig, warte, req, reiter, PW, TEST_ZEIT
+from ibn_helfer import Lauf, aufbauen, browser, hol, ok, ruhig, warte, req, reiter, PW, TEST_ZEIT, unterschrift_spaeter
 
 L = Lauf("Zweiter Abschluss wird Revision (P4.4)")
 PW = dict(PW, lea="leageheim1")
@@ -46,7 +46,7 @@ def melder(seite, key, e, ts):
 def abschliessen(seite):
     seite.goto(U.host + "/#/pruefung/p1"); seite.wait_for_selector(".seitenmenue")
     reiter(seite, '.seitenmenue a[href$="/abschluss"]'); seite.locator("#ab-zustand").select_option("Voll funktionsfähig"); time.sleep(0.3)
-    seite.click("text=Prüfung abschließen"); ok(seite)
+    seite.click("text=Prüfung abschließen"); ok(seite); unterschrift_spaeter(seite)   # 16.12.2026 (2.8)
     expect(seite.locator("iframe.protokoll")).to_be_visible()
 
 
@@ -172,7 +172,7 @@ try:
         pb.click('[data-a="prSign"][data-r="techniker"]')
         bx = pb.locator("dialog[open] canvas").bounding_box()
         pb.mouse.move(bx["x"] + 20, bx["y"] + 40); pb.mouse.down(); pb.mouse.move(bx["x"] + 200, bx["y"] + 80, steps=8); pb.mouse.up(); ok(pb)
-        pb.click("text=Prüfung abschließen"); ok(pb)
+        pb.click("text=Prüfung abschließen"); ok(pb); unterschrift_spaeter(pb)
         expect(pb.locator("iframe.protokoll")).to_be_visible()
         ende = time.time() + TEST_ZEIT / 1000
         while time.time() < ende and konflikt_offen():

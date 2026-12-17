@@ -3,6 +3,7 @@ Akkutausch- und Meldertausch-Mangel, EMA mit Melderangaben und Übertragungsger�
 Aufruf: python tests/browser_pruefung2.py http://localhost:8093   (Server mit leerem Datenordner)"""
 import sys, re, time, os
 from playwright.sync_api import sync_playwright, expect
+from vorgang_hilfe import unterschrift_spaeter   # 16.12.2026 (2.8)
 
 URL = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8093"
 BSP = os.path.join(os.path.dirname(os.path.abspath(__file__)), "beispieldaten")
@@ -69,7 +70,7 @@ with sync_playwright() as p:
     abschluss_oeffnen(pg)
     pg.locator("#ab-zustand").select_option("Voll funktionsfähig"); time.sleep(0.4)
     expect(pg.locator(".hinweis", has_text="obwohl")).to_be_visible()             # Widerspruch Zustand ↔ Mängel
-    pg.click("text=Prüfung abschließen"); ok(pg)
+    pg.click("text=Prüfung abschließen"); ok(pg); unterschrift_spaeter(pg)
     expect(pg.locator("iframe.protokoll")).to_be_visible()
     fr = pg.frame_locator("iframe.protokoll")
     expect(fr.locator("text=Die ÜE wurde nicht abgeschaltet")).to_be_visible()
@@ -83,7 +84,7 @@ with sync_playwright() as p:
     pg.goto(URL + "/#/anlage/a1"); pg.click("text=Wartung / Inspektion starten")
     d = pg.locator("dialog[open]"); d.locator("#f-quartal").select_option("3"); d.locator("#f-art").select_option("Inspektion"); ok(pg)
     abschluss_oeffnen(pg); pg.locator("#ab-zustand").select_option("Eingeschränkt funktionsfähig"); time.sleep(0.3)
-    pg.click("text=Prüfung abschließen"); ok(pg); expect(pg.locator("iframe.protokoll")).to_be_visible()
+    pg.click("text=Prüfung abschließen"); ok(pg); unterschrift_spaeter(pg); expect(pg.locator("iframe.protokoll")).to_be_visible()
     pg.goto(URL + "/#/anlage/a1/maengel")
     expect(pg.locator("td", has_text="Akkutausch überfällig")).to_have_count(n1)
 

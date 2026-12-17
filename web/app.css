@@ -141,6 +141,14 @@ table.matrix{border-collapse:collapse;background:var(--flaeche)}
 /* Dialoge */
 dialog.dlg{border:1px solid var(--linie);border-radius:12px;padding:0;width:min(640px,96vw);max-height:92vh;background:var(--flaeche);color:var(--text);box-shadow:0 10px 40px rgba(0,0,0,.25)}
 dialog.dlg.breit{width:min(1080px,97vw)}
+/* Lastenheft 16.12.2026 (2.6): Unterschrift am Handy quer – Dialog um 90° gedreht, Zeichenfläche über die ganze lange Seite */
+dialog.dlg.sig-gedreht{position:fixed;inset:auto;left:50%;top:50%;margin:0;width:100vh;height:100vw;max-width:none;max-height:none;border-radius:0;transform:translate(-50%,-50%) rotate(90deg)}
+dialog.dlg.sig-gedreht form{max-height:none;height:100%}dialog.dlg.sig-gedreht header{display:none}
+dialog.dlg.sig-gedreht .dlg-inhalt{padding:6px 8px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;overflow:hidden}
+dialog.dlg.sig-gedreht .sigflaeche{order:-1;flex:0 0 100%;max-width:none;margin:0}
+dialog.dlg.sig-gedreht .raster{display:flex;gap:8px;flex:1;margin:0}dialog.dlg.sig-gedreht .dlg-inhalt>p.mut,dialog.dlg.sig-gedreht .sig-hinweis{display:none}
+dialog.dlg.sig-gedreht footer{padding:4px 8px}
+.sig-hinweis{margin:4px 0}
 dialog.dlg::backdrop{background:rgba(0,0,0,.4)}
 dialog.dlg form{display:flex;flex-direction:column;max-height:92vh}
 dialog.dlg header{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid var(--linie)}dialog.dlg header h2{margin:0}
@@ -993,6 +1001,30 @@ dialog.anleitungpopup .wikitext{overflow-wrap:anywhere}dialog.anleitungpopup .wi
 tr.zeilenklick,[data-zeilenklick]{cursor:pointer}tr.zeilenklick:focus-visible,[data-zeilenklick]:focus-visible{outline:2px solid var(--akzent);outline-offset:-2px}
 #ib-zentrale .zb-zeile{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1.5fr) 4.5rem auto;gap:6px;margin:4px 0}#ib-zentrale .feldhinweis{color:var(--rot,#b00);min-height:1.2em;margin:4px 0}
 #haupt{overflow-anchor:none}   /* Lastenheft 16.12. (1.1): beim Neuzeichnen stellt das Programm die Lage selbst wieder her – der Ausgleich des Browsers verschob sonst die Seite */
+/* Lastenheft 16.12.2026 (2.2): Combobox */
+.combobox { position: relative; }
+.combobox input { width: 100%; }
+.cb-liste { position: absolute; z-index: 30; left: 0; right: 0; top: 100%; margin: 2px 0 0; padding: 4px 0; list-style: none; max-height: 14em; overflow-y: auto;
+  background: var(--karte, #fff); border: 1px solid var(--rand, #ccc); border-radius: 6px; box-shadow: 0 4px 12px rgba(0,0,0,.15); }
+.cb-liste li { padding: 6px 10px; cursor: pointer; min-height: 32px; display: flex; align-items: center; }
+.cb-liste li.aktiv, .cb-liste li:hover { background: var(--hover, #eef3fb); }
+/* Lastenheft 16.12.2026 (2.1, C1): Nummer der Klickfolge am Melder, Reihenfolge bestätigt bzw. abweichend */
+.mz[data-klick]:not([data-klick=""]) { position: relative; }
+.mz[data-klick]:not([data-klick=""])::after { content: attr(data-klick); position: absolute; top: 1px; right: 2px; font-size: 9px; line-height: 1; opacity: .75; }
+.mz.rb-bestaetigt { box-shadow: inset 0 -3px 0 #2e7d32; }
+.mz.rb-abweichend { outline: 2px dashed #c77700; outline-offset: -2px; }
 /* Lastenheft 16.12.2026 (1.0b): Phasen in der Auftragsliste aufklappbar – schmal halten, Einträge brechen um (Tabelle bleibt im Fenster) */
 .k-auftrag .au-phasen-zeile { max-width: 13em; }
 .k-auftrag .au-phasen-zeile li { white-space: normal; overflow-wrap: anywhere; font-size: .9em; }
+/* Lastenheft 16.12.2026 (2.7): Karte „Abnahme & Aufschaltung“ auf der IBN-Übersicht */
+.ck-karte > summary { cursor: pointer; }
+.ck-karte .ck-gruppe-kurz { margin: 6px 0; }
+.ck-karte .check { display: flex; gap: 6px; align-items: flex-start; margin: 2px 0; }
+/* Lastenheft 16.12.2026 (2.5 D3/D4): Verzeichnisse – Angaben oben, Protokollansicht darunter; Zeilen ziehen/sortieren */
+.dokeditor.gestapelt{grid-template-columns:minmax(0,1fr)}
+.dokeditor.gestapelt .dk-tab{table-layout:fixed;width:100%}
+.dk-tab .dk-griff{width:5.2em;white-space:nowrap}.dk-tab td input,.dk-tab th input{width:100%;min-width:0;box-sizing:border-box}
+.dk-tab .zieh{cursor:grab;touch-action:none;user-select:none;padding:0 4px;display:inline-block}
+.dk-tab tr.dk-zieht{opacity:.5}.dk-tab tr.dk-ziel td{box-shadow:inset 0 2px 0 var(--akzent,#1565c0)}
+.dk-tab th .dk-sort{margin-left:2px}
+.dk-tab th{white-space:nowrap}.dk-tab th input{display:inline-block;width:calc(100% - 3.2em)}

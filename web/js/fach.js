@@ -1,5 +1,6 @@
 // BMA Servicebuch – Fachlogik: Katalog, Auswahllisten, Anlagen, Melder, Netzteile, Quartale, Mängel
 import { hol, liste, S } from './speicher.js';
+import * as PE_ from './pruefergebnis.js';
 import { heute, jahrVon, quartalVon, zahl, sortDe, klein } from './kern.js';
 import { OHNE_VERTRAG, mitVertrag } from './vertrag.js';
 import * as ST from './stamm.js';
@@ -73,6 +74,16 @@ export function eigenerTyp(name, kurz = '') {
 export const ROLLEN = ['Benutzer', 'Techniker', 'Projektleiter', 'Administrator'];
 export const stufe = () => ROLLEN.indexOf(S.benutzer?.rolle);
 export const darf = n => stufe() >= n;
+/** Lastenheft 16.12.2026 (2.6, 7): Dokument-Rechte – Kopie der Regel darf_dok in server.py (Administrator immer, Einzelrechte rechte.dok
+ *  gelten genau, sonst Vorgabe nach Rolle; „Siegel aufheben“ auch der Ersteller des Dokuments) */
+export const DOK_RECHTE = { dok_bearbeiten: 1, dok_unterschreiben: 1, dok_kunde: 1, dok_siegel: 2, dok_loeschen: 2 };
+export const DOK_RECHT_NAMEN = { dok_bearbeiten: 'Dokumente bearbeiten und erstellen', dok_unterschreiben: 'als Errichter unterschreiben', dok_kunde: 'Kunden unterschreiben lassen', dok_siegel: 'Siegel aufheben bzw. Revision anlegen', dok_loeschen: 'Dokumente löschen' };
+export function darfDok(recht, dok = null, ich = S.benutzer) {
+  const st = ROLLEN.indexOf(ich?.rolle); if (st >= 3) return true;
+  if (recht === 'dok_siegel' && dok?.ersteller && dok.ersteller === ich?.name) return true;
+  const L = ich?.rechte?.dok; if (Array.isArray(L)) return L.includes(recht);
+  return st >= (DOK_RECHTE[recht] ?? 3);
+}
 /** Löschrecht je Art – Kopie von LOESCHEN in server.py (tests/fach_test.mjs vergleicht beide). Arten ohne Eintrag: Schreibrecht, überall Stufe 1. */
 export const LOESCHEN = { kunde: 2, objekt: 2, anlage: 2, pruefung: 2, mangel: 2, wiki: 2, klaerung: 2, einstellung: 3,
   buchung: 1, lieferschein: 1, plan: 2, marker: 1, messpunkt: 1, dokument: 2, aufgabe: 1, terminserie: 1, person: 3 };
@@ -317,6 +328,8 @@ export const UEBERGABE_STD = ['Inbetriebsetzungsprotokoll liegt vor (DIN 14675-1
   'Betriebsbuch übergeben, erste Einträge vorgenommen', 'FSD/FSE in Betrieb, Objektschlüssel hinterlegt', 'Übertragungseinrichtung aufgeschaltet, Störungsweiterleitung an ständig besetzte Stelle',
   'Liste der eingewiesenen Personen an der Erstinformationsstelle hinterlegt', 'Schriftlicher Hinweis auf die Begehungspflicht, Zuständigkeit geklärt', 'Instandhaltungsvertrag angeboten bzw. abgeschlossen'];
 /** Vorgaben des Administrators (wie im Service Assistant): Firma, Akku-Lebensdauer, Melder-Lebensdauer, Übergabe-Checkliste, Datenumfang */
+/** Lastenheft 16.12.2026 (2.2): Vorschläge „Prüfergebnisse“ mit Kategorie (Einstellungen › Vorgaben) */
+export const pruefergebnisse = () => PE_.listeAus(vorgaben().pruefergebnisse);
 export function vorgaben() {
   const v = hol('vorgaben') || {};
   return { firma: '', akkuJahre: 4, ohneKomp: 5, lebensdauer: ['ORM', 'O/T', 'RAS', 'LRM'].map(typ => ({ typ, her: '', j: 8 })), uebergabe: UEBERGABE_STD, umfang: 'alles', vorschauTage: 14, registrierung: false, ...v };
