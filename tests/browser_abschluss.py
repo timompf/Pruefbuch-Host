@@ -47,7 +47,18 @@ def abschliessen(seite):
     seite.goto(U.host + "/#/pruefung/p1"); seite.wait_for_selector(".seitenmenue")
     reiter(seite, '.seitenmenue a[href$="/abschluss"]'); seite.locator("#ab-zustand").select_option("Voll funktionsfähig"); time.sleep(0.3)
     seite.click("text=Prüfung abschließen"); ok(seite); unterschrift_spaeter(seite)   # 16.12.2026 (2.8)
-    expect(seite.locator("iframe.protokoll")).to_be_visible()
+    expect(seite.locator("#pr-protokoll")).to_be_visible()   # 5.0: Protokoll ist das Dokument „Prüf- und Wartungsprotokoll“
+
+
+def dok_html(rid):
+    """Inhalt (Block „html“) eines Dokuments am Server"""
+    d = U.hol(U.host, U.A, rid)
+    return "".join(b.get("html", "") for b in ((d or {}).get("d") or {}).get("bloecke", []) if b.get("art") == "html") if d else ""
+
+
+def doks(pruefung):
+    """Kennungen der Protokoll-Dokumente einer Prüfung am Server (über die Sitzung von A)"""
+    return pa.evaluate("async pid => { const S = await import('./js/speicher.js'); return S.liste('dokument', d => d.pruefung === pid && d.art === 'pruefprotokoll').map(d => d.id); }", pruefung)
 
 
 try:
@@ -78,7 +89,9 @@ try:
         # ---- A gleicht zuerst ab (erster Abschluss), dann B (zweiter Abschluss → Revision)
         pa.goto(U.host + "/#/"); pa.context.set_offline(False); abgleich(pa)
         x = server("p1")
-        L.pruefe(x["status"] == "abgeschlossen" and not x.get("rev_nr") and "2 geprüft · 0 mit Mangel" in (x.get("protokoll") or ""), "A abgeglichen: R01 am Server", {k: x.get(k) for k in ("status", "rev_nr")})
+        D1 = doks("p1")
+        L.pruefe(x["status"] == "abgeschlossen" and not x.get("rev_nr") and not x.get("protokoll") and len(D1) == 1 and "2 geprüft · 0 mit Mangel" in dok_html(D1[0]),
+                 "A abgeglichen: R01 am Server, Protokoll als Dokument (kein HTML an der Prüfung)", {k: x.get(k) for k in ("status", "rev_nr")})
         pb.goto(U.host + "/#/"); pb.wait_for_selector("#haupt h1")
         cb.set_offline(False); abgleich(pb)
         expect(pb.locator(".toast", has_text="Die Prüfung war auf einem anderen Gerät schon abgeschlossen. Deine Ergebnisse sind als Revision R02 zusammengeführt.").last).to_be_visible()
@@ -118,18 +131,20 @@ try:
         z = pb.inner_text(".revinfo")
         L.pruefe("R02 vom" in z and "Zusammenführung zweier Abschlüsse" in z and "ersetzt R01" in z, "Revisionszeile „R02 vom … – Zusammenführung zweier Abschlüsse · ersetzt R01“", z)
         L.pruefe(pb.locator('.revinfo [data-a="revAlt"][data-nr="1"]').count() == 1 and "R01 ansehen" in z, "frühere Fassung R01", z)
+        pb.click('.revinfo [data-a="revAlt"][data-nr="1"]'); warte(pb, "location.hash.includes('dokument')")
+        L.pruefe(D1[0] in pb.evaluate("location.hash"), "„R01 ansehen“ öffnet den ersten Stand des Protokoll-Dokuments", pb.evaluate("location.hash"))
+        pb.goto(U.host + "/#/pruefung/p1"); pb.wait_for_selector(".revinfo")
         ruhig(pb)
         ende = time.time() + TEST_ZEIT / 1000
         while time.time() < ende and server("p1").get("protokoll_neu"):
             time.sleep(0.2)
         x = server("p1")
-        L.pruefe(not x.get("protokoll_neu") and "2 geprüft · 1 mit Mangel" in (x.get("protokoll") or ""), "Protokoll mit Meldern beider Sitzungen neu erzeugt, protokoll_neu weg",
-                 {"protokoll_neu": x.get("protokoll_neu"), "melder": (x.get("protokoll") or "").count("geprüft")})
-        L.pruefe("2 geprüft · 0 mit Mangel" in ((x.get("rev_alt") or [{}])[0].get("html") or ""), "R01 bleibt als frühere Fassung")
+        neu = dok_html("p1-r2")
+        L.pruefe(not x.get("protokoll_neu") and not x.get("protokoll") and "2 geprüft · 1 mit Mangel" in neu, "neuer Stand des Protokoll-Dokuments (p1-r2) mit Meldern beider Sitzungen, protokoll_neu weg",
+                 {"protokoll_neu": x.get("protokoll_neu"), "melder": neu.count("geprüft")})
+        L.pruefe("2 geprüft · 0 mit Mangel" in dok_html(D1[0]) and (U.hol(U.host, U.A, "p1-r2")["d"].get("reihe")), "R01 bleibt als früherer Stand des Dokuments")
         L.pruefe(pb.locator("#protokoll-neu").count() == 0 and not pb.locator('[data-a="prDruck"]').is_disabled(), "B: kein Hinweis mehr, Drucken/PDF frei")
-        fr = pb.frame_locator("iframe.protokoll")
-        expect(fr.locator("text=zusammengeführt").first).to_be_visible()
-        L.gut("Protokoll: Prüfkette mit Vermerk „zusammengeführt“")
+        L.pruefe("zusammengeführt" in neu and "R0" in pb.inner_text("#pr-protokoll"), "Protokoll: Prüfkette mit Vermerk „zusammengeführt“, Karte zeigt den neuen Stand", pb.inner_text("#pr-protokoll"))
         abgleich(pc); pc.goto(U.host + "/#/"); pc.goto(U.host + "/#/pruefung/p2"); pc.wait_for_selector(".revinfo")
         L.pruefe(pc.locator("#protokoll-neu").count() == 0 and not pc.locator('[data-a="prDruck"]').is_disabled(), "Benutzer nach dem Abgleich: Hinweis weg, Drucken/PDF frei")
         cc.close()
@@ -173,7 +188,7 @@ try:
         bx = pb.locator("dialog[open] canvas").bounding_box()
         pb.mouse.move(bx["x"] + 20, bx["y"] + 40); pb.mouse.down(); pb.mouse.move(bx["x"] + 200, bx["y"] + 80, steps=8); pb.mouse.up(); ok(pb)
         pb.click("text=Prüfung abschließen"); ok(pb); unterschrift_spaeter(pb)
-        expect(pb.locator("iframe.protokoll")).to_be_visible()
+        expect(pb.locator("#pr-protokoll")).to_be_visible()
         ende = time.time() + TEST_ZEIT / 1000
         while time.time() < ende and konflikt_offen():
             abgleich(pb); time.sleep(0.3)

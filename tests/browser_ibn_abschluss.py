@@ -47,6 +47,11 @@ try:
         ok(pg); warte(pg, "document.querySelector('#ib-protokoll a')")
         L.pruefe("fertig" in pg.inner_text("#ib-protokoll"), "Abschlussseite verlinkt das fertige Protokoll", pg.inner_text("#ib-protokoll"))
         pg.click('#ib-protokoll [data-a="ibProtokollAuf"]'); warte(pg, "location.hash.includes(%r)" % did); L.gut("Link öffnet das Dokument")
+        # 2b) Lastenheft 16.12.2026 (5.0): nach einem zweiten Abschluss (R02) entsteht ein neuer Stand des Protokolls mit fester Kennung <pid>-r2
+        r = pg.evaluate("async pid => { const R = await import('./js/revision.js'), S = await import('./js/speicher.js'); const p = { ...S.hol(pid), rev_nr: 2 }; return [await R.dokumentNachZusammenfuehrung(p), await R.dokumentNachZusammenfuehrung(p)]; }", pid2)
+        dn = hol(pg, pid2 + "-r2"); da = hol(pg, did)
+        L.pruefe(r == [pid2 + "-r2"] * 2 and dn.get("vorgaenger") == did and dn.get("rev") == (da.get("rev") or 0) + 1 and not dn.get("siegel") and da.get("siegel"),
+                 "IBN: neuer Stand <pid>-r2 einmal angelegt, alter Stand bleibt versiegelt", (r, dn.get("rev"), dn.get("vorgaenger")))
         # 3) zwei unabhängig angelegte Fassungen (zwei Geräte offline) → die spätere wird R+1
         pg.goto(U.host + "/#/anlage/a1"); pid3 = ibn_starten(pg)
         e1 = speichere(pg, "dokument", None, {"anlage": "a1", "pruefung": pid3, "art": "ibnprotokoll", "titel": "Inbetriebnahmeprotokoll", "zeit": "2026-12-17T08:00:00Z", "bloecke": []})
