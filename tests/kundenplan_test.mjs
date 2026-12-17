@@ -1067,5 +1067,17 @@ pruefe(!rk(p), '„keine“ bei gekündigter Anlage: keine Reaktivierung');
   pruefe(p.zeilen[0].kunde.stufe === 'klaerung', `Fix-Runde 1: Zeile im Kunden-Klärungsfall (${JSON.stringify(p.zeilen[0].kunde)})`);
   pruefe(!(p.kuendigen || []).some(k => k.id === 'ah'), `Fix-Runde 1: Anlage des ausgeblendeten Kunden mit gleicher Nr., gleichem Objekt und Typ nicht zur Kündigung vorgeschlagen (${JSON.stringify(p.kuendigen)})`);
 }
+// Lastenheft 16.12.2026 (G2): nach „Zusammenführen“ verschwindet die Gruppe aus „Ähnliche Schreibweisen“.
+// Ursache: Ziel war der Name aus der Datei – der vorhandene Kunde blieb als ähnliches Paar zum Ziel stehen und wurde nicht zugeordnet.
+{ const kd = (id, name, nr) => ({ id, name, nr, nrs: [] }), Dm = () => DB({ kunden: [kd('k1', 'Müller GmbH', '499')] }), Rm = [H, z('Mueller GmbH', '500', 'Haus M')];
+  let q = kundenPlanen(Rm, {}, Dm()); pruefe(q.aehnlich.length === 1, 'G2: Bestand „Müller GmbH“ + Import „Mueller GmbH“ sind ähnlich');
+  q = kundenPlanen(Rm, { zusammen: [{ namen: ['Mueller GmbH', 'Müller GmbH'], ziel: 'Mueller GmbH' }] }, Dm());
+  pruefe(q.aehnlich.length === 0 && q.summe.kundenNeu === 0 && q.summe.kundenVorhanden === 1 && q.zeilen[0].kdiff.some(d => d.k === 'kname' && d.alt === 'Müller GmbH' && d.neu === 'Mueller GmbH'), 'G2 (a): Ziel = Importname → Gruppe weg, vorhandener Kunde wird zugeordnet und umbenannt (kein zweiter Kunde)');
+  q = kundenPlanen(Rm, { zusammen: [{ namen: ['Mueller GmbH', 'Müller GmbH'], ziel: 'Müller GmbH' }] }, Dm());
+  pruefe(q.aehnlich.length === 0 && q.summe.kundenNeu === 0, 'G2 (a): Ziel = Bestandsname → Gruppe weg, vorhandener Kunde');
+  const R3n = [H, z('Genth und Dauter GmbH', '400', 'Zentrale'), z('Genth u. Dauter GmbH', '401', 'Lager'), z('GENTH & DAUTER', '402', 'Büro')];
+  q = kundenPlanen(R3n, { zusammen: [{ namen: ['Genth und Dauter GmbH', 'Genth u. Dauter GmbH', 'GENTH & DAUTER'], ziel: 'Genth u. Dauter GmbH' }] }, DB());
+  pruefe(q.aehnlich.length === 0 && q.summe.kundenNeu === 1, 'G2 (b): drei Namen in einer Gruppe → Gruppe weg, ein Kunde'); }
+
 console.log(`Kundenlisten-Tests: ${ok} bestanden, ${nok} fehlgeschlagen`);
 process.exit(nok ? 1 : 0);
