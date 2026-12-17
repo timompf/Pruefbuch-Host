@@ -1020,3 +1020,11 @@ tr.zeilenklick,[data-zeilenklick]{cursor:pointer}tr.zeilenklick:focus-visible,[d
 .ck-karte > summary { cursor: pointer; }
 .ck-karte .ck-gruppe-kurz { margin: 6px 0; }
 .ck-karte .check { display: flex; gap: 6px; align-items: flex-start; margin: 2px 0; }
+/* Lastenheft 16.12.2026 (2.5 D3/D4): Verzeichnisse – Angaben oben, Protokollansicht darunter; Zeilen ziehen/sortieren */
+.dokeditor.gestapelt{grid-template-columns:minmax(0,1fr)}
+.dokeditor.gestapelt .dk-tab{table-layout:fixed;width:100%}
+.dk-tab .dk-griff{width:5.2em;white-space:nowrap}.dk-tab td input,.dk-tab th input{width:100%;min-width:0;box-sizing:border-box}
+.dk-tab .zieh{cursor:grab;touch-action:none;user-select:none;padding:0 4px;display:inline-block}
+.dk-tab tr.dk-zieht{opacity:.5}.dk-tab tr.dk-ziel td{box-shadow:inset 0 2px 0 var(--akzent,#1565c0)}
+.dk-tab th .dk-sort{margin-left:2px}
+.dk-tab th{white-space:nowrap}.dk-tab th input{display:inline-block;width:calc(100% - 3.2em)}

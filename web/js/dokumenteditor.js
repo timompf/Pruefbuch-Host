@@ -119,7 +119,7 @@ A.dkAlle = async () => {
     const st = DS.standListe(L.filter(d => d.art === k))[0]?.neuester, d = dokAus(k, a, c.entwurf, daten, c);
     if (st && (st.fertig || Object.keys(st.unterschriften || {}).length)) continue;
     if (st && st.vonHand && behalten) continue;
-    if (st) { speichere('dokument', st.id, { kopf: d.kopf, bloecke: d.bloecke, zeit: jetztIso(), vonHand: null }); akt.push(D.ARTEN[k]); }
+    if (st) { speichere('dokument', st.id, { kopf: d.kopf, bloecke: st.handfolge ? D.handfolgeUebernehmen(st.bloecke, d.bloecke) : d.bloecke, zeit: jetztIso(), vonHand: null }); akt.push(D.ARTEN[k]); }   // 2.5 D3/D4: Handreihenfolge bleibt
     else { speichere('dokument', null, { anlage: a.id, pruefung: p?.id || '', ...d, zeit: jetztIso(), von: S.benutzer.name }); neu.push(D.ARTEN[k]); }
   }
   await dialog('Anlagendokumentation', `<p>${neu.length ? `Neu angelegt: ${esc(neu.join(', '))}.` : 'Nichts neu angelegt.'}${akt.length ? ` Aktualisiert: ${esc(akt.join(', '))}.` : ''}</p>${fehlt.length ? `<p class="mut">Ohne Daten:</p><ul>${fehlt.map(f => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}`, { knoepfe: '<button class="b primaer" value="ok">OK</button>' });
@@ -179,7 +179,7 @@ export async function dokumentAnsicht(el, id, o = {}) {
       <details class="mehr punkte" id="dk-mehr"><summary title="Weitere Aktionen">⋯</summary><div class="mehr-liste"><button class="b" data-a="dkDruck" data-ohne="1">Ausdruck ohne Unterschrift</button>${d.pdf ? `<button class="b" data-a="dkPdfAnsehen" data-id="${esc(d.pdf)}">PDF ansehen</button>` : ''}${F.darf(1) && gesperrt && DS.istNeuester(d, liste('dokument', x => !x.geloescht)) ? '<button class="b" data-a="dkStand">Neuer Stand</button>' : ''}${ed && F.darfDok('dok_loeschen', d) ? '<button class="b gefahr" data-a="dkWeg">Löschen</button>' : ''}</div></details></div></div>
     ${usZeilen(d)}
     ${Object.entries(d.unterschriften || {}).map(([r, s]) => `<p class="mut klein dk-sig" data-rolle="${esc(r)}">Unterschrift ${esc(r)}: ${esc(s.name)} · ${esc(de(s.ts))} · Prüfsumme ${G.signaturPruefen(s, G.dokHash(inhalt(d))) ? '<span class="gruen">gültig</span>' : '<span class="rot">passt nicht zum Dokument</span>'}</p>`).join('')}
-    <div id="dk-bsb-editor"></div><div class="dokeditor"><div class="dokbloecke" id="dk-bloecke">${(d.bloecke || []).map((b, i) => blockEditor(b, i, ed)).join('')}${ed ? `<div class="knopfreihe">${[['kopfdaten', 'Kopfdaten'], ['text', 'Textabschnitt'], ['tabelle', 'Tabelle'], ['unterschrift', 'Unterschriftsfeld']].map(([k, n]) => `<button class="b klein" data-a="dkBlockNeu" data-art="${k}">＋ ${n}</button>`).join('')}</div>` : ''}</div>
+    <div id="dk-bsb-editor"></div><div class="dokeditor${['mgverz', 'geraete'].includes(d.art) ? ' gestapelt' : ''}"><div class="dokbloecke" id="dk-bloecke">${(d.bloecke || []).map((b, i) => blockEditor(b, i, ed)).join('')}${ed ? `<div class="knopfreihe">${[['kopfdaten', 'Kopfdaten'], ['text', 'Textabschnitt'], ['tabelle', 'Tabelle'], ['unterschrift', 'Unterschriftsfeld']].map(([k, n]) => `<button class="b klein" data-a="dkBlockNeu" data-art="${k}">＋ ${n}</button>`).join('')}</div>` : ''}</div>
     <iframe class="protokoll dokvorschau" title="Vorschau" sandbox="allow-same-origin" id="dk-vorschau"></iframe></div>`;
   if (bsb && d.art === 'blockschaltbild' && d.bild) bsb[0].bsbEditor($('#dk-bsb-editor'), d, ed, bsb[1]);
   if (merk) { bsb[0].ausschnittSetzen(merk.bild); scrollTo(merk.x, merk.y); }
@@ -202,8 +202,8 @@ function blockEditor(b, i, ed) {
   else if (b.art === 'tabelle') {   // Liste 13.12.2026: Zellen als einzelne Felder statt einer mit ; getrennten Textliste
     const K = (b.kopf || []).length ? b.kopf : [''], Z = b.zeilen || [], n = Math.max(1, K.length, ...Z.map(z => z.length)), S_ = Array.from({ length: n }, (_, c) => c);
     const zelle = (v, r, c, platz) => `<input value="${esc(v ?? '')}" data-c="dkZelle" data-i="${i}" data-r="${r}" data-s="${c}" ${dis} placeholder="${platz}" aria-label="${r < 0 ? 'Spaltenüberschrift' : 'Zeile ' + (r + 1)}, Spalte ${c + 1}">`;
-    f = `<input placeholder="Überschrift (optional)" value="${esc(b.titel || '')}" data-c="dkFeld" data-i="${i}" data-f="titel" ${dis}><div class="tabelle-rahmen"><table class="dk-tab"><thead><tr>${S_.map(c => `<th>${zelle(K[c], -1, c, 'Spalte ' + (c + 1))}${ed && n > 1 ? `<button type="button" class="b mini ohnerand" data-a="dkSpalteWeg" data-i="${i}" data-s="${c}" title="Spalte entfernen" aria-label="Spalte ${c + 1} entfernen">×</button>` : ''}</th>`).join('')}<th></th></tr></thead>
-      <tbody>${Z.map((z, r) => `<tr>${S_.map(c => `<td>${zelle(z[c], r, c, '')}</td>`).join('')}<td>${ed ? `<button type="button" class="b mini ohnerand" data-a="dkZeileWeg" data-i="${i}" data-r="${r}" title="Zeile entfernen" aria-label="Zeile ${r + 1} entfernen">×</button>` : ''}</td></tr>`).join('')}</tbody></table></div>
+    f = `<input placeholder="Überschrift (optional)" value="${esc(b.titel || '')}" data-c="dkFeld" data-i="${i}" data-f="titel" ${dis}><div class="tabelle-rahmen"><table class="dk-tab"><thead><tr>${ed ? '<th class="dk-griff"></th>' : ''}${S_.map(c => `<th>${zelle(K[c], -1, c, 'Spalte ' + (c + 1))}${Z.length > 1 ? `<button type="button" class="b mini ohnerand dk-sort" data-a="dkSort" data-i="${i}" data-s="${c}" title="nach dieser Spalte sortieren (auf, ab, Original)" aria-label="nach Spalte ${c + 1} sortieren">${SORT[i]?.s === c ? (SORT[i].r > 0 ? '▲' : '▼') : '↕'}</button>` : ''}${ed && n > 1 ? `<button type="button" class="b mini ohnerand" data-a="dkSpalteWeg" data-i="${i}" data-s="${c}" title="Spalte entfernen" aria-label="Spalte ${c + 1} entfernen">×</button>` : ''}</th>`).join('')}<th></th></tr></thead>
+      <tbody>${Z.map((z, r) => `<tr data-r="${r}">${ed ? `<td class="dk-griff"><span class="zieh" data-zieh data-i="${i}" data-r="${r}" title="Ziehen (am Handy lange drücken)" aria-hidden="true">⠿</span><button type="button" class="b mini ohnerand" data-a="dkZeileHoch" data-i="${i}" data-r="${r}" aria-label="Zeile ${r + 1} nach oben">▲</button><button type="button" class="b mini ohnerand" data-a="dkZeileRunter" data-i="${i}" data-r="${r}" aria-label="Zeile ${r + 1} nach unten">▼</button></td>` : ''}${S_.map(c => `<td>${zelle(z[c], r, c, '')}</td>`).join('')}<td>${ed ? `<button type="button" class="b mini ohnerand" data-a="dkZeileWeg" data-i="${i}" data-r="${r}" title="Zeile entfernen" aria-label="Zeile ${r + 1} entfernen">×</button>` : ''}</td></tr>`).join('')}</tbody></table></div>
       ${ed ? `<span class="knopfreihe"><button type="button" class="b klein" data-a="dkZeilePlus" data-i="${i}">＋ Zeile</button><button type="button" class="b klein" data-a="dkSpaltePlus" data-i="${i}">＋ Spalte</button></span>` : ''}`;
   }
   else if (b.art === 'unterschrift') f = `<span class="mehrfach dk-rollen">${(b.rollen || ['Errichter', 'Betreiber']).map((r, j) => `<span class="mf-eintrag"><input value="${esc(r)}" maxlength="40" data-c="dkRolle" data-i="${i}" data-j="${j}" ${dis} aria-label="Rolle ${j + 1}" placeholder="Rolle">${ed ? `<button type="button" class="b mini ohnerand" data-a="dkRolleWeg" data-i="${i}" data-j="${j}" title="Rolle entfernen" aria-label="Rolle ${esc(r)} entfernen">×</button>` : ''}</span>`).join('')}${ed ? `<button type="button" class="b klein" data-a="dkRollePlus" data-i="${i}" title="weitere Rolle (Unterschriftsfeld)" aria-label="weitere Rolle hinzufügen">＋</button>` : ''}</span>`;   // Liste 13.12.2026: je Rolle ein Feld
@@ -211,14 +211,37 @@ function blockEditor(b, i, ed) {
   else if (b.art === 'svg') f = '<small class="mut">Zeichnung (z. B. Blockschaltbild)</small>';
   return `<div class="dokblock" data-i="${i}"><div class="titelzeile"><b>${esc(BN[b.art] || b.art)}</b>${kn}</div>${f}</div>`;
 }
-const bloeckeSetzen = f => { const d = hol(DID); const B = JSON.parse(JSON.stringify(d.bloecke || [])); f(B); speichere('dokument', DID, { bloecke: B, vonHand: true }); UI.neuZeichnen(); };   // vonHand: „Anlagendokumentation erstellen“ fragt vor dem Überschreiben
+const bloeckeSetzen = f => { for (const k in SORT) delete SORT[k]; const d = hol(DID); const B = JSON.parse(JSON.stringify(d.bloecke || [])); f(B); speichere('dokument', DID, { bloecke: B, vonHand: true }); UI.neuZeichnen(); };   // vonHand: „Anlagendokumentation erstellen“ fragt vor dem Überschreiben
 A.dkFeld = el => bloeckeSetzen(B => { B[+el.dataset.i][el.dataset.f] = el.value; });
 /** Blöcke ändern, ohne neu zu zeichnen – die Eingabe läuft mit Tab von Feld zu Feld weiter */
-const bloeckeStill = f => { const d = hol(DID); const B = JSON.parse(JSON.stringify(d.bloecke || [])); f(B); speichere('dokument', DID, { bloecke: B, vonHand: true }); };
+const bloeckeStill = f => { for (const k in SORT) delete SORT[k]; const d = hol(DID); const B = JSON.parse(JSON.stringify(d.bloecke || [])); f(B); speichere('dokument', DID, { bloecke: B, vonHand: true }); };
 const tabForm = b => { const K = [...(b.kopf || [])], Z = (b.zeilen || []).map(z => [...z]), n = Math.max(1, K.length, ...Z.map(z => z.length)); while (K.length < n) K.push(''); for (const z of Z) while (z.length < n) z.push(''); b.kopf = K; b.zeilen = Z; return n; };
 A.dkZelle = el => bloeckeStill(B => { const b = B[+el.dataset.i], r = +el.dataset.r, c = +el.dataset.s; tabForm(b); if (r < 0) b.kopf[c] = el.value.trim(); else if (b.zeilen[r]) b.zeilen[r][c] = el.value.trim(); });
 A.dkZeilePlus = el => { bloeckeSetzen(B => { const b = B[+el.dataset.i], n = tabForm(b); b.zeilen.push(Array(n).fill('')); }); $$(`#dk-bloecke [data-c="dkZelle"][data-i="${el.dataset.i}"][data-s="0"]`).at(-1)?.focus(); };   // sofort: ein verzögerter Fokus spränge mitten ins Tippen
 A.dkSpaltePlus = el => bloeckeSetzen(B => { const b = B[+el.dataset.i]; tabForm(b); b.kopf.push(''); for (const z of b.zeilen) z.push(''); });
+// Lastenheft 16.12.2026 (2.5 D3/D4): Zeilen sortieren (Kopf: auf, ab, Original) und verschieben (▲/▼, Ziehgriff; am Handy langer Druck 400 ms)
+const SORT = {};   // je Block: { s: Spalte, r: 1|-1, orig: Zeilen vor dem ersten Sortieren } – nur in dieser Ansicht
+const zeilenSetzen = (i, Z) => { const d = hol(DID), B = JSON.parse(JSON.stringify(d.bloecke || [])); B[i].zeilen = Z; speichere('dokument', DID, { bloecke: B, vonHand: true, handfolge: true }); UI.neuZeichnen(); };
+A.dkSort = el => { const i = +el.dataset.i, c = +el.dataset.s, b = hol(DID).bloecke[i]; tabForm(b);
+  const st = SORT[i]?.s === c ? SORT[i] : { s: c, r: 0, orig: b.zeilen }; const r = st.r === 0 ? 1 : st.r === 1 ? -1 : 0;
+  const Z = D.zeilenSortieren(b.zeilen, c, r, st.orig); if (r) SORT[i] = { s: c, r, orig: st.orig }; else delete SORT[i]; zeilenSetzen(i, Z); };
+const schiebe = (i, von, nach) => { delete SORT[i]; zeilenSetzen(i, D.zeileVerschieben(hol(DID).bloecke[i].zeilen || [], von, nach)); };
+A.dkZeileHoch = el => { const r = +el.dataset.r; if (r > 0) schiebe(+el.dataset.i, r, r - 1); };
+A.dkZeileRunter = el => { const r = +el.dataset.r; if (r < (hol(DID).bloecke[+el.dataset.i].zeilen || []).length - 1) schiebe(+el.dataset.i, r, r + 1); };
+let ZIEH = null;
+document.addEventListener('pointerdown', e => {
+  const g = e.target.closest?.('#dk-bloecke [data-zieh]'); if (!g) return;
+  e.preventDefault(); const start = () => { ZIEH = { i: +g.dataset.i, von: +g.dataset.r, nach: +g.dataset.r, tab: g.closest('table') }; g.closest('tr').classList.add('dk-zieht'); };
+  if (e.pointerType === 'touch') { const t = setTimeout(start, 400), ab = () => { clearTimeout(t); removeEventListener('pointerup', ab); removeEventListener('pointercancel', ab); }; addEventListener('pointerup', ab); addEventListener('pointercancel', ab); }
+  else start();
+});
+document.addEventListener('pointermove', e => {
+  if (!ZIEH) return; e.preventDefault();
+  const tr = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('tr[data-r]');
+  if (!tr || tr.closest('table') !== ZIEH.tab) return;
+  ZIEH.tab.querySelectorAll('tr.dk-ziel').forEach(x => x.classList.remove('dk-ziel')); tr.classList.add('dk-ziel'); ZIEH.nach = +tr.dataset.r;
+}, { passive: false });
+document.addEventListener('pointerup', () => { if (!ZIEH) return; const z = ZIEH; ZIEH = null; z.tab.querySelectorAll('.dk-zieht,.dk-ziel').forEach(x => x.classList.remove('dk-zieht', 'dk-ziel')); if (z.nach !== z.von) schiebe(z.i, z.von, z.nach); });
 A.dkZeileWeg = el => bloeckeSetzen(B => { const b = B[+el.dataset.i]; tabForm(b); b.zeilen.splice(+el.dataset.r, 1); });
 A.dkSpalteWeg = el => bloeckeSetzen(B => { const b = B[+el.dataset.i], n = tabForm(b), c = +el.dataset.s; if (n < 2) return; b.kopf.splice(c, 1); for (const z of b.zeilen) z.splice(c, 1); });
 const rollenVon = b => [...(b.rollen || ['Errichter', 'Betreiber'])];
@@ -323,6 +346,8 @@ A.dkStand = async () => {
   if (!x) return;
   let neuErzeugt = null;
   if (x.quelle === 'daten') { const I = await import('./ibn.js'), c = I.dokKontextVon(d.pruefung, { kopfVon }); neuErzeugt = dokAus(d.art, hol(d.anlage), c.entwurf, hol(d.pruefung), c); }
-  const id = speichere('dokument', null, { ...DS.neuerStand(d, { neuErzeugt, notiz: x.notiz, von: S.benutzer.name, datum: heute() }), zeit: jetztIso(), von: S.benutzer.name });
+  let hand = false;   // 16.12.2026 (2.5 D3/D4): von Hand sortierte/verschobene Zeilen auf Wunsch behalten
+  if (neuErzeugt && d.handfolge && await frage('Reihenfolge der Zeilen', 'Die Zeilen dieses Dokuments wurden von Hand sortiert oder verschoben. Soll diese Reihenfolge beim Neueinlesen erhalten bleiben? Neue Zeilen kommen ans Ende.', 'Beibehalten')) { neuErzeugt = { ...neuErzeugt, bloecke: D.handfolgeUebernehmen(d.bloecke, neuErzeugt.bloecke) }; hand = true; }
+  const id = speichere('dokument', null, { ...DS.neuerStand(d, { neuErzeugt, notiz: x.notiz, von: S.benutzer.name, datum: heute() }), ...(hand || (!neuErzeugt && d.handfolge) ? { handfolge: true } : {}), zeit: jetztIso(), von: S.benutzer.name });
   toast(`Neuer Stand ${DS.revText((+d.rev || 0) + 1)} angelegt.`); location.hash = dokLink(id);
 };
