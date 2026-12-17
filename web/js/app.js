@@ -1,5 +1,5 @@
 // BMA Servicebuch – Start, Anmeldung, Navigation, Übersicht (Wartungsverzeichnis), Kunden/Objekte/Anlagen, Termine, Vorgänge (Aufträge und Einsätze)
-import { A, UI, $, $$, esc, de, heute, fristRest, dialog, frage, felder, lesen, pflicht, toast, klein, sortDe, jahrVon, quartalVon, mehrzahl, btListe, btAuswahl, btGewaehlt } from './kern.js';
+import { A, UI, $, $$, esc, de, heute, fristRest, dialog, frage, felder, lesen, pflicht, toast, klein, sortDe, jahrVon, quartalVon, mehrzahl, btListe, btAuswahl, btGewaehlt, zustandSichern, zustandHerstellen } from './kern.js';
 import * as SP from './speicher.js';
 import { chipZustand, chipEingang } from './chipstand.js';
 import { herkunftLesen } from './rahmen.js';
@@ -379,7 +379,7 @@ function zeichnen(el, still) {
   const pfad = [seite, id, unter].join('/');
   if (!still && seite === 'anlage' && pfad === letzterPfad && teile[3] !== undefined) still = true;
   letzterPfad = pfad;
-  const pos = still ? scrollY : 0;
+  const pos = still ? scrollY : 0, zust = still ? zustandSichern(el) : null;   // Lastenheft 16.12. (1.1): Rollpositionen innen und offene Abschnitte halten
   // Höhe festhalten, solange neu gezeichnet wird und Abschnitte nachladen – sonst rutscht die Ansicht an den Seitenanfang (seit 1.5.4)
   clearTimeout(hoeheTimer); if (still) el.style.minHeight = el.offsetHeight + 'px'; else el.style.minHeight = '';
   if (!still) { const ae = document.activeElement; if (ae && /INPUT|TEXTAREA/.test(ae.tagName)) ae.blur(); }      // beim Wechsel der Seite bzw. des Reiters bleibt kein Textfeld aktiv (keine Tastatur am Handy)
@@ -407,6 +407,7 @@ function zeichnen(el, still) {
     else el.innerHTML = '<h1>Seite nicht gefunden</h1>';
   } catch (e) { console.error(e); el.innerHTML = `<h1>Fehler</h1><p class="fehler">${esc(e.message)}</p>`; }
   beschriften(el);      // Karten sofort einordnen (nicht erst nach dem Zeichnen), damit die Seitenhöhe stimmt
+  if (zust) zustandHerstellen(el, zust);
   if (still) { scrollTo(0, pos); hoeheTimer = setTimeout(() => { el.style.minHeight = ''; }, 2500); } else { scrollTo(0, 0); }
   aktuelleAnsicht = seite;
 }

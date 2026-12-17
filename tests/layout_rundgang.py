@@ -6,7 +6,7 @@ Exit-Code 1, wenn Überlappungen, Überlauf oder abgeschnittener Text gefunden w
 import os, sys, json, re, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import browser_layout as BL
-from layout_pruefer import pruefe, befunde, messen, zustandswechsel
+from layout_pruefer import pruefe, befunde, messen, zustandswechsel, springen
 from playwright.sync_api import sync_playwright
 
 ARG = sys.argv[2:]
@@ -273,6 +273,31 @@ def zustaende(pg, extra):
             if pg.locator('[data-a="bsbTnSchieb"][data-d="1"]:not([disabled])').count():
                 p(zustandswechsel(pg, ".bsbzoom, #bsb-editor .titelzeile", lambda: pg.locator('[data-a="bsbTnSchieb"][data-d="1"]:not([disabled])').first.click()), "Ringliste: ▼ verschiebt keine Schaltfläche darüber" + n)
                 p(zustandswechsel(pg, ".bsbzoom, #bsb-editor .titelzeile", lambda: pg.locator('[data-a="bsbTnSchieb"][data-d="-1"]:not([disabled])').first.click()), "Ringliste: ▲ verschiebt keine Schaltfläche darüber" + n)
+                break
+        # Lastenheft 16.12.2026 (1.1): kein Springen – nach unten rollen, Aktion auslösen, Rollposition ± 2 px gleich, offene Abschnitte bleiben offen
+        unten = lambda sel: pg.locator(sel).last.evaluate("e => { scrollTo(0, Math.max(0, e.getBoundingClientRect().top + scrollY - innerHeight * 0.6)); }")
+        for dok in doks:
+            laden(pg, dok)
+            if pg.locator(".bsb-tnliste > summary").count():
+                def vor_ring():
+                    pg.locator(".bsb-tnliste > summary").first.evaluate("s => { s.parentElement.open = true; }"); pg.wait_for_timeout(400); unten('.bsb-tnliste [data-a="bsbTnSchieb"][data-d="1"]:not([disabled])')
+                p(springen(pg, vor_ring, lambda: pg.locator('.bsb-tnliste [data-a="bsbTnSchieb"][data-d="1"]:not([disabled])').last.click()), "kein Springen: Ringliste ▼ (Rollposition, offene Liste)" + n)
+                break
+        laden(pg, "#/anlage/%s/technik/steuer" % aid)
+        if da('#tinhalt [data-a="steuerBearb"]', "Steuergruppen (kein Springen)"):
+            def steuer_aendern():
+                pg.locator('#tinhalt [data-a="steuerBearb"]').last.click(); pg.wait_for_selector("dialog[open]")
+                f = pg.locator("dialog[open] input[type=text], dialog[open] textarea").first; f.fill((f.input_value() or "") + " ."); pg.locator("dialog[open] button[value=ok]").last.click()
+            p(springen(pg, lambda: unten('#tinhalt [data-a="steuerBearb"]'), steuer_aendern), "kein Springen: Steuergruppe bearbeiten und speichern" + n)
+        laden(pg, "#/vorgaenge/klaerung/kllayout")
+        if da('#haupt input[data-c="klWahl"]:not([checked]):not([disabled])', "Klärungsliste (kein Springen)"):
+            p(springen(pg, lambda: unten('#haupt input[data-c="klWahl"]:not([checked]):not([disabled])'), lambda: pg.locator('#haupt input[data-c="klWahl"]:not([checked]):not([disabled])').last.click()), "kein Springen: Klärungsfall – Wahl je Feld" + n)
+        for dok in doks:
+            laden(pg, dok)
+            if pg.locator('#haupt [data-c="dkZelle"]').count() > 3:
+                def zelle_aendern():
+                    z = pg.locator('#haupt [data-c="dkZelle"]').last; z.fill((z.input_value() or "") + "1"); z.dispatch_event("change")
+                p(springen(pg, lambda: unten('#haupt [data-c="dkZelle"]'), zelle_aendern), "kein Springen: Dokumenteditor – Zelle ändern" + n)
                 break
         laden(pg, "#/vorgaenge/auftraege")
         if pg.locator("#haupt input[type=search]:visible").count():
