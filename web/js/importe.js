@@ -8,6 +8,7 @@ import * as ENT from './entwurf.js';
 import * as SG from './steuergruppen.js';
 import * as DC from './datacenter.js';
 import * as IX from './integralxml.js';
+import * as IZ from './importzusammen.js';
 import { anleitungFuer, anleitungLink } from './wiki.js';
 import { verweiseAnpassen, teilnehmerMitFeldern } from './blockschaltbild.js';
 
@@ -134,7 +135,7 @@ function hvHekatron(text,wr){const Z=hvZeilen(text),k=Z.findIndex(z=>/^"?Nummer"
  P.teilnehmer=[];
  Z.slice(k+1).forEach(z=>{if(!z.trim()||/^"?Nummer"?;/i.test(z))return;const c=hvSplit(z,";"),m=String(c[iN]||"").match(/^Gruppe\s+(\d{1,4})\s*\/\s*(\d{1,3})/i);
   {const t=String(c[iR]||"").split("/");if(t.length>=3&&+t[1]>0){const nm=String(c[iN]||""),ty=String(c[iT]||"").trim(),rolle=m?"melder":/^steuerung/i.test(nm)?"steuerung":/signal|sirene|blitz|^sg/i.test(nm+" "+ty)?"signalgeber":"modul";   /* 1.7.0: Teilnehmer mit Topologie (TZ/Ring/Pos) */
-   const info=hvInfo(K,c,[iN,iT,iR]);P.teilnehmer.push({zentrale:String(+t[0]),ring:String(+t[1]),pos:+t[2],adresse:String(+t[2])+(t[3]&&t[3]!=="1"?"."+t[3]:""),rolle,typ:ty,...(m?{mg:+m[1],nr:+m[2]}:{}),ort:nm,topologieSicher:true,...(info?{info}:{})});}}
+   const info=hvInfo(K,c,[iN,iT,iR]);P.teilnehmer.push({zentrale:String(+t[0]),ring:String(+t[1]),pos:+t[2],top:+t[2],adresse:String(+t[2])+(t[3]&&t[3]!=="1"?"."+t[3]:""),rolle,typ:ty,...(m?{mg:+m[1],nr:+m[2]}:{}),ort:nm,topologieSicher:true,...(info?{info}:{})});}}
   if(!m){const a=String(c[iN]||"").match(/^[A-Za-zÄÖÜäöü]+/);hvSkip(P,a?`${a[0]} (kein Melder)`:"Zentrale/Module",null);return;}
   const mg=+m[1],typ=hvTypHekatron(c[iT]);if(typ=="-"){hvSkip(P,`kein Melder (${c[iT]})`,mg);return;}
   const ring=String(c[iR]||"").split("/"),pl=ring.length>1&&/^\d+$/.test(ring[1])?String(+ring[1]):"";let bj="";
@@ -161,7 +162,7 @@ function hvHertekCsv(text){const Z=hvZeilen(text),k=Z.findIndex(z=>/Knoten,\s*Lo
    ermitteln: die Adressreihenfolge gilt als Topologie (topologieSicher=false); Sub-Adressen wie 74.1 bleiben als Text erhalten --- */
 function hvHertekSemikolon(text){const Z=hvZeilen(text),k=Z.findIndex(z=>/^"?Knoten"?;"?Loop"?;"?Adresse"?;"?MG-?Nr/i.test(z));if(k<0)return null;
  const K=hvSplit(Z[k],";").map(x=>xk(x)),ix=n=>K.findIndex(c=>c.startsWith(n)),iK=0,iL=1,iA=2,iM=3,iTx=ix("teilnehmertext"),iT=ix("teilnehmertyp"),iN=ix("meldernr");
- const P={fmt:"Hertek – Teilnehmer (CSV)",rows:[HVK_E],einz:true,skip:[],mg:{},hin:[],teilnehmer:[]};
+ const P={fmt:"Hertek – Teilnehmer (CSV)",rows:[HVK_E],einz:true,skip:[],mg:{},hin:["Hertek: Die Reihenfolge am Ring folgt den Adressen – die tatsächliche Topologie ist nicht bekannt (bitte vor Ort prüfen)."],teilnehmer:[]};   /* 16.12.2026 (4.4 F3) */
  for(const z of Z.slice(k+1)){if(!z.trim())continue;const c=hvSplit(z,";").map(x=>String(x).trim());if(!c[iK]||!c[iL]||!c[iA])continue;
   const mg=+c[iM],nr=+c[iN],tt=c[iT]||"",typ=hvTypHertek(tt),rolle=/signal|sirene|blitz|akust/i.test(tt)?"signalgeber":/relais|eingang|ausgang|modul|koppler/i.test(tt)?"modul":"melder";
   const info=hvInfo(hvSplit(Z[k],";"),c,[iK,iL,iA,iM,iTx,iT,iN]);P.teilnehmer.push({zentrale:c[iK],ring:c[iL],pos:0,adresse:c[iA],rolle,typ:tt,...(mg>=1?{mg}:{}),...(rolle==="melder"&&nr>=1?{nr}:{}),ort:c[iTx]||"",topologieSicher:false,...(info?{info}:{})});
@@ -178,7 +179,7 @@ function hvEsserMelderservice(text){const Z=hvZeilen(text),k=Z.findIndex(z=>/^"?
  const P={fmt:"Esser – Melderservice (CSV)",rows:[HVK_E],einz:true,skip:[],mg:{},hin:[],teilnehmer:[]};
  for(const z of Z.slice(k+1)){if(!z.trim())continue;const c=hvSplit(z,";").map(x=>String(x).trim()),ka=+c[iKA];if(!c[iL]||!(ka>=1))continue;
   const tt=c[iT]||"",g=String(c[iG]||"").match(/^(\d{1,4})\s*\/\s*(\d{1,3})$/),rolle=/^alarm|signal|sirene|blitz/i.test(tt)?"signalgeber":/rel|gruppe|\dgr|fct|koppler|modul/i.test(tt)||!g?"modul":"melder";
-  const info=hvInfo(hvSplit(Z[k].replace(/^\uFEFF/,""),";"),c,[iL,iKA,iT,iG]);P.teilnehmer.push({zentrale:String(c[iL]).slice(0,1),ring:String(c[iL]),pos:ka,adresse:String(ka),rolle,typ:tt,...(g?{mg:+g[1],nr:+g[2]}:{}),ort:"",topologieSicher:true,...(info?{info}:{})});
+  const info=hvInfo(hvSplit(Z[k].replace(/^\uFEFF/,""),";"),c,[iL,iKA,iT,iG]);P.teilnehmer.push({zentrale:String(c[iL]).slice(0,1),ring:String(c[iL]),pos:ka,kurz:ka,adresse:String(ka),rolle,typ:tt,...(g?{mg:+g[1],nr:+g[2]}:{}),ort:"",topologieSicher:true,...(info?{info}:{})});
   if(rolle!=="melder"){hvSkip(P,`kein Melder (${tt||"?"})`,g?+g[1]:null);continue;}
   const typ=hvTypEsser(tt,"")||tt,pd=String(c[iD]||"").match(/^(\d\d)\.(\d\d)\.(\d{4})$/);P.rows.push([g[1],g[2],typ,"",String(c[iL]),pd?`${pd[2]}.${pd[3].slice(2)}`:""]);}
  P.teilnehmer.sort((a,b)=>+a.ring-+b.ring||a.pos-b.pos);
@@ -447,7 +448,7 @@ export async function melderImportDialog(aid, pid = '') {
   if (pid) {
     let nachher = null;
     const ok = await dialog('Melder in den Entwurf importieren', `${anleitungLink(anleitungFuer(a.hersteller, a.modell))}<p class="mut">Datei der Zentrale wählen oder Zellen einfügen (Esser, Hekatron, Hertek, Notifier, Tabellen). Der Import schreibt in den Entwurf dieser Inbetriebnahme; Melder werden über Meldegruppe und Meldernummer erkannt. Wiederholter Import derselben Datei ändert nichts.</p>
-      <p><input type="file" id="mi-datei" accept=".csv,.txt,.xlsx,.docx,.pdf,.mdb,.zip,.xls"> <label class="check"><input type="checkbox" id="mi-wr" checked> Hekatron: Melderalter aus der Betriebszeit berechnen</label></p>
+      <p><input type="file" id="mi-datei" multiple accept=".csv,.txt,.xlsx,.xml,.docx,.pdf,.mdb,.zip,.xls"> <label class="check"><input type="checkbox" id="mi-wr" checked> Hekatron: Melderalter aus der Betriebszeit berechnen</label></p>
       <textarea id="mi-text" rows="3" class="voll" placeholder="… oder hier Zellen einfügen (Strg+V)"></textarea><div id="mi-vorschau"></div>`, {
       breit: true, okText: 'In den Entwurf übernehmen', beiOk: d => {
         const P = d._P; if (!P) throw new Error('Bitte zuerst eine Datei wählen oder Zellen einfügen.');
@@ -470,7 +471,7 @@ export async function melderImportDialog(aid, pid = '') {
   let nachher = null;
   const ok = await dialog('Melder importieren', `${anleitungLink(anleitungFuer(a.hersteller, a.modell))}<p class="mut">Datei der Zentrale wählen oder Zellen aus Excel einfügen. Erkannt werden am Inhalt: Esser (Übersicht der Meldergruppen als CSV, Melderdaten-Ausdruck als PDF),
     Hekatron (Subscriber data, CSV), Hertek (Teilnehmer-Info CSV, Ereignisspeicher-Export Excel), Notifier (Datenbank .mdb, Export, Inspire-Export .zip – über den Server), Meldegruppenverzeichnisse aus Word (.docx) und Tabellen mit Spalten wie MG, Melder, Anzahl, Typ, Text, Ring – Spalten lassen sich auch von Hand zuordnen.</p>
-    <p><input type="file" id="mi-datei" accept=".csv,.txt,.xlsx,.docx,.pdf,.mdb,.zip,.xls"> <label class="check"><input type="checkbox" id="mi-wr" checked> Hekatron: Melderalter aus der Betriebszeit berechnen</label></p>
+    <p><input type="file" id="mi-datei" multiple accept=".csv,.txt,.xlsx,.xml,.docx,.pdf,.mdb,.zip,.xls"> <label class="check"><input type="checkbox" id="mi-wr" checked> Hekatron: Melderalter aus der Betriebszeit berechnen</label></p>
     <textarea id="mi-text" rows="4" class="voll" placeholder="… oder hier Zellen einfügen (Strg+V)"></textarea>
     <div id="mi-vorschau"></div>`, {
     breit: true, okText: 'Übernehmen', beiOk: d => {
@@ -548,11 +549,9 @@ document.addEventListener('change', e => {
   vorschau(d, tabelleAllgemein(T.rows, map, modus), 'Mit dieser Zuordnung wurden keine Meldegruppen gefunden.');
   if (!d._P) d._P = { tab: { ...T, map, modus } };
 });
-document.addEventListener('change', async e => {
-  if (e.target.id !== 'mi-datei') return;
-  const d = e.target.closest('dialog'), f = e.target.files[0]; if (!f) return;
-  try {
-    const buf = await f.arrayBuffer(), u = new Uint8Array(buf.slice(0, 4));
+/** eine Datei des Melder-Imports → P (wirft bei unbekanntem Format) */
+async function pAusDatei(f, d) {
+  const buf = await f.arrayBuffer(), u = new Uint8Array(buf.slice(0, 4));
     const wr = $('#mi-wr', d).checked ? new Date(f.lastModified || Date.now()) : null;
     let P = null;
     if (u[0] === 0x50 && u[1] === 0x4B && /\.docx$/i.test(f.name)) {   // Word: Meldegruppenverzeichnis (Servex-Vorlage oder beliebige Tabelle)
@@ -572,6 +571,15 @@ document.addEventListener('change', async e => {
       if (/^"?Adresse:"?\t[^\n]*"?Gruppennummer:"?/m.test(t.slice(0, 4000))) P = await serverLesen('melderquelle', f);
       else if (!(P = melderAusText(t, wr))) throw new Error(importHinweis(t, f.name));   // P3.2: Meldung nennt den erwarteten Export
     }
+  return P;
+}
+document.addEventListener('change', async e => {
+  if (e.target.id !== 'mi-datei') return;
+  const d = e.target.closest('dialog'), F_ = [...e.target.files]; if (!F_.length) return;
+  try {
+    // Lastenheft 16.12.2026 (4.2): mehrere Dateien in einem Schritt (z. B. DataCenter-Export und Integral-Teilnehmerdaten) – zusammengeführt über Zentrale, Ring und Top-Adresse
+    const L = []; for (const f of F_) L.push(await pAusDatei(f, d));
+    const P = L.length > 1 ? IZ.importeZusammen(L).P : L[0];
     vorschau(d, P);
   } catch (err) { vorschau(d, null, err.message); }
 });
