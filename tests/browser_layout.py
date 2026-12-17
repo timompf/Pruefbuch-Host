@@ -544,7 +544,7 @@ def pruefung_starten(pg, aid):
     d.locator("button[value=ok]").last.click(); pg.wait_for_timeout(700)
     while pg.locator("dialog[open]").count(): pg.locator("dialog[open] button[value=ok]").last.click(); pg.wait_for_timeout(400)
     # 16.12.2026 (1.0a): die Wartung hängt an einem internen Auftrag und öffnet als Phase (#/auftrag/<au>/phase-<id>)
-    pg.wait_for_function("location.hash.includes('/phase-') || location.hash.startsWith('#/pruefung/')")
+    pg.wait_for_function("() => location.hash.includes('/phase-') || location.hash.startsWith('#/pruefung/')")
     h = pg.evaluate("location.hash"); return h.split("phase-")[1].split("/")[0] if "/phase-" in h else h.split("/")[2]
 
 

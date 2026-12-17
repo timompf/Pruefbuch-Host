@@ -13,7 +13,7 @@ def frei(pg, aid=None):
     pg.evaluate("async aid => { aid = aid || location.hash.split('/')[2]; (await import('./js/anlage.js')).ohneVorgangFreigeben(aid); (await import('./js/kern.js')).UI.neuZeichnen(); }", aid)
 def abschluss_oeffnen(pg):
     """Abschluss der laufenden Wartung: seit dem Lastenheft 16.12.2026 (1.0a) hängt sie an einem internen Auftrag, „Abschluss“ ist ein Abschnitt der Phase"""
-    pg.wait_for_function("location.hash.includes('/phase-')")
+    pg.wait_for_function("() => location.hash.includes('/phase-')")
     pg.evaluate("() => { location.hash = location.hash.replace(/(phase-[^/]+).*$/, '$1/abschluss'); }"); pg.wait_for_selector("#ab-zustand")
 
 with sync_playwright() as p:
