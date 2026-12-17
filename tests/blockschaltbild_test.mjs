@@ -498,4 +498,26 @@ const BR = B.bedienteileBild({ bus: [{ name: 'ABF EG' }], ring: true }); t(BR.ka
   pruef([mk('1-A', '1'), mk('1A', '1')], 'posUebernehmen: Ringe mit gleichem Feldnamen (Zentrale „1-A“ und „1A“) behalten je ihre Position (_2 wie tnFelder)');
   pruef([mk('1', '2|3'), mk('1', '2')], 'posUebernehmen: Ringname mit „|“ – getrennt wird an der ersten „|“ (wie tnFelder)');
 }
+
+// ---------------- K2.2: feste Positionen je Gerät in eigenen Feldern bpos_<id> (Abgleich je Gerät)
+{
+  const OK = /^[A-Za-z][A-Za-z0-9_]{0,39}$/;
+  t(B.bposFeld('FSD') === 'bpos_FSD' && OK.test(B.bposFeld('FSD')), 'bposFeld: einfache Id', B.bposFeld('FSD'));
+  const lang = 'tn_Z1_Ring_mit_sehr_langem_Namen#127', b2 = 'tn_Z1_Ring_mit_sehr_langem_Namen#128';
+  t(OK.test(B.bposFeld(lang)) && OK.test(B.bposFeld('a-b')) && B.bposFeld(lang) !== B.bposFeld(b2) && B.bposFeld('a-b') !== B.bposFeld('a_b'), 'bposFeld: FELD_OK, eindeutig auch bei Kürzung/Ersetzung', [B.bposFeld(lang), B.bposFeld(b2), B.bposFeld('a-b'), B.bposFeld('a_b')]);
+  const bild = { knoten: [{ id: 'Z', rolle: 'zentrale' }, { id: 'FSD', pos: { blatt: 0, x: 300, y: 450 } }, { id: 'UE' }, { id: 'FAT' }], kanten: [] };
+  const d = { bild, bpos_UE: { blatt: 0, x: 600, y: 150 }, bpos_FSD: null };
+  const m = B.posAusFeldern(bild, d), pos = id => m.knoten.find(k => k.id === id).pos;
+  t(!pos('FSD') && JSON.stringify(pos('UE')) === JSON.stringify({ blatt: 0, x: 600, y: 150 }) && !pos('FAT'), 'posAusFeldern: Feld gilt vor pos im Bild (null = automatisch), fehlendes Feld lässt das Bild', m.knoten);
+  t(bild.knoten[1].pos && !bild.knoten[2].pos, 'posAusFeldern: Eingabe unverändert');
+  t(JSON.stringify(B.posAusFeldern(bild, { bild }).knoten) === JSON.stringify(bild.knoten), 'posAusFeldern: altes Dokument ohne bpos_* → Positionen aus dem Bild');
+  t(!B.posAusFeldern(bild, { bild, bpos_UE: { blatt: 0, x: 'a', y: 1 } }).knoten.find(k => k.id === 'UE').pos, 'posAusFeldern: ungültiges Feld wird ignoriert');
+  const neu = B.posSetzen(B.posWeg(m, 'UE'), 'FAT', { blatt: 0, x: 900, y: 300 });
+  t(JSON.stringify(B.posFelder(m, neu)) === JSON.stringify({ bpos_UE: null, bpos_FAT: { blatt: 0, x: 900, y: 300 } }), 'posFelder: nur geänderte Geräte, entfernt → null', B.posFelder(m, neu));
+  t(JSON.stringify(B.posFelder(m, m)) === '{}', 'posFelder: nichts geändert → leer');
+  // zwei Geräte verschieben verschiedene Geräte: Felder je Gerät – beide Positionen bleiben
+  const A = B.posFelder(m, B.posSetzen(m, 'FAT', { blatt: 0, x: 900, y: 300 })), Bf = B.posFelder(m, B.posSetzen(m, 'UE', { blatt: 0, x: 1200, y: 150 }));
+  const beide = B.posAusFeldern(bild, { ...d, ...A, ...Bf });
+  t(beide.knoten.find(k => k.id === 'FAT').pos?.x === 900 && beide.knoten.find(k => k.id === 'UE').pos?.x === 1200, 'zwei Geräte, verschiedene Geräte verschoben → beide Positionen', beide.knoten);
+}
 console.log(`Blockschaltbild: ${ok} bestanden, ${nok} fehlgeschlagen`); process.exit(nok ? 1 : 0);

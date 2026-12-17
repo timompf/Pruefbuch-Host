@@ -64,7 +64,8 @@ try:
         did = pg.evaluate("async pid => { const S = await import('./js/speicher.js'), M = await import('./js/bsbeditor.js'), D = await import('./js/dokumenteditor.js'); const p = S.hol(pid), a = S.hol(p.anlage); return M.bsbErzeugen(a, p, D.kopfVon(a), 'anlage', { fibs: 'gruppe', fwp: [...['FIBS', 'ÜE', 'SDA', 'FSD', 'FSD-Heizung', 'FSE'].map(u => ({ kat: 'fwp', unterart: u })), { kat: 'signalgeber', bez: 'Feuerwehr-Blitzleuchte' }] }); }", pid)   # P1.10: ohne o.fwp keine Vorgabekette mehr – die Kette kommt als erfasste Geräte
         pg.goto(U.host + "/#/dokument/" + did); pg.wait_for_selector("#bsb-svg svg")
         n = pg.locator("#bsb-svg .geraet").count(); L.pruefe(n > 200, "jedes Gerät einzeln gezeichnet", n)
-        bild = lambda: hol(pg, did)["bild"]
+        # K2.2: feste Positionen stehen in den Feldern bpos_<id> des Dokuments – das Bild mit ihnen zusammen lesen (wie der Editor)
+        bild = lambda: pg.evaluate("async id => { const S = await import('./js/speicher.js'), B = await import('./js/blockschaltbild.js'), d = S.hol(id); return B.posAusFeldern(B.bildUmstellen(d.bild), d); }", did)
         kante = lambda kid: [x for x in bild()["kanten"] if x["id"] == kid][0]
         klick = lambda kid: pg.locator('#bsb-svg .kante[data-id="%s"] path.treffer' % kid).first.dispatch_event("click")
         blaetter = pg.locator("#bsb-svg svg.blatt").count()
@@ -209,7 +210,7 @@ try:
         raster = lambda v: math.floor(v / 15 + 0.5) * 15
         ORT_JS = """async ([id, rollen]) => { const S = await import('./js/speicher.js'), B = await import('./js/blockschaltbild.js'), d = S.hol(location.hash.split('/')[2].split('?')[0]);
           const g = document.querySelector('#bsb-svg .geraet[data-id="' + id + '"]'); if (rollen) g.scrollIntoView({ block: 'center', inline: 'center' });
-          const sv = g.ownerSVGElement, bi = +sv.closest('.bsbblatt').dataset.blatt - 1, o = B.blaetter(d.bild)[bi].orte[id], m = sv.getScreenCTM(), p = sv.createSVGPoint();
+          const sv = g.ownerSVGElement, bi = +sv.closest('.bsbblatt').dataset.blatt - 1, o = B.blaetter(B.posAusFeldern(B.bildUmstellen(d.bild), d))[bi].orte[id], m = sv.getScreenCTM(), p = sv.createSVGPoint();
           p.x = o.x + o.b / 2; p.y = o.y + o.h / 2; const q = p.matrixTransform(m), t = document.elementFromPoint(q.x, q.y);
           return { x: q.x, y: q.y, s: m.a, o, bi, trifft: t?.closest('.geraet')?.dataset.id || '' }; }"""
         ort = lambda gid, rollen=True: pg.evaluate(ORT_JS, [gid, rollen])
@@ -235,6 +236,16 @@ try:
         bis(lambda: pg.evaluate("document.activeElement?.closest?.('.geraet')?.dataset.id") == "FSE")
         pg.keyboard.press("Shift+ArrowDown"); bis(lambda: pos("FSE") == {"blatt": m["bi"], "x": soll[0] + 60, "y": soll[1] + 75})
         L.pruefe(pos("FSE") == {"blatt": m["bi"], "x": soll[0] + 60, "y": soll[1] + 75}, "Umschalt + Pfeil unten: pos.y + 75 (Fokus blieb nach dem Neuzeichnen am Gerät)", pos("FSE"))
+        # K2.2: Positionen stehen je Gerät im Feld bpos_<id>, das Bild selbst ändert sich beim Verschieben nicht; die Blätter folgen gesammelt
+        roh = hol(pg, did)
+        bpos = pg.evaluate("async () => (await import('./js/blockschaltbild.js')).bposFeld('FSE')")
+        L.pruefe(roh.get(bpos) == {"blatt": m["bi"], "x": soll[0] + 60, "y": soll[1] + 75}, "K2.2: Position im Feld %s des Dokuments" % bpos, roh.get(bpos))
+        pg.evaluate("() => { const g = document.activeElement; for (let i = 0; i < 10; i++) g.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true })); }")
+        L.pruefe(bis(lambda: pos("FSE") == {"blatt": m["bi"], "x": soll[0] + 210, "y": soll[1] + 75}), "K2.2: gehaltene Pfeiltaste (10 Drücke) → +150, nichts verloren", pos("FSE"))
+        BL_JS = """async id => { const S = await import('./js/speicher.js'), B = await import('./js/blockschaltbild.js'), E = await import('./js/bsbeditor.js'), d = S.hol(id);
+          const soll = E.bsbBloecke(B.posAusFeldern(B.bildUmstellen(d.bild), d), d).map(b => b.svg), ist = (d.bloecke || []).filter(b => b.art === 'svg').map(b => b.svg);
+          return JSON.stringify(soll) === JSON.stringify(ist); }"""
+        L.pruefe(bis(lambda: pg.evaluate(BL_JS, did)), "K2.2: gespeicherte Blätter folgen der Position (gesammelt nach der letzten Taste)")
         bis(lambda: pg.evaluate("document.activeElement?.closest?.('.geraet')?.dataset.id") == "FSE")
         pg.keyboard.press("Home"); bis(lambda: pos("FSE") is None and pg.evaluate("document.activeElement?.closest?.('.geraet')?.dataset.id") == "FSE")
         L.pruefe(pos("FSE") is None and pg.evaluate("document.activeElement?.closest?.('.geraet')?.dataset.id") == "FSE", "Pos1: keine pos mehr (automatisch), Fokus am Gerät", pos("FSE"))
@@ -269,7 +280,7 @@ try:
         zw = zustandswechsel(pg, "#bsb-editor .titelzeile .knopfreihe, #bsb-editor .bsbzoom", ziehen)
         L.pruefe(not zw and pos("FSE") is not None, "Ziehen eines Geräts verschiebt keine Schaltfläche der Werkzeug- und Zoomleiste", [zw, pg.locator("#bsb-regel").count()])
         # Warnung bei Geräten in Leitungen: der Editor nennt die Konflikte und den Weg zurück
-        konf = pg.evaluate("""async () => { const S = await import('./js/speicher.js'), B = await import('./js/blockschaltbild.js'), d = S.hol(location.hash.split('/')[2].split('?')[0]), o = B.blaetter(d.bild)[0].orte;
+        konf = pg.evaluate("""async () => { const S = await import('./js/speicher.js'), B = await import('./js/blockschaltbild.js'), d = S.hol(location.hash.split('/')[2].split('?')[0]), o = B.blaetter(B.posAusFeldern(B.bildUmstellen(d.bild), d))[0].orte;
           for (const id of Object.keys(o)) for (const z of Object.keys(o)) if (id !== z) { const b = B.posSetzen(d.bild, id, { blatt: 0, x: o[z].x, y: o[z].y }), k = B.blaetter(b)[0].konflikte; if (k.kreuzungen.length + k.schriften.length) return [id, o[z].x, o[z].y]; } return null; }""")
         if konf:
             pg.evaluate("""async ([id, x, y]) => { const S = await import('./js/speicher.js'), B = await import('./js/blockschaltbild.js'), M = await import('./js/bsbeditor.js'), K = await import('./js/kern.js'), did = location.hash.split('/')[2].split('?')[0], d = S.hol(did), b = B.posSetzen(d.bild, id, { blatt: 0, x, y }); S.speichere('dokument', did, { bild: b, bloecke: M.bsbBloecke(b, d) }); K.UI.neuZeichnen(); }""", konf)
