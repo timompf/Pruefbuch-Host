@@ -3,6 +3,9 @@
 // werden beim Abschließen als Mangel angelegt. Danach ist das Protokoll unveränderlich (Storno möglich).
 import { A, UI, $, $$, esc, de, heute, jetztIso, uid, dialog, frage, felder, lesen, pflicht, toast, zahl, komma, mehrzahl } from './kern.js';
 import { vorgangAuftragSichern } from './vorgangauftrag.js';
+import * as RA from './ringabgleich.js';
+import { ringeZuFeldern } from './blockschaltbild.js';
+import { dokHash } from './signatur.js';
 import { S, hol, liste, speichere, loesche } from './speicher.js';
 import * as F from './fach.js';
 import { ibnHtml, pruefungDrucken, IBN_ZUSATZ } from './protokoll.js';
@@ -41,6 +44,7 @@ export async function ibnStarten(aid, vor0 = {}) {
       if (a.firmware) for (const k of katalog(a).kopf) if (/firmware/i.test(k[1]) && !ibk[k[0]]) ibk[k[0]] = a.firmware;
       const id = speichere('pruefung', null, { anlage: aid, art: 'Inbetriebnahme', jahr: +x.datum.slice(0, 4), tage: [x.datum], datum: x.datum, techniker: [x.techniker], status: 'laufend', begonnen: jetztIso(), ibk, ckab: true, ...((x.auftrag || vor0.auftrag) ? { auftrag: x.auftrag || vor0.auftrag } : {}) });
       vorgangAuftragSichern('pruefung', id);   // Lastenheft 16.12. (1.0a): jeder Vorgang hängt an einem Auftrag
+      ringeInVorgang(id);   // 1.8: Ringe der Anlage als Ausgangsstand
       startenBeimAnlegen('pruefung', id, x.datum); return id;   // Vor-Ort-Eintrag am Auftrag bzw. an der IBN (Spec C)
     }
   });
@@ -74,6 +78,25 @@ export async function meldertauschStarten(aid, vor = {}) {
   return ok || '';
 }
 
+/** Lastenheft 16.12.2026 (1.8): Ringe der Anlage (tn_<Z>_<R>, sonst die flache Liste a.teilnehmer) beim Start in den Vorgang kopieren und je Ring
+ *  den Stand merken; beim Abschluss nur geänderte Ringe übernehmen – still nur, wenn die Anlage seit dem Start unverändert ist (ringabgleich.js) */
+export const ringHash = L => dokHash(L || []);
+export const tnUmwandeln = a => ringeZuFeldern(a?.teilnehmer || [], [], a?.teilnehmer || []);
+export function ringeInVorgang(pid) {
+  const p = hol(pid), a = hol(p?.anlage); if (!p || !a || Object.keys(p).some(k => k.startsWith('tn_'))) return;
+  const r = RA.ringeStart(a, ringHash, tnUmwandeln); if (Object.keys(r.felder).length) speichere('pruefung', pid, { ...r.felder, ...r.start });
+}
+/** Gegenüberstellung je Ring (Vorgang ↔ Anlage) → { tn_Z_R: Liste } für die Ringe, bei denen der Vorgang gewählt wurde; null = abgebrochen */
+async function ringeGegenueber(K) {
+  const n = L => (L || []).length, adr = L => (L || []).map(t => t.stapel ? t.stapel.map(x => x.adresse).join('+') : t.adresse).join(', ');
+  const w = await dialog('Ringe: Vorgang und Anlage', `<p>Diese Ringe wurden im Vorgang geändert, an der Anlage aber inzwischen auch (z. B. durch einen anderen Vorgang). Bitte je Ring wählen, welcher Stand gilt.</p>
+    <div class="tabelle-rahmen"><table class="liste"><thead><tr><th>Ring</th><th>Vorgang</th><th>Anlage</th><th>gilt</th></tr></thead><tbody>${K.map((k, i) => `<tr><td>${esc(k.feld.slice(3).replace('_', ' · Ring '))}</td>
+      <td><small>${n(k.vorgang)} Teilnehmer<br>${esc(adr(k.vorgang).slice(0, 160))}</small></td><td><small>${n(k.anlage)} Teilnehmer<br>${esc(adr(k.anlage).slice(0, 160))}</small></td>
+      <td><label class="radio"><input type="radio" name="rg-${i}" value="vorgang" data-rg="${i}"> Vorgang</label><label class="radio"><input type="radio" name="rg-${i}" value="anlage" data-rg="${i}" checked> Anlage</label></td></tr>`).join('')}</tbody></table></div>`,
+    { okText: 'Weiter', beiOk: d => Object.fromEntries(K.filter((k, i) => d.querySelector(`[data-rg="${i}"]:checked`)?.value === 'vorgang').map(k => [k.feld, k.vorgang])) });
+  return w && w !== true ? w : w === true ? {} : null;
+}
+
 /** Lastenheft 16.12.2026 (1.0): Anlagendaten ändert man nur über einen Vorgang. Die Anlagenänderung ist ein Vorgang mit der Mechanik der IBN
  *  (Entwurf el_*, Reiter Anlage, Übernahme beim Abschluss) ohne Checklisten, Melderprüfung und Protokoll. Reiter: Übersicht · Anlage · Abschluss. → Kennung */
 export async function aenderungStarten(aid, vor = {}) {
@@ -83,7 +106,7 @@ export async function aenderungStarten(aid, vor = {}) {
   const ok = await dialog('Anlagenänderung anlegen', `<p class="mut">${esc(F.anlageTitel(a))}</p><div class="raster">${felder([['datum', 'Datum', 'datum', { pflicht: true }], ['techniker', 'Techniker (Vor- und Nachname)', 'liste', { werte: F.techniker, pflicht: true }], ['titel', 'Was wird geändert?', 'text', { max: 120, platz: 'z. B. Netzteil getauscht, Ring erweitert' }]], { datum: heute(), techniker: S.benutzer.name })}</div>
     <p class="mut klein">Die Änderungen entstehen im Entwurf des Vorgangs (Reiter „Anlage“) und gehen beim Abschluss in die Anlage.</p>`, {
     okText: 'Anlegen', beiOk: d => { pflicht(d); const x = lesen(d); const id = speichere('pruefung', null, { anlage: aid, art: F.AENDERUNG, titel: x.titel || '', jahr: +x.datum.slice(0, 4), tage: [x.datum], datum: x.datum, techniker: [x.techniker], status: 'laufend', begonnen: jetztIso(), ...(vor.auftrag ? { auftrag: vor.auftrag } : {}) });
-      vorgangAuftragSichern('pruefung', id); startenBeimAnlegen('pruefung', id, x.datum); return id; }
+      vorgangAuftragSichern('pruefung', id); ringeInVorgang(id); startenBeimAnlegen('pruefung', id, x.datum); return id; }
   });
   if (ok) location.hash = `#/ibn/${ok}/anlage`;
   return ok || '';
@@ -442,6 +465,8 @@ A.ibAbschliessen = async () => {
       <div class="tabelle-rahmen hoch">${EF.map(k => `<label class="check"><input type="checkbox" data-entf="${esc(k)}"> MG ${esc(k.replace('/', ' / Melder '))} entfernen</label>`).join('<br>')}</div>`, { okText: 'Weiter', beiOk: d => $$('[data-entf]:checked', d).map(x => x.dataset.entf).concat(['_']) });
     if (!r) return; entfernen = r.filter(x => x !== '_');
   }
+  let ringe = {};   // 1.8: geänderte Ringe in die Anlage (Konflikte je Ring entscheiden)
+  if (!rev && (p.art === 'Inbetriebnahme' || ae)) { const u = RA.ringeUebernehmen(hol(a.id), hol(p.id), ringHash, tnUmwandeln); ringe = u.setzen; if (u.konflikte.length) { const g = await ringeGegenueber(u.konflikte); if (g === null) return; Object.assign(ringe, g); } }
   const offenM = liste('mangel', m => m.anlage === a.id && F.istOffen(m));
   const M = ibnMaengel(p, a).filter(m => !(inRev(p) && offenM.some(o => o.pruefung === p.id && o.text === m.text)));   // in der Revision keine Mängel doppelt anlegen
   // Review P2.3: Ergänzung einer inzwischen gelöschten Steuergruppe entfällt – Hinweis statt stillschweigend (frage maskiert den Text)
@@ -451,6 +476,7 @@ A.ibAbschliessen = async () => {
   // Entwurf in die Anlage übernehmen – auf den aktuellen Stand (eine andere IBN kann inzwischen abgeschlossen sein)
   const aj = hol(a.id), neuG = ENT.abschlussUebernahme(p, aj.gruppen || [], w, { ts: jetztIso(), entfernen }), lu = rev ? {} : listenUebernahme(p, aj);
   if (neuG && (JSON.stringify(neuG) !== JSON.stringify(aj.gruppen || []) || Object.keys(lu).length)) speichere('anlage', a.id, { gruppen: neuG, ...lu });
+  if (Object.keys(ringe).length) speichere('anlage', a.id, ringe);
   const s = p.art === 'Meldertausch' || ae ? null : katalog(a).abschnitte.find(x => x.liste === 'netzteile');
   if (s) { const W = p[feld(s.id)] || {}; speichere('anlage', a.id, { netz: (hol(a.id).netz || []).map(n => { const w = W[n.id] || {}, z = {}; for (const k of ['ul', 'ir', 'ia']) if (w[k]?.wert) z[k] = w[k].wert; return Object.keys(z).length ? { ...n, ...z, ref: { ...z, datum: p.datum || p.tage?.[0] || heute(), pruefung: p.id } } : n; }) }); }   // Referenzwerte für spätere Wartungen
   if (p.ibk?.k08 && !a.firmware) speichere('anlage', a.id, { firmware: p.ibk.k08 });

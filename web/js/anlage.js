@@ -12,7 +12,8 @@ import { matrixDrucken } from './protokoll.js';
 import { plausOffen, plausAnlage, plausNetz, plausHtml } from './plaus.js';
 import { revMarke, inRev } from './revision.js';
 import { steuerAusGeraet, istUeGeraet } from './geraete.js';
-import { modulAdresse, modulOffen, tnAusPruefung, tnFelder } from './blockschaltbild.js';
+import { modulAdresse, modulOffen, tnAusPruefung, tnFelder, ringeZuFeldern } from './blockschaltbild.js';
+import * as RA from './ringabgleich.js';
 import { teilnehmerQuelle } from './ringquelle.js';
 import { vorgangBeenden } from './vorortui.js';
 import * as SG from './steuergruppen.js';
@@ -154,6 +155,7 @@ function technik(c, a, unter) {
   const t = F.typInfo(a.typ);
   const teile = [];
   if (t.melder) teile.push(['gruppen', 'Meldegruppen und Melder']);
+  if (t.melder) teile.push(['ringe', 'Ringe']);   // Lastenheft 16.12. (1.7): Ringliste der Anlage, nur Ansicht
   if (t.steuer) teile.push(['steuer', 'Steuergruppen'], ['steuermatrix', 'Steuermatrix']);
   if (unter === 'matrix') unter = 'gruppen';      // bis 1.12.1 eigener Reiter „Melder-Matrix“
   if (a.typ === 'EMA') teile.push(['ue', 'Übertragungsgerät']);
@@ -168,11 +170,25 @@ function technik(c, a, unter) {
   const z = $('#tinhalt');
   if (akt === 'ohne') z.innerHTML = `<h2>Nicht vorhandene Prüfpunkte</h2><p class="mut">Diese Prüfpunkte erscheinen bei Wartung und Inspektion dieser Anlage nicht in der Liste; im Protokoll stehen sie als „Nicht vorhanden“. Ein Punkt kommt hierher, wenn er in einer Prüfung auf „Nicht vorhanden“ gesetzt wird.</p>
     <ul class="schlicht fehlend">${F.fehlendePunkte(a, 'Wartung').map(x => `<li><span>${esc(x.n)}</span>${x.grund === 'ue' ? '<small class="mut">keine Übertragungseinrichtung</small>' : technikEd(a) ? `<button class="b mini" data-a="anlOhneWeg" data-id="${x.id}">wieder einblenden</button>` : ''}</li>`).join('')}</ul>`;
+  else if (akt === 'ringe') ringeSeite(z, a);
   else if (akt === 'geraeteliste') geraeteliste(z, a);
   else if (akt === 'bereiche') bereicheSeite(z, a, t);
   else if (akt === 'steuermatrix') matrix(z, a);
   else if (akt === 'gruppen') gruppen(z, a); else if (akt === 'steuer') steuer(z, a); else if (akt === 'netz') netz(z, a); else if (akt === 'ue') ueGeraete(z, a, t);
   else if (akt?.startsWith('s:')) seite(z, a, t.seiten.find(s => s.id === akt.slice(2)), t);
+}
+
+/** Lastenheft 16.12.2026 (1.7): Ringe der Anlage (je Ring ein Feld tn_<Z>_<R>; ohne sie die flache Liste a.teilnehmer) – nur Ansicht.
+ *  Geändert werden sie im Vorgang (IBN, Anlagenänderung); beim Abschluss gehen geänderte Ringe in die Anlage. */
+function ringeSeite(z, a) {
+  const R = RA.ringeDerAnlage(a, x => ringeZuFeldern(x.teilnehmer || [], [], x.teilnehmer || [])), F_ = Object.keys(R).sort((x, y) => x.localeCompare(y, 'de', { numeric: true }));
+  const lauf = F.laufende().find(p => p.anlage === a.id && F.ibnArt(p.art));
+  const zeile = (t, i) => { const L = t.stapel || [t]; return `<tr><td>${i + 1}</td><td>${esc(L.map(x => x.adresse).join(' + '))}</td><td>${esc(L.map(x => x.rolle || '').join(' + '))}</td><td>${esc(t.typ || '')}</td><td>${t.mg ? `${t.mg}/${t.nr ?? ''}` : ''}</td><td>${esc(t.ort || '')}</td><td>${t.info ? `<span class="marke grau" title="${esc(t.info)}">ⓘ</span>` : ''}</td></tr>`; };
+  z.innerHTML = `<h2>Ringe <small class="mut">${F_.length}</small></h2>
+    ${lauf ? `<p class="hinweis" id="ri-lauf">Es läuft ${esc(lauf.art === F.AENDERUNG ? 'eine Anlagenänderung' : lauf.art === 'Inbetriebnahme' ? 'eine Inbetriebnahme' : 'ein Vorgang')} vom ${de(lauf.datum)} – geändert wird dort: <a class="b klein" href="#/ibn/${lauf.id}/anlage">Zum Vorgang</a></p>` : ''}
+    ${F_.length ? F_.map(f => { const L = R[f]; return `<details class="block" data-auf="ring-${esc(f)}"><summary>Zentrale ${esc(L[0]?.zentrale ?? '')} · Ring ${esc(L[0]?.ring ?? '')} – ${L.length} Teilnehmer</summary>
+      <div class="tabelle-rahmen hoch"><table class="liste eng"><thead><tr><th>Pos.</th><th>Adresse</th><th>Rolle</th><th>Typ</th><th>MG/Nr.</th><th>Text</th><th></th></tr></thead><tbody>${L.map(zeile).join('')}</tbody></table></div></details>`; }).join('')
+      : '<p class="leer">Noch keine Ringe. Sie entstehen über den Import im Vorgang (Inbetriebnahme oder Anlagenänderung).</p>'}`;
 }
 
 // --- Meldegruppen und Melder (Liste 13.12.2026): eine Ansicht in der Optik der Melder-Matrix mit allen Funktionen der bisherigen Reiter
