@@ -6,6 +6,7 @@ import { A, UI, $, $$, esc, de, heute, jetztIso, uid, dialog, frage, felder, les
 import { internNummer } from './vorgangauftrag.js';
 import { S, hol, liste, speichere, loesche } from './speicher.js';
 import * as F from './fach.js';
+import * as PH from './phasen.js';
 import { sigHtml, hatSig, sigBinden, ohneUnterschrift } from './signatur.js';
 import { einsatzHtml, drucken } from './protokoll.js';
 import * as CL from './checklisten.js';
@@ -28,7 +29,7 @@ export const auftragText = au => au ? `${au.nummer || ''}${au.intern ? ' (intern
 /** neuer Einsatz an einer Anlage. vor = {art, titel, auftrag (Kennung), techniker, folgeVon}: z. B. aus einem Auftrag oder als Folgeschritt */
 export async function einsatzNeu(aid, vor = {}) {
   const a = hol(aid);
-  const arten = Object.entries(EARTEN).filter(([k]) => F.darfTaetig(F.EINSATZ_TAET[k], a));
+  const arten = Object.entries(EARTEN).filter(([k]) => k !== 'errichtung' && F.darfTaetig(F.EINSATZ_TAET[k], a));   // 1.0b: Errichtung entfällt (Bericht, Zeiten, Material am Auftrag)
   if (!arten.length) { toast('Für diese Anlage ist dir keine Einsatzart freigegeben.', 'fehler'); return; }
   const AU = liste('auftrag', x => F.auftragHat(x, aid) && !x.intern && (!F.auftragFertig(x) || x.id === vor.auftrag)).sort((x, y) => sortDe(y.datum, x.datum));
   const fest = vor.auftrag && hol(vor.auftrag);
@@ -46,7 +47,7 @@ export async function einsatzNeu(aid, vor = {}) {
       startenBeimAnlegen('einsatz', id, x.datum); return id;   // Vor-Ort-Eintrag am Auftrag (Spec C)
     }
   });
-  if (id) location.hash = '#/einsatz/' + id;
+  if (id) location.hash = PH.vorgangLink(hol(id));   // 1.0b: Auftragsansicht
   return id;
 }
 

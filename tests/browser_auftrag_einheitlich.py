@@ -64,6 +64,22 @@ try:
         L.pruefe(len(AG) == 1 and AG[0].get("vorgang") == sid and AG[0].get("auftrag") == au, "Aufgabe gehört dem Auftrag, mit Phase", AG)
         # ---------- „Gesamt“ leitet auf Zeiten um
         pg.evaluate("h => { location.hash = h; }", "#/auftrag/%s/gesamt" % au); warte(pg, "location.hash === '#/auftrag/%s/zeiten'" % au); L.gut("#/auftrag/<id>/gesamt → Zeiten")
+        # ---------- 1b.4: Folgephase aus der IBN, Links in die Auftragsansicht, keine Errichtung
+        pg.goto(U.host + "/#/auftrag/%s/phase-%s/ueberblick" % (au, pid)); pg.wait_for_selector('#ph-folge'); ruhe(pg); pg.locator("#ph-folge").evaluate("d => { d.open = true; }")
+        n_au = len(liste(pg, "auftrag"))
+        pg.click('#ph-folge [data-a="phFolge"][data-art="unterweisung"]'); pg.wait_for_selector("dialog[open]")
+        L.pruefe(pg.locator('dialog[open] [data-k="art"] option[value="errichtung"]').count() == 0, "neuer Einsatz: Art „Errichtung“ nicht wählbar")
+        ok(pg); warte(pg, "location.hash.startsWith('#/auftrag/%s/phase-') && !location.hash.includes('phase-%s') && !location.hash.includes('phase-%s')" % (au, pid, sid)); ruhe(pg)
+        uw = [x for x in liste(pg, "einsatz") if x.get("art") == "unterweisung"]
+        L.pruefe(len(uw) == 1 and uw[0].get("auftrag") == au and uw[0].get("folgeVon") == pid and len(liste(pg, "auftrag")) == n_au, "Unterweisung aus der IBN: Phase im selben Auftrag, kein neuer Auftrag", uw)
+        pg.goto(U.host + "/#/mein"); pg.wait_for_selector("#haupt h1"); ruhe(pg)
+        H = pg.locator("#haupt a[href]").evaluate_all("l => l.map(a => a.getAttribute('href'))")
+        L.pruefe(any(h.startswith("#/auftrag/%s/phase-%s" % (au, pid)) for h in H) and not any(h.startswith(("#/ibn/", "#/pruefung/", "#/einsatz/")) for h in H), "Mein Bereich verlinkt in die Auftragsansicht", [h for h in H if "phase" in h or h.startswith(("#/ibn", "#/pr", "#/ei"))])
+        pg.goto(U.host + "/#/anlage/a1/pruefungen"); pg.wait_for_selector("#haupt h1"); ruhe(pg)
+        H = pg.locator("#haupt a.b.mini[href]").evaluate_all("l => l.map(a => a.getAttribute('href'))")
+        L.pruefe("#/auftrag/%s/phase-%s" % (au, pid) in H and "#/auftrag/-/phase-w1" in H, "Anlage › Prüfungen verlinkt in die Auftragsansicht (ohne Auftrag: Rahmen)", H)
+        pg.goto(U.host + "/#/vorgaenge/auftraege"); pg.select_option('[data-c="auFilter"]', "intern"); ruhe(pg)
+        L.pruefe(pg.locator('#vgtab [data-t="errichtung"]').count() == 0 and pg.locator("details.au-phasen-zeile").count() == 1 and "3 Phasen" in pg.inner_text("details.au-phasen-zeile summary"), "Vorgänge › Aufträge: Phasen aufklappbar, kein Reiter Errichtung")
         # ---------- Vorgang ohne Auftrag: Rahmen, keine Schreiboperation
         vor = pg.evaluate(ANZAHL)
         pg.goto(U.host + "/#/pruefung/w1"); warte(pg, "location.hash.startsWith('#/auftrag/-/phase-w1')"); pg.wait_for_selector("#au-ohne"); ruhe(pg)
