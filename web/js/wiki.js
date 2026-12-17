@@ -28,7 +28,8 @@ export async function anleitungPopup(id) {
     d.id = 'anleitung-popup'; d.classList.add('anleitungpopup'); d.dataset.artikel = a.id;
     d.addEventListener('click', e => {
       const l = e.target.closest('.dlg-inhalt a[href^="#/wiki/"]'); if (!l) return;
-      const z = finde(l.getAttribute('href').slice(7)); if (!z) return;
+      const z = finde(l.getAttribute('href').slice(7));
+      if (!z) { e.preventDefault(); toast('Dieser Artikel ist in diesem Wiki nicht vorhanden.'); return; }   // K3.2: Fenster und Dialog bleiben
       e.preventDefault(); d.dataset.artikel = z.id; $('header h2', d).textContent = z.titel; const f = $('.dlg-inhalt', d); f.innerHTML = inhalt(z); f.scrollTop = 0;
     });
   });

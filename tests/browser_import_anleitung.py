@@ -63,6 +63,13 @@ try:
             ziel = q.get_attribute("href").split("/")[-1]; vor = pg.evaluate("location.hash")
             q.click(); pg.wait_for_function("id => document.querySelector('dialog#anleitung-popup')?.dataset.artikel === id", arg=ziel)
             L.pruefe(pg.evaluate("location.hash") == vor and pg.locator("dialog[open] #mi-datei").count() == 1, "Querverweis wechselt im Popup, Import-Dialog bleibt", ziel)
+        # K3.2: Querverweis auf einen Artikel, den es nicht gibt → Hinweis, Popup und Import-Dialog bleiben, keine Seite gewechselt
+        vor = pg.evaluate("location.hash")
+        pg.evaluate("""() => { const f = document.querySelector('dialog#anleitung-popup .dlg-inhalt article'); const a = document.createElement('a');
+          a.href = '#/wiki/gibt-es-nicht'; a.className = 'fehlt'; a.id = 'k32-fehlt'; a.textContent = 'fehlt'; f.appendChild(a); }""")
+        pg.locator("#k32-fehlt").click()
+        L.pruefe(pg.locator(".toast", has_text="nicht vorhanden").count() >= 1 and pg.evaluate("location.hash") == vor and pg.locator("dialog#anleitung-popup[open]").count() == 1
+                 and pg.locator("dialog[open] #mi-datei").count() == 1, "K3.2: Querverweis auf fehlenden Artikel → Hinweis, Popup und Dialog bleiben", pg.evaluate("location.hash"))
         pg.locator("dialog#anleitung-popup footer [data-zu]").click(); pg.wait_for_selector("dialog#anleitung-popup", state="detached")
         L.pruefe(pg.locator("dialog[open] #mi-datei").count() == 1, "390 px: zurück im Import-Dialog")
         pg.context.set_offline(False)
