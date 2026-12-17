@@ -4,6 +4,7 @@ ins Textfeld, Reiterleiste bleibt beim Wechsel an ihrer Stelle (Handy-Breite).
 Aufruf: python tests/browser_v151.py http://localhost:8098   (Server mit leerem Datenordner)"""
 import sys
 from playwright.sync_api import sync_playwright, expect
+from vorgang_hilfe import frei, vorgang_id, abschnitt
 URL = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8098"
 fehler, n = [], 0
 def ok(pg): pg.locator("dialog[open] button[value=ok]").last.click()
@@ -29,7 +30,8 @@ with sync_playwright() as p:
     assert pg.locator("#haupt textarea").count() == 0; gut("Auswahllisten: drei Karten mit Listen statt Textfeldern")
     expect(pg.locator("#le-hh option", has_text="Esser")).to_contain_text("(1)"); gut("Hersteller mit Anzahl der Anlagen")
     pg.locator('#le-h [data-w="neu"]').click(); d = pg.locator("dialog[open]"); expect(d).to_be_visible()
-    assert pg.evaluate("document.activeElement === document.querySelector('dialog[open]')"); gut("Popup öffnet, ohne ins Textfeld zu springen")
+    # seit dem Lastenheft 16.12.2026 (1.2) liegt der Fokus auf „OK“ (Enter bestätigt) – weiterhin nicht im Textfeld
+    assert pg.evaluate("(() => { const e = document.activeElement; return !!e.closest('dialog[open]') && !/INPUT|TEXTAREA|SELECT/.test(e.tagName); })()"); gut("Popup öffnet, ohne ins Textfeld zu springen")
     d.locator("#f-n").fill("Esser"); ok(pg); expect(d.locator(".fehler")).to_contain_text("steht schon in der Liste"); gut("doppelter Hersteller wird abgewiesen")
     d.locator("#f-n").fill("Testfirma"); ok(pg); expect(pg.locator("#le-hh option[selected]")).to_have_text("Testfirma"); gut("Hersteller hinzugefügt und gewählt")
     assert pg.locator('#le-h [data-w="tum"]').is_disabled(); pg.locator('#le-h [data-w="tneu"]').click(); pg.locator("dialog[open] #f-n").fill("Zentrale X1"); ok(pg)
@@ -55,7 +57,7 @@ with sync_playwright() as p:
     assert fa(pg, "F.listen().vertrag.at(-2)") == "Vollwartung"; gut("weitere Listen: Neu, Reihenfolge, Speichern")
 
     # ---- Netzteil: Akkutyp setzt Hersteller und Kapazität
-    pg.goto(URL + "/#/anlage/a1/technik/netz"); pg.locator('[data-a="netzNeu"]').click(); d = pg.locator("dialog[open]"); d.locator("#f-ort").fill("Zentrale")
+    pg.goto(URL + "/#/anlage/a1/technik/netz"); frei(pg, "a1"); pg.locator('[data-a="netzNeu"]').click(); d = pg.locator("dialog[open]"); d.locator("#f-ort").fill("Zentrale")
     d.locator("#f-akkutyp").select_option("Sondertyp")   # seit der Liste vom 12.12.2026 eine Auswahlliste
     assert d.locator("#f-ah").input_value() == "13,5" and d.locator("#f-akku").input_value() == "Long"; ok(pg); expect(pg.locator("#haupt")).to_contain_text("Long Sondertyp"); gut("Netzteil: Akkutyp trägt Hersteller und Kapazität ein")
 
