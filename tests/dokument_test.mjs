@@ -83,4 +83,8 @@ t(bl.findIndex(b => b.art === 'text') > 0, 'Reihenfolge der Vorlage');
   t(Z[0][0] === '10', 'Eingabe bleibt unverändert');
   t(D.zeileVerschieben(Z, 2, 0).map(z => z[0]).join() === '2,10,9,,30,4' && D.zeileVerschieben(Z, 0, 2).map(z => z[0]).join() === '9,2,10,,30,4', 'Zeile verschieben (3 → 1 und zurück)');
   t(D.zeileVerschieben(Z, 9, 0) === Z || D.zeileVerschieben(Z, 9, 0).length === 6, 'ungültig: unverändert'); }
+// Lastenheft 16.12.2026 (2.8): Prüfprotokoll als Dokument – Block „html“ (Inhalt aus den Prüfdaten), ohne Skripte und Ereignis-Attribute
+{ const h = D.dokumentHtml({ titel: 'Wartungsprotokoll', kopf: {}, bloecke: [{ art: 'html', html: '<h2>Prüfpunkte</h2><table><tr><td class="rot" onclick="x()">Nicht OK</td></tr></table><script>alert(1)</script><iframe src="file:///etc"></iframe>' }] });
+  t(h.includes('class="protokollinhalt"') && h.includes('<h2>Prüfpunkte</h2>') && h.includes('Nicht OK') && !/<script|onclick|<iframe/i.test(h.split('protokollinhalt')[1] || ''), 'Block html: Inhalt im Rahmen, ohne Skript/Ereignis/iframe', h.slice(-400));
+  t(D.ARTEN.pruefprotokoll === 'Prüf- und Wartungsprotokoll', 'Dokumentart pruefprotokoll'); }
 console.log(`Dokument: ${ok} bestanden, ${nok} fehlgeschlagen`); process.exit(nok ? 1 : 0);
