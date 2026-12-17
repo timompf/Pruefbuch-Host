@@ -2232,6 +2232,8 @@ class Handler(BaseHTTPRequestHandler):
         nid = "f" + uuid.uuid4().hex
         name = (re.sub(r"[^\w .-]+", "_", g("name") or "Dokument")[:150]) + ".pdf"
         datei_schreiben(datei_pfad(nid), pdf)
+        if g("bezug").startswith("dokument:"):   # Lastenheft 16.12.2026 (2.6): neue PDF desselben Dokuments ersetzt die vorige
+            d.execute("UPDATE dateien SET weg=1 WHERE anlage=? AND bezug=? AND weg=0", (anlage[:64], g("bezug")[:120]))
         d.execute("INSERT INTO dateien(id,anlage,name,endung,kat,bezug,groesse,sha,von,zeit,meta) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
                   (nid, anlage[:64], name, "pdf", "Plan" if g("kat") == "Plan" else "Dokumentation", g("bezug")[:120], len(pdf), hashlib.sha256(pdf).hexdigest(), ich["name"], jetzt(), json.dumps({"gesperrt": True}, ensure_ascii=False)))
         K.zustand["dateien"] = True

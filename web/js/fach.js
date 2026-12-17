@@ -74,6 +74,15 @@ export function eigenerTyp(name, kurz = '') {
 export const ROLLEN = ['Benutzer', 'Techniker', 'Projektleiter', 'Administrator'];
 export const stufe = () => ROLLEN.indexOf(S.benutzer?.rolle);
 export const darf = n => stufe() >= n;
+/** Lastenheft 16.12.2026 (2.6, 7): Dokument-Rechte – Kopie der Regel darf_dok in server.py (Administrator immer, Einzelrechte rechte.dok
+ *  gelten genau, sonst Vorgabe nach Rolle; „Siegel aufheben“ auch der Ersteller des Dokuments) */
+export const DOK_RECHTE = { dok_bearbeiten: 1, dok_unterschreiben: 1, dok_kunde: 1, dok_siegel: 2, dok_loeschen: 2 };
+export function darfDok(recht, dok = null, ich = S.benutzer) {
+  const st = ROLLEN.indexOf(ich?.rolle); if (st >= 3) return true;
+  if (recht === 'dok_siegel' && dok?.ersteller && dok.ersteller === ich?.name) return true;
+  const L = ich?.rechte?.dok; if (Array.isArray(L)) return L.includes(recht);
+  return st >= (DOK_RECHTE[recht] ?? 3);
+}
 /** Löschrecht je Art – Kopie von LOESCHEN in server.py (tests/fach_test.mjs vergleicht beide). Arten ohne Eintrag: Schreibrecht, überall Stufe 1. */
 export const LOESCHEN = { kunde: 2, objekt: 2, anlage: 2, pruefung: 2, mangel: 2, wiki: 2, klaerung: 2, einstellung: 3,
   buchung: 1, lieferschein: 1, plan: 2, marker: 1, messpunkt: 1, dokument: 2, aufgabe: 1, terminserie: 1, person: 3 };

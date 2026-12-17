@@ -35,8 +35,8 @@ try:
         L.pruefe(len(hol(pg, ge["id"])["bloecke"]) == n, "„Behalten“: handgeänderter Entwurf bleibt")
         mg = [d for d in liste(pg, "dokument") if d.get("pruefung") == pid and d["art"] == "mgverz"][0]
         speichere(pg, "dokument", mg["id"], {"fertig": "2026-12-10", "gesperrt": True})
-        pg.goto(U.host + "/#/dokument/" + mg["id"]); pg.wait_for_selector('[data-a="dkStand"]')
-        pg.click('[data-a="dkStand"]'); pg.wait_for_selector("dialog[open] #dk-notiz")
+        pg.goto(U.host + "/#/dokument/" + mg["id"]); pg.wait_for_selector('#dk-mehr')
+        pg.click('#dk-mehr > summary'); pg.click('[data-a="dkStand"]')   # 16.12.2026 (2.5): „Neuer Stand“ im Menü ⋯; pg.wait_for_selector("dialog[open] #dk-notiz")
         pg.fill("dialog[open] #dk-notiz", "MG 2 ergänzt"); ok(pg); warte(pg, "location.hash !== '#/dokument/%s'" % mg["id"])
         nid = pg.evaluate("location.hash.split('/')[2].split('?')[0]"); n = hol(pg, nid)
         L.pruefe(n["rev"] == 1 and n["reihe"] == mg["id"] and n["vorgaenger"] == mg["id"] and not n.get("fertig") and n["revisionen"][0]["notiz"] == "MG 2 ergänzt", "Neuer Stand R01 als Entwurf", n)

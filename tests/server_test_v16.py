@@ -112,6 +112,12 @@ try:
         s4, dl = req(U.host, "/api/dateien?anlage=a1", None, U.tok["tom"])
         kat = {d["id"]: d.get("kat") for d in (dl if isinstance(dl, list) else dl.get("liste", []))}
         pruefe(s2 == 200 and s3 == 200 and kat.get(x2["id"]) == "Plan" and kat.get(x3["id"]) == "Dokumentation" and kat.get(x["id"]) == "Dokumentation", "PDF-Ablage mit kat=Plan landet in der Kategorie „Plan“, sonst „Dokumentation“", [kat.get(x2.get("id")), kat.get(x3.get("id")), str(dl)[:200]])
+        # Lastenheft 16.12.2026 (2.6): neue PDF desselben Dokuments (nach einer nachgeholten Unterschrift) ersetzt die vorige
+        s5, x5 = req(U.host, "/api/dokument/pdf?anlage=a1&name=Prot&bezug=dokument:d77", None, U.tok["tom"], "POST", roh=b"<html><body><p>A</p></body></html>")
+        s6, x6 = req(U.host, "/api/dokument/pdf?anlage=a1&name=Prot&bezug=dokument:d77", None, U.tok["tom"], "POST", roh=b"<html><body><p>B</p></body></html>")
+        s7, dl = req(U.host, "/api/dateien?anlage=a1", None, U.tok["tom"])
+        ids = [d["id"] for d in (dl if isinstance(dl, list) else dl.get("liste", []))]
+        pruefe(s5 == 200 and s6 == 200 and x6["id"] in ids and x5["id"] not in ids and x2["id"] in ids, "neue PDF eines Dokuments ersetzt die vorige, andere bleiben", (s5, s6))
     else:
         pruefe(s == 422, "ohne PDF-Wandler klare Meldung", (s, x)); print("   PDF-Antwort:", s, x)
 except SystemExit:
