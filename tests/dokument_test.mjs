@@ -90,4 +90,7 @@ t(bl.findIndex(b => b.art === 'text') > 0, 'Reihenfolge der Vorlage');
 // Lastenheft 16.12.2026 (2.6, E1): das Dokument ersetzt das Abschlussprotokoll – offene Melder und Bemerkung dazu stehen darin
 { const ib = D.dokumentAusDaten('ibnprotokoll', { typ: 'BMA', bez: 'BMZ' }, {}, { datum: '2026-12-17', ergebnis: 'ok', abschlussBem: 'Hubsteiger fehlte' }, { offeneMelder: ['1/3', '2/1'] }), j = JSON.stringify(ib.bloecke);
   t(j.includes('Offene bzw. erneut zu prüfende Melder') && j.includes('1/3, 2/1') && j.includes('Hubsteiger fehlte'), 'IBN-Dokument nennt offene Melder mit Bemerkung', ib.bloecke); }
+// 16.12.2026 (2.6, E1): wie das bisherige Abschlussprotokoll auch die STIPA-Messwerte
+{ const ib = D.dokumentAusDaten('ibnprotokoll', { typ: 'BMA', bez: 'BMZ' }, {}, { datum: '2026-12-17', ergebnis: 'ok' }, { messpunkte: [{ art: 'stipa', nr: 1, ort: 'Halle', sti: 0.62 }] }), j = JSON.stringify(ib.bloecke);
+  t(j.includes('Messwerte STIPA') && j.includes('0.62'), 'IBN-Dokument mit STIPA-Messwerten', ib.bloecke); }
 console.log(`Dokument: ${ok} bestanden, ${nok} fehlgeschlagen`); process.exit(nok ? 1 : 0);
