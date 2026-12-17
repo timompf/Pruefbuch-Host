@@ -249,6 +249,25 @@ try:
         bis(lambda: pg.evaluate("document.activeElement?.closest?.('.geraet')?.dataset.id") == "FSE")
         pg.keyboard.press("Home"); bis(lambda: pos("FSE") is None and pg.evaluate("document.activeElement?.closest?.('.geraet')?.dataset.id") == "FSE")
         L.pruefe(pos("FSE") is None and pg.evaluate("document.activeElement?.closest?.('.geraet')?.dataset.id") == "FSE", "Pos1: keine pos mehr (automatisch), Fokus am Gerät", pos("FSE"))
+        # K4.3: roving tabindex – nur das gewählte Gerät ist per Tab erreichbar, Strg + Pfeil wechselt das Gerät, Tab verlässt die Zeichnung
+        AKT = "document.activeElement?.closest?.('#bsb-svg .geraet')?.dataset.id || ''"
+        T0 = "[...document.querySelectorAll('#bsb-svg .geraet[tabindex=\"0\"]')].map(g => g.dataset.id)"
+        L.pruefe(pg.evaluate(T0) == ["FSE"] and pg.locator('#bsb-svg .geraet[tabindex="-1"]').count() >= 1, "K4.3: genau ein Gerät (das gewählte) hat tabindex 0, die übrigen -1", pg.evaluate(T0))
+        MITTE = "id => { const r = document.querySelector('#bsb-svg .geraet[data-id=\"' + CSS.escape(id) + '\"]').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }"
+        rechts = pg.evaluate("() => { const m = g => { const r = g.getBoundingClientRect(); return r.x + r.width / 2; }, f = document.querySelector('#bsb-svg .geraet[data-id=\"FSE\"]'); return [...document.querySelectorAll('#bsb-svg .geraet')].some(g => g !== f && m(g) > m(f) + 1); }")
+        taste, richtung = ("Control+ArrowRight", 1) if rechts else ("Control+ArrowLeft", -1)
+        p0, c0 = pos("FSE"), pg.evaluate(MITTE, "FSE")
+        pg.keyboard.press(taste); bis(lambda: pg.evaluate(AKT) not in ("", "FSE"))
+        neu = pg.evaluate(AKT); c1 = pg.evaluate(MITTE, neu) if neu else [0, 0]
+        L.pruefe(neu not in ("", "FSE") and (c1[0] - c0[0]) * richtung > 0 and pos("FSE") == p0, "K4.3: %s fokussiert das nächste Gerät in dieser Richtung, ohne zu verschieben" % taste, [neu, c0, c1])
+        L.pruefe(pg.evaluate(T0) == [neu], "K4.3: der tabindex 0 wandert mit zum neuen Gerät", pg.evaluate(T0))
+        pg.keyboard.press("Tab")
+        L.pruefe(pg.evaluate("!document.activeElement?.closest?.('#bsb-svg')"), "K4.3: Tab vom Gerät springt aus der Zeichnung", pg.evaluate("document.activeElement?.outerHTML?.slice(0, 80)"))
+        pg.keyboard.press("Shift+Tab"); bis(lambda: pg.evaluate(AKT) == neu)
+        L.pruefe(pg.evaluate(AKT) == neu, "K4.3: Umschalt + Tab kehrt zum zuletzt gewählten Gerät zurück", pg.evaluate(AKT))
+        pn = pos(neu); pg.keyboard.press("ArrowDown"); bis(lambda: pos(neu) is not None and pos(neu) != pn)
+        L.pruefe(pos(neu) is not None and pos(neu) != pn, "K4.3: Pfeil allein verschiebt das Gerät weiterhin", [pn, pos(neu)])
+        pg.keyboard.press("Home"); bis(lambda: pos(neu) is None)
         # Ziehen um 4 px ist ein Klick und öffnet den Gerätedialog – mit „Automatisch setzen“ und „Auf Blatt …“
         m = ort_fest("FSE"); pg.mouse.move(m["x"], m["y"]); pg.mouse.down(); pg.mouse.move(m["x"] + 4, m["y"], steps=2); pg.mouse.up()
         pg.wait_for_selector("dialog[open] #bg-name")
