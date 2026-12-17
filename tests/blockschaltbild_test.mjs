@@ -531,4 +531,8 @@ const BR = B.bedienteileBild({ bus: [{ name: 'ABF EG' }], ring: true }); t(BR.ka
   const ibn = [{ feld: 'tn_1A_1', liste: [{ zentrale: '1-A', ring: '1', adresse: 1 }] }], v = B.ringeZuFeldern(T, ibn, anlage);
   t(v.tn_1A_1?.[0]?.zentrale === '1-A', 'K3.3: vorhandene Ringe der IBN gehen vor die der Anlage', v);
 }
+// K4.3: Strg + Pfeil wählt das nächste Gerät in Pfeilrichtung (Mittelpunkte am Bildschirm)
+{ const P = [{ id: 'a', x: 0, y: 0 }, { id: 'b', x: 100, y: 5 }, { id: 'c', x: 60, y: 80 }, { id: 'd', x: -50, y: 0 }, { id: 'e', x: 0, y: -40 }];
+  t(B.naechstesGeraet(P[0], P, [1, 0]) === 'b' && B.naechstesGeraet(P[0], P, [-1, 0]) === 'd' && B.naechstesGeraet(P[0], P, [0, 1]) === 'c' && B.naechstesGeraet(P[0], P, [0, -1]) === 'e', 'K4.3: naechstesGeraet je Richtung');
+  t(B.naechstesGeraet(P[1], P, [1, 0]) === null && B.naechstesGeraet(P[0], [P[0]], [1, 0]) === null, 'K4.3: kein Gerät in der Richtung → null'); }
 console.log(`Blockschaltbild: ${ok} bestanden, ${nok} fehlgeschlagen`); process.exit(nok ? 1 : 0);
