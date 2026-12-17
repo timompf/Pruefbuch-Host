@@ -1,6 +1,7 @@
 // BMA Servicebuch – Einstellungen: Konto, E-Mail, Benutzer und Rollen, Auswahllisten, Server, Datenübernahme, dieses Gerät
 import { A, UI, $, $$, esc, de, dialog, frage, felder, lesen, pflicht, toast, komma, herunterladen, dateiWahl, designAnwenden, btListe, btAuswahl, btGewaehlt, klein, mehrzahl, fristRest } from './kern.js';
 import { kabelListe } from './blockschaltbild.js';
+import { feldLesbar } from './abschluss.js';
 import * as SP from './speicher.js';
 import { S, hol, liste, speichere, api } from './speicher.js';
 import * as F from './fach.js';
@@ -521,7 +522,7 @@ async function konflikte(c) {
   c.innerHTML = `<h3>Gleichzeitige Änderungen (${k.liste.length})</h3><p class="mut">Haben zwei Geräte dasselbe Feld geändert, gilt die spätere Änderung. Der verworfene Wert steht hier und lässt sich übernehmen.
     Änderungen an einem inzwischen gelöschten Eintrag stehen ebenfalls hier; wer löschen darf, kann den Eintrag damit wiederherstellen.</p>
     <table class="liste eng"><thead><tr><th>Zeit</th><th>Datensatz</th><th>Feld</th><th>Verworfen</th><th>Behalten</th><th></th></tr></thead><tbody>
-    ${k.liste.map(z => `<tr data-kf="${z.id}"><td>${de(z.zeit)}</td><td>${esc(z.art)} ${esc(titelVon(z))}</td><td>${esc(z.feld)}</td><td><small>${esc(String(z.verworfen).slice(0, 120))}</small></td><td><small>${esc(String(z.behalten).slice(0, 120))}</small></td>
+    ${k.liste.map(z => `<tr data-kf="${z.id}"><td>${de(z.zeit)}</td><td>${esc(z.art)} ${esc(titelVon(z))}</td><td title="${esc(z.feld)}">${esc(feldLesbar(z.feld))}</td><td><small>${esc(String(z.verworfen).slice(0, 120))}</small></td><td><small>${esc(String(z.behalten).slice(0, 120))}</small></td>
     <td>${knopf(z)}<button class="b mini" data-a="kfErledigt" data-id="${z.id}">Erledigt</button></td></tr>`).join('')}</tbody></table>`;
 }
 const geraeteTabelle = (L, admin) => `<table class="liste eng"><thead><tr>${admin ? '<th>Benutzer</th>' : ''}<th>Gerät</th><th>Angemeldet seit</th><th>Zuletzt</th><th></th></tr></thead><tbody>${L.map(g => `<tr><td>${admin ? esc(g.name) + '</td><td>' : ''}${esc(g.geraet || 'Gerät')}${g.dieses ? ' <span class="marke blau">dieses Gerät</span>' : ''}</td><td>${de(g.angelegt)}</td><td>${de(g.zuletzt)}</td>
@@ -566,7 +567,7 @@ A.kfUebernehmen = async el => {
     if (!await R.revBeginnen(z.art, r, { vorbelegt: { [z.feld]: wert }, hinweis: `Übernommen wird der verworfene Wert im Feld „${was}“. Der Konflikt gilt als erledigt, sobald die Revision abgeschlossen ist.`, bem: `Verworfenen Wert übernommen (${was})`, konflikt: { id: z.id, feld: z.feld, wert: z.von === R.ZUSAMMEN_VON ? (typeof z.verworfen === 'string' ? JSON.parse(z.verworfen) : z.verworfen) : wert, teil: z.von === R.ZUSAMMEN_VON } })) return;
     return;
   }
-  if (!await frage('Wert übernehmen', `Im Feld „${z.feld}“ den verworfenen Wert wiederherstellen?`, 'Übernehmen')) return;
+  if (!await frage('Wert übernehmen', `Im Feld „${feldLesbar(z.feld)}“ den verworfenen Wert wiederherstellen?`, 'Übernehmen')) return;
   speichere(z.art, z.datensatz, { [z.feld]: wert }); await api('konflikte/' + z.id, { methode: 'POST' }); toast('Übernommen.'); UI.neuZeichnen();
 };
 

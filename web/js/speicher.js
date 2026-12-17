@@ -2,6 +2,7 @@
 // Jedes Gerät speichert zuerst bei sich und arbeitet ohne Verbindung weiter. Geänderte Felder werden gemerkt und beim
 // nächsten Abgleich gesendet; der Server führt je Feld zusammen. Dateien (Fotos, Dokumente) warten in einer Warteschlange.
 import { sha256, toast, uid } from './kern.js';
+import { zusammenText } from './abschluss.js';
 
 const DBNAME = 'bma-servicebuch', TAKT = 20000, VERZUG = 1200;
 let idb = null;
@@ -342,9 +343,22 @@ async function geraetStand() { if (!S.geraet) return; const g = await geraetStat
 /** Abgleich ohne Netz (Ersatz für die Bluetooth-Brücke des Service Assistant): alle noch nicht abgeglichenen Änderungen und wartenden Dateien als Datei */
 export async function abgleichsdatei() {
   const aenderungen = ausstehend();
+  abschluesseMerken(aenderungen);
   const w = idb ? await req(tx('warteschlange').getAll()) : [], dateien = [];
   for (const f of w) { const u = new Uint8Array(await f.blob.arrayBuffer()); let b = ''; for (let i = 0; i < u.length; i += 0x8000) b += String.fromCharCode(...u.subarray(i, i + 0x8000)); dateien.push({ id: f.id, anlage: f.anlage, name: f.name, kat: f.kat, bezug: f.bezug, meta: f.meta || null, inhalt: btoa(b) }); }
   return { app: 'BMA Servicebuch', art: 'abgleichsdatei', kennung: S.kennung, von: S.benutzer?.name || '', erstellt: new Date().toISOString(), aenderungen, dateien };
+}
+// K1.3: Gesendete Abschlüsse merken, die erst später am Server zusammengeführt werden können (über das gekoppelte Gerät bzw. die
+// Abgleichsdatei). revision.js zeigt nach dem Abgleich den Hinweis „… als Revision R0n zusammengeführt“, wenn der Server sie zusammengeführt hat.
+const AB_SCHLUESSEL = 'servicebuch-abschluss-gesendet';
+export const abschluesseLesen = () => { try { return JSON.parse(localStorage.getItem(AB_SCHLUESSEL) || '{}') || {}; } catch { return {}; } };
+export const abschluesseSchreiben = o => { try { localStorage.setItem(AB_SCHLUESSEL, JSON.stringify(o)); } catch { /* ohne Speicher: kein späterer Hinweis */ } };
+function abschluesseMerken(paket) {
+  const neu = paket.filter(p => (p.art === 'pruefung' || p.art === 'einsatz') && p.felder?.status === 'abgeschlossen' && !p.felder.rev);
+  if (!neu.length) return;
+  const o = abschluesseLesen();
+  for (const p of neu) o[p.id] = { art: p.art, nr: +(alle.get(p.id)?.d?.rev_nr || 1), zeit: Date.now() };
+  abschluesseSchreiben(o);
 }
 /** Noch nicht abgeglichene Änderungen als Paket für den Server: {id, art, basis, felder, weg?, wiederherstellen?, listenBasis?} – Grundlage für senden() und abgleichsdatei() */
 export function ausstehend(max = Infinity) {
@@ -366,6 +380,7 @@ async function senden() {
   for (let runde = 0; runde < 20; runde++) {
     const paket = ausstehend(300);
     if (!paket.length) return;
+    if (S.geraet) abschluesseMerken(paket);   // ein gekoppeltes Gerät reicht sie später an den Server weiter
     const x = await api(S.umfang === 'zugewiesen' ? 'sync?umfang=zugewiesen' : 'sync', { methode: 'POST', daten: { aenderungen: paket } });   // Umfang nennen: Server nimmt dann keine Klärungsfälle an
     const snap = new Map(paket.map(p => [p.id, { ...p, _snap: JSON.stringify(p.felder) }])), geaenderte = [];
     for (const e of x.ergebnisse) {
@@ -382,7 +397,10 @@ async function senden() {
         r.listenBasis = Object.keys(lb).length ? lb : undefined;
       }
       r.d = Object.assign(e.d, lokal); r.v = e.v; r.weg = e.weg; r.wegDirty = false; r.wiederDirty = false;
-      if (e.revision_zusammen) toast(`${r.art === 'einsatz' ? 'Der Einsatz' : 'Die Prüfung'} war auf einem anderen Gerät schon abgeschlossen. Deine Ergebnisse sind als Revision R${String(e.revision_zusammen).padStart(2, '0')} zusammengeführt.`);   // zweiter Abschluss (P4)
+      if (e.revision_zusammen) {   // zweiter Abschluss (P4)
+        toast(zusammenText(r.art, e.revision_zusammen));
+        const o = abschluesseLesen(); if (o[r.id]) { delete o[r.id]; abschluesseSchreiben(o); }
+      }
       else if (e.konflikt?.length) toast(`Gleichzeitig auf einem anderen Gerät geändert (${e.konflikt.join(', ')}): dieser Stand gilt, der andere ist am Server aufgehoben und lässt sich wiederherstellen.`);
       geaenderte.push(r);
     }

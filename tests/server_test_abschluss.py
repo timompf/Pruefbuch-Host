@@ -325,6 +325,23 @@ try:
     pruefe(warte(lambda: req(U.url("g1"), "/geraet/status")[1]["offen"] == 0, 30), "Wiederholung gesendet")
     pruefe(int(U.meta("g1", "hub_abgelehnt") or 0) == ab0 and not konflikte(U, "p10") and hol(U, U.A, "p10")["d"].get("rev_nr") == 2,
            "Wiederholung: kein 409, keine Konflikte, keine dritte Fassung", [U.meta("g1", "hub_abgelehnt"), konflikte(U, "p10")])
+    # K1.3: abweichender Melder, am Gerät erkannt → Konflikt „zweiter Abschluss“ am Gerät; nach der Weitergabe führt ihn der Server – am Gerät erledigt
+    v0 = anlegen(U, U.A, "p34")
+    pruefe(warte(lambda: hol(U, GT, "p34", U.url("g1")).get("d", {}).get("status") == "laufend"), "Gerät hat p34")
+    vg = hol(U, GT, "p34", U.url("g1"))["v"]
+    sync(U, U.A, abschluss("p34", v0, m_1={"1": melder("2026-12-10T10:00:00", "ok")}, protokoll="<p>R01</p>"))
+    pruefe(warte(lambda: hol(U, GT, "p34", U.url("g1"))["d"].get("status") == "abgeschlossen"), "Gerät kennt den Abschluss von p34")
+    def gk(alle=False):
+        c = U.db("g1")
+        try:
+            return c.execute("SELECT id FROM g_konflikte WHERE datensatz='p34' AND von='zweiter Abschluss'" + ("" if alle else " AND erledigt=0")).fetchall()
+        finally:
+            c.close()
+    x = sync(U, GT, abschluss("p34", vg, m_1={"1": melder("2026-12-10T11:00:00", "mangel")}), basis_url=U.url("g1"))
+    pruefe(x["ergebnisse"][0].get("revision_zusammen") == 2 and len(gk(True)) == 1, "p34: am Gerät zusammengeführt, Konflikt am Gerät abgelegt", [x, gk(True)])
+    pruefe(warte(lambda: req(U.url("g1"), "/geraet/status")[1]["offen"] == 0, 30), "p34 gesendet")
+    sk = [z for z in konflikte(U, "p34") if z.get("von") == "zweiter Abschluss"]
+    pruefe(len(sk) == 1 and not gk(), "K1.3: Konflikt „zweiter Abschluss“ einmal am Server, am Gerät nach der Weitergabe erledigt (nicht doppelt)", [sk, gk()])
     # P4.3 am Gerät: das Gerät hat die Revision lokal angelegt (protokoll_neu), erzeugt das Protokoll neu und sendet es – lokal und am Server 200
     pruefe(hol(U, GT, "p10", U.url("g1"))["d"].get("protokoll_neu") is True, "Gerät: protokoll_neu lokal gesetzt")
     ab1 = int(U.meta("g1", "hub_abgelehnt") or 0)
