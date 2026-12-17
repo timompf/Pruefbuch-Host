@@ -35,6 +35,8 @@ export const eigeneGeraetetypen = () => { const l = hol('listen')?.geraetetypen;
 export const markeVon = h => GT.markeVon(h, GERAETETYPEN);
 export const typenFuer = q => GT.typenFuer(GERAETETYPEN, q, eigeneGeraetetypen());
 export const typFinden = (t, marke = '') => GT.typFinden(GERAETETYPEN, t, eigeneGeraetetypen(), marke);
+/** Lastenheft 16.12.2026 (4.4 F4): Artikel aus einem Import dem Katalog zuordnen → { treffer, grund } */
+export const artikelZuordnen = e => GT.artikelZuordnen(e, GERAETETYPEN, eigeneGeraetetypen());
 /** Geräte für das Blockschaltbild: Altgeräte ohne Kategorie mit abgeleiteter kat/unterart (Kopien, nichts wird gespeichert) */
 export const fwpAbleiten = g => GT.fwpAbleiten(g, GERAETETYPEN, eigeneGeraetetypen());
 /** Geräteverzeichnis (Task D2): [[anz, bez, hersteller, gerätetyp, vds]] mit Typliste, eigenen Typen und Meldertyp-Namen */

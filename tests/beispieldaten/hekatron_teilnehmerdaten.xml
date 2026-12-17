@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no" ?>
+<!-- erfundene Beispieldatei „Integral Analysis › Teilnehmerdaten“ (Lastenheft 16.12.2026, 4.2) – keine echten Anlagendaten -->
+<SlaveeepromDataModel cuservIP="0000-TEST" xmlns:xsi="http://www.w3.org/1999/XMLSchema-instance">
+  <EEpromSlave>
+    <SlaveeepromData LoopNumber="0" SCU="1" xsi:type="EEpromData2">
+      <ExtHardwareElement Aktiv="true" ArticleNumber="20-1000030-01-01" SerialNumber="1000000001" Slotnumber="4"><SubModules/></ExtHardwareElement>
+    </SlaveeepromData>
+    <SlaveeepromData LoopNumber="101" SCU="1" xsi:type="EEpromData2">
+      <MTD533X-05 Aktiv="true" ArticleNumber="30-5000003-01-05" SerialNumber="1000000101" SWRelease="1" TopAddress="3">
+        <PILinkArray/><Melder ElementNumber="2" IndicatorNumber="1" relPos="0"/><PIOptions AlarmareaNumber="65535"/>
+      </MTD533X-05>
+      <SlaveeepromDataParamset Parameterset="Wartung"><SlaveEEpromDataEntryArray><SlaveEEpromDataEntry ElementNumber="2" IndicatorNumber="1" Parameter="UID" SlaveValue="1000000101"/></SlaveEEpromDataEntryArray></SlaveeepromDataParamset>
+    </SlaveeepromData>
+    <SlaveeepromData LoopNumber="101" SCU="1" xsi:type="EEpromData2">
+      <MCPX Aktiv="true" ArticleNumber="30-5700007-90-03" SerialNumber="1000000102" SWRelease="2" TopAddress="1">
+        <McpMelder><Melder ElementNumber="1" IndicatorNumber="1" relPos="0"/></McpMelder>
+      </MCPX>
+    </SlaveeepromData>
+    <SlaveeepromData LoopNumber="102" SCU="1" xsi:type="EEpromData2">
+      <BX-REL4 Aktiv="true" ArticleNumber="20-2100004-01-03" SerialNumber="1000000201" SWRelease="2" TopAddress="13">
+        <ModUnitElementArray><Ausgang ElementNumber="1101" relPos="0"><BXHardwareElement Abgleich="1"/></Ausgang><Ausgang ElementNumber="65535" relPos="1"/></ModUnitElementArray>
+      </BX-REL4>
+    </SlaveeepromData>
+    <SlaveeepromData LoopNumber="102" SCU="1" xsi:type="EEpromData2">
+      <BX-OI3 Aktiv="true" ArticleNumber="20-2100001-01-04" SerialNumber="1000000202" SWRelease="3" TopAddress="12">
+        <BxEingang ElementNumber="1" relPos="0"/><BxEingang ElementNumber="65535" relPos="1"/>
+      </BX-OI3>
+    </SlaveeepromData>
+    <SlaveeepromData LoopNumber="102" SCU="1" xsi:type="EEpromData2">
+      <ASD535_2 Aktiv="true" ArticleNumber="11-2200003-01-03" SerialNumber="1000000203" SWRelease="1" TopAddress="2">
+        <Melder ElementNumber="5" IndicatorNumber="1" relPos="0"/><Eingang ElementNumber="65535" relPos="2"/><Melder ElementNumber="5" IndicatorNumber="2" relPos="1"/>
+      </ASD535_2>
+    </SlaveeepromData>
+  </EEpromSlave>
+</SlaveeepromDataModel>

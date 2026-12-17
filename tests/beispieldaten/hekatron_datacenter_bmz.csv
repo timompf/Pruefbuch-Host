@@ -1,0 +1,48 @@
+﻿Daten / BMZ-Elemente
+Typ;Subtyp;BMZ Sub-Typ;Überwacht;Nr;SubNr;Kundentext;Anzahl;P-Indikator;Sockel-Sirene;Hardware;Alarmzwischenspeicher;Verzögerungsebene;Nacht;Tag;Intervention;Teilzentrale;BMZ Modul;Modul Position;Anschluß;Ring;Ring Position;Angeschlossen an Modul;Modul-Anschluß;CAD;PA;Proj.;Text
+Meldergruppe;;Handfeuermelder;;1;;HFM Treppenhaus Nord;;;;;-;-;Unverzögert;-;;1;B8 DXI2;3;1;1;;;;;-;OK;OK
+Meldergruppe;DKM;Handfeuermelder;;1;1;*HFM Treppenhaus Nord 1;1;;;MCP-535X;-;-;Unverzögert;-;;1;B8 DXI2;3;1;1;1;;;;OK;-;-
+Meldergruppe;DKM;Handfeuermelder;;1;2;*HFM Treppenhaus Nord 2;1;;;MCP-535X;-;-;Unverzögert;-;;1;B8 DXI2;3;1;1;2;;;;OK;-;-
+Meldergruppe;;automatischer Melder;;2;;Flur EG West;;;;;-;-;Unverzögert;-;;1;B8 DXI2;3;1;1;;;;;-;OK;OK
+Meldergruppe;Mehrkriterien;automatischer Melder;;2;1;*Flur EG West 1;1;;;MTD-533X-05;-;-;Unverzögert;-;;1;B8 DXI2;3;1;1;3;;;;OK;-;-
+Meldergruppe;Mehrkriterien;automatischer Melder;;2;2;*Flur EG West 2;1;;;MTD-533X-05;-;-;Unverzögert;-;;1;B8 DXI2;3;1;1;4;;;;OK;-;-
+Meldergruppe;Mehrkriterien;automatischer Melder;;2;3;*Flur EG West 3;1;;;MTD-533X-05;-;-;Unverzögert;-;;1;B8 DXI2;3;1;1;5;;;;OK;-;-
+Meldergruppe;Mehrkriterien;automatischer Melder;;2;4;*Flur EG West 4;1;;;MTD-533X-05;-;-;Unverzögert;-;;1;B8 DXI2;3;1;1;6;;;;OK;-;-
+Meldergruppe;;automatischer Melder;;3;;Lager EG;;;;;-;-;Unverzögert;-;;1;B8 DXI2;3;1;1;;;;;-;OK;OK
+Meldergruppe;Mehrkriterien;automatischer Melder;;3;1;*Lager EG 1;1;;;MTD-533X-05;-;-;Unverzögert;-;;1;B8 DXI2;3;1;1;7;;;;OK;-;-
+Meldergruppe;Mehrkriterien;automatischer Melder;;3;2;*Lager EG 2;1;;;MTD-533X-05;-;-;Unverzögert;-;;1;B8 DXI2;3;1;1;8;;;;OK;-;-
+Meldergruppe;Mehrkriterien;automatischer Melder;;3;3;*Lager EG 3;1;;;MTD-533X-05;-;-;Unverzögert;-;;1;B8 DXI2;3;1;1;9;;;;OK;-;-
+Meldergruppe;;automatischer Melder;;4;;Flur OG;;;;;-;-;Unverzögert;-;;1;B8 DXI2;3;1;1,2;;;;;-;OK;OK
+Meldergruppe;Mehrkriterien;automatischer Melder;;4;1;*Flur OG 1;1;;;MTD-533X-05;-;-;Unverzögert;-;;1;B8 DXI2;3;1;1;10;;;;OK;-;-
+Meldergruppe;Mehrkriterien;automatischer Melder;;4;2;*Flur OG 2;1;;;MTD-533X-05;-;-;Unverzögert;-;;1;B8 DXI2;3;1;1;11;;;;OK;-;-
+Meldergruppe;MaxDif;automatischer Melder;;4;3;*Flur OG 3;1;;;TDX-533X;-;-;Unverzögert;-;;1;B8 DXI2;3;1;2;12;;;;OK;-;-
+Meldergruppe;;Sonderbrandmelder;;5;;Ansaugsystem Archiv;;;;;-;-;Unverzögert;-;;1;B8 DXI2;3;1;2;;;;;-;OK;OK
+Meldergruppe;RAS;Sonderbrandmelder;;5;1;*Ansaugsystem Archiv 1;1;;;ASD-535-1/3;-;-;Unverzögert;-;;1;B8 DXI2;3;1;2;2;;;;OK;-;-
+Meldergruppe;RAS;Sonderbrandmelder;;5;2;*Ansaugsystem Archiv 2;1;;;ASD-535-1/3;-;-;Unverzögert;-;;1;B8 DXI2;3;1;2;3;;;;OK;-;-
+Meldergruppe;;automatischer Melder;;6;;Werkstatt;;;;;-;-;Unverzögert;-;;1;B8 DXI2;3;1;2;;;;;-;OK;OK
+Meldergruppe;Mehrkriterien;automatischer Melder;;6;1;*Werkstatt 1;1;;;MTD-533X-05;-;-;Unverzögert;-;;1;B8 DXI2;3;1;2;9;;;;OK;-;-
+Meldergruppe;Mehrkriterien;automatischer Melder;;6;2;*Werkstatt 2;1;;;MTD-533X-05;-;-;Unverzögert;-;;1;B8 DXI2;3;1;2;8;;;;OK;-;-
+Meldergruppe;Mehrkriterien;automatischer Melder;;6;3;*Werkstatt 3;1;;;MTD-533X-05;-;-;Unverzögert;-;;1;B8 DXI2;3;1;2;7;;;;OK;-;-
+Meldergruppe;Mehrkriterien;automatischer Melder;;6;4;*Werkstatt 4;1;;;MTD-533X-05;-;-;Unverzögert;-;;1;B8 DXI2;3;1;2;6;;;;OK;-;-
+Meldergruppe;Mehrkriterien;automatischer Melder;;6;5;*Werkstatt 5;1;;;MTD-533X-05;-;-;Unverzögert;-;;1;B8 DXI2;3;1;2;5;;;;OK;-;-
+Meldergruppe;Mehrkriterien;automatischer Melder;;6;6;*Werkstatt 6;1;;;MTD-533X-05;-;-;Unverzögert;-;;1;B8 DXI2;3;1;2;4;;;;OK;-;-
+Steuerung;;Hauptmelder;Ja;1;;Hauptmelder Feuer zu Leitstelle Muster;1;;;;;;;;;1;B8 BAF;9;1;;;;;;-;OK;OK
+Steuerung;;Hauptsirene;Ja;2;;Blitzleuchte Zufahrt;1;;;;;;;;;1;B8 BAF;9;2;;;;;;-;OK;OK
+Steuerung;;;Nein;101;;Störung zu Leitstelle Muster;1;;;;;;;;;1;B8 BAF;9;1;;;;;;-;OK;OK
+Steuerung;Typ 2 (OI2, OI3, REL4, FOL, O2I4, MDH);Brandfallsteuerung;Nein;1101;;Ansteuerung RWA Halle;1;;;;;;;;;1;B8 DXI2;3;1;2;13;BX-REL4;1;;OK;OK;OK
+Modul;;;;1 (E);;# E: 1 | S: 1101;1;;;BX-OI3;;;;;;1;;;;2;12;;;;OK;-;-
+Modul;;;;1101 (S);;# S: 1101;1;;;BX-REL4;;;;;;1;;;;2;13;;;;OK;-;-
+Eingang;;;Nein;1;;Störung Lüftung;1;;;;;;;;;1;B8 DXI2;3;1;2;12;BX-OI3;1;;OK;OK;OK
+Eingang;;;;501;;Amok-Taster Flur OG;1;;;MCP-535X;;;;;;1;B8 DXI2;3;1;1;13;;;;OK;OK;OK
+Extern;;;;500;;Amok-Taster OG;1;;;;;;;;;1;;;;;;;;;-;OK;OK
+Extern;;;;1001;;Störung Netzteil Halle;1;;;;;;;;;1;;;;;;;;;-;OK;OK
+Alarmierungsbereich;;Akustik;;1;;;1;;;;;;;;;1;;;;;;;;;-;OK;Fehlt
+Verzögerungsebene;;;;1;;;1;;;;;;;;;;;;;;;;;;-;OK;Fehlt
+Teilzentrale;;;;1;;;1;;;Integral EvoxX MF - B8-SCU-C;;;;;;1;;;;;;;;;OK;OK;Fehlt
+Batterie;;;;1;;;1;;;Akku M 2 x 44Ah;;;;;;1;B8 PSU;10;;;;;;;-;OK;Fehlt
+Bedienfeld;;;;1;;Bedienfeld Zentrale KG;1;;;B8 ABF-MAP intern;;;;;;1;B8 ABF-MAP intern;0;1;;;;;;-;OK;OK
+Bedienfeld;;;;60101;;;1;;;;;;;;;1;B8 MCU32;1;;;;;;;-;OK;Fehlt
+Feuerwehrbedienfeld;;;;101;;;1;;;B3 FAT;;;;;;1;B8 BAF;9;1;;;;;;-;OK;Fehlt
+Ring;DXI (Ring);;;1;;;1;;;;;;;;;1;B8 DXI2;3;1;;;;;;OK;OK;Fehlt
+Ring;DXI (Ring);;;2;;;1;;;;;;;;;1;B8 DXI2;3;3;;;;;;OK;OK;Fehlt
+Netz;;;;1;;Netzstörung BMZ  UV Keller;1;;;;;;;;;1;B8 PSU;10;;;;;;;-;OK;OK
