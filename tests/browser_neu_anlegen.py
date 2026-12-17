@@ -48,7 +48,7 @@ try:
         a = [a for a in liste(pg, "anlage") if a.get("bez") == "RWA Treppenhaus"]
         L.pruefe(a and a[0].get("objekt") == "o1" and a[0].get("kunde") == "k1", "neue Anlage: Objekt und Vertragskunde (Kundenfilter) gesetzt", a)
         # Lieferung: Position und Lieferschein neu
-        pg.goto(U.host + "/#/auftrag/au1/gesamt"); pg.wait_for_selector("#au-material")   # 1.9.0: Buchungen im Reiter Gesamt
+        pg.goto(U.host + "/#/auftrag/au1/material"); pg.wait_for_selector("#au-material")   # 16.12.2026 (1.0b): Reiter Material des Auftrags
         pg.click('#au-material [data-a="buLieferung"]'); pg.wait_for_selector("dialog[open] #bl-pid")
         L.pruefe(pg.locator('dialog[open] [data-a="blPosNeu"]').count() == 1 and pg.locator('dialog[open] [data-a="blLsNeu"]').count() == 1, "Lieferung: „＋ Neu“ für Position und Lieferschein")
         pg.click('dialog[open] [data-a="blPosNeu"]'); pg.wait_for_selector("dialog[open] #np-artikel")

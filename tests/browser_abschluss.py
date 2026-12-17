@@ -144,7 +144,7 @@ try:
         sp(pb, "S.hol('p1')?.rev?.nr === 3 && S.hol('p1')?.status === 'laufend'")
         y = hol(pb, "p1")
         L.pruefe(set(y.get("m_1", {})) == {"1", "2", "3"} and y["m_1"]["2"]["e"] == "ok" and y["m_1"]["3"]["e"] == "ok", "Teilwert eingemischt (Melder 2 = ok), Melder 1 und 3 bleiben", y.get("m_1"))
-        L.pruefe(pb.evaluate("location.hash") == "#/pruefung/p1" and "Revision R03" in pb.inner_text("#revbar"), "Prüfung in Revision R03", pb.evaluate("location.hash"))
+        L.pruefe("phase-p1" in pb.evaluate("location.hash") and "Revision R03" in pb.inner_text("#revbar"), "Prüfung in Revision R03", pb.evaluate("location.hash"))
         abgleich(pb)
         x = server("p1")
         L.pruefe((x.get("rev") or {}).get("nr") == 3 and x["m_1"]["2"]["e"] == "ok", "Server: Revision R03 mit dem übernommenen Wert", {k: x.get(k) for k in ("rev", "m_1")})

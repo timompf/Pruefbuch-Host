@@ -80,15 +80,15 @@ async function phaseZeichnen(c, au, ph, abschnitt, lauf) {
 /** Eingebettete Seite: ihre Seitenüberschrift wird Abschnittsüberschrift (eine h1 je Seite: der Auftrag) */
 const ueberschriften = d => d.querySelectorAll('h1').forEach(h => { const n = document.createElement('h3'); n.className = 'vorgangstitel'; n.innerHTML = h.innerHTML; h.replaceWith(n); });
 /** Bisherige Vorgangsseite als Abschnitt; deren Schrittlinks (#/ibn/…, #/pruefung/…) leitet app.js in den Phasenreiter um */
-function vorgangZeichnen(d, ph, schritt, lauf) {
-  if (ph.quelle === 'einsatz') { d.classList.add('ph-einsatz'); ES.einsatzAnsicht(d, ph.id); return; }   // ph-einsatz: Titel und Auftragszeile stehen schon im Kopf (app.css)
+function vorgangZeichnen(d, ph, schritt, lauf, eingebettet = true) {   // eingebettet = false: eigene Schrittleiste (Vorgang ohne Auftrag)
+  if (ph.quelle === 'einsatz') { if (eingebettet) d.classList.add('ph-einsatz'); ES.einsatzAnsicht(d, ph.id); return; }   // ph-einsatz: Titel und Auftragszeile stehen schon im Kopf (app.css)
   const p = hol(ph.id);
   if (F.ibnArt(p.art)) {
     const m = IB;
     if (schritt === '__punkte') { const a = hol(p.anlage), L = a ? m.reiter(p, a) : []; schritt = (L.find(x => x[2] === 'Prüfpunkte') || [])[0] || 'kopf'; }
-    return m.ibnAnsicht(d, ph.id, schritt, { eingebettet: true });
+    return m.ibnAnsicht(d, ph.id, schritt, { eingebettet });
   }
-  PR.pruefungAnsicht(d, ph.id, schritt, { eingebettet: true });
+  PR.pruefungAnsicht(d, ph.id, schritt, { eingebettet });
 }
 
 // ---------------------------------------------------------------- Lastenheft 16.12.2026 (1.0b): Abschnitte des Auftrags
@@ -149,8 +149,8 @@ function ohneAuftrag(el, reiter, abschnitt) {
     <p class="hinweis" id="au-ohne">${e.auftrag ? 'Der Auftrag dieses Vorgangs ist auf diesem Gerät nicht geladen.' : 'Dieser ältere Vorgang hängt an keinem Auftrag.'}${!e.auftrag && F.darf(1) && e.status !== 'abgeschlossen' && e.status !== 'abgebrochen' ? ' Beim Fortsetzen entsteht ein interner Auftrag.' : ''}${a ? ` Anlage: <a href="#/anlage/${esc(a.id)}">${esc(F.anlageTitel(a))}</a>` : ''}</p>
     <section class="inhalt" id="au-inhalt"></section>`;
   const d = $('#au-inhalt', el), z = PH.abschnittZiel(ph.art, abschnitt);
-  if (z.ziel === 'vorgang') { vorgangZeichnen(d, ph, z.schritt, LAUF); ueberschriften(d); }
-  else vorgangZeichnen(d, ph, quelle === 'einsatz' ? '' : 'kopf', LAUF);
+  // ohne Phasenleiste: die Vorgangsseite mit ihrer eigenen Schrittleiste (deren Links führen wieder in diesen Rahmen)
+  vorgangZeichnen(d, ph, z.ziel === 'vorgang' ? z.schritt : quelle === 'einsatz' ? '' : 'kopf', LAUF, false); ueberschriften(d);
 }
 
 const leer = v => (v === undefined || v === null || String(v).trim() === '') ? '–' : esc(v);

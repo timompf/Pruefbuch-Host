@@ -81,17 +81,16 @@ with sync_playwright() as p:
 
     # ------------------------------------------------ Einsatz ohne Auftrag → interner Auftrag IA + JJ + KW + nnnn
     pg.goto(URL + "/#/anlage/a1/einsaetze"); pg.locator('#ainhalt [data-a="einsatzNeu"]').click()
-    d = pg.locator("dialog[open]"); expect(d.locator("#f-art option")).to_have_count(8)      # sieben Einsatzarten + „bitte wählen“
-    d.locator("#f-art").select_option("errichtung"); d.locator("#f-titel").fill("Neubau Halle 2"); ok(pg)
-    expect(pg.locator(".phasenkopf h2", has_text="Errichtung")).to_be_visible()   # 1.9.0: Phasenreiter
+    d = pg.locator("dialog[open]"); expect(d.locator("#f-art option")).to_have_count(7)      # sechs Einsatzarten + „bitte wählen“ (16.12.2026: Errichtung entfällt)
+    d.locator("#f-art").select_option("instandsetzung"); d.locator("#f-titel").fill("Neubau Halle 2"); ok(pg)
+    expect(pg.locator(".phasenkopf h2", has_text="Instandsetzung")).to_be_visible()   # 1.9.0: Phasenreiter
     e1 = vid(pg)
     au = js(pg, "async id => { const S = await import('./js/speicher.js'); const e = S.hol(id); return S.hol(e.auftrag); }", e1)
     jj, kw = time.strftime("%G")[2:], time.strftime("%V")
     assert au["intern"] and re.fullmatch(rf"IA{jj}{kw}\d{{4}}", au["nummer"]) and 1001 <= int(au["nummer"][6:]) <= 9999, au
     expect(pg.locator(".esauftrag")).to_contain_text(au["nummer"] + " (intern)")
     # Folgeschritt im selben Auftrag (nicht als neuer Auftrag)
-    expect(pg.locator("#esfolge")).to_contain_text("mit dem Auftrag verknüpft")
-    pg.locator('[data-a="esFolge"][data-art="unterweisung"]').click()
+    pg.locator("#ph-folge summary").click(); pg.locator('#ph-folge [data-a="phFolge"][data-art="unterweisung"]').click()   # 16.12.2026 (1.0b): „＋ Phase“ im Phasenkopf
     d = pg.locator("dialog[open]"); expect(d.locator("h2")).to_have_text("Folgeschritt anlegen"); expect(d.locator("#es-aufest")).to_contain_text(au["nummer"]); ok(pg)
     expect(pg.locator(".phasenkopf h2", has_text="Unterweisung")).to_be_visible(); e2 = vid(pg)
     r = js(pg, "async ([a, b]) => { const S = await import('./js/speicher.js'); return [S.hol(a).auftrag === S.hol(b).auftrag, S.hol(b).folgeVon === a, S.liste('auftrag').length]; }", [e1, e2])
@@ -99,12 +98,11 @@ with sync_playwright() as p:
     expect(pg.locator("h2", has_text="Teilnehmer")).to_be_visible()   # 1.9.0: Unterweisung mit Teilnehmern
     assert pg.locator("text=Einweisung / Unterweisung").count() == 0
     # Auftragsseite: Reiter
-    pg.goto(URL + "/#/auftraege"); expect(pg.locator("#vgtab a")).to_have_count(7)              # seit 1.5.3: Vorgänge mit sechs Unterreitern, seit 1.6.0 dazu „Klärungsliste“ (ab Projektleiter)
+    pg.goto(URL + "/#/auftraege"); expect(pg.locator("#vgtab a")).to_have_count(6)              # 16.12.2026: ohne „Errichtung“; seit 1.5.3: Vorgänge mit sechs Unterreitern, seit 1.6.0 dazu „Klärungsliste“ (ab Projektleiter)
     expect(pg.locator("p.leer", has_text="Keine Aufträge")).to_be_visible()                      # interne stehen nicht bei den Aufträgen
     pg.locator('[data-c="auFilter"]').select_option("intern"); expect(pg.locator("tr", has_text=au["nummer"])).to_be_visible()
-    pg.locator('#vgtab [data-t="errichtung"]').click(); expect(pg.locator("tr", has_text="Neubau Halle 2")).to_be_visible(); expect(pg.locator("table.liste").first.locator("tbody tr")).to_have_count(1)
+    pg.locator('#vgtab [data-t="instandsetzung"]').click(); expect(pg.locator("tr", has_text="Neubau Halle 2")).to_be_visible(); expect(pg.locator("table.liste").first.locator("tbody tr")).to_have_count(1)
     pg.locator('#vgtab [data-t="uebergabe"]').click(); expect(pg.locator("table.liste").first.locator("tbody tr")).to_have_count(1)    # Unterweisung aus dem Folgeschritt
-    pg.locator('#vgtab [data-t="instandsetzung"]').click(); expect(pg.locator("p.leer", has_text="Keine Einsätze")).to_be_visible()
     # ------------------------------------------------ Auftrag mit EP-Positionen und Vorgängen
     pg.locator('#vgtab [data-t="auftraege"]').click(); pg.locator('[data-c="auFilter"]').select_option("offen")
     pg.click("text=＋ Auftrag"); d = pg.locator("dialog[open]")
@@ -246,7 +244,7 @@ with sync_playwright() as p:
 
     # ------------------------------------------------ Handy 390 px: nichts ragt über den Bildschirm, Knopfleisten im Raster
     pg.set_viewport_size({"width": 390, "height": 800})
-    for h in ("#/", "#/vorgaenge/auftraege", "#/vorgaenge/errichtung", "#/anlage/a1", "#/anlage/a1/dokumente", "#/anlage/a1/einsaetze", "#/einsatz/" + e4, "#/einstellungen/geraet", "#/einstellungen/mail", f"#/pruefung/{pid}", "#/kalender", "#/listen"):
+    for h in ("#/", "#/vorgaenge/auftraege", "#/vorgaenge/instandsetzung", "#/anlage/a1", "#/anlage/a1/dokumente", "#/anlage/a1/einsaetze", "#/einsatz/" + e4, "#/einstellungen/geraet", "#/einstellungen/mail", f"#/pruefung/{pid}", "#/kalender", "#/listen"):
         pg.goto(URL + "/" + h); pg.wait_for_timeout(350); breite_ok(pg, h)
     pg.goto(URL + "/#/anlage/a1"); pg.wait_for_timeout(300)
     kn = js(pg, "() => [...document.querySelectorAll('.titelzeile .knopfreihe')][0] ? [...document.querySelectorAll('.titelzeile .knopfreihe')][0].querySelectorAll('.b').length && [...[...document.querySelectorAll('.titelzeile .knopfreihe')][0].querySelectorAll('.b')].map(b => Math.round(b.getBoundingClientRect().height)) : []")
