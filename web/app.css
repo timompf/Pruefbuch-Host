@@ -990,3 +990,4 @@ dialog.anleitungpopup .wikitext{overflow-wrap:anywhere}dialog.anleitungpopup .wi
 /* P5.3: Geräte im Blockschaltbild frei verschieben – Schatten am Rasterpunkt, gezogenes Gerät, Fokus; langer Druck markiert nichts */
 #bsb-svg{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.bsbflaeche .geraet[tabindex]{cursor:move}#bsb-svg .geraet[tabindex]:focus{outline:none}#bsb-svg .geraet[tabindex]:focus-visible{filter:drop-shadow(0 0 3px var(--akzent)) drop-shadow(0 0 3px var(--akzent))}#bsb-svg .geraet.wird-gezogen{opacity:.45}#bsb-svg .bsb-schatten{fill:rgba(255,111,0,.15);stroke:#e65100;stroke-width:2;stroke-dasharray:6 4;pointer-events:none}
 .netzrechnung-zeile{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;min-height:2.2rem}.netzrechnung-zeile .netzrechnung{margin:0}
+tr.zeilenklick,[data-zeile]{cursor:pointer}tr.zeilenklick:focus-visible,[data-zeile]:focus-visible{outline:2px solid var(--akzent);outline-offset:-2px}

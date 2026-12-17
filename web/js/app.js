@@ -32,7 +32,7 @@ function rahmenFuer(el, h, reiter) {
   return c;
 }
 import './matrixmenue.js';
-import './bedienung.js';
+import { zeilenKlickErlaubt } from './bedienung.js';
 import { dokumentAnsicht } from './dokumenteditor.js';
 import { einsatzAnsicht, einsaetzeTabelle, einsatzNeu } from './einsatz.js';
 import { einstellungenAnsicht } from './einstellungen.js';
@@ -71,8 +71,22 @@ async function boot() {
 }
 function klick(e) {
   const a = e.target.closest('[data-a]');
-  if (a && A[a.dataset.a]) { e.preventDefault(); A[a.dataset.a](a, e); }
+  if (a && A[a.dataset.a]) { e.preventDefault(); A[a.dataset.a](a, e); return; }
+  zeileOeffnen(e);
 }
+/** Lastenheft 16.12.2026 (1.3, Zeilenklick): Klick in eine Zeile öffnet sie wie ihr Knopf „Bearbeiten“ – außer auf eigenen Bedienelementen der Zeile.
+ *  Zeilen: [data-zeile="<aktion>"] (Aktion mit den data-* der Zeile) oder Tabellenzeilen mit genau einem Bearbeiten-Knopf (data-zeilenziel bzw. data-a „…Bearb“). */
+const zeilenZiel = tr => { const k = [...tr.querySelectorAll('button[data-zeilenziel], button[data-a$="Bearb"]')].filter(b => !b.disabled); return k.length === 1 ? k[0] : null; };
+function zeileOeffnen(e) {
+  const z = e.target.closest?.('[data-zeile], #haupt table.liste > tbody > tr'); if (!z || e.target.closest('dialog') && !z.closest('dialog')) return false;
+  const pfad = []; let hatA = false; for (let x = e.target; x && x !== z; x = x.parentElement) { pfad.push(x.tagName); if (x.dataset?.a || x.dataset?.c) hatA = true; }
+  if (!zeilenKlickErlaubt(pfad, hatA) || getSelection?.()?.toString()) return false;   // markierter Text: kein Öffnen
+  if (z.dataset.zeile && A[z.dataset.zeile]) { A[z.dataset.zeile](z, e); return true; }
+  const b = zeilenZiel(z); if (!b) return false; b.click(); return true;
+}
+/** Zeilen, die sich öffnen lassen, sind per Tab erreichbar (Enter öffnet) und zeigen die Hand */
+function zeilenMarkieren(el) { for (const tr of el.querySelectorAll('table.liste > tbody > tr')) if (!tr.hasAttribute('tabindex') && zeilenZiel(tr)) { tr.tabIndex = 0; tr.classList.add('zeilenklick'); } for (const z of el.querySelectorAll('[data-zeile]:not([tabindex])')) z.tabIndex = 0; }
+document.addEventListener('keydown', e => { if (e.key !== 'Enter' || e.ctrlKey || e.altKey || e.metaKey) return; const z = e.target; if (z?.matches?.('[data-zeile], tr.zeilenklick') && zeileOeffnen({ target: z, preventDefault() {} })) e.preventDefault(); });
 async function appStarten() {
   rahmen();
   zeigen();
@@ -406,6 +420,7 @@ function zeichnen(el, still) {
     else if (seite === 'einstellungen') einstellungenAnsicht(el, id || '');
     else el.innerHTML = '<h1>Seite nicht gefunden</h1>';
   } catch (e) { console.error(e); el.innerHTML = `<h1>Fehler</h1><p class="fehler">${esc(e.message)}</p>`; }
+  zeilenMarkieren(el);
   beschriften(el);      // Karten sofort einordnen (nicht erst nach dem Zeichnen), damit die Seitenhöhe stimmt
   if (zust) zustandHerstellen(el, zust);
   if (still) { scrollTo(0, pos); hoeheTimer = setTimeout(() => { el.style.minHeight = ''; }, 2500); } else { scrollTo(0, 0); }
