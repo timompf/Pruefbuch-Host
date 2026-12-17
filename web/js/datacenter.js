@@ -98,6 +98,11 @@ export function datacenterLesen(zeilen) {
   }
   // je Zentrale und Ring nach Top-Adresse (Ring Position)
   P.teilnehmer.sort((a, b) => String(a.zentrale).localeCompare(String(b.zentrale), 'de', { numeric: true }) || String(a.ring).localeCompare(String(b.ring), 'de', { numeric: true }) || a.top - b.top);
+  // Vorschlag „Geräte aus dem Import“ (steuergruppen.js › geraeteVorschlag): Zentrale, Bedienfelder, Feuerwehrperipherie; Akku mit Anzahl und Kapazität
+  const FWP = [['FAT', /\bFAT\b/i], ['FBF', /\bFBF\b/i], ['FIBS', /FIBS/i], ['FSD', /FSD/i]];
+  P.geraete = [...(P.zentrale.typ ? [{ kat: 'zentrale', bez: 'Brandmelderzentrale', typ: P.zentrale.typ }] : []), ...P.bestandteile.map(b => ({ kat: 'zentrale', bez: b.text || 'Bedienfeld', typ: b.typ })),
+    ...P.fwp.map(f => { const u = (FWP.find(([, re]) => re.test(f.typ)) || [''])[0]; return { kat: 'fwp', unterart: u, bez: u ? { FAT: 'Feuerwehr-Anzeigetableau', FBF: 'Feuerwehr-Bedienfeld', FIBS: 'Feuerwehr-Informations- und Bediensystem', FSD: 'Feuerwehr-Schlüsseldepot' }[u] : 'Feuerwehrperipherie', typ: f.typ }; })];
+  P.akkus = P.akku ? [{ typ: P.akku.text, ...(P.akku.anzahl ? { anz: P.akku.anzahl } : {}), ...(P.akku.ah ? { ah: P.akku.ah } : {}) }] : [];
   if (!P.akku) delete P.akku;
   return P.rows.length > 1 || P.teilnehmer.length ? P : { fehler: 'Im Export stehen keine Melder.' };
 }
