@@ -1,4 +1,4 @@
-// Liste vom 13.12.2026 – reine Prüfungen (docs/superpowers/plans/2026-12-13-liste-13-12-plan.md)
+// Liste vom 13.12.2026 – reine Prüfungen (docs/superpowers/plans/2026-12-13-liste-13-12-plan.md, im Git-Verlauf)
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 let n = 0; const ok = (b, t) => { assert.ok(b, t); n++; };

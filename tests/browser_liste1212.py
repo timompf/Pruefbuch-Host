@@ -1,4 +1,4 @@
-"""Browsertest – Liste vom 12.12.2026 (docs/superpowers/plans/2026-12-12-liste-12-12-plan.md).
+"""Browsertest – Liste vom 12.12.2026 (docs/superpowers/plans/2026-12-12-liste-12-12-plan.md, im Git-Verlauf).
 Aufruf: python tests/browser_liste1212.py [ibn|anlage|plan|doku]"""
 import sys, os
 from playwright.sync_api import sync_playwright
