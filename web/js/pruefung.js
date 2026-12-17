@@ -615,8 +615,7 @@ A.prAbschliessen = async () => {
   const revF = revAbschlussFelder(p);
   if (inRev(p)) { const U = { ...(p.unterschriften || {}) }; for (const r of Object.keys(U)) if (sigAlt(p, U[r])) delete U[r]; revF.unterschriften = U; }   // Unterschriften der früheren Fassung gelten nicht für die neue
   speichere('pruefung', p.id, { ...revF, punkte: { ...fehlend, ...(p.punkte || {}) }, status: 'abgeschlossen', abgeschlossen: jetztIso(), datum, neueMaengel: [...(inRev(p) ? p.neueMaengel || [] : []), ...neu], plaus: plausEnde, hinweise: hw, zusatz: zusatzEnde, abgleich: ab ? { zahl: ab.zahl, ereignisse: ab.ereignisse } : null, bloeckeListe: F.bloecke(a, p.art).map(b => ({ titel: b.titel, punkte: b.punkte.map(x => ({ id: x.id, n: x.n })) })) });
-  speichere('pruefung', p.id, { protokoll: pruefungHtml(hol(p.id)) });     // bleibt bis Schritt 5 (P4: zweiter Abschluss/Revision am Server hängt daran)
-  // Lastenheft 16.12.2026 (2.8): das Protokoll ist zusätzlich ein Dokument (versiegelt, PDF an der Anlage, Unterschriften nachholbar)
+  // Lastenheft 16.12.2026 (2.8, 5.0): das Protokoll ist das Dokument „Prüf- und Wartungsprotokoll“ (versiegelt, PDF an der Anlage, Unterschriften nachholbar); p.protokoll gibt es nur bei älteren Prüfungen
   const did = await pruefprotokollAblegen(p.id, { notiz: inRev(p) ? 'Revision der Prüfung' : '' });
   vorgangBeenden('pruefung', p.id); vorgangAlleBeenden('pruefung', p.id); internerAuftragFertig(p.id);   // offenen Vor-Ort-Eintrag von heute schließen (Spec C), bei eigenständiger Prüfung auch fremde offene
   if (p.termin && hol(p.termin)) speichere('termin', p.termin, { erledigt: true });
@@ -627,14 +626,19 @@ A.prAbschliessen = async () => {
   UI.neuZeichnen();
 };
 /** Dokument „Prüf- und Wartungsprotokoll“ einer Prüfung (neuester Stand) */
-export const pruefprotokollVon = pid => liste('dokument', d => d.pruefung === pid && d.art === 'pruefprotokoll' && !d.geloescht)
-  .sort((x, y) => (+y.rev || 0) - (+x.rev || 0) || String(y.zeit || '').localeCompare(String(x.zeit || '')))[0] || null;
+export function pruefprotokollVon(pid) {
+  const alle = () => liste('dokument', d => d.pruefung === pid && d.art === 'pruefprotokoll' && !d.geloescht);
+  // 5.0: zwei offline auf verschiedenen Geräten abgeschlossene Prüfungen legen je ein Protokoll an → das spätere wird nächster Stand (wie IBN)
+  const W = alle().filter(d => !d.vorgaenger && !d.reihe).sort((x, y) => String(x.zeit || '').localeCompare(String(y.zeit || '')));
+  for (let i = 1; i < W.length; i++) { const z = DST.zweiteFassung(W[i - 1], W[i]); if (z) speichere('dokument', z.haupt.id, z.felder); }
+  return alle().sort((x, y) => (+y.rev || 0) - (+x.rev || 0) || String(y.zeit || '').localeCompare(String(x.zeit || '')))[0] || null;
+}
 /** Protokoll aus den Prüfdaten als Dokument ablegen und fertigstellen (Siegel, PDF). Gibt es schon eins (Revision, Storno), entsteht ein neuer Stand. → Kennung */
-export async function pruefprotokollAblegen(pid, { notiz = '' } = {}) {
+export async function pruefprotokollAblegen(pid, { notiz = '', id: festeId = null } = {}) {
   const p = hol(pid), a = hol(p.anlage), DE = await import('./dokumenteditor.js'), T = pruefungTeile(p), alt = pruefprotokollVon(pid);
   const daten = { art: 'pruefprotokoll', titel: T.titel, kopf: DE.kopfVon(a, p.auftrag ? hol(p.auftrag) : null, p.art),
     bloecke: [{ art: 'kopfdaten', zusatz: T.angaben }, { art: 'html', html: T.inhalt }, { art: 'unterschrift', rollen: ['Prüfer', 'Betreiber'] }] };
-  const id = alt ? speichere('dokument', null, { ...DST.neuerStand(alt, { neuErzeugt: daten, notiz, von: S.benutzer.name, datum: heute() }), zeit: jetztIso(), von: S.benutzer.name })
+  const id = alt ? speichere('dokument', festeId, { ...DST.neuerStand(alt, { neuErzeugt: daten, notiz, von: S.benutzer.name, datum: heute() }), zeit: jetztIso(), von: S.benutzer.name })
     : speichere('dokument', null, { anlage: a.id, pruefung: pid, ...daten, zeit: jetztIso(), von: S.benutzer.name });
   const r = await DE.dokFertigstellen(id); if (!r.ok) toast(r.meldung, 'fehler');
   return id;
@@ -657,9 +661,8 @@ function abgeschlossenAnsicht(el, p, a, eingebettet = false) {
   if (d && f) {   // Lastenheft 16.12.2026 (2.8): Protokoll ist das Dokument
     const st = { entwurf: 'in Bearbeitung', versiegelt: 'fertig, noch ohne Unterschrift', teilweise: 'fertig, Unterschriften teilweise', vollstaendig: 'fertig und unterschrieben', ungueltig: 'Unterschrift ungültig' }[dokStand(d)];
     f.insertAdjacentHTML('beforebegin', `<div class="karte" id="pr-protokoll"><h3>Protokoll</h3><p><a href="#" data-a="prProtokollAuf">${esc(d.titel)}</a>${d.rev ? ` <small class="mut">${esc(DST.revText(d.rev))}</small>` : ''} · <span class="mut">${esc(st || '')}</span></p></div>`);
-    if (!p.protokoll) f.remove();
   }
-  if (f?.isConnected) f.srcdoc = p.protokoll || pruefungHtml(p);   // Prüfdaten-Ansicht wie bisher (ältere Prüfungen nur so)
+  if (f?.isConnected) f.srcdoc = p.protokoll || pruefungHtml(p);   // Prüfdaten-Ansicht wie bisher; 5.0: ohne gespeichertes HTML aus den (abgeschlossen unveränderlichen) Prüfdaten
   protokollNeuErzeugen('pruefung', p);    // nach einem zweiten Abschluss (P4.4)
 }
 A.prDruck = () => { const p = hol(PID); if (!protokollGesperrt(p)) pruefungDrucken(p, true); };

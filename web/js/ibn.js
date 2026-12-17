@@ -557,6 +557,13 @@ export async function ibnProtokollAnlegen(pid) {
   const d = M.dokAus('ibnprotokoll', hol(p.anlage), c.entwurf, p, c);
   return speichere('dokument', null, { anlage: p.anlage, pruefung: pid, ...d, zeit: jetztIso(), von: S.benutzer.name });
 }
+/** 5.0: nach einem zweiten Abschluss neuer Stand des Inbetriebnahmeprotokolls aus den zusammengeführten Daten (Unterschriften bleiben am alten Stand) → Kennung */
+export async function ibnProtokollNeuerStand(pid, { id = null, notiz = '' } = {}) {
+  const alt = ibnProtokollVon(pid); if (!alt) return '';
+  const M = await import('./dokumenteditor.js'), p = hol(pid), c = dokKontextVon(pid, { kopfVon: M.kopfVon });
+  const d = M.dokAus('ibnprotokoll', hol(p.anlage), c.entwurf, p, c);
+  return speichere('dokument', id, { ...DST.neuerStand(alt, { neuErzeugt: d, notiz, von: S.benutzer.name, datum: heute() }), zeit: jetztIso(), von: S.benutzer.name });
+}
 A.ibProtokollNeu = async () => { location.hash = (await import('./dokumenteditor.js')).dokLink(await ibnProtokollAnlegen(PID)); };
 A.ibProtokollAuf = async () => { const d = ibnProtokollVon(PID); if (d) location.hash = (await import('./dokumenteditor.js')).dokLink(d.id); };
 function protokollKarte(p) {
