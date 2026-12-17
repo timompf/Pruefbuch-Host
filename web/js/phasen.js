@@ -3,9 +3,9 @@
 export const PHASENARTEN = {
   errichtung: 'Errichtung / Montage', stoerung: 'Störungseinsatz', instandsetzung: 'Instandsetzung', unterweisung: 'Unterweisung',
   uebergabe: 'Übergabe an den Betreiber', abnahme: 'Abnahme (Sachverständiger)', sv: 'Begleitung Sachverständigenprüfung',
-  ibn: 'Inbetriebnahme', meldertausch: 'Meldertausch', wartung: 'Wartung', inspektion: 'Inspektion',
+  ibn: 'Inbetriebnahme', meldertausch: 'Meldertausch', wartung: 'Wartung', inspektion: 'Inspektion', aenderung: 'Anlagenänderung',
 };
-const PRUEFART = { inbetriebnahme: 'ibn', meldertausch: 'meldertausch', wartung: 'wartung', inspektion: 'inspektion' };
+const PRUEFART = { inbetriebnahme: 'ibn', meldertausch: 'meldertausch', wartung: 'wartung', inspektion: 'inspektion', 'anlagenänderung': 'aenderung' };
 export const ABSCHNITT_NAMEN = {
   ueberblick: 'Überblick', bericht: 'Bericht', checkliste: 'Checkliste', aufgaben: 'Aufgaben', zeiten: 'Zeiten', material: 'Material', dokumente: 'Dokumente',
   notizen: 'Notizen', bemerkungen: 'Bemerkungen', maengel: 'Mängel', plaene: 'Pläne', anlage: 'Anlage', pruefung: 'Prüfung', pruefpunkte: 'Prüfpunkte',
@@ -23,6 +23,7 @@ export const ABSCHNITTE = {
   ibn: ['ueberblick', 'plaene', 'anlage', 'pruefung', 'pruefpunkte', 'schallmessung', 'checkliste', 'dokumentation', 'aufgaben', 'zeiten', 'material', 'notizen', 'bemerkungen', 'maengel', 'bericht'],
   meldertausch: ['ueberblick', 'anlage', 'pruefung', 'aufgaben', 'zeiten', 'material', 'dokumente', 'notizen', 'bemerkungen', 'maengel', 'bericht'],
   wartung: WARTUNG, inspektion: WARTUNG,
+  aenderung: ['ueberblick', 'anlage', 'zeiten', 'material', 'dokumente', 'notizen', 'abschluss'],   // Lastenheft 16.12. (1.0): Anlagenänderung
 };
 /** Hauptabschnitte je Phasenart (Spec 2026-12-11, B2); der Rest steht unter „Mehr“ */
 const EINSATZ_HAUPT = ['ueberblick', 'bericht', 'aufgaben', 'zeiten', 'material'];
