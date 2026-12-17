@@ -156,3 +156,15 @@ export function wertEingemischt(m, x) {
   if (m?.teil && istObj(m.wert)) return istObj(ist) && Object.entries(m.wert).every(([k, v]) => gleich(ohnePos(ist[k]), ohnePos(v)));
   return gleich(ist, m?.wert);
 }
+
+// ---------------------------------------------------------------- K1.3: Hinweis auch, wenn erst der Server zusammengeführt hat
+const ZUSAMMEN_GRUND_TEXT = 'Zusammenführung zweier Abschlüsse';
+/** Text des Hinweises nach einem zweiten Abschluss (art = 'pruefung' | 'einsatz', nr = Revision) */
+export const zusammenText = (art, nr) => `${art === 'einsatz' ? 'Der Einsatz' : 'Die Prüfung'} war auf einem anderen Gerät schon abgeschlossen. Deine Ergebnisse sind als Revision R${String(nr).padStart(2, '0')} zusammengeführt.`;
+/** eintrag = {nr} (Revision beim Senden des Abschlusses), x = Datensatz nach dem Abgleich, name = angemeldeter Benutzer →
+ *  Nummer der Revision, die der Server aus diesem Abschluss zusammengeführt hat, sonst null (normale Revision, die eines anderen, schon bekannt) */
+export function zusammenMeldung(eintrag, x, name) {
+  if (!eintrag || !x) return null;
+  const l = (Array.isArray(x.rev_log) ? x.rev_log : []).find(e => e && e.grund === ZUSAMMEN_GRUND_TEXT && +e.nr > +(eintrag.nr || 1) && e.von === name);
+  return l ? +l.nr : null;
+}
