@@ -129,8 +129,14 @@ export function geraeteVorschlag(geraete, akkus) {
 // o.mitGruppen: Anlagentyp mit Steuergruppen (sonst gruppen: [] und nur Geräte); o.steuer: Steuergruppen in Anlage und Entwurf –
 // Teilnehmer, deren Schlüssel in tnk einer freigegebenen Gruppe steht (bzw. deren Ort in orte einer Gruppe ohne tnk), werden nicht erneut vorgeschlagen;
 // o.geraeteDa: Set „ziel|bez“ (klein) bereits übernommener Geräte. → { gruppen, tn, geraete, fmt } oder null, wenn nichts vorzuschlagen ist.
+/** 16.12.2026 (4.5): Steuerungen des DataCenter-Imports ohne Ring (Ausgänge der Zentrale, Hauptmelder) als Teilnehmer für den Vorschlag;
+ *  Steuerungen am Ring stehen schon in P.teilnehmer. Adresse „S<nr>“ macht den Schlüssel eindeutig. */
+export function steuerungenOhneRing(P) {
+  return nurObjekte(P?.steuerungen).filter(x => !s(x.ring)).map(x => ({ zentrale: s(x.zentrale) || '1', ring: '', adresse: `S${s(x.nr)}`, nr: s(x.nr),
+    rolle: /sirene|blitz|signal/i.test(`${s(x.subtyp)} ${s(x.text)}`) ? 'signalgeber' : 'steuerung', ort: s(x.text), ...(s(x.subtyp) ? { subtyp: s(x.subtyp) } : {}) }));
+}
 export function importVorschlag(P, o = {}) {
-  const tn = o.mitGruppen ? nurObjekte(P?.teilnehmer).filter(t => ROLLEN.includes(t.rolle)) : [], keys = schluessel(tn);
+  const tn = o.mitGruppen ? [...nurObjekte(P?.teilnehmer).filter(t => ROLLEN.includes(t.rolle)), ...steuerungenOhneRing(P)] : [], keys = schluessel(tn);
   const tnk = new Set(), orte = new Set();
   for (const x of nurObjekte(o.steuer)) { if (s(x.tnk)) s(x.tnk).split('\n').forEach(k => tnk.add(k)); else s(x.orte).split(/\r?\n/).map(z => z.trim().toLowerCase()).filter(Boolean).forEach(z => orte.add(z)); }
   const ort = new Map(keys.map((k, i) => [k, (s(tn[i].ort) || s(tn[i].adresse)).toLowerCase()]));

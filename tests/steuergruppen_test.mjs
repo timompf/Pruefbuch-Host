@@ -252,4 +252,13 @@ t(gv.length === 1 && gv[0].akkutyp === 'A' && /B/.test(gv[0].bem), 'weitere Akku
   const [e] = S.freigeben([{ id: 'v', gruppe: 'Hauptmelder Feuer zu Siemens', art: 'ÜE-Meldung', ue: 'g7', mitglieder: [k] }], T);
   const [o] = S.freigeben([{ id: 'w', gruppe: 'Lüftung', art: 'Lüftung', ue: 'g7', mitglieder: [k] }], T);
   t(e.ue === 'g7' && JSON.stringify(e.meldungen) === '["Hauptmelder Feuer zu Siemens"]' && !('ue' in o), 'freigeben: ÜE-Meldung mit Zuordnung zur ÜE', [e, o]); }
+// 4.5: Steuerungen aus P.steuerungen ohne Ring (DataCenter) kommen in den Vorschlag, Steuerungen am Ring nur einmal (als Teilnehmer)
+{ const P = { teilnehmer: [{ zentrale: '1', ring: '2', pos: 13, adresse: '13', rolle: 'steuerung', ort: 'Ansteuerung RWA Halle', subtyp: 'Brandfallsteuerung', nr: 1101 }],
+    steuerungen: [{ nr: '1', text: 'Hauptmelder Feuer zu Leitstelle', subtyp: 'Hauptmelder' }, { nr: '2', text: 'Blitzleuchte Zufahrt', subtyp: 'Hauptsirene' }, { nr: '1101', text: 'Ansteuerung RWA Halle', subtyp: 'Brandfallsteuerung', ring: '2', pos: 13 }] };
+  const T = S.steuerungenOhneRing(P);
+  t(T.length === 2 && T[0].rolle === 'steuerung' && T[0].subtyp === 'Hauptmelder' && T[0].ort === 'Hauptmelder Feuer zu Leitstelle' && T[1].rolle === 'signalgeber' && T.every(x => x.ring === '' && x.adresse), 'steuerungenOhneRing', T);
+  const v = S.importVorschlag(P, { mitGruppen: true });
+  t(v.tn.length === 3 && v.gruppen.length === 3 && v.gruppen.filter(g => g.art === 'ÜE-Meldung').length === 1, 'Vorschlag: drei Steuerungen, eine ÜE-Meldung', v.gruppen);
+  const [e] = S.freigeben([v.gruppen.find(g => g.art === 'ÜE-Meldung')], v.tn); t(e && /Hauptmelder/.test(e.orte), 'Freigabe der Steuerung ohne Ring', e); }
+
 console.log(`steuergruppen_test: ${ok} Prüfungen bestanden`); if (nok) { console.log(nok + ' FEHLER'); process.exit(1); }

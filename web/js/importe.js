@@ -11,6 +11,7 @@ import * as IX from './integralxml.js';
 import * as IZ from './importzusammen.js';
 import { anleitungFuer, anleitungLink } from './wiki.js';
 import { verweiseAnpassen, teilnehmerMitFeldern } from './blockschaltbild.js';
+import * as SMX from './steuermatrix.js';
 
 const pad = n => String(n).padStart(2, '0');
 /* ===================== aus dem Service Assistant übernommen (unverändert bis auf Kommentare) ===================== */
@@ -455,6 +456,7 @@ export async function melderImportDialog(aid, pid = '') {
         const std = $('#mi-std', d)?.value || 'ORM', aus = new Set($$('[data-miaus]', d).filter(c => !c.checked).map(c => +c.dataset.miaus));
         const vorher = ENT.entwurfMitBestand(hol(pid), hol(aid).gruppen), r = ENT.importAbgleichen(vorher, zeilenFuerEntwurf(P, std, aus), { ausgenommen: [...aus] });
         const f = ENT.geaenderteFelder(vorher, r.entwurf); if (Object.keys(f).length) speichere('pruefung', pid, f);
+        const AF = SMX.ausloeserFelder(P.ausloeser, 'el_aus_'); if (Object.keys(AF).length) speichere('pruefung', pid, AF);   // 4.5: Auslöser für die Steuermatrix (Übernahme beim Abschluss)
         const RT = SG.ringTeilnehmer(P.teilnehmer);   // Final-Review Paket E: nur mit Meldern als Teilnehmer und nur mit Ring (NF: Ringliste bleibt aus den Meldegruppen); Vorschlag nutzt alle
         if (RT.length) import('./bsbeditor.js').then(m => { const b = m.teilnehmerSpeichern(pid, RT); if (b.length) toast(`Ringliste von Hand bearbeitet und nicht ersetzt: ${b.length} ${b.length === 1 ? 'Ring' : 'Ringe'}.`); });   // Ringliste für das Blockschaltbild
         // Liste 14.12.2026 (E4/E6): Vorschlag Steuergruppen und Geräte – erst die Freigabe legt etwas an; Freigegebenes und Übernommenes nicht erneut
@@ -506,7 +508,7 @@ export async function melderImportDialog(aid, pid = '') {
       // Review P1.11: Ringe, die es an der Anlage schon gab, behalten ihren Namen (_feld am Teilnehmer, wie die Felder tn_* in der IBN)
       const RTF = RT.length ? teilnehmerMitFeldern(RT, hol(aid).teilnehmer || []) : RT;
       const VA = RT.length ? verweiseAnpassen(hol(aid).netz || [], RTF) : { geaendert: 0 };
-      speichere('anlage', aid, { gruppen: [...G.values()].sort((x, y) => x.mg - y.mg), ...(RT.length ? { teilnehmer: RTF } : {}), ...(VA.geaendert ? { netz: VA.liste } : {}) });
+      speichere('anlage', aid, { gruppen: [...G.values()].sort((x, y) => x.mg - y.mg), ...(RT.length ? { teilnehmer: RTF } : {}), ...(VA.geaendert ? { netz: VA.liste } : {}), ...SMX.ausloeserFelder(P.ausloeser) });
       const text = `${mehrzahl(neuG, 'neue Gruppe', 'neue Gruppen')}, ${mehrzahl(neuM, 'neuer Melder', 'neue Melder')} übernommen.${RT.length ? ` Ringliste mit ${RT.length} Teilnehmern für das Blockschaltbild.` : ''}`;
       // P2.4 (Spec P2): Steuergruppen-Vorschlag auch hier (a.sgv, Karte in Anlagentechnik › Steuergruppen), wenn der Anlagentyp Steuergruppen hat.
       // Nur Gruppen (Geräte-Vorschläge gibt es nur in der IBN); vorhandene Gruppen (tnk/Orte) und ignorierte Teilnehmer (a.sgi) nicht erneut.

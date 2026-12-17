@@ -70,5 +70,8 @@ const IS = D.zeilenAusText(fs.readFileSync(BSP + 'hekatron_datacenter_info_summe
 t(D.datacenterInfoSumme(IS) && !D.datacenterInfoSumme(csv), 'Info/Summe erkannt');
 t(/nur Mengenübersicht/.test(D.datacenterLesen(IS)?.fehler || ''), 'Info/Summe → Fehler mit Hinweis', D.datacenterLesen(IS));
 
+// 4.5: Steuerungen als Teilnehmer tragen den BMZ-Subtyp (ÜE-Erkennung im Steuergruppen-Vorschlag)
+{ const st = P.teilnehmer.find(t => t.rolle === 'steuerung' && /RWA/.test(t.ort)); t(st?.subtyp === 'Brandfallsteuerung' && st.ring === '2', 'Steuerung am Ring als Teilnehmer mit Subtyp', st); }
+
 console.log(`DataCenter: ${ok} bestanden, ${nok} fehlgeschlagen`);
 process.exit(nok ? 1 : 0);

@@ -58,5 +58,10 @@ t(alt.find(z => z.steuer[0] === 's2').bem.includes('UND') && alt.find(z => z.ste
 t(M.zuordnungFehler({ steuer: [], art: 'mg', mg: [1] }) && M.zuordnungFehler({ steuer: ['s1'], art: 'mg' }) && !M.zuordnungFehler({ steuer: ['s1'], art: 'mg', bereiche: [{ von: 1, bis: 3 }] }) && !M.zuordnungFehler({ steuer: ['s1'], art: 'ue' }),
   'Fehler: ohne Steuerung, ohne Meldegruppe; ÜE braucht keine Nummer');
 
+// 16.12.2026 (4.5): importierte Auslöser → Felder aus_<art>_<nr> (Anlage) bzw. el_aus_<art>_<nr> (Entwurf)
+{ const F = M.ausloeserFelder([{ art: 'extern', nr: '500', text: 'Amok-Taster OG' }, { art: 'eingang', nr: '1', text: 'Störung Lüftung' }, { art: 'alarmbereich', nr: '1', text: 'Akustik' }, { art: 'unsinn', nr: '9' }, { art: 'extern', nr: ' 1/2 ', text: 'x' }, null]);
+  t(JSON.stringify(Object.keys(F)) === '["aus_extern_500","aus_eingang_1","aus_alarmbereich_1","aus_extern_1-2"]' && F.aus_extern_500.text === 'Amok-Taster OG' && F['aus_extern_1-2'].nr === '1/2', 'ausloeserFelder: bekannte Arten, sichere Schlüssel', F);
+  t(Object.keys(M.ausloeserFelder([{ art: 'extern', nr: '500' }], 'el_aus_'))[0] === 'el_aus_extern_500' && JSON.stringify(M.ausloeserFelder(undefined)) === '{}', 'ausloeserFelder: Präfix für den Entwurf, leer ohne Liste'); }
+
 console.log(`Steuermatrix: ${ok} bestanden, ${nok} fehlgeschlagen`);
 process.exit(nok ? 1 : 0);

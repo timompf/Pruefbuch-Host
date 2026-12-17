@@ -39,6 +39,17 @@ export function spaltenText(nums) {
 }
 
 /** Spalte eines anderen Auslösers: Art + Nummer. Frei eingetragen {nr} und importiert aus_<art>_<nr> ergeben dieselbe Spalte. */
+/** 16.12.2026 (4.5): importierte Auslöser [{ art, nr, text }] (DataCenter) → Felder { [prefix + art + '_' + nr]: { nr, text } };
+ *  nur Arten der Steuermatrix, Nummer im Schlüssel ohne Sonderzeichen. prefix 'aus_' (Anlage) oder 'el_aus_' (Entwurf eines Vorgangs). */
+export function ausloeserFelder(liste, prefix = 'aus_') {
+  const out = {};
+  for (const x of Array.isArray(liste) ? liste : []) {
+    if (!x || typeof x !== 'object' || !AUSLOESER[x.art] || x.art === 'mg' || x.art === 'bereich') continue;
+    const nr = String(x.nr ?? '').trim(); if (!nr) continue;
+    out[`${prefix}${x.art}_${nr.replace(/[^\w.-]+/g, '-')}`] = { nr, text: String(x.text ?? '').trim() };
+  }
+  return out;
+}
 const refNr = (art, ref) => { const m = String(ref || '').match(new RegExp(`^aus_${art}_(.+)$`)); return m ? m[1] : String(ref || ''); };
 function auslSpalten(z) {
   if (!z || z.art === 'mg') return [];
