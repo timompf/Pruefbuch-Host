@@ -55,9 +55,10 @@ KO.S = type("S", (), {})()
 ex = lambda lb: json.loads(KO.extra_aus({"id": "a1", "art": "anlage", "felder": {}, "listenBasis": lb}) or "{}")
 pruefe(ex({"steuer": ["sX"]}) == {"listenBasis": {"steuer": ["sX"]}}, "extra_aus: Id-Liste bleibt", ex({"steuer": ["sX"]}))
 pruefe(ex({"steuer": {"sX": "20be1ba5"}}) == {"listenBasis": {"steuer": {"sX": "20be1ba5"}}}, "extra_aus: Prüfwerte bleiben")
-pruefe(ex({"steuer": "x", "netz": ["n1"], "bla": 1}) == {}, "extra_aus: ungültige bzw. nicht je Id geführte Angaben werden nicht abgelegt", ex({"steuer": "x", "netz": ["n1"]}))
-pruefe(ex({"steuer": {"sX": 5}, "netz": []}) == {}, "extra_aus: Prüfwert keine Zeichenkette → nicht abgelegt")
-pruefe(ex({"steuer": ["sX"], "netz": ["n1"]}) == {"listenBasis": {"steuer": ["sX"]}}, "extra_aus: nur die gültigen Felder")
+pruefe(ex({"steuer": "x", "geraeteliste": ["g1"], "bla": 1}) == {}, "extra_aus: ungültige bzw. nicht je Id geführte Angaben werden nicht abgelegt", ex({"steuer": "x", "geraeteliste": ["g1"]}))
+pruefe(ex({"steuer": {"sX": 5}, "geraeteliste": []}) == {}, "extra_aus: Prüfwert keine Zeichenkette → nicht abgelegt")
+pruefe(ex({"steuer": ["sX"], "geraeteliste": ["g1"]}) == {"listenBasis": {"steuer": ["sX"]}}, "extra_aus: nur die gültigen Felder")
+pruefe(ex({"netz": {"n1": "20be1ba5"}}) == {"listenBasis": {"netz": {"n1": "20be1ba5"}}}, "extra_aus: netz wird je Id geführt (K2.1)")
 pruefe(json.loads(KO.extra_aus({"id": "m1", "art": "mangel", "felder": {}, "listenBasis": {"steuer": ["sX"]}, "wiederherstellen": True})) == {"wiederherstellen": True},
        "extra_aus: listenBasis nur für die Art anlage")
 hb = lambda *L: {e["id"]: LI.listen_hash(e) for e in L}
@@ -135,10 +136,9 @@ try:
     pruefe(ids(L) == ["sX", "sY", "sZ"] and L[0]["gruppe"] == "Sirenen OG", "gleiche Id: Eintrag des späteren Geräts gilt", L)
     k = konflikte(U, "a1")[vor:]
     pruefe(len(k) == 1 and k[0]["feld"] == "steuer", "genau ein Konflikt (je Id), kein Konflikt des ganzen Felds zusätzlich", k)
-    # „Verworfenen übernehmen“ setzt das ganze Feld: der Konflikt trägt daher die Liste, in der nur dieser Eintrag die verworfene Fassung hat
-    pruefe(k and [e.get("gruppe") for e in k[0]["verworfen"]] == ["Sirenen Halle", "Blitzleuchten", "Lüftung"]
-           and [e.get("gruppe") for e in k[0]["behalten"]] == ["Sirenen OG", "Blitzleuchten", "Lüftung"],
-           "Konflikt: verworfen = Liste mit dem Eintrag von Gerät A, behalten = Ergebnis", k)
+    # K2.1: der Konflikt trägt nur den einen Eintrag (je Id), nicht die ganze Liste; „Verworfenen übernehmen“ setzt nur ihn ein
+    pruefe(k and k[0]["verworfen"] == {"je_id": "sX", "aktion": "ersetzen", "eintrag": XA} and k[0]["behalten"] == {"je_id": "sX", "eintrag": XB},
+           "Konflikt je Id: verworfen = Eintrag von Gerät A, behalten = Eintrag des Ergebnisses", k)
     pruefe(x["ergebnisse"][0]["konflikt"] == ["steuer"], "Antwort nennt den Konflikt im Feld steuer", x["ergebnisse"][0])
     # gleicher Inhalt bei gleicher Id: kein Konflikt
     b4 = U.hol(U.host, U.A, "a1")["v"]
@@ -170,7 +170,7 @@ try:
         s, x = senden(U, T, {"id": "a1", "art": "anlage", "basis": b7, "felder": {"steuer": [Z]}, "listenBasis": kaputt})
         pruefe(s == 200 and not x["fehler"], "ungültige listenBasis %r: Status 200" % (kaputt if not isinstance(kaputt, dict) or len(str(kaputt)) < 60 else "lang"), (s, x))
     s, x = senden(U, T, {"id": "a1", "art": "anlage", "basis": b7, "felder": {"netz": [{"id": "nB"}]}, "listenBasis": {"netz": []}})
-    pruefe(s == 200 and ids(U.hol(U.host, U.A, "a1")["d"]["netz"]) == ["nB"], "netz wird (noch) nicht je Id zusammengeführt", U.hol(U.host, U.A, "a1")["d"].get("netz"))
+    pruefe(s == 200 and ids(U.hol(U.host, U.A, "a1")["d"]["netz"]) == ["nB", "nA"], "netz je Id (K2.1): nA kam nach der Basis am Server dazu → bleibt neben nB", U.hol(U.host, U.A, "a1")["d"].get("netz"))
     # Einträge ohne Id am Server: werden nicht doppelt angehängt (die Liste des Geräts ging von ihnen aus)
     b8 = U.hol(U.host, U.A, "a1")["v"]
     U.sync(U.host, U.A, {"id": "a1", "art": "anlage", "basis": b8, "felder": {"steuer": [Z, {"gruppe": "ohne Id"}]}})
@@ -215,7 +215,8 @@ try:
     pruefe(x["ergebnisse"][0]["d"]["steuer"] == [XA, Z] and x["ergebnisse"][0]["konflikt"] == [], "… Antwort an das Gerät mit der Fassung des Servers", x["ergebnisse"][0])
     # beide benennen um → Gerät gewinnt, Konflikt je Id mit der Fassung des Servers
     L, k, x = fall([X, Y], (T, [XA, Y], [X, Y]), (P, [XB, Y], [X, Y]))
-    pruefe(L == [XB, Y] and len(k) == 1 and k[0]["verworfen"] == [XA, Y] and k[0]["behalten"] == [XB, Y], "3-Wege: beide ändern denselben Eintrag → späteres Gerät gewinnt, ein Konflikt je Id", (L, k))
+    pruefe(L == [XB, Y] and len(k) == 1 and k[0]["verworfen"] == {"je_id": "sX", "aktion": "ersetzen", "eintrag": XA} and k[0]["behalten"] == {"je_id": "sX", "eintrag": XB},
+           "3-Wege: beide ändern denselben Eintrag → späteres Gerät gewinnt, ein Konflikt je Id (nur dieser Eintrag)", (L, k))
     pruefe(x["ergebnisse"][0]["konflikt"] == ["steuer"], "… Antwort nennt den Konflikt", x["ergebnisse"][0])
     # Gerät ändert, Server hat den Eintrag nicht geändert (nur Y angehängt) → Gerät gewinnt, kein Konflikt
     L, k, x = fall([X], (T, [X, Y], [X]), (P, [XB], [X]))
@@ -224,16 +225,32 @@ try:
     L, k, x = fall([X, Y], (U.A, [Y], [X, Y]), (P, [X, Y, Z], [X, Y]))
     pruefe(ids(L) == ["sY", "sZ"] and not k, "3-Wege: am Server entfernt, am Gerät unverändert → bleibt entfernt", (L, k))
     L, k, x = fall([X, Y], (U.A, [Y], [X, Y]), (P, [XB, Y], [X, Y]))
-    pruefe(L == [XB, Y] and len(k) == 1 and k[0]["verworfen"] == [Y] and k[0]["behalten"] == [XB, Y], "3-Wege: am Server entfernt, am Gerät geändert → bleibt, Konflikt (verworfen = ohne den Eintrag)", (L, k))
+    pruefe(L == [XB, Y] and len(k) == 1 and k[0]["verworfen"] == {"je_id": "sX", "aktion": "entfernen", "eintrag": None} and k[0]["behalten"] == {"je_id": "sX", "eintrag": XB},
+           "3-Wege: am Server entfernt, am Gerät geändert → bleibt, Konflikt (verworfen = Entfernen)", (L, k))
     # am Gerät entfernt, am Server geändert → bleibt entfernt, Konflikt (verworfen = mit der Fassung des Servers)
     L, k, x = fall([X, Y], (T, [XA, Y], [X, Y]), (P, [Y], [X, Y]))
-    pruefe(L == [Y] and len(k) == 1 and k[0]["verworfen"] == [Y, XA], "3-Wege: am Gerät entfernt, am Server geändert → entfernt, Konflikt", (L, k))
+    pruefe(L == [Y] and len(k) == 1 and k[0]["verworfen"] == {"je_id": "sX", "aktion": "anhaengen", "eintrag": XA} and k[0]["behalten"] == {"je_id": "sX", "eintrag": None},
+           "3-Wege: am Gerät entfernt, am Server geändert → entfernt, Konflikt (verworfen = Fassung des Servers)", (L, k))
     # am Gerät entfernt, am Server unverändert → entfernt, kein Konflikt
     L, k, x = fall([X, Y], (T, [X, Y, Z], [X, Y]), (P, [Y], [X, Y]))
     pruefe(ids(L) == ["sY", "sZ"] and not k, "3-Wege: am Gerät entfernt, am Server unverändert → entfernt", (L, k))
     # beide legen dieselbe Id unabhängig an (nicht in der Basis): Gerät gewinnt, Konflikt bei Abweichung
     L, k, x = fall([], (T, [XA], []), (P, [XB], []))
-    pruefe(L == [XB] and len(k) == 1 and k[0]["verworfen"] == [XA], "3-Wege: dieselbe Id auf beiden Seiten neu → Gerät gewinnt, Konflikt", (L, k))
+    pruefe(L == [XB] and len(k) == 1 and k[0]["verworfen"]["eintrag"] == XA, "3-Wege: dieselbe Id auf beiden Seiten neu → Gerät gewinnt, Konflikt", (L, k))
+    # ---------------- K2.1: Netzteile je Id – zwei Geräte ändern verschiedene Netzteile: beides bleibt; dasselbe: ein Konflikt je Id
+    NA, NB = {"id": "nA", "ort": "UV 1", "typ": "ESSER 80"}, {"id": "nB", "ort": "UV 2", "typ": "ESSER 80"}
+    nr[0] += 1; rid = "an%d" % nr[0]
+    b = U.sync(U.host, U.A, {"id": rid, "art": "anlage", "basis": 0, "felder": {"objekt": "o1", "typ": "bma", "name": "BMZ %s" % rid, "netz": [NA, NB]}})["ergebnisse"][0]["v"]
+    senden(U, T, {"id": rid, "art": "anlage", "basis": b, "felder": {"netz": [dict(NA, ort="UV 1 neu"), NB]}, "listenBasis": {"netz": hb(NA, NB)}})
+    senden(U, P, {"id": rid, "art": "anlage", "basis": b, "felder": {"netz": [NA, dict(NB, typ="ESSER 120")]}, "listenBasis": {"netz": hb(NA, NB)}})
+    N = U.hol(U.host, U.A, rid)["d"]["netz"]
+    pruefe(N == [dict(NA, ort="UV 1 neu"), dict(NB, typ="ESSER 120")] and not konflikte(U, rid), "Netzteile je Id: verschiedene Netzteile auf zwei Geräten geändert → beides bleibt, kein Konflikt", (N, konflikte(U, rid)))
+    b = U.hol(U.host, U.A, rid)["v"]; cur = U.hol(U.host, U.A, rid)["d"]["netz"]
+    senden(U, T, {"id": rid, "art": "anlage", "basis": b, "felder": {"netz": [dict(cur[0], typ="X1"), cur[1]]}, "listenBasis": {"netz": hb(*cur)}})
+    senden(U, P, {"id": rid, "art": "anlage", "basis": b, "felder": {"netz": [dict(cur[0], typ="X2"), cur[1]]}, "listenBasis": {"netz": hb(*cur)}})
+    k = konflikte(U, rid)
+    pruefe(len(k) == 1 and k[0]["feld"] == "netz" and k[0]["verworfen"]["je_id"] == "nA" and k[0]["verworfen"]["eintrag"]["typ"] == "X1",
+           "Netzteile je Id: dasselbe Netzteil → ein Konflikt mit nur diesem Eintrag", k)
     # Prüfwert keine Zeichenkette → wie altes Gerät, Status 200
     s, x = senden(U, T, {"id": "aw1", "art": "anlage", "basis": 1, "felder": {"steuer": [X]}, "listenBasis": {"steuer": {"sX": 5}}})
     pruefe(s == 200 and not x["fehler"], "ungültige Prüfwerte: Status 200", x)

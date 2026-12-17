@@ -1,4 +1,4 @@
-"""Listenfelder, die je Id zusammengeführt werden (P2.2, Festlegung 1 vom 15.12.2026; netz und geraeteliste später).
+"""Listenfelder, die je Id zusammengeführt werden (P2.2, Festlegung 1 vom 15.12.2026; netz seit K2.1, geraeteliste später).
 
 Das Gerät schickt neben den Feldern „listenBasis“ = {Feld: {Id: Prüfwert des Eintrags im Basis-Stand}} (3-Wege-Abgleich je Id).
 Die reine Id-Liste {Feld: [Ids]} (erste Fassung) gilt weiter: dann Liste des Geräts plus die Einträge des Servers, deren Id weder beim Gerät
@@ -8,7 +8,7 @@ Der Prüfwert muss mit listenHash() in web/js/speicher.js übereinstimmen (gemei
 FNV-1a 32 Bit über kanonisches JSON (Schlüssel sortiert, ohne Leerzeichen, ganzzahlige Kommazahlen als Ganzzahl), acht Hex-Ziffern."""
 import json
 
-LISTEN_JE_ID = {("anlage", "steuer")}
+LISTEN_JE_ID = {("anlage", "steuer"), ("anlage", "netz")}      # netz seit K2.1
 BASIS_MAX = 2000
 
 
@@ -61,8 +61,10 @@ def listenbasis_rein(lb, art):
 
 def liste_je_id(server_liste, geraet_liste, basis):
     """Liste je Id zusammenführen. basis = Menge der Ids (erste Fassung) oder dict Id → Prüfwert (3-Wege).
-    → (liste, verworfen) – verworfen: je Konflikt die ganze Liste, wie sie mit der Fassung des Servers für diesen Eintrag wäre
-    („Verworfenen übernehmen“ setzt das ganze Feld). Server-Einträge ohne Id werden nicht angehängt (das Gerät ging von ihnen aus)."""
+    → (liste, verworfen) – verworfen: je Konflikt (K2.1) nur der eine Eintrag als (verworfen, behalten):
+    verworfen = {je_id, aktion („ersetzen“ | „entfernen“ | „anhaengen“), eintrag (Fassung des Servers bzw. None)},
+    behalten = {je_id, eintrag (Eintrag im Ergebnis bzw. None)}. „Verworfenen übernehmen“ setzt nur diesen Eintrag ein (eintrag_einsetzen).
+    Server-Einträge ohne Id werden nicht angehängt (das Gerät ging von ihnen aus)."""
     G = list(geraet_liste) if isinstance(geraet_liste, list) else []
     S_ = [e for e in (server_liste if isinstance(server_liste, list) else []) if eintrag_id(e) is not None]
     beim_server = {eintrag_id(e): e for e in S_}
@@ -103,12 +105,20 @@ def liste_je_id(server_liste, geraet_liste, basis):
                     streit.append(("anhaengen", i, s))                # … am Server aber inzwischen geändert
             else:
                 liste.append(s)                                       # woanders neu angelegt
-    verworfen = []
-    for art, i, s in streit:
-        if art == "ersetzen":
-            verworfen.append([s if eintrag_id(x) == i else x for x in liste])
-        elif art == "entfernen":
-            verworfen.append([x for x in liste if eintrag_id(x) != i])
-        else:
-            verworfen.append(liste + [s])
+    im_ergebnis = {eintrag_id(x): x for x in liste if eintrag_id(x) is not None}
+    verworfen = [({"je_id": i, "aktion": art, "eintrag": s}, {"je_id": i, "eintrag": im_ergebnis.get(i)}) for art, i, s in streit]
     return liste, verworfen
+
+
+def eintrag_einsetzen(liste, konflikt):
+    """„Verworfenen übernehmen“ eines Konflikts je Id: nur diesen Eintrag in die heutige Liste einsetzen (ersetzen bzw. anhängen,
+    eintrag None → entfernen). Gleich wie eintragEinsetzen() in web/js/abschluss.js."""
+    L = list(liste) if isinstance(liste, list) else []
+    i, e = str(konflikt.get("je_id")), konflikt.get("eintrag")
+    pos = next((n for n, x in enumerate(L) if eintrag_id(x) == i), None)
+    if e is None:
+        return [x for x in L if eintrag_id(x) != i]
+    if pos is None:
+        return L + [e]
+    L[pos] = e
+    return L

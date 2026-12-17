@@ -119,8 +119,18 @@ export function ketteText(p) {
 }
 /** Wert für „Verworfenen übernehmen“: z = Konflikt (verworfen als JSON-Text), aktuell = heutiger Wert des Felds.
  *  Bei einem Konflikt aus einem zweiten Abschluss ist verworfen ein Teilwert und wird in den vorhandenen Wert eingemischt; sonst ersetzt er das Feld. */
+/** K2.1: Konflikt je Id einer Liste (steuer, netz): nur diesen Eintrag einsetzen (ersetzen bzw. anhängen, eintrag null → entfernen).
+ *  Gleich wie eintrag_einsetzen in lib/listen.py. */
+export function eintragEinsetzen(liste, k) {
+  const L = Array.isArray(liste) ? kopie(liste) : [], i = String(k?.je_id), e = k?.eintrag ?? null;
+  const pos = L.findIndex(x => x && typeof x === 'object' && String(x.id) === i);
+  if (e === null) return L.filter(x => !(x && typeof x === 'object' && String(x.id) === i));
+  if (pos < 0) return [...L, kopie(e)];
+  L[pos] = kopie(e); return L;
+}
 export function verworfenenWert(z, aktuell) {
   const v = typeof z?.verworfen === 'string' ? JSON.parse(z.verworfen) : kopie(z?.verworfen);
+  if (istObj(v) && 'je_id' in v && 'eintrag' in v) return eintragEinsetzen(aktuell, v);
   if (z?.von === ZUSAMMEN_VON && istObj(v)) return { ...(istObj(aktuell) ? kopie(aktuell) : {}), ...v };
   return v;
 }

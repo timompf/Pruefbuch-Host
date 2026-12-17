@@ -1190,10 +1190,10 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None):
             if lb is not None and isinstance(v, list):
                 # je Id statt des ganzen Felds (R5: dann kein Konflikt des ganzen Felds, er höbe die Zusammenführung auf)
                 v, streit = LI.liste_je_id(dd.get(k), v, lb)
-                for verworfen in streit:
-                    # „Verworfenen übernehmen“ setzt das ganze Feld: verworfen = Ergebnis, in dem nur dieser Eintrag die Fassung des Servers hat
+                for verworfen, behalten in streit:
+                    # K2.1: je Id nur der eine Eintrag; „Verworfenen übernehmen“ setzt nur ihn ein (eintragEinsetzen in abschluss.js)
                     d.execute("INSERT INTO konflikte(datensatz,art,feld,verworfen,behalten,von,zeit) VALUES(?,?,?,?,?,?,?)",
-                              (rid, art, k, json.dumps(verworfen, ensure_ascii=False), json.dumps(v, ensure_ascii=False), wer, jetzt()))
+                              (rid, art, k, json.dumps(verworfen, ensure_ascii=False), json.dumps(behalten, ensure_ascii=False), wer, jetzt()))
                 if streit:
                     konflikt.append(k)
             elif fv.get(k, 0) > basis and dd.get(k) != v and k not in vom_server:
