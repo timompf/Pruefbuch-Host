@@ -54,6 +54,9 @@ t(JSON.stringify(P.fwp) === JSON.stringify([{ typ: 'B3 FAT', nr: '101' }]), 'Feu
 t(/Netzstörung BMZ/.test(P.zentrale.info || ''), 'Netz: Kundentext als Info der Zentrale', P.zentrale);
 t(!JSON.stringify(P.teilnehmer).includes('Proj.') && !JSON.stringify(P.teilnehmer).includes('P-Indikator') && P.teilnehmer.find(x => x.rolle === 'eingang' && x.ring === '2')?.info?.includes('Angeschlossen an Modul: BX-OI3'), 'info ohne die ignorierten Spalten');
 
+// 4.4/4.5: Geräte und Akkus für den Vorschlag „Geräte aus dem Import“ (Zentrale, Bedienfeld, Feuerwehrperipherie; Akku mit Anzahl und Kapazität)
+t(JSON.stringify(P.geraete.map(g => [g.kat, g.unterart || '', g.typ])) === JSON.stringify([['zentrale', '', 'Integral EvoxX MF - B8-SCU-C'], ['zentrale', '', 'B8 ABF-MAP intern'], ['fwp', 'FAT', 'B3 FAT']]), 'Geräte: Zentrale, Bedienfeld, FAT', P.geraete);
+t(JSON.stringify(P.akkus) === JSON.stringify([{ typ: 'Akku M 2 x 44Ah', anz: 2, ah: 44 }]), 'Akku für den Netzteil-Vorschlag', P.akkus);
 // Review Focus 2: Spalten vertauscht + Zusatzspalte → gleiches Ergebnis; ohne Typ → Fehler
 const k = csv.findIndex(r => r[0] === 'Typ'), perm = r => [r[4], ...r.slice(0, 4), ...r.slice(5), ''];   // Zusatzspalte leer (gefüllt ginge sie nach info)
 const umgestellt = csv.map((r, i) => i < k ? r : i === k ? perm(r).slice(0, -1).concat('Neue Spalte') : perm(r));

@@ -229,4 +229,7 @@ t(gv.length === 1 && gv[0].akkutyp === 'A' && /B/.test(gv[0].bem), 'weitere Akku
   const T = [sg(1, 'Steuerung Lüftung KG 3', { rolle: 'steuerung', typ: 'Relais' })], V = S.vorschlag(T);
   const G = S.gegenueberstellung(V, [{ id: 'z', gruppe: 'Steuerung Zentrale', art: 'Sonstiges', anz: 1, orte: 'Zentrale' }], T);
   t(G.zuordnung[0].wahl === 'neu' && JSON.stringify(G.nurAnlage) === '["z"]', 'gegenueberstellung: Import-Steuerung wird neu, „Steuerung Zentrale“ nur an der Anlage', G); }
+// 4.5 A4: Akku mit Anzahl und Kapazität aus dem Import → Netzteil-Vorschlag
+{ const V = S.geraeteVorschlag([], [{ typ: 'Akku M 2 x 44Ah', anz: 2, ah: 44 }]);
+  t(V.length === 1 && V[0].ziel === 'netz' && V[0].akkutyp === 'Akku M 2 x 44Ah' && V[0].akkuanz === 2 && V[0].ah === 44, 'Akku 2 × 44 Ah im Netzteil-Vorschlag', V); }
 console.log(`steuergruppen_test: ${ok} Prüfungen bestanden`); if (nok) { console.log(nok + ' FEHLER'); process.exit(1); }
