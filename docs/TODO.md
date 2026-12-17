@@ -4,7 +4,7 @@ Wer eine Aufgabe übernimmt, schreibt seinen Namen dahinter und legt einen Branc
 Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/superpowers/specs/` bzw. `docs/superpowers/plans/`. Erledigte Entwürfe und Pläne werden entfernt; sie bleiben im Git-Verlauf.
 
 ## In Arbeit
-- Lastenheft 16.12.2026 (Bedienung, Anlagenänderung, Import, Abläufe, Blockschaltbild) – Claude – Schritte 1 und 1b erledigt (PR #49, #50), Schritt 2 erledigt (PR #51), Schritt 3 in `feature/steuermatrix`, Schritte 4–5 folgen. Lager (P6) zurückgestellt.
+- Lastenheft 16.12.2026 (Bedienung, Anlagenänderung, Import, Abläufe, Blockschaltbild) – Claude – Schritte 1 und 1b erledigt (PR #49, #50), Schritt 2 erledigt (PR #51), Schritt 3 erledigt (PR #52), Schritt 4 in `feature/import-datacenter`, Schritt 5 folgt. Lager (P6) zurückgestellt.
 
 ## Geplant
 - Schritt 5 (P4): Wartungs-/Inspektionsprotokoll nur noch als Dokument – `p.protokoll` entfällt für neue Prüfungen, die Regeln des zweiten Abschlusses (`protokoll_neu`) auf den neuen Stand des Dokuments übertragen (Schritt 2 schreibt beides).
@@ -18,6 +18,7 @@ Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/su
 - Zurückgestellt aus K1: Browsertests für die Neuerzeugung aus „Verworfenen übernehmen“ und für den Filter doppelter Mängel im IBN-Protokoll
 - Zurückgestellt aus P3: Menüpfade in den Import-Artikeln (Herstellerprogramme tools 8000, Hekatron, Hertek, Notifier) mit den eigenen Programmversionen prüfen und ggf. berichtigen – **Timon**
 - Zurückgestellt aus P2: Anlagentechnik schlägt nur Steuergruppen vor, keine Geräte-Vorschläge; einen offenen Vorschlag bearbeitet jeweils nur ein Gerät
+- Grenze aus Schritt 4: Auslöser-Nummern mit Sonderzeichen (z. B. „1/2“) erscheinen in der Matrix-Spalte mit Bindestrich („1-2“), weil der Schlüssel des Felds `aus_<art>_<nr>` keine Sonderzeichen enthält
 - Zurückgestellt aus P1: `F.darf` in `melderImportDialog` ohne `pid` prüfen
 - Symbole FSD/FSE/Blitzleuchte nach DIN 14034-6 prüfen, sobald die Norm vorliegt – **Timon**
 - Zurückgestellt aus P5: Langer Druck (Finger, 0,4 s) nur synthetisch getestet – am Android-Gerät ausprobieren – **Timon**
