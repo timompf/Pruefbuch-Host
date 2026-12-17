@@ -5,6 +5,14 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Import Hekatron DataCenter und Integral (Lastenheft 16.12.2026, Schritt 4, Branch `feature/import-datacenter`)
+- **DataCenter › Daten › BMZ-Elemente** wird erkannt – als CSV, Text oder Excel. Spalten über ihren Namen, Melder mit Typ und Top-Adresse (Reihenfolge im Ring stimmt), Meldergruppen mit Text und Ring(en). „Info / Summe“ wird mit Hinweis abgewiesen (`web/js/datacenter.js`, `web/js/importe.js`).
+- **Integral Analysis: Teilnehmerdaten (XML)** wird gelesen (Seriennummer, Artikelnummer, Software-Stand je Teilnehmer, `web/js/integralxml.js`).
+- **Mehrere Dateien auf einmal:** Der Dialog „Melder importieren“ nimmt mehrere Dateien und führt sie über Zentrale, Ring und Top-Adresse zusammen; Widersprüche zeigt die Vorschau (`web/js/importzusammen.js`).
+- **Steuerungen und Auslöser:** Auch Steuerungen ohne Ring (Hauptmelder, Ausgänge der Zentrale) kommen in den Steuergruppen-Vorschlag; „Hauptmelder“ wird als ÜE-Meldung vorgeschlagen. Extern, Eingänge, Alarmierungsbereiche und Verzögerungsebenen stehen danach in der Steuermatrix als Auslöser zur Auswahl – im Vorgang im Entwurf, nach dem Abschluss an der Anlage (`web/js/steuergruppen.js`, `web/js/steuermatrix.js`, `web/js/steuermatrixui.js`).
+- **Geräte aus dem Import:** Zentralentyp, Bedienfelder, Feuerwehrperipherie (z. B. FAT) und Akkus mit Anzahl und Kapazität („2 × 44 Ah“); Treffer im Gerätekatalog setzen Hersteller, Typ und VdS-Nr., sonst „nicht im Katalog“ (`web/js/geraete.js`, `web/geraetetypen.json`, `web/js/ibnanlage.js`).
+- **Hilfe:** Der Artikel „Import: Hekatron“ beschreibt den DataCenter-Export, die Teilnehmerdaten und den Import mehrerer Dateien (`web/wiki.json`).
+
 ### Steuergruppen und Steuermatrix (Lastenheft 16.12.2026, Schritt 3, Branch `feature/steuermatrix`)
 - **Neue Steuermatrix aus Zuordnungen:** „＋ Zuordnung“ wählt Steuerungen und Auslöser: Meldegruppen und Bereiche als einzelne Felder, Alarmierungsbereich, Eingang, Extern, Störung, ÜE, Taste, Tag/Nacht oder Verzögerungsebene, dazu die Bedingung jeder Melder, 2-Melder oder 2-Gruppen und optional eine Verzögerung. Ansicht als Liste oder als Matrix (fester Kopf, 5er-Linien, Zelle öffnet die Zuordnung). Die Simulation zeigt, was bei wie vielen Meldern auslöst (`web/js/steuermatrix.js`, `web/js/steuermatrixui.js`).
 - **Bearbeiten im Vorgang:** Inbetriebnahme und Anlagenänderung bearbeiten die Steuermatrix im Entwurf; der Abschluss übernimmt sie. An der Anlage gibt es nur Ansicht und Simulation (`web/js/ibnanlage.js`, `web/js/anlage.js`).
