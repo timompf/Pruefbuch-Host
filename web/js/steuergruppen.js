@@ -50,7 +50,7 @@ export function vorschlag(teilnehmer) {
   return [...g2.values()].map(g => {
     const ts = g.ms.map(m => m.t);
     const gruppe = g.prefix || g.name || (g.ms.length === 1 && s(ts[0].ort)) || `Steuergruppe ${++ohne}`;
-    return { id: `sg${++n}`, gruppe, art: art(g.rolle, ts), text: g.prefix, mitglieder: g.ms.map(m => m.k) };
+    return { id: `sg${++n}`, gruppe, art: ts.some(t => ueErkennen({ subtyp: t.subtyp, text: t.ort })) ? 'ÜE-Meldung' : art(g.rolle, ts), text: g.prefix, mitglieder: g.ms.map(m => m.k) };   // 3.4 B4: ÜE-Meldung erkannt
   });
 }
 
@@ -86,7 +86,8 @@ export function freigeben(v, teilnehmer, idGen) {
   return (v || []).map(g => {
     const ts = g.mitglieder.map(k => nach.get(k)).filter(Boolean);
     const da = g.mitglieder.filter(k => nach.has(k));   // tnk: Schlüssel der Teilnehmer – ein wiederholter Import schlägt sie nicht erneut vor (E6)
-    return { id: idGen ? idGen(g, da) : g.id, gruppe: g.gruppe, art: g.art, anz: ts.length, orte: ts.map(t => s(t.ort) || s(t.adresse)).join('\n'), tnk: da.join('\n') };
+    return { id: idGen ? idGen(g, da) : g.id, gruppe: g.gruppe, art: g.art, anz: ts.length, orte: ts.map(t => s(t.ort) || s(t.adresse)).join('\n'), tnk: da.join('\n'),
+      ...(g.art === 'ÜE-Meldung' && s(g.ue) ? { ue: s(g.ue), meldungen: [g.gruppe] } : {}) };   // 3.4 B4: Zuordnung zur ÜE per Auswahl
   });
 }
 
@@ -260,4 +261,32 @@ export function zuordnungWirksam(vorschlag, vorhandene, tn, gespeichert) {
   });
   const M = new Set(V.flatMap(v => (v.mitglieder || []).map(String))), ziele = new Set(zuordnung.filter(z => z.wahl === 'zu').map(z => z.ziel));
   return { zuordnung, nurAnlage: H.map(h => String(h.id)).filter(id => !ziele.has(id) && !tnkListe(H.find(h => String(h.id) === id)).some(k => M.has(k))) };
+}
+
+// ---------- Lastenheft 16.12.2026 (3.4 B4): Übertragungseinrichtung – jede übertragene Meldung wird eine Steuerung
+export const UE_VORSCHLAEGE = ['Brand/Feuer', 'Störung', 'Abschaltung/Revision', 'Sabotage'];
+const ueName = (ue, M) => `ÜE ${s(ue?.bez) || s(ue?.typ) || 'Übertragungseinrichtung'}: ${M.join(' + ')}`;
+/** Steuergruppen zu den Meldungen einer ÜE (Gerät der Geräteaufstellung): Name „ÜE <Name>: <Meldung>“, Art „ÜE-Meldung“, Id stabil je ÜE und Meldung */
+export const ueMeldungen = (ue, meldungen) => (meldungen || []).map(m => s(m)).filter(Boolean)
+  .map(m => ({ id: steuerId(['ue:' + ue.id + ':' + m]), gruppe: ueName(ue, [m]), art: 'ÜE-Meldung', anz: 1, ue: ue.id, meldungen: [m] }));
+/** mehrere ÜE-Steuerungen zu einer Gruppe (z. B. „Störung + Abschaltung“ auf einem Kontakt); Id, Anschluss und Kontakt der ersten bleiben */
+export function ueZusammenfuehren(gruppen) {
+  const G = nurObjekte(gruppen); if (!G.length) return null;
+  const M = [...new Set(G.flatMap(g => g.meldungen || []))], ue = G[0].ue, name = String(G[0].gruppe || '').replace(/:.*$/, '');
+  return { ...G[0], meldungen: M, gruppe: `${name}: ${M.join(' + ')}`, anz: 1, ue };
+}
+/** Steuerung aus einem Import als ÜE-Meldung erkennen: BMZ-Subtyp „Hauptmelder“ oder Text mit ÜE/TUE/Hauptmelder bzw. „Störung/Abschaltung … zu …“ */
+export const ueErkennen = x => /^hauptmelder$/i.test(s(x?.subtyp)) || /(^|[^\wÄÖÜäöü])(ÜE|TUE|Hauptmelder)($|[^\wÄÖÜäöü])/i.test(s(x?.text)) || /^(Störung|Abschaltung)\b.*\bzu\b/i.test(s(x?.text));
+/** Meldungen eines ÜE-Geräts mit den Steuergruppen abgleichen → { neu: Gruppen anzulegen, weg: Ids zu löschen, aendern: Gruppen mit weniger Meldungen }
+ *  (vorher: Gerät vor der Änderung). Gelöscht bzw. geändert wird erst nach Rückfrage (Oberfläche). */
+export function ueAbgleich(g, vorher, steuer) {
+  const jetzt = (g?.meldungen || []).map(s).filter(Boolean), raus = new Set((vorher?.meldungen || []).map(s).filter(m => m && !jetzt.includes(m)));
+  const eigene = nurObjekte(steuer).filter(x => x.ue === g.id);
+  const neu = ueMeldungen(g, jetzt.filter(m => !eigene.some(x => (x.meldungen || []).includes(m)))), weg = [], aendern = [];
+  for (const x of eigene) {
+    const M = x.meldungen || []; if (!M.some(m => raus.has(m))) continue;
+    const rest = M.filter(m => !raus.has(m));
+    if (!rest.length) weg.push(x.id); else aendern.push({ ...x, meldungen: rest, gruppe: ueName(g, rest) });
+  }
+  return { neu, weg, aendern };
 }

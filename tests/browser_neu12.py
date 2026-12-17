@@ -124,15 +124,16 @@ with sync_playwright() as p:
     d.locator("#ma-jahr").fill("2024"); ok(pg)
     expect(pg.locator("#at-matrix .mrechts", has_text="03.24").first).to_be_visible()   # seit der Liste vom 13.12.2026 steht das Melderalter in der rechten Spalte der Matrix
     pg.goto(URL + "/#/anlage/a1/matrix")
-    pg.locator("#mx-st").fill("Klappe"); time.sleep(0.6)
-    expect(pg.locator("th.senkrecht")).to_have_count(1)
-    pg.locator("#mx-st").fill("gibtsnicht"); time.sleep(0.6)
-    expect(pg.locator("th.senkrecht")).to_have_count(0)
-    pg.locator("#mx-st").fill(""); time.sleep(0.6)
+    pg.locator("#sm-st").fill("Klappe"); time.sleep(0.6)   # 16.12.2026 (3.3): neue Steuermatrix, Filter nach Steuergruppe
+    expect(pg.locator("#sm-liste .sm-gruppe")).to_have_count(1)
+    pg.locator("#sm-st").fill("gibtsnicht"); time.sleep(0.6)
+    expect(pg.locator("#sm-liste .sm-gruppe")).to_have_count(0); expect(pg.locator("#sm-kein")).to_be_visible()
+    pg.locator("#sm-st").fill(""); time.sleep(0.6)
 
     # Wartung: Steuergruppe mit Einheiten, funktionale Kette, Referenzwerte
     pg.goto(URL + "/#/anlage/a1"); pg.click("text=Wartung / Inspektion starten"); ok(pg)
     pg.click(".seitenmenue >> text=Steuergruppen")
+    pg.locator('[data-a="prSgAuf"]').first.click()   # 16.12.2026 (3.2 B2): Einheiten erst mit ⌄
     expect(pg.locator(".einheiten tr")).to_have_count(3)
     pg.locator('[data-c="prSteuerE"][data-n="2"]').select_option("Defekt"); time.sleep(0.3)
     expect(pg.locator(".punkt.mangel", has_text="SG 1")).to_be_visible()
@@ -151,7 +152,7 @@ with sync_playwright() as p:
     pg.goto(URL + "/#/anlage/a1/maengel")
     expect(pg.locator("td", has_text="Einheit 2 (Klappe Treppe): Defekt")).to_be_visible()
     pg.goto(URL + "/#/anlage/a1/technik/steuer")
-    expect(pg.locator("td small", has_text="zuletzt")).to_be_visible()
+    expect(pg.locator("#sg-karten .sg-karte", has_text="Funktionale Kette: zuletzt").first).to_be_visible()   # 16.12.2026 (3.1 B1): Karten
 
     # Begleitung Sachverständigenprüfung: Mängel mit Herkunft „Sachverständigenprüfung“
     pg.goto(URL + "/#/anlage/a1")
