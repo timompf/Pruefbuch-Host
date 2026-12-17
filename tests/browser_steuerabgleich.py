@@ -5,7 +5,8 @@ Teil weg: Bestandsgruppe vor dem Abschluss gelöscht → Hinweis im Abschluss, E
 Teil wahl: Zuordnung zu einer Gruppe im Entwurf (dasselbe Feld el_steuer_<id>, Häkchen „Anzahl und Orte ergänzen“) und „ignorieren“ (sgi).
 Teil anlage (P2.4): dieselbe Karte in Anlagentechnik › Steuergruppen nach dem Melder-Import ohne IBN (a.sgv); „Übernehmen“ schreibt a.steuer direkt
 (ergänzte Gruppe nach Id, neue mit steuerId), „ignorieren“ merkt a.sgi; Anlagentyp ohne Steuergruppen → kein Vorschlag.
-Aufruf: python tests/browser_steuerabgleich.py [ibn|wahl|weg|anlage]   """
+Teil aenderung (Lastenheft 16.12.2026, Task 3.0): derselbe Vorschlag im Vorgang „Anlagenänderung“ (sgv an der Prüfung), übernommen beim Abschluss.
+Aufruf: python tests/browser_steuerabgleich.py [ibn|wahl|weg|anlage|aenderung]   """
 import sys, os, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ibn_helfer import Lauf, aufbauen, browser, hol, ok, warte, ibn_starten, speichere, sync_playwright, HIER, ibn_zu, technik_frei
@@ -23,7 +24,8 @@ U = aufbauen(anlage={"steuer": [SIR, ZEN]}, weitere=[{"id": "a2", "art": "anlage
              {"id": "a3", "art": "anlage", "basis": 0, "felder": {**A2, "name": "BMZ Lager", "anr": "4713", "steuer": [{**SIR, "gruppe": "Sirenen OG <i>"}, ZEN]}},
              {"id": "a4", "art": "anlage", "basis": 0, "felder": {**A2, "name": "BMZ Büro", "anr": "4714", "steuer": [SIR, ZEN]}},
              {"id": "a5", "art": "anlage", "basis": 0, "felder": {**A2, "name": "BMZ Wahl", "anr": "4715", "steuer": [SIR, ZEN]}},
-             {"id": "a6", "art": "anlage", "basis": 0, "felder": {**A2, "typ": "RWA", "name": "RWA Halle", "anr": "4716", "steuer": []}}])
+             {"id": "a6", "art": "anlage", "basis": 0, "felder": {**A2, "typ": "RWA", "name": "RWA Halle", "anr": "4716", "steuer": []}},
+             {"id": "a7", "art": "anlage", "basis": 0, "felder": {**A2, "name": "BMZ Halle 2", "anr": "4717", "steuer": [SIR, ZEN]}}])
 try:
     with sync_playwright() as p:
         b, pg = browser(U, p, breite=390)
@@ -182,6 +184,22 @@ try:
             pg.set_input_files("dialog[open] #mi-datei", DATEI); pg.wait_for_selector("dialog[open] #mi-vorschau table"); ok(pg); pg.wait_for_selector("dialog[open]", state="detached"); warte(pg, "true")
             L.pruefe(len(hol(pg, "a6").get("gruppen", [])) >= 1, "RWA: Melder übernommen", hol(pg, "a6").get("gruppen"))
             L.pruefe(not hol(pg, "a6").get("sgv"), "Anlagentyp ohne Steuergruppen → kein Vorschlag", hol(pg, "a6").get("sgv"))
+        if teil("aenderung"):
+            pg.goto(U.host + "/#/anlage/a7"); pg.wait_for_selector("h1")
+            pg.evaluate("async () => { (await import('./js/ibn.js')).aenderungStarten('a7'); }"); pg.wait_for_selector("dialog[open]"); ok(pg)
+            warte(pg, "/phase-|#\\/ibn\\//.test(location.hash)"); pg.wait_for_selector("#ia-reiter")
+            pid = pg.evaluate("location.hash.match(/phase-([^/?]+)/)?.[1] || location.hash.split('/')[2]")
+            reiter_klicken(pg, '#ia-reiter [data-r="mg"]'); pg.click('[data-a="iaImport"]'); pg.set_input_files("dialog[open] #mi-datei", DATEI)
+            pg.wait_for_selector("#mi-ibn"); ok(pg); pg.wait_for_selector("dialog[open]", state="detached"); warte(pg, "true")
+            sgv = hol(pg, pid).get("sgv") or {}
+            L.pruefe(len(sgv.get("gruppen", [])) == 2 and not hol(pg, "a7").get("sgv"), "Anlagenänderung: Vorschlag an der Prüfung (sgv), nicht an der Anlage", sgv)
+            reiter_klicken(pg, '#ia-reiter [data-r="steuer"]'); pg.wait_for_selector("#sg-vorschlag")
+            pg.click('#sg-vorschlag [data-a="sgUebernehmen"]'); warte(pg, "!document.querySelector('#sg-vorschlag [data-a=\"sgUebernehmen\"]')")
+            L.pruefe(hol(pg, pid).get("ez_steuer_st_sir") and hol(pg, "a7").get("steuer") == [SIR, ZEN], "„Übernehmen“ im Vorgang: Ergänzung im Entwurf, Anlage noch unverändert")
+            ibn_zu(pg, "abschluss"); pg.wait_for_selector('[data-a="ibAbschliessen"]'); pg.click('[data-a="ibAbschliessen"]'); pg.wait_for_selector("dialog[open]"); ok(pg)
+            warte(pg, "document.querySelector('#ae-fertig')", 10000)
+            st = hol(pg, "a7").get("steuer", []); s = [x for x in st if "sir" in x.get("gruppe", "").lower()]
+            L.pruefe(len(s) == 1 and len(s[0].get("tnk", "").split("\n")) == 3 and s[0]["bem"] == "Handanlage" and len(st) == 3, "nach Abschluss der Anlagenänderung: eine Sirenen-Gruppe ergänzt, neue Steuerung angelegt", st)
         L.pruefe(not pg.fehler, "keine Seitenfehler", pg.fehler)
         b.close()
 finally:
