@@ -47,6 +47,7 @@ try:
         pg.click('[data-a="dkFertig"]'); ok(pg); zeichne(pg)
         L.pruefe(pg.locator("dialog[open] #ds-rolle").input_value() == "Errichter", "Unterschrift fragt zuerst die offene Rolle Errichter")
         ok(pg); pg.wait_for_selector('#dk-us p[data-rolle="Betreiber"] [data-a="dkSign"]')
+        warte(pg, "(document.querySelector('#dk-us p[data-rolle=\"Errichter\"]')?.textContent || '').includes('✓')", 10000)   # CI: Zwischenstand nach dem Siegel, bevor die Unterschrift gezeichnet ist
         d = hol(pg, did)
         L.pruefe(d.get("siegel", {}).get("h") and d.get("us_errichter", {}).get("h") and d.get("fertig"), "Fertigstellen versiegelt, Unterschrift Errichter an das Siegel gebunden", list(d))
         L.pruefe("✓" in pg.locator('#dk-us p[data-rolle="Errichter"]').inner_text() and "ausstehend" in pg.locator('#dk-us p[data-rolle="Betreiber"]').inner_text(), "Errichter ✓, Betreiber ausstehend mit „nachholen“")
