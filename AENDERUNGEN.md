@@ -8,6 +8,7 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 ### Tests stabil, Tastatur (Paket K4, Branch `fix/tests-stabil`)
 - **Blockschaltbild mit der Tastatur:** Nur das gewählte Gerät liegt in der Tab-Reihenfolge. **Strg + Pfeiltasten** (oder Alt + Pfeiltasten) wechseln zum nächsten Gerät in Pfeilrichtung, Tab verlässt die Zeichnung (`web/js/bsbeditor.js`, `web/js/blockschaltbild.js`; Tastenhilfe in `web/js/bedienung.js`, `web/wiki.json`, `LIES MICH.txt`).
 - **Planstände:** Zwei in derselben Sekunde abgelegte Planstände stehen immer in derselben Reihenfolge, neuere Revision zuerst (`web/js/plaene.js`, `web/js/planeditor.js`).
+- **Übernahme aus dem Service Assistant:** Gewählte Datei, Passwort und Ergebnis der Probe bleiben erhalten, wenn ein Abgleich die Seite neu zeichnet; vorher war das Dateifeld danach leer und „Prüfen“ tat nichts (`web/js/einstellungen.js`).
 - **Melder-Matrix:** Zeichnet ein Abgleich die Matrix neu, während man sie mit der Maus zieht, läuft das Ziehen weiter, statt stehen zu bleiben (`web/js/meldermatrix.js`).
 - **Tests:** Feste Wartezeiten in `browser_liste1312`/`1412` sind durch `ruhe()` ersetzt; sie wartet auf ruhenden Abgleich, geladene Bilder und eine stille Seite (`tests/ibn_helfer.py`). `browser_liste1212` und `browser_v13` laufen auch unter Last stabil.
 
