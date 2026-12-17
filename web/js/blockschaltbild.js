@@ -350,6 +350,35 @@ export function posRaster(bild, id, p, o = {}) {
 export function posWeg(bild, id) { const b = kopie(bild), k = b.knoten.find(x => x.id === id); if (k) delete k.pos; return b; }
 /** Alle festen Positionen eines Blatts aufheben (ohne Angabe: aller Blätter) */
 export function posAlleWeg(bild, blatt) { const b = kopie(bild); for (const k of b.knoten) if (k.pos && (blatt == null || k.pos.blatt === blatt)) delete k.pos; return b; }
+// K2.2: Feste Positionen stehen je Gerät in eigenen Feldern des Dokuments (bpos_<id>), damit zwei Geräte verschiedene Geräte verschieben können,
+// ohne dass eine Fassung des ganzen Bilds die andere verdrängt. Wert { blatt, x, y } oder null (= wieder automatisch). Ohne Feld gilt pos im Bild
+// (Dokumente vor K2.2).
+const fnv8 = s => { let h = 0x811c9dc5; for (const c of new TextEncoder().encode(String(s))) h = Math.imul(h ^ c, 0x01000193) >>> 0; return h.toString(16).padStart(8, '0'); };
+/** Feldname der festen Position eines Geräts (FELD_OK, höchstens 40 Zeichen, eindeutig auch bei ersetzten Zeichen oder Kürzung) */
+export function bposFeld(id) {
+  const s = String(id), rein = s.replace(/[^A-Za-z0-9_]/g, '_');
+  return rein === s && s.length <= 35 ? 'bpos_' + s : 'bpos_' + rein.slice(0, 26) + '_' + fnv8(s);
+}
+const posGueltig = p => !!p && typeof p === 'object' && Number.isInteger(p.blatt) && p.blatt >= 0 && Number.isFinite(p.x) && Number.isFinite(p.y);
+/** Bild mit den Positionen aus den Feldern bpos_* des Dokuments d (Feld vor pos im Bild; null = automatisch; ungültig oder fehlend = Bild) */
+export function posAusFeldern(bild, d) {
+  const b = kopie(bild);
+  for (const k of b.knoten || []) {
+    const f = bposFeld(k.id); if (!d || !(f in d)) continue;
+    const v = d[f];
+    if (v === null) delete k.pos; else if (posGueltig(v)) k.pos = { blatt: v.blatt, x: v.x, y: v.y };
+  }
+  return b;
+}
+/** Felder für geänderte Positionen zwischen zwei Fassungen desselben Bilds → { bpos_<id>: {blatt,x,y} | null } (nur Geräte, deren pos sich änderte) */
+export function posFelder(alt, neu) {
+  const vor = new Map((alt?.knoten || []).map(k => [k.id, k.pos || null])), out = {};
+  for (const k of neu?.knoten || []) {
+    const p = k.pos ? { blatt: k.pos.blatt, x: k.pos.x, y: k.pos.y } : null, v = vor.get(k.id) || null;
+    if (JSON.stringify(p) !== JSON.stringify(v ? { blatt: v.blatt, x: v.x, y: v.y } : null)) out[bposFeld(k.id)] = p;
+  }
+  return out;
+}
 const hatPos = k => !!k && !istZ(k) && k.pos && Number.isFinite(k.pos.x) && Number.isFinite(k.pos.y) && Number.isInteger(k.pos.blatt) && k.pos.blatt >= 0;
 export const symbolTauschen = (bild, id, typ) => { const b = kopie(bild); const k = b.knoten.find(x => x.id === id); if (k) k.symbol = typ; return b; };
 /** Knoten entfernen. Ringteilnehmer: der Ring bleibt geschlossen (Vorgänger → Nachfolger, die abgehende Leitung bleibt mit ihren Angaben). Gerät mit
