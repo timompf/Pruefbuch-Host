@@ -11,13 +11,13 @@ def frei(pg, aid=None):
 
 def vorgang_id(pg):
     """Kennung des eben gestarteten Vorgangs (wartet, bis er als Phase offen ist)"""
-    pg.wait_for_function("location.hash.includes('/phase-')")
+    pg.wait_for_function("() => location.hash.includes('/phase-')")
     return pg.evaluate("location.hash.split('phase-')[1].split('/')[0]")
 
 
 def abschnitt(pg, name):
     """Abschnitt der offenen Phase öffnen (abschluss, schritte, maengel …)"""
-    pg.wait_for_function("location.hash.includes('/phase-')")
+    pg.wait_for_function("() => location.hash.includes('/phase-')")
     pg.evaluate("n => { location.hash = location.hash.replace(/(phase-[^/]+).*$/, '$1/' + n); }", name)
 
 

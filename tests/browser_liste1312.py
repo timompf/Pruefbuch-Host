@@ -121,7 +121,7 @@ try:
             L.pruefe(K == [1, 1, 1, 1], "Knöpfe aus „Meldegruppen und Melder“: neu, mehrere, Import, Word", K)
             S = pg.locator('#mg-auswahl [data-a="mgAktion"]')
             L.pruefe(S.count() == 5 and all(S.nth(i).is_disabled() and S.nth(i).is_visible() for i in range(5)), "Sammelaktionen sichtbar, ohne Auswahl gesperrt")
-            pos = lambda: pg.locator('#mg-auswahl [data-a="mgAktion"], #tinhalt .titelzeile .b').evaluate_all("L => L.map(b => { const r = b.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top)]; })")
+            pos = lambda: pg.locator('#mg-auswahl [data-a="mgAktion"], #tinhalt .titelzeile .b').evaluate_all("L => L.map(b => { const r = b.getBoundingClientRect(); return [Math.round(r.left + scrollX), Math.round(r.top + scrollY)]; })")   # Lage in der Seite: Playwright rollt das Häkchen ggf. in den Blick
             vor = pos()
             pg.locator('input[data-c="mgWahl"][data-mg="1"]').click(); pg.locator('input[data-c="mgWahl"][data-mg="3"]').click(modifiers=["Shift"])
             L.pruefe(pg.locator('input[data-c="mgWahl"]:checked').count() == 3 and pg.inner_text("#mg-anz").startswith("3 "), "Häkchen und Umschalt-Klick wählen MG 1–3", pg.inner_text("#mg-anz"))
