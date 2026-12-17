@@ -4,7 +4,7 @@ Wer eine Aufgabe übernimmt, schreibt seinen Namen dahinter und legt einen Branc
 Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/superpowers/specs/` bzw. `docs/superpowers/plans/`. Erledigte Entwürfe und Pläne werden entfernt; sie bleiben im Git-Verlauf.
 
 ## In Arbeit
-- Lastenheft 16.12.2026 (Bedienung, Anlagenänderung, Import, Abläufe, Blockschaltbild) – Claude – Schritte 1 und 1b erledigt (PR #49, #50), Schritt 2 in `feature/dokumente-unterschrift`, Schritte 3–5 folgen. Lager (P6) zurückgestellt.
+- Lastenheft 16.12.2026 (Bedienung, Anlagenänderung, Import, Abläufe, Blockschaltbild) – Claude – Schritte 1 und 1b erledigt (PR #49, #50), Schritt 2 erledigt (PR #51), Schritt 3 in `feature/steuermatrix`, Schritte 4–5 folgen. Lager (P6) zurückgestellt.
 
 ## Geplant
 - Schritt 5 (P4): Wartungs-/Inspektionsprotokoll nur noch als Dokument – `p.protokoll` entfällt für neue Prüfungen, die Regeln des zweiten Abschlusses (`protokoll_neu`) auf den neuen Stand des Dokuments übertragen (Schritt 2 schreibt beides).
