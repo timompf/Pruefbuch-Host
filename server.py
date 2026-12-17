@@ -1063,7 +1063,9 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None):
             if rid not in (ob if art == "objekt" else ku):
                 raise Fehler(403, "Dieser Eintrag ist für dich nicht freigegeben.")
         elif ziel and ziel not in V and not (nur_vo and sichtbar_mehrfach(row, V)):
-            raise Fehler(403, "Diese Anlage ist für dich nicht freigegeben.")
+            # K2.3: die Änderung geht nicht verloren (z. B. Anlage inzwischen gelöscht oder nicht mehr zugewiesen) – der Aufrufer legt die Felder
+            # unter Einstellungen › Konflikte ab; sichtbar nur für Konten mit Sicht auf diese Anlage
+            raise Fehler(403, "Diese Anlage ist für dich nicht freigegeben.", {"ablegen": True} if felder and not weg else None)
         if art == "auftrag" and not nur_vo and not auftrag_anlagen(json.loads(row["d"])) <= V:
             raise Fehler(403, "Der Auftrag umfasst eine Anlage, die für dich nicht freigegeben ist.")
     wieder = bool(row and row["weg"] and not weg and felder)     # an den gesendeten Feldern gemessen: vom Server ergänzte Felder (Anlage einer Aufgabe, Revision) beleben nicht
@@ -1190,10 +1192,10 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None):
             if lb is not None and isinstance(v, list):
                 # je Id statt des ganzen Felds (R5: dann kein Konflikt des ganzen Felds, er höbe die Zusammenführung auf)
                 v, streit = LI.liste_je_id(dd.get(k), v, lb)
-                for verworfen in streit:
-                    # „Verworfenen übernehmen“ setzt das ganze Feld: verworfen = Ergebnis, in dem nur dieser Eintrag die Fassung des Servers hat
+                for verworfen, behalten in streit:
+                    # K2.1: je Id nur der eine Eintrag; „Verworfenen übernehmen“ setzt nur ihn ein (eintragEinsetzen in abschluss.js)
                     d.execute("INSERT INTO konflikte(datensatz,art,feld,verworfen,behalten,von,zeit) VALUES(?,?,?,?,?,?,?)",
-                              (rid, art, k, json.dumps(verworfen, ensure_ascii=False), json.dumps(v, ensure_ascii=False), wer, jetzt()))
+                              (rid, art, k, json.dumps(verworfen, ensure_ascii=False), json.dumps(behalten, ensure_ascii=False), wer, jetzt()))
                 if streit:
                     konflikt.append(k)
             elif fv.get(k, 0) > basis and dd.get(k) != v and k not in vom_server:

@@ -5,6 +5,12 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Abgleich je Eintrag (Paket K2, Branch `fix/abgleich-je-eintrag`)
+- **Netzteile je Eintrag:** Ändern zwei Geräte verschiedene Netzteile derselben Anlage, bleiben beide Änderungen erhalten; nur beim selben Netzteil entsteht ein Konflikt (`lib/listen.py`, `web/js/speicher.js`).
+- **Konflikte bei Steuergruppen und Netzteilen:** Die Konfliktzeile enthält nur die eine abweichende Steuergruppe bzw. das eine Netzteil; „Verworfenen übernehmen“ setzt nur sie ein, statt die ganze Liste zu ersetzen (`server.py`, `web/js/abschluss.js`). Ältere Konfliktzeilen funktionieren wie bisher.
+- **Blockschaltbild:** Feste Positionen werden je Gerät abgeglichen – verschieben zwei Geräte verschiedene Geräte im selben Blockschaltbild, bleiben beide Positionen erhalten (`web/js/blockschaltbild.js`, `web/js/bsbeditor.js`). Bei gehaltener Pfeiltaste werden die Blätter gesammelt gespeichert.
+- **Nicht mehr sichtbare Anlage:** Ändert jemand ohne Verbindung etwas an einer Anlage, die ihm inzwischen nicht mehr zugewiesen ist (oder die gelöscht wurde), geht die Änderung nicht verloren: sie steht unter Einstellungen › Konflikte für Projektleiter (`server.py`).
+
 ### Zweiter Abschluss – Nachträge (Paket K1, Branch `fix/revision-nachtrag`)
 Grundlage: zurückgestellte Punkte aus Paket P4 (`docs/superpowers/specs/2026-12-17-zurueckgestellte-korrekturen-design.md`).
 - **„Erneut prüfen“ bleibt:** Verlangt eine Seite bei einem Melder „erneut prüfen“, gilt es nach dem Zusammenführen weiter (`lib/revision2.py`, `web/js/abschluss.js`).

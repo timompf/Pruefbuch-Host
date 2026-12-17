@@ -94,7 +94,7 @@ let DID = '', ROLL = null, ZOOMB = 1;
 // den Fokus über jedes Neuzeichnen (auch nach einem Abgleich), bis etwas anderes den Fokus bekommt oder daneben geklickt wird – nur im selben Dokument ({ did, id })
 let ED = false, ORTE = [], FOKUS = null;
 /** Bild des Dokuments; Bilder im alten Aufbau werden beim Anzeigen und vor jeder Änderung umgestellt (je Zentrale ein Knoten) */
-const bildVon = d => BS.bildUmstellen(d.bild);
+const bildVon = d => BS.posAusFeldern(BS.bildUmstellen(d.bild), d);   // K2.2: feste Positionen aus den Feldern bpos_<id> des Dokuments
 const nameVon = k => k.rolle === 'zentrale' ? [k.nr != null && k.nr !== '' ? `BMZ ${k.nr}` : 'BMZ', k.name].filter(Boolean).join(' – ') : k.mg ? `${k.mg}/${k.nr ?? ''}` : k.name || k.typ || k.id;
 /** Editor über dem Dokument: Blätter wie im Druck (quer); Klick auf Kabel, Gerät oder Zentrale öffnet das Menü */
 export function bsbEditor(el, d, ed, logo = '') {
@@ -177,14 +177,14 @@ function geraetAblegen(id, ziel) {
   const b = bildVon(hol(DID)), kn = b.knoten.find(k => k.id === id), alt = kn?.pos, di = ORTE.findIndex(o => o && o[id]);
   if (kn?.ring && di >= 0) ziel = { ...ziel, blatt: di };      // Ringteilnehmer: immer das Blatt, auf dem sie gezeichnet sind (pos.blatt ist für sie nicht maßgeblich)
   const neu = BS.posSetzen(b, id, ziel, { blattWechsel: true }), p = neu.knoten.find(k => k.id === id)?.pos;
-  FOKUS = { did: DID, id }; if (p && JSON.stringify(p) !== JSON.stringify(alt)) bildSetzen(neu); else $(`#bsb-svg .geraet[data-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
+  FOKUS = { did: DID, id }; if (p && JSON.stringify(p) !== JSON.stringify(alt)) posSpeichern(neu); else $(`#bsb-svg .geraet[data-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
 }
 /** Tastatur am gewählten Gerät: Pfeil ± 1 Rasterfeld, Umschalt + Pfeil ± 5, Pos1 = wieder automatisch, Enter/Leertaste = Menü */
 function geraetTaste(e) {
   const g = e.target.closest?.('.geraet[tabindex]'); if (!g || e.altKey || e.ctrlKey || e.metaKey || document.querySelector('dialog[open]')) return;
   const id = g.dataset.id, bi = blattVonEl(g), k = e.key, R = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[k];
   if (k === 'Enter' || k === ' ') { e.preventDefault(); e.stopPropagation(); geraetDialog(id); return; }
-  if (k === 'Home') { e.preventDefault(); e.stopPropagation(); if (bildVon(hol(DID)).knoten.find(x => x.id === id)?.pos) { FOKUS = { did: DID, id }; bildSetzen(BS.posWeg(bildVon(hol(DID)), id)); } return; }
+  if (k === 'Home') { e.preventDefault(); e.stopPropagation(); if (bildVon(hol(DID)).knoten.find(x => x.id === id)?.pos) { FOKUS = { did: DID, id }; posSpeichern(BS.posWeg(bildVon(hol(DID)), id)); } return; }
   if (!R) return;
   e.preventDefault(); e.stopPropagation();
   // Ausgang: die gespeicherte pos (bei Tastenwiederholung schon vor dem Neuzeichnen aktuell), sonst der gezeichnete Ort, zuerst auf das Raster gelegt
@@ -256,6 +256,16 @@ A.bsbRingeNeu = async () => {
   bildSetzen(r.bild); toast(`Ringdaten übernommen: ${r.neu} neu, ${r.weg} entfallen.`);
 };
 A.bsbRingliste = async () => { const d = hol(DID); if (!d.pruefung) return; (await import('./ibnanlage.js')).reiterSetzen('ringe'); location.hash = `#/ibn/${d.pruefung}/anlage`; };
+/** K2.2: Nur Positionen geändert → nur die Felder bpos_<id> speichern (Abgleich je Gerät); die gezeichneten Blöcke folgen gesammelt 300 ms nach der
+ *  letzten Änderung (gehaltene Pfeiltaste: ein Speichern der Blätter statt eines je Druck). Die Anzeige folgt sofort (bildVon liest die Felder). */
+let BLOECKE_UHR = null;
+const blockeNeu = did => { const d = hol(did); if (d) speichere('dokument', did, { bloecke: [...bsbBloecke(bildVon(d), d), ...eigeneBloecke(d)] }); };
+const posSpeichern = neu => {
+  const d = hol(DID), f = BS.posFelder(bildVon(d), neu); if (!Object.keys(f).length) return;
+  const fl = $('#bsb-svg'); if (fl) ROLL = { did: DID, top: fl.scrollTop, left: fl.scrollLeft };
+  speichere('dokument', DID, f); UI.neuZeichnen();
+  const did = DID; clearTimeout(BLOECKE_UHR); BLOECKE_UHR = setTimeout(() => blockeNeu(did), 300);
+};
 const bildSetzen = bild => { const d = hol(DID), fl = $('#bsb-svg'); if (fl) ROLL = { did: DID, top: fl.scrollTop, left: fl.scrollLeft }; speichere('dokument', DID, { bild, bloecke: [...bsbBloecke(bild, d), ...eigeneBloecke(d)] }); UI.neuZeichnen(); };
 /** Von Hand ergänzte Blöcke des Dokuments (Text, Tabelle, Unterschrift …) bleiben hinter den Blättern erhalten; die früher erzeugte Kopfdaten-Tabelle am Anfang entfällt */
 const eigeneBloecke = d => (d.bloecke || []).filter((b, i) => b && b.art !== 'svg' && !(i === 0 && b.art === 'kopfdaten'));
@@ -300,7 +310,7 @@ async function geraetDialog(id) {
       ['ein', 'Eingänge – je Zeile ein Pfeil zum Gerät mit Kommentar', 'textlang', { zeilen: 3 }], ['aus', 'Ausgänge – je Zeile ein Pfeil vom Gerät mit Kommentar', 'textlang', { zeilen: 3 }]];
   const r = await dialog(`${gruppe ? 'Gruppe' : vers ? 'Versorgung' : 'Gerät'} ${nameVon(k)}`, `<div class="raster">${felder(F_, { symbol: k.symbol || '', name: k.name, abschnitt: k.abschnitt || '', teile: (k.teile || []).join('\n'), ein: P0.filter(p => p.art === 'ein').map(p => p.text).join('\n'), aus: P0.filter(p => p.art === 'aus').map(p => p.text).join('\n') }, 'bg-')}</div>`, {
     knoepfe: `<button class="b gefahr" value="weg">Entfernen</button>${gruppe ? '<button class="b" value="einzeln" title="FAT, FBF und Prüfmelder als einzelne Geräte darstellen">Einzeln darstellen</button>' : ''}${k.ring ? '<button class="b" value="frueher" title="Im Ring eine Stelle früher">◀ früher</button><button class="b" value="spaeter" title="Im Ring eine Stelle später">später ▶</button>' : '<button class="b" value="hoch" title="In der Reihenfolge nach oben">▲</button><button class="b" value="runter" title="In der Reihenfolge nach unten">▼</button>'}<button class="b" value="auto" title="Feste Position aufheben – das Gerät wird wieder automatisch gesetzt" ${k.pos ? '' : 'disabled'}>Automatisch setzen</button>${k.ring ? '' : '<button class="b" value="blatt" title="Gerät auf ein anderes Blatt „Allgemein“ legen">Auf Blatt …</button>'}<button type="button" class="b" data-zu>Abbrechen</button><button class="b primaer" value="ok">Speichern</button>`, beiOk: dl => lesen(dl) });
-  if (r === 'auto') { FOKUS = { did: DID, id }; bildSetzen(BS.posWeg(bildVon(hol(DID)), id)); return; }
+  if (r === 'auto') { FOKUS = { did: DID, id }; posSpeichern(BS.posWeg(bildVon(hol(DID)), id)); return; }
   if (r === 'blatt') { aufBlatt(id); return; }
   if (r === 'einzeln') { bildSetzen(BS.gruppeAufloesen(bildVon(d), id)); return; }
   if (r === 'frueher' || r === 'spaeter') { bildSetzen(BS.ringSchieben(bildVon(d), id, r === 'frueher' ? -1 : 1)); return; }
@@ -335,7 +345,7 @@ A.bsbAlleAuto = async () => {
   if (!fest.length) { toast(`Auf Blatt ${bi + 1} ist kein Gerät frei verschoben.`); return; }
   if (!await frage('Alle automatisch', `Die ${fest.length === 1 ? 'Position eines frei verschobenen Geräts' : `Positionen von ${fest.length} frei verschobenen Geräten`} auf Blatt ${bi + 1} aufheben? Die Geräte werden wieder automatisch gesetzt.`, 'Automatisch setzen')) return;
   const b = BS.posAlleWeg(bild, -1); for (const k of b.knoten) if (k.pos && (da.has(k.id) || (!k.ring && k.pos.blatt === bi))) delete k.pos;   // auch feste Geräte, deren Blatt es nicht (mehr) gibt und die hier stehen
-  bildSetzen(b);
+  posSpeichern(b);
 };
 /** Menü der Zentrale: Bezeichnung, Nummer („BMZ n“), Zusatz, Ein-/Ausgänge direkt an der Zentrale; entfernen, wenn nichts daran hängt */
 async function zentraleDialog(id) {
