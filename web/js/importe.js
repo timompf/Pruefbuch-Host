@@ -6,6 +6,7 @@ import { hol, liste, speichere, api } from './speicher.js';
 import * as F from './fach.js';
 import * as ENT from './entwurf.js';
 import * as SG from './steuergruppen.js';
+import * as DC from './datacenter.js';
 import { anleitungFuer, anleitungLink } from './wiki.js';
 import { verweiseAnpassen, teilnehmerMitFeldern } from './blockschaltbild.js';
 
@@ -391,6 +392,7 @@ const typNorm = t => { const x = String(t || '').toUpperCase().replace(/\s+/g, '
 /** Melderliste aus Text (Datei oder eingefügte Zellen, P3.2): Herstellerformate – zuerst die Tabulator-Fassung (hvTab) –, sonst allgemeine Tabelle.
  *  Tabelle mit Spur „Integral“ (Meldergruppen-Export des IntegralDataCenter) bekommt einen Hinweis. null = nicht erkannt (Meldung: importHinweis) */
 function melderAusText(t, wr = null) {
+  const dc = DC.datacenterLesen(DC.zeilenAusText(t)); if (dc) { if (dc.fehler) throw new Error(dc.fehler); return dc; }   // 16.12.2026 (4.1): DataCenter BMZ-Elemente (CSV oder Tabulator)
   const her = x => hvEsserCsv(x) || hvEsserMelderservice(x) || hvHekatron(x, wr) || hvHertekCsv(x) || hvHertekSemikolon(x);
   const tt = hvTab(t), HT = tt && her(tt); if (HT) return hvTabFmt(HT);   // K3.1: Vorschau nennt „(Tabulator)“
   const H = her(t); if (H) return H;
@@ -558,7 +560,7 @@ document.addEventListener('change', async e => {
       else throw new Error('In diesem Word-Dokument wurde keine Tabelle mit Meldegruppen gefunden.');
     }
     else if (u[0] === 0x50 && u[1] === 0x4B && /\.zip$/i.test(f.name)) P = await serverLesen('melderquelle', f);   // Notifier-Inspire-Export (Zip mit configuration.xml, Liste 14.12.2026)
-    else if (u[0] === 0x50 && u[1] === 0x4B) { const B = await xXlsx(buf); for (const b of B) { P = hvHertekXlsx(b.rows) || tabelleAllgemein(b.rows); if (P) break; }
+    else if (u[0] === 0x50 && u[1] === 0x4B) { const B = await xXlsx(buf); for (const b of B) { const dc = DC.datacenterLesen(b.rows); if (dc?.fehler) throw new Error(dc.fehler); P = dc || hvHertekXlsx(b.rows) || tabelleAllgemein(b.rows); if (P) break; }
       if (!P) throw new Error(importHinweis(B.map(b => b.rows.slice(0, 60).map(r => r.join('\t')).join('\n')).join('\n'), f.name)); }
     else if (u[0] === 0x25 && u[1] === 0x50 && u[2] === 0x44 && u[3] === 0x46) P = hvEsserPdf(await pdfZeilen(buf));
     else if (u[0] === 0 && u[1] === 1 && u[2] === 0 && u[3] === 0) P = await serverLesen('melderquelle', f);
@@ -574,7 +576,7 @@ document.addEventListener('change', async e => {
 document.addEventListener('input', e => {
   if (e.target.id !== 'mi-text') return;
   const d = e.target.closest('dialog'), t = e.target.value;
-  clearTimeout(d._t); d._t = setTimeout(() => { if (!t.trim()) return; vorschau(d, melderAusText(t), 'Keine Spalte „MG“ erkannt. Die erste Zeile braucht Überschriften wie MG, Melder, Anzahl, Typ, Text.'); }, 300);
+  clearTimeout(d._t); d._t = setTimeout(() => { if (!t.trim()) return; let P; try { P = melderAusText(t); } catch (err) { vorschau(d, null, err.message); return; } vorschau(d, P, 'Keine Spalte „MG“ erkannt. Die erste Zeile braucht Überschriften wie MG, Melder, Anzahl, Typ, Text.'); }, 300);
 });
 
 // ---------- Ereignisspeicher importieren (Anlage › Ereignisse oder in der Prüfung: geprüfte Melder)
