@@ -122,6 +122,36 @@ def ruhig(pg, timeout=None):
     raise TimeoutError("Abgleich kommt nicht zur Ruhe")
 
 
+RUHE_JS = """async still => {
+  const w = window;
+  if (!w.__sbBeob) {
+    w.__sbZuletzt = performance.now();
+    w.__sbBeob = new MutationObserver(() => { w.__sbZuletzt = performance.now(); });
+    w.__sbBeob.observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
+  }
+  if (w.__sbNeu) { w.__sbZuletzt = performance.now(); w.__sbNeu = false; }
+  const m = await import('./js/speicher.js');
+  const bilder = [...document.images].every(i => i.complete);
+  return !m.S.laeuft && !m.S.offen && bilder && performance.now() - (w.__sbZuletzt || 0) >= still;
+}"""
+
+
+def ruhe(pg, still=150, timeout=None):
+    """Ersatz für feste Wartezeiten nach einer Aktion: wartet, bis kein Abgleich läuft, nichts auf das Senden wartet,
+    alle Bilder geladen sind und die Seite still ms lang unverändert blieb (gemessen ab dem Aufruf, nie kürzer als still)"""
+    ende = time.time() + (timeout or TEST_ZEIT) / 1000
+    pg.evaluate("() => { window.__sbNeu = true; }")
+    while time.time() < ende:
+        try:
+            if pg.evaluate(RUHE_JS, still):
+                return True
+        except Exception as e:                     # Seite wechselt gerade (Navigation): nochmals versuchen
+            if "context was destroyed" not in str(e) and "navigation" not in str(e).lower():
+                raise
+        time.sleep(0.05)
+    raise TimeoutError("Seite kommt nicht zur Ruhe")
+
+
 def stabil(pg, ausdruck, timeout=None):
     """Wartet, bis der Wert von ausdruck (JavaScript) über drei Abfragen im Abstand von 100 ms gleich bleibt (z. B. sanftes Rollen); liefert ihn"""
     ende, alt, n = time.time() + (timeout or TEST_ZEIT) / 1000, object(), 0
