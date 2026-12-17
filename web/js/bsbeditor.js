@@ -77,6 +77,7 @@ export function bsbErzeugen(a, p, kopf, art = 'anlage', o = {}) {
   const zName = [a?.hersteller, a?.modell].filter(Boolean).join(' ');
   let bild = art === 'netzwerk' ? (o.zentralen ? BS.netzwerkBild(o.zentralen, o.links || []) : BS.netzwerkStart(zName)) : art === 'bedienteile' ? (o.bus ? BS.bedienteileBild(o) : BS.bedienteileStart()) : BS.bildAusAnlage(a, T, o);
   if (art === 'zentrale') bild = BS.bildTeil(bild, 'allgemein'); else if (art === 'ringe') bild = BS.bildTeil(bild, 'ringe');
+  if (o.altBild) bild = BS.posUebernehmen(o.altBild, bild);   // P5.2: von Hand gesetzte Positionen bleiben beim Neu-Erzeugen
   delete bild.hinweise;   // Liste vom 15.12.2026 (P1.5, D4): Hinweise nicht im gespeicherten Bild – der Editor bildet sie selbst (hinweiseVon)
   if (['anlage', 'zentrale', 'ringe'].includes(art)) {                                               // Symbol der Melder aus dem Entwurf bzw. den Meldegruppen (Meldertyp statt Herstellertyp)
     const G = (p ? entwurfMitBestand(p, a.gruppen) : o.entwurf || entwurfAusAnlage(a.gruppen || [])).gruppen || {}, unbekannt = P.symbolFuer('?');
@@ -89,6 +90,9 @@ export function bsbErzeugen(a, p, kopf, art = 'anlage', o = {}) {
  *  Seit P1.10 nicht mehr gespeichert, sondern aus dem Bild bestimmt: Bild der Zentrale/Peripherie (nicht Ringe, Netzwerk, Bedienteile) ohne Gerät neben Zentrale und Versorgung. */
 const hinweiseVon = (bild, nurRinge) => nurRinge || bild.art || bild.teil === 'ringe' || bild.knoten.some(k => !k.ring && !['zentrale', 'versorgung'].includes(k.rolle)) ? [] : [BS.KEINE_FWP];
 let DID = '', ROLL = null, ZOOMB = 1;
+// P5.3: Geräte frei verschieben. ED: Editor bearbeitbar; ORTE: je Blatt der Ort der Geräte (BS.blaetter › orte); FOKUS: gewähltes Gerät – es behält
+// den Fokus über jedes Neuzeichnen (auch nach einem Abgleich), bis etwas anderes den Fokus bekommt oder daneben geklickt wird – nur im selben Dokument ({ did, id })
+let ED = false, ORTE = [], FOKUS = null;
 /** Bild des Dokuments; Bilder im alten Aufbau werden beim Anzeigen und vor jeder Änderung umgestellt (je Zentrale ein Knoten) */
 const bildVon = d => BS.bildUmstellen(d.bild);
 const nameVon = k => k.rolle === 'zentrale' ? [k.nr != null && k.nr !== '' ? `BMZ ${k.nr}` : 'BMZ', k.name].filter(Boolean).join(' – ') : k.mg ? `${k.mg}/${k.nr ?? ''}` : k.name || k.typ || k.id;
@@ -97,22 +101,27 @@ export function bsbEditor(el, d, ed, logo = '') {
   const teil = bildVon(d).teil || '', nurRinge = teil === 'ringe', RD = ringDatenVon(d), hatRingliste = RD.T.length > 0;
   const knoepfe = nurRinge ? `<button class="b klein" data-a="bsbRingeNeu" title="Verlauf und Teilnehmer der Ringe neu übernehmen – ${esc(RD.T.length ? RD.text : RD.grund)}; von Hand Geändertes bleibt" ${hatRingliste ? '' : 'disabled'}>Ringdaten neu einlesen</button>${d.pruefung ? '<button class="b klein" data-a="bsbRingliste" title="Zur Ringliste der Inbetriebnahme: Melder neu importieren, Reihenfolge ändern, Adressen stapeln">Ringliste / Import …</button>' : '<button class="b klein" data-a="bsbMeldergruppen" title="Melder importieren oder die Primärleitung der Meldegruppen angeben">Meldegruppen / Import …</button>'}<button class="b klein" data-a="bsbZentrale" title="Weitere Zentrale anlegen; Ringe lassen sich danach zuordnen">＋ Zentrale</button>`
     : '<button class="b klein" data-a="bsbModul">＋ Modul</button><button class="b klein" data-a="bsbGeraet">＋ Gerät</button><button class="b klein" data-a="bsbKabel" title="Kabel zwischen zwei Komponenten außerhalb der Ringe">＋ Kabel</button><button class="b klein" data-a="bsbZentrale" title="Weitere Zentrale anlegen; Ringe lassen sich danach zuordnen">＋ Zentrale</button>' + (BS.kannGruppeBilden(bildVon(d)) ? '<button class="b klein" data-a="bsbFibs" title="FAT, FBF und Prüfmelder als Gruppe FIBS darstellen">FIBS als Gruppe</button>' : '') + '<button class="b klein" data-a="bsbOption" data-o="cat7">Cat. 7 / Netzwerk</button><button class="b klein" data-a="bsbOption" data-o="pa">Potentialausgleich</button>';
-  DID = d.id; const B = BS.blaetter(bildVon(d), blattOpt(d)).map(b => ({ ...b, svg: BS.logoEinsetzen(b.svg, logo) })), n = id => { const x = bildVon(d).knoten.find(y => y.id === id); return x ? nameVon(x) : id; };
+  const fest = bildVon(d).knoten.some(k => k.pos), alleAuto = `<button class="b klein" data-a="bsbAlleAuto" title="Frei verschobene Geräte des aktuellen Blatts wieder automatisch setzen (mit Rückfrage)" ${fest ? '' : 'disabled'}>Alle automatisch</button>`;
+  DID = d.id; ED = !!ed; const B = BS.blaetter(bildVon(d), blattOpt(d)).map(b => ({ ...b, svg: BS.logoEinsetzen(b.svg, logo) })), n = id => { const x = bildVon(d).knoten.find(y => y.id === id); return x ? nameVon(x) : id; };
   // Regeln der Zeichnung (Rückmeldung 13.12.2026): Die Zeichnung vermeidet Kreuzungen und überlappende Schrift selbst; was übrig bleibt, wird hier genannt
   const regel = B.map((b, i) => { const k = b.konflikte || {}, n = (k.kreuzungen || []).length, m = (k.schriften || []).length; return n || m ? `Blatt ${i + 1}: ${[n ? `${n} ${n === 1 ? 'Kreuzung' : 'Kreuzungen'}` : '', m ? `${m}-mal überlappende Schrift` : ''].filter(Boolean).join(', ')}` : ''; }).filter(Boolean);
-  el.insertAdjacentHTML('afterbegin', `<div class="karte" id="bsb-editor"><div class="titelzeile"><h3>Blockschaltbild bearbeiten <small class="mut">${B.length} ${B.length === 1 ? 'Blatt' : 'Blätter'}</small></h3>${ed ? `<div class="knopfreihe">${knoepfe}</div>` : ''}</div>
-    <p class="mut klein">${ed ? 'Kabel antippen: Kabeltyp, Kommentar, gestrichelt/durchgehend, Farbe (E30), Kabelführung (von/nach), weitere Kabel. Gerät antippen: Symbol, Bezeichnung, Ein-/Ausgänge. Zentrale antippen: Nummer, Bezeichnung, Ein-/Ausgänge. Ringname antippen: Zentrale und Nummer des Rings. Die Reihenfolge im Ring kommt aus der Ringliste; ein Teilnehmer lässt sich über sein Menü um eine Stelle verschieben. Leitungen kreuzen sich nicht: Ein zusätzliches Kabel wird nur geführt, wenn es nichts kreuzt und keine Schrift verdeckt – sonst, und immer zu Unterverteilung, Netzwerk und Potentialausgleich, steht es als Pfeil mit Kommentar am Gerät.' : 'Das Dokument ist gesperrt.'}</p>
+  el.insertAdjacentHTML('afterbegin', `<div class="karte" id="bsb-editor"><div class="titelzeile"><h3>Blockschaltbild bearbeiten <small class="mut">${B.length} ${B.length === 1 ? 'Blatt' : 'Blätter'}</small></h3>${ed ? `<div class="knopfreihe">${knoepfe}${alleAuto}</div>` : ''}</div>
+    <p class="mut klein">${ed ? 'Gerät ziehen (am Handy nach langem Druck): frei verschieben, auf das Raster von 15; gewähltes Gerät mit den Pfeiltasten, Pos1 setzt es wieder automatisch. Kabel antippen: Kabeltyp, Kommentar, gestrichelt/durchgehend, Farbe (E30), Kabelführung (von/nach), weitere Kabel. Gerät antippen: Symbol, Bezeichnung, Ein-/Ausgänge. Zentrale antippen: Nummer, Bezeichnung, Ein-/Ausgänge. Ringname antippen: Zentrale und Nummer des Rings. Die Reihenfolge im Ring kommt aus der Ringliste; ein Teilnehmer lässt sich über sein Menü um eine Stelle verschieben. Leitungen kreuzen sich nicht: Ein zusätzliches Kabel wird nur geführt, wenn es nichts kreuzt und keine Schrift verdeckt – sonst, und immer zu Unterverteilung, Netzwerk und Potentialausgleich, steht es als Pfeil mit Kommentar am Gerät.' : 'Das Dokument ist gesperrt.'}</p>
     ${hinweiseVon(bildVon(d), nurRinge).length ? `<p class="hinweis" id="bsb-hinweise">${hinweiseVon(bildVon(d), nurRinge).map(esc).join(' · ')}. Geräte der Feuerwehrperipherie werden unter Inbetriebnahme › Anlage › Geräte bzw. Anlagentechnik › Geräte erfasst; danach das Blockschaltbild neu erzeugen oder hier mit „＋ Gerät“ ergänzen.</p>` : ''}
-    ${regel.length ? `<p class="hinweis" id="bsb-regel">Hier ließ sich die Zeichnung nicht ohne Überschneidung setzen: ${esc(regel.join('; '))}. Meist hilft es, ein Kabel anders zu führen (Kabel antippen › Kabelführung) oder ein Gerät in der Reihenfolge zu verschieben.</p>` : ''}
     ${B.length ? '' : `<p class="leer">${nurRinge ? 'Noch keine Ringe. Die Ringdaten kommen aus dem Melderimport der Zentrale (Inbetriebnahme › Anlage › Ringe) – danach „Ringdaten neu einlesen“.' : 'Noch nichts zu zeichnen.'}</p>`}
-    <p class="knopfreihe bsbzoom"><button class="b klein" data-a="bsbZoom" data-d="-1" title="Verkleinern" ${ZOOMB <= 1 ? 'disabled' : ''}>−</button><span id="bsb-zoomwert">${Math.round(ZOOMB * 100)} %</span><button class="b klein" data-a="bsbZoom" data-d="1" title="Vergrößern" ${ZOOMB >= 3 ? 'disabled' : ''}>＋</button>${ZOOMB > 1 ? '<button class="b klein" data-a="bsbZoom" data-d="0">Einpassen</button>' : ''}</p>
+    <p class="knopfreihe bsbzoom"><button class="b klein" data-a="bsbZoom" data-d="-1" title="Verkleinern" ${ZOOMB <= 1 ? 'disabled' : ''}>−</button><span id="bsb-zoomwert">${Math.round(ZOOMB * 100)} %</span><button class="b klein" data-a="bsbZoom" data-d="1" title="Vergrößern" ${ZOOMB >= 3 ? 'disabled' : ''}>＋</button>${ZOOMB > 1 ? '<button class="b klein" data-a="bsbZoom" data-d="0">Einpassen</button>' : ''}${regel.length ? `<span class="marke gelb" id="bsb-konflikt" title="${esc(regel.join('; '))} – Hinweis unter der Zeichnung">⚠ Überschneidung</span>` : ''}</p>
     <div class="bsbflaeche" id="bsb-svg">${B.map((b, i) => `<div class="bsbblatt" data-blatt="${i + 1}" style="width:${ZOOMB * 100}%;min-width:${Math.round(1040 * ZOOMB)}px" title="Blatt ${i + 1}: ${esc(b.titel)}">${b.svg}</div>`).join('')}</div>
+    ${regel.length ? `<p class="hinweis" id="bsb-regel">⚠ Hier ließ sich die Zeichnung nicht ohne Überschneidung setzen: ${esc(regel.join('; '))}. Meist hilft es, ein Kabel anders zu führen (Kabel antippen › Kabelführung) oder ein Gerät in der Reihenfolge zu verschieben.${fest ? ' Liegt ein frei verschobenes Gerät auf Leitungen oder Schrift: an eine freie Stelle ziehen oder mit Pos1 bzw. „Automatisch setzen“ im Gerätemenü wieder automatisch setzen.' : ''}</p>` : ''}
     ${teil !== 'allgemein' ? tnListen(bildVon(d), ed) : ''}
     ${ed && !nurRinge ? `<details><summary>Kabel außerhalb der Ringe als Liste (${bildVon(d).kanten.filter(k => !k.ring).length})</summary><div class="tabelle-rahmen hoch"><table class="liste eng"><thead><tr><th>von</th><th>nach</th><th>Kabel</th><th>Kommentar</th><th></th></tr></thead><tbody>${bildVon(d).kanten.filter(k => !k.ring).map(k => `<tr><td>${esc(n(k.von))}</td><td>${esc(n(k.nach))}</td><td>${esc(k.kabel || '')}${k.farbe ? ` <span class="marke">${esc((BS.FARBEN[k.farbe] || [k.farbe])[0])}</span>` : ''}</td><td>${esc(k.text || '')}</td><td><button class="b mini" data-a="bsbKante" data-id="${esc(k.id)}">Bearbeiten</button></td></tr>`).join('')}</tbody></table></div></details>` : ''}</div>`);
   const fl = $('#bsb-svg'); if (ROLL && ROLL.did === d.id && fl) { fl.scrollTop = ROLL.top; fl.scrollLeft = ROLL.left; } ROLL = null;
   for (const l of $$('.bsb-tnliste', el)) l.addEventListener('toggle', () => { const war = TN_OFFEN.has(l.dataset.ring); if (l.open) TN_OFFEN.add(l.dataset.ring); else TN_OFFEN.delete(l.dataset.ring); if (l.open && !war) { const f = $('#bsb-svg'); if (f) ROLL = { did: DID, top: f.scrollTop, left: f.scrollLeft }; UI.neuZeichnen(); } });   // die Tabelle entsteht erst beim Aufklappen
   hervorheben();
+  ORTE = B.map(b => b.orte || {});
   if (!ed) return;
+  for (const g of $$('#bsb-svg .geraet', el)) { g.setAttribute('tabindex', '0'); g.setAttribute('role', 'button'); g.setAttribute('aria-label', `Gerät ${g.querySelector('title')?.textContent || g.dataset.id}: ziehen oder mit den Pfeiltasten verschieben`); }   // P5.3: per Tab wählbar
+  if (FOKUS && FOKUS.did === d.id && (!document.activeElement || document.activeElement === document.body)) $(`#bsb-svg .geraet[data-id="${CSS.escape(FOKUS.id)}"]`)?.focus({ preventScroll: true });
+  fl.addEventListener('keydown', geraetTaste);
   fl.addEventListener('click', e => { const nk = e.target.closest('.netzkante'); if (nk) return kanteDialog(nk.dataset.kante); const k = e.target.closest('.kante'), g = e.target.closest('.geraet'), z = e.target.closest('.zentrale, .zentrale-ports'), r = e.target.closest('.ringname'); if (k) kanteDialog(k.dataset.id); else if (g) geraetDialog(g.dataset.id); else if (r) ringDialog(r.dataset.ring); else if (z) zentraleDialog(z.dataset.id); });
   fl.addEventListener('wheel', e => { if (!e.ctrlKey) return; e.preventDefault(); zoomen(e.deltaY < 0 ? 1 : -1); }, { passive: false });
 }
@@ -150,12 +159,87 @@ A.bsbTnWeg = async el => { const id = tnId(el); if (await frage('Teilnehmer entf
 if (typeof document !== 'undefined') document.addEventListener('click', e => { const z = e.target.closest?.('.bsb-tnliste tr[data-tn]'); if (!z || e.target.closest('input,select,button,a')) return;
   TN_ZEIG = TN_ZEIG === z.dataset.tn ? '' : z.dataset.tn; hervorheben(); if (TN_ZEIG) $(`#bsb-svg .geraet[data-id="${CSS.escape(TN_ZEIG)}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); });
 // Liste 13.12.2026: Bild durch Ziehen verschieben (Maus; am Handy rollt der Finger von selbst). Wer zieht, löst danach keinen Klick auf Kabel oder Gerät aus.
+// P5.3: Ziehen auf einem Gerät verschiebt das Gerät – mit der Maus sofort, mit dem Finger erst nach langem Druck (400 ms; ein kurzes Wischen rollt
+// weiter). Während des Ziehens steht ein Schatten am Rasterpunkt; gespeichert wird beim Loslassen. Weniger als 6 px ist ein Klick (Dialog).
+const LANGER_DRUCK = 400, KLICK_PX = 6;
+const blattVonEl = el => +(el.closest('.bsbblatt')?.dataset.blatt || 1) - 1;
+/** Bildschirmpunkt → Blattkoordinaten des SVG */
+const blattPunkt = (sv, x, y) => { const p = sv.createSVGPoint(); p.x = x; p.y = y; return p.matrixTransform(sv.getScreenCTM().inverse()); };
+function schatten(sv, q, o) {
+  let r = sv.querySelector('.bsb-schatten'); if (!r) { r = document.createElementNS('http://www.w3.org/2000/svg', 'rect'); r.setAttribute('class', 'bsb-schatten'); sv.append(r); }
+  for (const [a, v] of [['x', q.x], ['y', q.y], ['width', o.b], ['height', o.h]]) r.setAttribute(a, v);
+}
+const schattenWeg = () => { for (const r of $$('#bsb-svg .bsb-schatten')) r.remove(); };
+/** Ablegen eines gezogenen bzw. mit den Tasten verschobenen Geräts (ziel: { blatt, x, y } in Blattkoordinaten, obere linke Ecke). Heute immer eine
+ *  feste Position auf dem Blatt, auf dem das Gerät steht (das Blatt wechselt nur über „Auf Blatt …“). Spätere Ausbaustufe, hier zu unterscheiden:
+ *  Ablegen auf der Gerätereihe = Reihenfolge (BS.knotenSchieben), Ablegen auf freier Fläche = feste Position. */
+function geraetAblegen(id, ziel) {
+  const b = bildVon(hol(DID)), kn = b.knoten.find(k => k.id === id), alt = kn?.pos, di = ORTE.findIndex(o => o && o[id]);
+  if (kn?.ring && di >= 0) ziel = { ...ziel, blatt: di };      // Ringteilnehmer: immer das Blatt, auf dem sie gezeichnet sind (pos.blatt ist für sie nicht maßgeblich)
+  const neu = BS.posSetzen(b, id, ziel, { blattWechsel: true }), p = neu.knoten.find(k => k.id === id)?.pos;
+  FOKUS = { did: DID, id }; if (p && JSON.stringify(p) !== JSON.stringify(alt)) bildSetzen(neu); else $(`#bsb-svg .geraet[data-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
+}
+/** Tastatur am gewählten Gerät: Pfeil ± 1 Rasterfeld, Umschalt + Pfeil ± 5, Pos1 = wieder automatisch, Enter/Leertaste = Menü */
+function geraetTaste(e) {
+  const g = e.target.closest?.('.geraet[tabindex]'); if (!g || e.altKey || e.ctrlKey || e.metaKey || document.querySelector('dialog[open]')) return;
+  const id = g.dataset.id, bi = blattVonEl(g), k = e.key, R = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[k];
+  if (k === 'Enter' || k === ' ') { e.preventDefault(); e.stopPropagation(); geraetDialog(id); return; }
+  if (k === 'Home') { e.preventDefault(); e.stopPropagation(); if (bildVon(hol(DID)).knoten.find(x => x.id === id)?.pos) { FOKUS = { did: DID, id }; bildSetzen(BS.posWeg(bildVon(hol(DID)), id)); } return; }
+  if (!R) return;
+  e.preventDefault(); e.stopPropagation();
+  // Ausgang: die gespeicherte pos (bei Tastenwiederholung schon vor dem Neuzeichnen aktuell), sonst der gezeichnete Ort, zuerst auf das Raster gelegt
+  const b = bildVon(hol(DID)), p = b.knoten.find(x => x.id === id)?.pos, o = p && Number.isFinite(p.x) && Number.isFinite(p.y) ? p : ORTE[bi]?.[id]; if (!o) return;
+  const q = BS.posRaster(b, id, { blatt: bi, x: o.x, y: o.y }, { blattWechsel: true }), w = BS.RASTER * (e.shiftKey ? 5 : 1); if (!q) return;
+  geraetAblegen(id, { blatt: q.blatt, x: q.x + R[0] * w, y: q.y + R[1] * w });
+}
 if (typeof document !== 'undefined') {
-  let zieh = null;
-  document.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse' || e.button) return; const fl = e.target.closest?.('#bsb-svg'); if (fl) zieh = { fl, x: e.clientX, y: e.clientY, l: fl.scrollLeft, t: fl.scrollTop, weit: false }; });
-  document.addEventListener('pointermove', e => { if (!zieh) return; const dx = e.clientX - zieh.x, dy = e.clientY - zieh.y; if (!zieh.weit && Math.hypot(dx, dy) < 6) return; zieh.weit = true; zieh.fl.classList.add('zieht'); zieh.fl.scrollLeft = zieh.l - dx; zieh.fl.scrollTop = zieh.t - dy; });
-  document.addEventListener('pointerup', () => { if (!zieh) return; const z = zieh; zieh = null; z.fl.classList.remove('zieht');
-    if (z.weit) { const halt = ev => { ev.stopPropagation(); ev.preventDefault(); }; document.addEventListener('click', halt, { capture: true, once: true }); setTimeout(() => document.removeEventListener('click', halt, true), 0); } });
+  let zieh = null, zug = null;
+  const halteKlick = () => { const halt = ev => { ev.stopPropagation(); ev.preventDefault(); }; document.addEventListener('click', halt, { capture: true, once: true }); setTimeout(() => document.removeEventListener('click', halt, true), 0); };
+  const zugEnde = () => { const z = zug; zug = null; if (!z) return null; clearTimeout(z.uhr); z.g.classList.remove('wird-gezogen'); schattenWeg(); return z; };
+  const allesEnde = () => { zugEnde(); if (zieh) { zieh.fl.classList.remove('zieht'); zieh = null; } };   // Fenster verliert den Fokus: kein pointerup mehr zu erwarten
+  if (typeof window !== 'undefined') window.addEventListener('blur', allesEnde);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) allesEnde(); });
+  document.addEventListener('pointerdown', e => {
+    if (e.button) return;
+    if (zug) zugEnde();   // ein Zug ohne pointerup (Systemdialog, Alt + Tab) wird verworfen, nie mit dem neuen Druck fortgesetzt
+    const g = ED && e.target.closest?.('#bsb-svg .geraet[tabindex]');
+    if (g && !zug) {
+      const sv = g.ownerSVGElement, bi = blattVonEl(g), id = g.dataset.id, o = ORTE[bi]?.[id];
+      if (sv && o) {
+        zug = { g, sv, bi, id, o, pid: e.pointerId, x: e.clientX, y: e.clientY, start: blattPunkt(sv, e.clientX, e.clientY), maus: e.pointerType === 'mouse', bereit: e.pointerType === 'mouse', aktiv: false, uhr: 0, ziel: null };
+        if (!zug.maus) { const z = zug; z.uhr = setTimeout(() => { if (zug !== z) return; z.bereit = true; z.g.classList.add('wird-gezogen'); navigator.vibrate?.(15); }, LANGER_DRUCK); }   // Finger: erst nach langem Druck
+        return;
+      }
+    }
+    if (!g) FOKUS = null;   // daneben geklickt: kein Gerät mehr gewählt
+    if (e.pointerType !== 'mouse') return; const fl = e.target.closest?.('#bsb-svg'); if (fl) zieh = { fl, x: e.clientX, y: e.clientY, l: fl.scrollLeft, t: fl.scrollTop, weit: false };
+  });
+  document.addEventListener('pointermove', e => {
+    if (zug) {
+      const z = zug; if (e.pointerId !== z.pid) return;
+      if (z.maus && e.buttons === 0) { zugEnde(); return; }   // Maustaste außerhalb des Fensters losgelassen
+      if (!z.sv.isConnected) {   // ein Abgleich hat die Blätter während des Zugs neu gezeichnet: am neuen Gerät weiterziehen
+        const g2 = $(`#bsb-svg .bsbblatt[data-blatt="${z.bi + 1}"] .geraet[data-id="${CSS.escape(z.id)}"]`); if (!g2) { zugEnde(); return; }
+        z.g = g2; z.sv = g2.ownerSVGElement; if (z.aktiv || (!z.maus && z.bereit)) g2.classList.add('wird-gezogen');
+      }
+      const weit = Math.hypot(e.clientX - z.x, e.clientY - z.y) >= KLICK_PX;
+      if (!z.aktiv) { if (!weit) return; if (!z.bereit) { zugEnde(); return; } z.aktiv = true; z.g.classList.add('wird-gezogen'); }   // Finger vor 400 ms bewegt: rollen
+      e.preventDefault();
+      const p = blattPunkt(z.sv, e.clientX, e.clientY), q = BS.posRaster(bildVon(hol(DID)), z.id, { blatt: z.bi, x: z.o.x + p.x - z.start.x, y: z.o.y + p.y - z.start.y }, { blattWechsel: true });
+      if (q) { z.ziel = q; schatten(z.sv, q, z.o); }
+      return;
+    }
+    if (!zieh) return; if (e.buttons === 0 && e.pointerType === 'mouse') { zieh.fl.classList.remove('zieht'); zieh = null; return; }   // Maustaste außerhalb des Fensters losgelassen
+    const dx = e.clientX - zieh.x, dy = e.clientY - zieh.y; if (!zieh.weit && Math.hypot(dx, dy) < KLICK_PX) return; zieh.weit = true; zieh.fl.classList.add('zieht'); zieh.fl.scrollLeft = zieh.l - dx; zieh.fl.scrollTop = zieh.t - dy; });
+  document.addEventListener('pointerup', e => {
+    if (zug) { if (e.pointerId !== zug.pid) return; const z = zugEnde(); if (z.aktiv || (!z.maus && z.bereit)) halteKlick(); if (z.aktiv && z.ziel) geraetAblegen(z.id, { blatt: z.ziel.blatt, x: z.ziel.x, y: z.ziel.y }); return; }
+    if (!zieh) return; const z = zieh; zieh = null; z.fl.classList.remove('zieht');
+    if (z.weit) halteKlick(); });
+  document.addEventListener('focusin', e => { const g = e.target.closest?.('#bsb-svg .geraet[tabindex]'); if (g) FOKUS = { did: DID, id: g.dataset.id }; else if (!e.target.closest?.('dialog')) FOKUS = null; });   // im Menü des Geräts bleibt es gewählt
+  document.addEventListener('pointercancel', e => { if (zug && e.pointerId === zug.pid) zugEnde(); });   // der Browser rollt (kurzes Wischen)
+  // Finger nach langem Druck: die Fläche rollt nicht mit, kein Kontextmenü und kein Markieren (user-select in app.css)
+  document.addEventListener('touchmove', e => { if (zug?.bereit) e.preventDefault(); }, { passive: false });
+  document.addEventListener('contextmenu', e => { if (ED && e.target.closest?.('#bsb-svg .geraet[tabindex]')) e.preventDefault(); });
 }
 /** Ausschnitt des Bildes merken bzw. wiederherstellen – für jedes Neuzeichnen der Dokumentansicht, auch im Hintergrund nach einem Abgleich (Liste 13.12.2026) */
 export const ausschnitt = () => { const fl = $('#bsb-svg'); return fl ? { did: DID, top: fl.scrollTop, left: fl.scrollLeft } : null; };
@@ -215,7 +299,9 @@ async function geraetDialog(id) {
       ...(k.ring ? [['abschnitt', 'Abschnitt beginnt hier (z. B. „1. Obergeschoss“) – neue Reihe mit Überschrift', 'text', { max: 40 }]] : []),
       ['ein', 'Eingänge – je Zeile ein Pfeil zum Gerät mit Kommentar', 'textlang', { zeilen: 3 }], ['aus', 'Ausgänge – je Zeile ein Pfeil vom Gerät mit Kommentar', 'textlang', { zeilen: 3 }]];
   const r = await dialog(`${gruppe ? 'Gruppe' : vers ? 'Versorgung' : 'Gerät'} ${nameVon(k)}`, `<div class="raster">${felder(F_, { symbol: k.symbol || '', name: k.name, abschnitt: k.abschnitt || '', teile: (k.teile || []).join('\n'), ein: P0.filter(p => p.art === 'ein').map(p => p.text).join('\n'), aus: P0.filter(p => p.art === 'aus').map(p => p.text).join('\n') }, 'bg-')}</div>`, {
-    knoepfe: `<button class="b gefahr" value="weg">Entfernen</button>${gruppe ? '<button class="b" value="einzeln" title="FAT, FBF und Prüfmelder als einzelne Geräte darstellen">Einzeln darstellen</button>' : ''}${k.ring ? '<button class="b" value="frueher" title="Im Ring eine Stelle früher">◀ früher</button><button class="b" value="spaeter" title="Im Ring eine Stelle später">später ▶</button>' : '<button class="b" value="hoch" title="In der Reihenfolge nach oben">▲</button><button class="b" value="runter" title="In der Reihenfolge nach unten">▼</button>'}<button type="button" class="b" data-zu>Abbrechen</button><button class="b primaer" value="ok">Speichern</button>`, beiOk: dl => lesen(dl) });
+    knoepfe: `<button class="b gefahr" value="weg">Entfernen</button>${gruppe ? '<button class="b" value="einzeln" title="FAT, FBF und Prüfmelder als einzelne Geräte darstellen">Einzeln darstellen</button>' : ''}${k.ring ? '<button class="b" value="frueher" title="Im Ring eine Stelle früher">◀ früher</button><button class="b" value="spaeter" title="Im Ring eine Stelle später">später ▶</button>' : '<button class="b" value="hoch" title="In der Reihenfolge nach oben">▲</button><button class="b" value="runter" title="In der Reihenfolge nach unten">▼</button>'}<button class="b" value="auto" title="Feste Position aufheben – das Gerät wird wieder automatisch gesetzt" ${k.pos ? '' : 'disabled'}>Automatisch setzen</button>${k.ring ? '' : '<button class="b" value="blatt" title="Gerät auf ein anderes Blatt „Allgemein“ legen">Auf Blatt …</button>'}<button type="button" class="b" data-zu>Abbrechen</button><button class="b primaer" value="ok">Speichern</button>`, beiOk: dl => lesen(dl) });
+  if (r === 'auto') { FOKUS = { did: DID, id }; bildSetzen(BS.posWeg(bildVon(hol(DID)), id)); return; }
+  if (r === 'blatt') { aufBlatt(id); return; }
   if (r === 'einzeln') { bildSetzen(BS.gruppeAufloesen(bildVon(d), id)); return; }
   if (r === 'frueher' || r === 'spaeter') { bildSetzen(BS.ringSchieben(bildVon(d), id, r === 'frueher' ? -1 : 1)); return; }
   if (r === 'hoch' || r === 'runter') { bildSetzen(BS.knotenSchieben(bildVon(d), id, r === 'hoch' ? -1 : 1)); return; }
@@ -231,6 +317,26 @@ async function geraetDialog(id) {
   }
   bildSetzen(bild);
 }
+/** „Auf Blatt …“ (P5.3): Gerät außerhalb der Ringe auf ein Blatt „Allgemein“ legen – an dieselbe Stelle wie bisher, fest; danach lässt es sich ziehen */
+async function aufBlatt(id) {
+  const d = hol(DID), b = bildVon(d), k = b.knoten.find(x => x.id === id); if (!k) return;
+  const BL = BS.blaetter(b, blattOpt(d)), A = BL.map((x, i) => [i, x]).filter(([, x]) => x.art === 'allgemein'), jetzt = BL.findIndex(x => x.orte?.[id]);
+  if (!A.length) return; const o = (jetzt >= 0 && BL[jetzt].orte[id]) || k.pos || { x: 0, y: 0 };
+  const x = await dialog(`Auf Blatt … – ${nameVon(k)}`, `<div class="raster">${felder([['blatt', 'Blatt', 'wahl', { werte: A.map(([i, y]) => [String(i), `Blatt ${i + 1}: ${y.titel}`]), pflicht: true }]], { blatt: String(jetzt >= 0 ? jetzt : A[0][0]) }, 'bb-')}</div>
+    <p class="mut klein">Das Gerät steht auf dem gewählten Blatt an derselben Stelle fest und lässt sich dort ziehen. „Automatisch setzen“ im Gerätemenü hebt das wieder auf.</p>`, { beiOk: dl => { pflicht(dl); return lesen(dl); } });
+  if (x) geraetAblegen(id, { blatt: +x.blatt, x: o.x, y: o.y });
+}
+/** „Alle automatisch“: feste Positionen des aktuellen Blatts (das am meisten sichtbare) nach Rückfrage aufheben */
+const aktuellesBlatt = () => { const fl = $('#bsb-svg'); if (!fl) return 0; const r = fl.getBoundingClientRect(); let best = 0, max = -1;
+  for (const b of $$('.bsbblatt', fl)) { const q = b.getBoundingClientRect(), f = Math.max(0, Math.min(q.bottom, r.bottom) - Math.max(q.top, r.top)) * Math.max(0, Math.min(q.right, r.right) - Math.max(q.left, r.left)); if (f > max) { max = f; best = +b.dataset.blatt - 1; } }
+  return best; };
+A.bsbAlleAuto = async () => {
+  const bild = bildVon(hol(DID)), bi = aktuellesBlatt(), da = new Set(Object.keys(ORTE[bi] || {})), fest = bild.knoten.filter(k => k.pos && (k.ring ? da.has(k.id) : k.pos.blatt === bi || da.has(k.id)));
+  if (!fest.length) { toast(`Auf Blatt ${bi + 1} ist kein Gerät frei verschoben.`); return; }
+  if (!await frage('Alle automatisch', `Die ${fest.length === 1 ? 'Position eines frei verschobenen Geräts' : `Positionen von ${fest.length} frei verschobenen Geräten`} auf Blatt ${bi + 1} aufheben? Die Geräte werden wieder automatisch gesetzt.`, 'Automatisch setzen')) return;
+  const b = BS.posAlleWeg(bild, -1); for (const k of b.knoten) if (k.pos && (da.has(k.id) || (!k.ring && k.pos.blatt === bi))) delete k.pos;   // auch feste Geräte, deren Blatt es nicht (mehr) gibt und die hier stehen
+  bildSetzen(b);
+};
 /** Menü der Zentrale: Bezeichnung, Nummer („BMZ n“), Zusatz, Ein-/Ausgänge direkt an der Zentrale; entfernen, wenn nichts daran hängt */
 async function zentraleDialog(id) {
   const d = hol(DID), k = bildVon(d).knoten.find(x => x.id === id); if (!k) return; const P0 = k.ports || [];
