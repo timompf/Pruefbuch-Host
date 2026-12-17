@@ -29,7 +29,6 @@ Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/su
 - Zurückgestellt aus P1: Netzteil-Dialog – Typ suchen wie im Geräte-Dialog
 - Zurückgestellt aus P1: restliche feste Wartezeiten in `tests/browser_liste1312.py` und `browser_liste1412.py` durch Bedingungen ersetzen
 - Zurückgestellt aus P1: wackelige Browsertests `browser_liste1212`, `browser_kopplung`, `sicherheit_test` (`umbinden…`) stabilisieren
-- **Zwei Geräte schließen offline dieselbe Prüfung ab** (Entscheidung B2, vom Auftraggeber am 12.12.2026 bestätigt): Der zweite Abschluss wird automatisch eine Revision mit den Ergebnissen beider Geräte – Paket P4 des Plans
 - Symbole FSD/FSE/Blitzleuchte nach DIN 14034-6 prüfen, sobald die Norm vorliegt – **Timon**
 - Zurückgestellt aus P5: Langer Druck (Finger, 0,4 s) nur synthetisch getestet – am Android-Gerät ausprobieren – **Timon**
 - Zurückgestellt aus P5: „Auf Blatt …“ gibt es nur für Geräte außerhalb der Ringe
@@ -39,6 +38,10 @@ Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/su
 - Zurückgestellt aus P5: Ringleitungen zu festen Teilnehmern laufen waagerecht–senkrecht–waagerecht
 - Zurückgestellt aus P5: `bsbErzeugen(o.altBild)` hat keinen Aufrufer – „Erzeugen“ legt immer ein neues Dokument an
 - Zurückgestellt aus P5: Reihenfolge per Ziehen (D5) folgt im Lastenheft vom 16.12., Schritt 5
+- Zurückgestellt aus P5: `pos` liegt im ganzen Feld `bild`: Verschieben zwei Geräte offline im selben Blockschaltbild, gilt die spätere Fassung, die andere landet unter Konflikte. Später ein Feld je Gerät, z. B. `bpos_<id>`
+- Zurückgestellt aus P5: Jeder Druck auf eine Pfeiltaste speichert das ganze Bild. Später zusammenfassen
+- Zurückgestellt aus P5: Jedes Gerät hat `tabindex=0`; bei großen Ringblättern wäre ein „roving tabindex“ besser
+- Zurückgestellt aus P5: Netzteile werden mit ihrem Modul gezeichnet und haben keine eigene Position; `posUebernehmen` ordnet über `netzId` zu, das bleibt vorerst ohne Wirkung
 - Paket E, bekannte Grenzen: Verweis Netzteil → Modul: in P1 für die IBN entschärft (Hinweis mit Modulauswahl)
 - Lagerverwaltung – Paket P6 des Plans: vorerst nicht begonnen, der Auftraggeber passt den Plan an (Lastenheft beim Auftraggeber, nicht im Repository)
 
