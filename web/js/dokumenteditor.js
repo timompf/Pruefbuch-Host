@@ -1,12 +1,13 @@
 // BMA Servicebuch – Dokumentation (seit 1.7.0, Spec 5): Dokumente aus den Daten erzeugen, aus Vorlagen einlesen oder aus Blöcken neu
 // erstellen, im Programm bearbeiten, unterschreiben (Strichdaten), fertigstellen (PDF an der Anlage, nicht bearbeitbar).
-import { A, UI, $, $$, esc, de, heute, jetztIso, uid, dialog, frage, felder, lesen, pflicht, toast, blobB64, dateiWahl } from './kern.js';
+import { A, UI, $, $$, esc, de, heute, jetztIso, uid, dialog, frage, felder, lesen, pflicht, toast, blobB64, dateiWahl, combobox } from './kern.js';
 import * as RA from './rahmen.js';
 import { S, hol, liste, speichere, loesche, api, dateiUrl, dateiAblegen, dateienListe } from './speicher.js';
 import * as F from './fach.js';
 import * as D from './dokument.js';
 import * as G from './signatur.js';
 import * as DS from './dokstand.js';
+import * as DK from './dokkopf.js';
 import { teilnehmerQuelle } from './ringquelle.js';
 import { tnMitFeld } from './blockschaltbild.js';
 import { listeEntwurf } from './ibnanlage.js';
@@ -40,6 +41,16 @@ export function kopfVon(a, auftrag = null, art = '') {
   const o = F.objektVon(a), k = F.dokumentKunde({ art, anlage: a, auftrag });
   return { kunde: k?.name || '', kundeAdresse: F.anschrift(k), objekt: o?.name || a?.bez || '', objektAdresse: F.anschrift(o), kundenNr: k?.nr || '', auftragsNr: auftrag?.nummer || '' };
 }
+// ---------------------------------------------------------------- Lastenheft 16.12.2026 (2.6, E): Siegel, Unterschrift je Rolle (us_<schlüssel>), Nachholen, PDF ersetzen
+/** Protokolle: Fertigstellen fragt nach der Unterschrift; Verzeichnisse, Steuermatrix, Blockschaltbild und Pläne nicht */
+export const PROTOKOLL_ARTEN = ['ibnprotokoll', 'schallmessung', 'uebergabe', 'unterweisung', 'abnahme', 'maengelbericht', 'pruefprotokoll'];
+const rollenDes = d => [...new Set((d.bloecke || []).filter(b => b.art === 'unterschrift').flatMap(b => b.rollen || ['Errichter', 'Betreiber']))];
+export const istProtokoll = d => PROTOKOLL_ARTEN.includes(d.art) || (d.art === 'frei' && rollenDes(d).length > 0);
+/** Feldschlüssel je Rolle: us_errichter, us_betreiber … */
+export const rolleSchluessel = G.rolleSchluessel;
+/** Unterschriften (neu) mit Gültigkeit: [{ rolle, schluessel, s, gueltig }] */
+export const usListe = d => Object.entries(d || {}).filter(([k, v]) => k.startsWith('us_') && v && !v.weg)
+  .map(([k, v]) => ({ rolle: v.rolle || k.slice(3), schluessel: k, s: v, gueltig: G.unterschriftGueltig(v, d.siegel, G.dokInhalt(d)) }));
 /** Inhalt, über den eine Unterschrift gebunden wird (ohne Unterschriften selbst) */
 const inhalt = d => ({ id: d.id, titel: d.titel, kopf: d.kopf, bloecke: d.bloecke });
 let LOGO = null;
@@ -53,6 +64,7 @@ export const logoVergessen = () => { LOGO = null; };
 /** HTML eines Dokuments; o.ohneUnterschrift: Ausdruck ohne Unterschrift */
 export async function dokHtml(d, o = {}) {
   const U = {}; for (const [r, s] of Object.entries(d.unterschriften || {})) U[r] = { name: s.name, ts: s.ts, svg: G.signaturSvg(s.striche, 300, 100) };
+  for (const x of usListe(d)) if (x.gueltig) U[x.rolle] = { name: x.s.name, ts: x.s.ts, svg: G.signaturSvg(x.s.striche, 300, 100) };   // 16.12.2026 (2.6): nur gültige, an das Siegel gebundene
   return D.dokumentHtml({ titel: d.titel, kopf: d.kopf, bloecke: d.bloecke, fertig: d.fertig, rev: d.rev, revisionen: d.revisionen, logo: await logoLaden(), unterschriften: U, ohneUnterschrift: !!o.ohneUnterschrift }, { druckdatum: heute() });
 }
 
@@ -153,20 +165,31 @@ export async function dokumentAnsicht(el, id, o = {}) {
   if (lauf !== ANSICHT_LAUF || !decodeURIComponent(location.hash).startsWith('#/dokument/' + id)) return;   // überholt oder weggeblättert
   const d = hol(id); DID = id;
   if (!d) { el.innerHTML = '<h1>Dokument nicht gefunden</h1>'; return; }
-  const a = hol(d.anlage), gesperrt = !!d.fertig || Object.keys(d.unterschriften || {}).length > 0, ed = F.darf(1) && !gesperrt;
+  const a = hol(d.anlage), gesperrt = !!d.fertig || !!d.siegel?.h || Object.keys(d.unterschriften || {}).length > 0, ed = F.darf(1) && !gesperrt;
   const H = RA.herkunft(o.zurueck, { anlage: d.anlage, pruefung: d.pruefung && F.ibnArt(hol(d.pruefung)?.art) ? d.pruefung : '', reiter: d.pruefung && F.ibnArt(hol(d.pruefung)?.art) ? 'dokumentation' : 'dokumente' }), zurueck = H.zurueck, HT = o.rahmen ? 'h2' : 'h1';
   // Liste 13.12.2026: Steht dieses Dokument schon da (Neuzeichnen nach einer Änderung oder einem Abgleich), bleiben Seite und Bildausschnitt, wo sie sind
   const merk = bsb && document.querySelector('#bsb-editor') && ANGEZEIGT === id ? { y: scrollY, x: scrollX, bild: bsb[0].ausschnitt() } : null; ANGEZEIGT = id;
   if (o.rahmen) el = o.rahmen(H);   // Rahmen der Herkunft erst jetzt zeichnen: bis hierher bleibt das alte Bild stehen (kein Flackern)
   el.innerHTML = `${o.rahmen ? '' : `<p class="pfad"><a href="#/">Übersicht</a> › <a href="${esc(zurueck)}">${a ? esc(F.anlageTitel(a)) : 'Anlage'}</a> › Dokument</p>`}
     <div class="titelzeile editorkopf"><${HT}><a class="b klein zurueck" href="${esc(zurueck)}" data-zurueck title="Zurück (Alt + ←)">← Zurück</a> ${esc(d.titel)}${d.rev ? ` <small class="mut">${esc(DS.revText(d.rev))}</small>` : ''} ${d.fertig ? `<span class="marke gruen">fertig ${de(d.fertig)}</span>` : gesperrt ? '<span class="marke blau">unterschrieben – gesperrt</span>' : ''}</${HT}>
-    <div class="knopfreihe"><button class="b" data-a="dkDruck">Drucken / PDF</button><button class="b" data-a="dkDruck" data-ohne="1">Ausdruck ohne Unterschrift</button>${F.darf(1) && gesperrt && DS.istNeuester(d, liste('dokument', x => !x.geloescht)) ? '<button class="b" data-a="dkStand">Neuer Stand</button>' : F.darf(1) && gesperrt ? '<small class="mut">Neuer Stand nur am neuesten Stand der Reihe</small>' : ''}${F.darf(1) && !d.fertig ? '<button class="b" data-a="dkSign">Unterschreiben …</button><button class="b primaer" data-a="dkFertig">Fertigstellen</button>' : ''}${d.pdf ? `<button class="b" data-a="dkPdfAnsehen" data-id="${esc(d.pdf)}">PDF ansehen</button>` : ''}${ed ? '<button class="b gefahr" data-a="dkWeg">Löschen</button>' : ''}</div></div>
+    <div class="knopfreihe">${F.darf(1) && d.kopf && !['blockschaltbild'].includes(d.art) ? '<button class="b" data-a="dkStamm" title="Stammdaten im Dokument">Stammdaten</button>' : ''}<button class="b" data-a="dkDruck" title="Vorschau zum Drucken bzw. als PDF">Vorschau</button>${F.darf(1) && !gesperrt ? '<button class="b primaer" data-a="dkFertig">Fertigstellen</button>' : F.darf(1) && DS.istNeuester(d, liste('dokument', x => !x.geloescht)) ? '<button class="b" data-a="dkAendern">Ändern …</button>' : ''}
+      <details class="mehr punkte" id="dk-mehr"><summary title="Weitere Aktionen">⋯</summary><div class="mehr-liste"><button class="b" data-a="dkDruck" data-ohne="1">Ausdruck ohne Unterschrift</button>${d.pdf ? `<button class="b" data-a="dkPdfAnsehen" data-id="${esc(d.pdf)}">PDF ansehen</button>` : ''}${F.darf(1) && gesperrt && DS.istNeuester(d, liste('dokument', x => !x.geloescht)) ? '<button class="b" data-a="dkStand">Neuer Stand</button>' : ''}${ed && F.darfDok('dok_loeschen', d) ? '<button class="b gefahr" data-a="dkWeg">Löschen</button>' : ''}</div></details></div></div>
+    ${usZeilen(d)}
     ${Object.entries(d.unterschriften || {}).map(([r, s]) => `<p class="mut klein dk-sig" data-rolle="${esc(r)}">Unterschrift ${esc(r)}: ${esc(s.name)} · ${esc(de(s.ts))} · Prüfsumme ${G.signaturPruefen(s, G.dokHash(inhalt(d))) ? '<span class="gruen">gültig</span>' : '<span class="rot">passt nicht zum Dokument</span>'}</p>`).join('')}
     <div id="dk-bsb-editor"></div><div class="dokeditor"><div class="dokbloecke" id="dk-bloecke">${(d.bloecke || []).map((b, i) => blockEditor(b, i, ed)).join('')}${ed ? `<div class="knopfreihe">${[['kopfdaten', 'Kopfdaten'], ['text', 'Textabschnitt'], ['tabelle', 'Tabelle'], ['unterschrift', 'Unterschriftsfeld']].map(([k, n]) => `<button class="b klein" data-a="dkBlockNeu" data-art="${k}">＋ ${n}</button>`).join('')}</div>` : ''}</div>
     <iframe class="protokoll dokvorschau" title="Vorschau" sandbox="allow-same-origin" id="dk-vorschau"></iframe></div>`;
   if (bsb && d.art === 'blockschaltbild' && d.bild) bsb[0].bsbEditor($('#dk-bsb-editor'), d, ed, bsb[1]);
   if (merk) { bsb[0].ausschnittSetzen(merk.bild); scrollTo(merk.x, merk.y); }
   const f = $('#dk-vorschau'); if (f) f.srcdoc = await dokHtml(d);
+}
+/** Zeilen je vorgesehener Rolle (16.12.2026, 2.6): gültig ✓, ungültig rot, ausstehend mit „nachholen“ */
+function usZeilen(d) {
+  if (!d.siegel?.h) return '';
+  const U = usListe(d), R = [...new Set([...(d.rollen || rollenDes(d)), ...U.map(x => x.rolle)])], st = G.dokStand(d);
+  if (!R.length) return `<p class="mut klein" id="dk-us">Fertiggestellt (versiegelt) ${esc(de(d.siegel.ts || ''))}${d.siegel.von ? ' von ' + esc(d.siegel.von) : ''}.</p>`;
+  return `<div class="dk-us" id="dk-us" data-stand="${esc(st)}">${R.map(r => { const x = U.find(u => u.rolle === r);
+    return `<p class="klein" data-rolle="${esc(r)}">${!x ? `○ <b>${esc(r)}</b> ausstehend ${F.darf(1) ? `<button class="b mini" data-a="dkSign" data-rolle="${esc(r)}">nachholen</button>` : ''}`
+      : x.gueltig ? `✓ <b>${esc(r)}</b>: ${esc(x.s.name || '')} · ${esc(de(x.s.ts || ''))}` : `<span class="rot">✗ <b>${esc(r)}</b>: ungültig – Dokument geändert</span>`}</p>`; }).join('')}</div>`;
 }
 const BN = { kopfdaten: 'Kopfdaten', text: 'Textabschnitt', tabelle: 'Tabelle', unterschrift: 'Unterschriftsfeld', svg: 'Zeichnung' };
 function blockEditor(b, i, ed) {
@@ -209,34 +232,83 @@ A.dkDruck = async el => {
   const f = document.createElement('iframe'); f.style.cssText = 'position:fixed;width:0;height:0;border:0'; f.sandbox = 'allow-same-origin allow-modals'; f.srcdoc = html; document.body.appendChild(f);
   f.onload = () => { try { f.contentWindow.print(); } catch (e) { toast('Drucken ist hier nicht möglich.', 'fehler'); } setTimeout(() => f.remove(), 60000); };
 };
-/** Unterschrift am Tablet: nur Strichdaten, gebunden an den Inhalt des Dokuments; danach ist das Dokument gesperrt */
-A.dkSign = async () => {
-  const d = hol(DID), R = [...new Set((d.bloecke || []).filter(b => b.art === 'unterschrift').flatMap(b => b.rollen || ['Errichter', 'Betreiber']))];
-  if (!R.length) { toast('Das Dokument hat kein Unterschriftsfeld. Füge zuerst den Block „Unterschriftsfeld“ hinzu.', 'fehler'); return; }
-  const s = await dialog('Unterschreiben', `<div class="raster">${felder([['rolle', 'Rolle', 'wahl', { werte: R, pflicht: true, std: R.find(r => !(d.unterschriften || {})[r]) || R[0] }], ['name', 'Name', 'text', { pflicht: true, std: S.benutzer.name }]], {}, 'ds-')}</div>
-    <canvas id="sigc" width="600" height="200" class="sigflaeche" aria-label="Unterschriftsfeld"></canvas><button type="button" class="b klein" id="sigl">Löschen</button><p class="mut klein">Nach der Unterschrift ist das Dokument gesperrt. Gespeichert werden nur die Striche, fest an dieses Dokument gebunden.</p>`, {
-    okText: 'Unterschreiben', beiOk: dlg => { pflicht(dlg); if (dlg._sig.leer()) throw new Error('Bitte unterschreiben.'); const x = lesen(dlg); return { rolle: x.rolle, sig: { name: x.name, ...G.sigBinden(dlg._sig.striche(), G.dokHash(inhalt(hol(DID)))) } }; }
+/** Unterschrift einer Rolle (16.12.2026, 2.6): an das Siegel gebunden, je Rolle ein Feld (zwei Geräte offline: verschiedene Rollen gehen beide durch).
+ *  Ohne Siegel wird das Dokument zuerst fertiggestellt (versiegelt). Danach wird das PDF neu erzeugt und ersetzt das vorige. */
+export async function unterschreiben(id, rolle = '') {
+  let d = hol(id); const R = rollenDes(d);
+  if (!R.length) { toast('Das Dokument hat kein Unterschriftsfeld. Füge zuerst den Block „Unterschriftsfeld“ hinzu.', 'fehler'); return false; }
+  const offen = R.filter(r => !usListe(d).some(x => x.rolle === r && x.gueltig));
+  const s = await dialog('Unterschreiben', `<div class="raster">${felder([['rolle', 'Rolle', 'wahl', { werte: R, pflicht: true, std: rolle || offen[0] || R[0] }], ['name', 'Name', 'text', { pflicht: true, std: S.benutzer.name }]], {}, 'ds-')}</div>
+    <canvas id="sigc" width="600" height="200" class="sigflaeche" aria-label="Unterschriftsfeld"></canvas><button type="button" class="b klein" id="sigl">Löschen</button><p class="mut klein">Die Unterschrift gilt dem fertiggestellten Stand (Siegel). Ändert sich das Dokument danach, wird sie ungültig.</p>`, {
+    okText: 'Unterschreiben', beiOk: dlg => { pflicht(dlg); if (dlg._sig.leer()) throw new Error('Bitte unterschreiben.'); const x = lesen(dlg); return { rolle: x.rolle, name: x.name, striche: dlg._sig.striche() }; }
   });
-  if (!s) return;
-  speichere('dokument', DID, { unterschriften: { ...(hol(DID).unterschriften || {}), [s.rolle]: s.sig }, gesperrt: true }); UI.neuZeichnen();
-};
+  if (!s) return false;
+  if (!hol(id).siegel?.h) await dokFertigstellen(id, { ohnePdf: true });
+  d = hol(id);
+  speichere('dokument', id, { [rolleSchluessel(s.rolle)]: { rolle: s.rolle, name: s.name, ...G.sigBinden(s.striche, d.siegel.h) }, verlauf: [...(d.verlauf || []), { zeit: jetztIso(), von: S.benutzer.name, text: `Unterschrift ${s.rolle}: ${s.name}` }] });
+  await pdfErneuern(id); return true;
+}
+A.dkSign = async el => { if (await unterschreiben(DID, el?.dataset?.rolle || '')) UI.neuZeichnen(); };
 new MutationObserver(async () => { const c = document.querySelector('dialog #sigc'); if (c && !c.closest('dialog')._sig) { const { unterschriftFeld } = await import('./kern.js'); if (!c.closest('dialog')._sig) c.closest('dialog')._sig = unterschriftFeld(c); } }).observe(document.documentElement, { childList: true, subtree: true });
-/** Fertigstellen: Datum setzen, sperren, PDF an der Anlage ablegen (Dateiname JJJJ-MM-TT-OBJEKT-DOKUMENT) */
-/** Dokument fertigstellen: Datum, Sperre, PDF in der Dokumentation der Anlage → { ok, meldung } (ohne Rückfrage; auch für die Ablage beim Auftragsabschluss) */
-export async function dokFertigstellen(id) {
+/** Fertigstellen (16.12.2026, 2.6): Datum, Siegel über den Inhalt, PDF in der Dokumentation der Anlage (Dateiname JJJJ-MM-TT-OBJEKT-DOKUMENT).
+ *  o.ohnePdf: nur versiegeln (das PDF folgt nach der Unterschrift). Auch für die Ablage beim Auftragsabschluss (ohne Rückfrage). → { ok, meldung } */
+export async function dokFertigstellen(id, { ohnePdf = false } = {}) {
   const d = hol(id), fertig = heute(), name = D.dokumentName(fertig, d.kopf?.objekt, d.titel, d.rev);
-  speichere('dokument', id, { fertig, gesperrt: true, name });
+  const siegel = G.siegeln(G.dokInhalt(d), S.benutzer?.name || '', jetztIso());
+  speichere('dokument', id, { fertig, gesperrt: true, name, siegel, rollen: rollenDes(d), verlauf: [...(d.verlauf || []), { zeit: jetztIso(), von: S.benutzer?.name || '', text: 'fertiggestellt (versiegelt)' }] });
+  if (ohnePdf) return { ok: true, meldung: 'Fertiggestellt.' };
+  return pdfErneuern(id, 'Fertiggestellt und als PDF abgelegt.');
+}
+/** PDF neu erzeugen und das vorige desselben Dokuments ersetzen (nach jeder nachgeholten Unterschrift) */
+export async function pdfErneuern(id, ok = 'PDF erneuert.') {
+  const d = hol(id);   // die vorige PDF desselben Dokuments ersetzt der Server
   try {
-    const html = await dokHtml(hol(id));
-    const r = await api(`dokument/pdf?${new URLSearchParams({ anlage: d.anlage, name, bezug: 'dokument:' + id })}`, { methode: 'POST', roh: html, kopf: { 'Content-Type': 'text/html; charset=utf-8' } });
+    const html = await dokHtml(d);
+    const r = await api(`dokument/pdf?${new URLSearchParams({ anlage: d.anlage, name: d.name || D.dokumentName(d.fertig || heute(), d.kopf?.objekt, d.titel, d.rev), bezug: 'dokument:' + id })}`, { methode: 'POST', roh: html, kopf: { 'Content-Type': 'text/html; charset=utf-8' } });
     speichere('dokument', id, { pdf: r.id, html });
-    return { ok: true, meldung: 'Fertiggestellt und als PDF abgelegt.' };
-  } catch (e) { speichere('dokument', id, { html: await dokHtml(hol(id)) }); return { ok: false, meldung: `Fertiggestellt. ${e.message}` }; }
+    return { ok: true, meldung: ok };
+  } catch (e) { speichere('dokument', id, { html: await dokHtml(hol(id)) }); return { ok: false, meldung: `${ok.split(' ')[0]} ${e.message}` }; }
 }
 A.dkFertig = async () => {
-  if (!await frage('Dokument fertigstellen', 'Das Dokument wird mit dem heutigen Datum fertiggestellt, gesperrt und als PDF in der Dokumentation der Anlage abgelegt.', 'Fertigstellen')) return;
+  const d = hol(DID), prot = istProtokoll(d);
+  if (!await frage('Dokument fertigstellen', `Das Dokument wird mit dem heutigen Datum fertiggestellt (versiegelt) und als PDF in der Dokumentation der Anlage abgelegt.${prot ? ' Danach kann jede vorgesehene Rolle unterschreiben, auch später.' : ''}`, 'Fertigstellen')) return;
   const r = await dokFertigstellen(DID); toast(r.meldung, r.ok ? undefined : 'fehler');
+  if (prot) await unterschreiben(DID);
   UI.neuZeichnen();
+};
+/** Stammdaten im Dokument (16.12.2026, 2.9 / D2): nur Felder, die im Dokument vorkommen; je Feld „nur hier“ oder „auch in den Stammdaten“.
+ *  Nur hier geänderte Werte merkt sich die Anlage (kv_<id>), damit sie beim nächsten Dokument wählbar sind. */
+A.dkStamm = async () => {
+  const d = hol(DID); if (!d) return;
+  if (d.siegel?.h || d.fertig) return A.dkAendern();
+  const a = hol(d.anlage), FL = DK.kopfFelder(d.kopf);
+  if (!FL.length) { toast('Das Dokument enthält keine Stammdaten.'); return; }
+  const zeile = f => `<div class="ks-zeile" data-feld="${esc(f.feld)}"><label for="ks-${esc(f.feld)}">${esc(f.titel)}</label>${combobox('ks-' + f.feld, DK.gemerkt(a, f.feld), d.kopf?.[f.feld] || '', { id: 'ks-' + f.feld })}
+    ${f.ziel === 'dokument' ? '<small class="mut">nur in diesem Dokument</small>' : `<select id="ksw-${esc(f.feld)}" aria-label="${esc(f.titel)}: wo ändern"><option value="hier">nur in diesem Dokument</option><option value="stamm">auch in den Stammdaten</option></select>`}</div>`;
+  const x = await dialog('Stammdaten im Dokument', `<div class="raster ks-liste" id="ks-liste">${FL.map(zeile).join('')}</div><p class="mut klein">Anschriften bleiben Text des Dokuments. Werte, die nur hier geändert werden, sind beim nächsten Dokument dieser Anlage wählbar.</p>`, {
+    breit: true, okText: 'Übernehmen', beiOk: dlg => { const w = {}, wahl = {}; for (const f of FL) { w[f.feld] = $('#ks-' + f.feld, dlg)?.value ?? ''; wahl[f.feld] = $('#ksw-' + f.feld, dlg)?.value || 'hier'; } return { w, wahl }; } });
+  if (!x) return;
+  const r = DK.kopfAenderung(d.kopf, x.w, x.wahl);
+  speichere('dokument', DID, { kopf: r.kopf, vonHand: true });
+  const k = F.dokumentKunde({ art: d.art, anlage: a, auftrag: d.auftrag ? hol(d.auftrag) : null }), o = F.objektVon(a);
+  if (r.stamm.kunde && k?.id) speichere('kunde', k.id, r.stamm.kunde);
+  if (r.stamm.objekt && o?.id) speichere('objekt', o.id, r.stamm.objekt);
+  const merk = {};
+  for (const f of FL) if (x.wahl[f.feld] !== 'stamm' && String(r.kopf[f.feld] ?? '') !== String(d.kopf?.[f.feld] ?? '') && r.kopf[f.feld]) merk['kv_' + uid()] = DK.merker(f.feld, r.kopf[f.feld], jetztIso(), S.benutzer.name);
+  if (a && Object.keys(merk).length) speichere('anlage', a.id, merk);
+  UI.neuZeichnen();
+};
+/** Ändern eines versiegelten Dokuments: Revision anlegen, oder ändern (Siegel und Unterschriften werden ungültig) */
+A.dkAendern = async () => {
+  const d = hol(DID), recht = F.darfDok('dok_siegel', d);
+  const r = await dialog('Fertiggestelltes Dokument ändern', `<p>Das Dokument ist fertiggestellt${usListe(d).length ? ' und unterschrieben' : ''}. Wie soll geändert werden?</p>
+    <p class="mut klein">„Revision anlegen“: neuer Stand als Entwurf, die bisherige Fassung bleibt mit ihren Unterschriften unter „Frühere Fassungen“.<br>„Ändern“: Siegel und Unterschriften werden entfernt (im Verlauf vermerkt).</p>`, {
+    gefahr: true, knoepfe: `<button type="button" class="b" data-zu>Abbrechen</button>${recht ? '<button class="b gefahr" value="aendern">Ändern, Unterschriften werden ungültig</button>' : ''}<button class="b primaer" value="ok">Revision anlegen</button>` });
+  if (r === true || r === 'ok') return A.dkStand();
+  if (r !== 'aendern') return;
+  const f = { siegel: null, fertig: '', gesperrt: false, verlauf: [...(d.verlauf || []), { zeit: jetztIso(), von: S.benutzer.name, text: 'Siegel aufgehoben, Unterschriften ungültig' }] };
+  for (const x of usListe(d)) f[x.schluessel] = null;
+  speichere('dokument', DID, f); UI.neuZeichnen();
 };
 
 /** „Neuer Stand“ (B9): Kopie als Entwurf mit nächster Revision; der alte Stand bleibt unverändert */

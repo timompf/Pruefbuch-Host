@@ -41,4 +41,6 @@ t(G.dokHash({ a: 1, b: [2, 3] }) === G.dokHash({ b: [2, 3], a: 1 }), 'Dokument-P
 { const r = G.drehePunkt([0.2, 0.7], true); t(Math.abs(r[0] - 0.7) < 1e-9 && Math.abs(r[1] - 0.8) < 1e-9, 'drehePunkt([0.2, 0.7], gedreht) → [0.7, 0.8]', r);
   t(JSON.stringify(G.drehePunkt([0.2, 0.7], false)) === '[0.2,0.7]', 'ungedreht unverändert');
 }
+// Rollen mit Anzeigenamen: Stand über den Feldschlüssel
+t(G.rolleSchluessel('Prüfer') === 'us_pruefer' && G.rolleSchluessel('Errichter') === 'us_errichter', 'Feldschlüssel je Rolle');
 console.log(`Signatur: ${ok} bestanden, ${nok} fehlgeschlagen`); process.exit(nok ? 1 : 0);

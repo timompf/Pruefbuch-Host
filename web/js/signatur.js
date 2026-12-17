@@ -33,6 +33,8 @@ export const dokInhalt = d => ({ titel: d?.titel ?? '', kopf: d?.kopf ?? null, b
 export const siegeln = (inhalt, von, ts) => ({ h: dokHash(inhalt), ts, von });
 /** Unterschrift gilt, wenn sie an das Siegel gebunden ist und der Inhalt noch zum Siegel passt */
 export const unterschriftGueltig = (us, siegel, inhalt) => !!(us && siegel?.h) && signaturPruefen(us, siegel.h) && dokHash(inhalt) === siegel.h;
+/** Feldschlüssel der Unterschrift einer Rolle: „Errichter“ → us_errichter, „Prüfer“ → us_pruefer */
+export const rolleSchluessel = r => 'us_' + String(r).toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 40);
 /** Stand: entwurf (ohne Siegel) · versiegelt (keine Unterschrift) · teilweise · vollstaendig (alle Rollen) · ungueltig (Inhalt oder eine Unterschrift passt nicht) */
 export function dokStand(d) {
   if (!d?.siegel?.h) return 'entwurf';
@@ -41,7 +43,7 @@ export function dokStand(d) {
   if (U.some(([, v]) => !unterschriftGueltig(v, d.siegel, inhalt))) return 'ungueltig';
   if (!U.length) return 'versiegelt';
   const R = Array.isArray(d.rollen) ? d.rollen : [];
-  return R.every(r => d['us_' + r] && !d['us_' + r].weg) ? 'vollstaendig' : 'teilweise';
+  return R.every(r => d[rolleSchluessel(r)] && !d[rolleSchluessel(r)].weg) ? 'vollstaendig' : 'teilweise';
 }
 /** Lastenheft 16.12.2026 (2.6, E5): Punkt der um 90° gedreht dargestellten Zeichenfläche (Handy hochkant, Feld quer) in Feldkoordinaten
  *  zurückrechnen (beide relativ 0…1): gedreht → [y, 1 − x] */

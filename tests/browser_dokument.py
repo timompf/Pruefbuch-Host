@@ -27,29 +27,26 @@ try:
         pg.click('[data-a="dkBlockNeu"][data-art="text"]'); pg.locator('#dk-bloecke textarea[data-f="text"]').last.fill("Hinweis zur Anlage"); pg.locator('#dk-bloecke textarea[data-f="text"]').last.dispatch_event("change")
         pg.click('[data-a="dkBlockNeu"][data-art="unterschrift"]')
         warte(pg, "document.querySelector('#dk-vorschau').contentDocument.body.innerText.includes('Hinweis zur Anlage')"); L.gut("Textblock bearbeitet, Vorschau aktuell")
-        # unterschreiben
-        pg.click('[data-a="dkSign"]'); pg.wait_for_selector("dialog[open] #sigc"); c = pg.locator("dialog[open] #sigc").bounding_box()
+        # Lastenheft 16.12.2026 (2.5/2.6): erst fertigstellen (Siegel), dann je Rolle unterschreiben („nachholen“)
+        pg.click('[data-a="dkFertig"]'); ok(pg)
+        warte(pg, "(() => { const t = document.querySelectorAll('.toast'); return t.length && /Fertiggestellt/.test(t[t.length-1].textContent); })()", 60000)
+        pg.click('#dk-us p[data-rolle="Errichter"] [data-a="dkSign"]'); pg.wait_for_selector("dialog[open] #sigc"); c = pg.locator("dialog[open] #sigc").bounding_box()
         pg.mouse.move(c["x"] + 30, c["y"] + 100); pg.mouse.down(); pg.mouse.move(c["x"] + 120, c["y"] + 60, steps=6); pg.mouse.move(c["x"] + 220, c["y"] + 130, steps=6); pg.mouse.up()
-        ok(pg); pg.wait_for_selector(".dk-sig")
-        d = hol(pg, did); sig = list(d["unterschriften"].values())[0]
-        L.pruefe(sig.get("striche") and len(sig["h"]) == 64 and "bild" not in sig, "Unterschrift als gebundene Strichdaten gespeichert", sig.keys())
-        L.pruefe("gültig" in pg.locator(".dk-sig").inner_text(), "Prüfsumme passt zum Dokument")
+        ok(pg); warte(pg, "document.querySelector('#dk-us p[data-rolle=\"Errichter\"]')?.textContent.includes('✓')")
+        d = hol(pg, did); sig = d.get("us_errichter") or {}
+        L.pruefe(sig.get("striche") and len(sig.get("h", "")) == 64 and "bild" not in sig, "Unterschrift als gebundene Strichdaten gespeichert", list(sig))
+        L.pruefe(pg.evaluate("async id => { const G = await import('./js/signatur.js'), s = await import('./js/speicher.js'), d = s.hol(id); return G.unterschriftGueltig(d.us_errichter, d.siegel, G.dokInhalt(d)); }", did), "Prüfsumme passt zum Siegel des Dokuments")
+        warte(pg, "document.querySelector('#dk-vorschau').contentDocument?.querySelector('.ulinie svg')")
         dom = pg.evaluate("""() => { const f = document.querySelector('#dk-vorschau').contentDocument; const html = document.documentElement.outerHTML + f.documentElement.outerHTML;
-            return { imgs: [...document.querySelectorAll('img'), ...f.querySelectorAll('img')].filter(i => !i.classList.contains('logo')).map(i => i.src), blob: /blob:/.test(html), data: /data:image\\/(?!png;base64,iVBOR)/.test(html) || /src="data:image\\/png[^"]*"[^>]*alt="Unterschrift"/.test(html), svg: f.querySelectorAll('.ulinie svg path').length }; }""")
+            return { imgs: [...document.querySelectorAll('img'), ...f.querySelectorAll('img')].filter(i => !i.classList.contains('logo')).map(i => i.src), blob: /blob:/.test(html), data: /data:image\\/(?!png;base64,iVBOR)/.test(html), svg: f.querySelectorAll('.ulinie svg path').length }; }""")
         L.pruefe(not dom["imgs"] and not dom["blob"] and not dom["data"] and dom["svg"] >= 1, "DOM ohne Bild/Blob/Data-URL der Unterschrift, Anzeige als SVG-Pfad", dom)
-        L.pruefe(pg.locator('#dk-bloecke textarea[data-f="text"]').last.is_disabled(), "nach der Unterschrift gesperrt")
+        L.pruefe(pg.locator('#dk-bloecke textarea[data-f="text"]').last.is_disabled(), "fertiggestellt: gesperrt")
         L.pruefe(pg.locator('[data-a="dkBlockNeu"]').count() == 0, "keine Bearbeitung mehr möglich")
         L.pruefe(pg.evaluate("() => typeof HTMLCanvasElement.prototype.toDataURL") == "function" and "toDataURL" not in pg.evaluate("async () => (await (await fetch('js/kern.js')).text())"), "Zeichenfläche ohne toDataURL")
         html_ohne = pg.evaluate("async id => { const m = await import('./js/dokumenteditor.js'), s = await import('./js/speicher.js'); return m.dokHtml(s.hol(id), { ohneUnterschrift: true }); }", did)
         L.pruefe("<path" not in html_ohne.split("unterschriften")[-1] and "ulinie" in html_ohne, "Ausdruck ohne Unterschrift: leeres Unterschriftsfeld")
-        # Veränderung nach der Unterschrift fällt auf
-        speichere(pg, "dokument", did, {"bloecke": d["bloecke"] + [{"art": "text", "text": "nachträglich"}]})
-        pg.goto(U.host + "/#/dokument/" + did); pg.wait_for_selector(".dk-sig")
-        L.pruefe("passt nicht zum Dokument" in pg.locator(".dk-sig").inner_text(), "Änderung nach der Unterschrift fällt auf")
-        speichere(pg, "dokument", did, {"bloecke": d["bloecke"]})
-        # fertigstellen
-        pg.goto(U.host + "/#/dokument/" + did); pg.wait_for_selector('[data-a="dkFertig"]'); pg.click('[data-a="dkFertig"]'); ok(pg)
-        warte(pg, "(() => { const t = document.querySelectorAll('.toast'); return t.length && /Fertiggestellt/.test(t[t.length-1].textContent); })()", 60000)
+        L.pruefe(pg.evaluate("async id => { const G = await import('./js/signatur.js'), s = await import('./js/speicher.js'), d = s.hol(id); return G.dokStand({ ...d, bloecke: [...d.bloecke, { art: 'text', text: 'nachträglich' }] }); }", did) == "ungueltig",
+                 "Änderung nach der Unterschrift fällt auf")
         d = hol(pg, did)
         name = "%s-Musterbau-Halle-Meldegruppenverzeichnis" % d.get("fertig", "")
         L.pruefe(d.get("fertig") and d.get("gesperrt") and d.get("name") == name, "Fertigstellen setzt Datum, sperrt, Dateiname JJJJ-MM-TT-OBJEKT-DOKUMENT", (d.get("fertig"), d.get("name")))
