@@ -3,7 +3,7 @@ Einsatz mit Unterschrift, RWA-Wartung mit Geräteliste, Rollen, Offline-Betrieb 
 Aufruf: python tests/browser_weitere.py http://localhost:8092   (Server mit leerem Datenordner)"""
 import sys, re, time, json, os, urllib.request
 from playwright.sync_api import sync_playwright, expect
-from vorgang_hilfe import frei, vorgang_id, abschnitt, zentrale
+from vorgang_hilfe import frei, vorgang_id, abschnitt, zentrale, unterschrift_spaeter
 
 URL = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8092"
 BSP = os.path.join(os.path.dirname(os.path.abspath(__file__)), "beispieldaten")
@@ -79,7 +79,7 @@ with sync_playwright() as p:
     abschnitt(pg, "abschluss")
     expect(pg.locator("text=Ereignisabgleich")).to_be_visible()
     pg.locator("#ab-zustand").select_option("Voll funktionsfähig")
-    pg.click("text=Prüfung abschließen"); ok(pg)
+    pg.click("text=Prüfung abschließen"); ok(pg); unterschrift_spaeter(pg)
     expect(pg.locator("iframe.protokoll")).to_be_visible()
     expect(pg.frame_locator("iframe.protokoll").locator("text=aus Schnittstelle/Ereignisspeicher übernommen")).to_be_visible()
 
@@ -95,7 +95,7 @@ with sync_playwright() as p:
     pg.locator("#ia-ergebnis").select_option(index=1)
     expect(pg.locator("text=Mängel, die beim Abschließen angelegt werden (1)")).to_be_visible()
     pg.click("text=Inbetriebnahme abschließen"); ok(pg)
-    expect(pg.frame_locator("iframe.protokoll").locator("h1", has_text="Inbetriebsetzung")).to_be_visible()
+    expect(pg.locator("#ib-protokoll")).to_be_visible()   # 16.12.2026 (2.6, E1): Protokoll ist das Dokument der IBN
 
     # --- Einsatz mit Unterschrift und Mangel freimelden
     pg.goto(URL + "/#/anlage/a1")
@@ -121,7 +121,7 @@ with sync_playwright() as p:
     pg.locator('select[data-c="prGeraet"]').first.select_option("Austausch erforderlich")
     abschnitt(pg, "abschluss")
     pg.locator("#ab-zustand").select_option("Eingeschränkt funktionsfähig")
-    pg.click("text=Prüfung abschließen"); ok(pg)
+    pg.click("text=Prüfung abschließen"); ok(pg); unterschrift_spaeter(pg)
     expect(pg.frame_locator("iframe.protokoll").locator("td", has_text="Antrieb Dach").first).to_be_visible()
     pg.screenshot(path="/tmp/sb_rwa.png", full_page=False)
 

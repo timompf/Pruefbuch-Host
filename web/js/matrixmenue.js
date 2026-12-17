@@ -47,7 +47,7 @@ function menueAuf(el, x, y) {
   if (pruefbar(p, el)) {
     const e = (p['m_' + k.split('/')[0]] || {})[k.split('/')[1]] || {}, cur = e.e || '';
     h += punkt('e:ok', '✓ geprüft', { an: cur === 'ok' }) + punkt('e:mangel', '✗ Mangel …', { an: cur === 'mangel' }) + punkt('e:pnm', '– Prüfen nicht möglich …', { an: cur === 'pnm' })
-      + (seite === 'ibn' ? '' : punkt('e:np', '– nicht prüfpflichtig', { an: cur === 'np' })) + punkt('e:', '○ offen (zurücksetzen)', { an: !cur })
+      + (seite === 'ibn' ? '' : punkt('e:np', '– nicht prüfpflichtig', { an: cur === 'np' })) + punkt('e:', '○ offen (zurücksetzen)', { an: !cur }) + punkt('erg', '✎ Ergebnis eingeben …') + (cur ? '<hr>' + punkt('rb', '✔ Reihenfolge bestätigt') + punkt('rbbis', '✔ Alle bis hier bestätigen') : '')
       + '<hr>' + punkt('bem', cur === 'mangel' ? 'Mangel beschreiben …' : e.bem ? 'Bemerkung ändern …' : 'Bemerkung …', { aus: !cur }) + (e.bem ? `<small class="mut bem">${esc(e.bem)}</small>` : '') + '<hr>';
     h += punkt('plan', 'Auf Plan zeigen') + punkt('notiz', 'Notiz');
   } else h += punkt('plan', 'Auf Plan zeigen') + punkt('mangel', 'Mangel') + punkt('notiz', 'Notiz');
@@ -83,6 +83,8 @@ async function aktion(art, daten) {
     return;
   }
   const technik = seite === 'anlage', k = daten.k, aid = technik ? pid : p.anlage, [mg, nr] = k.split('/').map(Number);
+  if (art === 'rb' || art === 'rbbis') { if ((await import('./pruefung.js')).reihenfolgeBestaetigen(p.id, k, art === 'rbbis')) UI.neuZeichnen(); return; }   // 16.12.2026 (2.1)
+  if (art === 'erg') { if (await (await import('./pruefung.js')).melderErgebnisFrei(p.id, k)) UI.neuZeichnen(); return; }   // 16.12.2026 (2.2): Ergebnis mit Vorschlägen
   if (art.startsWith('e:')) { if (await (await import('./pruefung.js')).melderErgebnis(p.id, k, art.slice(2), { mitDialog: true })) UI.neuZeichnen(); return; }
   if (art === 'bem') { if (await (await import('./pruefung.js')).melderBemerkung(p.id, k)) UI.neuZeichnen(); return; }
   if (art === 'plan') {

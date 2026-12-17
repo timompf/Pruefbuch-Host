@@ -63,7 +63,8 @@ t(bl.findIndex(b => b.art === 'text') > 0, 'Reihenfolge der Vorlage');
 { const an = { typ: 'BMA', bez: 'BMZ' }, K = { abschnitte: [{ id: 'aufschaltung', t: 'Aufschaltung an die Feuerwehr', checkliste: true, p: [['w6', 'ÜE-Nr.', 't']] }, { id: 'zentrale', t: 'Zentrale', p: [['z1', 'BMZ verdrahtet', 'p']] }] };
   const p = { datum: '2026-12-11', ergebnis: 'ok', ckab: true, i_zentrale: { z1: { e: 'OK' } }, i_aufschaltung: { w6: { wert: 'alt' } } };
   const ib = D.dokumentAusDaten('ibnprotokoll', an, {}, p, { katalog: K, checkliste: { tab: 'Region Hannover, Stand 01/2025', gruppen: [{ gruppe: 'Aufschaltung', punkte: ['Hauptmelder-Nr. / ÜE-Nr.: HM 4711'] }] } }), j = JSON.stringify(ib.bloecke);
-  t(j.includes('Abnahme und Aufschaltung') && j.includes('HM 4711') && j.includes('Region Hannover') && !j.includes('Aufschaltung an die Feuerwehr') && j.includes('BMZ verdrahtet'), 'IBN-Dokument: Checkliste statt der Checklisten-Abschnitte', ib.bloecke); }
+  // Lastenheft 16.12.2026 (2.7): Der Abschnitt „Abnahme und Aufschaltung“ entfällt im Protokoll (Karte auf der IBN-Übersicht)
+  t(!j.includes('Abnahme und Aufschaltung') && !j.includes('HM 4711') && !j.includes('Aufschaltung an die Feuerwehr') && j.includes('BMZ verdrahtet'), 'IBN-Dokument ohne Checkliste und ohne Checklisten-Abschnitte', ib.bloecke); }
 // Blockschaltbild-Blatt: Firmenlogo im Schriftfeld statt des Firmennamens (Rückmeldung 12.12.2026); nur Bilddaten
 { const svg = '<svg class="blatt"><g class="schriftfeld"><!--bsb-logo--><text>Errichter GmbH</text><!--/bsb-logo--></g></svg>', logo = 'data:image/png;base64,iVBORw0KGgo=';
   const mit = D.dokumentHtml({ titel: 'B', kopf: {}, bloecke: [{ art: 'svg', blatt: true, svg }], logo }), ohne = D.dokumentHtml({ titel: 'B', kopf: {}, bloecke: [{ art: 'svg', blatt: true, svg }] });
@@ -72,4 +73,29 @@ t(bl.findIndex(b => b.art === 'text') > 0, 'Reihenfolge der Vorlage');
   t(feld(mit).includes('<image') && feld(mit).includes(logo) && !feld(mit).includes('Errichter GmbH'), 'Blatt: Logo ersetzt den Firmennamen im Schriftfeld', feld(mit));
   t(feld(ohne).includes('Errichter GmbH') && !feld(ohne).includes('<image'), 'Blatt ohne Logo: Firmenname bleibt');
   t(feld(boese).includes('Errichter GmbH') && !feld(boese).includes('<image'), 'Blatt: nur Bilddaten als Logo (keine anderen Adressen)'); }
+// Lastenheft 16.12.2026 (2.5, D3/D4): Zeilen sortieren und verschieben (Leerzeilen trennen Abschnitte und bleiben stehen)
+{ const Z = [['10', 'Halle'], ['9', 'Büro'], ['2', 'Flur'], ['', ''], ['30', 'Lager'], ['4', 'Keller']];
+  const s1 = D.zeilenSortieren(Z, 0, 1);
+  t(s1.map(z => z[0]).join() === '2,9,10,,4,30', 'Zahlen numerisch („10“ nach „9“), je Abschnitt, Leerzeile bleibt', s1);
+  t(D.zeilenSortieren(Z, 0, -1).map(z => z[0]).join() === '10,9,2,,30,4', 'absteigend');
+  t(D.zeilenSortieren(Z, 1, 1).map(z => z[1]).join() === 'Büro,Flur,Halle,,Keller,Lager', 'Text mit deutscher Sortierung');
+  t(D.zeilenSortieren(s1, 0, 0, Z) === Z || JSON.stringify(D.zeilenSortieren(s1, 0, 0, Z)) === JSON.stringify(Z), 'Richtung 0: ursprüngliche Reihenfolge');
+  t(Z[0][0] === '10', 'Eingabe bleibt unverändert');
+  t(D.zeileVerschieben(Z, 2, 0).map(z => z[0]).join() === '2,10,9,,30,4' && D.zeileVerschieben(Z, 0, 2).map(z => z[0]).join() === '9,2,10,,30,4', 'Zeile verschieben (3 → 1 und zurück)');
+  t(D.zeileVerschieben(Z, 9, 0) === Z || D.zeileVerschieben(Z, 9, 0).length === 6, 'ungültig: unverändert'); }
+// Lastenheft 16.12.2026 (2.8): Prüfprotokoll als Dokument – Block „html“ (Inhalt aus den Prüfdaten), ohne Skripte und Ereignis-Attribute
+{ const h = D.dokumentHtml({ titel: 'Wartungsprotokoll', kopf: {}, bloecke: [{ art: 'html', html: '<h2>Prüfpunkte</h2><table><tr><td class="rot" onclick="x()">Nicht OK</td></tr></table><script>alert(1)</script><iframe src="file:///etc"></iframe>' }] });
+  t(h.includes('class="protokollinhalt"') && h.includes('<h2>Prüfpunkte</h2>') && h.includes('Nicht OK') && !/<script|onclick|<iframe/i.test(h.split('protokollinhalt')[1] || ''), 'Block html: Inhalt im Rahmen, ohne Skript/Ereignis/iframe', h.slice(-400));
+  t(D.ARTEN.pruefprotokoll === 'Prüf- und Wartungsprotokoll', 'Dokumentart pruefprotokoll'); }
+// Lastenheft 16.12.2026 (2.6, E1): das Dokument ersetzt das Abschlussprotokoll – offene Melder und Bemerkung dazu stehen darin
+{ const ib = D.dokumentAusDaten('ibnprotokoll', { typ: 'BMA', bez: 'BMZ' }, {}, { datum: '2026-12-17', ergebnis: 'ok', abschlussBem: 'Hubsteiger fehlte' }, { offeneMelder: ['1/3', '2/1'] }), j = JSON.stringify(ib.bloecke);
+  t(j.includes('Offene bzw. erneut zu prüfende Melder') && j.includes('1/3, 2/1') && j.includes('Hubsteiger fehlte'), 'IBN-Dokument nennt offene Melder mit Bemerkung', ib.bloecke); }
+// 16.12.2026 (2.6, E1): wie das bisherige Abschlussprotokoll auch die STIPA-Messwerte
+{ const ib = D.dokumentAusDaten('ibnprotokoll', { typ: 'BMA', bez: 'BMZ' }, {}, { datum: '2026-12-17', ergebnis: 'ok' }, { messpunkte: [{ art: 'stipa', nr: 1, ort: 'Halle', sti: 0.62 }] }), j = JSON.stringify(ib.bloecke);
+  t(j.includes('Messwerte STIPA') && j.includes('0.62'), 'IBN-Dokument mit STIPA-Messwerten', ib.bloecke); }
+// 2.5 D3/D4: „neu einlesen“ mit Handreihenfolge – Zeilen nach dem Schlüssel (erste Spalte) wie bisher, Leerzeilen bleiben, Neue ans Ende, Entfallene fehlen
+{ const alt = [{ art: 'kopfdaten' }, { art: 'tabelle', kopf: ['MG', 'Text'], zeilen: [['3', 'a'], ['', ''], ['1', 'b'], ['7', 'weg']] }];
+  const neu = [{ art: 'kopfdaten' }, { art: 'tabelle', kopf: ['MG', 'Text'], zeilen: [['1', 'B'], ['2', 'neu'], ['3', 'A']] }];
+  const r = D.handfolgeUebernehmen(alt, neu);
+  t(JSON.stringify(r[1].zeilen) === JSON.stringify([['3', 'A'], ['', ''], ['1', 'B'], ['2', 'neu']]), 'Handreihenfolge beim Neueinlesen', r[1].zeilen); }
 console.log(`Dokument: ${ok} bestanden, ${nok} fehlgeschlagen`); process.exit(nok ? 1 : 0);

@@ -26,6 +26,28 @@ export function signaturBinden(striche, dok, ts, geraet) {
   return { striche: s, ts, geraet, h: sha256(stabil(s) + '|' + dok + '|' + ts + '|' + geraet) };
 }
 export const signaturPruefen = (sig, dok) => !!sig?.striche && sig.h === sha256(stabil(runden(sig.striche)) + '|' + dok + '|' + sig.ts + '|' + sig.geraet);
+// ---------------------------------------------------------------- Lastenheft 16.12.2026 (2.6, E): Siegel und zweistufige Unterschrift
+/** Inhalt eines Dokuments, den das Siegel schützt (Titel, Kopf, Blöcke) */
+export const dokInhalt = d => ({ titel: d?.titel ?? '', kopf: d?.kopf ?? null, bloecke: d?.bloecke ?? [] });
+/** Siegel: Hash des Inhalts, wer, wann. Danach unterschreiben alle Rollen dieses Siegel (auch offline auf verschiedenen Geräten) */
+export const siegeln = (inhalt, von, ts) => ({ h: dokHash(inhalt), ts, von });
+/** Unterschrift gilt, wenn sie an das Siegel gebunden ist und der Inhalt noch zum Siegel passt */
+export const unterschriftGueltig = (us, siegel, inhalt) => !!(us && siegel?.h) && signaturPruefen(us, siegel.h) && dokHash(inhalt) === siegel.h;
+/** Feldschlüssel der Unterschrift einer Rolle: „Errichter“ → us_errichter, „Prüfer“ → us_pruefer */
+export const rolleSchluessel = r => 'us_' + String(r).toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 40);
+/** Stand: entwurf (ohne Siegel) · versiegelt (keine Unterschrift) · teilweise · vollstaendig (alle Rollen) · ungueltig (Inhalt oder eine Unterschrift passt nicht) */
+export function dokStand(d) {
+  if (!d?.siegel?.h) return 'entwurf';
+  const inhalt = dokInhalt(d); if (dokHash(inhalt) !== d.siegel.h) return 'ungueltig';
+  const U = Object.entries(d).filter(([k, v]) => k.startsWith('us_') && v && !v.weg);
+  if (U.some(([, v]) => !unterschriftGueltig(v, d.siegel, inhalt))) return 'ungueltig';
+  if (!U.length) return 'versiegelt';
+  const R = Array.isArray(d.rollen) ? d.rollen : [];
+  return R.every(r => d[rolleSchluessel(r)] && !d[rolleSchluessel(r)].weg) ? 'vollstaendig' : 'teilweise';
+}
+/** Lastenheft 16.12.2026 (2.6, E5): Punkt der um 90° gedreht dargestellten Zeichenfläche (Handy hochkant, Feld quer) in Feldkoordinaten
+ *  zurückrechnen (beide relativ 0…1): gedreht → [y, 1 − x] */
+export const drehePunkt = ([x, y], gedreht) => gedreht ? [y, 1 - x] : [x, y];
 export function signaturSvg(striche, breite = 300, hoehe = 100) {
   const d = (striche || []).filter(s => s.length).map(s => 'M' + s.map(([x, y]) => `${Math.round(x * breite * 10) / 10} ${Math.round(y * hoehe * 10) / 10}`).join(' L')).join(' ');
   return `<svg xmlns="http://www.w3.org/2000/svg" class="sigsvg" viewBox="0 0 ${breite} ${hoehe}" width="${breite}" height="${hoehe}"><path d="${d}" fill="none" stroke="#111" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;

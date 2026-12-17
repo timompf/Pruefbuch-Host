@@ -30,4 +30,22 @@ t(gleich(E.unsichere({ u_1: { 3: true, 4: false }, u_2: { 1: true }, m_1: {} }).
 // große Liste bleibt schnell
 const A = Array.from({ length: 2000 }, (_, i) => 'k' + i), S = [...A]; [S[10], S[11]] = [S[11], S[10]];
 const t0 = Date.now(); r = R.reihenfolgeAbgleichen(A, S); t(r.muster === 'lokal' && Date.now() - t0 < 2000, '2000 Melder unter 2 s', Date.now() - t0);
+// Lastenheft 16.12.2026 (2.1, C1): Reihenfolge je Melder – Klickfolge, erste Auslösung, Bestätigung von Hand
+{ const K = [{ mg: 1, nr: 1 }, { mg: 1, nr: 2 }, { mg: 2, nr: 1 }];   // A, B, C
+  const EV = [{ mg: 1, nr: 2, ts: '2026-12-17 10:00:01' }, { mg: 1, nr: 1, ts: '2026-12-17 10:00:05' }, { mg: 1, nr: 1, ts: '2026-12-17 10:00:09' }, { mg: 2, nr: 1, ts: '2026-12-17 10:00:20' }];   // B, A, A, C
+  const Z = R.reihenfolgeAbgleich(K, EV), z = k => Z.find(x => `${x.mg}/${x.nr}` === k);
+  t(z('1/1').klick === 1 && z('1/1').ereignis === 2 && z('1/1').stand === 'abweichend', 'A: Klick 1 / Ereignis 2 → abweichend', z('1/1'));
+  t(z('1/2').klick === 2 && z('1/2').ereignis === 1 && z('1/2').stand === 'abweichend', 'B: abweichend', z('1/2'));
+  t(z('2/1').stand === 'bestaetigt' && z('2/1').quelle === 'ereignis', 'C: bestätigt aus dem Ereignisspeicher', z('2/1'));
+  t(Z.length === 3 && !Z.some(x => x.mangel), 'zweite Auslösung von A zählt nicht, kein Ergebnis setzt einen Mangel');
+  const O = R.reihenfolgeAbgleich(K, []);
+  t(O.every(x => x.stand === 'offen' && x.ereignis === null) && O.map(x => x.klick).join() === '1,2,3', 'ohne Ereignisse: offen, Nummer der Klickfolge steht');
+  const H = R.reihenfolgeAbgleich(K, [], { '1/1': { ts: 't', von: 'Ada', quelle: 'hand' }, '1/2': { ts: 't', von: 'Ada', quelle: 'hand' } });
+  t(H.filter(x => x.stand === 'bestaetigt' && x.quelle === 'hand').length === 2, 'von Hand bestätigt (rb_<mg>_<nr>)');
+  t(JSON.stringify(R.reihenfolgeZahlen(H)) === '{"bestaetigt":2,"abweichend":0,"offen":1}' && JSON.stringify(R.reihenfolgeZahlen(Z)) === '{"bestaetigt":1,"abweichend":2,"offen":0}', 'Zusammenfassung: bestätigt, abweichend, offen');
+  const M = R.reihenfolgeAbgleich(K, EV, { '1/1': { quelle: 'hand' } });
+  t(M.find(x => x.mg === 1 && x.nr === 1).stand === 'bestaetigt', 'Bestätigung von Hand gilt vor der Abweichung'); }
+{ const E = { '1/2': { e: 'ok', pos: 2, ts: 'b' }, '1/1': { e: 'ok', pos: 1, ts: 'a' }, '2/1': { e: 'mangel', pos: 7, ts: 'c' }, '3/1': { e: '', pos: 3 } };
+  t(R.klickfolge(E).map(x => `${x.mg}/${x.nr}`).join() === '1/1,1/2,2/1', 'Klickfolge aus pos (ohne zurückgesetzte Melder)', R.klickfolge(E));
+  t(JSON.stringify(R.bestaetigungen({ rb_1_2: { ts: 't', von: 'Ada', quelle: 'hand' }, rb_3_4: null, x: 1 })) === '{"1/2":{"ts":"t","von":"Ada","quelle":"hand"}}', 'Bestätigungen aus den Feldern rb_<mg>_<nr>'); }
 console.log(`Reihenfolge: ${ok} bestanden, ${nok} fehlgeschlagen`); process.exit(nok ? 1 : 0);

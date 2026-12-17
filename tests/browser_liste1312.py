@@ -14,7 +14,12 @@ G = [{"id": "g1", "mg": 1, "typ": "auto", "art": "ORM", "text": "Flur EG", "ring
 U = aufbauen(anlage={"gruppen": G, "steuer": [{"id": "s1", "gruppe": "Aufzug", "art": "Aufzug"}]},
              weitere=({"id": "pw", "art": "pruefung", "basis": 0, "felder": {"anlage": "a1", "art": "Wartung", "jahr": "2026", "quartal": "4", "datum": "2026-12-10", "tage": ["2026-12-10"], "status": "laufend", "techniker": ["Ada Admin"]}},))
 zelle = lambda pg, k: pg.locator('.melder-matrix .mz[data-k="%s"]' % k)
-x_von = lambda pg, sel: ruhe(pg) and pg.locator(sel).first.evaluate("e => Math.round(e.getBoundingClientRect().left)")
+def x_von(pg, sel):
+    """linke Kante eines Elements; 0 heißt „gerade neu gezeichnet“ (Abgleich) – dann nach der nächsten Ruhe noch einmal messen"""
+    for _ in range(5):
+        ruhe(pg); x = pg.locator(sel).first.evaluate("e => Math.round(e.getBoundingClientRect().left)")
+        if x: return x
+    return x
 def plan_anlegen(pg, name="Grundriss EG"):
     """Plan (Bild) an der Anlage a1 hochladen; liefert die Kennung"""
     vorher = {x["id"] for x in liste(pg, "plan")}
@@ -426,7 +431,7 @@ try:
             pg.goto(U.host + "/#/plan/" + PL + "?zurueck=" + "%23%2Fpruefung%2Fpw%2Fmelder"); pg.wait_for_selector("#pl-svg")
             WM = pg.locator(".seitenmenue a").evaluate_all("E => E.map(e => e.getAttribute('href'))")
             L.pruefe("#/pruefung/pw/melder" in WM and pg.locator(".seitenmenue a.aktiv").get_attribute("href") == "#/pruefung/pw/melder" and pg.locator("#haupt [data-zurueck]").get_attribute("href") == "#/pruefung/pw/melder" and pg.locator(".weiterleiste").count() == 0, "Plan aus der Wartung: die Schritte der Wartung bleiben als Menü, „← Zurück“ führt in die Melderprüfung", WM[:4])
-            pg.click('.seitenmenue a[href="#/pruefung/pw/netz"]'); warte(pg, "location.hash === '#/pruefung/pw/netz'"); L.gut("aus dem Plan in einen Schritt der Wartung gewechselt")
+            pg.click('.seitenmenue a[href="#/pruefung/pw/netz"]'); warte(pg, "location.hash === '#/pruefung/pw/netz' || /phase-pw\\/netz$/.test(location.hash)")   # 16.12.2026 (1.0a): Vorgang ohne Auftrag öffnet im Rahmen #/auftrag/-/phase-…; L.gut("aus dem Plan in einen Schritt der Wartung gewechselt")
             speichere(pg, "auftrag", "auT", {"anlage": "a1", "anlagen": ["a1"], "nummer": "A-77", "titel": "Testauftrag", "status": "offen"})
             pg.goto(U.host + "/#/plan/" + PL + "?zurueck=" + "%23%2Fauftrag%2FauT%2Fplaene"); pg.wait_for_selector("#pl-svg")
             L.pruefe(pg.locator("#au-reiter a.aktiv").get_attribute("data-reiter") == "plaene" and "A-77" in pg.inner_text("#haupt h1") and pg.locator("#haupt [data-zurueck]").get_attribute("href") == "#/auftrag/auT/plaene", "Plan aus dem Auftrag: Kopf und Reiter des Auftrags bleiben, „← Zurück“ führt zu seinen Plänen")

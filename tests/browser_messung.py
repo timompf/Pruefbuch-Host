@@ -61,10 +61,12 @@ try:
         # Abschluss: Mangel für Punkt 2
         n0 = len(liste(pg, "mangel"))
         pg.goto(U.host + "/#/ibn/%s/abschluss" % pid); pg.wait_for_selector("#ibab"); pg.select_option("#ia-ergebnis", index=1)
-        pg.click('[data-a="ibAbschliessen"]'); pg.wait_for_selector("dialog[open]"); ok(pg); warte(pg, "document.querySelector('iframe.protokoll')")
+        pg.click('[data-a="ibAbschliessen"]'); pg.wait_for_selector("dialog[open]"); ok(pg); warte(pg, "document.querySelector('iframe.protokoll, #ib-protokoll')")
         M = [m for m in liste(pg, "mangel")][n0:]
         L.pruefe(any("Messpunkt 2" in m["text"] for m in M) and not any("Messpunkt 3" in m["text"] for m in M), "Mangel nur für den nicht bestandenen, nicht überschriebenen Punkt", [m["text"] for m in M])
-        L.pruefe("Schallmessung" in (hol(pg, pid).get("protokoll") or "") and "STIPA" in (hol(pg, pid).get("protokoll") or ""), "Protokoll enthält Schall- und STIPA-Messung")
+        # 16.12.2026 (2.6, E1): das Protokoll ist das Dokument „Inbetriebnahmeprotokoll“
+        did = pg.evaluate("async pid => (await import('./js/ibn.js')).ibnProtokollAnlegen(pid)", pid); prot = str(hol(pg, did).get("bloecke"))
+        L.pruefe("Schall" in prot and "STIPA" in prot, "Protokoll enthält Schall- und STIPA-Messung", prot[:400])
         L.pruefe(not pg.fehler, "keine Seitenfehler", pg.fehler)
         b.close()
 finally:

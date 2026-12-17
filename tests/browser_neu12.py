@@ -4,6 +4,7 @@ Primärleitungen und Melderalter schnell, Matrixfilter, Akku-Referenzwerte, Aufb
 Aufruf: python tests/browser_neu12.py http://localhost:8094   (Server mit leerem Datenordner)"""
 import sys, time, os, json, urllib.request
 from playwright.sync_api import sync_playwright, expect
+from vorgang_hilfe import unterschrift_spaeter   # 16.12.2026 (2.8)
 
 URL = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8094"
 BSP = os.path.join(os.path.dirname(os.path.abspath(__file__)), "beispieldaten")
@@ -143,7 +144,7 @@ with sync_playwright() as p:
     expect(pg.locator(".vergleich b.rot", has_text="weicht um 50 %")).to_be_visible()
     abschluss_oeffnen(pg)
     pg.locator("#ab-zustand").select_option("Eingeschränkt funktionsfähig"); time.sleep(0.3)
-    pg.click("text=Prüfung abschließen"); ok(pg)
+    pg.click("text=Prüfung abschließen"); ok(pg); unterschrift_spaeter(pg)
     fr = pg.frame_locator("iframe.protokoll")
     expect(fr.locator("text=Klappe Treppe: Defekt").first).to_be_visible()
     expect(fr.locator("text=Funktionale Kette vollständig geprüft")).to_be_visible()

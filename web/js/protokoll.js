@@ -56,12 +56,17 @@ function kopfBlock(titel, a, p, extra = []) {
 const sigs = (U = {}, rollen) => `<div class="sigs">${rollen.map(([r, t]) => `<div>${U[r] ? `${sigHtml(U[r])}` : '<div class="leer"></div>'}<div class="linie">${esc(t)}${U[r] ? ': ' + esc(U[r].name) + ' · ' + esc(U[r].ts) : ''}</div></div>`).join('')}</div>`;
 
 // ---------------------------------------------------------------- Wartung / Inspektion
-export function pruefungHtml(p) {
+export function pruefungHtml(p) { const a = hol(p.anlage) || {}; return p.importiert ? altHtml(p, a) : pruefungTeile(p).html; }
+export const pruefungTitel = p => ({ Inspektion: 'Inspektionsprotokoll', Wartung: 'Wartungsprotokoll', 'Inspektion/Wartung': 'Inspektions- und Wartungsprotokoll' }[p.art] || p.art);
+/** Lastenheft 16.12.2026 (2.8): Teile des Prüfprotokolls für das Dokument „Prüf- und Wartungsprotokoll“ –
+ *  { titel, angaben: [[Name, Wert]] (Kopf), inhalt (HTML ohne Kopf und Unterschriften), html (ganze Seite wie bisher) } */
+export function pruefungTeile(p) {
   const a = hol(p.anlage) || {};
-  if (p.importiert) return altHtml(p, a);
-  const titel = { Inspektion: 'Inspektionsprotokoll', Wartung: 'Wartungsprotokoll', 'Inspektion/Wartung': 'Inspektions- und Wartungsprotokoll' }[p.art] || p.art;
+  const titel = pruefungTitel(p);
   const tech = (p.techniker || []).join(', ');
-  let h = kopfBlock(titel, a, p, [['Quartal / Jahr', p.quartal ? `Q${p.quartal} / ${p.jahr}` : ''], ['Wartungstag(e)', (p.tage || []).map(de).join(', ')], ['Techniker', tech], ['Stand', p.status === 'abgeschlossen' ? 'abgeschlossen ' + de(p.abgeschlossen) : 'Entwurf (nicht abgeschlossen)']]);
+  const angaben = [['Quartal / Jahr', p.quartal ? `Q${p.quartal} / ${p.jahr}` : ''], ['Wartungstag(e)', (p.tage || []).map(de).join(', ')], ['Techniker', tech], ['Stand', p.status === 'abgeschlossen' ? 'abgeschlossen ' + de(p.abgeschlossen) : 'Entwurf (nicht abgeschlossen)']];
+  const kopfH = kopfBlock(titel, a, p, angaben);
+  let h = p.storno ? `<div class="storno">STORNIERT am ${de(p.storno.datum)} von ${esc(p.storno.von)}: ${esc(p.storno.grund)}</div>` : '';
   const k = p.kopf || {};
   if (k.gruppen || k.zaehler) h += `<h2>Kopfdaten</h2><div class="grid"><div><b>Abgeschaltete Gruppen zu Beginn:</b> ${esc(k.gruppen || '–')}</div><div><b>Alarmzähler:</b> ${esc(k.zaehler || '–')}</div></div>`;
   const zu = p.zusatz || {}, zf = n => (F.typInfo(a.typ).felder.find(f => f.id === n) || {}).name || n;
@@ -111,8 +116,8 @@ export function pruefungHtml(p) {
   const pl = p.plaus || [];
   if (pl.length) h += `<h2>Hinweise der Plausibilitätsprüfung</h2>${pl.map(x => `<p class="${x.ok ? '' : 'rot'}">${esc(x.text)} <span class="mut">(${esc(x.quelle || '')})</span><br><span class="mut">${esc(x.ok ? plausText(x) : 'Nicht als zulässige Abweichung bestätigt.')}</span></p>`).join('')}`;
   h += `<h2>Abschluss</h2><div class="grid"><div><b>Veränderte Umgebung:</b> ${esc(tx.umgebung || '–')}</div><div><b>Veränderte Überwachung:</b> ${esc(tx.ueberwachung || '–')}</div><div><b>Veränderte Nutzung:</b> ${esc(tx.nutzung || '–')}</div><div><b>Anlagenzustand:</b> <span class="${p.zustand && p.zustand !== F.KAT.zustandGut ? 'rot' : ''}">${esc(p.zustand || '–')}</span></div></div>${tx.notiz ? `<p><b>Bemerkungen:</b> ${esc(tx.notiz)}</p>` : ''}${zeigeZusatz('abschluss')}`;
-  h += sigs(p.unterschriften, [['techniker', 'Techniker'], ['betreiber', 'Betreiber']]);
-  return seite(`${titel} ${a.bez || ''} ${de(p.datum)}`, h);
+  const inhalt = h, html = seite(`${titel} ${a.bez || ''} ${de(p.datum)}`, kopfH + h.replace(/^<div class="storno">[\s\S]*?<\/div>/, '') + sigs(p.unterschriften, [['techniker', 'Techniker'], ['betreiber', 'Betreiber']]));
+  return { titel, angaben: angaben.filter(x => x[1]), inhalt, html };
 }
 function altHtml(p, a) {
   const x = p.alt || {}, tx = x.texte || {}, k = x.kopf || {};

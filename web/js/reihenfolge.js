@@ -62,3 +62,23 @@ export function verschiebungAnwenden(abgehakt, versatz) {
 export const abweichend = r => r.zeilen.filter(z => z.abgehakt && z.s !== 'gleich').map(z => z.abgehakt);
 export const S_TEXT = { gleich: 'gleich', vertauscht: 'vertauscht', verrutscht: 'verrutscht', bruch: 'bricht ab (unsicher)', fehlt: 'fehlt im Speicher', extra: 'nur im Speicher' };
 export const MUSTER_TEXT = { gleich: 'Reihenfolge stimmt', lokal: 'lokal vertauscht, danach wieder richtig', verschoben: 'verrutscht', bruch: 'bricht ab – Rest unsicher' };
+
+// ---------------------------------------------------------------- Lastenheft 16.12.2026 (2.1, C1): Reihenfolge je Melder, auch ohne Ereignisspeicher
+/** klickfolge = [{mg, nr}] in der Reihenfolge der Prüfung; ereignisse = [{mg, nr, ts}] (je Melder zählt die erste Auslösung);
+ *  bestaetigt = { 'mg/nr': { ts, von, quelle } } aus den Feldern rb_<mg>_<nr>.
+ *  → [{ mg, nr, klick, ereignis|null, stand: 'bestaetigt'|'abweichend'|'offen', quelle: 'hand'|'ereignis'|'' }]. Nie ein Mangel. */
+export function reihenfolgeAbgleich(klickfolge, ereignisse, bestaetigt = {}) {
+  const rang = new Map(ersteAusloesungen(ereignisse).map((e, i) => [e.key, i + 1]));
+  return (klickfolge || []).filter(x => x && x.mg >= 1 && x.nr >= 1).map((x, i) => {
+    const key = `${+x.mg}/${+x.nr}`, klick = i + 1, ereignis = rang.get(key) ?? null, hand = bestaetigt?.[key];
+    const stand = hand ? 'bestaetigt' : ereignis === null ? 'offen' : ereignis === klick ? 'bestaetigt' : 'abweichend';
+    return { mg: +x.mg, nr: +x.nr, klick, ereignis, stand, quelle: hand ? (hand.quelle || 'hand') : stand === 'offen' ? '' : 'ereignis' };
+  });
+}
+/** Zusammenfassung für die Prüfung */
+export const reihenfolgeZahlen = Z => (Z || []).reduce((z, x) => (z[x.stand]++, z), { bestaetigt: 0, abweichend: 0, offen: 0 });
+/** Klickfolge aus den Melderergebnissen { 'mg/nr': { e, pos, ts } } (nur gesetzte), nach pos und Zeit */
+export const klickfolge = E => Object.entries(E || {}).filter(([, e]) => e && e.e).sort(([, a], [, b]) => (+a.pos || 0) - (+b.pos || 0) || String(a.ts || '').localeCompare(String(b.ts || '')))
+  .map(([k]) => { const [mg, nr] = k.split('/').map(Number); return { mg, nr }; });
+/** Bestätigungen aus den Feldern rb_<mg>_<nr> einer Prüfung → { 'mg/nr': {…} } */
+export const bestaetigungen = p => Object.fromEntries(Object.entries(p || {}).filter(([k, v]) => /^rb_\d+_\d+$/.test(k) && v && !v.weg).map(([k, v]) => [k.slice(3).replace('_', '/'), v]));

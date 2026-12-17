@@ -75,7 +75,7 @@ try:
             # Abschluss: genau eine Sirenen-Gruppe in a.steuer, Text von Hand unverändert, tnk gefüllt
             ibn_zu(pg, "abschluss"); pg.wait_for_selector("#ibab"); pg.select_option("#ia-ergebnis", index=1)
             pg.click('[data-a="ibAbschliessen"]'); pg.wait_for_selector("dialog[open]"); ok(pg)
-            warte(pg, "document.querySelector('iframe.protokoll')", 10000)
+            warte(pg, "document.querySelector('iframe.protokoll, #ib-protokoll')", 10000)   # 16.12.2026 (2.6)
             st = hol(pg, "a1").get("steuer", [])
             s = [x for x in st if "sir" in x.get("gruppe", "").lower()]
             L.pruefe(len(s) == 1, "nach Abschluss genau eine Sirenen-Gruppe in a.steuer", st)
@@ -128,7 +128,7 @@ try:
             pg.click('[data-a="ibAbschliessen"]'); pg.wait_for_selector("dialog[open]")
             t = pg.inner_text("dialog[open]")
             L.pruefe("Sirenen OG <i>" in t and "entfällt" in t and pg.locator("dialog[open] i").count() == 0, "Abschluss nennt die gelöschte Steuergruppe (maskiert), Ergänzung entfällt", t)
-            ok(pg); warte(pg, "document.querySelector('iframe.protokoll')", 10000)
+            ok(pg); warte(pg, "document.querySelector('iframe.protokoll, #ib-protokoll')", 10000)
             st = hol(pg, "a3").get("steuer", [])
             L.pruefe(len([x for x in st if "sir" in x.get("gruppe", "").lower()]) == 0 and any(x.get("id") == "st_zen" for x in st), "gelöschte Gruppe kommt nicht wieder", st)
         if teil("anlage"):
