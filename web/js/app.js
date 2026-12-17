@@ -75,18 +75,18 @@ function klick(e) {
   zeileOeffnen(e);
 }
 /** Lastenheft 16.12.2026 (1.3, Zeilenklick): Klick in eine Zeile öffnet sie wie ihr Knopf „Bearbeiten“ – außer auf eigenen Bedienelementen der Zeile.
- *  Zeilen: [data-zeile="<aktion>"] (Aktion mit den data-* der Zeile) oder Tabellenzeilen mit genau einem Bearbeiten-Knopf (data-zeilenziel bzw. data-a „…Bearb“). */
+ *  Zeilen: [data-zeilenklick="<aktion>"] (Aktion mit den data-* der Zeile; data-zeile ist in der Importansicht schon die Zeilennummer) oder Tabellenzeilen mit genau einem Bearbeiten-Knopf (data-zeilenziel bzw. data-a „…Bearb“). */
 const zeilenZiel = tr => { const k = [...tr.querySelectorAll('button[data-zeilenziel], button[data-a$="Bearb"]')].filter(b => !b.disabled); return k.length === 1 ? k[0] : null; };
 function zeileOeffnen(e) {
-  const z = e.target.closest?.('[data-zeile], #haupt table.liste > tbody > tr'); if (!z || e.target.closest('dialog') && !z.closest('dialog')) return false;
+  const z = e.target.closest?.('[data-zeilenklick], #haupt table.liste > tbody > tr'); if (!z || e.target.closest('dialog') && !z.closest('dialog')) return false;
   const pfad = []; let hatA = false; for (let x = e.target; x && x !== z; x = x.parentElement) { pfad.push(x.tagName); if (x.dataset?.a || x.dataset?.c) hatA = true; }
   if (!zeilenKlickErlaubt(pfad, hatA) || getSelection?.()?.toString()) return false;   // markierter Text: kein Öffnen
-  if (z.dataset.zeile && A[z.dataset.zeile]) { A[z.dataset.zeile](z, e); return true; }
+  if (z.dataset.zeilenklick && A[z.dataset.zeilenklick]) { A[z.dataset.zeilenklick](z, e); return true; }
   const b = zeilenZiel(z); if (!b) return false; b.click(); return true;
 }
 /** Zeilen, die sich öffnen lassen, sind per Tab erreichbar (Enter öffnet) und zeigen die Hand */
-function zeilenMarkieren(el) { for (const tr of el.querySelectorAll('table.liste > tbody > tr')) if (!tr.hasAttribute('tabindex') && zeilenZiel(tr)) { tr.tabIndex = 0; tr.classList.add('zeilenklick'); } for (const z of el.querySelectorAll('[data-zeile]:not([tabindex])')) z.tabIndex = 0; }
-document.addEventListener('keydown', e => { if (e.key !== 'Enter' || e.ctrlKey || e.altKey || e.metaKey) return; const z = e.target; if (z?.matches?.('[data-zeile], tr.zeilenklick') && zeileOeffnen({ target: z, preventDefault() {} })) e.preventDefault(); });
+function zeilenMarkieren(el) { for (const tr of el.querySelectorAll('table.liste > tbody > tr')) if (!tr.hasAttribute('tabindex') && zeilenZiel(tr)) { tr.tabIndex = 0; tr.classList.add('zeilenklick'); } for (const z of el.querySelectorAll('[data-zeilenklick]:not([tabindex])')) z.tabIndex = 0; }
+document.addEventListener('keydown', e => { if (e.key !== 'Enter' || e.ctrlKey || e.altKey || e.metaKey) return; const z = e.target; if (z?.matches?.('[data-zeilenklick], tr.zeilenklick') && zeileOeffnen({ target: z, preventDefault() {} })) e.preventDefault(); });
 async function appStarten() {
   rahmen();
   zeigen();
