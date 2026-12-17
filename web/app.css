@@ -1041,3 +1041,9 @@ tr.zeilenklick,[data-zeilenklick]{cursor:pointer}tr.zeilenklick:focus-visible,[d
 .sm-steuer{max-height:14em;overflow:auto;display:flex;flex-direction:column}
 .sm-feld{display:inline-flex;align-items:center;gap:2px;margin:2px 6px 2px 0}.sm-feld .kurz{width:5.5em}
 input.unbekannt{outline:2px dashed #c77700}
+/* Lastenheft 16.12.2026 (3.1 B1): Steuergruppen als Karten */
+.sg-karten{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+@media (max-width:1100px){.sg-karten{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:700px){.sg-karten{grid-template-columns:minmax(0,1fr)}}
+.sg-karte{display:flex;flex-direction:column;gap:4px;margin:0}.sg-karte .sg-kopf[role=button]{cursor:pointer}
+.sg-karte .sg-fuss{margin-top:auto;padding-top:6px;border-top:1px solid var(--linie)}

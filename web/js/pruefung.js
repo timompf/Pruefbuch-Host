@@ -395,18 +395,34 @@ function netz(c, p, a) {
 }
 
 // ---------------------------------------------------------------- 6. Steuergruppen
+// Lastenheft 16.12.2026 (3.2 B2): je Gruppe eine Zeile – Name · Anzahl · Ergebnis (Combobox, gilt für alle Einheiten) · ⌄ klappt Einheiten und Bemerkung auf;
+// oben „Alle offenen Gruppen i. O.“, die funktionale Kette am Listenende
+const SG_AUF = new Set();
 function steuer(c, p, a) {
   const L = a.steuer || [], W = F.listen().punkt, opt = v => `<option value="">– offen –</option>${W.map(w => `<option ${v === w ? 'selected' : ''}>${esc(w)}</option>`).join('')}`;
-  c.innerHTML = `<h2>Steuergruppen</h2><p class="mut klein">„Defekt“, „Eingeschränkt funktionsfähig“ oder „Austausch erforderlich“ legt beim Abschließen einen Mangel an. Bei mehreren Einheiten gilt das schlechteste Ergebnis. Die funktionale Kette (vom Melder bis zur gesteuerten Einrichtung) ist mindestens alle 3 Jahre je Brandszenario vollständig zu prüfen.</p>
-    <div class="punkte">${L.map(s => { const e = p.steuer?.[s.id] || {}, E = F.steuerEinheiten(s), ges = F.steuerGesamt(s, e), kz = F.ketteZuletzt(a.id, s.id, p.id);
-      return `<div class="punkt ${F.KAT.mangelstatus.includes(ges) ? 'mangel' : ges ? 'ok' : ''}"><div class="pname">${esc(s.gruppe)} <small class="mut">${esc([s.art, s.anz ? s.anz + '×' : '', s.durch].filter(Boolean).join(' · '))}</small></div>
-      ${E.length < 2 ? `<select data-c="prSteuer" data-id="${s.id}" aria-label="Ergebnis ${esc(s.gruppe)}">${opt(e.e)}</select>` : `<b>${esc(ges || 'offen')}</b>`}
-      <input class="pbem" placeholder="Bemerkung" value="${esc(e.bem || '')}" data-c="prSteuerBem" data-id="${s.id}">
-      ${E.length > 1 ? `<table class="liste eng einheiten"><tbody>${E.map(x => `<tr><td>${x.n}</td><td>${esc(x.ort || '')}</td><td><select data-c="prSteuerE" data-id="${s.id}" data-n="${x.n}" aria-label="Einheit ${x.n}">${opt(e.einheiten?.[x.n])}</select></td></tr>`).join('')}</tbody></table>
+  const cb = (s, wert) => combobox('sg_' + s.id, W, wert || '', { id: 'sg-erg-' + s.id, platz: '– offen –' }).replace('<input ', `<input data-c="prSgErg" data-id="${esc(s.id)}" aria-label="Ergebnis ${esc(s.gruppe)}" `);
+  c.innerHTML = `<h2>Steuergruppen</h2><p class="mut klein">„Defekt“, „Eingeschränkt funktionsfähig“ oder „Austausch erforderlich“ legt beim Abschließen einen Mangel an. Bei mehreren Einheiten gilt das schlechteste Ergebnis.</p>
+    ${L.length ? '<div class="knopfreihe"><button class="b" data-a="prSteuerOk">Alle offenen Gruppen i. O.</button></div>' : '<p class="leer">Keine Steuergruppen erfasst.</p>'}
+    <div class="punkte" id="sg-pruefung">${L.map(s => { const e = p.steuer?.[s.id] || {}, E = F.steuerEinheiten(s), ges = F.steuerGesamt(s, e), auf = SG_AUF.has(s.id);
+      return `<div class="punkt sg-zeile ${F.KAT.mangelstatus.includes(ges) ? 'mangel' : ges ? 'ok' : ''}" data-id="${esc(s.id)}"><div class="pname">${esc(s.gruppe)} <small class="mut">${esc([s.art, `${E.length || 1}×`].filter(Boolean).join(' · '))}</small></div>
+      ${cb(s, ges)}<button type="button" class="b mini ohnerand" data-a="prSgAuf" data-id="${esc(s.id)}" aria-expanded="${auf}" aria-label="Einheiten und Bemerkung ${auf ? 'zuklappen' : 'aufklappen'}">${auf ? '⌃' : '⌄'}</button>
+      ${auf ? `<div class="sg-mehr">${E.length > 1 ? `<table class="liste eng einheiten" data-id="${esc(s.id)}"><tbody>${E.map(x => `<tr><td>${x.n}</td><td>${esc(x.ort || '')}</td><td><select data-c="prSteuerE" data-id="${s.id}" data-n="${x.n}" aria-label="Einheit ${x.n}">${opt(e.einheiten?.[x.n])}</select></td></tr>`).join('')}</tbody></table>
         <button class="b mini" data-a="prSteuerEOk" data-id="${s.id}">Offene Einheiten: Geprüft</button>` : ''}
-      <label class="check"><input type="checkbox" data-c="prSteuerKette" data-id="${s.id}" ${e.kette ? 'checked' : ''}> Funktionale Kette vollständig geprüft <small class="${!kz || kz < `${+heute().slice(0, 4) - 3}${heute().slice(4)}` ? 'rot' : 'mut'}">(zuletzt: ${kz ? de(kz) : 'nicht erfasst'})</small></label></div>`; }).join('')}</div>
-    ${L.length ? `<button class="b klein" data-a="prSteuerOk">Alle offenen: Geprüft</button>` : '<p class="leer">Keine Steuergruppen erfasst.</p>'}`;
+        <input class="pbem" placeholder="Bemerkung" value="${esc(e.bem || '')}" data-c="prSteuerBem" data-id="${s.id}"></div>` : e.bem ? `<small class="mut">${esc(e.bem)}</small>` : ''}</div>`; }).join('')}</div>
+    ${L.length ? `<div class="karte" id="sg-kette"><h3>Funktionale Kette</h3><p class="mut klein">Vom Melder bis zur gesteuerten Einrichtung, mindestens alle 3 Jahre je Brandszenario vollständig zu prüfen.</p>
+      ${L.map(s => { const e = p.steuer?.[s.id] || {}, kz = F.ketteZuletzt(a.id, s.id, p.id); return `<label class="check"><input type="checkbox" data-c="prSteuerKette" data-id="${s.id}" ${e.kette ? 'checked' : ''}> ${esc(s.gruppe)} vollständig geprüft <small class="${!kz || kz < `${+heute().slice(0, 4) - 3}${heute().slice(4)}` ? 'rot' : 'mut'}">(zuletzt: ${kz ? de(kz) : 'nicht erfasst'})</small></label>`; }).join('<br>')}</div>` : ''}`;
 }
+A.prSgAuf = el => { const id = el.dataset.id; SG_AUF.has(id) ? SG_AUF.delete(id) : SG_AUF.add(id); UI.neuZeichnen(); };
+/** Ergebnis der Gruppe (Combobox): gilt für alle Einheiten; nur Werte der Ergebnisliste (Groß-/Kleinschreibung egal) */
+A.prSgErg = el => {
+  const W = F.listen().punkt, v = el.value.trim(), w = v ? W.find(x => x.toLowerCase() === v.toLowerCase()) : '';
+  if (v && !w) { toast(`„${v}“ ist kein Prüfergebnis. Bitte einen Vorschlag wählen.`, 'fehler'); UI.neuZeichnen(); return; }
+  const p = hol(PID), s = (hol(p.anlage).steuer || []).find(x => x.id === el.dataset.id); if (!s) return;
+  const E = F.steuerEinheiten(s);
+  steuerSetzen(s.id, x => E.length > 1 ? { ...x, einheiten: Object.fromEntries(E.map(u => [u.n, w || ''])) } : { ...x, e: w || '' });
+  if (istFse(s) && w === 'Geprüft') fseKoppeln(PID, true);
+  UI.neuZeichnen();
+};
 // Bauliche Änderungen je Bereich (Service Assistant v84): unverändert, angepasst, Mangel, zu prüfen durch den Kunden
 export const BAU = { u: 'unverändert', a: 'angepasst (Melder/Planung angepasst)', m: 'Mangel (Überwachung nicht mehr gegeben)', k: 'zu prüfen durch den Kunden' };
 function bau(c, p, a) {
