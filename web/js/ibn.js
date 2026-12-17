@@ -19,6 +19,7 @@ import * as MX from './meldermatrix.js';
 import * as NO from './notizen.js';
 import * as CL from './checklisten.js';
 import * as DST from './dokstand.js';
+import { zuordnungenVon } from './steuermatrixui.js';
 import * as KA from './katalogauto.js';
 import { kontrollBlock, klNurSetzen } from './kontrollliste.js';
 import { ibnAnlageAnsicht, listeEntwurf, entwurfGruppen, listenUebernahme, ergaenzungVerwaist } from './ibnanlage.js';
@@ -260,7 +261,7 @@ function dokKontext(p0, m) {
   const punkte = e => CL.fuerDokument(F.ckStand(e));
   const eu = ph('unterweisung'), eue = ph('uebergabe'), bem = e => NO.protokollText(NO.notizenAusPruefung(e));
   const ud = eu && liste('dokument', d => d.anlage === a.id && d.art === 'unterweisung' && d.fertig).sort((x, y) => (+y.rev || 0) - (+x.rev || 0))[0];
-  return { ...(p.ckab ? { checkliste: { tab: F.ckTabText(p), gruppen: CL.fuerDokument(F.ckStand(p)) } } : {}), entwurf: ENT.entwurfMitBestand(p, a.gruppen), kopf: m.kopfVon(a, au), unterwiesen: unterw, messpunkte: MU.messpunkte(p.id), katalog: katalog(a), typName: F.typInfo(a.typ).name, schallpunkte: schallErgebnisse(p, a), offeneMelder: OFFENE_MELDER(p, a),
+  return { ...(p.ckab ? { checkliste: { tab: F.ckTabText(p), gruppen: CL.fuerDokument(F.ckStand(p)) } } : {}), entwurf: ENT.entwurfMitBestand(p, a.gruppen), kopf: m.kopfVon(a, au), unterwiesen: unterw, messpunkte: MU.messpunkte(p.id), katalog: katalog(a), typName: F.typInfo(a.typ).name, schallpunkte: schallErgebnisse(p, a), offeneMelder: OFFENE_MELDER(p, a), zuordnungen: zuordnungenVon(a, p),
     ...(eu ? { unterweisung: { datum: eu.datum, dauer: eu.dauer, unterweisender: eu.unterweisender || eu.techniker, qualifikation: eu.qualifikation, personen: eu.personen || [], punkte: punkte(eu), bemerkungen: bem(eu) } } : {}),
     ...(eue ? { uebergabePhase: { datum: eue.datum, uebergebender: eue.uebergebender || eue.techniker, uebernehmender: eue.uebernehmender, punkte: punkte(eue) } } : {}),
     ...(ud ? { unterweisungDok: { datum: ud.fertig, rev: ud.rev } } : {}),

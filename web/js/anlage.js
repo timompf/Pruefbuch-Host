@@ -9,7 +9,8 @@ import * as MP from './melderpruefung.js';
 import * as MX from './meldermatrix.js';
 import { gruppenWahlHtml, gruppenWahlLesen } from './gruppenwahl.js';
 import { melderImportDialog, ereignisImportDialog } from './importe.js';
-import { matrixDrucken } from './protokoll.js';
+import * as SMU from './steuermatrixui.js';
+import * as SMX from './steuermatrix.js';
 import { plausOffen, plausAnlage, plausNetz, plausHtml } from './plaus.js';
 import { revMarke, inRev } from './revision.js';
 import { steuerAusGeraet, istUeGeraet } from './geraete.js';
@@ -413,20 +414,31 @@ A.ueBearb = el => listenDialog('uegeraete', 'Übertragungsgerät', UEFELD(), +el
 A.ueWachSpeichern = () => { const a = hol(AID); speichere('anlage', AID, { seiten: { ...(a.seiten || {}), ...lesen($('#uewach')) } }); toast('Gespeichert.'); };
 
 // --- Steuergruppen
-export const SFELD = [['gruppe', 'Steuergruppe', 'text', { pflicht: true }], ['art', 'Steuerungsart', 'auswahl', { werte: ['Feuerwehraufzug', 'Aufzug', 'Brandschutzklappe', 'Lüftung', 'RWA', 'Feststellanlage', 'Löschanlage', 'Sirene/Akustik', 'Blitzleuchte', 'Fluchttür', 'Gaszufuhr', 'SAA/ELA', 'Sonstiges'] }],
+export const SFELD = [['gruppe', 'Steuergruppe', 'text', { pflicht: true }], ['art', 'Steuerungsart', 'auswahl', { werte: ['Feuerwehraufzug', 'Aufzug', 'Brandschutzklappe', 'Lüftung', 'RWA', 'Feststellanlage', 'Löschanlage', 'Sirene/Akustik', 'Blitzleuchte', 'Fluchttür', 'Gaszufuhr', 'SAA/ELA', 'ÜE-Meldung', 'Sonstiges'] }],
   ['anz', 'Anzahl', 'zahl'], ['durch', 'Auslösung durch', 'text'], ['anschluss', 'Anschluss', 'text'], ['kontakt', 'Kontaktart', 'wahl', { werte: ['Öffner', 'Schließer'] }], ['bem', 'Bemerkungen', 'text'],
   ['orte', 'Ortstexte der Einheiten (eine Zeile je Einheit, z. B. „Klappe 1 – Flur EG“)', 'textlang', { zeilen: 3, breit: true }]];
 function steuer(z, a) {
-  const L = a.steuer || [], ed = technikEd(a);
-  z.innerHTML = `${ed ? SK.sgKarte(sgZiel(a), a, { arten: SFELD.find(f => f[0] === 'art')[3].werte }) : (SK.sgLeer(a.sgv) ? '' : `<p class="mut klein" id="sg-nur-lesen">${esc('Offener Steuergruppen-Vorschlag aus dem Import – Übernehmen nur mit Schreibrecht')}</p>`)}<div class="titelzeile"><h2>Steuergruppen</h2>${ed ? '<button class="b primaer" data-a="steuerNeu">＋ Steuergruppe</button>' : ''}</div>
-    <table class="liste"><thead><tr>${SFELD.map(f => `<th>${f[0] === 'orte' ? 'Einheiten / Orte' : f[1]}</th>`).join('')}<th>Funktionale Kette</th><th></th></tr></thead><tbody>
-    ${L.map((s, i) => `<tr>${SFELD.map(f => `<td>${f[0] === 'orte' ? `<small>${F.steuerEinheiten(s).filter(x => x.ort).map(x => `${x.n}: ${esc(x.ort)}`).join('<br>')}</small>` : esc(s[f[0]] || '')}</td>`).join('')}<td>${(() => { const d = F.ketteZuletzt(a.id, s.id); const alt = !d || d < `${+heute().slice(0, 4) - 3}${heute().slice(4)}`; return `<small class="${alt ? 'rot' : 'mut'}">${d ? 'zuletzt ' + de(d) : 'noch nicht erfasst'}${alt ? ' (fällig, alle 3 Jahre)' : ''}</small>`; })()}</td><td>${ed ? `<button class="b mini" data-a="steuerBearb" data-i="${i}">Bearbeiten</button>` : ''}</td></tr>`).join('')}</tbody></table>
+  const L = a.steuer || [], ed = technikEd(a), Z = SMX.zuordnungenAus(a), ZA = Z.length ? Z : SMX.ausAlterMatrix(a.matrix || {}, L);
+  // Lastenheft 16.12.2026 (3.1 B1): je Steuergruppe eine Karte im Raster – Kopf, „ausgelöst durch“ aus der Steuermatrix, Anschluss/Kontakt, Orte eingeklappt
+  const karte = (s, i) => { const E = F.steuerEinheiten(s).filter(x => x.ort), kf = SMX.kurzfassung(s.id, ZA), d = F.ketteZuletzt(a.id, s.id), alt = !d || d < `${+heute().slice(0, 4) - 3}${heute().slice(4)}`;
+    return `<div class="karte sg-karte" data-id="${esc(s.id)}"><div class="sg-kopf"${ed ? ` data-a="steuerBearb" data-i="${i}" role="button" tabindex="0" title="Bearbeiten"` : ''}><b>${esc(s.gruppe || '')}</b> <small class="mut">${esc([s.art, `${s.anz || 1}×`].filter(Boolean).join(' · '))}</small></div>
+      <div class="sg-durch">ausgelöst durch ${kf ? esc(kf) : s.durch ? esc(s.durch) : '<span class="mut">–</span>'}</div>
+      ${s.anschluss || s.kontakt ? `<div class="mut klein">${esc([s.anschluss, s.kontakt].filter(Boolean).join(' · '))}</div>` : ''}${s.bem ? `<div class="klein">${esc(s.bem)}</div>` : ''}
+      ${E.length ? `<details class="sg-orte"><summary class="klein">Orte (${E.length})</summary><ul class="schlicht klein">${E.map(x => `<li>${x.n}: ${esc(x.ort)}</li>`).join('')}</ul></details>` : ''}
+      <div class="klein ${alt ? 'rot' : 'mut'}">Funktionale Kette: ${d ? 'zuletzt ' + de(d) : 'noch nicht erfasst'}${alt ? ' (fällig, alle 3 Jahre)' : ''}</div>
+      <div class="sg-fuss knopfreihe">${ed ? `<button class="b mini" data-a="steuerBearb" data-i="${i}">Bearbeiten</button>` : ''}<a class="b mini" data-a="sgMatrix" href="#/anlage/${esc(a.id)}/technik/steuermatrix">Steuermatrix</a>${ed ? `<button class="b mini gefahr" data-a="steuerWeg" data-i="${i}">Löschen</button>` : ''}</div></div>`; };
+  z.innerHTML = `${ed ? SK.sgKarte(sgZiel(a), a, { arten: SFELD.find(f => f[0] === 'art')[3].werte }) : (SK.sgLeer(a.sgv) ? '' : `<p class="mut klein" id="sg-nur-lesen">${esc('Offener Steuergruppen-Vorschlag aus dem Import – Übernehmen nur mit Schreibrecht')}</p>`)}<div class="titelzeile"><h2>Steuergruppen</h2>${ed ? `<div class="knopfreihe">${L.filter(x => x.art === 'ÜE-Meldung').length > 1 ? '<button class="b" data-a="ueZusammenAnlage">ÜE-Meldungen zusammenführen</button>' : ''}<button class="b primaer" data-a="steuerNeu">＋ Steuergruppe</button></div>` : ''}</div>
+    <div class="sg-karten" id="sg-karten">${L.map(karte).join('')}</div>
     ${L.length ? '' : '<p class="leer">Keine Steuergruppen.</p>'}<p class="mut klein">Steuerungen mit dem Ergebnis „Defekt“, „Eingeschränkt“ oder „Austausch“ werden in der Wartung automatisch als Mangel angelegt.</p>`;
 }
+A.sgMatrix = el => { location.hash = el.getAttribute('href'); };
+A.steuerWeg = async el => { const a = hol(AID), L = [...(a.steuer || [])], s = L[+el.dataset.i]; if (!s || !technikEd(a)) return;
+  if (!await frage('Steuergruppe löschen', `„${s.gruppe}“ löschen? Zuordnungen der Steuermatrix verlieren diese Steuerung.`, 'Löschen')) return;
+  L.splice(+el.dataset.i, 1); speichere('anlage', AID, { steuer: L }); UI.neuZeichnen(); };
 // P2.4 (Spec P2): Steuergruppen-Vorschlag aus dem Melder-Import (a.sgv) – dieselbe Karte wie in der IBN (sgkarte.js). Die Anlage ist hier nicht gesperrt:
 // „Übernehmen“ schreibt a.steuer direkt (nur mit Schreibrecht) – ergänzte Gruppen nach Id (zuordnenAnwenden), neue mit steuerId angehängt, nicht genannte unverändert;
 // „ignorieren“ merkt die Teilnehmer in a.sgi. listenBasis (Zusammenführung je Id) setzt speicher.js.
-const sgZiel = a => ({ art: 'anlage', id: a.id || AID, vorhandene: x => x.steuer || [], uebernehmen: sgUebernehmen });
+const sgZiel = a => ({ art: 'anlage', id: a.id || AID, vorhandene: x => x.steuer || [], uebernehmen: sgUebernehmen, ueGeraete: x => (x.geraeteliste || []).filter(istUeGeraet) });
 function sgUebernehmen(a) {
   if (!technikEd(a)) { toast(F.darf(1) ? 'Steuergruppen ändert man über einen Vorgang (✎ Ändern).' : 'Keine Berechtigung, Steuergruppen zu ändern.', 'fehler'); return; }
   const v = a.sgv; if (!v?.gruppen?.length) return;
@@ -460,13 +472,37 @@ async function listenDialog(feld, titel, FELDER, i, vor = {}, dazu = {}) {   // 
   const a = hol(AID), L = [...(a[feld] || [])], w = i >= 0 ? L[i] : vor;
   const pruef = feld === 'steuer' ? x => { const n = parseInt(x.anz, 10) || 1, z = String(x.orte || '').split(/\r?\n/).filter(t => t.trim()).length; if (n > 200) throw new Error('Höchstens 200 Einheiten je Steuergruppe.'); if (z > n) throw new Error(`Es sind ${z} Ortstexte eingetragen, aber nur ${n} Einheit(en). Bitte die Anzahl anpassen.`); } : () => {};
   const gl = feld === 'geraeteliste';
-  const ok = await dialog(titel, `${feld === 'netz' && w.modul ? `<p class="mut" id="nt-modul">an Modul ${esc(modulAdresse(w.modul))}</p>` : ''}<div class="raster">${felder(FELDER, w)}</div>${feld === 'netz' ? netzRechnungHtml(w) : ''}`, {
+  const ok = await dialog(titel, `${feld === 'netz' && w.modul ? `<p class="mut" id="nt-modul">an Modul ${esc(modulAdresse(w.modul))}</p>` : ''}<div class="raster">${felder(FELDER, w)}</div>${feld === 'netz' ? netzRechnungHtml(w) : ''}${gl && F.typInfo(a.typ).steuer ? ueBlockHtml(w) : ''}`, {
     knoepfe: `${i >= 0 ? '<button class="b gefahr" value="weg">Löschen</button>' : ''}<button type="button" class="b" data-zu>Abbrechen</button><button class="b primaer" value="ok">Speichern</button>`,
-    beiOk: d => { pflicht(d); const x = gl ? geraetLesen(lesen(d)) : (({ typsuche, ...r }) => r)(lesen(d)); pruef(x); x.id = w.id || feld[0] + Date.now().toString(36); const gx = { ...w, ...x }, wg = gl ? weitergabe(a, gx, w) : {}; if (gx.steuerId) x.steuerId = gx.steuerId; if (i >= 0) L[i] = { ...w, ...x }; else L.push({ ...vor, ...x }); speichere('anlage', AID, { [feld]: L, ...dazu, ...wg }); }
+    beiOk: d => { pflicht(d); const x = gl ? ueLesen(d, geraetLesen(lesen(d))) : (({ typsuche, ...r }) => r)(lesen(d)); pruef(x); x.id = w.id || feld[0] + Date.now().toString(36); const gx = { ...w, ...x }, wg = gl ? weitergabe(a, gx, w) : {}; if (gx.steuerId) x.steuerId = gx.steuerId; if (i >= 0) L[i] = { ...w, ...x }; else L.push({ ...vor, ...x }); speichere('anlage', AID, { [feld]: L, ...dazu, ...wg }); }
   }, gl ? geraetSichtbar : feld === 'netz' ? netzRechnungBinden : null);
   if (ok === 'weg' && await frage('Löschen', 'Eintrag wirklich löschen?', 'Löschen')) { L.splice(i, 1); speichere('anlage', AID, { [feld]: L }); }
+  if (ok && ok !== 'weg' && gl && F.typInfo(a.typ).steuer) await ueSteuerungAnlage(w);
   if (ok) UI.neuZeichnen();
 }
+/** 3.4 B4: nach dem Speichern eines ÜE-Geräts an der Anlage die Steuerungen der Meldungen abgleichen */
+async function ueSteuerungAnlage(vorher) {
+  const a = hol(AID), g = (a.geraeteliste || []).find(x => x.id === vorher.id) || (a.geraeteliste || []).at(-1); if (!g || (!istUeGeraet(g) && !(vorher.meldungen || []).length)) return;
+  const ab = SG.ueAbgleich(istUeGeraet(g) ? g : { ...g, meldungen: [] }, vorher, a.steuer || []), f = {};
+  let L = [...(a.steuer || []), ...ab.neu];
+  for (const n of ab.neu) { const z = ueBrandZuordnung(n, F.gruppenVon(a).map(x => x.mg)); if (z) f['sm_' + uid()] = z; }
+  if (await ueEntfernenFragen(ab, a.steuer || [])) L = L.filter(x => !ab.weg.includes(x.id)).map(x => ab.aendern.find(y => y.id === x.id) || x);
+  if (ab.neu.length || L.length !== (a.steuer || []).length || ab.aendern.length) speichere('anlage', AID, { steuer: L, ...f });
+}
+/** 3.4 B4: mehrere ÜE-Steuerungen zu einer Gruppe zusammenführen (z. B. „Störung + Abschaltung“ auf einem Kontakt) – Auswahl im Dialog */
+export async function ueZusammenDialog(gruppen) {
+  const G = gruppen.filter(x => x.art === 'ÜE-Meldung'); if (G.length < 2) { toast('Es gibt keine zwei ÜE-Steuerungen zum Zusammenführen.'); return null; }
+  return dialog('ÜE-Meldungen zusammenführen', `<p class="mut">Welche Steuerungen liegen auf einem gemeinsamen Kontakt? Die Meldungen bleiben in der Gruppe einzeln aufgeführt.</p>
+    ${G.map(x => `<label class="check"><input type="checkbox" data-ue-st="${esc(x.id)}" data-ue="${esc(x.ue || '')}"> ${esc(x.gruppe)}</label>`).join('<br>')}`, {
+    okText: 'Zusammenführen', beiOk: d => { const ids = $$('[data-ue-st]:checked', d).map(c => c.dataset.ueSt); if (ids.length < 2) throw new Error('Bitte mindestens zwei Steuerungen wählen.');
+      if (new Set($$('[data-ue-st]:checked', d).map(c => c.dataset.ue)).size > 1) throw new Error('Nur Meldungen derselben Übertragungseinrichtung zusammenführen.'); return ids; } });
+}
+A.ueZusammenAnlage = async () => {
+  const a = hol(AID); if (!technikEd(a)) return; const ids = await ueZusammenDialog(a.steuer || []); if (!ids) return;
+  const Z = SG.ueZusammenfuehren(ids.map(id => a.steuer.find(x => x.id === id))), f = { steuer: (a.steuer || []).filter(x => !ids.slice(1).includes(x.id)).map(x => x.id === Z.id ? Z : x) };
+  for (const z of SMX.zuordnungenAus(a)) if ((z.steuer || []).some(s => ids.slice(1).includes(s))) { const { id, ...r } = z; f['sm_' + id] = { ...r, steuer: [...new Set(z.steuer.map(s => ids.includes(s) ? Z.id : s))] }; }
+  speichere('anlage', AID, f); UI.neuZeichnen();
+};
 A.steuerNeu = () => listenDialog('steuer', 'Steuergruppe anlegen', SFELD, -1);
 A.steuerBearb = el => listenDialog('steuer', 'Steuergruppe bearbeiten', SFELD, +el.dataset.i);
 
@@ -647,6 +683,25 @@ export function geraetSichtbar(d) {
     vdsHinweis(d);
   }
   for (const [sel, an] of [['#f-unterart', kat === 'fwp'], ['#f-alsSteuer', kat === 'modul'], ['#f-fbl', kat === 'signalgeber']]) { const l = d.querySelector(sel)?.closest('label'); if (l) l.hidden = !an; }
+  const ue = d.querySelector('#ue-meldungen'); if (ue) ue.hidden = !istUeGeraet({ kat, unterart: d.querySelector('#f-unterart')?.value });   // 3.4 B4
+}
+// ---------- Lastenheft 16.12.2026 (3.4 B4): Übertragungseinrichtung – „Übertragene Meldungen“, je Meldung ein Feld; jede Meldung wird eine Steuerung
+const ueZeile = m => `<span class="ue-zeile"><input class="ue-m" value="${esc(m)}" maxlength="80" aria-label="Meldung"><button type="button" class="b mini ohnerand" data-a="ueMeldungWeg" aria-label="Meldung entfernen">×</button></span>`;
+export const ueBlockHtml = g => `<fieldset class="feld breit" id="ue-meldungen" ${istUeGeraet(g) ? '' : 'hidden'}><legend>Übertragene Meldungen</legend>
+  <div class="knopfreihe">${SG.UE_VORSCHLAEGE.map(m => `<button type="button" class="b klein" data-a="ueVorschlag" data-m="${esc(m)}">${esc(m)}</button>`).join('')}<button type="button" class="b klein" data-a="ueMeldungPlus">＋ Meldung</button></div>
+  <div id="ue-liste">${(g?.meldungen || []).map(ueZeile).join('')}</div><p class="mut klein">Jede Meldung wird eine Steuerung „ÜE … : Meldung“ (Art ÜE-Meldung). „Brand“ bekommt in der Steuermatrix die Zuordnung „alle Meldegruppen, jeder Melder“.</p></fieldset>`;
+A.ueVorschlag = el => { const d = el.closest('dialog'), m = el.dataset.m; if ($$('.ue-m', d).some(i => i.value.trim() === m)) return; $('#ue-liste', d).insertAdjacentHTML('beforeend', ueZeile(m)); };
+A.ueMeldungPlus = el => { const d = el.closest('dialog'); $('#ue-liste', d).insertAdjacentHTML('beforeend', ueZeile('')); $$('.ue-m', d).at(-1)?.focus(); };
+A.ueMeldungWeg = el => el.closest('.ue-zeile')?.remove();
+/** Meldungen aus dem Dialog an den gelesenen Geräte-Eintrag (nur bei einer ÜE) */
+export const ueLesen = (d, x) => { const { meldungen, ...r } = x; if (!istUeGeraet(r)) return r; const M = [...new Set($$('.ue-m', d).map(i => i.value.trim()).filter(Boolean))]; return M.length ? { ...r, meldungen: M } : r; };
+/** Vorgabe-Zuordnung der Steuermatrix für eine Steuerung „Brand“: alle Meldegruppen, jeder Melder */
+export const ueBrandZuordnung = (g, mgListe) => (g.meldungen || []).some(m => /brand|feuer/i.test(m)) && mgListe.length ? { steuer: [g.id], art: 'mg', mg: [...mgListe].sort((x, y) => x - y), bereiche: [], bedingung: 'jeder' } : null;
+/** Rückfrage vor dem Löschen bzw. Ändern von ÜE-Steuerungen, deren Meldung entfernt wurde → true, wenn gelöscht werden soll */
+export async function ueEntfernenFragen(ab, steuer) {
+  if (!ab.weg.length && !ab.aendern.length) return false;
+  const N = [...ab.weg.map(id => (steuer.find(x => x.id === id) || {}).gruppe), ...ab.aendern.map(x => `${(steuer.find(y => y.id === x.id) || {}).gruppe} → ${x.gruppe}`)].filter(Boolean);
+  return frage('Steuerung der Meldung löschen?', `Die entfernte Meldung ist eine Steuerung: ${N.join('; ')}. Soll die Steuerung gelöscht bzw. angepasst werden?`, 'Löschen');
 }
 /** Gelesenen Geräte-Eintrag bereinigen: ausgeblendete Felder leer; das Häkchen fbl wird nicht gespeichert; die Bezeichnung
  *  setzt allein der change-Handler beim Anhaken – beim Speichern bleibt bez, wie sie im Feld steht */
@@ -654,7 +709,7 @@ export const geraetLesen = ({ fbl, typsuche, ...x }) => ({ ...x, kat: x.kat || '
 // Typwahl im Geräte-Dialog: Bezeichnung und VdS-Nr. vorbelegen, solange leer (bzw. selbst vorbelegt); Typ eines anderen Herstellers setzt dessen Namen
 document.addEventListener('change', e => {
   const d = e.target.closest?.('dialog'); if (!d || !d.querySelector('#f-alsSteuer')) return;
-  if (e.target.id === 'f-kat') return geraetSichtbar(d);
+  if (e.target.id === 'f-kat' || e.target.id === 'f-unterart') return geraetSichtbar(d);
   if (e.target.id === 'f-fbl') {   // Häkchen „Feuerwehr-Blitzleuchte“: Bezeichnung setzen bzw. wieder leeren
     const b = d.querySelector('#f-bez'); if (!b) return; delete b.dataset.auto;
     if (e.target.checked) b.value = FBL; else if (istFbl(b.value)) b.value = '';
@@ -713,70 +768,9 @@ A.glEinlesen = async () => {
   } catch (e) { toast(e.message, 'fehler'); }
 };
 
-// ---------------------------------------------------------------- Steuermatrix (Meldegruppen × Steuerungen)
-const MXF = { mg: '', st: '', nur: false };
-const mxNeu = id => { UI.neuZeichnen(); const i = $('#' + id); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } };
-A.mxMg = el => { MXF.mg = el.value; clearTimeout(A._mx); A._mx = setTimeout(() => mxNeu('mx-mg'), 250); };
-A.mxSt = el => { MXF.st = el.value; clearTimeout(A._mx); A._mx = setTimeout(() => mxNeu('mx-st'), 250); };
-A.mxNur = el => { MXF.nur = el.checked; UI.neuZeichnen(); };
-function matrix(c, a) {
-  const G = F.gruppenVon(a), S_ = a.steuer || [], M = a.matrix || {}, ed = technikEd(a);
-  if (!S_.length || !G.length) { c.innerHTML = '<h2>Steuermatrix</h2><p class="leer">Die Steuermatrix braucht Meldegruppen und Steuergruppen (Anlagentechnik).</p>'; return; }
-  const fm = klein(MXF.mg), fs = klein(MXF.st), mgSet = new Set(nummern(MXF.mg, 9999));
-  const GF = G.filter(g => (!fm || (mgSet.size ? mgSet.has(g.mg) : klein(g.text).includes(fm))) && (!MXF.nur || S_.some(s => (M[s.id] || []).includes(g.mg))));
-  const SF = S_.filter(s => !fs || klein(`${s.gruppe} ${s.art}`).includes(fs));
-  c.innerHTML = `<div class="titelzeile"><h2>Steuermatrix</h2><div class="knopfreihe"><button class="b" data-a="matrixDruck">Drucken / PDF</button></div></div>
-    <p class="mut">Welche Meldegruppe löst welche Steuerung aus (ODER-Verknüpfung). ${ed ? 'Klick auf ein Feld setzt oder entfernt die Zuordnung.' : ''}</p>
-    <div class="werkzeug"><input type="search" id="mx-mg" placeholder="Meldegruppen: Nummern (1-20) oder Text" value="${esc(MXF.mg)}" data-i="mxMg" aria-label="Meldegruppen filtern">
-    <input type="search" id="mx-st" placeholder="Steuergruppe oder Art" value="${esc(MXF.st)}" data-i="mxSt" aria-label="Steuergruppen filtern">
-    <label class="check"><input type="checkbox" data-c="mxNur" ${MXF.nur ? 'checked' : ''}> nur Gruppen mit Zuordnung</label>
-    <span class="simfeld" id="mx-sim"><b>Auslösung simulieren</b>${SIM.map((z, i) => `<span class="sim-zeile"><select data-c="simMg" data-i="${i}" aria-label="Meldegruppe"><option value="">– Meldegruppe –</option>${G.map(g => `<option value="${g.mg}" ${+z.mg === g.mg ? 'selected' : ''}>MG ${g.mg}${g.text ? ' – ' + esc(g.text) : ''}</option>`).join('')}</select><input type="number" min="1" max="99" value="${z.n}" data-c="simN" data-i="${i}" aria-label="Zahl der ausgelösten Melder" title="Zahl der ausgelösten Melder"><button type="button" class="b mini ohnerand" data-a="simWeg" data-i="${i}" title="Zeile entfernen" aria-label="Zeile entfernen">×</button></span>`).join('')}<button type="button" class="b klein" data-a="simPlus" title="weitere Meldegruppe auslösen">＋ Zeile</button></span><span id="mx-simerg">${simText(a)}</span><small class="mut">${GF.length} von ${G.length} Gruppen · ${SF.length} von ${S_.length} Steuergruppen</small></div>
-    <div class="tabelle-rahmen"><table class="matrix"><thead><tr><th>MG</th><th>Text</th>${SF.map(s => `<th class="senkrecht" title="${esc(s.art || '')}${s.bed ? ' – ' + bedText(s.bed) : ''}"><button class="mxkopf" ${ed ? `data-a="matrixBed" data-s="${s.id}"` : 'disabled'}><span>${esc(s.gruppe)}</span>${s.bed && s.bed.art !== 'oder' ? `<b class="marke gelb">${esc(bedKurz(s.bed))}</b>` : ''}${s.bed?.art === 'kausn' && (M[s.id] || []).length && (s.bed.k || 2) > (M[s.id] || []).length ? '<b class="marke rot" title="k ist größer als die Zahl der zugeordneten Meldegruppen – löst nie aus">⚠</b>' : ''}</button></th>`).join('')}</tr></thead><tbody>
-    ${GF.map(g => `<tr><th>${g.mg}</th><td class="text">${esc(g.text || '')}</td>${SF.map(s => { const an = (M[s.id] || []).includes(g.mg); return `<td><button class="mz ${an ? 'an' : ''}" ${ed ? `data-a="matrixKlick" data-s="${s.id}" data-mg="${g.mg}"` : 'disabled'} aria-label="MG ${g.mg} → ${esc(s.gruppe)}" aria-pressed="${an}">${an ? '●' : ''}</button></td>`; }).join('')}</tr>`).join('')}
-    <tr class="summe"><th></th><td>alle</td>${SF.map(s => `<td>${ed ? `<button class="b mini" data-a="matrixAlle" data-s="${s.id}">${(M[s.id] || []).length === G.length ? '− keine' : '＋ alle'}</button>` : ''}</td>`).join('')}</tr></tbody></table></div>`;
-}
-// Auslösebedingungen (Service Assistant v61): ODER, UND, k aus n, Zweimelderabhängigkeit; Verzögerung; Simulation
-const bedKurz = b => ({ und: 'UND', kausn: `${b.k} aus n`, zwei: '2M' }[b.art] || '');
-const bedText = b => ({ oder: 'ODER: eine der Meldegruppen löst aus', und: 'UND: alle zugeordneten Meldegruppen', kausn: `mindestens ${b.k} der zugeordneten Meldegruppen`, zwei: 'Zweimelderabhängigkeit: zwei Melder derselben Meldegruppe' }[b.art] || '') + (b.verz ? `, Verzögerung ${b.verz} s` : '');
-A.matrixBed = async el => {
-  const a = hol(AID), L = [...(a.steuer || [])], i = L.findIndex(x => x.id === el.dataset.s), s = L[i], b = s.bed || { art: 'oder' };
-  const ok = await dialog(`Auslösebedingung: ${s.gruppe}`, `<div class="raster">${felder([['art', 'Bedingung', 'wahl', { werte: [['oder', 'ODER – eine zugeordnete Meldegruppe genügt'], ['und', 'UND – alle zugeordneten Meldegruppen'], ['kausn', 'k aus n – mindestens k Meldegruppen (z. B. Zwei-Gruppen-Abhängigkeit)'], ['zwei', 'Zweimelderabhängigkeit – zwei Melder derselben Meldegruppe']] }],
-    ['k', 'k (bei „k aus n“)', 'zahl'], ['verz', 'Verzögerung (Sekunden)', 'zahl'], ['text', 'Zusatzbedingung / Bemerkung', 'text', { max: 200 }]], { ...b, k: b.k || 2 })}</div>`, {
-    beiOk: d => { const x = lesen(d), k = parseInt(x.k, 10) || 2, v = parseInt(x.verz, 10) || 0; if (x.art === 'kausn' && !(k >= 2 && k <= 50)) throw new Error('k muss zwischen 2 und 50 liegen.');
-      const n = (a.matrix?.[s.id] || []).length; if (x.art === 'kausn' && n && k > n) throw new Error(`Dieser Steuergruppe sind nur ${n} Meldegruppen zugeordnet – mit k = ${k} könnte sie nie auslösen.`);
-      if (x.art === 'und' && n === 1) toast('Mit nur einer zugeordneten Meldegruppe wirkt UND wie ODER.');
-      if (!(v >= 0 && v <= 3600)) throw new Error('Die Verzögerung muss zwischen 0 und 3600 Sekunden liegen.'); L[i] = { ...s, bed: { art: x.art || 'oder', ...(x.art === 'kausn' ? { k } : {}), ...(v ? { verz: v } : {}), ...(x.text ? { text: x.text } : {}) } }; speichere('anlage', AID, { steuer: L }); }
-  });
-  if (ok) UI.neuZeichnen();
-};
-/** Zeilen der Simulation (Liste 13.12.2026: Meldegruppe und Zahl der Melder als Felder statt einer Texteingabe) */
-let SIM = [{ mg: '', n: 1 }];
-/** eingabe: Zeilen [{ mg, n }] oder – wie bisher – Text „MG 1=2, MG 5“ */
-export function simulieren(a, eingabe) {
-  const ausg = {}; if (Array.isArray(eingabe)) { for (const z of eingabe) { const mg = parseInt(z?.mg, 10); if (mg >= 1) ausg[mg] = (ausg[mg] || 0) + Math.max(1, parseInt(z.n, 10) || 1); } }
-  else for (const t of String(eingabe).split(/[,;]+/)) { const m = t.trim().match(/^(?:mg\s*)?(\d+)\s*(?:[=:x×]\s*(\d+))?$/i); if (m) ausg[+m[1]] = (ausg[+m[1]] || 0) + (+m[2] || 1); }
-  const M = a.matrix || {};
-  return (a.steuer || []).map(s => {
-    const G = M[s.id] || [], b = s.bed || { art: 'oder' }, akt = G.filter(g => ausg[g] >= 1);
-    const unerfuellbar = b.art === 'kausn' && G.length > 0 && (b.k || 2) > G.length;
-    const ja = !G.length || unerfuellbar ? false : b.art === 'und' ? akt.length === G.length : b.art === 'kausn' ? akt.length >= (b.k || 2) : b.art === 'zwei' ? G.some(g => ausg[g] >= 2) : akt.length > 0;
-    return { s, ja, akt, unerfuellbar };
-  });
-}
-function simText(a) { const E = SIM.filter(z => z.mg !== '' && z.mg != null); if (!E.length) return ''; const R = simulieren(a, E), an = R.filter(r => r.ja), teil = R.filter(r => !r.ja && r.akt.length);
-  return (an.length ? `<b>Lösen aus:</b> ${an.map(r => `${esc(r.s.gruppe)}${r.s.bed?.verz ? ` (nach ${r.s.bed.verz} s)` : ''}`).join(', ')}` : '<b>Keine Steuerung löst aus.</b>') + (teil.length ? `<br><small class="mut">Teilweise erfüllt: ${teil.map(r => `${esc(r.s.gruppe)} (${bedKurz(r.s.bed || {}) || 'ODER'})`).join(', ')}</small>` : ''); }
-const simZeigen = () => { const z = $('#mx-simerg'); if (z) z.innerHTML = simText(hol(AID)); };
-A.simMg = el => { SIM[+el.dataset.i].mg = el.value; simZeigen(); };
-A.simN = el => { SIM[+el.dataset.i].n = Math.max(1, Math.min(99, parseInt(el.value, 10) || 1)); simZeigen(); };
-A.simPlus = () => { SIM.push({ mg: '', n: 1 }); UI.neuZeichnen(); };
-A.simWeg = el => { SIM.splice(+el.dataset.i, 1); if (!SIM.length) SIM = [{ mg: '', n: 1 }]; UI.neuZeichnen(); };
-A.matrixKlick = el => {
-  const a = hol(AID), M = { ...(a.matrix || {}) }, s = el.dataset.s, mg = +el.dataset.mg, l = new Set(M[s] || []);
-  l.has(mg) ? l.delete(mg) : l.add(mg); M[s] = [...l].sort((x, y) => x - y); speichere('anlage', AID, { matrix: M });
-  el.classList.toggle('an'); el.textContent = el.classList.contains('an') ? '●' : ''; el.setAttribute('aria-pressed', el.classList.contains('an'));
-};
-A.matrixAlle = el => { const a = hol(AID), M = { ...(a.matrix || {}) }, G = F.gruppenVon(a).map(g => g.mg), s = el.dataset.s; M[s] = (M[s] || []).length === G.length ? [] : G; speichere('anlage', AID, { matrix: M }); UI.neuZeichnen(); };
-A.matrixDruck = () => matrixDrucken(hol(AID));
+// ---------------------------------------------------------------- Steuermatrix (Lastenheft 16.12.2026, 3.3 B3): Zuordnungen sm_* statt der Klick-Matrix
+// An der Anlage Ansicht und Simulation; Bearbeiten nur mit „ohne Vorgang ändern“ – sonst im Vorgang (IBN, Anlagenänderung). Alte a.matrix grau mit „übernehmen“.
+function matrix(c, a) { SMU.smAnsicht(c, { aid: a.id, pid: null, ed: technikEd(a), steuer: a.steuer || [] }); }
 
 // ---------------------------------------------------------------- Prüfungen
 function pruefungen(c, a) {
