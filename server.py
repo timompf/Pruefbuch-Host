@@ -1063,7 +1063,9 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None):
             if rid not in (ob if art == "objekt" else ku):
                 raise Fehler(403, "Dieser Eintrag ist für dich nicht freigegeben.")
         elif ziel and ziel not in V and not (nur_vo and sichtbar_mehrfach(row, V)):
-            raise Fehler(403, "Diese Anlage ist für dich nicht freigegeben.")
+            # K2.3: die Änderung geht nicht verloren (z. B. Anlage inzwischen gelöscht oder nicht mehr zugewiesen) – der Aufrufer legt die Felder
+            # unter Einstellungen › Konflikte ab; sichtbar nur für Konten mit Sicht auf diese Anlage
+            raise Fehler(403, "Diese Anlage ist für dich nicht freigegeben.", {"ablegen": True} if felder and not weg else None)
         if art == "auftrag" and not nur_vo and not auftrag_anlagen(json.loads(row["d"])) <= V:
             raise Fehler(403, "Der Auftrag umfasst eine Anlage, die für dich nicht freigegeben ist.")
     wieder = bool(row and row["weg"] and not weg and felder)     # an den gesendeten Feldern gemessen: vom Server ergänzte Felder (Anlage einer Aufgabe, Revision) beleben nicht
