@@ -15,7 +15,7 @@ import { plausWartung, plausNetz, plausHtml, plausStand, sidVon } from './plaus.
 import * as MP from './melderpruefung.js';
 import * as MX from './meldermatrix.js';
 import { inRev, revZeile, revKnopf, revFassungen, revSigFehlt, revAbschlussFelder, sigAlt, revName, revNr, protokollNeuHinweis, protokollSperre, protokollGesperrt, protokollNeuErzeugen } from './revision.js';
-import { zeitenFuer, voKnopf, startenBeimAnlegen, vorgangBeenden, vorgangAlleBeenden } from './vorortui.js';
+import { zeitenFuer, voKnopf, startenBeimAnlegen, vorgangBeenden, vorgangAlleBeenden, internerAuftragFertig } from './vorortui.js';
 
 let PID = '';
 const ART = () => F.listen().art;
@@ -510,7 +510,7 @@ A.prAbbrechen = async () => {
   const g = await dialog('Prüfung abbrechen', `<p>Die Prüfung wird mit ihrem Stand als „abgebrochen“ aufbewahrt, zählt aber nicht für Quartal und Prüfzyklus und lässt sich nicht fortsetzen. In dieser Prüfung aufgenommene Mängel bleiben bestehen.</p>
     ${F.ueDa(hol(p.anlage)) && !p.ue?.ohne && (p.ueab || []).some(z => !z.an) ? '<p class="hinweis">Die ÜE ist noch abgemeldet – bitte wieder anmelden.</p>' : ''}${felder([['grund', 'Grund (freiwillig)', 'text']])}`, { okText: 'Prüfung abbrechen', beiOk: d => lesen(d).grund || '–' });
   if (!g) return;
-  speichere('pruefung', PID, { status: 'abgebrochen', abgebrochen: { grund: g, zeit: jetztIso(), von: S.benutzer.name } }); vorgangBeenden('pruefung', PID);
+  speichere('pruefung', PID, { status: 'abgebrochen', abgebrochen: { grund: g, zeit: jetztIso(), von: S.benutzer.name } }); vorgangBeenden('pruefung', PID); internerAuftragFertig(PID);
   location.hash = p.auftrag ? `#/auftrag/${p.auftrag}/phase-${p.id}` : `#/anlage/${p.anlage}/pruefungen`;   // im Auftrag bleiben
 };
 A.prAbschliessen = async () => {
@@ -553,7 +553,7 @@ A.prAbschliessen = async () => {
   if (inRev(p)) { const U = { ...(p.unterschriften || {}) }; for (const r of Object.keys(U)) if (sigAlt(p, U[r])) delete U[r]; revF.unterschriften = U; }   // Unterschriften der früheren Fassung gelten nicht für die neue
   speichere('pruefung', p.id, { ...revF, punkte: { ...fehlend, ...(p.punkte || {}) }, status: 'abgeschlossen', abgeschlossen: jetztIso(), datum, neueMaengel: [...(inRev(p) ? p.neueMaengel || [] : []), ...neu], plaus: plausEnde, hinweise: hw, zusatz: zusatzEnde, abgleich: ab ? { zahl: ab.zahl, ereignisse: ab.ereignisse } : null, bloeckeListe: F.bloecke(a, p.art).map(b => ({ titel: b.titel, punkte: b.punkte.map(x => ({ id: x.id, n: x.n })) })) });
   speichere('pruefung', p.id, { protokoll: pruefungHtml(hol(p.id)) });     // unveränderliche Fassung des Protokolls
-  vorgangBeenden('pruefung', p.id); vorgangAlleBeenden('pruefung', p.id);   // offenen Vor-Ort-Eintrag von heute schließen (Spec C), bei eigenständiger Prüfung auch fremde offene
+  vorgangBeenden('pruefung', p.id); vorgangAlleBeenden('pruefung', p.id); internerAuftragFertig(p.id);   // offenen Vor-Ort-Eintrag von heute schließen (Spec C), bei eigenständiger Prüfung auch fremde offene
   if (p.termin && hol(p.termin)) speichere('termin', p.termin, { erledigt: true });
   for (const t of F.quartalsTermine(a.id, p.jahr, p.quartal)) speichere('termin', t.id, { erledigt: true });
   toast('Prüfung abgeschlossen.' + (neu.length ? ` ${mehrzahl(neu.length, 'Mangel', 'Mängel')} angelegt.` : ''));

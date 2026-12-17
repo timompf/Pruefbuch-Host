@@ -4,7 +4,7 @@ Aufruf: python tests/browser_mein.py [pausieren]   (weitere Teile: beenden, zeit
 import sys, os, time
 from playwright.sync_api import sync_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from ibn_helfer import Lauf, aufbauen, browser, hol, liste, speichere, warte, ok
+from ibn_helfer import Lauf, aufbauen, browser, hol, liste, speichere, warte, ok, vorgang_offen
 from sicherheit_test import req
 import datetime
 
@@ -47,29 +47,30 @@ try:
                 if pg.evaluate("async () => !!(await import('./js/speicher.js')).hol('a2')"): break
                 time.sleep(0.1)
             pg.evaluate("async () => { const m = await import('./js/pruefung.js'); m.pruefungStarten('a2', 'Wartung'); }")
-            pg.wait_for_selector("dialog[open]"); ok(pg); warte(pg, "location.hash.startsWith('#/pruefung/')")
-            pid = pg.evaluate("location.hash.split('/')[2]"); r = hol(pg, pid); E = list(vo(r).values())
-            L.pruefe(len(E) == 1 and E[0]["datum"] == HEUTE and E[0]["bis"] == "" and E[0]["techniker"] == "Ada Admin" and r.get("pausiert") is False and r["status"] == "laufend", "Wartung starten: vo-Eintrag von heute, pausiert:false, Status laufend", r)
+            pg.wait_for_selector("dialog[open]"); ok(pg); pid = vorgang_offen(pg); r = hol(pg, pid)
+            # Lastenheft 16.12.2026 (1.0a): die Wartung hängt an einem internen Auftrag; die Zeiten vor Ort stehen dort (wie bei den Phasen)
+            aid = r.get("auftrag"); au = hol(pg, aid) if aid else {}; E = list(vo(au).values())
+            L.pruefe(au.get("intern") and len(E) == 1 and E[0]["datum"] == HEUTE and E[0]["bis"] == "" and E[0]["techniker"] == "Ada Admin" and au.get("pausiert") is False and r["status"] == "laufend", "Wartung starten: interner Auftrag mit vo-Eintrag von heute, pausiert:false, Status laufend", [r, au])
             pg.wait_for_selector('.titelzeile [data-a="voPause"]')
             L.pruefe("Pausieren" in pg.inner_text('.titelzeile [data-a="voPause"]') and pg.locator('[data-a="voWeiter"]').count() == 0, "Kopf zeigt „⏸ Pausieren“")
-            # Pausieren → bis gesetzt, pausiert, Kopf zeigt Fortsetzen; eigenständige Prüfung: kein Stundendialog
-            pg.click('.titelzeile [data-a="voPause"]'); pg.wait_for_selector('.titelzeile [data-a="voWeiter"]')
-            r = hol(pg, pid); E = list(vo(r).values())
-            L.pruefe(len(E) == 1 and E[0]["bis"] != "" and r["pausiert"] is True and r["status"] == "laufend", "Pausieren: bis gesetzt, pausiert:true, Status bleibt laufend", r)
-            L.pruefe(pg.inner_text('.titelzeile [data-a="voWeiter"]').strip() == "▶ Fortsetzen" and pg.locator("dialog[open]").count() == 0, "Kopf zeigt „▶ Fortsetzen“, kein Stundendialog an der Prüfung", pg.inner_text(".titelzeile"))
+            # Pausieren → Stundendialog wie bei jeder Phase, danach bis gesetzt, pausiert, Kopf zeigt Fortsetzen
+            pg.click('.titelzeile [data-a="voPause"]'); pg.wait_for_selector("dialog[open] #vs-std"); ok(pg); pg.wait_for_selector('.titelzeile [data-a="voWeiter"]')
+            au = hol(pg, aid); E = list(vo(au).values())
+            L.pruefe(len(E) == 1 and E[0]["bis"] != "" and au["pausiert"] is True and hol(pg, pid)["status"] == "laufend", "Pausieren: bis gesetzt, pausiert:true, Status bleibt laufend", au)
+            L.pruefe(pg.inner_text('.titelzeile [data-a="voWeiter"]').strip() == "▶ Fortsetzen", "Kopf zeigt „▶ Fortsetzen“", pg.inner_text(".titelzeile"))
             # wieder öffnen: weiter „Fortsetzen“; Bearbeiten ohne Fortsetzen schreibt keinen Eintrag
             pg.goto(U.host + "/#/"); pg.wait_for_selector("#ue-suche"); pg.goto(U.host + "/#/pruefung/%s/kopf" % pid); pg.wait_for_selector('.titelzeile [data-a="voWeiter"]')
             speichere(pg, "pruefung", pid, {"tage": ["2026-12-01"]}); pg.wait_for_selector('.titelzeile [data-a="voWeiter"]')
-            L.pruefe(len(vo(hol(pg, pid))) == 1, "pausierter Vorgang: Ansehen und Bearbeiten legen keinen Eintrag an")
+            L.pruefe(len(vo(hol(pg, aid))) == 1, "pausierter Vorgang: Ansehen und Bearbeiten legen keinen Eintrag an")
             pg.click('.titelzeile [data-a="voWeiter"]'); pg.wait_for_selector('.titelzeile [data-a="voPause"]')
-            r = hol(pg, pid); E = [e for e in vo(r).values() if e["bis"] == ""]
-            L.pruefe(len(vo(r)) == 2 and len(E) == 1 and r["pausiert"] is False and HEUTE in r["tage"] and "2026-12-01" in r["tage"], "Fortsetzen: neuer Eintrag, pausiert:false, heute in tage", r)
-            # Fix-Runde 1, Nr. 2: ohne Pausieren abschließen → der eigene offene Eintrag von heute wird geschlossen
+            au = hol(pg, aid); E = [e for e in vo(au).values() if e["bis"] == ""]
+            L.pruefe(len(vo(au)) == 2 and len(E) == 1 and au["pausiert"] is False, "Fortsetzen: neuer Eintrag, pausiert:false", au)
+            # Fix-Runde 1, Nr. 2: ohne Pausieren abschließen → der eigene offene Eintrag von heute wird geschlossen (jetzt am internen Auftrag)
             pg.goto(U.host + "/#/pruefung/%s/abschluss" % pid); pg.wait_for_selector('[data-a="prAbschliessen"]')
             speichere(pg, "pruefung", pid, {"zustand": "Anlage betriebsbereit"}); pg.wait_for_selector('[data-a="prAbschliessen"]')
             pg.click('[data-a="prAbschliessen"]'); ok(pg); pg.wait_for_timeout(800)
-            r = hol(pg, pid)
-            L.pruefe(r["status"] == "abgeschlossen" and all(e["bis"] for e in vo(r).values()), "Abschließen ohne Pausieren: Eintrag hat „bis“", r)
+            L.pruefe(hol(pg, pid)["status"] == "abgeschlossen" and all(e["bis"] for e in vo(hol(pg, aid)).values()), "Abschließen ohne Pausieren: Eintrag hat „bis“", [hol(pg, pid)["status"], vo(hol(pg, aid))])
+            L.pruefe(hol(pg, aid).get("status") == pg.evaluate("async () => (await import('./js/fach.js')).listen().auftragstatus.at(-1)"), "letzter Vorgang abgeschlossen → interner Auftrag fertig", hol(pg, aid).get("status"))
             # Phase eines Auftrags: Pausieren schreibt am Auftrag; Stundendialog mit Vorschlag; Speichern bucht Stunden
             pg.goto(U.host + "/#/auftrag/au1/phase-pa"); pg.wait_for_selector(".phasenkopf"); pg.wait_for_selector('.titelzeile [data-a="voPause"]')
             pg.click('.titelzeile [data-a="voPause"]'); pg.wait_for_selector("dialog[open] #vs-std")
@@ -109,8 +110,7 @@ try:
             es = [x for x in liste(pg, "einsatz") if x.get("titel") == "Für Bert"]
             L.pruefe(len(es) == 1 and es[0]["techniker"] == "Bert Zwei" and len(vo(hol(pg, "au2"))) == n_vo and hol(pg, "au2")["pausiert"] is True and not vo(es[0]), "Einsatz für anderen Techniker: kein vo_-Eintrag, Auftrag bleibt pausiert", [hol(pg, "au2"), es])
             pg.evaluate("async () => { const m = await import('./js/pruefung.js'); m.pruefungStarten('a2', 'Wartung'); }")
-            pg.wait_for_selector("dialog[open] #f-techniker"); pg.fill("dialog[open] #f-techniker", "Bert Zwei"); ok(pg); warte(pg, "location.hash.startsWith('#/pruefung/')")
-            pf = hol(pg, pg.evaluate("location.hash.split('/')[2]"))
+            pg.wait_for_selector("dialog[open] #f-techniker"); pg.fill("dialog[open] #f-techniker", "Bert Zwei"); ok(pg); pf = hol(pg, vorgang_offen(pg))
             L.pruefe(pf["techniker"] == ["Bert Zwei"] and not vo(pf) and "pausiert" not in pf, "Prüfung für anderen Techniker: kein vo_-Eintrag", pf)
             # Übersicht ohne gelben Hinweis „Laufende Prüfungen“
             pg.goto(U.host + "/#/"); pg.wait_for_selector("#ue-suche")

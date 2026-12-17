@@ -3,13 +3,14 @@
 import sys, os
 from playwright.sync_api import sync_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from ibn_helfer import Lauf, aufbauen, browser, hol, liste, speichere, warte, ok, ibn_starten
+from ibn_helfer import Lauf, aufbauen, browser, hol, liste, speichere, warte, ok, ibn_starten, technik_frei
 
 L = Lauf("Dokumentation 1.9.0")
 U = aufbauen()
 try:
     with sync_playwright() as p:
         b, pg = browser(U, p)
+        technik_frei(pg, "a1")   # Lastenheft 16.12.2026 (1.0): Dialoge der Anlagentechnik ohne Vorgang prüfen (Administrator)
         pg.goto(U.host + "/#/anlage/a1"); pg.wait_for_selector("#haupt h1"); pid = ibn_starten(pg)
         pg.goto(U.host + "/#/ibn/%s/dokumentation" % pid); pg.wait_for_selector("#dk-erzeugen")
         st = pg.locator('#dk-erzeugen [data-art="steuermatrix"]')

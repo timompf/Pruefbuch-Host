@@ -2,7 +2,7 @@
 Aufruf: python tests/browser_ibn_arbeitsplatz.py"""
 import os, sys, re
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from ibn_helfer import warte, Lauf, aufbauen, browser, hol, liste, speichere, ok, ibn_starten, sync_playwright, expect
+from ibn_helfer import warte, Lauf, aufbauen, browser, hol, liste, speichere, ok, ibn_starten, sync_playwright, expect, ibn_zu
 
 L = Lauf("IBN-Arbeitsplatz")
 U = aufbauen()
@@ -14,7 +14,7 @@ try:
         # ---------------- A2: Reiter und Entwurf
         nav = pg.locator(".seitenmenue").inner_text()
         L.pruefe(all(x in nav for x in ("Übersicht", "Anlage", "Bericht")), "Reiter Übersicht · Anlage · Bericht vorhanden", nav)
-        pg.click('[data-reiter="anlage"]'); pg.wait_for_selector("#ia-matrix")
+        ibn_zu(pg, "anlage"); pg.wait_for_selector("#ia-matrix")
         L.pruefe(pg.locator('#ia-matrix .mzeile[data-mg="1"] .marke').first.inner_text() == "Bestand", "MG 1 mit Marke „Bestand“")
         L.pruefe(pg.locator('#ia-matrix .mz.ent-bestand').count() == 3, "drei Bestandsmelder gesperrt")
         pg.click('[data-a="iaGruppeNeu"]'); pg.fill("dialog[open] #f-mg", "2"); pg.fill("dialog[open] #mw-bis", "4"); ok(pg)
@@ -43,7 +43,7 @@ try:
         if os.environ.get("IBN_TEIL") == "A4":
             raise SystemExit
         # ---------------- A5: Prüfung über die Melder-Matrix (Prüfumfang)
-        pg.click('[data-reiter="pruefung"]'); pg.wait_for_selector("#ip-matrix")
+        ibn_zu(pg, "pruefung"); pg.wait_for_selector("#ip-matrix")
         n = pg.locator("#ip-matrix .mz").count()
         L.pruefe(n == 6, "Prüfliste zeigt nur den Prüfumfang (4 neu + 1 Umbau + 1 getauscht)", n)
         pg.click('#ip-matrix [data-a="ibGruppeAlle"][data-mg="2"]')
@@ -55,7 +55,7 @@ try:
         if os.environ.get("IBN_TEIL") == "A5":
             raise SystemExit
         # ---------------- A7: Abschluss und Übernahme
-        pg.click('[data-reiter="abschluss"]'); pg.wait_for_selector("#ibab")
+        ibn_zu(pg, "abschluss"); pg.wait_for_selector("#ibab")
         pg.select_option("#ia-ergebnis", index=1)
         expect(pg.locator("#ib-offen")).to_contain_text("1/3"); L.gut("Bericht nennt offene Melder (1/3 ungeprüft)")
         pg.click('[data-a="ibAbschliessen"]')
@@ -74,7 +74,7 @@ try:
         L.pruefe(re.search(r"davon \d+ in Betrieb genommen", pr.get("protokoll") or ""), "Protokoll nennt die in Betrieb genommenen Melder je Typ")
         # Abbrechen einer zweiten IBN lässt den Bestand unberührt
         pg.goto(U.host + "/#/anlage/a1"); pid2 = ibn_starten(pg)
-        pg.click('[data-reiter="anlage"]'); pg.click('[data-a="iaGruppeNeu"]'); pg.fill("dialog[open] #f-mg", "9"); ok(pg)
+        ibn_zu(pg, "anlage"); pg.click('[data-a="iaGruppeNeu"]'); pg.fill("dialog[open] #f-mg", "9"); ok(pg)
         pg.click('[data-a="ibVerwerfen"]'); ok(pg); warte(pg, "location.hash.includes('/pruefungen')")
         L.pruefe(9 not in [x["mg"] for x in hol(pg, "a1")["gruppen"]], "abgebrochene IBN ändert den Bestand nicht")
         # entfällt-Melder: Rückfrage beim Abschluss

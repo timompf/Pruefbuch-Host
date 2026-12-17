@@ -8,7 +8,7 @@ Teil anlage (P2.4): dieselbe Karte in Anlagentechnik › Steuergruppen nach dem 
 Aufruf: python tests/browser_steuerabgleich.py [ibn|wahl|weg|anlage]   """
 import sys, os, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from ibn_helfer import Lauf, aufbauen, browser, hol, ok, warte, ibn_starten, speichere, sync_playwright, HIER
+from ibn_helfer import Lauf, aufbauen, browser, hol, ok, warte, ibn_starten, speichere, sync_playwright, HIER, ibn_zu, technik_frei
 from ibn_helfer import reiter as reiter_klicken   # Reiter auch dann, wenn er in „Mehr ▾“ liegt
 
 L = Lauf("Steuergruppen-Abgleich")
@@ -27,10 +27,11 @@ U = aufbauen(anlage={"steuer": [SIR, ZEN]}, weitere=[{"id": "a2", "art": "anlage
 try:
     with sync_playwright() as p:
         b, pg = browser(U, p, breite=390)
+        technik_frei(pg, "a6")   # Lastenheft 16.12.2026 (1.0): Dialoge der Anlagentechnik ohne Vorgang prüfen (Administrator)
         if teil("ibn"):
             pg.goto(U.host + "/#/anlage/a1"); pg.wait_for_selector("h1")
             pid = ibn_starten(pg)
-            reiter_klicken(pg, '[data-reiter="anlage"]'); pg.wait_for_selector("#ia-reiter")
+            ibn_zu(pg, "anlage"); pg.wait_for_selector("#ia-reiter")
             unter = lambda r: reiter_klicken(pg, '#ia-reiter [data-r="%s"]' % r)
 
             def importieren():
@@ -72,7 +73,7 @@ try:
             L.pruefe(not sgv or not sgv.get("gruppen"), "erneuter Import schlägt nichts vor", sgv)
             L.pruefe(pg.locator("#sg-vorschlag").count() == 0, "erneuter Import → keine Karte")
             # Abschluss: genau eine Sirenen-Gruppe in a.steuer, Text von Hand unverändert, tnk gefüllt
-            reiter_klicken(pg, '[data-reiter="abschluss"]'); pg.wait_for_selector("#ibab"); pg.select_option("#ia-ergebnis", index=1)
+            ibn_zu(pg, "abschluss"); pg.wait_for_selector("#ibab"); pg.select_option("#ia-ergebnis", index=1)
             pg.click('[data-a="ibAbschliessen"]'); pg.wait_for_selector("dialog[open]"); ok(pg)
             warte(pg, "document.querySelector('iframe.protokoll')", 10000)
             st = hol(pg, "a1").get("steuer", [])
@@ -89,7 +90,7 @@ try:
             pg.goto(U.host + "/#/anlage/a2"); pg.wait_for_selector("h1")
             pid = ibn_starten(pg, "a2")
             speichere(pg, "pruefung", pid, {"el_steuer_e1": {**SIR, "id": "e1"}})   # „Sirenen OG“ von Hand im Entwurf
-            reiter_klicken(pg, '[data-reiter="anlage"]'); pg.wait_for_selector("#ia-reiter")
+            ibn_zu(pg, "anlage"); pg.wait_for_selector("#ia-reiter")
             unter = lambda r: reiter_klicken(pg, '#ia-reiter [data-r="%s"]' % r)
             unter("mg"); pg.click('[data-a="iaImport"]'); pg.set_input_files("dialog[open] #mi-datei", DATEI)
             pg.wait_for_selector("#mi-ibn"); ok(pg); pg.wait_for_selector("dialog[open]", state="detached"); warte(pg, "true")
@@ -115,7 +116,7 @@ try:
         if teil("weg"):
             pg.goto(U.host + "/#/anlage/a3"); pg.wait_for_selector("h1")
             pid = ibn_starten(pg, "a3")
-            reiter_klicken(pg, '[data-reiter="anlage"]'); pg.wait_for_selector("#ia-reiter")
+            ibn_zu(pg, "anlage"); pg.wait_for_selector("#ia-reiter")
             unter = lambda r: reiter_klicken(pg, '#ia-reiter [data-r="%s"]' % r)
             unter("mg"); pg.click('[data-a="iaImport"]'); pg.set_input_files("dialog[open] #mi-datei", DATEI)
             pg.wait_for_selector("#mi-ibn"); ok(pg); pg.wait_for_selector("dialog[open]", state="detached"); warte(pg, "true")
@@ -123,7 +124,7 @@ try:
             pg.click('#sg-vorschlag [data-a="sgUebernehmen"]'); warte(pg, "!document.querySelector('#sg-vorschlag [data-a=\"sgUebernehmen\"]')")
             L.pruefe(hol(pg, pid).get("ez_steuer_st_sir"), "Ergänzung ez_steuer_st_sir angelegt")
             speichere(pg, "anlage", "a3", {"steuer": [ZEN]})   # Gruppe an der Anlage inzwischen gelöscht
-            reiter_klicken(pg, '[data-reiter="abschluss"]'); pg.wait_for_selector("#ibab"); pg.select_option("#ia-ergebnis", index=1)
+            ibn_zu(pg, "abschluss"); pg.wait_for_selector("#ibab"); pg.select_option("#ia-ergebnis", index=1)
             pg.click('[data-a="ibAbschliessen"]'); pg.wait_for_selector("dialog[open]")
             t = pg.inner_text("dialog[open]")
             L.pruefe("Sirenen OG <i>" in t and "entfällt" in t and pg.locator("dialog[open] i").count() == 0, "Abschluss nennt die gelöschte Steuergruppe (maskiert), Ergänzung entfällt", t)
