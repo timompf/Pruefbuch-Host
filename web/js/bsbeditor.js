@@ -14,7 +14,7 @@ import { entwurfMitBestand, entwurfAusAnlage, holeInUmbau } from './entwurf.js';
  *  behalten ihr Feld). Danach Verweise Netzteil → Modul anpassen, die sich nicht mehr auflösen (genau ein Modul gleicher Adresse in derselben Zentrale). */
 export function teilnehmerSpeichern(pid, T) {
   const p = hol(pid), neu = BS.ringeZuFeldern(T || [], teilnehmerVon(p), hol(p?.anlage)?.teilnehmer || []);   // K3.3: Ringnamen wie an der Anlage
-  const vorh = {}; for (const f of Object.keys(neu)) if (Array.isArray(p[f])) vorh[f] = p[f];
+  const vorh = {}; for (const f of Object.keys(neu)) if (Array.isArray(p[f])) { vorh[f] = p[f]; neu[f] = BS.infoBehalten(p[f], neu[f]); }   // A3: von Hand geänderte Zusatzinfo bleibt
   const { schreiben, behalten } = BS.ringeAbgleichen(vorh, neu, new Set(Object.keys(p.tnHand || {}).filter(f => p.tnHand[f])));
   if (Object.keys(schreiben).length) { speichere('pruefung', pid, schreiben); modulVerweiseAnpassen(pid); }
   return behalten;
@@ -30,7 +30,7 @@ export function modulVerweiseAnpassen(pid) {
 }
 
 // ---------------------------------------------------------------- Ringliste (im Reiter „Anlage“ der IBN)
-const RL = { sub: true };
+const RL = { sub: true, wahl: {} };   // wahl: je Ringfeld die zum Stapeln gewählten Positionen (A1)
 let PID = '';
 /** Netzteile (Bestand der Anlage und Entwurf der Inbetriebnahme) mit Verweis auf ein Modul: Menge der Verweise '<Feld>#<Adresse>' */
 const modulNetze = p => new Set([...(hol(p.anlage)?.netz || []), ...Object.entries(p || {}).filter(([k, v]) => k.startsWith('el_netz_') && v && !v.weg).map(([, v]) => v)].map(n => n.modul).filter(Boolean));
@@ -51,10 +51,11 @@ export function ringlisteBlock(el, p) {
     ${R.map(({ feld, liste: L }) => { const sv = RL.sub ? BS.subAdressVorschlaege(L) : [], sicher = L.every(t => t.topologieSicher);
       return `<details class="block" data-feld="${esc(feld)}"><summary>Zentrale ${esc(L[0]?.zentrale)} · Ring ${esc(L[0]?.ring)} – ${L.length} Teilnehmer${sicher ? '' : ' <span class="marke gelb">Adressreihenfolge gilt als Topologie</span>'}</summary>
       ${sv.length ? `<p class="hinweis">Vorschlag: ${sv.map(x => `${esc(L[x.melder].adresse)} + ${esc(L[x.signalgeber].adresse)} <button class="b mini" data-a="rlStapeln" data-feld="${esc(feld)}" data-a1="${x.melder}" data-b="${x.signalgeber}">stapeln</button>`).join(' · ')}</p>` : ''}
-      <div class="tabelle-rahmen hoch"><table class="liste eng"><thead><tr><th>Pos.</th><th>Adresse</th><th>Rolle</th><th>Typ</th><th>MG/Nr.</th><th></th></tr></thead><tbody>${L.map((t, i) => `<tr><td>${i + 1}</td><td>${esc(t.stapel ? t.stapel.map(s => s.adresse).join(' + ') : t.adresse)}</td><td>${esc(t.stapel ? t.stapel.map(s => s.rolle).join(' + ') : t.rolle)}</td><td>${esc(t.typ || '')}</td><td>${t.mg ? `${t.mg}/${t.nr ?? ''}` : ''}</td>
-        <td class="aktionen">${(t.stapel || [t]).map(x => MODUL_ROLLEN.includes(x.rolle) && x.adresse != null && String(x.adresse) !== '' ? (NM.has(BS.modulRef(feld, x.adresse)) ? `<span class="marke gruen" data-netzteil="${esc(x.adresse)}">Netzteil</span>` : '') + (F.darf(1) ? `<button class="b mini" data-a="rlNetzteil" data-feld="${esc(feld)}" data-adresse="${esc(x.adresse)}" title="Netzteil an diesem Modul anlegen">＋ Netzteil</button>` : '') : '').join('')}<button class="b mini" data-a="rlVerschiebe" data-feld="${esc(feld)}" data-i="${i}" data-d="-1" ${i ? '' : 'disabled'}>↑</button><button class="b mini" data-a="rlVerschiebe" data-feld="${esc(feld)}" data-i="${i}" data-d="1" ${i < L.length - 1 ? '' : 'disabled'}>↓</button>${t.stapel ? `<button class="b mini" data-a="rlEntstapeln" data-feld="${esc(feld)}" data-i="${i}">trennen</button>` : i < L.length - 1 ? `<button class="b mini" data-a="rlStapeln" data-feld="${esc(feld)}" data-a1="${i}" data-b="${i + 1}" title="mit dem nächsten Teilnehmer an einer Ringposition stapeln">stapeln</button>` : ''}</td></tr>`).join('')}</tbody></table></div></details>`; }).join('')}</div>`);
+      <div class="tabelle-rahmen hoch"><table class="liste eng"><thead><tr><th title="zum Stapeln wählen"></th><th>Pos.</th><th>Adresse</th><th>Rolle</th><th>Typ</th><th>MG/Nr.</th><th></th></tr></thead><tbody>${L.map((t, i) => `<tr><td><input type="checkbox" data-c="rlWahl" data-feld="${esc(feld)}" data-i="${i}" ${RL.wahl[feld]?.has(i) ? 'checked' : ''} aria-label="Position ${i + 1} zum Stapeln wählen"></td><td>${i + 1}</td><td>${esc(t.stapel ? t.stapel.map(s => s.adresse).join(' + ') : t.adresse)}</td><td>${esc(t.stapel ? t.stapel.map(s => s.rolle).join(' + ') : t.rolle)}</td><td>${esc(t.typ || '')}</td><td>${t.mg ? `${t.mg}/${t.nr ?? ''}` : ''}</td>
+        <td class="aktionen">${(t.stapel || [t]).map(x => MODUL_ROLLEN.includes(x.rolle) && x.adresse != null && String(x.adresse) !== '' ? (NM.has(BS.modulRef(feld, x.adresse)) ? `<span class="marke gruen" data-netzteil="${esc(x.adresse)}">Netzteil</span>` : '') + (F.darf(1) ? `<button class="b mini" data-a="rlNetzteil" data-feld="${esc(feld)}" data-adresse="${esc(x.adresse)}" title="Netzteil an diesem Modul anlegen">＋ Netzteil</button>` : '') : '').join('')}<button class="b mini${t.info ? ' info-da' : ''}" data-a="rlInfo" data-feld="${esc(feld)}" data-i="${i}" title="${esc(t.info ? 'Zusatzinfo: ' + t.info : 'Zusatzinfo eintragen')}" aria-label="Zusatzinfo">ⓘ</button><button class="b mini" data-a="rlVerschiebe" data-feld="${esc(feld)}" data-i="${i}" data-d="-1" ${i ? '' : 'disabled'}>↑</button><button class="b mini" data-a="rlVerschiebe" data-feld="${esc(feld)}" data-i="${i}" data-d="1" ${i < L.length - 1 ? '' : 'disabled'}>↓</button>${t.stapel ? `<button class="b mini" data-a="rlEntstapeln" data-feld="${esc(feld)}" data-i="${i}">trennen</button>` : ''}</td></tr>`).join('')}</tbody></table></div>
+      <p class="knopfreihe"><button class="b klein" data-a="rlWahlStapeln" data-feld="${esc(feld)}" ${(RL.wahl[feld]?.size || 0) >= 2 ? '' : 'disabled'} title="Gewählte Teilnehmer an der Position des ersten gewählten stapeln">Ausgewählte stapeln</button></p></details>`; }).join('')}</div>`);
 }
-const rlSetzen = (feld, f) => { const p = hol(PID), L = p[feld]; speichere('pruefung', PID, { [feld]: f(L), tnHand: { ...(p.tnHand || {}), [feld]: true } }); UI.neuZeichnen(); };   // von Hand bearbeitet: ein erneuter Import ersetzt den Ring nicht
+const rlSetzen = (feld, f) => { delete RL.wahl[feld]; const p = hol(PID), L = p[feld]; speichere('pruefung', PID, { [feld]: f(L), tnHand: { ...(p.tnHand || {}), [feld]: true } }); UI.neuZeichnen(); };   // von Hand bearbeitet: ein erneuter Import ersetzt den Ring nicht
 A.rlSub = el => { RL.sub = el.checked; UI.neuZeichnen(); };
 /** Modul für ein Netzteil des Entwurfs (el_netz_<id>) mit nicht mehr auflösbarem Verweis wählen (P1.11); der Bestand bleibt in der IBN gesperrt */
 A.rlModul = el => {
@@ -62,7 +63,18 @@ A.rlModul = el => {
   speichere('pruefung', PID, { [k]: { ...p[k], modul: r } }); UI.neuZeichnen();
 };
 A.rlVerschiebe = el => rlSetzen(el.dataset.feld, L => BS.verschiebe(L, +el.dataset.i, +el.dataset.i + +el.dataset.d));
+/** Lastenheft 16.12. (A3): Zusatzinfo des Teilnehmers bearbeiten; von Hand geändert (infoHand) ersetzt ein erneuter Import sie nicht */
+A.rlInfo = async el => {
+  const f = el.dataset.feld, i = +el.dataset.i, t = hol(PID)?.[f]?.[i]; if (!t) return;
+  const w = await dialog(`Zusatzinfo – Adresse ${t.adresse ?? ''}`, `<label class="feld breit"><span>Zusatzinfo <small class="mut">(Zeilen „Bezeichnung: Wert“, höchstens 500 Zeichen)</small></span><textarea data-k="info" maxlength="500" rows="6">${esc(t.info || '')}</textarea></label>`, { beiOk: d => lesen(d).info });
+  if (w === null || w === undefined || w === true) return;
+  rlSetzen(f, L => L.map((x, j) => j === i ? { ...x, info: String(w).slice(0, 500), infoHand: true } : x));
+};
 A.rlStapeln = el => rlSetzen(el.dataset.feld, L => BS.stapeln(L, +el.dataset.a1, +el.dataset.b));
+/** Lastenheft 16.12. (A1): Haken je Zeile, „Ausgewählte stapeln“ ab zwei Haken; die Wahl ändert nichts an der Seite außer dem Knopf (kein Neuzeichnen) */
+A.rlWahl = el => { const f = el.dataset.feld, W = RL.wahl[f] ||= new Set(); if (el.checked) W.add(+el.dataset.i); else W.delete(+el.dataset.i);
+  const k = el.closest('details')?.querySelector('[data-a="rlWahlStapeln"]'); if (k) k.disabled = W.size < 2; };
+A.rlWahlStapeln = el => { const f = el.dataset.feld, W = [...(RL.wahl[f] || [])]; if (W.length < 2) return; delete RL.wahl[f]; rlSetzen(f, L => BS.stapeln(L, W)); };
 A.rlEntstapeln = el => rlSetzen(el.dataset.feld, L => BS.entstapeln(L, +el.dataset.i));
 
 // ---------------------------------------------------------------- Blockschaltbild als Dokument (Blattform seit 11.12.2026)
