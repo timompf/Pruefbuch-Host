@@ -232,4 +232,24 @@ t(gv.length === 1 && gv[0].akkutyp === 'A' && /B/.test(gv[0].bem), 'weitere Akku
 // 4.5 A4: Akku mit Anzahl und Kapazität aus dem Import → Netzteil-Vorschlag
 { const V = S.geraeteVorschlag([], [{ typ: 'Akku M 2 x 44Ah', anz: 2, ah: 44 }]);
   t(V.length === 1 && V[0].ziel === 'netz' && V[0].akkutyp === 'Akku M 2 x 44Ah' && V[0].akkuanz === 2 && V[0].ah === 44, 'Akku 2 × 44 Ah im Netzteil-Vorschlag', V); }
+// Lastenheft 16.12.2026 (3.4 B4): ÜE – übertragene Meldungen werden Steuerungen
+{ const ue = { id: 'g7', bez: 'TUE Siemens' }, M = S.ueMeldungen(ue, ['Brand/Feuer', 'Störung', 'Abschaltung/Revision']);
+  t(M.length === 3 && M.every(g => g.art === 'ÜE-Meldung' && g.ue === 'g7' && g.anz === 1 && g.meldungen.length === 1) && M[1].gruppe === 'ÜE TUE Siemens: Störung', 'drei Meldungen → drei Steuerungen', M);
+  t(JSON.stringify(S.ueMeldungen(ue, ['Störung'])[0].id) === JSON.stringify(M[1].id) && new Set(M.map(g => g.id)).size === 3, 'Ids stabil und verschieden');
+  const Z = S.ueZusammenfuehren([M[1], M[2]]);
+  t(Z.id === M[1].id && JSON.stringify(Z.meldungen) === '["Störung","Abschaltung/Revision"]' && Z.gruppe === 'ÜE TUE Siemens: Störung + Abschaltung/Revision' && Z.ue === 'g7', 'zwei zusammenführen → eine Gruppe mit zwei Meldungen', Z);
+  t(S.ueErkennen({ subtyp: 'Hauptmelder', text: 'Hauptmelder Feuer zu Siemens' }) && S.ueErkennen({ text: 'Störung zu Siemens' }) && S.ueErkennen({ text: 'TUE Feuer' }) && !S.ueErkennen({ text: 'Blitzleuchte' }) && !S.ueErkennen({ text: 'Störungsleuchte Flur' }), 'ueErkennen');
+  const V = S.vorschlag([{ adresse: '1', rolle: 'steuerung', ort: 'Hauptmelder Feuer zu Siemens', subtyp: 'Hauptmelder' }, { adresse: '2', rolle: 'steuerung', ort: 'Lüftung Halle' }]);
+  t(V.find(g => g.gruppe.startsWith('Hauptmelder'))?.art === 'ÜE-Meldung' && V.find(g => g.gruppe.startsWith('Lüftung'))?.art !== 'ÜE-Meldung', 'Import-Vorschlag erkennt die ÜE-Meldung', V); }
+// 3.4 B4: Abgleich der Meldungen eines Geräts mit den Steuergruppen (neue anlegen, entfernte aus der Gruppe bzw. Gruppe löschen)
+{ const g = { id: 'g7', bez: 'TUE', meldungen: ['Brand/Feuer', 'Störung'] }, St = [...S.ueMeldungen(g, ['Brand/Feuer']), S.ueZusammenfuehren(S.ueMeldungen(g, ['Störung', 'Sabotage'])), { id: 'x', gruppe: 'Lüftung' }];
+  const r = S.ueAbgleich(g, { meldungen: ['Brand/Feuer', 'Störung', 'Sabotage'] }, St);
+  t(r.neu.length === 0 && r.weg.length === 0 && r.aendern.length === 1 && JSON.stringify(r.aendern[0].meldungen) === '["Störung"]' && r.aendern[0].gruppe === 'ÜE TUE: Störung', 'Meldung aus einer zusammengeführten Gruppe entfernt', r);
+  const r2 = S.ueAbgleich({ ...g, meldungen: ['Störung', 'Sabotage', 'Revision'] }, { meldungen: ['Brand/Feuer', 'Störung', 'Sabotage'] }, St);
+  t(r2.neu.length === 1 && r2.neu[0].meldungen[0] === 'Revision' && JSON.stringify(r2.weg) === JSON.stringify([St[0].id]), 'neue Meldung → neue Steuerung, entfernte einzelne → Gruppe weg', r2); }
+// 3.4 B4: Vorschlag „ÜE-Meldung“ mit gewählter ÜE → Steuerung mit ue und Meldung
+{ const T = [{ adresse: '1', rolle: 'steuerung', ort: 'Hauptmelder Feuer zu Siemens' }], k = S.schluessel(T)[0];
+  const [e] = S.freigeben([{ id: 'v', gruppe: 'Hauptmelder Feuer zu Siemens', art: 'ÜE-Meldung', ue: 'g7', mitglieder: [k] }], T);
+  const [o] = S.freigeben([{ id: 'w', gruppe: 'Lüftung', art: 'Lüftung', ue: 'g7', mitglieder: [k] }], T);
+  t(e.ue === 'g7' && JSON.stringify(e.meldungen) === '["Hauptmelder Feuer zu Siemens"]' && !('ue' in o), 'freigeben: ÜE-Meldung mit Zuordnung zur ÜE', [e, o]); }
 console.log(`steuergruppen_test: ${ok} Prüfungen bestanden`); if (nok) { console.log(nok + ' FEHLER'); process.exit(1); }

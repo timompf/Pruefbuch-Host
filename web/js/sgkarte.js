@@ -27,6 +27,9 @@ export function sgKarte(ziel, r, { arten = [], mitGruppen = true, geraeteHtml = 
   const AB = G.length ? sgAbgleich(ziel, r) : { H: [], zuordnung: [], nurAnlage: [] }, HN = new Map(AB.H.map(h => [String(h.id), h]));
   const tnZeile = (g, k) => { const t = nach.get(k) || {}, info = [t.ring ? `Ring ${t.ring}` : '', t.adresse, t.typ, t.mg != null && t.mg !== '' ? `MG ${t.mg}` : t.zone].filter(Boolean).join(' · ');
     return `<li><label class="check"><input type="checkbox" data-sgm="${esc(k)}"> ${esc(t.ort || t.adresse || k)}</label> <small class="mut">${esc(info)}</small>${G.length > 1 ? ` <select data-c="sgVerschieben" data-sgk="${esc(k)}" aria-label="${esc(t.ort || k)} in eine andere Gruppe verschieben"><option value="">verschieben nach …</option>${G.filter(x => x !== g).map(x => `<option value="${esc(x.id)}">${esc(x.gruppe)}</option>`).join('')}</select>` : ''}</li>`; };
+  // 3.4 B4: als ÜE-Meldung erkannte Steuerung einer Übertragungseinrichtung zuordnen (Auswahl, nichts automatisch)
+  const UE = ziel.ueGeraete ? ziel.ueGeraete(r) : [];
+  const ueWahl = g => `<select data-c="sgGruppe" data-id="${esc(g.id)}" data-f="ue" aria-label="Übertragungseinrichtung der Meldung"><option value="">– welche ÜE? –</option>${UE.map(u => `<option value="${esc(u.id)}" ${g.ue === u.id ? 'selected' : ''}>ÜE ${esc(u.bez || u.typ || u.id)}</option>`).join('')}</select>`;
   const hName = h => `${h.gruppe || '–'}${h.entwurf ? ' (Entwurf)' : ''}`;
   // Zuordnung je Gruppe mit den Unterschieden nebeneinander (Anzahl und Orte, nur im Import bzw. nur in der Gruppe)
   const zuordnung = g => {
@@ -43,7 +46,7 @@ export function sgKarte(ziel, r, { arten = [], mitGruppen = true, geraeteHtml = 
   const gruppen = G.length ? `<div class="sg-abgleich"><div class="sg-import"><h4>Aus dem Import</h4><ul class="sg-liste">${G.map(g => `<li class="sg-gruppe" data-sgg="${esc(g.id)}"><div class="sg-kopf"><input type="checkbox" data-sgwahl="${esc(g.id)}" aria-label="Gruppe ${esc(g.gruppe)} wählen">
       <input data-c="sgGruppe" data-id="${esc(g.id)}" data-f="gruppe" value="${esc(g.gruppe)}" maxlength="80" aria-label="Name der Steuergruppe">
       <select data-c="sgGruppe" data-id="${esc(g.id)}" data-f="art" aria-label="Steuerungsart">${[...new Set([...arten, g.art].filter(Boolean))].map(a => `<option ${a === g.art ? 'selected' : ''}>${esc(a)}</option>`).join('')}</select>
-      <span class="marke grau" title="Teilnehmer">${g.mitglieder.length}</span></div>${zuordnung(g)}<ul class="sg-mitglieder">${g.mitglieder.map(k => tnZeile(g, k)).join('')}</ul></li>`).join('')}</ul></div>${vorhanden}</div>
+      <span class="marke grau" title="Teilnehmer">${g.mitglieder.length}</span>${g.art === 'ÜE-Meldung' ? ueWahl(g) : ''}</div>${zuordnung(g)}<ul class="sg-mitglieder">${g.mitglieder.map(k => tnZeile(g, k)).join('')}</ul></li>`).join('')}</ul></div>${vorhanden}</div>
     <label class="check"><input type="checkbox" id="sg-anzorte" data-c="sgAnzOrte" ${v.anzOrte ? 'checked' : ''}> Anzahl und Orte ergänzen (bei „zu bestehender Gruppe“)</label>
     <div class="knopfreihe"><button class="b" data-a="sgZusammen" title="angehakte Gruppen zu einer zusammenlegen">Zusammenlegen</button><button class="b" data-a="sgAufteilen" title="angehakte Teilnehmer einer Gruppe in eine neue Gruppe">Aufteilen</button><button class="b primaer" data-a="sgUebernehmen">Übernehmen</button><button class="b gefahr" data-a="sgVerwerfen">Verwerfen</button></div>` : '';
   return `<div class="karte" id="sg-vorschlag"><h3>${G.length ? 'Steuergruppen: Import und Anlage' : 'Vorschlag aus dem Import'} <small class="mut">${esc(v.fmt || 'Import')}</small></h3>
