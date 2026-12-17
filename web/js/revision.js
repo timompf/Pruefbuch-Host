@@ -90,6 +90,12 @@ export async function protokollNeuErzeugen(art, x) {
   const k = `${x.id}:${revNr(x)}`; if (erzeugt.has(k)) return; erzeugt.add(k);
   try {
     const y = hol(x.id); if (!y?.protokoll_neu) return;
+    if (art === 'pruefung' && !String(y.protokoll || '').trim()) {   // Lastenheft 16.12.2026 (5.0): Protokoll ist ein Dokument → neuer Stand R+1
+      await dokumentNachZusammenfuehrung(y);
+      if (!hol(x.id)?.protokoll_neu) return;
+      speichere(art, x.id, { protokoll_neu: null });
+      UI.neuZeichnen(); return;
+    }
     const html = await altHtml(art, y);
     if (!hol(x.id)?.protokoll_neu) return;   // inzwischen vom Server gekommen
     speichere(art, x.id, { protokoll: html, protokoll_neu: null });
@@ -98,6 +104,18 @@ export async function protokollNeuErzeugen(art, x) {
     erzeugt.delete(k);   // ein späterer Versuch (nächstes Öffnen der Ansicht) bleibt möglich; kein Dialog
     console.warn('Protokoll neu erzeugen fehlgeschlagen:', e);
   }
+}
+/** 5.0: neuer Stand des Protokoll-Dokuments nach einem zweiten Abschluss. Feste Kennung je Prüfung und Revision (<id>-r<n>), damit zwei Geräte,
+ *  die gleichzeitig neu erzeugen, denselben Datensatz schreiben statt zwei Stände. Ohne Dokument (IBN, deren Protokoll noch nicht angelegt ist) nichts. */
+export async function dokumentNachZusammenfuehrung(p) {
+  const nr = revNr(p), id = `${p.id}-r${nr}`; if (hol(id)) return id;
+  const notiz = `Revision ${revName(nr)}: zwei Abschlüsse zusammengeführt`;
+  if (p.art === 'Inbetriebnahme') {
+    const I = await import('./ibn.js'), alt = I.ibnProtokollVon(p.id); if (!alt) return '';
+    return I.ibnProtokollNeuerStand(p.id, { id, notiz });
+  }
+  const PR = await import('./pruefung.js'); if (!PR.pruefprotokollVon(p.id)) return '';
+  return PR.pruefprotokollAblegen(p.id, { id, notiz });
 }
 /** K1.3: nach jedem Abgleich – (1) Protokolle mit protokoll_neu gleich neu erzeugen (nicht erst beim Öffnen der Ansicht);
  *  (2) Hinweis „… als Revision R0n zusammengeführt“, wenn der Server einen hier gesendeten Abschluss erst später zusammengeführt hat
@@ -125,6 +143,10 @@ A.revAlt = async el => {
   const x = hol(el.dataset.id), nr = +el.dataset.nr; if (!x) return;
   const f = (x.rev_alt || []).find(y => +y.nr === nr);
   const html = f?.html || (inRev(x) && nr === revNr(x) - 1 ? x.rev.html || x.rev.basis?.protokoll : '') || '';
+  if (!html && !f?.nicht_erzeugt) {   // 5.0: Protokoll als Dokument – die frühere Fassung ist ein früherer Stand des Dokuments
+    const D = liste('dokument', d => d.pruefung === x.id && (d.art === 'pruefprotokoll' || d.art === 'ibnprotokoll') && !d.geloescht).sort((a, b) => (+a.rev || 0) - (+b.rev || 0) || String(a.zeit || '').localeCompare(String(b.zeit || '')));
+    if (D.length) { location.hash = (await import('./dokumenteditor.js')).dokLink(D[Math.min(nr, D.length) - 1].id); return; }
+  }
   if (!html) { toast('Diese Fassung ist auf dem Gerät nicht vorhanden.', 'fehler'); return; }
   const P = await import('./protokoll.js');
   P.vorschau(html, `Protokoll ${revName(nr)} (ersetzt durch ${revName(nr + 1)})`);
