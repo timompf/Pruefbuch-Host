@@ -717,6 +717,22 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
   const eigene = z => z.kundeDb ? proK.get(z.kundeDb) || [] : [];
   for (const z of Z) for (const ob of z.ob) Object.assign(ob, { vorhanden: false, diff: [], dbId: null, doppelt: null, imObjekt: false, perAnr: false });
   const { benutzt } = anlagenErkennen(Z, dbA, { typen, extra: VL.typen || {}, fest: opt.anlageFest, herkunft: opt.herkunft || null });
+  // Lastenheft 16.12.2026 (G3): neuer bzw. anderer Kunde am bekannten Objekt = Kundenwechsel. Eindeutig ist er bei gleicher (normalisierter)
+  // Objektanschrift, gleichem Anlagentyp, genau einer solchen Anlage am Objekt und gleicher oder fehlender Anlagennummer: Die Anlage bleibt mit
+  // Historie, Prüfungen und Mängeln und wechselt zum neuen Kunden. Mehrere Anlagen dieses Typs oder abweichende Nummer → Klärungsfall „kundenwechsel?“.
+  const objAdrGleich = (o, adr) => { const A = adrN(adr), B = adrN(o); return !!(A.str && B.str) && adrVergleichN(A, B) === 'gleich'; };
+  for (const z of Z) z.ob.forEach(ob => {
+    if (ob.doppelt || ob.zuordnung?.stufe !== 'neu' || z.kunde?.stufe === 'klaerung' || !z.objAdr || z.objAdrVomKunde || opt.anlageFest === 'neu') return;   // nur ein echter Standort (keine aus der Kundenanschrift abgeleitete)
+    const O = new Set(dbO.filter(o => !o.adresseVomKunden && objAdrGleich(o, z.objAdr)).map(o => o.id)); if (!O.size) return;
+    const amObjekt = dbA.filter(a => !a.ehemalig && O.has(a.objekt) && a.typ === ob.typ), fremd = amObjekt.filter(a => a._kunde !== z.kundeDb);
+    if (!fremd.length || fremd.length !== amObjekt.length) return;   // eigene Anlage gleichen Typs dort: das ist kein Kundenwechsel
+    const ak = anrRein(ob.anr), passt = fremd.filter(a => !ak || !anrRein(a.anr) || anrRein(a.anr) === ak);
+    if (O.size === 1 && amObjekt.length === 1 && passt.length === 1 && !benutzt.has(passt[0].id)) {
+      const a = passt[0]; ob.dbId = a.id; benutzt.set(a.id, { z, ob });
+      ob.kundenwechsel = { anlage: a.id, objekt: a.objekt, alt: a._kunde, neu: z.kundeDb || null };
+      ob.zuordnung = { stufe: 'sicher', kandidaten: [a.id], grund: 'Kundenwechsel am Objekt', erkanntUeber: 'gleiche Objektanschrift und Anlagentyp, anderer Kunde', hinweise: [] };
+    } else ob.zuordnung = { stufe: 'klaerung', art: 'kundenwechsel?', kandidaten: [...new Set(amObjekt.map(a => a.id))].sort(), grund: 'Kundenwechsel am Objekt?', erkanntUeber: 'gleiche Objektanschrift und Anlagentyp, anderer Kunde', hinweise: [] };
+  });
   const tName = k => typen[k]?.name || k || '';
   const kName = id => (dbK.find(k => k.id === id) || {}).name || '';
   const kundeTeil = z => z.nrs?.length ? z.nrs.map(x => x.toLowerCase()).sort().join('/') : nameSchluessel(z.w.name).schluessel || '-';
@@ -783,6 +799,10 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
       if (ob.dbId) {
         const a = aIdx.get(ob.dbId); ob.vorhanden = true;
         const add = (k, feld, alt, neu, wert = neu, ziel = 'anlage') => ob.diff.push({ k, feld, alt: txt(alt), neu: txt(neu), wert, ziel, art: txt(alt) ? 'geaendert' : 'ergaenzt' });
+        if (ob.kundenwechsel) {   // G3: Vertragskunde wechselt; der bisherige Kunde bleibt am Objekt (ohne Vertrag)
+          ob.diff.push({ k: 'kundenwechsel', feld: 'Kunde (Kundenwechsel am Objekt)', alt: kName(ob.kundenwechsel.alt), neu: w.name, wert: ob.kundenwechsel, ziel: 'anlage', art: 'geaendert' });
+          z.m.push(['warnung', `Kundenwechsel am Objekt: Anlage ${nm} gehört bisher zu „${kName(ob.kundenwechsel.alt)}“ und wechselt zu „${w.name}“. Sie bleibt mit Prüfungen und Mängeln erhalten; „${kName(ob.kundenwechsel.alt)}“ bleibt am Objekt (ohne Vertrag).`]);
+        }
         // Reaktivierung (Spec 4.6): gekündigte Anlage („Kein Wartungsvertrag“, mit oder ohne Vermerk) steht sicher zugeordnet wieder in der Liste →
         // eine Änderung „wieder unter Vertrag“ mit Vertrag/Intervall aus der Datei, sonst aus gekuendigt.vorher; ohne beides bleibt sie ohne Vertrag
         let reakt = null;

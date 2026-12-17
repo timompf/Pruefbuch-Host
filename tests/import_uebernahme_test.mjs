@@ -833,5 +833,27 @@ const anlagenVon = (s, kid) => ST.anlagenDesKunden(kid, s.alle('anlage'), s.alle
   pruefe(zo.stufe === 'sicher' && P.zeilen[0].ob[0].dbId === 'a1', 'I2: gleiche ANr im ähnlichen Objekt, aber anderer Typ → exakter Treffer bleibt sicher', zo);
 }
 
+// ---------- Lastenheft 16.12.2026 (G3): neuer Kunde am bekannten Objekt (Kundenwechsel) – Anlage bleibt mit Historie, wechselt zum neuen Kunden
+{
+  const s = speicherNeu();
+  importiere(s, [z('Alt Verwaltung GmbH', '8101', 'Rathaus', { sstr: 'Markt 1', sort: '30159 Hannover', vertrag: 'Basis' })]);
+  const a0 = s.alle('anlage')[0], o0 = s.alle('objekt')[0], kAlt = s.alle('kunde')[0];
+  const { P, r } = importiere(s, [z('Neu Facility AG', '8202', 'Rathaus Hannover', { str: 'Bahnweg 9', sstr: 'Markt 1', sort: '30159 Hannover', vertrag: 'Premium' })], { opt: { vollstaendig: true } });
+  const kNeu = s.alle('kunde').find(k => k.name === 'Neu Facility AG'), A = s.alle('anlage');
+  pruefe(r.ok && A.length === 1 && A[0].id === a0.id && A[0].kunde === kNeu?.id, 'G3: gleiche Objektanschrift + Typ, anderer Kunde → dieselbe Anlage, Vertragskunde ist der neue Kunde', { A, kNeu });
+  pruefe(!(P.kuendigen || []).some(x => x.id === a0.id) && P.zeilen[0].ob[0].kundenwechsel?.anlage === a0.id && P.zeilen[0].status !== 'fehler', 'G3: keine Kündigung, Plan zeigt den Kundenwechsel', P.zeilen[0].ob[0]);
+  const o1 = s.hol(o0.id);
+  pruefe(ST.verbunden(o1, kNeu.id) && ST.verbunden(o1, kAlt.id) && s.alle('objekt').length === 1, 'G3: neuer Kunde am Objekt verknüpft, alter Kunde bleibt verbunden (ohne Vertrag)', o1);
+  pruefe(A[0].vertrag === 'Premium', 'G3: Vertrag aus der neuen Zeile', A[0].vertrag);
+}
+{ // zwei BMA am Objekt → nicht eindeutig: Klärungsfall „Kundenwechsel am Objekt?“
+  const s = speicherNeu();
+  importiere(s, [z('Alt Verwaltung GmbH', '8101', 'Rathaus', { sstr: 'Markt 1', sort: '30159 Hannover', anr: '1' }), z('Alt Verwaltung GmbH', '8101', 'Rathaus', { sstr: 'Markt 1', sort: '30159 Hannover', anr: '2' })]);
+  const n0 = s.alle('anlage').length;
+  const { P } = importiere(s, [z('Neu Facility AG', '8202', 'Rathaus', { sstr: 'Markt 1', sort: '30159 Hannover' })]);
+  const ob = P.zeilen[0].ob[0];
+  pruefe(n0 === 2 && ob.zuordnung?.stufe === 'klaerung' && ob.zuordnung?.art === 'kundenwechsel?' && s.alle('anlage').length === 2, 'G3: zwei BMA am Objekt → Klärungsfall „kundenwechsel?“, keine neue Anlage', ob.zuordnung);
+}
+
 console.log(`Übernahme: ${ok} bestanden, ${nok} fehlgeschlagen`);
 process.exit(nok ? 1 : 0);
