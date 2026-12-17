@@ -77,6 +77,7 @@ export const darf = n => stufe() >= n;
 /** Lastenheft 16.12.2026 (2.6, 7): Dokument-Rechte – Kopie der Regel darf_dok in server.py (Administrator immer, Einzelrechte rechte.dok
  *  gelten genau, sonst Vorgabe nach Rolle; „Siegel aufheben“ auch der Ersteller des Dokuments) */
 export const DOK_RECHTE = { dok_bearbeiten: 1, dok_unterschreiben: 1, dok_kunde: 1, dok_siegel: 2, dok_loeschen: 2 };
+export const DOK_RECHT_NAMEN = { dok_bearbeiten: 'Dokumente bearbeiten und erstellen', dok_unterschreiben: 'als Errichter unterschreiben', dok_kunde: 'Kunden unterschreiben lassen', dok_siegel: 'Siegel aufheben bzw. Revision anlegen', dok_loeschen: 'Dokumente löschen' };
 export function darfDok(recht, dok = null, ich = S.benutzer) {
   const st = ROLLEN.indexOf(ich?.rolle); if (st >= 3) return true;
   if (recht === 'dok_siegel' && dok?.ersteller && dok.ersteller === ich?.name) return true;
