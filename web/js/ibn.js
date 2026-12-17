@@ -251,9 +251,9 @@ export function anlageDokKontext(a, m) {
 }
 function dokKontext(p0, m) {
   const p = hol(p0.id) || p0, a = hol(p.anlage), au = p.auftrag && hol(p.auftrag);
-  const unterw = liste('einsatz', e => e.anlage === a.id && (e.art === 'unterweisung' || e.art === 'uebergabe') && (!p.auftrag || e.auftrag === p.auftrag)).flatMap(e => (e.personen || []).map(x => ({ name: x.name, funktion: x.funktion })));
+  const unterw = liste('einsatz', e => e.anlage === a.id && (e.art === 'unterweisung' || e.art === 'uebergabe') && (!F.echterAuftrag(p) || e.auftrag === p.auftrag)).flatMap(e => (e.personen || []).map(x => ({ name: x.name, funktion: x.funktion })));
   // 1.9.0 (B10): Phasen Unterweisung/Übergabe (desselben Auftrags, ohne Auftrag die der Anlage) – jüngste je Art
-  const ph = art => liste('einsatz', e => e.anlage === a.id && e.art === art && (!p.auftrag || e.auftrag === p.auftrag)).sort((x, y) => String(y.datum || '').localeCompare(String(x.datum || '')))[0];
+  const ph = art => liste('einsatz', e => e.anlage === a.id && e.art === art && (!F.echterAuftrag(p) || e.auftrag === p.auftrag)).sort((x, y) => String(y.datum || '').localeCompare(String(x.datum || '')))[0];
   const punkte = e => CL.fuerDokument(F.ckStand(e));
   const eu = ph('unterweisung'), eue = ph('uebergabe'), bem = e => NO.protokollText(NO.notizenAusPruefung(e));
   const ud = eu && liste('dokument', d => d.anlage === a.id && d.art === 'unterweisung' && d.fertig).sort((x, y) => (+y.rev || 0) - (+x.rev || 0))[0];
@@ -473,7 +473,7 @@ A.ibVorschau = () => { const q = hol(PID); autoAbgleich(q, hol(q.anlage)); pruef
 A.ibVerwerfen = async () => {
   const g = await dialog('Inbetriebnahme abbrechen', `<p>Der Stand bleibt als „abgebrochen“ zur Ansicht erhalten und lässt sich nicht fortsetzen.</p>${felder([['grund', 'Grund (freiwillig)', 'text']])}`, { okText: 'Abbrechen', abbrechen: 'Zurück', beiOk: d => lesen(d).grund || '–' });
   if (!g) return; const p = hol(PID);
-  speichere('pruefung', PID, { status: 'abgebrochen', abgebrochen: { grund: g, zeit: jetztIso(), von: S.benutzer.name } }); vorgangBeenden('pruefung', PID); internerAuftragFertig(PID); location.hash = p.auftrag ? `#/auftrag/${p.auftrag}/phase-${p.id}` : `#/anlage/${p.anlage}/pruefungen`;
+  speichere('pruefung', PID, { status: 'abgebrochen', abgebrochen: { grund: g, zeit: jetztIso(), von: S.benutzer.name } }); vorgangBeenden('pruefung', PID); internerAuftragFertig(PID); location.hash = F.echterAuftrag(p) ? `#/auftrag/${p.auftrag}/phase-${p.id}` : `#/anlage/${p.anlage}/pruefungen`;
 };
 A.ibAbschliessen = async () => {
   { const q = hol(PID); autoAbgleich(q, hol(q?.anlage)); }   // Werte aus Matrix und Messung auf den letzten Stand

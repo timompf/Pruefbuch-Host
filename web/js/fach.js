@@ -493,6 +493,8 @@ export const techniker = () => technikerListe().map(t => t.name);
 export const NICHTS = /^(-+|–|nein|nichts|keine?( neuen?)?( mängel)?|ohne befund|o\.?\s?b\.?|i\.?\s?o\.?|ok|in ordnung|entfällt)[\s.!]*$/i;
 
 // Aufträge: offen, solange der letzte Stand der Liste (Abgeschlossen) nicht erreicht und der Auftrag nicht archiviert ist
+/** Lastenheft 16.12.2026 (1.0a): Kennung des echten Auftrags eines Vorgangs; ein interner Auftrag zählt wie „ohne Auftrag“ (Quellen sind dann die Vorgänge der Anlage) */
+export const echterAuftrag = v => { const au = v?.auftrag && hol(v.auftrag); return au && !au.intern ? au.id : ''; };
 export const auftragFertig = x => x.archiv || x.status === listen().auftragstatus.at(-1) || klein(x.status) === 'abgeschlossen';
 /** offene echte Aufträge; interne Aufträge (zu Einsätzen ohne Auftrag) zählen hier nicht */
 export const offeneAuftraege = aid => liste('auftrag', x => (!aid || auftragHat(x, aid)) && !x.intern && !auftragFertig(x));
