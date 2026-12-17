@@ -4,9 +4,11 @@ Wer eine Aufgabe übernimmt, schreibt seinen Namen dahinter und legt einen Branc
 Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/superpowers/specs/` bzw. `docs/superpowers/plans/`. Erledigte Entwürfe und Pläne werden entfernt; sie bleiben im Git-Verlauf.
 
 ## In Arbeit
-- Lastenheft 16.12.2026 (Bedienung, Anlagenänderung, Import, Abläufe, Blockschaltbild) – Claude – Schritt 1 in `fix/bedienung-16-12`, Schritte 1b–5 folgen
+- Lastenheft 16.12.2026 (Bedienung, Anlagenänderung, Import, Abläufe, Blockschaltbild) – Claude – Schritt 1 erledigt (PR #49), Schritt 1b in `feature/auftrag-einheitlich`, Schritte 2–5 folgen
 
 ## Geplant
+- Gefunden in 1b: Lehnt der Server ein Feld eines neuen Datensatzes ab (z. B. unbekannter Schlüssel in vo_<id>), verwirft das Gerät den ganzen neuen Datensatz – hier wäre ein interner Auftrag verloren gegangen. Besser: nur das Feld verwerfen und als Konflikt melden
+- Zurückgestellt aus 1b: Unterreiter „Instandsetzung“, „Inbetriebnahme“, „Abnahme/SV“, „Übergabe/Unterweisung“ unter Vorgänge bleiben als Arbeitslisten (Spec: nur Aufträge) – mit dem Auftraggeber klären
 - Zurückgestellt aus K2: Gleichzeitiges Verschieben im selben Blockschaltbild kann für die gezeichneten Blätter (Feld bloecke) noch einen Konflikt ablegen; die Positionen selbst bleiben erhalten
 - Grenze aus P4: Die JS-Regeln (`abschluesseZusammenfuehren` in `web/js/abschluss.js`) dienen nur dem Gleichlauf mit dem Server bzw. den Tests – die Oberfläche führt selbst nicht zusammen
 - Zurückgestellt aus K4: Nach „Neue Version“ bzw. dem Hochladen von Plänen und Dateien zeichnet die Dokumentliste nach festen 1,2–1,5 s neu (`web/js/anlage.js`); ist der Upload langsamer, erscheint die neue Datei erst beim nächsten Neuzeichnen – besser neu zeichnen, wenn die Warteschlange leer ist

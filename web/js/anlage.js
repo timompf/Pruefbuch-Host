@@ -3,6 +3,7 @@
 import { A, UI, $, $$, esc, de, heute, jetztIso, uid, dialog, frage, hinweis, felder, lesen, pflicht, toast, klein, sortDe, nummern, bereiche, komma, mehrzahl, zahl, verkleinern, dateiWahl, herunterladen, blobB64, feldSetzen } from './kern.js';
 import { S, hol, liste, speichere, loesche, dateiAblegen, dateiUrl, dateienListe, api } from './speicher.js';
 import * as F from './fach.js';
+import * as PH from './phasen.js';
 import * as BER from './bereiche.js';
 import * as MP from './melderpruefung.js';
 import * as MX from './meldermatrix.js';
@@ -784,7 +785,7 @@ function pruefungen(c, a) {
     <table class="liste k-pruef"><thead><tr><th>Art</th><th>Quartal</th><th>Datum</th><th>Techniker</th><th>Stand</th><th></th></tr></thead><tbody>
     ${L.map(p => `<tr class="${p.storno ? 'storno' : ''}"><td>${esc(p.art)}${p.importiert ? ' <small class="mut">(übernommen)</small>' : ''}</td><td>${p.quartal ? `Q${p.quartal}/${p.jahr}` : ''}</td><td>${de(p.datum || p.tage?.[0])}</td>
       <td>${esc(Array.isArray(p.techniker) ? p.techniker.join(', ') : p.techniker || '')}</td><td>${p.storno ? '<span class="marke grau">storniert</span>' : p.status === 'abgeschlossen' ? '<span class="marke gruen">abgeschlossen</span>' + revMarke(p) : p.status === 'abgebrochen' ? '<span class="marke grau">abgebrochen</span>' : inRev(p) ? revMarke(p) : '<span class="marke gelb">läuft</span>'}</td>
-      <td><a class="b mini" href="#/${F.ibnArt(p.art) ? 'ibn' : 'pruefung'}/${p.id}">${p.status === 'laufend' ? 'Weiter' : 'Ansehen'}</a></td></tr>`).join('')}</tbody></table>${L.length ? '' : '<p class="leer">Noch keine Prüfungen.</p>'}`;
+      <td><a class="b mini" href="${esc(PH.vorgangLink({ id: p.id, auftrag: p.auftrag && hol(p.auftrag) ? p.auftrag : '' }))}">${p.status === 'laufend' ? 'Weiter' : 'Ansehen'}</a></td></tr>`).join('')}</tbody></table>${L.length ? '' : '<p class="leer">Noch keine Prüfungen.</p>'}`;
 }
 
 // ---------------------------------------------------------------- Mängel
@@ -862,7 +863,7 @@ function einsaetze(c, a) {
   c.innerHTML = `<div class="titelzeile"><h2>Einsätze</h2>${F.darf(1) ? `<button class="b primaer" data-a="einsatzNeu" data-id="${a.id}">＋ Einsatz</button>` : ''}</div>
     <p class="mut">Instandsetzung, Störungseinsatz, Errichtung mit Montageplanung, Abnahme, Übergabe an den Betreiber und Unterweisung – mit Unterschrift. Jeder Einsatz hängt an einem Auftrag; ohne Auftrag entsteht ein interner Auftrag.</p>
     <table class="liste k-einsatz"><thead><tr><th>Datum</th><th>Art</th><th>Titel</th><th>Auftrag</th><th>Techniker</th><th>Stand</th></tr></thead><tbody>
-    ${L.map(e => `<tr><td>${de(e.datum)}</td><td>${esc(e.artName || e.art)}</td><td><a href="#/einsatz/${e.id}">${esc(e.titel || '(ohne Titel)')}</a></td><td>${esc(hol(e.auftrag)?.nummer || '')}</td><td>${esc(e.techniker || '')}</td><td>${e.status === 'abgeschlossen' ? '<span class="marke gruen">abgeschlossen</span>' + revMarke(e) : inRev(e) ? revMarke(e) : '<span class="marke gelb">offen</span>'}</td></tr>`).join('')}</tbody></table>${L.length ? '' : '<p class="leer">Keine Einsätze.</p>'}`;
+    ${L.map(e => `<tr><td>${de(e.datum)}</td><td>${esc(e.artName || e.art)}</td><td><a href="${esc(PH.vorgangLink({ id: e.id, auftrag: e.auftrag && hol(e.auftrag) ? e.auftrag : '' }))}">${esc(e.titel || '(ohne Titel)')}</a></td><td>${esc(hol(e.auftrag)?.nummer || '')}</td><td>${esc(e.techniker || '')}</td><td>${e.status === 'abgeschlossen' ? '<span class="marke gruen">abgeschlossen</span>' + revMarke(e) : inRev(e) ? revMarke(e) : '<span class="marke gelb">offen</span>'}</td></tr>`).join('')}</tbody></table>${L.length ? '' : '<p class="leer">Keine Einsätze.</p>'}`;
 }
 
 // ---------------------------------------------------------------- Notizen und Aufträge
@@ -893,7 +894,7 @@ export async function auftragDialog(id, aid = AID, vorgabe = null) {
   const KD = await import('./kunde.js'), KT = await import('./kontakte.js'), SW = await import('./suchwahl.js');
   // Vorgänge im Auftrag: verknüpfte Einsätze öffnen, weitere im selben Auftrag anlegen (Folgeschritte entstehen hier, nicht als neuer Auftrag)
   const vorgaenge = !id ? '' : `<h3>Vorgänge</h3><div id="auvg">${VG.length ? `<ul class="schlicht">${VG.map(e => `<li><a href="#/einsatz/${e.id}" data-zu>${de(e.datum)} · ${esc(E.EARTEN[e.art] || e.art)}: ${esc(e.titel || '')}</a> <span class="marke ${e.status === 'abgeschlossen' ? 'gruen' : 'gelb'}">${e.status === 'abgeschlossen' ? 'abgeschlossen' : 'offen'}</span></li>`).join('')}</ul>` : '<p class="mut">Noch keine Vorgänge in diesem Auftrag.</p>'}
-    ${anlVg && F.darf(1) ? `<div class="knopfreihe">${['errichtung', 'unterweisung', 'abnahme', 'uebergabe', 'instandsetzung'].filter(k => F.darfTaetig(F.EINSATZ_TAET[k], anlVg)).map(k => `<button type="button" class="b klein" data-auvgneu="${k}">＋ ${esc(E.EARTEN[k])}</button>`).join('')}</div>` : ''}</div>`;
+    ${anlVg && F.darf(1) ? `<div class="knopfreihe">${['unterweisung', 'abnahme', 'uebergabe', 'instandsetzung'].filter(k => F.darfTaetig(F.EINSATZ_TAET[k], anlVg)).map(k => `<button type="button" class="b klein" data-auvgneu="${k}">＋ ${esc(E.EARTEN[k])}</button>`).join('')}</div>` : ''}</div>`;
   const anl = !aid ? `<div class="feld breit"><span>Anlage</span>${(await import('./suchwahl.js')).wahlFeld('au-anlage', 'anlage', '')}</div>` : '';
   const ok = await dialog(id ? (w.intern ? 'Interner Auftrag' : 'Auftrag bearbeiten') : 'Auftrag anlegen', `${w.intern ? `<p class="hinweis" id="auintern">Interner Auftrag zu einem Vorgang ohne Auftrag. Er steht nicht im Reiter „Aufträge“. Mit einer echten Auftragsnummer wird er zu einem normalen Auftrag, oder er geht in einem vorhandenen Auftrag auf: <button type="button" class="b klein" data-a="auUmwandeln" data-id="${id}">In Auftrag umwandeln</button> <button type="button" class="b klein" data-a="auZuordnen" data-id="${id}">Einem Auftrag zuordnen</button></p>` : ''}<div class="raster">${anl}${felder([['nummer', w.intern ? 'Interne Nummer' : 'Auftragsnummer', 'text', { pflicht: true, max: 32, nurLesen: !!w.intern }], ['datum', 'Datum', 'datum', { pflicht: true }], ['titel', 'Titel', 'text', { pflicht: true, max: 150 }], ['status', 'Stand', 'wahl', { werte: F.listen().auftragstatus }],
     ['prioritaet', 'Priorität', 'wahl', { werte: ['Niedrig', 'Mittel', 'Hoch'] }], ['massnahme', 'Grund der Maßnahme', 'textlang', { zeilen: 2 }],
