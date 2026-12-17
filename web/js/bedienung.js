@@ -18,7 +18,7 @@ export function tasten(ansicht = {}) {
   if (ansicht.tabelle) T.push({ taste: '↑ / ↓', text: 'in Tabellen mit Eingabefeldern in die Zeile darüber bzw. darunter' });
   if (ansicht.plan) T.push({ taste: '＋ / − / 0', text: 'Plan vergrößern, verkleinern, einpassen' }, { taste: 'Pfeiltasten', text: 'Ausschnitt des Plans verschieben' }, { taste: 'M', text: '„Marker setzen“ ein- oder ausschalten' }, { taste: 'Entf / Rücktaste', text: 'den gewählten bzw. zuletzt angetippten Marker entfernen (mit Rückfrage)' });
   if (ansicht.bsb) T.push({ taste: '＋ / − / 0', text: 'Blockschaltbild vergrößern, verkleinern, einpassen' }, { taste: 'Pfeiltasten', text: 'Ausschnitt des Blockschaltbilds verschieben' },
-    { taste: 'Pfeiltasten', text: 'gewähltes Gerät im Blockschaltbild um ein Rasterfeld verschieben' }, { taste: 'Umschalt + Pfeiltasten', text: 'gewähltes Gerät um fünf Rasterfelder verschieben' }, { taste: 'Pos1', text: 'gewähltes Gerät wieder automatisch setzen' });   // P5.3: Gerät gewählt mit Klick oder Tab
+    { taste: 'Pfeiltasten', text: 'gewähltes Gerät im Blockschaltbild um ein Rasterfeld verschieben' }, { taste: 'Umschalt + Pfeiltasten', text: 'gewähltes Gerät um fünf Rasterfelder verschieben' }, { taste: 'Strg + Pfeiltasten', text: 'zum nächsten Gerät in Pfeilrichtung wechseln (Tab verlässt die Zeichnung)' }, { taste: 'Pos1', text: 'gewähltes Gerät wieder automatisch setzen' });   // P5.3: Gerät gewählt mit Klick oder Tab
   const gesehen = new Set(); return T.filter(t => { const k = t.taste + '|' + t.text; if (gesehen.has(k)) return false; gesehen.add(k); return true; });
 }
 

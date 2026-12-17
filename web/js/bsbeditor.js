@@ -131,7 +131,8 @@ export function bsbEditor(el, d, ed, logo = '') {
   hervorheben();
   ORTE = B.map(b => b.orte || {});
   if (!ed) return;
-  for (const g of $$('#bsb-svg .geraet', el)) { g.setAttribute('tabindex', '0'); g.setAttribute('role', 'button'); g.setAttribute('aria-label', `Gerät ${g.querySelector('title')?.textContent || g.dataset.id}: ziehen oder mit den Pfeiltasten verschieben`); }   // P5.3: per Tab wählbar
+  const GL = $$('#bsb-svg .geraet', el), wahl = (FOKUS && FOKUS.did === d.id && GL.find(g => g.dataset.id === FOKUS.id)) || GL[0];   // K4.3: roving tabindex – nur das gewählte Gerät liegt in der Tab-Reihenfolge
+  for (const g of GL) { g.setAttribute('tabindex', g === wahl ? '0' : '-1'); g.setAttribute('role', 'button'); g.setAttribute('aria-label', `Gerät ${g.querySelector('title')?.textContent || g.dataset.id}: ziehen oder mit den Pfeiltasten verschieben, Strg + Pfeil wählt das nächste Gerät`); }   // P5.3: per Tab wählbar
   if (FOKUS && FOKUS.did === d.id && (!document.activeElement || document.activeElement === document.body)) $(`#bsb-svg .geraet[data-id="${CSS.escape(FOKUS.id)}"]`)?.focus({ preventScroll: true });
   fl.addEventListener('keydown', geraetTaste);
   fl.addEventListener('click', e => { const nk = e.target.closest('.netzkante'); if (nk) return kanteDialog(nk.dataset.kante); const k = e.target.closest('.kante'), g = e.target.closest('.geraet'), z = e.target.closest('.zentrale, .zentrale-ports'), r = e.target.closest('.ringname'); if (k) kanteDialog(k.dataset.id); else if (g) geraetDialog(g.dataset.id); else if (r) ringDialog(r.dataset.ring); else if (z) zentraleDialog(z.dataset.id); });
@@ -191,9 +192,19 @@ function geraetAblegen(id, ziel) {
   const neu = BS.posSetzen(b, id, ziel, { blattWechsel: true }), p = neu.knoten.find(k => k.id === id)?.pos;
   FOKUS = { did: DID, id }; if (p && JSON.stringify(p) !== JSON.stringify(alt)) posSpeichern(neu); else $(`#bsb-svg .geraet[data-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
 }
-/** Tastatur am gewählten Gerät: Pfeil ± 1 Rasterfeld, Umschalt + Pfeil ± 5, Pos1 = wieder automatisch, Enter/Leertaste = Menü */
+/** K4.3: nur g liegt in der Tab-Reihenfolge (tabindex 0), alle anderen Geräte -1 */
+function rovingSetzen(g) { for (const x of $$('#bsb-svg .geraet[tabindex]')) x.setAttribute('tabindex', x === g ? '0' : '-1'); }
+/** Tastatur am gewählten Gerät: Pfeil ± 1 Rasterfeld, Umschalt + Pfeil ± 5, Strg/Alt + Pfeil = nächstes Gerät, Pos1 = wieder automatisch, Enter/Leertaste = Menü */
 function geraetTaste(e) {
-  const g = e.target.closest?.('.geraet[tabindex]'); if (!g || e.altKey || e.ctrlKey || e.metaKey || document.querySelector('dialog[open]')) return;
+  const g0 = e.target.closest?.('.geraet[tabindex]'), RW = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+  if (g0 && RW && (e.ctrlKey || e.altKey) && !e.metaKey && !e.shiftKey && !document.querySelector('dialog[open]')) {   // K4.3: Strg/Alt + Pfeil wechselt das Gerät
+    e.preventDefault(); e.stopPropagation();
+    const mitte = g => { const r = g.getBoundingClientRect(); return { id: g.dataset.id, x: r.x + r.width / 2, y: r.y + r.height / 2 }; };
+    const GL = $$('#bsb-svg .geraet[tabindex]'), id = BS.naechstesGeraet(mitte(g0), GL.map(mitte), RW), z = id && GL.find(g => g.dataset.id === id);
+    if (z) { rovingSetzen(z); z.focus(); z.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }); }
+    return;
+  }
+  const g = g0; if (!g || e.altKey || e.ctrlKey || e.metaKey || document.querySelector('dialog[open]')) return;
   const id = g.dataset.id, bi = blattVonEl(g), k = e.key, R = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[k];
   if (k === 'Enter' || k === ' ') { e.preventDefault(); e.stopPropagation(); geraetDialog(id); return; }
   if (k === 'Home') { e.preventDefault(); e.stopPropagation(); if (bildVon(hol(DID)).knoten.find(x => x.id === id)?.pos) { FOKUS = { did: DID, id }; posSpeichern(BS.posWeg(bildVon(hol(DID)), id)); } return; }
@@ -247,7 +258,7 @@ if (typeof document !== 'undefined') {
     if (zug) { if (e.pointerId !== zug.pid) return; const z = zugEnde(); if (z.aktiv || (!z.maus && z.bereit)) halteKlick(); if (z.aktiv && z.ziel) geraetAblegen(z.id, { blatt: z.ziel.blatt, x: z.ziel.x, y: z.ziel.y }); return; }
     if (!zieh) return; const z = zieh; zieh = null; z.fl.classList.remove('zieht');
     if (z.weit) halteKlick(); });
-  document.addEventListener('focusin', e => { const g = e.target.closest?.('#bsb-svg .geraet[tabindex]'); if (g) FOKUS = { did: DID, id: g.dataset.id }; else if (!e.target.closest?.('dialog')) FOKUS = null; });   // im Menü des Geräts bleibt es gewählt
+  document.addEventListener('focusin', e => { const g = e.target.closest?.('#bsb-svg .geraet[tabindex]'); if (g) { FOKUS = { did: DID, id: g.dataset.id }; rovingSetzen(g); } else if (!e.target.closest?.('dialog')) FOKUS = null; });   // im Menü des Geräts bleibt es gewählt
   document.addEventListener('pointercancel', e => { if (zug && e.pointerId === zug.pid) zugEnde(); });   // der Browser rollt (kurzes Wischen)
   // Finger nach langem Druck: die Fläche rollt nicht mit, kein Kontextmenü und kein Markieren (user-select in app.css)
   document.addEventListener('touchmove', e => { if (zug?.bereit) e.preventDefault(); }, { passive: false });

@@ -43,7 +43,11 @@ try:
         # Hersteller ohne eigenen Artikel → Überblick
         U.sync(U.host, U.A, {"id": "a1", "art": "anlage", "basis": 0, "felder": {"hersteller": "Unbekannt GmbH"}})
         pg.reload(); pg.wait_for_selector("#tinhalt")
-        pg.wait_for_function("async () => (await import('./js/speicher.js')).hol('a1')?.hersteller === 'Unbekannt GmbH'")
+        # K4: wait_for_function mit async-Funktion war sofort erfüllt (ein Promise ist „wahr“) – der Dialog sah dann noch den alten Hersteller
+        for _ in range(200):
+            if pg.evaluate("async () => (await import('./js/speicher.js')).hol('a1')?.hersteller === 'Unbekannt GmbH'"):
+                break
+            pg.wait_for_timeout(100)
         dialog_link("async () => { (await import('./js/importe.js')).melderImportDialog('a1'); }", "#mi-datei", "bedienung-import", "Anlagendaten importieren")
         # Kundenliste (Seite, nicht Dialog): Tabellen-Artikel
         pg.goto(U.host + "/#/kundenimport"); pg.wait_for_selector("#ki-kopf")

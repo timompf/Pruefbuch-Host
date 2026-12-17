@@ -54,6 +54,7 @@ ok(RA.herkunft('javascript:alert(1)', { anlage: 'a1', reiter: 'plaene' }).zuruec
   ok(T0.some(t => t.taste === '?') && T0.some(t => t.taste === '/') && T0.some(t => /Strg \+ Enter/.test(t.taste)) && !T0.some(t => t.taste === 'M'), 'tasten: allgemeine Tasten immer, „M“ nur im Planeditor');
   { const TB = BD.tasten({ bsb: true });   // P5.3: Geräte im Blockschaltbild mit der Tastatur verschieben
     ok(TB.some(t => t.taste === 'Pfeiltasten' && /Gerät/.test(t.text) && /Rasterfeld/.test(t.text)) && TB.some(t => /Umschalt \+ Pfeiltasten/.test(t.taste) && /fünf/.test(t.text)) && TB.some(t => t.taste === 'Pos1' && /automatisch/.test(t.text)) && !T0.some(t => t.taste === 'Pos1'), 'tasten: Blockschaltbild – Pfeiltasten, Umschalt + Pfeiltasten und Pos1 für das gewählte Gerät'); }
+  ok(BD.tasten({ bsb: true }).some(t => t.taste === 'Strg + Pfeiltasten' && /nächsten Gerät/.test(t.text) && /Tab/.test(t.text)) && !BD.tasten({}).some(t => t.taste === 'Strg + Pfeiltasten'), 'K4.3: Strg + Pfeiltasten wechselt im Blockschaltbild das Gerät');
   ok(TP.some(t => t.taste === 'M') && TP.some(t => /＋|\+/.test(t.taste)) && TM.some(t => /Pfeiltasten/.test(t.taste)) && TM.some(t => /Umschalt/.test(t.taste)) && [...T0, ...TP, ...TM].every(t => t.taste && t.text), 'tasten: Planeditor (M, Zoom) und Matrix (Pfeiltasten, Umschalt-Klick) mit Text'); }
 
 console.log(`liste1312_test: ${n} Prüfungen bestanden`);

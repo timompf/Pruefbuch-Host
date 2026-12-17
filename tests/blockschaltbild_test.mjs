@@ -550,4 +550,8 @@ const BR = B.bedienteileBild({ bus: [{ name: 'ABF EG' }], ring: true }); t(BR.ka
   const alt = [{ zentrale: '1', ring: '1', adresse: '3', info: 'von Hand', infoHand: true }, { zentrale: '1', ring: '1', adresse: '4', info: 'alt' }];
   const neu = [{ zentrale: '1', ring: '1', adresse: '3', info: 'Import' }, { zentrale: '1', ring: '1', adresse: '4', info: 'neu' }];
   const m = B.infoBehalten(alt, neu); t(m[0].info === 'von Hand' && m[0].infoHand === true && m[1].info === 'neu', 'A3: erneuter Import ersetzt info nur ohne infoHand', m); }
+// K4.3: Strg + Pfeil wählt das nächste Gerät in Pfeilrichtung (Mittelpunkte am Bildschirm)
+{ const P = [{ id: 'a', x: 0, y: 0 }, { id: 'b', x: 100, y: 5 }, { id: 'c', x: 60, y: 80 }, { id: 'd', x: -50, y: 0 }, { id: 'e', x: 0, y: -40 }];
+  t(B.naechstesGeraet(P[0], P, [1, 0]) === 'b' && B.naechstesGeraet(P[0], P, [-1, 0]) === 'd' && B.naechstesGeraet(P[0], P, [0, 1]) === 'c' && B.naechstesGeraet(P[0], P, [0, -1]) === 'e', 'K4.3: naechstesGeraet je Richtung');
+  t(B.naechstesGeraet(P[1], P, [1, 0]) === null && B.naechstesGeraet(P[0], [P[0]], [1, 0]) === null, 'K4.3: kein Gerät in der Richtung → null'); }
 console.log(`Blockschaltbild: ${ok} bestanden, ${nok} fehlgeschlagen`); process.exit(nok ? 1 : 0);
