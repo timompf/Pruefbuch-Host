@@ -2,7 +2,7 @@
 
 Auftraggeber: Timon · Auftrag vom 18.12.2026 · Grundlage: `main` = Release 1.16.0
 
-**Stand: zur Freigabe. Die Vorschau entstand mit einer nur lokal eingesetzten Stilvorlage; im Repository ist nichts geändert.**
+**Stand: am 18.12.2026 freigegeben und umgesetzt** im Branch `feature/design-service-assistant` (eigener Pull Request).
 
 ## Zweck
 

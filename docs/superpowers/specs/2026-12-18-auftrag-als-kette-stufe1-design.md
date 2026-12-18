@@ -91,7 +91,7 @@ Musterbau Halle · Werkweg 5, Hannover
 - Die untere Leiste „‹ ›“ blättert in dieser Reihenfolge.
 - **Interner Auftrag mit einem einzigen Vorgang** (Vertragswartung, Störung im Notdienst): keine Ablaufleiste. Titel der Seite ist der Vorgang mit Objekt („Wartung Q4/2026 · Musterbau Halle“), die Auftragsnummer steht im Auftragsblatt unter „⋯“ (Teil A Nr. 10).
 - **Aufträge ohne Auftragsart** (alles Bisherige): Kette = „Arbeiten“, dann die vorhandenen Phasen in fachlicher Reihenfolge (Inbetriebnahme, Meldertausch, Abnahme/SV, Übergabe, Unterweisung; Störung und Instandsetzung nach Datum davor), dann „Abschluss“.
-- Jede Phase öffnet in ihrem Hauptabschnitt (Einsatz: Bericht; Unterweisung und Übergabe: Checkliste; Inbetriebnahme, Meldertausch, Wartung: zuletzt geöffneter Abschnitt). Der Reiter „Überblick“ entfällt; Stand, Termin und Zähler stehen in der Kopfzeile der Phase.
+- Jede Phase öffnet in ihrem Hauptabschnitt (Einsatz: Bericht; Unterweisung und Übergabe: Checkliste; Inbetriebnahme, Meldertausch, Wartung: zuletzt geöffneter Abschnitt). Der Reiter „Überblick“ entfällt, wo er nur Zähler zeigt (Einsätze, Wartung, Inspektion); Stand, Termin und Zähler stehen in der Kopfzeile der Phase. Bei Inbetriebnahme und Meldertausch enthält er die „Angaben zur Anlage“ – er bleibt und heißt „Angaben“ (Festlegung im Plan).
 
 ### 3 Auftragsblatt
 
