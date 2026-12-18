@@ -5,6 +5,18 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Gerätekatalog: Schraner und VdS-Nummern (Recherche F5/F6 vom 16.12.2026, Branch `feature/katalog-schraner`)
+- **Schraner-Feuerwehrperipherie vollständig:**
+  - 53 Typen (Schlüsseldepots, Säulen, Freischaltelemente, FAT/FBF, Kombigeräte FEC/FZS/FKT, Signalleuchte FPG-SL) mit Artikelnummer.
+  - VdS-Nr. belegt bei FSE-PZ, FSD-AD, SDS-ES2-FS und FBF 260.
+  - Nur nach Herstellerangabe, mit Kennzeichen „unsicher“: FSD-S3 (G 102041), SDS-ES3 (G 104079), FSE-PZ-AP.
+  - (`web/geraetetypen.json`)
+- **Nebenfunde:**
+  - Esser FAT nach DIN 14662 (G 205076, Typbezeichnung offen) und Kruse-Einsatzschlüsseldepot mit Einmalcode (G 126007) neu, beide „unsicher“.
+  - Notifier FAT 4000 INSPIRE als abgekündigt vermerkt.
+  - Schrack als Hersteller des Hekatron B5-EPI-FAT.
+- Recherche-Ergebnis und Folgeauftrag für die übrigen Hersteller und die Melder: `docs/recherche/`.
+
 ### Blockschaltbild: Reihenfolge per Ziehen, mehrere Geräte (Lastenheft 16.12.2026, Schritt 5, D5, Branch `feature/blockschaltbild-reihe`)
 - **Reihenfolge per Ziehen:** Ein Gerät auf einen anderen Platz seiner Gerätereihe ziehen ändert die Reihenfolge; es steht danach wieder automatisch. Auf freier Fläche abgelegt bekommt es wie bisher eine feste Position. Am Handy langer Druck (0,4 s); ▲/▼ und die Pfeiltasten bleiben (`web/js/blockschaltbild.js`, `web/js/bsbeditor.js`).
 - **＋ Geräte:** Mehrere Geräte auf einmal anlegen, je Zeile Art, Typ, Anzahl und Name; „Anzahl 2“ legt „Name 1“ und „Name 2“ an.

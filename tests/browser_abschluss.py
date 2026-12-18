@@ -93,9 +93,11 @@ try:
         L.pruefe(x["status"] == "abgeschlossen" and not x.get("rev_nr") and not x.get("protokoll") and len(D1) == 1 and "2 geprüft · 0 mit Mangel" in dok_html(D1[0]),
                  "A abgeglichen: R01 am Server, Protokoll als Dokument (kein HTML an der Prüfung)", {k: x.get(k) for k in ("status", "rev_nr")})
         pb.goto(U.host + "/#/"); pb.wait_for_selector("#haupt h1")
+        pb.evaluate("() => { window.__toasts = []; new MutationObserver(m => m.forEach(r => r.addedNodes.forEach(n => n.classList?.contains('toast') && window.__toasts.push(n.textContent)))).observe(document.body, { childList: true, subtree: true }); }")
         cb.set_offline(False); abgleich(pb)
-        expect(pb.locator(".toast", has_text="Die Prüfung war auf einem anderen Gerät schon abgeschlossen. Deine Ergebnisse sind als Revision R02 zusammengeführt.").last).to_be_visible()
-        L.gut("B: Toast „… als Revision R02 zusammengeführt“")
+        txt = "Die Prüfung war auf einem anderen Gerät schon abgeschlossen. Deine Ergebnisse sind als Revision R02 zusammengeführt."
+        warte(pb, "(window.__toasts || []).includes(%r)" % txt, 10000)   # mitgeschnitten: der Abgleich kann länger dauern als der Toast steht
+        L.gut("Hinweis „als Revision R02 zusammengeführt“")
         # ---- K1.3: B erzeugt das Protokoll gleich nach dem Abgleich neu – ohne die Ansicht zu öffnen (B steht auf der Startseite)
         ende = time.time() + TEST_ZEIT / 1000
         while time.time() < ende and server("p1").get("protokoll_neu"):
