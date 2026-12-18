@@ -4,7 +4,7 @@ Frage des Auftraggebers: Wie sinnvoll sind die Abläufe bei den Vorgängen, geme
 
 Geprüft wie Teil A (`2026-12-18-bedienbarkeit.md`): Programm lokal gestartet, am Handy (390 px) als Techniker einen einfachen Auftrag („Melder Lager tauschen“) und einen großen Auftrag mit elf Phasen durchgegangen; jeder Befund am Bildschirm gesehen oder im Code belegt.
 
-**Stand: Vorschlag, noch nicht entschieden.** Umgesetzt wird erst nach Entwurf unter `docs/superpowers/specs/`.
+**Stand: Vorschlag, noch nicht entschieden.** Umgesetzt wird erst nach Entwurf unter `docs/superpowers/specs/`. Die Phasen im Einzelnen stehen in Teil C (`2026-12-18-phasen.md`).
 
 ## Vorgabe (18.12.2026)
 
@@ -113,6 +113,6 @@ Heute, 18.12.   läuft seit 08:10
 
 ### Offene Fragen an den Auftraggeber
 
-1. Soll der Kunde bei jedem Auftrag am Gerät einen **Arbeitsnachweis** (Arbeiten, Stunden, Material) unterschreiben – oder bleibt der Stundennachweis auf Papier und das Programm hakt ihn nur ab? Davon hängt Stufe 2 am stärksten ab.
+1. ~~Arbeitsnachweis am Gerät oder auf Papier?~~ **Entschieden 18.12.2026: beides.** Nachweise gibt es in Papierform und wahlweise im Programm (siehe Teil C, Vorschlag 3).
 2. Wer darf einen Auftrag **abschließen** – nur Projektleiter/Büro, oder bei kleinen Aufträgen auch der Techniker?
 3. Soll die Zuweisung eine **Benachrichtigung** aufs Handy auslösen (wie für das Lager vorgesehen), oder reicht „neu für dich“ in Mein Bereich?

@@ -6,7 +6,7 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 ## Unveröffentlicht
 
 ### Befunde zu Bedienbarkeit und Auftragsablauf (Branch `docs/bedienbarkeit-befunde`)
-- Nur Dokumentation, am Programm ändert sich nichts: Befundlisten vom 18.12.2026 mit Verbesserungsvorschlägen (`docs/befunde/2026-12-18-bedienbarkeit.md`, `docs/befunde/2026-12-18-ablauf-auftraege.md`).
+- Nur Dokumentation, am Programm ändert sich nichts: Befundlisten vom 18.12.2026 mit Verbesserungsvorschlägen (`docs/befunde/2026-12-18-bedienbarkeit.md`, `docs/befunde/2026-12-18-ablauf-auftraege.md`, `docs/befunde/2026-12-18-phasen.md`).
 - Neue Vorgabe: Wartungen laufen in der Regel ohne Auftrag nach Vertrag (`docs/VORGABEN.md`).
 
 ## Version 1.16.0 – Listen vom 15. und 16.12.2026
