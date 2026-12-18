@@ -4,6 +4,7 @@ Wer eine Aufgabe übernimmt, schreibt seinen Namen dahinter und legt einen Branc
 Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/superpowers/specs/` bzw. `docs/superpowers/plans/`. Erledigte Entwürfe und Pläne werden entfernt; sie bleiben im Git-Verlauf.
 
 ## In Arbeit
+- Auftrag als Kette von Schritten, Stufe 1: Entwurf `docs/superpowers/specs/2026-12-18-auftrag-als-kette-stufe1-design.md` liegt beim Auftraggeber zur Freigabe; danach Plan und Umsetzung in drei Pull Requests (1a Kette, 1b Auftragsblatt/Abschluss, 1c „Heute“) – Claude/Timon, Branch des Entwurfs: `docs/bedienbarkeit-befunde`
 
 ## Geplant
 - Bedienbarkeit und Ablauf der Aufträge: Befunde vom 18.12.2026 unter `docs/befunde/` (Teil A: 33 Punkte Bedienbarkeit, Nr. 18 zurückgestellt; Teil B: 14 Punkte Auftragsablauf mit Vorschlag in drei Stufen; Teil C: 15 Punkte zu den Phasen mit Vorschlag „Auftrag als Kette von Schritten“). Noch nichts umgesetzt – Weg und Reihenfolge entscheidet der Auftraggeber, danach je Paket ein Entwurf unter `docs/superpowers/specs/` (Branch der Befunde: `docs/bedienbarkeit-befunde`, Claude/Timon)
