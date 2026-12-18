@@ -4,7 +4,12 @@ Frage des Auftraggebers: Wie wird die Wartung im Service Assistant begonnen und 
 
 Geprüft: Service Assistant v89 (Repository `service-assisstant`, Stand 05.12.2026) lokal gestartet, eine Anlage mit Meldern, Ansteuerungen und Akku angelegt, eine „Wartung und Inspektion“ gestartet, pausiert und über die Abschluss-Checkliste beendet – am PC (1366 px) und in Handybreite (390 px). Dazu die Abschnitte der Anleitung (`README.md`) zu Startfenster und Abschluss-Checkliste.
 
-**Stand: Vorschlag, noch nicht entschieden.**
+**Stand 18.12.2026 nach Rückmeldung des Auftraggebers:**
+- **Übernehmen:** D1 (Abschluss-Checkliste als Form), D2 (geführtes Startfenster – „gefällt mir sehr gut“), D4 (ÜE-Abfrage).
+- **Nicht übernehmen:** D5 (Ergebnis-Knöpfe ✓ · ✗ · – · NP). Die Prüfpunkte der Wartung behalten ihre Auswahlliste; damit entfällt auch der gleichlautende Vorschlag in Teil A Nr. 3.
+- **Rückfrage offen:** D3 (Prüfungsleiste als Kopfzeile) – war nicht verständlich beschrieben, siehe Erklärung unten.
+- **Noch nicht einzeln besprochen:** D6–D9; D8 und D9 sind klein und im Plan für Stufe 1 enthalten (Aufgaben 6 und 8), D6 und D7 gehören in den Entwurf für Stufe 2.
+- **Neuer Wunsch:** Die Bearbeitung von Vorgängen darf etwas geführter werden – ohne zu übertreiben und ohne alles streng vorzugeben. Siehe „Leichte Führung“ unten.
 
 ## Wie die Wartung im Service Assistant läuft
 
@@ -53,6 +58,38 @@ Alles unten **ergänzt** die Kette – es füllt Stellen, die der Vorschlag aus 
 | D7 | **Notizen beim Beenden**: je Notiz „lassen · zu Bemerkung · als Mangel“ | Punkt im Abschlussfenster. Passt zur Vorgabe, dass Notizen und Mängel zum Auftrag gehören. | A13 | 2 |
 | D8 | **„Prüfung starten“ immer erreichbar**, mit Anlagensuche | Knopf „Wartung starten“ in „Heute“ (Mein Bereich) mit derselben Suche. | A5 | 1c |
 | D9 | **„← Zurück zu …“** nach einem Sprung aus der Checkliste | Rücksprung aus jeder Stelle, die das Abschlussfenster geöffnet hat (gleiche Regel wie bei den Editoren). | A14 | mit D1 |
+
+### D3 erklärt: eine Zeile statt Knopf und Karte
+
+Heute stehen am Handy über jeder laufenden Wartung ein breiter Knopf und eine Karte:
+
+```
+[            ⏸ Pausieren            ]
+┌ Wartung  offen ─────────────────────┐
+│ 18.12.2026 · Brandmeldeanlage (4711)│
+│ [ Protokoll ansehen ]  [⋯]          │
+│ [＋ Phase]                           │
+│ Musterbau GmbH › Musterbau Halle · … │
+└─────────────────────────────────────┘
+```
+
+Der Service Assistant zeigt dasselbe in einer Zeile:
+
+```
+● Wartung läuft · 0:42 h        [⏸] [Beenden] [⋯]
+```
+
+Vorschlag: Diese eine Zeile steht im Prüfbuch oben in jedem Schritt (Wartung, Inbetriebnahme, Einsatz). „Protokoll ansehen“ und alles Seltene liegen unter „⋯“, der Name des Objekts steht schon im Seitentitel. Das spart am Handy etwa ein Viertel des Bildschirms, bevor der Inhalt beginnt.
+
+### Leichte Führung durch einen Vorgang (Wunsch vom 18.12.2026, für den Entwurf Stufe 2)
+
+Führen heißt vorschlagen, nicht sperren:
+
+- **Reihenfolge wird vorgeschlagen:** Die Abschnitte eines Schritts stehen in Arbeitsreihenfolge und sind nummeriert. „Weiter →“ führt zum nächsten Abschnitt, in dem noch etwas offen ist. Jeder Abschnitt bleibt jederzeit direkt erreichbar.
+- **„Als Nächstes“** in der Kopfzeile: ein Satz wie „Als Nächstes: Melderprüfung, 3 offen“ – zum Antippen.
+- **Fortschritt statt Pflicht:** Je Abschnitt ein Haken oder die Zahl der offenen Punkte. Nichts ist gesperrt, weil etwas davor fehlt.
+- **Hinweis statt Sackgasse:** Fehlt eine Voraussetzung („Noch kein Melder im Prüfumfang“), steht dort der Verweis zur passenden Stelle.
+- **Geführt mit festen Punkten sind nur Anfang und Ende:** das Startfenster (D2) und der Abschluss (D1) – wie im Service Assistant.
 
 ## Was nicht übernommen werden sollte
 
