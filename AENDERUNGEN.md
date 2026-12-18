@@ -7,7 +7,7 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ### Befunde zu Bedienbarkeit und Auftragsablauf (Branch `docs/bedienbarkeit-befunde`)
 - Nur Dokumentation, am Programm ändert sich nichts: Befundlisten vom 18.12.2026 mit Verbesserungsvorschlägen (`docs/befunde/2026-12-18-bedienbarkeit.md`, `docs/befunde/2026-12-18-ablauf-auftraege.md`, `docs/befunde/2026-12-18-phasen.md`).
-- Neue Vorgaben vom 18.12.2026: Wartungen in der Regel ohne Auftrag nach Vertrag; Nachweise auf Papier und wahlweise im Programm; Aufträge und Phasen legt das Büro an; Mängel, Notizen und Fotos sind im Auftrag über alle Schritte sichtbar (`docs/VORGABEN.md`).
+- Neue Vorgaben vom 18.12.2026: Wartungen in der Regel ohne Auftrag nach Vertrag; Nachweise auf Papier und wahlweise im Programm; Aufträge und Phasen legt das Büro an; Mängel, Notizen und Fotos sind im Auftrag über alle Schritte sichtbar; eine Wartung darf nach einem Hinweis auf die normativen Prüfpflichten auch mit offenen Punkten abgeschlossen werden; in Einsätzen und Wartungen bleibt eine Übersicht über die Kundendaten (`docs/VORGABEN.md`).
 - Entwurf „Auftrag als Kette von Schritten, Stufe 1“, am 18.12.2026 freigegeben (`docs/superpowers/specs/2026-12-18-auftrag-als-kette-stufe1-design.md`).
 - Teil D der Befunde: Wartung im Service Assistant und was sich übernehmen lässt (`docs/befunde/2026-12-18-service-assistant-wartung.md`); kurzer Entwurf für ein Design „Service Assistant“ (`docs/superpowers/specs/2026-12-18-design-service-assistant-design.md`).
 
