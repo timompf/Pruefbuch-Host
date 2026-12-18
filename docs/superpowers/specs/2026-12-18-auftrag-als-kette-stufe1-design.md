@@ -91,7 +91,7 @@ Musterbau Halle · Werkweg 5, Hannover
 - Die untere Leiste „‹ ›“ blättert in dieser Reihenfolge.
 - **Interner Auftrag mit einem einzigen Vorgang** (Vertragswartung, Störung im Notdienst): keine Ablaufleiste. Titel der Seite ist der Vorgang mit Objekt („Wartung Q4/2026 · Musterbau Halle“), die Auftragsnummer steht im Auftragsblatt unter „⋯“ (Teil A Nr. 10).
 - **Aufträge ohne Auftragsart** (alles Bisherige): Kette = „Arbeiten“, dann die vorhandenen Phasen in fachlicher Reihenfolge (Inbetriebnahme, Meldertausch, Abnahme/SV, Übergabe, Unterweisung; Störung und Instandsetzung nach Datum davor), dann „Abschluss“.
-- Jede Phase öffnet in ihrem Hauptabschnitt (Einsatz: Bericht; Unterweisung und Übergabe: Checkliste; Inbetriebnahme, Meldertausch, Wartung: zuletzt geöffneter Abschnitt). Der Reiter „Überblick“ entfällt bei Einsätzen, Wartung und Inspektion; Stand, Termin und Zähler stehen in der Kopfzeile der Phase. **Bedingung des Auftraggebers (18.12.2026): Eine Übersicht über die Kundendaten bleibt dort.** Deshalb steht in der Kopfzeile die Kundenzeile „Kunde · Objekt · Ort“; ein Tipp öffnet die Übersicht mit Kunde, Objekt und Anschrift („Karte“), Ansprechpartnern vor Ort („Anrufen“), Anlage und Besonderheiten, darunter „Als Nächstes“ und die Pläne der Phase – auch in der Wartung ohne Auftrag. Bei Inbetriebnahme und Meldertausch enthält er die „Angaben zur Anlage“ – er bleibt und heißt „Angaben“ (Festlegung im Plan).
+- Jede Phase öffnet in ihrem Hauptabschnitt (Einsatz: Bericht; Unterweisung und Übergabe: Checkliste; Inbetriebnahme, Meldertausch, Wartung: zuletzt geöffneter Abschnitt). Der Reiter „Überblick“ entfällt bei Einsätzen, Wartung und Inspektion; Stand, Termin und Zähler stehen in der Kopfzeile der Phase. **Vorgabe des Auftraggebers (18.12.2026): In Vorgängen und Prüfungen gibt es eine kleine Übersicht über die wichtigen Kundendaten – nicht auf jeder Seite sichtbar, aber leicht erreichbar.** Deshalb hat die Kopfzeile den Knopf „Kunde“; er öffnet die Kundenübersicht mit Kunde, Objekt und Anschrift („Karte“), Ansprechpartnern vor Ort („Anrufen“), Hinweis zum Objekt und Anlage mit Standort der Zentrale – auch in der Wartung ohne Auftrag. Der Verweis auf die Pläne der Phase steht im Abschnitt „Dokumente“. Bei Inbetriebnahme und Meldertausch enthält er die „Angaben zur Anlage“ – er bleibt und heißt „Angaben“ (Festlegung im Plan).
 
 ### 3 Auftragsblatt
 
@@ -208,7 +208,7 @@ HEUTE
 4. Auftragsarten und Ketten wie in der Tabelle. **Bestätigt, mit der Möglichkeit, Schritte nachträglich anzulegen.**
 5. Fertig melden auch mit offenen Punkten, dann mit Pflichthinweis. **Bestätigt.**
 6. „Später“ nur für die Unterschrift des Betreibers. **Bestätigt.**
-7. (Nachtrag zum Plan) „Überblick“ darf bei Einsätzen und Wartungen entfallen, **wenn dort trotzdem eine Übersicht über die Kundendaten bleibt** → Kundenzeile in der Kopfzeile mit Übersicht zum Antippen, siehe Abschnitt 2. Form der Kundenzeile ist mein Vorschlag.
+7. (Nachtrag zum Plan) „Überblick“ darf bei Einsätzen und Wartungen entfallen, wenn dort eine Übersicht über die Kundendaten bleibt. Eine eigene Kundenzeile in jeder Kopfzeile ist **abgelehnt**; gewünscht ist eine **kleine Übersicht der wichtigen Kundendaten, leicht erreichbar, nicht auf jeder Seite sichtbar** → Knopf „Kunde“ in der Kopfzeile, siehe Abschnitt 2. Welche Angaben „wichtig“ sind, ist mein Vorschlag.
 
 ## Ergänzungen aus dem Service Assistant (18.12.2026 angenommen)
 
