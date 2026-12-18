@@ -6,7 +6,7 @@ Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/su
 ## In Arbeit
 
 ## Geplant
-- Bedienbarkeit und Ablauf der Aufträge: Befunde vom 18.12.2026 unter `docs/befunde/` (Teil A: 33 Punkte Bedienbarkeit, Nr. 18 zurückgestellt; Teil B: 14 Punkte Auftragsablauf mit Vorschlag in drei Stufen). Noch nichts umgesetzt – Weg und Reihenfolge entscheidet der Auftraggeber, danach je Paket ein Entwurf unter `docs/superpowers/specs/` (Branch der Befunde: `docs/bedienbarkeit-befunde`, Claude/Timon)
+- Bedienbarkeit und Ablauf der Aufträge: Befunde vom 18.12.2026 unter `docs/befunde/` (Teil A: 33 Punkte Bedienbarkeit, Nr. 18 zurückgestellt; Teil B: 14 Punkte Auftragsablauf mit Vorschlag in drei Stufen; Teil C: 15 Punkte zu den Phasen mit Vorschlag „Auftrag als Kette von Schritten“). Noch nichts umgesetzt – Weg und Reihenfolge entscheidet der Auftraggeber, danach je Paket ein Entwurf unter `docs/superpowers/specs/` (Branch der Befunde: `docs/bedienbarkeit-befunde`, Claude/Timon)
 - Recherche F5/F6, zweiter Lauf: VdS-Nummern der übrigen 102 Typen, Kategorie „Melder“, offene Prüfpunkte aus dem ersten Lauf – Auftrag `docs/recherche/2026-12-18-auftrag-vds-rest.md`, danach Einpflegen als eigener Pull Request
 - Gefunden in 1b: Lehnt der Server ein Feld eines neuen Datensatzes ab (z. B. unbekannter Schlüssel in vo_<id>), verwirft das Gerät den ganzen neuen Datensatz – hier wäre ein interner Auftrag verloren gegangen. Besser: nur das Feld verwerfen und als Konflikt melden
 - Zurückgestellt aus 1b: Unterreiter „Instandsetzung“, „Inbetriebnahme“, „Abnahme/SV“, „Übergabe/Unterweisung“ unter Vorgänge bleiben als Arbeitslisten (Spec: nur Aufträge) – mit dem Auftraggeber klären
