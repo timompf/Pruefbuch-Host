@@ -33,4 +33,18 @@ const au = S.auftragUmstellen({ ansprechpartner: 'Herr Meier' });
 t(au.kontakte[0].name === 'Herr Meier' && au.kontakte[0].funktion === '' && au.ansprechpartner === null && S.auftragUmstellen({ kontakte: [] }) === null && S.auftragUmstellen({ ansprechpartner: '  ' }) === null, 'Umstellung Auftrag');
 t(S.kontaktFunktion({ position: 'PL' }) === 'PL' && S.kontaktFunktion({ funktion: 'HT', position: 'PL' }) === 'HT' && S.kontaktFunktion({}) === '', 'Funktion');
 t(S.ROLLEN.join() === 'Eigentümer,Betreiber,Hausverwaltung,Mieter,Sonstiges' && S.PROTOKOLL_VORGABE.join() === 'Betreiber,Hausverwaltung', 'Listen');
+// Befunde Teil E (18.12.2026), E3: die Suche der Übersicht findet auch Ansprechpartner, Telefon, Kundenanschrift, weitere Kunden des Objekts und Hinweise
+const st = S.suchtextAnlage({ typ: 'Brandmeldeanlage',
+  anlage: { bez: 'BMZ Halle', anr: '4711', techniker: 'Ada Admin', hersteller: 'Hekatron', modell: 'Integral', standort: 'Pförtnerloge EG' },
+  objekt: { name: 'Musterbau Halle', strasse: 'Werkweg 5', plz: '30159', ort: 'Hannover', notiz: 'Schlüssel beim Pförtner', hname: 'Herr Alt', htel: '0511 77-88',
+    kontakte: [{ name: 'Herr Krause', funktion: 'Hausmeister', telefon: '0511 12 34-56', email: 'krause@musterbau.example' }] },
+  kunde: { name: 'Musterbau GmbH', nr: '1001', strasse: 'Hauptstr. 1', plz: '30159', ort: 'Hannover', notiz: 'Rechnung mit Bestellnummer',
+    kontakte: [{ name: 'Petra Projekt', firma: 'Elektro Nord GmbH', funktion: 'Projektleiterin', daten: [{ art: 'Mobil', wert: '0171 5550101' }, { art: 'E-Mail', wert: 'pp@elektro-nord.example' }] }] },
+  kunden: [{ name: 'Musterbau GmbH', nr: '1001' }, { name: 'Hausverwaltung Nordstadt', nr: '1003' }] });
+for (const w of ['Musterbau GmbH', '1001', 'Musterbau Halle', 'Werkweg 5', '30159 Hannover', 'BMZ Halle', '4711', 'Ada Admin', 'Brandmeldeanlage', 'Hekatron', 'Integral', 'Pförtnerloge EG',
+  'Herr Krause', 'Hausmeister', '0511 12 34-56', '0511123456', 'krause@musterbau.example', 'Herr Alt', '05117788', 'Hauptstr. 1', 'Schlüssel beim Pförtner', 'Rechnung mit Bestellnummer',
+  'Petra Projekt', 'Elektro Nord GmbH', 'Projektleiterin', '01715550101', 'pp@elektro-nord.example', 'Hausverwaltung Nordstadt', '1003'])
+  t(st.includes(w), 'Suchtext enthält ' + w, st);
+t(typeof S.suchtextAnlage({ anlage: {} }) === 'string' && !/undefined|null|\[object/.test(S.suchtextAnlage({ anlage: { bez: 'X' }, objekt: null, kunde: null })), 'Suchtext ohne Objekt und Kunde bleibt sauber', S.suchtextAnlage({ anlage: { bez: 'X' } }));
+t(!S.suchtextAnlage({ anlage: { bez: 'X' }, objekt: { kontakte: [{ name: 'A', telefon: null }, null] }, kunde: { kontakte: [{ name: 'B' }] } }).includes('undefined'), 'Suchtext mit lückenhaften Ansprechpartnern');
 console.log(`${ok} bestanden, ${nok} fehlgeschlagen`); process.exit(nok ? 1 : 0);

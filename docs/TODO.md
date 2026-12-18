@@ -4,8 +4,10 @@ Wer eine Aufgabe übernimmt, schreibt seinen Namen dahinter und legt einen Branc
 Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/superpowers/specs/` bzw. `docs/superpowers/plans/`. Erledigte Entwürfe und Pläne werden entfernt; sie bleiben im Git-Verlauf.
 
 ## In Arbeit
+- Kunden-, Objekt- und Anlagenübersicht, Paket 1 (Befunde Teil E vom 18.12.2026: Suche, Rücksprung, Kunden- und Objektseite, Verweise) – Claude/Timon, Branch `feature/kunden-objekte-uebersicht`; offen daraus: Knopf „Karte“ an der Objektanschrift (braucht eine Änderung in pruefbuch-android, kommt mit der Kundenübersicht der Vorgänge)
 
 ## Geplant
+- Gefunden am 18.12.2026: `tests/browser_abschluss.py` schwankt auch auf unverändertem `main` (2 von 5 Einzelläufen rot) – „R01 ansehen“ öffnet dann nicht den ersten Stand des Protokoll-Dokuments, sondern ein anderes Dokument. Prüfen, ob nur der Test zu früh nachsieht oder ob „Frühere Fassung ansehen“ (`web/js/revision.js`, `revAlt`) gelegentlich die falsche Fassung öffnet.
 - Recherche F5/F6, zweiter Lauf: VdS-Nummern der übrigen 102 Typen, Kategorie „Melder“, offene Prüfpunkte aus dem ersten Lauf – Auftrag `docs/recherche/2026-12-18-auftrag-vds-rest.md`, danach Einpflegen als eigener Pull Request
 - Gefunden in 1b: Lehnt der Server ein Feld eines neuen Datensatzes ab (z. B. unbekannter Schlüssel in vo_<id>), verwirft das Gerät den ganzen neuen Datensatz – hier wäre ein interner Auftrag verloren gegangen. Besser: nur das Feld verwerfen und als Konflikt melden
 - Zurückgestellt aus 1b: Unterreiter „Instandsetzung“, „Inbetriebnahme“, „Abnahme/SV“, „Übergabe/Unterweisung“ unter Vorgänge bleiben als Arbeitslisten (Spec: nur Aufträge) – mit dem Auftraggeber klären
