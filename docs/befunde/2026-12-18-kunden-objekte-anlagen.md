@@ -4,7 +4,12 @@ Frage des Auftraggebers: Was lässt sich an der Kunden-, Objekt- und Anlagenübe
 
 Geprüft: Programm lokal gestartet mit 6 Kunden, 7 Objekten und 10 Anlagen (langer Kundenname, ein Kunde mit drei Objekten, ein Objekt mit zwei Kunden, eine Anlage ohne Wartungsvertrag, eine ohne Bezeichnung, Ansprechpartner, Notizen, Mängel, Termine). Angesehen am Handy (390 × 844 px) und am PC (1366 × 900 px): „Übersicht“, Kundenseite, Objektseite, Anlage › Übersicht. Abstände im Browser gemessen, Verhalten im Code belegt (`web/js/app.js`, `kunde.js`, `objekt.js`, `anlage.js`).
 
-**Stand: Vorschlag, noch nicht entschieden.** Nur Dokumentation, am Programm ist nichts geändert.
+**Stand 18.12.2026 nach Rückmeldung des Auftraggebers:**
+- **Freigegeben** („alles abarbeiten“). Paket 1 ist umgesetzt im Branch `feature/kunden-objekte-uebersicht` (eigener Pull Request).
+- **Frage 1 – Inhalt der kleinen Kundenübersicht: Ja**, wie vorgeschlagen (Kunde mit Nummer, Objekt mit Anschrift, Ansprechpartner vor Ort mit Telefon, Hinweis zum Objekt, Standort der Zentrale).
+- **Frage 2 – eigene Listen für Kunden und Objekte: Nein.** Die Anlagenliste mit besserer Suche reicht. Aus E2 bleibt nur: Objektname als Verweis (in Paket 1 erledigt). Der Umschalter „Anlagen · Kunden · Objekte“ entfällt.
+- **Aus Paket 1 verschoben:** der Knopf „Karte“ (E10). Die App öffnet heute nur Telefon- und E-Mail-Verweise; für die Karten-App ist eine Änderung in pruefbuch-android nötig. Kommt zusammen mit der Kundenübersicht der Vorgänge (Plan Stufe 1).
+- **In Paket 1 anders gelöst als vorgeschlagen (E3):** Anlagen ohne Wartungsvertrag bleiben in der Suche ausgeblendet (Entscheidung vom 07.12.2026); neu ist der Knopf „anzeigen“ im Hinweis – ein Tipp statt Filter suchen.
 
 Schon in Teil A genannt und hier nicht wiederholt: keine Kunden- oder Objektliste (Nr. 7), laufender Vorgang an der Anlage unsichtbar (Nr. 8), Tippziele unter 44 px (Nr. 22), „Bearbeiten“ neben „ändern“ und drei Lösch-Knöpfe in Anlage › Übersicht (Nr. 23), Menüpunkt „Übersicht“ sagt nicht, was dort steht (Nr. 25), Titel „Brandmeldeanlage Brandmeldeanlage“ (Nr. 27).
 
@@ -95,7 +100,7 @@ Vertrag und Wartung ›   Zentrale ›   Kunde ›
 |---|---|---|
 | **1 – schnell wirksam** | Suche erweitern (E3) · Hinweis zum Objekt, Fahrzone und „Karte“ (E10) · Rollposition merken (E4) · ein Verweisstil (E5) · Kundenseite: Objekte nach oben, Anlagen nur einmal (E6, E7) · Objektseite umordnen (E11) · Objekt im Pfad (E17) | klein, ein Pull Request |
 | **2 – Handy** | kompakte Karten und „Filter“-Knopf in der Liste (E1) · Anlage › Übersicht mit Kennzahlenzeile und Kundenübersicht „Vor Ort“ (E14, E15, E16) · gemeinsame Bausteine (E13, E12) | mittel; der Baustein Kundenübersicht entsteht ohnehin für die Vorgänge (Plan Stufe 1, Aufgaben 4 und 5) |
-| **3 – Kunden und Objekte als eigene Listen** | Umschalter Anlagen · Kunden · Objekte (E2) · Kennzahlen und Aufträge am Kunden (E8) · Telefon am Kunden (E9) | mittel bis groß |
+| **3 – Stand am Kunden** | Kennzahlen und Aufträge am Kunden (E8) · Telefon am Kunden (E9). Der Umschalter Anlagen · Kunden · Objekte (E2) ist am 18.12.2026 abgelehnt. | mittel |
 
 Empfehlung: Paket 1 zuerst, weil es ohne Umbau sofort hilft. Paket 2 zusammen mit Stufe 1 der Auftragskette, weil beide denselben Baustein brauchen.
 
