@@ -1,4 +1,4 @@
-BMA Servicebuch – Version 1.14.0
+BMA Servicebuch – Version 1.16.0
 ================================
 
 Neu aufgebaute Zusammenführung von „BMA Prüfbuch“ (Server-Hosting V 0.0.9.7 / Version 97) und
@@ -119,6 +119,30 @@ Neu in Version 1.3 (die zuvor weggelassenen Funktionen beider Programme, Importe
 - Dokumentversionen (Revision, Gültig ab, ersetzte Versionen), Vorgaben (Firma im Protokoll, Akkutausch-Jahre …),
   Ansprechpartner mit Vor- und Nachname, Designs je Gerät, „Abgleich per Datei“ für Geräte ohne Netz,
   verschlüsselte Sicherungen.
+
+
+Neu in Version 1.16.0 (Listen vom 15. und 16.12.2026; eine Version 1.15.0 gab es nicht)
+- Anlagendaten sind gesperrt und werden nur über einen Vorgang geändert (Inbetriebnahme, Einsatz/Instandsetzung,
+  Auftrag, Wartung). Jeder Vorgang hängt an einem Auftrag, notfalls an einem internen Auftrag; es gibt nur noch die
+  Auftragsansicht mit den Phasen als Abschnitten.
+- Bedienung: kein Springen beim Neuzeichnen, Enter bestätigt Dialoge, Klick auf die Zeile öffnet, Reiter „Ringe“ an der
+  Anlage, Zentrale vollständig beim Anlegen, Geräteverzeichnis gegliedert, Fahrzone aus dem Objekt.
+- Protokolle (Inbetriebnahme, Wartung, Inspektion) sind Dokumente: Fertigstellen versiegelt, Unterschriften zweistufig
+  und nachholbar, PDF wird nach jeder Unterschrift erneuert; Änderung nach Unterschrift nur als Revision oder mit
+  Vermerk. Stammdaten im Dokument ändern, Verzeichnisse mit verschiebbaren und sortierbaren Zeilen.
+- Prüfergebnis als Auswahlliste (in den Einstellungen änderbar), Melderprüfung ohne Ereignisspeicher bestätigbar.
+- Steuergruppen als Karten, Prüfung kürzer; neue Steuermatrix aus Zuordnungen (Liste und Matrix, Simulation);
+  Übertragungseinrichtung mit übertragenen Meldungen.
+- Import: Hekatron DataCenter „Daten › BMZ-Elemente“ (CSV, Text, Excel) und Integral-Teilnehmerdaten (XML), mehrere
+  Dateien zugleich; Steuerungen, Auslöser, Zentrale, Bedienfelder, Feuerwehrperipherie und Akkus werden vorgeschlagen;
+  Artikel werden dem Gerätekatalog zugeordnet. Steuerungen aus dem Import werden mit den Steuergruppen der Anlage
+  gegenübergestellt. Import-Anleitungen im Wiki.
+- Wurde dieselbe Prüfung auf zwei Geräten abgeschlossen, wird der zweite Abschluss zur Revision und das Protokoll
+  bekommt einen neuen Stand.
+- Blockschaltbild: Geräte frei verschieben (auch auf andere Blätter), Reihenfolge per Ziehen auf die Gerätereihe,
+  „＋ Geräte“ legt mehrere Geräte auf einmal an.
+- Gerätekatalog: Schraner-Feuerwehrperipherie (53 Typen) und weitere VdS-Nummern; nicht belegte Nummern sind als
+  „unsicher“ gekennzeichnet.
 
 
 Neu in Version 1.14.0 (Liste vom 14.12.2026)

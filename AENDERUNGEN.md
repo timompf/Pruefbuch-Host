@@ -5,6 +5,8 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+## Version 1.16.0 – Listen vom 15. und 16.12.2026
+
 ### Gerätekatalog: Schraner und VdS-Nummern (Recherche F5/F6 vom 16.12.2026, Branch `feature/katalog-schraner`)
 - **Schraner-Feuerwehrperipherie vollständig:**
   - 53 Typen (Schlüsseldepots, Säulen, Freischaltelemente, FAT/FBF, Kombigeräte FEC/FZS/FKT, Signalleuchte FPG-SL) mit Artikelnummer.

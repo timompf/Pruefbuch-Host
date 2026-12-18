@@ -33,6 +33,7 @@ Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/su
 - Lagerverwaltung – Paket P6 des Plans: vorerst nicht begonnen, der Auftraggeber passt den Plan an (Lastenheft beim Auftraggeber, nicht im Repository)
 
 ## Erledigt
+- Lastenheft vom 16.12.2026 (Schritte 1–5) und Gerätekatalog Schraner – Release 1.16.0 (18.12.2026)
 - K3 „Import und Wiki – Nachträge“: Tabulator-Umsetzung erst ab der Kopfzeile, Vorschau „(Tabulator)“, Herstellerhinweis nur bei echten Merkmalen, Hinweis statt Seitenwechsel bei fehlendem Artikel im Anleitungsfenster, Überblick erklärt das Anleitungsfenster, Quellen im Tabellen-Artikel, Ringnamen kollidierender Zentralen wie an der Anlage, Netzteil-Dialog mit Typsuche (Branch `fix/import-nachtrag`)
 - K2 „Abgleich je Eintrag“: Netzteile je Id, Konflikte je Id nur mit dem einen Eintrag, Blockschaltbild-Positionen je Gerät (bpos_<id>), Pfeiltasten speichern gesammelt, Änderungen an nicht mehr sichtbaren Anlagen unter Konflikte (Branch `fix/abgleich-je-eintrag`)
 - K1 „Zweiter Abschluss – Nachträge“: „erneut prüfen“ bleibt, Checklistenpunkte je Punkt mit Konflikt, Festschreiben bleibt, abweichende Unterschrift als Konflikt statt verworfen, Wiederholung nur über frühere Unterschriften, Storno sperrt die Neuerzeugung, Protokoll gleich nach dem Abgleich neu erzeugt, Hinweis auch bei Zusammenführung am Server, Konflikte am Gerät nicht doppelt, Spalte „Feld“ lesbar (Branch `fix/revision-nachtrag`)
