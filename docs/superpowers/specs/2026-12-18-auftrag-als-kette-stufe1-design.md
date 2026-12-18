@@ -2,7 +2,7 @@
 
 Auftraggeber: Timon · Auftrag vom 18.12.2026 · Grundlage: `main` = Release 1.16.0 · Befunde: `docs/befunde/2026-12-18-*.md` (Teil A, B, C) · Plan folgt unter `docs/superpowers/plans/2026-12-18-auftrag-als-kette-stufe1-plan.md`
 
-**Stand: vom Auftraggeber am 18.12.2026 freigegeben**, mit den Antworten im Abschnitt „Antworten des Auftraggebers“ am Ende. Nächster Schritt: Plan.
+**Stand: vom Auftraggeber am 18.12.2026 freigegeben**, mit den Antworten im Abschnitt „Antworten des Auftraggebers“ am Ende. Plan: `docs/superpowers/plans/2026-12-18-auftrag-als-kette-stufe1-plan.md`.
 
 ## Zweck
 
@@ -209,6 +209,6 @@ HEUTE
 5. Fertig melden auch mit offenen Punkten, dann mit Pflichthinweis. **Bestätigt.**
 6. „Später“ nur für die Unterschrift des Betreibers. **Bestätigt.**
 
-## Ergänzungen aus dem Service Assistant – noch nicht entschieden
+## Ergänzungen aus dem Service Assistant (18.12.2026 angenommen)
 
-Siehe `docs/befunde/2026-12-18-service-assistant-wartung.md`. Für Stufe 1 käme daraus nur die **Form** in Frage: die Prüfliste des Abschlusses (Abschnitt 5) als geführtes Fenster wie die Abschluss-Checkliste des Service Assistant, und in „Heute“ (Abschnitt 7) ein Knopf „Wartung starten“ mit Anlagensuche. Inhalt und Regeln dieses Entwurfs ändern sich dadurch nicht.
+Siehe `docs/befunde/2026-12-18-service-assistant-wartung.md`. Für Stufe 1 kommt daraus nur die **Form**: die Prüfliste des Abschlusses (Abschnitt 5) als geführtes Fenster wie die Abschluss-Checkliste des Service Assistant, und in „Heute“ (Abschnitt 7) ein Knopf „Wartung starten“ mit Anlagensuche. Inhalt und Regeln dieses Entwurfs ändern sich dadurch nicht.
