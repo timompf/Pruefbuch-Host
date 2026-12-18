@@ -4,7 +4,6 @@ Wer eine Aufgabe übernimmt, schreibt seinen Namen dahinter und legt einen Branc
 Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/superpowers/specs/` bzw. `docs/superpowers/plans/`. Erledigte Entwürfe und Pläne werden entfernt; sie bleiben im Git-Verlauf.
 
 ## In Arbeit
-- Gerätekatalog: Schraner und Nebenfunde aus der Recherche F5/F6 einpflegen – Claude – `feature/katalog-schraner`
 
 ## Geplant
 - Recherche F5/F6, zweiter Lauf: VdS-Nummern der übrigen 102 Typen, Kategorie „Melder“, offene Prüfpunkte aus dem ersten Lauf – Auftrag `docs/recherche/2026-12-18-auftrag-vds-rest.md`, danach Einpflegen als eigener Pull Request
