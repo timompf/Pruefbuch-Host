@@ -8,6 +8,7 @@ Geprüft: Service Assistant v89 (Repository `service-assisstant`, Stand 05.12.20
 - **Übernehmen:** D1 (Abschluss-Checkliste als Form), D2 (geführtes Startfenster – „gefällt mir sehr gut“), D4 (ÜE-Abfrage).
 - **Nicht übernehmen:** D5 (Ergebnis-Knöpfe ✓ · ✗ · – · NP). Die Prüfpunkte der Wartung behalten ihre Auswahlliste; damit entfällt auch der gleichlautende Vorschlag in Teil A Nr. 3.
 - **Rückfrage offen:** D3 (Prüfungsleiste als Kopfzeile) – war nicht verständlich beschrieben, siehe Erklärung unten.
+- **Entschieden:** Eine Wartung darf auch mit offenen Punkten abgeschlossen werden – nach einem Hinweis auf die normativen Prüfpflichten. Siehe „Abschluss mit offenen Punkten“ unten.
 - **Noch nicht einzeln besprochen:** D6–D9; D8 und D9 sind klein und im Plan für Stufe 1 enthalten (Aufgaben 6 und 8), D6 und D7 gehören in den Entwurf für Stufe 2.
 - **Neuer Wunsch:** Die Bearbeitung von Vorgängen darf etwas geführter werden – ohne zu übertreiben und ohne alles streng vorzugeben. Siehe „Leichte Führung“ unten.
 
@@ -97,6 +98,16 @@ Führen heißt vorschlagen, nicht sperren:
 - **Prüfer als Freitext** und **Grundlage zum Ankreuzen** – das Prüfbuch kennt Techniker als Konten und den Vertrag aus der Anlage; „Wartung nach Auftrag“ ergibt sich aus der (seltenen) Zuordnung zu einem Auftrag.
 - **Abbrechen als gleichrangiger Knopf** in der Leiste – gehört unter „⋯“.
 
-## Offene Frage an den Auftraggeber
+## Abschluss mit offenen Punkten (entschieden am 18.12.2026)
 
-**Wie streng soll der Abschluss einer Wartung sein?** Im Service Assistant braucht jeder allgemeine Prüfpunkt ein Ergebnis und jeder Akku eine Angabe, bevor es weitergeht (mit „Alle offenen: Prüfen nicht möglich“ in einem Tipp). Im Prüfbuch kann man heute mit 53 offenen Punkten abschließen; sie stehen dann als offen im Protokoll. Vorschlag: die Regel des Service Assistant übernehmen – jede Lücke wird bewusst beantwortet, das Protokoll hat keine stillen Leerstellen.
+**Frage war: Wie streng soll der Abschluss einer Wartung sein?** Im Service Assistant braucht jeder allgemeine Prüfpunkt ein Ergebnis und jeder Akku eine Angabe, bevor es weitergeht (mit „Alle offenen: Prüfen nicht möglich“ in einem Tipp). Im Prüfbuch kann man heute mit 53 offenen Punkten abschließen; sie stehen dann als offen im Protokoll. Mein Vorschlag war: die Regel des Service Assistant übernehmen – jede Lücke wird bewusst beantwortet, das Protokoll hat keine stillen Leerstellen.
+
+**Antwort des Auftraggebers:** Eine Wartung mit offenen Punkten darf nach einem Hinweis auf die normativen Prüfpflichten auch geschlossen werden. Die strenge Regel des Service Assistant wird also **nicht** übernommen.
+
+Umsetzung (Paket „Wartung am Handy“ bzw. Stufe 2, zusammen mit dem geführten Abschluss D1):
+
+- Heute steht im Reiter „Abschluss“ „Noch offen: …“ und in der Rückfrage eine Aufzählung; ein Hinweis auf die Prüfpflichten fehlt (`pruefung.js:551`, `prAbschliessen`).
+- Neu: Sind Punkte offen, zeigt der Abschluss vor dem Abschließen einen eigenen Hinweis mit der Zahl der offenen Punkte je Abschnitt und zwei Knöpfen: „Zu den offenen Punkten“ und „Trotzdem abschließen“. Ohne offene Punkte erscheint er nicht.
+- Vorschlag für den Wortlaut (Normangabe und Text bestätigt der Auftraggeber – Quellen nur aus Normen, siehe `docs/VORGABEN.md`): „7 Prüfpunkte sind noch offen. Die Prüfpflichten nach DIN 14675 und DIN VDE 0833-1 bleiben bestehen: Offene Punkte gelten als nicht geprüft und sind nachzuholen. Im Protokoll stehen sie als offen.“
+- Mein Vorschlag dazu: Das Protokoll hält fest, dass mit offenen Punkten abgeschlossen wurde, wer den Hinweis bestätigt hat und wann.
+- Meine Auslegung: Die Inspektion nutzt denselben Abschluss und bekommt denselben Hinweis.

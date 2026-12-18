@@ -11,6 +11,7 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 - Nachweise (Unterschrift des Kunden, Stunden- und Arbeitsnachweis) gibt es in beiden Formen: auf Papier und wahlweise im Programm. Kein Abschluss darf die Unterschrift im Programm erzwingen (18.12.2026).
 - Aufträge und ihre Phasen legt das Büro an; der Techniker arbeitet sie ab (18.12.2026).
 - Mängel, Notizen und Fotos gehören zum Auftrag und sind dort über alle Schritte hinweg sichtbar. Nicht jeder Schritt muss alle drei anbieten (18.12.2026).
+- Eine Wartung darf auch mit offenen Prüfpunkten abgeschlossen werden – nach einem Hinweis auf die normativen Prüfpflichten. Das Programm sperrt den Abschluss deshalb nicht (18.12.2026).
 - Quellen bei Prüfpunkten nur aus Normen oder offiziellen Dokumenten (DIN, VDE, VdS), nicht aus Webseiten.
 - Hersteller: Hekatron, Securiton und Schrack laufen unter Hekatron. Bei Netzteilen gilt die Vertriebsfirma als Hersteller.
 - Importierte Daten überschreiben nichts, was der Benutzer von Hand angelegt hat. Bei Abweichungen zeigt das Programm eine Gegenüberstellung zur Auswahl (15.12.2026, Beispiel Steuergruppen).
@@ -26,6 +27,7 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 - Schalter sehen aus wie Schaltflächen und sind aktiv in der Akzentfarbe hinterlegt.
 - Editoren (Plan, Blockschaltbild, Dokumente) öffnen im Rahmen ihrer Herkunft, mit „← Zurück“ an die Stelle, von der sie geöffnet wurden.
 - Startseite ist „Mein Bereich“.
+- In Einsätzen und Wartungen bleibt eine Übersicht über die Kundendaten erreichbar, auch wenn der Reiter „Überblick“ dort entfällt (18.12.2026).
 - Einstellungen und Auswahllisten in der Form des Service Assistant (Administrator – Anlagen; Akkus; Vorgaben).
 
 ### 16.12.2026
