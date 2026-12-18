@@ -36,7 +36,7 @@ export function anlageAnsicht(el, id, reiter, unter, eigen = null) {
   if (reiter === 'matrix') { reiter = 'technik'; unter = 'steuermatrix'; history.replaceState(null, '', `#/anlage/${id}/technik/steuermatrix`); }      // Steuermatrix ist seit der Liste vom 13.12.2026 ein Reiter der Anlagentechnik
   const t = F.typInfo(a.typ), mg = F.offeneMaengel(id).length;
   const reiterListe = REITER;
-  el.innerHTML = `<p class="pfad"><a href="#/">Übersicht</a> › ${a.kunde && hol(a.kunde) ? `<a href="#/kunde/${a.kunde}">${esc(hol(a.kunde).name)}</a> › ` : ''}${F.objektVon(a)?.name ? esc(F.objektVon(a).name) + ' › ' : ''}${esc(a.bez || F.typName(a.typ))}</p>
+  el.innerHTML = `<p class="pfad"><a href="#/">Übersicht</a> › ${a.kunde && hol(a.kunde) ? `<a href="#/kunde/${a.kunde}">${esc(hol(a.kunde).name)}</a> › ` : ''}${F.objektVon(a)?.name ? `<a href="#/objekt/${esc(F.objektVon(a).id)}">${esc(F.objektVon(a).name)}</a> › ` : ''}${esc(a.bez || F.typName(a.typ))}</p>
     ${a.zusammengefuehrt ? `<p class="hinweis" id="an-zusammengefuehrt">Diese Anlage wurde ${a.zusammengefuehrt.datum ? `am ${esc(de(a.zusammengefuehrt.datum))} ` : ''}in der Klärungsliste in <a href="#/anlage/${esc(a.zusammengefuehrt.in)}">${esc(hol(a.zusammengefuehrt.in) ? F.anlageTitel(hol(a.zusammengefuehrt.in)) : 'eine andere Anlage')}</a> zusammengeführt. Sie ist ausgeblendet und bleibt nur für Verweise erhalten.</p>` : ''}
     <div class="titelzeile"><h1>${esc(a.bez || F.typName(a.typ))} <small class="mut">${esc(F.typName(a.typ))}</small></h1>
     <div class="knopfreihe">${F.darf(1) ? `<button class="b primaer" data-a="pruefungNeu" data-id="${id}" data-art="Wartung">Wartung / Inspektion starten</button>

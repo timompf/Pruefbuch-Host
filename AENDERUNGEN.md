@@ -5,6 +5,14 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Kunden-, Objekt- und Anlagenübersicht übersichtlicher (Befunde Teil E vom 18.12.2026, Paket 1, Branch `feature/kunden-objekte-uebersicht`)
+- **Suche der Übersicht findet mehr:** Ansprechpartner von Objekt und Kunde (Name, Funktion, Telefon – auch ohne Leerzeichen getippt –, E-Mail), Anschrift des Kunden, alle Kunden des Objekts (z. B. die Hausverwaltung), Hinweis zum Objekt, Standort und Typ der Zentrale (`web/js/stamm.js`, `web/js/app.js`).
+- **Ausgeblendete Treffer mit einem Tipp:** Passt nur eine Anlage ohne Wartungsvertrag zur Suche, zeigt der Knopf „anzeigen“ sie; die Suche bleibt stehen (`web/js/app.js`).
+- **Zurück landet an der alten Stelle:** „Zurück“ und „Vor“ stellen die Rollposition wieder her – in der Übersicht und auf allen anderen Seiten. Eine neu geöffnete Seite beginnt wie bisher oben (`web/js/bedienung.js`, `web/js/app.js`).
+- **Kundenseite:** Objekte mit ihren Anlagen stehen oben, die Anschrift im Kopf. Jede Anlage steht nur noch einmal; der Wartungsvertrag steht als Marke an der Anlage („Vertrag“, „Vertrag bei …“, „ohne Wartungsvertrag“). Ein Objekt, an dem der Kunde nur Vertragskunde ist, erscheint mit „Vertragskunde“. Die Liste „Anlagen mit Wartungsvertrag“ entfällt (`web/js/kunde.js`).
+- **Objektseite:** Der Hinweis zum Objekt (Zugang, Schlüssel) und die Fahrzone stehen jetzt oben – bisher nur an der Anlage. Reihenfolge: Ansprechpartner vor Ort, Anlagen mit Wartungsfeldern, Kunden; die Auswahl der TAB steht unten. Das Feld heißt „Hinweis zum Objekt (Zugang, Schlüssel, Ansprechzeiten)“ (`web/js/objekt.js`, `web/js/app.js`).
+- **Verweise einheitlich:** Kunde, Objekt und Anlage sehen als Verweis überall gleich aus; der Objektname ist in der Übersicht und im Pfad der Anlage ein Verweis auf die Objektseite (`web/app.css`, `web/js/app.js`, `web/js/anlage.js`).
+
 ## Version 1.16.0 – Listen vom 15. und 16.12.2026
 
 ### Gerätekatalog: Schraner und VdS-Nummern (Recherche F5/F6 vom 16.12.2026, Branch `feature/katalog-schraner`)

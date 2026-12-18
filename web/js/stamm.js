@@ -64,3 +64,19 @@ export function auftragUmstellen(au) {
 export const kontaktFunktion = c => (c && (c.funktion || c.position)) || '';
 /** Ansprechpartner eines Auftrags als Text: „Name (Funktion), …“ (neu kontakte, alt ansprechpartner) */
 export const auftragKontakteText = au => (Array.isArray(au?.kontakte) && au.kontakte.length ? au.kontakte.map(c => `${c.name}${c.funktion ? ` (${c.funktion})` : ''}`).join(', ') : au?.ansprechpartner || '');
+
+/** Suchtext einer Anlage für die Übersicht (Befunde Teil E vom 18.12.2026, E3): außer Kunde, Objekt und Anlage auch die Anschrift des Kunden,
+ *  Ansprechpartner von Objekt und Kunde (Name, Funktion, Telefon, E-Mail), alle Kunden des Objekts und die Hinweise. Telefonnummern stehen
+ *  zusätzlich nur mit Ziffern drin („0511 12 34-56“ → „0511123456“). kunden: [{ name, nr }] · typ: Name des Anlagentyps */
+export function suchtextAnlage({ anlage: a, objekt: o, kunde: k, kunden = [], typ = '' } = {}) {
+  const T = [], dazu = (...x) => x.forEach(v => { if (v !== undefined && v !== null && v !== '') T.push(String(v)); });
+  const tel = v => { dazu(v); const z = String(v ?? '').replace(/\D/g, ''); if (z.length >= 4) dazu(z); };
+  const ort = x => dazu(x?.strasse, [x?.plz, x?.ort].filter(Boolean).join(' '));
+  dazu(k?.name, k?.nr); ort(k); dazu(k?.notiz);
+  for (const c of k?.kontakte || []) { if (!c) continue; dazu(c.name, c.firma, c.funktion || c.position); for (const d of c.daten || []) if (d) (/mail/i.test(d.art || '') ? dazu : tel)(d.wert); }
+  for (const x of kunden || []) dazu(x?.name, x?.nr);
+  dazu(o?.name); ort(o); dazu(o?.notiz, o?.hname, o?.hmail); tel(o?.htel);
+  for (const c of o?.kontakte || []) { if (!c) continue; dazu(c.name, c.funktion, c.email); tel(c.telefon); }
+  dazu(a?.bez, a?.anr, a?.techniker, typ, a?.hersteller, a?.modell, a?.standort);
+  return T.join(' ');
+}
