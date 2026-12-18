@@ -108,6 +108,6 @@ Umsetzung (Paket „Wartung am Handy“ bzw. Stufe 2, zusammen mit dem geführte
 
 - Heute steht im Reiter „Abschluss“ „Noch offen: …“ und in der Rückfrage eine Aufzählung; ein Hinweis auf die Prüfpflichten fehlt (`pruefung.js:551`, `prAbschliessen`).
 - Neu: Sind Punkte offen, zeigt der Abschluss vor dem Abschließen einen eigenen Hinweis mit der Zahl der offenen Punkte je Abschnitt und zwei Knöpfen: „Zu den offenen Punkten“ und „Trotzdem abschließen“. Ohne offene Punkte erscheint er nicht.
-- Vorschlag für den Wortlaut (Normangabe und Text bestätigt der Auftraggeber – Quellen nur aus Normen, siehe `docs/VORGABEN.md`): „7 Prüfpunkte sind noch offen. Die Prüfpflichten nach DIN 14675 und DIN VDE 0833-1 bleiben bestehen: Offene Punkte gelten als nicht geprüft und sind nachzuholen. Im Protokoll stehen sie als offen.“
-- Mein Vorschlag dazu: Das Protokoll hält fest, dass mit offenen Punkten abgeschlossen wurde, wer den Hinweis bestätigt hat und wann.
-- Meine Auslegung: Die Inspektion nutzt denselben Abschluss und bekommt denselben Hinweis.
+- Wortlaut (vom Auftraggeber am 18.12.2026 bestätigt): „7 Prüfpunkte sind noch offen. Die Prüfpflichten nach DIN 14675 und DIN VDE 0833-1 bleiben bestehen: Offene Punkte gelten als nicht geprüft und sind nachzuholen. Im Protokoll stehen sie als offen.“
+- Dazu vorgeschlagen, ohne Einwand: Das Protokoll hält fest, dass mit offenen Punkten abgeschlossen wurde, wer den Hinweis bestätigt hat und wann.
+- Ebenso: Die Inspektion nutzt denselben Abschluss und bekommt denselben Hinweis.

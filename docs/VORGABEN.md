@@ -27,7 +27,7 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 - Schalter sehen aus wie Schaltflächen und sind aktiv in der Akzentfarbe hinterlegt.
 - Editoren (Plan, Blockschaltbild, Dokumente) öffnen im Rahmen ihrer Herkunft, mit „← Zurück“ an die Stelle, von der sie geöffnet wurden.
 - Startseite ist „Mein Bereich“.
-- In Einsätzen und Wartungen bleibt eine Übersicht über die Kundendaten erreichbar, auch wenn der Reiter „Überblick“ dort entfällt (18.12.2026).
+- In Vorgängen und Prüfungen gibt es eine kleine Übersicht über die wichtigen Kundendaten. Sie muss nicht in jedem Reiter und auf jeder Seite zu sehen sein, ist aber leicht erreichbar (18.12.2026).
 - Einstellungen und Auswahllisten in der Form des Service Assistant (Administrator – Anlagen; Akkus; Vorgaben).
 
 ### 16.12.2026
