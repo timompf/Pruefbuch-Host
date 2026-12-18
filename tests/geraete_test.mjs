@@ -195,5 +195,17 @@ t(rg.map(z => z[1]).filter(Boolean).join() === 'Z,FBF,N,So,Mod,S,Sonst', 'D2 (se
   t(A({ artnr: '809041.01' }).grund === 'artnr' && A({ artnr: '809041.01' }).treffer.typ === 'ES Line', 'Artikelnummer exakt');
   t(A({ typ: 'Gibtsnicht 99' }).treffer === null && A({ typ: '' }).treffer === null, 'unbekannter Typ → null');
   t(A({ marke: 'Hekatron', typ: 'MTD-533X-05' }).treffer.vds === '' && A({ marke: 'Hekatron', typ: 'MTD-533X-05' }).treffer.unsicher === true, 'neue Melder ohne VdS-Nr., „zu prüfen“'); }
+// Recherche F5/F6 vom 16.12.2026 (Schraner) und Nebenfunde, eingepflegt 18.12.2026
+{ const f = (marke, typ) => K.typen.filter(x => x.marke === marke && x.typ === typ);
+  const S = K.typen.filter(x => x.marke === 'Schraner'), doppelt = K.typen.map(x => `${x.kat}|${x.marke}|${x.typ}`).filter((k, i, a) => a.indexOf(k) !== i);
+  t(S.length >= 53 && !doppelt.length, 'Schraner: alle 53 Typen der Recherche, kein Typ doppelt', { n: S.length, doppelt });
+  t(K.typen.filter(x => x.kat === 'fwp').every(x => K.unterarten.fwp.includes(x.unterart)), 'jede Feuerwehrperipherie hat eine bekannte Unterart', K.typen.filter(x => x.kat === 'fwp' && !K.unterarten.fwp.includes(x.unterart)).map(x => x.typ));
+  t(f('Schraner', 'FSE-PZ')[0]?.vds === 'G 103055' && !f('Schraner', 'FSE-PZ')[0]?.unsicher && f('Schraner', 'FSD-AD')[0]?.vds === 'G 103057' && f('Schraner', 'FSD-AD')[0]?.unterart === 'SDA'
+    && f('Schraner', 'SDS-ES2-FS')[0]?.vds === 'G 102068' && f('Schraner', 'FBF-260')[0]?.vds === 'G 203012', 'belegt: FSE-PZ, FSD-AD, SDS-ES2-FS, FBF-260 ohne „unsicher“');
+  t(['FSD-S3-plus5', 'FSD-S3-DFplus5', 'FSD-S3-SIplus5', 'FSD-S3-SI-MF 2m', 'FSD-S3-FHplus5', 'FSD-S3-FSplus5'].every(x => f('Schraner', x)[0]?.vds === 'G 102041' && f('Schraner', x)[0].unsicher === true)
+    && ['SDS-ES3-FH', 'SDS-ES3-FS'].every(x => f('Schraner', x)[0]?.vds === 'G 104079' && f('Schraner', x)[0].unsicher) && f('Schraner', 'FSE-PZ-AP')[0]?.vds === 'G 103055' && f('Schraner', 'FSE-PZ-AP')[0].unsicher, 'Herstellerangaben: eingetragen mit „unsicher“');
+  t(!f('Schraner', 'FSE-A')[0]?.vds && !f('Schraner', 'FAT-S')[0]?.vds && f('Schraner', 'FPG-SL')[0]?.kat === 'signalgeber' && f('Schraner', 'FKT-D-90')[0]?.unterart === 'FIBS', 'ohne Beleg und ohne Herstellerangabe: keine VdS-Nr.; Signalleuchte als Signalgeber');
+  t(f('Hekatron', 'B5-EPI-FAT')[0]?.vds === 'G 211102' && f('Hekatron', 'B5-EPI-FAT')[0]?.oem === 'Schrack' && f('KRUSE', 'Einsatzschlüsseldepot')[0]?.vds === 'G 126007' && f('Esser', 'FAT (DIN 14662)')[0]?.vds === 'G 205076' && f('Esser', 'FAT (DIN 14662)')[0].unsicher
+    && /abgekündigt/.test(f('Notifier', 'FAT 4000 INSPIRE')[0]?.bez), 'Nebenfunde: Schrack als Hersteller des B5-EPI-FAT, Kruse-Depot, Esser-FAT, Notifier FAT 4000 abgekündigt'); }
 console.log(`geraete: ${ok} ok, ${nok} Fehler`);
 if (nok) process.exit(1);
