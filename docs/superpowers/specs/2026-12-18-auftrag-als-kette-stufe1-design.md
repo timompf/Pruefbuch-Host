@@ -2,7 +2,7 @@
 
 Auftraggeber: Timon · Auftrag vom 18.12.2026 · Grundlage: `main` = Release 1.16.0 · Befunde: `docs/befunde/2026-12-18-*.md` (Teil A, B, C) · Plan folgt unter `docs/superpowers/plans/2026-12-18-auftrag-als-kette-stufe1-plan.md`
 
-**Stand: zur Freigabe durch den Auftraggeber. Vorher wird nichts gebaut.**
+**Stand: vom Auftraggeber am 18.12.2026 freigegeben**, mit den Antworten im Abschnitt „Antworten des Auftraggebers“ am Ende. Nächster Schritt: Plan.
 
 ## Zweck
 
@@ -72,9 +72,10 @@ Der Dialog „Auftrag anlegen“ bekommt oben das Feld **Auftragsart**. Sie schl
 - **Arbeiten** ist der Schritt für Montage und alle Arbeiten ohne eigene Phase. Er zeigt die heutigen Abschnitte Bericht, Zeiten, Material, Aufgaben des Auftrags.
 - **Dokumentation** steht **vor** der Abnahme. In Stufe 1 zeigt der Schritt die vorhandenen Unterlagen des Auftrags mit ihrem Stand (heutiger Reiter „Dokumente“ des Auftrags) und die Ablage an der Anlage. Ist die Abnahme abgeschlossen, wechselt der Schritt auf „Revision prüfen“ (↻), bis jemand „Revision nötig“ (neuer Stand über die vorhandene Funktion „Neuer Stand“) oder „bleibt wie zur Abnahme“ bestätigt.
 - **Abschluss** ist immer der letzte Schritt (Abschnitt 5).
-- Schritte anlegen, streichen und umordnen darf, wer das vorhandene Recht „Aufträge anlegen und ändern“ hat (`fach.js`, `darfTaetig('auftraege')`). Wer es nicht hat, sieht „＋ Auftrag“, „＋ Phase“ und „Bearbeiten“ nicht. Achtung: Ist bei einem Benutzer nichts eingestellt, gelten heute alle Tätigkeiten als erlaubt – also auch diese. *Siehe Festlegung 2.*
+- Aufträge und Schritte anlegen, ändern, streichen, umordnen und abschließen dürfen **Projektleiter und Administrator**. Ein Techniker darf es nur, wenn ihm der Administrator die Tätigkeit „Aufträge anlegen und ändern“ ausdrücklich eingetragen hat – die heutige Regel „nichts eingestellt = alles erlaubt“ (`fach.js`, `darfTaetig`) gilt für diese eine Tätigkeit nicht mehr. Wer es nicht darf, sieht „＋ Auftrag“, „＋ Schritt“ und „Bearbeiten“ nicht.
+- Schritte lassen sich auch **nachträglich** anlegen: „＋ Schritt“ am Ende der Ablaufleiste und im Auftragsblatt (für Berechtigte), mit denselben Vorschlägen der Auftragsart.
 - Phasen, die ein Einsatz sind (Störung, Instandsetzung, Abnahme, Übergabe, Unterweisung), entstehen beim Anlegen sofort als Vorgang im Stand „geplant“. Inbetriebnahme und Meldertausch stehen als geplanter Schritt in der Kette; der Vorgang entsteht, wenn der Techniker ihn startet (heutiger Startdialog).
-- **Ohne Büro bleibt möglich:** Vertragswartung an der Anlage starten (interner Auftrag wie heute) und im Notdienst einen Störungseinsatz oder eine Instandsetzung an der Anlage anlegen (interner Auftrag wie heute). *Meine Festlegung – siehe Fragen.*
+- **Ohne Büro bleibt möglich:** Vertragswartung an der Anlage starten (interner Auftrag wie heute) und im Notdienst einen Störungseinsatz oder eine Instandsetzung an der Anlage anlegen (interner Auftrag wie heute). (vom Auftraggeber bestätigt)
 
 ### 2 Ablaufleiste
 
@@ -86,7 +87,7 @@ Musterbau Halle · Werkweg 5, Hannover
 
 - Ersetzt die oberste Reiterleiste des Auftrags. Vorn fest „Auftrag“ (das Auftragsblatt), dann die Schritte in der Reihenfolge der Kette, hinten „⋯“ mit Plänen, Terminen und Dateien.
 - Zeichen: ○ geplant · ● läuft · ◐ pausiert · ✓ abgeschlossen · ↻ Revision prüfen (nur Dokumentation).
-- Passt die Leiste nicht in die Breite, lässt sie sich seitlich wischen; der laufende Schritt steht im Blick. Kein „Mehr ▾“ für Schritte – die Kette bleibt als Ganzes sichtbar. *Abweichung von der Vorgabe „was nicht passt, steht unter Mehr“, weil die Reihenfolge hier die Aussage ist – siehe Fragen.*
+- Passt die Leiste nicht in die Breite, lässt sie sich seitlich wischen; der laufende Schritt steht im Blick. Kein „Mehr ▾“ für Schritte – die Kette bleibt als Ganzes sichtbar. Bewusste Ausnahme von der Vorgabe „was nicht passt, steht unter Mehr“; der Auftraggeber will es so ausprobieren.
 - Die untere Leiste „‹ ›“ blättert in dieser Reihenfolge.
 - **Interner Auftrag mit einem einzigen Vorgang** (Vertragswartung, Störung im Notdienst): keine Ablaufleiste. Titel der Seite ist der Vorgang mit Objekt („Wartung Q4/2026 · Musterbau Halle“), die Auftragsnummer steht im Auftragsblatt unter „⋯“ (Teil A Nr. 10).
 - **Aufträge ohne Auftragsart** (alles Bisherige): Kette = „Arbeiten“, dann die vorhandenen Phasen in fachlicher Reihenfolge (Inbetriebnahme, Meldertausch, Abnahme/SV, Übergabe, Unterweisung; Störung und Instandsetzung nach Datum davor), dann „Abschluss“.
@@ -199,11 +200,15 @@ HEUTE
 - Ob die Sammlung „Fotos“ offline nur die schon geladenen Dateien zeigt (Dateilisten kommen heute vom Server) – dann mit Hinweis.
 - Aussehen der Zeichen und der Karte im Rahmen von `web/app.css`.
 
-## Meine Festlegungen – bitte beim Lesen prüfen
+## Antworten des Auftraggebers (18.12.2026)
 
-1. Im Notdienst darf der Techniker weiter selbst einen Störungseinsatz oder eine Instandsetzung anlegen (interner Auftrag).
-2. „Büro“ heißt: wer das vorhandene Recht „Aufträge anlegen und ändern“ hat – kein neues Recht. Damit Techniker keine Aufträge und Phasen anlegen, nimmt der Administrator ihnen dieses Recht je Benutzer weg (heute haben es alle, bei denen nichts eingestellt ist). Die Alternative wäre, es fest an die Rolle zu binden (nur Projektleiter und Administrator).
-3. Die Ablaufleiste wischt seitlich, statt Schritte in „Mehr ▾“ zu legen.
-4. Auftragsarten und vorgeschlagene Ketten wie in der Tabelle; bei „Erweiterung / Änderung“ sind Abnahme und Unterweisung abgewählt.
-5. Fertig melden geht auch mit offenen Punkten, dann mit Pflichthinweis.
-6. „Später“ gibt es nur für die Unterschrift des Betreibers, nicht für die des Technikers.
+1. „Büro“ ist für gewöhnlich der **Projektleiter** → Rechte wie in Abschnitt 1 (Projektleiter und Administrator; Techniker nur mit ausdrücklich eingetragener Tätigkeit – diese Ausnahme ist meine Auslegung von „für gewöhnlich“).
+2. Notdienst: Der Techniker darf weiter selbst einen Störungseinsatz oder eine Instandsetzung anlegen (interner Auftrag). **Bestätigt.**
+3. Ablaufleiste seitlich wischen statt „Mehr ▾“. **Wird ausprobiert.**
+4. Auftragsarten und Ketten wie in der Tabelle. **Bestätigt, mit der Möglichkeit, Schritte nachträglich anzulegen.**
+5. Fertig melden auch mit offenen Punkten, dann mit Pflichthinweis. **Bestätigt.**
+6. „Später“ nur für die Unterschrift des Betreibers. **Bestätigt.**
+
+## Ergänzungen aus dem Service Assistant – noch nicht entschieden
+
+Siehe `docs/befunde/2026-12-18-service-assistant-wartung.md`. Für Stufe 1 käme daraus nur die **Form** in Frage: die Prüfliste des Abschlusses (Abschnitt 5) als geführtes Fenster wie die Abschluss-Checkliste des Service Assistant, und in „Heute“ (Abschnitt 7) ein Knopf „Wartung starten“ mit Anlagensuche. Inhalt und Regeln dieses Entwurfs ändern sich dadurch nicht.
