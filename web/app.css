@@ -199,6 +199,24 @@ td.zahl{text-align:right;font-variant-numeric:tabular-nums}
 :root[data-modus=dunkel][data-farbe=marine]{--akzent:#8db4ea;--akzent-h:#1b2b44}:root[data-modus=dunkel][data-farbe=gruen]{--akzent:#7fcf86;--akzent-h:#1c3320}:root[data-modus=dunkel][data-farbe=apricot]{--akzent:#f2a46b;--akzent-h:#3d2414}
 :root[data-form=eckig]{--radius:2px}:root[data-form=eckig] .b,:root[data-form=eckig] input,:root[data-form=eckig] select,:root[data-form=eckig] textarea,:root[data-form=eckig] .marke{border-radius:2px!important}
 :root[data-form=rund]{--radius:14px}:root[data-form=rund] .b{border-radius:999px}
+/* Design „Service Assistant“ (Entwurf 18.12.2026): Optik des Service Assistant – Papierfarben, dunkle Hauptknöpfe, eckige Formen ohne Schatten,
+   rote Linie unter der Kopfzeile. Nur Farben und Formen, der Aufbau bleibt; die Zustandsfarben (--gruen, --gelb, --rot …) bleiben wie im Standard. */
+:root[data-farbe=assistant]{--grund:#f3f1ee;--flaeche:#fdfcfa;--text:#272b31;--mut:#666c74;--linie:#dbd6cf;--akzent:#a5524b;--akzent-h:#efe9e5;--eingabe:#8b9098;--schatten:none}
+@media (prefers-color-scheme:dark){:root[data-farbe=assistant]:not([data-modus=hell]){--grund:#1a1c1f;--flaeche:#222529;--text:#e4e2de;--mut:#a3a8b0;--linie:#363a40;--akzent:#dc9d96;--akzent-h:#2f2a2a;--eingabe:#737a85}}
+:root[data-modus=dunkel][data-farbe=assistant]{--grund:#1a1c1f;--flaeche:#222529;--text:#e4e2de;--mut:#a3a8b0;--linie:#363a40;--akzent:#dc9d96;--akzent-h:#2f2a2a;--eingabe:#737a85}
+/* „Form: wie das Design“ heißt hier eckig; eine ausdrücklich gewählte Form (rund, eckig) hat Vorrang */
+:root[data-farbe=assistant]:not([data-form]){--radius:0px}
+:root[data-farbe=assistant]:not([data-form]) :is(.b,input:not([type=radio]),select,textarea,.marke,.karte,dialog,details,summary,.seitenmenue,.seitenmenue a,.kopf nav a){border-radius:0!important}
+/* :where hält die Regel so schwach wie „.b“: Varianten (.primaer, .gefahr, .gruen, .rot, .ohnerand, aktive Schalter) behalten ihre eigenen Farben */
+:where(:root[data-farbe=assistant]) .b{background:transparent;border-color:var(--eingabe)}
+:root[data-farbe=assistant] .b.primaer{background:var(--text);border-color:var(--text);color:var(--flaeche)}
+:root[data-farbe=assistant] :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]),select,textarea){background:var(--grund);border-color:var(--eingabe)}
+:root[data-farbe=assistant] .kopf{border-bottom:2px solid var(--akzent)}
+:root[data-farbe=assistant] .kopf .marke{color:var(--text)}
+:root[data-farbe=assistant] .kopf nav a.aktiv{background:none;color:var(--text);box-shadow:inset 0 -2px 0 var(--text)}
+:root[data-farbe=assistant] .kopf nav a:hover{background:var(--grund);color:var(--text)}
+:root[data-farbe=assistant] .seitenmenue a.aktiv{background:var(--grund);color:var(--text);box-shadow:inset 3px 0 0 var(--akzent)}
+:root[data-farbe=assistant] :is(.unterreiter a.aktiv,.reiterleiste a.aktiv,.reiterleiste button.aktiv){border-color:var(--text);color:var(--text)}
 
 /* ---------- Version 1.4: Reiterleisten, Revision, Scan, Pläne, Mail, Raster auf dem Handy (Service Assistant v87–v89) */
 .reiterleiste{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--linie);margin:6px 0 10px}
