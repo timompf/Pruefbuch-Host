@@ -45,6 +45,8 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 - Aus Zeiten vor Ort lassen sich Stunden erstellen.
 - Der Stand eines Auftrags lässt sich direkt im Auftrag weiterschalten; im Auftrag lassen sich Schritte (Phasen, Vorgänge) hinzufügen.
 - **Vorbelegen statt neu abfragen (gilt im ganzen Programm):** Gerätedaten und alles, was sich sehr unwahrscheinlich geändert hat, wird aus den vorliegenden Daten ausgefüllt – man prüft es, statt es jedes Mal neu einzugeben. Beispiel Inbetriebnahme an einer bestehenden Anlage: Hersteller und Zentralentyp im Startdialog, die „Angaben zur Anlage“ aus der Anlage und der letzten Inbetriebnahme. Angaben, die nur den aktuellen Auftrag beschreiben („Art der Arbeit“), werden nie übernommen.
+- **Bei Aufträgen so viel wie möglich selbst ausfüllen** (19.12.2026, 22:20): Was bereits bekannt ist, steht schon im Feld – z. B. bei einer Erweiterung die Angaben zur Anlage (Anlagentyp, Hersteller, Zentrale …). Ändert sich etwas, wird es im Nachhinein angepasst. Ein Vorschlag überschreibt nie, was jemand selbst geschrieben hat. Übersicht aller Vorbelegungen und offene Vorschläge: `docs/befunde/2026-12-19-vorbelegung-teil-g.md`.
+- **Dokumente lassen sich im Auftrag auch im Schritt „Dokumentation“ erstellen** (19.12.2026, 22:23) – mit denselben Möglichkeiten wie in der Inbetriebnahme und an der Anlage; sie gehören dann zum Auftrag.
 - Stunden aus Zeiten vor Ort werden auf **halbe Stunden** gerundet vorgeschlagen (änderbar).
 - Hinweis auf noch zu prüfende Melder: nur die Anzahl; ein pauschaler Satz reicht („Noch zu prüfende Melder vorhanden“).
 - „Abnahme (Sachverständiger)“ und „Begleitung Sachverständigenprüfung“ sind dasselbe und heißen als ein Schritt **„Begleitung Sachverständigenabnahme“**.
