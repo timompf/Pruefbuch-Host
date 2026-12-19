@@ -73,4 +73,15 @@ t(K.kette({}).length === 2 && K.ablaufstand({}) === 'geplant' && K.schritteVon(n
   t(X.notizen.map(n => n.schritt).join() === 'Instandsetzung,Arbeiten' && X.notizen[1].vorgang === '', 'Sammlung: Notizen, ohne Phase → Arbeiten', X.notizen);
   t(X.fotos.map(f => f.schritt).join() === 'Instandsetzung,Inbetriebnahme,Arbeiten' && X.fotos.length === 3, 'Sammlung: nur Fotos; Foto am Mangel erbt dessen Schritt', X.fotos);
   t(K.sammlung().maengel.length === 0 && K.sammlung({ kette: KE, maengel: [{ id: 'm9', text: 'x', vorgang: 'fremd' }] }).maengel[0].schritt === 'Arbeiten', 'Sammlung: leer und unbekannter Vorgang stürzen nicht ab'); }
+// Prüfliste vor „Fertig melden“ / „Abschließen“: offene Schritte (auch „nicht verfügbar“), Aufgaben mit Titel, Tage ohne Stunden, Nachweise, Unterschriften, Revision
+{ const KE = [{ id: 'arbeiten', art: 'arbeiten', name: 'Arbeiten', stand: 'laeuft' }, { id: 's1', art: 'instandsetzung', name: 'Instandsetzung', stand: 'fertig', vorgang: 'e1' }, { id: 's2', art: 'abnahme', name: 'Abnahme', stand: 'geplant', vorgang: 'e2' },
+    { id: 's3', art: 'uebergabe', name: 'Übergabe', stand: 'fehlt', vorgang: 'x' }, { id: 'doku', art: 'doku', name: 'Dokumentation', stand: 'revision' }, { id: 'abschluss', art: 'abschluss', name: 'Abschluss', stand: 'geplant' }];
+  const L = K.pruefliste({ kette: KE, aufgaben: [{ id: 'g1', titel: 'Melder MG 3 tauschen' }], tageOhneStunden: [{ datum: '2026-12-18', techniker: 'Tom Tech' }], offeneNachweise: 2, offeneUnterschriften: [{ name: 'Betreiber (Übergabe)', vorgang: 'e7' }] });
+  const off = L.filter(x => !x.ok).map(x => x.text);
+  t(!L.some(x => x.text.startsWith('Arbeiten')) && !L.some(x => x.text.startsWith('Abschluss')) && L.find(x => x.text.startsWith('Instandsetzung')).ok, 'Prüfliste: Arbeiten und Abschluss zählen nicht, fertige Schritte sind erledigt', L);
+  t(off.includes('Abnahme: geplant') && off.includes('Übergabe: nicht verfügbar') && off.includes('Dokumentation: Revision prüfen'), 'Prüfliste: offene Schritte, nicht verfügbar, Revision', off);
+  t(off.includes('Aufgabe offen: Melder MG 3 tauschen') && off.includes('Keine Stunden gebucht für den 18.12.2026 (Tom Tech)') && off.includes('2 Buchungen noch nachzuweisen') && off.includes('Unterschrift offen: Betreiber (Übergabe)'), 'Prüfliste: Aufgaben, Tage ohne Stunden, Nachweise, Unterschriften', off);
+  t(L.find(x => x.art === 'aufgabe').ziel === 'aufgaben' && L.find(x => x.art === 'stunden').ziel === 'zeiten' && L.find(x => x.text.startsWith('Abnahme')).ziel === 'phase-e2' && L.find(x => x.art === 'unterschrift').ziel === 'phase-e7', 'Prüfliste: Ziele zum Hinspringen', L.map(x => x.ziel));
+  const G = K.pruefliste({ kette: [KE[0], KE[1], { ...KE[4], stand: 'fertig' }, KE[5]] });
+  t(G.length >= 5 && G.every(x => x.ok) && ['schritt', 'doku', 'aufgabe', 'stunden', 'nachweis', 'unterschrift'].every(a => G.some(x => x.art === a)), 'alles erledigt → jede Zeile ok, jede Art einmal genannt', G); }
 console.log(`Kette: ${ok} bestanden, ${nok} fehlgeschlagen`); if (nok) process.exit(1);

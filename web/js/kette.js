@@ -119,3 +119,26 @@ export function sammlung({ kette = [], maengel = [], notizen = [], dateien = [] 
     return { id: d.id, name: String(d.name || ''), ...zu(art === 'vorgang' ? id : art === 'mangel' ? mv.get(String(id)) : '') }; });
   return { maengel: M, notizen: (notizen || []).filter(Boolean).map(n => ({ id: n.id, text: String(n.text || ''), art: n.art || '', ...zu(n.vorgang) })), fotos: F };
 }
+
+const tag = d => { const m = /^(\d{4})-(\d\d)-(\d\d)/.exec(String(d || '')); return m ? `${m[3]}.${m[2]}.${m[1]}` : String(d || ''); };
+/** Prüfliste vor „Fertig melden“ und „Abschließen“: [{ art: 'schritt'|'doku'|'aufgabe'|'stunden'|'nachweis'|'unterschrift', ok, text, ziel }].
+ *  kette wie kette() · aufgaben = offene [{ id, titel }] · tageOhneStunden = [{ datum, techniker }] · offeneNachweise = Anzahl · offeneUnterschriften = [{ name, vorgang }].
+ *  „Arbeiten“ und „Abschluss“ zählen nicht (die Arbeit endet mit dem Melden). ziel = Abschnitt des Auftrags oder Kennung des Schritts (phase-<id>, schritt-<id>). */
+export function pruefliste({ kette: KE = [], aufgaben = [], tageOhneStunden = [], offeneNachweise = 0, offeneUnterschriften = [] } = {}) {
+  const L = [];
+  for (const s of (KE || []).filter(x => x && x.art !== 'arbeiten' && x.art !== 'abschluss')) {
+    const ziel = s.art === 'doku' ? 'dokumente' : s.vorgang && s.stand !== 'fehlt' ? 'phase-' + s.vorgang : 'schritt-' + s.id, ok = s.stand === 'fertig';
+    L.push({ art: s.art === 'doku' ? 'doku' : 'schritt', ok, text: ok ? `${s.name}: abgeschlossen` : `${s.name}: ${s.art === 'doku' && s.stand !== 'revision' ? 'noch nicht fertig' : STAND_NAMEN[s.stand] || s.stand}`, ziel });
+  }
+  if (!L.some(x => x.art === 'schritt')) L.unshift({ art: 'schritt', ok: true, text: 'Keine offenen Schritte', ziel: '' });
+  if (!L.some(x => x.art === 'doku')) L.push({ art: 'doku', ok: true, text: 'Keine Dokumentation vorgesehen', ziel: 'dokumente' });
+  const A = (aufgaben || []).filter(Boolean);
+  if (A.length) for (const a of A) L.push({ art: 'aufgabe', ok: false, text: `Aufgabe offen: ${a.titel || ''}`, ziel: 'aufgaben' }); else L.push({ art: 'aufgabe', ok: true, text: 'Keine offenen Aufgaben', ziel: 'aufgaben' });
+  const T = (tageOhneStunden || []).filter(Boolean);
+  if (T.length) for (const x of T) L.push({ art: 'stunden', ok: false, text: `Keine Stunden gebucht für den ${tag(x.datum)}${x.techniker ? ` (${x.techniker})` : ''}`, ziel: 'zeiten' }); else L.push({ art: 'stunden', ok: true, text: 'Stunden zu allen Tagen vor Ort gebucht', ziel: 'zeiten' });
+  const n = Number(offeneNachweise) || 0;
+  L.push({ art: 'nachweis', ok: !n, text: n ? `${n} ${n === 1 ? 'Buchung' : 'Buchungen'} noch nachzuweisen` : 'Alle Buchungen nachgewiesen', ziel: 'zeiten' });
+  const U = (offeneUnterschriften || []).filter(Boolean);
+  if (U.length) for (const u of U) L.push({ art: 'unterschrift', ok: false, text: `Unterschrift offen: ${u.name || ''}`, ziel: u.vorgang ? 'phase-' + u.vorgang : '' }); else L.push({ art: 'unterschrift', ok: true, text: 'Keine Unterschrift offen', ziel: '' });
+  return L;
+}
