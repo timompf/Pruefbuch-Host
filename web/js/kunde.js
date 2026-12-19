@@ -49,6 +49,21 @@ export function kundeAnsicht(el, kid) {
       ${KO.length ? '' : '<p class="mut klein">Zum Beispiel Projektleiter von Elektrofirmen; im Auftrag als Ansprechpartner auswählbar. Ansprechpartner vor Ort stehen am Objekt.</p>'}
       <ul class="schlicht kd-liste" id="kd-kontakte">${KO.map((c, i) => `<li><span><b>${esc(c.name)}</b>${c.firma || kontaktFunktion(c) ? `<br>${esc([c.firma, kontaktFunktion(c)].filter(Boolean).join(' · '))}` : ''}${(c.daten || []).map(d => `<br><small class="mut">${esc(d.art)}</small> ${datumHtml(d)}`).join('')}${c.notiz ? `<br><small class="mut">${esc(c.notiz)}</small>` : ''}</span>${ed ? `<button class="b mini" data-a="kdKontakt" data-i="${i}">Bearbeiten</button>` : ''}</li>`).join('') || '<li class="mut">Noch keine Ansprechpartner.</li>'}</ul></section>`;
 }
+/** Kleine Kundenübersicht (Vorgabe vom 18.12.2026; Befunde Teil E, E13/E14): die wichtigen Angaben für vor Ort – Objekt mit Anschrift und Fahrzone,
+ *  Hinweis zum Objekt, Ansprechpartner (Hauptansprechpartner zuerst) mit antippbarer Telefonnummer, Standort der Zentrale, Kunde mit Nummer.
+ *  Derselbe Baustein steht in Anlage › Übersicht („Vor Ort“) und ist für die Vorgänge vorgesehen. Leere Angaben erscheinen nicht.
+ *  kontaktKnopf(x, i) → HTML: zusätzlicher Knopf je Ansprechpartner (z. B. „Bearbeiten“), i = Stelle in objekt.kontakte */
+export function kundenteilHtml({ anlage: a, objekt: o, kunde: k, kontaktKnopf = null } = {}) {
+  const nr = t => String(t || '').replace(/[^\d+]/g, '');
+  let L = (o?.kontakte || []).map((x, i) => ({ x, i })).filter(({ x }) => x && (x.name || x.telefon || x.email));
+  L = [...L.filter(c => c.x.haupt), ...L.filter(c => !c.x.haupt)];
+  if (!L.length && o?.hname && String(o.hname).trim().toLowerCase() !== 'keine') L = [{ x: { name: o.hname, telefon: o.htel, email: o.hmail }, i: -1 }];      // Angaben aus älteren Ständen
+  return `<p class="vo-objekt">${o ? `<a href="#/objekt/${esc(o.id)}"><b>${esc(o.name || '–')}</b></a>` : '<span class="mut">Kein Objekt zugeordnet.</span>'}${F.anschrift(o) ? `<br>${esc(F.anschrift(o))}` : ''}${o?.zone ? ` <span class="mut">· Fahrzone ${esc(o.zone)}</span>` : ''}</p>
+    ${o?.notiz ? `<p class="notiz vo-hinweis">${esc(o.notiz)}</p>` : ''}
+    ${L.length ? `<ul class="kontakte vo-kontakte">${L.map(({ x, i }) => `<li><span class="vo-name"><b>${x.haupt ? '★ ' : ''}${esc(x.name || '')}</b>${x.funktion ? ` <small class="mut">${esc(x.funktion)}</small>` : ''}</span>${x.telefon ? `<a class="vo-tel" href="tel:${esc(nr(x.telefon))}">${esc(x.telefon)}</a>` : ''}${x.email ? `<a class="vo-mail" href="mailto:${esc(x.email)}">${esc(x.email)}</a>` : ''}${kontaktKnopf && i >= 0 ? kontaktKnopf(x, i) : ''}</li>`).join('')}</ul>` : ''}
+    ${a?.standort ? `<p class="vo-zentrale"><span class="mut">Zentrale:</span> ${esc(a.standort)}</p>` : ''}
+    ${k ? `<p class="vo-kunde"><span class="mut">Kunde:</span> <a href="#/kunde/${esc(k.id)}">${esc(k.name || '–')}</a>${k.nr ? ` <small class="mut">${esc(k.nr)}</small>` : ''}</p>` : ''}`;
+}
 /** Anlage als Zeile mit Wartungsfeldern – dieselbe Darstellung auf Kunden- und Objektseite (Teil E, E5/E7).
  *  kid: Kunde der Seite → Marke „Vertrag“ bzw. „Vertrag bei …“; ohne kid (Objektseite) steht der Vertragskunde im Zusatz. */
 export function anlageZeile(a, { kid = '', jj = new Date().getFullYear() } = {}) {
