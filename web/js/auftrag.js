@@ -72,6 +72,7 @@ export async function auftragSeite(el, id, reiter, abschnitt, eigen = null) {   
   const an0 = hol(ph?.anlage || au.anlage), ob0 = an0?.objekt ? hol(an0.objekt) : null;
   const titel = einzel && ph ? `${esc(PH.reiterName(ph))} <small class="mut">${esc([ob0?.name, an0 ? F.anlageTitel(an0, true) : ''].filter(Boolean).join(' · '))}</small>` : `${au.intern ? 'Interner Auftrag' : 'Auftrag'} ${esc(au.nummer || '')} <small class="mut">${esc(au.titel || '')}</small>`;
   AL.merken(id);
+  import('./meinbereich.js').then(m => m.auftragGesehen(id));      // Kennzeichen „neu“ im Mein Bereich: dieser Auftrag wurde auf diesem Gerät geöffnet
   el.innerHTML = `<p class="pfad"><a href="#/">Übersicht</a> › <a href="#/vorgaenge">Vorgänge</a> › Auftrag ${esc(au.nummer || '')}</p>
     <div class="titelzeile"><h1>${titel} ${einzel && ph ? '' : standMarke(au, P, 'au-stand')}</h1><div class="knopfreihe">${F.auftragFertig(au) ? '' : ph ? voKnopf(ph.quelle, ph.id) : voKnopf('auftrag', id)}</div></div>
     <div class="auftragsseite">${einzel ? (ph ? `<p class="mut klein" id="au-internzeile">Interner Auftrag ${esc(au.nummer || '')} · <a href="#/auftrag/${esc(id)}/uebersicht">Auftragsdaten</a> · <a href="#/auftrag/${esc(id)}/zeiten">Zeiten</a> · <a href="#/auftrag/${esc(id)}/material">Material</a> · <a href="#/auftrag/${esc(id)}/aufgaben">Aufgaben</a></p>` : '') : AL.leisteHtml({ auftrag: au, kette: KE, aktiv })}
