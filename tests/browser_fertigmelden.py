@@ -35,6 +35,8 @@ try:
         L.pruefe(pt.locator('#au-ablauf a[data-art="doku"]').get_attribute("data-stand") == "revision", "nach abgeschlossener Abnahme zeigt die Dokumentation „Revision prüfen“ (↻)", pt.locator('#au-ablauf a[data-art="doku"]').get_attribute("data-stand"))
         pt.goto(U.host + "/#/auftrag/auF/schritt-abschluss"); pt.wait_for_selector('[data-a="abMelden"]')
         L.pruefe(pt.locator('[data-a="abAbschliessen"]').count() == 0, "Techniker: kein „Auftrag abschließen“")
+        pt.locator('#ab-liste li.offen a[data-a="abDorthin"]').first.click(); warte(pt, "location.hash.endsWith('/dokumente')"); pt.wait_for_selector("#fu-zurueck"); pt.click("#fu-zurueck"); pt.wait_for_selector('[data-a="abMelden"]')
+        L.gut("offener Punkt der Prüfliste ist ein Verweis zur Stelle – und zurück")
         pt.click('[data-a="abMelden"]'); pt.wait_for_selector("#fuehrung")
         L.pruefe(pt.locator("#fuehrung .fu-punkt.ok").count() >= 2 and "Revision prüfen" in pt.inner_text("#fu-inhalt"), "Fenster: erledigte Punkte abgehakt, hält am ersten offenen (Dokumentation)", pt.inner_text("#fu-inhalt"))
         bb = pt.locator("#fuehrung").bounding_box()

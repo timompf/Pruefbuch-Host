@@ -254,9 +254,9 @@ try:
             L.pruefe([x.strip() for x in pt.locator(".kopf nav a").all_inner_texts()][:1] == ["Mein Bereich"] and pt.locator('.kopf nav a[href="#/kalender"]').count() == 1, "Menü: „Mein Bereich“ zuerst, Kalender bleibt")
             pt.wait_for_selector('#haupt [data-vg="e7"]')
             T = pt.evaluate("[...document.querySelectorAll('#haupt [data-teil]')].map(e => e.dataset.teil)")
-            L.pruefe(T == ["termine", "dringend", "vorgaenge", "auftraege", "wartungen", "kunden"], "Abschnitte: Termine, Dringend, Vorgänge, Aufträge, Wartungen, Kunden", T)
+            L.pruefe(T == ["heute", "termine", "dringend", "vorgaenge", "auftraege", "wartungen", "kunden"], "Abschnitte: Heute (seit 19.12.2026), Termine, Dringend, Vorgänge, Aufträge, Wartungen, Kunden", T)   # Auftragskette Stufe 1 (19.12.2026, gewollte Änderung)
             h2 = [x.strip() for x in pt.locator("#haupt [data-teil] h2").all_inner_texts()]
-            L.pruefe(h2[:1] == ["Meine nächsten Termine"] and "Dringend" in h2[1] and "Meine Kunden" in h2[5], "Überschriften", h2)
+            L.pruefe(h2[0].startswith("Heute") and h2[1] == "Meine nächsten Termine" and "Dringend" in h2[2] and "Meine Kunden" in h2[6], "Überschriften", h2)
             L.pruefe(pt.locator('[data-teil="termine"] a[href="#/kalender"]').count() >= 1 and "BMZ Seite" in pt.inner_text('[data-teil="termine"]'), "Termin mit Anlage, „alle“ führt in den Kalender", pt.inner_text('[data-teil="termine"]'))
             L.pruefe("pausiert" in pt.inner_text('[data-vg="e7"]') and "pausiert" not in pt.inner_text('[data-vg="e8"]'), "pausierter Vorgang mit „pausiert“", [pt.inner_text('[data-vg="e7"]'), pt.inner_text('[data-vg="e8"]')])
             L.pruefe(pt.locator('[data-vg="px"] a[href="#/auftrag/-/phase-px"]').count() == 1, "verwaiste Prüfung mit Link", pt.inner_html('[data-teil="vorgaenge"]')[:400])
