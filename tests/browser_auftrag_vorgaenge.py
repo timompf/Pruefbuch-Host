@@ -21,7 +21,11 @@ try:
         L.pruefe("Unterweisung" in pg.locator('#au-phasen tr[data-anlage="a2"]').inner_text() and "09.12.2026" in pg.locator('#au-phasen tr[data-anlage="a2"]').inner_text(), "Unterweisung mit Anlage 2 und Datum")
         pg.click('#au-phasen [data-vg="eu1"]'); warte(pg, "location.hash.includes('/phase-eu1')"); L.gut("Klick öffnet den Vorgang als Phasenreiter")
         pg.goto(U.host + "/#/auftrag/au1"); pg.wait_for_selector("#au-phasen")
+        # Auftragskette Stufe 1 (19.12.2026, gewollte Änderung): „＋ Schritt“ ist ein Dialog; die Inbetriebnahme steht als geplanter Schritt da, die Prüfung entsteht beim Beginnen
         pg.click('[data-a="auVorgang"]'); pg.select_option("dialog[open] #vg-anlage", "a2"); pg.select_option("dialog[open] #vg-art", "ibn"); ok(pg)
+        warte(pg, "!document.querySelector('dialog[open]')"); pg.wait_for_selector('#au-phasen tr[data-schritt]')
+        L.pruefe("Inbetriebnahme" in pg.locator('#au-phasen tr[data-schritt][data-anlage="a2"]').inner_text() and "geplant" in pg.locator('#au-phasen tr[data-schritt]').inner_text(), "geplanter Schritt „Inbetriebnahme“ an Anlage 2 steht in der Liste")
+        pg.click('#au-phasen tr[data-schritt] a'); pg.wait_for_selector('[data-a="scBeginnen"]'); pg.click('[data-a="scBeginnen"]')
         pg.wait_for_selector("dialog[open]"); expect(pg.locator("dialog[open]")).to_contain_text("A-100"); ok(pg)
         warte(pg, "location.hash.includes('/phase-')"); pid = pg.evaluate("location.hash.split('phase-')[1].split('/')[0]")   # 1.9.0: IBN mit Auftrag öffnet als Phasenreiter
         pr = hol(pg, pid)

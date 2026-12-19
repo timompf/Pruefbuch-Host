@@ -33,9 +33,9 @@ const STUFE = { arbeiten: 0, stoerung: 1, instandsetzung: 1, errichtung: 1, wart
 const stufe = art => STUFE[art] ?? 1;
 
 /** Schritte eines Auftrags aus seinen Feldern `sch_*`, ohne gestrichene, nach `pos` (bei Gleichstand nach Kennung) */
-export function schritteVon(auftrag) {
+export function schritteVon(auftrag) {      // anlage: nur bei Aufträgen über mehrere Anlagen gesetzt
   return Object.entries(auftrag || {}).filter(([k, v]) => k.startsWith('sch_') && v && typeof v === 'object' && v.art && !v.weg)
-    .map(([k, v]) => ({ id: k.slice(4), art: String(v.art), pos: Number(v.pos) || 0, vorgang: v.vorgang ? String(v.vorgang) : '' }))
+    .map(([k, v]) => ({ id: k.slice(4), art: String(v.art), pos: Number(v.pos) || 0, vorgang: v.vorgang ? String(v.vorgang) : '', anlage: v.anlage ? String(v.anlage) : '' }))
     .sort((a, b) => a.pos - b.pos || a.id.localeCompare(b.id));
 }
 const klein = s => String(s || '').toLowerCase();
@@ -66,7 +66,7 @@ export function kette({ auftrag = {}, phasen = [], dokumente = [], fertig = fals
       if (s.art === 'abschluss') continue;
       if (OHNE_VORGANG.includes(s.art)) { L.push(eintrag(s.id, s.art, 'geplant')); continue; }
       if (s.vorgang) { const p = nimm(s.vorgang); L.push(p ? eintrag(s.id, s.art, phasenStand(p), p) : { ...eintrag(s.id, s.art, 'fehlt'), vorgang: s.vorgang }); continue; }
-      const p = [...frei.values()].find(x => x.art === s.art);      // geplante Inbetriebnahme: die erste noch freie Prüfung dieser Art gilt als ihr Vorgang
+      const p = [...frei.values()].find(x => x.art === s.art && (!s.anlage || !x.anlage || x.anlage === s.anlage));      // geplante Inbetriebnahme: die erste noch freie Prüfung dieser Art gilt als ihr Vorgang
       if (p) frei.delete(String(p.id));
       L.push(eintrag(s.id, s.art, p ? phasenStand(p) : 'geplant', p));
     }

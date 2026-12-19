@@ -59,4 +59,9 @@ t(K.ablaufstand({ auftrag: { gemeldet: { zeit: '2026-12-18T15:00' }, zurueck: { 
 t(K.ablaufstand({ auftrag: { gemeldet: { zeit: '2026-12-20T15:00' }, zurueck: { zeit: '2026-12-19T08:00' } }, phasen: [] }) === 'gemeldet', 'erneut gemeldet nach der Rückgabe');
 t(K.ablaufstand({ auftrag: {}, phasen: [], fertig: true }) === 'abgeschlossen', 'abgeschlossen');
 t(K.kette({}).length === 2 && K.ablaufstand({}) === 'geplant' && K.schritteVon(null).length === 0, 'leere Eingaben stürzen nicht ab');
+// Schritt mit Anlage (Auftrag über mehrere Anlagen): die geplante Inbetriebnahme an Anlage 2 nimmt nicht die vorhandene Inbetriebnahme der Anlage 1
+{ const au = { sch_a: { art: 'ibn', pos: 1, anlage: 'a2' } }, P1 = { id: 'p1', art: 'ibn', anlage: 'a1', status: 'laufend', datum: '2026-12-01' }, P2 = { id: 'p2', art: 'ibn', anlage: 'a2', status: 'laufend', datum: '2026-12-02' };
+  const L1 = K.kette({ auftrag: au, phasen: [P1] }), L2 = K.kette({ auftrag: au, phasen: [P1, P2] });
+  t(L1.find(x => x.id === 'a').vorgang === '' && L1.find(x => x.id === 'a').stand === 'geplant' && L1.some(x => x.vorgang === 'p1'), 'Schritt mit Anlage bleibt geplant, fremde Phase steht daneben', L1);
+  t(L2.find(x => x.id === 'a').vorgang === 'p2' && K.schritteVon(au)[0].anlage === 'a2', 'Schritt mit Anlage nimmt die Prüfung seiner Anlage', L2); }
 console.log(`Kette: ${ok} bestanden, ${nok} fehlgeschlagen`); if (nok) process.exit(1);

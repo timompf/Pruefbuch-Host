@@ -6,15 +6,18 @@ let ok = 0, nok = 0; const t = (b, n, x) => { if (b) ok++; else { nok++; console
 const A = P.ABSCHNITTE, j = x => (x || []).join(' ');
 // Lastenheft 16.12.2026 (1.0b): Zeiten, Material und Aufgaben gehören dem Auftrag; „Bericht“ bleibt in der Phase, wo er Teil des Protokolls ist
 // (Einsatzbericht mit Unterschrift bzw. Abschluss der IBN)
-const E1 = 'ueberblick bericht dokumente notizen bemerkungen maengel';
-t(j(A.errichtung) === E1 && j(A.stoerung) === E1 && j(A.instandsetzung) === E1, 'Montage (alt)/Störung/Instandsetzung', [A.errichtung, A.stoerung]);
+// Auftragskette Stufe 1 (19.12.2026, gewollte Änderung): Einsätze, Wartung und Inspektion ohne „Überblick“ – sie öffnen in der Arbeit;
+// die Kundendaten stehen hinter dem Knopf „Kunde“ im Kopf. Die Errichtung (alt, nicht mehr anlegbar) behält ihn; IBN, Meldertausch, Änderung als „Angaben“.
+const E1 = 'bericht dokumente notizen bemerkungen maengel';
+t(j(A.errichtung) === 'ueberblick ' + E1 && j(A.stoerung) === E1 && j(A.instandsetzung) === E1, 'Montage (alt)/Störung/Instandsetzung', [A.errichtung, A.stoerung]);
+t(P.ABSCHNITT_NAMEN.ueberblick === 'Angaben', 'der verbliebene Überblick heißt „Angaben“', P.ABSCHNITT_NAMEN.ueberblick);
 t(j(A.abnahme) === E1 && j(A.sv) === j(A.abnahme), 'Abnahme, SV', A.abnahme);
-t(j(A.uebergabe) === 'ueberblick bericht checkliste dokumente notizen bemerkungen maengel', 'Übergabe mit Checkliste', A.uebergabe);
-t(j(A.unterweisung) === 'ueberblick bericht checkliste dokumente notizen bemerkungen', 'Unterweisung mit Checkliste, ohne Mängel', A.unterweisung);
+t(j(A.uebergabe) === 'checkliste bericht dokumente notizen bemerkungen maengel', 'Übergabe: Checkliste zuerst', A.uebergabe);
+t(j(A.unterweisung) === 'checkliste bericht dokumente notizen bemerkungen', 'Unterweisung: Checkliste zuerst, ohne Mängel', A.unterweisung);
 t(j(A.ibn) === 'ueberblick plaene anlage pruefung pruefpunkte schallmessung checkliste dokumentation notizen bemerkungen maengel bericht', 'Inbetriebnahme (mit Checkliste Abnahme & Aufschaltung)', A.ibn);
 t(P.abschnittZiel('ibn', 'checkliste').ziel === 'phase' && P.abschnittZiel('ibn', 'checkliste').abschnitt === 'checkliste', 'IBN-Checkliste zeichnet der Auftrag');
 t(j(A.meldertausch) === 'ueberblick anlage pruefung dokumente notizen bemerkungen maengel bericht', 'Meldertausch', A.meldertausch);
-t(j(A.wartung) === 'ueberblick schritte dokumente notizen bemerkungen maengel abschluss' && j(A.inspektion) === j(A.wartung), 'Wartung, Inspektion', A.wartung);
+t(j(A.wartung) === 'schritte dokumente notizen bemerkungen maengel abschluss' && j(A.inspektion) === j(A.wartung), 'Wartung, Inspektion', A.wartung);
 t(j(A.aenderung) === 'ueberblick anlage dokumente notizen abschluss', 'Anlagenänderung', A.aenderung);
 t(Object.values(A).every(L => !L.some(k => ['zeiten', 'material', 'aufgaben'].includes(k))), 'keine Phase führt Zeiten, Material oder Aufgaben');
 t(P.AUFTRAG_ABSCHNITTE.join() === 'uebersicht,bericht,zeiten,material,aufgaben', 'Abschnitte des Auftrags', P.AUFTRAG_ABSCHNITTE);
@@ -59,8 +62,10 @@ t(z('ibn', '') === '{"ziel":"vorgang","schritt":"kopf","aktiv":"ueberblick"}' &&
   && z('ibn', 'notizen') === '{"ziel":"phase","abschnitt":"notizen","aktiv":"notizen"}', 'IBN', [z('ibn', ''), z('ibn', 'mg_1')]);
 t(z('wartung', 'schritte') === '{"ziel":"vorgang","schritt":"kopf","aktiv":"schritte"}' && z('wartung', 'maengel') === '{"ziel":"vorgang","schritt":"maengel","aktiv":"maengel"}'
   && z('wartung', 'melder') === '{"ziel":"vorgang","schritt":"melder","aktiv":"schritte"}' && z('wartung', 'abschluss') === '{"ziel":"vorgang","schritt":"abschluss","aktiv":"abschluss"}'
-  && z('wartung', '') === '{"ziel":"phase","abschnitt":"ueberblick","aktiv":"ueberblick"}', 'Wartung', z('wartung', 'melder'));
-t(z('unterweisung', 'maengel') === '{"ziel":"phase","abschnitt":"ueberblick","aktiv":"ueberblick"}', 'Abschnitt, den die Phase nicht hat → Überblick');
+  && z('wartung', '') === '{"ziel":"vorgang","schritt":"kopf","aktiv":"schritte"}' && z('wartung', 'ueberblick') === z('wartung', ''), 'Wartung öffnet in den Prüfschritten', z('wartung', ''));
+t(z('unterweisung', 'maengel') === '{"ziel":"phase","abschnitt":"checkliste","aktiv":"checkliste"}' && z('unterweisung', '') === z('unterweisung', 'maengel'), 'Abschnitt, den die Phase nicht hat → Hauptabschnitt (Unterweisung: Checkliste)', z('unterweisung', ''));
+t(z('instandsetzung', 'ueberblick') === '{"ziel":"vorgang","schritt":"","aktiv":"bericht"}' && z('stoerung', '') === z('instandsetzung', 'ueberblick'), 'altes Lesezeichen …/ueberblick eines Einsatzes → Bericht', z('instandsetzung', 'ueberblick'));
+t(P.auftragRoute('au1', 'schritt-s1').schritt === 's1' && P.auftragRoute('au1', 'schritt-s1').reiter === 'schritt-s1' && !P.auftragRoute('au1', 'schritt-<x>').schritt, 'Route eines Schritts ohne Vorgang', P.auftragRoute('au1', 'schritt-s1'));
 // Kennzahlen des Auftrags (B1): über alle Phasen, Buchungen einmal (gezählt über den Auftrag, nicht je Phase)
 { const B = [{ typ: 'stunde', std: 2.5, auftrag: 'au1', vorgang: 'e1', nachweis: 'nachgewiesen' }, { typ: 'stunde', std: 1, auftrag: 'au1', nachweis: 'offen' },
     { typ: 'lieferung', pid: 'x', menge: 3, auftrag: 'au1', vorgang: 'e1', nachweis: 'offen' }, { typ: 'rueck', pid: 'x', menge: 1, auftrag: 'au1' }, { typ: 'stunde', std: 9, auftrag: 'au2' }, { typ: 'stunde', std: 4, auftrag: 'au1', weg: true }];
@@ -74,8 +79,8 @@ for (const art of Object.keys(P.ABSCHNITTE)) { const T = P.teilen(art), alle = [
   t(alle.length === P.ABSCHNITTE[art].length && P.ABSCHNITTE[art].every(k => alle.includes(k)) && new Set(alle).size === alle.length, 'teilen vollständig und disjunkt: ' + art, T);
   t(T.mehr.join() === P.ABSCHNITTE[art].filter(k => T.mehr.includes(k)).join(), 'Mehr in der Reihenfolge der Abschnitte: ' + art); }
 t(P.teilen('ibn').haupt.join() === 'ueberblick,pruefung,pruefpunkte,schallmessung,checkliste,bericht', 'IBN: Hauptabschnitte', P.teilen('ibn').haupt);
-t(P.teilen('stoerung').haupt.join() === 'ueberblick,bericht,dokumente,notizen' && P.teilen('abnahme').haupt.join() === 'ueberblick,bericht,dokumente,notizen', 'Einsatz: Hauptabschnitte', P.teilen('stoerung').haupt);
-t(P.teilen('unterweisung').haupt.join() === 'ueberblick,checkliste,bericht,dokumente' && P.teilen('meldertausch').haupt.join() === 'ueberblick,anlage,pruefung,bericht' && P.teilen('wartung').haupt.join() === 'ueberblick,schritte,maengel,abschluss', 'weitere Phasenarten');
+t(P.teilen('stoerung').haupt.join() === 'bericht,dokumente,notizen' && P.teilen('abnahme').haupt.join() === 'bericht,dokumente,notizen' && P.teilen('errichtung').haupt.join() === 'ueberblick,bericht,dokumente,notizen', 'Einsatz: Hauptabschnitte', P.teilen('stoerung').haupt);
+t(P.teilen('unterweisung').haupt.join() === 'checkliste,bericht,dokumente' && P.teilen('meldertausch').haupt.join() === 'ueberblick,anlage,pruefung,bericht' && P.teilen('wartung').haupt.join() === 'schritte,maengel,abschluss', 'weitere Phasenarten');
 t(P.teilen('gibtsnicht').haupt[0] === 'ueberblick', 'unbekannte Art wie Errichtung');
 // Lastenheft 16.12.2026 (1.0): Anlagenänderung als Phase – Überblick, Anlage und Abschluss sind Schritte des Vorgangs (ibn.js)
 { const z = P.abschnittZiel('aenderung', 'anlage'), z2 = P.abschnittZiel('aenderung', 'abschluss'), z3 = P.abschnittZiel('aenderung', 'ueberblick');
