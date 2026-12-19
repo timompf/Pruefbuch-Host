@@ -10,7 +10,7 @@ from sicherheit_test import req
 
 L = Lauf("Bedienbarkeit Teil F")
 E = lambda rid, art, f: {"id": rid, "art": art, "basis": 0, "felder": f}
-U = aufbauen(anlage={"firmware": "3.12"}, weitere=(
+U = aufbauen(anlage={"firmware": "3.12", "techniker": "Tom Tech"}, weitere=(
     E("auF", "auftrag", {"anlage": "a1", "anlagen": ["a1"], "nummer": "A-2026-700", "titel": "Erweiterung Lager", "datum": "2026-12-01", "status": "Beauftragt", "techniker": "Tom Tech", "positionen": [],
                          "vo_a": {"datum": "2026-12-14", "von": "08:00", "bis": "12:10", "techniker": "Tom Tech"}, "vo_b": {"datum": "2026-12-14", "von": "13:00", "bis": "16:05", "techniker": "Tom Tech"},
                          "vo_c": {"datum": "2026-12-15", "von": "08:00", "bis": "10:00", "techniker": "Tom Tech"}}),
@@ -85,6 +85,42 @@ try:
         pg.set_viewport_size({"width": 390, "height": 844}); pg.goto(U.host + "/#/vorgaenge/auftraege"); pg.wait_for_selector('tr[data-auftrag="auF"]'); ruhe(pg)
         bx = pg.locator('tr[data-auftrag="auF"]').bounding_box(); pg.mouse.click(bx["x"] + bx["width"] - 12, bx["y"] + 10); warte(pg, "location.hash === '#/auftrag/auF'")
         L.pruefe(pg.locator("dialog[open]").count() == 0, "am Handy: Tippen auf die Karte des Auftrags öffnet den Auftrag"); pg.set_viewport_size({"width": 1300, "height": 950})
+
+        # ---------- Vorgabe 19.12.2026 (22:20): bei Aufträgen so viel wie möglich selbst ausfüllen
+        pg.goto(U.host + "/#/anlage/a1/notizen"); pg.wait_for_selector('[data-a="auftragNeu"]'); ruhe(pg)
+        pg.click('[data-a="auftragNeu"]'); pg.wait_for_selector("dialog[open] #f-auart")
+        L.pruefe(pg.input_value("dialog[open] #f-techniker") == "Tom Tech", "Auftrag anlegen: der zuständige Techniker der Anlage steht schon da", pg.input_value("dialog[open] #f-techniker"))
+        pg.select_option("dialog[open] #f-auart", "erweiterung")
+        L.pruefe(pg.input_value("dialog[open] #f-titel") == "Erweiterung Musterbau Halle", "Titel aus Auftragsart und Objekt vorgeschlagen", pg.input_value("dialog[open] #f-titel"))
+        pg.select_option("dialog[open] #f-auart", "stoerung")
+        L.pruefe(pg.input_value("dialog[open] #f-titel") == "Störung Musterbau Halle" and pg.locator('dialog[open] [data-augrund="Störungsbeseitigung"]').is_checked(), "Vorschlag folgt der Auftragsart; Störung hakt „Störungsbeseitigung“ an", pg.input_value("dialog[open] #f-titel"))
+        pg.fill("dialog[open] #f-titel", "Melder Lager Nord"); pg.select_option("dialog[open] #f-auart", "erweiterung")
+        L.pruefe(pg.input_value("dialog[open] #f-titel") == "Melder Lager Nord", "ein selbst geschriebener Titel bleibt")
+        pg.fill("dialog[open] #f-nummer", "A-2026-701"); ok(pg); warte(pg, "!document.querySelector('dialog[open]')"); ruhe(pg)
+        neuAu = [x for x in liste(pg, "auftrag") if x.get("nummer") == "A-2026-701"][0]
+        L.pruefe(neuAu.get("techniker") == "Tom Tech" and neuAu.get("art") == "erweiterung", "der neue Auftrag trägt Techniker und Auftragsart", (neuAu.get("techniker"), neuAu.get("art")))
+        # Inbetriebnahme in diesem Auftrag (Erweiterung): „Art der Arbeit“ kommt aus der Auftragsart
+        pg.evaluate("async id => { const m = await import('./js/ibn.js'); m.ibnStarten('a1', { auftrag: id }); }", neuAu["id"]); pg.wait_for_selector("dialog[open] #ib-zentrale"); ok(pg)
+        warte(pg, "location.hash.includes('/phase-')"); ruhe(pg); pe = pg.evaluate("location.hash.split('phase-')[1].split('/')[0]")
+        ie = hol(pg, pe)
+        L.pruefe(ie.get("ibk", {}).get("k01") == "Erweiterung" and ie.get("ibkAus", {}).get("k01") == "auftrag" and ie["ibk"].get("k07") == "Hekatron Integral, SN 4711", "Inbetriebnahme einer Erweiterung: „Art der Arbeit“ und die Angaben zur Anlage sind vorausgefüllt", ie.get("ibk"))
+        pg.evaluate("async id => { (await import('./js/speicher.js')).speichere('pruefung', id, { status: 'abgebrochen' }); }", pe); ruhe(pg)
+        # Termin aus einem Schritt: Zweck und Anlage vorbelegt
+        tw = pg.evaluate("async () => { const m = await import('./js/termine.js'); m.terminDialog(null, { auftrag: 'auF', vorgang: 'eF1' }); await new Promise(r => setTimeout(r, 400)); const d = document.querySelector('dialog[open]'); return [d.querySelector('#te-art').value, d.querySelector('#te-anlage').value, d.querySelector('#te-techniker').value]; }")
+        L.pruefe(tw == ["Unterweisung", "a1", "Tom Tech"], "Termin aus dem Schritt Unterweisung: Zweck, Anlage und Techniker stehen schon da", tw)
+        pg.keyboard.press("Escape"); warte(pg, "!document.querySelector('dialog[open]')")
+        # Einsatz anlegen: Titel folgt der Art
+        pg.goto(U.host + "/#/anlage/a1/einsaetze"); pg.wait_for_selector('#ainhalt [data-a="einsatzNeu"]'); pg.click('#ainhalt [data-a="einsatzNeu"]'); pg.wait_for_selector("dialog[open] #f-art")
+        t1 = pg.input_value("dialog[open] #f-titel"); pg.select_option("dialog[open] #f-art", "unterweisung"); t2 = pg.input_value("dialog[open] #f-titel")
+        L.pruefe(t1 == "Instandsetzung" and t2 == "Unterweisung", "Neuer Einsatz: der Titel ist mit dem Namen der Art vorbelegt und folgt ihr", (t1, t2))
+        pg.keyboard.press("Escape"); warte(pg, "!document.querySelector('dialog[open]')")
+        # Neues Objekt zu einem Kunden: Anschrift und Fahrzone des Kunden
+        ow = pg.evaluate("async () => { const m = await import('./js/app.js'); m.objektDialog({ kunde: 'k1' }); await new Promise(r => setTimeout(r, 400)); const d = document.querySelector('dialog[open]'), w = k => d.querySelector('#nd-' + k)?.value; return [w('strasse'), w('plz'), w('ort'), w('zone')]; }")
+        L.pruefe(ow == ["Hauptstr. 1", "30159", "Hannover", "2"], "Neues Objekt: Anschrift und Fahrzone des Kunden stehen schon da", ow)
+        pg.keyboard.press("Escape"); warte(pg, "!document.querySelector('dialog[open]')")
+        aw = pg.evaluate("async () => { const m = await import('./js/app.js'); m.anlageDialog({ objekt: 'o1', kunde: 'k1' }); await new Promise(r => setTimeout(r, 400)); const d = document.querySelector('dialog[open]'), b = d.querySelector('#nd-bez'), t = d.querySelector('#nd-typ'); const v1 = b.value; t.value = 'EMA'; t.dispatchEvent(new Event('change', { bubbles: true })); return [v1, b.value]; }")
+        L.pruefe(aw[0] == "Brandmeldeanlage" and aw[1] and aw[1] != aw[0], "Neue Anlage: die Bezeichnung ist mit dem Anlagentyp vorbelegt und folgt ihm", aw)
+        pg.keyboard.press("Escape"); warte(pg, "!document.querySelector('dialog[open]')")
 
         # ---------- F3: Errichtung / Montage entfällt
         pg.goto(U.host + "/#/vorgaenge/errichtung"); warte(pg, "location.hash.startsWith('#/vorgaenge/') && location.hash !== '#/vorgaenge/errichtung'")

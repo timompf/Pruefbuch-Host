@@ -1,5 +1,6 @@
 // BMA Servicebuch – Anlage: Übersicht, Anlagentechnik (Meldegruppen, Steuerungen, Netzteile, Gerätelisten), Steuermatrix,
 // Prüfungen, Mängel, Termine, Einsätze, Notizen/Aufträge, Dokumente, Ereignisse
+import * as VB from './vorbelegung.js';
 import { A, UI, $, $$, esc, de, heute, jetztIso, uid, dialog, frage, hinweis, felder, lesen, pflicht, toast, klein, sortDe, nummern, bereiche, komma, mehrzahl, zahl, verkleinern, dateiWahl, herunterladen, blobB64, feldSetzen } from './kern.js';
 import { S, hol, liste, speichere, loesche, dateiAblegen, dateiUrl, dateienListe, api } from './speicher.js';
 import * as F from './fach.js';
@@ -885,7 +886,8 @@ const posZeile = (p = {}, i) => `<tr data-pid="${esc(p.pid || '')}"><td><input d
 export const posText = (x, trenner = ' · ') => { const f = F.posFest(x), e = F.posEp(x); return f.map(p => `${esc(p.anz)} ${esc(p.einheit)} ${esc(p.artikel)}${p.ep ? ' <small class="mut">(EP beauftragt)</small>' : ''}`).join(trenner) + (e.length ? `${f.length ? trenner : ''}<span class="marke grau epmarke" title="${esc(e.map(p => `${p.anz} ${p.einheit} ${p.artikel}`).join(', '))}">+ ${e.length} EP</span>` : ''); };
 export async function auftragDialog(id, aid = AID, vorgabe = null) {
   let neuId = null;
-  const w = id ? hol(id) : { datum: heute(), status: F.listen().auftragstatus[0], positionen: [], ...(vorgabe || {}) };
+  // Vorgabe 19.12.2026 (22:20): neuer Auftrag – der zuständige Techniker der Anlage steht schon da; Titel und Grund des Besuches folgen der Auftragsart (unten)
+  const w = id ? hol(id) : { datum: heute(), status: F.listen().auftragstatus[0], positionen: [], techniker: hol(aid)?.techniker || '', ...(vorgabe || {}) };
   const VG = id ? liste('einsatz', e => e.auftrag === id).sort((x, y) => sortDe(x.datum, y.datum)) : [], anlVg = id && hol(w.anlage);
   const E = await import('./einsatz.js');
   const KD = await import('./kunde.js'), KT = await import('./kontakte.js'), SW = await import('./suchwahl.js');
@@ -927,7 +929,17 @@ export async function auftragDialog(id, aid = AID, vorgabe = null) {
       sc = SC ? SC.schritteLesen(d, w) : null; if (sc) sc.anlage = ziel;
       neuId = speichere('auftrag', id, { ...(sc ? { ...(sc.art || !id ? { art: sc.art } : {}), ...sc.felder } : {}), anlage: ziel, anlagen: [ziel, ...F.auftragAnlagen(w).filter(y => y !== ziel)], ...x, kunde: $('#au-kunde', d).value || '', kontakte: KT.kontakteLesen(d), ansprechpartner: null, rechnung: $('#f-rechnung', d).value, positionen: pos, verlauf, grund: $$('[data-augrund]', d).filter(c => c.checked).map(c => c.dataset.augrund) });
     }
-  }, d => { if (id) d.dataset.auftrag = id; d.dataset.anlage = aid || w.anlage || ''; });
+  }, d => { if (id) d.dataset.auftrag = id; d.dataset.anlage = aid || w.anlage || '';
+    if (id) return;
+    let vorschlag = '';      // Titelvorschlag aus Auftragsart und Objekt – folgt der Art, bis jemand den Titel selbst schreibt
+    d.addEventListener('change', e => {
+      if (e.target.id !== 'f-auart') return;
+      const an = hol(aid || $('#au-anlage', d)?.value), v = VB.auftragVorgabe({ anlage: an, objekt: F.objektVon(an), art: e.target.value }), t = $('#f-titel', d), tk = $('#f-techniker', d);
+      if (t) { t.value = VB.folgtArt(t.value, vorschlag, v.titel); vorschlag = v.titel; }
+      if (tk && !tk.value && v.techniker) tk.value = v.techniker;
+      for (const g of v.grund) { const c = d.querySelector(`[data-augrund="${g}"]`); if (c) c.checked = true; }
+    });
+  });
   if (ok && sc?.neu.length) await SC.einsaetzeAnlegen(neuId || id, sc.anlage, sc.neu);      // Einsätze der neuen Schritte im Stand „geplant“
   if (ok) UI.neuZeichnen();
   // Liste 12.12.2026: Wird der Auftrag abgeschlossen (letzter Status), Dokumente und Pläne an der Anlage ablegen – nach Rückfrage

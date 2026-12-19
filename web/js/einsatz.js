@@ -12,6 +12,7 @@ import { einsatzHtml, drucken } from './protokoll.js';
 import * as CL from './checklisten.js';
 import { inRev, revZeile, revKnopf, revFassungen, revSigFehlt, revAbschlussFelder, sigAlt, revMarke, protokollNeuHinweis, protokollSperre, protokollGesperrt, protokollNeuErzeugen } from './revision.js';
 import { voKnopf, startenBeimAnlegen, vorgangBeenden, internerAuftragFertig } from './vorortui.js';
+import * as VB from './vorbelegung.js';
 
 export const EARTEN = { instandsetzung: 'Instandsetzung', stoerung: 'Störungseinsatz', errichtung: 'Errichtung (alt)', abnahme: 'Begleitung Sachverständigenabnahme', uebergabe: 'Übergabe an den Betreiber', unterweisung: 'Unterweisung', sv: 'Begleitung Sachverständigenabnahme' };
 /** Schritte, die nach einer Errichtung im selben Auftrag folgen */
@@ -27,8 +28,10 @@ export { internNummer } from './vorgangauftrag.js';
 export const auftragText = au => au ? `${au.nummer || ''}${au.intern ? ' (intern)' : ''}` : '';
 
 /** Einsatz zu einem Schritt eines Auftrags im Stand „geplant“ anlegen (Stufe 1 der Auftragskette): ohne Dialog, ohne Zeit vor Ort – die entsteht erst mit „Starten“ */
+/** Sachverständigenabnahme: der Sachverständige der letzten Abnahme an dieser Anlage steht schon da (Vorgabe 19.12.2026, änderbar) */
+const svVorgabe = (aid, art) => { const n = art === 'abnahme' ? VB.letzterSachverstaendiger(liste('einsatz', e => e.anlage === aid), aid) : ''; return n ? { svName: n } : {}; };
 export function einsatzGeplant(aid, art, auftrag, { techniker = '', titel = '' } = {}) {
-  return speichere('einsatz', null, { anlage: aid, art, titel: titel || EARTEN[art] || art, datum: heute(), techniker, auftrag, artName: EARTEN[art] || art, status: 'offen', angelegt: jetztIso(), ...(art === 'uebergabe' ? { checkliste: F.vorgaben().uebergabe } : {}) });
+  return speichere('einsatz', null, { anlage: aid, art, titel: titel || EARTEN[art] || art, datum: heute(), techniker, auftrag, artName: EARTEN[art] || art, status: 'offen', angelegt: jetztIso(), ...svVorgabe(aid, art), ...(art === 'uebergabe' ? { checkliste: F.vorgaben().uebergabe } : {}) });
 }
 /** neuer Einsatz an einer Anlage. vor = {art, titel, auftrag (Kennung), techniker, folgeVon}: z. B. aus einem Auftrag oder als Folgeschritt */
 export async function einsatzNeu(aid, vor = {}) {
@@ -38,7 +41,7 @@ export async function einsatzNeu(aid, vor = {}) {
   const AU = liste('auftrag', x => F.auftragHat(x, aid) && !x.intern && (!F.auftragFertig(x) || x.id === vor.auftrag)).sort((x, y) => sortDe(y.datum, x.datum));
   const fest = vor.auftrag && hol(vor.auftrag);
   const id = await dialog(vor.folgeVon ? 'Folgeschritt anlegen' : 'Neuer Einsatz', `<p class="mut">${esc(F.anlageTitel(a))}</p><div class="raster">${felder([['art', 'Art', 'wahl', { werte: arten, pflicht: true }], ['titel', 'Titel', 'text', { pflicht: true, platz: 'z. B. Störung Meldegruppe 12' }],
-    ['datum', 'Datum', 'datum', { pflicht: true }], ['techniker', 'Techniker', 'liste', { werte: F.techniker }]], { art: vor.art || arten[0][0], titel: vor.titel || '', datum: heute(), techniker: vor.techniker || S.benutzer.name })}
+    ['datum', 'Datum', 'datum', { pflicht: true }], ['techniker', 'Techniker', 'liste', { werte: F.techniker }]], { art: vor.art || arten[0][0], titel: vor.titel || EARTEN[vor.art || arten[0][0]] || '', datum: heute(), techniker: vor.techniker || S.benutzer.name })}
     ${fest ? `<label class="feld breit"><span>Auftrag</span><output id="es-aufest">${esc(auftragText(fest))} · ${esc(fest.titel || '')}</output><small class="mut">Der ${vor.folgeVon ? 'Folgeschritt' : 'Einsatz'} entsteht an der Anlage und wird mit diesem Auftrag verknüpft.</small></label>`
       : `<label class="feld breit"><span>Auftrag</span><select id="es-auftrag"><option value="">– ohne Auftrag (interner Auftrag wird angelegt) –</option>${AU.map(x => `<option value="${x.id}">${esc(x.nummer || '')} · ${esc(x.titel || '')}</option>`).join('')}</select></label>${F.darfTaetig('auftraege', a) ? `<div class="feld breit"><button type="button" class="b klein" data-a="auNeuInWahl" data-ziel="es-auftrag" data-anlage="${esc(aid)}">＋ Neuer Auftrag</button></div>` : ''}`}</div>`, {
     okText: 'Anlegen', beiOk: d => {
@@ -47,9 +50,12 @@ export async function einsatzNeu(aid, vor = {}) {
       let au = fest ? fest.id : $('#es-auftrag', d)?.value || '';
       // ohne Auftrag: interner Auftrag mit eigener Nummer (steht nicht im Reiter „Aufträge“, lässt sich später in einen echten umwandeln)
       if (!au) au = speichere('auftrag', null, { anlage: aid, nummer: internNummer(x.datum), intern: true, datum: x.datum, titel: `${EARTEN[x.art]}: ${x.titel}`, status: F.listen().auftragstatus[0], techniker: x.techniker, positionen: [], verlauf: [{ stand: F.listen().auftragstatus[0], zeit: jetztIso(), von: S.benutzer.name }] });
-      const id = speichere('einsatz', null, { anlage: aid, ...x, auftrag: au, ...(vor.folgeVon ? { folgeVon: vor.folgeVon } : {}), artName: EARTEN[x.art], status: 'offen', angelegt: jetztIso(), ...(x.art === 'uebergabe' ? { checkliste: F.vorgaben().uebergabe } : {}) });
+      const id = speichere('einsatz', null, { anlage: aid, ...x, auftrag: au, ...(vor.folgeVon ? { folgeVon: vor.folgeVon } : {}), artName: EARTEN[x.art], status: 'offen', angelegt: jetztIso(), ...svVorgabe(aid, x.art), ...(x.art === 'uebergabe' ? { checkliste: F.vorgaben().uebergabe } : {}) });
       startenBeimAnlegen('einsatz', id, x.datum); return id;   // Vor-Ort-Eintrag am Auftrag (Spec C)
     }
+  }, d => {      // Vorgabe 19.12.2026 (22:20): der Titel ist mit dem Namen der Art vorbelegt und folgt ihr, bis ihn jemand selbst schreibt
+    let vorschlag = vor.titel ? '' : EARTEN[vor.art || arten[0][0]] || '';
+    d.addEventListener('change', e => { if (e.target.id !== 'f-art') return; const t = $('#f-titel', d), neu = EARTEN[e.target.value] || ''; t.value = VB.folgtArt(t.value, vorschlag, neu); vorschlag = neu; });
   });
   if (id) location.hash = PH.vorgangLink(hol(id)) + '/bericht';   // 1.0b: Auftragsansicht, gleich im Einsatzbericht (wie bisher)
   return id;

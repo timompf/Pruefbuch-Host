@@ -196,8 +196,24 @@ function dokumenteZeichnen(c, au, P) {
   const ph = d => PN[d.pruefung] || PN[d.vorgang] || '';
   c.innerHTML = `${AA.revisionHinweis(au, ketteVon(au, P))}<h2>Dokumente <small class="mut">${D.length}</small></h2>
     ${D.length ? `<table class="liste eng" id="au-dokumente"><thead><tr><th>Dokument</th><th>Phase</th><th>Stand</th></tr></thead><tbody>${D.map(d => `<tr><td><a href="#/dokument/${esc(d.id)}?zurueck=${encodeURIComponent('#/auftrag/' + au.id + '/dokumente')}">${esc(d.titel || d.art || 'Dokument')}</a></td><td>${esc(ph(d))}</td><td>${d.fertig ? 'fertig ' + de(d.fertig) : 'in Bearbeitung'}</td></tr>`).join('')}</tbody></table>` : '<p class="leer">Noch keine Dokumente.</p>'}
-    ${P.length ? `<p class="mut klein">Dateien (Fotos, Lieferscheine …) je Phase: ${P.map(p => `<a href="#/auftrag/${esc(au.id)}/phase-${esc(p.id)}/dokumente">${esc(PN[p.id])}</a>`).join(' · ')}</p>` : ''}`;
+    ${P.length ? `<p class="mut klein">Dateien (Fotos, Lieferscheine …) je Schritt: ${P.map(p => `<a href="#/auftrag/${esc(au.id)}/phase-${esc(p.id)}/dokumente">${esc(PN[p.id])}</a>`).join(' · ')}</p>` : ''}
+    <div id="au-dokbereich"></div>`;
+  dokErstellen($('#au-dokbereich', c), au, P);
 }
+/** Vorgabe 19.12.2026 (22:23): Dokumente lassen sich auch im Schritt „Dokumentation“ des Auftrags erstellen – mit denselben Knöpfen wie in der
+ *  Inbetriebnahme und an der Anlage. Daten: die Inbetriebnahme dieses Auftrags an der Anlage, sonst die Anlage (und ihre letzte Inbetriebnahme).
+ *  Bei mehreren Anlagen wählt man zuerst die Anlage. Neue Dokumente gehören zum Auftrag. */
+const DOKANLAGE = {};
+async function dokErstellen(z, au, P) {
+  const AN = F.auftragAnlagen(au).map(hol).filter(Boolean); if (!z || !AN.length || !F.darf(1) || F.auftragFertig(au)) return;
+  const a = AN.find(x => x.id === DOKANLAGE[au.id]) || AN[0];
+  z.innerHTML = `${AN.length > 1 ? `<label class="feld" id="au-dokwahl"><span>Dokumente erstellen für die Anlage</span><select id="au-dokanlage" data-c="auDokAnlage" data-au="${esc(au.id)}">${AN.map(x => `<option value="${esc(x.id)}" ${x.id === a.id ? 'selected' : ''}>${esc(F.anlageTitel(x, true))}</option>`).join('')}</select></label>` : ''}<div id="au-dokneu"></div>`;
+  const [DE, IB] = await Promise.all([import('./dokumenteditor.js'), import('./ibn.js')]), ziel = $('#au-dokneu', z); if (!ziel?.isConnected) return;
+  const ibn = P.filter(p => p.art === 'ibn' && p.anlage === a.id && p.status !== 'abgebrochen').map(p => hol(p.id)).filter(Boolean).sort((x, y) => String(y.datum || '').localeCompare(String(x.datum || '')))[0];
+  if (ibn) DE.dokListe(ziel, a, { p: ibn, kontext: () => IB.dokKontextVon(ibn.id, DE), auftrag: au.id, ohneListe: true });
+  else { const k = IB.anlageDokKontext(a, DE); DE.dokListe(ziel, a, { p: null, daten: k.daten, kontext: k.kontext, auftrag: au.id, ohneListe: true }); }
+}
+A.auDokAnlage = el => { DOKANLAGE[el.dataset.au] = el.value; UI.neuZeichnen(); };
 /** Älterer Vorgang ohne Auftrag (#/auftrag/-/phase-<id>): im Rahmen der Auftragsansicht, ohne Schreiben beim Öffnen.
  *  Fortsetzen legt den internen Auftrag an (1.0a) und öffnet den Vorgang dort. */
 function ohneAuftrag(el, reiter, abschnitt) {

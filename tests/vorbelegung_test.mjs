@@ -27,4 +27,32 @@ t(V.letzteInbetriebnahme(P, 'a1')?.id === 'p2' && V.letzteInbetriebnahme(P, 'a3'
 // Startdialog: Zentralentyp aus der Anlage
 t(JSON.stringify(V.zentraleVorwahl({ hersteller: 'Esser', modell: 'IQ8Control M' }, ['IQ8Control C', 'IQ8Control M'])) === '{"zhersteller":"Esser","ztyp":"IQ8Control M"}', 'Zentralentyp aus der Anlage: bekannter Typ wird gewählt');
 t(JSON.stringify(V.zentraleVorwahl({ hersteller: 'Esser', modell: 'Sonderbau' }, ['IQ8Control C'])) === '{"zhersteller":"Esser","ztypfrei":"Sonderbau"}' && JSON.stringify(V.zentraleVorwahl({}, [])) === '{"zhersteller":""}', 'unbekannter Typ steht im Freitext; ohne Daten leer');
+// ---------- Vorgabe 19.12.2026 (22:20): bei Aufträgen so viel wie möglich selbst ausfüllen – alles bleibt änderbar
+// Inbetriebnahme: „Art der Arbeit“ aus der Auftragsart, Signalgeber aus der Geräteaufstellung
+{ const e = V.kopfVorbelegung(KOPF, { werte: { ...werte, artDerArbeit: V.artDerArbeit('erweiterung') }, letzte });
+  t(e.ibk.k01 === 'Erweiterung' && e.aus.k01 === 'auftrag' && V.artDerArbeit('neuanlage') === 'Neuanlage' && V.artDerArbeit('stoerung') === '' && V.artDerArbeit('') === '', '„Art der Arbeit“ kommt aus der Auftragsart (Erweiterung, Neuanlage), nie aus der letzten Inbetriebnahme', e.ibk.k01);
+  t(!('k01' in V.kopfVorbelegung(KOPF, { werte: { artDerArbeit: 'gibt es nicht' } }).ibk), 'unbekannter Wert wird nicht gesetzt');
+  const K2 = [...KOPF, ['k10', 'Art und Anzahl der Signalgeber, Anzahl der Alarmierungsbereiche', 't', {}]];
+  const sg = V.signalgeberText([{ kat: 'signalgeber', bez: 'Sirene', typ: 'S1', anz: '8' }, { kat: 'signalgeber', bez: 'Sirene', typ: 'S1', anz: '4' }, { kat: 'signalgeber', bez: 'Blitzleuchte', anz: '' }, { kat: 'zentrale', bez: 'BMZ', anz: '1' }, null]);
+  t(sg === '12 × Sirene S1, 1 × Blitzleuchte' && V.signalgeberText([]) === '' && V.signalgeberText(null) === '', 'Signalgeber: gleiche Typen zusammengefasst, nur Kategorie Signalgeber', sg);
+  const f = V.kopfVorbelegung(K2, { werte: { signalgeber: sg }, letzte: { k10: '10 Sirenen, 2 Bereiche' } });
+  t(f.ibk.k10 === '10 Sirenen, 2 Bereiche' && V.kopfVorbelegung(K2, { werte: { signalgeber: sg } }).ibk.k10 === sg, 'Signalgeber: Angabe der letzten Inbetriebnahme (mit Alarmierungsbereichen) geht vor, sonst die Geräteaufstellung', f.ibk.k10); }
+// Auftrag anlegen: Techniker der Anlage, Titel und Grund des Besuches aus der Auftragsart
+{ const a = V.auftragVorgabe({ anlage: { techniker: ' Tom Tech ' }, objekt: { name: 'Musterbau Halle' }, art: 'erweiterung' });
+  t(a.techniker === 'Tom Tech' && a.titel === 'Erweiterung Musterbau Halle' && a.grund.length === 0, 'Techniker der Anlage, Titel aus Auftragsart und Objekt', a);
+  const s2 = V.auftragVorgabe({ anlage: {}, objekt: null, art: 'stoerung' });
+  t(s2.techniker === '' && s2.titel === 'Störung' && s2.grund.join() === 'Störungsbeseitigung', 'Störung: Grund des Besuches „Störungsbeseitigung“; ohne Objekt nur die Art', s2);
+  t(V.auftragVorgabe({ art: 'sonstiges', objekt: { name: 'X' } }).titel === '' && V.auftragVorgabe({}).titel === '' && V.auftragVorgabe({ art: 'neuanlage', objekt: { name: 'Halle 2' } }).titel === 'Neuanlage Halle 2' && V.auftragVorgabe({ art: 'meldertausch' }).titel === 'Meldertausch', 'Sonstiges: kein Titelvorschlag'); }
+// Neues Objekt: Anschrift und Fahrzone des Kunden
+t(JSON.stringify(V.objektVorgabe({ name: 'Musterbau GmbH', strasse: 'Hauptstr. 1', plz: '30159', ort: 'Hannover', fz: '2' })) === '{"strasse":"Hauptstr. 1","plz":"30159","ort":"Hannover","zone":"2"}' && JSON.stringify(V.objektVorgabe(null)) === '{}' && JSON.stringify(V.objektVorgabe({ ort: 'Peine' })) === '{"ort":"Peine"}', 'neues Objekt: Anschrift und Fahrzone des Kunden, nur was vorhanden ist');
+// Termin: Zweck aus der Art des Schritts – nur, wenn die Liste ihn kennt
+{ const Z = ['Wartung', 'Inbetriebnahme', 'Instandsetzung', 'Störungseinsatz', 'Sachverständigenabnahme', 'Unterweisung', 'Übergabe', 'Sonstiges'];
+  t(V.terminZweck('ibn', Z) === 'Inbetriebnahme' && V.terminZweck('abnahme', Z) === 'Sachverständigenabnahme' && V.terminZweck('sv', Z) === 'Sachverständigenabnahme' && V.terminZweck('stoerung', Z) === 'Störungseinsatz' && V.terminZweck('uebergabe', Z) === 'Übergabe' && V.terminZweck('wartung', Z) === 'Wartung', 'Terminzweck aus dem Schritt');
+  t(V.terminZweck('ibn', ['Sonstiges']) === '' && V.terminZweck('aenderung', Z) === '' && V.terminZweck('', Z) === '', 'unbekannter Schritt oder Zweck nicht in der Liste: kein Vorschlag'); }
+// Sachverständigenabnahme: Sachverständiger der letzten Abnahme an derselben Anlage
+{ const Ei = [{ anlage: 'a1', art: 'abnahme', datum: '2025-03-01', svName: 'TÜV Nord, Müller' }, { anlage: 'a1', art: 'sv', datum: '2026-02-01', svName: 'DEKRA, Schulz' }, { anlage: 'a1', art: 'abnahme', datum: '2026-05-01', svName: ' ' },
+    { anlage: 'a2', art: 'abnahme', datum: '2026-06-01', svName: 'andere Anlage' }, { anlage: 'a1', art: 'abnahme', datum: '2026-07-01', svName: 'gelöscht', geloescht: true }, { anlage: 'a1', art: 'unterweisung', datum: '2026-08-01', svName: 'falsche Art' }];
+  t(V.letzterSachverstaendiger(Ei, 'a1') === 'DEKRA, Schulz' && V.letzterSachverstaendiger(Ei, 'a3') === '' && V.letzterSachverstaendiger(null, 'a1') === '', 'Sachverständiger der jüngsten Abnahme mit Namen an dieser Anlage', V.letzterSachverstaendiger(Ei, 'a1')); }
+// Bezeichnung einer neuen Anlage und Titel eines neuen Einsatzes folgen der gewählten Art, solange sie niemand von Hand geändert hat
+t(V.folgtArt('', '', 'Brandmeldeanlage') === 'Brandmeldeanlage' && V.folgtArt('Brandmeldeanlage', 'Brandmeldeanlage', 'Einbruchmeldeanlage') === 'Einbruchmeldeanlage' && V.folgtArt('BMA Haupthaus', 'Brandmeldeanlage', 'Einbruchmeldeanlage') === 'BMA Haupthaus' && V.folgtArt(' ', 'x', 'Unterweisung') === 'Unterweisung', 'Vorschlag folgt der Art, eigener Text bleibt');
 console.log(`Vorbelegung: ${ok} bestanden, ${nok} fehlgeschlagen`); process.exit(nok ? 1 : 0);
