@@ -77,6 +77,7 @@ export function einsatzAnsicht(el, id) {
   const kopf = `<p class="pfad"><a href="#/">Übersicht</a> › <a href="#/anlage/${a?.id}/vorgaenge">${esc(F.anlageTitel(a))}</a> › Einsatz</p>
     <div class="titelzeile"><h1>${esc(EARTEN[e.art] || e.art)} <small class="mut">${esc(e.titel || '')}</small></h1><div class="knopfreihe">${!fertig && !au ? voKnopf('einsatz', e.id) : ''}<button class="b" data-a="esDruck"${fertig ? protokollSperre(e) : ''}>Protokoll ansehen / drucken</button>${fertig ? `<button class="b" data-a="mailProtokoll" data-art="einsatz" data-id="${e.id}"${protokollSperre(e)}>Per E-Mail …</button>${revKnopf('einsatz', e)}` : ''}
     ${ed ? `${inRev(e) ? '' : '<button class="b gefahr" data-a="esWeg">Löschen</button>'}<button class="b primaer" data-a="esAbschluss">Abschließen</button>` : ''}</div></div>
+    ${ed && FEHLT.id === e.id && fehltVor(e).length ? `<div class="fehler" id="es-fehlt" role="alert"><b>Vor dem Abschließen fehlt noch:</b><ul>${fehltVor(e).map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
     <dl class="daten esauftrag${au?.intern ? ' intern' : ''}"><dt>Auftrag</dt><dd>${au ? `<b>${esc(auftragText(au))}</b> · ${esc(au.titel || '')}${F.darf(1) && !au.intern ? ` <button class="b mini" data-a="auftragBearb" data-id="${au.id}">Auftrag öffnen</button>` : ''}${F.darf(1) && au.intern ? ` <button class="b mini" data-a="auUmwandeln" data-id="${au.id}">In Auftrag umwandeln</button>` : ''}` : '<span class="mut">ohne Auftrag (vor Version 1.4 angelegt)</span>'}</dd></dl>
     ${fertig ? revFassungen('einsatz', e) + protokollNeuHinweis(e) : revZeile('einsatz', e)}${folge(e)}`;
   if (fertig) { el.innerHTML = kopf + '<iframe class="protokoll" title="Protokoll" sandbox="allow-same-origin"></iframe>'; $('iframe.protokoll').srcdoc = e.protokoll || einsatzHtml(e); protokollNeuErzeugen('einsatz', e); return; }
@@ -95,7 +96,9 @@ export function einsatzAnsicht(el, id) {
     <div class="karte">${om.map(m => `<label class="check"><input type="checkbox" data-c="esMangel" data-id="${m.id}" ${(e.behoben || []).includes(m.id) ? 'checked' : ''}> ${esc(F.mangelOrt(m))}: ${esc(m.text)}</label>`).join('<br>') || '<span class="mut">keine offenen Mängel</span>'}</div>
     ${bisher(e)}
     <h2>Unterschriften${inRev(e) ? ' zur Revision (Techniker ist Pflicht)' : ''}</h2><div class="sigs">${[['techniker', 'Techniker'], ['kunde', 'Betreiber / Kunde']].map(([r, t]) => `<div class="sig">${e.unterschriften?.[r] && !sigAlt(e, e.unterschriften[r]) ? `${sigHtml(e.unterschriften[r])}<small>${esc(e.unterschriften[r].name)} · ${esc(e.unterschriften[r].ts)}</small>` : '<div class="sigleer"></div>'}
-      <button class="b klein" data-a="esSign" data-r="${r}">${t} unterschreibt</button></div>`).join('')}</div>`;
+      <button class="b klein" data-a="esSign" data-r="${r}">${t} unterschreibt</button>
+      ${inRev(e) ? '' : `<label class="check es-papier"><input type="checkbox" data-c="esPapier" data-f="us_papier_${r}" ${papier(e, r) ? 'checked' : ''}> auf Papier unterschrieben</label>${r === 'kunde' ? `<label class="check es-papier"><input type="checkbox" data-c="esPapier" data-f="us_spaeter_kunde" ${e.us_spaeter_kunde ? 'checked' : ''}> unterschreibt später</label>` : ''}`}</div>`).join('')}</div>
+    ${inRev(e) ? '' : `<p class="mut klein" id="es-zettel">Nachweis auf Papier: Der Abschluss braucht dann keine Unterschrift am Gerät. <label class="b klein">Foto des Zettels anhängen<input type="file" accept="image/*" hidden data-c="esZettel"></label></p>`}`;
   $$('#haupt [id^="es-"][data-k]').forEach(i => i.addEventListener('change', () => speichere('einsatz', EID, { [i.dataset.k]: i.value })));
   if (!ed) $$('#haupt input,#haupt select,#haupt textarea').forEach(i => { i.disabled = true; });
 }
@@ -170,18 +173,31 @@ A.esPersonSign = async el => { const L = [...(hol(EID).personen || [])], p = L[+
 A.esSign = async el => { const r = el.dataset.r, s = await signieren(r === 'techniker' ? 'Unterschrift Techniker' : 'Unterschrift Betreiber', r === 'techniker' ? S.benutzer.name : ''); if (s) { setz({ unterschriften: { ...(hol(EID).unterschriften || {}), [r]: s } }); UI.neuZeichnen(); } };
 A.esDruck = () => { const e = hol(EID); if (e.status === 'abgeschlossen' && protokollGesperrt(e)) return; drucken((e.status === 'abgeschlossen' && e.protokoll) || einsatzHtml(e)); };
 A.esWeg = async () => { const e = hol(EID); if (e.rev || e.rev_nr) { toast('Ein schon einmal abgeschlossener Einsatz wird nicht gelöscht.', 'fehler'); return; } if (await frage('Einsatz löschen', 'Diesen Einsatz löschen?', 'Löschen')) { loesche(EID); for (const t of liste('termin', x => x.vorgang === EID)) speichere('termin', t.id, { vorgang: '' }); for (const g of liste('aufgabe', x => x.vorgang === EID)) speichere('aufgabe', g.id, { vorgang: '' });   /* 1.9.0: Termine und Aufgaben bleiben ohne Phase */ const au = e.auftrag && hol(e.auftrag); if (au?.intern && !liste('einsatz', x => x.auftrag === au.id && x.id !== e.id).length) loesche(au.id); location.hash = `#/anlage/${e.anlage}/vorgaenge`; } };
-A.esAbschluss = async () => {
-  const e = hol(EID);
+/** Nachweis auf Papier (Vorgabe 18.12.2026): us_papier_<rolle> = { zeit, von } am Einsatz; ohne eigene Angabe gilt die Vorgabe „Nachweise üblicherweise auf Papier“ */
+const papier = (e, r) => e['us_papier_' + r] !== undefined ? !!e['us_papier_' + r] : F.vorgaben().nachweis === 'papier' && !inRev(e) && !(e.unterschriften?.[r] && !sigAlt(e, e.unterschriften[r]));
+let FEHLT = { id: '' };      // Einsatz, an dem der letzte Abschluss verweigert wurde: die fehlenden Punkte bleiben als Liste am Knopf stehen
+A.esPapier = el => { setz({ [el.dataset.f]: el.checked ? { zeit: jetztIso(), von: S.benutzer?.name || '' } : null }); UI.neuZeichnen(); };
+A.esZettel = async el => { const f = el.files[0], e = hol(EID); if (!f) return;
+  await (await import('./speicher.js')).dateiAblegen({ anlage: e.anlage, name: f.name, kat: 'Unterschrift', bezug: 'vorgang:' + EID, blob: f });
+  toast('Foto abgelegt' + (navigator.onLine === false ? ' – wird hochgeladen, sobald eine Verbindung besteht.' : '.')); };
+/** Was vor dem Abschließen fehlt (Texte für die Liste am Knopf) */
+function fehltVor(e) {
   const fehlt = [];
   const gilt = s => s && !sigAlt(e, s);       // in der Revision zählen Unterschriften der früheren Fassung nicht
   if (!e.arbeiten?.trim() && !['unterweisung', 'sv', 'abnahme'].includes(e.art)) fehlt.push('Durchgeführte Arbeiten');
   if ((e.art === 'sv' || e.art === 'abnahme') && !e.svErgebnis) fehlt.push('Ergebnis laut SV-Bericht');
   if (e.art === 'abnahme' && !e.svName?.trim()) fehlt.push('Sachverständiger');
   if (e.art === 'abnahme' && !e.svDatum) fehlt.push('Datum des SV-Berichts');
-  if (!gilt(e.unterschriften?.techniker)) fehlt.push(inRev(e) ? 'neue Unterschrift des Technikers (Revision)' : 'Unterschrift des Technikers');
-  if ((e.art === 'uebergabe' || e.art === 'unterweisung') && !gilt(e.unterschriften?.kunde) && !(e.personen || []).some(p => hatSig(p) && !sigAlt(e, p))) fehlt.push('Unterschrift des Betreibers oder einer unterwiesenen Person');
+  if (!gilt(e.unterschriften?.techniker) && (inRev(e) || !papier(e, 'techniker'))) fehlt.push(inRev(e) ? 'neue Unterschrift des Technikers (Revision)' : 'Unterschrift des Technikers – am Gerät oder Haken „auf Papier unterschrieben“');
+  if ((e.art === 'uebergabe' || e.art === 'unterweisung') && !gilt(e.unterschriften?.kunde) && !(e.personen || []).some(p => hatSig(p) && !sigAlt(e, p)) && (inRev(e) || !(papier(e, 'kunde') || e.us_spaeter_kunde)))
+    fehlt.push('Unterschrift des Betreibers oder einer unterwiesenen Person – am Gerät, „auf Papier unterschrieben“ oder „unterschreibt später“');
   if ((e.anforderungen || []).some(x => x.status === 'offen')) fehlt.push('offene Montage-Anforderungen');
-  if (fehlt.length) { toast('Vor dem Abschluss fehlt noch: ' + fehlt.join(', '), 'fehler'); return; }
+  return fehlt;
+}
+A.esAbschluss = async () => {
+  const e = hol(EID);
+  if (fehltVor(e).length) { FEHLT = { id: e.id }; UI.neuZeichnen(); requestAnimationFrame(() => $('#es-fehlt')?.scrollIntoView({ block: 'nearest' })); return; }      // Liste am Knopf, bleibt stehen (kein Toast)
+  FEHLT = { id: '' };
   if (revSigFehlt(e)) { toast('Die Revision braucht eine neue Unterschrift des Technikers.', 'fehler'); return; }
   const offenA = liste('aufgabe', x => x.vorgang === e.id && !x.erledigt && !x.weg);   // 1.9.0: Erinnerung an offene Aufgaben der Phase
   if (!await frage('Einsatz abschließen', (offenA.length ? `Offene Aufgaben dieser Phase: ${offenA.map(x => x.titel).join(', ')}. ` : '') + 'Nach dem Abschließen steht das Protokoll fest; Änderungen sind danach nur als neue Fassung (Revision) möglich.', 'Abschließen')) return;
@@ -189,7 +205,8 @@ A.esAbschluss = async () => {
   const schon = new Set((e.neueMaengelIds || []).map(i => hol(i)?.text).filter(Boolean));     // Revision: beim ersten Abschluss angelegte Mängel nicht doppelt
   const neu = String(e.neueMaengel || '').split(/\r?\n/).filter(z => z.trim() && !F.NICHTS.test(z.trim()) && !schon.has(z.trim())).map(z => speichere('mangel', null, { anlage: e.anlage, datum: e.datum, von: e.techniker, text: z.trim(), art: 'Defekt', bezug: { typ: 'frei' }, status: 'offen', quelle: e.art === 'sv' || e.art === 'abnahme' ? 'Sachverständigenprüfung' : EARTEN[e.art], fotos: [] }));
   // Abschluss ganz oder gar nicht: Status, Unterschriften und Protokoll gehen als eine Änderung an den Server
-  const ende = { ...revAbschlussFelder(e), status: 'abgeschlossen', abgeschlossen: jetztIso(), neueMaengelIds: [...(inRev(e) ? e.neueMaengelIds || [] : []), ...neu] };
+  const pap = inRev(e) ? {} : Object.fromEntries(['techniker', 'kunde'].filter(r => e['us_papier_' + r] === undefined && papier(e, r)).map(r => ['us_papier_' + r, { zeit: jetztIso(), von: S.benutzer?.name || '' }]));   // Vorgabe „Papier“ festschreiben
+  const ende = { ...revAbschlussFelder(e), ...pap, status: 'abgeschlossen', abgeschlossen: jetztIso(), neueMaengelIds: [...(inRev(e) ? e.neueMaengelIds || [] : []), ...neu] };
   if ((e.art === 'unterweisung' || e.art === 'uebergabe') && !altCheckliste(e)) { const c = F.ckVon(e); Object.assign(ende, CL.festschreiben(e, c.vorgabe, c.tabAktiv ? c.tab.profil : null)); }   // 1.9.0: Haken und Texte der Checkliste festschreiben
   if (inRev(e)) { const U = { ...(e.unterschriften || {}) }; for (const r of Object.keys(U)) if (sigAlt(e, U[r])) delete U[r]; ende.unterschriften = U; ende.personen = (e.personen || []).map(p => sigAlt(e, p) ? ohneUnterschrift(p) : p); }
   speichere('einsatz', EID, { ...ende, protokoll: einsatzHtml({ ...e, ...ende }) }); vorgangBeenden('einsatz', EID);   // eigenständig: Vor-Ort-Eintrag schließen
