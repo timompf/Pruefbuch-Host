@@ -464,7 +464,7 @@ body.mit-wechsel main#haupt{padding-bottom:calc(56px + env(safe-area-inset-botto
 /* Version 1.5.5: Kundenseite */
 ul.kd-liste li,ul.kd-anlagen li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:start;padding:8px 0;border-bottom:1px solid var(--linie);overflow-wrap:anywhere}
 ul.kd-liste li:last-child,ul.kd-anlagen li:last-child{border-bottom:0}
-ul.kd-anlagen li{grid-template-columns:minmax(0,1fr) minmax(10rem,16rem);align-items:center}ul.kd-anlagen a{text-decoration:none;color:var(--text)}ul.kd-anlagen a b{color:var(--blau);text-decoration:underline}ul.kd-anlagen a .marke{margin-left:2px}
+ul.kd-anlagen li{grid-template-columns:minmax(0,1fr) minmax(10rem,16rem);align-items:center}ul.kd-anlagen a{text-decoration:none;color:var(--text)}ul.kd-anlagen a b{color:var(--blau);text-decoration:underline}ul.kd-anlagen .az .marke{margin-left:2px;text-decoration:none}
 .kd-objekt{margin-bottom:12px}
 ul.kd-daten li{display:grid;grid-template-columns:8rem minmax(0,1fr) auto;gap:6px;align-items:center;margin-bottom:6px}
 @media (max-width:700px){ul.kd-anlagen li{grid-template-columns:minmax(0,1fr)}ul.kd-daten li{grid-template-columns:6.5rem minmax(0,1fr) auto}}
@@ -1101,3 +1101,5 @@ table.liste.karten.k-ue>tbody>tr>td.qzelle .q small{font-size:.68rem}table.liste
 ul.vo-kontakte{list-style:none;margin:.2rem 0 .6rem;padding:0}
 ul.vo-kontakte>li{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;padding:6px 0;border-top:1px solid var(--linie);border-bottom:0}
 ul.vo-kontakte>li>.vo-name{flex:1 1 12rem;min-width:0}ul.vo-kontakte>li>.vo-tel{font-weight:600;white-space:nowrap}ul.vo-kontakte>li>.vo-mail{overflow-wrap:anywhere;min-width:0}
+/* Paket 3 (E8): Stand des Kunden im Kopf der Kundenseite */
+#kd-stand{margin:.1rem 0 .7rem;font-size:.95rem}#kd-stand b{font-weight:600}

@@ -45,6 +45,7 @@ for (const w of ['Musterbau GmbH', '1001', 'Musterbau Halle', 'Werkweg 5', '3015
   'Herr Krause', 'Hausmeister', '0511 12 34-56', '0511123456', 'krause@musterbau.example', 'Herr Alt', '05117788', 'Hauptstr. 1', 'Schlüssel beim Pförtner', 'Rechnung mit Bestellnummer',
   'Petra Projekt', 'Elektro Nord GmbH', 'Projektleiterin', '01715550101', 'pp@elektro-nord.example', 'Hausverwaltung Nordstadt', '1003'])
   t(st.includes(w), 'Suchtext enthält ' + w, st);
+t(['0511 99 88-77', '0511998877', 'zentrale@stadtwerke.example'].every(w => S.suchtextAnlage({ anlage: { bez: 'X' }, kunde: { name: 'K', telefon: '0511 99 88-77', email: 'zentrale@stadtwerke.example' } }).includes(w)), 'Suchtext enthält Telefon und E-Mail des Kunden (Teil E, E9)');
 t(typeof S.suchtextAnlage({ anlage: {} }) === 'string' && !/undefined|null|\[object/.test(S.suchtextAnlage({ anlage: { bez: 'X' }, objekt: null, kunde: null })), 'Suchtext ohne Objekt und Kunde bleibt sauber', S.suchtextAnlage({ anlage: { bez: 'X' } }));
 t(!S.suchtextAnlage({ anlage: { bez: 'X' }, objekt: { kontakte: [{ name: 'A', telefon: null }, null] }, kunde: { kontakte: [{ name: 'B' }] } }).includes('undefined'), 'Suchtext mit lückenhaften Ansprechpartnern');
 console.log(`${ok} bestanden, ${nok} fehlgeschlagen`); process.exit(nok ? 1 : 0);

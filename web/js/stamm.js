@@ -72,7 +72,7 @@ export function suchtextAnlage({ anlage: a, objekt: o, kunde: k, kunden = [], ty
   const T = [], dazu = (...x) => x.forEach(v => { if (v !== undefined && v !== null && v !== '') T.push(String(v)); });
   const tel = v => { dazu(v); const z = String(v ?? '').replace(/\D/g, ''); if (z.length >= 4) dazu(z); };
   const ort = x => dazu(x?.strasse, [x?.plz, x?.ort].filter(Boolean).join(' '));
-  dazu(k?.name, k?.nr); ort(k); dazu(k?.notiz);
+  dazu(k?.name, k?.nr); ort(k); dazu(k?.notiz, k?.email); tel(k?.telefon);
   for (const c of k?.kontakte || []) { if (!c) continue; dazu(c.name, c.firma, c.funktion || c.position); for (const d of c.daten || []) if (d) (/mail/i.test(d.art || '') ? dazu : tel)(d.wert); }
   for (const x of kunden || []) dazu(x?.name, x?.nr);
   dazu(o?.name); ort(o); dazu(o?.notiz, o?.hname, o?.hmail); tel(o?.htel);
