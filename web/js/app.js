@@ -32,7 +32,7 @@ function rahmenFuer(el, h, reiter) {
   return c;
 }
 import './matrixmenue.js';
-import { zeilenKlickErlaubt, rollMerker } from './bedienung.js';
+import { zeilenKlickErlaubt, zeilenSeite, rollMerker } from './bedienung.js';
 import { dokumentAnsicht } from './dokumenteditor.js';
 import { einsatzAnsicht, einsaetzeTabelle, einsatzNeu } from './einsatz.js';
 import { einstellungenAnsicht } from './einstellungen.js';
@@ -75,6 +75,7 @@ function klick(e) {
   zeileOeffnen(e);
 }
 /** Lastenheft 16.12.2026 (1.3, Zeilenklick): Klick in eine Zeile öffnet sie wie ihr Knopf „Bearbeiten“ – außer auf eigenen Bedienelementen der Zeile.
+ *  Vorgabe 19.12.2026: Hat der Eintrag eine eigene Seite (Auftrag, Kunde, Objekt, Anlage), öffnet der Klick diese Seite statt des Bearbeiten-Dialogs (bedienung.js: zeilenSeite).
  *  Zeilen: [data-zeilenklick="<aktion>"] (Aktion mit den data-* der Zeile; data-zeile ist in der Importansicht schon die Zeilennummer) oder Tabellenzeilen mit genau einem Bearbeiten-Knopf (data-zeilenziel bzw. data-a „…Bearb“). */
 const zeilenZiel = tr => { const k = [...tr.querySelectorAll('button[data-zeilenziel], button[data-a$="Bearb"]')].filter(b => !b.disabled); return k.length === 1 ? k[0] : null; };
 function zeileOeffnen(e) {
@@ -82,7 +83,9 @@ function zeileOeffnen(e) {
   const pfad = []; let hatA = false; for (let x = e.target; x && x !== z; x = x.parentElement) { pfad.push(x.tagName); if (x.dataset?.a || x.dataset?.c) hatA = true; }
   if (!zeilenKlickErlaubt(pfad, hatA) || getSelection?.()?.toString()) return false;   // markierter Text: kein Öffnen
   if (z.dataset.zeilenklick && A[z.dataset.zeilenklick]) { A[z.dataset.zeilenklick](z, e); return true; }
-  const b = zeilenZiel(z); if (!b) return false; b.click(); return true;
+  const b = zeilenZiel(z); if (!b) return false;
+  const seite = zeilenSeite(b.dataset.a, b.dataset.id); if (seite) location.hash = seite; else b.click();
+  return true;
 }
 /** Zeilen, die sich öffnen lassen, sind per Tab erreichbar (Enter öffnet) und zeigen die Hand */
 function zeilenMarkieren(el) { for (const tr of el.querySelectorAll('table.liste > tbody > tr')) if (!tr.hasAttribute('tabindex') && zeilenZiel(tr)) { tr.tabIndex = 0; tr.classList.add('zeilenklick'); } for (const z of el.querySelectorAll('[data-zeilenklick]:not([tabindex])')) z.tabIndex = 0; }

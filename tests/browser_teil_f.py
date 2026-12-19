@@ -70,6 +70,22 @@ try:
         L.pruefe(BU == [("2026-12-14", 7.5, "Tom Tech", "offen"), ("2026-12-15", 2.5, "Tom Tech", "offen")], "Stundenbuchungen entstehen je Tag – der Vorschlag ließ sich ändern", BU)
         L.pruefe(pg.locator('#vo-zeiten-karte [data-a="voStundenAus"]').count() == 0, "danach ist nichts mehr zu übernehmen")
 
+        # ---------- Vorgabe 19.12.2026 (22:08): Klick auf einen Block öffnet den Auftrag – nicht den Dialog „Auftrag bearbeiten“
+        pg.goto(U.host + "/#/vorgaenge/auftraege"); pg.wait_for_selector('tr[data-auftrag="auF"]'); ruhe(pg)
+        pg.locator('tr[data-auftrag="auF"] td').nth(3).click(); warte(pg, "location.hash === '#/auftrag/auF'")
+        L.pruefe(pg.locator("dialog[open]").count() == 0, "Vorgänge › Aufträge: Klick in die Zeile öffnet den Auftrag, kein Bearbeiten-Fenster")
+        pg.goto(U.host + "/#/vorgaenge/auftraege"); pg.wait_for_selector('tr[data-auftrag="auF"]'); ruhe(pg)
+        pg.locator('tr[data-auftrag="auF"]').focus(); pg.keyboard.press("Enter"); warte(pg, "location.hash === '#/auftrag/auF'"); L.gut("Tab auf die Zeile + Enter öffnet den Auftrag ebenso")
+        pg.goto(U.host + "/#/vorgaenge/auftraege"); pg.wait_for_selector('tr[data-auftrag="auF"]'); ruhe(pg)
+        pg.click('tr[data-auftrag="auF"] [data-a="auftragBearb"]'); pg.wait_for_selector("dialog[open] #f-auart")
+        L.pruefe(pg.evaluate("location.hash") == "#/vorgaenge/auftraege", "der Knopf „Bearbeiten“ öffnet weiter den Dialog"); pg.keyboard.press("Escape"); warte(pg, "!document.querySelector('dialog[open]')")
+        pg.goto(U.host + "/#/anlage/a1/notizen"); pg.wait_for_selector("table.k-auftrag tbody tr"); ruhe(pg)
+        pg.locator("table.k-auftrag tbody tr", has_text="A-2026-700").locator("td").nth(2).click(); warte(pg, "location.hash === '#/auftrag/auF'")
+        L.pruefe(pg.locator("dialog[open]").count() == 0, "Anlage › Aufträge: Klick in die Zeile öffnet den Auftrag")
+        pg.set_viewport_size({"width": 390, "height": 844}); pg.goto(U.host + "/#/vorgaenge/auftraege"); pg.wait_for_selector('tr[data-auftrag="auF"]'); ruhe(pg)
+        bx = pg.locator('tr[data-auftrag="auF"]').bounding_box(); pg.mouse.click(bx["x"] + bx["width"] - 12, bx["y"] + 10); warte(pg, "location.hash === '#/auftrag/auF'")
+        L.pruefe(pg.locator("dialog[open]").count() == 0, "am Handy: Tippen auf die Karte des Auftrags öffnet den Auftrag"); pg.set_viewport_size({"width": 1300, "height": 950})
+
         # ---------- F3: Errichtung / Montage entfällt
         pg.goto(U.host + "/#/vorgaenge/errichtung"); warte(pg, "location.hash.startsWith('#/vorgaenge/') && location.hash !== '#/vorgaenge/errichtung'")
         L.pruefe(pg.locator('#vgtab [data-t="errichtung"]').count() == 0 and pg.locator('[data-a="vgNeu"][data-art="errichtung"]').count() == 0, "Vorgänge › Errichtung gibt es nicht mehr (die Adresse führt zum zuletzt gewählten Reiter)", pg.evaluate("location.hash"))
