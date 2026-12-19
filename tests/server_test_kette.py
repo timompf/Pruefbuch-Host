@@ -67,6 +67,12 @@ try:
     pruefe(aend(U, "bob", "iaB", {"anlage": "a3", "anlagen": ["a3"], "nummer": "IA-2026-001", "titel": "Störungseinsatz", "intern": True}, basis=0) == 200, "Techniker ohne Recht: interner Auftrag entsteht (Notdienst)")
     pruefe(aend(U, "bob", "eB", {"anlage": "a3", "auftrag": "iaB", "art": "stoerung", "datum": "2026-12-18", "status": "offen"}, art="einsatz", basis=0) == 200, "Techniker ohne Recht: Störungseinsatz anlegen erlaubt")
     pruefe(aend(U, "bob", "iaB", {"titel": "Störung Halle", "be_1": {"text": "Sicherung getauscht"}}) == 200, "interner Auftrag bleibt für den Techniker änderbar")
+    # ---- Nachweis auf Papier: Haken von Gerät A und Unterschrift von Gerät B (gleiche Basis) bleiben beide – je Feld abgeglichen, kein Konflikt
+    st, x = req(U.host, "/api/daten/eB", None, U.tok["bob"]); basis = x.get("v") or x.get("version") or 0
+    r1 = U.sync(U.host, U.tok["bob"], {"id": "eB", "art": "einsatz", "basis": basis, "felder": {"us_papier_techniker": {"zeit": "2026-12-19T10:00:00", "von": "Bob"}}})
+    r2 = U.sync(U.host, U.tok["bob"], {"id": "eB", "art": "einsatz", "basis": basis, "felder": {"us_spaeter_kunde": {"zeit": "2026-12-19T10:01:00", "von": "Bob"}, "arbeiten": "Sicherung getauscht"}})
+    e = U.hol(U.host, U.tok["bob"], "eB"); d = e.get("d") or e
+    pruefe(bool(d.get("us_papier_techniker")) and bool(d.get("us_spaeter_kunde")) and d.get("arbeiten") == "Sicherung getauscht" and not (r1.get("konflikte") or r2.get("konflikte")), "Haken „auf Papier“ (Gerät A) und „später“ + Bericht (Gerät B) bleiben beide, kein Konflikt", d)
 finally:
     U.ende()
 print("\nKette (Server): %d bestanden, %d Fehler" % (ok, len(fehler)))
