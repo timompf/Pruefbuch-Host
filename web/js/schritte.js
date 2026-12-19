@@ -2,7 +2,7 @@
 // Das Büro (wer „Aufträge anlegen und ändern“ darf) legt die Schritte fest. Je Schritt ein Feld sch_<id> am Auftrag; gestrichen wird mit weg = true,
 // der Vorgang eines gestrichenen Schritts bleibt bestehen.
 import { A, UI, $, $$, esc, uid, dialog, felder, lesen, pflicht, frage, toast } from './kern.js';
-import { hol, speichere } from './speicher.js';
+import { hol, liste, speichere } from './speicher.js';
 import * as F from './fach.js';
 import * as K from './kette.js';
 
@@ -60,10 +60,13 @@ export function schritteLesen(d, auftrag) {
   return { art, felder, neu };
 }
 /** Einsätze für neue Schritte im Stand „geplant“ anlegen (ohne Zeit vor Ort) und am Schritt eintragen */
-export async function einsaetzeAnlegen(auftragId, anlageId, neu) {
+export async function einsaetzeAnlegen(auftragId, anlageId, neu, uebernehmen = true) {      // uebernehmen = false („＋ Schritt“): immer ein neuer Einsatz
   if (!neu.length) return;
-  const E = await import('./einsatz.js'), au = hol(auftragId), patch = {};
-  for (const n of neu) { const eid = E.einsatzGeplant(anlageId, n.art, auftragId, { techniker: au?.techniker || '' }); patch['sch_' + n.sid] = { ...(au?.['sch_' + n.sid] || { art: n.art, pos: 99 }), vorgang: eid, anlage: anlageId }; }
+  const E = await import('./einsatz.js'), au = hol(auftragId), patch = {}, belegt = new Set(K.schritteVon(au).map(s => s.vorgang).filter(Boolean));
+  for (const n of neu) {
+    // bisheriger Auftrag bekommt nachträglich Schritte: ein vorhandener Einsatz dieser Art (noch in keinem Schritt) wird übernommen statt verdoppelt
+    const vorh = !uebernehmen ? null : liste('einsatz', e => e.auftrag === auftragId && e.art === n.art && !e.geloescht && !belegt.has(e.id) && (!anlageId || e.anlage === anlageId)).sort((x, y) => String(x.datum || '').localeCompare(String(y.datum || '')))[0];
+    const eid = vorh ? vorh.id : E.einsatzGeplant(anlageId, n.art, auftragId, { techniker: au?.techniker || '' }); belegt.add(eid); patch['sch_' + n.sid] = { ...(au?.['sch_' + n.sid] || { art: n.art, pos: 99 }), vorgang: eid, anlage: anlageId }; }
   speichere('auftrag', auftragId, patch);
 }
 /** „＋ Schritt“ (Büro): ein Dialog – Anlage und Art; der Schritt steht danach am Ende der Kette, vor „Abschluss“ */
@@ -78,7 +81,7 @@ export async function schrittDialog(auftragId) {
   // Auftrag ohne Schritte (bisheriger Auftrag): die abgeleitete Kette bleibt, der neue Schritt kommt dazu
   const pos = Math.max(0, ...K.schritteVon(au).map(s => s.pos)) + 1, sid = uid('s').slice(0, 12);
   speichere('auftrag', auftragId, { ['sch_' + sid]: { art: x.art, pos, anlage: x.anlage } });
-  if (K.EINSATZ_SCHRITTE.includes(x.art)) await einsaetzeAnlegen(auftragId, x.anlage, [{ sid, art: x.art }]);
+  if (K.EINSATZ_SCHRITTE.includes(x.art)) await einsaetzeAnlegen(auftragId, x.anlage, [{ sid, art: x.art }], false);
   UI.neuZeichnen();
   return sid;
 }

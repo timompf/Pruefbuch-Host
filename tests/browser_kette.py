@@ -11,6 +11,8 @@ L = Lauf("Auftrag als Kette (Stufe 1, Teil 1a)")
 E = lambda rid, art, f: {"id": rid, "art": art, "basis": 0, "felder": f}
 U = aufbauen(anlage={"kunde": "k1", "bez": "BMZ Halle", "standort": "Pförtnerloge EG"}, weitere=(
     E("auA", "auftrag", {"anlage": "a1", "anlagen": ["a1"], "nummer": "A-2026-100", "titel": "Alter Auftrag", "datum": "2026-12-01", "status": "Beauftragt", "techniker": "Tom Tech", "positionen": []}),
+    E("auV", "auftrag", {"anlage": "a1", "anlagen": ["a1"], "nummer": "A-2026-150", "titel": "Alter Auftrag mit Abnahme", "datum": "2026-12-02", "status": "Beauftragt", "positionen": []}),
+    E("eV1", "einsatz", {"anlage": "a1", "auftrag": "auV", "art": "abnahme", "titel": "Abnahme alt", "datum": "2026-12-03", "status": "offen"}),
 ))
 SCHRITTE = "id => { const m = window.__sp; const au = m.hol(id); return Object.entries(au).filter(([k, v]) => k.startsWith('sch_') && v && !v.weg).sort((a, b) => a[1].pos - b[1].pos).map(([k, v]) => v.art + (v.vorgang ? '*' : '')).join(' '); }"
 
@@ -60,6 +62,11 @@ try:
         L.pruefe(pg.input_value("dialog[open] #f-auart") == "" and pg.locator("dialog[open] #sc-liste .sc-zeile").count() == 0, "bisheriger Auftrag: keine Art, keine Schritte vorbelegt")
         pg.locator("dialog[open] button[value=ok]").last.click(); warte(pg, "!document.querySelector('dialog[open]')"); pg.wait_for_timeout(400)
         L.pruefe(pg.evaluate(SCHRITTE, "auA") == "" and not hol(pg, "auA").get("art"), "bisheriger Auftrag bleibt ohne Schritte")
+        # ---------- bisheriger Auftrag bekommt nachträglich eine Auftragsart: vorhandene Einsätze werden übernommen, nicht verdoppelt
+        pg.goto(U.host + "/#/auftrag/auV"); pg.wait_for_selector('[data-a="auftragBearb"]'); pg.locator('[data-a="auftragBearb"]').first.click(); pg.wait_for_selector("dialog[open] #f-auart")
+        pg.select_option("dialog[open] #f-auart", "neuanlage"); pg.wait_for_timeout(200); pg.locator("dialog[open] button[value=ok]").last.click(); warte(pg, "!document.querySelector('dialog[open]')"); pg.wait_for_timeout(600)
+        AB = [e for e in liste(pg, "einsatz") if e.get("auftrag") == "auV" and e["art"] == "abnahme"]
+        L.pruefe(len(AB) == 1 and AB[0]["id"] == "eV1" and pg.evaluate("() => Object.values(window.__sp.hol('auV')).some(v => v && v.art === 'abnahme' && v.vorgang === 'eV1')"), "nachträgliche Auftragsart: die vorhandene Abnahme wird zum Schritt, kein zweiter Einsatz", [e["id"] for e in AB])
         # ---------- Streichen und Umordnen im Dialog
         pg.goto(U.host + "/#/auftrag/" + aid); pg.wait_for_selector('[data-a="auftragBearb"]'); pg.locator('[data-a="auftragBearb"]').first.click(); pg.wait_for_selector("dialog[open] #sc-liste .sc-zeile")
         pg.locator('dialog[open] .sc-zeile[data-art="unterweisung"] [data-schritt]').uncheck()
