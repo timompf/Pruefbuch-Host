@@ -5,7 +5,10 @@ Frage des Auftraggebers: Was lässt sich an der Kunden-, Objekt- und Anlagenübe
 Geprüft: Programm lokal gestartet mit 6 Kunden, 7 Objekten und 10 Anlagen (langer Kundenname, ein Kunde mit drei Objekten, ein Objekt mit zwei Kunden, eine Anlage ohne Wartungsvertrag, eine ohne Bezeichnung, Ansprechpartner, Notizen, Mängel, Termine). Angesehen am Handy (390 × 844 px) und am PC (1366 × 900 px): „Übersicht“, Kundenseite, Objektseite, Anlage › Übersicht. Abstände im Browser gemessen, Verhalten im Code belegt (`web/js/app.js`, `kunde.js`, `objekt.js`, `anlage.js`).
 
 **Stand 18.12.2026 nach Rückmeldung des Auftraggebers:**
-- **Freigegeben** („alles abarbeiten“). Paket 1 ist umgesetzt im Branch `feature/kunden-objekte-uebersicht` (eigener Pull Request).
+- **Freigegeben** („alles abarbeiten“). **Alle drei Pakete sind umgesetzt** (19.12.2026): Paket 1 im Branch `feature/kunden-objekte-uebersicht`, Pakete 2 und 3 im Branch `feature/anlagen-handy`.
+- **Nicht umgesetzt aus E15:** Leere Angaben ausblenden und die Karte „Anlage und Vertrag“ teilen. Die Datenblöcke behalten ihre festen Zeilen mit „–“ – das ist eine frühere Festlegung (festes Raster, gleiche Zeilen bei jeder Anlage, per Test abgesichert). Umgesetzt aus E15: Ansprechpartner und Hinweis stehen nur noch einmal, im Block „Vor Ort“.
+- **E8 ohne eigene Mängelliste am Kunden:** Die offenen Mängel stehen als Zahl im Kopf und als Marke an jeder Anlage; eine Mängelliste auf der Kundenseite gibt es weiter nicht (Festlegung aus 1.8.0).
+- **E9:** Telefon und E-Mail gibt es im Dialog „Kunde bearbeiten“, noch nicht in den Dialogen „Neuer Kunde“.
 - **Frage 1 – Inhalt der kleinen Kundenübersicht: Ja**, wie vorgeschlagen (Kunde mit Nummer, Objekt mit Anschrift, Ansprechpartner vor Ort mit Telefon, Hinweis zum Objekt, Standort der Zentrale).
 - **Frage 2 – eigene Listen für Kunden und Objekte: Nein.** Die Anlagenliste mit besserer Suche reicht. Aus E2 bleibt nur: Objektname als Verweis (in Paket 1 erledigt). Der Umschalter „Anlagen · Kunden · Objekte“ entfällt.
 - **Aus Paket 1 verschoben:** der Knopf „Karte“ (E10). Die App öffnet heute nur Telefon- und E-Mail-Verweise; für die Karten-App ist eine Änderung in pruefbuch-android nötig. Kommt zusammen mit der Kundenübersicht der Vorgänge (Plan Stufe 1).
