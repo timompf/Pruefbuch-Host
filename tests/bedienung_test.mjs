@@ -22,4 +22,14 @@ t(B.zeilenKlickErlaubt(['TD', 'TR'], false) === true, 'Klick in eine Zelle öffn
 t(B.zeilenKlickErlaubt(['INPUT', 'LABEL', 'TD', 'TR'], false) === false && B.zeilenKlickErlaubt(['SPAN', 'TD', 'TR'], true) === false, 'Klick auf Haken oder Element mit data-a öffnet nicht');
 t(['BUTTON', 'A', 'SELECT', 'TEXTAREA', 'SUMMARY'].every(x => !B.zeilenKlickErlaubt([x, 'TD', 'TR'], false)), 'Knopf, Link, Auswahl, Textfeld, summary öffnen nicht');
 
+// Befunde Teil E (18.12.2026), E4: Rollposition je Verlaufseintrag – neue Seite oben, zurück/vor an der alten Stelle
+const R = B.rollMerker();
+const e1 = R.wechsel('', 1000); R.merke(900);
+const e2 = R.wechsel('', 1000); R.merke(250);
+t(e1.neu && e1.y === 0 && e2.neu && e2.y === 0 && e1.kennung && e2.kennung && e1.kennung !== e2.kennung, 'neue Einträge beginnen oben und bekommen verschiedene Kennungen', [e1, e2]);
+t(R.wechsel(e1.kennung).y === 900 && R.wechsel(e1.kennung).neu === false, 'zurück: gemerkte Position', R.wechsel(e1.kennung));
+t(R.wechsel(e2.kennung).y === 250, 'vor: gemerkte Position');
+R.merke(40); t(R.wechsel(e1.kennung).y === 900 && R.wechsel(e2.kennung).y === 40, 'gemerkt wird für den gerade gezeigten Eintrag');
+t(R.wechsel('fremd-7').y === 0 && R.wechsel('fremd-7').neu === false, 'unbekannte Kennung (nach dem Neuladen): oben, Kennung bleibt');
+const R2 = B.rollMerker(); R2.merke(77); t(R2.wechsel('', 5).y === 0, 'merken ohne Eintrag stört nicht');
 console.log(`Bedienung: ${ok} bestanden, ${nok} fehlgeschlagen`); process.exit(nok ? 1 : 0);

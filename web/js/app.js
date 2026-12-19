@@ -32,7 +32,7 @@ function rahmenFuer(el, h, reiter) {
   return c;
 }
 import './matrixmenue.js';
-import { zeilenKlickErlaubt } from './bedienung.js';
+import { zeilenKlickErlaubt, rollMerker } from './bedienung.js';
 import { dokumentAnsicht } from './dokumenteditor.js';
 import { einsatzAnsicht, einsaetzeTabelle, einsatzNeu } from './einsatz.js';
 import { einstellungenAnsicht } from './einstellungen.js';
@@ -378,6 +378,23 @@ function zeigen(still = false) {
   zeichnen(el, still);
   if (fokus) { const setzen = () => fokusSetzen(el, fokus); setzen(); setTimeout(setzen, 0); setTimeout(setzen, 120); }
 }
+// Befunde Teil E vom 18.12.2026 (E4): Eine neu geöffnete Seite beginnt oben; „zurück“ und „vor“ landen an der Stelle, an der man sie verlassen hat.
+// Die Kennung des Verlaufseintrags steht in history.state.roll (neben vorhandenen Angaben wie „menue“).
+const ROLL = rollMerker(); let rollHand = 0;
+try { history.scrollRestoration = 'manual'; } catch (e) { /* alter Browser: ohne Wiederherstellen */ }
+addEventListener('scroll', () => ROLL.merke(scrollY), { passive: true });
+for (const ev of ['wheel', 'touchstart', 'keydown', 'pointerdown']) addEventListener(ev, () => { rollHand++; }, { passive: true, capture: true });
+function rollZiel() {
+  ROLL.merke(scrollY);      // letzte Stelle der Seite, die gerade verlassen wird
+  const st = history.state && typeof history.state === 'object' ? history.state : null, r = ROLL.wechsel(st?.roll || '');
+  if (r.neu) { try { history.replaceState({ ...(st || {}), roll: r.kennung }, ''); } catch (e) { /* z. B. Datei-Adresse */ } }
+  return r.y;
+}
+/** Ansichten, die ihren Inhalt nachladen, sind beim ersten Rollen noch zu kurz: kurz nachfassen, solange der Benutzer nicht selbst rollt */
+function rollNachfassen(y) {
+  const hand = rollHand, da = history.state?.roll;
+  for (const ms of [80, 250, 600, 1200]) setTimeout(() => { if (rollHand === hand && history.state?.roll === da && Math.abs(scrollY - y) > 2) scrollTo(0, y); }, ms);
+}
 function zeichnen(el, still) {
   const teile = (location.hash.replace(/^#\/?/, '') || '').split('/').map(x => { try { return decodeURIComponent(x); } catch (e) { return x; } });   // fehlerhaftes % bricht die Anzeige nicht ab
   const [seite, id, unter] = teile;
@@ -393,7 +410,7 @@ function zeichnen(el, still) {
   const pfad = [seite, id, unter].join('/');
   if (!still && seite === 'anlage' && pfad === letzterPfad && teile[3] !== undefined) still = true;
   letzterPfad = pfad;
-  const pos = still ? scrollY : 0, zust = still ? zustandSichern(el) : null;   // Lastenheft 16.12. (1.1): Rollpositionen innen und offene Abschnitte halten
+  const pos = still ? scrollY : rollZiel(), zust = still ? zustandSichern(el) : null;   // Lastenheft 16.12. (1.1): Rollpositionen innen und offene Abschnitte halten
   // Höhe festhalten, solange neu gezeichnet wird und Abschnitte nachladen – sonst rutscht die Ansicht an den Seitenanfang (seit 1.5.4)
   clearTimeout(hoeheTimer); if (still) el.style.minHeight = el.offsetHeight + 'px'; else el.style.minHeight = '';
   if (!still) { const ae = document.activeElement; if (ae && /INPUT|TEXTAREA/.test(ae.tagName)) ae.blur(); }      // beim Wechsel der Seite bzw. des Reiters bleibt kein Textfeld aktiv (keine Tastatur am Handy)
@@ -423,7 +440,7 @@ function zeichnen(el, still) {
   zeilenMarkieren(el);
   beschriften(el);      // Karten sofort einordnen (nicht erst nach dem Zeichnen), damit die Seitenhöhe stimmt
   if (zust) zustandHerstellen(el, zust);
-  if (still) { scrollTo(0, pos); hoeheTimer = setTimeout(() => { el.style.minHeight = ''; }, 2500); } else { scrollTo(0, 0); }
+  if (still) { scrollTo(0, pos); hoeheTimer = setTimeout(() => { el.style.minHeight = ''; }, 2500); } else { scrollTo(0, pos); if (pos) rollNachfassen(pos); }
   aktuelleAnsicht = seite;
 }
 
@@ -450,7 +467,7 @@ function uebersicht(el) {
   const ausgeblendet = a => !a.ehemalig && !a.zusammengefuehrt && a.vertrag === F.OHNE_VERTRAG;
   for (const a of F.anlagen(a => passt(a) || ausgeblendet(a))) {
     const o = F.objektVon(a), k = F.kundeVon(a);
-    const text = klein([k?.name, k?.nr, o?.name, F.anschrift(o), a.bez, a.anr, a.techniker, F.typName(a.typ), a.hersteller].join(' '));
+    const text = klein(ST.suchtextAnlage({ anlage: a, objekt: o, kunde: k, kunden: F.kundenVon(o).map(v => hol(v.kunde)).filter(Boolean), typ: F.typName(a.typ) }));   // Teil E (E3): auch Ansprechpartner, Telefon, Kundenanschrift, Hinweise
     if (s && !s.split(/\s+/).every(w => text.includes(w))) continue;
     if (UE.tech && a.techniker !== UE.tech) continue;
     if (!passt(a)) { ohneV++; continue; }
@@ -465,26 +482,31 @@ function uebersicht(el) {
     faellig: (x, y) => y.off - x.off, maengel: (x, y) => y.mg - x.mg, auftraege: (x, y) => y.au - x.au, typ: (x, y) => sortDe(x.a.typ, y.a.typ) };
   zeilen.sort((x, y) => (SORT[UE.sort] || grund)(x, y) || grund(x, y));
   const tech = [...new Set(F.anlagen().map(a => a.techniker).filter(Boolean))].sort(sortDe);
+  const nFilter = (UE.jahr !== jj) + !!UE.tech + !!UE.filter + (UE.sort !== 'kunde' && !!UE.sort);      // Teil E (E1): am Handy zeigt der Knopf „Filter“, wie viele gesetzt sind
   el.innerHTML = `<div class="titelzeile"><h1>Übersicht</h1><div class="knopfreihe"><button class="b" data-a="qrScannen">QR scannen</button>${F.volleSicht() ? '<button class="b" data-a="kundenImport">Kundenliste importieren</button>' : ''}${F.darf(1) ? '<button class="b primaer" data-a="neueAnlage">＋ Neuer Kunde / neue Anlage</button>' : ''}</div></div>
-        <div class="werkzeug"><input type="search" id="ue-suche" placeholder="Suchen: Kunde, Objekt, Ort, Anlage, Techniker …" value="${esc(UE.suche)}" data-i="ueSuche" aria-label="Suchen">
+        <div class="werkzeug" id="ue-werkzeug"${UE.auf ? ' data-auf' : ''}><input type="search" id="ue-suche" placeholder="Suchen: Kunde, Objekt, Ort, Anlage, Techniker …" value="${esc(UE.suche)}" data-i="ueSuche" aria-label="Suchen">
+    <button type="button" class="b ue-filterknopf${nFilter ? ' aktiv' : ''}" data-a="ueFilterAuf" aria-expanded="${UE.auf ? 'true' : 'false'}" title="Jahr, Techniker, Filter und Sortierung">Filter${nFilter ? ` · ${nFilter}` : ''}</button><button type="button" class="b ue-legknopf" data-a="ueLegende" aria-expanded="${UE.leg ? 'true' : 'false'}" aria-label="Legende der Wartungsfelder" title="Legende der Wartungsfelder">?</button>
     <select data-c="ueJahr" aria-label="Jahr">${[jj - 2, jj - 1, jj, jj + 1].map(j => `<option ${j === UE.jahr ? 'selected' : ''}>${j}</option>`).join('')}</select>
     <select data-c="ueTech" aria-label="Techniker"><option value="">Alle Techniker</option>${tech.map(t => `<option ${t === UE.tech ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>
     <select data-c="ueFilter" aria-label="Filter">${[['', 'Alle Anlagen'], ['ueber', 'Überfällig'], ['f30', 'Fällig in 30 Tagen'], ['f90', 'Fällig in 90 Tagen'], ['offen', 'Mit offener Wartung im Jahr'], ['jetzt', `Jetzt fällig (Q${jq})`], ['ohnevertrag', 'Ohne Wartungsvertrag'], ['ehemalig', 'Ehemalige Anlagen']].map(([v, t]) => `<option value="${v}" ${UE.filter === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
     <select data-c="ueSort" aria-label="Sortieren" title="Sortieren">${[['kunde', 'Kunde'], ['nr', 'Kundennummer'], ['ort', 'PLZ/Ort'], ['typ', 'Anlagentyp'], ['tech', 'Techniker'], ['faellig', 'Offene Wartungen'], ['maengel', 'Offene Mängel'], ['auftraege', 'Offene Aufträge']].map(([v, t]) => `<option value="${v}" ${UE.sort === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
-    <p class="legende"><span class="q ok">Q</span> durchgeführt <span class="q plan">Q</span> Termin geplant <span class="q offen">Q</span> offen ohne Termin <span class="q strich">–</span> nicht erforderlich · ${mehrzahl(zeilen.length, 'Anlage', 'Anlagen')}${ohneV && UE.filter !== 'ehemalig' && UE.filter !== 'ohnevertrag' ? ` <span class="mut">(${ohneV} ohne Wartungsvertrag ausgeblendet – Filter „Ohne Wartungsvertrag“)</span>` : ''}</p>
+    <p class="legende ue-legende${UE.leg ? ' auf' : ''}"><span class="ue-leg"><span class="q ok">Q</span> durchgeführt <span class="q plan">Q</span> Termin geplant <span class="q offen">Q</span> offen ohne Termin <span class="q strich">–</span> nicht erforderlich · </span>${mehrzahl(zeilen.length, 'Anlage', 'Anlagen')}${ohneV && UE.filter !== 'ehemalig' && UE.filter !== 'ohnevertrag' ? ` <span class="mut">(${ohneV} ohne Wartungsvertrag ausgeblendet – Filter „Ohne Wartungsvertrag“${zeilen.length ? ' <button type="button" class="b mini" data-a="ueOhneVertrag">anzeigen</button>' : ''})</span>` : ''}</p>
     <div class="tabelle-rahmen"><table class="liste ue k-ue"><thead><tr><th>Kunde</th><th>Objekt</th><th>Anlage</th><th>Wartung ${UE.jahr}</th><th>Intervall</th><th>Techniker</th><th>Mängel</th><th>Aufträge</th><th></th></tr></thead><tbody>
-    ${zeilen.map(({ a, o, k, qs, mg, au }) => `<tr data-anlage="${a.id}" data-a="ueZeile"><td><b>${k ? `<a href="#/kunde/${k.id}" class="kundelink">${esc(k.name || '–')}</a>` : '–'}</b><br><small class="mut">${esc(k?.nr || '')}</small></td><td>${esc(o?.name || '')}<br><small class="mut">${esc(F.anschrift(o))}</small>${o?.hname && klein(o.hname) !== 'keine' ? `<br><small>${esc(o.hname)}${o.htel ? ' · <a href="tel:' + esc(o.htel.replace(/[^\d+]/g, '')) + '">' + esc(o.htel) + '</a>' : ''}</small>` : ''}</td>
-      <td><a href="#/anlage/${a.id}">${esc(a.bez || F.typName(a.typ))}</a><br><small class="mut">${esc(F.typName(a.typ))}${a.vertrag ? ' · ' + esc(a.vertrag) : ''}</small></td>
+    ${zeilen.map(({ a, o, k, qs, mg, au }) => `<tr data-anlage="${a.id}" data-a="ueZeile"><td><b>${k ? `<a href="#/kunde/${k.id}" class="kundelink">${esc(k.name || '–')}</a>` : '–'}</b><br><small class="mut">${esc(k?.nr || '')}</small></td><td>${o ? `<a href="#/objekt/${o.id}">${esc(o.name || '–')}</a>` : ''}${o?.ort ? `<span class="nur-karte mut"> · ${esc(o.ort)}</span>` : ''}<br><small class="mut">${esc(F.anschrift(o))}</small>${o?.hname && klein(o.hname) !== 'keine' ? `<br><small>${esc(o.hname)}${o.htel ? ' · <a href="tel:' + esc(o.htel.replace(/[^\d+]/g, '')) + '">' + esc(o.htel) + '</a>' : ''}</small>` : ''}</td>
+      <td><a href="#/anlage/${a.id}">${esc(a.bez || F.typName(a.typ))}</a>${a.bez && a.typ ? `<span class="nur-karte mut"> · ${esc(a.typ)}</span>` : ''}<br><small class="mut">${esc(F.typName(a.typ))}${a.vertrag ? ' · ' + esc(a.vertrag) : ''}</small></td>
       <td class="qzelle"><div class="qfelder" style="--n:${F.felderVon(a).length}">${F.felderVon(a).map(f => qFeld(f, qs, UE.jahr)).join('')}</div></td>
       <td><small>${esc(F.planText(a))}${a.zeit ? '<br>' + esc(String(a.zeit).replace('.', ',')) + ' h' : ''}</small></td>
-      <td>${esc(a.techniker || '')}</td><td>${mg ? `<a class="marke rot" href="#/anlage/${a.id}/maengel">${mg}</a>` : ''}</td><td>${au ? `<a class="marke gelb" href="#/anlage/${a.id}/vorgaenge" title="offene Aufträge">${au}</a>` : ''}</td>
+      <td>${esc(a.techniker || '')}</td><td>${mg ? `<a class="marke rot" href="#/anlage/${a.id}/maengel" title="offene Mängel">${mg}<span class="nur-karte"> ${mg === 1 ? 'Mangel' : 'Mängel'}</span></a>` : ''}</td><td>${au ? `<a class="marke gelb" href="#/anlage/${a.id}/vorgaenge" title="offene Aufträge">${au}<span class="nur-karte"> ${au === 1 ? 'Auftrag' : 'Aufträge'}</span></a>` : ''}</td>
       <td class="aktionen">${F.darf(1) ? `<button class="b klein" data-a="terminPlanen" data-id="${a.id}">Termin planen</button>` : ''}</td></tr>`).join('')}
-    </tbody></table></div>${zeilen.length ? '' : `<p class="leer">${F.anlagen().length ? `Keine Anlage passt zur Suche.${ohneV && UE.filter !== 'ehemalig' && UE.filter !== 'ohnevertrag' ? ` ${ohneV === 1 ? 'Eine passende Anlage ohne Wartungsvertrag ist' : `${ohneV} passende Anlagen ohne Wartungsvertrag sind`} ausgeblendet – Filter „Ohne Wartungsvertrag“ wählen.` : ''}` : 'Noch keine Anlagen. Lege mit „Neuer Kunde / neue Anlage“ die erste an oder übernimm unter Einstellungen › Datenübernahme eine Sicherung des BMA Prüfbuchs.'}</p>`}`;
+    </tbody></table></div>${zeilen.length ? '' : `<p class="leer">${F.anlagen().length ? `Keine Anlage passt zur Suche.${ohneV && UE.filter !== 'ehemalig' && UE.filter !== 'ohnevertrag' ? ` ${ohneV === 1 ? 'Eine passende Anlage ohne Wartungsvertrag ist' : `${ohneV} passende Anlagen ohne Wartungsvertrag sind`} ausgeblendet – Filter „Ohne Wartungsvertrag“ wählen. <button type="button" class="b klein" data-a="ueOhneVertrag">anzeigen</button>` : ''}` : 'Noch keine Anlagen. Lege mit „Neuer Kunde / neue Anlage“ die erste an oder übernimm unter Einstellungen › Datenübernahme eine Sicherung des BMA Prüfbuchs.'}</p>`}`;
 }
 A.ueSuche = el => { UE.suche = el.value; clearTimeout(A._t); A._t = setTimeout(() => { uebersicht(haupt()); const i = $('#ue-suche'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }, 200); };
 A.ueJahr = el => { UE.jahr = +el.value; uebersicht(haupt()); };
 A.ueTech = el => { UE.tech = el.value; uebersicht(haupt()); };
 A.ueFilter = el => { UE.filter = el.value; uebersicht(haupt()); };
+A.ueFilterAuf = () => { UE.auf = !UE.auf; uebersicht(haupt()); };      // Teil E (E1): Jahr, Techniker, Filter, Sortierung am Handy hinter einem Knopf
+A.ueLegende = () => { UE.leg = !UE.leg; uebersicht(haupt()); };
+A.ueOhneVertrag = () => { UE.filter = 'ohnevertrag'; uebersicht(haupt()); };      // Teil E (E3): ausgeblendete Treffer mit einem Tipp zeigen, die Suche bleibt stehen
 A.ueSort = el => { UE.sort = el.value; uebersicht(haupt()); };
 
 // ---------------------------------------------------------------- Termin planen
@@ -514,6 +536,7 @@ A.terminBearbeiten = async el => { const t = hol(el.dataset.id); if (t?.auftrag 
 
 // ---------------------------------------------------------------- Kunde, Objekt, Anlage anlegen und bearbeiten
 const KFELD = [['name', 'Kunde (Name)', 'text', { pflicht: true }], ['nr', 'Kundennummer', 'text', { pflicht: true }], ['strasse', 'Straße und Hausnummer', 'text', { pflicht: true }], ['plz', 'PLZ', 'text', { pflicht: true, max: 10 }], ['ort', 'Ort', 'text', { pflicht: true }]];
+const KFELD_MEHR = [['telefon', 'Telefon (Zentrale)', 'text'], ['email', 'E-Mail', 'text']];      // Teil E (E9): freiwillig, nur im Dialog „Kunde bearbeiten“
 const OFELD = () => [['name', 'Objekt (Bezeichnung)', 'text', { pflicht: true }], ['strasse', 'Straße und Hausnummer', 'text', { pflicht: true }], ['plz', 'PLZ', 'text', { pflicht: true, max: 10 }], ['ort', 'Ort', 'text', { pflicht: true }], ['zone', 'Fahrzone', 'wahl', { werte: F.listen().zone }]];
 const HFELD = [['hname', 'Hauptansprechpartner (Name)', 'text', { pflicht: true, hilfe: 'Gibt es keinen, „keine“ eintragen.' }], ['htel', 'Telefon', 'tel', { pflicht: true }], ['hmail', 'E-Mail', 'email']];
 export const AFELD = (typ) => [['typ', 'Anlagentyp', 'wahl', { werte: Object.entries(F.KAT.typen).map(([k, v]) => [k, v.name]), pflicht: true }], ['bez', 'Bezeichnung der Anlage', 'text', { pflicht: true, platz: 'z. B. BMA Haupthaus' }],
@@ -618,13 +641,13 @@ A.nkObjekt = el => { $('#nk-of', el.closest('dialog')).hidden = !!el.value; };
 
 export async function kundeBearbeiten(kid) {
   const k = hol(kid);
-  if (await dialog('Kunde bearbeiten', `<div class="raster">${felder([...KFELD, ['notiz', 'Notiz (nur hier sichtbar)', 'textlang']], k)}</div>`, {
+  if (await dialog('Kunde bearbeiten', `<div class="raster">${felder([...KFELD, ...KFELD_MEHR, ['notiz', 'Notiz (nur hier sichtbar)', 'textlang']], k)}</div>`, {
     beiOk: d => { pflicht(d); const x = lesen(d); if (liste('kunde', y => y.id !== kid && F.kundeAktiv(y) && klein(y.nr) === klein(x.nr)).length && !d._dp) { d._dp = 1; throw new Error('Diese Kundennummer gibt es schon. Noch einmal speichern, wenn das richtig ist.'); } speichere('kunde', kid, x); }
   })) neuZeichnen();
 }
 export async function objektBearbeiten(oid) {
   const o = hol(oid);
-  if (await dialog('Objekt bearbeiten', `<div class="raster"><div class="feld breit"><button type="button" class="b klein" data-a="wieKunde">wie Kunde</button> <small class="mut">übernimmt Name und Anschrift des Kunden</small></div>${felder([...OFELD(), ['notiz', 'Notiz (nur hier sichtbar)', 'textlang']], o)}</div>`, { beiOk: d => { pflicht(d); const n = lesen(d); speichere('objekt', oid, o.adresseVomKunden && ['strasse', 'plz', 'ort'].some(k => k in n && String(n[k] ?? '') !== String(o[k] ?? '')) ? { ...n, adresseVomKunden: false } : n); } }, d => { d.dataset.kunde = F.kundenVon(o)[0]?.kunde || ''; })) neuZeichnen();
+  if (await dialog('Objekt bearbeiten', `<div class="raster"><div class="feld breit"><button type="button" class="b klein" data-a="wieKunde">wie Kunde</button> <small class="mut">übernimmt Name und Anschrift des Kunden</small></div>${felder([...OFELD(), ['notiz', 'Hinweis zum Objekt (Zugang, Schlüssel, Ansprechzeiten)', 'textlang']], o)}</div>`, { beiOk: d => { pflicht(d); const n = lesen(d); speichere('objekt', oid, o.adresseVomKunden && ['strasse', 'plz', 'ort'].some(k => k in n && String(n[k] ?? '') !== String(o[k] ?? '')) ? { ...n, adresseVomKunden: false } : n); } }, d => { d.dataset.kunde = F.kundenVon(o)[0]?.kunde || ''; })) neuZeichnen();
 }
 export async function kontaktDialog(oid, i = -1) {
   const o = hol(oid), l = [...(o.kontakte || [])], c0 = i >= 0 ? l[i] : { haupt: !l.length };
