@@ -1147,3 +1147,10 @@ dialog.fuehrung[open]{display:flex;flex-direction:column}dialog.fuehrung::backdr
 /* Einsatz abschließen: Nachweis auf Papier, fehlende Punkte am Knopf */
 #es-fehlt{border:1px solid var(--rot);border-radius:6px;padding:6px 10px;margin:.3rem 0 .6rem}#es-fehlt ul{margin:.2rem 0 0 1.1rem;padding:0}
 .sig .es-papier{display:flex;margin:.25rem 0 0;font-size:.9rem;min-height:2rem;align-items:center}
+/* „Heute“ im Mein Bereich: Karten für den Tag des Technikers */
+.heute-karte{border:1px solid var(--linie);border-radius:8px;padding:10px 12px;margin:8px 0;cursor:pointer;background:var(--flaeche)}
+.heute-karte p{margin:.15rem 0;overflow-wrap:anywhere}.heute-karte .heute-zeit{color:var(--akzent)}.heute-karte .heute-auftrag{color:var(--mut)}
+.heute-kette>span[data-stand]{display:inline-block;min-width:1.1em;text-align:center;color:var(--mut)}.heute-kette>span[data-stand=fertig]{color:var(--gruen)}.heute-kette>span[data-stand=laeuft]{color:var(--akzent)}.heute-kette>span[data-stand=pausiert],.heute-kette>span[data-stand=revision]{color:var(--gelb)}
+.heute-kette .heute-schritt{font-weight:600;margin-left:.3rem}
+.heute-knopf{display:flex;align-items:center;justify-content:center;min-height:44px;margin-top:.4rem;text-decoration:none}
+table.k-auftrag tbody tr[data-zeilenklick]{cursor:pointer}
