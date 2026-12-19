@@ -69,20 +69,24 @@ export async function dokHtml(d, o = {}) {
 }
 
 /** Reiter „Dokumentation“ (IBN) bzw. Dokumente an der Anlage */
-export function dokListe(el, a, { p = null, daten = p, kontext = null } = {}) {   // daten: Vorgang, aus dem die Daten stammen (an der Anlage: letzte Inbetriebnahme)
+/** auftrag (Vorgabe 19.12.2026, 22:23): Kennung des Auftrags, in dessen Schritt „Dokumentation“ erstellt wird – neue Dokumente gehören dann zu ihm;
+ *  ohneListe: nur die Knöpfe zum Erstellen (die Liste der Dokumente des Auftrags zeichnet der Auftrag selbst) */
+export function dokListe(el, a, { p = null, daten = p, kontext = null, auftrag = '', ohneListe = false } = {}) {   // daten: Vorgang, aus dem die Daten stammen (an der Anlage: letzte Inbetriebnahme)
   const L = dokumenteVon(a.id, p?.id || ''), ed = F.darf(1);
-  el.innerHTML = `<div class="titelzeile"><h2>Dokumentation</h2><div class="knopfreihe">${ed ? '<button class="b" data-a="dkNeu">＋ Neu aus Blöcken</button><button class="b" data-a="dkVorlage">Vorlage einlesen (Word/Excel)</button>' : ''}</div></div>
+  el.innerHTML = `<div class="titelzeile"><h2>${ohneListe ? 'Dokument erstellen' : 'Dokumentation'}</h2><div class="knopfreihe">${ed ? '<button class="b" data-a="dkNeu">＋ Neu aus Blöcken</button><button class="b" data-a="dkVorlage">Vorlage einlesen (Word/Excel)</button>' : ''}</div></div>
     ${ed && kontext ? (() => { const info = quellenInfo(a, daten, kontext(), p), knopf = (k, n, aktion = 'dkErzeugen', extra = '') => { const q = DS.quellen(k, info); return `<button class="b klein" data-a="${aktion}" data-art="${k}"${extra} ${q.ok ? '' : `disabled title="${esc(q.grund)}"`}>${esc(n)}</button>`; };
       return `<div class="karte"><div class="titelzeile"><h3>Aus den Daten erzeugen</h3><button class="b primaer klein" data-a="dkAlle">Anlagendokumentation erstellen</button></div>
       <div class="knopfreihe" id="dk-erzeugen">${Object.entries(D.ARTEN).filter(([k]) => !['frei', 'blockschaltbild', 'pruefprotokoll'].includes(k)).map(([k, n]) => knopf(k, n)).join('')}</div><div class="knopfreihe" id="dk-bsb"><button class="b klein" data-a="dkBsb" data-art="zentrale">Blockschaltbild Zentrale/Peripherie</button><button class="b klein" data-a="dkBsb" data-art="ringe" ${info.ringe ? `title="${esc(info.ringeText)}"` : `disabled title="${esc(info.ringeGrund)}"`}>Blockschaltbild Ringe</button><button class="b klein" data-a="dkBsb" data-art="netzwerk">Blockschaltbild Netzwerk</button><button class="b klein" data-a="dkBsb" data-art="bedienteile">Blockschaltbild Bedienteile</button></div>
       ${Object.entries(D.ARTEN).filter(([k]) => !['frei', 'blockschaltbild', 'pruefprotokoll'].includes(k) && !DS.quellen(k, info).ok).length ? `<p class="mut klein" id="dk-fehlt">Noch ohne Daten: ${Object.entries(D.ARTEN).filter(([k]) => !['frei', 'blockschaltbild', 'pruefprotokoll'].includes(k) && !DS.quellen(k, info).ok).map(([k, n]) => `${esc(n)} (${esc(DS.quellen(k, info).grund)})`).join(' · ')}</p>` : ''}
       <p class="mut klein" id="dk-hinweis">${p ? 'Meldegruppen- und Geräteverzeichnis entstehen aus dem Entwurf (Bestand + neu).' : `Aus den Daten der Anlage${daten ? ` und der letzten Inbetriebnahme vom ${esc(de(daten.datum))}` : ''} – auch im Nachhinein, ohne laufenden Vorgang.`} Blockschaltbild Ringe: ${esc(info.ringe ? info.ringeText : info.ringeGrund)}. Fertige Dokumente bleiben; ein weiterer Stand entsteht über „Neuer Stand“ im Dokument.</p></div>`; })() : ''}
-    ${L.length ? `<table class="liste" id="dk-liste"><thead><tr><th>Dokument</th><th>Revision</th><th>Stand</th><th></th></tr></thead><tbody>${DS.standListe(L).map(({ neuester: d, frueher, doppelt }) => `<tr data-reihe="${esc(d.reihe || d.id)}"><td><a href="${esc(dokLink(d.id))}">${esc(d.titel)}</a>${doppelt ? ' <span class="marke rot" title="Zwei Stände derselben Revision (offline gleichzeitig angelegt)">doppelt – einen löschen</span>' : ''}
+    ${ohneListe ? '' : L.length ? `<table class="liste" id="dk-liste"><thead><tr><th>Dokument</th><th>Revision</th><th>Stand</th><th></th></tr></thead><tbody>${DS.standListe(L).map(({ neuester: d, frueher, doppelt }) => `<tr data-reihe="${esc(d.reihe || d.id)}"><td><a href="${esc(dokLink(d.id))}">${esc(d.titel)}</a>${doppelt ? ' <span class="marke rot" title="Zwei Stände derselben Revision (offline gleichzeitig angelegt)">doppelt – einen löschen</span>' : ''}
       ${frueher.length ? `<details class="dk-frueher"><summary class="mut klein">frühere Stände (${frueher.length})</summary><ul class="schlicht">${frueher.map(x => `<li><a href="${esc(dokLink(x.id))}">${esc(DS.revText(x.rev) || 'Erstausgabe')}</a> ${standMarke(x)}</li>`).join('')}</ul></details>` : ''}</td>
       <td>${esc(DS.revText(d.rev) || '–')}</td><td>${standMarke(d)}</td><td>${d.pdf ? `<button class="b mini" data-a="dkPdfAnsehen" data-id="${esc(d.pdf)}">PDF</button>` : ''}</td></tr>`).join('')}</tbody></table>` : '<p class="leer">Noch keine Dokumente.</p>'}`;
-  DOK_KONTEXT = { a, p, daten, kontext };
+  DOK_KONTEXT = { a, p, daten, kontext, auftrag };
 }
 let DOK_KONTEXT = {};
+/** Felder für ein neues Dokument, das im Schritt „Dokumentation“ eines Auftrags entsteht */
+const auLink = () => (DOK_KONTEXT.auftrag ? { auftrag: DOK_KONTEXT.auftrag } : {});
 const standMarke = d => { const st = G.dokStand(d);   // 16.12.2026 (2.6): Siegel und Unterschriften je Rolle
   if (st === 'ungueltig') return '<span class="marke rot">Unterschrift ungültig</span>';
   if (st === 'teilweise') return `<span class="marke blau">fertig ${de(d.fertig || '')}, Unterschrift ausstehend</span>`;
@@ -98,7 +102,7 @@ function quellenInfo(a, p, c = {}, besitzer = p) {
 A.dkErzeugen = el => {
   const { a, p, daten, kontext } = DOK_KONTEXT, c = kontext();
   const d = dokAus(el.dataset.art, a, c.entwurf, daten, c);
-  const id = speichere('dokument', null, { anlage: a.id, pruefung: p?.id || '', ...d, zeit: jetztIso(), von: S.benutzer.name });
+  const id = speichere('dokument', null, { anlage: a.id, pruefung: p?.id || '', ...auLink(), ...d, zeit: jetztIso(), von: S.benutzer.name });
   location.hash = dokLink(id);
 };
 /** „Anlagendokumentation erstellen“ (B7): alle Dokumente mit Daten in einem Zug; nicht fertiggestellte Entwürfe werden aktualisiert, fertige und unterschriebene bleiben */
@@ -120,7 +124,7 @@ A.dkAlle = async () => {
     if (st && (st.fertig || Object.keys(st.unterschriften || {}).length)) continue;
     if (st && st.vonHand && behalten) continue;
     if (st) { speichere('dokument', st.id, { kopf: d.kopf, bloecke: st.handfolge ? D.handfolgeUebernehmen(st.bloecke, d.bloecke) : d.bloecke, zeit: jetztIso(), vonHand: null }); akt.push(D.ARTEN[k]); }   // 2.5 D3/D4: Handreihenfolge bleibt
-    else { speichere('dokument', null, { anlage: a.id, pruefung: p?.id || '', ...d, zeit: jetztIso(), von: S.benutzer.name }); neu.push(D.ARTEN[k]); }
+    else { speichere('dokument', null, { anlage: a.id, pruefung: p?.id || '', ...auLink(), ...d, zeit: jetztIso(), von: S.benutzer.name }); neu.push(D.ARTEN[k]); }
   }
   await dialog('Anlagendokumentation', `<p>${neu.length ? `Neu angelegt: ${esc(neu.join(', '))}.` : 'Nichts neu angelegt.'}${akt.length ? ` Aktualisiert: ${esc(akt.join(', '))}.` : ''}</p>${fehlt.length ? `<p class="mut">Ohne Daten:</p><ul>${fehlt.map(f => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}`, { knoepfe: '<button class="b primaer" value="ok">OK</button>' });
   UI.neuZeichnen();
@@ -130,7 +134,7 @@ A.dkNeu = async () => {
   const t = await dialog('Neues Dokument', felder([['titel', 'Titel', 'text', { pflicht: true, max: 120 }]], {}, 'dn-'), { okText: 'Anlegen', beiOk: d => { pflicht(d); return lesen(d).titel; } });
   if (!t) return;
   const au = p?.auftrag && hol(p.auftrag);
-  const id = speichere('dokument', null, { anlage: a.id, pruefung: p?.id || '', art: 'frei', titel: t, kopf: kopfVon(a, au), bloecke: [{ art: 'kopfdaten' }], zeit: jetztIso(), von: S.benutzer.name });
+  const id = speichere('dokument', null, { anlage: a.id, pruefung: p?.id || '', ...auLink(), art: 'frei', titel: t, kopf: kopfVon(a, au), bloecke: [{ art: 'kopfdaten' }], zeit: jetztIso(), von: S.benutzer.name });
   location.hash = dokLink(id);
 };
 A.dkVorlage = async () => {
@@ -140,7 +144,7 @@ A.dkVorlage = async () => {
     if (/\.docx$/i.test(f.name)) ein = await (await import('./word.js')).docxInhalt(buf);
     else { const { xlsxBlaetter } = await import('./importe.js'); const B = await xlsxBlaetter(buf); ein = { absaetze: [], tabellen: B.map(b => (b.rows || []).filter(r => r.some(x => String(x).trim()))).filter(t => t.length) }; }
     const au = p?.auftrag && hol(p.auftrag);
-    const id = speichere('dokument', null, { anlage: a.id, pruefung: p?.id || '', art: 'frei', titel: f.name.replace(/\.(docx|xlsx)$/i, ''), kopf: kopfVon(a, au), bloecke: D.vorlageZuBloecken(ein), vorlage: f.name, zeit: jetztIso(), von: S.benutzer.name });
+    const id = speichere('dokument', null, { anlage: a.id, pruefung: p?.id || '', ...auLink(), art: 'frei', titel: f.name.replace(/\.(docx|xlsx)$/i, ''), kopf: kopfVon(a, au), bloecke: D.vorlageZuBloecken(ein), vorlage: f.name, zeit: jetztIso(), von: S.benutzer.name });
     location.hash = dokLink(id);
   } catch (e) { toast('Die Vorlage konnte nicht gelesen werden: ' + e.message, 'fehler'); }
 };
@@ -153,7 +157,9 @@ A.dkBsb = async el => {
   // Liste vom 14.12.2026 (D4): nur die erfasste Feuerwehrperipherie – Geräte des Entwurfs (Bestand + neu) bzw. der Anlage; ohne Geräte keine Vorgabekette
   // Altgeräte ohne Kategorie: kat/unterart aus Typliste bzw. Namen (Abschluss-Review 15.12.2026), nur für dieses Bild
   const fwp = F.fwpAbleiten(p ? listeEntwurf(p, 'geraeteliste', a) : a.geraeteliste || []);
-  const id = M.bsbErzeugen(a, p, c.kopf, art, { ...o, teilnehmer: rd.T, entwurf: c.entwurf, fwp, netz: p ? listeEntwurf(p, 'netz', a) : a.netz || [] }); location.hash = dokLink(id);
+  const id = M.bsbErzeugen(a, p, c.kopf, art, { ...o, teilnehmer: rd.T, entwurf: c.entwurf, fwp, netz: p ? listeEntwurf(p, 'netz', a) : a.netz || [] });
+  if (DOK_KONTEXT.auftrag) speichere('dokument', id, auLink());
+  location.hash = dokLink(id);
 };
 A.dkPdfAnsehen = async el => { const u = await dateiUrl(el.dataset.id); if (u) window.open(u, '_blank'); };
 

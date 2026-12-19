@@ -13,6 +13,7 @@ import { istDringend } from './meinliste.js';
 import * as F from './fach.js';
 import * as LE from './leiste.js';
 import * as ST from './stamm.js';
+import * as VB from './vorbelegung.js';
 import { anlageAnsicht, posText } from './anlage.js';
 import { pruefungAnsicht, pruefungStarten } from './pruefung.js';
 import { ibnAnsicht } from './ibn.js';
@@ -588,7 +589,7 @@ export async function kundeDialog({ name = '' } = {}) {
 }
 export async function objektDialog({ name = '', kunde = '' } = {}) {
   let id = null;
-  await dialog('Neues Objekt', `<div class="raster">${kunde ? `<p class="feld breit mut">Verbunden mit ${esc(hol(kunde)?.name || 'dem Kunden')} als Betreiber (auf der Objektseite änderbar).</p>` : ''}${felder(OFELD(), { name }, 'nd-')}</div>`, {
+  await dialog('Neues Objekt', `<div class="raster">${kunde ? `<p class="feld breit mut">Verbunden mit ${esc(hol(kunde)?.name || 'dem Kunden')} als Betreiber (auf der Objektseite änderbar).</p>` : ''}${felder(OFELD(), { name, ...VB.objektVorgabe(hol(kunde)) }, 'nd-')}</div>`, {      // Vorgabe 19.12.2026 (22:20): Anschrift und Fahrzone des Kunden stehen schon da
     beiOk: d => { pflicht(d); id = speichere('objekt', null, { ...lesen(d), ...(kunde ? ST.verbindung(kunde, { rolle: 'Betreiber' }) : {}) }); }
   });
   return id;
@@ -596,12 +597,15 @@ export async function objektDialog({ name = '', kunde = '' } = {}) {
 export async function anlageDialog({ name = '', kunde = '', objekt = '' } = {}) {
   let id = null;
   await dialog('Neue Anlage', `<div class="raster"><div class="feld breit"><span>Objekt</span>${wahlFeld('nd-objekt', 'objekt', objekt, { kunde, pflicht: true })}</div>
-    <div class="feld breit"><span>Vertragskunde</span>${wahlFeld('nd-kunde', 'kunde', kunde, { leer: '– kein Vertragskunde –' })}</div>${felder(AFELD('BMA'), { typ: 'BMA', bez: name, techniker: S.benutzer.name }, 'nd-')}${sollFeld({})}</div>`, {
+    <div class="feld breit"><span>Vertragskunde</span>${wahlFeld('nd-kunde', 'kunde', kunde, { leer: '– kein Vertragskunde –' })}</div>${felder(AFELD('BMA'), { typ: 'BMA', bez: name || F.KAT.typen.BMA?.name || '', techniker: S.benutzer.name }, 'nd-')}${sollFeld({})}</div>`, {
     breit: true, beiOk: d => { pflicht(d); const a = lesen(d), plan = sollLesen(d), oid = $('#nd-objekt', d).value;
       if (!oid) throw new Error('Bitte ein Objekt auswählen (oder mit „＋ Neu“ anlegen).');
       if (!plan.soll.some(Boolean) && a.vertrag !== 'Kein Wartungsvertrag') throw new Error('Wähle ein Wartungsintervall (ohne Wartungsvertrag: „keine Wartung“ möglich).');
       if (a.anr && liste('anlage', x => !x.zusammengefuehrt && x.anr && klein(x.anr) === klein(a.anr)).length) throw new Error('Diese Anlagennummer gibt es schon.');
       id = speichere('anlage', null, { ...a, zeit: a.zeit ? +String(a.zeit).replace(',', '.') : null, objekt: oid, kunde: $('#nd-kunde', d).value || '', soll: plan.soll, intervall: plan.intervall, start: plan.start, gruppen: [], netz: [], steuer: [], seiten: {}, angelegt: heute() }); }
+  }, d => {      // Vorgabe 19.12.2026 (22:20): die Bezeichnung ist mit dem Namen des Anlagentyps vorbelegt und folgt ihm, bis sie jemand selbst schreibt
+    let vorschlag = name ? '' : F.KAT.typen.BMA?.name || '';
+    d.addEventListener('change', e => { if (e.target.id !== 'nd-typ') return; const b = $('#nd-bez', d), neu = F.KAT.typen[e.target.value]?.name || ''; if (b) { b.value = VB.folgtArt(b.value, vorschlag, neu); vorschlag = neu; } });
   });
   return id;
 }
