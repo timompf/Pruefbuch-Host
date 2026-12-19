@@ -424,7 +424,7 @@ try:
             pg.goto(U.host + "/#/ibn/%s/dokumentation" % pid); pg.wait_for_selector("#dk-erzeugen"); pg.click('#dk-erzeugen [data-art="mgverz"]'); warte(pg, "location.hash.startsWith('#/dokument/')"); pg.wait_for_selector("#dk-bloecke")
             # 16.12.2026 (1.0a): die IBN hat einen internen Auftrag – das Dokument steht im Rahmen des Auftrags, Phase der IBN aktiv, zurück zur Dokumentation der Phase
             zr = pg.locator("#haupt [data-zurueck]").get_attribute("href") or ""
-            L.pruefe(pg.locator("#au-reiter a.aktiv").get_attribute("data-reiter") == "phase-" + pid and zr.endswith("/phase-%s/dokumentation" % pid), "Dokument der Inbetriebnahme: Rahmen des Auftrags bleibt, Phase aktiv, zurück zur Dokumentation", [pg.evaluate("location.hash"), zr])
+            L.pruefe(pg.locator("#au-internzeile").count() == 1 and pg.locator("#haupt h1").inner_text().startswith("Inbetriebnahme") and zr.endswith("/phase-%s/dokumentation" % pid), "Dokument der Inbetriebnahme: Rahmen des Auftrags bleibt, Phase aktiv, zurück zur Dokumentation", [pg.evaluate("location.hash"), zr])
             pg.goto(U.host + "/#/plan/" + PL); pg.wait_for_selector("#pl-svg")
             L.pruefe(pg.locator(".seitenmenue a.aktiv").inner_text().strip() == "Pläne", "Adresse ohne Herkunft (Lesezeichen): Rahmen der Anlage")
             # eigener Rahmen bei Herkunft Wartung und Auftrag (offener Punkt aus Teil 1)

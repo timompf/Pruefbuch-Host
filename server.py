@@ -37,7 +37,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from logging.handlers import RotatingFileHandler
 from urllib.parse import parse_qs, quote, unquote, urlparse
 
-VERSION = "1.16.0"
+VERSION = "1.17.0"
 BASIS = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(BASIS, "lib"))
 import stamm as ST  # noqa: E402  Stammdaten-Regeln (1.8.0)
@@ -708,11 +708,43 @@ def dok_pruefen(alt, felder, ich):
                 raise Fehler(400, "Die Unterschrift „%s“ passt nicht zum Stand des Dokuments (inzwischen geändert). Bitte neu unterschreiben." % k[3:])
 
 
-def nur_vorort(art, row, felder, weg):
-    """Änderung am bestehenden Auftrag, die nur Zeiten vor Ort (vo_<id>) und/oder „pausiert“ setzt: Starten, Pausieren, Fortsetzen (Spec C).
+TECHNIKER_VORSILBEN_AUFTRAG = ("vo_", "be_", "no_")
+TECHNIKER_FELDER_AUFTRAG = ("pausiert", "gemeldet", "dokuRev")
+
+
+def nur_technikerfelder(art, row, felder, weg):
+    """Änderung am bestehenden Auftrag, die nur Felder setzt, die jeder Techniker schreiben darf (Auftrag als Kette, Stufe 1, Entwurf 18.12.2026):
+    Zeiten vor Ort (vo_<id>) und „pausiert“ – Starten, Pausieren, Fortsetzen (Spec C) –, Berichtseinträge (be_<id>), Notizen (no_<id>),
+    „fertig gemeldet“ (gemeldet) und die bestätigte Revisionsprüfung der Dokumentation (dokuRev).
     Das darf jedes Konto ab Stufe 1, das den Auftrag sieht – ohne Tätigkeit „Aufträge“ und auch, wenn weitere Anlagen des Auftrags nicht freigegeben sind.
     Nicht für gelöschte Aufträge: sonst entfielen Sicht- und Tätigkeitsprüfung, und die Änderung holte den Auftrag zurück (weg = 0)."""
-    return art == "auftrag" and bool(row) and not row["weg"] and not weg and bool(felder) and all(k.startswith("vo_") or k == "pausiert" for k in felder)
+    return (art == "auftrag" and bool(row) and not row["weg"] and not weg and bool(felder)
+            and all(k.startswith(TECHNIKER_VORSILBEN_AUFTRAG) or k in TECHNIKER_FELDER_AUFTRAG for k in felder))
+
+
+def vermerk_gueltig(v, wahl=None):
+    """Vermerk am Auftrag (gemeldet, zurueck, dokuRev): None oder {zeit, von, hinweis} – Zeit und Name als kurzer Text, Hinweis höchstens 2000 Zeichen;
+    wahl = erlaubte Werte des Felds „wahl“ (dokuRev)."""
+    if v is None:
+        return True
+    if not isinstance(v, dict) or not isinstance(v.get("zeit"), str) or not 10 <= len(v["zeit"]) <= 40:
+        return False
+    if not isinstance(v.get("von", ""), str) or len(v.get("von", "")) > 80 or not isinstance(v.get("hinweis", ""), str) or len(v.get("hinweis", "")) > 2000:
+        return False
+    return wahl is None or v.get("wahl") in wahl
+
+
+def schritt_gueltig(v):
+    """Schritt eines Auftrags (sch_<id>): None oder {art, pos, vorgang?, weg?} – Art als kurzer Text, Position als Zahl, Vorgang als Kennung."""
+    if v is None:
+        return True
+    if not isinstance(v, dict) or not isinstance(v.get("art"), str) or not 1 <= len(v["art"]) <= 30:
+        return False
+    if isinstance(v.get("pos"), bool) or not isinstance(v.get("pos"), (int, float)):
+        return False
+    if v.get("vorgang") not in (None, "") and not (isinstance(v["vorgang"], str) and ID_OK.match(v["vorgang"])):
+        return False
+    return v.get("weg") in (None, True, False)
 
 
 def stamm_pruefen(art, felder, alt=None):
@@ -741,6 +773,15 @@ def stamm_pruefen(art, felder, alt=None):
                 raise Fehler(400, "Ungültige Zeit vor Ort (Datum JJJJ-MM-TT, Beginn und Ende HH:MM, Techniker).")
         if "pausiert" in felder and felder["pausiert"] is not None and not isinstance(felder["pausiert"], bool):
             raise Fehler(400, "Ungültiger Wert „pausiert“.")
+    if art == "auftrag":   # Auftrag als Kette (Stufe 1): Schritte und Vermerke
+        for k, v in felder.items():
+            if k.startswith("sch_") and not schritt_gueltig(v):
+                raise Fehler(400, "Ungültiger Schritt (Art, Position, Vorgang).")
+        for k in ("gemeldet", "zurueck"):
+            if k in felder and not vermerk_gueltig(felder[k]):
+                raise Fehler(400, "Ungültiger Vermerk „%s“ (Zeit, Name, Hinweis höchstens 2000 Zeichen)." % k)
+        if "dokuRev" in felder and not vermerk_gueltig(felder["dokuRev"], ("bleibt", "neu")):
+            raise Fehler(400, "Ungültige Angabe zur Revision der Dokumentation.")
     if art == "objekt":
         if "kunde" in felder and felder["kunde"] not in (None, "") and not ok_id(felder["kunde"]):
             raise Fehler(400, "Ungültiger Kunde.")
@@ -797,7 +838,9 @@ def darf_taetig(ich, t, anlage=None):
             tl = klein[h + "|" + m]
         elif h and h in klein:
             tl = klein[h]
-    if tl is None or t in tl:
+    if tl is None:   # nichts eingetragen: alles erlaubt – außer „Aufträge anlegen und ändern“, das gilt ohne Liste erst ab Projektleiter (Entwurf 18.12.2026)
+        return t != "auftraege" or STUFE[ich["rolle"]] >= 2
+    if t in tl:
         return True
     if rc.get("taetigV"):
         return False
@@ -1152,7 +1195,7 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None):
             for k in ("name", "zusammengefuehrt"):
                 if k in felder and felder[k] != alt_p.get(k) and not (leer(felder[k]) and leer(alt_p.get(k))):
                     raise Fehler(403, "Name und Zusammenführung eines Technikers mit Konto ändert nur der Administrator.")
-    nur_vo = nur_vorort(art, row, felder, weg)   # Starten/Pausieren am Auftrag: nur Sicht nötig (Spec C)
+    nur_vo = nur_technikerfelder(art, row, felder, weg)   # Starten/Pausieren, Berichtseintrag, Notiz, Fertig melden am Auftrag: nur Sicht nötig (Spec C, Kette Stufe 1)
     V = sicht(d, ich)
     if art == "klaerung" and not klaerung_schreibbar(d, ich, V, geraet):
         # wie beim Lesen: nur Projektleiter mit uneingeschränkter Sicht (Abschluss 1.6.0) – sonst setzte ein Gerät, das den entschiedenen Fall nicht kennt,

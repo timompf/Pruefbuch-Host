@@ -13,31 +13,33 @@ export const AUFTRAG_ABSCHNITTE = ['uebersicht', 'bericht', 'zeiten', 'material'
 const AM_AUFTRAG = ['zeiten', 'material', 'aufgaben'];
 const PRUEFART = { inbetriebnahme: 'ibn', meldertausch: 'meldertausch', wartung: 'wartung', inspektion: 'inspektion', 'anlagenänderung': 'aenderung' };
 export const ABSCHNITT_NAMEN = {
-  ueberblick: 'Überblick', bericht: 'Bericht', checkliste: 'Checkliste', aufgaben: 'Aufgaben', zeiten: 'Zeiten', material: 'Material', dokumente: 'Dokumente',
+  ueberblick: 'Angaben', bericht: 'Bericht', checkliste: 'Checkliste', aufgaben: 'Aufgaben', zeiten: 'Zeiten', material: 'Material', dokumente: 'Dokumente',
   notizen: 'Notizen', bemerkungen: 'Bemerkungen', maengel: 'Mängel', plaene: 'Pläne', anlage: 'Anlage', pruefung: 'Prüfung', pruefpunkte: 'Prüfpunkte',
   schallmessung: 'Schallmessung', dokumentation: 'Dokumentation', schritte: 'Prüfschritte', abschluss: 'Abschluss',
 };
 // „bericht“ ist bei Einsätzen der Einsatzbericht mit Unterschrift und Abschluss (Protokoll), bei IBN/Meldertausch der Abschluss – er bleibt in der Phase.
 const EINSATZ = ['bericht', 'dokumente', 'notizen', 'bemerkungen', 'maengel'];
 const ohne = (l, ...x) => l.filter(k => !x.includes(k));
-const mitCheck = l => [l[0], 'checkliste', ...l.slice(1)];
-const WARTUNG = ['ueberblick', 'schritte', 'dokumente', 'notizen', 'bemerkungen', 'maengel', 'abschluss'];
+const mitCheck = l => ['checkliste', ...l];
+// Auftragskette Stufe 1 (19.12.2026): Einsätze, Wartung und Inspektion öffnen in der Arbeit – ohne „Überblick“ (Kennzahlen und Kundendaten stehen im Kopf).
+// Die Errichtung (alt) behält ihn; bei Inbetriebnahme, Meldertausch und Anlagenänderung heißt er „Angaben“.
+const WARTUNG = ['schritte', 'dokumente', 'notizen', 'bemerkungen', 'maengel', 'abschluss'];
 export const ABSCHNITTE = {
-  errichtung: ['ueberblick', ...EINSATZ], stoerung: ['ueberblick', ...EINSATZ], instandsetzung: ['ueberblick', ...EINSATZ],
-  abnahme: ['ueberblick', ...EINSATZ], sv: ['ueberblick', ...EINSATZ],
-  uebergabe: ['ueberblick', ...mitCheck(EINSATZ)],
-  unterweisung: ['ueberblick', ...mitCheck(ohne(EINSATZ, 'maengel'))],
+  errichtung: ['ueberblick', ...EINSATZ], stoerung: EINSATZ, instandsetzung: EINSATZ,
+  abnahme: EINSATZ, sv: EINSATZ,
+  uebergabe: mitCheck(EINSATZ),
+  unterweisung: mitCheck(ohne(EINSATZ, 'maengel')),
   ibn: ['ueberblick', 'plaene', 'anlage', 'pruefung', 'pruefpunkte', 'schallmessung', 'checkliste', 'dokumentation', 'notizen', 'bemerkungen', 'maengel', 'bericht'],
   meldertausch: ['ueberblick', 'anlage', 'pruefung', 'dokumente', 'notizen', 'bemerkungen', 'maengel', 'bericht'],
   wartung: WARTUNG, inspektion: WARTUNG,
   aenderung: ['ueberblick', 'anlage', 'dokumente', 'notizen', 'abschluss'],   // Lastenheft 16.12. (1.0): Anlagenänderung
 };
 /** Hauptabschnitte je Phasenart (Spec 2026-12-11, B2); der Rest steht unter „Mehr“ */
-const EINSATZ_HAUPT = ['ueberblick', 'bericht', 'dokumente', 'notizen'];
-export const HAUPT = { errichtung: EINSATZ_HAUPT, stoerung: EINSATZ_HAUPT, instandsetzung: EINSATZ_HAUPT, abnahme: EINSATZ_HAUPT, sv: EINSATZ_HAUPT,
-  unterweisung: ['ueberblick', 'checkliste', 'bericht', 'dokumente'], uebergabe: ['ueberblick', 'checkliste', 'bericht', 'dokumente'],
+const EINSATZ_HAUPT = ['bericht', 'dokumente', 'notizen'];
+export const HAUPT = { errichtung: ['ueberblick', ...EINSATZ_HAUPT], stoerung: EINSATZ_HAUPT, instandsetzung: EINSATZ_HAUPT, abnahme: EINSATZ_HAUPT, sv: EINSATZ_HAUPT,
+  unterweisung: ['checkliste', 'bericht', 'dokumente'], uebergabe: ['checkliste', 'bericht', 'dokumente'],
   ibn: ['ueberblick', 'pruefung', 'pruefpunkte', 'schallmessung', 'checkliste', 'bericht'], meldertausch: ['ueberblick', 'anlage', 'pruefung', 'bericht'],
-  wartung: ['ueberblick', 'schritte', 'maengel', 'abschluss'], inspektion: ['ueberblick', 'schritte', 'maengel', 'abschluss'] };
+  wartung: ['schritte', 'maengel', 'abschluss'], inspektion: ['schritte', 'maengel', 'abschluss'] };
 /** Abschnitte einer Phasenart in Haupt- und Mehr-Abschnitte teilen */
 export function teilen(art) {
   const L = ABSCHNITTE[art] || ABSCHNITTE.errichtung, H = (HAUPT[art] || HAUPT.errichtung).filter(k => L.includes(k));
@@ -66,6 +68,7 @@ export const zielRoute = v => v && v.auftrag && v.id ? `#/auftrag/${v.auftrag}/p
 const REITER = ['uebersicht', 'bericht', 'zeiten', 'material', 'aufgaben', 'dokumente', 'termine', 'plaene', 'gesamt'];
 /** Route `#/auftrag/<id>/<reiter>[/<abschnitt>]` zerlegen */
 export function auftragRoute(id, reiter = '', abschnitt = '') {
+  if (/^schritt-[A-Za-z0-9_\-]{1,64}$/.test(reiter)) return { reiter, abschnitt: '', schritt: reiter.slice(8) };      // Schritt ohne eigenen Vorgang (Auftragskette Stufe 1)
   if (/^phase-[A-Za-z0-9_\-]{1,64}$/.test(reiter)) return { reiter, abschnitt: /^[A-Za-z0-9_\-]{1,64}$/.test(abschnitt) ? abschnitt : '', vorgang: reiter.slice(6) };
   const r = REITER.includes(reiter) ? reiter : 'uebersicht';
   // Lastenheft 16.12.2026 (1.0b): #/auftrag/<id>/zeiten/<phase> – Abschnitt des Auftrags, gefiltert auf eine Phase

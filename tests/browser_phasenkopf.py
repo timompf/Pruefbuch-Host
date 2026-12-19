@@ -29,7 +29,7 @@ try:
             L.pruefe(pg.locator(".phasenkopf h2").count() == 1 and "offen" in k and "05.12.2026" in k and "Musterbau GmbH › Musterbau Halle" in k, "Kopf: Status, Datum, Kunde › Objekt", k)
             L.pruefe(hoehe(pg, "#ph-abschnitte") < 50, "Montage: Abschnittsleiste einzeilig", hoehe(pg, "#ph-abschnitte"))
             sichtbar = [x for x in pg.locator("#ph-abschnitte .ph-leiste > a").all_inner_texts()]
-            L.pruefe(sichtbar == ["Überblick", "Bericht", "Dokumente", "Notizen"], "Montage (alt): Hauptabschnitte sichtbar (Zeiten, Material, Aufgaben am Auftrag)", sichtbar)
+            L.pruefe(sichtbar == ["Angaben", "Bericht", "Dokumente", "Notizen"], "Montage (alt): Hauptabschnitte sichtbar (Zeiten, Material, Aufgaben am Auftrag)", sichtbar)
             pg.click("#ph-abschnitte details.mehr summary"); pg.click('#ph-abschnitte details.mehr a[data-abschnitt="maengel"]')
             warte(pg, "location.hash.endsWith('/maengel') && !!document.querySelector('#ph-maengel')")
             L.pruefe(pg.locator("#ph-abschnitte a.aktiv").inner_text() == "Mängel" and pg.locator("#ph-abschnitte details.mehr[open]").count() == 0, "Abschnitt aus „Mehr“: sichtbar aktiv, Menü zu")
@@ -56,12 +56,12 @@ try:
             pg.goto(U.host + "/#/auftrag/au9"); pg.wait_for_selector("#au-kennzahlen")
             L.pruefe(hoehe(pg, "#au-kennzahlen") < 40, "Auftrag: Kennzahlenzeile", pg.inner_text("#au-kennzahlen"))
         if TEIL in ("alle", "leiste"):
-            pg.goto(U.host + "/#/auftrag/au9"); pg.wait_for_selector("#au-reiter")
-            L.pruefe(pg.locator("#au-reiter .menuegruppe").text_content().strip() == "Phasen" and pg.locator('#au-reiter a.phst.gruen[data-reiter="phase-e93"]').count() == 1 and pg.locator('#au-reiter a.phst.blau[data-reiter="phase-e92"]').count() == 1, "Seitenleiste: Gruppe Phasen mit Statuspunkten")
+            # Auftragskette Stufe 1 (19.12.2026, gewollte Änderung): Ablaufleiste mit dem Stand je Schritt statt Seitenleiste mit Gruppe „Phasen“ und „Mehr“
+            pg.goto(U.host + "/#/auftrag/au9"); pg.wait_for_selector("#au-ablauf")
+            L.pruefe(pg.locator('#au-ablauf a[data-stand="fertig"][data-reiter="phase-e93"]').count() == 1 and pg.locator('#au-ablauf a[data-reiter="phase-e92"]').get_attribute("data-stand") in ("geplant", "laeuft", "pausiert"), "Ablaufleiste: Stand je Schritt")
             pg.set_viewport_size({"width": 412, "height": 900}); pg.wait_for_timeout(300)
-            pg.wait_for_selector("#au-reiter details.mehr summary")
-            L.pruefe(pg.locator("#au-reiter").bounding_box()["height"] < 60, "Handy: Reiter einzeilig mit „Mehr“ (wie die Abschnitte)")
-            pg.click("#au-reiter details.mehr summary"); pg.click('#au-reiter .mehr-liste a[data-reiter="phase-e93"]'); warte(pg, "location.hash.includes('phase-e93') && !!document.querySelector('.phasenkopf')")
+            L.pruefe(pg.locator("#au-ablauf").bounding_box()["height"] < 60 and pg.locator("#au-ablauf details.mehr").count() == 0, "Handy: Ablaufleiste einzeilig, zum Wischen, ohne „Mehr“")
+            pg.evaluate("document.querySelector('#au-ablauf a[data-reiter=\"phase-e93\"]').click()"); warte(pg, "location.hash.includes('phase-e93') && !!document.querySelector('.phasenkopf')")
             L.pruefe(pg.evaluate("document.documentElement.scrollWidth") <= 412, "Handy: nichts läuft seitlich über", pg.evaluate("document.documentElement.scrollWidth"))
             pg.set_viewport_size({"width": 1280, "height": 900})
         if TEIL in ("alle", "review"):

@@ -122,4 +122,12 @@ t(M.istDringend({ prioritaet: 'Hoch' }, '2026-12-15') && M.istDringend({ frist: 
 { const dw = { ...daten, auftrag: [{ id: 'uw', nummer: 'A-W', titel: 'Gelöscht', techniker: 'Hans Müller', vo_a: { datum: '2026-12-10', von: '08:00', bis: '09:00', techniker: 'Hans Müller', weg: true } }, { id: 'ul', nummer: 'A-L', titel: 'Läuft', techniker: 'Hans Müller', vo_a: { datum: '2026-12-10', von: '08:00', bis: '', techniker: 'Hans Müller' } }], pruefung: [], einsatz: [] };
   const sw = id => M.meineDaten({ ...eing, daten: dw }).vorgaenge.find(x => x.id === id)?.stand;
   t(sw('uw') === 'offen' && sw('ul') === 'laufend', 'Stand Auftrag: nur gelöschte Einträge (weg) → offen', [sw('uw'), sw('ul')]); }
+// Auftragskette Stufe 1: fertig gemeldete Aufträge stehen nicht mehr unter „Meine Vorgänge“, dafür in „gemeldet“ (für das Büro: alle, nicht nur eigene); zurückgegeben → wieder Vorgang
+{ const G = { id: 'ug', nummer: 'A-G', titel: 'Gemeldet', techniker: 'Hans Müller', kunde: 'k1', vo_1: { datum: '2026-12-10', von: '08:00', bis: '10:00', techniker: 'Hans Müller' }, gemeldet: { zeit: '2026-12-18T15:00', von: 'Hans Müller', hinweis: 'Schild fehlt noch' } };
+  const F2 = { id: 'uf', nummer: 'A-F', titel: 'Fremd gemeldet', techniker: 'Jemand Anders', gemeldet: { zeit: '2026-12-17T09:00', von: 'Jemand Anders' } };
+  const dg = { ...daten, auftrag: [...daten.auftrag, G, F2, { ...G, id: 'uz', nummer: 'A-Z', zurueck: { zeit: '2026-12-19T08:00', von: 'Büro', hinweis: 'bitte Schild' } }] };
+  const rg = M.meineDaten({ ...eing, daten: dg });
+  t(!rg.vorgaenge.some(v => v.id === 'ug') && rg.vorgaenge.some(v => v.id === 'uz'), 'gemeldeter Auftrag ist kein Vorgang mehr; zurückgegebener wieder', rg.vorgaenge.map(v => v.id));
+  t(rg.gemeldet.map(x => x.id).join() === 'uf,ug' && rg.gemeldet[1].hinweis === 'Schild fehlt noch' && rg.gemeldet[1].von === 'Hans Müller' && rg.gemeldet[1].nummer === 'A-G', 'gemeldet: alle gemeldeten Aufträge, älteste Meldung zuerst, mit Hinweis', rg.gemeldet);
+  t(Array.isArray(r.gemeldet) && r.gemeldet.length === 0 && Array.isArray(leer.gemeldet), 'ohne Meldungen: leere Liste'); }
 console.log(`meinliste_test: ${ok} ok, ${nok} Fehler`); process.exit(nok ? 1 : 0);

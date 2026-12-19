@@ -121,7 +121,7 @@ with sync_playwright() as p:
     assert js(pg, "async id => { const S = await import('./js/speicher.js'); return S.hol(S.hol(id).auftrag).nummer; }", e3) == "2026-0815"
     # Abnahme verlangt Sachverständigen und Datum
     pg.locator('[data-a="esSign"][data-r="techniker"]').click(); sign(pg)
-    pg.locator('[data-a="esAbschluss"]').click(); toast(pg, "Sachverständiger")
+    pg.locator('[data-a="esAbschluss"]').click(); expect(pg.locator("#es-fehlt")).to_contain_text("Sachverständiger")      # gewollte Änderung 19.12.2026: Liste am Knopf statt Toast
     pg.fill("#es-svName", "Dr. Prüf, TÜV"); pg.locator("#es-svName").dispatch_event("change"); pg.fill("#es-svDatum", time.strftime("%Y-%m-%d")); pg.locator("#es-svDatum").dispatch_event("change")
     pg.select_option("#es-svErgebnis", "ohne Mängel"); pg.wait_for_timeout(200)
     pg.locator('[data-a="esAbschluss"]').click(); ok(pg); toast(pg, "Einsatz abgeschlossen")
@@ -149,7 +149,7 @@ with sync_playwright() as p:
     expect(pg.locator('[data-a="esWeg"]')).to_have_count(0)                                       # in Revision nicht löschbar
     expect(pg.locator(".sig img")).to_have_count(0)                                               # alte Unterschrift zählt nicht
     pg.fill("#es-arbeiten", "Melder und Sockel getauscht"); pg.locator("#es-arbeiten").dispatch_event("change")
-    pg.locator('[data-a="esAbschluss"]').click(); toast(pg, "neue Unterschrift des Technikers")
+    pg.locator('[data-a="esAbschluss"]').click(); expect(pg.locator("#es-fehlt")).to_contain_text("neue Unterschrift des Technikers")
     pg.locator('[data-a="revAlt"]').first.click(); expect(pg.locator("dialog.vorschau h2")).to_contain_text("R01"); expect(pg.frame_locator("dialog.vorschau iframe").locator("body")).to_contain_text("Melder getauscht"); pg.locator("dialog.vorschau button[value=zu]").click()
     pg.locator('[data-a="esSign"][data-r="techniker"]').click(); sign(pg)
     pg.locator('[data-a="esAbschluss"]').click(); ok(pg); toast(pg, "Einsatz abgeschlossen"); pg.wait_for_timeout(1800)

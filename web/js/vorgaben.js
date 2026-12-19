@@ -30,6 +30,7 @@ export function vorgabenAnsicht(c) {
       <label class="feld"><span>Firmenname</span><input id="vg-firma" maxlength="60" value="${esc(v.firma)}"><small class="mut">für Anlagenschilder mit QR-Code und den Fuß der Protokolle</small></label>
       <label class="feld"><span>Daten auf den Geräten</span><select id="vg-umfang"><option value="alles" ${v.umfang !== 'zugewiesen' ? 'selected' : ''}>Alle Anlagen</option><option value="zugewiesen" ${v.umfang === 'zugewiesen' ? 'selected' : ''}>Zugewiesene Anlagen und Anlagen mit Termin in der Vorschau</option></select><small class="mut">gilt für Techniker und Benutzer ohne eigene Einstellung unter Benutzer › Rechte</small></label>
       <label class="feld"><span>Termin-Vorschau (Tage)</span><input id="vg-vorschau" type="number" min="1" max="60" step="1" inputmode="numeric" value="${esc(v.vorschauTage)}"></label>
+      <label class="feld"><span>Nachweise üblicherweise</span><select id="vg-nachweis"><option value="programm" ${v.nachweis !== 'papier' ? 'selected' : ''}>im Programm (Unterschrift am Gerät)</option><option value="papier" ${v.nachweis === 'papier' ? 'selected' : ''}>auf Papier</option></select><small class="mut">„auf Papier“ belegt beim Abschließen eines Einsatzes den Haken „auf Papier unterschrieben“ vor</small></label>
       <label class="check breit"><input type="checkbox" id="vg-reg" ${v.registrierung ? 'checked' : ''}> Neue Kolleginnen und Kollegen dürfen sich auf der Anmeldeseite selbst registrieren (ein Administrator gibt den Zugang frei)</label></div>
     <h3>Lebensdauer der Melder</h3><p class="mut klein">Je Meldertyp, auf Wunsch je Hersteller (leer = alle Hersteller). Gilt, wenn bei der Meldegruppe keine Frist eingetragen ist.</p>
     <div id="vg-ml">${vgZeilen()}</div><p><button type="button" class="b mini" data-a="vgMlNeu">＋ Zeile</button></p>
@@ -60,7 +61,7 @@ A.vgSpeichern = () => {
     leb.push({ typ: typ.toUpperCase(), her: String(m.her || '').trim().slice(0, 40), j: n });
   }
   speichere('einstellung', 'vorgaben', { firma: $('#vg-firma').value.trim().slice(0, 60), akkuJahre: zahl('#vg-akku', 1, 20, 4), ohneKomp: zahl('#vg-ohne', 1, 40, 5), lebensdauer: leb,
-    uebergabe: $('#vg-ueb').value.split(/\r?\n/).map(x => x.trim()).filter(Boolean), umfang: $('#vg-umfang').value, vorschauTage: zahl('#vg-vorschau', 1, 60, 14), registrierung: $('#vg-reg').checked, pruefergebnisse: PERG.listeAus(VG.pe) });
+    uebergabe: $('#vg-ueb').value.split(/\r?\n/).map(x => x.trim()).filter(Boolean), umfang: $('#vg-umfang').value, vorschauTage: zahl('#vg-vorschau', 1, 60, 14), registrierung: $('#vg-reg').checked, nachweis: $('#vg-nachweis').value === 'papier' ? 'papier' : 'programm', pruefergebnisse: PERG.listeAus(VG.pe) });
   toast('Vorgaben gespeichert.'); VG = null; UI.neuZeichnen(); const z = $('#vg-m'); if (z) z.textContent = 'Gespeichert.';
 };
 

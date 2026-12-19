@@ -53,7 +53,8 @@ function kopfBlock(titel, a, p, extra = []) {
     <div class="grid">${[['Objekt', o?.name], ['Anschrift', F.anschrift(o)], ['Anlage', a?.bez], ['Anlagennummer', a?.anr], ['Zentrale', [a?.hersteller, a?.modell].filter(Boolean).join(' ')], ['Standort', a?.standort], ['Vertragsart', a?.vertrag], ...extra, ['Revision', p ? revText(p) : '']]
       .filter(x => x[1]).map(([t, v]) => `<div><b>${esc(t)}:</b> ${esc(v)}</div>`).join('')}</div>`;
 }
-const sigs = (U = {}, rollen) => `<div class="sigs">${rollen.map(([r, t]) => `<div>${U[r] ? `${sigHtml(U[r])}` : '<div class="leer"></div>'}<div class="linie">${esc(t)}${U[r] ? ': ' + esc(U[r].name) + ' · ' + esc(U[r].ts) : ''}</div></div>`).join('')}</div>`;
+/** papier = { rolle: Text } – Nachweis auf Papier: leere Zeile mit Vermerk (Vorgabe 18.12.2026) */
+const sigs = (U = {}, rollen, papier = {}) => `<div class="sigs">${rollen.map(([r, t]) => `<div>${U[r] ? `${sigHtml(U[r])}` : '<div class="leer"></div>'}<div class="linie">${esc(t)}${U[r] ? ': ' + esc(U[r].name) + ' · ' + esc(U[r].ts) : papier[r] ? ` – ${esc(papier[r])}` : ''}</div></div>`).join('')}</div>`;
 
 // ---------------------------------------------------------------- Wartung / Inspektion
 export function pruefungHtml(p) { const a = hol(p.anlage) || {}; return p.importiert ? altHtml(p, a) : pruefungTeile(p).html; }
@@ -206,7 +207,8 @@ export function einsatzHtml(e) {
   const bem = protokollText(notizenAusPruefung(e));   // 1.9.0: Bemerkungen der Phase
   if (bem) h += `<h2>Bemerkungen</h2><p>${esc(bem).replace(/\n/g, '<br>')}</p>`;
   if ((e.personen || []).length) h += `<h2>${e.art === 'unterweisung' ? 'Teilnehmer' : 'Unterwiesene Personen'}</h2>${e.personen.some(p => p.telefon || p.schluessel || p.entscheidung) ? `<table><tr><th>Name</th><th>Funktion</th><th>Telefon</th><th>schlüsselberechtigt</th><th>entscheidungsberechtigt</th></tr>${e.personen.map(p => `<tr><td>${esc(p.name)}</td><td>${esc(p.funktion || '')}</td><td>${esc(p.telefon || '')}</td><td>${p.schluessel ? 'ja' : '–'}</td><td>${p.entscheidung ? 'ja' : '–'}</td></tr>`).join('')}</table>` : ''}<div class="sigs" style="flex-wrap:wrap">${e.personen.map(p => `<div style="min-width:30%">${hatSig(p) ? `${sigHtml(p)}` : '<div class="leer"></div>'}<div class="linie">${esc(p.name)}${p.funktion ? ', ' + esc(p.funktion) : ''}</div></div>`).join('')}</div>`;
-  h += sigs(e.unterschriften, [['techniker', e.art === 'unterweisung' ? 'Unterweisender' : 'Techniker'], ['kunde', 'Betreiber / Kunde']]);
+  h += sigs(e.unterschriften, [['techniker', e.art === 'unterweisung' ? 'Unterweisender' : 'Techniker'], ['kunde', 'Betreiber / Kunde']],
+    { ...(e.us_papier_techniker ? { techniker: 'Unterschrift auf Papier' } : {}), ...(e.us_papier_kunde ? { kunde: 'Unterschrift auf Papier' } : e.us_spaeter_kunde ? { kunde: 'Unterschrift folgt' } : {}) });
   return seite(`${AR[e.art] || 'Einsatz'} ${de(e.datum)}`, h);
 }
 
