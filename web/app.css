@@ -1111,7 +1111,6 @@ ul.vo-kontakte>li>.vo-name{flex:1 1 12rem;min-width:0}ul.vo-kontakte>li>.vo-tel{
 #au-schritte .sc-zeile>.check{flex:1 1 auto;min-width:0;margin:0}#au-schritte .sc-knoepfe{display:flex;gap:4px;flex:none}
 #au-schritte .sc-weitere>summary{cursor:pointer;color:var(--mut);padding:4px 0}
 /* Auftragskette Stufe 1: Ablaufleiste – eine Zeile, wischbar, Stand je Schritt als Zeichen und Farbe */
-.nur-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .ablaufleiste{display:flex;gap:4px;width:0;min-width:100%;box-sizing:border-box;overflow-x:auto;scrollbar-width:thin;padding:2px 0 6px;margin:0 0 6px;border-bottom:1px solid var(--linie);-webkit-overflow-scrolling:touch}
 .ablaufleiste>a{position:relative;flex:none;display:inline-flex;align-items:center;gap:5px;min-height:2.4rem;padding:4px 11px;border:1px solid var(--linie);border-radius:999px;background:var(--flaeche);color:var(--text);text-decoration:none;white-space:nowrap;font-size:.92rem}
 .ablaufleiste>a.aktiv{border-color:var(--akzent);background:var(--akzent-h);font-weight:600}

@@ -6,6 +6,7 @@ const EINTRAG = ':scope > a, :scope > button';
 const stand = new WeakMap(), platz = new WeakMap();   // platz: Eintrag in „Mehr“ → Platzhalter (Kommentar) an seiner Stelle in der Zeile                     // Leiste → Kennung des letzten Einpassens (Breite, Einträge, aktiver Eintrag)
 /** Alle Einträge einer Leiste in ursprünglicher Reihenfolge (Zeile und „Mehr“) */
 export function eintraege(el) {
+  if (el.id === 'ph-abschnitte') return [...[...el.querySelectorAll(':scope > .ph-leiste > a')].sort((x, y) => (+x.dataset.lp || 0) - (+y.dataset.lp || 0)), ...el.querySelectorAll(':scope > details.mehr .mehr-liste > a')];   // Abschnitte einer Phase: Zeile, dann „Mehr“
   const d = el.querySelector(':scope > details.mehr.auto');
   const E = [...el.querySelectorAll(EINTRAG), ...(d ? d.querySelectorAll('.mehr-liste > a, .mehr-liste > button') : [])];
   return E.sort((x, y) => (+x.dataset.lp || 0) - (+y.dataset.lp || 0));

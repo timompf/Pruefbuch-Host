@@ -13,7 +13,7 @@ export function leisteHtml({ auftrag, kette = [], aktiv = '' } = {}) {
   const id = esc(auftrag.id), a = (k, href, innen, extra = '') => `<a href="#/auftrag/${id}${href ? '/' + esc(href) : ''}" data-reiter="${esc(k)}" class="${k === aktiv ? 'aktiv' : ''}"${k === aktiv ? ' aria-current="page"' : ''}${extra}>${innen}</a>`;
   return `<nav class="ablaufleiste" id="au-ablauf" aria-label="Ablauf des Auftrags">${a('uebersicht', '', '<span class="al-name">Auftrag</span>')}${kette.map(s => {
     const st = STANDTEXT[s.stand] || s.stand;
-    return a(schrittReiter(s), schrittZiel(auftrag.id, s), `<span class="al-z" aria-hidden="true">${esc(K.STAND_ZEICHEN[s.stand] || '○')}</span><span class="al-name">${esc(s.name)}</span><span class="nur-sr">, ${esc(st)}</span>`, ` data-stand="${esc(s.stand)}" data-art="${esc(s.art)}" title="${esc(s.name)} – ${esc(st)}"`);
+    return a(schrittReiter(s), schrittZiel(auftrag.id, s), `<span class="al-z" aria-hidden="true">${esc(K.STAND_ZEICHEN[s.stand] || '○')}</span><span class="al-name">${esc(s.name)}</span>`, ` data-stand="${esc(s.stand)}" data-art="${esc(s.art)}" title="${esc(s.name)} – ${esc(st)}" aria-label="${esc(s.name)}, ${esc(st)}"`);
   }).join('')}</nav>`;
 }
 let MERK = { id: '', aktiv: '', links: 0 };

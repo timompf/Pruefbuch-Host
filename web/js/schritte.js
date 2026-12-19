@@ -27,9 +27,9 @@ const listen = (auftrag, art) => { const z = zeilenFuer(auftrag, art);
     <details class="sc-weitere"><summary>Weitere Schritte ergänzen</summary><ul class="schlicht sc-liste" id="sc-weitere">${z.weitere.map(zeile).join('')}</ul></details>`; };
 /** Abschnitt „Auftragsart und Schritte“ im Auftragsdialog */
 export function schritteHtml(auftrag, art) {
-  const a = art || auftrag?.art || '', ohne = !K.schritteVon(auftrag).length;
+  const a = art || auftrag?.art || (auftrag?.id ? '' : 'sonstiges'), ohne = !K.schritteVon(auftrag).length;      // neuer Auftrag: „Sonstiges“ vorbelegt (ein Schritt „Arbeiten“ – wie bisher)
   return `<fieldset class="feld breit" id="au-schritte" ${ohne ? 'data-ohne="1"' : ''}><legend>Auftragsart und Schritte</legend>
-    <label class="feld"><span>Auftragsart</span><select id="f-auart" data-c="scArt">${auftrag?.id && !auftrag.art ? '<option value="">– keine (bisheriger Auftrag) –</option>' : ''}${!auftrag?.id && !a ? '<option value="">– bitte wählen –</option>' : ''}
+    <label class="feld"><span>Auftragsart</span><select id="f-auart" data-c="scArt">${auftrag?.id && !auftrag.art ? '<option value="">– keine (bisheriger Auftrag) –</option>' : ''}
       ${Object.entries(K.AUFTRAGSARTEN).map(([k, n]) => `<option value="${k}" ${k === a ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
     <p class="mut klein">Die Auftragsart schlägt die Schritte vor. Haken entfernen streicht einen Schritt, die Pfeile ändern die Reihenfolge. „Abschluss“ steht immer am Ende.</p>
     <div id="sc-listen">${listen(auftrag, a)}</div></fieldset>`;
@@ -50,7 +50,6 @@ document.addEventListener('change', async e => {
 export function schritteLesen(d, auftrag) {
   const art = $('#f-auart', d)?.value || '', felder = {}, neu = []; let pos = 0;
   if (!$('#sc-liste', d)) return { art: auftrag?.art || '', felder, neu };
-  if (!art && !auftrag?.id) throw new Error('Bitte eine Auftragsart wählen.');
   for (const li of $$('#sc-liste .sc-zeile, #sc-weitere .sc-zeile', d)) {
     const an = li.querySelector('[data-schritt]').checked, sid = li.dataset.sid, a = li.dataset.art, alt = sid ? auftrag?.['sch_' + sid] : null;
     if (!an) { if (alt) felder['sch_' + sid] = { ...alt, weg: true }; continue; }
