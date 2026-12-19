@@ -183,6 +183,17 @@ t(F.mangelSichtbar({ status: 'offen' }) && F.mangelSichtbar({ status: 'behoben' 
   const T = { rolle: 'Techniker', name: 'Tom' }, P = { rolle: 'Projektleiter', name: 'Paula' }, A = { rolle: 'Administrator', name: 'Ada' };
   t(F.darfDok('dok_bearbeiten', null, T) && !F.darfDok('dok_siegel', { ersteller: 'Ada' }, T) && F.darfDok('dok_siegel', { ersteller: 'Tom' }, T) && F.darfDok('dok_siegel', null, P) && F.darfDok('dok_loeschen', null, A), 'Vorgaben nach Rolle, Ersteller darf Siegel aufheben');
   t(F.darfDok('dok_siegel', null, { ...T, rechte: { dok: ['dok_siegel'] } }) && !F.darfDok('dok_bearbeiten', null, { ...T, rechte: { dok: ['dok_siegel'] } }), 'Einzelrechte gelten genau'); }
+// Auftrag als Kette, Stufe 1 (Entwurf 18.12.2026): „Aufträge anlegen und ändern“ gilt ohne eingetragene Liste erst ab Projektleiter
+{ const alt = F.S.benutzer;
+  F.S.benutzer = { rolle: 'Techniker' };
+  t(F.darfTaetig('auftraege') === false && F.darfTaetig('wartung') === true && F.darfTaetig('instandsetzung') === true, 'Techniker ohne Liste: Aufträge nein, andere Tätigkeiten ja');
+  F.S.benutzer = { rolle: 'Techniker', rechte: { taetig: ['auftraege', 'wartung'] } };
+  t(F.darfTaetig('auftraege') === true && F.darfTaetig('inbetriebnahme') === false, 'Techniker mit Liste: wie eingetragen');
+  F.S.benutzer = { rolle: 'Projektleiter' };
+  t(F.darfTaetig('auftraege') === true, 'Projektleiter ohne Liste: Aufträge ja');
+  F.S.benutzer = { rolle: 'Projektleiter', rechte: { taetig: ['wartung'] } };
+  t(F.darfTaetig('auftraege') === false, 'Projektleiter mit eigener Liste ohne Aufträge: nein');
+  F.S.benutzer = alt; }
 console.log(`Fachlogik: ${ok} bestanden, ${nok} fehlgeschlagen`);
 fs.unlinkSync(MOD);
 process.exit(nok ? 1 : 0);

@@ -28,19 +28,21 @@ try:
         if TEIL in ("alle", "reiter"):
             pg.goto(U.host + "/#/auftrag/au9"); pg.wait_for_selector("#au-reiter")
             pg.wait_for_selector("#au-inhalt #au-anlagen")
-            r = pg.locator("#au-reiter a").all_inner_texts()
-            L.pruefe(r == ["Übersicht", "Bericht", "Zeiten", "Material", "Aufgaben", "Störungseinsatz", "Errichtung (alt)", "Errichtung (alt) 2", "Inbetriebnahme", "Unterweisung", "Dokumente", "Pläne", "Termine"],   # 16.12.2026 (1.0b)
-                     "Reiter in Reihenfolge, Phasen nach Datum mit laufender Nummer", r)
-            L.pruefe(pg.locator("#au-reiter a.aktiv").inner_text() == "Übersicht" and pg.locator("#au-inhalt #au-anlagen").count() == 1, "Übersicht ist Startreiter")
+            # Auftragskette Stufe 1 (19.12.2026, gewollte Änderung): Ablaufleiste (Auftrag · Schritte in fachlicher Reihenfolge · Abschluss) statt der Reiterliste;
+            # Bericht, Zeiten, Material, Aufgaben stehen unter „Arbeiten“, Pläne und Termine unter „Auftrag“
+            r = pg.locator("#au-ablauf a .al-name").all_inner_texts()
+            L.pruefe(r == ["Auftrag", "Arbeiten", "Störungseinsatz", "Errichtung (alt)", "Errichtung (alt) 2", "Inbetriebnahme", "Dokumentation", "Unterweisung", "Abschluss"],
+                     "Ablaufleiste in fachlicher Reihenfolge, gleiche Phasen mit laufender Nummer", r)
+            L.pruefe(pg.locator("#au-reiter a").all_inner_texts() == ["Übersicht", "Pläne", "Termine"] and pg.locator("#au-reiter a.aktiv").inner_text() == "Übersicht" and pg.locator("#au-inhalt #au-anlagen").count() == 1, "Übersicht ist Startreiter", pg.locator("#au-reiter a").all_inner_texts())
             pg.click('#au-reiter a[data-reiter="termine"]'); pg.wait_for_selector("#au-termine")
             L.pruefe("Errichtung (alt) 2" in pg.inner_text("#au-termine"), "Termine mit Phase", pg.inner_text("#au-termine"))
-            pg.click('#au-reiter a[data-reiter="phase-e92"]'); warte(pg, "(document.querySelector('.phasenkopf h2') || {}).innerText?.startsWith('Errichtung (alt) 2')")
+            pg.click('#au-ablauf a[data-reiter="phase-e92"]'); warte(pg, "(document.querySelector('.phasenkopf h2') || {}).innerText?.startsWith('Errichtung (alt) 2')")
             a = pg.locator("#ph-abschnitte a").evaluate_all("l => l.map(x => x.textContent.trim())")
-            L.pruefe(a == ["Überblick", "Bericht", "Dokumente", "Notizen", "Bemerkungen", "Mängel"], "Abschnitte der Montage (alt): Zeiten, Material, Aufgaben am Auftrag", a)
+            L.pruefe(a == ["Angaben", "Bericht", "Dokumente", "Notizen", "Bemerkungen", "Mängel"], "Abschnitte der Montage (alt): Zeiten, Material, Aufgaben am Auftrag", a)
             L.pruefe("Melder" in pg.inner_text(".phasenkopf") and "A-9" not in pg.inner_text(".phasenkopf"), "Phasenkopf ohne Auftragsdaten", pg.inner_text(".phasenkopf"))
             pg.click('#ph-abschnitte a[data-abschnitt="bericht"]'); pg.wait_for_selector("#ph-inhalt #esf")
             L.pruefe(pg.locator("#ph-abschnitte a.aktiv").inner_text() == "Bericht" and pg.locator("#ph-inhalt .pfad").is_hidden(), "Bericht = bisheriges Einsatzformular, ohne eigenen Pfad")
-            pg.click('#au-reiter a[data-reiter="phase-e93"]'); warte(pg, "(document.querySelector('.phasenkopf h2') || {}).innerText?.startsWith('Unterweisung')")
+            pg.click('#au-ablauf a[data-reiter="phase-e93"]'); warte(pg, "(document.querySelector('.phasenkopf h2') || {}).innerText?.startsWith('Unterweisung')")
             a = pg.locator("#ph-abschnitte a").evaluate_all("l => l.map(x => x.textContent.trim())")
             L.pruefe("Checkliste" in a and "Mängel" not in a, "Unterweisung: Checkliste, keine Mängel", a)
         if TEIL in ("alle", "uebersicht"):
@@ -54,18 +56,18 @@ try:
             ph = pg.inner_text("#au-phasen")
             L.pruefe("Unterweisung" in ph and "15.01.2099" in ph and "Errichtung (alt) 2" in ph, "Phasenliste mit nächstem Termin", ph)
             L.pruefe("15.01.2099" in pg.inner_text("#au-naechste") and pg.locator("#au-anlagen").count() == 1, "nächste Termine, Anlagenkarte bleibt", pg.inner_text("#au-naechste"))
-            pg.click('#au-reiter a[data-reiter="zeiten"]'); pg.wait_for_selector("#au-inhalt #au-stunden")
+            pg.click('#au-ablauf a[data-reiter="arbeiten"]'); pg.click('#au-reiter a[data-reiter="zeiten"]'); pg.wait_for_selector("#au-inhalt #au-stunden")
             L.pruefe("3,5" in pg.inner_text("#au-stunden"), "Auftrag › Zeiten: Stunden über alle Phasen", pg.inner_text("#au-stunden"))
             pg.click('#au-reiter a[data-reiter="material"]'); pg.wait_for_selector("#au-inhalt #au-material"); L.gut("Auftrag › Material")
             pg.goto(U.host + "/#/auftrag/au9/uebersicht"); pg.wait_for_selector("#au-phasen")
+            # Auftragskette Stufe 1 (gewollte Änderung): „＋ Schritt“ ist ein Dialog; der Einsatz entsteht im Stand „geplant“, die Seite bleibt
+            vorher = {x["id"] for x in liste(pg, "einsatz")}
             pg.click('#au-phasen [data-a="auVorgang"]'); pg.wait_for_selector("dialog[open] #vg-art")
-            pg.select_option("dialog[open] #vg-art", "stoerung"); ok(pg)
-            pg.wait_for_selector("dialog[open]"); ok(pg)
-            warte(pg, "location.hash.includes('/phase-') && location.hash.endsWith('/bericht')")
-            vid = pg.evaluate("location.hash.split('phase-')[1].split('/')[0]")
-            e = hol(pg, vid)
-            L.pruefe(e and e.get("auftrag") == "au9" and e.get("art") == "stoerung", "＋ Phase: Störungseinsatz am Auftrag, Sprung in den neuen Reiter", e)
-            L.pruefe("Störungseinsatz" in pg.inner_text("#au-reiter"), "neuer Reiter erscheint", pg.inner_text("#au-reiter"))
+            pg.select_option("dialog[open] #vg-art", "sv"); ok(pg)
+            warte(pg, "!document.querySelector('dialog[open]')"); pg.wait_for_timeout(400)
+            neu = [x for x in liste(pg, "einsatz") if x["id"] not in vorher]
+            L.pruefe(len(neu) == 1 and neu[0].get("auftrag") == "au9" and neu[0].get("art") == "sv" and neu[0].get("status") == "offen", "＋ Schritt: Einsatz am Auftrag im Stand „geplant“", neu)
+            L.pruefe("Begleitung Sachverständigenprüfung" in pg.inner_text("#au-ablauf"), "neuer Schritt erscheint in der Ablaufleiste", pg.inner_text("#au-ablauf"))
         if TEIL in ("alle", "abschnitte"):
             B = U.host + "/#/auftrag/au9/phase-e91"
             pg.goto(B + "/ueberblick"); pg.wait_for_selector("#ph-kennzahlen")
@@ -119,7 +121,7 @@ try:
             L.pruefe("überfällig" in z.inner_text() and "Rauchmelder: 4" in z.inner_text() and "05.12.2026" in z.inner_text(), "Liste: überfällig, Material, Termin", z.inner_text())
             pg.goto(U.host + "/#/auftrag/au9/phase-e92/ueberblick"); pg.wait_for_selector("#ph-naechstes")
             L.pruefe("Melder MG 3" in pg.inner_text("#ph-naechstes") and pg.locator('#ph-kennzahlen [data-k="ueberfaellig"] b').inner_text() == "1", "Überblick: offene und überfällige Aufgabe", pg.inner_text("#ph-kennzahlen"))
-            pg.click('#au-reiter a[data-reiter="aufgaben"]'); pg.wait_for_selector("#au-inhalt #ag-liste")
+            pg.goto(U.host + "/#/auftrag/au9/aufgaben"); pg.wait_for_selector("#au-inhalt #ag-liste")
             L.pruefe("Errichtung (alt) · Melder" in pg.inner_text("#au-inhalt #ag-liste"), "Auftrag › Aufgaben: Aufgabe mit Phase", pg.inner_text("#au-inhalt #ag-liste"))
             pg.goto(U.host + "/#/auftrag/au9/phase-e92/aufgaben"); pg.wait_for_selector("#ag-liste")
             pg.check('#ag-liste input[data-c="agErledigt"]'); warte(pg, "true"); pg.wait_for_timeout(300)
@@ -156,9 +158,9 @@ try:
             pg.goto(U.host + "/#/einsatz/e95"); pg.wait_for_selector("#esf")
             L.pruefe(pg.evaluate("location.hash").startswith("#/auftrag/-/phase-e95"),   # 16.12.2026 (1.0b): Rahmen „Vorgang ohne Auftrag“
                      "Einsatz, dessen Auftrag hier fehlt (beschränkte Sicht): bisherige Seite statt „Auftrag nicht gefunden“", pg.evaluate("location.hash"))
-            pg.set_viewport_size({"width": 390, "height": 800}); pg.goto(U.host + "/#/auftrag/au9"); pg.wait_for_selector("#au-reiter details.mehr summary")
-            bb = pg.locator("#au-reiter").bounding_box(); ib = pg.locator("#au-inhalt").bounding_box()
-            L.pruefe(bb["y"] < ib["y"] and bb["height"] < 60, "Handy: Reiter oben, eine Zeile mit „Mehr“", [bb, ib])
+            pg.set_viewport_size({"width": 390, "height": 800}); pg.goto(U.host + "/#/auftrag/au9"); pg.wait_for_selector("#au-ablauf")
+            bb = pg.locator("#au-ablauf").bounding_box(); ib = pg.locator("#au-inhalt").bounding_box()
+            L.pruefe(bb["y"] < ib["y"] and bb["height"] < 60 and pg.locator("#au-ablauf details.mehr").count() == 0, "Handy: Ablaufleiste oben, eine Zeile, ohne „Mehr“ (gewollte Änderung 19.12.2026)", [bb, ib])
         L.pruefe(not pg.fehler, "keine Skriptfehler", pg.fehler)
         b.close()
 finally:

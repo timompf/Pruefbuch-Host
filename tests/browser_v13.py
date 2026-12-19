@@ -164,8 +164,8 @@ with sync_playwright() as p:
     pg2.goto(URL + "/#/einstellungen/abgleich"); pg2.click("text=Jetzt abgleichen"); time.sleep(2); pg2.goto(URL + "/#/")
     expect(pg2.locator("a", has_text="BMA Haus A")).to_be_visible()
     expect(pg2.locator("a", has_text="RWA")).to_have_count(0)
-    pg2.goto(URL + "/#/auftraege"); pg2.click("text=＋ Auftrag")
-    expect(pg2.locator("text=nicht freigegeben").first).to_be_visible()
+    pg2.goto(URL + "/#/auftraege"); pg2.wait_for_selector("#au-suche")
+    expect(pg2.locator("text=＋ Auftrag")).to_have_count(0)      # Auftragskette Stufe 1 (19.12.2026, gewollte Änderung): ohne die Tätigkeit „Aufträge“ gibt es den Knopf nicht mehr (bisher: Meldung „nicht freigegeben“)
 
     # --- Service-Assistant-Datenbank
     pg.goto(URL + "/#/einstellungen/uebernahme")

@@ -21,7 +21,7 @@ const tastatur = () => { const a = document.activeElement; return !!a && a.match
 /** Leiste neu bestimmen und beschriften */
 export function tastenNeu() {
   const h = document.getElementById('haupt'), w = bauen();
-  leiste = h && h.querySelector('.reiterleiste, .unterreiter, .seitenmenue:not(.wikinav)');
+  leiste = h && h.querySelector('.ablaufleiste, .reiterleiste, .unterreiter, .seitenmenue:not(.wikinav)');
   const z = leiste && nachbar(leiste, -1), v = leiste && nachbar(leiste, 1);
   const an = !!(ZEIGEN.matches && leiste && (z || v) && !document.querySelector('dialog[open]') && !tastatur() && document.getElementById('menue-feld')?.hidden !== false);
   if (w.hidden !== !an) w.hidden = !an; document.body.classList.toggle('mit-wechsel', an);

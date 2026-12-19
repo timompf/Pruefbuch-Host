@@ -50,16 +50,8 @@ A.auAnlageWeg = async el => {
   if (!await frage('Anlage entfernen', 'Diese Anlage aus dem Auftrag entfernen?', 'Entfernen')) return;
   const AN = F.auftragAnlagen(au).filter(x => x !== aid); speichere('auftrag', AUID, { anlagen: AN, anlage: AN[0] }); UI.neuZeichnen();
 };
-/** „＋ Vorgang“: Anlage des Auftrags und Art wählen; der Vorgang entsteht an der Anlage und ist sofort verknüpft */
-A.auVorgang = async () => {
-  const au = hol(AUID), AN = F.auftragAnlagen(au).filter(hol);
-  const ARTEN = [['ibn', 'Inbetriebnahme'], ['meldertausch', 'Meldertausch'], ['unterweisung', 'Unterweisung'], ['abnahme', 'Abnahme (Sachverständiger)'], ['uebergabe', 'Übergabe an den Betreiber'], ['instandsetzung', 'Instandsetzung'], ['stoerung', 'Störungseinsatz']];
-  const x = await dialog('Phase anlegen', `<p class="mut">Eine Phase ist ein Vorgang an einer Anlage des Auftrags ${esc(au.nummer || '')} – z. B. Montage, Inbetriebnahme oder Unterweisung.</p><div class="raster">${felder([['anlage', 'Anlage', 'wahl', { werte: AN.map(a => [a, F.anlageTitel(hol(a))]), pflicht: true, std: AN.length === 1 ? AN[0] : '' }], ['art', 'Art', 'wahl', { werte: ARTEN, pflicht: true }]], {}, 'vg-')}</div>`, { okText: 'Weiter', beiOk: d => { pflicht(d); return lesen(d); } });
-  if (!x) return;
-  if (x.art === 'ibn') return (await import('./ibn.js')).ibnStarten(x.anlage, { auftrag: AUID });
-  if (x.art === 'meldertausch') return (await import('./ibn.js')).meldertauschStarten(x.anlage, { auftrag: AUID });
-  return (await import('./einsatz.js')).einsatzNeu(x.anlage, { art: x.art, auftrag: AUID, titel: au.titel || '', techniker: au.techniker });
-};
+/** „＋ Schritt“ (Stufe 1 der Auftragskette): ein Dialog – Anlage und Schritt; legt das Büro an. Einsätze entstehen im Stand „geplant“, Prüfungen erst beim Starten */
+A.auVorgang = async el => (await import('./schritte.js')).schrittDialog(el?.dataset.au || AUID);
 
 // ---------------------------------------------------------------- Stunden, Material, Lieferscheine, Aufmaß, Nachweis (Spec 2)
 let VORG = '';   // 1.9.0: Abschnitte Zeiten/Material eines Phasenreiters zeigen und buchen nur diese Phase

@@ -23,7 +23,8 @@ U = Umgebung()
 try:
     U.start_host(); U.einrichten(("tom", "bob"))
     # tom sieht nur a1, bob alles
-    req(U.host, "/api/benutzer/" + U.id["tom"], {"rechte": {"anlagen": ["a1"]}}, U.A, "PUT")
+    # Kette Stufe 1 (18.12.2026): „Aufträge anlegen und ändern“ gilt für Techniker nur noch, wenn es ausdrücklich eingetragen ist
+    req(U.host, "/api/benutzer/" + U.id["tom"], {"rechte": {"anlagen": ["a1"], "taetig": ["auftraege", "wartung", "inspektion", "inbetriebnahme", "instandsetzung", "errichtung", "abnahme", "uebergabe", "revision", "maengel", "mail"]}}, U.A, "PUT")
     U.tok["tom"] = req(U.host, "/api/anmelden", {"login": "tom", "passwort": PW["tom"]})[1]["token"]
     # ---------------- B1: Auftrag mit mehreren Anlagen
     U.sync(U.host, U.A, {"id": "au1", "art": "auftrag", "basis": 0, "felder": {"anlage": "a1", "anlagen": ["a1", "a2"], "nummer": "A-1", "titel": "Erweiterung", "datum": "2026-12-08"}},

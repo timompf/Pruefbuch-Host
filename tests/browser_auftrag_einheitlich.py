@@ -18,9 +18,10 @@ try:
         pg.goto(U.host + "/#/ibn/%s" % pid); warte(pg, "location.hash.startsWith('#/auftrag/%s/phase-%s')" % (au, pid))
         L.gut("#/ibn/<id> landet in #/auftrag/<au>/phase-<id>")
         # ---------- Reiterleiste des Auftrags, Phase ohne Zeiten/Material/Aufgaben
-        pg.wait_for_selector("#au-reiter"); ruhe(pg)
-        R = pg.locator("#au-reiter a[data-reiter]").evaluate_all("l => l.map(a => a.dataset.reiter)")
-        L.pruefe(R[:5] == ["uebersicht", "bericht", "zeiten", "material", "aufgaben"] and "phase-" + pid in R and "gesamt" not in R, "Reiter: Übersicht · Bericht · Zeiten · Material · Aufgaben · Phasen …", R)
+        # Auftragskette Stufe 1 (19.12.2026, gewollte Änderung): interner Auftrag mit einem Vorgang zeigt den Vorgang als Seite – ohne Leiste, mit Verweisen auf Zeiten, Material, Aufgaben
+        pg.wait_for_selector("#au-internzeile"); ruhe(pg)
+        R = pg.locator("#au-internzeile a").evaluate_all("l => l.map(a => a.getAttribute('href').split('/').pop())")
+        L.pruefe(R == ["uebersicht", "zeiten", "material", "aufgaben"] and pg.locator("#au-ablauf").count() == 0, "interner Auftrag mit einem Vorgang: keine Leiste; Auftragsdaten · Zeiten · Material · Aufgaben erreichbar", R)
         A = pg.locator("#ph-abschnitte a[data-abschnitt]").evaluate_all("l => l.map(a => a.dataset.abschnitt)")
         L.pruefe(not any(x in A for x in ("zeiten", "material", "aufgaben")), "Phasenreiter ohne Zeiten, Material, Aufgaben", A)
         pg.evaluate("h => { location.hash = h; }", "#/auftrag/%s/phase-%s/zeiten" % (au, pid)); warte(pg, "location.hash === '#/auftrag/%s/zeiten/%s'" % (au, pid))
