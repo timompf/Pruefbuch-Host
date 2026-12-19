@@ -5,6 +5,8 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+## Version 1.17.0 – Auftrag als Kette von Schritten, Übersichten, Design „Service Assistant“ (19.12.2026)
+
 ### Auftrag als Kette von Schritten, Stufe 1 (Entwurf und Plan vom 18.12.2026 – im Git-Verlauf –, Branch `feature/auftrag-kette`)
 - **Das Büro legt die Schritte fest:** „Auftrag anlegen“ fragt die Auftragsart (Störung / Instandsetzung, Meldertausch, Erweiterung / Änderung, Neuanlage, Sonstiges) und schlägt die Schritte vor – Haken entfernen streicht, Pfeile ordnen um. Einsätze (Abnahme, Übergabe, Unterweisung …) entstehen gleich im Stand „geplant“; Inbetriebnahme und Meldertausch beginnen erst, wenn der Techniker sie startet. „＋ Schritt“ ergänzt später einen Schritt in einem Dialog (`web/js/schritte.js`, `web/js/kette.js`, `web/js/anlage.js`, `web/js/auftragsbuch.js`, `web/js/einsatz.js`).
 - **Aufträge anlegen und ändern ab Projektleiter:** Ohne eigene Rechteliste dürfen Techniker Aufträge nicht mehr anlegen, ändern oder Schritte anlegen. Sie dürfen weiter starten, pausieren, Berichte, Zeiten und Notizen schreiben und fertig melden. Wer als Techniker Aufträge anlegen soll, bekommt die Tätigkeit „Aufträge anlegen und ändern“ in Einstellungen › Benutzer. Der Notdienst (Störung ohne Auftrag → interner Auftrag) bleibt (`server.py`, `web/js/fach.js`).
