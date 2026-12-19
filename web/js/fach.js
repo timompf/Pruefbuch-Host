@@ -119,7 +119,8 @@ export function darfTaetig(t, anlage = null) {
     const h = klein(anlage.hersteller).trim(), m = klein(anlage.modell).trim(), K = Object.fromEntries(Object.entries(rc.taetigHer).map(([k, v]) => [klein(k).trim(), v]));
     if (h && m && Array.isArray(K[h + '|' + m])) tl = K[h + '|' + m]; else if (h && Array.isArray(K[h])) tl = K[h];
   }
-  if (!Array.isArray(tl) || tl.includes(t)) return true;
+  if (!Array.isArray(tl)) return t !== 'auftraege' || stufe() >= 2;      // nichts eingetragen: alles erlaubt – „Aufträge anlegen und ändern“ erst ab Projektleiter (Kette Stufe 1)
+  if (tl.includes(t)) return true;
   if (rc.taetigV) return false;
   if (Object.values(EINSATZ_TAET).includes(t)) return tl.includes('einsaetze');      // Rechte aus Version 1.3
   if (t === 'revision') return tl.includes('wartung') || tl.includes('einsaetze');
