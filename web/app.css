@@ -1124,3 +1124,8 @@ h1 .au-ablaufstand{font-size:.8rem;vertical-align:middle;font-weight:600}
 #ph-kunde{min-height:44px;padding:6px 14px}
 .phasenkopf #ph-kennzahlen{margin:4px 0 0}
 #ph-kundenuebersicht p{margin:.3rem 0}
+/* Auftragsblatt: Arbeitsauftrag und Sammlung */
+#au-blatt h2{margin-top:0}#au-blatt dl.daten{margin-bottom:.4rem}#au-blatt .vo-kontakte{margin:0}#au-blatt .vo-kontakte>li{border:0;padding:1px 0}
+#au-sammlung{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:flex-start;border-top:1px solid var(--linie);padding-top:6px}
+#au-sammlung details{min-width:0}#au-sammlung details[open]{flex:1 1 100%}#au-sammlung summary{cursor:pointer;min-height:2.4rem;display:inline-flex;align-items:center;gap:5px;padding:2px 4px}
+#au-sammlung li{padding:4px 0;border-top:1px solid var(--linie);overflow-wrap:anywhere}

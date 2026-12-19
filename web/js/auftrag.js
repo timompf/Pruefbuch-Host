@@ -20,6 +20,7 @@ import * as IB from './ibn.js';
 import * as K from './kette.js';
 import * as AL from './ablaufleiste.js';
 import * as KD from './kunde.js';
+import { blattZeichnen } from './auftragsblatt.js';
 import * as PR from './pruefung.js';
 import { voKnopf, zeitenFuer } from './vorortui.js';
 
@@ -229,7 +230,7 @@ function uebersicht(c, au, P, AB) {
   const AU = liste('aufgabe', x => x.auftrag === au.id && !x.erledigt), ANI = F.auftragAnlagen(au), mitAnlage = ANI.length > 1 || P.some(p => p.anlage && !ANI.includes(p.anlage));
   const OHNE = ketteVon(au, P).filter(s => s.stand === 'fehlt' || (PRUEF_SCHRITTE.includes(s.art) && !s.vorgang));      // geplante Schritte, deren Vorgang erst beim Beginnen entsteht
   const kontakte = (Array.isArray(au.kontakte) ? au.kontakte : []).map(x => `<li>${esc(x.name)}${kontaktFunktion(x) ? ` <small class="mut">(${esc(kontaktFunktion(x))})</small>` : ''}${KT.kontaktDaten(x).map(d => ` · <a href="${/mail/i.test(d.art) ? 'mailto:' : 'tel:'}${esc(String(d.wert).replace(/\s/g, ''))}">${esc(d.wert)}</a>`).join('')}</li>`).join('');
-  c.innerHTML = `<div class="titelzeile"><h2>Übersicht</h2>${ed ? `<button class="b" data-a="auftragBearb" data-id="${esc(au.id)}">Bearbeiten</button>` : ''}</div>
+  c.innerHTML = `<div id="au-blattplatz"></div><div class="titelzeile"><h2>Übersicht</h2>${ed ? `<button class="b" data-a="auftragBearb" data-id="${esc(au.id)}">Bearbeiten</button>` : ''}</div>
     <dl class="daten" id="au-daten"><dt>Kunde</dt><dd>${k ? `<a href="#/kunde/${esc(k.id)}">${esc(k.name)}</a>${k.nr ? ` <small class="mut">Nr. ${esc(k.nr)}</small>` : ''}<br><small>${esc([k.strasse, [k.plz, k.ort].filter(Boolean).join(' ')].filter(Boolean).join(', '))}</small>` : '–'}</dd>
       <dt>Objekt</dt><dd>${OB.length ? OB.map(o => `<a href="#/objekt/${esc(o.id)}">${esc(o.name)}</a>`).join(', ') : '–'}</dd>
       <dt>Anlagen</dt><dd>${AN.length ? AN.map(a => `<a href="#/anlage/${esc(a.id)}">${esc(F.anlageTitel(a))}</a>`).join('<br>') : '–'}</dd>
@@ -244,6 +245,7 @@ function uebersicht(c, au, P, AB) {
         return `<tr data-anlage="${esc(an?.id || '')}" data-schritt="${esc(s.id)}"><td><a href="#/auftrag/${esc(au.id)}/schritt-${esc(s.id)}">${esc(s.name)}</a></td><td class="leerwert">–</td>${mitAnlage ? `<td>${an ? esc(F.anlageTitel(an, true)) : '–'}</td>` : ''}<td><span class="marke grau">${s.stand === 'fehlt' ? 'nicht verfügbar' : 'geplant'}</span></td><td class="leerwert">–</td><td class="leerwert">–</td></tr>`; }).join('')}</tbody></table>` : '<p class="leer">Noch keine Phase. Eine Phase ist ein Vorgang an einer Anlage des Auftrags – z. B. Montage, Inbetriebnahme oder Unterweisung.</p>'}</div>
     <div class="karte" id="au-naechste"><h3>Nächste Termine</h3>${T.length ? `<ul class="schlicht">${T.slice(0, 5).map(t => `<li>${de(t.datum)}${t.zeit ? ' ' + esc(t.zeit) : ''} · ${esc(t.art || '')}</li>`).join('')}</ul>` : '<p class="leer">Keine anstehenden Termine.</p>'}</div>`;
   AB.auftragKarten(c, au.id);
+  if (!au.intern) blattZeichnen($('#au-blattplatz', c), au, ketteVon(au, P));      // Auftragsblatt: Arbeitsauftrag und Sammlung (interne Aufträge haben keinen Arbeitsauftrag)
 }
 
 /** Reiter Pläne (B8): Pläne der Objekte und Anlagen des Auftrags; Hochladen ordnet dem Objekt zu */

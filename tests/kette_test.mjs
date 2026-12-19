@@ -64,4 +64,13 @@ t(K.kette({}).length === 2 && K.ablaufstand({}) === 'geplant' && K.schritteVon(n
   const L1 = K.kette({ auftrag: au, phasen: [P1] }), L2 = K.kette({ auftrag: au, phasen: [P1, P2] });
   t(L1.find(x => x.id === 'a').vorgang === '' && L1.find(x => x.id === 'a').stand === 'geplant' && L1.some(x => x.vorgang === 'p1'), 'Schritt mit Anlage bleibt geplant, fremde Phase steht daneben', L1);
   t(L2.find(x => x.id === 'a').vorgang === 'p2' && K.schritteVon(au)[0].anlage === 'a2', 'Schritt mit Anlage nimmt die Prüfung seiner Anlage', L2); }
+// Sammlung (Auftragsblatt): Mängel, Notizen und Fotos des ganzen Auftrags, jeder Eintrag mit dem Namen seines Schritts; ohne Phase → „Arbeiten“
+{ const KE = [{ id: 'arbeiten', art: 'arbeiten', name: 'Arbeiten', vorgang: '' }, { id: 's1', art: 'instandsetzung', name: 'Instandsetzung', vorgang: 'e1' }, { id: 's2', art: 'ibn', name: 'Inbetriebnahme', vorgang: 'p1' }];
+  const X = K.sammlung({ kette: KE, maengel: [{ id: 'm1', text: 'Melder defekt', offen: true, vorgang: 'p1' }, { id: 'm2', text: 'Sockel lose', offen: false, vorgang: 'e1' }],
+    notizen: [{ id: 'n1', text: 'Hubsteiger bestellen', art: 'frei', vorgang: 'e1' }, { id: 'n2', text: 'am Auftrag notiert', art: 'frei', vorgang: '' }],
+    dateien: [{ id: 'd1', name: 'zentrale.jpg', kat: 'Foto', bezug: 'vorgang:e1' }, { id: 'd2', name: 'mangel.jpg', kat: 'Foto', bezug: 'mangel:m1' }, { id: 'd3', name: 'auftrag.jpg', kat: 'Foto', bezug: 'auftrag:au1' }, { id: 'd4', name: 'ls.pdf', kat: 'Lieferschein', bezug: 'vorgang:e1' }] });
+  t(X.maengel.map(m => m.schritt).join() === 'Inbetriebnahme,Instandsetzung' && X.maengel[0].offen === true && X.maengel[0].vorgang === 'p1', 'Sammlung: Mängel mit Schritt', X.maengel);
+  t(X.notizen.map(n => n.schritt).join() === 'Instandsetzung,Arbeiten' && X.notizen[1].vorgang === '', 'Sammlung: Notizen, ohne Phase → Arbeiten', X.notizen);
+  t(X.fotos.map(f => f.schritt).join() === 'Instandsetzung,Inbetriebnahme,Arbeiten' && X.fotos.length === 3, 'Sammlung: nur Fotos; Foto am Mangel erbt dessen Schritt', X.fotos);
+  t(K.sammlung().maengel.length === 0 && K.sammlung({ kette: KE, maengel: [{ id: 'm9', text: 'x', vorgang: 'fremd' }] }).maengel[0].schritt === 'Arbeiten', 'Sammlung: leer und unbekannter Vorgang stürzen nicht ab'); }
 console.log(`Kette: ${ok} bestanden, ${nok} fehlgeschlagen`); if (nok) process.exit(1);
