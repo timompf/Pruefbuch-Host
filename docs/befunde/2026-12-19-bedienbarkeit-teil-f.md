@@ -67,6 +67,35 @@ Gut gelöst und so zu lassen: „Heute“ im Mein Bereich mit einer Hauptaktion 
 4. **F9:** Im Protokoll offene Melder je Gruppe mit Bereichen nennen – oder nur die Anzahl?
 5. **B12:** Schritte „Abnahme“ und „Sachverständigenprüfung“ so benennen?
 
+### Antworten des Auftraggebers (19.12.2026, 20:29)
+
+1. **F4:** Gemeint sind Gerätedaten und alles, was sich sehr unwahrscheinlich geändert hat. Solche Felder sollen aus den vorliegenden Daten ausgefüllt werden, damit nicht jedes Mal alles neu einzugeben ist. → als Vorgabe für das ganze Programm notiert (`docs/VORGABEN.md`). Der Prüfumfang bleibt, wie er ist.
+2. **F7:** Die Reihenfolge passt.
+3. **F1:** Auf halbe Stunden runden.
+4. **F9:** Nur die Anzahl; ein sehr pauschaler Hinweis („noch zu prüfende Melder vorhanden“) reicht.
+5. **B12:** Beides ist dasselbe und wird zusammengelegt zu „Begleitung Sachverständigenabnahme“.
+
+## F. Umsetzung (Branch `feature/bedienbarkeit-teil-f`, 19.12.2026)
+
+| Nr. | Stand | Wo |
+|---|---|---|
+| F1 | umgesetzt: Knopf „Stunden übernehmen (n)“ in „Zeiten vor Ort“; je Tag und Techniker ohne Stundenbuchung eine Zeile, Vorschlag auf halbe Stunden, änderbar. Der Vorschlag beim Pausieren rundet ebenfalls auf halbe Stunden. | `web/js/vorort.js` (`stundenVorschlaege`, `vorschlagStunden`), `web/js/vorortui.js` |
+| F2 | umgesetzt: „＋“ als letzter Eintrag der Ablaufleiste. Der Knopf in der Karte und „＋ Schritt“ im Schrittkopf stehen nur noch dort, wo es keine Ablaufleiste gibt (interner Auftrag mit einem Vorgang) oder das Recht „Aufträge“ fehlt. | `web/js/ablaufleiste.js`, `web/js/auftrag.js`, `web/js/phasenteile.js` |
+| F3 | umgesetzt: kein Weg mehr zu Vorgänge › Errichtung; die Tätigkeit „Errichtung / Montage“ entfällt in den Rechten (frühere Errichtungen zählen zur Instandsetzung). Alte Errichtungen bleiben lesbar. | `web/js/app.js`, `web/js/fach.js`, `server.py` |
+| F4 | umgesetzt nach Antwort 1: Startdialog mit Hersteller und Zentralentyp aus der Anlage; „Angaben zur Anlage“ aus der Anlage und der letzten abgeschlossenen Inbetriebnahme, gekennzeichnet mit ↺. | `web/js/vorbelegung.js`, `web/js/ibn.js` |
+| F5 | umgesetzt: nichts vorbelegt; Abwählen ohne Begründung. Unterweisung und Übergabe bleiben wie bisher (Pflichtpunkte vorangekreuzt) – dazu gab es keinen Auftrag. | `web/js/checklisten.js`, `web/js/fach.js`, `web/js/phasenteile.js` |
+| F6 | umgesetzt: auf „Angaben“ steht eine Zeile mit Verweis; „Liste drucken“ steht im Reiter „Checkliste“. | `web/js/ibn.js`, `web/js/phasenteile.js` |
+| F7 | umgesetzt; „Prüfung“ heißt „Melder“ (auch im Meldertausch). „Weiter zu: …“ am Seitenende ist offen. | `web/js/phasen.js` |
+| F8 | umgesetzt in Wartung, Inbetriebnahme und Meldertausch: Karte unter der Matrix, die letzten drei sichtbar, „Alle anzeigen“ als Fenster, „✔ bis hier“ bestätigt die Reihenfolge, Tippen springt zum Melder. | `web/js/reihenfolge.js` (`reihenfolgeListe`), `web/js/reihenfolgeliste.js` |
+| F9 | umgesetzt: ein Kasten „Vor dem Abschließen“; Protokoll und Dokument nennen nur noch die Anzahl. | `web/js/kurzhinweis.js`, `web/js/ibn.js`, `web/js/dokument.js` |
+| F10 | umgesetzt: Auswahl „Status“ und „→ nächster Stand“ in der Übersicht; der letzte Stand fragt wie „Auftrag abschließen“. „Rückgängig“ in der Meldung und der Name „Arbeitsstand“ sind offen. | `web/js/auftrag.js`, `web/js/abschlussauftrag.js` |
+| B12 | umgesetzt: ein Schritt „Begleitung Sachverständigenabnahme“ (Art `abnahme`); frühere Einsätze der Art `sv` bleiben lesbar und heißen ebenso. | `web/js/kette.js`, `web/js/phasen.js`, `web/js/einsatz.js`, `web/js/app.js` |
+| B5 | teilweise: „Fahrzone“ steht nur noch einmal. Einklappen der Auftragsdaten ist offen. | `web/js/auftrag.js` |
+| B6 | umgesetzt: Karte „Schritte“ zählt ihre Zeilen, folgt der Ablaufleiste, zeigt den Titel nur, wenn er vom Namen abweicht. | `web/js/auftrag.js` |
+| B9 | umgesetzt: der Hinweis steht nicht mehr im Startdialog (die Herkunft der Prüfpunkte steht in `web/katalog.json`). | `web/js/ibn.js` |
+
+**Offen:** B1 (Kopf am Handy), B2 (Höhe der Bedienelemente), B3 (Melder-Matrix am Handy), B4 („Abschließen“ neben „Löschen“), B7 („Arbeiten ✓“), B8 (Erklärtexte, drei Reiterebenen), B10 (einzelnes „Fotos“ in der Sammlung – ob es Fotos gibt, weiß das Programm erst nach dem Laden), B11 (Checkliste: Ausrichtung), Rest von B5, F7 „Weiter zu“, F10 „Rückgängig“. Diese Punkte ändern Aussehen und Bedienung an vielen Stellen und brauchen eine eigene Abstimmung.
+
 ## E. Aus der Recherche übernommen
 
 - Außendienst-Apps (ServiceTitan, Jobber, Housecall Pro, simPRO) erzeugen Stunden aus Start und Stopp, lassen den Techniker sie bestätigen und schalten den Status in der Auftragsansicht weiter; Schritte lassen sich im Auftrag über ein Menü ergänzen. Das stützt F1, F2 und F10.

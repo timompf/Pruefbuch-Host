@@ -13,7 +13,7 @@ import * as CL from './checklisten.js';
 import { inRev, revZeile, revKnopf, revFassungen, revSigFehlt, revAbschlussFelder, sigAlt, revMarke, protokollNeuHinweis, protokollSperre, protokollGesperrt, protokollNeuErzeugen } from './revision.js';
 import { voKnopf, startenBeimAnlegen, vorgangBeenden, internerAuftragFertig } from './vorortui.js';
 
-export const EARTEN = { instandsetzung: 'Instandsetzung', stoerung: 'Störungseinsatz', errichtung: 'Errichtung / Montage', abnahme: 'Abnahme (Sachverständiger)', uebergabe: 'Übergabe an den Betreiber', unterweisung: 'Unterweisung', sv: 'Begleitung Sachverständigenprüfung' };
+export const EARTEN = { instandsetzung: 'Instandsetzung', stoerung: 'Störungseinsatz', errichtung: 'Errichtung (alt)', abnahme: 'Begleitung Sachverständigenabnahme', uebergabe: 'Übergabe an den Betreiber', unterweisung: 'Unterweisung', sv: 'Begleitung Sachverständigenabnahme' };
 /** Schritte, die nach einer Errichtung im selben Auftrag folgen */
 export const FOLGE = ['unterweisung', 'abnahme', 'uebergabe'];
 export const UEBERGABE = ['Unterweisung des Betreibers durchgeführt', 'Betriebs- und Bedienungsanleitung übergeben', 'Betriebsbuch angelegt und übergeben', 'Zugangsmittel (Schlüssel, Passwörter) übergeben',
@@ -33,7 +33,7 @@ export function einsatzGeplant(aid, art, auftrag, { techniker = '', titel = '' }
 /** neuer Einsatz an einer Anlage. vor = {art, titel, auftrag (Kennung), techniker, folgeVon}: z. B. aus einem Auftrag oder als Folgeschritt */
 export async function einsatzNeu(aid, vor = {}) {
   const a = hol(aid);
-  const arten = Object.entries(EARTEN).filter(([k]) => k !== 'errichtung' && F.darfTaetig(F.EINSATZ_TAET[k], a));   // 1.0b: Errichtung entfällt (Bericht, Zeiten, Material am Auftrag)
+  const arten = Object.entries(EARTEN).filter(([k]) => k !== 'errichtung' && k !== 'sv' && F.darfTaetig(F.EINSATZ_TAET[k], a));   // 1.0b: Errichtung entfällt (Bericht, Zeiten, Material am Auftrag)
   if (!arten.length) { toast('Für diese Anlage ist dir keine Einsatzart freigegeben.', 'fehler'); return; }
   const AU = liste('auftrag', x => F.auftragHat(x, aid) && !x.intern && (!F.auftragFertig(x) || x.id === vor.auftrag)).sort((x, y) => sortDe(y.datum, x.datum));
   const fest = vor.auftrag && hol(vor.auftrag);
@@ -85,7 +85,7 @@ export function einsatzAnsicht(el, id) {
   el.innerHTML = kopf + `<div class="karte raster" id="esf">${felder([['titel', 'Titel', 'text'], ['datum', 'Datum', 'datum'], ['techniker', 'Techniker', 'liste', { werte: F.techniker }],
     ['grund', e.art === 'stoerung' ? 'Gemeldete Störung' : 'Auftrag / Grund des Einsatzes', 'textlang'], ['arbeiten', 'Durchgeführte Arbeiten', 'textlang', { zeilen: 4 }],
     ['ergebnis', 'Ergebnis', 'wahl', { werte: ['Anlage voll funktionsfähig', 'Eingeschränkt funktionsfähig', 'Nicht funktionsfähig', 'Weitere Arbeiten erforderlich'] }]], e, 'es-')}</div>
-    ${e.art === 'sv' || e.art === 'abnahme' ? `<h2>${e.art === 'abnahme' ? 'Abnahme durch den Sachverständigen' : 'Sachverständigenprüfung'}</h2><p class="mut">Den SV-Bericht als PDF unter Anlage › Dokumente (Kategorie „Prüfbericht“) ablegen. Mängel aus dem Bericht unten je Zeile eintragen; sie werden mit der Herkunft „Sachverständigenprüfung“ in die Mängelverfolgung übernommen.</p>
+    ${e.art === 'sv' || e.art === 'abnahme' ? `<h2>Sachverständigenabnahme</h2><p class="mut">Den SV-Bericht als PDF unter Anlage › Dokumente (Kategorie „Prüfbericht“) ablegen. Mängel aus dem Bericht unten je Zeile eintragen; sie werden mit der Herkunft „Sachverständigenprüfung“ in die Mängelverfolgung übernommen.</p>
       <div class="karte raster" id="essv">${felder([['svName', 'Sachverständiger / Prüforganisation', 'text'], ['svDatum', 'Datum des SV-Berichts', 'datum'], ['svErgebnis', 'Ergebnis laut Bericht', 'wahl', { werte: ['ohne Mängel', 'geringfügige Mängel', 'wesentliche Mängel', 'gefährliche Mängel'] }]], e, 'es-')}</div>` : ''}
     ${e.art === 'errichtung' ? montage(e) : ''}
     ${e.art === 'uebergabe' ? `<h2>Übergabe</h2>${abnahmen(e)}<div class="karte raster" id="es-uebergabe">${felder([['uebergebender', 'Übergebender (Errichter)', 'liste', { werte: F.techniker }], ['uebernehmender', 'Übernehmender (Betreiber oder Beauftragter)', 'text', { max: 120 }]], { uebergebender: e.techniker, ...e }, 'es-')}</div>

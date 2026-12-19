@@ -40,7 +40,7 @@ try:
         L.pruefe("Mängel 2" in s.replace("\n", " ") and "Notizen 2" in s.replace("\n", " "), "Zähler: Mängel 2, Notizen 2", s)
         pg.click('#au-sammlung [data-sammlung="maengel"] summary')
         R = pg.locator('#au-sammlung [data-sammlung="maengel"] li').all_inner_texts()
-        L.pruefe(len(R) == 2 and "Akku überaltert" in R[0] and "Instandsetzung" in R[0] and "Abnahme" in R[1], "Liste der Mängel: zwei Zeilen, jede mit ihrem Schritt", R)
+        L.pruefe(len(R) == 2 and "Akku überaltert" in R[0] and "Instandsetzung" in R[0] and "Sachverständigenabnahme" in R[1], "Liste der Mängel: zwei Zeilen, jede mit ihrem Schritt", R)
         pg.click('#au-sammlung [data-sammlung="notizen"] summary')
         R = pg.locator('#au-sammlung [data-sammlung="notizen"] li').all_inner_texts()
         L.pruefe(len(R) == 2 and any("Hubsteiger" in x and "Instandsetzung" in x for x in R) and any("Schlüssel abgeholt" in x and "Arbeiten" in x for x in R), "Notizen des Auftrags und seiner Schritte, ohne Phase → Arbeiten", R)

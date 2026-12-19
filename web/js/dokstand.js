@@ -31,7 +31,7 @@ const GRUND = {
   mgverz: [i => i.gruppen > 0, 'keine Meldergruppen (Anlage oder Entwurf)'], geraete: [i => i.gruppen > 0, 'keine Meldergruppen (Anlage oder Entwurf)'],
   steuermatrix: [i => i.steuer > 0, 'keine Steuerungen'], ibnprotokoll: [i => !!i.ibn, 'keine Inbetriebnahme'], schallmessung: [i => i.messpunkte > 0, 'keine Messpunkte'],
   uebergabe: [i => !!(i.uebergabe || i.unterweisung), 'keine Phase Übergabe oder Unterweisung im Auftrag'], unterweisung: [i => !!i.unterweisung, 'keine Phase Unterweisung im Auftrag'],
-  abnahme: [i => !!i.abnahme, 'keine Phase Abnahme oder SV-Begleitung im Auftrag'], maengelbericht: [i => i.maengel > 0, 'keine offenen Mängel'],
+  abnahme: [i => !!i.abnahme, 'kein Schritt Sachverständigenabnahme im Auftrag'], maengelbericht: [i => i.maengel > 0, 'keine offenen Mängel'],
 };
 /** Liegen die Daten für ein Dokument vor? info = { gruppen, steuer, ibn, messpunkte, uebergabe, unterweisung, abnahme, maengel } */
 export function quellen(art, info = {}) { const g = GRUND[art]; return !g || g[0](info) ? { ok: true, grund: '' } : { ok: false, grund: g[1] }; }

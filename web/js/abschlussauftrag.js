@@ -57,6 +57,18 @@ A.abZurueck = async el => {
       speichere('auftrag', id, { zurueck: { zeit: jetztIso(), von: S.benutzer?.name || '', hinweis: h } }); } });
   if (ok) UI.neuZeichnen();
 };
+/** Teil F (19.12.2026): Stand direkt in der Übersicht des Auftrags weiterschalten – speichert sofort, mit Verlauf.
+ *  Der letzte Stand der Liste schließt den Auftrag ab; dafür gilt die Rückfrage von „Auftrag abschließen“. → true, wenn der Stand gesetzt wurde */
+export async function statusSetzen(id, status) {
+  const au = hol(id); if (!au || !status || status === au.status) return false;
+  if (!F.darfTaetig('auftraege')) { toast('Den Stand zu ändern ist für dich nicht freigegeben.', 'fehler'); return false; }
+  if (status === F.listen().auftragstatus.at(-1)) { await A.abAbschliessen({ dataset: { au: id } }); return hol(id)?.status === status; }
+  speichere('auftrag', id, { status, verlauf: [...(au.verlauf || []), { stand: status, zeit: jetztIso(), von: S.benutzer?.name || '' }] });
+  toast(`Stand: ${status}`);
+  return true;
+}
+A.auStatus = async el => { await statusSetzen(el.dataset.id, el.value); UI.neuZeichnen(); };
+A.auStatusWeiter = async el => { const L = F.listen().auftragstatus, i = L.indexOf(hol(el.dataset.id)?.status); if (i >= 0 && i < L.length - 1) await statusSetzen(el.dataset.id, L[i + 1]); UI.neuZeichnen(); };
 A.abAbschliessen = async el => {
   const id = el.dataset.au, { au, L } = await daten(id), offen = L.filter(x => !x.ok), letzter = F.listen().auftragstatus.at(-1);
   if (!await frage('Auftrag abschließen', `${offen.length ? `Es ${offen.length === 1 ? 'ist noch 1 Punkt' : `sind noch ${offen.length} Punkte`} offen: ${offen.map(x => x.text).join('; ')}. ` : ''}Der Auftrag ${au.nummer || ''} bekommt den Stand „${letzter}“.`, 'Abschließen')) return;

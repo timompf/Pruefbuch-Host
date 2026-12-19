@@ -2,11 +2,11 @@
 // Phase = ein Vorgang des Auftrags (Einsatz oder Prüfung). Je Phasenart passende Abschnitte; Überblick immer zuerst.
 export const PHASENARTEN = {
   errichtung: 'Errichtung (alt)', stoerung: 'Störungseinsatz', instandsetzung: 'Instandsetzung', unterweisung: 'Unterweisung',
-  uebergabe: 'Übergabe an den Betreiber', abnahme: 'Abnahme (Sachverständiger)', sv: 'Begleitung Sachverständigenprüfung',
+  uebergabe: 'Übergabe an den Betreiber', abnahme: 'Begleitung Sachverständigenabnahme', sv: 'Begleitung Sachverständigenabnahme',   // Teil F (19.12.2026): ein Schritt; „sv“ nur noch für frühere Einsätze
   ibn: 'Inbetriebnahme', meldertausch: 'Meldertausch', wartung: 'Wartung', inspektion: 'Inspektion', aenderung: 'Anlagenänderung',
 };
 /** Lastenheft 16.12.2026 (1.0b): neu anlegbare Phasen – die Errichtung entfällt, ihr Inhalt (Bericht, Zeiten, Material, Aufgaben) gehört dem Auftrag */
-export const PHASENARTEN_NEU = Object.fromEntries(Object.entries(PHASENARTEN).filter(([k]) => k !== 'errichtung'));
+export const PHASENARTEN_NEU = Object.fromEntries(Object.entries(PHASENARTEN).filter(([k]) => k !== 'errichtung' && k !== 'sv'));
 /** Abschnitte des Auftrags selbst, vor den Phasen (Gesamtübersicht des ganzen Vorgangs) */
 export const AUFTRAG_ABSCHNITTE = ['uebersicht', 'bericht', 'zeiten', 'material', 'aufgaben'];
 /** Abschnitte, die eine Phase nicht mehr selbst führt: sie öffnen den Abschnitt des Auftrags, gefiltert auf die Phase */
@@ -14,7 +14,7 @@ const AM_AUFTRAG = ['zeiten', 'material', 'aufgaben'];
 const PRUEFART = { inbetriebnahme: 'ibn', meldertausch: 'meldertausch', wartung: 'wartung', inspektion: 'inspektion', 'anlagenänderung': 'aenderung' };
 export const ABSCHNITT_NAMEN = {
   ueberblick: 'Angaben', bericht: 'Bericht', checkliste: 'Checkliste', aufgaben: 'Aufgaben', zeiten: 'Zeiten', material: 'Material', dokumente: 'Dokumente',
-  notizen: 'Notizen', bemerkungen: 'Bemerkungen', maengel: 'Mängel', plaene: 'Pläne', anlage: 'Anlage', pruefung: 'Prüfung', pruefpunkte: 'Prüfpunkte',
+  notizen: 'Notizen', bemerkungen: 'Bemerkungen', maengel: 'Mängel', plaene: 'Pläne', anlage: 'Anlage', pruefung: 'Melder', pruefpunkte: 'Prüfpunkte',
   schallmessung: 'Schallmessung', dokumentation: 'Dokumentation', schritte: 'Prüfschritte', abschluss: 'Abschluss',
 };
 // „bericht“ ist bei Einsätzen der Einsatzbericht mit Unterschrift und Abschluss (Protokoll), bei IBN/Meldertausch der Abschluss – er bleibt in der Phase.
@@ -29,7 +29,8 @@ export const ABSCHNITTE = {
   abnahme: EINSATZ, sv: EINSATZ,
   uebergabe: mitCheck(EINSATZ),
   unterweisung: mitCheck(ohne(EINSATZ, 'maengel')),
-  ibn: ['ueberblick', 'plaene', 'anlage', 'pruefung', 'pruefpunkte', 'schallmessung', 'checkliste', 'dokumentation', 'notizen', 'bemerkungen', 'maengel', 'bericht'],
+  // Teil F (19.12.2026): Reihenfolge wie die Arbeit vor Ort – Angaben · Anlage · Prüfpunkte · Melder · Schallmessung · Mängel · Checkliste · Bericht; der Rest unter „Mehr“
+  ibn: ['ueberblick', 'anlage', 'pruefpunkte', 'pruefung', 'schallmessung', 'maengel', 'checkliste', 'bericht', 'plaene', 'dokumentation', 'notizen', 'bemerkungen'],
   meldertausch: ['ueberblick', 'anlage', 'pruefung', 'dokumente', 'notizen', 'bemerkungen', 'maengel', 'bericht'],
   wartung: WARTUNG, inspektion: WARTUNG,
   aenderung: ['ueberblick', 'anlage', 'dokumente', 'notizen', 'abschluss'],   // Lastenheft 16.12. (1.0): Anlagenänderung
@@ -38,7 +39,7 @@ export const ABSCHNITTE = {
 const EINSATZ_HAUPT = ['bericht', 'dokumente', 'notizen'];
 export const HAUPT = { errichtung: ['ueberblick', ...EINSATZ_HAUPT], stoerung: EINSATZ_HAUPT, instandsetzung: EINSATZ_HAUPT, abnahme: EINSATZ_HAUPT, sv: EINSATZ_HAUPT,
   unterweisung: ['checkliste', 'bericht', 'dokumente'], uebergabe: ['checkliste', 'bericht', 'dokumente'],
-  ibn: ['ueberblick', 'pruefung', 'pruefpunkte', 'schallmessung', 'checkliste', 'bericht'], meldertausch: ['ueberblick', 'anlage', 'pruefung', 'bericht'],
+  ibn: ['ueberblick', 'anlage', 'pruefpunkte', 'pruefung', 'schallmessung', 'maengel', 'checkliste', 'bericht'], meldertausch: ['ueberblick', 'anlage', 'pruefung', 'bericht'],
   wartung: ['schritte', 'maengel', 'abschluss'], inspektion: ['schritte', 'maengel', 'abschluss'] };
 /** Abschnitte einer Phasenart in Haupt- und Mehr-Abschnitte teilen */
 export function teilen(art) {
@@ -57,7 +58,8 @@ export function phasenDesAuftrags(auftragId, vorgaenge) {
   const L = (vorgaenge || []).filter(v => v && v.auftrag === auftragId && !v.geloescht)
     .map(v => ({ id: v.id, quelle: v.quelle, art: phasenArt(v, v.quelle), titel: v.titel || '', datum: datumVon(v), status: v.status || '', techniker: v.techniker || '', anlage: v.anlage || '' }))
     .sort((a, b) => a.datum.localeCompare(b.datum) || String(a.id).localeCompare(String(b.id)));
-  const n = {}; for (const p of L) p.nr = n[p.art] = (n[p.art] || 0) + 1;
+  // gezählt wird je Name – so bekommen Abnahme und frühere SV-Begleitung (beide „Begleitung Sachverständigenabnahme“) eigene Nummern (Teil F, 19.12.2026)
+  const n = {}; for (const p of L) { const k = PHASENARTEN[p.art] || p.art; p.nr = n[k] = (n[k] || 0) + 1; }
   return L;
 }
 export const reiterName = p => (PHASENARTEN[p.art] || p.art) + (p.nr > 1 ? ' ' + p.nr : '');

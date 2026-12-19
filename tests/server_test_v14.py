@@ -179,7 +179,10 @@ try:
 
     # ---------------------------------------------------------------- Tätigkeiten je Einsatzart und je Hersteller/Fabrikat
     x = sync(T2, {"id": "e2", "art": "einsatz", "basis": 0, "felder": {"anlage": "a1", "art": "stoerung", "status": "offen"}}); pruefe(not x["fehler"], "Störungseinsatz erlaubt")
-    x = sync(T2, {"id": "e3", "art": "einsatz", "basis": 0, "felder": {"anlage": "a1", "art": "abnahme", "status": "offen"}}); pruefe(x["fehler"] and "Abnahme" in x["fehler"][0]["fehler"], "Abnahme nicht freigegeben", x)
+    x = sync(T2, {"id": "e3", "art": "einsatz", "basis": 0, "felder": {"anlage": "a1", "art": "abnahme", "status": "offen"}}); pruefe(x["fehler"] and "Sachverständigenabnahme" in x["fehler"][0]["fehler"], "Abnahme nicht freigegeben", x)
+    # Teil F (19.12.2026): die Tätigkeit „Errichtung / Montage“ entfällt – frühere Errichtungen zählen zur Instandsetzung; die Abnahme heißt „Begleitung Sachverständigenabnahme“
+    x = sync(T2, {"id": "e3a", "art": "einsatz", "basis": 0, "felder": {"anlage": "a1", "art": "errichtung", "status": "offen"}}); pruefe(not x["fehler"], "frühere Errichtung zählt zur Instandsetzung", x)
+    s, i = req("/api/ich", token=T2); pruefe("errichtung" not in i["taetigkeiten"] and i["taetigkeiten"].get("abnahme") == "Begleitung Sachverständigenabnahme", "Tätigkeiten ohne Errichtung; Sachverständigenabnahme", i["taetigkeiten"])
     T3, _ = konto(A, "tech3", "Theo Tech", "Techniker", {"taetig": ["wartung", "einsaetze"]})      # Rechte aus Version 1.3
     x = sync(T3, {"id": "e4", "art": "einsatz", "basis": 0, "felder": {"anlage": "a1", "art": "abnahme", "status": "offen"}}); pruefe(not x["fehler"], "alte Rechte: „Einsätze“ deckt alle Einsatzarten")
     T4, _ = konto(A, "tech4", "Tara Tech", "Techniker", {"taetig": ["wartung", "inspektion"], "taetigV": 2, "taetigHer": {"Hekatron": ["inspektion"], "Hekatron|Integral IP": ["inbetriebnahme"]}})

@@ -20,14 +20,16 @@ try:
         b, pg = browser(U, p)
         # 1) ohne Protokoll: Frage, „Später“ schließt ab
         pg.goto(U.host + "/#/anlage/a1"); pid = ibn_starten(pg)
-        ibn_zu(pg, "ueberblick"); pg.wait_for_selector("#ph-ckkarte")
+        # Teil F (19.12.2026, gewollte Änderung): die Checkliste gibt es nur noch im Reiter „Checkliste“; auf „Angaben“ steht eine Zeile mit Verweis, nichts ist vorbelegt
+        ibn_zu(pg, "ueberblick"); pg.wait_for_selector("#ib-cklink")
+        L.pruefe(pg.locator("#ph-ckkarte").count() == 0 and " von " in pg.inner_text("#ib-cklink"), "Angaben: Zeile „Abnahme & Aufschaltung – n von m erledigt“ statt der Karte", pg.inner_text("#ib-cklink"))
+        pg.click("#ib-cklink a"); pg.wait_for_selector("#ph-checkliste #ck-zahl")
         z0 = pg.inner_text("#ck-zahl"); n0 = int(z0.split()[0]); m0 = int(z0.split()[2])
-        L.pruefe(pg.evaluate("() => { const k = document.querySelector('#ph-ckkarte'), z = document.querySelector('#ph-kennzahlen'); return !z || k.compareDocumentPosition(z) & Node.DOCUMENT_POSITION_FOLLOWING; }"),
-                 "Karte „Abnahme & Aufschaltung“ oben auf der Übersicht", z0)
-        frei = pg.locator('#ph-ckkarte input[data-c="ckAn"]:not(:checked)').first
+        L.pruefe(n0 == 0 and m0 > 0, "Checkliste beginnt ohne Vorbelegung", z0)
+        frei = pg.locator('#ph-checkliste input[data-c="ckAn"]:not(:checked)').first
         pid_punkt = frei.get_attribute("data-id"); frei.click()   # die Karte wird danach neu gezeichnet
         warte(pg, "document.querySelector('#ck-zahl')?.textContent.startsWith('%d von %d')" % (n0 + 1, m0))
-        L.pruefe(hol(pg, pid).get("ck_" + pid_punkt, {}).get("an") is True, "Punkt direkt auf der Karte abgehakt (Daten wie bisher)")
+        L.pruefe(hol(pg, pid).get("ck_" + pid_punkt, {}).get("an") is True, "Punkt im Reiter „Checkliste“ abgehakt (Daten wie bisher)")
         abschliessen_bis_frage(pg)
         L.pruefe("jetzt anfertigen" in pg.inner_text("dialog[open] #ib-protfrage"), "Abschluss fragt „Inbetriebnahmeprotokoll jetzt anfertigen?“")
         ok(pg)   # „Später – jetzt abschließen“

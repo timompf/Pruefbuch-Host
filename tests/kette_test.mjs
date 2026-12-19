@@ -84,4 +84,13 @@ t(K.kette({}).length === 2 && K.ablaufstand({}) === 'geplant' && K.schritteVon(n
   t(L.find(x => x.art === 'aufgabe').ziel === 'aufgaben' && L.find(x => x.art === 'stunden').ziel === 'zeiten' && L.find(x => x.text.startsWith('Abnahme')).ziel === 'phase-e2' && L.find(x => x.art === 'unterschrift').ziel === 'phase-e7', 'Prüfliste: Ziele zum Hinspringen', L.map(x => x.ziel));
   const G = K.pruefliste({ kette: [KE[0], KE[1], { ...KE[4], stand: 'fertig' }, KE[5]] });
   t(G.length >= 5 && G.every(x => x.ok) && ['schritt', 'doku', 'aufgabe', 'stunden', 'nachweis', 'unterschrift'].every(a => G.some(x => x.art === a)), 'alles erledigt → jede Zeile ok, jede Art einmal genannt', G); }
+// Teil F (19.12.2026): „Abnahme (Sachverständiger)“ und „Begleitung Sachverständigenprüfung“ sind ein Schritt: „Begleitung Sachverständigenabnahme“
+{
+  t(K.SCHRITTNAMEN.abnahme === 'Begleitung Sachverständigenabnahme' && K.SCHRITTNAMEN.sv === K.SCHRITTNAMEN.abnahme, 'ein Name für Abnahme und frühere SV-Begleitung', [K.SCHRITTNAMEN.abnahme, K.SCHRITTNAMEN.sv]);
+  t(K.SCHRITT_KURZ.abnahme === 'SV-Abnahme' && K.SCHRITT_KURZ.sv === 'SV-Abnahme', 'kurzer Name in der Ablaufleiste');
+  t(K.EINSATZ_SCHRITTE.includes('abnahme') && K.EINSATZ_SCHRITTE.includes('sv') && !K.SCHRITTE_NEU.includes('sv') && K.SCHRITTE_NEU.includes('abnahme'), 'neu anlegbar ist nur noch die Sachverständigenabnahme; frühere SV-Schritte bleiben lesbar', K.SCHRITTE_NEU);
+  t(K.vorschlag('neuanlage').some(s => s.art === 'abnahme' && s.an) && !Object.keys(K.AUFTRAGSARTEN).some(a => K.vorschlag(a).some(s => s.art === 'sv')), 'Vorschläge der Auftragsarten kennen nur die Sachverständigenabnahme');
+  const alt = K.kette({ auftrag: {}, phasen: [{ id: 'e1', quelle: 'einsatz', art: 'sv', status: 'abgeschlossen', datum: '2026-12-01' }] });
+  t(alt.some(s => s.art === 'sv' && s.name === 'Begleitung Sachverständigenabnahme' && s.stand === 'fertig'), 'früherer SV-Einsatz erscheint weiter in der Kette – unter dem neuen Namen', alt);
+}
 console.log(`Kette: ${ok} bestanden, ${nok} fehlgeschlagen`); if (nok) process.exit(1);

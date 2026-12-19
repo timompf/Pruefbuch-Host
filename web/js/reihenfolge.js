@@ -80,5 +80,15 @@ export const reihenfolgeZahlen = Z => (Z || []).reduce((z, x) => (z[x.stand]++, 
 /** Klickfolge aus den Melderergebnissen { 'mg/nr': { e, pos, ts } } (nur gesetzte), nach pos und Zeit */
 export const klickfolge = E => Object.entries(E || {}).filter(([, e]) => e && e.e).sort(([, a], [, b]) => (+a.pos || 0) - (+b.pos || 0) || String(a.ts || '').localeCompare(String(b.ts || '')))
   .map(([k]) => { const [mg, nr] = k.split('/').map(Number); return { mg, nr }; });
+/** Liste „Reihenfolge der Auslösung“ (Teil F, 19.12.2026): je angehaktem Melder eine Zeile, in der Reihenfolge des Anhakens.
+ *  R = Ergebnis von reihenfolgeAbgleich, E = Melderergebnisse { 'mg/nr': { e, ts } } ('JJJJ-MM-TT hh:mm:ss')
+ *  → [{ nr, mg, melder, key, datum, zeit, e, stand, quelle, ereignis, abgleich }] */
+export function reihenfolgeListe(R, E = {}) {
+  return (R || []).map(r => {
+    const key = `${r.mg}/${r.nr}`, x = (E || {})[key] || {}, ts = String(x.ts || '');
+    const abgleich = r.stand === 'abweichend' ? `weicht ab – im Ereignisspeicher an Stelle ${r.ereignis}` : r.stand === 'offen' ? 'noch nicht abgeglichen' : r.quelle === 'ereignis' ? 'stimmt mit dem Ereignisspeicher' : 'von Hand bestätigt';
+    return { nr: r.klick, mg: r.mg, melder: r.nr, key, datum: ts.slice(0, 10), zeit: ts.slice(11, 16), e: x.e || '', stand: r.stand, quelle: r.quelle, ereignis: r.ereignis, abgleich };
+  });
+}
 /** Bestätigungen aus den Feldern rb_<mg>_<nr> einer Prüfung → { 'mg/nr': {…} } */
 export const bestaetigungen = p => Object.fromEntries(Object.entries(p || {}).filter(([k, v]) => /^rb_\d+_\d+$/.test(k) && v && !v.weg).map(([k, v]) => [k.slice(3).replace('_', '/'), v]));

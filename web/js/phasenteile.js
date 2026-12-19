@@ -29,10 +29,10 @@ export function kennzahlZeile(id, L) {
     return `<a class="kz ${n ? (rot ? 'rot' : '') : 'null'}" data-k="${k}" ${href ? `href="${esc(href)}"` : ''}><b>${esc(w)}</b> ${esc(n === 1 ? e : m)}</a>`; }).join('<span class="mut"> · </span>')}</p>`;
 }
 /** Lastenheft 16.12.2026 (1.0b): aus einer Phase weitere Phasen desselben Auftrags anlegen (kein eigener Auftrag) */
-const FOLGEARTEN = ['unterweisung', 'uebergabe', 'abnahme', 'sv', 'instandsetzung'];
+const FOLGEARTEN = ['unterweisung', 'uebergabe', 'abnahme', 'instandsetzung'];
 export const folgeKarte = (au, ph) => { const a = hol(ph.anlage); if (!a || !F.darf(1) || F.auftragFertig(au)) return '';
   const L = FOLGEARTEN.filter(k => F.darfTaetig(F.EINSATZ_TAET[k], a)); if (!L.length) return '';
-  return `<details class="mehr punkte" id="ph-folge"><summary title="Weitere Phase in diesem Auftrag anlegen">＋ Phase</summary><div class="mehr-liste">${L.map(k => `<button type="button" class="b klein" data-a="phFolge" data-art="${k}" data-au="${esc(au.id)}" data-ph="${esc(ph.id)}">${esc(PH.PHASENARTEN[k])}</button>`).join('')}</div></details>`; };
+  return `<details class="mehr punkte" id="ph-folge"><summary title="Weiteren Schritt in diesem Auftrag anlegen">＋ Schritt</summary><div class="mehr-liste">${L.map(k => `<button type="button" class="b klein" data-a="phFolge" data-art="${k}" data-au="${esc(au.id)}" data-ph="${esc(ph.id)}">${esc(PH.PHASENARTEN[k])}</button>`).join('')}</div></details>`; };
 A.phFolge = async el => { const ph = hol(el.dataset.ph), au = hol(el.dataset.au); if (!ph || !au) return;
   (await import('./einsatz.js')).einsatzNeu(ph.anlage, { art: el.dataset.art, auftrag: au.id, folgeVon: ph.id, titel: au.titel || '', techniker: [].concat(ph.techniker || [])[0] || '' }); };
 /** Zähler der Phase (Stunden, Material, Aufgaben, Mängel) – seit der Auftragskette Stufe 1 in der Kopfzeile der Phasen ohne „Überblick“ */
@@ -70,7 +70,6 @@ const TEILE = {
     ziel.innerHTML = (fehler ? `<p class="mut klein">${esc(fehler)}</p>` : '') + (Z.length ? `<ul class="schlicht">${Z.map(f => `<li data-datei="${esc(f.id)}"><a href="#" data-a="phDateiAuf" data-id="${esc(f.id)}">${esc(f.name)}</a> <small class="mut">${esc(f.kat || '')}</small>${f.warte ? ' <span class="marke gelb">wartet auf Upload</span>' : ''}${darf() && !f.warte ? ` <button class="b mini gefahr" data-a="phDateiWeg" data-id="${esc(f.id)}">entfernen</button>` : ''}</li>`).join('')}</ul>` : '<p class="leer">Noch keine Dokumente.</p>');
   },
   checkliste(d, au, ph) { checkliste(d, ph); },
-  ckkarte(d, au, ph) { d.innerHTML = ckKarte(ph); },   // 16.12.2026 (2.7): Karte oben auf der IBN-Übersicht
   notizen(d) { notizen(d, 'frei', 'Notizen', 'Freitext, erscheint nicht im Protokoll.'); },
   bemerkungen(d) { notizen(d, 'protokoll', 'Bemerkungen', 'Erscheinen im Protokoll dieser Phase unter „Bemerkungen“.'); },
   maengel(d, au, ph) {
@@ -185,15 +184,8 @@ function voraussetzungen(ph) {
     ${u ? ` <a class="klein" href="#/auftrag/${esc(p.auftrag)}/phase-${esc(u.id)}/checkliste">öffnen</a>` : ` <a class="klein" href="#/auftrag/${esc(p.auftrag)}/uebersicht">im Auftrag anlegen</a>`}</div>
     <p class="mut klein">Einige TABs (z. B. Peine, Gifhorn) verlangen die Einweisung vor der Aufschaltung.</p></fieldset>`;
 }
-/** Lastenheft 16.12.2026 (2.7): Karte „Abnahme & Aufschaltung – n von m erledigt“ oben auf der IBN-Übersicht, Punkte direkt abhakbar;
- *  Druck nur auf Wunsch („Liste drucken“), nicht Teil eines Protokolls */
-function ckKarte(ph) {
-  const v = hol(ph.id); if (ckListe(ph) !== 'ibn' || !v?.ckab) return '';
-  const c = F.ckVon(v), S_ = CL.checklisteStand(v, c.vorgabe, { tabAktiv: c.tabAktiv }), P = S_.flatMap(g => g.punkte), n = P.filter(p => p.an).length, ed = darf() && v.status !== 'abgeschlossen';
-  return `<details class="karte ck-karte" id="ph-ckkarte" ${n < P.length ? 'open' : ''}><summary><b>Abnahme & Aufschaltung</b> – <span id="ck-zahl">${n} von ${P.length} erledigt</span></summary>
-    ${S_.map(gr => `<div class="ck-gruppe-kurz"><small class="mut">${esc(gr.gruppe)}</small>${gr.punkte.map(p => `<label class="check" data-punkt="${esc(p.id)}"><input type="checkbox" data-c="ckAn" data-id="${esc(p.id)}" ${p.an ? 'checked' : ''} ${ed ? '' : 'disabled'}> ${esc(p.text)}${p.wert ? ` <small class="mut">${esc(p.wert)}</small>` : ''}</label>`).join('')}</div>`).join('')}
-    <div class="knopfreihe"><a class="b klein" href="#/auftrag/${esc(v.auftrag || '-')}/phase-${esc(ph.id)}/checkliste">Details und Werte</a><button type="button" class="b klein" data-a="ckDruck">Liste drucken</button></div></details>`;
-}
+// Teil F (19.12.2026): Die Checkliste „Abnahme & Aufschaltung“ gibt es nur noch an einer Stelle – im Reiter „Checkliste“. Auf „Angaben“ steht ein Verweis (ibn.js).
+/** „Liste drucken“: nur auf Wunsch, nicht Teil eines Protokolls */
 A.ckDruck = () => {
   const v = hol(PH_.id), S_ = F.ckStand(v), a = hol(v.anlage);
   const html = `<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><title>Abnahme & Aufschaltung</title><style>body{font:11pt sans-serif;margin:16mm}h1{font-size:15pt}h2{font-size:12pt;margin:12px 0 4px}li{margin:2px 0;list-style:none}</style></head><body>
@@ -205,10 +197,11 @@ A.ckDruck = () => {
 function checkliste(d, ph) {
   const v = hol(ph.id), ed = darf(), liste_ = ckListe(ph);
   if (liste_ === 'ibn' && !v?.ckab) { d.innerHTML = `<div class="karte" id="ph-checkliste"><h3>Checkliste Abnahme & Aufschaltung</h3><p class="leer">Diese Inbetriebnahme wurde vor der Checkliste angelegt – die Punkte stehen in den Prüfpunkten.</p></div>`; return; }
-  const c = F.ckVon(v), S_ = CL.checklisteStand(v, c.vorgabe, { tabAktiv: c.tabAktiv }), n = S_.flatMap(g => g.punkte).filter(p => p.an).length;
-  d.innerHTML = `<div class="karte" id="ph-checkliste"><div class="titelzeile"><h3>Checkliste ${CK_TITEL[liste_]} <small class="mut">${n} angehakt</small></h3></div>
+  const c = F.ckVon(v), S_ = CL.checklisteStand(v, c.vorgabe, { tabAktiv: c.tabAktiv, offen: c.offen }), z = CL.zaehlung(S_), n = z.erledigt;
+  d.innerHTML = `<div class="karte" id="ph-checkliste"><div class="titelzeile"><h3>Checkliste ${CK_TITEL[liste_]} <small class="mut" id="ck-zahl">${c.offen ? `${n} von ${z.gesamt} erledigt` : `${n} angehakt`}</small></h3>${liste_ === 'ibn' ? '<button type="button" class="b klein" data-a="ckDruck">Liste drucken</button>' : ''}</div>
     ${tabKopf(v, ph, c, ed)}
-    <p class="mut klein">Nur angehakte Punkte erscheinen im ${CK_DOK[liste_]}. <span class="marke rot">P</span> Norm-Pflicht (vorangekreuzt, abwählen mit Begründung) · <span class="marke gelb">P-TAB</span> Pflicht laut TAB${c.tabAktiv ? ' (vorangekreuzt)' : ''} · <span class="marke grau">E</span> Empfehlung</p>
+    <p class="mut klein">${c.offen ? `Kein Punkt ist vorbelegt – abhaken, was erledigt ist. Nur erledigte Punkte erscheinen im ${CK_DOK[liste_]}. <span class="marke rot">P</span> Norm-Pflicht · <span class="marke gelb">P-TAB</span> Pflicht laut TAB · <span class="marke grau">E</span> Empfehlung`
+      : `Nur angehakte Punkte erscheinen im ${CK_DOK[liste_]}. <span class="marke rot">P</span> Norm-Pflicht (vorangekreuzt, abwählen mit Begründung) · <span class="marke gelb">P-TAB</span> Pflicht laut TAB${c.tabAktiv ? ' (vorangekreuzt)' : ''} · <span class="marke grau">E</span> Empfehlung`}</p>
     ${voraussetzungen(ph)}
     ${S_.map(gr => `<fieldset class="ck-gruppe"><legend>${esc(gr.gruppe)}</legend>${gr.punkte.map(p => `<div class="ck-punkt" data-punkt="${esc(p.id)}"><label class="check"><input type="checkbox" data-c="ckAn" data-id="${esc(p.id)}" ${p.an ? 'checked' : ''} ${ed ? '' : 'disabled'}> <span class="marke ${p.kat === 'P' ? 'rot' : p.kat === 'P-TAB' ? 'gelb' : 'grau'}">${esc(p.kat)}</span> ${esc(p.text)}</label>${p.eingabe ? ` <input class="ck-wert" ${p.eingabe === 'd' ? 'type="date"' : 'maxlength="200"'} data-c="ckWert" data-id="${esc(p.id)}" value="${esc(p.wert || '')}" ${ed ? '' : 'disabled'}>` : ''}${p.tab ? ` <small class="mut ck-tabname">TAB ${esc(p.tab)}</small>` : ''}${p.norm ? ` <small class="mut">${esc(p.norm)}</small>` : ''}${p.grund && !p.an ? ` <small class="mut ck-grund">abgewählt: ${esc(p.grund)}</small>` : ''}${p.frei && ed ? ` <button class="b mini" data-a="ckWeg" data-id="${esc(p.id)}">entfernen</button>` : ''}</div>`).join('')}</fieldset>`).join('')}
     ${ed ? `<div class="knopfreihe ck-neu"><input id="ck-neu-text" maxlength="300" placeholder="Weiterer Punkt …"><select id="ck-neu-gruppe">${S_.map(g => `<option>${esc(g.gruppe)}</option>`).join('')}${S_.some(g => g.gruppe === 'Weitere Punkte') ? '' : '<option>Weitere Punkte</option>'}</select><button class="b" data-a="ckNeu">＋ Punkt</button></div>` : ''}</div>`;
@@ -217,10 +210,10 @@ const ckArt = () => PH_.quelle === 'einsatz' ? 'einsatz' : 'pruefung';
 const ckPunkt = id => F.ckStand(hol(PH_.id)).flatMap(g => g.punkte).find(x => x.id === id);
 A.ckAn = async el => {
   const id = el.dataset.id, p = ckPunkt(id); if (!p) return;
-  const alt = hol(PH_.id)?.['ck_' + id] || {}, tabAktiv = F.ckVon(hol(PH_.id)).tabAktiv;
+  const alt = hol(PH_.id)?.['ck_' + id] || {}, cv = F.ckVon(hol(PH_.id)), tabAktiv = cv.tabAktiv;
   if (el.checked) { speichere(ckArt(), PH_.id, CL.punktFeld(id, { ...alt, an: true, grund: '' })); UI.neuZeichnen(); return; }
   let grund = '';
-  if (p.kat === 'P' || (tabAktiv && p.kat === 'P-TAB')) {
+  if (!cv.offen && (p.kat === 'P' || (tabAktiv && p.kat === 'P-TAB'))) {      // ohne Vorbelegung (Abnahme & Aufschaltung) öffnet das Abwählen den Punkt nur wieder
     grund = await dialog('Pflichtpunkt abwählen', `<p>${esc(p.text)}</p>${felder([['grund', 'Begründung (erscheint nicht im Protokoll)', 'textlang', { pflicht: true, zeilen: 2, max: 300 }]], {}, 'ck-')}`, { okText: 'Abwählen', beiOk: d => { const g = lesen(d).grund; CL.abwahlPruefen(p, g, tabAktiv); return g; } });
     if (!grund) { el.checked = true; return; }
   }
