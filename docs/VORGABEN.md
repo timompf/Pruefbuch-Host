@@ -37,6 +37,16 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 - Daten an der Anlage sind gesperrt. Geändert wird nur über einen Vorgang (Inbetriebnahme, Einsatz/Instandsetzung, Auftrag, Wartung, Anlagenänderung). Ansehen geht immer.
 - Unterschrift am Handy im Querformat.
 
+### 19.12.2026
+- Hinweise kurz halten. Statt jeden Melder einzeln zu nennen, steht eine pauschale Angabe (Anzahl, Gruppen) – im Hinweis für den Benutzer und im Bericht.
+- Checkliste „Abnahme & Aufschaltung“: Kein Punkt ist vorbelegt, alle stehen anfangs auf „offen“. Die Checkliste gibt es je Inbetriebnahme nur an einer Stelle.
+- Die Reihenfolge, in der Melder angehakt werden, steht als einfache Liste unter der Melder-Matrix (auch als Popup) – zum Einsehen und Abgleichen.
+- Errichtung / Montage entfällt als Vorgang.
+- Aus Zeiten vor Ort lassen sich Stunden erstellen.
+- Der Stand eines Auftrags lässt sich direkt im Auftrag weiterschalten; im Auftrag lassen sich Schritte (Phasen, Vorgänge) hinzufügen.
+- Inbetriebnahme an einer bestehenden Anlage: die Anlage ist vorausgewählt.
+- Einzelheiten und Einbau: `docs/befunde/2026-12-19-bedienbarkeit-teil-f.md`.
+
 ## Arbeitsweise
 - Änderungen in Branches mit Pull Request; zusammengeführt wird erst, wenn der Auftraggeber es will.
 - Neue Versionen als ZIP und APK im Ordner „Claude“ auf dem PC des Auftraggebers, ältere nach „Vergangene versionen“.
