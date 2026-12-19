@@ -33,7 +33,7 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 ### 16.12.2026
 - Bestätigungsdialoge: Die Bestätigung hat den Fokus, Enter löst sie aus – nur bei Dialogen, die nichts löschen. Bei Löschen und Verwerfen liegt der Fokus auf „Abbrechen“; Enter löst dort nichts aus, Strg+Enter bestätigt.
 - Kein Springen nach Klick, Neuzeichnen oder Auf-/Zuklappen (Rollposition, offene Abschnitte und Fokus bleiben).
-- Zeilen zum Bearbeiten öffnen per Klick auf die ganze Zeile (nicht auf Haken, Knöpfen oder Feldern der Zeile).
+- Zeilen zum Bearbeiten öffnen per Klick auf die ganze Zeile (nicht auf Haken, Knöpfen oder Feldern der Zeile). Seit dem 19.12.2026 gilt das nur für Einträge ohne eigene Seite – siehe unten „Klick auf einen Block“.
 - Daten an der Anlage sind gesperrt. Geändert wird nur über einen Vorgang (Inbetriebnahme, Einsatz/Instandsetzung, Auftrag, Wartung, Anlagenänderung). Ansehen geht immer.
 - Unterschrift am Handy im Querformat.
 
@@ -49,6 +49,7 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 - Hinweis auf noch zu prüfende Melder: nur die Anzahl; ein pauschaler Satz reicht („Noch zu prüfende Melder vorhanden“).
 - „Abnahme (Sachverständiger)“ und „Begleitung Sachverständigenprüfung“ sind dasselbe und heißen als ein Schritt **„Begleitung Sachverständigenabnahme“**.
 - Reiter der Inbetriebnahme: Angaben · Anlage · Prüfpunkte · Melder · Schallmessung · Mängel · Checkliste · Bericht; unter „Mehr“: Pläne · Dokumentation · Notizen · Bemerkungen.
+- **Klick auf einen Block öffnet den Eintrag selbst** (19.12.2026, 22:08): Wer auf einen Block tippt – eine Zeile oder Karte, z. B. einen Auftrag –, öffnet das, was der Block zeigt, nicht dessen Bearbeiten-Dialog. Bearbeitet wird über den Knopf „Bearbeiten“. Nur Einträge ohne eigene Seite (Netzteil, Ansprechpartner, Mangel …) öffnen beim Klick weiter ihren Dialog. Umsetzung: `web/js/bedienung.js` (`zeilenSeite`), `web/js/app.js` (`zeileOeffnen`).
 - Einzelheiten und Einbau: `docs/befunde/2026-12-19-bedienbarkeit-teil-f.md`.
 
 ## Arbeitsweise
