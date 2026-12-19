@@ -12,6 +12,8 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 - **Kundenseite:** Objekte mit ihren Anlagen stehen oben, die Anschrift im Kopf. Jede Anlage steht nur noch einmal; der Wartungsvertrag steht als Marke an der Anlage („Vertrag“, „Vertrag bei …“, „ohne Wartungsvertrag“). Ein Objekt, an dem der Kunde nur Vertragskunde ist, erscheint mit „Vertragskunde“. Die Liste „Anlagen mit Wartungsvertrag“ entfällt (`web/js/kunde.js`).
 - **Objektseite:** Der Hinweis zum Objekt (Zugang, Schlüssel) und die Fahrzone stehen jetzt oben – bisher nur an der Anlage. Reihenfolge: Ansprechpartner vor Ort, Anlagen mit Wartungsfeldern, Kunden; die Auswahl der TAB steht unten. Das Feld heißt „Hinweis zum Objekt (Zugang, Schlüssel, Ansprechzeiten)“ (`web/js/objekt.js`, `web/js/app.js`).
 - **Verweise einheitlich:** Kunde, Objekt und Anlage sehen als Verweis überall gleich aus; der Objektname ist in der Übersicht und im Pfad der Anlage ein Verweis auf die Objektseite (`web/app.css`, `web/js/app.js`, `web/js/anlage.js`).
+### Design „Service Assistant“ (Branch `feature/design-service-assistant`)
+- **Neue Darstellung:** Einstellungen › Darstellung › Design bietet zusätzlich „Service Assistant“ – die Optik des Service Assistant: Papierfarben, dunkle Hauptknöpfe, eckige Formen ohne Schatten, rote Linie unter der Kopfzeile, eigene dunkle Variante. Standard bleibt Mattrot; der Aufbau der Seiten ändert sich nicht, Zustandsfarben und aktive Schalter sehen aus wie bisher. Eine ausdrücklich gewählte Form (rund, eckig) hat Vorrang. (`web/app.css`, `web/js/einstellungen.js`, Test `tests/browser_design_assistant.py`)
 
 ## Version 1.16.0 – Listen vom 15. und 16.12.2026
 
