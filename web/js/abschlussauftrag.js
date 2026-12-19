@@ -26,14 +26,14 @@ export function abschlussZeichnen(c, au, P, kette, standMarke) {
   const L = prueflisteVon(au, kette, P), offen = L.filter(x => !x.ok), fertig = F.auftragFertig(au), gem = K.istGemeldet(au), buero = F.darfTaetig('auftraege') && !au.intern;
   c.innerHTML = `<div class="karte" id="au-schritt"><h2>Abschluss ${standMarke}</h2>
     ${fertig ? '<p class="hinweis">Der Auftrag ist abgeschlossen.</p>' : gem ? `<p class="hinweis" id="ab-gemeldet"><b>Fertig gemeldet</b>${au.gemeldet.zeit ? ' am ' + de(String(au.gemeldet.zeit).slice(0, 10)) : ''}${au.gemeldet.von ? ' von ' + esc(au.gemeldet.von) : ''}${au.gemeldet.hinweis ? `: ${esc(au.gemeldet.hinweis)}` : '.'}</p>` : ''}
-    <ul class="schlicht ab-liste" id="ab-liste">${L.map(x => `<li class="${x.ok ? 'ok' : 'offen'}"><span aria-hidden="true">${x.ok ? '✓' : '○'}</span> ${esc(x.text)}${!x.ok && x.ziel ? ` <a class="klein" href="${esc(zielAdresse(au, x.ziel))}" data-a="abDorthin" data-au="${esc(au.id)}">dorthin</a>` : ''}</li>`).join('')}</ul>
+    <ul class="schlicht ab-liste" id="ab-liste">${L.map(x => `<li class="${x.ok ? 'ok' : 'offen'}"><span aria-hidden="true">${x.ok ? '✓' : '○'}</span> ${!x.ok && x.ziel ? `<a href="${esc(zielAdresse(au, x.ziel))}" data-a="abDorthin" data-au="${esc(au.id)}" title="dorthin springen">${esc(x.text)}</a>` : esc(x.text)}</li>`).join('')}</ul>
     <div class="knopfreihe" id="ab-aktionen">${fertig || !F.darf(1) ? '' : `${gem ? '' : `<button class="b ${buero ? '' : 'primaer'}" data-a="abMelden" data-au="${esc(au.id)}">Fertig melden</button>`}
       ${buero ? `${gem ? `<button class="b" data-a="abZurueck" data-au="${esc(au.id)}">Zurückgeben</button>` : ''}<button class="b primaer" data-a="abAbschliessen" data-au="${esc(au.id)}">Auftrag abschließen</button>` : ''}`}</div>
     ${fertig || buero ? '' : `<p class="mut klein">${offen.length ? 'Offene Punkte kannst du erledigen oder beim Melden dem Büro erklären. ' : ''}Abgeschlossen wird der Auftrag vom Büro.</p>`}</div>`;
 }
 /** Merker „← Zurück zum Abschluss“: nach einem Sprung „dorthin“ zeigt die Zielseite den Rückweg */
 export const zurueckZeile = au => sessionStorage.getItem(ZURUECK) === au.id ? `<p id="fu-zurueckzeile"><a class="b klein" id="fu-zurueck" href="#/auftrag/${esc(au.id)}/schritt-abschluss">← Zurück zum Abschluss</a></p>` : '';
-A.abDorthin = el => { sessionStorage.setItem(ZURUECK, el.dataset.au); };
+A.abDorthin = el => { sessionStorage.setItem(ZURUECK, el.dataset.au); location.hash = el.getAttribute('href'); };      // offener Punkt der Prüfliste: zur Stelle springen, dort führt „← Zurück zum Abschluss“ zurück
 async function daten(id) { const m = await import('./auftrag.js'), au = hol(id), P = m.phasenVon(id), kette = m.ketteVon(au, P); return { au, P, kette, L: prueflisteVon(au, kette, P) }; }
 A.abMelden = async el => {
   const id = el.dataset.au, { au, L } = await daten(id), offen = () => L.filter(x => !x.ok);
