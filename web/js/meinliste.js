@@ -9,6 +9,9 @@ const PRIO_RANG = { Hoch: 0, Mittel: 1 };
 const plusTage = (datum, n) => { const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(datum || ''); if (!m) return ''; return new Date(Date.UTC(+m[1], +m[2] - 1, +m[3] + n)).toISOString().slice(0, 10); };
 /** „Dringend“: Priorität Hoch oder Frist innerhalb der nächsten 7 Tage (auch überfällig); heute = 'YYYY-MM-DD' */
 export const istDringend = (au, heute) => !!au && (au.prioritaet === 'Hoch' || (!!au.frist && au.frist <= plusTage(heute, TAGE)));
+/** Auftragskette Stufe 1: fertig gemeldet und seither nicht zurückgegeben (wie kette.js istGemeldet – dieses Modul bleibt ohne Imports) */
+const zeitVon = x => (x && typeof x === 'object' ? String(x.zeit || '') : '');
+export const istGemeldet = au => !!au?.gemeldet && !(au?.zurueck && zeitVon(au.zurueck) >= zeitVon(au.gemeldet));
 const liste = (daten, art) => (daten && Array.isArray(daten[art]) ? daten[art] : []).filter(Boolean);
 const mein = (istMein, v) => (Array.isArray(v) ? v : [v]).some(n => typeof n === 'string' && n.trim() && istMein(n));
 const fertig = a => !!a.archiv || String(a.status || '').trim().toLowerCase() === 'abgeschlossen';
@@ -68,7 +71,7 @@ export function meineDaten({ daten, istMein, heute, faellig, kundeVon, kundeName
     const a = A.get(e.anlage), k = kundeAn(a), au = alleAuftraege.get(e.auftrag);
     vorgaenge.push({ art: 'einsatz', id: e.id, titel: a ? titelAn(a) : 'Einsatz ohne Anlage', stand: stand(au || e), suchtext: suche(k && k.name, au && kundeNameVonAuftrag(au), sucheAn(a), au && au.nummer, au && au.titel, a ? '' : 'einsatz ohne anlage') });
   }
-  for (const au of meineAuftraege) vorgaenge.push({ art: 'auftrag', id: au.id, titel: `${au.nummer || ''} ${au.titel || ''}`.trim() || 'Auftrag', stand: standAuftrag(au), suchtext: suche(kundeNameVonAuftrag(au), au.nummer, au.titel, ...anlagenVon(au).map(sucheAn)) });
+  for (const au of meineAuftraege.filter(a => !istGemeldet(a))) vorgaenge.push({ art: 'auftrag', id: au.id, titel: `${au.nummer || ''} ${au.titel || ''}`.trim() || 'Auftrag', stand: standAuftrag(au), suchtext: suche(kundeNameVonAuftrag(au), au.nummer, au.titel, ...anlagenVon(au).map(sucheAn)) });
 
   const auftraege = meineAuftraege.map(au => ({ id: au.id, nummer: au.nummer || '', titel: au.titel || '', prio: au.prioritaet || '', frist: au.frist || '', kunde: kundeNameVonAuftrag(au), status: au.status || '' }))
     .sort((x, y) => (x.frist && y.frist ? x.frist.localeCompare(y.frist) : x.frist ? -1 : y.frist ? 1 : 0) || String(x.nummer).localeCompare(String(y.nummer)));
@@ -80,7 +83,10 @@ export function meineDaten({ daten, istMein, heute, faellig, kundeVon, kundeName
   const km = new Map();
   for (const a of meineAn) { const k = kundeAn(a); if (k && !km.has(k.id)) km.set(k.id, { id: k.id, name: k.name }); }
   const kunden = [...km.values()].sort((x, y) => String(x.name).localeCompare(String(y.name), 'de'));
-  return { termine, dringend, vorgaenge, auftraege, wartungen, kunden };
+  // fertig gemeldete Aufträge (für das Büro: alle, nicht nur eigene), älteste Meldung zuerst
+  const gemeldet = liste(daten, 'auftrag').filter(a => !a.intern && !(auftragFertig || fertig)(a) && istGemeldet(a)).sort((x, y) => zeitVon(x.gemeldet).localeCompare(zeitVon(y.gemeldet)) || String(x.id).localeCompare(String(y.id)))
+    .map(a => ({ id: a.id, nummer: a.nummer || '', titel: a.titel || '', kunde: kundeNameVonAuftrag(a) || '', zeit: zeitVon(a.gemeldet), von: a.gemeldet.von || '', hinweis: a.gemeldet.hinweis || '' }));
+  return { termine, dringend, vorgaenge, auftraege, wartungen, kunden, gemeldet };
 }
 
 /** Meine Vorgänge filtern: `suche` (alle Wörter im Suchtext, ohne Groß/Klein), `stand` ('laufend'|'pausiert'|'offen'|'alle'/leer; „offen“ = Auftrag noch nie gestartet), `art` ('pruefung'|'einsatz'|'auftrag'/leer). */

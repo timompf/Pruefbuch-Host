@@ -91,8 +91,12 @@ export function meinBereichAnsicht(el) {
   const wartungen = D.wartungen.length ? `<ul class="mein-liste">${wl.map(w => zeile(`<a href="#/anlage/${encodeURIComponent(w.id)}">${esc(w.titel)}</a>
       <br><small><span class="mut">${esc(w.kunde)}</span> <span class="${w.ueberfaellig ? 'fehler' : 'mut'}">${w.ueberfaellig ? 'überfällig seit' : 'fällig ab'} ${esc(de(w.datum))}</span></small>`, `data-wartung="${esc(w.id)}"`)).join('')}</ul>${wk}` : leer('Keine Wartung in den nächsten 30 Tagen fällig.');
   const kunden = D.kunden.length ? `<ul class="mein-liste mein-kunden">${D.kunden.map(k => zeile(`<a href="#/kunde/${encodeURIComponent(k.id)}">${esc(k.name || '–')}</a>`)).join('')}</ul>` : leer('Keine Anlagen mit dir als Techniker.');
+  // Auftragskette Stufe 1: fertig gemeldete Aufträge – für das Büro (ab Projektleiter), oben
+  const gemeldet = F.stufe() >= 2 && (D.gemeldet || []).length ? `<section class="karte mein-teil" data-teil="gemeldet" id="mein-gemeldet"><div class="mein-kopf"><h2>Fertig gemeldet <span class="zaehler">${D.gemeldet.length}</span></h2></div>
+    <ul class="mein-liste">${D.gemeldet.map(g => zeile(`<a href="#/auftrag/${encodeURIComponent(g.id)}/schritt-abschluss">${esc([g.nummer, g.titel].filter(Boolean).join(' ') || 'Auftrag')}</a>
+      <br><small class="mut">${esc([g.kunde, g.von, g.zeit ? de(g.zeit.slice(0, 10)) : ''].filter(Boolean).join(' · '))}</small>${g.hinweis ? `<br><small>${esc(g.hinweis)}</small>` : ''}`, `data-auftrag="${esc(g.id)}"`)).join('')}</ul></section>` : '';
   el.innerHTML = `<div class="titelzeile"><h1>Mein Bereich</h1></div>
-    <div class="mein-raster">
+    <div class="mein-raster">${gemeldet}
     ${abschnitt('termine', 'Meine nächsten Termine', termine, '<a class="b klein" href="#/kalender">alle</a>')}
     ${abschnitt('dringend', `Dringend${D.dringend.length ? ` <span class="zaehler">${D.dringend.length}</span>` : ''}`, dringend)}
     ${abschnitt('vorgaenge', 'Meine Vorgänge', werkzeug + `<div id="me-vg">${vorgaengeHtml(D.vorgaenge)}</div>`)}

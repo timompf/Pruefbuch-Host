@@ -21,6 +21,7 @@ import * as K from './kette.js';
 import * as AL from './ablaufleiste.js';
 import * as KD from './kunde.js';
 import { blattZeichnen } from './auftragsblatt.js';
+import * as AA from './abschlussauftrag.js';
 import * as PR from './pruefung.js';
 import { voKnopf, zeitenFuer } from './vorortui.js';
 
@@ -75,7 +76,7 @@ export async function auftragSeite(el, id, reiter, abschnitt, eigen = null) {   
     <div class="titelzeile"><h1>${titel} ${einzel && ph ? '' : standMarke(au, P, 'au-stand')}</h1><div class="knopfreihe">${F.auftragFertig(au) ? '' : ph ? voKnopf(ph.quelle, ph.id) : voKnopf('auftrag', id)}</div></div>
     <div class="auftragsseite">${einzel ? (ph ? `<p class="mut klein" id="au-internzeile">Interner Auftrag ${esc(au.nummer || '')} · <a href="#/auftrag/${esc(id)}/uebersicht">Auftragsdaten</a> · <a href="#/auftrag/${esc(id)}/zeiten">Zeiten</a> · <a href="#/auftrag/${esc(id)}/material">Material</a> · <a href="#/auftrag/${esc(id)}/aufgaben">Aufgaben</a></p>` : '') : AL.leisteHtml({ auftrag: au, kette: KE, aktiv })}
     ${unter.length ? `<nav class="unterreiter" id="au-reiter" aria-label="Abschnitte">${unter.map(([k, n]) => `<a href="#/auftrag/${esc(id)}/${esc(k)}" data-reiter="${esc(k)}" class="${k === r.reiter ? 'aktiv' : ''}">${esc(n)}</a>`).join('')}</nav>` : ''}
-    <section class="inhalt" id="au-inhalt"></section></div>`;
+    ${r.reiter === 'schritt-abschluss' ? '' : AA.zurueckZeile(au)}<section class="inhalt" id="au-inhalt"></section></div>`;
   AL.inSichtHolen($('#au-ablauf', el), id);
   const c = $('#au-inhalt');
   if (eigen) return eigen(c, au);
@@ -131,13 +132,9 @@ function schrittZeichnen(c, au, s, P) {
   location.replace(`#/auftrag/${au.id}`);
 }
 A.scBeginnen = async el => { const m = await import('./ibn.js'); return el.dataset.art === 'meldertausch' ? m.meldertauschStarten(el.dataset.anlage, { auftrag: el.dataset.au }) : m.ibnStarten(el.dataset.anlage, { auftrag: el.dataset.au }); };
-/** Schritt „Abschluss“ (Stufe 1, Teil 1a): Stand des Auftrags und seiner Schritte */
-function abschlussZeichnen(c, au, P) {
-  const KE = ketteVon(au, P).filter(s => s.art !== 'abschluss');
-  c.innerHTML = `<div class="karte" id="au-schritt"><h2>Abschluss ${standMarke(au, P)}</h2>
-    <ul class="schlicht" id="ab-schritte">${KE.map(s => `<li data-stand="${esc(s.stand)}"><span aria-hidden="true">${esc(K.STAND_ZEICHEN[s.stand])}</span> ${esc(s.name)} <small class="mut">${esc(K.STAND_NAMEN[s.stand] || '')}</small></li>`).join('')}</ul>
-    <div id="ab-aktionen"></div></div>`;
-}
+/** Schritt „Abschluss“: Prüfliste, Fertig melden, Zurückgeben, Abschließen (abschlussauftrag.js) */
+const abschlussZeichnen = (c, au, P) => AA.abschlussZeichnen(c, au, P, ketteVon(au, P), standMarke(au, P));
+
 
 /** Eingebettete Seite: ihre Seitenüberschrift wird Abschnittsüberschrift (eine h1 je Seite: der Auftrag) */
 const ueberschriften = d => d.querySelectorAll('h1').forEach(h => { const n = document.createElement('h3'); n.className = 'vorgangstitel'; n.innerHTML = h.innerHTML; h.replaceWith(n); });
@@ -194,7 +191,7 @@ function dokumenteZeichnen(c, au, P) {
   const I = new Set(P.map(p => p.id)), PN = phasenNamen(P);
   const D = liste('dokument', d => d.auftrag === au.id || I.has(d.pruefung) || I.has(d.vorgang)).sort((x, y) => String(y.zeit || y.datum || '').localeCompare(String(x.zeit || x.datum || '')));
   const ph = d => PN[d.pruefung] || PN[d.vorgang] || '';
-  c.innerHTML = `<h2>Dokumente <small class="mut">${D.length}</small></h2>
+  c.innerHTML = `${AA.revisionHinweis(au, ketteVon(au, P))}<h2>Dokumente <small class="mut">${D.length}</small></h2>
     ${D.length ? `<table class="liste eng" id="au-dokumente"><thead><tr><th>Dokument</th><th>Phase</th><th>Stand</th></tr></thead><tbody>${D.map(d => `<tr><td><a href="#/dokument/${esc(d.id)}?zurueck=${encodeURIComponent('#/auftrag/' + au.id + '/dokumente')}">${esc(d.titel || d.art || 'Dokument')}</a></td><td>${esc(ph(d))}</td><td>${d.fertig ? 'fertig ' + de(d.fertig) : 'in Bearbeitung'}</td></tr>`).join('')}</tbody></table>` : '<p class="leer">Noch keine Dokumente.</p>'}
     ${P.length ? `<p class="mut klein">Dateien (Fotos, Lieferscheine …) je Phase: ${P.map(p => `<a href="#/auftrag/${esc(au.id)}/phase-${esc(p.id)}/dokumente">${esc(PN[p.id])}</a>`).join(' · ')}</p>` : ''}`;
 }
