@@ -7,6 +7,7 @@ import * as F from './fach.js';
 import * as PH from './phasen.js';
 import * as PE from './personen.js';
 import { meineDaten, filtern } from './meinliste.js';
+import { standMarke } from './auftrag.js';
 
 /** Zustand von Suche und Filtern (bleibt beim Seitenwechsel erhalten, wie UE/TE in app.js) */
 const ME = { suche: '', stand: 'alle', art: '', alle: {} };   // alle[teil]: Abschnitt „Dringend“ bzw. „Wartungen“ aufgeklappt
@@ -85,7 +86,7 @@ export function meinBereichAnsicht(el) {
   const werkzeug = `<div class="werkzeug"><input type="search" id="me-suche" placeholder="Suchen: Kunde, Objekt, Anlage, Nummer …" value="${esc(ME.suche)}" data-i="meSuche" aria-label="Meine Vorgänge durchsuchen">
     <select data-c="meStand" aria-label="Stand">${[['laufend', 'Laufend'], ['pausiert', 'Pausiert'], ['offen', 'Offen (nicht gestartet)'], ['alle', 'Alle']].map(([v, t]) => `<option value="${v}" ${ME.stand === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
     <select data-c="meArt" aria-label="Art">${[['', 'Alle Arten'], ['pruefung', 'Prüfungen'], ['einsatz', 'Einsätze'], ['auftrag', 'Aufträge']].map(([v, t]) => `<option value="${v}" ${ME.art === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div>`;
-  const auftraege = D.auftraege.length ? `<ul class="mein-liste">${D.auftraege.map(au => zeile(`<a href="#/auftrag/${encodeURIComponent(au.id)}">${esc([au.nummer, au.titel].filter(Boolean).join(' ') || 'Auftrag')}</a> ${prioMarke(au.prio)}
+  const auftraege = D.auftraege.length ? `<ul class="mein-liste">${D.auftraege.map(au => zeile(`<a href="#/auftrag/${encodeURIComponent(au.id)}">${esc([au.nummer, au.titel].filter(Boolean).join(' ') || 'Auftrag')}</a> ${prioMarke(au.prio)}${hol(au.id) ? ' ' + standMarke(hol(au.id)) : ''}
       <br><small class="mut">${esc([au.kunde, au.status].filter(Boolean).join(' · '))}</small> <small>${fristText(au.frist, au.frist && au.frist < heute())}</small>`, `data-auftrag="${esc(au.id)}"`)).join('')}</ul>` : leer('Keine offenen Aufträge.');
   const wartungen = D.wartungen.length ? `<ul class="mein-liste">${wl.map(w => zeile(`<a href="#/anlage/${encodeURIComponent(w.id)}">${esc(w.titel)}</a>
       <br><small><span class="mut">${esc(w.kunde)}</span> <span class="${w.ueberfaellig ? 'fehler' : 'mut'}">${w.ueberfaellig ? 'überfällig seit' : 'fällig ab'} ${esc(de(w.datum))}</span></small>`, `data-wartung="${esc(w.id)}"`)).join('')}</ul>${wk}` : leer('Keine Wartung in den nächsten 30 Tagen fällig.');
