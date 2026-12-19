@@ -868,7 +868,7 @@ function notizen(c, a) {
   const N = liste('notiz', n => n.anlage === a.id).sort((x, y) => sortDe(y.datum, x.datum)), AU = liste('auftrag', x => F.auftragHat(x, a.id)).sort((x, y) => sortDe(y.datum, x.datum)), ed = F.darf(1);
   c.innerHTML = `<div class="titelzeile"><h2>Notizen und Bemerkungen</h2>${ed ? '<button class="b" data-a="notizNeu">＋ Notiz</button>' : ''}</div>
     <ul class="notizen">${N.map(n => `<li><small class="mut">${de(n.datum)} · ${esc(n.von || '')} · ${esc(n.art || 'Notiz')}</small><p>${esc(n.text)}</p>${ed ? `<button class="b mini" data-a="notizWeg" data-id="${n.id}">Entfernen</button>` : ''}</li>`).join('') || '<li class="leer">Keine Notizen.</li>'}</ul>
-    <div class="titelzeile"><h2>Aufträge</h2>${ed ? '<button class="b" data-a="auftragNeu">＋ Auftrag</button>' : ''}</div>
+    <div class="titelzeile"><h2>Aufträge</h2>${ed && F.darfTaetig('auftraege', a) ? '<button class="b" data-a="auftragNeu">＋ Auftrag</button>' : ''}</div>
     <table class="liste k-auftrag"><thead><tr><th>Datum</th><th>Nummer</th><th>Titel</th><th>Status</th><th></th></tr></thead><tbody>
     ${AU.map(x => `<tr><td>${de(x.datum)}</td><td><a href="#/auftrag/${x.id}">${esc(x.nummer || '')}</a>${x.intern ? ' <span class="marke grau">intern</span>' : ''}</td><td>${esc(x.titel || '')}<br><small class="mut">${esc((x.text || '').slice(0, 140))}</small>${(x.positionen || []).length ? `<br><small>${posText(x)}</small>` : ''}</td><td>${esc(x.status || '')}${x.archiv ? ' <small class="mut">(Archiv)</small>' : ''}</td><td>${ed ? `<button class="b mini" data-a="auftragBearb" data-id="${x.id}">Bearbeiten</button> ` : ''}<button class="b mini" data-a="laufzettelWord" data-id="${x.id}">Laufzettel</button></td></tr>`).join('')}</tbody></table>${AU.length ? '' : '<p class="leer">Keine Aufträge.</p>'}`;
 }
@@ -889,6 +889,8 @@ export async function auftragDialog(id, aid = AID, vorgabe = null) {
   const VG = id ? liste('einsatz', e => e.auftrag === id).sort((x, y) => sortDe(x.datum, y.datum)) : [], anlVg = id && hol(w.anlage);
   const E = await import('./einsatz.js');
   const KD = await import('./kunde.js'), KT = await import('./kontakte.js'), SW = await import('./suchwahl.js');
+  // Stufe 1 der Auftragskette: Auftragsart und Schritte legt fest, wer Aufträge anlegen darf (das Büro); interne Aufträge haben keine Kette
+  const SC = !w.intern && F.darfTaetig('auftraege') ? await import('./schritte.js') : null; let sc = null;
   // Vorgänge im Auftrag: verknüpfte Einsätze öffnen, weitere im selben Auftrag anlegen (Folgeschritte entstehen hier, nicht als neuer Auftrag)
   const vorgaenge = !id ? '' : `<h3>Vorgänge</h3><div id="auvg">${VG.length ? `<ul class="schlicht">${VG.map(e => `<li><a href="#/einsatz/${e.id}" data-zu>${de(e.datum)} · ${esc(E.EARTEN[e.art] || e.art)}: ${esc(e.titel || '')}</a> <span class="marke ${e.status === 'abgeschlossen' ? 'gruen' : 'gelb'}">${e.status === 'abgeschlossen' ? 'abgeschlossen' : 'offen'}</span></li>`).join('')}</ul>` : '<p class="mut">Noch keine Vorgänge in diesem Auftrag.</p>'}
     ${anlVg && F.darf(1) ? `<div class="knopfreihe">${['unterweisung', 'abnahme', 'uebergabe', 'instandsetzung'].filter(k => F.darfTaetig(F.EINSATZ_TAET[k], anlVg)).map(k => `<button type="button" class="b klein" data-auvgneu="${k}">＋ ${esc(E.EARTEN[k])}</button>`).join('')}</div>` : ''}</div>`;
@@ -897,6 +899,7 @@ export async function auftragDialog(id, aid = AID, vorgabe = null) {
     ['prioritaet', 'Priorität', 'wahl', { werte: ['Niedrig', 'Mittel', 'Hoch'] }], ['massnahme', 'Grund der Maßnahme', 'textlang', { zeilen: 2 }],
     ['text', 'Beschreibung / Leistung', 'textlang', { zeilen: 3 }], ['zeit', 'Zeitaufwand', 'text'], ['zone', 'Fahrzone', 'text', { max: 10, platz: (() => { const o = F.objektVon(hol(aid || w.anlage)); return o?.zone ? `aus Objekt: ${o.zone}` : 'aus Objekt (keine hinterlegt)'; })() }], ['besonderheiten', 'Besonderheiten', 'text'], ['techniker', 'Techniker', 'liste', { werte: F.techniker }], ['notiz', 'Notiz (nur im Auftrag sichtbar)', 'text']], w)}
     ${felder([['frist', 'Frist', 'datum']], w, 'au-')}
+    ${SC ? SC.schritteHtml(w) : ''}
     ${(() => { const v = KD.auftragAuswahl(aid || w.anlage); return `<div class="feld breit"><span>Kunde des Auftrags (optional)</span>${SW.wahlFeld('au-kunde', 'kunde', w.kunde || '', { leer: '– Kunde der Anlage (Vertragskunde) –', aktion: 'auKundeWechsel', knopf: 'Kunde auswählen' })}</div>
       ${KT.kontakteFeld(Array.isArray(w.kontakte) && w.kontakte.length ? w.kontakte : w.ansprechpartner ? [{ name: w.ansprechpartner, funktion: '', daten: [], quelle: '' }] : [], KT.kontaktAuswahl({ kunde: w.kunde || '', anlage: aid || w.anlage }))}
       <label class="feld"><span>Rechnungsadresse</span><select id="f-rechnung" data-f="rechnung"><option value="">– wie Kunde / keine Angabe –</option>${[...new Set([...v.re, ...(w.rechnung ? [w.rechnung] : [])])].map(x => `<option value="${esc(x)}" ${x === w.rechnung ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label>`; })()}
@@ -921,9 +924,11 @@ export async function auftragDialog(id, aid = AID, vorgabe = null) {
       }
       const verlauf = [...(w.verlauf || [])];
       if (!id || x.status !== w.status) verlauf.push({ stand: x.status, zeit: jetztIso(), von: S.benutzer.name });
-      neuId = speichere('auftrag', id, { anlage: ziel, anlagen: [ziel, ...F.auftragAnlagen(w).filter(y => y !== ziel)], ...x, kunde: $('#au-kunde', d).value || '', kontakte: KT.kontakteLesen(d), ansprechpartner: null, rechnung: $('#f-rechnung', d).value, positionen: pos, verlauf, grund: $$('[data-augrund]', d).filter(c => c.checked).map(c => c.dataset.augrund) });
+      sc = SC ? SC.schritteLesen(d, w) : null; if (sc) sc.anlage = ziel;
+      neuId = speichere('auftrag', id, { ...(sc ? { ...(sc.art || !id ? { art: sc.art } : {}), ...sc.felder } : {}), anlage: ziel, anlagen: [ziel, ...F.auftragAnlagen(w).filter(y => y !== ziel)], ...x, kunde: $('#au-kunde', d).value || '', kontakte: KT.kontakteLesen(d), ansprechpartner: null, rechnung: $('#f-rechnung', d).value, positionen: pos, verlauf, grund: $$('[data-augrund]', d).filter(c => c.checked).map(c => c.dataset.augrund) });
     }
   }, d => { if (id) d.dataset.auftrag = id; d.dataset.anlage = aid || w.anlage || ''; });
+  if (ok && sc?.neu.length) await SC.einsaetzeAnlegen(neuId || id, sc.anlage, sc.neu);      // Einsätze der neuen Schritte im Stand „geplant“
   if (ok) UI.neuZeichnen();
   // Liste 12.12.2026: Wird der Auftrag abgeschlossen (letzter Status), Dokumente und Pläne an der Anlage ablegen – nach Rückfrage
   if (ok && id && !F.auftragFertig(w) && F.auftragFertig(hol(id))) { vorgangBeenden('auftrag', id); await (await import('./auftragablage.js')).auftragAblegen(id); }   // fertig: Vor-Ort-Eintrag von heute schließen

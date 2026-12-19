@@ -26,6 +26,10 @@ export { isoWoche } from './internauftrag.js';
 export { internNummer } from './vorgangauftrag.js';
 export const auftragText = au => au ? `${au.nummer || ''}${au.intern ? ' (intern)' : ''}` : '';
 
+/** Einsatz zu einem Schritt eines Auftrags im Stand „geplant“ anlegen (Stufe 1 der Auftragskette): ohne Dialog, ohne Zeit vor Ort – die entsteht erst mit „Starten“ */
+export function einsatzGeplant(aid, art, auftrag, { techniker = '', titel = '' } = {}) {
+  return speichere('einsatz', null, { anlage: aid, art, titel: titel || EARTEN[art] || art, datum: heute(), techniker, auftrag, artName: EARTEN[art] || art, status: 'offen', angelegt: jetztIso(), ...(art === 'uebergabe' ? { checkliste: F.vorgaben().uebergabe } : {}) });
+}
 /** neuer Einsatz an einer Anlage. vor = {art, titel, auftrag (Kennung), techniker, folgeVon}: z. B. aus einem Auftrag oder als Folgeschritt */
 export async function einsatzNeu(aid, vor = {}) {
   const a = hol(aid);
