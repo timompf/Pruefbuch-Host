@@ -106,3 +106,16 @@ export function ablaufstand({ auftrag = {}, phasen = [], fertig = false } = {}) 
   if (!begonnen) return 'geplant';
   return auftrag.pausiert && !(phasen || []).some(p => p && phasenStand(p) === 'laeuft') ? 'pausiert' : 'arbeit';
 }
+
+/** Sammlung des Auftrags (Auftragsblatt): Mängel, Notizen und Fotos aller Schritte, jeder Eintrag mit dem Namen seines Schritts.
+ *  maengel = [{ id, text, offen, vorgang }] · notizen = [{ id, text, art, vorgang }] · dateien = [{ id, name, kat, bezug }] (bezug: vorgang:<id> | mangel:<id> | auftrag:<id>).
+ *  Einträge ohne Phase (oder mit unbekanntem Vorgang) gehören zum Schritt „Arbeiten“. */
+export function sammlung({ kette = [], maengel = [], notizen = [], dateien = [] } = {}) {
+  const N = new Map((kette || []).filter(s => s && s.vorgang).map(s => [String(s.vorgang), s.name]));
+  const zu = v => ({ vorgang: N.has(String(v || '')) ? String(v) : '', schritt: N.get(String(v || '')) || SCHRITTNAMEN.arbeiten });
+  const M = (maengel || []).filter(Boolean).map(m => ({ id: m.id, text: String(m.text || ''), offen: !!m.offen, ...zu(m.vorgang) }));
+  const mv = new Map((maengel || []).filter(Boolean).map(m => [String(m.id), m.vorgang]));
+  const F = (dateien || []).filter(d => d && klein(d.kat) === 'foto').map(d => { const [art, id] = String(d.bezug || '').split(':');
+    return { id: d.id, name: String(d.name || ''), ...zu(art === 'vorgang' ? id : art === 'mangel' ? mv.get(String(id)) : '') }; });
+  return { maengel: M, notizen: (notizen || []).filter(Boolean).map(n => ({ id: n.id, text: String(n.text || ''), art: n.art || '', ...zu(n.vorgang) })), fotos: F };
+}
