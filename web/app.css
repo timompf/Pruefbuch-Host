@@ -1066,3 +1066,38 @@ input.unbekannt{outline:2px dashed #c77700}
 @media (max-width:700px){.sg-karten{grid-template-columns:minmax(0,1fr)}}
 .sg-karte{display:flex;flex-direction:column;gap:4px;margin:0}.sg-karte .sg-kopf[role=button]{cursor:pointer}
 .sg-karte .sg-fuss{margin-top:auto;padding-top:6px;border-top:1px solid var(--linie)}
+
+/* ===== Befunde Teil E vom 18.12.2026, Paket 2 (E1): Übersicht am Handy – kompakte Karte, Filter hinter einem Knopf, Legende hinter „?“ ===== */
+.nur-karte,.ue-werkzeug>.ue-filterknopf,.ue-werkzeug>.ue-legknopf{display:none}
+.ue-filterknopf.aktiv{border-color:var(--akzent);color:var(--akzent);font-weight:600}
+@media (max-width:700px){
+  .ue-werkzeug>input[type=search]{flex:1 1 9rem;min-width:9rem}
+  .ue-werkzeug>.ue-filterknopf{display:inline-flex;flex:0 0 auto}
+  .ue-werkzeug:not(.auf)>select{display:none}
+  .ue-werkzeug>.ue-legknopf{display:inline-flex;flex:0 0 auto;min-width:2.5rem}
+  .ue-legende:not(.auf)>.ue-leg{display:none}
+  .ue-legende{margin:0 0 4px;font-size:.8rem}.ue-werkzeug{margin-bottom:4px}
+}
+/* Karte: Kunde · Objekt und Ort · Anlage neben den Wartungsfeldern · Techniker, Mängel, Aufträge. Feste Spalten, damit jede Angabe an ihrem Platz bleibt. */
+table.liste.karten.k-ue .nur-karte{display:inline}
+table.liste.karten.k-ue>tbody>tr{grid-template-columns:minmax(0,1fr) 5.3rem 5.3rem;grid-template-areas:"ku ku ku" "ob ob ob" "an wa wa" "te mg au";gap:3px 6px;padding:8px 10px;margin-bottom:6px;align-items:center}
+table.liste.karten.k-ue>tbody>tr>td::before{display:none!important}
+table.liste.karten.k-ue>tbody>tr>td::after{content:none!important}
+table.liste.karten.k-ue>tbody>tr>td[data-l="Intervall"],table.liste.karten.k-ue>tbody>tr>td.aktion,table.liste.karten.k-ue>tbody>tr>td br{display:none}
+table.liste.karten.k-ue>tbody>tr>td[data-l="Kunde"] small{margin-left:6px}
+table.liste.karten.k-ue>tbody>tr>td[data-l="Objekt"] small{display:none}
+table.liste.karten.k-ue>tbody>tr>td[data-l="Anlage"] small{display:none}
+table.liste.karten.k-ue>tbody>tr>td[data-l="Techniker"]{color:var(--mut);font-size:.9rem;min-height:1.5rem}
+table.liste.karten.k-ue>tbody>tr>td[data-l="Mängel"],table.liste.karten.k-ue>tbody>tr>td[data-l="Aufträge"]{text-align:right;white-space:nowrap}
+table.liste.karten.k-ue>tbody>tr>td.qzelle .q{min-height:2.1rem;padding:2px 1px}
+table.liste.karten.k-ue>tbody>tr>td.qzelle .q small{font-size:.68rem}table.liste.karten.k-ue>tbody>tr>td.qzelle .q b{font-size:.72rem}
+/* Paket 2 (E14, E16): Anlage › Übersicht – Kennzahlen am Handy zweispaltig und flach, Block „Vor Ort“ mit der kleinen Kundenübersicht */
+@media (max-width:700px){
+  .an-kennzahlen{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  .an-kennzahlen .kachel{padding:8px 10px}.an-kennzahlen .kachel h3{margin:0 0 2px}.an-kennzahlen .kachel p{margin:0}.an-kennzahlen .gross{font-size:1.3rem}
+  .an-kennzahlen .kachel .b{margin-top:4px}.an-kennzahlen .qreihe .q{padding:3px 5px}
+}
+.vorort p{margin:.2rem 0 .5rem}.vorort .vo-hinweis{margin:.3rem 0 .6rem}
+ul.vo-kontakte{list-style:none;margin:.2rem 0 .6rem;padding:0}
+ul.vo-kontakte>li{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;padding:6px 0;border-top:1px solid var(--linie);border-bottom:0}
+ul.vo-kontakte>li>.vo-name{flex:1 1 12rem;min-width:0}ul.vo-kontakte>li>.vo-tel{font-weight:600;white-space:nowrap}ul.vo-kontakte>li>.vo-mail{overflow-wrap:anywhere;min-width:0}
