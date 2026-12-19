@@ -1105,3 +1105,8 @@ ul.vo-kontakte>li{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;pa
 ul.vo-kontakte>li>.vo-name{flex:1 1 12rem;min-width:0}ul.vo-kontakte>li>.vo-tel{font-weight:600;white-space:nowrap}ul.vo-kontakte>li>.vo-mail{overflow-wrap:anywhere;min-width:0}
 /* Paket 3 (E8): Stand des Kunden im Kopf der Kundenseite */
 #kd-stand{margin:.1rem 0 .7rem;font-size:.95rem}#kd-stand b{font-weight:600}
+/* Auftragskette Stufe 1: Auftragsart und Schritte im Auftragsdialog */
+#au-schritte .sc-liste{display:grid;gap:4px;margin:.3rem 0;padding:0}
+#au-schritte .sc-zeile{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:3px 8px;border:1px solid var(--linie);border-radius:6px;background:var(--flaeche)}
+#au-schritte .sc-zeile>.check{flex:1 1 auto;min-width:0;margin:0}#au-schritte .sc-knoepfe{display:flex;gap:4px;flex:none}
+#au-schritte .sc-weitere>summary{cursor:pointer;color:var(--mut);padding:4px 0}
