@@ -13,7 +13,7 @@ try:
         pid = vorgang_offen(pg)
         pg.wait_for_selector("#ph-abschnitte .ph-leiste a")   # 16.12.2026 (1.0a): als Phasenreiter des internen Auftrags
         nav = [x.strip() for x in pg.locator("#ph-abschnitte .ph-leiste a").all_inner_texts()]
-        L.pruefe(nav == ["Angaben", "Anlage", "Prüfung", "Bericht"], "Abschnitte Angaben (bisher „Überblick“, gewollte Änderung 19.12.2026) · Anlage · Prüfung · Bericht", nav)
+        L.pruefe(nav == ["Angaben", "Anlage", "Melder", "Bericht"], "Abschnitte Angaben (bisher „Überblick“) · Anlage · Melder (bisher „Prüfung“) · Bericht – gewollte Änderungen 19.12.2026", nav)
         ibn_zu(pg, "anlage")
         pg.click('#ia-matrix [data-k="1/1"]', button="right"); pg.click('.kontextmenue [data-mm="s:getauscht"]')   # seit 13.12.2026 über das Menü statt Vorauswahl
         expect(pg.locator('#ia-matrix [data-k="1/1"]')).to_have_class(re.compile("ent-getauscht")); L.gut("Melder 1/1 als getauscht gekennzeichnet")

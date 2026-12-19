@@ -52,10 +52,10 @@ export const ckListeVon = v => v?.art === 'unterweisung' || v?.art === 'uebergab
 export function ckVon(v) {
   const liste = ckListeVon(v), a = hol(v?.anlage), tab = tabVon(v), tabAktiv = tab.profil.id !== 'keine';
   const grund = CL.vorgabeFuer(liste || 'uebergabe', CL.anlagenart(a), hol('checklisten') || {}, KAT?.ibn?.[a?.typ] || KAT?.ibn?.ALLG);
-  return { liste, vorgabe: CL.mitTab(grund, liste, tabAktiv ? tab.profil : null), tab, tabAktiv };
+  return { liste, vorgabe: CL.mitTab(grund, liste, tabAktiv ? tab.profil : null), tab, tabAktiv, offen: liste === 'ibn' };   // Teil F: „Abnahme & Aufschaltung“ beginnt ohne Vorbelegung
 }
 /** Stand der Checkliste eines Vorgangs (festgeschrieben: nur die gespeicherten Felder) */
-export const ckStand = v => { const c = ckVon(v); return CL.checklisteStand(v, c.vorgabe, { tabAktiv: c.tabAktiv }); };
+export const ckStand = v => { const c = ckVon(v); return CL.checklisteStand(v, c.vorgabe, { tabAktiv: c.tabAktiv, offen: c.offen }); };
 /** TAB-Zeile fürs Dokument: festgeschrieben aus cktab, sonst die geltende */
 export const ckTabText = v => { const t = v?.ckfest ? v.cktab : (() => { const g = tabVon(v); return g.profil.id === 'keine' ? null : g.profil; })(); return t ? `${t.name}${t.stand ? ', Stand ' + t.stand : ''}` : ''; };
 export const basisTyp = k => BASIS?.typen[k] || null;
@@ -109,9 +109,10 @@ export function volleSicht() {
 export const NUR_VOLLE_SICHT = 'Kundenlisten-Import und Klärungsliste nur mit uneingeschränkter Sicht (alle Kunden und Anlagen freigegeben, Gerät mit vollem Datenumfang).';
 /** Tätigkeit freigegeben? (Rechte je Benutzer wie im Service Assistant; ohne Angabe gelten alle) */
 /** seit 1.4: Einsatzarten einzeln, Revision und Mail-Versand; für einen Hersteller oder ein Fabrikat kann eine eigene Liste gelten (rechte.taetigHer) */
-export const TAETIGKEITEN = { wartung: 'Wartung', inspektion: 'Inspektion', inbetriebnahme: 'Inbetriebnahme', instandsetzung: 'Instandsetzung und Störungseinsatz', errichtung: 'Errichtung / Montage',
-  abnahme: 'Abnahme und Sachverständigenprüfung', uebergabe: 'Übergabe und Unterweisung', revision: 'Protokolle nachträglich bearbeiten (Revision)', maengel: 'Mängel abstellen', auftraege: 'Aufträge anlegen und ändern', mail: 'Dokumente per E-Mail versenden' };
-export const EINSATZ_TAET = { instandsetzung: 'instandsetzung', stoerung: 'instandsetzung', errichtung: 'errichtung', abnahme: 'abnahme', sv: 'abnahme', uebergabe: 'uebergabe', unterweisung: 'uebergabe' };
+export const TAETIGKEITEN = { wartung: 'Wartung', inspektion: 'Inspektion', inbetriebnahme: 'Inbetriebnahme', instandsetzung: 'Instandsetzung und Störungseinsatz',
+  abnahme: 'Begleitung Sachverständigenabnahme', uebergabe: 'Übergabe und Unterweisung', revision: 'Protokolle nachträglich bearbeiten (Revision)', maengel: 'Mängel abstellen', auftraege: 'Aufträge anlegen und ändern', mail: 'Dokumente per E-Mail versenden' };
+// Teil F (19.12.2026): die Tätigkeit „Errichtung / Montage“ entfällt; frühere Errichtungen zählen zur Instandsetzung
+export const EINSATZ_TAET = { instandsetzung: 'instandsetzung', stoerung: 'instandsetzung', errichtung: 'instandsetzung', abnahme: 'abnahme', sv: 'abnahme', uebergabe: 'uebergabe', unterweisung: 'uebergabe' };
 export function darfTaetig(t, anlage = null) {
   if (stufe() >= 3) return true;
   const rc = S.benutzer?.rechte || {}; let tl = rc.taetig;
@@ -130,7 +131,7 @@ export function darfTaetig(t, anlage = null) {
 /** Auswahllisten: Auslieferungsstand, überschrieben durch die Einstellungen des Administrators */
 // kundenrolle (1.8.0): Vorschläge, die Rolle ist frei eingebbar
 // terminzweck (1.9.0, Spec B5): Zwecke der Termine im Auftrag (Administrator)
-export const TERMINZWECKE = ['Wartung', 'Inspektion', 'Inbetriebnahme', 'Instandsetzung', 'Störungseinsatz', 'Montage', 'Lieferung', 'Baubesprechung', 'Begehung', 'Abnahme (Sachverständiger)', 'Unterweisung', 'Übergabe', 'Sonstiges'];
+export const TERMINZWECKE = ['Wartung', 'Inspektion', 'Inbetriebnahme', 'Instandsetzung', 'Störungseinsatz', 'Montage', 'Lieferung', 'Baubesprechung', 'Begehung', 'Sachverständigenabnahme', 'Unterweisung', 'Übergabe', 'Sonstiges'];
 export function listen() { const e = hol('listen') || {}; const l = { kundenrolle: [...ST.ROLLEN], terminzweck: [...TERMINZWECKE], ...KAT.listen }; for (const [k, v] of Object.entries(e)) if (Array.isArray(v)) l[k] = v; return l; }
 /** Kapazität (Ah) aus der Typbezeichnung gängiger Serien: WP7.2-12, NP7-12, SB12-7.2V0 */
 export const akKap = t => { const m = String(t || '').match(/^(?:WP|NP)(\d+(?:\.\d+)?)-12|^SB12-(\d+(?:\.\d+)?)/i); return m ? (m[1] || m[2]) : ''; };

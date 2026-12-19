@@ -17,6 +17,7 @@ import { ereignisImportDialog } from './importe.js';
 import { artikelZuPunkt } from './wiki.js';
 import { plausWartung, plausNetz, plausHtml, plausStand, sidVon } from './plaus.js';
 import * as MP from './melderpruefung.js';
+import { reihenfolgeKarte } from './reihenfolgeliste.js';
 import * as MX from './meldermatrix.js';
 import { inRev, revZeile, revKnopf, revFassungen, revSigFehlt, revAbschlussFelder, sigAlt, revName, revNr, protokollNeuHinweis, protokollSperre, protokollGesperrt, protokollNeuErzeugen } from './revision.js';
 import { zeitenFuer, voKnopf, startenBeimAnlegen, vorgangBeenden, vorgangAlleBeenden, internerAuftragFertig } from './vorortui.js';
@@ -247,7 +248,7 @@ export function matrixMelder(p, a, frueher = null) {
 const MATRIX_HINWEIS = '<p class="mut klein" id="mx-hinweis">Ein Klick schaltet weiter: geprüft → Mangel → nicht möglich → offen. Rechtsklick (am Handy: lange drücken) öffnet das Menü mit allen Ergebnissen, Bemerkung, Plan und Notiz – auch an der Gruppe („⋯“).</p>';
 function melder(c, p, a) {
   const G = F.gruppenVon(a), E = melderErg(p), js = F.jahresStand(a.id, p.jahr, p.id), alle = F.melderVon(a), M = matrixMelder(p, a, js);
-  const RFK = new Map(reihenfolgeVon(p, a).map(r => [`${r.mg}/${r.nr}`, r]));   // 16.12.2026 (2.1): Klicknummer und Reihenfolge je Melder
+  const RV = reihenfolgeVon(p, a), RFK = new Map(RV.map(r => [`${r.mg}/${r.nr}`, r]));   // 16.12.2026 (2.1): Klicknummer und Reihenfolge je Melder
   const n = { ok: 0, mangel: 0, np: 0, pnm: 0 }; for (const m of alle) if (E[m.key]?.e) n[E[m.key].e]++;
   const nochJahr = alle.filter(m => !E[m.key]?.e && !js.has(m.key)).length;
   c.innerHTML = `<div class="titelzeile"><h2>Melderprüfung</h2><div class="knopfreihe"><button class="b" data-a="prLogImport">Geprüfte Melder aus Ereignisspeicher</button></div></div>
@@ -261,7 +262,7 @@ function melder(c, p, a) {
         const cls = z === 'pnm' ? 'np' : z === 'offen' ? '' : z;
         return `<button class="mz ${cls}${e?.bem ? ' mit-bem' : ''}${r ? ' rb-' + r.stand : ''}" data-klick="${r ? r.klick : ''}" data-a="prMelder" data-k="${k}" data-z="${z}" title="MG ${g.mg} / Melder ${m.nr} · ${esc(F.melderTypName(art))}${m.ort ? ' · ' + esc(m.ort) : ''} · ${MP.ZUSTAND_TEXT[z]}${e?.bem ? ' · ' + esc(e.bem) : ''}${e?.ts ? ' · ' + esc(e.ts) : ''}${e?.q ? ' · aus ' + esc(e.q) : ''}${f ? ` · geprüft Q${f.q}` : ''}${r ? ` · Klick ${r.klick}${r.stand === 'abweichend' ? ` · ⚠ Reihenfolge abweichend (Klick ${r.klick} / Ereignis ${r.ereignis})` : r.stand === 'bestaetigt' ? ' · Reihenfolge bestätigt' : ''}` : ''}">${MX.zelleInhalt(art, m.nr, MX.marke(z, f))}</button>`; }).join('')}</div></div>`).join('')}</div>
     <p class="leer" id="mx-kein" hidden>Kein Melder passt zum Filter.</p>
-    ${G.length ? '<div id="mx-auswertung" class="mx-auswertung"></div>' : '<p class="leer">Diese Anlage hat noch keine Meldegruppen. Lege sie unter Anlagentechnik an oder importiere sie.</p>'}`;
+    ${G.length ? reihenfolgeKarte(p, RV, E) + '<div id="mx-auswertung" class="mx-auswertung"></div>' : '<p class="leer">Diese Anlage hat noch keine Meldegruppen. Lege sie unter Anlagentechnik an oder importiere sie.</p>'}`;
   if (Object.keys(E).length) import('./kontrollliste.js').then(m => { if (c.isConnected && !c.querySelector('#kontrollliste')) m.kontrollBlock(c, hol(p.id)); });   // Kontrollliste (seit 1.7.0)
   const U = new Set(Object.entries(p).filter(([k, v]) => k.startsWith('u_') && v).flatMap(([k, v]) => Object.entries(v).filter(([, x]) => x).map(([nr]) => `${k.slice(2)}/${nr}`)));
   for (const b of c.querySelectorAll('.mz[data-k]')) if (U.has(b.dataset.k)) { b.classList.add('unsicher'); b.title += ' · erneut prüfen'; }

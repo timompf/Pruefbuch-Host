@@ -1,6 +1,7 @@
 // BMA Servicebuch – Dokumentmodell (seit 1.7.0, Spec 5). Rein, importiert nur die reinen Module geraete.js und steuermatrix.js.
 import { geraeteverzeichnis } from './geraete.js';
 import * as SMX from './steuermatrix.js';
+import { offeneMelderText } from './kurzhinweis.js';
 export const GERAETE_KOPF = ['Anzahl', 'Bezeichnung', 'Hersteller', 'Gerätetyp', 'VdS-Nummer'];
 // Ein Dokument besteht aus Blöcken (kopfdaten, tabelle, text, unterschrift, bild). Kopfleiste aus drei umrahmten Kacheln:
 // links Firmenlogo, Mitte Titel, rechts „Seite n / m“. Fußleiste ohne Kacheln: links JJJJ-MM-TT-OBJEKT-DOKUMENT (Datum der
@@ -78,7 +79,8 @@ export function dokumentAusDaten(art, a, entwurf, p, ctx = {}) {
     if (MP.length) B.push({ art: 'tabelle', titel: 'Messwerte Schallpegel', kopf: ['Nr.', 'Ort', 'Ruhepegel dB(A)', 'Alarm dB(A)'], zeilen: MP.map(m => [String(m.nr), m.ort || '', String(m.ruhe ?? ''), String(m.alarm ?? '')]) });
     const MS = (ctx.messpunkte || []).filter(m => m.art === 'stipa');   // 16.12.2026 (2.6, E1): wie im bisherigen Abschlussprotokoll
     if (MS.length) B.push({ art: 'tabelle', titel: 'Messwerte STIPA', kopf: ['Nr.', 'Ort', 'Etage', 'Bereich', 'STI'], zeilen: MS.map(m => [String(m.nr), m.ort || '', m.etage || '', m.bereich || '', String(m.sti ?? '')]) });
-    if ((ctx.offeneMelder || []).length) B.push({ art: 'text', titel: 'Offene bzw. erneut zu prüfende Melder', text: ctx.offeneMelder.join(', ') + (p.abschlussBem ? '\nBemerkung: ' + p.abschlussBem : '') });   // 16.12.2026 (2.6, E1)
+    // 16.12.2026 (2.6, E1) · Teil F (19.12.2026): pauschaler Hinweis mit Anzahl statt der Aufzählung jedes Melders
+    if ((ctx.offeneMelder || []).length) B.push({ art: 'text', titel: 'Noch zu prüfende Melder', text: offeneMelderText(ctx.offeneMelder.length, ctx.melderGesamt || 0) + (p.abschlussBem ? '\nBemerkung: ' + p.abschlussBem : '') });
     const bem = [p.bem, protokollVermerke(p)].filter(Boolean).join('\n'); if (bem) B.push({ art: 'text', titel: 'Bemerkungen', text: bem });
     if ((ctx.ibnMaengel || []).length) B.push(maengelTabelle('Mängel der Inbetriebnahme', ctx.ibnMaengel));   // 1.9.0: Mängel der IBN-Phase
     B.push({ art: 'unterschrift', rollen: ['Errichter', 'Betreiber'] });

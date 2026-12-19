@@ -1036,9 +1036,6 @@ tr.zeilenklick,[data-zeilenklick]{cursor:pointer}tr.zeilenklick:focus-visible,[d
 .k-auftrag .au-phasen-zeile { max-width: 13em; }
 .k-auftrag .au-phasen-zeile li { white-space: normal; overflow-wrap: anywhere; font-size: .9em; }
 /* Lastenheft 16.12.2026 (2.7): Karte „Abnahme & Aufschaltung“ auf der IBN-Übersicht */
-.ck-karte > summary { cursor: pointer; }
-.ck-karte .ck-gruppe-kurz { margin: 6px 0; }
-.ck-karte .check { display: flex; gap: 6px; align-items: flex-start; margin: 2px 0; }
 /* Lastenheft 16.12.2026 (2.5 D3/D4): Verzeichnisse – Angaben oben, Protokollansicht darunter; Zeilen ziehen/sortieren */
 .dokeditor.gestapelt{grid-template-columns:minmax(0,1fr)}
 .dokeditor.gestapelt .dk-tab{table-layout:fixed;width:100%}
@@ -1115,6 +1112,8 @@ ul.vo-kontakte>li>.vo-name{flex:1 1 12rem;min-width:0}ul.vo-kontakte>li>.vo-tel{
 .ablaufleiste>a{position:relative;flex:none;display:inline-flex;align-items:center;gap:5px;min-height:2.4rem;padding:4px 11px;border:1px solid var(--linie);border-radius:999px;background:var(--flaeche);color:var(--text);text-decoration:none;white-space:nowrap;font-size:.92rem}
 .ablaufleiste>a.aktiv{border-color:var(--akzent);background:var(--akzent-h);font-weight:600}
 .ablaufleiste>a:focus-visible{outline:2px solid var(--akzent);outline-offset:1px}
+.ablaufleiste>.al-neu{flex:none;min-width:2.75rem;min-height:2.4rem;padding:0 10px;border:1px dashed var(--akzent);border-radius:999px;background:var(--flaeche);color:var(--akzent);font-size:1.15rem;line-height:1;cursor:pointer}
+.ablaufleiste>.al-neu:hover{background:var(--akzent-h)}.ablaufleiste>.al-neu:focus-visible{outline:2px solid var(--akzent);outline-offset:1px}
 .ablaufleiste .al-z{font-size:.95em;line-height:1}
 .ablaufleiste>a[data-stand=fertig] .al-z{color:var(--gruen)}.ablaufleiste>a[data-stand=laeuft] .al-z{color:var(--akzent)}.ablaufleiste>a[data-stand=pausiert] .al-z,.ablaufleiste>a[data-stand=revision] .al-z{color:var(--gelb)}
 .ablaufleiste>a[data-stand=geplant],.ablaufleiste>a[data-stand=fehlt]{color:var(--mut)}.ablaufleiste>a[data-stand=geplant].aktiv{color:var(--text)}
@@ -1153,3 +1152,16 @@ dialog.fuehrung[open]{display:flex;flex-direction:column}dialog.fuehrung::backdr
 .heute-kette .heute-schritt{font-weight:600;margin-left:.3rem}
 .heute-knopf{display:flex;align-items:center;justify-content:center;min-height:44px;margin-top:.4rem;text-decoration:none}
 table.k-auftrag tbody tr[data-zeilenklick]{cursor:pointer}
+
+/* Teil F (19.12.2026): Reihenfolge der Auslösung unter der Melder-Matrix, kurze Hinweise vor dem Abschließen, Kennzeichen „übernommen“ */
+.rf-karte{margin-top:14px}.rf-karte .titelzeile{margin-bottom:4px}
+.rf-liste{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.rf-liste>li{display:flex;align-items:center;gap:6px;min-width:0}
+.rf-zeile{flex:1 1 auto;min-width:0;display:grid;grid-template-columns:2.2rem minmax(4.5rem,auto) 3.2rem 1fr;gap:2px 8px;align-items:center;min-height:2.75rem;padding:4px 8px;border:1px solid var(--linie);border-radius:8px;background:var(--flaeche);color:var(--text);font:inherit;text-align:left;cursor:pointer}
+.rf-zeile:hover{background:var(--akzent-h)}.rf-zeile:focus-visible{outline:2px solid var(--akzent);outline-offset:1px}
+.rf-zeile .rf-nr{font-weight:700;text-align:right}.rf-zeile .rf-ab{grid-column:2 / -1;font-size:.85em;color:var(--mut)}
+.rf-liste>li[data-stand=abweichend] .rf-ab{color:#c77700}.rf-liste>li[data-stand=bestaetigt] .rf-ab{color:var(--gruen)}
+.rf-liste>li>.b{flex:none;min-height:2.75rem}
+#ib-vorab ul{margin:4px 0 0;padding-left:1.1rem}#ib-vorab li{margin:3px 0}
+.ib-aus{cursor:help}
+#au-status{display:flex;flex-wrap:wrap;gap:6px;align-items:center}#au-status select{min-height:2.4rem;max-width:100%}

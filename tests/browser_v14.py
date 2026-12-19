@@ -81,7 +81,7 @@ with sync_playwright() as p:
 
     # ------------------------------------------------ Einsatz ohne Auftrag → interner Auftrag IA + JJ + KW + nnnn
     pg.goto(URL + "/#/anlage/a1/einsaetze"); pg.locator('#ainhalt [data-a="einsatzNeu"]').click()
-    d = pg.locator("dialog[open]"); expect(d.locator("#f-art option")).to_have_count(7)      # sechs Einsatzarten + „bitte wählen“ (16.12.2026: Errichtung entfällt)
+    d = pg.locator("dialog[open]"); expect(d.locator("#f-art option")).to_have_count(6)      # fünf Einsatzarten + „bitte wählen“ (16.12.2026: Errichtung entfällt; Teil F, 19.12.2026: SV-Begleitung ist in der Sachverständigenabnahme aufgegangen)
     d.locator("#f-art").select_option("instandsetzung"); d.locator("#f-titel").fill("Neubau Halle 2"); ok(pg)
     expect(pg.locator(".phasenkopf h2", has_text="Instandsetzung")).to_be_visible()   # 1.9.0: Phasenreiter
     e1 = vid(pg)
@@ -222,7 +222,7 @@ with sync_playwright() as p:
         return json.loads(urllib.request.urlopen(r).read())
     api("/api/benutzer", {"login": "tom", "name": "Tom Tech", "rolle": "Techniker", "passwort": "start12345"})
     pg.goto(URL + "/#/einstellungen/benutzer"); pg.locator("tr", has_text="Tom Tech").locator('[data-a="bnRechte"]').click(); d = pg.locator("dialog[open]")
-    expect(d.locator("[data-rct]")).to_have_count(11); d.locator("#rc-alle").uncheck(); d.locator('[data-rct="abnahme"]').uncheck()
+    expect(d.locator("[data-rct]")).to_have_count(10); d.locator("#rc-alle").uncheck(); d.locator('[data-rct="abnahme"]').uncheck()   # Teil F (19.12.2026, gewollt): die Tätigkeit „Errichtung / Montage“ entfällt
     d.locator("#rc-herneu").click(); z = d.locator("#rc-her tbody tr").first; z.locator('[data-hr="h"]').fill("Hekatron"); z.locator('[data-hr="m"]').fill("Integral IP"); z.locator('[data-hr="t"][value="inspektion"]').check(); ok(pg); toast(pg, "Rechte gespeichert")
     rc = [u for u in api("/api/benutzer")["liste"] if u["login"] == "tom"][0]["rechte"]
     assert rc["taetigV"] == 2 and "abnahme" not in rc["taetig"] and rc["taetigHer"] == {"Hekatron|Integral IP": ["inspektion"]}, rc

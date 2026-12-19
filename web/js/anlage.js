@@ -858,7 +858,7 @@ function vorgaenge(c, a) {
 function einsaetze(c, a) {
   const L = liste('einsatz', e => e.anlage === a.id).sort((x, y) => sortDe(y.datum, x.datum));
   c.innerHTML = `<div class="titelzeile"><h2>Einsätze</h2>${F.darf(1) ? `<button class="b primaer" data-a="einsatzNeu" data-id="${a.id}">＋ Einsatz</button>` : ''}</div>
-    <p class="mut">Instandsetzung, Störungseinsatz, Errichtung mit Montageplanung, Abnahme, Übergabe an den Betreiber und Unterweisung – mit Unterschrift. Jeder Einsatz hängt an einem Auftrag; ohne Auftrag entsteht ein interner Auftrag.</p>
+    <p class="mut">Instandsetzung, Störungseinsatz, Begleitung der Sachverständigenabnahme, Übergabe an den Betreiber und Unterweisung – mit Unterschrift. Jeder Einsatz hängt an einem Auftrag; ohne Auftrag entsteht ein interner Auftrag.</p>
     <table class="liste k-einsatz"><thead><tr><th>Datum</th><th>Art</th><th>Titel</th><th>Auftrag</th><th>Techniker</th><th>Stand</th></tr></thead><tbody>
     ${L.map(e => `<tr><td>${de(e.datum)}</td><td>${esc(e.artName || e.art)}</td><td><a href="${esc(PH.vorgangLink({ id: e.id, auftrag: e.auftrag && hol(e.auftrag) ? e.auftrag : '' }))}">${esc(e.titel || '(ohne Titel)')}</a></td><td>${esc(hol(e.auftrag)?.nummer || '')}</td><td>${esc(e.techniker || '')}</td><td>${e.status === 'abgeschlossen' ? '<span class="marke gruen">abgeschlossen</span>' + revMarke(e) : inRev(e) ? revMarke(e) : '<span class="marke gelb">offen</span>'}</td></tr>`).join('')}</tbody></table>${L.length ? '' : '<p class="leer">Keine Einsätze.</p>'}`;
 }

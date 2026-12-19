@@ -44,7 +44,11 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 - Errichtung / Montage entfällt als Vorgang.
 - Aus Zeiten vor Ort lassen sich Stunden erstellen.
 - Der Stand eines Auftrags lässt sich direkt im Auftrag weiterschalten; im Auftrag lassen sich Schritte (Phasen, Vorgänge) hinzufügen.
-- Inbetriebnahme an einer bestehenden Anlage: die Anlage ist vorausgewählt.
+- **Vorbelegen statt neu abfragen (gilt im ganzen Programm):** Gerätedaten und alles, was sich sehr unwahrscheinlich geändert hat, wird aus den vorliegenden Daten ausgefüllt – man prüft es, statt es jedes Mal neu einzugeben. Beispiel Inbetriebnahme an einer bestehenden Anlage: Hersteller und Zentralentyp im Startdialog, die „Angaben zur Anlage“ aus der Anlage und der letzten Inbetriebnahme. Angaben, die nur den aktuellen Auftrag beschreiben („Art der Arbeit“), werden nie übernommen.
+- Stunden aus Zeiten vor Ort werden auf **halbe Stunden** gerundet vorgeschlagen (änderbar).
+- Hinweis auf noch zu prüfende Melder: nur die Anzahl; ein pauschaler Satz reicht („Noch zu prüfende Melder vorhanden“).
+- „Abnahme (Sachverständiger)“ und „Begleitung Sachverständigenprüfung“ sind dasselbe und heißen als ein Schritt **„Begleitung Sachverständigenabnahme“**.
+- Reiter der Inbetriebnahme: Angaben · Anlage · Prüfpunkte · Melder · Schallmessung · Mängel · Checkliste · Bericht; unter „Mehr“: Pläne · Dokumentation · Notizen · Bemerkungen.
 - Einzelheiten und Einbau: `docs/befunde/2026-12-19-bedienbarkeit-teil-f.md`.
 
 ## Arbeitsweise

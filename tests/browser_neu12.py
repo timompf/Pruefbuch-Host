@@ -154,11 +154,12 @@ with sync_playwright() as p:
     pg.goto(URL + "/#/anlage/a1/technik/steuer")
     expect(pg.locator("#sg-karten .sg-karte", has_text="Funktionale Kette: zuletzt").first).to_be_visible()   # 16.12.2026 (3.1 B1): Karten
 
-    # Begleitung Sachverständigenprüfung: Mängel mit Herkunft „Sachverständigenprüfung“
+    # Begleitung Sachverständigenabnahme (Teil F, 19.12.2026: Abnahme und SV-Begleitung sind ein Schritt): Mängel mit Herkunft „Sachverständigenprüfung“
     pg.goto(URL + "/#/anlage/a1")
     pg.click(".knopfreihe >> text=Einsatz"); d = pg.locator("dialog[open]")
-    d.locator("#f-art").select_option("sv"); d.locator("#f-titel").fill("Prüfung durch Sachverständigen"); ok(pg)
+    d.locator("#f-art").select_option("abnahme"); d.locator("#f-titel").fill("Prüfung durch Sachverständigen"); ok(pg)
     pg.locator("#es-svName").fill("Dipl.-Ing. Muster, TÜV"); pg.locator("#es-svName").blur()
+    pg.locator("#es-svDatum").fill("2026-12-10"); pg.locator("#es-svDatum").blur()   # Teil F: der eine Schritt verlangt wie die Abnahme auch das Datum des SV-Berichts
     pg.locator("#es-svErgebnis").select_option("geringfügige Mängel")
     # 1.9.0: Mängel aus dem SV-Bericht im Abschnitt „Mängel“ der Phase (statt Textfeld „Neue Mängel“)
     pg.click("#ph-abschnitte details.mehr summary"); pg.click('#ph-abschnitte a[data-abschnitt="maengel"]'); pg.click('[data-a="phMangel"]')   # Mängel unter „Mehr“

@@ -62,12 +62,13 @@ try:
             pg.goto(U.host + "/#/auftrag/au9/uebersicht"); pg.wait_for_selector("#au-phasen")
             # Auftragskette Stufe 1 (gewollte Änderung): „＋ Schritt“ ist ein Dialog; der Einsatz entsteht im Stand „geplant“, die Seite bleibt
             vorher = {x["id"] for x in liste(pg, "einsatz")}
-            pg.click('#au-phasen [data-a="auVorgang"]'); pg.wait_for_selector("dialog[open] #vg-art")
-            pg.select_option("dialog[open] #vg-art", "sv"); ok(pg)
+            # Teil F (19.12.2026, gewollte Änderung): „＋“ steht am Ende der Ablaufleiste; SV-Begleitung und Abnahme sind ein Schritt
+            pg.click('#au-ablauf [data-a="auVorgang"]'); pg.wait_for_selector("dialog[open] #vg-art")
+            pg.select_option("dialog[open] #vg-art", "abnahme"); ok(pg)
             warte(pg, "!document.querySelector('dialog[open]')"); pg.wait_for_timeout(400)
             neu = [x for x in liste(pg, "einsatz") if x["id"] not in vorher]
-            L.pruefe(len(neu) == 1 and neu[0].get("auftrag") == "au9" and neu[0].get("art") == "sv" and neu[0].get("status") == "offen", "＋ Schritt: Einsatz am Auftrag im Stand „geplant“", neu)
-            L.pruefe("Begleitung Sachverständigenprüfung" in pg.inner_text("#au-ablauf"), "neuer Schritt erscheint in der Ablaufleiste", pg.inner_text("#au-ablauf"))
+            L.pruefe(len(neu) == 1 and neu[0].get("auftrag") == "au9" and neu[0].get("art") == "abnahme" and neu[0].get("status") == "offen", "＋ Schritt: Einsatz am Auftrag im Stand „geplant“", neu)
+            L.pruefe("Begleitung Sachverständigenabnahme" in pg.inner_text("#au-ablauf"), "neuer Schritt erscheint in der Ablaufleiste", pg.inner_text("#au-ablauf"))
         if TEIL in ("alle", "abschnitte"):
             B = U.host + "/#/auftrag/au9/phase-e91"
             pg.goto(B + "/ueberblick"); pg.wait_for_selector("#ph-kennzahlen")

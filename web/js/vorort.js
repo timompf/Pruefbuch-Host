@@ -64,8 +64,21 @@ export function fehlenStunden(v, buchungen, techniker, datum, gleich = GLEICH) {
   const hat = eintraege(v).some(e => e.bis && e.datum === datum && gleich(e.techniker, techniker));
   return hat && heuteVon(buchungen, datum, techniker, gleich) === null;
 }
-/** Vorschlag für die Stundenbuchung: auf 0,25 h gerundet, mindestens 0,25 */
-export const vorschlagStunden = min => Math.max(0.25, Math.round((+min || 0) / 15) / 4);
+/** Vorschlag für die Stundenbuchung: auf halbe Stunden gerundet, mindestens 0,5 (Vorgabe 19.12.2026) */
+export const vorschlagStunden = min => Math.max(0.5, Math.round((+min || 0) / 30) / 2);
+/** Aus Zeiten vor Ort Stunden erstellen (Teil F, 19.12.2026): je Tag und Techniker mit abgeschlossener Zeit, für die noch keine Stundenbuchung steht,
+ *  eine Zeile → [{ datum, techniker, minuten, std, vorgang }]; std = Vorschlag (halbe Stunden), vorgang = Phase mit der meisten Zeit des Tages ('' ohne Phase) */
+export function stundenVorschlaege(v, buchungen, gleich = GLEICH) {
+  const L = [];
+  for (const e of zeilen(v, [], '9999-12-31', gleich)) {
+    if (e.offen || e.dauerMin == null) continue;
+    let z = L.find(x => x.datum === e.datum && gleich(x.techniker, e.techniker));
+    if (!z) L.push(z = { datum: e.datum, techniker: e.techniker, minuten: 0, je: {} });
+    z.minuten += e.dauerMin; z.je[e.vorgang || ''] = (z.je[e.vorgang || ''] || 0) + e.dauerMin;
+  }
+  return L.filter(z => heuteVon(buchungen, z.datum, z.techniker, gleich) === null)
+    .map(z => ({ datum: z.datum, techniker: z.techniker, minuten: z.minuten, std: vorschlagStunden(z.minuten), vorgang: Object.entries(z.je).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0][0] }));
+}
 /** Ziel des Vorgangs für Starten/Pausieren: Prüfung oder Einsatz mit Auftrag → der Auftrag, sonst der Vorgang selbst.
  *  v = Datensatz mit „quelle“ ('pruefung' | 'einsatz' | 'auftrag', wie in den Phasen) → { art, id } bzw. null */
 export function vorgangZiel(v) {

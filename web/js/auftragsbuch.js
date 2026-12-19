@@ -7,7 +7,7 @@ import * as BU from './buchung.js';
 import { aufmassZeilen } from './aufmass.js';
 
 let AUID = '';
-const VG_NAME = v => v.typ === 'pruefung' ? v.art : ({ instandsetzung: 'Instandsetzung', stoerung: 'Störungseinsatz', errichtung: 'Errichtung / Montage', abnahme: 'Abnahme (Sachverständiger)', uebergabe: 'Übergabe', unterweisung: 'Unterweisung', sv: 'Begleitung SV-Prüfung' }[v.art] || v.art);
+const VG_NAME = v => v.typ === 'pruefung' ? v.art : ({ instandsetzung: 'Instandsetzung', stoerung: 'Störungseinsatz', errichtung: 'Errichtung (alt)', abnahme: 'Begleitung Sachverständigenabnahme', uebergabe: 'Übergabe', unterweisung: 'Unterweisung', sv: 'Begleitung Sachverständigenabnahme' }[v.art] || v.art);
 const VG_HREF = v => v.typ === 'pruefung' ? `#/${F.ibnArt(v.art) ? 'ibn' : 'pruefung'}/${v.id}` : `#/einsatz/${v.id}`;
 const STAND = v => v.status === 'abgeschlossen' ? '<span class="marke gruen">abgeschlossen</span>' : v.status === 'abgebrochen' ? '<span class="marke grau">abgebrochen</span>' : '<span class="marke gelb">offen</span>';
 /** Abschnitte der Auftragsseite nach den Vorgängen (Stunden, Material …): (el, au) */
