@@ -46,6 +46,7 @@ try:
         L.pruefe(len(R) == 2 and any("Hubsteiger" in x and "Instandsetzung" in x for x in R) and any("Schlüssel abgeholt" in x and "Arbeiten" in x for x in R), "Notizen des Auftrags und seiner Schritte, ohne Phase → Arbeiten", R)
         pg.context.set_offline(True)
         pg.click('#au-sammlung [data-sammlung="fotos"] summary'); pg.wait_for_selector('#au-sammlung [data-sammlung="fotos"] .mut')
+        warte(pg, "!document.querySelector('#au-sammlung [data-sammlung=\"fotos\"]').textContent.includes('Lade …')")   # erst prüfen, wenn das Laden beendet ist (der Test lief unter Last zu früh)
         L.pruefe("nur bereits geladene Dateien" in pg.inner_text('#au-sammlung [data-sammlung="fotos"]'), "ohne Verbindung: Fotos mit Hinweis „nur bereits geladene Dateien“", pg.inner_text('#au-sammlung [data-sammlung="fotos"]'))
         pg.context.set_offline(False)
         pg.locator('#au-sammlung [data-sammlung="maengel"] li a').first.click(); warte(pg, "location.hash.includes('/phase-eB1')"); L.gut("Tipp auf die Zeile öffnet den Schritt")
