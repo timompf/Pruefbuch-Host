@@ -13,6 +13,18 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 - **Objektseite:** Der Hinweis zum Objekt (Zugang, Schlüssel) und die Fahrzone stehen jetzt oben – bisher nur an der Anlage. Reihenfolge: Ansprechpartner vor Ort, Anlagen mit Wartungsfeldern, Kunden; die Auswahl der TAB steht unten. Das Feld heißt „Hinweis zum Objekt (Zugang, Schlüssel, Ansprechzeiten)“ (`web/js/objekt.js`, `web/js/app.js`).
 - **Verweise einheitlich:** Kunde, Objekt und Anlage sehen als Verweis überall gleich aus; der Objektname ist in der Übersicht und im Pfad der Anlage ein Verweis auf die Objektseite (`web/app.css`, `web/js/app.js`, `web/js/anlage.js`).
 
+### Übersicht und Anlage am Handy (Befunde Teil E vom 18.12.2026, Paket 2, Branch `feature/anlagen-handy`)
+- **Übersicht am Handy kompakt:** Eine Anlage ist eine Karte mit vier Zeilen – Kunde, Objekt und Ort, Anlage neben den Wartungsfeldern, Techniker mit Marken „2 Mängel“ und „1 Auftrag“. Statt einer passen mindestens vier Anlagen auf den Bildschirm. „Termin planen“ steht am Handy nicht mehr in der Karte, sondern in der Anlage (`web/app.css`, `web/js/app.js`).
+- **Filter hinter einem Knopf:** Am Handy stehen Jahr, Techniker, Filter und Sortierung hinter „Filter“; der Knopf zeigt, wie viele gesetzt sind. Die Legende der Wartungsfelder steht hinter „?“. Am PC bleibt alles wie bisher (`web/js/app.js`, `web/app.css`).
+- **Anlage › Übersicht mit „Vor Ort“:** Direkt unter den Kennzahlen steht die kleine Kundenübersicht – Objekt mit Anschrift und Fahrzone, Hinweis zum Objekt, Ansprechpartner mit antippbarer Telefonnummer (Hauptansprechpartner zuerst), Standort der Zentrale, Kunde. Ansprechpartner werden dort angelegt und bearbeitet und stehen nicht mehr zusätzlich in der Karte „Objekt“ (`web/js/anlage.js`, `web/js/kunde.js`).
+- **Kennzahlen:** Neu „Offene Vorgänge“ (offene Aufträge und laufende Prüfungen) mit Verweis; am Handy stehen die Kennzahlen zweispaltig (`web/js/anlage.js`, `web/app.css`).
+
+### Stand am Kunden (Befunde Teil E vom 18.12.2026, Paket 3, Branch `feature/anlagen-handy`)
+- **Kundenseite zeigt den Stand:** Im Kopf stehen Objekte, Anlagen, offene Mängel, offene Aufträge und der nächste Termin. Darunter ein Abschnitt „Offene Aufträge“ (`web/js/kunde.js`).
+- **Marken an jeder Anlage:** Auf Kunden- und Objektseite trägt jede Anlage ihre offenen Mängel und Aufträge als Marke mit Verweis (`web/js/kunde.js`).
+- **Telefon und E-Mail am Kunden:** Zwei freiwillige Felder in „Kunde bearbeiten“; sie stehen antippbar im Kopf der Kundenseite, und die Suche der Übersicht findet sie (`web/js/app.js`, `web/js/kunde.js`, `web/js/stamm.js`).
+- **„Kunde löschen“** steht nicht mehr neben „＋ Objekt / Anlage“, sondern unten bei den Stammdaten (`web/js/kunde.js`).
+
 ### Design „Service Assistant“ (Branch `feature/design-service-assistant`)
 - **Neue Darstellung:** Einstellungen › Darstellung › Design bietet zusätzlich „Service Assistant“ – die Optik des Service Assistant: Papierfarben, dunkle Hauptknöpfe, eckige Formen ohne Schatten, rote Linie unter der Kopfzeile, eigene dunkle Variante. Standard bleibt Mattrot; der Aufbau der Seiten ändert sich nicht, Zustandsfarben und aktive Schalter sehen aus wie bisher. Eine ausdrücklich gewählte Form (rund, eckig) hat Vorrang. (`web/app.css`, `web/js/einstellungen.js`, Test `tests/browser_design_assistant.py`)
 
