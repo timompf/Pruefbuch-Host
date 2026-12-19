@@ -577,6 +577,7 @@ def a_position(ctx, ids):
     """Die Ansicht springt nicht nach oben: Neuzeichnen (auch mit nachgeladenen Abschnitten) und Wechsel des Unterreiters halten die Position."""
     pg = seite(ctx); pg.set_viewport_size({"width": 390, "height": 700})
     for h in ("#/einstellungen/geraet", "#/einstellungen/server", "#/einstellungen/benutzer", "#/anlage/a1/maengel", "#/"):
+        if h == "#/": pg.set_viewport_size({"width": 390, "height": 420})      # Teil E, Paket 2: die Karten der Übersicht sind kürzer – niedrigeres Fenster, damit die Seite weiter rollt
         gehe(pg, h, 0.9)
         y = pg.evaluate("async () => { scrollTo(0, Math.min(500, document.documentElement.scrollHeight - innerHeight)); await new Promise(r => setTimeout(r, 100)); const y0 = scrollY; (await import('/js/kern.js')).UI.neuZeichnen(); await new Promise(r => setTimeout(r, 60)); const y1 = scrollY; await new Promise(r => setTimeout(r, 1900)); return [y0, y1, scrollY]; }")
         pruef(y[0] > 100 and abs(y[1] - y[0]) <= 2 and abs(y[2] - y[0]) <= 2, "Position bleibt beim Neuzeichnen: " + h, y)
@@ -641,7 +642,7 @@ def a_kunde(ctx, ids):
     """Kundenseite (1.5.5): Stammdaten, weitere Adressen, Ansprechpartner (Firma, Position, Kontaktdaten), Objekte und Anlagen; Nutzung im Auftrag."""
     pg = seite(ctx); gehe(pg, "#/kunde/" + ids["kid"], 0.7)
     h = [x.strip() for x in pg.locator("#haupt h1, #haupt h2").all_inner_texts()]
-    pruef(h[0].startswith("Kunde mit einem sehr langen") and [x.split(" (")[0] for x in h[1:6]] == ["Stammdaten", "Weitere Adressen", "Ansprechpartner", "Objekte", "Anlagen mit Wartungsvertrag"] and "Mängel" not in " ".join(h), "Kundenseite: Stammdaten, Adressen, Ansprechpartner, Objekte, Anlagen mit Vertrag (1.8.0) – keine Mängel", h)
+    pruef(h[0].startswith("Kunde mit einem sehr langen") and [x.split(" (")[0] for x in h[1:] if not x.startswith("Offene Aufträge")] == ["Objekte und Anlagen", "Stammdaten", "Weitere Adressen", "Ansprechpartner"] and "Mängel" not in " ".join(h), "Kundenseite: Objekte und Anlagen zuerst (darunter ggf. offene Aufträge), dann Stammdaten, Adressen, Ansprechpartner (Teil E vom 18.12.2026) – keine Mängel", h)
     pruef(pg.locator("#haupt .kd-objekt", has_text="Objekt ohne Straße").locator("a", has_text=WORT).count() == 1, "Objekt mit seiner Anlage aufgelistet")
     pruef(pg.locator("#haupt .kd-objekt .qfelder .q").count() >= 1, "Anlage mit Wartungsfeldern")
     pg.locator('[data-a="kdAdresse"]').first.click(); d = pg.locator("dialog[open]").last

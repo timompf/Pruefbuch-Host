@@ -3,6 +3,7 @@
 import { A, UI, $, $$, esc, de, heute, jetztIso, uid, dialog, frage, hinweis, felder, lesen, pflicht, toast, klein, sortDe, nummern, bereiche, komma, mehrzahl, zahl, verkleinern, dateiWahl, herunterladen, blobB64, feldSetzen } from './kern.js';
 import { S, hol, liste, speichere, loesche, dateiAblegen, dateiUrl, dateienListe, api } from './speicher.js';
 import * as F from './fach.js';
+import { kundenteilHtml } from './kunde.js';
 import * as PH from './phasen.js';
 import * as BER from './bereiche.js';
 import * as MP from './melderpruefung.js';
@@ -36,7 +37,7 @@ export function anlageAnsicht(el, id, reiter, unter, eigen = null) {
   if (reiter === 'matrix') { reiter = 'technik'; unter = 'steuermatrix'; history.replaceState(null, '', `#/anlage/${id}/technik/steuermatrix`); }      // Steuermatrix ist seit der Liste vom 13.12.2026 ein Reiter der Anlagentechnik
   const t = F.typInfo(a.typ), mg = F.offeneMaengel(id).length;
   const reiterListe = REITER;
-  el.innerHTML = `<p class="pfad"><a href="#/">Übersicht</a> › ${a.kunde && hol(a.kunde) ? `<a href="#/kunde/${a.kunde}">${esc(hol(a.kunde).name)}</a> › ` : ''}${F.objektVon(a)?.name ? esc(F.objektVon(a).name) + ' › ' : ''}${esc(a.bez || F.typName(a.typ))}</p>
+  el.innerHTML = `<p class="pfad"><a href="#/">Übersicht</a> › ${a.kunde && hol(a.kunde) ? `<a href="#/kunde/${a.kunde}">${esc(hol(a.kunde).name)}</a> › ` : ''}${F.objektVon(a)?.name ? `<a href="#/objekt/${esc(F.objektVon(a).id)}">${esc(F.objektVon(a).name)}</a> › ` : ''}${esc(a.bez || F.typName(a.typ))}</p>
     ${a.zusammengefuehrt ? `<p class="hinweis" id="an-zusammengefuehrt">Diese Anlage wurde ${a.zusammengefuehrt.datum ? `am ${esc(de(a.zusammengefuehrt.datum))} ` : ''}in der Klärungsliste in <a href="#/anlage/${esc(a.zusammengefuehrt.in)}">${esc(hol(a.zusammengefuehrt.in) ? F.anlageTitel(hol(a.zusammengefuehrt.in)) : 'eine andere Anlage')}</a> zusammengeführt. Sie ist ausgeblendet und bleibt nur für Verweise erhalten.</p>` : ''}
     <div class="titelzeile"><h1>${esc(a.bez || F.typName(a.typ))} <small class="mut">${esc(F.typName(a.typ))}</small></h1>
     <div class="knopfreihe">${F.darf(1) ? `<button class="b primaer" data-a="pruefungNeu" data-id="${id}" data-art="Wartung">Wartung / Inspektion starten</button>
@@ -53,9 +54,11 @@ function uebersicht(c, a) {
   const o = F.objektVon(a), k = F.kundeVon(a), jj = new Date().getFullYear();
   const pr = F.pruefungenVon(a.id).filter(F.gueltig)[0], te = liste('termin', t => t.anlage === a.id && !t.erledigt && t.datum >= heute()).sort((x, y) => sortDe(x.datum, y.datum))[0];
   const ed = F.darf(1);
-  c.innerHTML = `<div class="kacheln">
+  const offen = F.offeneAuftraege(a.id).length + liste('pruefung', p => p.anlage === a.id && p.status === 'laufend').length;      // Teil E (E16): offene Aufträge und laufende Prüfungen
+  c.innerHTML = `<div class="kacheln an-kennzahlen">
     <div class="kachel"><h3>Wartung ${jj}</h3><div class="qreihe">${(() => { const qs = [1, 2, 3, 4].map(q => F.quartalStatus(a, jj, q)); return F.felderVon(a).map(f => { const q = f.q ? qs[f.q - 1] : qs[Math.ceil((new Date().getMonth() + 1) / 3) - 1]; return `<span class="q ${q.s === '-' ? 'strich' : q.s}" title="${esc(f.t)}">${esc(f.t)}</span>`; }).join(''); })()}</div></div>
     <div class="kachel"><h3>Offene Mängel</h3><p class="gross"><a href="#/anlage/${a.id}/maengel">${F.offeneMaengel(a.id).length}</a></p></div>
+    <div class="kachel"><h3>Offene Vorgänge</h3><p class="gross"><a href="#/anlage/${a.id}/vorgaenge">${offen}</a></p></div>
     <div class="kachel"><h3>Letzte Prüfung</h3><p>${pr ? `<a href="#/${F.ibnArt(pr.art) ? 'ibn' : 'pruefung'}/${pr.id}">${esc(pr.art)} ${de(pr.datum)}</a>` : '<span class="mut">keine</span>'}</p></div>
     <div class="kachel"><h3>Dokumentation</h3><p>${(() => { const n = liste('dokument', d => d.anlage === a.id && !d.weg).length; return n ? `<a href="#/anlage/${a.id}/dokumente" data-a="dokErstellen">${mehrzahl(n, 'Dokument', 'Dokumente')}</a>` : '<span class="mut">noch keine</span>'; })()}</p>${ed ? `<button class="b klein" data-a="dokErstellen" data-id="${a.id}">Dokumentation erstellen</button>` : ''}</div>
     <div class="kachel"><h3>Nächster Termin</h3><p>${te ? `${de(te.datum)} ${esc(te.art || '')}` : '<span class="mut">keiner</span>'}</p>${ed ? `<button class="b klein" data-a="terminPlanen" data-id="${a.id}">Termin planen</button>` : ''}</div></div>
@@ -63,6 +66,8 @@ function uebersicht(c, a) {
       const offen = plausOffen(a).length;
       return `<details class="karte plauskarte" data-plaus="${a.id}" ${offen || PLAUS_AUF.has(a.id) ? 'open' : ''}><summary>⚠ Hinweise der Plausibilitätsprüfung: ${an.length + ne.length}${offen ? `, davon ${offen} nicht bestätigt` : ', alle als zulässige Abweichung bestätigt'}</summary>${plausHtml(an, a.abw, 'a:' + a.id, !ed)}
       ${ne.map(h => plausHtml([h], (a.netz || []).find(n => n.id === h.netz)?.abw, `n:${a.id}:${h.netz}`, !ed)).join('')}</details>`; })()}
+    <section class="karte vorort" id="an-vorort"><div class="titelzeile"><h2>Vor Ort</h2>${ed && o ? `<div class="knopfreihe"><button class="b klein" data-a="kontaktNeu" data-o="${o.id}">＋ Ansprechpartner</button></div>` : ''}</div>
+      ${kundenteilHtml({ anlage: a, objekt: o, kunde: k, kontaktKnopf: ed && o ? (x, i) => `<button class="b mini" data-a="kontaktBearb" data-o="${o.id}" data-i="${i}">Bearbeiten</button>` : null })}</section>
     <div class="spalten">
     <div class="karte"><div class="titelzeile"><h2>Vertragskunde</h2><div class="knopfreihe">${ed && k ? `<button class="b klein" data-a="kundeBearb" data-id="${k.id}">Bearbeiten</button>` : ''}${ed ? '<button class="b klein" data-a="anVertragskunde">ändern</button>' : ''}</div></div>
       <dl class="daten">${[['Name', k?.name], ['Kundennummer', k?.nr], ['Anschrift', F.anschrift(k)]].map(([t, v]) => `<dt>${t}</dt><dd>${esc(v || '–')}</dd>`).join('')}</dl>${k ? `<p><a href="#/kunde/${k.id}">Kundenseite: alle Objekte, Adressen und Ansprechpartner</a></p>` : ''}${k?.notiz ? `<p class="notiz">${esc(k.notiz)}</p>` : ''}
@@ -70,8 +75,6 @@ function uebersicht(c, a) {
       ${F.darf(2) && k ? `<button class="b mini gefahr" data-a="kundeLoeschen" data-id="${k.id}">Kunde löschen</button>` : ''}</div>
     <div class="karte"><div class="titelzeile"><h2>Objekt</h2><div class="knopfreihe">${ed && o ? `<button class="b klein" data-a="objektBearb" data-id="${o.id}">Bearbeiten</button>` : ''}${ed ? '<button class="b klein" data-a="anObjekt">ändern</button>' : ''}</div></div>
       <dl class="daten">${[['Name', o?.name], ['Straße', o?.strasse], ['PLZ / Ort', [o?.plz, o?.ort].filter(Boolean).join(' ')], ['Fahrzone', o?.zone]].map(([t, v]) => `<dt>${t}</dt><dd>${esc(v || '–')}</dd>`).join('')}</dl>${o ? `<p><a href="#/objekt/${o.id}">Objektseite: Kunden mit Rolle und alle Anlagen</a></p>` : ''}
-      <h3>Ansprechpartner</h3><ul class="kontakte">${(o?.kontakte || []).filter(x => x.name || x.telefon || x.email).map((x, i) => `<li><span><b>${x.haupt ? '★ ' : ''}${esc(x.name || '')}</b></span><span>${esc(x.funktion || '')}</span><span>${x.telefon ? `<a href="tel:${esc(x.telefon)}">${esc(x.telefon)}</a>` : ''}</span><span>${x.email ? `<a href="mailto:${esc(x.email)}">${esc(x.email)}</a>` : ''}</span><span>${ed ? `<button class="b mini" data-a="kontaktBearb" data-o="${o.id}" data-i="${(o.kontakte || []).indexOf(x)}">Bearbeiten</button>` : ''}</span></li>`).join('') || '<li class="mut">keine</li>'}</ul>
-      ${ed && o ? `<button class="b klein" data-a="kontaktNeu" data-o="${o.id}">＋ Ansprechpartner</button>` : ''}${o?.notiz ? `<p class="notiz">${esc(o.notiz)}</p>` : ''}
       ${F.darf(2) && o ? ` <button class="b mini gefahr" data-a="objektLoeschen" data-id="${o.id}">Objekt löschen</button>` : ''}</div>
     <div class="karte"><div class="titelzeile"><h2>Anlage und Vertrag</h2><div class="knopfreihe"><button class="b klein" data-a="qrSchild" data-id="${a.id}" title="Anlagenkennung als QR-Code">QR-Kennung</button>${ed ? `<button class="b klein" data-a="anlageBearb">Bearbeiten</button>` : ''}</div></div>
       <dl class="daten">${[['Typ', F.typName(a.typ)], ['Anlagennummer', a.anr], ['Vertragsart', a.vertrag], ['Wartungsintervall', F.planText(a)],

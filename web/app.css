@@ -199,6 +199,24 @@ td.zahl{text-align:right;font-variant-numeric:tabular-nums}
 :root[data-modus=dunkel][data-farbe=marine]{--akzent:#8db4ea;--akzent-h:#1b2b44}:root[data-modus=dunkel][data-farbe=gruen]{--akzent:#7fcf86;--akzent-h:#1c3320}:root[data-modus=dunkel][data-farbe=apricot]{--akzent:#f2a46b;--akzent-h:#3d2414}
 :root[data-form=eckig]{--radius:2px}:root[data-form=eckig] .b,:root[data-form=eckig] input,:root[data-form=eckig] select,:root[data-form=eckig] textarea,:root[data-form=eckig] .marke{border-radius:2px!important}
 :root[data-form=rund]{--radius:14px}:root[data-form=rund] .b{border-radius:999px}
+/* Design „Service Assistant“ (Entwurf 18.12.2026): Optik des Service Assistant – Papierfarben, dunkle Hauptknöpfe, eckige Formen ohne Schatten,
+   rote Linie unter der Kopfzeile. Nur Farben und Formen, der Aufbau bleibt; die Zustandsfarben (--gruen, --gelb, --rot …) bleiben wie im Standard. */
+:root[data-farbe=assistant]{--grund:#f3f1ee;--flaeche:#fdfcfa;--text:#272b31;--mut:#666c74;--linie:#dbd6cf;--akzent:#a5524b;--akzent-h:#efe9e5;--eingabe:#8b9098;--schatten:none}
+@media (prefers-color-scheme:dark){:root[data-farbe=assistant]:not([data-modus=hell]){--grund:#1a1c1f;--flaeche:#222529;--text:#e4e2de;--mut:#a3a8b0;--linie:#363a40;--akzent:#dc9d96;--akzent-h:#2f2a2a;--eingabe:#737a85}}
+:root[data-modus=dunkel][data-farbe=assistant]{--grund:#1a1c1f;--flaeche:#222529;--text:#e4e2de;--mut:#a3a8b0;--linie:#363a40;--akzent:#dc9d96;--akzent-h:#2f2a2a;--eingabe:#737a85}
+/* „Form: wie das Design“ heißt hier eckig; eine ausdrücklich gewählte Form (rund, eckig) hat Vorrang */
+:root[data-farbe=assistant]:not([data-form]){--radius:0px}
+:root[data-farbe=assistant]:not([data-form]) :is(.b,input:not([type=radio]),select,textarea,.marke,.karte,dialog,details,summary,.seitenmenue,.seitenmenue a,.kopf nav a){border-radius:0!important}
+/* :where hält die Regel so schwach wie „.b“: Varianten (.primaer, .gefahr, .gruen, .rot, .ohnerand, aktive Schalter) behalten ihre eigenen Farben */
+:where(:root[data-farbe=assistant]) .b{background:transparent;border-color:var(--eingabe)}
+:root[data-farbe=assistant] .b.primaer{background:var(--text);border-color:var(--text);color:var(--flaeche)}
+:root[data-farbe=assistant] :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]),select,textarea){background:var(--grund);border-color:var(--eingabe)}
+:root[data-farbe=assistant] .kopf{border-bottom:2px solid var(--akzent)}
+:root[data-farbe=assistant] .kopf .marke{color:var(--text)}
+:root[data-farbe=assistant] .kopf nav a.aktiv{background:none;color:var(--text);box-shadow:inset 0 -2px 0 var(--text)}
+:root[data-farbe=assistant] .kopf nav a:hover{background:var(--grund);color:var(--text)}
+:root[data-farbe=assistant] .seitenmenue a.aktiv{background:var(--grund);color:var(--text);box-shadow:inset 3px 0 0 var(--akzent)}
+:root[data-farbe=assistant] :is(.unterreiter a.aktiv,.reiterleiste a.aktiv,.reiterleiste button.aktiv){border-color:var(--text);color:var(--text)}
 
 /* ---------- Version 1.4: Reiterleisten, Revision, Scan, Pläne, Mail, Raster auf dem Handy (Service Assistant v87–v89) */
 .reiterleiste{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--linie);margin:6px 0 10px}
@@ -414,7 +432,8 @@ td.qzelle{min-width:13rem;padding-top:6px;padding-bottom:6px}
 .qfelder .q b{font-size:.8rem}
 table.k-ue tbody tr[data-anlage]{cursor:pointer}@media (hover:hover){table.k-ue:not(.karten) tbody tr[data-anlage]:hover>td:not(.qzelle){background:var(--akzent-h)}}
 table.k-ue td[data-l="Intervall"] small{white-space:nowrap}
-.kundelink{color:inherit}
+/* Teil E (E5): Verweise auf Kunde, Objekt und Anlage sehen überall gleich aus – Verweisfarbe, unterstrichen */
+#ob-zone,#kd-anschrift{margin:.1rem 0 .5rem}#ob-hinweis{margin:.2rem 0 .8rem}
 /* Version 1.5.5: Werkzeugzeilen einheitlich hoch (Übersicht, Kalender, Termine, Vorgänge, Listen) */
 .werkzeug>input,.werkzeug>select,.werkzeug>.b,.werkzeug>label>input,.werkzeug>label>select{height:2.5rem;box-sizing:border-box;padding-top:0;padding-bottom:0}
 .werkzeug>.b{display:inline-flex;align-items:center;justify-content:center}
@@ -445,7 +464,7 @@ body.mit-wechsel main#haupt{padding-bottom:calc(56px + env(safe-area-inset-botto
 /* Version 1.5.5: Kundenseite */
 ul.kd-liste li,ul.kd-anlagen li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:start;padding:8px 0;border-bottom:1px solid var(--linie);overflow-wrap:anywhere}
 ul.kd-liste li:last-child,ul.kd-anlagen li:last-child{border-bottom:0}
-ul.kd-anlagen li{grid-template-columns:minmax(0,1fr) minmax(10rem,16rem);align-items:center}ul.kd-anlagen a{text-decoration:none;color:var(--text)}ul.kd-anlagen a b{color:var(--akzent)}
+ul.kd-anlagen li{grid-template-columns:minmax(0,1fr) minmax(10rem,16rem);align-items:center}ul.kd-anlagen a{text-decoration:none;color:var(--text)}ul.kd-anlagen a b{color:var(--blau);text-decoration:underline}ul.kd-anlagen .az .marke{margin-left:2px;text-decoration:none}
 .kd-objekt{margin-bottom:12px}
 ul.kd-daten li{display:grid;grid-template-columns:8rem minmax(0,1fr) auto;gap:6px;align-items:center;margin-bottom:6px}
 @media (max-width:700px){ul.kd-anlagen li{grid-template-columns:minmax(0,1fr)}ul.kd-daten li{grid-template-columns:6.5rem minmax(0,1fr) auto}}
@@ -1047,3 +1066,42 @@ input.unbekannt{outline:2px dashed #c77700}
 @media (max-width:700px){.sg-karten{grid-template-columns:minmax(0,1fr)}}
 .sg-karte{display:flex;flex-direction:column;gap:4px;margin:0}.sg-karte .sg-kopf[role=button]{cursor:pointer}
 .sg-karte .sg-fuss{margin-top:auto;padding-top:6px;border-top:1px solid var(--linie)}
+
+/* ===== Befunde Teil E vom 18.12.2026, Paket 2 (E1): Übersicht am Handy – kompakte Karte, Filter hinter einem Knopf, Legende hinter „?“ ===== */
+.nur-karte,#ue-werkzeug>.ue-filterknopf,#ue-werkzeug>.ue-legknopf{display:none}
+.ue-filterknopf.aktiv{border-color:var(--akzent);color:var(--akzent);font-weight:600}
+@media (max-width:700px){
+  #ue-werkzeug>input[type=search]{flex:1 1 9rem;min-width:9rem}
+  #ue-werkzeug>.ue-filterknopf{display:inline-flex;flex:0 0 auto}
+  #ue-werkzeug:not([data-auf])>select{display:none}
+  #ue-werkzeug>.ue-legknopf{display:inline-flex;flex:0 0 auto;min-width:2.5rem}
+  .ue-legende:not(.auf)>.ue-leg{display:none}
+  .ue-legende{margin:0 0 4px;font-size:.8rem}#ue-werkzeug{margin-bottom:4px}
+}
+/* Karte: Kunde · Objekt und Ort · Anlage neben den Wartungsfeldern · Techniker, Mängel, Aufträge. Feste Spalten, damit jede Angabe an ihrem Platz bleibt. */
+table.liste.karten.k-ue .nur-karte{display:inline}
+table.liste.karten.k-ue>tbody>tr{grid-template-columns:minmax(0,1fr) 5.3rem 5.3rem;grid-template-areas:"ku ku ku" "ob ob ob" "an wa wa" "te mg au";gap:3px 6px;padding:8px 10px;margin-bottom:6px;align-items:start}
+table.liste.karten.k-ue>tbody>tr>td::before{display:none!important}
+table.liste.karten.k-ue>tbody>tr>td::after{content:none!important}
+table.liste.karten.k-ue>tbody>tr>td[data-l="Intervall"],table.liste.karten.k-ue>tbody>tr>td.aktion,table.liste.karten.k-ue>tbody>tr>td br{display:none}
+table.liste.karten.k-ue>tbody>tr>td[data-l="Kunde"] small{margin-left:6px}
+table.liste.karten.k-ue>tbody>tr>td[data-l="Objekt"] small{display:none}
+table.liste.karten.k-ue>tbody>tr>td[data-l="Anlage"] small{display:none}
+table.liste.karten.k-ue>tbody>tr>td[data-l="Techniker"]{color:var(--mut);font-size:.9rem;min-height:1.5rem}
+table.liste.karten.k-ue>tbody>tr>td[data-l="Mängel"],table.liste.karten.k-ue>tbody>tr>td[data-l="Aufträge"]{text-align:right;white-space:nowrap}
+table.liste.karten.k-ue>tbody>tr>td.qzelle .q{min-height:2.1rem;padding:2px 1px}
+table.liste.karten.k-ue>tbody>tr>td.qzelle .q small{font-size:.68rem}table.liste.karten.k-ue>tbody>tr>td.qzelle .q b{font-size:.72rem}
+/* Paket 2 (E14, E16): Anlage › Übersicht – sechs Kennzahlen füllen immer ganze Zeilen (6, 3+3, am Handy 2+2+2 und flach), Block „Vor Ort“ mit der kleinen Kundenübersicht */
+.an-kennzahlen{grid-template-columns:repeat(6,minmax(0,1fr))}
+@media (max-width:1250px){.an-kennzahlen{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:700px){
+  .an-kennzahlen{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  .an-kennzahlen .kachel{padding:8px 10px}.an-kennzahlen .kachel h3{margin:0 0 2px}.an-kennzahlen .kachel p{margin:0}.an-kennzahlen .gross{font-size:1.3rem}
+  .an-kennzahlen .kachel .b{margin-top:4px}.an-kennzahlen .qreihe .q{padding:3px 5px}
+}
+.vorort p{margin:.2rem 0 .5rem}.vorort .vo-hinweis{margin:.3rem 0 .6rem}
+ul.vo-kontakte{list-style:none;margin:.2rem 0 .6rem;padding:0}
+ul.vo-kontakte>li{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;padding:6px 0;border-top:1px solid var(--linie);border-bottom:0}
+ul.vo-kontakte>li>.vo-name{flex:1 1 12rem;min-width:0}ul.vo-kontakte>li>.vo-tel{font-weight:600;white-space:nowrap}ul.vo-kontakte>li>.vo-mail{overflow-wrap:anywhere;min-width:0}
+/* Paket 3 (E8): Stand des Kunden im Kopf der Kundenseite */
+#kd-stand{margin:.1rem 0 .7rem;font-size:.95rem}#kd-stand b{font-weight:600}

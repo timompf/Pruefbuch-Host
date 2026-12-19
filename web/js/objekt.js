@@ -6,6 +6,7 @@ import * as F from './fach.js';
 import * as TB from './tab.js';
 import * as ST from './stamm.js';
 import { wahlFeld } from './suchwahl.js';
+import { anlageZeile } from './kunde.js';
 
 let OID = '';
 /** Eingabe der Rolle: frei, mit Vorschlägen aus der Liste „Kundenrollen“; dazu immer der Haken „erhält Protokolle“ */
@@ -26,18 +27,21 @@ export function objektAnsicht(el, oid) {
   if (!o) { el.innerHTML = '<h1>Objekt nicht gefunden</h1><p><a href="#/">Zur Übersicht</a></p>'; return; }
   OID = oid;
   const ed = F.darf(1), KL = F.kundenVon(o).map(v => ({ ...v, k: hol(v.kunde) })), An = F.anlagen(a => a.objekt === oid && !a.zusammengefuehrt);
+  // Befunde Teil E vom 18.12.2026 (E10, E11): Reihenfolge nach dem Einsatz – Anschrift, Fahrzone und Hinweis zum Objekt, Ansprechpartner vor Ort,
+  // Anlagen mit ihrem Stand, Kunden; die Auswahl der TAB (einmalige Einstellung) steht unten.
   el.innerHTML = `<p class="pfad"><a href="#/">Übersicht</a> › Objekt</p>
-    <div class="titelzeile"><h1>${esc(o.name || '–')} <small class="mut">${esc(F.anschrift(o))}</small></h1>${ed ? `<div class="knopfreihe"><button class="b" data-a="objektBearb" data-id="${oid}">Bearbeiten</button></div>` : ''}</div>
-    ${tabZeile(o, ed)}
+    <div id="ob-kopf"><div class="titelzeile"><h1>${esc(o.name || '–')} <small class="mut">${esc(F.anschrift(o))}</small></h1>${ed ? `<div class="knopfreihe"><button class="b" data-a="objektBearb" data-id="${oid}">Bearbeiten</button></div>` : ''}</div>
+    ${o.zone ? `<p class="mut" id="ob-zone">Fahrzone ${esc(o.zone)}</p>` : ''}${o.notiz ? `<p class="notiz" id="ob-hinweis">${esc(o.notiz)}</p>` : ''}</div>
+    <section class="karte"><div class="titelzeile"><h2>Ansprechpartner vor Ort</h2>${ed ? `<button class="b klein" data-a="kontaktNeu" data-o="${oid}">＋ Ansprechpartner</button>` : ''}</div>
+      <ul class="kontakte" id="ob-kontakte">${(o.kontakte || []).filter(x => x.name || x.telefon || x.email).map((x, i) => `<li><span><b>${x.haupt ? '★ ' : ''}${esc(x.name || '')}</b></span><span>${esc(x.funktion || '')}</span><span>${x.telefon ? `<a href="tel:${esc(x.telefon)}">${esc(x.telefon)}</a>` : ''}</span><span>${x.email ? `<a href="mailto:${esc(x.email)}">${esc(x.email)}</a>` : ''}</span>${ed ? `<button class="b mini" data-a="kontaktBearb" data-o="${oid}" data-i="${i}">Bearbeiten</button>` : ''}</li>`).join('') || '<li class="mut">Keine Ansprechpartner.</li>'}</ul></section>
     <div class="spalten">
+    <section class="karte"><div class="titelzeile"><h2>Anlagen</h2>${ed ? '<button class="b klein" data-a="obAnlageZuordnen">Anlage zuordnen</button>' : ''}</div>
+      <ul class="schlicht kd-anlagen" id="ob-anlagen">${An.map(a => anlageZeile(a)).join('') || '<li class="mut">Keine Anlagen.</li>'}</ul></section>
     <section class="karte"><div class="titelzeile"><h2>Kunden</h2>${ed ? '<button class="b primaer klein" data-a="obVerbinden">＋ Kunde verbinden</button>' : ''}</div>
       <ul class="schlicht kd-liste" id="ob-kunden">${KL.map(v => `<li data-kunde="${esc(v.kunde)}"><span>${v.k ? `<a href="#/kunde/${esc(v.kunde)}"><b>${esc(v.k.name || '–')}</b></a>` : `<b class="mut">unbekannter Kunde</b>`} <span class="marke grau">${esc(v.rolle)}</span>${v.protokolle ? ' <span class="marke blau">erhält Protokolle</span>' : ''}${v.k ? `<br><small class="mut">${esc(F.anschrift(v.k))}</small>` : ''}</span>
         ${ed ? `<span class="knopfreihe"><button class="b mini" data-a="obRolle" data-id="${esc(v.kunde)}">Rolle ändern</button><button class="b mini" data-a="obLoesen" data-id="${esc(v.kunde)}">lösen</button></span>` : ''}</li>`).join('') || '<li class="mut">Noch kein Kunde verbunden.</li>'}</ul></section>
-    <section class="karte"><div class="titelzeile"><h2>Anlagen</h2>${ed ? '<button class="b klein" data-a="obAnlageZuordnen">Anlage zuordnen</button>' : ''}</div>
-      <ul class="schlicht kd-liste" id="ob-anlagen">${An.map(a => { const vk = F.vertragskundeVon(a); return `<li><a href="#/anlage/${a.id}"><b>${esc(a.bez || F.typName(a.typ))}</b> <small class="mut">${esc([F.typName(a.typ), a.anr, vk ? 'Vertrag: ' + vk.name : 'ohne Vertragskunde'].filter(Boolean).join(' · '))}</small></a></li>`; }).join('') || '<li class="mut">Keine Anlagen.</li>'}</ul></section>
     </div>
-    <section class="karte"><div class="titelzeile"><h2>Ansprechpartner vor Ort</h2>${ed ? `<button class="b klein" data-a="kontaktNeu" data-o="${oid}">＋ Ansprechpartner</button>` : ''}</div>
-      <ul class="kontakte" id="ob-kontakte">${(o.kontakte || []).filter(x => x.name || x.telefon || x.email).map((x, i) => `<li><span><b>${x.haupt ? '★ ' : ''}${esc(x.name || '')}</b></span><span>${esc(x.funktion || '')}</span><span>${x.telefon ? `<a href="tel:${esc(x.telefon)}">${esc(x.telefon)}</a>` : ''}</span><span>${x.email ? `<a href="mailto:${esc(x.email)}">${esc(x.email)}</a>` : ''}</span>${ed ? `<button class="b mini" data-a="kontaktBearb" data-o="${oid}" data-i="${i}">Bearbeiten</button>` : ''}</li>`).join('') || '<li class="mut">Keine Ansprechpartner.</li>'}</ul></section>`;
+    <h2>Einstellungen des Objekts</h2>${tabZeile(o, ed)}`;
 }
 
 /** Kunde mit einem Objekt verbinden (Dialog mit Auswahl, Rolle, Haken) – auch von der Kundenseite aus (kid fest, Objekt wählbar) */

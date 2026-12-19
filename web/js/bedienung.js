@@ -22,6 +22,16 @@ export function tasten(ansicht = {}) {
   const gesehen = new Set(); return T.filter(t => { const k = t.taste + '|' + t.text; if (gesehen.has(k)) return false; gesehen.add(k); return true; });
 }
 
+/** Befunde Teil E vom 18.12.2026 (E4): Rollposition je Verlaufseintrag. Eine neu geöffnete Seite beginnt oben; „zurück“ und „vor“ landen an der
+ *  Stelle, an der man die Seite verlassen hat. wechsel(kennung): kennung aus history.state, '' = neuer Eintrag → { kennung, y, neu } */
+export function rollMerker() {
+  const pos = new Map(); let akt = '', n = 0;
+  return { merke(y) { if (akt) pos.set(akt, y); },
+    wechsel(kennung = '', jetzt = Date.now()) {
+      if (kennung) { akt = String(kennung); return { kennung: akt, y: pos.get(akt) || 0, neu: false }; }
+      akt = jetzt.toString(36) + '-' + (++n); return { kennung: akt, y: 0, neu: true };
+    } };
+}
 /** Lastenheft 16.12.2026 (1.1, kein Springen): Schlüssel, unter dem ein Element vor dem Neuzeichnen gemerkt und danach wiedergefunden wird.
  *  Vorrang: id → data-roll/data-auf → data-a mit sortierten übrigen data-* → Klasse#Index → Text der summary; nichts davon → '' */
 export function zustandSchluessel({ id, roll, auf, a, data = {}, klasse, index, summary } = {}) {
