@@ -146,8 +146,9 @@ A.revAlt = async el => {
   const html = f?.html || (inRev(x) && nr === revNr(x) - 1 ? x.rev.html || x.rev.basis?.protokoll : '') || '';
   if (!html && !f?.nicht_erzeugt) {   // 5.0: Protokoll als Dokument – die frühere Fassung ist ein früherer Stand des Dokuments
     if (x.art === 'Inbetriebnahme') (await import('./ibn.js')).ibnProtokollVon(x.id); else (await import('./pruefung.js')).pruefprotokollVon(x.id);   // zwei Erstfassungen erst zu einer Reihe
-    const D = liste('dokument', d => d.pruefung === x.id && (d.art === 'pruefprotokoll' || d.art === 'ibnprotokoll') && !d.geloescht).sort((a, b) => (+a.rev || 0) - (+b.rev || 0) || String(a.zeit || '').localeCompare(String(b.zeit || '')));
-    const erster = D.filter(d => !d.vorgaenger).sort((a, b) => String(a.zeit || '').localeCompare(String(b.zeit || '')))[0];
+    const DST = await import('./dokstand.js');
+    const D = liste('dokument', d => d.pruefung === x.id && (d.art === 'pruefprotokoll' || d.art === 'ibnprotokoll') && !d.geloescht).sort((a, b) => (+a.rev || 0) - (+b.rev || 0) || DST.nachZeit(a, b));
+    const erster = D.filter(d => !d.vorgaenger).sort(DST.nachZeit)[0];
     if (D.length) { location.hash = (await import('./dokumenteditor.js')).dokLink((nr <= 1 && erster ? erster : D[Math.min(nr, D.length) - 1]).id); return; }
   }
   if (!html) { toast('Diese Fassung ist auf dem Gerät nicht vorhanden.', 'fehler'); return; }

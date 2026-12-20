@@ -54,6 +54,13 @@ def warte(bed, was, sek=20):
         time.sleep(0.1)
     raise AssertionError(was)
 def js(pg, code, arg=None): return pg.evaluate(code, arg)
+def stand(pg, code, arg, soll, was, sek=20):
+    """20.12.2026: wartet, bis js(code) == soll (Abgleich/Neuzeichnen unter Last langsamer als die feste Pause davor) – sonst Fehler mit dem letzten Stand"""
+    for _ in range(sek * 10):
+        st = js(pg, code, arg)
+        if st == soll: return
+        time.sleep(0.1)
+    raise AssertionError(f"{was}: {st}")
 def sign(pg, name=None):
     d = pg.locator("dialog[open]").last
     if name: d.locator("#f-name").fill(name)
@@ -155,15 +162,13 @@ with sync_playwright() as p:
     pg.locator('[data-a="esAbschluss"]').click(); ok(pg); toast(pg, "Einsatz abgeschlossen"); pg.wait_for_timeout(1800)
     fr = pg.frame_locator("iframe.protokoll").locator("body"); expect(fr).to_contain_text("Melder und Sockel getauscht"); expect(fr).to_contain_text("R02 vom"); expect(fr).to_contain_text("Korrektur eines Eingabefehlers")
     expect(pg.locator(".revinfo")).to_contain_text("R02"); expect(pg.locator('.revinfo [data-a="revAlt"]')).to_have_text("R01 ansehen")
-    st = js(pg, "async id => { const S = await import('./js/speicher.js'); const e = S.hol(id); return [e.status, e.rev ?? null, e.rev_nr, (e.rev_alt || []).length, S.S.offen]; }", e4)
-    assert st == ["abgeschlossen", None, 2, 1, 0], f"Stand nach Revision: {st}"
+    stand(pg, "async id => { const S = await import('./js/speicher.js'); const e = S.hol(id); return [e.status, e.rev ?? null, e.rev_nr, (e.rev_alt || []).length, S.S.offen]; }", e4, ["abgeschlossen", None, 2, 1, 0], "Stand nach Revision")
     pg.goto(URL + "/#/anlage/a1/einsaetze"); expect(pg.locator("tr", has_text="Störung MG 1").locator(".marke.blau")).to_have_text("R02")
     # zweite Revision verwerfen
     pg.goto(URL + "/#/einsatz/" + e4); pg.locator('[data-a="revStart"]').click(); ok(pg); expect(pg.locator("#revbar")).to_contain_text("R03")
     pg.fill("#es-arbeiten", "soll nicht bleiben"); pg.locator("#es-arbeiten").dispatch_event("change")
     pg.locator('[data-a="revVerwerfen"]').click(); ok(pg); toast(pg, "verworfen"); pg.wait_for_timeout(1800)
-    st = js(pg, "async id => { const S = await import('./js/speicher.js'); const e = S.hol(id); return [e.status, e.rev ?? null, e.rev_nr, e.arbeiten]; }", e4)
-    assert st == ["abgeschlossen", None, 2, "Melder und Sockel getauscht"], f"nach Verwerfen: {st}"
+    stand(pg, "async id => { const S = await import('./js/speicher.js'); const e = S.hol(id); return [e.status, e.rev ?? null, e.rev_nr, e.arbeiten]; }", e4, ["abgeschlossen", None, 2, "Melder und Sockel getauscht"], "nach Verwerfen")
 
     # ------------------------------------------------ Revision einer Prüfung (Wartung)
     pg.goto(URL + "/#/anlage/a1"); pg.click("text=Wartung / Inspektion starten"); ok(pg); pid = vorgang_id(pg)
@@ -177,8 +182,7 @@ with sync_playwright() as p:
     pg.locator('[data-a="prSign"][data-r="techniker"]').click(); sign(pg)
     pg.locator('[data-a="prAbschliessen"]').click(); ok(pg); toast(pg, "Prüfung abgeschlossen"); unterschrift_spaeter(pg); pg.wait_for_timeout(1800)
     fr = pg.frame_locator("iframe.protokoll").locator("body"); expect(fr).to_contain_text("MG 1 nachgeprüft"); expect(fr).to_contain_text("R02 vom"); expect(fr).to_contain_text("Nachprüfung")
-    st = js(pg, "async id => { const S = await import('./js/speicher.js'); const e = S.hol(id); return [e.status, e.rev ?? null, e.rev_nr, e.rev_log[0].grund, S.S.offen]; }", pid)
-    assert st == ["abgeschlossen", None, 2, "Nachprüfung", 0], f"Prüfung nach Revision: {st}"
+    stand(pg, "async id => { const S = await import('./js/speicher.js'); const e = S.hol(id); return [e.status, e.rev ?? null, e.rev_nr, (e.rev_log || [{}])[0].grund, S.S.offen]; }", pid, ["abgeschlossen", None, 2, "Nachprüfung", 0], "Prüfung nach Revision")
     pg.goto(URL + "/#/anlage/a1/pruefungen"); expect(pg.locator("#ainhalt tbody tr").first.locator(".marke.blau")).to_have_text("R02")
 
     # ------------------------------------------------ Pläne als PDF
@@ -210,7 +214,9 @@ with sync_playwright() as p:
     pg.wait_for_timeout(600); expect(pg.locator("#plal tr", has_text="Laufkarten").locator(".versandt")).to_contain_text("meier@zeta.example")
     pg.locator('#doktab [data-dt="dok"]').click(); expect(pg.locator("#mlversand tbody tr")).to_have_count(1)
     # Protokoll als PDF (Umwandlung am Server)
-    pg.goto(URL + "/#/einsatz/" + e4); pg.locator('[data-a="mailProtokoll"]').click(); d = pg.locator("dialog[open]"); pg.wait_for_timeout(1500)
+    pg.goto(URL + "/#/einsatz/" + e4); pg.locator('[data-a="mailProtokoll"]').click(); d = pg.locator("dialog[open]")
+    # 20.12.2026: erst entscheiden, wenn Dialog oder Hinweis da ist – der Dialog kommt erst nach der Antwort des Servers (mail/vorschlag); nach fester Pause von 1,5 s fehlte er unter Last
+    expect(pg.locator("dialog[open] #ma-an, .toast:has-text('Browser')").first).to_be_visible(timeout=20000)
     if d.locator("#ma-an").count():
         expect(d).to_contain_text("R02.pdf"); ok(pg); warte(lambda: len(POST) == 3, "Mail mit Protokoll (PDF) kam nicht an", 60); assert b"application/pdf" in POST[-1][2]; expect(pg.locator("dialog[open]")).to_have_count(0, timeout=15000)
     else: toast(pg, "Browser")
@@ -234,13 +240,13 @@ with sync_playwright() as p:
 
     # ------------------------------------------------ Datenumfang, Kennung nachladen, Bereinigen
     pg.goto(URL + "/#/einstellungen/abgleich"); pg.select_option("#gt-umfang", "zugewiesen"); toast(pg, "nur deine Anlagen"); pg.wait_for_timeout(800)
-    n = js(pg, "async () => { const S = await import('./js/speicher.js'); return [!!S.hol('a1'), !!S.hol('a2')]; }"); assert n == [True, False], f"Datenumfang: {n}"
+    stand(pg, "async () => { const S = await import('./js/speicher.js'); return [!!S.hol('a1'), !!S.hol('a2')]; }", None, [True, False], "Datenumfang")
     pg.goto(URL + "/#/"); pg.locator('[data-a="qrScannen"]').click(); d = pg.locator("dialog[open]"); d.locator("#sc-hand").fill("serviceassistant://a/" + KENN2); ok(pg)
     expect(pg.locator("h1", has_text="BMA Halle")).to_be_visible(); toast(pg, "nachgeladen")
     pg.goto(URL + "/#/qr/ZZZZZZZZ22222222"); expect(pg.locator("#haupt")).to_contain_text("unbekannt oder für dich nicht freigegeben")
     pg.goto(URL + "/#/einstellungen/abgleich"); expect(pg.locator("#haupt")).to_contain_text("Zusätzlich nachgeladen: 1 Anlage")
     pg.locator('[data-a="gtBereinigen"]').click(); d = pg.locator("dialog[open]"); d.locator('[name="bu"][value=""]').check(); ok(pg); toast(pg, "Bereinigt"); pg.wait_for_timeout(500)
-    n = js(pg, "async () => { const S = await import('./js/speicher.js'); return [!!S.hol('a1'), !!S.hol('a2'), S.S.umfang, S.S.plus.length, S.liste('einsatz').length]; }"); assert n == [True, True, "", 0, 5], f"nach Bereinigen: {n}"
+    stand(pg, "async () => { const S = await import('./js/speicher.js'); return [!!S.hol('a1'), !!S.hol('a2'), S.S.umfang, S.S.plus.length, S.liste('einsatz').length]; }", None, [True, True, "", 0, 5], "nach Bereinigen")
 
     # ------------------------------------------------ Handy 390 px: nichts ragt über den Bildschirm, Knopfleisten im Raster
     pg.set_viewport_size({"width": 390, "height": 800})
@@ -257,7 +263,7 @@ with sync_playwright() as p:
     try:
         from PIL import Image
         b0 = p.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--no-sandbox"]); g = b0.new_page(viewport={"width": 640, "height": 480})
-        g.goto(URL); svg = g.evaluate("async k => { const Q = await import('./js/qr.js'); return Q.qrSvg('BMASB:' + k, '', 60); }", KENN1)
+        g.goto(URL); svg = g.evaluate("async k => { const Q = await import('./js/qr.js'); return Q.qrSvg(Q.qrInhalt(k), '', 60); }", KENN1)
         g = b0.new_page(viewport={"width": 640, "height": 480})      # leere Seite: die Anwendung würde den Inhalt beim Start überschreiben
         g.set_content(f'<body style="margin:0;background:#fff;display:flex;align-items:center;justify-content:center;height:100vh"><div style="width:300px">{svg.replace("width=", "data-w=").replace("height=", "data-h=")}</div></body>'); g.wait_for_selector("svg path"); g.wait_for_timeout(400); g.screenshot(path=os.path.join(TMP, "qr.png")); b0.close()
         bild = Image.open(os.path.join(TMP, "qr.png")).convert("RGB"); jp = os.path.join(TMP, "f.jpg"); bild.save(jp, quality=92)

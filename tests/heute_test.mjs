@@ -19,4 +19,7 @@ t(L[0].neu === true && L[1].neu === false && L[2].neu === true, '„neu“ nur, 
 t(L[1].objekt === 'Musterbau Halle' && L[1].ort === 'Werkweg 5, 30159 Hannover' && L[1].nummer === 'A-1' && L[1].kette.length === 4, 'Karte trägt Objekt, Ort, Auftrag und Kette', L[1]);
 t(H.heuteKarten().length === 0 && H.heuteKarten({ termine: [{ datum: '2026-12-19', auftrag: 'fehlt' }], auftraege: [], heute: '2026-12-19' }).length === 0, 'leere Eingaben und Termin ohne bekannten Auftrag stürzen nicht ab');
 t(H.gesehenLesen('["u1","u2"]').has('u2') && H.gesehenLesen('kaputt').size === 0 && H.gesehenLesen(null).size === 0 && JSON.parse(H.gesehenMit(new Set(['a']), 'b')).join() === 'a,b', 'Merker „gesehen“ lesen und ergänzen');
+{ const M = new Map(), sp = { getItem: k => M.get(k) ?? null, setItem: (k, v) => M.set(k, v) };      // sofort und ohne Umweg gespeichert (Browsertest wackelte, solange der Merker erst nach einem dynamischen Import geschrieben wurde)
+  H.gesehenMerken('u1', sp); H.gesehenMerken('u2', sp); H.gesehenMerken('u1', sp);
+  t(JSON.parse(M.get(H.GESEHEN)).join() === 'u1,u2' && H.gesehenMerken('x', null) === undefined, 'gesehenMerken schreibt in den Speicher, ohne Speicher kein Fehler', M.get(H.GESEHEN)); }
 console.log(`Heute: ${ok} bestanden, ${nok} fehlgeschlagen`); if (nok) process.exit(1);

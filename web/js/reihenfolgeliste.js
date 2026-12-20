@@ -22,17 +22,37 @@ export function reihenfolgeKarte(p, R, E) {
     ${kurz ? `<p class="mut klein">Die letzten ${KURZ} von ${Z.length}:</p>` : ''}<div id="rf-liste">${listeHtml(kurz ? Z.slice(-KURZ) : Z, ed)}</div>
     <p class="mut klein">Zum Abgleich mit dem Ereignisspeicher der Zentrale. Tippen springt zum Melder.</p></div>`;
 }
-/** „Alle anzeigen“: die ganze Liste als Fenster */
-A.rfAlle = () => dialog('Reihenfolge der Auslösung', `<p class="mut">${LETZTE.Z.length} Melder in der Reihenfolge des Anhakens.</p>${listeHtml(LETZTE.Z, LETZTE.ed)}`, { breit: true, knoepfe: '<button type="button" class="b primaer" data-zu>Schließen</button>' });
-/** Zeile angetippt: Fenster schließen, Melder in der Matrix in Sicht holen und markieren */
-A.rfZu = el => {
-  const k = el.dataset.rk; el.closest('dialog')?.querySelector('[data-zu]')?.click();
-  const m = [...document.querySelectorAll('.melder-matrix .mz[data-k]')].find(x => x.dataset.k === k); if (!m) return;
-  m.scrollIntoView({ block: 'center', inline: 'center' }); m.focus({ preventScroll: true });
+/** „Alle anzeigen“: die ganze Liste als Fenster. Befund 20.12.2026: Anklicken im Fenster schließt es nicht – erst „Schließen“, × oder Esc.
+ *  Danach steht der zuletzt angetippte Melder in der Matrix im Fokus (solange das Fenster offen ist, liegt die Seite dahinter still). */
+let gewaehlt = '';
+A.rfAlle = async () => {
+  gewaehlt = '';
+  await dialog('Reihenfolge der Auslösung', `<p class="mut">${LETZTE.Z.length} Melder in der Reihenfolge des Anhakens. Tippen auf eine Zeile markiert sie; das Fenster bleibt offen, bis du es schließt.</p><div class="rf-fenster">${listeHtml(LETZTE.Z, LETZTE.ed)}</div>`, { breit: true, knoepfe: '<button type="button" class="b primaer" data-zu>Schließen</button>' });
+  if (gewaehlt) zumMelder(gewaehlt, true);
 };
-/** „✔ bis hier“: Reihenfolge bis zu dieser Zeile von Hand bestätigen (Felder rb_<mg>_<nr>, wie im Menü der Matrix) */
+const melderKachel = k => [...document.querySelectorAll('.melder-matrix .mz[data-k]')].find(x => x.dataset.k === k);
+function zumMelder(k, fokus) {
+  const m = melderKachel(k); if (!m) return;
+  m.scrollIntoView({ block: 'center', inline: 'center' }); if (fokus) m.focus({ preventScroll: true });
+}
+/** Zeile im Fenster als gewählt markieren */
+function markieren(d, k) {
+  for (const li of d.querySelectorAll('.rf-liste > li')) li.toggleAttribute('aria-current', false);
+  d.querySelector(`.rf-liste > li[data-rk="${CSS.escape(k)}"]`)?.setAttribute('aria-current', 'true');
+}
+/** Zeile angetippt: in der Karte zum Melder springen; im Fenster bleibt das Fenster offen, die Zeile wird markiert und die Matrix dahinter zum Melder gerollt */
+A.rfZu = el => {
+  const k = el.dataset.rk, d = el.closest('dialog');
+  if (!d) return zumMelder(k, true);
+  gewaehlt = k; markieren(d, k); zumMelder(k, false);
+};
+/** „✔ bis hier“: Reihenfolge bis zu dieser Zeile von Hand bestätigen (Felder rb_<mg>_<nr>, wie im Menü der Matrix); im Fenster wird die Liste dort aktualisiert */
 A.rfBis = async el => {
-  const k = el.dataset.rk, p = hol(LETZTE.pid); if (!p) return;
-  el.closest('dialog')?.querySelector('[data-zu]')?.click();
-  if ((await import('./pruefung.js')).reihenfolgeBestaetigen(p.id, k, true)) UI.neuZeichnen();
+  const k = el.dataset.rk, p = hol(LETZTE.pid), d = el.closest('dialog'); if (!p) return;
+  if (!(await import('./pruefung.js')).reihenfolgeBestaetigen(p.id, k, true)) return;
+  UI.neuZeichnen();          // zeichnet die Karte neu und setzt dabei LETZTE
+  const box = d?.querySelector('.rf-fenster'); if (!box) return;
+  box.innerHTML = listeHtml(LETZTE.Z, LETZTE.ed);
+  if (gewaehlt) markieren(d, gewaehlt);
+  box.querySelector(`li[data-rk="${CSS.escape(k)}"] .rf-zeile`)?.focus({ preventScroll: true });
 };

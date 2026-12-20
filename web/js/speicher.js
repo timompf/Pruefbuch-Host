@@ -9,11 +9,11 @@ let idb = null;
 const alle = new Map();                // id -> {id, art, d, v, weg, dirty:{feld:1}, wegDirty, wiederDirty, listenBasis?:{feld:[Ids]}}
 const nachArt = new Map();             // art -> Set(id)
 const hoerer = new Set();
-// Listenfelder, die der Server je Id zusammenführt (P2.2, Festlegung 1 vom 15.12.2026; netz und geraeteliste später): beim ersten Ändern
+// Listenfelder, die der Server je Id zusammenführt (P2.2, Festlegung 1 vom 15.12.2026; netz seit K2.1, geraeteliste seit 20.12.2026): beim ersten Ändern
 // merkt der Datensatz den letzten Server-Stand als {Id: Prüfwert} (r.listenBasis[feld]); ausstehend() sendet ihn neben den Feldern mit.
 // Der Server führt damit je Id in drei Wegen zusammen (lib/listen.py); dieselbe Regel setzt hier eine noch nicht gesendete Liste auf einen
 // neuen Stand des Servers um (holen, senden).
-export const LISTEN_JE_ID = { anlage: ['steuer', 'netz'] };   // netz seit K2.1 (= lib/listen.py)
+export const LISTEN_JE_ID = { anlage: ['steuer', 'netz', 'geraeteliste'] };   // netz seit K2.1, geraeteliste seit 20.12.2026 (= lib/listen.py)
 const kanon = v => Array.isArray(v) ? '[' + v.map(kanon).join(',') + ']'
   : v && typeof v === 'object' ? '{' + Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + kanon(v[k])).join(',') + '}' : JSON.stringify(v ?? null);
 /** Prüfwert eines Listeneintrags – gleich wie listen_hash in lib/listen.py (FNV-1a 32 Bit über kanonisches JSON, Falldatei tests/beispieldaten/listen_hash.json) */
@@ -403,6 +403,8 @@ async function senden() {
         const o = abschluesseLesen(); if (o[r.id]) { delete o[r.id]; abschluesseSchreiben(o); }
       }
       else if (e.konflikt?.length) toast(`Gleichzeitig auf einem anderen Gerät geändert (${e.konflikt.join(', ')}): dieser Stand gilt, der andere ist am Server aufgehoben und lässt sich wiederherstellen.`);
+      // einzelne Felder abgelehnt (ungültiger Wert): der Datensatz ist übernommen, nur diese Felder nicht – sie sind am Server als Konflikt aufgehoben
+      if (e.abgelehnt?.length) toast(`Nicht übernommen: ${e.abgelehnt.map(a => a.fehler).filter((t, i, l) => l.indexOf(t) === i).join(' ')} Der Eintrag ist gespeichert; der abgelehnte Wert ist unter Einstellungen › Gleichzeitige Änderungen aufgehoben.`, 'fehler');
       geaenderte.push(r);
     }
     for (const f of x.fehler || []) {        // abgelehnt (z. B. fehlende Rolle): Stand des Servers zurückholen

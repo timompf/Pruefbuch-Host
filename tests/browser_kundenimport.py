@@ -62,6 +62,13 @@ with sync_playwright() as p:
     pg.locator("tr", has_text="KdName (Kundenname) fehlt").locator('[data-a="kiKorr"]').click()
     pg.locator("dialog[open] #kk-name").fill("Falsch & Co"); pg.locator("dialog[open] #kk-wzj").fill("120"); ok(pg)
     expect(pg.locator("td.meld", has_text="KdName (Kundenname) fehlt")).to_have_count(0)
+    # Festes Raster (20.12.2026): Zusammenführen-Knöpfe und Auswahl stehen je Liste genau untereinander
+    expect(pg.locator("#ki-aehnlich")).to_be_visible()
+    for r in ("#ki-konflikte", "#ki-aehnlich"):
+        xs = pg.evaluate("s => [...document.querySelectorAll(s + ' [data-a=kiZusammen], ' + s + ' select')].map(e => [e.tagName, Math.round(e.getBoundingClientRect().left)])", r)
+        for tag in ("BUTTON", "SELECT"):
+            l = {x for t, x in xs if t == tag}
+            assert len(l) <= 1, "%s: %s nicht untereinander %s" % (r, tag, xs)
     # Ähnliche Schreibweisen zusammenführen
     pg.locator('[data-a="kiZusammen"][data-q="a"]').first.click()
     expect(pg.locator("text=Zusammengeführt:")).to_be_visible()

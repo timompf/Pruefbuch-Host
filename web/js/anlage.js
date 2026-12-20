@@ -1,7 +1,7 @@
 // BMA Servicebuch – Anlage: Übersicht, Anlagentechnik (Meldegruppen, Steuerungen, Netzteile, Gerätelisten), Steuermatrix,
 // Prüfungen, Mängel, Termine, Einsätze, Notizen/Aufträge, Dokumente, Ereignisse
 import * as VB from './vorbelegung.js';
-import { A, UI, $, $$, esc, de, heute, jetztIso, uid, dialog, frage, hinweis, felder, lesen, pflicht, toast, klein, sortDe, nummern, bereiche, komma, mehrzahl, zahl, verkleinern, dateiWahl, herunterladen, blobB64, feldSetzen } from './kern.js';
+import { A, UI, $, $$, esc, de, heute, jetztIso, uid, dialog, frage, hinweis, felder, lesen, pflicht, toast, klein, sortDe, nummern, bereiche, komma, mehrzahl, zahl, verkleinern, dateiWahl, herunterladen, blobB64, feldSetzen, karteKnopf } from './kern.js';
 import { S, hol, liste, speichere, loesche, dateiAblegen, dateiUrl, dateienListe, api } from './speicher.js';
 import * as F from './fach.js';
 import { kundenteilHtml } from './kunde.js';
@@ -15,7 +15,7 @@ import * as SMU from './steuermatrixui.js';
 import * as SMX from './steuermatrix.js';
 import { plausOffen, plausAnlage, plausNetz, plausHtml } from './plaus.js';
 import { revMarke, inRev } from './revision.js';
-import { steuerAusGeraet, istUeGeraet } from './geraete.js';
+import { steuerAusGeraet, istUeGeraet, hauptzentraleSetzen, zentraleFelder, istBaugruppe, znrVon } from './geraete.js';
 import { modulAdresse, modulOffen, tnAusPruefung, tnFelder, ringeZuFeldern } from './blockschaltbild.js';
 import * as RA from './ringabgleich.js';
 import { teilnehmerQuelle } from './ringquelle.js';
@@ -74,7 +74,7 @@ function uebersicht(c, a) {
       <dl class="daten">${[['Name', k?.name], ['Kundennummer', k?.nr], ['Anschrift', F.anschrift(k)]].map(([t, v]) => `<dt>${t}</dt><dd>${esc(v || '–')}</dd>`).join('')}</dl>${k ? `<p><a href="#/kunde/${k.id}">Kundenseite: alle Objekte, Adressen und Ansprechpartner</a></p>` : ''}${k?.notiz ? `<p class="notiz">${esc(k.notiz)}</p>` : ''}
       ${(() => { const KL = F.kundenVon(o); return KL.length ? `<h3>Kunden des Objekts</h3><ul class="schlicht" id="an-kunden">${KL.map(v => `<li><a href="#/kunde/${esc(v.kunde)}">${esc(hol(v.kunde)?.name || '–')}</a> <span class="marke grau">${esc(v.rolle)}</span>${v.protokolle ? ' <small class="mut">erhält Protokolle</small>' : ''}</li>`).join('')}</ul>` : '<ul class="schlicht" id="an-kunden"><li class="mut">Kein Kunde mit dem Objekt verbunden.</li></ul>'; })()}
       ${F.darf(2) && k ? `<button class="b mini gefahr" data-a="kundeLoeschen" data-id="${k.id}">Kunde löschen</button>` : ''}</div>
-    <div class="karte"><div class="titelzeile"><h2>Objekt</h2><div class="knopfreihe">${ed && o ? `<button class="b klein" data-a="objektBearb" data-id="${o.id}">Bearbeiten</button>` : ''}${ed ? '<button class="b klein" data-a="anObjekt">ändern</button>' : ''}</div></div>
+    <div class="karte" id="an-objekt"><div class="titelzeile"><h2>Objekt</h2><div class="knopfreihe">${karteKnopf(F.anschrift(o))}${ed && o ? `<button class="b klein" data-a="objektBearb" data-id="${o.id}">Bearbeiten</button>` : ''}${ed ? '<button class="b klein" data-a="anObjekt">ändern</button>' : ''}</div></div>
       <dl class="daten">${[['Name', o?.name], ['Straße', o?.strasse], ['PLZ / Ort', [o?.plz, o?.ort].filter(Boolean).join(' ')], ['Fahrzone', o?.zone]].map(([t, v]) => `<dt>${t}</dt><dd>${esc(v || '–')}</dd>`).join('')}</dl>${o ? `<p><a href="#/objekt/${o.id}">Objektseite: Kunden mit Rolle und alle Anlagen</a></p>` : ''}
       ${F.darf(2) && o ? ` <button class="b mini gefahr" data-a="objektLoeschen" data-id="${o.id}">Objekt löschen</button>` : ''}</div>
     <div class="karte"><div class="titelzeile"><h2>Anlage und Vertrag</h2><div class="knopfreihe"><button class="b klein" data-a="qrSchild" data-id="${a.id}" title="Anlagenkennung als QR-Code">QR-Kennung</button>${ed ? `<button class="b klein" data-a="anlageBearb">Bearbeiten</button>` : ''}</div></div>
@@ -162,6 +162,7 @@ A.anlAendern = async () => {
 function technik(c, a, unter) {
   const t = F.typInfo(a.typ);
   const teile = [];
+  teile.push(['import', 'Import & Zentrale']);   // Import & Zentrale (20.12.2026): Import an der Anlage ohne Vorgang (kleinere Änderungen)
   if (t.melder) teile.push(['gruppen', 'Meldegruppen und Melder']);
   if (t.melder) teile.push(['ringe', 'Ringe']);   // Lastenheft 16.12. (1.7): Ringliste der Anlage, nur Ansicht
   if (t.steuer) teile.push(['steuer', 'Steuergruppen'], ['steuermatrix', 'Steuermatrix']);
@@ -172,12 +173,13 @@ function technik(c, a, unter) {
   teile.push(['bereiche', 'Bereiche']);
   teile.push(['geraeteliste', 'Geräteaufstellung']);
   if (F.fehlendePunkte(a, 'Wartung').length) teile.push(['ohne', 'Nicht vorhandene Prüfpunkte']);
-  const akt = teile.find(x => x[0] === unter) ? unter : teile[0]?.[0];
+  const akt = teile.find(x => x[0] === unter) ? unter : teile[1]?.[0] || teile[0]?.[0];   // Standard bleibt der erste Fachteil (Import nur auf Wunsch)
   const nl = anlageNurLesen(a), kopf = F.darf(1) ? `<div class="titelzeile" id="an-technikkopf"><p class="mut">${nl ? 'Nur Ansicht – geändert wird über einen Vorgang.' : '<b>Ohne Vorgang freigegeben</b> (Administrator, nur diese Sitzung).'}</p><button class="b" data-a="anlAendern">✎ Ändern</button></div>` : '';
   c.innerHTML = `${kopf}<div class="unterreiter">${teile.map(([k, n]) => `<a href="#/anlage/${a.id}/technik/${encodeURIComponent(k)}" class="${k === akt ? 'aktiv' : ''}">${esc(n)}</a>`).join('')}</div><div id="tinhalt"></div>`;
   const z = $('#tinhalt');
   if (akt === 'ohne') z.innerHTML = `<h2>Nicht vorhandene Prüfpunkte</h2><p class="mut">Diese Prüfpunkte erscheinen bei Wartung und Inspektion dieser Anlage nicht in der Liste; im Protokoll stehen sie als „Nicht vorhanden“. Ein Punkt kommt hierher, wenn er in einer Prüfung auf „Nicht vorhanden“ gesetzt wird.</p>
     <ul class="schlicht fehlend">${F.fehlendePunkte(a, 'Wartung').map(x => `<li><span>${esc(x.n)}</span>${x.grund === 'ue' ? '<small class="mut">keine Übertragungseinrichtung</small>' : technikEd(a) ? `<button class="b mini" data-a="anlOhneWeg" data-id="${x.id}">wieder einblenden</button>` : ''}</li>`).join('')}</ul>`;
+  else if (akt === 'import') import('./importzentrale.js').then(m => m.importZentraleAnsicht(z, { art: 'anlage', id: a.id }));
   else if (akt === 'ringe') ringeSeite(z, a);
   else if (akt === 'geraeteliste') geraeteliste(z, a);
   else if (akt === 'bereiche') bereicheSeite(z, a, t);
@@ -472,15 +474,17 @@ function weitergabe(a, g, vorher = {}) {
   else if (s) { const id = 's' + Date.now().toString(36); z.steuer = [...(a.steuer || []), { id, ...s }]; g.steuerId = id; }
   return z;
 }
-async function listenDialog(feld, titel, FELDER, i, vor = {}, dazu = {}) {   // vor: Vorbelegung eines neuen Eintrags · dazu: weitere Felder der Anlage, die mit dem Eintrag gespeichert werden
+export async function listenDialog(feld, titel, FELDER, i, vor = {}, dazu = {}) {   // vor: Vorbelegung eines neuen Eintrags · dazu: weitere Felder der Anlage, die mit dem Eintrag gespeichert werden
   const a = hol(AID), L = [...(a[feld] || [])], w = i >= 0 ? L[i] : vor;
   const pruef = feld === 'steuer' ? x => { const n = parseInt(x.anz, 10) || 1, z = String(x.orte || '').split(/\r?\n/).filter(t => t.trim()).length; if (n > 200) throw new Error('Höchstens 200 Einheiten je Steuergruppe.'); if (z > n) throw new Error(`Es sind ${z} Ortstexte eingetragen, aber nur ${n} Einheit(en). Bitte die Anzahl anpassen.`); } : () => {};
   const gl = feld === 'geraeteliste';
   const ok = await dialog(titel, `${feld === 'netz' && w.modul ? `<p class="mut" id="nt-modul">an Modul ${esc(modulAdresse(w.modul))}</p>` : ''}<div class="raster">${felder(FELDER, w)}</div>${feld === 'netz' ? netzRechnungHtml(w) : ''}${gl && F.typInfo(a.typ).steuer ? ueBlockHtml(w) : ''}`, {
     knoepfe: `${i >= 0 ? '<button class="b gefahr" value="weg">Löschen</button>' : ''}<button type="button" class="b" data-zu>Abbrechen</button><button class="b primaer" value="ok">Speichern</button>`,
-    beiOk: d => { pflicht(d); const x = gl ? ueLesen(d, geraetLesen(lesen(d))) : (({ typsuche, ...r }) => r)(lesen(d)); pruef(x); x.id = w.id || feld[0] + Date.now().toString(36); const gx = { ...w, ...x }, wg = gl ? weitergabe(a, gx, w) : {}; if (gx.steuerId) x.steuerId = gx.steuerId; if (i >= 0) L[i] = { ...w, ...x }; else L.push({ ...vor, ...x }); speichere('anlage', AID, { [feld]: L, ...dazu, ...wg }); }
+    beiOk: d => { pflicht(d); const x = gl ? ueLesen(d, geraetLesen(lesen(d))) : (({ typsuche, ...r }) => r)(lesen(d)); pruef(x); x.id = w.id || feld[0] + Date.now().toString(36); const gx = { ...w, ...x }, wg = gl ? weitergabe(a, gx, w) : {}; if (gx.steuerId) x.steuerId = gx.steuerId; const neu = i >= 0 ? { ...w, ...x } : { ...vor, ...x }; if (gl) for (const f of ZF_SCHLUESSEL) if (!(f in x)) delete neu[f];   // geleerte Zusatzfelder (auch „Hauptzentrale“) entfallen
+      if (i >= 0) L[i] = neu; else L.push(neu); const L2 = gl ? hauptzentraleSetzen(L, x.haupt ? x.id : null) : L;
+      speichere('anlage', AID, { [feld]: L2, ...dazu, ...wg, ...(gl && x.haupt ? zentraleFelder(a, L2) : {}) }); }
   }, gl ? geraetSichtbar : feld === 'netz' ? netzRechnungBinden : null);
-  if (ok === 'weg' && await frage('Löschen', 'Eintrag wirklich löschen?', 'Löschen')) { L.splice(i, 1); speichere('anlage', AID, { [feld]: L }); }
+  if (ok === 'weg' && await frage('Löschen', 'Eintrag wirklich löschen?', 'Löschen')) { L.splice(i, 1); speichere('anlage', AID, { [feld]: gl ? hauptzentraleSetzen(L) : L }); }
   if (ok && ok !== 'weg' && gl && F.typInfo(a.typ).steuer) await ueSteuerungAnlage(w);
   if (ok) UI.neuZeichnen();
 }
@@ -659,10 +663,15 @@ export function typOptionen({ kat = '', unterart = '', hersteller = '', typsuche
   }
   return [...G].map(([name, werte]) => ({ name, werte }));
 }
-export const GLF = [['kat', 'Kategorie', 'wahl', { werte: GKAT, std: 'sonstige', hilfe: NETZ_HINWEIS }], ['unterart', 'Unterart', 'wahl', { werte: () => F.GERAETETYPEN.unterarten?.fwp || [] }],
+/** Import & Zentrale (20.12.2026): Zusatzfelder nur bei Kategorie Zentrale (Zentrale bzw. Baugruppe); „Hauptzentrale“ nur bei einer Zentrale */
+export const ZFELDER = [['znr', 'Zentrale-Nr.', 'text', { max: 8, platz: '1' }], ['steckplatz', 'Steckplatz', 'text', { max: 40 }], ['artnr', 'Art.-Nr.', 'text', { max: 40 }],
+  ['sn', 'Seriennummer', 'text', { max: 40 }], ['prod', 'Produktionsdatum', 'datum'], ['sw', 'SW-Version', 'text', { max: 40 }], ['haupt', 'Hauptzentrale des Objekts', 'check']];
+const ZF_SCHLUESSEL = ZFELDER.map(f => f[0]);
+export const GLF = [['kat', 'Kategorie', 'wahl', { werte: GKAT, std: 'sonstige', hilfe: NETZ_HINWEIS }], ['unterart', 'Unterart', 'wahl', { werte: () => [...(F.GERAETETYPEN.unterarten?.fwp || []), ...(F.GERAETETYPEN.unterarten?.zentrale || [])] }],   // Optionen je Kategorie: geraetSichtbar
   ['hersteller', 'Hersteller', 'auswahl', { werte: geraetHersteller }], ['typsuche', 'Typ suchen', 'text', { max: 60, platz: 'Typ, Bezeichnung oder Art.-Nr.' }],
   ['typ', 'Typ', 'auswahl', { nach: { feld: ['hersteller', 'kat', 'unterart', 'typsuche'], optionen: typOptionen } }],
-  ['bez', 'Bezeichnung', 'text', { pflicht: true }], ['fbl', `${FBL} (Blockschaltbild)`, 'check'], ['anz', 'Anzahl', 'zahl'], ['vds', 'VdS-Nummer', 'text'], ['bem', 'Bemerkung', 'text'], ['alsSteuer', 'als Steuergruppe anlegen', 'check']];
+  ['bez', 'Bezeichnung', 'text', { pflicht: true }], ['fbl', `${FBL} (Blockschaltbild)`, 'check'], ['anz', 'Anzahl', 'zahl'], ['vds', 'VdS-Nummer', 'text'],
+  ...ZFELDER, ['bem', 'Bemerkung', 'text'], ['alsSteuer', 'als Steuergruppe anlegen', 'check']];
 /** Typ des Geräte-Dialogs (Marke aus der gewählten Option, sonst Suche über Typ und Hersteller) */
 function dialogTyp(d) {
   const e = d.querySelector('#f-typ'), w = e?.value; if (!w) return null;
@@ -686,7 +695,10 @@ export function geraetSichtbar(d) {
     const fb = d.querySelector('#f-fbl'); if (fb) fb.checked = istFbl(d.querySelector('#f-bez')?.value);
     vdsHinweis(d);
   }
-  for (const [sel, an] of [['#f-unterart', kat === 'fwp'], ['#f-alsSteuer', kat === 'modul'], ['#f-fbl', kat === 'signalgeber']]) { const l = d.querySelector(sel)?.closest('label'); if (l) l.hidden = !an; }
+  const ua = d.querySelector('#f-unterart'), UA = F.GERAETETYPEN.unterarten?.[kat] || [];
+  if (ua) { for (const o of ua.options) o.hidden = !!o.value && !UA.includes(o.value); if (ua.value && !UA.includes(ua.value)) ua.value = ''; }   // Unterarten der gewählten Kategorie
+  const bg = kat === 'zentrale' && ua?.value === 'Baugruppe';
+  for (const [sel, an] of [['#f-unterart', UA.length > 0], ['#f-alsSteuer', kat === 'modul'], ['#f-fbl', kat === 'signalgeber'], ...ZFELDER.map(([f]) => [`#f-${f}`, kat === 'zentrale' && !(f === 'haupt' && bg)])]) { const l = d.querySelector(sel)?.closest('label'); if (l) l.hidden = !an; }
   const ue = d.querySelector('#ue-meldungen'); if (ue) ue.hidden = !istUeGeraet({ kat, unterart: d.querySelector('#f-unterart')?.value });   // 3.4 B4
 }
 // ---------- Lastenheft 16.12.2026 (3.4 B4): Übertragungseinrichtung – „Übertragene Meldungen“, je Meldung ein Feld; jede Meldung wird eine Steuerung
@@ -709,7 +721,13 @@ export async function ueEntfernenFragen(ab, steuer) {
 }
 /** Gelesenen Geräte-Eintrag bereinigen: ausgeblendete Felder leer; das Häkchen fbl wird nicht gespeichert; die Bezeichnung
  *  setzt allein der change-Handler beim Anhaken – beim Speichern bleibt bez, wie sie im Feld steht */
-export const geraetLesen = ({ fbl, typsuche, ...x }) => ({ ...x, kat: x.kat || 'sonstige', unterart: x.kat === 'fwp' ? x.unterart || '' : '', alsSteuer: x.kat === 'modul' && !!x.alsSteuer });
+export const geraetLesen = ({ fbl, typsuche, ...x }) => {
+  const kat = x.kat || 'sonstige', zen = kat === 'zentrale', unterart = kat === 'fwp' || zen ? x.unterart || '' : '';
+  const r = { ...x, kat, unterart, alsSteuer: kat === 'modul' && !!x.alsSteuer };
+  for (const f of ZF_SCHLUESSEL) if (!zen || (f !== 'haupt' && !String(r[f] ?? '').trim())) delete r[f];   // Zusatzfelder nur bei der Zentrale, leere weglassen
+  if (zen) { if (unterart !== 'Baugruppe' && x.haupt) r.haupt = true; else delete r.haupt; }
+  return r;
+};
 // Typwahl im Geräte-Dialog: Bezeichnung und VdS-Nr. vorbelegen, solange leer (bzw. selbst vorbelegt); Typ eines anderen Herstellers setzt dessen Namen
 document.addEventListener('change', e => {
   const d = e.target.closest?.('dialog'); if (!d || !d.querySelector('#f-alsSteuer')) return;
@@ -738,11 +756,22 @@ document.addEventListener('input', e => {
   if (e.target.id === 'f-vds' && d.querySelector('#f-alsSteuer')) vdsHinweis(d);
 });
 export const GLSP = [['kat', 'Kategorie'], ['anz', 'Anzahl'], ['bez', 'Bezeichnung'], ['hersteller', 'Hersteller'], ['typ', 'Typ'], ['vds', 'VdS-Nummer'], ['bem', 'Bemerkung']];
-export const glZelle = (g, k) => k === 'kat' ? `${esc(katName(g))}${g.kat === 'fwp' && g.unterart ? `<br><small class="mut">${esc(g.unterart)}</small>` : ''}` : esc(g[k] ?? '');
+/** Import & Zentrale (20.12.2026): Zusatzangaben einer Zentrale bzw. Baugruppe unter der Bezeichnung */
+const zentraleZusatz = g => g?.kat !== 'zentrale' ? '' : [g.znr ? `Zentrale ${g.znr}` : '', g.steckplatz ? `Steckplatz ${g.steckplatz}` : '', g.artnr ? `Art.-Nr. ${g.artnr}` : '', g.sn ? `SN ${g.sn}` : '', g.sw ? `SW ${g.sw}` : ''].filter(Boolean).join(' · ');
+export const glZelle = (g, k) => k === 'kat' ? `${esc(katName(g))}${(g.kat === 'fwp' || g.kat === 'zentrale') && g.unterart ? `<br><small class="mut">${esc(g.unterart)}</small>` : ''}`
+  : k === 'bez' ? `${esc(g.bez ?? '')}${g.haupt ? ' <span class="marke gruen">Hauptzentrale</span>' : ''}${zentraleZusatz(g) ? `<br><small class="mut">${esc(zentraleZusatz(g))}</small>` : ''}` : esc(g[k] ?? '');
+/** Reihenfolge der Geräteaufstellung: bei mehreren Zentralen je Zentrale (Nr.) zuerst die Zentrale, dann ihre Baugruppen; übrige Geräte danach wie erfasst → [[gerät, index]] */
+export function glReihe(L) {
+  const R = (L || []).map((g, i) => [g, i]), Z = R.filter(([g]) => g?.kat === 'zentrale'), N = [...new Set(Z.map(([g]) => znrVon(g)))];
+  if (N.length < 2) return R;
+  N.sort((a, b) => a.localeCompare(b, 'de', { numeric: true }));
+  const rang = ([g, i]) => g?.kat === 'zentrale' ? N.indexOf(znrVon(g)) * 2 + (istBaugruppe(g) ? 1 : 0) : N.length * 2 + i / 1e6;
+  return [...R].sort((a, b) => rang(a) - rang(b) || a[1] - b[1]);
+}
 function geraeteliste(z, a) {
   const L = a.geraeteliste || [], ed = technikEd(a), V = Object.entries(a).filter(([k, v]) => k.startsWith('gv_') && v);
   z.innerHTML = `<div class="titelzeile"><h2>Geräteaufstellung</h2><div class="knopfreihe">${ed ? '<button class="b primaer" data-a="glNeu">＋ Gerät</button><button class="b" data-a="glEinlesen">Aus Word/Excel einlesen</button>' : ''}${L.length ? '<button class="b" data-a="glWord">Geräteaufstellung (Word)</button>' : ''}</div></div>
-    <table class="liste"><thead><tr>${GLSP.map(f => `<th>${f[1]}</th>`).join('')}<th></th></tr></thead><tbody>${L.map((g, i) => `<tr>${GLSP.map(([k]) => `<td>${glZelle(g, k)}</td>`).join('')}<td>${ed ? `<button class="b mini" data-a="glBearb" data-i="${i}">Bearbeiten</button>` : ''}</td></tr>`).join('')}</tbody></table>
+    <table class="liste"><thead><tr>${GLSP.map(f => `<th>${f[1]}</th>`).join('')}<th></th></tr></thead><tbody>${glReihe(L).map(([g, i]) => `<tr>${GLSP.map(([k]) => `<td>${glZelle(g, k)}</td>`).join('')}<td>${ed ? `<button class="b mini" data-a="glBearb" data-i="${i}">Bearbeiten</button>` : ''}</td></tr>`).join('')}</tbody></table>
     ${L.length ? '' : '<p class="leer">Noch keine Geräte erfasst (z. B. Zentrale, Bedienfelder, Netzteile, Koppler, Signalgeber mit VdS-Nummer).</p>'}
     ${V.length ? `<div class="karte" id="gl-vorgemerkt"><h3>Aus dem Plan vorgemerkt <small class="mut">${V.length}</small></h3><p class="mut klein">Symbole ohne MG/Nr., die im Planeditor „übernommen“ wurden. Sie stehen erst nach „Übernehmen …“ in der Geräteaufstellung.</p>
       <table class="liste eng"><thead><tr><th>Bezeichnung</th><th>Typ</th><th>Adresse/SN</th><th>Plan</th><th></th></tr></thead><tbody>${V.map(([k, v]) => `<tr><td>${esc(v.name || '')}</td><td>${esc(v.typ || '')}</td><td>${esc(v.adr || '')}</td><td>${esc(hol(v.plan)?.name || '')}</td><td class="aktion">${ed ? `<button class="b mini" data-a="glVorUeber" data-k="${esc(k)}">Übernehmen …</button><button class="b mini gefahr" data-a="glVorWeg" data-k="${esc(k)}">Verwerfen</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : ''}`;

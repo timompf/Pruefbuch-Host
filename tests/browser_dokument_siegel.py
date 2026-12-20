@@ -23,6 +23,7 @@ def pdfs(did):
 try:
     with sync_playwright() as p:
         b, pg = browser(U, p)
+        pg.evaluate("localStorage.setItem('dk-vorschau-offen', '1')")   # 20.12.2026: Vorschau im Editor ist eingeklappt; dieser Test prüft sie
         pg.goto(U.host + "/#/anlage/a1"); pg.wait_for_selector("h1")
         kopf = {"kunde": "Musterbau GmbH", "kundeAdresse": "Hauptstr. 1", "objekt": "Halle", "objektAdresse": "", "kundenNr": "", "auftragsNr": "A-1"}
         did = speichere(pg, "dokument", None, {"anlage": "a1", "art": "ibnprotokoll", "titel": "Inbetriebnahmeprotokoll", "kopf": kopf,

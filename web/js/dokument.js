@@ -148,6 +148,14 @@ export function vorlageZuBloecken(inhalt) {
 // ---------------------------------------------------------------- Lastenheft 16.12.2026 (2.5, D3/D4): Zeilen der Verzeichnisse sortieren und verschieben
 const leerZeile = z => !(z || []).some(x => String(x ?? '').trim());
 const zahlWert = v => { const s = String(v ?? '').trim().replace(',', '.'); return /^-?\d+(\.\d+)?$/.test(s) ? +s : null; };
+/** Spaltenbreiten (in %) für den Tabellen-Editor nach dem längsten Inhalt je Spalte (20.12.2026): lange Texte breit, kurze Werte schmal.
+ *  Gewicht je Spalte = längster Text (Kopf zählt 4 Zeichen mehr für Sortier-/Entfernen-Knopf), begrenzt auf 8 … 60 Zeichen. */
+export function spaltenAnteile(kopf, zeilen) {
+  const K = kopf || [], Z = zeilen || [], n = Math.max(1, K.length, ...Z.map(z => z.length));
+  const w = Array.from({ length: n }, (_, c) => Math.min(60, Math.max(8, String(K[c] ?? '').length + 4, ...Z.map(z => String(z[c] ?? '').length))));
+  const summe = w.reduce((x, y) => x + y, 0);
+  return w.map(x => x / summe * 100);
+}
 /** Sortieren nach Spalte (richtung 1 auf, −1 ab, 0 = original); Leerzeilen trennen Abschnitte und bleiben an ihrer Stelle */
 export function zeilenSortieren(zeilen, spalte, richtung, original = zeilen) {
   if (!richtung) return (original || []).map(z => [...z]);

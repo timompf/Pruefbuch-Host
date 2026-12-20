@@ -101,4 +101,13 @@ t(bl.findIndex(b => b.art === 'text') > 0, 'Reihenfolge der Vorlage');
   const neu = [{ art: 'kopfdaten' }, { art: 'tabelle', kopf: ['MG', 'Text'], zeilen: [['1', 'B'], ['2', 'neu'], ['3', 'A']] }];
   const r = D.handfolgeUebernehmen(alt, neu);
   t(JSON.stringify(r[1].zeilen) === JSON.stringify([['3', 'A'], ['', ''], ['1', 'B'], ['2', 'neu']]), 'Handreihenfolge beim Neueinlesen', r[1].zeilen); }
+// 20.12.2026: Spaltenbreiten im Editor nach Inhalt (Prüfpunkt breit, Ergebnis schmal; Foto „Anordnung Dokument-Editor“)
+{ const A = D.spaltenAnteile(['Prüfpunkt', 'Ergebnis', 'Bemerkung'], [['Zentrale in eigenem, trockenem Raum, frei zugänglich', 'OK', ''], ['BMZ-Standort ausgeschildert', 'OK', '']]);
+  t(A.length === 3 && Math.abs(A.reduce((x, y) => x + y, 0) - 100) < 0.01, 'Anteile summieren sich auf 100', A);
+  t(A[0] > 55 && A[1] < 20 && A[2] < 20, 'lange Spalte breit, kurze schmal', A);
+  const B = D.spaltenAnteile(['A', 'B'], [['x'.repeat(500), '']]);
+  t(B[1] >= 10, 'Mindestbreite auch neben sehr langem Text', B);
+  const C = D.spaltenAnteile([], [['1', '2', '3']]);
+  t(C.length === 3 && C.every(x => Math.abs(x - 100 / 3) < 0.01), 'ohne Kopf: Spaltenzahl aus den Zeilen, gleich breit', C);
+  t(JSON.stringify(D.spaltenAnteile([], [])) === '[100]', 'leere Tabelle: eine Spalte'); }
 console.log(`Dokument: ${ok} bestanden, ${nok} fehlgeschlagen`); process.exit(nok ? 1 : 0);

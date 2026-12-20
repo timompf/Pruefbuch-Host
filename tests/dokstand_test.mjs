@@ -43,4 +43,12 @@ t(D.neuerStand({ id: 'd1', vonHand: true, bloecke: [] }).vonHand === true && D.n
   t(JSON.stringify(D.zweiteFassung(B, A)) === JSON.stringify(z), 'Reihenfolge der Argumente egal');
   t(D.zweiteFassung(A, { ...B, pruefung: 'p2' }) === null && D.zweiteFassung(A, { ...B, art: 'mgverz' }) === null && D.zweiteFassung(A, { ...B, reihe: 'dA', rev: 2 }) === null, 'nur gleiche Art und IBN, nur unabhängig angelegte');
   t(D.zweiteFassung(A, A) === null, 'dasselbe Dokument: nichts'); }
+// 20.12.2026: zwei Fassungen in derselben Sekunde (zeit hat nur Sekunden) – die Reihenfolge darf nicht vom Zufall abhängen (wackeliger Test browser_abschluss)
+{ const A = { id: 'dZ', art: 'pruefprotokoll', pruefung: 'p1', zeit: '2026-12-17 10:00:00', angelegt: 1000 };
+  const B = { id: 'dA', art: 'pruefprotokoll', pruefung: 'p1', zeit: '2026-12-17 10:00:00', angelegt: 1500 };
+  const z = D.zweiteFassung(A, B), y = D.zweiteFassung(B, A);
+  t(z && z.frueher.id === 'dZ' && y && y.frueher.id === 'dZ', 'gleiche Sekunde: das früher angelegte (angelegt in ms) bleibt R01, egal in welcher Reihenfolge', [z, y]);
+  const C = { ...A, angelegt: undefined }, E = { ...B, angelegt: undefined };
+  t(D.zweiteFassung(C, E).frueher.id === D.zweiteFassung(E, C).frueher.id, 'ohne angelegt: trotzdem auf jedem Gerät dieselbe Entscheidung (Kennung)');
+  t([B, A].sort(D.nachZeit).map(d => d.id).join() === 'dZ,dA' && [A, B].sort(D.nachZeit).map(d => d.id).join() === 'dZ,dA', 'nachZeit: zeit, dann angelegt, dann Kennung'); }
 console.log(`Dokumentstände: ${ok} bestanden, ${nok} fehlgeschlagen`); if (nok) process.exit(1);

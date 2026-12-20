@@ -630,9 +630,9 @@ A.prAbschliessen = async () => {
 export function pruefprotokollVon(pid) {
   const alle = () => liste('dokument', d => d.pruefung === pid && d.art === 'pruefprotokoll' && !d.geloescht);
   // 5.0: zwei offline auf verschiedenen Geräten abgeschlossene Prüfungen legen je ein Protokoll an → das spätere wird nächster Stand (wie IBN)
-  const W = alle().filter(d => !d.vorgaenger && !d.reihe).sort((x, y) => String(x.zeit || '').localeCompare(String(y.zeit || '')));
+  const W = alle().filter(d => !d.vorgaenger && !d.reihe).sort(DST.nachZeit);
   for (let i = 1; i < W.length; i++) { const z = DST.zweiteFassung(W[i - 1], W[i]); if (z) speichere('dokument', z.haupt.id, z.felder); }
-  return alle().sort((x, y) => (+y.rev || 0) - (+x.rev || 0) || String(y.zeit || '').localeCompare(String(x.zeit || '')))[0] || null;
+  return alle().sort((x, y) => (+y.rev || 0) - (+x.rev || 0) || DST.nachZeit(y, x))[0] || null;
 }
 /** Protokoll aus den Prüfdaten als Dokument ablegen und fertigstellen (Siegel, PDF). Gibt es schon eins (Revision, Storno), entsteht ein neuer Stand. → Kennung */
 export async function pruefprotokollAblegen(pid, { notiz = '', id: festeId = null } = {}) {
@@ -640,7 +640,7 @@ export async function pruefprotokollAblegen(pid, { notiz = '', id: festeId = nul
   const daten = { art: 'pruefprotokoll', titel: T.titel, kopf: DE.kopfVon(a, p.auftrag ? hol(p.auftrag) : null, p.art),
     bloecke: [{ art: 'kopfdaten', zusatz: T.angaben }, { art: 'html', html: T.inhalt }, { art: 'unterschrift', rollen: ['Prüfer', 'Betreiber'] }] };
   const id = alt ? speichere('dokument', festeId, { ...DST.neuerStand(alt, { neuErzeugt: daten, notiz, von: S.benutzer.name, datum: heute() }), zeit: jetztIso(), von: S.benutzer.name })
-    : speichere('dokument', null, { anlage: a.id, pruefung: pid, ...daten, zeit: jetztIso(), von: S.benutzer.name });
+    : speichere('dokument', null, { anlage: a.id, pruefung: pid, ...daten, zeit: jetztIso(), angelegt: Date.now(), von: S.benutzer.name });
   const r = await DE.dokFertigstellen(id); if (!r.ok) toast(r.meldung, 'fehler');
   return id;
 }

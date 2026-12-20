@@ -54,15 +54,18 @@ export function datacenterLesen(zeilen) {
   const g = (r, n) => i(n) >= 0 ? s(r[i(n)]) : '';
   const infoVon = r => Z[ki].map((h, j) => [h, r[j]]).filter(([h, v], j) => !IGNORIERT.includes(K[j]) && !BELEGT.includes(K[j]) && !leer(v) && K[j]).map(([h, v]) => `${h}: ${s(v)}`).join('\n').slice(0, 500);
   const P = { fmt: 'Hekatron Integral – DataCenter BMZ-Elemente', rows: [KOPF_E], einz: true, mg: {}, mgRinge: {}, skip: [], hin: [], teilnehmer: [],
-    steuerungen: [], ausloeser: [], zentrale: {}, bestandteile: [], fwp: [], akku: null };
+    steuerungen: [], ausloeser: [], zentrale: {}, bestandteile: [], fwp: [], akku: null, zentralen: [], baugruppen: [] };
   const skip = (grund, mg = null) => { const x = P.skip.find(y => y.grund === grund); if (x) x.n++; else P.skip.push({ grund, n: 1, mg }); };
   const tn = (r, rolle, extra = {}) => {
     const ring = g(r, 'ring'), pos = zahl(g(r, 'ringposition')); if (!ring || pos === null || ring.includes(',')) return;
     const info = infoVon(r);
     P.teilnehmer.push({ zentrale: g(r, 'teilzentrale') || '1', ring, pos, top: pos, adresse: String(pos), rolle, typ: g(r, 'hardware'), ort: g(r, 'kundentext').replace(/^\*+\s*/, ''), topologieSicher: true, ...extra, ...(info ? { info } : {}) });
   };
+  const bg = new Set();   // Import & Zentrale (20.12.2026): Baugruppen aus „BMZ Modul“ / „Modul Position“, je Teilzentrale, Modul und Position einmal
   for (const r of Z.slice(ki + 1)) {
     const typ = g(r, 'typ'); if (!typ || r.every(leer)) continue;
+    { const mod = g(r, 'bmzmodul'), pos = g(r, 'modulposition'), zn = g(r, 'teilzentrale') || '1';
+      if (mod && !leer(mod) && !bg.has(`${zn}|${mod}|${pos}`)) { bg.add(`${zn}|${mod}|${pos}`); P.baugruppen.push({ znr: zn, marke: 'Hekatron', typ: mod.replace(/^(B\d+)\s+/, '$1-'), artnr: '', sn: '', steckplatz: leer(pos) ? '' : pos, sw: '', prod: '', bez: '' }); } }
     const nr = g(r, 'nr'), text = g(r, 'kundentext').replace(/^\*+\s*/, ''), bmz = g(r, 'bmzsubtyp');
     switch (k(typ)) {
       case 'meldergruppe': {
@@ -87,7 +90,8 @@ export function datacenterLesen(zeilen) {
       case 'extern': P.ausloeser.push({ art: 'extern', nr, text }); break;
       case 'alarmierungsbereich': P.ausloeser.push({ art: 'alarmbereich', nr, text: text || bmz }); break;
       case 'verzögerungsebene': P.ausloeser.push({ art: 'verzoegerung', nr, text: text || bmz }); break;
-      case 'teilzentrale': if (!P.zentrale.typ) P.zentrale = { ...P.zentrale, typ: g(r, 'hardware'), nr }; else P.hin.push(`Weitere Teilzentrale ${nr}: ${g(r, 'hardware')}`); break;
+      case 'teilzentrale': if (!P.zentrale.typ) P.zentrale = { ...P.zentrale, typ: g(r, 'hardware'), nr }; else P.hin.push(`Weitere Teilzentrale ${nr}: ${g(r, 'hardware')}`);
+        if (!P.zentralen.some(x => x.nr === (nr || '1'))) P.zentralen.push({ nr: nr || '1', marke: 'Hekatron', typ: g(r, 'hardware'), bez: '', sn: '' }); break;
       case 'batterie': if (g(r, 'hardware')) P.akku = akkuAus(g(r, 'hardware')); break;
       case 'bedienfeld': if (g(r, 'hardware') || text) P.bestandteile.push({ typ: g(r, 'hardware'), text }); break;
       case 'feuerwehrbedienfeld': if (g(r, 'hardware')) P.fwp.push({ typ: g(r, 'hardware'), nr }); break;
@@ -96,6 +100,7 @@ export function datacenterLesen(zeilen) {
       default: skip(`${typ} (nicht übernommen)`);
     }
   }
+  P.baugruppen.sort((a, b) => a.znr.localeCompare(b.znr, 'de', { numeric: true }) || a.steckplatz.localeCompare(b.steckplatz, 'de', { numeric: true }));
   // je Zentrale und Ring nach Top-Adresse (Ring Position)
   P.teilnehmer.sort((a, b) => String(a.zentrale).localeCompare(String(b.zentrale), 'de', { numeric: true }) || String(a.ring).localeCompare(String(b.ring), 'de', { numeric: true }) || a.top - b.top);
   // Vorschlag „Geräte aus dem Import“ (steuergruppen.js › geraeteVorschlag): Zentrale, Bedienfelder, Feuerwehrperipherie; Akku mit Anzahl und Kapazität

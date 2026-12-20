@@ -125,6 +125,8 @@ with sync_playwright() as p:
     pg.goto(URL + "/#/anlage/a1")
     pg.click("text=QR-Kennung"); expect(pg.locator("dialog[open] .qrbild svg")).to_be_visible()
     kenn = pg.locator("dialog[open] code").inner_text(); pg.locator("dialog[open] [data-zu]").last.click()
+    assert pg.evaluate("async k => (await import('./js/qr.js')).qrInhalt(k)", kenn) == kenn, "QR-Code enthält nur die Kennung, keinen Link"
+    assert "#/qr/" not in pg.content()
     pg.goto(URL + "/#/qr/" + kenn)
     try: pg.wait_for_url("**/#/anlage/a1", timeout=5000)
     except Exception: raise AssertionError(pg.url + " " + pg.locator("main").inner_text()[:300])
