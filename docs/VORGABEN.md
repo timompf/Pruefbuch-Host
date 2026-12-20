@@ -22,7 +22,7 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 
 ## Oberfläche
 - Beim Wählen eines Reiters springt die Reiterliste nicht an den Anfang. Beim Öffnen eines Reiters oder Popups springt der Cursor nicht sofort ins Textfeld.
-- Reiterleisten: was nicht passt, steht im Dropdown „Mehr“ – überall gleich wie bei den Vorgängen.
+- Reiterleisten: was nicht passt, steht im Dropdown „Mehr“ – überall gleich. Ausnahme seit 20.12.2026: die Auftragsseite (siehe unten).
 - Listen am Handy als Karten mit festem Raster (Ausnahmen: Kalender, einzelne Tabellen).
 - Feste Raster: erscheinen neue Schaltflächen, verschieben sich andere Schaltflächen nicht und rutschen nicht in eine andere Zeile.
 - Wiederkehrende Zeilen mit Schaltflächen stehen in einem festen Raster: gleiche Schaltflächen genau untereinander in einer Spalte, nicht hinter Text variabler Länge (20.12.2026, Beispiel Kundenimport „Zusammenführen“).
@@ -60,6 +60,9 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 - **Klick auf einen Block öffnet den Eintrag selbst** (19.12.2026, 22:08): Wer auf einen Block tippt – eine Zeile oder Karte, z. B. einen Auftrag –, öffnet das, was der Block zeigt, nicht dessen Bearbeiten-Dialog. Bearbeitet wird über den Knopf „Bearbeiten“. Nur Einträge ohne eigene Seite (Netzteil, Ansprechpartner, Mangel …) öffnen beim Klick weiter ihren Dialog. Umsetzung: `web/js/bedienung.js` (`zeilenSeite`), `web/js/app.js` (`zeileOeffnen`).
 - Einzelheiten und Einbau: `docs/befunde/2026-12-19-bedienbarkeit-teil-f.md`.
 - **QR-Codes der Anlagen enthalten nur die Anlagenkennung** (20.12.2026): kein Link, keine Adresse. Das Programm sucht die Anlage intern über die Kennung (Scan im Servicebuch). Ältere Schilder mit Link bleiben lesbar. Umsetzung: `web/js/anlagenkennung.js`.
+
+### 20.12.2026
+- **Navigationsleiste links im Auftrag:** Alle Vorgänge liegen in einem (internen) Auftrag. Die Reiter der Auftragsseite stehen deshalb links in einer Leiste: je Schritt (Phase) eine Überschrift mit Standzeichen, darunter seine Abschnitte; kein „Mehr“ – Nebenabschnitte stehen grau unter einem Trennstrich. Überschriften lassen sich einklappen; aufgeklappt ist die geöffnete, den Klappzustand merkt sich das Gerät je Auftrag. Am Handy ist die Leiste eine Schublade hinter „☰“, darüber steht „Schritt › Abschnitt“. Umsetzung: `web/js/auftragsnav.js`, `web/js/ablaufleiste.js`; Entwurf `docs/superpowers/specs/2026-12-20-vorgangsnavigation-design.md`.
 
 ## Arbeitsweise
 - Änderungen in Branches mit Pull Request; zusammengeführt wird erst, wenn der Auftraggeber es will.

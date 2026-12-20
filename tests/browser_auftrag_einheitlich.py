@@ -18,10 +18,10 @@ try:
         pg.goto(U.host + "/#/ibn/%s" % pid); warte(pg, "location.hash.startsWith('#/auftrag/%s/phase-%s')" % (au, pid))
         L.gut("#/ibn/<id> landet in #/auftrag/<au>/phase-<id>")
         # ---------- Reiterleiste des Auftrags, Phase ohne Zeiten/Material/Aufgaben
-        # Auftragskette Stufe 1 (19.12.2026, gewollte Änderung): interner Auftrag mit einem Vorgang zeigt den Vorgang als Seite – ohne Leiste, mit Verweisen auf Zeiten, Material, Aufgaben
-        pg.wait_for_selector("#au-internzeile"); ruhe(pg)
-        R = pg.locator("#au-internzeile a").evaluate_all("l => l.map(a => a.getAttribute('href').split('/').pop())")
-        L.pruefe(R == ["uebersicht", "zeiten", "material", "aufgaben"] and pg.locator("#au-ablauf").count() == 0, "interner Auftrag mit einem Vorgang: keine Leiste; Auftragsdaten · Zeiten · Material · Aufgaben erreichbar", R)
+        # Navigationsleiste links (20.12.2026, gewollte Änderung): interner Auftrag mit einem Vorgang – der Vorgang zuerst, dann Auftragsdaten und Arbeiten (Zeiten, Material, Aufgaben)
+        pg.wait_for_selector("#au-ablauf #ph-abschnitte"); ruhe(pg)
+        R = pg.locator('#au-ablauf .an-gruppe:not([data-gruppe^="phase-"]) .an-abschnitte a').evaluate_all("l => l.map(a => a.getAttribute('href').split('/').pop())")
+        L.pruefe(all(x in R for x in ("uebersicht", "zeiten", "material", "aufgaben")) and pg.locator("#au-internzeile").count() == 0, "interner Auftrag mit einem Vorgang: Auftragsdaten · Zeiten · Material · Aufgaben in der Leiste erreichbar", R)
         A = pg.locator("#ph-abschnitte a[data-abschnitt]").evaluate_all("l => l.map(a => a.dataset.abschnitt)")
         L.pruefe(not any(x in A for x in ("zeiten", "material", "aufgaben")), "Phasenreiter ohne Zeiten, Material, Aufgaben", A)
         pg.evaluate("h => { location.hash = h; }", "#/auftrag/%s/phase-%s/zeiten" % (au, pid)); warte(pg, "location.hash === '#/auftrag/%s/zeiten/%s'" % (au, pid))

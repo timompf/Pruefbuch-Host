@@ -5,6 +5,8 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+- **Navigationsleiste links im Auftrag:** Die Ablaufleiste, die Unterreiter und die Abschnittsleiste mit „Mehr“ sind einer Leiste links gewichen. Jeder Schritt hat eine Überschrift mit seinem Stand (○ ● ◐ ✓), darunter stehen seine Abschnitte untereinander; was bisher unter „Mehr“ lag, steht grau unter einem Trennstrich. Ein Pfeil klappt eine Überschrift auf oder zu, das Gerät merkt sich das je Auftrag; der Name öffnet den Schritt. Auch der interne Auftrag mit einem Vorgang (Wartung, Störung) hat die Leiste – die Zeile „Interner Auftrag … · Auftragsdaten · Zeiten …“ entfällt. Am Handy öffnet „☰“ die Leiste als Schublade; darüber steht, wo man ist („Inbetriebnahme › Melder“). Wischen und „‹ ›“ blättern die Abschnitte der Reihe nach. (`web/js/auftragsnav.js`, `web/js/ablaufleiste.js`, `web/js/auftrag.js`, `web/js/leiste.js`, `web/js/wischen.js`, `web/js/tasten.js`, `web/app.css`)
+
 ## Version 1.19.0 – Import & Zentrale, Dokument-Editor, sicherer Abgleich (20.12.2026)
 
 - **Frühere Fassung eines Protokolls – immer die richtige:** Schließen zwei Geräte dieselbe Prüfung oder Inbetriebnahme ohne Verbindung in derselben Sekunde ab, entschied bisher der Zufall, welches Protokoll-Dokument als erste Fassung (R01) galt – „R01 ansehen“ konnte das Protokoll des zweiten Geräts öffnen, und zwei Geräte konnten die Reihe verschieden bilden. Jetzt zählt bei gleicher Sekunde die Millisekunde der Anlage (neues Feld `angelegt` am Protokoll-Dokument), danach die Kennung; jedes Gerät entscheidet gleich (`web/js/dokstand.js`: `nachZeit`, `zweiteFassung`; `web/js/pruefung.js`, `web/js/ibn.js`, `web/js/revision.js`; Test `tests/dokstand_test.mjs`).

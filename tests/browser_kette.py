@@ -113,25 +113,27 @@ try:
           S('auftrag', 'auX', { anlage: A, anlagen: [A], nummer: 'A-2026-400', titel: 'Vorgang fehlt', datum: '2026-12-16', status: 'Beauftragt', positionen: [], art: 'sonstiges', sch_a: { art: 'arbeiten', pos: 1 }, sch_b: { art: 'abnahme', pos: 2, vorgang: 'gibtsnicht' } });
         }""")
         pg.wait_for_timeout(400); pg.set_viewport_size({"width": 390, "height": 800})
-        pg.goto(U.host + "/#/auftrag/auR"); pg.wait_for_selector("#au-ablauf"); pg.wait_for_timeout(500)
-        namen = pg.locator("#au-ablauf a .al-name").all_inner_texts()
+        pg.goto(U.host + "/#/auftrag/auR"); pg.wait_for_selector("#au-ablauf", state="attached"); pg.wait_for_timeout(500)
+        # Navigationsleiste links (20.12.2026, gewollte Änderung): statt der waagerechten Ablaufleiste eine Leiste mit einer Überschrift je Schritt; am Handy als Schublade
+        namen = pg.locator("#au-ablauf a .al-name").evaluate_all("l => l.map(x => x.textContent)")
         L.pruefe(namen == ["Auftrag", "Arbeiten", "Störungseinsatz", "Errichtung (alt)", "Errichtung (alt) 2", "Instandsetzung", "Wartung", "Inbetriebnahme", "Meldertausch", "Dokumentation", "Begleitung Sachverständigenabnahme",
-                           "Begleitung Sachverständigenabnahme 2", "Übergabe an den Betreiber", "Unterweisung", "Abschluss"], "Ablaufleiste: Auftrag, alle Schritte in fachlicher Reihenfolge, Abschluss", namen)
-        L.pruefe(pg.locator("#au-ablauf details.mehr").count() == 0 and pg.locator("#au-reiter details.mehr a[data-reiter^='phase-']").count() == 0, "kein „Mehr“ in der Ablaufleiste")
+                           "Begleitung Sachverständigenabnahme 2", "Übergabe an den Betreiber", "Unterweisung", "Abschluss"], "Leiste: Auftrag, alle Schritte in fachlicher Reihenfolge, Abschluss", namen)
+        L.pruefe(pg.locator("#au-ablauf details.mehr").count() == 0 and pg.locator("#au-reiter details.mehr a[data-reiter^='phase-']").count() == 0, "kein „Mehr“ in der Leiste")
         L.pruefe(pg.evaluate("document.documentElement.scrollWidth <= innerWidth"), "Handy: Seite läuft nicht über", pg.evaluate("[document.documentElement.scrollWidth, innerWidth]"))
         L.pruefe(pg.locator('#au-ablauf a[data-reiter="phase-eR1"]').get_attribute("data-stand") == "fertig" and pg.locator('#au-ablauf a[data-reiter="phase-pR1"]').get_attribute("data-stand") == "laeuft"
                  and pg.locator('#au-ablauf a[data-reiter="phase-eR5"]').get_attribute("data-stand") == "geplant", "Stände in der Leiste: fertig, läuft, geplant")
-        IN_SICHT = "sel => { const n = document.querySelector('#au-ablauf'), a = document.querySelector(sel), r = a.getBoundingClientRect(), q = n.getBoundingClientRect(); return r.left >= q.left - 1 && r.right <= q.right + 1; }"
-        L.pruefe(pg.evaluate(IN_SICHT, '#au-ablauf a[data-stand="laeuft"]'), "der laufende Schritt liegt im sichtbaren Bereich")
+        IN_SICHT = "sel => { const n = document.querySelector('#au-ablauf'), a = document.querySelector(sel), r = a.getBoundingClientRect(), q = n.getBoundingClientRect(); return r.top >= q.top - 1 && r.bottom <= q.bottom + 1; }"
         pg.goto(U.host + "/#/auftrag/auR/phase-eR8"); warte(pg, "!!document.querySelector('#au-ablauf a.aktiv[data-reiter=\"phase-eR8\"]')"); pg.wait_for_timeout(400)
-        L.pruefe(pg.evaluate(IN_SICHT, "#au-ablauf a.aktiv"), "der geöffnete Schritt (letzter) liegt im sichtbaren Bereich")
-        sl = pg.evaluate("() => { const n = document.querySelector('#au-ablauf'); n.scrollLeft = 120; return n.scrollLeft; }")
+        pg.click("#an-handy .an-auf"); pg.wait_for_timeout(350)
+        L.pruefe(pg.evaluate(IN_SICHT, "#au-ablauf [aria-current=page]"), "Schublade: der geöffnete Abschnitt (letzter Schritt) liegt im sichtbaren Bereich")
+        sl = pg.evaluate("() => { const n = document.querySelector('#au-ablauf'); n.scrollTop = 120; return n.scrollTop; }")
         pg.evaluate("async () => { (await import('./js/kern.js')).UI.neuZeichnen(); }"); pg.wait_for_timeout(500)
-        L.pruefe(sl > 0 and pg.evaluate("document.querySelector('#au-ablauf').scrollLeft") == sl, "nach dem Neuzeichnen bleibt die Rollposition der Leiste", [sl, pg.evaluate("document.querySelector('#au-ablauf').scrollLeft")])
+        L.pruefe(sl > 0 and pg.evaluate("document.querySelector('#au-ablauf').scrollTop") == sl, "nach dem Neuzeichnen bleibt die Rollposition der Leiste", [sl, pg.evaluate("document.querySelector('#au-ablauf').scrollTop")])
+        pg.keyboard.press("Escape"); pg.wait_for_timeout(300)
         pg.evaluate("document.querySelector('#au-ablauf a[data-reiter=\"phase-eR4\"]').click()"); warte(pg, "location.hash.includes('phase-eR4') && !!document.querySelector('#ph-abschnitte a.aktiv')")
-        L.pruefe(pg.locator("#ph-abschnitte a.aktiv").inner_text() == "Bericht", "Tipp auf einen Schritt öffnet ihn in der Arbeit (Bericht)", pg.locator("#ph-abschnitte a.aktiv").inner_text())
-        pg.goto(U.host + "/#/auftrag/auR/phase-eR4/ueberblick"); warte(pg, "(document.querySelector('#ph-abschnitte a.aktiv') || {}).innerText === 'Bericht'"); L.gut("altes Lesezeichen …/ueberblick zeigt den Bericht")
-        L.pruefe("Überblick" not in pg.inner_text("#ph-abschnitte") and "Angaben" not in pg.inner_text("#ph-abschnitte"), "Instandsetzung ohne „Überblick“", pg.inner_text("#ph-abschnitte"))
+        L.pruefe(pg.locator("#ph-abschnitte a.aktiv").text_content() == "Bericht", "Tipp auf einen Schritt öffnet ihn in der Arbeit (Bericht)", pg.locator("#ph-abschnitte a.aktiv").text_content())
+        pg.goto(U.host + "/#/auftrag/auR/phase-eR4/ueberblick"); warte(pg, "(document.querySelector('#ph-abschnitte a.aktiv') || {}).textContent === 'Bericht'"); L.gut("altes Lesezeichen …/ueberblick zeigt den Bericht")
+        L.pruefe("Überblick" not in pg.text_content("#ph-abschnitte") and "Angaben" not in pg.text_content("#ph-abschnitte"), "Instandsetzung ohne „Überblick“", pg.text_content("#ph-abschnitte"))
         # ---------- Kundenübersicht hinter dem Knopf „Kunde“
         kb = pg.locator("#ph-kunde").bounding_box()
         L.pruefe(kb and kb["height"] >= 44, "Knopf „Kunde“ im Kopf des Schritts, mindestens 44 px hoch", kb)
@@ -147,10 +149,10 @@ try:
         pg.goto(U.host + "/#/auftrag/auR/phase-eR4/dokumente"); pg.wait_for_selector("#ph-plaene a")
         L.pruefe("vorgang=eR4" in pg.locator("#ph-plaene a").first.get_attribute("href"), "Abschnitt „Dokumente“ der Instandsetzung führt zum Plan mit den Ebenen der Phase", pg.locator("#ph-plaene a").first.get_attribute("href"))
         L.pruefe(pg.locator("#ph-kennzahlen").count() == 1 and pg.locator(".phasenkopf #ph-kennzahlen").count() == 1, "Zähler der Phase stehen in ihrer Kopfzeile")
-        # ---------- interner Auftrag mit einer Wartung: keine Leiste
+        # ---------- interner Auftrag mit einer Wartung: Leiste mit der Wartung zuerst (20.12.2026)
         pg.goto(U.host + "/#/auftrag/auI/phase-pW"); pg.wait_for_selector("#ph-kunde"); pg.wait_for_timeout(300)
         h1 = pg.inner_text("#haupt h1")
-        L.pruefe(pg.locator("#au-ablauf").count() == 0 and h1.startswith("Wartung") and "Musterbau Halle" in h1, "interner Auftrag mit einer Wartung: keine Leiste, Titel = Vorgang und Objekt", h1)
+        L.pruefe(pg.locator("#au-ablauf .an-gruppe").first.get_attribute("data-gruppe") == "phase-pW" and h1.startswith("Wartung") and "Musterbau Halle" in h1, "interner Auftrag mit einer Wartung: Wartung zuerst in der Leiste, Titel = Vorgang und Objekt", h1)
         # ---------- Marke im Kopf und Starten
         pg.set_viewport_size({"width": 1300, "height": 900})
         pg.goto(U.host + "/#/auftrag/auN"); pg.wait_for_selector("#au-stand")
@@ -169,7 +171,7 @@ try:
         L.pruefe("in Arbeit" in pg.locator('table.k-auftrag tr:has(a[href="#/auftrag/auR"]) .au-ablaufstand').inner_text(), "Marke mit dem Ablaufstand in der Liste")
         pg.select_option("#au-f-tech", "")
         # ---------- Schritt mit gelöschtem Vorgang
-        pg.goto(U.host + "/#/auftrag/auX"); pg.wait_for_selector("#au-ablauf")
+        pg.goto(U.host + "/#/auftrag/auX"); pg.wait_for_selector("#au-ablauf")   # PC-Breite: Leiste sichtbar
         f = pg.locator('#au-ablauf a[data-stand="fehlt"]')
         L.pruefe(f.count() == 1 and "–" in f.inner_text() and "nicht verfügbar" in (f.get_attribute("title") or ""), "Schritt ohne erreichbaren Vorgang: „–“ und „nicht verfügbar“", f.count())
         f.click(); pg.wait_for_selector("#au-schritt"); L.pruefe("nicht verfügbar" in pg.inner_text("#au-schritt"), "…öffnet ohne Absturz mit Hinweis", pg.inner_text("#au-schritt"))

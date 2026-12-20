@@ -16,9 +16,9 @@ try:
         for name, hash_, sel in (("Anlage", "/#/anlage/a1", ".seitenmenue"), ("Anlagentechnik", "/#/anlage/a1/technik", ".unterreiter"), ("Vorgänge", "/#/vorgaenge", "#vgtab")):
             pg.goto(U.host + hash_); pg.wait_for_selector(sel + " details.mehr summary", timeout=8000)
             L.pruefe(passt(pg, sel) and pg.evaluate("document.documentElement.scrollWidth") <= 412 and pg.locator(sel + " details.mehr summary").is_visible(), name + ": eine Zeile, „Mehr“ sichtbar")
-        # Auftragskette Stufe 1 (19.12.2026, gewollte Änderung): der Auftrag hat die Ablaufleiste – eine Zeile zum Wischen, ohne „Mehr“
-        pg.goto(U.host + "/#/auftrag/au9"); pg.wait_for_selector("#au-ablauf")
-        L.pruefe(pg.locator("#au-ablauf details.mehr").count() == 0 and pg.evaluate("document.documentElement.scrollWidth") <= 412 and pg.evaluate("getComputedStyle(document.querySelector('#au-ablauf')).overflowX") == "auto", "Auftrag: Ablaufleiste in einer Zeile, wischbar, ohne „Mehr“")
+        # Navigationsleiste links (20.12.2026, gewollte Änderung): der Auftrag hat am Handy eine Schublade mit ☰ statt waagerechter Leisten
+        pg.goto(U.host + "/#/auftrag/au9"); pg.wait_for_selector("#an-handy")
+        L.pruefe(pg.locator("#au-ablauf details.mehr").count() == 0 and pg.evaluate("document.documentElement.scrollWidth") <= 412 and not pg.locator("#au-ablauf").is_visible(), "Auftrag: Schublade mit ☰, ohne „Mehr“, läuft nicht über")
         pg.goto(U.host + "/#/anlage/a1"); pg.wait_for_selector(".seitenmenue details.mehr summary")
         lage = pg.evaluate("() => { const n = document.querySelector('.seitenmenue'), c = n.nextElementSibling; return [getComputedStyle(n).top, n.getBoundingClientRect().bottom <= c.getBoundingClientRect().top + 1]; }")
         L.pruefe(lage[1], "eingepasste Leiste verdeckt den Inhalt nicht (Suite: browser_layout dialoge)", lage)
