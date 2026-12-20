@@ -1177,3 +1177,8 @@ ul.knopfspalte li{display:grid;grid-template-columns:minmax(0,1fr) max-content;g
 ul.knopfspalte li:last-child{border-bottom:0}
 ul.knopfspalte li>.knopfreihe{justify-content:flex-end;flex-wrap:nowrap}
 @media (max-width:700px){.ki-raster{grid-template-columns:minmax(0,1fr) max-content}.ki-raster>.ki-namen{grid-column:1/-1}.ki-raster>.ki-ziel,.ki-raster>.ki-knopf{border-top:0;padding-top:0}.ki-raster>.ki-kopf{display:none}}
+/* Import & Zentrale (20.12.2026): Bereichskarten im festen Raster, Knöpfe unten an fester Stelle */
+.iz-karten{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:10px;align-items:stretch}
+.iz-karte{display:flex;flex-direction:column;margin:0;min-width:0}.iz-karte h4{margin:0 0 4px}.iz-fuss{margin-top:auto;padding-top:8px}
+.iz-zentrale{border-top:1px solid var(--linie);padding-top:6px;margin-top:6px}.iz-zentrale .titelzeile{gap:8px;flex-wrap:wrap;align-items:center}
+.iz-datei{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:6px 0}

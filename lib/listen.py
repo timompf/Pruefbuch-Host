@@ -1,4 +1,4 @@
-"""Listenfelder, die je Id zusammengeführt werden (P2.2, Festlegung 1 vom 15.12.2026; netz seit K2.1, geraeteliste später).
+"""Listenfelder, die je Id zusammengeführt werden (P2.2, Festlegung 1 vom 15.12.2026; netz seit K2.1, geraeteliste seit 20.12.2026).
 
 Das Gerät schickt neben den Feldern „listenBasis“ = {Feld: {Id: Prüfwert des Eintrags im Basis-Stand}} (3-Wege-Abgleich je Id).
 Die reine Id-Liste {Feld: [Ids]} (erste Fassung) gilt weiter: dann Liste des Geräts plus die Einträge des Servers, deren Id weder beim Gerät
@@ -8,7 +8,7 @@ Der Prüfwert muss mit listenHash() in web/js/speicher.js übereinstimmen (gemei
 FNV-1a 32 Bit über kanonisches JSON (Schlüssel sortiert, ohne Leerzeichen, ganzzahlige Kommazahlen als Ganzzahl), acht Hex-Ziffern."""
 import json
 
-LISTEN_JE_ID = {("anlage", "steuer"), ("anlage", "netz")}      # netz seit K2.1
+LISTEN_JE_ID = {("anlage", "steuer"), ("anlage", "netz"), ("anlage", "geraeteliste")}      # netz seit K2.1, geraeteliste seit Import & Zentrale (20.12.2026)
 BASIS_MAX = 2000
 
 

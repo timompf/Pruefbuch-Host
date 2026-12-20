@@ -237,8 +237,39 @@ def _zip(dateien):
     return b.getvalue()
 
 
+def test_nf_zentrale():
+    """Import & Zentrale (20.12.2026): Zentrale aus tblPanelHeader.Signature, Ringmodule aus tblLoopSettings, Repeater als Tableau"""
+    db = _nf_mdb()
+    db.T["tblPanelHeader"] = [{"PanelID": 1, "Signature": "ID2000VM7.11", "Description": "Testkunde"}]
+    db.T["tblLoopSettings"] = [{"PanelID": 1, "NumberOfLoops": 4}]
+    db.T["tblRepeaters"] = [{"RepeaterID": 2, "AssociatedPanelID": 2, "Description": "Repeater 2"}]
+    alt = I.mdb.Mdb
+    I.mdb.Mdb = lambda b: db
+    try:
+        P = I.notifier_mdb(b"x")
+    finally:
+        I.mdb.Mdb = alt
+    pruefe("NF-mdb: Zentrale ID2000 mit SW 7.11", P.get("zentralen") == [{"nr": "1", "marke": "Notifier", "typ": "ID2000", "bez": "Testkunde", "sn": "", "sw": "7.11"}], P.get("zentralen"))
+    B = P.get("baugruppen", [])
+    pruefe("NF-mdb: vier Ringmodule", [b["typ"] for b in B] == ["Ringmodul"] * 4 and [b["steckplatz"] for b in B] == ["Ring 1", "Ring 2", "Ring 3", "Ring 4"] and all(b["znr"] == "1" for b in B), B)
+    pruefe("NF-mdb: Repeater als Tableau", any(g["kat"] == "fwp" and g["unterart"] == "FAT" and g["bez"] == "Repeater 2" for g in P.get("geraete", [])), P.get("geraete"))
+
+
+def test_inspire_zentrale():
+    """Import & Zentrale (20.12.2026): systemconfig.xml → Zentrale und Steckplätze"""
+    xml = b"""<configuration xmlns="Fusion/ConfigurationSchemas/Fire_Panel"><site xmlns=""><network id="1"><panel_config domain_id="1"><id>1</id><type>NOTIFIER INSPIRE</type>
+      <modules><sub_module id="1"><type>MAINCPU</type><serial_number>00</serial_number></sub_module><sub_module id="2"><type>NOTIFIER_EMEA_FIELDBUS_LOOP</type><serial_number>00</serial_number></sub_module>
+      <sub_module id="3"><type>NOTIFIER_EMEA_FIELDBUS_LOOP</type><serial_number>A17</serial_number></sub_module><sub_module id="4"><type>CHARGER</type></sub_module><sub_module id="5"><type>FAT_FBF</type></sub_module></modules>
+      </panel_config></network></site><system_configuration><panel_type>compact</panel_type><site_name>Testobjekt</site_name></system_configuration></configuration>"""
+    Z, B = I.inspire_zentrale(xml)
+    pruefe("Inspire: compact = E10", Z == [{"nr": "1", "marke": "Notifier", "typ": "INSPIRE E10", "bez": "Testobjekt", "sn": ""}], Z)
+    pruefe("Inspire: Steckplätze als Baugruppen", [(b["typ"], b["steckplatz"], b["sn"]) for b in B] == [("MAINCPU", "1", ""), ("Ringmodul INSPIRE", "2", ""), ("Ringmodul INSPIRE", "3", "A17"), ("Lademodul INSPIRE", "4", "")], B)
+    pruefe("Inspire: FAT_FBF ist keine Baugruppe (steht als Gerät)", not any(b["typ"] == "FAT_FBF" for b in B), B)
+    pruefe("Inspire: ohne systemconfig", I.inspire_zentrale(b"") == ([], []))
+
+
 if __name__ == "__main__":
-    for f in [test_beispieldatei_aktuell, test_melderzeilen, test_teilnehmer, test_geraete_akkus, test_ohne_labels, test_eingabemodul, test_fehler, test_zu_gross, test_nf_mdb, test_nf_mdb_andere_arten, test_nf_export, test_meldung_mit_wiki]:
+    for f in [test_beispieldatei_aktuell, test_melderzeilen, test_teilnehmer, test_geraete_akkus, test_ohne_labels, test_eingabemodul, test_fehler, test_zu_gross, test_nf_mdb, test_nf_mdb_andere_arten, test_nf_export, test_meldung_mit_wiki, test_nf_zentrale, test_inspire_zentrale]:
         try:
             f()
         except Exception as e:

@@ -18,14 +18,30 @@ function tags(xml) {
 }
 const MELDER = /^(Melder|Cmd533Melder)$/, AUSGANG = /^(Ausgang|BxAusgang|BxIomAusgang)$/, EINGANG = /^(Eingang|BxEingang)$/;
 
+const sauber = v => String(v ?? '').replace(/&#x?[0-9a-f]+;/gi, ' ').replace(/\s+/g, ' ').trim();
+const snVon = v => { const s = sauber(v); return /^[0?\-]*$/.test(s) ? '' : s; };
+/** „21-05-26“ (TT-MM-JJ) → „2026-05-21“, sonst '' */
+const datumVon = v => { const m = sauber(v).match(/^(\d\d)-(\d\d)-(\d\d)$/); return m ? `20${m[3]}-${m[2]}-${m[1]}` : ''; };
+/** Baugruppe einer Zentrale (LoopNumber 0): Element mit ArticleNumber, Kurzbezeichnung/Produktionsdatum aus dem Parametersatz „Wartung“ */
+function baugruppe(P, T, i, scu) {
+  const sd = T[i], el = T[i + 1], innen = []; for (let j = i + 1; j < T.length && T[j].tiefe > sd.tiefe; j++) innen.push(T[j]);
+  const wert = p => innen.find(x => x.a.Parameter === p && x.a.EEpromValue != null)?.a.EEpromValue;
+  const typ = sauber(wert('Kurzbezeichnung')) || sauber(String(el.a.SubModuleName || '').replace(/^\(\d+\)\s*/, '')) || (/^(ExtHardwareElement|SubbasedElement)$/.test(el.tag) ? '' : el.tag);
+  const b = { znr: scu, marke: 'Hekatron', typ, artnr: sauber(el.a.ArticleNumber), sn: snVon(el.a.DecodedSerialNumber) || snVon(el.a.SerialNumber),
+    steckplatz: sauber(el.a.Slotnumber ?? el.a.RelPos ?? ''), sw: sauber(el.a.SWVersion), prod: datumVon(wert('Produktionsdatum')), bez: '' };
+  P.baugruppen.push(b);
+  let z = P.zentralen.find(x => x.nr === scu); if (!z) P.zentralen.push(z = { nr: scu, marke: 'Hekatron', typ: '', bez: '', sn: '' });
+  if (el.tag === 'MCU' && !z.sn) z.sn = b.sn;
+}
 /** XML-Text → P | null */
 export function integralLesen(xml) {
   const t = String(xml || '');
   if (!/<SlaveeepromData\b/.test(t) || !/TopAddress=/.test(t)) return null;
-  const T = tags(t), P = { fmt: 'Hekatron Integral Analysis – Teilnehmerdaten (XML)', rows: [KOPF_E], einz: true, mg: {}, skip: [], hin: [], teilnehmer: [] };
+  const T = tags(t), P = { fmt: 'Hekatron Integral Analysis – Teilnehmerdaten (XML)', rows: [KOPF_E], einz: true, mg: {}, skip: [], hin: [], teilnehmer: [], zentralen: [], baugruppen: [] };
   for (let i = 0; i < T.length; i++) {
     if (T[i].tag !== 'SlaveeepromData') continue;
     const sd = T[i], loop = zahl(sd.a.LoopNumber), scu = String(zahl(sd.a.SCU) ?? ''), geraet = T[i + 1];
+    if (loop === 0 && geraet && geraet.tiefe === sd.tiefe + 1 && scu) { baugruppe(P, T, i, scu); continue; }   // Import & Zentrale (20.12.2026): Baugruppen der Zentrale
     if (!geraet || geraet.tiefe !== sd.tiefe + 1 || loop === null || loop === 0 || geraet.a.TopAddress == null) continue;   // Loop 0: Baugruppen der Zentrale
     const kinder = []; for (let j = i + 2; j < T.length && T[j].tiefe > geraet.tiefe; j++) kinder.push(T[j]);
     const melder = kinder.filter(k => MELDER.test(k.tag) && zahl(k.a.ElementNumber) !== null && zahl(k.a.ElementNumber) !== FREI);
@@ -42,6 +58,8 @@ export function integralLesen(xml) {
     for (const k of melder) { const mg = zahl(k.a.ElementNumber), nr = zahl(k.a.IndicatorNumber) ?? 1; P.rows.push([String(mg), String(nr), '', '', ring, '']); }
   }
   if (!P.teilnehmer.length) return null;
+  P.zentralen.sort((a, b) => a.nr.localeCompare(b.nr, 'de', { numeric: true }));
+  P.baugruppen.sort((a, b) => a.znr.localeCompare(b.znr, 'de', { numeric: true }) || a.steckplatz.localeCompare(b.steckplatz, 'de', { numeric: true }));
   P.teilnehmer.sort((a, b) => String(a.zentrale).localeCompare(String(b.zentrale), 'de', { numeric: true }) || String(a.ring).localeCompare(String(b.ring), 'de', { numeric: true }) || a.top - b.top);
   P.rows = [KOPF_E, ...P.rows.slice(1).sort((a, b) => +a[0] - +b[0] || +a[1] - +b[1])];
   return P;
