@@ -35,7 +35,9 @@ Geprüft wurden alle Eingabefenster des Programms (Aufträge, Schritte, Inbetrie
 - Neue Anlage: Typ BMA, zuständiger Techniker (angemeldeter Benutzer), Vertragskunde und Objekt aus dem Zusammenhang.
 - Inbetriebnahme: Ringe, Meldegruppen, Geräte, Netzteile und Steuergruppen der Anlage als Ausgangsstand.
 
-## C. Möglich, aber erst nach Entscheidung des Auftraggebers
+## C. Vorschläge – Entscheidung des Auftraggebers vom 20.12.2026
+
+**Punkt 1 und 2 sind umgesetzt (Version 1.18.0). Die Punkte 3 bis 6 sind nicht gewünscht und werden nicht gebaut.**
 
 1. **Auftragsnummer:** nächste freie Nummer nach dem Muster des letzten Auftrags vorschlagen (z. B. A-2026-700 → A-2026-701). Offen, weil unklar ist, ob die Nummer aus einem anderen System kommt.
 2. **Einsatz ohne Auftragswahl:** Gibt es an der Anlage genau einen offenen Auftrag, diesen vorwählen. Offen, weil eine falsche Zuordnung Stunden und Material auf den falschen Auftrag bucht.

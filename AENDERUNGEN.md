@@ -5,7 +5,11 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
-### Bedienbarkeit Teil F – Stichpunkte des Auftraggebers vom 19.12.2026 (Branch `feature/bedienbarkeit-teil-f`, `docs/befunde/2026-12-19-bedienbarkeit-teil-f.md`)
+## Version 1.18.0 – Bedienbarkeit, Vorbelegung, Dokumente im Schritt „Dokumentation“ (20.12.2026)
+
+Grundlage: `docs/befunde/2026-12-19-bedienbarkeit-teil-f.md` und `docs/befunde/2026-12-19-vorbelegung-teil-g.md`.
+- **Auftragsnummer vorgeschlagen:** „Auftrag anlegen“ trägt die nächste freie Nummer nach dem Muster des zuletzt angelegten Auftrags ein (A-2026-700 → A-2026-701; führende Nullen bleiben, interne Aufträge zählen nicht). Die Nummer bleibt änderbar. (`web/js/vorbelegung.js`, `web/js/anlage.js`)
+- **Neuer Einsatz mit vorgewähltem Auftrag:** Hat die Anlage genau einen offenen Auftrag, ist er im Fenster „Neuer Einsatz“ vorgewählt, mit Hinweis. „Ohne Auftrag“ bleibt wählbar; bei mehreren offenen Aufträgen ist keiner vorgewählt. (`web/js/vorbelegung.js`, `web/js/einsatz.js`)
 - **Stunden aus Zeiten vor Ort:** In der Karte „Zeiten vor Ort“ steht „Stunden übernehmen (n)“, sobald es Tage mit Zeit vor Ort, aber ohne Stunden gibt. Das Fenster zeigt je Tag und Techniker eine Zeile mit einem Vorschlag, auf halbe Stunden gerundet und änderbar. Auch der Vorschlag beim Pausieren rundet jetzt auf halbe Stunden (bisher Viertelstunden). (`web/js/vorort.js`, `web/js/vorortui.js`)
 - **Schritt anlegen in der Ablaufleiste:** Die Ablaufleiste des Auftrags endet mit „＋“. Der Knopf „＋ Schritt“ in der Karte der Übersicht und „＋ Phase“ im Kopf eines Schritts stehen nur noch dort, wo es keine Ablaufleiste gibt; überall heißt es „Schritt“. Die Karte „Phasen“ heißt „Schritte“, zählt ihre Zeilen richtig und folgt der Reihenfolge der Ablaufleiste. (`web/js/ablaufleiste.js`, `web/js/auftrag.js`, `web/js/phasenteile.js`)
 - **Stand im Auftrag weiterschalten:** In der Übersicht des Auftrags stehen für Berechtigte die Auswahl „Status“ und der Knopf „→ nächster Stand“. Beides speichert sofort und schreibt den Verlauf; der letzte Stand fragt wie „Auftrag abschließen“. Die Zeile „Fahrzone“ steht nur noch einmal. (`web/js/auftrag.js`, `web/js/abschlussauftrag.js`)
