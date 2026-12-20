@@ -1,9 +1,10 @@
 // BMA Servicebuch – gemeinsame Teile der Melder-Matrix (Auftrag vom 13.12.2026): Zelle mit dem Symbol des Meldertyps,
 // freier Filter über der Matrix, Zusammenfassungen darunter (nach Meldertyp und Primärleitung). Die Logik steht in melderpruefung.js.
-import { A, $, $$, esc } from './kern.js';
+import { A, $, $$, esc, heute } from './kern.js';
 import { symbolFuer } from './plaene.js';
 import * as MP from './melderpruefung.js';
 import { istAuto } from './fach.js';
+import { alterUebersicht, gruppenKurz } from './melderalter.js';
 
 const FILTER = { ort: '', text: '', status: '', typ: '', ring: '' };
 let MELDER = [], OPT = {};
@@ -33,12 +34,23 @@ function tabelle(titel, kopf, L, ges, frueher, sym) {
   return `<div class="tabelle-rahmen"><table class="liste eng mx-tab ${sym ? 'mx-typ' : 'mx-ring'}"><caption>${esc(titel)}</caption><thead><tr><th>${esc(kopf)}</th><th class="zahl">Melder</th><th class="zahl">geprüft</th><th class="zahl">Mangel</th><th class="zahl" title="Prüfen nicht möglich oder nicht prüfpflichtig">nicht prüfbar</th>${frueher ? '<th class="zahl" title="in einer früheren Prüfung dieses Jahres geprüft">früher im Jahr</th>' : ''}<th class="zahl">offen</th></tr></thead>
     <tbody>${L.map(z => zeile(z, sym && z.schluessel !== '-' ? `<b>${esc(z.schluessel)}</b> ${esc(z.name)}` : esc(z.name), sym)).join('')}${zeile(ges, 'Summe', false).replace('<tr>', '<tr class="summe">')}</tbody></table></div>`;   // Summe als Zeile: am Handy wird die Tabelle zu Karten
 }
-/** Zusammenfassung unter der Matrix */
+/** Melderalter-Übersicht unter der Matrix (Auftrag 20.12.2026, ersetzt die Spalten „Art“ und „Melderalter“ rechts): Melder nach Herstellungsjahr,
+    Alter, Meldergruppen, frühester Austausch, fällig und im nächsten Jahr fällig. M: Melder mit { mg, jahr, tausch } */
+export function alterHtml(M, tag = heute()) {
+  const U = alterUebersicht(M, tag); if (!U.n) return '';
+  const z = (n, cls) => `<td class="zahl${n && cls ? ' ' + cls : ''}">${n || '–'}</td>`;
+  const zeile = (r, jahr, alter, cls = '') => `<tr${cls ? ` class="${cls}"` : ''}><td>${jahr}</td><td class="zahl">${alter}</td>${z(r.n)}<td>${esc(gruppenKurz(r.gruppen))}</td><td>${r.tausch ? esc(r.tausch.split('-').reverse().join('.')) : '–'}</td>${z(r.faellig, 'rot')}${z(r.bald, 'offen')}</tr>`;
+  return `<section class="mx-alter" id="mx-alter"><h3>Melderalter</h3>
+    ${U.mitAlter ? `<div class="kennzahlen"><span>Ø <b>${U.schnitt}</b> ${U.schnitt === 1 ? 'Jahr' : 'Jahre'}</span><span>ältester Jahrgang <b>${U.aeltestes}</b></span><span><b class="${U.faellig ? 'rot' : ''}">${U.faellig}</b> Austausch fällig</span><span><b>${U.bald}</b> im nächsten Jahr fällig</span>${U.ohne.n ? `<span><b>${U.ohne.n}</b> ohne Angabe</span>` : ''}</div>` : '<p class="mut">Bei keinem Melder ist ein Melderalter eingetragen.</p>'}
+    ${U.mitAlter ? `<div class="tabelle-rahmen"><table class="liste eng mx-tab mx-alter-tab"><caption>Nach Herstellungsjahr</caption><thead><tr><th>Herstellungsjahr</th><th class="zahl">Alter (Jahre)</th><th class="zahl">Melder</th><th>Meldergruppen</th><th title="frühester Austausch im Jahrgang (Melderalter plus Frist)">Austausch ab</th><th class="zahl">fällig</th><th class="zahl" title="Austausch innerhalb der nächsten zwölf Monate">nächstes Jahr</th></tr></thead>
+    <tbody>${U.zeilen.map(r => zeile(r, r.jahr, r.alter, r.faellig ? 'faellig' : '')).join('')}${U.ohne.n ? zeile({ ...U.ohne, faellig: 0, bald: 0, tausch: '' }, '<span class="mut">ohne Angabe</span>', '–') : ''}${zeile({ n: U.n, gruppen: [], faellig: U.faellig, bald: U.bald, tausch: '' }, 'Summe', '–', 'summe')}</tbody></table></div>` : ''}</section>`;
+}
+/** Zusammenfassung unter der Matrix · o.alter: zusätzlich die Melderalter-Übersicht (Melder brauchen dann jahr und tausch) */
 export function auswertungHtml(M, o = {}, gefiltert = false, alle = M.length) {
   const AW = MP.auswertung(M), fr = !!o.frueher;
   if (!alle) return '';
   return `<h3>Zusammenfassung <small class="mut">${gefiltert ? `gefiltert: ${M.length} von ${alle} Meldern` : `${alle} Melder`}</small></h3>
-    ${M.length ? `<div class="mx-tabellen">${tabelle('Nach Meldertyp', 'Meldertyp', AW.typen, AW.gesamt, fr, true)}${tabelle('Nach Primärleitung', 'Primärleitung', AW.ringe, AW.gesamt, fr, false)}</div>` : '<p class="leer">Kein Melder passt zum Filter.</p>'}`;
+    ${M.length ? `<div class="mx-tabellen">${tabelle('Nach Meldertyp', 'Meldertyp', AW.typen, AW.gesamt, fr, true)}${tabelle('Nach Primärleitung', 'Primärleitung', AW.ringe, AW.gesamt, fr, false)}</div>${o.alter ? alterHtml(M) : ''}` : '<p class="leer">Kein Melder passt zum Filter.</p>'}`;
 }
 // ---------- Raster wie im Service Assistant (Liste 13.12.2026): jeder Melder steht in der Spalte seiner Nummer, darüber die Nummern,
 // links die Gruppe (bleibt beim seitlichen Rollen stehen), rechts die Zahlen der Gruppe. Die Zellen selbst erzeugen weiter die Ansichten.
