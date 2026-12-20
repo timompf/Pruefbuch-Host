@@ -938,17 +938,26 @@ export async function auftragDialog(id, aid = AID, vorgabe = null) {
   // Vorgänge im Auftrag: verknüpfte Einsätze öffnen, weitere im selben Auftrag anlegen (Folgeschritte entstehen hier, nicht als neuer Auftrag)
   const vorgaenge = !id ? '' : `<h3>Vorgänge</h3><div id="auvg">${VG.length ? `<ul class="schlicht">${VG.map(e => `<li><a href="#/einsatz/${e.id}" data-zu>${de(e.datum)} · ${esc(E.EARTEN[e.art] || e.art)}: ${esc(e.titel || '')}</a> <span class="marke ${e.status === 'abgeschlossen' ? 'gruen' : 'gelb'}">${e.status === 'abgeschlossen' ? 'abgeschlossen' : 'offen'}</span></li>`).join('')}</ul>` : '<p class="mut">Noch keine Vorgänge in diesem Auftrag.</p>'}
     ${anlVg && F.darf(1) ? `<div class="knopfreihe">${['unterweisung', 'abnahme', 'uebergabe', 'instandsetzung'].filter(k => F.darfTaetig(F.EINSATZ_TAET[k], anlVg)).map(k => `<button type="button" class="b klein" data-auvgneu="${k}">＋ ${esc(E.EARTEN[k])}</button>`).join('')}</div>` : ''}</div>`;
-  const anl = !aid ? `<div class="feld breit"><span>Anlage</span>${(await import('./suchwahl.js')).wahlFeld('au-anlage', 'anlage', '')}</div>` : '';
-  const ok = await dialog(id ? (w.intern ? 'Interner Auftrag' : 'Auftrag bearbeiten') : 'Auftrag anlegen', `${anleitungLink('bedienung-auftrag')}${w.intern ? `<p class="hinweis" id="auintern">Interner Auftrag zu einem Vorgang ohne Auftrag. Er steht nicht im Reiter „Aufträge“. Mit einer echten Auftragsnummer wird er zu einem normalen Auftrag, oder er geht in einem vorhandenen Auftrag auf: <button type="button" class="b klein" data-a="auUmwandeln" data-id="${id}">In Auftrag umwandeln</button> <button type="button" class="b klein" data-a="auZuordnen" data-id="${id}">Einem Auftrag zuordnen</button></p>` : ''}<div class="raster">${anl}${felder([['nummer', w.intern ? 'Interne Nummer' : 'Auftragsnummer', 'text', { pflicht: true, max: 32, nurLesen: !!w.intern }], ['datum', 'Datum', 'datum', { pflicht: true }], ['titel', 'Titel', 'text', { pflicht: true, max: 150 }], ['status', 'Stand', 'wahl', { werte: F.listen().auftragstatus }],
-    ['prioritaet', 'Priorität', 'wahl', { werte: ['Niedrig', 'Mittel', 'Hoch'] }], ['massnahme', 'Grund der Maßnahme', 'textlang', { zeilen: 2 }],
-    ['text', 'Beschreibung / Leistung', 'textlang', { zeilen: 3 }], ['zeit', 'Zeitaufwand', 'text'], ['zone', 'Fahrzone', 'text', { max: 10, platz: (() => { const o = F.objektVon(hol(aid || w.anlage)); return o?.zone ? `aus Objekt: ${o.zone}` : 'aus Objekt (keine hinterlegt)'; })() }], ['besonderheiten', 'Besonderheiten', 'text'], ['techniker', 'Techniker', 'liste', { werte: F.techniker }], ['notiz', 'Notiz (nur im Auftrag sichtbar)', 'text']], w)}
-    ${felder([['frist', 'Frist', 'datum']], w, 'au-')}
-    ${SC ? SC.schritteHtml(w) : ''}
-    ${(() => { const v = KD.auftragAuswahl(aid || w.anlage); return `<div class="feld breit"><span>Kunde des Auftrags (optional)</span>${SW.wahlFeld('au-kunde', 'kunde', w.kunde || '', { leer: '– Kunde der Anlage (Vertragskunde) –', aktion: 'auKundeWechsel', knopf: 'Kunde auswählen' })}</div>
+  // 20.12.2026 (Timon): Anlegen geführt – Abschnitte in der Reihenfolge, in der die Angaben voneinander abhängen. Zuerst Anlage und Auftragsart
+  // (daraus folgen Techniker, Fahrzone, Ansprechpartner, Rechnungsadresse, Titel, Grund des Besuches und Schritte), dann was den Auftrag beschreibt, wer beteiligt ist, die Planung.
+  let nr = 0; const stufe = t => `<h3 class="au-stufe"><span class="au-nr" aria-hidden="true">${++nr}</span> ${esc(t)}</h3>`;
+  const zonePlatz = an => { const z = VB.auftragVorgabe({ objekt: F.objektVon(an) }).zone; return z ? `aus Objekt: ${z}` : an ? 'aus Objekt (keine hinterlegt)' : 'aus dem Objekt der Anlage'; };
+  const kundeLeer = an => { const k = F.kundeVon(an); return k?.name ? `– Kunde der Anlage: ${k.name} –` : '– Kunde der Anlage (Vertragskunde) –'; };
+  const reOptionen = (anId, sel) => `<option value="">– wie Kunde / keine Angabe –</option>${[...new Set([...KD.auftragAuswahl(anId).re, ...(sel ? [sel] : [])])].map(x => `<option value="${esc(x)}" ${x === sel ? 'selected' : ''}>${esc(x)}</option>`).join('')}`;
+  const an0 = hol(aid || w.anlage), anl = !aid ? `<div class="feld breit"><span>Anlage *</span>${SW.wahlFeld('au-anlage', 'anlage', '')}</div>` : '';
+  const fuehrung = id ? '' : [anl && 'Zuerst die Anlage wählen: Techniker, Fahrzone, Ansprechpartner und Rechnungsadresse kommen daraus.', SC && 'Die Auftragsart schlägt Titel, Grund des Besuches und Schritte vor.'].filter(Boolean).join(' ');
+  const kopf = anl || SC ? `${stufe(anl && SC ? 'Anlage und Auftragsart' : anl ? 'Anlage' : 'Auftragsart')}${fuehrung ? `<p class="mut klein" id="au-fuehrung">${fuehrung} Alles Vorgeschlagene bleibt änderbar.</p>` : ''}<div class="raster">${anl}${SC ? SC.artFeld(w) : ''}</div>` : '';
+  const ok = await dialog(id ? (w.intern ? 'Interner Auftrag' : 'Auftrag bearbeiten') : 'Auftrag anlegen', `${anleitungLink('bedienung-auftrag')}${w.intern ? `<p class="hinweis" id="auintern">Interner Auftrag zu einem Vorgang ohne Auftrag. Er steht nicht im Reiter „Aufträge“. Mit einer echten Auftragsnummer wird er zu einem normalen Auftrag, oder er geht in einem vorhandenen Auftrag auf: <button type="button" class="b klein" data-a="auUmwandeln" data-id="${id}">In Auftrag umwandeln</button> <button type="button" class="b klein" data-a="auZuordnen" data-id="${id}">Einem Auftrag zuordnen</button></p>` : ''}${kopf}
+    ${stufe('Auftrag')}<div class="raster">${felder([['nummer', w.intern ? 'Interne Nummer' : 'Auftragsnummer', 'text', { pflicht: true, max: 32, nurLesen: !!w.intern }], ['datum', 'Datum', 'datum', { pflicht: true }], ['titel', 'Titel', 'text', { pflicht: true, max: 150 }], ['status', 'Stand', 'wahl', { werte: F.listen().auftragstatus }]], w)}
+    <fieldset class="feld breit"><legend>Grund des Besuches</legend>${['Inspektion/Wartung', 'Störungsbeseitigung', 'Weitere'].map(g => `<label class="check"><input type="checkbox" data-augrund="${g}" ${(w.grund || []).includes(g) ? 'checked' : ''}> ${g}</label>`).join(' ')}</fieldset>
+    ${felder([['massnahme', 'Grund der Maßnahme', 'textlang', { zeilen: 2 }], ['text', 'Beschreibung / Leistung', 'textlang', { zeilen: 3 }], ['besonderheiten', 'Besonderheiten', 'text']], w)}</div>
+    ${stufe('Kunde und Ansprechpartner')}<div class="raster"><div class="feld breit"><span>Kunde des Auftrags (optional)</span>${SW.wahlFeld('au-kunde', 'kunde', w.kunde || '', { leer: kundeLeer(an0), aktion: 'auKundeWechsel', knopf: 'Kunde auswählen' })}</div>
       ${KT.kontakteFeld(Array.isArray(w.kontakte) && w.kontakte.length ? w.kontakte : w.ansprechpartner ? [{ name: w.ansprechpartner, funktion: '', daten: [], quelle: '' }] : [], KT.kontaktAuswahl({ kunde: w.kunde || '', anlage: aid || w.anlage }))}
-      <label class="feld"><span>Rechnungsadresse</span><select id="f-rechnung" data-f="rechnung"><option value="">– wie Kunde / keine Angabe –</option>${[...new Set([...v.re, ...(w.rechnung ? [w.rechnung] : [])])].map(x => `<option value="${esc(x)}" ${x === w.rechnung ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label>`; })()}
-    <fieldset class="feld breit"><legend>Grund des Besuches</legend>${['Inspektion/Wartung', 'Störungsbeseitigung', 'Weitere'].map(g => `<label class="check"><input type="checkbox" data-augrund="${g}" ${(w.grund || []).includes(g) ? 'checked' : ''}> ${g}</label>`).join(' ')}</fieldset></div>
-    <h3>Positionen</h3><table class="liste eng"><thead><tr><th>Anzahl</th><th>Einheit</th><th>Artikel / Leistung</th><th>Art</th><th></th></tr></thead><tbody id="au-pos">${F.positionen(w).map(posZeile).join('')}</tbody></table>
+      <label class="feld"><span>Rechnungsadresse</span><select id="f-rechnung" data-f="rechnung">${reOptionen(aid || w.anlage, w.rechnung)}</select></label></div>
+    ${stufe('Planung')}<div class="raster">${felder([['techniker', 'Techniker', 'liste', { werte: F.techniker }], ['prioritaet', 'Priorität', 'wahl', { werte: ['Niedrig', 'Mittel', 'Hoch'] }]], w)}${felder([['frist', 'Frist', 'datum']], w, 'au-')}
+    ${felder([['zeit', 'Zeitaufwand', 'text'], ['zone', 'Fahrzone', 'text', { max: 10, platz: zonePlatz(an0) }], ['notiz', 'Notiz (nur im Auftrag sichtbar)', 'text']], w)}</div>
+    ${SC ? `${stufe('Schritte')}${SC.schritteHtml(w)}` : ''}
+    ${stufe('Positionen')}<table class="liste eng"><thead><tr><th>Anzahl</th><th>Einheit</th><th>Artikel / Leistung</th><th>Art</th><th></th></tr></thead><tbody id="au-pos">${F.positionen(w).map(posZeile).join('')}</tbody></table>
     <button type="button" class="b klein" id="au-posneu">＋ Position</button>${w.material ? `<p class="mut">Material (übernommen): ${esc(w.material)}</p>` : ''}${vorgaenge}
     ${(w.verlauf || []).length ? `<h3>Verlauf</h3><ul class="schlicht">${w.verlauf.slice().reverse().map(v => `<li>${de(v.zeit)} · ${esc(v.stand)} · ${esc(v.von || '')}</li>`).join('')}</ul>` : ''}`, {
     breit: true, beiOk: d => {
@@ -973,13 +982,23 @@ export async function auftragDialog(id, aid = AID, vorgabe = null) {
     }
   }, d => { if (id) d.dataset.auftrag = id; d.dataset.anlage = aid || w.anlage || '';
     if (id) return;
-    let vorschlag = '';      // Titelvorschlag aus Auftragsart und Objekt – folgt der Art, bis jemand den Titel selbst schreibt
-    d.addEventListener('change', e => {
-      if (e.target.id !== 'f-auart') return;
-      const an = hol(aid || $('#au-anlage', d)?.value), v = VB.auftragVorgabe({ anlage: an, objekt: F.objektVon(an), art: e.target.value }), t = $('#f-titel', d), tk = $('#f-techniker', d);
+    // Vorschläge folgen Auftragsart und Anlage, bis jemand das Feld selbst ändert (VB.folgtArt); Haken bei „Grund des Besuches“ setzt nur die Auftragsart
+    let vorschlag = '', tkVor = w.techniker || '';
+    const vorbelegen = () => {
+      const an = hol(aid || $('#au-anlage', d)?.value), v = VB.auftragVorgabe({ anlage: an, objekt: F.objektVon(an), art: $('#f-auart', d)?.value || '' }), t = $('#f-titel', d), tk = $('#f-techniker', d);
       if (t) { t.value = VB.folgtArt(t.value, vorschlag, v.titel); vorschlag = v.titel; }
-      if (tk && !tk.value && v.techniker) tk.value = v.techniker;
-      for (const g of v.grund) { const c = d.querySelector(`[data-augrund="${g}"]`); if (c) c.checked = true; }
+      if (tk) { tk.value = VB.folgtArt(tk.value, tkVor, v.techniker); tkVor = v.techniker; }
+      return v;
+    };
+    d.addEventListener('change', e => {
+      if (e.target.id === 'f-auart') { for (const g of vorbelegen().grund) { const c = d.querySelector(`[data-augrund="${g}"]`); if (c) c.checked = true; } return; }
+      if (e.target.id !== 'au-anlage') return;
+      // Anlage gewählt (nur „＋ Auftrag“ im Reiter Aufträge): alles, was an der Anlage hängt, nachziehen
+      const an = hol(e.target.value); d.dataset.anlage = an?.id || ''; vorbelegen();
+      const z = $('#f-zone', d); if (z) z.placeholder = zonePlatz(an);
+      const kf = $('#au-kunde', d)?.closest('.suchwahl'); if (kf) { kf.dataset.leer = kundeLeer(an); if (!$('#au-kunde', d).value) SW.setze(kf, ''); }
+      KT.auswahlErneuern(d, KT.kontaktAuswahl({ kunde: $('#au-kunde', d)?.value || '', anlage: an?.id || '' }));
+      const re = $('#f-rechnung', d); if (re) re.innerHTML = reOptionen(an?.id, re.value);
     });
   });
   if (ok && sc?.neu.length) await SC.einsaetzeAnlegen(neuId || id, sc.anlage, sc.neu);      // Einsätze der neuen Schritte im Stand „geplant“

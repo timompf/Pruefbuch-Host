@@ -5,6 +5,8 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+- **„Auftrag anlegen“ geführt:** Der Dialog ist in nummerierte Abschnitte in der Reihenfolge der Abhängigkeiten geteilt: 1 Anlage und Auftragsart · 2 Auftrag (Nummer, Datum, Titel, Stand, Grund des Besuches, Maßnahme, Beschreibung, Besonderheiten) · 3 Kunde und Ansprechpartner · 4 Planung (Techniker, Priorität, Frist, Zeitaufwand, Fahrzone, Notiz) · 5 Schritte · 6 Positionen. Die Auftragsart steht jetzt vor dem Titel, den sie vorschlägt. Beim „＋ Auftrag“ im Reiter Aufträge ziehen nach Wahl der Anlage Techniker, Titel (mit Objekt), Fahrzone, Ansprechpartner und Rechnungsadressen nach; das Feld „Kunde“ nennt den Kunden der Anlage. Vorschläge folgen, bis man das Feld selbst ändert (`web/js/anlage.js`, `web/js/schritte.js`, `web/js/vorbelegung.js`, `web/js/kunde.js`, `web/app.css`).
+
 ## Version 1.20.0 – Leiste links im Auftrag, Einstellungen neu geordnet, Anleitungen im Wiki (20.12.2026)
 
 ### Import-Anleitungen der Hersteller überarbeitet (20.12.2026)

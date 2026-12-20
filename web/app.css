@@ -1208,3 +1208,7 @@ ul.knopfspalte li>.knopfreihe{width:auto}ul.knopfspalte li>.knopfreihe>.b,ul.kno
 .iz-datei{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:6px 0}
 /* Einstellungen in Gruppen (20.12.2026): lange Seitenleiste bleibt am Rechner ganz erreichbar (eigene Bildlaufleiste statt abgeschnitten) */
 @media (min-width:821px){.seitenmenue{max-height:calc(100vh - 76px);overflow-y:auto}}
+/* 20.12.2026: „Auftrag anlegen“ geführt – nummerierte Abschnitte in der Reihenfolge der Abhängigkeiten */
+h3.au-stufe{display:flex;align-items:center;gap:8px;margin:18px 0 8px;padding-top:10px;border-top:1px solid var(--linie)}
+h3.au-stufe:first-of-type{border-top:0;padding-top:0}
+.au-nr{display:inline-grid;place-items:center;width:1.6em;height:1.6em;border-radius:50%;background:var(--akzent);color:var(--akzent-t);font-size:.85em;flex:none}
