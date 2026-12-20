@@ -31,6 +31,9 @@ t(Z.hauptzentraleVorschlag([]) === null, 'keine Zentrale → null');
 const B = Z.netzteilBedarf([{ zentrale: '1', ring: '133', adresse: '2', typ: '4Gr/2Rel' }, { zentrale: '1', ring: '133', adresse: '6', typ: 'O2T' }, { zentrale: '1', ring: '131', adresse: '9', typ: 'Alarm.' }], 'Esser', zu);
 t(B.length === 2 && B[0].adresse === '2' && B[0].grund === 'Fremdversorgung' && B[1].typ === 'Alarm.', 'Koppler mit Fremdversorgung', B);
 t(Z.netzteilBedarf(null, 'Esser', zu).length === 0, 'ohne Teilnehmer leer');
+{ const TN = [{ zentrale: '1', ring: '131', adresse: '9', typ: 'Alarm.' }, { zentrale: '1', ring: '131', adresse: '12', typ: 'Alarm.' }];
+  const B2 = Z.netzteilBedarf(TN, 'Esser', zu, [{ ort: 'UV', modul: 'tn_1_131#9' }]);
+  t(B2.length === 1 && B2[0].adresse === '12', 'Koppler mit Netzteil am Modul → kein Bedarf', B2); }
 
 // akkuVorbelegung
 t(JSON.stringify(Z.akkuVorbelegung('B9-X2-2', K)) === '{"anz":2,"ah":18}', 'Akkus EvoxX C');

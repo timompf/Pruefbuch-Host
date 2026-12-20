@@ -10,6 +10,7 @@ import * as DC from './datacenter.js';
 import * as IX from './integralxml.js';
 import * as EB from './esserbericht.js';
 import * as IZ from './importzusammen.js';
+import * as ZA from './zentralenausbau.js';
 import { anleitungFuer, anleitungLink } from './wiki.js';
 import { verweiseAnpassen, teilnehmerMitFeldern } from './blockschaltbild.js';
 import * as SMX from './steuermatrix.js';
@@ -431,7 +432,7 @@ function zeilenFuerEntwurf(P, std = 'ORM', aus = new Set()) {
  *  o: { geraeteDa, mitGruppen, steuer } wie steuergruppen.js › importVorschlag (bereits Übernommenes bzw. Freigegebenes nicht erneut vorschlagen) */
 export function vorschlagVon(P, o = {}) {
   // P2.3: „ignorieren“ merkt die Teilnehmerschlüssel (sgi) – sie werden nicht erneut vorgeschlagen; die Zuordnung je Gruppe ist vorbelegt (sgv.zuordnung)
-  const ign = new Set((Array.isArray(o.sgi) ? o.sgi : []).map(String)), v0 = SG.importVorschlag(P, o);
+  const ign = new Set((Array.isArray(o.sgi) ? o.sgi : []).map(String)), v0 = SG.importVorschlag(P, { ...zentralenNetz(P), ...o });
   const v = v0 && ign.size ? { ...v0, gruppen: v0.gruppen.map(g => ({ ...g, mitglieder: g.mitglieder.filter(k => !ign.has(k)) })).filter(g => g.mitglieder.length) } : v0;
   if (!v || (!v.gruppen.length && !v.geraete.length)) return null;
   return { ...v, ...(v.gruppen.length ? { zuordnung: SG.gegenueberstellung(v.gruppen, o.steuer || [], v.tn).zuordnung } : {}), zeit: jetztIso() };
@@ -584,14 +585,34 @@ async function pAusDatei(f, d) {
     }
   return P;
 }
+/** Import & Zentrale (20.12.2026): Netzgeräte der Zentrale (Baugruppen mit Rolle netzgeraet) und Akkugröße der jeweiligen Zentrale aus dem Katalog
+ *  → { netzgeraete: [{ typ, znr, sn, steckplatz, hersteller, akku? }], akkuStd } für steuergruppen.js › geraeteVorschlag */
+export function zentralenNetz(P) {
+  const K = F.GERAETETYPEN, zu = e => F.artikelZuordnen(e), Z = Array.isArray(P?.zentralen) ? P.zentralen : [], B = Array.isArray(P?.baugruppen) ? P.baugruppen : [];
+  const akkuVon = znr => { const z = Z.find(x => String(x.nr ?? '1') === String(znr ?? '1')) || Z[0]; return (z && ZA.akkuVorbelegung(z.typ, K)) || ZA.zentraleAusBaugruppen(B.filter(b => String(b.znr ?? '1') === String(znr ?? '1')), K, zu)?.akku || null; };
+  const netzgeraete = B.map(b => [b, zu({ marke: b.marke, typ: b.typ, artnr: b.artnr }).treffer]).filter(([, t]) => t?.rolle === 'netzgeraet')
+    .map(([b, t]) => ({ typ: t.typ, znr: String(b.znr ?? '1'), sn: b.sn || '', steckplatz: b.steckplatz ?? '', hersteller: t.marke || b.marke || '', akku: akkuVon(b.znr) }));
+  return { netzgeraete };
+}
+/** Import & Zentrale: Hinweis auf Koppler mit Fremdversorgung ohne Netzteil am Modul (P.hinweise.netzteil, Text in P.hin) */
+export function zentraleHinweise(P, netz = []) {
+  if (!P) return P;
+  const marke = (P.zentralen || [])[0]?.marke || '', B = ZA.netzteilBedarf(P.teilnehmer, marke, e => F.artikelZuordnen(e), netz);
+  P.hinweise = { ...(P.hinweise || {}), netzteil: B };
+  if (B.length) (P.hin = P.hin || []).push(`${mehrzahl(B.length, 'Koppler braucht', 'Koppler brauchen')} eine Fremdversorgung (${B.slice(0, 4).map(x => `${x.typ} ${x.ring ? 'Ring ' + x.ring + '/' : ''}${x.adresse}`).join(', ')}${B.length > 4 ? ' …' : ''}) – Netzteil unter „Netzteile und Akkus“ am Modul anlegen.`);
+  return P;
+}
+/** Dateien lesen und zusammenführen (mehrere Dateien: über Zentrale, Ring und Adresse) → P mit Hinweisen zur Zentrale */
+export async function dateienLesen(files, d, netz = []) {
+  const L = []; for (const f of files) L.push(await pAusDatei(f, d));
+  return zentraleHinweise(L.length > 1 ? IZ.importeZusammen(L).P : L[0], netz);
+}
 document.addEventListener('change', async e => {
   if (e.target.id !== 'mi-datei') return;
   const d = e.target.closest('dialog'), F_ = [...e.target.files]; if (!F_.length) return;
   try {
     // Lastenheft 16.12.2026 (4.2): mehrere Dateien in einem Schritt (z. B. DataCenter-Export und Integral-Teilnehmerdaten) – zusammengeführt über Zentrale, Ring und Top-Adresse
-    const L = []; for (const f of F_) L.push(await pAusDatei(f, d));
-    const P = L.length > 1 ? IZ.importeZusammen(L).P : L[0];
-    vorschau(d, P);
+    vorschau(d, await dateienLesen(F_, d));
   } catch (err) { vorschau(d, null, err.message); }
 });
 document.addEventListener('input', e => {
