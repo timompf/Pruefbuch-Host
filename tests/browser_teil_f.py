@@ -202,8 +202,20 @@ try:
         pg.click('#rf-karte [data-a="rfAlle"]'); pg.wait_for_selector("dialog[open] .rf-liste")
         bb = pg.locator("dialog[open]").bounding_box()
         L.pruefe(pg.locator("dialog[open] .rf-liste li").count() == 3 and bb["width"] >= 370, "„Alle anzeigen“ öffnet die Liste als Fenster (am Handy bildschirmbreit)", bb)
-        pg.click('dialog[open] [data-a="rfZu"][data-rk="1/2"]'); warte(pg, "!document.querySelector('dialog[open]') && document.activeElement?.dataset?.k === '1/2'")
-        L.gut("Tippen auf eine Zeile springt zum Melder in der Matrix")
+        # Befund 20.12.2026: Anklicken im Fenster schließt es nicht mehr – erst „Schließen“ (bzw. ×/Esc)
+        pg.click('dialog[open] [data-a="rfZu"][data-rk="1/2"]'); ruhe(pg)
+        L.pruefe(pg.locator("dialog[open] .rf-liste").count() == 1 and pg.evaluate("document.querySelector('dialog[open] li[data-rk=\"1/2\"]')?.getAttribute('aria-current') === 'true'"),
+                 "Tippen auf eine Zeile im Fenster lässt das Fenster offen und markiert die Zeile", pg.locator("dialog[open]").count())
+        pg.click('dialog[open] [data-a="rfBis"][data-rk="1/3"]'); ruhe(pg)
+        r = hol(pg, wid)
+        L.pruefe(pg.locator("dialog[open] .rf-liste").count() == 1 and r.get("rb_1_3", {}).get("quelle") == "hand" and "von Hand bestätigt" in pg.inner_text('dialog[open] li[data-rk="1/3"]')
+                 and pg.locator('dialog[open] [data-a="rfBis"]').count() == 0,
+                 "„✔ bis hier“ im Fenster bestätigt, aktualisiert die Liste im Fenster und lässt es offen", pg.inner_text("dialog[open]") if pg.locator("dialog[open]").count() else None)
+        L.pruefe("von Hand bestätigt" in pg.inner_text('#rf-liste li[data-rk="1/3"]'), "die Karte unter der Matrix ist ebenfalls aktuell")
+        pg.click('dialog[open] footer [data-zu]'); warte(pg, "!document.querySelector('dialog[open]') && document.activeElement?.dataset?.k === '1/2'")
+        L.gut("nach dem Schließen steht der zuletzt angetippte Melder in der Matrix im Fokus")
+        pg.click('#rf-liste [data-a="rfZu"][data-rk="1/1"]'); warte(pg, "document.activeElement?.dataset?.k === '1/1'")
+        L.gut("Tippen auf eine Zeile der Karte springt zum Melder in der Matrix")
         L.pruefe(not pg.fehler and not pt.fehler, "keine Skriptfehler", pg.fehler + pt.fehler)
         b.close()
 finally:
