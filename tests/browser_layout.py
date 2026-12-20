@@ -104,7 +104,7 @@ def a_kopplung(ctx, ids):
 
 
 MENUE = ["Mein Bereich", "Kalender", "Termine", "Übersicht", "Vorgänge", "Wiki", "Listen", "Statistik", "Einstellungen"]
-VGTAB = ["Aufträge", "Instandsetzung", "Inbetriebnahme", "Abnahme / SV", "Übergabe / Unterweisung", "Klärung"]   # 1.6.0: Unterreiter „Klärung“ (Spec 4.5/6, ab Projektleiter); 16.12.2026: ohne „Errichtung“
+VGTAB = ["Aufträge", "Instandsetzung", "Inbetriebnahme", "Sachverständigenabnahme", "Übergabe / Unterweisung", "Klärung"]   # 1.6.0: Unterreiter „Klärung“ (Spec 4.5/6, ab Projektleiter); 16.12.2026: ohne „Errichtung“
 
 
 def a_navigation(ctx, ids):
@@ -120,8 +120,8 @@ def a_navigation(ctx, ids):
     pruef(pg.locator("table.liste", has_text="2026-7777").count() == 1, "Aufträge-Liste zeigt den Testauftrag")
     gehe(pg, "#/vorgaenge/instandsetzung")
     pruef(pg.locator("table.liste tr", has_text="Instandsetzung Test").count() == 1, "Instandsetzung listet den Test-Einsatz")
-    gehe(pg, "#/vorgaenge/errichtung")
-    pruef(pg.locator("table.liste tr", has_text="Instandsetzung Test").count() == 0, "Errichtung listet ihn nicht")
+    gehe(pg, "#/vorgaenge/errichtung")   # Teil F (19.12.2026, gewollte Änderung): Errichtung / Montage entfällt – die alte Adresse führt zu den Aufträgen
+    pruef(pg.evaluate("location.hash") != "#/vorgaenge/errichtung" and pg.locator('#vgtab [data-t="errichtung"]').count() == 0, "Vorgänge › Errichtung gibt es nicht mehr (führt zum zuletzt gewählten Reiter)", pg.evaluate("location.hash"))
     gehe(pg, "#/vorgaenge/ibn")
     pruef(pg.locator("h2", has_text="Inbetriebnahme-Prüfungen").count() + pg.locator("p.leer").count() >= 1, "Inbetriebnahme zeigt Prüfungen oder Leerhinweis")
     for alt, neu in (("#/auftraege", "#/vorgaenge/auftraege"), ("#/einsaetze", "#/vorgaenge/instandsetzung"), ("#/maengel", "#/listen")):
@@ -532,7 +532,7 @@ def a_navigation2(ctx, ids):
     pruef(pg.evaluate("location.hash").startswith("#/einsatz/") or "/phase-" in pg.evaluate("location.hash"), "Einsatz angelegt und geöffnet (1.9.0: als Phasenreiter)", pg.evaluate("location.hash"))
     gehe(pg, "#/vorgaenge/instandsetzung", 0.5); pruef(pg.locator("table.liste tr", has_text="Störung aus Vorgänge").count() == 1, "neuer Einsatz steht in der Liste")
     gehe(pg, "#/vorgaenge/abnahme", 0.4); k = [x.strip() for x in pg.locator('.titelzeile [data-a="vgNeu"]').all_inner_texts()]
-    pruef(len(k) == 2 and k[0].startswith("＋ Abnahme"), "Vorgänge › Abnahme / SV: zwei Knöpfe", k)
+    pruef(k == ["＋ Sachverständigenabnahme"], "Vorgänge › Sachverständigenabnahme: ein Knopf (Teil F, 19.12.2026: Abnahme und SV-Begleitung sind ein Schritt)", k)
     gehe(pg, "#/vorgaenge/ibn", 0.4); pruef(pg.locator('.titelzeile [data-a="vgIbn"]').count() == 1, "Vorgänge › Inbetriebnahme: „Inbetriebnahme starten“")
     pg.close()
 

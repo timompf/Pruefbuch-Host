@@ -55,7 +55,8 @@ try:
         leg = pg.locator("#ph-checkliste legend").all_inner_texts()
         L.pruefe(leg == ["Voraussetzungen aus anderen Vorgängen", "Unterlagen vor Beginn", "Abnahme", "Aufschaltung", "Dokumentation an der Anlage", "Feuerwehrperipherie"], "IBN-Checkliste: Gruppen", leg)
         L.pruefe("abgeschlossen" in pg.inner_text("#ck-voraus"), "Voraussetzung: Unterweisung abgeschlossen")
-        L.pruefe(ID(pg, '[data-punkt="w6"] input.ck-wert') and ID(pg, '[data-punkt="t_rh_01"] input:checked'), "Eingabefeld für ÜE-Nr., TAB-Punkt der Region angehakt")
+        # Teil F (19.12.2026, gewollte Änderung): in der Checkliste „Abnahme & Aufschaltung“ ist nichts vorbelegt – auch der TAB-Punkt beginnt offen
+        L.pruefe(ID(pg, '[data-punkt="w6"] input.ck-wert') and ID(pg, '[data-punkt="t_rh_01"] input') and not ID(pg, '[data-punkt="t_rh_01"] input:checked'), "Eingabefeld für ÜE-Nr.; TAB-Punkt der Region vorhanden, aber nicht vorbelegt")
         pg.fill('[data-punkt="w6"] input.ck-wert', "HM 4711"); pg.locator('[data-punkt="w6"] input.ck-wert').blur(); warte(pg, "true"); pg.wait_for_timeout(400)
         L.pruefe(hol(pg, pid).get("ck_w6", {}).get("wert") == "HM 4711", "Eingabewert gespeichert", hol(pg, pid).get("ck_w6"))
         # Wert ohne Haken (Review Important 5): ohne TAB ist w5 (P-TAB) nicht vorangekreuzt; ein Eintrag hakt an

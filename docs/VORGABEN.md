@@ -33,9 +33,26 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 ### 16.12.2026
 - Bestätigungsdialoge: Die Bestätigung hat den Fokus, Enter löst sie aus – nur bei Dialogen, die nichts löschen. Bei Löschen und Verwerfen liegt der Fokus auf „Abbrechen“; Enter löst dort nichts aus, Strg+Enter bestätigt.
 - Kein Springen nach Klick, Neuzeichnen oder Auf-/Zuklappen (Rollposition, offene Abschnitte und Fokus bleiben).
-- Zeilen zum Bearbeiten öffnen per Klick auf die ganze Zeile (nicht auf Haken, Knöpfen oder Feldern der Zeile).
+- Zeilen zum Bearbeiten öffnen per Klick auf die ganze Zeile (nicht auf Haken, Knöpfen oder Feldern der Zeile). Seit dem 19.12.2026 gilt das nur für Einträge ohne eigene Seite – siehe unten „Klick auf einen Block“.
 - Daten an der Anlage sind gesperrt. Geändert wird nur über einen Vorgang (Inbetriebnahme, Einsatz/Instandsetzung, Auftrag, Wartung, Anlagenänderung). Ansehen geht immer.
 - Unterschrift am Handy im Querformat.
+
+### 19.12.2026
+- Hinweise kurz halten. Statt jeden Melder einzeln zu nennen, steht eine pauschale Angabe (Anzahl, Gruppen) – im Hinweis für den Benutzer und im Bericht.
+- Checkliste „Abnahme & Aufschaltung“: Kein Punkt ist vorbelegt, alle stehen anfangs auf „offen“. Die Checkliste gibt es je Inbetriebnahme nur an einer Stelle.
+- Die Reihenfolge, in der Melder angehakt werden, steht als einfache Liste unter der Melder-Matrix (auch als Popup) – zum Einsehen und Abgleichen.
+- Errichtung / Montage entfällt als Vorgang.
+- Aus Zeiten vor Ort lassen sich Stunden erstellen.
+- Der Stand eines Auftrags lässt sich direkt im Auftrag weiterschalten; im Auftrag lassen sich Schritte (Phasen, Vorgänge) hinzufügen.
+- **Vorbelegen statt neu abfragen (gilt im ganzen Programm):** Gerätedaten und alles, was sich sehr unwahrscheinlich geändert hat, wird aus den vorliegenden Daten ausgefüllt – man prüft es, statt es jedes Mal neu einzugeben. Beispiel Inbetriebnahme an einer bestehenden Anlage: Hersteller und Zentralentyp im Startdialog, die „Angaben zur Anlage“ aus der Anlage und der letzten Inbetriebnahme. Angaben, die nur den aktuellen Auftrag beschreiben („Art der Arbeit“), werden nie übernommen.
+- **Bei Aufträgen so viel wie möglich selbst ausfüllen** (19.12.2026, 22:20): Was bereits bekannt ist, steht schon im Feld – z. B. bei einer Erweiterung die Angaben zur Anlage (Anlagentyp, Hersteller, Zentrale …). Ändert sich etwas, wird es im Nachhinein angepasst. Ein Vorschlag überschreibt nie, was jemand selbst geschrieben hat. Übersicht aller Vorbelegungen und offene Vorschläge: `docs/befunde/2026-12-19-vorbelegung-teil-g.md`.
+- **Dokumente lassen sich im Auftrag auch im Schritt „Dokumentation“ erstellen** (19.12.2026, 22:23) – mit denselben Möglichkeiten wie in der Inbetriebnahme und an der Anlage; sie gehören dann zum Auftrag.
+- Stunden aus Zeiten vor Ort werden auf **halbe Stunden** gerundet vorgeschlagen (änderbar).
+- Hinweis auf noch zu prüfende Melder: nur die Anzahl; ein pauschaler Satz reicht („Noch zu prüfende Melder vorhanden“).
+- „Abnahme (Sachverständiger)“ und „Begleitung Sachverständigenprüfung“ sind dasselbe und heißen als ein Schritt **„Begleitung Sachverständigenabnahme“**.
+- Reiter der Inbetriebnahme: Angaben · Anlage · Prüfpunkte · Melder · Schallmessung · Mängel · Checkliste · Bericht; unter „Mehr“: Pläne · Dokumentation · Notizen · Bemerkungen.
+- **Klick auf einen Block öffnet den Eintrag selbst** (19.12.2026, 22:08): Wer auf einen Block tippt – eine Zeile oder Karte, z. B. einen Auftrag –, öffnet das, was der Block zeigt, nicht dessen Bearbeiten-Dialog. Bearbeitet wird über den Knopf „Bearbeiten“. Nur Einträge ohne eigene Seite (Netzteil, Ansprechpartner, Mangel …) öffnen beim Klick weiter ihren Dialog. Umsetzung: `web/js/bedienung.js` (`zeilenSeite`), `web/js/app.js` (`zeileOeffnen`).
+- Einzelheiten und Einbau: `docs/befunde/2026-12-19-bedienbarkeit-teil-f.md`.
 
 ## Arbeitsweise
 - Änderungen in Branches mit Pull Request; zusammengeführt wird erst, wenn der Auftraggeber es will.

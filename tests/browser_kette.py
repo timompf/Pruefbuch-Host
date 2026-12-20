@@ -54,8 +54,9 @@ try:
         # ---------- „＋ Schritt“: ein Dialog
         pg.goto(U.host + "/#/auftrag/" + aid); pg.wait_for_selector('[data-a="auVorgang"]')
         pg.locator('[data-a="auVorgang"]').first.click(); pg.wait_for_selector("dialog[open] #vg-art")
-        pg.select_option("dialog[open] #vg-art", "sv"); pg.locator("dialog[open] button[value=ok]").last.click(); warte(pg, "!document.querySelector('dialog[open]')"); pg.wait_for_timeout(500)
-        L.pruefe(pg.evaluate(SCHRITTE, aid).endswith("unterweisung* sv*") and [e.get("titel") for e in liste(pg, "einsatz") if e.get("auftrag") == aid and e["art"] == "sv"] == ["Begleitung Sachverständigenprüfung"],
+        pg.select_option("dialog[open] #vg-art", "abnahme"); pg.locator("dialog[open] button[value=ok]").last.click(); warte(pg, "!document.querySelector('dialog[open]')"); pg.wait_for_timeout(500)
+        # Teil F (19.12.2026, gewollte Änderung): SV-Begleitung und Abnahme sind ein Schritt – der zweite kommt als weiterer Schritt „abnahme“ ans Ende
+        L.pruefe(pg.evaluate(SCHRITTE, aid).endswith("unterweisung* abnahme*") and [e.get("titel") for e in liste(pg, "einsatz") if e.get("auftrag") == aid and e["art"] == "abnahme"][-1] == "Begleitung Sachverständigenabnahme",
                  "„＋ Schritt“: ein Dialog, der Schritt steht am Ende, der Einsatz ist angelegt", pg.evaluate(SCHRITTE, aid))
         # ---------- bisheriger Auftrag ohne Schritte: Bearbeiten ändert nichts an der Kette, solange keine Art gewählt ist
         pg.goto(U.host + "/#/auftrag/auA"); pg.wait_for_selector('[data-a="auftragBearb"]'); pg.locator('[data-a="auftragBearb"]').first.click(); pg.wait_for_selector("dialog[open] #f-auart")
@@ -72,7 +73,7 @@ try:
         pg.locator('dialog[open] .sc-zeile[data-art="unterweisung"] [data-schritt]').uncheck()
         pg.locator('dialog[open] .sc-zeile[data-art="doku"] [data-sc="auf"]').click()
         pg.locator("dialog[open] button[value=ok]").last.click(); warte(pg, "!document.querySelector('dialog[open]')"); pg.wait_for_timeout(500)
-        L.pruefe(pg.evaluate(SCHRITTE, aid) == "arbeiten doku ibn abnahme* uebergabe* sv*", "Schritt gestrichen und umgeordnet", pg.evaluate(SCHRITTE, aid))
+        L.pruefe(pg.evaluate(SCHRITTE, aid) == "arbeiten doku ibn abnahme* uebergabe* abnahme*", "Schritt gestrichen und umgeordnet", pg.evaluate(SCHRITTE, aid))   # Teil F: der zweite Schritt ist eine weitere Sachverständigenabnahme
         L.pruefe(len([e for e in liste(pg, "einsatz") if e.get("auftrag") == aid and e["art"] == "unterweisung" and not e.get("geloescht")]) == 1, "der Einsatz des gestrichenen Schritts bleibt bestehen")
 
         # ---------- Techniker ohne Recht „Aufträge“
@@ -86,7 +87,7 @@ try:
         L.pruefe(pt.locator('[data-a="auftragNeuGlobal"]').count() == 0, "Techniker: kein „＋ Auftrag“ in der Auftragsliste")
         # ---------- zwei Geräte: Büro streicht und ordnet um, Techniker schreibt gleichzeitig einen Berichtseintrag
         pt.evaluate("id => window.__sp.speichere('auftrag', id, { be_tom1: { datum: '2026-12-18', zeit: '10:00', techniker: 'Tom Tech', text: 'Kabel gezogen', von: 'Tom Tech' } })", aid)
-        pg.evaluate("id => { const au = window.__sp.hol(id); const k = Object.keys(au).find(x => x.startsWith('sch_') && au[x].art === 'sv'); const d = Object.keys(au).find(x => x.startsWith('sch_') && au[x].art === 'doku'); window.__sp.speichere('auftrag', id, { [k]: { ...au[k], weg: true }, [d]: { ...au[d], pos: 9 } }); }", aid)
+        pg.evaluate("id => { const au = window.__sp.hol(id); const k = Object.keys(au).filter(x => x.startsWith('sch_') && au[x].art === 'abnahme').sort((x, y) => au[y].pos - au[x].pos)[0]; const d = Object.keys(au).find(x => x.startsWith('sch_') && au[x].art === 'doku'); window.__sp.speichere('auftrag', id, { [k]: { ...au[k], weg: true }, [d]: { ...au[d], pos: 9 } }); }", aid)
         for seite in (pt, pg, pt, pg):
             seite.evaluate("async () => { const m = window.__sp; await m.abgleich(); }"); seite.wait_for_timeout(700)
         for seite, wer in ((pg, "Büro"), (pt, "Techniker")):
@@ -114,8 +115,8 @@ try:
         pg.wait_for_timeout(400); pg.set_viewport_size({"width": 390, "height": 800})
         pg.goto(U.host + "/#/auftrag/auR"); pg.wait_for_selector("#au-ablauf"); pg.wait_for_timeout(500)
         namen = pg.locator("#au-ablauf a .al-name").all_inner_texts()
-        L.pruefe(namen == ["Auftrag", "Arbeiten", "Störungseinsatz", "Errichtung (alt)", "Errichtung (alt) 2", "Instandsetzung", "Wartung", "Inbetriebnahme", "Meldertausch", "Dokumentation", "Abnahme (Sachverständiger)",
-                           "Begleitung Sachverständigenprüfung", "Übergabe an den Betreiber", "Unterweisung", "Abschluss"], "Ablaufleiste: Auftrag, alle Schritte in fachlicher Reihenfolge, Abschluss", namen)
+        L.pruefe(namen == ["Auftrag", "Arbeiten", "Störungseinsatz", "Errichtung (alt)", "Errichtung (alt) 2", "Instandsetzung", "Wartung", "Inbetriebnahme", "Meldertausch", "Dokumentation", "Begleitung Sachverständigenabnahme",
+                           "Begleitung Sachverständigenabnahme 2", "Übergabe an den Betreiber", "Unterweisung", "Abschluss"], "Ablaufleiste: Auftrag, alle Schritte in fachlicher Reihenfolge, Abschluss", namen)
         L.pruefe(pg.locator("#au-ablauf details.mehr").count() == 0 and pg.locator("#au-reiter details.mehr a[data-reiter^='phase-']").count() == 0, "kein „Mehr“ in der Ablaufleiste")
         L.pruefe(pg.evaluate("document.documentElement.scrollWidth <= innerWidth"), "Handy: Seite läuft nicht über", pg.evaluate("[document.documentElement.scrollWidth, innerWidth]"))
         L.pruefe(pg.locator('#au-ablauf a[data-reiter="phase-eR1"]').get_attribute("data-stand") == "fertig" and pg.locator('#au-ablauf a[data-reiter="phase-pR1"]').get_attribute("data-stand") == "laeuft"

@@ -13,6 +13,7 @@ import { istDringend } from './meinliste.js';
 import * as F from './fach.js';
 import * as LE from './leiste.js';
 import * as ST from './stamm.js';
+import * as VB from './vorbelegung.js';
 import { anlageAnsicht, posText } from './anlage.js';
 import { pruefungAnsicht, pruefungStarten } from './pruefung.js';
 import { ibnAnsicht } from './ibn.js';
@@ -32,7 +33,7 @@ function rahmenFuer(el, h, reiter) {
   return c;
 }
 import './matrixmenue.js';
-import { zeilenKlickErlaubt, rollMerker } from './bedienung.js';
+import { zeilenKlickErlaubt, zeilenSeite, rollMerker } from './bedienung.js';
 import { dokumentAnsicht } from './dokumenteditor.js';
 import { einsatzAnsicht, einsaetzeTabelle, einsatzNeu } from './einsatz.js';
 import { einstellungenAnsicht } from './einstellungen.js';
@@ -75,6 +76,7 @@ function klick(e) {
   zeileOeffnen(e);
 }
 /** Lastenheft 16.12.2026 (1.3, Zeilenklick): Klick in eine Zeile öffnet sie wie ihr Knopf „Bearbeiten“ – außer auf eigenen Bedienelementen der Zeile.
+ *  Vorgabe 19.12.2026: Hat der Eintrag eine eigene Seite (Auftrag, Kunde, Objekt, Anlage), öffnet der Klick diese Seite statt des Bearbeiten-Dialogs (bedienung.js: zeilenSeite).
  *  Zeilen: [data-zeilenklick="<aktion>"] (Aktion mit den data-* der Zeile; data-zeile ist in der Importansicht schon die Zeilennummer) oder Tabellenzeilen mit genau einem Bearbeiten-Knopf (data-zeilenziel bzw. data-a „…Bearb“). */
 const zeilenZiel = tr => { const k = [...tr.querySelectorAll('button[data-zeilenziel], button[data-a$="Bearb"]')].filter(b => !b.disabled); return k.length === 1 ? k[0] : null; };
 function zeileOeffnen(e) {
@@ -82,7 +84,9 @@ function zeileOeffnen(e) {
   const pfad = []; let hatA = false; for (let x = e.target; x && x !== z; x = x.parentElement) { pfad.push(x.tagName); if (x.dataset?.a || x.dataset?.c) hatA = true; }
   if (!zeilenKlickErlaubt(pfad, hatA) || getSelection?.()?.toString()) return false;   // markierter Text: kein Öffnen
   if (z.dataset.zeilenklick && A[z.dataset.zeilenklick]) { A[z.dataset.zeilenklick](z, e); return true; }
-  const b = zeilenZiel(z); if (!b) return false; b.click(); return true;
+  const b = zeilenZiel(z); if (!b) return false;
+  const seite = zeilenSeite(b.dataset.a, b.dataset.id); if (seite) location.hash = seite; else b.click();
+  return true;
 }
 /** Zeilen, die sich öffnen lassen, sind per Tab erreichbar (Enter öffnet) und zeigen die Hand */
 function zeilenMarkieren(el) { for (const tr of el.querySelectorAll('table.liste > tbody > tr')) if (!tr.hasAttribute('tabindex') && zeilenZiel(tr)) { tr.tabIndex = 0; tr.classList.add('zeilenklick'); } for (const z of el.querySelectorAll('[data-zeilenklick]:not([tabindex])')) z.tabIndex = 0; }
@@ -585,7 +589,7 @@ export async function kundeDialog({ name = '' } = {}) {
 }
 export async function objektDialog({ name = '', kunde = '' } = {}) {
   let id = null;
-  await dialog('Neues Objekt', `<div class="raster">${kunde ? `<p class="feld breit mut">Verbunden mit ${esc(hol(kunde)?.name || 'dem Kunden')} als Betreiber (auf der Objektseite änderbar).</p>` : ''}${felder(OFELD(), { name }, 'nd-')}</div>`, {
+  await dialog('Neues Objekt', `<div class="raster">${kunde ? `<p class="feld breit mut">Verbunden mit ${esc(hol(kunde)?.name || 'dem Kunden')} als Betreiber (auf der Objektseite änderbar).</p>` : ''}${felder(OFELD(), { name, ...VB.objektVorgabe(hol(kunde)) }, 'nd-')}</div>`, {      // Vorgabe 19.12.2026 (22:20): Anschrift und Fahrzone des Kunden stehen schon da
     beiOk: d => { pflicht(d); id = speichere('objekt', null, { ...lesen(d), ...(kunde ? ST.verbindung(kunde, { rolle: 'Betreiber' }) : {}) }); }
   });
   return id;
@@ -593,12 +597,15 @@ export async function objektDialog({ name = '', kunde = '' } = {}) {
 export async function anlageDialog({ name = '', kunde = '', objekt = '' } = {}) {
   let id = null;
   await dialog('Neue Anlage', `<div class="raster"><div class="feld breit"><span>Objekt</span>${wahlFeld('nd-objekt', 'objekt', objekt, { kunde, pflicht: true })}</div>
-    <div class="feld breit"><span>Vertragskunde</span>${wahlFeld('nd-kunde', 'kunde', kunde, { leer: '– kein Vertragskunde –' })}</div>${felder(AFELD('BMA'), { typ: 'BMA', bez: name, techniker: S.benutzer.name }, 'nd-')}${sollFeld({})}</div>`, {
+    <div class="feld breit"><span>Vertragskunde</span>${wahlFeld('nd-kunde', 'kunde', kunde, { leer: '– kein Vertragskunde –' })}</div>${felder(AFELD('BMA'), { typ: 'BMA', bez: name || F.KAT.typen.BMA?.name || '', techniker: S.benutzer.name }, 'nd-')}${sollFeld({})}</div>`, {
     breit: true, beiOk: d => { pflicht(d); const a = lesen(d), plan = sollLesen(d), oid = $('#nd-objekt', d).value;
       if (!oid) throw new Error('Bitte ein Objekt auswählen (oder mit „＋ Neu“ anlegen).');
       if (!plan.soll.some(Boolean) && a.vertrag !== 'Kein Wartungsvertrag') throw new Error('Wähle ein Wartungsintervall (ohne Wartungsvertrag: „keine Wartung“ möglich).');
       if (a.anr && liste('anlage', x => !x.zusammengefuehrt && x.anr && klein(x.anr) === klein(a.anr)).length) throw new Error('Diese Anlagennummer gibt es schon.');
       id = speichere('anlage', null, { ...a, zeit: a.zeit ? +String(a.zeit).replace(',', '.') : null, objekt: oid, kunde: $('#nd-kunde', d).value || '', soll: plan.soll, intervall: plan.intervall, start: plan.start, gruppen: [], netz: [], steuer: [], seiten: {}, angelegt: heute() }); }
+  }, d => {      // Vorgabe 19.12.2026 (22:20): die Bezeichnung ist mit dem Namen des Anlagentyps vorbelegt und folgt ihm, bis sie jemand selbst schreibt
+    let vorschlag = name ? '' : F.KAT.typen.BMA?.name || '';
+    d.addEventListener('change', e => { if (e.target.id !== 'nd-typ') return; const b = $('#nd-bez', d), neu = F.KAT.typen[e.target.value]?.name || ''; if (b) { b.value = VB.folgtArt(b.value, vorschlag, neu); vorschlag = neu; } });
   });
   return id;
 }
@@ -687,9 +694,11 @@ A.teErl = el => { TE.erledigt = el.checked; termineListe(haupt()); };
 
 // ---------------------------------------------------------------- Vorgänge: Aufträge und Einsätze aller Anlagen (seit 1.5.3 ein Reiter)
 const AU = { suche: '', filter: 'offen', tab: 'auftraege', stand: '', tech: '' };      // stand = Ablaufstand (Auftragskette Stufe 1), tech = Techniker des Auftrags
-const VGTAB = [['auftraege', 'Aufträge'], ['instandsetzung', 'Instandsetzung'], ['ibn', 'Inbetriebnahme'], ['abnahme', 'Abnahme / SV'], ['uebergabe', 'Übergabe / Unterweisung'], ['klaerung', 'Klärung']];
-const VG_ARTEN = { auftraege: null, instandsetzung: ['instandsetzung', 'stoerung'], errichtung: ['errichtung'], ibn: [], abnahme: ['abnahme', 'sv'], uebergabe: ['uebergabe', 'unterweisung'], klaerung: [] };
-const VG_KURZ = { instandsetzung: 'Instandsetzung', stoerung: 'Störungseinsatz', errichtung: 'Errichtung', abnahme: 'Abnahme', sv: 'SV-Begleitung', uebergabe: 'Übergabe', unterweisung: 'Unterweisung' };
+const VGTAB = [['auftraege', 'Aufträge'], ['instandsetzung', 'Instandsetzung'], ['ibn', 'Inbetriebnahme'], ['abnahme', 'Sachverständigenabnahme'], ['uebergabe', 'Übergabe / Unterweisung'], ['klaerung', 'Klärung']];
+// Teil F (19.12.2026): kein Reiter „Errichtung“ mehr; frühere SV-Begleitungen stehen bei der Sachverständigenabnahme, neu anlegbar ist nur diese (VG_NEU)
+const VG_ARTEN = { auftraege: null, instandsetzung: ['instandsetzung', 'stoerung'], ibn: [], abnahme: ['abnahme', 'sv'], uebergabe: ['uebergabe', 'unterweisung'], klaerung: [] };
+const VG_KURZ = { instandsetzung: 'Instandsetzung', stoerung: 'Störungseinsatz', abnahme: 'Sachverständigenabnahme', uebergabe: 'Übergabe', unterweisung: 'Unterweisung' };
+const VG_NEU = k => VG_ARTEN[k].filter(a => a !== 'sv');
 const IBN_STAND = p => p.status === 'abgeschlossen' ? '<span class="marke gruen">abgeschlossen</span>' : p.status === 'abgebrochen' ? '<span class="marke grau">abgebrochen</span>' : '<span class="marke gelb">läuft</span>';
 function vorgaengeAnsicht(el, unter, fall = '') {
   if (AU.tab !== unter) AU.suche = '';
@@ -699,7 +708,7 @@ function vorgaengeAnsicht(el, unter, fall = '') {
   const reiter = `<nav class="reiterleiste" id="vgtab" aria-label="Vorgänge">${VGTAB.filter(([k]) => k !== 'klaerung' || F.volleSicht()).map(([k, t]) => `<a href="#/vorgaenge/${k}" data-t="${k}" class="${AU.tab === k ? 'aktiv' : ''}"${AU.tab === k ? ' aria-current="page"' : ''}>${t}${k === 'klaerung' && nKl ? ` <span class="zaehler" id="vg-kl-zaehler" aria-label="${nKl} offen">${nKl}</span>` : ''}</a>`).join('')}</nav>`;
   const neu = !ed ? '' : AU.tab === 'auftraege' ? !F.darfTaetig('auftraege') ? '' : '<button class="b primaer" data-a="auftragNeuGlobal">＋ Auftrag</button><button class="b" data-a="laufzettelEinlesen" title="Auftrag aus einem Laufzettel (Word-Datei) anlegen">Laufzettel einlesen</button>'
     : AU.tab === 'ibn' ? '<button class="b primaer" data-a="vgIbn">Inbetriebnahme starten</button>'
-    : VG_ARTEN[AU.tab].map((k, i) => `<button class="b ${i ? '' : 'primaer'}" data-a="vgNeu" data-art="${k}">＋ ${VG_KURZ[k]}</button>`).join('');
+    : VG_NEU(AU.tab).map((k, i) => `<button class="b ${i ? '' : 'primaer'}" data-a="vgNeu" data-art="${k}">＋ ${VG_KURZ[k]}</button>`).join('');
   const kopf = `<div class="titelzeile"><h1>Vorgänge</h1>${neu ? `<div class="knopfreihe">${neu}</div>` : ''}</div>${reiter}`;
   if (AU.tab === 'klaerung') { if (!F.volleSicht()) { el.innerHTML = kopf + `<p class="hinweis" id="kl-nur-voll">${F.NUR_VOLLE_SICHT}</p>`; return; } klaerungAnsicht(el, kopf, fall); return; }
   if (AU.tab === 'ibn') {

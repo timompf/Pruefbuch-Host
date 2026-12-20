@@ -5,9 +5,11 @@ import { S, hol, liste, speichere, loesche } from './speicher.js';
 import * as F from './fach.js';
 import * as BU from './buchung.js';
 import { aufmassZeilen } from './aufmass.js';
+import * as VO from './vorort.js';
+import * as PE from './personen.js';
 
 let AUID = '';
-const VG_NAME = v => v.typ === 'pruefung' ? v.art : ({ instandsetzung: 'Instandsetzung', stoerung: 'Störungseinsatz', errichtung: 'Errichtung / Montage', abnahme: 'Abnahme (Sachverständiger)', uebergabe: 'Übergabe', unterweisung: 'Unterweisung', sv: 'Begleitung SV-Prüfung' }[v.art] || v.art);
+const VG_NAME = v => v.typ === 'pruefung' ? v.art : ({ instandsetzung: 'Instandsetzung', stoerung: 'Störungseinsatz', errichtung: 'Errichtung (alt)', abnahme: 'Begleitung Sachverständigenabnahme', uebergabe: 'Übergabe', unterweisung: 'Unterweisung', sv: 'Begleitung Sachverständigenabnahme' }[v.art] || v.art);
 const VG_HREF = v => v.typ === 'pruefung' ? `#/${F.ibnArt(v.art) ? 'ibn' : 'pruefung'}/${v.id}` : `#/einsatz/${v.id}`;
 const STAND = v => v.status === 'abgeschlossen' ? '<span class="marke gruen">abgeschlossen</span>' : v.status === 'abgebrochen' ? '<span class="marke grau">abgebrochen</span>' : '<span class="marke gelb">offen</span>';
 /** Abschnitte der Auftragsseite nach den Vorgängen (Stunden, Material …): (el, au) */
@@ -111,10 +113,12 @@ A.auFahrt = el => { speichere('auftrag', AUID, { fahrtErfassen: el.checked }); U
 A.auGezaehlt = el => { const au = hol(AUID), G = { ...(au.gezaehlt || {}) }, v = el.value.trim(); if (v) { const z = zahl(v); if (!(z >= 0)) { toast('Bitte eine Zahl eintragen.', 'fehler'); return; } G[el.dataset.pid] = String(v); } else delete G[el.dataset.pid]; speichere('auftrag', AUID, { gezaehlt: G }); UI.neuZeichnen(); };
 A.buNachweis = el => { const b = hol(el.dataset.id); if (!b) return; speichere('buchung', b.id, el.checked ? BU.nachweisSetzen({}, { ts: jetztIso(), quelle: 'hand' }) : { nachweis: 'offen', nachweisTs: '', nachweisQuelle: '' }); UI.neuZeichnen(); };
 A.buWeg = async el => { if (await frage('Buchung löschen', 'Diese Zeile löschen?', 'Löschen')) { loesche(el.dataset.id); UI.neuZeichnen(); } };
+/** Vorgabe 19.12.2026 (22:20): „Stunden buchen“ schlägt für heute die eigene Zeit vor Ort vor (halbe Stunden), solange dafür noch keine Stunden gebucht sind */
+const stundenHeute = au => { const z = VO.stundenVorschlaege(au, liste('buchung', x => x.auftrag === au.id && !x.weg), (a, b) => PE.schluessel(a) === PE.schluessel(b)).find(x => x.datum === heute() && PE.schluessel(x.techniker) === PE.schluessel(S.benutzer.name)); return z ? { std: komma(z.std, 2) } : {}; };
 A.buStunde = async () => {
   const au = hol(AUID), AN = F.auftragAnlagen(au), fa = fahrtAn(au), zone = BU.fahrzoneFuer(zoneQ(au));
   const ok = await dialog('Stunden buchen', `<p class="mut">Eine Zeile je Tag und Techniker. Die Fahrzone ist vorbelegt (Auftrag, sonst Objekt, sonst Kunde) und je Zeile änderbar.</p><div class="raster">${felder([['datum', 'Datum', 'datum', { pflicht: true }], ['techniker', 'Techniker', 'liste', { werte: F.techniker, pflicht: true }], ['std', 'Stunden', 'zahl', { pflicht: true, platz: 'z. B. 7,5' }], ['zone', 'Fahrzone', 'text', { max: 10 }],
-    ...(AN.length > 1 ? [['anlage', 'Anlage (optional)', 'wahl', { werte: AN.map(a => [a, anlName(a)]) }]] : []), ...(fa ? [['fahrzeit', 'Fahrzeit (h)', 'zahl'], ['km', 'Kilometer', 'zahl']] : []), ...phaseFeld()], { datum: heute(), techniker: S.benutzer.name, zone, vorgang: VORG !== 'auftrag' ? VORG : '' }, 'bs-')}</div>`, {
+    ...(AN.length > 1 ? [['anlage', 'Anlage (optional)', 'wahl', { werte: AN.map(a => [a, anlName(a)]) }]] : []), ...(fa ? [['fahrzeit', 'Fahrzeit (h)', 'zahl'], ['km', 'Kilometer', 'zahl']] : []), ...phaseFeld()], { datum: heute(), techniker: S.benutzer.name, zone, vorgang: VORG !== 'auftrag' ? VORG : '', ...stundenHeute(au) }, 'bs-')}</div>`, {
     beiOk: d => {
       pflicht(d); const x = lesen(d), z = BU.stundenZeile({ ...x, zone: x.zone && x.zone !== zone ? x.zone : '' });   // Zone nur speichern, wenn sie von Auftrag/Kunde abweicht
       if (buchungen(AUID).some(y => y.typ === 'stunde' && y.datum === z.datum && y.techniker === z.techniker)) throw new Error(`Für ${z.techniker} am ${de(z.datum)} gibt es schon eine Zeile. Bitte diese löschen und neu buchen.`);

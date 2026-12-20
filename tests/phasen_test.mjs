@@ -14,7 +14,8 @@ t(P.ABSCHNITT_NAMEN.ueberblick === 'Angaben', 'der verbliebene Überblick heißt
 t(j(A.abnahme) === E1 && j(A.sv) === j(A.abnahme), 'Abnahme, SV', A.abnahme);
 t(j(A.uebergabe) === 'checkliste bericht dokumente notizen bemerkungen maengel', 'Übergabe: Checkliste zuerst', A.uebergabe);
 t(j(A.unterweisung) === 'checkliste bericht dokumente notizen bemerkungen', 'Unterweisung: Checkliste zuerst, ohne Mängel', A.unterweisung);
-t(j(A.ibn) === 'ueberblick plaene anlage pruefung pruefpunkte schallmessung checkliste dokumentation notizen bemerkungen maengel bericht', 'Inbetriebnahme (mit Checkliste Abnahme & Aufschaltung)', A.ibn);
+t(j(A.ibn) === 'ueberblick anlage pruefpunkte pruefung schallmessung maengel checkliste bericht plaene dokumentation notizen bemerkungen', 'Inbetriebnahme: Reihenfolge nach Teil F (19.12.2026) – Angaben · Anlage · Prüfpunkte · Melder · Schallmessung · Mängel · Checkliste · Bericht, danach „Mehr“', A.ibn);
+t(P.ABSCHNITT_NAMEN.pruefung === 'Melder', 'Reiter „Prüfung“ heißt „Melder“', P.ABSCHNITT_NAMEN.pruefung);
 t(P.abschnittZiel('ibn', 'checkliste').ziel === 'phase' && P.abschnittZiel('ibn', 'checkliste').abschnitt === 'checkliste', 'IBN-Checkliste zeichnet der Auftrag');
 t(j(A.meldertausch) === 'ueberblick anlage pruefung dokumente notizen bemerkungen maengel bericht', 'Meldertausch', A.meldertausch);
 t(j(A.wartung) === 'schritte dokumente notizen bemerkungen maengel abschluss' && j(A.inspektion) === j(A.wartung), 'Wartung, Inspektion', A.wartung);
@@ -78,11 +79,14 @@ t(P.auftragRoute('au1', 'schritt-s1').schritt === 's1' && P.auftragRoute('au1', 
 for (const art of Object.keys(P.ABSCHNITTE)) { const T = P.teilen(art), alle = [...T.haupt, ...T.mehr];
   t(alle.length === P.ABSCHNITTE[art].length && P.ABSCHNITTE[art].every(k => alle.includes(k)) && new Set(alle).size === alle.length, 'teilen vollständig und disjunkt: ' + art, T);
   t(T.mehr.join() === P.ABSCHNITTE[art].filter(k => T.mehr.includes(k)).join(), 'Mehr in der Reihenfolge der Abschnitte: ' + art); }
-t(P.teilen('ibn').haupt.join() === 'ueberblick,pruefung,pruefpunkte,schallmessung,checkliste,bericht', 'IBN: Hauptabschnitte', P.teilen('ibn').haupt);
+t(P.teilen('ibn').haupt.join() === 'ueberblick,anlage,pruefpunkte,pruefung,schallmessung,maengel,checkliste,bericht' && P.teilen('ibn').mehr.join() === 'plaene,dokumentation,notizen,bemerkungen', 'IBN: Hauptabschnitte und „Mehr“ (Teil F)', P.teilen('ibn'));
 t(P.teilen('stoerung').haupt.join() === 'bericht,dokumente,notizen' && P.teilen('abnahme').haupt.join() === 'bericht,dokumente,notizen' && P.teilen('errichtung').haupt.join() === 'ueberblick,bericht,dokumente,notizen', 'Einsatz: Hauptabschnitte', P.teilen('stoerung').haupt);
 t(P.teilen('unterweisung').haupt.join() === 'checkliste,bericht,dokumente' && P.teilen('meldertausch').haupt.join() === 'ueberblick,anlage,pruefung,bericht' && P.teilen('wartung').haupt.join() === 'schritte,maengel,abschluss', 'weitere Phasenarten');
 t(P.teilen('gibtsnicht').haupt[0] === 'ueberblick', 'unbekannte Art wie Errichtung');
 // Lastenheft 16.12.2026 (1.0): Anlagenänderung als Phase – Überblick, Anlage und Abschluss sind Schritte des Vorgangs (ibn.js)
 { const z = P.abschnittZiel('aenderung', 'anlage'), z2 = P.abschnittZiel('aenderung', 'abschluss'), z3 = P.abschnittZiel('aenderung', 'ueberblick');
   t(z.ziel === 'vorgang' && z.schritt === 'anlage' && z2.ziel === 'vorgang' && z2.schritt === 'abschluss' && z3.schritt === 'kopf' && P.abschnittZiel('ibn', 'abschluss').aktiv === 'bericht', 'Anlagenänderung: Anlage/Abschluss/Überblick sind Vorgangsschritte; IBN bleibt bei „Bericht“', [z, z2, z3]); }
+// Teil F (19.12.2026): frühere SV-Begleitungen heißen wie die Sachverständigenabnahme – sie werden gemeinsam durchgezählt, damit jeder Schritt einen eigenen Namen hat
+{ const Z = P.phasenDesAuftrags('au', [{ id: 'e1', quelle: 'einsatz', auftrag: 'au', art: 'abnahme', datum: '2026-12-10' }, { id: 'e2', quelle: 'einsatz', auftrag: 'au', art: 'sv', datum: '2026-12-11' }, { id: 'e3', quelle: 'einsatz', auftrag: 'au', art: 'unterweisung', datum: '2026-12-12' }]);
+  t(Z.map(P.reiterName).join(' | ') === 'Begleitung Sachverständigenabnahme | Begleitung Sachverständigenabnahme 2 | Unterweisung', 'Abnahme und frühere SV-Begleitung werden gemeinsam gezählt', Z.map(P.reiterName)); }
 console.log(`Phasen: ${ok} bestanden, ${nok} fehlgeschlagen`); if (nok) process.exit(1);

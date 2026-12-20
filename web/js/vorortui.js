@@ -88,7 +88,7 @@ export async function vorgangPausieren(quelle, id) {
   if (!V.fehlenStunden(au, B, t, h, gleich)) return;
   const min = V.zeilen(au, [], h, gleich).filter(e => e.datum === h && gleich(e.techniker, t) && e.dauerMin != null).reduce((s, e) => s + e.dauerMin, 0);
   const vg = quelle !== 'auftrag' ? id : '', an = (vg && hol(vg)?.anlage) || F.auftragAnlagen(au)[0];
-  await dialog('Stunden für heute', `<p class="mut">Für heute (${esc(t)}) ist am Auftrag ${esc(au.nummer || '')} noch keine Stundenbuchung erfasst. Vorschlag: die Zeit vor Ort, gerundet auf 0,25 h.</p>
+  await dialog('Stunden für heute', `<p class="mut">Für heute (${esc(t)}) ist am Auftrag ${esc(au.nummer || '')} noch keine Stundenbuchung erfasst. Vorschlag: die Zeit vor Ort, gerundet auf halbe Stunden.</p>
     <div class="raster">${felder([['std', 'Stunden', 'zahl', { pflicht: true, platz: 'z. B. 7,5' }]], { std: komma(V.vorschlagStunden(min), 2) }, 'vs-')}</div>`, {
     okText: 'Speichern', abbrechen: 'Später', beiOk: d => {
       pflicht(d); const z2 = BU.stundenZeile({ datum: h, techniker: t, std: lesen(d).std });
@@ -112,7 +112,9 @@ export function zeitenTabelle(v, buchungen, art = 'auftrag', nurLesen = false, p
     const std = e.stunden != null ? komma(e.stunden, 2) : e.stundenSiehe ? '<span class="mut" title="Die Stunden dieses Tages stehen in der ersten Zeile des Tages">↑</span>' : buchungen && e.bis && !e.fehlerhaft ? '<span class="rot" title="Für diesen Tag und Techniker ist keine Stundenbuchung erfasst">⚠</span>' : '–';
     return `<tr data-vo="${esc(e.id)}"${e.fehlerhaft || e.endeFehlt ? ' class="warn fehlerhaft"' : ''}><td>${e.datum ? de(e.datum) : '–'}</td><td>${esc(e.von || '–')}</td><td>${e.bis ? esc(e.bis) : '–'}</td><td>${dauer}</td><td>${std}</td><td>${esc(e.techniker || '–')}</td>${phasen ? `<td>${esc(phasen[e.vorgang] || '')}</td>` : ''}<td>${ed ? `<button class="b mini" data-a="voBearb" data-art="${esc(art)}" data-id="${esc(v.id)}" data-e="${esc(e.id)}" title="Eintrag bearbeiten" aria-label="Eintrag bearbeiten">✎</button>` : ''}</td></tr>`;
   };
-  return `<div class="karte" id="vo-zeiten-karte"><h3>Zeiten vor Ort</h3><table class="liste eng vo-zeiten"><thead><tr><th>Datum</th><th>Beginn</th><th>Ende</th><th>Dauer</th><th>Stunden erfasst</th><th>Techniker</th>${phasen ? '<th>Phase</th>' : ''}<th></th></tr></thead><tbody>${Z.map(zeile).join('')}</tbody>
+  // Teil F (19.12.2026): aus Zeiten vor Ort Stunden erstellen – gezählt wird am ganzen Auftrag, auch wenn die Tabelle auf einen Schritt gefiltert ist
+  const fehlt = ed && art === 'auftrag' && buchungen && hol(v.id) ? V.stundenVorschlaege(hol(v.id), liste('buchung', b => b.auftrag === v.id && !b.weg), gleich).length : 0;
+  return `<div class="karte" id="vo-zeiten-karte"><div class="titelzeile"><h3>Zeiten vor Ort</h3>${fehlt ? `<button type="button" class="b klein" data-a="voStundenAus" data-id="${esc(v.id)}" title="Für Tage ohne Stundenbuchung Stunden aus der Zeit vor Ort vorschlagen">Stunden übernehmen (${fehlt})</button>` : ''}</div><table class="liste eng vo-zeiten"><thead><tr><th>Datum</th><th>Beginn</th><th>Ende</th><th>Dauer</th><th>Stunden erfasst</th><th>Techniker</th>${phasen ? '<th>Phase</th>' : ''}<th></th></tr></thead><tbody>${Z.map(zeile).join('')}</tbody>
     <tfoot><tr><td colspan="${phasen ? 8 : 7}"><b>Summe ${hm(sm.minuten)}</b> · erfasst ${buchungen ? komma(erfasst, 2) + ' h' : '–'}</td></tr></tfoot></table></div>`;
 }
 /** Tabelle für einen Vorgang oder Auftrag: Einträge und Stundenbuchungen am Ziel (Prüfung im Auftrag → die des Auftrags) */
@@ -123,6 +125,26 @@ export function zeitenFuer(quelle, id, nurLesen = false, { phasen = null, filter
   const r = filter ? Object.fromEntries(Object.entries(r0).filter(([k, e]) => !k.startsWith('vo_') || passt(e?.vorgang))) : r0;
   return zeitenTabelle(r, z.art === 'auftrag' ? liste('buchung', b => b.auftrag === z.id && b.typ === 'stunde' && !b.weg && passt(b.vorgang)) : null, z.art, nurLesen, phasen);
 }
+/** Teil F (19.12.2026): „Stunden übernehmen“ – je Tag und Techniker ohne Stundenbuchung eine Zeile; Vorschlag = Zeit vor Ort, auf halbe Stunden gerundet, änderbar */
+A.voStundenAus = async el => {
+  const id = el.dataset.id, au = hol(id); if (!au) return;
+  const VS = V.stundenVorschlaege(au, liste('buchung', b => b.auftrag === id && !b.weg), gleich), AN = F.auftragAnlagen(au);
+  if (!VS.length) { toast('Für alle Tage mit Zeit vor Ort sind schon Stunden erfasst.'); return; }
+  const n = await dialog('Stunden aus Zeiten vor Ort', `<p class="mut">Für diese Tage gibt es Zeit vor Ort, aber noch keine Stunden. Vorschlag: die Zeit vor Ort, gerundet auf halbe Stunden – je Zeile änderbar.</p>
+    <table class="liste eng" id="vs-liste"><thead><tr><th aria-label="übernehmen"></th><th>Datum</th><th>Techniker</th><th>vor Ort</th><th>Stunden</th></tr></thead><tbody>${VS.map((z, i) => `<tr data-zeile="${i}" data-datum="${esc(z.datum)}">
+      <td><input type="checkbox" data-an checked aria-label="${esc(de(z.datum))} übernehmen"></td><td>${de(z.datum)}</td><td>${esc(z.techniker)}</td><td>${hm(z.minuten)} h</td>
+      <td><input data-std inputmode="decimal" size="5" maxlength="6" value="${komma(z.std, 2)}" aria-label="Stunden am ${esc(de(z.datum))}"></td></tr>`).join('')}</tbody></table>`, {
+    okText: 'Stunden übernehmen', beiOk: d => {
+      const W = [...d.querySelectorAll('#vs-liste tr[data-zeile]')].filter(tr => tr.querySelector('[data-an]').checked).map(tr => ({ z: VS[+tr.dataset.zeile], std: tr.querySelector('[data-std]').value }));
+      if (!W.length) throw new Error('Bitte mindestens eine Zeile wählen.');
+      const Z = W.map(({ z, std }) => ({ z, zeile: BU.stundenZeile({ datum: z.datum, techniker: z.techniker, std }) }));      // prüft alle Zeilen, bevor eine gespeichert wird
+      for (const { z, zeile } of Z) { const an = (z.vorgang && hol(z.vorgang)?.anlage) || AN[0];
+        speichere('buchung', null, { ...zeile, auftrag: id, ...(an ? { anlage: an } : {}), ...(z.vorgang ? { vorgang: z.vorgang } : {}), nachweis: 'offen', von: techniker(), erfasst: jetztIso() }); }
+      return Z.length;
+    }
+  });
+  if (n) { toast(n === 1 ? 'Stunden für 1 Tag übernommen.' : `Stunden für ${n} Tage übernommen.`); UI.neuZeichnen(); }
+};
 A.voBearb = async el => {
   const { art, id, e } = el.dataset, r = hol(id), E = r && V.eintraege(r).find(x => x.id === e); if (!E) return;
   const knoepfe = '<button type="button" class="b" data-zu>Abbrechen</button><button class="b" value="loeschen" data-vo-loeschen>Eintrag löschen</button><button class="b primaer" value="ok">Speichern</button>';

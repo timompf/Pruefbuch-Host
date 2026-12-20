@@ -105,4 +105,17 @@ t(C.vorgabeFuer('unterweisung', 'bma', {}) === C.VORGABE.unterweisung.bma && C.v
   t(S3.flatMap(g => g.punkte).map(p => p.id).join() === 'w1', 'festgeschriebener Stand ohne verwaiste Felder ohne Text', S3);
   t(C.ausText(C.alsText(G), G).flatMap(g => g.punkte).find(p => p.id === 'w6')?.eingabe === 't', 'Bearbeiten als Text behält das Eingabefeld');
   t(C.fuerDokument(S1).find(g => g.gruppe === 'Aufschaltung').punkte.some(x => /HM 4711/.test(x)), 'Dokument zeigt den Eingabewert'); }
+// Teil F (19.12.2026): Checkliste „Abnahme & Aufschaltung“ – nichts vorbelegt (offen), Abwahl ohne Begründung; andere Listen wie bisher
+{
+  const alleP = L => L.flatMap(g => g.punkte);
+  const So = C.checklisteStand({}, U, { offen: true, tabAktiv: true });
+  t(alleP(So).length === alleP(C.checklisteStand({}, U)).length && alleP(So).every(p => p.an === false), 'offen: kein Punkt vorbelegt – auch Pflichtpunkte nicht', alleP(So).filter(p => p.an).length);
+  t(alleP(C.checklisteStand({}, U)).some(p => p.an), 'ohne „offen“ bleiben Pflichtpunkte vorangekreuzt (Unterweisung, Übergabe)');
+  const pid = alleP(So)[0].id, mit = C.checklisteStand(C.punktFeld(pid, { an: true }), U, { offen: true });
+  t(alleP(mit).filter(p => p.an).map(p => p.id).join() === pid, 'offen: nur der angehakte Punkt zählt');
+  const fo = C.festschreiben(C.punktFeld(pid, { an: true }), U, null, { offen: true });
+  t(fo.ckfest === true && Object.entries(fo).filter(([k, w]) => k.startsWith('ck_') && w && w.an).length === 1, 'Festschreiben (offen): nur der angehakte Punkt bleibt angehakt');
+  t(C.fuerDokument(C.checklisteStand({ ...fo }, [])).flatMap(g => g.punkte).length === 1, 'festgeschrieben: im Dokument steht genau der erledigte Punkt');
+  t(C.zaehlung(So).gesamt === alleP(So).length && C.zaehlung(So).erledigt === 0 && C.zaehlung(mit).erledigt === 1 && C.zaehlung(mit).offen === alleP(So).length - 1, 'zaehlung: erledigt, offen, gesamt');
+}
 console.log(`Checklisten: ${ok} bestanden, ${nok} fehlgeschlagen`); if (nok) process.exit(1);

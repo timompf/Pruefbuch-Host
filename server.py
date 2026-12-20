@@ -37,7 +37,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from logging.handlers import RotatingFileHandler
 from urllib.parse import parse_qs, quote, unquote, urlparse
 
-VERSION = "1.17.0"
+VERSION = "1.18.0"
 BASIS = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(BASIS, "lib"))
 import stamm as ST  # noqa: E402  Stammdaten-Regeln (1.8.0)
@@ -265,10 +265,11 @@ def benutzer_info(r):
 # ---------------------------------------------------------------- Rechte (Service Assistant ab v65): Einschränkungen je Benutzer, Tätigkeiten
 # seit 1.4: Einsätze einzeln (vorher eine Tätigkeit „einsaetze“), dazu Revision und Mail-Versand; je Hersteller und Fabrikat abweichend möglich
 TAETIGKEITEN = {"wartung": "Wartung", "inspektion": "Inspektion", "inbetriebnahme": "Inbetriebnahme",
-                "instandsetzung": "Instandsetzung und Störungseinsatz", "errichtung": "Errichtung / Montage", "abnahme": "Abnahme und Sachverständigenprüfung",
+                "instandsetzung": "Instandsetzung und Störungseinsatz", "abnahme": "Begleitung Sachverständigenabnahme",
                 "uebergabe": "Übergabe und Unterweisung", "revision": "Protokolle nachträglich bearbeiten (Revision)",
                 "maengel": "Mängel abstellen", "auftraege": "Aufträge anlegen und ändern", "mail": "Dokumente per E-Mail versenden"}
-EINSATZ_TAET = {"instandsetzung": "instandsetzung", "stoerung": "instandsetzung", "errichtung": "errichtung", "abnahme": "abnahme", "sv": "abnahme",
+# Teil F (19.12.2026): die Tätigkeit „Errichtung / Montage“ entfällt; frühere Errichtungen zählen zur Instandsetzung
+EINSATZ_TAET = {"instandsetzung": "instandsetzung", "stoerung": "instandsetzung", "errichtung": "instandsetzung", "abnahme": "abnahme", "sv": "abnahme",
                 "uebergabe": "uebergabe", "unterweisung": "uebergabe"}
 REV_GRUENDE = ["Nachprüfung", "Anpassung", "Korrektur eines Eingabefehlers", "Nachtrag fehlender Angaben", "Änderung auf Wunsch des Betreibers", "Sonstiges",
                "Zusammenführung zweier Abschlüsse"]   # letzter Grund: setzt nur der Server (P4.2)

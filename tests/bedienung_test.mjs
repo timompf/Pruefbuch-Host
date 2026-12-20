@@ -32,4 +32,7 @@ t(R.wechsel(e2.kennung).y === 250, 'vor: gemerkte Position');
 R.merke(40); t(R.wechsel(e1.kennung).y === 900 && R.wechsel(e2.kennung).y === 40, 'gemerkt wird für den gerade gezeigten Eintrag');
 t(R.wechsel('fremd-7').y === 0 && R.wechsel('fremd-7').neu === false, 'unbekannte Kennung (nach dem Neuladen): oben, Kennung bleibt');
 const R2 = B.rollMerker(); R2.merke(77); t(R2.wechsel('', 5).y === 0, 'merken ohne Eintrag stört nicht');
+// Vorgabe 19.12.2026: Ein Klick auf einen Block öffnet den Eintrag selbst (seine Seite), nicht den Bearbeiten-Dialog; ohne eigene Seite bleibt es der Dialog
+t(B.zeilenSeite('auftragBearb', 'au1') === '#/auftrag/au1' && B.zeilenSeite('kundeBearb', 'k1') === '#/kunde/k1' && B.zeilenSeite('objektBearb', 'o1') === '#/objekt/o1' && B.zeilenSeite('anlageBearb', 'a1') === '#/anlage/a1', 'Auftrag, Kunde, Objekt, Anlage haben eine eigene Seite');
+t(B.zeilenSeite('netzBearb', 'n1') === '' && B.zeilenSeite('kontaktBearb', 'x') === '' && B.zeilenSeite('auftragBearb', '') === '' && B.zeilenSeite('', 'a') === '' && B.zeilenSeite() === '', 'ohne eigene Seite oder ohne Kennung: kein Ziel (der Dialog bleibt)');
 console.log(`Bedienung: ${ok} bestanden, ${nok} fehlgeschlagen`); process.exit(nok ? 1 : 0);
