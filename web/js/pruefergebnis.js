@@ -1,5 +1,5 @@
 // BMA Servicebuch – Prüfergebnis als Combobox (Lastenheft 16.12.2026, 2.2 / C2). Rein, ohne Imports.
-// Vorschläge aus Einstellungen › Vorgaben „Prüfergebnisse“ (je Eintrag Text t und Kategorie k); freier Text hat die Kategorie „sonstiges“.
+// Vorschläge aus Einstellungen › Fristen & Prüfergebnisse „Prüfergebnisse der Melder“ (je Eintrag Text t und Kategorie k); freier Text hat die Kategorie „sonstiges“.
 
 export const KATEGORIEN = ['ok', 'mangel', 'nicht geprueft', 'entfaellt'];
 export const KATEGORIE_NAMEN = { ok: 'in Ordnung', mangel: 'Mangel', 'nicht geprueft': 'nicht geprüft', entfaellt: 'entfällt', sonstiges: 'sonstiges' };

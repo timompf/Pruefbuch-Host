@@ -210,14 +210,14 @@ try:
             warte_sp(pp, "S.hol('mw1') === null && !S.istLokal('mw1')")
             r = U.hostdb().execute("SELECT weg FROM daten WHERE id='mw1'").fetchone()
             L.pruefe(r and r[0] == 1, "Änderung ohne Verbindung belebt den gelöschten Mangel nicht", r)
-            pp.goto(U.host + "/#/einstellungen/abgleich"); pp.wait_for_selector('#ab-konflikte [data-a="kfWiederherstellen"][data-ds="mw1"]')
+            pp.goto(U.host + "/#/einstellungen/konflikte"); pp.wait_for_selector('#ab-konflikte [data-a="kfWiederherstellen"][data-ds="mw1"]')
             zeile = pp.locator('#ab-konflikte tr:has([data-ds="mw1"])')
             L.pruefe(zeile.count() == 1 and zeile.locator('[data-a="kfUebernehmen"]').count() == 0 and zeile.locator('[data-a="kfWiederherstellen"]').inner_text().strip() == "Eintrag wiederherstellen",
                      "Konfliktzeile: „Eintrag wiederherstellen“ statt „Verworfenen übernehmen“", zeile.count())
             ct, tp = anmelden("tom")
-            tp.goto(U.host + "/#/einstellungen/abgleich"); tp.wait_for_selector("#haupt h2")
-            warte(tp, "document.querySelector('#haupt h2')?.textContent.includes('Synchronisierung')")
-            L.pruefe(tp.locator('[data-a="kfWiederherstellen"]').count() == 0, "Techniker: kein Knopf „Eintrag wiederherstellen“")
+            tp.goto(U.host + "/#/einstellungen/konflikte"); tp.wait_for_selector("#haupt h2")
+            warte(tp, "document.querySelector('#haupt h2')?.textContent.includes('Mein Konto')")   # Techniker: der Reiter fehlt, die Adresse öffnet „Mein Konto“
+            L.pruefe(tp.locator('[data-a="kfWiederherstellen"]').count() == 0 and tp.locator('.seitenmenue a[href="#/einstellungen/konflikte"]').count() == 0, "Techniker: kein Reiter „Gleichzeitige Änderungen“, kein Knopf „Eintrag wiederherstellen“")
             ct.close()
             pp.click('#ab-konflikte [data-a="kfWiederherstellen"][data-ds="mw1"]'); ok(pp)
             warte_sp(pp, "S.hol('mw1')?.text === 'Melder gereinigt'")

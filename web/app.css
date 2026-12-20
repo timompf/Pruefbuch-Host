@@ -1165,3 +1165,5 @@ table.k-auftrag tbody tr[data-zeilenklick]{cursor:pointer}
 #ib-vorab ul{margin:4px 0 0;padding-left:1.1rem}#ib-vorab li{margin:3px 0}
 .ib-aus{cursor:help}
 #au-status{display:flex;flex-wrap:wrap;gap:6px;align-items:center}#au-status select{min-height:2.4rem;max-width:100%}
+/* Einstellungen in Gruppen (20.12.2026): lange Seitenleiste bleibt am Rechner ganz erreichbar (eigene Bildlaufleiste statt abgeschnitten) */
+@media (min-width:821px){.seitenmenue{max-height:calc(100vh - 76px);overflow-y:auto}}

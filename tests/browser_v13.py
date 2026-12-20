@@ -141,8 +141,9 @@ with sync_playwright() as p:
     pg.goto(URL + "/#/anlage/a1/maengel"); expect(pg.locator("td", has_text="Bauliche Änderung im Bereich Erdgeschoss")).to_be_visible()
 
     # --- Vorgaben und Registrierung
-    pg.goto(URL + "/#/einstellungen/vorgaben")
-    pg.locator("#vg-firma").fill("Servex Sicherheitstechnik"); pg.locator("#vg-akku").fill("5"); pg.locator("#vg-reg").check(); pg.click("text=Speichern"); time.sleep(1.5)
+    pg.goto(URL + "/#/einstellungen/firma"); pg.locator("#vg-firma").fill("Servex Sicherheitstechnik"); pg.click('[data-a="vgFirma"]')
+    pg.goto(URL + "/#/einstellungen/pruefung"); pg.locator("#vg-akku").fill("5"); pg.click('[data-a="vgSpeichern"]')
+    pg.goto(URL + "/#/einstellungen/benutzer"); pg.locator("#vg-reg").check(); time.sleep(1.5); pg.goto(URL + "/#/einstellungen")   # weg von der Seite, damit „Benutzer & Rechte“ unten neu geladen wird
     ctx2 = b.new_context(viewport={"width": 1200, "height": 900}); pg2 = seite(ctx2, "neu")
     pg2.goto(URL); pg2.click("text=Noch kein Zugang? Registrieren")
     d = pg2.locator("dialog[open]"); d.locator("#rg-name").fill("Nina Neu"); d.locator("#rg-login").fill("nina"); d.locator("#rg-passwort").fill("ninapasswort"); ok(pg2)
