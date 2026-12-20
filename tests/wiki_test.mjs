@@ -109,7 +109,7 @@ const ohneVerweis = BED.filter(a => a.id !== 'bedienung-anleitungen' && !/^bedie
 t(ohneVerweis.length === 0, 'Überblick verweist auf jede Anleitung', ohneVerweis);
 // Jeder Link „? Anleitung“ im Programm zeigt auf einen vorhandenen Artikel, und jede Anleitung ist im Programm verlinkt
 const JS = readdirSync(path.join(BASIS, 'web/js')).filter(f => f.endsWith('.js')).map(f => readFileSync(path.join(BASIS, 'web/js', f), 'utf8')).join('\n');
-const LINKS = [...JS.matchAll(/anleitungLink\('([a-z0-9-]+)'\)/g)].map(m => m[1]);
+const LINKS = [...JS.matchAll(/anleitung(?:Link|A)\('([a-z0-9-]+)'\)/g)].map(m => m[1]);
 t(LINKS.every(id => nach.has(id)), 'anleitungLink(…) zeigt auf vorhandene Artikel', LINKS.filter(id => !nach.has(id)));
 const nichtVerlinkt = ANL.filter(id => !LINKS.includes(id));
 t(nichtVerlinkt.length === 0, 'jede Anleitung ist im Programm verlinkt', nichtVerlinkt);

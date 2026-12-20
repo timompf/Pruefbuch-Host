@@ -14,7 +14,7 @@ import * as DST from './dokstand.js';
 import { dokStand } from './signatur.js';
 import { mithoerenPanel, mithoerenAktiv } from './mitlesen.js';
 import { ereignisImportDialog } from './importe.js';
-import { artikelZuPunkt, anleitungLink } from './wiki.js';
+import { artikelZuPunkt, anleitungLink, anleitungA } from './wiki.js';
 import { plausWartung, plausNetz, plausHtml, plausStand, sidVon } from './plaus.js';
 import * as MP from './melderpruefung.js';
 import { reihenfolgeKarte } from './reihenfolgeliste.js';
@@ -245,17 +245,17 @@ export function matrixMelder(p, a, frueher = null) {
   const E = melderErg(p), G = new Map((p.art === 'Inbetriebnahme' || p.art === 'Meldertausch' ? Object.values(ENT.entwurfMitBestand(p, a.gruppen).gruppen || {}) : F.gruppenVon(a)).map(g => [+g.mg, g]));
   return melderListe(p, a).map(m => { const g = G.get(+m.mg) || {}, e = E[m.key]; const gm = (Array.isArray(g.melder) ? g.melder : Object.values(g.melder || {})).find(x => +x.nr === +m.nr) || {}; return { ...m, artName: F.melderTypName(m.art), text: g.text || '', ring: g.ring || '', zustand: MP.zustand(e, frueher?.get(m.key)), bem: e?.bem || '', lage: m.lage || gm.lage || '', fe: frueher?.get(m.key)?.e || '' }; });
 }
-const MATRIX_HINWEIS = '<p class="mut klein" id="mx-hinweis">Ein Klick schaltet weiter: geprüft → Mangel → nicht möglich → offen. Rechtsklick (am Handy: lange drücken) öffnet das Menü mit allen Ergebnissen, Bemerkung, Plan und Notiz – auch an der Gruppe („⋯“).</p>';
+const MATRIX_HINWEIS = () => `<p class="mut klein" id="mx-hinweis">Ein Klick schaltet weiter: geprüft → Mangel → nicht möglich → offen. Rechtsklick (am Handy: lange drücken) öffnet das Menü mit allen Ergebnissen, Bemerkung, Plan und Notiz – auch an der Gruppe („⋯“). ${anleitungA('bedienung-melderpruefung')}</p>`;
 function melder(c, p, a) {
   const G = F.gruppenVon(a), E = melderErg(p), js = F.jahresStand(a.id, p.jahr, p.id), alle = F.melderVon(a), M = matrixMelder(p, a, js);
   const RV = reihenfolgeVon(p, a), RFK = new Map(RV.map(r => [`${r.mg}/${r.nr}`, r]));   // 16.12.2026 (2.1): Klicknummer und Reihenfolge je Melder
   const n = { ok: 0, mangel: 0, np: 0, pnm: 0 }; for (const m of alle) if (E[m.key]?.e) n[E[m.key].e]++;
   const nochJahr = alle.filter(m => !E[m.key]?.e && !js.has(m.key)).length;
-  c.innerHTML = `<div class="titelzeile"><h2>Melderprüfung</h2><div class="knopfreihe"><button class="b" data-a="prLogImport">Geprüfte Melder aus Ereignisspeicher</button></div></div>${anleitungLink('bedienung-melderpruefung')}
+  c.innerHTML = `<div class="titelzeile"><h2>Melderprüfung</h2><div class="knopfreihe"><button class="b" data-a="prLogImport">Geprüfte Melder aus Ereignisspeicher</button></div></div>
     <div class="kennzahlen"><span><b>${n.ok}</b> geprüft</span><span><b class="rot">${n.mangel}</b> Mangel</span><span><b>${n.np + n.pnm}</b> nicht prüfbar</span><span><b>${alle.length}</b> Melder</span>
     <span class="${nochJahr && pflichtMelder(p) ? 'rot' : ''}"><b>${nochJahr}</b> im Jahr ${p.jahr} noch ungeprüft${pflichtMelder(p) ? ' (in dieser Prüfung fällig)' : ''}</span></div>
     ${mithoerenPanel(p, a)}
-    ${G.length ? MATRIX_HINWEIS + MX.filterLeiste('p:' + p.id, M, { frueher: true }) : ''}
+    ${G.length ? MATRIX_HINWEIS() + MX.filterLeiste('p:' + p.id, M, { frueher: true }) : ''}
     <p class="legende"><span class="lg"><span class="mz ok">✓</span> geprüft</span> <span class="lg"><span class="mz mangel">✗</span> Mangel</span> <span class="lg"><span class="mz np">–</span> nicht möglich / nicht prüfpflichtig</span> <span class="lg"><span class="mz frueher">Q2</span> früher im Jahr geprüft</span> <span class="lg"><span class="mz">&nbsp;</span> offen</span> <span class="lg"><span class="mz mit-bem">&nbsp;</span> mit Bemerkung</span></p>
     <div class="melder-matrix" id="pr-matrix">${G.map(g => `<div class="mzeile" data-mg="${g.mg}"><div class="mkopf"><b>MG ${g.mg}</b><small>${esc(g.text || '')}</small><button class="b mini" data-a="prGruppeOk" data-mg="${g.mg}" title="Alle offenen Melder dieser Gruppe als geprüft">alle ✓</button><button class="b mini" data-gm="${g.mg}" title="Ganze Gruppe: Mangel, nicht möglich, zurücksetzen …" aria-label="Menü der Meldegruppe ${g.mg}">⋯</button></div>
       <div class="mzellen">${(g.melder || []).map(m => { const k = `${g.mg}/${m.nr}`, e = E[k], f = js.get(k), art = m.art || g.art, z = MP.zustand(e, f), r = RFK.get(k);

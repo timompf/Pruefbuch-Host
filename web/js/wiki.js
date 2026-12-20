@@ -16,7 +16,9 @@ export function artikelAlle() {
 export { anleitungFuer } from './anleitung.js';
 /** Link „? Anleitung“ für Import-Dialoge (eigene Zeile, verschiebt keine Schaltflächen). Ein normaler Klick öffnet den Artikel als Popup über dem Dialog
  *  (anleitungPopup) – kein neuer Tab, denn die WebView der Android-App kennt keine weiteren Fenster und der offene Dialog ginge verloren. href bleibt für Mittelklick. */
-export const anleitungLink = id => `<p class="anleitung-zeile"><a class="anleitung" href="#/wiki/${esc(id)}" data-anleitung="${esc(id)}">? Anleitung</a></p>`;
+export const anleitungLink = id => `<p class="anleitung-zeile">${anleitungA(id)}</p>`;
+/** derselbe Link ohne eigene Zeile, z. B. am Ende eines Hinweises – wo eine zusätzliche Zeile breite Ansichten (Melder-Matrix) nach unten schöbe */
+export const anleitungA = id => `<a class="anleitung" href="#/wiki/${esc(id)}" data-anleitung="${esc(id)}">? Anleitung</a>`;
 /** Wiki-Artikel als zweiter <dialog> über dem offenen Dialog (wie planpopup.js); Querverweise [[…]] wechseln im Popup, Schließen bzw. Escape führt zurück. */
 export async function anleitungPopup(id) {
   await wikiLaden();
