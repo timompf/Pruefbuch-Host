@@ -24,7 +24,6 @@ Heute hängt der Import am Reiter „Meldegruppen und Melder“. Steuergruppen u
 - Katalog `web/geraetetypen.json`: Baugruppen der Zentrale ergänzen (Hekatron Steckplatztabellen, Esser Mikromodule/Karten, Notifier Inspire-Module, ID2000) mit Artikel-Nr.; Quelle je Eintrag; Werte nur aus Katalog/Herstellerdatenblatt, sonst `unsicher: true`.
 
 ## Nicht-Ziele
-- *Eigene Festlegung (Claude):* Kein Import direkt in die Anlage (Daten an der Anlage bleiben gesperrt; Vorgabe 16.12.2026). An der Anlage zeigt „Anlagentechnik“ nur an; „Import“ dort startet eine Anlagenänderung.
 - Keine Änderung der Ereignisspeicher-Importe.
 - Kein automatisches Blockschaltbild aus Steckplätzen in diesem Paket (Vorschlag für später).
 - Tauschfristen für Baugruppen nur als gespeicherte Daten (Seriennr., Produktionsdatum), noch keine Fristenlogik.
@@ -35,8 +34,36 @@ Heute hängt der Import am Reiter „Meldegruppen und Melder“. Steuergruppen u
 - Kein Zwang: jede Karte einzeln übernehm- oder verwerfbar; Rest bleibt als offener Vorschlag erhalten.
 
 ## Entscheidungen des Auftraggebers
-- **Baugruppen der Zentrale stehen in der Geräteliste** (Entscheidung 20.12.2026), nicht in einem eigenen Reiter. Dafür bekommt die Geräteliste die optionalen Felder **Zentrale-Nr.**, **Steckplatz**, **Seriennummer**, **Produktionsdatum**, **SW-Version**, **Art.-Nr.**; Kategorie `zentrale` mit Unterart `Baugruppe` (CPU, Ring-/Stichleitung, Netzwerk, Bedienteil, Steuerbaugruppe, Netzgerät der Zentrale).
+- **Baugruppen der Zentrale stehen in der Geräteliste** (Entscheidung 20.12.2026), nicht in einem eigenen Reiter. Dafür bekommt die Geräteliste die optionalen Felder **Zentrale-Nr.**, **Steckplatz**, **Seriennummer**, **Produktionsdatum**, **SW-Version**, **Art.-Nr.**, **Hauptzentrale** (nur Zentralen); Kategorie `zentrale` mit Unterart `Baugruppe` (CPU, Ring-/Stichleitung, Netzwerk, Bedienteil, Steuerbaugruppe, Netzgerät der Zentrale).
 - *Eigene Festlegung (Claude), bitte prüfen:* Das Netzgerät der Zentrale steht als Baugruppe in der Geräteliste **und** als Netzteil unter „Netzteile und Akkus“ (dort mit Akkus; Netzteilrechnung braucht es dort). Verknüpft über die Seriennummer bzw. Id, damit es nicht doppelt gezählt wird.
+
+### Import an der Anlage (Timon, 20.12.2026)
+Der Import an einer Anlage erzwingt nicht immer eine Anlagenänderung – nur bei größeren Änderungen. Unter Anlagentechnik gibt es denselben Unterreiter „Import & Zentrale“.
+- *Abgrenzung (Claude, bitte prüfen):* **Direkt an der Anlage** übernehmbar ist alles, was den Prüfumfang nicht ändert: Angaben vorhandener Einträge ergänzen oder berichtigen (Seriennr., Art.-Nr., SW-Version, Produktionsdatum, Melderalter, Typ-Zuordnung, Texte) sowie Geräte, Baugruppen, Netzteile und Akkus neu anlegen. **Größere Änderungen** – Melder, Meldegruppen, Steuergruppen, Ringteilnehmer oder Zentralen kommen hinzu oder entfallen – übernimmt die Anlage nicht direkt; die Karte zeigt dann „Anlagenänderung starten und dort übernehmen“ und nimmt den Importvorschlag in den neuen Vorgang mit.
+- Jede direkte Übernahme steht im Verlauf der Anlage (wer, wann, welche Datei, was).
+
+### Abgleich bei späteren Importen (Timon, 20.12.2026)
+Jeder Import gleicht **alle** Bereiche mit dem Bestand (Anlage + Entwurf des Vorgangs) ab, nicht nur Melder. Nichts wird doppelt angelegt. Jede Zeile bekommt einen Status: **gleich** (nichts zu tun, ausgegraut) · **abweichend** (Gegenüberstellung Bestand ↔ Datei, Auswahl je Feld) · **neu** · **nicht mehr in der Datei** (nur Hinweis, nie automatisch löschen).
+Wiedererkennung je Bereich (in dieser Reihenfolge, erster Treffer zählt):
+| Bereich | Schlüssel |
+|---|---|
+| Melder | Meldegruppe/Nr. (wie heute), zusätzlich Seriennummer bei Tausch |
+| Ringteilnehmer | Zentrale-Nr. · Ring · Adresse (wie heute) |
+| Steuergruppen | Teilnehmerschlüssel `tnk` bzw. Nr. der Steuergruppe aus der Datei, sonst Text-Ähnlichkeit (wie heute) |
+| Zentralen | Zentrale-Nr.; sonst Seriennummer der CPU |
+| Baugruppen, Geräte | Seriennummer; sonst Zentrale-Nr. + Steckplatz; sonst Art.-Nr./Typ + Zentrale-Nr. + Bezeichnung |
+| Netzteile | Seriennummer; sonst Zentrale-Nr. + Typ; sonst Ort + Typ |
+| Akkus | gehören zum Netzteil, werden mit ihm abgeglichen |
+| Feuerwehrperipherie | Unterart (FBF, FAT …) + Zentrale-Nr.; sonst Typ |
+Was von Hand angelegt oder geändert wurde, überschreibt der Import nie (Feldvermerk `hand`); er bietet nur die Gegenüberstellung an. Ein erneuter Import derselben Datei ergibt nur „gleich“.
+
+### Mehrere Zentralen (Timon, 20.12.2026)
+Eine Anlage kann aus mehreren vernetzten Zentralen bestehen (Beispiele: Esser-Anlagenreport 2 Zentralen, Hekatron-XML 5 Teilzentralen, Notifier NF mit Repeater).
+- Jede Zentrale ist ein Eintrag der Geräteliste (Kategorie `zentrale`, Unterart `Zentrale`) mit **Zentrale-Nr.** (aus der Datei: Esser „Zentralennummer“, Hekatron `SCU`/Teilzentrale, Notifier `PanelID`), Typ, Bezeichnung/Standort, Seriennr. der CPU.
+- **Eine Zentrale ist die Hauptzentrale** (Schalter „Hauptzentrale“, genau eine je Anlage). Sie füllt Hersteller und Zentralentyp der Anlage (`hersteller`, `modell`) – das zeigen Übersicht, Objekt, Berichte und Startdialog wie bisher. Vorschlag beim Import: die Zentrale mit FBF/ÜE, sonst Nr. 1; änderbar.
+- Baugruppen, Netzteile, Ringe und Feuerwehrperipherie tragen die Zentrale-Nr.; die Geräteliste gruppiert danach („Zentrale 1 – IQ8Control-M · Hauptzentrale“, darunter ihre Baugruppen). Ringe sind schon heute je Zentrale getrennt (`tn_<Zentrale>_<Ring>`), das Blockschaltbild kennt mehrere Zentralen (`BMZ_<nr>`).
+- Anlagen ohne Zentrale-Nr. (Bestand, Handeingabe) gelten als eine Zentrale „1“.
+- *Auslegung (Claude):* „Hauptzentrale für das Objekt“ wird je Anlage festgelegt; hat ein Objekt mehrere Anlagen, zeigt die Objektseite je Anlage deren Hauptzentrale.
 
 ## Ansätze (betrachtet)
 | Ansatz | Vorteil | Nachteil |
