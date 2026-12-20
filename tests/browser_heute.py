@@ -35,6 +35,8 @@ try:
         kb = pt.locator('.heute-karte[data-auftrag="auH"] .heute-knopf').bounding_box()
         L.pruefe(kb["height"] >= 44 and pt.evaluate("document.documentElement.scrollWidth <= innerWidth"), "Knopf mindestens 44 px hoch; nichts läuft über", kb)
         pt.click('.heute-karte[data-auftrag="auH"] .heute-knopf'); warte(pt, "location.hash === '#/auftrag/auH/phase-eH1'"); L.gut("„Weiterarbeiten“ öffnet genau den laufenden Schritt")
+        # 20.12.2026: erst weiter, wenn die Auftragsseite gezeichnet ist – sie merkt „gesehen“; unter Last kam goto sonst davor (wackelte)
+        warte(pt, "JSON.parse(localStorage.getItem('servicebuch-gesehen') || '[]').includes('auH')")
         pt.goto(U.host + "/#/mein"); pt.wait_for_selector("#mein-heute .heute-karte")
         L.pruefe(pt.locator('.heute-karte[data-auftrag="auH"] .heute-neu').count() == 0 and pt.locator('.heute-karte[data-auftrag="auH2"] .heute-neu').count() == 1, "nach dem Öffnen ist „neu“ weg (nur bei diesem Auftrag)")
         pt.locator('.heute-karte[data-auftrag="auH2"] .heute-objekt').click(); warte(pt, "location.hash.startsWith('#/auftrag/auH2')"); L.gut("die ganze Karte ist tippbar")
