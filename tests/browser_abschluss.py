@@ -151,7 +151,7 @@ try:
         L.pruefe(pc.locator("#protokoll-neu").count() == 0 and not pc.locator('[data-a="prDruck"]').is_disabled(), "Benutzer nach dem Abgleich: Hinweis weg, Drucken/PDF frei")
         cc.close()
         # ---- Einstellungen › Konflikte (Projektleiterin): abweichender Melder; „Verworfenen übernehmen“ → Revision R03 mit eingemischtem Teilwert
-        pb.goto(U.host + "/#/einstellungen/abgleich"); pb.wait_for_selector("#ab-konflikte table")
+        pb.goto(U.host + "/#/einstellungen/konflikte"); pb.wait_for_selector("#ab-konflikte table")
         zeile = pb.locator("#ab-konflikte tr", has=pb.locator("td", has_text="Meldegruppe 1"))
         L.pruefe(zeile.count() >= 1, "Konflikte: Eintrag zum Melderfeld, Spalte „Feld“ lesbar (Meldegruppe 1)", pb.inner_text("#ab-konflikte"))
         zeile.first.locator('[data-a="kfUebernehmen"]').click()
@@ -179,7 +179,7 @@ try:
         L.pruefe(x["status"] == "abgeschlossen" and not x.get("rev") and x.get("rev_nr") == 2 and x["m_1"]["2"]["e"] == "mangel", "Bearbeitung verworfen: wieder R02 ohne den Teilwert", {k: x.get(k) for k in ("status", "rev", "rev_nr")})
         L.pruefe(konflikt_offen(), "Nach „Bearbeitung verwerfen“ ist der Konflikt weiter offen")
         # ---- noch einmal übernehmen und die Revision abschließen: erst dann ist der Konflikt erledigt
-        pb.goto(U.host + "/#/einstellungen/abgleich"); pb.wait_for_selector("#ab-konflikte table")
+        pb.goto(U.host + "/#/einstellungen/konflikte"); pb.wait_for_selector("#ab-konflikte table")
         pb.locator("#ab-konflikte tr", has=pb.locator("td", has_text="Meldegruppe 1")).first.locator('[data-a="kfUebernehmen"]').click()
         L.pruefe("Meldegruppe 1" in pb.inner_text("dialog[open]") and "m_1" not in pb.inner_text("dialog[open]"), "Dialog nennt „Meldegruppe 1“ statt m_1", pb.inner_text("dialog[open]")[:300])
         ok(pb)

@@ -1,4 +1,4 @@
-// BMA Servicebuch – Einstellungen: Konto, E-Mail, Benutzer und Rollen, Auswahllisten, Server, Datenübernahme, dieses Gerät
+// BMA Servicebuch – Einstellungen: Persönlich (Konto, Geräte, E-Mail), dieses Gerät (Abgleich, Darstellung), Team, Firma, Prüfung, Listen, Daten und Server
 import { A, UI, $, $$, esc, de, dialog, frage, felder, lesen, pflicht, toast, komma, herunterladen, dateiWahl, designAnwenden, btListe, btAuswahl, btGewaehlt, klein, mehrzahl, fristRest } from './kern.js';
 import { kabelListe } from './blockschaltbild.js';
 import { feldLesbar } from './abschluss.js';
@@ -8,20 +8,41 @@ import * as F from './fach.js';
 import * as PL from './plaene.js';
 import * as TB from './tab.js';
 import { anlagentypenAnsicht } from './katalogeditor.js';
-import { vorgabenAnsicht, importvorlagenAnsicht } from './vorgaben.js';
+import { fristenAnsicht, firmaVorgabenHtml, wortVorlagenHtml, wortVorlagenLaden, importvorlagenAnsicht } from './vorgaben.js';
 import { mailEinstellungen } from './mail.js';
 import { qrSvg } from './qr.js';
+import { anleitungLink } from './wiki.js';
 import * as PE from './personen.js';
 import { zugang, koppelnHtml, koppelnZeichnen, koppelnHinweise } from './koppeln.js';
 
-const TABS = [['', 'Konto & Geräte', 0], ['mail', 'E-Mail', 1], ['abgleich', 'Synchronisierung', 0], ['benutzer', 'Benutzer', 3], ['techniker', 'Techniker', 3], ['listen', 'Auswahllisten', 3], ['anlagentypen', 'Anlagentypen', 3], ['vorgaben', 'Vorgaben', 3], ['checklisten', 'Checklisten', 3], ['importvorlagen', 'Importvorlagen', 3], ['dokumente', 'Dokumente', 3], ['server', 'Server und Sicherung', 3], ['uebernahme', 'Datenübernahme', 3], ['darstellung', 'Darstellung', 0], ['info', 'Über', 0]];
+// Reiter in Gruppen (Neuordnung 20.12.2026): [Schlüssel (Adresse), Name, Mindestrolle, Gruppe]. Persönliches und dieses Gerät zuerst,
+// danach die Verwaltung (Team, Firma, Prüfung, Listen, Daten). Alte Adressen führen über ALT zur neuen Stelle.
+const TABS = [
+  ['', 'Mein Konto', 0, 'Persönlich'], ['geraet', 'Meine Geräte', 0, 'Persönlich'], ['mail', 'E-Mail-Versand', 1, 'Persönlich'],
+  ['abgleich', 'Abgleich', 0, 'Dieses Gerät'], ['darstellung', 'Darstellung', 0, 'Dieses Gerät'],
+  ['benutzer', 'Benutzer & Rechte', 3, 'Team'], ['techniker', 'Techniker', 3, 'Team'], ['geraete', 'Geräte & Kopplung', 3, 'Team'],
+  ['firma', 'Firma & Dokumente', 3, 'Firma'],
+  ['anlagentypen', 'Anlagentypen', 3, 'Prüfung & Wartung'], ['pruefung', 'Fristen & Prüfergebnisse', 3, 'Prüfung & Wartung'], ['checklisten', 'Checklisten & TAB', 3, 'Prüfung & Wartung'],
+  ['hersteller', 'Hersteller & Typen', 3, 'Listen & Kataloge'], ['listen', 'Auswahllisten', 3, 'Listen & Kataloge'], ['symbole', 'Plansymbole', 3, 'Listen & Kataloge'],
+  ['uebernahme', 'Datenübernahme', 3, 'Daten & Server'], ['importvorlagen', 'Import-Begriffe', 3, 'Daten & Server'], ['konflikte', 'Gleichzeitige Änderungen', 2, 'Daten & Server'], ['server', 'Server & Sicherung', 3, 'Daten & Server'],
+  ['info', 'Über das Programm', 0, 'Programm']];
+/** frühere Adressen → heutiger Reiter (Lesezeichen, Verweise in älteren Hinweisen) */
+const ALT = { vorgaben: 'pruefung', dokumente: 'firma' };
+/** Reiter, die auf einem gekoppelten Gerät (App, geraet.py) nichts zu tun haben: sie verwalten den Server */
+const NUR_SERVER = ['geraete', 'konflikte'];
+/** Sichtbare Reiter für die Rolle des Benutzers (rein, für Tests exportiert) */
+export const einstellungenReiter = (darf, aufGeraet) => TABS.filter(t => darf(t[2]) && !(aufGeraet && NUR_SERVER.includes(t[0])));
+/** Seitenmenü mit Gruppenüberschriften; leiste.js blendet die Überschriften in der waagerechten Leiste (Handy) aus */
+const menueHtml = (T, akt) => T.map(([k, n, , g], i) => `${g !== T[i - 1]?.[3] ? `<span class="menuegruppe">${esc(g)}</span>` : ''}<a href="#/einstellungen/${k}" class="${k === akt ? 'aktiv' : ''}">${esc(n)}</a>`).join('');
 
 export function einstellungenAnsicht(el, tab) {
-  const T = TABS.filter(t => F.darf(t[2]));
-  if (tab === 'geraet') tab = '';      // „Meine Geräte“ gehört seit 1.5.5 zu „Konto & Geräte“
+  const T = einstellungenReiter(F.darf, !!S.geraet);
+  tab = ALT[tab] || tab;
   const akt = T.find(t => t[0] === tab) ? tab : '';
-  el.innerHTML = `<h1>Einstellungen</h1><div class="seitenlayout"><nav class="seitenmenue">${T.map(([k, n]) => `<a href="#/einstellungen/${k}" class="${k === akt ? 'aktiv' : ''}">${n}</a>`).join('')}</nav><section class="inhalt" id="einh"></section></div>`;
-  ({ '': konto, mail: mailEinstellungen, benutzer, techniker: technikerAnsicht, listen, anlagentypen: anlagentypenAnsicht, vorgaben: vorgabenAnsicht, checklisten: checklistenAnsicht, importvorlagen: importvorlagenAnsicht, dokumente: dokumenteEinstellungen, server, uebernahme, darstellung, abgleich, info }[akt])($('#einh'));
+  el.innerHTML = `<h1>Einstellungen</h1><div class="seitenlayout"><nav class="seitenmenue" aria-label="Bereiche der Einstellungen">${menueHtml(T, akt)}</nav><section class="inhalt" id="einh"></section></div>`;
+  ({ '': konto, geraet, mail: mailEinstellungen, abgleich, darstellung, benutzer, techniker: technikerAnsicht, geraete: geraeteVerwaltung, firma: firmaAnsicht,
+    anlagentypen: anlagentypenAnsicht, pruefung: fristenAnsicht, checklisten: checklistenAnsicht, hersteller: c => listen(c, 'hersteller'), listen: c => listen(c, 'listen'), symbole: c => listen(c, 'symbole'),
+    uebernahme, importvorlagen: importvorlagenAnsicht, konflikte: konflikteAnsicht, server, info }[akt])($('#einh'));
 }
 
 // ---------- Checklisten (1.9.0, Spec B10): Vorgabelisten für Unterweisung und Übergabe je Anlagenart (Administrator)
@@ -29,14 +50,14 @@ let CK = { liste: 'unterweisung', art: 'bma' };
 const CK_ARTEN = { bma: 'Brandmeldeanlage', saa: 'Sprachalarmierung / ELA', ema: 'Einbruchmeldeanlage', rwa: 'RWA', sibe: 'Sicherheitsbeleuchtung', fsa: 'Feststellanlage', sonst: 'Sonstige' };
 async function checklistenAnsicht(c) {
   const CL = await import('./checklisten.js'), eigen = hol('checklisten') || {}, eigene = !!eigen?.[CK.liste]?.[CK.art]?.length;
-  c.innerHTML = `<h2>Checklisten</h2><p class="mut">Punkte, die in den Phasen Unterweisung, Übergabe und in der Inbetriebnahme (Abnahme & Aufschaltung) angehakt werden; nur angehakte Punkte erscheinen im Dokument. P = Norm-Pflicht (bei Unterweisung und Übergabe vorangekreuzt, abwählen nur mit Begründung; bei Abnahme & Aufschaltung ist nichts vorbelegt), P-TAB = Pflicht laut örtlicher TAB, E = Empfehlung.</p>
-    <div class="werkzeug"><select data-c="ckListe" id="ck-liste"><option value="unterweisung" ${CK.liste === 'unterweisung' ? 'selected' : ''}>Unterweisung</option><option value="uebergabe" ${CK.liste === 'uebergabe' ? 'selected' : ''}>Übergabe</option><option value="ibn" ${CK.liste === 'ibn' ? 'selected' : ''}>Abnahme & Aufschaltung (IBN)</option></select>
+  c.innerHTML = `<h2>Checklisten &amp; TAB</h2><p class="mut">Die Punkte, die in Unterweisung, Übergabe und bei „Abnahme &amp; Aufschaltung“ abgehakt werden. Im Dokument erscheinen nur abgehakte Punkte.</p>${anleitungLink('bedienung-checklisten')}
+    <div class="karte"><h3>Checkliste bearbeiten</h3><div class="werkzeug"><select data-c="ckListe" id="ck-liste"><option value="unterweisung" ${CK.liste === 'unterweisung' ? 'selected' : ''}>Unterweisung</option><option value="uebergabe" ${CK.liste === 'uebergabe' ? 'selected' : ''}>Übergabe</option><option value="ibn" ${CK.liste === 'ibn' ? 'selected' : ''}>Abnahme & Aufschaltung (IBN)</option></select>
       <select data-c="ckArt" id="ck-art">${Object.entries(CK_ARTEN).map(([k, n]) => `<option value="${k}" ${CK.art === k ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
       <span class="marke ${eigene ? 'blau' : 'grau'}">${eigene ? 'eigene Liste' : 'mitgelieferte Vorgabe (Recherche, bis zur eigenen Liste)'}</span></div>
     <textarea id="ck-text" rows="24" class="breit mono" spellcheck="false">${esc(CL.alsText(CL.vorgabeFuer(CK.liste, CK.art, eigen, ckKatalog())))}</textarea>
-    <p class="mut klein">„# Gruppe“ beginnt eine Gruppe; darunter je Zeile „P: Text“, „P-TAB: Text“ oder „E: Text“, optional mit Normbezug in eckigen Klammern. Geänderte Punkte wirken auf offene Phasen; abgeschlossene behalten ihren Stand.</p>
+    <p class="mut klein">„# Gruppe“, darunter je Zeile „P: …“ (Norm-Pflicht), „P-TAB: …“ (Pflicht laut TAB) oder „E: …“ (Empfehlung), Normbezug in [ ]. Wirkt auf offene Phasen.</p>
     <div class="knopfreihe"><button class="b primaer" data-a="ckSpeichern">Speichern</button>${eigene ? '<button class="b" data-a="ckVorgabe">Mitgelieferte Vorgabe wiederherstellen</button>' : ''}</div>
-    <p class="mut klein">Punkte der örtlichen TAB kommen aus der mitgelieferten TAB-Datei (Stand ${esc(F.TAB?.stand || '–')}) und werden in der Checkliste ergänzt; Änderungswünsche dazu an den Entwickler.</p>
+    <p class="mut klein">TAB-Datei: Stand ${esc(F.TAB?.stand || '–')}.</p></div>
     ${tabZuordnung()}`;
 }
 /** Katalog der IBN zur gewählten Anlagenart (für die mitgelieferte Liste „Abnahme & Aufschaltung“) */
@@ -45,7 +66,7 @@ const ckKatalog = () => F.KAT?.ibn?.[{ bma: 'BMA', saa: 'SAA', ema: 'EMA', rwa: 
 function tabZuordnung() {
   const E = Object.entries(hol('tabzuordnung') || {}).filter(([k, v]) => /^[op]_/.test(k) && v && typeof v === 'object').sort((x, y) => String(x[1].plz || x[1].ort).localeCompare(String(y[1].plz || y[1].ort), 'de'));
   const L = TB.profilListe(F.TAB), wahl = (w, attr) => `<select ${attr}>${L.map(x => `<option value="${esc(x.id)}" ${x.id === w ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>`;
-  return `<div class="karte" id="tab-zuordnung"><h3>TAB-Zuordnung der Orte</h3><p class="mut klein">Aus der Postleitzahl des Objekts (sonst aus dem Ort) wird die geltende TAB vorgeschlagen. Eigene Einträge – Postleitzahl oder Ort – gehen der mitgelieferten Zuordnung vor, z. B. wenn die Zuordnung nicht passt. Am Objekt und im Vorgang lässt sich die TAB zusätzlich fest wählen.</p>
+  return `<div class="karte" id="tab-zuordnung"><h3>TAB der Feuerwehr: Zuordnung der Orte</h3><p class="mut klein">Die TAB wird aus der Postleitzahl des Objekts vorgeschlagen. Eigene Einträge gehen der mitgelieferten Zuordnung vor.</p>
     ${E.length ? `<table class="liste eng"><thead><tr><th>PLZ / Ort</th><th>TAB</th><th></th></tr></thead><tbody>${E.map(([k, v]) => `<tr data-tz="${esc(k)}"><td>${esc(v.plz || v.ort)}</td><td>${wahl(v.tab, `data-c="tzTab" data-feld="${esc(k)}"`)}</td><td><button class="b mini" data-a="tzWeg" data-feld="${esc(k)}">entfernen</button></td></tr>`).join('')}</tbody></table>` : '<p class="leer">Noch keine eigenen Einträge.</p>'}
     <div class="knopfreihe"><input id="tz-ort" maxlength="80" placeholder="PLZ oder Ort, z. B. 30974">${wahl('', 'id="tz-tab"')}<button class="b" data-a="tzNeu">＋ Zuordnung</button></div>
     <details><summary>Mitgelieferte Zuordnung</summary>${(F.TAB?.profile || []).filter(p => (p.orte || []).length).map(p => `<p class="klein"><b>${esc(p.name)}</b>: ${esc((p.plz || []).join(', '))}${(p.plz || []).length ? '<br>' : ''}${esc(p.orte.join(', '))}</p>`).join('')}</details></div>`;
@@ -64,10 +85,14 @@ A.ckSpeichern = async () => {
 };
 A.ckVorgabe = async () => { const e = hol('checklisten') || {}, L = { ...(e[CK.liste] || {}) }; delete L[CK.art]; speichere('einstellung', 'checklisten', { [CK.liste]: L }); UI.neuZeichnen(); };
 
-// ---------- Dokumente (1.7.0): Firmenlogo für die Kopfleiste (nur Administrator, PNG/SVG, höchstens 512 KB)
-async function dokumenteEinstellungen(c) {
-  c.innerHTML = `<h2>Dokumente</h2><p class="mut">Das Firmenlogo steht links in der Kopfleiste aller Dokumente (drei Kacheln: Logo · Titel · Seite n / m).</p>
-    <div class="karte" id="logo-karte"><h3>Firmenlogo</h3><div id="logo-vorschau" class="mut">Lade …</div><p><input type="file" id="logo-datei" accept="image/png,image/svg+xml,.png,.svg"> <button class="b primaer" data-a="logoHoch">Hochladen</button></p><p class="mut klein">PNG oder SVG, höchstens 512 KB.</p></div>`;
+// ---------- Firma & Dokumente: Firmenname und Nachweise (Vorgaben), Firmenlogo (1.7.0, PNG/SVG, höchstens 512 KB), Word-Vorlagen (Administrator)
+async function firmaAnsicht(c) {
+  c.innerHTML = `<h2>Firma &amp; Dokumente</h2><p class="mut">Was auf Anlagenschildern, Protokollen und Dokumenten der Firma steht.</p>
+    ${firmaVorgabenHtml()}
+    <div class="karte" id="logo-karte"><h3>Firmenlogo</h3><p class="mut klein">Steht links in der Kopfleiste aller Dokumente (drei Kacheln: Logo · Titel · Seite n / m). PNG oder SVG, höchstens 512 KB.</p>
+      <div id="logo-vorschau" class="mut">Lade …</div><p><input type="file" id="logo-datei" accept="image/png,image/svg+xml,.png,.svg"> <button class="b primaer" data-a="logoHoch">Hochladen</button></p></div>
+    ${wortVorlagenHtml()}`;
+  wortVorlagenLaden();
   try { const L = (await SP.dateienListe(null, 'vorlage:logo')).liste || [], f = L[L.length - 1]; const v = c.querySelector('#logo-vorschau'); if (!v) return; if (f) { v.innerHTML = `<img alt="Firmenlogo" style="max-height:60px" id="logo-bild"> <small>${esc(f.name)}</small>`; c.querySelector('#logo-bild').src = await SP.dateiUrl(f.id); } else v.textContent = 'Noch kein Logo hinterlegt.'; }
   catch (e) { const v = c.querySelector('#logo-vorschau'); if (v) v.textContent = 'Logo nicht abrufbar (offline?).'; }
 }
@@ -81,40 +106,54 @@ A.logoHoch = async () => {
   catch (e) { toast(e.message, 'fehler'); }
 };
 
+/** Rollen kurz erklärt (Mein Konto, Benutzer & Rechte) */
+const ROLLEN_TEXT = 'Benutzer: lesen · Techniker: prüfen, Mängel, Einsätze, Anlagen pflegen · Projektleiter: zusätzlich löschen, stornieren, gleichzeitige Änderungen klären · Administrator: alles, auch Benutzer, Listen, Sicherung und Datenübernahme.';
 async function konto(c) {
-  const { T, gd } = await geraetTeile();
+  const { T } = await geraetTeile();
   if (!c.isConnected) return;   // inzwischen neu gezeichnet (Hintergrund-Abgleich): diese Fassung verwerfen
   c.innerHTML = `<h2>Mein Konto</h2><dl class="daten"><dt>Name</dt><dd>${esc(S.benutzer.name)}</dd><dt>Anmeldename</dt><dd>${esc(S.benutzer.login)}</dd><dt>Rolle</dt><dd>${esc(S.benutzer.rolle)}</dd></dl>
+    <p class="mut klein">${ROLLEN_TEXT}</p>
     <h3>Passwort ändern</h3><form id="pwf" class="raster karte">${felder([['alt', 'Bisheriges Passwort', 'text', { pflicht: true }], ['neu', 'Neues Passwort (mindestens 8 Zeichen)', 'text', { pflicht: true }], ['neu2', 'Neues Passwort wiederholen', 'text', { pflicht: true }]])}<p class="fehler"></p><button class="b primaer">Ändern</button></form>
-    <p class="mut klein">Rollen: Benutzer (lesen), Techniker (prüfen, Mängel, Einsätze, Anlagen pflegen), Projektleiter (zusätzlich löschen, stornieren, Konflikte), Administrator (Benutzer, Auswahllisten, Sicherung, Datenübernahme).</p>
-    ${T.abmelden}
-    <div id="kg-geraete"></div>`;
+    ${T.abmelden}`;
   c.querySelectorAll('#pwf input').forEach(i => { i.type = 'password'; });
   c.querySelector('#pwf').addEventListener('submit', async e => {
     e.preventDefault(); const x = lesen(e.target), f = e.target.querySelector('.fehler');
     try { pflicht(e.target); if (x.neu !== x.neu2) throw new Error('Die neuen Passwörter stimmen nicht überein.'); const r = await api('passwort', { methode: 'POST', daten: { alt: x.alt, neu: x.neu } }); await SP.sitzungSetzen(r, S.benutzer.login, x.neu); toast('Passwort geändert.'); UI.neuZeichnen(); }
     catch (err) { f.textContent = err.message; }
   });
-  await geraet(c.querySelector('#kg-geraete'), { T, gd });
 }
 
 async function benutzer(c) {
-  c.innerHTML = '<h2>Benutzer</h2><p class="mut">Lade …</p>';
-  let x; try { x = await api('benutzer'); } catch (e) { c.innerHTML = `<h2>Benutzer</h2><p class="hinweis">${esc(e.message)} – die Benutzerverwaltung braucht eine Verbindung zum Server.</p>`; return; }
-  c.innerHTML = `<div class="titelzeile"><h2>Benutzer</h2><div class="knopfreihe"><button class="b" data-a="bnZugang">Gerät koppeln …</button><button class="b primaer" data-a="bnNeu">＋ Benutzer</button></div></div>
-    <p class="mut">Jede Person bekommt ein Startpasswort und legt beim ersten Anmelden ein eigenes fest. Bitte mindestens zwei Administratoren anlegen.</p>
+  c.innerHTML = '<h2>Benutzer &amp; Rechte</h2><p class="mut">Lade …</p>';
+  let x; try { x = await api('benutzer'); } catch (e) { c.innerHTML = `<h2>Benutzer &amp; Rechte</h2><p class="hinweis">${esc(e.message)} – die Benutzerverwaltung braucht eine Verbindung zum Server.</p>`; return; }
+  const reg = !!F.vorgaben().registrierung;
+  c.innerHTML = `<div class="titelzeile"><h2>Benutzer &amp; Rechte</h2><div class="knopfreihe"><button class="b primaer" data-a="bnNeu">＋ Benutzer</button></div></div>
+    <p class="mut">Konten mit Rolle und Startpasswort; „Rechte“ schränkt ein, was jemand sieht. Bitte mindestens zwei Administratoren anlegen. Geräte koppeln: <a href="#/einstellungen/geraete">Geräte &amp; Kopplung</a>.</p>${anleitungLink('bedienung-benutzer')}
     ${x.liste.some(b => b.antrag) ? `<div class="karte hinweis"><h3>Offene Registrierungen</h3><table class="liste eng"><tbody>${x.liste.filter(b => b.antrag).map(b => `<tr><td><b>${esc(b.name)}</b> (${esc(b.login)})<br><small class="mut">${de(b.antrag.datum)}${b.antrag.bemerkung ? ' – ' + esc(b.antrag.bemerkung) : ''}</small></td>
       <td><select id="rg-${b.id}" aria-label="Rolle">${F.ROLLEN.map(r => `<option ${r === 'Techniker' ? 'selected' : ''}>${r}</option>`).join('')}</select></td><td><button class="b mini primaer" data-a="rgFrei" data-id="${b.id}">Freigeben</button> <button class="b mini gefahr" data-a="rgAb" data-id="${b.id}">Ablehnen</button></td></tr>`).join('')}</tbody></table></div>` : ''}
     <table class="liste k-benutzer"><thead><tr><th>Name</th><th>Kürzel</th><th>Anmeldename</th><th>Rolle</th><th>Einschränkungen</th><th>Stand</th><th></th></tr></thead><tbody>
     ${x.liste.filter(b => !b.antrag).map(b => `<tr class="${b.aktiv ? '' : 'erledigt'}"><td>${esc(b.name)}</td><td>${esc(b.kuerzel)}</td><td>${esc(b.login)}</td><td>${esc(b.rolle)}</td><td><small>${esc(rechteText(b))}</small></td><td>${b.aktiv ? (b.wechseln ? 'Startpasswort' : 'aktiv') : 'gesperrt'}</td>
     <td><button class="b mini" data-a="bnBearb" data-id="${b.id}" data-w='${esc(JSON.stringify(b))}'>Bearbeiten</button> ${b.rolle !== 'Administrator' ? `<button class="b mini" data-a="bnRechte" data-w='${esc(JSON.stringify(b))}'>Rechte</button>` : ''}</td></tr>`).join('')}</tbody></table>
-    <h3>Kopplungsanfragen</h3><p class="mut">Benutzer fordern einen Kopplungscode für die App an (im Browser unter Einstellungen › Konto & Geräte oder direkt in der App). Nach der Freigabe durch Administrator oder Projektleiter erhalten sie einmalig einen Einmal-Code.</p><div id="hubanfragen"><p class="mut">Lade …</p></div>
-    <h3>Gekoppelte Geräte</h3><p class="mut">Geräte mit der Android-App (oder geraet.py) arbeiten mit einer eigenen, verschlüsselten Kopie der Daten und sind an ein Konto gebunden: Nur dieses Konto kann sich dort anmelden. Die Zuordnung lässt sich hier ändern –
-    das Gerät übernimmt sie beim nächsten Abgleich. „Sperren“ (auch durch das Konto selbst) verschließt die Daten des Geräts beim nächsten Kontakt, bis es entsperrt ist; „Daten löschen“ leert es (Verlust, Ausscheiden).
-    Sperrfrist: so viele Tage ohne Kontakt zum Server bleibt ein Gerät nutzbar – danach bleiben seine Daten verschlüsselt, bis es den Server wieder erreicht. Vorgabe unter Einstellungen › Synchronisierung; je Gerät abweichend einstellbar.</p><div id="hubgeraete"><p class="mut">Lade …</p></div>
-    <h3>Angemeldete Geräte</h3><p class="mut">Browser und Geräte mit laufender Anmeldung. „Abmelden“ beendet die Anmeldung; „Daten löschen“ leert das Gerät beim nächsten Kontakt mit dem Server – z. B. bei Verlust oder Ausscheiden eines Mitarbeiters. Zusätzlich das Passwort des Benutzers ändern.</p><div id="bn-geraete"><p class="mut">Lade …</p></div>`;
-  hubGeraete(x.liste.filter(b => b.aktiv && !b.antrag)); hubAnfragen();
-  api('geraete').then(g => { const z = $('#bn-geraete'); if (z) z.innerHTML = geraeteTabelle(g.liste, true); }).catch(() => {});
+    <h3>Selbst registrieren</h3><p><label class="check"><input type="checkbox" id="vg-reg" data-c="bnRegistrierung" ${reg ? 'checked' : ''}> Neue Kolleginnen und Kollegen dürfen sich auf der Anmeldeseite selbst registrieren</label> <small class="mut">(der Zugang gilt erst nach Freigabe durch einen Administrator)</small></p>`;
+}
+A.bnRegistrierung = el => { speichere('einstellung', 'vorgaben', { registrierung: el.checked }); toast(el.checked ? 'Selbst registrieren ist erlaubt.' : 'Selbst registrieren ist abgeschaltet.'); };
+/** Geräte & Kopplung (Administrator): Einmal-Code, Anfragen, gekoppelte und angemeldete Geräte, Vorgaben für alle Geräte, Bluetooth */
+async function geraeteVerwaltung(c) {
+  const v = F.vorgaben();
+  c.innerHTML = `<div class="titelzeile"><h2>Geräte &amp; Kopplung</h2><div class="knopfreihe"><button class="b primaer" data-a="bnZugang">Gerät koppeln …</button></div></div>
+    <p class="mut">Geräte mit der Android-App arbeiten mit einer eigenen, verschlüsselten Kopie der Daten und sind an ein Konto gebunden. Im Browser ist kein Koppeln nötig.</p>${anleitungLink('bedienung-koppeln')}
+    <h3>Kopplungsanfragen</h3><div id="hubanfragen" data-nur-freigabe="1"><p class="mut">Lade …</p></div>
+    <h3>Gekoppelte Geräte</h3><p class="mut klein">Konto umstellen, sperren, Daten löschen; die Sperrfrist je Gerät überschreibt die Vorgabe unten.</p><div id="hubgeraete"><p class="mut">Lade …</p></div>
+    <h3>Angemeldete Browser und Geräte</h3><div id="bn-geraete"><p class="mut">Lade …</p></div>
+    <h3>Vorgaben für alle Geräte</h3><div class="karte"><div class="raster">
+      <label class="feld"><span>Daten auf den Geräten</span><select id="vg-umfang"><option value="alles" ${v.umfang !== 'zugewiesen' ? 'selected' : ''}>Alle freigegebenen Anlagen</option><option value="zugewiesen" ${v.umfang === 'zugewiesen' ? 'selected' : ''}>Zugewiesene Anlagen und Anlagen mit Termin in der Vorschau</option></select><small class="mut">gilt für Techniker und Benutzer, die auf ihrem Gerät nichts anderes gewählt haben</small></label>
+      <label class="feld"><span>Termin-Vorschau (Tage)</span><input id="vg-vorschau" type="number" min="1" max="60" step="1" inputmode="numeric" value="${esc(v.vorschauTage)}"><small class="mut">Anlagen mit Termin in diesem Zeitraum kommen zusätzlich auf das Gerät</small></label>
+      <label class="feld"><span>Sperrfrist (Tage, 0 = unbegrenzt)</span><input id="ab-frist" type="number" min="0" max="3650" step="1" inputmode="numeric" value="${esc(hol('vorgaben')?.sperrfristTage ?? 14)}"><small class="mut">Tage ohne Kontakt zum Server, bis die Daten verschlossen bleiben</small></label></div>
+      <p class="knopfreihe links"><button class="b primaer" data-a="abFrist">Vorgaben speichern</button></p></div>
+    <h3>Abgleich über Bluetooth</h3><p class="mut klein">Für Geräte ohne Netzwerk; PC vorher im Betriebssystem und in Android koppeln.</p><div id="hubbt"><p class="mut">Lade …</p></div>`;
+  let konten = []; try { konten = (await api('benutzer')).liste.filter(b => b.aktiv && !b.antrag); } catch (e) { /* ohne Verbindung: die Listen melden es selbst */ }
+  hubGeraete(konten); hubAnfragen(); hubBt();
+  api('geraete').then(g => { const z = $('#bn-geraete'); if (z) z.innerHTML = geraeteTabelle(g.liste, true); }).catch(e => { const z = $('#bn-geraete'); if (z) z.innerHTML = `<p class="mut">${esc(e.message)}</p>`; });
 }
 // ---------- Techniker (Liste 14.12.2026, Spec B): Namen aus den Daten, Personen und Konten verwalten und zusammenführen (Administrator)
 let PE_LISTE = [], PE_KONTEN = [];
@@ -128,7 +167,7 @@ async function technikerAnsicht(c) {
   try { PE_KONTEN = (await api('benutzer')).liste.filter(b => !b.antrag); /* auch gesperrte Konten: sonst ginge ihre Zuordnung verloren */ } catch (e) { PE_KONTEN = []; off = `<p class="hinweis">${esc(e.message)} – ohne Verbindung zum Server fehlen die Konten in dieser Liste.</p>`; }
   PE_LISTE = PE.personenListe(liste('person'), PE_KONTEN, PE.namenAusDaten(peDaten())).sort((a, b) => (a.vorschlag || PE.schluessel(a.name)).localeCompare(b.vorschlag || PE.schluessel(b.name), 'de') || a.name.localeCompare(b.name, 'de'));
   c.innerHTML = `<div class="titelzeile"><h2>Techniker</h2><div class="knopfreihe"><button class="b" data-a="peZusammen">Ausgewählte zusammenführen …</button><button class="b primaer" data-a="peNeu">＋ Techniker</button></div></div>
-    <p class="mut">Hier stehen alle Namen, die als Techniker in Anlagen, Terminen, Aufträgen, Prüfungen, Buchungen und Einsätzen vorkommen, sowie die Konten. Namen, die vermutlich dieselbe Person sind, tragen eine Marke. Zum Zusammenführen die Zeilen ankreuzen und „Ausgewählte zusammenführen“ wählen: Alle alten Schreibweisen werden in den Datensätzen durch den Namen der Zielperson ersetzt und bleiben als Schreibweisen der Person erhalten.</p>${off}
+    <p class="mut">Alle Namen, die als Techniker in den Daten vorkommen, und die Konten. Gleiche Person in mehreren Schreibweisen: Zeilen ankreuzen und „Ausgewählte zusammenführen“.</p>${anleitungLink('bedienung-benutzer')}${off}
     <table class="liste k-techniker"><thead><tr><th></th><th>Name</th><th>Kürzel</th><th>Konto</th><th>Status</th><th>Vorkommen</th><th></th></tr></thead><tbody>
     ${PE_LISTE.map((e, i) => `<tr data-i="${i}" class="${e.person && e.person.aktiv === false ? 'erledigt' : ''}"><td><input type="checkbox" data-pe="${i}" aria-label="${esc(e.name)} auswählen"></td>
       <td>${esc(e.name)}${e.vorschlag ? ' <span class="marke gelb" title="Gleicher Name in anderer Schreibweise">vermutlich dieselbe Person</span>' : ''}${e.konto && e.konto.aktiv !== false && !e.konto.antrag && PE.namenMehrdeutig(e.konto, liste('person'), PE_KONTEN) ? ' <span class="marke rot pe-mehrdeutig" title="Ein anderes Konto oder eine Person eines anderen Kontos hat denselben Namen – „nur zugewiesene Anlagen“ erkennt dieses Konto erst über eine zugeordnete Person">⚠ Name mehrdeutig – bitte eine Person zuordnen</span>' : ''}${e.person?.aliase?.length ? `<br><small class="mut">auch: ${esc(e.person.aliase.join(', '))}</small>` : ''}</td>
@@ -189,9 +228,9 @@ async function hubAnfragen() {
   const eigen = r.liste.find(a => a.eigen && ['offen', 'frei'].includes(a.status)), offen = r.darf ? r.liste.filter(a => a.status === 'offen') : [], zuletzt = r.liste.find(a => a.eigen && a.status === 'abgelehnt');
   z.innerHTML = `${r.darf ? (offen.length ? `<table class="liste eng" id="ka-offen"><thead><tr><th>Angefordert</th><th>Konto</th><th>Gerät</th><th>Bemerkung</th><th></th></tr></thead><tbody>${offen.map(a => `<tr><td>${de(a.zeit)}</td><td>${esc(a.benutzer_name || '?')}</td><td>${esc(a.geraet || '')}</td><td><small>${esc(a.bemerkung || '')}</small></td>
     <td class="aktionen"><button class="b mini primaer" data-a="kcTun" data-id="${esc(a.id)}" data-w="frei">Freigeben</button> <button class="b mini" data-a="kcTun" data-id="${esc(a.id)}" data-w="ablehnen">Ablehnen</button></td></tr>`).join('')}</tbody></table>` : '<p class="mut">Keine offenen Anfragen.</p>') : ''}
-    <p id="ka-eigen">${eigen ? (eigen.status === 'frei' ? `Deine Anfrage wurde von ${esc(eigen.von || '')} freigegeben. <button class="b primaer" data-a="kcAbholen" data-id="${esc(eigen.id)}">Code anzeigen (einmalig)</button>`
+    ${z.dataset.nurFreigabe ? '' : `<p id="ka-eigen">${eigen ? (eigen.status === 'frei' ? `Deine Anfrage wurde von ${esc(eigen.von || '')} freigegeben. <button class="b primaer" data-a="kcAbholen" data-id="${esc(eigen.id)}">Code anzeigen (einmalig)</button>`
     : `Deine Anfrage vom ${de(eigen.zeit)}${eigen.geraet ? ' für „' + esc(eigen.geraet) + '“' : ''} wartet auf die Freigabe durch Administrator oder Projektleiter. <button class="b mini" data-a="kcTun" data-id="${esc(eigen.id)}" data-w="zurueck">Zurückziehen</button>`)
-    : `${zuletzt ? `<span class="mut">Deine letzte Anfrage wurde abgelehnt (${esc(zuletzt.von || '')}). </span>` : ''}<button class="b" data-a="kcNeu">Kopplungscode für die App anfordern …</button>`}</p>`;
+    : `${zuletzt ? `<span class="mut">Deine letzte Anfrage wurde abgelehnt (${esc(zuletzt.von || '')}). </span>` : ''}<button class="b" data-a="kcNeu">Kopplungscode für die App anfordern …</button>`}</p>`}`;
 }
 A.kcNeu = async () => {
   const w = await dialog('Kopplungscode anfordern', `<p class="mut">Für die Android-App auf deinem Gerät. Administrator oder Projektleiter geben die Anfrage frei (als Administrator bekommst du den Code sofort); danach holst du hier einmalig den Einmal-Code ab (15 Minuten gültig) und gibst ihn in der App ein.</p>
@@ -220,7 +259,7 @@ async function hubBt() {
     : `<p class="mut">Auf diesem Rechner nicht möglich: ${esc(b.grund)}</p>`;
 }
 A.hubBtSetzen = async () => { try { await api('kopplung/bluetooth', { methode: 'POST', daten: { an: $('#bt-an').checked, kanal: parseInt($('#bt-kanal').value, 10) || 22 } }); } catch (e) { toast(e.message, 'fehler'); } hubBt(); };
-/** Eigene gekoppelte Geräte (Einstellungen › Konto & Geräte): sperren und entsperren darf jedes Konto selbst */
+/** Eigene gekoppelte Geräte (Einstellungen › Meine Geräte): sperren und entsperren darf jedes Konto selbst */
 async function meineHub() {
   const z = $('#meinehub'); if (!z) return;
   let r; try { r = await api('kopplung/geraete'); } catch (e) { z.innerHTML = `<p class="mut">${esc(e.message)}</p>`; return; }
@@ -228,7 +267,7 @@ async function meineHub() {
   z.innerHTML = L.length ? `<table class="liste eng"><thead><tr><th>Gerät</th><th>Gekoppelt seit</th><th>Letzter Abgleich</th><th>Stand</th><th></th></tr></thead><tbody>${L.map(g => `<tr><td>${esc(g.name || 'Gerät')}</td><td>${de(g.angelegt)}</td><td>${de(g.zuletzt)}</td>
     <td>${hubStand(g)}</td>
     <td class="aktionen">${g.loeschen ? '' : g.gesperrt ? '<small class="mut">Entsperren nur durch den Administrator</small>' : `<button class="b mini ${g.gesperrt_selbst ? '' : 'gefahr'}" data-a="hubSperren" data-id="${esc(g.id)}" data-an="${g.gesperrt_selbst ? '' : '1'}">${g.gesperrt_selbst ? 'Entsperren' : 'Sperren'}</button>`}</td></tr>`).join('')}</tbody></table>
-    <p class="mut klein">Gerät verloren oder verlegt? „Sperren“ verschließt seine Daten beim nächsten Kontakt mit dem Server; ohne Kontakt greift die Sperrfrist (${r.sperrfrist ? r.sperrfrist + ' Tage' : 'nicht begrenzt'}). Bitte zusätzlich das Passwort ändern und den Administrator verständigen.</p>` : '<p class="mut">Mit deinem Konto ist noch kein Gerät gekoppelt.</p>';
+    <p class="mut klein">Gerät verloren? „Sperren“ verschließt seine Daten beim nächsten Kontakt; ohne Kontakt nach der Sperrfrist (${r.sperrfrist ? r.sperrfrist + ' Tage' : 'nicht begrenzt'}). Zusätzlich Passwort ändern und den Administrator verständigen.</p>` : '<p class="mut">Mit deinem Konto ist noch kein Gerät gekoppelt.</p>';
 }
 async function hubGeraete(konten) {
   const z = $('#hubgeraete'); if (!z) return;
@@ -320,8 +359,7 @@ A.bnZugang = async () => {
 A.bnRechte = async el => {
   const b = JSON.parse(el.dataset.w), r = b.rechte || {}, K = liste('kunde', F.kundeAktiv).sort((x, y) => x.name.localeCompare(y.name, 'de')), An = F.anlagen(), H = [...new Set(F.anlagen().map(a => a.hersteller).filter(Boolean))].sort();
   const mehr = (id, werte, gew) => `<select multiple size="6" id="${id}" class="voll">${werte.map(([v, t]) => `<option value="${esc(v)}" ${(gew || []).includes(v) ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
-  const ok = await dialog(`Rechte: ${b.name}`, `<p class="mut">Wie im Service Assistant: Leere Auswahl = keine Einschränkung. Eine Anlage ist sichtbar, wenn ihr Kunde oder sie selbst freigegeben ist (oder beides leer) und Anlagentyp bzw. Hersteller passen.
-    Nicht freigegebene Daten kommen gar nicht erst auf das Gerät. Mehrfachauswahl mit Strg bzw. Umschalt.</p>
+  const ok = await dialog(`Rechte: ${b.name}`, `<p class="mut">Leere Auswahl = keine Einschränkung. Mehrfachauswahl mit Strg bzw. Umschalt. Nicht freigegebene Daten kommen nicht auf das Gerät.</p>${anleitungLink('bedienung-benutzer')}
     <label class="check"><input type="checkbox" id="rc-zug" ${r.zugewiesen ? 'checked' : ''}> Nur Anlagen, bei denen ${esc(b.name)} zuständiger Techniker ist (dazu Anlagen mit eigenem Termin in den nächsten Tagen)</label>
     <div class="raster"><label class="feld"><span>Kunden</span>${mehr('rc-k', K.map(k => [k.id, `${k.name} (${k.nr || ''})`]), r.kunden)}</label><label class="feld"><span>Einzelne Anlagen</span>${mehr('rc-a', An.map(a => [a.id, F.anlageTitel(a)]), r.anlagen)}</label>
     <label class="feld"><span>Anlagentypen</span>${mehr('rc-t', Object.entries(F.KAT.typen).map(([k, t]) => [k, t.name]), r.typen)}</label><label class="feld"><span>Hersteller</span>${mehr('rc-h', H.map(h => [h, h]), r.hersteller)}</label></div>
@@ -352,8 +390,13 @@ A.bnBearb = el => bnDialog(JSON.parse(el.dataset.w));
 
 // ---------- Auswahllisten in der Form des Service Assistant (Administrator › Anlagen, Akkus): links die Hersteller bzw. Listen, rechts die
 // Typen bzw. Einträge, darunter Neu / Umbenennen / Entfernen; geändert wird eine Arbeitskopie, übernommen mit „Liste speichern“.
-const LISTEN_NAMEN = { art: 'Wartungsarten', punkt: 'Prüfergebnisse', zustand: 'Anlagenzustände', din: 'Geforderte Überbrückungszeiten BMA (h)', faktor: 'Bemessungsfaktor (erster Eintrag = Vorbelegung)',
-  emaDin: 'Überbrückungszeiten EMA (h)', frist: 'Austauschfristen Melder (Jahre)', kabel: 'Kabeltypen (Blockschaltbild)', auftragstatus: 'Auftragsstatus (letzter Eintrag = erledigt)', vertrag: 'Vertragsarten', zone: 'Fahrzonen', emaAlarm: 'EMA Alarmtypen', emaMelder: 'EMA Meldertypen', kundenrolle: 'Kundenrollen (Vorschläge; Rolle ist frei eingebbar)', terminzweck: 'Terminzwecke' };
+const LISTEN_NAMEN = { art: 'Wartungsarten', punkt: 'Prüfergebnisse (Prüfpunkte, Steuergruppen, Geräte)', zustand: 'Anlagenzustände', frist: 'Austauschfristen Melder (Jahre)',
+  din: 'Überbrückungszeiten BMA (h)', emaDin: 'Überbrückungszeiten EMA (h)', faktor: 'Bemessungsfaktor (erster Eintrag = Vorbelegung)',
+  auftragstatus: 'Auftragsstatus (letzter Eintrag = erledigt)', vertrag: 'Vertragsarten', terminzweck: 'Terminzwecke', zone: 'Fahrzonen',
+  kundenrolle: 'Kundenrollen (Vorschläge; Rolle ist frei eingebbar)', emaAlarm: 'EMA Alarmtypen', emaMelder: 'EMA Meldertypen', kabel: 'Kabeltypen (Blockschaltbild)' };
+/** Themen der Auswahllisten (Seite „Auswahllisten“, Neuordnung 20.12.2026) */
+const LISTEN_GRUPPEN = [['Prüfung und Wartung', ['art', 'punkt', 'zustand', 'frist']], ['Energieversorgung', ['din', 'emaDin', 'faktor']], ['Aufträge und Termine', ['auftragstatus', 'vertrag', 'terminzweck', 'zone']],
+  ['Kunden', ['kundenrolle']], ['Einbruchmeldeanlagen', ['emaAlarm', 'emaMelder']], ['Blockschaltbild', ['kabel']]];
 const HGRUPPEN = { hersteller: 'Brandmeldeanlagen', emaHersteller: 'Einbruchmeldeanlagen', ueHersteller: 'Übertragungseinrichtungen' };
 let LE = null;
 addEventListener('hashchange', () => { LE = null; });
@@ -363,37 +406,40 @@ function leStart() {
     gruppe: 'hersteller', hs: 0, as: 0, ls: 'art', m: {}, sy: PL.symbolOrdnung(F.MELDERTYPEN, hol('listen')?.symbole || null), sg: 0, ss: 0 };
 }
 const leBenutzt = n => LE.gruppe === 'hersteller' ? F.anlagen(a => klein(a.hersteller) === klein(n) && a.typ !== 'EMA').length : LE.gruppe === 'emaHersteller' ? F.anlagen(a => klein(a.hersteller) === klein(n) && a.typ === 'EMA').length : 0;
-function listen(c) {
+function listen(c, teil = LE?.teil || 'listen') {
   if (!LE) leStart();
+  LE.teil = teil;
   const H = LE.h[LE.gruppe]; LE.hs = Math.max(0, Math.min(LE.hs, H.length - 1)); const x = H[LE.hs];
   LE.as = Math.max(0, Math.min(LE.as, LE.ak.length - 1)); const y = LE.ak[LE.as], E = LE.l[LE.ls];
   LE.sg = Math.max(0, Math.min(LE.sg, LE.sy.length - 1)); const SG = LE.sy[LE.sg], SW = SG ? SG.werte : []; LE.ss = Math.max(0, Math.min(LE.ss, SW.length - 1)); const sym = SW[LE.ss];
   const knopf = (akt, w, text, an = true) => `<button type="button" class="b mini" data-a="${akt}" data-w="${w}" ${an ? '' : 'disabled'}>${text}</button>`;
   const fuss = k => `<p class="knopfreihe links"><button class="b primaer" data-a="leSpeichern" data-k="${k}">Liste speichern</button> <span class="mut" id="le-m-${k}">${esc(LE.m[k] || '')}</span></p>`;
-  c.innerHTML = `<h2>Auswahllisten</h2>
-    <div class="karte" id="le-h"><h3>Anlagen: Hersteller und Typen</h3><p class="mut klein">Auswahl „Hersteller“ und „Typ“ bei den Anlagen. (n) = Anzahl Anlagen. Vorhandene Anlagen bleiben unverändert.
+  const K = {
+    h: `<div class="karte" id="le-h"><h3>Anlagen: Hersteller und Typen</h3><p class="mut klein">Auswahl „Hersteller“ und „Typ“ bei den Anlagen. (n) = Anzahl Anlagen. Vorhandene Anlagen bleiben unverändert.
       <select data-c="leGruppe" aria-label="Art der Anlagen">${Object.entries(HGRUPPEN).map(([k, n]) => `<option value="${k}" ${k === LE.gruppe ? 'selected' : ''}>${n}</option>`).join('')}</select></p>
       <div class="hed"><div><label for="le-hh">Hersteller</label><select id="le-hh" size="8" data-c="leWahl" data-w="hs">${H.map((h, i) => `<option value="${i}" ${i === LE.hs ? 'selected' : ''}>${esc(h.n)}${leBenutzt(h.n) ? ` (${leBenutzt(h.n)})` : ''}</option>`).join('')}</select>
         <p class="knopfreihe links">${knopf('leH', 'neu', 'Neu')}${knopf('leH', 'um', 'Umbenennen', !!x)}${knopf('leH', 'weg', 'Entfernen', !!x)}</p></div>
       <div><label for="le-ht">Typen${x ? ' von ' + esc(x.n) : ''}</label><select id="le-ht" size="8">${(x ? x.t : []).map((t, i) => `<option value="${i}">${esc(t)}</option>`).join('')}</select>
-        <p class="knopfreihe links">${knopf('leH', 'tneu', 'Neu', !!x)}${knopf('leH', 'tum', 'Umbenennen', !!(x && x.t.length))}${knopf('leH', 'tweg', 'Entfernen', !!(x && x.t.length))}</p></div></div>${fuss('h')}</div>
-    <div class="karte" id="le-a"><h3>Akkus: Hersteller und Typen</h3><p class="mut klein">Auswahl bei den Akkus eines Netzteils. Kapazität je Akku in Ah – der gewählte Typ trägt sie beim Netzteil ein.</p>
+        <p class="knopfreihe links">${knopf('leH', 'tneu', 'Neu', !!x)}${knopf('leH', 'tum', 'Umbenennen', !!(x && x.t.length))}${knopf('leH', 'tweg', 'Entfernen', !!(x && x.t.length))}</p></div></div>${fuss('h')}</div>`,
+    a: `<div class="karte" id="le-a"><h3>Akkus: Hersteller und Typen</h3><p class="mut klein">Auswahl bei den Akkus eines Netzteils. Kapazität je Akku in Ah – der gewählte Typ trägt sie beim Netzteil ein.</p>
       <div class="hed"><div><label for="le-ah">Hersteller</label><select id="le-ah" size="7" data-c="leWahl" data-w="as">${LE.ak.map((h, i) => `<option value="${i}" ${i === LE.as ? 'selected' : ''}>${esc(h.n)}</option>`).join('')}</select>
         <p class="knopfreihe links">${knopf('leA', 'neu', 'Neu')}${knopf('leA', 'um', 'Umbenennen', !!y)}${knopf('leA', 'weg', 'Entfernen', !!y)}</p></div>
       <div><label for="le-at">Typen${y ? ' von ' + esc(y.n) : ''}</label><select id="le-at" size="7">${(y ? y.t : []).map((t, i) => `<option value="${i}">${esc(t.t)}${t.kap ? ' – ' + esc(String(t.kap).replace('.', ',')) + ' Ah' : ''}</option>`).join('')}</select>
-        <p class="knopfreihe links">${knopf('leA', 'tneu', 'Neu', !!y)}${knopf('leA', 'tum', 'Ändern', !!(y && y.t.length))}${knopf('leA', 'tweg', 'Entfernen', !!(y && y.t.length))}</p></div></div>${fuss('a')}</div>
-    <div class="karte" id="le-l"><h3>Weitere Auswahllisten</h3><p class="mut klein">Die Ergebnisse „Defekt“, „Eingeschränkt funktionsfähig“ und „Austausch erforderlich“ legen Mängel an und sollten erhalten bleiben. Die Reihenfolge gilt in den Auswahlfeldern.</p>
-      <div class="hed"><div><label for="le-ll">Liste</label><select id="le-ll" size="8" data-c="leWahl" data-w="ls">${Object.entries(LISTEN_NAMEN).map(([k, n]) => `<option value="${k}" ${k === LE.ls ? 'selected' : ''}>${esc(n)} (${LE.l[k].length})</option>`).join('')}</select></div>
+        <p class="knopfreihe links">${knopf('leA', 'tneu', 'Neu', !!y)}${knopf('leA', 'tum', 'Ändern', !!(y && y.t.length))}${knopf('leA', 'tweg', 'Entfernen', !!(y && y.t.length))}</p></div></div>${fuss('a')}</div>`,
+    l: `<div class="karte" id="le-l"><h3>Listen nach Thema</h3><p class="mut klein">Links die Liste wählen, rechts ihre Einträge bearbeiten. Die Reihenfolge gilt in den Auswahlfeldern. Die Prüfergebnisse „Defekt“, „Eingeschränkt funktionsfähig“ und „Austausch erforderlich“ legen Mängel an und sollten erhalten bleiben.</p>
+      <div class="hed"><div><label for="le-ll">Liste</label><select id="le-ll" size="12" data-c="leWahl" data-w="ls">${LISTEN_GRUPPEN.map(([g, K]) => `<optgroup label="${esc(g)}">${K.map(k => `<option value="${k}" ${k === LE.ls ? 'selected' : ''}>${esc(LISTEN_NAMEN[k])} (${LE.l[k].length})</option>`).join('')}</optgroup>`).join('')}</select></div>
       <div><label for="le-le">Einträge</label><select id="le-le" size="8">${E.map((t, i) => `<option value="${i}">${esc(t)}</option>`).join('')}</select>
-        <p class="knopfreihe links">${knopf('leL', 'neu', 'Neu')}${knopf('leL', 'um', 'Umbenennen', !!E.length)}${knopf('leL', 'weg', 'Entfernen', !!E.length)}${knopf('leL', 'auf', '▲', E.length > 1)}${knopf('leL', 'ab', '▼', E.length > 1)}</p></div></div>${fuss('l')}</div>
-    ${leGtKarte()}
-    <div class="karte" id="le-s"><h3>Symbole (Pläne und Blockschaltbild)</h3><p class="mut klein">Gruppen und Reihenfolge der Symbole in den Auswahllisten und im Fenster „Symbol wählen“. Ausgeblendete Symbole werden nicht mehr angeboten; wo sie schon verwendet sind, bleiben sie stehen. In der Vorgabe sind BHE-Symbole ausgeblendet, die dasselbe Zeichen wie ein Meldertyp tragen (z. B. RMO = ORM).</p>
+        <p class="knopfreihe links">${knopf('leL', 'neu', 'Neu')}${knopf('leL', 'um', 'Umbenennen', !!E.length)}${knopf('leL', 'weg', 'Entfernen', !!E.length)}${knopf('leL', 'auf', '▲', E.length > 1)}${knopf('leL', 'ab', '▼', E.length > 1)}</p></div></div>${fuss('l')}</div>`,
+    s: `<div class="karte" id="le-s"><h3>Symbole in Plänen und Blockschaltbild</h3><p class="mut klein">Gruppen und Reihenfolge der Symbole in den Auswahllisten und im Fenster „Symbol wählen“. Ausgeblendete Symbole werden nicht mehr angeboten; wo sie schon verwendet sind, bleiben sie stehen. In der Vorgabe sind BHE-Symbole ausgeblendet, die dasselbe Zeichen wie ein Meldertyp tragen (z. B. RMO = ORM).</p>
       <div class="hed"><div><label for="le-sg">Gruppen</label><select id="le-sg" size="9" data-c="leWahl" data-w="sg">${LE.sy.map((g, i) => `<option value="${i}" ${i === LE.sg ? 'selected' : ''}>${esc(g.name)} (${g.werte.filter(w => !w[2]).length}${g.werte.some(w => w[2]) ? ' + ' + g.werte.filter(w => w[2]).length + ' ausgeblendet' : ''})</option>`).join('')}</select>
         <p class="knopfreihe links">${knopf('leS', 'gneu', 'Neu')}${knopf('leS', 'gum', 'Umbenennen', !!SG)}${knopf('leS', 'gweg', 'Entfernen', !!SG && !SW.length)}${knopf('leS', 'gauf', '▲', LE.sy.length > 1)}${knopf('leS', 'gab', '▼', LE.sy.length > 1)}</p></div>
       <div><label for="le-ss">Symbole${SG ? ' in „' + esc(SG.name) + '“' : ''}</label><select id="le-ss" size="9" data-c="leWahl" data-w="ss">${SW.map(([k, t, aus], i) => `<option value="${i}" ${i === LE.ss ? 'selected' : ''}>${esc(k)} – ${esc(t)}${aus ? ' (ausgeblendet)' : ''}</option>`).join('')}</select>
         <p class="knopfreihe links">${knopf('leS', 'auf', '▲', SW.length > 1)}${knopf('leS', 'ab', '▼', SW.length > 1)}${knopf('leS', 'nach', 'In andere Gruppe …', !!sym && LE.sy.length > 1)}${knopf('leS', 'aus', sym?.[2] ? 'Einblenden' : 'Ausblenden', !!sym)}</p></div>
       <div class="le-symbild" id="le-symbild">${sym ? `<svg viewBox="0 0 24 24" width="72" height="72" aria-hidden="true">${PL.symbolFuer(sym[0])}</svg><b>${esc(sym[0])}</b><small>${esc(sym[1])}</small>` : ''}</div></div>
-      <p class="knopfreihe links"><button class="b primaer" data-a="leSymSpeichern">Symbole speichern</button><button class="b" data-a="leSymVorgabe">Vorgabe wiederherstellen</button> <span class="mut" id="le-m-s">${esc(LE.m.s || '')}</span></p></div>`;
+      <p class="knopfreihe links"><button class="b primaer" data-a="leSymSpeichern">Symbole speichern</button><button class="b" data-a="leSymVorgabe">Vorgabe wiederherstellen</button> <span class="mut" id="le-m-s">${esc(LE.m.s || '')}</span></p></div>` };
+  c.innerHTML = { hersteller: `<h2>Hersteller &amp; Typen</h2><p class="mut">Was in den Feldern „Hersteller“ und „Typ“ zur Auswahl steht – bei Anlagen, Akkus und Geräten.</p>${K.h}${K.a}${leGtKarte()}`,
+    listen: `<h2>Auswahllisten</h2><p class="mut">Vorschläge in den Auswahlfeldern des Programms, nach Thema geordnet. Hersteller und Typen stehen unter <a href="#/einstellungen/hersteller">Hersteller &amp; Typen</a>.</p>${K.l}`,
+    symbole: `<h2>Plansymbole</h2><p class="mut">Welche Symbole in Plänen und im Blockschaltbild zur Auswahl stehen, in welchen Gruppen und in welcher Reihenfolge.</p>${K.s}` }[LE.teil];
 }
 /** Eigene Gerätetypen (Liste vom 14.12.2026, Paket D): Ergänzung der eingebauten Typliste web/geraetetypen.json; die eingebaute Liste
  *  bleibt unverändert. Gespeichert in der Einstellung „listen“, Feld geraetetypen; jede Änderung wird sofort gespeichert. */
@@ -401,7 +447,7 @@ function leGtKarte() {
   const L = F.eigeneGeraetetypen(), KT = F.GERAETETYPEN.kategorien || {};
   const z = (t, i) => `<tr><td>${esc(KT[t.kat] || t.kat || '')}</td><td>${esc(t.unterart || '')}</td><td>${esc(t.marke || '')}</td><td>${esc(t.bez || '')}</td><td><b>${esc(t.typ)}</b></td><td>${esc(t.artnr || '')}</td><td>${esc(t.vds || '')}</td>
     <td class="knopfreihe"><button type="button" class="b mini" data-a="leGT" data-w="um" data-i="${i}">Ändern</button><button type="button" class="b mini" data-a="leGT" data-w="weg" data-i="${i}">Entfernen</button></td></tr>`;
-  return `<div class="karte" id="le-gt"><h3>Gerätetypen (eigene Einträge)</h3><p class="mut klein">Die mitgelieferte Typliste (${F.GERAETETYPEN.typen?.length || 0} Typen aus den Herstellerkatalogen) bleibt unverändert. Eigene Typen erscheinen in der Auswahl nach den mitgelieferten Typen desselben Herstellers.</p>
+  return `<div class="karte" id="le-gt"><h3>Gerätetypen: eigene Einträge</h3><p class="mut klein">Die mitgelieferte Typliste (${F.GERAETETYPEN.typen?.length || 0} Typen aus den Herstellerkatalogen) bleibt unverändert. Eigene Typen erscheinen in der Auswahl nach den mitgelieferten Typen desselben Herstellers.</p>
     ${L.length ? `<div class="tabelle-rahmen"><table class="liste eng" id="le-gt-t"><thead><tr><th>Kategorie</th><th>Unterart</th><th>Hersteller</th><th>Bezeichnung</th><th>Typ</th><th>Art.-Nr.</th><th>VdS-Nr.</th><th></th></tr></thead><tbody>${L.map(z).join('')}</tbody></table></div>` : '<p class="mut">Noch keine eigenen Gerätetypen.</p>'}
     <p class="knopfreihe links"><button type="button" class="b" data-a="leGT" data-w="neu">＋ Gerätetyp</button> <span class="mut" id="le-m-gt">${esc(LE.m.gt || '')}</span></p></div>`;
 }
@@ -432,7 +478,7 @@ A.leGT = async el => {
   }
   speichere('einstellung', 'listen', { geraetetypen: L }); toast('Gerätetypen gespeichert.'); leNeu({ gt: 'Gespeichert.' });
 };
-const leNeu = (m = {}) => { LE.m = m; listen($('.inhalt')); };
+const leNeu = (m = {}) => { LE.m = m; const c = $('#einh'); if (c) listen(c, LE.teil); };
 const leIdx = id => { const s = $('#' + id); return s && s.value !== '' ? +s.value : -1; };
 /** Name erfragen: nicht leer, höchstens 60 Zeichen, noch nicht in der Liste */
 async function leName(titel, alt, liste, feld = 'Name') {
@@ -508,24 +554,23 @@ A.leSpeichern = el => {
 };
 
 async function server(c) {
-  c.innerHTML = '<h2>Server und Sicherung</h2><p class="mut">Lade …</p>';
-  let x, s; try { [x, s] = await Promise.all([api('serverinfo'), api('sicherung')]); } catch (e) { c.innerHTML = `<h2>Server</h2><p class="hinweis">${esc(e.message)}</p>`; return; }
-  c.innerHTML = `<h2>Server</h2><dl class="daten"><dt>Version</dt><dd>${esc(x.version)}</dd><dt>Datensätze</dt><dd>${x.datensaetze}</dd><dt>Dateien</dt><dd>${x.dateien[0]} (${komma(x.dateien[1] / 1073741824, 2)} GB)</dd><dt>Freier Platz</dt><dd>${komma(x.frei / 1073741824, 1)} GB</dd><dt>Änderungsstand</dt><dd>${x.seq}</dd></dl>
+  c.innerHTML = '<h2>Server &amp; Sicherung</h2><p class="mut">Lade …</p>';
+  let x, s; try { [x, s] = await Promise.all([api('serverinfo'), api('sicherung')]); } catch (e) { c.innerHTML = `<h2>Server &amp; Sicherung</h2><p class="hinweis">${esc(e.message)}</p>`; return; }
+  c.innerHTML = `<h2>Server &amp; Sicherung</h2><h3>Zustand</h3><dl class="daten"><dt>Version</dt><dd>${esc(x.version)}</dd><dt>Datensätze</dt><dd>${x.datensaetze}</dd><dt>Dateien</dt><dd>${x.dateien[0]} (${komma(x.dateien[1] / 1073741824, 2)} GB)</dd><dt>Freier Platz</dt><dd>${komma(x.frei / 1073741824, 1)} GB</dd><dt>Änderungsstand</dt><dd>${x.seq}</dd></dl>
     <h3>Sicherung</h3><p class="mut">Der Server sichert die Datenbank jede Nacht (Ordner daten/sicherung). Dateien liegen in daten/dateien – bitte den ganzen Ordner „daten“ in die Datensicherung der Firma aufnehmen.</p>
-    <p><button class="b" data-a="svSichern">Jetzt sichern</button> <button class="b" data-a="svExport">Alle Daten als JSON exportieren</button></p>
+    <p><button class="b" data-a="svSichern">Jetzt sichern</button> <button class="b" data-a="svExport">Alle Daten als JSON exportieren</button></p><p class="mut klein">Der JSON-Export enthält alle Datensätze lesbar (ohne Dokumente und Fotos), z. B. zur Ablage oder Auswertung.</p>
     <table class="liste eng"><tbody>${s.liste.slice(0, 10).map(f => `<tr><td>${esc(f.name)}</td><td>${komma(f.groesse / 1048576, 1)} MB</td></tr>`).join('')}</tbody></table>
-    <h3>Verlauf</h3><table class="liste eng"><tbody>${x.verlauf.map(v => `<tr><td>${de(v.zeit)}</td><td>${esc(v.wer)}</td><td>${esc(v.aktion)}</td><td><small>${esc(v.ziel || '')}</small></td></tr>`).join('')}</tbody></table>`;
+    <h3>Verlauf</h3><p class="mut klein">Die letzten Verwaltungsschritte am Server (wer, was, wann).</p><table class="liste eng"><tbody>${x.verlauf.map(v => `<tr><td>${de(v.zeit)}</td><td>${esc(v.wer)}</td><td>${esc(v.aktion)}</td><td><small>${esc(v.ziel || '')}</small></td></tr>`).join('')}</tbody></table>`;
 }
 /** Gleichzeitige Änderungen (seit 1.5.4 unter Abgleich) */
 async function konflikte(c) {
   if (!c) return;
-  let k; try { k = await api('konflikte'); } catch (e) { c.innerHTML = ''; return; }
+  let k; try { k = await api('konflikte'); } catch (e) { c.innerHTML = `<h2>Gleichzeitige Änderungen</h2><p class="hinweis">${esc(e.message)} – die Liste liegt am Server.</p>`; return; }
   // Zu einem inzwischen gelöschten Datensatz (z.weg, P1.2): „Eintrag wiederherstellen“ statt „Verworfenen übernehmen“, nur mit Löschrecht für die Art
   const knopf = z => z.weg ? (F.darfLoeschen(z.art) ? `<button class="b mini" data-a="kfWiederherstellen" data-ds="${esc(z.datensatz)}">Eintrag wiederherstellen</button> ` : '<span class="mut klein">gelöscht</span> ')
     : `<button class="b mini" data-a="kfUebernehmen" data-z='${esc(JSON.stringify(z))}'>Verworfenen übernehmen</button> `;
-  c.innerHTML = `<h3>Gleichzeitige Änderungen (${k.liste.length})</h3><p class="mut">Haben zwei Geräte dasselbe Feld geändert, gilt die spätere Änderung. Der verworfene Wert steht hier und lässt sich übernehmen.
-    Änderungen an einem inzwischen gelöschten Eintrag stehen ebenfalls hier; wer löschen darf, kann den Eintrag damit wiederherstellen.</p>
-    <table class="liste eng"><thead><tr><th>Zeit</th><th>Datensatz</th><th>Feld</th><th>Verworfen</th><th>Behalten</th><th></th></tr></thead><tbody>
+  c.innerHTML = `<h2>Gleichzeitige Änderungen (${k.liste.length})</h2><p class="mut">Haben zwei Geräte dasselbe Feld geändert, gilt die spätere Änderung. Der verworfene Wert lässt sich hier übernehmen.</p>${anleitungLink('bedienung-abgleich')}
+    ${k.liste.length ? '' : '<p class="leer">Keine offenen gleichzeitigen Änderungen.</p>'}<table class="liste eng" ${k.liste.length ? '' : 'hidden'}><thead><tr><th>Zeit</th><th>Datensatz</th><th>Feld</th><th>Verworfen</th><th>Behalten</th><th></th></tr></thead><tbody>
     ${k.liste.map(z => `<tr data-kf="${z.id}"><td>${de(z.zeit)}</td><td>${esc(z.art)} ${esc(titelVon(z))}</td><td title="${esc(z.feld)}">${esc(feldLesbar(z.feld))}</td><td><small>${esc(String(z.verworfen).slice(0, 120))}</small></td><td><small>${esc(String(z.behalten).slice(0, 120))}</small></td>
     <td>${knopf(z)}<button class="b mini" data-a="kfErledigt" data-id="${z.id}">Erledigt</button></td></tr>`).join('')}</tbody></table>`;
 }
@@ -577,18 +622,10 @@ A.kfUebernehmen = async el => {
 
 function uebernahme(c) {
   const nKl = liste('klaerung', k => k.status !== 'erledigt').length;   // Klärungsliste des Kundenlisten-Imports (Spec 4.5): auch hier verlinkt
-  c.innerHTML = `${F.volleSicht() ? `<p class="hinweis" id="ub-klaerung">Kundenlisten-Import: Unklare Kunden und Anlagen stehen in der <a href="#/vorgaenge/klaerung">Klärungsliste (${nKl} offen)</a>; dort lassen sich auch mögliche Doppel im Bestand suchen.</p>` : `<p class="hinweis" id="ub-klaerung">${F.NUR_VOLLE_SICHT}</p>`}
-    <h2>Datenübernahme aus dem BMA Prüfbuch</h2>
-    <p>Im BMA Prüfbuch unter „Datensicherung“ eine Sicherung erzeugen (Datei .json) und hier einlesen. Übernommen werden Kunden, Objekte, Anlagen mit Zentrale, Meldegruppen, Netzteilen und Steuergruppen,
-    Mängel mit Fotos, Protokolle (schreibgeschützt), Termine, Aufträge, Bemerkungen, Notizen, Quartalsstände und Auswahllisten. Benutzer müssen neu angelegt werden.</p>
-    <p class="mut">Vorhandene Daten bleiben erhalten; gleiche Einträge (gleiche Kennung) werden aktualisiert. Zuerst wird eine Probe angezeigt.</p>
-    <p><button class="b primaer" data-a="ubDatei">Sicherung wählen …</button></p><div id="ubinfo"></div>
-    <h2>Export eines anderen BMA-Servicebuch-Servers</h2><p>Für einen Umzug oder das Zusammenlegen zweier Server: Auf dem alten Server unter „Server und Sicherung“ den JSON-Export erstellen und hier einlesen. Gleiche Einträge werden feldweise zusammengeführt, abgeschlossene Protokolle bleiben unverändert. Dokumente und Fotos sind nicht Teil des Exports.</p>
-    <p><button class="b" data-a="ubServicebuch">Export wählen …</button></p><div id="ubsinfo"></div>
-    <h2>Datenbank des Service Assistant</h2><p>Die verschlüsselte Datei <b>bma.enc</b> aus dem Programmordner des Service Assistant wählen und das Datenbank-Passwort eingeben. Übernommen werden Kunden, Objekte/Anlagen mit Meldegruppen, Ansteuerungen, Akkus,
-    Steuermatrix, Bereichen und QR-Kennung (alte Anlagenschilder funktionieren weiter), Mängel, Aufträge, Termine, Prüfungen und Vorgänge (als kurze Protokolle) sowie abgelegte Dokumente. Das Entschlüsseln dauert je MB einige Sekunden.</p>
-    <div class="raster"><label class="feld"><span>Datei bma.enc</span><input type="file" id="sa-datei" accept=".enc" data-c="saDatei">${SA.datei ? `<small class="mut" id="sa-gewaehlt">gewählt: ${esc(SA.datei.name)}</small>` : ''}</label><label class="feld"><span>Datenbank-Passwort</span><input type="password" id="sa-pw" autocomplete="off" data-i="saPw" value="${esc(SA.pw)}"></label></div>
-    <p><button class="b primaer" data-a="saProbe">Prüfen</button></p><div id="sainfo">${SA.info}</div>`;
+  c.innerHTML = `<h2>Datenübernahme</h2><p class="mut">Bestände einmalig aus dem BMA Prüfbuch übernehmen. Vorhandene Daten bleiben erhalten; vorher zeigt das Programm eine Probe.</p>${anleitungLink('bedienung-datenuebernahme')}
+    <div class="karte"><h3>Aus dem BMA Prüfbuch</h3><p class="mut">Sicherung (.json) aus „Datensicherung“ des Prüfbuchs. Benutzer müssen neu angelegt werden.</p>
+    <p><button class="b primaer" data-a="ubDatei">Sicherung wählen …</button></p><div id="ubinfo"></div></div>
+    ${F.volleSicht() ? `<p class="hinweis" id="ub-klaerung">Kundenlisten-Import: Unklare Kunden und Anlagen stehen in der <a href="#/vorgaenge/klaerung">Klärungsliste (${nKl} offen)</a>; dort lassen sich auch mögliche Doppel im Bestand suchen.</p>` : `<p class="hinweis" id="ub-klaerung">${F.NUR_VOLLE_SICHT}</p>`}`;
 }
 A.ubDatei = async () => {
   const f = await dateiWahl('.json,application/json'); if (!f) return;
@@ -606,48 +643,11 @@ A.ubDatei = async () => {
   } catch (e) { info.innerHTML = `<p class="fehler">${esc(e instanceof SyntaxError ? 'Die Datei ist keine gültige JSON-Datei (Sicherung des BMA Prüfbuchs erwartet).' : e.message)}</p>`; }
 };
 
-A.ubServicebuch = async () => {
-  const f = await dateiWahl('.json,application/json'); if (!f) return;
-  const info = $('#ubsinfo'); info.innerHTML = '<p class="mut">Lese …</p>';
-  try {
-    const x = JSON.parse(await f.text()), probe = await api('import/servicebuch?probe=1', { methode: 'POST', daten: x }), b = probe.bericht;
-    info.innerHTML = `<div class="karte"><h3>Probe: ${esc(f.name)}</h3><p class="mut">Export vom ${esc(de(b.erstellt))}, Version ${esc(b.version)}</p><ul>${Object.entries(b.anzahl).map(([k, v]) => `<li>${v} × ${esc(k)}</li>`).join('')}</ul>${b.hinweise.map(h => `<p class="hinweis">${esc(h)}</p>`).join('')}<button class="b primaer" id="ubsjetzt">Jetzt übernehmen</button></div>`;
-    $('#ubsjetzt').onclick = async () => {
-      try { $('#ubsjetzt').disabled = true; const r = await api('import/servicebuch', { methode: 'POST', daten: x }); toast('Übernommen.'); info.innerHTML = `<p class="ok">Übernommen: ${Object.entries(r.bericht.anzahl).map(([k, v]) => `${v} × ${esc(k)}`).join(', ')}.</p>${r.bericht.hinweise.map(h => `<p class="hinweis">${esc(h)}</p>`).join('')}`; SP.abgleich(true); }
-      catch (e) { info.insertAdjacentHTML('beforeend', `<p class="fehler">${esc(e.message)}</p>`); }
-    };
-  } catch (e) { info.innerHTML = `<p class="fehler">${esc(e instanceof SyntaxError ? 'Die Datei ist keine gültige JSON-Datei.' : e.message)}</p>`; }
-};
-
 const sperreMin = () => { try { return +localStorage.getItem('servicebuch-sperre') || 0; } catch (e) { return 0; } };
 A.gtDesign = el => { let d = {}; try { d = JSON.parse(localStorage.getItem('servicebuch-design') || '{}'); } catch (e) { /* neu */ } d[el.dataset.k] = el.value; try { localStorage.setItem('servicebuch-design', JSON.stringify(d)); } catch (e) { /* ohne Speicher */ } designAnwenden(); };
 A.gtDateiAus = async () => { const x = await SP.abgleichsdatei(); if (!x.aenderungen.length && !x.dateien.length) { toast('Es gibt keine offenen Änderungen.'); return; } herunterladen(`abgleich-${(S.benutzer?.login || 'geraet')}-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.json`, JSON.stringify(x)); toast(`${x.aenderungen.length} Änderungen und ${x.dateien.length} Dateien gespeichert.`); };
 A.gtDateiEin = async () => { const f = await dateiWahl('.json'); if (!f) return; try { let x; try { x = JSON.parse(await f.text()); } catch { throw new Error('Die Datei ist keine Abgleichsdatei des BMA Servicebuchs.'); } if (!await frage('Abgleichsdatei einlesen', `${x.aenderungen?.length || 0} Änderungen und ${x.dateien?.length || 0} Dateien von ${x.von || '?'} (${de(String(x.erstellt || '').slice(0, 10))}) übernehmen? Es gelten deine Rechte.`, 'Einlesen')) return; const r = await api('abgleichsdatei', { methode: 'POST', daten: x }); toast(`${r.uebernommen} Änderungen und ${r.dateien} Dateien übernommen${r.fehler.length ? `, ${r.fehler.length} abgelehnt (z. B. ${r.fehler[0].fehler})` : ''}.`); SP.abgleich(); } catch (e) { toast(e instanceof SyntaxError ? 'Die Datei ist keine Abgleichsdatei.' : e.message, 'fehler'); } };
 A.gtSperre = el => { try { localStorage.setItem('servicebuch-sperre', el.value); toast(+el.value ? 'Automatisches Abmelden eingeschaltet.' : 'Automatisches Abmelden ausgeschaltet.'); } catch (e) { toast('Dieser Browser erlaubt keine Einstellung auf dem Gerät.', 'fehler'); } };
-const b64 = async f => { const u = new Uint8Array(await f.arrayBuffer()); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(s); };
-/** Übernahme aus dem Service Assistant: Datei, Passwort und Ergebnis stehen hier, nicht nur im Formular – ein Abgleich zeichnet die Seite neu
- *  und leert dabei das Dateifeld (CI 17.12.2026). Nur im Speicher dieser Sitzung. */
-const SA = { datei: null, pw: '', info: '', daten: null };
-const N_SA = { kunde: 'Kunden', objekt: 'Objekte', anlage: 'Anlagen', mangel: 'Mängel', auftrag: 'Aufträge', termin: 'Termine', pruefung: 'Prüfungen', einsatz: 'Vorgänge', dateien: 'Dokumente' };
-const saInfo = (html, anhaengen = false) => { SA.info = anhaengen ? SA.info + html : html; const el = $('#sainfo'); if (el) el.innerHTML = SA.info; };
-A.saDatei = el => { SA.datei = el.files[0] || null; SA.info = ''; SA.daten = null; const g = $('#sa-gewaehlt'); if (g) g.remove(); };
-A.saPw = el => { SA.pw = el.value; };
-A.saProbe = async () => {
-  const f = SA.datei || $('#sa-datei')?.files[0], pw = SA.pw || $('#sa-pw')?.value;
-  if (!f || !pw) { toast('Bitte Datei und Passwort angeben.', 'fehler'); return; }
-  saInfo('<p class="mut">Entschlüssele und prüfe …</p>'); SA.daten = null;
-  try {
-    const daten = { datei: await b64(f), passwort: pw }, r = await api('import/serviceassistant?probe=1', { methode: 'POST', daten }), b = r.bericht;
-    SA.daten = daten;
-    saInfo(`<div class="karte"><h3>Probe: ${esc(f.name)}</h3><ul>${Object.entries(b.anzahl).map(([k, v]) => `<li>${v} ${esc(N_SA[k] || k)}</li>`).join('')}</ul>${b.hinweise.map(h => `<p class="hinweis">${esc(h)}</p>`).join('')}<button class="b primaer" id="sajetzt" data-a="saJetzt">Jetzt übernehmen</button></div>`);
-  } catch (e) { saInfo(`<p class="fehler">${esc(e.message)}</p>`); }
-};
-A.saJetzt = async el => {
-  if (!SA.daten) return;
-  try { el.disabled = true; saInfo('<p class="mut">Übernehme …</p>', true); const x = await api('import/serviceassistant', { methode: 'POST', daten: SA.daten }); const erg = `Übernommen: ${Object.entries(x.bericht.anzahl).map(([k, v]) => `${v} ${N_SA[k] || k}`).join(', ')}.`;
-    SA.daten = null; saInfo(`<p class="ok">${esc(erg)}</p>`); toast(erg); SP.abgleich(true); }
-  catch (e) { saInfo(`<p class="fehler">${esc(e.message)}</p>`, true); }
-};
 /** Bausteine der gerätebezogenen Einstellungen; seit 1.5.4 auf die Reiter Mein Konto, Darstellung, Meine Geräte und Abgleich verteilt */
 async function geraetTeile() {
   const w = await SP.warteschlange(), gd = await SP.geraetStatus();
@@ -667,16 +667,14 @@ async function geraetTeile() {
     <dt>Schutz der Daten</dt><dd>verschlüsselt auf dem Gerät (${esc(gd.verfahren)}); geöffnet nur, solange jemand angemeldet ist</dd><dt>Auf dem Gerät</dt><dd>${gd.datensaetze} Datensätze, ${gd.dateien} Dateien</dd>${gd.fehler ? `<dt>Hinweis</dt><dd class="fehler">${esc(gd.fehler)}</dd>` : ''}</dl>
     <p>${gd.gekoppelt ? '<button class="b" data-a="gtHubJetzt">Jetzt mit dem Server abgleichen</button> <button class="b" data-a="gtHubAdresse">Adresse des Servers ändern</button> ' : ''}<button class="b" data-a="geraetKoppeln">${gd.gekoppelt ? 'Neu koppeln …' : 'Mit Server koppeln …'}</button></p>` : ''}`,
     umfang: `<h3>Datenumfang dieses Geräts</h3><p><label>Auf dieses Gerät laden: <select data-c="gtUmfang" id="gt-umfang" aria-label="Datenumfang"><option value="">alles, was für mich freigegeben ist</option>${gd ? `<option value="nichts" ${gd.umfang === 'nichts' ? 'selected' : ''}>vorerst nichts (nur was ich hier anlege oder per Kennung hole)</option>` : ''}<option value="zugewiesen" ${(gd ? gd.umfang : S.umfang) === 'zugewiesen' ? 'selected' : ''}>nur meine Anlagen (zuständiger Techniker, dazu Anlagen mit eigenem Termin in den nächsten Tagen)</option></select></label></p>
-    <p class="mut klein">${(gd ? gd.umfang : S.umfang) === 'zugewiesen' ? `Zusätzlich nachgeladen: ${gd ? gd.plus : S.plus.length} Anlage(n) – z. B. durch den Scan einer Anlagenkennung. ` : ''}Weniger Daten bedeuten schnelleren Abgleich und weniger Kundendaten auf dem Gerät. Eine andere Anlage holt der Scan ihrer Kennung (Übersicht › „QR scannen“) nach, soweit sie für dich freigegeben ist.</p>
-    <p><button class="b" data-a="gtBereinigen">Lokale Datenbank bereinigen …</button></p>
-    <p class="mut klein">Alle Daten liegen zusätzlich auf diesem Gerät, damit ohne Verbindung weitergearbeitet werden kann. iPhone: nur die App auf dem Home-Bildschirm behält die Daten dauerhaft.
-    Jede Adresse des Servers (Name oder IP-Adresse) hat im Browser einen eigenen Speicher – bitte immer dieselbe Adresse verwenden.</p>`,
+    <p class="mut klein">${(gd ? gd.umfang : S.umfang) === 'zugewiesen' ? `Zusätzlich nachgeladen: ${gd ? gd.plus : S.plus.length} Anlage(n) – z. B. durch den Scan einer Anlagenkennung. ` : ''}Weniger Daten: schnellerer Abgleich, weniger Kundendaten auf dem Gerät. Andere Anlagen holt der Scan ihrer Kennung nach.</p>
+    <p><button class="b" data-a="gtBereinigen">Lokale Datenbank bereinigen …</button></p>`,
     darstellung: `<h3>Darstellung</h3><div class="raster">${(() => { const d = designAnwenden(); const w = (k, t, L) => `<label class="feld"><span>${t}</span><select data-c="gtDesign" data-k="${k}">${L.map(([v, x]) => `<option value="${v}" ${(d[k] || '') === v ? 'selected' : ''}>${x}</option>`).join('')}</select></label>`;
       return w('modus', 'Farbmodus', [['', 'Automatisch (wie das Gerät)'], ['hell', 'Hell'], ['dunkel', 'Dunkel']]) + w('farbe', 'Design', [['', 'Standard (Mattrot)'], ['marine', 'Marine (Mattblau)'], ['gruen', 'Mattgrün'], ['apricot', 'Apricot'], ['assistant', 'Service Assistant']]) + w('form', 'Form', [['', 'Wie das Design'], ['rund', 'Rund'], ['eckig', 'Eckig']]); })()}</div><p class="mut klein">Gilt für dieses Gerät.</p>`,
     abmelden: `<h3>Automatisch abmelden</h3><p><label>Nach <select data-c="gtSperre" aria-label="Automatisch abmelden">${[[0, 'nie'], [5, '5 Minuten'], [15, '15 Minuten'], [30, '30 Minuten'], [60, '1 Stunde'], [240, '4 Stunden']].map(([v, t]) => `<option value="${v}" ${v === sperreMin() ? 'selected' : ''}>${t}</option>`).join('')}</select> ohne Eingabe abmelden</label> <small class="mut">(gilt nur für dieses Gerät, empfohlen für gemeinsam genutzte Tablets)</small></p>`,
-    ohnenetz: `${gd ? '' : `<h3>Abgleich ohne Netz</h3><p class="mut">Ohne Verbindung zum Server lassen sich die noch nicht abgeglichenen Änderungen (${S.offen}) und wartenden Dateien als Datei speichern und z. B. per USB-Stick, E-Mail oder Bluetooth-Dateiübertragung an ein Gerät mit Verbindung geben. Dort unter „Abgleichsdatei einlesen“ übernehmen. Die Änderungen bleiben hier gespeichert und werden beim nächsten Abgleich ohne Doppelungen gesendet.</p>
+    ohnenetz: `${gd ? '' : `<h3>Abgleich ohne Netz</h3><p class="mut">Ohne Verbindung die ${S.offen} offenen Änderungen als Datei weitergeben (USB-Stick, E-Mail) und auf einem Gerät mit Verbindung einlesen.</p>
     <p><button class="b" data-a="gtDateiAus">Änderungen als Datei speichern</button> <button class="b" data-a="gtDateiEin">Abgleichsdatei einlesen</button></p>`}`,
-    weitergeben: `<h3>Gerät weitergeben</h3><p class="mut">Löscht alle Kunden-, Anlagen- und Prüfdaten auf diesem Gerät. Was noch nicht abgeglichen ist, geht dabei verloren.</p>
+    weitergeben: `<h3>Dieses Gerät weitergeben</h3><p class="mut">Löscht alle Kunden-, Anlagen- und Prüfdaten auf diesem Gerät. Was noch nicht abgeglichen ist, geht dabei verloren.</p>
     <button class="b gefahr" data-a="gtLeeren">Abmelden und Daten auf diesem Gerät löschen</button>`
   };
   return { T, gd };
@@ -692,31 +690,33 @@ function geraetNach(gd) {
     sk.innerHTML = koppelnHinweise(z, bt) + `<h4>Adresse und Port für die App</h4>${koppelnHtml(z)}`; koppelnZeichnen($('.koppelinfo', sk));
   }).catch(e => { sk.insertAdjacentHTML('beforeend', `<p class="mut">${esc(e.message)}</p>`); });
 }
-async function geraet(c, teile = null) {
-  const { T, gd } = teile || await geraetTeile();
-  c.innerHTML = `<h2>Meine Geräte</h2>${T.app}${T.angemeldet}<h2>Dieses Gerät</h2>${gd ? `<p class="mut">Verbindung zum Server, Abgleich und Sperrfrist stehen unter <a href="#/einstellungen/abgleich">Einstellungen › Synchronisierung</a>.</p><p><button class="b" data-a="geraetKoppeln">${gd.gekoppelt ? 'Neu koppeln …' : 'Mit Server koppeln …'}</button></p>` : ''}${T.weitergeben}`;
+async function geraet(c) {
+  const { T, gd } = await geraetTeile();
+  if (!c.isConnected) return;
+  c.innerHTML = `<h2>Meine Geräte</h2>${anleitungLink('bedienung-koppeln')}${gd ? `<p class="mut">Dieses Gerät arbeitet mit eigener Datenbank. Verbindung zum Server, Abgleich und Sperrfrist stehen unter <a href="#/einstellungen/abgleich">Einstellungen › Abgleich</a>.</p><p><button class="b" data-a="geraetKoppeln">${gd.gekoppelt ? 'Neu koppeln …' : 'Mit Server koppeln …'}</button></p>` : ''}${T.app}${T.angemeldet}${T.weitergeben}`;
   geraetNach(gd);
 }
 async function darstellung(c) {
   const { T } = await geraetTeile();
   c.innerHTML = `<h2>Darstellung</h2><p class="mut">Gilt für dieses Gerät bzw. diesen Browser.</p>${T.darstellung.replace('<h3>Darstellung</h3>', '')}`;
 }
-/** Abgleich (Synchronisierung): Stand und Umfang auf diesem Gerät, Sperrfrist, Bluetooth, gleichzeitige Änderungen */
+/** Abgleich dieses Geräts: Stand, Verbindung zum Server (App), Datenumfang und Bereinigen, Abgleich ohne Netz */
 async function abgleich(c) {
-  const { T, gd } = await geraetTeile(), admin = F.darf(3) && !gd, pl = F.darf(2) && !gd;
-  c.innerHTML = `<h2>Synchronisierung</h2>${T.stand}${T.hub}${T.umfang}${T.ohnenetz}
-    ${admin ? `<h3>Sperrfrist der Geräte</h3><p class="mut">So viele Tage ohne Kontakt zum Server bleibt ein gekoppeltes Gerät nutzbar – danach bleiben seine Daten verschlüsselt, bis es den Server wieder erreicht. Je Gerät abweichend einstellbar unter Einstellungen › Benutzer › Gekoppelte Geräte.</p>
-      <p><label>Vorgabe: <input id="ab-frist" class="kurz" type="number" min="0" max="3650" step="1" inputmode="numeric" value="${esc(hol('vorgaben')?.sperrfristTage ?? 14)}"> Tage (0 = unbegrenzt)</label> <button class="b" data-a="abFrist">Speichern</button></p>
-      <h3>Abgleich über Bluetooth</h3><p class="mut">Für Geräte ohne Netzwerk: Die App verbindet sich über Bluetooth mit diesem Rechner (vorher in Windows bzw. Linux und in Android koppeln). Über Bluetooth gehen von selbst nur Stammdaten und die Änderungen des Geräts;
-      weitere Daten lädt das Gerät je Anlage nach, größere Bilder und PDFs kommen über das Netzwerk.</p><div id="hubbt"><p class="mut">Lade …</p></div>` : ''}
-    ${pl ? '<div id="ab-konflikte"></div>' : ''}`;
+  const { T, gd } = await geraetTeile();
+  if (!c.isConnected) return;
+  c.innerHTML = `<h2>Abgleich</h2><p class="mut">Wie dieses Gerät seine Daten mit dem Server abgleicht und welche Daten es bereithält.${F.darf(3) && !gd ? ' Vorgaben für alle Geräte (Sperrfrist, Bluetooth) stehen unter <a href="#/einstellungen/geraete">Geräte &amp; Kopplung</a>.' : ''}</p>${anleitungLink('bedienung-abgleich')}${T.stand}${T.hub}${T.umfang}${T.ohnenetz}`;
   geraetNach(gd);
-  if (admin) hubBt();
-  if (pl) konflikte(c.querySelector('#ab-konflikte'));   // c kann inzwischen ersetzt sein (neu gezeichnet): nicht im Dokument suchen
+}
+/** Gleichzeitige Änderungen (Projektleiter, seit 1.5.4; bis 20.12.2026 unter „Synchronisierung“) */
+function konflikteAnsicht(c) {
+  c.innerHTML = '<div id="ab-konflikte"><h2>Gleichzeitige Änderungen</h2><p class="mut">Lade …</p></div>';
+  konflikte(c.querySelector('#ab-konflikte'));
 }
 A.abFrist = async () => {
   const n = Math.round(+$('#ab-frist').value); if (!(n >= 0 && n <= 3650)) return toast('Sperrfrist: 0 bis 3650 Tage.', 'fehler');
-  speichere('einstellung', 'vorgaben', { sperrfristTage: n }); toast('Sperrfrist gespeichert. Gekoppelte Geräte übernehmen sie beim nächsten Abgleich.');
+  const t = parseInt($('#vg-vorschau')?.value, 10);
+  speichere('einstellung', 'vorgaben', { sperrfristTage: n, ...($('#vg-umfang') ? { umfang: $('#vg-umfang').value, vorschauTage: t >= 1 && t <= 60 ? t : 14 } : {}) });
+  toast('Vorgaben gespeichert. Gekoppelte Geräte übernehmen sie beim nächsten Abgleich.');
 };
 /** Auf einem Gerät (App, geraet.py) liegt die Datenbank im Servicebuch des Geräts; die Oberfläche hält davon nur ihre Arbeitskopie. */
 const hubFrage = async (pfad, daten, titel) => {      // 409 mit „offen“: nicht gesendete Änderungen – nachfragen, dann verwerfen
@@ -736,7 +736,7 @@ A.gtHinweisWeg = async () => { try { await api('geraet/hinweis', { methode: 'POS
 A.gtWeg = async el => { try { const st = await api('geraet/weg', { methode: 'POST', daten: { wahl: el.value } }); toast(st.netz ? `Abgleich läuft über ${st.weg === 'bt' ? 'Bluetooth' : 'das Netzwerk'}.` : 'Der Server ist auf diesem Weg zurzeit nicht erreichbar.'); } catch (e) { toast(e.message, 'fehler'); } UI.neuZeichnen(); };
 A.gtBt = async () => {
   const gd = await SP.geraetStatus(); if (!gd) return;
-  const w = await dialog('Bluetooth: PC wählen', `<p class="mut">Der PC mit dem Servicebuch muss in den Bluetooth-Einstellungen von Android gekoppelt sein; am Server muss der Bluetooth-Abgleich eingeschaltet sein (Einstellungen › Benutzer).</p>
+  const w = await dialog('Bluetooth: PC wählen', `<p class="mut">Der PC mit dem Servicebuch muss in den Bluetooth-Einstellungen von Android gekoppelt sein; am Server muss der Bluetooth-Abgleich eingeschaltet sein (Einstellungen › Geräte &amp; Kopplung).</p>
     <label class="feld"><span>PC</span>${btAuswahl('gt-btpc', gd.bt?.adresse)}</label><label class="feld"><span>Kanal (wie am Server, Standard 22)</span><input id="gt-btpc-kanal" inputmode="numeric" value="${gd.bt?.kanal || 22}"></label>`, { okText: 'Übernehmen', beiOk: () => ({ bt: btGewaehlt('gt-btpc') }) });
   if (!w) return;
   try { const st = await api('geraet/weg', { methode: 'POST', daten: { wahl: gd.wahl === 'auto' ? '' : gd.wahl, bt: w.bt || {} } }); toast(w.bt ? (st.netz ? 'Bluetooth eingerichtet.' : 'Gemerkt. Der Server ist zurzeit nicht erreichbar.') : 'Bluetooth entfernt.'); } catch (e) { toast(e.message, 'fehler'); }
@@ -780,30 +780,7 @@ addEventListener('beforeinstallprompt', e => { e.preventDefault(); window._insta
 A.gtInstall = () => window._installEvt?.prompt();
 
 function info(c) {
-  c.innerHTML = `<h2>Über das BMA Servicebuch</h2><p>Version 1.19.0${window.SBAndroid?.version ? ` (Android-App ${esc(window.SBAndroid.version())})` : ''} – Zusammenführung von <b>BMA Prüfbuch</b> (V97) und <b>Service Assistant</b> (v86, ergänzt um v87–v89), neu aufgebaut.</p>
-    <ul><li>Aus dem Prüfbuch: Kundenübersicht mit Quartalsfarben, alle Anlagentypen (BMA, EMA, RWA, SAA/ELA, Feststellanlage, Sicherheitsbeleuchtung), Prüfpunktkataloge mit „gilt für Wartung/Inspektion“, Inbetriebnahme, Ab- und Anmeldung der ÜE, Netzteilrechnung, Offline-Betrieb mit Server, Dokumentablage.</li>
-    <li>Aus dem Service Assistant: Melder-Matrix, Steuermatrix, Mithören der Schnittstelle, Import von Melderlisten und Ereignisspeichern (Esser, Hekatron, Hertek, Notifier), Ereignisabgleich, Einsätze mit Unterschrift, Montageplanung, Unterweisung, Aufträge mit Positionen und Verlauf, Kalender mit eigenen Terminen, Listen und Auswertungen, Statistik, Steuergruppen mit Einheiten, Geräteverwaltung mit Fernlöschung.</li>
-    <li>Neu in 1.4 (aus dem Service Assistant v87–v89): Protokolle nachträglich bearbeiten (Revisionen R01, R02 …), Einsatzart Abnahme, interne Aufträge und Folgeschritte im selben Auftrag, EP-Positionen, Reiter der Auftragsseite, Pläne als PDF,
-    Mail-Versand mit Versandnachweis, Codes live scannen, Datenumfang je Gerät, Tätigkeiten je Hersteller und Fabrikat, Android-App.</li>
-    <li>Neu in 1.5: Geräte koppeln mit Einmal-Code des Administrators (wie im Service Assistant), Bindung des Geräts an ein Konto, die App mit eigener Datenbank – vollständig ohne Verbindung nutzbar, Abgleich von selbst –, lokale Datenbank bereinigen.</li>
-    <li>Neu in 1.19.0 (20.12.2026): Reiter „Import &amp; Zentrale“ – Herstellerdateien einmal einlesen, Zentrale mit Baugruppen, Netzteile und Geräte übernehmen, auch an der Anlage ohne Vorgang; Zentralen und Baugruppen in der Geräteliste (mehrere Zentralen, Hauptzentrale); Dokument-Editor untereinander mit Spalten nach Inhalt; QR-Code der Anlage nur mit Kennung; „Karte“ auf Objektseite und Anlagenübersicht; festes Raster für Listen mit Knöpfen; ein abgelehntes Feld verwirft beim Abgleich nicht mehr den ganzen Eintrag.</li>
-    <li>Neu in 1.18.0 (20.12.2026): Bedienbarkeit und Vorbelegung – Stunden aus Zeiten vor Ort (halbe Stunden), „＋“ am Ende der Ablaufleiste, Stand direkt im Auftrag weiterschalten, Klick auf einen Auftrag öffnet den Auftrag, ein Schritt „Begleitung Sachverständigenabnahme“, Errichtung / Montage entfällt; Inbetriebnahme mit vorbelegten Angaben, Checkliste „Abnahme &amp; Aufschaltung“ ohne Vorbelegung und nur einmal, neue Reiterfolge, kurze Hinweise im Bericht, Reihenfolge der Auslösung als Liste unter der Melder-Matrix; Dokumente im Schritt „Dokumentation“ erstellen; Auftragsnummer, Techniker, Titel und vieles mehr sind schon ausgefüllt.</li>
-    <li>Neu in 1.17.0 (19.12.2026): Auftrag als Kette von Schritten – das Büro legt mit der Auftragsart die Schritte fest, Ablaufleiste mit dem Stand je Schritt, Auftragsblatt mit Arbeitsauftrag und Sammlung, „Fertig melden“ mit Prüfliste, Zurückgeben und Abschließen durch das Büro, Einsatz abschließen mit Nachweis auf Papier, „Heute“ im Mein Bereich; Knopf „Kunde“ in jedem Schritt; Kunden-, Objekt- und Anlagenübersicht übersichtlicher (Suche, kompakte Karten am Handy, „Vor Ort“, Stand am Kunden); Design „Service Assistant“.</li>
-    <li>Neu in 1.16.0 (Listen vom 15. und 16.12.2026): Anlagendaten nur noch über einen Vorgang ändern, jeder Vorgang hängt an einem Auftrag, nur noch die Auftragsansicht; Protokolle als Dokumente mit Siegel, zweistufiger Unterschrift und Nachholen; Prüfergebnis als Auswahlliste; Steuergruppen als Karten, neue Steuermatrix mit Simulation, Übertragungseinrichtung mit übertragenen Meldungen; Import Hekatron DataCenter und Integral-Teilnehmerdaten, mehrere Dateien zugleich, Artikel und Akkus aus dem Import; zweiter Abschluss derselben Prüfung wird Revision; Blockschaltbild: Geräte frei verschieben, Reihenfolge per Ziehen, mehrere Geräte anlegen; Gerätekatalog mit Schraner-Peripherie und weiteren VdS-Nummern.</li>
-    <li>Neu in 1.14.0: „Mein Bereich“ als Startseite mit eigenen Kunden, fälligen Wartungen, laufenden und pausierten Vorgängen, Terminen und nahen Fristen; Starten, Pausieren und Fortsetzen mit Zeiten vor Ort als Tabelle; Priorität und Frist am Auftrag; Technikerverwaltung mit Personen ohne Konto und Zusammenführen; Gerätetypen nach Hersteller und neues Geräteverzeichnis; Blockschaltbild nur mit erfasster Feuerwehrperipherie; Inspire-Import, Steuergruppen-Vorschlag mit Freigabe und Netzteil am Modul; Sync-Symbol gelb/rot.</li>
-    <li>Neu in 1.13.0: Melder-Matrix mit festem Gruppenkopf (MG, Typ, geprüft/von, Ring) in der Optik des Service Assistant, ein Reiter „Meldegruppen und Melder“, Steuermatrix unter Anlagentechnik, Plan als Popup; Planeditor mit Gerätelisten (geplant ↔ Anlage), Ablage unter Dokumente, Messtabelle und einheitlicher Leiste; Teilnehmerliste je Ring im Blockschaltbild; Felder statt Komma-Listen; Tasten („?“ zeigt sie).</li>
-    <li>Neu in 1.12.1: Dokumentation an der Anlage auch ohne Vorgang und im Nachhinein (Anlage › Dokumente › Dokumentation erstellen), Blockschaltbild Ringe aus dem Melderimport an der Anlage oder aus den Meldegruppen, Aufklapplisten am Handy ganz im Bild.</li>
-    <li>Neu in 1.12.0: Melderprüfung mit Klickfolge (geprüft → Mangel → nicht möglich → offen) und Menü per Rechtsklick (Bemerkung, ganze Gruppen), Symbole der Meldertypen in der Melder-Matrix, Filter und Zusammenfassungen nach Meldertyp und Primärleitung; Inbetriebnahme: Energieversorgung und Netzteile auf einer Seite, Tabulator durch alle Felder, Unterreiter der Anlage, Bereiche als Baum; Meldegruppen und Melder ohne Komma-Listen; Symbole in Gruppen mit eigener Ordnung; Blockschaltbild ohne Kreuzungen und überlappende Schriften, Zentrale/Peripherie und Ringe getrennt; Planstände mit Revisionsnummer; Ablage beim Auftragsabschluss; schlankere GitHub-Tests.</li>
-    <li>Neu in 1.11.0: Blockschaltbild in Blattform aus den Anlagendaten mit Klick-Editor (Kabel, Symbole, Ein-/Ausgänge, Feuerwehrperipherie, Ringe je Zentrale, Abschnitte, Firmenlogo), Plan-Editor mit Voreinstellungen, MG/Nr. und Adresse/SN am Marker, Zoom und Ebenen löschen, Symbole nach BHE, TAB nach Postleitzahl, Reiterleisten mit „Mehr“, Layout ohne Überlappungen auf Handy, Tablet und PC.</li>
-    <li>Neu in 1.10.0: geltende TAB der Feuerwehr in den Checklisten (am Objekt, aus dem Ort vorgeschlagen, je Vorgang änderbar, eigene Zuordnung der Orte), Checkliste „Abnahme & Aufschaltung“ in der Inbetriebnahme, aufgeräumte Aufträge (kompakter Kopf, eine Reiterleiste mit „Mehr“, Kennzahlenzeile), Typen nach Hersteller, Quellen nur aus Normen.</li>
-    <li>Neu in 1.9.0: Auftrag mit Reitern und Phasen (Übersicht, Termine, Pläne, je Phase ein Reiter, Gesamt), Aufgaben mit Frist und Material, Serientermine mit Teilen und Absagen, Pläne beim Objekt mit eigenen Ebenen, Dokumentstände R01, R02 …, Checklisten für Unterweisung und Übergabe; Prüfpunkte der Inbetriebnahme gestrafft – Anzahl je Meldertyp aus der Melder-Matrix („manuell erfassen“), Schallpunkte im Reiter Schallmessung.</li>
-    <li>Neu in 1.8.0: Kunde, Objekt und Anlage werden getrennt angelegt und frei zugeordnet – ein Objekt kann mehrere Kunden mit Rolle (frei, mit Haken „erhält Protokolle“) haben, ein Kunde mehrere Objekte; Vertragskunde an der Anlage, optionaler Kunde am Auftrag; neue Objektseite; Ansprechpartner mit Funktion, am Auftrag als Liste; „＋ Neu“ in jeder Auswahl (Kunde, Objekt, Anlage, Ansprechpartner, Auftragsposition, Lieferschein); Löschen nennt bestehende Verbindungen statt mitzulöschen.</li>
-    <li>Neu in 1.7.0: Inbetriebnahme als Arbeitsplatz – Reiter Übersicht (mit Notizen: frei, To-do, fürs Protokoll), Pläne, Anlage (Entwurf: Melder, Meldegruppen, Netzteile, Steuerungen, Bereiche, Komponenten werden in der IBN angelegt und erst beim Abschluss übernommen; Bestand gesperrt, Melder in die IBN holen, Tausch kennzeichnen, Import mit Vorschau Bestand/neu/entfällt), Prüfung (Melder-Matrix mit Prüfumfang, Sammelhaken, Kontrollliste gegen den Ereignisspeicher mit erster Auslösung), Prüfpunkte, Schallmessung (Messpunkte, Schallpegel und STIPA, auf dem Plan), Dokumentation (Dokumente aus den Daten, aus Word/Excel-Vorlagen oder aus Blöcken, Kopf mit drei Kacheln, Unterschrift als Strichdaten, Fertigstellen als PDF) und Bericht (Abschluss mit Bemerkung bei offenen Meldern, Rückfrage zu entfallenden Meldern); Meldertausch als eigener Vorgang (getauschte Melder gelten als ungeprüft, Prüfung zählt im Jahr); Aufträge mit mehreren Anlagen, eigener Auftragsseite mit verknüpften Vorgängen, „＋ Vorgang“, Stunden mit Fahrzone, Material mit Rücklieferung, Lieferscheinen, Aufmaß und Nachweis-Stand; Planbibliothek mit Markern (Melder, Messpunkte, Notizen), Sprung aus der Melder-Matrix per Rechtsklick/Langdruck; Blockschaltbild aus der Ringliste des Melderimports (Esser, Hekatron, Hertek), Netzwerk und abgesetzte Bedienteile; Firmenlogo unter Einstellungen › Dokumente.</li>
-    <li>Neu in 1.6.0: Kundenliste importieren neu – Kunden und Anlagen werden über Kunden-Nr., Name, Anschrift, Anlagennummer, Typ und Objekt erkannt (Schreibweisen und Abkürzungen eingeschlossen), Übersicht mit Kacheln als Filter und „vorhanden ↔ importiert“ nebeneinander, Zusammenfassung vor dem Übernehmen, Übernahme ganz oder gar nicht, Importprotokoll; unklare Fälle kommen in die Klärungsliste (Vorgänge › Klärung: gegenüberstellen, Felder wählen, zusammenführen, nur einen behalten – der andere Kunde wird ausgeblendet und seine Anlagen gekündigt –, beide behalten, mögliche Doppel im Bestand suchen); Kündigung fehlender Anlagen nur bei „Liste ist vollständig“ und ausdrücklicher Auswahl, „Kein Wartungsvertrag“ in der Datei nur als Vorschlag (Häkchen, Standard aus), Reaktivierung beim Wiederauftauchen; doppelte Anlagennummern mit Rückfrage (zusätzliche Anlage, später, ggf. ohne Anlagennummer zuordnen); vorhandene Anschriften werden nie überschrieben; Anlagen ohne Wartungsvertrag und Kunden ohne Anlage mit Vertrag nur unter „Ohne Wartungsvertrag“ bzw. „auch ohne Vertrag“; Import und Klärungsliste nur für Projektleiter mit uneingeschränkter Sicht.</li>
-    <li>Neu in 1.5.5: Felder je Wartungsintervall (monatlich bis 3-jährlich), Filter überfällig und fällig in 30/90 Tagen, Kundenseite mit weiteren Adressen und Ansprechpartnern (im Auftrag auswählbar), ganze Zeile der Übersicht anklickbar, Kopfzeile und Menü am Handy neu, Tasten zum Reiterwechsel unten, Smartphone koppeln mit QR-Code sowie wählbarer Adresse und Port, Einstellungen „Konto & Geräte“ und „Synchronisierung“, Anlagentypen umbenannt.</li>
-    <li>Neu in 1.5.4: Wartungsintervall statt Quartalshaken (Übersicht mit Halbjahres- und Jahresfeld), Suchfenster für Kunde, Objekt und Anlage, „wie Kunde“ beim Objekt, Kalender als Startseite, an der Anlage ein Reiter „Vorgänge“, Anlegen in den Unterreitern von Vorgänge, Prüfpunkte nicht vorhandener Geräte werden gemerkt und ausgeblendet, Ansicht springt nicht mehr, Wischen großzügiger, Einstellungen neu geordnet (Darstellung, Abgleich mit Sperrfrist), Formatierung überarbeitet.</li>
-    <li>Neu in 1.5.3: Hauptmenü neu geordnet, „Vorgänge“ (Aufträge und Einsätze) mit Unterreitern, Listen am Handy als Karten mit festem Raster, feste Datenblöcke, Kalender und Menü am Handy, Reiterwechsel per Wischen, „Meine Geräte“, Kopplungscode für Administratoren ohne Freigabe.</li>
-    <li>Neu in 1.5.2: Korrekturen aus dem Prüfbericht – Gerätesperre in zwei Stufen, Neu koppeln nur angemeldet oder nach dem Leeren, zwei Geräte-Kennwörter, kein Passwort-Prüfwert auf Geräten, Umbinden mit Abgabe offener Änderungen, abgelehnte Änderungen als Konflikt, Verschlüsselung mit Bindung an den Platz, härtere Sperrfrist mit Restzeit, Bluetooth-Grenzen am Server, https für Geräte.</li>
-    <li>Neu in 1.5.1: Abgleich über Netzwerk und Bluetooth (Bluetooth: Stammdaten von selbst, Weiteres je Anlage auf Anforderung, große Dateien über das Netzwerk), Daten auf dem Gerät verschlüsselt, einstellbare Sperrfrist, eigenes Gerät sperren, Kopplungscode anfordern mit Freigabe.</li></ul>
+  c.innerHTML = `<h2>Über das BMA Servicebuch</h2><p>Version 1.20.0${window.SBAndroid?.version ? ` (Android-App ${esc(window.SBAndroid.version())})` : ''}</p>
+    <p class="mut">Nachfolger von BMA Prüfbuch und Service Assistant. Was sich in welcher Version geändert hat, steht in <b>AENDERUNGEN.md</b> im Programmordner.</p>
     <p class="mut">${esc(F.KAT.stand)}</p>`;
 }

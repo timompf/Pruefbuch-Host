@@ -14,7 +14,7 @@ import * as DST from './dokstand.js';
 import { dokStand } from './signatur.js';
 import { mithoerenPanel, mithoerenAktiv } from './mitlesen.js';
 import { ereignisImportDialog } from './importe.js';
-import { artikelZuPunkt } from './wiki.js';
+import { artikelZuPunkt, anleitungLink, anleitungA } from './wiki.js';
 import { plausWartung, plausNetz, plausHtml, plausStand, sidVon } from './plaus.js';
 import * as MP from './melderpruefung.js';
 import { reihenfolgeKarte } from './reihenfolgeliste.js';
@@ -54,7 +54,7 @@ export async function pruefungStarten(aid, art) {
   const jj = new Date().getFullYear(), qj = quartalVon(heute());
   const termin = liste('termin', t => t.anlage === aid && !t.erledigt && +t.jahr === jj).sort((x, y) => Math.abs(x.quartal - qj) - Math.abs(y.quartal - qj))[0];
   const w = { art: 'Wartung', jahr: String(jj), quartal: String(termin?.quartal || qj), datum: heute(), techniker: S.benutzer.name };
-  const ok = await dialog('Prüfung starten', `<p class="mut">${esc(F.anlageTitel(a))}</p><div class="raster">${felder([['art', 'Art', 'wahl', { werte: ART(), pflicht: true }],
+  const ok = await dialog('Prüfung starten', `${anleitungLink('bedienung-wartung')}<p class="mut">${esc(F.anlageTitel(a))}</p><div class="raster">${felder([['art', 'Art', 'wahl', { werte: ART(), pflicht: true }],
     ['jahr', 'Vertragsjahr', 'wahl', { werte: [jj - 1, jj, jj + 1].map(String), pflicht: true }], ['quartal', 'Quartal dieser Arbeit', 'wahl', { werte: ['1', '2', '3', '4'], pflicht: true }],
     ['datum', 'Wartungstag', 'datum', { pflicht: true }], ['techniker', 'Techniker (Vor- und Nachname)', 'liste', { werte: F.techniker, pflicht: true }]], w)}</div>
     ${termin ? `<p class="mut">Geplanter Termin: Q${termin.quartal}/${termin.jahr} ${de(termin.datum)}</p>` : ''}`, {
@@ -152,7 +152,7 @@ export function prPlaus(p, a) {
 // ---------------------------------------------------------------- 1. Kopfdaten
 function kopf(c, p, a) {
   const k = p.kopf || {};
-  c.innerHTML = `<h2>Kopfdaten</h2><div class="raster karte" id="kopff">${felder([['art', 'Art', 'wahl', { werte: ART(), pflicht: true }], ['jahr', 'Vertragsjahr', 'zahl'], ['quartal', 'Quartal dieser Arbeit', 'wahl', { werte: ['1', '2', '3', '4'] }]], { art: p.art, jahr: p.jahr, quartal: String(p.quartal) }, 'pk-')}
+  c.innerHTML = `<h2>Kopfdaten</h2>${anleitungLink('bedienung-wartung')}<div class="raster karte" id="kopff">${felder([['art', 'Art', 'wahl', { werte: ART(), pflicht: true }], ['jahr', 'Vertragsjahr', 'zahl'], ['quartal', 'Quartal dieser Arbeit', 'wahl', { werte: ['1', '2', '3', '4'] }]], { art: p.art, jahr: p.jahr, quartal: String(p.quartal) }, 'pk-')}
     <fieldset class="feld breit"><legend>Wartungstage</legend><div id="tage">${(p.tage || []).map((t, i) => `<span class="tag"><input type="date" value="${t}" data-c="prTag" data-i="${i}" aria-label="Wartungstag ${i + 1}">${i ? `<button class="b mini" data-a="prTagWeg" data-i="${i}" aria-label="Tag entfernen">×</button>` : ''}</span>`).join('')}<button class="b mini" data-a="prTagNeu">＋ Tag</button></div></fieldset>
     <div class="feld breit">${zeitenFuer('pruefung', p.id)}</div>
     <label class="feld breit"><span>Techniker (vollständige Namen, je Zeile einer)</span><textarea rows="2" data-c="prTechniker">${esc((p.techniker || []).join('\n'))}</textarea></label>
@@ -195,7 +195,7 @@ A.prUeZust = el => { setze({ ue: { ...(hol(PID).ue || {}), zustimmung: el.checke
 function maengel(c, p, a) {
   const L = liste('mangel', m => m.anlage === a.id && (F.istOffen(m) || m.behoben?.pruefung === p.id)).sort((x, y) => sortDe(x.datum, y.datum));
   const ab = p.abgestellt || {};
-  c.innerHTML = `<div class="titelzeile"><h2>Offene Mängel</h2><button class="b" data-a="prMangelNeu">＋ Neuer Mangel</button></div>
+  c.innerHTML = `<div class="titelzeile"><h2>Offene Mängel</h2><button class="b" data-a="prMangelNeu">＋ Neuer Mangel</button></div>${anleitungLink('bedienung-maengel')}
     <p class="mut">Mängel bleiben in jedem neuen Protokoll, bis sie als abgestellt gekennzeichnet sind. Abgestellt wird beim Abschließen der Prüfung.</p>
     <table class="liste k-abstell"><thead><tr><th>Abgestellt</th><th>Ort</th><th>Mangel</th><th>Festgestellt</th><th>Bemerkung zur Abstellung</th></tr></thead><tbody>
     ${L.map(m => `<tr><td><input type="checkbox" data-c="prAbgestellt" data-id="${m.id}" ${ab[m.id] ? 'checked' : ''} aria-label="abgestellt"></td><td>${esc(F.mangelOrt(m))}</td><td>${esc(m.text)}${m.pruefung === p.id ? ' <span class="marke blau">neu</span>' : ''}</td>
@@ -245,7 +245,7 @@ export function matrixMelder(p, a, frueher = null) {
   const E = melderErg(p), G = new Map((p.art === 'Inbetriebnahme' || p.art === 'Meldertausch' ? Object.values(ENT.entwurfMitBestand(p, a.gruppen).gruppen || {}) : F.gruppenVon(a)).map(g => [+g.mg, g]));
   return melderListe(p, a).map(m => { const g = G.get(+m.mg) || {}, e = E[m.key]; const gm = (Array.isArray(g.melder) ? g.melder : Object.values(g.melder || {})).find(x => +x.nr === +m.nr) || {}; return { ...m, artName: F.melderTypName(m.art), text: g.text || '', ring: g.ring || '', zustand: MP.zustand(e, frueher?.get(m.key)), bem: e?.bem || '', lage: m.lage || gm.lage || '', fe: frueher?.get(m.key)?.e || '' }; });
 }
-const MATRIX_HINWEIS = '<p class="mut klein" id="mx-hinweis">Ein Klick schaltet weiter: geprüft → Mangel → nicht möglich → offen. Rechtsklick (am Handy: lange drücken) öffnet das Menü mit allen Ergebnissen, Bemerkung, Plan und Notiz – auch an der Gruppe („⋯“).</p>';
+const MATRIX_HINWEIS = () => `<p class="mut klein" id="mx-hinweis">Ein Klick schaltet weiter: geprüft → Mangel → nicht möglich → offen. Rechtsklick (am Handy: lange drücken) öffnet das Menü mit allen Ergebnissen, Bemerkung, Plan und Notiz – auch an der Gruppe („⋯“). ${anleitungA('bedienung-melderpruefung')}</p>`;
 function melder(c, p, a) {
   const G = F.gruppenVon(a), E = melderErg(p), js = F.jahresStand(a.id, p.jahr, p.id), alle = F.melderVon(a), M = matrixMelder(p, a, js);
   const RV = reihenfolgeVon(p, a), RFK = new Map(RV.map(r => [`${r.mg}/${r.nr}`, r]));   // 16.12.2026 (2.1): Klicknummer und Reihenfolge je Melder
@@ -255,7 +255,7 @@ function melder(c, p, a) {
     <div class="kennzahlen"><span><b>${n.ok}</b> geprüft</span><span><b class="rot">${n.mangel}</b> Mangel</span><span><b>${n.np + n.pnm}</b> nicht prüfbar</span><span><b>${alle.length}</b> Melder</span>
     <span class="${nochJahr && pflichtMelder(p) ? 'rot' : ''}"><b>${nochJahr}</b> im Jahr ${p.jahr} noch ungeprüft${pflichtMelder(p) ? ' (in dieser Prüfung fällig)' : ''}</span></div>
     ${mithoerenPanel(p, a)}
-    ${G.length ? MATRIX_HINWEIS + MX.filterLeiste('p:' + p.id, M, { frueher: true }) : ''}
+    ${G.length ? MATRIX_HINWEIS() + MX.filterLeiste('p:' + p.id, M, { frueher: true }) : ''}
     <p class="legende"><span class="lg"><span class="mz ok">✓</span> geprüft</span> <span class="lg"><span class="mz mangel">✗</span> Mangel</span> <span class="lg"><span class="mz np">–</span> nicht möglich / nicht prüfpflichtig</span> <span class="lg"><span class="mz frueher">Q2</span> früher im Jahr geprüft</span> <span class="lg"><span class="mz">&nbsp;</span> offen</span> <span class="lg"><span class="mz mit-bem">&nbsp;</span> mit Bemerkung</span></p>
     <div class="melder-matrix" id="pr-matrix">${G.map(g => `<div class="mzeile" data-mg="${g.mg}"><div class="mkopf"><b>MG ${g.mg}</b><small>${esc(g.text || '')}</small><button class="b mini" data-a="prGruppeOk" data-mg="${g.mg}" title="Alle offenen Melder dieser Gruppe als geprüft">alle ✓</button><button class="b mini" data-gm="${g.mg}" title="Ganze Gruppe: Mangel, nicht möglich, zurücksetzen …" aria-label="Menü der Meldegruppe ${g.mg}">⋯</button></div>
       <div class="mzellen">${(g.melder || []).map(m => { const k = `${g.mg}/${m.nr}`, e = E[k], f = js.get(k), art = m.art || g.art, z = MP.zustand(e, f), r = RFK.get(k);
@@ -538,7 +538,7 @@ export function abschlussHinweise(p, a) {
 function abschluss(c, p, a) {
   const l = luecken(p, a), ab = abgleich(p, a);
   const w = { umgebung: p.texte?.umgebung, ueberwachung: p.texte?.ueberwachung, nutzung: p.texte?.nutzung, notiz: p.texte?.notiz, maengel: p.texte?.maengel, zustand: p.zustand };
-  c.innerHTML = `<h2>Abschluss</h2><div class="raster karte" id="absf">${felder([['umgebung', 'Abweichung: veränderte Umgebungsbedingung', 'text', { platz: 'keine' }], ['ueberwachung', 'Abweichung: veränderte Überwachung', 'text', { platz: 'keine' }],
+  c.innerHTML = `<h2>Abschluss</h2>${anleitungLink('bedienung-abschluss')}<div class="raster karte" id="absf">${felder([['umgebung', 'Abweichung: veränderte Umgebungsbedingung', 'text', { platz: 'keine' }], ['ueberwachung', 'Abweichung: veränderte Überwachung', 'text', { platz: 'keine' }],
     ['nutzung', 'Abweichung: veränderte Nutzung', 'text', { platz: 'keine' }], ['maengel', 'Neue Mängel zur Anlage (je Zeile einer; „keine“ legt keinen an)', 'textlang', { zeilen: 3 }],
     ['notiz', 'Bemerkungen', 'textlang', { zeilen: 3 }], ['zustand', 'Anlagenzustand', 'wahl', { werte: F.listen().zustand, pflicht: true }]], w, 'ab-')}</div>${zusatzHtml(p, a, 'abschluss')}
     ${(() => { const pl = prPlaus(p, a); return pl.length ? `<h3>Plausibilitätsprüfung</h3>${plausHtml(pl, p.abw, 'p:' + p.id, !F.darf(1))}` : ''; })()}

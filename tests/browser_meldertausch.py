@@ -11,8 +11,8 @@ try:
         b, pg = browser(U, p)
         pg.goto(U.host + "/#/anlage/a1/pruefungen"); pg.click('[data-a="pruefungNeu"][data-art="Meldertausch"]'); ok(pg)
         pid = vorgang_offen(pg)
-        pg.wait_for_selector("#ph-abschnitte .ph-leiste a")   # 16.12.2026 (1.0a): als Phasenreiter des internen Auftrags
-        nav = [x.strip() for x in pg.locator("#ph-abschnitte .ph-leiste a").all_inner_texts()]
+        pg.wait_for_selector("#ph-abschnitte a")   # 16.12.2026 (1.0a): als Phasenreiter des internen Auftrags; seit 20.12.2026 in der Leiste links
+        nav = [x.strip() for x in pg.locator("#ph-abschnitte a:not(.neben)").all_inner_texts()]
         L.pruefe(nav == ["Angaben", "Anlage", "Melder", "Bericht"], "Abschnitte Angaben (bisher „Überblick“) · Anlage · Melder (bisher „Prüfung“) · Bericht – gewollte Änderungen 19.12.2026", nav)
         ibn_zu(pg, "anlage")
         pg.click('#ia-matrix [data-k="1/1"]', button="right"); pg.click('.kontextmenue [data-mm="s:getauscht"]')   # seit 13.12.2026 über das Menü statt Vorauswahl

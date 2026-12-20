@@ -194,15 +194,6 @@ try:
     s, x = req("/api/abgleichsdatei", dict(datei, kennung="anderer"), TT); pruefe(s == 409, "Datei eines fremden Servers abgelehnt")
     s, x = req("/api/abgleichsdatei", {"art": "etwas"}, TT); pruefe(s == 422, "keine Abgleichsdatei erkannt")
 
-    enc = base64.b64encode(open(os.path.join(HIER, "beispieldaten", "sa_beispiel.enc"), "rb").read()).decode()
-    s, x = req("/api/import/serviceassistant", {"passwort": "Test-Passwort1!", "datei": enc}, TT); pruefe(s == 403, "SA-Übernahme nur Administrator")
-    s, x = req("/api/import/serviceassistant?probe=1", {"passwort": "falsch", "datei": enc}, A); pruefe(s == 422 and "Passwort" in x["fehler"], "falsches Passwort erkannt")
-    s, x = req("/api/import/serviceassistant?probe=1", {"passwort": "Test-Passwort1!", "datei": enc}, A); pruefe(s == 200 and x["bericht"]["anzahl"]["anlage"] == 2, "Probe meldet zwei Anlagen")
-    s, x = req("/api/daten/sa-a1", token=A); pruefe(x.get("fehlt"), "Probe schreibt nichts")
-    s, x = req("/api/import/serviceassistant", {"passwort": "Test-Passwort1!", "datei": enc}, A); pruefe(s == 200, "SA-Datenbank übernommen")
-    s, x = req("/api/daten/sa-a1", token=A); pruefe(s == 200 and x["d"]["gruppen"], "SA-Anlage mit Meldegruppen")
-    s, x = req("/api/daten/katalog", token=A); pruefe(s == 200 and any(t.get("name") == "Videoüberwachung" for t in x["d"]["typen"].values()), "eigener SA-Anlagentyp angelegt")
-
     sys.path.insert(0, os.path.join(BASIS, "lib")); import sa_import as SA
     roh = os.urandom(5000)
     blob = SA.sicherung_verschluesseln(roh, "Sicher!2026"); pruefe(blob[:4] == b"SBV1" and roh not in blob, "Sicherung verschlüsselt")
@@ -233,7 +224,7 @@ try:
     s, x = req("/api/dateien/" + fid, token=TT); pruefe(s == 404, "fremde Datei nicht abrufbar")
     s, x = req("/api/dateien/" + fid, token=TT, methode="DELETE"); pruefe(s == 404, "fremde Datei nicht löschbar")
     s, x = req("/api/dateien?anlage=vorlagen&bezug=vorlage%3Amgverz&name=v.docx", token=TT, roh=b"PK"); pruefe(s == 403, "Firmenvorlage nur Administrator")
-    s, x = req("/api/sync", {"aenderungen": "x"}, TT); s2, x2 = req("/api/import/serviceassistant", [1, 2], A); pruefe(s == 400 and s2 == 400, "kein JSON-Objekt → 400")
+    s, x = req("/api/sync", {"aenderungen": "x"}, TT); s2, x2 = req("/api/import/servicebuch", [1, 2], A); pruefe(s == 400 and s2 == 400, "kein JSON-Objekt → 400")
     print("Servertests bestanden: %d Prüfungen" % ok)
 finally:
     proc.terminate()

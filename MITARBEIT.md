@@ -16,7 +16,7 @@ Zwei Repositorys:
 
 ## Feste Regeln
 - **Nie direkt auf `main` pushen.** `main` ist geschützt; alles läuft über Pull Requests mit grünen Tests.
-- **Versionsnummer** (`VERSION` in `server.py`, `web/sw.js`, Über-Text, `LIES MICH.txt`) ändert nur der **Release-Pull-Request** (macht Timon bzw. wer das Release verantwortet). Feature-Pull-Requests lassen sie unverändert – sonst gibt es bei jedem zweiten Pull Request Konflikte.
+- **Versionsnummer** (`VERSION` in `server.py`, `web/sw.js`, Über-Text, `LIES MICH.txt`) ändert nur der **Release-Pull-Request** (macht Timon bzw. wer das Release verantwortet). Feature-Pull-Requests lassen sie unverändert – sonst gibt es bei jedem zweiten Pull Request Konflikte. Neue Funktionen erhöhen die zweite Stelle (1.19.0 → 1.20.0); bei kleineren Änderungen (Korrekturen, Texte, kleine Verbesserungen) genügt die dritte Stelle (1.20.0 → 1.20.1).
 - **Nicht gleichzeitig an denselben großen Dateien umbauen** (`server.py`, `web/js/app.js`, `web/js/anlage.js`): vorher absprechen. Neue Funktionen möglichst in eigene Module.
 - **Keine echten Kundendaten, Kennwörter, Schlüssel** ins Repository. Testdaten nur erfunden (`tests/beispieldaten/`). Herstellerunterlagen („Fachwissen“) bleiben auf dem eigenen Rechner.
 - Vor dem Weiterarbeiten an einem älteren Branch `main` hereinholen (`git merge main`) und Konflikte selbst lösen.

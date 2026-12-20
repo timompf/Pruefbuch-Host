@@ -133,7 +133,12 @@ try:
             L.pruefe(pos() == vor, "Schaltflächen stehen mit Auswahl am selben Platz", [vor, pos()])
             pg.click('#mg-auswahl [data-w="ring"]'); pg.locator("dialog[open] #ma-ring").select_option(label="anderer Wert …"); pg.locator("dialog[open] #ma-ring").fill("Ring 7"); ok(pg); ruhe(pg)
             L.pruefe([g.get("ring") for g in hol(pg, "a1")["gruppen"]] == ["Ring 7"] * 3, "Sammelaktion „Primärleitung zuweisen“ wirkt auf die Auswahl")
-            L.pruefe("7" == pg.inner_text('#at-matrix .mzeile[data-mg="2"] .minfo [data-i="ring"]').strip() and "2021" in pg.inner_text('#at-matrix .mzeile[data-mg="1"] .mrechts') and "nicht automatisch" in pg.inner_text('#at-matrix .mzeile[data-mg="3"] .mrechts'), "rechte Spalten Art und Melderalter; Typ und Primärleitung im Gruppenkopf (Nachtrag 19:59)", pg.inner_text('#at-matrix .mzeile[data-mg="1"] .mrechts'))
+            L.pruefe("7" == pg.inner_text('#at-matrix .mzeile[data-mg="2"] .minfo [data-i="ring"]').strip() and pg.locator('#at-matrix .mrechts [data-s="art"], #at-matrix .mrechts [data-s="alter"]').count() == 0, "keine rechten Spalten Art und Melderalter mehr (Auftrag 20.12.2026); Typ und Primärleitung im Gruppenkopf", pg.inner_text('#at-matrix .mzeile[data-mg="1"]'))
+            L.pruefe("Ø" in pg.inner_text("#mx-k-alter") and "ohne Angabe" in pg.inner_text("#mx-k-alter"), "Kachel „Melderalter“ unter der Matrix", pg.inner_text("#mx-k-alter"))
+            pg.click("#mx-k-alter"); pg.wait_for_selector("dialog[open] #mx-alter")
+            ma = pg.inner_text("dialog[open]"); Z = pg.locator("dialog[open] #mx-alter tbody tr").all_inner_texts()
+            L.pruefe("Melderalter" in ma and len(Z) == 4 and Z[0].startswith("2019") and Z[1].startswith("2021") and "ohne Angabe" in Z[2] and "MG 1" in Z[0] and "MG 2, 3" in Z[2] and "Summe" in Z[3] and "20" in Z[3], "Melderalter-Übersicht im Popup: Jahrgänge 2019 und 2021, ohne Angabe (MG 2, 3), Summe", Z)
+            pg.click("dialog[open] footer button"); pg.wait_for_selector("dialog[open]", state="detached")
             pg.click('[data-a="mgKeine"]')
             zelle(pg, "2/4").click(); pg.wait_for_selector("dialog[open]")
             L.pruefe("Melder" in pg.inner_text("dialog[open] h2, dialog[open] .dtitel, dialog[open] header") , "Klick auf einen Melder öffnet die Melder der Gruppe", pg.inner_text("dialog[open]")[:80])
@@ -177,6 +182,8 @@ try:
         if teil("plaus"):
             # A4 – Hinweis der Plausibilitätsprüfung als Mangel oder Bemerkung mit frei änderbarem Text
             pg.goto(U.host + "/#/anlage/a1"); pg.wait_for_selector(".plauskarte .plaus")
+            kz = pg.inner_text("#an-melderalter")
+            L.pruefe("Melderalter" in kz and "Ø" in kz and "ab 2019" in kz and "15 ohne Angabe" in kz and (pg.get_attribute("#an-melderalter", "href") or "").endswith("/technik/gruppen") and pg.locator(".an-kennzahlen > .kachel").count() == 6, "Übersicht der Anlage: Leiste Melderalter (Kurzfassung) mit Verweis auf die Übersicht unter der Matrix (20.12.2026)", kz)
             L.pruefe(pg.locator('.plaus select[data-c="plArt"]').count() == 1 and pg.locator('.plaus input[type=checkbox]').count() == 0 and "nicht bestätigt" in pg.inner_text(".plauskarte summary"), "Auswahl statt Häkchen: offen, zulässige Abweichung, Mangel, Bemerkung", pg.inner_text(".plauskarte summary"))
             W = pg.locator('.plaus select[data-c="plArt"] option').evaluate_all("L => L.map(o => o.value)")
             L.pruefe(W == ["", "abw", "mangel", "bem"], "vier Möglichkeiten", W)
@@ -424,7 +431,7 @@ try:
             pg.goto(U.host + "/#/ibn/%s/dokumentation" % pid); pg.wait_for_selector("#dk-erzeugen"); pg.click('#dk-erzeugen [data-art="mgverz"]'); warte(pg, "location.hash.startsWith('#/dokument/')"); pg.wait_for_selector("#dk-bloecke")
             # 16.12.2026 (1.0a): die IBN hat einen internen Auftrag – das Dokument steht im Rahmen des Auftrags, Phase der IBN aktiv, zurück zur Dokumentation der Phase
             zr = pg.locator("#haupt [data-zurueck]").get_attribute("href") or ""
-            L.pruefe(pg.locator("#au-internzeile").count() == 1 and pg.locator("#haupt h1").inner_text().startswith("Inbetriebnahme") and zr.endswith("/phase-%s/dokumentation" % pid), "Dokument der Inbetriebnahme: Rahmen des Auftrags bleibt, Phase aktiv, zurück zur Dokumentation", [pg.evaluate("location.hash"), zr])
+            L.pruefe(pg.locator('#au-ablauf a.aktiv[data-reiter="phase-%s"]' % pid).count() == 1 and pg.locator("#haupt h1").inner_text().startswith("Inbetriebnahme") and zr.endswith("/phase-%s/dokumentation" % pid), "Dokument der Inbetriebnahme: Rahmen des Auftrags bleibt, Phase aktiv, zurück zur Dokumentation", [pg.evaluate("location.hash"), zr])
             pg.goto(U.host + "/#/plan/" + PL); pg.wait_for_selector("#pl-svg")
             L.pruefe(pg.locator(".seitenmenue a.aktiv").inner_text().strip() == "Pläne", "Adresse ohne Herkunft (Lesezeichen): Rahmen der Anlage")
             # eigener Rahmen bei Herkunft Wartung und Auftrag (offener Punkt aus Teil 1)
@@ -523,7 +530,7 @@ try:
             L.pruefe(pg.locator("dialog[open]").count() == 0 and len(hol(pg, "a1")["gruppen"]) == vor + 1, "Strg + Enter speichert den Dialog", [pg.locator("dialog[open]").count(), len(hol(pg, "a1")["gruppen"]), vor])
         if teil("einstellungen"):
             # Bilder „einstellungen 1 / 2“ (To-Do 13.12.2026): Die Listen der Symbol-Einstellungen dürfen nicht rücken, wenn ein Symbol mit längerem Namen gewählt wird
-            pg.goto(U.host + "/#/einstellungen/listen"); pg.wait_for_selector("#le-s #le-sg"); pg.select_option("#le-sg", index=3); ruhe(pg)
+            pg.goto(U.host + "/#/einstellungen/symbole"); pg.wait_for_selector("#le-s #le-sg"); pg.select_option("#le-sg", index=3); ruhe(pg)
             S2 = pg.locator("#le-s .hed select").nth(1); n = S2.locator("option").count(); lagen = []
             for i in range(n):
                 pg.locator("#le-s .hed select").nth(1).select_option(index=i); ruhe(pg)

@@ -1,5 +1,5 @@
 """Browsertest Lastenheft 16.12.2026 (2.2, C2): Prüfergebnis als Combobox im Melder-Menü – Vorschlag mit Enter wählen (Dialog bleibt offen),
-Kategorie bestimmt das Ergebnis, freier Text wird beim Abschluss als Sonderfall abgefragt; Vorschlagsliste in Einstellungen › Vorgaben.
+Kategorie bestimmt das Ergebnis, freier Text wird beim Abschluss als Sonderfall abgefragt; Vorschlagsliste in Einstellungen › Fristen & Prüfergebnisse.
 Aufruf: python3 tests/browser_pruefergebnis.py"""
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -42,7 +42,7 @@ try:
         L.pruefe(e.get("e") == "ok" and not e.get("sonst") and e.get("bem") == "Kabel lose", "Sonderfall als „in Ordnung“ übernommen, Text bleibt als Bemerkung", e)
         pg.locator("dialog[open] [data-zu]").first.click()
         # Vorgaben: eigene Zeile anlegen
-        pg.goto(U.host + "/#/einstellungen/vorgaben"); pg.wait_for_selector("#vg-pe"); ruhe(pg)
+        pg.goto(U.host + "/#/einstellungen/pruefung"); pg.wait_for_selector("#vg-pe"); ruhe(pg)
         L.pruefe(pg.locator("#vg-pe .vgpe").count() == 8, "Vorgaben: acht Prüfergebnisse vorbelegt")
         pg.click('[data-a="vgPeNeu"]'); pg.fill('#vg-pe [data-n="8"][data-f="t"]', "Kopf fehlt"); pg.select_option('#vg-pe select[data-n="8"]', "mangel")
         pg.click('[data-a="vgSpeichern"]'); ruhe(pg)

@@ -2,6 +2,7 @@
 // Prüfungen, Mängel, Termine, Einsätze, Notizen/Aufträge, Dokumente, Ereignisse
 import * as VB from './vorbelegung.js';
 import { A, UI, $, $$, esc, de, heute, jetztIso, uid, dialog, frage, hinweis, felder, lesen, pflicht, toast, klein, sortDe, nummern, bereiche, komma, mehrzahl, zahl, verkleinern, dateiWahl, herunterladen, blobB64, feldSetzen, karteKnopf } from './kern.js';
+import { anleitungLink } from './wiki.js';
 import { S, hol, liste, speichere, loesche, dateiAblegen, dateiUrl, dateienListe, api } from './speicher.js';
 import * as F from './fach.js';
 import { kundenteilHtml } from './kunde.js';
@@ -9,6 +10,7 @@ import * as PH from './phasen.js';
 import * as BER from './bereiche.js';
 import * as MP from './melderpruefung.js';
 import * as MX from './meldermatrix.js';
+import { alterUebersicht } from './melderalter.js';
 import { gruppenWahlHtml, gruppenWahlLesen } from './gruppenwahl.js';
 import { melderImportDialog, ereignisImportDialog } from './importe.js';
 import * as SMU from './steuermatrixui.js';
@@ -51,6 +53,15 @@ export function anlageAnsicht(el, id, reiter, unter, eigen = null) {
 }
 
 // ---------------------------------------------------------------- Übersicht
+/** Kurzfassung des Melderalters (Auftrag 20.12.2026) als schmale Leiste unter den Kennzahlen (eine siebte Kachel bräche deren festes Raster);
+    die ganze Übersicht steht unter der Melder-Matrix (Anlagentechnik › Meldegruppen und Melder, Kachel „Melderalter“) */
+function melderalterLeiste(a) {
+  if (a.typ === 'EMA' || !F.typInfo(a.typ).melder) return '';
+  const M = F.melderVon(a); if (!M.length) return '';
+  const U = alterUebersicht(M.map(m => ({ mg: m.mg, ...melderJahr(m, a) })), heute());
+  const T = U.mitAlter ? [`<span>Ø <b>${U.schnitt}</b> ${U.schnitt === 1 ? 'Jahr' : 'Jahre'}</span>`, U.faellig ? `<span class="rot"><b>${U.faellig}</b> Austausch fällig</span>` : '<span>kein Austausch fällig</span>', U.bald ? `<span><b>${U.bald}</b> im nächsten Jahr</span>` : '', `<span class="mut">ab ${U.aeltestes}</span>`, U.ohne.n ? `<span class="mut">${U.ohne.n} ohne Angabe</span>` : ''] : ['<span class="mut">nicht eingetragen</span>'];
+  return `<a class="karte an-alter" id="an-melderalter" href="#/anlage/${a.id}/technik/gruppen" title="Übersicht unter der Melder-Matrix"><b>Melderalter</b>${T.join('')}<span class="an-alter-mehr">Details ›</span></a>`;
+}
 function uebersicht(c, a) {
   const o = F.objektVon(a), k = F.kundeVon(a), jj = new Date().getFullYear();
   const pr = F.pruefungenVon(a.id).filter(F.gueltig)[0], te = liste('termin', t => t.anlage === a.id && !t.erledigt && t.datum >= heute()).sort((x, y) => sortDe(x.datum, y.datum))[0];
@@ -63,6 +74,7 @@ function uebersicht(c, a) {
     <div class="kachel"><h3>Letzte Prüfung</h3><p>${pr ? `<a href="#/${F.ibnArt(pr.art) ? 'ibn' : 'pruefung'}/${pr.id}">${esc(pr.art)} ${de(pr.datum)}</a>` : '<span class="mut">keine</span>'}</p></div>
     <div class="kachel"><h3>Dokumentation</h3><p>${(() => { const n = liste('dokument', d => d.anlage === a.id && !d.weg).length; return n ? `<a href="#/anlage/${a.id}/dokumente" data-a="dokErstellen">${mehrzahl(n, 'Dokument', 'Dokumente')}</a>` : '<span class="mut">noch keine</span>'; })()}</p>${ed ? `<button class="b klein" data-a="dokErstellen" data-id="${a.id}">Dokumentation erstellen</button>` : ''}</div>
     <div class="kachel"><h3>Nächster Termin</h3><p>${te ? `${de(te.datum)} ${esc(te.art || '')}` : '<span class="mut">keiner</span>'}</p>${ed ? `<button class="b klein" data-a="terminPlanen" data-id="${a.id}">Termin planen</button>` : ''}</div></div>
+    ${melderalterLeiste(a)}
     ${(() => { const an = plausAnlage(a), ne = (a.netz || []).flatMap(n => plausNetz(n, a, null).map(h => ({ ...h, text: `${n.ort}: ${h.text}`, netz: n.id }))); if (!an.length && !ne.length) return '';
       const offen = plausOffen(a).length;
       return `<details class="karte plauskarte" data-plaus="${a.id}" ${offen || PLAUS_AUF.has(a.id) ? 'open' : ''}><summary>⚠ Hinweise der Plausibilitätsprüfung: ${an.length + ne.length}${offen ? `, davon ${offen} nicht bestätigt` : ', alle als zulässige Abweichung bestätigt'}</summary>${plausHtml(an, a.abw, 'a:' + a.id, !ed)}
@@ -206,7 +218,8 @@ function ringeSeite(z, a) {
 const MGW = { aid: '', sel: new Set(), letzte: null, shift: false };
 if (typeof document !== 'undefined') document.addEventListener('click', e => { if (e.target?.matches?.('input[data-c="mgWahl"]')) MGW.shift = e.shiftKey; }, true);
 export const ringeVon = G => [...new Set((G || []).map(g => g.ring).filter(Boolean))].sort((x, y) => String(x).localeCompare(String(y), 'de', { numeric: true }));
-const gruppenArt = (g, ema) => ema ? 'Einbruch' : g.typ === 'hand' ? 'nicht automatisch' : g.typ === 'tech' ? 'technisch' : 'automatisch';
+/** Herstellungsjahr und Austauschdatum eines Melders (aus F.melderVon) für die Melderalter-Übersicht */
+const melderJahr = (m, a) => ({ jahr: F.alterJahr(m.alter), tausch: F.melderTausch(m.alter, F.fristVon(m.g, a, (m.g.melder || []).find(x => x.nr === m.nr) || {})) });
 function gruppen(z, a) {
   const G = F.gruppenVon(a), ed = technikEd(a), alle = F.melderVon(a), jahr = +heute().slice(0, 4), js = F.jahresStand(a.id, jahr, '');
   const auto = alle.filter(m => F.istAuto(m.art)).length, ema = a.typ === 'EMA', wahl = ed && !ema && G.length > 0, GM = new Map(G.map(g => [String(g.mg), g]));
@@ -214,7 +227,7 @@ function gruppen(z, a) {
   for (const mg of [...MGW.sel]) if (!G.some(g => g.mg === mg)) MGW.sel.delete(mg);
   const n = MGW.sel.size, aus = n ? '' : 'disabled', akt = (w, t, titel) => `<button class="b klein${w === 'weg' ? ' gefahr' : ''}" data-a="mgAktion" data-w="${w}" title="${titel}" ${aus}>${t}</button>`;
   const M = alle.map(m => { const gm = (m.g.melder || []).find(x => x.nr === m.nr) || {}, eig = [gm.ring && gm.ring !== m.g.ring ? `Primärleitung ${gm.ring}` : '', gm.alter && gm.alter !== m.g.alter ? `Melderalter ${gm.alter}` : ''].filter(Boolean).join(', ');
-    return { key: m.key, mg: m.mg, nr: m.nr, art: m.art, artName: F.melderTypName(m.art), ort: m.ort, text: m.g.text || '', ring: gm.ring || m.g.ring || '', zustand: MP.zustand(null, js.get(m.key)), bem: '', lage: gm.lage || '', fe: js.get(m.key)?.e || '', eigen: eig }; });
+    return { key: m.key, mg: m.mg, nr: m.nr, art: m.art, artName: F.melderTypName(m.art), ort: m.ort, text: m.g.text || '', ring: gm.ring || m.g.ring || '', zustand: MP.zustand(null, js.get(m.key)), bem: '', lage: gm.lage || '', fe: js.get(m.key)?.e || '', eigen: eig, ...melderJahr(m, a) }; });
   const faellig = g => (g.melder || []).some(m => { const t = F.melderTausch(m.alter || g.alter, F.fristVon(g, a, m)); return t && t <= heute(); });
   z.innerHTML = `<div class="titelzeile"><h2>Meldegruppen und Melder <small class="mut">${mehrzahl(G.length, 'Gruppe', 'Gruppen')}, ${mehrzahl(alle.length, 'Melder', 'Melder')}${ema ? '' : ` (${auto} automatisch)`}</small></h2>
     ${ed ? `<div class="knopfreihe"><button class="b primaer" data-a="gruppeNeu">＋ Meldegruppe</button>${ema ? '' : '<button class="b" data-a="gruppenSchnell">Mehrere anlegen</button><button class="b" data-a="melderImport">Melder importieren</button>'}<button class="b" data-a="mgWord" ${G.length ? '' : 'disabled'}>Meldegruppenverzeichnis (Word)</button></div>` : ''}</div>
@@ -226,7 +239,7 @@ function gruppen(z, a) {
       <div class="mgl-zeile mgl-bearb">${akt('ring', 'Primärleitung zuweisen', 'Ring/Loop der gewählten Gruppen setzen')}${akt('typ', 'Art / Meldertyp', 'Art der Gruppe und Meldertyp ändern')}${akt('alter', 'Melderalter', 'Melderalter für die gewählten Gruppen oder einzelne Melder eintragen')}${akt('frist', 'Austauschfrist', 'Austausch nach Jahren')}</div>
       <b class="mgl-name weg">Löschen</b>
       <div class="mgl-zeile mgl-weg">${akt('weg', 'Löschen', 'Gewählte Gruppen löschen')}</div></div>` : ''}
-    ${G.length ? MX.filterLeiste('a:' + a.id, M, { frueher: true, stand: ['offen', 'frueher'], standTitel: `im Jahr ${jahr} geprüft`, rechts: ['gesamt', ['art', 'Art', mg => gruppenArt(GM.get(String(mg)) || {}, ema)], 'typ', 'ring', ['alter', 'Melderalter', mg => GM.get(String(mg))?.alter || '']] }) : ''}
+    ${G.length ? MX.filterLeiste('a:' + a.id, M, { frueher: true, stand: ['offen', 'frueher'], standTitel: `im Jahr ${jahr} geprüft`, rechts: [], alter: !ema }) : ''}
     ${G.length ? `<p class="legende"><span class="lg"><span class="mz frueher qf2">Q2</span> im Jahr ${jahr} geprüft</span> <span class="lg"><span class="mz">1</span> noch ungeprüft</span>${ed ? ' · Klick öffnet die Melder der Gruppe, Rechtsklick (am Handy: lange drücken) das Menü – auch an der Gruppe („⋯“)' : ''}${wahl ? ' · Gruppen über das Häkchen wählen, mit Umschalt-Klick einen ganzen Bereich' : ''}</p>` : ''}
     <div class="melder-matrix" id="at-matrix">${G.map(g => { const nm = (g.melder || []).length, zu = !ema && nm > F.grenzeMG(g);
       return `<div class="mzeile${MGW.sel.has(g.mg) ? ' gewaehlt' : ''}${zu ? ' warn' : ''}" data-mg="${g.mg}"><div class="mkopf">${wahl ? `<input type="checkbox" data-c="mgWahl" data-mg="${g.mg}" aria-label="Meldegruppe ${g.mg} wählen" ${MGW.sel.has(g.mg) ? 'checked' : ''}>` : ''}<b>MG ${g.mg}</b><small>${esc(g.text || '')}</small>${zu ? `<span class="marke rot" title="Normgrenze: höchstens ${F.grenzeMG(g)} Melder je Gruppe">über ${F.grenzeMG(g)}</span>` : ''}${faellig(g) ? `<span class="marke gelb" title="Austausch nach ${esc(g.frist)} Jahren fällig">Austausch</span>` : ''}${ed ? `<button class="b mini" data-a="gruppeBearb" data-mg="${g.mg}" title="Meldegruppe ${g.mg} bearbeiten" aria-label="Meldegruppe ${g.mg} bearbeiten">✎</button><button class="b mini" data-gm="${g.mg}" title="Gruppe: Bearbeiten, Einzelne Melder, Löschen" aria-label="Menü der Meldegruppe ${g.mg}">⋯</button>` : ''}</div>
@@ -818,7 +831,7 @@ function pruefungen(c, a) {
 // ---------------------------------------------------------------- Mängel
 function maengel(c, a) {
   const L = liste('mangel', m => m.anlage === a.id).sort((x, y) => (!F.istOffen(x)) - (!F.istOffen(y)) || sortDe(x.datum, y.datum)), ed = F.darf(1);
-  c.innerHTML = `<div class="titelzeile"><h2>Mängel</h2>${ed ? '<button class="b primaer" data-a="mangelNeu">＋ Mangel</button>' : ''}</div>
+  c.innerHTML = `<div class="titelzeile"><h2>Mängel</h2>${ed ? '<button class="b primaer" data-a="mangelNeu">＋ Mangel</button>' : ''}</div>${anleitungLink('bedienung-maengel')}
     <p class="mut">Offene Mängel erscheinen in jeder neuen Prüfung, bis sie als abgestellt gekennzeichnet sind. Eine Fehleingabe wird nicht entfernt, sondern mit Grund als „gelöscht“ vermerkt.</p>
     <table class="liste k-mangel"><thead><tr><th>Ort</th><th>Mangel</th><th>Art</th><th>Festgestellt</th><th>Fotos</th><th>Status</th><th></th></tr></thead><tbody>
     ${L.map(m => `<tr class="${F.istOffen(m) ? '' : 'erledigt'}"><td>${esc(F.mangelOrt(m))}</td><td>${esc(m.text)}</td><td>${esc(m.art || '')}${m.quelle && m.quelle !== 'Eigene Prüfung' ? `<br><small class="marke blau">${esc(m.quelle)}</small>` : ''}</td><td>${de(m.datum)}<br><small class="mut">${esc(m.von || '')}</small></td>
@@ -926,7 +939,7 @@ export async function auftragDialog(id, aid = AID, vorgabe = null) {
   const vorgaenge = !id ? '' : `<h3>Vorgänge</h3><div id="auvg">${VG.length ? `<ul class="schlicht">${VG.map(e => `<li><a href="#/einsatz/${e.id}" data-zu>${de(e.datum)} · ${esc(E.EARTEN[e.art] || e.art)}: ${esc(e.titel || '')}</a> <span class="marke ${e.status === 'abgeschlossen' ? 'gruen' : 'gelb'}">${e.status === 'abgeschlossen' ? 'abgeschlossen' : 'offen'}</span></li>`).join('')}</ul>` : '<p class="mut">Noch keine Vorgänge in diesem Auftrag.</p>'}
     ${anlVg && F.darf(1) ? `<div class="knopfreihe">${['unterweisung', 'abnahme', 'uebergabe', 'instandsetzung'].filter(k => F.darfTaetig(F.EINSATZ_TAET[k], anlVg)).map(k => `<button type="button" class="b klein" data-auvgneu="${k}">＋ ${esc(E.EARTEN[k])}</button>`).join('')}</div>` : ''}</div>`;
   const anl = !aid ? `<div class="feld breit"><span>Anlage</span>${(await import('./suchwahl.js')).wahlFeld('au-anlage', 'anlage', '')}</div>` : '';
-  const ok = await dialog(id ? (w.intern ? 'Interner Auftrag' : 'Auftrag bearbeiten') : 'Auftrag anlegen', `${w.intern ? `<p class="hinweis" id="auintern">Interner Auftrag zu einem Vorgang ohne Auftrag. Er steht nicht im Reiter „Aufträge“. Mit einer echten Auftragsnummer wird er zu einem normalen Auftrag, oder er geht in einem vorhandenen Auftrag auf: <button type="button" class="b klein" data-a="auUmwandeln" data-id="${id}">In Auftrag umwandeln</button> <button type="button" class="b klein" data-a="auZuordnen" data-id="${id}">Einem Auftrag zuordnen</button></p>` : ''}<div class="raster">${anl}${felder([['nummer', w.intern ? 'Interne Nummer' : 'Auftragsnummer', 'text', { pflicht: true, max: 32, nurLesen: !!w.intern }], ['datum', 'Datum', 'datum', { pflicht: true }], ['titel', 'Titel', 'text', { pflicht: true, max: 150 }], ['status', 'Stand', 'wahl', { werte: F.listen().auftragstatus }],
+  const ok = await dialog(id ? (w.intern ? 'Interner Auftrag' : 'Auftrag bearbeiten') : 'Auftrag anlegen', `${anleitungLink('bedienung-auftrag')}${w.intern ? `<p class="hinweis" id="auintern">Interner Auftrag zu einem Vorgang ohne Auftrag. Er steht nicht im Reiter „Aufträge“. Mit einer echten Auftragsnummer wird er zu einem normalen Auftrag, oder er geht in einem vorhandenen Auftrag auf: <button type="button" class="b klein" data-a="auUmwandeln" data-id="${id}">In Auftrag umwandeln</button> <button type="button" class="b klein" data-a="auZuordnen" data-id="${id}">Einem Auftrag zuordnen</button></p>` : ''}<div class="raster">${anl}${felder([['nummer', w.intern ? 'Interne Nummer' : 'Auftragsnummer', 'text', { pflicht: true, max: 32, nurLesen: !!w.intern }], ['datum', 'Datum', 'datum', { pflicht: true }], ['titel', 'Titel', 'text', { pflicht: true, max: 150 }], ['status', 'Stand', 'wahl', { werte: F.listen().auftragstatus }],
     ['prioritaet', 'Priorität', 'wahl', { werte: ['Niedrig', 'Mittel', 'Hoch'] }], ['massnahme', 'Grund der Maßnahme', 'textlang', { zeilen: 2 }],
     ['text', 'Beschreibung / Leistung', 'textlang', { zeilen: 3 }], ['zeit', 'Zeitaufwand', 'text'], ['zone', 'Fahrzone', 'text', { max: 10, platz: (() => { const o = F.objektVon(hol(aid || w.anlage)); return o?.zone ? `aus Objekt: ${o.zone}` : 'aus Objekt (keine hinterlegt)'; })() }], ['besonderheiten', 'Besonderheiten', 'text'], ['techniker', 'Techniker', 'liste', { werte: F.techniker }], ['notiz', 'Notiz (nur im Auftrag sichtbar)', 'text']], w)}
     ${felder([['frist', 'Frist', 'datum']], w, 'au-')}
@@ -1128,7 +1141,7 @@ A.ereignisImport = () => ereignisImportDialog(AID, null);
 A.ereignisCsv = el => import('./listen.js').then(m => { const e = hol(el.dataset.id), a = hol(AID); herunterladen(`ereignisse-${(a?.anr || a?.bez || 'anlage').replace(/[^\w.-]+/g, '_')}-${(e.zeit || heute()).slice(0, 10)}.csv`, m.csvText(['Zeit', 'Ereignis', 'MG', 'Melder', 'Zeile'], (e.ev || []).map(x => [x.ts || '', x.st || x.typ || '', x.mg ?? '', x.nr ?? '', x.zeile || x.roh || ''])), 'text/csv;charset=utf-8'); });
 A.ereignisWeg = async el => { if (await frage('Ereignisse entfernen', 'Diesen Import bzw. Mitschnitt entfernen?', 'Entfernen')) { loesche(el.dataset.id); UI.neuZeichnen(); } };
 A.einsatzNeu = el => import('./einsatz.js').then(m => m.einsatzNeu(el.dataset.id));
-// Netzteil-Dialog: Der gewählte Akkutyp setzt Hersteller und Kapazität (Liste unter Einstellungen › Auswahllisten › Akkus), solange dort nichts anderes steht
+// Netzteil-Dialog: Der gewählte Akkutyp setzt Hersteller und Kapazität (Liste unter Einstellungen › Hersteller & Typen › Akkus), solange dort nichts anderes steht
 document.addEventListener('change', e => {
   if (e.target.id !== 'f-akkutyp' || !e.target.closest('dialog')) return;
   const d = e.target.closest('dialog'), t = klein(e.target.value);

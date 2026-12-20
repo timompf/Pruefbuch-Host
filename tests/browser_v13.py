@@ -89,7 +89,7 @@ with sync_playwright() as p:
     pg.goto(URL + "/#/anlage/a1/technik/gruppen")
     pg.locator('input[data-c="mgWahl"]').first.click(); pg.click('#mg-auswahl [data-w="ring"]')      # seit 13.12.2026: Auswahl und Sammelaktion statt Zuweisen-Modus
     pg.locator("dialog[open] #ma-ring").select_option(label="anderer Wert …"); pg.locator("dialog[open] #ma-ring").fill("Ring Z"); ok(pg); time.sleep(0.4)
-    expect(pg.locator("td", has_text="Ring Z").first).to_be_visible()
+    expect(pg.locator("#mx-k-ring", has_text="Ring Z")).to_be_visible()   # seit 20.12.2026: Primärleitungen als Vorschau-Kachel
     pg.click('[data-a="mgKeine"]')
 
     # --- Word: Meldegruppenverzeichnis ausgeben und wieder einlesen
@@ -143,8 +143,9 @@ with sync_playwright() as p:
     pg.goto(URL + "/#/anlage/a1/maengel"); expect(pg.locator("td", has_text="Bauliche Änderung im Bereich Erdgeschoss")).to_be_visible()
 
     # --- Vorgaben und Registrierung
-    pg.goto(URL + "/#/einstellungen/vorgaben")
-    pg.locator("#vg-firma").fill("Servex Sicherheitstechnik"); pg.locator("#vg-akku").fill("5"); pg.locator("#vg-reg").check(); pg.click("text=Speichern"); time.sleep(1.5)
+    pg.goto(URL + "/#/einstellungen/firma"); pg.locator("#vg-firma").fill("Servex Sicherheitstechnik"); pg.click('[data-a="vgFirma"]')
+    pg.goto(URL + "/#/einstellungen/pruefung"); pg.locator("#vg-akku").fill("5"); pg.click('[data-a="vgSpeichern"]')
+    pg.goto(URL + "/#/einstellungen/benutzer"); pg.locator("#vg-reg").check(); time.sleep(1.5); pg.goto(URL + "/#/einstellungen")   # weg von der Seite, damit „Benutzer & Rechte“ unten neu geladen wird
     ctx2 = b.new_context(viewport={"width": 1200, "height": 900}); pg2 = seite(ctx2, "neu")
     pg2.goto(URL); pg2.click("text=Noch kein Zugang? Registrieren")
     d = pg2.locator("dialog[open]"); d.locator("#rg-name").fill("Nina Neu"); d.locator("#rg-login").fill("nina"); d.locator("#rg-passwort").fill("ninapasswort"); ok(pg2)
@@ -168,22 +169,6 @@ with sync_playwright() as p:
     expect(pg2.locator("a", has_text="RWA")).to_have_count(0)
     pg2.goto(URL + "/#/auftraege"); pg2.wait_for_selector("#au-suche")
     expect(pg2.locator("text=＋ Auftrag")).to_have_count(0)      # Auftragskette Stufe 1 (19.12.2026, gewollte Änderung): ohne die Tätigkeit „Aufträge“ gibt es den Knopf nicht mehr (bisher: Meldung „nicht freigegeben“)
-
-    # --- Service-Assistant-Datenbank
-    pg.goto(URL + "/#/einstellungen/uebernahme")
-    pg.locator("#sa-datei").set_input_files(os.path.join(BSP, "sa_beispiel.enc")); pg.locator("#sa-pw").fill("falsch")
-    # ein Abgleich zeichnet die Seite neu: gewählte Datei, Passwort und Ergebnis dürfen dabei nicht verloren gehen (CI 17.12.2026)
-    pg.evaluate("async () => { const k = await import('./js/kern.js'); k.UI.neuZeichnen(); }"); pg.wait_for_timeout(300)
-    pg.click("text=Prüfen")
-    expect(pg.locator("#sainfo .fehler", has_text="Passwort ist falsch")).to_be_visible(timeout=20000)
-    pg.locator("#sa-pw").fill("Test-Passwort1!"); pg.click("text=Prüfen")
-    expect(pg.locator("#sainfo", has_text="2 Anlagen")).to_be_visible(timeout=20000)
-    pg.evaluate("async () => { const k = await import('./js/kern.js'); k.UI.neuZeichnen(); }"); pg.wait_for_timeout(300)
-    expect(pg.locator("#sainfo", has_text="2 Anlagen")).to_be_visible()
-    pg.click("#sajetzt"); expect(pg.locator("#sainfo .ok, .toast", has_text="Übernommen").first).to_be_visible(timeout=20000); time.sleep(2)   # Meldung in der Karte oder als Hinweis (die Karte wird beim Abgleich neu gezeichnet)
-    pg.goto(URL + "/#/qr/ABCDEFGHJKLMNPQR"); time.sleep(0.8)
-    expect(pg.locator(".pfad", has_text="Verwaltung Ihmeplatz")).to_be_visible()
-    pg.goto(URL + "/#/anlage/sa-a1/technik/gruppen"); expect(pg.locator("#at-matrix .mkopf", has_text="Flur EG")).to_be_visible()
 
     # --- Dokumentversionen
     open(os.path.join(TMP, "plan.pdf"), "wb").write(b"%PDF-1.4 Plan A")

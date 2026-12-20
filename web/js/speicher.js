@@ -257,7 +257,7 @@ export async function geraetLeeren(ohneServer = false) {
   await new Promise(res => { const r = indexedDB.deleteDatabase(DBNAME); r.onsuccess = r.onerror = r.onblocked = () => res(); });
   if (self.caches) for (const k of await caches.keys()) await caches.delete(k);
 }
-/** Auswahl dieses Geräts für den Abgleich (Einstellungen › Konto & Geräte): '' = alles, 'zugewiesen' = nur eigene Anlagen und nachgeladene.
+/** Auswahl dieses Geräts für den Abgleich (Einstellungen › Meine Geräte): '' = alles, 'zugewiesen' = nur eigene Anlagen und nachgeladene.
  *  Danach lädt das Gerät neu und entfernt, was nicht mehr dazugehört (nicht abgeglichene Änderungen bleiben). */
 export async function umfangSetzen(u) { await ruhe(); S.umfang = u === 'zugewiesen' ? 'zugewiesen' : ''; if (!S.umfang) S.plus = []; await metaSetz('umfang', S.umfang); await metaSetz('plus', S.plus); return abgleich(true); }
 /** eine Anlage zusätzlich auf das Gerät holen (z. B. nach dem Scan ihrer Kennung) */
@@ -404,7 +404,7 @@ async function senden() {
       }
       else if (e.konflikt?.length) toast(`Gleichzeitig auf einem anderen Gerät geändert (${e.konflikt.join(', ')}): dieser Stand gilt, der andere ist am Server aufgehoben und lässt sich wiederherstellen.`);
       // einzelne Felder abgelehnt (ungültiger Wert): der Datensatz ist übernommen, nur diese Felder nicht – sie sind am Server als Konflikt aufgehoben
-      if (e.abgelehnt?.length) toast(`Nicht übernommen: ${e.abgelehnt.map(a => a.fehler).filter((t, i, l) => l.indexOf(t) === i).join(' ')} Der Eintrag ist gespeichert; der abgelehnte Wert ist unter Einstellungen › Konflikte aufgehoben.`, 'fehler');
+      if (e.abgelehnt?.length) toast(`Nicht übernommen: ${e.abgelehnt.map(a => a.fehler).filter((t, i, l) => l.indexOf(t) === i).join(' ')} Der Eintrag ist gespeichert; der abgelehnte Wert ist unter Einstellungen › Gleichzeitige Änderungen aufgehoben.`, 'fehler');
       geaenderte.push(r);
     }
     for (const f of x.fehler || []) {        // abgelehnt (z. B. fehlende Rolle): Stand des Servers zurückholen
