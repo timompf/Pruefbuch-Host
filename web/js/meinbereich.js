@@ -57,10 +57,7 @@ function dringendZiel(d) {
 const prioMarke = p => p === 'Hoch' ? '<span class="marke rot">Priorität Hoch</span>' : p === 'Mittel' ? '<span class="marke gelb">Priorität Mittel</span>' : '';
 const fristText = (f, ueber) => f ? `<span class="${ueber ? 'fehler' : 'mut'}">Frist ${esc(de(f))}${ueber ? ' (überfällig)' : ''}</span>` : '';
 const abschnitt = (teil, titel, inhalt, extra = '') => `<section class="karte mein-teil" data-teil="${teil}"><div class="mein-kopf"><h2>${titel}</h2>${extra}</div>${inhalt}</section>`;
-const GESEHEN = 'servicebuch-gesehen';
-const gesehen = () => { try { return HE.gesehenLesen(localStorage.getItem(GESEHEN)); } catch { return new Set(); } };
-/** Auftrag als „gesehen“ merken (auf diesem Gerät) – das Kennzeichen „neu“ verschwindet */
-export function auftragGesehen(id) { try { const g = gesehen(); if (!g.has(id)) localStorage.setItem(GESEHEN, HE.gesehenMit(g, id)); } catch { /* ohne Speicher bleibt „neu“ stehen */ } }
+const gesehen = () => { try { return HE.gesehenLesen(localStorage.getItem(HE.GESEHEN)); } catch { return new Set(); } };
 /** Abschnitt „Heute“: Karten der heutigen Termine und der laufenden Aufträge; Knopf „Wartung starten“ */
 function heuteHtml(D) {
   const AU = D.auftraege.map(x => hol(x.id)).filter(Boolean), ketten = {}, L = [];
