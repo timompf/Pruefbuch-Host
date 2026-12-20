@@ -1,5 +1,5 @@
 {
- "stand": "2026-12-11",
+ "stand": "2026-12-20",
  "plzHinweis": {
   "30669": "PLZ 30669 (Post-Ort „Hannover“) ist das Flughafengelände in der Stadt Langenhagen – TAB der Region Hannover."
  },
@@ -41,89 +41,150 @@
    "punkte": {
     "ibn": [
      [
-      "Aufschaltung",
-      "t_hs_01",
-      "Aufschaltantrag mindestens 8 Wochen vor dem Anschalttermin gestellt"
-     ],
-     [
-      "Aufschaltung",
-      "t_hs_02",
-      "Abnahmetermin mit 14 Tagen Vorlauf abgestimmt"
-     ],
-     [
-      "Unterlagen vor Beginn",
+      "Vorbereitung: Anmeldung und Verträge",
       "t_hs_03",
-      "Brandmelde- und Alarmierungskonzept von der Feuerwehr Hannover bestätigt"
+      "Brandmelde- und Alarmierungskonzept von der Feuerwehr Hannover bestätigt",
+      {
+       "ziel": "u01"
+      }
      ],
      [
-      "Abnahme",
-      "t_hs_04",
-      "Antragsteller und Errichter (oder zeichnungsberechtigte Vertreter) bei der Abnahme anwesend"
+      "Vorbereitung: Anmeldung und Verträge",
+      "t_hs_01",
+      "Aufschaltantrag mindestens 8 Wochen vor dem Anschalttermin gestellt",
+      {
+       "ziel": "ab_antrag"
+      }
      ],
      [
-      "Aufschaltung",
-      "t_hs_05",
-      "Prüfmelder an der Erstinformationsstelle bei IP-Übertragung vorhanden"
-     ],
-     [
-      "Feuerwehrperipherie",
+      "Vorbereitung: Anmeldung und Verträge",
       "t_hs_06",
-      "FSD 3 mit einem überwachten Zylinder; Umstellschloss „Schließung Feuerwehr Hannover“ mit Freigabe bestellt; FSD-Vereinbarung in zwei Ausfertigungen"
+      "Umstellschloss „Schließung Feuerwehr Hannover“ mit Freigabe bestellt; FSD-Vereinbarung in zwei Ausfertigungen",
+      {
+       "ziel": "ab_schliessung"
+      }
      ],
      [
-      "Feuerwehrperipherie",
-      "t_hs_07",
-      "FBF auf 1,60 m und FAT auf 1,70 m montiert, Profil-Halbzylinder bauseits"
+      "Vorbereitung: Abstimmung mit der Feuerwehr",
+      "t_hs_09b",
+      "Laufkarten vor Installationsbeginn von der Feuerwehr freigegeben",
+      {
+       "ziel": "ab_lk_freigabe"
+      }
      ],
      [
-      "Feuerwehrperipherie",
-      "t_hs_08",
-      "Mindestens drei Ersatzscheiben und Schilder „Außer Betrieb“ an der BMZ"
-     ],
-     [
-      "Dokumentation an der Anlage",
-      "t_hs_09",
-      "Laufkarten A3 farbig nach Gestaltungsrichtlinie AGBF/LFV, vor Installationsbeginn freigegeben"
-     ],
-     [
-      "Dokumentation an der Anlage",
+      "Vorbereitung: Abstimmung mit der Feuerwehr",
       "t_hs_10",
-      "Feuerwehrplan-Entwurf zur Abnahme, Endfassung spätestens 4 Wochen danach"
+      "Feuerwehrplan-Entwurf zur Abnahme, Endfassung spätestens 4 Wochen danach",
+      {
+       "ziel": "ab_fwplan"
+      }
      ],
      [
-      "Abnahme",
+      "Vorbereitung: Abstimmung mit der Feuerwehr",
+      "t_hs_12",
+      "Eingewiesene Personen über den Konzessionär der Leitstelle gemeldet und an der BMZ ausgehängt",
+      {
+       "ziel": "w4"
+      }
+     ],
+     [
+      "Vorbereitung: Abstimmung mit der Feuerwehr",
+      "t_hs_02",
+      "Abnahmetermin mit 14 Tagen Vorlauf mit Feuerwehr, Konzessionär und Betreiber abgestimmt",
+      {
+       "ziel": "w1"
+      }
+     ],
+     [
+      "Vorbereitung: Feuerwehrperipherie",
+      "t_hs_07",
+      "FBF auf 1,60 m und FAT auf 1,70 m montiert, Profil-Halbzylinder bauseits",
+      {
+       "ziel": "ab_fibs"
+      }
+     ],
+     [
+      "Vorbereitung: Feuerwehrperipherie",
+      "t_hs_06b",
+      "FSD 3 mit einem überwachten Zylinder eingebaut, Objektschlüssel hinterlegt",
+      {
+       "ziel": "w3"
+      }
+     ],
+     [
+      "Vorbereitung: Feuerwehrperipherie",
+      "t_hs_08",
+      "Mindestens drei Ersatzscheiben und Schilder „Außer Betrieb“ an der BMZ",
+      {
+       "ziel": "ab_ersatz"
+      }
+     ],
+     [
+      "Vorbereitung: Feuerwehrperipherie",
+      "t_hs_05",
+      "Prüfmelder an der Erstinformationsstelle (bei IP-Übertragung)"
+     ],
+     [
+      "Vorbereitung: Dokumentation an der Anlage",
+      "t_hs_09",
+      "Laufkarten A3 farbig nach Gestaltungsrichtlinie AGBF/LFV hinterlegt",
+      {
+       "ziel": "d03"
+      }
+     ],
+     [
+      "Vorbereitung: Nachweise zur Abnahme",
       "t_hs_11",
-      "Prüfung durch Prüfsachverständigen auch bei Objekten außerhalb § 30 DVO-NBauO"
+      "Prüfbericht des Prüfsachverständigen liegt vor – auch bei Objekten außerhalb § 30 DVO-NBauO",
+      {
+       "ziel": "ab_sv"
+      }
+     ],
+     [
+      "Am Termin: Abnahme und Aufschaltung",
+      "t_hs_04",
+      "Antragsteller und Errichter (oder zeichnungsberechtigte Vertreter) anwesend",
+      {
+       "ziel": "ab_anwesend"
+      }
      ]
     ],
     "uebergabe": [
      [
       "Dokumentation",
-      "t_hs_12",
-      "Eingewiesene Personen an der BMZ ausgehängt und über den Konzessionär der Leitstelle gemeldet"
-     ],
-     [
-      "Dokumentation",
       "t_hs_13",
       "Instandhaltung des FSD nur mit Schlüsselträger der Feuerwehr (Termin 14 Tage vorher) erläutert"
-     ],
-     [
-      "Dokumentation",
-      "t_hs_14",
-      "Fehlalarmkosten nach Gebührensatzung erläutert"
      ]
     ],
     "unterweisung": [
      [
       "Feuerwehr-Peripherie",
       "t_hs_15",
-      "Betreiber erhält keinen Schlüssel zu FBF und FAT"
+      "FBF und FAT bedient nur die Feuerwehr, der Betreiber erhält keinen Schlüssel dazu; keine Rückstellung vor ihrem Eintreffen",
+      {
+       "ziel": "u_fw_rueckstellen"
+      }
+     ],
+     [
+      "Feuerwehr-Peripherie",
+      "t_hs_16",
+      "Laufkarten (A3, Gestaltungsrichtlinie AGBF/LFV): Aufbewahrung im Depot und Aktualisierung erklärt",
+      {
+       "ziel": "u_fw_laufkarten"
+      }
+     ],
+     [
+      "Übertragungseinrichtung und Fehlalarme",
+      "t_hs_14",
+      "Fehlalarmkosten nach der Gebührensatzung erläutert",
+      {
+       "ziel": "u_ue_kosten"
+      }
      ]
     ]
    },
-   "ersetzt": {
-    "u_fw_laufkarten": "Laufkarten (A3, Gestaltungsrichtlinie AGBF/LFV): Aufbewahrung im Depot und Aktualisierung erklärt"
-   },
+   "ersetzt": {},
    "plz": [
     "30159",
     "30161",
@@ -191,89 +252,128 @@
    "punkte": {
     "ibn": [
      [
-      "Aufschaltung",
+      "Vorbereitung: Anmeldung und Verträge",
       "t_rh_01",
-      "Teilnehmeranschlussvertrag mit dem Konzessionär vor dem Anschalttermin abgeschlossen"
+      "Teilnehmeranschlussvertrag mit dem Konzessionär vor dem Anschalttermin abgeschlossen",
+      {
+       "ziel": "ab_ue_vertrag"
+      }
      ],
      [
-      "Aufschaltung",
+      "Vorbereitung: Anmeldung und Verträge",
       "t_rh_02",
-      "Umstellschloss, Halbzylinder und Schlüsselvereinbarung 6 Wochen vor der Abnahme bei der Stadt/Gemeinde beantragt"
+      "Umstellschloss, Halbzylinder und Schlüsselvereinbarung 6 Wochen vor der Abnahme bei der Stadt/Gemeinde beantragt",
+      {
+       "ziel": "ab_schliessung"
+      }
      ],
      [
-      "Abnahme",
-      "t_rh_03",
-      "Vertreter der Stadt/Gemeinde bei der Abnahme anwesend (FSD, Schließung)"
-     ],
-     [
-      "Aufschaltung",
-      "t_rh_04",
-      "Nachweis der Störweiterleitung an eine ständig besetzte Stelle"
-     ],
-     [
-      "Abnahme",
-      "t_rh_05",
-      "SAA: Anschaltprotokoll nach DIN VDE 0833-4"
-     ],
-     [
-      "Unterlagen vor Beginn",
+      "Vorbereitung: Abstimmung mit der Feuerwehr",
       "t_rh_06",
-      "Vorabzug Feuerwehrplan und Laufkarten 6 Wochen vor der Abnahme, Nachweise 14 Tage vorher eingereicht"
+      "Vorabzug von Laufkarten und Feuerwehrplan 6 Wochen vor der Abnahme eingereicht; je Melderart eine Musterkarte freigegeben",
+      {
+       "ziel": "ab_lk_freigabe"
+      }
      ],
      [
-      "Feuerwehrperipherie",
-      "t_rh_07",
-      "FSD 3 mit mindestens zwei identischen Schlüsselsätzen"
-     ],
-     [
-      "Feuerwehrperipherie",
-      "t_rh_08",
-      "Erstinformationsstelle als „FIBS“, Gehäuse RAL 3000, Schild „Feuerwehr-Laufkarten“, Planfach mit CL1-Schloss"
-     ],
-     [
-      "Feuerwehrperipherie",
-      "t_rh_09",
-      "Mindestens drei Ersatzgläser an der BMZ"
-     ],
-     [
-      "Dokumentation an der Anlage",
-      "t_rh_10",
-      "Laufkarten A3 laminiert, zweiseitig, mit Reiter nach Gestaltungsrichtlinie der Region; je Melderart eine Musterkarte freigegeben"
-     ],
-     [
-      "Dokumentation an der Anlage",
+      "Vorbereitung: Abstimmung mit der Feuerwehr",
       "t_rh_11",
-      "Feuerwehrplan vorab freigegeben, A3 laminiert"
+      "Feuerwehrplan vorab freigegeben, A3 laminiert",
+      {
+       "ziel": "ab_fwplan"
+      }
      ],
      [
-      "Abnahme",
-      "t_rh_12",
-      "Prüfbericht des Prüfsachverständigen mängelfrei"
-     ]
-    ],
-    "uebergabe": [
-     [
-      "Dokumentation",
+      "Vorbereitung: Abstimmung mit der Feuerwehr",
       "t_rh_13",
-      "Eingewiesene Personen über den Konzessionär an die Regionsleitstelle gemeldet"
+      "Eingewiesene Personen über den Konzessionär an die Regionsleitstelle gemeldet",
+      {
+       "ziel": "w4"
+      }
      ],
      [
-      "Dokumentation",
-      "t_rh_14",
-      "Betreiber hält Laufkarten und Feuerwehrplan aktuell und meldet Änderungen"
+      "Vorbereitung: Feuerwehrperipherie",
+      "t_rh_08",
+      "Erstinformationsstelle als „FIBS“: Gehäuse RAL 3000, Schild „Feuerwehr-Laufkarten“, Planfach mit CL1-Schloss",
+      {
+       "ziel": "ab_fibs"
+      }
+     ],
+     [
+      "Vorbereitung: Feuerwehrperipherie",
+      "t_rh_07",
+      "FSD 3 mit mindestens zwei identischen Schlüsselsätzen eingebaut",
+      {
+       "ziel": "w3"
+      }
+     ],
+     [
+      "Vorbereitung: Feuerwehrperipherie",
+      "t_rh_09",
+      "Mindestens drei Ersatzgläser an der BMZ",
+      {
+       "ziel": "ab_ersatz"
+      }
+     ],
+     [
+      "Vorbereitung: Dokumentation an der Anlage",
+      "t_rh_10",
+      "Laufkarten A3 laminiert, zweiseitig, mit Reiter nach Gestaltungsrichtlinie der Region hinterlegt",
+      {
+       "ziel": "d03"
+      }
+     ],
+     [
+      "Vorbereitung: Nachweise zur Abnahme",
+      "t_rh_12",
+      "Prüfbericht des Prüfsachverständigen mängelfrei; Nachweise 14 Tage vor der Abnahme eingereicht",
+      {
+       "ziel": "ab_sv"
+      }
+     ],
+     [
+      "Vorbereitung: Nachweise zur Abnahme",
+      "t_rh_04",
+      "Störweiterleitung an eine ständig besetzte Stelle nachgewiesen"
+     ],
+     [
+      "Vorbereitung: Nachweise zur Abnahme",
+      "t_rh_05",
+      "Bei SAA: Anschaltprotokoll nach DIN VDE 0833-4"
+     ],
+     [
+      "Am Termin: Abnahme und Aufschaltung",
+      "t_rh_03",
+      "Vertreter der Stadt/Gemeinde anwesend (FSD, Schließung)",
+      {
+       "ziel": "ab_anwesend"
+      }
      ]
     ],
+    "uebergabe": [],
     "unterweisung": [
      [
       "Feuerwehr-Peripherie",
+      "t_rh_16",
+      "Laufkarten (A3 laminiert, Reiter, Gestaltungsrichtlinie der Region): Aufbewahrung erklärt; Betreiber hält Laufkarten und Feuerwehrplan aktuell und meldet Änderungen",
+      {
+       "ziel": "u_fw_laufkarten",
+       "alt": [
+        "t_rh_14"
+       ]
+      }
+     ],
+     [
+      "Feuerwehr-Peripherie",
       "t_rh_15",
-      "FSD, FSE und Schließung der Gemeinde erklärt"
+      "Feuerwehr-Schlüsseldepot, Freischaltelement und Schließung der Gemeinde erklärt",
+      {
+       "ziel": "u_fw_fsd"
+      }
      ]
     ]
    },
-   "ersetzt": {
-    "u_fw_laufkarten": "Laufkarten (A3 laminiert, Reiter, Gestaltungsrichtlinie der Region): Aufbewahrung und Aktualisierung erklärt"
-   },
+   "ersetzt": {},
    "plz": [
     "30669",
     "30823",
@@ -345,63 +445,100 @@
    "punkte": {
     "ibn": [
      [
-      "Abnahme",
-      "t_sb_01",
-      "Fachunternehmerbescheinigung eines VdS-zertifizierten Betriebs"
-     ],
-     [
-      "Abnahme",
-      "t_sb_02",
-      "Feuerwehr- und Einsatzpläne 3 Werktage vor der Abnahme bei der Leitstelle"
-     ],
-     [
-      "Feuerwehrperipherie",
-      "t_sb_03",
-      "Erstinformationsstelle als „FIBS“ gekennzeichnet"
-     ],
-     [
-      "Feuerwehrperipherie",
+      "Vorbereitung: Anmeldung und Verträge",
       "t_sb_04",
-      "Schließung über das Ordnungsamt der Kommune, Halbzylinder der Kommune"
+      "Schließung über das Ordnungsamt der Kommune beantragt (Halbzylinder der Kommune)",
+      {
+       "ziel": "ab_schliessung"
+      }
      ],
      [
-      "Feuerwehrperipherie",
-      "t_sb_05",
-      "Freischaltelement (FSE) vorhanden"
+      "Vorbereitung: Abstimmung mit der Feuerwehr",
+      "t_sb_08b",
+      "Je Melderart mindestens eine Laufkarte freigegeben",
+      {
+       "ziel": "ab_lk_freigabe"
+      }
      ],
      [
-      "Feuerwehrperipherie",
-      "t_sb_06",
-      "Blitzleuchte rot, gelb je Löschanlage"
+      "Vorbereitung: Abstimmung mit der Feuerwehr",
+      "t_sb_02",
+      "Feuerwehr- und Einsatzpläne 3 Werktage vor der Abnahme bei der Leitstelle",
+      {
+       "ziel": "ab_fwplan"
+      }
      ],
      [
-      "Feuerwehrperipherie",
-      "t_sb_07",
-      "Ersatzscheiben und Schilder an der BMZ"
-     ],
-     [
-      "Dokumentation an der Anlage",
-      "t_sb_08",
-      "Laufkarten nach Gestaltungsrichtlinie AGBF/LFV, je Melderart mindestens eine Karte freigegeben"
-     ]
-    ],
-    "uebergabe": [
-     [
-      "Dokumentation",
-      "t_sb_09",
-      "Abschaltungen mit der Leitstelle abstimmen und zurückmelden – erläutert"
-     ],
-     [
-      "Dokumentation",
+      "Vorbereitung: Abstimmung mit der Feuerwehr",
       "t_sb_10",
-      "Drei erreichbare Personen im Feuerwehrplan eingetragen"
+      "Drei erreichbare Personen im Feuerwehrplan eingetragen und gemeldet",
+      {
+       "ziel": "w4"
+      }
+     ],
+     [
+      "Vorbereitung: Feuerwehrperipherie",
+      "t_sb_03",
+      "Erstinformationsstelle als „FIBS“ gekennzeichnet, FBF und FAT montiert",
+      {
+       "ziel": "ab_fibs"
+      }
+     ],
+     [
+      "Vorbereitung: Feuerwehrperipherie",
+      "t_sb_05",
+      "FSD und Freischaltelement (FSE) eingebaut, Halbzylinder der Kommune eingesetzt",
+      {
+       "ziel": "w3"
+      }
+     ],
+     [
+      "Vorbereitung: Feuerwehrperipherie",
+      "t_sb_07",
+      "Ersatzscheiben und Schilder an der BMZ",
+      {
+       "ziel": "ab_ersatz"
+      }
+     ],
+     [
+      "Vorbereitung: Feuerwehrperipherie",
+      "t_sb_06",
+      "Blitzleuchte rot, zusätzlich gelb je Löschanlage"
+     ],
+     [
+      "Vorbereitung: Dokumentation an der Anlage",
+      "t_sb_08",
+      "Laufkarten nach Gestaltungsrichtlinie AGBF/LFV hinterlegt",
+      {
+       "ziel": "d03"
+      }
+     ],
+     [
+      "Vorbereitung: Nachweise zur Abnahme",
+      "t_sb_01",
+      "Fachunternehmerbescheinigung eines VdS-zertifizierten Betriebs erstellt",
+      {
+       "ziel": "g08"
+      }
      ]
     ],
+    "uebergabe": [],
     "unterweisung": [
      [
       "Feuerwehr-Peripherie",
       "t_sb_11",
-      "Keine Rückstellung vor Eintreffen der Feuerwehr"
+      "FBF und FAT bedient nur die Feuerwehr; keine Rückstellung vor ihrem Eintreffen",
+      {
+       "ziel": "u_fw_rueckstellen"
+      }
+     ],
+     [
+      "Abschaltungen und Ersatzmaßnahmen",
+      "t_sb_09",
+      "Abschaltungen mit der Leitstelle abstimmen und zurückmelden – erklärt",
+      {
+       "ziel": "u_ab_melden"
+      }
      ]
     ]
    },
@@ -462,9 +599,12 @@
    "punkte": {
     "ibn": [
      [
-      "Aufschaltung",
+      "Vorbereitung: Anmeldung und Verträge",
       "t_hp_01",
-      "Gestattungsnehmer für die Übertragung mit dem Landkreis geklärt"
+      "Gestattungsnehmer für die Übertragung mit dem Landkreis geklärt, Vertrag mit dem Konzessionär geschlossen",
+      {
+       "ziel": "ab_ue_vertrag"
+      }
      ]
     ],
     "uebergabe": [],
@@ -508,14 +648,20 @@
    "punkte": {
     "ibn": [
      [
-      "Aufschaltung",
-      "t_hol_01",
-      "Gestattungsnehmer für die Übertragung mit dem Landkreis geklärt"
+      "Vorbereitung: Anmeldung und Verträge",
+      "t_hol_10",
+      "Schriftliche Zustimmung des LK Holzminden und des Konzessionärs (Siemens) zur Aufschaltung liegt vor",
+      {
+       "ziel": "ab_antrag"
+      }
      ],
      [
-      "Aufschaltung",
-      "t_hol_10",
-      "Schriftliche Zustimmung des LK Holzminden und des Konzessionärs (Siemens) zur Aufschaltung"
+      "Vorbereitung: Anmeldung und Verträge",
+      "t_hol_01",
+      "Gestattungsnehmer für die Übertragung mit dem Landkreis geklärt, Vertrag mit dem Konzessionär geschlossen",
+      {
+       "ziel": "ab_ue_vertrag"
+      }
      ]
     ],
     "uebergabe": [],
@@ -559,14 +705,20 @@
    "punkte": {
     "ibn": [
      [
-      "Aufschaltung",
+      "Vorbereitung: Anmeldung und Verträge",
       "t_hm_01",
-      "Anzeige mindestens 10 Wochen vor der Aufschaltung"
+      "Aufschaltung mindestens 10 Wochen vorher angezeigt",
+      {
+       "ziel": "ab_antrag"
+      }
      ],
      [
-      "Abnahme",
+      "Vorbereitung: Nachweise zur Abnahme",
       "t_hm_02",
-      "Fachunternehmerbescheinigung"
+      "Fachunternehmerbescheinigung erstellt",
+      {
+       "ziel": "g08"
+      }
      ]
     ],
     "uebergabe": [],
@@ -600,86 +752,130 @@
    "punkte": {
     "ibn": [
      [
-      "Unterlagen vor Beginn",
+      "Vorbereitung: Anmeldung und Verträge",
       "t_pe_01",
-      "Planungsgespräch mit der Brandschutzdienststelle geführt"
+      "Planungsgespräch mit der Brandschutzdienststelle geführt, Brandmelde- und Alarmierungskonzept liegt vor",
+      {
+       "ziel": "u01"
+      }
      ],
      [
-      "Unterlagen vor Beginn",
+      "Vorbereitung: Abstimmung mit der Feuerwehr",
+      "t_pe_03",
+      "Laufkartenentwürfe mindestens 2 Wochen vor der Abnahme eingereicht und freigegeben",
+      {
+       "ziel": "ab_lk_freigabe"
+      }
+     ],
+     [
+      "Vorbereitung: Abstimmung mit der Feuerwehr",
+      "t_pe_14",
+      "Mindestens drei eingewiesene Personen benannt (Eintreffen in höchstens 30 Minuten); Betreiberbestätigung über eingewiesenes Personal (Anhang B)",
+      {
+       "ziel": "w4",
+       "alt": [
+        "t_pe_05"
+       ]
+      }
+     ],
+     [
+      "Vorbereitung: Abstimmung mit der Feuerwehr",
+      "t_pe_07",
+      "Abnahmetermin abgestimmt, Stadt- bzw. Gemeindebrandmeister informiert",
+      {
+       "ziel": "w1"
+      }
+     ],
+     [
+      "Vorbereitung: Abstimmung mit der Feuerwehr",
+      "t_pe_06",
+      "Einweisung der örtlichen Feuerwehr (Begehung, BMA, FSD und Blitzleuchte, Zufahrt, Laufkarten); Einweisungsprotokoll (Anhang F) spätestens zur Abnahme",
+      {
+       "alt": [
+        "t_pe_18"
+       ]
+      }
+     ],
+     [
+      "Vorbereitung: Anlage betriebsbereit",
+      "t_pe_04",
+      "Inbetriebsetzungsprotokoll auf Formular Anhang C erstellt",
+      {
+       "ziel": "ab_ibs"
+      }
+     ],
+     [
+      "Vorbereitung: Feuerwehrperipherie",
+      "t_pe_10",
+      "FSD 3 eingebaut, jeder Schlüssel einzeln überwacht; Schlösser mit Freigabe; Schlüsselprotokoll",
+      {
+       "ziel": "w3"
+      }
+     ],
+     [
+      "Vorbereitung: Feuerwehrperipherie",
+      "t_pe_11",
+      "Handfeuermelder rot nur bei Durchschaltung zur Feuerwehr, Hausalarm blau (RAL 5010)"
+     ],
+     [
+      "Vorbereitung: Dokumentation an der Anlage",
+      "t_pe_12",
+      "Laufkarten A3 laminiert und versteift, mit Reiter, Blankokarten für unbelegte Gruppen, Sonderkarten „Weg zur BMZ“ und „Weg zur SPZ“",
+      {
+       "ziel": "d03"
+      }
+     ],
+     [
+      "Vorbereitung: Dokumentation an der Anlage",
+      "t_pe_15",
+      "Kurzbedienungsanleitung an der BMZ",
+      {
+       "ziel": "d07"
+      }
+     ],
+     [
+      "Vorbereitung: Dokumentation an der Anlage",
+      "t_pe_13",
+      "Linienbelegungsverzeichnis und Blockschaltbild an der BMZ"
+     ],
+     [
+      "Vorbereitung: Nachweise zur Abnahme",
+      "t_pe_08",
+      "Abnahme- bzw. Aufschaltbescheinigung (VdS oder Sachverständiger) für Löschanlagen spätestens zur Aufschaltung",
+      {
+       "ziel": "ab_sv_loesch"
+      }
+     ],
+     [
+      "Vorbereitung: Nachweise zur Abnahme",
       "t_pe_02",
       "Fachplaner zertifiziert"
      ],
      [
-      "Unterlagen vor Beginn",
-      "t_pe_03",
-      "Laufkartenentwürfe mindestens 2 Wochen vor der Abnahme eingereicht"
-     ],
-     [
-      "Abnahme",
-      "t_pe_04",
-      "Inbetriebsetzungsprotokoll auf Formular Anhang C, Abnahmeprotokoll Anhang D"
-     ],
-     [
-      "Abnahme",
-      "t_pe_05",
-      "Betreiberbestätigung über eingewiesenes Personal (Anhang B)"
-     ],
-     [
-      "Abnahme",
-      "t_pe_06",
-      "Einweisungsprotokoll der örtlichen Feuerwehr (Anhang F) spätestens zur Abnahme"
-     ],
-     [
-      "Abnahme",
-      "t_pe_07",
-      "Stadt- bzw. Gemeindebrandmeister informiert"
-     ],
-     [
-      "Abnahme",
-      "t_pe_08",
-      "Abnahme- bzw. Aufschaltbescheinigung VdS oder Sachverständiger für Löschanlagen spätestens zur Aufschaltung"
-     ],
-     [
-      "Aufschaltung",
+      "Am Termin: Abnahme und Aufschaltung",
       "t_pe_09",
-      "Stör- und Sabotagemeldungen nicht auf die Leitstelle"
+      "Probealarm: Alarm bei der Leitstelle angekommen; Stör- und Sabotagemeldungen gehen nicht auf die Leitstelle",
+      {
+       "ziel": "w7"
+      }
      ],
      [
-      "Feuerwehrperipherie",
-      "t_pe_10",
-      "FSD 3, jeder Schlüssel einzeln überwacht; Schlösser mit Freigabe; Schlüsselprotokoll"
-     ],
-     [
-      "Feuerwehrperipherie",
-      "t_pe_11",
-      "Handfeuermelder rot nur bei Durchschaltung, Hausalarm blau (RAL 5010)"
-     ],
-     [
-      "Dokumentation an der Anlage",
-      "t_pe_12",
-      "Laufkarten A3 laminiert und versteift, Reiter, Blankokarten für unbelegte Gruppen, Sonderkarten „Weg zur BMZ“ und „Weg zur SPZ“"
-     ],
-     [
-      "Dokumentation an der Anlage",
-      "t_pe_13",
-      "Linienbelegungsverzeichnis und Blockschaltbild an der BMZ"
+      "Am Termin: Abnahme und Aufschaltung",
+      "t_pe_04b",
+      "Abnahme durch die Feuerwehr, Abnahmeprotokoll auf Formular Anhang D",
+      {
+       "ziel": "g07"
+      }
      ]
     ],
     "uebergabe": [
      [
-      "Dokumentation",
-      "t_pe_14",
-      "Mindestens drei eingewiesene Personen benannt, Eintreffen in höchstens 30 Minuten"
-     ],
-     [
-      "Dokumentation",
-      "t_pe_15",
-      "Kurzbedienungsanleitung an der BMZ"
-     ],
-     [
-      "Dokumentation",
+      "Abnahme",
       "t_pe_16",
-      "Mängelliste mit Fristen und Ersatzmaßnahmen (Anhang D) übergeben"
+      "Mängelliste mit Fristen und Ersatzmaßnahmen (Anhang D) übergeben",
+      {
+       "ziel": "ue_abnahme_maengel"
+      }
      ]
     ],
     "unterweisung": [
@@ -687,11 +883,6 @@
       "Abschaltungen und Ersatzmaßnahmen",
       "t_pe_17",
       "Anlage nach Alarm teilweise oder voll betriebsbereit schalten, Melder/Gruppe abschalten und Kompensationsmaßnahmen veranlassen – geübt"
-     ],
-     [
-      "Feuerwehr-Peripherie",
-      "t_pe_18",
-      "Einweisung der örtlichen Feuerwehr: Begehung, BMA, FSD und Blitzleuchte, Zufahrt, Laufkarten"
      ]
     ]
    },
@@ -724,64 +915,89 @@
    "punkte": {
     "ibn": [
      [
-      "Unterlagen vor Beginn",
+      "Vorbereitung: Anmeldung und Verträge",
       "t_bs_01",
-      "Planungsgespräch mit der Brandschutzdienststelle geführt"
+      "Planungsgespräch mit der Brandschutzdienststelle geführt, Brandmelde- und Alarmierungskonzept liegt vor",
+      {
+       "ziel": "u01"
+      }
      ],
      [
-      "Unterlagen vor Beginn",
-      "t_bs_02",
-      "Laufkarten als PDF mindestens 2 Monate vor der Abnahme eingereicht"
-     ],
-     [
-      "Unterlagen vor Beginn",
+      "Vorbereitung: Anmeldung und Verträge",
       "t_bs_03",
-      "Anmeldung (Anhang A) mindestens 4 Wochen vor der Abnahme"
+      "Anmeldung (Anhang A) mindestens 4 Wochen vor der Abnahme",
+      {
+       "ziel": "ab_antrag"
+      }
      ],
      [
-      "Abnahme",
-      "t_bs_04",
-      "Abnahme durch den Prüfsachverständigen vor der Abnahme durch die Brandschutzdienststelle"
+      "Vorbereitung: Abstimmung mit der Feuerwehr",
+      "t_bs_02",
+      "Laufkarten als PDF mindestens 2 Monate vor der Abnahme eingereicht und freigegeben",
+      {
+       "ziel": "ab_lk_freigabe"
+      }
      ],
      [
-      "Abnahme",
-      "t_bs_05",
-      "Eingewiesene Personen mit Objektverantwortung bis zur Abnahme hinterlegt"
+      "Vorbereitung: Abstimmung mit der Feuerwehr",
+      "t_bs_10",
+      "Drei eingewiesene Ansprechpartner mit Objektverantwortung und E-Mail benannt, rund um die Uhr erreichbar, Eintreffen in höchstens 30 Minuten – bis zur Abnahme hinterlegt",
+      {
+       "ziel": "w4",
+       "alt": [
+        "t_bs_05"
+       ]
+      }
      ],
      [
-      "Aufschaltung",
-      "t_bs_06",
-      "Stör- und Sabotagemeldungen nicht auf die Leitstelle"
-     ],
-     [
-      "Feuerwehrperipherie",
+      "Vorbereitung: Feuerwehrperipherie",
       "t_bs_07",
-      "FSD 3 mit mindestens zwei Schlüsselsätzen, keine Öffnung im Umkreis von 1 m"
+      "FSD 3 mit mindestens zwei Schlüsselsätzen eingebaut, keine Öffnung im Umkreis von 1 m",
+      {
+       "ziel": "w3"
+      }
      ],
      [
-      "Feuerwehrperipherie",
+      "Vorbereitung: Feuerwehrperipherie",
       "t_bs_08",
       "FSE nach VdS, höchstens 1,80 m, Staubschutzblende „F“, keine Vandalismusrosette"
      ],
      [
-      "Dokumentation an der Anlage",
+      "Vorbereitung: Dokumentation an der Anlage",
       "t_bs_09",
-      "Laufkarten A3 quer, laminiert und versteift; digital nur zusätzlich (mindestens zwei Tablets ab 11 Zoll plus Papiersatz); Sonderkarten „Weg zur BMZ“ und Sprinkler je Gruppe"
-     ]
-    ],
-    "uebergabe": [
-     [
-      "Dokumentation",
-      "t_bs_10",
-      "Drei Ansprechpartner und E-Mail benannt, rund um die Uhr, Eintreffen in höchstens 30 Minuten"
+      "Laufkarten A3 quer, laminiert und versteift, hinterlegt; digital nur zusätzlich (mindestens zwei Tablets ab 11 Zoll plus Papiersatz); Sonderkarten „Weg zur BMZ“ und Sprinkler je Gruppe",
+      {
+       "ziel": "d03"
+      }
      ],
      [
-      "Dokumentation",
-      "t_bs_11",
-      "Bei Ausfall oder Abschaltung der ÜE über 24 Stunden Bauaufsicht informieren – erläutert"
+      "Vorbereitung: Nachweise zur Abnahme",
+      "t_bs_04",
+      "Abnahme durch den Prüfsachverständigen vor der Abnahme durch die Brandschutzdienststelle, Bericht liegt vor",
+      {
+       "ziel": "ab_sv"
+      }
+     ],
+     [
+      "Am Termin: Abnahme und Aufschaltung",
+      "t_bs_06",
+      "Probealarm: Alarm bei der Leitstelle angekommen; Stör- und Sabotagemeldungen gehen nicht auf die Leitstelle",
+      {
+       "ziel": "w7"
+      }
      ]
     ],
-    "unterweisung": []
+    "uebergabe": [],
+    "unterweisung": [
+     [
+      "Abschaltungen und Ersatzmaßnahmen",
+      "t_bs_11",
+      "Meldung längerer Abschaltungen erklärt; bei Ausfall oder Abschaltung der ÜE über 24 Stunden die Bauaufsicht informieren",
+      {
+       "ziel": "u_ab_melden"
+      }
+     ]
+    ]
    },
    "ersetzt": {},
    "plz": [
@@ -829,24 +1045,41 @@
    "punkte": {
     "ibn": [
      [
-      "Aufschaltung",
+      "Vorbereitung: Anmeldung und Verträge",
       "t_ce_01",
-      "Antrag mindestens 8 Wochen vor dem Anschalttermin"
+      "Antrag mindestens 8 Wochen vor dem Anschalttermin gestellt",
+      {
+       "ziel": "ab_antrag"
+      }
      ],
      [
-      "Aufschaltung",
+      "Vorbereitung: Abstimmung mit der Feuerwehr",
+      "t_ce_04b",
+      "Laufkarten vom Brandschutzprüfer freigegeben",
+      {
+       "ziel": "ab_lk_freigabe"
+      }
+     ],
+     [
+      "Vorbereitung: Abstimmung mit der Feuerwehr",
       "t_ce_02",
-      "Abnahme mit 14 Tagen Vorlauf abgestimmt"
+      "Abnahme mit 14 Tagen Vorlauf abgestimmt",
+      {
+       "ziel": "w1"
+      }
      ],
      [
-      "Feuerwehrperipherie",
+      "Vorbereitung: Dokumentation an der Anlage",
+      "t_ce_04",
+      "Laufkarten A3 laminiert in zwei Sätzen, mit Reiter, hinterlegt",
+      {
+       "ziel": "d03"
+      }
+     ],
+     [
+      "Am Termin: Abnahme und Aufschaltung",
       "t_ce_03",
       "Inbetriebnahme des FSD durch die Kommune"
-     ],
-     [
-      "Dokumentation an der Anlage",
-      "t_ce_04",
-      "Laufkarten A3 laminiert in zwei Sätzen, mit Reiter, vom Brandschutzprüfer freigegeben"
      ]
     ],
     "uebergabe": [],
@@ -907,24 +1140,46 @@
    "punkte": {
     "ibn": [
      [
-      "Abnahme",
-      "t_gf_01",
-      "Einweisungsprotokoll der Feuerwehr (A.6) und Personaleinweisung (A.7) vor Vergabe des Aufschalttermins"
-     ],
-     [
-      "Abnahme",
-      "t_gf_02",
-      "Sachverständigenbericht für Löschanlagen"
-     ],
-     [
-      "Feuerwehrperipherie",
+      "Vorbereitung: Anmeldung und Verträge",
       "t_gf_03",
-      "Feuerwehr-Doppelschließung"
+      "Feuerwehr-Doppelschließung beantragt",
+      {
+       "ziel": "ab_schliessung"
+      }
      ],
      [
-      "Dokumentation an der Anlage",
+      "Vorbereitung: Abstimmung mit der Feuerwehr",
+      "t_gf_04b",
+      "Laufkarten je Melderart als PDF freigegeben",
+      {
+       "ziel": "ab_lk_freigabe"
+      }
+     ],
+     [
+      "Vorbereitung: Abstimmung mit der Feuerwehr",
+      "t_gf_01",
+      "Feuerwehr eingewiesen (einschließlich Umgang mit dem Betriebsbuch) und Personal eingewiesen; Protokolle A.6 und A.7 vor Vergabe des Aufschalttermins",
+      {
+       "alt": [
+        "t_gf_06"
+       ]
+      }
+     ],
+     [
+      "Vorbereitung: Dokumentation an der Anlage",
       "t_gf_04",
-      "Laufkarten A3, je Melderart als PDF freigegeben; eigene Laufkarte für das FSE"
+      "Laufkarten A3 hinterlegt, eigene Laufkarte für das FSE",
+      {
+       "ziel": "d03"
+      }
+     ],
+     [
+      "Vorbereitung: Nachweise zur Abnahme",
+      "t_gf_02",
+      "Sachverständigenbericht für Löschanlagen liegt vor",
+      {
+       "ziel": "ab_sv_loesch"
+      }
      ]
     ],
     "uebergabe": [],
@@ -932,12 +1187,10 @@
      [
       "Abschluss",
       "t_gf_05",
-      "Personaleinweisung mit Unterschrift jeder Person und Firmenstempel"
-     ],
-     [
-      "Feuerwehr-Peripherie",
-      "t_gf_06",
-      "Einweisung der Feuerwehr einschließlich Umgang mit dem Betriebsbuch"
+      "Teilnahme jeder Person mit Unterschrift und Firmenstempel bestätigt",
+      {
+       "ziel": "u_ab_unterschrift"
+      }
      ]
     ]
    },
@@ -1001,9 +1254,12 @@
    "punkte": {
     "ibn": [
      [
-      "Aufschaltung",
+      "Vorbereitung: Abstimmung mit der Feuerwehr",
       "t_hi_01",
-      "Abnahmetermin mit 14 Tagen Vorlauf abgestimmt"
+      "Abnahmetermin mit 14 Tagen Vorlauf abgestimmt",
+      {
+       "ziel": "w1"
+      }
      ]
     ],
     "uebergabe": [],
@@ -1091,7 +1347,10 @@
      [
       "Feuerwehr-Peripherie",
       "t_sz_01",
-      "Keine Rückstellung vor Eintreffen der Feuerwehr"
+      "FBF und FAT bedient nur die Feuerwehr; keine Rückstellung vor ihrem Eintreffen",
+      {
+       "ziel": "u_fw_rueckstellen"
+      }
      ]
     ]
    },
@@ -1123,7 +1382,10 @@
      [
       "Verträge",
       "t_wo_01",
-      "Gültiger Wartungsvertrag liegt vor"
+      "Gültiger Wartungsvertrag liegt vor",
+      {
+       "ziel": "ue_vertrag_instand"
+      }
      ]
     ],
     "unterweisung": []
@@ -1197,5 +1459,6 @@
    ],
    "geprueft": ""
   }
- ]
+ ],
+ "zusammengefuehrt": "Punkte, die einen allgemeinen Punkt nur genauer fassen, nennen ihn als Ziel und stehen dort (Auftrag 20.12.2026); alt: frühere Kennungen."
 }
