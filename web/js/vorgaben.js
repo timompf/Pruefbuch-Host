@@ -5,6 +5,7 @@ import * as F from './fach.js';
 import * as PERG from './pruefergebnis.js';
 import { KOPF, NAMEN } from './kundenplan.js';
 import { VORLAGEN } from './word.js';
+import { anleitungLink } from './wiki.js';
 
 // Form wie im Service Assistant (Administrator › Vorgaben): Felder in Reihen, Lebensdauer der Melder als Zeilen (Typ, Hersteller, Jahre, ✕)
 // mit „＋ Zeile“, Prüfergebnisse mit „Vorgabe wiederherstellen“, unten „Speichern“ mit Rückmeldung daneben.
@@ -74,7 +75,7 @@ const LESEN = t => { const o = {}; for (const z of String(t).split(/\r?\n/)) { c
 export function importvorlagenAnsicht(c) {
   const v = hol('importvorlagen') || {};
   c.innerHTML = `<div class="titelzeile"><h2>Import-Begriffe</h2><button class="b primaer" data-a="ivSpeichern">Speichern</button></div>
-    <p class="mut">Woran die Importe (Kundenliste, Melderlisten) Spalten und Begriffe erkennen – wie die Importvorlagen des BMA Prüfbuchs. Je Zeile: <code>Schlüssel = Begriff, Begriff</code>. Die mitgelieferten Begriffe gelten weiter; hier stehen nur Ergänzungen.</p>
+    <p class="mut">Woran die Importe (Kundenliste, Melderlisten) Spalten und Begriffe erkennen. Je Zeile <code>Schlüssel = Begriff, Begriff</code>; hier stehen nur Ergänzungen.</p>${anleitungLink('bedienung-datenuebernahme')}
     <div class="raster">
       <label class="feld breit"><span>Kundenliste: zusätzliche Spaltenüberschriften (Schlüssel: ${Object.keys(KOPF).map(k => `${k} = ${NAMEN[k]}`).join(', ')})</span><textarea rows="5" id="iv-kopf" placeholder="nr = Debitor-Nr, Kd.-Nr.">${esc(ZEILEN(v.kopf))}</textarea></label>
       <label class="feld"><span>Anlagentypen (Schlüssel: ${Object.keys(F.KAT.typen).join(', ')})</span><textarea rows="5" id="iv-typen" placeholder="BMA = Brandschutzanlage">${esc(ZEILEN(v.typen))}</textarea></label>
