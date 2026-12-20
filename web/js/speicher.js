@@ -403,6 +403,8 @@ async function senden() {
         const o = abschluesseLesen(); if (o[r.id]) { delete o[r.id]; abschluesseSchreiben(o); }
       }
       else if (e.konflikt?.length) toast(`Gleichzeitig auf einem anderen Gerät geändert (${e.konflikt.join(', ')}): dieser Stand gilt, der andere ist am Server aufgehoben und lässt sich wiederherstellen.`);
+      // einzelne Felder abgelehnt (ungültiger Wert): der Datensatz ist übernommen, nur diese Felder nicht – sie sind am Server als Konflikt aufgehoben
+      if (e.abgelehnt?.length) toast(`Nicht übernommen: ${e.abgelehnt.map(a => a.fehler).filter((t, i, l) => l.indexOf(t) === i).join(' ')} Der Eintrag ist gespeichert; der abgelehnte Wert ist unter Einstellungen › Konflikte aufgehoben.`, 'fehler');
       geaenderte.push(r);
     }
     for (const f of x.fehler || []) {        // abgelehnt (z. B. fehlende Rolle): Stand des Servers zurückholen

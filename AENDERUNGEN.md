@@ -6,6 +6,7 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 ## Unveröffentlicht
 
 - **Dokument-Editor untereinander:** Die Bausteine eines Dokuments (Kopfdaten, Tabellen, Texte, Unterschriftsfelder) stehen in voller Breite; die Vorschau steht darunter und ist einklappbar (zu; beim Blockschaltbild offen; der zuletzt gewählte Zustand bleibt auf dem Gerät). Tabellenspalten sind nach ihrem Inhalt breit – lange Prüfpunkte sind ganz lesbar, „Ergebnis“ bleibt schmal. Am Handy rollt eine Tabelle seitlich, statt die Spalten zu quetschen. (`web/js/dokumenteditor.js`, `web/js/dokument.js`, `web/app.css`)
+- **Kein Datenverlust mehr, wenn der Server ein einzelnes Feld ablehnt:** Enthält eine Änderung ein ungültiges Feld (z. B. eine Zeit vor Ort mit unbekanntem Schlüssel, ein zu langer Text), übernimmt der Server den Eintrag mit allen übrigen Feldern und lehnt nur dieses Feld ab. Bisher wurde die ganze Änderung abgelehnt; bei einem neu angelegten Eintrag (etwa einem internen Auftrag) verwarf das Gerät ihn dann vollständig. Der abgelehnte Wert ist unter Einstellungen › Konflikte aufgehoben, das Gerät meldet „Nicht übernommen: … Der Eintrag ist gespeichert“. Besteht die Änderung nur aus ungültigen Feldern, bleibt es bei der Ablehnung. (`server.py`, `web/js/speicher.js`, `tests/server_test_vorort.py`)
 
 ## Version 1.18.0 – Bedienbarkeit, Vorbelegung, Dokumente im Schritt „Dokumentation“ (20.12.2026)
 
