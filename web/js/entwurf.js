@@ -74,6 +74,8 @@ function setze(entwurf, keys, f) {
 export const holeInUmbau = (entwurf, keys) => setze(entwurf, keys, m => { if (m.status === 'bestand' || m.status === 'entfaellt') m.status = 'umbau'; });
 /** Melder als getauscht kennzeichnen (gilt danach als ungeprüft, Melderalter beginnt neu) */
 export const markiereGetauscht = (entwurf, keys, ts) => setze(entwurf, keys, m => { if (m.status !== 'neu') { m.status = 'getauscht'; m.tauschTs = ts; } });
+/** Ganze Gruppe getauscht? Alle Melder außer neuen sind „getauscht“ (mindestens einer) – Schalter „alle“ je Gruppe im Meldertausch (20.12.2026) */
+export const gruppeGetauscht = (entwurf, mg) => { const L = Object.values(entwurf?.gruppen?.[String(+mg)]?.melder || {}).filter(m => m.status !== 'neu'); return L.length > 0 && L.every(m => m.status === 'getauscht'); };
 /** Rücknahme: Melder zurück in den Bestand (nur umbau/getauscht) */
 export const zurueckInBestand = (entwurf, keys) => setze(entwurf, keys, m => { if (m.status === 'umbau' || m.status === 'getauscht') { m.status = 'bestand'; delete m.tauschTs; } });
 
