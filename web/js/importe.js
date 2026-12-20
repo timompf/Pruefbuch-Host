@@ -135,7 +135,11 @@ function hvHekatron(text,wr){const Z=hvZeilen(text),k=Z.findIndex(z=>/^"?Nummer"
  const P={fmt:"Hekatron – Subscriber data (CSV)",rows:[HVK_E],einz:true,skip:[],mg:{},hin:[]};let wrN=0,bzLeer=0;const bzBad=new Set();
  P.teilnehmer=[];
  Z.slice(k+1).forEach(z=>{if(!z.trim()||/^"?Nummer"?;/i.test(z))return;const c=hvSplit(z,";"),m=String(c[iN]||"").match(/^Gruppe\s+(\d{1,4})\s*\/\s*(\d{1,3})/i);
-  {const t=String(c[iR]||"").split("/");if(t.length>=3&&+t[1]>0){const nm=String(c[iN]||""),ty=String(c[iT]||"").trim(),rolle=m?"melder":/^steuerung/i.test(nm)?"steuerung":/signal|sirene|blitz|^sg/i.test(nm+" "+ty)?"signalgeber":"modul";   /* 1.7.0: Teilnehmer mit Topologie (TZ/Ring/Pos) */
+  {const t=String(c[iR]||"").split("/");if(t.length>=3&&+t[1]===0&&!m){const iS=ix(/^seriennummer$/i),iA=ix(/^artikel/i),iSW=ix(/^sw/i),sn=String(c[iS]||"").trim(),zn=String(+t[0]);   /* Import & Zentrale (20.12.2026): TZ/00000 = Baugruppe der Zentrale */
+   P.baugruppen=P.baugruppen||[];P.zentralen=P.zentralen||[];const ty=String(c[iT]||"").replace(/^\(\d+\)\s*/,"").trim();
+   P.baugruppen.push({znr:zn,marke:"Hekatron",typ:ty,artnr:String(c[iA]||"").trim(),sn:/^[0?\-]*$/.test(sn)?"":sn,steckplatz:+t[2]?String(+t[2])+(t[3]?"."+(+t[3]):""):"",sw:String(c[iSW]||"").trim(),prod:"",bez:""});
+   let zz=P.zentralen.find(x=>x.nr===zn);if(!zz)P.zentralen.push(zz={nr:zn,marke:"Hekatron",typ:"",bez:"",sn:""});if(/MCU|BCU|CPU/i.test(ty)&&!zz.sn)zz.sn=/^[0?\-]*$/.test(sn)?"":sn;}
+   if(t.length>=3&&+t[1]>0){const nm=String(c[iN]||""),ty=String(c[iT]||"").trim(),rolle=m?"melder":/^steuerung/i.test(nm)?"steuerung":/signal|sirene|blitz|^sg/i.test(nm+" "+ty)?"signalgeber":"modul";   /* 1.7.0: Teilnehmer mit Topologie (TZ/Ring/Pos) */
    const info=hvInfo(K,c,[iN,iT,iR]);P.teilnehmer.push({zentrale:String(+t[0]),ring:String(+t[1]),pos:+t[2],top:+t[2],adresse:String(+t[2])+(t[3]&&t[3]!=="1"?"."+t[3]:""),rolle,typ:ty,...(m?{mg:+m[1],nr:+m[2]}:{}),ort:nm,topologieSicher:true,...(info?{info}:{})});}}
   if(!m){const a=String(c[iN]||"").match(/^[A-Za-zÄÖÜäöü]+/);hvSkip(P,a?`${a[0]} (kein Melder)`:"Zentrale/Module",null);return;}
   const mg=+m[1],typ=hvTypHekatron(c[iT]);if(typ=="-"){hvSkip(P,`kein Melder (${c[iT]})`,mg);return;}
