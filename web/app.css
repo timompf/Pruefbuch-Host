@@ -802,6 +802,7 @@ fieldset.gs-reihe{margin-bottom:10px;flex-direction:row;justify-content:flex-sta
 .mx-auswertung{margin-top:14px}.mx-auswertung h3{margin:0 0 8px}.mx-tabellen{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start}.mx-tabellen>.tabelle-rahmen{flex:2 1 28rem;min-width:0}.mx-tabellen>.tabelle-rahmen:first-child{flex:3 1 38rem}table.mx-tab thead th{white-space:normal;vertical-align:bottom;line-height:1.2}
 table.mx-tab caption{text-align:left;font-weight:600;padding:6px 8px;color:var(--mut)}table.mx-tab th.zahl{text-align:right}table.mx-tab td.zahl.rot{color:var(--rot);font-weight:700}table.mx-tab td.zahl.offen{font-weight:700}
 table.mx-tab tr.summe td{border-top:2px solid var(--linie);font-weight:700}
+.mx-alter{margin-top:14px}.mx-alter h3{margin:0 0 4px}table.mx-alter-tab tr.faellig>td:first-child{color:var(--rot);font-weight:700}table.mx-alter-tab td:nth-child(4){white-space:normal}   /* Melderalter-Übersicht unter der Matrix (20.12.2026) */
 .mx-sym{width:22px;height:22px;vertical-align:middle;margin-right:6px;background:#fff;color:#111;border-radius:3px}
 .kontextmenue{max-width:min(22rem,calc(100vw - 16px));max-height:calc(100vh - 16px);overflow-y:auto}.kontextmenue .kopf{padding:4px 12px}.kontextmenue .bem{padding:0 12px 4px;overflow-wrap:anywhere}
 .kontextmenue hr{border:0;border-top:1px solid var(--linie);margin:4px 0;width:100%}.kontextmenue button:disabled{color:var(--mut);cursor:default}.kontextmenue button:disabled:hover{background:none}

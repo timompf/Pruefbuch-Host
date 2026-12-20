@@ -122,7 +122,7 @@ with sync_playwright() as p:
     d.locator("#ma-monat").select_option("03"); d.locator("#ma-jahr").fill("2199"); ok(pg)
     expect(pg.locator("dialog[open] .fehler")).to_be_visible()
     d.locator("#ma-jahr").fill("2024"); ok(pg)
-    expect(pg.locator("#at-matrix .mrechts", has_text="03.24").first).to_be_visible()   # seit der Liste vom 13.12.2026 steht das Melderalter in der rechten Spalte der Matrix
+    expect(pg.locator("#mx-alter tbody tr", has_text="2024").first).to_be_visible()   # seit 20.12.2026 steht das Melderalter in der Übersicht unter der Matrix (nicht mehr als Spalte rechts)
     pg.goto(URL + "/#/anlage/a1/matrix")
     pg.locator("#sm-st").fill("Klappe"); time.sleep(0.6)   # 16.12.2026 (3.3): neue Steuermatrix, Filter nach Steuergruppe
     expect(pg.locator("#sm-liste .sm-gruppe")).to_have_count(1)
