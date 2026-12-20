@@ -558,7 +558,7 @@ async function server(c) {
   let x, s; try { [x, s] = await Promise.all([api('serverinfo'), api('sicherung')]); } catch (e) { c.innerHTML = `<h2>Server &amp; Sicherung</h2><p class="hinweis">${esc(e.message)}</p>`; return; }
   c.innerHTML = `<h2>Server &amp; Sicherung</h2><h3>Zustand</h3><dl class="daten"><dt>Version</dt><dd>${esc(x.version)}</dd><dt>Datensätze</dt><dd>${x.datensaetze}</dd><dt>Dateien</dt><dd>${x.dateien[0]} (${komma(x.dateien[1] / 1073741824, 2)} GB)</dd><dt>Freier Platz</dt><dd>${komma(x.frei / 1073741824, 1)} GB</dd><dt>Änderungsstand</dt><dd>${x.seq}</dd></dl>
     <h3>Sicherung</h3><p class="mut">Der Server sichert die Datenbank jede Nacht (Ordner daten/sicherung). Dateien liegen in daten/dateien – bitte den ganzen Ordner „daten“ in die Datensicherung der Firma aufnehmen.</p>
-    <p><button class="b" data-a="svSichern">Jetzt sichern</button> <button class="b" data-a="svExport">Alle Daten als JSON exportieren</button></p><p class="mut klein">Der JSON-Export dient dem Umzug auf einen anderen Server (dort unter Einstellungen › Datenübernahme einlesen).</p>
+    <p><button class="b" data-a="svSichern">Jetzt sichern</button> <button class="b" data-a="svExport">Alle Daten als JSON exportieren</button></p><p class="mut klein">Der JSON-Export enthält alle Datensätze lesbar (ohne Dokumente und Fotos), z. B. zur Ablage oder Auswertung.</p>
     <table class="liste eng"><tbody>${s.liste.slice(0, 10).map(f => `<tr><td>${esc(f.name)}</td><td>${komma(f.groesse / 1048576, 1)} MB</td></tr>`).join('')}</tbody></table>
     <h3>Verlauf</h3><p class="mut klein">Die letzten Verwaltungsschritte am Server (wer, was, wann).</p><table class="liste eng"><tbody>${x.verlauf.map(v => `<tr><td>${de(v.zeit)}</td><td>${esc(v.wer)}</td><td>${esc(v.aktion)}</td><td><small>${esc(v.ziel || '')}</small></td></tr>`).join('')}</tbody></table>`;
 }
@@ -622,14 +622,9 @@ A.kfUebernehmen = async el => {
 
 function uebernahme(c) {
   const nKl = liste('klaerung', k => k.status !== 'erledigt').length;   // Klärungsliste des Kundenlisten-Imports (Spec 4.5): auch hier verlinkt
-  c.innerHTML = `<h2>Datenübernahme</h2><p class="mut">Bestände einmalig übernehmen. Vorhandene Daten bleiben erhalten; vorher zeigt das Programm eine Probe.</p>${anleitungLink('bedienung-datenuebernahme')}
+  c.innerHTML = `<h2>Datenübernahme</h2><p class="mut">Bestände einmalig aus dem BMA Prüfbuch übernehmen. Vorhandene Daten bleiben erhalten; vorher zeigt das Programm eine Probe.</p>${anleitungLink('bedienung-datenuebernahme')}
     <div class="karte"><h3>Aus dem BMA Prüfbuch</h3><p class="mut">Sicherung (.json) aus „Datensicherung“ des Prüfbuchs. Benutzer müssen neu angelegt werden.</p>
     <p><button class="b primaer" data-a="ubDatei">Sicherung wählen …</button></p><div id="ubinfo"></div></div>
-    <div class="karte"><h3>Aus dem Service Assistant</h3><p class="mut">Datei <b>bma.enc</b> aus dem Programmordner und das Datenbank-Passwort. Alte Anlagenschilder (QR) funktionieren weiter.</p>
-    <div class="raster"><label class="feld"><span>Datei bma.enc</span><input type="file" id="sa-datei" accept=".enc" data-c="saDatei">${SA.datei ? `<small class="mut" id="sa-gewaehlt">gewählt: ${esc(SA.datei.name)}</small>` : ''}</label><label class="feld"><span>Datenbank-Passwort</span><input type="password" id="sa-pw" autocomplete="off" data-i="saPw" value="${esc(SA.pw)}"></label></div>
-    <p><button class="b primaer" data-a="saProbe">Prüfen</button></p><div id="sainfo">${SA.info}</div></div>
-    <div class="karte"><h3>Aus einem anderen BMA-Servicebuch-Server</h3><p class="mut">JSON-Export des alten Servers (Einstellungen › Server &amp; Sicherung). Dokumente und Fotos sind nicht enthalten.</p>
-    <p><button class="b" data-a="ubServicebuch">Export wählen …</button></p><div id="ubsinfo"></div></div>
     ${F.volleSicht() ? `<p class="hinweis" id="ub-klaerung">Kundenlisten-Import: Unklare Kunden und Anlagen stehen in der <a href="#/vorgaenge/klaerung">Klärungsliste (${nKl} offen)</a>; dort lassen sich auch mögliche Doppel im Bestand suchen.</p>` : `<p class="hinweis" id="ub-klaerung">${F.NUR_VOLLE_SICHT}</p>`}`;
 }
 A.ubDatei = async () => {
@@ -648,48 +643,11 @@ A.ubDatei = async () => {
   } catch (e) { info.innerHTML = `<p class="fehler">${esc(e instanceof SyntaxError ? 'Die Datei ist keine gültige JSON-Datei (Sicherung des BMA Prüfbuchs erwartet).' : e.message)}</p>`; }
 };
 
-A.ubServicebuch = async () => {
-  const f = await dateiWahl('.json,application/json'); if (!f) return;
-  const info = $('#ubsinfo'); info.innerHTML = '<p class="mut">Lese …</p>';
-  try {
-    const x = JSON.parse(await f.text()), probe = await api('import/servicebuch?probe=1', { methode: 'POST', daten: x }), b = probe.bericht;
-    info.innerHTML = `<div class="karte"><h3>Probe: ${esc(f.name)}</h3><p class="mut">Export vom ${esc(de(b.erstellt))}, Version ${esc(b.version)}</p><ul>${Object.entries(b.anzahl).map(([k, v]) => `<li>${v} × ${esc(k)}</li>`).join('')}</ul>${b.hinweise.map(h => `<p class="hinweis">${esc(h)}</p>`).join('')}<button class="b primaer" id="ubsjetzt">Jetzt übernehmen</button></div>`;
-    $('#ubsjetzt').onclick = async () => {
-      try { $('#ubsjetzt').disabled = true; const r = await api('import/servicebuch', { methode: 'POST', daten: x }); toast('Übernommen.'); info.innerHTML = `<p class="ok">Übernommen: ${Object.entries(r.bericht.anzahl).map(([k, v]) => `${v} × ${esc(k)}`).join(', ')}.</p>${r.bericht.hinweise.map(h => `<p class="hinweis">${esc(h)}</p>`).join('')}`; SP.abgleich(true); }
-      catch (e) { info.insertAdjacentHTML('beforeend', `<p class="fehler">${esc(e.message)}</p>`); }
-    };
-  } catch (e) { info.innerHTML = `<p class="fehler">${esc(e instanceof SyntaxError ? 'Die Datei ist keine gültige JSON-Datei.' : e.message)}</p>`; }
-};
-
 const sperreMin = () => { try { return +localStorage.getItem('servicebuch-sperre') || 0; } catch (e) { return 0; } };
 A.gtDesign = el => { let d = {}; try { d = JSON.parse(localStorage.getItem('servicebuch-design') || '{}'); } catch (e) { /* neu */ } d[el.dataset.k] = el.value; try { localStorage.setItem('servicebuch-design', JSON.stringify(d)); } catch (e) { /* ohne Speicher */ } designAnwenden(); };
 A.gtDateiAus = async () => { const x = await SP.abgleichsdatei(); if (!x.aenderungen.length && !x.dateien.length) { toast('Es gibt keine offenen Änderungen.'); return; } herunterladen(`abgleich-${(S.benutzer?.login || 'geraet')}-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.json`, JSON.stringify(x)); toast(`${x.aenderungen.length} Änderungen und ${x.dateien.length} Dateien gespeichert.`); };
 A.gtDateiEin = async () => { const f = await dateiWahl('.json'); if (!f) return; try { let x; try { x = JSON.parse(await f.text()); } catch { throw new Error('Die Datei ist keine Abgleichsdatei des BMA Servicebuchs.'); } if (!await frage('Abgleichsdatei einlesen', `${x.aenderungen?.length || 0} Änderungen und ${x.dateien?.length || 0} Dateien von ${x.von || '?'} (${de(String(x.erstellt || '').slice(0, 10))}) übernehmen? Es gelten deine Rechte.`, 'Einlesen')) return; const r = await api('abgleichsdatei', { methode: 'POST', daten: x }); toast(`${r.uebernommen} Änderungen und ${r.dateien} Dateien übernommen${r.fehler.length ? `, ${r.fehler.length} abgelehnt (z. B. ${r.fehler[0].fehler})` : ''}.`); SP.abgleich(); } catch (e) { toast(e instanceof SyntaxError ? 'Die Datei ist keine Abgleichsdatei.' : e.message, 'fehler'); } };
 A.gtSperre = el => { try { localStorage.setItem('servicebuch-sperre', el.value); toast(+el.value ? 'Automatisches Abmelden eingeschaltet.' : 'Automatisches Abmelden ausgeschaltet.'); } catch (e) { toast('Dieser Browser erlaubt keine Einstellung auf dem Gerät.', 'fehler'); } };
-const b64 = async f => { const u = new Uint8Array(await f.arrayBuffer()); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(s); };
-/** Übernahme aus dem Service Assistant: Datei, Passwort und Ergebnis stehen hier, nicht nur im Formular – ein Abgleich zeichnet die Seite neu
- *  und leert dabei das Dateifeld (CI 17.12.2026). Nur im Speicher dieser Sitzung. */
-const SA = { datei: null, pw: '', info: '', daten: null };
-const N_SA = { kunde: 'Kunden', objekt: 'Objekte', anlage: 'Anlagen', mangel: 'Mängel', auftrag: 'Aufträge', termin: 'Termine', pruefung: 'Prüfungen', einsatz: 'Vorgänge', dateien: 'Dokumente' };
-const saInfo = (html, anhaengen = false) => { SA.info = anhaengen ? SA.info + html : html; const el = $('#sainfo'); if (el) el.innerHTML = SA.info; };
-A.saDatei = el => { SA.datei = el.files[0] || null; SA.info = ''; SA.daten = null; const g = $('#sa-gewaehlt'); if (g) g.remove(); };
-A.saPw = el => { SA.pw = el.value; };
-A.saProbe = async () => {
-  const f = SA.datei || $('#sa-datei')?.files[0], pw = SA.pw || $('#sa-pw')?.value;
-  if (!f || !pw) { toast('Bitte Datei und Passwort angeben.', 'fehler'); return; }
-  saInfo('<p class="mut">Entschlüssele und prüfe …</p>'); SA.daten = null;
-  try {
-    const daten = { datei: await b64(f), passwort: pw }, r = await api('import/serviceassistant?probe=1', { methode: 'POST', daten }), b = r.bericht;
-    SA.daten = daten;
-    saInfo(`<div class="karte"><h3>Probe: ${esc(f.name)}</h3><ul>${Object.entries(b.anzahl).map(([k, v]) => `<li>${v} ${esc(N_SA[k] || k)}</li>`).join('')}</ul>${b.hinweise.map(h => `<p class="hinweis">${esc(h)}</p>`).join('')}<button class="b primaer" id="sajetzt" data-a="saJetzt">Jetzt übernehmen</button></div>`);
-  } catch (e) { saInfo(`<p class="fehler">${esc(e.message)}</p>`); }
-};
-A.saJetzt = async el => {
-  if (!SA.daten) return;
-  try { el.disabled = true; saInfo('<p class="mut">Übernehme …</p>', true); const x = await api('import/serviceassistant', { methode: 'POST', daten: SA.daten }); const erg = `Übernommen: ${Object.entries(x.bericht.anzahl).map(([k, v]) => `${v} ${N_SA[k] || k}`).join(', ')}.`;
-    SA.daten = null; saInfo(`<p class="ok">${esc(erg)}</p>`); toast(erg); SP.abgleich(true); }
-  catch (e) { saInfo(`<p class="fehler">${esc(e.message)}</p>`, true); }
-};
 /** Bausteine der gerätebezogenen Einstellungen; seit 1.5.4 auf die Reiter Mein Konto, Darstellung, Meine Geräte und Abgleich verteilt */
 async function geraetTeile() {
   const w = await SP.warteschlange(), gd = await SP.geraetStatus();
