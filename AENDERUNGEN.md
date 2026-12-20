@@ -5,6 +5,8 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+- Fenster „Reihenfolge der Auslösung“ (Knopf „Alle anzeigen“ unter der Melder-Matrix) bleibt beim Anklicken offen: Tippen auf eine Zeile markiert sie und rollt die Matrix dahinter zum Melder, „✔ bis hier“ bestätigt und aktualisiert die Liste im Fenster. Erst „Schließen“, × oder Esc schließt; danach steht der zuletzt angetippte Melder im Fokus (`web/js/reihenfolgeliste.js`, `web/app.css`, Test `tests/browser_teil_f.py`).
+
 ## Version 1.18.0 – Bedienbarkeit, Vorbelegung, Dokumente im Schritt „Dokumentation“ (20.12.2026)
 
 Grundlage: `docs/befunde/2026-12-19-bedienbarkeit-teil-f.md` und `docs/befunde/2026-12-19-vorbelegung-teil-g.md`.

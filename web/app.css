@@ -1162,6 +1162,7 @@ table.k-auftrag tbody tr[data-zeilenklick]{cursor:pointer}
 .rf-zeile .rf-nr{font-weight:700;text-align:right}.rf-zeile .rf-ab{grid-column:2 / -1;font-size:.85em;color:var(--mut)}
 .rf-liste>li[data-stand=abweichend] .rf-ab{color:#c77700}.rf-liste>li[data-stand=bestaetigt] .rf-ab{color:var(--gruen)}
 .rf-liste>li>.b{flex:none;min-height:2.75rem}
+.rf-liste>li[aria-current=true] .rf-zeile{border-color:var(--akzent);box-shadow:inset 3px 0 0 var(--akzent)}
 #ib-vorab ul{margin:4px 0 0;padding-left:1.1rem}#ib-vorab li{margin:3px 0}
 .ib-aus{cursor:help}
 #au-status{display:flex;flex-wrap:wrap;gap:6px;align-items:center}#au-status select{min-height:2.4rem;max-width:100%}
