@@ -5,6 +5,8 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+- **QR-Code der Anlage enthält nur die Kennung:** Neu erzeugte Anlagenschilder (Anzeige, SVG, Druck) enthalten nur die 16-stellige Anlagenkennung, keinen Link mehr. Die Anlage wird über „QR scannen“ im Servicebuch intern gesucht (sonst beim Server nachgeladen). Bereits gedruckte Schilder mit Link, „BMASB:“ oder aus dem Service Assistant werden weiter erkannt. (`web/js/anlagenkennung.js` neu, `web/js/qr.js`, `web/js/scan.js`, `web/sw.js`)
+
 ## Version 1.18.0 – Bedienbarkeit, Vorbelegung, Dokumente im Schritt „Dokumentation“ (20.12.2026)
 
 Grundlage: `docs/befunde/2026-12-19-bedienbarkeit-teil-f.md` und `docs/befunde/2026-12-19-vorbelegung-teil-g.md`.
