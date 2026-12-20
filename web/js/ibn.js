@@ -1,4 +1,4 @@
-// BMA Servicebuch – Inbetriebnahme nach den Katalogen des BMA Prüfbuchs (BMA, EMA, SAA/ELA, RWA, Feststellanlage, Sicherheitsbeleuchtung)
+// BMA Servicebuch – Inbetriebnahme nach den Katalogen (BMA, EMA, SAA/ELA, RWA, Feststellanlage, Sicherheitsbeleuchtung)
 // Jeder Abschnitt ist eine eigene Seite. „Nicht OK“, Messwerte außerhalb der Grenze, zu kurze Überbrückungszeit und zu leise Räume
 // werden beim Abschließen als Mangel angelegt. Danach ist das Protokoll unveränderlich (Storno möglich).
 import { A, UI, $, $$, esc, de, heute, jetztIso, uid, dialog, frage, felder, lesen, pflicht, toast, zahl, komma, mehrzahl } from './kern.js';

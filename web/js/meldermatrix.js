@@ -77,7 +77,7 @@ export function detailsHtml(w, M = LETZTE.M, o = LETZTE.o) {
 }
 const DETAIL_TITEL = { stand: 'Zusammenfassung', typ: 'Nach Meldertyp', ring: 'Nach Primärleitung', alter: 'Melderalter' };
 A.mxDetails = el => dialog(`${DETAIL_TITEL[el.dataset.w] || 'Zusammenfassung'} · ${LETZTE.titel}`, detailsHtml(el.dataset.w), { breit: true, knoepfe: '<button class="b primaer" value="ok">Schließen</button>' });
-// ---------- Raster wie im Service Assistant (Liste 13.12.2026): jeder Melder steht in der Spalte seiner Nummer, darüber die Nummern,
+// ---------- Raster (Liste 13.12.2026): jeder Melder steht in der Spalte seiner Nummer, darüber die Nummern,
 // links die Gruppe (bleibt beim seitlichen Rollen stehen), rechts die Zahlen der Gruppe. Die Zellen selbst erzeugen weiter die Ansichten.
 const einzig = L => [...new Set(L.filter(Boolean).map(String))];
 const kurzListe = (W, viele) => W.length > 2 ? `${W.length} ${viele}` : W.join(', ');
@@ -119,7 +119,7 @@ export function raster(c = document, o = OPT) {
     const nach = new Map(M.map(m => [m.key, m])), lagen = new Set(); let eigen = false;
     for (const b of B) { const nr = +b.dataset.k.split('/')[1], m = nach.get(b.dataset.k) || {}; if (Number.isInteger(nr) && nr >= 1) b.style.gridColumn = nr;
       const q = b.classList.contains('frueher') && /Q([1-4])/.exec(b.querySelector('.mzn i')?.textContent || ''); if (q) b.classList.add('qf' + q[1]);
-      // zusätzliche Markierungen wie im Service Assistant: Ecke für die Lage, eigene Angaben am Melder, Ergebnis früherer Prüfung
+      // zusätzliche Markierungen: Ecke für die Lage, eigene Angaben am Melder, Ergebnis früherer Prüfung
       // (der Farbstreifen für die Art des Melders wird nicht übernommen – Auftraggeber 13.12.2026, 17:39; die Art zeigt das Symbol)
       const lage = MP.lageWert(m.lage);
       if (lage) { b.classList.add(lage); lagen.add(lage); b.title += ' · ' + (lage === 'zd' ? 'Zwischendecke' : 'Zwischenboden'); }

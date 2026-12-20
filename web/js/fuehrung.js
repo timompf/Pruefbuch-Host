@@ -1,4 +1,4 @@
-// BMA Servicebuch – geführtes Fenster (Auftragskette Stufe 1; Form der Abschluss-Checkliste des Service Assistant, Befunde Teil D Nr. D1):
+// BMA Servicebuch – geführtes Fenster (Auftragskette Stufe 1; Form einer Abschluss-Checkliste, Befunde Teil D Nr. D1):
 // eine Liste von Punkten wird der Reihe nach durchgegangen. Punkte, an denen nichts offen ist, haken sich von selbst ab; das Fenster hält am
 // ersten offenen. Unten „Zurück zum Auftrag“, „← Vorheriger Punkt“, „Weiter“. Am Handy bildschirmfüllend. Die Zurück-Taste schließt das Fenster.
 import { esc } from './kern.js';

@@ -1,4 +1,4 @@
-// BMA Servicebuch – Smartphone koppeln (seit 1.5.5, wie im Service Assistant): Adresse und Port des Servers wählbar, daraus Adresse und QR-Code
+// BMA Servicebuch – Smartphone koppeln (seit 1.5.5): Adresse und Port des Servers wählbar, daraus Adresse und QR-Code
 // für die App (Adresse + Einmal-Code, bei https der Fingerabdruck des Zertifikats). Verwendet beim eigenen Kopplungscode, im Administrator-Dialog
 // „Gerät koppeln“ und als Information unter Einstellungen › Meine Geräte.
 import { $, esc } from './kern.js';

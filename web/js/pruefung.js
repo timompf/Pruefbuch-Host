@@ -123,7 +123,7 @@ const setze = (felder) => speichere('pruefung', PID, felder);
 /** Zusatzfelder der Prüfung aus dem Katalog (EMA: Kopf und Abschluss, SAA/SIBE: Messwerte bei den Prüfpunkten) */
 export function zusatzFelder(a, bereich) {
   const l = F.typInfo(a.typ).felder.filter(f => f.bereich === bereich).map(f => [f.id, f.name, f.art === 'zahl' ? 'zahl' : f.art === 'textlang' ? 'textlang' : f.art === 'wahl' ? 'wahl' : f.art === 'janein' ? 'janein' : 'text', { werte: f.werte }]);
-  if (bereich === 'w3' && a.typ === 'BMA') {           // wie im Prüfbuch: nur, wenn die zugehörigen Prüfpunkte im Katalog stehen
+  if (bereich === 'w3' && a.typ === 'BMA') {           // nur, wenn die zugehörigen Prüfpunkte im Katalog stehen
     const namen = F.typInfo(a.typ).bloecke.flatMap(b => b.punkte.map(x => x.n));
     if (namen.includes('Fremdgeräte-Schnittstelle')) l.push(['schnittstelle', 'Art der Fremdgeräte-Schnittstelle (falls vorhanden)', 'text', {}]);
     if (namen.includes('Abgesetzte Bedienelemente')) l.push(['standorte', 'Standorte der abgesetzten Bedienfelder (je Zeile einer)', 'textlang', { zeilen: 2 }]);
@@ -424,7 +424,7 @@ A.prSgErg = el => {
   if (istFse(s) && w === 'Geprüft') fseKoppeln(PID, true);
   UI.neuZeichnen();
 };
-// Bauliche Änderungen je Bereich (Service Assistant v84): unverändert, angepasst, Mangel, zu prüfen durch den Kunden
+// Bauliche Änderungen je Bereich: unverändert, angepasst, Mangel, zu prüfen durch den Kunden
 export const BAU = { u: 'unverändert', a: 'angepasst (Melder/Planung angepasst)', m: 'Mangel (Überwachung nicht mehr gegeben)', k: 'zu prüfen durch den Kunden' };
 function bau(c, p, a) {
   c.innerHTML = `<h2>Bauliche Änderungen je Bereich</h2><p class="mut klein">Nutzungsänderungen, neue Wände, Zwischendecken oder Einbauten können die Überwachung beeinträchtigen (DIN 14675-1, DIN VDE 0833-2). „Mangel“ legt beim Abschließen einen Mangel an.</p>
@@ -438,7 +438,7 @@ const bauSetzen = (id, f) => { const B = { ...(hol(PID).bau || {}) }; B[id] = f(
 A.prBau = el => { bauSetzen(el.dataset.id, x => ({ ...x, e: el.value })); UI.neuZeichnen(); };
 A.prBauN = el => bauSetzen(el.dataset.id, x => ({ ...x, n: el.value }));
 A.prBauAlle = () => { const p = hol(PID), a = hol(p.anlage); for (const b of a.bereiche || []) if (!p.bau?.[b.id]?.e) bauSetzen(b.id, x => ({ ...x, e: 'u' })); UI.neuZeichnen(); };
-/** Freischaltelement: Melder vom Typ FSE und die Feuerwehrperipherie „FSE“ sind dasselbe Gerät (Service Assistant ab v56) */
+/** Freischaltelement: Melder vom Typ FSE und die Feuerwehrperipherie „FSE“ sind dasselbe Gerät */
 const istFse = s => /\bfse\b|freischalt/i.test(`${s.gruppe} ${s.art}`);
 function fseKoppeln(pid, vonSteuer) {
   const p = hol(pid), a = hol(p.anlage), fse = (a.steuer || []).filter(istFse); if (!fse.length) return;
@@ -513,7 +513,7 @@ function luecken(p, a) {
   for (const [k2, n] of zusatzFelder(a, 'abschluss')) if (!String(p.zusatz?.[k2] ?? '').trim()) l.push('Abschluss: ' + n);
   return l;
 }
-/** Widersprüche, die vor dem Abschließen genannt werden (wie „plausi“ im BMA Prüfbuch) */
+/** Widersprüche, die vor dem Abschließen genannt werden  */
 export function abschlussHinweise(p, a) {
   const h = [], gut = p.zustand === F.KAT.zustandGut;
   const offenPl = prPlaus(p, a).filter(x => !p.abw?.[sidVon(x.id)]?.ok);
@@ -569,7 +569,7 @@ new MutationObserver(() => { const c = document.querySelector('dialog #sigc'); i
 A.prVorschau = () => pruefungDrucken(hol(PID), false);
 A.prAbbrechen = async () => {
   const p = hol(PID);
-  // wie im Service Assistant: der Stand bleibt als „abgebrochen“ erhalten, zählt aber nicht (Quartal, Prüfzyklus)
+  // der Stand bleibt als „abgebrochen“ erhalten, zählt aber nicht (Quartal, Prüfzyklus)
   const g = await dialog('Prüfung abbrechen', `<p>Die Prüfung wird mit ihrem Stand als „abgebrochen“ aufbewahrt, zählt aber nicht für Quartal und Prüfzyklus und lässt sich nicht fortsetzen. In dieser Prüfung aufgenommene Mängel bleiben bestehen.</p>
     ${F.ueDa(hol(p.anlage)) && !p.ue?.ohne && (p.ueab || []).some(z => !z.an) ? '<p class="hinweis">Die ÜE ist noch abgemeldet – bitte wieder anmelden.</p>' : ''}${felder([['grund', 'Grund (freiwillig)', 'text']])}`, { okText: 'Prüfung abbrechen', beiOk: d => lesen(d).grund || '–' });
   if (!g) return;
@@ -586,7 +586,7 @@ A.prAbschliessen = async () => {
   const hw = abschlussHinweise(p, a);
   if (!await frage('Prüfung abschließen', `${hw.length ? 'Hinweise: ' + hw.join(' ') + ' ' : ''}${l.length ? `Noch offen: ${l.join('; ')}. ` : ''}Nach dem Abschließen ist das Protokoll unveränderlich. Mängel aus Prüfpunkten, der Melder-Matrix, Steuergruppen, Geräten, Netzteilen und fälligem Akku- bzw. Meldertausch werden angelegt.`, 'Abschließen')) return;
   const datum = (p.tage || []).slice(-1)[0] || heute(), neu = [];
-  // wie im Prüfbuch: kein zweiter Mangel, wenn zum selben Bezug schon einer offen ist
+  // kein zweiter Mangel, wenn zum selben Bezug schon einer offen ist
   const offen = liste('mangel', m => m.anlage === a.id && F.istOffen(m) && !p.abgestellt?.[m.id]);
   const schonOffen = (bezug, art) => bezug.typ !== 'frei' && offen.some(m => m.bezug?.typ === bezug.typ && m.bezug?.id === bezug.id && (!art || !m.art || m.art === art));
   const mangel = (text, bezug, art = 'Defekt') => { if (schonOffen(bezug, art)) return; const id = speichere('mangel', null, { anlage: a.id, pruefung: p.id, datum, von: (p.techniker || [S.benutzer.name])[0], text, art: art || 'Defekt', bezug, status: 'offen', fotos: [] }); neu.push(id); offen.push({ ...hol(id) }); };
