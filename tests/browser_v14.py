@@ -90,7 +90,7 @@ with sync_playwright() as p:
     pg.goto(URL + "/#/anlage/a1/einsaetze"); pg.locator('#ainhalt [data-a="einsatzNeu"]').click()
     d = pg.locator("dialog[open]"); expect(d.locator("#f-art option")).to_have_count(6)      # fünf Einsatzarten + „bitte wählen“ (16.12.2026: Errichtung entfällt; Teil F, 19.12.2026: SV-Begleitung ist in der Sachverständigenabnahme aufgegangen)
     d.locator("#f-art").select_option("instandsetzung"); d.locator("#f-titel").fill("Neubau Halle 2"); ok(pg)
-    expect(pg.locator(".phasenkopf h2", has_text="Instandsetzung")).to_be_visible()   # 1.9.0: Phasenreiter
+    expect(pg.locator(".phasenkopf")).to_be_visible(); expect(pg.locator("#haupt h1, .phasenkopf h2", has_text="Instandsetzung").first).to_be_visible()   # 1.9.0: Phasenreiter; seit 20.12.2026 steht der Name im internen Auftrag mit einem Vorgang nur im Seitentitel
     e1 = vid(pg)
     au = js(pg, "async id => { const S = await import('./js/speicher.js'); const e = S.hol(id); return S.hol(e.auftrag); }", e1)
     jj, kw = time.strftime("%G")[2:], time.strftime("%V")
@@ -99,7 +99,7 @@ with sync_playwright() as p:
     # Folgeschritt im selben Auftrag (nicht als neuer Auftrag)
     pg.locator("#ph-folge summary").click(); pg.locator('#ph-folge [data-a="phFolge"][data-art="unterweisung"]').click()   # 16.12.2026 (1.0b): „＋ Phase“ im Phasenkopf
     d = pg.locator("dialog[open]"); expect(d.locator("h2")).to_have_text("Folgeschritt anlegen"); expect(d.locator("#es-aufest")).to_contain_text(au["nummer"]); ok(pg)
-    expect(pg.locator(".phasenkopf h2", has_text="Unterweisung")).to_be_visible(); e2 = vid(pg)
+    expect(pg.locator(".phasenkopf")).to_be_visible(); expect(pg.locator("#haupt h1, .phasenkopf h2", has_text="Unterweisung").first).to_be_visible(); e2 = vid(pg)
     r = js(pg, "async ([a, b]) => { const S = await import('./js/speicher.js'); return [S.hol(a).auftrag === S.hol(b).auftrag, S.hol(b).folgeVon === a, S.liste('auftrag').length]; }", [e1, e2])
     assert r == [True, True, 1], f"Folgeschritt hängt nicht am selben Auftrag: {r}"
     expect(pg.locator("h2", has_text="Teilnehmer")).to_be_visible()   # 1.9.0: Unterweisung mit Teilnehmern
@@ -124,7 +124,7 @@ with sync_playwright() as p:
     expect(d.locator("#auvg")).to_contain_text("Noch keine Vorgänge"); expect(d.locator('#au-pos tr').nth(1).locator('[data-f="ep"]')).to_have_value("ep")
     d.locator('[data-auvgneu="abnahme"]').click()
     d = pg.locator("dialog[open]"); expect(d.locator("#es-aufest")).to_contain_text("2026-0815"); expect(d.locator("#f-art")).to_have_value("abnahme"); ok(pg)
-    expect(pg.locator(".phasenkopf h2", has_text="Abnahme")).to_be_visible(); e3 = vid(pg)
+    expect(pg.locator(".phasenkopf")).to_be_visible(); expect(pg.locator("#haupt h1, .phasenkopf h2", has_text="Abnahme").first).to_be_visible(); e3 = vid(pg)
     assert js(pg, "async id => { const S = await import('./js/speicher.js'); return S.hol(S.hol(id).auftrag).nummer; }", e3) == "2026-0815"
     # Abnahme verlangt Sachverständigen und Datum
     pg.locator('[data-a="esSign"][data-r="techniker"]').click(); sign(pg)
