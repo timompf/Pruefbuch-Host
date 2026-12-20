@@ -207,5 +207,24 @@ t(rg.map(z => z[1]).filter(Boolean).join() === 'Z,FBF,N,So,Mod,S,Sonst', 'D2 (se
   t(!f('Schraner', 'FSE-A')[0]?.vds && !f('Schraner', 'FAT-S')[0]?.vds && f('Schraner', 'FPG-SL')[0]?.kat === 'signalgeber' && f('Schraner', 'FKT-D-90')[0]?.unterart === 'FIBS', 'ohne Beleg und ohne Herstellerangabe: keine VdS-Nr.; Signalleuchte als Signalgeber');
   t(f('Hekatron', 'B5-EPI-FAT')[0]?.vds === 'G 211102' && f('Hekatron', 'B5-EPI-FAT')[0]?.oem === 'Schrack' && f('KRUSE', 'Einsatzschlüsseldepot')[0]?.vds === 'G 126007' && f('Esser', 'FAT (DIN 14662)')[0]?.vds === 'G 205076' && f('Esser', 'FAT (DIN 14662)')[0].unsicher
     && /abgekündigt/.test(f('Notifier', 'FAT 4000 INSPIRE')[0]?.bez), 'Nebenfunde: Schrack als Hersteller des B5-EPI-FAT, Kruse-Depot, Esser-FAT, Notifier FAT 4000 abgekündigt'); }
+
+// ---------- Import & Zentrale (Plan 20.12.2026, Task 1): Baugruppen der Zentrale
+{ const B = (m, typ) => K.typen.find(x => x.kat === 'zentrale' && x.unterart === 'Baugruppe' && x.marke === m && x.typ === typ);
+  t(K.unterarten?.zentrale?.includes('Zentrale') && K.unterarten.zentrale.includes('Baugruppe'), 'Unterarten der Zentrale', K.unterarten?.zentrale);
+  const AN = [['Hekatron', 'B8-DXI2', '20-1000012-01-01'], ['Hekatron', 'B8-SXI8', '20-1000010-01-03'], ['Hekatron', 'B8-BAF', '20-1000011-01-04'], ['Hekatron', 'B8-NET2-485', '20-1000033-01-01'],
+    ['Hekatron', 'B8-NET2-FX4', '20-1000030-01-01'], ['Hekatron', 'B9-NET-FX4', '20-1100030-01-01'], ['Hekatron', 'B9-DXI2', '20-1100010-01-01'], ['Hekatron', 'B8-MMI-CIP', '20-1220103-01-02'],
+    ['Esser', 'esserbus-PLus-Modul', '787531'], ['Esser', 'Ringmodul', '784842'], ['Esser', 'essernet-Modul 62,5 kBd', '784841.10']];
+  for (const [m, typ, an] of AN) t(B(m, typ)?.artnr === an, `Baugruppe ${m} ${typ} mit Art.-Nr. ${an}`, B(m, typ));
+  t(['B8-PSU', 'B9-PSU'].every(x => B('Hekatron', x)?.rolle === 'netzgeraet'), 'Netzgeräte der Zentrale');
+  t(['B8-MCU', 'B9-BCU-X2', 'B9-BCU-X1F', 'B10-CPU-X1'].every(x => B('Hekatron', x)?.rolle === 'cpu'), 'Hauptrechner der Zentrale');
+  t(B('Hekatron', 'B8-MCU')?.gen === 'B8' && B('Hekatron', 'B9-BCU-X2')?.gen === 'B9' && B('Hekatron', 'B10-CPU-X1')?.gen === 'B10', 'Generation an der CPU');
+  const Z = typ => K.typen.find(x => x.kat === 'zentrale' && x.typ === typ);
+  t(Z('B8-SCU-2')?.gen === 'B8' && Z('B8-SCU-2')?.akku?.anz === 2 && Z('B8-SCU-2')?.akku?.ah === 45, 'EvoxX M: Generation B8, Akkus 2 × 45 Ah', Z('B8-SCU-2'));
+  t(Z('B9-X2-2')?.gen === 'B9' && Z('B9-X2-2')?.akku?.ah === 18 && Z('B9-X1F-C-2 DE01')?.akku?.ah === 18 && Z('B10-X1-C-2 DE01')?.akku?.ah === 7.2, 'EvoxX C/CA/B: Akkugröße');
+  t(K.typen.filter(x => x.kat === 'zentrale' && !x.unterart).length === 0, 'jede Zentrale hat eine Unterart');
+  t(['808623', '808613.10', '808621'].every(an => K.typen.find(x => x.artnr === an)?.fremdversorgung === true), 'Koppler mit Fremdversorgung markiert');
+  t(G.artikelZuordnen({ marke: 'Hekatron', typ: 'B9-PSU' }, K).treffer?.rolle === 'netzgeraet', 'Zuordnung B9-PSU');
+  t(G.artikelZuordnen({ marke: 'Esser', typ: '4Gr/2Rel' }, K).treffer?.artnr === '808613.10', 'Synonym Esser 4Gr/2Rel');
+  t(G.artikelZuordnen({ marke: 'Esser', typ: 'Alarm.' }, K).treffer?.artnr === '808623' && G.artikelZuordnen({ marke: 'Esser', typ: 'FCT LP' }, K).treffer?.artnr === '808621', 'Synonyme Esser Alarm./FCT LP'); }
 console.log(`geraete: ${ok} ok, ${nok} Fehler`);
 if (nok) process.exit(1);
