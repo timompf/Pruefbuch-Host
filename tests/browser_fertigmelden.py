@@ -31,7 +31,7 @@ try:
         pt = b.new_page(viewport={"width": 390, "height": 800}); pt.fehler = []; pt.on("pageerror", lambda e: pt.fehler.append("pageerror: %s" % e)); pt.on("dialog", lambda d: d.accept())
         pt.goto(U.host); pt.fill("#f-login", "tom"); pt.fill("#f-passwort", "tomgeheim1"); pt.click("#anm button.primaer"); pt.wait_for_selector("#haupt")
         # ---------- Techniker: Abschluss → Fertig melden
-        pt.goto(U.host + "/#/auftrag/auF"); pt.wait_for_selector("#au-ablauf"); pt.locator('#haupt [data-a="voWeiter"]').first.click(); pt.wait_for_timeout(400)
+        pt.goto(U.host + "/#/auftrag/auF"); pt.wait_for_selector("#au-ablauf", state="attached"); pt.locator('#haupt [data-a="voWeiter"]').first.click(); pt.wait_for_timeout(400)
         L.pruefe(pt.locator('#au-ablauf a[data-art="doku"]').get_attribute("data-stand") == "revision", "nach abgeschlossener Abnahme zeigt die Dokumentation „Revision prüfen“ (↻)", pt.locator('#au-ablauf a[data-art="doku"]').get_attribute("data-stand"))
         pt.goto(U.host + "/#/auftrag/auF/schritt-abschluss"); pt.wait_for_selector('[data-a="abMelden"]')
         L.pruefe(pt.locator('[data-a="abAbschliessen"]').count() == 0, "Techniker: kein „Auftrag abschließen“")

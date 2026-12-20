@@ -6,7 +6,7 @@ const EINTRAG = ':scope > a, :scope > button';
 const stand = new WeakMap(), platz = new WeakMap();   // platz: Eintrag in „Mehr“ → Platzhalter (Kommentar) an seiner Stelle in der Zeile                     // Leiste → Kennung des letzten Einpassens (Breite, Einträge, aktiver Eintrag)
 /** Alle Einträge einer Leiste in ursprünglicher Reihenfolge (Zeile und „Mehr“) */
 export function eintraege(el) {
-  if (el.id === 'ph-abschnitte') return [...[...el.querySelectorAll(':scope > .ph-leiste > a')].sort((x, y) => (+x.dataset.lp || 0) - (+y.dataset.lp || 0)), ...el.querySelectorAll(':scope > details.mehr .mehr-liste > a')];   // Abschnitte einer Phase: Zeile, dann „Mehr“
+  if (el.classList.contains('auftragsnav')) return [...el.querySelectorAll('a[data-lin]')];   // Navigationsleiste im Auftrag: Abschnitte aller Gruppen der Reihe nach
   const d = el.querySelector(':scope > details.mehr.auto');
   const E = [...el.querySelectorAll(EINTRAG), ...(d ? d.querySelectorAll('.mehr-liste > a, .mehr-liste > button') : [])];
   return E.sort((x, y) => (+x.dataset.lp || 0) - (+y.dataset.lp || 0));
@@ -24,7 +24,6 @@ const zuBreit = el => el.scrollWidth > el.clientWidth + 1;
 const kennung = el => { const E = eintraege(el); return (el.parentElement?.clientWidth || 0) + '|' + innerWidth + '|' + E.length + '|' + E.findIndex(x => x.classList.contains('aktiv') || x.getAttribute('aria-current')) + '|' + E.map(x => x.textContent).join('\u0001'); };
 /** Eine Leiste einpassen; der aktive Eintrag bleibt sichtbar. Unverändert, offen oder fokussiert → nichts tun */
 export function einpassen(el) {
-  if (el?.id === 'ph-abschnitte') return phasenEinpassen(el);
   if (!el || el.closest('.mehr-liste') || el.dataset.einpassen === 'nein' || el.classList.contains('wikinav')) return;
   if (el.querySelector(':scope > details.mehr.auto[open]') || el.contains(document.activeElement) && document.activeElement !== document.body && el.querySelector(':scope > details.mehr.auto')?.contains(document.activeElement)) return;
   const k = kennung(el); if (stand.get(el) === k) return;
@@ -50,22 +49,6 @@ export function einpassen(el) {
     el.classList.add('kuerzen'); for (const x of el.querySelectorAll(EINTRAG)) if (!x.title) x.title = x.textContent.trim();
   }
   stand.set(el, kennung(el));
-}
-/** Abschnittsleiste einer Phase (Auftrag): feste Teilung in Hauptabschnitte und „Mehr“ (phasen.js). Passen die Hauptabschnitte nicht in die
- *  Zeile (Handy), wandern die letzten – nie der aktive – an den Anfang von „Mehr“; bisher waren sie abgeschnitten und nur durch Schieben erreichbar. */
-function phasenEinpassen(el) {
-  const zeile = el.querySelector(':scope > .ph-leiste'); if (!zeile) return;
-  let d = el.querySelector(':scope > details.mehr'); if (d?.open) return;
-  [...zeile.children].forEach((x, i) => { if (!x.dataset.lp) x.dataset.lp = String(i); });
-  for (const x of d ? [...d.querySelectorAll('.mehr-liste > [data-ue]')] : []) {            // zurück in die Zeile, an die alte Stelle
-    delete x.dataset.ue; const nach = [...zeile.children].find(y => +y.dataset.lp > +x.dataset.lp); zeile.insertBefore(x, nach || null); }
-  if (d?.dataset.ue && !d.querySelector('.mehr-liste').children.length) { d.remove(); d = null; }
-  const zuBreitZ = () => zeile.scrollWidth > zeile.clientWidth + 1;
-  if (!zuBreitZ()) return;
-  if (!d) { d = document.createElement('details'); d.className = 'mehr'; d.dataset.ue = '1'; d.innerHTML = '<summary>Mehr ▾</summary><div class="mehr-liste"></div>'; el.appendChild(d); }
-  const liste = d.querySelector('.mehr-liste');
-  while (zuBreitZ()) { const E = [...zeile.children]; if (E.length <= 1) break;
-    const x = [...E].reverse().find(y => !y.classList.contains('aktiv')) || E.at(-1); x.dataset.ue = '1'; liste.prepend(x); }
 }
 let lauf = 0, beob = null;
 // Offenes „Mehr“ über ein Neuzeichnen hinweg (12.12.2026): der Abgleich zeichnet die Seite im Hintergrund neu, die Leiste entsteht neu und

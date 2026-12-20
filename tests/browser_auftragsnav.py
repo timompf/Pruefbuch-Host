@@ -1,0 +1,78 @@
+"""Browsertest – Navigationsleiste links im Auftrag (Entwurf 2026-12-20-vorgangsnavigation-design.md):
+Gruppen je Schritt mit Abschnitten, Einklappen (gemerkt), interner Auftrag, Handy als Schublade mit ☰, Blättern.
+Aufruf: python tests/browser_auftragsnav.py"""
+import sys, os
+from playwright.sync_api import sync_playwright
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from ibn_helfer import Lauf, aufbauen, browser, warte
+
+L = Lauf("Navigationsleiste links im Auftrag")
+E = lambda rid, art, f: {"id": rid, "art": art, "basis": 0, "felder": f}
+U = aufbauen(weitere=(
+    E("auR", "auftrag", {"anlage": "a1", "anlagen": ["a1"], "nummer": "A-2026-500", "titel": "Erweiterung Halle", "datum": "2026-12-01", "status": "Beauftragt", "positionen": []}),
+    E("eS", "einsatz", {"anlage": "a1", "auftrag": "auR", "art": "stoerung", "titel": "Störung", "datum": "2026-12-02", "status": "abgeschlossen"}),
+    E("pI", "pruefung", {"anlage": "a1", "auftrag": "auR", "art": "Inbetriebnahme", "jahr": 2026, "tage": ["2026-12-05"], "datum": "2026-12-05", "status": "laufend", "techniker": ["Ada Admin"]}),
+    E("eA", "einsatz", {"anlage": "a1", "auftrag": "auR", "art": "abnahme", "titel": "Abnahme", "datum": "2026-12-10", "status": "offen"}),
+    E("auI", "auftrag", {"anlage": "a1", "anlagen": ["a1"], "nummer": "I-2026-001", "intern": True, "titel": "Wartung Q4", "datum": "2026-12-10", "status": "Beauftragt", "positionen": []}),
+    E("pW", "pruefung", {"anlage": "a1", "auftrag": "auI", "art": "Wartung", "jahr": "2026", "quartal": "4", "datum": "2026-12-10", "status": "laufend", "techniker": ["Ada Admin"]}),
+))
+AUF = "k => document.querySelector(`#au-ablauf .an-gruppe[data-gruppe=\"${k}\"] .an-pf`)?.getAttribute('aria-expanded')"
+try:
+    with sync_playwright() as p:
+        b, pg = browser(U, p)
+        pg.goto(U.host + "/#/auftrag/auR/phase-pI"); pg.wait_for_selector("#au-ablauf #ph-abschnitte"); pg.wait_for_timeout(400)
+        nb, ib = pg.locator("#au-ablauf").bounding_box(), pg.locator("#au-inhalt").bounding_box()
+        L.pruefe(nb["x"] + nb["width"] <= ib["x"] and nb["width"] < 260 and pg.locator(".ablaufleiste, #ph-abschnitte details.mehr, #au-reiter.unterreiter").count() == 0,
+                 "PC: Leiste links neben dem Inhalt, keine waagerechten Leisten und kein „Mehr“", [nb, ib])
+        G = pg.locator("#au-ablauf .an-gruppe").evaluate_all("l => l.map(g => g.dataset.gruppe)")
+        L.pruefe(G[0] == "uebersicht" and "arbeiten" in G and G.index("phase-eS") < G.index("phase-pI") < G.index("phase-eA") and G[-1] == "schritt-abschluss", "Gruppen: Auftrag, Arbeiten, Schritte in Reihenfolge, Abschluss", G)
+        A = pg.locator("#ph-abschnitte a").evaluate_all("l => l.map(a => a.textContent.trim() + (a.classList.contains('neben') ? '°' : ''))")
+        L.pruefe(A[:2] == ["Angaben", "Anlage"] and "Melder" in A and "Notizen°" in A and "Bericht" in A, "Abschnitte der Inbetriebnahme untereinander, Nebenabschnitte grau unter dem Trennstrich", A)
+        L.pruefe(pg.evaluate(AUF, "phase-pI") == "true" and pg.evaluate(AUF, "phase-eA") == "false" and pg.evaluate(AUF, "uebersicht") == "false", "geöffnete Phase aufgeklappt, übrige zu")
+        L.pruefe(pg.locator("#au-ablauf [aria-current=page]").count() == 1 and pg.locator("#au-ablauf [aria-current=page]").inner_text() == "Angaben", "genau ein aktueller Eintrag (erster Abschnitt)")
+        L.pruefe(pg.locator('#au-ablauf a[data-reiter="phase-eS"]').get_attribute("data-stand") == "fertig" and "✓" in pg.inner_text('#au-ablauf a[data-reiter="phase-eS"]'), "Standzeichen an der Überschrift")
+        pg.click('#ph-abschnitte a[data-abschnitt="pruefung"]'); warte(pg, "location.hash === '#/auftrag/auR/phase-pI/pruefung'"); pg.wait_for_timeout(300)
+        L.pruefe(pg.locator("#ph-abschnitte a.aktiv").inner_text() == "Melder", "Klick auf einen Abschnitt öffnet ihn")
+        # Einklappen: ohne Springen, auf dem Gerät gemerkt
+        pg.evaluate("scrollTo(0, 60)"); y = pg.evaluate("scrollY")
+        pg.click('#au-ablauf .an-gruppe[data-gruppe="phase-eA"] .an-pf'); pg.wait_for_timeout(200)
+        L.pruefe(pg.evaluate(AUF, "phase-eA") == "true" and pg.locator('#au-ablauf .an-gruppe[data-gruppe="phase-eA"] .an-abschnitte').is_visible() and pg.evaluate("scrollY") == y, "Pfeil klappt eine andere Phase auf, ohne zu springen")
+        pg.click('#au-ablauf .an-gruppe[data-gruppe="phase-pI"] .an-pf'); pg.wait_for_timeout(200)
+        L.pruefe(pg.evaluate(AUF, "phase-pI") == "false" and pg.locator("#ph-abschnitte").is_hidden() and "auR/phase-pI/pruefung" in pg.evaluate("location.hash"), "Pfeil klappt die geöffnete Phase zu, die Seite bleibt")
+        pg.reload(); pg.wait_for_selector("#au-ablauf"); pg.wait_for_timeout(400)
+        L.pruefe(pg.evaluate(AUF, "phase-eA") == "true" and pg.evaluate(AUF, "phase-pI") == "false", "nach dem Neuladen: Klappzustand gemerkt")
+        pg.click('#au-ablauf a[data-reiter="phase-pI"]'); pg.wait_for_timeout(500)
+        L.pruefe(pg.evaluate(AUF, "phase-pI") == "true", "Klick auf den Namen öffnet und klappt die Gruppe auf")
+        pg.click('#au-ablauf .an-gruppe[data-gruppe="arbeiten"] a.an-name'); pg.wait_for_selector("#au-reiter a.aktiv")
+        L.pruefe(pg.locator("#au-reiter a").all_inner_texts() == ["Bericht", "Zeiten", "Material", "Aufgaben"] and pg.evaluate("location.hash") == "#/auftrag/auR/bericht", "Arbeiten: Name öffnet den Bericht, vier Abschnitte")
+        pg.screenshot(path="/tmp/nav_pc.png")
+        # interner Auftrag mit einem Vorgang
+        pg.goto(U.host + "/#/auftrag/auI/phase-pW"); pg.wait_for_selector("#au-ablauf"); pg.wait_for_timeout(400)
+        G = pg.locator("#au-ablauf .an-gruppe").evaluate_all("l => l.map(g => g.dataset.gruppe)")
+        L.pruefe(G == ["phase-pW", "uebersicht", "arbeiten"] and pg.inner_text("#haupt h1").startswith("Wartung") and pg.locator("#au-internzeile, #al-neu").count() == 0,
+                 "interner Auftrag: Wartung zuerst, dann Auftrag und Arbeiten; keine Sonderzeile, kein „＋“", G)
+        L.pruefe(pg.locator('#au-ablauf .an-gruppe[data-gruppe="uebersicht"] a').evaluate_all("l => l.map(a => a.textContent.trim())")[1:] == ["Auftragsdaten", "Dokumente", "Termine"], "interner Auftrag: Auftragsdaten, Dokumente, Termine")
+        # Handy: Schublade
+        pg.set_viewport_size({"width": 390, "height": 800}); pg.goto(U.host + "/#/auftrag/auR/phase-pI/pruefung"); pg.wait_for_selector("#an-handy"); pg.wait_for_timeout(500)
+        L.pruefe(pg.locator("#an-handy").is_visible() and not pg.locator("#au-ablauf").is_visible() and "Melder" in pg.inner_text("#an-handy") and "Inbetriebnahme" in pg.inner_text("#an-handy"),
+                 "Handy: Leiste zu, Kopfzeile „Inbetriebnahme › Melder“", pg.inner_text("#an-handy"))
+        L.pruefe(pg.evaluate("document.documentElement.scrollWidth <= innerWidth"), "Handy: Seite läuft nicht über")
+        kb = pg.locator("#an-handy .an-auf").bounding_box(); L.pruefe(kb["height"] >= 44 and kb["width"] >= 44, "☰ mindestens 44 px", kb)
+        pg.screenshot(path="/tmp/nav_handy_zu.png")
+        pg.click("#an-handy .an-auf"); pg.wait_for_timeout(350)
+        L.pruefe(pg.locator("#au-ablauf").is_visible() and pg.evaluate("document.activeElement?.getAttribute('aria-current')") == "page", "☰ öffnet die Schublade, Fokus auf dem geöffneten Abschnitt")
+        pg.screenshot(path="/tmp/nav_handy_auf.png")
+        pg.keyboard.press("Escape"); pg.wait_for_timeout(300)
+        L.pruefe(not pg.locator("#au-ablauf").is_visible() and pg.evaluate("document.activeElement?.classList.contains('an-auf')"), "Esc schließt, Fokus zurück auf ☰")
+        pg.click("#an-handy .an-auf"); pg.wait_for_timeout(300); pg.click('#ph-abschnitte a[data-abschnitt="schallmessung"]'); warte(pg, "location.hash.endsWith('/schallmessung')"); pg.wait_for_timeout(400)
+        L.pruefe(not pg.locator("#au-ablauf").is_visible() and "Schallmessung" in pg.inner_text("#an-handy"), "Tipp auf einen Abschnitt öffnet ihn und schließt die Schublade")
+        pg.click("#an-handy .an-auf"); pg.wait_for_timeout(300); pg.mouse.click(380, 400); pg.wait_for_timeout(300)
+        L.pruefe(not pg.locator("#au-ablauf").is_visible(), "Tipp neben die Schublade schließt sie")
+        warte(pg, "!!document.querySelector('#wechsel:not([hidden]) .wz-vor')")
+        L.pruefe("Mängel" in pg.inner_text("#wechsel .wz-vor") and "Melder" in pg.inner_text("#wechsel .wz-zurueck"), "Blättern unten: vorheriger und nächster Abschnitt", pg.inner_text("#wechsel"))
+        pg.click("#wechsel .wz-vor"); warte(pg, "location.hash.endsWith('/maengel')"); L.gut("„Mängel ›“ blättert weiter")
+        L.pruefe(not pg.fehler, "keine Skriptfehler", pg.fehler)
+        b.close()
+finally:
+    U.ende()
+L.ende()

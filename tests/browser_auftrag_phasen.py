@@ -159,9 +159,10 @@ try:
             pg.goto(U.host + "/#/einsatz/e95"); pg.wait_for_selector("#esf")
             L.pruefe(pg.evaluate("location.hash").startswith("#/auftrag/-/phase-e95"),   # 16.12.2026 (1.0b): Rahmen „Vorgang ohne Auftrag“
                      "Einsatz, dessen Auftrag hier fehlt (beschränkte Sicht): bisherige Seite statt „Auftrag nicht gefunden“", pg.evaluate("location.hash"))
-            pg.set_viewport_size({"width": 390, "height": 800}); pg.goto(U.host + "/#/auftrag/au9"); pg.wait_for_selector("#au-ablauf")
-            bb = pg.locator("#au-ablauf").bounding_box(); ib = pg.locator("#au-inhalt").bounding_box()
-            L.pruefe(bb["y"] < ib["y"] and bb["height"] < 60 and pg.locator("#au-ablauf details.mehr").count() == 0, "Handy: Ablaufleiste oben, eine Zeile, ohne „Mehr“ (gewollte Änderung 19.12.2026)", [bb, ib])
+            pg.set_viewport_size({"width": 390, "height": 800}); pg.goto(U.host + "/#/auftrag/au9"); pg.wait_for_selector("#an-handy")
+            bb = pg.locator("#an-handy").bounding_box(); ib = pg.locator("#au-inhalt").bounding_box()
+            # Navigationsleiste links (20.12.2026, gewollte Änderung): am Handy eine Zeile mit ☰ über dem Inhalt, die Leiste als Schublade
+            L.pruefe(bb["y"] < ib["y"] and bb["height"] < 70 and not pg.locator("#au-ablauf").is_visible(), "Handy: Zeile mit ☰ über dem Inhalt, Leiste zu", [bb, ib])
         L.pruefe(not pg.fehler, "keine Skriptfehler", pg.fehler)
         b.close()
 finally:

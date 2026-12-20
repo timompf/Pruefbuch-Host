@@ -5,7 +5,7 @@
 // Auswahllisten, Knöpfen, Haken und Eingabefeldern ohne Schreibmarke – vorher griff die Geste auf Seiten mit vielen Feldern oft nicht.
 import * as LE from './leiste.js';
 
-const AUS = 'textarea, canvas, input[type=range], .sigflaeche, table.matrix, .melder-matrix, .mzeile, .breit, dialog[open], .kopf, [contenteditable], .reiterleiste, .unterreiter, .seitenmenue, .ablaufleiste';
+const AUS = 'textarea, canvas, input[type=range], .sigflaeche, table.matrix, .melder-matrix, .mzeile, .breit, dialog[open], .kopf, [contenteditable], .reiterleiste, .unterreiter, .seitenmenue, .auftragsnav, .an-handy';
 const AKTIV = '.aktiv, [aria-current="page"], [aria-selected="true"]';
 const WEG = 60, ZEIT = 1000, SCHRAEG = 1.2;
 
@@ -20,7 +20,7 @@ export function ziel(start, richtung = 0) {
     const links = e.scrollLeft > 1, rechts = e.scrollLeft < e.scrollWidth - e.clientWidth - 1;
     if (!richtung || (richtung > 0 ? rechts : links)) return null;      // kann in Wischrichtung selbst noch scrollen
   }
-  return h.querySelector('.ablaufleiste, .reiterleiste, .unterreiter, .seitenmenue:not(.wikinav)');      // im Auftrag blättert die Geste die Kette der Schritte
+  return h.querySelector('.auftragsnav, .reiterleiste, .unterreiter, .seitenmenue:not(.wikinav)');      // im Auftrag blättert die Geste die Abschnitte der Navigationsleiste der Reihe nach
 }
 
 /** Nachbar des aktiven Eintrags (richtung +1 / -1) oder null */
