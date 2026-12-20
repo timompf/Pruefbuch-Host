@@ -1,7 +1,7 @@
 // BMA Servicebuch – Auftragsblatt (Auftragskette Stufe 1, Entwurf 18.12.2026, Abschnitt 3): der Arbeitsauftrag für den Techniker auf einen Blick –
 // was zu tun ist, worauf zu achten ist, wer vor Ort ist, wo es ist – und die Sammlung aller Mängel, Notizen und Fotos des Auftrags.
 // Leere Angaben erzeugen keine Zeile. Alles aus der lokalen Datenbank; nur die Fotoliste braucht den Server.
-import { $, esc, de, heute } from './kern.js';
+import { $, esc, de, heute, karteKnopf } from './kern.js';
 import { hol, liste, dateienListe, warteschlange } from './speicher.js';
 import * as F from './fach.js';
 import * as K from './kette.js';
@@ -34,7 +34,7 @@ export function blattZeichnen(el, au, kette) {
   const geplant = [T ? `${de(T.datum)}${T.zeit ? ' ' + esc(T.zeit) : ''}${T.techniker ? ' · ' + esc([].concat(T.techniker).join(', ')) : ''}` : '', au.zeit ? 'Aufwand ' + esc(au.zeit) : ''].filter(Boolean).join(' · ');
   const Z = [['Zu tun', au.text ? `<span class="umbruch">${esc(au.text)}</span>` : ''], ['Grund', au.massnahme ? esc(au.massnahme) : ''], ['Achtung', au.besonderheiten ? `<b>${esc(au.besonderheiten)}</b>` : ''],
     ['Material', pos.join('<br>')], ['Geplant', geplant], ['Vor Ort', kont ? `<ul class="schlicht vo-kontakte">${kont}</ul>` : ''],
-    ['Ort', o ? `<a href="#/objekt/${esc(o.id)}">${esc(o.name || '')}</a>${adr ? `<br>${esc(adr)} <a class="b klein" data-karte href="geo:0,0?q=${encodeURIComponent(adr)}" title="In der Karten-App öffnen">Karte</a>` : ''}${a?.standort ? `<br><span class="mut">Zentrale:</span> ${esc(a.standort)}` : ''}` : ''],
+    ['Ort', o ? `<a href="#/objekt/${esc(o.id)}">${esc(o.name || '')}</a>${adr ? `<br>${esc(adr)} ${karteKnopf(adr)}` : ''}${a?.standort ? `<br><span class="mut">Zentrale:</span> ${esc(a.standort)}` : ''}` : ''],
     ['Notiz', au.notiz ? esc(au.notiz) : '']].filter(([, v]) => v);
   const X = sammeln(au, kette), offen = X.maengel.filter(m => m.offen).length;
   const zr = au.zurueck && !K.istGemeldet(au) ? au.zurueck : null;
