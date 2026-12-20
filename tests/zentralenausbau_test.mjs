@@ -38,5 +38,7 @@ t(Z.netzteilBedarf(null, 'Esser', zu).length === 0, 'ohne Teilnehmer leer');
 // akkuVorbelegung
 t(JSON.stringify(Z.akkuVorbelegung('B9-X2-2', K)) === '{"anz":2,"ah":18}', 'Akkus EvoxX C');
 t(Z.akkuVorbelegung('IQ8Control M', K) === null, 'ohne Angabe → null');
+{ const Zx = Z.zentraleAusBaugruppen([{ marke: 'Hekatron', typ: 'B9-BCU-X2', artnr: '20-1100004-01-01' }], K, zu);
+  t(Zx?.typ === 'B9-X2-2', 'Art.-Nr. widerspricht dem Typ (B6-Nummer an B9-BCU-X2) → Typ gilt', Zx); }
 console.log(`zentralenausbau: ${ok} ok, ${nok} Fehler`);
 if (nok) process.exit(1);

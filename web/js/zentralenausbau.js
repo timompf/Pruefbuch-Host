@@ -20,7 +20,7 @@ export function katalogStatus(e, zuordnen) {
 /** Zentrale aus der Hauptrechner-Baugruppe (Hekatron: Generation B8/B9/B10) → { marke, typ, bez, akku? } | null */
 export function zentraleAusBaugruppen(baugruppen, katalog, zuordnen) {
   for (const b of liste(baugruppen)) {
-    const t = zuordnen({ marke: b.marke, typ: b.typ, artnr: b.artnr })?.treffer;
+    const t = (b.typ && zuordnen({ marke: b.marke, typ: b.typ })?.treffer) || zuordnen({ marke: b.marke, typ: b.typ, artnr: b.artnr })?.treffer;   // Typ vor Art.-Nr. (wie katalogStatus)
     if (!t || t.rolle !== 'cpu' || !t.gen) continue;
     const Z = (katalog?.typen || []).filter(x => x.kat === 'zentrale' && x.unterart === 'Zentrale' && x.marke === t.marke && x.gen === t.gen);
     const x1f = /x1f/i.test(t.typ), z = Z.find(x => /x1f/i.test(x.typ) === x1f) || Z[0];

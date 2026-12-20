@@ -1165,3 +1165,8 @@ table.k-auftrag tbody tr[data-zeilenklick]{cursor:pointer}
 #ib-vorab ul{margin:4px 0 0;padding-left:1.1rem}#ib-vorab li{margin:3px 0}
 .ib-aus{cursor:help}
 #au-status{display:flex;flex-wrap:wrap;gap:6px;align-items:center}#au-status select{min-height:2.4rem;max-width:100%}
+/* Import & Zentrale (20.12.2026): Bereichskarten im festen Raster, Knöpfe unten an fester Stelle */
+.iz-karten{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:10px;align-items:stretch}
+.iz-karte{display:flex;flex-direction:column;margin:0;min-width:0}.iz-karte h4{margin:0 0 4px}.iz-fuss{margin-top:auto;padding-top:8px}
+.iz-zentrale{border-top:1px solid var(--linie);padding-top:6px;margin-top:6px}.iz-zentrale .titelzeile{gap:8px;flex-wrap:wrap;align-items:center}
+.iz-datei{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:6px 0}

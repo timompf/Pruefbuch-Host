@@ -454,8 +454,8 @@ async function vorschlagSpeichern(ziel, { sgv, mitGruppen, text }) {
   toast(`${text}${teile.length ? ` · Vorschlag: ${teile.join(', ')} (Reiter ${mitGruppen ? 'Steuergruppen' : 'Ringe'})` : ''}`);
 }
 /** Melder importieren; mit pid (seit 1.7.0) in den Entwurf der Inbetriebnahme: Vorschau „Bestand · neu · entfällt“, nie direkt in die Anlage */
-export async function melderImportDialog(aid, pid = '') {
-  const a = hol(aid); setTimeout(() => { const d = $('dialog[open]'); if (d) { d._aid = aid; d._pid = pid; } });
+export async function melderImportDialog(aid, pid = '', P0 = null) {   // P0: schon gelesene Datei (Unterreiter „Import & Zentrale“) – Vorschau sofort
+  const a = hol(aid); setTimeout(() => { const d = $('dialog[open]'); if (d) { d._aid = aid; d._pid = pid; if (P0) vorschau(d, P0); } });
   if (pid) {
     let nachher = null;
     const ok = await dialog('Melder in den Entwurf importieren', `${anleitungLink(anleitungFuer(a.hersteller, a.modell))}<p class="mut">Datei der Zentrale wählen oder Zellen einfügen (Esser, Hekatron, Hertek, Notifier, Tabellen). Der Import schreibt in den Entwurf dieser Inbetriebnahme; Melder werden über Meldegruppe und Meldernummer erkannt. Wiederholter Import derselben Datei ändert nichts.</p>
