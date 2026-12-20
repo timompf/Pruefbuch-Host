@@ -1208,3 +1208,8 @@ ul.knopfspalte li>.knopfreihe{width:auto}ul.knopfspalte li>.knopfreihe>.b,ul.kno
 .iz-datei{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:6px 0}
 /* Einstellungen in Gruppen (20.12.2026): lange Seitenleiste bleibt am Rechner ganz erreichbar (eigene Bildlaufleiste statt abgeschnitten) */
 @media (min-width:821px){.seitenmenue{max-height:calc(100vh - 76px);overflow-y:auto}}
+/* Import-Begriffe (20.12.2026): Bedeutung · erkennt schon · eigene Begriffe */
+.ib-tabelle tr.ib-gruppe th{text-align:left;white-space:normal;background:var(--grund);font-size:.8rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+.ib-tabelle:not(.karten) td:nth-child(1){width:26%}.ib-tabelle:not(.karten) td:nth-child(2){width:38%}.ib-tabelle td input{width:100%;min-width:0}
+table.liste.karten.ib-tabelle>tbody>tr>td{grid-column:1/-1}table.liste.karten.ib-tabelle>tbody>tr.ib-gruppe{background:none;border:0;box-shadow:none;padding:6px 2px 0;margin:0}
+#ib-suche{max-width:420px;margin:8px 0 12px}
