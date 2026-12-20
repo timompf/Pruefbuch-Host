@@ -7,6 +7,7 @@ Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/su
 - QR-Code der Anlage nur mit Kennung, ohne Link (Branch `claude/project-thread-hv1hls`, Claude/Timon, 20.12.2026) – Pull Request offen
 - Festes Raster für Listen mit Knöpfen (Kundenimport, Anlagentyp-Editor, Steuermatrix-Liste) – umgesetzt, Pull Request offen (Branch `feature/knopfraster`, Claude/Timon). Noch zu prüfen: Liste „Ausgeblendet: … Wieder einblenden“ in Einstellungen › Anlagentypen.
 - Fenster „Reihenfolge der Auslösung“ schließt sich beim Anklicken nicht mehr – Claude/Timon, Branch `fix/reihenfolge-fenster-offen`
+- Dokument-Editor untereinander, Spalten nach Inhalt (Claude für Timon, Branch `claude/project-thread-q68219`, 20.12.2026).
 
 ## Geplant
 - Auftrag als Kette von Schritten, Stufe 1 ist umgesetzt (Branch `feature/auftrag-kette`, 19.12.2026; Entwurf und Plan vom 18.12.2026 stehen im Git-Verlauf). Zurückgestellt und offen: Verwaltungsknöpfe der Auftragsliste unter „⋯“ (das Büro sieht sie weiter als Knöpfe); Fotos, die nur an einem Mangel hängen, fehlen in der Sammlung des Auftragsblatts; Ablage der Dokumentation aus dem Schritt „Dokumentation“ heraus (läuft weiter beim Abschließen); der Server prüft die Form von `us_papier_*`/`us_spaeter_kunde` nicht; Browsertest der Büro-Wege als Projektleiter (bisher als Administrator, Rechte des Projektleiters im Servertest). Stufe 2 (geführter Start und Abschluss der Schritte, Übernahmen D1/D2/D4 aus dem Service Assistant) und Stufe 3 brauchen je einen eigenen Entwurf.

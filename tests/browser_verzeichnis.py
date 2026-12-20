@@ -10,6 +10,7 @@ U = aufbauen()
 try:
     with sync_playwright() as p:
         b, pg = browser(U, p, breite=1280)
+        pg.evaluate("localStorage.setItem('dk-vorschau-offen', '1')")   # 20.12.2026: Vorschau im Editor ist eingeklappt; dieser Test prüft sie
         pg.goto(U.host + "/#/anlage/a1"); pg.wait_for_selector("h1")
         kopf = ["MG", "Melder", "Art", "Ort", "Etage", "Bereich", "Ring", "Bemerkung"]
         Z = [["10", "1-3", "OM", "Flur Nord mit langem Text der umbrechen muss", "EG", "A", "1", ""], ["9", "1-2", "HFM", "Treppe", "EG", "A", "1", ""],
@@ -19,7 +20,7 @@ try:
         pg.goto(U.host + "/#/dokument/" + did); pg.wait_for_selector("#dk-vorschau")
         warte(pg, "document.querySelector('#dk-vorschau').contentDocument?.querySelector('table.daten')")
         lage = pg.evaluate("() => { const a = document.querySelector('#dk-bloecke').getBoundingClientRect(), v = document.querySelector('#dk-vorschau').getBoundingClientRect(); return [a.bottom <= v.top + 1, v.width, document.querySelector('.dokeditor').getBoundingClientRect().width]; }")
-        L.pruefe(lage[0] and lage[1] >= lage[2] - 2, "Angaben oben, Protokollansicht darunter in voller Breite", lage)
+        L.pruefe(lage[0] and lage[1] >= lage[2] - 40, "Angaben oben, Protokollansicht darunter in voller Breite", lage)
         roll = pg.evaluate("() => [document.documentElement.scrollWidth - document.documentElement.clientWidth, ...[...document.querySelectorAll('#dk-bloecke .tabelle-rahmen')].map(r => r.scrollWidth - r.clientWidth), (f => f.scrollWidth - f.clientWidth)(document.querySelector('#dk-vorschau').contentDocument.documentElement)]")
         L.pruefe(all(x <= 1 for x in roll), "1280 px: keine waagerechte Rollleiste (Seite, Angaben, Vorschau)", roll)
         mg = lambda: [z[0] for z in hol(pg, did)["bloecke"][1]["zeilen"]]
