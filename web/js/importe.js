@@ -459,7 +459,7 @@ export async function melderImportDialog(aid, pid = '', P0 = null) {   // P0: sc
   if (pid) {
     let nachher = null;
     const ok = await dialog('Melder in den Entwurf importieren', `${anleitungLink(anleitungFuer(a.hersteller, a.modell))}<p class="mut">Datei der Zentrale wählen oder Zellen einfügen (Esser, Hekatron, Hertek, Notifier, Tabellen). Der Import schreibt in den Entwurf dieser Inbetriebnahme; Melder werden über Meldegruppe und Meldernummer erkannt. Wiederholter Import derselben Datei ändert nichts.</p>
-      <p><input type="file" id="mi-datei" multiple accept=".csv,.txt,.xlsx,.xml,.docx,.pdf,.mdb,.zip,.xls"> <label class="check"><input type="checkbox" id="mi-wr" checked> Hekatron: Melderalter aus der Betriebszeit berechnen</label></p>
+      <p><input type="file" id="mi-datei" multiple accept=".csv,.txt,.xlsx,.xml,.docx,.pdf,.mdb,.zip,.xls"> <label class="check"><input type="checkbox" id="mi-wr" checked> Melderalter aus der Betriebszeit berechnen</label></p>
       <textarea id="mi-text" rows="3" class="voll" placeholder="… oder hier Zellen einfügen (Strg+V)"></textarea><div id="mi-vorschau"></div>`, {
       breit: true, okText: 'In den Entwurf übernehmen', beiOk: d => {
         const P = d._P; if (!P) throw new Error('Bitte zuerst eine Datei wählen oder Zellen einfügen.');
@@ -483,7 +483,7 @@ export async function melderImportDialog(aid, pid = '', P0 = null) {   // P0: sc
   let nachher = null;
   const ok = await dialog('Melder importieren', `${anleitungLink(anleitungFuer(a.hersteller, a.modell))}<p class="mut">Datei der Zentrale wählen oder Zellen aus Excel einfügen. Erkannt werden am Inhalt: Esser (Übersicht der Meldergruppen als CSV, Melderdaten-Ausdruck als PDF),
     Hekatron (Subscriber data, CSV), Hertek (Teilnehmer-Info CSV, Ereignisspeicher-Export Excel), Notifier (Datenbank .mdb, Export, Inspire-Export .zip – über den Server), Meldegruppenverzeichnisse aus Word (.docx) und Tabellen mit Spalten wie MG, Melder, Anzahl, Typ, Text, Ring – Spalten lassen sich auch von Hand zuordnen.</p>
-    <p><input type="file" id="mi-datei" multiple accept=".csv,.txt,.xlsx,.xml,.docx,.pdf,.mdb,.zip,.xls"> <label class="check"><input type="checkbox" id="mi-wr" checked> Hekatron: Melderalter aus der Betriebszeit berechnen</label></p>
+    <p><input type="file" id="mi-datei" multiple accept=".csv,.txt,.xlsx,.xml,.docx,.pdf,.mdb,.zip,.xls"> <label class="check"><input type="checkbox" id="mi-wr" checked> Melderalter aus der Betriebszeit berechnen</label></p>
     <textarea id="mi-text" rows="4" class="voll" placeholder="… oder hier Zellen einfügen (Strg+V)"></textarea>
     <div id="mi-vorschau"></div>`, {
     breit: true, okText: 'Übernehmen', beiOk: d => {

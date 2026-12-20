@@ -5,6 +5,8 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+- **Import: Häkchen ohne „Hekatron:“** – Das Häkchen beim Melderimport und unter „Import & Zentrale“ heißt jetzt kurz „Melderalter aus der Betriebszeit berechnen“, die Kurzanleitung im Wiki ebenso (`web/js/importe.js`, `web/js/importzentrale.js`, `web/wiki.json`).
+
 ## Version 1.20.0 – Leiste links im Auftrag, Einstellungen neu geordnet, Anleitungen im Wiki (20.12.2026)
 
 ### Import-Anleitungen der Hersteller überarbeitet (20.12.2026)
