@@ -10,6 +10,7 @@ U = aufbauen()
 try:
     with sync_playwright() as p:
         b, pg = browser(U, p)
+        pg.evaluate("localStorage.setItem('dk-vorschau-offen', '1')")   # 20.12.2026: Vorschau im Editor ist eingeklappt; dieser Test prüft sie
         technik_frei(pg, "a1")   # Lastenheft 16.12.2026 (1.0): Dialoge der Anlagentechnik ohne Vorgang prüfen (Administrator)
         pg.goto(U.host + "/#/anlage/a1"); pg.wait_for_selector("#haupt h1"); pid = ibn_starten(pg)
         pg.goto(U.host + "/#/ibn/%s/dokumentation" % pid); pg.wait_for_selector("#dk-erzeugen")

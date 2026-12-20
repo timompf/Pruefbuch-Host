@@ -12,6 +12,7 @@ try:
     L.pruefe(s == 200, "Administrator legt das Logo ab", (s, x))
     with sync_playwright() as p:
         b, pg = browser(U, p)
+        pg.evaluate("localStorage.setItem('dk-vorschau-offen', '1')")   # 20.12.2026: Vorschau im Editor ist eingeklappt; dieser Test prüft sie
         pg.goto(U.host + "/#/anlage/a1"); pid = ibn_starten(pg)
         ibn_zu(pg, "anlage"); pg.click('[data-a="iaGruppeNeu"]'); pg.fill("dialog[open] #f-mg", "2"); pg.fill("dialog[open] #mw-bis", "3"); ok(pg)
         ibn_zu(pg, "dokumentation"); pg.wait_for_selector("#dk-erzeugen")
