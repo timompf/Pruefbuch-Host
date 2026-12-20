@@ -163,7 +163,18 @@ def a_meinegeraete(ctx, ids):
     k = kopf("dokumente"); pruef(pg.locator(".seitenmenue a.aktiv").inner_text().strip() == "Firma & Dokumente" and all(x in k for x in ("Firma", "Firmenlogo", "Word-Vorlagen")), "alte Adresse …/dokumente zeigt Firma & Dokumente", k)
     k = kopf("hersteller"); pruef(pg.locator("#le-h, #le-a, #le-gt").count() == 3 and pg.locator("#le-l, #le-s").count() == 0, "Hersteller & Typen: Anlagen, Akkus, Gerätetypen", k)
     k = kopf("listen"); pruef(pg.locator("#le-ll optgroup").count() >= 5 and pg.locator("#le-h, #le-s").count() == 0, "Auswahllisten nach Thema gruppiert", k)
-    k = kopf("importvorlagen"); pruef(k == ["Import-Begriffe"] and pg.locator("#iv-wort").count() == 0, "Import-Begriffe ohne Word-Vorlagen", k)
+    # Import-Begriffe (20.12.2026, gewollt): je Bedeutung eine Zeile mit „erkennt schon“ und eigenem Feld statt Textfeldern „Schlüssel = Begriffe“
+    k = kopf("importvorlagen"); pruef(k == ["Import-Begriffe", "Spalten der Kundenliste", "Anlagentypen", "Verträge", "Meldertypen"] and pg.locator("#iv-wort, #iv-kopf").count() == 0, "Import-Begriffe in vier Bereichen, ohne Word-Vorlagen", k)
+    z = pg.locator('tr[data-ibz="kopf"]', has=pg.locator('input[data-k="nr"]'))
+    pruef("kundennr" in z.inner_text() and pg.locator("#ib-kopf tr.ib-gruppe").count() == 4, "Spalten der Kundenliste in Gruppen, mitgelieferte Begriffe sichtbar", z.inner_text())
+    z.locator("input").fill("Debitor-Konto, Kd-Konto"); pg.locator('tr[data-ibz="melder"]', has=pg.locator('input[data-k="ORM"]')).locator("input").fill("Rauchsensor")
+    pg.locator('[data-a="ivSpeichern"]').click(); pg.wait_for_timeout(400)
+    iv = pg.evaluate("async () => (await import('/js/speicher.js')).hol('importvorlagen')")
+    pruef(iv.get("kopf", {}).get("nr") == ["Debitor-Konto", "Kd-Konto"] and iv.get("melder", {}).get("ORM") == ["Rauchsensor"], "eigene Begriffe je Bedeutung gespeichert", iv)
+    pg.locator("#ib-suche input").fill("rauchsensor"); pg.wait_for_timeout(200)
+    sicht = pg.locator("tr[data-ibz]:visible").count()
+    pruef(sicht == 1 and pg.locator('tr[data-ibz="melder"]:visible input[data-k="ORM"]').count() == 1 and pg.locator("#ib-kopf tr.ib-gruppe:visible").count() == 0, "Suche findet eigenen Begriff, blendet Rest aus", sicht)
+    pg.locator("#ib-suche input").fill("")
     # Anleitungen stehen im Wiki (Bedienung des Servicebuchs); die Einstellungen verlinken sie mit „? Anleitung“ (20.12.2026)
     for tab, art in (("geraet", "bedienung-koppeln"), ("geraete", "bedienung-koppeln"), ("abgleich", "bedienung-abgleich"), ("benutzer", "bedienung-benutzer"), ("techniker", "bedienung-benutzer"),
                      ("checklisten", "bedienung-checklisten"), ("uebernahme", "bedienung-datenuebernahme"), ("importvorlagen", "bedienung-datenuebernahme"), ("konflikte", "bedienung-abgleich")):
