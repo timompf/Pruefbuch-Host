@@ -6,6 +6,7 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 ## Unveröffentlicht
 
 - **Knopf „Karte“ auf der Objektseite und in Anlage › Übersicht** (Befunde Teil E, E10): Hat das Objekt eine Anschrift, öffnet „Karte“ sie in der Karten-App (`geo:`-Verweis wie im Auftragsblatt und in „Heute“; die Android-App reicht ihn weiter). Ohne Anschrift erscheint kein Knopf. Ein gemeinsamer Baustein `karteKnopf` erzeugt den Knopf an allen vier Stellen. (`web/js/kern.js`, `web/js/objekt.js`, `web/js/anlage.js`, `web/js/auftragsblatt.js`, `web/js/meinbereich.js`, `tests/browser_karte.py`)
+- **Kennzeichen „neu“ in „Heute“:** Ein geöffneter Auftrag gilt sofort als gesehen, nicht erst nach dem Nachladen eines Moduls; dadurch verschwindet „neu“ auch bei schnellem Wechsel in den Mein Bereich zuverlässig. Der Browsertest wartet jetzt, bis die Auftragsseite gezeichnet ist. (`web/js/heute.js`, `web/js/auftrag.js`, `web/js/meinbereich.js`, `tests/heute_test.mjs`, `tests/browser_heute.py`)
 
 ## Version 1.18.0 – Bedienbarkeit, Vorbelegung, Dokumente im Schritt „Dokumentation“ (20.12.2026)
 

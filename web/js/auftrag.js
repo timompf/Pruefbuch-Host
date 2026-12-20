@@ -18,6 +18,7 @@ import * as PT from './phasenteile.js';
 import * as ES from './einsatz.js';
 import * as IB from './ibn.js';
 import * as K from './kette.js';
+import * as HE from './heute.js';
 import * as AL from './ablaufleiste.js';
 import * as KD from './kunde.js';
 import { blattZeichnen } from './auftragsblatt.js';
@@ -74,7 +75,7 @@ export async function auftragSeite(el, id, reiter, abschnitt, eigen = null) {   
   const titel = einzel && ph ? `${esc(PH.reiterName(ph))} <small class="mut">${esc([ob0?.name, an0 ? F.anlageTitel(an0, true) : ''].filter(Boolean).join(' · '))}</small>` : `${au.intern ? 'Interner Auftrag' : 'Auftrag'} ${esc(au.nummer || '')} <small class="mut">${esc(au.titel || '')}</small>`;
   MIT_NEU = !einzel && F.darf(1) && F.darfTaetig('auftraege') && !F.auftragFertig(au);      // Teil F: „＋“ am Ende der Ablaufleiste
   AL.merken(id);
-  import('./meinbereich.js').then(m => m.auftragGesehen(id));      // Kennzeichen „neu“ im Mein Bereich: dieser Auftrag wurde auf diesem Gerät geöffnet
+  HE.gesehenMerken(id);      // Kennzeichen „neu“ im Mein Bereich: dieser Auftrag wurde auf diesem Gerät geöffnet (sofort, nicht erst nach einem dynamischen Import)
   el.innerHTML = `<p class="pfad"><a href="#/">Übersicht</a> › <a href="#/vorgaenge">Vorgänge</a> › Auftrag ${esc(au.nummer || '')}</p>
     <div class="titelzeile"><h1>${titel} ${einzel && ph ? '' : standMarke(au, P, 'au-stand')}</h1><div class="knopfreihe">${F.auftragFertig(au) ? '' : ph ? voKnopf(ph.quelle, ph.id) : voKnopf('auftrag', id)}</div></div>
     <div class="auftragsseite">${einzel ? (ph ? `<p class="mut klein" id="au-internzeile">Interner Auftrag ${esc(au.nummer || '')} · <a href="#/auftrag/${esc(id)}/uebersicht">Auftragsdaten</a> · <a href="#/auftrag/${esc(id)}/zeiten">Zeiten</a> · <a href="#/auftrag/${esc(id)}/material">Material</a> · <a href="#/auftrag/${esc(id)}/aufgaben">Aufgaben</a></p>` : '') : AL.leisteHtml({ auftrag: au, kette: KE, aktiv, neu: MIT_NEU })}

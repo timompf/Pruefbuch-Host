@@ -25,3 +25,6 @@ export function heuteKarten({ termine = [], auftraege = [], ketten = {}, heute =
 export function gesehenLesen(text) { try { const l = JSON.parse(text || '[]'); return new Set(Array.isArray(l) ? l.filter(x => typeof x === 'string') : []); } catch { return new Set(); } }
 /** Menge um eine Kennung ergänzt → Text zum Speichern (höchstens die letzten 500) */
 export const gesehenMit = (menge, id) => JSON.stringify([...new Set([...menge, id])].slice(-500));
+export const GESEHEN = 'servicebuch-gesehen';
+/** Auftrag als „gesehen“ merken (auf diesem Gerät, sp = localStorage) – sofort, damit „neu“ auch nach sofortigem Wechsel in den Mein Bereich weg ist */
+export function gesehenMerken(id, sp = globalThis.localStorage) { try { const g = gesehenLesen(sp.getItem(GESEHEN)); if (!g.has(id)) sp.setItem(GESEHEN, gesehenMit(g, id)); } catch { /* ohne Speicher bleibt „neu“ stehen */ } }
