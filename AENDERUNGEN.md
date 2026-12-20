@@ -5,6 +5,8 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+- **Knöpfe nach dem Import untereinander:** Im Reiter Steuergruppen der Inbetriebnahme bzw. Anlagenänderung stehen bei „Geräte aus dem Import“ die Knöpfe „Übernehmen“ und × rechts in einer Spalte genau untereinander, nicht mehr hinter dem Text verschieden langer Bezeichnungen; am Handy brechen sie nicht mehr mitten im Wort um. Ebenso stehen „verschieben nach …“ der Teilnehmer (auch Anlagentechnik › Steuergruppen), „stapeln“ der Sub-Adress-Vorschläge in der Ringliste, × der Notizen im Vorgang und „Wieder einblenden“ unter Einstellungen › Anlagentypen in einer festen Spalte (`web/js/ibnanlage.js`, `web/js/sgkarte.js`, `web/js/bsbeditor.js`, `web/js/ibn.js`, `web/js/katalogeditor.js`, `web/app.css`, Test `tests/browser_geraete.py`).
+
 ## Version 1.19.0 – Import & Zentrale, Dokument-Editor, sicherer Abgleich (20.12.2026)
 
 - **Frühere Fassung eines Protokolls – immer die richtige:** Schließen zwei Geräte dieselbe Prüfung oder Inbetriebnahme ohne Verbindung in derselben Sekunde ab, entschied bisher der Zufall, welches Protokoll-Dokument als erste Fassung (R01) galt – „R01 ansehen“ konnte das Protokoll des zweiten Geräts öffnen, und zwei Geräte konnten die Reihe verschieden bilden. Jetzt zählt bei gleicher Sekunde die Millisekunde der Anlage (neues Feld `angelegt` am Protokoll-Dokument), danach die Kennung; jedes Gerät entscheidet gleich (`web/js/dokstand.js`: `nachZeit`, `zweiteFassung`; `web/js/pruefung.js`, `web/js/ibn.js`, `web/js/revision.js`; Test `tests/dokstand_test.mjs`).

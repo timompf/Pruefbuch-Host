@@ -25,7 +25,7 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 - Reiterleisten: was nicht passt, steht im Dropdown „Mehr“ – überall gleich wie bei den Vorgängen.
 - Listen am Handy als Karten mit festem Raster (Ausnahmen: Kalender, einzelne Tabellen).
 - Feste Raster: erscheinen neue Schaltflächen, verschieben sich andere Schaltflächen nicht und rutschen nicht in eine andere Zeile.
-- Wiederkehrende Zeilen mit Schaltflächen stehen in einem festen Raster: gleiche Schaltflächen genau untereinander in einer Spalte, nicht hinter Text variabler Länge (20.12.2026, Beispiel Kundenimport „Zusammenführen“).
+- Wiederkehrende Zeilen mit Schaltflächen stehen in einem festen Raster: gleiche Schaltflächen genau untereinander in einer Spalte, nicht hinter Text variabler Länge (20.12.2026, Beispiel Kundenimport „Zusammenführen“; gilt ebenso für Vorschläge nach jedem Import, z. B. „Übernehmen“ im Reiter Steuergruppen). Umsetzung: Liste `ul.knopfspalte` (Text links, Knöpfe rechts) bzw. Raster `.ki-raster`.
 - Wo Kunde, Objekt, Anlage oder anderes zugeordnet wird, lässt es sich direkt neu anlegen.
 - Auswahllisten sind durchsuchbar und hängen voneinander ab (z. B. Hersteller → passende Typen).
 - Keine Komma- oder Semikolon-Listen in Eingabefeldern, sondern klar getrennte Felder.
