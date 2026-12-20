@@ -5,6 +5,11 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Einstellungen: Import-Begriffe als Felder, weniger Reiter (20.12.2026)
+- **Import-Begriffe neu:** statt Textfeldern „Schlüssel = Begriff, Begriff“ je Bedeutung eine Zeile: Bedeutung · was das Programm schon erkennt · eigene Begriffe, **je Begriff ein Feld** („＋“ für ein weiteres). Bereiche: Spalten der Kundenliste (gruppiert nach Kunde, Objekt und Anlage, Wartung und Vertrag, Ansprechpartner), Anlagentypen, Verträge, Meldertypen; Suche über Begriffe und Bedeutungen. Gespeichert wird wie bisher. (`web/js/vorgaben.js`, neu `web/js/importbegriffe.js`, `web/app.css`)
+- **Weniger Reiter (20 → 14), verwandte Seiten als Abschnitte:** Mein Konto (Anmeldung, E-Mail-Versand) · Abgleich & Darstellung · Benutzer & Techniker · Listen & Symbole (Auswahllisten, Hersteller & Typen, Plansymbole) · Server & Sicherung (Zustand & Sicherung, Datenübernahme). Gruppen: Persönlich, Dieses Gerät, Team, Firma, Prüfung & Wartung, Listen & Importe, Server, Programm. Abschnitte haben eigene Adressen (`#/einstellungen/listen/symbole`); alte Adressen (`…/mail`, `…/techniker`, `…/hersteller` usw.) führen zum passenden Abschnitt. Verweise „Einstellungen › …“ im Programm und im Wiki angepasst. (`web/js/einstellungen.js`, `web/js/app.js`)
+- **Erklärtexte in der Hilfe:** lange Erklärungen zu Anlagentypen, Prüfergebnissen, Plansymbolen, Auswahllisten und Word-Vorlagen stehen jetzt in drei neuen Wiki-Artikeln (Anlagentypen, Fristen und Prüfergebnisse · Listen, Plansymbole und Import-Begriffe · Firma und Word-Vorlagen); in den Einstellungen ein Satz und der Link. (`web/wiki.json`, `web/js/katalogeditor.js`)
+
 ## Version 1.20.0 – Leiste links im Auftrag, Einstellungen neu geordnet, Anleitungen im Wiki (20.12.2026)
 
 ### Import-Anleitungen der Hersteller überarbeitet (20.12.2026)

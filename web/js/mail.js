@@ -4,7 +4,7 @@ import { A, UI, $, $$, esc, de, dialog, frage, felder, lesen, pflicht, toast, me
 import { S, hol, api } from './speicher.js';
 import * as F from './fach.js';
 
-/** Einstellungen › E-Mail-Versand */
+/** Einstellungen › Mein Konto › E-Mail-Versand */
 export async function mailEinstellungen(c) {
   c.innerHTML = '<h2>E-Mail</h2><p class="mut">Lade …</p>';
   let e, p; try { [e, p] = await Promise.all([api('mail/einstellungen'), api('mail/postausgang')]); } catch (err) { c.innerHTML = `<h2>E-Mail</h2><p class="hinweis">${esc(err.message)} – die E-Mail-Einstellungen liegen am Server und brauchen eine Verbindung.</p>`; return; }
@@ -33,8 +33,8 @@ A.mlPostSenden = async () => { try { const r = await api('mail/postausgang/sende
 export async function mailDialog({ anlage, auftrag = '', dateien = [], protokolle = [], betreff = '' }) {
   if (!F.darfTaetig('mail', hol(anlage))) { toast('Der Mail-Versand ist für dich nicht freigegeben.', 'fehler'); return false; }
   let v; try { v = await api('mail/vorschlag?' + new URLSearchParams({ anlage: anlage || '', ...(auftrag ? { auftrag } : {}) })); } catch (e) { toast(S.online ? e.message : 'Der Mail-Versand braucht eine Verbindung zum Server.', 'fehler'); return false; }
-  if (!v.bereit) { if (await frage('E-Mail einrichten', 'Für den Versand fehlt noch dein Ausgangsserver. Jetzt unter Einstellungen › E-Mail-Versand eintragen?', 'Zu den Einstellungen')) location.hash = '#/einstellungen/mail'; return false; }
-  if (protokolle.length && !v.pdf) { toast('Am Server fehlt ein Browser (Edge, Chrome oder Chromium) für die Umwandlung der Protokolle in PDF – siehe Einstellungen › E-Mail-Versand.', 'fehler'); return false; }
+  if (!v.bereit) { if (await frage('E-Mail einrichten', 'Für den Versand fehlt noch dein Ausgangsserver. Jetzt unter Einstellungen › Mein Konto › E-Mail-Versand eintragen?', 'Zu den Einstellungen')) location.hash = '#/einstellungen/mail'; return false; }
+  if (protokolle.length && !v.pdf) { toast('Am Server fehlt ein Browser (Edge, Chrome oder Chromium) für die Umwandlung der Protokolle in PDF – siehe Einstellungen › Mein Konto › E-Mail-Versand.', 'fehler'); return false; }
   const anh = [...dateien.map(f => f.name), ...protokolle.map(p => p.name + '.pdf')], haupt = v.empfaenger.find(e => e.haupt) || v.empfaenger[0];
   const titel = betreff || [anh.length === 1 ? anh[0].replace(/\.[a-z0-9]+$/i, '') : mehrzahl(anh.length, 'Dokument', 'Dokumente'), v.anlage].filter(Boolean).join(' – ');
   const ok = await dialog('Per E-Mail senden', `<div id="maildlg"><div class="raster">
