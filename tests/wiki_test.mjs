@@ -122,5 +122,11 @@ t(LINKS.every(id => nach.has(id)), 'anleitungLink(…) zeigt auf vorhandene Arti
 const nichtVerlinkt = ANL.filter(id => !LINKS.includes(id));
 t(nichtVerlinkt.length === 0, 'jede Anleitung ist im Programm verlinkt', nichtVerlinkt);
 
+// Vorgabe 20.12.2026: große Erklärtexte stehen in der Hilfe, nicht in der Oberfläche (Einstellungen ausgenommen)
+const RAUS = ['An der Anlage gehen kleinere Änderungen', 'Erkannt werden am Inhalt: Esser', 'Hekatron EventBuffer und Revisionsliste (CSV/XML)', 'Je Gruppe aus dem Import wählen:', 'Der Bestand bleibt bis zum Abschluss unverändert', 'Über Bluetooth kommen von selbst nur Stammdaten'];
+t(RAUS.every(x => !JS.includes(x)), 'Erklärtexte aus der Oberfläche in die Hilfe verschoben', RAUS.filter(x => JS.includes(x)));
+t(/zählt weiter in der Wartung/.test(nach.get('bedienung-inbetriebnahme')?.inhalt || ''), 'Hilfe Inbetriebnahme erklärt Bestand und „Ändern“');
+t(/„Zusammenlegen“ \(Gruppen anhaken\)/.test(nach.get('bedienung-import')?.inhalt || ''), 'Hilfe Import erklärt Zusammenlegen/Aufteilen');
+
 console.log(`${ok} ok, ${nok} Fehler`);
 process.exit(nok ? 1 : 0);
