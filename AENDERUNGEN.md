@@ -5,6 +5,14 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Import-Anleitungen der Hersteller überarbeitet (20.12.2026)
+- **Ohne Quellen von Drittanbietern:** Die Import-Anleitungen im Wiki nennen keine fremden Importanleitungen mehr (Quellen und Hinweise „laut Importanleitung eines Drittanbieters“ entfernt); sachlicher Ton ohne „du“ (`web/wiki.json`, Ausgabe 2026-12-20.5).
+- **Hekatron:** Integral DataCenter (BMZ-Elemente) als empfohlener Weg; dazu Teilnehmerdaten über „Anlagendaten erfassen“ bzw. den Peripherie Assistant und Ereignisspeicher über den Service Assistant, jeweils mit Integral Analysis – samt Vorgehen bei Zentralen mit kleinem Ereignisspeicher (mehrmals auslesen).
+- **Hertek:** Penta ConfigTool (je Zentrale „Datei › Exportieren › Teilnehmer Info“) und Penta ServiceTool (Teilnehmerdaten und Ereignisspeicher, für den Import als Excel). Die Meldung bei einer unbekannten Hertek-Datei nennt jetzt „Teilnehmer Info“ (`web/js/importe.js`).
+- **Esser:** gesamtes Netzwerk mit tools 8000 auslesen; Meldegruppen-Tabelle speichern oder kopieren und einfügen, Kundendaten-PDF je Zentrale, gesamte Anlagendokumentation als PDF (liefert auch Zentralen, Baugruppen und Steuergruppen).
+- **Notifier INSPIRE:** Zip-Datei aus dem Projektordner oder nach erneutem Export aus dem angezeigten Verzeichnis; Ereignisspeicher aus seinem Verzeichnis kopieren (Hinweis: das Servicebuch wertet diese Excel-Datei noch nicht aus).
+- Test `tests/wiki_test.mjs`: keine Drittanbieter-Quellen, kein „du“, die genannten Exportwege je Hersteller.
+
 ### Kurzanleitungen im Wiki (20.12.2026)
 - **13 neue Anleitungen** unter Wiki › Bedienung des Servicebuchs, je Aufgabe eine eigene Seite: Erste Schritte (Kunde, Objekt, Anlage), Mein Bereich und Termine, Wartung und Inspektion, Inbetriebnahme und Anlagenänderung, Melder-Matrix, Mängel, Abschließen mit Protokoll und Unterschrift, Aufträge mit Schritten und Stand, Zeiten vor Ort und Stunden, Pläne und Marker, Dokumente, Blockschaltbild, Steuermatrix. Dazu der Artikel **„Anleitungen – Überblick“**: wo im Programm welche Anleitung hilft (`web/wiki.json`, Ausgabe 2026-12-20.4).
 - **Wiki übersichtlicher:** „Bedienung des Servicebuchs“ hat fünf Unterkategorien – Einstieg & Stammdaten · Wartung, Inbetriebnahme & Aufträge · Pläne, Dokumente & Editoren · Anlagendaten importieren · Einrichtung & Verwaltung. Die vorhandenen Artikel (Tasten, Import, Koppeln, Abgleich, Benutzer, Checklisten, Datenübernahme) sind dort einsortiert.

@@ -4,6 +4,8 @@ Wer eine Aufgabe übernimmt, schreibt seinen Namen dahinter und legt einen Branc
 Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/superpowers/specs/` bzw. `docs/superpowers/plans/`. Erledigte Entwürfe und Pläne werden entfernt; sie bleiben im Git-Verlauf.
 
 ## In Arbeit
+- Import-Anleitungen der Hersteller überarbeitet (ohne Drittanbieter-Quellen, Exportwege Hekatron/Hertek/Esser/INSPIRE) – Claude für Timon, Branch `claude/project-thread-s6bppt` (baut auf `claude/project-thread-5p4upj` auf)
+- Geplant zu prüfen: Ereignisspeicher von Notifier INSPIRE (Excel mit „Datum & Uhrzeit“, „Ereignisdetails“) im Ereignisspeicher-Import auswerten
 - Kurzanleitungen im Wiki (je Aufgabe eine Seite, Unterkategorien unter „Bedienung“, „? Anleitung“ im Programm) – Claude für Timon, Branch `claude/project-thread-5p4upj` (baut auf `claude/project-thread-19c3zd` auf)
 - Einstellungen neu geordnet (Gruppen, Umbenennungen, Aufteilung), Entwurf `docs/superpowers/specs/2026-12-20-einstellungen-ordnung-design.md` – Claude für Timon, Branch `claude/project-thread-19c3zd`, Pull Request offen
 
