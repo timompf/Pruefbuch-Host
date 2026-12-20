@@ -81,7 +81,7 @@ try:
 
         # ---- Server: Administrator erzeugt den Einmal-Code
         ph.goto(HOST); ph.fill("#f-login", "admin"); ph.fill("#f-passwort", "geheim123"); ph.click("#anm button.primaer"); ph.wait_for_selector("#haupt")
-        ph.goto(HOST + "/#/einstellungen/benutzer"); expect(ph.locator("#hubgeraete")).to_contain_text("Noch kein Gerät gekoppelt"); gut("Benutzerseite: noch kein Gerät gekoppelt")
+        ph.goto(HOST + "/#/einstellungen/geraete"); expect(ph.locator("#hubgeraete")).to_contain_text("Noch kein Gerät gekoppelt"); gut("Geräte & Kopplung: noch kein Gerät gekoppelt")
         ph.locator('[data-a="bnZugang"]').click(); d = ph.locator("dialog[open]"); expect(d).to_contain_text("einmal"); d.locator("#kp-b").select_option(label="Tom Tech (Techniker)"); d.locator("#kp-los").click()
         expect(d.locator("#kp-code")).to_be_visible(); code = d.locator("#kp-code").text_content().strip()
         assert len(code) == 9 and code[4] == "-", code; gut("Einmal-Code erzeugt: " + code[:2] + "…")
@@ -162,7 +162,7 @@ try:
         pg.goto(GER + "/#/einstellungen/abgleich"); h = pg.locator("#gt-hub"); expect(h).to_contain_text("verschlüsselt auf dem Gerät"); expect(h).to_contain_text("Sperrfrist"); expect(h).to_contain_text("nur in der Android-App"); gut("Geräteseite: Verschlüsselung, Sperrfrist, Weg zum Server")
 
         # ---- Sperrfrist in den Vorgaben (Administrator)
-        ph.goto(HOST + "/#/einstellungen/abgleich"); ph.fill("#ab-frist", "5"); ph.locator('[data-a="abFrist"]').click()
+        ph.goto(HOST + "/#/einstellungen/geraete"); ph.fill("#ab-frist", "5"); ph.locator('[data-a="abFrist"]').click()
         warte(lambda: req(GER, "/api/geraet/jetzt", {}, pg.evaluate("async () => (await import('./js/speicher.js')).S.token"))[1]["offline_tage"] == 5, "Sperrfrist unter Vorgaben auf 5 Tage gestellt: Gerät übernimmt sie")
 
         # ---- Tom im Browser: eigenes Gerät sperren und entsperren; Code anfordern und einmalig abholen
@@ -177,7 +177,7 @@ try:
         pg.click("#anm button.primaer"); pg.wait_for_selector("#haupt"); gut("entsperrt: Anmelden öffnet die Daten wieder")
         pt.locator('[data-a="kcNeu"]').click(); pt.fill("dialog[open] #f-name", "Zweithandy"); pt.locator("dialog[open] button[value=ok]").click(); expect(pt.locator("#ka-eigen")).to_contain_text("wartet auf die Freigabe"); gut("Tom fordert im Browser einen Code an")
         assert pt.locator('#hubanfragen [data-w="frei"]').count() == 0; gut("… freigeben kann er ihn nicht selbst")
-        ph.goto(HOST + "/#/einstellungen/benutzer"); ph.reload(); ph.locator("#ka-offen tr", has_text="Zweithandy").locator('[data-w="frei"]').click(); expect(ph.locator("#hubanfragen")).to_contain_text("Keine offenen Anfragen")
+        ph.goto(HOST + "/#/einstellungen/geraete"); ph.reload(); ph.locator("#ka-offen tr", has_text="Zweithandy").locator('[data-w="frei"]').click(); expect(ph.locator("#hubanfragen")).to_contain_text("Keine offenen Anfragen")
         pt.reload(); pt.locator('[data-a="kcAbholen"]').click(); pt.locator("dialog[open] button[value=ok]").click(); expect(pt.locator("#kp-code")).to_be_visible(); code2 = pt.locator("#kp-code").text_content().strip()
         assert len(code2) == 9; pt.locator("dialog[open] button[value=ok]").click(); expect(pt.locator("#ka-eigen")).to_contain_text("anfordern"); gut("nach der Freigabe: Code einmalig angezeigt")
 

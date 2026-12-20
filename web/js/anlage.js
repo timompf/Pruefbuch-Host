@@ -1099,7 +1099,7 @@ A.ereignisImport = () => ereignisImportDialog(AID, null);
 A.ereignisCsv = el => import('./listen.js').then(m => { const e = hol(el.dataset.id), a = hol(AID); herunterladen(`ereignisse-${(a?.anr || a?.bez || 'anlage').replace(/[^\w.-]+/g, '_')}-${(e.zeit || heute()).slice(0, 10)}.csv`, m.csvText(['Zeit', 'Ereignis', 'MG', 'Melder', 'Zeile'], (e.ev || []).map(x => [x.ts || '', x.st || x.typ || '', x.mg ?? '', x.nr ?? '', x.zeile || x.roh || ''])), 'text/csv;charset=utf-8'); });
 A.ereignisWeg = async el => { if (await frage('Ereignisse entfernen', 'Diesen Import bzw. Mitschnitt entfernen?', 'Entfernen')) { loesche(el.dataset.id); UI.neuZeichnen(); } };
 A.einsatzNeu = el => import('./einsatz.js').then(m => m.einsatzNeu(el.dataset.id));
-// Netzteil-Dialog: Der gewählte Akkutyp setzt Hersteller und Kapazität (Liste unter Einstellungen › Auswahllisten › Akkus), solange dort nichts anderes steht
+// Netzteil-Dialog: Der gewählte Akkutyp setzt Hersteller und Kapazität (Liste unter Einstellungen › Hersteller & Typen › Akkus), solange dort nichts anderes steht
 document.addEventListener('change', e => {
   if (e.target.id !== 'f-akkutyp' || !e.target.closest('dialog')) return;
   const d = e.target.closest('dialog'), t = klein(e.target.value);

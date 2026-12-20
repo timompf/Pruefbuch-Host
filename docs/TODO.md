@@ -4,6 +4,7 @@ Wer eine Aufgabe übernimmt, schreibt seinen Namen dahinter und legt einen Branc
 Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/superpowers/specs/` bzw. `docs/superpowers/plans/`. Erledigte Entwürfe und Pläne werden entfernt; sie bleiben im Git-Verlauf.
 
 ## In Arbeit
+- Einstellungen neu geordnet (Gruppen, Umbenennungen, Aufteilung), Entwurf `docs/superpowers/specs/2026-12-20-einstellungen-ordnung-design.md` – Claude für Timon, Branch `claude/project-thread-19c3zd`, Pull Request offen
 
 ## Geplant
 - Auftrag als Kette von Schritten, Stufe 1 ist umgesetzt (Branch `feature/auftrag-kette`, 19.12.2026; Entwurf und Plan vom 18.12.2026 stehen im Git-Verlauf). Zurückgestellt und offen: Verwaltungsknöpfe der Auftragsliste unter „⋯“ (das Büro sieht sie weiter als Knöpfe); Fotos, die nur an einem Mangel hängen, fehlen in der Sammlung des Auftragsblatts; Ablage der Dokumentation aus dem Schritt „Dokumentation“ heraus (läuft weiter beim Abschließen); der Server prüft die Form von `us_papier_*`/`us_spaeter_kunde` nicht; Browsertest der Büro-Wege als Projektleiter (bisher als Administrator, Rechte des Projektleiters im Servertest). Stufe 2 (geführter Start und Abschluss der Schritte, Übernahmen D1/D2/D4 aus dem Service Assistant) und Stufe 3 brauchen je einen eigenen Entwurf.

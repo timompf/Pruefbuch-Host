@@ -6,7 +6,7 @@ import * as F from './fach.js';
 import * as P from './plaene.js';
 
 /** Gruppen für Auswahllisten: [{ name, werte: [[kürzel, 'KÜRZEL – Bezeichnung']] }] */
-/** Gruppen der sichtbaren Symbole in der Ordnung aus Einstellungen › Auswahllisten › Symbole (sonst Vorgabe) */
+/** Gruppen der sichtbaren Symbole in der Ordnung aus Einstellungen › Plansymbole (sonst Vorgabe) */
 export const symbolGruppen = () => P.symbolGruppen(F.MELDERTYPEN, hol('listen')?.symbole || null);
 export const symbolListe = () => symbolGruppen().map(g => ({ ...g, werte: g.werte.map(([k, t]) => [k, `${k} – ${t}`]) }));
 /** Fenster öffnen → Kürzel oder null; nur: Menge erlaubter Kürzel (sonst alle) */

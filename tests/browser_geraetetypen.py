@@ -12,7 +12,7 @@ gespeichert = lambda pg: pg.evaluate("() => import('./js/speicher.js').then(S =>
 try:
     with sync_playwright() as p:
         b, pg = browser(U, p)
-        pg.goto(U.host + "/#/einstellungen/listen"); pg.wait_for_selector("#le-gt")
+        pg.goto(U.host + "/#/einstellungen/hersteller"); pg.wait_for_selector("#le-gt")
         warte(pg, "document.querySelector('#le-gt').textContent.includes('Typen aus den Herstellerkatalogen')")
         t = typen(pg, {"kat": "netzteil", "hersteller": "Hertek"})
         L.pruefe("BNW562" in t, "Typliste beim Start geladen (offline nutzbar über sw.js)", t)

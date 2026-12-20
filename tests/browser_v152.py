@@ -50,10 +50,10 @@ try:
         req(U.host, "/api/kopplung/geraete/" + gid, {"benutzer": bob}, U.A, "PUT")
         ph = b.new_page(viewport={"width": 1400, "height": 950}); ph.on("pageerror", lambda e: fehler.append("pageerror: %s" % e))
         ph.goto(U.host); ph.fill("#f-login", "admin"); ph.fill("#f-passwort", PW["admin"]); ph.click("#anm button.primaer"); ph.wait_for_selector("#haupt")
-        ph.goto(U.host + "/#/einstellungen/benutzer"); z = ph.locator('#hubgeraete tr[data-hub="%s"]' % gid)
+        ph.goto(U.host + "/#/einstellungen/geraete"); z = ph.locator('#hubgeraete tr[data-hub="%s"]' % gid)
         expect(z).to_contain_text("gesperrt (selbst)"); gut("Liste: Sperre durch das Konto selbst")
         expect(z).to_contain_text("Bob Bau (wartet auf das Gerät)"); gut("Liste: Umbinden wartet auf das Gerät")
-        ph.locator("tr", has_text="Tom Tech").locator('[data-a="bnBearb"]').first.click(); ph.locator('dialog[open] [data-k="aktiv"]').uncheck(); ok(ph)
+        ph.goto(U.host + "/#/einstellungen/benutzer"); ph.locator("tr", has_text="Tom Tech").locator('[data-a="bnBearb"]').first.click(); ph.locator('dialog[open] [data-k="aktiv"]').uncheck(); ok(ph)
         expect(ph.locator(".toast").last).to_contain_text("beim nächsten Kontakt", timeout=8000); gut("Konto gesperrt: Hinweis, dass die Geräte beim nächsten Kontakt verschließen")
         ph.close()
         # ---------------- Android-App: Oberfläche mit Zugangswert (#lk=), andere Aufrufer ohne

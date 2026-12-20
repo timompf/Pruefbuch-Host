@@ -267,7 +267,7 @@ try:
             sym = lambda: pg.evaluate("async () => (await import('./js/symbolwahl.js')).symbolGruppen()")
             g0 = sym(); k0 = [x[0] for g in g0 for x in g["werte"]]
             L.pruefe(g0[0]["name"] == "Brandmelder" and g0[0]["werte"][0][0] == "ORM" and "RMO" not in k0 and not any(g["name"] == "Meldertypen" for g in g0), "Vorgabe: Meldertypen stehen bei den Brandmeldern, gleiche Symbole nur einmal", [g["name"] for g in g0])
-            pg.goto(U.host + "/#/einstellungen/listen"); pg.wait_for_selector("#le-s")
+            pg.goto(U.host + "/#/einstellungen/symbole"); pg.wait_for_selector("#le-s")
             L.pruefe(pg.locator("#le-sg option").count() == len(g0) and "RMO" in pg.inner_text("#le-ss") and "(ausgeblendet)" in pg.inner_text("#le-ss") and pg.locator("#le-symbild svg").count() == 1, "Einstellungen › Auswahllisten › Symbole: Gruppen, Symbole (auch ausgeblendete), Vorschau")
             pg.locator('#le-s [data-w="gneu"]').click(); pg.locator("dialog[open] #f-n").fill("Häufig gebraucht"); ok(pg); pg.wait_for_selector("#le-sg option >> nth=%d" % len(g0))
             for _ in range(len(g0)): pg.locator('#le-s [data-w="gauf"]').click()

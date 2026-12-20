@@ -523,7 +523,7 @@ try:
             L.pruefe(pg.locator("dialog[open]").count() == 0 and len(hol(pg, "a1")["gruppen"]) == vor + 1, "Strg + Enter speichert den Dialog", [pg.locator("dialog[open]").count(), len(hol(pg, "a1")["gruppen"]), vor])
         if teil("einstellungen"):
             # Bilder „einstellungen 1 / 2“ (To-Do 13.12.2026): Die Listen der Symbol-Einstellungen dürfen nicht rücken, wenn ein Symbol mit längerem Namen gewählt wird
-            pg.goto(U.host + "/#/einstellungen/listen"); pg.wait_for_selector("#le-s #le-sg"); pg.select_option("#le-sg", index=3); ruhe(pg)
+            pg.goto(U.host + "/#/einstellungen/symbole"); pg.wait_for_selector("#le-s #le-sg"); pg.select_option("#le-sg", index=3); ruhe(pg)
             S2 = pg.locator("#le-s .hed select").nth(1); n = S2.locator("option").count(); lagen = []
             for i in range(n):
                 pg.locator("#le-s .hed select").nth(1).select_option(index=i); ruhe(pg)
