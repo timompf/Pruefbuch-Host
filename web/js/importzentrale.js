@@ -32,7 +32,7 @@ async function kontext(art, id) {
 /** Vorschlag (iv_zentrale) aus einem gelesenen Import P */
 function vorschlagAus(P, dateien, alt = null) {
   const zu = e => F.artikelZuordnen(e), B = P.baugruppen || [];   // Zentrale ohne Typ (Hekatron-XML): aus der Hauptrechner-Baugruppe ihrer Nummer
-  P = { ...P, zentralen: (P.zentralen || []).map(z => { if (z.typ) return z; const t = ZA.zentraleAusBaugruppen(B.filter(b => String(b.znr ?? '1') === String(z.nr ?? '1')), F.GERAETETYPEN, zu); return t ? { ...z, marke: z.marke || t.marke, typ: t.typ, bez: z.bez || t.bez } : z; }) };
+  P = { ...P, zentralen: (P.zentralen || []).map(z => { if (z.typ) { const zt = ZA.zentraleTyp(z, F.GERAETETYPEN, zu); return zt ? { ...z, marke: z.marke || zt.marke, typ: zt.typ } : z; } const t = ZA.zentraleAusBaugruppen(B.filter(b => String(b.znr ?? '1') === String(z.nr ?? '1')), F.GERAETETYPEN, zu); return t ? { ...z, marke: z.marke || t.marke, typ: t.typ, bez: z.bez || t.bez } : z; }) };
   const { netzgeraete } = importeNetz(P), haupt = alt?.haupt || ZA.hauptzentraleVorschlag(P.zentralen || [], P.geraete || []);
   const netz = SG.geraeteVorschlag([], P.akkus || [], { netzgeraete }).filter(g => g.ziel === 'netz');
   return { zeit: jetztIso(), dateien, fmt: P.fmt || '', zentralen: P.zentralen || [], baugruppen: P.baugruppen || [], netz, geraete: (P.geraete || []).filter(g => g && g.kat !== 'netzteil'),
