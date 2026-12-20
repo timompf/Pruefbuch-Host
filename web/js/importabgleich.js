@@ -1,0 +1,54 @@
+// BMA Servicebuch – Abgleich eines Imports mit dem Bestand (Import & Zentrale, Entwurf 20.12.2026: „Abgleich bei späteren Importen“). Rein, ohne Imports.
+// Jeder Bereich hat Schlüssel in fester Reihenfolge; der erste, der bei beiden einen Wert hat und übereinstimmt, ordnet zu.
+// Status je Zeile: gleich · abweichend (mit Unterschieden je Feld) · neu · fehlt (nur Hinweis – nie automatisch löschen).
+
+const s = v => String(v ?? '').trim();
+const kl = v => s(v).toLowerCase().replace(/\s+/g, ' ');
+const znr = x => s(x?.znr ?? x?.zentrale) || '1';                         // Bestand ohne Zentrale-Nr. gilt als Zentrale 1
+const sn = x => { const v = s(x?.sn ?? x?.seriennr); return /^[0?\-]*$/.test(v) ? '' : v; };
+const mit = (...t) => t.every(v => v !== '') ? t.join('|') : '';
+
+/** Schlüssel je Bereich (Tabelle „Wiedererkennung“ im Entwurf) */
+export const SCHLUESSEL = {
+  melder: [x => x.mg != null && x.nr != null ? `${+x.mg}|${+x.nr}` : '', x => sn(x)],
+  teilnehmer: [x => mit(znr(x), s(x.ring), s(x.adresse))],
+  steuer: [x => s(x.tnk), x => s(x.nr) ? `nr|${s(x.nr)}` : '', x => kl(x.text || x.gruppe)],
+  zentrale: [x => `nr|${znr(x)}`, x => sn(x)],
+  baugruppe: [x => sn(x), x => mit(znr(x), s(x.steckplatz), kl(x.typ)), x => mit(znr(x), kl(x.artnr || x.typ), kl(x.bez))],
+  geraet: [x => sn(x), x => mit(znr(x), s(x.steckplatz), kl(x.typ)), x => mit(znr(x), kl(x.kat), kl(x.unterart), kl(x.typ), kl(x.bez)), x => mit(znr(x), kl(x.kat), kl(x.unterart), kl(x.typ))],
+  netz: [x => sn(x), x => mit(znr(x), kl(x.typ)), x => mit(kl(x.ort), kl(x.typ))],
+  fwp: [x => mit(s(x.unterart), znr(x)), x => kl(x.typ)],
+};
+
+const geschuetzt = (b, f) => b?.hand === true || (Array.isArray(b?.hand) && b.hand.includes(f));
+
+/** bestand, neu: Einträge; felder: verglichene Felder → [{ status, bestand?, neu?, unterschiede? }] (erst die Importzeilen, dann „fehlt“) */
+export function abgleichen(bereich, bestand, neu, { felder = [] } = {}) {
+  const K = SCHLUESSEL[bereich] || [], B = (bestand || []).filter(x => x && typeof x === 'object'), frei = new Set(B.map((_, i) => i)), out = [];
+  for (const n of (neu || []).filter(x => x && typeof x === 'object')) {
+    let j = -1;
+    for (const k of K) { const w = k(n); if (!w) continue; j = [...frei].find(i => k(B[i]) === w) ?? -1; if (j >= 0) break; }
+    if (j < 0) { out.push({ status: 'neu', neu: n }); continue; }
+    frei.delete(j); const b = B[j];
+    const w = (x, f) => f === 'znr' ? znr(x) : f === 'sn' ? sn(x) : s(x[f]);
+    const unterschiede = felder.filter(f => w(n, f) !== '' && w(n, f) !== w(b, f))
+      .map(f => ({ feld: f, alt: s(b[f]), neu: s(n[f]), ...(geschuetzt(b, f) ? { geschuetzt: true } : {}) }));
+    out.push(unterschiede.length ? { status: 'abweichend', bestand: b, neu: n, unterschiede } : { status: 'gleich', bestand: b, neu: n });
+  }
+  for (const i of frei) out.push({ status: 'fehlt', bestand: B[i] });
+  return out;
+}
+
+/** Ergebniszeile übernehmen → Eintrag: Bestand mit den neuen Werten (geschützte Felder bleiben); neue Zeilen unverändert */
+export function uebernehmen(r, nurFelder = null) {
+  if (!r || r.status === 'fehlt') return r?.bestand || null;
+  if (r.status === 'neu') return { ...r.neu };
+  const e = { ...r.bestand };
+  for (const u of r.unterschiede || []) if (!u.geschuetzt && (!nurFelder || nurFelder.includes(u.feld))) e[u.feld] = r.neu[u.feld];
+  return e;
+}
+
+/** Größere Änderung (Entwurf „Import an der Anlage“): Melder, Ringteilnehmer, Steuergruppen oder Zentralen kommen hinzu oder entfallen */
+export function grosseAenderung(ergebnisse) {
+  return ['melder', 'teilnehmer', 'steuer', 'zentrale'].some(k => (ergebnisse?.[k] || []).some(r => r.status === 'neu' || r.status === 'fehlt'));
+}

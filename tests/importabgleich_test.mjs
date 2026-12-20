@@ -1,0 +1,53 @@
+// Abgleich des Imports mit dem Bestand – Import & Zentrale (Plan 20.12.2026, Task 6). Aufruf: node tests/importabgleich_test.mjs
+import path from 'path'; import { fileURLToPath, pathToFileURL } from 'url';
+const BASIS = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+const A = await import(pathToFileURL(BASIS + '/web/js/importabgleich.js').href), Z = await import(pathToFileURL(BASIS + '/web/js/importzusammen.js').href);
+let ok = 0, nok = 0; const t = (b, n, x) => { if (b) ok++; else { nok++; console.log('FEHLER', n, x === undefined ? '' : JSON.stringify(x).slice(0, 600)); } };
+const st = r => r.map(x => x.status).join(',');
+const BG = ['typ', 'artnr', 'sn', 'sw', 'steckplatz', 'znr', 'prod'];
+
+// zweimal derselbe Import → nur gleich
+const neu = [{ znr: '1', typ: 'B9-PSU', sn: '111', steckplatz: '10', sw: '1.2' }, { znr: '1', typ: 'B9-BCU-X2', sn: '112', steckplatz: '1', sw: '8.4' }];
+t(st(A.abgleichen('baugruppe', neu.map(x => ({ ...x, id: 'g' + x.sn })), neu, { felder: BG })) === 'gleich,gleich', 'gleicher Import → gleich');
+// Seriennummer gleich, SW anders → abweichend mit Unterschied
+{ const r = A.abgleichen('baugruppe', [{ id: 'a', znr: '1', typ: 'B9-PSU', sn: '111', steckplatz: '10', sw: '1.1' }], [neu[0]], { felder: BG });
+  t(r[0].status === 'abweichend' && JSON.stringify(r[0].unterschiede) === JSON.stringify([{ feld: 'sw', alt: '1.1', neu: '1.2' }]) && r[0].bestand.id === 'a', 'abweichend: SW-Version', r); }
+// ohne Seriennummer: Zentrale + Steckplatz
+{ const r = A.abgleichen('baugruppe', [{ id: 'a', znr: '1', typ: 'B9-PSU', steckplatz: '10' }], [{ znr: '1', typ: 'B9-PSU', sn: '0', steckplatz: '10' }], { felder: BG });
+  t(r.length === 1 && r[0].status === 'gleich', 'Seriennummer 0 zählt nicht, Steckplatz erkennt', r); }
+// gleiche Seriennummer an anderem Steckplatz bleibt dasselbe Teil
+t(A.abgleichen('baugruppe', [{ id: 'a', znr: '1', typ: 'B8-DXI2', sn: '9', steckplatz: '3' }], [{ znr: '1', typ: 'B8-DXI2', sn: '9', steckplatz: '4' }], { felder: BG })[0].status === 'abweichend', 'Seriennummer vor Steckplatz');
+// Bestand ohne znr = Zentrale 1
+{ const r = A.abgleichen('zentrale', [{ id: 'z', typ: 'IQ8Control-M' }], [{ znr: '1', typ: 'IQ8Control-M' }, { znr: '2', typ: 'IQ8Control-C' }], { felder: ['typ', 'znr'] });
+  t(st(r) === 'gleich,neu', 'Bestandszentrale ohne Nummer gilt als Zentrale 1', r); }
+// Bestand nicht mehr in der Datei → fehlt (nie automatisch löschen)
+{ const r = A.abgleichen('baugruppe', [{ ...neu[0], id: 'a' }, { id: 'b', znr: '1', typ: 'B9-CII', sn: '200' }], [neu[0]], { felder: BG });
+  t(st(r) === 'gleich,fehlt' && r[1].bestand.id === 'b' && !r[1].neu, 'fehlt', r); }
+// von Hand geänderte Felder geschützt
+{ const r = A.abgleichen('geraet', [{ id: 'a', znr: '1', typ: 'FBF', unterart: 'FBF', kat: 'fwp', bez: 'FBF Eingang', hand: ['bez'] }], [{ znr: '1', typ: 'FBF', unterart: 'FBF', kat: 'fwp', bez: 'Feuerwehr-Bedienfeld' }], { felder: ['bez', 'typ'] });
+  t(r[0].status === 'abweichend' && r[0].unterschiede[0].geschuetzt === true, 'Handfeld geschützt', r);
+  t(A.uebernehmen(r[0]).bez === 'FBF Eingang', 'Übernehmen lässt geschützte Felder stehen'); }
+{ const r = A.abgleichen('baugruppe', [{ id: 'a', znr: '1', typ: 'B9-PSU', sn: '111', sw: '1.1', bem: 'Notiz' }], [{ znr: '1', typ: 'B9-PSU', sn: '111', sw: '1.2' }], { felder: BG });
+  const u = A.uebernehmen(r[0]); t(u.sw === '1.2' && u.id === 'a' && u.bem === 'Notiz', 'Übernehmen: neue Werte, Id und übrige Felder bleiben', u); }
+// leere Importwerte überschreiben nichts
+t(A.abgleichen('baugruppe', [{ id: 'a', znr: '1', typ: 'B9-PSU', sn: '111', sw: '1.1' }], [{ znr: '1', typ: 'B9-PSU', sn: '111', sw: '' }], { felder: BG })[0].status === 'gleich', 'leere Importwerte zählen nicht');
+// Melder, Teilnehmer, Netzteile, FWP
+t(st(A.abgleichen('melder', [{ mg: 5, nr: 1, typ: 'ORM' }], [{ mg: 5, nr: 1, typ: 'ORM' }, { mg: 5, nr: 2, typ: 'ORM' }], { felder: ['typ'] })) === 'gleich,neu', 'Melder über MG/Nr.');
+t(st(A.abgleichen('teilnehmer', [{ zentrale: '1', ring: '1', adresse: '3' }], [{ zentrale: '1', ring: '1', adresse: '3' }], { felder: [] })) === 'gleich', 'Teilnehmer über Zentrale/Ring/Adresse');
+t(st(A.abgleichen('netz', [{ id: 'n', znr: '1', typ: 'B9-PSU', ort: 'BMZ' }], [{ znr: '1', typ: 'B9-PSU' }], { felder: ['typ'] })) === 'gleich', 'Netzteil über Zentrale + Typ');
+t(st(A.abgleichen('fwp', [{ id: 'f', znr: '2', unterart: 'ÜE' }], [{ znr: '2', unterart: 'ÜE' }, { znr: '1', unterart: 'ÜE' }], { felder: [] })) === 'gleich,neu', 'FWP über Unterart + Zentrale');
+t(st(A.abgleichen('steuer', [{ id: 's', nr: '14', text: 'Start ELA' }], [{ nr: '14', text: 'Start ELA' }], { felder: ['text'] })) === 'gleich', 'Steuergruppe über Nummer');
+// ein Bestandseintrag wird nur einmal zugeordnet
+t(st(A.abgleichen('netz', [{ id: 'n', znr: '1', typ: 'B9-PSU' }], [{ znr: '1', typ: 'B9-PSU' }, { znr: '1', typ: 'B9-PSU' }], { felder: [] })) === 'gleich,neu', 'Bestand nur einmal zugeordnet');
+// große Änderung
+t(A.grosseAenderung({ baugruppe: [{ status: 'neu' }], geraet: [{ status: 'fehlt' }], melder: [{ status: 'gleich' }, { status: 'abweichend' }] }) === false, 'nur Baugruppen/Geräte neu, Melder abweichend → keine große Änderung');
+t(A.grosseAenderung({ melder: [{ status: 'neu' }] }) && A.grosseAenderung({ zentrale: [{ status: 'neu' }] }) && A.grosseAenderung({ steuer: [{ status: 'fehlt' }] }) && A.grosseAenderung({ teilnehmer: [{ status: 'neu' }] }), 'Melder/Zentrale/Steuergruppe/Teilnehmer neu oder weg → große Änderung');
+// Zusammenführen mehrerer Dateien: Zentralen und Baugruppen nur einmal
+{ const p1 = { fmt: 'A', rows: [[]], teilnehmer: [], zentralen: [{ nr: '1', marke: 'Hekatron', typ: '', sn: '5' }], baugruppen: [{ znr: '1', typ: 'B8-PSU', sn: '7', steckplatz: '10' }], geraete: [{ kat: 'fwp', unterart: 'FBF', znr: '1', typ: '' }] };
+  const p2 = { fmt: 'B', rows: [[]], teilnehmer: [], zentralen: [{ nr: '1', marke: 'Hekatron', typ: 'Integral EvoxX MF', sn: '' }], baugruppen: [{ znr: '1', typ: 'B8-PSU', sn: '', steckplatz: '10' }, { znr: '1', typ: 'B8-BAF', sn: '', steckplatz: '9' }], geraete: [{ kat: 'fwp', unterart: 'FBF', znr: '1', typ: '' }] };
+  const { P } = Z.importeZusammen([p1, p2]);
+  t(JSON.stringify(P.zentralen) === JSON.stringify([{ nr: '1', marke: 'Hekatron', typ: 'Integral EvoxX MF', sn: '5' }]), 'Zentralen zusammengeführt', P.zentralen);
+  t(JSON.stringify(P.baugruppen.map(b => [b.typ, b.sn])) === JSON.stringify([['B8-PSU', '7'], ['B8-BAF', '']]), 'Baugruppen einmal (Steckplatz erkennt)', P.baugruppen);
+  t(P.geraete.length === 1, 'Geräte einmal', P.geraete); }
+console.log(`importabgleich: ${ok} ok, ${nok} Fehler`);
+if (nok) process.exit(1);
