@@ -113,4 +113,50 @@ t(vv.plan.map(e => e.id).join() === 'v1,v3,v6' && vv.gesperrt === 2, 'zusammenfu
   t(P.namenMehrdeutig(tom, pe, konten) === false && P.namenMehrdeutig(bob, pe, konten) === true, 'P1.7: namenMehrdeutig – tom hat eine Person, bob nicht');
   t(P.namenMehrdeutig(tom, [], [tom]) === false && P.namenMehrdeutig(tom, [], null) === false, 'P1.7: namenMehrdeutig ohne Konflikt bzw. ohne Kontenliste false');
 }
+// Vorschläge zum Zusammenführen (20.12.2026): ähnliche Schreibweisen gruppieren, Ziel vorwählen, „verschieden“ merken
+{
+  const e = (name, z = 1, x = {}) => ({ name, zaehler: { anlage: z }, ...x });
+  const A = P.aehnlich;
+  t(A(e('Hans Müller'), e('MÜLLER HANS')) === 'schreibweise' && A(e('Hans Müller'), e('Müller, Hans')) === 'schreibweise', 'aehnlich: gleiche Wörter, Satzzeichen egal');
+  t(A(e('H. Müller'), e('Hans Müller')) === 'abkuerzung' && A(e('Müller H.'), e('Hans Müller')) === 'abkuerzung', 'aehnlich: Vorname abgekürzt');
+  t(A(e('Müller'), e('Hans Müller')) === 'abkuerzung', 'aehnlich: nur Nachname');
+  t(A(e('Hans Müler'), e('Hans Müller')) === 'tippfehler' && A(e('Hnas Müller'), e('Hans Müller')) === 'tippfehler', 'aehnlich: Tippfehler');
+  t(A(e('HM'), e('Hans Müller', 1, { person: { kuerzel: 'HM' } })) === 'kuerzel' && A(e('hm'), e('Hans Müller', 1, { konto: { kuerzel: 'HM' } })) === 'kuerzel', 'aehnlich: Kürzel');
+  t(A(e('Peter Müller'), e('Hans Müller')) === null && A(e('Jan Ott'), e('Jan Otto')) === null && A(e('Eva Alt'), e('Max Alt')) === null && A(e('Al'), e('Ali')) === null, 'aehnlich: verschiedene Personen', [A(e('Jan Ott'), e('Jan Otto'))]);
+  t(A(e('Hans Müller', 1, { person: { aliase: ['HM Hans'] } }), e('Hans Müller-Lüdenscheid')) === null, 'aehnlich: Bindestrich-Name ist kein Tippfehler');
+  t(A(e('X', 1, { person: { name: 'Hans Müller', aliase: ['Müller'] } }), e('H. Müller')) !== null, 'aehnlich: Aliase der Person zählen mit');
+  const G = P.vorschlagGruppen;
+  const L1 = [e('MÜLLER HANS', 40), e('Hans Müller', 2), e('H. Müller', 3), e('Eva Alt', 5), e('ALT EVA', 1)];
+  const g1 = G(L1);
+  t(g1.length === 2, 'Gruppen: zwei Personen', g1.map(g => g.eintraege.map(x => x.name)));
+  const gm = g1.find(g => g.eintraege.some(x => x.name === 'Hans Müller'));
+  t(gm && gm.eintraege.length === 3 && gm.ziel.name === 'Hans Müller', 'Gruppe Müller mit drei Schreibweisen, Ziel lesbar geschrieben statt GROSS', gm && [gm.eintraege.map(x => x.name), gm.ziel.name]);
+  t(g1.find(g => g.ziel.name === 'Eva Alt'), 'Ziel Eva Alt (mehr Vorkommen, nicht GROSS)');
+  // Konto gewinnt als Ziel, Person vor bloßem Namen
+  const g2 = G([e('Hans Müller', 50), e('MÜLLER, HANS', 1, { konto: { id: 'k1', name: 'MÜLLER, HANS' } }), e('H. Mueller', 2)]);
+  t(g2.length === 1 && g2[0].eintraege.length === 3 && g2[0].ziel.konto, 'Ziel mit Konto', g2);
+  const g3 = G([e('Hans Müller', 50), e('MÜLLER HANS', 1, { person: { id: 'p1', name: 'MÜLLER HANS' } })]);
+  t(g3[0].ziel.person, 'Ziel mit Person vor bloßem Namen', g3);
+  // zwei Konten werden nie vorgeschlagen
+  const g4 = G([e('Jan Müller', 1, { konto: { id: 'a' } }), e('Mueller Jan', 1, { konto: { id: 'b' } })]);
+  t(g4.length === 0, 'Gruppen: zwei Konten nicht', g4);
+  // mehrdeutig: „Müller“ passt zu zwei verschiedenen Personen → kein Vorschlag für „Müller“
+  const g5 = G([e('Müller'), e('Hans Müller'), e('Peter Müller')]);
+  t(g5.length === 0, 'Gruppen: mehrdeutige Abkürzung wird nicht vorgeschlagen', g5.map(g => g.eintraege.map(x => x.name)));
+  const g5b = G([e('Müller'), e('Hans Müller'), e('MÜLLER HANS'), e('Peter Müller')]);
+  t(g5b.length === 1 && g5b[0].eintraege.length === 2, 'Gruppen: gleiche Schreibweisen bleiben, mehrdeutiges „Müller“ nicht dabei', g5b.map(g => g.eintraege.map(x => x.name)));
+  // als verschieden markiert
+  const vs = new Set([P.paarSchluessel('Hans Müller', 'H. Müller')]);
+  t(P.paarSchluessel('H. Müller', 'Hans Müller') === P.paarSchluessel('Hans Müller', 'H. Müller'), 'paarSchluessel unabhängig von der Reihenfolge');
+  const g6 = G([e('Hans Müller'), e('H. Müller')], vs);
+  t(g6.length === 0, 'Gruppen: als verschieden markiertes Paar fehlt', g6);
+  const g7 = G([e('Karla Schluz'), e('SCHULZ K.'), e('Karla Schulz')]);
+  t(g7.length === 1 && g7[0].ziel.name === 'Karla Schulz', 'Tippfehler: Ziel ist die Schreibweise, zu der die anderen passen', g7.map(g => g.ziel.name));
+  const pf = P.paarFeld('Hans Müller', 'H. Müller');
+  t(/^ng_[0-9a-f]{16}$/.test(pf) && pf === P.paarFeld('H. Müller', 'hans mueller') && pf !== P.paarFeld('Hans Müller', 'Otto Rot'), 'paarFeld: gültiger Feldname, gleich für gleiches Paar', pf);
+  // Gründe in der Gruppe
+  t(gm.gruende.includes('abkuerzung') && gm.gruende.includes('schreibweise'), 'Gruppe nennt Gründe', gm.gruende);
+  // inaktive Person: kein Problem, zusammengeführte kommen nicht vor (personenListe filtert)
+  t(G([]).length === 0 && G(null).length === 0, 'Gruppen: leer');
+}
 console.log(`Personen: ${ok} bestanden, ${nok} fehlgeschlagen`); process.exit(nok ? 1 : 0);
