@@ -49,12 +49,10 @@ document.addEventListener('input', e => { const b = e.target.closest?.('.koppeli
 
 /** Ausführliche Hinweise (Meine Geräte): Schritte, Verbindungswege, Gültigkeit, Sicherheit */
 export function koppelnHinweise(z, bt = null) {
-  return `<ol class="schritte"><li>Die Android-App „BMA Servicebuch“ auf dem Smartphone installieren (APK aus dem Ordner des Servers bzw. der Freigabe der Firma).</li>
-    <li>Hier „Kopplungscode anfordern“ – Administratoren erhalten ihn sofort, sonst nach der Freigabe durch Administrator oder Projektleiter. Den Code gibt es <b>einmal</b>; er gilt <b>15 Minuten</b> und bindet das Smartphone an dein Konto.</li>
-    <li>In der App „QR-Code scannen“ wählen und den QR-Code mit Adresse und Code scannen – oder Adresse und Code eintippen.</li></ol>
+  return `<p>App installieren, hier den Code anfordern (gilt einmal, 15 Minuten), in der App „QR-Code scannen“ – oder Adresse und Port eintippen. <a class="anleitung" href="#/wiki/bedienung-koppeln" data-anleitung="bedienung-koppeln">? Anleitung</a></p>
     <h4>Verbindungswege des Servers „${esc(z.name)}“</h4><dl class="daten">
     <dt>Netzwerk</dt><dd>${(z.ips || []).map(esc).join(', ') || '–'} · http-Port ${esc(z.ports?.http)}${z.ports?.https ? ` · https-Port ${esc(z.ports.https)}` : ' · https aus'}</dd>
     ${z.https?.fp ? `<dt>Zertifikat (https)</dt><dd><small class="fp">${esc(z.https.fp.match(/.{1,4}/g).join(' '))}</small></dd>` : ''}
-    <dt>Bluetooth</dt><dd>${bt ? (bt.moeglich ? (bt.laeuft ? `bereit, Kanal ${esc(bt.kanal)}, PC „${esc(bt.pc)}“ – vorher im Betriebssystem und in Android koppeln` : 'aus (Einstellungen › Abgleich)') : 'auf diesem Rechner nicht möglich') : 'Einstellungen › Abgleich'}</dd></dl>
+    <dt>Bluetooth</dt><dd>${bt ? (bt.moeglich ? (bt.laeuft ? `bereit, Kanal ${esc(bt.kanal)}, PC „${esc(bt.pc)}“ – vorher im Betriebssystem und in Android koppeln` : 'aus (Einstellungen › Geräte & Kopplung)') : 'auf diesem Rechner nicht möglich') : 'Einstellungen › Geräte & Kopplung'}</dd></dl>
     <p class="mut klein">Von unterwegs: über das VPN der Firma statt einer Portfreigabe ins Internet. Nach dem Koppeln liegt eine verschlüsselte Kopie der Daten auf dem Smartphone; ohne Kontakt zum Server bleibt sie bis zur Sperrfrist nutzbar.</p>`;
 }
