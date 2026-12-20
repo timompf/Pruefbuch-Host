@@ -199,7 +199,12 @@ with sync_playwright() as p:
     time.sleep(0.5)
     pg.locator('[data-a="gtFernLoeschen"]').first.click(); ok(pg)
     expect(pg.locator(".marke.rot", has_text="wird gelöscht").first).to_be_visible()
-    pg2.reload()
+    # 20.12.2026: Abgleich anstoßen statt neu laden. Der Takt des Tablets (20 s) kann die Fernlöschung schon bemerkt und die Seite mit dem Hinweis
+    # neu geladen haben; ein weiteres reload() verwarf dann den Hinweis (einmalig in sessionStorage) – der Test wackelte.
+    try:
+        pg2.evaluate("() => { if (!document.querySelector('#f-login')) dispatchEvent(new Event('online')); }")
+    except Exception:
+        pass   # Seite lädt gerade selbst neu (Fernlöschung schon bemerkt)
     expect(pg2.locator("body", has_text="vom Administrator abgemeldet").first).to_be_visible(timeout=15000)
     expect(pg2.locator("#f-login")).to_be_visible()
     leer = pg2.evaluate("() => new Promise(r => { const q = indexedDB.open('bma-servicebuch'); q.onsuccess = () => { const db = q.result; try { const t = db.transaction('daten').objectStore('daten').count(); t.onsuccess = () => r(t.result); } catch (e) { r(0); } }; q.onerror = () => r(0); })")

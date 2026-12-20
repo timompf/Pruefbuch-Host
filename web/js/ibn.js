@@ -558,16 +558,16 @@ function abgeschlossen(el, p, a, eingebettet = false) {
  *  die spätere wird R+1, die frühere bleibt mit ihren Unterschriften unter „Frühere Fassungen“ (Lastenheft 16.12.2026, 2.6). */
 export function ibnProtokollVon(pid) {
   let L = liste('dokument', d => d.pruefung === pid && d.art === 'ibnprotokoll' && !d.geloescht);
-  const W = L.filter(d => !d.vorgaenger && !d.reihe).sort((x, y) => String(x.zeit || '').localeCompare(String(y.zeit || '')));
+  const W = L.filter(d => !d.vorgaenger && !d.reihe).sort(DST.nachZeit);
   for (let i = 1; i < W.length; i++) { const z = DST.zweiteFassung(W[i - 1], W[i]); if (z) speichere('dokument', z.haupt.id, z.felder); }
   if (W.length > 1) L = liste('dokument', d => d.pruefung === pid && d.art === 'ibnprotokoll' && !d.geloescht);
-  return L.sort((x, y) => (+y.rev || 0) - (+x.rev || 0) || String(y.zeit || '').localeCompare(String(x.zeit || '')))[0] || null;
+  return L.sort((x, y) => (+y.rev || 0) - (+x.rev || 0) || DST.nachZeit(y, x))[0] || null;
 }
 /** neues Inbetriebnahmeprotokoll aus den Daten der IBN anlegen → Kennung */
 export async function ibnProtokollAnlegen(pid) {
   const M = await import('./dokumenteditor.js'), p = hol(pid), c = dokKontextVon(pid, { kopfVon: M.kopfVon });
   const d = M.dokAus('ibnprotokoll', hol(p.anlage), c.entwurf, p, c);
-  return speichere('dokument', null, { anlage: p.anlage, pruefung: pid, ...d, zeit: jetztIso(), von: S.benutzer.name });
+  return speichere('dokument', null, { anlage: p.anlage, pruefung: pid, ...d, zeit: jetztIso(), angelegt: Date.now(), von: S.benutzer.name });
 }
 /** 5.0: nach einem zweiten Abschluss neuer Stand des Inbetriebnahmeprotokolls aus den zusammengeführten Daten (Unterschriften bleiben am alten Stand) → Kennung */
 export async function ibnProtokollNeuerStand(pid, { id = null, notiz = '' } = {}) {
