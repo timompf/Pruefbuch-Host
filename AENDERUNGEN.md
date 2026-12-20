@@ -5,6 +5,11 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Listenpunkte deutlicher getrennt (20.12.2026)
+- **Checklisten** (Unterweisung, Übergabe, Abnahme & Aufschaltung): jeder Punkt mit Trennlinie und mehr Abstand; Kästchen und Marke stehen oben am Text, mehrzeiliger Text bleibt eingerückt. Am Handy stehen TAB-/Normangabe und Eingabefeld eingerückt unter dem eigenen Punkt, das Kästchen ist größer; Gruppenüberschriften fett (`web/app.css`).
+- **Einfache Listen** im ganzen Programm (Termine, Vorgänge, Pläne, Mängel, Verlauf …) mit dünner Trennlinie zwischen den Punkten; Aufzählungen im Wiki mit etwas Luft (`web/app.css`).
+- Test `tests/browser_checkliste.py`: Trennlinie zwischen den Punkten, Einrückung am Handy.
+
 ## Version 1.20.0 – Leiste links im Auftrag, Einstellungen neu geordnet, Anleitungen im Wiki (20.12.2026)
 
 ### Import-Anleitungen der Hersteller überarbeitet (20.12.2026)
