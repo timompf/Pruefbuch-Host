@@ -81,6 +81,7 @@
 **Interfaces:**
 - Produces (alle Leser, zusätzlich zu `P` heute): `P.zentralen: [{ nr: string, typ, marke, bez, sn }]`, `P.baugruppen: [{ znr: string, steckplatz: string, typ, artnr, sn, prod, sw, bez }]`. Seriennummer `''`, wenn `0`, leer oder `?`.
 
+- Achtung (gefunden in Task 1): Das echte Hekatron-XML nennt `B9-NET-FX4` mit Art.-Nr. `20-1000030-01-01` (laut Katalog B8-NET2-FX4). Bei Widerspruch zwischen Kurzbezeichnung und Art.-Nr. gilt die Kurzbezeichnung, Status `unsicher` (`katalogStatus` in Task 2 prüft beides).
 - [ ] **Step 1: Failing tests:** XML-Beispiel → 2 Zentralen (`nr` aus `SCU`), 7 Baugruppen; `typ` aus `Kurzbezeichnung` getrimmt (`'B9-NET-FX4'`, kein `&#xA;`), `steckplatz` aus `Slotnumber`, `sw` aus `SWVersion`, `prod` „21-05-26“ → `'2026-05-21'`; Baugruppe mit SerialNumber `0` → `sn === ''`; Melder-Ergebnis unverändert (bestehende Prüfungen grün). Subscriberdata-CSV-Beispiel (`hekatron_subscriberdata.csv` um Zeilen `;B8-MCU;…;01/00000/001;` und `;B8-PSU;…;01/00000/010;` ergänzen) → `baugruppen` mit `znr:'1'`. DataCenter-Beispiel → je verschiedenem „BMZ Modul“ (z. B. `B8 DXI2`) eine Baugruppe, Modulposition als `steckplatz`.
 - [ ] **Step 2:** Tests rot.
 - [ ] **Step 3:** Umsetzen (Loop 0 nicht mehr überspringen, aber keine Teilnehmer daraus).
