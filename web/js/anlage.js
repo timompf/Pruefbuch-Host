@@ -887,7 +887,7 @@ export const posText = (x, trenner = ' · ') => { const f = F.posFest(x), e = F.
 export async function auftragDialog(id, aid = AID, vorgabe = null) {
   let neuId = null;
   // Vorgabe 19.12.2026 (22:20): neuer Auftrag – der zuständige Techniker der Anlage steht schon da; Titel und Grund des Besuches folgen der Auftragsart (unten)
-  const w = id ? hol(id) : { datum: heute(), status: F.listen().auftragstatus[0], positionen: [], techniker: hol(aid)?.techniker || '', ...(vorgabe || {}) };
+  const w = id ? hol(id) : { datum: heute(), status: F.listen().auftragstatus[0], positionen: [], techniker: hol(aid)?.techniker || '', nummer: VB.naechsteAuftragsnummer(liste('auftrag')), ...(vorgabe || {}) };      // 20.12.2026: nächste Nummer nach dem letzten Auftrag, änderbar
   const VG = id ? liste('einsatz', e => e.auftrag === id).sort((x, y) => sortDe(x.datum, y.datum)) : [], anlVg = id && hol(w.anlage);
   const E = await import('./einsatz.js');
   const KD = await import('./kunde.js'), KT = await import('./kontakte.js'), SW = await import('./suchwahl.js');

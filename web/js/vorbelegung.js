@@ -65,3 +65,22 @@ export function letzterSachverstaendiger(einsaetze, anlageId) {
 }
 /** Ein Vorschlag folgt der gewählten Art, solange das Feld leer ist oder noch den vorigen Vorschlag trägt; eigener Text bleibt */
 export const folgtArt = (wert, alterVorschlag, neuerVorschlag) => (!String(wert || '').trim() || wert === alterVorschlag ? neuerVorschlag : wert);
+
+// ---------- Entscheidung des Auftraggebers vom 20.12.2026 (Befunde Teil G, C1 und C2)
+/** Auftragsnummer vorschlagen: die Nummer des zuletzt angelegten echten Auftrags, letzte Zifferngruppe um eins erhöht (führende Nullen bleiben),
+ *  vergebene Nummern übersprungen. Interne Aufträge und Nummern ohne Ziffern sind kein Vorbild. '' = kein Vorschlag */
+export function naechsteAuftragsnummer(auftraege) {
+  const alle = (auftraege || []).filter(Boolean), L = alle.filter(a => !a.intern && !a.geloescht && /\d/.test(String(a.nummer || '')));
+  if (!L.length) return '';
+  const zeit = a => String(a.angelegt || a.datum || '');
+  L.sort((x, y) => zeit(y).localeCompare(zeit(x)) || String(y.nummer).localeCompare(String(x.nummer), 'de', { numeric: true }));
+  const vergeben = new Set(alle.map(a => String(a.nummer || '')));
+  let n = String(L[0].nummer);
+  for (let i = 0; i < 1000; i++) {
+    n = n.replace(/(\d+)(?!.*\d)/, z => String(BigInt(z) + 1n).padStart(z.length, '0'));
+    if (!vergeben.has(n)) return n;
+  }
+  return '';
+}
+/** Neuer Einsatz: hat die Anlage genau einen offenen Auftrag, ist er vorgewählt (offene = offene, nicht interne Aufträge der Anlage) */
+export const einzigerAuftrag = offene => ((offene || []).length === 1 ? offene[0].id : '');

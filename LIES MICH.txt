@@ -1,4 +1,4 @@
-BMA Servicebuch – Version 1.17.0
+BMA Servicebuch – Version 1.18.0
 ================================
 
 Neu aufgebaute Zusammenführung von „BMA Prüfbuch“ (Server-Hosting V 0.0.9.7 / Version 97) und
@@ -119,6 +119,25 @@ Neu in Version 1.3 (die zuvor weggelassenen Funktionen beider Programme, Importe
 - Dokumentversionen (Revision, Gültig ab, ersetzte Versionen), Vorgaben (Firma im Protokoll, Akkutausch-Jahre …),
   Ansprechpartner mit Vor- und Nachname, Designs je Gerät, „Abgleich per Datei“ für Geräte ohne Netz,
   verschlüsselte Sicherungen.
+
+
+Neu in Version 1.18.0 (20.12.2026)
+- Stunden aus Zeiten vor Ort: „Stunden übernehmen“ schlägt je Tag und Techniker die Zeit vor Ort vor, auf halbe
+  Stunden gerundet und änderbar.
+- Auftrag: „＋“ am Ende der Ablaufleiste legt einen Schritt an; der Stand lässt sich in der Übersicht direkt
+  weiterschalten; ein Klick auf einen Auftrag in der Liste öffnet den Auftrag (Bearbeiten über den Knopf).
+- „Abnahme (Sachverständiger)“ und „Begleitung Sachverständigenprüfung“ sind ein Schritt: „Begleitung
+  Sachverständigenabnahme“. Errichtung / Montage entfällt (alte Einträge bleiben lesbar).
+- Inbetriebnahme: Angaben zur Anlage sind aus Anlage, Auftragsart und letzter Inbetriebnahme vorbelegt (↺);
+  Checkliste „Abnahme & Aufschaltung“ ohne Vorbelegung und nur noch im Reiter „Checkliste“; Reiter in der
+  Reihenfolge Angaben · Anlage · Prüfpunkte · Melder · Schallmessung · Mängel · Checkliste · Bericht; im Bericht ein
+  Kasten „Vor dem Abschließen“ mit kurzen Zeilen; das Protokoll nennt nur noch die Anzahl offener Melder.
+- Reihenfolge der Auslösung: nummerierte Liste unter der Melder-Matrix (Wartung, Inbetriebnahme, Meldertausch),
+  auch als Fenster; „✔ bis hier“ bestätigt den Abgleich mit dem Ereignisspeicher.
+- Dokumente lassen sich im Auftrag auch im Schritt „Dokumentation“ erstellen.
+- Mehr ist schon ausgefüllt: Auftragsnummer (nächste freie), Techniker der Anlage, Titel aus Auftragsart und Objekt;
+  neuer Einsatz mit dem einzigen offenen Auftrag der Anlage und dem Namen der Art; Termin mit Zweck und Anlage;
+  neues Objekt mit Anschrift des Kunden; neue Anlage mit dem Namen ihres Typs. Alles bleibt änderbar.
 
 
 Neu in Version 1.17.0 (19.12.2026)
