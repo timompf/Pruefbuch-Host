@@ -114,7 +114,7 @@
 - Produces: wie Task 3 (`zentralen`, `baugruppen`).
   - NF: `zentralen=[{nr:str(PanelID), typ:'ID2000', sw:'7.11'}]` aus `Signature` „ID2000VM7.11“ (Muster `^(ID\d+)V?M?(\d+\.\d+)`); `NumberOfLoops` aus `tblLoopSettings` → je Ring eine Baugruppe `typ:'Ringmodul'`; `tblRepeaters` → Gerät `kat:'fwp', unterart:'FAT', bez:'Repeater …'`.
   - Inspire: `panel_type` `compact` → `typ:'INSPIRE E10'`, sonst `'INSPIRE E15'`, wenn mehr als 6 Steckplätze; `sub_module/type` → Baugruppen (`MAINCPU`→cpu, `…FIELDBUS_LOOP`→ring, `CHARGER`→netzgeraet, `SERIAL_COMMS`, `IO`).
-  - Hertek: Zeile „Signalgeber“ an gleicher Knoten/Loop/Adresse wie ein Melder → Teilnehmer `rolle:'signalgeber'`, `typ:'Sockelsirene'`.
+  - Hertek: Signalgeber werden bereits als Teilnehmer `rolle: signalgeber` gelesen (`hvHertekSemikolon`, Test vorhanden) – nichts zu tun.
 - [ ] **Step 1: Failing tests** mit diesen Werten (Inspire-Beispiel `tests/beispieldaten/inspire_export.zip` ggf. um `systemconfig.xml` ergänzen; NF über `tests/beispieldaten` neu erfundene `.mdb` nur, wenn `lib/mdb.py` schreiben kann – sonst Test der Hilfsfunktion `nf_zentrale(signature, loops, repeater)` direkt).
 - [ ] **Step 2:** Rot. **Step 3:** Umsetzen. **Step 4:** Grün. **Step 5:** Commit.
 
