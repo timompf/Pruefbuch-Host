@@ -601,7 +601,12 @@ tr.gesperrt td{color:var(--mut)}
 
 /* Aufgeräumte Aufträge (Spec 2026-12-11, Teil B) */
 .phasenkopf.karte{padding:8px 12px;margin-bottom:6px}.phasenkopf h2{margin:0;font-size:1.15rem}
-.pk-zeile{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}.pk-zeile #ph-knoepfe{margin-left:auto}.pk-zeile .pk-tab{margin-left:auto}
+.pk-zeile{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}.pk-zeile .pk-tab{margin-left:auto}.pk-wer{margin-top:2px}
+/* Kopf eines Schritts (Rückmeldung 20.12.2026): feste Knopfzeile, alle Knöpfe gleich hoch; links Kunde/＋ Schritt, rechts die Knöpfe des Vorgangs */
+.pk-knoepfe{display:flex;align-items:center;gap:8px;margin-top:8px;padding-top:8px;border-top:1px solid var(--linie)}
+.pk-neben,.pk-knoepfe>#ph-knoepfe{display:flex;align-items:center;gap:8px;flex-wrap:nowrap}.pk-knoepfe>#ph-knoepfe{margin-left:auto}
+.pk-knoepfe .b,.pk-knoepfe details.mehr.punkte>summary{display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:6px 14px;box-sizing:border-box;white-space:nowrap}
+.pk-knoepfe #ph-knoepfe>details.mehr.punkte{order:9}.pk-knoepfe #ph-knoepfe>details.mehr.punkte>summary{min-width:38px;padding:6px 8px}
 
 details.mehr{position:relative;flex:none}details.mehr>summary{list-style:none;cursor:pointer;padding:7px 12px;white-space:nowrap;color:var(--text)}details.mehr>summary::-webkit-details-marker{display:none}
 details.mehr[open]>summary{color:var(--akzent)}
@@ -610,7 +615,10 @@ details.mehr[open]>summary{color:var(--akzent)}
 .inhalt.voll{width:100%}.phasenkopf details.mehr.punkte>summary{padding:4px 10px;border:1px solid var(--linie);border-radius:var(--radius)}
 .kennzahlen{margin:2px 0 10px;line-height:1.6}.kennzahlen .kz{text-decoration:none;color:var(--text);white-space:nowrap}.kennzahlen a.kz[href]:hover b{text-decoration:underline}.kennzahlen .kz.null{color:var(--mut)}.kennzahlen .kz.rot{color:var(--rot,#b3261e)}
 a.phst::before{content:'●';margin-right:6px;font-size:.8em;color:var(--blau,#1565c0)}a.phst.gruen::before{content:'●';color:var(--gruen,#2e7d32)}a.phst.grau::before{content:'○';color:var(--mut)}
-@media (max-width:700px){.pk-zeile .pk-tab,.pk-zeile #ph-knoepfe{margin-left:0}}
+@media (max-width:700px){.pk-zeile .pk-tab{margin-left:0}
+  .pk-knoepfe{flex-direction:column;align-items:stretch}.pk-knoepfe>#ph-knoepfe{order:-1;margin-left:0}
+  .pk-neben>*,.pk-neben>details.mehr{flex:1 1 0;min-width:0}.pk-knoepfe>#ph-knoepfe{flex-wrap:wrap}.pk-knoepfe>#ph-knoepfe>*{flex:1 1 calc(50% - 30px);min-width:0}.pk-knoepfe #ph-knoepfe>details.mehr.punkte{flex:0 0 44px}
+  .pk-knoepfe .b,.pk-knoepfe details.mehr.punkte>summary{width:100%;min-height:44px}.pk-neben details.mehr>summary{width:100%}}
 .eingepasst{overflow:visible!important;flex-wrap:nowrap!important;min-width:0;max-width:100%}details.mehr.auto{margin-left:auto}
 .mehr-liste>*{display:block;text-align:left;width:100%;border:0;border-radius:0;background:none;padding:7px 14px;white-space:nowrap;color:var(--text);text-decoration:none;font:inherit;cursor:pointer}.mehr-liste>*:hover,.mehr-liste>.aktiv{background:var(--grau-h,rgba(0,0,0,.05))}
 /* ---- Layoutprüfung 12.12.2026 (tests/browser_ueberlappung.py): keine Überlappungen, nichts ragt heraus, gleichmäßige Felder und Knöpfe ---- */
@@ -1147,7 +1155,7 @@ ul.vo-kontakte>li>.vo-name{flex:1 1 12rem;min-width:0}ul.vo-kontakte>li>.vo-tel{
 @media print{.auftragsnav,.an-handy{display:none!important}.auftragsseite.mit-nav{display:block}}
 .auftragsseite{min-width:0}.auftragsseite>.inhalt{min-width:0}
 h1 .au-ablaufstand{font-size:.8rem;vertical-align:middle;font-weight:600}
-#ph-kunde{min-height:44px;padding:6px 14px}
+
 .phasenkopf #ph-kennzahlen{margin:4px 0 0}
 #ph-kundenuebersicht p{margin:.3rem 0}
 /* Auftragsblatt: Arbeitsauftrag und Sammlung */
