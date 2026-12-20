@@ -5,6 +5,12 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Techniker zusammenführen vereinfacht (20.12.2026)
+- **Vorschläge statt Suchen:** Einstellungen › Techniker zeigt oben „Vermutlich dieselbe Person“ – das Programm erkennt ähnliche Schreibweisen selbst: andere Reihenfolge, Groß/klein, Umlaute, Satzzeichen („Müller, Hans“), abgekürzter oder fehlender Vorname („H. Müller“, „Müller“), Kürzel („HM“) und Tippfehler („Hans Müler“). Eine Abkürzung, die zu zwei verschiedenen Personen passt, und zwei Konten werden nie vorgeschlagen (`web/js/personen.js`, `web/js/einstellungen.js`).
+- **Ein Dialog statt drei:** „Zusammenführen …“ (am Vorschlag oder für angekreuzte Zeilen) zeigt alle Schreibweisen mit Vorkommen; der bleibende Name ist vorgewählt (Konto, dann Person, dann ausgeschriebener Name, zu dem die anderen passen), einzelne Schreibweisen lassen sich abwählen, die Vorschau der geänderten Datensätze und der Hinweis zum Konto stehen sofort im selben Dialog.
+- **„Verschiedene Personen“** blendet einen falschen Vorschlag dauerhaft aus (Einstellung `technikerverschieden`, ein Feld je Namenspaar); beim Zusammenführen abgewählte Schreibweisen werden ebenso nicht wieder vorgeschlagen.
+- Wiki „Benutzer und Techniker“: Absatz zum Zusammenführen angepasst (`web/wiki.json`, Ausgabe 2026-12-20.6).
+
 ## Version 1.20.0 – Leiste links im Auftrag, Einstellungen neu geordnet, Anleitungen im Wiki (20.12.2026)
 
 ### Import-Anleitungen der Hersteller überarbeitet (20.12.2026)
