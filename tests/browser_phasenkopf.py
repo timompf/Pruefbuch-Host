@@ -29,10 +29,12 @@ try:
             L.pruefe(pg.locator(".phasenkopf h2").count() == 1 and "offen" in k and "05.12.2026" in k and "Musterbau GmbH › Musterbau Halle" in k, "Kopf: Status, Datum, Kunde › Objekt", k)
             L.pruefe(hoehe(pg, "#ph-abschnitte") < 50, "Montage: Abschnittsleiste einzeilig", hoehe(pg, "#ph-abschnitte"))
             sichtbar = [x for x in pg.locator("#ph-abschnitte .ph-leiste > a").all_inner_texts()]
-            L.pruefe(sichtbar == ["Angaben", "Bericht", "Dokumente", "Notizen"], "Montage (alt): Hauptabschnitte sichtbar (Zeiten, Material, Aufgaben am Auftrag)", sichtbar)
+            L.pruefe(sichtbar == ["Angaben", "Bericht", "Dokumente", "Notizen", "Bemerkungen", "Mängel"], "Montage (alt): breit alle Abschnitte in der Zeile, Hauptabschnitte vorn (Zeiten, Material, Aufgaben am Auftrag; 20.12.2026)", sichtbar)
+            pg.set_viewport_size({"width": 412, "height": 900}); pg.wait_for_selector("#ph-abschnitte details.mehr:not([hidden]) summary")   # schmal: Überzähliges unter „Mehr“
             pg.click("#ph-abschnitte details.mehr summary"); pg.click('#ph-abschnitte details.mehr a[data-abschnitt="maengel"]')
             warte(pg, "location.hash.endsWith('/maengel') && !!document.querySelector('#ph-maengel')")
             L.pruefe(pg.locator("#ph-abschnitte a.aktiv").inner_text() == "Mängel" and pg.locator("#ph-abschnitte details.mehr[open]").count() == 0, "Abschnitt aus „Mehr“: sichtbar aktiv, Menü zu")
+            pg.set_viewport_size({"width": 1280, "height": 900})
             pg.goto(U.host + "/#/auftrag/au9/phase-p96"); warte(pg, "(document.querySelector('.phasenkopf h2') || {}).innerText?.startsWith('Inbetriebnahme') && !!document.querySelector('#ph-abschnitte')")   # gleiche Seite: auf den neuen Kopf warten, nicht auf den alten (wackelte unter Last)
             L.pruefe(hoehe(pg, "#ph-abschnitte") < 50, "IBN: Abschnittsleiste einzeilig", hoehe(pg, "#ph-abschnitte"))
             L.pruefe("TAB" in pg.inner_text(".phasenkopf") and "Stadt Hannover" in pg.inner_text(".phasenkopf"), "IBN-Kopf nennt die geltende TAB")
@@ -77,6 +79,8 @@ try:
                 pg.click("#ph-knoepfe details.mehr.punkte summary"); bb = pg.locator("#ph-knoepfe .mehr-liste").bounding_box()
                 L.pruefe(bb["x"] >= 0 and bb["x"] + bb["width"] <= breite, "⋯-Menü im Bild (%d px)" % breite, bb)
                 pg.keyboard.press("Escape")
+                if breite > 1000:   # 20.12.2026: breit passen alle Abschnitte in die Zeile, „Mehr“ ist ausgeblendet
+                    L.pruefe(pg.locator("#ph-abschnitte details.mehr:not([hidden])").count() == 0, "breit: kein „Mehr“, alle Abschnitte in der Zeile (%d px)" % breite); continue
                 sm = pg.locator("#ph-abschnitte details.mehr summary").bounding_box()
                 L.pruefe(sm["x"] + sm["width"] <= breite, "„Mehr“ sichtbar ohne Wischen (%d px)" % breite, sm)
                 pg.click("#ph-abschnitte details.mehr summary"); bb = pg.locator("#ph-abschnitte .mehr-liste").bounding_box()

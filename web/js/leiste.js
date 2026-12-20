@@ -6,7 +6,7 @@ const EINTRAG = ':scope > a, :scope > button';
 const stand = new WeakMap(), platz = new WeakMap();   // platz: Eintrag in „Mehr“ → Platzhalter (Kommentar) an seiner Stelle in der Zeile                     // Leiste → Kennung des letzten Einpassens (Breite, Einträge, aktiver Eintrag)
 /** Alle Einträge einer Leiste in ursprünglicher Reihenfolge (Zeile und „Mehr“) */
 export function eintraege(el) {
-  if (el.id === 'ph-abschnitte') return [...[...el.querySelectorAll(':scope > .ph-leiste > a')].sort((x, y) => (+x.dataset.lp || 0) - (+y.dataset.lp || 0)), ...el.querySelectorAll(':scope > details.mehr .mehr-liste > a')];   // Abschnitte einer Phase: Zeile, dann „Mehr“
+  if (el.id === 'ph-abschnitte') return [...[...el.querySelectorAll(':scope > .ph-leiste > a')].sort((x, y) => ordnung(x) - ordnung(y)), ...el.querySelectorAll(':scope > details.mehr .mehr-liste > a')];   // Abschnitte einer Phase: Zeile, dann „Mehr“
   const d = el.querySelector(':scope > details.mehr.auto');
   const E = [...el.querySelectorAll(EINTRAG), ...(d ? d.querySelectorAll('.mehr-liste > a, .mehr-liste > button') : [])];
   return E.sort((x, y) => (+x.dataset.lp || 0) - (+y.dataset.lp || 0));
@@ -51,19 +51,31 @@ export function einpassen(el) {
   }
   stand.set(el, kennung(el));
 }
-/** Abschnittsleiste einer Phase (Auftrag): feste Teilung in Hauptabschnitte und „Mehr“ (phasen.js). Passen die Hauptabschnitte nicht in die
- *  Zeile (Handy), wandern die letzten – nie der aktive – an den Anfang von „Mehr“; bisher waren sie abgeschnitten und nur durch Schieben erreichbar. */
+/** Abschnittsleiste einer Phase (Auftrag): Hauptabschnitte in der Zeile, der Rest unter „Mehr“ (phasen.js). Passen die Hauptabschnitte nicht
+ *  (Handy), wandern die letzten – nie der aktive – an den Anfang von „Mehr“. Ist Platz übrig (Wunsch 20.12.2026, z. B. im Browser), holt die
+ *  Zeile die Abschnitte aus „Mehr“ der Reihe nach herein; passen alle, verschwindet „Mehr“. Stelle = data-o (Reihenfolge der Phasenart). */
+const ordnung = x => +(x.dataset.o ?? x.dataset.lp ?? 0);
+function einreihen(x, wo) { const nach = [...wo.children].find(y => ordnung(y) > ordnung(x)); wo.insertBefore(x, nach || null); }
 function phasenEinpassen(el) {
   const zeile = el.querySelector(':scope > .ph-leiste'); if (!zeile) return;
   let d = el.querySelector(':scope > details.mehr'); if (d?.open) return;
   [...zeile.children].forEach((x, i) => { if (!x.dataset.lp) x.dataset.lp = String(i); });
-  for (const x of d ? [...d.querySelectorAll('.mehr-liste > [data-ue]')] : []) {            // zurück in die Zeile, an die alte Stelle
-    delete x.dataset.ue; const nach = [...zeile.children].find(y => +y.dataset.lp > +x.dataset.lp); zeile.insertBefore(x, nach || null); }
-  if (d?.dataset.ue && !d.querySelector('.mehr-liste').children.length) { d.remove(); d = null; }
+  let liste = d?.querySelector('.mehr-liste');
+  for (const x of liste ? [...liste.querySelectorAll(':scope > [data-ue]')] : []) { delete x.dataset.ue; einreihen(x, zeile); }   // Ausgangszustand: zurück in die Zeile …
+  for (const x of liste ? [...zeile.querySelectorAll(':scope > [data-ein]')] : []) { delete x.dataset.ein; einreihen(x, liste); }  // … bzw. zurück in „Mehr“
+  if (d) d.hidden = false;
+  if (d?.dataset.ue && !liste.children.length) { d.remove(); d = null; liste = null; }
   const zuBreitZ = () => zeile.scrollWidth > zeile.clientWidth + 1;
-  if (!zuBreitZ()) return;
-  if (!d) { d = document.createElement('details'); d.className = 'mehr'; d.dataset.ue = '1'; d.innerHTML = '<summary>Mehr ▾</summary><div class="mehr-liste"></div>'; el.appendChild(d); }
-  const liste = d.querySelector('.mehr-liste');
+  if (!zuBreitZ()) {
+    const M = liste ? [...liste.children] : []; if (!M.length) return;
+    const herein = x => { x.dataset.ein = '1'; einreihen(x, zeile); };
+    d.hidden = true; M.forEach(herein);                    // alle ohne „Mehr“-Knopf?
+    if (!zuBreitZ()) return;
+    d.hidden = false; for (const x of M) { delete x.dataset.ein; einreihen(x, liste); }
+    for (const x of M) { herein(x); if (zuBreitZ()) { delete x.dataset.ein; einreihen(x, liste); break; } }   // sonst so viele wie passen, in Reihenfolge
+    return;
+  }
+  if (!d) { d = document.createElement('details'); d.className = 'mehr'; d.dataset.ue = '1'; d.innerHTML = '<summary>Mehr ▾</summary><div class="mehr-liste"></div>'; el.appendChild(d); liste = d.querySelector('.mehr-liste'); }
   while (zuBreitZ()) { const E = [...zeile.children]; if (E.length <= 1) break;
     const x = [...E].reverse().find(y => !y.classList.contains('aktiv')) || E.at(-1); x.dataset.ue = '1'; liste.prepend(x); }
 }
