@@ -5,6 +5,9 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+- Kundenliste importieren: „Gleiche Kunden-Nr. bei verschiedenen Namen“ und „Ähnliche Schreibweisen“ stehen in einem festen Raster (Namen | Zusammenführen zu | Knopf); die Knöpfe „Zusammenführen“ stehen genau untereinander, Hinweise einmal über der Liste statt je Zeile; am Handy zweispaltig (`web/js/kundenimport.js`, `web/app.css`, Klasse `.ki-raster`).
+- Dieselbe Ordnung in Einstellungen › Anlagentypen (Feldlisten, Knopf „Bearbeiten“) und in der Listenansicht der Steuermatrix (✎/×): Knöpfe rechts in einer Spalte, neue Listenklasse `ul.knopfspalte` (`web/js/katalogeditor.js`, `web/js/steuermatrixui.js`, `web/app.css`).
+
 ## Version 1.18.0 – Bedienbarkeit, Vorbelegung, Dokumente im Schritt „Dokumentation“ (20.12.2026)
 
 Grundlage: `docs/befunde/2026-12-19-bedienbarkeit-teil-f.md` und `docs/befunde/2026-12-19-vorbelegung-teil-g.md`.
