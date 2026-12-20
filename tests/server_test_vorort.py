@@ -91,8 +91,38 @@ try:
     # Lastenheft 16.12.2026 (1.0b): Zeit vor Ort am Auftrag mit der Phase, in der sie begonnen wurde
     st, x = aend(U.tok["tom"], U, {"id": "au1", "art": "auftrag", "basis": 999, "felder": {"vo_tp": dict(VO, vorgang="p-1_x")}})
     pruefe(code(st, x) == 200 and U.hol(U.host, A, "au1")["d"].get("vo_tp", {}).get("vorgang") == "p-1_x", "Eintrag mit Phase (vorgang) angenommen und gespeichert", (st, x))
-    st, x = aend(A, U, {"id": "pz1", "art": "pruefung", "basis": 0, "felder": {"anlage": "a2", "art": "Wartung", "status": "laufend", "vo_x": dict(VO, datum="gestern")}})
+    st, x = aend(A, U, {"id": "pz1", "art": "pruefung", "basis": 0, "felder": {"vo_x": dict(VO, datum="gestern")}})
     pruefe(code(st, x) == 400, "vo_ an Prüfung wird ebenso geprüft (400)", (st, x))
+
+    # ---- Abgelehntes Feld (TODO aus 1b): nur das Feld verwerfen und als Konflikt aufheben, nicht den ganzen (neuen) Datensatz
+    def konflikte_zu(rid):
+        return [k for k in req(U.host, "/api/konflikte", None, A)[1].get("liste", []) if k["datensatz"] == rid]
+    st, x = aend(A, U, {"id": "pz2", "art": "pruefung", "basis": 0, "felder": {"anlage": "a2", "art": "Wartung", "status": "laufend", "vo_x": dict(VO, datum="gestern")}})
+    e = (x.get("ergebnisse") or [{}])[0]
+    pruefe(code(st, x) == 200 and [a["feld"] for a in e.get("abgelehnt", [])] == ["vo_x"], "neue Prüfung mit ungültigem vo_: übernommen, nur vo_x abgelehnt", (st, x))
+    d = U.hol(U.host, A, "pz2")
+    pruefe(d.get("d", {}).get("art") == "Wartung" and "vo_x" not in d.get("d", {}), "Server-Stand: Prüfung gespeichert, ohne vo_x", d)
+    ko = konflikte_zu("pz2")
+    pruefe(len(ko) == 1 and ko[0]["feld"] == "vo_x" and "gestern" in ko[0]["verworfen"] and ko[0]["behalten"] == "null", "abgelehntes Feld als Konflikt aufgehoben (verworfen = Wert des Geräts)", ko)
+    st, x = aend(A, U, {"id": "auI", "art": "auftrag", "basis": 0, "felder": {"anlage": "a2", "anlagen": ["a2"], "intern": True, "nummer": "I-1",
+                                                                                         "titel": "Interner Auftrag", "vo_y": dict(VO, mehr="x"), "pausiert": False}})
+    e = (x.get("ergebnisse") or [{}])[0]
+    pruefe(code(st, x) == 200 and [a["feld"] for a in e.get("abgelehnt", [])] == ["vo_y"] and "vo_y" not in e.get("d", {}), "neuer interner Auftrag mit unbekanntem Schlüssel in vo_: bleibt erhalten", (st, x))
+    d = U.hol(U.host, A, "auI")
+    pruefe(d.get("d", {}).get("titel") == "Interner Auftrag" and d.get("d", {}).get("pausiert") is False and "vo_y" not in d.get("d", {}), "Server-Stand: interner Auftrag ohne vo_y", d)
+    pruefe([k["feld"] for k in konflikte_zu("auI")] == ["vo_y"], "Konflikt für vo_y abgelegt", konflikte_zu("auI"))
+    st, x = aend(A, U, {"id": "au1", "art": "auftrag", "basis": 999, "felder": {"titel": "Neuer Titel", "vo_t1": {"datum": "kaputt"}}})
+    e = (x.get("ergebnisse") or [{}])[0]
+    d = U.hol(U.host, A, "au1")["d"]
+    pruefe(code(st, x) == 200 and d.get("titel") == "Neuer Titel" and d.get("vo_t1", {}).get("bis") == "16:00" and e.get("abgelehnt"),
+           "bestehender Auftrag: gültiges Feld übernommen, ungültiges abgelehnt, Server-Wert bleibt", (st, x, d))
+    ko = [k for k in konflikte_zu("au1") if k["feld"] == "vo_t1"]
+    pruefe(len(ko) == 1 and "kaputt" in ko[0]["verworfen"] and "16:00" in ko[0]["behalten"], "Konflikt: verworfen = Gerät, behalten = Server", ko)
+    st, x = aend(A, U, {"id": "au1", "art": "auftrag", "basis": 999, "felder": {"titel": "x" * 20001}})
+    pruefe(code(st, x) == 400 and U.hol(U.host, A, "au1")["d"].get("titel") == "Neuer Titel", "zu langer Text als einziges Feld: wie bisher abgelehnt (400)", (st, x))
+    st, x = aend(A, U, {"id": "au1", "art": "auftrag", "basis": 999, "felder": {"titel": "x" * 20001, "pausiert": True}})
+    d = U.hol(U.host, A, "au1")["d"]
+    pruefe(code(st, x) == 200 and d.get("titel") == "Neuer Titel" and d.get("pausiert") is True, "zu langer Text neben gültigem Feld: nur der Text abgelehnt", (st, x))
 
     # ---- Nachprüfung: gelöschter fremder Auftrag darf über vo_/pausiert nicht wiederauferstehen
     req(U.host, "/api/benutzer/" + U.id["tom"], {"rechte": {"zugewiesen": True, "taetig": ["wartung"]}}, A, "PUT")
