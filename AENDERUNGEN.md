@@ -5,6 +5,8 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+- **Reiter nicht mehr unnötig unter „Mehr“:** Die Abschnitte eines Schritts im Auftrag (z. B. Inbetriebnahme: Pläne, Dokumentation, Notizen, Bemerkungen; Montage: Bemerkungen, Mängel) stehen jetzt in der Reiterzeile, sobald sie Platz haben – im Browser am PC meist alle, „Mehr“ verschwindet dann. Wird das Fenster schmaler (Handy), wandern die hinteren Reiter wieder unter „Mehr“; der gewählte Reiter bleibt immer sichtbar, die Reihenfolge bleibt gleich (`web/js/leiste.js`, `web/js/auftrag.js`). Gewollt geänderte Browsertests: `browser_teil_f`, `browser_phasenkopf`, `browser_neu12`, `browser_meldertausch`; neuer Teil in `browser_leisten`.
+
 ## Version 1.19.0 – Import & Zentrale, Dokument-Editor, sicherer Abgleich (20.12.2026)
 
 - **Frühere Fassung eines Protokolls – immer die richtige:** Schließen zwei Geräte dieselbe Prüfung oder Inbetriebnahme ohne Verbindung in derselben Sekunde ab, entschied bisher der Zufall, welches Protokoll-Dokument als erste Fassung (R01) galt – „R01 ansehen“ konnte das Protokoll des zweiten Geräts öffnen, und zwei Geräte konnten die Reihe verschieden bilden. Jetzt zählt bei gleicher Sekunde die Millisekunde der Anlage (neues Feld `angelegt` am Protokoll-Dokument), danach die Kennung; jedes Gerät entscheidet gleich (`web/js/dokstand.js`: `nachZeit`, `zweiteFassung`; `web/js/pruefung.js`, `web/js/ibn.js`, `web/js/revision.js`; Test `tests/dokstand_test.mjs`).

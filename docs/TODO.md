@@ -4,6 +4,7 @@ Wer eine Aufgabe übernimmt, schreibt seinen Namen dahinter und legt einen Branc
 Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/superpowers/specs/` bzw. `docs/superpowers/plans/`. Erledigte Entwürfe und Pläne werden entfernt; sie bleiben im Git-Verlauf.
 
 ## In Arbeit
+- Reiter bei genug Platz ausklappen statt unter „Mehr“ (Claude für Timon, Branch `claude/project-thread-fyhva2`, 20.12.2026)
 
 ## Geplant
 - Restpunkte „Import & Zentrale“ (Version 1.19.0): Art.-Nr. der als „unsicher“ markierten Baugruppen am Typschild bzw. beim Hersteller prüfen (Notifier ID2000, Hekatron B5/B6 Integral IP, Esser essernet 500 kBd, 3-Relais-, RS232/TTY-Modul, INSPIRE-Module); Gegenüberstellung je Feld für abweichende Baugruppen (bisher Tooltip); Anpassen eines nicht gefundenen Katalogtyps direkt in der Karte (bisher nach der Übernahme in der Geräteliste).

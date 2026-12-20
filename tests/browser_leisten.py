@@ -54,6 +54,24 @@ try:
         L.pruefe(pg.locator(".wikinav details.mehr.auto").count() == 0, "Wiki-Navigation wird nicht eingepasst (Review Important 4)")
         pg.set_viewport_size({"width": 1280, "height": 900}); pg.goto(U.host + "/#/anlage/a1"); pg.wait_for_selector(".seitenmenue a"); pg.wait_for_timeout(400)
         L.pruefe(pg.locator(".seitenmenue details.mehr").count() == 0, "breiter Bildschirm: Seitenleiste vollständig, ohne „Mehr“")
+        # Wunsch 20.12.2026: Abschnitte eines Schritts im Auftrag nicht hinter „Mehr“ verstecken, wenn die Zeile Platz hat
+        ZEILE = "#ph-abschnitte .ph-leiste > a"
+        mehr_sichtbar = lambda: pg.evaluate("() => { const d = document.querySelector('#ph-abschnitte > details.mehr'); return !!d && !d.hidden && d.offsetParent !== null; }")
+        pg.goto(U.host + "/#/auftrag/au9/phase-e92"); pg.wait_for_selector(ZEILE); pg.wait_for_timeout(400)
+        R = [x.strip() for x in pg.locator(ZEILE).all_inner_texts()]
+        L.pruefe(R == ["Angaben", "Bericht", "Dokumente", "Notizen", "Bemerkungen", "Mängel"] and not mehr_sichtbar() and passt(pg, "#ph-abschnitte .ph-leiste"), "Auftrag, breit: alle Abschnitte in der Zeile, kein „Mehr“", R)
+        pg.goto(U.host + "/#/auftrag/au9/phase-e92/bemerkungen"); pg.wait_for_selector("#ph-abschnitte a.aktiv"); pg.wait_for_timeout(400)
+        R = [x.strip() for x in pg.locator(ZEILE).all_inner_texts()]
+        L.pruefe(R == ["Angaben", "Bericht", "Dokumente", "Notizen", "Bemerkungen", "Mängel"] and not mehr_sichtbar(), "Auftrag, breit: Reihenfolge bleibt, auch wenn ein Abschnitt aus „Mehr“ aktiv ist", R)
+        nb = pg.evaluate("async () => { const w = await import('./js/wischen.js'); return w.nachbar(document.querySelector('#ph-abschnitte'), 1)?.textContent || ''; }")
+        L.pruefe(nb == "Mängel", "Wischen/„›“: Nachbar nach der sichtbaren Reihenfolge", nb)
+        pg.set_viewport_size({"width": 360, "height": 900}); pg.wait_for_timeout(500)
+        R = [x.strip() for x in pg.locator(ZEILE).all_inner_texts()]
+        L.pruefe(mehr_sichtbar() and len(R) < 6 and "Bemerkungen" in R and passt(pg, "#ph-abschnitte .ph-leiste") and pg.evaluate("document.documentElement.scrollWidth") <= 360, "Auftrag, schmal: Überzähliges wieder unter „Mehr“, aktiver Abschnitt sichtbar", R)
+        M = pg.eval_on_selector_all("#ph-abschnitte .mehr-liste a", "l => l.map(x => x.textContent.trim())")
+        L.pruefe(sorted(R + M) == sorted(["Angaben", "Bericht", "Dokumente", "Notizen", "Bemerkungen", "Mängel"]), "schmal: jeder Abschnitt genau einmal (Zeile oder „Mehr“)", [R, M])
+        pg.set_viewport_size({"width": 1280, "height": 900}); pg.wait_for_timeout(500)
+        L.pruefe(not mehr_sichtbar() and len(pg.locator(ZEILE).all_inner_texts()) == 6, "wieder breit: „Mehr“ verschwindet")
         L.pruefe(not pg.fehler, "keine Skriptfehler", pg.fehler)
         b.close()
 finally:

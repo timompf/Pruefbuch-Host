@@ -22,7 +22,7 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 
 ## Oberfläche
 - Beim Wählen eines Reiters springt die Reiterliste nicht an den Anfang. Beim Öffnen eines Reiters oder Popups springt der Cursor nicht sofort ins Textfeld.
-- Reiterleisten: was nicht passt, steht im Dropdown „Mehr“ – überall gleich wie bei den Vorgängen.
+- Reiterleisten: was nicht passt, steht im Dropdown „Mehr“ – überall gleich wie bei den Vorgängen. Ist genug Platz (z. B. im Browser am PC), stehen alle Reiter in der Zeile und nichts wird hinter „Mehr“ versteckt (20.12.2026).
 - Listen am Handy als Karten mit festem Raster (Ausnahmen: Kalender, einzelne Tabellen).
 - Feste Raster: erscheinen neue Schaltflächen, verschieben sich andere Schaltflächen nicht und rutschen nicht in eine andere Zeile.
 - Wiederkehrende Zeilen mit Schaltflächen stehen in einem festen Raster: gleiche Schaltflächen genau untereinander in einer Spalte, nicht hinter Text variabler Länge (20.12.2026, Beispiel Kundenimport „Zusammenführen“).
@@ -56,7 +56,7 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 - Stunden aus Zeiten vor Ort werden auf **halbe Stunden** gerundet vorgeschlagen (änderbar).
 - Hinweis auf noch zu prüfende Melder: nur die Anzahl; ein pauschaler Satz reicht („Noch zu prüfende Melder vorhanden“).
 - „Abnahme (Sachverständiger)“ und „Begleitung Sachverständigenprüfung“ sind dasselbe und heißen als ein Schritt **„Begleitung Sachverständigenabnahme“**.
-- Reiter der Inbetriebnahme: Angaben · Anlage · Prüfpunkte · Melder · Schallmessung · Mängel · Checkliste · Bericht; unter „Mehr“: Pläne · Dokumentation · Notizen · Bemerkungen.
+- Reiter der Inbetriebnahme: Angaben · Anlage · Prüfpunkte · Melder · Schallmessung · Mängel · Checkliste · Bericht; danach Pläne · Dokumentation · Notizen · Bemerkungen (unter „Mehr“ nur, wenn die Zeile zu schmal ist).
 - **Klick auf einen Block öffnet den Eintrag selbst** (19.12.2026, 22:08): Wer auf einen Block tippt – eine Zeile oder Karte, z. B. einen Auftrag –, öffnet das, was der Block zeigt, nicht dessen Bearbeiten-Dialog. Bearbeitet wird über den Knopf „Bearbeiten“. Nur Einträge ohne eigene Seite (Netzteil, Ansprechpartner, Mangel …) öffnen beim Klick weiter ihren Dialog. Umsetzung: `web/js/bedienung.js` (`zeilenSeite`), `web/js/app.js` (`zeileOeffnen`).
 - Einzelheiten und Einbau: `docs/befunde/2026-12-19-bedienbarkeit-teil-f.md`.
 - **QR-Codes der Anlagen enthalten nur die Anlagenkennung** (20.12.2026): kein Link, keine Adresse. Das Programm sucht die Anlage intern über die Kennung (Scan im Servicebuch). Ältere Schilder mit Link bleiben lesbar. Umsetzung: `web/js/anlagenkennung.js`.

@@ -152,9 +152,9 @@ try:
 
         # ---------- F7: Reihenfolge der Reiter
         R = pg.eval_on_selector_all("#ph-abschnitte .ph-leiste a", TEXTE)
-        L.pruefe(R == ["Angaben", "Anlage", "Prüfpunkte", "Melder", "Schallmessung", "Mängel", "Checkliste", "Bericht"], "Reiter: Angaben · Anlage · Prüfpunkte · Melder · Schallmessung · Mängel · Checkliste · Bericht", R)
         M = pg.eval_on_selector_all("#ph-abschnitte details.mehr .mehr-liste a", TEXTE)
-        L.pruefe(M == ["Pläne", "Dokumentation", "Notizen", "Bemerkungen"], "unter „Mehr“: Pläne · Dokumentation · Notizen · Bemerkungen", M)
+        L.pruefe(R + M == ["Angaben", "Anlage", "Prüfpunkte", "Melder", "Schallmessung", "Mängel", "Checkliste", "Bericht", "Pläne", "Dokumentation", "Notizen", "Bemerkungen"], "Reiter: Angaben · Anlage · Prüfpunkte · Melder · Schallmessung · Mängel · Checkliste · Bericht, dann Pläne · Dokumentation · Notizen · Bemerkungen", [R, M])
+        L.pruefe(M == [], "breiter Bildschirm: alle Reiter in der Zeile, nichts unter „Mehr“ (Wunsch 20.12.2026)", M)
 
         # ---------- F5: Checkliste – nichts vorbelegt, Abwählen ohne Begründung
         ck.locator("a").click(); pg.wait_for_selector("#ph-checkliste"); ruhe(pg)
