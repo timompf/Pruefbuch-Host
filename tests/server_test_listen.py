@@ -55,9 +55,10 @@ KO.S = type("S", (), {})()
 ex = lambda lb: json.loads(KO.extra_aus({"id": "a1", "art": "anlage", "felder": {}, "listenBasis": lb}) or "{}")
 pruefe(ex({"steuer": ["sX"]}) == {"listenBasis": {"steuer": ["sX"]}}, "extra_aus: Id-Liste bleibt", ex({"steuer": ["sX"]}))
 pruefe(ex({"steuer": {"sX": "20be1ba5"}}) == {"listenBasis": {"steuer": {"sX": "20be1ba5"}}}, "extra_aus: Prüfwerte bleiben")
-pruefe(ex({"steuer": "x", "geraeteliste": ["g1"], "bla": 1}) == {}, "extra_aus: ungültige bzw. nicht je Id geführte Angaben werden nicht abgelegt", ex({"steuer": "x", "geraeteliste": ["g1"]}))
-pruefe(ex({"steuer": {"sX": 5}, "geraeteliste": []}) == {}, "extra_aus: Prüfwert keine Zeichenkette → nicht abgelegt")
-pruefe(ex({"steuer": ["sX"], "geraeteliste": ["g1"]}) == {"listenBasis": {"steuer": ["sX"]}}, "extra_aus: nur die gültigen Felder")
+pruefe(ex({"steuer": "x", "bereiche": ["g1"], "bla": 1}) == {}, "extra_aus: ungültige bzw. nicht je Id geführte Angaben werden nicht abgelegt", ex({"steuer": "x", "bereiche": ["g1"]}))
+pruefe(ex({"steuer": {"sX": 5}, "bereiche": []}) == {}, "extra_aus: Prüfwert keine Zeichenkette → nicht abgelegt")
+pruefe(ex({"steuer": ["sX"], "bereiche": ["g1"]}) == {"listenBasis": {"steuer": ["sX"]}}, "extra_aus: nur die gültigen Felder")
+pruefe(ex({"geraeteliste": ["g1"]}) == {"listenBasis": {"geraeteliste": ["g1"]}}, "extra_aus: geraeteliste wird je Id geführt (Import & Zentrale 20.12.2026)")
 pruefe(ex({"netz": {"n1": "20be1ba5"}}) == {"listenBasis": {"netz": {"n1": "20be1ba5"}}}, "extra_aus: netz wird je Id geführt (K2.1)")
 pruefe(json.loads(KO.extra_aus({"id": "m1", "art": "mangel", "felder": {}, "listenBasis": {"steuer": ["sX"]}, "wiederherstellen": True})) == {"wiederherstellen": True},
        "extra_aus: listenBasis nur für die Art anlage")
@@ -251,6 +252,15 @@ try:
     k = konflikte(U, rid)
     pruefe(len(k) == 1 and k[0]["feld"] == "netz" and k[0]["verworfen"]["je_id"] == "nA" and k[0]["verworfen"]["eintrag"]["typ"] == "X1",
            "Netzteile je Id: dasselbe Netzteil → ein Konflikt mit nur diesem Eintrag", k)
+    # ---------------- Import & Zentrale (20.12.2026): Geräteliste je Id – Zentrale und Baugruppe auf zwei Geräten geändert
+    GA = {"id": "gA", "kat": "zentrale", "unterart": "Zentrale", "bez": "BMZ", "typ": "B8-SCU-2", "znr": "1", "haupt": True}
+    GB = {"id": "gB", "kat": "zentrale", "unterart": "Baugruppe", "bez": "Ringmodul", "typ": "B8-DXI2", "znr": "1", "steckplatz": "3", "sn": "123"}
+    nr[0] += 1; rid = "an%d" % nr[0]
+    b = U.sync(U.host, U.A, {"id": rid, "art": "anlage", "basis": 0, "felder": {"objekt": "o1", "typ": "bma", "name": "BMZ %s" % rid, "geraeteliste": [GA, GB]}})["ergebnisse"][0]["v"]
+    senden(U, T, {"id": rid, "art": "anlage", "basis": b, "felder": {"geraeteliste": [dict(GA, sw="5.2"), GB]}, "listenBasis": {"geraeteliste": hb(GA, GB)}})
+    senden(U, P, {"id": rid, "art": "anlage", "basis": b, "felder": {"geraeteliste": [GA, dict(GB, sn="456")]}, "listenBasis": {"geraeteliste": hb(GA, GB)}})
+    GL = U.hol(U.host, U.A, rid)["d"]["geraeteliste"]
+    pruefe(GL == [dict(GA, sw="5.2"), dict(GB, sn="456")] and not konflikte(U, rid), "Geräteliste je Id: Zentrale und Baugruppe auf zwei Geräten geändert → beides bleibt", (GL, konflikte(U, rid)))
     # Prüfwert keine Zeichenkette → wie altes Gerät, Status 200
     s, x = senden(U, T, {"id": "aw1", "art": "anlage", "basis": 1, "felder": {"steuer": [X]}, "listenBasis": {"steuer": {"sX": 5}}})
     pruefe(s == 200 and not x["fehler"], "ungültige Prüfwerte: Status 200", x)

@@ -35,13 +35,16 @@ const GRUND = {
 };
 /** Liegen die Daten für ein Dokument vor? info = { gruppen, steuer, ibn, messpunkte, uebergabe, unterweisung, abnahme, maengel } */
 export function quellen(art, info = {}) { const g = GRUND[art]; return !g || g[0](info) ? { ok: true, grund: '' } : { ok: false, grund: g[1] }; }
+/** Reihenfolge der Entstehung: zeit (Sekunden), bei gleicher Sekunde angelegt (Millisekunden), zuletzt die Kennung – so entscheidet jedes Gerät gleich
+ *  (20.12.2026: zwei Abschlüsse in derselben Sekunde ergaben sonst zufällig R01, Test browser_abschluss wackelte) */
+export const nachZeit = (a, b) => String(a.zeit || '').localeCompare(String(b.zeit || '')) || (+a.angelegt || 0) - (+b.angelegt || 0) || String(a.id || '').localeCompare(String(b.id || ''));
 /** Lastenheft 16.12.2026 (2.6, 1): Zwei unabhängig angelegte Dokumente gleicher Art zur selben Prüfung (offline auf zwei Geräten) →
  *  das spätere (zeit) wird der nächste Stand in der Reihe des früheren; das frühere bleibt mit seinen Unterschriften als früherer Stand.
  *  → { haupt, frueher, felder } (felder: für das spätere zu speichern) oder null */
 export function zweiteFassung(a, b) {
   if (!a || !b || a.id === b.id || a.art !== b.art || !a.pruefung || a.pruefung !== b.pruefung) return null;
   if ((a.reihe || a.id) === (b.reihe || b.id) || a.reihe === b.id || b.reihe === a.id) return null;   // schon eine Reihe
-  const [frueher, haupt] = String(a.zeit || '') <= String(b.zeit || '') ? [a, b] : [b, a];
+  const [frueher, haupt] = nachZeit(a, b) <= 0 ? [a, b] : [b, a];
   const rev = Math.max(+frueher.rev || 1, +haupt.rev || 1) + 1;
   return { haupt, frueher, felder: { reihe: frueher.reihe || frueher.id, rev, vorgaenger: frueher.id,
     revisionen: [...(frueher.revisionen || []), { rev, datum: String(haupt.zeit || '').slice(0, 10), notiz: 'Zweite Fassung (offline auf einem anderen Gerät angelegt)', von: haupt.von || '' }] } };

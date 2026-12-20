@@ -9,11 +9,11 @@ let idb = null;
 const alle = new Map();                // id -> {id, art, d, v, weg, dirty:{feld:1}, wegDirty, wiederDirty, listenBasis?:{feld:[Ids]}}
 const nachArt = new Map();             // art -> Set(id)
 const hoerer = new Set();
-// Listenfelder, die der Server je Id zusammenführt (P2.2, Festlegung 1 vom 15.12.2026; netz und geraeteliste später): beim ersten Ändern
+// Listenfelder, die der Server je Id zusammenführt (P2.2, Festlegung 1 vom 15.12.2026; netz seit K2.1, geraeteliste seit 20.12.2026): beim ersten Ändern
 // merkt der Datensatz den letzten Server-Stand als {Id: Prüfwert} (r.listenBasis[feld]); ausstehend() sendet ihn neben den Feldern mit.
 // Der Server führt damit je Id in drei Wegen zusammen (lib/listen.py); dieselbe Regel setzt hier eine noch nicht gesendete Liste auf einen
 // neuen Stand des Servers um (holen, senden).
-export const LISTEN_JE_ID = { anlage: ['steuer', 'netz'] };   // netz seit K2.1 (= lib/listen.py)
+export const LISTEN_JE_ID = { anlage: ['steuer', 'netz', 'geraeteliste'] };   // netz seit K2.1, geraeteliste seit 20.12.2026 (= lib/listen.py)
 const kanon = v => Array.isArray(v) ? '[' + v.map(kanon).join(',') + ']'
   : v && typeof v === 'object' ? '{' + Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + kanon(v[k])).join(',') + '}' : JSON.stringify(v ?? null);
 /** Prüfwert eines Listeneintrags – gleich wie listen_hash in lib/listen.py (FNV-1a 32 Bit über kanonisches JSON, Falldatei tests/beispieldaten/listen_hash.json) */

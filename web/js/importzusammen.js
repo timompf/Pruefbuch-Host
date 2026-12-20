@@ -14,6 +14,16 @@ export function importeZusammen(Ps) {
   const haupt = [...L].sort((x, y) => (y.rows?.length || 0) - (x.rows?.length || 0))[0];   // Melderliste aus der ausführlicheren Datei
   const P = { ...haupt, fmt: L.map(p => p.fmt).join(' + '), hin: [...new Set(L.flatMap(p => p.hin || []))], skip: L.flatMap(p => p.skip || []), mg: Object.assign({}, ...L.map(p => p.mg || {}).reverse()), teilnehmer: [] };
   for (const k of LISTEN) { const W = L.flatMap(p => p[k] || []); if (W.length) P[k] = W.filter((x, i) => W.findIndex(y => JSON.stringify(y) === JSON.stringify(x)) === i); }
+  // Import & Zentrale (20.12.2026): Zentralen je Nummer (Felder ergänzen sich), Baugruppen je Seriennummer bzw. Zentrale + Steckplatz + Typ, Geräte je Inhalt
+  { const Zs = []; for (const z of L.flatMap(p => p.zentralen || [])) { const y = Zs.find(x => s(x.nr) === s(z.nr)); if (!y) Zs.push({ ...z }); else for (const [k, v] of Object.entries(z)) if ((y[k] == null || y[k] === '') && v != null && v !== '') y[k] = v; }
+    if (Zs.length) P.zentralen = Zs;
+    const sn = b => /^[0?\-]*$/.test(s(b.sn)) ? '' : s(b.sn), Bs = [];
+    for (const b of L.flatMap(p => p.baugruppen || [])) {
+      const y = Bs.find(x => (sn(b) && sn(x) === sn(b)) || (s(x.znr) === s(b.znr) && s(x.steckplatz) && s(x.steckplatz) === s(b.steckplatz) && s(x.typ).toLowerCase() === s(b.typ).toLowerCase()));
+      if (!y) Bs.push({ ...b }); else for (const [k, v] of Object.entries(b)) if ((y[k] == null || y[k] === '') && v != null && v !== '') y[k] = v;
+    }
+    if (Bs.length) P.baugruppen = Bs;
+    for (const k of ['geraete', 'akkus']) { const W = L.flatMap(p => p[k] || []); if (W.length) P[k] = W.filter((x, i) => W.findIndex(y => JSON.stringify(y) === JSON.stringify(x)) === i); } }
   for (const k of ['zentrale', 'akku']) { const W = L.map(p => p[k]).filter(x => x && Object.keys(x).length); if (W.length) P[k] = Object.assign({}, ...W.reverse()); }
   const widersprueche = [], T = [];
   const finde = x => { const pk = posSchluessel(x), mk = mgSchluessel(x);
