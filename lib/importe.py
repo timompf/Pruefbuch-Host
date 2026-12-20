@@ -572,6 +572,18 @@ def notifier_mdb(b: bytes):
     kunden = db.zeilen("tblPanelHeader") if "tblPanelHeader" in T else []
     if kunden:
         P["hin"].append(f"Zentrale: {kunden[0].get('Signature') or ''} {('– ' + kunden[0]['Description']) if kunden[0].get('Description') else ''}".strip())
+    # Import & Zentrale (20.12.2026): Zentrale aus der Signatur („ID2000VM7.11“), Ringmodule, Repeater als Tableau
+    P.update(zentralen=[], baugruppen=[], geraete=[])
+    for k in kunden:
+        sig = str(k.get("Signature") or "").strip()
+        m = re.match(r"^([A-Z]+\d+)\s*V?M?\s*(\d+(?:\.\d+)*)?", sig)
+        nr = str(k.get("PanelID") or 1)
+        P["zentralen"].append({"nr": nr, "marke": "Notifier", "typ": m.group(1) if m else sig, "bez": str(k.get("Description") or "").strip(), "sn": "", "sw": (m.group(2) or "") if m else ""})
+    for l in (db.zeilen("tblLoopSettings") if "tblLoopSettings" in T else []):
+        for i in range(1, (_int(l.get("NumberOfLoops")) or 0) + 1):
+            P["baugruppen"].append({"znr": str(l.get("PanelID") or 1), "marke": "Notifier", "typ": "Ringmodul", "artnr": "", "sn": "", "steckplatz": f"Ring {i}", "sw": "", "prod": "", "bez": ""})
+    for r in (db.zeilen("tblRepeaters") if "tblRepeaters" in T else []):
+        P["geraete"].append({"kat": "fwp", "unterart": "FAT", "bez": str(r.get("Description") or "Repeater").strip(), "typ": "Repeater", "znr": str(r.get("AssociatedPanelID") or "")})
     P["hin"].append("Die Datenbank enthält keine Primärleitung (Ring) und kein Melderalter der Melder.")
     _nf_abschluss(P)
     return P if len(P["rows"]) > 1 or P["teilnehmer"] else None
@@ -633,6 +645,34 @@ def _zip_datei(z, name):
     return k[0] if k else None
 
 
+INSPIRE_BAUGRUPPE = {"MAINCPU": "MAINCPU", "NOTIFIER_EMEA_FIELDBUS_LOOP": "Ringmodul INSPIRE", "CHARGER": "Lademodul INSPIRE", "SERIAL_COMMS": "SERIAL_COMMS", "IO": "IO"}
+
+
+def inspire_zentrale(b: bytes):
+    """Import & Zentrale (20.12.2026): systemconfig.xml des Inspire-Exports → (zentralen, baugruppen).
+    panel_type „compact“ = INSPIRE E10 (6 Steckplätze), sonst E15. FARE/FRE und FAT/FBF stehen als Geräte (inspire_zip), nicht als Baugruppe."""
+    try:
+        w = ET.fromstring(b) if b else None
+    except ET.ParseError:
+        w = None
+    if w is None:
+        return [], []
+    pt = next((e.text or "" for e in w.iter() if _ln(e.tag) == "panel_type"), "").strip().lower()
+    name = next((e.text or "" for e in w.iter() if _ln(e.tag) == "site_name"), "").strip()
+    Z, B = [], []
+    for pc in (e for e in w.iter() if _ln(e.tag) == "panel_config"):
+        nr = str(_int(_ktext(pc, "id")) or 1)
+        mods = [e for e in pc.iter() if _ln(e.tag) == "sub_module"]
+        Z.append({"nr": nr, "marke": "Notifier", "typ": "INSPIRE E10" if pt == "compact" or (not pt and len(mods) <= 6) else "INSPIRE E15", "bez": name, "sn": ""})
+        for i, m in enumerate(mods, 1):
+            typ = _ktext(m, "type").strip()
+            if typ not in INSPIRE_BAUGRUPPE:
+                continue
+            sn = _ktext(m, "serial_number").strip()
+            B.append({"znr": nr, "marke": "Notifier", "typ": INSPIRE_BAUGRUPPE[typ], "artnr": "", "sn": "" if re.fullmatch(r"0*", sn) else sn, "steckplatz": str(i), "sw": "", "prod": "", "bez": typ})
+    return Z, B
+
+
 def inspire_zip(b: bytes):
     """Notifier Inspire – Export (Zip). Liefert wie die übrigen Melderquellen rows/hin/skip/mg und zusätzlich
     teilnehmer (je Ringteilnehmer und Kanal der Zentrale), geraete (Vorschläge aus den Steckplätzen) und akkus."""
@@ -664,6 +704,12 @@ def inspire_zip(b: bytes):
 
     P = _p("Notifier Inspire – Export (Zip)")
     P.update(teilnehmer=[], geraete=[], akkus=[])
+    sc = _zip_datei(z, "systemconfig.xml")
+    try:
+        zs, bs = inspire_zentrale(lesen(sc)) if sc else ([], [])
+    except (zipfile.BadZipFile, OSError, RuntimeError, EOFError):
+        zs, bs = [], []
+    P.update(zentralen=zs, baugruppen=bs)
 
     # Texte aus labels.xml (uid → Text)
     texte = {}

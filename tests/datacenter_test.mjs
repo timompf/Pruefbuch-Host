@@ -56,6 +56,9 @@ t(!JSON.stringify(P.teilnehmer).includes('Proj.') && !JSON.stringify(P.teilnehme
 
 // 4.4/4.5: Geräte und Akkus für den Vorschlag „Geräte aus dem Import“ (Zentrale, Bedienfeld, Feuerwehrperipherie; Akku mit Anzahl und Kapazität)
 t(JSON.stringify(P.geraete.map(g => [g.kat, g.unterart || '', g.typ])) === JSON.stringify([['zentrale', '', 'Integral EvoxX MF - B8-SCU-C'], ['zentrale', '', 'B8 ABF-MAP intern'], ['fwp', 'FAT', 'B3 FAT']]), 'Geräte: Zentrale, Bedienfeld, FAT', P.geraete);
+// Import & Zentrale (20.12.2026): Baugruppen aus der Spalte „BMZ Modul“, Zentralen aus Teilzentrale
+t(JSON.stringify((P.baugruppen || []).map(b => [b.znr, b.typ, b.steckplatz, b.marke])) === JSON.stringify([['1', 'B8-ABF-MAP intern', '0', 'Hekatron'], ['1', 'B8-MCU32', '1', 'Hekatron'], ['1', 'B8-DXI2', '3', 'Hekatron'], ['1', 'B8-BAF', '9', 'Hekatron'], ['1', 'B8-PSU', '10', 'Hekatron']]), 'Baugruppen je Modul und Position einmal', P.baugruppen);
+t(JSON.stringify(P.zentralen) === JSON.stringify([{ nr: '1', marke: 'Hekatron', typ: 'Integral EvoxX MF - B8-SCU-C', bez: '', sn: '' }]), 'Zentrale aus der Teilzentrale', P.zentralen);
 t(JSON.stringify(P.akkus) === JSON.stringify([{ typ: 'Akku M 2 x 44Ah', anz: 2, ah: 44 }]), 'Akku für den Netzteil-Vorschlag', P.akkus);
 // Review Focus 2: Spalten vertauscht + Zusatzspalte → gleiches Ergebnis; ohne Typ → Fehler
 const k = csv.findIndex(r => r[0] === 'Typ'), perm = r => [r[4], ...r.slice(0, 4), ...r.slice(5), ''];   // Zusatzspalte leer (gefüllt ginge sie nach info)

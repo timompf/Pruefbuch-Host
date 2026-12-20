@@ -1,0 +1,123 @@
+Musterhaus Nord
+Anlagedaten___________________________________________
+Seite 1 von 9
+Anlagedaten
+Projekt: Musterhaus Nord
+Galerie Muster
+Übersicht der Geräte des Netzwerks_____________________
+Seite 2 von 9
+Netzwerkdaten
+Anzahl der Geräte: 2
+Zentralennummer 1 ; Musterhaus Nord Hauptgebäude
+Zentralentyp: IQ8Control-M
+Installierte Übertragungseinrichtungen: 1;
+Zentralennummer 2 ; Musterhaus Nord Anbau
+Zentralentyp: IQ8Control-C
+Installierte Übertragungseinrichtungen: 2;
+Musterhaus Nord Zentrale 1; Musterhaus Nord Hauptgebäude
+Hardwareausbau Zentrale 1: ______________________________
+Seite 3 von 9
+Zentralenausbau
+Zentralennummer 1: IQ8Control-M; Bezeichnung: Musterhaus Nord Hauptgebäude
+Ausbau: Gruppeneinzelanzeige (GEA): nicht vorhanden
+Einbaudrucker: nicht vorhanden
+Basiskarte:
+serielle Schnittstelle: TTY; Paralleltableau 4820 / FAT überwacht
+Sammelstörungsrelais Steuergruppe 11;
+Mikromodul: essernet 62,5 K-Modul (Primärleitung 113)
+Peripheriekarte mit Mikromodul 1
+Feuerwehrbedienfeld
+Übertragungseinrichtung : 1 vorhanden
+Relais K2 mit Steuergruppe 36
+Mikromodul: unbenutzt
+Mikromodul Erweiterungskarte 2
+Mikromodul 1: esserbus-PLus-Modul mit 3 Teilnehmern (Primärleitung 131)
+Mikromodul 2: unbenutzt
+Mikromodul 3: esserbus-PLus-Modul mit 2 Teilnehmern (Primärleitung 133)
+Installierte Busteilnehmer
+Anzahl:5
+Musterhaus Nord Zentrale 2; Musterhaus Nord Anbau
+Hardwareausbau Zentrale 2: ______________________________
+Seite 4 von 9
+Zentralenausbau
+Zentralennummer 2: IQ8Control-C; Bezeichnung: Musterhaus Nord Anbau
+Basiskarte:
+Mikromodul: essernet 62,5 K-Modul (Primärleitung 213)
+Peripheriekarte mit Mikromodul 1
+Feuerwehrbedienfeld DIN 14661; 2001
+Übertragungseinrichtung : 2 vorhanden
+Mikromodul: esserbus-PLus-Modul mit 1 Teilnehmern (Primärleitung 223)
+Musterhaus Nord
+Busteilnehmer der Analoglinie 131; Erdgeschoss ______________________
+Seite 5 von 9
+Analoglinie (Übersicht)
+Busteilnehmer der Analoglinie 131; Erdgeschoss
+Im Notbetrieb werden Auslösungen als Feuer gemeldet
+KA 1 4Gr/2Rel mit Trenner
+SerienNr.: 4300000001; Zuordnung: Gruppe 17/Melder 1 ; EG Technik
+KA 2 O mit Trenner
+SerienNr.: 100000000002; Zuordnung: Gruppe 24/Melder 2 ; EG Lager
+KA 3 O2T mit Trenner
+SerienNr.: 100000000003; Zuordnung: Gruppe 24/Melder 1 ; EG Büro
+Melderausgang mit Eigensteuerung
+Musterhaus Nord
+Busteilnehmer der Analoglinie 133; Keller ______________________
+Seite 6 von 9
+Analoglinie (Übersicht)
+Busteilnehmer der Analoglinie 133; Keller
+KA 1 DKM mit Trenner
+SerienNr.: 100000000011; Zuordnung: Gruppe 9/Melder 1 ; Treppenraum KG
+KA 2 Alarm. mit Trenner
+SerienNr.: 4300000012; Zuordnung: Gruppe 99/Melder 1 ; Technik KG
+Musterhaus Nord
+Busteilnehmer der Analoglinie 223; Anbau ______________________
+Seite 7 von 9
+Analoglinie (Übersicht)
+Busteilnehmer der Analoglinie 223; Anbau
+KA 1 O mit Trenner
+SerienNr.: 100000000021; Zuordnung: Gruppe 5001/Melder 1 ; Anbau Flur
+Musterhaus Nord
+Busteilnehmer der Analoglinie 131; Erdgeschoss ______________________
+4Gr/2Rel
+SerienNr.: 4300000001
+Gruppe 17/Melder 1
+EG Technik
+Musterhaus Nord Zentrale 1; Musterhaus Nord Hauptgebäude
+Übersicht der Meldergruppen einer Zentrale______________________
+Seite 8 von 9
+Meldergruppen
+9; Treppenraum KG Installationsort: esserbus-Modul 133
+Konfiguration: Feuer; Standard; ÜE 1 (direkt)
+Melderart: Analogmelder (1 nicht automatische Melder)
+Melder 1; Treppenraum KG; DKM mit Trenner SN:100000000011
+17; EG Technik Installationsort: esserbus-Modul 131
+Konfiguration: Störung speichernd; Standard; keine ÜE
+Melderart: Koppler (Anzahl 1)
+Melder 1; EG Technik; 4Gr/2Rel mit Trenner SN:4300000001
+K1: Steuergruppe 14; Start ELA
+24; EG Lager und Büro Installationsort: esserbus-Modul 131
+Konfiguration: Feuer; Standard; ÜE 1 (direkt)
+Melderart: Analogmelder (2 automatische Melder)
+Melder 1; EG Büro; O2T mit Trenner SN:100000000003
+LED/Relais mit Eigensteuerung
+Melder 2; kein Zusatztext; O mit Trenner SN:100000000002
+Musterhaus Nord Zentrale 1; Musterhaus Nord Hauptgebäude
+Übersicht der Steuergruppen einer Zentrale______________________
+Seite 9 von 9
+Steuergruppen
+14; Start ELA
+Installationsort: esserbus-Modul 131 - 4Gr/2Rel 17/1
+Abschaltung bei: - Funktion "Akustische Signalgeber aus" aktiv
+Konfiguration: Alarmierungseinrichtung
+Kontaktart: Schließer (n.o.)
+Ansteuerung durch: - Feuer von Zentrale
+11; SammelStörung
+Installationsort: Basiskarte
+Konfiguration: Standard invers
+Kontaktart: Schließer (n.o.)
+Ansteuerung durch: - Störung von Zentrale
+- TAL (technischer Alarm) von Gruppe 97
+Musterhaus Nord Zentrale 1; Musterhaus Nord Hauptgebäude
+Übersicht der Ansteuerungen einer Zentrale______________________
+Ansteuerverknüpfungen
+1; Irgendwas

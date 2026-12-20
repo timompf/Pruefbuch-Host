@@ -37,7 +37,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from logging.handlers import RotatingFileHandler
 from urllib.parse import parse_qs, quote, unquote, urlparse
 
-VERSION = "1.18.0"
+VERSION = "1.19.0"
 BASIS = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(BASIS, "lib"))
 import stamm as ST  # noqa: E402  Stammdaten-Regeln (1.8.0)
@@ -794,6 +794,39 @@ def stamm_pruefen(art, felder, alt=None):
                 raise Fehler(400, "Ungültige Verbindung zwischen Kunde und Objekt.")
 
 
+TEXT_ARTEN = ("mangel", "auftrag", "notiz", "termin", "aufgabe", "terminserie")
+
+
+def felder_trennen(art, felder, alt=None):
+    """Feldprüfung je Feld (stamm_pruefen, Textlänge) → (gültige Felder, abgelehnt = [(feld, wert, fehlertext)]).
+    Ein ungültiges Feld verwirft nur sich selbst; sind alle gesendeten Felder ungültig, wie bisher 400 (dann bliebe nichts zu übernehmen)."""
+    ok, ab = {}, []
+    for k, v in felder.items():
+        try:
+            stamm_pruefen(art, {k: v}, alt)
+            if isinstance(v, str) and len(v) > TEXT_MAX and k != "protokoll" and art in TEXT_ARTEN:
+                raise Fehler(400, "Der Text im Feld „%s“ ist zu lang (höchstens %d Zeichen)." % (k, TEXT_MAX))
+        except Fehler as e:
+            ab.append((k, v, e.text))
+            continue
+        ok[k] = v
+    if ab and not ok:
+        raise Fehler(400, ab[0][2])
+    return ok, ab
+
+
+def abgelehnt_ablegen(d, rid, art, abgelehnt, dd, wer, erg):
+    """Abgelehnte Felder einer sonst übernommenen Änderung unter Einstellungen › Konflikte aufheben (verworfen = Wert des Geräts,
+    behalten = Stand des Servers) und im Ergebnis nennen („abgelehnt“: [{feld, fehler}]), damit das Gerät es meldet. Erst nach dem
+    Schreiben: wird die Änderung vorher noch abgelehnt, entsteht kein Konflikt zu einer Änderung, die es nicht gibt."""
+    for k, v, _t in abgelehnt:
+        d.execute("INSERT INTO konflikte(datensatz,art,feld,verworfen,behalten,von,zeit) VALUES(?,?,?,?,?,?,?)",
+                  (rid, art, k, json.dumps(v, ensure_ascii=False)[:200000], json.dumps(dd.get(k), ensure_ascii=False)[:200000], wer, jetzt()))
+    if abgelehnt:
+        erg["abgelehnt"] = [{"feld": k, "fehler": t} for k, _v, t in abgelehnt]
+    return erg
+
+
 def aufgabe_pruefen(d, a):
     """Aufgabe (1.9.0, B4): Auftrag Pflicht; eine Phase (vorgang) muss ein Einsatz oder eine Prüfung desselben Auftrags sein."""
     if not isinstance(a.get("auftrag"), str) or not ID_OK.match(a["auftrag"]):
@@ -1162,7 +1195,11 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None):
     if row and row["art"] != art:
         raise Fehler(409, "Die Kennung gehört zu einem anderen Datensatz.")
     weg = bool(aend.get("weg"))
-    stamm_pruefen(art, felder, _json(row["d"], {}) if row and art == "person" else None)
+    # Feldprüfung je Feld: ein ungültiges Feld verwirft nicht den ganzen (womöglich neuen) Datensatz, sondern nur sich selbst;
+    # es wird am Ende als Konflikt aufgehoben (abgelehnt_ablegen). Sind alle gesendeten Felder ungültig, bleibt es beim 400.
+    felder, abgelehnt = felder_trennen(art, felder, _json(row["d"], {}) if row and art == "person" else None)
+    if abgelehnt:
+        aend = dict(aend, felder=felder)     # ein gekoppeltes Gerät reicht nur die übernommenen Felder weiter
     if art == "aufgabe" and not weg:
         aufgabe_pruefen(d, {**(_json(row["d"], {}) if row else {}), **felder})
     if art == "objekt" and not weg and felder.get("kunde"):
@@ -1257,9 +1294,6 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None):
             raise Fehler(403, "Die Tätigkeit „%s“ ist für dich nicht freigegeben." % TAETIGKEITEN[t])
         if art in ("pruefung", "einsatz"):
             felder = {k: v for k, v in felder.items() if k not in REV_FELDER}
-    for k, v in felder.items():
-        if isinstance(v, str) and len(v) > TEXT_MAX and k not in ("protokoll",) and art in ("mangel", "auftrag", "notiz", "termin", "aufgabe", "terminserie"):
-            raise Fehler(400, "Der Text im Feld „%s“ ist zu lang (höchstens %d Zeichen)." % (k, TEXT_MAX))
     vom_server = set()
     if art == "aufgabe" and not weg:
         a_neu = {**(_json(row["d"], {}) if row else {}), **felder}
@@ -1285,7 +1319,7 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None):
                 # Kennzeichen weiter, damit auch der Server sie als zweiten Abschluss erkennt (sonst storno_pruefen → 409, Scheinkonflikte)
                 if cfg.get("geraet"):
                     K.merken(d, dict(aend, zweiterAbschluss=True))
-                return {"id": rid, "v": row["v"], "d": alt_z, "weg": bool(row["weg"]), "konflikt": []}
+                return abgelehnt_ablegen(d, rid, art, abgelehnt, alt_z, wer, {"id": rid, "v": row["v"], "d": alt_z, "weg": bool(row["weg"]), "konflikt": []})
     # M5: „erledigt (doppelt)“ setzt der Server selbst; vom Client nur mit dem Recht „Mängel abstellen“ (wie „behoben“)
     doppelt_vom_client = art == "mangel" and felder.get("status") == DOPPELT and not (row and _json(row["d"], {}).get("status") == DOPPELT)
     if art == "mangel" and not row and not weg:
@@ -1386,7 +1420,7 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None):
     erg = {"id": rid, "v": seq, "d": dd, "weg": weg, "konflikt": konflikt}
     if zusammen:
         erg["revision_zusammen"] = zusammen     # Hinweis für das Gerät: „… als Revision R0n zusammengeführt“
-    return erg
+    return abgelehnt_ablegen(d, rid, art, abgelehnt, dd, wer, erg)
 
 
 def import_geloescht(n):

@@ -8,7 +8,9 @@ import * as ENT from './entwurf.js';
 import * as SG from './steuergruppen.js';
 import * as DC from './datacenter.js';
 import * as IX from './integralxml.js';
+import * as EB from './esserbericht.js';
 import * as IZ from './importzusammen.js';
+import * as ZA from './zentralenausbau.js';
 import { anleitungFuer, anleitungLink } from './wiki.js';
 import { verweiseAnpassen, teilnehmerMitFeldern } from './blockschaltbild.js';
 import * as SMX from './steuermatrix.js';
@@ -135,7 +137,11 @@ function hvHekatron(text,wr){const Z=hvZeilen(text),k=Z.findIndex(z=>/^"?Nummer"
  const P={fmt:"Hekatron – Subscriber data (CSV)",rows:[HVK_E],einz:true,skip:[],mg:{},hin:[]};let wrN=0,bzLeer=0;const bzBad=new Set();
  P.teilnehmer=[];
  Z.slice(k+1).forEach(z=>{if(!z.trim()||/^"?Nummer"?;/i.test(z))return;const c=hvSplit(z,";"),m=String(c[iN]||"").match(/^Gruppe\s+(\d{1,4})\s*\/\s*(\d{1,3})/i);
-  {const t=String(c[iR]||"").split("/");if(t.length>=3&&+t[1]>0){const nm=String(c[iN]||""),ty=String(c[iT]||"").trim(),rolle=m?"melder":/^steuerung/i.test(nm)?"steuerung":/signal|sirene|blitz|^sg/i.test(nm+" "+ty)?"signalgeber":"modul";   /* 1.7.0: Teilnehmer mit Topologie (TZ/Ring/Pos) */
+  {const t=String(c[iR]||"").split("/");if(t.length>=3&&+t[1]===0&&!m){const iS=ix(/^seriennummer$/i),iA=ix(/^artikel/i),iSW=ix(/^sw/i),sn=String(c[iS]||"").trim(),zn=String(+t[0]);   /* Import & Zentrale (20.12.2026): TZ/00000 = Baugruppe der Zentrale */
+   P.baugruppen=P.baugruppen||[];P.zentralen=P.zentralen||[];const ty=String(c[iT]||"").replace(/^\(\d+\)\s*/,"").trim();
+   P.baugruppen.push({znr:zn,marke:"Hekatron",typ:ty,artnr:String(c[iA]||"").trim(),sn:/^[0?\-]*$/.test(sn)?"":sn,steckplatz:+t[2]?String(+t[2])+(t[3]?"."+(+t[3]):""):"",sw:String(c[iSW]||"").trim(),prod:"",bez:""});
+   let zz=P.zentralen.find(x=>x.nr===zn);if(!zz)P.zentralen.push(zz={nr:zn,marke:"Hekatron",typ:"",bez:"",sn:""});if(/MCU|BCU|CPU/i.test(ty)&&!zz.sn)zz.sn=/^[0?\-]*$/.test(sn)?"":sn;}
+   if(t.length>=3&&+t[1]>0){const nm=String(c[iN]||""),ty=String(c[iT]||"").trim(),rolle=m?"melder":/^steuerung/i.test(nm)?"steuerung":/signal|sirene|blitz|^sg/i.test(nm+" "+ty)?"signalgeber":"modul";   /* 1.7.0: Teilnehmer mit Topologie (TZ/Ring/Pos) */
    const info=hvInfo(K,c,[iN,iT,iR]);P.teilnehmer.push({zentrale:String(+t[0]),ring:String(+t[1]),pos:+t[2],top:+t[2],adresse:String(+t[2])+(t[3]&&t[3]!=="1"?"."+t[3]:""),rolle,typ:ty,...(m?{mg:+m[1],nr:+m[2]}:{}),ort:nm,topologieSicher:true,...(info?{info}:{})});}}
   if(!m){const a=String(c[iN]||"").match(/^[A-Za-zÄÖÜäöü]+/);hvSkip(P,a?`${a[0]} (kein Melder)`:"Zentrale/Module",null);return;}
   const mg=+m[1],typ=hvTypHekatron(c[iT]);if(typ=="-"){hvSkip(P,`kein Melder (${c[iT]})`,mg);return;}
@@ -174,12 +180,16 @@ function hvHertekSemikolon(text){const Z=hvZeilen(text),k=Z.findIndex(z=>/^"?Kno
  P.teilnehmer.sort((a,b)=>+a.zentrale-+b.zentrale||+a.ring-+b.ring||a.pos-b.pos);
  if(P.teilnehmer.length)P.hin.push("Hertek: Die Reihenfolge im Ring ist nicht bekannt – die Adressreihenfolge gilt als Topologie.");
  return P.rows.length>1||P.teilnehmer.length?P:null;}
+/* --- Esser: Anlagenreport (PDF, tools 8000) – Import & Zentrale 20.12.2026: Zentralen, Baugruppen, Busteilnehmer, Steuergruppen (esserbericht.js); Meldertypen wie Esser-CSV --- */
+function hvEsserBericht(lines){const P=EB.esserBerichtLesen(lines);if(!P)return null;const R=[P.rows[0]];
+ for(const r of P.rows.slice(1)){const typ=hvTypEsser(r[2],r[3]);if(typ==="-"){hvSkip(P,`kein Melder (${r[2]})`,+r[0]);continue;}R.push([r[0],r[1],typ||r[2],r[3],r[4],r[5]]);}
+ P.rows=R;return P;}
 /* --- Esser: Melderservice (CSV: Ltg.;KA;Seriennummer;Typ;Gr/Mel;…), seit 1.7.0 – je Teilnehmer Leitung und Kanaladresse (Topologie) --- */
 function hvEsserMelderservice(text){const Z=hvZeilen(text),k=Z.findIndex(z=>/^"?Ltg\.?:?"?;"?KA"?;/i.test(z.replace(/^\uFEFF/,"")));if(k<0)return null;
  const K=hvSplit(Z[k].replace(/^\uFEFF/,""),";").map(x=>xk(x)),ix=n=>K.findIndex(c=>c.startsWith(n)),iL=0,iKA=1,iT=ix("typ"),iG=K.findIndex(c=>c.replace("/","")==="grmel"),iD=ix("proddatum");
  const P={fmt:"Esser – Melderservice (CSV)",rows:[HVK_E],einz:true,skip:[],mg:{},hin:[],teilnehmer:[]};
  for(const z of Z.slice(k+1)){if(!z.trim())continue;const c=hvSplit(z,";").map(x=>String(x).trim()),ka=+c[iKA];if(!c[iL]||!(ka>=1))continue;
-  const tt=c[iT]||"",g=String(c[iG]||"").match(/^(\d{1,4})\s*\/\s*(\d{1,3})$/),rolle=/^alarm|signal|sirene|blitz/i.test(tt)?"signalgeber":/rel|gruppe|\dgr|fct|koppler|modul/i.test(tt)||!g?"modul":"melder";
+  const tt=c[iT]||"",g=String(c[iG]||"").match(/^(\d{1,4})\s*\/\s*(\d{1,3})$/),rolle=/^alarm|signal|sirene|blitz/i.test(tt)?"signalgeber":/rel|gruppe|\dgr|fct|koppler|modul|^tal$/i.test(tt)||!g?"modul":"melder";
   const info=hvInfo(hvSplit(Z[k].replace(/^\uFEFF/,""),";"),c,[iL,iKA,iT,iG]);P.teilnehmer.push({zentrale:String(c[iL]).slice(0,1),ring:String(c[iL]),pos:ka,kurz:ka,adresse:String(ka),rolle,typ:tt,...(g?{mg:+g[1],nr:+g[2]}:{}),ort:"",topologieSicher:true,...(info?{info}:{})});
   if(rolle!=="melder"){hvSkip(P,`kein Melder (${tt||"?"})`,g?+g[1]:null);continue;}
   const typ=hvTypEsser(tt,"")||tt,pd=String(c[iD]||"").match(/^(\d\d)\.(\d\d)\.(\d{4})$/);P.rows.push([g[1],g[2],typ,"",String(c[iL]),pd?`${pd[2]}.${pd[3].slice(2)}`:""]);}
@@ -422,7 +432,7 @@ function zeilenFuerEntwurf(P, std = 'ORM', aus = new Set()) {
  *  o: { geraeteDa, mitGruppen, steuer } wie steuergruppen.js › importVorschlag (bereits Übernommenes bzw. Freigegebenes nicht erneut vorschlagen) */
 export function vorschlagVon(P, o = {}) {
   // P2.3: „ignorieren“ merkt die Teilnehmerschlüssel (sgi) – sie werden nicht erneut vorgeschlagen; die Zuordnung je Gruppe ist vorbelegt (sgv.zuordnung)
-  const ign = new Set((Array.isArray(o.sgi) ? o.sgi : []).map(String)), v0 = SG.importVorschlag(P, o);
+  const ign = new Set((Array.isArray(o.sgi) ? o.sgi : []).map(String)), v0 = SG.importVorschlag(P, { ...zentralenNetz(P), ...o });
   const v = v0 && ign.size ? { ...v0, gruppen: v0.gruppen.map(g => ({ ...g, mitglieder: g.mitglieder.filter(k => !ign.has(k)) })).filter(g => g.mitglieder.length) } : v0;
   if (!v || (!v.gruppen.length && !v.geraete.length)) return null;
   return { ...v, ...(v.gruppen.length ? { zuordnung: SG.gegenueberstellung(v.gruppen, o.steuer || [], v.tn).zuordnung } : {}), zeit: jetztIso() };
@@ -444,8 +454,8 @@ async function vorschlagSpeichern(ziel, { sgv, mitGruppen, text }) {
   toast(`${text}${teile.length ? ` · Vorschlag: ${teile.join(', ')} (Reiter ${mitGruppen ? 'Steuergruppen' : 'Ringe'})` : ''}`);
 }
 /** Melder importieren; mit pid (seit 1.7.0) in den Entwurf der Inbetriebnahme: Vorschau „Bestand · neu · entfällt“, nie direkt in die Anlage */
-export async function melderImportDialog(aid, pid = '') {
-  const a = hol(aid); setTimeout(() => { const d = $('dialog[open]'); if (d) { d._aid = aid; d._pid = pid; } });
+export async function melderImportDialog(aid, pid = '', P0 = null) {   // P0: schon gelesene Datei (Unterreiter „Import & Zentrale“) – Vorschau sofort
+  const a = hol(aid); setTimeout(() => { const d = $('dialog[open]'); if (d) { d._aid = aid; d._pid = pid; if (P0) vorschau(d, P0); } });
   if (pid) {
     let nachher = null;
     const ok = await dialog('Melder in den Entwurf importieren', `${anleitungLink(anleitungFuer(a.hersteller, a.modell))}<p class="mut">Datei der Zentrale wählen oder Zellen einfügen (Esser, Hekatron, Hertek, Notifier, Tabellen). Der Import schreibt in den Entwurf dieser Inbetriebnahme; Melder werden über Meldegruppe und Meldernummer erkannt. Wiederholter Import derselben Datei ändert nichts.</p>
@@ -565,7 +575,7 @@ async function pAusDatei(f, d) {
     else if (u[0] === 0x50 && u[1] === 0x4B && /\.zip$/i.test(f.name)) P = await serverLesen('melderquelle', f);   // Notifier-Inspire-Export (Zip mit configuration.xml, Liste 14.12.2026)
     else if (u[0] === 0x50 && u[1] === 0x4B) { const B = await xXlsx(buf); for (const b of B) { const dc = DC.datacenterLesen(b.rows); if (dc?.fehler) throw new Error(dc.fehler); P = dc || hvHertekXlsx(b.rows) || tabelleAllgemein(b.rows); if (P) break; }
       if (!P) throw new Error(importHinweis(B.map(b => b.rows.slice(0, 60).map(r => r.join('\t')).join('\n')).join('\n'), f.name)); }
-    else if (u[0] === 0x25 && u[1] === 0x50 && u[2] === 0x44 && u[3] === 0x46) P = hvEsserPdf(await pdfZeilen(buf));
+    else if (u[0] === 0x25 && u[1] === 0x50 && u[2] === 0x44 && u[3] === 0x46) { const L = await pdfZeilen(buf); P = hvEsserBericht(L) || hvEsserPdf(L); }
     else if (u[0] === 0 && u[1] === 1 && u[2] === 0 && u[3] === 0) P = await serverLesen('melderquelle', f);
     else if (u[0] === 0xD0 && u[1] === 0xCF) throw new Error('Alte Excel-Datei (.xls): bitte in Excel als .xlsx speichern.');
     else {
@@ -575,14 +585,34 @@ async function pAusDatei(f, d) {
     }
   return P;
 }
+/** Import & Zentrale (20.12.2026): Netzgeräte der Zentrale (Baugruppen mit Rolle netzgeraet) und Akkugröße der jeweiligen Zentrale aus dem Katalog
+ *  → { netzgeraete: [{ typ, znr, sn, steckplatz, hersteller, akku? }], akkuStd } für steuergruppen.js › geraeteVorschlag */
+export function zentralenNetz(P) {
+  const K = F.GERAETETYPEN, zu = e => F.artikelZuordnen(e), Z = Array.isArray(P?.zentralen) ? P.zentralen : [], B = Array.isArray(P?.baugruppen) ? P.baugruppen : [];
+  const akkuVon = znr => { const z = Z.find(x => String(x.nr ?? '1') === String(znr ?? '1')) || Z[0]; return (z && ZA.akkuVorbelegung(z.typ, K)) || ZA.zentraleAusBaugruppen(B.filter(b => String(b.znr ?? '1') === String(znr ?? '1')), K, zu)?.akku || null; };
+  const netzgeraete = B.map(b => [b, zu({ marke: b.marke, typ: b.typ, artnr: b.artnr }).treffer]).filter(([, t]) => t?.rolle === 'netzgeraet')
+    .map(([b, t]) => ({ typ: t.typ, znr: String(b.znr ?? '1'), sn: b.sn || '', steckplatz: b.steckplatz ?? '', hersteller: t.marke || b.marke || '', akku: akkuVon(b.znr) }));
+  return { netzgeraete };
+}
+/** Import & Zentrale: Hinweis auf Koppler mit Fremdversorgung ohne Netzteil am Modul (P.hinweise.netzteil, Text in P.hin) */
+export function zentraleHinweise(P, netz = []) {
+  if (!P) return P;
+  const marke = (P.zentralen || [])[0]?.marke || '', B = ZA.netzteilBedarf(P.teilnehmer, marke, e => F.artikelZuordnen(e), netz);
+  P.hinweise = { ...(P.hinweise || {}), netzteil: B };
+  if (B.length) (P.hin = P.hin || []).push(`${mehrzahl(B.length, 'Koppler braucht', 'Koppler brauchen')} eine Fremdversorgung (${B.slice(0, 4).map(x => `${x.typ} ${x.ring ? 'Ring ' + x.ring + '/' : ''}${x.adresse}`).join(', ')}${B.length > 4 ? ' …' : ''}) – Netzteil unter „Netzteile und Akkus“ am Modul anlegen.`);
+  return P;
+}
+/** Dateien lesen und zusammenführen (mehrere Dateien: über Zentrale, Ring und Adresse) → P mit Hinweisen zur Zentrale */
+export async function dateienLesen(files, d, netz = []) {
+  const L = []; for (const f of files) L.push(await pAusDatei(f, d));
+  return zentraleHinweise(L.length > 1 ? IZ.importeZusammen(L).P : L[0], netz);
+}
 document.addEventListener('change', async e => {
   if (e.target.id !== 'mi-datei') return;
   const d = e.target.closest('dialog'), F_ = [...e.target.files]; if (!F_.length) return;
   try {
     // Lastenheft 16.12.2026 (4.2): mehrere Dateien in einem Schritt (z. B. DataCenter-Export und Integral-Teilnehmerdaten) – zusammengeführt über Zentrale, Ring und Top-Adresse
-    const L = []; for (const f of F_) L.push(await pAusDatei(f, d));
-    const P = L.length > 1 ? IZ.importeZusammen(L).P : L[0];
-    vorschau(d, P);
+    vorschau(d, await dateienLesen(F_, d));
   } catch (err) { vorschau(d, null, err.message); }
 });
 document.addEventListener('input', e => {

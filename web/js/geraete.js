@@ -59,6 +59,30 @@ const ROLLEN = { modul: ['Modul', KATRANG.modul], steuerung: ['Steuermodul', KAT
 /** Sondermelder (Linienmelder, Ansaugrauchmelder, Flammenmelder, Lüftungskanal …) nach Kürzel oder Name, wenn kein Katalogeintrag die Kategorie vorgibt */
 export const sonderTyp = t => /^(LKM|ASR|ASM|RAS|FLM|FM|LRM|LM|RZ)\b|ansaug|flammen|linear|lüftungskanal|kanalmelder|strahlen/i.test(String(t || '').trim());
 
+/** Import & Zentrale (20.12.2026): Baugruppe der Zentrale (Unterart „Baugruppe“ oder alter Bestandteil) – sonst ist ein Gerät kat zentrale eine Zentrale */
+export const istBaugruppe = g => !!g && g.kat === 'zentrale' && (g.unterart === 'Baugruppe' || !!g.bestandteil);
+const istZentrale = g => !!g && g.kat === 'zentrale' && !istBaugruppe(g);
+/** Nummer der Zentrale (Bestand ohne Nummer = „1“) */
+export const znrVon = g => String(g?.znr ?? '').trim() || '1';
+/** Genau eine Hauptzentrale (rein): id einer Zentrale → diese; sonst bleibt die erste bestehende, ohne eine die erste Zentrale. Baugruppen nie. */
+export function hauptzentraleSetzen(liste, id) {
+  const L = (liste || []).filter(Boolean), Z = L.filter(istZentrale);
+  const h = Z.find(g => id != null && String(g.id) === String(id)) || Z.find(g => g.haupt) || Z[0];
+  return L.map(g => { if (!istZentrale(g)) { if (!g.haupt) return g; const { haupt, ...r } = g; return r; } return g === h ? { ...g, haupt: true } : (g.haupt ? (({ haupt, ...r }) => r)(g) : g); });
+}
+/** Hersteller, Modell (und Firmware) der Anlage aus der Hauptzentrale (sonst der ersten Zentrale) → null ohne Zentrale */
+export function anlageZentrale(liste) {
+  const Z = (liste || []).filter(istZentrale), h = Z.find(g => g.haupt) || Z[0]; if (!h) return null;
+  return { hersteller: String(h.hersteller || ''), modell: String(h.typ || ''), ...(h.sw ? { firmware: String(h.sw) } : {}) };
+}
+
+/** Felder der Anlage aus der Hauptzentrale: Hersteller/Modell, Firmware nur wenn leer – nur Abweichungen; {} ohne Zentrale */
+export function zentraleFelder(a, liste) {
+  const z = anlageZentrale(liste); if (!z) return {};
+  const o = {}; if (z.hersteller && z.hersteller !== (a?.hersteller || '')) o.hersteller = z.hersteller; if (z.modell && z.modell !== (a?.modell || '')) o.modell = z.modell;
+  if (z.firmware && !a?.firmware) o.firmware = z.firmware; return o;
+}
+
 /** Geräteverzeichnis als eine Tabelle: [[anz, bez, hersteller, gerätetyp, vds]]. Gleiche Hersteller + Gerätetyp + Bezeichnung werden gezählt.
  *  Melder (ohne entfallene) aus dem Entwurf: Gerätetyp vom Teilnehmer mit gleicher MG/Nr., sonst „<Meldertyp-Name> (Typ unbekannt)“;
  *  Module und Signalgeber aus den Teilnehmern; Geräte mit anz; Netzteile mit typ. VdS-Nr. aus der Typliste, wenn leer.
@@ -68,15 +92,20 @@ export const sonderTyp = t => /^(LKM|ASR|ASM|RAS|FLM|FM|LRM|LM|RZ)\b|ansaug|flam
  *  hersteller: Hersteller der Anlage – für Melder, deren Typ aus dem Import kommt. melderName: Meldertyp-Schlüssel → Name. */
 export function geraeteverzeichnis({ entwurf = null, geraete = [], netz = [], teilnehmer = [], katalog = null, eigene = [], melderName = x => x, hersteller = '' } = {}) {
   const Z = new Map(), TN = Array.isArray(teilnehmer) ? teilnehmer : [];
-  const add = (rang, anz, bez, hersteller, typ, vds) => {
+  const add = (rang, anz, bez, hersteller, typ, vds, { sub = 0, zk = '' } = {}) => {
     const f = typFinden(katalog, typ, eigene, hersteller), h = String(hersteller || '').trim() || (f ? markeVon(f.marke, katalog) : ''), v = String(vds || '').trim() || f?.vds || '';
-    const b = String(bez || '').trim(), ty = String(typ || '').trim(), key = [k(h), k(ty), k(b)].join('|');
-    const z = Z.get(key); if (z) z.anz += anz; else Z.set(key, { rang, anz, z: [b, h, ty, v] });
+    const b = String(bez || '').trim(), ty = String(typ || '').trim(), key = [zk, k(h), k(ty), k(b)].join('|');
+    const z = Z.get(key); if (z) z.anz += anz; else Z.set(key, { rang, sub, anz, z: [b, h, ty, v] });
   };
+  // Import & Zentrale (20.12.2026): mehrere Zentralen (znr) → je Zentrale ein Abschnitt, Baugruppen unter ihrer Zentrale
+  const ZN = [...new Set((geraete || []).filter(g => g && g.kat === 'zentrale').map(znrVon))].sort((a, b) => a.localeCompare(b, 'de', { numeric: true })), mehr = ZN.length > 1;
   for (const g of geraete || []) {
     if (!g) continue; const f = typFinden(katalog, g.typ, eigene, g.hersteller), n = parseInt(g.anz, 10);
     if (TN.length && (g.kat && g.kat !== 'sonstige' ? g.kat : f?.kat) === 'modul') continue;   // Ringliste ist für Module maßgeblich
-    add(KATRANG[g.kat] ?? KATRANG[f?.kat] ?? RANG_SONST, n > 0 ? n : 1, g.bez || f?.bez || g.typ || '', g.hersteller, g.typ, g.vds);
+    const b = g.bez || f?.bez || g.typ || '';
+    if (mehr && g.kat === 'zentrale') { const zn = znrVon(g), bg = istBaugruppe(g);
+      add(KATRANG.zentrale + (ZN.indexOf(zn) + 1) / 1000, n > 0 ? n : 1, bg ? b : `${b} – Zentrale ${zn}${g.haupt ? ' (Hauptzentrale)' : ''}`, g.hersteller, g.typ, g.vds, { sub: bg ? 1 : 0, zk: zn }); continue; }
+    add(KATRANG[g.kat] ?? KATRANG[f?.kat] ?? RANG_SONST, n > 0 ? n : 1, b, g.hersteller, g.typ, g.vds);
   }
   const melder = [];
   for (const g of Object.values(entwurf?.gruppen || {})) for (const m of Object.values(g.melder || {})) if (m && m.status !== 'entfaellt') melder.push({ mg: g.mg, nr: m.nr, art: m.art || g.art });
@@ -88,8 +117,9 @@ export function geraeteverzeichnis({ entwurf = null, geraete = [], netz = [], te
   }
   const gezaehlt = new Set();   // Final-Review Paket E: Inspire liefert je Kanal eines Moduls einen Teilnehmer – ein Gerät je Zentrale, Ring und Adresse
   for (const t of TN) { const r = t && ROLLEN[t.rolle]; if (!r) continue; const ad = String(t.adresse ?? '').trim(), key = `${t.zentrale ?? ''}|${t.ring ?? ''}|${ad}`; if (ad && gezaehlt.has(key)) continue; if (ad) gezaehlt.add(key); add(r[1], 1, r[0], '', t.typ || '', ''); }
-  for (const n of netz || []) if (n) add(KATRANG.netzteil, 1, 'Netzteil', n.hersteller, n.typ, '');
-  const S = [...Z.values()].map((x, i) => ({ ...x, i })).sort((a, b) => a.rang - b.rang || a.i - b.i), out = [];
+  const BG = new Set((geraete || []).filter(istBaugruppe).flatMap(g => [String(g.sn || '').trim(), `${znrVon(g)}#${String(g.steckplatz ?? '').trim()}`]).filter(x => x && !x.endsWith('#')));
+  for (const n of netz || []) if (n && !(n.bg && BG.has(String(n.bg)))) add(KATRANG.netzteil, 1, 'Netzteil', n.hersteller, n.typ, '');   // Netzgerät der Zentrale (bg) zählt als Baugruppe
+  const S = [...Z.values()].map((x, i) => ({ ...x, i })).sort((a, b) => a.rang - b.rang || a.sub - b.sub || a.i - b.i), out = [];
   S.forEach((x, j) => { if (j && x.rang !== S[j - 1].rang) out.push(['', '', '', '', '']); out.push([String(x.anz), x.z[0], x.z[1], x.z[2], x.z[3]]); });   // eine Leerzeile je Abschnittswechsel
   return out;
 }
