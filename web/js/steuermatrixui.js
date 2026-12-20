@@ -2,6 +2,7 @@
 // Anlage › Anlagentechnik › Steuermatrix (Ansicht und Simulation; Bearbeiten nur im Vorgang bzw. mit „ohne Vorgang ändern“) und
 // im Vorgang (IBN, Anlagenänderung) Reiter Anlage › Steuermatrix mit Bearbeiten im Entwurf (el_sm_<id>, Übernahme beim Abschluss).
 import { A, UI, $, $$, esc, uid, dialog, toast } from './kern.js';
+import { anleitungLink } from './wiki.js';
 import { hol, speichere } from './speicher.js';
 import * as F from './fach.js';
 import * as SM from './steuermatrix.js';
@@ -49,7 +50,7 @@ export function smAnsicht(el, o) {
       return `<td class="${x.art === 'mg' && x.mg % 5 === 0 ? 'fuenf' : ''}"><button type="button" class="mz${w ? ' an' : ''}${grau ? ' sm-alt' : ''}" data-a="smZelle" data-s="${esc(s.id)}" data-k="${esc(x.key)}" aria-label="${esc((s.gruppe || '') + ' ← ' + x.titel)}">${esc(w)}</button></td>`; }).join('')}</tr>`).join('')}</tbody></table></div>`;
   const andere = mx.spalten.filter(x => x.art !== 'mg');
   el.innerHTML = `<div id="sm-ansicht"><div class="titelzeile"><h3>Steuermatrix</h3><div class="knopfreihe">${o.ed ? '<button class="b primaer" data-a="smNeu">＋ Zuordnung</button>' : ''}
-      <span class="segment" role="group" aria-label="Ansicht"><button class="b${SICHT.v === 'liste' ? ' aktiv' : ''}" data-a="smSicht" data-v="liste" aria-pressed="${SICHT.v === 'liste'}">Liste</button><button class="b${SICHT.v === 'matrix' ? ' aktiv' : ''}" data-a="smSicht" data-v="matrix" aria-pressed="${SICHT.v === 'matrix'}">Matrix</button></span></div></div>
+      <span class="segment" role="group" aria-label="Ansicht"><button class="b${SICHT.v === 'liste' ? ' aktiv' : ''}" data-a="smSicht" data-v="liste" aria-pressed="${SICHT.v === 'liste'}">Liste</button><button class="b${SICHT.v === 'matrix' ? ' aktiv' : ''}" data-a="smSicht" data-v="matrix" aria-pressed="${SICHT.v === 'matrix'}">Matrix</button></span></div></div>${anleitungLink('bedienung-steuermatrix')}
     ${alt.length ? `<p class="hinweis" id="sm-althinweis">Diese Anlage hat noch die alte Klick-Matrix. Die Zuordnungen stehen grau als „aus alter Matrix“.${o.ed ? ' <button class="b klein" data-a="smAltUebernehmen">übernehmen</button>' : ''}</p>` : ''}
     <div class="werkzeug"><input type="search" id="sm-st" placeholder="Steuergruppe oder Art" value="${esc(SICHT.st)}" data-i="smFilter" aria-label="Steuergruppen filtern"></div>
     ${S0.length ? S_.length ? '' : '<p class="leer" id="sm-kein">Keine Steuergruppe passt zum Filter.</p>' : '<p class="leer">Noch keine Steuergruppen.</p>'}
