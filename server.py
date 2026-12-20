@@ -1953,8 +1953,6 @@ class Handler(BaseHTTPRequestHandler):
                                 extra={"Content-Disposition": "attachment; filename=\"servicebuch-export.json\""})
         if a == "import" and len(teile) > 1 and teile[1] == "pruefbuch" and m == "POST":
             return self.import_pruefbuch(ich, q)
-        if a == "import" and len(teile) > 1 and teile[1] == "serviceassistant" and m == "POST":
-            return self.import_sa(ich, q)
         if a == "import" and len(teile) > 1 and teile[1] == "servicebuch" and m == "POST":
             return self.import_servicebuch(ich, q)
         if a == "geraete":
@@ -2788,63 +2786,6 @@ class Handler(BaseHTTPRequestHandler):
             n_dat += 1
         verlauf(ich["name"], "Abgleichsdatei eingelesen", "%s: %d Änderungen, %d Dateien" % (x.get("von", ""), erg, n_dat))
         return self.antwort(200, {"uebernommen": erg, "dateien": n_dat, "fehler": fehler})
-
-    def import_sa(self, ich, q):
-        """Datenbank des Service Assistant (bma.enc, verschlüsselt) übernehmen. Body: {"passwort": …, "datei": Base64}."""
-        self.darf(ich, 3)
-        import base64
-        import sa_import as SA
-        x = self.json_body(700 * 1048576)
-        if not isinstance(x, dict):
-            raise Fehler(400, "Ungültige Daten.")
-        try:
-            blob = base64.b64decode(str(x.get("datei") or ""), validate=False)
-        except ValueError:
-            raise Fehler(400, "Die Datei ließ sich nicht lesen.")
-        try:
-            sql = SA.entschluesseln(blob, str(x.get("passwort", ""))).decode("utf-8", "replace")
-            d = db()
-            r = d.execute("SELECT d FROM daten WHERE id='katalog' AND art='einstellung' AND weg=0").fetchone()
-            eigene = (_json(r["d"], {}) if r else {}).get("typen") or {}
-            with open(os.path.join(pfad(cfg["web"]), "katalog.json"), encoding="utf-8") as f:
-                katalog = json.load(f)
-            datensaetze, dateien, bericht = SA.umwandeln(sql, katalog, eigene)
-        except SA.SaFehler as e:
-            raise Fehler(422, str(e))
-        neue_typen = bericht.pop("neueTypen", {})
-        if (q.get("probe") or [""])[0] == "1":
-            return self.antwort(200, {"bericht": bericht})
-        with schreib_sperre:
-            d.execute("BEGIN IMMEDIATE")
-            try:
-                if neue_typen:
-                    r = d.execute("SELECT d FROM daten WHERE id='katalog' AND art='einstellung'").fetchone()
-                    kat = _json(r["d"], {}) if r else {}
-                    zusammenfuehren(d, ich["name"], {"id": "katalog", "art": "einstellung", "basis": 0, "felder": {"typen": {**(kat.get("typen") or {}), **neue_typen}, "entfernt": kat.get("entfernt") or []}}, ich)
-                fest, geloescht = 0, 0
-                for rec in datensaetze:
-                    try:
-                        zusammenfuehren(d, ich["name"], {"id": rec["id"], "art": rec["art"], "basis": 0, "felder": rec["d"]}, ich)
-                    except Fehler as e:
-                        if e.extra.get("geloescht"):
-                            geloescht += 1
-                        else:
-                            fest += 1
-                if fest:
-                    bericht["hinweise"].append("%d Einträge waren schon vorhanden und abgeschlossen; sie blieben unverändert." % fest)
-                bericht["hinweise"] += import_geloescht(geloescht)
-                d.execute("COMMIT")
-            except Exception:
-                d.execute("ROLLBACK")
-                raise
-        for f in dateien:
-            if f["endung"] not in ENDUNGEN or d.execute("SELECT 1 FROM dateien WHERE id=?", (f["id"],)).fetchone():
-                continue
-            datei_schreiben(datei_pfad(f["id"]), f["inhalt"])
-            d.execute("INSERT INTO dateien(id,anlage,name,endung,kat,bezug,groesse,sha,von,zeit) VALUES(?,?,?,?,?,?,?,?,?,?)",
-                      (f["id"], f["anlage"], f["name"], f["endung"], f["kat"] if f["kat"] in KATEGORIEN else "Sonstiges", "", len(f["inhalt"]), hashlib.sha256(f["inhalt"]).hexdigest(), ich["name"], jetzt()))
-        verlauf(ich["name"], "Service-Assistant-Datenbank übernommen", json.dumps(bericht["anzahl"], ensure_ascii=False))
-        return self.antwort(200, {"bericht": bericht})
 
     def import_servicebuch(self, ich, q):
         """Export eines anderen BMA-Servicebuch-Servers einlesen (Umzug, Zusammenlegen). Vorhandenes wird feldweise zusammengeführt."""

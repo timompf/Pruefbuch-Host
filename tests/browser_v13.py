@@ -170,22 +170,6 @@ with sync_playwright() as p:
     pg2.goto(URL + "/#/auftraege"); pg2.wait_for_selector("#au-suche")
     expect(pg2.locator("text=＋ Auftrag")).to_have_count(0)      # Auftragskette Stufe 1 (19.12.2026, gewollte Änderung): ohne die Tätigkeit „Aufträge“ gibt es den Knopf nicht mehr (bisher: Meldung „nicht freigegeben“)
 
-    # --- Service-Assistant-Datenbank
-    pg.goto(URL + "/#/einstellungen/uebernahme")
-    pg.locator("#sa-datei").set_input_files(os.path.join(BSP, "sa_beispiel.enc")); pg.locator("#sa-pw").fill("falsch")
-    # ein Abgleich zeichnet die Seite neu: gewählte Datei, Passwort und Ergebnis dürfen dabei nicht verloren gehen (CI 17.12.2026)
-    pg.evaluate("async () => { const k = await import('./js/kern.js'); k.UI.neuZeichnen(); }"); pg.wait_for_timeout(300)
-    pg.click("text=Prüfen")
-    expect(pg.locator("#sainfo .fehler", has_text="Passwort ist falsch")).to_be_visible(timeout=20000)
-    pg.locator("#sa-pw").fill("Test-Passwort1!"); pg.click("text=Prüfen")
-    expect(pg.locator("#sainfo", has_text="2 Anlagen")).to_be_visible(timeout=20000)
-    pg.evaluate("async () => { const k = await import('./js/kern.js'); k.UI.neuZeichnen(); }"); pg.wait_for_timeout(300)
-    expect(pg.locator("#sainfo", has_text="2 Anlagen")).to_be_visible()
-    pg.click("#sajetzt"); expect(pg.locator("#sainfo .ok, .toast", has_text="Übernommen").first).to_be_visible(timeout=20000); time.sleep(2)   # Meldung in der Karte oder als Hinweis (die Karte wird beim Abgleich neu gezeichnet)
-    pg.goto(URL + "/#/qr/ABCDEFGHJKLMNPQR"); time.sleep(0.8)
-    expect(pg.locator(".pfad", has_text="Verwaltung Ihmeplatz")).to_be_visible()
-    pg.goto(URL + "/#/anlage/sa-a1/technik/gruppen"); expect(pg.locator("#at-matrix .mkopf", has_text="Flur EG")).to_be_visible()
-
     # --- Dokumentversionen
     open(os.path.join(TMP, "plan.pdf"), "wb").write(b"%PDF-1.4 Plan A")
     pg.goto(URL + "/#/anlage/a1/dokumente"); pg.click('#doktab [data-dt="dok"]')   # seit 13.12.2026 eigener Reiter „Dateien“
