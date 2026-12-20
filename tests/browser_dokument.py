@@ -18,8 +18,9 @@ try:
         pg.click('#dk-erzeugen [data-art="mgverz"]'); warte(pg, "location.hash.startsWith('#/dokument/')"); did = pg.evaluate("location.hash.split('/')[2].split('?')[0]")
         pg.wait_for_selector("#dk-vorschau"); warte(pg, "document.querySelector('#dk-vorschau').contentDocument && document.querySelector('#dk-vorschau').contentDocument.querySelector('.kachel')")
         fr = pg.frame_locator("#dk-vorschau")
-        L.pruefe(fr.locator(".kachel").count() == 3, "Kopf aus drei Kacheln")
-        L.pruefe(fr.locator("img.logo").count() == 1, "Firmenlogo im Kopf eingebettet")
+        # 20.12.2026: mit expect (wartet) statt count() – die Vorschau wird nach dem Laden neu gesetzt (srcdoc); count() traf unter Last das leere Zwischendokument
+        expect(fr.locator(".kachel")).to_have_count(3); L.gut("Kopf aus drei Kacheln")
+        expect(fr.locator("img.logo")).to_have_count(1); L.gut("Firmenlogo im Kopf eingebettet")
         txt = fr.locator("table.daten").inner_text()
         L.pruefe("Flur EG" in txt and re.search(r"\b2\b", txt), "Meldegruppenverzeichnis aus dem Entwurf (Bestand + neu)", txt)
         L.pruefe("Musterbau GmbH" in fr.locator("table.kopfdaten").inner_text(), "Kopfdaten Kunde/Objekt")
