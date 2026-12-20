@@ -10,7 +10,7 @@ import * as E from './entwurf.js';
 import { netzRechnungHtml, netzRechnungBinden, GFELD, SFELD, NFELD, GLF, GLSP, glZelle, geraetSichtbar, geraetLesen, katName, feldArt, bereichGeraete, bereichFormular, bereichLesen, bereichZeilen, melderWahlHtml, melderWahlLesen, ringeVon, ueBlockHtml, ueLesen, ueBrandZuordnung, ueEntfernenFragen, ueZusammenDialog } from './anlage.js';
 import { ringlisteBlock } from './bsbeditor.js';
 import { modulRef, modulAdresse } from './blockschaltbild.js';
-import { steuerAusGeraet, istUeGeraet } from './geraete.js';
+import { steuerAusGeraet, istUeGeraet, hauptzentraleSetzen, zentraleFelder } from './geraete.js';
 import { gruppenWahlHtml, gruppenWahlLesen } from './gruppenwahl.js';
 import { reihe } from './bereiche.js';
 import { zelleInhalt, raster } from './meldermatrix.js';
@@ -303,6 +303,8 @@ export function listenUebernahme(p, a) {
   // Liste vom 14.12.2026 (D4): ein Gerät Feuerwehrperipherie/ÜE setzt bei der BMA die ÜE (Prüfpunkte erscheinen). Steuergruppen aus Geräten
   // mit Haken entstehen schon beim Speichern im Entwurf (listeDialog) und kommen mit der Liste „steuer“ in die Anlage.
   if (a.typ === 'BMA' && a.ue !== true && listeEntwurf(p, 'geraeteliste', a).some(istUeGeraet)) out.ue = true;
+  // Import & Zentrale (20.12.2026): genau eine Hauptzentrale (die bestehende bleibt); sie setzt Hersteller/Modell der Anlage
+  if (out.geraeteliste) { out.geraeteliste = hauptzentraleSetzen(out.geraeteliste); Object.assign(out, zentraleFelder(a, out.geraeteliste)); }
   Object.assign(out, SMU.smUebernahme(p));   // 16.12.2026 (3.3): Zuordnungen der Steuermatrix el_sm_<id> → sm_<id>
   return out;
 }
