@@ -16,16 +16,22 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 - Hersteller: Hekatron, Securiton und Schrack laufen unter Hekatron. Bei Netzteilen gilt die Vertriebsfirma als Hersteller.
 - Importierte Daten überschreiben nichts, was der Benutzer von Hand angelegt hat. Bei Abweichungen zeigt das Programm eine Gegenüberstellung zur Auswahl (15.12.2026, Beispiel Steuergruppen).
 
+- **Importe gleichen alles ab** (20.12.2026): Bei jedem späteren Import werden alle Bereiche (Melder, Ringe, Steuergruppen, Zentralen, Baugruppen, Geräte, Netzteile, Akkus) mit dem Bestand abgeglichen; nichts wird doppelt angelegt, was schon vorhanden ist.
+- **Import an der Anlage ohne Vorgang** (20.12.2026): Ein Import an der Anlage führt nur bei größeren Änderungen zu einer Anlagenänderung; kleinere Ergänzungen gehen direkt (Abgrenzung im Entwurf `docs/superpowers/specs/2026-12-20-import-zentrale-design.md`).
+- **Mehrere Zentralen** (20.12.2026): Eine Anlage kann aus mehreren Zentralen bestehen; sie stehen in den Geräten, eine davon ist die Hauptzentrale.
+
 ## Oberfläche
 - Beim Wählen eines Reiters springt die Reiterliste nicht an den Anfang. Beim Öffnen eines Reiters oder Popups springt der Cursor nicht sofort ins Textfeld.
 - Reiterleisten: was nicht passt, steht im Dropdown „Mehr“ – überall gleich wie bei den Vorgängen.
 - Listen am Handy als Karten mit festem Raster (Ausnahmen: Kalender, einzelne Tabellen).
 - Feste Raster: erscheinen neue Schaltflächen, verschieben sich andere Schaltflächen nicht und rutschen nicht in eine andere Zeile.
+- Wiederkehrende Zeilen mit Schaltflächen stehen in einem festen Raster: gleiche Schaltflächen genau untereinander in einer Spalte, nicht hinter Text variabler Länge (20.12.2026, Beispiel Kundenimport „Zusammenführen“).
 - Wo Kunde, Objekt, Anlage oder anderes zugeordnet wird, lässt es sich direkt neu anlegen.
 - Auswahllisten sind durchsuchbar und hängen voneinander ab (z. B. Hersteller → passende Typen).
 - Keine Komma- oder Semikolon-Listen in Eingabefeldern, sondern klar getrennte Felder.
 - Schalter sehen aus wie Schaltflächen und sind aktiv in der Akzentfarbe hinterlegt.
 - Editoren (Plan, Blockschaltbild, Dokumente) öffnen im Rahmen ihrer Herkunft, mit „← Zurück“ an die Stelle, von der sie geöffnet wurden.
+- Dokument-Editor: Bausteine in voller Breite, Vorschau darunter einklappbar; Tabellenspalten nach Inhalt breit, damit Texte lesbar bleiben (20.12.2026).
 - Startseite ist „Mein Bereich“.
 - In Vorgängen und Prüfungen gibt es eine kleine Übersicht über die wichtigen Kundendaten. Sie muss nicht in jedem Reiter und auf jeder Seite zu sehen sein, ist aber leicht erreichbar (18.12.2026).
 - Einstellungen und Auswahllisten in der Form des Service Assistant (Administrator – Anlagen; Akkus; Vorgaben).
@@ -53,6 +59,7 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 - Reiter der Inbetriebnahme: Angaben · Anlage · Prüfpunkte · Melder · Schallmessung · Mängel · Checkliste · Bericht; unter „Mehr“: Pläne · Dokumentation · Notizen · Bemerkungen.
 - **Klick auf einen Block öffnet den Eintrag selbst** (19.12.2026, 22:08): Wer auf einen Block tippt – eine Zeile oder Karte, z. B. einen Auftrag –, öffnet das, was der Block zeigt, nicht dessen Bearbeiten-Dialog. Bearbeitet wird über den Knopf „Bearbeiten“. Nur Einträge ohne eigene Seite (Netzteil, Ansprechpartner, Mangel …) öffnen beim Klick weiter ihren Dialog. Umsetzung: `web/js/bedienung.js` (`zeilenSeite`), `web/js/app.js` (`zeileOeffnen`).
 - Einzelheiten und Einbau: `docs/befunde/2026-12-19-bedienbarkeit-teil-f.md`.
+- **QR-Codes der Anlagen enthalten nur die Anlagenkennung** (20.12.2026): kein Link, keine Adresse. Das Programm sucht die Anlage intern über die Kennung (Scan im Servicebuch). Ältere Schilder mit Link bleiben lesbar. Umsetzung: `web/js/anlagenkennung.js`.
 
 ## Arbeitsweise
 - Änderungen in Branches mit Pull Request; zusammengeführt wird erst, wenn der Auftraggeber es will.

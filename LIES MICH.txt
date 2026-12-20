@@ -1,4 +1,4 @@
-BMA Servicebuch – Version 1.18.0
+BMA Servicebuch – Version 1.19.0
 ================================
 
 Neu aufgebaute Zusammenführung von „BMA Prüfbuch“ (Server-Hosting V 0.0.9.7 / Version 97) und
@@ -119,6 +119,22 @@ Neu in Version 1.3 (die zuvor weggelassenen Funktionen beider Programme, Importe
 - Dokumentversionen (Revision, Gültig ab, ersetzte Versionen), Vorgaben (Firma im Protokoll, Akkutausch-Jahre …),
   Ansprechpartner mit Vor- und Nachname, Designs je Gerät, „Abgleich per Datei“ für Geräte ohne Netz,
   verschlüsselte Sicherungen.
+
+
+Neu in Version 1.19.0 (20.12.2026)
+- Reiter „Import & Zentrale“ (im Vorgang unter „Anlage“ und an der Anlage unter Anlagentechnik): Herstellerdateien
+  (Hekatron, Esser, Hertek, Notifier) einmal einlesen; Angaben, Zentrale mit Baugruppen, Netzteile, Geräte, Melder
+  und Ringteilnehmer werden je Bereich gegenübergestellt und übernommen. Kleinere Änderungen gehen an der Anlage
+  auch ohne Vorgang; spätere Importe gleichen ab, nichts wird doppelt angelegt.
+- Geräteliste: Zentralen mit Baugruppen (Steckplatz, Art.-Nr., Seriennummer, SW-Version), mehrere Zentralen je
+  Anlage, eine davon Hauptzentrale.
+- Dokument-Editor: Bausteine untereinander in voller Breite, Vorschau darunter, Tabellenspalten nach Inhalt.
+- QR-Code der Anlage enthält nur noch die Anlagenkennung, keinen Link.
+- Knopf „Karte“ auf der Objektseite und in Anlage › Übersicht.
+- Listen mit Knöpfen (Kundenimport, Anlagentypen, Steuermatrix) in festem Raster.
+- Fenster „Reihenfolge der Auslösung“ bleibt beim Anklicken offen.
+- Abgleich: Lehnt der Server ein einzelnes Feld ab, bleibt der übrige Eintrag erhalten (Wert unter Konflikte).
+- Frühere Fassung eines Protokolls (R01) ist auch bei gleichzeitigem Abschluss auf zwei Geräten eindeutig.
 
 
 Neu in Version 1.18.0 (20.12.2026)

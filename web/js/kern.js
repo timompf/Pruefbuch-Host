@@ -8,6 +8,8 @@ export const UI = { neuZeichnen: () => {} };
 export const $ = (s, w = document) => w.querySelector(s);
 export const $$ = (s, w = document) => [...w.querySelectorAll(s)];
 export const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+/** Knopf „Karte“: öffnet die Anschrift in der Karten-App (geo:; die Android-App reicht den Verweis weiter). Ohne Anschrift leer. */
+export const karteKnopf = (adr, kl = 'b klein') => adr ? `<a class="${kl}" data-karte href="geo:0,0?q=${encodeURIComponent(adr)}" title="In der Karten-App öffnen">Karte</a>` : '';
 export const pad = n => String(n).padStart(2, '0');
 export const uid = (p = '') => p + (crypto.randomUUID ? crypto.randomUUID().replace(/-/g, '').slice(0, 20) : Date.now().toString(36) + Math.random().toString(36).slice(2, 12));
 /** Restzeit der Sperrfrist (Sekunden) → „noch 9 Tage“, „noch 1 Tag und 5 Std.“, „noch 7 Std.“; unter 2 Tagen als Warnung (rot) */

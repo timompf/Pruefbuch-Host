@@ -60,3 +60,8 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with: { name: browserprotokolle, path: tests/ergebnisse/ }
+      - name: Protokolle wackeliger Tests (erster, roter Versuch)
+        # 20.12.2026: ohne dieses Protokoll ließ sich die Ursache eines erst im 2. Versuch grünen Tests nicht finden
+        if: success() && hashFiles('tests/ergebnisse/*.1.log') != ''
+        uses: actions/upload-artifact@v4
+        with: { name: wackelig, path: "tests/ergebnisse/*.1.log", retention-days: 14 }

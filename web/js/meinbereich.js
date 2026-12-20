@@ -1,7 +1,7 @@
 // BMA Servicebuch – Seite „Mein Bereich“ (#/mein, Spec C, Liste vom 14.12.2026): Startseite des angemeldeten Technikers.
 // Abschnitte: Meine nächsten Termine · Dringend · Meine Vorgänge (Suche, Filter Stand und Art) · Meine Aufträge · Meine fälligen Wartungen · Meine Kunden.
 // Die Auswahl rechnet meinliste.js (rein); „mein“ = Name gehört zu meinen Namen (Konto, Person, Aliase; personen.js).
-import { A, UI, $, esc, de, heute } from './kern.js';
+import { A, UI, $, esc, de, heute, karteKnopf } from './kern.js';
 import { S, hol, liste } from './speicher.js';
 import * as F from './fach.js';
 import * as PH from './phasen.js';
@@ -57,10 +57,7 @@ function dringendZiel(d) {
 const prioMarke = p => p === 'Hoch' ? '<span class="marke rot">Priorität Hoch</span>' : p === 'Mittel' ? '<span class="marke gelb">Priorität Mittel</span>' : '';
 const fristText = (f, ueber) => f ? `<span class="${ueber ? 'fehler' : 'mut'}">Frist ${esc(de(f))}${ueber ? ' (überfällig)' : ''}</span>` : '';
 const abschnitt = (teil, titel, inhalt, extra = '') => `<section class="karte mein-teil" data-teil="${teil}"><div class="mein-kopf"><h2>${titel}</h2>${extra}</div>${inhalt}</section>`;
-const GESEHEN = 'servicebuch-gesehen';
-const gesehen = () => { try { return HE.gesehenLesen(localStorage.getItem(GESEHEN)); } catch { return new Set(); } };
-/** Auftrag als „gesehen“ merken (auf diesem Gerät) – das Kennzeichen „neu“ verschwindet */
-export function auftragGesehen(id) { try { const g = gesehen(); if (!g.has(id)) localStorage.setItem(GESEHEN, HE.gesehenMit(g, id)); } catch { /* ohne Speicher bleibt „neu“ stehen */ } }
+const gesehen = () => { try { return HE.gesehenLesen(localStorage.getItem(HE.GESEHEN)); } catch { return new Set(); } };
 /** Abschnitt „Heute“: Karten der heutigen Termine und der laufenden Aufträge; Knopf „Wartung starten“ */
 function heuteHtml(D) {
   const AU = D.auftraege.map(x => hol(x.id)).filter(Boolean), ketten = {}, L = [];
@@ -70,7 +67,7 @@ function heuteHtml(D) {
     ${KA.length ? KA.map(k => { const href = `#/auftrag/${encodeURIComponent(k.auftrag)}${k.ziel ? '/' + esc(k.ziel) : ''}`;
       return `<article class="heute-karte" data-zeilenklick="heuteAuf" data-auftrag="${esc(k.auftrag)}" data-ziel="${esc(href)}">
         <p class="heute-objekt">${k.zeit ? `<b class="heute-zeit">${esc(k.zeit)}</b> ` : ''}<b>${esc(k.objekt || '–')}</b>${k.neu ? ' <span class="marke blau heute-neu">neu</span>' : ''}</p>
-        ${k.ort ? `<p class="heute-ort">${esc(k.ort)} <a class="b klein" data-karte href="geo:0,0?q=${encodeURIComponent(k.ort)}" title="In der Karten-App öffnen">Karte</a></p>` : ''}
+        ${k.ort ? `<p class="heute-ort">${esc(k.ort)} ${karteKnopf(k.ort)}</p>` : ''}
         <p class="heute-auftrag">${esc([k.nummer, k.titel].filter(Boolean).join(' · '))}</p>
         <p class="heute-kette" aria-label="Stand der Schritte">${k.kette.map(s => `<span data-stand="${esc(s.stand)}" title="${esc(s.name)} – ${esc(K.STAND_NAMEN[s.stand] || '')}">${esc(K.STAND_ZEICHEN[s.stand] || '○')}</span>`).join('')}${k.schritt ? ` <span class="heute-schritt">${esc(k.schritt)}</span>` : ''}</p>
         <a class="b primaer heute-knopf" href="${href}">${k.knopf}</a></article>`; }).join('') : leer('Heute steht kein Termin an und kein Auftrag läuft.')}</section>`;

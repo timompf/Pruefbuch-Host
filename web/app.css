@@ -591,9 +591,8 @@ tr.gesperrt td{color:var(--mut)}
 .bsbflaeche{overflow:auto;max-height:82vh;border:1px solid var(--linie);background:#8a8a8a;padding:8px}.bsbflaeche svg{display:block;width:100%;height:auto}.bsbblatt{background:#fff;margin:0 0 10px;box-shadow:0 1px 4px rgba(0,0,0,.4)}.bsbblatt:last-child{margin-bottom:0}
 .bsbflaeche .zentrale,.bsbflaeche .zentrale-ports,.bsbflaeche .ringname{cursor:pointer}.bsbflaeche .ringname:hover text,.bsbflaeche .zentrale-ports:hover text{fill:#e65100}.bsbzoom{align-items:center;margin:4px 0}.bsbblatt{box-sizing:border-box}.bsbflaeche .zentrale:hover rect{stroke:#ff6f00}.bsbflaeche .kante:hover path.treffer{stroke:rgba(255,111,0,.25)}
 .bsbflaeche .kante{cursor:pointer}.bsbflaeche .kante path{stroke-linecap:round}.bsbflaeche .kante:hover path.sicht{stroke-width:3.2}.bsbflaeche .geraet{cursor:pointer}.bsbflaeche .geraet:hover rect{stroke:#ff6f00}
-.dokeditor{display:grid;grid-template-columns:minmax(260px,1fr) 2fr;gap:12px}.dokblock{border:1px solid var(--linie);border-radius:6px;padding:6px;margin-bottom:6px}.dokblock textarea,.dokblock input{width:100%}
+.dokeditor{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}.dokblock{border:1px solid var(--linie);border-radius:6px;padding:6px;margin-bottom:6px}.dokblock textarea,.dokblock input{width:100%}
 .dokvorschau{min-height:70vh;width:100%}tr.markiert td{background:var(--akzent-h)}
-@media (max-width:820px){.dokeditor{grid-template-columns:minmax(0,1fr)}}
 .dokeditor>*{min-width:0}
 
 /* 1.9.0 Auftrag mit Phasen: eingebettete Seiten ohne eigenen Pfad */
@@ -1037,8 +1036,9 @@ tr.zeilenklick,[data-zeilenklick]{cursor:pointer}tr.zeilenklick:focus-visible,[d
 .k-auftrag .au-phasen-zeile li { white-space: normal; overflow-wrap: anywhere; font-size: .9em; }
 /* Lastenheft 16.12.2026 (2.7): Karte „Abnahme & Aufschaltung“ auf der IBN-Übersicht */
 /* Lastenheft 16.12.2026 (2.5 D3/D4): Verzeichnisse – Angaben oben, Protokollansicht darunter; Zeilen ziehen/sortieren */
-.dokeditor.gestapelt{grid-template-columns:minmax(0,1fr)}
-.dokeditor.gestapelt .dk-tab{table-layout:fixed;width:100%}
+.dk-tab{table-layout:fixed;width:100%}.dk-tab col.dk-griff{width:5.2em}.dk-tab col.dk-weg{width:2em}
+@media (max-width:820px){.dk-tab{min-width:40rem}}   /* Handy: Tabelle seitlich rollen statt Spalten zu quetschen */
+.dk-vorschau-rahmen>summary{cursor:pointer;padding:4px 0}.dk-vorschau-rahmen[open]>summary{margin-bottom:8px}
 .dk-tab .dk-griff{width:5.2em;white-space:nowrap}.dk-tab td input,.dk-tab th input{width:100%;min-width:0;box-sizing:border-box}
 .dk-tab .zieh{cursor:grab;touch-action:none;user-select:none;padding:0 4px;display:inline-block}
 .dk-tab tr.dk-zieht{opacity:.5}.dk-tab tr.dk-ziel td{box-shadow:inset 0 2px 0 var(--akzent,#1565c0)}
@@ -1162,6 +1162,23 @@ table.k-auftrag tbody tr[data-zeilenklick]{cursor:pointer}
 .rf-zeile .rf-nr{font-weight:700;text-align:right}.rf-zeile .rf-ab{grid-column:2 / -1;font-size:.85em;color:var(--mut)}
 .rf-liste>li[data-stand=abweichend] .rf-ab{color:#c77700}.rf-liste>li[data-stand=bestaetigt] .rf-ab{color:var(--gruen)}
 .rf-liste>li>.b{flex:none;min-height:2.75rem}
+.rf-liste>li[aria-current=true] .rf-zeile{border-color:var(--akzent);box-shadow:inset 3px 0 0 var(--akzent)}
 #ib-vorab ul{margin:4px 0 0;padding-left:1.1rem}#ib-vorab li{margin:3px 0}
 .ib-aus{cursor:help}
 #au-status{display:flex;flex-wrap:wrap;gap:6px;align-items:center}#au-status select{min-height:2.4rem;max-width:100%}
+/* Festes Raster für Listen mit Knöpfen */
+.ki-raster{display:grid;grid-template-columns:minmax(0,1fr) minmax(12rem,20rem) max-content;gap:0 12px;align-items:stretch;margin-top:6px}
+.ki-raster>*{min-width:0;padding:7px 0;border-top:1px solid var(--linie);overflow-wrap:anywhere}
+.ki-raster>.ki-kopf{border-top:0;padding:0 0 4px;font-size:.85em;color:var(--mut)}
+.ki-raster .ki-ziel select{width:100%}
+.ki-raster>.ki-ziel,.ki-raster>.ki-knopf{display:flex;align-items:center}
+ul.knopfspalte{list-style:none;padding:0;margin:4px 0}
+ul.knopfspalte li{display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:8px;align-items:center;padding:4px 0;border-bottom:1px solid var(--linie);overflow-wrap:anywhere}
+ul.knopfspalte li:last-child{border-bottom:0}
+ul.knopfspalte li>.knopfreihe{justify-content:flex-end;flex-wrap:nowrap}
+@media (max-width:700px){.ki-raster{grid-template-columns:minmax(0,1fr) max-content}.ki-raster>.ki-namen{grid-column:1/-1}.ki-raster>.ki-ziel,.ki-raster>.ki-knopf{border-top:0;padding-top:0}.ki-raster>.ki-kopf{display:none}}
+/* Import & Zentrale (20.12.2026): Bereichskarten im festen Raster, Knöpfe unten an fester Stelle */
+.iz-karten{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:10px;align-items:stretch}
+.iz-karte{display:flex;flex-direction:column;margin:0;min-width:0}.iz-karte h4{margin:0 0 4px}.iz-fuss{margin-top:auto;padding-top:8px}
+.iz-zentrale{border-top:1px solid var(--linie);padding-top:6px;margin-top:6px}.iz-zentrale .titelzeile{gap:8px;flex-wrap:wrap;align-items:center}
+.iz-datei{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:6px 0}

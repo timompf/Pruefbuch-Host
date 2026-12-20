@@ -1,8 +1,9 @@
 // BMA Servicebuch – QR-Anlagenkennung (aus dem Service Assistant v84): zufällige Kennung ohne Kundendaten, Anlagenschild als SVG zum Drucken/Gravieren,
-// Scan mit der Kamera des Geräts (Handy-Kamera öffnet die Adresse direkt; im Programm live über das Lesemodul in scan.js, sonst Eingabe der Kennung).
+// Scan mit der Kamera des Geräts (der Code enthält nur die Kennung, keinen Link; Scan im Programm live über das Lesemodul in scan.js, sonst Eingabe der Kennung).
 // Eine Kennung, die das Gerät nicht kennt, wird beim Server nachgeschlagen und die Anlage nachgeladen.
 // QR-Erzeugung: Byte-Modus, Fehlerkorrektur M, Versionen 1–4 (bis 62 Byte) – Übertragung des Python-Codes aus dem Service Assistant.
-import { codeScan, kennungAus } from './scan.js';
+import { codeScan } from './scan.js';
+import { kennungAus, qrInhalt, istKennung } from './anlagenkennung.js';
 import { A, $, esc, dialog, toast } from './kern.js';
 import { hol, liste, speichere, api, plusAnlage } from './speicher.js';
 import * as F from './fach.js';
@@ -63,13 +64,13 @@ export function qrSvg(text, unten = '', mm = 40) {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${mm}mm" height="${(mm * (g + th) / g).toFixed(2)}mm" viewBox="0 0 ${g} ${g + th}"><rect width="${g}" height="${g + th}" fill="#fff"/><path d="${pfad}" fill="#000"/>${unten ? `<text x="${g / 2}" y="${g + th - 2.2}" font-family="Arial,Helvetica,sans-serif" font-size="${Math.min(3.2, 1.75 * g / Math.max(8, unten.length))}" font-weight="700" text-anchor="middle" fill="#000">${esc(unten)}</text>` : ''}</svg>`;
 }
 const neueKennung = () => { const z = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567', r = crypto.getRandomValues(new Uint8Array(16)); return [...r].map(b => z[b % 32]).join(''); };
-export function qrInhalt(k) { const u = `${location.origin}${location.pathname.replace(/index\.html$/, '')}#/qr/${k}`; return new TextEncoder().encode(u).length <= 62 ? u : 'BMASB:' + k; }
-export function kennungVon(a, anlegen = false) { if (/^[A-Z2-7]{16}$/.test(a.qr || '')) return a.qr; if (!anlegen) return ''; const k = neueKennung(); speichere('anlage', a.id, { qr: k }); return k; }
+export { qrInhalt };
+export function kennungVon(a, anlegen = false) { if (istKennung(a.qr)) return a.qr; if (!anlegen) return ''; const k = neueKennung(); speichere('anlage', a.id, { qr: k }); return k; }
 A.qrSchild = async el => {
   const a = hol(el.dataset.id), k = kennungVon(a, true), firma = F.vorgaben().firma;
   const svg = qrSvg(qrInhalt(k), firma);
-  await dialog('Anlagenkennung (QR)', `<p class="mut">Zufällige Kennung ohne Kundendaten. Ein Scan mit der Handy-Kamera öffnet die Anlage im Servicebuch – nur für angemeldete Benutzer, die die Anlage sehen dürfen.</p>
-    <div class="qrbild">${svg}</div><p>Kennung: <code>${k}</code><br><small class="mut">${esc(qrInhalt(k))}</small></p>`, { knoepfe: `<button type="button" class="b" data-a="qrSvgLaden" data-k="${k}">Als SVG speichern (Gravurschild)</button><button type="button" class="b" data-a="qrDruck" data-k="${k}">Drucken</button><button type="button" class="b primaer" data-zu>Schließen</button>` });
+  await dialog('Anlagenkennung (QR)', `<p class="mut">Zufällige Kennung ohne Kundendaten. Der QR-Code enthält nur diese Kennung, keinen Link. Scannen im Servicebuch (Knopf „QR scannen“ in der Übersicht) öffnet die Anlage – nur für angemeldete Benutzer, die sie sehen dürfen.</p>
+    <div class="qrbild">${svg}</div><p>Kennung: <code>${k}</code></p>`, { knoepfe: `<button type="button" class="b" data-a="qrSvgLaden" data-k="${k}">Als SVG speichern (Gravurschild)</button><button type="button" class="b" data-a="qrDruck" data-k="${k}">Drucken</button><button type="button" class="b primaer" data-zu>Schließen</button>` });
 };
 A.qrSvgLaden = async el => { const { herunterladen } = await import('./kern.js'); herunterladen(`anlagenschild-${el.dataset.k.slice(0, 6)}.svg`, qrSvg(qrInhalt(el.dataset.k), F.vorgaben().firma), 'image/svg+xml'); };
 A.qrDruck = async el => { const { drucken } = await import('./protokoll.js'); drucken(`<!DOCTYPE html><html><body style="margin:10mm">${qrSvg(qrInhalt(el.dataset.k), F.vorgaben().firma, 40)}</body></html>`); };

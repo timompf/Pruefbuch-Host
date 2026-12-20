@@ -12,14 +12,16 @@ try:
     L.pruefe(s == 200, "Administrator legt das Logo ab", (s, x))
     with sync_playwright() as p:
         b, pg = browser(U, p)
+        pg.evaluate("localStorage.setItem('dk-vorschau-offen', '1')")   # 20.12.2026: Vorschau im Editor ist eingeklappt; dieser Test prüft sie
         pg.goto(U.host + "/#/anlage/a1"); pid = ibn_starten(pg)
         ibn_zu(pg, "anlage"); pg.click('[data-a="iaGruppeNeu"]'); pg.fill("dialog[open] #f-mg", "2"); pg.fill("dialog[open] #mw-bis", "3"); ok(pg)
         ibn_zu(pg, "dokumentation"); pg.wait_for_selector("#dk-erzeugen")
         pg.click('#dk-erzeugen [data-art="mgverz"]'); warte(pg, "location.hash.startsWith('#/dokument/')"); did = pg.evaluate("location.hash.split('/')[2].split('?')[0]")
         pg.wait_for_selector("#dk-vorschau"); warte(pg, "document.querySelector('#dk-vorschau').contentDocument && document.querySelector('#dk-vorschau').contentDocument.querySelector('.kachel')")
         fr = pg.frame_locator("#dk-vorschau")
-        L.pruefe(fr.locator(".kachel").count() == 3, "Kopf aus drei Kacheln")
-        L.pruefe(fr.locator("img.logo").count() == 1, "Firmenlogo im Kopf eingebettet")
+        # 20.12.2026: mit expect (wartet) statt count() – die Vorschau wird nach dem Laden neu gesetzt (srcdoc); count() traf unter Last das leere Zwischendokument
+        expect(fr.locator(".kachel")).to_have_count(3); L.gut("Kopf aus drei Kacheln")
+        expect(fr.locator("img.logo")).to_have_count(1); L.gut("Firmenlogo im Kopf eingebettet")
         txt = fr.locator("table.daten").inner_text()
         L.pruefe("Flur EG" in txt and re.search(r"\b2\b", txt), "Meldegruppenverzeichnis aus dem Entwurf (Bestand + neu)", txt)
         L.pruefe("Musterbau GmbH" in fr.locator("table.kopfdaten").inner_text(), "Kopfdaten Kunde/Objekt")
