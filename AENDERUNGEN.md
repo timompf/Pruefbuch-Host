@@ -5,6 +5,8 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+- **Dokument-Editor untereinander:** Die Bausteine eines Dokuments (Kopfdaten, Tabellen, Texte, Unterschriftsfelder) stehen in voller Breite; die Vorschau steht darunter und ist einklappbar (zu; beim Blockschaltbild offen; der zuletzt gewählte Zustand bleibt auf dem Gerät). Tabellenspalten sind nach ihrem Inhalt breit – lange Prüfpunkte sind ganz lesbar, „Ergebnis“ bleibt schmal. Am Handy rollt eine Tabelle seitlich, statt die Spalten zu quetschen. (`web/js/dokumenteditor.js`, `web/js/dokument.js`, `web/app.css`)
+
 ## Version 1.18.0 – Bedienbarkeit, Vorbelegung, Dokumente im Schritt „Dokumentation“ (20.12.2026)
 
 Grundlage: `docs/befunde/2026-12-19-bedienbarkeit-teil-f.md` und `docs/befunde/2026-12-19-vorbelegung-teil-g.md`.
