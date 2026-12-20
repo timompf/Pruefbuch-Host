@@ -52,3 +52,29 @@ export function uebernehmen(r, nurFelder = null) {
 export function grosseAenderung(ergebnisse) {
   return ['melder', 'teilnehmer', 'steuer', 'zentrale'].some(k => (ergebnisse?.[k] || []).some(r => r.status === 'neu' || r.status === 'fehlt'));
 }
+
+// ---------- Einträge der Geräteliste aus dem Import (Unterreiter „Import & Zentrale“)
+const ohneLeer = o => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== '' && v != null && v !== false));
+/** Zentralen und Baugruppen des Imports als Geräte (kat zentrale) mit Katalogtyp; zuordnen(e) → { treffer }; haupt = Nr. der Hauptzentrale
+ *  → { zentralen: [Gerät], baugruppen: [Gerät] } (ohne Id; leere Felder fehlen) */
+export function geraeteAusImport(P, zuordnen, haupt = null) {
+  // Typ vor Art.-Nr. (wie katalogStatus)
+  const zu = e => typeof zuordnen !== 'function' ? null : (e.typ && zuordnen({ marke: e.marke, typ: e.typ })?.treffer) || zuordnen(e)?.treffer || null, L = v => (Array.isArray(v) ? v : []).filter(x => x && typeof x === 'object');
+  const zentralen = L(P?.zentralen).map(z => { const t = zu({ marke: z.marke, typ: z.typ, artnr: z.artnr }), nr = s(z.nr) || '1';
+    return ohneLeer({ kat: 'zentrale', unterart: 'Zentrale', bez: t?.bez || s(z.bez) || 'Brandmelderzentrale', hersteller: s(t?.marke || z.marke), typ: s(t?.typ || z.typ), vds: s(t?.vds), artnr: s(z.artnr || t?.artnr),
+      znr: nr, sn: sn(z), sw: s(z.sw), anz: '1', haupt: haupt != null && s(haupt) === nr }); });
+  const baugruppen = L(P?.baugruppen).map(b => { const t = zu({ marke: b.marke, typ: b.typ, artnr: b.artnr });
+    return ohneLeer({ kat: 'zentrale', unterart: 'Baugruppe', bez: t?.bez || s(b.bez) || s(b.typ) || 'Baugruppe', hersteller: s(t?.marke || b.marke), typ: s(b.typ || t?.typ), artnr: s(b.artnr || t?.artnr),
+      znr: s(b.znr) || '1', steckplatz: s(b.steckplatz), sn: sn(b), sw: s(b.sw), prod: s(b.prod), anz: '1' }); });
+  return { zentralen, baugruppen };
+}
+/** Melder des Imports als [{ mg, nr }] (Zeilen je Melder bzw. je Meldegruppe mit Anzahl) – für den Abgleich mit dem Bestand */
+export function melderAusImport(P) {
+  const R = Array.isArray(P?.rows) ? P.rows.slice(1) : [], out = [], da = new Set();
+  for (const r of R) { const mg = +r?.[0]; if (!(mg >= 1)) continue;
+    const nrs = P.einz ? [+r[1]].filter(n => n >= 1) : Array.from({ length: Math.max(1, Math.min(255, +r[1] || 1)) }, (_, i) => i + 1);
+    for (const nr of nrs) { const k = mg + '/' + nr; if (!da.has(k)) { da.add(k); out.push({ mg, nr }); } } }
+  return out;
+}
+/** Zähler eines Abgleichs { gleich, abweichend, neu, fehlt } */
+export const zaehlen = E => { const z = { gleich: 0, abweichend: 0, neu: 0, fehlt: 0 }; for (const r of E || []) z[r.status] = (z[r.status] || 0) + 1; return z; };

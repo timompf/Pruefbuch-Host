@@ -49,5 +49,19 @@ t(A.grosseAenderung({ melder: [{ status: 'neu' }] }) && A.grosseAenderung({ zent
   t(JSON.stringify(P.zentralen) === JSON.stringify([{ nr: '1', marke: 'Hekatron', typ: 'Integral EvoxX MF', sn: '5' }]), 'Zentralen zusammengeführt', P.zentralen);
   t(JSON.stringify(P.baugruppen.map(b => [b.typ, b.sn])) === JSON.stringify([['B8-PSU', '7'], ['B8-BAF', '']]), 'Baugruppen einmal (Steckplatz erkennt)', P.baugruppen);
   t(P.geraete.length === 1, 'Geräte einmal', P.geraete); }
+// ---------- Task 9: Geräte aus dem Import, Melderliste, Zähler
+{ const zu = e => ({ treffer: /psu/i.test(e.typ || '') ? { marke: 'Hekatron', typ: 'B9-PSU', bez: 'Netzgerät', artnr: '20-1' } : /scu|mf/i.test(e.typ || '') ? { marke: 'Hekatron', typ: 'B8-SCU-2', bez: 'Integral EvoxX M', vds: 'G 1' } : null });
+  const P = { zentralen: [{ nr: '1', marke: 'Hekatron', typ: 'Integral EvoxX MF', sn: '0' }, { nr: '2', marke: 'Hekatron', typ: 'Unbekannt', sw: '5.1' }], baugruppen: [{ znr: '2', marke: 'Hekatron', typ: 'B9-PSU', steckplatz: '0', sn: '77', prod: '2019-05-01' }, { znr: '1', typ: 'X9' }] };
+  const G = A.geraeteAusImport(P, zu, '2');
+  t(G.zentralen[0].typ === 'B8-SCU-2' && G.zentralen[0].vds === 'G 1' && !('sn' in G.zentralen[0]) && !('haupt' in G.zentralen[0]) && G.zentralen[0].znr === '1', 'Zentrale mit Katalogtyp, SN 0 entfällt', G.zentralen[0]);
+  t(G.zentralen[1].typ === 'Unbekannt' && G.zentralen[1].haupt === true && G.zentralen[1].sw === '5.1' && G.zentralen[1].bez === 'Brandmelderzentrale', 'Zentrale ohne Katalog; Hauptzentrale gesetzt', G.zentralen[1]);
+  t(G.baugruppen[0].unterart === 'Baugruppe' && G.baugruppen[0].artnr === '20-1' && G.baugruppen[0].prod === '2019-05-01' && G.baugruppen[0].steckplatz === '0' && G.baugruppen[1].bez === 'X9' && G.baugruppen[1].znr === '1', 'Baugruppen mit Art.-Nr. aus dem Katalog', G.baugruppen);
+  t(A.geraeteAusImport(null, zu).zentralen.length === 0, 'ohne Import leer');
+  const M = A.melderAusImport({ rows: [['MG'], [1, 3, 'O'], [2, 1, 'O'], ['x', 1]], einz: false });
+  t(M.length === 4 && M[2].mg === 1 && M[2].nr === 3, 'Melder aus Gruppenzeilen (Anzahl)', M);
+  t(A.melderAusImport({ rows: [['MG'], [1, 5], [1, 5], [1, 7]], einz: true }).length === 2, 'Melder je Zeile, doppelte einmal');
+  const E = A.abgleichen('melder', [{ mg: 1, nr: 1 }, { mg: 9, nr: 1 }], M);
+  const z = A.zaehlen(E);
+  t(z.gleich === 1 && z.neu === 3 && z.fehlt === 1 && z.abweichend === 0, 'Zähler', z); }
 console.log(`importabgleich: ${ok} ok, ${nok} Fehler`);
 if (nok) process.exit(1);

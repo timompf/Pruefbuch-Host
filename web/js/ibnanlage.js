@@ -17,6 +17,7 @@ import { zelleInhalt, raster } from './meldermatrix.js';
 import * as MP from './melderpruefung.js';
 import * as SG from './steuergruppen.js';
 import * as SK from './sgkarte.js';
+import { importZentraleAnsicht } from './importzentrale.js';
 
 let PID = '';
 const MOD = { reiter: '' };
@@ -51,13 +52,14 @@ export function ibnAnlageAnsicht(el, pid) {
   PID = pid; const p = hol(pid), a = hol(p.anlage), t = F.typInfo(a.typ), w = entwurfVon(p, a), M = E.melderDesEntwurfs(w);
   const z = { bestand: 0, neu: 0, umbau: 0, getauscht: 0, entfaellt: 0 }; for (const m of M) z[m.status]++;
   const G = Object.values(w.gruppen).sort((x, y) => x.mg - y.mg);
-  const LI = entwurfListen(a), R = [...(t.melder ? [['mg', 'Meldegruppen und Melder'], ['ringe', 'Ringe']] : []), ...LI.map(x => [x[0], x[1]]), ...(t.steuer ? [['steuermatrix', 'Steuermatrix']] : [])];   // 16.12.2026 (3.3): Steuermatrix im Vorgang bearbeiten
-  const akt = R.some(x => x[0] === MOD.reiter) ? MOD.reiter : R[0][0];
+  const LI = entwurfListen(a), R = [['import', 'Import & Zentrale'], ...(t.melder ? [['mg', 'Meldegruppen und Melder'], ['ringe', 'Ringe']] : []), ...LI.map(x => [x[0], x[1]]), ...(t.steuer ? [['steuermatrix', 'Steuermatrix']] : [])];   // Import & Zentrale (20.12.2026) vorn   // 16.12.2026 (3.3): Steuermatrix im Vorgang bearbeiten
+  const akt = R.some(x => x[0] === MOD.reiter) ? MOD.reiter : !M.length && t.melder ? 'import' : R[1]?.[0] || R[0][0];   // ohne Melder im Entwurf beginnt man mit dem Import
   el.innerHTML = `<h2>Anlage <small class="mut">Entwurf der Inbetriebnahme</small></h2>
     <p class="mut">Alles, was du hier anlegst, liegt im Entwurf dieser Inbetriebnahme und geht erst beim <b>Abschluss</b> in die Anlage über. Der Bestand bleibt bis zum Abschluss unverändert und zählt weiter in der Wartung; mit „Ändern“ legst du eine Änderung eines Bestandseintrags für den Abschluss an.</p>
     <nav class="unterreiter" id="ia-reiter">${R.map(([k, n]) => `<a href="javascript:void 0" data-a="iaReiter" data-r="${esc(k)}" class="${k === akt ? 'aktiv' : ''}">${esc(n)}</a>`).join('')}</nav><div id="ia-inhalt"></div>`;
   const c = $('#ia-inhalt', el);
-  if (akt === 'mg') { c.innerHTML = `<div class="titelzeile"><h3>Meldegruppen und Melder</h3><div class="knopfreihe"><button class="b primaer" data-a="iaGruppeNeu">＋ Neu im Entwurf</button><button class="b" data-a="iaImport">Melder importieren</button><button class="b" data-a="iaHolen">In Inbetriebnahme holen …</button></div></div>
+  if (akt === 'import') importZentraleAnsicht(c, { art: 'pruefung', id: pid });
+  else if (akt === 'mg') { c.innerHTML = `<div class="titelzeile"><h3>Meldegruppen und Melder</h3><div class="knopfreihe"><button class="b primaer" data-a="iaGruppeNeu">＋ Neu im Entwurf</button><button class="b" data-a="iaImport">Melder importieren</button><button class="b" data-a="iaHolen">In Inbetriebnahme holen …</button></div></div>
     <div class="kennzahlen" id="ia-zahlen"><span><b>${z.bestand}</b> Bestand</span><span><b>${z.neu}</b> neu</span><span><b>${z.umbau}</b> in Umbau</span><span><b>${z.getauscht}</b> getauscht</span><span class="${z.entfaellt ? 'rot' : ''}"><b>${z.entfaellt}</b> entfällt</span></div>
     <p class="mut klein" id="ia-hinweis">Klick auf einen Bestandsmelder schaltet weiter: in Inbetriebnahme holen (in Umbau) → getauscht → zurück in den Bestand. Rechtsklick (am Handy: lange drücken) öffnet das Menü – auch an der Gruppe („⋯“).</p>
     <p class="legende"><span class="mz ent-bestand">1</span> Bestand (gesperrt) <span class="mz ent-neu">1</span> neu <span class="mz ent-umbau">1</span> in Umbau <span class="mz ent-getauscht">1</span> getauscht <span class="mz ent-entfaellt">1</span> entfällt</p>
@@ -86,6 +88,8 @@ const geraeteImEntwurf = (p, a) => bereichGeraete(a, Object.fromEntries(entwurfL
 /** Unterreiter von außen wählen (z. B. „Ringliste / Import …“ im Blockschaltbild Ringe) */
 export const reiterSetzen = r => { MOD.reiter = r; };
 A.iaReiter = el => { MOD.reiter = el.dataset.r; UI.neuZeichnen(); };
+/** Unterreiter beim nächsten Öffnen (z. B. „import“ nach „Anlagenänderung starten“ aus dem Import an der Anlage) */
+export const iaReiterSetzen = r => { MOD.reiter = r; };
 /** Stand im Entwurf setzen: 'umbau' (in Inbetriebnahme holen), 'getauscht', 'bestand' (zurück) – für Melder (keys) einer oder mehrerer Gruppen */
 export function entwurfSetzen(pid, keys, st) {
   const w = entwurfVon(hol(pid)), n = st === 'umbau' ? E.holeInUmbau(w, keys) : st === 'getauscht' ? E.markiereGetauscht(w, keys, jetztIso()) : E.zurueckInBestand(w, keys);
@@ -173,7 +177,7 @@ async function bereichDialog(id, eltern = '') {
   }
   if (ok) UI.neuZeichnen();
 }
-async function listeDialog(liste, id, el = null, vor = {}) {   // vor: Vorbelegung eines neuen Eintrags (z. B. modul beim Netzteil aus der Ringliste)
+export async function listeDialog(liste, id, el = null, vor = {}) {   // vor: Vorbelegung eines neuen Eintrags (z. B. modul beim Netzteil aus der Ringliste)
   let gespeichert = null;
   if (liste === 'bereiche') return bereichDialog(id, el?.dataset?.eltern || '');
   const p = hol(PID), a = hol(p.anlage), def = entwurfListen(a).find(x => x[0] === liste), feld = `el_${liste}_${id || ''}`;
@@ -263,7 +267,7 @@ function ibnUebernehmen(p) {
   toast([nNeu ? `${mehrzahl(nNeu, 'Steuergruppe', 'Steuergruppen')} im Entwurf angelegt` : '', nZu ? `${mehrzahl(nZu, 'Gruppe', 'Gruppen')} einer vorhandenen Steuergruppe zugeordnet` : ''].filter(Boolean).join(' · ') || 'Vorschlag übernommen.'); UI.neuZeichnen();
 }
 /** Akku-Hersteller und Kapazität zu einem Akkutyp aus der Akkuliste */
-function akkuVon(typ) {
+export function akkuVon(typ) {
   const t = String(typ || '').trim(); if (!t) return {};
   for (const h of F.akkuListe()) { const x = h.t.find(y => y.t.toLowerCase() === t.toLowerCase()); if (x) return { akku: h.n, akkutyp: x.t, ...(x.kap ? { ah: String(x.kap).replace('.', ',') } : {}) }; }
   return { akkutyp: t };
