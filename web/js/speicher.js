@@ -340,7 +340,7 @@ export async function abgleich(voll = false) {
 }
 /** Auf einem Gerät: Kopplung, Netz und offene Daten des lokalen Dienstes für den Abgleich-Punkt merken (Fehler: letzter Stand bleibt) */
 async function geraetStand() { if (!S.geraet) return; const g = await geraetStatus(); if (g) S.geraetSt = g; }
-/** Abgleich ohne Netz (Ersatz für die Bluetooth-Brücke des Service Assistant): alle noch nicht abgeglichenen Änderungen und wartenden Dateien als Datei */
+/** Abgleich ohne Netz: alle noch nicht abgeglichenen Änderungen und wartenden Dateien als Datei */
 export async function abgleichsdatei() {
   const aenderungen = ausstehend();
   abschluesseMerken(aenderungen);

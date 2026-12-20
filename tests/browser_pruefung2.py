@@ -1,9 +1,9 @@
 """Browsertest 3 (Plausibilität und Konsistenz): Hinweise mit Bestätigung, ÜE-Block, keine doppelten Mängel in der Folgeprüfung,
-Akkutausch- und Meldertausch-Mangel, EMA mit Melderangaben und Übertragungsgerät, Prüfmarken aus dem Prüfbuch, Gerät leeren.
+Akkutausch- und Meldertausch-Mangel, EMA mit Melderangaben und Übertragungsgerät, übernommene Prüfmarken, Gerät leeren.
 Aufruf: python tests/browser_pruefung2.py http://localhost:8093   (Server mit leerem Datenordner)"""
 import sys, re, time, os
 from playwright.sync_api import sync_playwright, expect
-from vorgang_hilfe import unterschrift_spaeter   # 16.12.2026 (2.8)
+from vorgang_hilfe import unterschrift_spaeter, beispielbestand   # 16.12.2026 (2.8)
 
 URL = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8093"
 BSP = os.path.join(os.path.dirname(os.path.abspath(__file__)), "beispieldaten")
@@ -26,10 +26,7 @@ with sync_playwright() as p:
     pg.fill("#f-name", "Paula Prüfer"); pg.fill("#f-login", "paula"); pg.fill("#f-passwort", "geheim123"); pg.click("text=Einrichten")
     expect(pg.locator("h1", has_text="Mein Bereich")).to_be_visible()
     # Übernahme mit Prüfmarken
-    pg.goto(URL + "/#/einstellungen/uebernahme")
-    with pg.expect_file_chooser() as fc: pg.click("text=Sicherung wählen …")
-    fc.value.set_files(os.path.join(BSP, "pruefbuch_sicherung.json"))
-    pg.click("#ubjetzt"); expect(pg.locator("#ubinfo", has_text="Übernommen")).to_be_visible(); time.sleep(2)
+    beispielbestand(pg, os.path.join(BSP, "beispielbestand.json")); pg.reload(); pg.wait_for_selector("#haupt")
 
     # Anlage a1: Hinweise der Plausibilität (Vertrag Basis mit 2 Terminen bei BMA) und Bestätigung
     pg.goto(URL + "/#/anlage/a1")
@@ -50,7 +47,7 @@ with sync_playwright() as p:
     d.locator("#f-din").select_option("72"); d.locator("#f-ir").fill("100"); d.locator("#f-ia").fill("400"); d.locator("#f-einbau").fill("2020-01-15"); ok(pg)
     expect(pg.locator("td", has_text="Akkutausch fällig").first).to_be_visible()
 
-    # Prüfung 1: Q4, Melderprüfung zeigt Prüfmarken Q1 aus dem Prüfbuch
+    # Prüfung 1: Q4, Melderprüfung zeigt übernommene Prüfmarken Q1
     pg.goto(URL + "/#/anlage/a1"); pg.click("text=Wartung / Inspektion starten"); ok(pg)
     pg.click(".seitenmenue >> text=Melderprüfung")
     expect(pg.locator('[data-k="1/1"]')).to_have_class(re.compile("frueher"))
@@ -63,7 +60,7 @@ with sync_playwright() as p:
     pg.locator('[data-c="prUeZust"]').check(); time.sleep(0.4)
     expect(pg.locator("#kopfplaus", has_text="Zustimmung des Betreibers")).to_have_count(0)
     pg.locator('[data-c="prUeOhne"]').check(); time.sleep(0.3)
-    # Prüfpunkt FBF erneut Defekt (Mangel m2 aus dem Prüfbuch ist noch offen → kein zweiter)
+    # Prüfpunkt FBF erneut Defekt (übernommener Mangel m2 ist noch offen → kein zweiter)
     pg.click(".seitenmenue >> text=Prüfpunkte")
     fbf = pg.locator(".punkt", has=pg.locator(".pname", has_text=re.compile(r"^FBF")))
     fbf.locator("select").select_option("Defekt")

@@ -4,7 +4,7 @@ Primärleitungen und Melderalter schnell, Matrixfilter, Akku-Referenzwerte, Aufb
 Aufruf: python tests/browser_neu12.py http://localhost:8094   (Server mit leerem Datenordner)"""
 import sys, time, os, json, urllib.request
 from playwright.sync_api import sync_playwright, expect
-from vorgang_hilfe import unterschrift_spaeter   # 16.12.2026 (2.8)
+from vorgang_hilfe import unterschrift_spaeter, beispielbestand   # 16.12.2026 (2.8)
 
 URL = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8094"
 BSP = os.path.join(os.path.dirname(os.path.abspath(__file__)), "beispieldaten")
@@ -39,10 +39,7 @@ with sync_playwright() as p:
     pg.goto(URL)
     pg.fill("#f-name", "Anna Admin"); pg.fill("#f-login", "anna"); pg.fill("#f-passwort", "geheim123"); pg.click("text=Einrichten")
     expect(pg.locator("h1", has_text="Mein Bereich")).to_be_visible()
-    pg.goto(URL + "/#/einstellungen/uebernahme")
-    with pg.expect_file_chooser() as fc: pg.click("text=Sicherung wählen …")
-    fc.value.set_files(os.path.join(BSP, "pruefbuch_sicherung.json"))
-    pg.click("#ubjetzt"); expect(pg.locator("#ubinfo", has_text="Übernommen")).to_be_visible(); time.sleep(1)
+    beispielbestand(pg, os.path.join(BSP, "beispielbestand.json")); pg.reload(); pg.wait_for_selector("#haupt")
 
     # Zusatzdaten über die Schnittstelle: Steuergruppe mit 3 Einheiten, Netzteil mit Referenzwerten
     s, x = api("anmelden", {"login": "anna", "passwort": "geheim123", "geraet": "Testskript"}); T = x["token"]

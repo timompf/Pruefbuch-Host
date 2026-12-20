@@ -2,15 +2,13 @@
 # -*- coding: utf-8 -*-
 """BMA Servicebuch – Server (nur Python-Standardbibliothek, Python 3.8 oder neuer)
 
-Zusammenführung von „BMA Prüfbuch“ (V97) und „Service Assistant“ (v86), neu aufgebaut.
-
 Aufgaben:
   * liefert die Oberfläche aus dem Ordner „web“ aus (offlinefähige Web-App)
   * hält die gemeinsamen Daten in SQLite (daten/servicebuch.db), Abgleich je Datensatz und Feld
   * Benutzer mit eigenem Passwort und Rollen, am Server durchgesetzt
   * Dokumentablage und Fotos als Dateien (daten/dateien), Papierkorb
   * liest Ereignisspeicher und Melderlisten, die der Browser nicht selbst lesen kann (lib/importe.py)
-  * übernimmt Datensicherungen des BMA Prüfbuchs (lib/pruefbuch_import.py)
+  * liest Exporte anderer Servicebuch-Server ein (Umzug, Zusammenlegen)
   * sichert die Datenbank jede Nacht
 
 Start:  python server.py               (Einstellungen in einstellungen.json)
@@ -182,7 +180,7 @@ def db_start():
     if "pw_stand" not in spalten_b:      # seit 1.5.2: zählt Passwortwechsel (Geräte erkennen daran ein geändertes Passwort, ohne einen Prüfwert zu kennen)
         d.execute("ALTER TABLE benutzer ADD COLUMN pw_stand INTEGER NOT NULL DEFAULT 0")
     if "meta" not in [r[1] for r in d.execute("PRAGMA table_info(dateien)")]:
-        d.execute("ALTER TABLE dateien ADD COLUMN meta TEXT")   # Dokumentangaben: Titel, Revision, Datum, gültig, ersetzt (Service Assistant v84)
+        d.execute("ALTER TABLE dateien ADD COLUMN meta TEXT")   # Dokumentangaben: Titel, Revision, Datum, gültig, ersetzt
     if "loeschen" not in [r[1] for r in d.execute("PRAGMA table_info(sitzungen)")]:
         d.execute("ALTER TABLE sitzungen ADD COLUMN loeschen INTEGER NOT NULL DEFAULT 0")   # 1 = Gerät soll beim nächsten Kontakt seine Daten löschen
     if cfg.get("geraet"):
@@ -262,7 +260,7 @@ def benutzer_info(r):
             "antrag": _json(r["antrag"] if "antrag" in k else None, {}) or None}
 
 
-# ---------------------------------------------------------------- Rechte (Service Assistant ab v65): Einschränkungen je Benutzer, Tätigkeiten
+# ---------------------------------------------------------------- Rechte: Einschränkungen je Benutzer, Tätigkeiten
 # seit 1.4: Einsätze einzeln (vorher eine Tätigkeit „einsaetze“), dazu Revision und Mail-Versand; je Hersteller und Fabrikat abweichend möglich
 TAETIGKEITEN = {"wartung": "Wartung", "inspektion": "Inspektion", "inbetriebnahme": "Inbetriebnahme",
                 "instandsetzung": "Instandsetzung und Störungseinsatz", "abnahme": "Begleitung Sachverständigenabnahme",
@@ -929,7 +927,7 @@ def sig_kennung(s):
 
 
 def revision_regeln(d, art, alt, felder, ich, weg):
-    """Revisionen der Prüf- und Einsatzprotokolle (Service Assistant v89): ein abgeschlossenes Protokoll wieder öffnen, ändern, neu
+    """Revisionen der Prüf- und Einsatzprotokolle: ein abgeschlossenes Protokoll wieder öffnen, ändern, neu
     unterschreiben, abschließen. Gibt (felder, vom_server_gesetzt) zurück oder löst Fehler aus. Die Sicherung der gültigen Fassung (rev.basis)
     und die Nummern setzt nur der Server."""
     fertig, offen = "abgeschlossen", ("laufend" if art == "pruefung" else "offen")
@@ -1468,12 +1466,12 @@ def sicherung_machen():
         finally:
             z.close()
             q.close()
-        if cfg.get("sicherung_passwort"):   # verschlüsselte Sicherung (AES-256-GCM, wie die Datenbank des Service Assistant)
-            import sa_import as SA
+        if cfg.get("sicherung_passwort"):   # verschlüsselte Sicherung (AES-256-GCM)
+            import sicherung_krypto as SK
             with open(ziel, "rb") as f:
                 roh = f.read()
             with open(ziel + ".enc", "wb") as f:
-                f.write(SA.sicherung_verschluesseln(roh, str(cfg["sicherung_passwort"])))
+                f.write(SK.sicherung_verschluesseln(roh, str(cfg["sicherung_passwort"])))
             os.remove(ziel)
             name += ".enc"
         alle = sorted(f for f in os.listdir(ziel_dir) if f.startswith("servicebuch-") and (f.endswith(".db") or f.endswith(".db.enc")))
@@ -1951,8 +1949,6 @@ class Handler(BaseHTTPRequestHandler):
             verlauf(ich["name"], "Export")
             return self.antwort(200, {"app": "BMA Servicebuch", "version": VERSION, "erstellt": jetzt(), "daten": daten},
                                 extra={"Content-Disposition": "attachment; filename=\"servicebuch-export.json\""})
-        if a == "import" and len(teile) > 1 and teile[1] == "pruefbuch" and m == "POST":
-            return self.import_pruefbuch(ich, q)
         if a == "import" and len(teile) > 1 and teile[1] == "servicebuch" and m == "POST":
             return self.import_servicebuch(ich, q)
         if a == "geraete":
@@ -2268,7 +2264,7 @@ class Handler(BaseHTTPRequestHandler):
         raise Fehler(405, "Nicht erlaubt.")
 
     def registrieren(self):
-        """Selbst registrieren (wie im Service Assistant): legt ein inaktives Konto an, das ein Administrator freigibt."""
+        """Selbst registrieren: legt ein inaktives Konto an, das ein Administrator freigibt."""
         d = db()
         if not vorgaben_server(d).get("registrierung"):
             raise Fehler(403, "Die Registrierung ist ausgeschaltet. Bitte den Administrator um einen Zugang bitten.")
@@ -2503,7 +2499,7 @@ class Handler(BaseHTTPRequestHandler):
                                   "ports": {"http": cfg["port"], "https": HTTPS["port"] if HTTPS else None, "schema": schema},
                                   "https": dict(HTTPS) if HTTPS else None, "registrierung": bool(vorgaben_server(db()).get("registrierung"))})
 
-    # --- Mail-Versand (Service Assistant v87): eigener Ausgangsserver je Benutzer, Anhänge als PDF, Postausgang, Versandnachweis
+    # --- Mail-Versand: eigener Ausgangsserver je Benutzer, Anhänge als PDF, Postausgang, Versandnachweis
     def mail_cfg(self, ich, pflicht=True):
         import post
         r = db().execute("SELECT d,pw FROM kontomail WHERE benutzer=?", (ich["id"],)).fetchone()
@@ -2673,45 +2669,6 @@ class Handler(BaseHTTPRequestHandler):
         if r is None:
             raise Fehler(422, "Das Format wurde nicht erkannt.")
         return self.antwort(200, r)
-
-    def import_pruefbuch(self, ich, q):
-        self.darf(ich, 3)
-        import pruefbuch_import as P
-        x = self.json_body(512 * 1048576)
-        try:
-            datensaetze, dateien, bericht = P.umwandeln(x)
-        except P.ImportFehler as e:
-            raise Fehler(422, str(e))
-        if (q.get("probe") or [""])[0] == "1":
-            return self.antwort(200, {"bericht": bericht})
-        d = db()
-        with schreib_sperre:
-            d.execute("BEGIN IMMEDIATE")
-            try:
-                uebersprungen, geloescht = 0, 0
-                for rec in datensaetze:
-                    try:
-                        zusammenfuehren(d, ich["name"], {"id": rec["id"], "art": rec["art"], "basis": 0, "felder": rec["d"]}, ich)
-                    except Fehler as e:
-                        if e.extra.get("geloescht"):
-                            geloescht += 1
-                        else:
-                            uebersprungen += 1      # z. B. schon übernommenes, abgeschlossenes Protokoll
-                if uebersprungen:
-                    bericht["hinweise"].append("%d Einträge waren schon vorhanden und abgeschlossen; sie blieben unverändert." % uebersprungen)
-                bericht["hinweise"] += import_geloescht(geloescht)
-                d.execute("COMMIT")
-            except Exception:
-                d.execute("ROLLBACK")
-                raise
-        for f in dateien:
-            datei_schreiben(datei_pfad(f["id"]), f["inhalt"])
-            d.execute("INSERT OR REPLACE INTO dateien(id,anlage,name,endung,kat,bezug,groesse,sha,von,zeit) VALUES(?,?,?,?,?,?,?,?,?,?)",
-                      (f["id"], f["anlage"], f["name"], f["endung"], f["kat"], f["bezug"], len(f["inhalt"]),
-                       hashlib.sha256(f["inhalt"]).hexdigest(), ich["name"], jetzt()))
-        verlauf(ich["name"], "Prüfbuch-Sicherung übernommen", json.dumps(bericht["anzahl"], ensure_ascii=False))
-        return self.antwort(200, {"bericht": bericht})
-
 
     def geraete(self, m, k, ich):
         """Angemeldete Geräte: eigene sehen alle; Administratoren sehen alle Geräte, melden ab oder lassen sie löschen."""
@@ -2953,13 +2910,13 @@ def main():
     vorbereiten(einstellungen_laden())
     if "--entschluesseln" in sys.argv:   # verschlüsselte Sicherung lesbar machen: python server.py --entschluesseln datei.db.enc
         import getpass
-        import sa_import as SA
+        import sicherung_krypto as SK
         quelle = sys.argv[sys.argv.index("--entschluesseln") + 1]
         with open(quelle, "rb") as f:
             blob = f.read()
         try:
-            roh = SA.sicherung_entschluesseln(blob, getpass.getpass("Passwort der Sicherung: "))
-        except SA.SaFehler as e:
+            roh = SK.sicherung_entschluesseln(blob, getpass.getpass("Passwort der Sicherung: "))
+        except SK.KryptoFehler as e:
             print(e)
             return
         ziel = quelle[:-4] if quelle.endswith(".enc") else quelle + ".db"

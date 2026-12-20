@@ -24,10 +24,10 @@ const TABS = [
   ['firma', 'Firma & Dokumente', 3, 'Firma'],
   ['anlagentypen', 'Anlagentypen', 3, 'Prüfung & Wartung'], ['pruefung', 'Fristen & Prüfergebnisse', 3, 'Prüfung & Wartung'], ['checklisten', 'Checklisten & TAB', 3, 'Prüfung & Wartung'],
   ['hersteller', 'Hersteller & Typen', 3, 'Listen & Kataloge'], ['listen', 'Auswahllisten', 3, 'Listen & Kataloge'], ['symbole', 'Plansymbole', 3, 'Listen & Kataloge'],
-  ['uebernahme', 'Datenübernahme', 3, 'Daten & Server'], ['importvorlagen', 'Import-Begriffe', 3, 'Daten & Server'], ['konflikte', 'Gleichzeitige Änderungen', 2, 'Daten & Server'], ['server', 'Server & Sicherung', 3, 'Daten & Server'],
+  ['importvorlagen', 'Import-Begriffe', 3, 'Daten & Server'], ['konflikte', 'Gleichzeitige Änderungen', 2, 'Daten & Server'], ['server', 'Server & Sicherung', 3, 'Daten & Server'],
   ['info', 'Über das Programm', 0, 'Programm']];
 /** frühere Adressen → heutiger Reiter (Lesezeichen, Verweise in älteren Hinweisen) */
-const ALT = { vorgaben: 'pruefung', dokumente: 'firma' };
+const ALT = { vorgaben: 'pruefung', dokumente: 'firma', uebernahme: 'importvorlagen' };
 /** Reiter, die auf einem gekoppelten Gerät (App, geraet.py) nichts zu tun haben: sie verwalten den Server */
 const NUR_SERVER = ['geraete', 'konflikte'];
 /** Sichtbare Reiter für die Rolle des Benutzers (rein, für Tests exportiert) */
@@ -42,7 +42,7 @@ export function einstellungenAnsicht(el, tab) {
   el.innerHTML = `<h1>Einstellungen</h1><div class="seitenlayout"><nav class="seitenmenue" aria-label="Bereiche der Einstellungen">${menueHtml(T, akt)}</nav><section class="inhalt" id="einh"></section></div>`;
   ({ '': konto, geraet, mail: mailEinstellungen, abgleich, darstellung, benutzer, techniker: technikerAnsicht, geraete: geraeteVerwaltung, firma: firmaAnsicht,
     anlagentypen: anlagentypenAnsicht, pruefung: fristenAnsicht, checklisten: checklistenAnsicht, hersteller: c => listen(c, 'hersteller'), listen: c => listen(c, 'listen'), symbole: c => listen(c, 'symbole'),
-    uebernahme, importvorlagen: importvorlagenAnsicht, konflikte: konflikteAnsicht, server, info }[akt])($('#einh'));
+    importvorlagen: c => { importvorlagenAnsicht(c); klaerungHinweis(c); }, konflikte: konflikteAnsicht, server, info }[akt])($('#einh'));
 }
 
 // ---------- Checklisten (1.9.0, Spec B10): Vorgabelisten für Unterweisung und Übergabe je Anlagenart (Administrator)
@@ -388,7 +388,7 @@ A.rgAb = async el => { if (!await frage('Registrierung ablehnen', 'Den Antrag l�
 A.bnNeu = () => bnDialog(null);
 A.bnBearb = el => bnDialog(JSON.parse(el.dataset.w));
 
-// ---------- Auswahllisten in der Form des Service Assistant (Administrator › Anlagen, Akkus): links die Hersteller bzw. Listen, rechts die
+// ---------- Auswahllisten (Anlagen, Akkus): links die Hersteller bzw. Listen, rechts die
 // Typen bzw. Einträge, darunter Neu / Umbenennen / Entfernen; geändert wird eine Arbeitskopie, übernommen mit „Liste speichern“.
 const LISTEN_NAMEN = { art: 'Wartungsarten', punkt: 'Prüfergebnisse (Prüfpunkte, Steuergruppen, Geräte)', zustand: 'Anlagenzustände', frist: 'Austauschfristen Melder (Jahre)',
   din: 'Überbrückungszeiten BMA (h)', emaDin: 'Überbrückungszeiten EMA (h)', faktor: 'Bemessungsfaktor (erster Eintrag = Vorbelegung)',
@@ -620,28 +620,11 @@ A.kfUebernehmen = async el => {
   speichere(z.art, z.datensatz, { [z.feld]: wert }); await api('konflikte/' + z.id, { methode: 'POST' }); toast('Übernommen.'); UI.neuZeichnen();
 };
 
-function uebernahme(c) {
-  const nKl = liste('klaerung', k => k.status !== 'erledigt').length;   // Klärungsliste des Kundenlisten-Imports (Spec 4.5): auch hier verlinkt
-  c.innerHTML = `<h2>Datenübernahme</h2><p class="mut">Bestände einmalig aus dem BMA Prüfbuch übernehmen. Vorhandene Daten bleiben erhalten; vorher zeigt das Programm eine Probe.</p>${anleitungLink('bedienung-datenuebernahme')}
-    <div class="karte"><h3>Aus dem BMA Prüfbuch</h3><p class="mut">Sicherung (.json) aus „Datensicherung“ des Prüfbuchs. Benutzer müssen neu angelegt werden.</p>
-    <p><button class="b primaer" data-a="ubDatei">Sicherung wählen …</button></p><div id="ubinfo"></div></div>
-    ${F.volleSicht() ? `<p class="hinweis" id="ub-klaerung">Kundenlisten-Import: Unklare Kunden und Anlagen stehen in der <a href="#/vorgaenge/klaerung">Klärungsliste (${nKl} offen)</a>; dort lassen sich auch mögliche Doppel im Bestand suchen.</p>` : `<p class="hinweis" id="ub-klaerung">${F.NUR_VOLLE_SICHT}</p>`}`;
+/** Hinweis auf die Klärungsliste des Kundenlisten-Imports (Spec 4.5), unter Import-Begriffe (bis 20.12.2026 unter „Datenübernahme“) */
+function klaerungHinweis(c) {
+  const nKl = liste('klaerung', k => k.status !== 'erledigt').length;
+  c.insertAdjacentHTML('beforeend', `${F.volleSicht() ? `<p class="hinweis" id="ub-klaerung">Kundenlisten-Import: Unklare Kunden und Anlagen stehen in der <a href="#/vorgaenge/klaerung">Klärungsliste (${nKl} offen)</a>; dort lassen sich auch mögliche Doppel im Bestand suchen.</p>` : `<p class="hinweis" id="ub-klaerung">${F.NUR_VOLLE_SICHT}</p>`}`);
 }
-A.ubDatei = async () => {
-  const f = await dateiWahl('.json,application/json'); if (!f) return;
-  const info = $('#ubinfo'); info.innerHTML = '<p class="mut">Lese …</p>';
-  try {
-    const x = JSON.parse(await f.text());
-    const probe = await api('import/pruefbuch?probe=1', { methode: 'POST', daten: x });
-    const n = probe.bericht.anzahl, NAMEN = { kunde: 'Kunden', objekt: 'Objekte', anlage: 'Anlagen', mangel: 'Mängel', pruefung: 'Protokolle', termin: 'Termine', auftrag: 'Aufträge', notiz: 'Notizen/Bemerkungen', einstellung: 'Einstellungen', dateien: 'Dateien' };
-    info.innerHTML = `<div class="karte"><h3>Probe: ${esc(f.name)}</h3><ul>${Object.entries(n).map(([k, v]) => `<li>${v} ${esc(NAMEN[k] || k)}</li>`).join('')}</ul>${probe.bericht.hinweise.map(h => `<p class="hinweis">${esc(h)}</p>`).join('')}
-      <button class="b primaer" id="ubjetzt">Jetzt übernehmen</button></div>`;
-    $('#ubjetzt').onclick = async () => {
-      try { $('#ubjetzt').disabled = true; const r = await api('import/pruefbuch', { methode: 'POST', daten: x }); toast('Übernommen.'); info.innerHTML = `<p class="ok">Übernommen: ${Object.entries(r.bericht.anzahl).map(([k, v]) => `${v} ${NAMEN[k] || k}`).join(', ')}.</p>${r.bericht.hinweise.map(h => `<p class="hinweis">${esc(h)}</p>`).join('')}`; SP.abgleich(); }
-      catch (e) { info.insertAdjacentHTML('beforeend', `<p class="fehler">${esc(e.message)}</p>`); }
-    };
-  } catch (e) { info.innerHTML = `<p class="fehler">${esc(e instanceof SyntaxError ? 'Die Datei ist keine gültige JSON-Datei (Sicherung des BMA Prüfbuchs erwartet).' : e.message)}</p>`; }
-};
 
 const sperreMin = () => { try { return +localStorage.getItem('servicebuch-sperre') || 0; } catch (e) { return 0; } };
 A.gtDesign = el => { let d = {}; try { d = JSON.parse(localStorage.getItem('servicebuch-design') || '{}'); } catch (e) { /* neu */ } d[el.dataset.k] = el.value; try { localStorage.setItem('servicebuch-design', JSON.stringify(d)); } catch (e) { /* ohne Speicher */ } designAnwenden(); };
@@ -670,7 +653,7 @@ async function geraetTeile() {
     <p class="mut klein">${(gd ? gd.umfang : S.umfang) === 'zugewiesen' ? `Zusätzlich nachgeladen: ${gd ? gd.plus : S.plus.length} Anlage(n) – z. B. durch den Scan einer Anlagenkennung. ` : ''}Weniger Daten: schnellerer Abgleich, weniger Kundendaten auf dem Gerät. Andere Anlagen holt der Scan ihrer Kennung nach.</p>
     <p><button class="b" data-a="gtBereinigen">Lokale Datenbank bereinigen …</button></p>`,
     darstellung: `<h3>Darstellung</h3><div class="raster">${(() => { const d = designAnwenden(); const w = (k, t, L) => `<label class="feld"><span>${t}</span><select data-c="gtDesign" data-k="${k}">${L.map(([v, x]) => `<option value="${v}" ${(d[k] || '') === v ? 'selected' : ''}>${x}</option>`).join('')}</select></label>`;
-      return w('modus', 'Farbmodus', [['', 'Automatisch (wie das Gerät)'], ['hell', 'Hell'], ['dunkel', 'Dunkel']]) + w('farbe', 'Design', [['', 'Standard (Mattrot)'], ['marine', 'Marine (Mattblau)'], ['gruen', 'Mattgrün'], ['apricot', 'Apricot'], ['assistant', 'Service Assistant']]) + w('form', 'Form', [['', 'Wie das Design'], ['rund', 'Rund'], ['eckig', 'Eckig']]); })()}</div><p class="mut klein">Gilt für dieses Gerät.</p>`,
+      return w('modus', 'Farbmodus', [['', 'Automatisch (wie das Gerät)'], ['hell', 'Hell'], ['dunkel', 'Dunkel']]) + w('farbe', 'Design', [['', 'Standard (Mattrot)'], ['marine', 'Marine (Mattblau)'], ['gruen', 'Mattgrün'], ['apricot', 'Apricot'], ['papier', 'Papier (eckig)']]) + w('form', 'Form', [['', 'Wie das Design'], ['rund', 'Rund'], ['eckig', 'Eckig']]); })()}</div><p class="mut klein">Gilt für dieses Gerät.</p>`,
     abmelden: `<h3>Automatisch abmelden</h3><p><label>Nach <select data-c="gtSperre" aria-label="Automatisch abmelden">${[[0, 'nie'], [5, '5 Minuten'], [15, '15 Minuten'], [30, '30 Minuten'], [60, '1 Stunde'], [240, '4 Stunden']].map(([v, t]) => `<option value="${v}" ${v === sperreMin() ? 'selected' : ''}>${t}</option>`).join('')}</select> ohne Eingabe abmelden</label> <small class="mut">(gilt nur für dieses Gerät, empfohlen für gemeinsam genutzte Tablets)</small></p>`,
     ohnenetz: `${gd ? '' : `<h3>Abgleich ohne Netz</h3><p class="mut">Ohne Verbindung die ${S.offen} offenen Änderungen als Datei weitergeben (USB-Stick, E-Mail) und auf einem Gerät mit Verbindung einlesen.</p>
     <p><button class="b" data-a="gtDateiAus">Änderungen als Datei speichern</button> <button class="b" data-a="gtDateiEin">Abgleichsdatei einlesen</button></p>`}`,
@@ -781,6 +764,6 @@ A.gtInstall = () => window._installEvt?.prompt();
 
 function info(c) {
   c.innerHTML = `<h2>Über das BMA Servicebuch</h2><p>Version 1.20.0${window.SBAndroid?.version ? ` (Android-App ${esc(window.SBAndroid.version())})` : ''}</p>
-    <p class="mut">Nachfolger von BMA Prüfbuch und Service Assistant. Was sich in welcher Version geändert hat, steht in <b>AENDERUNGEN.md</b> im Programmordner.</p>
+    <p class="mut">Was sich in welcher Version geändert hat, steht in <b>AENDERUNGEN.md</b> im Programmordner.</p>
     <p class="mut">${esc(F.KAT.stand)}</p>`;
 }

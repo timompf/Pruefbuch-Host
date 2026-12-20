@@ -3,6 +3,8 @@ Menü und Kalender am Handy, Wischen. Aufruf: python tests/mit_server.py tests/b
 (ohne Abschnitt: alle). Server mit leerem Datenordner."""
 import os, sys, time, json, re
 from playwright.sync_api import sync_playwright, expect
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from vorgang_hilfe import beispielbestand
 
 URL = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8092"
 WAHL = sys.argv[2:]
@@ -42,12 +44,7 @@ def einrichten(pg):
     pg.goto(URL)
     pg.fill("#f-name", "Anna Admin"); pg.fill("#f-login", "anna"); pg.fill("#f-passwort", "geheim123"); pg.click("text=Einrichten")
     expect(pg.locator("h1", has_text="Mein Bereich")).to_be_visible()
-    pg.goto(URL + "/#/einstellungen/uebernahme")
-    with pg.expect_file_chooser() as fc:
-        pg.click("text=Sicherung wählen …")
-    fc.value.set_files(os.path.join(BSP, "pruefbuch_sicherung.json"))
-    expect(pg.locator("#ubinfo", has_text="2 Anlagen")).to_be_visible(); pg.click("#ubjetzt")
-    expect(pg.locator("#ubinfo", has_text="Übernommen")).to_be_visible(); pg.wait_for_timeout(1500)
+    beispielbestand(pg, os.path.join(BSP, "beispielbestand.json")); pg.reload(); pg.wait_for_selector("#haupt")
     ids = pg.evaluate("""async ([lang, wort]) => {
       const m = await import('/js/speicher.js'), h = new Date().toISOString().slice(0, 10);
       const kid = m.speichere('kunde', null, { name: lang, nr: '99001' });
@@ -144,7 +141,7 @@ def a_meinegeraete(ctx, ids):
     # Neuordnung 20.12.2026: Reiter in Gruppen (Persönlich, Dieses Gerät, Team, Firma, Prüfung & Wartung, Listen & Kataloge, Daten & Server, Programm)
     pruef(t == ["Mein Konto", "Meine Geräte", "E-Mail-Versand", "Abgleich", "Darstellung", "Benutzer & Rechte", "Techniker", "Geräte & Kopplung", "Firma & Dokumente",
                 "Anlagentypen", "Fristen & Prüfergebnisse", "Checklisten & TAB", "Hersteller & Typen", "Auswahllisten", "Plansymbole",
-                "Datenübernahme", "Import-Begriffe", "Gleichzeitige Änderungen", "Server & Sicherung", "Über das Programm"], "Reiter der Einstellungen in Gruppen", t)
+                "Import-Begriffe", "Gleichzeitige Änderungen", "Server & Sicherung", "Über das Programm"], "Reiter der Einstellungen in Gruppen", t)
     g = [x.strip() for x in pg.locator(".seitenmenue .menuegruppe").all_inner_texts()]
     pruef([x.lower() for x in g] == ["persönlich", "dieses gerät", "team", "firma", "prüfung & wartung", "listen & kataloge", "daten & server", "programm"], "Gruppenüberschriften im Seitenmenü", g)
     k = kopf(""); pruef(k == ["Mein Konto", "Passwort ändern", "Automatisch abmelden"], "Mein Konto: Konto, Passwort, Abmelden – ohne Geräte", k)
@@ -166,7 +163,7 @@ def a_meinegeraete(ctx, ids):
     k = kopf("importvorlagen"); pruef(k == ["Import-Begriffe"] and pg.locator("#iv-wort").count() == 0, "Import-Begriffe ohne Word-Vorlagen", k)
     # Anleitungen stehen im Wiki (Bedienung des Servicebuchs); die Einstellungen verlinken sie mit „? Anleitung“ (20.12.2026)
     for tab, art in (("geraet", "bedienung-koppeln"), ("geraete", "bedienung-koppeln"), ("abgleich", "bedienung-abgleich"), ("benutzer", "bedienung-benutzer"), ("techniker", "bedienung-benutzer"),
-                     ("checklisten", "bedienung-checklisten"), ("uebernahme", "bedienung-datenuebernahme"), ("importvorlagen", "bedienung-datenuebernahme"), ("konflikte", "bedienung-abgleich")):
+                     ("checklisten", "bedienung-checklisten"), ("importvorlagen", "bedienung-importbegriffe"), ("konflikte", "bedienung-abgleich")):
         gehe(pg, "#/einstellungen/" + tab, 1.0); pruef(pg.locator('#einh a[data-anleitung="%s"]' % art).count() >= 1, "Einstellungen › %s verlinkt die Anleitung %s" % (tab, art))
     gehe(pg, "#/einstellungen/checklisten", 1.0); pg.locator('#einh a[data-anleitung="bedienung-checklisten"]').first.click()
     pruef(pg.locator("dialog#anleitung-popup[open]").count() == 1 and "P-TAB" in pg.inner_text("dialog#anleitung-popup"), "„? Anleitung“ öffnet den Wiki-Artikel als Fenster"); pg.keyboard.press("Escape")
@@ -176,7 +173,7 @@ def a_meinegeraete(ctx, ids):
     pg.close()
 
 
-EINST = ["", "abgleich", "mail", "benutzer", "listen", "anlagentypen", "vorgaben", "importvorlagen", "server", "uebernahme", "info"]
+EINST = ["", "abgleich", "mail", "benutzer", "listen", "anlagentypen", "vorgaben", "importvorlagen", "server", "info"]
 REITER = ["uebersicht", "technik", "matrix", "pruefungen", "maengel", "termine", "vorgaenge", "dokumente", "ereignisse"]
 
 

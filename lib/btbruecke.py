@@ -1,4 +1,4 @@
-"""Bluetooth-Brücke des Servers (seit 1.5.1, aus dem Service Assistant übernommen): Abgleich der Android-App über Bluetooth ohne Netzwerk.
+"""Bluetooth-Brücke des Servers (seit 1.5.1): Abgleich der Android-App über Bluetooth ohne Netzwerk.
 
 Die App baut eine serielle Bluetooth-Verbindung (RFCOMM) zum PC auf. Diese Brücke nimmt sie an und reicht die Anfragen an den Server weiter.
 Seit 1.5.2 liest sie dabei jede HTTP-Anfrage und kennzeichnet sie mit einem Wert, den nur dieser Serverprozess kennt (X-SB-Weg). Der Server setzt

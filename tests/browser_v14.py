@@ -1,4 +1,4 @@
-"""Browsertest 8 (Version 1.4, Nachbau Service Assistant v87–v89): interne Aufträge, Folgeschritte im selben Auftrag, Abnahme, Reiter der
+"""Browsertest 8 (Version 1.4): interne Aufträge, Folgeschritte im selben Auftrag, Abnahme, Reiter der
 Auftragsseite, EP-Positionen, Vorgänge im Auftrag, Umwandeln, Revision von Einsatz und Prüfung, Pläne als PDF, Mail mit Versandnachweis,
 Datenumfang des Geräts, Kennung nachladen, Bereinigen, Rechte je Hersteller, Zugangs-QR, Live-Scan mit künstlicher Kamera, Handy-Raster.
 Aufruf: python tests/browser_v14.py http://localhost:8099   (Server mit leerem Datenordner)"""
@@ -242,7 +242,7 @@ with sync_playwright() as p:
     # ------------------------------------------------ Datenumfang, Kennung nachladen, Bereinigen
     pg.goto(URL + "/#/einstellungen/abgleich"); pg.select_option("#gt-umfang", "zugewiesen"); toast(pg, "nur deine Anlagen"); pg.wait_for_timeout(800)
     stand(pg, "async () => { const S = await import('./js/speicher.js'); return [!!S.hol('a1'), !!S.hol('a2')]; }", None, [True, False], "Datenumfang")
-    pg.goto(URL + "/#/"); pg.locator('[data-a="qrScannen"]').click(); d = pg.locator("dialog[open]"); d.locator("#sc-hand").fill("serviceassistant://a/" + KENN2); ok(pg)
+    pg.goto(URL + "/#/"); pg.locator('[data-a="qrScannen"]').click(); d = pg.locator("dialog[open]"); d.locator("#sc-hand").fill("anlagenschildalt://a/" + KENN2); ok(pg)
     expect(pg.locator("h1", has_text="BMA Halle")).to_be_visible(); toast(pg, "nachgeladen")
     pg.goto(URL + "/#/qr/ZZZZZZZZ22222222"); expect(pg.locator("#haupt")).to_contain_text("unbekannt oder für dich nicht freigegeben")
     pg.goto(URL + "/#/einstellungen/abgleich"); expect(pg.locator("#haupt")).to_contain_text("Zusätzlich nachgeladen: 1 Anlage")

@@ -1,11 +1,9 @@
-"""AES-256-GCM in reinem Python (nur Standardbibliothek) für die verschlüsselte Datensicherung des Servicebuchs (b"SBV1" + Salz + Nonce + Daten, Schlüssel per scrypt).
-
-Die Übernahme der Datenbank des Service Assistant (bma.enc) ist seit 20.12.2026 entfernt; der Modulname bleibt, weil Server und App ihn einbinden."""
+"""AES-256-GCM in reinem Python (nur Standardbibliothek) für die verschlüsselte Datensicherung des Servicebuchs (b"SBV1" + Salz + Nonce + Daten, Schlüssel per scrypt)."""
 import hashlib
 
 
 
-class SaFehler(Exception):
+class KryptoFehler(Exception):
     pass
 
 
@@ -94,10 +92,10 @@ def gcm_entschluesseln(key, nonce, daten, tag, aad):
     y = ghash_upd(y, ((len(aad) * 8) << 64 | len(daten) * 8).to_bytes(16, "big"))
     j0 = nonce + b"\0\0\0\1" if len(nonce) == 12 else None
     if j0 is None:
-        raise SaFehler("Unerwartete Nonce-Länge.")
+        raise KryptoFehler("Unerwartete Nonce-Länge.")
     erwartet = (y ^ int.from_bytes(_block(w, j0), "big")).to_bytes(16, "big")
     if not hashlib.sha256(erwartet).digest() == hashlib.sha256(tag).digest():
-        raise SaFehler("Das Passwort ist falsch (oder die Datei ist beschädigt).")
+        raise KryptoFehler("Das Passwort ist falsch (oder die Datei ist beschädigt).")
     zaehler = int.from_bytes(nonce, "big") << 32
     aus = bytearray(len(daten))
     for i in range(0, len(daten), 16):
@@ -148,6 +146,6 @@ def sicherung_verschluesseln(daten, passwort):
 
 def sicherung_entschluesseln(blob, passwort):
     if blob[:4] != SB_MAGIC:
-        raise SaFehler("Das ist keine verschlüsselte Sicherung des Servicebuchs.")
+        raise KryptoFehler("Das ist keine verschlüsselte Sicherung des Servicebuchs.")
     key = hashlib.scrypt(passwort.encode(), salt=blob[4:20], n=2 ** 15, r=8, p=1, maxmem=2 ** 27, dklen=32)
     return gcm_entschluesseln(key, blob[20:32], blob[32:-16], blob[-16:], SB_MAGIC)
