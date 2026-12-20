@@ -5,6 +5,8 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+- **Knopf „Karte“ auf der Objektseite und in Anlage › Übersicht** (Befunde Teil E, E10): Hat das Objekt eine Anschrift, öffnet „Karte“ sie in der Karten-App (`geo:`-Verweis wie im Auftragsblatt und in „Heute“; die Android-App reicht ihn weiter). Ohne Anschrift erscheint kein Knopf. Ein gemeinsamer Baustein `karteKnopf` erzeugt den Knopf an allen vier Stellen. (`web/js/kern.js`, `web/js/objekt.js`, `web/js/anlage.js`, `web/js/auftragsblatt.js`, `web/js/meinbereich.js`, `tests/browser_karte.py`)
+
 ## Version 1.18.0 – Bedienbarkeit, Vorbelegung, Dokumente im Schritt „Dokumentation“ (20.12.2026)
 
 Grundlage: `docs/befunde/2026-12-19-bedienbarkeit-teil-f.md` und `docs/befunde/2026-12-19-vorbelegung-teil-g.md`.
