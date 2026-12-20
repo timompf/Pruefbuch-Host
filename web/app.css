@@ -1208,3 +1208,28 @@ ul.knopfspalte li>.knopfreihe{width:auto}ul.knopfspalte li>.knopfreihe>.b,ul.kno
 .iz-datei{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:6px 0}
 /* Einstellungen in Gruppen (20.12.2026): lange Seitenleiste bleibt am Rechner ganz erreichbar (eigene Bildlaufleiste statt abgeschnitten) */
 @media (min-width:821px){.seitenmenue{max-height:calc(100vh - 76px);overflow-y:auto}}
+/* ---------------------------------------------------------------- Listenpunkte deutlich trennen (20.12.2026) */
+/* Checklisten (Unterweisung, Übergabe, Abnahme & Aufschaltung): jeder Punkt eine Zeile mit Trennlinie;
+   Kästchen und Marke stehen oben am Text, mehrzeiliger Text bleibt eingerückt; Zusatzangaben (TAB, Norm, Eingabe) unter dem Text */
+.ck-gruppe{padding:4px 10px 6px}.ck-gruppe>legend{font-weight:600;padding:0 4px}
+.ck-punkt{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:8px 4px;line-height:1.35}
+.ck-punkt+.ck-punkt{border-top:1px solid var(--linie)}
+@media (hover:hover){.ck-punkt:hover{background:color-mix(in srgb,var(--grund) 70%,transparent)}}
+.ck-punkt>label.check{margin:0;align-items:flex-start;gap:8px;flex:0 1 auto;min-width:0}
+.ck-punkt>label.check>input[type=checkbox]{margin:1px 0 0}
+.ck-punkt>label.check>.marke{margin-top:1px}
+.ck-punkt>.ck-wert{min-width:0}
+@media (max-width:700px){
+  .ck-gruppe{padding:2px 8px 4px}
+  .ck-punkt{padding:10px 2px}
+  .ck-punkt>label.check{flex:1 1 100%}
+  .ck-punkt>label.check>input[type=checkbox]{width:20px;height:20px;margin:0}
+  .ck-punkt>label.check~*{margin-left:28px}
+  .ck-punkt>.ck-wert{flex:1 1 calc(100% - 28px);max-width:calc(100% - 28px);box-sizing:border-box}
+}
+/* Einfache Listen: Trennlinie zwischen den Punkten (Listen mit eigener Linie oder Formularzeilen ausgenommen) */
+ul.schlicht:not(.kd-liste):not(.kd-anlagen):not(.kd-daten):not(.kl-verlauf):not(.vo-kontakte):not(.fehlend):not(.ab-liste):not(.sc-liste)>li{padding:5px 0}
+ul.schlicht:not(.kd-liste):not(.kd-anlagen):not(.kd-daten):not(.kl-verlauf):not(.vo-kontakte):not(.fehlend):not(.ab-liste):not(.sc-liste)>li+li{border-top:1px solid var(--linie)}
+.wikibaum ul.schlicht>li+li,td ul.schlicht>li+li{border-top:0}.wikibaum ul.schlicht>li,td ul.schlicht>li{padding:3px 0}
+/* Aufzählungen im Wiki und in Anleitungen: etwas Luft zwischen den Punkten */
+.wikitext li{margin:4px 0}.wikitext li>ul,.wikitext li>ol{margin-top:4px}
