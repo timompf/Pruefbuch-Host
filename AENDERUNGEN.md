@@ -5,7 +5,7 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
-- **Hekatron-Zentralen neu geordnet:** Als Zentrale stehen nur noch Integral MX, Integral CX, Integral BX und Integral EvoxX MX, CX, BX zur Wahl, auch beim Start der Inbetriebnahme. Die bisherigen Typen (Teilzentralen B8-SCU, B9-X2, B9-X1F, B10-X1) sind Baugruppen der Zentrale und bleiben für das Geräteverzeichnis mit Art.-Nr., VdS-Nr. und Akkugröße erhalten. Ein älterer Zentralentyp der Anlage und Angaben aus Exporten (z. B. „Integral EvoxX MF - B8-SCU-C“, „Integral IP CXF“) werden der passenden Zentrale zugeordnet. (`web/geraetetypen.json`, `web/js/zentralenausbau.js`, `web/js/importzentrale.js`, `web/js/ibn.js`, `web/js/anlage.js`)
+- **Hekatron-Zentralen neu geordnet:** Als Zentrale stehen nur noch Integral MX, Integral CX, Integral BX und Integral EvoxX MX, CX, BX zur Wahl, auch beim Start der Inbetriebnahme. Die bisherigen Typen (Teilzentralen B8-SCU, B9-X2, B9-X1F, B10-X1) sind Baugruppen der Zentrale und bleiben für das Geräteverzeichnis mit Art.-Nr., VdS-Nr. und Akkugröße erhalten. Die EvoxX-Zentralen tragen die VdS-Nr. ihrer Teilzentrale (MX G 204109, CX G 205049, BX G 212111). Ein älterer Zentralentyp der Anlage und Angaben aus Exporten (z. B. „Integral EvoxX MF - B8-SCU-C“, „Integral IP CXF“) werden der passenden Zentrale zugeordnet. (`web/geraetetypen.json`, `web/js/zentralenausbau.js`, `web/js/importzentrale.js`, `web/js/ibn.js`, `web/js/anlage.js`)
 
 ## Version 1.20.0 – Leiste links im Auftrag, Einstellungen neu geordnet, Anleitungen im Wiki (20.12.2026)
 
