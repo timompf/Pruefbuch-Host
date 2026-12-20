@@ -120,7 +120,7 @@ try:
             # B – Inbetriebnahme › Anlage: Reiter je Abschnitt
             pg.goto(U.host + "/#/ibn/%s/anlage" % pid); pg.wait_for_selector("#ia-reiter")
             R = [t.strip() for t in pg.locator("#ia-reiter [data-a='iaReiter']").all_text_contents()]
-            L.pruefe(R[:2] == ["Meldegruppen und Melder", "Ringe"] and {"Netzteile", "Steuergruppen", "Bereiche", "Geräte"} <= set(R), "Reiter je Abschnitt", R)
+            L.pruefe(R[:3] == ["Import & Zentrale", "Meldegruppen und Melder", "Ringe"] and {"Netzteile", "Steuergruppen", "Bereiche", "Geräte"} <= set(R), "Reiter je Abschnitt", R)
             L.pruefe(pg.locator("#ia-matrix").count() == 1 and pg.locator('#iinhalt table[data-liste]').count() == 0, "erster Reiter zeigt nur Meldegruppen und Melder")
             pg.locator("#ia-reiter [data-a='iaReiter']", has_text="Bereiche").click(); pg.wait_for_selector('#iinhalt table[data-liste="bereiche"]')
             L.pruefe(pg.locator("#ia-matrix").count() == 0 and pg.locator('#iinhalt table[data-liste]').count() == 1, "Reiter „Bereiche“ zeigt nur die Bereiche")
