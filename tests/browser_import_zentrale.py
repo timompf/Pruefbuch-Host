@@ -29,7 +29,7 @@ try:
         t = pg.inner_text("#iz-zentrale")
         L.pruefe("B9-PSU" in t and "B9-NET-FX4" in t and "✓" in t, "Baugruppen mit Katalogstatus", t[:500])
         pg.click('#iz-zentrale input[name="iz-haupt"][value="2"]'); warte(pg, "document.querySelector('#iz-zentrale input[name=\"iz-haupt\"][value=\"2\"]')?.checked")
-        pg.wait_for_timeout(300); knopf = pg.locator('#iz-zentrale [data-a="izUebernehmen"]'); rel = lambda e: (lambda k, c: {"x": k["x"] - c["x"], "unten": round(c["y"] + c["height"] - k["y"] - k["height"])})(e.bounding_box(), pg.locator("#iz-zentrale").bounding_box()); box0 = rel(knopf)
+        pg.wait_for_timeout(300); knopf = pg.locator('#iz-zentrale [data-a="izUebernehmen"]'); rel = lambda e: (lambda k, c: {"x": k["x"] - c["x"], "unten": round(c["y"] + c["height"] - k["y"] - k["height"])})(e.bounding_box(), pg.locator("#iz-zentrale").bounding_box()); box0 = rel(pg.locator('#iz-zentrale .iz-fuss'))   # Knopfzeile (bricht je nach Breite und Knopftext um – ihre Unterkante bleibt)
         knopf.click(); warte(pg, "document.querySelector('#iz-zentrale .iz-fuss button')?.disabled")
         Z = zen(hol(pg, pid), pid)
         zentralen = [g for g in Z if g.get("unterart") != "Baugruppe" and not g.get("bestandteil")]; bg = [g for g in Z if g.get("unterart") == "Baugruppe"]
@@ -38,7 +38,7 @@ try:
         L.pruefe(all(g.get("typ") == "B9-X2-2" for g in zentralen), "Zentralentyp aus der Hauptrechner-Baugruppe (B9 → Integral EvoxX C)", [g.get("typ") for g in zentralen])
         psu = [g for g in bg if g.get("typ") == "B9-PSU" and g.get("znr") == "1"]
         L.pruefe(psu and psu[0].get("sn") == "1000000012" and psu[0].get("steckplatz") == "10" and psu[0].get("prod") == "2026-05-21", "Baugruppe mit SN, Steckplatz, Produktionsdatum", psu)
-        pg.wait_for_timeout(300); box1 = rel(pg.locator('#iz-zentrale .iz-fuss button').first)
+        pg.wait_for_timeout(300); box1 = rel(pg.locator('#iz-zentrale .iz-fuss'))
         L.pruefe(box1["unten"] == box0["unten"] and box1["x"] == box0["x"], "Knopfzeile bleibt nach der Übernahme unten links in der Karte", (box0, box1))
         # Netzteile: Netzgeräte der Zentralen mit Akkus aus dem Katalog
         pg.click('#iz-netz [data-a="izUebernehmen"]'); warte(pg, "document.querySelector('#iz-netz .iz-fuss button')?.disabled")
