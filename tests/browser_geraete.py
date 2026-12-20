@@ -1,5 +1,5 @@
 """Browsertest – Geräte mit Typ (Liste vom 14.12.2026, Paket D): in der IBN und in der Anlagentechnik.
-Aufruf: python tests/browser_geraete.py [anlegen|weitergabe|technik|review|steuervorschlag|ringliste|modulnetz|typwahl]   """
+Aufruf: python tests/browser_geraete.py [anlegen|weitergabe|technik|review|steuervorschlag|ringliste|modulnetz|typwahl|zentrale]   """
 import sys, os, json
 from playwright.sync_api import sync_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -578,6 +578,48 @@ try:
                 L.pruefe("Feuerwehrperipherie" in zeile and "Depot Muster" in zeile, "offline: Geräteliste zeigt „Feuerwehrperipherie“ statt „Sonstige“", zeile[:300])
             finally:
                 pg.context.set_offline(False)
+        if teil("zentrale"):   # Import & Zentrale (20.12.2026, Task 7): Zusatzfelder, mehrere Zentralen, Hauptzentrale
+            ZF = ("znr", "steckplatz", "artnr", "sn", "prod", "sw", "haupt")
+            pg.goto(U.host + "/#/anlage/a3/technik/geraeteliste"); pg.wait_for_selector('[data-a="glNeu"]')
+            def zentrale_neu(bez, unterart, znr, haupt=False, steckplatz="", sn=""):
+                pg.click('[data-a="glNeu"]'); pg.wait_for_selector("dialog[open] #f-kat")
+                pg.select_option("dialog[open] #f-kat", "zentrale"); pg.select_option("dialog[open] #f-unterart", unterart)
+                pg.fill("dialog[open] #f-bez", bez); pg.select_option("dialog[open] #f-hersteller", "Hekatron")
+                pg.fill("dialog[open] #f-znr", znr); pg.fill("dialog[open] #f-steckplatz", steckplatz); pg.fill("dialog[open] #f-sn", sn)
+                if haupt: pg.check("dialog[open] #f-haupt")
+                ok(pg); warte(pg, "!document.querySelector('dialog[open]')")
+            pg.click('[data-a="glNeu"]'); pg.wait_for_selector("dialog[open] #f-kat")
+            L.pruefe(not any(sichtbar(pg, "dialog[open] #f-" + f) for f in ZF), "Kategorie Sonstige: keine Zusatzfelder der Zentrale")
+            pg.select_option("dialog[open] #f-kat", "zentrale")
+            L.pruefe(all(sichtbar(pg, "dialog[open] #f-" + f) for f in ZF), "Kategorie Zentrale: Zentrale-Nr., Steckplatz, Art.-Nr., SN, Produktionsdatum, SW, Hauptzentrale")
+            ua = [o[1] for o in optionen(pg, "dialog[open] #f-unterart") if o[1] and pg.evaluate("v => !document.querySelector(`dialog[open] #f-unterart option[value='${v}']`).hidden", o[1])]
+            L.pruefe(sorted(ua) == ["Baugruppe", "Zentrale"], "Unterarten der Zentrale: Zentrale, Baugruppe", ua)
+            pg.select_option("dialog[open] #f-unterart", "Baugruppe")
+            L.pruefe(not sichtbar(pg, "dialog[open] #f-haupt") and sichtbar(pg, "dialog[open] #f-steckplatz"), "Baugruppe: ohne Häkchen „Hauptzentrale“")
+            pg.select_option("dialog[open] #f-kat", "fwp")
+            L.pruefe(not any(sichtbar(pg, "dialog[open] #f-" + f) for f in ZF), "zurück zu Feuerwehrperipherie: Zusatzfelder verschwinden")
+            pg.click("dialog[open] [data-zu]")
+            zentrale_neu("BMZ Halle 1", "Zentrale", "1", haupt=True, sn="1001")
+            zentrale_neu("BMZ Halle 2", "Zentrale", "2", haupt=True, sn="2002")
+            zentrale_neu("Ringmodul", "Baugruppe", "2", steckplatz="3", sn="77")
+            GL = [g for g in hol(pg, "a3").get("geraeteliste", []) if g.get("kat") == "zentrale"]
+            H = [g["bez"] for g in GL if g.get("haupt")]
+            L.pruefe(H == ["BMZ Halle 2"], "nur die zuletzt gewählte Hauptzentrale", GL)
+            bg = [g for g in GL if g["bez"] == "Ringmodul"]
+            L.pruefe(bg and bg[0].get("unterart") == "Baugruppe" and bg[0].get("znr") == "2" and bg[0].get("steckplatz") == "3" and "haupt" not in bg[0] and "prod" not in bg[0], "Baugruppe mit Zentrale-Nr. und Steckplatz, leere Felder nicht gespeichert", bg)
+            t = pg.inner_text("#haupt table.liste")
+            L.pruefe("Hauptzentrale" in t and "Zentrale 2 · Steckplatz 3" in t, "Aufstellung zeigt Hauptzentrale und Steckplatz", t[:400])
+            reihe = [x for x in pg.locator("#haupt table.liste tbody tr").all_inner_texts() if "BMZ Halle" in x or "Ringmodul" in x]
+            L.pruefe(len(reihe) == 3 and "BMZ Halle 1" in reihe[0] and "BMZ Halle 2" in reihe[1] and "Ringmodul" in reihe[2], "Reihenfolge je Zentrale: Zentrale, dann ihre Baugruppen", reihe)
+            a = hol(pg, "a3")
+            L.pruefe(a.get("hersteller") == "Hekatron", "Hersteller der Anlage aus der Hauptzentrale", a.get("hersteller"))
+            # Häkchen an der Hauptzentrale entfernen → die erste Zentrale wird Hauptzentrale (genau eine)
+            i = [g.get("bez") for g in a["geraeteliste"]].index("BMZ Halle 2")
+            pg.click('[data-a="glBearb"][data-i="%d"]' % i); pg.wait_for_selector("dialog[open] #f-haupt")
+            L.pruefe(pg.is_checked("dialog[open] #f-haupt") and pg.input_value("dialog[open] #f-unterart") == "Zentrale", "Bearbeiten: Hauptzentrale und Unterart vorbelegt")
+            pg.uncheck("dialog[open] #f-haupt"); ok(pg); warte(pg, "!document.querySelector('dialog[open]')")
+            H = [g["bez"] for g in hol(pg, "a3")["geraeteliste"] if g.get("haupt")]
+            L.pruefe(H == ["BMZ Halle 1"], "ohne gewählte Hauptzentrale: erste Zentrale", H)
         L.pruefe(not pg.fehler, "keine Skriptfehler", pg.fehler)
         b.close()
 finally:

@@ -17,5 +17,17 @@ const asd = T.find(x => x.top === 2 && x.ring === '2');
 t(asd.rolle === 'melder' && asd.mg === 5 && asd.nr === 1, 'Mehrfachgerät: erster Melder');
 t(P.rows.filter(r => r[0] === '5').length === 2 && P.rows.length === 1 + 4, 'Vorschau: je Melder eine Zeile (auch beide Melder eines ASD)', P.rows);
 t(X.integralLesen('<root><x/></root>') === null && X.integralLesen('Nummer;Typ') === null, 'anderes Format → null');
+
+// Import & Zentrale (Plan 20.12.2026, Task 3): Baugruppen der Zentralen (LoopNumber 0)
+{ const Z = X.integralLesen(fs.readFileSync(BASIS + '/tests/beispieldaten/hekatron_teilnehmerdaten_zentrale.xml', 'utf8'));
+  t(Z?.teilnehmer?.length === 1 && Z.rows.length === 2, 'Ringteilnehmer unverändert (Loop 0 erzeugt keine Teilnehmer)', Z?.teilnehmer);
+  t(JSON.stringify(Z?.zentralen?.map(z => [z.nr, z.marke, z.sn])) === JSON.stringify([['1', 'Hekatron', '1000000011'], ['2', 'Hekatron', '1000000021']]), 'zwei Zentralen aus SCU, Seriennummer der CPU', Z?.zentralen);
+  const B = Z?.baugruppen || [];
+  t(B.length === 7 && B.every(b => b.marke === 'Hekatron'), 'sieben Baugruppen', B);
+  t(JSON.stringify(B.filter(b => b.znr === '1').map(b => b.typ)) === JSON.stringify(['B9-BCU-X2', 'B8-MMI-CIP-DE-2', 'B9-NET-FX4', 'B9-PSU']), 'Typ aus der Kurzbezeichnung (getrimmt)', B.map(b => b.typ));
+  t(B.find(b => b.znr === '2' && /CII/.test(b.typ))?.typ === 'B9-CII', 'Zeilenumbruch (&#xA;) entfernt');
+  const psu = B.find(b => b.znr === '1' && b.typ === 'B9-PSU');
+  t(psu?.steckplatz === '10' && psu.sw === '1.2.0.0' && psu.sn === '1000000012' && psu.artnr === '20-1100006-01-01' && psu.prod === '2026-05-21', 'Steckplatz, SW, Seriennummer, Art.-Nr., Produktionsdatum', psu);
+  t(B.find(b => /MMI/.test(b.typ))?.sn === '', 'Seriennummer 0 zählt nicht'); }
 console.log(`Integral-XML: ${ok} bestanden, ${nok} fehlgeschlagen`);
 process.exit(nok ? 1 : 0);

@@ -16,6 +16,10 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 - Hersteller: Hekatron, Securiton und Schrack laufen unter Hekatron. Bei Netzteilen gilt die Vertriebsfirma als Hersteller.
 - Importierte Daten überschreiben nichts, was der Benutzer von Hand angelegt hat. Bei Abweichungen zeigt das Programm eine Gegenüberstellung zur Auswahl (15.12.2026, Beispiel Steuergruppen).
 
+- **Importe gleichen alles ab** (20.12.2026): Bei jedem späteren Import werden alle Bereiche (Melder, Ringe, Steuergruppen, Zentralen, Baugruppen, Geräte, Netzteile, Akkus) mit dem Bestand abgeglichen; nichts wird doppelt angelegt, was schon vorhanden ist.
+- **Import an der Anlage ohne Vorgang** (20.12.2026): Ein Import an der Anlage führt nur bei größeren Änderungen zu einer Anlagenänderung; kleinere Ergänzungen gehen direkt (Abgrenzung im Entwurf `docs/superpowers/specs/2026-12-20-import-zentrale-design.md`).
+- **Mehrere Zentralen** (20.12.2026): Eine Anlage kann aus mehreren Zentralen bestehen; sie stehen in den Geräten, eine davon ist die Hauptzentrale.
+
 ## Oberfläche
 - Beim Wählen eines Reiters springt die Reiterliste nicht an den Anfang. Beim Öffnen eines Reiters oder Popups springt der Cursor nicht sofort ins Textfeld.
 - Reiterleisten: was nicht passt, steht im Dropdown „Mehr“ – überall gleich wie bei den Vorgängen.

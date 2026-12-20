@@ -4,8 +4,9 @@ import vm from 'vm';
 const src = readFileSync(new URL('../web/js/importe.js', import.meta.url), 'utf8');
 const teil = src.slice(src.indexOf('const pad = n =>'), src.indexOf('/* ===================== Ende der übernommenen Leser'));
 const DC = await import(new URL('../web/js/datacenter.js', import.meta.url)), IX = await import(new URL('../web/js/integralxml.js', import.meta.url));   // 16.12.2026 (4.1/4.2): neue reine Leser
-const ctx = { TextDecoder, TextEncoder, Uint8Array, DataView, Blob, Response, console, DC, IX }; vm.createContext(ctx);
-vm.runInContext(teil + '\n;this.L={xCsv,hvEsserCsv,hvHekatron,hvHertekCsv,hvHertekXlsx,lgCsvH,lgParse,lgXlsx,lgZeit,lgOrt,lgServerFmt,hvTypEsser,hvTypHekatron,hvTypHertek,hvEsserMelderservice,hvHertekSemikolon,hvTab,hvTabFmt,importHinweis,lgAccess};', ctx);
+const EB = await import(new URL('../web/js/esserbericht.js', import.meta.url));   // Import & Zentrale (20.12.2026)
+const ctx = { TextDecoder, TextEncoder, Uint8Array, DataView, Blob, Response, console, DC, IX, EB }; vm.createContext(ctx);
+vm.runInContext(teil + '\n;this.L={xCsv,hvEsserCsv,hvHekatron,hvHertekCsv,hvHertekXlsx,lgCsvH,lgParse,lgXlsx,lgZeit,lgOrt,lgServerFmt,hvTypEsser,hvTypHekatron,hvTypHertek,hvEsserMelderservice,hvEsserBericht,hvHertekSemikolon,hvTab,hvTabFmt,importHinweis,lgAccess};', ctx);
 const L = ctx.L; let ok = 0, fehl = 0;
 const pruefe = (b, t) => { if (b) ok++; else { fehl++; console.log('FEHLER:', t); } };
 const bsp = n => readFileSync(new URL('beispieldaten/' + n, import.meta.url), n.includes('ereignis') ? 'latin1' : 'utf8');
@@ -67,6 +68,10 @@ pruefe(T.typNorm('Signalgeber') === '' && T.typNorm('Freischaltelement') === 'FS
   const r1 = P.teilnehmer.filter(t => t.ring === '1');
   pruefe(r1.length === 74 && r1.every(t => t.topologieSicher) && r1[0].pos === 1 && r1.every((t, i) => i === 0 || t.pos >= r1[i - 1].pos), 'Hekatron: Ring 1 mit 74 Teilnehmern, Positionen aus TZ/Ring/Pos, sicher');
   pruefe(P.rows.length === 214, 'Hekatron: Melderzeilen unverändert (' + P.rows.length + ')');
+  { const B = P.baugruppen || [], f = ty => B.find(b => b.typ === ty) || {};   // Import & Zentrale (20.12.2026): Baugruppen aus TZ/00000
+    pruefe(B.length === 8 && B.every(b => b.znr === '1' && b.marke === 'Hekatron'), 'Hekatron: acht Baugruppen der Zentrale 1 ' + JSON.stringify(B.map(b => b.typ)));
+    pruefe(f('B8-BAF').steckplatz === '9' && f('B8-BAF').artnr === '20-1000011-01-04' && f('B8-BAF').sn === '2238899763' && f('B3-MMI-FAT').steckplatz === '9.1' && f('B3-MMI-FAT').sn === '' && f('B8-DXI2A').steckplatz === '', 'Hekatron: Steckplatz, Art.-Nr., Seriennummer ' + JSON.stringify(B));
+    pruefe(JSON.stringify(P.zentralen) === JSON.stringify([{ nr: '1', marke: 'Hekatron', typ: '', bez: '', sn: '2239009791' }]), 'Hekatron: Zentrale 1 mit Seriennummer der MCU ' + JSON.stringify(P.zentralen)); }
   { const t = P.teilnehmer.find(x => x.ort === 'Gruppe 206/1') || {};   // Lastenheft 16.12. (A3): nicht zugeordnete Spalten → info
     pruefe(/^Betriebszeit: 3,5 Monate$/m.test(t.info || '') && /^Seriennummer: 2226977804$/m.test(t.info || '') && /^Temperatur: 33 /m.test(t.info || '') && !/^(Nummer|Typ|TZ\/Ring\/Pos):/m.test(t.info || '') && !/: $/m.test(t.info || ''), 'Hekatron: Zusatzinfo aus den übrigen Spalten (A3) ' + JSON.stringify(t.info)); }
   P = L.hvEsserMelderservice(bsp('esser_melderservice.csv'));
@@ -128,5 +133,10 @@ pruefe(T.typNorm('Signalgeber') === '' && T.typNorm('Freischaltelement') === 'FS
 { const E = L.hvEsserMelderservice(bsp('esser_melderservice.csv')), H = L.hvHertekSemikolon(bsp('hertek_teilnehmer.csv'));
   pruefe(E.teilnehmer.some(t => /^Seriennummer: \S+/m.test(t.info || '')) && !E.teilnehmer.some(t => /^(Ltg|KA|Typ)/m.test(t.info || '')), 'Esser: Seriennummer als Zusatzinfo ' + JSON.stringify(E.teilnehmer[0]?.info));
   pruefe(H.teilnehmer.every(t => !/^(Knoten|Loop|Adresse);?:/m.test(t.info || '')), 'Hertek: Knoten/Loop/Adresse nicht doppelt in info ' + JSON.stringify(H.teilnehmer[0]?.info)); }
+// Import & Zentrale (20.12.2026): Esser-Anlagenreport mit Meldertypen wie die Esser-CSV, Koppler übersprungen; TAL im Melderservice ist ein Modul
+{ const P = L.hvEsserBericht(readFileSync(new URL('beispieldaten/esser_anlagenreport.txt', import.meta.url), 'utf8').split('\n'));
+  pruefe(P && JSON.stringify(P.rows.slice(1).map(r => [r[0], r[1], r[2]])) === JSON.stringify([['9', '1', 'DKM'], ['24', '1', 'O/T'], ['24', '2', 'ORM']]) && P.skip.some(s => /4Gr\/2Rel/.test(s.t)) && P.zentralen.length === 2, 'Esser-Anlagenreport: Meldertypen, Koppler übersprungen ' + JSON.stringify(P && P.rows));
+  const M = L.hvEsserMelderservice('Ltg.:;KA;Seriennummer;Typ;Gr/Mel\n133;1;1;TAL;98/2\n133;2;2;O;5/1\n');
+  pruefe(M.teilnehmer[0].rolle === 'modul' && M.teilnehmer[1].rolle === 'melder', 'Esser Melderservice: TAL ist ein Modul'); }
 console.log(`Lesertests: ${ok} bestanden, ${fehl} fehlgeschlagen`);
 process.exit(fehl ? 1 : 0);

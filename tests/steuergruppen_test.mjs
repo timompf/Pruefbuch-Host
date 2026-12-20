@@ -261,4 +261,14 @@ t(gv.length === 1 && gv[0].akkutyp === 'A' && /B/.test(gv[0].bem), 'weitere Akku
   t(v.tn.length === 3 && v.gruppen.length === 3 && v.gruppen.filter(g => g.art === 'ÜE-Meldung').length === 1, 'Vorschlag: drei Steuerungen, eine ÜE-Meldung', v.gruppen);
   const [e] = S.freigeben([v.gruppen.find(g => g.art === 'ÜE-Meldung')], v.tn); t(e && /Hauptmelder/.test(e.orte), 'Freigabe der Steuerung ohne Ring', e); }
 
+// ---------- Import & Zentrale (Task 8): Netzgerät der Zentrale als Netzteil, Akkus aus dem Katalog bzw. Import
+{ const NG = [{ typ: 'B9-PSU', znr: '2', sn: '4711', steckplatz: '0', hersteller: 'Hekatron' }];
+  let g = S.geraeteVorschlag([], [], { netzgeraete: NG, akkuStd: { anz: 2, ah: 18 } });
+  t(g.length === 1 && g[0].ziel === 'netz' && g[0].kat === 'netzteil' && g[0].typ === 'B9-PSU' && g[0].znr === '2' && g[0].bg === '4711' && g[0].akkuanz === '2' && g[0].ah === '18' && /Zentrale 2/.test(g[0].bez), 'Netzgerät ohne Import-Akku → Netzteil mit Akkus aus dem Katalog', g);
+  g = S.geraeteVorschlag([], [{ typ: '2 x 44Ah', anz: '2', ah: '44' }], { netzgeraete: NG, akkuStd: { anz: 2, ah: 18 } });
+  t(g.length === 1 && g[0].akkutyp === '2 x 44Ah' && g[0].ah === '44', 'Akku aus dem Import hat Vorrang', g);
+  g = S.geraeteVorschlag([], [], { netzgeraete: [{ typ: 'B8-PSU', znr: '1', steckplatz: '0' }] });
+  t(g[0].bg === '1#0' && !('akkuanz' in g[0]), 'ohne Seriennummer: Verweis Zentrale#Steckplatz; ohne Katalogakku keine Akkuangabe', g);
+  t(S.geraeteVorschlag([], [{ typ: 'NP12-12' }]).length === 1 && S.geraeteVorschlag([], [{ typ: 'NP12-12' }])[0].bez === 'Akkus der Zentrale', 'ohne Netzgerät wie bisher'); }
+
 console.log(`steuergruppen_test: ${ok} Prüfungen bestanden`); if (nok) { console.log(nok + ' FEHLER'); process.exit(1); }
