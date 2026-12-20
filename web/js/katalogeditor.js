@@ -24,7 +24,7 @@ export function anlagentypenAnsicht(c) {
         <td class="aktionen"><button class="b mini" data-a="keBearb" data-k="${k}">Bearbeiten</button> <button class="b mini" data-a="keKopie" data-k="${k}">Kopieren</button>
         ${t.geaendert ? ` <button class="b mini" data-a="keZurueck" data-k="${k}">Auf Auslieferung zurücksetzen</button>` : ''}${t.eigen && !benutzt(k) ? ` <button class="b mini gefahr" data-a="keWeg" data-k="${k}">Löschen</button>` : ''}
         ${!t.eigen && !benutzt(k) ? ` <button class="b mini" data-a="keAus" data-k="${k}">Ausblenden</button>` : ''}</td></tr>`).join('')}</tbody></table>
-      ${(kat.entfernt || []).length ? `<p class="mut">Ausgeblendet: ${(kat.entfernt).map(k => `${esc(F.basisTyp(k)?.name || k)} <button class="b mini" data-a="keEin" data-k="${k}">Wieder einblenden</button>`).join(' · ')}</p>` : ''}`;
+      ${(kat.entfernt || []).length ? `<p class="mut">Ausgeblendet:</p><ul class="knopfspalte">${(kat.entfernt).map(k => `<li><span>${esc(F.basisTyp(k)?.name || k)}</span><button class="b mini" data-a="keEin" data-k="${k}">Wieder einblenden</button></li>`).join('')}</ul>` : ''}`;
     return;
   }
   const t = ED.typ, H = herkunft();

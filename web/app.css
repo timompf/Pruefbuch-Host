@@ -1001,9 +1001,8 @@ dialog.anleitungpopup .wikitext{overflow-wrap:anywhere}dialog.anleitungpopup .wi
 #sg-vorschlag .sg-kopf{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 #sg-vorschlag .sg-kopf input:not([type=checkbox]){flex:1 1 10em;min-width:0}
 #sg-vorschlag .sg-mitglieder{list-style:none;padding-left:1.6em;margin:4px 0}
-#sg-vorschlag .sg-mitglieder li{margin:3px 0;overflow-wrap:anywhere}
-#sg-vorschlag .sg-mitglieder select{max-width:100%}
-#sg-vorschlag .sg-knoepfe{display:inline-flex;gap:4px;margin-left:4px}
+#sg-vorschlag .sg-mitglieder li{margin:3px 0;overflow-wrap:anywhere;display:grid;grid-template-columns:minmax(0,1fr) minmax(8rem,13rem);gap:6px;align-items:center}
+#sg-vorschlag .sg-mitglieder select{width:100%;min-width:0}
 /* P2.3: Gegenüberstellung Import ↔ Anlage – festes Raster: links Import, rechts vorhandene Gruppen; schmal untereinander */
 #sg-vorschlag .sg-abgleich{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:12px;align-items:start}
 #sg-vorschlag .sg-abgleich h4{margin:6px 0 0}
@@ -1200,6 +1199,7 @@ ul.knopfspalte{list-style:none;padding:0;margin:4px 0}
 ul.knopfspalte li{display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:8px;align-items:center;padding:4px 0;border-bottom:1px solid var(--linie);overflow-wrap:anywhere}
 ul.knopfspalte li:last-child{border-bottom:0}
 ul.knopfspalte li>.knopfreihe{justify-content:flex-end;flex-wrap:nowrap}
+ul.knopfspalte li>.knopfreihe{width:auto}ul.knopfspalte li>.knopfreihe>.b,ul.knopfspalte li>.b{flex:none;white-space:nowrap}
 @media (max-width:700px){.ki-raster{grid-template-columns:minmax(0,1fr) max-content}.ki-raster>.ki-namen{grid-column:1/-1}.ki-raster>.ki-ziel,.ki-raster>.ki-knopf{border-top:0;padding-top:0}.ki-raster>.ki-kopf{display:none}}
 /* Import & Zentrale (20.12.2026): Bereichskarten im festen Raster, Knöpfe unten an fester Stelle */
 .iz-karten{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:10px;align-items:stretch}
