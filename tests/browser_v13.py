@@ -89,7 +89,7 @@ with sync_playwright() as p:
     pg.goto(URL + "/#/anlage/a1/technik/gruppen")
     pg.locator('input[data-c="mgWahl"]').first.click(); pg.click('#mg-auswahl [data-w="ring"]')      # seit 13.12.2026: Auswahl und Sammelaktion statt Zuweisen-Modus
     pg.locator("dialog[open] #ma-ring").select_option(label="anderer Wert …"); pg.locator("dialog[open] #ma-ring").fill("Ring Z"); ok(pg); time.sleep(0.4)
-    expect(pg.locator("td", has_text="Ring Z").first).to_be_visible()
+    expect(pg.locator("#mx-k-ring", has_text="Ring Z")).to_be_visible()   # seit 20.12.2026: Primärleitungen als Vorschau-Kachel
     pg.click('[data-a="mgKeine"]')
 
     # --- Word: Meldegruppenverzeichnis ausgeben und wieder einlesen
