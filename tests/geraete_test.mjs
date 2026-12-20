@@ -226,5 +226,34 @@ t(rg.map(z => z[1]).filter(Boolean).join() === 'Z,FBF,N,So,Mod,S,Sonst', 'D2 (se
   t(G.artikelZuordnen({ marke: 'Hekatron', typ: 'B9-PSU' }, K).treffer?.rolle === 'netzgeraet', 'Zuordnung B9-PSU');
   t(G.artikelZuordnen({ marke: 'Esser', typ: '4Gr/2Rel' }, K).treffer?.artnr === '808613.10', 'Synonym Esser 4Gr/2Rel');
   t(G.artikelZuordnen({ marke: 'Esser', typ: 'Alarm.' }, K).treffer?.artnr === '808623' && G.artikelZuordnen({ marke: 'Esser', typ: 'FCT LP' }, K).treffer?.artnr === '808621', 'Synonyme Esser Alarm./FCT LP'); }
+
+// ---------- Import & Zentrale (Task 7): Hauptzentrale, mehrere Zentralen im Geräteverzeichnis
+{ const ZA = { id: 'gA', kat: 'zentrale', unterart: 'Zentrale', bez: 'BMZ', hersteller: 'Hekatron', typ: 'B8-SCU-2', znr: '1', haupt: true, sw: '5.2' },
+    ZB = { id: 'gB', kat: 'zentrale', unterart: 'Zentrale', bez: 'BMZ', hersteller: 'Hekatron', typ: 'B9-X2-2', znr: '2' },
+    BG = { id: 'gC', kat: 'zentrale', unterart: 'Baugruppe', bez: 'Ringmodul', hersteller: 'Hekatron', typ: 'B8-DXI2', znr: '2', steckplatz: '3' },
+    ALT = { id: 'gD', kat: 'zentrale', bestandteil: true, bez: 'Bestandteil', typ: 'X', znr: '1' };
+  const L = G.hauptzentraleSetzen([ZA, ZB, BG, ALT], 'gB');
+  t(L.filter(g => g.haupt).map(g => g.id).join() === 'gB', 'Hauptzentrale umgesetzt: nur B', L);
+  t(G.hauptzentraleSetzen([ZA, ZB], 'gC').filter(g => g.haupt).map(g => g.id).join() === 'gA', 'Baugruppe kann nicht Hauptzentrale sein → bleibt A');
+  t(G.hauptzentraleSetzen([{ ...ZA, haupt: false }, ZB]).filter(g => g.haupt).map(g => g.id).join() === 'gA', 'ohne Auswahl und ohne Hauptzentrale → erste Zentrale');
+  t(G.hauptzentraleSetzen([ZA, { ...ZB, haupt: true }]).filter(g => g.haupt).map(g => g.id).join() === 'gA', 'zwei Hauptzentralen ohne Auswahl → die erste bleibt');
+  t(G.hauptzentraleSetzen([BG]).every(g => !g.haupt) && G.hauptzentraleSetzen([]).length === 0, 'ohne Zentrale keine Hauptzentrale');
+  t(G.hauptzentraleSetzen([ZA, ZB], 'gB')[0] !== ZA && ZA.haupt === true, 'rein: Eingabe unverändert');
+  const az = G.anlageZentrale(L);
+  t(az?.hersteller === 'Hekatron' && az.modell === 'B9-X2-2', 'Anlage: Hersteller/Modell aus der Hauptzentrale', az);
+  t(G.anlageZentrale([ZA]).firmware === '5.2' && G.anlageZentrale([BG]) === null && G.anlageZentrale([]) === null, 'Firmware aus der Hauptzentrale; ohne Zentrale null');
+  t(G.istBaugruppe(BG) && G.istBaugruppe(ALT) && !G.istBaugruppe(ZA) && !G.istBaugruppe({ kat: 'modul' }), 'Baugruppe erkannt (unterart oder bestandteil)');
+  const zf = G.zentraleFelder({ hersteller: 'Esser', modell: 'IQ8', firmware: '1.0' }, L);
+  t(zf.hersteller === 'Hekatron' && zf.modell === 'B9-X2-2' && !('firmware' in zf), 'Abschluss: Hersteller/Modell aus der Hauptzentrale, Firmware nur wenn leer', zf);
+  t(Object.keys(G.zentraleFelder({ hersteller: 'Hekatron', modell: 'B8-SCU-2' }, [ZA])).join() === 'firmware' && Object.keys(G.zentraleFelder({}, [BG])).length === 0, 'nur Abweichungen; ohne Zentrale nichts');
+  const UE = G.hauptzentraleSetzen([ZA, { ...ZB, haupt: true }]);   // Bestand A ist Hauptzentrale, Entwurf bringt B mit Haken ohne Auswahl
+  t(UE.filter(g => g.haupt).length === 1 && UE[0].haupt, 'Übernahme: bestehende Hauptzentrale bleibt die einzige');
+  const V = G.geraeteverzeichnis({ geraete: [BG, ZA, ZB, { ...BG, id: 'gE', znr: '1' }], katalog: K });
+  const bez = V.map(z => z[1]);
+  t(bez.indexOf('BMZ – Zentrale 1 (Hauptzentrale)') === 0 && bez.indexOf('BMZ – Zentrale 2') > 0, 'zwei Zentralen: eigene Abschnitte, Hauptzentrale benannt', V);
+  const i1 = bez.indexOf('BMZ – Zentrale 1 (Hauptzentrale)'), i2 = bez.indexOf('BMZ – Zentrale 2');
+  t(bez[i1 + 1] === 'Ringmodul' && V[i1 + 2][1] === '' && bez[i2 + 1] === 'Ringmodul', 'Baugruppen unter ihrer Zentrale, Leerzeile zwischen den Zentralen', V);
+  const V1 = G.geraeteverzeichnis({ geraete: [ZA, { ...BG, znr: '' }], katalog: K });
+  t(V1[0][1] === 'BMZ' && V1.length === 2, 'eine Zentrale: ohne Zusatz und ohne Leerzeile', V1); }
 console.log(`geraete: ${ok} ok, ${nok} Fehler`);
 if (nok) process.exit(1);

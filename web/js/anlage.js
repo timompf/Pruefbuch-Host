@@ -15,7 +15,7 @@ import * as SMU from './steuermatrixui.js';
 import * as SMX from './steuermatrix.js';
 import { plausOffen, plausAnlage, plausNetz, plausHtml } from './plaus.js';
 import { revMarke, inRev } from './revision.js';
-import { steuerAusGeraet, istUeGeraet } from './geraete.js';
+import { steuerAusGeraet, istUeGeraet, hauptzentraleSetzen, zentraleFelder, istBaugruppe, znrVon } from './geraete.js';
 import { modulAdresse, modulOffen, tnAusPruefung, tnFelder, ringeZuFeldern } from './blockschaltbild.js';
 import * as RA from './ringabgleich.js';
 import { teilnehmerQuelle } from './ringquelle.js';
@@ -478,9 +478,11 @@ async function listenDialog(feld, titel, FELDER, i, vor = {}, dazu = {}) {   // 
   const gl = feld === 'geraeteliste';
   const ok = await dialog(titel, `${feld === 'netz' && w.modul ? `<p class="mut" id="nt-modul">an Modul ${esc(modulAdresse(w.modul))}</p>` : ''}<div class="raster">${felder(FELDER, w)}</div>${feld === 'netz' ? netzRechnungHtml(w) : ''}${gl && F.typInfo(a.typ).steuer ? ueBlockHtml(w) : ''}`, {
     knoepfe: `${i >= 0 ? '<button class="b gefahr" value="weg">Löschen</button>' : ''}<button type="button" class="b" data-zu>Abbrechen</button><button class="b primaer" value="ok">Speichern</button>`,
-    beiOk: d => { pflicht(d); const x = gl ? ueLesen(d, geraetLesen(lesen(d))) : (({ typsuche, ...r }) => r)(lesen(d)); pruef(x); x.id = w.id || feld[0] + Date.now().toString(36); const gx = { ...w, ...x }, wg = gl ? weitergabe(a, gx, w) : {}; if (gx.steuerId) x.steuerId = gx.steuerId; if (i >= 0) L[i] = { ...w, ...x }; else L.push({ ...vor, ...x }); speichere('anlage', AID, { [feld]: L, ...dazu, ...wg }); }
+    beiOk: d => { pflicht(d); const x = gl ? ueLesen(d, geraetLesen(lesen(d))) : (({ typsuche, ...r }) => r)(lesen(d)); pruef(x); x.id = w.id || feld[0] + Date.now().toString(36); const gx = { ...w, ...x }, wg = gl ? weitergabe(a, gx, w) : {}; if (gx.steuerId) x.steuerId = gx.steuerId; const neu = i >= 0 ? { ...w, ...x } : { ...vor, ...x }; if (gl) for (const f of ZF_SCHLUESSEL) if (!(f in x)) delete neu[f];   // geleerte Zusatzfelder (auch „Hauptzentrale“) entfallen
+      if (i >= 0) L[i] = neu; else L.push(neu); const L2 = gl ? hauptzentraleSetzen(L, x.haupt ? x.id : null) : L;
+      speichere('anlage', AID, { [feld]: L2, ...dazu, ...wg, ...(gl && x.haupt ? zentraleFelder(a, L2) : {}) }); }
   }, gl ? geraetSichtbar : feld === 'netz' ? netzRechnungBinden : null);
-  if (ok === 'weg' && await frage('Löschen', 'Eintrag wirklich löschen?', 'Löschen')) { L.splice(i, 1); speichere('anlage', AID, { [feld]: L }); }
+  if (ok === 'weg' && await frage('Löschen', 'Eintrag wirklich löschen?', 'Löschen')) { L.splice(i, 1); speichere('anlage', AID, { [feld]: gl ? hauptzentraleSetzen(L) : L }); }
   if (ok && ok !== 'weg' && gl && F.typInfo(a.typ).steuer) await ueSteuerungAnlage(w);
   if (ok) UI.neuZeichnen();
 }
@@ -659,10 +661,15 @@ export function typOptionen({ kat = '', unterart = '', hersteller = '', typsuche
   }
   return [...G].map(([name, werte]) => ({ name, werte }));
 }
-export const GLF = [['kat', 'Kategorie', 'wahl', { werte: GKAT, std: 'sonstige', hilfe: NETZ_HINWEIS }], ['unterart', 'Unterart', 'wahl', { werte: () => F.GERAETETYPEN.unterarten?.fwp || [] }],
+/** Import & Zentrale (20.12.2026): Zusatzfelder nur bei Kategorie Zentrale (Zentrale bzw. Baugruppe); „Hauptzentrale“ nur bei einer Zentrale */
+export const ZFELDER = [['znr', 'Zentrale-Nr.', 'text', { max: 8, platz: '1' }], ['steckplatz', 'Steckplatz', 'text', { max: 40 }], ['artnr', 'Art.-Nr.', 'text', { max: 40 }],
+  ['sn', 'Seriennummer', 'text', { max: 40 }], ['prod', 'Produktionsdatum', 'datum'], ['sw', 'SW-Version', 'text', { max: 40 }], ['haupt', 'Hauptzentrale des Objekts', 'check']];
+const ZF_SCHLUESSEL = ZFELDER.map(f => f[0]);
+export const GLF = [['kat', 'Kategorie', 'wahl', { werte: GKAT, std: 'sonstige', hilfe: NETZ_HINWEIS }], ['unterart', 'Unterart', 'wahl', { werte: () => [...(F.GERAETETYPEN.unterarten?.fwp || []), ...(F.GERAETETYPEN.unterarten?.zentrale || [])] }],   // Optionen je Kategorie: geraetSichtbar
   ['hersteller', 'Hersteller', 'auswahl', { werte: geraetHersteller }], ['typsuche', 'Typ suchen', 'text', { max: 60, platz: 'Typ, Bezeichnung oder Art.-Nr.' }],
   ['typ', 'Typ', 'auswahl', { nach: { feld: ['hersteller', 'kat', 'unterart', 'typsuche'], optionen: typOptionen } }],
-  ['bez', 'Bezeichnung', 'text', { pflicht: true }], ['fbl', `${FBL} (Blockschaltbild)`, 'check'], ['anz', 'Anzahl', 'zahl'], ['vds', 'VdS-Nummer', 'text'], ['bem', 'Bemerkung', 'text'], ['alsSteuer', 'als Steuergruppe anlegen', 'check']];
+  ['bez', 'Bezeichnung', 'text', { pflicht: true }], ['fbl', `${FBL} (Blockschaltbild)`, 'check'], ['anz', 'Anzahl', 'zahl'], ['vds', 'VdS-Nummer', 'text'],
+  ...ZFELDER, ['bem', 'Bemerkung', 'text'], ['alsSteuer', 'als Steuergruppe anlegen', 'check']];
 /** Typ des Geräte-Dialogs (Marke aus der gewählten Option, sonst Suche über Typ und Hersteller) */
 function dialogTyp(d) {
   const e = d.querySelector('#f-typ'), w = e?.value; if (!w) return null;
@@ -686,7 +693,10 @@ export function geraetSichtbar(d) {
     const fb = d.querySelector('#f-fbl'); if (fb) fb.checked = istFbl(d.querySelector('#f-bez')?.value);
     vdsHinweis(d);
   }
-  for (const [sel, an] of [['#f-unterart', kat === 'fwp'], ['#f-alsSteuer', kat === 'modul'], ['#f-fbl', kat === 'signalgeber']]) { const l = d.querySelector(sel)?.closest('label'); if (l) l.hidden = !an; }
+  const ua = d.querySelector('#f-unterart'), UA = F.GERAETETYPEN.unterarten?.[kat] || [];
+  if (ua) { for (const o of ua.options) o.hidden = !!o.value && !UA.includes(o.value); if (ua.value && !UA.includes(ua.value)) ua.value = ''; }   // Unterarten der gewählten Kategorie
+  const bg = kat === 'zentrale' && ua?.value === 'Baugruppe';
+  for (const [sel, an] of [['#f-unterart', UA.length > 0], ['#f-alsSteuer', kat === 'modul'], ['#f-fbl', kat === 'signalgeber'], ...ZFELDER.map(([f]) => [`#f-${f}`, kat === 'zentrale' && !(f === 'haupt' && bg)])]) { const l = d.querySelector(sel)?.closest('label'); if (l) l.hidden = !an; }
   const ue = d.querySelector('#ue-meldungen'); if (ue) ue.hidden = !istUeGeraet({ kat, unterart: d.querySelector('#f-unterart')?.value });   // 3.4 B4
 }
 // ---------- Lastenheft 16.12.2026 (3.4 B4): Übertragungseinrichtung – „Übertragene Meldungen“, je Meldung ein Feld; jede Meldung wird eine Steuerung
@@ -709,7 +719,13 @@ export async function ueEntfernenFragen(ab, steuer) {
 }
 /** Gelesenen Geräte-Eintrag bereinigen: ausgeblendete Felder leer; das Häkchen fbl wird nicht gespeichert; die Bezeichnung
  *  setzt allein der change-Handler beim Anhaken – beim Speichern bleibt bez, wie sie im Feld steht */
-export const geraetLesen = ({ fbl, typsuche, ...x }) => ({ ...x, kat: x.kat || 'sonstige', unterart: x.kat === 'fwp' ? x.unterart || '' : '', alsSteuer: x.kat === 'modul' && !!x.alsSteuer });
+export const geraetLesen = ({ fbl, typsuche, ...x }) => {
+  const kat = x.kat || 'sonstige', zen = kat === 'zentrale', unterart = kat === 'fwp' || zen ? x.unterart || '' : '';
+  const r = { ...x, kat, unterart, alsSteuer: kat === 'modul' && !!x.alsSteuer };
+  for (const f of ZF_SCHLUESSEL) if (!zen || (f !== 'haupt' && !String(r[f] ?? '').trim())) delete r[f];   // Zusatzfelder nur bei der Zentrale, leere weglassen
+  if (zen) { if (unterart !== 'Baugruppe' && x.haupt) r.haupt = true; else delete r.haupt; }
+  return r;
+};
 // Typwahl im Geräte-Dialog: Bezeichnung und VdS-Nr. vorbelegen, solange leer (bzw. selbst vorbelegt); Typ eines anderen Herstellers setzt dessen Namen
 document.addEventListener('change', e => {
   const d = e.target.closest?.('dialog'); if (!d || !d.querySelector('#f-alsSteuer')) return;
@@ -738,11 +754,22 @@ document.addEventListener('input', e => {
   if (e.target.id === 'f-vds' && d.querySelector('#f-alsSteuer')) vdsHinweis(d);
 });
 export const GLSP = [['kat', 'Kategorie'], ['anz', 'Anzahl'], ['bez', 'Bezeichnung'], ['hersteller', 'Hersteller'], ['typ', 'Typ'], ['vds', 'VdS-Nummer'], ['bem', 'Bemerkung']];
-export const glZelle = (g, k) => k === 'kat' ? `${esc(katName(g))}${g.kat === 'fwp' && g.unterart ? `<br><small class="mut">${esc(g.unterart)}</small>` : ''}` : esc(g[k] ?? '');
+/** Import & Zentrale (20.12.2026): Zusatzangaben einer Zentrale bzw. Baugruppe unter der Bezeichnung */
+const zentraleZusatz = g => g?.kat !== 'zentrale' ? '' : [g.znr ? `Zentrale ${g.znr}` : '', g.steckplatz ? `Steckplatz ${g.steckplatz}` : '', g.artnr ? `Art.-Nr. ${g.artnr}` : '', g.sn ? `SN ${g.sn}` : '', g.sw ? `SW ${g.sw}` : ''].filter(Boolean).join(' · ');
+export const glZelle = (g, k) => k === 'kat' ? `${esc(katName(g))}${(g.kat === 'fwp' || g.kat === 'zentrale') && g.unterart ? `<br><small class="mut">${esc(g.unterart)}</small>` : ''}`
+  : k === 'bez' ? `${esc(g.bez ?? '')}${g.haupt ? ' <span class="marke gruen">Hauptzentrale</span>' : ''}${zentraleZusatz(g) ? `<br><small class="mut">${esc(zentraleZusatz(g))}</small>` : ''}` : esc(g[k] ?? '');
+/** Reihenfolge der Geräteaufstellung: bei mehreren Zentralen je Zentrale (Nr.) zuerst die Zentrale, dann ihre Baugruppen; übrige Geräte danach wie erfasst → [[gerät, index]] */
+export function glReihe(L) {
+  const R = (L || []).map((g, i) => [g, i]), Z = R.filter(([g]) => g?.kat === 'zentrale'), N = [...new Set(Z.map(([g]) => znrVon(g)))];
+  if (N.length < 2) return R;
+  N.sort((a, b) => a.localeCompare(b, 'de', { numeric: true }));
+  const rang = ([g, i]) => g?.kat === 'zentrale' ? N.indexOf(znrVon(g)) * 2 + (istBaugruppe(g) ? 1 : 0) : N.length * 2 + i / 1e6;
+  return [...R].sort((a, b) => rang(a) - rang(b) || a[1] - b[1]);
+}
 function geraeteliste(z, a) {
   const L = a.geraeteliste || [], ed = technikEd(a), V = Object.entries(a).filter(([k, v]) => k.startsWith('gv_') && v);
   z.innerHTML = `<div class="titelzeile"><h2>Geräteaufstellung</h2><div class="knopfreihe">${ed ? '<button class="b primaer" data-a="glNeu">＋ Gerät</button><button class="b" data-a="glEinlesen">Aus Word/Excel einlesen</button>' : ''}${L.length ? '<button class="b" data-a="glWord">Geräteaufstellung (Word)</button>' : ''}</div></div>
-    <table class="liste"><thead><tr>${GLSP.map(f => `<th>${f[1]}</th>`).join('')}<th></th></tr></thead><tbody>${L.map((g, i) => `<tr>${GLSP.map(([k]) => `<td>${glZelle(g, k)}</td>`).join('')}<td>${ed ? `<button class="b mini" data-a="glBearb" data-i="${i}">Bearbeiten</button>` : ''}</td></tr>`).join('')}</tbody></table>
+    <table class="liste"><thead><tr>${GLSP.map(f => `<th>${f[1]}</th>`).join('')}<th></th></tr></thead><tbody>${glReihe(L).map(([g, i]) => `<tr>${GLSP.map(([k]) => `<td>${glZelle(g, k)}</td>`).join('')}<td>${ed ? `<button class="b mini" data-a="glBearb" data-i="${i}">Bearbeiten</button>` : ''}</td></tr>`).join('')}</tbody></table>
     ${L.length ? '' : '<p class="leer">Noch keine Geräte erfasst (z. B. Zentrale, Bedienfelder, Netzteile, Koppler, Signalgeber mit VdS-Nummer).</p>'}
     ${V.length ? `<div class="karte" id="gl-vorgemerkt"><h3>Aus dem Plan vorgemerkt <small class="mut">${V.length}</small></h3><p class="mut klein">Symbole ohne MG/Nr., die im Planeditor „übernommen“ wurden. Sie stehen erst nach „Übernehmen …“ in der Geräteaufstellung.</p>
       <table class="liste eng"><thead><tr><th>Bezeichnung</th><th>Typ</th><th>Adresse/SN</th><th>Plan</th><th></th></tr></thead><tbody>${V.map(([k, v]) => `<tr><td>${esc(v.name || '')}</td><td>${esc(v.typ || '')}</td><td>${esc(v.adr || '')}</td><td>${esc(hol(v.plan)?.name || '')}</td><td class="aktion">${ed ? `<button class="b mini" data-a="glVorUeber" data-k="${esc(k)}">Übernehmen …</button><button class="b mini gefahr" data-a="glVorWeg" data-k="${esc(k)}">Verwerfen</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : ''}`;
