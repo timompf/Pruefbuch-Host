@@ -10,6 +10,7 @@ import { ringeZuFeldern } from './blockschaltbild.js';
 import { dokHash, dokStand } from './signatur.js';
 import { S, hol, liste, speichere, loesche } from './speicher.js';
 import * as F from './fach.js';
+import * as ZA from './zentralenausbau.js';
 import { ibnHtml, pruefungDrucken, IBN_ZUSATZ } from './protokoll.js';
 import * as ENT from './entwurf.js';
 import * as MU from './messungui.js';
@@ -43,10 +44,12 @@ const zentraleDa = a => (a?.geraeteliste || []).some(g => g && g.kat === 'zentra
 const bestandteilZeile = (i, w = {}) => `<div class="zb-zeile" data-zb="${i}"><input data-zbf="bez" placeholder="Bestandteil (z. B. Bedienfeld, Ringmodul)" value="${esc(w.bez || '')}" maxlength="80" aria-label="Bestandteil"><input data-zbf="typ" placeholder="Typ" value="${esc(w.typ || '')}" maxlength="60" aria-label="Typ"><input data-zbf="anz" type="number" min="1" max="99" value="${esc(w.anz || '1')}" aria-label="Anzahl"><button type="button" class="b mini" data-zbweg aria-label="Zeile entfernen">✕</button></div>`;
 function zentraleHtml(a) {
   // Teil F (19.12.2026): Hersteller und Typ stehen aus den Anlagendaten schon da (unbekannter Typ im Freitext) – nur prüfen, nicht neu eingeben
-  const vor = VB.zentraleVorwahl(a, typOptionen({ kat: 'zentrale', hersteller: a.hersteller || '' }).flatMap(g => g.werte.map(w => w[0])));
+  // 20.12.2026: nur Zentralen (keine Baugruppen); ein älterer Typ der Anlage (z. B. Teilzentrale „B9-X2-2“) wird auf seine Zentrale abgebildet
+  const zk = a?.modell ? ZA.zentraleTyp({ marke: a.hersteller, typ: a.modell }, F.GERAETETYPEN, e => F.artikelZuordnen(e)) : null;
+  const vor = VB.zentraleVorwahl(zk ? { ...a, modell: zk.typ } : a, typOptionen({ kat: 'zentrale', unterart: 'Zentrale', hersteller: a.hersteller || '' }).flatMap(g => g.werte.map(w => w[0])));
   return `<fieldset class="feld breit" id="ib-zentrale"><legend>Zentrale <small class="mut">${vor.ztyp || vor.ztypfrei ? '(aus der Anlage vorbelegt – bitte prüfen)' : '(Pflicht bei neuer Anlage)'}</small></legend><div class="raster">${felder([
     ['zhersteller', 'Hersteller', 'auswahl', { werte: geraetHersteller, pflicht: true }],
-    ['ztyp', 'Zentralentyp', 'auswahl', { nach: { feld: 'zhersteller', optionen: ({ zhersteller }) => typOptionen({ kat: 'zentrale', hersteller: zhersteller }) } }],
+    ['ztyp', 'Zentralentyp', 'auswahl', { nach: { feld: 'zhersteller', optionen: ({ zhersteller }) => typOptionen({ kat: 'zentrale', unterart: 'Zentrale', hersteller: zhersteller }) } }],
     ['ztypfrei', 'anderer Typ (Freitext)', 'text', { max: 60 }]], vor, 'zt-')}</div>
     <p class="feldhinweis" id="zt-hinweis" aria-live="polite"></p><div id="zt-teile"></div><button type="button" class="b klein" id="zt-teilneu">＋ Bestandteil</button></fieldset>`;
 }
@@ -78,8 +81,8 @@ export async function ibnStarten(aid, vor0 = {}) {
       const id = speichere('pruefung', null, { anlage: aid, art: 'Inbetriebnahme', jahr: +x.datum.slice(0, 4), tage: [x.datum], datum: x.datum, techniker: [x.techniker], status: 'laufend', begonnen: jetztIso(), ibk, ...(vb.anzahl ? { ibkAus: vb.aus, ...(letzte && Object.values(vb.aus).includes('letzte') ? { ibkVon: letzte.datum || '' } : {}) } : {}), ckab: true, ...((x.auftrag || vor0.auftrag) ? { auftrag: x.auftrag || vor0.auftrag } : {}) });
       vorgangAuftragSichern('pruefung', id);   // Lastenheft 16.12. (1.0a): jeder Vorgang hängt an einem Auftrag
       ringeInVorgang(id);   // 1.8: Ringe der Anlage als Ausgangsstand
-      if (zt) { const f = F.typFinden(zt.typ, zt.hersteller), zid = 'g' + Date.now().toString(36), Z = { [`el_geraeteliste_${zid}`]: { id: zid, kat: 'zentrale', bez: f?.bez || 'Brandmelderzentrale', hersteller: zt.hersteller, typ: zt.typ, vds: f?.vds || '', ...(f?.artnr ? { artnr: f.artnr } : {}), anz: '1' } };
-        zt.teile.forEach((t, i) => { const bid = zid + 'b' + i; Z[`el_geraeteliste_${bid}`] = { id: bid, kat: 'zentrale', bestandteil: true, bez: t.bez || 'Bestandteil', typ: t.typ, hersteller: zt.hersteller, anz: t.anz }; });
+      if (zt) { const f = F.typFinden(zt.typ, zt.hersteller), zid = 'g' + Date.now().toString(36), Z = { [`el_geraeteliste_${zid}`]: { id: zid, kat: 'zentrale', unterart: 'Zentrale', bez: f?.bez || 'Brandmelderzentrale', hersteller: zt.hersteller, typ: zt.typ, vds: f?.vds || '', ...(f?.artnr ? { artnr: f.artnr } : {}), anz: '1' } };
+        zt.teile.forEach((t, i) => { const bid = zid + 'b' + i; Z[`el_geraeteliste_${bid}`] = { id: bid, kat: 'zentrale', unterart: 'Baugruppe', bestandteil: true, bez: t.bez || 'Bestandteil', typ: t.typ, hersteller: zt.hersteller, anz: t.anz }; });
         speichere('pruefung', id, Z); }   // 1.8 (Zentrale vollständig): Geräte im Entwurf, beim Abschluss in die Geräteaufstellung
       startenBeimAnlegen('pruefung', id, x.datum); return id;   // Vor-Ort-Eintrag am Auftrag bzw. an der IBN (Spec C)
     }

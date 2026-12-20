@@ -669,7 +669,7 @@ export function geraetHersteller() {
 /** Typauswahl als Gruppen: zuerst die Marke, bei Feuerwehrperipherie danach „andere Hersteller“, eigene Typen bei ihrer Marke */
 export function typOptionen({ kat = '', unterart = '', hersteller = '', typsuche = '' } = {}) {   // P1.10: Typen erst ab Hersteller oder Suchtext
   const k = kat === 'sonstige' ? '' : kat, G = new Map();
-  for (const t of F.typenFuer({ kat: k, unterart: k === 'fwp' ? unterart : '', hersteller, suche: typsuche })) {
+  for (const t of F.typenFuer({ kat: k, unterart: k === 'fwp' || k === 'zentrale' ? unterart : '', hersteller, suche: typsuche })) {   // Zentrale: Zentralen bzw. Baugruppen (20.12.2026)
     const n = t.fremd ? 'andere Hersteller' : t.marke || 'Typen';
     if (!G.has(n)) G.set(n, []);
     G.get(n).push([t.typ, `${t.fremd ? t.marke + ' ' : ''}${t.typ}${t.bez ? ' – ' + t.bez : ''}${t.unsicher ? ' (unsicher)' : ''}`, { marke: t.marke || '' }]);   // unsicher: nicht aus Katalog/Datenblatt belegt
