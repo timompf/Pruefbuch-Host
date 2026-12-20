@@ -22,7 +22,7 @@ const TABS = [
   ['abgleich', 'Abgleich', 0, 'Dieses Gerät'], ['darstellung', 'Darstellung', 0, 'Dieses Gerät'],
   ['benutzer', 'Benutzer & Rechte', 3, 'Team'], ['techniker', 'Techniker', 3, 'Team'], ['geraete', 'Geräte & Kopplung', 3, 'Team'],
   ['firma', 'Firma & Dokumente', 3, 'Firma'],
-  ['anlagentypen', 'Anlagentypen & Prüfpunkte', 3, 'Prüfung & Wartung'], ['pruefung', 'Fristen & Prüfergebnisse', 3, 'Prüfung & Wartung'], ['checklisten', 'Checklisten & TAB', 3, 'Prüfung & Wartung'],
+  ['anlagentypen', 'Anlagentypen', 3, 'Prüfung & Wartung'], ['pruefung', 'Fristen & Prüfergebnisse', 3, 'Prüfung & Wartung'], ['checklisten', 'Checklisten & TAB', 3, 'Prüfung & Wartung'],
   ['hersteller', 'Hersteller & Typen', 3, 'Listen & Kataloge'], ['listen', 'Auswahllisten', 3, 'Listen & Kataloge'], ['symbole', 'Plansymbole', 3, 'Listen & Kataloge'],
   ['uebernahme', 'Datenübernahme', 3, 'Daten & Server'], ['importvorlagen', 'Import-Begriffe', 3, 'Daten & Server'], ['konflikte', 'Gleichzeitige Änderungen', 2, 'Daten & Server'], ['server', 'Server & Sicherung', 3, 'Daten & Server'],
   ['info', 'Über das Programm', 0, 'Programm']];

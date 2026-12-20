@@ -29,7 +29,7 @@ Konto & Geräte · E-Mail · Synchronisierung · Benutzer · Techniker · Auswah
 | | Techniker (`techniker`) | Namen aus den Daten, zusammenführen | Admin |
 | | Geräte & Kopplung (`geraete`) | Gerät koppeln, Anfragen freigeben, gekoppelte und angemeldete Geräte, Vorgaben für alle Geräte (Datenumfang, Termin-Vorschau, Sperrfrist), Bluetooth | Admin, nur am Server |
 | Firma | Firma & Dokumente (`firma`) | Firmenname, Nachweise üblicherweise, Firmenlogo, Word-Vorlagen | Admin |
-| Prüfung & Wartung | Anlagentypen & Prüfpunkte (`anlagentypen`) | Katalog-Editor | Admin |
+| Prüfung & Wartung | Anlagentypen (`anlagentypen`) | Katalog-Editor | Admin |
 | | Fristen & Prüfergebnisse (`pruefung`) | Lebensdauer der Melder, Akkus, Prüfergebnisse der Melder | Admin |
 | | Checklisten & TAB (`checklisten`) | Checklisten Unterweisung/Übergabe/Abnahme, TAB-Zuordnung der Orte | Admin |
 | Listen & Kataloge | Hersteller & Typen (`hersteller`) | Anlagen, Akkus, eigene Gerätetypen | Admin |
