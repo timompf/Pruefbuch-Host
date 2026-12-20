@@ -2,7 +2,7 @@
 // Jeder Abschnitt ist eine eigene Seite. „Nicht OK“, Messwerte außerhalb der Grenze, zu kurze Überbrückungszeit und zu leise Räume
 // werden beim Abschließen als Mangel angelegt. Danach ist das Protokoll unveränderlich (Storno möglich).
 import { A, UI, $, $$, esc, de, heute, jetztIso, uid, dialog, frage, felder, lesen, pflicht, toast, zahl, komma, mehrzahl } from './kern.js';
-import { anleitungLink } from './wiki.js';
+import { anleitungLink, anleitungA } from './wiki.js';
 import { vorgangAuftragSichern } from './vorgangauftrag.js';
 import * as RA from './ringabgleich.js';
 import { geraetHersteller, typOptionen } from './anlage.js';
@@ -238,10 +238,10 @@ function melderPruefung(c, p, a) {
   const n = { ok: 0, mangel: 0, pnm: 0 }; for (const m of M) if (n[E[m.key]?.e] !== undefined) n[E[m.key].e]++;
   const w = ENT.entwurfMitBestand(p, a.gruppen), zt = ENT.typZaehlung(w, E, M.map(m => m.key));
   const RV = reihenfolgeVon(p, a), RFK = new Map(RV.map(r => [`${r.mg}/${r.nr}`, r]));   // 16.12.2026 (2.1): Klicknummer am Melder
-  c.innerHTML = `<div class="titelzeile"><h2>Prüfung der Melder</h2>${PRUEF_KNOEPFE.map(f => f(p, a)).join('')}</div>${anleitungLink('bedienung-melderpruefung')}
+  c.innerHTML = `<div class="titelzeile"><h2>Prüfung der Melder</h2>${PRUEF_KNOEPFE.map(f => f(p, a)).join('')}</div>
     <p class="mut">Geprüft werden die Melder im Prüfumfang: neu, in Umbau und getauscht. Die Anzahl geprüfter Melder wird daraus abgeleitet.</p>
     <div class="kennzahlen"><span><b>${n.ok}</b> geprüft</span><span><b class="rot">${n.mangel}</b> Mangel</span>${n.pnm ? `<span><b>${n.pnm}</b> nicht möglich</span>` : ''}<span><b>${M.length - n.ok - n.mangel - n.pnm}</b> offen</span><span><b>${M.length}</b> im Prüfumfang</span>${Object.entries(zt.nachTyp).map(([t, z]) => `<span>${esc(t)} × ${z}</span>`).join('')}</div>
-    ${M.length ? `<p class="mut klein" id="mx-hinweis">Ein Klick schaltet weiter: geprüft → Mangel → nicht möglich → offen. Rechtsklick (am Handy: lange drücken) öffnet das Menü mit allen Ergebnissen, Bemerkung, Plan und Notiz – auch an der Gruppe („⋯“).</p>${MX.filterLeiste('p:' + p.id, MM, { stand: ['offen', 'ungeprueft', 'ok', 'mangel', 'nicht', 'bem'] })}
+    ${M.length ? `<p class="mut klein" id="mx-hinweis">Ein Klick schaltet weiter: geprüft → Mangel → nicht möglich → offen. Rechtsklick (am Handy: lange drücken) öffnet das Menü mit allen Ergebnissen, Bemerkung, Plan und Notiz – auch an der Gruppe („⋯“). ${anleitungA('bedienung-melderpruefung')}</p>${MX.filterLeiste('p:' + p.id, MM, { stand: ['offen', 'ungeprueft', 'ok', 'mangel', 'nicht', 'bem'] })}
     <p class="legende"><span class="lg"><span class="mz ok">✓</span> geprüft</span> <span class="lg"><span class="mz mangel">✗</span> Mangel</span> <span class="lg"><span class="mz np">–</span> nicht möglich</span> <span class="lg"><span class="mz">&nbsp;</span> offen</span> <span class="lg"><span class="mz mit-bem">&nbsp;</span> mit Bemerkung</span></p>` : ''}
     <div class="melder-matrix" id="ip-matrix">${[...G].map(([mg, L]) => `<div class="mzeile" data-mg="${mg}"><div class="mkopf"><b>MG ${mg}</b><small>${esc(GT[String(mg)]?.text || '')}</small><button class="b mini" data-a="ibGruppeAlle" data-mg="${mg}" title="Alle offenen Melder dieser Gruppe als geprüft">alle ✓</button><button class="b mini" data-gm="${mg}" title="Ganze Gruppe: Mangel, nicht möglich, zurücksetzen …" aria-label="Menü der Meldegruppe ${mg}">⋯</button></div>
       <div class="mzellen">${L.map(m => { const e = E[m.key], u = U.has(m.key), z = MP.zustand(e, null), r = RFK.get(m.key); return `<button class="mz ${z === 'pnm' ? 'np' : z === 'offen' ? '' : z}${e?.bem ? ' mit-bem' : ''} ${u ? 'unsicher' : ''}${r ? ' rb-' + r.stand : ''}" data-klick="${r ? r.klick : ''}" data-a="ibMelder" data-k="${m.key}" data-z="${z}" title="MG ${m.mg} / Melder ${m.nr} · ${esc(ENT.STATUS_TEXT[m.status])}${m.art ? ' · ' + esc(F.melderTypName(m.art)) : ''} · ${MP.ZUSTAND_TEXT[z]}${e?.bem ? ' · ' + esc(e.bem) : ''}${e?.ts ? ' · ' + esc(e.ts) : ''}${u ? ' · erneut prüfen' : ''}">${MX.zelleInhalt(m.art, m.nr, MX.marke(z))}</button>`; }).join('')}</div></div>`).join('')}</div>
