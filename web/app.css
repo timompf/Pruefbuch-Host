@@ -1165,3 +1165,14 @@ table.k-auftrag tbody tr[data-zeilenklick]{cursor:pointer}
 #ib-vorab ul{margin:4px 0 0;padding-left:1.1rem}#ib-vorab li{margin:3px 0}
 .ib-aus{cursor:help}
 #au-status{display:flex;flex-wrap:wrap;gap:6px;align-items:center}#au-status select{min-height:2.4rem;max-width:100%}
+/* Festes Raster für Listen mit Knöpfen */
+.ki-raster{display:grid;grid-template-columns:minmax(0,1fr) minmax(12rem,20rem) max-content;gap:0 12px;align-items:stretch;margin-top:6px}
+.ki-raster>*{min-width:0;padding:7px 0;border-top:1px solid var(--linie);overflow-wrap:anywhere}
+.ki-raster>.ki-kopf{border-top:0;padding:0 0 4px;font-size:.85em;color:var(--mut)}
+.ki-raster .ki-ziel select{width:100%}
+.ki-raster>.ki-ziel,.ki-raster>.ki-knopf{display:flex;align-items:center}
+ul.knopfspalte{list-style:none;padding:0;margin:4px 0}
+ul.knopfspalte li{display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:8px;align-items:center;padding:4px 0;border-bottom:1px solid var(--linie);overflow-wrap:anywhere}
+ul.knopfspalte li:last-child{border-bottom:0}
+ul.knopfspalte li>.knopfreihe{justify-content:flex-end;flex-wrap:nowrap}
+@media (max-width:700px){.ki-raster{grid-template-columns:minmax(0,1fr) max-content}.ki-raster>.ki-namen{grid-column:1/-1}.ki-raster>.ki-ziel,.ki-raster>.ki-knopf{border-top:0;padding-top:0}.ki-raster>.ki-kopf{display:none}}
