@@ -20,6 +20,14 @@ def code(st, x):
     return f[0]["code"] if f else st
 
 
+def feld_abgelehnt(st, x, feld):
+    """Ungültiges Feld: allein gesendet → 400; neben gültigen Feldern → nur dieses Feld abgelehnt (nicht gespeichert, im Ergebnis genannt)"""
+    if code(st, x) == 400:
+        return True
+    e = ((x or {}).get("ergebnisse") or [{}])[0]
+    return feld in [a["feld"] for a in e.get("abgelehnt", [])] and feld not in e.get("d", {})
+
+
 def aend(tok, u, *a):
     return req(u.host, "/api/sync", {"aenderungen": list(a)}, tok)
 
@@ -60,7 +68,7 @@ try:
                 ({"kuerzel": 5}, "Kürzel keine Zeichenkette"), ({"kuerzel": "x" * 21}, "Kürzel zu lang")]
     for i, (f, t) in enumerate(schlecht):
         st, x = aend(U.A, U, {"id": "pf%d" % i, "art": "person", "basis": 0, "felder": {"name": "Test", **f}})
-        pruefe(code(st, x) == 400, "Person abgelehnt: " + t, (st, x))
+        pruefe(feld_abgelehnt(st, x, next(iter(f))), "Person abgelehnt: " + t, (st, x))
     st, x = aend(U.A, U, {"id": "pg1", "art": "person", "basis": 0, "felder": {"name": "Gut", "aliase": ["G."], "konto": "", "aktiv": True, "zusammengefuehrt": ""}})
     pruefe(code(st, x) == 200, "gültige Person angenommen", (st, x))
     st, x = aend(U.A, U, {"id": "pg2", "art": "person", "basis": 0, "felder": {"name": "Gut2", "konto": U.id["tom"], "zusammengefuehrt": "pg1"}})
@@ -141,9 +149,9 @@ try:
 
     # Liste 15.12. (P1.5): B1 – Feldprüfung der Person (steht in stamm_pruefen; hier die fehlenden Fälle)
     st, x = aend(U.A, U, {"id": "pv1", "art": "person", "basis": 0, "felder": {"name": "V", "aliase": "x"}})
-    pruefe(code(st, x) == 400, "P1.5 B1: aliase als Text statt Liste → 400", (st, x))
+    pruefe(feld_abgelehnt(st, x, "aliase"), "P1.5 B1: aliase als Text statt Liste → abgelehnt", (st, x))
     st, x = aend(U.A, U, {"id": "pv2", "art": "person", "basis": 0, "felder": {"name": "V", "konto": "a b"}})
-    pruefe(code(st, x) == 400, "P1.5 B1: konto nicht nach ID_OK → 400", (st, x))
+    pruefe(feld_abgelehnt(st, x, "konto"), "P1.5 B1: konto nicht nach ID_OK → abgelehnt", (st, x))
     # Final B: an einer Person mit Konto ändert nur der Administrator name und zusammengefuehrt
     aend(U.A, U, {"id": "pk1", "art": "person", "basis": 0, "felder": {"name": "Tom Konto", "konto": U.id["tom"], "aktiv": True, "kuerzel": "TK"}})
     aend(U.A, U, {"id": "pk2", "art": "person", "basis": 0, "felder": {"name": "Ziel Person"}})
