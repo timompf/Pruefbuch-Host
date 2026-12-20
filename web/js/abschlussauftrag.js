@@ -1,6 +1,7 @@
 // BMA Servicebuch – Schritt „Abschluss“ eines Auftrags (Auftragskette Stufe 1, Entwurf 18.12.2026, Abschnitt 4):
 // Prüfliste, „Fertig melden“ (Techniker, geführtes Fenster), „Zurückgeben“ und „Auftrag abschließen“ (Büro), Revision der Dokumentation nach der Abnahme.
 import { A, UI, esc, de, jetztIso, dialog, frage, toast } from './kern.js';
+import { anleitungLink } from './wiki.js';
 import { S, hol, liste, speichere } from './speicher.js';
 import * as F from './fach.js';
 import * as K from './kette.js';
@@ -24,7 +25,7 @@ const zielAdresse = (au, z) => z ? `#/auftrag/${au.id}/${z}` : '';
 export function abschlussZeichnen(c, au, P, kette, standMarke) {
   sessionStorage.removeItem(ZURUECK);
   const L = prueflisteVon(au, kette, P), offen = L.filter(x => !x.ok), fertig = F.auftragFertig(au), gem = K.istGemeldet(au), buero = F.darfTaetig('auftraege') && !au.intern;
-  c.innerHTML = `<div class="karte" id="au-schritt"><h2>Abschluss ${standMarke}</h2>
+  c.innerHTML = `<div class="karte" id="au-schritt"><h2>Abschluss ${standMarke}</h2>${anleitungLink('bedienung-auftrag')}
     ${fertig ? '<p class="hinweis">Der Auftrag ist abgeschlossen.</p>' : gem ? `<p class="hinweis" id="ab-gemeldet"><b>Fertig gemeldet</b>${au.gemeldet.zeit ? ' am ' + de(String(au.gemeldet.zeit).slice(0, 10)) : ''}${au.gemeldet.von ? ' von ' + esc(au.gemeldet.von) : ''}${au.gemeldet.hinweis ? `: ${esc(au.gemeldet.hinweis)}` : '.'}</p>` : ''}
     <ul class="schlicht ab-liste" id="ab-liste">${L.map(x => `<li class="${x.ok ? 'ok' : 'offen'}"><span aria-hidden="true">${x.ok ? '✓' : '○'}</span> ${!x.ok && x.ziel ? `<a href="${esc(zielAdresse(au, x.ziel))}" data-a="abDorthin" data-au="${esc(au.id)}" title="dorthin springen">${esc(x.text)}</a>` : esc(x.text)}</li>`).join('')}</ul>
     <div class="knopfreihe" id="ab-aktionen">${fertig || !F.darf(1) ? '' : `${gem ? '' : `<button class="b ${buero ? '' : 'primaer'}" data-a="abMelden" data-au="${esc(au.id)}">Fertig melden</button>`}
