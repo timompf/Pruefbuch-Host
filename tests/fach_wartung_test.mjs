@@ -5,7 +5,8 @@ const BASIS = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 let src = fs.readFileSync(BASIS + '/web/js/fach.js', 'utf8').replace(/^import .*$/gm, '');
 src = fs.readFileSync(BASIS + '/web/js/vertrag.js', 'utf8').replace(/^export /gm, '') + '\n' + src;
 const kern = fs.readFileSync(BASIS + '/web/js/kern.js', 'utf8'), zahlSrc = kern.match(/export (const zahl[^\n]*)/);
-const pre = `const VG = {}; const DBT = {}; const hol = id => id === 'vorgaben' ? VG : Object.values(DBT).flat().find(x => x.id === id) || null; const liste = (art, f) => (DBT[art] || []).filter(x => !f || f(x)); const S = { benutzer: { rolle: 'Administrator' } };
+const pre = `const RR = await import('${pathToFileURL(BASIS + '/web/js/rollenrechte.js').href}');
+const VG = {}; const DBT = {}; const hol = id => id === 'vorgaben' ? VG : Object.values(DBT).flat().find(x => x.id === id) || null; const liste = (art, f) => (DBT[art] || []).filter(x => !f || f(x)); const S = { benutzer: { rolle: 'Administrator' } };
 const sortDe = (a, b) => String(a||'').localeCompare(String(b||'')); const klein = s => String(s||'').toLowerCase(); const heute = () => '2026-12-08';
 const jahrVon = d => +String(d).slice(0,4); const quartalVon = d => Math.ceil(+String(d).slice(5,7)/3); const esc = s => s; const de = s => s;
 ${zahlSrc[1]}

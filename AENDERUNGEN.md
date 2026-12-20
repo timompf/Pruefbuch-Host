@@ -5,6 +5,14 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Rechte je Rolle: Inbetriebnahme, Stammdaten, Rolle Monteur (20.12.2026)
+- **Neue Rolle „Monteur“:** darf mitgeliefert Instandsetzung/Störungseinsatz, Mängel abstellen, Meldertausch und Dokumente per Mail; die Anlagentechnik (Meldegruppen, Netzteile, Steuergruppen …) pflegt er mit. Keine Wartung, Inspektion und Inbetriebnahme, keine Kunden-, Objekt- und Anlagendaten. Stufe wie Techniker (`server.py`, `web/js/rollenrechte.js`, `web/js/fach.js`).
+- **Vorgaben der Rollen:** Unter Einstellungen › Benutzer & Rechte legt der Administrator in einer Tabelle für Monteur, Techniker und Projektleiter fest, welche Tätigkeiten (z. B. **Inbetriebnahme starten**) und welche Stammdaten ein Konto der Rolle ohne eigene Auswahl hat; „Auslieferungsstand wiederherstellen“ nimmt das zurück (`web/js/einstellungen.js`, Einstellung `rollenrechte`). Mitgeliefert bleibt für Techniker und Projektleiter alles wie bisher.
+- **Neues Recht „Kunden-, Objekt-, Anlagendaten anlegen und ändern“:** je Konto im Rechte-Dialog (Abschnitt „Stammdaten“, sonst Vorgabe der Rolle). Ohne das Recht fehlen „Bearbeiten“, „ändern“, „＋ Ansprechpartner“, „＋ Neuer Kunde / neue Anlage“ und „auch in den Stammdaten“ im Dokument; der Server lehnt solche Änderungen ab (403). Technische Anlagendaten aus Prüfung, Inbetriebnahme und Einsätzen sowie die TAB-Wahl am Objekt bleiben frei (`server.py`, `web/js/anlage.js`, `web/js/kunde.js`, `web/js/objekt.js`, `web/js/app.js`, `web/js/dokumenteditor.js`).
+- **Knöpfe nach Tätigkeit:** An der Anlage erscheinen „Wartung / Inspektion starten“, „Inbetriebnahme“ und „Einsatz“ nur noch, wenn die Tätigkeit freigegeben ist; „Inbetriebnahme starten“ unter Vorgänge ebenso, und der Start aus einem Auftragsschritt wird abgelehnt (`web/js/anlage.js`, `web/js/app.js`, `web/js/ibn.js`).
+- **Meldertausch am Server** wie in der Oberfläche: Wartung, Inbetriebnahme oder Instandsetzung genügt (bisher nur Wartung) (`server.py`).
+- Wiki-Anleitung „Benutzer, Rollen und Rechte“ ergänzt (`web/wiki.json`). Tests: `tests/server_test_rollenrechte.py`, `tests/rollenrechte_test.mjs`, `tests/browser_rollenrechte.py`.
+
 ## Version 1.20.0 – Leiste links im Auftrag, Einstellungen neu geordnet, Anleitungen im Wiki (20.12.2026)
 
 ### Import-Anleitungen der Hersteller überarbeitet (20.12.2026)

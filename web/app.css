@@ -1208,3 +1208,7 @@ ul.knopfspalte li>.knopfreihe{width:auto}ul.knopfspalte li>.knopfreihe>.b,ul.kno
 .iz-datei{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:6px 0}
 /* Einstellungen in Gruppen (20.12.2026): lange Seitenleiste bleibt am Rechner ganz erreichbar (eigene Bildlaufleiste statt abgeschnitten) */
 @media (min-width:821px){.seitenmenue{max-height:calc(100vh - 76px);overflow-y:auto}}
+/* Vorgaben der Rollen (Benutzer & Rechte, 20.12.2026) */
+#rollenvorgaben .mitte{text-align:center}#rollenvorgaben tr.gruppe th{text-align:left;background:var(--grau-h);font-size:.85em}
+#rollenvorgaben thead th{white-space:normal}#rollenvorgaben td:first-child{hyphens:auto}
+@media (max-width:700px){#rollenvorgaben th,#rollenvorgaben td{padding:6px 4px}#rollenvorgaben td:first-child{font-size:.9em}#rollenvorgaben thead th{font-size:.8em}}
