@@ -21,6 +21,7 @@ import * as IB from './ibn.js';
 import * as K from './kette.js';
 import * as HE from './heute.js';
 import * as AL from './ablaufleiste.js';
+import * as AN from './auftragsnav.js';
 import * as KD from './kunde.js';
 import { blattZeichnen } from './auftragsblatt.js';
 import * as AA from './abschlussauftrag.js';
@@ -65,23 +66,25 @@ export async function auftragSeite(el, id, reiter, abschnitt, eigen = null) {   
   const r = PH.auftragRoute(id, reiter, abschnitt), P = phasenVon(id);
   const ph = r.vorgang ? P.find(x => x.id === r.vorgang) : null;
   if (r.vorgang && !ph) { location.replace(`#/auftrag/${id}`); return; }
-  // Auftragskette Stufe 1: Ablaufleiste (Auftrag · Schritte · Abschluss) statt der Reiterliste; darunter die Abschnitte der Ebene
+  // Auftragskette Stufe 1: Gruppe = Eintrag der Kette (Auftrag · Schritte · Abschluss); seit 20.12.2026 als Navigationsleiste links
   const KE = ketteVon(au, P), hatDoku = KE.some(s => s.art === 'doku'), ARB = ['bericht', 'zeiten', 'material', 'aufgaben'];
   const aktiv = ph ? 'phase-' + ph.id : r.schritt ? r.reiter : ARB.includes(r.reiter) ? 'arbeiten' : r.reiter === 'dokumente' && hatDoku ? 'dokumente' : 'uebersicht';
   const einzel = !!au.intern && P.length === 1;      // interner Auftrag mit einem Vorgang (Wartung, Störung ohne Auftrag): der Vorgang ist die Seite
-  const unter = aktiv === 'arbeiten' ? [['bericht', 'Bericht'], ['zeiten', 'Zeiten'], ['material', 'Material'], ['aufgaben', 'Aufgaben']]
-    : aktiv === 'uebersicht' ? [['uebersicht', 'Übersicht'], ...(hatDoku ? [] : [['dokumente', 'Dokumente']]), ['plaene', 'Pläne'], ['termine', 'Termine']] : [];
-  if (einzel && !ph) unter.splice(0, unter.length, ['phase-' + P[0].id, '← ' + PH.reiterName(P[0])], ['uebersicht', 'Auftragsdaten'], ['bericht', 'Bericht'], ['zeiten', 'Zeiten'], ['material', 'Material'], ['aufgaben', 'Aufgaben'], ['dokumente', 'Dokumente'], ['termine', 'Termine']);
+  const aktivG = einzel && aktiv === 'dokumente' ? 'uebersicht' : aktiv;
   const an0 = hol(ph?.anlage || au.anlage), ob0 = an0?.objekt ? hol(an0.objekt) : null;
   const titel = einzel && ph ? `${esc(PH.reiterName(ph))} <small class="mut">${esc([ob0?.name, an0 ? F.anlageTitel(an0, true) : ''].filter(Boolean).join(' · '))}</small>` : `${au.intern ? 'Interner Auftrag' : 'Auftrag'} ${esc(au.nummer || '')} <small class="mut">${esc(au.titel || '')}</small>`;
-  MIT_NEU = !einzel && F.darf(1) && F.darfTaetig('auftraege') && !F.auftragFertig(au);      // Teil F: „＋“ am Ende der Ablaufleiste
+  MIT_NEU = !einzel && F.darf(1) && F.darfTaetig('auftraege') && !F.auftragFertig(au);      // Teil F: „＋ Schritt anlegen“ am Ende der Leiste
+  // Navigationsleiste links (Entwurf 2026-12-20): Gruppen Auftrag · Arbeiten · Phasen · Schritte, darunter die Abschnitte
+  const abschnitteVon = vid => { const p = P.find(x => x.id === vid); if (!p) return null; const T = PH.teilen(p.art);
+    if (p.art === 'ibn' && !hol(p.id)?.ckab) return { haupt: T.haupt.filter(x => x !== 'checkliste'), mehr: T.mehr.filter(x => x !== 'checkliste') };   // alte IBN: Punkte stehen in den Prüfpunkten
+    return T; };
+  const NG = AN.gruppen({ auId: id, kette: KE, aktiv: aktivG, abschnitt: ph ? PH.abschnittZiel(ph.art, r.abschnitt).aktiv || '' : '', reiter: r.reiter, abschnitteVon, namen: PH.ABSCHNITT_NAMEN, hatDoku, einzel });
   AL.merken(id);
   HE.gesehenMerken(id);      // Kennzeichen „neu“ im Mein Bereich: dieser Auftrag wurde auf diesem Gerät geöffnet (sofort, nicht erst nach einem dynamischen Import)
   el.innerHTML = `<p class="pfad"><a href="#/">Übersicht</a> › <a href="#/vorgaenge">Vorgänge</a> › Auftrag ${esc(au.nummer || '')}</p>
     <div class="titelzeile"><h1>${titel} ${einzel && ph ? '' : standMarke(au, P, 'au-stand')}</h1><div class="knopfreihe">${F.auftragFertig(au) ? '' : ph ? voKnopf(ph.quelle, ph.id) : voKnopf('auftrag', id)}</div></div>
-    <div class="auftragsseite">${einzel ? (ph ? `<p class="mut klein" id="au-internzeile">Interner Auftrag ${esc(au.nummer || '')} · <a href="#/auftrag/${esc(id)}/uebersicht">Auftragsdaten</a> · <a href="#/auftrag/${esc(id)}/zeiten">Zeiten</a> · <a href="#/auftrag/${esc(id)}/material">Material</a> · <a href="#/auftrag/${esc(id)}/aufgaben">Aufgaben</a></p>` : '') : AL.leisteHtml({ auftrag: au, kette: KE, aktiv, neu: MIT_NEU })}
-    ${unter.length ? `<nav class="unterreiter" id="au-reiter" aria-label="Abschnitte">${unter.map(([k, n]) => `<a href="#/auftrag/${esc(id)}/${esc(k)}" data-reiter="${esc(k)}" class="${k === r.reiter ? 'aktiv' : ''}">${esc(n)}</a>`).join('')}</nav>` : ''}
-    ${r.reiter === 'schritt-abschluss' ? '' : AA.zurueckZeile(au)}<section class="inhalt" id="au-inhalt"></section></div>`;
+    <div class="auftragsseite mit-nav">${AN.html({ gruppen: NG, merk: AL.merk(id), neu: MIT_NEU, auId: id })}
+    <div class="au-rechts">${r.reiter === 'schritt-abschluss' ? '' : AA.zurueckZeile(au)}<section class="inhalt" id="au-inhalt"></section></div></div>`;
   AL.inSichtHolen($('#au-ablauf', el), id);
   const c = $('#au-inhalt');
   if (eigen) return eigen(c, au);
@@ -94,22 +97,18 @@ export async function auftragSeite(el, id, reiter, abschnitt, eigen = null) {   
   if (r.reiter === 'dokumente') return dokumenteZeichnen(c, au, P);
 }
 
-/** Phasenreiter (Spec 2026-12-11, B1/B2): kompakter Kopf mit den Knöpfen des Vorgangs, eine Abschnittsleiste mit „Mehr“, Abschnitt */
+/** Phase (Spec 2026-12-11, B1/B2): kompakter Kopf mit den Knöpfen des Vorgangs, darunter der Abschnitt; die Abschnitte stehen in der Navigationsleiste links */
 async function phaseZeichnen(c, au, ph, abschnitt, lauf) {
   const z0 = PH.abschnittZiel(ph.art, abschnitt);
   if (z0.ebene === 'auftrag') { location.replace(`#/auftrag/${au.id}/${z0.abschnitt}/${ph.id}`); return; }   // 1.0b: Zeiten, Material, Aufgaben am Auftrag
-  const z = z0, basis = `#/auftrag/${au.id}/phase-${ph.id}`, a = hol(ph.anlage), T = PH.teilen(ph.art);
-  if (ph.art === 'ibn' && !hol(ph.id)?.ckab) { T.haupt = T.haupt.filter(x => x !== 'checkliste'); T.mehr = T.mehr.filter(x => x !== 'checkliste'); }   // alte IBN: Punkte stehen in den Prüfpunkten
+  const z = z0, basis = `#/auftrag/${au.id}/phase-${ph.id}`, a = hol(ph.anlage);
   const k = F.vertragskundeVon(a) || F.auftragskundeVon(au), ob = a?.objekt ? hol(a.objekt) : null;
   const tab = ['ibn', 'unterweisung', 'uebergabe'].includes(ph.art) ? F.tabVon(hol(ph.id)) : null;
-  const link = x => `<a href="${basis}/${x}" data-abschnitt="${x}" class="${x === z.aktiv ? 'aktiv' : ''}">${esc(PH.ABSCHNITT_NAMEN[x])}</a>`;
   c.innerHTML = `<div class="phasenkopf karte"><div class="pk-zeile"><h2>${esc(PH.reiterName(ph))}${ph.titel ? ` <small class="mut">${esc(ph.titel)}</small>` : ''}</h2>${STATUS(ph.status)}
       <span class="mut">${de(ph.datum)}${a ? ' · ' + esc(F.anlageTitel(a, true)) : ''}</span><button type="button" class="b" id="ph-kunde" data-a="phKunde" data-anlage="${esc(ph.anlage || '')}" data-au="${esc(au.id)}" title="Kunde, Objekt und Ansprechpartner vor Ort">Kunde</button><div class="knopfreihe" id="ph-knoepfe"></div>${MIT_NEU ? '' : PT.folgeKarte(au, ph)}</div>
       <div class="pk-zeile mut klein">${esc([k?.name, ob?.name].filter(Boolean).join(' › '))}${ph.techniker ? ' · ' + esc([].concat(ph.techniker).join(', ')) : ''}
       ${tab ? `<span class="pk-tab">TAB: <a href="${basis}/checkliste">${esc(tab.profil.id === 'keine' ? 'keine gewählt' : tab.profil.name)}</a></span>` : ''}</div>
       ${(PH.ABSCHNITTE[ph.art] || PH.ABSCHNITTE.errichtung).includes('ueberblick') ? '' : PT.kennzahlenHtml(au, ph)}</div>
-    <nav class="unterreiter" id="ph-abschnitte"><div class="ph-leiste">${T.haupt.map(link).join('')}${T.mehr.includes(z.aktiv) ? link(z.aktiv) : ''}</div>
-      ${T.mehr.length ? `<details class="mehr"><summary>Mehr ▾</summary><div class="mehr-liste">${T.mehr.filter(x => x !== z.aktiv).map(link).join('')}</div></details>` : ''}</nav>
     <div class="phase-inhalt" id="ph-inhalt"></div>`;
   const d = $('#ph-inhalt'), v = hol(ph.id), kn = $('#ph-knoepfe');   // Knöpfe des Vorgangs im Kopf, in jedem Abschnitt gleich (B1)
   if (kn && ph.quelle === 'pruefung' && v) kn.innerHTML = F.ibnArt(v.art) ? IB.ibnKnoepfe(v) : v.status === 'laufend' ? PR.pruefungKnoepfe(v, true) : PR.abgeschlossenKnoepfe(v);

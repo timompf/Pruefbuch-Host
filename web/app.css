@@ -602,7 +602,7 @@ tr.gesperrt td{color:var(--mut)}
 /* Aufgeräumte Aufträge (Spec 2026-12-11, Teil B) */
 .phasenkopf.karte{padding:8px 12px;margin-bottom:6px}.phasenkopf h2{margin:0;font-size:1.15rem}
 .pk-zeile{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}.pk-zeile #ph-knoepfe{margin-left:auto}.pk-zeile .pk-tab{margin-left:auto}
-.unterreiter#ph-abschnitte{flex-wrap:nowrap;align-items:center;position:relative}.ph-leiste{display:flex;gap:4px;flex:1 1 auto;min-width:0;overflow-x:auto;scrollbar-width:thin}.ph-leiste>a{padding:7px 12px;text-decoration:none;color:var(--text);border-bottom:2px solid transparent;white-space:nowrap}.ph-leiste>a.aktiv{border-color:var(--akzent);color:var(--akzent);font-weight:600}
+
 details.mehr{position:relative;flex:none}details.mehr>summary{list-style:none;cursor:pointer;padding:7px 12px;white-space:nowrap;color:var(--text)}details.mehr>summary::-webkit-details-marker{display:none}
 details.mehr[open]>summary{color:var(--akzent)}
 .mehr-liste{position:absolute;right:0;top:100%;z-index:30;background:var(--flaeche);border:1px solid var(--linie);border-radius:var(--radius);box-shadow:0 6px 18px rgba(0,0,0,.15);display:flex;flex-direction:column;min-width:170px;padding:4px 0}
@@ -1109,16 +1109,36 @@ ul.vo-kontakte>li>.vo-name{flex:1 1 12rem;min-width:0}ul.vo-kontakte>li>.vo-tel{
 #au-schritte .sc-zeile{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:3px 8px;border:1px solid var(--linie);border-radius:6px;background:var(--flaeche)}
 #au-schritte .sc-zeile>.check{flex:1 1 auto;min-width:0;margin:0}#au-schritte .sc-knoepfe{display:flex;gap:4px;flex:none}
 #au-schritte .sc-weitere>summary{cursor:pointer;color:var(--mut);padding:4px 0}
-/* Auftragskette Stufe 1: Ablaufleiste – eine Zeile, wischbar, Stand je Schritt als Zeichen und Farbe */
-.ablaufleiste{display:flex;gap:4px;width:0;min-width:100%;box-sizing:border-box;overflow-x:auto;scrollbar-width:thin;padding:2px 0 6px;margin:0 0 6px;border-bottom:1px solid var(--linie);-webkit-overflow-scrolling:touch}
-.ablaufleiste>a{position:relative;flex:none;display:inline-flex;align-items:center;gap:5px;min-height:2.4rem;padding:4px 11px;border:1px solid var(--linie);border-radius:999px;background:var(--flaeche);color:var(--text);text-decoration:none;white-space:nowrap;font-size:.92rem}
-.ablaufleiste>a.aktiv{border-color:var(--akzent);background:var(--akzent-h);font-weight:600}
-.ablaufleiste>a:focus-visible{outline:2px solid var(--akzent);outline-offset:1px}
-.ablaufleiste>.al-neu{flex:none;min-width:2.75rem;min-height:2.4rem;padding:0 10px;border:1px dashed var(--akzent);border-radius:999px;background:var(--flaeche);color:var(--akzent);font-size:1.15rem;line-height:1;cursor:pointer}
-.ablaufleiste>.al-neu:hover{background:var(--akzent-h)}.ablaufleiste>.al-neu:focus-visible{outline:2px solid var(--akzent);outline-offset:1px}
-.ablaufleiste .al-z{font-size:.95em;line-height:1}
-.ablaufleiste>a[data-stand=fertig] .al-z{color:var(--gruen)}.ablaufleiste>a[data-stand=laeuft] .al-z{color:var(--akzent)}.ablaufleiste>a[data-stand=pausiert] .al-z,.ablaufleiste>a[data-stand=revision] .al-z{color:var(--gelb)}
-.ablaufleiste>a[data-stand=geplant],.ablaufleiste>a[data-stand=fehlt]{color:var(--mut)}.ablaufleiste>a[data-stand=geplant].aktiv{color:var(--text)}
+/* Navigationsleiste links im Auftrag (Entwurf 2026-12-20-vorgangsnavigation-design.md); am Handy Schublade mit ☰ */
+.auftragsseite.mit-nav{display:grid;grid-template-columns:minmax(200px,236px) minmax(0,1fr);gap:14px;align-items:start}
+.au-rechts{min-width:0}.an-handy,.an-schleier{display:none}
+.auftragsnav{position:sticky;top:64px;max-height:calc(100vh - 76px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;background:var(--flaeche);border:1px solid var(--linie);border-radius:var(--radius);padding:6px;font-size:.94rem}
+.an-gruppe{margin:1px 0}.an-kopf{display:flex;align-items:center;gap:2px;border-radius:6px}.an-gruppe.hier>.an-kopf{background:var(--grau-h)}
+.an-pf{flex:none;width:26px;min-height:32px;border:0;background:none;color:var(--mut);cursor:pointer;font-size:.8rem;border-radius:6px;padding:0}.an-pf:hover{background:var(--grund);color:var(--text)}.an-pf.leer{cursor:default}
+.an-name{flex:1;min-width:0;display:flex;align-items:center;gap:6px;min-height:32px;padding:4px 6px 4px 2px;color:var(--text);text-decoration:none;font-weight:600;border-radius:6px}
+.an-name .al-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.an-name:hover{color:var(--akzent)}
+.an-name[data-stand=geplant],.an-name[data-stand=fehlt]{color:var(--mut)}.an-gruppe.hier .an-name{color:var(--text)}
+.an-name .al-z{flex:none;width:1em;text-align:center;line-height:1}
+.an-name[data-stand=fertig] .al-z{color:var(--gruen)}.an-name[data-stand=laeuft] .al-z{color:var(--akzent)}.an-name[data-stand=pausiert] .al-z,.an-name[data-stand=revision] .al-z{color:var(--gelb)}
+.an-name[aria-current=page]{background:var(--akzent-h);color:var(--akzent);box-shadow:inset 3px 0 0 var(--akzent)}
+.an-abschnitte{padding:2px 0 4px}.an-abschnitte>a{display:block;padding:5px 8px 5px 34px;border-radius:6px;color:var(--text);text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.an-abschnitte>a:hover{background:var(--grund)}.an-abschnitte>a.neben{color:var(--mut)}
+.an-abschnitte>a.aktiv{background:var(--akzent-h);color:var(--akzent);font-weight:600;box-shadow:inset 3px 0 0 var(--akzent)}
+.an-trenner{border:0;border-top:1px solid var(--linie);margin:4px 8px 4px 34px}
+.an-neu{display:block;width:100%;margin-top:6px;min-height:36px;padding:6px 10px;border:1px dashed var(--akzent);border-radius:6px;background:none;color:var(--akzent);font:inherit;text-align:left;cursor:pointer}.an-neu:hover{background:var(--akzent-h)}
+.auftragsnav a:focus-visible,.auftragsnav button:focus-visible{outline:2px solid var(--akzent);outline-offset:-2px}
+@media (max-width:820px){
+  .auftragsseite.mit-nav{grid-template-columns:minmax(0,1fr);gap:0}
+  .an-handy{display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:15;background:var(--flaeche);border:1px solid var(--linie);border-radius:var(--radius);padding:6px 10px;margin-bottom:8px}
+  .an-handy .an-auf{min-width:44px;min-height:44px;font-size:1.2rem;padding:0}
+  .an-wo{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.25}.an-wo small{color:var(--mut);font-size:.8rem}.an-wo b,.an-wo small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .auftragsnav{position:fixed;top:0;bottom:0;left:0;width:min(84vw,340px);max-height:none;z-index:60;border-radius:0;border-width:0 1px 0 0;padding:10px 8px;transform:translateX(-102%);visibility:hidden;transition:transform .18s ease,visibility 0s linear .18s}
+  body.nav-offen .auftragsnav{transform:none;visibility:visible;transition:transform .18s ease}
+  body.nav-offen .an-schleier{display:block;position:fixed;inset:0;z-index:59;background:rgba(0,0,0,.4)}
+  .an-pf{width:40px;min-height:44px}.an-name{min-height:44px}.an-abschnitte>a{padding:11px 10px 11px 46px}.an-trenner{margin-left:46px}.an-neu{min-height:44px}
+}
+@media (prefers-reduced-motion:reduce){.auftragsnav{transition:none!important}}
+@media print{.auftragsnav,.an-handy{display:none!important}.auftragsseite.mit-nav{display:block}}
 .auftragsseite{min-width:0}.auftragsseite>.inhalt{min-width:0}
 h1 .au-ablaufstand{font-size:.8rem;vertical-align:middle;font-weight:600}
 #ph-kunde{min-height:44px;padding:6px 14px}
