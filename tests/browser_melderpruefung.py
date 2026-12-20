@@ -105,11 +105,14 @@ try:
                 f = dict(hol(pg, "pw").get("m_%d" % mg) or {}); f.pop(str(nr), None); speichere(pg, "pruefung", "pw", {"m_%d" % mg: f})
             pg.goto(U.host + "/#/pruefung/pw/schritte"); pg.goto(U.host + "/#/pruefung/pw/melder"); pg.wait_for_selector("#mx-filter")
             L.pruefe(len(sichtbar(pg)) == 8 and pg.inner_text("#mx-treffer").strip() == "" and pg.locator("#mx-leer").is_disabled(), "ohne Filter alle Melder sichtbar")
-            T = pg.locator("#mx-auswertung table.mx-tab")
+            L.pruefe(pg.locator("#mx-auswertung .mx-k").count() == 3 and pg.locator("#mx-auswertung table").count() == 0 and "1 Mangel" in " ".join(pg.inner_text("#mx-k-stand").split()) and "ORM 5" in " ".join(pg.inner_text("#mx-k-typ").split()), "Zusammenfassung als feste Vorschau-Kacheln ohne Tabellen (20.12.2026)", pg.inner_text("#mx-auswertung"))
+            pg.click("#mx-k-stand"); pg.wait_for_selector("dialog[open] table.mx-tab")
+            T = pg.locator("dialog[open] table.mx-tab")
             zeile = lambda t, name: [x.strip() for x in T.nth(t).locator("tbody tr", has_text=name).first.locator("td").all_inner_texts()]
             L.pruefe(T.count() == 2 and zeile(0, "ORM")[1:] == ["5", "1", "1", "–", "–", "3"] and zeile(0, "DKM")[1:] == ["2", "–", "–", "1", "–", "1"], "Zusammenfassung nach Meldertyp: Melder, geprüft, Mangel, nicht prüfbar, früher im Jahr, offen", [zeile(0, "ORM"), zeile(0, "DKM")])
             L.pruefe(zeile(1, "1")[1:] == ["5", "1", "1", "1", "–", "2"] and zeile(1, "ohne Angabe")[1:] == ["1", "–", "–", "–", "–", "1"] and [x.strip() for x in T.nth(1).locator("tbody tr.summe td").all_inner_texts()][1:] == ["8", "1", "1", "1", "–", "5"], "Zusammenfassung nach Primärleitung mit Summe", zeile(1, "1"))
             L.pruefe(T.nth(0).locator("tbody tr").first.locator("svg").count() == 1, "Zeile des Meldertyps mit Symbol")
+            pg.click("dialog[open] footer button"); pg.wait_for_selector("dialog[open]", state="detached")
             pg.fill("#mx-text", "1"); pg.wait_for_timeout(200)
             L.pruefe(sichtbar(pg) == ["1/1", "1/2", "1/3"] and pg.inner_text("#mx-treffer").strip() == "3 von 8 Meldern" and pg.locator('#pr-matrix .mzeile[data-mg="2"]').is_hidden() and "gefiltert: 3 von 8" in pg.inner_text("#mx-auswertung") and pg.evaluate("document.activeElement.id") == "mx-text", "freier Filter „1“ = Meldegruppe 1; Gruppen ohne Treffer ausgeblendet; Zusammenfassung folgt; Fokus bleibt im Feld", sichtbar(pg))
             pg.fill("#mx-text", "küche"); pg.wait_for_timeout(200); L.pruefe(sichtbar(pg) == ["3/2"], "freier Text findet den Ort", sichtbar(pg))
@@ -155,7 +158,7 @@ try:
             pg.click('#ip-matrix [data-k="1/3"]'); pg.click('#ip-matrix [data-k="1/3"]'); pg.wait_for_timeout(300)
             n = pg.evaluate("async id => { const I = await import('./js/ibn.js'), S = await import('./js/speicher.js'); const p = S.hol(id); return I.ibnMaengel(p, S.hol(p.anlage)).filter(m => /^MG /.test(m.text)).map(m => m.text); }", pid)
             L.pruefe(n == ["MG 1 / Melder 3: Mangel bei der Inbetriebnahme"], "Mangel per Klick entsteht beim Abschließen", n)
-            L.pruefe(pg.locator("#mx-auswertung table.mx-tab").count() == 2 and "früher im Jahr" not in pg.inner_text("#mx-auswertung") and pg.locator("#mx-filter").count() == 1, "Inbetriebnahme: Filter und Zusammenfassung (ohne Spalte „früher im Jahr“)")
+            L.pruefe(pg.locator("#mx-auswertung .mx-k").count() == 3 and "früher im Jahr" not in pg.inner_text("#mx-auswertung") and pg.locator("#mx-filter").count() == 1, "Inbetriebnahme: Filter und Zusammenfassung (ohne Spalte „früher im Jahr“)")
             html = pg.evaluate("async id => { const P = await import('./js/protokoll.js'), S = await import('./js/speicher.js'); return P.ibnHtml(S.hol(id)); }", pid)
             L.pruefe("Decke noch offen" in html and "Prüfung der Melder – Bemerkungen" in html, "Inbetriebnahmeprotokoll nennt die Bemerkungen")
         if TEIL in ("alle", "entwurf"):
@@ -188,7 +191,7 @@ try:
             L.pruefe(sel.input_value() == "zb" and not any("Doppelboden" in o for o in sel.locator("option").all_inner_texts()), "Anlagentechnik: alte Lage „Doppelboden“ steht als ZB, Auswahl ohne Doppelboden", sel.input_value()); pg.click("dialog[open] [data-zu]")
         if TEIL in ("alle", "anlage"):
             pg.goto(U.host + "/#/anlage/a1/technik/matrix"); pg.wait_for_selector("#at-matrix .mz")
-            L.pruefe(pg.locator("#at-matrix .mz .mzs svg").count() == 8 and pg.locator("#mx-auswertung table.mx-tab").count() == 2, "Anlagentechnik › Melder-Matrix: Symbole und Zusammenfassung")
+            L.pruefe(pg.locator("#at-matrix .mz .mzs svg").count() == 8 and pg.locator("#mx-auswertung .mx-k").count() == 4, "Anlagentechnik › Melder-Matrix: Symbole und Zusammenfassung (Kacheln mit Melderalter)")
             pg.fill("#mx-text", "wärme"); pg.wait_for_timeout(200); L.pruefe(sichtbar(pg) == ["3/2"], "Anlagentechnik: freier Filter", sichtbar(pg))
             pg.locator('#at-matrix .mz[data-k="3/2"]').click(button="right"); pg.wait_for_timeout(200)
             L.pruefe(pg.locator(".kontextmenue").count() == 1 and "geprüft" not in pg.inner_text(".kontextmenue") and "Mangel" not in pg.inner_text(".kontextmenue"), "Anlagentechnik: Menü ohne Prüfstände (hier wird nicht geprüft)"); pg.keyboard.press("Escape")

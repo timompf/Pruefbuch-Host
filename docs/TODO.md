@@ -9,6 +9,7 @@ Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/su
 - Kurzanleitungen im Wiki (je Aufgabe eine Seite, Unterkategorien unter „Bedienung“, „? Anleitung“ im Programm) – Claude für Timon, Branch `claude/project-thread-5p4upj` (baut auf `claude/project-thread-19c3zd` auf)
 - Einstellungen neu geordnet (Gruppen, Umbenennungen, Aufteilung), Entwurf `docs/superpowers/specs/2026-12-20-einstellungen-ordnung-design.md` – Claude für Timon, Branch `claude/project-thread-19c3zd`, Pull Request offen
 - Navigationsleiste links im Auftrag (Entwurf und Plan vom 20.12.2026 unter `docs/superpowers/`) – Claude/Timon, Branch `claude/project-thread-inx0xo`. Danach prüfen: Leiste links auch für Anlage und Einstellungen?
+- Melderalter-Übersicht statt der Spalten „Art“/„Melderalter“ in der Melder-Matrix (Claude/Timon, Branch `claude/project-thread-1xcfn6`, Pull Request offen)
 
 ## Geplant
 - Restpunkte „Import & Zentrale“ (Version 1.19.0): Art.-Nr. der als „unsicher“ markierten Baugruppen am Typschild bzw. beim Hersteller prüfen (Notifier ID2000, Hekatron B5/B6 Integral IP, Esser essernet 500 kBd, 3-Relais-, RS232/TTY-Modul, INSPIRE-Module); Gegenüberstellung je Feld für abweichende Baugruppen (bisher Tooltip); Anpassen eines nicht gefundenen Katalogtyps direkt in der Karte (bisher nach der Übernahme in der Geräteliste).

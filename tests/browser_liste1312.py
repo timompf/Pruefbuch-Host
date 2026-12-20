@@ -133,7 +133,12 @@ try:
             L.pruefe(pos() == vor, "Schaltflächen stehen mit Auswahl am selben Platz", [vor, pos()])
             pg.click('#mg-auswahl [data-w="ring"]'); pg.locator("dialog[open] #ma-ring").select_option(label="anderer Wert …"); pg.locator("dialog[open] #ma-ring").fill("Ring 7"); ok(pg); ruhe(pg)
             L.pruefe([g.get("ring") for g in hol(pg, "a1")["gruppen"]] == ["Ring 7"] * 3, "Sammelaktion „Primärleitung zuweisen“ wirkt auf die Auswahl")
-            L.pruefe("7" == pg.inner_text('#at-matrix .mzeile[data-mg="2"] .minfo [data-i="ring"]').strip() and "2021" in pg.inner_text('#at-matrix .mzeile[data-mg="1"] .mrechts') and "nicht automatisch" in pg.inner_text('#at-matrix .mzeile[data-mg="3"] .mrechts'), "rechte Spalten Art und Melderalter; Typ und Primärleitung im Gruppenkopf (Nachtrag 19:59)", pg.inner_text('#at-matrix .mzeile[data-mg="1"] .mrechts'))
+            L.pruefe("7" == pg.inner_text('#at-matrix .mzeile[data-mg="2"] .minfo [data-i="ring"]').strip() and pg.locator('#at-matrix .mrechts [data-s="art"], #at-matrix .mrechts [data-s="alter"]').count() == 0, "keine rechten Spalten Art und Melderalter mehr (Auftrag 20.12.2026); Typ und Primärleitung im Gruppenkopf", pg.inner_text('#at-matrix .mzeile[data-mg="1"]'))
+            L.pruefe("Ø" in pg.inner_text("#mx-k-alter") and "ohne Angabe" in pg.inner_text("#mx-k-alter"), "Kachel „Melderalter“ unter der Matrix", pg.inner_text("#mx-k-alter"))
+            pg.click("#mx-k-alter"); pg.wait_for_selector("dialog[open] #mx-alter")
+            ma = pg.inner_text("dialog[open]"); Z = pg.locator("dialog[open] #mx-alter tbody tr").all_inner_texts()
+            L.pruefe("Melderalter" in ma and len(Z) == 4 and Z[0].startswith("2019") and Z[1].startswith("2021") and "ohne Angabe" in Z[2] and "MG 1" in Z[0] and "MG 2, 3" in Z[2] and "Summe" in Z[3] and "20" in Z[3], "Melderalter-Übersicht im Popup: Jahrgänge 2019 und 2021, ohne Angabe (MG 2, 3), Summe", Z)
+            pg.click("dialog[open] footer button"); pg.wait_for_selector("dialog[open]", state="detached")
             pg.click('[data-a="mgKeine"]')
             zelle(pg, "2/4").click(); pg.wait_for_selector("dialog[open]")
             L.pruefe("Melder" in pg.inner_text("dialog[open] h2, dialog[open] .dtitel, dialog[open] header") , "Klick auf einen Melder öffnet die Melder der Gruppe", pg.inner_text("dialog[open]")[:80])
@@ -177,6 +182,8 @@ try:
         if teil("plaus"):
             # A4 – Hinweis der Plausibilitätsprüfung als Mangel oder Bemerkung mit frei änderbarem Text
             pg.goto(U.host + "/#/anlage/a1"); pg.wait_for_selector(".plauskarte .plaus")
+            kz = pg.inner_text("#an-melderalter")
+            L.pruefe("Melderalter" in kz and "Ø" in kz and "ab 2019" in kz and "15 ohne Angabe" in kz and (pg.get_attribute("#an-melderalter", "href") or "").endswith("/technik/gruppen") and pg.locator(".an-kennzahlen > .kachel").count() == 6, "Übersicht der Anlage: Leiste Melderalter (Kurzfassung) mit Verweis auf die Übersicht unter der Matrix (20.12.2026)", kz)
             L.pruefe(pg.locator('.plaus select[data-c="plArt"]').count() == 1 and pg.locator('.plaus input[type=checkbox]').count() == 0 and "nicht bestätigt" in pg.inner_text(".plauskarte summary"), "Auswahl statt Häkchen: offen, zulässige Abweichung, Mangel, Bemerkung", pg.inner_text(".plauskarte summary"))
             W = pg.locator('.plaus select[data-c="plArt"] option').evaluate_all("L => L.map(o => o.value)")
             L.pruefe(W == ["", "abw", "mangel", "bem"], "vier Möglichkeiten", W)

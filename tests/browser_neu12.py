@@ -117,12 +117,12 @@ with sync_playwright() as p:
     pg.fill("#mg-von", "99"); pg.click('[data-a="mgBereich"]'); expect(pg.locator(".toast", has_text="gibt es keine Meldegruppe")).to_have_count(1)
     pg.fill("#mg-von", "1"); pg.fill("#mg-bis", "2"); pg.click('[data-a="mgBereich"]'); pg.click('#mg-auswahl [data-w="ring"]')
     pg.locator("dialog[open] #ma-ring").select_option(label="anderer Wert …"); pg.locator("dialog[open] #ma-ring").fill("Ring A"); ok(pg)
-    expect(pg.locator("td", has_text="Ring A").first).to_be_visible()
+    expect(pg.locator("#mx-k-ring", has_text="Ring A")).to_be_visible()   # seit 20.12.2026: Primärleitungen als Vorschau-Kachel unter der Matrix
     pg.click('[data-a="mgKeine"]'); pg.fill("#mg-von", "1"); pg.fill("#mg-bis", ""); pg.click('[data-a="mgBereich"]'); pg.click('#mg-auswahl [data-w="alter"]'); d = pg.locator("dialog[open]")
     d.locator("#ma-monat").select_option("03"); d.locator("#ma-jahr").fill("2199"); ok(pg)
     expect(pg.locator("dialog[open] .fehler")).to_be_visible()
     d.locator("#ma-jahr").fill("2024"); ok(pg)
-    expect(pg.locator("#at-matrix .mrechts", has_text="03.24").first).to_be_visible()   # seit der Liste vom 13.12.2026 steht das Melderalter in der rechten Spalte der Matrix
+    pg.click("#mx-k-alter"); expect(pg.locator("dialog[open] #mx-alter tbody tr", has_text="2024").first).to_be_visible(); pg.click("dialog[open] footer button")   # seit 20.12.2026 steht das Melderalter in der Übersicht unter der Matrix (nicht mehr als Spalte rechts)
     pg.goto(URL + "/#/anlage/a1/matrix")
     pg.locator("#sm-st").fill("Klappe"); time.sleep(0.6)   # 16.12.2026 (3.3): neue Steuermatrix, Filter nach Steuergruppe
     expect(pg.locator("#sm-liste .sm-gruppe")).to_have_count(1)

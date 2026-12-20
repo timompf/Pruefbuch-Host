@@ -1,9 +1,10 @@
 // BMA Servicebuch – gemeinsame Teile der Melder-Matrix (Auftrag vom 13.12.2026): Zelle mit dem Symbol des Meldertyps,
 // freier Filter über der Matrix, Zusammenfassungen darunter (nach Meldertyp und Primärleitung). Die Logik steht in melderpruefung.js.
-import { A, $, $$, esc } from './kern.js';
+import { A, $, $$, esc, heute, dialog } from './kern.js';
 import { symbolFuer } from './plaene.js';
 import * as MP from './melderpruefung.js';
 import { istAuto } from './fach.js';
+import { alterUebersicht, gruppenKurz } from './melderalter.js';
 
 const FILTER = { ort: '', text: '', status: '', typ: '', ring: '' };
 let MELDER = [], OPT = {};
@@ -33,13 +34,49 @@ function tabelle(titel, kopf, L, ges, frueher, sym) {
   return `<div class="tabelle-rahmen"><table class="liste eng mx-tab ${sym ? 'mx-typ' : 'mx-ring'}"><caption>${esc(titel)}</caption><thead><tr><th>${esc(kopf)}</th><th class="zahl">Melder</th><th class="zahl">geprüft</th><th class="zahl">Mangel</th><th class="zahl" title="Prüfen nicht möglich oder nicht prüfpflichtig">nicht prüfbar</th>${frueher ? '<th class="zahl" title="in einer früheren Prüfung dieses Jahres geprüft">früher im Jahr</th>' : ''}<th class="zahl">offen</th></tr></thead>
     <tbody>${L.map(z => zeile(z, sym && z.schluessel !== '-' ? `<b>${esc(z.schluessel)}</b> ${esc(z.name)}` : esc(z.name), sym)).join('')}${zeile(ges, 'Summe', false).replace('<tr>', '<tr class="summe">')}</tbody></table></div>`;   // Summe als Zeile: am Handy wird die Tabelle zu Karten
 }
-/** Zusammenfassung unter der Matrix */
-export function auswertungHtml(M, o = {}, gefiltert = false, alle = M.length) {
-  const AW = MP.auswertung(M), fr = !!o.frueher;
-  if (!alle) return '';
-  return `<h3>Zusammenfassung <small class="mut">${gefiltert ? `gefiltert: ${M.length} von ${alle} Meldern` : `${alle} Melder`}</small></h3>
-    ${M.length ? `<div class="mx-tabellen">${tabelle('Nach Meldertyp', 'Meldertyp', AW.typen, AW.gesamt, fr, true)}${tabelle('Nach Primärleitung', 'Primärleitung', AW.ringe, AW.gesamt, fr, false)}</div>` : '<p class="leer">Kein Melder passt zum Filter.</p>'}`;
+/** Melderalter-Übersicht (Auftrag 20.12.2026, ersetzt die Spalten „Art“ und „Melderalter“ rechts): Kennzahlen und Tabelle nach Herstellungsjahr
+    mit Alter, Meldergruppen, frühestem Austausch, fällig und im nächsten Jahr fällig. Steht im Popup „Melderalter“. M: Melder mit { mg, jahr, tausch } */
+export function alterHtml(M, tag = heute()) {
+  const U = alterUebersicht(M, tag); if (!U.n) return '<p class="leer">Keine Melder.</p>';
+  const z = (n, cls) => `<td class="zahl${n && cls ? ' ' + cls : ''}">${n || '–'}</td>`;
+  const zeile = (r, jahr, alter, cls = '') => `<tr${cls ? ` class="${cls}"` : ''}><td>${jahr}</td><td class="zahl">${alter}</td>${z(r.n)}<td>${esc(gruppenKurz(r.gruppen))}</td><td>${r.tausch ? esc(r.tausch.split('-').reverse().join('.')) : '–'}</td>${z(r.faellig, 'rot')}${z(r.bald, 'offen')}</tr>`;
+  return `<section class="mx-alter" id="mx-alter">
+    ${U.mitAlter ? `<div class="kennzahlen"><span>Ø <b>${U.schnitt}</b> ${U.schnitt === 1 ? 'Jahr' : 'Jahre'}</span><span>ältester Jahrgang <b>${U.aeltestes}</b></span><span><b class="${U.faellig ? 'rot' : ''}">${U.faellig}</b> Austausch fällig</span><span><b>${U.bald}</b> im nächsten Jahr fällig</span>${U.ohne.n ? `<span><b>${U.ohne.n}</b> ohne Angabe</span>` : ''}</div>` : '<p class="mut">Bei keinem Melder ist ein Melderalter eingetragen.</p>'}
+    ${U.mitAlter ? `<div class="tabelle-rahmen"><table class="liste eng mx-tab mx-alter-tab"><caption>Nach Herstellungsjahr</caption><thead><tr><th>Herstellungsjahr</th><th class="zahl">Alter (Jahre)</th><th class="zahl">Melder</th><th>Meldergruppen</th><th title="frühester Austausch im Jahrgang (Melderalter plus Frist)">Austausch ab</th><th class="zahl">fällig</th><th class="zahl" title="Austausch innerhalb der nächsten zwölf Monate">nächstes Jahr</th></tr></thead>
+    <tbody>${U.zeilen.map(r => zeile(r, r.jahr, r.alter, r.faellig ? 'faellig' : '')).join('')}${U.ohne.n ? zeile({ ...U.ohne, faellig: 0, bald: 0, tausch: '' }, '<span class="mut">ohne Angabe</span>', '–') : ''}${zeile({ n: U.n, gruppen: [], faellig: U.faellig, bald: U.bald, tausch: '' }, 'Summe', '–', 'summe')}</tbody></table></div>` : ''}</section>`;
 }
+// Vorschau unter der Matrix (Auftraggeber 20.12.2026): statt der Tabellen nebeneinander (große Lücken, wenn eine Tabelle zu Karten wird) feste Kacheln
+// mit grober Übersicht; ein Tipp auf die Kachel öffnet die genauen Tabellen im Popup. Die Kacheln folgen dem Filter über der Matrix.
+let LETZTE = { M: [], o: {}, titel: '' };
+const kachel = (w, titel, inhalt) => `<button type="button" class="kachel mx-k" data-a="mxDetails" data-w="${w}" id="mx-k-${w}" title="Details: ${esc(titel)}"><h3>${esc(titel)}</h3><span class="mx-kz">${inhalt}</span><span class="mx-mehr">Details ›</span></button>`;
+const teil = (n, text, cls = '') => `<span class="${cls}"><b>${n}</b> ${esc(text)}</span>`;
+const erste = (L, max, f) => L.slice(0, max).map(f).join('') + (L.length > max ? `<span class="mut">+ ${L.length - max} weitere</span>` : '');
+function vorschauHtml(M, o) {
+  const AW = MP.auswertung(M), g = AW.gesamt, K = [];
+  K.push(kachel('stand', 'Prüfstand', [teil(g.n, 'Melder'), g.ok ? teil(g.ok, 'geprüft') : '', g.mangel ? teil(g.mangel, 'Mangel', 'rot') : '', g.nicht ? teil(g.nicht, 'nicht prüfbar') : '', o.frueher && g.frueher ? teil(g.frueher, 'früher im Jahr') : '', teil(g.offen, 'offen', g.offen ? 'offen' : '')].join('')));
+  K.push(kachel('typ', 'Meldertypen', erste(AW.typen, 3, z => `<span><svg class="mx-sym" viewBox="0 0 24 24" aria-hidden="true">${symbolFuer(z.schluessel === '-' ? '?' : z.schluessel)}</svg>${esc(z.schluessel === '-' ? 'ohne Typ' : z.schluessel)} <b>${z.n}</b></span>`)));
+  K.push(kachel('ring', 'Primärleitungen', erste(AW.ringe, 4, z => `<span>${z.schluessel === '-' ? 'ohne Angabe' : esc(/^\d/.test(z.name) ? 'Ltg. ' + z.name : z.name)} <b>${z.n}</b></span>`)));
+  if (o.alter) { const U = alterUebersicht(M, heute());
+    K.push(kachel('alter', 'Melderalter', U.mitAlter ? [`<span>Ø <b>${U.schnitt}</b> ${U.schnitt === 1 ? 'Jahr' : 'Jahre'}</span>`, teil(U.faellig, 'Austausch fällig', U.faellig ? 'rot' : ''), U.bald ? teil(U.bald, 'im nächsten Jahr') : '', U.ohne.n ? teil(U.ohne.n, 'ohne Angabe', 'mut') : ''].join('') : '<span class="mut">nicht eingetragen</span>')); }
+  return `<div class="mx-vorschau">${K.join('')}</div>`;
+}
+/** Zusammenfassung unter der Matrix: Vorschau-Kacheln, Details im Popup · o.alter: zusätzlich die Kachel „Melderalter“ (Melder brauchen dann jahr und tausch) */
+export function auswertungHtml(M, o = {}, gefiltert = false, alle = M.length) {
+  if (!alle) return '';
+  const titel = gefiltert ? `gefiltert: ${M.length} von ${alle} Meldern` : `${alle} Melder`;
+  LETZTE = { M, o, titel };
+  return `<h3>Zusammenfassung <small class="mut">${titel}</small></h3>
+    ${M.length ? vorschauHtml(M, o) : '<p class="leer">Kein Melder passt zum Filter.</p>'}`;
+}
+/** Popup mit den genauen Tabellen der Zusammenfassung (w: stand | typ | ring | alter) */
+export function detailsHtml(w, M = LETZTE.M, o = LETZTE.o) {
+  if (w === 'alter') return alterHtml(M);
+  const AW = MP.auswertung(M), fr = !!o.frueher;
+  const typ = () => tabelle('Nach Meldertyp', 'Meldertyp', AW.typen, AW.gesamt, fr, true), ring = () => tabelle('Nach Primärleitung', 'Primärleitung', AW.ringe, AW.gesamt, fr, false);
+  return `<div class="mx-tabellen">${w === 'typ' ? typ() : w === 'ring' ? ring() : typ() + ring()}</div>`;
+}
+const DETAIL_TITEL = { stand: 'Zusammenfassung', typ: 'Nach Meldertyp', ring: 'Nach Primärleitung', alter: 'Melderalter' };
+A.mxDetails = el => dialog(`${DETAIL_TITEL[el.dataset.w] || 'Zusammenfassung'} · ${LETZTE.titel}`, detailsHtml(el.dataset.w), { breit: true, knoepfe: '<button class="b primaer" value="ok">Schließen</button>' });
 // ---------- Raster wie im Service Assistant (Liste 13.12.2026): jeder Melder steht in der Spalte seiner Nummer, darüber die Nummern,
 // links die Gruppe (bleibt beim seitlichen Rollen stehen), rechts die Zahlen der Gruppe. Die Zellen selbst erzeugen weiter die Ansichten.
 const einzig = L => [...new Set(L.filter(Boolean).map(String))];
