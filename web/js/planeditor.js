@@ -2,6 +2,7 @@
 // Marker sind eigene Datensätze „marker“ (Ebenen Melder, Messpunkte, Notizen). Gegen Unübersichtlichkeit: Plan abdunkeln, kleine Marker
 // (Details beim Antippen), Filter (Meldegruppe, nur ungeprüfte, „Meine Marker aus“). Pläne bleiben in der Wartung nutzbar.
 import { A, UI, $, $$, esc, de, jetztIso, uid, dialog, frage, felder, lesen, pflicht, toast } from './kern.js';
+import { anleitungLink } from './wiki.js';
 import { S, hol, liste, speichere, loesche, api, dateiUrl, dateiAblegen, dateienListe } from './speicher.js';
 import * as F from './fach.js';
 import * as P from './plaene.js';
@@ -45,7 +46,7 @@ const zoomGrenze = z => Math.min(8, Math.max(1, Math.round(z * 100) / 100));
 export function planBibliothek(el, aid, { rueck = '' } = {}) {
   const L = planeVon(aid), ed = F.darf(1), ST = planstaendeVon(aid);
   el.innerHTML = `<div class="titelzeile"><h2>Pläne <small class="mut">${L.length}</small></h2>${ed ? `<button class="b primaer" data-a="plNeu" data-aid="${esc(aid)}">＋ Plan hochladen</button>` : ''}</div>
-    <p class="mut">Pläne als PDF oder Bild. Auf einem Plan liegen Ebenen: Melder, Messpunkte, Notizen. Ein Gebäudeplan kann von mehreren Ebenen und Stellen genutzt werden.</p>
+    <p class="mut">Pläne als PDF oder Bild. Auf einem Plan liegen Ebenen: Melder, Messpunkte, Notizen. Ein Gebäudeplan kann von mehreren Ebenen und Stellen genutzt werden.</p>${anleitungLink('bedienung-plaene')}
     ${L.length ? `<ul class="planliste">${L.map(p => `<li><a href="#/plan/${p.id}${rueck ? '?zurueck=' + encodeURIComponent(rueck) : ''}" data-plan="${p.id}">${esc(p.name)}</a> <small class="mut">${(p.seiten || []).length} ${(p.seiten || []).length === 1 ? 'Seite' : 'Seiten'} · ${markerVon(p.id).length} Marker</small></li>`).join('')}</ul>` : '<p class="leer">Noch keine Pläne.</p>'}
     ${ST.length ? `<details id="pl-staende" class="block"><summary>Planstände <small class="mut">${ST.length} · abgelegt bei Abschluss, nicht bearbeitbar</small></summary><ul class="planliste">${ST.map(p => `<li><span class="marke grau planrev" title="Revisionsnummer des Planstands">${P.planstandRevText(P.planstandRevVon(p, ST))}</span> <a href="#/plan/${p.id}${rueck ? '?zurueck=' + encodeURIComponent(rueck) : ''}">${esc(p.name)}</a> <small class="mut">${esc(p.grund || '')} · ${markerVon(p.id).length} Marker</small></li>`).join('')}</ul></details>` : ''}
     ${messTabelleHtml({ anlage: aid, pruefung: messPid(aid) })}`;

@@ -31,7 +31,7 @@ try:
         pg.goto(U.host + "/#/auftrag/auF"); pg.wait_for_selector("#au-ablauf"); ruhe(pg)
         neu = pg.locator("#au-ablauf #al-neu")
         L.pruefe(neu.count() == 1 and neu.get_attribute("aria-label") == "Schritt anlegen" and pg.evaluate("() => { const n = document.querySelector('#au-ablauf'); return n.lastElementChild.id === 'al-neu'; }"),
-                 "Ablaufleiste endet mit „＋“ (Schritt anlegen)")
+                 "Leiste endet mit „＋ Schritt anlegen“")
         L.pruefe(pg.locator('#haupt [data-a="auVorgang"]').count() == 1, "Schritt anlegen gibt es an genau einer Stelle", pg.locator('#haupt [data-a="auVorgang"]').count())
         sv = pg.locator('#au-ablauf a[data-art="sv"]')
         L.pruefe(sv.count() == 1 and "Begleitung Sachverständigenabnahme" in (sv.get_attribute("aria-label") or ""), "früherer SV-Einsatz steht als „Begleitung Sachverständigenabnahme“ in der Kette", sv.get_attribute("aria-label") if sv.count() else None)
@@ -151,10 +151,11 @@ try:
         hoehe = pg.evaluate("document.documentElement.scrollHeight")
 
         # ---------- F7: Reihenfolge der Reiter
-        R = pg.eval_on_selector_all("#ph-abschnitte .ph-leiste a", TEXTE)
+        # Navigationsleiste links (20.12.2026, gewollte Änderung): kein „Mehr“ – die Nebenabschnitte stehen grau unter einem Trennstrich
+        R = pg.eval_on_selector_all("#ph-abschnitte a:not(.neben)", TEXTE)
         L.pruefe(R == ["Angaben", "Anlage", "Prüfpunkte", "Melder", "Schallmessung", "Mängel", "Checkliste", "Bericht"], "Reiter: Angaben · Anlage · Prüfpunkte · Melder · Schallmessung · Mängel · Checkliste · Bericht", R)
-        M = pg.eval_on_selector_all("#ph-abschnitte details.mehr .mehr-liste a", TEXTE)
-        L.pruefe(M == ["Pläne", "Dokumentation", "Notizen", "Bemerkungen"], "unter „Mehr“: Pläne · Dokumentation · Notizen · Bemerkungen", M)
+        M = pg.eval_on_selector_all("#ph-abschnitte a.neben", TEXTE)
+        L.pruefe(M == ["Pläne", "Dokumentation", "Notizen", "Bemerkungen"] and pg.locator("#ph-abschnitte hr.an-trenner").count() == 1, "unter dem Trennstrich: Pläne · Dokumentation · Notizen · Bemerkungen", M)
 
         # ---------- F5: Checkliste – nichts vorbelegt, Abwählen ohne Begründung
         ck.locator("a").click(); pg.wait_for_selector("#ph-checkliste"); ruhe(pg)
@@ -178,7 +179,7 @@ try:
         # ---------- Handy: Angaben-Seite ist deutlich kürzer, nichts ragt über den Rand
         pt = b.new_page(viewport={"width": 390, "height": 844}); pt.fehler = []; pt.on("pageerror", lambda e: pt.fehler.append("pageerror: %s" % e)); pt.on("dialog", lambda d: d.accept())
         pt.goto(U.host); pt.fill("#f-login", "tom"); pt.fill("#f-passwort", "tomgeheim1"); pt.click("#anm button.primaer"); pt.wait_for_selector("#haupt")
-        pt.goto(U.host + "/#/auftrag/auF"); pt.wait_for_selector("#au-ablauf"); ruhe(pt)
+        pt.goto(U.host + "/#/auftrag/auF"); pt.wait_for_selector("#au-ablauf", state="attached"); ruhe(pt)
         L.pruefe(pt.locator("#al-neu").count() == 0 and pt.locator('#au-status select').count() == 0 and "Auftrag begonnen" in pt.inner_text("#au-status"), "Techniker: kein „＋“, Stand nur zum Lesen", pt.inner_text("#au-status") if pt.locator("#au-status").count() else None)
 
         # ---------- F8: Reihenfolge der Auslösung als Liste unter der Melder-Matrix (Wartung, am Handy)

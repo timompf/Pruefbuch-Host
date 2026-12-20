@@ -287,6 +287,8 @@ try:
             v = hol(pg, pid)["sgv"]["gruppen"]
             L.pruefe(len(v) == 2 and v[1]["mitglieder"] == [k_og], "Signalgeber herausgenommen (Aufteilen)", v)
             # „Sirene EG“ in die Gruppe von „Sirene OG“ verschieben
+            xs = pg.evaluate("() => [...document.querySelectorAll('#sg-vorschlag select[data-sgk]')].map(b => Math.round(b.getBoundingClientRect().left))")
+            L.pruefe(len(xs) > 1 and len(set(xs)) == 1, "„verschieben nach …“ stehen untereinander", xs)
             k_eg = pg.evaluate("() => [...document.querySelectorAll('#sg-vorschlag [data-sgm]')].find(c => c.closest('li').textContent.includes('Sirene EG')).dataset.sgm")
             pg.select_option('#sg-vorschlag select[data-sgk="%s"]' % k_eg, v[1]["id"])
             warte(pg, "(() => { const t = document.querySelector('#sg-vorschlag'); return t && t.querySelectorAll('[data-sgwahl]').length === 2; })()")
@@ -302,6 +304,9 @@ try:
             # Geräte aus dem Import: ÜE übernehmen
             tg = pg.inner_text("#sg-geraete")
             L.pruefe("Ansteuerung ÜE" in tg and "Ladeteil der Zentrale" in tg and "NP38-12" in tg, "Geräte aus dem Import (ÜE, Ladeteil mit Akku)", tg)
+            # Vorgabe 20.12.2026: gleiche Knöpfe genau untereinander (nicht hinter Text variabler Länge)
+            xs = pg.evaluate("() => [...document.querySelectorAll('#sg-geraete [data-a=\"sgGeraet\"]')].map(b => Math.round(b.getBoundingClientRect().left))")
+            L.pruefe(len(xs) > 1 and len(set(xs)) == 1, "„Übernehmen“ der Geräte-Vorschläge stehen untereinander", xs)
             pg.click('#sg-geraete li:has-text("Ansteuerung ÜE") [data-a="sgGeraet"]')
             warte(pg, "!document.querySelector('#sg-geraete') || !document.querySelector('#sg-geraete').textContent.includes('Ansteuerung ÜE')")
             g = eintraege(pg, pid, "geraeteliste")

@@ -25,9 +25,11 @@ with sync_playwright() as p:
     pg.wait_for_timeout(400)
 
     # ---- Auswahllisten: Anlagen – Hersteller und Typen
-    pg.goto(URL + "/#/einstellungen/listen")
-    for k, t in (("#le-h", "Anlagen: Hersteller und Typen"), ("#le-a", "Akkus: Hersteller und Typen"), ("#le-l", "Weitere Auswahllisten")): expect(pg.locator(k + " h3")).to_have_text(t)
-    assert pg.locator("#haupt textarea").count() == 0; gut("Auswahllisten: drei Karten mit Listen statt Textfeldern")
+    # seit 20.12.2026: Hersteller und Typen (Anlagen, Akkus) unter „Hersteller & Typen“, übrige Listen unter „Auswahllisten“
+    pg.goto(URL + "/#/einstellungen/listen"); expect(pg.locator("#le-l h3")).to_have_text("Listen nach Thema"); assert pg.locator("#haupt textarea").count() == 0
+    pg.goto(URL + "/#/einstellungen/hersteller")
+    for k, t in (("#le-h", "Anlagen: Hersteller und Typen"), ("#le-a", "Akkus: Hersteller und Typen")): expect(pg.locator(k + " h3")).to_have_text(t)
+    assert pg.locator("#haupt textarea").count() == 0; gut("Auswahllisten: Karten mit Listen statt Textfeldern")
     expect(pg.locator("#le-hh option", has_text="Esser")).to_contain_text("(1)"); gut("Hersteller mit Anzahl der Anlagen")
     pg.locator('#le-h [data-w="neu"]').click(); d = pg.locator("dialog[open]"); expect(d).to_be_visible()
     # seit dem Lastenheft 16.12.2026 (1.2) liegt der Fokus auf „OK“ (Enter bestätigt) – weiterhin nicht im Textfeld
@@ -51,7 +53,7 @@ with sync_playwright() as p:
     expect(pg.locator("#le-at option", has_text="Sondertyp")).to_have_text("Sondertyp – 13,5 Ah"); pg.locator('#le-a [data-a="leSpeichern"]').click(); toast(pg, "Auswahllisten gespeichert"); gut("Akkutyp mit eigener Kapazität gespeichert")
 
     # ---- Weitere Auswahllisten: Einträge, Reihenfolge
-    pg.select_option("#le-ll", "vertrag"); pg.locator('#le-l [data-w="neu"]').click(); pg.locator("dialog[open] #f-n").fill("Vollwartung"); ok(pg)
+    pg.goto(URL + "/#/einstellungen/listen"); pg.select_option("#le-ll", "vertrag"); pg.locator('#le-l [data-w="neu"]').click(); pg.locator("dialog[open] #f-n").fill("Vollwartung"); ok(pg)
     expect(pg.locator("#le-le option").last).to_have_text("Vollwartung"); pg.select_option("#le-le", index=pg.locator("#le-le option").count() - 1); pg.locator('#le-l [data-w="auf"]').click()
     assert pg.locator("#le-le option").nth(pg.locator("#le-le option").count() - 2).text_content() == "Vollwartung"; pg.locator('#le-l [data-a="leSpeichern"]').click(); toast(pg, "Auswahllisten gespeichert")
     assert fa(pg, "F.listen().vertrag.at(-2)") == "Vollwartung"; gut("weitere Listen: Neu, Reihenfolge, Speichern")
@@ -62,13 +64,15 @@ with sync_playwright() as p:
     assert d.locator("#f-ah").input_value() == "13,5" and d.locator("#f-akku").input_value() == "Long"; ok(pg); expect(pg.locator("#haupt")).to_contain_text("Long Sondertyp"); gut("Netzteil: Akkutyp trägt Hersteller und Kapazität ein")
 
     # ---- Vorgaben in der Form des Service Assistant
-    pg.goto(URL + "/#/einstellungen/vorgaben"); expect(pg.locator("#vgbc h3").first).to_have_text("Lebensdauer der Melder"); z0 = pg.locator("#vg-ml .vgmat").count(); assert z0 == 4
+    pg.goto(URL + "/#/einstellungen/vorgaben"); expect(pg.locator(".seitenmenue a.aktiv")).to_have_text("Fristen & Prüfergebnisse"); expect(pg.locator("#vgbc h3").first).to_have_text("Lebensdauer der Melder"); z0 = pg.locator("#vg-ml .vgmat").count(); assert z0 == 4
     pg.locator('[data-a="vgMlNeu"]').click(); expect(pg.locator("#vg-ml .vgmat")).to_have_count(5); r = pg.locator("#vg-ml .vgmat").last
     r.locator("select").select_option("TDM"); r.locator('input[data-f="her"]').fill("Esser"); r.locator('input[data-f="j"]').fill("12"); gut("Lebensdauer als Zeilen: „＋ Zeile“, Typ, Hersteller, Jahre")
     pg.locator("#vg-ml .vgmat").first.locator('[data-a="vgMlWeg"]').click(); expect(pg.locator("#vg-ml .vgmat")).to_have_count(4); assert pg.locator("#vg-ml .vgmat").last.locator('input[data-f="j"]').input_value() == "12"
-    pg.fill("#vg-ueb", "Nur ein Punkt"); pg.locator('[data-a="vgUebStd"]').click(); assert "Inbetriebsetzungsprotokoll" in pg.input_value("#vg-ueb"); gut("Checkliste: Vorgabe wiederherstellen")
-    pg.fill("#vg-firma", "Servex"); pg.fill("#vg-akku", "5"); pg.locator('[data-a="vgSpeichern"]').click(); toast(pg, "Vorgaben gespeichert")
-    v = fa(pg, "JSON.stringify(F.vorgaben())"); assert '"typ":"TDM","her":"Esser","j":12' in v and '"akkuJahre":5' in v and '"firma":"Servex"' in v and v.count('"typ"') == 4, v; gut("„Vorgaben speichern“ übernimmt alles")
+    assert pg.locator("#vg-ueb").count() == 0; gut("die nicht mehr verwendete Übergabe-Checkliste der Vorgaben ist entfallen (Punkte unter Checklisten & TAB)")
+    pg.fill("#vg-akku", "5"); pg.locator('[data-a="vgSpeichern"]').click(); toast(pg, "Fristen und Prüfergebnisse gespeichert")
+    pg.goto(URL + "/#/einstellungen/firma"); pg.fill("#vg-firma", "Servex"); pg.locator('[data-a="vgFirma"]').click(); toast(pg, "Angaben der Firma gespeichert")
+    v = fa(pg, "JSON.stringify(F.vorgaben())"); assert '"typ":"TDM","her":"Esser","j":12' in v and '"akkuJahre":5' in v and '"firma":"Servex"' in v and v.count('"typ"') == 4, v; gut("„Speichern“ übernimmt Fristen; Firmenname unter Firma & Dokumente")
+    pg.goto(URL + "/#/einstellungen/pruefung")
     pg.locator('[data-a="vgMlNeu"]').click(); pg.locator("#vg-ml .vgmat").last.locator('input[data-f="j"]').fill("99"); pg.locator('[data-a="vgSpeichern"]').click(); toast(pg, "1 bis 40 Jahre"); gut("unzulässige Jahre werden gemeldet")
 
     # ---- T11 Fix-Runde 1: Hintergrund-Neuzeichnen während Konto & Geräte bzw. E-Mail noch lädt – kein Seitenfehler, genau ein Formular
@@ -93,7 +97,7 @@ with sync_playwright() as p:
     pg.goto(URL + "/#/einstellungen/vorgaben"); pg.wait_for_timeout(300); m = pg.locator(".seitenmenue")
     assert m.evaluate("e => { const a = e.querySelector('.aktiv').getBoundingClientRect(), r = e.getBoundingClientRect(); return a.left >= r.left - 1 && a.right <= r.right + 1; }"); gut("direkt geöffneter Reiter wird in die Leiste geholt")
     assert pg.evaluate("!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)"); gut("beim Öffnen eines Reiters ist kein Textfeld aktiv")
-    pg.focus("#vg-firma"); a = pg.locator('.seitenmenue a', has_text="Auswahllisten"); (a.is_visible() or pg.locator(".seitenmenue details.mehr summary").click()); a.click(); pg.wait_for_timeout(300)
+    pg.focus("#vg-akku"); a = pg.locator('.seitenmenue a', has_text="Auswahllisten"); (a.is_visible() or pg.locator(".seitenmenue details.mehr summary").click()); a.click(); pg.wait_for_timeout(300)
     assert pg.evaluate("!/INPUT|TEXTAREA/.test(document.activeElement.tagName)"); gut("Reiterwechsel nimmt den Fokus aus dem Textfeld")
     assert pg.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"); gut("Auswahllisten passen auf 390 px")
     b.close()

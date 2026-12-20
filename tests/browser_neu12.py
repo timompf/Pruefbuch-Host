@@ -117,12 +117,12 @@ with sync_playwright() as p:
     pg.fill("#mg-von", "99"); pg.click('[data-a="mgBereich"]'); expect(pg.locator(".toast", has_text="gibt es keine Meldegruppe")).to_have_count(1)
     pg.fill("#mg-von", "1"); pg.fill("#mg-bis", "2"); pg.click('[data-a="mgBereich"]'); pg.click('#mg-auswahl [data-w="ring"]')
     pg.locator("dialog[open] #ma-ring").select_option(label="anderer Wert …"); pg.locator("dialog[open] #ma-ring").fill("Ring A"); ok(pg)
-    expect(pg.locator("td", has_text="Ring A").first).to_be_visible()
+    expect(pg.locator("#mx-k-ring", has_text="Ring A")).to_be_visible()   # seit 20.12.2026: Primärleitungen als Vorschau-Kachel unter der Matrix
     pg.click('[data-a="mgKeine"]'); pg.fill("#mg-von", "1"); pg.fill("#mg-bis", ""); pg.click('[data-a="mgBereich"]'); pg.click('#mg-auswahl [data-w="alter"]'); d = pg.locator("dialog[open]")
     d.locator("#ma-monat").select_option("03"); d.locator("#ma-jahr").fill("2199"); ok(pg)
     expect(pg.locator("dialog[open] .fehler")).to_be_visible()
     d.locator("#ma-jahr").fill("2024"); ok(pg)
-    expect(pg.locator("#at-matrix .mrechts", has_text="03.24").first).to_be_visible()   # seit der Liste vom 13.12.2026 steht das Melderalter in der rechten Spalte der Matrix
+    pg.click("#mx-k-alter"); expect(pg.locator("dialog[open] #mx-alter tbody tr", has_text="2024").first).to_be_visible(); pg.click("dialog[open] footer button")   # seit 20.12.2026 steht das Melderalter in der Übersicht unter der Matrix (nicht mehr als Spalte rechts)
     pg.goto(URL + "/#/anlage/a1/matrix")
     pg.locator("#sm-st").fill("Klappe"); time.sleep(0.6)   # 16.12.2026 (3.3): neue Steuermatrix, Filter nach Steuergruppe
     expect(pg.locator("#sm-liste .sm-gruppe")).to_have_count(1)
@@ -162,7 +162,7 @@ with sync_playwright() as p:
     pg.locator("#es-svDatum").fill("2026-12-10"); pg.locator("#es-svDatum").blur()   # Teil F: der eine Schritt verlangt wie die Abnahme auch das Datum des SV-Berichts
     pg.locator("#es-svErgebnis").select_option("geringfügige Mängel")
     # 1.9.0: Mängel aus dem SV-Bericht im Abschnitt „Mängel“ der Phase (statt Textfeld „Neue Mängel“)
-    pg.click("#ph-abschnitte details.mehr summary"); pg.click('#ph-abschnitte a[data-abschnitt="maengel"]'); pg.click('[data-a="phMangel"]')   # Mängel unter „Mehr“
+    pg.click('#ph-abschnitte a[data-abschnitt="maengel"]'); pg.click('[data-a="phMangel"]')   # Mängel in der Leiste links (bis 20.12.2026 unter „Mehr“)
     pg.locator("dialog[open] #f-text").fill("Laufkarte MG 2 veraltet"); ok(pg)
     expect(pg.locator("#ph-maengel")).to_contain_text("Laufkarte MG 2 veraltet")
     pg.click('#ph-abschnitte a[data-abschnitt="bericht"]'); pg.wait_for_selector("#esf")
@@ -191,8 +191,8 @@ with sync_playwright() as p:
     pg2 = neue_seite(ctx2, "tablet")
     pg2.goto(URL); pg2.fill("#f-login", "anna"); pg2.fill("#f-passwort", "geheim123"); pg2.locator("form button.primaer").click()
     expect(pg2.locator("h1", has_text="Mein Bereich")).to_be_visible(); time.sleep(2)
-    pg.goto(URL + "/#/einstellungen/benutzer")
-    expect(pg.locator("h3", has_text="Angemeldete Geräte")).to_be_visible(); pg.wait_for_selector("#bn-geraete table")      # seit 1.5.5 unter Benutzer, nachgeladen
+    pg.goto(URL + "/#/einstellungen/geraete")   # 20.12.2026 (gewollt): Geräte stehen gesammelt unter „Geräte & Kopplung“
+    expect(pg.locator("h3", has_text="Angemeldete Browser und Geräte")).to_be_visible(); pg.wait_for_selector("#bn-geraete table")
     n = pg.locator('[data-a="gtFernLoeschen"]').count()
     assert n >= 2, n
     pg.locator('[data-a="gtFernLoeschen"]').last.click(); ok(pg)   # ältestes fremdes Gerät (Testskript) – danach das Tablet

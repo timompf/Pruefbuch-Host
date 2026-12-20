@@ -80,9 +80,9 @@ def a_start(ctx, ids):
 
 def a_kopplung(ctx, ids):
     """Smartphone koppeln (1.5.5): Abschnitt mit Schritten und Verbindungswegen; Code immer mit QR-Code; Adresse und Port wählbar."""
-    pg = seite(ctx); gehe(pg, "#/einstellungen", 1.2)
+    pg = seite(ctx); gehe(pg, "#/einstellungen/geraet", 1.2)
     sk = pg.locator("#sm-koppeln")
-    pruef(sk.count() == 1 and pg.locator("#einh h3", has_text="Smartphone koppeln").count() == 1, "Konto & Geräte: Abschnitt „Smartphone koppeln“")
+    pruef(sk.count() == 1 and pg.locator("#einh h3", has_text="Smartphone koppeln").count() == 1, "Meine Geräte: Abschnitt „Smartphone koppeln“")
     t = sk.inner_text() if sk.count() else ""
     pruef(all(w in t for w in ("Adresse", "Port", "QR-Code scannen", "15 Minuten")), "Schritte, Adresse, Port, Gültigkeit beschrieben", t[:300])
     pruef(sk.locator('select[data-k="adresse"] option').count() >= 1 and sk.locator('select[data-k="port"] option').count() >= 2, "Adresse und Port auswählbar")
@@ -97,7 +97,7 @@ def a_kopplung(ctx, ids):
     url = d.locator(".koppel-url").inner_text()
     pruef(url.endswith(":9443") and d.locator(".zugangqr svg").count() == 1, "eigener Port: Adresse im QR-Code folgt", url)
     pg.keyboard.press("Escape")
-    gehe(pg, "#/einstellungen/benutzer", 1); pg.locator('[data-a="bnZugang"]').click(); pg.locator("#kp-los").click(); pg.wait_for_timeout(500)
+    gehe(pg, "#/einstellungen/geraete", 1); pg.locator('[data-a="bnZugang"]').click(); pg.locator("#kp-los").click(); pg.wait_for_timeout(500)
     d = pg.locator("dialog[open]").last
     pruef(d.locator("#kp-code").count() == 1 and d.locator(".zugangqr svg").count() >= 1 and d.locator('select[data-k="port"]').count() == 1, "Administrator-Dialog „Gerät koppeln“ mit gleichen Angaben")
     pg.keyboard.press("Escape"); pg.close()
@@ -134,23 +134,43 @@ def a_navigation(ctx, ids):
 
 
 def a_meinegeraete(ctx, ids):
-    """Einstellungen (1.5.5): Konto & Geräte · E-Mail · Synchronisierung · … · Darstellung · Über; Anlagentypen umbenannt."""
+    """Einstellungen (Neuordnung 20.12.2026): Reiter in Gruppen, Inhalte nach Thema getrennt; Anlagentypen umbenannt."""
     pg = seite(ctx)
     def kopf(tab):
         gehe(pg, "#/einstellungen/" + tab, 1.2)
         return [x.strip() for x in pg.locator("#einh h2, #einh h3").all_inner_texts()]
     gehe(pg, "#/einstellungen", 0.6)
     t = [x.strip() for x in pg.locator(".seitenmenue a").all_inner_texts()]
-    pruef(t == ["Konto & Geräte", "E-Mail", "Synchronisierung", "Benutzer", "Techniker", "Auswahllisten", "Anlagentypen", "Vorgaben", "Checklisten", "Importvorlagen", "Dokumente", "Server und Sicherung", "Datenübernahme", "Darstellung", "Über"], "Reiter der Einstellungen in neuer Ordnung", t)
-    k = kopf(""); pruef(k[:3] == ["Mein Konto", "Passwort ändern", "Automatisch abmelden"] and all(x in k for x in ("Meine Geräte", "Smartphone koppeln", "Meine gekoppelten Geräte", "Meine angemeldeten Geräte", "Dieses Gerät", "Gerät weitergeben")), "Konto & Geräte: Konto, Passwort, Abmelden, Geräte", k)
-    gehe(pg, "#/einstellungen/geraet", 0.8); pruef(pg.locator(".seitenmenue a.aktiv").inner_text().strip() == "Konto & Geräte" and pg.locator("#einh h2", has_text="Meine Geräte").count() == 1, "alte Adresse …/geraet zeigt Konto & Geräte")
+    # Neuordnung 20.12.2026: Reiter in Gruppen (Persönlich, Dieses Gerät, Team, Firma, Prüfung & Wartung, Listen & Kataloge, Daten & Server, Programm)
+    pruef(t == ["Mein Konto", "Meine Geräte", "E-Mail-Versand", "Abgleich", "Darstellung", "Benutzer & Rechte", "Techniker", "Geräte & Kopplung", "Firma & Dokumente",
+                "Anlagentypen", "Fristen & Prüfergebnisse", "Checklisten & TAB", "Hersteller & Typen", "Auswahllisten", "Plansymbole",
+                "Datenübernahme", "Import-Begriffe", "Gleichzeitige Änderungen", "Server & Sicherung", "Über das Programm"], "Reiter der Einstellungen in Gruppen", t)
+    g = [x.strip() for x in pg.locator(".seitenmenue .menuegruppe").all_inner_texts()]
+    pruef([x.lower() for x in g] == ["persönlich", "dieses gerät", "team", "firma", "prüfung & wartung", "listen & kataloge", "daten & server", "programm"], "Gruppenüberschriften im Seitenmenü", g)
+    k = kopf(""); pruef(k == ["Mein Konto", "Passwort ändern", "Automatisch abmelden"], "Mein Konto: Konto, Passwort, Abmelden – ohne Geräte", k)
+    k = kopf("geraet"); pruef(pg.locator(".seitenmenue a.aktiv").inner_text().strip() == "Meine Geräte" and k[0] == "Meine Geräte" and all(x in k for x in ("Smartphone koppeln", "Meine gekoppelten Geräte", "Meine angemeldeten Geräte", "Dieses Gerät weitergeben")), "Meine Geräte: koppeln, gekoppelte und angemeldete Geräte, weitergeben", k)
     k = kopf("darstellung"); pruef(k == ["Darstellung"] and pg.locator('#einh [data-c="gtDesign"]').count() == 3 and pg.locator("#einh select, #einh input, #einh button").count() == 3, "Darstellung: nur Farbmodus, Design, Form", k)
-    k = kopf("abgleich"); pruef(k[:5] == ["Synchronisierung", "Stand auf diesem Gerät", "Datenumfang dieses Geräts", "Abgleich ohne Netz", "Sperrfrist der Geräte"] and "Abgleich über Bluetooth" in k and any(x.startswith("Gleichzeitige Änderungen") for x in k), "Synchronisierung: Stand, Umfang, ohne Netz, Sperrfrist, Bluetooth, gleichzeitige Änderungen", k)
-    pg.fill("#ab-frist", "9"); pg.locator('[data-a="abFrist"]').click(); pg.wait_for_timeout(400)
-    pruef(pg.evaluate("async () => (await import('/js/speicher.js')).hol('vorgaben').sperrfristTage") == 9, "Sperrfrist-Vorgabe wird unter Synchronisierung gespeichert")
-    k = kopf("benutzer"); pruef("Kopplungsanfragen" in k and "Gekoppelte Geräte" in k and "Angemeldete Geräte" in k and "Abgleich über Bluetooth" not in k, "Benutzer: mit angemeldeten Geräten, ohne Bluetooth", k)
-    k = kopf("server"); pruef(k == ["Server", "Sicherung", "Verlauf"], "Server und Sicherung: Server, Sicherung, Verlauf", k)
-    k = kopf("vorgaben"); pruef(pg.locator("#vg-frist").count() == 0, "Vorgaben: Sperrfrist steht dort nicht mehr")
+    k = kopf("abgleich"); pruef(k[:4] == ["Abgleich", "Stand auf diesem Gerät", "Datenumfang dieses Geräts", "Abgleich ohne Netz"] and "Sperrfrist der Geräte" not in k and not any(x.startswith("Gleichzeitige Änderungen") for x in k), "Abgleich: nur dieses Gerät (Stand, Umfang, ohne Netz)", k)
+    k = kopf("geraete"); pruef(all(x in k for x in ("Geräte & Kopplung", "Kopplungsanfragen", "Gekoppelte Geräte", "Angemeldete Browser und Geräte", "Vorgaben für alle Geräte", "Abgleich über Bluetooth")), "Geräte & Kopplung: Anfragen, Geräte, Vorgaben, Bluetooth", k)
+    pruef(pg.locator('#hubanfragen [data-a="kcNeu"]').count() == 0, "Geräte & Kopplung: keine eigene Code-Anfrage (die steht unter Meine Geräte)")
+    pg.fill("#ab-frist", "9"); pg.select_option("#vg-umfang", "zugewiesen"); pg.locator('[data-a="abFrist"]').click(); pg.wait_for_timeout(400)
+    v = pg.evaluate("async () => (await import('/js/speicher.js')).hol('vorgaben')")
+    pruef(v.get("sperrfristTage") == 9 and v.get("umfang") == "zugewiesen", "Vorgaben für alle Geräte: Sperrfrist und Datenumfang gespeichert", v)
+    k = kopf("benutzer"); pruef(k[0] == "Benutzer & Rechte" and "Selbst registrieren" in k and "Kopplungsanfragen" not in k and "Gekoppelte Geräte" not in k, "Benutzer & Rechte: ohne Geräte, mit Selbstregistrierung", k)
+    k = kopf("konflikte"); pruef(k and k[0].startswith("Gleichzeitige Änderungen"), "Gleichzeitige Änderungen: eigener Reiter", k)
+    k = kopf("server"); pruef(k == ["Server & Sicherung", "Zustand", "Sicherung", "Verlauf"], "Server & Sicherung: Zustand, Sicherung, Verlauf", k)
+    k = kopf("vorgaben"); pruef(pg.locator(".seitenmenue a.aktiv").inner_text().strip() == "Fristen & Prüfergebnisse" and pg.locator("#vg-frist, #vg-ueb, #vg-firma").count() == 0, "alte Adresse …/vorgaben zeigt Fristen & Prüfergebnisse (ohne Sperrfrist, Firma, Übergabe-Checkliste)", k)
+    k = kopf("dokumente"); pruef(pg.locator(".seitenmenue a.aktiv").inner_text().strip() == "Firma & Dokumente" and all(x in k for x in ("Firma", "Firmenlogo", "Word-Vorlagen")), "alte Adresse …/dokumente zeigt Firma & Dokumente", k)
+    k = kopf("hersteller"); pruef(pg.locator("#le-h, #le-a, #le-gt").count() == 3 and pg.locator("#le-l, #le-s").count() == 0, "Hersteller & Typen: Anlagen, Akkus, Gerätetypen", k)
+    k = kopf("listen"); pruef(pg.locator("#le-ll optgroup").count() >= 5 and pg.locator("#le-h, #le-s").count() == 0, "Auswahllisten nach Thema gruppiert", k)
+    k = kopf("importvorlagen"); pruef(k == ["Import-Begriffe"] and pg.locator("#iv-wort").count() == 0, "Import-Begriffe ohne Word-Vorlagen", k)
+    # Anleitungen stehen im Wiki (Bedienung des Servicebuchs); die Einstellungen verlinken sie mit „? Anleitung“ (20.12.2026)
+    for tab, art in (("geraet", "bedienung-koppeln"), ("geraete", "bedienung-koppeln"), ("abgleich", "bedienung-abgleich"), ("benutzer", "bedienung-benutzer"), ("techniker", "bedienung-benutzer"),
+                     ("checklisten", "bedienung-checklisten"), ("uebernahme", "bedienung-datenuebernahme"), ("importvorlagen", "bedienung-datenuebernahme"), ("konflikte", "bedienung-abgleich")):
+        gehe(pg, "#/einstellungen/" + tab, 1.0); pruef(pg.locator('#einh a[data-anleitung="%s"]' % art).count() >= 1, "Einstellungen › %s verlinkt die Anleitung %s" % (tab, art))
+    gehe(pg, "#/einstellungen/checklisten", 1.0); pg.locator('#einh a[data-anleitung="bedienung-checklisten"]').first.click()
+    pruef(pg.locator("dialog#anleitung-popup[open]").count() == 1 and "P-TAB" in pg.inner_text("dialog#anleitung-popup"), "„? Anleitung“ öffnet den Wiki-Artikel als Fenster"); pg.keyboard.press("Escape")
+    pruef(pg.evaluate("(() => { const m = document.querySelector('.seitenmenue'); return getComputedStyle(m).overflowY === 'auto' && m.offsetHeight <= innerHeight - 64 && m.scrollHeight >= m.clientHeight; })()"), "lange Seitenleiste passt ins Fenster (eigene Bildlaufleiste)")
     namen = pg.evaluate("async () => { const F = await import('/js/fach.js'); return ['RWA', 'SAA', 'SIBE'].map(k => [F.typName(k), F.typInfo(k).kurz]); }")
     pruef(namen == [["Rauch-Wärme-Abzug", "RWA"], ["Sprachalarmierungsanlage", "SAA"], ["Sicherheitsbeleuchtung", "SiBe"]], "Anlagentypen umbenannt", namen)
     pg.close()
@@ -383,7 +403,7 @@ def a_wischen(ctx, ids):
     pg.evaluate("document.activeElement.blur()"); wisch(pg, "#haupt .seitenmenue", -120)
     pruef(pg.evaluate("location.hash") == h0 or pg.evaluate("(() => { const l = document.querySelector('#haupt .seitenmenue'); return l.scrollWidth <= l.clientWidth + 1; })()"), "Start auf der scrollenden Reiterleiste wechselt nicht")
     gehe(pg, "#/einstellungen", 0.8)
-    wisch(pg, "#haupt h2", -120); pruef(pg.evaluate("location.hash") == "#/einstellungen/mail", "Einstellungen: Wischen wechselt den Tab", pg.evaluate("location.hash"))
+    wisch(pg, "#haupt h2", -120); pruef(pg.evaluate("location.hash") == "#/einstellungen/geraet", "Einstellungen: Wischen wechselt den Tab (Mein Konto → Meine Geräte)", pg.evaluate("location.hash"))
     pg.close()
 
 

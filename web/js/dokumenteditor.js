@@ -1,6 +1,7 @@
 // BMA Servicebuch – Dokumentation (seit 1.7.0, Spec 5): Dokumente aus den Daten erzeugen, aus Vorlagen einlesen oder aus Blöcken neu
 // erstellen, im Programm bearbeiten, unterschreiben (Strichdaten), fertigstellen (PDF an der Anlage, nicht bearbeitbar).
 import { A, UI, $, $$, esc, de, heute, jetztIso, uid, dialog, frage, felder, lesen, pflicht, toast, blobB64, dateiWahl, combobox } from './kern.js';
+import { anleitungLink } from './wiki.js';
 import * as RA from './rahmen.js';
 import { S, hol, liste, speichere, loesche, api, dateiUrl, dateiAblegen, dateienListe } from './speicher.js';
 import * as F from './fach.js';
@@ -73,7 +74,7 @@ export async function dokHtml(d, o = {}) {
  *  ohneListe: nur die Knöpfe zum Erstellen (die Liste der Dokumente des Auftrags zeichnet der Auftrag selbst) */
 export function dokListe(el, a, { p = null, daten = p, kontext = null, auftrag = '', ohneListe = false } = {}) {   // daten: Vorgang, aus dem die Daten stammen (an der Anlage: letzte Inbetriebnahme)
   const L = dokumenteVon(a.id, p?.id || ''), ed = F.darf(1);
-  el.innerHTML = `<div class="titelzeile"><h2>${ohneListe ? 'Dokument erstellen' : 'Dokumentation'}</h2><div class="knopfreihe">${ed ? '<button class="b" data-a="dkNeu">＋ Neu aus Blöcken</button><button class="b" data-a="dkVorlage">Vorlage einlesen (Word/Excel)</button>' : ''}</div></div>
+  el.innerHTML = `<div class="titelzeile"><h2>${ohneListe ? 'Dokument erstellen' : 'Dokumentation'}</h2><div class="knopfreihe">${ed ? '<button class="b" data-a="dkNeu">＋ Neu aus Blöcken</button><button class="b" data-a="dkVorlage">Vorlage einlesen (Word/Excel)</button>' : ''}</div></div>${anleitungLink('bedienung-dokumente')}
     ${ed && kontext ? (() => { const info = quellenInfo(a, daten, kontext(), p), knopf = (k, n, aktion = 'dkErzeugen', extra = '') => { const q = DS.quellen(k, info); return `<button class="b klein" data-a="${aktion}" data-art="${k}"${extra} ${q.ok ? '' : `disabled title="${esc(q.grund)}"`}>${esc(n)}</button>`; };
       return `<div class="karte"><div class="titelzeile"><h3>Aus den Daten erzeugen</h3><button class="b primaer klein" data-a="dkAlle">Anlagendokumentation erstellen</button></div>
       <div class="knopfreihe" id="dk-erzeugen">${Object.entries(D.ARTEN).filter(([k]) => !['frei', 'blockschaltbild', 'pruefprotokoll'].includes(k)).map(([k, n]) => knopf(k, n)).join('')}</div><div class="knopfreihe" id="dk-bsb"><button class="b klein" data-a="dkBsb" data-art="zentrale">Blockschaltbild Zentrale/Peripherie</button><button class="b klein" data-a="dkBsb" data-art="ringe" ${info.ringe ? `title="${esc(info.ringeText)}"` : `disabled title="${esc(info.ringeGrund)}"`}>Blockschaltbild Ringe</button><button class="b klein" data-a="dkBsb" data-art="netzwerk">Blockschaltbild Netzwerk</button><button class="b klein" data-a="dkBsb" data-art="bedienteile">Blockschaltbild Bedienteile</button></div>
