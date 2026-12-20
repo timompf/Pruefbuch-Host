@@ -1,37 +1,63 @@
-// BMA Servicebuch – Ablaufleiste eines Auftrags (Auftragskette Stufe 1, Entwurf 18.12.2026, Abschnitt 3):
-// „Auftrag“, die Schritte in ihrer Reihenfolge mit Stand, „Abschluss“. Eine Zeile, wischbar – kein „Mehr“.
-import { esc } from './kern.js';
-import * as K from './kette.js';
+// BMA Servicebuch – Bedienung der Navigationsleiste links im Auftrag (Entwurf 2026-12-20-vorgangsnavigation-design.md; HTML: auftragsnav.js).
+// Gruppen auf- und zuklappen (je Auftrag auf dem Gerät gemerkt), Rollposition der Leiste über das Neuzeichnen, am Handy Schublade mit ☰.
+// Bis 1.18.0 stand hier die waagerechte Ablaufleiste (Auftragskette Stufe 1).
+import { A } from './kern.js';
+export { schrittZiel, schrittReiter } from './auftragsnav.js';
 
-const STANDTEXT = { ...K.STAND_NAMEN, fehlt: 'nicht verfügbar' };
-/** Adresse eines Eintrags der Kette: Vorgang → Phasenreiter; Arbeiten → Bericht; Dokumentation → Dokumente; sonst die Schrittseite */
-export const schrittZiel = (auId, s) => s.stand !== 'fehlt' && s.vorgang ? `phase-${s.vorgang}` : s.art === 'arbeiten' ? 'bericht' : s.art === 'doku' ? 'dokumente' : `schritt-${s.id}`;
-/** Kennung des Eintrags in der Leiste (data-reiter) */
-export const schrittReiter = s => s.stand !== 'fehlt' && s.vorgang ? `phase-${s.vorgang}` : s.art === 'arbeiten' ? 'arbeiten' : s.art === 'doku' ? 'dokumente' : `schritt-${s.id}`;
-/** Leiste zeichnen. kette = [{ id, art, name, stand, vorgang }], aktiv = Kennung des geöffneten Eintrags ('uebersicht', 'arbeiten', 'phase-<id>' …);
- *  neu = true (Teil F, 19.12.2026): letzter Eintrag ist „＋“ – Schritt anlegen, für alle, die Aufträge ändern dürfen */
-export function leisteHtml({ auftrag, kette = [], aktiv = '', neu = false } = {}) {
-  const id = esc(auftrag.id), a = (k, href, innen, extra = '') => `<a href="#/auftrag/${id}${href ? '/' + esc(href) : ''}" data-reiter="${esc(k)}" class="${k === aktiv ? 'aktiv' : ''}"${k === aktiv ? ' aria-current="page"' : ''}${extra}>${innen}</a>`;
-  return `<nav class="ablaufleiste" id="au-ablauf" aria-label="Ablauf des Auftrags">${a('uebersicht', '', '<span class="al-name">Auftrag</span>')}${kette.map(s => {
-    const st = STANDTEXT[s.stand] || s.stand;
-    return a(schrittReiter(s), schrittZiel(auftrag.id, s), `<span class="al-z" aria-hidden="true">${esc(K.STAND_ZEICHEN[s.stand] || '○')}</span><span class="al-name">${esc(s.name)}</span>`, ` data-stand="${esc(s.stand)}" data-art="${esc(s.art)}" title="${esc(s.name)} – ${esc(st)}" aria-label="${esc(s.name)}, ${esc(st)}"`);
-  }).join('')}${neu ? `<button type="button" class="al-neu" id="al-neu" data-a="auVorgang" data-au="${id}" aria-label="Schritt anlegen" title="Schritt anlegen (Inbetriebnahme, Sachverständigenabnahme, Unterweisung …)">＋</button>` : ''}</nav>`;
+const SCHLUESSEL = id => 'sb-nav-' + id;
+/** Gemerkter Klappzustand eines Auftrags { gruppe: true|false } */
+export function merk(auId) { try { return JSON.parse(localStorage.getItem(SCHLUESSEL(auId)) || '{}') || {}; } catch { return {}; } }
+function merkSetzen(auId, gruppe, auf) { try { const m = merk(auId); m[gruppe] = auf; localStorage.setItem(SCHLUESSEL(auId), JSON.stringify(m)); } catch { /* ohne Speicher: nur bis zum Neuzeichnen */ } }
+
+/** Gruppe im DOM auf- oder zuklappen (ohne Neuzeichnen: kein Springen) */
+function klappen(g, auf) {
+  const b = g.querySelector(':scope > .an-kopf > .an-pf[aria-expanded]'), l = b && document.getElementById(b.getAttribute('aria-controls'));
+  if (!b || !l) return;
+  b.setAttribute('aria-expanded', String(auf)); b.textContent = auf ? '▾' : '▸';
+  b.setAttribute('aria-label', `${g.querySelector('.al-name')?.textContent || ''} ${auf ? 'einklappen' : 'aufklappen'}`); l.hidden = !auf;
 }
-let MERK = { id: '', aktiv: '', links: 0 };
+A.navKlappen = el => {
+  const g = el.closest('.an-gruppe'), nav = el.closest('#au-ablauf'); if (!g || !nav) return;
+  const auf = el.getAttribute('aria-expanded') !== 'true'; klappen(g, auf); merkSetzen(nav.dataset.au, g.dataset.gruppe, auf);
+};
+// Klick auf den Namen einer Gruppe öffnet sie: sie bleibt dann auch aufgeklappt, wenn sie vorher zugeklappt gemerkt war
+document.addEventListener('click', e => {
+  const a = e.target.closest?.('#au-ablauf a.an-name'); if (!a) return;
+  const nav = a.closest('#au-ablauf'), g = a.closest('.an-gruppe');
+  if (g?.querySelector('.an-abschnitte')) merkSetzen(nav.dataset.au, g.dataset.gruppe, true);
+}, true);
+
+// Schublade am Handy
+const offen = () => document.body.classList.contains('nav-offen');
+function schublade(auf) {
+  document.body.classList.toggle('nav-offen', auf);
+  const knopf = document.getElementById('an-handy')?.querySelector('.an-auf'), s = document.querySelector('.an-schleier');
+  if (knopf) knopf.setAttribute('aria-expanded', String(auf));
+  if (s) s.hidden = !auf;
+  if (auf) { const n = document.getElementById('au-ablauf'), z = n?.querySelector('[aria-current="page"]') || n?.querySelector('a.aktiv') || n?.querySelector('a');
+    if (z) { z.focus({ preventScroll: true }); z.scrollIntoView({ block: 'nearest' }); } }
+}
+A.navAuf = () => schublade(!offen());
+A.navZu = () => { schublade(false); document.querySelector('#an-handy .an-auf')?.focus(); };
+document.addEventListener('click', e => { if (offen() && e.target.closest?.('#au-ablauf a')) schublade(false); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && offen()) { e.preventDefault(); A.navZu(); } });
+addEventListener('hashchange', () => { if (offen()) schublade(false); });
+
+let MERK = { id: '', aktiv: '', oben: 0 };
+const aktuell = n => n.querySelector('[aria-current="page"]') || n.querySelector('a.aktiv');
 /** Vor dem Neuzeichnen: Rollposition der Leiste merken */
 export function merken(auId) {
   const n = typeof document !== 'undefined' && document.getElementById('au-ablauf');
-  if (n && n.dataset.au === auId) MERK = { id: auId, aktiv: n.querySelector('a.aktiv')?.dataset.reiter || '', links: n.scrollLeft };
+  if (n && n.dataset.au === auId) MERK = { id: auId, aktiv: aktuell(n)?.getAttribute('href') || '', oben: n.scrollTop };
 }
-/** Nach dem Zeichnen: gleiche Seite → Rollposition wie vorher; sonst den geöffneten bzw. den laufenden Schritt in Sicht holen */
+/** Nach dem Zeichnen: gleiche Seite (Abgleich, Neuzeichnen) → Rollposition wie vorher; sonst die Rollposition des Auftrags und den geöffneten Eintrag in Sicht holen */
 export function inSichtHolen(n, auId) {
   if (!n) return;
-  n.dataset.au = auId;
-  const akt = n.querySelector('a.aktiv'), k = akt?.dataset.reiter || '';
-  if (MERK.id === auId && MERK.aktiv === k) { n.scrollLeft = MERK.links; return; }
-  const ziel = akt && k !== 'uebersicht' ? akt : n.querySelector('a[data-stand="laeuft"]') || n.querySelector('a[data-stand="pausiert"]') || akt;
-  if (!ziel) return;
-  const r = ziel.getBoundingClientRect(), q = n.getBoundingClientRect();
-  if (r.left < q.left || r.right > q.right) n.scrollLeft += r.left - q.left - Math.max(0, (q.width - r.width) / 2);
-  MERK = { id: auId, aktiv: k, links: n.scrollLeft };
+  const z = aktuell(n), k = z?.getAttribute('href') || '';
+  if (MERK.id === auId) n.scrollTop = MERK.oben;
+  if (!(MERK.id === auId && MERK.aktiv === k) && z && n.scrollHeight > n.clientHeight + 1) {
+    const r = z.getBoundingClientRect(), q = n.getBoundingClientRect();
+    if (r.top < q.top || r.bottom > q.bottom) n.scrollTop += r.top - q.top - Math.max(0, (q.height - r.height) / 2);
+  }
+  MERK = { id: auId, aktiv: k, oben: n.scrollTop };
 }

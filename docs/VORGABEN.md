@@ -22,7 +22,7 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 
 ## Oberfläche
 - Beim Wählen eines Reiters springt die Reiterliste nicht an den Anfang. Beim Öffnen eines Reiters oder Popups springt der Cursor nicht sofort ins Textfeld.
-- Reiterleisten: was nicht passt, steht im Dropdown „Mehr“ – überall gleich wie bei den Vorgängen.
+- Reiterleisten: was nicht passt, steht im Dropdown „Mehr“ – überall gleich. Ausnahme seit 20.12.2026: die Auftragsseite (siehe unten).
 - Listen am Handy als Karten mit festem Raster (Ausnahmen: Kalender, einzelne Tabellen).
 - Feste Raster: erscheinen neue Schaltflächen, verschieben sich andere Schaltflächen nicht und rutschen nicht in eine andere Zeile.
 - Wiederkehrende Zeilen mit Schaltflächen stehen in einem festen Raster: gleiche Schaltflächen genau untereinander in einer Spalte, nicht hinter Text variabler Länge (20.12.2026, Beispiel Kundenimport „Zusammenführen“).
@@ -64,6 +64,8 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 ### Anleitungen (20.12.2026)
 - Wo eine Aufgabe Erklärung braucht, steht im Programm nur ein kurzer Hinweis und der Link **„? Anleitung“** (`anleitungLink(id)` aus `web/js/wiki.js`, öffnet als Fenster über der Arbeit). Die Anleitung selbst steht im Wiki.
 - Im Wiki bekommt jede Anleitung eine **eigene Seite** in einer Unterkategorie von „Bedienung des Servicebuchs“; der Artikel „Anleitungen – Überblick“ (`bedienung-anleitungen`) verweist auf alle. Neue Seiten, Dialoge und Abläufe bekommen ihre Anleitung gleich mit.
+### 20.12.2026
+- **Navigationsleiste links im Auftrag:** Alle Vorgänge liegen in einem (internen) Auftrag. Die Reiter der Auftragsseite stehen deshalb links in einer Leiste: je Schritt (Phase) eine Überschrift mit Standzeichen, darunter seine Abschnitte; kein „Mehr“ – Nebenabschnitte stehen grau unter einem Trennstrich. Überschriften lassen sich einklappen; aufgeklappt ist die geöffnete, den Klappzustand merkt sich das Gerät je Auftrag. Am Handy ist die Leiste eine Schublade hinter „☰“, darüber steht „Schritt › Abschnitt“. Umsetzung: `web/js/auftragsnav.js`, `web/js/ablaufleiste.js`; Entwurf `docs/superpowers/specs/2026-12-20-vorgangsnavigation-design.md`.
 
 ## Arbeitsweise
 - Änderungen in Branches mit Pull Request; zusammengeführt wird erst, wenn der Auftraggeber es will.
