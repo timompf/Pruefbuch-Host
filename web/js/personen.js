@@ -113,7 +113,7 @@ export function meineNamen(konto, personen, konten = null) {
   return s;
 }
 
-/** Marke „⚠ Name mehrdeutig – bitte eine Person zuordnen“ (Einstellungen › Techniker): Kontoname mehrdeutig und dem Konto ist noch keine Person zugeordnet. */
+/** Marke „⚠ Name mehrdeutig – bitte eine Person zuordnen“ (Einstellungen › Benutzer & Techniker › Techniker): Kontoname mehrdeutig und dem Konto ist noch keine Person zugeordnet. */
 export function namenMehrdeutig(konto, personen, konten) {
   return kontonameMehrdeutig(konto, personen, konten) && !(personen || []).some(p => p && !p.zusammengefuehrt && p.konto === konto.id);
 }

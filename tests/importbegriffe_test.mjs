@@ -3,14 +3,13 @@ import path from 'path'; import { fileURLToPath, pathToFileURL } from 'url';
 const BASIS = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const B = await import(pathToFileURL(BASIS + '/web/js/importbegriffe.js').href);
 let ok = 0, nok = 0; const t = (b, n, x) => { if (b) ok++; else { nok++; console.log('FEHLER', n, x === undefined ? '' : JSON.stringify(x)); } };
-// Feld → Liste: Komma, Semikolon und Zeilenumbruch trennen; Leeres und Doppeltes fällt weg (ohne Groß-/Kleinschreibung)
-t(JSON.stringify(B.begriffeLesen(' Debitor-Nr , Kd.-Nr.;kd.-nr.\n\n ')) === '["Debitor-Nr","Kd.-Nr."]', 'Begriffe lesen', B.begriffeLesen(' Debitor-Nr , Kd.-Nr.;kd.-nr.\n\n '));
-t(B.begriffeText(['A', 'B']) === 'A, B' && B.begriffeText(undefined) === '', 'Begriffe als Text');
+// je Begriff ein Feld: Leeres und Doppeltes fällt weg (ohne Groß-/Kleinschreibung), Inhalt bleibt wie geschrieben
+t(JSON.stringify(B.begriffeLesen([' Debitor-Nr ', 'Kd.-Nr.', 'kd.-nr.', '', '  '])) === '["Debitor-Nr","Kd.-Nr."]', 'Begriffe lesen', B.begriffeLesen([' Debitor-Nr ', 'Kd.-Nr.', 'kd.-nr.', '', '  ']));
 // Felder → gespeicherte Form {schlüssel: [begriffe]}; leere Bedeutungen entfallen, unbekannte bisherige Schlüssel bleiben erhalten
 const alt = { nr: ['x'], fremd: ['bleibt'] };
-const neu = B.bereichAusFeldern({ nr: 'Debitor, Kd-Nr', name: '', str: 'Anschrift' }, alt, ['nr', 'name', 'str']);
+const neu = B.bereichAusFeldern({ nr: ['Debitor', 'Kd-Nr'], name: [''], str: ['Anschrift'] }, alt, ['nr', 'name', 'str']);
 t(JSON.stringify(neu) === '{"nr":["Debitor","Kd-Nr"],"str":["Anschrift"],"fremd":["bleibt"]}', 'Bereich aus Feldern', neu);
-t(JSON.stringify(B.bereichAusFeldern({ nr: '' }, { nr: ['weg'] }, ['nr'])) === '{}', 'geleertes Feld löscht den Eintrag');
+t(JSON.stringify(B.bereichAusFeldern({ nr: [''] }, { nr: ['weg'] }, ['nr'])) === '{}', 'geleertes Feld löscht den Eintrag');
 // Kopfspalten in Gruppen: jede Spalte genau einmal
 const alle = B.KOPF_GRUPPEN.flatMap(g => g.felder);
 t(new Set(alle).size === alle.length && alle.includes('nr') && alle.includes('apmail') && alle.includes('anr'), 'Kopfgruppen vollständig, ohne Doppel', alle);

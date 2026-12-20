@@ -1213,3 +1213,4 @@ ul.knopfspalte li>.knopfreihe{width:auto}ul.knopfspalte li>.knopfreihe>.b,ul.kno
 .ib-tabelle:not(.karten) td:nth-child(1){width:26%}.ib-tabelle:not(.karten) td:nth-child(2){width:38%}.ib-tabelle td input{width:100%;min-width:0}
 table.liste.karten.ib-tabelle>tbody>tr>td{grid-column:1/-1}table.liste.karten.ib-tabelle>tbody>tr.ib-gruppe{background:none;border:0;box-shadow:none;padding:6px 2px 0;margin:0}
 #ib-suche{max-width:420px;margin:8px 0 12px}
+.ib-felder{display:flex;flex-wrap:wrap;gap:4px;align-items:center}.ib-felder input{flex:1 1 9em;width:auto!important}

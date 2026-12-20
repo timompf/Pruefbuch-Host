@@ -30,7 +30,7 @@ export async function geraetetypenLaden() {
   }
   return GERAETETYPEN;
 }
-/** Eigene Gerätetypen aus Einstellungen › Hersteller & Typen › Gerätetypen (Feld listen.geraetetypen) */
+/** Eigene Gerätetypen aus Einstellungen › Listen & Symbole › Hersteller & Typen › Gerätetypen (Feld listen.geraetetypen) */
 export const eigeneGeraetetypen = () => { const l = hol('listen')?.geraetetypen; return Array.isArray(l) ? l.filter(x => x && x.typ) : []; };
 export const markeVon = h => GT.markeVon(h, GERAETETYPEN);
 export const typenFuer = q => GT.typenFuer(GERAETETYPEN, q, eigeneGeraetetypen());

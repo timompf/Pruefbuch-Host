@@ -39,18 +39,18 @@ export const MELDER_MITGELIEFERT = {
 /** Zeilen mit diesen Begriffen sind keine Melder und werden beim Melderimport übersprungen */
 export const MELDER_UEBERSPRUNGEN = ['Signalgeber', 'Koppler', 'Sirene', 'Blitz', 'Reserve', 'Modul', 'Ein-/Ausgang'];
 
-/** Text eines Feldes → Liste: Komma, Semikolon oder Zeilenumbruch trennen; Leeres und Doppeltes (ohne Groß-/Kleinschreibung) fällt weg */
-export function begriffeLesen(text) {
+/** Werte der Felder einer Bedeutung (je Begriff ein Feld, Vorgabe „Felder statt Komma-Listen“) → Liste; Leeres und Doppeltes
+ *  (ohne Groß-/Kleinschreibung) fällt weg */
+export function begriffeLesen(werte) {
   const aus = [], gesehen = new Set();
-  for (const b of String(text ?? '').split(/[,;\n]/).map(x => x.trim()).filter(Boolean)) {
+  for (const b of (Array.isArray(werte) ? werte : [werte]).map(x => String(x ?? '').trim()).filter(Boolean)) {
     const k = b.toLowerCase(); if (!gesehen.has(k)) { gesehen.add(k); aus.push(b); }
   }
   return aus;
 }
-export const begriffeText = l => (Array.isArray(l) ? l : []).join(', ');
 
-/** Felder eines Bereichs → gespeicherte Form. felder: {schlüssel: text}; alt: bisher gespeichert; sichtbar: Schlüssel mit Feld auf der Seite.
- *  Ein geleertes Feld löscht den Eintrag; Schlüssel ohne Feld (z. B. ein inzwischen entfernter Wert einer Auswahlliste) bleiben erhalten. */
+/** Felder eines Bereichs → gespeicherte Form. felder: {schlüssel: [werte]}; alt: bisher gespeichert; sichtbar: Schlüssel mit Feldern auf der Seite.
+ *  Geleerte Felder löschen den Eintrag; Schlüssel ohne Feld (z. B. ein inzwischen entfernter Wert einer Auswahlliste) bleiben erhalten. */
 export function bereichAusFeldern(felder, alt, sichtbar) {
   const aus = {};
   for (const k of sichtbar) { const l = begriffeLesen(felder?.[k]); if (l.length) aus[k] = l; }

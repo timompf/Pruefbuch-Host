@@ -97,7 +97,7 @@ with sync_playwright() as p:
     pg.goto(URL + "/#/einstellungen/vorgaben"); pg.wait_for_timeout(300); m = pg.locator(".seitenmenue")
     assert m.evaluate("e => { const a = e.querySelector('.aktiv').getBoundingClientRect(), r = e.getBoundingClientRect(); return a.left >= r.left - 1 && a.right <= r.right + 1; }"); gut("direkt geöffneter Reiter wird in die Leiste geholt")
     assert pg.evaluate("!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)"); gut("beim Öffnen eines Reiters ist kein Textfeld aktiv")
-    pg.focus("#vg-akku"); a = pg.locator('.seitenmenue a', has_text="Auswahllisten"); (a.is_visible() or pg.locator(".seitenmenue details.mehr summary").click()); a.click(); pg.wait_for_timeout(300)
+    pg.focus("#vg-akku"); a = pg.locator('.seitenmenue a', has_text="Listen & Symbole"); (a.is_visible() or pg.locator(".seitenmenue details.mehr summary").click()); a.click(); pg.wait_for_timeout(300)   # 20.12.2026 (gewollt): Auswahllisten sind ein Abschnitt von „Listen & Symbole“
     assert pg.evaluate("!/INPUT|TEXTAREA/.test(document.activeElement.tagName)"); gut("Reiterwechsel nimmt den Fokus aus dem Textfeld")
     assert pg.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"); gut("Auswahllisten passen auf 390 px")
     b.close()
