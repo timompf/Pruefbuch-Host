@@ -191,8 +191,8 @@ with sync_playwright() as p:
     pg2 = neue_seite(ctx2, "tablet")
     pg2.goto(URL); pg2.fill("#f-login", "anna"); pg2.fill("#f-passwort", "geheim123"); pg2.locator("form button.primaer").click()
     expect(pg2.locator("h1", has_text="Mein Bereich")).to_be_visible(); time.sleep(2)
-    pg.goto(URL + "/#/einstellungen/benutzer")
-    expect(pg.locator("h3", has_text="Angemeldete Geräte")).to_be_visible(); pg.wait_for_selector("#bn-geraete table")      # seit 1.5.5 unter Benutzer, nachgeladen
+    pg.goto(URL + "/#/einstellungen/geraete")   # 20.12.2026 (gewollt): Geräte stehen gesammelt unter „Geräte & Kopplung“
+    expect(pg.locator("h3", has_text="Angemeldete Browser und Geräte")).to_be_visible(); pg.wait_for_selector("#bn-geraete table")
     n = pg.locator('[data-a="gtFernLoeschen"]').count()
     assert n >= 2, n
     pg.locator('[data-a="gtFernLoeschen"]').last.click(); ok(pg)   # ältestes fremdes Gerät (Testskript) – danach das Tablet

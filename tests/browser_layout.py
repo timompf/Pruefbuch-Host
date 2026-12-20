@@ -143,7 +143,7 @@ def a_meinegeraete(ctx, ids):
     t = [x.strip() for x in pg.locator(".seitenmenue a").all_inner_texts()]
     # Neuordnung 20.12.2026: Reiter in Gruppen (Persönlich, Dieses Gerät, Team, Firma, Prüfung & Wartung, Listen & Kataloge, Daten & Server, Programm)
     pruef(t == ["Mein Konto", "Meine Geräte", "E-Mail-Versand", "Abgleich", "Darstellung", "Benutzer & Rechte", "Techniker", "Geräte & Kopplung", "Firma & Dokumente",
-                "Anlagentypen & Prüfpunkte", "Fristen & Prüfergebnisse", "Checklisten & TAB", "Hersteller & Typen", "Auswahllisten", "Plansymbole",
+                "Anlagentypen", "Fristen & Prüfergebnisse", "Checklisten & TAB", "Hersteller & Typen", "Auswahllisten", "Plansymbole",
                 "Datenübernahme", "Import-Begriffe", "Gleichzeitige Änderungen", "Server & Sicherung", "Über das Programm"], "Reiter der Einstellungen in Gruppen", t)
     g = [x.strip() for x in pg.locator(".seitenmenue .menuegruppe").all_inner_texts()]
     pruef([x.lower() for x in g] == ["persönlich", "dieses gerät", "team", "firma", "prüfung & wartung", "listen & kataloge", "daten & server", "programm"], "Gruppenüberschriften im Seitenmenü", g)
