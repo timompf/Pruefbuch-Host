@@ -40,8 +40,11 @@ export function hauptzentraleVorschlag(zentralen, geraete = []) {
 }
 
 /** Teilnehmer, die laut Katalog eine Fremdversorgung brauchen → [{ znr, ring, adresse, typ, grund }] */
-export function netzteilBedarf(teilnehmer, marke, zuordnen) {
-  return liste(teilnehmer).filter(x => x.typ && zuordnen({ marke: x.marke || marke, typ: x.typ })?.treffer?.fremdversorgung)
+/** netz: vorhandene Netzteile – eines mit Verweis auf das Modul (modul „tn_<Zentrale>_<Ring>#<Adresse>“) deckt den Bedarf */
+const tnFeld = (z, r) => `tn_${String(z).replace(/[^A-Za-z0-9]/g, '')}_${String(r).replace(/[^A-Za-z0-9]/g, '')}`.slice(0, 40);   // = blockschaltbild.js › tnFeld
+export function netzteilBedarf(teilnehmer, marke, zuordnen, netz = []) {
+  const da = new Set(liste(netz).map(n => String(n.modul || '')).filter(Boolean));
+  return liste(teilnehmer).filter(x => x.typ && !da.has(`${tnFeld(x.zentrale ?? '1', x.ring ?? '')}#${x.adresse ?? ''}`) && zuordnen({ marke: x.marke || marke, typ: x.typ })?.treffer?.fremdversorgung)
     .map(x => ({ znr: String(x.zentrale ?? '1'), ring: String(x.ring ?? ''), adresse: String(x.adresse ?? ''), typ: x.typ, grund: 'Fremdversorgung' }));
 }
 

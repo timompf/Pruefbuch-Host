@@ -253,6 +253,9 @@ t(rg.map(z => z[1]).filter(Boolean).join() === 'Z,FBF,N,So,Mod,S,Sonst', 'D2 (se
   t(bez.indexOf('BMZ – Zentrale 1 (Hauptzentrale)') === 0 && bez.indexOf('BMZ – Zentrale 2') > 0, 'zwei Zentralen: eigene Abschnitte, Hauptzentrale benannt', V);
   const i1 = bez.indexOf('BMZ – Zentrale 1 (Hauptzentrale)'), i2 = bez.indexOf('BMZ – Zentrale 2');
   t(bez[i1 + 1] === 'Ringmodul' && V[i1 + 2][1] === '' && bez[i2 + 1] === 'Ringmodul', 'Baugruppen unter ihrer Zentrale, Leerzeile zwischen den Zentralen', V);
+  const PSU = { id: 'gP', kat: 'zentrale', unterart: 'Baugruppe', bez: 'Netzgerät', hersteller: 'Hekatron', typ: 'B9-PSU', znr: '1', sn: '4711' };
+  const VN = G.geraeteverzeichnis({ geraete: [ZA, PSU], netz: [{ ort: 'Netzgerät Zentrale 1', typ: 'B9-PSU', bg: '4711' }, { ort: 'UV', typ: 'BNW562' }], katalog: K });
+  t(VN.filter(z => z[3] === 'B9-PSU').length === 1 && VN.some(z => z[3] === 'BNW562'), 'Netzgerät der Zentrale nur einmal gezählt (Baugruppe, nicht nochmals als Netzteil)', VN);
   const V1 = G.geraeteverzeichnis({ geraete: [ZA, { ...BG, znr: '' }], katalog: K });
   t(V1[0][1] === 'BMZ' && V1.length === 2, 'eine Zentrale: ohne Zusatz und ohne Leerzeile', V1); }
 console.log(`geraete: ${ok} ok, ${nok} Fehler`);

@@ -271,7 +271,7 @@ function akkuVon(typ) {
 A.sgGeraet = el => {
   const p = hol(PID), a = hol(p.anlage), v = p.sgv, g = (v?.geraete || []).find(x => x.id === el.dataset.id); if (!g) return;
   const her = String(a.hersteller || ''), netz = g.ziel === 'netz', id = uid(netz ? 'n' : 'g');   // Netzteile nur unter „Netzteile und Akkus“ (Paket D)
-  const e = netz ? { id, ort: g.bez || 'Netzteil', ...(her ? { hersteller: her } : {}), ...(g.typ ? { typ: g.typ } : {}), ...akkuVon(g.akkutyp), ...(g.akkuanz ? { anz: String(g.akkuanz) } : {}), ...(g.ah ? { ah: String(g.ah).replace('.', ',') } : {}), ...(g.bem ? { bem: g.bem } : {}) }
+  const e = netz ? { id, ort: g.bez || 'Netzteil', ...(her ? { hersteller: her } : {}), ...(g.typ ? { typ: g.typ } : {}), ...akkuVon(g.akkutyp), ...(g.akkuanz ? { anz: String(g.akkuanz) } : {}), ...(g.ah ? { ah: String(g.ah).replace('.', ',') } : {}), ...(g.bem ? { bem: g.bem } : {}), ...(g.bg ? { bg: g.bg, znr: g.znr || '1' } : {}) }
     : (() => { const z = g.typ ? F.artikelZuordnen({ marke: her, typ: g.typ }).treffer : null;   // 4.4 F4: Katalog-Treffer setzt Hersteller, Typ und VdS-Nr.; sonst „nicht im Katalog“
       return { ...geraetLesen({ kat: g.kat, unterart: g.unterart, hersteller: z?.marke || her, typ: z?.typ || g.typ, bez: g.bez || 'Gerät', anz: '1', vds: z?.vds || '', bem: [g.bem, g.typ && !z ? 'nicht im Katalog' : ''].filter(Boolean).join(' · ') }), id }; })();
   const rest = { ...v, geraete: v.geraete.filter(x => x !== g) };

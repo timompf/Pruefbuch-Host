@@ -115,13 +115,19 @@ export function steuerId(tnk, belegt = new Map()) {
 
 // Geräte-Vorschläge aus dem Import (Task E4): geraete [{kat, unterart, bez, typ}], akkus [{typ}] → [{ id, ziel, kat, unterart, bez, typ, akkutyp?, bem? }].
 // Netzteile gehören nach „Netzteile und Akkus“ (ziel netz) und bekommen den Akkutyp; alle übrigen Geräte gehen in die Geräteliste.
-export function geraeteVorschlag(geraete, akkus) {
+// Import & Zentrale (20.12.2026, Task 8): o.netzgeraete = Netzgerät-Baugruppen der Zentrale ({ typ, znr, sn, steckplatz, hersteller }) werden zusätzlich
+// ein Netzteil (Verweis bg = Seriennummer bzw. „<znr>#<steckplatz>“, im Geräteverzeichnis nur einmal gezählt); o.akkuStd = { anz, ah } aus dem Katalog
+// (bzw. b.akku je Netzgerät) belegt deren Akkus, wenn der Import keine liefert.
+export function geraeteVorschlag(geraete, akkus, o = {}) {
   const G = nurObjekte(geraete), KA = nurObjekte(akkus).filter(x => s(x.typ)), K = KA.map(x => s(x.typ));
-  const out = G.map(g => ({ ziel: g.kat === 'netzteil' ? 'netz' : 'geraeteliste', kat: s(g.kat) || 'sonstige', unterart: s(g.unterart), bez: s(g.bez), typ: s(g.typ) }));
+  const NG = nurObjekte(o.netzgeraete).map(b => ({ ziel: 'netz', kat: 'netzteil', unterart: '', bez: `Netzgerät Zentrale ${s(b.znr) || '1'}`, typ: s(b.typ), znr: s(b.znr) || '1',
+    bg: s(b.sn) && !/^[0?-]$/.test(s(b.sn)) ? s(b.sn) : `${s(b.znr) || '1'}#${s(b.steckplatz)}`, ...(s(b.hersteller) ? { hersteller: s(b.hersteller) } : {}), _akku: b.akku || o.akkuStd || null }));
+  const out = [...NG, ...G.map(g => ({ ziel: g.kat === 'netzteil' ? 'netz' : 'geraeteliste', kat: s(g.kat) || 'sonstige', unterart: s(g.unterart), bez: s(g.bez), typ: s(g.typ) }))];
   const netz = out.filter(g => g.ziel === 'netz');
   if (K.length && !netz.length) { const n = { ziel: 'netz', kat: 'netzteil', unterart: '', bez: 'Akkus der Zentrale', typ: '' }; out.unshift(n); netz.push(n); }
   if (K.length) netz.forEach((n, i) => { const x = KA[Math.min(i, K.length - 1)]; n.akkutyp = s(x.typ); if (x.anz) n.akkuanz = x.anz; if (x.ah) n.ah = x.ah; });   // 4.5 A4: Anzahl und Kapazität eindeutig aus dem Import
   if (K.length > netz.length) { const rest = K.slice(netz.length); netz[0].bem = `weitere Akkus: ${rest.join(', ')}`; }
+  for (const n of NG) { const std = n._akku; delete n._akku; if (std?.anz && std?.ah && !n.akkutyp && !n.akkuanz) { n.akkuanz = String(std.anz); n.ah = String(std.ah); } }   // je Netzgerät: akku der Zentrale, sonst o.akkuStd
   return out.map((g, i) => ({ id: `gv${i + 1}`, ...g }));
 }
 
@@ -141,7 +147,7 @@ export function importVorschlag(P, o = {}) {
   for (const x of nurObjekte(o.steuer)) { if (s(x.tnk)) s(x.tnk).split('\n').forEach(k => tnk.add(k)); else s(x.orte).split(/\r?\n/).map(z => z.trim().toLowerCase()).filter(Boolean).forEach(z => orte.add(z)); }
   const ort = new Map(keys.map((k, i) => [k, (s(tn[i].ort) || s(tn[i].adresse)).toLowerCase()]));
   const gruppen = vorschlag(tn).map(g => ({ ...g, mitglieder: g.mitglieder.filter(k => !tnk.has(k) && !orte.has(ort.get(k))) })).filter(g => g.mitglieder.length);
-  const da = o.geraeteDa || new Set(), geraete = geraeteVorschlag(P?.geraete, P?.akkus).filter(g => !da.has(`${g.ziel}|${g.bez.toLowerCase()}`));
+  const da = o.geraeteDa || new Set(), geraete = geraeteVorschlag(P?.geraete, P?.akkus, { netzgeraete: o.netzgeraete, akkuStd: o.akkuStd }).filter(g => !da.has(`${g.ziel}|${g.bez.toLowerCase()}`));
   return gruppen.length || geraete.length ? { gruppen, tn, geraete, fmt: s(P?.fmt) } : null;
 }
 // Rückfrage vor dem Ersetzen: nur wenn ein offener Gruppen-Vorschlag vom neuen abweicht (z. B. von Hand bearbeitet).

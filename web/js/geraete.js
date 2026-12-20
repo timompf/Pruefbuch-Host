@@ -117,7 +117,8 @@ export function geraeteverzeichnis({ entwurf = null, geraete = [], netz = [], te
   }
   const gezaehlt = new Set();   // Final-Review Paket E: Inspire liefert je Kanal eines Moduls einen Teilnehmer – ein Gerät je Zentrale, Ring und Adresse
   for (const t of TN) { const r = t && ROLLEN[t.rolle]; if (!r) continue; const ad = String(t.adresse ?? '').trim(), key = `${t.zentrale ?? ''}|${t.ring ?? ''}|${ad}`; if (ad && gezaehlt.has(key)) continue; if (ad) gezaehlt.add(key); add(r[1], 1, r[0], '', t.typ || '', ''); }
-  for (const n of netz || []) if (n) add(KATRANG.netzteil, 1, 'Netzteil', n.hersteller, n.typ, '');
+  const BG = new Set((geraete || []).filter(istBaugruppe).flatMap(g => [String(g.sn || '').trim(), `${znrVon(g)}#${String(g.steckplatz ?? '').trim()}`]).filter(x => x && !x.endsWith('#')));
+  for (const n of netz || []) if (n && !(n.bg && BG.has(String(n.bg)))) add(KATRANG.netzteil, 1, 'Netzteil', n.hersteller, n.typ, '');   // Netzgerät der Zentrale (bg) zählt als Baugruppe
   const S = [...Z.values()].map((x, i) => ({ ...x, i })).sort((a, b) => a.rang - b.rang || a.sub - b.sub || a.i - b.i), out = [];
   S.forEach((x, j) => { if (j && x.rang !== S[j - 1].rang) out.push(['', '', '', '', '']); out.push([String(x.anz), x.z[0], x.z[1], x.z[2], x.z[3]]); });   // eine Leerzeile je Abschnittswechsel
   return out;
