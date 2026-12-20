@@ -59,6 +59,7 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 - Reiter der Inbetriebnahme: Angaben · Anlage · Prüfpunkte · Melder · Schallmessung · Mängel · Checkliste · Bericht; unter „Mehr“: Pläne · Dokumentation · Notizen · Bemerkungen.
 - **Klick auf einen Block öffnet den Eintrag selbst** (19.12.2026, 22:08): Wer auf einen Block tippt – eine Zeile oder Karte, z. B. einen Auftrag –, öffnet das, was der Block zeigt, nicht dessen Bearbeiten-Dialog. Bearbeitet wird über den Knopf „Bearbeiten“. Nur Einträge ohne eigene Seite (Netzteil, Ansprechpartner, Mangel …) öffnen beim Klick weiter ihren Dialog. Umsetzung: `web/js/bedienung.js` (`zeilenSeite`), `web/js/app.js` (`zeileOeffnen`).
 - Einzelheiten und Einbau: `docs/befunde/2026-12-19-bedienbarkeit-teil-f.md`.
+- **Keine großen Lücken durch Tabellen nebeneinander** (20.12.2026): Wo Zusammenfassungen unterschiedlich hoch werden, steht eine grobe, feste Vorschau (Kacheln im festen Raster); die genauen Angaben liegen in einem Popup. Beispiel: Zusammenfassung und Melderalter unter der Melder-Matrix (`web/js/meldermatrix.js`).
 - **QR-Codes der Anlagen enthalten nur die Anlagenkennung** (20.12.2026): kein Link, keine Adresse. Das Programm sucht die Anlage intern über die Kennung (Scan im Servicebuch). Ältere Schilder mit Link bleiben lesbar. Umsetzung: `web/js/anlagenkennung.js`.
 
 ## Arbeitsweise
