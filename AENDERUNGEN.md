@@ -5,6 +5,9 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+- **Frühere Fassung eines Protokolls – immer die richtige:** Schließen zwei Geräte dieselbe Prüfung oder Inbetriebnahme ohne Verbindung in derselben Sekunde ab, entschied bisher der Zufall, welches Protokoll-Dokument als erste Fassung (R01) galt – „R01 ansehen“ konnte das Protokoll des zweiten Geräts öffnen, und zwei Geräte konnten die Reihe verschieden bilden. Jetzt zählt bei gleicher Sekunde die Millisekunde der Anlage (neues Feld `angelegt` am Protokoll-Dokument), danach die Kennung; jedes Gerät entscheidet gleich (`web/js/dokstand.js`: `nachZeit`, `zweiteFassung`; `web/js/pruefung.js`, `web/js/ibn.js`, `web/js/revision.js`; Test `tests/dokstand_test.mjs`).
+- **Tests:** Drei wackelige Browsertests warten jetzt auf den richtigen Zustand statt auf Glück: `browser_dokument` („Kopf aus drei Kacheln“ mit `expect` statt `count()`, die Vorschau wird nach dem Laden neu gesetzt), `browser_heute` (wartet, bis die Auftragsseite „gesehen“ gemerkt hat), `browser_neu12` (stößt den Abgleich an statt neu zu laden – ein Neuladen verwarf den Hinweis „vom Administrator abgemeldet“, wenn der 20-s-Takt die Fernlöschung schon bemerkt hatte).
+
 ## Version 1.18.0 – Bedienbarkeit, Vorbelegung, Dokumente im Schritt „Dokumentation“ (20.12.2026)
 
 Grundlage: `docs/befunde/2026-12-19-bedienbarkeit-teil-f.md` und `docs/befunde/2026-12-19-vorbelegung-teil-g.md`.
