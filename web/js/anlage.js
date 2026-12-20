@@ -52,14 +52,14 @@ export function anlageAnsicht(el, id, reiter, unter, eigen = null) {
 }
 
 // ---------------------------------------------------------------- Übersicht
-/** Kurzfassung des Melderalters (Auftrag 20.12.2026); die ganze Übersicht steht unter der Melder-Matrix (Anlagentechnik › Meldegruppen und Melder) */
-function melderalterKachel(a) {
+/** Kurzfassung des Melderalters (Auftrag 20.12.2026) als schmale Leiste unter den Kennzahlen (eine siebte Kachel bräche deren festes Raster);
+    die ganze Übersicht steht unter der Melder-Matrix (Anlagentechnik › Meldegruppen und Melder, Kachel „Melderalter“) */
+function melderalterLeiste(a) {
   if (a.typ === 'EMA' || !F.typInfo(a.typ).melder) return '';
   const M = F.melderVon(a); if (!M.length) return '';
-  const U = alterUebersicht(M.map(m => ({ mg: m.mg, ...melderJahr(m, a) })), heute()), zu = `#/anlage/${a.id}/technik/gruppen`;
-  if (!U.mitAlter) return `<div class="kachel" id="an-melderalter"><h3>Melderalter</h3><p><a href="${zu}" class="mut">nicht eingetragen</a></p></div>`;
-  return `<div class="kachel" id="an-melderalter"><h3>Melderalter</h3><p class="gross"><a href="${zu}" title="Übersicht unter der Melder-Matrix">Ø ${U.schnitt} ${U.schnitt === 1 ? 'Jahr' : 'Jahre'}</a></p>
-    <p class="klein">${U.faellig ? `<b class="rot">${U.faellig} Austausch fällig</b>` : 'kein Austausch fällig'}</p>${U.bald ? `<p class="klein">${U.bald} im nächsten Jahr fällig</p>` : ''}<p class="klein mut">ab ${U.aeltestes}${U.ohne.n ? ` · ${U.ohne.n} ohne Angabe` : ''}</p></div>`;
+  const U = alterUebersicht(M.map(m => ({ mg: m.mg, ...melderJahr(m, a) })), heute());
+  const T = U.mitAlter ? [`<span>Ø <b>${U.schnitt}</b> ${U.schnitt === 1 ? 'Jahr' : 'Jahre'}</span>`, U.faellig ? `<span class="rot"><b>${U.faellig}</b> Austausch fällig</span>` : '<span>kein Austausch fällig</span>', U.bald ? `<span><b>${U.bald}</b> im nächsten Jahr</span>` : '', `<span class="mut">ab ${U.aeltestes}</span>`, U.ohne.n ? `<span class="mut">${U.ohne.n} ohne Angabe</span>` : ''] : ['<span class="mut">nicht eingetragen</span>'];
+  return `<a class="karte an-alter" id="an-melderalter" href="#/anlage/${a.id}/technik/gruppen" title="Übersicht unter der Melder-Matrix"><b>Melderalter</b>${T.join('')}<span class="an-alter-mehr">Details ›</span></a>`;
 }
 function uebersicht(c, a) {
   const o = F.objektVon(a), k = F.kundeVon(a), jj = new Date().getFullYear();
@@ -70,10 +70,10 @@ function uebersicht(c, a) {
     <div class="kachel"><h3>Wartung ${jj}</h3><div class="qreihe">${(() => { const qs = [1, 2, 3, 4].map(q => F.quartalStatus(a, jj, q)); return F.felderVon(a).map(f => { const q = f.q ? qs[f.q - 1] : qs[Math.ceil((new Date().getMonth() + 1) / 3) - 1]; return `<span class="q ${q.s === '-' ? 'strich' : q.s}" title="${esc(f.t)}">${esc(f.t)}</span>`; }).join(''); })()}</div></div>
     <div class="kachel"><h3>Offene Mängel</h3><p class="gross"><a href="#/anlage/${a.id}/maengel">${F.offeneMaengel(a.id).length}</a></p></div>
     <div class="kachel"><h3>Offene Vorgänge</h3><p class="gross"><a href="#/anlage/${a.id}/vorgaenge">${offen}</a></p></div>
-    ${melderalterKachel(a)}
     <div class="kachel"><h3>Letzte Prüfung</h3><p>${pr ? `<a href="#/${F.ibnArt(pr.art) ? 'ibn' : 'pruefung'}/${pr.id}">${esc(pr.art)} ${de(pr.datum)}</a>` : '<span class="mut">keine</span>'}</p></div>
     <div class="kachel"><h3>Dokumentation</h3><p>${(() => { const n = liste('dokument', d => d.anlage === a.id && !d.weg).length; return n ? `<a href="#/anlage/${a.id}/dokumente" data-a="dokErstellen">${mehrzahl(n, 'Dokument', 'Dokumente')}</a>` : '<span class="mut">noch keine</span>'; })()}</p>${ed ? `<button class="b klein" data-a="dokErstellen" data-id="${a.id}">Dokumentation erstellen</button>` : ''}</div>
     <div class="kachel"><h3>Nächster Termin</h3><p>${te ? `${de(te.datum)} ${esc(te.art || '')}` : '<span class="mut">keiner</span>'}</p>${ed ? `<button class="b klein" data-a="terminPlanen" data-id="${a.id}">Termin planen</button>` : ''}</div></div>
+    ${melderalterLeiste(a)}
     ${(() => { const an = plausAnlage(a), ne = (a.netz || []).flatMap(n => plausNetz(n, a, null).map(h => ({ ...h, text: `${n.ort}: ${h.text}`, netz: n.id }))); if (!an.length && !ne.length) return '';
       const offen = plausOffen(a).length;
       return `<details class="karte plauskarte" data-plaus="${a.id}" ${offen || PLAUS_AUF.has(a.id) ? 'open' : ''}><summary>⚠ Hinweise der Plausibilitätsprüfung: ${an.length + ne.length}${offen ? `, davon ${offen} nicht bestätigt` : ', alle als zulässige Abweichung bestätigt'}</summary>${plausHtml(an, a.abw, 'a:' + a.id, !ed)}

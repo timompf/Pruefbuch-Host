@@ -183,7 +183,7 @@ try:
             # A4 – Hinweis der Plausibilitätsprüfung als Mangel oder Bemerkung mit frei änderbarem Text
             pg.goto(U.host + "/#/anlage/a1"); pg.wait_for_selector(".plauskarte .plaus")
             kz = pg.inner_text("#an-melderalter")
-            L.pruefe("Melderalter" in kz and "Ø" in kz and "ab 2019" in kz and "15 ohne Angabe" in kz and pg.locator('#an-melderalter a[href$="/technik/gruppen"]').count() == 1, "Übersicht der Anlage: Kurzfassung Melderalter mit Verweis auf die Übersicht unter der Matrix (20.12.2026)", kz)
+            L.pruefe("Melderalter" in kz and "Ø" in kz and "ab 2019" in kz and "15 ohne Angabe" in kz and (pg.get_attribute("#an-melderalter", "href") or "").endswith("/technik/gruppen") and pg.locator(".an-kennzahlen > .kachel").count() == 6, "Übersicht der Anlage: Leiste Melderalter (Kurzfassung) mit Verweis auf die Übersicht unter der Matrix (20.12.2026)", kz)
             L.pruefe(pg.locator('.plaus select[data-c="plArt"]').count() == 1 and pg.locator('.plaus input[type=checkbox]').count() == 0 and "nicht bestätigt" in pg.inner_text(".plauskarte summary"), "Auswahl statt Häkchen: offen, zulässige Abweichung, Mangel, Bemerkung", pg.inner_text(".plauskarte summary"))
             W = pg.locator('.plaus select[data-c="plArt"] option').evaluate_all("L => L.map(o => o.value)")
             L.pruefe(W == ["", "abw", "mangel", "bem"], "vier Möglichkeiten", W)
