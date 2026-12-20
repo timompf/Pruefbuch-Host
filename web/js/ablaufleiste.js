@@ -8,13 +8,14 @@ const STANDTEXT = { ...K.STAND_NAMEN, fehlt: 'nicht verfügbar' };
 export const schrittZiel = (auId, s) => s.stand !== 'fehlt' && s.vorgang ? `phase-${s.vorgang}` : s.art === 'arbeiten' ? 'bericht' : s.art === 'doku' ? 'dokumente' : `schritt-${s.id}`;
 /** Kennung des Eintrags in der Leiste (data-reiter) */
 export const schrittReiter = s => s.stand !== 'fehlt' && s.vorgang ? `phase-${s.vorgang}` : s.art === 'arbeiten' ? 'arbeiten' : s.art === 'doku' ? 'dokumente' : `schritt-${s.id}`;
-/** Leiste zeichnen. kette = [{ id, art, name, stand, vorgang }], aktiv = Kennung des geöffneten Eintrags ('uebersicht', 'arbeiten', 'phase-<id>' …) */
-export function leisteHtml({ auftrag, kette = [], aktiv = '' } = {}) {
+/** Leiste zeichnen. kette = [{ id, art, name, stand, vorgang }], aktiv = Kennung des geöffneten Eintrags ('uebersicht', 'arbeiten', 'phase-<id>' …);
+ *  neu = true (Teil F, 19.12.2026): letzter Eintrag ist „＋“ – Schritt anlegen, für alle, die Aufträge ändern dürfen */
+export function leisteHtml({ auftrag, kette = [], aktiv = '', neu = false } = {}) {
   const id = esc(auftrag.id), a = (k, href, innen, extra = '') => `<a href="#/auftrag/${id}${href ? '/' + esc(href) : ''}" data-reiter="${esc(k)}" class="${k === aktiv ? 'aktiv' : ''}"${k === aktiv ? ' aria-current="page"' : ''}${extra}>${innen}</a>`;
   return `<nav class="ablaufleiste" id="au-ablauf" aria-label="Ablauf des Auftrags">${a('uebersicht', '', '<span class="al-name">Auftrag</span>')}${kette.map(s => {
     const st = STANDTEXT[s.stand] || s.stand;
     return a(schrittReiter(s), schrittZiel(auftrag.id, s), `<span class="al-z" aria-hidden="true">${esc(K.STAND_ZEICHEN[s.stand] || '○')}</span><span class="al-name">${esc(s.name)}</span>`, ` data-stand="${esc(s.stand)}" data-art="${esc(s.art)}" title="${esc(s.name)} – ${esc(st)}" aria-label="${esc(s.name)}, ${esc(st)}"`);
-  }).join('')}</nav>`;
+  }).join('')}${neu ? `<button type="button" class="al-neu" id="al-neu" data-a="auVorgang" data-au="${id}" aria-label="Schritt anlegen" title="Schritt anlegen (Inbetriebnahme, Sachverständigenabnahme, Unterweisung …)">＋</button>` : ''}</nav>`;
 }
 let MERK = { id: '', aktiv: '', links: 0 };
 /** Vor dem Neuzeichnen: Rollposition der Leiste merken */

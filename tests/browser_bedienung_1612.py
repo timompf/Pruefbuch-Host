@@ -85,6 +85,9 @@ try:
         # ---------- 1.9 Zentrale beim Start der IBN
         pg.evaluate("async () => { (await import('./js/ibn.js')).ibnStarten('a1'); }"); pg.wait_for_selector("dialog[open]")
         if pg.locator("dialog[open] #ib-zentrale").count():
+            # Teil F (19.12.2026, gewollte Änderung): Hersteller und Typ stehen aus der Anlage schon da – „Starten“ ist frei; ohne Zentralentyp bleibt es gesperrt
+            L.pruefe(not pg.locator('dialog[open] button[value=ok]').is_disabled() and (pg.input_value('dialog[open] [data-k="ztyp"]') or pg.input_value('dialog[open] [data-k="ztypfrei"]')), "Teil F: Zentrale aus der Anlage vorbelegt, „Starten“ ist frei")
+            pg.evaluate("() => { const d = document.querySelector('dialog[open]'); for (const k of ['ztyp', 'ztypfrei']) { const f = d.querySelector(`[data-k=\"${k}\"]`); f.value = ''; f.dispatchEvent(new Event('input', { bubbles: true })); f.dispatchEvent(new Event('change', { bubbles: true })); } }")
             L.pruefe(pg.locator('dialog[open] button[value=ok]').is_disabled() and pg.locator("#zt-hinweis").inner_text().strip() != "", "1.9: ohne Zentralentyp ist „Starten“ gesperrt, mit Feldhinweis")
             pg.click("#zt-teilneu"); pg.click("#zt-teilneu")
             L.pruefe(pg.locator("dialog[open] .zb-zeile").count() == 2, "1.9: „＋ Bestandteil“ legt eigene Zeilen an (kein Komma-Feld)")

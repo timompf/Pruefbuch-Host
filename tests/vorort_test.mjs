@@ -15,7 +15,8 @@ v = mit(v, f2);
 const z = V.zeilen(v, [], '2026-12-14');
 t(z.length === 1 && z[0].dauerMin === 495 && z[0].offen === false && z[0].endeFehlt === false && z[0].stunden === null && z[0].id === 'n1', 'Zeile: Dauer 495 min', z);
 t(V.summe(z).minuten === 495 && V.summe(z).stunden === 8.25, 'Summe 495 min = 8,25 h', V.summe(z));
-t(V.vorschlagStunden(495) === 8.25 && V.vorschlagStunden(1) === 0.25 && V.vorschlagStunden(0) === 0.25 && V.vorschlagStunden(10) === 0.25 && V.vorschlagStunden(20) === 0.25 && V.vorschlagStunden(60) === 1, 'vorschlagStunden', [V.vorschlagStunden(495), V.vorschlagStunden(1), V.vorschlagStunden(20)]);
+// Teil F (19.12.2026): Vorschlag auf halbe Stunden gerundet, mindestens 0,5 (Antwort des Auftraggebers: „auf halbe Stunden runden“)
+t(V.vorschlagStunden(495) === 8.5 && V.vorschlagStunden(1) === 0.5 && V.vorschlagStunden(0) === 0.5 && V.vorschlagStunden(40) === 0.5 && V.vorschlagStunden(50) === 1 && V.vorschlagStunden(60) === 1 && V.vorschlagStunden(74) === 1 && V.vorschlagStunden(75) === 1.5 && V.vorschlagStunden(450) === 7.5, 'vorschlagStunden: halbe Stunden', [V.vorschlagStunden(495), V.vorschlagStunden(1), V.vorschlagStunden(74), V.vorschlagStunden(75)]);
 // Doppeltes Starten am selben Tag: kein zweiter Eintrag
 let w = mit({ id: 'a2' }, V.starten({}, { jetzt: '2026-12-14T08:00', techniker: 'Eva Alt', neueId: 'e1' }));
 const d = V.starten(w, { jetzt: '2026-12-14T09:00', techniker: 'Eva Alt', neueId: 'e2' });
@@ -140,4 +141,17 @@ t(V.tageNachtragen(null, 'au', '2026-12-14', ich).length === 0 && V.tageNachtrag
   t(V.offeneSchliessen(w, '17:00').vo_z1.vorgang === 'p1' && V.eintraege(w)[0].vorgang === 'p1', 'Schließen und Liste behalten die Phase');
   const o = V.starten({}, { jetzt: '2026-12-16T08:00', techniker: 'Ada', neueId: 'z2' });
   t(!('vorgang' in o.vo_z2) && !('vorgang' in V.pausieren(o, { jetzt: '2026-12-16T09:00', techniker: 'Ada' }).vo_z2), 'ohne Phase: kein Feld vorgang', o); }
+// Teil F (19.12.2026): aus Zeiten vor Ort Stunden erstellen – je Tag und Techniker eine Zeile, nur wo noch keine Stundenbuchung steht
+{
+  const au = { vo_a: { datum: '2026-12-14', von: '08:00', bis: '12:10', techniker: 'Ada', vorgang: 'p1' }, vo_b: { datum: '2026-12-14', von: '13:00', bis: '16:05', techniker: 'Ada', vorgang: 'e2' },
+    vo_c: { datum: '2026-12-14', von: '08:00', bis: '10:00', techniker: 'Bob' }, vo_d: { datum: '2026-12-15', von: '07:30', bis: '15:00', techniker: 'Ada', vorgang: 'p1' },
+    vo_e: { datum: '2026-12-16', von: '08:00', bis: '', techniker: 'Ada' }, vo_f: { datum: '2026-12-13', von: '10:00', bis: '09:00', techniker: 'Ada' }, vo_g: { datum: '2026-12-12', von: '08:00', bis: '09:00', techniker: 'Ada', weg: true } };
+  const B = [{ typ: 'stunde', datum: '2026-12-15', techniker: 'Ada', std: 7.5 }, { typ: 'material', datum: '2026-12-14', techniker: 'Ada' }];
+  const L = V.stundenVorschlaege(au, B);
+  t(L.length === 2 && L[0].datum === '2026-12-14' && L[0].techniker === 'Ada' && L[0].minuten === 435 && L[0].std === 7.5 && L[1].techniker === 'Bob' && L[1].minuten === 120 && L[1].std === 2, 'je Tag und Techniker eine Zeile, auf halbe Stunden gerundet', L);
+  t(L[0].vorgang === 'p1' && L[1].vorgang === '', 'Phase mit der meisten Zeit des Tages; ohne Phase leer', L.map(x => x.vorgang));
+  t(!L.some(x => x.datum === '2026-12-15'), 'Tag mit Stundenbuchung fehlt');
+  t(!L.some(x => x.datum === '2026-12-16' || x.datum === '2026-12-13' || x.datum === '2026-12-12'), 'laufende, fehlerhafte und gelöschte Einträge zählen nicht');
+  t(V.stundenVorschlaege(au, B, (a, b) => String(a).toLowerCase()[0] === String(b).toLowerCase()[0]).length === 2 && V.stundenVorschlaege({}, []).length === 0 && V.stundenVorschlaege(null, null).length === 0, 'eigener Namensvergleich; leere Eingaben');
+}
 console.log(`vorort_test: ${ok} bestanden, ${nok} Fehler`); process.exit(nok ? 1 : 0);

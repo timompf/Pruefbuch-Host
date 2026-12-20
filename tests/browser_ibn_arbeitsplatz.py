@@ -59,7 +59,8 @@ try:
         # ---------------- A7: Abschluss und Übernahme
         ibn_zu(pg, "abschluss"); pg.wait_for_selector("#ibab")
         pg.select_option("#ia-ergebnis", index=1)
-        expect(pg.locator("#ib-offen")).to_contain_text("1/3"); L.gut("Bericht nennt offene Melder (1/3 ungeprüft)")
+        # Teil F (19.12.2026, gewollte Änderung): Hinweis und Protokoll nennen die Anzahl, nicht jeden Melder
+        expect(pg.locator("#ib-offen")).to_contain_text("Meldern sind noch zu prüfen"); L.pruefe("1/3" not in pg.inner_text("#ib-vorab"), "Bericht nennt die Zahl der noch zu prüfenden Melder, nicht jeden einzeln", pg.inner_text("#ib-vorab"))
         pg.click('[data-a="ibAbschliessen"]')
         expect(pg.locator(".toast").last).to_contain_text("Bemerkung", timeout=5000); L.gut("Abschluss mit offenen Meldern ohne Bemerkung abgelehnt")
         pg.fill("#ia-abschlussBem", "1/3 nicht erreichbar, Hubsteiger fehlte"); pg.dispatch_event("#ia-abschlussBem", "change")
@@ -73,7 +74,7 @@ try:
         # Lastenheft 16.12.2026 (2.6, E1): das Protokoll ist das Dokument „Inbetriebnahmeprotokoll“ (kein p.protokoll mehr)
         did = pg.evaluate("async pid => (await import('./js/ibn.js')).ibnProtokollAnlegen(pid)", pid)
         prot = json.dumps(hol(pg, did).get("bloecke"), ensure_ascii=False)
-        L.pruefe("1/3" in prot, "Protokoll nennt den offenen Melder", prot[:300])
+        L.pruefe("Noch zu prüfende Melder vorhanden: 1 von" in prot and "Hubsteiger fehlte" in prot, "Protokoll: pauschaler Hinweis auf noch zu prüfende Melder mit Bemerkung", prot[:300])
         L.pruefe("Melder 3/4 neu beschriftet" in prot, "Vermerk „fürs Protokoll“ steht im Protokoll")
         L.pruefe(re.search(r"[Dd]avon \d+ in Betrieb genommen", prot), "Protokoll nennt die in Betrieb genommenen Melder je Typ")
         # Abbrechen einer zweiten IBN lässt den Bestand unberührt

@@ -48,4 +48,16 @@ const t0 = Date.now(); r = R.reihenfolgeAbgleichen(A, S); t(r.muster === 'lokal'
 { const E = { '1/2': { e: 'ok', pos: 2, ts: 'b' }, '1/1': { e: 'ok', pos: 1, ts: 'a' }, '2/1': { e: 'mangel', pos: 7, ts: 'c' }, '3/1': { e: '', pos: 3 } };
   t(R.klickfolge(E).map(x => `${x.mg}/${x.nr}`).join() === '1/1,1/2,2/1', 'Klickfolge aus pos (ohne zurückgesetzte Melder)', R.klickfolge(E));
   t(JSON.stringify(R.bestaetigungen({ rb_1_2: { ts: 't', von: 'Ada', quelle: 'hand' }, rb_3_4: null, x: 1 })) === '{"1/2":{"ts":"t","von":"Ada","quelle":"hand"}}', 'Bestätigungen aus den Feldern rb_<mg>_<nr>'); }
+// Teil F (19.12.2026): Reihenfolge der Auslösung als einfache Liste unter der Melder-Matrix
+{
+  const Erg = { '1/3': { e: 'ok', pos: 1, ts: '2026-12-19 10:01:05' }, '1/1': { e: 'ok', pos: 2, ts: '2026-12-19 10:03:40' }, '2/1': { e: 'mangel', pos: 3, ts: '2026-12-19 10:07:00' }, '3/1': { e: '', pos: 4 } };
+  const Rl = R.reihenfolgeAbgleich(R.klickfolge(Erg), [{ mg: 1, nr: 3, ts: 'a' }, { mg: 2, nr: 1, ts: 'b' }, { mg: 1, nr: 1, ts: 'c' }], {});
+  const Li = R.reihenfolgeListe(Rl, Erg);
+  t(Li.length === 3 && Li.map(x => x.nr).join() === '1,2,3' && Li.map(x => x.key).join() === '1/3,1/1,2/1', 'eine Zeile je angehaktem Melder, in der Reihenfolge des Anhakens', Li);
+  t(Li[0].zeit === '10:01' && Li[0].datum === '2026-12-19' && Li[2].e === 'mangel' && Li[0].mg === 1 && Li[0].melder === 3, 'Zeile trägt Uhrzeit, Ergebnis, Meldegruppe und Melder', Li[0]);
+  t(Li[0].stand === 'bestaetigt' && Li[1].stand === 'abweichend' && Li[1].ereignis === 3 && Li[1].abgleich === 'weicht ab – im Ereignisspeicher an Stelle 3' && Li[0].abgleich === 'stimmt mit dem Ereignisspeicher', 'Abgleich mit dem Ereignisspeicher je Zeile', Li.map(x => x.abgleich));
+  const ohne = R.reihenfolgeListe(R.reihenfolgeAbgleich(R.klickfolge(Erg), [], { '1/3': { quelle: 'hand' } }), Erg);
+  t(ohne[0].abgleich === 'von Hand bestätigt' && ohne[1].abgleich === 'noch nicht abgeglichen', 'ohne Ereignisspeicher: von Hand bestätigt bzw. noch nicht abgeglichen', ohne.map(x => x.abgleich));
+  t(R.reihenfolgeListe([], {}).length === 0 && R.reihenfolgeListe(null).length === 0, 'leer ohne Klicks');
+}
 console.log(`Reihenfolge: ${ok} bestanden, ${nok} fehlgeschlagen`); process.exit(nok ? 1 : 0);

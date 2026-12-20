@@ -65,8 +65,9 @@ const feld = id => 'ck_' + String(id).replace(/[^A-Za-z0-9_]/g, '').slice(0, 37)
 export const punktFeld = (id, wert) => ({ [feld(id)]: wert });
 export const freierPunkt = (text, gruppe, id) => ({ [feld('f' + id)]: { an: true, text: String(text || '').trim().slice(0, 300), gruppe: gruppe || '', frei: true } });
 export function abwahlPruefen(punkt, grund, tabAktiv = false) { if ((punkt.kat === 'P' || (tabAktiv && punkt.kat === 'P-TAB')) && !String(grund || '').trim()) throw new Error('Ein Pflichtpunkt wird nur mit Begründung abgewählt.'); }
-/** Stand der Checkliste einer Phase: Vorgabe + Felder ck_<id> (P vorangekreuzt); freie Punkte in ihrer Gruppe bzw. „Weitere Punkte“ */
-export function checklisteStand(v, vorgabe, { tabAktiv = false } = {}) {
+/** Stand der Checkliste einer Phase: Vorgabe + Felder ck_<id> (P vorangekreuzt); freie Punkte in ihrer Gruppe bzw. „Weitere Punkte“.
+ *  offen (Teil F, 19.12.2026 – Checkliste „Abnahme & Aufschaltung“): nichts ist vorbelegt, jeder Punkt beginnt offen. */
+export function checklisteStand(v, vorgabe, { tabAktiv = false, offen = false } = {}) {
   const W = Object.fromEntries(Object.entries(v || {}).filter(([k]) => k.startsWith('ck_')));
   if (v?.ckfest) {   // festgeschrieben (Abschluss): nur die Felder zählen – sie tragen Text, Gruppe und Kategorie; die Vorgabe wirkt nicht mehr
     const out = [];
@@ -74,7 +75,7 @@ export function checklisteStand(v, vorgabe, { tabAktiv = false } = {}) {
       gr.punkte.push({ id: k.slice(3), kat: w.kat || 'E', norm: w.norm || '', text: w.text || '', an: !!w.an, grund: w.grund || '', frei: !!w.frei, ...(w.tab ? { tab: w.tab } : {}), ...(w.eingabe ? { eingabe: w.eingabe, wert: w.wert || '' } : {}) }); }
     return out;
   }
-  const out = vorgabe.map(gr => ({ gruppe: gr.gruppe, punkte: gr.punkte.map(p => { const w = W[feld(p.id)]; return { id: p.id, kat: w?.kat || p.kat, norm: p.norm || '', text: w?.text || p.text, an: w ? !!w.an : (p.kat === 'P' || (tabAktiv && p.kat === 'P-TAB')), grund: w?.grund || '', frei: false, ...(p.tab ? { tab: p.tab } : {}), ...(p.eingabe ? { eingabe: p.eingabe, wert: w?.wert || '' } : {}) }; }) }));
+  const out = vorgabe.map(gr => ({ gruppe: gr.gruppe, punkte: gr.punkte.map(p => { const w = W[feld(p.id)]; return { id: p.id, kat: w?.kat || p.kat, norm: p.norm || '', text: w?.text || p.text, an: w ? !!w.an : !offen && (p.kat === 'P' || (tabAktiv && p.kat === 'P-TAB')), grund: w?.grund || '', frei: false, ...(p.tab ? { tab: p.tab } : {}), ...(p.eingabe ? { eingabe: p.eingabe, wert: w?.wert || '' } : {}) }; }) }));
   for (const [k, w] of Object.entries(W)) {
     if (!w || !w.frei) continue;
     let gr = out.find(x => x.gruppe === w.gruppe);
@@ -96,15 +97,17 @@ export function mitTab(vorgabe, liste, profil) {
   return out;
 }
 /** Abschluss: Haken und Texte festschreiben (geänderte Vorgaben wirken danach nicht mehr) */
-export function festschreiben(v, vorgabe, profil = null) {
+export function festschreiben(v, vorgabe, profil = null, { offen = false } = {}) {
   if (v?.ckfest) return Object.fromEntries(Object.entries(v).filter(([k]) => k.startsWith('ck')));   // schon festgeschrieben (Revision): unverändert
   const f = {}, tabAktiv = !!profil && profil.id !== 'keine';
-  for (const gr of checklisteStand(v, vorgabe, { tabAktiv })) for (const p of gr.punkte) f[feld(p.id)] = { ...(v?.[feld(p.id)] || {}), an: p.an, text: p.text, gruppe: gr.gruppe, kat: p.kat, ...(p.norm ? { norm: p.norm } : {}), ...(p.frei ? { frei: true } : {}), ...(p.tab ? { tab: p.tab } : {}), ...(p.eingabe ? { eingabe: p.eingabe } : {}) };
+  for (const gr of checklisteStand(v, vorgabe, { tabAktiv, offen })) for (const p of gr.punkte) f[feld(p.id)] = { ...(v?.[feld(p.id)] || {}), an: p.an, text: p.text, gruppe: gr.gruppe, kat: p.kat, ...(p.norm ? { norm: p.norm } : {}), ...(p.frei ? { frei: true } : {}), ...(p.tab ? { tab: p.tab } : {}), ...(p.eingabe ? { eingabe: p.eingabe } : {}) };
   for (const k of Object.keys(v || {})) if (k.startsWith('ck_') && !(k in f)) f[k] = null;   // verwaiste Felder (entfernte Punkte, Punkte einer anderen TAB) leeren
   if (tabAktiv) f.cktab = { id: profil.id, name: profil.name, stand: profil.stand || '' };   // geltende TAB beim Abschluss (kein ck_-Feld: kein Punkt)
   f.ckfest = true;
   return f;
 }
+/** Zählung eines Standes für kurze Hinweise: { erledigt, offen, gesamt } */
+export const zaehlung = stand => { const P = stand.flatMap(g => g.punkte), erledigt = P.filter(p => p.an).length; return { erledigt, offen: P.length - erledigt, gesamt: P.length }; };
 /** Für das Dokument: nur angehakte Punkte, nach Gruppe */
 export const fuerDokument = stand => stand.map(gr => ({ gruppe: gr.gruppe, punkte: gr.punkte.filter(p => p.an).map(p => p.wert ? `${p.text}: ${p.wert}` : p.text) })).filter(gr => gr.punkte.length);
 // Bearbeiten der Vorgabe als Text: „# Gruppe“, darunter „P: Text [Norm]“, „P-TAB: …“, „E: …“

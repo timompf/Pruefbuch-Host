@@ -15,6 +15,9 @@ import * as MU from './messungui.js';
 import * as ME from './messung.js';
 import { melderListe, melderSetzen, melderErg, melderErgebnis, matrixMelder, reihenfolgeVon } from './pruefung.js';
 import * as MP from './melderpruefung.js';
+import * as VB from './vorbelegung.js';
+import * as KH from './kurzhinweis.js';
+import { reihenfolgeKarte } from './reihenfolgeliste.js';
 import * as MX from './meldermatrix.js';
 import * as NO from './notizen.js';
 import * as CL from './checklisten.js';
@@ -38,10 +41,12 @@ export const katalog = a => { const K = F.KAT.ibn[a.typ] || F.KAT.ibn.ALLG; retu
 const zentraleDa = a => (a?.geraeteliste || []).some(g => g && g.kat === 'zentrale' && !g.bestandteil);
 const bestandteilZeile = (i, w = {}) => `<div class="zb-zeile" data-zb="${i}"><input data-zbf="bez" placeholder="Bestandteil (z. B. Bedienfeld, Ringmodul)" value="${esc(w.bez || '')}" maxlength="80" aria-label="Bestandteil"><input data-zbf="typ" placeholder="Typ" value="${esc(w.typ || '')}" maxlength="60" aria-label="Typ"><input data-zbf="anz" type="number" min="1" max="99" value="${esc(w.anz || '1')}" aria-label="Anzahl"><button type="button" class="b mini" data-zbweg aria-label="Zeile entfernen">✕</button></div>`;
 function zentraleHtml(a) {
-  return `<fieldset class="feld breit" id="ib-zentrale"><legend>Zentrale <small class="mut">(Pflicht bei neuer Anlage)</small></legend><div class="raster">${felder([
+  // Teil F (19.12.2026): Hersteller und Typ stehen aus den Anlagendaten schon da (unbekannter Typ im Freitext) – nur prüfen, nicht neu eingeben
+  const vor = VB.zentraleVorwahl(a, typOptionen({ kat: 'zentrale', hersteller: a.hersteller || '' }).flatMap(g => g.werte.map(w => w[0])));
+  return `<fieldset class="feld breit" id="ib-zentrale"><legend>Zentrale <small class="mut">${vor.ztyp || vor.ztypfrei ? '(aus der Anlage vorbelegt – bitte prüfen)' : '(Pflicht bei neuer Anlage)'}</small></legend><div class="raster">${felder([
     ['zhersteller', 'Hersteller', 'auswahl', { werte: geraetHersteller, pflicht: true }],
     ['ztyp', 'Zentralentyp', 'auswahl', { nach: { feld: 'zhersteller', optionen: ({ zhersteller }) => typOptionen({ kat: 'zentrale', hersteller: zhersteller }) } }],
-    ['ztypfrei', 'anderer Typ (Freitext)', 'text', { max: 60 }]], { zhersteller: a.hersteller || '' }, 'zt-')}</div>
+    ['ztypfrei', 'anderer Typ (Freitext)', 'text', { max: 60 }]], vor, 'zt-')}</div>
     <p class="feldhinweis" id="zt-hinweis" aria-live="polite"></p><div id="zt-teile"></div><button type="button" class="b klein" id="zt-teilneu">＋ Bestandteil</button></fieldset>`;
 }
 function zentraleBinden(d) {
@@ -58,16 +63,18 @@ export async function ibnStarten(aid, vor0 = {}) {
   const a = hol(aid), zNoetig = !zentraleDa(a);
   const AU = F.offeneAuftraege(aid);
   const ok = await dialog('Inbetriebnahme starten', `<p class="mut">${esc(F.anlageTitel(a))}<br>Katalog: ${esc(katalog(a).form)}</p>${zNoetig ? zentraleHtml(a) : ''}<div class="raster">${felder([['datum', 'Datum', 'datum', { pflicht: true }], ['techniker', 'Techniker (Vor- und Nachname)', 'liste', { werte: F.techniker, pflicht: true }],
-      ...(vor0.auftrag ? [] : [['auftrag', 'Auftrag (optional)', 'wahl', { werte: AU.map(x => [x.id, `${x.nummer || ''} · ${x.titel || ''}`]) }]])], { datum: heute(), techniker: S.benutzer.name })}${vor0.auftrag || !F.darfTaetig('auftraege', a) ? '' : `<div class="feld breit"><button type="button" class="b klein" data-a="auNeuInWahl" data-ziel="f-auftrag" data-anlage="${esc(aid)}">＋ Neuer Auftrag</button></div>`}</div>${vor0.auftrag && hol(vor0.auftrag) ? `<p>Verknüpft mit Auftrag <b>${esc(hol(vor0.auftrag).nummer || '')}</b></p>` : ''}
-    <p class="mut klein">Die Prüfpunkte stammen aus dem BMA Prüfbuch V95–V97; laut Quelle sind sie fachlich noch nicht freigegeben und nicht gegen die Normtexte geprüft.</p>`, {
+      ...(vor0.auftrag ? [] : [['auftrag', 'Auftrag (optional)', 'wahl', { werte: AU.map(x => [x.id, `${x.nummer || ''} · ${x.titel || ''}`]) }]])], { datum: heute(), techniker: S.benutzer.name })}${vor0.auftrag || !F.darfTaetig('auftraege', a) ? '' : `<div class="feld breit"><button type="button" class="b klein" data-a="auNeuInWahl" data-ziel="f-auftrag" data-anlage="${esc(aid)}">＋ Neuer Auftrag</button></div>`}</div>${vor0.auftrag && hol(vor0.auftrag) ? `<p>Verknüpft mit Auftrag <b>${esc(hol(vor0.auftrag).nummer || '')}</b></p>` : ''}`, {
     breit: zNoetig, okText: 'Starten', beiOk: d => {
       pflicht(d); const zt = zNoetig ? zentraleLesen(d) : null; if (zt && (!zt.hersteller || !zt.typ)) throw new Error('Bitte Hersteller und Zentralentyp wählen.');
       const x = lesen(d), G = F.gruppenVon(a);
-      // Vorbelegung aus den Anlagendaten wird gespeichert, damit sie auch im Protokoll steht
-      const vor = { zentrale: [a.hersteller, a.modell].filter(Boolean).join(' '), gruppen: G.length ? `${G.filter(g => g.typ !== 'hand').length} automatisch / ${G.filter(g => g.typ === 'hand').length} Handfeuermelder` : '' };
-      const ibk = {}; for (const k of katalog(a).kopf) if (k[3]?.aus && vor[k[3].aus]) ibk[k[0]] = vor[k[3].aus];
-      if (a.firmware) for (const k of katalog(a).kopf) if (/firmware/i.test(k[1]) && !ibk[k[0]]) ibk[k[0]] = a.firmware;
-      const id = speichere('pruefung', null, { anlage: aid, art: 'Inbetriebnahme', jahr: +x.datum.slice(0, 4), tage: [x.datum], datum: x.datum, techniker: [x.techniker], status: 'laufend', begonnen: jetztIso(), ibk, ckab: true, ...((x.auftrag || vor0.auftrag) ? { auftrag: x.auftrag || vor0.auftrag } : {}) });
+      // Vorbelegung wird gespeichert, damit sie auch im Protokoll steht. Teil F (19.12.2026): Gerätedaten und alles, was sich sehr unwahrscheinlich
+      // geändert hat, kommt aus der Anlage und der letzten abgeschlossenen Inbetriebnahme – „Art der Arbeit“ nie (vorbelegung.js)
+      const letzte = VB.letzteInbetriebnahme(liste('pruefung', q => q.anlage === aid), aid);
+      const vb = VB.kopfVorbelegung(katalog(a).kopf, { letzte: letzte?.ibk, werte: { zentrale: zt ? [zt.hersteller, zt.typ].filter(Boolean).join(' ') : [a.hersteller, a.modell].filter(Boolean).join(' '),
+        gruppen: G.length ? `${G.filter(g => g.typ !== 'hand').length} automatisch / ${G.filter(g => g.typ === 'hand').length} Handfeuermelder` : '', firmware: a.firmware || '', tab: F.ckTabText({ anlage: aid, art: 'Inbetriebnahme' }),
+        signalgeber: VB.signalgeberText(a.geraeteliste), artDerArbeit: VB.artDerArbeit(hol(x.auftrag || vor0.auftrag)?.art) } });      // Vorgabe 19.12.2026 (22:20): z. B. Erweiterung → „Art der Arbeit“
+      const ibk = vb.ibk;
+      const id = speichere('pruefung', null, { anlage: aid, art: 'Inbetriebnahme', jahr: +x.datum.slice(0, 4), tage: [x.datum], datum: x.datum, techniker: [x.techniker], status: 'laufend', begonnen: jetztIso(), ibk, ...(vb.anzahl ? { ibkAus: vb.aus, ...(letzte && Object.values(vb.aus).includes('letzte') ? { ibkVon: letzte.datum || '' } : {}) } : {}), ckab: true, ...((x.auftrag || vor0.auftrag) ? { auftrag: x.auftrag || vor0.auftrag } : {}) });
       vorgangAuftragSichern('pruefung', id);   // Lastenheft 16.12. (1.0a): jeder Vorgang hängt an einem Auftrag
       ringeInVorgang(id);   // 1.8: Ringe der Anlage als Ausgangsstand
       if (zt) { const f = F.typFinden(zt.typ, zt.hersteller), zid = 'g' + Date.now().toString(36), Z = { [`el_geraeteliste_${zid}`]: { id: zid, kat: 'zentrale', bez: f?.bez || 'Brandmelderzentrale', hersteller: zt.hersteller, typ: zt.typ, vds: f?.vds || '', ...(f?.artnr ? { artnr: f.artnr } : {}), anz: '1' } };
@@ -210,15 +217,16 @@ function kopf(c, p, a, K) {
   const W = p.ibk || {};
   const vor = { zentrale: [a.hersteller, a.modell].filter(Boolean).join(' '), gruppen: (() => { const G = entwurfGruppen(p, a); return G.length ? `${G.filter(g => g.typ !== 'hand').length} automatisch / ${G.filter(g => g.typ === 'hand').length} Handfeuermelder` : ''; })() };
   if (p.art === 'Meldertausch' || p.art === F.AENDERUNG) { c.innerHTML = `<h2>Übersicht</h2><p class="mut">${p.art === F.AENDERUNG ? `Anlagenänderung${p.titel ? ': ' + esc(p.titel) : ''}` : 'Meldertausch'} an ${esc(F.anlageTitel(a))}${p.auftrag && hol(p.auftrag) ? ` · Auftrag <a href="#/auftrag/${p.auftrag}">${esc(hol(p.auftrag).nummer || '')}</a>` : ''}</p><div id="ib-zusatz"></div>`; UEBERSICHT.forEach(f => f($('#ib-zusatz'), p, a)); return; }
-  c.innerHTML = `<h2>Übersicht</h2><div id="ib-ckkarte"></div>${p.auftrag && hol(p.auftrag) ? `<p>Auftrag: <a href="#/auftrag/${p.auftrag}">${esc(hol(p.auftrag).nummer || '')} ${esc(hol(p.auftrag).titel || '')}</a></p>` : ''}<div id="ib-zusatz"></div><h3>Angaben zur Anlage</h3><p class="mut">${esc(K.form)}</p><div class="karte">${K.kopf.map(x => {
+  const aus = p.ibkAus || {}, nAus = K.kopf.filter(x => aus[x[0]]).length, ck = p.ckab ? CL.zaehlung(F.ckStand(p)) : null;
+  c.innerHTML = `<h2>Übersicht</h2>${ck ? `<p id="ib-cklink">Checkliste „Abnahme & Aufschaltung“ – <b>${ck.erledigt} von ${ck.gesamt} erledigt</b> · <a href="#/ibn/${esc(p.id)}/checkliste">öffnen</a></p>` : ''}${p.auftrag && hol(p.auftrag) ? `<p>Auftrag: <a href="#/auftrag/${p.auftrag}">${esc(hol(p.auftrag).nummer || '')} ${esc(hol(p.auftrag).titel || '')}</a></p>` : ''}<div id="ib-zusatz"></div><h3>Angaben zur Anlage</h3><p class="mut">${esc(K.form)}</p>
+    ${nAus ? `<p class="mut klein" id="ib-vorbelegt">${mehrzahl(nAus, 'Angabe ist', 'Angaben sind')} aus ${Object.values(aus).includes('letzte') ? `der Anlage und der letzten Inbetriebnahme${p.ibkVon ? ' vom ' + de(p.ibkVon) : ''}` : 'den vorliegenden Daten'} übernommen (↺) – bitte prüfen, änderbar.</p>` : ''}<div class="karte">${K.kopf.map(x => {
     const [id, t, art, o = {}] = x, v = W[id] ?? (o.aus ? vor[o.aus] || '' : '');
     let f;
     if (art === 'x') f = `<select data-c="ibKopf" data-id="${id}"><option value="">–</option>${o.o.map(w => `<option ${v === w ? 'selected' : ''}>${esc(w)}</option>`).join('')}</select>`;
     else if (art === 'm') f = o.o.map(w => `<label class="check"><input type="checkbox" data-c="ibKopfM" data-id="${id}" value="${esc(w)}" ${(Array.isArray(v) ? v : []).includes(w) ? 'checked' : ''}> ${esc(w)}</label>`).join(' ');
     else f = `<input value="${esc(v)}" data-c="ibKopf" data-id="${id}">`;
-    return `<div class="ibzeile"><div class="pname">${esc(t)}${o.pf ? ' *' : ''}${o.h ? `<small class="mut">${esc(o.h)}</small>` : ''}${o.q ? `<small class="quelle">${esc(o.q)}</small>` : ''}</div><div>${f}</div></div>`; }).join('')}</div>`;
+    return `<div class="ibzeile"><div class="pname">${esc(t)}${o.pf ? ' *' : ''}${aus[id] ? ` <span class="ib-aus mut" title="${aus[id] === 'letzte' ? 'aus der letzten Inbetriebnahme übernommen' : aus[id] === 'auftrag' ? 'aus der Auftragsart übernommen' : 'aus den Anlagendaten übernommen'}" aria-label="übernommen">↺</span>` : ''}${o.h ? `<small class="mut">${esc(o.h)}</small>` : ''}${o.q ? `<small class="quelle">${esc(o.q)}</small>` : ''}</div><div>${f}</div></div>`; }).join('')}</div>`;
   UEBERSICHT.forEach(f => f($('#ib-zusatz'), p, a));
-  if (p.ckab) import('./phasenteile.js').then(m => { const z = $('#ib-ckkarte'); if (z?.isConnected) m.zeichnen(z, null, { id: p.id, quelle: 'pruefung', art: 'ibn', anlage: a.id }, 'ckkarte'); });   // 16.12.2026 (2.7)
 }
 /** Blöcke der Übersicht (Notizen, Aufmaß …): (el, p, a) hängen ihren Inhalt an */
 export const UEBERSICHT = [notizenBlock];
@@ -228,7 +236,7 @@ function melderPruefung(c, p, a) {
   for (const m of M) { if (!G.has(m.mg)) G.set(m.mg, []); G.get(m.mg).push(m); }
   const n = { ok: 0, mangel: 0, pnm: 0 }; for (const m of M) if (n[E[m.key]?.e] !== undefined) n[E[m.key].e]++;
   const w = ENT.entwurfMitBestand(p, a.gruppen), zt = ENT.typZaehlung(w, E, M.map(m => m.key));
-  const RFK = new Map(reihenfolgeVon(p, a).map(r => [`${r.mg}/${r.nr}`, r]));   // 16.12.2026 (2.1): Klicknummer am Melder
+  const RV = reihenfolgeVon(p, a), RFK = new Map(RV.map(r => [`${r.mg}/${r.nr}`, r]));   // 16.12.2026 (2.1): Klicknummer am Melder
   c.innerHTML = `<div class="titelzeile"><h2>Prüfung der Melder</h2>${PRUEF_KNOEPFE.map(f => f(p, a)).join('')}</div>
     <p class="mut">Geprüft werden die Melder im Prüfumfang: neu, in Umbau und getauscht. Die Anzahl geprüfter Melder wird daraus abgeleitet.</p>
     <div class="kennzahlen"><span><b>${n.ok}</b> geprüft</span><span><b class="rot">${n.mangel}</b> Mangel</span>${n.pnm ? `<span><b>${n.pnm}</b> nicht möglich</span>` : ''}<span><b>${M.length - n.ok - n.mangel - n.pnm}</b> offen</span><span><b>${M.length}</b> im Prüfumfang</span>${Object.entries(zt.nachTyp).map(([t, z]) => `<span>${esc(t)} × ${z}</span>`).join('')}</div>
@@ -237,7 +245,7 @@ function melderPruefung(c, p, a) {
     <div class="melder-matrix" id="ip-matrix">${[...G].map(([mg, L]) => `<div class="mzeile" data-mg="${mg}"><div class="mkopf"><b>MG ${mg}</b><small>${esc(GT[String(mg)]?.text || '')}</small><button class="b mini" data-a="ibGruppeAlle" data-mg="${mg}" title="Alle offenen Melder dieser Gruppe als geprüft">alle ✓</button><button class="b mini" data-gm="${mg}" title="Ganze Gruppe: Mangel, nicht möglich, zurücksetzen …" aria-label="Menü der Meldegruppe ${mg}">⋯</button></div>
       <div class="mzellen">${L.map(m => { const e = E[m.key], u = U.has(m.key), z = MP.zustand(e, null), r = RFK.get(m.key); return `<button class="mz ${z === 'pnm' ? 'np' : z === 'offen' ? '' : z}${e?.bem ? ' mit-bem' : ''} ${u ? 'unsicher' : ''}${r ? ' rb-' + r.stand : ''}" data-klick="${r ? r.klick : ''}" data-a="ibMelder" data-k="${m.key}" data-z="${z}" title="MG ${m.mg} / Melder ${m.nr} · ${esc(ENT.STATUS_TEXT[m.status])}${m.art ? ' · ' + esc(F.melderTypName(m.art)) : ''} · ${MP.ZUSTAND_TEXT[z]}${e?.bem ? ' · ' + esc(e.bem) : ''}${e?.ts ? ' · ' + esc(e.ts) : ''}${u ? ' · erneut prüfen' : ''}">${MX.zelleInhalt(m.art, m.nr, MX.marke(z))}</button>`; }).join('')}</div></div>`).join('')}</div>
     <p class="leer" id="mx-kein" hidden>Kein Melder passt zum Filter.</p>
-    ${M.length ? '<div id="mx-auswertung" class="mx-auswertung"></div>' : `<p class="leer">Noch kein Melder im Prüfumfang. Lege Melder im Reiter <a href="#/ibn/${p.id}/anlage">Anlage</a> an, importiere sie oder hole Bestandsmelder in die Inbetriebnahme.</p>`}<div id="ip-zusatz"></div>`;
+    ${M.length ? reihenfolgeKarte(p, RV, E) + '<div id="mx-auswertung" class="mx-auswertung"></div>' : `<p class="leer">Noch kein Melder im Prüfumfang. Lege Melder im Reiter <a href="#/ibn/${p.id}/anlage">Anlage</a> an, importiere sie oder hole Bestandsmelder in die Inbetriebnahme.</p>`}<div id="ip-zusatz"></div>`;
   PRUEF_ZUSATZ.forEach(f => f($('#ip-zusatz'), p, a));
   MX.anwenden(c);
 }
@@ -261,7 +269,7 @@ function dokKontext(p0, m) {
   const punkte = e => CL.fuerDokument(F.ckStand(e));
   const eu = ph('unterweisung'), eue = ph('uebergabe'), bem = e => NO.protokollText(NO.notizenAusPruefung(e));
   const ud = eu && liste('dokument', d => d.anlage === a.id && d.art === 'unterweisung' && d.fertig).sort((x, y) => (+y.rev || 0) - (+x.rev || 0))[0];
-  return { ...(p.ckab ? { checkliste: { tab: F.ckTabText(p), gruppen: CL.fuerDokument(F.ckStand(p)) } } : {}), entwurf: ENT.entwurfMitBestand(p, a.gruppen), kopf: m.kopfVon(a, au), unterwiesen: unterw, messpunkte: MU.messpunkte(p.id), katalog: katalog(a), typName: F.typInfo(a.typ).name, schallpunkte: schallErgebnisse(p, a), offeneMelder: OFFENE_MELDER(p, a), zuordnungen: zuordnungenVon(a, p),
+  return { ...(p.ckab ? { checkliste: { tab: F.ckTabText(p), gruppen: CL.fuerDokument(F.ckStand(p)) } } : {}), entwurf: ENT.entwurfMitBestand(p, a.gruppen), kopf: m.kopfVon(a, au), unterwiesen: unterw, messpunkte: MU.messpunkte(p.id), katalog: katalog(a), typName: F.typInfo(a.typ).name, schallpunkte: schallErgebnisse(p, a), offeneMelder: OFFENE_MELDER(p, a), melderGesamt: F.typInfo(a.typ).melder ? melderListe(p, a).length : 0, zuordnungen: zuordnungenVon(a, p),
     ...(eu ? { unterweisung: { datum: eu.datum, dauer: eu.dauer, unterweisender: eu.unterweisender || eu.techniker, qualifikation: eu.qualifikation, personen: eu.personen || [], punkte: punkte(eu), bemerkungen: bem(eu) } } : {}),
     ...(eue ? { uebergabePhase: { datum: eue.datum, uebergebender: eue.uebergebender || eue.techniker, uebernehmender: eue.uebernehmender, punkte: punkte(eue) } } : {}),
     ...(ud ? { unterweisungDok: { datum: ud.fertig, rev: ud.rev } } : {}),
@@ -298,7 +306,7 @@ IBN_ZUSATZ.push((p, a) => {
   const auf = OFFENE_MELDER(p, a);
   return `<h2>Melderprüfung</h2><p>Prüfumfang: ${M.length} Melder (${st.neu} neu, ${st.umbau} geändert/versetzt, ${st.getauscht} getauscht) · geprüft: ${zt.geprueft}</p>
     <p>davon ${st.neu} in Betrieb genommen: ${txt(neuT)}</p><p>Geänderte und getauschte Melder je Typ: ${txt(Object.fromEntries(Object.entries(um).map(([t, z]) => [t, z - (neuT[t] || 0)]).filter(x => x[1] > 0)))}</p>
-    ${auf.length ? `<p class="rot"><b>Offene bzw. erneut zu prüfende Melder:</b> ${esc(auf.join(', '))}</p>${p.abschlussBem ? `<p><b>Bemerkung zu den offenen Meldern:</b> ${esc(p.abschlussBem)}</p>` : ''}` : ''}`;
+    ${auf.length ? `<p class="rot"><b>${esc(KH.offeneMelderText(auf.length, M.length))}</b></p>${p.abschlussBem ? `<p><b>Bemerkung dazu:</b> ${esc(p.abschlussBem)}</p>` : ''}` : ''}`;
 });
 /** offene Melder beim Abschluss (neu/getauscht ohne „ok“ plus unsichere) */
 export const OFFENE_MELDER = (p, a) => F.typInfo(a.typ).melder ? ENT.offeneMelder(ENT.entwurfMitBestand(p, a.gruppen), melderErg(p), ENT.unsichere(p)) : [];
@@ -313,8 +321,9 @@ function notizenBlock(el, p) {
 A.noNeu = () => { const t = $('#no-text').value.trim(); if (!t) return; const f = NO.notizFelder($('#no-art').value, t, jetztIso(), uid()); const k = Object.keys(f)[0]; f[k].von = S.benutzer.name; speichere('pruefung', PID, f); UI.neuZeichnen(); };
 A.noErledigt = el => { const k = 'no_' + el.dataset.id, n = hol(PID)[k]; if (n) speichere('pruefung', PID, { [k]: { ...n, erledigt: el.checked, erledigtTs: el.checked ? jetztIso() : '' } }); };
 A.noWeg = async el => { const k = 'no_' + el.dataset.id, n = hol(PID)[k]; if (n && await frage('Notiz löschen', 'Diese Notiz löschen?', 'Löschen')) { speichere('pruefung', PID, { [k]: { ...n, weg: true } }); UI.neuZeichnen(); } };
-A.ibKopf = el => { const W = { ...(hol(PID).ibk || {}) }; W[el.dataset.id] = el.value; speichere('pruefung', PID, { ibk: W }); };
-A.ibKopfM = el => { const W = { ...(hol(PID).ibk || {}) }, id = el.dataset.id; W[id] = $$(`[data-c="ibKopfM"][data-id="${id}"]:checked`).map(i => i.value); speichere('pruefung', PID, { ibk: W }); };
+const ohneAus = id => { const A_ = { ...(hol(PID).ibkAus || {}) }; if (!A_[id]) return {}; delete A_[id]; return { ibkAus: A_ }; };      // geänderte Angabe ist nicht mehr „übernommen“
+A.ibKopf = el => { const W = { ...(hol(PID).ibk || {}) }; W[el.dataset.id] = el.value; speichere('pruefung', PID, { ibk: W, ...ohneAus(el.dataset.id) }); };
+A.ibKopfM = el => { const W = { ...(hol(PID).ibk || {}) }, id = el.dataset.id; W[id] = $$(`[data-c="ibKopfM"][data-id="${id}"]:checked`).map(i => i.value); speichere('pruefung', PID, { ibk: W, ...ohneAus(id) }); };
 
 function punktHtml(x, w = {}, pfad, zu = null) {
   const [id, t, art, o = {}] = x, d = `data-p="${esc(pfad)}" data-id="${id}"`;
@@ -462,14 +471,17 @@ function abschluss(c, p, a, K) {
   }
   const M = ibnMaengel(p, a), off = p.art === 'Meldertausch' ? [] : K.abschnitte.filter(s => !(s.checkliste && p.ckab) && s !== netzIn(K)).map(s => [s.t, offen(p, a, s.id)]).filter(x => x[1]);
   const OM = OFFENE_MELDER(p, a), w = ENT.entwurfMitBestand(p, a.gruppen), NP = F.typInfo(a.typ).melder ? ENT.neupruefungEmpfohlen(w, melderErg(p)) : [];
+  // Teil F (19.12.2026): ein Kasten „Vor dem Abschließen“ – je Punkt eine kurze Zeile mit Anzahl und Verweis statt Aufzählungen (kurzhinweis.js)
+  const T = [...NO.offeneTodos(NO.notizenAusPruefung(p)), ...liste('aufgabe', x => x.vorgang === p.id && !x.erledigt && !x.weg)];
+  const GL = listeEntwurf(p, 'geraeteliste', a), zDa = GL.some(g => g.kat === 'zentrale' && !g.bestandteil), bDa = GL.some(g => g.kat === 'zentrale' && g.bestandteil), akDa = listeEntwurf(p, 'netz', a).length > 0;
+  const ck = p.ckab && p.art !== 'Meldertausch' ? CL.zaehlung(F.ckStand(p)) : null, ziel = z => p.auftrag ? `#/auftrag/${esc(p.auftrag)}/phase-${esc(p.id)}/${z}` : `#/ibn/${esc(p.id)}/${z}`;
+  const VZ = KH.vorAbschluss({ offeneMelder: OM.length, melderGesamt: OM.length ? melderListe(p, a).length : 0, neupruefung: NP.length, todos: T.length, punkte: off.reduce((n, x) => n + x[1], 0), abschnitte: off.length,
+    checkOffen: ck ? ck.offen : 0, checkGesamt: ck ? ck.gesamt : 0,
+    zentrale: !zDa || (bDa && akDa) ? '' : !bDa && !akDa ? 'Bestandteile und Akku der Zentrale sind nicht eingetragen' : !bDa ? 'Bestandteile der Zentrale sind nicht eingetragen' : 'Netzteil/Akku der Zentrale ist nicht eingetragen' });
   c.innerHTML = `<h2>Bericht und Abschluss</h2>
-    ${OM.length ? `<div class="hinweis" id="ib-offen"><b>Offene bzw. erneut zu prüfende Melder (${OM.length}):</b> ${esc(OM.join(', '))}<br>Der Abschluss ist trotzdem gültig, aber nur mit einer Bemerkung; das Protokoll nennt diese Melder.</div>` : ''}
-    ${NP.length ? `<div class="hinweis" id="ib-neupruefung">Neuprüfung empfohlen (versetzte Melder, kein Zwang): ${esc(NP.join(', '))}</div>` : ''}
-    <div class="karte raster" id="ibab">${felder([['ergebnis', 'Ergebnis', 'wahl', { werte: F.KAT.ibnErgebnis, pflicht: true }], ['bem', 'Bemerkungen', 'textlang'], ...(OM.length ? [['abschlussBem', 'Bemerkung zu den offenen Meldern *', 'textlang']] : [])], { ergebnis: p.ergebnis, bem: p.bem, abschlussBem: p.abschlussBem }, 'ia-')}</div>
-    <h3>Mängel, die beim Abschließen angelegt werden (${M.length})</h3>${M.length ? `<ul>${M.map(m => `<li>${esc(m.text)}</li>`).join('')}</ul>` : '<p class="mut">keine</p>'}
-    ${(() => { const T = [...NO.offeneTodos(NO.notizenAusPruefung(p)), ...liste('aufgabe', x => x.vorgang === p.id && !x.erledigt && !x.weg).map(x => ({ text: x.titel }))]; return T.length ? `<div class="hinweis" id="ib-todos"><b>Offene To-dos:</b><ul>${T.map(n => `<li>${esc(n.text)}</li>`).join('')}</ul></div>` : ''; })()}
-    ${(() => { const GL = listeEntwurf(p, 'geraeteliste', a), z = GL.some(g => g.kat === 'zentrale' && !g.bestandteil), b = GL.some(g => g.kat === 'zentrale' && g.bestandteil), ak = listeEntwurf(p, 'netz', a).length > 0; return z && (!b || !ak) ? `<div class="hinweis" id="ib-zentralteile"><b>Zentralenbestandteile und Akku der Zentrale erfasst?</b> ${!b ? 'Es sind keine Bestandteile der Zentrale eingetragen. ' : ''}${!ak ? 'Es ist kein Netzteil/Akku eingetragen. ' : ''}Der Abschluss ist trotzdem möglich.</div>` : ''; })()}
-    ${off.length ? `<div class="hinweis"><b>Unbeantwortete Punkte:</b> ${off.map(([t, n]) => `${esc(t)} (${n})`).join(', ')}</div>` : ''}
+    ${VZ.length ? `<div class="hinweis" id="ib-vorab"><b>Vor dem Abschließen</b><ul>${VZ.map(z => `<li data-h="${z.id}" id="ib-${z.id}">${esc(z.text)} · <a href="${ziel(z.ziel)}">${esc(z.zielText)}</a></li>`).join('')}</ul><small class="mut">Der Abschluss ist trotzdem möglich.</small></div>` : ''}
+    <div class="karte raster" id="ibab">${felder([['ergebnis', 'Ergebnis', 'wahl', { werte: F.KAT.ibnErgebnis, pflicht: true }], ['bem', 'Bemerkungen', 'textlang'], ...(OM.length ? [['abschlussBem', 'Bemerkung zu den noch zu prüfenden Meldern *', 'textlang']] : [])], { ergebnis: p.ergebnis, bem: p.bem, abschlussBem: p.abschlussBem }, 'ia-')}</div>
+    ${M.length > 5 ? `<details id="ib-maengel"><summary><b>${M.length} Mängel werden beim Abschließen angelegt</b></summary><ul>${M.map(m => `<li>${esc(m.text)}</li>`).join('')}</ul></details>` : `<h3>Mängel, die beim Abschließen angelegt werden (${M.length})</h3>${M.length ? `<ul>${M.map(m => `<li>${esc(m.text)}</li>`).join('')}</ul>` : '<p class="mut">keine</p>'}`}
     ${revSigBlock('pruefung', p)}<div class="knopfreihe"><button class="b primaer" data-a="ibAbschliessen">Inbetriebnahme abschließen</button></div>`;
   $$('#ibab [data-k]').forEach(i => i.addEventListener('change', () => speichere('pruefung', PID, { [i.dataset.k]: i.value })));
 }
@@ -487,7 +499,7 @@ A.ibAbschliessen = async () => {
   if (!p.ergebnis && !ae) { toast('Bitte zuerst das Ergebnis wählen.', 'fehler'); return; }
   if (revSigFehlt(p)) { toast('Die Revision braucht eine neue Unterschrift des Technikers.', 'fehler'); return; }
   const OM = OFFENE_MELDER(p, a);
-  if (OM.length && !String(p.abschlussBem || '').trim()) { toast(`${mehrzahl(OM.length, 'Melder ist', 'Melder sind')} offen bzw. erneut zu prüfen (${OM.slice(0, 8).join(', ')}${OM.length > 8 ? ' …' : ''}). Bitte eine Bemerkung dazu eintragen.`, 'fehler'); return; }
+  if (OM.length && !String(p.abschlussBem || '').trim()) { toast(`${mehrzahl(OM.length, 'Melder ist', 'Melder sind')} noch zu prüfen. Bitte eine Bemerkung dazu eintragen.`, 'fehler'); return; }
   const rev = inRev(p), w = ENT.entwurfMitBestand(p, a.gruppen), EF = rev ? [] : ENT.entfallende(w);   // Revision: keine erneute Übernahme in die Anlage
   let entfernen = [];
   if (!rev && !S.online && !await frage('Ohne Verbindung abschließen', 'Das Gerät ist offline. Die Übernahme in die Anlage wird beim nächsten Abgleich gesendet; schließt ein anderes Gerät inzwischen eine Prüfung an dieser Anlage ab, kann der Stand der Meldergruppen in Konflikt geraten (Projektleiter: Einstellungen › Konflikte). Trotzdem abschließen?', 'Abschließen')) return;
@@ -524,7 +536,7 @@ A.ibAbschliessen = async () => {
   const revF = revAbschlussFelder(p);
   if (inRev(p)) { const U = { ...(p.unterschriften || {}) }; for (const r of Object.keys(U)) if (sigAlt(p, U[r])) delete U[r]; revF.unterschriften = U; }
   if (p.art === 'Inbetriebnahme' && !rev) { const PE = await import('./planeditor.js'); if (PE.planeVon(a.id).length) speichere('pruefung', p.id, { planstand: PE.planstandKopieren(a.id, `Inbetriebnahme ${de(p.datum)}`) }); }   // Planstand als nicht bearbeitbare Kopie für die Dokumentation
-  const ck = p.ckab ? (() => { const c = F.ckVon(p); return CL.festschreiben(p, c.vorgabe, c.tabAktiv ? c.tab.profil : null); })() : {};   // Checkliste Abnahme & Aufschaltung festschreiben
+  const ck = p.ckab ? (() => { const c = F.ckVon(p); return CL.festschreiben(p, c.vorgabe, c.tabAktiv ? c.tab.profil : null, { offen: c.offen }); })() : {};   // Checkliste Abnahme & Aufschaltung festschreiben
   speichere('pruefung', p.id, { ...revF, ...ck, status: 'abgeschlossen', abgeschlossen: jetztIso(), neueMaengel: [...(inRev(p) ? p.neueMaengel || [] : []), ...neu] });
   vorgangBeenden('pruefung', p.id);   // offenen Vor-Ort-Eintrag von heute schließen (Spec C)
   internerAuftragFertig(p.id);

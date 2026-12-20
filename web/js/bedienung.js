@@ -53,6 +53,14 @@ const EIGENE = new Set(['BUTTON', 'A', 'INPUT', 'SELECT', 'TEXTAREA', 'LABEL', '
 export function zeilenKlickErlaubt(pfadTags, pfadHatDataA) {
   return !pfadHatDataA && !(pfadTags || []).some(x => EIGENE.has(String(x).toUpperCase()));
 }
+/** Vorgabe 19.12.2026: Ein Klick auf einen Block (Zeile, Karte) öffnet den Eintrag selbst – nicht dessen Bearbeiten-Dialog. Hat der Eintrag eine
+ *  eigene Seite, ist das ihre Adresse; sonst '' (dann öffnet der Klick wie bisher den Dialog, z. B. Netzteil oder Ansprechpartner).
+ *  aktion = data-a des Bearbeiten-Knopfs der Zeile, id = dessen data-id. „Bearbeiten“ bleibt der Knopf. */
+const EIGENE_SEITE = { auftragBearb: 'auftrag', kundeBearb: 'kunde', objektBearb: 'objekt', anlageBearb: 'anlage' };
+export function zeilenSeite(aktion = '', id = '') {
+  const s = EIGENE_SEITE[aktion];
+  return s && id ? `#/${s}/${id}` : '';
+}
 if (typeof document !== 'undefined') {
   const q = s => document.querySelector(s), qq = (s, w = document) => [...w.querySelectorAll(s)];
   const sichtbar = e => !!e && e.offsetParent !== null && !e.disabled;

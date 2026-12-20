@@ -6,12 +6,12 @@ export const AUFTRAGSARTEN = { stoerung: 'Störung / Instandsetzung', meldertaus
 /** Namen aller Schritte: die drei Schritte ohne eigenen Vorgang und die Phasenarten (Kopie der Schlüssel aus phasen.js) */
 export const SCHRITTNAMEN = {
   arbeiten: 'Arbeiten', doku: 'Dokumentation', abschluss: 'Abschluss',
-  stoerung: 'Störungseinsatz', instandsetzung: 'Instandsetzung', ibn: 'Inbetriebnahme', meldertausch: 'Meldertausch', abnahme: 'Abnahme (Sachverständiger)',
-  sv: 'Begleitung Sachverständigenprüfung', uebergabe: 'Übergabe an den Betreiber', unterweisung: 'Unterweisung', wartung: 'Wartung', inspektion: 'Inspektion',
+  stoerung: 'Störungseinsatz', instandsetzung: 'Instandsetzung', ibn: 'Inbetriebnahme', meldertausch: 'Meldertausch', abnahme: 'Begleitung Sachverständigenabnahme',
+  sv: 'Begleitung Sachverständigenabnahme', uebergabe: 'Übergabe an den Betreiber', unterweisung: 'Unterweisung', wartung: 'Wartung', inspektion: 'Inspektion',
   aenderung: 'Anlagenänderung', errichtung: 'Errichtung (alt)',
 };
 /** Kurze Namen für die Ablaufleiste */
-export const SCHRITT_KURZ = { doku: 'Doku', stoerung: 'Störung', abnahme: 'Abnahme', sv: 'SV-Prüfung', uebergabe: 'Übergabe', aenderung: 'Änderung', errichtung: 'Errichtung' };
+export const SCHRITT_KURZ = { doku: 'Doku', stoerung: 'Störung', abnahme: 'SV-Abnahme', sv: 'SV-Abnahme', uebergabe: 'Übergabe', aenderung: 'Änderung', errichtung: 'Errichtung' };
 export const STAND_NAMEN = { geplant: 'geplant', laeuft: 'läuft', pausiert: 'pausiert', fertig: 'abgeschlossen', revision: 'Revision prüfen', fehlt: 'nicht verfügbar' };
 export const STAND_ZEICHEN = { geplant: '○', laeuft: '●', pausiert: '◐', fertig: '✓', revision: '↻', fehlt: '–' };
 export const ABLAUF_NAMEN = { geplant: 'geplant', arbeit: 'in Arbeit', pausiert: 'pausiert', gemeldet: 'fertig gemeldet', abgeschlossen: 'abgeschlossen' };
@@ -19,6 +19,8 @@ export const ABLAUF_NAMEN = { geplant: 'geplant', arbeit: 'in Arbeit', pausiert:
 export const OHNE_VORGANG = ['arbeiten', 'doku', 'abschluss'];
 export const EINSATZ_SCHRITTE = ['stoerung', 'instandsetzung', 'abnahme', 'sv', 'uebergabe', 'unterweisung'];
 export const PRUEF_SCHRITTE = ['ibn', 'meldertausch'];
+/** Schritte, die sich neu anlegen lassen (Teil F, 19.12.2026): „sv“ ist in der Sachverständigenabnahme aufgegangen und bleibt nur für frühere Einsätze */
+export const SCHRITTE_NEU = ['arbeiten', 'stoerung', 'instandsetzung', 'ibn', 'meldertausch', 'doku', 'abnahme', 'uebergabe', 'unterweisung'];
 
 const VORSCHLAG = {
   stoerung: 'instandsetzung+ stoerung-', meldertausch: 'meldertausch+',

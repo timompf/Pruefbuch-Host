@@ -88,8 +88,11 @@ t(bl.findIndex(b => b.art === 'text') > 0, 'Reihenfolge der Vorlage');
   t(h.includes('class="protokollinhalt"') && h.includes('<h2>Prüfpunkte</h2>') && h.includes('Nicht OK') && !/<script|onclick|<iframe/i.test(h.split('protokollinhalt')[1] || ''), 'Block html: Inhalt im Rahmen, ohne Skript/Ereignis/iframe', h.slice(-400));
   t(D.ARTEN.pruefprotokoll === 'Prüf- und Wartungsprotokoll', 'Dokumentart pruefprotokoll'); }
 // Lastenheft 16.12.2026 (2.6, E1): das Dokument ersetzt das Abschlussprotokoll – offene Melder und Bemerkung dazu stehen darin
-{ const ib = D.dokumentAusDaten('ibnprotokoll', { typ: 'BMA', bez: 'BMZ' }, {}, { datum: '2026-12-17', ergebnis: 'ok', abschlussBem: 'Hubsteiger fehlte' }, { offeneMelder: ['1/3', '2/1'] }), j = JSON.stringify(ib.bloecke);
-  t(j.includes('Offene bzw. erneut zu prüfende Melder') && j.includes('1/3, 2/1') && j.includes('Hubsteiger fehlte'), 'IBN-Dokument nennt offene Melder mit Bemerkung', ib.bloecke); }
+// Teil F (19.12.2026): pauschaler Hinweis statt Aufzählung – das Dokument nennt keine einzelnen Melder mehr
+{ const ib = D.dokumentAusDaten('ibnprotokoll', { typ: 'BMA', bez: 'BMZ' }, {}, { datum: '2026-12-17', ergebnis: 'ok', abschlussBem: 'Hubsteiger fehlte' }, { offeneMelder: ['1/3', '2/1'], melderGesamt: 40 }), j = JSON.stringify(ib.bloecke);
+  t(j.includes('Noch zu prüfende Melder vorhanden: 2 von 40.') && !j.includes('1/3') && j.includes('Hubsteiger fehlte'), 'IBN-Dokument: pauschaler Hinweis auf noch zu prüfende Melder mit Bemerkung, ohne Aufzählung', ib.bloecke);
+  const ohne = JSON.stringify(D.dokumentAusDaten('ibnprotokoll', { typ: 'BMA', bez: 'BMZ' }, {}, { datum: '2026-12-17', ergebnis: 'ok' }, { offeneMelder: ['1/3'] }).bloecke);
+  t(ohne.includes('Noch zu prüfende Melder vorhanden: 1.') && !D.dokumentAusDaten('ibnprotokoll', { typ: 'BMA', bez: 'BMZ' }, {}, { datum: '2026-12-17', ergebnis: 'ok' }, {}).bloecke.some(b => /Noch zu prüfende/.test(b.titel || '')), 'ohne Gesamtzahl nur die Anzahl; nichts offen: kein Block', ohne); }
 // 16.12.2026 (2.6, E1): wie das bisherige Abschlussprotokoll auch die STIPA-Messwerte
 { const ib = D.dokumentAusDaten('ibnprotokoll', { typ: 'BMA', bez: 'BMZ' }, {}, { datum: '2026-12-17', ergebnis: 'ok' }, { messpunkte: [{ art: 'stipa', nr: 1, ort: 'Halle', sti: 0.62 }] }), j = JSON.stringify(ib.bloecke);
   t(j.includes('Messwerte STIPA') && j.includes('0.62'), 'IBN-Dokument mit STIPA-Messwerten', ib.bloecke); }

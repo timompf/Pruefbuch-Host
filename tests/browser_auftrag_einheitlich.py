@@ -66,13 +66,16 @@ try:
         # ---------- „Gesamt“ leitet auf Zeiten um
         pg.evaluate("h => { location.hash = h; }", "#/auftrag/%s/gesamt" % au); warte(pg, "location.hash === '#/auftrag/%s/zeiten'" % au); L.gut("#/auftrag/<id>/gesamt → Zeiten")
         # ---------- 1b.4: Folgephase aus der IBN, Links in die Auftragsansicht, keine Errichtung
-        pg.goto(U.host + "/#/auftrag/%s/phase-%s/ueberblick" % (au, pid)); pg.wait_for_selector('#ph-folge'); ruhe(pg); pg.click('#ph-folge summary')
+        # Teil F (19.12.2026, gewollte Änderung): wo die Ablaufleiste steht, wird ein weiterer Schritt über ihr „＋“ angelegt (ein Weg statt zwei);
+        # „＋ Schritt“ im Schrittkopf gibt es nur noch ohne Ablaufleiste. Der Schritt entsteht im Stand „geplant“, die Seite bleibt.
+        pg.goto(U.host + "/#/auftrag/%s/phase-%s/ueberblick" % (au, pid)); pg.wait_for_selector('#au-ablauf #al-neu'); ruhe(pg)
+        L.pruefe(pg.locator("#ph-folge").count() == 0, "Schrittkopf ohne zweites „＋ Schritt“, wenn die Ablaufleiste es anbietet")
         n_au = len(liste(pg, "auftrag"))
-        pg.click('#ph-folge [data-a="phFolge"][data-art="unterweisung"]'); pg.wait_for_selector("dialog[open]")
-        L.pruefe(pg.locator('dialog[open] [data-k="art"] option[value="errichtung"]').count() == 0, "neuer Einsatz: Art „Errichtung“ nicht wählbar")
-        ok(pg); warte(pg, "location.hash.startsWith('#/auftrag/%s/phase-') && !location.hash.includes('phase-%s') && !location.hash.includes('phase-%s')" % (au, pid, sid)); ruhe(pg)
+        pg.click('#al-neu'); pg.wait_for_selector("dialog[open] #vg-art")
+        L.pruefe(pg.locator('dialog[open] #vg-art option[value="errichtung"]').count() == 0, "neuer Schritt: „Errichtung“ nicht wählbar")
+        pg.select_option("dialog[open] #vg-art", "unterweisung"); ok(pg); warte(pg, "!document.querySelector('dialog[open]')"); ruhe(pg)
         uw = [x for x in liste(pg, "einsatz") if x.get("art") == "unterweisung"]
-        L.pruefe(len(uw) == 1 and uw[0].get("auftrag") == au and uw[0].get("folgeVon") == pid and len(liste(pg, "auftrag")) == n_au, "Unterweisung aus der IBN: Phase im selben Auftrag, kein neuer Auftrag", uw)
+        L.pruefe(len(uw) == 1 and uw[0].get("auftrag") == au and len(liste(pg, "auftrag")) == n_au, "Unterweisung aus der IBN: Schritt im selben Auftrag, kein neuer Auftrag", uw)
         pg.goto(U.host + "/#/mein"); pg.wait_for_selector("#haupt h1"); ruhe(pg)
         H = pg.locator("#haupt a[href]").evaluate_all("l => l.map(a => a.getAttribute('href'))")
         L.pruefe(any(h.startswith("#/auftrag/%s/phase-%s" % (au, pid)) for h in H) and not any(h.startswith(("#/ibn/", "#/pruefung/", "#/einsatz/")) for h in H), "Mein Bereich verlinkt in die Auftragsansicht", [h for h in H if "phase" in h or h.startswith(("#/ibn", "#/pr", "#/ei"))])

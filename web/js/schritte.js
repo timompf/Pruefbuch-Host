@@ -7,7 +7,7 @@ import * as F from './fach.js';
 import * as K from './kette.js';
 
 /** Schritte, die das Büro anlegen kann (ohne „abschluss“, der steht immer am Ende) */
-const WAHL = ['arbeiten', 'stoerung', 'instandsetzung', 'ibn', 'meldertausch', 'doku', 'abnahme', 'sv', 'uebergabe', 'unterweisung'];
+const WAHL = K.SCHRITTE_NEU;
 const zeile = (s, i) => `<li class="sc-zeile" data-art="${esc(s.art)}" data-sid="${esc(s.id || '')}" data-vorgang="${esc(s.vorgang || '')}" ${s.inhalt ? 'data-inhalt="1"' : ''}>
   <label class="check"><input type="checkbox" data-schritt ${s.an ? 'checked' : ''}> ${esc(K.SCHRITTNAMEN[s.art] || s.art)}</label>
   <span class="sc-knoepfe"><button type="button" class="b mini" data-sc="auf" aria-label="${esc(K.SCHRITTNAMEN[s.art] || s.art)} nach oben" title="nach oben">↑</button><button type="button" class="b mini" data-sc="ab" aria-label="${esc(K.SCHRITTNAMEN[s.art] || s.art)} nach unten" title="nach unten">↓</button></span></li>`;
