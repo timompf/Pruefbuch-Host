@@ -27,7 +27,7 @@ const TITEL = {
   'bedienung-import-tabellen': 'Import: Tabellen und Word-Verzeichnisse'
 };
 const HERSTELLER = ['bedienung-import-esser', 'bedienung-import-hekatron', 'bedienung-import-hertek', 'bedienung-import-notifier-nf', 'bedienung-import-inspire'];
-const UEBERSCHRIFTEN = ['So bekommst du die Datei', 'Was das Servicebuch daraus liest', 'Häufige Fehler'];
+const UEBERSCHRIFTEN = ['Export aus der Herstellersoftware', 'Was das Servicebuch daraus liest', 'Häufige Fehler'];
 const hat = (a, u) => new RegExp(`^#{1,4}\\s+${u}\\s*$`, 'm').test(a.inhalt || '');
 
 for (const [id, titel] of Object.entries(TITEL)) {
@@ -35,7 +35,7 @@ for (const [id, titel] of Object.entries(TITEL)) {
   t(!!a, `Artikel ${id} vorhanden`); if (!a) continue;
   t(JSON.stringify(Object.keys(a).sort()) === JSON.stringify([...FELDER].sort()), `${id}: genau die Felder des Schemas`, Object.keys(a));
   t(a.titel === titel, `${id}: Titel`, a.titel);
-  t(a.kategorie === 'bedienung-importe' && a.status === 'freigegeben' && a.version === 1 && a.autor === 'Servicebuch', `${id}: Kategorie, Status, Version, Autor`);
+  t(a.kategorie === 'bedienung-importe' && a.status === 'freigegeben' && a.version >= 1 && a.autor === 'Servicebuch', `${id}: Kategorie, Status, Version, Autor`);
   t(Array.isArray(a.schlagworte) && a.schlagworte.length >= 3 && a.schlagworte.every(s => typeof s === 'string' && s), `${id}: Schlagworte`);
   t(typeof a.inhalt === 'string' && a.inhalt.length > 400, `${id}: Inhalt`);
   t(Array.isArray(a.quellen) && a.quellen.every(q => typeof q.titel === 'string' && q.titel && typeof q.stelle === 'string' && typeof q.pfad === 'string'), `${id}: Quellen {titel, stelle, pfad}`, a.quellen);
@@ -57,12 +57,21 @@ t(kaputt.length === 0, 'alle [[id]] zeigen auf vorhandene Artikel', kaputt);
 
 t(nach.get('bedienung-import-hertek')?.inhalt.includes('Alte Excel-Datei (.xls): bitte in Excel als .xlsx speichern'), 'Hertek: Meldung zur alten Excel-Datei');
 t(/Securiton/.test(nach.get('bedienung-import-hekatron')?.inhalt) && /Schrack/.test(nach.get('bedienung-import-hekatron')?.inhalt) && /BC216/.test(nach.get('bedienung-import-hekatron')?.inhalt), 'Hekatron: Securiton/Schrack und BC216');
-// Nicht belegte Schritte: Hinweis auf das Handbuch; belegte Schritte aus der Drittanbieter-Anleitung gekennzeichnet
+// Hinweis auf das Handbuch des Herstellers; „unverändert hochladen“
 for (const id of HERSTELLER) { const a = nach.get(id); if (!a) continue;
   t(/Handbuch/.test(a.inhalt), `${id}: Verweis auf das Handbuch des Herstellers`);
   t(/unverändert hochladen/.test(a.inhalt), `${id}: „unverändert hochladen“`); }
-for (const id of ['bedienung-import-esser', 'bedienung-import-hekatron', 'bedienung-import-hertek', 'bedienung-import-notifier-nf'])
-  t(/laut Importanleitung eines Drittanbieters \(7systems\/BMAcloud, Stand 20\d\d\)/.test(nach.get(id)?.inhalt || '') && /mit der eigenen Softwareversion prüfen/.test(nach.get(id)?.inhalt || ''), `${id}: Drittanbieter-Schritte gekennzeichnet`);
+// 20.12.2026 (Timon): keine Quellenangaben von Drittanbietern, sachliche Anrede (kein „du“) in allen Import-Anleitungen
+for (const id of Object.keys(TITEL)) { const a = nach.get(id); if (!a) continue;
+  t(!/7systems|BMAcloud|Drittanbieter|Microsoft Support/i.test(JSON.stringify(a)), `${id}: keine Quellen von Drittanbietern`, a.quellen);
+  t(!/\b(du|dein\w*|dir|dich)\b/.test(a.inhalt), `${id}: ohne „du“`, (a.inhalt.match(/[^\n]*\b(du|dein\w*)\b[^\n]*/) || [])[0]); }
+// 20.12.2026 (Timon): Exportwege je Hersteller
+const hk = inh => nach.get(inh)?.inhalt || '';
+t(/Integral DataCenter[\s\S]{0,120}empfohlen|empfohlen[\s\S]{0,120}Integral DataCenter/i.test(hk('bedienung-import-hekatron')), 'Hekatron: DataCenter empfohlen');
+t(/Anlagendaten erfassen/.test(hk('bedienung-import-hekatron')) && /Peripherie Assistant/.test(hk('bedienung-import-hekatron')) && /Service Assistant/.test(hk('bedienung-import-hekatron')) && /200 Einträge/.test(hk('bedienung-import-hekatron')), 'Hekatron: Anlagendaten erfassen, Peripherie Assistant, Service Assistant, kleiner Speicher');
+t(/ConfigTool[\s\S]*Teilnehmer Info/.test(hk('bedienung-import-hertek')) && /ServiceTool/.test(hk('bedienung-import-hertek')) && /nur einzeln exportiert|einzeln exportieren/.test(hk('bedienung-import-hertek')), 'Hertek: ConfigTool und ServiceTool');
+t(/essernet/.test(hk('bedienung-import-esser')) && /Kundendaten/.test(hk('bedienung-import-esser')) && /Anlagendokumentation/.test(hk('bedienung-import-esser')) && /kopieren/.test(hk('bedienung-import-esser')), 'Esser: Meldegruppen-Tabelle, Kundendaten-PDF, Anlagendokumentation');
+t(/Ereignisspeicher[\s\S]{0,300}Verzeichnis/.test(hk('bedienung-import-inspire')) && /angezeigten Verzeichnis/.test(hk('bedienung-import-inspire')), 'Inspire: Zip und Ereignisspeicher aus dem Verzeichnis');
 
 // P3.2: Tabulator-Fassungen, hilfreiche Meldung, Kundenliste auch .txt, .mdb im Ereignisspeicher-Dialog
 const inh = id => nach.get(id)?.inhalt || '';
@@ -73,10 +82,9 @@ t(inh('bedienung-import-hekatron').includes('„Hekatron-Meldergruppenexport: Sp
 for (const [id, wort] of [['bedienung-import-hekatron', 'Die Datei sieht nach Hekatron aus'], ['bedienung-import-hertek', 'Die Datei sieht nach Hertek aus'], ['bedienung-import-esser', 'Die Datei sieht nach Esser aus']])
   t(new RegExp(`\\*\\*Meldung:\\*\\* „${wort}`).test(inh(id)), `${id}: Meldung „${wort} …“ zitiert`);
 t(/Anleitung: Wiki › Anlagendaten importieren/.test(inh('bedienung-import')), 'Überblick erklärt den Verweis in der Meldung');
-// K3.2: Überblick erklärt das Anleitungsfenster; Tabellen-Artikel hat Quellen
+// K3.2: Überblick erklärt das Anleitungsfenster
 t(/## Die Anleitung im Import-Dialog/.test(inh('bedienung-import')) && /„\? Anleitung“/.test(inh('bedienung-import')) && /Escape|Schließen/.test(inh('bedienung-import')), 'K3.2: Überblick erklärt „? Anleitung“ (Fenster über dem Dialog, Schließen)');
 t(/Hertek[^\n]*Tabulator|Tabulator[^\n]*Hertek/.test(inh('bedienung-import')), 'K3.2: Überblick nennt die Hertek-Liste mit Tabulator');
-t((nach.get('bedienung-import-tabellen')?.quellen || []).length >= 1, 'K3.2: Tabellen-Artikel hat Quellen', nach.get('bedienung-import-tabellen')?.quellen);
 t(/\.mdb/.test(inh('bedienung-import').split('## Ereignisspeicher')[1]?.split('## Kundenliste')[0] || ''), 'Überblick › Ereignisspeicher: .mdb gehört in den Melder-Import');
 
 // Meldungen des Programms stehen wörtlich im Code (Format im Artikel: **Meldung:** „…“ – **Abhilfe:** …)
