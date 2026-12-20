@@ -1,7 +1,7 @@
 // BMA Servicebuch – Seite „Mein Bereich“ (#/mein, Spec C, Liste vom 14.12.2026): Startseite des angemeldeten Technikers.
 // Abschnitte: Meine nächsten Termine · Dringend · Meine Vorgänge (Suche, Filter Stand und Art) · Meine Aufträge · Meine fälligen Wartungen · Meine Kunden.
 // Die Auswahl rechnet meinliste.js (rein); „mein“ = Name gehört zu meinen Namen (Konto, Person, Aliase; personen.js).
-import { A, UI, $, esc, de, heute } from './kern.js';
+import { A, UI, $, esc, de, heute, karteKnopf } from './kern.js';
 import { S, hol, liste } from './speicher.js';
 import * as F from './fach.js';
 import * as PH from './phasen.js';
@@ -70,7 +70,7 @@ function heuteHtml(D) {
     ${KA.length ? KA.map(k => { const href = `#/auftrag/${encodeURIComponent(k.auftrag)}${k.ziel ? '/' + esc(k.ziel) : ''}`;
       return `<article class="heute-karte" data-zeilenklick="heuteAuf" data-auftrag="${esc(k.auftrag)}" data-ziel="${esc(href)}">
         <p class="heute-objekt">${k.zeit ? `<b class="heute-zeit">${esc(k.zeit)}</b> ` : ''}<b>${esc(k.objekt || '–')}</b>${k.neu ? ' <span class="marke blau heute-neu">neu</span>' : ''}</p>
-        ${k.ort ? `<p class="heute-ort">${esc(k.ort)} <a class="b klein" data-karte href="geo:0,0?q=${encodeURIComponent(k.ort)}" title="In der Karten-App öffnen">Karte</a></p>` : ''}
+        ${k.ort ? `<p class="heute-ort">${esc(k.ort)} ${karteKnopf(k.ort)}</p>` : ''}
         <p class="heute-auftrag">${esc([k.nummer, k.titel].filter(Boolean).join(' · '))}</p>
         <p class="heute-kette" aria-label="Stand der Schritte">${k.kette.map(s => `<span data-stand="${esc(s.stand)}" title="${esc(s.name)} – ${esc(K.STAND_NAMEN[s.stand] || '')}">${esc(K.STAND_ZEICHEN[s.stand] || '○')}</span>`).join('')}${k.schritt ? ` <span class="heute-schritt">${esc(k.schritt)}</span>` : ''}</p>
         <a class="b primaer heute-knopf" href="${href}">${k.knopf}</a></article>`; }).join('') : leer('Heute steht kein Termin an und kein Auftrag läuft.')}</section>`;
