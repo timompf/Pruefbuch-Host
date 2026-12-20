@@ -63,8 +63,10 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 - **QR-Codes der Anlagen enthalten nur die Anlagenkennung** (20.12.2026): kein Link, keine Adresse. Das Programm sucht die Anlage intern über die Kennung (Scan im Servicebuch). Ältere Schilder mit Link bleiben lesbar. Umsetzung: `web/js/anlagenkennung.js`.
 
 ### Anleitungen (20.12.2026)
-- Wo eine Aufgabe Erklärung braucht, steht im Programm nur ein kurzer Hinweis und der Link **„? Anleitung“** (`anleitungLink(id)` aus `web/js/wiki.js`, öffnet als Fenster über der Arbeit). Die Anleitung selbst steht im Wiki.
+- Wo eine Aufgabe Erklärung braucht, steht im Programm nur ein kurzer Hinweis und der Link **„Hilfe“** (`anleitungLink(id)` aus `web/js/wiki.js`, öffnet als Fenster über der Arbeit). Die Anleitung selbst steht im Wiki.
 - Im Wiki bekommt jede Anleitung eine **eigene Seite** in einer Unterkategorie von „Bedienung des Servicebuchs“; der Artikel „Anleitungen – Überblick“ (`bedienung-anleitungen`) verweist auf alle. Neue Seiten, Dialoge und Abläufe bekommen ihre Anleitung gleich mit.
+- Der Link zur Anleitung heißt überall **„Hilfe“** (20.12.2026, vorher „? Anleitung“).
+
 ### 20.12.2026
 - **Navigationsleiste links im Auftrag:** Alle Vorgänge liegen in einem (internen) Auftrag. Die Reiter der Auftragsseite stehen deshalb links in einer Leiste: je Schritt (Phase) eine Überschrift mit Standzeichen, darunter seine Abschnitte; kein „Mehr“ – Nebenabschnitte stehen grau unter einem Trennstrich. Überschriften lassen sich einklappen; aufgeklappt ist die geöffnete, den Klappzustand merkt sich das Gerät je Auftrag. Am Handy ist die Leiste eine Schublade hinter „☰“, darüber steht „Schritt › Abschnitt“. Umsetzung: `web/js/auftragsnav.js`, `web/js/ablaufleiste.js`; Entwurf `docs/superpowers/specs/2026-12-20-vorgangsnavigation-design.md`.
 
