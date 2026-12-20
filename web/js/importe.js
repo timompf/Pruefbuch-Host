@@ -8,6 +8,7 @@ import * as ENT from './entwurf.js';
 import * as SG from './steuergruppen.js';
 import * as DC from './datacenter.js';
 import * as IX from './integralxml.js';
+import * as EB from './esserbericht.js';
 import * as IZ from './importzusammen.js';
 import { anleitungFuer, anleitungLink } from './wiki.js';
 import { verweiseAnpassen, teilnehmerMitFeldern } from './blockschaltbild.js';
@@ -178,12 +179,16 @@ function hvHertekSemikolon(text){const Z=hvZeilen(text),k=Z.findIndex(z=>/^"?Kno
  P.teilnehmer.sort((a,b)=>+a.zentrale-+b.zentrale||+a.ring-+b.ring||a.pos-b.pos);
  if(P.teilnehmer.length)P.hin.push("Hertek: Die Reihenfolge im Ring ist nicht bekannt – die Adressreihenfolge gilt als Topologie.");
  return P.rows.length>1||P.teilnehmer.length?P:null;}
+/* --- Esser: Anlagenreport (PDF, tools 8000) – Import & Zentrale 20.12.2026: Zentralen, Baugruppen, Busteilnehmer, Steuergruppen (esserbericht.js); Meldertypen wie Esser-CSV --- */
+function hvEsserBericht(lines){const P=EB.esserBerichtLesen(lines);if(!P)return null;const R=[P.rows[0]];
+ for(const r of P.rows.slice(1)){const typ=hvTypEsser(r[2],r[3]);if(typ==="-"){hvSkip(P,`kein Melder (${r[2]})`,+r[0]);continue;}R.push([r[0],r[1],typ||r[2],r[3],r[4],r[5]]);}
+ P.rows=R;return P;}
 /* --- Esser: Melderservice (CSV: Ltg.;KA;Seriennummer;Typ;Gr/Mel;…), seit 1.7.0 – je Teilnehmer Leitung und Kanaladresse (Topologie) --- */
 function hvEsserMelderservice(text){const Z=hvZeilen(text),k=Z.findIndex(z=>/^"?Ltg\.?:?"?;"?KA"?;/i.test(z.replace(/^\uFEFF/,"")));if(k<0)return null;
  const K=hvSplit(Z[k].replace(/^\uFEFF/,""),";").map(x=>xk(x)),ix=n=>K.findIndex(c=>c.startsWith(n)),iL=0,iKA=1,iT=ix("typ"),iG=K.findIndex(c=>c.replace("/","")==="grmel"),iD=ix("proddatum");
  const P={fmt:"Esser – Melderservice (CSV)",rows:[HVK_E],einz:true,skip:[],mg:{},hin:[],teilnehmer:[]};
  for(const z of Z.slice(k+1)){if(!z.trim())continue;const c=hvSplit(z,";").map(x=>String(x).trim()),ka=+c[iKA];if(!c[iL]||!(ka>=1))continue;
-  const tt=c[iT]||"",g=String(c[iG]||"").match(/^(\d{1,4})\s*\/\s*(\d{1,3})$/),rolle=/^alarm|signal|sirene|blitz/i.test(tt)?"signalgeber":/rel|gruppe|\dgr|fct|koppler|modul/i.test(tt)||!g?"modul":"melder";
+  const tt=c[iT]||"",g=String(c[iG]||"").match(/^(\d{1,4})\s*\/\s*(\d{1,3})$/),rolle=/^alarm|signal|sirene|blitz/i.test(tt)?"signalgeber":/rel|gruppe|\dgr|fct|koppler|modul|^tal$/i.test(tt)||!g?"modul":"melder";
   const info=hvInfo(hvSplit(Z[k].replace(/^\uFEFF/,""),";"),c,[iL,iKA,iT,iG]);P.teilnehmer.push({zentrale:String(c[iL]).slice(0,1),ring:String(c[iL]),pos:ka,kurz:ka,adresse:String(ka),rolle,typ:tt,...(g?{mg:+g[1],nr:+g[2]}:{}),ort:"",topologieSicher:true,...(info?{info}:{})});
   if(rolle!=="melder"){hvSkip(P,`kein Melder (${tt||"?"})`,g?+g[1]:null);continue;}
   const typ=hvTypEsser(tt,"")||tt,pd=String(c[iD]||"").match(/^(\d\d)\.(\d\d)\.(\d{4})$/);P.rows.push([g[1],g[2],typ,"",String(c[iL]),pd?`${pd[2]}.${pd[3].slice(2)}`:""]);}
@@ -569,7 +574,7 @@ async function pAusDatei(f, d) {
     else if (u[0] === 0x50 && u[1] === 0x4B && /\.zip$/i.test(f.name)) P = await serverLesen('melderquelle', f);   // Notifier-Inspire-Export (Zip mit configuration.xml, Liste 14.12.2026)
     else if (u[0] === 0x50 && u[1] === 0x4B) { const B = await xXlsx(buf); for (const b of B) { const dc = DC.datacenterLesen(b.rows); if (dc?.fehler) throw new Error(dc.fehler); P = dc || hvHertekXlsx(b.rows) || tabelleAllgemein(b.rows); if (P) break; }
       if (!P) throw new Error(importHinweis(B.map(b => b.rows.slice(0, 60).map(r => r.join('\t')).join('\n')).join('\n'), f.name)); }
-    else if (u[0] === 0x25 && u[1] === 0x50 && u[2] === 0x44 && u[3] === 0x46) P = hvEsserPdf(await pdfZeilen(buf));
+    else if (u[0] === 0x25 && u[1] === 0x50 && u[2] === 0x44 && u[3] === 0x46) { const L = await pdfZeilen(buf); P = hvEsserBericht(L) || hvEsserPdf(L); }
     else if (u[0] === 0 && u[1] === 1 && u[2] === 0 && u[3] === 0) P = await serverLesen('melderquelle', f);
     else if (u[0] === 0xD0 && u[1] === 0xCF) throw new Error('Alte Excel-Datei (.xls): bitte in Excel als .xlsx speichern.');
     else {
