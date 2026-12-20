@@ -5,6 +5,9 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Meldertausch: „alle“ je Meldegruppe (20.12.2026)
+- Im Meldertausch (Anlage › Meldegruppen und Melder) hat jede Meldegruppe den Schalter **„alle“**: ein Klick kennzeichnet alle Melder der Gruppe als getauscht, der Schalter ist dann in der Akzentfarbe hinterlegt; ein weiterer Klick nimmt den Tausch der Gruppe zurück. Er ersetzt dort den Knopf „holen“ (in Umbau), der im Meldertausch nicht gebraucht wird; im Menü „⋯“ der Gruppe bleibt „holen“ erreichbar. In der Inbetriebnahme bleibt alles wie bisher (`web/js/ibnanlage.js`, `web/js/entwurf.js` `gruppeGetauscht`).
+
 ## Version 1.20.0 – Leiste links im Auftrag, Einstellungen neu geordnet, Anleitungen im Wiki (20.12.2026)
 
 ### Import-Anleitungen der Hersteller überarbeitet (20.12.2026)
