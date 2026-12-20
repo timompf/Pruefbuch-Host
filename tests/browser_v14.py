@@ -263,7 +263,7 @@ with sync_playwright() as p:
     try:
         from PIL import Image
         b0 = p.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--no-sandbox"]); g = b0.new_page(viewport={"width": 640, "height": 480})
-        g.goto(URL); svg = g.evaluate("async k => { const Q = await import('./js/qr.js'); return Q.qrSvg('BMASB:' + k, '', 60); }", KENN1)
+        g.goto(URL); svg = g.evaluate("async k => { const Q = await import('./js/qr.js'); return Q.qrSvg(Q.qrInhalt(k), '', 60); }", KENN1)
         g = b0.new_page(viewport={"width": 640, "height": 480})      # leere Seite: die Anwendung würde den Inhalt beim Start überschreiben
         g.set_content(f'<body style="margin:0;background:#fff;display:flex;align-items:center;justify-content:center;height:100vh"><div style="width:300px">{svg.replace("width=", "data-w=").replace("height=", "data-h=")}</div></body>'); g.wait_for_selector("svg path"); g.wait_for_timeout(400); g.screenshot(path=os.path.join(TMP, "qr.png")); b0.close()
         bild = Image.open(os.path.join(TMP, "qr.png")).convert("RGB"); jp = os.path.join(TMP, "f.jpg"); bild.save(jp, quality=92)
