@@ -59,10 +59,5 @@ export async function codeScan({ titel = 'Code scannen', hinweis = '', formate =
   lauf = false; try { strom?.getTracks().forEach(t => t.stop()); } catch (e) { /* schon beendet */ }
   return erg || null;
 }
-/** Kennung einer Anlage aus einem gescannten Text: reine Kennung, „BMASB:…“, Adresse „…#/qr/KENNUNG“ oder „serviceassistant://a/KENNUNG“.
- *  Der Vorsatz wird abgetrennt, bevor die Kennung gesucht wird („SERVICEASSISTANT“ hat selbst 16 passende Zeichen). */
-export function kennungAus(text) {
-  const t = String(text || '').trim().replace(/^[a-z][a-z0-9+.-]*:\/\/.*[/#]/i, '').replace(/^BMASB:/i, '').toUpperCase();
-  return /^[A-Z2-7]{16}$/.test(t) ? t : (t.match(/(?:^|[^A-Z2-7])([A-Z2-7]{16})(?:$|[^A-Z2-7])/)?.[1] || '');
-}
+export { kennungAus } from './anlagenkennung.js';
 export { toast };
