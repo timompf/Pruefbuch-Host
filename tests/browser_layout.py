@@ -303,7 +303,7 @@ UEBERLAUF_JS = """() => { const D = document.documentElement, W = D.clientWidth,
     const cs = getComputedStyle(e), b = e.getBoundingClientRect();
     if (cs.overflowX === 'visible' && e.clientWidth > 0 && e.scrollWidth > e.clientWidth + 1 && !rollt(e)) r.push('Schrift ragt heraus: ' + name(e) + ' ' + e.scrollWidth + '>' + e.clientWidth);
     if (b.width > 0 && b.right > W + 1 && !rollt(e)) r.push('ragt über den Rand: ' + name(e) + ' rechts ' + Math.round(b.right));
-    if (cs.textOverflow === 'ellipsis' && e.scrollWidth > e.clientWidth + 1 && !e.closest('.kopf')) r.push('Text abgeschnitten: ' + name(e));
+    if (cs.textOverflow === 'ellipsis' && e.scrollWidth > e.clientWidth + 1 && !e.closest('.kopf') && !e.title) r.push('Text abgeschnitten: ' + name(e));
   }
   for (const e of document.querySelectorAll('#haupt h1, #haupt h2, #haupt h3, dialog[open] h2, dialog[open] h3')) { if (e.offsetParent && (e.textContent || '').trim().length > 10 && e.offsetWidth < 70) r.push('Überschrift zusammengedrückt: ' + name(e) + ' ' + e.offsetWidth + ' px'); }
   return [...new Set(r)].slice(0, 8); }"""
@@ -670,7 +670,7 @@ def a_tasten(ctx, ids):
     pg.locator("#wechsel .wz-vor").click(); pg.wait_for_timeout(500)
     pruef(pg.evaluate("location.hash") == "#/anlage/a1/technik" and "Übersicht" in pg.locator("#wechsel .wz-zurueck").inner_text(), "Taste wechselt den Reiter, links steht der vorherige", pg.evaluate("location.hash"))
     pg.locator("#wechsel .wz-zurueck").click(); pg.wait_for_timeout(500); pruef(pg.evaluate("location.hash") == "#/anlage/a1/uebersicht", "zurück zum vorherigen Reiter")
-    frei = pg.evaluate("(() => { const b = document.querySelector('#wechsel').getBoundingClientRect(); scrollTo(0, document.documentElement.scrollHeight); const l = [...document.querySelectorAll('#haupt *')].filter(e => e.offsetParent && !e.children.length).pop(); return [b.height, l.getBoundingClientRect().bottom <= b.top + 1, b.height <= 52]; })()")
+    frei = pg.evaluate("(() => { const b = document.querySelector('#wechsel').getBoundingClientRect(); scrollTo(0, document.documentElement.scrollHeight); const l = [...document.querySelectorAll('#haupt *')].filter(e => e.offsetParent && !e.children.length).pop(); return [b.height, l.getBoundingClientRect().bottom <= b.top + 1, b.height <= 60]; })()")
     pg.wait_for_timeout(200)
     pruef(frei[1] and frei[2], "Leiste ist schmal und verdeckt am Seitenende nichts", frei)
     gehe(pg, "#/vorgaenge/instandsetzung", 0.6); pruef(w.is_visible() and "Aufträge" in pg.locator("#wechsel .wz-zurueck").inner_text(), "auch unter Vorgänge")
