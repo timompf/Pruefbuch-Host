@@ -1,5 +1,5 @@
 // BMA Servicebuch – Listen und Auswertungen (Druck/CSV), Monatskalender mit eigenen Terminen, Statistik
-// Übernommen aus dem Service Assistant (Auswertungen, Kalender, Statistik) und dem BMA Prüfbuch (Wartungsverzeichnis, Akku-/Meldertausch).
+// Auswertungen, Kalender, Statistik, Wartungsverzeichnis, Akku-/Meldertausch.
 import { A, UI, $, esc, de, heute, dialog, felder, lesen, pflicht, toast, sortDe, bereiche, mehrzahl, herunterladen, pad, frage } from './kern.js';
 import { hol, liste, speichere, loesche, S } from './speicher.js';
 import * as F from './fach.js';

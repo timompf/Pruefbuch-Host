@@ -3,6 +3,8 @@ Menü und Kalender am Handy, Wischen. Aufruf: python tests/mit_server.py tests/b
 (ohne Abschnitt: alle). Server mit leerem Datenordner."""
 import os, sys, time, json, re
 from playwright.sync_api import sync_playwright, expect
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from vorgang_hilfe import beispielbestand
 
 URL = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8092"
 WAHL = sys.argv[2:]
@@ -42,12 +44,7 @@ def einrichten(pg):
     pg.goto(URL)
     pg.fill("#f-name", "Anna Admin"); pg.fill("#f-login", "anna"); pg.fill("#f-passwort", "geheim123"); pg.click("text=Einrichten")
     expect(pg.locator("h1", has_text="Mein Bereich")).to_be_visible()
-    pg.goto(URL + "/#/einstellungen/uebernahme")
-    with pg.expect_file_chooser() as fc:
-        pg.click("text=Sicherung wählen …")
-    fc.value.set_files(os.path.join(BSP, "pruefbuch_sicherung.json"))
-    expect(pg.locator("#ubinfo", has_text="2 Anlagen")).to_be_visible(); pg.click("#ubjetzt")
-    expect(pg.locator("#ubinfo", has_text="Übernommen")).to_be_visible(); pg.wait_for_timeout(1500)
+    beispielbestand(pg, os.path.join(BSP, "beispielbestand.json")); pg.reload(); pg.wait_for_selector("#haupt")
     ids = pg.evaluate("""async ([lang, wort]) => {
       const m = await import('/js/speicher.js'), h = new Date().toISOString().slice(0, 10);
       const kid = m.speichere('kunde', null, { name: lang, nr: '99001' });
@@ -141,12 +138,23 @@ def a_meinegeraete(ctx, ids):
         return [x.strip() for x in pg.locator("#einh h2, #einh h3").all_inner_texts()]
     gehe(pg, "#/einstellungen", 0.6)
     t = [x.strip() for x in pg.locator(".seitenmenue a").all_inner_texts()]
-    # Neuordnung 20.12.2026: Reiter in Gruppen (Persönlich, Dieses Gerät, Team, Firma, Prüfung & Wartung, Listen & Kataloge, Daten & Server, Programm)
-    pruef(t == ["Mein Konto", "Meine Geräte", "E-Mail-Versand", "Abgleich", "Darstellung", "Benutzer & Rechte", "Techniker", "Geräte & Kopplung", "Firma & Dokumente",
-                "Anlagentypen", "Fristen & Prüfergebnisse", "Checklisten & TAB", "Hersteller & Typen", "Auswahllisten", "Plansymbole",
-                "Datenübernahme", "Import-Begriffe", "Gleichzeitige Änderungen", "Server & Sicherung", "Über das Programm"], "Reiter der Einstellungen in Gruppen", t)
+    # Neuordnung 20.12.2026, abends zusammengelegt (gewollt): 14 Reiter, verwandte Seiten als Abschnitte (Unterreiter)
+    pruef(t == ["Mein Konto", "Meine Geräte", "Abgleich & Darstellung", "Benutzer & Techniker", "Geräte & Kopplung", "Firma & Dokumente",
+                "Anlagentypen", "Fristen & Prüfergebnisse", "Checklisten & TAB", "Listen & Symbole", "Import-Begriffe",
+                "Server & Sicherung", "Gleichzeitige Änderungen", "Über das Programm"], "Reiter der Einstellungen in Gruppen", t)
     g = [x.strip() for x in pg.locator(".seitenmenue .menuegruppe").all_inner_texts()]
-    pruef([x.lower() for x in g] == ["persönlich", "dieses gerät", "team", "firma", "prüfung & wartung", "listen & kataloge", "daten & server", "programm"], "Gruppenüberschriften im Seitenmenü", g)
+    pruef([x.lower() for x in g] == ["persönlich", "dieses gerät", "team", "firma", "prüfung & wartung", "listen & importe", "server", "programm"], "Gruppenüberschriften im Seitenmenü", g)
+    ab = lambda: [x.strip() for x in pg.locator("#ein-abschnitte a").all_inner_texts()]
+    for tab, soll in (("", ["Anmeldung", "E-Mail-Versand"]), ("abgleich", ["Abgleich", "Darstellung"]), ("benutzer", ["Benutzer & Rechte", "Techniker"]),
+                      ("listen", ["Auswahllisten", "Hersteller & Typen", "Plansymbole"])):
+        gehe(pg, "#/einstellungen/" + tab, 0.8); pruef(ab() == soll, "Abschnitte von %s" % (tab or "Mein Konto"), ab())
+    for alt, reiter, abschnitt in (("mail", "Mein Konto", "E-Mail-Versand"), ("techniker", "Benutzer & Techniker", "Techniker"), ("symbole", "Listen & Symbole", "Plansymbole"),
+                                   ("hersteller", "Listen & Symbole", "Hersteller & Typen"), ("darstellung", "Abgleich & Darstellung", "Darstellung")):
+        gehe(pg, "#/einstellungen/" + alt, 0.8)
+        pruef(pg.locator(".seitenmenue a.aktiv").inner_text().strip() == reiter and pg.locator("#ein-abschnitte a.aktiv").inner_text().strip() == abschnitt, "alte Adresse …/%s → %s › %s" % (alt, reiter, abschnitt))
+    gehe(pg, "#/einstellungen/uebernahme", 0.8); pruef(pg.locator(".seitenmenue a.aktiv").inner_text().strip() == "Import-Begriffe", "alte Adresse …/uebernahme → Import-Begriffe (Datenübernahme entfernt)")
+    gehe(pg, "#/einstellungen/listen", 0.8); pg.locator("#ein-abschnitte a", has_text="Plansymbole").click(); pg.wait_for_timeout(600)
+    pruef("/einstellungen/listen/symbole" in pg.url and pg.locator("#le-s").count() == 1, "Klick auf einen Abschnitt öffnet ihn", pg.url)
     k = kopf(""); pruef(k == ["Mein Konto", "Passwort ändern", "Automatisch abmelden"], "Mein Konto: Konto, Passwort, Abmelden – ohne Geräte", k)
     k = kopf("geraet"); pruef(pg.locator(".seitenmenue a.aktiv").inner_text().strip() == "Meine Geräte" and k[0] == "Meine Geräte" and all(x in k for x in ("Smartphone koppeln", "Meine gekoppelten Geräte", "Meine angemeldeten Geräte", "Dieses Gerät weitergeben")), "Meine Geräte: koppeln, gekoppelte und angemeldete Geräte, weitergeben", k)
     k = kopf("darstellung"); pruef(k == ["Darstellung"] and pg.locator('#einh [data-c="gtDesign"]').count() == 3 and pg.locator("#einh select, #einh input, #einh button").count() == 3, "Darstellung: nur Farbmodus, Design, Form", k)
@@ -163,11 +171,28 @@ def a_meinegeraete(ctx, ids):
     k = kopf("dokumente"); pruef(pg.locator(".seitenmenue a.aktiv").inner_text().strip() == "Firma & Dokumente" and all(x in k for x in ("Firma", "Firmenlogo", "Word-Vorlagen")), "alte Adresse …/dokumente zeigt Firma & Dokumente", k)
     k = kopf("hersteller"); pruef(pg.locator("#le-h, #le-a, #le-gt").count() == 3 and pg.locator("#le-l, #le-s").count() == 0, "Hersteller & Typen: Anlagen, Akkus, Gerätetypen", k)
     k = kopf("listen"); pruef(pg.locator("#le-ll optgroup").count() >= 5 and pg.locator("#le-h, #le-s").count() == 0, "Auswahllisten nach Thema gruppiert", k)
-    k = kopf("importvorlagen"); pruef(k == ["Import-Begriffe"] and pg.locator("#iv-wort").count() == 0, "Import-Begriffe ohne Word-Vorlagen", k)
+    # Import-Begriffe (20.12.2026, gewollt): je Bedeutung eine Zeile mit „erkennt schon“ und eigenem Feld statt Textfeldern „Schlüssel = Begriffe“
+    k = kopf("importvorlagen"); pruef(k == ["Import-Begriffe", "Spalten der Kundenliste", "Anlagentypen", "Verträge", "Meldertypen"] and pg.locator("#iv-wort, #iv-kopf").count() == 0, "Import-Begriffe in vier Bereichen, ohne Word-Vorlagen", k)
+    z = pg.locator('tr[data-ibz="kopf"]', has=pg.locator('input[data-k="nr"]'))
+    pruef("kundennr" in z.inner_text() and pg.locator("#ib-kopf tr.ib-gruppe").count() == 4, "Spalten der Kundenliste in Gruppen, mitgelieferte Begriffe sichtbar", z.inner_text())
+    z.locator("input").first.fill("Debitor-Konto"); z.locator('[data-a="ibNeu"]').click(); z.locator("input").nth(1).fill("Kd-Konto")   # je Begriff ein Feld (Vorgabe: keine Komma-Listen)
+    pg.locator('tr[data-ibz="melder"]', has=pg.locator('input[data-k="ORM"]')).locator("input").first.fill("Rauchsensor")
+    pg.locator('[data-a="ivSpeichern"]').click(); pg.wait_for_timeout(400)
+    iv = pg.evaluate("async () => (await import('/js/speicher.js')).hol('importvorlagen')")
+    pruef(iv.get("kopf", {}).get("nr") == ["Debitor-Konto", "Kd-Konto"] and iv.get("melder", {}).get("ORM") == ["Rauchsensor"], "eigene Begriffe je Bedeutung gespeichert", iv)
+    gehe(pg, "#/einstellungen/importvorlagen", 1.0); z = pg.locator('tr[data-ibz="kopf"]', has=pg.locator('input[data-k="nr"]'))
+    pruef([z.locator("input").nth(i).input_value() for i in range(3)] == ["Debitor-Konto", "Kd-Konto", ""], "gespeicherte Begriffe je in einem Feld, dazu ein leeres")
+    pg.locator("#ib-suche input").fill("rauchsensor"); pg.wait_for_timeout(200)
+    sicht = pg.locator("tr[data-ibz]:visible").count()
+    pruef(sicht == 1 and pg.locator('tr[data-ibz="melder"]:visible input[data-k="ORM"]').count() >= 1 and pg.locator("#ib-kopf tr.ib-gruppe:visible").count() == 0, "Suche findet eigenen Begriff, blendet Rest aus", sicht)
+    pg.locator("#ib-suche input").fill("")
     # Anleitungen stehen im Wiki (Bedienung des Servicebuchs); die Einstellungen verlinken sie mit dem Link „Hilfe“ (20.12.2026)
     for tab, art in (("geraet", "bedienung-koppeln"), ("geraete", "bedienung-koppeln"), ("abgleich", "bedienung-abgleich"), ("benutzer", "bedienung-benutzer"), ("techniker", "bedienung-benutzer"),
-                     ("checklisten", "bedienung-checklisten"), ("uebernahme", "bedienung-datenuebernahme"), ("importvorlagen", "bedienung-datenuebernahme"), ("konflikte", "bedienung-abgleich")):
-        gehe(pg, "#/einstellungen/" + tab, 1.0); pruef(pg.locator('#einh a[data-anleitung="%s"]' % art).count() >= 1, "Einstellungen › %s verlinkt die Anleitung %s" % (tab, art))
+                     ("checklisten", "bedienung-checklisten"), ("importvorlagen", "bedienung-importbegriffe"), ("anlagentypen", "bedienung-pruefvorgaben"), ("pruefung", "bedienung-pruefvorgaben"), ("firma", "bedienung-firma"), ("listen/symbole", "bedienung-listen"), ("konflikte", "bedienung-abgleich")):
+        gehe(pg, "#/einstellungen/" + tab, 0.3)
+        try: pg.wait_for_selector('#einh a[data-anleitung="%s"]' % art, timeout=5000)   # Seiten wie „Meine Geräte“ zeichnen erst nach dem Laden (async)
+        except Exception: pass
+        pruef(pg.locator('#einh a[data-anleitung="%s"]' % art).count() >= 1, "Einstellungen › %s verlinkt die Anleitung %s" % (tab, art))
     gehe(pg, "#/einstellungen/checklisten", 1.0); pg.locator('#einh a[data-anleitung="bedienung-checklisten"]').first.click()
     pruef(pg.locator("dialog#anleitung-popup[open]").count() == 1 and "P-TAB" in pg.inner_text("dialog#anleitung-popup"), "„Hilfe“ öffnet den Wiki-Artikel als Fenster"); pg.keyboard.press("Escape")
     pruef(pg.evaluate("(() => { const m = document.querySelector('.seitenmenue'); return getComputedStyle(m).overflowY === 'auto' && m.offsetHeight <= innerHeight - 64 && m.scrollHeight >= m.clientHeight; })()"), "lange Seitenleiste passt ins Fenster (eigene Bildlaufleiste)")
@@ -176,7 +201,7 @@ def a_meinegeraete(ctx, ids):
     pg.close()
 
 
-EINST = ["", "abgleich", "mail", "benutzer", "listen", "anlagentypen", "vorgaben", "importvorlagen", "server", "uebernahme", "info"]
+EINST = ["", "abgleich", "mail", "benutzer", "listen", "anlagentypen", "vorgaben", "importvorlagen", "server", "info"]
 REITER = ["uebersicht", "technik", "matrix", "pruefungen", "maengel", "termine", "vorgaenge", "dokumente", "ereignisse"]
 
 

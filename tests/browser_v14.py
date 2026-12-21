@@ -1,4 +1,4 @@
-"""Browsertest 8 (Version 1.4, Nachbau Service Assistant v87–v89): interne Aufträge, Folgeschritte im selben Auftrag, Abnahme, Reiter der
+"""Browsertest 8 (Version 1.4): interne Aufträge, Folgeschritte im selben Auftrag, Abnahme, Reiter der
 Auftragsseite, EP-Positionen, Vorgänge im Auftrag, Umwandeln, Revision von Einsatz und Prüfung, Pläne als PDF, Mail mit Versandnachweis,
 Datenumfang des Geräts, Kennung nachladen, Bereinigen, Rechte je Hersteller, Zugangs-QR, Live-Scan mit künstlicher Kamera, Handy-Raster.
 Aufruf: python tests/browser_v14.py http://localhost:8099   (Server mit leerem Datenordner)"""
@@ -90,7 +90,7 @@ with sync_playwright() as p:
     pg.goto(URL + "/#/anlage/a1/einsaetze"); pg.locator('#ainhalt [data-a="einsatzNeu"]').click()
     d = pg.locator("dialog[open]"); expect(d.locator("#f-art option")).to_have_count(6)      # fünf Einsatzarten + „bitte wählen“ (16.12.2026: Errichtung entfällt; Teil F, 19.12.2026: SV-Begleitung ist in der Sachverständigenabnahme aufgegangen)
     d.locator("#f-art").select_option("instandsetzung"); d.locator("#f-titel").fill("Neubau Halle 2"); ok(pg)
-    expect(pg.locator(".phasenkopf h2", has_text="Instandsetzung")).to_be_visible()   # 1.9.0: Phasenreiter
+    expect(pg.locator(".phasenkopf")).to_be_visible(); expect(pg.locator("#haupt h1, .phasenkopf h2", has_text="Instandsetzung").first).to_be_visible()   # 1.9.0: Phasenreiter; seit 20.12.2026 steht der Name im internen Auftrag mit einem Vorgang nur im Seitentitel
     e1 = vid(pg)
     au = js(pg, "async id => { const S = await import('./js/speicher.js'); const e = S.hol(id); return S.hol(e.auftrag); }", e1)
     jj, kw = time.strftime("%G")[2:], time.strftime("%V")
@@ -99,7 +99,7 @@ with sync_playwright() as p:
     # Folgeschritt im selben Auftrag (nicht als neuer Auftrag)
     pg.locator("#ph-folge summary").click(); pg.locator('#ph-folge [data-a="phFolge"][data-art="unterweisung"]').click()   # 16.12.2026 (1.0b): „＋ Phase“ im Phasenkopf
     d = pg.locator("dialog[open]"); expect(d.locator("h2")).to_have_text("Folgeschritt anlegen"); expect(d.locator("#es-aufest")).to_contain_text(au["nummer"]); ok(pg)
-    expect(pg.locator(".phasenkopf h2", has_text="Unterweisung")).to_be_visible(); e2 = vid(pg)
+    expect(pg.locator(".phasenkopf")).to_be_visible(); expect(pg.locator("#haupt h1, .phasenkopf h2", has_text="Unterweisung").first).to_be_visible(); e2 = vid(pg)
     r = js(pg, "async ([a, b]) => { const S = await import('./js/speicher.js'); return [S.hol(a).auftrag === S.hol(b).auftrag, S.hol(b).folgeVon === a, S.liste('auftrag').length]; }", [e1, e2])
     assert r == [True, True, 1], f"Folgeschritt hängt nicht am selben Auftrag: {r}"
     expect(pg.locator("h2", has_text="Teilnehmer")).to_be_visible()   # 1.9.0: Unterweisung mit Teilnehmern
@@ -124,7 +124,7 @@ with sync_playwright() as p:
     expect(d.locator("#auvg")).to_contain_text("Noch keine Vorgänge"); expect(d.locator('#au-pos tr').nth(1).locator('[data-f="ep"]')).to_have_value("ep")
     d.locator('[data-auvgneu="abnahme"]').click()
     d = pg.locator("dialog[open]"); expect(d.locator("#es-aufest")).to_contain_text("2026-0815"); expect(d.locator("#f-art")).to_have_value("abnahme"); ok(pg)
-    expect(pg.locator(".phasenkopf h2", has_text="Abnahme")).to_be_visible(); e3 = vid(pg)
+    expect(pg.locator(".phasenkopf")).to_be_visible(); expect(pg.locator("#haupt h1, .phasenkopf h2", has_text="Abnahme").first).to_be_visible(); e3 = vid(pg)
     assert js(pg, "async id => { const S = await import('./js/speicher.js'); return S.hol(S.hol(id).auftrag).nummer; }", e3) == "2026-0815"
     # Abnahme verlangt Sachverständigen und Datum
     pg.locator('[data-a="esSign"][data-r="techniker"]').click(); sign(pg)
@@ -242,7 +242,7 @@ with sync_playwright() as p:
     # ------------------------------------------------ Datenumfang, Kennung nachladen, Bereinigen
     pg.goto(URL + "/#/einstellungen/abgleich"); pg.select_option("#gt-umfang", "zugewiesen"); toast(pg, "nur deine Anlagen"); pg.wait_for_timeout(800)
     stand(pg, "async () => { const S = await import('./js/speicher.js'); return [!!S.hol('a1'), !!S.hol('a2')]; }", None, [True, False], "Datenumfang")
-    pg.goto(URL + "/#/"); pg.locator('[data-a="qrScannen"]').click(); d = pg.locator("dialog[open]"); d.locator("#sc-hand").fill("serviceassistant://a/" + KENN2); ok(pg)
+    pg.goto(URL + "/#/"); pg.locator('[data-a="qrScannen"]').click(); d = pg.locator("dialog[open]"); d.locator("#sc-hand").fill("anlagenschildalt://a/" + KENN2); ok(pg)
     expect(pg.locator("h1", has_text="BMA Halle")).to_be_visible(); toast(pg, "nachgeladen")
     pg.goto(URL + "/#/qr/ZZZZZZZZ22222222"); expect(pg.locator("#haupt")).to_contain_text("unbekannt oder für dich nicht freigegeben")
     pg.goto(URL + "/#/einstellungen/abgleich"); expect(pg.locator("#haupt")).to_contain_text("Zusätzlich nachgeladen: 1 Anlage")

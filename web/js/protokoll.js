@@ -122,7 +122,7 @@ export function pruefungTeile(p) {
 }
 function altHtml(p, a) {
   const x = p.alt || {}, tx = x.texte || {}, k = x.kopf || {};
-  let h = kopfBlock(`${p.art} (aus dem BMA Prüfbuch übernommen)`, a, p, [['Quartal / Jahr', p.quartal ? `Q${p.quartal} / ${p.jahr}` : ''], ['Wartungstag(e)', (p.tage || []).map(de).join(', ') || de(p.datum)], ['Techniker', p.techniker]]);
+  let h = kopfBlock(`${p.art} (übernommen)`, a, p, [['Quartal / Jahr', p.quartal ? `Q${p.quartal} / ${p.jahr}` : ''], ['Wartungstag(e)', (p.tage || []).map(de).join(', ') || de(p.datum)], ['Techniker', p.techniker]]);
   const NAMEN = { gruppen: 'Abgeschaltete Gruppen zu Wartungsbeginn', zaehler: 'Alarmzähler', umgebung: 'Veränderte Umgebung', ueberwachung: 'Veränderte Überwachung', nutzung: 'Veränderte Nutzung', notiz: 'Bemerkungen', maengel: 'Neue Mängel', schnittstelle: 'Fremdgeräte-Schnittstelle', standorte: 'Abgesetzte Bedienfelder' };
   const kv = Object.entries({ ...tx, ...(x.zusatz || {}) }).filter(([, v]) => typeof v === 'string' && v.trim());
   if (kv.length) h += `<h2>Angaben</h2><table>${kv.map(([kk, v]) => `<tr><th style="width:35%">${esc(NAMEN[kk] || kk)}</th><td>${esc(v)}</td></tr>`).join('')}</table>`;
@@ -133,7 +133,7 @@ function altHtml(p, a) {
   if (Array.isArray(x.maengel) && x.maengel.length) h += `<h2>Mängel</h2><ul>${x.maengel.map(m => `<li>${esc(typeof m === 'string' ? m : m.text || JSON.stringify(m))}</li>`).join('')}</ul>`;
   if (Array.isArray(x.plaus) && x.plaus.length) h += `<h2>Hinweise der Plausibilitätsprüfung</h2>${x.plaus.map(q => `<p>${esc(q.text)}<br><span class="mut">${esc(plausText(q))}</span></p>`).join('')}`;
   if (x.zustand) h += `<h2>Abschluss</h2><p><b>Anlagenzustand:</b> ${esc(x.zustand)}</p>`;
-  h += '<p class="mut">Übernommen aus dem BMA Prüfbuch. Alle Originalangaben sind im Datensatz unter „alt“ gespeichert.</p>';
+  h += '<p class="mut">Übernommenes Protokoll. Alle Originalangaben sind im Datensatz unter „alt“ gespeichert.</p>';
   return seite(`${p.art} ${de(p.datum)}`, h);
 }
 // ---------------------------------------------------------------- Inbetriebnahme
