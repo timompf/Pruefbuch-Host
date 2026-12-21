@@ -731,7 +731,7 @@ function vorgaengeAnsicht(el, unter, fall = '') {
   if (AU.tab !== 'auftraege') {      // Einsätze aller Anlagen dieser Art; sie bleiben an der Anlage, hier nur die Liste
     const arten = VG_ARTEN[AU.tab];
     el.innerHTML = `${kopf}<div class="werkzeug"><input type="search" id="au-suche" placeholder="Suchen: Art, Titel, Anlage, Techniker, Auftrag …" value="${esc(AU.suche)}" data-i="auSuche" aria-label="Suchen"></div>
-      ${einsaetzeTabelle(e => arten.includes(e.art), AU.suche)}<p class="mut klein vg-hinweis">Anlegen: über die Knöpfe oben (mit Anlagensuche), an der Anlage oder in einem Auftrag als Phase.</p>`;
+      ${einsaetzeTabelle(e => arten.includes(e.art), AU.suche)}<p class="mut klein vg-hinweis">Anlegen: über die Knöpfe oben (mit Anlagensuche), an der Anlage oder in einem Auftrag als Schritt.</p>`;
     return;
   }
   const l = liste('auftrag', x => x.zusammengefuehrt ? false : AU.filter === 'intern' ? !!x.intern : !x.intern && (AU.filter === 'alle' || (AU.filter === 'offen' ? !F.auftragFertig(x) : AU.filter === 'archiv' ? !!x.archiv : F.auftragFertig(x) && !x.archiv))).map(x => ({ x, a: hol(x.anlage) }))
@@ -740,7 +740,7 @@ function vorgaengeAnsicht(el, unter, fall = '') {
     .sort((p, q) => sortDe(q.x.datum, p.x.datum) || sortDe(p.x.nummer, q.x.nummer));
   const TECH = [...new Set([...F.techniker(), ...liste('auftrag', x => !x.zusammengefuehrt).flatMap(x => [].concat(x.techniker || []))].filter(Boolean))].sort(sortDe);
   // Lastenheft 16.12.2026 (1.0b): Phasen des Auftrags aufklappbar, jede öffnet in der Auftragsansicht
-  const phasenZelle = x => { const P = phasenVon(x.id); return !P.length ? '' : `<details class="au-phasen-zeile"><summary>${P.length} ${P.length === 1 ? 'Phase' : 'Phasen'}</summary><ul class="schlicht">${P.map(p => `<li><a href="#/auftrag/${esc(x.id)}/phase-${esc(p.id)}">${esc(PH.reiterName(p))}</a> <small class="mut">${p.datum ? de(p.datum) : ''}</small></li>`).join('')}</ul></details>`; };
+  const phasenZelle = x => { const P = phasenVon(x.id); return !P.length ? '' : `<details class="au-phasen-zeile"><summary>${P.length} ${P.length === 1 ? 'Schritt' : 'Schritte'}</summary><ul class="schlicht">${P.map(p => `<li><a href="#/auftrag/${esc(x.id)}/phase-${esc(p.id)}">${esc(PH.reiterName(p))}</a> <small class="mut">${p.datum ? de(p.datum) : ''}</small></li>`).join('')}</ul></details>`; };
   /** Marken in der Auftragsliste: „dringend“ (Regel wie in „Mein Bereich“, nur offene Aufträge) und die Frist */
   const auftragMarke = x => { const dr = !F.auftragFertig(x) && istDringend(x, heute());
     return `${dr ? ' <span class="marke rot">dringend</span>' : ''}${x.frist ? ` <small class="${x.frist < heute() && !F.auftragFertig(x) ? 'fehler' : 'mut'}">Frist ${de(x.frist)}</small>` : ''}`; };

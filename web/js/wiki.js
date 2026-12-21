@@ -3,6 +3,7 @@
 import { A, UI, $, esc, de, heute, jetztIso, dialog, frage, felder, lesen, pflicht, toast, mehrzahl, klein, sortDe } from './kern.js';
 import { S, hol, liste, speichere } from './speicher.js';
 import * as F from './fach.js';
+import { istSchmal } from './breite.js';
 
 let BASIS = null;
 const WK = { kat: '', suche: '', id: '', archiv: false };
@@ -90,7 +91,7 @@ export async function wikiAnsicht(el, id) {
   el.innerHTML = `<div class="titelzeile"><h1>Wiki</h1><div class="knopfreihe">${darfVorschlagen() ? `<button class="b primaer" data-a="wkNeu">＋ ${darfBearbeiten() ? 'Artikel' : 'Artikel vorschlagen'}</button>` : ''}
     ${darfBearbeiten() ? `<a class="b" href="#/wiki/vorschlaege">Vorschläge${offen.length ? ` <span class="marke rot">${offen.length}</span>` : ''}</a>${F.darfVerw('wiki') ? '<button class="b" data-a="wkKatNeu">＋ Kategorie</button>' : ''}` : `<a class="b" href="#/wiki/vorschlaege">Meine Vorschläge</a>`}</div></div>
     <div class="seitenlayout"><nav class="seitenmenue wikinav"><input type="search" id="wk-suche" placeholder="Suchen …" value="${esc(WK.suche)}" data-i="wkSuche" aria-label="Wiki durchsuchen">
-      <details class="wikibaum" ${!id || innerWidth > 820 ? 'open' : ''}><summary>Kategorien</summary><ul class="schlicht"><li><a href="#/wiki" data-a="wkKat" data-k="" class="${!WK.kat ? 'aktiv' : ''}">Alle Artikel</a></li>${baum(null, 0)}</ul>
+      <details class="wikibaum" ${!id || !istSchmal() ? 'open' : ''}><summary>Kategorien</summary><ul class="schlicht"><li><a href="#/wiki" data-a="wkKat" data-k="" class="${!WK.kat ? 'aktiv' : ''}">Alle Artikel</a></li>${baum(null, 0)}</ul>
       <label class="check"><input type="checkbox" data-c="wkArchiv" ${WK.archiv ? 'checked' : ''}> archivierte zeigen</label></details></nav><section class="inhalt wiki">${main}</section></div>`;
 }
 function artikelHtml(a) {

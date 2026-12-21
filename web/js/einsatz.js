@@ -75,7 +75,7 @@ export function einsaetzeTabelle(filter = null, suche = '') {
 
 /** 1.9.0: Arbeitszeit, Material und „Neue Mängel“ werden in den Abschnitten Zeiten, Material und Mängel erfasst; Altwerte bleiben sichtbar */
 const bisher = e => { const L = [['zeit', 'Arbeitszeit (h)'], ['material', 'Material'], ['neueMaengel', 'Neue Mängel']].filter(([k]) => String(e[k] ?? '').trim());
-  return L.length ? `<div class="karte" id="es-bisher"><h3>Bisherige Angaben</h3><p class="mut klein">Stunden, Material und Mängel werden in den Abschnitten Zeiten, Material und Mängel der Phase erfasst.</p>${L.map(([k, t]) => `<p><b>${t} – bisherige Angabe:</b> ${esc(e[k]).replace(/\n/g, '<br>')}</p>`).join('')}</div>` : ''; };
+  return L.length ? `<div class="karte" id="es-bisher"><h3>Bisherige Angaben</h3><p class="mut klein">Stunden, Material und Mängel werden in den Abschnitten Zeiten, Material und Mängel des Schritts erfasst.</p>${L.map(([k, t]) => `<p><b>${t} – bisherige Angabe:</b> ${esc(e[k]).replace(/\n/g, '<br>')}</p>`).join('')}</div>` : ''; };
 export function einsatzAnsicht(el, id) {
   const e = hol(id); EID = id;
   if (!e) { el.innerHTML = '<h1>Einsatz nicht gefunden</h1>'; return; }
@@ -206,7 +206,7 @@ A.esAbschluss = async () => {
   FEHLT = { id: '' };
   if (revSigFehlt(e)) { toast('Die Revision braucht eine neue Unterschrift des Technikers.', 'fehler'); return; }
   const offenA = liste('aufgabe', x => x.vorgang === e.id && !x.erledigt && !x.weg);   // 1.9.0: Erinnerung an offene Aufgaben der Phase
-  if (!await frage('Einsatz abschließen', (offenA.length ? `Offene Aufgaben dieser Phase: ${offenA.map(x => x.titel).join(', ')}. ` : '') + 'Nach dem Abschließen steht das Protokoll fest; Änderungen sind danach nur als neue Fassung (Revision) möglich.', 'Abschließen')) return;
+  if (!await frage('Einsatz abschließen', (offenA.length ? `Offene Aufgaben dieses Schritts: ${offenA.map(x => x.titel).join(', ')}. ` : '') + 'Nach dem Abschließen steht das Protokoll fest; Änderungen sind danach nur als neue Fassung (Revision) möglich.', 'Abschließen')) return;
   for (const mid of e.behoben || []) if (hol(mid)) speichere('mangel', mid, { status: 'behoben', behoben: { datum: e.datum, von: e.techniker, bem: `${EARTEN[e.art]}: ${e.titel || ''}`, einsatz: e.id } });
   const schon = new Set((e.neueMaengelIds || []).map(i => hol(i)?.text).filter(Boolean));     // Revision: beim ersten Abschluss angelegte Mängel nicht doppelt
   const neu = String(e.neueMaengel || '').split(/\r?\n/).filter(z => z.trim() && !F.NICHTS.test(z.trim()) && !schon.has(z.trim())).map(z => speichere('mangel', null, { anlage: e.anlage, datum: e.datum, von: e.techniker, text: z.trim(), art: 'Defekt', bezug: { typ: 'frei' }, status: 'offen', quelle: e.art === 'sv' || e.art === 'abnahme' ? 'Sachverständigenprüfung' : EARTEN[e.art], fotos: [] }));

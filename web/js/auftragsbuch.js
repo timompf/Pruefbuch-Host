@@ -61,8 +61,8 @@ let PHN = null;   // Lastenheft 16.12.2026 (1.0b): Phasen des Auftrags { id: Nam
 /** Abschnitte Zeiten/Material des Auftrags: filter = Kennung der Phase, 'auftrag' (ohne Phase) oder '' (alle) */
 export function auftragAbschnitt(el, auId, teile, { filter = '', phasen = {} } = {}) { const au = hol(auId); AUID = auId; VORG = filter; PHN = phasen; if (au) for (const i of teile) ABSCHNITTE[i](el, au); }   // PHN bleibt für die Dialoge dieser Seite
 const phaseSp = x => PHN ? `<td>${esc(PHN[x.vorgang] || '')}</td>` : '';
-const phaseKopf = () => PHN ? '<th>Phase</th>' : '';
-const phaseFeld = () => PHN && Object.keys(PHN).length ? [['vorgang', 'Phase (optional)', 'wahl', { werte: Object.entries(PHN) }]] : [];
+const phaseKopf = () => PHN ? '<th>Schritt</th>' : '';
+const phaseFeld = () => PHN && Object.keys(PHN).length ? [['vorgang', 'Schritt (optional)', 'wahl', { werte: Object.entries(PHN) }]] : [];
 const phaseAus = x => VORG === 'auftrag' ? {} : PHN ? (x.vorgang ? { vorgang: x.vorgang } : {}) : phasenFelder();
 const buchungen = id => liste('buchung', x => x.auftrag === id && !x.weg && (!VORG || (VORG === 'auftrag' ? !x.vorgang : x.vorgang === VORG)));
 const phasenFelder = () => VORG && VORG !== 'auftrag' ? { vorgang: VORG } : {};

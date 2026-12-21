@@ -69,7 +69,7 @@ if (typeof document !== 'undefined') {
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   function hilfe() {
     q('#tastenhilfe')?.remove();
-    const d = document.createElement('dialog'); d.id = 'tastenhilfe'; d.className = 'tastenhilfe';
+    const d = document.createElement('dialog'); d.id = 'tastenhilfe'; d.className = 'tastenhilfe'; d.setAttribute('aria-label', 'Tasten in dieser Ansicht');
     d.innerHTML = `<form method="dialog"><h2>Tasten in dieser Ansicht</h2><table class="liste eng breit"><tbody>${tasten(ansicht()).map(t => `<tr><td><kbd>${esc(t.taste)}</kbd></td><td>${esc(t.text)}</td></tr>`).join('')}</tbody></table><p class="mut klein">Die Tasten wirken nicht, solange ein Eingabefeld den Fokus hat (außer Esc und Strg + Enter).</p><p class="knopfreihe"><button class="b primaer">Schließen</button></p></form>`;
     document.body.append(d); d.addEventListener('close', () => d.remove()); d.showModal();
   }

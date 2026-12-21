@@ -48,7 +48,7 @@ try:
         L.pruefe("Mängel Montage" not in pg.inner_text("#pl-ebenen") and pg.locator('#pl-svg [data-marker="%s"]' % mk[0]["id"]).count() == 0, "Plan aus Phase SV: Ebene der Montage nicht dabei")
         pg.goto(U.host + "/#/auftrag/au7/phase-e71/ueberblick"); pg.wait_for_selector("#ph-plaene")
         pg.click("#ph-plaene a"); pg.wait_for_selector("#pl-ebenen")
-        L.pruefe("Mängel Montage" in pg.inner_text("#pl-ebenen") and "dieser Phase" in pg.inner_text(".planleiste"), "Plan aus Phase Montage: mit ihrer Ebene", pg.inner_text(".planleiste"))
+        L.pruefe("Mängel Montage" in pg.inner_text("#pl-ebenen") and "dieses Schritts" in pg.inner_text(".planleiste"), "Plan aus Phase Montage: mit ihrer Ebene", pg.inner_text(".planleiste"))
         # Öffnen des verknüpften Mangels
         g = pg.locator('#pl-svg [data-marker="%s"]' % mk[0]["id"]); g.dispatch_event("pointerdown"); g.dispatch_event("pointerup")   # ohne Planbild ist die Fläche winzig: Antippen per Ereignis
         pg.wait_for_selector('dialog[open] button[value="oeffnen"]')
