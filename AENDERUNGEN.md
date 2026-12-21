@@ -5,6 +5,13 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Layout-Prüfung PC und Handy, Paket B: Handy bequemer (21.12.2026)
+- **Kompakter Kopf am Handy:** Titel einzeilig mit „▶ Starten“ daneben, Pfad ausgeblendet, Karte des Schritts in einer Zeile (Name, Stand, „⋯“), Zähler mit 0 ausgeblendet. Unter „⋯“ liegen „Kunde“, „＋ Schritt“, „Protokoll ansehen“ und Abbrechen bzw. Löschen. Das erste Eingabefeld der Prüfpunkte steht damit über 300 px höher. Am PC bleiben „Kunde“ und „Protokoll ansehen“ sichtbar (`web/js/auftrag.js` `kopfKompakt`, `web/app.css`).
+- **Tippflächen ab 44 px** auf Handy und Touch-Tablet: Knöpfe, Reiter, Felder, „Mehr“/„⋯“, untere Leiste, ☰ (`web/app.css`).
+- **Einsatz:** „Abschließen“ steht hinter den Unterschriften, was noch fehlt direkt darüber; „Einsatz löschen“ liegt unter „⋯“. „Protokoll ansehen“ gibt es jetzt in jedem Abschnitt des Schritts (`web/js/einsatz.js` `einsatzKnoepfe`).
+- Erklärtext über den Prüfpunkten entfällt (steht in der Hilfe „Wartung und Inspektion durchführen“); ausgeblendete Punkte werden am Ende genannt (`web/js/pruefung.js`). Hilfe ergänzt (`web/wiki.json`).
+- Test: `tests/browser_handy_bequem.py`; angepasst: `browser_auftrag_phasen`, `browser_auftragsnav`, `browser_kette`, `browser_phasenkopf`, `layout_rundgang` (Knöpfe unter „⋯“, „Abschließen“ am Ende).
+
 ### Layout-Prüfung PC und Handy, Paket A: Darstellungsfehler (21.12.2026)
 - **Handy im Querformat:** Es gilt jetzt dieselbe einspaltige Darstellung wie im Hochformat (vorher PC-Darstellung mit überlappenden Spalten auf 15 von 115 geprüften Seiten). Grenze an einer Stelle: `web/js/breite.js`; in `web/app.css` gehört zu jeder Handyregel die Bedingung „bis 960 px breit und bis 480 px hoch“.
 - **Große Schrift (130 %):** Kopf, Knöpfe, Checklisten, Prüfpunkte und Wiki brechen um, statt über den Rand zu laufen (`web/app.css`).

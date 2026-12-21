@@ -81,6 +81,9 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 - **Beide Plattformen gleichwertig:** Alles ist am PC und am Handy gut lesbar und bedienbar – geprüft hoch und quer sowie mit 130 % Schrift; keine Seite läuft über den Rand.
 - **Handy quer = Handy:** Querformat nutzt die einspaltige Handydarstellung. Neue Handyregeln in `web/app.css` immer mit `,(max-width:960px) and (max-height:480px)`, in JavaScript `istHandy()`/`istSchmal()` aus `web/js/breite.js`.
 - **„Schritt“, nicht „Phase“:** In der Oberfläche heißen die Teile eines Auftrags einheitlich „Schritt“. Interne Kürzel (z. B. `instandsetzung`) stehen nie in der Oberfläche.
+- **Tippflächen** auf Handy und Touch-Tablet mindestens 44 px hoch (Ausnahme: Felder der Melder-Matrix und des Plans).
+- **Abschließen ans Ende, Löschen ins Menü:** Die abschließende Aktion steht hinter dem letzten Eingabeschritt; Löschen und Abbrechen liegen unter „⋯“, nie direkt neben „Abschließen“.
+- **Kopf am Handy knapp:** Name, Stand, Hauptaktion; alles Weitere unter „⋯“, damit die Eingabe ohne Rollen beginnt. Am PC bleiben häufige Aktionen sichtbar.
 - Jedes Eingabefeld und jeder Dialog hat einen Namen für Vorlesehilfen (`aria-label`/`aria-labelledby`), wenn keine Beschriftung daneben steht.
 
 ## Arbeitsweise
