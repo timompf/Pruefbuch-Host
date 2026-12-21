@@ -3,8 +3,9 @@
 // nächsten Abgleich gesendet; der Server führt je Feld zusammen. Dateien (Fotos, Dokumente) warten in einer Warteschlange.
 import { sha256, toast, uid } from './kern.js';
 import { zusammenText } from './abschluss.js';
+import { wartezeit, dateiErlaubt, gemessen } from './abgleichtakt.js';
 
-const DBNAME = 'bma-servicebuch', TAKT = 20000, VERZUG = 1200;
+const DBNAME = 'bma-servicebuch', TAKT = 20000, VERZUG = 1200;   // VERZUG: auf einem Gerät (App, Laptop) geht jede Änderung gleich an dessen eigenes Servicebuch – die Oberfläche hält sie sonst nur im Arbeitsspeicher; gesammelt wird dort (lib/abgleichtakt.py)
 let idb = null;
 const alle = new Map();                // id -> {id, art, d, v, weg, dirty:{feld:1}, wegDirty, wiederDirty, listenBasis?:{feld:[Ids]}}
 const nachArt = new Map();             // art -> Set(id)
@@ -94,11 +95,11 @@ export async function start() {
   S.zuletzt = (await metaHol('zuletzt')) || '';
   S.umfang = (await metaHol('umfang')) || ''; S.plus = (await metaHol('plus')) || []; S.server = (await metaHol('server')) || {};
   zaehlen();
-  addEventListener('pagehide', () => { abgleich(); });
+  addEventListener('pagehide', eilig);
   addEventListener('online', () => { S.online = true; abgleich(); });
   addEventListener('offline', () => { S.online = false; melden(); });
-  setInterval(() => abgleich(), TAKT);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) abgleich(); });
+  setInterval(() => { if (!timer) abgleich(); }, TAKT);      // während gesammelt wird, wartet der Takt auf das Sammeln (höchstens HOECHST)
+  document.addEventListener('visibilitychange', () => { if (document.hidden) eilig(); else abgleich(); });
 }
 function einsetzen(r) {
   r.dirty = r.dirty || {};
@@ -153,7 +154,18 @@ export function loesche(id) {
   r.weg = true; r.wegDirty = true;
   geschrieben(r, true);
 }
-function bald() { clearTimeout(timer); timer = setTimeout(abgleich, VERZUG); }
+// Kurzes Sammeln (abgleichtakt.js): im Browser über mobile Daten 5 s nach der letzten Eingabe, spätestens 30 s nach der ersten noch nicht
+// gesendeten Änderung. Am PC (Netzwerk, WLAN) bleibt es bei VERZUG – dort kostet ein Senden nichts und Kollegen sehen den Stand sofort.
+let ersteAend = 0;
+function bald() {
+  clearTimeout(timer);
+  const los = () => { timer = null; abgleich(); };
+  if (S.geraet || !gemessen(navigator.connection)) { timer = setTimeout(los, VERZUG); return; }
+  const jetzt = Date.now(); ersteAend = ersteAend || jetzt;
+  timer = setTimeout(los, wartezeit(jetzt, ersteAend));
+}
+/** Seite geht in den Hintergrund (App gewechselt, Bildschirm aus, Tab geschlossen): Gesammeltes sofort senden; auf einem Gerät auch an den Server */
+function eilig() { abgleich().then(() => { if (S.geraet && S.geraetSt?.gekoppelt) return api('geraet/eilig', { methode: 'POST', daten: {} }); }).catch(() => {}); }
 const fehlerMelden = e => toast('Speichern auf dem Gerät fehlgeschlagen: ' + (e?.message || 'unbekannter Fehler'), 'fehler');
 // Gebündeltes Schreiben (große Importe): während stapel(fn) merken speichere/loesche/zuruecksetzen/verwerfeNeu nur, was zu schreiben ist;
 // am Ende eine IndexedDB-Transaktion, ein zaehlen, eine Meldung mit allen Kennungen, ein bald() – auch nach einer Ausnahme in fn (nach dem Rücksetzen)
@@ -326,6 +338,7 @@ export const NACH_ABGLEICH = [];
 export async function abgleich(voll = false) {
   if (S.laeuft || !S.token || !S.benutzer || S.benutzer.wechseln) return;
   S.laeuft = true; melden();
+  clearTimeout(timer); timer = null; ersteAend = 0;          // was jetzt noch dazukommt, sammelt bald() neu
   try {
     await hochladen();
     await senden();
@@ -469,11 +482,17 @@ export async function dateiAblegen({ anlage, name, kat = 'Sonstiges', bezug = ''
   return id;
 }
 export const warteschlange = () => req(tx('warteschlange').getAll());
+/** Fotos und Dateien über mobile Daten (direkt am Server, z. B. im Browser am Handy): Regel dieses Browsers ('' | 'wlan' | 'sofort', abgleichtakt.js).
+ *  Auf einem Gerät (App, Laptop) gilt die Regel des Geräts (Einstellungen › Abgleich); die Oberfläche lädt dort nur in dessen eigenes Servicebuch. */
+export const dateiregel = () => { try { return localStorage.getItem('servicebuch-dateiregel') || ''; } catch { return ''; } };
+export const dateiregelSetzen = r => { try { localStorage.setItem('servicebuch-dateiregel', r || ''); } catch { /* ohne Speicher: Standard */ } if (!S.geraet) hochladen().catch(() => {}); };
 async function hochladen() {
   if (!S.token) return;
   const l = await req(tx('warteschlange').getAll());
-  S.warte = l.length;
+  S.warte = l.length; S.wlanWartet = 0;
+  const mobil = !S.geraet && gemessen(navigator.connection), regel = dateiregel();
   for (const f of l) {
+    if (mobil && !dateiErlaubt(regel, true, Date.now() - (f.zeit || 0))) { S.wlanWartet++; continue; }   // wartet auf WLAN
     const q = new URLSearchParams({ id: f.id, anlage: f.anlage || '', name: f.name, kat: f.kat, bezug: f.bezug || '', ...(f.meta ? { meta: JSON.stringify(f.meta) } : {}) });
     try { await api('dateien?' + q, { methode: 'POST', roh: f.blob, kopf: { 'Content-Type': 'application/octet-stream' } }); }
     catch (e) {   // endgültig abgelehnt (Dateityp, Größe, Berechtigung): aus der Warteschlange nehmen, sonst blockiert sie alle weiteren
