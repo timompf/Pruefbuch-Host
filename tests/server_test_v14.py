@@ -1,4 +1,4 @@
-"""Servertests Version 1.4 (Nachbau Service Assistant v87–v89): Revisionen der Protokolle, interne Auftragsnummern, Tätigkeiten je Einsatzart
+"""Servertests Version 1.4: Revisionen der Protokolle, interne Auftragsnummern, Tätigkeiten je Einsatzart
 und je Hersteller, Auswahl des Geräts beim Abgleich, Kennungssuche, Pläne als PDF, Mail-Versand mit Postausgang und Versandnachweis.
 Aufruf: python tests/server_test_v14.py"""
 import json, os, shutil, socket, socketserver, subprocess, sys, tempfile, threading, time, urllib.request, urllib.error
@@ -199,7 +199,7 @@ try:
     s, x = req("/api/sync?seit=0&umfang=zugewiesen&plus=a1", token=A); ids = {e["id"] for e in x["eintraege"]}
     pruefe({"a1", "a2", "p1"} <= ids, "nachgeladene Anlage kommt dazu")
     s, x = req("/api/qr/ABCDEFGH234567AB", token=A); pruefe(s == 200 and x["anlage"] == "a1", "Kennung führt zur Anlage")
-    s, x = req("/api/qr/serviceassistant://a/ABCDEFGH234567AB", token=A)
+    s, x = req("/api/qr/anlagenschildalt://a/ABCDEFGH234567AB", token=A)
     s, x = req("/api/qr/ZZZZZZZZ22222222", token=A); pruefe(s == 404, "unbekannte Kennung")
     E, _ = konto(A, "eng", "Emil Eng", "Techniker", {"anlagen": ["a2"]})
     s, x = req("/api/qr/ABCDEFGH234567AB", token=E); pruefe(s == 404, "Kennung einer nicht freigegebenen Anlage bleibt unbekannt")

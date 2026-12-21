@@ -41,7 +41,7 @@ try:
         b, pg = browser(U, p, breite=1280)
         technik_frei(pg, "a1")   # Lastenheft 16.12.2026 (1.0): Dialoge der Anlagentechnik ohne Vorgang prüfen (Administrator)
         if teil("matrix"):
-            # A0 – Melder-Matrix im Raster des Service Assistant (Wartung)
+            # A0 – Melder-Matrix im Raster (Wartung)
             pg.goto(U.host + "/#/pruefung/pw/melder"); pg.wait_for_selector("#pr-matrix .mz")
             xs = [x_von(pg, '.melder-matrix .mz[data-k="%s/3"]' % mg) for mg in (1, 2)]
             L.pruefe(abs(xs[0] - xs[1]) <= 1, "Melder Nr. 3 zweier Gruppen stehen in derselben Spalte", xs)
@@ -61,11 +61,11 @@ try:
             pg.set_viewport_size({"width": 1280, "height": 950}); ruhe(pg)
             zelle(pg, "1/2").click(); warte(pg, "document.querySelector('.melder-matrix .mz[data-k=\"1/2\"]').classList.contains('ok')")
             farbe = zelle(pg, "1/2").evaluate("e => getComputedStyle(e).backgroundColor")
-            L.pruefe(farbe == "rgb(191, 227, 198)", "geprüft: mattes Grün wie im Service Assistant", farbe)
+            L.pruefe(farbe == "rgb(191, 227, 198)", "geprüft: mattes Grün", farbe)
             L.pruefe(zelle(pg, "1/2").locator(".mzs svg").count() == 1, "Symbol des Meldertyps bleibt im Feld")
             rund = zelle(pg, "1/1").evaluate("e => [getComputedStyle(e).borderRadius, e.getBoundingClientRect().width]")
             L.pruefe(rund[0] != "0px", "Felder abgerundet", rund)
-            # zusätzliche Markierungen aus dem Service Assistant (Auftraggeber 13.12.2026, 17:29)
+            # zusätzliche Markierungen (Auftraggeber 13.12.2026, 17:29)
             L.pruefe(pg.locator(".melder-matrix .mzst").count() == 0 and "Streifen" not in pg.inner_text("#haupt"), "kein Farbstreifen für die Art des Melders (Auftraggeber 17:39) – die Art zeigt das Symbol")
             L.pruefe("zd" in zelle(pg, "1/2").get_attribute("class").split() and "zb" in zelle(pg, "1/5").get_attribute("class").split() and "zd" not in zelle(pg, "1/1").get_attribute("class").split(), "Ecke für die Lage: Zwischendecke und Zwischenboden")
             lg = pg.inner_text(".mx-zeichen")

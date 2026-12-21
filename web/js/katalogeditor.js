@@ -1,4 +1,4 @@
-// BMA Servicebuch – Anlagentypen und Prüfpunkte bearbeiten (wie der Seiteneditor des BMA Prüfbuchs):
+// BMA Servicebuch – Anlagentypen und Prüfpunkte bearbeiten:
 // eigene Anlagentypen, Merkmale, Seiten mit Feldern, Felder in Kopf/Abschluss, Prüfpunkt-Blöcke und Prüfpunkte. Gespeichert als Einstellung „katalog“.
 import { A, UI, $, $$, esc, dialog, frage, felder, lesen, pflicht, toast, mehrzahl } from './kern.js';
 import { hol, liste, speichere } from './speicher.js';

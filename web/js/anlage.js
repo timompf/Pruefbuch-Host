@@ -418,7 +418,7 @@ A.melderEinzeln = async el => {
 };
 A.melderImport = () => melderImportDialog(AID);
 
-// --- Übertragungsgerät der Einbruchmeldeanlage (wie im Prüfbuch: Geräte und Wachdienst)
+// --- Übertragungsgerät der Einbruchmeldeanlage (Geräte und Wachdienst)
 function ueGeraete(z, a, t) {
   const L = a.uegeraete || [], ed = technikEd(a), fl = t.felder.filter(f => f.bereich === 'ue');
   z.innerHTML = `<div class="titelzeile"><h2>Übertragungsgerät</h2>${ed ? '<button class="b primaer" data-a="ueNeu">＋ Übertragungsgerät</button>' : ''}</div>
@@ -610,7 +610,7 @@ A.geraetNeu = el => geraetDialog(el.dataset.s, -1);
 A.geraetBearb = el => geraetDialog(el.dataset.s, +el.dataset.i);
 
 
-// --- Bereiche (Ortsstruktur wie im Service Assistant v84): in der Wartung je Bereich „Bauliche Änderungen“
+// --- Bereiche (Ortsstruktur): in der Wartung je Bereich „Bauliche Änderungen“
 /** Geräte der Anlage, die sich Bereichen zuordnen lassen (zusatz: Einträge aus dem Entwurf einer Inbetriebnahme je Liste) */
 export function bereichGeraete(a, zusatz = {}) {
   const t = F.typInfo(a.typ), mit = (k, L) => [...(L || []), ...(zusatz[k] || [])];
@@ -917,7 +917,7 @@ function notizen(c, a) {
 }
 A.notizNeu = async () => { if (await dialog('Notiz', felder([['art', 'Art', 'wahl', { werte: ['Notiz', 'Bemerkung'], std: 'Notiz' }], ['text', 'Text', 'textlang', { pflicht: true, zeilen: 4 }]]), { beiOk: d => { pflicht(d); speichere('notiz', null, { anlage: AID, ...lesen(d), datum: heute(), von: S.benutzer.name }); } })) UI.neuZeichnen(); };
 A.notizWeg = async el => { if (await frage('Notiz entfernen', 'Diese Notiz entfernen?', 'Entfernen')) { loesche(el.dataset.id); UI.neuZeichnen(); } };
-// Aufträge (Prüfbuch: Status; Service Assistant: Positionen mit Einheit, Stand mit Zeitpunkten, eindeutige Nummer)
+// Aufträge (Status, Positionen mit Einheit, Stand mit Zeitpunkten, eindeutige Nummer)
 const EINHEITEN = ['Stk.', 'm', 'h', 'Psch.', 'Set', 'Pkg.'];
 const posZeile = (p = {}, i) => `<tr data-pid="${esc(p.pid || '')}"><td><input data-pos="${i}" data-f="anz" inputmode="decimal" size="6" value="${esc(p.anz ?? '')}" aria-label="Anzahl"></td>
   <td><select data-pos="${i}" data-f="einheit">${EINHEITEN.map(e => `<option ${(p.einheit || 'Stk.') === e ? 'selected' : ''}>${e}</option>`).join('')}</select></td>
@@ -1062,7 +1062,7 @@ async function dokumente(c, a) {
       ${F.darf(2) || (F.darf(1) && f.kat === 'Foto') ? ` <button class="b mini" data-a="dokWeg" data-id="${f.id}">Löschen</button>` : ''}</td></tr>`).join('')}</tbody></table>`).join('')}${L.length ? '' : '<p class="leer">Keine Dokumente.</p>'}<div id="dokversand"></div>`;
   import('./mail.js').then(m => m.versandHtml(a.id)).then(h => { const z = $('#dokversand'); if (z) z.innerHTML = h; });
 }
-/** Reiter „Pläne“ (Service Assistant v89): Pläne und Feuerwehrlaufkarten als PDF, je Datei Bezeichnung, Planart, Stand, Datum; neue Version ersetzt die alte */
+/** Reiter „Pläne“: Pläne und Feuerwehrlaufkarten als PDF, je Datei Bezeichnung, Planart, Stand, Datum; neue Version ersetzt die alte */
 function plaene(a, L, gilt, wartet, mail) {
   const sicht = L.filter(f => DOK.alte || gilt(f)).sort((x, y) => sortDe(x.kat, y.kat) || sortDe(x.meta?.titel || x.name, y.meta?.titel || y.name)), alt = L.length - L.filter(gilt).length;
   $('#dokl').innerHTML = `${wartet}<p class="mut">Pläne und Feuerwehrlaufkarten als PDF. Eine neue Version ersetzt die bisherige; die alte bleibt erhalten.${S.server?.pdf_klein ? ' Große Dateien lassen sich beim Hochladen am Server verkleinern.' : ''}</p>
