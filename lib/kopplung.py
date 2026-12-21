@@ -26,6 +26,7 @@ from urllib.parse import quote, urlencode, urlparse
 
 import listen as L
 import tresor as T
+import partner as P
 
 S = None                # Modul server.py (setzt es beim Start)
 Fehler = None           # dessen Fehlerklasse
@@ -40,6 +41,7 @@ CREATE TABLE IF NOT EXISTS hub_basis(id TEXT PRIMARY KEY, hv INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS hub_aus(n INTEGER PRIMARY KEY, id TEXT NOT NULL, art TEXT NOT NULL, felder TEXT NOT NULL, weg INTEGER NOT NULL DEFAULT 0, extra TEXT);
 CREATE INDEX IF NOT EXISTS hub_aus_id ON hub_aus(id);
 CREATE TABLE IF NOT EXISTS hub_datei(id TEXT PRIMARY KEY, fp TEXT);
+CREATE TABLE IF NOT EXISTS hub_uid(uid TEXT PRIMARY KEY, zeit REAL NOT NULL);
 CREATE TABLE IF NOT EXISTS tresor(benutzer TEXT PRIMARY KEY, paket TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS kopplung_anfragen(id TEXT PRIMARY KEY, benutzer TEXT NOT NULL, geraet TEXT, bemerkung TEXT, zeit TEXT, status TEXT NOT NULL,
   von TEXT, entschieden TEXT, abhol TEXT);
@@ -48,7 +50,8 @@ BT_DATEI_MAX = 100 * 1024          # über Bluetooth gehen nur Dateien bis zu di
 STAMM_ARTEN = ("kunde", "objekt", "anlage", "einstellung", "person")     # Stammdaten: das überträgt Bluetooth von selbst, alles andere auf Anforderung
 # Inhalte, die auf einem Gerät verschlüsselt in der Datenbank liegen (Tabelle → Spalten); gelesen und geschrieben wird über gleichnamige Sichten
 GEHEIM = {"daten": ("d",), "konflikte": ("verworfen", "behalten"), "dateien": ("name", "meta"), "postausgang": ("d", "fehler"),
-          "mailversand": ("an", "betreff", "anhaenge"), "kontomail": ("d", "pw"), "verlauf": ("ziel",), "hub_aus": ("felder",)}
+          "mailversand": ("an", "betreff", "anhaenge"), "kontomail": ("d", "pw"), "verlauf": ("ziel",), "hub_aus": ("felder",),
+          "partner_aus": ("felder",)}
 
 
 def schema_nach(d):
@@ -66,8 +69,15 @@ def schema_nach(d):
     # ab dem zweiten Start unter g_hub_aus (darüber die Sicht, die sichten() danach neu anlegt), beim ersten Start und am Server unter hub_aus.
     for t in (roh("hub_aus"), "hub_aus"):
         if (d.execute("SELECT type FROM sqlite_master WHERE name=?", (t,)).fetchone() or [None])[0] == "table":
-            if "extra" not in [r[1] for r in d.execute("PRAGMA table_info(%s)" % t)]:
+            sp_aus = [r[1] for r in d.execute("PRAGMA table_info(%s)" % t)]
+            if "extra" not in sp_aus:
                 d.execute("ALTER TABLE %s ADD COLUMN extra TEXT" % t)
+            # Partnerabgleich (21.12.2026): uid kennzeichnet jeden Eintrag (keine doppelte Weitergabe), basis = Server-Stand eines vom Partner
+            # übernommenen Eintrags (sonst gilt hub_basis)
+            if "uid" not in sp_aus:
+                d.execute("ALTER TABLE %s ADD COLUMN uid TEXT" % t)
+            if "basis" not in sp_aus:
+                d.execute("ALTER TABLE %s ADD COLUMN basis INTEGER" % t)
             break
 
 
@@ -1044,7 +1054,7 @@ def status():
             "weg": zustand.get("weg") or "", "wahl": m_hol("hub_weg") or "auto", "bt": bt_cfg(), "bt_geladen": bt_geladen(), "bt_max_kb": BT_DATEI_MAX // 1024,
             "abgelehnt": int(m_zahl("hub_abgelehnt")), "hinweis": m_hol("hub_hinweis"), "offen_daten": T.offen(), "verfahren": "AES-256-GCM" if T.AES else "SHAKE-256 mit HMAC-SHA-256", "anfrage": bool(m_hol("hub_anfrage")),
             "datensaetze": d.execute("SELECT COUNT(*) FROM daten WHERE weg=0").fetchone()[0],
-            "dateien": d.execute("SELECT COUNT(*) FROM dateien WHERE weg=0").fetchone()[0], "runde": m_hol("hub_runde", "0")}
+            "dateien": d.execute("SELECT COUNT(*) FROM dateien WHERE weg=0").fetchone()[0], "runde": m_hol("hub_runde", "0"), "partner": P.status()}
 
 
 EXTRA = ("wiederherstellen", "listenBasis", "zweiterAbschluss")      # Kennzeichen neben den Feldern, die das Gerät unverändert an den Server weiterreicht
@@ -1064,8 +1074,12 @@ def merken(d, aend):
     Kennzeichen wie „wiederherstellen“ (P1.2) gehen in extra mit, sonst belebte der Server nicht bzw. lehnte ab."""
     if not gekoppelt():
         return    # eigenständiges Gerät: beim späteren Koppeln wird der ganze Bestand vorgemerkt (geraet_koppeln)
-    d.execute("INSERT INTO hub_aus(id,art,felder,weg,extra) VALUES(?,?,?,?,?)",
-              (aend["id"], aend["art"], json.dumps(aend.get("felder") or {}, ensure_ascii=False), 1 if aend.get("weg") else 0, extra_aus(aend)))
+    felder = json.dumps(aend.get("felder") or {}, ensure_ascii=False)
+    d.execute("INSERT INTO hub_aus(id,art,felder,weg,extra,uid) VALUES(?,?,?,?,?,?)",
+              (aend["id"], aend["art"], felder, 1 if aend.get("weg") else 0, extra_aus(aend), P.uid()))
+    if P.verbunden():        # Partnerabgleich: dieselbe Änderung ins Tagebuch für den Partner (App bzw. Laptop)
+        d.execute("INSERT INTO partner_aus(uid,id,art,felder,weg,zeit) VALUES(?,?,?,?,?,?)",
+                  (P.uid(), aend["id"], aend["art"], felder, 1 if aend.get("weg") else 0, S.jetzt()))
 
 
 def cfg_anwenden():
@@ -1257,6 +1271,10 @@ def daten_leeren(alles=False, aus=True, kopplung=False):
                     + (("benutzer", "sitzungen", "kontomail", "postausgang", "verlauf", "tresor") if alles else ()):
                 d.execute("DELETE FROM %s" % roh(t))       # an den Sichten vorbei: geht auch, wenn die Daten verschlossen sind
             if alles:
+                P.leeren(d)
+            elif aus:
+                d.execute("DELETE FROM %s" % roh("partner_aus"))        # verworfene Änderungen gehen auch nicht mehr an den Partner
+            if alles:
                 bleibt = KOPPLUNG_META if kopplung else ("hub_id", "hub_runde")
                 d.execute("DELETE FROM meta WHERE (k LIKE 'hub_%%' OR k LIKE 'tresor_%%') AND k NOT IN (%s)" % ",".join("?" * len(bleibt)), bleibt)
                 m_setz("tresor_bestand", "2")         # leer: alles Neue entsteht im aktuellen Format
@@ -1415,18 +1433,24 @@ def senden():
                     p["felder"].update(felder)
                     p.update({k: v for k, v in extra.items() if k in EXTRA})
                     p["_n"].append(r["n"])
+                    if r["uid"]:
+                        p.setdefault("uids", []).append(r["uid"])
                     continue
                 p = paket[dabei[rid]]
                 p["felder"].update(felder)
                 for k, v in (extra.get("listenBasis") or {}).items():
                     p.setdefault("listenBasis", {}).setdefault(k, v)
                 p["_n"].append(r["n"])
+                if r["uid"]:
+                    p.setdefault("uids", []).append(r["uid"])
                 continue
             if len(paket) >= 200:
                 break
             b = d.execute("SELECT hv FROM hub_basis WHERE id=?", (rid,)).fetchone()
-            paket.append({"id": rid, "art": r["art"], "basis": b["hv"] if b else 0, "felder": felder, "weg": bool(r["weg"]), "_n": [r["n"]],
-                          **{k: v for k, v in extra.items() if k in EXTRA}})
+            # vom Partner übernommener Eintrag (Partnerabgleich): dessen Server-Stand gilt, nicht der dieses Geräts
+            basis = r["basis"] if r["basis"] is not None else (b["hv"] if b else 0)
+            paket.append({"id": rid, "art": r["art"], "basis": basis, "felder": felder, "weg": bool(r["weg"]), "_n": [r["n"]],
+                          **({"uids": [r["uid"]]} if r["uid"] else {}), **{k: v for k, v in extra.items() if k in EXTRA}})
             dabei[rid] = len(paket) - 1
             if heikel:
                 zu[rid] = True
@@ -1672,7 +1696,7 @@ def dateien_abgleichen(bt=False):
                 if e.code != 404:
                     raise
     for fid, fp in ({} if bt else stand).items():                   # 3. am Server nicht mehr vorhanden bzw. nicht mehr im Umfang (über Bluetooth ist die Liste unvollständig)
-        if fid not in host and fp not in ("lokal", "abgelehnt"):
+        if fid not in host and fp not in ("lokal", "abgelehnt", "partner"):      # partner: lädt der Partner hoch
             d.execute("DELETE FROM dateien WHERE id=?", (fid,))
             d.execute("DELETE FROM hub_datei WHERE id=?", (fid,))
             try:
@@ -1744,6 +1768,11 @@ def sync(voll=False):
         S.log.exception("Fehler beim Abgleich mit dem Server")
         m_setz("hub_fehler", "Interner Fehler beim Abgleich (siehe server.log auf dem Gerät).")
     finally:
+        try:
+            # Partnerabgleich (21.12.2026): nach dem Server-Versuch, ob erreichbar oder nicht; server_ok bestimmt die Richtung der Weitergabe
+            P.sitzung(bool(zustand.get("netz")) and not m_hol("hub_fehler"))
+        except Exception:
+            S.log.exception("Fehler beim Abgleich mit dem Laptop")
         zustand["laeuft"] = False
         sync_sperre.release()
     return status()
@@ -1797,7 +1826,8 @@ def schleife():
                 zustand["uhr"] = time.time()
                 zeit_merken()
             alt, takt = time.time() - zustand["versuch"], float(S.cfg.get("hub_takt", 10))
-            if ((offen() or zustand.get("dateien")) and alt >= (1.5 if zustand["netz"] else 6) * takt) or alt >= (12 if zustand["netz"] else 6) * takt:
+            p_offen = P.offen() if not P.ist_laptop() else 0       # App: Änderungen, die der Laptop noch nicht hat, lösen den Abgleich ebenso aus
+            if ((offen() or p_offen or zustand.get("dateien")) and alt >= (1.5 if zustand["netz"] else 6) * takt) or alt >= (12 if zustand["netz"] else 6) * takt:
                 sync()
         except Exception:
             S.log.exception("Fehler im Abgleich-Takt")
@@ -1827,6 +1857,8 @@ def geraet_api(h, m, t, q, ich):
     a = t[0] if t else ""
     if a == "status" and m == "GET":
         return h.antwort(200, status())
+    if a == "partner":           # Abgleich App ↔ Laptop (lib/partner.py)
+        return P.geraet_api(h, m, t[1:], q, ich)
     if m != "POST":
         raise Fehler(405, "Nicht erlaubt.")
     x = h.json_body(8192)
@@ -1859,8 +1891,10 @@ def geraet_api(h, m, t, q, ich):
         st = sync() if gekoppelt() else status()
         if gekoppelt() and not st["netz"] and a == "bereinigen" and x.get("umfang") != "nichts":
             raise Fehler(409, "Bereinigen geht nur mit Verbindung zum Server – sonst wäre das Gerät danach leer.")
-        if st["offen"] and not x.get("verwerfen") and (gekoppelt() or a == "leeren"):
-            raise Fehler(409, "%d Änderungen dieses Geräts sind noch nicht am Server angekommen%s. Sie gingen verloren." % (st["offen"], "" if st["netz"] else " (keine Verbindung)"), {"offen": st["offen"]})
+        n_offen = st["offen"] + (st.get("partner") or {}).get("offen", 0)       # auch Änderungen, die der Partner (App/Laptop) noch nicht hat
+        if n_offen and not x.get("verwerfen") and (gekoppelt() or a == "leeren"):
+            raise Fehler(409, "%d Änderungen dieses Geräts sind noch nicht am Server%s angekommen%s. Sie gingen verloren."
+                         % (n_offen, " bzw. beim verbundenen Laptop/der App" if (st.get("partner") or {}).get("offen") else "", "" if st["netz"] else " (keine Verbindung)"), {"offen": n_offen})
         if a == "leeren":
             if gekoppelt():
                 try:

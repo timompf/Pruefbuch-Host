@@ -45,6 +45,7 @@ import { listenAnsicht, kalenderAnsicht, statistikAnsicht, eigenerTermin, berich
 import { intervallVon } from './kundenplan.js';
 import { vorgangBeenden } from './vorortui.js';
 import { meinBereichAnsicht } from './meinbereich.js';
+import { konflikteLaden, kopfMarkeEinsetzen } from './konfliktui.js';      // Marke „⚠“ an Feldern mit offenem Konflikt (21.12.2026)
 
 const haupt = () => $('#haupt');
 let aktuelleAnsicht = null;
@@ -95,6 +96,7 @@ async function appStarten() {
   rahmen();
   zeigen();
   SP.abgleich();
+  konflikteLaden(true);
   technikerHolen();
   // Administrator und Projektleiter: auf wartende Kopplungsanfragen hinweisen (Freigabe unter Einstellungen › Meine Geräte bzw. Geräte & Kopplung)
   if (!S.geraet && F.stufe() >= 2) api('kopplung/anfragen').then(r => { const n = r.liste.filter(a => a.status === 'offen').length; if (n) toast(`${mehrzahl(n, 'Kopplungsanfrage wartet', 'Kopplungsanfragen warten')} auf deine Freigabe (Einstellungen › Meine Geräte).`); }).catch(() => {});
@@ -428,7 +430,7 @@ function zeichnen(el, still) {
     else if (seite === 'einsatz') einsatzAnsicht(el, id);
     else if (seite === 'vorgaenge') vorgaengeAnsicht(el, id, unter);
     else if (seite === 'kunde') kundeAnsicht(el, id);
-    else if (seite === 'objekt') import('./objekt.js').then(m => m.objektAnsicht(el, id));
+    else if (seite === 'objekt') import('./objekt.js').then(m => { m.objektAnsicht(el, id); kopfMarkeEinsetzen(el, [id]); });
     else if (seite === 'listen') listenAnsicht(el);
     else if (seite === 'kundenimport') kundenImportAnsicht(el);
     else if (seite === 'wiki') wikiAnsicht(el, id);
@@ -440,6 +442,8 @@ function zeichnen(el, still) {
     else if (seite === 'einstellungen') einstellungenAnsicht(el, id || '', unter || '');
     else el.innerHTML = '<h1>Seite nicht gefunden</h1>';
   } catch (e) { console.error(e); el.innerHTML = `<h1>Fehler</h1><p class="fehler">${esc(e.message)}</p>`; }
+  // Kopfmarke „⚠ n gleichzeitige Änderungen“ auf Datensatzseiten: zählt auch Felder ohne Formularfeld (Matrix, Checkliste); im Auftrag auch der geöffnete Schritt
+  if (['kunde', 'anlage', 'auftrag'].includes(seite) && id) kopfMarkeEinsetzen(el, [id, String(unter || '').startsWith('phase-') ? unter.slice(6) : '']);
   zeilenMarkieren(el);
   beschriften(el);      // Karten sofort einordnen (nicht erst nach dem Zeichnen), damit die Seitenhöhe stimmt
   if (zust) zustandHerstellen(el, zust);
