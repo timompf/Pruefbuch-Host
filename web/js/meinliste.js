@@ -61,13 +61,15 @@ export function meineDaten({ daten, istMein, heute, faellig, kundeVon, kundeName
   const stand = v => (v.pausiert === true ? 'pausiert' : 'laufend');   // bei Phasen wird der Auftrag übergeben: dort liegt pausiert (Spec C)
   // Auftrag selbst: ohne Vor-Ort-Eintrag (vo_<id>) und nicht pausiert = „offen“ (noch nie gestartet); laufende Phasen bleiben „laufend“
   const standAuftrag = au => (au.pausiert === true ? 'pausiert' : Object.keys(au).some(k => k.startsWith('vo_') && au[k] && typeof au[k] === 'object' && !au[k].weg) ? 'laufend' : 'offen');
+  // Phasen eines abgeschlossenen (oder archivierten) Auftrags laufen nicht mehr – auch wenn die Phase selbst nie abgeschlossen wurde (Fehler 21.12.2026)
+  const auFertig = v => { const au = v.auftrag && alleAuftraege.get(v.auftrag); return !!au && (auftragFertig || fertig)(au); };
   for (const p of liste(daten, 'pruefung')) {
-    if (p.status !== 'laufend' || !mein(istMein, p.techniker)) continue;
+    if (p.status !== 'laufend' || !mein(istMein, p.techniker) || auFertig(p)) continue;
     const a = A.get(p.anlage), k = kundeAn(a), au = alleAuftraege.get(p.auftrag);
     vorgaenge.push({ art: 'pruefung', id: p.id, titel: a ? titelAn(a) : 'Prüfung ohne Anlage', stand: stand(au || p), suchtext: suche(k && k.name, au && kundeNameVonAuftrag(au), sucheAn(a), au && au.nummer, au && au.titel, a ? '' : 'prüfung ohne anlage') });
   }
   for (const e of liste(daten, 'einsatz')) {
-    if (e.status !== 'offen' || !mein(istMein, e.techniker)) continue;
+    if (e.status !== 'offen' || !mein(istMein, e.techniker) || auFertig(e)) continue;
     const a = A.get(e.anlage), k = kundeAn(a), au = alleAuftraege.get(e.auftrag);
     vorgaenge.push({ art: 'einsatz', id: e.id, titel: a ? titelAn(a) : 'Einsatz ohne Anlage', stand: stand(au || e), suchtext: suche(k && k.name, au && kundeNameVonAuftrag(au), sucheAn(a), au && au.nummer, au && au.titel, a ? '' : 'einsatz ohne anlage') });
   }
