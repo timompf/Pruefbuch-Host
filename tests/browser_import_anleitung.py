@@ -1,4 +1,4 @@
-"""Browsertest P3.3 (Auftrag 15.12.2026): Link „? Anleitung“ in den Import-Dialogen (Melder, Ereignisspeicher, Kundenliste) öffnet den passenden
+"""Browsertest P3.3 (Auftrag 15.12.2026): Link „Hilfe“ (früher „? Anleitung“) in den Import-Dialogen (Melder, Ereignisspeicher, Kundenliste) öffnet den passenden
 Wiki-Artikel als Popup über dem Dialog (zweiter <dialog>, wie der Plan-Popup); der Import-Dialog bleibt offen, andere Schaltflächen
 verschieben sich nicht. Kein neuer Tab: in der WebView der Android-App (keine mehreren Fenster) ginge sonst der offene Dialog verloren.
 href="#/wiki/<id>" bleibt für Mittelklick erhalten. Popup schließt mit „Schließen“ und mit Escape, auch bei 390 px Breite.
@@ -17,10 +17,10 @@ try:
         def dialog_link(oeffner, feld, id_, titel):
             pg.evaluate(oeffner); pg.wait_for_selector("dialog[open] " + feld)
             a = pg.locator("dialog[open] a.anleitung")
-            L.pruefe(a.count() == 1, "%s: genau ein Link „? Anleitung“" % id_, a.count())
+            L.pruefe(a.count() == 1, "%s: genau ein Link „Hilfe“" % id_, a.count())
             href = a.get_attribute("href")
             L.pruefe(href.endswith("#/wiki/" + id_) and not a.get_attribute("target"), "%s: href als Rückfall, kein target" % id_, [href, a.get_attribute("target")])
-            L.pruefe(a.inner_text().strip() == "? Anleitung", "%s: Text" % id_, a.inner_text())
+            L.pruefe(a.inner_text().strip() == "Hilfe", "%s: Text" % id_, a.inner_text())
             kn = pg.locator("dialog[open] footer button").evaluate_all("l => l.map(e => { const r = e.getBoundingClientRect(); return [e.textContent, Math.round(r.top), Math.round(r.left)]; })")
             hash_vor = pg.evaluate("location.hash"); seiten = len(pg.context.pages)
             for schliessen in ("knopf", "escape"):

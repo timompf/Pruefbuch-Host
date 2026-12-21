@@ -5,6 +5,14 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Link „Hilfe“ (20.12.2026)
+- Der Link zu den Anleitungen im Wiki heißt überall **„Hilfe“** statt „? Anleitung“ – in allen Dialogen und Seiten, in den Einstellungen und in den Wiki-Artikeln, die ihn erklären (`web/js/wiki.js`, `web/js/koppeln.js`, `web/wiki.json`; Vorgabe in `docs/VORGABEN.md`).
+
+### Erklärtexte in die Hilfe (20.12.2026)
+- Lange Erklärtexte stehen nicht mehr in der Oberfläche, sondern in der Hilfe; dort bleibt ein kurzer Satz mit Link „Hilfe“: Reiter „Import & Zentrale“, Dialoge „Melder importieren“ und „Ereignisspeicher importieren“, Karte „Steuergruppen: Import und Anlage“, Inbetriebnahme › Anlage, Kopplungsseite (`web/js/importzentrale.js`, `web/js/importe.js`, `web/js/sgkarte.js`, `web/js/ibnanlage.js`, `web/js/app.js`). Was dort fehlte, steht jetzt in den Wiki-Artikeln „Inbetriebnahme und Anlagenänderung“ und „Anlagendaten importieren – Überblick“ (`web/wiki.json`, Ausgabe 2026-12-20.7). Vorgabe in `docs/VORGABEN.md`.
+- Die Einstellungen sind hier ausgenommen (eigene Überarbeitung).
+
+### „Auftrag anlegen“ geführt (20.12.2026)
 - **„Auftrag anlegen“ geführt:** Der Dialog ist in nummerierte Abschnitte in der Reihenfolge der Abhängigkeiten geteilt: 1 Anlage und Auftragsart · 2 Auftrag (Nummer, Datum, Titel, Stand, Grund des Besuches, Maßnahme, Beschreibung, Besonderheiten) · 3 Kunde und Ansprechpartner · 4 Planung (Techniker, Priorität, Frist, Zeitaufwand, Fahrzone, Notiz) · 5 Schritte · 6 Positionen. Die Auftragsart steht jetzt vor dem Titel, den sie vorschlägt. Beim „＋ Auftrag“ im Reiter Aufträge ziehen nach Wahl der Anlage Techniker, Titel (mit Objekt), Fahrzone, Ansprechpartner und Rechnungsadressen nach; das Feld „Kunde“ nennt den Kunden der Anlage. Vorschläge folgen, bis man das Feld selbst ändert (`web/js/anlage.js`, `web/js/schritte.js`, `web/js/vorbelegung.js`, `web/js/kunde.js`, `web/app.css`).
 
 ## Version 1.20.0 – Leiste links im Auftrag, Einstellungen neu geordnet, Anleitungen im Wiki (20.12.2026)
