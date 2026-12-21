@@ -50,7 +50,7 @@ const klaerungLink = () => `<a id="ki-klaerung-link" href="#/vorgaenge/klaerung"
 
 export function kundenImportAnsicht(el = $('#haupt')) {
   if (!F.darfVerw('kataloge')) KI.opt.unbekannteTypen = 'auslassen';   // Anlagentypen (Einstellungen) schreibt nur, wer Kataloge pflegen darf (21.12.2026)
-  if (!F.darfVerw('import')) { el.innerHTML = '<h1>Kundenliste importieren</h1><p class="hinweis">Dafür fehlt dir das Recht „Kundenliste importieren“ (Einstellungen › Benutzer &amp; Rechte).</p>'; return; }
+  if (!F.darfVerw('import')) { el.innerHTML = '<h1>Kundenliste importieren</h1><p class="hinweis">Dafür fehlt dir das Recht „Kundenliste importieren“ (Einstellungen › Benutzer &amp; Techniker › Benutzer &amp; Rechte).</p>'; return; }
   if (!F.volleSicht()) { el.innerHTML = `<h1>Kundenliste importieren</h1><p class="hinweis" id="ki-nur-voll">${F.NUR_VOLLE_SICHT}</p>`; return; }   // Server nimmt Klärungsfälle sonst nicht an
   if (KI.rows && (KI.veraltet || (KI.plan && KI.planTech !== techStand()))) planen();
   const P = KI.plan, o = KI.opt;
@@ -69,7 +69,7 @@ export function kundenImportAnsicht(el = $('#haupt')) {
   if (P) {
     const L = vorschau(P), n = L.zahlen;
     h += P.glob.map(([s, t]) => `<p class="${s === 'fehler' ? 'fehler' : 'hinweis'}">${STUFE[s]} ${esc(t)}</p>`).join('');
-    if (P.neueTypen.length) h += `<p class="hinweis">Neue eigene Anlagentypen: ${P.neueTypen.map(t => `<b>${esc(t.name)}</b>`).join(', ')}. Sie bekommen allgemeine Prüfpunkte, die sich unter Einstellungen › Anlagentypen anpassen lassen.</p>`;
+    if (P.neueTypen.length) h += `<p class="hinweis">Neue eigene Anlagentypen: ${P.neueTypen.map(t => `<b>${esc(t.name)}</b>`).join(', ')}. Sie bekommen allgemeine Prüfpunkte, die sich unter Einstellungen › Prüfvorgaben › Anlagentypen anpassen lassen.</p>`;
     if (P.konflikte.length) h += `<div class="karte"><h2>Gleiche Kunden-Nr. bei verschiedenen Namen</h2>${P.konflikte.some(k => k.art === 'nr') ? '<p class="mut">Zusammenführen oder die Nummer über „Korrigieren“ ändern.</p>' : ''}
       <div class="ki-raster" id="ki-konflikte"><span class="ki-kopf">Namen</span><span class="ki-kopf">Zusammenführen zu</span><span class="ki-kopf"></span>${P.konflikte.map((k, i) => `<div class="ki-namen">Kunden-Nr. <b>${esc(k.nr)}</b>: ${k.namen.map(x => `„${esc(x)}“`).join(' und ')}${k.art === 'nr_db' ? ' (im Bestand)' : k.art === 'nr_klaerung' ? ' <span class="mut">(Klärungsfall – die Nr. wird bei der Klärung nicht übernommen)</span>' : ''}</div>
       ${k.art === 'nr' ? `<div class="ki-ziel">„${esc(k.namen[0])}“</div><div class="ki-knopf"><button class="b klein" data-a="kiZusammen" data-i="${i}" data-q="k">Zusammenführen</button></div>` : '<div class="ki-ziel mut">–</div><div class="ki-knopf"></div>'}`).join('')}</div></div>`;

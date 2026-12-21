@@ -181,7 +181,7 @@ try:
             pg2 = b.new_page(viewport={"width": 1300, "height": 900}); pg2.goto(U.host)
             pg2.fill("#f-login", "tom"); pg2.fill("#f-passwort", "tomgeheim1"); pg2.click("#anm button.primaer"); pg2.wait_for_selector("#haupt")
             pg2.goto(U.host + "/#/einstellungen/"); pg2.wait_for_selector(".seitenmenue")
-            L.pruefe(pg2.locator('.seitenmenue a[href="#/einstellungen/techniker"]').count() == 0 and pg2.locator('.seitenmenue a[href="#/einstellungen/abgleich"]').count() == 1, "als Techniker fehlt der Reiter „Techniker“")
+            L.pruefe(pg2.locator('.seitenmenue a[href="#/einstellungen/benutzer"]').count() == 0 and pg2.locator('.seitenmenue a[href="#/einstellungen/dieses"]').count() == 1, "als Techniker fehlt der Reiter „Benutzer & Techniker“")
             pg2.goto(U.host + "/#/einstellungen/techniker"); pg2.wait_for_selector(".seitenmenue"); pg2.wait_for_timeout(500)
             L.pruefe(pg2.locator("table.k-techniker").count() == 0, "Direktaufruf #/einstellungen/techniker als Techniker zeigt die Verwaltung nicht")
         if teil("vorschlag"):
