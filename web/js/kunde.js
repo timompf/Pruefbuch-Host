@@ -51,7 +51,7 @@ export function kundeAnsicht(el, kid) {
         ${An.length ? `<ul class="schlicht kd-anlagen">${An.map(a => anlageZeile(a, { kid, jj })).join('')}</ul>` : '<p class="leer">Keine Anlagen.</p>'}</section>`).join('') || '<p class="leer">Keine Objekte.</p>'}</div>
     ${AU.length ? `<section class="karte" id="kd-auftraege"><h2>Offene Aufträge <span class="mut">(${AU.length})</span></h2><ul class="schlicht kd-liste">${AU.map(au => { const a = hol(F.auftragAnlagen(au)[0] || '');
       return `<li><span><a href="#/auftrag/${encodeURIComponent(au.id)}"><b>${esc([au.nummer, au.titel].filter(Boolean).join(' · ') || 'Auftrag')}</b></a><br><small class="mut">${esc([a ? a.bez || F.typName(a.typ) : '', au.datum ? de(au.datum) : '', au.status].filter(Boolean).join(' · '))}</small></span></li>`; }).join('')}</ul></section>` : ''}
-    ${VS.hinweisHtml(kid, ...G.map(g => g.o?.id))}<div class="spalten">
+    ${VS.hinweisHtml(kid, ...G.map(g => g.o?.id))}<div class="spalten dicht">
     <section class="karte" id="kd-stammdaten"><div class="titelzeile"><h2>Stammdaten</h2>${ed ? `<button class="b klein" data-a="kundeBearb" data-id="${kid}">Bearbeiten</button>` : ''}</div>
       <dl class="daten">${[['Name', k.name], ['Kundennummer', k.nr], ['Anschrift', F.anschrift(k)], ['Telefon', k.telefon], ['E-Mail', k.email]].map(([t, v]) => `<dt>${t}</dt><dd>${esc(v || '–')}</dd>`).join('')}</dl>${k.notiz ? `<p class="notiz">${esc(k.notiz)}</p>` : ''}
       ${F.darfLoeschen('kunde') ? `<p><button class="b mini gefahr" data-a="kundeLoeschen" data-id="${kid}">Kunde löschen</button></p>` : ''}</section>

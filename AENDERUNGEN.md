@@ -5,6 +5,16 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Layout-Prüfung PC und Handy, Paket D: Feinschliff (21.12.2026)
+- **Keine leeren Flächen:** Karten in Statistik, Anlage › Übersicht, Kunde und Objekt sind so hoch wie ihr Inhalt; kurze stehen untereinander (`web/app.css` `.spalten.dicht`). Die Knopfspalte der Auftragsliste füllt die Zeile.
+- **Schrift ab 12 px:** Marken, Normquellen, Matrix und Zusatzangaben sind größer (`web/app.css`); Pläne und Ausdrucke unverändert.
+- **Erklärtexte auf einen Satz gekürzt**, Einzelheiten in der Hilfe: Blockschaltbild, Kundenimport, Rollen, Dokumente, E-Mail (`web/js/bsbeditor.js`, `kundenimport.js`, `einstellungen.js`, `dokumenteditor.js`, `mail.js`, `web/wiki.json`). Mein Konto erklärt nur noch die eigene Rolle.
+- **Vorgang ohne Auftrag:** nur noch ein Pfad und eine Überschrift mit Titel bzw. Quartal und Datum (`web/js/auftrag.js`).
+- **Abschluss und E-Mail:** Hinweise, Unterschriften und Knöpfe haben Abstand, „Prüfung abschließen“ steht in eigener Zeile, der Haken über die volle Breite; Knopftexte mittig (`web/js/pruefung.js`, `web/js/mail.js`, `web/app.css`).
+- **Einzahl und Mehrzahl** richtig („1 Auftrag“, „1 Buchung“, „1 Hinweis … er erscheint“) (`web/js/einstellungen.js`, `pruefung.js`, `anlage.js`, `app.js`).
+- **Wiki am Handy:** Kategorien eingeklappt, die Artikel stehen zuerst (`web/js/wiki.js`).
+- Test: `tests/browser_feinschliff.py`.
+
 ### Layout-Prüfung PC und Handy, Paket C: Einstellungen neu gruppiert (21.12.2026)
 - **Vier Gruppen, acht Reiter** statt 8 Gruppen und 14 Reitern: *Persönlich* – Mein Konto (Anmeldung · E-Mail-Versand · Meine Geräte), Dieses Gerät (Darstellung · Abgleich · Über das Programm); *Firma* – Firma & Dokumente, Benutzer & Techniker; *Vorgaben* – Prüfvorgaben (Anlagentypen · Fristen & Prüfergebnisse · Checklisten & TAB), Listen & Import (Auswahllisten · Hersteller & Typen · Plansymbole · Import-Begriffe); *Verwaltung* – Geräte & Abgleich (Geräte & Kopplung · Gleichzeitige Änderungen), Server & Sicherung (`web/js/einstellungen.js`).
 - **Rechte** gelten unverändert je Abschnitt; alte Adressen und Lesezeichen führen zur neuen Stelle.
@@ -14,6 +24,7 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ### Layout-Prüfung PC und Handy, Paket B: Handy bequemer (21.12.2026)
 - **Kompakter Kopf am Handy:** Titel einzeilig mit „▶ Starten“ daneben, Pfad ausgeblendet, Karte des Schritts in einer Zeile (Name, Stand, „⋯“), Zähler mit 0 ausgeblendet. Unter „⋯“ liegen „Kunde“, „＋ Schritt“, „Protokoll ansehen“ und Abbrechen bzw. Löschen. Das erste Eingabefeld der Prüfpunkte steht damit über 300 px höher. Am PC bleiben „Kunde“ und „Protokoll ansehen“ sichtbar (`web/js/auftrag.js` `kopfKompakt`, `web/app.css`).
+- **Übersicht am Handy:** „QR scannen“ steht neben der Überschrift, die übrigen Knöpfe in einer Zeile („＋ Neue Anlage“); vier Anlagen passen auf den ersten Bildschirm (`web/js/app.js`, `web/app.css`).
 - **Tippflächen ab 44 px** auf Handy und Touch-Tablet: Knöpfe, Reiter, Felder, „Mehr“/„⋯“, untere Leiste, ☰ (`web/app.css`).
 - **Einsatz:** „Abschließen“ steht hinter den Unterschriften, was noch fehlt direkt darüber; „Einsatz löschen“ liegt unter „⋯“. „Protokoll ansehen“ gibt es jetzt in jedem Abschnitt des Schritts (`web/js/einsatz.js` `einsatzKnoepfe`).
 - Erklärtext über den Prüfpunkten entfällt (steht in der Hilfe „Wartung und Inspektion durchführen“); ausgeblendete Punkte werden am Ende genannt (`web/js/pruefung.js`). Hilfe ergänzt (`web/wiki.json`).
