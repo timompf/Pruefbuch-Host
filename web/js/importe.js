@@ -481,8 +481,7 @@ export async function melderImportDialog(aid, pid = '', P0 = null) {   // P0: sc
     return;
   }
   let nachher = null;
-  const ok = await dialog('Melder importieren', `${anleitungLink(anleitungFuer(a.hersteller, a.modell))}<p class="mut">Datei der Zentrale wählen oder Zellen aus Excel einfügen. Erkannt werden am Inhalt: Esser (Übersicht der Meldergruppen als CSV, Melderdaten-Ausdruck als PDF),
-    Hekatron (Subscriber data, CSV), Hertek (Teilnehmer-Info CSV, Ereignisspeicher-Export Excel), Notifier (Datenbank .mdb, Export, Inspire-Export .zip – über den Server), Meldegruppenverzeichnisse aus Word (.docx) und Tabellen mit Spalten wie MG, Melder, Anzahl, Typ, Text, Ring – Spalten lassen sich auch von Hand zuordnen.</p>
+  const ok = await dialog('Melder importieren', `${anleitungLink(anleitungFuer(a.hersteller, a.modell))}<p class="mut">Datei der Zentrale wählen oder Zellen aus Excel einfügen. Welche Datei je Hersteller passt, steht in der Hilfe.</p>
     <p><input type="file" id="mi-datei" multiple accept=".csv,.txt,.xlsx,.xml,.docx,.pdf,.mdb,.zip,.xls"> <label class="check"><input type="checkbox" id="mi-wr" checked> Melderalter aus der Betriebszeit berechnen</label></p>
     <textarea id="mi-text" rows="4" class="voll" placeholder="… oder hier Zellen einfügen (Strg+V)"></textarea>
     <div id="mi-vorschau"></div>`, {
@@ -640,8 +639,7 @@ async function logLesen(f) {
 }
 export async function ereignisImportDialog(aid, pid, { nurSpeichern = false } = {}) {
   const p = pid && hol(pid), a = hol(aid);
-  const ok = await dialog(pid ? 'Geprüfte Melder aus dem Ereignisspeicher' : 'Ereignisspeicher importieren', `${anleitungLink(anleitungFuer(a.hersteller, a.modell))}<p class="mut">Erkannt werden: Esser Ereignisspeicher (CSV), Hekatron EventBuffer und Revisionsliste (CSV/XML), Hertek Ereignisspeicher (Excel), Notifier-Ausdruck (Text) und allgemeine Textprotokolle.
-    Gezählt werden Feuer-, Test- und Revisionsalarme mit Gruppe und Melder; Gruppenmeldungen nur, wenn die Gruppe genau einen Melder hat. „Alarm simulieren“, Störungen und Rückstellungen zählen nicht.</p>
+  const ok = await dialog(pid ? 'Geprüfte Melder aus dem Ereignisspeicher' : 'Ereignisspeicher importieren', `${anleitungLink(anleitungFuer(a.hersteller, a.modell))}<p class="mut">Ereignisspeicher der Zentrale wählen. Gezählt werden Feuer-, Test- und Revisionsalarme je Melder; Formate und Regeln stehen in der Hilfe.</p>
     <p><input type="file" id="ei-datei" accept=".csv,.txt,.log,.xlsx,.xml,.mdb"></p><div id="ei-info"></div>
     ${pid && !nurSpeichern ? `<fieldset class="feld"><legend>Zeitraum</legend><label class="radio"><input type="radio" name="eiz" value="tage" checked> nur Wartungstage dieser Prüfung (${esc((p.tage || []).map(de).join(', '))})</label><label class="radio"><input type="radio" name="eiz" value="alle"> gesamter Ereignisspeicher</label></fieldset>` : ''}`, {
     breit: true, okText: pid ? 'Melder übernehmen' : 'Importieren', beiOk: d => {
