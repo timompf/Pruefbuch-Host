@@ -546,9 +546,10 @@ def host_anfragen(h, m, t, ich):
     with S.schreib_sperre:
         r = d.execute("SELECT * FROM kopplung_anfragen WHERE id=?", (r["id"],)).fetchone()
         if aktion in ("frei", "ablehnen"):
-            h.darf(ich, 2)
+            if not S.darf_verw(ich, "kopplung"):      # seit 21.12.2026 eigenes Recht (Auslieferung: ab Projektleiter)
+                raise Fehler(403, "Kopplungsanfragen freigeben ist für dich nicht freigegeben.")
             if aktion == "frei" and r["benutzer"] == ich["id"]:
-                raise Fehler(403, "Den eigenen Antrag gibt eine andere Person frei (Administrator oder Projektleiter).")
+                raise Fehler(403, "Den eigenen Antrag gibt eine andere Person frei (Administrator oder wer Kopplungen freigeben darf).")
             if r["status"] != "offen":
                 raise Fehler(409, "Über diese Anfrage ist schon entschieden.")
             d.execute("UPDATE kopplung_anfragen SET status=?, von=?, entschieden=? WHERE id=?", ("frei" if aktion == "frei" else "abgelehnt", ich["name"], S.jetzt(), r["id"]))
