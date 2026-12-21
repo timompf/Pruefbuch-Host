@@ -19,7 +19,7 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 - **Importe gleichen alles ab** (20.12.2026): Bei jedem späteren Import werden alle Bereiche (Melder, Ringe, Steuergruppen, Zentralen, Baugruppen, Geräte, Netzteile, Akkus) mit dem Bestand abgeglichen; nichts wird doppelt angelegt, was schon vorhanden ist.
 - **Import an der Anlage ohne Vorgang** (20.12.2026): Ein Import an der Anlage führt nur bei größeren Änderungen zu einer Anlagenänderung; kleinere Ergänzungen gehen direkt (Abgrenzung im Entwurf `docs/superpowers/specs/2026-12-20-import-zentrale-design.md`).
 - **Mehrere Zentralen** (20.12.2026): Eine Anlage kann aus mehreren Zentralen bestehen; sie stehen in den Geräten, eine davon ist die Hauptzentrale.
-- **Rechte je Rolle einstellbar** (20.12.2026): Was eine Rolle darf (z. B. Inbetriebnahme starten, Kunden-, Objekt- und Anlagendaten ändern), ist nicht fest verdrahtet, sondern in der Rechteverwaltung einstellbar – als Vorgabe der Rolle und je Konto abweichend. Rollen: Benutzer, Monteur, Techniker, Projektleiter, Administrator.
+- **Rechte je Rolle einstellbar** (20.12.2026): Was eine Rolle darf (z. B. Inbetriebnahme starten, Kunden-, Objekt- und Anlagendaten ändern), ist nicht fest verdrahtet, sondern in der Rechteverwaltung einstellbar – als Vorgabe der Rolle und je Konto abweichend. Rollen: Benutzer, Monteur, Techniker, Projektleiter, Administrator. Seit 21.12.2026 gehört dazu auch das **automatische Abmelden** nach einer Zeit ohne Eingabe (je Rolle und je Konto, Obergrenze für die Wahl am Gerät).
 
 ## Oberfläche
 - Beim Wählen eines Reiters springt die Reiterliste nicht an den Anfang. Beim Öffnen eines Reiters oder Popups springt der Cursor nicht sofort ins Textfeld.

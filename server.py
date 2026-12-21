@@ -276,12 +276,19 @@ EINSATZ_TAET = {"instandsetzung": "instandsetzung", "stoerung": "instandsetzung"
 # Der Administrator ändert sie unter Benutzer & Rechte (Einstellung „rollenrechte“, je Rolle ein Feld {taetig, stamm}); Administratoren dürfen immer alles.
 # Gleiche Werte in web/js/rollenrechte.js.
 STAMM_RECHTE = {"kunde": "Kundendaten anlegen und ändern", "objekt": "Objektdaten anlegen und ändern", "anlage": "Anlagendaten anlegen und ändern"}
+# Dokument-Rechte (Lastenheft 16.12.2026, 2.6 E): Mindeststufe der Rolle = Auslieferungsstand; seit 21.12.2026 je Rolle einstellbar (rollenrechte[Rolle].dok)
+DOK_RECHTE = {"dok_bearbeiten": 1, "dok_unterschreiben": 1, "dok_kunde": 1, "dok_siegel": 2, "dok_loeschen": 2}
+DOK_RECHT_NAMEN = {"dok_bearbeiten": "Dokumente bearbeiten und erstellen", "dok_unterschreiben": "als Errichter unterschreiben",
+                   "dok_kunde": "Kunden unterschreiben lassen", "dok_siegel": "Siegel aufheben bzw. Revision anlegen", "dok_loeschen": "Dokumente löschen"}
 ROLLEN_VORGABE = {
-    "Benutzer": {"taetig": ["mail"], "stamm": []},
-    "Monteur": {"taetig": ["instandsetzung", "maengel", "mail"], "stamm": []},
-    "Techniker": {"taetig": [t for t in TAETIGKEITEN if t != "auftraege"], "stamm": list(STAMM_RECHTE)},
-    "Projektleiter": {"taetig": list(TAETIGKEITEN), "stamm": list(STAMM_RECHTE)},
+    "Benutzer": {"taetig": ["mail"], "stamm": [], "dok": []},
+    "Monteur": {"taetig": ["instandsetzung", "maengel", "mail"], "stamm": [], "dok": [k for k, v in DOK_RECHTE.items() if v <= 1]},
+    "Techniker": {"taetig": [t for t in TAETIGKEITEN if t != "auftraege"], "stamm": list(STAMM_RECHTE), "dok": [k for k, v in DOK_RECHTE.items() if v <= 1]},
+    "Projektleiter": {"taetig": list(TAETIGKEITEN), "stamm": list(STAMM_RECHTE), "dok": [k for k, v in DOK_RECHTE.items() if v <= 2]},
 }
+# Automatisch abmelden nach Minuten ohne Eingabe (21.12.2026): je Rolle (rollenrechte[Rolle].abmelden) und je Konto (rechte.abmelden); 0 = keine Vorgabe.
+# Das Abmelden selbst übernimmt die Oberfläche (web/js/app.js); die Vorgabe ist eine Obergrenze für die Wahl auf dem Gerät.
+ABMELDEN_MIN = [0, 5, 15, 30, 60, 120, 240, 480]
 # Anlagendaten im Sinn des Stammdaten-Rechts: was „Anlage bearbeiten“, „Vertragskunde“ und „Objekt der Anlage“ ändern. Die Technik (Meldegruppen,
 # Netzteile, Steuergruppen, Ringe, Firmware, Schnittstelle …) pflegen Prüfung, Inbetriebnahme und Einsätze mit – sie bleibt frei.
 STAMM_ANLAGE = {"typ", "bez", "name", "anr", "vertrag", "zeit", "techniker", "hersteller", "modell", "standort", "intervall", "start", "soll",
@@ -636,9 +643,7 @@ def vo_gueltig(v):
 
 # ---------------------------------------------------------------- Lastenheft 16.12.2026 (2.6 E): Siegel, zweistufige Unterschrift, Dokument-Rechte
 DOK_INHALT = ("titel", "kopf", "bloecke")
-DOK_RECHTE = {"dok_bearbeiten": 1, "dok_unterschreiben": 1, "dok_kunde": 1, "dok_siegel": 2, "dok_loeschen": 2}   # Vorgabe: Mindeststufe der Rolle
-DOK_RECHT_NAMEN = {"dok_bearbeiten": "Dokumente bearbeiten und erstellen", "dok_unterschreiben": "als Errichter unterschreiben",
-                   "dok_kunde": "Kunden unterschreiben lassen", "dok_siegel": "Siegel aufheben bzw. Revision anlegen", "dok_loeschen": "Dokumente löschen"}
+# DOK_RECHTE und DOK_RECHT_NAMEN stehen bei den Vorgaben je Rolle (ROLLEN_VORGABE)
 
 
 def _js_zahl(v):
@@ -693,7 +698,7 @@ def signatur_gueltig(sig, dok):
 
 
 def darf_dok(ich, recht, dok=None):
-    """Dokument-Recht: Administrator immer; Einzelrechte (rechte.dok = Liste) gelten genau so; sonst Vorgabe nach Rolle.
+    """Dokument-Recht: Administrator immer; Einzelrechte (rechte.dok = Liste) gelten genau so; sonst Vorgabe der Rolle (rollen_vorgabe).
     „Siegel aufheben“ hat außerdem der Ersteller des Dokuments."""
     if STUFE[ich["rolle"]] >= 3:
         return True
@@ -702,7 +707,7 @@ def darf_dok(ich, recht, dok=None):
     rc = _json(ich.get("rechte"), {})
     if isinstance(rc.get("dok"), list):
         return recht in rc["dok"]
-    return STUFE[ich["rolle"]] >= DOK_RECHTE.get(recht, 3)
+    return recht in rollen_vorgabe(ich["rolle"])["dok"]      # Vorgabe der Rolle (seit 21.12.2026 einstellbar, Auslieferung = Mindeststufe)
 
 
 def dok_pruefen(alt, felder, ich):
@@ -874,10 +879,14 @@ def kunde_verweise(d, kid):
     return n_o, n_a, n_au
 
 
+def _abmelden_ok(m):
+    return isinstance(m, int) and not isinstance(m, bool) and m in ABMELDEN_MIN
+
+
 def rollen_vorgabe(rolle):
-    """Vorgabe der Rolle {taetig, stamm}: eingestellt (Einstellung „rollenrechte“), sonst ROLLEN_VORGABE."""
-    v = ROLLEN_VORGABE.get(rolle) or {"taetig": [], "stamm": []}
-    out = {"taetig": list(v["taetig"]), "stamm": list(v["stamm"])}
+    """Vorgabe der Rolle {taetig, stamm, dok, abmelden}: eingestellt (Einstellung „rollenrechte“), sonst ROLLEN_VORGABE (abmelden: 0 = keine Vorgabe)."""
+    v = ROLLEN_VORGABE.get(rolle) or {"taetig": [], "stamm": [], "dok": list(DOK_RECHTE) if STUFE.get(rolle, 0) >= 3 else []}
+    out = {"taetig": list(v["taetig"]), "stamm": list(v["stamm"]), "dok": list(v["dok"]), "abmelden": 0}
     r = db().execute("SELECT d FROM daten WHERE id='rollenrechte' AND art='einstellung' AND weg=0").fetchone()
     e = _json(r["d"], {}).get(rolle) if r else None
     if isinstance(e, dict):
@@ -885,6 +894,10 @@ def rollen_vorgabe(rolle):
             out["taetig"] = [t for t in e["taetig"] if t in TAETIGKEITEN]
         if isinstance(e.get("stamm"), list):
             out["stamm"] = [t for t in e["stamm"] if t in STAMM_RECHTE]
+        if isinstance(e.get("dok"), list):
+            out["dok"] = [t for t in e["dok"] if t in DOK_RECHTE]
+        if _abmelden_ok(e.get("abmelden")):
+            out["abmelden"] = e["abmelden"]
     return out
 
 
@@ -2309,6 +2322,8 @@ class Handler(BaseHTTPRequestHandler):
                     sauber["stamm"] = [t for t in rc["stamm"] if t in STAMM_RECHTE]
                 if isinstance(rc.get("dok"), list):   # Dokument-Rechte (Lastenheft 16.12.2026, 2.6 E); fehlt die Liste, gilt die Vorgabe der Rolle
                     sauber["dok"] = [t for t in rc["dok"] if t in DOK_RECHTE]
+                if _abmelden_ok(rc.get("abmelden")):    # automatisch abmelden (21.12.2026); fehlt der Wert, gilt die Vorgabe der Rolle
+                    sauber["abmelden"] = rc["abmelden"]
                 d.execute("UPDATE benutzer SET rechte=? WHERE id=?", (json.dumps(sauber, ensure_ascii=False), bid))
             if "antrag" in x and not x.get("antrag"):
                 d.execute("UPDATE benutzer SET antrag=NULL WHERE id=?", (bid,))

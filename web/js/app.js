@@ -119,12 +119,12 @@ async function technikerHolen() {
   catch (e) { F.technikerSetzen((await SP.metaHol('techniker')) || []); }
 }
 
-// Automatisch abmelden nach einer einstellbaren Zeit ohne Eingabe (je Gerät, Einstellungen › Meine Geräte)
+// Automatisch abmelden nach einer einstellbaren Zeit ohne Eingabe (je Gerät unter Mein Konto; der Administrator gibt je Rolle oder Konto eine Obergrenze vor)
 let letzteEingabe = Date.now();
 function sperreStarten() {
   for (const ev of ['pointerdown', 'keydown', 'wheel', 'touchstart']) addEventListener(ev, () => { letzteEingabe = Date.now(); }, { passive: true, capture: true });
   setInterval(async () => {
-    let min = 0; try { min = +localStorage.getItem('servicebuch-sperre') || 0; } catch (e) { }
+    const ab = S.benutzer ? F.abmeldenWirksam() : { min: 0 }, min = ab.min;    // Gerät, höchstens so lange wie die Vorgabe des Administrators (Konto bzw. Rolle, 21.12.2026)
     // Offline-Frist: läuft sie während der Sitzung ab, endet die Sitzung; Anmelden geht dann nur mit Verbindung zum Server
     if (S.token && !document.body.classList.contains('anmeldeseite') && !S.laeuft && await SP.fristAbgelaufen()) {
       await SP.abgleich(); if (await SP.fristAbgelaufen()) { await SP.abmelden(); $$('dialog[open]').forEach(d => d.close()); location.hash = ''; anmeldung('Die Sperrfrist ist abgelaufen: Seit dem letzten Kontakt mit dem Server ist zu viel Zeit vergangen. Bitte mit Verbindung zum Server neu anmelden. Nicht abgeglichene Änderungen bleiben auf diesem Gerät gespeichert.'); return; }
@@ -132,7 +132,7 @@ function sperreStarten() {
     if (!min || !S.token || document.body.classList.contains('anmeldeseite') || Date.now() - letzteEingabe < min * 60000) return;
     if (document.activeElement?.closest?.('dialog[open]') && $('dialog[open] canvas')) return;     // nicht mitten in einer Unterschrift
     await SP.abmelden(); $$('dialog[open]').forEach(d => d.close()); location.hash = '';
-    anmeldung(`Nach ${min} Minuten ohne Eingabe automatisch abgemeldet. Nicht abgeglichene Änderungen bleiben auf diesem Gerät gespeichert.`);
+    anmeldung(`Nach ${F.abmeldenText(min)} ohne Eingabe automatisch abgemeldet${ab.vorgabe && ab.vorgabe === min ? ' (Vorgabe des Administrators)' : ''}. Nicht abgeglichene Änderungen bleiben auf diesem Gerät gespeichert.`);
   }, 30000);
 }
 

@@ -5,6 +5,11 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Rechteverwaltung: automatisch abmelden je Rolle und Konto, Dokument-Rechte je Rolle (21.12.2026)
+- **Automatisch abmelden:** Unter **Einstellungen › Benutzer & Rechte** legt der Administrator je Rolle fest (auch für Benutzer und Administratoren), nach welcher Zeit ohne Eingabe abgemeldet wird – 5 Minuten bis 8 Stunden oder keine Vorgabe. Unter „Rechte“ gilt je Konto ein eigener Wert, der der Rolle vorgeht; „Rechte“ gibt es dafür jetzt auch bei Administratoren. Die Vorgabe ist eine Obergrenze: unter „Mein Konto“ lässt sich auf dem Gerät nur eine kürzere Zeit wählen; die Abmeldemeldung nennt die Vorgabe (`web/js/rollenrechte.js`, `web/js/einstellungen.js`, `web/js/app.js`, `web/js/fach.js`, `server.py`).
+- **Dokument-Rechte je Rolle:** Die Tabelle „Vorgaben der Rollen“ hat den Abschnitt **Dokumente** (bearbeiten, unterschreiben, Kunden unterschreiben lassen, Siegel aufheben, löschen). Mitgeliefert wie bisher nach Rolle; Server und Oberfläche richten sich nach der eingestellten Vorgabe, die eigene Auswahl des Kontos geht weiter vor (`server.py` `darf_dok`, `web/js/fach.js`).
+- Hilfe „Benutzer und Techniker“ ergänzt (`web/wiki.json`); Tests: `tests/rollenrechte_test.mjs`, `tests/server_test_rollenrechte.py`, `tests/browser_rollenrechte.py`.
+
 ## Version 1.21.1 – Korrekturen: „pausiert“ bei abgeschlossenen Aufträgen, Techniker-Text (21.12.2026)
 
 ### Techniker: Erklärtext über den Vorschlägen entfernt (21.12.2026)
