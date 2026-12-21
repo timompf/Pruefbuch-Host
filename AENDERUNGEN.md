@@ -5,6 +5,11 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Abgleich: kurz sammeln, Fotos nur im WLAN (21.12.2026)
+- Änderungen gehen **kurz gesammelt** an den Server: etwa 5 s nach der letzten Eingabe, spätestens 30 s nach der ersten noch nicht gesendeten Änderung (vorher direkt am Server nach 1,2 s je Eingabe; in App und Laptop starr alle 10–20 s). Beim Wechsel der App, Ausschalten des Bildschirms oder Schließen geht das Gesammelte sofort hinaus – in der App jetzt auch gleich weiter an den Server (`web/js/abgleichtakt.js`, `lib/abgleichtakt.py`, `web/js/speicher.js`, `lib/kopplung.py` `schleife`/`faellig`, neu `/api/geraet/eilig`).
+- Neue Einstellung **„Fotos und Dateien über mobile Daten“** unter Einstellungen › Abgleich (App und Browser am Handy): Standard „nur im WLAN, spätestens nach einem Tag“, dazu „nur im WLAN“ und „sofort“. Datensätze gehen immer gleich. Die Seite zeigt, wie viele Dateien auf WLAN warten. Mobile Daten erkennt die App über Android (gemessene Verbindung), der Browser über `navigator.connection`; am Laptop und über Bluetooth gilt nichts als mobil (`lib/kopplung.py` `gemessen`, `dateien_abgleichen`, `/api/geraet/dateiregel`; `web/js/einstellungen.js`).
+- Hilfe „Abgleich, Datenumfang und Arbeiten ohne Netz“ um „Wann gesendet wird“ und „Fotos und Dateien über mobile Daten“ ergänzt (`web/wiki.json`, Ausgabe 2026-12-21.3).
+
 ## Version 1.21.1 – Korrekturen: „pausiert“ bei abgeschlossenen Aufträgen, Techniker-Text (21.12.2026)
 
 ### Techniker: Erklärtext über den Vorschlägen entfernt (21.12.2026)

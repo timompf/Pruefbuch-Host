@@ -15,7 +15,7 @@ lauf2() { local n="$1"; shift; [ "${WIEDERHOLEN:-1}" = 0 ] && { lauf "$n" "$@"; 
 NUR_BROWSER=0; [ "$1" = "--nur-browser" ] && { NUR_BROWSER=1; set -- --browser; }
 if [ "$NUR_BROWSER" = 0 ]; then
 for f in tests/*_test.mjs; do lauf "$(basename "$f" .mjs)" node "$f"; done
-for f in server_test server_test_v14 server_test_v16 server_test_v18 server_test_v19 server_test_kette server_test_personen server_test_vorort server_test_wiederherstellen server_test_sicht server_test_listen server_test_abschluss server_test_dokumente server_test_rollenrechte vorgaenger_test revision2_test sicherheit_test importe_inspire_test; do [ -f "tests/$f.py" ] && lauf "$f" python3 "tests/$f.py"; done
+for f in server_test server_test_v14 server_test_v16 server_test_v18 server_test_v19 server_test_kette server_test_personen server_test_vorort server_test_wiederherstellen server_test_sicht server_test_listen server_test_abschluss server_test_dokumente server_test_rollenrechte vorgaenger_test revision2_test sicherheit_test importe_inspire_test abgleichtakt_test; do [ -f "tests/$f.py" ] && lauf "$f" python3 "tests/$f.py"; done
 [ -f tests/kopplung_test.py ] && lauf2 kopplung_test python3 tests/kopplung_test.py
 fi
 browser() { local f="$1" n; n=$(basename "$f" .py)
