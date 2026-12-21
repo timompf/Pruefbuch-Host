@@ -1,4 +1,4 @@
-// BMA Servicebuch – Word-Dokumente wie im Dokumentimport des BMA Prüfbuchs: Meldegruppenverzeichnis, Geräteaufstellung und Laufzettel
+// BMA Servicebuch – Word-Dokumente: Meldegruppenverzeichnis, Geräteaufstellung und Laufzettel
 // einlesen und aus den Servex-Vorlagen (web/vorlagen bzw. eigene Vorlagen unter Einstellungen › Firma & Dokumente › Word-Vorlagen) erzeugen.
 import { zipLesen, zipSchreiben } from './dateien.js';
 import { api } from './speicher.js';

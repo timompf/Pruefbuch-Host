@@ -36,3 +36,21 @@ def unterschrift_spaeter(pg, warten=4000):
         pg.locator("dialog[open] [data-zu]").last.click(); pg.wait_for_selector("dialog[open] #sigc", state="detached")
     except Exception:
         pass
+
+
+def beispielbestand(pg, pfad):
+    """Beispielbestand (Servicebuch-Export, tests/beispieldaten/beispielbestand.json) als angemeldeter Administrator über die Schnittstelle
+    einlesen und abgleichen – die Einstellungen haben dafür keinen Knopf mehr (Datenübernahme seit 20.12.2026 entfernt)."""
+    import json, os
+    with open(pfad, encoding="utf-8") as f:
+        x = json.load(f)
+    import base64
+    with open(os.path.join(os.path.dirname(pfad), "foto_mangel.png"), "rb") as f:
+        foto = base64.b64encode(f.read()).decode()
+    # Mangel m1 trägt ein Foto (fabc): Dateien gehören nicht zum Export, deshalb einzeln hochladen
+    r = pg.evaluate("""async ([x, foto]) => { const SP = await import('./js/speicher.js'); const r = await SP.api('import/servicebuch', { methode: 'POST', daten: x });
+      const bytes = Uint8Array.from(atob(foto), c => c.charCodeAt(0));
+      await SP.api('dateien?anlage=a1&name=fabc.png&kat=Foto&id=fabc&bezug=mangel:m1', { methode: 'POST', roh: bytes });
+      await SP.abgleich(true); return r.bericht.anzahl; }""", [x, foto])
+    assert r.get("anlage") == 2, r
+    return r

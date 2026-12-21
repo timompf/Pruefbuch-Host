@@ -114,7 +114,7 @@ pruefe(p.zeilen[0].status === 'vorhanden', `Rundreise mit 24 Monaten ohne Änder
 p = kundenPlanen([LISTE_KOPF, ...L3.map(r => r.map((c, i) => i === LISTE_KOPF.indexOf('Wt-Intervall') ? '36' : String(c)))], {}, db3);
 pruefe(p.zeilen[0].ob[0].diff.some(d => d.k === 'intervall' && d.wert === 36), 'geändertes Intervall wird erkannt');
 
-// ---- Version 1.4 (Service Assistant v89): Listen in mehreren Ständen – geänderter Kundenname, geänderte Anlagennummer, Summenzeilen, Rückkehr
+// ---- Version 1.4: Listen in mehreren Ständen – geänderter Kundenname, geänderte Anlagennummer, Summenzeilen, Rückkehr
 const dbS = () => DB({ kunden: [{ id: 'k1', name: 'Alpha GmbH', nr: '100', strasse: 'Weg 1', plz: '30159', ort: 'Hannover' }], objekte: [{ id: 'o1', kunde: 'k1', name: 'Haus A', strasse: 'Weg 1', plz: '30159', ort: 'Hannover' }],
   anlagen: [{ id: 'a1', objekt: 'o1', typ: 'BMA', bez: 'BMA 10357', anr: '10357', soll: [true, true, true, true] }] });
 p = kundenPlanen([H, z('Alpha GmbH & Co. KG', '100', 'Haus A', { anr: '10357' })], {}, dbS());

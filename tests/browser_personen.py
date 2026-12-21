@@ -1,5 +1,5 @@
 """Browsertest – Technikerverwaltung (Liste vom 14.12.2026, Paket B).
-Aufruf: python tests/browser_personen.py [personen_import|techniker|mehrdeutig]"""
+Aufruf: python tests/browser_personen.py [personen_import|techniker|vorschlag|mehrdeutig]"""
 import sys, os, re, time
 from playwright.sync_api import sync_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -97,8 +97,8 @@ try:
             pg.reload(); pg.wait_for_selector("table.k-techniker"); pg.wait_for_timeout(1500)
             pg.locator('[data-pe][aria-label="MÜLLER HANS auswählen"]').check()
             pg.locator('[data-pe][aria-label="Hans Müller auswählen"]').check()
-            pg.locator('[data-a="peZusammen"]').click(); pg.wait_for_selector("dialog[open] select")
-            pg.locator("dialog[open] select").select_option(label="Hans Müller"); ok(pg)
+            pg.locator('[data-a="peZusammen"]').click(); pg.wait_for_selector('dialog[open] [name="pe-ziel"]')
+            pg.locator('dialog[open] [aria-label="Hans Müller bleibt"]').check()
             pg.wait_for_selector("dialog[open]:has-text('Datensätze werden geändert')")
             L.pruefe("2 Datensätze werden geändert" in pg.inner_text("dialog[open]"), "Vorschau nennt genau 2 Datensätze (Anlage a1 und Termin tmh)", pg.inner_text("dialog[open]"))
             L.pruefe("1 abgeschlossenes Protokoll bleibt unverändert (die alte Schreibweise bleibt als Alias zugeordnet)" in pg.inner_text("dialog[open]"), "Vorschau nennt das abgeschlossene Protokoll", pg.inner_text("dialog[open]"))
@@ -155,10 +155,11 @@ try:
             speichere(pg, "anlage", "a1", {"techniker": "H. Müller"})
             pg.goto(U.host + "/#/einstellungen/techniker"); pg.wait_for_selector('[aria-label="H. Müller auswählen"]'); pg.wait_for_timeout(800)
             pg.locator('[data-pe][aria-label="H. Müller auswählen"]').check(); pg.locator('[data-pe][aria-label="Hans Müller auswählen"]').check()
-            pg.locator('[data-a="peZusammen"]').click(); pg.wait_for_selector("dialog[open] select")
-            gew = pg.evaluate("(() => { const s = document.querySelector('dialog[open] select'); return s.options[s.selectedIndex].text; })()")
-            L.pruefe(gew == "Hans Müller", "Ziel mit Konto vorgewählt", gew)
-            pg.locator("dialog[open] select").select_option(label="H. Müller"); ok(pg)
+            pg.locator('[data-a="peZusammen"]').click(); pg.wait_for_selector('dialog[open] [name="pe-ziel"]')
+            gew = pg.evaluate("document.querySelector('dialog[open] [name=\"pe-ziel\"]:checked').getAttribute('aria-label')")
+            L.pruefe(gew == "Hans Müller bleibt", "Ziel mit Konto vorgewählt", gew)
+            L.pruefe(pg.locator("dialog[open] .pe-kontohinweis").count() == 0, "Ziel = Konto: kein Hinweis")
+            pg.locator('dialog[open] [aria-label="H. Müller bleibt"]').check()
             pg.wait_for_selector("dialog[open]:has-text('erkennen das Konto über seinen Namen')")
             L.pruefe("nur zugewiesene Anlagen" in pg.inner_text("dialog[open]"), "anderes Ziel als das Konto: Rückfrage mit Grund", pg.inner_text("dialog[open]"))
             pg.locator("dialog[open] button[value=abbrechen], dialog[open] button:has-text('Abbrechen')").first.click(); pg.wait_for_timeout(500)
@@ -183,6 +184,50 @@ try:
             L.pruefe(pg2.locator('.seitenmenue a[href="#/einstellungen/techniker"]').count() == 0 and pg2.locator('.seitenmenue a[href="#/einstellungen/abgleich"]').count() == 1, "als Techniker fehlt der Reiter „Techniker“")
             pg2.goto(U.host + "/#/einstellungen/techniker"); pg2.wait_for_selector(".seitenmenue"); pg2.wait_for_timeout(500)
             L.pruefe(pg2.locator("table.k-techniker").count() == 0, "Direktaufruf #/einstellungen/techniker als Techniker zeigt die Verwaltung nicht")
+        if teil("vorschlag"):
+            # Vorschläge zum Zusammenführen (20.12.2026): ähnliche Schreibweisen oben, Zusammenführen in einem Dialog, „Verschiedene Personen“ merken
+            speichere(pg, "anlage", "vs1", {"techniker": "Karla Schulz"})
+            speichere(pg, "termin", "vs2", {"anlage": "vs1", "techniker": "SCHULZ K.", "jahr": 2026, "quartal": 2})
+            speichere(pg, "termin", "vs3", {"anlage": "vs1", "techniker": "Karla Schluz", "jahr": 2026, "quartal": 3})
+            speichere(pg, "termin", "vs4", {"anlage": "vs1", "techniker": "Otto Rot", "jahr": 2026, "quartal": 1})
+            speichere(pg, "termin", "vs5", {"anlage": "vs1", "techniker": "O. Rot", "jahr": 2026, "quartal": 4})
+            if pg.locator("dialog[open]").count():
+                pg.keyboard.press("Escape")
+            pg.goto(U.host + "/#/"); pg.wait_for_selector("#haupt")
+            pg.goto(U.host + "/#/einstellungen/techniker"); pg.wait_for_selector("table.k-techniker"); pg.wait_for_timeout(800)
+            vz = lambda t: pg.locator(".pe-vorschlaege li", has_text=t)
+            warte(pg, "document.querySelectorAll('.pe-vorschlaege li').length >= 2", 8000)
+            L.pruefe(vz("Karla Schulz").count() == 1 and "SCHULZ K." in vz("Karla Schulz").inner_text() and "Karla Schluz" in vz("Karla Schulz").inner_text(), "Vorschlag fasst Karla Schulz, SCHULZ K. und Karla Schluz zusammen", pg.inner_text(".pe-vorschlaege"))
+            L.pruefe(vz("Karla Schulz").locator("b").inner_text() == "Karla Schulz", "ausgeschriebener Name ist als Ziel fett", vz("Karla Schulz").inner_html())
+            x = [b.bounding_box()["x"] for b in pg.locator('.pe-vorschlaege [data-a="peVorschlag"]').all()]
+            L.pruefe(len(x) >= 2 and max(x) - min(x) < 1, "Knöpfe der Vorschläge stehen untereinander", x)
+            pg.set_viewport_size({"width": 390, "height": 844}); pg.wait_for_timeout(500)
+            br = pg.evaluate("document.querySelector('.pe-vorschlaege li > span').getBoundingClientRect().width")
+            L.pruefe(br > 250, "Handy: Namen des Vorschlags in voller Breite über den Knöpfen", br)
+            pg.set_viewport_size({"width": 1300, "height": 900}); pg.wait_for_timeout(500)
+            vz("Karla Schulz").locator('[data-a="peVorschlag"]').click(); pg.wait_for_selector('dialog[open] [name="pe-ziel"]')
+            gew = pg.evaluate("document.querySelector('dialog[open] [name=\"pe-ziel\"]:checked').getAttribute('aria-label')")
+            L.pruefe(gew == "Karla Schulz bleibt", "Ziel vorgewählt", gew)
+            L.pruefe("2 Datensätze werden geändert" in pg.inner_text("dialog[open] #pe-vorschau"), "Vorschau zählt sofort", pg.inner_text("dialog[open] #pe-vorschau"))
+            pg.locator('dialog[open] [aria-label="Karla Schluz zusammenführen"]').uncheck()
+            warte(pg, "document.querySelector('dialog[open] #pe-vorschau').innerText.includes('1 Datensatz wird')", 3000)
+            L.pruefe("1 Datensatz wird geändert" in pg.inner_text("dialog[open] #pe-vorschau"), "Vorschau passt sich beim Abwählen an", pg.inner_text("dialog[open] #pe-vorschau"))
+            ok(pg)
+            warte(pg, "!document.querySelector('dialog[open]')", 5000)
+            L.pruefe(hol(pg, "vs2").get("techniker") == "Karla Schulz" and hol(pg, "vs3").get("techniker") == "Karla Schluz", "nur ausgewählte Schreibweisen ersetzt", [hol(pg, "vs2"), hol(pg, "vs3")])
+            ks = [x for x in personen(pg) if x["name"] == "Karla Schulz"]
+            L.pruefe(len(ks) == 1 and "SCHULZ K." in ks[0].get("aliase", []), "Person Karla Schulz mit Alias", ks)
+            warte(pg, "!document.querySelector('.pe-vorschlaege') || ![...document.querySelectorAll('.pe-vorschlaege li')].some(l => l.innerText.includes('Schluz'))", 8000)
+            L.pruefe(vz("Schluz").count() == 0, "abgewählte Schreibweise wird nicht wieder vorgeschlagen")
+            vz("Otto Rot").locator('[data-a="peVerschieden"]').click()
+            warte(pg, "![...document.querySelectorAll('.pe-vorschlaege li')].some(l => l.innerText.includes('Otto Rot'))", 8000)
+            L.pruefe(vz("Otto Rot").count() == 0 and hol(pg, "vs5").get("techniker") == "O. Rot", "„Verschiedene Personen“ blendet den Vorschlag aus und ändert nichts")
+            for _ in range(40):
+                if pg.evaluate("async () => (await import('./js/speicher.js')).S.offen") == 0:
+                    break
+                time.sleep(0.25)
+            pg.reload(); pg.wait_for_selector("table.k-techniker"); pg.wait_for_timeout(800)
+            L.pruefe(vz("Otto Rot").count() == 0, "„Verschiedene Personen“ bleibt nach Neuladen gemerkt", [hol(pg, "technikerverschieden"), pg.inner_text(".pe-vorschlaege") if pg.locator(".pe-vorschlaege").count() else ""])
         if teil("mehrdeutig"):
             # P1.7 (Entwurf 15.12.2026, P1.4): zwei Konten mit gleichem Namensschlüssel tragen die Marke, bis ihnen eine Person zugeordnet ist
             ids = {}

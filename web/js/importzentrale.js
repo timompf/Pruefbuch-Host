@@ -32,7 +32,7 @@ async function kontext(art, id) {
 /** Vorschlag (iv_zentrale) aus einem gelesenen Import P */
 function vorschlagAus(P, dateien, alt = null) {
   const zu = e => F.artikelZuordnen(e), B = P.baugruppen || [];   // Zentrale ohne Typ (Hekatron-XML): aus der Hauptrechner-Baugruppe ihrer Nummer
-  P = { ...P, zentralen: (P.zentralen || []).map(z => { if (z.typ) return z; const t = ZA.zentraleAusBaugruppen(B.filter(b => String(b.znr ?? '1') === String(z.nr ?? '1')), F.GERAETETYPEN, zu); return t ? { ...z, marke: z.marke || t.marke, typ: t.typ, bez: z.bez || t.bez } : z; }) };
+  P = { ...P, zentralen: (P.zentralen || []).map(z => { if (z.typ) { const zt = ZA.zentraleTyp(z, F.GERAETETYPEN, zu); return zt ? { ...z, marke: z.marke || zt.marke, typ: zt.typ } : z; } const t = ZA.zentraleAusBaugruppen(B.filter(b => String(b.znr ?? '1') === String(z.nr ?? '1')), F.GERAETETYPEN, zu); return t ? { ...z, marke: z.marke || t.marke, typ: t.typ, bez: z.bez || t.bez } : z; }) };
   const { netzgeraete } = importeNetz(P), haupt = alt?.haupt || ZA.hauptzentraleVorschlag(P.zentralen || [], P.geraete || []);
   const netz = SG.geraeteVorschlag([], P.akkus || [], { netzgeraete }).filter(g => g.ziel === 'netz');
   return { zeit: jetztIso(), dateien, fmt: P.fmt || '', zentralen: P.zentralen || [], baugruppen: P.baugruppen || [], netz, geraete: (P.geraete || []).filter(g => g && g.kat !== 'netzteil'),
@@ -71,7 +71,7 @@ export async function importZentraleAnsicht(el, { art, id }) {
   // Erklärungen zu Karten, Abgleich und Anlagenänderung stehen in der Hilfe (Wiki „bedienung-import“, Vorgabe 20.12.2026: große Erklärtexte in die Hilfe)
   const kopf = `<div class="titelzeile"><h3>Import &amp; Zentrale</h3>${await anleitung(K.a)}</div>
     <p class="mut" id="iz-kurz">Dateien der Zentrale wählen (auch mehrere) und je Karte übernehmen – Vorhandenes wird nicht doppelt angelegt.${an ? '' : ' Alles geht in den Entwurf dieses Vorgangs.'}</p>
-    ${K.darf ? `<div class="iz-datei" id="iz-kopf"><input type="file" id="iz-datei" multiple accept=".csv,.txt,.xlsx,.xml,.docx,.pdf,.mdb,.zip,.xls" aria-label="Dateien der Zentrale wählen"> <label class="check"><input type="checkbox" id="mi-wr" checked> Hekatron: Melderalter aus der Betriebszeit berechnen</label></div>` : ''}
+    ${K.darf ? `<div class="iz-datei" id="iz-kopf"><input type="file" id="iz-datei" multiple accept=".csv,.txt,.xlsx,.xml,.docx,.pdf,.mdb,.zip,.xls" aria-label="Dateien der Zentrale wählen"> <label class="check"><input type="checkbox" id="mi-wr" checked> Melderalter aus der Betriebszeit berechnen</label></div>` : ''}
     ${iv ? `<p class="klein" id="iz-quelle"><b>${esc(iv.fmt || 'Import')}</b> · ${esc((iv.dateien || []).join(', '))} · gelesen ${esc(de(iv.zeit))}${K.darf ? ' <button class="b mini ohnerand" data-a="izVerwerfen">Vorschlag verwerfen</button>' : ''}</p>` : ''}`;
   if (!iv) { el.innerHTML = `${kopf}<p class="leer" id="iz-leer">Noch keine Datei gelesen.</p>${verlaufHtml(K.a)}`; return; }
   const kn = (bereich, n, txt = 'Übernehmen') => { if (!K.darf) return ''; if (iv.erledigt?.[bereich] && !n) return '<button class="b" disabled>✓ übernommen</button>';

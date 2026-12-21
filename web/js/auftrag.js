@@ -48,7 +48,7 @@ export function ketteVon(au, P = phasenVon(au.id)) {
 /** Ablaufstand des Auftrags (geplant · arbeit · pausiert · gemeldet · abgeschlossen) – vom Programm berechnet */
 export const ablaufstandVon = (au, P = phasenVon(au.id)) => K.ablaufstand({ auftrag: au, phasen: phasenMitStand(au, P), fertig: F.auftragFertig(au) });
 const PRUEF_SCHRITTE = K.PRUEF_SCHRITTE;
-let MIT_NEU = false;      // zeigt die Ablaufleiste „＋“ (Schritt anlegen)? Dann entfällt der zweite Weg im Schrittkopf und in der Karte „Schritte“
+let MIT_NEU = false, EINZEL = false;      // zeigt die Ablaufleiste „＋“ (Schritt anlegen)? Dann entfällt der zweite Weg im Schrittkopf und in der Karte „Schritte“
 const STANDFARBE = { geplant: 'grau', arbeit: 'blau', pausiert: 'gelb', gemeldet: 'gelb', abgeschlossen: 'gruen' };
 /** Marke mit dem Ablaufstand – überall dieselbe (Kopf des Auftrags, Auftragsliste, Mein Bereich) */
 export const standMarke = (au, P, id = '') => { const st = ablaufstandVon(au, P); return `<span class="marke ${STANDFARBE[st]} au-ablaufstand"${id ? ` id="${id}"` : ''} data-stand="${st}">${esc(K.ABLAUF_NAMEN[st])}</span>`; };
@@ -73,6 +73,7 @@ export async function auftragSeite(el, id, reiter, abschnitt, eigen = null) {   
   const aktivG = einzel && aktiv === 'dokumente' ? 'uebersicht' : aktiv;
   const an0 = hol(ph?.anlage || au.anlage), ob0 = an0?.objekt ? hol(an0.objekt) : null;
   const titel = einzel && ph ? `${esc(PH.reiterName(ph))} <small class="mut">${esc([ob0?.name, an0 ? F.anlageTitel(an0, true) : ''].filter(Boolean).join(' · '))}</small>` : `${au.intern ? 'Interner Auftrag' : 'Auftrag'} ${esc(au.nummer || '')} <small class="mut">${esc(au.titel || '')}</small>`;
+  EINZEL = einzel;
   MIT_NEU = !einzel && F.darf(1) && F.darfTaetig('auftraege') && !F.auftragFertig(au);      // Teil F: „＋ Schritt anlegen“ am Ende der Leiste
   // Navigationsleiste links (Entwurf 2026-12-20): Gruppen Auftrag · Arbeiten · Phasen · Schritte, darunter die Abschnitte
   const abschnitteVon = vid => { const p = P.find(x => x.id === vid); if (!p) return null; const T = PH.teilen(p.art);
@@ -104,10 +105,13 @@ async function phaseZeichnen(c, au, ph, abschnitt, lauf) {
   const z = z0, basis = `#/auftrag/${au.id}/phase-${ph.id}`, a = hol(ph.anlage);
   const k = F.vertragskundeVon(a) || F.auftragskundeVon(au), ob = a?.objekt ? hol(a.objekt) : null;
   const tab = ['ibn', 'unterweisung', 'uebergabe'].includes(ph.art) ? F.tabVon(hol(ph.id)) : null;
-  c.innerHTML = `<div class="phasenkopf karte"><div class="pk-zeile"><h2>${esc(PH.reiterName(ph))}${ph.titel ? ` <small class="mut">${esc(ph.titel)}</small>` : ''}</h2>${STATUS(ph.status)}
-      <span class="mut">${de(ph.datum)}${a ? ' · ' + esc(F.anlageTitel(a, true)) : ''}</span><button type="button" class="b" id="ph-kunde" data-a="phKunde" data-anlage="${esc(ph.anlage || '')}" data-au="${esc(au.id)}" title="Kunde, Objekt und Ansprechpartner vor Ort">Kunde</button><div class="knopfreihe" id="ph-knoepfe"></div>${MIT_NEU ? '' : PT.folgeKarte(au, ph)}</div>
-      <div class="pk-zeile mut klein">${esc([k?.name, ob?.name].filter(Boolean).join(' › '))}${ph.techniker ? ' · ' + esc([].concat(ph.techniker).join(', ')) : ''}
-      ${tab ? `<span class="pk-tab">TAB: <a href="${basis}/checkliste">${esc(tab.profil.id === 'keine' ? 'keine gewählt' : tab.profil.name)}</a></span>` : ''}</div>
+  // Kopf (Rückmeldung 20.12.2026): oben Stand, Datum, Anlage, Kunde › Objekt, TAB; darunter eine feste Knopfzeile –
+  // links „Kunde“ und „＋ Schritt“, rechts die Knöpfe des Vorgangs mit „⋯“ am Ende. Im internen Auftrag mit einem Vorgang steht der Name schon im Seitentitel.
+  const info = [de(ph.datum), EINZEL || !a ? '' : esc(F.anlageTitel(a, true))].filter(Boolean).join(' · ');
+  c.innerHTML = `<div class="phasenkopf karte${EINZEL ? ' einzel' : ''}"><div class="pk-zeile pk-kopf">${EINZEL ? '' : `<h2>${esc(PH.reiterName(ph))}${ph.titel ? ` <small class="mut">${esc(ph.titel)}</small>` : ''}</h2>`}${STATUS(ph.status)}
+      <span class="mut">${info}</span>${tab ? `<span class="pk-tab mut klein">TAB: <a href="${basis}/checkliste">${esc(tab.profil.id === 'keine' ? 'keine gewählt' : tab.profil.name)}</a></span>` : ''}</div>
+      <div class="pk-zeile pk-wer mut klein">${esc([k?.name, ob?.name].filter(Boolean).join(' › '))}${ph.techniker ? ' · ' + esc([].concat(ph.techniker).join(', ')) : ''}</div>
+      <div class="pk-knoepfe"><div class="pk-neben"><button type="button" class="b" id="ph-kunde" data-a="phKunde" data-anlage="${esc(ph.anlage || '')}" data-au="${esc(au.id)}" title="Kunde, Objekt und Ansprechpartner vor Ort">Kunde</button>${MIT_NEU ? '' : PT.folgeKarte(au, ph)}</div><div class="knopfreihe" id="ph-knoepfe"></div></div>
       ${(PH.ABSCHNITTE[ph.art] || PH.ABSCHNITTE.errichtung).includes('ueberblick') ? '' : PT.kennzahlenHtml(au, ph)}</div>
     <div class="phase-inhalt" id="ph-inhalt"></div>`;
   const d = $('#ph-inhalt'), v = hol(ph.id), kn = $('#ph-knoepfe');   // Knöpfe des Vorgangs im Kopf, in jedem Abschnitt gleich (B1)

@@ -343,7 +343,8 @@ export function herunterladen(name, inhalt, typ = 'application/json') {
 }
 
 /** Design je Gerät: Farbmodus (auto/hell/dunkel), Farbe, Form – gespeichert im Browser */
-export function designAnwenden() { let d = {}; try { d = JSON.parse(localStorage.getItem('servicebuch-design') || '{}'); } catch (e) { /* Standard */ } const h = document.documentElement; for (const k of ['modus', 'farbe', 'form']) { if (d[k]) h.dataset[k] = d[k]; else delete h.dataset[k]; } return d; }
+export function designAnwenden() { let d = {}; try { d = JSON.parse(localStorage.getItem('servicebuch-design') || '{}'); } catch (e) { /* Standard */ } if (d.farbe === 'assistant') { d.farbe = 'papier'; try { localStorage.setItem('servicebuch-design', JSON.stringify(d)); } catch (e) { /* ohne Speicher */ } }   // alter Name des Designs „Papier“
+  const h = document.documentElement; for (const k of ['modus', 'farbe', 'form']) { if (d[k]) h.dataset[k] = d[k]; else delete h.dataset[k]; } return d; }
 designAnwenden();
 
 // ---------- Bluetooth (nur in der Android-App): Auswahl des PCs für den Abgleich ohne Netzwerk

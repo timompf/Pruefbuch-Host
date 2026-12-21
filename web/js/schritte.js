@@ -25,17 +25,22 @@ function zeilenFuer(auftrag, art) {
 const listen = (auftrag, art) => { const z = zeilenFuer(auftrag, art);
   return `<ul class="schlicht sc-liste" id="sc-liste">${z.haupt.map(zeile).join('')}</ul>
     <details class="sc-weitere"><summary>Weitere Schritte ergänzen</summary><ul class="schlicht sc-liste" id="sc-weitere">${z.weitere.map(zeile).join('')}</ul></details>`; };
-/** Abschnitt „Auftragsart und Schritte“ im Auftragsdialog */
-export function schritteHtml(auftrag, art) {
-  const a = art || auftrag?.art || (auftrag?.id ? '' : 'sonstiges'), ohne = !K.schritteVon(auftrag).length;      // neuer Auftrag: „Sonstiges“ vorbelegt (ein Schritt „Arbeiten“ – wie bisher)
-  return `<fieldset class="feld breit" id="au-schritte" ${ohne ? 'data-ohne="1"' : ''}><legend>Auftragsart und Schritte</legend>
-    <label class="feld"><span>Auftragsart</span><select id="f-auart" data-c="scArt">${auftrag?.id && !auftrag.art ? '<option value="">– keine (bisheriger Auftrag) –</option>' : ''}
-      ${Object.entries(K.AUFTRAGSARTEN).map(([k, n]) => `<option value="${k}" ${k === a ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
+const startArt = auftrag => auftrag?.art || (auftrag?.id ? '' : 'sonstiges');      // neuer Auftrag: „Sonstiges“ vorbelegt (ein Schritt „Arbeiten“ – wie bisher)
+/** Auswahl „Auftragsart“ – steht im Auftragsdialog ganz oben (20.12.2026: geführtes Anlegen), weil Titel, Grund des Besuches und Schritte daraus folgen */
+export function artFeld(auftrag) {
+  const a = startArt(auftrag);
+  return `<label class="feld"><span>Auftragsart</span><select id="f-auart" data-c="scArt">${auftrag?.id && !auftrag.art ? '<option value="">– keine (bisheriger Auftrag) –</option>' : ''}
+      ${Object.entries(K.AUFTRAGSARTEN).map(([k, n]) => `<option value="${k}" ${k === a ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>`;
+}
+/** Abschnitt „Schritte“ im Auftragsdialog (Vorschläge der Auftragsart) */
+export function schritteHtml(auftrag) {
+  const ohne = !K.schritteVon(auftrag).length;
+  return `<div class="feld breit" id="au-schritte" ${ohne ? 'data-ohne="1"' : ''}>
     <p class="mut klein">Die Auftragsart schlägt die Schritte vor. Haken entfernen streicht einen Schritt, die Pfeile ändern die Reihenfolge. „Abschluss“ steht immer am Ende.</p>
-    <div id="sc-listen">${listen(auftrag, a)}</div></fieldset>`;
+    <div id="sc-listen">${listen(auftrag, startArt(auftrag))}</div></div>`;
 }
 /** Auftragsart gewechselt: ohne vorhandene Schritte die Vorschläge neu setzen; vorhandene Schritte bleiben */
-A.scArt = el => { const f = el.closest('#au-schritte'); if (f?.dataset.ohne) $('#sc-listen', f).innerHTML = listen(null, el.value); };      // solange es noch keine Schritte gibt: Vorschläge der gewählten Art
+A.scArt = el => { const f = $('#au-schritte', el.closest('dialog') || document); if (f?.dataset.ohne) $('#sc-listen', f).innerHTML = listen(null, el.value); };      // solange es noch keine Schritte gibt: Vorschläge der gewählten Art
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-sc]'); if (!b) return;
   const li = b.closest('.sc-zeile'), nb = b.dataset.sc === 'auf' ? li.previousElementSibling : li.nextElementSibling;

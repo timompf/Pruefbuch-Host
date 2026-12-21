@@ -58,9 +58,9 @@ t(C.vorgabeFuer('unterweisung', 'bma', {}) === C.VORGABE.unterweisung.bma && C.v
 // TAB-Profile (Spec 2026-12-11, A2) und Zugehörigkeit der Punkte (Tabelle Z)
 { const fs = await import('fs'); const P = JSON.parse(fs.readFileSync(BASIS + '/web/tab.json', 'utf8')); const pr = id => P.profile.find(x => x.id === id);
   const ids = L => L.flatMap(g => g.punkte).map(p => p.id), pt = (L, id) => L.flatMap(g => g.punkte).find(p => p.id === id), grOf = (L, id) => L.find(g => g.punkte.some(p => p.id === id))?.gruppe;
-  const R = C.mitTab(Ue, 'uebergabe', pr('region-hannover'));
-  t(pt(R, 't_rh_13')?.kat === 'P-TAB' && grOf(R, 't_rh_13') === 'Dokumentation' && pt(R, 't_rh_13').tab === 'Region Hannover 01/2025', 'TAB-Punkt in seiner Gruppe, P-TAB, mit Profilname', pt(R, 't_rh_13'));
-  t(ids(Ue).length + 2 === ids(R).length && ids(Ue).every(i => ids(R).includes(i)), 'Grundliste bleibt vollständig');
+  const R = C.mitTab(Ue, 'uebergabe', pr('hannover-stadt'));
+  t(pt(R, 't_hs_13')?.kat === 'P-TAB' && grOf(R, 't_hs_13') === 'Dokumentation' && pt(R, 't_hs_13').tab === 'Stadt Hannover 01/2026', 'TAB-Punkt in seiner Gruppe, P-TAB, mit Profilname', pt(R, 't_hs_13'));
+  t(ids(Ue).length + 1 === ids(R).length && ids(Ue).every(i => ids(R).includes(i)), 'Grundliste bleibt vollständig');
   t(pt(C.mitTab(U, 'unterweisung', pr('hannover-stadt')), 'u_fw_laufkarten').text.includes('A3'), 'ersetzt: Text des allgemeinen Punkts angepasst');
   t(pt(U, 'u_fw_laufkarten').text.includes('A3') === false, 'mitTab ändert die Vorgabe selbst nicht');
   const mitFrei = [...Ue, { gruppe: 'Weitere Punkte', punkte: [] }];
@@ -68,14 +68,14 @@ t(C.vorgabeFuer('unterweisung', 'bma', {}) === C.VORGABE.unterweisung.bma && C.v
   t(W.at(-1).gruppe === 'Weitere Punkte' && W.at(-2).gruppe === 'Ganz neu', 'unbekannte Gruppe: neu vor „Weitere Punkte“', W.map(g => g.gruppe));
   t(JSON.stringify(C.mitTab(Ue, 'uebergabe', null)) === JSON.stringify(Ue) && JSON.stringify(C.mitTab(Ue, 'uebergabe', pr('keine'))) === JSON.stringify(Ue), 'ohne Profil bzw. „keine“: Grundliste unverändert');
   const an = (L, o, id) => pt(C.checklisteStand({}, L, o), id).an;
-  t(an(R, { tabAktiv: true }, 't_rh_13') === true && an(R, { tabAktiv: true }, 'ue_doku_laufkarten') === true, 'TAB aktiv: P-TAB vorangekreuzt');
+  t(an(R, { tabAktiv: true }, 't_hs_13') === true && an(R, { tabAktiv: true }, 'ue_doku_laufkarten') === true, 'TAB aktiv: P-TAB vorangekreuzt');
   t(an(R, {}, 'ue_doku_laufkarten') === false && an(R, { tabAktiv: false }, 'ue_doku_laufkarten') === false, 'ohne TAB: P-TAB nicht vorangekreuzt (wie bisher)');
-  t(pt(C.checklisteStand({}, R, { tabAktiv: true }), 't_rh_13').tab === 'Region Hannover 01/2025', 'Stand trägt Profilname und Stand');
-  const F1 = C.festschreiben({}, R, pr('region-hannover'), { tabAktiv: true });
-  t(JSON.stringify(F1.cktab) === JSON.stringify({ id: 'region-hannover', name: 'Region Hannover', stand: '01/2025' }) && F1.ck_t_rh_13?.an === true, 'Festschreiben: cktab und TAB-Punkt', F1.cktab);
+  t(pt(C.checklisteStand({}, R, { tabAktiv: true }), 't_hs_13').tab === 'Stadt Hannover 01/2026', 'Stand trägt Profilname und Stand');
+  const F1 = C.festschreiben({}, R, pr('hannover-stadt'), { tabAktiv: true });
+  t(JSON.stringify(F1.cktab) === JSON.stringify({ id: 'hannover-stadt', name: 'Stadt Hannover', stand: '01/2026' }) && F1.ck_t_hs_13?.an === true, 'Festschreiben: cktab und TAB-Punkt', F1.cktab);
   t(!('cktab' in C.festschreiben({}, Ue, pr('keine'))), 'Profil „keine“: kein cktab');
   const fest = C.checklisteStand({ ...F1 }, []);
-  t(!ids(fest).includes('tab') && !ids(fest).includes('ktab') && ids(fest).includes('t_rh_13'), 'festgeschriebener Stand: cktab ist kein Punkt, TAB-Punkt bleibt');
+  t(!ids(fest).includes('tab') && !ids(fest).includes('ktab') && ids(fest).includes('t_hs_13'), 'festgeschriebener Stand: cktab ist kein Punkt, TAB-Punkt bleibt');
   t(JSON.stringify(C.festschreiben(F1, Ue, pr('peine'))) === JSON.stringify(Object.fromEntries(Object.entries(F1).filter(([k]) => k.startsWith('ck')))), 'festgeschrieben: späterer Profilwechsel ändert nichts');
   t(wirft(() => C.abwahlPruefen({ kat: 'P-TAB' }, '', true), /Begründung/) && !wirft(() => C.abwahlPruefen({ kat: 'P-TAB' }, '', false), /./), 'Abwahl P-TAB: Begründung nur bei geltender TAB');
   // Tabelle Z
@@ -89,8 +89,13 @@ t(C.vorgabeFuer('unterweisung', 'bma', {}) === C.VORGABE.unterweisung.bma && C.v
 // IBN: Grundliste „Abnahme & Aufschaltung“ aus den Katalogabschnitten (Task 3)
 { const fs = await import('fs'); const K = JSON.parse(fs.readFileSync(BASIS + '/web/katalog.json', 'utf8'));
   const G = C.ibnGrundliste(K.ibn.BMA), ids = G.flatMap(g => g.punkte).map(p => p.id), pt = id => G.flatMap(g => g.punkte).find(p => p.id === id);
-  t(G.map(g => g.gruppe).join('|') === 'Unterlagen vor Beginn|Abnahme|Aufschaltung|Dokumentation an der Anlage', 'IBN-Gruppen in Reihenfolge', G.map(g => g.gruppe));
-  t(['u01', 'g07', 'w7', 'd03', 'ab_ibs', 'ab_sv', 'ab_sv_loesch'].every(i => ids.includes(i)), 'IBN-Grundliste enthält Katalog- und neue Punkte', ids);
+  t(G.map(g => g.gruppe).join('|') === C.IBN_BMA_GRUPPEN.join('|') && C.IBN_BMA_GRUPPEN.length === 7 && C.IBN_BMA_GRUPPEN.slice(0, 6).every(x => x.startsWith('Vorbereitung: ')) && C.IBN_BMA_GRUPPEN[6] === 'Am Termin: Abnahme und Aufschaltung', 'IBN-Gruppen BMA: Vorbereitung in Schritten, dann der Termin', G.map(g => g.gruppe));
+  t(['u01', 'g07', 'w7', 'd03', 'ab_ibs', 'ab_sv', 'ab_sv_loesch', 'ab_antrag', 'ab_ue_vertrag', 'ab_schliessung', 'ab_lk_freigabe', 'ab_fibs', 'ab_ersatz', 'ab_anwesend'].every(i => ids.includes(i)), 'IBN-Grundliste enthält Katalog- und neue Punkte', ids);
+  // Auftrag 20.12.2026: Doppeltes zusammengeführt, Übergabe-Punkte nur noch in der Übergabe
+  t(['u03', 'u05', 'd02', 'd08', 'g04', 'g05'].every(i => !ids.includes(i)) && new Set(ids).size === ids.length, 'IBN-Grundliste ohne doppelte bzw. Übergabe-Punkte', ids);
+  t(pt('u02').alt.includes('u03') && /Steuermatrix/.test(pt('u02').text) && pt('ab_ibs').alt.includes('u05'), 'zusammengeführte Grundpunkte tragen die alte Kennung', [pt('u02'), pt('ab_ibs')]);
+  t(C.checklisteStand({ ck_u03: { an: true } }, G).flatMap(g => g.punkte).find(p => p.id === 'u02').an === true && C.festschreiben({ ck_u03: { an: true } }, G).ck_u02.an === true && C.festschreiben({ ck_u03: { an: true } }, G).ck_u03 === null, 'Haken unter alter Kennung zählt beim zusammengeführten Punkt und wird umgeschrieben');
+  t(G.at(-1).punkte.map(p => p.id).join() === 'ab_anwesend,w6,w7,g07', 'Am Termin: Anwesende, ÜE-Nr., Probealarm, Abnahme', G.at(-1).punkte.map(p => p.id));
   t(pt('w1').kat === 'P-TAB' && pt('u01').kat === 'P' && pt('ab_ibs').kat === 'P' && pt('ab_ibs').norm === 'DIN 14675-1, 8.3' && pt('ab_sv').kat === 'P-TAB' && pt('ab_sv_loesch').kat === 'E', 'Kategorien');
   t(pt('w6').eingabe === 't' && !pt('w7').eingabe, 'Eingabepunkte des Katalogs behalten ihr Eingabefeld (Text)', pt('w6'));
   const E = C.ibnGrundliste(K.ibn.EMA);
@@ -104,7 +109,20 @@ t(C.vorgabeFuer('unterweisung', 'bma', {}) === C.VORGABE.unterweisung.bma && C.v
   const S3 = C.checklisteStand({ ckfest: true, ck_ue_ibn: { an: true }, ck_w1: { an: true, text: 'Termin', gruppe: 'Aufschaltung', kat: 'P-TAB' } }, []);
   t(S3.flatMap(g => g.punkte).map(p => p.id).join() === 'w1', 'festgeschriebener Stand ohne verwaiste Felder ohne Text', S3);
   t(C.ausText(C.alsText(G), G).flatMap(g => g.punkte).find(p => p.id === 'w6')?.eingabe === 't', 'Bearbeiten als Text behält das Eingabefeld');
-  t(C.fuerDokument(S1).find(g => g.gruppe === 'Aufschaltung').punkte.some(x => /HM 4711/.test(x)), 'Dokument zeigt den Eingabewert'); }
+  t(C.fuerDokument(S1).find(g => g.gruppe === 'Am Termin: Abnahme und Aufschaltung').punkte.some(x => /HM 4711/.test(x)), 'Dokument zeigt den Eingabewert');
+  // TAB-Punkte mit Ziel: im allgemeinen Punkt zusammengeführt (Text der TAB, alte Kennung bleibt lesbar); fehlt das Ziel in der Liste: eigener Punkt
+  { const P = JSON.parse(fs.readFileSync(BASIS + '/web/tab.json', 'utf8')), pr = id => P.profile.find(x => x.id === id);
+    const H = C.mitTab(G, 'ibn', pr('hannover-stadt')), ph = id => H.flatMap(g => g.punkte).find(p => p.id === id);
+    t(!ph('t_hs_02') && /14 Tagen/.test(ph('w1').text) && ph('w1').tab === 'Stadt Hannover 01/2026' && ph('w1').alt.includes('t_hs_02'), 'Hannover: Termin mit 14 Tagen Vorlauf im Punkt w1', ph('w1'));
+    t(ph('ab_fibs').kat === 'P-TAB' && /1,60 m/.test(ph('ab_fibs').text), 'Hannover: FBF/FAT-Höhen im Punkt der Feuerwehr-Informationsstelle');
+    t(ph('ab_ersatz').kat === 'P-TAB' && pt('ab_ersatz').kat === 'E', 'Empfehlung wird durch die TAB zur Pflicht laut TAB');
+    t(ph('t_hs_05') && H.find(g => g.punkte.some(p => p.id === 't_hs_05')).gruppe === 'Vorbereitung: Feuerwehrperipherie', 'eigener TAB-Punkt in seiner Gruppe');
+    t(H.flatMap(g => g.punkte).length === ids.length + 1, 'Hannover: nur ein zusätzlicher Punkt, der Rest zusammengeführt', H.flatMap(g => g.punkte).length - ids.length);
+    t(C.checklisteStand({ ck_t_hs_02: { an: true } }, H, { offen: true }).flatMap(g => g.punkte).find(p => p.id === 'w1').an === true, 'Haken am früheren TAB-Punkt zählt beim zusammengeführten Punkt');
+    const E2 = C.mitTab([{ gruppe: 'Eigene', punkte: [{ id: 'x1', kat: 'E', text: 'x' }] }], 'ibn', pr('hannover-stadt'));
+    t(E2.flatMap(g => g.punkte).some(p => p.id === 't_hs_02' && /14 Tagen/.test(p.text)), 'eigene Liste ohne Zielpunkt: TAB-Punkt bleibt als eigener Punkt', E2.map(g => g.gruppe));
+    const Pe = C.mitTab(G, 'ibn', pr('peine')), pp = id => Pe.flatMap(g => g.punkte).find(p => p.id === id);
+    t(/nicht auf die Leitstelle/.test(pp('w7').text) && /Anhang B/.test(pp('w4').text) && pp('w4').alt.includes('t_pe_05'), 'Peine: Stör-/Sabotagemeldung im Probealarm, Betreiberbestätigung bei den erreichbaren Personen'); } }
 // Teil F (19.12.2026): Checkliste „Abnahme & Aufschaltung“ – nichts vorbelegt (offen), Abwahl ohne Begründung; andere Listen wie bisher
 {
   const alleP = L => L.flatMap(g => g.punkte);

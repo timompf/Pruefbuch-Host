@@ -16,9 +16,9 @@ t(Z.katalogStatus({}, zu).status === 'fehlt', 'leer → fehlt');
 
 // zentraleAusBaugruppen
 const r1 = Z.zentraleAusBaugruppen([{ typ: 'B9-PSU' }, { typ: 'B9-BCU-X2' }], K, zu);
-t(r1?.marke === 'Hekatron' && /^B9-X2/.test(r1?.typ) && r1?.akku?.ah === 18, 'B9-BCU-X2 → EvoxX C', r1);
-t(/X1F/.test(Z.zentraleAusBaugruppen([{ typ: 'B9-BCU-X1F' }], K, zu)?.typ || ''), 'B9-BCU-X1F → EvoxX CA');
-t(/^B8-SCU/.test(Z.zentraleAusBaugruppen([{ typ: 'B8-MCU' }], K, zu)?.typ || ''), 'B8-MCU → EvoxX M');
+t(r1?.marke === 'Hekatron' && r1?.typ === 'Integral EvoxX CX' && r1?.akku?.ah === 18, 'B9-BCU-X2 → Integral EvoxX CX', r1);
+t(Z.zentraleAusBaugruppen([{ typ: 'B9-BCU-X1F' }], K, zu)?.typ === 'Integral EvoxX CX', 'B9-BCU-X1F → Integral EvoxX CX (CA ist eine Teilzentrale der CX)');
+t(Z.zentraleAusBaugruppen([{ typ: 'B8-MCU' }], K, zu)?.typ === 'Integral EvoxX MX', 'B8-MCU → Integral EvoxX MX');
 t(Z.zentraleAusBaugruppen([{ typ: 'B8-DXI2' }], K, zu) === null, 'ohne CPU → null');
 
 // hauptzentraleVorschlag
@@ -39,6 +39,12 @@ t(Z.netzteilBedarf(null, 'Esser', zu).length === 0, 'ohne Teilnehmer leer');
 t(JSON.stringify(Z.akkuVorbelegung('B9-X2-2', K)) === '{"anz":2,"ah":18}', 'Akkus EvoxX C');
 t(Z.akkuVorbelegung('IQ8Control M', K) === null, 'ohne Angabe → null');
 { const Zx = Z.zentraleAusBaugruppen([{ marke: 'Hekatron', typ: 'B9-BCU-X2', artnr: '20-1100004-01-01' }], K, zu);
-  t(Zx?.typ === 'B9-X2-2', 'Art.-Nr. widerspricht dem Typ (B6-Nummer an B9-BCU-X2) → Typ gilt', Zx); }
+  t(Zx?.typ === 'Integral EvoxX CX', 'Art.-Nr. widerspricht dem Typ (B6-Nummer an B9-BCU-X2) → Typ gilt', Zx); }
+// zentraleTyp: Teilzentrale, Generation oder Text aus Exporten → Zentrale des Katalogs
+{ const zt = e => Z.zentraleTyp(e, K, zu)?.typ;
+  t(zt({ marke: 'Hekatron', typ: 'B9-X2-2' }) === 'Integral EvoxX CX', 'Teilzentrale B9-X2-2 → EvoxX CX');
+  t(zt({ marke: 'Hekatron', typ: 'Integral EvoxX MF - B8-SCU-C' }) === 'Integral EvoxX MX', 'DataCenter-Text EvoxX MF → EvoxX MX');
+  t(zt({ marke: 'Hekatron', typ: 'Integral IP CXF' }) === 'Integral CX' && zt({ marke: 'Hekatron', typ: 'Integral BX' }) === 'Integral BX', 'Integral IP CXF → Integral CX');
+  t(zt({ marke: 'Hekatron', typ: 'Integral EvoxX MX' }) === 'Integral EvoxX MX' && zt({ marke: 'Hekatron', typ: 'Unbekannt' }) === undefined, 'Zentrale bleibt; Unbekanntes → nichts'); }
 console.log(`zentralenausbau: ${ok} ok, ${nok} Fehler`);
 if (nok) process.exit(1);

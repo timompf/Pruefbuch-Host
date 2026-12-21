@@ -1,4 +1,4 @@
-"""Browsertest 10 (Version 1.5.1): Auswahllisten und Vorgaben in der Form des Service Assistant (Hersteller/Typen und Akkus als zwei Listen mit
+"""Browsertest 10 (Version 1.5.1): Auswahllisten und Vorgaben (Hersteller/Typen und Akkus als zwei Listen mit
 Neu/Umbenennen/Entfernen, „Liste speichern“; Lebensdauer der Melder als Zeilen), Akkutyp setzt die Kapazität am Netzteil, Popups springen nicht
 ins Textfeld, Reiterleiste bleibt beim Wechsel an ihrer Stelle (Handy-Breite).
 Aufruf: python tests/browser_v151.py http://localhost:8098   (Server mit leerem Datenordner)"""
@@ -47,7 +47,7 @@ with sync_playwright() as p:
     pg.select_option('#le-h [data-c="leGruppe"]', "emaHersteller"); expect(pg.locator("#le-hh option", has_text="Telenot")).to_have_count(1); gut("auch Einbruchmeldeanlagen und Übertragungseinrichtungen")
 
     # ---- Akkus: Hersteller und Typen mit Kapazität
-    expect(pg.locator("#le-ah option")).to_have_count(4); pg.select_option("#le-ah", label="Long"); expect(pg.locator("#le-at option", has_text="WP7.2-12")).to_have_text("WP7.2-12 – 7,2 Ah"); gut("Akkuliste mit Typen und Kapazität (Vorgabe aus dem Service Assistant)")
+    expect(pg.locator("#le-ah option")).to_have_count(4); pg.select_option("#le-ah", label="Long"); expect(pg.locator("#le-at option", has_text="WP7.2-12")).to_have_text("WP7.2-12 – 7,2 Ah"); gut("Akkuliste mit Typen und Kapazität (Vorgabe)")
     pg.locator('#le-a [data-w="tneu"]').click(); d = pg.locator("dialog[open]"); d.locator("#f-t").fill("WP9-12"); ok(pg); expect(pg.locator("#le-at option", has_text="WP9-12")).to_have_text("WP9-12 – 9 Ah"); gut("Kapazität aus der Bezeichnung erkannt")
     pg.locator('#le-a [data-w="tneu"]').click(); d = pg.locator("dialog[open]"); d.locator("#f-t").fill("Sondertyp"); d.locator("#f-kap").fill("abc"); ok(pg); expect(d.locator(".fehler")).to_contain_text("Kapazität"); d.locator("#f-kap").fill("13,5"); ok(pg)
     expect(pg.locator("#le-at option", has_text="Sondertyp")).to_have_text("Sondertyp – 13,5 Ah"); pg.locator('#le-a [data-a="leSpeichern"]').click(); toast(pg, "Auswahllisten gespeichert"); gut("Akkutyp mit eigener Kapazität gespeichert")
@@ -63,7 +63,7 @@ with sync_playwright() as p:
     d.locator("#f-akkutyp").select_option("Sondertyp")   # seit der Liste vom 12.12.2026 eine Auswahlliste
     assert d.locator("#f-ah").input_value() == "13,5" and d.locator("#f-akku").input_value() == "Long"; ok(pg); expect(pg.locator("#haupt")).to_contain_text("Long Sondertyp"); gut("Netzteil: Akkutyp trägt Hersteller und Kapazität ein")
 
-    # ---- Vorgaben in der Form des Service Assistant
+    # ---- Vorgaben (Lebensdauer als Zeilen)
     pg.goto(URL + "/#/einstellungen/vorgaben"); expect(pg.locator(".seitenmenue a.aktiv")).to_have_text("Fristen & Prüfergebnisse"); expect(pg.locator("#vgbc h3").first).to_have_text("Lebensdauer der Melder"); z0 = pg.locator("#vg-ml .vgmat").count(); assert z0 == 4
     pg.locator('[data-a="vgMlNeu"]').click(); expect(pg.locator("#vg-ml .vgmat")).to_have_count(5); r = pg.locator("#vg-ml .vgmat").last
     r.locator("select").select_option("TDM"); r.locator('input[data-f="her"]').fill("Esser"); r.locator('input[data-f="j"]').fill("12"); gut("Lebensdauer als Zeilen: „＋ Zeile“, Typ, Hersteller, Jahre")
@@ -97,7 +97,7 @@ with sync_playwright() as p:
     pg.goto(URL + "/#/einstellungen/vorgaben"); pg.wait_for_timeout(300); m = pg.locator(".seitenmenue")
     assert m.evaluate("e => { const a = e.querySelector('.aktiv').getBoundingClientRect(), r = e.getBoundingClientRect(); return a.left >= r.left - 1 && a.right <= r.right + 1; }"); gut("direkt geöffneter Reiter wird in die Leiste geholt")
     assert pg.evaluate("!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)"); gut("beim Öffnen eines Reiters ist kein Textfeld aktiv")
-    pg.focus("#vg-akku"); a = pg.locator('.seitenmenue a', has_text="Auswahllisten"); (a.is_visible() or pg.locator(".seitenmenue details.mehr summary").click()); a.click(); pg.wait_for_timeout(300)
+    pg.focus("#vg-akku"); a = pg.locator('.seitenmenue a', has_text="Listen & Symbole"); (a.is_visible() or pg.locator(".seitenmenue details.mehr summary").click()); a.click(); pg.wait_for_timeout(300)   # 20.12.2026 (gewollt): Auswahllisten sind ein Abschnitt von „Listen & Symbole“
     assert pg.evaluate("!/INPUT|TEXTAREA/.test(document.activeElement.tagName)"); gut("Reiterwechsel nimmt den Fokus aus dem Textfeld")
     assert pg.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"); gut("Auswahllisten passen auf 390 px")
     b.close()

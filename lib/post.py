@@ -1,4 +1,4 @@
-"""BMA Servicebuch – Mail-Versand (aus dem Service Assistant v87): Jeder Benutzer richtet seinen eigenen Ausgangsserver (SMTP) ein.
+"""BMA Servicebuch – Mail-Versand: Jeder Benutzer richtet seinen eigenen Ausgangsserver (SMTP) ein.
 Dokumente gehen als Anhang, Protokolle immer als PDF (lib/pdfwandler.py). Nur Python-Standardbibliothek."""
 import re
 import smtplib
