@@ -80,13 +80,12 @@ export const stufe = () => RR.stufeVon(S.benutzer?.rolle);
 export const darf = n => stufe() >= n;
 /** Lastenheft 16.12.2026 (2.6, 7): Dokument-Rechte – Kopie der Regel darf_dok in server.py (Administrator immer, Einzelrechte rechte.dok
  *  gelten genau, sonst Vorgabe nach Rolle; „Siegel aufheben“ auch der Ersteller des Dokuments) */
-export const DOK_RECHTE = { dok_bearbeiten: 1, dok_unterschreiben: 1, dok_kunde: 1, dok_siegel: 2, dok_loeschen: 2 };
-export const DOK_RECHT_NAMEN = { dok_bearbeiten: 'Dokumente bearbeiten und erstellen', dok_unterschreiben: 'als Errichter unterschreiben', dok_kunde: 'Kunden unterschreiben lassen', dok_siegel: 'Siegel aufheben bzw. Revision anlegen', dok_loeschen: 'Dokumente löschen' };
+export const DOK_RECHTE = RR.DOK_RECHTE;
+export const DOK_RECHT_NAMEN = RR.DOK_RECHT_NAMEN;
 export function darfDok(recht, dok = null, ich = S.benutzer) {
-  const st = RR.stufeVon(ich?.rolle); if (st >= 3) return true;
+  if (RR.stufeVon(ich?.rolle) >= 3) return true;
   if (recht === 'dok_siegel' && dok?.ersteller && dok.ersteller === ich?.name) return true;
-  const L = ich?.rechte?.dok; if (Array.isArray(L)) return L.includes(recht);
-  return st >= (DOK_RECHTE[recht] ?? 3);
+  return RR.darfDok(ich, recht, hol('rollenrechte'));      // eigene Liste des Kontos, sonst Vorgabe der Rolle (seit 21.12.2026 einstellbar)
 }
 /** Löschrecht je Art – Kopie von LOESCHEN in server.py (tests/fach_test.mjs vergleicht beide). Arten ohne Eintrag: Schreibrecht, überall Stufe 1. */
 export const LOESCHEN = { kunde: 2, objekt: 2, anlage: 2, pruefung: 2, mangel: 2, wiki: 2, klaerung: 2, einstellung: 3,
@@ -132,10 +131,19 @@ export function darfTaetig(t, anlage = null) {
 
 /** Stammdaten (kunde, objekt, anlage) anlegen und ändern? – wie darf_stamm in server.py (20.12.2026) */
 export const darfStamm = art => RR.darfStamm(S.benutzer, art, hol('rollenrechte'));
+/** Nur vorschlagen statt ändern (21.12.2026); stammAenderbar: Bearbeiten-Knopf zeigen (ändern oder vorschlagen) */
+export const nurVorschlag = art => RR.nurVorschlag(S.benutzer, art, hol('rollenrechte'));
+export const stammAenderbar = art => darf(1) && (darfStamm(art) || nurVorschlag(art));
+export const STAMM_ZUSATZ = RR.STAMM_ZUSATZ;
 export const STAMM_RECHTE = RR.STAMM_RECHTE;
 export const ROLLEN_EINSTELLBAR = RR.ROLLEN_EINSTELLBAR;
-/** Vorgabe der Rolle {taetig, stamm}, wie eingestellt (Benutzer & Rechte › Vorgaben der Rollen) */
+/** Vorgabe der Rolle {taetig, stamm, dok, abmelden}, wie eingestellt (Benutzer & Rechte › Vorgaben der Rollen) */
 export const rollenVorgabe = rolle => RR.vorgabe(rolle, hol('rollenrechte'));
+/** Automatisch abmelden (21.12.2026): Wahl auf diesem Gerät (Minuten, 0 = nie) und wirksamer Wert mit der Vorgabe des Administrators als Obergrenze */
+export const abmeldenGeraet = () => { try { return +localStorage.getItem('servicebuch-sperre') || 0; } catch (e) { return 0; } };
+export const abmeldenWirksam = (ich = S.benutzer) => RR.abmeldenWirksam(ich, hol('rollenrechte'), abmeldenGeraet());
+export const ABMELDEN_MIN = RR.ABMELDEN_MIN;
+export const abmeldenText = RR.abmeldenText;
 
 /** Auswahllisten: Auslieferungsstand, überschrieben durch die Einstellungen des Administrators */
 // kundenrolle (1.8.0): Vorschläge, die Rolle ist frei eingebbar

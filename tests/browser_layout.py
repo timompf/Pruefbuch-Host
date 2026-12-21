@@ -101,7 +101,7 @@ def a_kopplung(ctx, ids):
 
 
 MENUE = ["Mein Bereich", "Kalender", "Termine", "Übersicht", "Vorgänge", "Wiki", "Listen", "Statistik", "Einstellungen"]
-VGTAB = ["Aufträge", "Instandsetzung", "Inbetriebnahme", "Sachverständigenabnahme", "Übergabe / Unterweisung", "Klärung"]   # 1.6.0: Unterreiter „Klärung“ (Spec 4.5/6, ab Projektleiter); 16.12.2026: ohne „Errichtung“
+VGTAB = ["Aufträge", "Instandsetzung", "Inbetriebnahme", "Sachverständigenabnahme", "Übergabe / Unterweisung", "Klärung", "Änderungsvorschläge"]   # 21.12.2026: „Änderungsvorschläge“; 1.6.0: Unterreiter „Klärung“ (Spec 4.5/6, ab Projektleiter); 16.12.2026: ohne „Errichtung“
 
 
 def a_navigation(ctx, ids):
