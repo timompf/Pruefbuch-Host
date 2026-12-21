@@ -4,6 +4,7 @@ import { A, UI, $, esc, de, heute, dialog, felder, lesen, pflicht, toast, sortDe
 import { hol, liste, speichere, loesche, S } from './speicher.js';
 import * as F from './fach.js';
 import { wahlFeld } from './suchwahl.js';
+import { HANDY as GRENZE } from './breite.js';
 import { seite, drucken, pruefungHtml, ibnHtml, einsatzHtml } from './protokoll.js';
 
 const jj = () => new Date().getFullYear();
@@ -131,7 +132,7 @@ A.liAlle = () => {
 // ---------------------------------------------------------------- Monatskalender (Termine mit und ohne Anlage)
 const KA = { monat: heute().slice(0, 7), tech: '', tag: '' };      // tag: am Handy gewählter Tag (Liste unter dem Monat)
 const MONATE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
-const HANDY = matchMedia('(max-width:700px)');
+const HANDY = matchMedia(GRENZE);
 HANDY.addEventListener?.('change', () => { if (location.hash.startsWith('#/kalender')) kalenderAnsicht(document.getElementById('haupt')); });
 const kterm = t => { const a = hol(t.anlage); return `<button class="kterm ${t.erledigt ? 'erledigt' : ''} ${a ? '' : 'eigen'}" data-a="kaTermin" data-id="${t.id}" title="${esc(t.notiz || '')}">${esc(t.zeit || '')} ${esc(a ? F.anlageTitel(a) : t.titel || 'Termin')}<small>${esc(t.art || '')}${t.techniker ? ' · ' + esc(t.techniker) : ''}</small></button>`; };
 export function kalenderAnsicht(el) {

@@ -228,9 +228,9 @@ function kopf(c, p, a, K) {
     ${nAus ? `<p class="mut klein" id="ib-vorbelegt">${mehrzahl(nAus, 'Angabe ist', 'Angaben sind')} aus ${Object.values(aus).includes('letzte') ? `der Anlage und der letzten Inbetriebnahme${p.ibkVon ? ' vom ' + de(p.ibkVon) : ''}` : 'den vorliegenden Daten'} übernommen (↺) – bitte prüfen, änderbar.</p>` : ''}<div class="karte">${K.kopf.map(x => {
     const [id, t, art, o = {}] = x, v = W[id] ?? (o.aus ? vor[o.aus] || '' : '');
     let f;
-    if (art === 'x') f = `<select data-c="ibKopf" data-id="${id}"><option value="">–</option>${o.o.map(w => `<option ${v === w ? 'selected' : ''}>${esc(w)}</option>`).join('')}</select>`;
+    if (art === 'x') f = `<select data-c="ibKopf" data-id="${id}" aria-label="${esc(t)}"><option value="">–</option>${o.o.map(w => `<option ${v === w ? 'selected' : ''}>${esc(w)}</option>`).join('')}</select>`;
     else if (art === 'm') f = o.o.map(w => `<label class="check"><input type="checkbox" data-c="ibKopfM" data-id="${id}" value="${esc(w)}" ${(Array.isArray(v) ? v : []).includes(w) ? 'checked' : ''}> ${esc(w)}</label>`).join(' ');
-    else f = `<input value="${esc(v)}" data-c="ibKopf" data-id="${id}">`;
+    else f = `<input value="${esc(v)}" data-c="ibKopf" data-id="${id}" aria-label="${esc(t)}">`;
     return `<div class="ibzeile"><div class="pname">${esc(t)}${o.pf ? ' *' : ''}${aus[id] ? ` <span class="ib-aus mut" title="${aus[id] === 'letzte' ? 'aus der letzten Inbetriebnahme übernommen' : aus[id] === 'auftrag' ? 'aus der Auftragsart übernommen' : 'aus den Anlagendaten übernommen'}" aria-label="übernommen">↺</span>` : ''}${o.h ? `<small class="mut">${esc(o.h)}</small>` : ''}${o.q ? `<small class="quelle">${esc(o.q)}</small>` : ''}</div><div>${f}</div></div>`; }).join('')}</div>`;
   UEBERSICHT.forEach(f => f($('#ib-zusatz'), p, a));
 }
@@ -322,7 +322,7 @@ function notizenBlock(el, p) {
   const N = NO.notizenAusPruefung(p);
   el.insertAdjacentHTML('beforeend', `<div class="karte" id="ib-notizen"><h3>Notizen <small class="mut">${N.length}</small></h3>
     ${N.length ? `<ul class="notizliste knopfspalte">${N.map(n => `<li class="no-${n.art}"><span>${n.art === 'todo' ? `<label class="check"><input type="checkbox" data-c="noErledigt" data-id="${esc(n.id)}" ${n.erledigt ? 'checked' : ''}> ` : ''}<span class="marke ${n.art === 'protokoll' ? 'blau' : n.art === 'todo' ? 'gelb' : 'grau'}">${esc(NO.ARTEN[n.art])}</span> ${esc(n.text)}${n.art === 'todo' ? '</label>' : ''} <small class="mut">${de(n.ts)}${n.von ? ' · ' + esc(n.von) : ''}</small></span><button class="b mini" data-a="noWeg" data-id="${esc(n.id)}" title="Notiz löschen">×</button></li>`).join('')}</ul>` : '<p class="mut klein">Noch keine Notizen. To-dos erscheinen beim Abschluss als Erinnerung, Vermerke „fürs Protokoll“ stehen in den Bemerkungen des Protokolls.</p>'}
-    <div class="notizneu"><select id="no-art">${Object.entries(NO.ARTEN).filter(([k]) => k !== 'todo' || !p.auftrag).map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join('')}</select><input id="no-text" placeholder="Notiz …" maxlength="500"><button class="b" data-a="noNeu">＋ Notiz</button></div></div>`);
+    <div class="notizneu"><select id="no-art" aria-label="Art der Notiz">${Object.entries(NO.ARTEN).filter(([k]) => k !== 'todo' || !p.auftrag).map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join('')}</select><input id="no-text" aria-label="Notiz" placeholder="Notiz …" maxlength="500"><button class="b" data-a="noNeu">＋ Notiz</button></div></div>`);
 }
 A.noNeu = () => { const t = $('#no-text').value.trim(); if (!t) return; const f = NO.notizFelder($('#no-art').value, t, jetztIso(), uid()); const k = Object.keys(f)[0]; f[k].von = S.benutzer.name; speichere('pruefung', PID, f); UI.neuZeichnen(); };
 A.noErledigt = el => { const k = 'no_' + el.dataset.id, n = hol(PID)[k]; if (n) speichere('pruefung', PID, { [k]: { ...n, erledigt: el.checked, erledigtTs: el.checked ? jetztIso() : '' } }); };
@@ -342,14 +342,14 @@ function punktHtml(x, w = {}, pfad, zu = null) {
     return `<div class="ibzeile ib-auto ${w.e === 'Nicht OK' || aussen(x, w.wert) ? 'mangel' : beantwortet(x, w) ? 'ok' : ''}" data-auto="${id}"><div class="pname">${esc(t)}<small class="mut">aus der ${quelle}</small>${o.q ? `<small class="quelle">${esc(o.q)}</small>` : ''}</div>
       <div class="ibfeld"><span class="autowert">${text}</span>${w.auto && w.bem ? ` <small class="mut">${esc(w.bem)}</small>` : ''}${haken}</div></div>`;
   }
-  if (art === 'p' || art === 'a') f = `${art === 'a' ? `<input class="anz" inputmode="numeric" placeholder="Anzahl" value="${esc(w.anz || '')}" data-c="ibWert" data-f="anz" ${d}>` : ''}
+  if (art === 'p' || art === 'a') f = `${art === 'a' ? `<input class="anz" aria-label="Anzahl: ${esc(t)}" inputmode="numeric" placeholder="Anzahl" value="${esc(w.anz || '')}" data-c="ibWert" data-f="anz" ${d}>` : ''}
     ${['OK', 'Nicht OK'].map(e => `<button class="b mini ${w.e === e ? (e === 'OK' ? 'gruen' : 'rot') : ''}" data-a="ibOk" data-e="${e}" ${d}${e === 'OK' ? ' title="Leertaste = OK, N = Nicht OK"' : ''}>${e}</button>`).join('')}
-    <input class="anders" placeholder="anderes Ergebnis (z. B. entfällt)" value="${esc(w.e && !['OK', 'Nicht OK'].includes(w.e) ? w.e : '')}" data-c="ibWert" data-f="e" ${d}>`;
-  else if (art === 'w') f = `<input class="wert ${aussen(x, w.wert) ? 'rot' : ''}" inputmode="decimal" value="${esc(w.wert || '')}" data-c="ibWert" data-f="wert" ${d}> ${esc(o.e || '')}${o.min != null || o.max != null ? ` <small class="mut">(${o.min != null ? '≥ ' + o.min : ''}${o.min != null && o.max != null ? ', ' : ''}${o.max != null ? '≤ ' + o.max : ''})</small>` : ''}`;
-  else if (art === 'x') f = `<select data-c="ibWert" data-f="wert" ${d}><option value="">–</option>${o.o.map(v => `<option ${w.wert === v ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select>`;
-  else f = `<input value="${esc(w.wert || '')}" data-c="ibWert" data-f="wert" ${d}>`;
+    <input class="anders" aria-label="Anderes Ergebnis: ${esc(t)}" placeholder="anderes Ergebnis (z. B. entfällt)" value="${esc(w.e && !['OK', 'Nicht OK'].includes(w.e) ? w.e : '')}" data-c="ibWert" data-f="e" ${d}>`;
+  else if (art === 'w') f = `<input class="wert ${aussen(x, w.wert) ? 'rot' : ''}" inputmode="decimal" value="${esc(w.wert || '')}" data-c="ibWert" data-f="wert" aria-label="${esc(t)}" ${d}> ${esc(o.e || '')}${o.min != null || o.max != null ? ` <small class="mut">(${o.min != null ? '≥ ' + o.min : ''}${o.min != null && o.max != null ? ', ' : ''}${o.max != null ? '≤ ' + o.max : ''})</small>` : ''}`;
+  else if (art === 'x') f = `<select data-c="ibWert" data-f="wert" aria-label="${esc(t)}" ${d}><option value="">–</option>${o.o.map(v => `<option ${w.wert === v ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select>`;
+  else f = `<input value="${esc(w.wert || '')}" data-c="ibWert" data-f="wert" aria-label="${esc(t)}" ${d}>`;
   return `<div class="ibzeile ${w.e === 'Nicht OK' || aussen(x, w.wert) ? 'mangel' : beantwortet(x, w) ? 'ok' : ''}"${zu ? ` data-manuell="${id}"` : ''}><div class="pname">${esc(t)}${o.h ? `<small class="mut">${esc(o.h)}</small>` : ''}${o.q ? `<small class="quelle">${esc(o.q)}</small>` : ''}</div>
-    <div class="ibfeld">${f}<input class="pbem" placeholder="Bemerkung" value="${esc(w.bem || '')}" data-c="ibWert" data-f="bem" ${d}>${haken}</div></div>`;
+    <div class="ibfeld">${f}<input class="pbem" aria-label="Bemerkung: ${esc(t)}" placeholder="Bemerkung" value="${esc(w.bem || '')}" data-c="ibWert" data-f="bem" ${d}>${haken}</div></div>`;
 }
 const aussen = (x, v) => { const o = x[3] || {}, z = zahl(v); return x[2] === 'w' && isFinite(z) && ((o.min != null && z < o.min) || (o.max != null && z > o.max)); };
 function abschnitt(c, p, a, s) {
@@ -363,9 +363,9 @@ function abschnittHtml(p, a, s, unter = false) {
   let html = `<h${unter ? 3 : 2}${unter ? ' class="ib-unter"' : ''}>${esc(s.t)}</h${unter ? 3 : 2}>${s.h ? `<p class="mut">${esc(s.h)}</p>` : ''}`;
   if (s.liste === 'schall') {
     const R = W.raeume || [];
-    html += `<table class="liste eng"><thead><tr><th>Raum</th><th>Soll dB(A)</th><th>Gemessen dB(A)</th><th>Bemerkung</th><th></th></tr></thead><tbody>${R.map((r, i) => `<tr class="${zahl(r.ist) < zahl(r.soll) ? 'warn' : ''}"><td><input value="${esc(r.raum || '')}" data-c="ibSchall" data-i="${i}" data-f="raum"></td>
-      <td><input inputmode="decimal" size="5" value="${esc(r.soll || '65')}" data-c="ibSchall" data-i="${i}" data-f="soll"></td><td><input inputmode="decimal" size="5" value="${esc(r.ist || '')}" data-c="ibSchall" data-i="${i}" data-f="ist"></td>
-      <td><input value="${esc(r.bem || '')}" data-c="ibSchall" data-i="${i}" data-f="bem"></td><td><button class="b mini" data-a="ibSchallWeg" data-i="${i}">×</button></td></tr>`).join('')}</tbody></table>
+    html += `<table class="liste eng"><thead><tr><th>Raum</th><th>Soll dB(A)</th><th>Gemessen dB(A)</th><th>Bemerkung</th><th></th></tr></thead><tbody>${R.map((r, i) => `<tr class="${zahl(r.ist) < zahl(r.soll) ? 'warn' : ''}"><td><input value="${esc(r.raum || '')}" data-c="ibSchall" data-i="${i}" data-f="raum" aria-label="Raum"></td>
+      <td><input inputmode="decimal" size="5" value="${esc(r.soll || '65')}" data-c="ibSchall" data-i="${i}" data-f="soll" aria-label="Soll dB(A)"></td><td><input inputmode="decimal" size="5" value="${esc(r.ist || '')}" data-c="ibSchall" data-i="${i}" data-f="ist" aria-label="Gemessen dB(A)"></td>
+      <td><input value="${esc(r.bem || '')}" data-c="ibSchall" data-i="${i}" data-f="bem" aria-label="Bemerkung"></td><td><button class="b mini" data-a="ibSchallWeg" data-i="${i}">×</button></td></tr>`).join('')}</tbody></table>
       <button class="b klein" data-a="ibSchallNeu" data-s="${s.id}">＋ Raum</button><p class="mut klein">Mindestens 65 dB(A) bzw. 10 dB(A) über dem Umgebungsgeräusch (DIN VDE 0833-2); Schlafräume 75 dB(A) am Kopfende.</p>`;
   } else if (s.liste) {
     const E = listenEintraege(a, s.liste, p);

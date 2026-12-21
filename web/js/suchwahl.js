@@ -3,6 +3,7 @@
 import { A, $, esc, klein, dialog, sortDe } from './kern.js';
 import { hol, liste } from './speicher.js';
 import * as F from './fach.js';
+import { istHandy } from './breite.js';
 
 const NAME = { anlage: 'Anlage', kunde: 'Kunde', objekt: 'Objekt' };
 const MAX = 50;
@@ -44,7 +45,7 @@ export async function waehle(art, { titel = '', kunde = '' } = {}) {
     $('#sw-suche', d).addEventListener('input', () => zeichne(d));
     $('#sw-ohne', d)?.addEventListener('change', () => zeichne(d));
     $('#sw-suche', d).addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); const t = d.querySelectorAll('.sw-treffer'); if (t.length === 1) t[0].click(); } });
-    if (matchMedia('(min-width:701px)').matches) $('#sw-suche', d).focus();      // am Handy erst beim Antippen (Tastatur)
+    if (!istHandy()) $('#sw-suche', d).focus();      // am Handy erst beim Antippen (Tastatur)
   });
   if (r === '__neu') return (await import('./app.js')).neuAnlegen(art, { name: suchText, kunde });   // neuer Eintrag ist danach gewählt
   return r && r !== true ? r : null;

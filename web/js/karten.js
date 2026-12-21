@@ -1,11 +1,12 @@
 // BMA Servicebuch – Listen als Karten (seit 1.5.3). Jede Zelle einer Tabelle „liste“ trägt die Überschrift ihrer Spalte als data-l;
 // mit der Klasse „karten“ zeigt app.css jede Zeile als Karte mit festem Raster (Beschriftung über dem Wert, leere Angabe „–“ an ihrem Platz).
-// Karten gibt es am Handy (bis 700 px) immer, sonst nur, wenn die Tabelle nicht in ihren Platz passt (z. B. Tablet mit Seitenmenü).
+// Karten gibt es am Handy (bis 700 px, quer gehalten: breite.js) immer, sonst nur, wenn die Tabelle nicht in ihren Platz passt (z. B. Tablet mit Seitenmenü).
 // Zellen unter einer leeren Überschrift (Knöpfe) erhalten die Klasse „aktion“, Zellen über mehrere Spalten „voll“, Zellen ohne Inhalt „ohne“.
 // Ausnahmen (Matrizen, Wiki, Import-Vorschauen) tragen die Klasse „breit“ und bleiben Tabellen, die in ihrem Rahmen scrollen.
 // Kleine Tabellen mit der Klasse „kompakt“ werden auch am Handy nur zu Karten, wenn sie nicht passen.
 
-const HANDY = matchMedia('(max-width:700px)');
+import { HANDY as GRENZE } from './breite.js';
+const HANDY = matchMedia(GRENZE);
 const tabellen = w => w.matches?.('table.liste') ? [w] : w.querySelectorAll ? [...w.querySelectorAll('table.liste')] : [];
 
 /** Karte oder Tabelle: am Handy immer Karten; sonst nur, wenn die Tabelle breiter wäre als ihr Platz (gemessen ohne Kartenansicht) */

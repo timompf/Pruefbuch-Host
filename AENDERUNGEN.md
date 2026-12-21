@@ -5,6 +5,16 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Layout-Prüfung PC und Handy, Paket A: Darstellungsfehler (21.12.2026)
+- **Handy im Querformat:** Es gilt jetzt dieselbe einspaltige Darstellung wie im Hochformat (vorher PC-Darstellung mit überlappenden Spalten auf 15 von 115 geprüften Seiten). Grenze an einer Stelle: `web/js/breite.js`; in `web/app.css` gehört zu jeder Handyregel die Bedingung „bis 960 px breit und bis 480 px hoch“.
+- **Große Schrift (130 %):** Kopf, Knöpfe, Checklisten, Prüfpunkte und Wiki brechen um, statt über den Rand zu laufen (`web/app.css`).
+- **Marken in Tabellen** („fällig“, „offen“ …) werden nicht mehr mitten im Wort getrennt (`web/app.css`).
+- **Leiste unten (‹ ›)** blättert in Wartung, Inbetriebnahme und den übrigen Schritten durch die Abschnitte des Schritts und danach zum nächsten Schritt; der Zielname steht am Knopf (`web/js/wischen.js`, `web/js/tasten.js`).
+- **Klarnamen statt Kürzel** unter Anlage › Vorgänge; in der ganzen Oberfläche heißt es einheitlich „Schritt“ statt teils „Phase“ (`web/js/anlage.js` u. a.).
+- **Vorgaben der Rollen** stehen am Handy je Rolle als aufklappbare Karte statt als sechsspaltige Tabelle (`web/js/einstellungen.js`).
+- **Vorlesehilfen:** Dialoge haben einen Namen, Eingabefelder ohne sichtbare Beschriftung ebenfalls (`web/js/kern.js`, `ibn.js`, `pruefung.js`, `phasenteile.js`, `protokoll.js`, `fuehrung.js`, `bedienung.js`).
+- Test: `tests/browser_layout_handy.py`; angepasst wegen „Schritt“: `tests/browser_auftrag_einheitlich.py`, `tests/browser_plaene_ebenen.py`, `tests/browser_termine_serie.py`.
+
 ## Version 1.23.0 – Rechteverwaltung: Verwaltungsrechte, Termine, Buchen, Fotos und Sperrfrist (21.12.2026)
 
 ### Rechteverwaltung: Verwaltungsrechte, Termine, Buchen, Fotos und Sperrfrist je Rolle und Konto (21.12.2026)

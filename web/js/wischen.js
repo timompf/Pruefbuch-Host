@@ -30,6 +30,14 @@ export function nachbar(leiste, richtung) {
   return i < 0 ? null : E[i + richtung] || null;
 }
 
+/** Nächster Eintrag auf der Seite (Wischen und Tasten „‹ ›“): zuerst durch die Schritte im Abschnitt (z. B. Prüfschritte der Wartung),
+ *  erst an deren Ende weiter in der Leiste der Seite. → { eintrag, leiste } oder null */
+export function nachbarSeite(leiste, richtung) {
+  const innen = leiste?.classList.contains('auftragsnav') ? document.querySelector('#ph-inhalt .seitenmenue') : null;
+  for (const l of [innen, leiste]) { const eintrag = l && nachbar(l, richtung); if (eintrag) return { eintrag, leiste: l }; }
+  return null;
+}
+
 let start = null;
 document.addEventListener('touchstart', e => {
   const t = e.touches[0];
@@ -43,6 +51,6 @@ document.addEventListener('touchend', e => {
   const t = e.changedTouches[0], dx = t.clientX - s.x, dy = t.clientY - s.y;
   if (Math.abs(dx) < WEG || Math.abs(dx) < SCHRAEG * Math.abs(dy) || Date.now() - s.zeit > ZEIT) return;
   if (Math.abs(scrollY - s.scroll) > 40) return;      // die Seite ist dabei deutlich gescrollt: das war Blättern nach unten/oben
-  const r = dx < 0 ? 1 : -1, l = ziel(s.el, r), n = l && nachbar(l, r);
-  if (n) n.click();
+  const r = dx < 0 ? 1 : -1, l = ziel(s.el, r), n = l && nachbarSeite(l, r);
+  if (n) n.eintrag.click();
 }, { passive: true });
