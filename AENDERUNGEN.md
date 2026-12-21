@@ -5,6 +5,9 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Techniker: Erklärtext über den Vorschlägen entfernt (21.12.2026)
+- Über „Vermutlich dieselbe Person“ steht kein Erklärtext mehr (Vorgabe „keine großen Textblöcke“); die Erklärung steht in der Hilfe „Benutzer und Techniker“, der bleibende Name zeigt sie als Tooltip (`web/js/einstellungen.js`, `web/wiki.json` Ausgabe 2026-12-21.2).
+
 ## Version 1.21.0 – Hilfe, Rollenrechte, Checkliste Aufschaltung, Einstellungen zusammengelegt (21.12.2026)
 
 ### Link „Hilfe“ (20.12.2026)
