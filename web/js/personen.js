@@ -130,3 +130,117 @@ export function fehlendePersonen(namen, personen, konten) {
   for (const n of namen || []) { const s = schluessel(n); if (!s || bekannt.has(s)) continue; bekannt.add(s); r.push(String(n).trim()); }
   return r;
 }
+
+// ---------- Vorschläge zum Zusammenführen (20.12.2026): ähnliche Schreibweisen erkennen, Ziel vorwählen, „verschieden“ merken
+// Gründe: schreibweise (gleiche Wörter: Reihenfolge, Groß/klein, Umlaute, Satzzeichen), kuerzel (Name = Kürzel der anderen Person),
+// abkuerzung (Vorname abgekürzt oder weggelassen: „H. Müller“, „Müller“), tippfehler (ein Wort mit einem vertauschten/fehlenden/falschen Buchstaben).
+export const GRUENDE = { schreibweise: 'andere Schreibweise', kuerzel: 'Kürzel', abkuerzung: 'abgekürzt', tippfehler: 'Tippfehler?' };
+const RANG = ['schreibweise', 'kuerzel', 'abkuerzung', 'tippfehler'];
+
+/** Wörter eines Namens für den Vergleich: wie `schluessel`, Satzzeichen (außer Bindestrich) als Trenner, nicht sortiert. */
+const woerter = n => String(n == null ? '' : n).toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
+  .replace(/[.,;:()/\\'"`´]+/g, ' ').split(/\s+/).filter(Boolean);
+
+/** Abstand nach Damerau (Einfügen, Löschen, Ersetzen, zwei Nachbarn vertauscht). */
+function abstand(a, b) {
+  const m = a.length, n = b.length, d = Array.from({ length: m + 1 }, (_, i) => [i, ...Array(n).fill(0)]);
+  for (let j = 0; j <= n; j++) d[0][j] = j;
+  for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) {
+    d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+  }
+  return d[m][n];
+}
+
+/** Kürzere Wortliste passt in die längere: jedes Wort gleich oder Initiale; mindestens ein gleiches Wort mit 3+ Buchstaben. */
+function passtAbgekuerzt(k, l) {
+  if (k.length > l.length) [k, l] = [l, k];
+  const frei = l.map(() => true);
+  let voll = false;
+  const nimm = test => k.map(w => { const i = l.findIndex((x, j) => frei[j] && test(w, x)); if (i >= 0) frei[i] = false; return i >= 0; });
+  const gleich = nimm((w, x) => w === x);
+  if (gleich.some((g, i) => g && k[i].length >= 3)) voll = true;
+  const rest = k.filter((_, i) => !gleich[i]);
+  const ok = rest.every(w => { const i = l.findIndex((x, j) => frei[j] && (w.length === 1 ? x[0] === w : x.length === 1 && w[0] === x)); if (i >= 0) frei[i] = false; return i >= 0; });
+  return voll && ok;
+}
+
+/** Ein Wort mit einem Tippfehler, alle anderen gleich (in Schreib- oder sortierter Reihenfolge); das Wort hat mindestens 4 Buchstaben. */
+function tippfehler(a, b) {
+  if (a.length !== b.length) return false;
+  const pruef = (x, y) => { const d = x.map((w, i) => [w, y[i]]).filter(([w, v]) => w !== v); return d.length === 1 && Math.min(d[0][0].length, d[0][1].length) >= 4 && abstand(d[0][0], d[0][1]) === 1; };
+  return pruef(a, b) || pruef([...a].sort(), [...b].sort()) || pruef(a, [...b].reverse());
+}
+
+const namenVon = e => [...new Set([e && e.name, e && e.person && e.person.name, ...((e && e.person && e.person.aliase) || []), e && e.konto && e.konto.name].filter(n => typeof n === 'string' && n.trim()))];
+const kuerzelVon = e => String((e && ((e.person && e.person.kuerzel) || (e.konto && e.konto.kuerzel))) || '').trim().toLowerCase();
+
+/** Grund, warum zwei Einträge der Verwaltungsliste (personenListe) vermutlich dieselbe Person sind, oder null; `unsicher` = Seite mit weniger Angaben. */
+const VORB = new WeakMap();
+const vorbereitet = e => { let v = VORB.get(e); if (!v) { v = namenVon(e).map(woerter).filter(w => w.length).map(w => ({ w, s: [...w].sort().join(' ') })); VORB.set(e, v); } return v; };
+function vergleich(a, b) {
+  let best = null;
+  const setze = (g, unsicher) => { if (!best || RANG.indexOf(g) < RANG.indexOf(best.grund)) best = { grund: g, unsicher }; };
+  const ka = kuerzelVon(a), kb = kuerzelVon(b);
+  for (const { w: wa, s: sa } of vorbereitet(a)) for (const { w: wb, s: sb } of vorbereitet(b)) {
+    if (sa === sb) { setze('schreibweise', null); continue; }
+    const kurz = (w, k) => w.length === 1 && w[0].length >= 2 && w[0].length <= 4 && w[0] === k;
+    if (kb && kurz(wa, kb)) setze('kuerzel', 'a'); else if (ka && kurz(wb, ka)) setze('kuerzel', 'b');
+    if (passtAbgekuerzt(wa, wb)) {
+      const gewicht = w => w.filter(x => x.length > 1).length * 10 + w.length;
+      setze('abkuerzung', gewicht(wa) <= gewicht(wb) ? 'a' : 'b');
+    }
+    if (tippfehler(wa, wb)) setze('tippfehler', 'beide');
+  }
+  return best;
+}
+export const aehnlich = (a, b) => { const v = vergleich(a, b); return v ? v.grund : null; };
+
+/** Schlüssel eines Namenspaars, das der Benutzer als „verschiedene Personen“ markiert hat (Reihenfolge egal). */
+export const paarSchluessel = (a, b) => [schluessel(a), schluessel(b)].sort().join(' | ');
+const fnv = (t, h) => { for (const c of t) { h ^= c.codePointAt(0); h = Math.imul(h, 16777619) >>> 0; } return h.toString(16).padStart(8, '0'); };
+/** Feldname für ein Paar in der Einstellung (Server: nur Buchstaben/Ziffern, höchstens 40 Zeichen): ng_ + 64-Bit-Prüfsumme des paarSchluessel; Wert = paarSchluessel. */
+export const paarFeld = (a, b) => { const k = paarSchluessel(a, b); return 'ng_' + fnv(k, 2166136261) + fnv(k, 3735928559); };
+
+const gesamt = e => Object.values((e && e.zaehler) || {}).reduce((s, n) => s + (+n || 0), 0);
+/** Vorgewähltes Ziel: Konto, dann aktive Person, dann ausgeschriebener Name (mehr volle Wörter, keine Initiale, nicht GROSS),
+ *  dann die Schreibweise, zu der die meisten anderen passen (bei Tippfehlern die richtige), dann mehr Vorkommen. */
+const wertung = (e, grad) => { const w = woerter(e.name), n = String(e.name || '');
+  return [e.konto ? 1 : 0, e.person && e.person.aktiv !== false ? 1 : 0, w.filter(x => x.length > 1).length, w.some(x => x.length === 1) ? 0 : 1, n !== n.toUpperCase() ? 1 : 0, grad.get(e) || 0, gesamt(e), n.length]; };
+const besser = (a, b, grad) => { const x = wertung(a, grad), y = wertung(b, grad); for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] > y[i]; return false; };
+
+/** Vorschläge aus der Verwaltungsliste: Gruppen vermutlich gleicher Personen mit vorgewähltem Ziel.
+ *  Nie zwei Konten in einer Gruppe; eine Abkürzung oder ein Kürzel, das zu zwei verschiedenen Personen passt, wird nicht vorgeschlagen;
+ *  Paare aus `verschieden` (Set von paarSchluessel) bleiben getrennt. → [{ eintraege, ziel, gruende }] */
+export function vorschlagGruppen(liste, verschieden = null) {
+  const L = (liste || []).filter(e => e && e.name), n = L.length, kante = [];
+  const vs = verschieden instanceof Set ? verschieden : new Set(verschieden || []);
+  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+    if (vs.has(paarSchluessel(L[i].name, L[j].name))) continue;
+    const v = vergleich(L[i], L[j]);
+    if (v) kante.push({ i, j, grund: v.grund, unsicher: v.unsicher === 'a' ? [i] : v.unsicher === 'b' ? [j] : v.unsicher === 'beide' ? [i, j] : [] });
+  }
+  const eltern = L.map((_, i) => i), konto = L.map(e => (e.konto && e.konto.id) || (e.person && e.person.konto) || null);
+  const wurzel = i => (eltern[i] === i ? i : (eltern[i] = wurzel(eltern[i])));
+  const vereinen = (i, j) => { const a = wurzel(i), b = wurzel(j); if (a === b) return true; if (konto[a] && konto[b] && konto[a] !== konto[b]) return false; eltern[b] = a; konto[a] = konto[a] || konto[b]; return true; };
+  const benutzt = [];
+  for (const k of kante) if (!k.unsicher.length && vereinen(k.i, k.j)) benutzt.push(k);
+  // unsichere Seite passt zu mehreren verschiedenen Personen → nicht vorschlagen
+  const ziele = new Map();
+  for (const k of kante) for (const u of k.unsicher) { const anders = u === k.i ? k.j : k.i; if (!ziele.has(u)) ziele.set(u, new Set()); ziele.get(u).add(wurzel(anders)); }
+  const mehrdeutig = new Set([...ziele].filter(([u, s]) => [...s].filter(r => r !== wurzel(u)).length > 1).map(([u]) => u));
+  for (const k of kante) if (k.unsicher.length && !k.unsicher.some(u => mehrdeutig.has(u)) && vereinen(k.i, k.j)) benutzt.push(k);
+  const gruppen = new Map();
+  for (let i = 0; i < n; i++) { const r = wurzel(i); if (!gruppen.has(r)) gruppen.set(r, { idx: [], gruende: new Set() }); gruppen.get(r).idx.push(i); }
+  for (const k of benutzt) gruppen.get(wurzel(k.i)).gruende.add(k.grund);
+  const grad = new Map();
+  for (const k of kante) if (wurzel(k.i) === wurzel(k.j)) for (const i of [k.i, k.j]) grad.set(L[i], (grad.get(L[i]) || 0) + 1);
+  const r = [];
+  for (const g of gruppen.values()) {
+    if (g.idx.length < 2) continue;
+    const E = g.idx.map(i => L[i]);
+    const ziel = E.reduce((a, b) => (besser(b, a, grad) ? b : a));
+    r.push({ eintraege: [ziel, ...E.filter(e => e !== ziel).sort((a, b) => gesamt(b) - gesamt(a))], ziel, gruende: RANG.filter(x => g.gruende.has(x)) });
+  }
+  return r.sort((a, b) => String(a.ziel.name).localeCompare(String(b.ziel.name), 'de'));
+}

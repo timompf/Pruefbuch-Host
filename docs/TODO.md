@@ -6,6 +6,8 @@ Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/su
 ## In Arbeit
 - Checkliste „Abnahme & Aufschaltung“ als Vorbereitung der Aufschaltung, TAB-Punkte zusammengeführt – Claude/Timon, Branch `feature/tab-checkliste-aufschaltung`
 
+- Techniker zusammenführen vereinfachen: Vorschläge ähnlicher Schreibweisen, ein Dialog (Claude/Timon, Branch `feature/techniker-zusammenfuehren`)
+
 ## Geplant
 - Reiterleisten außerhalb des Auftrags (Anlage, Einstellungen u. a.): bei genug Platz alle Reiter in der Zeile, „Mehr“ nur bei zu schmaler Zeile (Vorgabe 20.12.2026). Ein Ansatz in `web/js/leiste.js` steht im geschlossenen Pull Request #80.
 - Leiste links (wie im Auftrag) auch für Anlage und Einstellungen? – mit dem Auftraggeber klären.
