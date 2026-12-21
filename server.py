@@ -1996,7 +1996,7 @@ class Handler(BaseHTTPRequestHandler):
         if a == "dokument" and len(teile) > 1 and teile[1] == "pdf" and m == "POST":
             return self.dokument_pdf(q, ich)
         if a == "konflikte":
-            return self.konflikte(m, teile[1] if len(teile) > 1 else "", ich)
+            return self.konflikte(m, teile[1] if len(teile) > 1 else "", ich, q)
         if a == "sicherung":
             self.darf(ich, 3)
             if m == "POST":
@@ -2238,15 +2238,31 @@ class Handler(BaseHTTPRequestHandler):
                 raise
         return self.antwort(200, {"ergebnisse": erg, "fehler": fehler})
 
-    def konflikte(self, m, kid, ich):
+    def konflikte(self, m, kid, ich, q=None):
         d = db()
         if m == "GET":
-            self.darf(ich, 2)
-            rows = d.execute("SELECT * FROM konflikte WHERE erledigt=0 ORDER BY id DESC LIMIT 200").fetchall()
+            # marken=1 (21.12.2026): Marke „⚠“ an Feldern – ab Techniker, nur Konflikte sichtbarer Datensätze und nur, was die Marke braucht.
+            # Die Liste unter Einstellungen und das Erledigen bleiben ab Projektleiter.
+            marken = ((q or {}).get("marken") or [""])[0] == "1"
+            self.darf(ich, 1 if marken else 2)
+            rows = d.execute("SELECT * FROM konflikte WHERE erledigt=0 ORDER BY id DESC LIMIT %d" % (1000 if marken else 200)).fetchall()
             V = sicht(d, ich)
-            if V is not None:   # eingeschränkte Projektleiter sehen nur Konflikte ihrer Anlagen
-                anl = {r["id"]: (r["id"] if r["art"] == "anlage" else r["anlage"]) for r in d.execute("SELECT id,art,anlage FROM daten WHERE id IN (%s)" % ",".join("?" * len(rows)), [r["datensatz"] for r in rows])} if rows else {}
-                rows = [r for r in rows if anl.get(r["datensatz"]) in V]
+            if V is not None:   # eingeschränkte Konten sehen nur Konflikte ihrer Anlagen (Kunden und Objekte nach sicht_filter)
+                info = {r["id"]: r for r in d.execute("SELECT id,art,anlage FROM daten WHERE id IN (%s)" % ",".join("?" * len(rows)), [r["datensatz"] for r in rows])} if rows else {}
+                ob, ku = sicht_filter(d, V, ich) if any(r["art"] in ("kunde", "objekt") for r in info.values()) else (set(), set())
+
+                def sichtbar(ds):
+                    r = info.get(ds)
+                    if not r:
+                        return False
+                    if r["art"] == "kunde":
+                        return ds in ku
+                    if r["art"] == "objekt":
+                        return ds in ob
+                    return (ds if r["art"] == "anlage" else r["anlage"]) in V
+                rows = [r for r in rows if sichtbar(r["datensatz"])]
+            if marken:
+                return self.antwort(200, {"liste": [{k: r[k] for k in ("id", "datensatz", "art", "feld", "verworfen", "behalten", "von", "zeit")} for r in rows]})
             # weg: der Datensatz ist am Server gelöscht – die Oberfläche bietet dann „Eintrag wiederherstellen“ statt „Verworfenen übernehmen“ (P1.2)
             weg = {r["id"] for r in d.execute("SELECT id FROM daten WHERE weg=1 AND id IN (%s)" % ",".join("?" * len(rows)), [r["datensatz"] for r in rows])} if rows else set()
             return self.antwort(200, {"liste": [dict(r, weg=r["datensatz"] in weg) for r in rows]})

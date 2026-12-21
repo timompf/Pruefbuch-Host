@@ -1264,3 +1264,9 @@ h3.au-stufe:first-of-type{border-top:0;padding-top:0}
 table.liste.karten.ib-tabelle>tbody>tr>td{grid-column:1/-1}table.liste.karten.ib-tabelle>tbody>tr.ib-gruppe{background:none;border:0;box-shadow:none;padding:6px 2px 0;margin:0}
 #ib-suche{max-width:420px;margin:8px 0 12px}
 .ib-felder{display:flex;flex-wrap:wrap;gap:4px;align-items:center}.ib-felder input{flex:1 1 9em;width:auto!important}
+/* Marke „⚠“ an Feldern mit offenem Konflikt (gleichzeitige Änderung, 21.12.2026): klein in der Beschriftung, Trefferfläche für den Finger */
+.kf-marke{display:inline-flex;align-items:center;justify-content:center;min-width:32px;min-height:32px;margin:-8px 0 -8px 2px;padding:0 4px;border:0;background:none;color:var(--gelb);font-size:1rem;line-height:1;cursor:pointer;vertical-align:middle}
+.kf-marke:hover,.kf-marke:focus-visible{background:var(--gelb-h);border-radius:6px}
+.kf-marke.kf-kopf{min-height:28px;margin:0 0 0 .5rem;padding:2px 10px;border-radius:99px;background:var(--gelb-h);font-size:.8rem;font-weight:600}
+ul.kf-liste{list-style:none;margin:0;padding:0}ul.kf-liste>li{padding:.6rem 0;border-top:1px solid var(--linie)}ul.kf-liste>li:first-child{border-top:0}
+.kf-werte{display:grid;grid-template-columns:auto 1fr;gap:.2rem .6rem;margin:.3rem 0;overflow-wrap:anywhere}

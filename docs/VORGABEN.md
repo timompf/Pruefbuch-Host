@@ -63,6 +63,7 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 - Einzelheiten und Einbau: `docs/befunde/2026-12-19-bedienbarkeit-teil-f.md`.
 - **Keine großen Lücken durch Tabellen nebeneinander** (20.12.2026): Wo Zusammenfassungen unterschiedlich hoch werden, steht eine grobe, feste Vorschau (Kacheln im festen Raster); die genauen Angaben liegen in einem Popup. Beispiel: Zusammenfassung und Melderalter unter der Melder-Matrix (`web/js/meldermatrix.js`).
 - **Listenpunkte deutlich voneinander trennen** (20.12.2026): Jeder Punkt einer Liste ist als eigener Punkt erkennbar – Trennlinie und etwas Abstand zwischen den Punkten; mehrzeiliger Text bleibt neben Kästchen und Marke eingerückt, Zusatzangaben (TAB, Norm, Eingabefeld) stehen sichtbar beim eigenen Punkt. Neue Listen bekommen das gleich mit (`ul.schlicht`, `.ck-punkt` in `web/app.css`).
+- **Konflikte am Feld sichtbar** (21.12.2026): Felder mit offenem Konflikt (gleichzeitige Änderung) tragen ein kleines ⚠; Drüberfahren mit der Maus zeigt eine Beschreibung, ein Klick bzw. Tippen ein Popup mit beiden Werten. Die Seite des Eintrags zeigt oben die Anzahl. Neue Formulare über `felder()` bekommen das von selbst, andere nutzen `konfliktMarke(id, feld)` aus `web/js/kern.js`.
 - **QR-Codes der Anlagen enthalten nur die Anlagenkennung** (20.12.2026): kein Link, keine Adresse. Das Programm sucht die Anlage intern über die Kennung (Scan im Servicebuch). Ältere Schilder mit Link bleiben lesbar. Umsetzung: `web/js/anlagenkennung.js`.
 
 ### Anleitungen (20.12.2026)
