@@ -7,7 +7,7 @@ const k = 'ABCDEFGHJKLMNPQR';
 t(K.qrInhalt(k) === k, 'QR-Code enthält nur die Kennung, keinen Link', K.qrInhalt(k));
 t(K.kennungAus(k) === k && K.kennungAus(' ' + k.toLowerCase() + ' ') === k, 'reine Kennung (auch klein, mit Leerzeichen)');
 t(K.kennungAus('https://server:8443/#/qr/' + k) === k && K.kennungAus('http://192.168.1.5:8000/index.html#/qr/' + k) === k, 'alte Codes mit Link werden weiter erkannt');
-t(K.kennungAus('BMASB:' + k) === k && K.kennungAus('serviceassistant://a/' + k) === k, 'alte Codes BMASB: und Service Assistant');
+t(K.kennungAus('BMASB:' + k) === k && K.kennungAus('altschild://a/' + k) === k && K.kennungAus('anlagenschildalt://a/' + k) === k, 'alte Codes BMASB: und …://a/ (auch mit langem Vorsatz)');
 t(K.kennungAus('ABC') === '' && K.kennungAus('') === '' && K.kennungAus(null) === '' && K.kennungAus('ABCDEFGHJKLMNPQRS') === '', 'keine Kennung');
 t(K.istKennung(k) && !K.istKennung('abc') && !K.istKennung(undefined), 'istKennung');
 console.log(`Anlagenkennung: ${ok} bestanden, ${nok} fehlgeschlagen`); process.exit(nok ? 1 : 0);

@@ -1,4 +1,4 @@
-"""Import-Parser (seit v58): Ereignislogs und Melderquellen der Hersteller. Reine Auswertung – die Datenbank wird hier nicht angefasst.
+"""Import-Parser: Ereignislogs und Melderquellen der Hersteller. Reine Auswertung – die Datenbank wird hier nicht angefasst.
 
 Ereignislogs (liefern normierte Ereignisse, siehe ev()):
   Hekatron Revisionsliste („100 % Revision“, CSV und XML) – je Melder der erste und der letzte Prüfzeitpunkt

@@ -1,4 +1,4 @@
-// BMA Servicebuch – Codes live mit der Kamera lesen (aus dem Service Assistant v89): Anlagenkennung (QR), Zugangs-QR des Servers.
+// BMA Servicebuch – Codes live mit der Kamera lesen: Anlagenkennung (QR), Zugangs-QR des Servers.
 // Lesemodul: das beiliegende zxing (web/zxing, läuft ohne Netz). Ohne Kamera: Kennung eintippen.
 import { $, esc, dialog, toast } from './kern.js';
 

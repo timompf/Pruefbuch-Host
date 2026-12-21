@@ -34,7 +34,7 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 - Dokument-Editor: Bausteine in voller Breite, Vorschau darunter einklappbar; Tabellenspalten nach Inhalt breit, damit Texte lesbar bleiben (20.12.2026).
 - Startseite ist „Mein Bereich“.
 - In Vorgängen und Prüfungen gibt es eine kleine Übersicht über die wichtigen Kundendaten. Sie muss nicht in jedem Reiter und auf jeder Seite zu sehen sein, ist aber leicht erreichbar (18.12.2026).
-- Einstellungen und Auswahllisten in der Form des Service Assistant (Administrator – Anlagen; Akkus; Vorgaben).
+- Einstellungen und Auswahllisten als Liste links und Bearbeitung rechts (Anlagen: Hersteller und Typen; Akkus; Vorgaben).
 
 ### 16.12.2026
 - Bestätigungsdialoge: Die Bestätigung hat den Fokus, Enter löst sie aus – nur bei Dialogen, die nichts löschen. Bei Löschen und Verwerfen liegt der Fokus auf „Abbrechen“; Enter löst dort nichts aus, Strg+Enter bestätigt.
@@ -72,6 +72,7 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 - **Navigationsleiste links im Auftrag:** Alle Vorgänge liegen in einem (internen) Auftrag. Die Reiter der Auftragsseite stehen deshalb links in einer Leiste: je Schritt (Phase) eine Überschrift mit Standzeichen, darunter seine Abschnitte; kein „Mehr“ – Nebenabschnitte stehen grau unter einem Trennstrich. Überschriften lassen sich einklappen; aufgeklappt ist die geöffnete, den Klappzustand merkt sich das Gerät je Auftrag. Am Handy ist die Leiste eine Schublade hinter „☰“, darüber steht „Schritt › Abschnitt“. Umsetzung: `web/js/auftragsnav.js`, `web/js/ablaufleiste.js`; Entwurf `docs/superpowers/specs/2026-12-20-vorgangsnavigation-design.md`.
 
 ## Arbeitsweise
+- **Keine Verweise auf Vorgängerprogramme** (20.12.2026): Programm, Oberfläche, Wiki, Kommentare, Tests und ausgelieferte Dateien nennen weder das „BMA Prüfbuch“ noch den früheren „Service Assistant“ (Vorgänger dieses Programms). Gemeint ist nicht der Service Assistant von Hekatron (Herstellersoftware) und nicht das Prüf- bzw. Betriebsbuch einer Anlage (z. B. Sicherheitsbeleuchtung). Ältere Arbeitsunterlagen unter `docs/` bleiben als Verlauf.
 - Änderungen in Branches mit Pull Request; zusammengeführt wird erst, wenn der Auftraggeber es will.
 - Versionsnummer (20.12.2026): bei mehreren oder größeren neuen Funktionen die zweite Stelle erhöhen, bei kleineren Änderungen genügt die dritte Stelle.
 - Neue Versionen als ZIP und APK im Ordner „Claude“ auf dem PC des Auftraggebers, ältere nach „Vergangene versionen“.

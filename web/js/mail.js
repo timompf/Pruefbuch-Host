@@ -1,4 +1,4 @@
-// BMA Servicebuch – Mail-Versand (aus dem Service Assistant v87): eigener Ausgangsserver je Benutzer, Dokumente und Protokolle als Anhang
+// BMA Servicebuch – Mail-Versand: eigener Ausgangsserver je Benutzer, Dokumente und Protokolle als Anhang
 // (Protokolle immer als PDF, umgewandelt am Server), Versandnachweis, Postausgang am Server. Der Versand braucht eine Verbindung zum Server.
 import { A, UI, $, $$, esc, de, dialog, frage, felder, lesen, pflicht, toast, mehrzahl } from './kern.js';
 import { S, hol, api } from './speicher.js';
