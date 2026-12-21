@@ -19,6 +19,8 @@ Grundlage: `docs/superpowers/specs/2026-12-20-tab-checkliste-aufschaltung-design
 - **Weggefallen**, weil sie in der Checkliste Übergabe stehen: Firmenaufkleber, Bestandspläne, Bedienungsanleitung/Zugangsmittel, Instandhaltungsvertrag. Doppelte TAB-Punkte in Unterweisung und Übergabe ebenfalls zusammengeführt; die Meldung der eingewiesenen Personen und die Einweisung der örtlichen Feuerwehr stehen jetzt bei der Aufschaltung.
 - Tests `tests/checklisten_test.mjs`, `tests/tab_test.mjs`, `tests/browser_tab_checkliste.py` angepasst (gewollte Änderung: Gruppen und zusammengeführte Punkte).
 
+- **Import: Häkchen ohne „Hekatron:“** – Das Häkchen beim Melderimport und unter „Import & Zentrale“ heißt jetzt kurz „Melderalter aus der Betriebszeit berechnen“, die Kurzanleitung im Wiki ebenso (`web/js/importe.js`, `web/js/importzentrale.js`, `web/wiki.json`).
+
 ## Version 1.20.0 – Leiste links im Auftrag, Einstellungen neu geordnet, Anleitungen im Wiki (20.12.2026)
 
 ### Import-Anleitungen der Hersteller überarbeitet (20.12.2026)
