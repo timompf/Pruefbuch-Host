@@ -4,11 +4,9 @@ Wer eine Aufgabe übernimmt, schreibt seinen Namen dahinter und legt einen Branc
 Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/superpowers/specs/` bzw. `docs/superpowers/plans/`. Erledigte Entwürfe und Pläne werden entfernt; sie bleiben im Git-Verlauf.
 
 ## In Arbeit
-- Abgleich App ↔ eigener Laptop per Bluetooth ohne Server, beide Richtungen (Claude/Timon, Branch `claude/project-thread-385t9t`): Entwurf `docs/superpowers/specs/2026-12-21-abgleich-app-laptop-design.md`, Plan `docs/superpowers/plans/2026-12-21-abgleich-app-laptop.md` – umgesetzt (Konflikt-Marke ⚠, Verbinden, Änderungen beide Richtungen, Weitergabe, Dateien, Oberfläche), Pull Request #99 wartet auf Zusammenführen; danach Entwurf und Plan entfernen.
-
-- Rechteverwaltung: automatisch abmelden je Rolle/Konto, Änderungsvorschläge zu Stammdaten, Dokument-Rechte je Rolle – Claude (Timon), Branch `claude/project-thread-edu4h0`. Offen: weitere Rechte nach Rückmeldung von Timon (Vorschlagsliste im Pull Request).
 
 ## Geplant
+- Rechteverwaltung: weitere Rechte nach Rückmeldung von Timon (Vorschlagsliste in Pull Request #101).
 - Reiterleisten außerhalb des Auftrags (Anlage, Einstellungen u. a.): bei genug Platz alle Reiter in der Zeile, „Mehr“ nur bei zu schmaler Zeile (Vorgabe 20.12.2026). Ein Ansatz in `web/js/leiste.js` steht im geschlossenen Pull Request #80.
 - Leiste links (wie im Auftrag) auch für Anlage und Einstellungen? – mit dem Auftraggeber klären.
 - Ereignisspeicher von Notifier INSPIRE (Excel mit „Datum & Uhrzeit“, „Ereignisdetails“) im Ereignisspeicher-Import auswerten.
