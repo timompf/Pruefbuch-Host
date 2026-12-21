@@ -49,8 +49,8 @@ try:
     pruefe(code(st, x) == 403, "Techniker darf keine Person schreiben (403)", (st, x))
     st, x = aend(U.tok["paula"], U, P)
     pruefe(code(st, x) == 200, "Projektleiter legt Person an", (st, x))
-    st, x = aend(U.tok["paula"], U, {"id": "pe1", "art": "person", "basis": 999, "weg": True, "felder": {}})
-    pruefe(code(st, x) == 403, "Projektleiter darf Person nicht löschen (403)", (st, x))
+    st, x = aend(U.tok["tom"], U, {"id": "pe1", "art": "person", "basis": 999, "weg": True, "felder": {}})
+    pruefe(code(st, x) == 403, "Techniker ohne Recht „Technikerliste“ darf Person nicht löschen (403; Projektleiter seit 21.12.2026 mit diesem Recht)", (st, x))
     st, x = aend(U.A, U, {"id": "pe1", "art": "person", "basis": 999, "weg": True, "felder": {}})
     pruefe(code(st, x) == 200, "Administrator darf Person löschen", (st, x))
     aend(U.A, U, {"id": "pe2", "art": "person", "basis": 0, "felder": {"name": "Eva Schmidt"}})
@@ -78,7 +78,8 @@ try:
 
     # Abschluss B (Review 2b): Konto und Schreibweisen ordnet nur der Administrator zu – sie bestimmen, welche Anlagen ein Konto mit „zugewiesen“ sieht
     st, x = aend(U.tok["paula"], U, {"id": "pp1", "art": "person", "basis": 0, "felder": {"name": "Paul Neu", "aliase": ["NEU PAUL"]}})
-    pruefe(code(st, x) == 403, "Projektleiter: neue Person mit Aliasen abgelehnt (403)", (st, x))
+    # seit 21.12.2026 (Recht „Technikerliste“): Schreibweisen einer Person OHNE Konto pflegt, wer die Liste pflegt – für die Sicht zählen nur Personen mit Konto
+    pruefe(code(st, x) == 200, "Projektleiter: neue Person ohne Konto mit Aliasen erlaubt (Recht Technikerliste)", (st, x))
     st, x = aend(U.tok["paula"], U, {"id": "pp2", "art": "person", "basis": 0, "felder": {"name": "Paul Neu", "konto": U.id["tom"]}})
     pruefe(code(st, x) == 403, "Projektleiter: neue Person mit Konto abgelehnt (403)", (st, x))
     st, x = aend(U.tok["paula"], U, {"id": "pp3", "art": "person", "basis": 0, "felder": {"name": "Paul Neu", "kuerzel": "PN", "aliase": [], "konto": None, "aktiv": True}})
@@ -86,7 +87,8 @@ try:
     st, x = aend(U.tok["paula"], U, {"id": "pp3", "art": "person", "basis": 999, "felder": {"name": "Paul Neumann", "kuerzel": "PNM", "aktiv": False}})
     pruefe(code(st, x) == 200, "Projektleiter ändert Name, Kürzel, aktiv", (st, x))
     st, x = aend(U.tok["paula"], U, {"id": "pp3", "art": "person", "basis": 999, "felder": {"aliase": ["P. Neu"]}})
-    pruefe(code(st, x) == 403, "Projektleiter: Aliase ändern abgelehnt (403)", (st, x))
+    pruefe(code(st, x) == 200, "Projektleiter: Aliase einer Person ohne Konto ändern erlaubt (Recht Technikerliste)", (st, x))
+    st, x = aend(U.tok["paula"], U, {"id": "pp3", "art": "person", "basis": 999, "felder": {"aliase": []}})
     st, x = aend(U.tok["paula"], U, {"id": "pp3", "art": "person", "basis": 999, "felder": {"konto": U.id["tom"]}})
     pruefe(code(st, x) == 403, "Projektleiter: Konto zuordnen abgelehnt (403)", (st, x))
     st, x = aend(U.A, U, {"id": "pp3", "art": "person", "basis": 999, "felder": {"aliase": ["P. Neu"], "konto": U.id["paula"]}})

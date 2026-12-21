@@ -92,12 +92,36 @@ export const LOESCHEN = { kunde: 2, objekt: 2, anlage: 2, pruefung: 2, mangel: 2
   buchung: 1, lieferschein: 1, plan: 2, marker: 1, messpunkt: 1, dokument: 2, aufgabe: 1, terminserie: 1, person: 3 };
 /** Darf dieses Konto Datensätze der Art löschen – und damit auch gelöschte wiederherstellen (P1.2, ohne Sonderregel „laufende Prüfung verwerfen“)? */
 /** Arten, deren Löschen ein Verwaltungsrecht braucht (21.12.2026) – Kopie von VERW_LOESCHEN in server.py */
-export const VERW_LOESCHEN = { kunde: 'loeschen', objekt: 'loeschen', anlage: 'loeschen', pruefung: 'loeschen', klaerung: 'import', wiki: 'wiki' };
+export const VERW_LOESCHEN = { kunde: 'loeschen', objekt: 'loeschen', anlage: 'loeschen', pruefung: 'loeschen', klaerung: 'import', wiki: 'wiki',
+  plan: 'dateien', mangel: 'dateien', ereignisse: 'dateien', person: 'personen' };
 export const darfLoeschen = art => VERW_LOESCHEN[art] ? darf(1) && darfVerw(VERW_LOESCHEN[art]) : stufe() >= (LOESCHEN[art] ?? 1);
 /** Verwaltungsrecht (löschen, import, wiki, kopplung) – Konto vor Rolle, Administrator immer (21.12.2026) */
 export const darfVerw = recht => RR.darfVerw(S.benutzer, recht, hol('rollenrechte'));
 export const VERW_RECHTE = RR.VERW_RECHTE;
 export const SPERRFRIST_TAGE = RR.SPERRFRIST_TAGE;
+export const TERMINE = RR.TERMINE, FOTOFRIST_STD = RR.FOTOFRIST_STD, fotofristText = RR.fotofristText;
+/** Namensschlüssel des angemeldeten Kontos (Name und Schreibweisen aus der Technikerliste) */
+const meineSchluessel = () => [...PE.meineNamen(S.benutzer, liste('person'), technikerKonten())];
+/** Zuständig für den Auftrag: Projektleiter oder Techniker des Auftrags bzw. einer seiner Phasen (21.12.2026) – wie auftrag_zustaendig in server.py */
+export const zustaendig = au => RR.zustaendig(au, au ? [...liste('einsatz', e => e.auftrag === au.id && !e.weg), ...liste('pruefung', p => p.auftrag === au.id && !p.weg)] : [], meineSchluessel(), PE.schluessel);
+/** Stunden und Material an diesem Auftrag buchen: mit Recht „buchen“ überall, sonst nur zuständig; eigene Stunden bucht jeder (Server: buchung_erlaubt) */
+export const darfBuchen = au => darf(1) && (darfVerw('buchen') || zustaendig(au));
+/** Diesen Termin planen (anlegen, ändern, löschen)? t = Termin bzw. geplante Fassung; ohne t: überhaupt Termine planen */
+export function darfTermin(t = null) {
+  if (!darf(1)) return false;
+  const r = RR.termineRecht(S.benutzer, hol('rollenrechte'));
+  if (r === 'alle' || !t) return r !== 'keine';
+  return RR.terminErlaubt(r, t, meineSchluessel(), PE.schluessel, id => zustaendig(hol(id)));
+}
+/** Datei löschen: mit Recht „dateien“ jede, sonst eigene Fotos innerhalb der Frist (Server: Route DELETE /api/dateien) */
+export function darfDateiLoeschen(f) {
+  if (!darf(1) || !f) return false;
+  if (darfVerw('dateien')) return true;
+  const h = RR.fotofrist(S.benutzer, hol('rollenrechte')), t = Date.parse(String(f.zeit || '').slice(0, 19));
+  return f.kat === 'Foto' && !!h && f.von === S.benutzer?.name && Number.isFinite(t) && Date.now() - t <= h * 3600e3;
+}
+/** Einstellungs-Reiter: Mindeststufe (Zahl) oder Verwaltungsrecht (Text) */
+export const darfReiter = x => typeof x === 'string' ? darf(1) && darfVerw(x) : darf(x);
 /** Felder für „Eintrag wiederherstellen“ aus den offenen Konflikten eines Datensatzes: älteste zuerst (die jüngste Fassung eines Felds gewinnt),
  *  ohne den Löschvermerk „weg“ und ohne unlesbare Werte. → { art, felder } */
 export function wiederherstellFelder(konflikte) {

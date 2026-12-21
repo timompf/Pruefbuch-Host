@@ -40,7 +40,7 @@ beobachte((ids, quelle) => { if (quelle !== 'status' && KI.rows && ids?.length) 
 /** Auswahl für aenderungenAus (Spec 4.6/4.9): abgewählte Zeilen, Rückfragen, angekreuzte Kündigungen (nur mit „vollständig“), abgewählte Einzeländerungen */
 const wahl = P => ({ aus: new Set(P.zeilen.filter(z => (z.status === 'neu' || z.status === 'geaendert') && KI.aus.has(z.zeile)).map(z => z.zeile)), rueckfragen: { ...KI.rueckfragen }, kuendigen: new Set(kuendigWahl(P)), aenderungAus: new Set(KI.aenderungAus), kuendigungDatei: new Set(KI.kuendDatei) });
 const ctxAus = (vorschau = false) => { let n = 0; return { hol, alle: art => liste(art), uid: vorschau ? art => `vorschau-${art}-${++n}` : art => uid(art[0]), datei: KI.datei, datum: heute(), zeit: jetztIso(),   /* Ortszeit wie im Klärungsverlauf (Punkt 9) */ von: S.benutzer?.name || '',
-  typen: F.KAT.typen, eigenerTyp: F.eigenerTyp, darfTypen: F.darf(3), protokoll: !vorschau && F.darfVerw('import'), version: id => KI.versionen?.get(id) }; };
+  typen: F.KAT.typen, eigenerTyp: F.eigenerTyp, darfTypen: F.darfVerw('kataloge'), protokoll: !vorschau && F.darfVerw('import'), version: id => KI.versionen?.get(id) }; };
 /** Änderungsliste zur aktuellen Auswahl ohne zu schreiben (Zähler der Kacheln und der Zusammenfassung) */
 const vorschau = P => aenderungenAus(P, wahl(P), ctxAus(true));
 /** für Tests und Fehlersuche: Plan und vorhergesagte Zahlen der aktuellen Auswahl */
@@ -49,7 +49,7 @@ const nicht = P => ({ fehler: P.summe.fehler, aus: wahl(P).aus.size, klaerung: P
 const klaerungLink = () => `<a id="ki-klaerung-link" href="#/vorgaenge/klaerung">Klärungsliste (${offeneKlaerungen()} offen)</a>`;
 
 export function kundenImportAnsicht(el = $('#haupt')) {
-  if (!F.darf(3)) KI.opt.unbekannteTypen = 'auslassen';   // Anlagentypen (Einstellungen) schreibt nur der Administrator
+  if (!F.darfVerw('kataloge')) KI.opt.unbekannteTypen = 'auslassen';   // Anlagentypen (Einstellungen) schreibt nur, wer Kataloge pflegen darf (21.12.2026)
   if (!F.darfVerw('import')) { el.innerHTML = '<h1>Kundenliste importieren</h1><p class="hinweis">Dafür fehlt dir das Recht „Kundenliste importieren“ (Einstellungen › Benutzer &amp; Rechte).</p>'; return; }
   if (!F.volleSicht()) { el.innerHTML = `<h1>Kundenliste importieren</h1><p class="hinweis" id="ki-nur-voll">${F.NUR_VOLLE_SICHT}</p>`; return; }   // Server nimmt Klärungsfälle sonst nicht an
   if (KI.rows && (KI.veraltet || (KI.plan && KI.planTech !== techStand()))) planen();
@@ -61,7 +61,7 @@ export function kundenImportAnsicht(el = $('#haupt')) {
     <p class="ki-datei"><input type="file" id="ki-datei" accept=".xlsx,.csv,.txt" aria-label="Kundenliste wählen"> ${KI.datei ? `<span>Datei: <b>${esc(KI.datei)}</b>${KI.blaetter.length ? ` · Blatt: <b>${esc(KI.blaetter[KI.blatt]?.name || '')}</b>` : ''}</span>` : ''}
     ${KI.blaetter.length > 1 ? `<label>Tabellenblatt <select data-c="kiBlatt">${KI.blaetter.map((b, i) => `<option value="${i}" ${i === KI.blatt ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}</select></label>` : ''}</p>
     <div class="werkzeug">${opt('einheit', [['min', 'Minuten'], ['h', 'Stunden']], 'Zeiten in der Liste:')}${opt('techniker', [['auto', 'automatisch erkennen'], ['nachname-vorname', 'NACHNAME VORNAME'], ['vorname-nachname', 'Vorname Nachname']], 'Techniker geschrieben als:')}
-    ${F.darf(3) ? opt('unbekannteTypen', [['eigen', 'als eigenen Anlagentyp anlegen'], ['auslassen', 'auslassen']], 'Unbekannte Anlagentypen:') : '<small class="mut">Unbekannte Anlagentypen werden ausgelassen (eigene Typen legt ein Administrator an; Zuordnung unter „Korrigieren“).</small>'}
+    ${F.darfVerw('kataloge') ? opt('unbekannteTypen', [['eigen', 'als eigenen Anlagentyp anlegen'], ['auslassen', 'auslassen']], 'Unbekannte Anlagentypen:') : '<small class="mut">Unbekannte Anlagentypen werden ausgelassen (eigene Typen legt an, wer Kataloge pflegen darf; Zuordnung unter „Korrigieren“).</small>'}
     <label class="check"><input type="checkbox" id="ki-voll" data-c="kiVoll" ${o.vollstaendig ? 'checked' : ''}> Diese Liste ist vollständig (alle Anlagen mit Vertrag)</label></div></div>`;
   if (KI.ergebnis) h += `<div class="karte ok" id="ki-ergebnis"><h2>Übernommen</h2><p>${esc(KI.ergebnis.text)}</p>${zahlenHtml(KI.ergebnis.zahlen)}
     <div class="knopfreihe links">${klaerungLink()}<a class="b primaer" href="#/">Zur Übersicht</a></div></div>`;

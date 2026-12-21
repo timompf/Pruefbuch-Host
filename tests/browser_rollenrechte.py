@@ -148,6 +148,40 @@ try:
         st.goto(U.host + "/#/wiki"); st.wait_for_selector('[data-a="wkNeu"]')
         L.pruefe("Artikel vorschlagen" not in st.inner_text('[data-a="wkNeu"]'), "Techniker mit Recht „Wiki“: „＋ Artikel“ statt „Artikel vorschlagen“", st.inner_text('[data-a="wkNeu"]'))
         L.pruefe(not st.evaluate("import('./js/fach.js').then(F => F.darfLoeschen('kunde') || F.volleSicht())"), "Techniker: kein Löschen, kein Kundenimport")
+        # ---------- Runde 3 (21.12.2026): weitere Verwaltungsrechte, Termine, eigene Fotos, Einstellungs-Reiter je Recht
+        pg.goto(U.host + "/#/einstellungen/benutzer"); pg.wait_for_selector("#rollenvorgaben")
+        L.pruefe(pg.locator(kv % ("Projektleiter", "personen")).is_checked() and not pg.locator(kv % ("Projektleiter", "kataloge")).is_checked()
+                 and not pg.locator(kv % ("Techniker", "buchen")).is_checked(), "Tabelle: neue Verwaltungsrechte wie bisher (Technikerliste ab PL, Kataloge Administrator)")
+        L.pruefe(pg.locator('#rollenvorgaben select[data-c="rvTermine"]').count() == 3 and pg.locator('#rollenvorgaben select[data-rolle="Techniker"][data-c="rvTermine"]').input_value() == "eigene",
+                 "Tabelle: Termine planen je Rolle (Techniker: nur eigene)")
+        L.pruefe(pg.locator('#fotofristvorgaben select[data-rolle]').count() == 3 and pg.locator('#fotofristvorgaben select[data-rolle="Techniker"]').input_value() == "24", "Eigene Fotos löschen: Auswahl je Rolle, Vorgabe 1 Tag")
+        pg.locator(kv % ("Techniker", "kataloge")).check(); pg.wait_for_timeout(300)
+        pg.locator('#rollenvorgaben select[data-rolle="Techniker"][data-c="rvTermine"]').select_option("alle"); pg.wait_for_timeout(300)
+        pg.locator('#fotofristvorgaben select[data-rolle="Techniker"]').select_option("4"); pg.wait_for_timeout(300)
+        e = hol(pg, "rollenrechte") or {}
+        L.pruefe("kataloge" in e.get("Techniker", {}).get("verw", []) and e["Techniker"].get("termine") == "alle" and e["Techniker"].get("fotofrist") == 4 and e["Techniker"].get("sperrfrist") == 7,
+                 "Kataloge, Termine und Fotofrist gespeichert, Sperrfrist bleibt", e)
+        pg.locator('tr', has_text="Mia Montage").locator('[data-a="bnRechte"]').click(); pg.wait_for_selector("#rc-termine")
+        pg.locator("#rc-termine").select_option("keine"); pg.locator("#rc-fotofrist").select_option("0")
+        pg.locator("dialog[open] button.primaer").click(); pg.wait_for_timeout(600)
+        x = next(b_ for b_ in req(U.host, "/api/benutzer", None, U.A)[1]["liste"] if b_["login"] == "mia")
+        L.pruefe(x["rechte"].get("termine") == "keine" and x["rechte"].get("fotofrist") == 0, "Rechte-Dialog: Termine und Fotofrist des Kontos gespeichert", x.get("rechte"))
+        for _ in range(2):
+            pg.evaluate(SYNC); pg.wait_for_timeout(600); st.evaluate(SYNC); st.wait_for_timeout(600)
+        st.goto(U.host + "/#/einstellungen"); st.wait_for_selector(".seitenmenue")
+        menue = st.inner_text(".seitenmenue")
+        L.pruefe("Anlagentypen" in menue and "Fristen & Prüfergebnisse" in menue and "Listen & Symbole" in menue and "Server & Sicherung" not in menue and "Benutzer & Techniker" not in menue,
+                 "Techniker mit Recht „Kataloge“: Reiter Anlagentypen, Listen …; keine Sicherung, keine Technikerliste", menue)
+        st.goto(U.host + "/#/einstellungen/anlagentypen"); st.wait_for_timeout(800)
+        L.pruefe("Dafür fehlt dir das Recht" not in st.inner_text("#einh"), "Anlagentypen öffnen sich für den Techniker")
+        L.pruefe(st.evaluate("import('./js/fach.js').then(F => F.darfTermin({ techniker: 'Bob Bau' }) && !F.darfDateiLoeschen({ kat: 'Datenblatt', von: 'Tom Tech', zeit: new Date().toISOString() }))"),
+                 "Techniker: Termin für andere planen (Rolle „alle“), fremde Datei nicht löschen")
+        L.pruefe(st.evaluate("import('./js/fach.js').then(F => F.darfDateiLoeschen({ kat: 'Foto', von: 'Tom Tech', zeit: new Date(Date.now() - 3600e3).toISOString().slice(0, 19) }) && !F.darfDateiLoeschen({ kat: 'Foto', von: 'Tom Tech', zeit: new Date(Date.now() - 5 * 3600e3).toISOString().slice(0, 19) }))"),
+                 "Techniker: eigenes Foto bis 4 Stunden löschbar, danach nicht")
+        sm.evaluate(SYNC); sm.wait_for_timeout(800)
+        L.pruefe(sm.evaluate("import('./js/fach.js').then(F => !F.darfTermin() && !F.darfTermin({ techniker: 'Mia Montage' }))"), "Monteurin mit „keine Termine planen“: kein Termin, auch kein eigener")
+        L.pruefe(sm.evaluate("import('./js/fach.js').then(F => F.darfBuchen({ id: 'x', techniker: 'Mia Montage' }) && !F.darfBuchen({ id: 'y', techniker: 'Bob Bau', projektleiter: 'Paula' }))"),
+                 "Buchen: am eigenen Auftrag ja, am fremden nein")
         for s in (pg, sm, st):
             L.pruefe(not s.fehler, "keine Skriptfehler", s.fehler)
         b.close()

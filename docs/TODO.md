@@ -4,7 +4,7 @@ Wer eine Aufgabe übernimmt, schreibt seinen Namen dahinter und legt einen Branc
 Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/superpowers/specs/` bzw. `docs/superpowers/plans/`. Erledigte Entwürfe und Pläne werden entfernt; sie bleiben im Git-Verlauf.
 
 ## In Arbeit
-- Rechteverwaltung: Verwaltungsrechte (löschen, Import, Wiki, Kopplung) und Sperrfrist je Rolle/Konto – Claude (Timon), Branch `claude/project-thread-edu4h0`.
+- Rechteverwaltung: Verwaltungsrechte (löschen, Import, Wiki, Kopplung, Kataloge, Dateien, Technikerliste, Geräte, Sicherung, Buchen), Termine planen, eigene Fotos und Sperrfrist je Rolle/Konto – Claude (Timon), Branch `claude/project-thread-edu4h0`.
 
 ## Geplant
 - Reiterleisten außerhalb des Auftrags (Anlage, Einstellungen u. a.): bei genug Platz alle Reiter in der Zeile, „Mehr“ nur bei zu schmaler Zeile (Vorgabe 20.12.2026). Ein Ansatz in `web/js/leiste.js` steht im geschlossenen Pull Request #80.
