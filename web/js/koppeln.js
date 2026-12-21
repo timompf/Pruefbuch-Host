@@ -49,7 +49,7 @@ document.addEventListener('input', e => { const b = e.target.closest?.('.koppeli
 
 /** Ausführliche Hinweise (Meine Geräte): Schritte, Verbindungswege, Gültigkeit, Sicherheit */
 export function koppelnHinweise(z, bt = null) {
-  return `<p>App installieren, hier den Code anfordern (gilt einmal, 15 Minuten), in der App „QR-Code scannen“ – oder Adresse und Port eintippen. <a class="anleitung" href="#/wiki/bedienung-koppeln" data-anleitung="bedienung-koppeln">? Anleitung</a></p>
+  return `<p>App installieren, hier den Code anfordern (gilt einmal, 15 Minuten), in der App „QR-Code scannen“ – oder Adresse und Port eintippen. <a class="anleitung" href="#/wiki/bedienung-koppeln" data-anleitung="bedienung-koppeln">Hilfe</a></p>
     <h4>Verbindungswege des Servers „${esc(z.name)}“</h4><dl class="daten">
     <dt>Netzwerk</dt><dd>${(z.ips || []).map(esc).join(', ') || '–'} · http-Port ${esc(z.ports?.http)}${z.ports?.https ? ` · https-Port ${esc(z.ports.https)}` : ' · https aus'}</dd>
     ${z.https?.fp ? `<dt>Zertifikat (https)</dt><dd><small class="fp">${esc(z.https.fp.match(/.{1,4}/g).join(' '))}</small></dd>` : ''}
