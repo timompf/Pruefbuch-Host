@@ -1,4 +1,4 @@
-"""Browsertest Kurzanleitungen (20.12.2026): Das Wiki gliedert „Bedienung des Servicebuchs“ in Unterkategorien; der Link „? Anleitung“ öffnet
+"""Browsertest Kurzanleitungen (20.12.2026): Das Wiki gliedert „Bedienung des Servicebuchs“ in Unterkategorien; der Link „Hilfe“ (früher „? Anleitung“) öffnet
 die passende Seite als Fenster über der Arbeit – auf Seiten (Mein Bereich, Wartung, Inbetriebnahme) und über Dialogen (Neue Anlage, Prüfung starten).
 Querverweise im Überblick wechseln im Fenster. Am Handy (390 px) passt das Fenster in die Breite.
 Aufruf: python3 tests/browser_anleitungen.py   (Server im Temp-Ordner über tests/ibn_helfer.py)"""
@@ -14,7 +14,7 @@ def popup(pg, link, titel, name):
     """Link anklicken → Fenster mit Titel; danach mit Escape schließen. Seite bzw. Dialog darunter bleibt."""
     hash_vor, offen = pg.evaluate("location.hash"), pg.locator("dialog[open]").count()
     a = pg.locator(link).first
-    L.pruefe(a.count() == 1 and a.inner_text().strip() == "? Anleitung", "%s: Link „? Anleitung“ vorhanden" % name)
+    L.pruefe(a.count() == 1 and a.inner_text().strip() == "Hilfe", "%s: Link „Hilfe“ vorhanden" % name)
     a.click(); pg.wait_for_selector("dialog#anleitung-popup[open] article.wikitext")
     t = pg.locator("dialog#anleitung-popup header h2").inner_text()
     L.pruefe(t == titel, "%s: Fenster zeigt „%s“" % (name, titel), t)
