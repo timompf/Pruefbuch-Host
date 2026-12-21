@@ -7,6 +7,12 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 - **Kopf eines Schritts aufgeräumt:** Oben stehen Stand, Datum, Anlage, Kunde › Objekt und die TAB, darunter eine feste Knopfzeile mit gleich hohen Knöpfen: links „Kunde“ und „＋ Schritt“, rechts die Knöpfe des Vorgangs (z. B. „Protokoll ansehen“) mit „⋯“ am Ende. Am Handy stehen die Knöpfe des Vorgangs oben, darunter „Kunde“ und „＋ Schritt“ gleich breit nebeneinander. Im internen Auftrag mit einem Vorgang steht der Name nicht mehr doppelt (Seitentitel und Kopf). (`web/js/auftrag.js`, `web/app.css`)
 - **Knopf der Navigationsleiste am Handy:** Statt eines zweiten „☰“ neben dem Hauptmenü ist die ganze Zeile der Knopf – mit eigenem Symbol, Schritt und Abschnitt und „Abschnitte ›“. (`web/js/auftragsnav.js`, `web/app.css`)
+### Link „Hilfe“ (20.12.2026)
+- Der Link zu den Anleitungen im Wiki heißt überall **„Hilfe“** statt „? Anleitung“ – in allen Dialogen und Seiten, in den Einstellungen und in den Wiki-Artikeln, die ihn erklären (`web/js/wiki.js`, `web/js/koppeln.js`, `web/wiki.json`; Vorgabe in `docs/VORGABEN.md`).
+
+### Erklärtexte in die Hilfe (20.12.2026)
+- Lange Erklärtexte stehen nicht mehr in der Oberfläche, sondern in der Hilfe; dort bleibt ein kurzer Satz mit Link „Hilfe“: Reiter „Import & Zentrale“, Dialoge „Melder importieren“ und „Ereignisspeicher importieren“, Karte „Steuergruppen: Import und Anlage“, Inbetriebnahme › Anlage, Kopplungsseite (`web/js/importzentrale.js`, `web/js/importe.js`, `web/js/sgkarte.js`, `web/js/ibnanlage.js`, `web/js/app.js`). Was dort fehlte, steht jetzt in den Wiki-Artikeln „Inbetriebnahme und Anlagenänderung“ und „Anlagendaten importieren – Überblick“ (`web/wiki.json`, Ausgabe 2026-12-20.7). Vorgabe in `docs/VORGABEN.md`.
+- Die Einstellungen sind hier ausgenommen (eigene Überarbeitung).
 
 ## Version 1.20.0 – Leiste links im Auftrag, Einstellungen neu geordnet, Anleitungen im Wiki (20.12.2026)
 

@@ -6,6 +6,7 @@
 // Die Karte zeigt immer das zuletzt gezeichnete Ziel; die Aktionen (A.sg…) arbeiten auf diesem Ziel.
 // Das Modul merkt sich das zuletzt gezeichnete Ziel in ZIEL – es gibt je Seite nur eine Karte.
 import { A, UI, $$, esc, frage, toast } from './kern.js';
+import { anleitungA } from './wiki.js';
 import { hol, speichere } from './speicher.js';
 import * as SG from './steuergruppen.js';
 
@@ -50,7 +51,7 @@ export function sgKarte(ziel, r, { arten = [], mitGruppen = true, geraeteHtml = 
     <label class="check"><input type="checkbox" id="sg-anzorte" data-c="sgAnzOrte" ${v.anzOrte ? 'checked' : ''}> Anzahl und Orte ergänzen (bei „zu bestehender Gruppe“)</label>
     <div class="knopfreihe"><button class="b" data-a="sgZusammen" title="angehakte Gruppen zu einer zusammenlegen">Zusammenlegen</button><button class="b" data-a="sgAufteilen" title="angehakte Teilnehmer einer Gruppe in eine neue Gruppe">Aufteilen</button><button class="b primaer" data-a="sgUebernehmen">Übernehmen</button><button class="b gefahr" data-a="sgVerwerfen">Verwerfen</button></div>` : '';
   return `<div class="karte" id="sg-vorschlag"><h3>${G.length ? 'Steuergruppen: Import und Anlage' : 'Vorschlag aus dem Import'} <small class="mut">${esc(v.fmt || 'Import')}</small></h3>
-    ${G.length ? '<p class="mut klein">Je Gruppe aus dem Import wählen: „neu anlegen“, „zu bestehender Gruppe“ (ergänzt nur die Teilnehmer; Name, Art und Angaben von Hand bleiben, Anzahl und Orte nur mit Häkchen) oder „ignorieren“ (wird beim nächsten Import nicht wieder vorgeschlagen). Erst „Übernehmen“ setzt alle Zuordnungen auf einmal um; vorhandene Gruppen werden nie entfernt. Gruppen zum Zusammenlegen anhaken, Teilnehmer zum Aufteilen anhaken oder einzeln verschieben.</p>' : ''}${gruppen}${geraeteHtml}</div>`;
+    ${G.length ? `<p class="mut klein">Je Gruppe „neu anlegen“, „zu bestehender Gruppe“ oder „ignorieren“ wählen; erst „Übernehmen“ setzt alles um. ${anleitungA('bedienung-import')}</p>` : ''}${gruppen}${geraeteHtml}</div>`;
 }
 /** Vorschlag des Ziels speichern (leer → null) und neu zeichnen */
 export const sgSpeichern = v => { if (!ZIEL) return; speichere(ZIEL.art, ZIEL.id, { sgv: sgLeer(v) ? null : v }); UI.neuZeichnen(); };

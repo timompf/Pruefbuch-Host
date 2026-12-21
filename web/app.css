@@ -861,7 +861,7 @@ table.mx-tab.karten>caption{display:block;padding-left:2px}table.mx-tab.mx-ring.
 .melder-matrix.raster .mrechts>[data-s="art"],.melder-matrix.raster .mrechts>[data-s="alter"]{width:6.2rem;white-space:normal;line-height:1.15;font-size:.78rem}
 /* Liste 13.12.2026 – Plan als Popup */
 dialog.planpopup{width:min(1500px,96vw);max-width:96vw}dialog.planpopup .dlg-inhalt{padding-top:4px}
-/* „? Anleitung“: eine kleine Zeile, die nichts verschiebt (Kurzanleitungen 20.12.2026) */
+/* Link „Hilfe“ zur Anleitung: eine kleine Zeile, die nichts verschiebt (Kurzanleitungen 20.12.2026) */
 .anleitung-zeile{margin:.15rem 0 .6rem;font-size:.875rem;line-height:1.3}
 dialog.anleitungpopup .wikitext{overflow-wrap:anywhere}dialog.anleitungpopup .wikitext table{display:block;overflow-x:auto;max-width:100%}
 .pp-leiste{align-items:center;margin:0 0 8px}.pp-flaeche{max-height:72vh;cursor:grab}.pp-flaeche.zieht{cursor:grabbing;user-select:none}
