@@ -163,7 +163,7 @@ delete F.DBT.pruefung; delete F.DBT.einsatz;
   F.S.benutzer = { rolle: 'Techniker' };
   t(F.darfLoeschen('mangel') === false && F.darfLoeschen('pruefung') === false && F.darfLoeschen('buchung') === true && F.darfLoeschen('notiz') === true, 'Techniker: Mangel/Prüfung nicht, Buchung und Art ohne Eintrag (Stufe 1) ja');
   F.S.benutzer = { rolle: 'Projektleiter' };
-  t(F.darfLoeschen('mangel') === true && F.darfLoeschen('person') === false && F.darfLoeschen('einstellung') === false, 'Projektleiter: Mangel ja, Person/Einstellung nicht');
+  t(F.darfLoeschen('mangel') === true && F.darfLoeschen('person') === true && F.darfLoeschen('einstellung') === false, 'Projektleiter: Mangel und Person ja (Rechte „Dateien“, „Technikerliste“ seit 21.12.2026), Einstellung nicht');
   F.S.benutzer = alt;
   // Felder für „Eintrag wiederherstellen“ aus den Konflikten eines Datensatzes: älteste zuerst (jüngste gewinnt), ohne „weg“
   const K = [{ id: 7, art: 'mangel', feld: 'text', verworfen: '"neu"' }, { id: 3, art: 'mangel', feld: 'text', verworfen: '"alt"' }, { id: 5, art: 'mangel', feld: 'weg', verworfen: 'true' }, { id: 4, art: 'mangel', feld: 'x', verworfen: '{kaputt' }];

@@ -15,11 +15,11 @@ export function termineZeichnen(c, au, P) {
   const T = liste('termin', t => t.auftrag === au.id).sort((x, y) => String(x.datum || '').localeCompare(String(y.datum || '')) || String(x.zeit || '').localeCompare(String(y.zeit || '')));
   const h = heute(), ed = F.darf(1), pn = id => { const p = P.find(x => x.id === id); return p ? PH.reiterName(p) : ''; };
   const zeile = t => `<tr data-termin="${esc(t.id)}" class="${t.erledigt ? 'erledigt' : ''}"><td>${de(t.datum)} ${zeitText(t)}</td><td>${esc(t.art || '')}${t.serie ? ' <span class="marke grau" title="Serientermin">↻ Serie</span>' : ''}</td>
-    <td>${pn(t.vorgang) ? esc(pn(t.vorgang)) : '<span class="mut">ohne Phase</span>'}</td><td>${esc(t.techniker || '')}</td><td>${esc(t.notiz || '')}</td><td>${ed ? `<button class="b mini" data-a="teBearb" data-id="${esc(t.id)}">Bearbeiten</button>` : ''}</td></tr>`;
+    <td>${pn(t.vorgang) ? esc(pn(t.vorgang)) : '<span class="mut">ohne Phase</span>'}</td><td>${esc(t.techniker || '')}</td><td>${esc(t.notiz || '')}</td><td>${ed && F.darfTermin(t) ? `<button class="b mini" data-a="teBearb" data-id="${esc(t.id)}">Bearbeiten</button>` : ''}</td></tr>`;
   const tabelle = (L, id) => L.length ? `<table class="liste eng" id="${id}"><thead><tr><th>Datum</th><th>Zweck</th><th>Phase</th><th>Techniker</th><th>Bemerkung</th><th></th></tr></thead><tbody>${L.map(zeile).join('')}</tbody></table>` : '<p class="leer">Keine Termine.</p>';
   const gruppen = ANSICHT === 'phase' ? [...P.map(p => [PH.reiterName(p), T.filter(t => t.vorgang === p.id)]), ['Ohne Phase', T.filter(t => !t.vorgang || !P.some(p => p.id === t.vorgang))]].filter(([, L]) => L.length)
     : [['Kommend', T.filter(t => (t.datum || '') >= h)], ['Vergangen', T.filter(t => (t.datum || '') < h).reverse()]];
-  c.innerHTML = `<div class="titelzeile"><h2>Termine</h2><div class="knopfreihe"><div class="umschalter" role="group"><button class="b klein ${ANSICHT === 'datum' ? 'aktiv' : ''}" data-a="teAnsicht" data-v="datum">nach Datum</button><button class="b klein ${ANSICHT === 'phase' ? 'aktiv' : ''}" data-a="teAnsicht" data-v="phase">nach Phase</button></div>${ed ? `<button class="b primaer klein" data-a="teNeu" data-auftrag="${esc(au.id)}">＋ Termin</button>` : ''}</div></div>
+  c.innerHTML = `<div class="titelzeile"><h2>Termine</h2><div class="knopfreihe"><div class="umschalter" role="group"><button class="b klein ${ANSICHT === 'datum' ? 'aktiv' : ''}" data-a="teAnsicht" data-v="datum">nach Datum</button><button class="b klein ${ANSICHT === 'phase' ? 'aktiv' : ''}" data-a="teAnsicht" data-v="phase">nach Phase</button></div>${ed && F.darfTermin() ? `<button class="b primaer klein" data-a="teNeu" data-auftrag="${esc(au.id)}">＋ Termin</button>` : ''}</div></div>
     <div id="au-termine">${gruppen.length ? gruppen.map(([n, L], i) => `<h3>${esc(n)} <small class="mut">${L.length}</small></h3>${tabelle(L, 'te-g' + i)}`).join('') : '<p class="leer">Noch keine Termine.</p>'}</div>`;
 }
 A.teAnsicht = el => { ANSICHT = el.dataset.v; UI.neuZeichnen(); };
@@ -45,6 +45,8 @@ export async function terminDialog(t = null, vor = {}) {
     beiOk: async d => {
       pflicht(d); const x = lesen(d);
       if (x.bis && x.zeit && x.bis < x.zeit) throw new Error('„bis“ liegt vor „von“.');
+      const felderT0 = { auftrag: auId || '', techniker: x.techniker || '' };
+      if (!F.darfTermin(felderT0) || (t && !F.darfTermin(t))) throw new Error('Diesen Termin darfst du nicht planen: nur eigene Termine (als Techniker eingetragen oder zu einem Auftrag, für den du zuständig bist). Einstellungen › Benutzer & Rechte.');
       const felderT = { auftrag: auId || '', vorgang: x.vorgang || '', anlage: x.anlage || AN[0] || '', art: x.art, datum: x.datum, zeit: x.zeit || '', bis: x.bis || '', techniker: x.techniker || '', notiz: x.notiz || '', jahr: jahrVon(x.datum), quartal: quartalVon(x.datum) };
       if (t) {
         if (!t.serie) { speichere('termin', t.id, { ...felderT, erledigt: !!x.erledigt }); id = t.id; return 'ok'; }

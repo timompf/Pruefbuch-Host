@@ -54,7 +54,7 @@ export function kundeAnsicht(el, kid) {
     ${VS.hinweisHtml(kid, ...G.map(g => g.o?.id))}<div class="spalten">
     <section class="karte" id="kd-stammdaten"><div class="titelzeile"><h2>Stammdaten</h2>${ed ? `<button class="b klein" data-a="kundeBearb" data-id="${kid}">Bearbeiten</button>` : ''}</div>
       <dl class="daten">${[['Name', k.name], ['Kundennummer', k.nr], ['Anschrift', F.anschrift(k)], ['Telefon', k.telefon], ['E-Mail', k.email]].map(([t, v]) => `<dt>${t}</dt><dd>${esc(v || '–')}</dd>`).join('')}</dl>${k.notiz ? `<p class="notiz">${esc(k.notiz)}</p>` : ''}
-      ${F.darf(2) ? `<p><button class="b mini gefahr" data-a="kundeLoeschen" data-id="${kid}">Kunde löschen</button></p>` : ''}</section>
+      ${F.darfLoeschen('kunde') ? `<p><button class="b mini gefahr" data-a="kundeLoeschen" data-id="${kid}">Kunde löschen</button></p>` : ''}</section>
     <section class="karte"><div class="titelzeile"><h2>Weitere Adressen</h2>${ed ? '<button class="b klein" data-a="kdAdresse">＋ Adresse</button>' : ''}</div>
       <ul class="schlicht kd-liste" id="kd-adressen">${AD.map((x, i) => `<li><span><b>${esc(x.art)}</b><br>${esc(adressText(x))}${x.notiz ? `<br><small class="mut">${esc(x.notiz)}</small>` : ''}</span>${ed ? `<button class="b mini" data-a="kdAdresse" data-i="${i}">Bearbeiten</button>` : ''}</li>`).join('') || '<li class="mut">Keine weiteren Adressen (z. B. Rechnungsadresse).</li>'}</ul></section>
     </div>
