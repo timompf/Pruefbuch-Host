@@ -4,6 +4,8 @@ Alle Änderungen am BMA Servicebuch (Hauptprogramm) ab dem Stand 1.5.1, neueste 
 Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; beim Release wird daraus der Abschnitt der neuen Version.
 
 ## Unveröffentlicht
+- **Testdaten ohne echte Anlagendaten:** `tests/beispieldaten/esser_melderservice.csv` und `hekatron_subscriberdata.csv` waren Kopien echter Herstellerexporte aus „Fachwissen“. Seriennummern, Zeitstempel, Produktionsdaten und Betriebswerte sind jetzt erfunden; Aufbau und Topologie bleiben für die Tests gleich (`tests/leser_test.mjs` angepasst). Ein echter Firmenname in `tests/kundenplan_test.mjs` und reale Mail-Domains in Beispielen ersetzt (`lib/post.py`, `tests/stammvorschlag_test.mjs`).
+- Neuer Test `tests/vertraulich_test.py` (in `tests/alle.sh`): prüft alle eingecheckten Dateien auf Schlüsseldateien, private Schlüssel, Tokens, Kennwörter, Mailadressen außerhalb erfundener Domains und Kopien bekannter „Fachwissen“-Dateien. `.gitignore` sperrt diese Dateiarten; strenge Regeln für Vertrauliches in `MITARBEIT.md` und `CLAUDE.md`, Prüfpunkt in der Pull-Request-Vorlage.
 
 ## Version 1.22.0 – Abgleich App ↔ Laptop, Abgleich gesammelt, Rechteverwaltung erweitert (21.12.2026)
 
