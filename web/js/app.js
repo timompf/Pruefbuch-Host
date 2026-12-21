@@ -97,7 +97,7 @@ async function appStarten() {
   SP.abgleich();
   technikerHolen();
   // Administrator und Projektleiter: auf wartende Kopplungsanfragen hinweisen (Freigabe unter Einstellungen › Meine Geräte bzw. Geräte & Kopplung)
-  if (!S.geraet && F.ROLLEN.indexOf(S.benutzer?.rolle) >= 2) api('kopplung/anfragen').then(r => { const n = r.liste.filter(a => a.status === 'offen').length; if (n) toast(`${mehrzahl(n, 'Kopplungsanfrage wartet', 'Kopplungsanfragen warten')} auf deine Freigabe (Einstellungen › Meine Geräte).`); }).catch(() => {});
+  if (!S.geraet && F.stufe() >= 2) api('kopplung/anfragen').then(r => { const n = r.liste.filter(a => a.status === 'offen').length; if (n) toast(`${mehrzahl(n, 'Kopplungsanfrage wartet', 'Kopplungsanfragen warten')} auf deine Freigabe (Einstellungen › Meine Geräte).`); }).catch(() => {});
 }
 /** Gerät im Abgleich über Bluetooth: von selbst kommen nur Stammdaten – die übrigen Daten einer Anlage lädt man hier nach. */
 async function btHinweis(el, aid) {
@@ -486,7 +486,7 @@ function uebersicht(el) {
   zeilen.sort((x, y) => (SORT[UE.sort] || grund)(x, y) || grund(x, y));
   const tech = [...new Set(F.anlagen().map(a => a.techniker).filter(Boolean))].sort(sortDe);
   const nFilter = (UE.jahr !== jj) + !!UE.tech + !!UE.filter + (UE.sort !== 'kunde' && !!UE.sort);      // Teil E (E1): am Handy zeigt der Knopf „Filter“, wie viele gesetzt sind
-  el.innerHTML = `<div class="titelzeile"><h1>Übersicht</h1><div class="knopfreihe"><button class="b" data-a="qrScannen">QR scannen</button>${F.volleSicht() ? '<button class="b" data-a="kundenImport">Kundenliste importieren</button>' : ''}${F.darf(1) ? '<button class="b primaer" data-a="neueAnlage">＋ Neuer Kunde / neue Anlage</button>' : ''}</div></div>
+  el.innerHTML = `<div class="titelzeile"><h1>Übersicht</h1><div class="knopfreihe"><button class="b" data-a="qrScannen">QR scannen</button>${F.volleSicht() ? '<button class="b" data-a="kundenImport">Kundenliste importieren</button>' : ''}${F.darf(1) && F.darfStamm('anlage') ? '<button class="b primaer" data-a="neueAnlage">＋ Neuer Kunde / neue Anlage</button>' : ''}</div></div>
         <div class="werkzeug" id="ue-werkzeug"${UE.auf ? ' data-auf' : ''}><input type="search" id="ue-suche" placeholder="Suchen: Kunde, Objekt, Ort, Anlage, Techniker …" value="${esc(UE.suche)}" data-i="ueSuche" aria-label="Suchen">
     <button type="button" class="b ue-filterknopf${nFilter ? ' aktiv' : ''}" data-a="ueFilterAuf" aria-expanded="${UE.auf ? 'true' : 'false'}" title="Jahr, Techniker, Filter und Sortierung">Filter${nFilter ? ` · ${nFilter}` : ''}</button><button type="button" class="b ue-legknopf" data-a="ueLegende" aria-expanded="${UE.leg ? 'true' : 'false'}" aria-label="Legende der Wartungsfelder" title="Legende der Wartungsfelder">?</button>
     <select data-c="ueJahr" aria-label="Jahr">${[jj - 2, jj - 1, jj, jj + 1].map(j => `<option ${j === UE.jahr ? 'selected' : ''}>${j}</option>`).join('')}</select>
@@ -706,7 +706,7 @@ function vorgaengeAnsicht(el, unter, fall = '') {
   const nKl = F.volleSicht() ? offeneKlaerungen() : 0;   // Zähler offener Klärungsfälle am Unterreiter (Spec 4.5)
   const reiter = `<nav class="reiterleiste" id="vgtab" aria-label="Vorgänge">${VGTAB.filter(([k]) => k !== 'klaerung' || F.volleSicht()).map(([k, t]) => `<a href="#/vorgaenge/${k}" data-t="${k}" class="${AU.tab === k ? 'aktiv' : ''}"${AU.tab === k ? ' aria-current="page"' : ''}>${t}${k === 'klaerung' && nKl ? ` <span class="zaehler" id="vg-kl-zaehler" aria-label="${nKl} offen">${nKl}</span>` : ''}</a>`).join('')}</nav>`;
   const neu = !ed ? '' : AU.tab === 'auftraege' ? !F.darfTaetig('auftraege') ? '' : '<button class="b primaer" data-a="auftragNeuGlobal">＋ Auftrag</button><button class="b" data-a="laufzettelEinlesen" title="Auftrag aus einem Laufzettel (Word-Datei) anlegen">Laufzettel einlesen</button>'
-    : AU.tab === 'ibn' ? '<button class="b primaer" data-a="vgIbn">Inbetriebnahme starten</button>'
+    : AU.tab === 'ibn' ? (F.darfTaetig('inbetriebnahme') ? '<button class="b primaer" data-a="vgIbn">Inbetriebnahme starten</button>' : '')
     : VG_NEU(AU.tab).map((k, i) => `<button class="b ${i ? '' : 'primaer'}" data-a="vgNeu" data-art="${k}">＋ ${VG_KURZ[k]}</button>`).join('');
   const kopf = `<div class="titelzeile"><h1>Vorgänge</h1>${neu ? `<div class="knopfreihe">${neu}</div>` : ''}</div>${reiter}`;
   if (AU.tab === 'klaerung') { if (!F.volleSicht()) { el.innerHTML = kopf + `<p class="hinweis" id="kl-nur-voll">${F.NUR_VOLLE_SICHT}</p>`; return; } klaerungAnsicht(el, kopf, fall); return; }

@@ -62,6 +62,7 @@ const zentraleLesen = d => { const x = lesen($('#ib-zentrale', d)); return { her
   teile: $$('.zb-zeile', d).map(z => { const g = f => z.querySelector(`[data-zbf="${f}"]`).value.trim(); return { bez: g('bez'), typ: g('typ'), anz: g('anz') || '1' }; }).filter(t => t.bez || t.typ) }; };
 export async function ibnStarten(aid, vor0 = {}) {
   const a = hol(aid), zNoetig = !zentraleDa(a);
+  if (!F.darfTaetig('inbetriebnahme', a)) { toast('Die Tätigkeit „Inbetriebnahme“ ist für dich nicht freigegeben.', 'fehler'); return null; }   // Rechte je Rolle (20.12.2026)
   const AU = F.offeneAuftraege(aid);
   const ok = await dialog('Inbetriebnahme starten', `${anleitungLink('bedienung-inbetriebnahme')}<p class="mut">${esc(F.anlageTitel(a))}<br>Katalog: ${esc(katalog(a).form)}</p>${zNoetig ? zentraleHtml(a) : ''}<div class="raster">${felder([['datum', 'Datum', 'datum', { pflicht: true }], ['techniker', 'Techniker (Vor- und Nachname)', 'liste', { werte: F.techniker, pflicht: true }],
       ...(vor0.auftrag ? [] : [['auftrag', 'Auftrag (optional)', 'wahl', { werte: AU.map(x => [x.id, `${x.nummer || ''} · ${x.titel || ''}`]) }]])], { datum: heute(), techniker: S.benutzer.name })}${vor0.auftrag || !F.darfTaetig('auftraege', a) ? '' : `<div class="feld breit"><button type="button" class="b klein" data-a="auNeuInWahl" data-ziel="f-auftrag" data-anlage="${esc(aid)}">＋ Neuer Auftrag</button></div>`}</div>${vor0.auftrag && hol(vor0.auftrag) ? `<p>Verknüpft mit Auftrag <b>${esc(hol(vor0.auftrag).nummer || '')}</b></p>` : ''}`, {
@@ -104,6 +105,7 @@ async function markerWerteAnbieten(pid, aid) {
  *  Übernahme); die Prüfung zählt wie eine Wartungsprüfung des Jahres für die getauschten Melder. → Kennung der Prüfung */
 export async function meldertauschStarten(aid, vor = {}) {
   const a = hol(aid);
+  if (!['wartung', 'inbetriebnahme', 'instandsetzung'].some(t => F.darfTaetig(t, a))) { toast('Der Meldertausch ist für dich nicht freigegeben.', 'fehler'); return null; }
   const laeuft = F.laufende().find(p => p.anlage === aid);
   if (laeuft) { toast('Für diese Anlage läuft schon eine Prüfung – sie wird geöffnet.'); location.hash = `#/${F.ibnArt(laeuft.art) ? 'ibn' : 'pruefung'}/${laeuft.id}`; return laeuft.id; }
   const ok = await dialog('Meldertausch starten', `<p class="mut">${esc(F.anlageTitel(a))}</p><div class="raster">${felder([['datum', 'Datum', 'datum', { pflicht: true }], ['techniker', 'Techniker (Vor- und Nachname)', 'liste', { werte: F.techniker, pflicht: true }]], { datum: heute(), techniker: S.benutzer.name })}</div>

@@ -8,6 +8,7 @@ import * as CL from './checklisten.js';
 import * as TB from './tab.js';
 import * as GT from './geraete.js';
 import * as PE from './personen.js';
+import * as RR from './rollenrechte.js';
 
 export let KAT = null;
 let BASIS = null;
@@ -73,15 +74,16 @@ export function eigenerTyp(name, kurz = '') {
       { titel: 'Energieversorgung', punkte: [P('Funktion bei Netzausfall', 'E', 'N'), P('Akkus nach Herstellerangaben geprüft bzw. getauscht', 'E', 'N')] }] };
 }
 
-export const ROLLEN = ['Benutzer', 'Techniker', 'Projektleiter', 'Administrator'];
-export const stufe = () => ROLLEN.indexOf(S.benutzer?.rolle);
+export const ROLLEN = RR.ROLLEN;      // seit 20.12.2026 mit Monteur (Stufe wie Techniker, eigene Vorgaben) – Stufe über RR.stufeVon, nicht über die Stelle in der Liste
+export const stufeVon = rolle => RR.stufeVon(rolle);
+export const stufe = () => RR.stufeVon(S.benutzer?.rolle);
 export const darf = n => stufe() >= n;
 /** Lastenheft 16.12.2026 (2.6, 7): Dokument-Rechte – Kopie der Regel darf_dok in server.py (Administrator immer, Einzelrechte rechte.dok
  *  gelten genau, sonst Vorgabe nach Rolle; „Siegel aufheben“ auch der Ersteller des Dokuments) */
 export const DOK_RECHTE = { dok_bearbeiten: 1, dok_unterschreiben: 1, dok_kunde: 1, dok_siegel: 2, dok_loeschen: 2 };
 export const DOK_RECHT_NAMEN = { dok_bearbeiten: 'Dokumente bearbeiten und erstellen', dok_unterschreiben: 'als Errichter unterschreiben', dok_kunde: 'Kunden unterschreiben lassen', dok_siegel: 'Siegel aufheben bzw. Revision anlegen', dok_loeschen: 'Dokumente löschen' };
 export function darfDok(recht, dok = null, ich = S.benutzer) {
-  const st = ROLLEN.indexOf(ich?.rolle); if (st >= 3) return true;
+  const st = RR.stufeVon(ich?.rolle); if (st >= 3) return true;
   if (recht === 'dok_siegel' && dok?.ersteller && dok.ersteller === ich?.name) return true;
   const L = ich?.rechte?.dok; if (Array.isArray(L)) return L.includes(recht);
   return st >= (DOK_RECHTE[recht] ?? 3);
@@ -120,13 +122,20 @@ export function darfTaetig(t, anlage = null) {
     const h = klein(anlage.hersteller).trim(), m = klein(anlage.modell).trim(), K = Object.fromEntries(Object.entries(rc.taetigHer).map(([k, v]) => [klein(k).trim(), v]));
     if (h && m && Array.isArray(K[h + '|' + m])) tl = K[h + '|' + m]; else if (h && Array.isArray(K[h])) tl = K[h];
   }
-  if (!Array.isArray(tl)) return t !== 'auftraege' || stufe() >= 2;      // nichts eingetragen: alles erlaubt – „Aufträge anlegen und ändern“ erst ab Projektleiter (Kette Stufe 1)
+  if (!Array.isArray(tl)) return RR.vorgabe(S.benutzer?.rolle, hol('rollenrechte')).taetig.includes(t);      // nichts eingetragen: Vorgabe der Rolle (Techniker ohne „Aufträge“, Kette Stufe 1; Monteur 20.12.2026)
   if (tl.includes(t)) return true;
   if (rc.taetigV) return false;
   if (Object.values(EINSATZ_TAET).includes(t)) return tl.includes('einsaetze');      // Rechte aus Version 1.3
   if (t === 'revision') return tl.includes('wartung') || tl.includes('einsaetze');
   return t === 'mail';
 }
+
+/** Stammdaten (kunde, objekt, anlage) anlegen und ändern? – wie darf_stamm in server.py (20.12.2026) */
+export const darfStamm = art => RR.darfStamm(S.benutzer, art, hol('rollenrechte'));
+export const STAMM_RECHTE = RR.STAMM_RECHTE;
+export const ROLLEN_EINSTELLBAR = RR.ROLLEN_EINSTELLBAR;
+/** Vorgabe der Rolle {taetig, stamm}, wie eingestellt (Benutzer & Rechte › Vorgaben der Rollen) */
+export const rollenVorgabe = rolle => RR.vorgabe(rolle, hol('rollenrechte'));
 
 /** Auswahllisten: Auslieferungsstand, überschrieben durch die Einstellungen des Administrators */
 // kundenrolle (1.8.0): Vorschläge, die Rolle ist frei eingebbar
