@@ -5,6 +5,11 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Rechteverwaltung: Verwaltungsrechte und Sperrfrist je Rolle und Konto (21.12.2026)
+- **Verwaltungsrechte je Rolle und Konto:** Neuer Abschnitt „Verwaltung“ in der Tabelle „Vorgaben der Rollen“ und im Dialog „Rechte“: **Kunden, Objekte, Anlagen und Prüfungen löschen**, **Kundenliste importieren und Klärungsliste bearbeiten**, **Wiki-Artikel anlegen, ändern und löschen**, **Kopplungsanfragen freigeben**. Bisher fest ab Projektleiter; mitgeliefert bleibt es so. Server und Oberfläche richten sich nach dem Recht (`server.py` `darf_verw`, `loesch_stufe`, `klaerung_sichtbar`; `lib/kopplung.py`; `web/js/fach.js` `darfVerw`, `darfLoeschen`, `volleSicht`; `web/js/anlage.js`, `web/js/kunde.js`, `web/js/kundenimport.js`, `web/js/klaerungsansicht.js`, `web/js/wiki.js`).
+- **Sperrfrist je Rolle und Konto:** Unter „Sperrfrist“ (Benutzer & Rechte) gilt je Rolle eine eigene Zahl an Tagen ohne Kontakt zum Server; unter „Rechte“ je Konto. Reihenfolge: Frist am Gerät, dann Konto, dann Rolle, dann die allgemeine Vorgabe (`server.py` `offline_tage(ich)`, `lib/kopplung.py`, `web/js/einstellungen.js`).
+- Stornieren abgeschlossener Protokolle bleibt bewusst ab Projektleiter (Timon, 21.12.2026). Hilfe „Benutzer und Techniker“ ergänzt (`web/wiki.json`); Tests: `tests/rollenrechte_test.mjs`, `tests/server_test_rollenrechte.py`, `tests/browser_rollenrechte.py`.
+
 ## Version 1.22.0 – Abgleich App ↔ Laptop, Abgleich gesammelt, Rechteverwaltung erweitert (21.12.2026)
 
 ### Abgleich App ↔ Laptop (21.12.2026)
