@@ -41,6 +41,7 @@ CREATE TABLE IF NOT EXISTS hub_basis(id TEXT PRIMARY KEY, hv INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS hub_aus(n INTEGER PRIMARY KEY, id TEXT NOT NULL, art TEXT NOT NULL, felder TEXT NOT NULL, weg INTEGER NOT NULL DEFAULT 0, extra TEXT);
 CREATE INDEX IF NOT EXISTS hub_aus_id ON hub_aus(id);
 CREATE TABLE IF NOT EXISTS hub_datei(id TEXT PRIMARY KEY, fp TEXT);
+CREATE TABLE IF NOT EXISTS hub_uid(uid TEXT PRIMARY KEY, zeit REAL NOT NULL);
 CREATE TABLE IF NOT EXISTS tresor(benutzer TEXT PRIMARY KEY, paket TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS kopplung_anfragen(id TEXT PRIMARY KEY, benutzer TEXT NOT NULL, geraet TEXT, bemerkung TEXT, zeit TEXT, status TEXT NOT NULL,
   von TEXT, entschieden TEXT, abhol TEXT);
@@ -1432,18 +1433,24 @@ def senden():
                     p["felder"].update(felder)
                     p.update({k: v for k, v in extra.items() if k in EXTRA})
                     p["_n"].append(r["n"])
+                    if r["uid"]:
+                        p.setdefault("uids", []).append(r["uid"])
                     continue
                 p = paket[dabei[rid]]
                 p["felder"].update(felder)
                 for k, v in (extra.get("listenBasis") or {}).items():
                     p.setdefault("listenBasis", {}).setdefault(k, v)
                 p["_n"].append(r["n"])
+                if r["uid"]:
+                    p.setdefault("uids", []).append(r["uid"])
                 continue
             if len(paket) >= 200:
                 break
             b = d.execute("SELECT hv FROM hub_basis WHERE id=?", (rid,)).fetchone()
-            paket.append({"id": rid, "art": r["art"], "basis": b["hv"] if b else 0, "felder": felder, "weg": bool(r["weg"]), "_n": [r["n"]],
-                          **{k: v for k, v in extra.items() if k in EXTRA}})
+            # vom Partner übernommener Eintrag (Partnerabgleich): dessen Server-Stand gilt, nicht der dieses Geräts
+            basis = r["basis"] if r["basis"] is not None else (b["hv"] if b else 0)
+            paket.append({"id": rid, "art": r["art"], "basis": basis, "felder": felder, "weg": bool(r["weg"]), "_n": [r["n"]],
+                          **({"uids": [r["uid"]]} if r["uid"] else {}), **{k: v for k, v in extra.items() if k in EXTRA}})
             dabei[rid] = len(paket) - 1
             if heikel:
                 zu[rid] = True

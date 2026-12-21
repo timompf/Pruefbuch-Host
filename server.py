@@ -2226,8 +2226,18 @@ class Handler(BaseHTTPRequestHandler):
             d.execute("BEGIN IMMEDIATE")
             try:
                 for a in loeschen_zuletzt(aend):
+                    # Partnerabgleich (21.12.2026): Kennungen der Einträge eines gekoppelten Geräts. Kam alles schon an (z. B. über den Partner, dessen
+                    # Quittung verloren ging), gilt die Änderung als erledigt – nichts doppelt
+                    uids = [u for u in (a.get("uids") or []) if isinstance(u, str) and len(u) <= 64][:500] if ich.get("hub") and isinstance(a, dict) and isinstance(a.get("uids"), list) else []
+                    if uids and len(uids) == d.execute("SELECT COUNT(*) FROM hub_uid WHERE uid IN (%s)" % ",".join("?" * len(uids)), uids).fetchone()[0]:
+                        r0 = d.execute("SELECT id,v,d,weg FROM daten WHERE id=?", (a.get("id"),)).fetchone()
+                        if r0:
+                            erg.append({"id": r0["id"], "v": r0["v"], "d": json.loads(r0["d"]), "weg": bool(r0["weg"]), "konflikt": []})
+                        continue
                     try:
-                        erg.append(zusammenfuehren(d, ich["name"], a, ich, geraet))
+                        erg.append(zusammenfuehren(d, ich["name"], {k: v for k, v in a.items() if k != "uids"} if isinstance(a, dict) else a, ich, geraet))
+                        for u in uids:
+                            d.execute("INSERT OR IGNORE INTO hub_uid(uid,zeit) VALUES(?,?)", (u, time.time()))
                     except Fehler as e:
                         fehler.append({"id": a.get("id") if isinstance(a, dict) else None, "code": e.code, "fehler": e.text})
                         # Revision und Abgleich: Hat ein Gerät an einem Protokoll weitergearbeitet, das am Server inzwischen abgeschlossen ist
@@ -2239,6 +2249,8 @@ class Handler(BaseHTTPRequestHandler):
                         if protokoll_konflikt or vom_hub or e.extra.get("ablegen"):
                             von = ich["name"] if not vom_hub else ("%s · %s (nicht übernommen: %s)" % (ich["name"], ich.get("hub_name") or "Gerät", e.text))[:300]
                             konflikt_ablegen(d, a, e, von, ohne_datensatz=vom_hub)
+                if ich.get("hub"):
+                    d.execute("DELETE FROM hub_uid WHERE zeit<?", (time.time() - 60 * 86400,))      # Kennungen 60 Tage merken
                 d.execute("COMMIT")
             except Exception:
                 d.execute("ROLLBACK")

@@ -72,7 +72,7 @@ BP = frei()
 U = PU()
 try:
     U.start_host(); U.einrichten(nutzer=("tom", "paula"))
-    U.start_partner("laptop", {"SB_PARTNER_BRUECKE_TEST": str(BP)})
+    U.start_partner("laptop", {"SB_PARTNER_BRUECKE_TEST": str(BP), "SB_PARTNER_TEST_QUITTUNG_WEG": os.path.join(U.tmp, "quittung_weg")})
     U.start_partner("app", {"SB_PARTNER_TEST": "http://127.0.0.1:%d" % BP})
     TL, TA = U.koppeln("laptop", "tom"), U.koppeln("app", "tom")
     jetzt(U, "laptop", TL); jetzt(U, "app", TA)
@@ -180,7 +180,72 @@ try:
 
     # ------------------------------------------------------------------ Task 4: Weitergabe an den Server
     if "weitergabe" in TEILE:
-        pass
+        if not status(U, "app", TA)["partner"].get("verbunden"):
+            c = g(U, "laptop", "/api/geraet/partner/code", {}, TL)[1]["code"]
+            assert g(U, "app", "/api/geraet/partner/koppeln", {"bt": BT, "code": c}, TA)[0] == 200
+        jetzt(U, "laptop", TL); jetzt(U, "app", TA)
+        TOT = "http://127.0.0.1:%d" % frei()                      # dorthin führt kein Weg: dieses Gerät erreicht den Server nicht
+        ADR = U.meta("app", "hub_adresse")
+        host_kf = lambda: len(req(U.host, "/api/konflikte", None, U.A)[1]["liste"])
+        host_d = lambda rid: U.hol(U.host, U.A, rid)
+        kf0 = host_kf()
+        # laptop_gibt_app_aenderung_an_server
+        U.setmeta("app", "hub_adresse", TOT)
+        aendern(U, "app", TA, "k1", "kunde", {"tel": "111"})
+        st = jetzt(U, "app", TA)
+        pruefe(st["partner"].get("fehler") == "", "Partnerabgleich ohne Server ohne Fehler", st.get("partner"))
+        pruefe(not zeilen(U, "app", "SELECT 1 FROM g_hub_aus"), "App hat ihre Server-Einträge an den Laptop abgegeben")
+        pruefe(zeilen(U, "laptop", "SELECT COUNT(*) FROM g_hub_aus WHERE id='k1'")[0][0] >= 1, "Laptop hält den Eintrag der App für den Server")
+        jetzt(U, "laptop", TL)
+        x = host_d("k1")
+        pruefe(x["d"].get("tel") == "111", "laptop_gibt_app_aenderung_an_server", x.get("d"))
+        v1 = x["v"]
+        U.setmeta("app", "hub_adresse", ADR)
+        jetzt(U, "app", TA); jetzt(U, "app", TA)
+        pruefe(host_d("k1")["v"] == v1 and host_kf() == kf0, "danach mit Server: nichts doppelt, kein Konflikt", (host_d("k1")["v"], v1, host_kf(), kf0))
+        # app_gibt_laptop_aenderung_an_server
+        LADR = U.meta("laptop", "hub_adresse")
+        U.setmeta("laptop", "hub_adresse", TOT)
+        aendern(U, "laptop", TL, "k1", "kunde", {"ort": "L-Ort"})
+        jetzt(U, "laptop", TL)
+        st = jetzt(U, "app", TA)
+        pruefe(host_d("k1")["d"].get("ort") == "L-Ort", "app_gibt_laptop_aenderung_an_server", (host_d("k1")["d"], st.get("partner")))
+        pruefe(not zeilen(U, "laptop", "SELECT 1 FROM g_hub_aus"), "Laptop-Einträge für den Server sind abgegeben")
+        # gleichzeitig: beide ändern dasselbe Feld, die App gewinnt; am Server landet der App-Wert
+        aendern(U, "laptop", TL, "k1", "kunde", {"name": "Gleich Laptop"})
+        time.sleep(1.1)
+        aendern(U, "app", TA, "k1", "kunde", {"name": "Gleich App"})
+        jetzt(U, "app", TA)
+        pruefe(host_d("k1")["d"].get("name") == "Gleich App", "Server bekommt den Gewinner, nicht den verworfenen Laptop-Wert", host_d("k1")["d"].get("name"))
+        # weitergabe_ohne_doppel_bei_verlorener_quittung
+        flag = os.path.join(U.tmp, "quittung_weg")
+        aendern(U, "laptop", TL, "k1", "kunde", {"fax": "F1"})
+        jetzt(U, "laptop", TL)
+        open(flag, "w").close()
+        st = jetzt(U, "app", TA)
+        pruefe(st["partner"].get("fehler"), "verlorene Quittung meldet einen Fehler", st.get("partner"))
+        pruefe(zeilen(U, "laptop", "SELECT COUNT(*) FROM g_hub_aus WHERE id='k1'")[0][0] >= 1, "Laptop hält den Eintrag noch (ohne Quittung)")
+        U.setmeta("laptop", "hub_adresse", LADR)
+        jetzt(U, "laptop", TL)          # Laptop gibt selbst an den Server
+        v2 = host_d("k1")["v"]
+        pruefe(host_d("k1")["d"].get("fax") == "F1", "Server hat das Fax", host_d("k1")["d"])
+        jetzt(U, "app", TA); jetzt(U, "app", TA)
+        pruefe(host_d("k1")["v"] == v2 and host_kf() == kf0, "weitergabe_ohne_doppel_bei_verlorener_quittung", (host_d("k1")["v"], v2, host_kf(), kf0))
+        pruefe(not zeilen(U, "app", "SELECT 1 FROM g_hub_aus") and not zeilen(U, "laptop", "SELECT 1 FROM g_hub_aus"), "beide ohne offene Server-Einträge")
+        # Kennzeichen bleiben beim Weitergeben erhalten (wiederherstellen)
+        aendern(U, "app", TA, "n3", "notiz", {"anlage": "a1", "text": "Notiz 3"}); jetzt(U, "app", TA)
+        aendern(U, "app", TA, "n3", "notiz", {}, weg=True); jetzt(U, "app", TA)
+        pruefe(host_d("n3").get("weg") is True, "Notiz am Server gelöscht", host_d("n3"))
+        U.setmeta("app", "hub_adresse", TOT)
+        v = daten(U, "app", TA, "n3").get("v", 0)
+        s, x = g(U, "app", "/api/sync", {"aenderungen": [{"id": "n3", "art": "notiz", "basis": v, "felder": {"text": "Notiz 3 zurück"}, "wiederherstellen": True}]}, TA)
+        pruefe(s == 200 and not x.get("fehler"), "Notiz in der App wiederhergestellt", (s, x))
+        jetzt(U, "app", TA)
+        ex = zeilen(U, "laptop", "SELECT extra FROM g_hub_aus WHERE id='n3'")
+        pruefe(ex and "wiederherstellen" in (ex[-1][0] or ""), "Kennzeichen „wiederherstellen“ wandert mit", ex)
+        jetzt(U, "laptop", TL)
+        pruefe(host_d("n3").get("weg") is False and host_d("n3")["d"].get("text") == "Notiz 3 zurück", "Server stellt die Notiz wieder her", host_d("n3"))
+        U.setmeta("app", "hub_adresse", ADR)
 
     # ------------------------------------------------------------------ Task 5: Dateien
     if "dateien" in TEILE:

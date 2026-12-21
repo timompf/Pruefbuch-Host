@@ -314,7 +314,87 @@ def laptop_api(h, m, t, q, p):
 
 
 def laptop_api_weiter(h, m, t, q, p):
+    a = t[0] if t else ""
+    if a == "weitergabe" and m == "GET" and len(t) == 1:          # die App erreicht den Server: offene Server-Einträge des Laptops abholen
+        return h.antwort(200, {"liste": abgeben(1000)})
+    if a == "weitergabe" and m == "POST" and t[1:] == ["quittung"]:
+        test = os.environ.get("SB_PARTNER_TEST_QUITTUNG_WEG")       # Tests: Quittung geht einmal verloren
+        if test and os.path.exists(test):
+            os.remove(test)
+            raise Fehler(500, "Quittung verloren (Test).")
+        abgegeben(h.json_body().get("uids") or [])
+        return h.antwort(200, {"ok": True})
+    if a == "weitergabe" and m == "POST" and len(t) == 1:         # die App erreicht den Server nicht: der Laptop übernimmt ihre Einträge
+        liste = h.json_body().get("liste") or []
+        if not isinstance(liste, list) or len(liste) > 2000:
+            raise Fehler(400, "Ungültige Daten.")
+        return h.antwort(200, {"quittiert": uebernehmen(liste)})
+    return laptop_api_dateien(h, m, t, q, p)
+
+
+def laptop_api_dateien(h, m, t, q, p):
     raise Fehler(404, "Unbekannte Anfrage.")
+
+
+# ================================================================ Weitergabe offener Server-Einträge (hub_aus)
+def abgeben(n=1000):
+    """Eigene offene Server-Einträge mit Kennung und Server-Stand (basis) – zum Weitergeben an den Partner."""
+    d = S.db()
+    with S.schreib_sperre:
+        for r in d.execute("SELECT n FROM hub_aus WHERE uid IS NULL OR uid=''").fetchall():      # Einträge von vor dem Partnerabgleich
+            d.execute("UPDATE hub_aus SET uid=? WHERE n=?", (uid(), r["n"]))
+    aus = []
+    for r in d.execute("SELECT * FROM hub_aus ORDER BY n LIMIT ?", (n,)).fetchall():
+        b = d.execute("SELECT hv FROM hub_basis WHERE id=?", (r["id"],)).fetchone()
+        aus.append({"uid": r["uid"], "id": r["id"], "art": r["art"], "felder": json.loads(r["felder"]), "weg": bool(r["weg"]),
+                    "extra": S._json(r["extra"], {}) if r["extra"] else {}, "basis": r["basis"] if r["basis"] is not None else (b["hv"] if b else 0)})
+    return aus
+
+
+def abgegeben(uids):
+    uids = [u for u in uids if isinstance(u, str) and UID_OK.match(u)]
+    with S.schreib_sperre:
+        d = S.db()
+        for i in range(0, len(uids), 500):
+            teil = uids[i:i + 500]
+            d.execute("DELETE FROM hub_aus WHERE uid IN (%s)" % ",".join("?" * len(teil)), teil)
+
+
+def uebernehmen(liste):
+    """Server-Einträge des Partners in die eigene hub_aus übernehmen (je uid einmal). Nur Felder, deren Wert dem eigenen Stand entspricht – sonst
+    hat dieses Gerät neuer entschieden; leere Einträge ohne Löschen entfallen. → quittierte uids"""
+    quitt = []
+    with S.schreib_sperre:
+        d = S.db()
+        d.execute("BEGIN IMMEDIATE")
+        try:
+            for e in liste:
+                if not (isinstance(e, dict) and isinstance(e.get("uid"), str) and UID_OK.match(e["uid"])):
+                    continue
+                quitt.append(e["uid"])
+                if not (isinstance(e.get("id"), str) and S.ID_OK.match(e["id"]) and e.get("art") in S.ARTEN and isinstance(e.get("felder"), dict)
+                        and isinstance(e.get("basis"), int) and not isinstance(e.get("basis"), bool)):
+                    continue
+                if d.execute("SELECT 1 FROM partner_empfangen WHERE uid=?", (e["uid"],)).fetchone() \
+                        or d.execute("SELECT 1 FROM hub_aus WHERE uid=?", (e["uid"],)).fetchone():
+                    continue
+                d.execute("INSERT INTO partner_empfangen(uid,zeit) VALUES(?,?)", (e["uid"], time.time()))
+                row = d.execute("SELECT d, weg FROM daten WHERE id=?", (e["id"],)).fetchone()
+                aktuell = json.loads(row["d"]) if row else {}
+                f = R.felder_angleichen(e["felder"], aktuell)
+                if not f and not e.get("weg") and not (e.get("extra") or {}).get("wiederherstellen"):
+                    continue
+                if e.get("weg") and row and not row["weg"]:
+                    continue          # hier wiederhergestellt bzw. später geändert: das Löschen geht nicht weiter
+                ex = {k: v for k, v in (e.get("extra") or {}).items() if k in K.EXTRA}
+                d.execute("INSERT INTO hub_aus(id,art,felder,weg,extra,uid,basis) VALUES(?,?,?,?,?,?,?)",
+                          (e["id"], e["art"], json.dumps(f, ensure_ascii=False), 1 if e.get("weg") else 0, json.dumps(ex, ensure_ascii=False) if ex else None,
+                           e["uid"], int(e["basis"])))
+            d.execute("COMMIT")
+        except Exception:
+            d.execute("ROLLBACK")
+            raise
+    return quitt
 
 
 # ================================================================ Tagebuch: geben, quittieren, einarbeiten
@@ -456,7 +536,29 @@ def sitzung(server_ok):
 
 
 def weitergeben(server_ok):
-    return 0
+    """App: erreicht sie den Server, holt sie die offenen Server-Einträge des Laptops und sendet sie sofort; sonst übernimmt der Laptop ihre."""
+    if server_ok:
+        liste = anfrage("GET", "/api/partner/weitergabe", timeout=120).get("liste") or []
+        if not liste:
+            return 0
+        q = uebernehmen(liste)
+        anfrage("POST", "/api/partner/weitergabe/quittung", {"uids": q}, timeout=60)
+        try:
+            K.senden()
+        except (K.Netz, K.HostFehler) as e:
+            S.log.warning("Weitergabe an den Server später: %s", e)
+        return len(q)
+    n = 0
+    for _ in range(100):
+        liste = abgeben(500)
+        if not liste:
+            break
+        q = anfrage("POST", "/api/partner/weitergabe", {"liste": liste}, timeout=120).get("quittiert") or []
+        abgegeben(q)
+        n += len(q)
+        if len(liste) < 500 or not q:
+            break
+    return n
 
 
 def dateien(server_ok):
