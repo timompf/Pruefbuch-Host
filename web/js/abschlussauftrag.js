@@ -73,7 +73,7 @@ A.auStatusWeiter = async el => { const L = F.listen().auftragstatus, i = L.index
 A.abAbschliessen = async el => {
   const id = el.dataset.au, { au, L } = await daten(id), offen = L.filter(x => !x.ok), letzter = F.listen().auftragstatus.at(-1);
   if (!await frage('Auftrag abschließen', `${offen.length ? `Es ${offen.length === 1 ? 'ist noch 1 Punkt' : `sind noch ${offen.length} Punkte`} offen: ${offen.map(x => x.text).join('; ')}. ` : ''}Der Auftrag ${au.nummer || ''} bekommt den Stand „${letzter}“.`, 'Abschließen')) return;
-  speichere('auftrag', id, { status: letzter, verlauf: [...(au.verlauf || []), { stand: letzter, zeit: jetztIso(), von: S.benutzer?.name || '' }], ...V.offeneSchliessen(hol(id), new Date().toTimeString().slice(0, 5)) });
+  speichere('auftrag', id, { status: letzter, verlauf: [...(au.verlauf || []), { stand: letzter, zeit: jetztIso(), von: S.benutzer?.name || '' }], ...V.offeneSchliessen(hol(id), new Date().toTimeString().slice(0, 5)), pausiert: false });
   UI.neuZeichnen();
   await (await import('./auftragablage.js')).auftragAblegen(id);      // Dokumente und Pläne an der Anlage ablegen – nach Rückfrage (Liste 12.12.2026)
 };
