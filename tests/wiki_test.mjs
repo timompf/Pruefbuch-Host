@@ -83,7 +83,7 @@ for (const [id, wort] of [['bedienung-import-hekatron', 'Die Datei sieht nach He
   t(new RegExp(`\\*\\*Meldung:\\*\\* „${wort}`).test(inh(id)), `${id}: Meldung „${wort} …“ zitiert`);
 t(/Anleitung: Wiki › Anlagendaten importieren/.test(inh('bedienung-import')), 'Überblick erklärt den Verweis in der Meldung');
 // K3.2: Überblick erklärt das Anleitungsfenster
-t(/## Die Anleitung im Import-Dialog/.test(inh('bedienung-import')) && /„\? Anleitung“/.test(inh('bedienung-import')) && /Escape|Schließen/.test(inh('bedienung-import')), 'K3.2: Überblick erklärt „? Anleitung“ (Fenster über dem Dialog, Schließen)');
+t(/## Die Anleitung im Import-Dialog/.test(inh('bedienung-import')) && /„Hilfe“/.test(inh('bedienung-import')) && /Escape|Schließen/.test(inh('bedienung-import')), 'K3.2: Überblick erklärt den Link „Hilfe“ (Fenster über dem Dialog, Schließen)');
 t(/Hertek[^\n]*Tabulator|Tabulator[^\n]*Hertek/.test(inh('bedienung-import')), 'K3.2: Überblick nennt die Hertek-Liste mit Tabulator');
 t(/\.mdb/.test(inh('bedienung-import').split('## Ereignisspeicher')[1]?.split('## Kundenliste')[0] || ''), 'Überblick › Ereignisspeicher: .mdb gehört in den Melder-Import');
 
@@ -115,12 +115,18 @@ for (const id of ANL) { const a = nach.get(id);
   if (a) { t(JSON.stringify(Object.keys(a).sort()) === JSON.stringify([...FELDER].sort()), `${id}: genau die Felder des Schemas`); t(a.inhalt.length > 600 && a.schlagworte.length >= 4, `${id}: Inhalt und Schlagworte`); } }
 const ohneVerweis = BED.filter(a => a.id !== 'bedienung-anleitungen' && !/^bedienung-import-/.test(a.id) && !UEB?.inhalt.includes(`[[${a.id}]]`)).map(a => a.id);
 t(ohneVerweis.length === 0, 'Überblick verweist auf jede Anleitung', ohneVerweis);
-// Jeder Link „? Anleitung“ im Programm zeigt auf einen vorhandenen Artikel, und jede Anleitung ist im Programm verlinkt
+// Jeder Link „Hilfe“ im Programm zeigt auf einen vorhandenen Artikel, und jede Anleitung ist im Programm verlinkt
 const JS = readdirSync(path.join(BASIS, 'web/js')).filter(f => f.endsWith('.js')).map(f => readFileSync(path.join(BASIS, 'web/js', f), 'utf8')).join('\n');
 const LINKS = [...JS.matchAll(/anleitung(?:Link|A)\('([a-z0-9-]+)'\)/g)].map(m => m[1]);
 t(LINKS.every(id => nach.has(id)), 'anleitungLink(…) zeigt auf vorhandene Artikel', LINKS.filter(id => !nach.has(id)));
 const nichtVerlinkt = ANL.filter(id => !LINKS.includes(id));
 t(nichtVerlinkt.length === 0, 'jede Anleitung ist im Programm verlinkt', nichtVerlinkt);
+
+// Vorgabe 20.12.2026: große Erklärtexte stehen in der Hilfe, nicht in der Oberfläche (Einstellungen ausgenommen)
+const RAUS = ['An der Anlage gehen kleinere Änderungen', 'Erkannt werden am Inhalt: Esser', 'Hekatron EventBuffer und Revisionsliste (CSV/XML)', 'Je Gruppe aus dem Import wählen:', 'Der Bestand bleibt bis zum Abschluss unverändert', 'Über Bluetooth kommen von selbst nur Stammdaten'];
+t(RAUS.every(x => !JS.includes(x)), 'Erklärtexte aus der Oberfläche in die Hilfe verschoben', RAUS.filter(x => JS.includes(x)));
+t(/zählt weiter in der Wartung/.test(nach.get('bedienung-inbetriebnahme')?.inhalt || ''), 'Hilfe Inbetriebnahme erklärt Bestand und „Ändern“');
+t(/„Zusammenlegen“ \(Gruppen anhaken\)/.test(nach.get('bedienung-import')?.inhalt || ''), 'Hilfe Import erklärt Zusammenlegen/Aufteilen');
 
 console.log(`${ok} ok, ${nok} Fehler`);
 process.exit(nok ? 1 : 0);
