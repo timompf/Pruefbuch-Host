@@ -166,7 +166,7 @@ with sync_playwright() as p:
     pg.click("text=Techniker unterschreibt")
     c = pg.locator("dialog[open] canvas"); bx = c.bounding_box()
     pg.mouse.move(bx["x"] + 20, bx["y"] + 40); pg.mouse.down(); pg.mouse.move(bx["x"] + 200, bx["y"] + 80, steps=8); pg.mouse.up(); ok(pg)
-    pg.click("text=Abschließen"); ok(pg)
+    pg.click("[data-a=\"esAbschluss\"]"); ok(pg)
     expect(pg.frame_locator("iframe.protokoll").locator("text=Mängel aus dem SV-Bericht")).to_be_visible()
     pg.goto(URL + "/#/anlage/a1/maengel")
     expect(pg.locator("tr", has_text="Laufkarte MG 2 veraltet").locator(".marke.blau", has_text="Sachverständigenprüfung")).to_be_visible()
