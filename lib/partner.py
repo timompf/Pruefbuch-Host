@@ -332,7 +332,78 @@ def laptop_api_weiter(h, m, t, q, p):
     return laptop_api_dateien(h, m, t, q, p)
 
 
+DATEI_SPALTEN = ("id", "anlage", "name", "endung", "kat", "bezug", "groesse", "sha", "von", "zeit", "weg", "weg_am", "meta")
+
+
+def datei_zeile(f):
+    """Angaben einer Datei des Partners prüfen und für dateien(...) aufbereiten (None = ungültig)."""
+    if not (isinstance(f, dict) and isinstance(f.get("id"), str) and S.ID_OK.match(f["id"]) and isinstance(f.get("name"), str) and f["name"]):
+        return None
+    z = {k: f.get(k) for k in DATEI_SPALTEN}
+    for k in ("anlage", "name", "endung", "kat", "bezug", "sha", "von", "zeit", "weg_am"):
+        z[k] = str(z[k])[:200] if z[k] is not None else None
+    z["meta"] = z["meta"] if isinstance(z["meta"], str) and len(z["meta"]) <= 20000 else "{}"
+    z["weg"] = 1 if z["weg"] else 0
+    z["groesse"] = int(z["groesse"] or 0) if str(z["groesse"] or 0).isdigit() else 0
+    return z
+
+
+def datei_eintragen(d, z, inhalt):
+    """Datei des Partners ablegen (vorhandene bleibt unverändert). → True, wenn neu."""
+    if d.execute("SELECT 1 FROM dateien WHERE id=?", (z["id"],)).fetchone():
+        return False
+    S.datei_schreiben(S.datei_pfad(z["id"]), inhalt)
+    z = dict(z, groesse=len(inhalt), sha=hashlib.sha256(inhalt).hexdigest())
+    d.execute("INSERT INTO dateien(%s) VALUES(%s)" % (",".join(DATEI_SPALTEN), ",".join("?" * len(DATEI_SPALTEN))), tuple(z[k] for k in DATEI_SPALTEN))
+    return True
+
+
+def hub_datei_partner(d, fid):
+    """Diese Datei lädt der Partner auf den Server – hier nicht hochladen (kopplung.dateien_abgleichen überspringt fp 'partner')."""
+    d.execute("INSERT INTO hub_datei(id,fp) VALUES(?,'partner') ON CONFLICT(id) DO NOTHING", (fid,))
+
+
 def laptop_api_dateien(h, m, t, q, p):
+    """Dateien zwischen App und Laptop (bis PARTNER_DATEI_MAX). offen = der Laptop hat sie noch nicht auf den Server geladen."""
+    a = t[0] if t else ""
+    if a != "dateien":
+        raise Fehler(404, "Unbekannte Anfrage.")
+    d = S.db()
+    if m == "GET" and len(t) == 1:
+        hub = {r["id"] for r in d.execute("SELECT id FROM hub_datei")}
+        return h.antwort(200, {"liste": [dict({k: r[k] for k in DATEI_SPALTEN}, da=os.path.exists(S.datei_pfad(r["id"])), offen=r["id"] not in hub)
+                                         for r in d.execute("SELECT * FROM dateien").fetchall()]})
+    fid = t[1] if len(t) > 1 else ""
+    if fid and not S.ID_OK.match(fid):
+        raise Fehler(400, "Ungültige Datei.")
+    if m == "GET" and len(t) == 2:
+        pf = S.datei_pfad(fid)
+        if not os.path.exists(pf):
+            raise Fehler(404, "Datei nicht vorhanden.")
+        return h.antwort(200, S.datei_lesen(pf), "application/octet-stream")
+    if m == "POST" and len(t) == 1:                     # Datei der App ablegen; pflicht=1: der Laptop lädt sie auf den Server
+        z = datei_zeile(S._json(q.get("info", [""])[0], {}))
+        if not z:
+            raise Fehler(400, "Ungültige Daten.")
+        inhalt = h.body(PARTNER_DATEI_MAX)
+        with S.schreib_sperre:
+            if datei_eintragen(d, z, inhalt) and q.get("pflicht", ["0"])[0] != "1":
+                hub_datei_partner(d, z["id"])
+        K.zustand["dateien"] = True                      # beim nächsten Server-Abgleich hochladen bzw. Angaben weitergeben
+        return h.antwort(200, {"ok": True})
+    if m == "PUT" and len(t) == 2:                      # Angaben bzw. Löschen aus der App
+        x = h.json_body(65536)
+        meta = x.get("meta")
+        with S.schreib_sperre:
+            d.execute("UPDATE dateien SET kat=?, meta=?, weg=?, weg_am=? WHERE id=?",
+                      (str(x.get("kat") or "")[:60], meta if isinstance(meta, str) and len(meta) <= 20000 else "{}", 1 if x.get("weg") else 0,
+                       str(x.get("weg_am") or "")[:40] or None, fid))
+        K.zustand["dateien"] = True
+        return h.antwort(200, {"ok": True})
+    if m == "POST" and t[2:] == ["abgegeben"]:          # die App lädt sie hoch
+        with S.schreib_sperre:
+            hub_datei_partner(d, fid)
+        return h.antwort(200, {"ok": True})
     raise Fehler(404, "Unbekannte Anfrage.")
 
 
@@ -562,7 +633,54 @@ def weitergeben(server_ok):
 
 
 def dateien(server_ok):
-    return None
+    """App: Dateien bis PARTNER_DATEI_MAX mit dem Laptop tauschen, Angaben und Löschungen abgleichen (bei Änderung auf beiden Seiten gilt der
+    Laptop). Wer den Server erreicht, lädt hoch; der andere merkt sich hub_datei 'partner'. Größere Dateien warten auf den Server."""
+    from urllib.parse import quote, urlencode
+    d = S.db()
+    lap = {f["id"]: f for f in anfrage("GET", "/api/partner/dateien", timeout=120).get("liste") or [] if isinstance(f, dict) and S.ID_OK.match(str(f.get("id")))}
+    pst = {r["id"]: r["fp"] for r in d.execute("SELECT id,fp FROM partner_datei")}
+    hub = {r["id"] for r in d.execute("SELECT id FROM hub_datei")}
+    merk = lambda fid, fp: d.execute("INSERT INTO partner_datei(id,fp) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET fp=excluded.fp", (fid, fp))
+    for r in d.execute("SELECT * FROM dateien").fetchall():
+        fid, lf = r["id"], K.datei_fp(r)
+        f = lap.get(fid)
+        if f is None:                                   # dem Laptop fehlt sie
+            pf = S.datei_pfad(fid)
+            if fid in pst or int(r["groesse"] or 0) > PARTNER_DATEI_MAX or not os.path.exists(pf):
+                continue
+            pflicht = not server_ok and fid not in hub
+            info = json.dumps({k: r[k] for k in DATEI_SPALTEN}, ensure_ascii=False)
+            anfrage("POST", "/api/partner/dateien?" + urlencode({"info": info, "pflicht": "1" if pflicht else "0"}), roh=S.datei_lesen(pf), timeout=300)
+            with S.schreib_sperre:
+                if pflicht:
+                    hub_datei_partner(d, fid)
+                merk(fid, lf)
+            continue
+        ff, sf = K.datei_fp(f), pst.get(fid)
+        if lf != ff and (ff != sf or lf == sf):         # am Laptop geändert (auf beiden Seiten geändert: der Laptop gilt)
+            with S.schreib_sperre:
+                d.execute("UPDATE dateien SET kat=?, meta=?, weg=?, weg_am=? WHERE id=?", (f.get("kat"), f.get("meta"), 1 if f.get("weg") else 0, f.get("weg_am"), fid))
+        elif lf != ff:                                  # in der App geändert
+            anfrage("PUT", "/api/partner/dateien/" + quote(fid), {"kat": r["kat"], "meta": r["meta"], "weg": bool(r["weg"]), "weg_am": r["weg_am"]})
+        with S.schreib_sperre:
+            merk(fid, K.datei_fp(d.execute("SELECT kat, meta, weg FROM dateien WHERE id=?", (fid,)).fetchone()))
+    eigen = {r["id"] for r in d.execute("SELECT id FROM dateien")}
+    for fid, f in lap.items():                          # der App fehlt sie
+        z = datei_zeile(f)
+        if fid in eigen or not z or not f.get("da") or z["groesse"] > PARTNER_DATEI_MAX:
+            continue
+        inhalt = anfrage("GET", "/api/partner/dateien/" + quote(fid), timeout=300)
+        if not isinstance(inhalt, (bytes, bytearray)):
+            continue
+        uebernimmt = server_ok and f.get("offen")       # der Laptop hat sie noch nicht hochgeladen, die App erreicht den Server: die App lädt hoch
+        with S.schreib_sperre:
+            datei_eintragen(d, z, bytes(inhalt))
+            if not uebernimmt:
+                hub_datei_partner(d, fid)
+            merk(fid, K.datei_fp(z))
+        if uebernimmt:
+            anfrage("POST", "/api/partner/dateien/%s/abgegeben" % quote(fid), {})
+            K.zustand["dateien"] = True
 
 
 def geraet_api(h, m, t, q, ich):
