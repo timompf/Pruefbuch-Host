@@ -1,4 +1,4 @@
-"""BMA Servicebuch – HTML → PDF für den Mail-Versand und PDF verkleinern für Pläne (aus dem Service Assistant v87/v89).
+"""BMA Servicebuch – HTML → PDF für den Mail-Versand und PDF verkleinern für Pläne.
 - Protokolle liegen als HTML vor; als Anhang gehen sie immer als PDF. Der Server nutzt dazu ein installiertes Edge, Chrome oder Chromium
   ohne Fenster (headless). Windows hat Edge immer. Eigener Pfad: einstellungen.json "pdf_browser" (oder Umgebungsvariable SB_PDF_BROWSER).
 - Pläne verkleinern: Ghostscript, wenn installiert. Eigener Pfad: einstellungen.json "ghostscript" (oder Umgebungsvariable SB_GS).

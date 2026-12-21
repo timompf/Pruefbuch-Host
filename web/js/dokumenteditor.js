@@ -325,7 +325,7 @@ A.dkStamm = async () => {
   const a = hol(d.anlage), FL = DK.kopfFelder(d.kopf);
   if (!FL.length) { toast('Das Dokument enthält keine Stammdaten.'); return; }
   const zeile = f => `<div class="ks-zeile" data-feld="${esc(f.feld)}"><label for="ks-${esc(f.feld)}">${esc(f.titel)}</label>${combobox('ks-' + f.feld, DK.gemerkt(a, f.feld), d.kopf?.[f.feld] || '', { id: 'ks-' + f.feld })}
-    ${f.ziel === 'dokument' ? '<small class="mut">nur in diesem Dokument</small>' : `<select id="ksw-${esc(f.feld)}" aria-label="${esc(f.titel)}: wo ändern"><option value="hier">nur in diesem Dokument</option><option value="stamm">auch in den Stammdaten</option></select>`}</div>`;
+    ${f.ziel === 'dokument' || !F.darfStamm(f.ziel) ? '<small class="mut">nur in diesem Dokument</small>' : `<select id="ksw-${esc(f.feld)}" aria-label="${esc(f.titel)}: wo ändern"><option value="hier">nur in diesem Dokument</option><option value="stamm">auch in den Stammdaten</option></select>`}</div>`;
   const x = await dialog('Stammdaten im Dokument', `<div class="raster ks-liste" id="ks-liste">${FL.map(zeile).join('')}</div><p class="mut klein">Anschriften bleiben Text des Dokuments. Werte, die nur hier geändert werden, sind beim nächsten Dokument dieser Anlage wählbar.</p>`, {
     breit: true, okText: 'Übernehmen', beiOk: dlg => { const w = {}, wahl = {}; for (const f of FL) { w[f.feld] = $('#ks-' + f.feld, dlg)?.value ?? ''; wahl[f.feld] = $('#ksw-' + f.feld, dlg)?.value || 'hier'; } return { w, wahl }; } });
   if (!x) return;

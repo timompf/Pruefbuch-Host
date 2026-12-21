@@ -51,13 +51,18 @@ try:
         G = pg.locator("#au-ablauf .an-gruppe").evaluate_all("l => l.map(g => g.dataset.gruppe)")
         L.pruefe(G == ["phase-pW", "uebersicht", "arbeiten"] and pg.inner_text("#haupt h1").startswith("Wartung") and pg.locator("#au-internzeile, #al-neu").count() == 0,
                  "interner Auftrag: Wartung zuerst, dann Auftrag und Arbeiten; keine Sonderzeile, kein „＋“", G)
+        HOEHEN = "() => [...document.querySelectorAll('.pk-knoepfe .b, .pk-knoepfe details.mehr > summary')].filter(x => x.checkVisibility()).map(x => Math.round(x.getBoundingClientRect().height))"
+        h = pg.evaluate(HOEHEN)
+        L.pruefe(pg.locator(".phasenkopf h2").count() == 0 and len(h) >= 2 and len(set(h)) == 1 and pg.locator(".pk-knoepfe .pk-neben #ph-kunde").count() == 1,
+                 "Kopf (Rückmeldung 20.12.2026): Name nicht doppelt, eine Knopfzeile, alle Knöpfe gleich hoch", h)
         L.pruefe(pg.locator('#au-ablauf .an-gruppe[data-gruppe="uebersicht"] a').evaluate_all("l => l.map(a => a.textContent.trim())")[1:] == ["Auftragsdaten", "Dokumente", "Termine"], "interner Auftrag: Auftragsdaten, Dokumente, Termine")
         # Handy: Schublade
         pg.set_viewport_size({"width": 390, "height": 800}); pg.goto(U.host + "/#/auftrag/auR/phase-pI/pruefung"); pg.wait_for_selector("#an-handy"); pg.wait_for_timeout(500)
         L.pruefe(pg.locator("#an-handy").is_visible() and not pg.locator("#au-ablauf").is_visible() and "Melder" in pg.inner_text("#an-handy") and "Inbetriebnahme" in pg.inner_text("#an-handy"),
                  "Handy: Leiste zu, Kopfzeile „Inbetriebnahme › Melder“", pg.inner_text("#an-handy"))
         L.pruefe(pg.evaluate("document.documentElement.scrollWidth <= innerWidth"), "Handy: Seite läuft nicht über")
-        kb = pg.locator("#an-handy .an-auf").bounding_box(); L.pruefe(kb["height"] >= 44 and kb["width"] >= 44, "☰ mindestens 44 px", kb)
+        kb = pg.locator("#an-handy .an-auf").bounding_box(); L.pruefe(kb["height"] >= 44 and kb["width"] >= 300, "Knopf der Leiste: ganze Zeile, mindestens 44 px hoch", kb)
+        h = pg.evaluate(HOEHEN); L.pruefe(len(set(h)) == 1 and h[0] >= 44 and pg.locator(".phasenkopf h2").count() == 1, "Handy: Knöpfe im Kopf gleich hoch, mindestens 44 px; Name der Phase im Kopf (kein interner Auftrag)", h)
         pg.screenshot(path="/tmp/nav_handy_zu.png")
         pg.click("#an-handy .an-auf"); pg.wait_for_timeout(350)
         L.pruefe(pg.locator("#au-ablauf").is_visible() and pg.evaluate("document.activeElement?.getAttribute('aria-current')") == "page", "☰ öffnet die Schublade, Fokus auf dem geöffneten Abschnitt")

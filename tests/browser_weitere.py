@@ -1,9 +1,9 @@
-"""Browsertest 2: Datenübernahme Prüfbuch, Melder-Import (Esser, Hekatron), Ereignisspeicher in der Prüfung, Inbetriebnahme,
+"""Browsertest 2: Datenübernahme (Servicebuch-Export), Melder-Import (Esser, Hekatron), Ereignisspeicher in der Prüfung, Inbetriebnahme,
 Einsatz mit Unterschrift, RWA-Wartung mit Geräteliste, Rollen, Offline-Betrieb und gleichzeitige Änderungen.
 Aufruf: python tests/browser_weitere.py http://localhost:8092   (Server mit leerem Datenordner)"""
 import sys, re, time, json, os, urllib.request
 from playwright.sync_api import sync_playwright, expect
-from vorgang_hilfe import frei, vorgang_id, abschnitt, zentrale, unterschrift_spaeter
+from vorgang_hilfe import frei, vorgang_id, abschnitt, zentrale, unterschrift_spaeter, beispielbestand
 
 URL = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8092"
 BSP = os.path.join(os.path.dirname(os.path.abspath(__file__)), "beispieldaten")
@@ -35,12 +35,7 @@ with sync_playwright() as p:
     expect(pg.locator("h1", has_text="Mein Bereich")).to_be_visible()
 
     # --- Datenübernahme
-    pg.goto(URL + "/#/einstellungen/uebernahme")
-    with pg.expect_file_chooser() as fc: pg.click("text=Sicherung wählen …")
-    fc.value.set_files(os.path.join(BSP, "pruefbuch_sicherung.json"))
-    expect(pg.locator("#ubinfo", has_text="2 Anlagen")).to_be_visible()
-    pg.click("#ubjetzt")
-    expect(pg.locator("#ubinfo", has_text="Übernommen")).to_be_visible()
+    beispielbestand(pg, os.path.join(BSP, "beispielbestand.json")); pg.reload(); pg.wait_for_selector("#haupt")
     time.sleep(2)
     pg.goto(URL + "/#/")
     expect(pg.locator("a", has_text="BMA Haus A")).to_be_visible()

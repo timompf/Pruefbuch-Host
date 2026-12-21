@@ -1,5 +1,5 @@
 """Servertests (nur Standardbibliothek): Einrichtung, Anmeldung und Sperre, Abgleich je Feld, Konflikte, Rollen,
-unveränderliche Prüfungen, Dateien und Papierkorb, Pfadschutz, Ereignisspeicher-Leser, Prüfbuch-Übernahme, Sicherung.
+unveränderliche Prüfungen, Dateien und Papierkorb, Pfadschutz, Ereignisspeicher-Leser, Übernahme eines Servicebuch-Exports, Sicherung.
 Aufruf: python tests/server_test.py"""
 import json, os, shutil, socket, subprocess, sys, tempfile, time, urllib.request, urllib.error
 
@@ -114,12 +114,12 @@ try:
     s, x = req("/api/sync", {"aenderungen": [{"id": "a1", "art": "anlage", "basis": 0, "felder": {"_intern": 1}}]}, A); pruefe(x["fehler"][0]["code"] == 400, "interne Felder abgelehnt")
     r = urllib.request.urlopen(URL + "/js/app.js"); pruefe(r.headers.get("Content-Type", "").startswith("text/javascript"), "JavaScript mit festem Inhaltstyp")
 
-    # Prüfbuch-Übernahme
-    sich = json.load(open(os.path.join(HIER, "beispieldaten", "pruefbuch_sicherung.json"), encoding="utf-8"))
-    s, x = req("/api/import/pruefbuch?probe=1", sich, A); pruefe(s == 200 and x["bericht"]["anzahl"]["anlage"] == 2, "Probe")
-    s, x = req("/api/import/pruefbuch", sich, A); pruefe(s == 200, "Übernahme")
-    s, x = req("/api/import/pruefbuch", sich, A); pruefe(s == 200, "zweite Übernahme ohne Fehler")
-    s, x = req("/api/import/pruefbuch", {"app": "anders"}, A); pruefe(s == 422, "falsche Datei abgelehnt")
+    # Übernahme eines Servicebuch-Exports (Beispielbestand)
+    sich = json.load(open(os.path.join(HIER, "beispieldaten", "beispielbestand.json"), encoding="utf-8"))
+    s, x = req("/api/import/servicebuch?probe=1", sich, A); pruefe(s == 200 and x["bericht"]["anzahl"]["anlage"] == 2, "Probe")
+    s, x = req("/api/import/servicebuch", sich, A); pruefe(s == 200, "Übernahme")
+    s, x = req("/api/import/servicebuch", sich, A); pruefe(s == 200, "zweite Übernahme ohne Fehler")
+    s, x = req("/api/import/servicebuch", {"app": "anders"}, A); pruefe(s == 422, "falsche Datei abgelehnt")
     s, x = req("/api/daten/a2", token=A); pruefe(x["d"]["typ"] == "RWA", "Anlage übernommen")
 
     # Sicherung
@@ -130,7 +130,7 @@ try:
     # Servicebuch-Export auf einem Server einlesen (hier derselbe: alles schon vorhanden, nichts geht verloren)
     s, x = req("/api/import/servicebuch?probe=1", EXP, A); pruefe(s == 200 and x["bericht"]["anzahl"].get("anlage", 0) >= 2, "Servicebuch-Export: Probe")
     s, x = req("/api/import/servicebuch", EXP, A); pruefe(s == 200, "Servicebuch-Export übernommen")
-    s, x = req("/api/import/servicebuch", {"app": "BMA Prüfbuch"}, A); pruefe(s == 422, "falsche Exportdatei abgelehnt")
+    s, x = req("/api/import/servicebuch", {"app": "anderes Programm"}, A); pruefe(s == 422, "falsche Exportdatei abgelehnt")
     s, x = req("/api/import/servicebuch", EXP, L); pruefe(s == 403, "Export einlesen nur Administrator")
 
     # Aufbewahrung: Anlage mit jungem Protokoll lässt sich nicht löschen, ohne Protokoll schon
@@ -153,7 +153,7 @@ try:
     s, x = req("/api/geraete", token=L); k = x["liste"][0]["k"]
     s, x = req("/api/geraete/" + k, {"aktion": "abmelden"}, A); pruefe(s == 200, "Gerät abgemeldet")
 
-    # --- Version 1.3: Rechte je Benutzer (nur zugewiesene Anlagen, Tätigkeiten), Registrierung, Abgleichsdatei, Service-Assistant-Datenbank, verschlüsselte Sicherung
+    # --- Version 1.3: Rechte je Benutzer (nur zugewiesene Anlagen, Tätigkeiten), Registrierung, Abgleichsdatei, verschlüsselte Sicherung
     import base64
     req("/api/sync", {"aenderungen": [{"id": "rk1", "art": "kunde", "basis": 0, "felder": {"name": "Rechte GmbH"}}, {"id": "ro1", "art": "objekt", "basis": 0, "felder": {"kunde": "rk1", "name": "Halle"}},
                                       {"id": "ra1", "art": "anlage", "basis": 0, "felder": {"objekt": "ro1", "typ": "BMA", "bez": "Meine", "techniker": "Tom Technik"}},
@@ -194,17 +194,17 @@ try:
     s, x = req("/api/abgleichsdatei", dict(datei, kennung="anderer"), TT); pruefe(s == 409, "Datei eines fremden Servers abgelehnt")
     s, x = req("/api/abgleichsdatei", {"art": "etwas"}, TT); pruefe(s == 422, "keine Abgleichsdatei erkannt")
 
-    sys.path.insert(0, os.path.join(BASIS, "lib")); import sa_import as SA
+    sys.path.insert(0, os.path.join(BASIS, "lib")); import sicherung_krypto as SK
     roh = os.urandom(5000)
-    blob = SA.sicherung_verschluesseln(roh, "Sicher!2026"); pruefe(blob[:4] == b"SBV1" and roh not in blob, "Sicherung verschlüsselt")
-    pruefe(SA.sicherung_entschluesseln(blob, "Sicher!2026") == roh, "Sicherung entschlüsselt")
+    blob = SK.sicherung_verschluesseln(roh, "Sicher!2026"); pruefe(blob[:4] == b"SBV1" and roh not in blob, "Sicherung verschlüsselt")
+    pruefe(SK.sicherung_entschluesseln(blob, "Sicher!2026") == roh, "Sicherung entschlüsselt")
     try:
-        SA.sicherung_entschluesseln(blob[:-1] + bytes([blob[-1] ^ 1]), "Sicher!2026"); pruefe(False, "Manipulation erkannt")
-    except SA.SaFehler:
+        SK.sicherung_entschluesseln(blob[:-1] + bytes([blob[-1] ^ 1]), "Sicher!2026"); pruefe(False, "Manipulation erkannt")
+    except SK.KryptoFehler:
         pruefe(True, "Manipulation erkannt")
     try:
-        SA.sicherung_entschluesseln(blob, "falsch"); pruefe(False, "falsches Sicherungspasswort")
-    except SA.SaFehler:
+        SK.sicherung_entschluesseln(blob, "falsch"); pruefe(False, "falsches Sicherungspasswort")
+    except SK.KryptoFehler:
         pruefe(True, "falsches Sicherungspasswort")
 
     # --- 1.3.1: Unveränderlichkeit, Rechte bei neuen Einträgen, Dokumentablage, Konfliktliste

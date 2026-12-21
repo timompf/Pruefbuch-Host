@@ -24,7 +24,7 @@ const R = N.reihenfolge(G);
 t(R[0] === '#/auftrag/a1' && R.includes('#/auftrag/a1/phase-e2/notizen') && R.at(-1) === '#/auftrag/a1/schritt-abschluss' && R.length === 3 + 4 + 6 + 3 + 3, 'Reihenfolge über alle Gruppen', R);
 // Klappzustand: geöffnete Gruppe offen, sonst zu; Gemerktes gewinnt
 t(N.offen(G[2], {}) && !N.offen(G[3], {}) && N.offen(G[3], { 'phase-e2': true }) && !N.offen(G[2], { 'phase-p1': false }), 'Klappzustand');
-t(JSON.stringify(N.kopf(G)) === JSON.stringify({ gruppe: 'Inbetriebnahme', abschnitt: 'Melder', zeichen: '●' }), 'Kopfzeile am Handy: Gruppe › Abschnitt', N.kopf(G));
+t(JSON.stringify(N.kopf(G)) === JSON.stringify({ gruppe: 'Inbetriebnahme', abschnitt: 'Melder', zeichen: '●', stand: 'laeuft' }), 'Kopfzeile am Handy: Gruppe › Abschnitt', N.kopf(G));
 // Interner Auftrag mit einem Vorgang: Phase zuerst, dann Auftrag (Auftragsdaten, Dokumente, Termine) und Arbeiten; kein Abschluss
 const KI = [{ id: 'arbeiten', art: 'arbeiten', name: 'Arbeiten', stand: 'geplant', vorgang: '' }, { id: 'w1', art: 'wartung', name: 'Wartung', stand: 'laeuft', vorgang: 'w1' }, { id: 'abschluss', art: 'abschluss', name: 'Abschluss', stand: 'geplant', vorgang: '' }];
 const GI = N.gruppen({ auId: 'i1', kette: KI, aktiv: 'phase-w1', abschnitt: 'schritte', abschnitteVon: () => ({ haupt: ['schritte', 'maengel', 'abschluss'], mehr: [] }), namen: NAMEN, einzel: true });
@@ -35,4 +35,8 @@ t(H.includes('id="au-ablauf"') && H.includes('id="ph-abschnitte"') && H.includes
 const HN = H.split('id="au-ablauf"')[1];
 t((HN.match(/aria-expanded="true"/g) || []).length === 2 && (HN.match(/aria-expanded="false"/g) || []).length === 2, 'HTML: geöffnete und gemerkte Gruppe aufgeklappt, übrige mit Abschnitten zu');
 t(!N.html({ gruppen: N.gruppen({ auId: 'x', kette: [{ id: 's', art: 'ibn', name: '<script>', stand: 'geplant', vorgang: 'v' }], abschnitteVon: () => ({ haupt: ['bericht'], mehr: [] }), namen: NAMEN }), auId: 'x' }).includes('<script>'), 'HTML maskiert Namen');
+// Knopf am Handy (Rückmeldung 20.12.2026): die ganze Zeile ist ein Knopf, eigenes Symbol statt eines zweiten ☰ neben dem Hauptmenü
+const HK = H.split('id="au-ablauf"')[0];
+t(/<button[^>]*class="[^"]*an-auf[^"]*"[^>]*>[\s\S]*class="an-wo"[\s\S]*<\/button>/.test(HK) && !HK.includes('☰') && HK.includes('<svg') && HK.includes('aria-label="Abschnitte öffnen: Inbetriebnahme › Melder"') && HK.includes('data-stand="laeuft"'),
+  'Handy: ganze Zeile ist der Knopf, Symbol statt ☰, sprechender Name, Stand für die Farbe', HK);
 console.log(`auftragsnav: ${ok} ok, ${nok} Fehler`); if (nok) process.exit(1);

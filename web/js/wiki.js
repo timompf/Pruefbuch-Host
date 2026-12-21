@@ -1,4 +1,4 @@
-// BMA Servicebuch – Wiki (aus dem BMA Prüfbuch): Fachartikel mit Kategorien, Suche, Versionen, Vorschlägen der Techniker und Zuordnung zu Prüfpunkten.
+// BMA Servicebuch – Wiki: Fachartikel mit Kategorien, Suche, Versionen, Vorschlägen der Techniker und Zuordnung zu Prüfpunkten.
 // Auslieferungsstand: web/wiki.json (60 Artikel als Entwurf); eigene Artikel und Änderungen sind Datensätze „wiki“, Vorschläge „wikivorschlag“.
 import { A, UI, $, esc, de, heute, jetztIso, dialog, frage, felder, lesen, pflicht, toast, mehrzahl, klein, sortDe } from './kern.js';
 import { S, hol, liste, speichere } from './speicher.js';

@@ -1,9 +1,10 @@
-// BMA Servicebuch – Anlagentypen und Prüfpunkte bearbeiten (wie der Seiteneditor des BMA Prüfbuchs):
+// BMA Servicebuch – Anlagentypen und Prüfpunkte bearbeiten:
 // eigene Anlagentypen, Merkmale, Seiten mit Feldern, Felder in Kopf/Abschluss, Prüfpunkt-Blöcke und Prüfpunkte. Gespeichert als Einstellung „katalog“.
 import { A, UI, $, $$, esc, dialog, frage, felder, lesen, pflicht, toast, mehrzahl } from './kern.js';
 import { hol, liste, speichere } from './speicher.js';
 import * as F from './fach.js';
 import { typKey } from './kundenplan.js';
+import { anleitungA } from './wiki.js';
 
 const ED = { key: '', typ: null, geaendert: false };
 const klon = x => JSON.parse(JSON.stringify(x));
@@ -15,8 +16,7 @@ export function anlagentypenAnsicht(c) {
   if (!F.darf(3)) { c.innerHTML = '<p class="hinweis">Nur für Administratoren.</p>'; return; }
   const T = F.KAT.typen, benutzt = t => liste('anlage', a => a.typ === t).length, kat = hol('katalog') || {};
   if (!ED.typ) {
-    c.innerHTML = `<h2>Anlagentypen und Prüfpunkte</h2><p class="mut">Hier lassen sich die Prüfpunkte der mitgelieferten Anlagentypen anpassen und eigene Anlagentypen anlegen (z. B. Videoüberwachung, Zutrittskontrolle).
-      Änderungen gelten für neue und laufende Prüfungen; abgeschlossene Protokolle bleiben unverändert. Gleich benannte Prüfpunkte behalten ihre Kennung, damit Ergebnisse vergleichbar bleiben.</p>
+    c.innerHTML = `<h2>Anlagentypen und Prüfpunkte</h2><p class="mut">Prüfpunkte der Anlagentypen anpassen und eigene Anlagentypen anlegen; abgeschlossene Protokolle bleiben unverändert. ${anleitungA('bedienung-pruefvorgaben')}</p>
       <p><button class="b primaer" data-a="keNeu">＋ Eigener Anlagentyp</button></p>
       <table class="liste"><thead><tr><th>Anlagentyp</th><th>Kürzel</th><th>Prüfpunkte</th><th>Anlagen</th><th>Stand</th><th></th></tr></thead><tbody>
       ${Object.entries(T).map(([k, t]) => `<tr><td><b>${esc(t.name)}</b></td><td>${esc(t.kurz || k)}</td><td>${t.bloecke.reduce((s, b) => s + b.punkte.length, 0)}</td><td>${benutzt(k)}</td>

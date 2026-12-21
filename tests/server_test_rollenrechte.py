@@ -1,0 +1,73 @@
+"""Servertests – Rolle Monteur, Vorgaben je Rolle und Stammdaten-Rechte (Auftrag Timon 20.12.2026):
+Inbetriebnahme starten nicht für jede Rolle; Anlagen-, Kunden- und Objektdaten ändern als eigenes Recht.
+Aufruf: python tests/server_test_rollenrechte.py"""
+import os, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from sicherheit_test import Umgebung, req
+
+ok, fehler = 0, []
+
+
+def pruefe(b, t, zeig=None):
+    global ok
+    if b:
+        ok += 1; print("  ok  " + t)
+    else:
+        fehler.append(t); print("  FEHLER " + t, "" if zeig is None else repr(zeig)[:300])
+
+
+def aend(U, wer, rid, felder, art, basis=999):
+    st, x = req(U.host, "/api/sync", {"aenderungen": [{"id": rid, "art": art, "basis": basis, "felder": felder}]}, U.tok[wer])
+    f = (x or {}).get("fehler") or []
+    return f[0]["code"] if f else st
+
+
+IBN = {"anlage": "a1", "art": "Inbetriebnahme", "status": "laufend", "datum": "2026-12-20", "techniker": "x"}
+WA = dict(IBN, art="Wartung")
+EIN = {"anlage": "a1", "art": "instandsetzung", "datum": "2026-12-20", "status": "offen"}
+U = Umgebung()
+try:
+    U.start_host(); U.einrichten(("tom", "paula"))
+    st, x = req(U.host, "/api/benutzer", {"login": "mia", "name": "Mia Montage", "rolle": "Monteur", "passwort": "start12345"}, U.A)
+    pruefe(st == 200, "Monteur anlegen: 200", x)
+    t = req(U.host, "/api/anmelden", {"login": "mia", "passwort": "start12345"})[1]["token"]
+    U.tok["mia"] = req(U.host, "/api/passwort", {"alt": "start12345", "neu": "miageheim12"}, t)[1]["token"]
+    st, x = req(U.host, "/api/benutzer", None, U.A)
+    pruefe("Monteur" in x.get("rollen", []), "Rollenliste enthält „Monteur“", x.get("rollen"))
+    mia = next(b["id"] for b in x["liste"] if b["login"] == "mia")
+    # ---- Monteur nach Vorgabe der Rolle
+    pruefe(aend(U, "mia", "pM1", IBN, "pruefung", 0) == 403, "Monteur: Inbetriebnahme starten verboten (403)")
+    pruefe(aend(U, "mia", "pM2", WA, "pruefung", 0) == 403, "Monteur: Wartung starten verboten (403)")
+    pruefe(aend(U, "mia", "eM1", EIN, "einsatz", 0) == 200, "Monteur: Instandsetzung anlegen erlaubt")
+    pruefe(aend(U, "mia", "pM4", dict(WA, art="Meldertausch", anlage="a2"), "pruefung", 0) == 200, "Monteur: Meldertausch (über Instandsetzung) erlaubt")
+    pruefe(aend(U, "mia", "a1", {"bez": "Geändert"}, "anlage") == 403, "Monteur: Anlagendaten (Bezeichnung) ändern verboten (403)")
+    pruefe(aend(U, "mia", "a1", {"gruppen": [{"mg": 1, "melder": []}]}, "anlage") == 200, "Monteur: Technik der Anlage (Meldegruppen) ändern erlaubt")
+    pruefe(aend(U, "mia", "a1", {"techniker": "Tom Tech", "gruppen": []}, "anlage") == 200, "Monteur: unverändertes Stammdatenfeld darf mitkommen")
+    pruefe(aend(U, "mia", "k1", {"name": "Anders"}, "kunde") == 403, "Monteur: Kundendaten ändern verboten (403)")
+    pruefe(aend(U, "mia", "o1", {"strasse": "Weg 1"}, "objekt") == 403, "Monteur: Objektdaten ändern verboten (403)")
+    pruefe(aend(U, "mia", "o1", {"tab": "TAB Musterstadt"}, "objekt") == 200, "Monteur: TAB-Vorgabe am Objekt (aus dem Auftrag) erlaubt")
+    pruefe(aend(U, "mia", "kM", {"name": "Neukunde"}, "kunde", 0) == 403 and aend(U, "mia", "aM", {"objekt": "o1", "typ": "bma", "bez": "Neu"}, "anlage", 0) == 403, "Monteur: Kunde oder Anlage anlegen verboten (403)")
+    # ---- Techniker nach Vorgabe der Rolle: wie bisher
+    pruefe(aend(U, "tom", "pT1", IBN, "pruefung", 0) == 200, "Techniker: Inbetriebnahme starten erlaubt (Vorgabe)")
+    pruefe(aend(U, "tom", "k1", {"name": "Testkunde 2"}, "kunde") == 200 and aend(U, "tom", "a1", {"bez": "BMZ Halle 2"}, "anlage") == 200, "Techniker: Kunden- und Anlagendaten ändern erlaubt (Vorgabe)")
+    # ---- Vorgaben der Rolle einstellen (Administrator)
+    pruefe(aend(U, "tom", "rollenrechte", {"Techniker": {"taetig": ["wartung"], "stamm": []}}, "einstellung", 0) == 403, "Techniker: Vorgaben der Rollen ändern verboten (403)")
+    VG = {"Techniker": {"taetig": ["wartung", "instandsetzung", "maengel"], "stamm": ["anlage"]}, "Monteur": {"taetig": ["instandsetzung", "inbetriebnahme", "quatsch"], "stamm": ["objekt"]}}
+    pruefe(aend(U, "admin", "rollenrechte", VG, "einstellung", 0) == 200, "Administrator: Vorgaben der Rollen speichern")
+    pruefe(aend(U, "tom", "pT2", dict(IBN, anlage="a3"), "pruefung", 0) == 403, "Techniker: Inbetriebnahme nach geänderter Vorgabe verboten (403)")
+    pruefe(aend(U, "tom", "k1", {"name": "Testkunde 3"}, "kunde") == 403 and aend(U, "tom", "a1", {"bez": "BMZ Halle 3"}, "anlage") == 200, "Techniker: nur noch Anlagendaten nach geänderter Vorgabe")
+    pruefe(aend(U, "mia", "pM3", IBN, "pruefung", 0) == 200 and aend(U, "mia", "o1", {"strasse": "Weg 2"}, "objekt") == 200, "Monteur: Inbetriebnahme und Objektdaten nach geänderter Vorgabe erlaubt")
+    pruefe(aend(U, "paula", "k1", {"name": "Testkunde 4"}, "kunde") == 200, "Projektleiter: ohne eingestellte Vorgabe weiter Kundendaten")
+    # ---- eigene Liste des Kontos geht vor
+    st, x = req(U.host, "/api/benutzer/" + U.id["tom"], {"rechte": {"stamm": ["kunde", "unsinn"], "taetig": ["inbetriebnahme"], "taetigV": 2}}, U.A, "PUT")
+    b = next(b for b in req(U.host, "/api/benutzer", None, U.A)[1]["liste"] if b["login"] == "tom")
+    pruefe(st == 200 and b["rechte"].get("stamm") == ["kunde"], "Stammdaten-Rechte des Kontos gespeichert, Unbekanntes verworfen", b.get("rechte"))
+    pruefe(aend(U, "tom", "k1", {"name": "Testkunde 5"}, "kunde") == 200 and aend(U, "tom", "a1", {"bez": "BMZ Halle 4"}, "anlage") == 403, "Techniker mit eigener Liste: Kunde ja, Anlage nein")
+    pruefe(aend(U, "tom", "pT3", dict(IBN, anlage="a3"), "pruefung", 0) == 200, "Techniker mit eigener Tätigkeit „Inbetriebnahme“: erlaubt")
+    req(U.host, "/api/benutzer/" + mia, {"rechte": {"stamm": []}}, U.A, "PUT")
+    pruefe(aend(U, "mia", "o1", {"strasse": "Weg 3"}, "objekt") == 403, "Monteur mit leerer eigener Liste: Objektdaten verboten, trotz Vorgabe der Rolle")
+    pruefe(aend(U, "admin", "k1", {"name": "Testkunde 6"}, "kunde") == 200, "Administrator: immer erlaubt")
+finally:
+    U.ende()
+print("\nRollenrechte (Server): %d bestanden, %d Fehler" % (ok, len(fehler)))
+sys.exit(1 if fehler else 0)
