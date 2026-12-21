@@ -23,7 +23,7 @@ const B = DB().benutzer;
 pruefe(technikerFinden('MUELLER JOERG', B)?.name === 'Jörg Müller' && technikerFinden('Müller', B)?.name === 'Jörg Müller' && technikerFinden('AF', B)?.name === 'Anna Fischer' && !technikerFinden('Max Unbekannt', B), 'Techniker finden');
 pruefe(technikerLesbar('SCHULZE PETER', 'auto') === 'Peter Schulze' && technikerLesbar('Peter Schulze', 'auto') === 'Peter Schulze', 'Techniker lesbar');
 pruefe(vertragZuordnen('Premiumvertrag', DB().vertraege) === 'Premium' && vertragZuordnen('Basisvertrag mit Begehung', DB().vertraege) === 'Basis + Begehung' && vertragZuordnen('Premium Plus', DB().vertraege) === 'Premium Plus' && vertragZuordnen('ohne', DB().vertraege) === 'Kein Wartungsvertrag', 'Verträge');
-pruefe(nkey('Genth u. Dauter GmbH') === nkey('GENTH & DAUTER') && aehnlichJa(nkey('Alpha G.m.b.H.'), nkey('Alpha GmbH')), 'ähnliche Namen');
+pruefe(nkey('Lohmann u. Krebs GmbH') === nkey('LOHMANN & KREBS') && aehnlichJa(nkey('Alpha G.m.b.H.'), nkey('Alpha GmbH')), 'ähnliche Namen');
 
 // S1 Servex-Liste: Intervall Monate, Minuten, Techniker NACHNAME VORNAME, zweite Spalte Typ, mehrere Typen
 let p = kundenPlanen([H,
@@ -80,9 +80,9 @@ p = kundenPlanen(R3, { zusammen: [{ namen: ['Gamma KG', 'Delta OHG'], ziel: 'Gam
 pruefe(p.summe.fehler === 0 && p.summe.kundenNeu === 1 && p.summe.anlagenNeu === 2, 'Zusammenführen');
 
 // S4 ähnliche Schreibweisen, mehrere Nummern
-p = kundenPlanen([H, z('Genth und Dauter GmbH', '400', 'Zentrale'), z('Genth u. Dauter GmbH', '401', 'Lager'), z('GENTH & DAUTER', '402', 'Büro')], {}, DB());
+p = kundenPlanen([H, z('Lohmann und Krebs GmbH', '400', 'Zentrale'), z('Lohmann u. Krebs GmbH', '401', 'Lager'), z('LOHMANN & KREBS', '402', 'Büro')], {}, DB());
 pruefe(p.aehnlich.length === 1 && p.aehnlich[0].namen.length === 3, 'Cluster ähnlicher Namen');
-p = kundenPlanen([H, z('Genth und Dauter GmbH', '400', 'Zentrale'), z('Genth u. Dauter GmbH', '401', 'Lager'), z('GENTH & DAUTER', '402', 'Büro')], { zusammen: [{ namen: ['Genth und Dauter GmbH', 'Genth u. Dauter GmbH', 'GENTH & DAUTER'], ziel: 'Genth und Dauter GmbH' }] }, DB());
+p = kundenPlanen([H, z('Lohmann und Krebs GmbH', '400', 'Zentrale'), z('Lohmann u. Krebs GmbH', '401', 'Lager'), z('LOHMANN & KREBS', '402', 'Büro')], { zusammen: [{ namen: ['Lohmann und Krebs GmbH', 'Lohmann u. Krebs GmbH', 'LOHMANN & KREBS'], ziel: 'Lohmann und Krebs GmbH' }] }, DB());
 pruefe(p.summe.kundenNeu === 1 && p.zeilen.map(x => x.knr).join() === '400,401,402' && p.zeilen[0].nrs.length === 3, 'zusammengeführt mit Nummern je Anlage');
 
 // S5 Doppelte Zeile, fehlende Spalte, Straße + Ort in einer Zelle, ohne Kunden-Nr.
@@ -1075,8 +1075,8 @@ pruefe(!rk(p), '„keine“ bei gekündigter Anlage: keine Reaktivierung');
   pruefe(q.aehnlich.length === 0 && q.summe.kundenNeu === 0 && q.summe.kundenVorhanden === 1 && q.zeilen[0].kdiff.some(d => d.k === 'kname' && d.alt === 'Müller GmbH' && d.neu === 'Mueller GmbH'), 'G2 (a): Ziel = Importname → Gruppe weg, vorhandener Kunde wird zugeordnet und umbenannt (kein zweiter Kunde)');
   q = kundenPlanen(Rm, { zusammen: [{ namen: ['Mueller GmbH', 'Müller GmbH'], ziel: 'Müller GmbH' }] }, Dm());
   pruefe(q.aehnlich.length === 0 && q.summe.kundenNeu === 0, 'G2 (a): Ziel = Bestandsname → Gruppe weg, vorhandener Kunde');
-  const R3n = [H, z('Genth und Dauter GmbH', '400', 'Zentrale'), z('Genth u. Dauter GmbH', '401', 'Lager'), z('GENTH & DAUTER', '402', 'Büro')];
-  q = kundenPlanen(R3n, { zusammen: [{ namen: ['Genth und Dauter GmbH', 'Genth u. Dauter GmbH', 'GENTH & DAUTER'], ziel: 'Genth u. Dauter GmbH' }] }, DB());
+  const R3n = [H, z('Lohmann und Krebs GmbH', '400', 'Zentrale'), z('Lohmann u. Krebs GmbH', '401', 'Lager'), z('LOHMANN & KREBS', '402', 'Büro')];
+  q = kundenPlanen(R3n, { zusammen: [{ namen: ['Lohmann und Krebs GmbH', 'Lohmann u. Krebs GmbH', 'LOHMANN & KREBS'], ziel: 'Lohmann u. Krebs GmbH' }] }, DB());
   pruefe(q.aehnlich.length === 0 && q.summe.kundenNeu === 1, 'G2 (b): drei Namen in einer Gruppe → Gruppe weg, ein Kunde'); }
 
 console.log(`Kundenlisten-Tests: ${ok} bestanden, ${nok} fehlgeschlagen`);

@@ -70,10 +70,10 @@ pruefe(T.typNorm('Signalgeber') === '' && T.typNorm('Freischaltelement') === 'FS
   pruefe(P.rows.length === 214, 'Hekatron: Melderzeilen unverändert (' + P.rows.length + ')');
   { const B = P.baugruppen || [], f = ty => B.find(b => b.typ === ty) || {};   // Import & Zentrale (20.12.2026): Baugruppen aus TZ/00000
     pruefe(B.length === 8 && B.every(b => b.znr === '1' && b.marke === 'Hekatron'), 'Hekatron: acht Baugruppen der Zentrale 1 ' + JSON.stringify(B.map(b => b.typ)));
-    pruefe(f('B8-BAF').steckplatz === '9' && f('B8-BAF').artnr === '20-1000011-01-04' && f('B8-BAF').sn === '2238899763' && f('B3-MMI-FAT').steckplatz === '9.1' && f('B3-MMI-FAT').sn === '' && f('B8-DXI2A').steckplatz === '', 'Hekatron: Steckplatz, Art.-Nr., Seriennummer ' + JSON.stringify(B));
-    pruefe(JSON.stringify(P.zentralen) === JSON.stringify([{ nr: '1', marke: 'Hekatron', typ: '', bez: '', sn: '2239009791' }]), 'Hekatron: Zentrale 1 mit Seriennummer der MCU ' + JSON.stringify(P.zentralen)); }
+    pruefe(f('B8-BAF').steckplatz === '9' && f('B8-BAF').artnr === '20-1000011-01-04' && f('B8-BAF').sn === '1178133203' && f('B3-MMI-FAT').steckplatz === '9.1' && f('B3-MMI-FAT').sn === '' && f('B8-DXI2A').steckplatz === '', 'Hekatron: Steckplatz, Art.-Nr., Seriennummer ' + JSON.stringify(B));
+    pruefe(JSON.stringify(P.zentralen) === JSON.stringify([{ nr: '1', marke: 'Hekatron', typ: '', bez: '', sn: '2823159273' }]), 'Hekatron: Zentrale 1 mit Seriennummer der MCU ' + JSON.stringify(P.zentralen)); }
   { const t = P.teilnehmer.find(x => x.ort === 'Gruppe 206/1') || {};   // Lastenheft 16.12. (A3): nicht zugeordnete Spalten → info
-    pruefe(/^Betriebszeit: 3,5 Monate$/m.test(t.info || '') && /^Seriennummer: 2226977804$/m.test(t.info || '') && /^Temperatur: 33 /m.test(t.info || '') && !/^(Nummer|Typ|TZ\/Ring\/Pos):/m.test(t.info || '') && !/: $/m.test(t.info || ''), 'Hekatron: Zusatzinfo aus den übrigen Spalten (A3) ' + JSON.stringify(t.info)); }
+    pruefe(/^Betriebszeit: 2,2 Monate$/m.test(t.info || '') && /^Seriennummer: 5883912860$/m.test(t.info || '') && /^Temperatur: 33 /m.test(t.info || '') && !/^(Nummer|Typ|TZ\/Ring\/Pos):/m.test(t.info || '') && !/: $/m.test(t.info || ''), 'Hekatron: Zusatzinfo aus den übrigen Spalten (A3) ' + JSON.stringify(t.info)); }
   P = L.hvEsserMelderservice(bsp('esser_melderservice.csv'));
   pruefe(P && zahl(P, 'melder') === 259 && zahl(P, 'modul') === 3 && P.teilnehmer.every(t => t.topologieSicher), 'Esser Melderservice: Teilnehmer je Rolle ' + JSON.stringify(P && ['melder', 'modul'].map(r => zahl(P, r))));
   const e = P.teilnehmer.find(t => t.ring === '113' && t.pos === 1); pruefe(e && e.mg === 87 && e.nr === 6 && e.typ === 'TDIFF', 'Esser: Leitung 113, KA 1 = MG 87/6');
