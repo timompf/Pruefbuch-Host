@@ -142,7 +142,7 @@ const naechster = fid => { const n = liste('klaerung', k => k.status !== 'erledi
 
 /** Unterreiter „Klärung“: Liste oder Fallansicht (kopf: Überschrift und Reiter der Vorgänge) */
 export function klaerungAnsicht(el, kopf, fid = '') {
-  if (!F.darf(2)) { el.innerHTML = kopf + '<p class="hinweis">Die Klärungsliste ist ab der Rolle Projektleiter sichtbar.</p>'; return; }
+  if (!F.darfVerw('import')) { el.innerHTML = kopf + '<p class="hinweis">Für die Klärungsliste fehlt dir das Recht „Kundenliste importieren“.</p>'; return; }
   if (!fid) { el.innerHTML = kopf + listeHtml(); return; }
   const f = hol(fid);
   el.innerHTML = kopf + (f ? fallHtml(f) : '<p class="hinweis">Dieser Klärungsfall ist nicht (mehr) vorhanden.</p><p><a class="b" href="#/vorgaenge/klaerung">Zur Klärungsliste</a></p>');
