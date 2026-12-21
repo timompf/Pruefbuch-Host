@@ -123,12 +123,11 @@ A.logoHoch = async () => {
 };
 
 /** Rollen kurz erklärt (Mein Konto, Benutzer & Rechte) */
-const ROLLEN_TEXT = 'Benutzer: lesen · Monteur: Instandsetzung, Mängel, Anlagentechnik (keine Prüfungen, keine Stammdaten) · Techniker: prüfen, Mängel, Einsätze, Anlagen pflegen · Projektleiter: zusätzlich stornieren, gleichzeitige Änderungen klären, mitgeliefert auch löschen, Import, Wiki (einstellbar) · Administrator: alles, auch Benutzer, Listen und Sicherung.';
+const ROLLEN_TEXT = { Benutzer: 'liest mit', Monteur: 'Instandsetzung, Mängel und Anlagentechnik', Techniker: 'Prüfungen, Mängel, Einsätze und Anlagen', Projektleiter: 'wie Techniker, dazu Aufträge, Stornieren und Klären', Administrator: 'alles, auch Benutzer, Listen und Sicherung' };
 async function konto(c) {
   const { T } = await geraetTeile();
   if (!c.isConnected) return;   // inzwischen neu gezeichnet (Hintergrund-Abgleich): diese Fassung verwerfen
-  c.innerHTML = `<h2>Mein Konto</h2><dl class="daten"><dt>Name</dt><dd>${esc(S.benutzer.name)}</dd><dt>Anmeldename</dt><dd>${esc(S.benutzer.login)}</dd><dt>Rolle</dt><dd>${esc(S.benutzer.rolle)}</dd></dl>
-    <p class="mut klein">${ROLLEN_TEXT}</p>
+  c.innerHTML = `<h2>Mein Konto</h2><dl class="daten"><dt>Name</dt><dd>${esc(S.benutzer.name)}</dd><dt>Anmeldename</dt><dd>${esc(S.benutzer.login)}</dd><dt>Rolle</dt><dd>${esc(S.benutzer.rolle)}${ROLLEN_TEXT[S.benutzer.rolle] ? ` <small class="mut">${esc(ROLLEN_TEXT[S.benutzer.rolle])}</small>` : ''}</dd></dl>
     <h3>Passwort ändern</h3><form id="pwf" class="raster karte">${felder([['alt', 'Bisheriges Passwort', 'text', { pflicht: true }], ['neu', 'Neues Passwort (mindestens 8 Zeichen)', 'text', { pflicht: true }], ['neu2', 'Neues Passwort wiederholen', 'text', { pflicht: true }]])}<p class="fehler"></p><button class="b primaer">Ändern</button></form>
     ${T.abmelden}`;
   c.querySelectorAll('#pwf input').forEach(i => { i.type = 'password'; });
@@ -233,10 +232,10 @@ async function geraeteVerwaltung(c) {
 }
 // ---------- Techniker (Liste 14.12.2026, Spec B): Namen aus den Daten, Personen und Konten verwalten und zusammenführen (Administrator)
 let PE_LISTE = [], PE_KONTEN = [];
-const PE_ARTEN = { anlage: 'Anlagen', termin: 'Termine', auftrag: 'Aufträge', pruefung: 'Prüfungen', buchung: 'Buchungen', einsatz: 'Einsätze' };
+const PE_ARTEN = { anlage: ['Anlage', 'Anlagen'], termin: ['Termin', 'Termine'], auftrag: ['Auftrag', 'Aufträge'], pruefung: ['Prüfung', 'Prüfungen'], buchung: ['Buchung', 'Buchungen'], einsatz: ['Einsatz', 'Einsätze'] };
 const peDaten = () => Object.fromEntries(Object.keys(PE.FELDER).map(a => [a, liste(a)]));
 const PE_MAX_ALIASE = 50, PE_MAX_NAME = 80;   // wie die Feldprüfung der Person am Server
-const peZaehlText = z => Object.entries(PE_ARTEN).filter(([a]) => z[a]).map(([a, n]) => `${z[a]} ${n}`).join(', ') || '–';
+const peZaehlText = z => Object.entries(PE_ARTEN).filter(([a]) => z[a]).map(([a, n]) => mehrzahl(z[a], ...n)).join(', ') || '–';
 const PE_VS = 'technikerverschieden';   // Einstellung: als „verschiedene Personen“ markierte Namenspaare, ein Feld je Paar (PE.paarFeld → paarSchluessel)
 const peVerschieden = () => new Set(Object.entries(hol(PE_VS) || {}).filter(([k, v]) => k.startsWith('ng_') && typeof v === 'string').map(([, v]) => v));
 const peVerschiedenMerken = paare => { if (paare.length) speichere('einstellung', PE_VS, Object.fromEntries(paare.map(([a, b]) => [PE.paarFeld(a, b), PE.paarSchluessel(a, b)]))); };
@@ -794,11 +793,11 @@ async function geraetTeile() {
     <p><button class="b" data-a="syncJetzt">Jetzt abgleichen</button> <button class="b" data-a="gtVoll">Alles neu vom Server laden</button> <button class="b" data-a="gtInstall" ${window._installEvt ? '' : 'hidden'}>Als App installieren</button></p>`,
     hub: `${gd ? `<h3>${gd.app ? 'Android-App' : 'Servicebuch auf diesem Gerät'}</h3><p class="mut">Das Servicebuch läuft vollständig auf diesem Gerät, mit eigener Datenbank – alles geht auch ohne Verbindung. Mit dem Server gleicht es von selbst ab, sobald er erreichbar ist.</p>
     <dl class="daten" id="gt-hub"><dt>Server</dt><dd>${gd.gekoppelt ? esc(gd.server) + (gd.fingerabdruck ? ' (Zertifikat fest hinterlegt)' : '') : '– (ohne Server, eigenständig)'}</dd>${gd.gekoppelt ? `<dt>Gebunden an</dt><dd>${esc(gd.gebunden || '–')}</dd>
-    <dt>Letzter Abgleich mit dem Server</dt><dd>${gd.zuletzt ? de(gd.zuletzt) : 'noch keiner'}${gd.netz ? '' : ' · Server zurzeit nicht erreichbar'}${gd.laeuft ? ' · läuft gerade' : ''}</dd><dt>Noch nicht am Server</dt><dd>${gd.offen} Änderungen bzw. Dateien</dd>${gd.abgelehnt ? `<dt>Nicht übernommen</dt><dd class="fehler" id="gt-abgelehnt">${gd.abgelehnt} Änderung${gd.abgelehnt === 1 ? '' : 'en'} hat der Server nicht übernommen. ${esc(gd.hinweis || '')} <button class="b mini" data-a="gtHinweisWeg">Gelesen</button></dd>` : ''}
+    <dt>Letzter Abgleich mit dem Server</dt><dd>${gd.zuletzt ? de(gd.zuletzt) : 'noch keiner'}${gd.netz ? '' : ' · Server zurzeit nicht erreichbar'}${gd.laeuft ? ' · läuft gerade' : ''}</dd><dt>Noch nicht am Server</dt><dd>${gd.offen === 1 ? '1 Änderung bzw. Datei' : `${gd.offen} Änderungen bzw. Dateien`}</dd>${gd.abgelehnt ? `<dt>Nicht übernommen</dt><dd class="fehler" id="gt-abgelehnt">${gd.abgelehnt} Änderung${gd.abgelehnt === 1 ? '' : 'en'} hat der Server nicht übernommen. ${esc(gd.hinweis || '')} <button class="b mini" data-a="gtHinweisWeg">Gelesen</button></dd>` : ''}
     <dt>Weg zum Server</dt><dd><select data-c="gtWeg" id="gt-weg" aria-label="Weg zum Server"><option value="">automatisch (Netzwerk, sonst Bluetooth)</option><option value="netz" ${gd.wahl === 'netz' ? 'selected' : ''}>nur Netzwerk</option><option value="bt" ${gd.wahl === 'bt' ? 'selected' : ''}>nur Bluetooth</option></select>${gd.weg ? ` · zuletzt über ${gd.weg === 'bt' ? 'Bluetooth' : 'das Netzwerk'}` : ''}</dd>
     <dt>Bluetooth</dt><dd>${gd.bt?.adresse ? `PC „${esc(gd.bt.name || gd.bt.adresse)}“, Kanal ${gd.bt.kanal || 22}` : 'nicht eingerichtet'}${btListe() ? ' <button class="b mini" data-a="gtBt">PC wählen …</button>' : ' (nur in der Android-App)'}${gd.weg === 'bt' ? ` · ${gd.bt_geladen.length} Anlage(n) vollständig geladen` : ''}</dd>
-    <dt>Sperrfrist</dt><dd id="gt-frist">${gd.offline_tage ? `${fristRest(gd.frist_rest)} · ${gd.offline_tage} Tage nach dem letzten Kontakt mit dem Server – danach bleiben die Daten verschlüsselt, bis das Gerät den Server wieder erreicht` : 'keine'}</dd>` : ''}
-    <dt>Schutz der Daten</dt><dd>verschlüsselt auf dem Gerät (${esc(gd.verfahren)}); geöffnet nur, solange jemand angemeldet ist</dd><dt>Auf dem Gerät</dt><dd>${gd.datensaetze} Datensätze, ${gd.dateien} Dateien</dd>${gd.fehler ? `<dt>Hinweis</dt><dd class="fehler">${esc(gd.fehler)}</dd>` : ''}</dl>
+    <dt>Sperrfrist</dt><dd id="gt-frist">${gd.offline_tage ? `${fristRest(gd.frist_rest)} · ${mehrzahl(gd.offline_tage, 'Tag', 'Tage')} nach dem letzten Kontakt mit dem Server – danach bleiben die Daten verschlüsselt, bis das Gerät den Server wieder erreicht` : 'keine'}</dd>` : ''}
+    <dt>Schutz der Daten</dt><dd>verschlüsselt auf dem Gerät (${esc(gd.verfahren)}); geöffnet nur, solange jemand angemeldet ist</dd><dt>Auf dem Gerät</dt><dd>${mehrzahl(gd.datensaetze, 'Datensatz', 'Datensätze')}, ${mehrzahl(gd.dateien, 'Datei', 'Dateien')}</dd>${gd.fehler ? `<dt>Hinweis</dt><dd class="fehler">${esc(gd.fehler)}</dd>` : ''}</dl>
     <p>${gd.gekoppelt ? '<button class="b" data-a="gtHubJetzt">Jetzt mit dem Server abgleichen</button> <button class="b" data-a="gtHubAdresse">Adresse des Servers ändern</button> ' : ''}<button class="b" data-a="geraetKoppeln">${gd.gekoppelt ? 'Neu koppeln …' : 'Mit Server koppeln …'}</button></p>` : ''}`,
     partner: partnerHtml(gd),
     umfang: `<h3>Datenumfang dieses Geräts</h3><p><label>Auf dieses Gerät laden: <select data-c="gtUmfang" id="gt-umfang" aria-label="Datenumfang"><option value="">alles, was für mich freigegeben ist</option>${gd ? `<option value="nichts" ${gd.umfang === 'nichts' ? 'selected' : ''}>vorerst nichts (nur was ich hier anlege oder per Kennung hole)</option>` : ''}<option value="zugewiesen" ${(gd ? gd.umfang : S.umfang) === 'zugewiesen' ? 'selected' : ''}>nur meine Anlagen (zuständiger Techniker, dazu Anlagen mit eigenem Termin in den nächsten Tagen)</option></select></label></p>
@@ -808,7 +807,7 @@ async function geraetTeile() {
       return `<h3>Fotos und Dateien über mobile Daten</h3><p><label>Senden: <select data-c="gtDateiregel" id="gt-dateiregel" aria-label="Fotos und Dateien über mobile Daten">${DATEIREGELN.map(([v, t]) => `<option value="${v}" ${regel === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label></p>
     <p class="mut klein" id="gt-dateiregel-info">Änderungen an Daten gehen immer gleich an den Server.${n ? ` ${mehrzahl(n, 'Datei wartet', 'Dateien warten')} auf WLAN.` : ''}</p>`; })() : '',
     darstellung: `<h3>Darstellung</h3><div class="raster">${(() => { const d = designAnwenden(); const w = (k, t, L) => `<label class="feld"><span>${t}</span><select data-c="gtDesign" data-k="${k}">${L.map(([v, x]) => `<option value="${v}" ${(d[k] || '') === v ? 'selected' : ''}>${x}</option>`).join('')}</select></label>`;
-      return w('modus', 'Farbmodus', [['', 'Automatisch (wie das Gerät)'], ['hell', 'Hell'], ['dunkel', 'Dunkel']]) + w('farbe', 'Design', [['', 'Standard (Mattrot)'], ['marine', 'Marine (Mattblau)'], ['gruen', 'Mattgrün'], ['apricot', 'Apricot'], ['papier', 'Papier (eckig)']]) + w('form', 'Form', [['', 'Wie das Design'], ['rund', 'Rund'], ['eckig', 'Eckig']]); })()}</div><p class="mut klein">Gilt für dieses Gerät.</p>`,
+      return w('modus', 'Farbmodus', [['', 'Automatisch (wie das Gerät)'], ['hell', 'Hell'], ['dunkel', 'Dunkel']]) + w('farbe', 'Design', [['', 'Standard (Mattrot)'], ['marine', 'Marine (Mattblau)'], ['gruen', 'Mattgrün'], ['apricot', 'Apricot'], ['papier', 'Papier (eckig)']]) + w('form', 'Form', [['', 'Wie das Design'], ['rund', 'Rund'], ['eckig', 'Eckig']]); })()}</div>`,
     abmelden: (() => { const ab = F.abmeldenWirksam(), g = sperreMin();   // Vorgabe des Administrators (Konto bzw. Rolle) = Obergrenze (21.12.2026)
       return `<h3>Automatisch abmelden</h3><p><label>Nach <select data-c="gtSperre" aria-label="Automatisch abmelden">${F.ABMELDEN_MIN.filter(m => !ab.vorgabe || m < ab.vorgabe).map(m => `<option value="${m}" ${m === (ab.vorgabe && (!g || g >= ab.vorgabe) ? 0 : g) ? 'selected' : ''}>${m ? F.abmeldenText(m) : ab.vorgabe ? F.abmeldenText(ab.vorgabe) + ' (Vorgabe)' : 'nie'}</option>`).join('')}</select> ohne Eingabe abmelden</label>
         <small class="mut">${ab.vorgabe ? `(Vorgabe des Administrators: spätestens nach ${F.abmeldenText(ab.vorgabe)}; hier geht nur kürzer)` : '(gilt nur für dieses Gerät, empfohlen für gemeinsam genutzte Tablets)'}</small></p>`; })(),
@@ -838,7 +837,7 @@ async function geraet(c) {
 }
 async function darstellung(c) {
   const { T } = await geraetTeile();
-  c.innerHTML = `<h2>Darstellung</h2><p class="mut">Gilt für dieses Gerät bzw. diesen Browser.</p>${T.darstellung.replace('<h3>Darstellung</h3>', '')}`;
+  c.innerHTML = `<h2>Darstellung</h2><p class="mut">Gilt nur für dieses Gerät.</p>${T.darstellung.replace('<h3>Darstellung</h3>', '')}`;
 }
 /** Abgleich dieses Geräts: Stand, Verbindung zum Server (App), Datenumfang und Bereinigen, Abgleich ohne Netz */
 async function abgleich(c) {

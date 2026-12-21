@@ -516,7 +516,7 @@ function luecken(p, a) {
 export function abschlussHinweise(p, a) {
   const h = [], gut = p.zustand === F.KAT.zustandGut;
   const offenPl = prPlaus(p, a).filter(x => !p.abw?.[sidVon(x.id)]?.ok);
-  if (offenPl.length) h.push(`${mehrzahl(offenPl.length, 'Hinweis der Plausibilitätsprüfung ist', 'Hinweise der Plausibilitätsprüfung sind')} nicht als zulässige Abweichung bestätigt; sie erscheinen so im Protokoll.`);
+  if (offenPl.length) h.push(`${mehrzahl(offenPl.length, 'Hinweis der Plausibilitätsprüfung ist', 'Hinweise der Plausibilitätsprüfung sind')} nicht als zulässige Abweichung bestätigt; ${offenPl.length === 1 ? 'er erscheint' : 'sie erscheinen'} so im Protokoll.`);
   if (p.art !== 'Inbetriebnahme' && F.pruefungenVon(a.id).some(x => x.id !== p.id && F.gueltig(x) && x.art !== 'Inbetriebnahme' && +x.jahr === +p.jahr && +x.quartal === +p.quartal))
     h.push(`Für Q${p.quartal}/${p.jahr} gibt es schon ein abgeschlossenes Protokoll. Prüfe Vertragsjahr und Quartal.`);
   const von = new Date(+p.jahr, (p.quartal - 1) * 3 - 3, 1), bis = new Date(+p.jahr, p.quartal * 3 + 3, 0), iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -549,7 +549,7 @@ function abschluss(c, p, a) {
     <h3>${inRev(p) ? `Unterschriften zur Revision ${revName(revNr(p))} (Techniker ist Pflicht)` : 'Unterschriften (freiwillig)'}</h3><div class="sigs">${['techniker', 'betreiber'].map(r => `<div class="sig">${p.unterschriften?.[r] && !sigAlt(p, p.unterschriften[r]) ? `${sigHtml(p.unterschriften[r])}<small>${esc(p.unterschriften[r].name)} · ${esc(p.unterschriften[r].ts)}</small>` : '<div class="sigleer"></div>'}
       <button class="b klein" data-a="prSign" data-r="${r}">${r === 'techniker' ? 'Techniker' : 'Betreiber'} unterschreibt</button></div>`).join('')}</div>
     ${l.length ? `<div class="hinweis"><b>Noch offen:</b><ul>${l.map(x => `<li>${esc(x)}</li>`).join('')}</ul>Der Termin kann trotzdem beendet werden; offene Punkte stehen im Protokoll.</div>` : '<p class="ok">Alle Punkte sind ausgefüllt.</p>'}
-    <div class="knopfreihe"><button class="b primaer" data-a="prAbschliessen">Prüfung abschließen</button></div>`;
+    <div class="abschlusszeile"><button class="b primaer" data-a="prAbschliessen">Prüfung abschließen</button></div>`;
   $$('#absf [data-k]').forEach(i => i.addEventListener('change', () => {
     if (i.dataset.k === 'zustand') { setze({ zustand: i.value }); UI.neuZeichnen(); } else setze({ texte: { ...(hol(PID).texte || {}), [i.dataset.k]: i.value } });
   }));

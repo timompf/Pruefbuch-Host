@@ -245,9 +245,9 @@ function ohneAuftrag(el, reiter, abschnitt) {
   const ph = { id: vid, quelle, art: PH.phasenArt(e, quelle), titel: e.titel || '', datum: e.datum || (e.tage || [])[0] || '', status: e.status || '', anlage: e.anlage || '', nr: 1 };
   const a = hol(e.anlage);
   el.innerHTML = `<p class="pfad"><a href="#/">Übersicht</a> › <a href="#/vorgaenge">Vorgänge</a> › Vorgang ohne Auftrag</p>
-    <div class="titelzeile"><h1>${esc(PH.reiterName(ph))} <small class="mut">Vorgang ohne Auftrag</small></h1><div class="knopfreihe"><button type="button" class="b" id="ph-kunde" data-a="phKunde" data-anlage="${esc(e.anlage || '')}" title="Kunde, Objekt und Ansprechpartner vor Ort">Kunde</button></div></div>
+    <div class="titelzeile"><h1>${esc(PH.reiterName(ph))} <small class="mut">${esc([quelle === 'pruefung' && e.quartal ? `Q${e.quartal}/${e.jahr}` : '', quelle === 'einsatz' ? e.titel : '', de(ph.datum)].filter(Boolean).join(' · '))}</small></h1><div class="knopfreihe"><button type="button" class="b" id="ph-kunde" data-a="phKunde" data-anlage="${esc(e.anlage || '')}" title="Kunde, Objekt und Ansprechpartner vor Ort">Kunde</button></div></div>
     <p class="hinweis" id="au-ohne">${e.auftrag ? 'Der Auftrag dieses Vorgangs ist auf diesem Gerät nicht geladen.' : 'Dieser ältere Vorgang hängt an keinem Auftrag.'}${!e.auftrag && F.darf(1) && e.status !== 'abgeschlossen' && e.status !== 'abgebrochen' ? ' Beim Fortsetzen entsteht ein interner Auftrag.' : ''}${a ? ` Anlage: <a href="#/anlage/${esc(a.id)}">${esc(F.anlageTitel(a))}</a>` : ''}</p>
-    <section class="inhalt" id="au-inhalt"></section>`;
+    <section class="inhalt ohne-auftrag" id="au-inhalt"></section>`;   // „ohne-auftrag“ blendet Pfad und Titel der eingebetteten Seite aus (app.css)
   const d = $('#au-inhalt', el), z = PH.abschnittZiel(ph.art, abschnitt);
   // ohne Phasenleiste: die Vorgangsseite mit ihrer eigenen Schrittleiste (deren Links führen wieder in diesen Rahmen)
   vorgangZeichnen(d, ph, z.ziel === 'vorgang' ? z.schritt : quelle === 'einsatz' ? '' : 'kopf', LAUF, false); ueberschriften(d);
