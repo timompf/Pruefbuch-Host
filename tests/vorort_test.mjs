@@ -154,4 +154,9 @@ t(V.tageNachtragen(null, 'au', '2026-12-14', ich).length === 0 && V.tageNachtrag
   t(!L.some(x => x.datum === '2026-12-16' || x.datum === '2026-12-13' || x.datum === '2026-12-12'), 'laufende, fehlerhafte und gelöschte Einträge zählen nicht');
   t(V.stundenVorschlaege(au, B, (a, b) => String(a).toLowerCase()[0] === String(b).toLowerCase()[0]).length === 2 && V.stundenVorschlaege({}, []).length === 0 && V.stundenVorschlaege(null, null).length === 0, 'eigener Namensvergleich; leere Eingaben');
 }
+// Fehler 21.12.2026: Beenden (Abschluss, Abbruch, Auftrag fertig) schließt den eigenen Eintrag wie Pausieren, setzt aber „pausiert“ zurück
+{ const v = { vo_a: { datum: '2026-12-14', von: '08:00', bis: '', techniker: 'Hans Müller' }, pausiert: false };
+  const b = V.beenden(v, { jetzt: '2026-12-14T11:30', techniker: 'Hans Müller' });
+  t(b.vo_a?.bis === '11:30' && b.pausiert === false, 'beenden schließt den Eintrag, nicht pausiert', b);
+  t(JSON.stringify(V.beenden({ pausiert: true }, { jetzt: '2026-12-14T11:30', techniker: 'Hans Müller' })) === '{"pausiert":false}', 'beenden ohne offenen Eintrag: nur pausiert zurücksetzen'); }
 console.log(`vorort_test: ${ok} bestanden, ${nok} Fehler`); process.exit(nok ? 1 : 0);
