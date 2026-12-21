@@ -93,6 +93,7 @@ TYPEN_WEB = {".html": "text/html; charset=utf-8", ".js": "text/javascript; chars
 INLINE = {"pdf": "application/pdf", "jpg": "image/jpeg", "jpeg": "image/jpeg", "png": "image/png", "gif": "image/gif",
           "webp": "image/webp", "txt": "text/plain; charset=utf-8", "csv": "text/plain; charset=utf-8"}
 
+import partner as P       # noqa: E402  Abgleich App ↔ Laptop ohne Server (seit 21.12.2026)
 import kopplung as K      # noqa: E402  Kopplung von Geräten (Einmal-Code, Gerätebindung, Abgleich Gerät ↔ Server)
 import tresor as T        # noqa: E402  Verschlüsselung der Daten auf Geräten
 import btbruecke           # noqa: E402  Bluetooth-Brücke (Kennzeichnung der Anfragen über Bluetooth)
@@ -167,10 +168,11 @@ def db_start():
         os.makedirs(os.path.join(pfad(cfg["daten"]), u), exist_ok=True)
     d = db()
     if cfg.get("geraet"):
-        K.schema_geraet(d, SCHEMA + K.SCHEMA)
+        K.schema_geraet(d, SCHEMA + K.SCHEMA + P.SCHEMA)
     else:
         d.executescript(SCHEMA)
         d.executescript(K.SCHEMA)
+        d.executescript(P.SCHEMA)
     K.schema_nach(d)
     if not d.execute("SELECT v FROM meta WHERE k='seq'").fetchone():
         d.execute("INSERT INTO meta VALUES('seq','0')")
@@ -1516,6 +1518,7 @@ class Fehler(Exception):
 
 # ---------------------------------------------------------------- Sicherung und Aufräumen
 K.S, K.Fehler = sys.modules[__name__], Fehler
+P.S, P.Fehler = sys.modules[__name__], Fehler
 
 
 def sicherung_machen():
@@ -1835,8 +1838,10 @@ class Handler(BaseHTTPRequestHandler):
     def tun(self, m):
         u = urlparse(self.path)
         p, q = unquote(u.path), parse_qs(u.query)
-        self.bt = not cfg.get("geraet") and btbruecke.ueber_bluetooth(self.headers.get("X-SB-Weg"))      # Anfrage kam über die Bluetooth-Brücke
+        self.bt = btbruecke.ueber_bluetooth(self.headers.get("X-SB-Weg"))      # Anfrage kam über die Bluetooth-Brücke (Server bzw. Partner-Brücke am Laptop)
         try:
+            if cfg.get("geraet") and self.bt and not (p == "/api/status" or p.startswith("/api/partner/")):
+                raise Fehler(403, "Über Bluetooth nimmt dieses Gerät nur die verbundene App an.")     # Partnerabgleich (21.12.2026)
             if cfg.get("geraet") and (self.headers.get("Host") or "").split(":")[0] not in ("127.0.0.1", "localhost", "[::1]"):
                 raise Fehler(403, "Dieses Servicebuch ist nur auf dem Gerät selbst erreichbar.")      # schützt vor Aufrufen fremder Webseiten über einen Namen
             if cfg.get("lokal_token") and (p.startswith("/geraet/") or (p.startswith("/api/") and p != "/api/status")) \
@@ -1923,7 +1928,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.antwort(200, {"app": "BMA Servicebuch", "version": VERSION, "eingerichtet": n > 0, "kennung": meta("kennung"),
                                       "registrierung": not cfg.get("geraet") and bool(vorgaben_server(db()).get("registrierung")), "geraet": bool(cfg.get("geraet"))})
         ger = bool(cfg.get("geraet"))
-        if getattr(self, "bt", False):
+        if ger and a == "partner":
+            return P.api(self, m, teile[1:], q)          # App ↔ Laptop: nur über die Partner-Brücke, mit Partner-Kennwort
+        if getattr(self, "bt", False) and not ger:
             self.bt_grenzen(m, a, teile, q)
         if ger and (a in ("hub", "kopplung", "registrieren") or (a == "einrichten" and K.gekoppelt())):
             raise Fehler(409, "Das geht nur am Server, nicht auf einem gekoppelten Gerät.")
@@ -2929,6 +2936,12 @@ def geraet_start(daten, web, port, app=False, takt=10):
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     threading.Thread(target=hintergrund, daemon=True).start()
     threading.Thread(target=K.schleife, daemon=True).start()
+    try:
+        ok_p, txt_p = P.bruecke_starten()     # Laptop: Bluetooth für die App (Partnerabgleich), wenn eingeschaltet
+        if ok_p:
+            log.info("Partner-Brücke: %s", txt_p)
+    except Exception:
+        log.exception("Partner-Brücke nicht gestartet")
     log.info("Start %s als Gerät auf Port %s", VERSION, cfg["port"])
     return srv, cfg["port"]
 
