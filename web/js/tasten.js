@@ -19,7 +19,7 @@ function bauen() {
 /** Beschriftung: Name des Reiters; liegt er im Auftrag in einem anderen Schritt, der Name dieses Schritts (sonst hieße es links und rechts „Mängel“) */
 const name = n => {
   const g = n.leiste.classList.contains('auftragsnav') && n.eintrag.closest('.an-gruppe');
-  return text(g && !g.classList.contains('hier') ? g.querySelector('.al-name') : n.eintrag);
+  return text(g && !g.classList.contains('hier') ? g.querySelector('.al-name') : n.eintrag.querySelector('.ein-name') || n.eintrag);
 };
 const text = e => (e?.textContent || '').replace(/\s+\d+$/, '').replace(/^\d+\.\s*/, '').replace(/\s*·.*$/, '').trim();
 const tastatur = () => { const a = document.activeElement; return !!a && a.matches('input:not([type=checkbox]):not([type=radio]):not([type=button]), textarea, select, [contenteditable]') && !a.closest('#wechsel'); };

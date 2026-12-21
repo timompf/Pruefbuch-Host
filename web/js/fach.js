@@ -31,7 +31,7 @@ export async function geraetetypenLaden() {
   }
   return GERAETETYPEN;
 }
-/** Eigene Gerätetypen aus Einstellungen › Listen & Symbole › Hersteller & Typen › Gerätetypen (Feld listen.geraetetypen) */
+/** Eigene Gerätetypen aus Einstellungen › Listen & Import › Hersteller & Typen › Gerätetypen (Feld listen.geraetetypen) */
 export const eigeneGeraetetypen = () => { const l = hol('listen')?.geraetetypen; return Array.isArray(l) ? l.filter(x => x && x.typ) : []; };
 export const markeVon = h => GT.markeVon(h, GERAETETYPEN);
 export const typenFuer = q => GT.typenFuer(GERAETETYPEN, q, eigeneGeraetetypen());
@@ -379,7 +379,7 @@ export const UEBERGABE_STD = ['Inbetriebsetzungsprotokoll liegt vor (DIN 14675-1
   'Betriebsbuch übergeben, erste Einträge vorgenommen', 'FSD/FSE in Betrieb, Objektschlüssel hinterlegt', 'Übertragungseinrichtung aufgeschaltet, Störungsweiterleitung an ständig besetzte Stelle',
   'Liste der eingewiesenen Personen an der Erstinformationsstelle hinterlegt', 'Schriftlicher Hinweis auf die Begehungspflicht, Zuständigkeit geklärt', 'Instandhaltungsvertrag angeboten bzw. abgeschlossen'];
 /** Vorgaben des Administrators: Firma, Akku-Lebensdauer, Melder-Lebensdauer, Übergabe-Checkliste, Datenumfang */
-/** Lastenheft 16.12.2026 (2.2): Vorschläge „Prüfergebnisse“ mit Kategorie (Einstellungen › Fristen & Prüfergebnisse) */
+/** Lastenheft 16.12.2026 (2.2): Vorschläge „Prüfergebnisse“ mit Kategorie (Einstellungen › Prüfvorgaben › Fristen & Prüfergebnisse) */
 export const pruefergebnisse = () => PE_.listeAus(vorgaben().pruefergebnisse);
 export function vorgaben() {
   const v = hol('vorgaben') || {};

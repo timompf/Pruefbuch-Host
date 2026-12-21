@@ -1,4 +1,4 @@
-// BMA Servicebuch – Einstellungen: Persönlich (Konto, Geräte, E-Mail), dieses Gerät (Abgleich, Darstellung), Team, Firma, Prüfung, Listen, Daten und Server
+// BMA Servicebuch – Einstellungen in vier Gruppen: Persönlich, Firma, Vorgaben, Verwaltung
 import { A, UI, $, $$, esc, de, dialog, frage, felder, lesen, pflicht, toast, komma, herunterladen, dateiWahl, designAnwenden, btListe, btAuswahl, btGewaehlt, klein, mehrzahl, fristRest } from './kern.js';
 import { kabelListe } from './blockschaltbild.js';
 import { feldLesbar } from './abschluss.js';
@@ -15,44 +15,50 @@ import { REGELN as DATEIREGELN } from './abgleichtakt.js';
 import { anleitungLink, anleitungA } from './wiki.js';
 import * as PE from './personen.js';
 import { HANDY as GRENZE } from './breite.js';
+import { handyZeile } from './auftragsnav.js';
+import './ablaufleiste.js';      // Schublade am Handy (navAuf, navZu)
 import { zugang, koppelnHtml, koppelnZeichnen, koppelnHinweise } from './koppeln.js';
 
-// Reiter in Gruppen (Neuordnung 20.12.2026, zusammengelegt am 20.12.2026 abends): [Schlüssel (Adresse), Name, Mindestrolle, Gruppe, Abschnitte?].
+// Reiter in Gruppen (Neuordnung 21.12.2026: 4 Gruppen, 8 Reiter): [Schlüssel (Adresse), Name, Mindestrolle, Gruppe, Abschnitte?].
 // Mindestrolle: Stufe (Zahl) oder Verwaltungsrecht (Text, seit 21.12.2026 je Rolle und Konto einstellbar); ein Reiter erscheint, wenn einer seiner Abschnitte erlaubt ist.
 // Verwandte Seiten sind ein Reiter mit Abschnitten (Unterreiter): [Schlüssel, Name, Mindestrolle]; der erste ist der Standard.
 // Adresse eines Abschnitts: #/einstellungen/<reiter>/<abschnitt>. Alte Adressen führen über ALT zur neuen Stelle.
 const TABS = [
-  ['', 'Mein Konto', 0, 'Persönlich', [['', 'Anmeldung', 0], ['mail', 'E-Mail-Versand', 1]]], ['geraet', 'Meine Geräte', 0, 'Persönlich'],
-  ['abgleich', 'Abgleich & Darstellung', 0, 'Dieses Gerät', [['', 'Abgleich', 0], ['darstellung', 'Darstellung', 0]]],
-  ['benutzer', 'Benutzer & Techniker', 3, 'Team', [['', 'Benutzer & Rechte', 3], ['techniker', 'Techniker', 'personen']]], ['geraete', 'Geräte & Kopplung', 'geraete', 'Team'],
+  ['konto', 'Mein Konto', 0, 'Persönlich', [['', 'Anmeldung', 0], ['mail', 'E-Mail-Versand', 1], ['geraete', 'Meine Geräte', 0]]],
+  ['dieses', 'Dieses Gerät', 0, 'Persönlich', [['', 'Darstellung', 0], ['abgleich', 'Abgleich', 0], ['info', 'Über das Programm', 0]]],
   ['firma', 'Firma & Dokumente', 3, 'Firma'],
-  ['anlagentypen', 'Anlagentypen', 'kataloge', 'Prüfung & Wartung'], ['pruefung', 'Fristen & Prüfergebnisse', 'kataloge', 'Prüfung & Wartung'], ['checklisten', 'Checklisten & TAB', 'kataloge', 'Prüfung & Wartung'],
-  ['listen', 'Listen & Symbole', 'kataloge', 'Listen & Importe', [['', 'Auswahllisten', 'kataloge'], ['hersteller', 'Hersteller & Typen', 'kataloge'], ['symbole', 'Plansymbole', 'kataloge']]], ['importvorlagen', 'Import-Begriffe', 'kataloge', 'Listen & Importe'],
-  ['server', 'Server & Sicherung', 'sicherung', 'Server'], ['konflikte', 'Gleichzeitige Änderungen', 2, 'Server'],
-  ['info', 'Über das Programm', 0, 'Programm']];
+  ['benutzer', 'Benutzer & Techniker', 3, 'Firma', [['', 'Benutzer & Rechte', 3], ['techniker', 'Techniker', 'personen']]],
+  ['pruefvorgaben', 'Prüfvorgaben', 'kataloge', 'Vorgaben', [['', 'Anlagentypen', 'kataloge'], ['fristen', 'Fristen & Prüfergebnisse', 'kataloge'], ['checklisten', 'Checklisten & TAB', 'kataloge']]],
+  ['listen', 'Listen & Import', 'kataloge', 'Vorgaben', [['', 'Auswahllisten', 'kataloge'], ['hersteller', 'Hersteller & Typen', 'kataloge'], ['symbole', 'Plansymbole', 'kataloge'], ['import', 'Import-Begriffe', 'kataloge']]],
+  ['geraete', 'Geräte & Abgleich', 2, 'Verwaltung', [['', 'Geräte & Kopplung', 'geraete'], ['konflikte', 'Gleichzeitige Änderungen', 2]]],
+  ['server', 'Server & Sicherung', 'sicherung', 'Verwaltung']];
 /** frühere Adressen → heutiger Reiter bzw. [Reiter, Abschnitt] (Lesezeichen, Verweise in älteren Hinweisen) */
-const ALT = { vorgaben: 'pruefung', dokumente: 'firma', mail: ['', 'mail'], darstellung: ['abgleich', 'darstellung'], techniker: ['benutzer', 'techniker'],
-  hersteller: ['listen', 'hersteller'], symbole: ['listen', 'symbole'], uebernahme: 'importvorlagen' };
+const ALT = { '': 'konto', mail: ['konto', 'mail'], geraet: ['konto', 'geraete'], abgleich: ['dieses', 'abgleich'], 'abgleich/darstellung': 'dieses', darstellung: 'dieses', info: ['dieses', 'info'],
+  dokumente: 'firma', techniker: ['benutzer', 'techniker'], anlagentypen: 'pruefvorgaben', pruefung: ['pruefvorgaben', 'fristen'], vorgaben: ['pruefvorgaben', 'fristen'], checklisten: ['pruefvorgaben', 'checklisten'],
+  hersteller: ['listen', 'hersteller'], symbole: ['listen', 'symbole'], importvorlagen: ['listen', 'import'], uebernahme: ['listen', 'import'], konflikte: ['geraete', 'konflikte'] };
+/** Adresse → [Reiter, Abschnitt], alte Adressen übersetzt (rein, für Tests exportiert) */
+export const einstellungenZiel = (tab = '', ab = '') => { const z = ALT[`${tab}/${ab}`] ?? ALT[tab]; return z === undefined ? [tab, ab] : Array.isArray(z) ? z : [z, '']; };
 /** Reiter, die auf einem gekoppelten Gerät (App, geraet.py) nichts zu tun haben: sie verwalten den Server */
-const NUR_SERVER = ['geraete', 'konflikte'];
+const NUR_SERVER = ['geraete'];
 /** Sichtbare Reiter für die Rolle des Benutzers (rein, für Tests exportiert) */
 export const einstellungenReiter = (darf, aufGeraet) => TABS.filter(t => (t[4] ? t[4].some(x => darf(x[2])) : darf(t[2])) && !(aufGeraet && NUR_SERVER.includes(t[0])));
-/** Seitenmenü mit Gruppenüberschriften; leiste.js blendet die Überschriften in der waagerechten Leiste (Handy) aus */
-const menueHtml = (T, akt) => T.map(([k, n, , g], i) => `${g !== T[i - 1]?.[3] ? `<span class="menuegruppe">${esc(g)}</span>` : ''}<a href="#/einstellungen/${k}" class="${k === akt ? 'aktiv' : ''}">${esc(n)}</a>`).join('');
-const ANSICHT = { '': konto, mail: mailEinstellungen, geraet, abgleich, 'abgleich/darstellung': darstellung, benutzer, 'benutzer/techniker': technikerAnsicht, geraete: geraeteVerwaltung,
-  firma: firmaAnsicht, anlagentypen: anlagentypenAnsicht, pruefung: fristenAnsicht, checklisten: checklistenAnsicht,
-  listen: c => listen(c, 'listen'), 'listen/hersteller': c => listen(c, 'hersteller'), 'listen/symbole': c => listen(c, 'symbole'),
-  importvorlagen: c => { importvorlagenAnsicht(c); klaerungHinweis(c); }, server, konflikte: konflikteAnsicht, info };
+const abschnitteVon = t => (t[4] || []).filter(x => F.darfReiter(x[2]));
+/** Seitenmenü mit Gruppenüberschriften; am Handy als Schublade (Bedienung in ablaufleiste.js), dort stehen die Abschnitte klein unter dem Reiter */
+const menueHtml = (T, akt) => `<b class="ein-kopf">Einstellungen</b>` + T.map((t, i) => { const [k, n, , g] = t, AB = abschnitteVon(t);
+  return `${g !== T[i - 1]?.[3] ? `<span class="menuegruppe">${esc(g)}</span>` : ''}<a href="#/einstellungen/${k}" class="${k === akt ? 'aktiv' : ''}"${k === akt ? ' aria-current="page"' : ''}><span class="ein-name">${esc(n)}</span>${AB.length > 1 ? `<small class="ein-unter">${AB.map(x => esc(x[1])).join(' · ')}</small>` : ''}</a>`; }).join('');
+const ANSICHT = { konto, 'konto/mail': mailEinstellungen, 'konto/geraete': geraet, dieses: darstellung, 'dieses/abgleich': abgleich, 'dieses/info': info, firma: firmaAnsicht, benutzer, 'benutzer/techniker': technikerAnsicht,
+  pruefvorgaben: anlagentypenAnsicht, 'pruefvorgaben/fristen': fristenAnsicht, 'pruefvorgaben/checklisten': checklistenAnsicht,
+  listen: c => listen(c, 'listen'), 'listen/hersteller': c => listen(c, 'hersteller'), 'listen/symbole': c => listen(c, 'symbole'), 'listen/import': c => { importvorlagenAnsicht(c); klaerungHinweis(c); },
+  geraete: geraeteVerwaltung, 'geraete/konflikte': konflikteAnsicht, server };
 
 export function einstellungenAnsicht(el, tab, ab = '') {
   const T = einstellungenReiter(F.darfReiter, !!S.geraet);
-  if (ALT[tab] !== undefined) [tab, ab] = Array.isArray(ALT[tab]) ? ALT[tab] : [ALT[tab], ''];
+  [tab, ab] = einstellungenZiel(tab, ab);
   const R = T.find(t => t[0] === tab) || T[0], akt = R[0];
-  const AB = (R[4] || []).filter(x => F.darfReiter(x[2])), abAkt = AB.find(x => x[0] === ab) ? ab : AB[0]?.[0] || '';
-  const leiste = AB.length > 1 ? `<nav class="unterreiter" id="ein-abschnitte" aria-label="Abschnitte">${AB.map(([k, n]) => `<a href="#/einstellungen/${akt}${k ? '/' + k : ''}" class="${k === abAkt ? 'aktiv' : ''}">${esc(n)}</a>`).join('')}</nav>` : '';
-  el.innerHTML = `<h1>Einstellungen</h1><div class="seitenlayout"><nav class="seitenmenue" aria-label="Bereiche der Einstellungen">${menueHtml(T, akt)}</nav><section class="inhalt">${leiste}<div id="einh"></div></section></div>`;
-  const schluessel = abAkt ? (akt === '' ? abAkt : akt + '/' + abAkt) : akt;
-  ANSICHT[schluessel]($('#einh'));
+  const AB = abschnitteVon(R), abAkt = AB.find(x => x[0] === ab) ? ab : AB[0]?.[0] || '';
+  const leiste = AB.length > 1 ? `<nav class="unterreiter" id="ein-abschnitte" aria-label="Abschnitte">${AB.map(([k, n]) => `<a href="#/einstellungen/${akt}${k ? '/' + k : ''}" class="${k === abAkt ? 'aktiv' : ''}"${k === abAkt ? ' aria-current="page"' : ''}>${esc(n)}</a>`).join('')}</nav>` : '';
+  el.innerHTML = `<h1>Einstellungen</h1><div class="seitenlayout">${handyZeile({ klein: R[3], gross: R[1], wort: 'Bereiche', nav: 'ein-menue' })}<nav class="seitenmenue einstellnav" id="ein-menue" aria-label="Bereiche der Einstellungen">${menueHtml(T, akt)}</nav><section class="inhalt">${leiste}<div id="einh"></div></section></div>`;
+  ANSICHT[abAkt ? `${akt}/${abAkt}` : akt]($('#einh'));
 }
 
 // ---------- Checklisten (1.9.0, Spec B10): Vorgabelisten für Unterweisung und Übergabe je Anlagenart (Administrator)
@@ -368,7 +374,7 @@ async function hubBt() {
     : `<p class="mut">Auf diesem Rechner nicht möglich: ${esc(b.grund)}</p>`;
 }
 A.hubBtSetzen = async () => { try { await api('kopplung/bluetooth', { methode: 'POST', daten: { an: $('#bt-an').checked, kanal: parseInt($('#bt-kanal').value, 10) || 22 } }); } catch (e) { toast(e.message, 'fehler'); } hubBt(); };
-/** Eigene gekoppelte Geräte (Einstellungen › Meine Geräte): sperren und entsperren darf jedes Konto selbst */
+/** Eigene gekoppelte Geräte (Einstellungen › Mein Konto › Meine Geräte): sperren und entsperren darf jedes Konto selbst */
 async function meineHub() {
   const z = $('#meinehub'); if (!z) return;
   let r; try { r = await api('kopplung/geraete'); } catch (e) { z.innerHTML = `<p class="mut">${esc(e.message)}</p>`; return; }
@@ -827,7 +833,7 @@ function geraetNach(gd) {
 async function geraet(c) {
   const { T, gd } = await geraetTeile();
   if (!c.isConnected) return;
-  c.innerHTML = `<h2>Meine Geräte</h2>${anleitungLink('bedienung-koppeln')}${gd ? `<p class="mut">Dieses Gerät arbeitet mit eigener Datenbank. Verbindung zum Server, Abgleich und Sperrfrist stehen unter <a href="#/einstellungen/abgleich">Einstellungen › Abgleich & Darstellung</a>.</p><p><button class="b" data-a="geraetKoppeln">${gd.gekoppelt ? 'Neu koppeln …' : 'Mit Server koppeln …'}</button></p>` : ''}${T.app}${T.angemeldet}${T.weitergeben}`;
+  c.innerHTML = `<h2>Meine Geräte</h2>${anleitungLink('bedienung-koppeln')}${gd ? `<p class="mut">Dieses Gerät arbeitet mit eigener Datenbank. Verbindung zum Server, Abgleich und Sperrfrist stehen unter <a href="#/einstellungen/abgleich">Einstellungen › Dieses Gerät › Abgleich</a>.</p><p><button class="b" data-a="geraetKoppeln">${gd.gekoppelt ? 'Neu koppeln …' : 'Mit Server koppeln …'}</button></p>` : ''}${T.app}${T.angemeldet}${T.weitergeben}`;
   geraetNach(gd);
 }
 async function darstellung(c) {
@@ -850,7 +856,7 @@ function partnerHtml(gd) {
     if (p.verbunden) return `${kopf}<dl class="daten"><dt>Verbunden</dt><dd>Verbunden mit Laptop „${esc(p.name)}“</dd><dt>Letzter Abgleich mit dem Laptop</dt><dd>${zl}</dd>
       <dt>Noch nicht beim Laptop</dt><dd>${p.offen} Änderung${p.offen === 1 ? '' : 'en'}</dd>${p.fehler ? `<dt>Hinweis</dt><dd class="fehler">${esc(p.fehler)}</dd>` : ''}</dl>
       <p><button class="b" data-a="partnerJetzt">Jetzt abgleichen</button> <button class="b" data-a="partnerTrennen">Trennen</button></p></div>`;
-    return `${kopf}<p class="mut">Am Laptop unter Einstellungen › Abgleich „App verbinden …“ wählen; der Laptop muss in den Bluetooth-Einstellungen von Android gekoppelt sein.</p>
+    return `${kopf}<p class="mut">Am Laptop unter Einstellungen › Dieses Gerät › Abgleich „App verbinden …“ wählen; der Laptop muss in den Bluetooth-Einstellungen von Android gekoppelt sein.</p>
       <label class="feld"><span>Laptop</span>${btAuswahl('pt-bt', p.bt?.adresse)}</label><label class="feld"><span>Code vom Laptop</span><input id="pt-code" autocomplete="off" autocapitalize="characters" maxlength="9" placeholder="8 Zeichen"></label>
       <p><button class="b" data-a="partnerKoppeln">Verbinden</button></p></div>`;
   }
@@ -867,7 +873,7 @@ A.partnerCode = async () => {
     const gd = await SP.geraetStatus();
     if (!gd?.partner?.bt_an) { const st = await partnerPost('bt', { an: true }); if (!st.ok) toast(st.text, 'fehler'); }
     const x = await partnerPost('code');
-    await dialog('App verbinden', `<p>In der App unter Einstellungen › Abgleich › „Laptop per Bluetooth“ diesen Laptop wählen und den Code eingeben:</p>
+    await dialog('App verbinden', `<p>In der App unter Einstellungen › Dieses Gerät › Abgleich › „Laptop per Bluetooth“ diesen Laptop wählen und den Code eingeben:</p>
       <p class="code-gross" id="pt-code-anzeige">${esc(x.code.slice(0, 4))} ${esc(x.code.slice(4))}</p><p class="mut">Gültig ${x.gueltig_min} Minuten, nur einmal. Eine bisher verbundene App wird dabei ersetzt.</p>`, { okText: 'Fertig', abbrechen: '' });
   } catch (e) { toast(e.message, 'fehler'); }
   UI.neuZeichnen();
@@ -923,7 +929,7 @@ A.gtHinweisWeg = async () => { try { await api('geraet/hinweis', { methode: 'POS
 A.gtWeg = async el => { try { const st = await api('geraet/weg', { methode: 'POST', daten: { wahl: el.value } }); toast(st.netz ? `Abgleich läuft über ${st.weg === 'bt' ? 'Bluetooth' : 'das Netzwerk'}.` : 'Der Server ist auf diesem Weg zurzeit nicht erreichbar.'); } catch (e) { toast(e.message, 'fehler'); } UI.neuZeichnen(); };
 A.gtBt = async () => {
   const gd = await SP.geraetStatus(); if (!gd) return;
-  const w = await dialog('Bluetooth: PC wählen', `<p class="mut">Der PC mit dem Servicebuch muss in den Bluetooth-Einstellungen von Android gekoppelt sein; am Server muss der Bluetooth-Abgleich eingeschaltet sein (Einstellungen › Geräte &amp; Kopplung).</p>
+  const w = await dialog('Bluetooth: PC wählen', `<p class="mut">Der PC mit dem Servicebuch muss in den Bluetooth-Einstellungen von Android gekoppelt sein; am Server muss der Bluetooth-Abgleich eingeschaltet sein (Einstellungen › Geräte &amp; Abgleich › Geräte &amp; Kopplung).</p>
     <label class="feld"><span>PC</span>${btAuswahl('gt-btpc', gd.bt?.adresse)}</label><label class="feld"><span>Kanal (wie am Server, Standard 22)</span><input id="gt-btpc-kanal" inputmode="numeric" value="${gd.bt?.kanal || 22}"></label>`, { okText: 'Übernehmen', beiOk: () => ({ bt: btGewaehlt('gt-btpc') }) });
   if (!w) return;
   try { const st = await api('geraet/weg', { methode: 'POST', daten: { wahl: gd.wahl === 'auto' ? '' : gd.wahl, bt: w.bt || {} } }); toast(w.bt ? (st.netz ? 'Bluetooth eingerichtet.' : 'Gemerkt. Der Server ist zurzeit nicht erreichbar.') : 'Bluetooth entfernt.'); } catch (e) { toast(e.message, 'fehler'); }

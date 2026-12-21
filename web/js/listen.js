@@ -173,7 +173,7 @@ export async function eigenerTermin(t = null, datum = '') {
     ['art', 'Art', 'wahl', { werte: ['Sonstiges', 'Besprechung', 'Schulung', 'Urlaub / Abwesenheit', 'Werkstatt', 'Angebot / Begehung'] }], ['techniker', 'Techniker', 'liste', { werte: F.techniker }],
     ['notiz', 'Notiz', 'textlang', { zeilen: 2 }]], w)}</div>`, {
     knoepfe: `${t ? '<button class="b gefahr" value="weg">Löschen</button>' : ''}<button type="button" class="b" data-zu>Abbrechen</button><button class="b primaer" value="ok">Speichern</button>`,
-    beiOk: d => { pflicht(d); const x = lesen(d); if (!F.darfTermin({ techniker: x.techniker }) || (t && !F.darfTermin(t))) throw new Error('Diesen Termin darfst du nicht planen: nur eigene Termine (als Techniker eingetragen). Einstellungen › Benutzer & Rechte.'); speichere('termin', t?.id, { anlage: '', ...x, jahr: +x.datum.slice(0, 4), quartal: Math.ceil(+x.datum.slice(5, 7) / 3), erledigt: t?.erledigt || false }); }
+    beiOk: d => { pflicht(d); const x = lesen(d); if (!F.darfTermin({ techniker: x.techniker }) || (t && !F.darfTermin(t))) throw new Error('Diesen Termin darfst du nicht planen: nur eigene Termine (als Techniker eingetragen). Einstellungen › Benutzer & Techniker › Benutzer & Rechte.'); speichere('termin', t?.id, { anlage: '', ...x, jahr: +x.datum.slice(0, 4), quartal: Math.ceil(+x.datum.slice(5, 7) / 3), erledigt: t?.erledigt || false }); }
   });
   if (ok === 'weg' && await frage('Termin löschen', 'Diesen Termin löschen?', 'Löschen')) loesche(t.id);
   if (ok) UI.neuZeichnen();

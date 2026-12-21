@@ -508,7 +508,7 @@ A.ibAbschliessen = async () => {
   if (OM.length && !String(p.abschlussBem || '').trim()) { toast(`${mehrzahl(OM.length, 'Melder ist', 'Melder sind')} noch zu prüfen. Bitte eine Bemerkung dazu eintragen.`, 'fehler'); return; }
   const rev = inRev(p), w = ENT.entwurfMitBestand(p, a.gruppen), EF = rev ? [] : ENT.entfallende(w);   // Revision: keine erneute Übernahme in die Anlage
   let entfernen = [];
-  if (!rev && !S.online && !await frage('Ohne Verbindung abschließen', 'Das Gerät ist offline. Die Übernahme in die Anlage wird beim nächsten Abgleich gesendet; schließt ein anderes Gerät inzwischen eine Prüfung an dieser Anlage ab, kann der Stand der Meldergruppen in Konflikt geraten (Projektleiter: Einstellungen › Gleichzeitige Änderungen). Trotzdem abschließen?', 'Abschließen')) return;
+  if (!rev && !S.online && !await frage('Ohne Verbindung abschließen', 'Das Gerät ist offline. Die Übernahme in die Anlage wird beim nächsten Abgleich gesendet; schließt ein anderes Gerät inzwischen eine Prüfung an dieser Anlage ab, kann der Stand der Meldergruppen in Konflikt geraten (Projektleiter: Einstellungen › Geräte & Abgleich › Gleichzeitige Änderungen). Trotzdem abschließen?', 'Abschließen')) return;
   if (!rev && S.online) { try { const { abgleich } = await import('./speicher.js'); await abgleich(); } catch (e) { /* weiter mit dem lokalen Stand */ } }
   if (EF.length) {
     const r = await dialog('Entfallende Melder', `<p>${mehrzahl(EF.length, 'Melder steht', 'Melder stehen')} im Bestand, aber nicht mehr in der importierten Liste (entfällt). Angehakte Melder werden beim Abschluss aus der Anlage entfernt, die übrigen bleiben im Bestand.</p>

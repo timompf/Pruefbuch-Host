@@ -619,7 +619,7 @@ a.phst::before{content:'●';margin-right:6px;font-size:.8em;color:var(--blau,#1
   .pk-knoepfe{flex-direction:column;align-items:stretch}.pk-knoepfe>#ph-knoepfe{order:-1;margin-left:0}
   .pk-neben>*,.pk-neben>details.mehr{flex:1 1 0;min-width:0}.pk-knoepfe>#ph-knoepfe{flex-wrap:wrap}.pk-knoepfe>#ph-knoepfe>*{flex:1 1 calc(50% - 30px);min-width:0}.pk-knoepfe #ph-knoepfe>details.mehr.punkte{flex:0 0 44px}
   .pk-knoepfe .b,.pk-knoepfe details.mehr.punkte>summary{width:100%;min-height:44px}.pk-neben details.mehr>summary{width:100%}}
-.eingepasst{overflow:visible!important;flex-wrap:nowrap!important;min-width:0;max-width:100%}details.mehr.auto{margin-left:auto}
+.eingepasst>a,.eingepasst>button{white-space:nowrap}.eingepasst{overflow:visible!important;flex-wrap:nowrap!important;min-width:0;max-width:100%}details.mehr.auto{margin-left:auto}
 .mehr-liste>*{display:block;text-align:left;width:100%;border:0;border-radius:0;background:none;padding:7px 14px;white-space:nowrap;color:var(--text);text-decoration:none;font:inherit;cursor:pointer}.mehr-liste>*:hover,.mehr-liste>.aktiv{background:var(--grau-h,rgba(0,0,0,.05))}
 /* ---- Layoutprüfung 12.12.2026 (tests/browser_ueberlappung.py): keine Überlappungen, nichts ragt heraus, gleichmäßige Felder und Knöpfe ---- */
 /* Formularraster: Beschriftung, Feld und Hinweis je Zeile auf gleicher Höhe, auch wenn eine Beschriftung zweizeilig ist */
@@ -1323,3 +1323,15 @@ table.liste:not(.karten) .marke{white-space:nowrap;overflow-wrap:normal}
   .mx .b,.mx select,.mx input,.planflaeche .b{min-height:0;min-width:0}
   body.mit-wechsel main#haupt{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
 }
+
+/* ---- Einstellungen: vier Gruppen, acht Reiter; am Handy Schublade wie im Auftrag (21.12.2026, Paket C; tests/browser_einstellungen.py) ---- */
+.einstellnav .ein-kopf,.einstellnav .ein-unter{display:none}
+@media (max-width:820px),(max-width:960px) and (max-height:480px){
+  .einstellnav.seitenmenue{position:fixed;top:0;bottom:0;left:0;width:min(84vw,340px);max-height:none;z-index:60;border-radius:0;border-width:0 1px 0 0;padding:14px 12px;flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:0;overflow:auto;overscroll-behavior:contain;transform:translateX(-102%);visibility:hidden;transition:transform .18s ease,visibility 0s linear .18s}
+  body.nav-offen .einstellnav.seitenmenue{transform:none;visibility:visible;transition:transform .18s ease}
+  .einstellnav .ein-kopf{display:block;font-size:1.1rem;margin-bottom:2px}.einstellnav .menuegruppe{padding:14px 4px 4px}
+  .einstellnav.seitenmenue a{display:block;flex:none;min-height:48px;padding:10px;border-bottom:1px solid var(--linie);border-radius:0;white-space:normal}.einstellnav.seitenmenue a.aktiv{border-radius:6px}
+  .einstellnav .ein-name{display:block;font-weight:600}.einstellnav .ein-unter{display:block;color:var(--mut);font-size:.8rem;font-weight:400;margin-top:2px}
+}
+@media (prefers-reduced-motion:reduce){.einstellnav{transition:none!important}}
+@media print{.einstellnav{display:none!important}}

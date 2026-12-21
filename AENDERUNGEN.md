@@ -5,6 +5,13 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Layout-Prüfung PC und Handy, Paket C: Einstellungen neu gruppiert (21.12.2026)
+- **Vier Gruppen, acht Reiter** statt 8 Gruppen und 14 Reitern: *Persönlich* – Mein Konto (Anmeldung · E-Mail-Versand · Meine Geräte), Dieses Gerät (Darstellung · Abgleich · Über das Programm); *Firma* – Firma & Dokumente, Benutzer & Techniker; *Vorgaben* – Prüfvorgaben (Anlagentypen · Fristen & Prüfergebnisse · Checklisten & TAB), Listen & Import (Auswahllisten · Hersteller & Typen · Plansymbole · Import-Begriffe); *Verwaltung* – Geräte & Abgleich (Geräte & Kopplung · Gleichzeitige Änderungen), Server & Sicherung (`web/js/einstellungen.js`).
+- **Rechte** gelten unverändert je Abschnitt; alte Adressen und Lesezeichen führen zur neuen Stelle.
+- **Handy:** Eine Zeile zeigt Gruppe und Reiter; „Bereiche ›“ öffnet alle Reiter mit ihren Abschnitten als seitliche Schublade wie im Auftrag. Die untere Leiste und Wischen blättern erst durch die Abschnitte, dann zum nächsten Reiter (`web/js/auftragsnav.js` `handyZeile`, `ablaufleiste.js`, `wischen.js`, `tasten.js`, `web/app.css`).
+- Pfadangaben in Hinweisen, Meldungen und Hilfe angepasst (`web/wiki.json`, `server.py`, `web/js/*`).
+- Test: `tests/browser_einstellungen.py`; angepasst: `browser_layout`, `browser_import`, `browser_liste1412`, `browser_personen`, `browser_rollenrechte`, `browser_v151`.
+
 ### Layout-Prüfung PC und Handy, Paket B: Handy bequemer (21.12.2026)
 - **Kompakter Kopf am Handy:** Titel einzeilig mit „▶ Starten“ daneben, Pfad ausgeblendet, Karte des Schritts in einer Zeile (Name, Stand, „⋯“), Zähler mit 0 ausgeblendet. Unter „⋯“ liegen „Kunde“, „＋ Schritt“, „Protokoll ansehen“ und Abbrechen bzw. Löschen. Das erste Eingabefeld der Prüfpunkte steht damit über 300 px höher. Am PC bleiben „Kunde“ und „Protokoll ansehen“ sichtbar (`web/js/auftrag.js` `kopfKompakt`, `web/app.css`).
 - **Tippflächen ab 44 px** auf Handy und Touch-Tablet: Knöpfe, Reiter, Felder, „Mehr“/„⋯“, untere Leiste, ☰ (`web/app.css`).
