@@ -93,4 +93,10 @@ t(K.kette({}).length === 2 && K.ablaufstand({}) === 'geplant' && K.schritteVon(n
   const alt = K.kette({ auftrag: {}, phasen: [{ id: 'e1', quelle: 'einsatz', art: 'sv', status: 'abgeschlossen', datum: '2026-12-01' }] });
   t(alt.some(s => s.art === 'sv' && s.name === 'Begleitung Sachverständigenabnahme' && s.stand === 'fertig'), 'früherer SV-Einsatz erscheint weiter in der Kette – unter dem neuen Namen', alt);
 }
+// Fehler 21.12.2026: Im abgeschlossenen Auftrag läuft oder pausiert kein Schritt mehr (Meldertausch ohne eigenen Abschluss stand auf „pausiert“)
+{ const ph = [P('p1', 'meldertausch', 'laufend', { pausiert: true }), P('e2', 'stoerung', 'offen', { aktiv: true }), P('e3', 'wartung', 'offen')];
+  const L = K.kette({ auftrag: { vo_1: {}, pausiert: true }, phasen: ph, fertig: true });
+  t(stand(L, 'meldertausch') === 'fertig' && stand(L, 'stoerung') === 'fertig' && !L.some(s => s.stand === 'laeuft' || s.stand === 'pausiert'), 'abgeschlossener Auftrag: begonnene Schritte gelten als abgeschlossen', L.map(s => [s.art, s.stand]));
+  t(stand(L, 'wartung') === 'geplant', 'abgeschlossener Auftrag: nie begonnener Schritt bleibt „geplant“', L.map(s => [s.art, s.stand]));
+  t(stand(K.kette({ auftrag: {}, phasen: ph }), 'meldertausch') === 'pausiert', 'offener Auftrag: pausierter Schritt bleibt pausiert'); }
 console.log(`Kette: ${ok} bestanden, ${nok} fehlgeschlagen`); if (nok) process.exit(1);

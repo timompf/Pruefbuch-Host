@@ -29,6 +29,8 @@ export function pausieren(v, { jetzt, techniker }, gleich = GLEICH) {
   return { ['vo_' + e.id]: { datum: e.datum, von: e.von, bis: zeit(jetzt), techniker: e.techniker, ...(e.vorgang ? { vorgang: e.vorgang } : {}) }, pausiert: true };
 }
 
+/** Beenden (Abschluss, Abbruch, Auftrag fertig): wie Pausieren, aber der Vorgang gilt danach nicht als „pausiert“ (Fehler 21.12.2026) */
+export const beenden = (v, opt, gleich = GLEICH) => ({ ...pausieren(v, opt, gleich), pausiert: false });
 /** Schließt alle offenen Einträge (beliebiger Techniker) mit der Uhrzeit „bisZeit“ ('HH:MM') → Felder vo_<id> (nur die geänderten) */
 export function offeneSchliessen(v, bisZeit) {
   const f = {};
