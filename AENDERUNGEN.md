@@ -12,6 +12,13 @@ Grundlage: `docs/superpowers/specs/2026-12-20-tab-checkliste-aufschaltung-design
 - **Weggefallen**, weil sie in der Checkliste Übergabe stehen: Firmenaufkleber, Bestandspläne, Bedienungsanleitung/Zugangsmittel, Instandhaltungsvertrag. Doppelte TAB-Punkte in Unterweisung und Übergabe ebenfalls zusammengeführt; die Meldung der eingewiesenen Personen und die Einweisung der örtlichen Feuerwehr stehen jetzt bei der Aufschaltung.
 - Tests `tests/checklisten_test.mjs`, `tests/tab_test.mjs`, `tests/browser_tab_checkliste.py` angepasst (gewollte Änderung: Gruppen und zusammengeführte Punkte).
 
+### Link „Hilfe“ (20.12.2026)
+- Der Link zu den Anleitungen im Wiki heißt überall **„Hilfe“** statt „? Anleitung“ – in allen Dialogen und Seiten, in den Einstellungen und in den Wiki-Artikeln, die ihn erklären (`web/js/wiki.js`, `web/js/koppeln.js`, `web/wiki.json`; Vorgabe in `docs/VORGABEN.md`).
+
+### Erklärtexte in die Hilfe (20.12.2026)
+- Lange Erklärtexte stehen nicht mehr in der Oberfläche, sondern in der Hilfe; dort bleibt ein kurzer Satz mit Link „Hilfe“: Reiter „Import & Zentrale“, Dialoge „Melder importieren“ und „Ereignisspeicher importieren“, Karte „Steuergruppen: Import und Anlage“, Inbetriebnahme › Anlage, Kopplungsseite (`web/js/importzentrale.js`, `web/js/importe.js`, `web/js/sgkarte.js`, `web/js/ibnanlage.js`, `web/js/app.js`). Was dort fehlte, steht jetzt in den Wiki-Artikeln „Inbetriebnahme und Anlagenänderung“ und „Anlagendaten importieren – Überblick“ (`web/wiki.json`, Ausgabe 2026-12-20.7). Vorgabe in `docs/VORGABEN.md`.
+- Die Einstellungen sind hier ausgenommen (eigene Überarbeitung).
+
 ## Version 1.20.0 – Leiste links im Auftrag, Einstellungen neu geordnet, Anleitungen im Wiki (20.12.2026)
 
 ### Import-Anleitungen der Hersteller überarbeitet (20.12.2026)
