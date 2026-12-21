@@ -720,6 +720,7 @@ async function geraetTeile() {
     <dt>Sperrfrist</dt><dd id="gt-frist">${gd.offline_tage ? `${fristRest(gd.frist_rest)} · ${gd.offline_tage} Tage nach dem letzten Kontakt mit dem Server – danach bleiben die Daten verschlüsselt, bis das Gerät den Server wieder erreicht` : 'keine'}</dd>` : ''}
     <dt>Schutz der Daten</dt><dd>verschlüsselt auf dem Gerät (${esc(gd.verfahren)}); geöffnet nur, solange jemand angemeldet ist</dd><dt>Auf dem Gerät</dt><dd>${gd.datensaetze} Datensätze, ${gd.dateien} Dateien</dd>${gd.fehler ? `<dt>Hinweis</dt><dd class="fehler">${esc(gd.fehler)}</dd>` : ''}</dl>
     <p>${gd.gekoppelt ? '<button class="b" data-a="gtHubJetzt">Jetzt mit dem Server abgleichen</button> <button class="b" data-a="gtHubAdresse">Adresse des Servers ändern</button> ' : ''}<button class="b" data-a="geraetKoppeln">${gd.gekoppelt ? 'Neu koppeln …' : 'Mit Server koppeln …'}</button></p>` : ''}`,
+    partner: partnerHtml(gd),
     umfang: `<h3>Datenumfang dieses Geräts</h3><p><label>Auf dieses Gerät laden: <select data-c="gtUmfang" id="gt-umfang" aria-label="Datenumfang"><option value="">alles, was für mich freigegeben ist</option>${gd ? `<option value="nichts" ${gd.umfang === 'nichts' ? 'selected' : ''}>vorerst nichts (nur was ich hier anlege oder per Kennung hole)</option>` : ''}<option value="zugewiesen" ${(gd ? gd.umfang : S.umfang) === 'zugewiesen' ? 'selected' : ''}>nur meine Anlagen (zuständiger Techniker, dazu Anlagen mit eigenem Termin in den nächsten Tagen)</option></select></label></p>
     <p class="mut klein">${(gd ? gd.umfang : S.umfang) === 'zugewiesen' ? `Zusätzlich nachgeladen: ${gd ? gd.plus : S.plus.length} Anlage(n) – z. B. durch den Scan einer Anlagenkennung. ` : ''}Weniger Daten: schnellerer Abgleich, weniger Kundendaten auf dem Gerät. Andere Anlagen holt der Scan ihrer Kennung nach.</p>
     <p><button class="b" data-a="gtBereinigen">Lokale Datenbank bereinigen …</button></p>`,
@@ -758,9 +759,57 @@ async function darstellung(c) {
 async function abgleich(c) {
   const { T, gd } = await geraetTeile();
   if (!c.isConnected) return;
-  c.innerHTML = `<h2>Abgleich</h2><p class="mut">Wie dieses Gerät seine Daten mit dem Server abgleicht und welche Daten es bereithält.${F.darf(3) && !gd ? ' Vorgaben für alle Geräte (Sperrfrist, Bluetooth) stehen unter <a href="#/einstellungen/geraete">Geräte &amp; Kopplung</a>.' : ''}</p>${anleitungLink('bedienung-abgleich')}${T.stand}${T.hub}${T.umfang}${T.ohnenetz}`;
+  c.innerHTML = `<h2>Abgleich</h2><p class="mut">Wie dieses Gerät seine Daten mit dem Server abgleicht und welche Daten es bereithält.${F.darf(3) && !gd ? ' Vorgaben für alle Geräte (Sperrfrist, Bluetooth) stehen unter <a href="#/einstellungen/geraete">Geräte &amp; Kopplung</a>.' : ''}</p>${anleitungLink('bedienung-abgleich')}${T.stand}${T.hub}${T.partner}${T.umfang}${T.ohnenetz}`;
   geraetNach(gd);
 }
+/** Abgleich App ↔ eigener Laptop per Bluetooth, ohne Server (21.12.2026). App = Android (Liste der Bluetooth-Geräte vorhanden), sonst Laptop. */
+function partnerHtml(gd) {
+  if (!gd?.gekoppelt || !gd.partner) return '';
+  const p = gd.partner, zl = p.zuletzt ? de(p.zuletzt) : 'noch keiner';
+  if (p.rolle === 'app' || btListe() && !(p.rolle === 'laptop' && p.verbunden)) {
+    const kopf = `<div id="pt-partner"><h3>Laptop per Bluetooth</h3><p class="mut">Gleicht diese App direkt mit deinem Laptop ab – auch ohne Server. Beide übernehmen die Änderungen des anderen; wer den Server erreicht, gibt sie weiter.</p>${anleitungLink('bedienung-laptop-app')}`;
+    if (p.verbunden) return `${kopf}<dl class="daten"><dt>Verbunden</dt><dd>Verbunden mit Laptop „${esc(p.name)}“</dd><dt>Letzter Abgleich mit dem Laptop</dt><dd>${zl}</dd>
+      <dt>Noch nicht beim Laptop</dt><dd>${p.offen} Änderung${p.offen === 1 ? '' : 'en'}</dd>${p.fehler ? `<dt>Hinweis</dt><dd class="fehler">${esc(p.fehler)}</dd>` : ''}</dl>
+      <p><button class="b" data-a="partnerJetzt">Jetzt abgleichen</button> <button class="b" data-a="partnerTrennen">Trennen</button></p></div>`;
+    return `${kopf}<p class="mut">Am Laptop unter Einstellungen › Abgleich „App verbinden …“ wählen; der Laptop muss in den Bluetooth-Einstellungen von Android gekoppelt sein.</p>
+      <label class="feld"><span>Laptop</span>${btAuswahl('pt-bt', p.bt?.adresse)}</label><label class="feld"><span>Code vom Laptop</span><input id="pt-code" autocomplete="off" autocapitalize="characters" maxlength="9" placeholder="8 Zeichen"></label>
+      <p><button class="b" data-a="partnerKoppeln">Verbinden</button></p></div>`;
+  }
+  const br = p.bruecke || {};
+  return `<div id="pt-partner"><h3>App per Bluetooth</h3><p class="mut">Deine Android-App gleicht per Bluetooth direkt mit diesem Laptop ab – auch ohne Server. Beide übernehmen die Änderungen des anderen.</p>${anleitungLink('bedienung-laptop-app')}
+    <dl class="daten"><dt>Bluetooth für die App</dt><dd><button class="b mini" data-a="partnerBt" aria-pressed="${p.bt_an ? 'true' : 'false'}">${p.bt_an ? 'ein' : 'aus'}</button>${p.bt_an && br.fehler ? ` <span class="fehler">${esc(br.fehler)}</span>` : ''}${!p.moeglich && !p.bt_an ? ' <span class="mut">(Bluetooth an diesem Laptop nicht verfügbar)</span>' : ''}</dd>
+    <dt>Verbunden</dt><dd>${p.verbunden ? `App „${esc(p.name)}“ · zuletzt ${zl}` : 'keine App verbunden'}</dd>${p.verbunden ? `<dt>Noch nicht bei der App</dt><dd>${p.offen} Änderung${p.offen === 1 ? '' : 'en'}</dd>` : ''}</dl>
+    <p><button class="b" data-a="partnerCode">${p.verbunden ? 'Andere App verbinden …' : 'App verbinden …'}</button>${p.verbunden ? ' <button class="b" data-a="partnerTrennen">Trennen</button>' : ''}</p></div>`;
+}
+const partnerPost = (a, daten = {}) => api('geraet/partner/' + a, { methode: 'POST', daten });
+A.partnerBt = async el => { try { const st = await partnerPost('bt', { an: el.getAttribute('aria-pressed') !== 'true' }); if (!st.ok) toast(st.text, 'fehler'); } catch (e) { toast(e.message, 'fehler'); } UI.neuZeichnen(); };
+A.partnerCode = async () => {
+  try {
+    const gd = await SP.geraetStatus();
+    if (!gd?.partner?.bt_an) { const st = await partnerPost('bt', { an: true }); if (!st.ok) toast(st.text, 'fehler'); }
+    const x = await partnerPost('code');
+    await dialog('App verbinden', `<p>In der App unter Einstellungen › Abgleich › „Laptop per Bluetooth“ diesen Laptop wählen und den Code eingeben:</p>
+      <p class="code-gross" id="pt-code-anzeige">${esc(x.code.slice(0, 4))} ${esc(x.code.slice(4))}</p><p class="mut">Gültig ${x.gueltig_min} Minuten, nur einmal. Eine bisher verbundene App wird dabei ersetzt.</p>`, { okText: 'Fertig', abbrechen: '' });
+  } catch (e) { toast(e.message, 'fehler'); }
+  UI.neuZeichnen();
+};
+A.partnerKoppeln = async () => {
+  const bt = btGewaehlt('pt-bt'), code = ($('#pt-code')?.value || '').replace(/[\s-]/g, '').toUpperCase();
+  if (!bt) return toast('Bitte den Laptop aus der Liste wählen.', 'fehler');
+  if (code.length !== 8) return toast('Bitte den 8-stelligen Code vom Laptop eingeben.', 'fehler');
+  try { const st = await partnerPost('koppeln', { bt, code }); toast(`Verbunden mit Laptop „${st.name}“.`); } catch (e) { toast(e.message, 'fehler'); }
+  UI.neuZeichnen();
+};
+A.partnerJetzt = async () => {
+  try { await SP.abgleich(); const st = await partnerPost('jetzt'); await SP.abgleich(); const f = st.partner?.fehler; toast(f || 'Mit dem Laptop abgeglichen.', f ? 'fehler' : undefined); }
+  catch (e) { toast(e.message, 'fehler'); }
+  UI.neuZeichnen();
+};
+A.partnerTrennen = async () => {
+  if (!await frage('Trennen', 'Die Verbindung zwischen App und Laptop aufheben? Noch nicht ausgetauschte Änderungen gehen später über den Server.', 'Trennen')) return;
+  try { await partnerPost('trennen'); toast('Getrennt.'); } catch (e) { toast(e.message, 'fehler'); }
+  UI.neuZeichnen();
+};
 /** Gleichzeitige Änderungen (Projektleiter, seit 1.5.4; bis 20.12.2026 unter „Synchronisierung“) */
 function konflikteAnsicht(c) {
   c.innerHTML = '<div id="ab-konflikte"><h2>Gleichzeitige Änderungen</h2><p class="mut">Lade …</p></div>';

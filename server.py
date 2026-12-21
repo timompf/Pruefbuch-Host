@@ -93,6 +93,7 @@ TYPEN_WEB = {".html": "text/html; charset=utf-8", ".js": "text/javascript; chars
 INLINE = {"pdf": "application/pdf", "jpg": "image/jpeg", "jpeg": "image/jpeg", "png": "image/png", "gif": "image/gif",
           "webp": "image/webp", "txt": "text/plain; charset=utf-8", "csv": "text/plain; charset=utf-8"}
 
+import partner as P       # noqa: E402  Abgleich App ↔ Laptop ohne Server (seit 21.12.2026)
 import kopplung as K      # noqa: E402  Kopplung von Geräten (Einmal-Code, Gerätebindung, Abgleich Gerät ↔ Server)
 import tresor as T        # noqa: E402  Verschlüsselung der Daten auf Geräten
 import btbruecke           # noqa: E402  Bluetooth-Brücke (Kennzeichnung der Anfragen über Bluetooth)
@@ -167,10 +168,11 @@ def db_start():
         os.makedirs(os.path.join(pfad(cfg["daten"]), u), exist_ok=True)
     d = db()
     if cfg.get("geraet"):
-        K.schema_geraet(d, SCHEMA + K.SCHEMA)
+        K.schema_geraet(d, SCHEMA + K.SCHEMA + P.SCHEMA)
     else:
         d.executescript(SCHEMA)
         d.executescript(K.SCHEMA)
+        d.executescript(P.SCHEMA)
     K.schema_nach(d)
     if not d.execute("SELECT v FROM meta WHERE k='seq'").fetchone():
         d.execute("INSERT INTO meta VALUES('seq','0')")
@@ -1516,6 +1518,7 @@ class Fehler(Exception):
 
 # ---------------------------------------------------------------- Sicherung und Aufräumen
 K.S, K.Fehler = sys.modules[__name__], Fehler
+P.S, P.Fehler = sys.modules[__name__], Fehler
 
 
 def sicherung_machen():
@@ -1835,8 +1838,10 @@ class Handler(BaseHTTPRequestHandler):
     def tun(self, m):
         u = urlparse(self.path)
         p, q = unquote(u.path), parse_qs(u.query)
-        self.bt = not cfg.get("geraet") and btbruecke.ueber_bluetooth(self.headers.get("X-SB-Weg"))      # Anfrage kam über die Bluetooth-Brücke
+        self.bt = btbruecke.ueber_bluetooth(self.headers.get("X-SB-Weg"))      # Anfrage kam über die Bluetooth-Brücke (Server bzw. Partner-Brücke am Laptop)
         try:
+            if cfg.get("geraet") and self.bt and not (p == "/api/status" or p.startswith("/api/partner/")):
+                raise Fehler(403, "Über Bluetooth nimmt dieses Gerät nur die verbundene App an.")     # Partnerabgleich (21.12.2026)
             if cfg.get("geraet") and (self.headers.get("Host") or "").split(":")[0] not in ("127.0.0.1", "localhost", "[::1]"):
                 raise Fehler(403, "Dieses Servicebuch ist nur auf dem Gerät selbst erreichbar.")      # schützt vor Aufrufen fremder Webseiten über einen Namen
             if cfg.get("lokal_token") and (p.startswith("/geraet/") or (p.startswith("/api/") and p != "/api/status")) \
@@ -1923,7 +1928,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.antwort(200, {"app": "BMA Servicebuch", "version": VERSION, "eingerichtet": n > 0, "kennung": meta("kennung"),
                                       "registrierung": not cfg.get("geraet") and bool(vorgaben_server(db()).get("registrierung")), "geraet": bool(cfg.get("geraet"))})
         ger = bool(cfg.get("geraet"))
-        if getattr(self, "bt", False):
+        if ger and a == "partner":
+            return P.api(self, m, teile[1:], q)          # App ↔ Laptop: nur über die Partner-Brücke, mit Partner-Kennwort
+        if getattr(self, "bt", False) and not ger:
             self.bt_grenzen(m, a, teile, q)
         if ger and (a in ("hub", "kopplung", "registrieren") or (a == "einrichten" and K.gekoppelt())):
             raise Fehler(409, "Das geht nur am Server, nicht auf einem gekoppelten Gerät.")
@@ -1996,7 +2003,7 @@ class Handler(BaseHTTPRequestHandler):
         if a == "dokument" and len(teile) > 1 and teile[1] == "pdf" and m == "POST":
             return self.dokument_pdf(q, ich)
         if a == "konflikte":
-            return self.konflikte(m, teile[1] if len(teile) > 1 else "", ich)
+            return self.konflikte(m, teile[1] if len(teile) > 1 else "", ich, q)
         if a == "sicherung":
             self.darf(ich, 3)
             if m == "POST":
@@ -2219,8 +2226,18 @@ class Handler(BaseHTTPRequestHandler):
             d.execute("BEGIN IMMEDIATE")
             try:
                 for a in loeschen_zuletzt(aend):
+                    # Partnerabgleich (21.12.2026): Kennungen der Einträge eines gekoppelten Geräts. Kam alles schon an (z. B. über den Partner, dessen
+                    # Quittung verloren ging), gilt die Änderung als erledigt – nichts doppelt
+                    uids = [u for u in (a.get("uids") or []) if isinstance(u, str) and len(u) <= 64][:500] if ich.get("hub") and isinstance(a, dict) and isinstance(a.get("uids"), list) else []
+                    if uids and len(uids) == d.execute("SELECT COUNT(*) FROM hub_uid WHERE uid IN (%s)" % ",".join("?" * len(uids)), uids).fetchone()[0]:
+                        r0 = d.execute("SELECT id,v,d,weg FROM daten WHERE id=?", (a.get("id"),)).fetchone()
+                        if r0:
+                            erg.append({"id": r0["id"], "v": r0["v"], "d": json.loads(r0["d"]), "weg": bool(r0["weg"]), "konflikt": []})
+                        continue
                     try:
-                        erg.append(zusammenfuehren(d, ich["name"], a, ich, geraet))
+                        erg.append(zusammenfuehren(d, ich["name"], {k: v for k, v in a.items() if k != "uids"} if isinstance(a, dict) else a, ich, geraet))
+                        for u in uids:
+                            d.execute("INSERT OR IGNORE INTO hub_uid(uid,zeit) VALUES(?,?)", (u, time.time()))
                     except Fehler as e:
                         fehler.append({"id": a.get("id") if isinstance(a, dict) else None, "code": e.code, "fehler": e.text})
                         # Revision und Abgleich: Hat ein Gerät an einem Protokoll weitergearbeitet, das am Server inzwischen abgeschlossen ist
@@ -2232,21 +2249,39 @@ class Handler(BaseHTTPRequestHandler):
                         if protokoll_konflikt or vom_hub or e.extra.get("ablegen"):
                             von = ich["name"] if not vom_hub else ("%s · %s (nicht übernommen: %s)" % (ich["name"], ich.get("hub_name") or "Gerät", e.text))[:300]
                             konflikt_ablegen(d, a, e, von, ohne_datensatz=vom_hub)
+                if ich.get("hub"):
+                    d.execute("DELETE FROM hub_uid WHERE zeit<?", (time.time() - 60 * 86400,))      # Kennungen 60 Tage merken
                 d.execute("COMMIT")
             except Exception:
                 d.execute("ROLLBACK")
                 raise
         return self.antwort(200, {"ergebnisse": erg, "fehler": fehler})
 
-    def konflikte(self, m, kid, ich):
+    def konflikte(self, m, kid, ich, q=None):
         d = db()
         if m == "GET":
-            self.darf(ich, 2)
-            rows = d.execute("SELECT * FROM konflikte WHERE erledigt=0 ORDER BY id DESC LIMIT 200").fetchall()
+            # marken=1 (21.12.2026): Marke „⚠“ an Feldern – ab Techniker, nur Konflikte sichtbarer Datensätze und nur, was die Marke braucht.
+            # Die Liste unter Einstellungen und das Erledigen bleiben ab Projektleiter.
+            marken = ((q or {}).get("marken") or [""])[0] == "1"
+            self.darf(ich, 1 if marken else 2)
+            rows = d.execute("SELECT * FROM konflikte WHERE erledigt=0 ORDER BY id DESC LIMIT %d" % (1000 if marken else 200)).fetchall()
             V = sicht(d, ich)
-            if V is not None:   # eingeschränkte Projektleiter sehen nur Konflikte ihrer Anlagen
-                anl = {r["id"]: (r["id"] if r["art"] == "anlage" else r["anlage"]) for r in d.execute("SELECT id,art,anlage FROM daten WHERE id IN (%s)" % ",".join("?" * len(rows)), [r["datensatz"] for r in rows])} if rows else {}
-                rows = [r for r in rows if anl.get(r["datensatz"]) in V]
+            if V is not None:   # eingeschränkte Konten sehen nur Konflikte ihrer Anlagen (Kunden und Objekte nach sicht_filter)
+                info = {r["id"]: r for r in d.execute("SELECT id,art,anlage FROM daten WHERE id IN (%s)" % ",".join("?" * len(rows)), [r["datensatz"] for r in rows])} if rows else {}
+                ob, ku = sicht_filter(d, V, ich) if any(r["art"] in ("kunde", "objekt") for r in info.values()) else (set(), set())
+
+                def sichtbar(ds):
+                    r = info.get(ds)
+                    if not r:
+                        return False
+                    if r["art"] == "kunde":
+                        return ds in ku
+                    if r["art"] == "objekt":
+                        return ds in ob
+                    return (ds if r["art"] == "anlage" else r["anlage"]) in V
+                rows = [r for r in rows if sichtbar(r["datensatz"])]
+            if marken:
+                return self.antwort(200, {"liste": [{k: r[k] for k in ("id", "datensatz", "art", "feld", "verworfen", "behalten", "von", "zeit")} for r in rows]})
             # weg: der Datensatz ist am Server gelöscht – die Oberfläche bietet dann „Eintrag wiederherstellen“ statt „Verworfenen übernehmen“ (P1.2)
             weg = {r["id"] for r in d.execute("SELECT id FROM daten WHERE weg=1 AND id IN (%s)" % ",".join("?" * len(rows)), [r["datensatz"] for r in rows])} if rows else set()
             return self.antwort(200, {"liste": [dict(r, weg=r["datensatz"] in weg) for r in rows]})
@@ -2913,6 +2948,12 @@ def geraet_start(daten, web, port, app=False, takt=10):
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     threading.Thread(target=hintergrund, daemon=True).start()
     threading.Thread(target=K.schleife, daemon=True).start()
+    try:
+        ok_p, txt_p = P.bruecke_starten()     # Laptop: Bluetooth für die App (Partnerabgleich), wenn eingeschaltet
+        if ok_p:
+            log.info("Partner-Brücke: %s", txt_p)
+    except Exception:
+        log.exception("Partner-Brücke nicht gestartet")
     log.info("Start %s als Gerät auf Port %s", VERSION, cfg["port"])
     return srv, cfg["port"]
 
