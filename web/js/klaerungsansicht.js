@@ -10,7 +10,7 @@ const Z = { suche: '', art: '', grund: '', status: 'offen', fall: {}, dok: {}, m
 /** Speicher für anwenden() über speicher.js (wie beim Import): Rücksetzen mit Schnappschuss, neue Datensätze spurlos verwerfen */
 const SPEICHER = { hol, speichere, alle: art => liste(art), schnappschuss, zuruecksetzen, entferne: verwerfeNeu };
 const ctx = (extra = {}) => ({ hol, alle: art => liste(art), uid: art => uid(art[0]), von: S.benutzer?.name || '', datum: heute(), zeit: jetztIso(),   // Ortszeit für den Verlauf
-  db: { benutzer: F.technikerListe(), vertraege: F.listen().vertrag, hersteller: F.herstellerListe(), typen: F.KAT.typen, vorlagen: hol('importvorlagen') || {} }, darfTypen: F.darf(3), eigenerTyp: F.eigenerTyp, ...extra });
+  db: { benutzer: F.technikerListe(), vertraege: F.listen().vertrag, hersteller: F.herstellerListe(), typen: F.KAT.typen, vorlagen: hol('importvorlagen') || {} }, darfTypen: F.darfVerw('kataloge'), eigenerTyp: F.eigenerTyp, ...extra });
 export const offeneKlaerungen = () => liste('klaerung', k => k.status !== 'erledigt').length;
 const zustand = fid => (Z.fall[fid] = Z.fall[fid] || { wahl: {}, links: '', richtung: 'links' });
 const typName = k => F.KAT?.typen?.[k]?.name || k || '';

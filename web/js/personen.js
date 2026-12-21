@@ -3,7 +3,7 @@
 // fasst Schreibweisen zusammen: Name + aliase. Der Vergleich läuft über `schluessel`, damit „MÜLLER HANS“ und „Hans Müller“ gleich gelten.
 
 /** Felder mit Technikernamen je Datenart; `[]` = Array von Namen. */
-export const FELDER = { anlage: ['techniker'], termin: ['techniker'], auftrag: ['techniker'], pruefung: ['techniker[]'], buchung: ['techniker'], einsatz: ['techniker'] };
+export const FELDER = { anlage: ['techniker'], termin: ['techniker'], auftrag: ['techniker', 'projektleiter'], pruefung: ['techniker[]'], buchung: ['techniker'], einsatz: ['techniker'] };
 const ARTEN = Object.keys(FELDER);
 
 /** Vergleichsschlüssel: klein, Umlaute vereinheitlicht (ä→ae, ß→ss), Wörter sortiert, Leerzeichen gekürzt. */
