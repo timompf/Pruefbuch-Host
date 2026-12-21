@@ -5,6 +5,10 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Kein „pausiert“ mehr bei abgeschlossenen Aufträgen (21.12.2026)
+- Wurde ein Auftrag abgeschlossen, während eine seiner Phasen (z. B. ein **Meldertausch**, eine Wartung oder ein Einsatz) noch nicht für sich abgeschlossen war, stand diese Phase weiter auf **„pausiert“** bzw. „läuft“ – in der Leiste des Auftrags und unter „Mein Bereich › Meine Vorgänge“. Jetzt gilt: Im abgeschlossenen (oder archivierten) Auftrag läuft und pausiert kein Schritt mehr; begonnene Schritte zeigen „abgeschlossen“, nie begonnene bleiben „geplant“, und seine Phasen stehen nicht mehr unter „Meine Vorgänge“. Das gilt auch für bereits abgeschlossene Aufträge (`web/js/kette.js`, `web/js/meinliste.js`).
+- Abschließen, Abbrechen und Archivieren beenden die Zeit vor Ort, ohne den Vorgang als „pausiert“ zu markieren; „Auftrag abschließen“ und der Abschluss des letzten Vorgangs eines internen Auftrags setzen „pausiert“ zurück. Am abgeschlossenen Auftrag gibt es kein „▶ Starten/Fortsetzen“ mehr (`web/js/vorort.js` `beenden`, `web/js/vorortui.js`, `web/js/abschlussauftrag.js`).
+
 ## Version 1.21.0 – Hilfe, Rollenrechte, Checkliste Aufschaltung, Einstellungen zusammengelegt (21.12.2026)
 
 ### Link „Hilfe“ (20.12.2026)

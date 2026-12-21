@@ -32,6 +32,7 @@ const laeuft = r => V.laeuftFuer(r, techniker(), heute(), gleich);
 export function voKnopf(quelle, id) {
   const z = ziel(quelle, id), r = z && hol(z.id);
   if (!F.darf(1)) return '';
+  if (r && z.art === 'auftrag' && F.auftragFertig(r)) return '';      // abgeschlossener Auftrag: nichts mehr zu starten oder zu pausieren (Fehler 21.12.2026)
   if (!r) return auftragFehlt(quelle, id) ? `<button class="b primaer" data-a="voWeiter" data-q="${esc(quelle)}" data-id="${esc(id)}" title="${FEHLT}">▶ Starten</button>` : '';
   const d = `data-q="${esc(quelle)}" data-id="${esc(id)}"`;
   if (laeuft(r)) return `<button class="b" data-a="voPause" ${d} title="Vor-Ort-Zeit für heute beenden">⏸ Pausieren</button>`;
@@ -56,8 +57,8 @@ export function startenBeimAnlegen(quelle, id, datum) { if (id && datum === heut
  *  von heute schließen (wie Pausieren, ohne Stundendialog). Ist das Ziel ein Auftrag, bleibt sein Eintrag beim Ende einer Phase offen. */
 export function vorgangBeenden(quelle, id) {
   const z = ziel(quelle, id); if (!z || z.art !== quelle || z.id !== id) return;
-  const r = hol(id); if (!r || !laeuft(r)) return;
-  speichere(quelle, id, V.pausieren(r, { jetzt: jetzt(), techniker: techniker() }, gleich));
+  const r = hol(id); if (!r || (!laeuft(r) && r.pausiert !== true)) return;
+  speichere(quelle, id, V.beenden(r, { jetzt: jetzt(), techniker: techniker() }, gleich));      // beendet ist nicht „pausiert“ (Fehler 21.12.2026)
 }
 /** Abschluss einer eigenständigen Prüfung: auch offene Einträge anderer Techniker schließen (mit der Abschlusszeit).
  *  Gehört die Prüfung zu einem Auftrag, bleiben die Einträge des Auftrags offen (andere Phasen laufen weiter). */
@@ -76,7 +77,7 @@ export function internerAuftragFertig(id) {
   const offen = [...liste('einsatz'), ...liste('pruefung')].filter(x => x.auftrag === au.id && x.id !== id && !BEENDET.includes(x.status));
   if (offen.length) return false;
   const st = F.listen().auftragstatus.at(-1);
-  speichere('auftrag', au.id, { ...V.offeneSchliessen(au, jetzt().slice(11, 16)), status: st, verlauf: [...(au.verlauf || []), { stand: st, zeit: jetztIso(), von: S.benutzer?.name || '' }] });
+  speichere('auftrag', au.id, { ...V.offeneSchliessen(au, jetzt().slice(11, 16)), pausiert: false, status: st, verlauf: [...(au.verlauf || []), { stand: st, zeit: jetztIso(), von: S.benutzer?.name || '' }] });
   return true;
 }
 /** Pausieren: schließt den offenen Eintrag des eigenen Technikers von heute. Am Auftrag: fehlen für heute Stunden, fragt ein Dialog. */
