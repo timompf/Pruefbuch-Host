@@ -33,6 +33,11 @@ t(gleich(E.pruefumfang(w1), ['1/2', '1/4']), 'pruefumfang', E.pruefumfang(w1));
 const w2 = E.markiereGetauscht(w1, ['1/2'], '2026-12-08 10:00:00');
 t(w2.gruppen['1'].melder['2'].status === 'getauscht' && w2.gruppen['1'].melder['2'].tauschTs === '2026-12-08 10:00:00', 'markiereGetauscht');
 t(gleich(E.holeInUmbau(w0, ['9/9']), w0), 'unbekannter Melder ignoriert');
+// „alle“ je Gruppe beim Meldertausch (20.12.2026): ganze Gruppe getauscht?
+t(E.gruppeGetauscht(w0, 1) === false && E.gruppeGetauscht(w0, 9) === false, 'gruppeGetauscht: Bestand / unbekannte Gruppe → nein');
+{ const g = E.markiereGetauscht(r1.entwurf, ['1/1', '1/2', '1/3', '1/4'], '2026-12-20 10:00:00');
+  t(g.gruppen['1'].melder['4'].status === 'neu' && E.gruppeGetauscht(g, 1) === true, 'gruppeGetauscht: alle Bestandsmelder getauscht (neue zählen nicht)');
+  t(E.gruppeGetauscht(E.zurueckInBestand(g, ['1/2']), 1) === false, 'gruppeGetauscht: einer zurück → nein'); }
 // Feld je Gruppe
 const f = E.gruppenFeld(w2, 1);
 t(gleich(Object.keys(f), ['eg_1']) && f.eg_1.melder['4'].status === 'neu', 'gruppenFeld');
