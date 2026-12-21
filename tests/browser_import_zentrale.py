@@ -35,7 +35,7 @@ try:
         zentralen = [g for g in Z if g.get("unterart") != "Baugruppe" and not g.get("bestandteil")]; bg = [g for g in Z if g.get("unterart") == "Baugruppe"]
         L.pruefe(len(zentralen) == 2 and len(bg) == 7, "Entwurf: 2 Zentralen und 7 Baugruppen", [(g.get("bez"), g.get("znr"), g.get("typ")) for g in Z])
         L.pruefe([g.get("znr") for g in zentralen if g.get("haupt")] == ["2"], "gewählte Hauptzentrale 2 gesetzt", [(g.get("znr"), g.get("haupt")) for g in zentralen])
-        L.pruefe(all(g.get("typ") == "B9-X2-2" for g in zentralen), "Zentralentyp aus der Hauptrechner-Baugruppe (B9 → Integral EvoxX C)", [g.get("typ") for g in zentralen])
+        L.pruefe(all(g.get("typ") == "Integral EvoxX CX" for g in zentralen), "Zentralentyp aus der Hauptrechner-Baugruppe (B9 → Integral EvoxX CX)", [g.get("typ") for g in zentralen])
         psu = [g for g in bg if g.get("typ") == "B9-PSU" and g.get("znr") == "1"]
         L.pruefe(psu and psu[0].get("sn") == "1000000012" and psu[0].get("steckplatz") == "10" and psu[0].get("prod") == "2026-05-21", "Baugruppe mit SN, Steckplatz, Produktionsdatum", psu)
         pg.wait_for_timeout(300); box1 = rel(pg.locator('#iz-zentrale .iz-fuss'))
@@ -64,7 +64,7 @@ try:
         pg.click('#iz-zentrale [data-a="izUebernehmen"]'); warte(pg, "document.querySelector('#iz-zentrale .iz-fuss button')?.disabled")
         a2 = hol(pg, "a3"); GL = a2.get("geraeteliste", [])
         L.pruefe(len([g for g in GL if g.get("kat") == "zentrale"]) == 9 and [g.get("znr") for g in GL if g.get("haupt")] == ["1"], "Anlage: 9 Einträge direkt, Hauptzentrale 1", [(g.get("bez"), g.get("haupt")) for g in GL])
-        L.pruefe(a2.get("modell") == "B9-X2-2" and any(k.startswith("imp_") for k in a2), "Anlage: Modell aus der Hauptzentrale, Verlaufseintrag", (a2.get("modell"), [k for k in a2 if k.startswith("imp_")]))
+        L.pruefe(a2.get("modell") == "Integral EvoxX CX" and any(k.startswith("imp_") for k in a2), "Anlage: Modell aus der Hauptzentrale, Verlaufseintrag", (a2.get("modell"), [k for k in a2 if k.startswith("imp_")]))
         pg.goto(U.host + "/#/anlage/a2/technik/import"); pg.wait_for_selector("#iz-leer")
         pg.set_input_files("#iz-datei", os.path.join(BSP, "erweiterung_hekatron.csv")); pg.wait_for_selector("#iz-gross")
         L.pruefe(pg.locator('#iz-melder [data-a="izAenderung"]').count() == 1 and pg.locator('#iz-melder [data-a="izMelder"]').count() == 0, "neuer Melder an der Anlage → „Anlagenänderung starten“")

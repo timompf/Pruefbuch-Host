@@ -19,7 +19,7 @@ try:
         b, pg = browser(U, p)
         pg.goto(U.host + "/#/auftrag/au2/phase-eu2/checkliste"); pg.wait_for_selector("#ph-checkliste #ck-tab")
         L.pruefe(pg.input_value("#ck-tab") == "region-hannover" and "aus der Postleitzahl" in pg.inner_text("#ck-tabquelle"), "Vorschlag aus der PLZ 30974: Region Hannover", pg.input_value("#ck-tab"))
-        L.pruefe(ID(pg, '[data-punkt="t_rh_15"] input:checked') and "TAB Region Hannover" in pg.inner_text('[data-punkt="t_rh_15"]'), "TAB-Punkt der Region angehakt, mit Profilname")
+        L.pruefe(ID(pg, '[data-punkt="u_fw_fsd"] input:checked') and "TAB Region Hannover" in pg.inner_text('[data-punkt="u_fw_fsd"]') and "Schließung der Gemeinde" in pg.inner_text('[data-punkt="u_fw_fsd"]'), "TAB-Punkt der Region im allgemeinen Punkt zusammengeführt, angehakt, mit Profilname")
         L.pruefe(pg.locator('[data-punkt="u_fw_laufkarten"]').inner_text().find("Gestaltungsrichtlinie der Region") >= 0, "allgemeiner Punkt an die TAB angepasst")
         # Haken setzen, dann wechseln: Rückfrage
         pg.click('[data-punkt="u_aufbau_plaene"] input'); warte(pg, "true"); pg.wait_for_timeout(300)
@@ -27,7 +27,7 @@ try:
         L.pruefe("bearbeitet" in pg.inner_text("dialog[open]"), "Rückfrage vor dem Wechsel"); ok(pg)
         warte(pg, "document.querySelector('#ck-tab')?.value === 'peine'")
         L.pruefe(hol(pg, "eu2").get("tab") == "peine" and "nur für diesen Vorgang" in pg.inner_text("#ck-tabquelle"), "TAB am Vorgang gespeichert")
-        L.pruefe(pg.locator('[data-punkt="t_rh_15"]').count() == 0 and ID(pg, '[data-punkt="t_pe_18"]') and "örtlichen Feuerwehr" in pg.inner_text('[data-punkt="t_pe_18"]'), "Punkte der Region weg, Peine-Punkt da")
+        L.pruefe("Gemeinde" not in pg.inner_text('[data-punkt="u_fw_fsd"]') and ID(pg, '[data-punkt="t_pe_17"]') and "Kompensationsmaßnahmen" in pg.inner_text('[data-punkt="t_pe_17"]'), "Punkte der Region weg, Peine-Punkt da")
         L.pruefe(ID(pg, '[data-punkt="u_aufbau_plaene"] input:checked'), "Grundpunkt behält seinen Haken")
         # Standard für das Objekt
         pg.click('[data-a="ckTabObjekt"]'); warte(pg, "document.querySelector('#ck-tabquelle')?.textContent.includes('aus dem Objekt')")
@@ -53,10 +53,10 @@ try:
         L.pruefe(all(x not in menue for x in ("Unterlagen vor Beginn", "Aufschaltung an die Feuerwehr", "Übergabe und Abnahme", "Sonstiges / Dokumentation")) and "Zentrale" in menue, "Prüfpunkte ohne die vier organisatorischen Abschnitte", menue)
         pg.goto(U.host + "/#/auftrag/au2/phase-%s/checkliste" % pid); pg.wait_for_selector("#ph-checkliste #ck-voraus")
         leg = pg.locator("#ph-checkliste legend").all_inner_texts()
-        L.pruefe(leg == ["Voraussetzungen aus anderen Vorgängen", "Unterlagen vor Beginn", "Abnahme", "Aufschaltung", "Dokumentation an der Anlage", "Feuerwehrperipherie"], "IBN-Checkliste: Gruppen", leg)
+        L.pruefe(leg == ["Voraussetzungen aus anderen Vorgängen", "Vorbereitung: Anmeldung und Verträge", "Vorbereitung: Abstimmung mit der Feuerwehr", "Vorbereitung: Anlage betriebsbereit", "Vorbereitung: Feuerwehrperipherie", "Vorbereitung: Dokumentation an der Anlage", "Vorbereitung: Nachweise zur Abnahme", "Am Termin: Abnahme und Aufschaltung"], "IBN-Checkliste: Gruppen", leg)
         L.pruefe("abgeschlossen" in pg.inner_text("#ck-voraus"), "Voraussetzung: Unterweisung abgeschlossen")
         # Teil F (19.12.2026, gewollte Änderung): in der Checkliste „Abnahme & Aufschaltung“ ist nichts vorbelegt – auch der TAB-Punkt beginnt offen
-        L.pruefe(ID(pg, '[data-punkt="w6"] input.ck-wert') and ID(pg, '[data-punkt="t_rh_01"] input') and not ID(pg, '[data-punkt="t_rh_01"] input:checked'), "Eingabefeld für ÜE-Nr.; TAB-Punkt der Region vorhanden, aber nicht vorbelegt")
+        L.pruefe(ID(pg, '[data-punkt="w6"] input.ck-wert') and ID(pg, '[data-punkt="ab_ue_vertrag"] input') and not ID(pg, '[data-punkt="ab_ue_vertrag"] input:checked') and "Teilnehmeranschlussvertrag" in pg.inner_text('[data-punkt="ab_ue_vertrag"]') and pg.locator('[data-punkt="t_rh_01"]').count() == 0, "Eingabefeld für ÜE-Nr.; TAB-Punkt der Region im allgemeinen Punkt, nicht vorbelegt")
         pg.fill('[data-punkt="w6"] input.ck-wert', "HM 4711"); pg.locator('[data-punkt="w6"] input.ck-wert').blur(); warte(pg, "true"); pg.wait_for_timeout(400)
         L.pruefe(hol(pg, pid).get("ck_w6", {}).get("wert") == "HM 4711", "Eingabewert gespeichert", hol(pg, pid).get("ck_w6"))
         # Wert ohne Haken (Review Important 5): ohne TAB ist w5 (P-TAB) nicht vorangekreuzt; ein Eintrag hakt an
@@ -82,11 +82,11 @@ try:
         # Einstellungen: IBN-Liste und eigene Zuordnung der Orte
         speichere(pg, "objekt", "o2", {"tab": None})
         pg.goto(U.host + "/#/einstellungen/checklisten"); pg.wait_for_selector("#ck-text")
-        pg.select_option("#ck-liste", "ibn"); warte(pg, "document.querySelector('#ck-text')?.value.includes('# Aufschaltung')")
-        L.pruefe("# Unterlagen vor Beginn" in pg.input_value("#ck-text"), "Einstellungen: Liste Abnahme & Aufschaltung als Text")
+        pg.select_option("#ck-liste", "ibn"); warte(pg, "document.querySelector('#ck-text')?.value.includes('# Am Termin')")
+        L.pruefe("# Vorbereitung: Anmeldung und Verträge" in pg.input_value("#ck-text"), "Einstellungen: Liste Abnahme & Aufschaltung als Text")
         pg.fill("#ck-text", "# Eigene Gruppe\nP: Eigener IBN-Punkt"); pg.click('[data-a="ckSpeichern"]'); warte(pg, "true"); pg.wait_for_timeout(300)
         g = pg.evaluate("async id => { const f = await import('./js/fach.js'), s = await import('./js/speicher.js'); return f.ckVon(s.hol(id)).vorgabe.map(x => x.gruppe); }", pid)
-        L.pruefe(g[0] == "Eigene Gruppe" and "Aufschaltung" in g, "eigene IBN-Liste wirkt, TAB-Punkte kommen dazu", g)
+        L.pruefe(g[0] == "Eigene Gruppe" and "Vorbereitung: Anmeldung und Verträge" in g, "eigene IBN-Liste wirkt, TAB-Punkte kommen dazu", g)
         L.pruefe(ID(pg, "#tab-zuordnung") and "Wennigsen" in pg.locator("#tab-zuordnung details").text_content(), "Karte TAB-Zuordnung mit mitgelieferter Liste")
         pg.fill("#tz-ort", "Wennigsen"); pg.select_option("#tz-tab", "peine"); pg.click('[data-a="tzNeu"]'); warte(pg, "document.querySelector('[data-tz]')")
         tz = hol(pg, "tabzuordnung") or {}

@@ -1,13 +1,13 @@
-"""Browsertest Design „Service Assistant“ (Entwurf docs/superpowers/specs/2026-12-18-design-service-assistant-design.md):
+"""Browsertest Design „Papier“ (Entwurf vom 18.12.2026, im Git-Verlauf):
 Einstellungen › Darstellung bietet das Design an; es setzt Papierfarben, dunkle Hauptknöpfe, eckige Formen ohne Schatten und die rote Linie
 unter der Kopfzeile – hell und dunkel. Zustandsfarben bleiben, eine ausdrücklich gewählte Form hat Vorrang, die anderen Designs ändern sich nicht.
-Aufruf: python3 tests/browser_design_assistant.py   (Server im Temp-Ordner über tests/ibn_helfer.py)"""
+Aufruf: python3 tests/browser_design_papier.py   (Server im Temp-Ordner über tests/ibn_helfer.py)"""
 import sys, os, re
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ibn_helfer import Lauf, aufbauen, browser, sync_playwright
 from layout_pruefer import messen, befunde
 
-L = Lauf("Design Service Assistant")
+L = Lauf("Design Papier")
 U = aufbauen()
 
 
@@ -74,12 +74,12 @@ try:
         # --- Auswahl
         pg.goto(U.host + "/#/einstellungen/darstellung"); pg.wait_for_selector('select[data-c="gtDesign"][data-k="farbe"]')
         texte = pg.eval_on_selector('select[data-c="gtDesign"][data-k="farbe"]', "e => [...e.options].map(o => o.value + '=' + o.textContent)")
-        L.pruefe("assistant=Service Assistant" in texte, "Auswahl „Design“ bietet „Service Assistant“ an", texte)
+        L.pruefe("papier=Papier (eckig)" in texte, "Auswahl „Design“ bietet „Papier (eckig)“ an", texte)
         L.pruefe(texte[0].startswith("=Standard"), "Standard bleibt der erste Eintrag (Mattrot)", texte[0])
-        L.pruefe(wahl(pg, "farbe", "assistant"), "„Service Assistant“ lässt sich wählen")
-        L.pruefe(pg.evaluate("document.documentElement.dataset.farbe") == "assistant", "Design ist am Dokument gesetzt (data-farbe=assistant)", pg.evaluate("document.documentElement.dataset.farbe"))
+        L.pruefe(wahl(pg, "farbe", "papier"), "„Papier“ lässt sich wählen")
+        L.pruefe(pg.evaluate("document.documentElement.dataset.farbe") == "papier", "Design ist am Dokument gesetzt (data-farbe=papier)", pg.evaluate("document.documentElement.dataset.farbe"))
         pg.reload(); pg.wait_for_selector("#haupt")
-        L.pruefe(pg.evaluate("document.documentElement.dataset.farbe") == "assistant", "Design bleibt nach dem Neuladen (dieses Gerät)")
+        L.pruefe(pg.evaluate("document.documentElement.dataset.farbe") == "papier", "Design bleibt nach dem Neuladen (dieses Gerät)")
 
         # --- hell: Papierfarben, dunkler Hauptknopf, eckig, kein Schatten, rote Linie
         pg.emulate_media(color_scheme="light")

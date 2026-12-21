@@ -1,4 +1,4 @@
-// BMA Servicebuch – Einsätze (aus dem Service Assistant): Instandsetzung, Störungseinsatz, Errichtung mit Montageplanung, Abnahme,
+// BMA Servicebuch – Einsätze: Instandsetzung, Störungseinsatz, Errichtung mit Montageplanung, Abnahme,
 // Übergabe an den Betreiber, Unterweisung – mit Unterschriften und unveränderlichem Protokoll nach dem Abschluss (Änderung nur als Revision).
 // Jeder Einsatz hängt an einem Auftrag; ohne Auftrag entsteht ein interner Auftrag (IA + Jahr + Kalenderwoche + laufende Nummer).
 // Folgeschritte (Unterweisung, Abnahme, Übergabe) werden im selben Auftrag angelegt, nicht als neuer Auftrag.

@@ -599,7 +599,12 @@ try:
             L.pruefe(all(sichtbar(pg, "dialog[open] #f-" + f) for f in ZF), "Kategorie Zentrale: Zentrale-Nr., Steckplatz, Art.-Nr., SN, Produktionsdatum, SW, Hauptzentrale")
             ua = [o[1] for o in optionen(pg, "dialog[open] #f-unterart") if o[1] and pg.evaluate("v => !document.querySelector(`dialog[open] #f-unterart option[value='${v}']`).hidden", o[1])]
             L.pruefe(sorted(ua) == ["Baugruppe", "Zentrale"], "Unterarten der Zentrale: Zentrale, Baugruppe", ua)
+            pg.select_option("dialog[open] #f-unterart", "Zentrale"); pg.select_option("dialog[open] #f-hersteller", "Hekatron")
+            zt = sorted(x[1] for x in optionen(pg, "dialog[open] #f-typ") if x[1] and not x[1].startswith("\u0001"))
+            L.pruefe(zt == ["Integral BX", "Integral CX", "Integral EvoxX BX", "Integral EvoxX CX", "Integral EvoxX MX", "Integral MX"], "Hekatron-Zentralen: Integral MX/CX/BX und EvoxX MX/CX/BX", zt)
             pg.select_option("dialog[open] #f-unterart", "Baugruppe")
+            zb = [x[1] for x in optionen(pg, "dialog[open] #f-typ") if x[1] and not x[1].startswith("\u0001")]
+            L.pruefe("B9-X2-2" in zb and "B9-PSU" in zb and "Integral EvoxX CX" not in zb, "Hekatron-Baugruppen: Teilzentralen und Karten, keine Zentralen", zb[:8])
             L.pruefe(not sichtbar(pg, "dialog[open] #f-haupt") and sichtbar(pg, "dialog[open] #f-steckplatz"), "Baugruppe: ohne Häkchen „Hauptzentrale“")
             pg.select_option("dialog[open] #f-kat", "fwp")
             L.pruefe(not any(sichtbar(pg, "dialog[open] #f-" + f) for f in ZF), "zurück zu Feuerwehrperipherie: Zusatzfelder verschwinden")

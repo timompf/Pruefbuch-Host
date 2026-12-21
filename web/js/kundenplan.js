@@ -1,5 +1,5 @@
 // BMA Servicebuch – Kundenliste (Wartungsplan) einlesen: reine Planungslogik ohne Oberfläche (auch in Node testbar).
-// Grundlage: Kundenimport des Service Assistant (v63–v73) und „Kundenübersicht abgleichen“ des BMA Prüfbuchs (Servex-Kundenliste):
+// Grundlage: Kundenimport und „Kundenübersicht abgleichen“ (Servex-Kundenliste):
 //   Wt-Intervall in Monaten, Zeiten in Minuten (wählbar), Techniker als „NACHNAME VORNAME“, zweite Spalte „Typ“ = Typ der Zentrale,
 //   mehrere Anlagentypen in einer Zelle, ähnliche Schreibweisen, gleiche Kunden-Nr. bei verschiedenen Namen, Abgleich mit dem Bestand.
 // Seit 1.6.0: Kundenerkennung nach Tabelle 4.3 der Spec (abgleich.js) mit Klärungsfällen; vorhandene Anschriften werden nie geändert.
@@ -51,7 +51,7 @@ export const NAMEN = { kz: 'Kunde (Kürzel)', name: 'KdName', ortplz: 'Ort/PLZ',
   anr: 'Anlagennummer', her: 'Fabrikat', typ: 'Typ (der Zentrale)', ap: 'Ansprechpartner', aptel: 'Telefon', apmail: 'E-Mail' };
 export const FELDER_EDIT = ['name', 'kz', 'nr', 'str', 'ortplz', 'bez', 'aart', 'sstr', 'sort', 'anr', 'her', 'typ', 'tech', 'wtyp', 'wint', 'wpj', 'fz', 'wzj', 'wz'];
 const RECHTSFORM = new Set(['gmbh', 'mbh', 'ag', 'kg', 'ohg', 'ug', 'co', 'eg', 'ev', 'gbr', 'se', 'inc', 'ltd', 'haftungsbeschraenkt', 'und', 'u', 'e', 'v', 'kgaa', 'cokg']);
-export const SOLL_AUS = { 1: [false, false, false, true], 2: [false, true, false, true], 3: [true, true, true, false], 4: [true, true, true, true] };   // wie im BMA Prüfbuch
+export const SOLL_AUS = { 1: [false, false, false, true], 2: [false, true, false, true], 3: [true, true, true, false], 4: [true, true, true, true] };
 /** Spec 4.6: gekündigt = „Kein Wartungsvertrag“; „mit Vertrag“ = nicht „Kein Wartungsvertrag“ und nicht ehemalig, leer zählt mit (vertrag.js, wie F.mitVertrag) */
 export { OHNE_VERTRAG };
 const NR_OK = /^[\w\-./ ]{1,20}$/u;   // plausible Kunden-Nr.: Buchstaben, Ziffern, - . /, höchstens 20 Zeichen
@@ -1052,7 +1052,7 @@ export function kundenPlanen(rows, opt = {}, db = {}) {
     optionen: { einheit, techniker: opt.techniker || 'auto', technikerWahl: { ...(opt.technikerWahl || {}) }, unbekannteTypen: opt.unbekannteTypen || 'eigen', vollstaendig: !!opt.vollstaendig } };
 }
 
-/** Kundenliste im Format der Servex-Kundenliste (wie die Ausgabe des BMA Prüfbuchs): eine Zeile je Anlage */
+/** Kundenliste im Format der Servex-Kundenliste : eine Zeile je Anlage */
 export const LISTE_KOPF = ['Kunde', 'KdName', 'Ort/PlZ', 'Straße', 'Kunden-Nr.', 'Zone', 'Wt-Intervall', 'Typ', 'AdName', 'Standort-Str.', 'Standort-Ort', 'Techniker', 'Vertrag', 'Zeit pro Jahr', 'Zeit pro Wartung', 'Anlagennummer', 'Fabrikat', 'Typ'];
 /** Wt-Intervall in Monaten: das beim Import gemerkte, solange es zu den Wartungsquartalen passt (sonst aus den Quartalen) */
 export function intervallVon(a) {

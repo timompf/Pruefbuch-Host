@@ -1,7 +1,7 @@
-// BMA Servicebuch – QR-Anlagenkennung (aus dem Service Assistant v84): zufällige Kennung ohne Kundendaten, Anlagenschild als SVG zum Drucken/Gravieren,
+// BMA Servicebuch – QR-Anlagenkennung: zufällige Kennung ohne Kundendaten, Anlagenschild als SVG zum Drucken/Gravieren,
 // Scan mit der Kamera des Geräts (der Code enthält nur die Kennung, keinen Link; Scan im Programm live über das Lesemodul in scan.js, sonst Eingabe der Kennung).
 // Eine Kennung, die das Gerät nicht kennt, wird beim Server nachgeschlagen und die Anlage nachgeladen.
-// QR-Erzeugung: Byte-Modus, Fehlerkorrektur M, Versionen 1–4 (bis 62 Byte) – Übertragung des Python-Codes aus dem Service Assistant.
+// QR-Erzeugung: Byte-Modus, Fehlerkorrektur M, Versionen 1–4 (bis 62 Byte).
 import { codeScan } from './scan.js';
 import { kennungAus, qrInhalt, istKennung } from './anlagenkennung.js';
 import { A, $, esc, dialog, toast } from './kern.js';

@@ -1,5 +1,5 @@
 // BMA Servicebuch – Importe: Melderlisten und Ereignisspeicher der Zentralen (Esser, Hekatron, Hertek, Notifier)
-// Die Leser für Excel (.xlsx), CSV, PDF-Ausdrucke und die Herstellerformate stammen aus dem Service Assistant (v86) und laufen
+// Die Leser für Excel (.xlsx), CSV, PDF-Ausdrucke und die Herstellerformate laufen
 // ohne Verbindung im Browser. Notifier-Datenbanken (.mdb), Notifier-Ausdrucke und Hekatron-Revisionslisten liest der Server.
 import { UI, $, $$, esc, de, jetztIso, dialog, frage, toast, mehrzahl, bereiche } from './kern.js';
 import { hol, liste, speichere, api } from './speicher.js';
@@ -16,9 +16,9 @@ import { verweiseAnpassen, teilnehmerMitFeldern } from './blockschaltbild.js';
 import * as SMX from './steuermatrix.js';
 
 const pad = n => String(n).padStart(2, '0');
-/* ===================== aus dem Service Assistant übernommen (unverändert bis auf Kommentare) ===================== */
+/* ===================== Leser für Tabellen, PDF-Ausdrucke und Herstellerformate ===================== */
 const BJMIN=1970,bjJahr=()=>new Date().getFullYear();
-/* Melderalter der Melder (seit v56 auch mit Monat): gespeichert als Jahr (Zahl, wenn nur das Jahr bekannt ist) oder als "JJJJ-MM";
+/* Melderalter der Melder (auch mit Monat): gespeichert als Jahr (Zahl, wenn nur das Jahr bekannt ist) oder als "JJJJ-MM";
    eingegeben und angezeigt als MM.JJ (z. B. 05.19; auch 5/19, 05.2019, 0519), weiterhin auch als Jahr (JJJJ) oder als Alter in Jahren.
    bjP: {y, m} (m null = nur Jahr), bjK: gespeicherte Form, bjT: Anzeige, bjGl: gleiches Melderalter. Gleiche Regeln in app.py (_baujahr). */
 function bjP(v){if(v==null||v==="")return null;if(typeof v=="number")return Number.isInteger(v)?{y:v,m:null}:null;
@@ -250,7 +250,7 @@ const LG_ST=/(?<![a-zäöüß])(?:revisions?[-\s]?|test[-\s]?)?(?:feuer|alarm)|b
  LG_MG=/(?:meldegruppe|gruppe|grp|mg)(?![a-zäöüß])\.?\s*[:=]?\s*0*(\d{1,4})(?!\d)/i,
  LG_NR=/(?:melder|mld|mel|nr|adr|adresse|teilnehmer|tln|m)(?![a-zäöüß])\.?\s*[:=]?\s*0*(\d{1,3})(?!\d)/i,
  LG_DAT=[/(?<![\d.])(\d{1,2})\.(\d{1,2})\.(\d{4}|\d{2})(?![\d.])/,/(?<!\d)(\d{4})[-.](\d{2})[-.](\d{2})(?!\d)/,/(?<!\d)(\d{1,2})\/(\d{1,2})\/(\d{4}|\d{2})(?!\d)/,
-  /(?<![\d.])(\d{1,2})\.(\d{1,2})\.(?![\d.])/];   /* seit v56: auch JJJJ.MM.TT (Hekatron) und TT.MM. ohne Jahr (Esser) */
+  /(?<![\d.])(\d{1,2})\.(\d{1,2})\.(?![\d.])/];   /* auch JJJJ.MM.TT (Hekatron) und TT.MM. ohne Jahr (Esser) */
 /* Jahr fehlt (TT.MM.): das letzte Vorkommen bis heute */
 const lgJahr=(mo,t)=>{const h=new Date();return mo-1>h.getMonth()||(mo-1==h.getMonth()&&t>h.getDate())?h.getFullYear()-1:h.getFullYear();};
 function lgZeit(z){  /* → {ts:"JJJJ-MM-TT HH:MM:SS"|"", rest: Zeile ohne Datum und Uhrzeit} */
@@ -268,7 +268,7 @@ function lgOrt(r){  /* → {mg,nr} oder null */
   return k&&+g[1]>=1&&+k[1]>=1?{mg:+g[1],nr:+k[1]}:null;}
  const c=r.match(/(?<![\d.:])0*(\d{1,4})\s*[\/\-.]\s*0*(\d{1,3})(?![\d.:])/);
  return c&&+c[1]>=1&&+c[2]>=1?{mg:+c[1],nr:+c[2]}:null;}
-/* ===== Ereignisspeicher der Hersteller (seit v56) – erkannt am Inhalt =====
+/* ===== Ereignisspeicher der Hersteller – erkannt am Inhalt =====
    Esser: Ereignisspeicher (CSV: Nr.;Datum;Uhrzeit;Ereignis;Objekt 1;Objekt 2 …, Datum ohne Jahr)
    Hekatron: EventBuffer (CSV: "Lfd. Nr.";"Element";"Elementinfo";"Nummer";"Zustand";…;"Datum" JJJJ.MM.TT)
    Hertek: Ereignisspeicher-Export (Excel, Abschnitt mit Datum, Zeit, MG, Meldernummer, Teilnehmerstatus)
@@ -396,7 +396,7 @@ function tabelleAllgemein(rows, vorgabe = null, modus = null) {
   return P.rows.length > 1 ? P : null;
 }
 const TYPMAP = { 'O': 'ORM', 'OPT': 'ORM', 'RM': 'ORM', 'MULTI': 'O/T', 'OT': 'O/T', 'O2T': 'O/T', 'HFM': 'DKM', 'HAND': 'DKM', 'DKM': 'DKM', 'NAM': 'DKM', 'TD': 'TDM', 'TM': 'TMM', 'WM': 'T', 'TDIFF': 'TDM', 'TMAX': 'TMM' };
-// Begriffe wie im Dokumentimport des BMA Prüfbuchs (Melder-Art bzw. Melder-Typ → Meldertyp)
+// Begriffe des Dokumentimports (Melder-Art bzw. Melder-Typ → Meldertyp)
 const BEGRIFFE = [['-', /signalgeber|koppler|sirene|blitz|reserve|modul|ein-?\/?ausgang/], ['FSE', /freischalt|^fse/], ['DKM', /handfeuer|nicht ?automatisch|druckknopf|^dkm|^hfm|^nam$/], ['RAS', /ansaug|^ras/],
   ['LWM', /linien\w* ?w(ä|ae)rme|linear\w* ?w(ä|ae)rme/], ['LRM', /linear|linienf(ö|oe)rmig/], ['O/T', /multi|mehrkriterien|o2t|^ot$|\/ot|o\/t/], ['TDM', /differen[zt]ial|tdiff/], ['TMM', /maximal|tmax/],
   ['T', /w(ä|ae)rme|thermo|^t$/], ['CO', /^co|co-melder/], ['FM', /flamme/], ['ORM', /rauch|optisch|^opt|^o$|o\/so/], ['TM', /sprinkler|str(ö|oe)mung|druck(?!knopf)|technisch/]];
@@ -459,7 +459,7 @@ export async function melderImportDialog(aid, pid = '', P0 = null) {   // P0: sc
   if (pid) {
     let nachher = null;
     const ok = await dialog('Melder in den Entwurf importieren', `${anleitungLink(anleitungFuer(a.hersteller, a.modell))}<p class="mut">Datei der Zentrale wählen oder Zellen einfügen (Esser, Hekatron, Hertek, Notifier, Tabellen). Der Import schreibt in den Entwurf dieser Inbetriebnahme; Melder werden über Meldegruppe und Meldernummer erkannt. Wiederholter Import derselben Datei ändert nichts.</p>
-      <p><input type="file" id="mi-datei" multiple accept=".csv,.txt,.xlsx,.xml,.docx,.pdf,.mdb,.zip,.xls"> <label class="check"><input type="checkbox" id="mi-wr" checked> Hekatron: Melderalter aus der Betriebszeit berechnen</label></p>
+      <p><input type="file" id="mi-datei" multiple accept=".csv,.txt,.xlsx,.xml,.docx,.pdf,.mdb,.zip,.xls"> <label class="check"><input type="checkbox" id="mi-wr" checked> Melderalter aus der Betriebszeit berechnen</label></p>
       <textarea id="mi-text" rows="3" class="voll" placeholder="… oder hier Zellen einfügen (Strg+V)"></textarea><div id="mi-vorschau"></div>`, {
       breit: true, okText: 'In den Entwurf übernehmen', beiOk: d => {
         const P = d._P; if (!P) throw new Error('Bitte zuerst eine Datei wählen oder Zellen einfügen.');
@@ -482,7 +482,7 @@ export async function melderImportDialog(aid, pid = '', P0 = null) {   // P0: sc
   }
   let nachher = null;
   const ok = await dialog('Melder importieren', `${anleitungLink(anleitungFuer(a.hersteller, a.modell))}<p class="mut">Datei der Zentrale wählen oder Zellen aus Excel einfügen. Welche Datei je Hersteller passt, steht in der Hilfe.</p>
-    <p><input type="file" id="mi-datei" multiple accept=".csv,.txt,.xlsx,.xml,.docx,.pdf,.mdb,.zip,.xls"> <label class="check"><input type="checkbox" id="mi-wr" checked> Hekatron: Melderalter aus der Betriebszeit berechnen</label></p>
+    <p><input type="file" id="mi-datei" multiple accept=".csv,.txt,.xlsx,.xml,.docx,.pdf,.mdb,.zip,.xls"> <label class="check"><input type="checkbox" id="mi-wr" checked> Melderalter aus der Betriebszeit berechnen</label></p>
     <textarea id="mi-text" rows="4" class="voll" placeholder="… oder hier Zellen einfügen (Strg+V)"></textarea>
     <div id="mi-vorschau"></div>`, {
     breit: true, okText: 'Übernehmen', beiOk: d => {
