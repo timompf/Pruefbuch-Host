@@ -39,12 +39,14 @@ import { einsatzAnsicht, einsaetzeTabelle, einsatzNeu } from './einsatz.js';
 import { einstellungenAnsicht } from './einstellungen.js';
 import { kundenImportAnsicht } from './kundenimport.js';
 import { klaerungAnsicht, offeneKlaerungen } from './klaerungsansicht.js';
+import * as VS from './vorschlaege.js';      // Änderungsvorschläge zu Stammdaten (21.12.2026)
 import { wikiAnsicht, wikiLaden, anleitungLink } from './wiki.js';
 import { qrOeffnen } from './qr.js';
 import { listenAnsicht, kalenderAnsicht, statistikAnsicht, eigenerTermin, berichtWaehlen } from './listen.js';
 import { intervallVon } from './kundenplan.js';
 import { vorgangBeenden } from './vorortui.js';
 import { meinBereichAnsicht } from './meinbereich.js';
+import { konflikteLaden, kopfMarkeEinsetzen } from './konfliktui.js';      // Marke „⚠“ an Feldern mit offenem Konflikt (21.12.2026)
 
 const haupt = () => $('#haupt');
 let aktuelleAnsicht = null;
@@ -95,6 +97,7 @@ async function appStarten() {
   rahmen();
   zeigen();
   SP.abgleich();
+  konflikteLaden(true);
   technikerHolen();
   // Administrator und Projektleiter: auf wartende Kopplungsanfragen hinweisen (Freigabe unter Einstellungen › Meine Geräte bzw. Geräte & Kopplung)
   if (!S.geraet && F.stufe() >= 2) api('kopplung/anfragen').then(r => { const n = r.liste.filter(a => a.status === 'offen').length; if (n) toast(`${mehrzahl(n, 'Kopplungsanfrage wartet', 'Kopplungsanfragen warten')} auf deine Freigabe (Einstellungen › Meine Geräte).`); }).catch(() => {});
@@ -119,12 +122,12 @@ async function technikerHolen() {
   catch (e) { F.technikerSetzen((await SP.metaHol('techniker')) || []); }
 }
 
-// Automatisch abmelden nach einer einstellbaren Zeit ohne Eingabe (je Gerät, Einstellungen › Meine Geräte)
+// Automatisch abmelden nach einer einstellbaren Zeit ohne Eingabe (je Gerät unter Mein Konto; der Administrator gibt je Rolle oder Konto eine Obergrenze vor)
 let letzteEingabe = Date.now();
 function sperreStarten() {
   for (const ev of ['pointerdown', 'keydown', 'wheel', 'touchstart']) addEventListener(ev, () => { letzteEingabe = Date.now(); }, { passive: true, capture: true });
   setInterval(async () => {
-    let min = 0; try { min = +localStorage.getItem('servicebuch-sperre') || 0; } catch (e) { }
+    const ab = S.benutzer ? F.abmeldenWirksam() : { min: 0 }, min = ab.min;    // Gerät, höchstens so lange wie die Vorgabe des Administrators (Konto bzw. Rolle, 21.12.2026)
     // Offline-Frist: läuft sie während der Sitzung ab, endet die Sitzung; Anmelden geht dann nur mit Verbindung zum Server
     if (S.token && !document.body.classList.contains('anmeldeseite') && !S.laeuft && await SP.fristAbgelaufen()) {
       await SP.abgleich(); if (await SP.fristAbgelaufen()) { await SP.abmelden(); $$('dialog[open]').forEach(d => d.close()); location.hash = ''; anmeldung('Die Sperrfrist ist abgelaufen: Seit dem letzten Kontakt mit dem Server ist zu viel Zeit vergangen. Bitte mit Verbindung zum Server neu anmelden. Nicht abgeglichene Änderungen bleiben auf diesem Gerät gespeichert.'); return; }
@@ -132,7 +135,7 @@ function sperreStarten() {
     if (!min || !S.token || document.body.classList.contains('anmeldeseite') || Date.now() - letzteEingabe < min * 60000) return;
     if (document.activeElement?.closest?.('dialog[open]') && $('dialog[open] canvas')) return;     // nicht mitten in einer Unterschrift
     await SP.abmelden(); $$('dialog[open]').forEach(d => d.close()); location.hash = '';
-    anmeldung(`Nach ${min} Minuten ohne Eingabe automatisch abgemeldet. Nicht abgeglichene Änderungen bleiben auf diesem Gerät gespeichert.`);
+    anmeldung(`Nach ${F.abmeldenText(min)} ohne Eingabe automatisch abgemeldet${ab.vorgabe && ab.vorgabe === min ? ' (Vorgabe des Administrators)' : ''}. Nicht abgeglichene Änderungen bleiben auf diesem Gerät gespeichert.`);
   }, 30000);
 }
 
@@ -428,7 +431,7 @@ function zeichnen(el, still) {
     else if (seite === 'einsatz') einsatzAnsicht(el, id);
     else if (seite === 'vorgaenge') vorgaengeAnsicht(el, id, unter);
     else if (seite === 'kunde') kundeAnsicht(el, id);
-    else if (seite === 'objekt') import('./objekt.js').then(m => m.objektAnsicht(el, id));
+    else if (seite === 'objekt') import('./objekt.js').then(m => { m.objektAnsicht(el, id); kopfMarkeEinsetzen(el, [id]); });
     else if (seite === 'listen') listenAnsicht(el);
     else if (seite === 'kundenimport') kundenImportAnsicht(el);
     else if (seite === 'wiki') wikiAnsicht(el, id);
@@ -440,6 +443,8 @@ function zeichnen(el, still) {
     else if (seite === 'einstellungen') einstellungenAnsicht(el, id || '', unter || '');
     else el.innerHTML = '<h1>Seite nicht gefunden</h1>';
   } catch (e) { console.error(e); el.innerHTML = `<h1>Fehler</h1><p class="fehler">${esc(e.message)}</p>`; }
+  // Kopfmarke „⚠ n gleichzeitige Änderungen“ auf Datensatzseiten: zählt auch Felder ohne Formularfeld (Matrix, Checkliste); im Auftrag auch der geöffnete Schritt
+  if (['kunde', 'anlage', 'auftrag'].includes(seite) && id) kopfMarkeEinsetzen(el, [id, String(unter || '').startsWith('phase-') ? unter.slice(6) : '']);
   zeilenMarkieren(el);
   beschriften(el);      // Karten sofort einordnen (nicht erst nach dem Zeichnen), damit die Seitenhöhe stimmt
   if (zust) zustandHerstellen(el, zust);
@@ -647,29 +652,32 @@ A.nkObjekt = el => { $('#nk-of', el.closest('dialog')).hidden = !!el.value; };
 
 export async function kundeBearbeiten(kid) {
   const k = hol(kid);
-  if (await dialog('Kunde bearbeiten', `<div class="raster">${felder([...KFELD, ...KFELD_MEHR, ['notiz', 'Notiz (nur hier sichtbar)', 'textlang']], k)}</div>`, {
-    beiOk: d => { pflicht(d); const x = lesen(d); if (liste('kunde', y => y.id !== kid && F.kundeAktiv(y) && klein(y.nr) === klein(x.nr)).length && !d._dp) { d._dp = 1; throw new Error('Diese Kundennummer gibt es schon. Noch einmal speichern, wenn das richtig ist.'); } speichere('kunde', kid, x); }
+  const FL = [...KFELD, ...KFELD_MEHR, ['notiz', 'Notiz (nur hier sichtbar)', 'textlang']];
+  if (await dialog(VS.vorschlagTitel('kunde', 'Kunde bearbeiten'), `${VS.vorschlagHinweisDialog('kunde')}<div class="raster">${felder(FL, k)}</div>`, {
+    beiOk: d => { pflicht(d); const x = lesen(d); if (liste('kunde', y => y.id !== kid && F.kundeAktiv(y) && klein(y.nr) === klein(x.nr)).length && !d._dp) { d._dp = 1; throw new Error('Diese Kundennummer gibt es schon. Noch einmal speichern, wenn das richtig ist.'); } VS.stammSpeichern('kunde', kid, x, { namen: VS.namenAus(FL) }); }
   })) neuZeichnen();
 }
 export async function objektBearbeiten(oid) {
   const o = hol(oid);
-  if (await dialog('Objekt bearbeiten', `<div class="raster"><div class="feld breit"><button type="button" class="b klein" data-a="wieKunde">wie Kunde</button> <small class="mut">übernimmt Name und Anschrift des Kunden</small></div>${felder([...OFELD(), ['notiz', 'Hinweis zum Objekt (Zugang, Schlüssel, Ansprechzeiten)', 'textlang']], o)}</div>`, { beiOk: d => { pflicht(d); const n = lesen(d); speichere('objekt', oid, o.adresseVomKunden && ['strasse', 'plz', 'ort'].some(k => k in n && String(n[k] ?? '') !== String(o[k] ?? '')) ? { ...n, adresseVomKunden: false } : n); } }, d => { d.dataset.kunde = F.kundenVon(o)[0]?.kunde || ''; })) neuZeichnen();
+  const FL = [...OFELD(), ['notiz', 'Hinweis zum Objekt (Zugang, Schlüssel, Ansprechzeiten)', 'textlang']];
+  if (await dialog(VS.vorschlagTitel('objekt', 'Objekt bearbeiten'), `${VS.vorschlagHinweisDialog('objekt')}<div class="raster"><div class="feld breit"><button type="button" class="b klein" data-a="wieKunde">wie Kunde</button> <small class="mut">übernimmt Name und Anschrift des Kunden</small></div>${felder(FL, o)}</div>`, { beiOk: d => { pflicht(d); const n = lesen(d); VS.stammSpeichern('objekt', oid, o.adresseVomKunden && ['strasse', 'plz', 'ort'].some(k => k in n && String(n[k] ?? '') !== String(o[k] ?? '')) ? { ...n, adresseVomKunden: false } : n, { namen: { ...VS.namenAus(FL), adresseVomKunden: 'Anschrift wie Kunde' } }); } }, d => { d.dataset.kunde = F.kundenVon(o)[0]?.kunde || ''; })) neuZeichnen();
 }
+const KONTAKT_NAMEN = { kontakte: 'Ansprechpartner', hname: 'Hauptansprechpartner', htel: 'Telefon Hauptansprechpartner', hmail: 'E-Mail Hauptansprechpartner' };
 export async function kontaktDialog(oid, i = -1) {
   const o = hol(oid), l = [...(o.kontakte || [])], c0 = i >= 0 ? l[i] : { haupt: !l.length };
   // Vor- und Nachname getrennt; ältere Einträge mit nur „Name“ werden beim Öffnen aufgeteilt
   const c = { ...c0, ...(!c0.vorname && !c0.nachname && c0.name ? (t => ({ vorname: t.slice(0, -1).join(' '), nachname: t.at(-1) }))(String(c0.name).trim().split(/\s+/)) : {}) };
-  const ok = await dialog(i >= 0 ? 'Ansprechpartner bearbeiten' : 'Ansprechpartner hinzufügen', `<div class="raster">${felder([['anrede', 'Anrede', 'wahl', { werte: ['', 'Frau', 'Herr', 'Divers'] }], ['titel', 'Titel', 'text', { max: 30, platz: 'z. B. Dr.' }], ['vorname', 'Vorname', 'text'], ['nachname', 'Nachname / Bezeichnung', 'text', { pflicht: true, hilfe: 'Auch eine Stelle wie „Pforte“ oder „Haustechnik“ ist möglich.' }],
+  const ok = await dialog(VS.vorschlagTitel('objekt', i >= 0 ? 'Ansprechpartner bearbeiten' : 'Ansprechpartner hinzufügen'), `${VS.vorschlagHinweisDialog('objekt')}<div class="raster">${felder([['anrede', 'Anrede', 'wahl', { werte: ['', 'Frau', 'Herr', 'Divers'] }], ['titel', 'Titel', 'text', { max: 30, platz: 'z. B. Dr.' }], ['vorname', 'Vorname', 'text'], ['nachname', 'Nachname / Bezeichnung', 'text', { pflicht: true, hilfe: 'Auch eine Stelle wie „Pforte“ oder „Haustechnik“ ist möglich.' }],
     ['funktion', 'Funktion', 'text'], ['telefon', 'Telefon', 'tel'], ['mobil', 'Mobil', 'tel'], ['email', 'E-Mail', 'email'], ['haupt', 'Hauptansprechpartner', 'check']], c)}</div>`, {
     knoepfe: `${i >= 0 ? '<button class="b gefahr" value="weg">Entfernen</button>' : ''}<button type="button" class="b" data-zu>Abbrechen</button><button class="b primaer" value="ok">Speichern</button>`,
     beiOk: d => {
       pflicht(d); const x = lesen(d); x.name = [x.titel, x.vorname, x.nachname].filter(Boolean).join(' ');
       if (x.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x.email)) throw new Error('Die E-Mail-Adresse sieht nicht gültig aus.');
       if (x.haupt) l.forEach(y => { y.haupt = false; }); if (i >= 0) l[i] = x; else l.push(x);
-      const h = l.find(y => y.haupt); speichere('objekt', oid, { kontakte: l, ...(h ? { hname: h.name, htel: h.telefon || h.mobil || '', hmail: h.email || '' } : {}) });
+      const h = l.find(y => y.haupt); VS.stammSpeichern('objekt', oid, { kontakte: l, ...(h ? { hname: h.name, htel: h.telefon || h.mobil || '', hmail: h.email || '' } : {}) }, { namen: KONTAKT_NAMEN });
     }
   });
-  if (ok === 'weg') { l.splice(i, 1); speichere('objekt', oid, { kontakte: l }); }
+  if (ok === 'weg') { l.splice(i, 1); VS.stammSpeichern('objekt', oid, { kontakte: l }, { namen: KONTAKT_NAMEN }); }
   if (ok) neuZeichnen();
 }
 
@@ -693,9 +701,9 @@ A.teErl = el => { TE.erledigt = el.checked; termineListe(haupt()); };
 
 // ---------------------------------------------------------------- Vorgänge: Aufträge und Einsätze aller Anlagen (seit 1.5.3 ein Reiter)
 const AU = { suche: '', filter: 'offen', tab: 'auftraege', stand: '', tech: '' };      // stand = Ablaufstand (Auftragskette Stufe 1), tech = Techniker des Auftrags
-const VGTAB = [['auftraege', 'Aufträge'], ['instandsetzung', 'Instandsetzung'], ['ibn', 'Inbetriebnahme'], ['abnahme', 'Sachverständigenabnahme'], ['uebergabe', 'Übergabe / Unterweisung'], ['klaerung', 'Klärung']];
+const VGTAB = [['auftraege', 'Aufträge'], ['instandsetzung', 'Instandsetzung'], ['ibn', 'Inbetriebnahme'], ['abnahme', 'Sachverständigenabnahme'], ['uebergabe', 'Übergabe / Unterweisung'], ['klaerung', 'Klärung'], ['vorschlaege', 'Änderungsvorschläge']];
 // Teil F (19.12.2026): kein Reiter „Errichtung“ mehr; frühere SV-Begleitungen stehen bei der Sachverständigenabnahme, neu anlegbar ist nur diese (VG_NEU)
-const VG_ARTEN = { auftraege: null, instandsetzung: ['instandsetzung', 'stoerung'], ibn: [], abnahme: ['abnahme', 'sv'], uebergabe: ['uebergabe', 'unterweisung'], klaerung: [] };
+const VG_ARTEN = { auftraege: null, instandsetzung: ['instandsetzung', 'stoerung'], ibn: [], abnahme: ['abnahme', 'sv'], uebergabe: ['uebergabe', 'unterweisung'], klaerung: [], vorschlaege: [] };
 const VG_KURZ = { instandsetzung: 'Instandsetzung', stoerung: 'Störungseinsatz', abnahme: 'Sachverständigenabnahme', uebergabe: 'Übergabe', unterweisung: 'Unterweisung' };
 const VG_NEU = k => VG_ARTEN[k].filter(a => a !== 'sv');
 const IBN_STAND = p => p.status === 'abgeschlossen' ? '<span class="marke gruen">abgeschlossen</span>' : p.status === 'abgebrochen' ? '<span class="marke grau">abgebrochen</span>' : '<span class="marke gelb">läuft</span>';
@@ -704,11 +712,13 @@ function vorgaengeAnsicht(el, unter, fall = '') {
   AU.tab = unter;
   const s = klein(AU.suche), ed = F.darf(1);
   const nKl = F.volleSicht() ? offeneKlaerungen() : 0;   // Zähler offener Klärungsfälle am Unterreiter (Spec 4.5)
-  const reiter = `<nav class="reiterleiste" id="vgtab" aria-label="Vorgänge">${VGTAB.filter(([k]) => k !== 'klaerung' || F.volleSicht()).map(([k, t]) => `<a href="#/vorgaenge/${k}" data-t="${k}" class="${AU.tab === k ? 'aktiv' : ''}"${AU.tab === k ? ' aria-current="page"' : ''}>${t}${k === 'klaerung' && nKl ? ` <span class="zaehler" id="vg-kl-zaehler" aria-label="${nKl} offen">${nKl}</span>` : ''}</a>`).join('')}</nav>`;
+  const nSv = VS.offeneFuerMich();     // offene Änderungsvorschläge, die ich übernehmen darf (21.12.2026)
+  const reiter = `<nav class="reiterleiste" id="vgtab" aria-label="Vorgänge">${VGTAB.filter(([k]) => k !== 'klaerung' || F.volleSicht()).map(([k, t]) => `<a href="#/vorgaenge/${k}" data-t="${k}" class="${AU.tab === k ? 'aktiv' : ''}"${AU.tab === k ? ' aria-current="page"' : ''}>${t}${k === 'klaerung' && nKl ? ` <span class="zaehler" id="vg-kl-zaehler" aria-label="${nKl} offen">${nKl}</span>` : ''}${k === 'vorschlaege' && nSv ? ` <span class="zaehler" id="vg-sv-zaehler" aria-label="${nSv} offen">${nSv}</span>` : ''}</a>`).join('')}</nav>`;
   const neu = !ed ? '' : AU.tab === 'auftraege' ? !F.darfTaetig('auftraege') ? '' : '<button class="b primaer" data-a="auftragNeuGlobal">＋ Auftrag</button><button class="b" data-a="laufzettelEinlesen" title="Auftrag aus einem Laufzettel (Word-Datei) anlegen">Laufzettel einlesen</button>'
     : AU.tab === 'ibn' ? (F.darfTaetig('inbetriebnahme') ? '<button class="b primaer" data-a="vgIbn">Inbetriebnahme starten</button>' : '')
     : VG_NEU(AU.tab).map((k, i) => `<button class="b ${i ? '' : 'primaer'}" data-a="vgNeu" data-art="${k}">＋ ${VG_KURZ[k]}</button>`).join('');
   const kopf = `<div class="titelzeile"><h1>Vorgänge</h1>${neu ? `<div class="knopfreihe">${neu}</div>` : ''}</div>${reiter}`;
+  if (AU.tab === 'vorschlaege') { VS.ansicht(el, kopf); return; }
   if (AU.tab === 'klaerung') { if (!F.volleSicht()) { el.innerHTML = kopf + `<p class="hinweis" id="kl-nur-voll">${F.NUR_VOLLE_SICHT}</p>`; return; } klaerungAnsicht(el, kopf, fall); return; }
   if (AU.tab === 'ibn') {
     const ibn = liste('pruefung', p => p.art === 'Inbetriebnahme').map(p => ({ p, a: hol(p.anlage) })).filter(({ p, a }) => !s || s.split(/\s+/).every(w => klein(['Inbetriebnahme', F.anlageTitel(a), (p.techniker || []).join(' ')].join(' ')).includes(w))).sort((x, y) => sortDe(y.p.datum, x.p.datum));

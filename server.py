@@ -35,7 +35,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from logging.handlers import RotatingFileHandler
 from urllib.parse import parse_qs, quote, unquote, urlparse
 
-VERSION = "1.21.1"
+VERSION = "1.22.0"
 BASIS = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(BASIS, "lib"))
 import stamm as ST  # noqa: E402  Stammdaten-Regeln (1.8.0)
@@ -75,6 +75,7 @@ SCHREIBEN = {
     "aufgabe": 1,                     # Aufgaben einer Auftragsphase (1.9.0)
     "terminserie": 1,                 # Regel einer Terminserie; Vorkommen sind Termine (1.9.0)
     "einstellung": 3,
+    "stammvorschlag": 1,              # Änderungsvorschläge zu Kunden-, Objekt- und Anlagendaten (21.12.2026), bestätigt von jemandem mit dem Stammdaten-Recht
     "person": 2,                      # Technikerverwaltung: Personen (Name, Schreibweisen, Zusammenführung), ohne Anlagenbezug wie `wiki` (Liste 14.12.2026)
 }
 IMPORTPROTOKOLL = "importlog"         # Einstellung „Importprotokoll“: schreibt schon der Projektleiter (Import ab Projektleiter), löschen nur der Administrator
@@ -93,6 +94,7 @@ TYPEN_WEB = {".html": "text/html; charset=utf-8", ".js": "text/javascript; chars
 INLINE = {"pdf": "application/pdf", "jpg": "image/jpeg", "jpeg": "image/jpeg", "png": "image/png", "gif": "image/gif",
           "webp": "image/webp", "txt": "text/plain; charset=utf-8", "csv": "text/plain; charset=utf-8"}
 
+import partner as P       # noqa: E402  Abgleich App ↔ Laptop ohne Server (seit 21.12.2026)
 import kopplung as K      # noqa: E402  Kopplung von Geräten (Einmal-Code, Gerätebindung, Abgleich Gerät ↔ Server)
 import tresor as T        # noqa: E402  Verschlüsselung der Daten auf Geräten
 import btbruecke           # noqa: E402  Bluetooth-Brücke (Kennzeichnung der Anfragen über Bluetooth)
@@ -167,10 +169,11 @@ def db_start():
         os.makedirs(os.path.join(pfad(cfg["daten"]), u), exist_ok=True)
     d = db()
     if cfg.get("geraet"):
-        K.schema_geraet(d, SCHEMA + K.SCHEMA)
+        K.schema_geraet(d, SCHEMA + K.SCHEMA + P.SCHEMA)
     else:
         d.executescript(SCHEMA)
         d.executescript(K.SCHEMA)
+        d.executescript(P.SCHEMA)
     K.schema_nach(d)
     if not d.execute("SELECT v FROM meta WHERE k='seq'").fetchone():
         d.execute("INSERT INTO meta VALUES('seq','0')")
@@ -276,12 +279,22 @@ EINSATZ_TAET = {"instandsetzung": "instandsetzung", "stoerung": "instandsetzung"
 # Der Administrator ändert sie unter Benutzer & Rechte (Einstellung „rollenrechte“, je Rolle ein Feld {taetig, stamm}); Administratoren dürfen immer alles.
 # Gleiche Werte in web/js/rollenrechte.js.
 STAMM_RECHTE = {"kunde": "Kundendaten anlegen und ändern", "objekt": "Objektdaten anlegen und ändern", "anlage": "Anlagendaten anlegen und ändern"}
+# Zusätzliche Stammdaten-Rechte ohne eigene Datensatzart (21.12.2026): wer selbst nicht ändern darf, schlägt eine Änderung vor; bestätigt wird sie von
+# jemandem mit dem Recht für die Art (Datensatz „stammvorschlag“, siehe stammvorschlag_pruefen)
+STAMM_ZUSATZ = {"vorschlag": "Änderungen an Kunden-, Objekt- und Anlagendaten vorschlagen"}
+# Dokument-Rechte (Lastenheft 16.12.2026, 2.6 E): Mindeststufe der Rolle = Auslieferungsstand; seit 21.12.2026 je Rolle einstellbar (rollenrechte[Rolle].dok)
+DOK_RECHTE = {"dok_bearbeiten": 1, "dok_unterschreiben": 1, "dok_kunde": 1, "dok_siegel": 2, "dok_loeschen": 2}
+DOK_RECHT_NAMEN = {"dok_bearbeiten": "Dokumente bearbeiten und erstellen", "dok_unterschreiben": "als Errichter unterschreiben",
+                   "dok_kunde": "Kunden unterschreiben lassen", "dok_siegel": "Siegel aufheben bzw. Revision anlegen", "dok_loeschen": "Dokumente löschen"}
 ROLLEN_VORGABE = {
-    "Benutzer": {"taetig": ["mail"], "stamm": []},
-    "Monteur": {"taetig": ["instandsetzung", "maengel", "mail"], "stamm": []},
-    "Techniker": {"taetig": [t for t in TAETIGKEITEN if t != "auftraege"], "stamm": list(STAMM_RECHTE)},
-    "Projektleiter": {"taetig": list(TAETIGKEITEN), "stamm": list(STAMM_RECHTE)},
+    "Benutzer": {"taetig": ["mail"], "stamm": [], "dok": []},
+    "Monteur": {"taetig": ["instandsetzung", "maengel", "mail"], "stamm": ["vorschlag"], "dok": [k for k, v in DOK_RECHTE.items() if v <= 1]},
+    "Techniker": {"taetig": [t for t in TAETIGKEITEN if t != "auftraege"], "stamm": list(STAMM_RECHTE) + ["vorschlag"], "dok": [k for k, v in DOK_RECHTE.items() if v <= 1]},
+    "Projektleiter": {"taetig": list(TAETIGKEITEN), "stamm": list(STAMM_RECHTE) + ["vorschlag"], "dok": [k for k, v in DOK_RECHTE.items() if v <= 2]},
 }
+# Automatisch abmelden nach Minuten ohne Eingabe (21.12.2026): je Rolle (rollenrechte[Rolle].abmelden) und je Konto (rechte.abmelden); 0 = keine Vorgabe.
+# Das Abmelden selbst übernimmt die Oberfläche (web/js/app.js); die Vorgabe ist eine Obergrenze für die Wahl auf dem Gerät.
+ABMELDEN_MIN = [0, 5, 15, 30, 60, 120, 240, 480]
 # Anlagendaten im Sinn des Stammdaten-Rechts: was „Anlage bearbeiten“, „Vertragskunde“ und „Objekt der Anlage“ ändern. Die Technik (Meldegruppen,
 # Netzteile, Steuergruppen, Ringe, Firmware, Schnittstelle …) pflegen Prüfung, Inbetriebnahme und Einsätze mit – sie bleibt frei.
 STAMM_ANLAGE = {"typ", "bez", "name", "anr", "vertrag", "zeit", "techniker", "hersteller", "modell", "standort", "intervall", "start", "soll",
@@ -636,9 +649,7 @@ def vo_gueltig(v):
 
 # ---------------------------------------------------------------- Lastenheft 16.12.2026 (2.6 E): Siegel, zweistufige Unterschrift, Dokument-Rechte
 DOK_INHALT = ("titel", "kopf", "bloecke")
-DOK_RECHTE = {"dok_bearbeiten": 1, "dok_unterschreiben": 1, "dok_kunde": 1, "dok_siegel": 2, "dok_loeschen": 2}   # Vorgabe: Mindeststufe der Rolle
-DOK_RECHT_NAMEN = {"dok_bearbeiten": "Dokumente bearbeiten und erstellen", "dok_unterschreiben": "als Errichter unterschreiben",
-                   "dok_kunde": "Kunden unterschreiben lassen", "dok_siegel": "Siegel aufheben bzw. Revision anlegen", "dok_loeschen": "Dokumente löschen"}
+# DOK_RECHTE und DOK_RECHT_NAMEN stehen bei den Vorgaben je Rolle (ROLLEN_VORGABE)
 
 
 def _js_zahl(v):
@@ -693,7 +704,7 @@ def signatur_gueltig(sig, dok):
 
 
 def darf_dok(ich, recht, dok=None):
-    """Dokument-Recht: Administrator immer; Einzelrechte (rechte.dok = Liste) gelten genau so; sonst Vorgabe nach Rolle.
+    """Dokument-Recht: Administrator immer; Einzelrechte (rechte.dok = Liste) gelten genau so; sonst Vorgabe der Rolle (rollen_vorgabe).
     „Siegel aufheben“ hat außerdem der Ersteller des Dokuments."""
     if STUFE[ich["rolle"]] >= 3:
         return True
@@ -702,7 +713,7 @@ def darf_dok(ich, recht, dok=None):
     rc = _json(ich.get("rechte"), {})
     if isinstance(rc.get("dok"), list):
         return recht in rc["dok"]
-    return STUFE[ich["rolle"]] >= DOK_RECHTE.get(recht, 3)
+    return recht in rollen_vorgabe(ich["rolle"])["dok"]      # Vorgabe der Rolle (seit 21.12.2026 einstellbar, Auslieferung = Mindeststufe)
 
 
 def dok_pruefen(alt, felder, ich):
@@ -874,17 +885,25 @@ def kunde_verweise(d, kid):
     return n_o, n_a, n_au
 
 
+def _abmelden_ok(m):
+    return isinstance(m, int) and not isinstance(m, bool) and m in ABMELDEN_MIN
+
+
 def rollen_vorgabe(rolle):
-    """Vorgabe der Rolle {taetig, stamm}: eingestellt (Einstellung „rollenrechte“), sonst ROLLEN_VORGABE."""
-    v = ROLLEN_VORGABE.get(rolle) or {"taetig": [], "stamm": []}
-    out = {"taetig": list(v["taetig"]), "stamm": list(v["stamm"])}
+    """Vorgabe der Rolle {taetig, stamm, dok, abmelden}: eingestellt (Einstellung „rollenrechte“), sonst ROLLEN_VORGABE (abmelden: 0 = keine Vorgabe)."""
+    v = ROLLEN_VORGABE.get(rolle) or {"taetig": [], "stamm": [], "dok": list(DOK_RECHTE) if STUFE.get(rolle, 0) >= 3 else []}
+    out = {"taetig": list(v["taetig"]), "stamm": list(v["stamm"]), "dok": list(v["dok"]), "abmelden": 0}
     r = db().execute("SELECT d FROM daten WHERE id='rollenrechte' AND art='einstellung' AND weg=0").fetchone()
     e = _json(r["d"], {}).get(rolle) if r else None
     if isinstance(e, dict):
         if isinstance(e.get("taetig"), list):
             out["taetig"] = [t for t in e["taetig"] if t in TAETIGKEITEN]
         if isinstance(e.get("stamm"), list):
-            out["stamm"] = [t for t in e["stamm"] if t in STAMM_RECHTE]
+            out["stamm"] = [t for t in e["stamm"] if t in STAMM_RECHTE or t in STAMM_ZUSATZ]
+        if isinstance(e.get("dok"), list):
+            out["dok"] = [t for t in e["dok"] if t in DOK_RECHTE]
+        if _abmelden_ok(e.get("abmelden")):
+            out["abmelden"] = e["abmelden"]
     return out
 
 
@@ -894,6 +913,50 @@ def darf_stamm(ich, art):
         return True
     rc = _json(ich.get("rechte"), {})
     return art in (rc["stamm"] if isinstance(rc.get("stamm"), list) else rollen_vorgabe(ich["rolle"])["stamm"])
+
+
+SV_STATUS = ("offen", "angenommen", "abgelehnt", "zurueckgezogen")
+
+
+def stammvorschlag_sichtbar(x, V, ob, ku):
+    """Änderungsvorschlag sichtbar, wenn sein Ziel (Kunde, Objekt, Anlage) sichtbar ist (V = None: alles)."""
+    if V is None:
+        return True
+    z, za = x.get("ziel"), x.get("ziel_art")
+    return (za == "anlage" and z in V) or (za == "objekt" and z in ob) or (za == "kunde" and z in ku)
+
+
+def stammvorschlag_pruefen(d, ich, row, felder, weg, V):
+    """Änderungsvorschlag (21.12.2026): anlegen mit dem Recht „vorschlagen“ (oder dem Recht für die Art), nur offen und zu einem sichtbaren Ziel;
+    annehmen bzw. ablehnen nur mit dem Stammdaten-Recht der Art; der Vorschlagende darf seinen offenen Vorschlag ändern oder zurückziehen.
+    Übernommen werden die Werte nicht hier, sondern als eigene Änderung des Bestätigenden am Ziel (dort gelten die Stammdaten-Rechte)."""
+    alt = _json(row["d"], {}) if row and not row["weg"] else {}
+    x = dict(alt, **felder)
+    za, z = x.get("ziel_art"), x.get("ziel")
+    if alt and (alt.get("ziel_art") != za or alt.get("ziel") != z):
+        raise Fehler(400, "Das Ziel eines Vorschlags lässt sich nicht ändern.")
+    if za not in STAMM_RECHTE or not isinstance(z, str) or not ID_OK.match(z):
+        raise Fehler(400, "Vorschlag ohne gültiges Ziel.")
+    if not isinstance(x.get("felder"), dict) or not x["felder"] or any(not isinstance(k, str) or not FELD_OK.match(k) for k in x["felder"]):
+        raise Fehler(400, "Vorschlag ohne gültige Felder.")
+    if x.get("status") not in SV_STATUS:
+        raise Fehler(400, "Ungültiger Stand des Vorschlags.")
+    if V is not None:
+        ob, ku = sicht_filter(d, V, ich)
+        if not stammvorschlag_sichtbar(x, V, ob, ku):
+            raise Fehler(403, "Dieser Eintrag ist für dich nicht freigegeben.")
+    if STUFE[ich["rolle"]] >= 3 or darf_stamm(ich, za):
+        return
+    if weg:
+        raise Fehler(403, "Vorschläge löschen ist für dich nicht freigegeben.")
+    if not alt:
+        if not darf_stamm(ich, "vorschlag") or x["status"] != "offen":
+            raise Fehler(403, "%s ist für dich nicht freigegeben." % STAMM_ZUSATZ["vorschlag"])
+        if x.get("von") != ich["name"]:
+            raise Fehler(400, "Ein Vorschlag nennt den, der ihn macht.")
+        return
+    if alt.get("von") != ich["name"] or alt.get("status") != "offen" or x["status"] not in ("offen", "zurueckgezogen"):
+        raise Fehler(403, "Annehmen oder ablehnen darf nur, wer %s darf." % STAMM_RECHTE[za].replace(" anlegen und ändern", " ändern"))
 
 
 def stamm_betroffen(art, alt, felder, neu_oder_weg):
@@ -1282,6 +1345,8 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None):
         alt_s = _json(row["d"], {}) if row else {}
         if stamm_betroffen(art, alt_s, felder, weg or not row or bool(row["weg"])):
             raise Fehler(403, "%s ist für dich nicht freigegeben." % STAMM_RECHTE[art], {"ablegen": True} if row and felder and not weg else None)
+    if art == "stammvorschlag":
+        stammvorschlag_pruefen(d, ich, row, felder, weg, sicht(d, ich))
     if art == "person" and not weg and stufe < 3:
         # Konto und Schreibweisen bestimmen, welche Anlagen ein Konto mit „nur zugewiesene Anlagen“ sieht (meine_namen) – das ordnet nur der Administrator zu.
         # Der Projektleiter legt Personen ohne Konto und ohne Aliase an (Kundenlisten-Import) und ändert Name, Kürzel, aktiv (bei Personen mit Konto nur Kürzel, aktiv); Unverändertes darf mitkommen.
@@ -1516,6 +1581,7 @@ class Fehler(Exception):
 
 # ---------------------------------------------------------------- Sicherung und Aufräumen
 K.S, K.Fehler = sys.modules[__name__], Fehler
+P.S, P.Fehler = sys.modules[__name__], Fehler
 
 
 def sicherung_machen():
@@ -1835,8 +1901,10 @@ class Handler(BaseHTTPRequestHandler):
     def tun(self, m):
         u = urlparse(self.path)
         p, q = unquote(u.path), parse_qs(u.query)
-        self.bt = not cfg.get("geraet") and btbruecke.ueber_bluetooth(self.headers.get("X-SB-Weg"))      # Anfrage kam über die Bluetooth-Brücke
+        self.bt = btbruecke.ueber_bluetooth(self.headers.get("X-SB-Weg"))      # Anfrage kam über die Bluetooth-Brücke (Server bzw. Partner-Brücke am Laptop)
         try:
+            if cfg.get("geraet") and self.bt and not (p == "/api/status" or p.startswith("/api/partner/")):
+                raise Fehler(403, "Über Bluetooth nimmt dieses Gerät nur die verbundene App an.")     # Partnerabgleich (21.12.2026)
             if cfg.get("geraet") and (self.headers.get("Host") or "").split(":")[0] not in ("127.0.0.1", "localhost", "[::1]"):
                 raise Fehler(403, "Dieses Servicebuch ist nur auf dem Gerät selbst erreichbar.")      # schützt vor Aufrufen fremder Webseiten über einen Namen
             if cfg.get("lokal_token") and (p.startswith("/geraet/") or (p.startswith("/api/") and p != "/api/status")) \
@@ -1923,7 +1991,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.antwort(200, {"app": "BMA Servicebuch", "version": VERSION, "eingerichtet": n > 0, "kennung": meta("kennung"),
                                       "registrierung": not cfg.get("geraet") and bool(vorgaben_server(db()).get("registrierung")), "geraet": bool(cfg.get("geraet"))})
         ger = bool(cfg.get("geraet"))
-        if getattr(self, "bt", False):
+        if ger and a == "partner":
+            return P.api(self, m, teile[1:], q)          # App ↔ Laptop: nur über die Partner-Brücke, mit Partner-Kennwort
+        if getattr(self, "bt", False) and not ger:
             self.bt_grenzen(m, a, teile, q)
         if ger and (a in ("hub", "kopplung", "registrieren") or (a == "einrichten" and K.gekoppelt())):
             raise Fehler(409, "Das geht nur am Server, nicht auf einem gekoppelten Gerät.")
@@ -1979,7 +2049,8 @@ class Handler(BaseHTTPRequestHandler):
                     ob, ku = sicht_filter(d, V, ich)
                     a = r["art"]
                     if (a == "anlage" and r["id"] not in V) or (a == "objekt" and r["id"] not in ob) or (a == "kunde" and r["id"] not in ku) \
-                            or (a not in ("anlage", "objekt", "kunde") and r["anlage"] and r["anlage"] not in V and not sichtbar_mehrfach(r, V)):
+                            or (a not in ("anlage", "objekt", "kunde") and r["anlage"] and r["anlage"] not in V and not sichtbar_mehrfach(r, V)) \
+                            or (a == "stammvorschlag" and not stammvorschlag_sichtbar(_json(r["d"], {}), V, ob, ku)):
                         r = None
             if not r:
                 return self.antwort(200, {"id": teile[1], "fehlt": True})
@@ -1996,7 +2067,7 @@ class Handler(BaseHTTPRequestHandler):
         if a == "dokument" and len(teile) > 1 and teile[1] == "pdf" and m == "POST":
             return self.dokument_pdf(q, ich)
         if a == "konflikte":
-            return self.konflikte(m, teile[1] if len(teile) > 1 else "", ich)
+            return self.konflikte(m, teile[1] if len(teile) > 1 else "", ich, q)
         if a == "sicherung":
             self.darf(ich, 3)
             if m == "POST":
@@ -2193,7 +2264,8 @@ class Handler(BaseHTTPRequestHandler):
             if V is not None:
                 a = r["art"]
                 if (a == "anlage" and r["id"] not in V) or (a == "objekt" and r["id"] not in ob) or (a == "kunde" and r["id"] not in ku) \
-                        or (a not in ("anlage", "objekt", "kunde") and r["anlage"] and r["anlage"] not in V and not sichtbar_mehrfach(r, V)):
+                        or (a not in ("anlage", "objekt", "kunde") and r["anlage"] and r["anlage"] not in V and not sichtbar_mehrfach(r, V)) \
+                        or (a == "stammvorschlag" and not r["weg"] and not stammvorschlag_sichtbar(_json(r["d"], {}), V, ob, ku)):
                     continue
             e = {"id": r["id"], "art": r["art"], "d": json.loads(r["d"]), "v": r["v"], "weg": bool(r["weg"])}
             groesse += len(r["d"]) + 80
@@ -2219,8 +2291,18 @@ class Handler(BaseHTTPRequestHandler):
             d.execute("BEGIN IMMEDIATE")
             try:
                 for a in loeschen_zuletzt(aend):
+                    # Partnerabgleich (21.12.2026): Kennungen der Einträge eines gekoppelten Geräts. Kam alles schon an (z. B. über den Partner, dessen
+                    # Quittung verloren ging), gilt die Änderung als erledigt – nichts doppelt
+                    uids = [u for u in (a.get("uids") or []) if isinstance(u, str) and len(u) <= 64][:500] if ich.get("hub") and isinstance(a, dict) and isinstance(a.get("uids"), list) else []
+                    if uids and len(uids) == d.execute("SELECT COUNT(*) FROM hub_uid WHERE uid IN (%s)" % ",".join("?" * len(uids)), uids).fetchone()[0]:
+                        r0 = d.execute("SELECT id,v,d,weg FROM daten WHERE id=?", (a.get("id"),)).fetchone()
+                        if r0:
+                            erg.append({"id": r0["id"], "v": r0["v"], "d": json.loads(r0["d"]), "weg": bool(r0["weg"]), "konflikt": []})
+                        continue
                     try:
-                        erg.append(zusammenfuehren(d, ich["name"], a, ich, geraet))
+                        erg.append(zusammenfuehren(d, ich["name"], {k: v for k, v in a.items() if k != "uids"} if isinstance(a, dict) else a, ich, geraet))
+                        for u in uids:
+                            d.execute("INSERT OR IGNORE INTO hub_uid(uid,zeit) VALUES(?,?)", (u, time.time()))
                     except Fehler as e:
                         fehler.append({"id": a.get("id") if isinstance(a, dict) else None, "code": e.code, "fehler": e.text})
                         # Revision und Abgleich: Hat ein Gerät an einem Protokoll weitergearbeitet, das am Server inzwischen abgeschlossen ist
@@ -2232,21 +2314,39 @@ class Handler(BaseHTTPRequestHandler):
                         if protokoll_konflikt or vom_hub or e.extra.get("ablegen"):
                             von = ich["name"] if not vom_hub else ("%s · %s (nicht übernommen: %s)" % (ich["name"], ich.get("hub_name") or "Gerät", e.text))[:300]
                             konflikt_ablegen(d, a, e, von, ohne_datensatz=vom_hub)
+                if ich.get("hub"):
+                    d.execute("DELETE FROM hub_uid WHERE zeit<?", (time.time() - 60 * 86400,))      # Kennungen 60 Tage merken
                 d.execute("COMMIT")
             except Exception:
                 d.execute("ROLLBACK")
                 raise
         return self.antwort(200, {"ergebnisse": erg, "fehler": fehler})
 
-    def konflikte(self, m, kid, ich):
+    def konflikte(self, m, kid, ich, q=None):
         d = db()
         if m == "GET":
-            self.darf(ich, 2)
-            rows = d.execute("SELECT * FROM konflikte WHERE erledigt=0 ORDER BY id DESC LIMIT 200").fetchall()
+            # marken=1 (21.12.2026): Marke „⚠“ an Feldern – ab Techniker, nur Konflikte sichtbarer Datensätze und nur, was die Marke braucht.
+            # Die Liste unter Einstellungen und das Erledigen bleiben ab Projektleiter.
+            marken = ((q or {}).get("marken") or [""])[0] == "1"
+            self.darf(ich, 1 if marken else 2)
+            rows = d.execute("SELECT * FROM konflikte WHERE erledigt=0 ORDER BY id DESC LIMIT %d" % (1000 if marken else 200)).fetchall()
             V = sicht(d, ich)
-            if V is not None:   # eingeschränkte Projektleiter sehen nur Konflikte ihrer Anlagen
-                anl = {r["id"]: (r["id"] if r["art"] == "anlage" else r["anlage"]) for r in d.execute("SELECT id,art,anlage FROM daten WHERE id IN (%s)" % ",".join("?" * len(rows)), [r["datensatz"] for r in rows])} if rows else {}
-                rows = [r for r in rows if anl.get(r["datensatz"]) in V]
+            if V is not None:   # eingeschränkte Konten sehen nur Konflikte ihrer Anlagen (Kunden und Objekte nach sicht_filter)
+                info = {r["id"]: r for r in d.execute("SELECT id,art,anlage FROM daten WHERE id IN (%s)" % ",".join("?" * len(rows)), [r["datensatz"] for r in rows])} if rows else {}
+                ob, ku = sicht_filter(d, V, ich) if any(r["art"] in ("kunde", "objekt") for r in info.values()) else (set(), set())
+
+                def sichtbar(ds):
+                    r = info.get(ds)
+                    if not r:
+                        return False
+                    if r["art"] == "kunde":
+                        return ds in ku
+                    if r["art"] == "objekt":
+                        return ds in ob
+                    return (ds if r["art"] == "anlage" else r["anlage"]) in V
+                rows = [r for r in rows if sichtbar(r["datensatz"])]
+            if marken:
+                return self.antwort(200, {"liste": [{k: r[k] for k in ("id", "datensatz", "art", "feld", "verworfen", "behalten", "von", "zeit")} for r in rows]})
             # weg: der Datensatz ist am Server gelöscht – die Oberfläche bietet dann „Eintrag wiederherstellen“ statt „Verworfenen übernehmen“ (P1.2)
             weg = {r["id"] for r in d.execute("SELECT id FROM daten WHERE weg=1 AND id IN (%s)" % ",".join("?" * len(rows)), [r["datensatz"] for r in rows])} if rows else set()
             return self.antwort(200, {"liste": [dict(r, weg=r["datensatz"] in weg) for r in rows]})
@@ -2306,9 +2406,11 @@ class Handler(BaseHTTPRequestHandler):
                     if her:
                         sauber["taetigHer"] = her
                 if isinstance(rc.get("stamm"), list):   # Stammdaten-Rechte (20.12.2026); fehlt die Liste, gilt die Vorgabe der Rolle
-                    sauber["stamm"] = [t for t in rc["stamm"] if t in STAMM_RECHTE]
+                    sauber["stamm"] = [t for t in rc["stamm"] if t in STAMM_RECHTE or t in STAMM_ZUSATZ]
                 if isinstance(rc.get("dok"), list):   # Dokument-Rechte (Lastenheft 16.12.2026, 2.6 E); fehlt die Liste, gilt die Vorgabe der Rolle
                     sauber["dok"] = [t for t in rc["dok"] if t in DOK_RECHTE]
+                if _abmelden_ok(rc.get("abmelden")):    # automatisch abmelden (21.12.2026); fehlt der Wert, gilt die Vorgabe der Rolle
+                    sauber["abmelden"] = rc["abmelden"]
                 d.execute("UPDATE benutzer SET rechte=? WHERE id=?", (json.dumps(sauber, ensure_ascii=False), bid))
             if "antrag" in x and not x.get("antrag"):
                 d.execute("UPDATE benutzer SET antrag=NULL WHERE id=?", (bid,))
@@ -2913,6 +3015,12 @@ def geraet_start(daten, web, port, app=False, takt=10):
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     threading.Thread(target=hintergrund, daemon=True).start()
     threading.Thread(target=K.schleife, daemon=True).start()
+    try:
+        ok_p, txt_p = P.bruecke_starten()     # Laptop: Bluetooth für die App (Partnerabgleich), wenn eingeschaltet
+        if ok_p:
+            log.info("Partner-Brücke: %s", txt_p)
+    except Exception:
+        log.exception("Partner-Brücke nicht gestartet")
     log.info("Start %s als Gerät auf Port %s", VERSION, cfg["port"])
     return srv, cfg["port"]
 
