@@ -75,6 +75,7 @@ SCHREIBEN = {
     "aufgabe": 1,                     # Aufgaben einer Auftragsphase (1.9.0)
     "terminserie": 1,                 # Regel einer Terminserie; Vorkommen sind Termine (1.9.0)
     "einstellung": 3,
+    "stammvorschlag": 1,              # Änderungsvorschläge zu Kunden-, Objekt- und Anlagendaten (21.12.2026), bestätigt von jemandem mit dem Stammdaten-Recht
     "person": 2,                      # Technikerverwaltung: Personen (Name, Schreibweisen, Zusammenführung), ohne Anlagenbezug wie `wiki` (Liste 14.12.2026)
 }
 IMPORTPROTOKOLL = "importlog"         # Einstellung „Importprotokoll“: schreibt schon der Projektleiter (Import ab Projektleiter), löschen nur der Administrator
@@ -276,15 +277,18 @@ EINSATZ_TAET = {"instandsetzung": "instandsetzung", "stoerung": "instandsetzung"
 # Der Administrator ändert sie unter Benutzer & Rechte (Einstellung „rollenrechte“, je Rolle ein Feld {taetig, stamm}); Administratoren dürfen immer alles.
 # Gleiche Werte in web/js/rollenrechte.js.
 STAMM_RECHTE = {"kunde": "Kundendaten anlegen und ändern", "objekt": "Objektdaten anlegen und ändern", "anlage": "Anlagendaten anlegen und ändern"}
+# Zusätzliche Stammdaten-Rechte ohne eigene Datensatzart (21.12.2026): wer selbst nicht ändern darf, schlägt eine Änderung vor; bestätigt wird sie von
+# jemandem mit dem Recht für die Art (Datensatz „stammvorschlag“, siehe stammvorschlag_pruefen)
+STAMM_ZUSATZ = {"vorschlag": "Änderungen an Kunden-, Objekt- und Anlagendaten vorschlagen"}
 # Dokument-Rechte (Lastenheft 16.12.2026, 2.6 E): Mindeststufe der Rolle = Auslieferungsstand; seit 21.12.2026 je Rolle einstellbar (rollenrechte[Rolle].dok)
 DOK_RECHTE = {"dok_bearbeiten": 1, "dok_unterschreiben": 1, "dok_kunde": 1, "dok_siegel": 2, "dok_loeschen": 2}
 DOK_RECHT_NAMEN = {"dok_bearbeiten": "Dokumente bearbeiten und erstellen", "dok_unterschreiben": "als Errichter unterschreiben",
                    "dok_kunde": "Kunden unterschreiben lassen", "dok_siegel": "Siegel aufheben bzw. Revision anlegen", "dok_loeschen": "Dokumente löschen"}
 ROLLEN_VORGABE = {
     "Benutzer": {"taetig": ["mail"], "stamm": [], "dok": []},
-    "Monteur": {"taetig": ["instandsetzung", "maengel", "mail"], "stamm": [], "dok": [k for k, v in DOK_RECHTE.items() if v <= 1]},
-    "Techniker": {"taetig": [t for t in TAETIGKEITEN if t != "auftraege"], "stamm": list(STAMM_RECHTE), "dok": [k for k, v in DOK_RECHTE.items() if v <= 1]},
-    "Projektleiter": {"taetig": list(TAETIGKEITEN), "stamm": list(STAMM_RECHTE), "dok": [k for k, v in DOK_RECHTE.items() if v <= 2]},
+    "Monteur": {"taetig": ["instandsetzung", "maengel", "mail"], "stamm": ["vorschlag"], "dok": [k for k, v in DOK_RECHTE.items() if v <= 1]},
+    "Techniker": {"taetig": [t for t in TAETIGKEITEN if t != "auftraege"], "stamm": list(STAMM_RECHTE) + ["vorschlag"], "dok": [k for k, v in DOK_RECHTE.items() if v <= 1]},
+    "Projektleiter": {"taetig": list(TAETIGKEITEN), "stamm": list(STAMM_RECHTE) + ["vorschlag"], "dok": [k for k, v in DOK_RECHTE.items() if v <= 2]},
 }
 # Automatisch abmelden nach Minuten ohne Eingabe (21.12.2026): je Rolle (rollenrechte[Rolle].abmelden) und je Konto (rechte.abmelden); 0 = keine Vorgabe.
 # Das Abmelden selbst übernimmt die Oberfläche (web/js/app.js); die Vorgabe ist eine Obergrenze für die Wahl auf dem Gerät.
@@ -893,7 +897,7 @@ def rollen_vorgabe(rolle):
         if isinstance(e.get("taetig"), list):
             out["taetig"] = [t for t in e["taetig"] if t in TAETIGKEITEN]
         if isinstance(e.get("stamm"), list):
-            out["stamm"] = [t for t in e["stamm"] if t in STAMM_RECHTE]
+            out["stamm"] = [t for t in e["stamm"] if t in STAMM_RECHTE or t in STAMM_ZUSATZ]
         if isinstance(e.get("dok"), list):
             out["dok"] = [t for t in e["dok"] if t in DOK_RECHTE]
         if _abmelden_ok(e.get("abmelden")):
@@ -907,6 +911,50 @@ def darf_stamm(ich, art):
         return True
     rc = _json(ich.get("rechte"), {})
     return art in (rc["stamm"] if isinstance(rc.get("stamm"), list) else rollen_vorgabe(ich["rolle"])["stamm"])
+
+
+SV_STATUS = ("offen", "angenommen", "abgelehnt", "zurueckgezogen")
+
+
+def stammvorschlag_sichtbar(x, V, ob, ku):
+    """Änderungsvorschlag sichtbar, wenn sein Ziel (Kunde, Objekt, Anlage) sichtbar ist (V = None: alles)."""
+    if V is None:
+        return True
+    z, za = x.get("ziel"), x.get("ziel_art")
+    return (za == "anlage" and z in V) or (za == "objekt" and z in ob) or (za == "kunde" and z in ku)
+
+
+def stammvorschlag_pruefen(d, ich, row, felder, weg, V):
+    """Änderungsvorschlag (21.12.2026): anlegen mit dem Recht „vorschlagen“ (oder dem Recht für die Art), nur offen und zu einem sichtbaren Ziel;
+    annehmen bzw. ablehnen nur mit dem Stammdaten-Recht der Art; der Vorschlagende darf seinen offenen Vorschlag ändern oder zurückziehen.
+    Übernommen werden die Werte nicht hier, sondern als eigene Änderung des Bestätigenden am Ziel (dort gelten die Stammdaten-Rechte)."""
+    alt = _json(row["d"], {}) if row and not row["weg"] else {}
+    x = dict(alt, **felder)
+    za, z = x.get("ziel_art"), x.get("ziel")
+    if alt and (alt.get("ziel_art") != za or alt.get("ziel") != z):
+        raise Fehler(400, "Das Ziel eines Vorschlags lässt sich nicht ändern.")
+    if za not in STAMM_RECHTE or not isinstance(z, str) or not ID_OK.match(z):
+        raise Fehler(400, "Vorschlag ohne gültiges Ziel.")
+    if not isinstance(x.get("felder"), dict) or not x["felder"] or any(not isinstance(k, str) or not FELD_OK.match(k) for k in x["felder"]):
+        raise Fehler(400, "Vorschlag ohne gültige Felder.")
+    if x.get("status") not in SV_STATUS:
+        raise Fehler(400, "Ungültiger Stand des Vorschlags.")
+    if V is not None:
+        ob, ku = sicht_filter(d, V, ich)
+        if not stammvorschlag_sichtbar(x, V, ob, ku):
+            raise Fehler(403, "Dieser Eintrag ist für dich nicht freigegeben.")
+    if STUFE[ich["rolle"]] >= 3 or darf_stamm(ich, za):
+        return
+    if weg:
+        raise Fehler(403, "Vorschläge löschen ist für dich nicht freigegeben.")
+    if not alt:
+        if not darf_stamm(ich, "vorschlag") or x["status"] != "offen":
+            raise Fehler(403, "%s ist für dich nicht freigegeben." % STAMM_ZUSATZ["vorschlag"])
+        if x.get("von") != ich["name"]:
+            raise Fehler(400, "Ein Vorschlag nennt den, der ihn macht.")
+        return
+    if alt.get("von") != ich["name"] or alt.get("status") != "offen" or x["status"] not in ("offen", "zurueckgezogen"):
+        raise Fehler(403, "Annehmen oder ablehnen darf nur, wer %s darf." % STAMM_RECHTE[za].replace(" anlegen und ändern", " ändern"))
 
 
 def stamm_betroffen(art, alt, felder, neu_oder_weg):
@@ -1295,6 +1343,8 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None):
         alt_s = _json(row["d"], {}) if row else {}
         if stamm_betroffen(art, alt_s, felder, weg or not row or bool(row["weg"])):
             raise Fehler(403, "%s ist für dich nicht freigegeben." % STAMM_RECHTE[art], {"ablegen": True} if row and felder and not weg else None)
+    if art == "stammvorschlag":
+        stammvorschlag_pruefen(d, ich, row, felder, weg, sicht(d, ich))
     if art == "person" and not weg and stufe < 3:
         # Konto und Schreibweisen bestimmen, welche Anlagen ein Konto mit „nur zugewiesene Anlagen“ sieht (meine_namen) – das ordnet nur der Administrator zu.
         # Der Projektleiter legt Personen ohne Konto und ohne Aliase an (Kundenlisten-Import) und ändert Name, Kürzel, aktiv (bei Personen mit Konto nur Kürzel, aktiv); Unverändertes darf mitkommen.
@@ -1992,7 +2042,8 @@ class Handler(BaseHTTPRequestHandler):
                     ob, ku = sicht_filter(d, V, ich)
                     a = r["art"]
                     if (a == "anlage" and r["id"] not in V) or (a == "objekt" and r["id"] not in ob) or (a == "kunde" and r["id"] not in ku) \
-                            or (a not in ("anlage", "objekt", "kunde") and r["anlage"] and r["anlage"] not in V and not sichtbar_mehrfach(r, V)):
+                            or (a not in ("anlage", "objekt", "kunde") and r["anlage"] and r["anlage"] not in V and not sichtbar_mehrfach(r, V)) \
+                            or (a == "stammvorschlag" and not stammvorschlag_sichtbar(_json(r["d"], {}), V, ob, ku)):
                         r = None
             if not r:
                 return self.antwort(200, {"id": teile[1], "fehlt": True})
@@ -2206,7 +2257,8 @@ class Handler(BaseHTTPRequestHandler):
             if V is not None:
                 a = r["art"]
                 if (a == "anlage" and r["id"] not in V) or (a == "objekt" and r["id"] not in ob) or (a == "kunde" and r["id"] not in ku) \
-                        or (a not in ("anlage", "objekt", "kunde") and r["anlage"] and r["anlage"] not in V and not sichtbar_mehrfach(r, V)):
+                        or (a not in ("anlage", "objekt", "kunde") and r["anlage"] and r["anlage"] not in V and not sichtbar_mehrfach(r, V)) \
+                        or (a == "stammvorschlag" and not r["weg"] and not stammvorschlag_sichtbar(_json(r["d"], {}), V, ob, ku)):
                     continue
             e = {"id": r["id"], "art": r["art"], "d": json.loads(r["d"]), "v": r["v"], "weg": bool(r["weg"])}
             groesse += len(r["d"]) + 80
@@ -2319,7 +2371,7 @@ class Handler(BaseHTTPRequestHandler):
                     if her:
                         sauber["taetigHer"] = her
                 if isinstance(rc.get("stamm"), list):   # Stammdaten-Rechte (20.12.2026); fehlt die Liste, gilt die Vorgabe der Rolle
-                    sauber["stamm"] = [t for t in rc["stamm"] if t in STAMM_RECHTE]
+                    sauber["stamm"] = [t for t in rc["stamm"] if t in STAMM_RECHTE or t in STAMM_ZUSATZ]
                 if isinstance(rc.get("dok"), list):   # Dokument-Rechte (Lastenheft 16.12.2026, 2.6 E); fehlt die Liste, gilt die Vorgabe der Rolle
                     sauber["dok"] = [t for t in rc["dok"] if t in DOK_RECHTE]
                 if _abmelden_ok(rc.get("abmelden")):    # automatisch abmelden (21.12.2026); fehlt der Wert, gilt die Vorgabe der Rolle

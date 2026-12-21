@@ -152,7 +152,7 @@ function rollenVorgabenHtml() {
   return `<h3 id="rv-titel">Vorgaben der Rollen</h3><p class="mut klein">Gilt für jedes Konto dieser Rolle, solange unter „Rechte“ keine eigene Auswahl getroffen ist. Administratoren dürfen immer alles, Benutzer nur lesen.</p>
     <div class="tabelle-rahmen"><table class="liste eng breit" id="rollenvorgaben"><thead><tr><th>Recht</th>${R.map(r => `<th class="mitte">${({ Monteur: 'Mon&shy;teur', Techniker: 'Tech&shy;niker', Projektleiter: 'Projekt&shy;leiter' })[r] || esc(r)}${rvAngepasst(E[r]) ? ' <small class="mut">(angepasst)</small>' : ''}</th>`).join('')}</tr></thead><tbody>
     <tr class="gruppe"><th colspan="${R.length + 1}">Tätigkeiten</th></tr>${Object.entries(F.TAETIGKEITEN).map(([k, t]) => zeile('taetig', k, t)).join('')}
-    <tr class="gruppe"><th colspan="${R.length + 1}">Stammdaten</th></tr>${Object.entries(F.STAMM_RECHTE).map(([k, t]) => zeile('stamm', k, t)).join('')}
+    <tr class="gruppe"><th colspan="${R.length + 1}">Stammdaten</th></tr>${Object.entries({ ...F.STAMM_RECHTE, ...F.STAMM_ZUSATZ }).map(([k, t]) => zeile('stamm', k, t)).join('')}
     <tr class="gruppe"><th colspan="${R.length + 1}">Dokumente</th></tr>${Object.entries(F.DOK_RECHT_NAMEN).map(([k, t]) => zeile('dok', k, t)).join('')}
     </tbody></table></div>${R.some(r => rvAngepasst(E[r])) ? '<p><button class="b klein" data-a="rvAuslieferung">Auslieferungsstand der Vorgaben wiederherstellen</button></p>' : ''}
     <h3 id="ab-titel">Automatisch abmelden</h3><p class="mut klein">Spätestens nach dieser Zeit ohne Eingabe wird abgemeldet – im Browser und in der App. Am Gerät lässt sich nur eine kürzere Zeit wählen; unter „Rechte“ gilt je Konto ein eigener Wert.</p>
@@ -397,7 +397,7 @@ function rechteText(b) {
   if (r.kunden?.length) t.push(`${r.kunden.length} Kunde(n)`); if (r.anlagen?.length) t.push(`${r.anlagen.length} Anlage(n)`);
   if (r.typen?.length) t.push('Typen: ' + r.typen.join(', ')); if (r.hersteller?.length) t.push('Hersteller: ' + r.hersteller.join(', '));
   if (Array.isArray(r.taetig)) t.push(`${taetigListe(r, b.rolle).length} von ${Object.keys(F.TAETIGKEITEN).length} Tätigkeiten`);
-  if (Array.isArray(r.stamm)) t.push(r.stamm.length ? 'Stammdaten: ' + r.stamm.map(k => ({ kunde: 'Kunden', objekt: 'Objekte', anlage: 'Anlagen' })[k]).join(', ') : 'keine Stammdaten');
+  if (Array.isArray(r.stamm)) t.push(r.stamm.length ? 'Stammdaten: ' + r.stamm.map(k => ({ kunde: 'Kunden', objekt: 'Objekte', anlage: 'Anlagen', vorschlag: 'Vorschläge' })[k]).join(', ') : 'keine Stammdaten');
   if (r.taetigHer && Object.keys(r.taetigHer).length) t.push(`eigene Tätigkeiten für ${Object.keys(r.taetigHer).map(k => k.replace('|', ' ')).join(', ')}`);
   return t.join(' · ') || 'keine';
 }
@@ -459,8 +459,8 @@ A.bnRechte = async el => {
     <fieldset class="feld breit"><legend>Tätigkeiten</legend><label class="check"><input type="checkbox" id="rc-alle" ${Array.isArray(r.taetig) ? '' : 'checked'}> Vorgabe der Rolle</label><br>
     ${Object.entries(F.TAETIGKEITEN).map(([k, t]) => `<label class="check"><input type="checkbox" data-rct="${k}" ${taetigListe(r, b.rolle).includes(k) ? 'checked' : ''}> ${esc(t)}</label>`).join('<br>')}</fieldset>
     <fieldset class="feld breit" id="rc-stamm"><legend>Stammdaten</legend><label class="check"><input type="checkbox" id="rc-stammalle" ${Array.isArray(r.stamm) ? '' : 'checked'}> Vorgabe der Rolle</label><br>
-    ${Object.entries(F.STAMM_RECHTE).map(([k, t]) => `<label class="check"><input type="checkbox" data-rcs="${k}" ${(Array.isArray(r.stamm) ? r.stamm : F.rollenVorgabe(b.rolle).stamm).includes(k) ? 'checked' : ''}> ${esc(t)}</label>`).join('<br>')}
-    <p class="mut klein">Betrifft Anlegen, Bearbeiten und Löschen. Technische Daten der Anlage (Meldegruppen, Netzteile, Steuergruppen …) pflegen Prüfung, Inbetriebnahme und Einsätze weiter mit.</p></fieldset>
+    ${Object.entries({ ...F.STAMM_RECHTE, ...F.STAMM_ZUSATZ }).map(([k, t]) => `<label class="check"><input type="checkbox" data-rcs="${k}" ${(Array.isArray(r.stamm) ? r.stamm : F.rollenVorgabe(b.rolle).stamm).includes(k) ? 'checked' : ''}> ${esc(t)}</label>`).join('<br>')}
+    <p class="mut klein">Betrifft Anlegen, Bearbeiten und Löschen. Ohne das Recht, aber mit „vorschlagen“ wird eine Änderung zum Vorschlag, den jemand mit dem Recht übernimmt (Vorgänge › Änderungsvorschläge). Technische Daten der Anlage (Meldegruppen, Netzteile, Steuergruppen …) pflegen Prüfung, Inbetriebnahme und Einsätze weiter mit.</p></fieldset>
     <fieldset class="feld breit"><legend>Abweichende Tätigkeiten je Hersteller und Fabrikat</legend><p class="mut klein">Für Anlagen dieses Herstellers (und Fabrikats, wenn angegeben) gilt statt der Liste oben nur, was hier angekreuzt ist. Das genauere Fabrikat geht vor dem Hersteller.</p>
     <table class="liste eng" id="rc-her"><thead><tr><th>Hersteller</th><th>Fabrikat</th><th>Erlaubte Tätigkeiten</th><th></th></tr></thead><tbody>${Object.entries(r.taetigHer || {}).map(([k, tl]) => herZeile(k, tl, H)).join('')}</tbody></table>
     <datalist id="rc-herl">${[...new Set([...H, ...F.herstellerListe()])].map(h => `<option value="${esc(h)}">`).join('')}</datalist><button type="button" class="b klein" id="rc-herneu">＋ Regel</button></fieldset>

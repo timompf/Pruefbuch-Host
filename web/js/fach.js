@@ -131,6 +131,10 @@ export function darfTaetig(t, anlage = null) {
 
 /** Stammdaten (kunde, objekt, anlage) anlegen und ändern? – wie darf_stamm in server.py (20.12.2026) */
 export const darfStamm = art => RR.darfStamm(S.benutzer, art, hol('rollenrechte'));
+/** Nur vorschlagen statt ändern (21.12.2026); stammAenderbar: Bearbeiten-Knopf zeigen (ändern oder vorschlagen) */
+export const nurVorschlag = art => RR.nurVorschlag(S.benutzer, art, hol('rollenrechte'));
+export const stammAenderbar = art => darf(1) && (darfStamm(art) || nurVorschlag(art));
+export const STAMM_ZUSATZ = RR.STAMM_ZUSATZ;
 export const STAMM_RECHTE = RR.STAMM_RECHTE;
 export const ROLLEN_EINSTELLBAR = RR.ROLLEN_EINSTELLBAR;
 /** Vorgabe der Rolle {taetig, stamm, dok, abmelden}, wie eingestellt (Benutzer & Rechte › Vorgaben der Rollen) */

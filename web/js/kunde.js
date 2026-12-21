@@ -3,6 +3,7 @@
 import { A, UI, $, $$, esc, de, dialog, felder, lesen, pflicht, frage, sortDe, toast, mehrzahl, heute } from './kern.js';
 import { hol, liste, speichere } from './speicher.js';
 import * as F from './fach.js';
+import * as VS from './vorschlaege.js';
 import { kontaktFunktion } from './stamm.js';
 
 export const ADRESSARTEN = ['Rechnungsadresse', 'Lieferadresse', 'Sonstige'];
@@ -21,7 +22,7 @@ export function kundeAnsicht(el, kid) {
   const k = hol(kid);
   if (!k) { el.innerHTML = '<h1>Kunde nicht gefunden</h1><p><a href="#/">Zur Übersicht</a></p>'; return; }
   KID = kid;
-  const ed = F.darf(1) && F.darfStamm('kunde'), edO = F.darf(1) && F.darfStamm('objekt'), edA = F.darf(1) && F.darfStamm('anlage'), jj = new Date().getFullYear(), AD = k.adressen || [], KO = k.kontakte || [];
+  const ed = F.stammAenderbar('kunde'), edO = F.darf(1) && F.darfStamm('objekt'), edA = F.darf(1) && F.darfStamm('anlage'), jj = new Date().getFullYear(), AD = k.adressen || [], KO = k.kontakte || [];
   // Befunde Teil E vom 18.12.2026 (E6, E7): Objekte mit ihren Anlagen stehen oben, jede Anlage genau einmal. Der Wartungsvertrag steht als Marke an der
   // Anlage; ein Objekt, an dem der Kunde nur Vertragskunde einer Anlage ist, erscheint mit „Vertragskunde“ und nur dieser Anlage.
   const Ob = F.objekteVon(kid).sort((x, y) => sortDe(x.objekt.name, y.objekt.name)), verbunden = new Set(Ob.map(x => x.objekt.id));
@@ -46,11 +47,11 @@ export function kundeAnsicht(el, kid) {
       : k.ausgeblendet ? `<p class="hinweis" id="kd-ausgeblendet">In der Klärungsliste ausgeblendet${k.ausgeblendet.behalten && hol(k.ausgeblendet.behalten) ? ` (behalten wurde <a href="#/kunde/${esc(k.ausgeblendet.behalten)}">${esc(hol(k.ausgeblendet.behalten).name)}</a>)` : ''}; seine Anlagen wurden gekündigt.</p>` : ''}
     ${k.zusammengefuehrt || k.ausgeblendet ? '' : F.ohneAnlage(kid) ? '<p class="hinweis" id="kd-ohne-anlage">Kunde ohne Anlage – in Übersicht und Suche nur mit „auch ohne Vertrag“ zu finden. Lege mit „＋ Objekt / Anlage“ eine Anlage an.</p>' : F.kundeSichtbar(kid) ? '' : `<p class="hinweis" id="kd-ohne-vertrag">Kunde ohne Wartungsvertrag: Keine seiner Anlagen hat einen Wartungsvertrag. Er erscheint deshalb nicht in der Übersicht und im Suchfenster (dort über den Filter ${nurEhemalig(kid) ? '„Ehemalige Anlagen“' : '„Ohne Wartungsvertrag“'} bzw. den Schalter „auch ohne Vertrag“).</p>`}
     <div class="titelzeile"><h2>Objekte und Anlagen <span class="mut">(${mehrzahl(G.filter(g => g.o).length, 'Objekt', 'Objekte')} · ${mehrzahl(nAn, 'Anlage', 'Anlagen')}${VA.length ? `, ${VA.length} mit Vertrag bei diesem Kunden` : ''})</span></h2>${edO ? `<div class="knopfreihe"><button class="b klein" data-a="kdObjektVerbinden">Objekt verbinden</button></div>` : ''}</div>
-    <div id="kd-objekte">${G.map(({ o, rolle, An }) => `<section class="karte kd-objekt"><div class="titelzeile"><h3>${o ? `<a href="#/objekt/${o.id}">${esc(o.name || '–')}</a>` : 'Ohne Objekt'} <span class="marke grau">${esc(rolle)}</span></h3>${edO && o ? `<button class="b klein" data-a="objektBearb" data-id="${o.id}">Bearbeiten</button>` : ''}</div>${o ? `<p class="mut">${esc(F.anschrift(o)) || '–'}</p>` : ''}
+    <div id="kd-objekte">${G.map(({ o, rolle, An }) => `<section class="karte kd-objekt"><div class="titelzeile"><h3>${o ? `<a href="#/objekt/${o.id}">${esc(o.name || '–')}</a>` : 'Ohne Objekt'} <span class="marke grau">${esc(rolle)}</span></h3>${F.stammAenderbar('objekt') && o ? `<button class="b klein" data-a="objektBearb" data-id="${o.id}">Bearbeiten</button>` : ''}</div>${o ? `<p class="mut">${esc(F.anschrift(o)) || '–'}</p>` : ''}
         ${An.length ? `<ul class="schlicht kd-anlagen">${An.map(a => anlageZeile(a, { kid, jj })).join('')}</ul>` : '<p class="leer">Keine Anlagen.</p>'}</section>`).join('') || '<p class="leer">Keine Objekte.</p>'}</div>
     ${AU.length ? `<section class="karte" id="kd-auftraege"><h2>Offene Aufträge <span class="mut">(${AU.length})</span></h2><ul class="schlicht kd-liste">${AU.map(au => { const a = hol(F.auftragAnlagen(au)[0] || '');
       return `<li><span><a href="#/auftrag/${encodeURIComponent(au.id)}"><b>${esc([au.nummer, au.titel].filter(Boolean).join(' · ') || 'Auftrag')}</b></a><br><small class="mut">${esc([a ? a.bez || F.typName(a.typ) : '', au.datum ? de(au.datum) : '', au.status].filter(Boolean).join(' · '))}</small></span></li>`; }).join('')}</ul></section>` : ''}
-    <div class="spalten">
+    ${VS.hinweisHtml(kid, ...G.map(g => g.o?.id))}<div class="spalten">
     <section class="karte" id="kd-stammdaten"><div class="titelzeile"><h2>Stammdaten</h2>${ed ? `<button class="b klein" data-a="kundeBearb" data-id="${kid}">Bearbeiten</button>` : ''}</div>
       <dl class="daten">${[['Name', k.name], ['Kundennummer', k.nr], ['Anschrift', F.anschrift(k)], ['Telefon', k.telefon], ['E-Mail', k.email]].map(([t, v]) => `<dt>${t}</dt><dd>${esc(v || '–')}</dd>`).join('')}</dl>${k.notiz ? `<p class="notiz">${esc(k.notiz)}</p>` : ''}
       ${F.darf(2) ? `<p><button class="b mini gefahr" data-a="kundeLoeschen" data-id="${kid}">Kunde löschen</button></p>` : ''}</section>
@@ -94,9 +95,9 @@ A.kdAdresse = async el => {
   const r = await dialog(i >= 0 ? 'Adresse bearbeiten' : 'Weitere Adresse', `<div class="raster">${felder([['art', 'Art', 'wahl', { werte: ADRESSARTEN, pflicht: true }], ['name', 'Name / Firma', 'text', { pflicht: true, max: 120 }],
     ['strasse', 'Straße und Hausnummer', 'text', { max: 120 }], ['plz', 'PLZ', 'text', { max: 10 }], ['ort', 'Ort', 'text', { max: 80 }], ['notiz', 'Notiz', 'text', { max: 300 }]], w)}</div>`, {
     knoepfe: `${i >= 0 ? '<button class="b gefahr" value="weg">Entfernen</button>' : ''}<button type="button" class="b" data-zu>Abbrechen</button><button class="b primaer" value="ok">Speichern</button>`,
-    beiOk: d => { pflicht(d); const x = lesen(d); if (i >= 0) L[i] = x; else L.push(x); speichere('kunde', KID, { adressen: L }); }
+    beiOk: d => { pflicht(d); const x = lesen(d); if (i >= 0) L[i] = x; else L.push(x); VS.stammSpeichern('kunde', KID, { adressen: L }, { namen: { adressen: 'Weitere Adressen' } }); }
   });
-  if (r === 'weg' && await frage('Adresse entfernen', 'Diese Adresse entfernen?', 'Entfernen')) { L.splice(i, 1); speichere('kunde', KID, { adressen: L }); }
+  if (r === 'weg' && await frage('Adresse entfernen', 'Diese Adresse entfernen?', 'Entfernen')) { L.splice(i, 1); VS.stammSpeichern('kunde', KID, { adressen: L }, { namen: { adressen: 'Weitere Adressen' } }); }
   if (r) UI.neuZeichnen();
 };
 const datumZeile = (d = { art: 'Telefon', wert: '' }) => `<li><select aria-label="Art">${DATENARTEN.map(a => `<option ${a === d.art ? 'selected' : ''}>${a}</option>`).join('')}</select><input value="${esc(d.wert)}" aria-label="Wert" maxlength="120"><button type="button" class="b mini" data-a="kdDatumWeg" aria-label="Kontaktdatum entfernen">×</button></li>`;
@@ -110,10 +111,10 @@ A.kdKontakt = async el => {
       pflicht(d); const x = lesen(d);
       x.daten = $$('.kd-daten li', d).map(li => ({ art: $('select', li).value, wert: $('input', li).value.trim() })).filter(z => z.wert);
       if (x.daten.some(z => z.art === 'E-Mail' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(z.wert))) throw new Error('Bitte eine gültige E-Mail-Adresse eintragen.');
-      delete x.position; if (i >= 0) { const { position, ...alt } = L[i]; L[i] = { ...alt, ...x }; } else L.push(x); speichere('kunde', KID, { kontakte: L });
+      delete x.position; if (i >= 0) { const { position, ...alt } = L[i]; L[i] = { ...alt, ...x }; } else L.push(x); VS.stammSpeichern('kunde', KID, { kontakte: L }, { namen: { kontakte: 'Ansprechpartner' } });
     }
   });
-  if (r === 'weg' && await frage('Ansprechpartner entfernen', 'Diesen Ansprechpartner entfernen?', 'Entfernen')) { L.splice(i, 1); speichere('kunde', KID, { kontakte: L }); }
+  if (r === 'weg' && await frage('Ansprechpartner entfernen', 'Diesen Ansprechpartner entfernen?', 'Entfernen')) { L.splice(i, 1); VS.stammSpeichern('kunde', KID, { kontakte: L }, { namen: { kontakte: 'Ansprechpartner' } }); }
   if (r) UI.neuZeichnen();
 };
 A.kdDatumNeu = el => { const u = $('.kd-daten', el.closest('dialog')); u.insertAdjacentHTML('beforeend', datumZeile()); $('li:last-child input', u).focus(); };
