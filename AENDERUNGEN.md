@@ -7,6 +7,7 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 - **Kopf eines Schritts aufgeräumt:** Oben stehen Stand, Datum, Anlage, Kunde › Objekt und die TAB, darunter eine feste Knopfzeile mit gleich hohen Knöpfen: links „Kunde“ und „＋ Schritt“, rechts die Knöpfe des Vorgangs (z. B. „Protokoll ansehen“) mit „⋯“ am Ende. Am Handy stehen die Knöpfe des Vorgangs oben, darunter „Kunde“ und „＋ Schritt“ gleich breit nebeneinander. Im internen Auftrag mit einem Vorgang steht der Name nicht mehr doppelt (Seitentitel und Kopf). (`web/js/auftrag.js`, `web/app.css`)
 - **Knopf der Navigationsleiste am Handy:** Statt eines zweiten „☰“ neben dem Hauptmenü ist die ganze Zeile der Knopf – mit eigenem Symbol, Schritt und Abschnitt und „Abschnitte ›“. (`web/js/auftragsnav.js`, `web/app.css`)
+
 ### Link „Hilfe“ (20.12.2026)
 - Der Link zu den Anleitungen im Wiki heißt überall **„Hilfe“** statt „? Anleitung“ – in allen Dialogen und Seiten, in den Einstellungen und in den Wiki-Artikeln, die ihn erklären (`web/js/wiki.js`, `web/js/koppeln.js`, `web/wiki.json`; Vorgabe in `docs/VORGABEN.md`).
 
