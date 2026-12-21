@@ -36,13 +36,19 @@ t(RR.abmeldenWirksam({ rolle: 'Techniker' }, EA, 5).min === 5 && RR.abmeldenWirk
 t(RR.abmeldenWirksam({ rolle: 'Projektleiter' }, EA, 30).min === 30 && RR.abmeldenWirksam({ rolle: 'Projektleiter' }, EA, '').min === 0, 'Wirksam: ohne Vorgabe entscheidet das Gerät');
 t(RR.abmeldenText(0) === 'nie' && RR.abmeldenText(15) === '15 Minuten' && RR.abmeldenText(60) === '1 Stunde' && RR.abmeldenText(240) === '4 Stunden', 'abmeldenText');
 
+// Änderungen vorschlagen (21.12.2026)
+t(RR.nurVorschlag({ rolle: 'Monteur' }, 'kunde') && !RR.nurVorschlag({ rolle: 'Techniker' }, 'kunde') && !RR.nurVorschlag({ rolle: 'Benutzer' }, 'kunde'), 'nurVorschlag: Monteur schlägt vor, Techniker ändert selbst, Benutzer gar nicht');
+t(!RR.nurVorschlag({ rolle: 'Monteur', rechte: { stamm: [] } }, 'kunde') && RR.nurVorschlag({ rolle: 'Techniker', rechte: { stamm: ['vorschlag'] } }, 'objekt'), 'nurVorschlag: eigene Liste des Kontos');
+t(gleich(RR.vorgabe('Techniker', { Techniker: { stamm: ['vorschlag', 'quatsch'] } }).stamm, ['vorschlag']), 'Vorgabe: „vorschlag“ bleibt in der Stammdaten-Liste erhalten');
+
 // Gleichstand mit server.py
 const py = `import sys, json; sys.path[:0] = [${JSON.stringify(BASIS)}, ${JSON.stringify(BASIS + '/lib')}]; import server as S
-print(json.dumps({"rollen": S.ROLLEN, "stufe": S.STUFE, "vorgabe": S.ROLLEN_VORGABE, "stamm": S.STAMM_RECHTE, "anlage": sorted(S.STAMM_ANLAGE), "frei": {k: sorted(v) for k, v in S.STAMM_FREI.items()}, "taetig": list(S.TAETIGKEITEN), "dok": S.DOK_RECHTE, "dokNamen": S.DOK_RECHT_NAMEN, "abmelden": S.ABMELDEN_MIN}))`;
+print(json.dumps({"rollen": S.ROLLEN, "stufe": S.STUFE, "vorgabe": S.ROLLEN_VORGABE, "stamm": S.STAMM_RECHTE, "anlage": sorted(S.STAMM_ANLAGE), "frei": {k: sorted(v) for k, v in S.STAMM_FREI.items()}, "taetig": list(S.TAETIGKEITEN), "dok": S.DOK_RECHTE, "dokNamen": S.DOK_RECHT_NAMEN, "abmelden": S.ABMELDEN_MIN, "zusatz": S.STAMM_ZUSATZ}))`;
 const SRV = JSON.parse(execFileSync('python3', ['-c', py], { encoding: 'utf8' }));
 t(gleich(SRV.rollen, RR.ROLLEN) && gleich(SRV.stufe, RR.STUFE), 'ROLLEN und STUFE gleichen server.py', SRV.rollen);
 t(gleich(SRV.vorgabe, RR.ROLLEN_VORGABE), 'ROLLEN_VORGABE gleicht server.py', SRV.vorgabe);
 t(gleich(SRV.stamm, RR.STAMM_RECHTE) && gleich(SRV.anlage, [...RR.STAMM_ANLAGE].sort()) && gleich(SRV.frei, RR.STAMM_FREI), 'STAMM_RECHTE, STAMM_ANLAGE und STAMM_FREI gleichen server.py');
 t(gleich(SRV.dok, RR.DOK_RECHTE) && gleich(SRV.dokNamen, RR.DOK_RECHT_NAMEN) && gleich(SRV.abmelden, RR.ABMELDEN_MIN), 'DOK_RECHTE, DOK_RECHT_NAMEN und ABMELDEN_MIN gleichen server.py');
+t(gleich(SRV.zusatz, RR.STAMM_ZUSATZ), 'STAMM_ZUSATZ gleicht server.py');
 t(SRV.taetig.every(k => RR.vorgabe('Projektleiter').taetig.includes(k)), 'Projektleiter: alle Tätigkeiten von server.py bekannt');
 console.log(`\nRollenrechte: ${ok} bestanden, ${fehl} fehlgeschlagen`); process.exit(fehl ? 1 : 0);

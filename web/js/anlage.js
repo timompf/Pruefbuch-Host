@@ -5,6 +5,7 @@ import { A, UI, $, $$, esc, de, heute, jetztIso, uid, dialog, frage, hinweis, fe
 import { anleitungLink } from './wiki.js';
 import { S, hol, liste, speichere, loesche, dateiAblegen, dateiUrl, dateienListe, api } from './speicher.js';
 import * as F from './fach.js';
+import * as VS from './vorschlaege.js';
 import { kundenteilHtml } from './kunde.js';
 import * as PH from './phasen.js';
 import * as BER from './bereiche.js';
@@ -65,7 +66,8 @@ function melderalterLeiste(a) {
 function uebersicht(c, a) {
   const o = F.objektVon(a), k = F.kundeVon(a), jj = new Date().getFullYear();
   const pr = F.pruefungenVon(a.id).filter(F.gueltig)[0], te = liste('termin', t => t.anlage === a.id && !t.erledigt && t.datum >= heute()).sort((x, y) => sortDe(x.datum, y.datum))[0];
-  const ed = F.darf(1), edK = ed && F.darfStamm('kunde'), edO = ed && F.darfStamm('objekt'), edA = ed && F.darfStamm('anlage');
+  const ed = F.darf(1), edA = ed && F.darfStamm('anlage');
+  const vkK = F.stammAenderbar('kunde'), vkO = F.stammAenderbar('objekt'), vkA = F.stammAenderbar('anlage');     // ändern oder Änderung vorschlagen (21.12.2026)
   const offen = F.offeneAuftraege(a.id).length + liste('pruefung', p => p.anlage === a.id && p.status === 'laufend').length;      // Teil E (E16): offene Aufträge und laufende Prüfungen
   c.innerHTML = `<div class="kacheln an-kennzahlen">
     <div class="kachel"><h3>Wartung ${jj}</h3><div class="qreihe">${(() => { const qs = [1, 2, 3, 4].map(q => F.quartalStatus(a, jj, q)); return F.felderVon(a).map(f => { const q = f.q ? qs[f.q - 1] : qs[Math.ceil((new Date().getMonth() + 1) / 3) - 1]; return `<span class="q ${q.s === '-' ? 'strich' : q.s}" title="${esc(f.t)}">${esc(f.t)}</span>`; }).join(''); })()}</div></div>
@@ -79,17 +81,17 @@ function uebersicht(c, a) {
       const offen = plausOffen(a).length;
       return `<details class="karte plauskarte" data-plaus="${a.id}" ${offen || PLAUS_AUF.has(a.id) ? 'open' : ''}><summary>⚠ Hinweise der Plausibilitätsprüfung: ${an.length + ne.length}${offen ? `, davon ${offen} nicht bestätigt` : ', alle als zulässige Abweichung bestätigt'}</summary>${plausHtml(an, a.abw, 'a:' + a.id, !ed)}
       ${ne.map(h => plausHtml([h], (a.netz || []).find(n => n.id === h.netz)?.abw, `n:${a.id}:${h.netz}`, !ed)).join('')}</details>`; })()}
-    <section class="karte vorort" id="an-vorort"><div class="titelzeile"><h2>Vor Ort</h2>${edO && o ? `<div class="knopfreihe"><button class="b klein" data-a="kontaktNeu" data-o="${o.id}">＋ Ansprechpartner</button></div>` : ''}</div>
-      ${kundenteilHtml({ anlage: a, objekt: o, kunde: k, kontaktKnopf: edO && o ? (x, i) => `<button class="b mini" data-a="kontaktBearb" data-o="${o.id}" data-i="${i}">Bearbeiten</button>` : null })}</section>
-    <div class="spalten">
-    <div class="karte"><div class="titelzeile"><h2>Vertragskunde</h2><div class="knopfreihe">${edK && k ? `<button class="b klein" data-a="kundeBearb" data-id="${k.id}">Bearbeiten</button>` : ''}${edA ? '<button class="b klein" data-a="anVertragskunde">ändern</button>' : ''}</div></div>
+    <section class="karte vorort" id="an-vorort"><div class="titelzeile"><h2>Vor Ort</h2>${vkO && o ? `<div class="knopfreihe"><button class="b klein" data-a="kontaktNeu" data-o="${o.id}">＋ Ansprechpartner</button></div>` : ''}</div>
+      ${kundenteilHtml({ anlage: a, objekt: o, kunde: k, kontaktKnopf: vkO && o ? (x, i) => `<button class="b mini" data-a="kontaktBearb" data-o="${o.id}" data-i="${i}">Bearbeiten</button>` : null })}</section>
+    ${VS.hinweisHtml(a.id, o?.id, k?.id)}<div class="spalten">
+    <div class="karte"><div class="titelzeile"><h2>Vertragskunde</h2><div class="knopfreihe">${vkK && k ? `<button class="b klein" data-a="kundeBearb" data-id="${k.id}">Bearbeiten</button>` : ''}${edA ? '<button class="b klein" data-a="anVertragskunde">ändern</button>' : ''}</div></div>
       <dl class="daten">${[['Name', k?.name], ['Kundennummer', k?.nr], ['Anschrift', F.anschrift(k)]].map(([t, v]) => `<dt>${t}</dt><dd>${esc(v || '–')}</dd>`).join('')}</dl>${k ? `<p><a href="#/kunde/${k.id}">Kundenseite: alle Objekte, Adressen und Ansprechpartner</a></p>` : ''}${k?.notiz ? `<p class="notiz">${esc(k.notiz)}</p>` : ''}
       ${(() => { const KL = F.kundenVon(o); return KL.length ? `<h3>Kunden des Objekts</h3><ul class="schlicht" id="an-kunden">${KL.map(v => `<li><a href="#/kunde/${esc(v.kunde)}">${esc(hol(v.kunde)?.name || '–')}</a> <span class="marke grau">${esc(v.rolle)}</span>${v.protokolle ? ' <small class="mut">erhält Protokolle</small>' : ''}</li>`).join('')}</ul>` : '<ul class="schlicht" id="an-kunden"><li class="mut">Kein Kunde mit dem Objekt verbunden.</li></ul>'; })()}
       ${F.darf(2) && k ? `<button class="b mini gefahr" data-a="kundeLoeschen" data-id="${k.id}">Kunde löschen</button>` : ''}</div>
-    <div class="karte" id="an-objekt"><div class="titelzeile"><h2>Objekt</h2><div class="knopfreihe">${karteKnopf(F.anschrift(o))}${edO && o ? `<button class="b klein" data-a="objektBearb" data-id="${o.id}">Bearbeiten</button>` : ''}${edA ? '<button class="b klein" data-a="anObjekt">ändern</button>' : ''}</div></div>
+    <div class="karte" id="an-objekt"><div class="titelzeile"><h2>Objekt</h2><div class="knopfreihe">${karteKnopf(F.anschrift(o))}${vkO && o ? `<button class="b klein" data-a="objektBearb" data-id="${o.id}">Bearbeiten</button>` : ''}${edA ? '<button class="b klein" data-a="anObjekt">ändern</button>' : ''}</div></div>
       <dl class="daten">${[['Name', o?.name], ['Straße', o?.strasse], ['PLZ / Ort', [o?.plz, o?.ort].filter(Boolean).join(' ')], ['Fahrzone', o?.zone]].map(([t, v]) => `<dt>${t}</dt><dd>${esc(v || '–')}</dd>`).join('')}</dl>${o ? `<p><a href="#/objekt/${o.id}">Objektseite: Kunden mit Rolle und alle Anlagen</a></p>` : ''}
       ${F.darf(2) && o ? ` <button class="b mini gefahr" data-a="objektLoeschen" data-id="${o.id}">Objekt löschen</button>` : ''}</div>
-    <div class="karte"><div class="titelzeile"><h2>Anlage und Vertrag</h2><div class="knopfreihe"><button class="b klein" data-a="qrSchild" data-id="${a.id}" title="Anlagenkennung als QR-Code">QR-Kennung</button>${edA ? `<button class="b klein" data-a="anlageBearb">Bearbeiten</button>` : ''}</div></div>
+    <div class="karte"><div class="titelzeile"><h2>Anlage und Vertrag</h2><div class="knopfreihe"><button class="b klein" data-a="qrSchild" data-id="${a.id}" title="Anlagenkennung als QR-Code">QR-Kennung</button>${vkA ? `<button class="b klein" data-a="anlageBearb">Bearbeiten</button>` : ''}</div></div>
       <dl class="daten">${[['Typ', F.typName(a.typ)], ['Anlagennummer', a.anr], ['Vertragsart', a.vertrag], ['Wartungsintervall', F.planText(a)],
       ['Wartungszeit im Jahr', a.zeit ? komma(a.zeit) + ' h' : ''], ['Techniker', a.techniker], ['Zentrale', [a.hersteller, a.modell].filter(Boolean).join(' ')], ['Standort', a.standort], ['Bemerkung zur Zentrale', a.zbem], ['Firmware', a.firmware],
       ['Übertragungseinrichtung', F.typInfo(a.typ).ue ? (F.ueDa(a) ? 'vorhanden' : 'keine') : ''], ['Notstromversorgung', F.notstromDa(a) ? 'vorhanden' : 'keine'],
@@ -111,14 +113,15 @@ export async function anlageBearbeiten(id = AID) {
     ['bedienfelder', 'Standorte abgesetzter Bedienfelder', 'textlang', { zeilen: 2 }], ['profil', 'Schnittstellenprofil (Mitlesen)', 'text', { platz: 'beispiel' }], ['notiz', 'Notiz (nur hier sichtbar)', 'textlang'],
     ['ehemalig', 'Ehemalige Anlage – nicht mehr betreut (verschwindet aus Übersicht und Listen; Protokolle bleiben erhalten)', 'check', { breit: true }]];
   const w = { ...a, ue: F.ueDa(a), notstrom: F.notstromDa(a), zeit: a.zeit ? komma(a.zeit) : '' };
-  if (await dialog('Anlage bearbeiten', `<div class="raster">${felder(app.AFELD(a.typ), w)}${app.sollFeld(a)}${felder(zus, w)}</div>`, {
+  if (await dialog(VS.vorschlagTitel('anlage', 'Anlage bearbeiten'), `${VS.vorschlagHinweisDialog('anlage')}<div class="raster">${felder(app.AFELD(a.typ), w)}${app.sollFeld(a)}${felder(zus, w)}</div>`, {
     breit: true, beiOk: d => {
       pflicht(d); const x = lesen(d), plan = app.sollLesen(d, a), soll = plan.soll || [true, true, true, true];
       if (!soll.some(Boolean) && x.vertrag !== 'Kein Wartungsvertrag') throw new Error('Wähle ein Wartungsintervall (ohne Wartungsvertrag: „keine Wartung“ möglich).');
       if (x.anr && liste('anlage', y => y.id !== id && !y.zusammengefuehrt && y.anr && klein(y.anr) === klein(x.anr)).length) throw new Error('Diese Anlagennummer gibt es schon.');
       if (ti.notstromFeld && 'notstrom' in x) x.seiten = { ...(a.seiten || {}), [ti.notstromFeld]: x.notstrom ? 'Ja' : 'Nein' };   // eine Angabe, nicht zwei
       if (x.typ !== a.typ && ((a.gruppen || []).length || F.pruefungenVon(id).length) && !d._typ) { d._typ = 1; throw new Error('Der Anlagentyp ändert Prüfpunkte und Seiten; vorhandene Prüfungen behalten ihren Stand. Zum Bestätigen noch einmal klicken.'); }
-      speichere('anlage', id, { ...x, intervall: plan.intervall, start: plan.start, zeit: x.zeit ? zahl(x.zeit) : null, soll });
+      if (VS.stammSpeichern('anlage', id, { ...x, intervall: plan.intervall, start: plan.start, zeit: x.zeit ? zahl(x.zeit) : null, soll },
+        { namen: { ...VS.namenAus(app.AFELD(a.typ), zus), intervall: 'Wartungsintervall', start: 'Beginn des Intervalls', soll: 'Wartungsquartale' } }) !== 'gespeichert') return;   // Vorschlag: Kunde bleibt, wie er ist
       const kd = F.kundeVon(hol(id)); if (F.ausblendungAufheben(kd, hol(id))) speichere('kunde', kd.id, { ausgeblendet: null });   // bewusst wieder unter Vertrag: Kunde nicht mehr ausgeblendet
     }
   })) UI.neuZeichnen();
