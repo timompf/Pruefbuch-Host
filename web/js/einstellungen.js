@@ -115,7 +115,7 @@ A.logoHoch = async () => {
 };
 
 /** Rollen kurz erklärt (Mein Konto, Benutzer & Rechte) */
-const ROLLEN_TEXT = 'Benutzer: lesen · Monteur: Instandsetzung, Mängel, Anlagentechnik (keine Prüfungen, keine Stammdaten) · Techniker: prüfen, Mängel, Einsätze, Anlagen pflegen · Projektleiter: zusätzlich löschen, stornieren, gleichzeitige Änderungen klären · Administrator: alles, auch Benutzer, Listen und Sicherung.';
+const ROLLEN_TEXT = 'Benutzer: lesen · Monteur: Instandsetzung, Mängel, Anlagentechnik (keine Prüfungen, keine Stammdaten) · Techniker: prüfen, Mängel, Einsätze, Anlagen pflegen · Projektleiter: zusätzlich stornieren, gleichzeitige Änderungen klären, mitgeliefert auch löschen, Import, Wiki (einstellbar) · Administrator: alles, auch Benutzer, Listen und Sicherung.';
 async function konto(c) {
   const { T } = await geraetTeile();
   if (!c.isConnected) return;   // inzwischen neu gezeichnet (Hintergrund-Abgleich): diese Fassung verwerfen
@@ -146,7 +146,17 @@ async function benutzer(c) {
     <h3>Selbst registrieren</h3><p><label class="check"><input type="checkbox" id="vg-reg" data-c="bnRegistrierung" ${reg ? 'checked' : ''}> Neue Kolleginnen und Kollegen dürfen sich auf der Anmeldeseite selbst registrieren</label> <small class="mut">(der Zugang gilt erst nach Freigabe durch einen Administrator)</small></p>`;
 }
 /** Vorgaben der Rollen (20.12.2026): was ein Konto ohne eigene Liste darf – Tätigkeiten und Stammdaten je Rolle, Administrator darf immer alles */
-const rvAngepasst = e => !!e && ['taetig', 'stamm', 'dok'].some(k => Array.isArray(e[k]));
+const rvAngepasst = e => !!e && ['taetig', 'stamm', 'dok', 'verw'].some(k => Array.isArray(e[k]));
+/** Zeitwerte einer Rolle (abmelden, sperrfrist), die beim Zurücksetzen der Haken erhalten bleiben */
+const rvZeiten = e => Object.fromEntries(['abmelden', 'sperrfrist'].filter(k => Number.isInteger(e?.[k]) && (k !== 'abmelden' || e[k])).map(k => [k, e[k]]));
+/** Einen Zeitwert der Rolle setzen (null = keine Vorgabe); angepasste Haken bleiben, sonst nur die Zeitwerte (ein Feld je Rolle) */
+function rvZeitSetzen(r, k, wert) {
+  const alt = (hol('rollenrechte') || {})[r], z = { ...rvZeiten(alt), [k]: wert };
+  if (wert === null || (k === 'abmelden' && !wert)) delete z[k];
+  const neu = F.ROLLEN_EINSTELLBAR.includes(r) && rvAngepasst(alt) ? { ...F.rollenVorgabe(r), abmelden: 0, sperrfrist: null, ...z } : Object.keys(z).length ? z : null;
+  speichere('einstellung', 'rollenrechte', { [r]: neu });
+}
+const sperrText = t => t === 0 ? 'unbegrenzt' : t === 1 ? '1 Tag' : `${t} Tage`;
 function rollenVorgabenHtml() {
   const E = hol('rollenrechte') || {}, R = F.ROLLEN_EINSTELLBAR, V = Object.fromEntries(R.map(r => [r, F.rollenVorgabe(r)]));
   const zeile = (art, k, t) => `<tr><td>${esc(t)}</td>${R.map(r => `<td class="mitte"><input type="checkbox" data-c="rvSetzen" data-rolle="${r}" data-art="${art}" data-k="${k}" ${V[r][art].includes(k) ? 'checked' : ''} aria-label="${esc(r)}: ${esc(t)}"></td>`).join('')}</tr>`;
@@ -155,9 +165,12 @@ function rollenVorgabenHtml() {
     <tr class="gruppe"><th colspan="${R.length + 1}">Tätigkeiten</th></tr>${Object.entries(F.TAETIGKEITEN).map(([k, t]) => zeile('taetig', k, t)).join('')}
     <tr class="gruppe"><th colspan="${R.length + 1}">Stammdaten</th></tr>${Object.entries({ ...F.STAMM_RECHTE, ...F.STAMM_ZUSATZ }).map(([k, t]) => zeile('stamm', k, t)).join('')}
     <tr class="gruppe"><th colspan="${R.length + 1}">Dokumente</th></tr>${Object.entries(F.DOK_RECHT_NAMEN).map(([k, t]) => zeile('dok', k, t)).join('')}
+    <tr class="gruppe"><th colspan="${R.length + 1}">Verwaltung</th></tr>${Object.entries(F.VERW_RECHTE).map(([k, t]) => zeile('verw', k, t)).join('')}
     </tbody></table></div>${R.some(r => rvAngepasst(E[r])) ? '<p><button class="b klein" data-a="rvAuslieferung">Auslieferungsstand der Vorgaben wiederherstellen</button></p>' : ''}
     <h3 id="ab-titel">Automatisch abmelden</h3><p class="mut klein">Spätestens nach dieser Zeit ohne Eingabe wird abgemeldet – im Browser und in der App. Am Gerät lässt sich nur eine kürzere Zeit wählen; unter „Rechte“ gilt je Konto ein eigener Wert.</p>
-    <div class="raster" id="abmeldenvorgaben">${F.ROLLEN.map(r => `<label class="feld"><span>${esc(r)}</span><select data-c="rvAbmelden" data-rolle="${r}" aria-label="Automatisch abmelden: ${esc(r)}">${F.ABMELDEN_MIN.map(m => `<option value="${m}" ${m === F.rollenVorgabe(r).abmelden ? 'selected' : ''}>${m ? 'nach ' + F.abmeldenText(m) : 'keine Vorgabe'}</option>`).join('')}</select></label>`).join('')}</div>`;
+    <div class="raster" id="abmeldenvorgaben">${F.ROLLEN.map(r => `<label class="feld"><span>${esc(r)}</span><select data-c="rvAbmelden" data-rolle="${r}" aria-label="Automatisch abmelden: ${esc(r)}">${F.ABMELDEN_MIN.map(m => `<option value="${m}" ${m === F.rollenVorgabe(r).abmelden ? 'selected' : ''}>${m ? 'nach ' + F.abmeldenText(m) : 'keine Vorgabe'}</option>`).join('')}</select></label>`).join('')}</div>
+    <h3 id="sf-titel">Sperrfrist</h3><p class="mut klein">Tage ohne Kontakt zum Server, bis die Daten auf dem Gerät verschlossen bleiben. „Allgemein“ = Vorgabe unter Geräte &amp; Kopplung (${sperrText(hol('vorgaben')?.sperrfristTage ?? 14)}); eine Frist am einzelnen Gerät geht vor.</p>
+    <div class="raster" id="sperrfristvorgaben">${F.ROLLEN.map(r => `<label class="feld"><span>${esc(r)}</span><select data-c="rvSperrfrist" data-rolle="${r}" aria-label="Sperrfrist: ${esc(r)}"><option value="">allgemein</option>${F.SPERRFRIST_TAGE.map(t => `<option value="${t}" ${t === F.rollenVorgabe(r).sperrfrist ? 'selected' : ''}>${sperrText(t)}</option>`).join('')}</select></label>`).join('')}</div>`;
 }
 A.rvSetzen = el => {
   const r = el.dataset.rolle, v = F.rollenVorgabe(r), L = new Set(v[el.dataset.art]);
@@ -166,14 +179,15 @@ A.rvSetzen = el => {
 };
 /** Automatisch abmelden je Rolle (21.12.2026): auch für Benutzer und Administrator; bei den übrigen Rollen bleiben die anderen Vorgaben erhalten (ein Feld je Rolle) */
 A.rvAbmelden = el => {
-  const r = el.dataset.rolle, m = +el.value, alt = (hol('rollenrechte') || {})[r];
-  speichere('einstellung', 'rollenrechte', { [r]: F.ROLLEN_EINSTELLBAR.includes(r) && rvAngepasst(alt) ? { ...F.rollenVorgabe(r), abmelden: m } : m ? { abmelden: m } : null });
+  const r = el.dataset.rolle, m = +el.value;
+  rvZeitSetzen(r, 'abmelden', m);
   toast(m ? `${r}: abmelden nach ${F.abmeldenText(m)} ohne Eingabe.` : `${r}: keine Vorgabe zum Abmelden.`);
 };
+A.rvSperrfrist = el => { const r = el.dataset.rolle, t = el.value === '' ? null : +el.value; rvZeitSetzen(r, 'sperrfrist', t); toast(t === null ? `${r}: allgemeine Sperrfrist.` : `${r}: Sperrfrist ${sperrText(t)}.`); };
 A.rvAuslieferung = async () => {
   if (!await frage('Vorgaben der Rollen', 'Für Monteur, Techniker und Projektleiter wieder die mitgelieferten Vorgaben verwenden?', 'Wiederherstellen')) return;
-  const E = hol('rollenrechte') || {};      // die Vorgabe zum automatischen Abmelden bleibt
-  speichere('einstellung', 'rollenrechte', Object.fromEntries(F.ROLLEN_EINSTELLBAR.map(r => [r, E[r]?.abmelden ? { abmelden: E[r].abmelden } : null]))); UI.neuZeichnen();
+  const E = hol('rollenrechte') || {};      // Abmelden und Sperrfrist bleiben
+  speichere('einstellung', 'rollenrechte', Object.fromEntries(F.ROLLEN_EINSTELLBAR.map(r => [r, Object.keys(rvZeiten(E[r])).length ? rvZeiten(E[r]) : null]))); UI.neuZeichnen();
 };
 A.bnRegistrierung = el => { speichere('einstellung', 'vorgaben', { registrierung: el.checked }); toast(el.checked ? 'Selbst registrieren ist erlaubt.' : 'Selbst registrieren ist abgeschaltet.'); };
 /** Geräte & Kopplung (Administrator): Einmal-Code, Anfragen, gekoppelte und angemeldete Geräte, Vorgaben für alle Geräte, Bluetooth */
@@ -307,11 +321,11 @@ async function hubAnfragen() {
   z.innerHTML = `${r.darf ? (offen.length ? `<table class="liste eng" id="ka-offen"><thead><tr><th>Angefordert</th><th>Konto</th><th>Gerät</th><th>Bemerkung</th><th></th></tr></thead><tbody>${offen.map(a => `<tr><td>${de(a.zeit)}</td><td>${esc(a.benutzer_name || '?')}</td><td>${esc(a.geraet || '')}</td><td><small>${esc(a.bemerkung || '')}</small></td>
     <td class="aktionen"><button class="b mini primaer" data-a="kcTun" data-id="${esc(a.id)}" data-w="frei">Freigeben</button> <button class="b mini" data-a="kcTun" data-id="${esc(a.id)}" data-w="ablehnen">Ablehnen</button></td></tr>`).join('')}</tbody></table>` : '<p class="mut">Keine offenen Anfragen.</p>') : ''}
     ${z.dataset.nurFreigabe ? '' : `<p id="ka-eigen">${eigen ? (eigen.status === 'frei' ? `Deine Anfrage wurde von ${esc(eigen.von || '')} freigegeben. <button class="b primaer" data-a="kcAbholen" data-id="${esc(eigen.id)}">Code anzeigen (einmalig)</button>`
-    : `Deine Anfrage vom ${de(eigen.zeit)}${eigen.geraet ? ' für „' + esc(eigen.geraet) + '“' : ''} wartet auf die Freigabe durch Administrator oder Projektleiter. <button class="b mini" data-a="kcTun" data-id="${esc(eigen.id)}" data-w="zurueck">Zurückziehen</button>`)
+    : `Deine Anfrage vom ${de(eigen.zeit)}${eigen.geraet ? ' für „' + esc(eigen.geraet) + '“' : ''} wartet auf die Freigabe (Administrator oder wer Kopplungen freigeben darf). <button class="b mini" data-a="kcTun" data-id="${esc(eigen.id)}" data-w="zurueck">Zurückziehen</button>`)
     : `${zuletzt ? `<span class="mut">Deine letzte Anfrage wurde abgelehnt (${esc(zuletzt.von || '')}). </span>` : ''}<button class="b" data-a="kcNeu">Kopplungscode für die App anfordern …</button>`}</p>`}`;
 }
 A.kcNeu = async () => {
-  const w = await dialog('Kopplungscode anfordern', `<p class="mut">Für die Android-App auf deinem Gerät. Administrator oder Projektleiter geben die Anfrage frei (als Administrator bekommst du den Code sofort); danach holst du hier einmalig den Einmal-Code ab (15 Minuten gültig) und gibst ihn in der App ein.</p>
+  const w = await dialog('Kopplungscode anfordern', `<p class="mut">Für die Android-App auf deinem Gerät. Die Anfrage gibt ein Administrator frei oder wer Kopplungen freigeben darf (als Administrator bekommst du den Code sofort); danach holst du hier einmalig den Einmal-Code ab (15 Minuten gültig) und gibst ihn in der App ein.</p>
     <div class="raster">${felder([['name', 'Welches Gerät?', 'text', { platz: 'z. B. Diensthandy' }], ['bemerkung', 'Bemerkung', 'text']])}</div>`, { okText: 'Anfordern', beiOk: d => lesen(d.querySelector('form')) });
   if (!w) return;
   let x; try { x = await api('kopplung/anfragen', { methode: 'POST', daten: w }); } catch (e) { toast(e.message, 'fehler'); return hubAnfragen(); }
@@ -391,13 +405,14 @@ async function bnDialog(b) {
 }
 function rechteText(b) {
   const r = b.rechte || {}, t = [];
-  const ab = Number.isInteger(r.abmelden) ? (r.abmelden ? `abmelden nach ${F.abmeldenText(r.abmelden)}` : 'ohne Abmelde-Vorgabe') : '';
+  const ab = [Number.isInteger(r.abmelden) ? (r.abmelden ? `abmelden nach ${F.abmeldenText(r.abmelden)}` : 'ohne Abmelde-Vorgabe') : '', Number.isInteger(r.sperrfrist) ? `Sperrfrist ${sperrText(r.sperrfrist)}` : ''].filter(Boolean).join(' · ');
   if (b.rolle === 'Administrator') return ab ? 'keine (Administrator) · ' + ab : 'keine (Administrator)';
   if (ab) t.push(ab);
   if (r.zugewiesen) t.push('nur zugewiesene Anlagen');
   if (r.kunden?.length) t.push(`${r.kunden.length} Kunde(n)`); if (r.anlagen?.length) t.push(`${r.anlagen.length} Anlage(n)`);
   if (r.typen?.length) t.push('Typen: ' + r.typen.join(', ')); if (r.hersteller?.length) t.push('Hersteller: ' + r.hersteller.join(', '));
   if (Array.isArray(r.taetig)) t.push(`${taetigListe(r, b.rolle).length} von ${Object.keys(F.TAETIGKEITEN).length} Tätigkeiten`);
+  if (Array.isArray(r.verw)) t.push(r.verw.length ? 'Verwaltung: ' + r.verw.map(k => ({ loeschen: 'löschen', import: 'Import', wiki: 'Wiki', kopplung: 'Kopplung' })[k]).join(', ') : 'keine Verwaltungsrechte');
   if (Array.isArray(r.stamm)) t.push(r.stamm.length ? 'Stammdaten: ' + r.stamm.map(k => ({ kunde: 'Kunden', objekt: 'Objekte', anlage: 'Anlagen', vorschlag: 'Vorschläge' })[k]).join(', ') : 'keine Stammdaten');
   if (r.taetigHer && Object.keys(r.taetigHer).length) t.push(`eigene Tätigkeiten für ${Object.keys(r.taetigHer).map(k => k.replace('|', ' ')).join(', ')}`);
   return t.join(' · ') || 'keine';
@@ -439,15 +454,18 @@ A.bnZugang = async () => {
 };
 /** Auswahl „Automatisch abmelden“ im Rechte-Dialog: Vorgabe der Rolle, ohne Vorgabe oder feste Minuten */
 const rcAbmelden = (b, r) => { const v = F.rollenVorgabe(b.rolle).abmelden, w = Number.isInteger(r.abmelden) ? String(r.abmelden) : '';
-  return `<fieldset class="feld breit" id="rc-ab"><legend>Automatisch abmelden</legend><label class="feld"><span>Ohne Eingabe abmelden</span><select id="rc-abmelden">
+  return `<fieldset class="feld breit" id="rc-ab"><legend>Abmelden und Sperrfrist</legend><label class="feld"><span>Ohne Eingabe abmelden</span><select id="rc-abmelden">
     <option value="" ${w === '' ? 'selected' : ''}>Vorgabe der Rolle (${v ? 'nach ' + F.abmeldenText(v) : 'keine'})</option>${F.ABMELDEN_MIN.map(m => `<option value="${m}" ${w === String(m) ? 'selected' : ''}>${m ? 'nach ' + F.abmeldenText(m) : 'keine Vorgabe (Gerät entscheidet)'}</option>`).join('')}</select></label>
-    <p class="mut klein">Obergrenze: am Gerät lässt sich nur eine kürzere Zeit wählen.</p></fieldset>`; };
-const rcAbmeldenLesen = (d, rechte) => { const v = $('#rc-abmelden', d).value; if (v !== '') rechte.abmelden = +v; return rechte; };
+    <p class="mut klein">Obergrenze: am Gerät lässt sich nur eine kürzere Zeit wählen.</p>${rcSperrfrist(b, r)}</fieldset>`; };
+const rcAbmeldenLesen = (d, rechte) => { const v = $('#rc-abmelden', d).value; if (v !== '') rechte.abmelden = +v; const s = $('#rc-sperrfrist', d)?.value ?? ''; if (s !== '') rechte.sperrfrist = +s; return rechte; };
+/** Auswahl „Sperrfrist“ im Rechte-Dialog (21.12.2026): Vorgabe der Rolle oder feste Tage */
+const rcSperrfrist = (b, r) => { const v = F.rollenVorgabe(b.rolle).sperrfrist, w = Number.isInteger(r.sperrfrist) ? String(r.sperrfrist) : '';
+  return `<label class="feld"><span>Sperrfrist (Tage ohne Kontakt zum Server)</span><select id="rc-sperrfrist"><option value="" ${w === '' ? 'selected' : ''}>Vorgabe der Rolle (${v === null ? 'allgemein' : sperrText(v)})</option>${F.SPERRFRIST_TAGE.map(t => `<option value="${t}" ${w === String(t) ? 'selected' : ''}>${sperrText(t)}</option>`).join('')}</select></label>`; };
 A.bnRechte = async el => {
   const b = JSON.parse(el.dataset.w), r = b.rechte || {};
   if (b.rolle === 'Administrator') {      // Administratoren dürfen alles; einstellbar ist nur das automatische Abmelden (21.12.2026)
     const okA = await dialog(`Rechte: ${b.name}`, `<p class="mut">Administratoren dürfen alles.</p>${rcAbmelden(b, r)}`, {
-      beiOk: async d => { const { abmelden, ...rest } = r; return api('benutzer/' + b.id, { methode: 'PUT', daten: { rechte: rcAbmeldenLesen(d, rest) } }); } });
+      beiOk: async d => { const { abmelden, sperrfrist, ...rest } = r; return api('benutzer/' + b.id, { methode: 'PUT', daten: { rechte: rcAbmeldenLesen(d, rest) } }); } });
     if (okA) { toast('Gespeichert. Gilt ab dem nächsten Abgleich des Geräts.'); UI.neuZeichnen(); }
     return;
   }
@@ -467,7 +485,9 @@ A.bnRechte = async el => {
     <datalist id="rc-herl">${[...new Set([...H, ...F.herstellerListe()])].map(h => `<option value="${esc(h)}">`).join('')}</datalist><button type="button" class="b klein" id="rc-herneu">＋ Regel</button></fieldset>
     <fieldset class="feld breit" id="rc-dok"><legend>Dokumente</legend><label class="check"><input type="checkbox" id="rc-dokalle" ${Array.isArray(r.dok) ? '' : 'checked'}> Vorgabe der Rolle</label><br>
     ${Object.entries(F.DOK_RECHT_NAMEN).map(([k, t]) => `<label class="check"><input type="checkbox" data-rcd="${k}" ${(Array.isArray(r.dok) ? r.dok : F.rollenVorgabe(b.rolle).dok).includes(k) ? 'checked' : ''}> ${esc(t)}</label>`).join('<br>')}
-    <p class="mut klein">Der Ersteller eines Dokuments darf dessen Siegel immer aufheben; Administratoren dürfen alles.</p></fieldset>${rcAbmelden(b, r)}`, {
+    <p class="mut klein">Der Ersteller eines Dokuments darf dessen Siegel immer aufheben; Administratoren dürfen alles.</p></fieldset>
+    <fieldset class="feld breit" id="rc-verw"><legend>Verwaltung</legend><label class="check"><input type="checkbox" id="rc-verwalle" ${Array.isArray(r.verw) ? '' : 'checked'}> Vorgabe der Rolle</label><br>
+    ${Object.entries(F.VERW_RECHTE).map(([k, t]) => `<label class="check"><input type="checkbox" data-rcv="${k}" ${(Array.isArray(r.verw) ? r.verw : F.rollenVorgabe(b.rolle).verw).includes(k) ? 'checked' : ''}> ${esc(t)}</label>`).join('<br>')}</fieldset>${rcAbmelden(b, r)}`, {
     breit: true, beiOk: async d => {
       const sel = id => [...$('#' + id, d).selectedOptions].map(o => o.value);
       const rechte = { kunden: sel('rc-k'), anlagen: sel('rc-a'), typen: sel('rc-t'), hersteller: sel('rc-h'), zugewiesen: $('#rc-zug', d).checked, ...($('#rc-alle', d).checked ? {} : { taetig: [...d.querySelectorAll('[data-rct]:checked')].map(c => c.dataset.rct), taetigV: 2 }) };
@@ -476,6 +496,7 @@ A.bnRechte = async el => {
       if (Object.keys(her).length) rechte.taetigHer = her;
       if (!$('#rc-stammalle', d).checked) rechte.stamm = [...d.querySelectorAll('[data-rcs]:checked')].map(c => c.dataset.rcs);   // 20.12.2026
       if (!$('#rc-dokalle', d).checked) rechte.dok = [...d.querySelectorAll('[data-rcd]:checked')].map(c => c.dataset.rcd);   // 16.12.2026 (2.6, 7)
+      if (!$('#rc-verwalle', d).checked) rechte.verw = [...d.querySelectorAll('[data-rcv]:checked')].map(c => c.dataset.rcv);   // 21.12.2026
       rcAbmeldenLesen(d, rechte);   // 21.12.2026
       return api('benutzer/' + b.id, { methode: 'PUT', daten: { rechte } });
     }

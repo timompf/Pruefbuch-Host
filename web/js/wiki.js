@@ -68,7 +68,7 @@ export function markdown(t) {
 }
 
 // ---------- Ansicht
-const darfBearbeiten = () => F.darf(2), darfVorschlagen = () => F.darf(1);
+const darfBearbeiten = () => F.darf(1) && F.darfVerw('wiki'), darfVorschlagen = () => F.darf(1);
 export async function wikiAnsicht(el, id) {
   await wikiLaden(); WK.id = id || '';
   const K = kategorien(), alle = artikelAlle(), sichtbar = alle.filter(a => WK.archiv || a.status !== 'archiviert');
@@ -139,7 +139,7 @@ async function editor(a) {
       return artikelSpeichern(a, daten, x.kommentar);
     }
   });
-  if (ok === 'vorschlag') toast('Vorschlag gesendet. Ein Projektleiter prüft ihn.');
+  if (ok === 'vorschlag') toast('Vorschlag gesendet. Wer das Wiki bearbeiten darf, prüft ihn.');
   else if (ok) { location.hash = '#/wiki/' + ok; UI.neuZeichnen(); }
 }
 document.addEventListener('input', e => {

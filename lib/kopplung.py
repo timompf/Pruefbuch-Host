@@ -323,7 +323,7 @@ def host_hub(h, m, t, q, ich):
             x["pwv"] = r["pw_stand"]
             ben.append(x)
         aus = {"benutzer": ben, "gebunden": ich["id"], "geraet": ich["hub_name"], "kennung": S.meta("kennung"), "version": S.VERSION, "art": ich["hub_art"],
-               "cfg": dict({k: S.cfg.get(k) for k in HUB_CFG}, offline_tage=ich["hub_frist"] if ich.get("hub_frist") is not None else S.offline_tage())}
+               "cfg": dict({k: S.cfg.get(k) for k in HUB_CFG}, offline_tage=ich["hub_frist"] if ich.get("hub_frist") is not None else S.offline_tage(ich))}
         g = d.execute("SELECT n.name FROM hubgeraete g JOIN benutzer n ON n.id=g.neu_benutzer WHERE g.id=?", (ich["hub"],)).fetchone()
         if g:
             aus["umbinden"] = {"an": g["name"]}
@@ -529,7 +529,7 @@ def anfrage_code(d, r):
 def host_anfragen(h, m, t, ich):
     """Angemeldet am Server: eigene Anfrage stellen und den Code einmal abholen; Administrator und Projektleiter geben frei oder lehnen ab."""
     d = S.db()
-    darf = S.STUFE[ich["rolle"]] >= 2
+    darf = S.darf_verw(ich, "kopplung")      # seit 21.12.2026 eigenes Recht (Auslieferung: ab Projektleiter)
     if not t and m == "GET":
         rows = d.execute("SELECT a.id,a.benutzer,a.geraet,a.bemerkung,a.zeit,a.status,a.von,a.entschieden,b.name AS benutzer_name FROM kopplung_anfragen a LEFT JOIN benutzer b ON b.id=a.benutzer"
                          + ("" if darf else " WHERE a.benutzer=?") + " ORDER BY a.zeit DESC LIMIT 100", () if darf else (ich["id"],)).fetchall()

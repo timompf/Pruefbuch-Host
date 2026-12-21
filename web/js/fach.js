@@ -91,7 +91,13 @@ export function darfDok(recht, dok = null, ich = S.benutzer) {
 export const LOESCHEN = { kunde: 2, objekt: 2, anlage: 2, pruefung: 2, mangel: 2, wiki: 2, klaerung: 2, einstellung: 3,
   buchung: 1, lieferschein: 1, plan: 2, marker: 1, messpunkt: 1, dokument: 2, aufgabe: 1, terminserie: 1, person: 3 };
 /** Darf dieses Konto Datensätze der Art löschen – und damit auch gelöschte wiederherstellen (P1.2, ohne Sonderregel „laufende Prüfung verwerfen“)? */
-export const darfLoeschen = art => stufe() >= (LOESCHEN[art] ?? 1);
+/** Arten, deren Löschen ein Verwaltungsrecht braucht (21.12.2026) – Kopie von VERW_LOESCHEN in server.py */
+export const VERW_LOESCHEN = { kunde: 'loeschen', objekt: 'loeschen', anlage: 'loeschen', pruefung: 'loeschen', klaerung: 'import', wiki: 'wiki' };
+export const darfLoeschen = art => VERW_LOESCHEN[art] ? darf(1) && darfVerw(VERW_LOESCHEN[art]) : stufe() >= (LOESCHEN[art] ?? 1);
+/** Verwaltungsrecht (löschen, import, wiki, kopplung) – Konto vor Rolle, Administrator immer (21.12.2026) */
+export const darfVerw = recht => RR.darfVerw(S.benutzer, recht, hol('rollenrechte'));
+export const VERW_RECHTE = RR.VERW_RECHTE;
+export const SPERRFRIST_TAGE = RR.SPERRFRIST_TAGE;
 /** Felder für „Eintrag wiederherstellen“ aus den offenen Konflikten eines Datensatzes: älteste zuerst (die jüngste Fassung eines Felds gewinnt),
  *  ohne den Löschvermerk „weg“ und ohne unlesbare Werte. → { art, felder } */
 export function wiederherstellFelder(konflikte) {
@@ -102,7 +108,7 @@ export function wiederherstellFelder(konflikte) {
 /** Uneingeschränkte Sicht (Abschluss 1.6.0): Kundenlisten-Import und Klärungsliste nur ab Projektleiter ohne Freigabeliste, nicht „zugewiesen“ und
  *  nicht auf einem Gerät mit eingeschränktem Umfang – wie der Server (klaerung_schreibbar), der Klärungsfälle sonst weder schickt noch annimmt */
 export function volleSicht() {
-  if (!darf(2) || S.umfang === 'zugewiesen' || ['zugewiesen', 'nichts'].includes(S.geraet?.umfang)) return false;
+  if (!darfVerw('import') || S.umfang === 'zugewiesen' || ['zugewiesen', 'nichts'].includes(S.geraet?.umfang)) return false;
   if (darf(3)) return true;
   const rc = S.benutzer?.rechte || {};
   return !rc.zugewiesen && !['kunden', 'anlagen', 'typen', 'hersteller'].some(k => (rc[k] || []).length);

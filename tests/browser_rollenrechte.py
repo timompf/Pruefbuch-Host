@@ -130,6 +130,24 @@ try:
         pg.locator('#sv-liste [data-a="svAnnehmen"]').click(); pg.wait_for_selector("dialog[open]"); pg.locator("dialog[open] button.primaer").click(); pg.wait_for_timeout(500)
         L.pruefe(pg.evaluate("import('./js/speicher.js').then(m => m.hol('k1').telefon)") == "0711 123456", "Übernommen: Telefon am Kunden gesetzt")
         L.pruefe(pg.locator("#sv-liste").count() == 0 and pg.locator("#vg-sv-zaehler").count() == 0, "Nach dem Übernehmen keine offenen Vorschläge mehr")
+        # ---------- Verwaltungsrechte und Sperrfrist je Rolle (21.12.2026)
+        pg.goto(U.host + "/#/einstellungen/benutzer"); pg.wait_for_selector("#rollenvorgaben")
+        kv = '#rollenvorgaben input[data-rolle="%s"][data-art="verw"][data-k="%s"]'
+        L.pruefe(pg.locator(kv % ("Projektleiter", "loeschen")).is_checked() and not pg.locator(kv % ("Techniker", "wiki")).is_checked(), "Tabelle: Verwaltungsrechte wie bisher (ab Projektleiter)")
+        L.pruefe(pg.locator('#sperrfristvorgaben select[data-rolle]').count() == 5, "Sperrfrist: Auswahl für alle fünf Rollen")
+        pg.locator(kv % ("Techniker", "wiki")).check(); pg.wait_for_timeout(300)
+        pg.locator('#sperrfristvorgaben select[data-rolle="Techniker"]').select_option("7"); pg.wait_for_timeout(300)
+        e = hol(pg, "rollenrechte") or {}
+        L.pruefe("wiki" in e.get("Techniker", {}).get("verw", []) and e["Techniker"].get("sperrfrist") == 7 and e["Techniker"].get("abmelden") == 5, "Verwaltungsrecht und Sperrfrist gespeichert, Abmelden bleibt", e)
+        pg.locator('tr', has_text="Mia Montage").locator('[data-a="bnRechte"]').click(); pg.wait_for_selector("#rc-verw")
+        L.pruefe(pg.locator("#rc-verwalle").is_checked() and pg.locator("#rc-sperrfrist").count() == 1, "Rechte-Dialog: Verwaltung (Vorgabe der Rolle) und Sperrfrist")
+        pg.keyboard.press("Escape"); pg.wait_for_timeout(300)
+        st = anmelden(b, "tom", "tomgeheim12")
+        for _ in range(2):
+            pg.evaluate(SYNC); pg.wait_for_timeout(600); st.evaluate(SYNC); st.wait_for_timeout(600)
+        st.goto(U.host + "/#/wiki"); st.wait_for_selector('[data-a="wkNeu"]')
+        L.pruefe("Artikel vorschlagen" not in st.inner_text('[data-a="wkNeu"]'), "Techniker mit Recht „Wiki“: „＋ Artikel“ statt „Artikel vorschlagen“", st.inner_text('[data-a="wkNeu"]'))
+        L.pruefe(not st.evaluate("import('./js/fach.js').then(F => F.darfLoeschen('kunde') || F.volleSicht())"), "Techniker: kein Löschen, kein Kundenimport")
         for s in (pg, sm, st):
             L.pruefe(not s.fehler, "keine Skriptfehler", s.fehler)
         b.close()

@@ -40,7 +40,7 @@ beobachte((ids, quelle) => { if (quelle !== 'status' && KI.rows && ids?.length) 
 /** Auswahl für aenderungenAus (Spec 4.6/4.9): abgewählte Zeilen, Rückfragen, angekreuzte Kündigungen (nur mit „vollständig“), abgewählte Einzeländerungen */
 const wahl = P => ({ aus: new Set(P.zeilen.filter(z => (z.status === 'neu' || z.status === 'geaendert') && KI.aus.has(z.zeile)).map(z => z.zeile)), rueckfragen: { ...KI.rueckfragen }, kuendigen: new Set(kuendigWahl(P)), aenderungAus: new Set(KI.aenderungAus), kuendigungDatei: new Set(KI.kuendDatei) });
 const ctxAus = (vorschau = false) => { let n = 0; return { hol, alle: art => liste(art), uid: vorschau ? art => `vorschau-${art}-${++n}` : art => uid(art[0]), datei: KI.datei, datum: heute(), zeit: jetztIso(),   /* Ortszeit wie im Klärungsverlauf (Punkt 9) */ von: S.benutzer?.name || '',
-  typen: F.KAT.typen, eigenerTyp: F.eigenerTyp, darfTypen: F.darf(3), protokoll: !vorschau && F.darf(2), version: id => KI.versionen?.get(id) }; };
+  typen: F.KAT.typen, eigenerTyp: F.eigenerTyp, darfTypen: F.darf(3), protokoll: !vorschau && F.darfVerw('import'), version: id => KI.versionen?.get(id) }; };
 /** Änderungsliste zur aktuellen Auswahl ohne zu schreiben (Zähler der Kacheln und der Zusammenfassung) */
 const vorschau = P => aenderungenAus(P, wahl(P), ctxAus(true));
 /** für Tests und Fehlersuche: Plan und vorhergesagte Zahlen der aktuellen Auswahl */
@@ -50,7 +50,7 @@ const klaerungLink = () => `<a id="ki-klaerung-link" href="#/vorgaenge/klaerung"
 
 export function kundenImportAnsicht(el = $('#haupt')) {
   if (!F.darf(3)) KI.opt.unbekannteTypen = 'auslassen';   // Anlagentypen (Einstellungen) schreibt nur der Administrator
-  if (!F.darf(2)) { el.innerHTML = '<h1>Kundenliste importieren</h1><p class="hinweis">Dafür ist die Rolle Projektleiter nötig.</p>'; return; }
+  if (!F.darfVerw('import')) { el.innerHTML = '<h1>Kundenliste importieren</h1><p class="hinweis">Dafür fehlt dir das Recht „Kundenliste importieren“ (Einstellungen › Benutzer &amp; Rechte).</p>'; return; }
   if (!F.volleSicht()) { el.innerHTML = `<h1>Kundenliste importieren</h1><p class="hinweis" id="ki-nur-voll">${F.NUR_VOLLE_SICHT}</p>`; return; }   // Server nimmt Klärungsfälle sonst nicht an
   if (KI.rows && (KI.veraltet || (KI.plan && KI.planTech !== techStand()))) planen();
   const P = KI.plan, o = KI.opt;
@@ -93,7 +93,7 @@ export function kundenImportAnsicht(el = $('#haupt')) {
       ${tabelleHtml(Z.slice(KI.seite * JE_SEITE, (KI.seite + 1) * JE_SEITE), { aus: KI.aus, aenderungAus: KI.aenderungAus, kuendDatei: KI.kuendDatei, rueckfragen: KI.rueckfragen }, P)}
       <div class="werkzeug ki-seiten" id="ki-seiten"><button class="b" data-a="kiSeite" data-s="-1" ${KI.seite ? '' : 'disabled'}>‹ Zurück</button><span>Seite ${KI.seite + 1} von ${seiten} · ${mehrzahl(Z.length, 'Zeile', 'Zeilen')}</span><button class="b" data-a="kiSeite" data-s="1" ${KI.seite < seiten - 1 ? '' : 'disabled'}>Weiter ›</button></div>`;
     const nz = P.zeilen.filter(z => (z.status === 'neu' || z.status === 'geaendert') && !KI.aus.has(z.zeile)).length, kl = n.klaerungenNeu + n.klaerungenAktualisiert + n.klaerungenWiederOffen;
-    h += `<div class="weiterleiste"><button class="b" data-a="kiVerwerfen">Verwerfen</button><button class="b primaer" data-a="kiImport" ${L.ops.length || F.darf(2) ? '' : 'disabled'}>Importieren (${L.ops.length ? '' : 'keine Änderungen – nur Protokolleintrag, '}${mehrzahl(nz, 'Zeile', 'Zeilen')}${n.kuendigungenDatei + n.kuendigungenVorschlag ? `, ${n.kuendigungenDatei + n.kuendigungenVorschlag} gekündigt` : ''}${kl ? `, ${mehrzahl(kl, 'Klärungsfall', 'Klärungsfälle')}` : ''})</button></div>`;
+    h += `<div class="weiterleiste"><button class="b" data-a="kiVerwerfen">Verwerfen</button><button class="b primaer" data-a="kiImport" ${L.ops.length || F.darfVerw('import') ? '' : 'disabled'}>Importieren (${L.ops.length ? '' : 'keine Änderungen – nur Protokolleintrag, '}${mehrzahl(nz, 'Zeile', 'Zeilen')}${n.kuendigungenDatei + n.kuendigungenVorschlag ? `, ${n.kuendigungenDatei + n.kuendigungenVorschlag} gekündigt` : ''}${kl ? `, ${mehrzahl(kl, 'Klärungsfall', 'Klärungsfälle')}` : ''})</button></div>`;
   }
   h += protokollHtml(!P);
   el.innerHTML = h;
@@ -149,7 +149,7 @@ A.kiImport = async () => {
   planen(); const P = KI.plan; if (!P) { zeichnen(); return; }
   const L = vorschau(P);
   // Punkt 10: auch ohne Datenänderung ein Import – es wird nur der Eintrag im Importprotokoll („keine Änderungen“) geschrieben
-  if (!L.ops.length && !F.darf(2)) { toast('Dieser Import ändert nichts.'); zeichnen(); return; }
+  if (!L.ops.length && !F.darfVerw('import')) { toast('Dieser Import ändert nichts.'); zeichnen(); return; }
   const ok = await dialog('Zusammenfassung vor der Übernahme', `<p>Datei <b>${esc(KI.datei)}</b>${KI.opt.vollstaendig ? ' (vollständige Liste)' : ''}. Es wird erst nach „Importieren“ geschrieben, ganz oder gar nicht.</p>
     ${L.ops.length ? '' : '<p class="hinweis" id="ki-keine-aenderung">Dieser Import ändert keine Daten; es wird nur ein Eintrag im Importprotokoll („keine Änderungen“) geschrieben.</p>'}
     ${zahlenHtml(L.zahlen, nicht(P), 'ki-zusammenfassung')}${P.wiederSichtbar.length ? `<p class="mut">${mehrzahl(P.wiederSichtbar.length, 'Kunde wird', 'Kunden werden')} wieder sichtbar (wieder eine Anlage mit Vertrag).</p>` : ''}`, { okText: 'Importieren' });
