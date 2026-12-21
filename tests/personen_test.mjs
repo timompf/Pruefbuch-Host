@@ -7,7 +7,7 @@ const S = P.schluessel;
 t(S('MÜLLER HANS') === S('Hans Müller') && S('Hans Müller') === S('hans müller '), 'Schlüssel gleich für drei Schreibweisen', [S('MÜLLER HANS'), S('Hans Müller'), S('hans müller ')]);
 t(S('Hans  Müller') === S('Hans Müller') && S('Hans Mueller') === S('Hans Müller'), 'Schlüssel: Leerzeichen und ue/ü');
 t(S('Hans Meier') !== S('Hans Müller') && S('') === '' && S(null) === '', 'Schlüssel: Unterschiede, leer');
-t(JSON.stringify(P.FELDER) === JSON.stringify({ anlage: ['techniker'], termin: ['techniker'], auftrag: ['techniker'], pruefung: ['techniker[]'], buchung: ['techniker'], einsatz: ['techniker'] }), 'FELDER');
+t(JSON.stringify(P.FELDER) === JSON.stringify({ anlage: ['techniker'], termin: ['techniker'], auftrag: ['techniker', 'projektleiter'], pruefung: ['techniker[]'], buchung: ['techniker'], einsatz: ['techniker'] }), 'FELDER');
 const daten = {
   anlage: [{ id: 'a1', techniker: 'MÜLLER HANS' }, { id: 'a2', techniker: 'Hans Müller' }, { id: 'a3' }],
   termin: [{ id: 't1', techniker: 'hans müller ' }],

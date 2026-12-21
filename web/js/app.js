@@ -532,6 +532,7 @@ export async function terminDialog(aid, t = null, datum = '') {
       beiOk: d => {
         const x = lesen(d); pflicht(d);
         if (x.datum && (jahrVon(x.datum) !== +x.jahr)) throw new Error('Das Datum liegt nicht im gewählten Jahr.');
+        if (!F.darfTermin({ techniker: x.techniker }) || (t && !F.darfTermin(t))) throw new Error('Diesen Termin darfst du nicht planen: nur eigene Termine (als Techniker eingetragen). Einstellungen › Benutzer & Rechte.');
         speichere('termin', t?.id, { anlage: aid, jahr: +x.jahr, quartal: +x.quartal, datum: x.datum, zeit: x.zeit, art: x.art, techniker: x.techniker, notiz: x.notiz, erledigt: t?.erledigt || false });
       }
     });

@@ -4,10 +4,8 @@ Wer eine Aufgabe übernimmt, schreibt seinen Namen dahinter und legt einen Branc
 Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/superpowers/specs/` bzw. `docs/superpowers/plans/`. Erledigte Entwürfe und Pläne werden entfernt; sie bleiben im Git-Verlauf.
 
 ## In Arbeit
-- Vertrauliche Daten aus dem öffentlichen Repository: Testdaten, Prüftest, Regeln (Claude/Timon, Branch `claude/project-thread-7w0tfe`)
 
 ## Geplant
-- Rechteverwaltung: weitere Rechte nach Rückmeldung von Timon (Vorschlagsliste in Pull Request #101).
 - Reiterleisten außerhalb des Auftrags (Anlage, Einstellungen u. a.): bei genug Platz alle Reiter in der Zeile, „Mehr“ nur bei zu schmaler Zeile (Vorgabe 20.12.2026). Ein Ansatz in `web/js/leiste.js` steht im geschlossenen Pull Request #80.
 - Leiste links (wie im Auftrag) auch für Anlage und Einstellungen? – mit dem Auftraggeber klären.
 - Ereignisspeicher von Notifier INSPIRE (Excel mit „Datum & Uhrzeit“, „Ereignisdetails“) im Ereignisspeicher-Import auswerten.

@@ -68,7 +68,7 @@ export function markdown(t) {
 }
 
 // ---------- Ansicht
-const darfBearbeiten = () => F.darf(2), darfVorschlagen = () => F.darf(1);
+const darfBearbeiten = () => F.darf(1) && F.darfVerw('wiki'), darfVorschlagen = () => F.darf(1);
 export async function wikiAnsicht(el, id) {
   await wikiLaden(); WK.id = id || '';
   const K = kategorien(), alle = artikelAlle(), sichtbar = alle.filter(a => WK.archiv || a.status !== 'archiviert');
@@ -88,7 +88,7 @@ export async function wikiAnsicht(el, id) {
       <ul class="wikiliste">${L.map(x => `<li><a href="#/wiki/${x.id}"><b>${esc(x.titel)}</b></a> ${x.status !== 'freigegeben' ? `<span class="marke ${STATUS[x.status]?.[0] || 'grau'}">${esc(x.status)}</span>` : ''}<br><small class="mut">${esc((x.schlagworte || []).slice(0, 8).join(' · '))}</small></li>`).join('')}</ul>`;
   }
   el.innerHTML = `<div class="titelzeile"><h1>Wiki</h1><div class="knopfreihe">${darfVorschlagen() ? `<button class="b primaer" data-a="wkNeu">＋ ${darfBearbeiten() ? 'Artikel' : 'Artikel vorschlagen'}</button>` : ''}
-    ${darfBearbeiten() ? `<a class="b" href="#/wiki/vorschlaege">Vorschläge${offen.length ? ` <span class="marke rot">${offen.length}</span>` : ''}</a>${F.darf(3) ? '<button class="b" data-a="wkKatNeu">＋ Kategorie</button>' : ''}` : `<a class="b" href="#/wiki/vorschlaege">Meine Vorschläge</a>`}</div></div>
+    ${darfBearbeiten() ? `<a class="b" href="#/wiki/vorschlaege">Vorschläge${offen.length ? ` <span class="marke rot">${offen.length}</span>` : ''}</a>${F.darfVerw('wiki') ? '<button class="b" data-a="wkKatNeu">＋ Kategorie</button>' : ''}` : `<a class="b" href="#/wiki/vorschlaege">Meine Vorschläge</a>`}</div></div>
     <div class="seitenlayout"><nav class="seitenmenue wikinav"><input type="search" id="wk-suche" placeholder="Suchen …" value="${esc(WK.suche)}" data-i="wkSuche" aria-label="Wiki durchsuchen">
       <details class="wikibaum" ${!id || innerWidth > 820 ? 'open' : ''}><summary>Kategorien</summary><ul class="schlicht"><li><a href="#/wiki" data-a="wkKat" data-k="" class="${!WK.kat ? 'aktiv' : ''}">Alle Artikel</a></li>${baum(null, 0)}</ul>
       <label class="check"><input type="checkbox" data-c="wkArchiv" ${WK.archiv ? 'checked' : ''}> archivierte zeigen</label></details></nav><section class="inhalt wiki">${main}</section></div>`;
@@ -139,7 +139,7 @@ async function editor(a) {
       return artikelSpeichern(a, daten, x.kommentar);
     }
   });
-  if (ok === 'vorschlag') toast('Vorschlag gesendet. Ein Projektleiter prüft ihn.');
+  if (ok === 'vorschlag') toast('Vorschlag gesendet. Wer das Wiki bearbeiten darf, prüft ihn.');
   else if (ok) { location.hash = '#/wiki/' + ok; UI.neuZeichnen(); }
 }
 document.addEventListener('input', e => {

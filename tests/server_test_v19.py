@@ -69,8 +69,8 @@ try:
     st, x = req(U.host, "/api/sync", {"aenderungen": [{"id": "ag1", "art": "aufgabe", "basis": 999, "weg": True, "felder": {}}]}, U.tok["tom"])
     pruefe(code(st, x) == 200 and "ag1" not in sichtbar(U, U.A, "aufgabe"), "Techniker darf eine Aufgabe löschen", (st, x))
     # ---------------- Terminserie (B5)
-    st, x = req(U.host, "/api/sync", {"aenderungen": [{"id": "ts1", "art": "terminserie", "basis": 0, "felder": {"auftrag": "au1", "anlage": "a1", "ab": "2027-01-04", "regel": {"art": "woechentlich", "ende": {"anzahl": 3}}}},
-                                                       {"id": "tm1", "art": "termin", "basis": 0, "felder": {"auftrag": "au1", "anlage": "a1", "serie": "ts1", "serieDatum": "2027-01-04", "datum": "2027-01-04", "art": "Montage"}}]}, U.tok["tom"])
+    st, x = req(U.host, "/api/sync", {"aenderungen": [{"id": "ts1", "art": "terminserie", "basis": 0, "felder": {"auftrag": "au1", "anlage": "a1", "ab": "2027-01-04", "techniker": "Tom Tech", "regel": {"art": "woechentlich", "ende": {"anzahl": 3}}}},
+                                                       {"id": "tm1", "art": "termin", "basis": 0, "felder": {"auftrag": "au1", "anlage": "a1", "serie": "ts1", "serieDatum": "2027-01-04", "datum": "2027-01-04", "art": "Montage", "techniker": "Tom Tech"}}]}, U.tok["tom"])   # eigener Termin (Vorgabe Techniker seit 21.12.2026: nur eigene planen)
     pruefe(code(st, x) == 200 and "ts1" in sichtbar(U, U.tok["tom"], "terminserie"), "Techniker legt Terminserie mit Vorkommen an", (st, x))
     U.sync(U.host, U.A, {"id": "ts9", "art": "terminserie", "basis": 0, "felder": {"auftrag": "au1", "anlage": "a9", "ab": "2027-01-04", "regel": {"art": "taeglich", "ende": {"anzahl": 2}}}})
     pruefe("ts9" not in sichtbar(U, U.tok["tom"], "terminserie"), "Terminserie an fremder Anlage unsichtbar")

@@ -10,7 +10,7 @@ const Z = { suche: '', art: '', grund: '', status: 'offen', fall: {}, dok: {}, m
 /** Speicher für anwenden() über speicher.js (wie beim Import): Rücksetzen mit Schnappschuss, neue Datensätze spurlos verwerfen */
 const SPEICHER = { hol, speichere, alle: art => liste(art), schnappschuss, zuruecksetzen, entferne: verwerfeNeu };
 const ctx = (extra = {}) => ({ hol, alle: art => liste(art), uid: art => uid(art[0]), von: S.benutzer?.name || '', datum: heute(), zeit: jetztIso(),   // Ortszeit für den Verlauf
-  db: { benutzer: F.technikerListe(), vertraege: F.listen().vertrag, hersteller: F.herstellerListe(), typen: F.KAT.typen, vorlagen: hol('importvorlagen') || {} }, darfTypen: F.darf(3), eigenerTyp: F.eigenerTyp, ...extra });
+  db: { benutzer: F.technikerListe(), vertraege: F.listen().vertrag, hersteller: F.herstellerListe(), typen: F.KAT.typen, vorlagen: hol('importvorlagen') || {} }, darfTypen: F.darfVerw('kataloge'), eigenerTyp: F.eigenerTyp, ...extra });
 export const offeneKlaerungen = () => liste('klaerung', k => k.status !== 'erledigt').length;
 const zustand = fid => (Z.fall[fid] = Z.fall[fid] || { wahl: {}, links: '', richtung: 'links' });
 const typName = k => F.KAT?.typen?.[k]?.name || k || '';
@@ -142,7 +142,7 @@ const naechster = fid => { const n = liste('klaerung', k => k.status !== 'erledi
 
 /** Unterreiter „Klärung“: Liste oder Fallansicht (kopf: Überschrift und Reiter der Vorgänge) */
 export function klaerungAnsicht(el, kopf, fid = '') {
-  if (!F.darf(2)) { el.innerHTML = kopf + '<p class="hinweis">Die Klärungsliste ist ab der Rolle Projektleiter sichtbar.</p>'; return; }
+  if (!F.darfVerw('import')) { el.innerHTML = kopf + '<p class="hinweis">Für die Klärungsliste fehlt dir das Recht „Kundenliste importieren“.</p>'; return; }
   if (!fid) { el.innerHTML = kopf + listeHtml(); return; }
   const f = hol(fid);
   el.innerHTML = kopf + (f ? fallHtml(f) : '<p class="hinweis">Dieser Klärungsfall ist nicht (mehr) vorhanden.</p><p><a class="b" href="#/vorgaenge/klaerung">Zur Klärungsliste</a></p>');
