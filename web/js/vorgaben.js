@@ -5,7 +5,8 @@ import * as F from './fach.js';
 import * as PERG from './pruefergebnis.js';
 import { KOPF, NAMEN } from './kundenplan.js';
 import { VORLAGEN } from './word.js';
-import { anleitungLink } from './wiki.js';
+import { anleitungLink, anleitungA } from './wiki.js';
+import * as IBG from './importbegriffe.js';
 
 // Form: Felder in Reihen, Lebensdauer der Melder als Zeilen (Typ, Hersteller, Jahre, ✕)
 // mit „＋ Zeile“, Prüfergebnisse mit „Vorgabe wiederherstellen“, unten „Speichern“ mit Rückmeldung daneben.
@@ -33,8 +34,7 @@ export function fristenAnsicht(c) {
     <div id="vg-ml">${vgZeilen()}</div><p><button type="button" class="b mini" data-a="vgMlNeu">＋ Zeile</button></p>
     <div class="raster"><label class="feld"><span>Rauchmelder ohne Verschmutzungskompensation (Jahre)</span><input id="vg-ohne" type="number" min="1" max="40" step="1" inputmode="numeric" value="${esc(v.ohneKomp)}"></label>
       <label class="feld"><span>Akkus: Austausch nach (Jahre ab Einbau)</span><input id="vg-akku" type="number" min="1" max="20" step="1" inputmode="numeric" value="${esc(v.akkuJahre)}"></label></div>
-    <h3>Prüfergebnisse der Melder</h3><p class="mut klein">Vorschläge beim Eintragen eines Ergebnisses in der Melder-Matrix. Die Kategorie bestimmt, wie es zählt; freier Text gilt als „sonstiges“ und wird beim Abschluss abgefragt.
-      Die Ergebnisse für Prüfpunkte, Steuergruppen und Geräte stehen unter <a href="#/einstellungen/listen">Auswahllisten</a>.</p>
+    <h3>Prüfergebnisse der Melder</h3><p class="mut klein">Vorschläge in der Melder-Matrix; die Kategorie bestimmt, wie ein Ergebnis zählt. ${anleitungA('bedienung-pruefvorgaben')}</p>
     <div id="vg-pe">${peZeilen()}</div><p class="knopfreihe links"><button type="button" class="b mini" data-a="vgPeNeu">＋ Zeile</button><button type="button" class="b mini" data-a="vgPeStd">Vorgabe wiederherstellen</button></p>
     <p class="knopfreihe links"><button class="b primaer" data-a="vgSpeichern">Speichern</button> <span id="vg-m" class="mut">${esc(VG.m)}</span></p></div>`;
   VG.m = '';
@@ -69,23 +69,49 @@ A.vgSpeichern = () => {
 };
 
 // ---------- Importvorlagen: Begriffe für die Importe und eigene Word-Vorlagen
-const ZEILEN = o => Object.entries(o || {}).map(([k, l]) => `${k} = ${(l || []).join(', ')}`).join('\n');
-const LESEN = t => { const o = {}; for (const z of String(t).split(/\r?\n/)) { const m = z.match(/^\s*([^=]+?)\s*=\s*(.+)$/); if (m) o[m[1].trim()] = m[2].split(',').map(x => x.trim()).filter(Boolean); } return o; };
 /** Einstellungen › Import-Begriffe (bis 20.12.2026 „Importvorlagen“, damals mit den Word-Vorlagen) */
-export function importvorlagenAnsicht(c) {
-  const v = hol('importvorlagen') || {};
-  c.innerHTML = `<div class="titelzeile"><h2>Import-Begriffe</h2><button class="b primaer" data-a="ivSpeichern">Speichern</button></div>
-    <p class="mut">Woran die Importe (Kundenliste, Melderlisten) Spalten und Begriffe erkennen. Je Zeile <code>Schlüssel = Begriff, Begriff</code>; hier stehen nur Ergänzungen.</p>${anleitungLink('bedienung-importbegriffe')}
-    <div class="raster">
-      <label class="feld breit"><span>Kundenliste: zusätzliche Spaltenüberschriften (Schlüssel: ${Object.keys(KOPF).map(k => `${k} = ${NAMEN[k]}`).join(', ')})</span><textarea rows="5" id="iv-kopf" placeholder="nr = Debitor-Nr, Kd.-Nr.">${esc(ZEILEN(v.kopf))}</textarea></label>
-      <label class="feld"><span>Anlagentypen (Schlüssel: ${Object.keys(F.KAT.typen).join(', ')})</span><textarea rows="5" id="iv-typen" placeholder="BMA = Brandschutzanlage">${esc(ZEILEN(v.typen))}</textarea></label>
-      <label class="feld"><span>Verträge (Schlüssel: Wert der Auswahlliste, z. B. Premium)</span><textarea rows="5" id="iv-vertr" placeholder="Premium = PV, Premium-Wartung">${esc(ZEILEN(v.vertraege))}</textarea></label>
-      <label class="feld breit"><span>Meldertypen (Schlüssel: ${F.MELDERTYPEN.map(m => m[0]).join(', ')})</span><textarea rows="4" id="iv-melder" placeholder="ORM = IQ8 O, Rauchschalter">${esc(ZEILEN(v.melder))}</textarea></label>
-    </div>
-`;
+/** Einstellungen › Import-Begriffe (20.12.2026): je Bedeutung eine Zeile – was das Programm schon erkennt und ein eigenes Feld für weitere Begriffe.
+ *  Bereiche: Spalten der Kundenliste (in Gruppen), Anlagentypen, Verträge, Meldertypen; Suche über Begriffe und Bedeutungen. */
+const IB = { such: '' };
+function ibBereiche() {
+  const v = hol('importvorlagen') || {}, typen = F.KAT.typen || {};
+  const zeile = (k, name, mit) => ({ k, name, mit });
+  return [
+    { id: 'kopf', titel: 'Spalten der Kundenliste', hinweis: 'Überschriften, an denen der Import der Kundenliste die Spalten erkennt. Groß-/Kleinschreibung, Leerzeichen und Satzzeichen zählen nicht.',
+      gruppen: IBG.KOPF_GRUPPEN.map(g => ({ name: g.name, zeilen: g.felder.map(f => zeile(f, NAMEN[f] || f, KOPF[f] || [])) })), eigen: v.kopf || {} },
+    { id: 'typen', titel: 'Anlagentypen', hinweis: 'Werte der Spalte „Typ“ in der Kundenliste, die zu einem Anlagentyp gehören. Eigene Anlagentypen werden zusätzlich an Name und Kürzel erkannt.',
+      gruppen: [{ zeilen: Object.entries(typen).map(([k, t]) => zeile(k, `${t.name || k} (${k})`, IBG.TYP_MITGELIEFERT[k] || [t.name, t.kurz].filter(Boolean))) }], eigen: v.typen || {} },
+    { id: 'vertraege', titel: 'Verträge', hinweis: 'Werte der Spalte „Vertrag“, die zu einem Wert der Auswahlliste „Vertrag“ gehören. Gleich geschriebene Werte erkennt das Programm von selbst.',
+      gruppen: [{ zeilen: (F.listen().vertrag || []).map(w => zeile(w, w, [w])) }], eigen: v.vertraege || {} },
+    { id: 'melder', titel: 'Meldertypen', hinweis: `Bezeichnungen in Melderlisten, die zu einem Meldertyp gehören. Zeilen mit ${IBG.MELDER_UEBERSPRUNGEN.join(', ')} sind keine Melder und werden übersprungen.`,
+      gruppen: F.melderTypGruppen().map(g => ({ name: g.name, zeilen: g.werte.map(([k, t]) => zeile(k, `${t} (${k})`, IBG.MELDER_MITGELIEFERT[k] || [k])) })), eigen: v.melder || {} },
+  ];
 }
+const ibFeld = (id, k, name, w) => `<input data-ib="${esc(id)}" data-k="${esc(k)}" value="${esc(w)}" placeholder="Begriff" aria-label="Eigener Begriff für ${esc(name)}">`;
+const ibZeilen = B => B.gruppen.map(g => {
+  const z = g.zeilen.map(r => { const eig = B.eigen[r.k] || [];
+    return `<tr data-ibz="${esc(B.id)}" data-such="${esc([r.name, ...r.mit, ...eig].join(' ').toLowerCase())}"${IBG.passt(IB.such, r.mit, eig, r.name) ? '' : ' hidden'}><td data-l="Bedeutung"><b>${esc(r.name)}</b></td>
+      <td data-l="Erkennt das Programm schon" class="mut klein">${r.mit.length ? r.mit.map(esc).join(' · ') : '–'}</td>
+      <td data-l="Eigene Begriffe"><div class="ib-felder">${[...eig, ''].map(w => ibFeld(B.id, r.k, r.name, w)).join('')}<button type="button" class="b mini" data-a="ibNeu" data-ib="${esc(B.id)}" data-k="${esc(r.k)}" data-n="${esc(r.name)}" aria-label="Weiteren Begriff für ${esc(r.name)}">＋</button></div></td></tr>`; }).join('');
+  return (g.name ? `<tr class="ib-gruppe"><th colspan="3">${esc(g.name)}</th></tr>` : '') + z;
+}).join('');
+export function importvorlagenAnsicht(c) {
+  c.innerHTML = `<div class="titelzeile"><h2>Import-Begriffe</h2><button class="b primaer" data-a="ivSpeichern">Speichern</button></div>
+    <p class="mut">Woran die Importe Spalten und Werte erkennen. Je Feld ein eigener Begriff; „＋“ gibt ein weiteres Feld.</p>${anleitungLink('bedienung-importbegriffe')}
+    <label class="feld" id="ib-suche"><span>Begriff oder Bedeutung suchen</span><input type="search" data-i="ibSuche" value="${esc(IB.such)}" placeholder="z. B. Debitor, Rauchmelder"></label>
+    ${ibBereiche().map(B => `<div class="karte" id="ib-${B.id}"><h3>${esc(B.titel)}</h3><p class="mut klein">${esc(B.hinweis)}</p>
+      ${B.gruppen.some(g => g.zeilen.length) ? `<table class="liste ib-tabelle"><thead><tr><th>Bedeutung</th><th>Erkennt das Programm schon</th><th>Eigene Begriffe</th></tr></thead><tbody>${ibZeilen(B)}</tbody></table>` : '<p class="mut">Noch keine Einträge.</p>'}</div>`).join('')}`;
+}
+A.ibNeu = el => { el.insertAdjacentHTML('beforebegin', ibFeld(el.dataset.ib, el.dataset.k, el.dataset.n, '')); el.previousElementSibling.focus(); };
+A.ibSuche = el => {
+  IB.such = el.value;
+  const s = IB.such.trim().toLowerCase();
+  for (const tr of document.querySelectorAll('tr[data-ibz]')) { const eig = [...tr.querySelectorAll('input')].map(e => e.value).join(' ').toLowerCase(); tr.hidden = !!s && !(tr.dataset.such.includes(s) || eig.includes(s)); }
+  for (const t of document.querySelectorAll('.ib-tabelle')) for (const g of t.querySelectorAll('tr.ib-gruppe')) {   // Gruppenkopf nur mit sichtbaren Zeilen
+    let n = g.nextElementSibling, sicht = false; while (n && !n.classList.contains('ib-gruppe')) { if (!n.hidden) sicht = true; n = n.nextElementSibling; } g.hidden = !sicht; }
+};
 /** Karte „Word-Vorlagen“ unter Einstellungen › Firma & Dokumente; den Stand je Vorlage lädt wortVorlagenLaden() nach */
-export const wortVorlagenHtml = () => `<div class="karte" id="iv-wortkarte"><h3>Word-Vorlagen</h3><p class="mut klein">Aus diesen Vorlagen entstehen Meldegruppenverzeichnis, Geräteaufstellung und Laufzettel; ausgefüllte Dokumente in dieser Form lassen sich auch einlesen. Mitgeliefert sind Servex-Vorlagen. Eine eigene Vorlage (.docx) muss dieselben Beschriftungen enthalten (z. B. „Kunde:“, „Anlagennummer:“, Kopfzeile „Gruppen-nummer“ bzw. „Anzahl“, „Grund des Besuches“).</p>
+export const wortVorlagenHtml = () => `<div class="karte" id="iv-wortkarte"><h3>Word-Vorlagen</h3><p class="mut klein">Vorlagen für Meldegruppenverzeichnis, Geräteaufstellung und Laufzettel. ${anleitungA('bedienung-firma')}</p>
     <table class="liste"><tbody id="iv-wort">${Object.entries(VORLAGEN).map(([k, x]) => `<tr><td><b>${esc(x.name)}</b></td><td id="iv-st-${k}" class="mut">…</td><td class="aktionen"><button class="b mini" data-a="ivStd" data-k="${k}">Mitgelieferte herunterladen</button> <button class="b mini" data-a="ivHoch" data-k="${k}">Eigene Vorlage hochladen</button> <button class="b mini" data-a="ivWeg" data-k="${k}" hidden>Eigene entfernen</button></td></tr>`).join('')}</tbody></table></div>`;
 export async function wortVorlagenLaden() {
   for (const k of Object.keys(VORLAGEN)) {
@@ -93,7 +119,14 @@ export async function wortVorlagenLaden() {
     catch (e) { const z = $('#iv-st-' + k); if (z) z.textContent = 'Stand nur mit Verbindung sichtbar'; }
   }
 }
-A.ivSpeichern = () => { speichere('einstellung', 'importvorlagen', { kopf: LESEN($('#iv-kopf').value), typen: LESEN($('#iv-typen').value), vertraege: LESEN($('#iv-vertr').value), melder: LESEN($('#iv-melder').value) }); toast('Importvorlagen gespeichert.'); };
+A.ivSpeichern = () => {
+  const v = hol('importvorlagen') || {}, neu = {};
+  for (const id of ['kopf', 'typen', 'vertraege', 'melder']) {
+    const F2 = {}; for (const e of document.querySelectorAll(`input[data-ib="${id}"]`)) (F2[e.dataset.k] ||= []).push(e.value);
+    neu[id] = IBG.bereichAusFeldern(F2, v[id], Object.keys(F2));
+  }
+  speichere('einstellung', 'importvorlagen', neu); toast('Import-Begriffe gespeichert.');
+};
 A.ivStd = async el => { const x = VORLAGEN[el.dataset.k]; const b = await (await fetch(x.datei)).blob(); herunterladen(x.datei.split('/').pop(), b, b.type); };
 A.ivHoch = async el => { const f = await dateiWahl('.docx'); if (!f) return; if (!/\.docx$/i.test(f.name)) { toast('Bitte eine Word-Datei (.docx) wählen.', 'fehler'); return; } await dateiAblegen({ anlage: 'vorlagen', name: f.name, kat: 'Sonstiges', bezug: 'vorlage:' + el.dataset.k, blob: f }); toast('Vorlage wird hochgeladen.'); setTimeout(() => UI.neuZeichnen(), 1500); };
 A.ivWeg = async el => { if (!await frage('Eigene Vorlage entfernen', 'Danach gilt wieder die mitgelieferte Vorlage.', 'Entfernen')) return; try { await api('dateien/' + el.dataset.id, { methode: 'DELETE' }); UI.neuZeichnen(); } catch (e) { toast(e.message, 'fehler'); } };
