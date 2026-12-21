@@ -202,8 +202,7 @@ async function technikerAnsicht(c) {
   const inGruppe = new Set(PE_GRUPPEN.flatMap(g => g.eintraege));
   // Vorschläge oben: je vermutlich gleicher Person eine Zeile, Knöpfe untereinander (ul.knopfspalte, VORGABEN 20.12.2026)
   const vorschlaege = PE_GRUPPEN.length ? `<div class="karte pe-vorschlaege"><h3>Vermutlich dieselbe Person (${PE_GRUPPEN.length})</h3>
-    <p class="mut">Das Programm schlägt ähnliche Schreibweisen vor. „Zusammenführen …“ zeigt, was sich ändert – der fett geschriebene Name bleibt, er lässt sich dort noch ändern.</p>
-    <ul class="knopfspalte">${PE_GRUPPEN.map((g, i) => `<li data-g="${i}"><span><b>${esc(g.ziel.name)}</b> · ${g.eintraege.slice(1).map(e => esc(e.name)).join(' · ')} <small class="mut">(${esc(peGruende(g))})</small></span>
+    <ul class="knopfspalte">${PE_GRUPPEN.map((g, i) => `<li data-g="${i}"><span><b title="Dieser Name bleibt (im Dialog änderbar)">${esc(g.ziel.name)}</b> · ${g.eintraege.slice(1).map(e => esc(e.name)).join(' · ')} <small class="mut">(${esc(peGruende(g))})</small></span>
       <span class="knopfreihe"><button class="b mini primaer" data-a="peVorschlag" data-g="${i}">Zusammenführen …</button><button class="b mini" data-a="peVerschieden" data-g="${i}" title="Nicht mehr vorschlagen">Verschiedene Personen</button></span></li>`).join('')}</ul></div>` : '';
   c.innerHTML = `<div class="titelzeile"><h2>Techniker</h2><div class="knopfreihe"><button class="b" data-a="peZusammen">Ausgewählte zusammenführen …</button><button class="b primaer" data-a="peNeu">＋ Techniker</button></div></div>
     <p class="mut">Alle Namen, die als Techniker in den Daten vorkommen, und die Konten. Gleiche Person in mehreren Schreibweisen: Vorschlag oben übernehmen oder Zeilen ankreuzen und „Ausgewählte zusammenführen“.</p>${anleitungLink('bedienung-benutzer')}${off}${vorschlaege}
@@ -835,7 +834,7 @@ addEventListener('beforeinstallprompt', e => { e.preventDefault(); window._insta
 A.gtInstall = () => window._installEvt?.prompt();
 
 function info(c) {
-  c.innerHTML = `<h2>Über das BMA Servicebuch</h2><p>Version 1.21.0${window.SBAndroid?.version ? ` (Android-App ${esc(window.SBAndroid.version())})` : ''}</p>
+  c.innerHTML = `<h2>Über das BMA Servicebuch</h2><p>Version 1.21.1${window.SBAndroid?.version ? ` (Android-App ${esc(window.SBAndroid.version())})` : ''}</p>
     <p class="mut">Was sich in welcher Version geändert hat, steht in <b>AENDERUNGEN.md</b> im Programmordner.</p>
     <p class="mut">${esc(F.KAT.stand)}</p>`;
 }

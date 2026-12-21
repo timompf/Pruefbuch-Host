@@ -82,6 +82,8 @@ export function kette({ auftrag = {}, phasen = [], dokumente = [], fertig = fals
     let i = L.length; while (i > 0 && stufe(L[i - 1].art) > stufe(p.art)) i--;
     L.splice(i, 0, eintrag(String(p.id), p.art, phasenStand(p), p));
   }
+  // Abgeschlossener Auftrag: kein Schritt läuft oder pausiert mehr – begonnene Phasen ohne eigenen Abschluss gelten als abgeschlossen (Fehler 21.12.2026)
+  if (fertig) for (const s of L) if (s.stand === 'laeuft' || s.stand === 'pausiert') s.stand = 'fertig';
   L.push(eintrag('abschluss', 'abschluss', fertig ? 'fertig' : istGemeldet(auftrag) ? 'laeuft' : 'geplant'));
   // Stände der Schritte ohne eigenen Vorgang
   const abnahme = phasen.filter(p => p.art === 'abnahme' && phasenStand(p) === 'fertig').map(p => String(p.ende || p.datum || '')).sort().pop();

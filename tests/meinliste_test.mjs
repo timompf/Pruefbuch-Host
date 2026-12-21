@@ -130,4 +130,11 @@ t(M.istDringend({ prioritaet: 'Hoch' }, '2026-12-15') && M.istDringend({ frist: 
   t(!rg.vorgaenge.some(v => v.id === 'ug') && rg.vorgaenge.some(v => v.id === 'uz'), 'gemeldeter Auftrag ist kein Vorgang mehr; zurückgegebener wieder', rg.vorgaenge.map(v => v.id));
   t(rg.gemeldet.map(x => x.id).join() === 'uf,ug' && rg.gemeldet[1].hinweis === 'Schild fehlt noch' && rg.gemeldet[1].von === 'Hans Müller' && rg.gemeldet[1].nummer === 'A-G', 'gemeldet: alle gemeldeten Aufträge, älteste Meldung zuerst, mit Hinweis', rg.gemeldet);
   t(Array.isArray(r.gemeldet) && r.gemeldet.length === 0 && Array.isArray(leer.gemeldet), 'ohne Meldungen: leere Liste'); }
+// Fehler 21.12.2026: Vorgänge eines abgeschlossenen Auftrags stehen nicht mehr unter „Meine Vorgänge“ (auch nicht als pausiert)
+{ const df = { ...daten, auftrag: [{ id: 'uf', nummer: 'A-F', techniker: 'Hans Müller', status: 'Abgeschlossen', pausiert: true }, { id: 'ua', nummer: 'A-A', techniker: 'Hans Müller', archiv: true }],
+    pruefung: [{ id: 'pf', anlage: 'a1', status: 'laufend', techniker: ['Hans Müller'], auftrag: 'uf' }], einsatz: [{ id: 'ef', anlage: 'a4', status: 'offen', techniker: 'Hans Müller', auftrag: 'ua' }] };
+  const rf = M.meineDaten({ ...eing, daten: df });
+  t(!rf.vorgaenge.some(v => ['pf', 'ef', 'uf', 'ua'].includes(v.id)), 'Phasen abgeschlossener/archivierter Aufträge: kein Vorgang', rf.vorgaenge.map(v => [v.id, v.stand]));
+  const rx = M.meineDaten({ ...eing, daten: df, auftragFertig: a => a.id === 'uf' });
+  t(!rx.vorgaenge.some(v => v.id === 'pf') && rx.vorgaenge.some(v => v.id === 'ef'), 'auftragFertig der Oberfläche entscheidet auch für Phasen', rx.vorgaenge.map(v => v.id)); }
 console.log(`meinliste_test: ${ok} ok, ${nok} Fehler`); process.exit(nok ? 1 : 0);
