@@ -8,8 +8,15 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 ### Keine Verweise mehr auf Vorgängerprogramme (20.12.2026)
 - **Datenübernahme entfernt:** Die Übernahme von Datensicherungen des Vorgängerprogramms ist gestrichen (Einstellungen, Server-Schnittstelle, Umwandlungsmodul in `lib/`). Der Reiter „Datenübernahme“ entfällt; der Hinweis auf die Klärungsliste des Kundenlisten-Imports steht jetzt unter **Einstellungen › Import-Begriffe** (alte Adresse führt dorthin). Bereits übernommene Protokolle, Mängel und Prüfmarken bleiben erhalten und sichtbar (`web/js/einstellungen.js`, `server.py`, `web/js/protokoll.js`).
 - **Design „Papier“:** neuer Name des eckigen Designs mit Papierfarben; ein bisher gewähltes Design bleibt eingestellt (`web/js/kern.js`, `web/app.css`, `web/js/einstellungen.js`).
-- **Texte bereinigt:** Oberfläche, Wiki (Ausgabe 2026-12-20.6, Anleitung „Import-Begriffe und Klärungsliste“), Katalogstand, `LIES MICH.txt`, Kommentare und Tests nennen keine Vorgängerprogramme mehr. Der Service Assistant von Hekatron in der Hekatron-Importanleitung bleibt. `PRUEFBERICHT.txt`, `FUNKTIONSABGLEICH.txt` und `OFFENE-FUNKTIONEN.md` liegen jetzt unter `docs/archiv/` (nicht mehr im ZIP). Die Verschlüsselung der Sicherung heißt jetzt `lib/sicherung_krypto.py`.
+- **Texte bereinigt:** Oberfläche, Wiki (Ausgabe 2026-12-20.8, Anleitung „Import-Begriffe und Klärungsliste“), Katalogstand, `LIES MICH.txt`, Kommentare und Tests nennen keine Vorgängerprogramme mehr. Der Service Assistant von Hekatron in der Hekatron-Importanleitung bleibt. `PRUEFBERICHT.txt`, `FUNKTIONSABGLEICH.txt` und `OFFENE-FUNKTIONEN.md` liegen jetzt unter `docs/archiv/` (nicht mehr im ZIP). Die Verschlüsselung der Sicherung heißt jetzt `lib/sicherung_krypto.py`.
 - Tests: Die Browsertests laden ihren Beispielbestand als Servicebuch-Export über die Schnittstelle (`tests/beispieldaten/beispielbestand.json`, `tests/vorgang_hilfe.py`); `tests/browser_design_assistant.py` heißt `tests/browser_design_papier.py`.
+
+### Link „Hilfe“ (20.12.2026)
+- Der Link zu den Anleitungen im Wiki heißt überall **„Hilfe“** statt „? Anleitung“ – in allen Dialogen und Seiten, in den Einstellungen und in den Wiki-Artikeln, die ihn erklären (`web/js/wiki.js`, `web/js/koppeln.js`, `web/wiki.json`; Vorgabe in `docs/VORGABEN.md`).
+
+### Erklärtexte in die Hilfe (20.12.2026)
+- Lange Erklärtexte stehen nicht mehr in der Oberfläche, sondern in der Hilfe; dort bleibt ein kurzer Satz mit Link „Hilfe“: Reiter „Import & Zentrale“, Dialoge „Melder importieren“ und „Ereignisspeicher importieren“, Karte „Steuergruppen: Import und Anlage“, Inbetriebnahme › Anlage, Kopplungsseite (`web/js/importzentrale.js`, `web/js/importe.js`, `web/js/sgkarte.js`, `web/js/ibnanlage.js`, `web/js/app.js`). Was dort fehlte, steht jetzt in den Wiki-Artikeln „Inbetriebnahme und Anlagenänderung“ und „Anlagendaten importieren – Überblick“ (`web/wiki.json`, Ausgabe 2026-12-20.7). Vorgabe in `docs/VORGABEN.md`.
+- Die Einstellungen sind hier ausgenommen (eigene Überarbeitung).
 
 ## Version 1.20.0 – Leiste links im Auftrag, Einstellungen neu geordnet, Anleitungen im Wiki (20.12.2026)
 

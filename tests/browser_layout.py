@@ -161,12 +161,12 @@ def a_meinegeraete(ctx, ids):
     k = kopf("hersteller"); pruef(pg.locator("#le-h, #le-a, #le-gt").count() == 3 and pg.locator("#le-l, #le-s").count() == 0, "Hersteller & Typen: Anlagen, Akkus, Gerätetypen", k)
     k = kopf("listen"); pruef(pg.locator("#le-ll optgroup").count() >= 5 and pg.locator("#le-h, #le-s").count() == 0, "Auswahllisten nach Thema gruppiert", k)
     k = kopf("importvorlagen"); pruef(k == ["Import-Begriffe"] and pg.locator("#iv-wort").count() == 0, "Import-Begriffe ohne Word-Vorlagen", k)
-    # Anleitungen stehen im Wiki (Bedienung des Servicebuchs); die Einstellungen verlinken sie mit „? Anleitung“ (20.12.2026)
+    # Anleitungen stehen im Wiki (Bedienung des Servicebuchs); die Einstellungen verlinken sie mit dem Link „Hilfe“ (20.12.2026)
     for tab, art in (("geraet", "bedienung-koppeln"), ("geraete", "bedienung-koppeln"), ("abgleich", "bedienung-abgleich"), ("benutzer", "bedienung-benutzer"), ("techniker", "bedienung-benutzer"),
                      ("checklisten", "bedienung-checklisten"), ("importvorlagen", "bedienung-importbegriffe"), ("konflikte", "bedienung-abgleich")):
         gehe(pg, "#/einstellungen/" + tab, 1.0); pruef(pg.locator('#einh a[data-anleitung="%s"]' % art).count() >= 1, "Einstellungen › %s verlinkt die Anleitung %s" % (tab, art))
     gehe(pg, "#/einstellungen/checklisten", 1.0); pg.locator('#einh a[data-anleitung="bedienung-checklisten"]').first.click()
-    pruef(pg.locator("dialog#anleitung-popup[open]").count() == 1 and "P-TAB" in pg.inner_text("dialog#anleitung-popup"), "„? Anleitung“ öffnet den Wiki-Artikel als Fenster"); pg.keyboard.press("Escape")
+    pruef(pg.locator("dialog#anleitung-popup[open]").count() == 1 and "P-TAB" in pg.inner_text("dialog#anleitung-popup"), "„Hilfe“ öffnet den Wiki-Artikel als Fenster"); pg.keyboard.press("Escape")
     pruef(pg.evaluate("(() => { const m = document.querySelector('.seitenmenue'); return getComputedStyle(m).overflowY === 'auto' && m.offsetHeight <= innerHeight - 64 && m.scrollHeight >= m.clientHeight; })()"), "lange Seitenleiste passt ins Fenster (eigene Bildlaufleiste)")
     namen = pg.evaluate("async () => { const F = await import('/js/fach.js'); return ['RWA', 'SAA', 'SIBE'].map(k => [F.typName(k), F.typInfo(k).kurz]); }")
     pruef(namen == [["Rauch-Wärme-Abzug", "RWA"], ["Sprachalarmierungsanlage", "SAA"], ["Sicherheitsbeleuchtung", "SiBe"]], "Anlagentypen umbenannt", namen)
