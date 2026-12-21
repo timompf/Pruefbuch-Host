@@ -5,6 +5,8 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+- **Marke ⚠ an Feldern mit gleichzeitiger Änderung:** Hat ein Feld einen offenen Konflikt, steht hinter seiner Beschriftung ein kleines ⚠ – mit der Maus darüber erscheint eine kurze Beschreibung (wann, von wem, verworfener Wert), Antippen oder Klicken öffnet ein Fenster mit beiden Werten und (ab Projektleiter) „Verworfenen übernehmen“ und „Erledigt“. Oben auf der Seite von Kunde, Anlage und Auftrag steht „⚠ n gleichzeitige Änderungen“, auch für Felder ohne Formular (Melder-Matrix, Checkliste). Die Marke sieht jeder, der den Eintrag sehen darf; der Server liefert sie über `GET /api/konflikte?marken=1` ab Techniker. Dateien: `web/js/konfliktmarke.js`, `web/js/konfliktui.js`, `web/js/kern.js` (`felder()`, `konfliktMarke()`), `web/js/app.js`, `web/app.css`, `server.py`, Hilfe-Artikel „Abgleich, Datenumfang und Arbeiten ohne Netz“; Tests `tests/konfliktmarke_test.mjs`, `tests/server_test_konflikte_marken.py`, `tests/browser_konfliktmarke.py`.
+
 ## Version 1.21.1 – Korrekturen: „pausiert“ bei abgeschlossenen Aufträgen, Techniker-Text (21.12.2026)
 
 ### Techniker: Erklärtext über den Vorschlägen entfernt (21.12.2026)
