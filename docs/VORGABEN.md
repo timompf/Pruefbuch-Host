@@ -19,6 +19,7 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 - **Importe gleichen alles ab** (20.12.2026): Bei jedem späteren Import werden alle Bereiche (Melder, Ringe, Steuergruppen, Zentralen, Baugruppen, Geräte, Netzteile, Akkus) mit dem Bestand abgeglichen; nichts wird doppelt angelegt, was schon vorhanden ist.
 - **Import an der Anlage ohne Vorgang** (20.12.2026): Ein Import an der Anlage führt nur bei größeren Änderungen zu einer Anlagenänderung; kleinere Ergänzungen gehen direkt (Abgrenzung im Entwurf `docs/superpowers/specs/2026-12-20-import-zentrale-design.md`).
 - **Mehrere Zentralen** (20.12.2026): Eine Anlage kann aus mehreren Zentralen bestehen; sie stehen in den Geräten, eine davon ist die Hauptzentrale.
+- **Rechte je Rolle einstellbar** (20.12.2026): Was eine Rolle darf (z. B. Inbetriebnahme starten, Kunden-, Objekt- und Anlagendaten ändern), ist nicht fest verdrahtet, sondern in der Rechteverwaltung einstellbar – als Vorgabe der Rolle und je Konto abweichend. Rollen: Benutzer, Monteur, Techniker, Projektleiter, Administrator.
 
 ## Oberfläche
 - Beim Wählen eines Reiters springt die Reiterliste nicht an den Anfang. Beim Öffnen eines Reiters oder Popups springt der Cursor nicht sofort ins Textfeld.
@@ -34,7 +35,7 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 - Dokument-Editor: Bausteine in voller Breite, Vorschau darunter einklappbar; Tabellenspalten nach Inhalt breit, damit Texte lesbar bleiben (20.12.2026).
 - Startseite ist „Mein Bereich“.
 - In Vorgängen und Prüfungen gibt es eine kleine Übersicht über die wichtigen Kundendaten. Sie muss nicht in jedem Reiter und auf jeder Seite zu sehen sein, ist aber leicht erreichbar (18.12.2026).
-- Einstellungen und Auswahllisten in der Form des Service Assistant (Administrator – Anlagen; Akkus; Vorgaben).
+- Einstellungen und Auswahllisten als Liste links und Bearbeitung rechts (Anlagen: Hersteller und Typen; Akkus; Vorgaben).
 
 ### 16.12.2026
 - Bestätigungsdialoge: Die Bestätigung hat den Fokus, Enter löst sie aus – nur bei Dialogen, die nichts löschen. Bei Löschen und Verwerfen liegt der Fokus auf „Abbrechen“; Enter löst dort nichts aus, Strg+Enter bestätigt.
@@ -52,6 +53,7 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 - Der Stand eines Auftrags lässt sich direkt im Auftrag weiterschalten; im Auftrag lassen sich Schritte (Phasen, Vorgänge) hinzufügen.
 - **Vorbelegen statt neu abfragen (gilt im ganzen Programm):** Gerätedaten und alles, was sich sehr unwahrscheinlich geändert hat, wird aus den vorliegenden Daten ausgefüllt – man prüft es, statt es jedes Mal neu einzugeben. Beispiel Inbetriebnahme an einer bestehenden Anlage: Hersteller und Zentralentyp im Startdialog, die „Angaben zur Anlage“ aus der Anlage und der letzten Inbetriebnahme. Angaben, die nur den aktuellen Auftrag beschreiben („Art der Arbeit“), werden nie übernommen.
 - **Bei Aufträgen so viel wie möglich selbst ausfüllen** (19.12.2026, 22:20): Was bereits bekannt ist, steht schon im Feld – z. B. bei einer Erweiterung die Angaben zur Anlage (Anlagentyp, Hersteller, Zentrale …). Ändert sich etwas, wird es im Nachhinein angepasst. Ein Vorschlag überschreibt nie, was jemand selbst geschrieben hat. Übersicht aller Vorbelegungen und offene Vorschläge: `docs/befunde/2026-12-19-vorbelegung-teil-g.md`.
+- **Eingabedialoge in der Reihenfolge der Abhängigkeiten** (20.12.2026, Beispiel „Auftrag anlegen“): Was andere Felder vorbelegt (Anlage, Auftragsart), steht zuerst; danach nummerierte Abschnitte. Wird die Quelle nachträglich gewählt oder geändert, ziehen die abhängigen Felder nach, solange niemand sie selbst geändert hat.
 - **Dokumente lassen sich im Auftrag auch im Schritt „Dokumentation“ erstellen** (19.12.2026, 22:23) – mit denselben Möglichkeiten wie in der Inbetriebnahme und an der Anlage; sie gehören dann zum Auftrag.
 - Stunden aus Zeiten vor Ort werden auf **halbe Stunden** gerundet vorgeschlagen (änderbar).
 - Hinweis auf noch zu prüfende Melder: nur die Anzahl; ein pauschaler Satz reicht („Noch zu prüfende Melder vorhanden“).
@@ -73,6 +75,7 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 - **Navigationsleiste links im Auftrag:** Alle Vorgänge liegen in einem (internen) Auftrag. Die Reiter der Auftragsseite stehen deshalb links in einer Leiste: je Schritt (Phase) eine Überschrift mit Standzeichen, darunter seine Abschnitte; kein „Mehr“ – Nebenabschnitte stehen grau unter einem Trennstrich. Überschriften lassen sich einklappen; aufgeklappt ist die geöffnete, den Klappzustand merkt sich das Gerät je Auftrag. Am Handy ist die Leiste eine Schublade hinter „☰“, darüber steht „Schritt › Abschnitt“. Umsetzung: `web/js/auftragsnav.js`, `web/js/ablaufleiste.js`; Entwurf `docs/superpowers/specs/2026-12-20-vorgangsnavigation-design.md`.
 
 ## Arbeitsweise
+- **Keine Verweise auf Vorgängerprogramme** (20.12.2026): Programm, Oberfläche, Wiki, Kommentare, Tests und ausgelieferte Dateien nennen weder das „BMA Prüfbuch“ noch den früheren „Service Assistant“ (Vorgänger dieses Programms). Gemeint ist nicht der Service Assistant von Hekatron (Herstellersoftware) und nicht das Prüf- bzw. Betriebsbuch einer Anlage (z. B. Sicherheitsbeleuchtung). Ältere Arbeitsunterlagen unter `docs/` bleiben als Verlauf.
 - Änderungen in Branches mit Pull Request; zusammengeführt wird erst, wenn der Auftraggeber es will.
 - Versionsnummer (20.12.2026): bei mehreren oder größeren neuen Funktionen die zweite Stelle erhöhen, bei kleineren Änderungen genügt die dritte Stelle.
 - Neue Versionen als ZIP und APK im Ordner „Claude“ auf dem PC des Auftraggebers, ältere nach „Vergangene versionen“.

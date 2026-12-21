@@ -1,6 +1,6 @@
 """BMA Servicebuch – Kopplung von Geräten mit dem Server (nur Python-Standardbibliothek)
 
-Wie im Service Assistant arbeitet ein gekoppeltes Gerät (Android-App, Laptop mit geraet.py) mit einem vollständigen eigenen Servicebuch samt
+Ein gekoppeltes Gerät arbeitet (Android-App, Laptop mit geraet.py) mit einem vollständigen eigenen Servicebuch samt
 eigener Datenbank und ist damit ohne Verbindung in vollem Umfang nutzbar. Mit dem Server gleicht es ab, sobald er erreichbar ist.
 
 Server:  Der Administrator erzeugt für ein Konto einen Einmal-Code (8 Zeichen, 15 Minuten gültig, einmal verwendbar). Das Gerät tauscht ihn

@@ -1,4 +1,4 @@
-// BMA Servicebuch – Revisionen der Prüf- und Einsatzprotokolle (aus dem Service Assistant v89): ein abgeschlossenes Protokoll wieder öffnen,
+// BMA Servicebuch – Revisionen der Prüf- und Einsatzprotokolle: ein abgeschlossenes Protokoll wieder öffnen,
 // ändern, neu unterschreiben und abschließen. Die frühere Fassung bleibt erhalten (R01, R02 …). Der Server sichert die gültige Fassung selbst
 // (rev.basis) und vergibt die Nummern; ohne Verbindung arbeitet das Gerät mit seiner eigenen Sicherung weiter.
 import { A, UI, esc, de, dialog, frage, felder, lesen, toast, jetztIso, pad, uid } from './kern.js';

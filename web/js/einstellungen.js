@@ -11,38 +11,45 @@ import { anlagentypenAnsicht } from './katalogeditor.js';
 import { fristenAnsicht, firmaVorgabenHtml, wortVorlagenHtml, wortVorlagenLaden, importvorlagenAnsicht } from './vorgaben.js';
 import { mailEinstellungen } from './mail.js';
 import { qrSvg } from './qr.js';
-import { anleitungLink } from './wiki.js';
+import { anleitungLink, anleitungA } from './wiki.js';
 import * as PE from './personen.js';
 import { zugang, koppelnHtml, koppelnZeichnen, koppelnHinweise } from './koppeln.js';
 
-// Reiter in Gruppen (Neuordnung 20.12.2026): [Schlüssel (Adresse), Name, Mindestrolle, Gruppe]. Persönliches und dieses Gerät zuerst,
-// danach die Verwaltung (Team, Firma, Prüfung, Listen, Daten). Alte Adressen führen über ALT zur neuen Stelle.
+// Reiter in Gruppen (Neuordnung 20.12.2026, zusammengelegt am 20.12.2026 abends): [Schlüssel (Adresse), Name, Mindestrolle, Gruppe, Abschnitte?].
+// Verwandte Seiten sind ein Reiter mit Abschnitten (Unterreiter): [Schlüssel, Name, Mindestrolle]; der erste ist der Standard.
+// Adresse eines Abschnitts: #/einstellungen/<reiter>/<abschnitt>. Alte Adressen führen über ALT zur neuen Stelle.
 const TABS = [
-  ['', 'Mein Konto', 0, 'Persönlich'], ['geraet', 'Meine Geräte', 0, 'Persönlich'], ['mail', 'E-Mail-Versand', 1, 'Persönlich'],
-  ['abgleich', 'Abgleich', 0, 'Dieses Gerät'], ['darstellung', 'Darstellung', 0, 'Dieses Gerät'],
-  ['benutzer', 'Benutzer & Rechte', 3, 'Team'], ['techniker', 'Techniker', 3, 'Team'], ['geraete', 'Geräte & Kopplung', 3, 'Team'],
+  ['', 'Mein Konto', 0, 'Persönlich', [['', 'Anmeldung', 0], ['mail', 'E-Mail-Versand', 1]]], ['geraet', 'Meine Geräte', 0, 'Persönlich'],
+  ['abgleich', 'Abgleich & Darstellung', 0, 'Dieses Gerät', [['', 'Abgleich', 0], ['darstellung', 'Darstellung', 0]]],
+  ['benutzer', 'Benutzer & Techniker', 3, 'Team', [['', 'Benutzer & Rechte', 3], ['techniker', 'Techniker', 3]]], ['geraete', 'Geräte & Kopplung', 3, 'Team'],
   ['firma', 'Firma & Dokumente', 3, 'Firma'],
   ['anlagentypen', 'Anlagentypen', 3, 'Prüfung & Wartung'], ['pruefung', 'Fristen & Prüfergebnisse', 3, 'Prüfung & Wartung'], ['checklisten', 'Checklisten & TAB', 3, 'Prüfung & Wartung'],
-  ['hersteller', 'Hersteller & Typen', 3, 'Listen & Kataloge'], ['listen', 'Auswahllisten', 3, 'Listen & Kataloge'], ['symbole', 'Plansymbole', 3, 'Listen & Kataloge'],
-  ['uebernahme', 'Datenübernahme', 3, 'Daten & Server'], ['importvorlagen', 'Import-Begriffe', 3, 'Daten & Server'], ['konflikte', 'Gleichzeitige Änderungen', 2, 'Daten & Server'], ['server', 'Server & Sicherung', 3, 'Daten & Server'],
+  ['listen', 'Listen & Symbole', 3, 'Listen & Importe', [['', 'Auswahllisten', 3], ['hersteller', 'Hersteller & Typen', 3], ['symbole', 'Plansymbole', 3]]], ['importvorlagen', 'Import-Begriffe', 3, 'Listen & Importe'],
+  ['server', 'Server & Sicherung', 3, 'Server'], ['konflikte', 'Gleichzeitige Änderungen', 2, 'Server'],
   ['info', 'Über das Programm', 0, 'Programm']];
-/** frühere Adressen → heutiger Reiter (Lesezeichen, Verweise in älteren Hinweisen) */
-const ALT = { vorgaben: 'pruefung', dokumente: 'firma' };
+/** frühere Adressen → heutiger Reiter bzw. [Reiter, Abschnitt] (Lesezeichen, Verweise in älteren Hinweisen) */
+const ALT = { vorgaben: 'pruefung', dokumente: 'firma', mail: ['', 'mail'], darstellung: ['abgleich', 'darstellung'], techniker: ['benutzer', 'techniker'],
+  hersteller: ['listen', 'hersteller'], symbole: ['listen', 'symbole'], uebernahme: 'importvorlagen' };
 /** Reiter, die auf einem gekoppelten Gerät (App, geraet.py) nichts zu tun haben: sie verwalten den Server */
 const NUR_SERVER = ['geraete', 'konflikte'];
 /** Sichtbare Reiter für die Rolle des Benutzers (rein, für Tests exportiert) */
 export const einstellungenReiter = (darf, aufGeraet) => TABS.filter(t => darf(t[2]) && !(aufGeraet && NUR_SERVER.includes(t[0])));
 /** Seitenmenü mit Gruppenüberschriften; leiste.js blendet die Überschriften in der waagerechten Leiste (Handy) aus */
 const menueHtml = (T, akt) => T.map(([k, n, , g], i) => `${g !== T[i - 1]?.[3] ? `<span class="menuegruppe">${esc(g)}</span>` : ''}<a href="#/einstellungen/${k}" class="${k === akt ? 'aktiv' : ''}">${esc(n)}</a>`).join('');
+const ANSICHT = { '': konto, mail: mailEinstellungen, geraet, abgleich, 'abgleich/darstellung': darstellung, benutzer, 'benutzer/techniker': technikerAnsicht, geraete: geraeteVerwaltung,
+  firma: firmaAnsicht, anlagentypen: anlagentypenAnsicht, pruefung: fristenAnsicht, checklisten: checklistenAnsicht,
+  listen: c => listen(c, 'listen'), 'listen/hersteller': c => listen(c, 'hersteller'), 'listen/symbole': c => listen(c, 'symbole'),
+  importvorlagen: c => { importvorlagenAnsicht(c); klaerungHinweis(c); }, server, konflikte: konflikteAnsicht, info };
 
-export function einstellungenAnsicht(el, tab) {
+export function einstellungenAnsicht(el, tab, ab = '') {
   const T = einstellungenReiter(F.darf, !!S.geraet);
-  tab = ALT[tab] || tab;
-  const akt = T.find(t => t[0] === tab) ? tab : '';
-  el.innerHTML = `<h1>Einstellungen</h1><div class="seitenlayout"><nav class="seitenmenue" aria-label="Bereiche der Einstellungen">${menueHtml(T, akt)}</nav><section class="inhalt" id="einh"></section></div>`;
-  ({ '': konto, geraet, mail: mailEinstellungen, abgleich, darstellung, benutzer, techniker: technikerAnsicht, geraete: geraeteVerwaltung, firma: firmaAnsicht,
-    anlagentypen: anlagentypenAnsicht, pruefung: fristenAnsicht, checklisten: checklistenAnsicht, hersteller: c => listen(c, 'hersteller'), listen: c => listen(c, 'listen'), symbole: c => listen(c, 'symbole'),
-    uebernahme, importvorlagen: importvorlagenAnsicht, konflikte: konflikteAnsicht, server, info }[akt])($('#einh'));
+  if (ALT[tab] !== undefined) [tab, ab] = Array.isArray(ALT[tab]) ? ALT[tab] : [ALT[tab], ''];
+  const R = T.find(t => t[0] === tab) || T[0], akt = R[0];
+  const AB = (R[4] || []).filter(x => F.darf(x[2])), abAkt = AB.find(x => x[0] === ab) ? ab : '';
+  const leiste = AB.length > 1 ? `<nav class="unterreiter" id="ein-abschnitte" aria-label="Abschnitte">${AB.map(([k, n]) => `<a href="#/einstellungen/${akt}${k ? '/' + k : ''}" class="${k === abAkt ? 'aktiv' : ''}">${esc(n)}</a>`).join('')}</nav>` : '';
+  el.innerHTML = `<h1>Einstellungen</h1><div class="seitenlayout"><nav class="seitenmenue" aria-label="Bereiche der Einstellungen">${menueHtml(T, akt)}</nav><section class="inhalt">${leiste}<div id="einh"></div></section></div>`;
+  const schluessel = abAkt ? (akt === '' ? abAkt : akt + '/' + abAkt) : akt;
+  ANSICHT[schluessel]($('#einh'));
 }
 
 // ---------- Checklisten (1.9.0, Spec B10): Vorgabelisten für Unterweisung und Übergabe je Anlagenart (Administrator)
@@ -107,7 +114,7 @@ A.logoHoch = async () => {
 };
 
 /** Rollen kurz erklärt (Mein Konto, Benutzer & Rechte) */
-const ROLLEN_TEXT = 'Benutzer: lesen · Techniker: prüfen, Mängel, Einsätze, Anlagen pflegen · Projektleiter: zusätzlich löschen, stornieren, gleichzeitige Änderungen klären · Administrator: alles, auch Benutzer, Listen, Sicherung und Datenübernahme.';
+const ROLLEN_TEXT = 'Benutzer: lesen · Monteur: Instandsetzung, Mängel, Anlagentechnik (keine Prüfungen, keine Stammdaten) · Techniker: prüfen, Mängel, Einsätze, Anlagen pflegen · Projektleiter: zusätzlich löschen, stornieren, gleichzeitige Änderungen klären · Administrator: alles, auch Benutzer, Listen und Sicherung.';
 async function konto(c) {
   const { T } = await geraetTeile();
   if (!c.isConnected) return;   // inzwischen neu gezeichnet (Hintergrund-Abgleich): diese Fassung verwerfen
@@ -134,8 +141,28 @@ async function benutzer(c) {
     <table class="liste k-benutzer"><thead><tr><th>Name</th><th>Kürzel</th><th>Anmeldename</th><th>Rolle</th><th>Einschränkungen</th><th>Stand</th><th></th></tr></thead><tbody>
     ${x.liste.filter(b => !b.antrag).map(b => `<tr class="${b.aktiv ? '' : 'erledigt'}"><td>${esc(b.name)}</td><td>${esc(b.kuerzel)}</td><td>${esc(b.login)}</td><td>${esc(b.rolle)}</td><td><small>${esc(rechteText(b))}</small></td><td>${b.aktiv ? (b.wechseln ? 'Startpasswort' : 'aktiv') : 'gesperrt'}</td>
     <td><button class="b mini" data-a="bnBearb" data-id="${b.id}" data-w='${esc(JSON.stringify(b))}'>Bearbeiten</button> ${b.rolle !== 'Administrator' ? `<button class="b mini" data-a="bnRechte" data-w='${esc(JSON.stringify(b))}'>Rechte</button>` : ''}</td></tr>`).join('')}</tbody></table>
+    ${rollenVorgabenHtml()}
     <h3>Selbst registrieren</h3><p><label class="check"><input type="checkbox" id="vg-reg" data-c="bnRegistrierung" ${reg ? 'checked' : ''}> Neue Kolleginnen und Kollegen dürfen sich auf der Anmeldeseite selbst registrieren</label> <small class="mut">(der Zugang gilt erst nach Freigabe durch einen Administrator)</small></p>`;
 }
+/** Vorgaben der Rollen (20.12.2026): was ein Konto ohne eigene Liste darf – Tätigkeiten und Stammdaten je Rolle, Administrator darf immer alles */
+function rollenVorgabenHtml() {
+  const E = hol('rollenrechte') || {}, R = F.ROLLEN_EINSTELLBAR, V = Object.fromEntries(R.map(r => [r, F.rollenVorgabe(r)]));
+  const zeile = (art, k, t) => `<tr><td>${esc(t)}</td>${R.map(r => `<td class="mitte"><input type="checkbox" data-c="rvSetzen" data-rolle="${r}" data-art="${art}" data-k="${k}" ${V[r][art].includes(k) ? 'checked' : ''} aria-label="${esc(r)}: ${esc(t)}"></td>`).join('')}</tr>`;
+  return `<h3 id="rv-titel">Vorgaben der Rollen</h3><p class="mut klein">Gilt für jedes Konto dieser Rolle, solange unter „Rechte“ keine eigene Auswahl getroffen ist. Administratoren dürfen immer alles, Benutzer nur lesen.</p>
+    <div class="tabelle-rahmen"><table class="liste eng breit" id="rollenvorgaben"><thead><tr><th>Recht</th>${R.map(r => `<th class="mitte">${({ Monteur: 'Mon&shy;teur', Techniker: 'Tech&shy;niker', Projektleiter: 'Projekt&shy;leiter' })[r] || esc(r)}${E[r] ? ' <small class="mut">(angepasst)</small>' : ''}</th>`).join('')}</tr></thead><tbody>
+    <tr class="gruppe"><th colspan="${R.length + 1}">Tätigkeiten</th></tr>${Object.entries(F.TAETIGKEITEN).map(([k, t]) => zeile('taetig', k, t)).join('')}
+    <tr class="gruppe"><th colspan="${R.length + 1}">Stammdaten</th></tr>${Object.entries(F.STAMM_RECHTE).map(([k, t]) => zeile('stamm', k, t)).join('')}
+    </tbody></table></div>${R.some(r => E[r]) ? '<p><button class="b klein" data-a="rvAuslieferung">Auslieferungsstand der Vorgaben wiederherstellen</button></p>' : ''}`;
+}
+A.rvSetzen = el => {
+  const r = el.dataset.rolle, v = F.rollenVorgabe(r), L = new Set(v[el.dataset.art]);
+  el.checked ? L.add(el.dataset.k) : L.delete(el.dataset.k);
+  speichere('einstellung', 'rollenrechte', { [r]: { ...v, [el.dataset.art]: [...L] } }); toast(`Vorgabe für ${r} gespeichert. Sie gilt ab dem nächsten Abgleich der Geräte.`); UI.neuZeichnen();
+};
+A.rvAuslieferung = async () => {
+  if (!await frage('Vorgaben der Rollen', 'Für Monteur, Techniker und Projektleiter wieder die mitgelieferten Vorgaben verwenden?', 'Wiederherstellen')) return;
+  speichere('einstellung', 'rollenrechte', Object.fromEntries(F.ROLLEN_EINSTELLBAR.map(r => [r, null]))); UI.neuZeichnen();
+};
 A.bnRegistrierung = el => { speichere('einstellung', 'vorgaben', { registrierung: el.checked }); toast(el.checked ? 'Selbst registrieren ist erlaubt.' : 'Selbst registrieren ist abgeschaltet.'); };
 /** Geräte & Kopplung (Administrator): Einmal-Code, Anfragen, gekoppelte und angemeldete Geräte, Vorgaben für alle Geräte, Bluetooth */
 async function geraeteVerwaltung(c) {
@@ -161,16 +188,28 @@ const PE_ARTEN = { anlage: 'Anlagen', termin: 'Termine', auftrag: 'Aufträge', p
 const peDaten = () => Object.fromEntries(Object.keys(PE.FELDER).map(a => [a, liste(a)]));
 const PE_MAX_ALIASE = 50, PE_MAX_NAME = 80;   // wie die Feldprüfung der Person am Server
 const peZaehlText = z => Object.entries(PE_ARTEN).filter(([a]) => z[a]).map(([a, n]) => `${z[a]} ${n}`).join(', ') || '–';
+const PE_VS = 'technikerverschieden';   // Einstellung: als „verschiedene Personen“ markierte Namenspaare, ein Feld je Paar (PE.paarFeld → paarSchluessel)
+const peVerschieden = () => new Set(Object.entries(hol(PE_VS) || {}).filter(([k, v]) => k.startsWith('ng_') && typeof v === 'string').map(([, v]) => v));
+const peVerschiedenMerken = paare => { if (paare.length) speichere('einstellung', PE_VS, Object.fromEntries(paare.map(([a, b]) => [PE.paarFeld(a, b), PE.paarSchluessel(a, b)]))); };
+let PE_GRUPPEN = [];
+const peGruende = g => g.gruende.map(x => PE.GRUENDE[x]).join(', ');
 async function technikerAnsicht(c) {
   c.innerHTML = '<h2>Techniker</h2><p class="mut">Lade …</p>';
   let off = '';
   try { PE_KONTEN = (await api('benutzer')).liste.filter(b => !b.antrag); /* auch gesperrte Konten: sonst ginge ihre Zuordnung verloren */ } catch (e) { PE_KONTEN = []; off = `<p class="hinweis">${esc(e.message)} – ohne Verbindung zum Server fehlen die Konten in dieser Liste.</p>`; }
   PE_LISTE = PE.personenListe(liste('person'), PE_KONTEN, PE.namenAusDaten(peDaten())).sort((a, b) => (a.vorschlag || PE.schluessel(a.name)).localeCompare(b.vorschlag || PE.schluessel(b.name), 'de') || a.name.localeCompare(b.name, 'de'));
+  PE_GRUPPEN = PE.vorschlagGruppen(PE_LISTE, peVerschieden());
+  const inGruppe = new Set(PE_GRUPPEN.flatMap(g => g.eintraege));
+  // Vorschläge oben: je vermutlich gleicher Person eine Zeile, Knöpfe untereinander (ul.knopfspalte, VORGABEN 20.12.2026)
+  const vorschlaege = PE_GRUPPEN.length ? `<div class="karte pe-vorschlaege"><h3>Vermutlich dieselbe Person (${PE_GRUPPEN.length})</h3>
+    <p class="mut">Das Programm schlägt ähnliche Schreibweisen vor. „Zusammenführen …“ zeigt, was sich ändert – der fett geschriebene Name bleibt, er lässt sich dort noch ändern.</p>
+    <ul class="knopfspalte">${PE_GRUPPEN.map((g, i) => `<li data-g="${i}"><span><b>${esc(g.ziel.name)}</b> · ${g.eintraege.slice(1).map(e => esc(e.name)).join(' · ')} <small class="mut">(${esc(peGruende(g))})</small></span>
+      <span class="knopfreihe"><button class="b mini primaer" data-a="peVorschlag" data-g="${i}">Zusammenführen …</button><button class="b mini" data-a="peVerschieden" data-g="${i}" title="Nicht mehr vorschlagen">Verschiedene Personen</button></span></li>`).join('')}</ul></div>` : '';
   c.innerHTML = `<div class="titelzeile"><h2>Techniker</h2><div class="knopfreihe"><button class="b" data-a="peZusammen">Ausgewählte zusammenführen …</button><button class="b primaer" data-a="peNeu">＋ Techniker</button></div></div>
-    <p class="mut">Alle Namen, die als Techniker in den Daten vorkommen, und die Konten. Gleiche Person in mehreren Schreibweisen: Zeilen ankreuzen und „Ausgewählte zusammenführen“.</p>${anleitungLink('bedienung-benutzer')}${off}
+    <p class="mut">Alle Namen, die als Techniker in den Daten vorkommen, und die Konten. Gleiche Person in mehreren Schreibweisen: Vorschlag oben übernehmen oder Zeilen ankreuzen und „Ausgewählte zusammenführen“.</p>${anleitungLink('bedienung-benutzer')}${off}${vorschlaege}
     <table class="liste k-techniker"><thead><tr><th></th><th>Name</th><th>Kürzel</th><th>Konto</th><th>Status</th><th>Vorkommen</th><th></th></tr></thead><tbody>
     ${PE_LISTE.map((e, i) => `<tr data-i="${i}" class="${e.person && e.person.aktiv === false ? 'erledigt' : ''}"><td><input type="checkbox" data-pe="${i}" aria-label="${esc(e.name)} auswählen"></td>
-      <td>${esc(e.name)}${e.vorschlag ? ' <span class="marke gelb" title="Gleicher Name in anderer Schreibweise">vermutlich dieselbe Person</span>' : ''}${e.konto && e.konto.aktiv !== false && !e.konto.antrag && PE.namenMehrdeutig(e.konto, liste('person'), PE_KONTEN) ? ' <span class="marke rot pe-mehrdeutig" title="Ein anderes Konto oder eine Person eines anderen Kontos hat denselben Namen – „nur zugewiesene Anlagen“ erkennt dieses Konto erst über eine zugeordnete Person">⚠ Name mehrdeutig – bitte eine Person zuordnen</span>' : ''}${e.person?.aliase?.length ? `<br><small class="mut">auch: ${esc(e.person.aliase.join(', '))}</small>` : ''}</td>
+      <td>${esc(e.name)}${e.vorschlag || inGruppe.has(e) ? ' <span class="marke gelb" title="Ähnliche Schreibweise – siehe Vorschläge oben">vermutlich dieselbe Person</span>' : ''}${e.konto && e.konto.aktiv !== false && !e.konto.antrag && PE.namenMehrdeutig(e.konto, liste('person'), PE_KONTEN) ? ' <span class="marke rot pe-mehrdeutig" title="Ein anderes Konto oder eine Person eines anderen Kontos hat denselben Namen – „nur zugewiesene Anlagen“ erkennt dieses Konto erst über eine zugeordnete Person">⚠ Name mehrdeutig – bitte eine Person zuordnen</span>' : ''}${e.person?.aliase?.length ? `<br><small class="mut">auch: ${esc(e.person.aliase.join(', '))}</small>` : ''}</td>
       <td>${esc(e.person?.kuerzel || e.konto?.kuerzel || '')}</td><td>${e.konto ? esc(e.konto.name) + (e.konto.aktiv === false ? ' (gesperrt)' : '') : e.person?.konto ? '<span class="mut">unbekanntes Konto</span>' : ''}</td><td>${e.person ? (e.person.aktiv === false ? 'inaktiv' : 'aktiv') : e.konto ? 'nur Konto' : 'nur Name in Daten'}</td><td><small>${esc(peZaehlText(e.zaehler))}</small></td>
       <td><button class="b mini" data-a="peBearb" data-i="${i}">Bearbeiten</button>${e.konto ? ` <button class="b mini" data-a="peKonto" data-i="${i}">Konto</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="7" class="mut">Noch keine Techniker.</td></tr>'}</tbody></table>`;
 }
@@ -190,37 +229,65 @@ async function peDialog(e) {
 A.peNeu = () => peDialog(null);
 A.peBearb = el => peDialog(PE_LISTE[+el.dataset.i]);
 A.peKonto = el => { const e = PE_LISTE[+el.dataset.i]; if (e?.konto) bnDialog(e.konto); };
-A.peZusammen = async () => {
+const peKontoVon = e => e.konto?.id || e.person?.konto || null;
+A.peZusammen = () => {
   const E = $$('[data-pe]:checked').map(c => PE_LISTE[+c.dataset.pe]).filter(Boolean);
   if (E.length < 2) { toast('Bitte mindestens zwei Zeilen ankreuzen.', 'fehler'); return; }
-  const kontoVon = e => e.konto?.id || e.person?.konto || null;
-  if (new Set(E.map(kontoVon).filter(Boolean)).size > 1) { toast('Zwei Konten sind zwei Personen – erst eines lösen.', 'fehler'); return; }
-  const mitKonto = E.findIndex(kontoVon);   // ein Konto unter den Zeilen: seine Zeile ist als Ziel vorgewählt
-  let ziel = null;
-  const ok = await dialog('Techniker zusammenführen', `<p>Welcher Name bleibt bestehen? Die anderen Schreibweisen werden in allen Datensätzen durch ihn ersetzt.</p><div class="raster">${felder([['ziel', 'Zielperson', 'wahl', { werte: E.map((e, i) => [String(i), e.name]), pflicht: true }]], { ziel: String(Math.max(mitKonto, 0)) })}</div>`, {
-    okText: 'Weiter', beiOk: d => { pflicht(d); ziel = E[+lesen(d).ziel]; } });
-  if (!ok || !ziel) return;
-  if (mitKonto >= 0 && ziel !== E[mitKonto] && !await frage('Anderer Name als das Konto', `„${E[mitKonto].name}“ gehört zu einem Konto. Geräte mit „nur zugewiesene Anlagen“ erkennen das Konto über seinen Namen und die Aliase der ihm zugeordneten Person. Die zusammengeführte Person „${ziel.name}“ wird dem Konto zugeordnet; alle alten Schreibweisen bleiben als Aliase erhalten – die Anlagen bleiben dem Konto also zugeordnet. Trotzdem „${ziel.name}“ als Namen verwenden?`, 'Weiter')) return;
+  if (new Set(E.map(peKontoVon).filter(Boolean)).size > 1) { toast('Zwei Konten sind zwei Personen – erst eines lösen.', 'fehler'); return; }
+  const mitKonto = E.findIndex(peKontoVon);   // ein Konto unter den Zeilen: seine Zeile ist als Ziel vorgewählt
+  return peZusammenfuehren(E, E[Math.max(mitKonto, 0)], false);
+};
+A.peVorschlag = el => { const g = PE_GRUPPEN[+el.dataset.g]; if (g) return peZusammenfuehren(g.eintraege, g.ziel, true); };
+A.peVerschieden = el => {
+  const g = PE_GRUPPEN[+el.dataset.g]; if (!g) return;
+  const paare = []; g.eintraege.forEach((a, i) => g.eintraege.slice(i + 1).forEach(b => paare.push([a.name, b.name])));
+  peVerschiedenMerken(paare); toast('Wird nicht mehr vorgeschlagen.'); UI.neuZeichnen();
+};
+/** Zusammenführen in einem Schritt (20.12.2026): ein Dialog mit Zielwahl („bleibt“), Haken je Schreibweise („dabei“) und Vorschau, die sich sofort anpasst.
+ *  Aus einem Vorschlag (`vorschlag`): abgewählte Schreibweisen werden als „verschiedene Personen“ gemerkt und nicht wieder vorgeschlagen. */
+async function peZusammenfuehren(E, zielVor, vorschlag) {
   const namen = e => [e.name, ...(e.person?.aliase || [])].map(n => String(n).trim()).filter(Boolean);
-  const alte = [...new Set(E.flatMap(namen))], zielName = ziel.person?.name || ziel.name;
-  const aliase = [...new Set([...(ziel.person?.aliase || []), ...alte])].filter(n => n !== zielName);
-  if (aliase.length > PE_MAX_ALIASE) { toast(`Zu viele Schreibweisen (${aliase.length}, höchstens ${PE_MAX_ALIASE}) – bitte zuerst nicht mehr benötigte Schreibweisen an den Personen entfernen.`, 'fehler'); return; }
-  const lang = aliase.find(n => n.length > PE_MAX_NAME);
-  if (lang) { toast(`Die Schreibweise „${lang.slice(0, 40)}…“ ist zu lang (höchstens ${PE_MAX_NAME} Zeichen) – bitte zuerst im Datensatz kürzen.`, 'fehler'); return; }
-  const v0 = PE.zusammenfuehrenVorschau(ziel.name, alte, peDaten());
+  const wahl = d => { const z = E[+(d.querySelector('[name="pe-ziel"]:checked')?.value ?? -1)] || null;
+    return { ziel: z, dabei: E.filter((e, i) => e === z || d.querySelector(`[data-dabei="${i}"]`)?.checked) }; };
+  const rechnen = ({ ziel, dabei }) => {
+    if (!ziel || dabei.length < 2) return { fehler: 'Bitte mindestens zwei Schreibweisen auswählen.' };
+    const konten = new Set(dabei.map(peKontoVon).filter(Boolean));
+    if (konten.size > 1) return { fehler: 'Zwei Konten sind zwei Personen – nur eines davon auswählen.' };
+    const alte = [...new Set(dabei.flatMap(namen))], zielName = ziel.person?.name || ziel.name;
+    const aliase = [...new Set([...(ziel.person?.aliase || []), ...alte])].filter(n => n !== zielName);
+    if (aliase.length > PE_MAX_ALIASE) return { fehler: `Zu viele Schreibweisen (${aliase.length}, höchstens ${PE_MAX_ALIASE}) – bitte zuerst nicht mehr benötigte Schreibweisen an den Personen entfernen.` };
+    const lang = aliase.find(n => n.length > PE_MAX_NAME);
+    if (lang) return { fehler: `Die Schreibweise „${lang.slice(0, 40)}…“ ist zu lang (höchstens ${PE_MAX_NAME} Zeichen) – bitte zuerst im Datensatz kürzen.` };
+    const kontoZeile = dabei.find(peKontoVon);
+    return { ziel, dabei, alte, zielName, aliase, kontoId: kontoZeile ? peKontoVon(kontoZeile) : null, kontoAnders: kontoZeile && kontoZeile !== ziel ? kontoZeile : null, ...PE.zusammenfuehrenVorschau(ziel.name, alte, peDaten()) };
+  };
   const zahl = n => n === 1 ? '1 Datensatz wird' : n + ' Datensätze werden';
   const fest = n => n ? ` ${n === 1 ? '1 abgeschlossenes Protokoll bleibt' : n + ' abgeschlossene Protokolle bleiben'} unverändert (die alte Schreibweise bleibt als Alias zugeordnet).` : '';
-  if (!await frage('Zusammenführen', `${zahl(v0.plan.length)} geändert: Alle Schreibweisen (${alte.filter(n => n !== ziel.name).join(', ')}) werden zu „${ziel.name}“.${fest(v0.gesperrt)} Fortfahren?`, 'Zusammenführen')) return;
-  const kontoId = E.map(kontoVon).find(Boolean) || null;
-  // Plan erst jetzt berechnen: während der Rückfragen kann ein Abgleich Datensätze geändert haben (z. B. ein Protokoll abgeschlossen)
+  const vorschau = d => {
+    const r = rechnen(wahl(d)), z = d.querySelector('#pe-vorschau');
+    E.forEach((e, i) => { const h = d.querySelector(`[data-dabei="${i}"]`); if (h) { const istZiel = e === r.ziel || d.querySelector(`[name="pe-ziel"][value="${i}"]`)?.checked; h.disabled = !!istZiel; if (istZiel) h.checked = true; } });
+    z.innerHTML = r.fehler ? `<span class="fehler">${esc(r.fehler)}</span>` : `${zahl(r.plan.length)} geändert: ${esc(r.alte.filter(n => n !== r.ziel.name).join(', '))} → „${esc(r.ziel.name)}“.${esc(fest(r.gesperrt))}`
+      + (r.kontoAnders ? `<br><span class="hinweis pe-kontohinweis">„${esc(r.kontoAnders.name)}“ gehört zu einem Konto. Geräte mit „nur zugewiesene Anlagen“ erkennen das Konto über seinen Namen und die Aliase der ihm zugeordneten Person. Die Person „${esc(r.ziel.name)}“ wird dem Konto zugeordnet; alle alten Schreibweisen bleiben als Aliase erhalten – die Anlagen bleiben dem Konto also zugeordnet.</span>` : '');
+  };
+  const zeilen = E.map((e, i) => `<tr><td><input type="radio" name="pe-ziel" value="${i}" ${e === zielVor ? 'checked' : ''} aria-label="${esc(e.name)} bleibt"></td><td><input type="checkbox" data-dabei="${i}" checked aria-label="${esc(e.name)} zusammenführen"></td>
+    <td>${esc(e.name)}${peKontoVon(e) ? ' <span class="marke blau">Konto</span>' : ''}${e.person ? '' : ' <small class="mut">nur Name</small>'}</td><td><small>${esc(peZaehlText(e.zaehler))}</small></td></tr>`).join('');
+  let erg = null;
+  const ok = await dialog('Techniker zusammenführen', `<p>Der gewählte Name bleibt bestehen, die anderen Schreibweisen werden in allen Datensätzen durch ihn ersetzt und bleiben als Aliase erhalten.</p>
+    <table class="liste eng pe-wahl"><thead><tr><th>Bleibt</th><th>Dabei</th><th>Schreibweise</th><th>Vorkommen</th></tr></thead><tbody>${zeilen}</tbody></table><p id="pe-vorschau" aria-live="polite"></p>`, {
+    okText: 'Zusammenführen', beiOk: d => { const r = rechnen(wahl(d)); if (r.fehler) throw new Error(r.fehler); erg = { ...r, ohne: E.filter(e => !r.dabei.includes(e)) }; } },
+    d => { vorschau(d); d.addEventListener('change', () => vorschau(d)); });
+  if (!ok || !erg) return;
+  const { ziel, dabei, alte, zielName, aliase, kontoId, ohne } = erg;
+  // Plan erst jetzt berechnen: während des Dialogs kann ein Abgleich Datensätze geändert haben (z. B. ein Protokoll abgeschlossen)
   const { plan, gesperrt } = PE.zusammenfuehrenVorschau(ziel.name, alte, peDaten());
   SP.stapel(() => {
     const zid = speichere('person', ziel.person?.id, { name: zielName, aliase, ...(ziel.person ? {} : { aktiv: true }), ...(kontoId ? { konto: kontoId } : {}) });
-    for (const q of E) if (q !== ziel && q.person) speichere('person', q.person.id, { zusammengefuehrt: zid });
+    for (const q of dabei) if (q !== ziel && q.person) speichere('person', q.person.id, { zusammengefuehrt: zid });
     for (const pl of plan) speichere(pl.art, pl.id, pl.felder);
+    if (vorschlag) peVerschiedenMerken(ohne.map(o => [o.name, zielName]));
   });
   toast(`Zusammengeführt: ${plan.length} Datensätze geändert.${gesperrt ? ` ${gesperrt} abgeschlossene Protokolle unverändert.` : ''}`); UI.neuZeichnen();
-};
+}
 /** Kopplungsanfragen: eigene Anfrage (anfordern, Code einmal abholen); Administrator und Projektleiter geben frei oder lehnen ab */
 async function hubAnfragen() {
   const z = $('#hubanfragen'); if (!z) return;
@@ -317,13 +384,14 @@ function rechteText(b) {
   if (r.zugewiesen) t.push('nur zugewiesene Anlagen');
   if (r.kunden?.length) t.push(`${r.kunden.length} Kunde(n)`); if (r.anlagen?.length) t.push(`${r.anlagen.length} Anlage(n)`);
   if (r.typen?.length) t.push('Typen: ' + r.typen.join(', ')); if (r.hersteller?.length) t.push('Hersteller: ' + r.hersteller.join(', '));
-  if (Array.isArray(r.taetig)) t.push(`${taetigListe(r).length} von ${Object.keys(F.TAETIGKEITEN).length} Tätigkeiten`);
+  if (Array.isArray(r.taetig)) t.push(`${taetigListe(r, b.rolle).length} von ${Object.keys(F.TAETIGKEITEN).length} Tätigkeiten`);
+  if (Array.isArray(r.stamm)) t.push(r.stamm.length ? 'Stammdaten: ' + r.stamm.map(k => ({ kunde: 'Kunden', objekt: 'Objekte', anlage: 'Anlagen' })[k]).join(', ') : 'keine Stammdaten');
   if (r.taetigHer && Object.keys(r.taetigHer).length) t.push(`eigene Tätigkeiten für ${Object.keys(r.taetigHer).map(k => k.replace('|', ' ')).join(', ')}`);
   return t.join(' · ') || 'keine';
 }
 /** Tätigkeiten eines Benutzers als Liste der heutigen Schlüssel (Rechte aus Version 1.3 kannten nur „Einsätze“ gesamt) */
-function taetigListe(r) {
-  if (!Array.isArray(r.taetig)) return Object.keys(F.TAETIGKEITEN);
+function taetigListe(r, rolle) {
+  if (!Array.isArray(r.taetig)) return F.rollenVorgabe(rolle).taetig;
   if (r.taetigV) return r.taetig.filter(t => t in F.TAETIGKEITEN);
   const alt = r.taetig, neu = alt.filter(t => t in F.TAETIGKEITEN);
   if (alt.includes('einsaetze')) neu.push('instandsetzung', 'errichtung', 'abnahme', 'uebergabe');
@@ -363,20 +431,24 @@ A.bnRechte = async el => {
     <label class="check"><input type="checkbox" id="rc-zug" ${r.zugewiesen ? 'checked' : ''}> Nur Anlagen, bei denen ${esc(b.name)} zuständiger Techniker ist (dazu Anlagen mit eigenem Termin in den nächsten Tagen)</label>
     <div class="raster"><label class="feld"><span>Kunden</span>${mehr('rc-k', K.map(k => [k.id, `${k.name} (${k.nr || ''})`]), r.kunden)}</label><label class="feld"><span>Einzelne Anlagen</span>${mehr('rc-a', An.map(a => [a.id, F.anlageTitel(a)]), r.anlagen)}</label>
     <label class="feld"><span>Anlagentypen</span>${mehr('rc-t', Object.entries(F.KAT.typen).map(([k, t]) => [k, t.name]), r.typen)}</label><label class="feld"><span>Hersteller</span>${mehr('rc-h', H.map(h => [h, h]), r.hersteller)}</label></div>
-    <fieldset class="feld breit"><legend>Tätigkeiten</legend><label class="check"><input type="checkbox" id="rc-alle" ${Array.isArray(r.taetig) ? '' : 'checked'}> alle Tätigkeiten der Rolle</label><br>
-    ${Object.entries(F.TAETIGKEITEN).map(([k, t]) => `<label class="check"><input type="checkbox" data-rct="${k}" ${taetigListe(r).includes(k) ? 'checked' : ''}> ${esc(t)}</label>`).join('<br>')}</fieldset>
+    <fieldset class="feld breit"><legend>Tätigkeiten</legend><label class="check"><input type="checkbox" id="rc-alle" ${Array.isArray(r.taetig) ? '' : 'checked'}> Vorgabe der Rolle</label><br>
+    ${Object.entries(F.TAETIGKEITEN).map(([k, t]) => `<label class="check"><input type="checkbox" data-rct="${k}" ${taetigListe(r, b.rolle).includes(k) ? 'checked' : ''}> ${esc(t)}</label>`).join('<br>')}</fieldset>
+    <fieldset class="feld breit" id="rc-stamm"><legend>Stammdaten</legend><label class="check"><input type="checkbox" id="rc-stammalle" ${Array.isArray(r.stamm) ? '' : 'checked'}> Vorgabe der Rolle</label><br>
+    ${Object.entries(F.STAMM_RECHTE).map(([k, t]) => `<label class="check"><input type="checkbox" data-rcs="${k}" ${(Array.isArray(r.stamm) ? r.stamm : F.rollenVorgabe(b.rolle).stamm).includes(k) ? 'checked' : ''}> ${esc(t)}</label>`).join('<br>')}
+    <p class="mut klein">Betrifft Anlegen, Bearbeiten und Löschen. Technische Daten der Anlage (Meldegruppen, Netzteile, Steuergruppen …) pflegen Prüfung, Inbetriebnahme und Einsätze weiter mit.</p></fieldset>
     <fieldset class="feld breit"><legend>Abweichende Tätigkeiten je Hersteller und Fabrikat</legend><p class="mut klein">Für Anlagen dieses Herstellers (und Fabrikats, wenn angegeben) gilt statt der Liste oben nur, was hier angekreuzt ist. Das genauere Fabrikat geht vor dem Hersteller.</p>
     <table class="liste eng" id="rc-her"><thead><tr><th>Hersteller</th><th>Fabrikat</th><th>Erlaubte Tätigkeiten</th><th></th></tr></thead><tbody>${Object.entries(r.taetigHer || {}).map(([k, tl]) => herZeile(k, tl, H)).join('')}</tbody></table>
+    <datalist id="rc-herl">${[...new Set([...H, ...F.herstellerListe()])].map(h => `<option value="${esc(h)}">`).join('')}</datalist><button type="button" class="b klein" id="rc-herneu">＋ Regel</button></fieldset>
     <fieldset class="feld breit" id="rc-dok"><legend>Dokumente</legend><label class="check"><input type="checkbox" id="rc-dokalle" ${Array.isArray(r.dok) ? '' : 'checked'}> Vorgabe der Rolle</label><br>
-    ${Object.entries(F.DOK_RECHT_NAMEN).map(([k, t]) => `<label class="check"><input type="checkbox" data-rcd="${k}" ${(Array.isArray(r.dok) ? r.dok.includes(k) : F.ROLLEN.indexOf(b.rolle) >= (F.DOK_RECHTE[k] ?? 3)) ? 'checked' : ''}> ${esc(t)}</label>`).join('<br>')}
-    <p class="mut klein">Der Ersteller eines Dokuments darf dessen Siegel immer aufheben; Administratoren dürfen alles.</p></fieldset>
-    <datalist id="rc-herl">${[...new Set([...H, ...F.herstellerListe()])].map(h => `<option value="${esc(h)}">`).join('')}</datalist><button type="button" class="b klein" id="rc-herneu">＋ Regel</button></fieldset>`, {
+    ${Object.entries(F.DOK_RECHT_NAMEN).map(([k, t]) => `<label class="check"><input type="checkbox" data-rcd="${k}" ${(Array.isArray(r.dok) ? r.dok.includes(k) : F.stufeVon(b.rolle) >= (F.DOK_RECHTE[k] ?? 3)) ? 'checked' : ''}> ${esc(t)}</label>`).join('<br>')}
+    <p class="mut klein">Der Ersteller eines Dokuments darf dessen Siegel immer aufheben; Administratoren dürfen alles.</p></fieldset>`, {
     breit: true, beiOk: async d => {
       const sel = id => [...$('#' + id, d).selectedOptions].map(o => o.value);
       const rechte = { kunden: sel('rc-k'), anlagen: sel('rc-a'), typen: sel('rc-t'), hersteller: sel('rc-h'), zugewiesen: $('#rc-zug', d).checked, ...($('#rc-alle', d).checked ? {} : { taetig: [...d.querySelectorAll('[data-rct]:checked')].map(c => c.dataset.rct), taetigV: 2 }) };
       const her = {};
       for (const tr of d.querySelectorAll('#rc-her tbody tr')) { const h = tr.querySelector('[data-hr="h"]').value.trim(), m = tr.querySelector('[data-hr="m"]').value.trim(); if (!h) continue; her[m ? `${h}|${m}` : h] = [...tr.querySelectorAll('[data-hr="t"]:checked')].map(c => c.value); }
       if (Object.keys(her).length) rechte.taetigHer = her;
+      if (!$('#rc-stammalle', d).checked) rechte.stamm = [...d.querySelectorAll('[data-rcs]:checked')].map(c => c.dataset.rcs);   // 20.12.2026
       if (!$('#rc-dokalle', d).checked) rechte.dok = [...d.querySelectorAll('[data-rcd]:checked')].map(c => c.dataset.rcd);   // 16.12.2026 (2.6, 7)
       return api('benutzer/' + b.id, { methode: 'PUT', daten: { rechte } });
     }
@@ -388,7 +460,7 @@ A.rgAb = async el => { if (!await frage('Registrierung ablehnen', 'Den Antrag l�
 A.bnNeu = () => bnDialog(null);
 A.bnBearb = el => bnDialog(JSON.parse(el.dataset.w));
 
-// ---------- Auswahllisten in der Form des Service Assistant (Administrator › Anlagen, Akkus): links die Hersteller bzw. Listen, rechts die
+// ---------- Auswahllisten (Anlagen, Akkus): links die Hersteller bzw. Listen, rechts die
 // Typen bzw. Einträge, darunter Neu / Umbenennen / Entfernen; geändert wird eine Arbeitskopie, übernommen mit „Liste speichern“.
 const LISTEN_NAMEN = { art: 'Wartungsarten', punkt: 'Prüfergebnisse (Prüfpunkte, Steuergruppen, Geräte)', zustand: 'Anlagenzustände', frist: 'Austauschfristen Melder (Jahre)',
   din: 'Überbrückungszeiten BMA (h)', emaDin: 'Überbrückungszeiten EMA (h)', faktor: 'Bemessungsfaktor (erster Eintrag = Vorbelegung)',
@@ -426,11 +498,11 @@ function listen(c, teil = LE?.teil || 'listen') {
         <p class="knopfreihe links">${knopf('leA', 'neu', 'Neu')}${knopf('leA', 'um', 'Umbenennen', !!y)}${knopf('leA', 'weg', 'Entfernen', !!y)}</p></div>
       <div><label for="le-at">Typen${y ? ' von ' + esc(y.n) : ''}</label><select id="le-at" size="7">${(y ? y.t : []).map((t, i) => `<option value="${i}">${esc(t.t)}${t.kap ? ' – ' + esc(String(t.kap).replace('.', ',')) + ' Ah' : ''}</option>`).join('')}</select>
         <p class="knopfreihe links">${knopf('leA', 'tneu', 'Neu', !!y)}${knopf('leA', 'tum', 'Ändern', !!(y && y.t.length))}${knopf('leA', 'tweg', 'Entfernen', !!(y && y.t.length))}</p></div></div>${fuss('a')}</div>`,
-    l: `<div class="karte" id="le-l"><h3>Listen nach Thema</h3><p class="mut klein">Links die Liste wählen, rechts ihre Einträge bearbeiten. Die Reihenfolge gilt in den Auswahlfeldern. Die Prüfergebnisse „Defekt“, „Eingeschränkt funktionsfähig“ und „Austausch erforderlich“ legen Mängel an und sollten erhalten bleiben.</p>
+    l: `<div class="karte" id="le-l"><h3>Listen nach Thema</h3><p class="mut klein">Links die Liste wählen, rechts ihre Einträge bearbeiten. „Defekt“, „Eingeschränkt funktionsfähig“ und „Austausch erforderlich“ legen Mängel an und sollten erhalten bleiben. ${anleitungA('bedienung-listen')}</p>
       <div class="hed"><div><label for="le-ll">Liste</label><select id="le-ll" size="12" data-c="leWahl" data-w="ls">${LISTEN_GRUPPEN.map(([g, K]) => `<optgroup label="${esc(g)}">${K.map(k => `<option value="${k}" ${k === LE.ls ? 'selected' : ''}>${esc(LISTEN_NAMEN[k])} (${LE.l[k].length})</option>`).join('')}</optgroup>`).join('')}</select></div>
       <div><label for="le-le">Einträge</label><select id="le-le" size="8">${E.map((t, i) => `<option value="${i}">${esc(t)}</option>`).join('')}</select>
         <p class="knopfreihe links">${knopf('leL', 'neu', 'Neu')}${knopf('leL', 'um', 'Umbenennen', !!E.length)}${knopf('leL', 'weg', 'Entfernen', !!E.length)}${knopf('leL', 'auf', '▲', E.length > 1)}${knopf('leL', 'ab', '▼', E.length > 1)}</p></div></div>${fuss('l')}</div>`,
-    s: `<div class="karte" id="le-s"><h3>Symbole in Plänen und Blockschaltbild</h3><p class="mut klein">Gruppen und Reihenfolge der Symbole in den Auswahllisten und im Fenster „Symbol wählen“. Ausgeblendete Symbole werden nicht mehr angeboten; wo sie schon verwendet sind, bleiben sie stehen. In der Vorgabe sind BHE-Symbole ausgeblendet, die dasselbe Zeichen wie ein Meldertyp tragen (z. B. RMO = ORM).</p>
+    s: `<div class="karte" id="le-s"><h3>Symbole in Plänen und Blockschaltbild</h3><p class="mut klein">Gruppen, Reihenfolge und ausgeblendete Symbole in „Symbol wählen“. ${anleitungA('bedienung-listen')}</p>
       <div class="hed"><div><label for="le-sg">Gruppen</label><select id="le-sg" size="9" data-c="leWahl" data-w="sg">${LE.sy.map((g, i) => `<option value="${i}" ${i === LE.sg ? 'selected' : ''}>${esc(g.name)} (${g.werte.filter(w => !w[2]).length}${g.werte.some(w => w[2]) ? ' + ' + g.werte.filter(w => w[2]).length + ' ausgeblendet' : ''})</option>`).join('')}</select>
         <p class="knopfreihe links">${knopf('leS', 'gneu', 'Neu')}${knopf('leS', 'gum', 'Umbenennen', !!SG)}${knopf('leS', 'gweg', 'Entfernen', !!SG && !SW.length)}${knopf('leS', 'gauf', '▲', LE.sy.length > 1)}${knopf('leS', 'gab', '▼', LE.sy.length > 1)}</p></div>
       <div><label for="le-ss">Symbole${SG ? ' in „' + esc(SG.name) + '“' : ''}</label><select id="le-ss" size="9" data-c="leWahl" data-w="ss">${SW.map(([k, t, aus], i) => `<option value="${i}" ${i === LE.ss ? 'selected' : ''}>${esc(k)} – ${esc(t)}${aus ? ' (ausgeblendet)' : ''}</option>`).join('')}</select>
@@ -438,7 +510,7 @@ function listen(c, teil = LE?.teil || 'listen') {
       <div class="le-symbild" id="le-symbild">${sym ? `<svg viewBox="0 0 24 24" width="72" height="72" aria-hidden="true">${PL.symbolFuer(sym[0])}</svg><b>${esc(sym[0])}</b><small>${esc(sym[1])}</small>` : ''}</div></div>
       <p class="knopfreihe links"><button class="b primaer" data-a="leSymSpeichern">Symbole speichern</button><button class="b" data-a="leSymVorgabe">Vorgabe wiederherstellen</button> <span class="mut" id="le-m-s">${esc(LE.m.s || '')}</span></p></div>` };
   c.innerHTML = { hersteller: `<h2>Hersteller &amp; Typen</h2><p class="mut">Was in den Feldern „Hersteller“ und „Typ“ zur Auswahl steht – bei Anlagen, Akkus und Geräten.</p>${K.h}${K.a}${leGtKarte()}`,
-    listen: `<h2>Auswahllisten</h2><p class="mut">Vorschläge in den Auswahlfeldern des Programms, nach Thema geordnet. Hersteller und Typen stehen unter <a href="#/einstellungen/hersteller">Hersteller &amp; Typen</a>.</p>${K.l}`,
+    listen: `<h2>Auswahllisten</h2><p class="mut">Vorschläge in den Auswahlfeldern des Programms, nach Thema geordnet.</p>${K.l}`,
     symbole: `<h2>Plansymbole</h2><p class="mut">Welche Symbole in Plänen und im Blockschaltbild zur Auswahl stehen, in welchen Gruppen und in welcher Reihenfolge.</p>${K.s}` }[LE.teil];
 }
 /** Eigene Gerätetypen (Liste vom 14.12.2026, Paket D): Ergänzung der eingebauten Typliste web/geraetetypen.json; die eingebaute Liste
@@ -620,28 +692,11 @@ A.kfUebernehmen = async el => {
   speichere(z.art, z.datensatz, { [z.feld]: wert }); await api('konflikte/' + z.id, { methode: 'POST' }); toast('Übernommen.'); UI.neuZeichnen();
 };
 
-function uebernahme(c) {
-  const nKl = liste('klaerung', k => k.status !== 'erledigt').length;   // Klärungsliste des Kundenlisten-Imports (Spec 4.5): auch hier verlinkt
-  c.innerHTML = `<h2>Datenübernahme</h2><p class="mut">Bestände einmalig aus dem BMA Prüfbuch übernehmen. Vorhandene Daten bleiben erhalten; vorher zeigt das Programm eine Probe.</p>${anleitungLink('bedienung-datenuebernahme')}
-    <div class="karte"><h3>Aus dem BMA Prüfbuch</h3><p class="mut">Sicherung (.json) aus „Datensicherung“ des Prüfbuchs. Benutzer müssen neu angelegt werden.</p>
-    <p><button class="b primaer" data-a="ubDatei">Sicherung wählen …</button></p><div id="ubinfo"></div></div>
-    ${F.volleSicht() ? `<p class="hinweis" id="ub-klaerung">Kundenlisten-Import: Unklare Kunden und Anlagen stehen in der <a href="#/vorgaenge/klaerung">Klärungsliste (${nKl} offen)</a>; dort lassen sich auch mögliche Doppel im Bestand suchen.</p>` : `<p class="hinweis" id="ub-klaerung">${F.NUR_VOLLE_SICHT}</p>`}`;
+/** Hinweis auf die Klärungsliste des Kundenlisten-Imports (Spec 4.5), unter Import-Begriffe (bis 20.12.2026 unter „Datenübernahme“) */
+function klaerungHinweis(c) {
+  const nKl = liste('klaerung', k => k.status !== 'erledigt').length;
+  c.insertAdjacentHTML('beforeend', `${F.volleSicht() ? `<p class="hinweis" id="ub-klaerung">Kundenlisten-Import: Unklare Kunden und Anlagen stehen in der <a href="#/vorgaenge/klaerung">Klärungsliste (${nKl} offen)</a>; dort lassen sich auch mögliche Doppel im Bestand suchen.</p>` : `<p class="hinweis" id="ub-klaerung">${F.NUR_VOLLE_SICHT}</p>`}`);
 }
-A.ubDatei = async () => {
-  const f = await dateiWahl('.json,application/json'); if (!f) return;
-  const info = $('#ubinfo'); info.innerHTML = '<p class="mut">Lese …</p>';
-  try {
-    const x = JSON.parse(await f.text());
-    const probe = await api('import/pruefbuch?probe=1', { methode: 'POST', daten: x });
-    const n = probe.bericht.anzahl, NAMEN = { kunde: 'Kunden', objekt: 'Objekte', anlage: 'Anlagen', mangel: 'Mängel', pruefung: 'Protokolle', termin: 'Termine', auftrag: 'Aufträge', notiz: 'Notizen/Bemerkungen', einstellung: 'Einstellungen', dateien: 'Dateien' };
-    info.innerHTML = `<div class="karte"><h3>Probe: ${esc(f.name)}</h3><ul>${Object.entries(n).map(([k, v]) => `<li>${v} ${esc(NAMEN[k] || k)}</li>`).join('')}</ul>${probe.bericht.hinweise.map(h => `<p class="hinweis">${esc(h)}</p>`).join('')}
-      <button class="b primaer" id="ubjetzt">Jetzt übernehmen</button></div>`;
-    $('#ubjetzt').onclick = async () => {
-      try { $('#ubjetzt').disabled = true; const r = await api('import/pruefbuch', { methode: 'POST', daten: x }); toast('Übernommen.'); info.innerHTML = `<p class="ok">Übernommen: ${Object.entries(r.bericht.anzahl).map(([k, v]) => `${v} ${NAMEN[k] || k}`).join(', ')}.</p>${r.bericht.hinweise.map(h => `<p class="hinweis">${esc(h)}</p>`).join('')}`; SP.abgleich(); }
-      catch (e) { info.insertAdjacentHTML('beforeend', `<p class="fehler">${esc(e.message)}</p>`); }
-    };
-  } catch (e) { info.innerHTML = `<p class="fehler">${esc(e instanceof SyntaxError ? 'Die Datei ist keine gültige JSON-Datei (Sicherung des BMA Prüfbuchs erwartet).' : e.message)}</p>`; }
-};
 
 const sperreMin = () => { try { return +localStorage.getItem('servicebuch-sperre') || 0; } catch (e) { return 0; } };
 A.gtDesign = el => { let d = {}; try { d = JSON.parse(localStorage.getItem('servicebuch-design') || '{}'); } catch (e) { /* neu */ } d[el.dataset.k] = el.value; try { localStorage.setItem('servicebuch-design', JSON.stringify(d)); } catch (e) { /* ohne Speicher */ } designAnwenden(); };
@@ -670,7 +725,7 @@ async function geraetTeile() {
     <p class="mut klein">${(gd ? gd.umfang : S.umfang) === 'zugewiesen' ? `Zusätzlich nachgeladen: ${gd ? gd.plus : S.plus.length} Anlage(n) – z. B. durch den Scan einer Anlagenkennung. ` : ''}Weniger Daten: schnellerer Abgleich, weniger Kundendaten auf dem Gerät. Andere Anlagen holt der Scan ihrer Kennung nach.</p>
     <p><button class="b" data-a="gtBereinigen">Lokale Datenbank bereinigen …</button></p>`,
     darstellung: `<h3>Darstellung</h3><div class="raster">${(() => { const d = designAnwenden(); const w = (k, t, L) => `<label class="feld"><span>${t}</span><select data-c="gtDesign" data-k="${k}">${L.map(([v, x]) => `<option value="${v}" ${(d[k] || '') === v ? 'selected' : ''}>${x}</option>`).join('')}</select></label>`;
-      return w('modus', 'Farbmodus', [['', 'Automatisch (wie das Gerät)'], ['hell', 'Hell'], ['dunkel', 'Dunkel']]) + w('farbe', 'Design', [['', 'Standard (Mattrot)'], ['marine', 'Marine (Mattblau)'], ['gruen', 'Mattgrün'], ['apricot', 'Apricot'], ['assistant', 'Service Assistant']]) + w('form', 'Form', [['', 'Wie das Design'], ['rund', 'Rund'], ['eckig', 'Eckig']]); })()}</div><p class="mut klein">Gilt für dieses Gerät.</p>`,
+      return w('modus', 'Farbmodus', [['', 'Automatisch (wie das Gerät)'], ['hell', 'Hell'], ['dunkel', 'Dunkel']]) + w('farbe', 'Design', [['', 'Standard (Mattrot)'], ['marine', 'Marine (Mattblau)'], ['gruen', 'Mattgrün'], ['apricot', 'Apricot'], ['papier', 'Papier (eckig)']]) + w('form', 'Form', [['', 'Wie das Design'], ['rund', 'Rund'], ['eckig', 'Eckig']]); })()}</div><p class="mut klein">Gilt für dieses Gerät.</p>`,
     abmelden: `<h3>Automatisch abmelden</h3><p><label>Nach <select data-c="gtSperre" aria-label="Automatisch abmelden">${[[0, 'nie'], [5, '5 Minuten'], [15, '15 Minuten'], [30, '30 Minuten'], [60, '1 Stunde'], [240, '4 Stunden']].map(([v, t]) => `<option value="${v}" ${v === sperreMin() ? 'selected' : ''}>${t}</option>`).join('')}</select> ohne Eingabe abmelden</label> <small class="mut">(gilt nur für dieses Gerät, empfohlen für gemeinsam genutzte Tablets)</small></p>`,
     ohnenetz: `${gd ? '' : `<h3>Abgleich ohne Netz</h3><p class="mut">Ohne Verbindung die ${S.offen} offenen Änderungen als Datei weitergeben (USB-Stick, E-Mail) und auf einem Gerät mit Verbindung einlesen.</p>
     <p><button class="b" data-a="gtDateiAus">Änderungen als Datei speichern</button> <button class="b" data-a="gtDateiEin">Abgleichsdatei einlesen</button></p>`}`,
@@ -693,7 +748,7 @@ function geraetNach(gd) {
 async function geraet(c) {
   const { T, gd } = await geraetTeile();
   if (!c.isConnected) return;
-  c.innerHTML = `<h2>Meine Geräte</h2>${anleitungLink('bedienung-koppeln')}${gd ? `<p class="mut">Dieses Gerät arbeitet mit eigener Datenbank. Verbindung zum Server, Abgleich und Sperrfrist stehen unter <a href="#/einstellungen/abgleich">Einstellungen › Abgleich</a>.</p><p><button class="b" data-a="geraetKoppeln">${gd.gekoppelt ? 'Neu koppeln …' : 'Mit Server koppeln …'}</button></p>` : ''}${T.app}${T.angemeldet}${T.weitergeben}`;
+  c.innerHTML = `<h2>Meine Geräte</h2>${anleitungLink('bedienung-koppeln')}${gd ? `<p class="mut">Dieses Gerät arbeitet mit eigener Datenbank. Verbindung zum Server, Abgleich und Sperrfrist stehen unter <a href="#/einstellungen/abgleich">Einstellungen › Abgleich & Darstellung</a>.</p><p><button class="b" data-a="geraetKoppeln">${gd.gekoppelt ? 'Neu koppeln …' : 'Mit Server koppeln …'}</button></p>` : ''}${T.app}${T.angemeldet}${T.weitergeben}`;
   geraetNach(gd);
 }
 async function darstellung(c) {
@@ -780,7 +835,7 @@ addEventListener('beforeinstallprompt', e => { e.preventDefault(); window._insta
 A.gtInstall = () => window._installEvt?.prompt();
 
 function info(c) {
-  c.innerHTML = `<h2>Über das BMA Servicebuch</h2><p>Version 1.20.0${window.SBAndroid?.version ? ` (Android-App ${esc(window.SBAndroid.version())})` : ''}</p>
-    <p class="mut">Nachfolger von BMA Prüfbuch und Service Assistant. Was sich in welcher Version geändert hat, steht in <b>AENDERUNGEN.md</b> im Programmordner.</p>
+  c.innerHTML = `<h2>Über das BMA Servicebuch</h2><p>Version 1.21.0${window.SBAndroid?.version ? ` (Android-App ${esc(window.SBAndroid.version())})` : ''}</p>
+    <p class="mut">Was sich in welcher Version geändert hat, steht in <b>AENDERUNGEN.md</b> im Programmordner.</p>
     <p class="mut">${esc(F.KAT.stand)}</p>`;
 }

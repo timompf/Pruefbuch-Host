@@ -97,7 +97,7 @@ async function appStarten() {
   SP.abgleich();
   technikerHolen();
   // Administrator und Projektleiter: auf wartende Kopplungsanfragen hinweisen (Freigabe unter Einstellungen › Meine Geräte bzw. Geräte & Kopplung)
-  if (!S.geraet && F.ROLLEN.indexOf(S.benutzer?.rolle) >= 2) api('kopplung/anfragen').then(r => { const n = r.liste.filter(a => a.status === 'offen').length; if (n) toast(`${mehrzahl(n, 'Kopplungsanfrage wartet', 'Kopplungsanfragen warten')} auf deine Freigabe (Einstellungen › Meine Geräte).`); }).catch(() => {});
+  if (!S.geraet && F.stufe() >= 2) api('kopplung/anfragen').then(r => { const n = r.liste.filter(a => a.status === 'offen').length; if (n) toast(`${mehrzahl(n, 'Kopplungsanfrage wartet', 'Kopplungsanfragen warten')} auf deine Freigabe (Einstellungen › Meine Geräte).`); }).catch(() => {});
 }
 /** Gerät im Abgleich über Bluetooth: von selbst kommen nur Stammdaten – die übrigen Daten einer Anlage lädt man hier nach. */
 async function btHinweis(el, aid) {
@@ -119,13 +119,13 @@ async function technikerHolen() {
   catch (e) { F.technikerSetzen((await SP.metaHol('techniker')) || []); }
 }
 
-// Automatisch abmelden nach einer einstellbaren Zeit ohne Eingabe (je Gerät, Einstellungen › Meine Geräte; wie im Service Assistant)
+// Automatisch abmelden nach einer einstellbaren Zeit ohne Eingabe (je Gerät, Einstellungen › Meine Geräte)
 let letzteEingabe = Date.now();
 function sperreStarten() {
   for (const ev of ['pointerdown', 'keydown', 'wheel', 'touchstart']) addEventListener(ev, () => { letzteEingabe = Date.now(); }, { passive: true, capture: true });
   setInterval(async () => {
     let min = 0; try { min = +localStorage.getItem('servicebuch-sperre') || 0; } catch (e) { }
-    // Offline-Frist: läuft sie während der Sitzung ab, endet die Sitzung (Service Assistant v87); Anmelden geht dann nur mit Verbindung zum Server
+    // Offline-Frist: läuft sie während der Sitzung ab, endet die Sitzung; Anmelden geht dann nur mit Verbindung zum Server
     if (S.token && !document.body.classList.contains('anmeldeseite') && !S.laeuft && await SP.fristAbgelaufen()) {
       await SP.abgleich(); if (await SP.fristAbgelaufen()) { await SP.abmelden(); $$('dialog[open]').forEach(d => d.close()); location.hash = ''; anmeldung('Die Sperrfrist ist abgelaufen: Seit dem letzten Kontakt mit dem Server ist zu viel Zeit vergangen. Bitte mit Verbindung zum Server neu anmelden. Nicht abgeglichene Änderungen bleiben auf diesem Gerät gespeichert.'); return; }
     }
@@ -326,7 +326,7 @@ addEventListener('popstate', () => { const f = $('#menue-feld'); if (f && !f.hid
 addEventListener('hashchange', () => { const f = $('#menue-feld'); if (f && !f.hidden) { f.hidden = true; document.body.style.overflow = ''; $('#menue-knopf')?.setAttribute('aria-expanded', 'false'); } });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#menue-feld:not([hidden])')) menue(false); });
 document.addEventListener('click', e => { if (e.target.id === 'menue-feld') menue(false); });
-// Abgleich-Punkt gedrückt halten (oder Rechtsklick): Einstellungen › Abgleich zur Fehlerdiagnose (seit 1.5.5)
+// Abgleich-Punkt gedrückt halten (oder Rechtsklick): Einstellungen › Abgleich & Darstellung zur Fehlerdiagnose (seit 1.5.5)
 let chipHalten = 0, chipLang = false;
 document.addEventListener('pointerdown', e => { if (!e.target.closest('#chip')) return; chipLang = false; clearTimeout(chipHalten); chipHalten = setTimeout(() => { chipLang = true; location.hash = '#/einstellungen/abgleich'; }, 600); });
 ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => document.addEventListener(t, e => { if (e.target.closest?.('#chip')) clearTimeout(chipHalten); }));
@@ -337,7 +337,7 @@ function chip() {
   const c = $('#chip'); if (!c) return;
   // Auf einem Gerät (S.geraet) kommen Kopplung/Netz/offene Daten aus /geraet/status (S.geraetSt); S.nurLokal heißt „Offline-Anmeldung“ und bleibt davon getrennt
   const { k, t, z } = chipZustand(chipEingang(S, S.geraet ? S.geraetSt : null));
-  c.innerHTML = `<span class="lang">${esc(t)}</span><span class="kurz" aria-hidden="true">${z}</span>`; c.className = 'chip ' + k; c.setAttribute('aria-label', t + ' – antippen: jetzt abgleichen, gedrückt halten: Einstellungen › Abgleich');
+  c.innerHTML = `<span class="lang">${esc(t)}</span><span class="kurz" aria-hidden="true">${z}</span>`; c.className = 'chip ' + k; c.setAttribute('aria-label', t + ' – antippen: jetzt abgleichen, gedrückt halten: Einstellungen › Abgleich & Darstellung');
   c.title = (S.fehler ? S.fehler + '\n' : '') + (S.zuletzt ? 'Zuletzt abgeglichen: ' + S.zuletzt : 'Noch nicht abgeglichen') + (S.warte ? `\n${S.warte} Datei(en) warten auf das Hochladen` : '');
 }
 A.syncJetzt = () => SP.abgleich();
@@ -437,7 +437,7 @@ function zeichnen(el, still) {
     else if (seite === 'kalender') kalenderAnsicht(el);
     else if (seite === 'statistik') statistikAnsicht(el);
     else if (seite === 'termine') termineListe(el);
-    else if (seite === 'einstellungen') einstellungenAnsicht(el, id || '');
+    else if (seite === 'einstellungen') einstellungenAnsicht(el, id || '', unter || '');
     else el.innerHTML = '<h1>Seite nicht gefunden</h1>';
   } catch (e) { console.error(e); el.innerHTML = `<h1>Fehler</h1><p class="fehler">${esc(e.message)}</p>`; }
   zeilenMarkieren(el);
@@ -486,7 +486,7 @@ function uebersicht(el) {
   zeilen.sort((x, y) => (SORT[UE.sort] || grund)(x, y) || grund(x, y));
   const tech = [...new Set(F.anlagen().map(a => a.techniker).filter(Boolean))].sort(sortDe);
   const nFilter = (UE.jahr !== jj) + !!UE.tech + !!UE.filter + (UE.sort !== 'kunde' && !!UE.sort);      // Teil E (E1): am Handy zeigt der Knopf „Filter“, wie viele gesetzt sind
-  el.innerHTML = `<div class="titelzeile"><h1>Übersicht</h1><div class="knopfreihe"><button class="b" data-a="qrScannen">QR scannen</button>${F.volleSicht() ? '<button class="b" data-a="kundenImport">Kundenliste importieren</button>' : ''}${F.darf(1) ? '<button class="b primaer" data-a="neueAnlage">＋ Neuer Kunde / neue Anlage</button>' : ''}</div></div>
+  el.innerHTML = `<div class="titelzeile"><h1>Übersicht</h1><div class="knopfreihe"><button class="b" data-a="qrScannen">QR scannen</button>${F.volleSicht() ? '<button class="b" data-a="kundenImport">Kundenliste importieren</button>' : ''}${F.darf(1) && F.darfStamm('anlage') ? '<button class="b primaer" data-a="neueAnlage">＋ Neuer Kunde / neue Anlage</button>' : ''}</div></div>
         <div class="werkzeug" id="ue-werkzeug"${UE.auf ? ' data-auf' : ''}><input type="search" id="ue-suche" placeholder="Suchen: Kunde, Objekt, Ort, Anlage, Techniker …" value="${esc(UE.suche)}" data-i="ueSuche" aria-label="Suchen">
     <button type="button" class="b ue-filterknopf${nFilter ? ' aktiv' : ''}" data-a="ueFilterAuf" aria-expanded="${UE.auf ? 'true' : 'false'}" title="Jahr, Techniker, Filter und Sortierung">Filter${nFilter ? ` · ${nFilter}` : ''}</button><button type="button" class="b ue-legknopf" data-a="ueLegende" aria-expanded="${UE.leg ? 'true' : 'false'}" aria-label="Legende der Wartungsfelder" title="Legende der Wartungsfelder">?</button>
     <select data-c="ueJahr" aria-label="Jahr">${[jj - 2, jj - 1, jj, jj + 1].map(j => `<option ${j === UE.jahr ? 'selected' : ''}>${j}</option>`).join('')}</select>
@@ -501,7 +501,7 @@ function uebersicht(el) {
       <td><small>${esc(F.planText(a))}${a.zeit ? '<br>' + esc(String(a.zeit).replace('.', ',')) + ' h' : ''}</small></td>
       <td>${esc(a.techniker || '')}</td><td>${mg ? `<a class="marke rot" href="#/anlage/${a.id}/maengel" title="offene Mängel">${mg}<span class="nur-karte"> ${mg === 1 ? 'Mangel' : 'Mängel'}</span></a>` : ''}</td><td>${au ? `<a class="marke gelb" href="#/anlage/${a.id}/vorgaenge" title="offene Aufträge">${au}<span class="nur-karte"> ${au === 1 ? 'Auftrag' : 'Aufträge'}</span></a>` : ''}</td>
       <td class="aktionen">${F.darf(1) ? `<button class="b klein" data-a="terminPlanen" data-id="${a.id}">Termin planen</button>` : ''}</td></tr>`).join('')}
-    </tbody></table></div>${zeilen.length ? '' : `<p class="leer">${F.anlagen().length ? `Keine Anlage passt zur Suche.${ohneV && UE.filter !== 'ehemalig' && UE.filter !== 'ohnevertrag' ? ` ${ohneV === 1 ? 'Eine passende Anlage ohne Wartungsvertrag ist' : `${ohneV} passende Anlagen ohne Wartungsvertrag sind`} ausgeblendet – Filter „Ohne Wartungsvertrag“ wählen. <button type="button" class="b klein" data-a="ueOhneVertrag">anzeigen</button>` : ''}` : 'Noch keine Anlagen. Lege mit „Neuer Kunde / neue Anlage“ die erste an oder übernimm unter Einstellungen › Datenübernahme eine Sicherung des BMA Prüfbuchs.'}</p>`}`;
+    </tbody></table></div>${zeilen.length ? '' : `<p class="leer">${F.anlagen().length ? `Keine Anlage passt zur Suche.${ohneV && UE.filter !== 'ehemalig' && UE.filter !== 'ohnevertrag' ? ` ${ohneV === 1 ? 'Eine passende Anlage ohne Wartungsvertrag ist' : `${ohneV} passende Anlagen ohne Wartungsvertrag sind`} ausgeblendet – Filter „Ohne Wartungsvertrag“ wählen. <button type="button" class="b klein" data-a="ueOhneVertrag">anzeigen</button>` : ''}` : 'Noch keine Anlagen. Lege mit „Neuer Kunde / neue Anlage“ die erste an oder lies mit „Kundenliste importieren“ eine Kundenliste ein.'}</p>`}`;
 }
 A.ueSuche = el => { UE.suche = el.value; clearTimeout(A._t); A._t = setTimeout(() => { uebersicht(haupt()); const i = $('#ue-suche'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }, 200); };
 A.ueJahr = el => { UE.jahr = +el.value; uebersicht(haupt()); };
@@ -657,7 +657,7 @@ export async function objektBearbeiten(oid) {
 }
 export async function kontaktDialog(oid, i = -1) {
   const o = hol(oid), l = [...(o.kontakte || [])], c0 = i >= 0 ? l[i] : { haupt: !l.length };
-  // Vor- und Nachname getrennt (wie im Service Assistant); ältere Einträge mit nur „Name“ werden beim Öffnen aufgeteilt
+  // Vor- und Nachname getrennt; ältere Einträge mit nur „Name“ werden beim Öffnen aufgeteilt
   const c = { ...c0, ...(!c0.vorname && !c0.nachname && c0.name ? (t => ({ vorname: t.slice(0, -1).join(' '), nachname: t.at(-1) }))(String(c0.name).trim().split(/\s+/)) : {}) };
   const ok = await dialog(i >= 0 ? 'Ansprechpartner bearbeiten' : 'Ansprechpartner hinzufügen', `<div class="raster">${felder([['anrede', 'Anrede', 'wahl', { werte: ['', 'Frau', 'Herr', 'Divers'] }], ['titel', 'Titel', 'text', { max: 30, platz: 'z. B. Dr.' }], ['vorname', 'Vorname', 'text'], ['nachname', 'Nachname / Bezeichnung', 'text', { pflicht: true, hilfe: 'Auch eine Stelle wie „Pforte“ oder „Haustechnik“ ist möglich.' }],
     ['funktion', 'Funktion', 'text'], ['telefon', 'Telefon', 'tel'], ['mobil', 'Mobil', 'tel'], ['email', 'E-Mail', 'email'], ['haupt', 'Hauptansprechpartner', 'check']], c)}</div>`, {
@@ -706,7 +706,7 @@ function vorgaengeAnsicht(el, unter, fall = '') {
   const nKl = F.volleSicht() ? offeneKlaerungen() : 0;   // Zähler offener Klärungsfälle am Unterreiter (Spec 4.5)
   const reiter = `<nav class="reiterleiste" id="vgtab" aria-label="Vorgänge">${VGTAB.filter(([k]) => k !== 'klaerung' || F.volleSicht()).map(([k, t]) => `<a href="#/vorgaenge/${k}" data-t="${k}" class="${AU.tab === k ? 'aktiv' : ''}"${AU.tab === k ? ' aria-current="page"' : ''}>${t}${k === 'klaerung' && nKl ? ` <span class="zaehler" id="vg-kl-zaehler" aria-label="${nKl} offen">${nKl}</span>` : ''}</a>`).join('')}</nav>`;
   const neu = !ed ? '' : AU.tab === 'auftraege' ? !F.darfTaetig('auftraege') ? '' : '<button class="b primaer" data-a="auftragNeuGlobal">＋ Auftrag</button><button class="b" data-a="laufzettelEinlesen" title="Auftrag aus einem Laufzettel (Word-Datei) anlegen">Laufzettel einlesen</button>'
-    : AU.tab === 'ibn' ? '<button class="b primaer" data-a="vgIbn">Inbetriebnahme starten</button>'
+    : AU.tab === 'ibn' ? (F.darfTaetig('inbetriebnahme') ? '<button class="b primaer" data-a="vgIbn">Inbetriebnahme starten</button>' : '')
     : VG_NEU(AU.tab).map((k, i) => `<button class="b ${i ? '' : 'primaer'}" data-a="vgNeu" data-art="${k}">＋ ${VG_KURZ[k]}</button>`).join('');
   const kopf = `<div class="titelzeile"><h1>Vorgänge</h1>${neu ? `<div class="knopfreihe">${neu}</div>` : ''}</div>${reiter}`;
   if (AU.tab === 'klaerung') { if (!F.volleSicht()) { el.innerHTML = kopf + `<p class="hinweis" id="kl-nur-voll">${F.NUR_VOLLE_SICHT}</p>`; return; } klaerungAnsicht(el, kopf, fall); return; }

@@ -8,6 +8,8 @@ export const STAND_TEXT = { geplant: 'geplant', laeuft: 'läuft', pausiert: 'pau
 export const schrittZiel = s => s.stand !== 'fehlt' && s.vorgang ? `phase-${s.vorgang}` : s.art === 'arbeiten' ? 'bericht' : s.art === 'doku' ? 'dokumente' : `schritt-${s.id}`;
 /** Kennung des Eintrags (data-reiter) */
 export const schrittReiter = s => s.stand !== 'fehlt' && s.vorgang ? `phase-${s.vorgang}` : s.art === 'arbeiten' ? 'arbeiten' : s.art === 'doku' ? 'dokumente' : `schritt-${s.id}`;
+const SYMBOL = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9 4v16M12.5 9h5M12.5 12.5h5M12.5 16h3"/></svg>';
+const PFEIL = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>';
 const ARBEITEN = [['bericht', 'Bericht'], ['zeiten', 'Zeiten'], ['material', 'Material'], ['aufgaben', 'Aufgaben']];
 
 /** Gruppen der Leiste.
@@ -50,8 +52,8 @@ export const reihenfolge = G => G.flatMap(g => g.abschnitte.length ? g.abschnitt
 export const offen = (g, merk = {}) => typeof merk?.[g.key] === 'boolean' ? merk[g.key] : !!g.aktiv;
 /** Kopfzeile am Handy: geöffnete Gruppe und Abschnitt */
 export function kopf(G) {
-  const g = G.find(x => x.aktiv); if (!g) return { gruppe: '', abschnitt: '', zeichen: '' };
-  return { gruppe: g.name, abschnitt: g.abschnitte.find(a => a.aktiv)?.name || '', zeichen: g.zeichen || '' };
+  const g = G.find(x => x.aktiv); if (!g) return { gruppe: '', abschnitt: '', zeichen: '', stand: '' };
+  return { gruppe: g.name, abschnitt: g.abschnitte.find(a => a.aktiv)?.name || '', zeichen: g.zeichen || '', stand: g.stand || '' };
 }
 /** HTML der Leiste. merk: gemerkter Klappzustand; neu: „＋ Schritt anlegen“ */
 export function html({ gruppen: G = [], merk = {}, neu = false, auId = '' } = {}) {
@@ -69,8 +71,12 @@ export function html({ gruppen: G = [], merk = {}, neu = false, auId = '' } = {}
     }).join('')}</div>` : '';
     return `<div class="an-gruppe${g.aktiv ? ' hier' : ''}" data-gruppe="${esc(g.key)}"><div class="an-kopf">${pf}${kopfLink}</div>${ab}</div>`;
   }).join('');
-  return `<div class="an-handy" id="an-handy"><button type="button" class="b an-auf" data-a="navAuf" aria-controls="au-ablauf" aria-expanded="false" aria-label="Navigation öffnen">☰</button>`
-    + `<span class="an-wo"><small>${k.zeichen ? `${esc(k.zeichen)} ` : ''}${esc(k.abschnitt ? k.gruppe : '')}</small><b>${esc(k.abschnitt || k.gruppe)}</b></span></div>`
+  // Handy (Rückmeldung 20.12.2026): die ganze Zeile ist der Knopf – Symbol „Seitenleiste“ (kein zweites ☰ neben dem Hauptmenü), wo man ist, Pfeil
+  const wo = k.abschnitt ? `${k.gruppe} › ${k.abschnitt}` : k.gruppe;
+  return `<div class="an-handy" id="an-handy"><button type="button" class="an-auf" data-a="navAuf" aria-controls="au-ablauf" aria-expanded="false" aria-label="Abschnitte öffnen: ${esc(wo)}">`
+    + `<span class="an-symbol" aria-hidden="true">${SYMBOL}</span>`
+    + `<span class="an-wo"><small${k.stand ? ` data-stand="${esc(k.stand)}"` : ''}>${k.zeichen ? `<span class="al-z">${esc(k.zeichen)}</span> ` : ''}${esc(k.abschnitt ? k.gruppe : 'Auftrag')}</small><b>${esc(k.abschnitt || k.gruppe)}</b></span>`
+    + `<span class="an-mehr" aria-hidden="true">Abschnitte ${PFEIL}</span></button></div>`
     + `<div class="an-schleier" data-a="navZu" hidden></div>`
     + `<nav class="auftragsnav" id="au-ablauf" aria-label="Navigation im Auftrag" data-au="${esc(auId)}">${teile}`
     + `${neu ? `<button type="button" class="an-neu" id="al-neu" data-a="auVorgang" data-au="${esc(auId)}" aria-label="Schritt anlegen" title="Schritt anlegen (Inbetriebnahme, Sachverständigenabnahme, Unterweisung …)">＋ Schritt anlegen</button>` : ''}</nav>`;

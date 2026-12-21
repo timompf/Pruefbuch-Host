@@ -62,14 +62,19 @@ const pid = P.profile.map(x => x.id);
 t(IDS.every(i => pid.includes(i)) && new Set(pid).size === pid.length && pid.length === IDS.length, 'alle 16 Profile, eindeutig', pid);
 { const PL = {}; for (const p of P.profile) for (const x of p.plz || []) { t(/^\d{5}$/.test(x) && !PL[x], 'PLZ nur in einem Profil: ' + x, PL[x]); PL[x] = p.id; } t(Object.keys(PL).length > 250, 'über 250 PLZ hinterlegt', Object.keys(PL).length); }
 const orte = {}; for (const p of P.profile) for (const x of p.orte || []) { const k = T.ortSchluessel(x); t(!orte[k], 'Ort nur in einem Profil: ' + x, orte[k]); orte[k] = p.id; }
-const GR = ['Unterlagen vor Beginn', 'Abnahme', 'Aufschaltung', 'Feuerwehrperipherie', 'Dokumentation an der Anlage'];
+// Auftrag 20.12.2026: TAB-Punkte, die einen allgemeinen Punkt nur genauer fassen, nennen ihn als Ziel ({ ziel, alt }) und werden dort zusammengeführt
+const CL = await import(pathToFileURL(BASIS + '/web/js/checklisten.js').href), KAT = JSON.parse(fs.readFileSync(BASIS + '/web/katalog.json', 'utf8'));
+const GR = CL.IBN_BMA_GRUPPEN, GRUND = { ibn: CL.ibnGrundliste(KAT.ibn.BMA), uebergabe: CL.VORGABE.uebergabe.bma, unterweisung: CL.VORGABE.unterweisung.bma };
 const alle = new Set();
 for (const p of P.profile) {
-  for (const l of ['ibn', 'uebergabe', 'unterweisung']) for (const [gr, id, text] of (p.punkte?.[l] || [])) {
+  t(!Object.keys(p.ersetzt || {}).length, 'keine alten Textersetzungen (ersetzt) mehr: ' + p.id);
+  for (const l of ['ibn', 'uebergabe', 'unterweisung']) { const ziele = new Set(); for (const [gr, id, text, o] of (p.punkte?.[l] || [])) {
     t(id.startsWith('t_') && /^[A-Za-z][A-Za-z0-9_]{0,36}$/.test(id) && !alle.has(id), 'Punkt-ID ' + id); alle.add(id);
+    for (const a of o?.alt || []) { t(a.startsWith('t_') && !alle.has(a), 'alte Kennung ' + a); alle.add(a); }
     t(typeof text === 'string' && text.length > 5 && text.length <= 300, 'Punkttext ' + id);
     if (l === 'ibn') t(GR.includes(gr), 'IBN-Gruppe ' + id, gr);
-  }
+    if (o?.ziel) { const z = GRUND[l].find(g => g.punkte.some(x => x.id === o.ziel)); t(!!z && z.gruppe === gr && !ziele.has(o.ziel), 'Ziel vorhanden, in derselben Gruppe, je Profil einmal: ' + id, [o.ziel, z?.gruppe, gr]); ziele.add(o.ziel); }
+  } }
   if (!['keine', 'nienburg'].includes(p.id)) t(p.url && /^https:\/\//.test(p.url) && p.stand, 'Quelle und Stand: ' + p.id);
 }
 for (const i of ['celle', 'hildesheim-lk', 'wolfsburg', 'hildesheim-stadt', 'hameln-pyrmont', 'hameln-stadt', 'nienburg']) t(!!P.profile.find(x => x.id === i)?.warnung, 'Warnung: ' + i);

@@ -15,6 +15,14 @@ try:
         nav = [x.strip() for x in pg.locator("#ph-abschnitte a:not(.neben)").all_inner_texts()]
         L.pruefe(nav == ["Angaben", "Anlage", "Melder", "Bericht"], "Abschnitte Angaben (bisher „Überblick“) · Anlage · Melder (bisher „Prüfung“) · Bericht – gewollte Änderungen 19.12.2026", nav)
         ibn_zu(pg, "anlage")
+        # Schalter „alle“ je Gruppe (20.12.2026): ganze Gruppe getauscht und zurück; „holen“ (Umbau) entfällt im Meldertausch
+        alle = '#ia-matrix .mzeile[data-mg="1"] [data-a="iaGruppeTausch"]'
+        L.pruefe(pg.locator('#ia-matrix [data-a="iaGruppeHolen"]').count() == 0 and pg.locator('#ia-matrix [data-a="iaGruppeTausch"]').count() == pg.locator('#ia-matrix .mzeile').count(), "je Gruppe ein Schalter „alle“, kein „holen“")
+        pg.click(alle); pg.wait_for_selector(alle + '[aria-pressed="true"]')
+        n1 = pg.locator('#ia-matrix .mzeile[data-mg="1"] .mz[data-k]').count()
+        L.pruefe(n1 > 0 and pg.locator('#ia-matrix .mzeile[data-mg="1"] .mz.ent-getauscht').count() == n1, "„alle“: ganze MG 1 getauscht, Schalter aktiv", n1)
+        pg.click(alle); pg.wait_for_selector(alle + '[aria-pressed="false"]')
+        L.pruefe(pg.locator('#ia-matrix .mzeile[data-mg="1"] .mz.ent-getauscht').count() == 0, "„alle“ erneut: Tausch der MG 1 zurückgenommen")
         pg.click('#ia-matrix [data-k="1/1"]', button="right"); pg.click('.kontextmenue [data-mm="s:getauscht"]')   # seit 13.12.2026 über das Menü statt Vorauswahl
         expect(pg.locator('#ia-matrix [data-k="1/1"]')).to_have_class(re.compile("ent-getauscht")); L.gut("Melder 1/1 als getauscht gekennzeichnet")
         ibn_zu(pg, "pruefung"); pg.click('#ip-matrix [data-k="1/1"]')
