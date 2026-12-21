@@ -51,6 +51,9 @@ Grundlage: `docs/superpowers/specs/2026-12-20-tab-checkliste-aufschaltung-design
 ### Meldertausch: „alle“ je Meldegruppe (20.12.2026)
 - Im Meldertausch (Anlage › Meldegruppen und Melder) hat jede Meldegruppe den Schalter **„alle“**: ein Klick kennzeichnet alle Melder der Gruppe als getauscht, der Schalter ist dann in der Akzentfarbe hinterlegt; ein weiterer Klick nimmt den Tausch der Gruppe zurück. Er ersetzt dort den Knopf „holen“ (in Umbau), der im Meldertausch nicht gebraucht wird; im Menü „⋯“ der Gruppe bleibt „holen“ erreichbar. In der Inbetriebnahme bleibt alles wie bisher (`web/js/ibnanlage.js`, `web/js/entwurf.js` `gruppeGetauscht`).
 
+- **Kopf eines Schritts aufgeräumt:** Oben stehen Stand, Datum, Anlage, Kunde › Objekt und die TAB, darunter eine feste Knopfzeile mit gleich hohen Knöpfen: links „Kunde“ und „＋ Schritt“, rechts die Knöpfe des Vorgangs (z. B. „Protokoll ansehen“) mit „⋯“ am Ende. Am Handy stehen die Knöpfe des Vorgangs oben, darunter „Kunde“ und „＋ Schritt“ gleich breit nebeneinander. Im internen Auftrag mit einem Vorgang steht der Name nicht mehr doppelt (Seitentitel und Kopf). (`web/js/auftrag.js`, `web/app.css`)
+- **Knopf der Navigationsleiste am Handy:** Statt eines zweiten „☰“ neben dem Hauptmenü ist die ganze Zeile der Knopf – mit eigenem Symbol, Schritt und Abschnitt und „Abschnitte ›“. (`web/js/auftragsnav.js`, `web/app.css`)
+
 ## Version 1.20.0 – Leiste links im Auftrag, Einstellungen neu geordnet, Anleitungen im Wiki (20.12.2026)
 
 ### Import-Anleitungen der Hersteller überarbeitet (20.12.2026)

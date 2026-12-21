@@ -601,7 +601,12 @@ tr.gesperrt td{color:var(--mut)}
 
 /* Aufgeräumte Aufträge (Spec 2026-12-11, Teil B) */
 .phasenkopf.karte{padding:8px 12px;margin-bottom:6px}.phasenkopf h2{margin:0;font-size:1.15rem}
-.pk-zeile{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}.pk-zeile #ph-knoepfe{margin-left:auto}.pk-zeile .pk-tab{margin-left:auto}
+.pk-zeile{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}.pk-zeile .pk-tab{margin-left:auto}.pk-wer{margin-top:2px}
+/* Kopf eines Schritts (Rückmeldung 20.12.2026): feste Knopfzeile, alle Knöpfe gleich hoch; links Kunde/＋ Schritt, rechts die Knöpfe des Vorgangs */
+.pk-knoepfe{display:flex;align-items:center;gap:8px;margin-top:8px;padding-top:8px;border-top:1px solid var(--linie)}
+.pk-neben,.pk-knoepfe>#ph-knoepfe{display:flex;align-items:center;gap:8px;flex-wrap:nowrap}.pk-knoepfe>#ph-knoepfe{margin-left:auto}
+.pk-knoepfe .b,.pk-knoepfe details.mehr.punkte>summary{display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:6px 14px;box-sizing:border-box;white-space:nowrap}
+.pk-knoepfe #ph-knoepfe>details.mehr.punkte{order:9}.pk-knoepfe #ph-knoepfe>details.mehr.punkte>summary{min-width:38px;padding:6px 8px}
 
 details.mehr{position:relative;flex:none}details.mehr>summary{list-style:none;cursor:pointer;padding:7px 12px;white-space:nowrap;color:var(--text)}details.mehr>summary::-webkit-details-marker{display:none}
 details.mehr[open]>summary{color:var(--akzent)}
@@ -610,7 +615,10 @@ details.mehr[open]>summary{color:var(--akzent)}
 .inhalt.voll{width:100%}.phasenkopf details.mehr.punkte>summary{padding:4px 10px;border:1px solid var(--linie);border-radius:var(--radius)}
 .kennzahlen{margin:2px 0 10px;line-height:1.6}.kennzahlen .kz{text-decoration:none;color:var(--text);white-space:nowrap}.kennzahlen a.kz[href]:hover b{text-decoration:underline}.kennzahlen .kz.null{color:var(--mut)}.kennzahlen .kz.rot{color:var(--rot,#b3261e)}
 a.phst::before{content:'●';margin-right:6px;font-size:.8em;color:var(--blau,#1565c0)}a.phst.gruen::before{content:'●';color:var(--gruen,#2e7d32)}a.phst.grau::before{content:'○';color:var(--mut)}
-@media (max-width:700px){.pk-zeile .pk-tab,.pk-zeile #ph-knoepfe{margin-left:0}}
+@media (max-width:700px){.pk-zeile .pk-tab{margin-left:0}
+  .pk-knoepfe{flex-direction:column;align-items:stretch}.pk-knoepfe>#ph-knoepfe{order:-1;margin-left:0}
+  .pk-neben>*,.pk-neben>details.mehr{flex:1 1 0;min-width:0}.pk-knoepfe>#ph-knoepfe{flex-wrap:wrap}.pk-knoepfe>#ph-knoepfe>*{flex:1 1 calc(50% - 30px);min-width:0}.pk-knoepfe #ph-knoepfe>details.mehr.punkte{flex:0 0 44px}
+  .pk-knoepfe .b,.pk-knoepfe details.mehr.punkte>summary{width:100%;min-height:44px}.pk-neben details.mehr>summary{width:100%}}
 .eingepasst{overflow:visible!important;flex-wrap:nowrap!important;min-width:0;max-width:100%}details.mehr.auto{margin-left:auto}
 .mehr-liste>*{display:block;text-align:left;width:100%;border:0;border-radius:0;background:none;padding:7px 14px;white-space:nowrap;color:var(--text);text-decoration:none;font:inherit;cursor:pointer}.mehr-liste>*:hover,.mehr-liste>.aktiv{background:var(--grau-h,rgba(0,0,0,.05))}
 /* ---- Layoutprüfung 12.12.2026 (tests/browser_ueberlappung.py): keine Überlappungen, nichts ragt heraus, gleichmäßige Felder und Knöpfe ---- */
@@ -1130,9 +1138,14 @@ ul.vo-kontakte>li>.vo-name{flex:1 1 12rem;min-width:0}ul.vo-kontakte>li>.vo-tel{
 .auftragsnav a:focus-visible,.auftragsnav button:focus-visible{outline:2px solid var(--akzent);outline-offset:-2px}
 @media (max-width:820px){
   .auftragsseite.mit-nav{grid-template-columns:minmax(0,1fr);gap:0}
-  .an-handy{display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:15;background:var(--flaeche);border:1px solid var(--linie);border-radius:var(--radius);padding:6px 10px;margin-bottom:8px}
-  .an-handy .an-auf{min-width:44px;min-height:44px;font-size:1.2rem;padding:0}
-  .an-wo{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.25}.an-wo small{color:var(--mut);font-size:.8rem}.an-wo b,.an-wo small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .an-handy{display:block;position:sticky;top:0;z-index:15;margin-bottom:8px}
+  .an-handy .an-auf{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:6px 12px 6px 6px;background:var(--flaeche);color:var(--text);border:1px solid var(--linie);border-left:3px solid var(--akzent);border-radius:var(--radius);box-shadow:var(--schatten);font:inherit;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
+  .an-handy .an-auf:active{background:var(--akzent-h)}.an-handy .an-auf:focus-visible{outline:2px solid var(--akzent);outline-offset:2px}
+  .an-symbol{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:8px;background:var(--akzent-h);color:var(--akzent)}
+  .an-wo{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.25}.an-wo small{color:var(--mut);font-size:.8rem}.an-wo b{font-size:1.02rem}.an-wo b,.an-wo small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .an-wo small .al-z{display:inline-block;width:1em;text-align:center}.an-wo small[data-stand=fertig] .al-z{color:var(--gruen)}.an-wo small[data-stand=laeuft] .al-z{color:var(--akzent)}.an-wo small[data-stand=pausiert] .al-z,.an-wo small[data-stand=revision] .al-z{color:var(--gelb)}
+  .an-mehr{flex:none;display:inline-flex;align-items:center;gap:2px;color:var(--akzent);font-size:.82rem;font-weight:600}
+  @media (max-width:360px){.an-mehr{font-size:0}.an-mehr svg{width:20px;height:20px}}
   .auftragsnav{position:fixed;top:0;bottom:0;left:0;width:min(84vw,340px);max-height:none;z-index:60;border-radius:0;border-width:0 1px 0 0;padding:10px 8px;transform:translateX(-102%);visibility:hidden;transition:transform .18s ease,visibility 0s linear .18s}
   body.nav-offen .auftragsnav{transform:none;visibility:visible;transition:transform .18s ease}
   body.nav-offen .an-schleier{display:block;position:fixed;inset:0;z-index:59;background:rgba(0,0,0,.4)}
@@ -1142,7 +1155,7 @@ ul.vo-kontakte>li>.vo-name{flex:1 1 12rem;min-width:0}ul.vo-kontakte>li>.vo-tel{
 @media print{.auftragsnav,.an-handy{display:none!important}.auftragsseite.mit-nav{display:block}}
 .auftragsseite{min-width:0}.auftragsseite>.inhalt{min-width:0}
 h1 .au-ablaufstand{font-size:.8rem;vertical-align:middle;font-weight:600}
-#ph-kunde{min-height:44px;padding:6px 14px}
+
 .phasenkopf #ph-kennzahlen{margin:4px 0 0}
 #ph-kundenuebersicht p{margin:.3rem 0}
 /* Auftragsblatt: Arbeitsauftrag und Sammlung */
