@@ -4,6 +4,7 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 
 ## Betrieb und Daten
 - Die App ist vollständig offline nutzbar. Der Abgleich mit dem Server läuft über die Kopplung (Netzwerk, Bluetooth nur für Stammdaten). Die lokale Datenbank lässt sich bereinigen.
+- **Abgleich App ↔ Laptop** (21.12.2026): App und Laptop desselben Kontos gleichen per Bluetooth auch ohne Server ab; beide übernehmen die Änderungen des anderen, in beide Richtungen; wer den Server erreicht, gibt weiter (ohne Doppel). Dateien bis 2 MB. Bei gleichzeitiger Änderung gilt die spätere, der verworfene Wert bleibt als Konflikt (⚠).
 - Daten liegen nach Möglichkeit verschlüsselt auf dem Server.
 - Kunden, Objekte und Anlagen werden getrennt angelegt und einander zugewiesen. Ein Objekt kann mehrere Anlagen und mehrere Kunden (mit Rollen) haben, ein Kunde mehrere Objekte. Aufträge können einen eigenen Kunden haben.
 - Folgeschritte eines Auftrags werden in den bestehenden Auftrag eingebaut, nicht als neuer Auftrag angelegt.
