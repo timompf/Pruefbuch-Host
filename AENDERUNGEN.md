@@ -12,6 +12,13 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 - Lange Erklärtexte stehen nicht mehr in der Oberfläche, sondern in der Hilfe; dort bleibt ein kurzer Satz mit Link „Hilfe“: Reiter „Import & Zentrale“, Dialoge „Melder importieren“ und „Ereignisspeicher importieren“, Karte „Steuergruppen: Import und Anlage“, Inbetriebnahme › Anlage, Kopplungsseite (`web/js/importzentrale.js`, `web/js/importe.js`, `web/js/sgkarte.js`, `web/js/ibnanlage.js`, `web/js/app.js`). Was dort fehlte, steht jetzt in den Wiki-Artikeln „Inbetriebnahme und Anlagenänderung“ und „Anlagendaten importieren – Überblick“ (`web/wiki.json`, Ausgabe 2026-12-20.7). Vorgabe in `docs/VORGABEN.md`.
 - Die Einstellungen sind hier ausgenommen (eigene Überarbeitung).
 
+### Checkliste „Abnahme & Aufschaltung“ als Vorbereitung der Aufschaltung (20.12.2026)
+Grundlage: `docs/superpowers/specs/2026-12-20-tab-checkliste-aufschaltung-design.md`.
+- **Reihenfolge der Arbeit (BMA):** sechs Schritte „Vorbereitung: …“ (Anmeldung und Verträge · Abstimmung mit der Feuerwehr · Anlage betriebsbereit · Feuerwehrperipherie · Dokumentation an der Anlage · Nachweise zur Abnahme), danach „Am Termin: Abnahme und Aufschaltung“ (Anwesende, ÜE-Nr., Probealarm, Abnahme). Neue Punkte: Aufschaltung angemeldet, Vertrag über die Alarmübertragung, Feuerwehr-Schließung beantragt, Laufkarten freigegeben, Feuerwehrplan, Feuerwehr-Informations- und Bedienstelle, Ersatzgläser, Anwesende (`web/js/checklisten.js`).
+- **TAB-Punkte zusammengeführt:** Was ein allgemeiner Punkt schon meint, steht nicht mehr doppelt, sondern als eine Zeile mit dem Text der TAB (z. B. Stadt Hannover: 28 statt 36 Zeilen, Peine 31 statt 38). Haken laufender Inbetriebnahmen bleiben erhalten (`web/tab.json`, `web/js/checklisten.js`).
+- **Weggefallen**, weil sie in der Checkliste Übergabe stehen: Firmenaufkleber, Bestandspläne, Bedienungsanleitung/Zugangsmittel, Instandhaltungsvertrag. Doppelte TAB-Punkte in Unterweisung und Übergabe ebenfalls zusammengeführt; die Meldung der eingewiesenen Personen und die Einweisung der örtlichen Feuerwehr stehen jetzt bei der Aufschaltung.
+- Tests `tests/checklisten_test.mjs`, `tests/tab_test.mjs`, `tests/browser_tab_checkliste.py` angepasst (gewollte Änderung: Gruppen und zusammengeführte Punkte).
+
 ## Version 1.20.0 – Leiste links im Auftrag, Einstellungen neu geordnet, Anleitungen im Wiki (20.12.2026)
 
 ### Import-Anleitungen der Hersteller überarbeitet (20.12.2026)
