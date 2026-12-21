@@ -72,6 +72,16 @@ try:
         L.pruefe("Schlüsseltresor im Foyer" in (e.get("protokoll") or "") and "Fachkraft DIN 14675" in (e.get("protokoll") or ""), "gespeichertes Protokoll mit Checkliste und Angaben")
         pg.goto(U.host + "/#/auftrag/au8/phase-eu/checkliste"); pg.wait_for_selector("#ph-checkliste")
         L.pruefe(pg.locator("#ph-checkliste input:not([disabled])").count() == 0, "abgeschlossene Phase: Checkliste nur lesen")
+        # Listenpunkte deutlich getrennt (20.12.2026): Trennlinie zwischen den Punkten, am Handy Zusatzangaben unter dem Text eingerückt
+        st = pg.evaluate("""() => { const P = [...document.querySelectorAll('#ph-checkliste .ck-gruppe .ck-punkt')], s = el => getComputedStyle(el);
+            return { n: P.length, erst: s(P[0]).borderTopWidth, zweit: s(P[1]).borderTopWidth, pad: parseFloat(s(P[1]).paddingTop) }; }""")
+        L.pruefe(st["n"] > 2 and st["erst"] == "0px" and st["zweit"] == "1px" and st["pad"] >= 6, "Checkliste: Trennlinie und Abstand zwischen den Punkten", st)
+        pg.set_viewport_size({"width": 390, "height": 900}); pg.wait_for_timeout(300)
+        h = pg.evaluate("""() => { const p = [...document.querySelectorAll('#ph-checkliste .ck-punkt')].find(x => x.querySelector(':scope>label.check~small')); if (!p) return null;
+            const k = p.querySelector('input[type=checkbox]').getBoundingClientRect(), z = p.querySelector(':scope>label.check~small').getBoundingClientRect(), l = p.querySelector('label').getBoundingClientRect();
+            return { unter: z.top >= l.bottom - 1, einrueck: z.left - k.left }; }""")
+        L.pruefe(h and h["unter"] and h["einrueck"] >= 20, "Handy: Norm-/TAB-Angabe eingerückt unter dem Text", h)
+        pg.set_viewport_size({"width": 1300, "height": 950})
         L.pruefe(not pg.fehler, "keine Skriptfehler", pg.fehler)
         b.close()
 finally:

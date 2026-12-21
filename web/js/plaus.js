@@ -1,4 +1,4 @@
-// BMA Servicebuch – Plausibilitätsprüfung (Regeln aus BMA Prüfbuch V97, ergänzt um Regeln des Service Assistant)
+// BMA Servicebuch – Plausibilitätsprüfung
 // Weicht eine Eintragung von Norm oder Erfahrungswert ab, erscheint ein Hinweis. Mit dem Haken wird eine zulässige Abweichung
 // bestätigt (Begründung freiwillig); sie wird gespeichert, im Protokoll vermerkt und erzeugt keinen Mangel.
 // Unbestätigte Hinweise werden vor dem Abschließen genannt und erscheinen so im Protokoll.

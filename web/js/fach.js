@@ -8,6 +8,7 @@ import * as CL from './checklisten.js';
 import * as TB from './tab.js';
 import * as GT from './geraete.js';
 import * as PE from './personen.js';
+import * as RR from './rollenrechte.js';
 
 export let KAT = null;
 let BASIS = null;
@@ -30,7 +31,7 @@ export async function geraetetypenLaden() {
   }
   return GERAETETYPEN;
 }
-/** Eigene Gerätetypen aus Einstellungen › Hersteller & Typen › Gerätetypen (Feld listen.geraetetypen) */
+/** Eigene Gerätetypen aus Einstellungen › Listen & Symbole › Hersteller & Typen › Gerätetypen (Feld listen.geraetetypen) */
 export const eigeneGeraetetypen = () => { const l = hol('listen')?.geraetetypen; return Array.isArray(l) ? l.filter(x => x && x.typ) : []; };
 export const markeVon = h => GT.markeVon(h, GERAETETYPEN);
 export const typenFuer = q => GT.typenFuer(GERAETETYPEN, q, eigeneGeraetetypen());
@@ -73,15 +74,16 @@ export function eigenerTyp(name, kurz = '') {
       { titel: 'Energieversorgung', punkte: [P('Funktion bei Netzausfall', 'E', 'N'), P('Akkus nach Herstellerangaben geprüft bzw. getauscht', 'E', 'N')] }] };
 }
 
-export const ROLLEN = ['Benutzer', 'Techniker', 'Projektleiter', 'Administrator'];
-export const stufe = () => ROLLEN.indexOf(S.benutzer?.rolle);
+export const ROLLEN = RR.ROLLEN;      // seit 20.12.2026 mit Monteur (Stufe wie Techniker, eigene Vorgaben) – Stufe über RR.stufeVon, nicht über die Stelle in der Liste
+export const stufeVon = rolle => RR.stufeVon(rolle);
+export const stufe = () => RR.stufeVon(S.benutzer?.rolle);
 export const darf = n => stufe() >= n;
 /** Lastenheft 16.12.2026 (2.6, 7): Dokument-Rechte – Kopie der Regel darf_dok in server.py (Administrator immer, Einzelrechte rechte.dok
  *  gelten genau, sonst Vorgabe nach Rolle; „Siegel aufheben“ auch der Ersteller des Dokuments) */
 export const DOK_RECHTE = { dok_bearbeiten: 1, dok_unterschreiben: 1, dok_kunde: 1, dok_siegel: 2, dok_loeschen: 2 };
 export const DOK_RECHT_NAMEN = { dok_bearbeiten: 'Dokumente bearbeiten und erstellen', dok_unterschreiben: 'als Errichter unterschreiben', dok_kunde: 'Kunden unterschreiben lassen', dok_siegel: 'Siegel aufheben bzw. Revision anlegen', dok_loeschen: 'Dokumente löschen' };
 export function darfDok(recht, dok = null, ich = S.benutzer) {
-  const st = ROLLEN.indexOf(ich?.rolle); if (st >= 3) return true;
+  const st = RR.stufeVon(ich?.rolle); if (st >= 3) return true;
   if (recht === 'dok_siegel' && dok?.ersteller && dok.ersteller === ich?.name) return true;
   const L = ich?.rechte?.dok; if (Array.isArray(L)) return L.includes(recht);
   return st >= (DOK_RECHTE[recht] ?? 3);
@@ -107,7 +109,7 @@ export function volleSicht() {
   return !rc.zugewiesen && !['kunden', 'anlagen', 'typen', 'hersteller'].some(k => (rc[k] || []).length);
 }
 export const NUR_VOLLE_SICHT = 'Kundenlisten-Import und Klärungsliste nur mit uneingeschränkter Sicht (alle Kunden und Anlagen freigegeben, Gerät mit vollem Datenumfang).';
-/** Tätigkeit freigegeben? (Rechte je Benutzer wie im Service Assistant; ohne Angabe gelten alle) */
+/** Tätigkeit freigegeben? (Rechte je Benutzer; ohne Angabe gelten alle) */
 /** seit 1.4: Einsatzarten einzeln, Revision und Mail-Versand; für einen Hersteller oder ein Fabrikat kann eine eigene Liste gelten (rechte.taetigHer) */
 export const TAETIGKEITEN = { wartung: 'Wartung', inspektion: 'Inspektion', inbetriebnahme: 'Inbetriebnahme', instandsetzung: 'Instandsetzung und Störungseinsatz',
   abnahme: 'Begleitung Sachverständigenabnahme', uebergabe: 'Übergabe und Unterweisung', revision: 'Protokolle nachträglich bearbeiten (Revision)', maengel: 'Mängel abstellen', auftraege: 'Aufträge anlegen und ändern', mail: 'Dokumente per E-Mail versenden' };
@@ -120,13 +122,20 @@ export function darfTaetig(t, anlage = null) {
     const h = klein(anlage.hersteller).trim(), m = klein(anlage.modell).trim(), K = Object.fromEntries(Object.entries(rc.taetigHer).map(([k, v]) => [klein(k).trim(), v]));
     if (h && m && Array.isArray(K[h + '|' + m])) tl = K[h + '|' + m]; else if (h && Array.isArray(K[h])) tl = K[h];
   }
-  if (!Array.isArray(tl)) return t !== 'auftraege' || stufe() >= 2;      // nichts eingetragen: alles erlaubt – „Aufträge anlegen und ändern“ erst ab Projektleiter (Kette Stufe 1)
+  if (!Array.isArray(tl)) return RR.vorgabe(S.benutzer?.rolle, hol('rollenrechte')).taetig.includes(t);      // nichts eingetragen: Vorgabe der Rolle (Techniker ohne „Aufträge“, Kette Stufe 1; Monteur 20.12.2026)
   if (tl.includes(t)) return true;
   if (rc.taetigV) return false;
   if (Object.values(EINSATZ_TAET).includes(t)) return tl.includes('einsaetze');      // Rechte aus Version 1.3
   if (t === 'revision') return tl.includes('wartung') || tl.includes('einsaetze');
   return t === 'mail';
 }
+
+/** Stammdaten (kunde, objekt, anlage) anlegen und ändern? – wie darf_stamm in server.py (20.12.2026) */
+export const darfStamm = art => RR.darfStamm(S.benutzer, art, hol('rollenrechte'));
+export const STAMM_RECHTE = RR.STAMM_RECHTE;
+export const ROLLEN_EINSTELLBAR = RR.ROLLEN_EINSTELLBAR;
+/** Vorgabe der Rolle {taetig, stamm}, wie eingestellt (Benutzer & Rechte › Vorgaben der Rollen) */
+export const rollenVorgabe = rolle => RR.vorgabe(rolle, hol('rollenrechte'));
 
 /** Auswahllisten: Auslieferungsstand, überschrieben durch die Einstellungen des Administrators */
 // kundenrolle (1.8.0): Vorschläge, die Rolle ist frei eingebbar
@@ -136,7 +145,7 @@ export function listen() { const e = hol('listen') || {}; const l = { kundenroll
 /** Kapazität (Ah) aus der Typbezeichnung gängiger Serien: WP7.2-12, NP7-12, SB12-7.2V0 */
 export const akKap = t => { const m = String(t || '').match(/^(?:WP|NP)(\d+(?:\.\d+)?)-12|^SB12-(\d+(?:\.\d+)?)/i); return m ? (m[1] || m[2]) : ''; };
 const AKT = l => l.map(t => ({ t, kap: akKap(t) }));
-/** Mitgelieferte Akkuliste (Service Assistant seit v77): die für unsere Anlagen üblichen Serien */
+/** Mitgelieferte Akkuliste: die für unsere Anlagen üblichen Serien */
 export const AKKUS_STD = [
   { n: 'Long', t: AKT(['WP0.8-12', 'WP1.2-12', 'WP2.6-12', 'WP4-12', 'WP5-12', 'WP7.2-12', 'WP12-12', 'WP17-12', 'WP26-12', 'WP38-12', 'WP65-12', 'WP100-12']) },
   { n: 'Sun Battery', t: AKT(['SB12-2.3V0', 'SB12-3.4V0', 'SB12-7.2V0', 'SB12-7.2LV0', 'SB12-12LV0', 'SB12-18V0', 'SB12-24V0', 'SB12-26V0', 'SB12-38V0', 'SB12-40V0', 'SB12-45V0', 'SB12-65SV0', 'SB12-65V0', 'SB12-100V0']) },
@@ -161,7 +170,7 @@ export const akkuName = n => [n?.akku, n?.akkutyp].filter(Boolean).join(' ');
 export const herstellerListe = () => listen().hersteller.map(x => x[0]);
 export const modelleVon = h => (listen().hersteller.find(x => x[0] === h) || [0, []])[1];
 
-// ---------- Meldertypen (Kürzel wie im Service Assistant; automatisch/nicht automatisch für die Normgrenze 32/10)
+// ---------- Meldertypen (Kürzel; automatisch/nicht automatisch für die Normgrenze 32/10)
 export const MELDERTYPEN = [
   ['ORM', 'Optischer Rauchmelder', 1], ['O/T', 'Mehrkriterienmelder (optisch/thermisch)', 1], ['ION', 'Ionisationsmelder', 1],
   ['T', 'Wärmemelder', 1], ['TDM', 'Wärmemelder Differenzial', 1], ['TMM', 'Wärmemelder Maximal', 1], ['CO', 'CO-Melder', 1],
@@ -173,7 +182,7 @@ export const MELDERTYPEN = [
 export const melderTypGruppen = () => [{ name: 'Automatische Melder', werte: MELDERTYPEN.filter(m => m[2]).map(([k, t]) => [k, t]) }, { name: 'Handfeuermelder, Freischaltelement, technische Melder', werte: MELDERTYPEN.filter(m => !m[2]).map(([k, t]) => [k, t]) }];
 export const melderTypName = k => (MELDERTYPEN.find(x => x[0] === k) || [k, k || '–'])[1];
 export const istAuto = k => (MELDERTYPEN.find(x => x[0] === k) || [0, 0, 1])[2] === 1;
-// „Prüfen nicht möglich“ ist ein Prüfergebnis, keine Mangelart (wie im Service Assistant ab v79)
+// „Prüfen nicht möglich“ ist ein Prüfergebnis, keine Mangelart
 export const MANGELARTEN = ['Defekt', 'Eingeschränkt funktionsfähig', 'Austausch erforderlich', 'Unzugänglich', 'Verschmutzt', 'Überaltert', 'Sonstiges'];
 export const ERGEBNIS_MELDER = { ok: 'geprüft', mangel: 'Mangel', np: 'nicht prüfpflichtig', pnm: 'Prüfen nicht möglich' };
 
@@ -249,7 +258,7 @@ export function notstromDa(a) {
 }
 export function ueDa(a) {
   if (a.typ === 'BMA') return a.ue !== false;
-  if (a.typ === 'EMA') return (a.uegeraete || []).length > 0;          // wie im Prüfbuch: nach den erfassten Übertragungsgeräten
+  if (a.typ === 'EMA') return (a.uegeraete || []).length > 0;          // nach den erfassten Übertragungsgeräten
   return a.ue === true;
 }
 /** Prüfpunkt zur Übertragungseinrichtung (entfällt ohne ÜE); „Übertragungswege (Ringe …)“ meint die Ringleitungen und zählt nicht dazu */
@@ -293,7 +302,7 @@ export function datumTeile(v) {
 /** Datum + n Jahre als JJJJ-MM-TT (nur Jahr: Jahresende – Hinweis kommt dann im Folgejahr) */
 const plusJahre = (v, n) => { const d = datumTeile(v); return d && n ? `${d.j + n}-${String(d.m).padStart(2, '0')}-${String(d.t).padStart(2, '0')}` : ''; };
 
-// ---------- Netzteile und Akkus (Rechnung wie im BMA Prüfbuch)
+// ---------- Netzteile und Akkus
 export const faktor = n => zahl(n.bf || listen().faktor?.[0] || '1,25') || 1;
 export function stunden(n) {
   const ah = zahl(n.ah), anz = zahl(n.anz) || 0, ub = zahl(n.ub) || 24, ir = zahl(n.ir), ia = zahl(n.ia) || 0;
@@ -301,7 +310,7 @@ export function stunden(n) {
   return ir > 0 && isFinite(h) ? Math.max(0, h) : null;
 }
 /** Lastenheft 16.12.2026 (A2): Überbrückungszeit mit Kennzeichnung. Fehlt der Alarmstrom, ist sie nicht berechenbar – außer auf Wunsch
- *  (Netzteil-Feld richtwert) mit Alarmstrom = 2 × Ruhestrom als Richtwert (so im Service Assistant). → { h: Stunden|null, richtwert, grund? } */
+ *  (Netzteil-Feld richtwert) mit Alarmstrom = 2 × Ruhestrom als Richtwert. → { h: Stunden|null, richtwert, grund? } */
 export function ueberbrueckung(n) {
   const ia = String(n?.ia ?? '').trim();
   if (ia !== '' && isFinite(zahl(ia))) return { h: stunden(n), richtwert: false };
@@ -315,7 +324,7 @@ export function ueberbrueckungText(n) {
   return u.h.toFixed(1).replace('.', ',') + ' h' + (u.richtwert ? ' – Richtwert (Alarmstrom = 2 × Ruhestrom)' : '');
 }
 export function tauschAm(einbau) { return plusJahre(einbau, +(hol('vorgaben')?.akkuJahre) || 4); }
-/** Hinweise zu Messwerten – Grenzen wie im BMA Prüfbuch (die Akkus haben 12 V; bei 24 V zwei in Reihe) */
+/** Hinweise zu Messwerten – Grenzen (die Akkus haben 12 V; bei 24 V zwei in Reihe) */
 export function messHinweise(n) {
   const f = (zahl(n.ub) || 12) / 12, h = [], v = k => { const z = zahl(n[k]); return isFinite(z) ? z : null; }, k1 = x => x.toFixed(1).replace('.', ',');
   const ul = v('ul'), ua = v('ua'), t = v('temp'), ir = v('ir'), ia = v('ia');
@@ -331,7 +340,7 @@ export const UEBERGABE_STD = ['Inbetriebsetzungsprotokoll liegt vor (DIN 14675-1
   'Anlagenbeschreibung und Dokumentation übergeben (DIN 14675-1, 9.5, Anhang M)', 'Feuerwehr-Laufkarten vollständig und im Laufkartendepot (DIN 14675-1, 10.2)', 'Meldergruppenverzeichnis und Bestandspläne übergeben', 'Bedienungsanleitungen übergeben',
   'Betriebsbuch übergeben, erste Einträge vorgenommen', 'FSD/FSE in Betrieb, Objektschlüssel hinterlegt', 'Übertragungseinrichtung aufgeschaltet, Störungsweiterleitung an ständig besetzte Stelle',
   'Liste der eingewiesenen Personen an der Erstinformationsstelle hinterlegt', 'Schriftlicher Hinweis auf die Begehungspflicht, Zuständigkeit geklärt', 'Instandhaltungsvertrag angeboten bzw. abgeschlossen'];
-/** Vorgaben des Administrators (wie im Service Assistant): Firma, Akku-Lebensdauer, Melder-Lebensdauer, Übergabe-Checkliste, Datenumfang */
+/** Vorgaben des Administrators: Firma, Akku-Lebensdauer, Melder-Lebensdauer, Übergabe-Checkliste, Datenumfang */
 /** Lastenheft 16.12.2026 (2.2): Vorschläge „Prüfergebnisse“ mit Kategorie (Einstellungen › Fristen & Prüfergebnisse) */
 export const pruefergebnisse = () => PE_.listeAus(vorgaben().pruefergebnisse);
 export function vorgaben() {
@@ -415,7 +424,7 @@ export const laufende = () => liste('pruefung', p => p.status === 'laufend');
 export function jahresStand(aid, j, ohne) {
   const m = new Map(), a = hol(aid), tausch = new Map();
   for (const g of a?.gruppen || []) for (const x of g.melder || []) if (x.tauschTs) tausch.set(`${g.mg}/${x.nr}`, String(x.tauschTs));
-  for (const [k, q] of Object.entries((a?.marken || {})[j] || {})) if (q && +String(tausch.get(k) || '').slice(0, 4) !== +j) m.set(k, { q: +q || q, e: 'ok', datum: '', uebernommen: true });   // Prüfmarken aus dem BMA Prüfbuch
+  for (const [k, q] of Object.entries((a?.marken || {})[j] || {})) if (q && +String(tausch.get(k) || '').slice(0, 4) !== +j) m.set(k, { q: +q || q, e: 'ok', datum: '', uebernommen: true });   // übernommene Prüfmarken (Altbestand)
   for (const p of pruefungenVon(aid)) {
     if (!gueltig(p) || p.id === ohne || +p.jahr !== +j) continue;
     for (const [f, g] of Object.entries(p)) {
@@ -471,7 +480,7 @@ export function faelligVon(a, h = heute()) {
 }
 /** fällig innerhalb von n Tagen ab heute (Überfällige nicht mitgezählt) */
 export const faelligIn = (f, h, n) => { if (!f.naechste) return false; const g = new Date(h + 'T12:00:00'); g.setDate(g.getDate() + n); return f.naechste <= g.toISOString().slice(0, 10); };
-/** offen = weder abgestellt noch als Fehleingabe gelöscht (gelöschte bleiben mit Vermerk im Verlauf, wie im Service Assistant) */
+/** offen = weder abgestellt noch als Fehleingabe gelöscht (gelöschte bleiben mit Vermerk im Verlauf) */
 /** Status eines doppelten Mangels aus zwei Abschlüssen derselben Prüfung (P4, = DOPPELT in server.py): erledigt, nicht offen */
 export const MANGEL_DOPPELT = 'erledigt (doppelt)';
 export const istOffen = m => m.status !== 'behoben' && m.status !== 'geloescht' && m.status !== MANGEL_DOPPELT;
@@ -529,7 +538,7 @@ export const positionen = au => (au?.positionen || []).map((p, i) => p.pid ? p :
 export const posFest = au => positionen(au).filter(p => !p.ep || p.ep_ok);
 export const posEp = au => positionen(au).filter(p => p.ep && !p.ep_ok);
 
-// Steuergruppen mit mehreren Einheiten (Service Assistant): Ortstexte je Einheit, Ergebnis je Einheit, Gesamtergebnis = schlechtestes
+// Steuergruppen mit mehreren Einheiten: Ortstexte je Einheit, Ergebnis je Einheit, Gesamtergebnis = schlechtestes
 export const steuerEinheiten = s => { const n = Math.min(Math.max(parseInt(s.anz, 10) || 1, 1), 200), orte = String(s.orte || '').split(/\r?\n/); return Array.from({ length: n }, (_, i) => ({ n: i + 1, ort: (orte[i] || '').trim() })); };
 export function steuerGesamt(s, e = {}) {
   const E = steuerEinheiten(s); if (E.length < 2) return e.e || '';

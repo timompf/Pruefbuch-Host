@@ -47,9 +47,45 @@ export const vorgabeFuer = (liste, art, eigene = {}, katalogTyp = null) => eigen
 // IBN-Checkliste „Abnahme & Aufschaltung“ (Spec 2026-12-11, A4): Grundliste aus den Katalogabschnitten mit Merkmal checkliste (IDs bleiben)
 const IBN_GRUPPEN = [['unterlagen', 'Unterlagen vor Beginn'], ['uebergabe', 'Abnahme'], ['aufschaltung', 'Aufschaltung'], ['doku', 'Dokumentation an der Anlage']];
 const IBN_NEU = [['ab_ibs', 'P', 'Inbetriebsetzungsprotokoll erstellt (Positivliste aller Prüfungen)', 'DIN 14675-1, 8.3'], ['ab_sv', 'P-TAB', 'Prüfbericht eines Prüfsachverständigen liegt vor (mängelfrei)']];
+// BMA (Katalog mit Abschnitt „aufschaltung“), Auftrag 20.12.2026: die Checkliste ist die Vorbereitung der Aufschaltung – in der Reihenfolge der Arbeit,
+// danach der Termin selbst. Doppeltes ist zusammengeführt (alt: frühere Kennungen, ihre Haken zählen weiter). Nicht mehr hier, weil sie zur Übergabe gehören
+// und dort in der Checkliste stehen: d02 Firmenaufkleber, d08 Bestandspläne (ue_doku_plaene), g04 Bedienungsanleitung/Zugangsmittel (ue_schluessel), g05 Instandhaltungsvertrag (ue_vertrag_instand).
+const AG = ['Vorbereitung: Anmeldung und Verträge', 'Vorbereitung: Abstimmung mit der Feuerwehr', 'Vorbereitung: Anlage betriebsbereit', 'Vorbereitung: Feuerwehrperipherie',
+  'Vorbereitung: Dokumentation an der Anlage', 'Vorbereitung: Nachweise zur Abnahme', 'Am Termin: Abnahme und Aufschaltung'];
+export const IBN_BMA_GRUPPEN = AG;
+// Eintrag: Kennung aus dem Katalog (Text von dort) oder [id, kat|null, text|null, { norm, alt }] – kat/text null: aus dem Katalog
+const IBN_BMA = [
+  [AG[0], ['u01', ['ab_antrag', 'P-TAB', 'Aufschaltung bei der Brandschutzdienststelle bzw. dem Konzessionär angemeldet (Frist laut TAB)'],
+    ['ab_ue_vertrag', 'P-TAB', 'Vertrag über die Alarmübertragung mit dem Konzessionär geschlossen'], 'w5',
+    ['ab_schliessung', 'P-TAB', 'Feuerwehr-Schließung (Schließzylinder) und Vereinbarung über das FSD beantragt']]],
+  [AG[1], [['ab_lk_freigabe', 'P-TAB', 'Laufkarten-Entwürfe eingereicht und von der Feuerwehr freigegeben'], ['ab_fwplan', 'E', 'Feuerwehrplan mit der Feuerwehr abgestimmt (falls gefordert)'],
+    ['w4', null, 'Erreichbare eingewiesene Personen (Alarmierungsliste) und Rückrufnummer an Leitstelle bzw. Konzessionär gemeldet'],
+    ['w1', null, 'Termin für Abnahme und Aufschaltung mit Feuerwehr, Konzessionär und Betreiber abgestimmt']]],
+  [AG[2], ['u04', ['u02', null, 'Ausführungsunterlagen aktuell (Installationsplan, Liste der Anlagenteile, Blockdiagramm, Anlagenbeschreibung, Steuermatrix)', { alt: ['u03'] }],
+    ['ab_ibs', 'P', 'Inbetriebsetzung abgeschlossen, Protokoll erstellt (Positivliste aller Prüfungen, Soll-Ist-Vergleich)', { norm: 'DIN 14675-1, 8.3', alt: ['u05'] }]]],
+  [AG[3], [['ab_fibs', 'P-TAB', 'Feuerwehr-Informations- und Bedienstelle: FBF und FAT montiert, Laufkartendepot vorhanden'],
+    ['w3', null, 'FSD und Freischaltelement eingebaut, Feuerwehr-Schließzylinder eingesetzt, Objektschlüssel hinterlegt'],
+    ['ab_ersatz', 'E', 'Ersatzgläser für Handfeuermelder und Schilder „Außer Betrieb“ an der BMZ']]],
+  [AG[4], [['d03', null, 'Feuerwehrlaufkarten an der BMZ bzw. im Laufkartendepot hinterlegt'], 'd01', ['d07', null, 'Objektbezogene Kurzbedienungsanleitung an der BMZ']]],
+  [AG[5], ['w2', 'g08', ['ab_sv', 'P-TAB', 'Prüfbericht eines Prüfsachverständigen liegt vor (mängelfrei)'],
+    ['ab_sv_loesch', 'E', 'Sachverständigenbericht für angeschaltete Löschanlagen und Brandfallsteuerungen'], 'g03']],
+  [AG[6], [['ab_anwesend', 'E', 'Beteiligte anwesend (Betreiber, Errichter, Feuerwehr, Konzessionär)'], 'w6',
+    ['w7', null, 'Probealarm: Alarm bei der Leitstelle angekommen, Störung und Sabotage an der vereinbarten Stelle angekommen'],
+    ['g07', null, 'Abnahme durch die Feuerwehr erfolgt, Anlage aufgeschaltet']]],
+];
+function ibnBma(AB) {
+  const K = new Map(AB.filter(s => s.checkliste).flatMap(s => (s.p || []).map(x => [x[0], { sek: s.id, x }]))), steuer = AB.some(x => x.id === 'steuerung' || x.id === 'steuer');
+  return IBN_BMA.map(([gruppe, L]) => ({ gruppe, punkte: L.map(e => {
+    const [id, kat, text, o = {}] = typeof e === 'string' ? [e] : e, k = K.get(id);
+    if ((id === 'ab_sv_loesch' && !steuer) || (!k && !text)) return null;
+    const typ = k?.x[2];
+    return { id, kat: kat || (k.sek === 'aufschaltung' || /\bTAB\b/.test(k.x[1]) ? 'P-TAB' : 'P'), text: text || k.x[1], ...(o.norm ? { norm: o.norm } : {}), ...(o.alt ? { alt: o.alt } : {}), ...(typ === 't' || typ === 'd' ? { eingabe: typ } : {}) };
+  }).filter(Boolean) })).filter(g => g.punkte.length);
+}
 /** Grundliste der IBN-Checkliste eines Anlagentyps; katalogTyp = Katalog der IBN dieses Typs ({ abschnitte }) */
 export function ibnGrundliste(katalogTyp) {
   const AB = katalogTyp?.abschnitte || [], out = [];
+  if (AB.some(x => x.id === 'aufschaltung' && x.checkliste)) return ibnBma(AB);
   for (const [id, gruppe] of IBN_GRUPPEN) {
     const s = AB.find(x => x.id === id);
     const punkte = (s?.p || []).map(([pid, text, typ]) => ({ id: pid, kat: id === 'aufschaltung' || /\bTAB\b/.test(text) ? 'P-TAB' : 'P', text, ...(typ === 't' || typ === 'd' ? { eingabe: typ } : {}) }));
@@ -62,6 +98,8 @@ export function ibnGrundliste(katalogTyp) {
   return out;
 }
 const feld = id => 'ck_' + String(id).replace(/[^A-Za-z0-9_]/g, '').slice(0, 37);
+/** Feld eines Punkts; ohne eigenes Feld das unter einer früheren Kennung (alt, zusammengeführte Punkte) */
+const feldVon = (W, p) => W?.[feld(p.id)] || (p.alt || []).map(a => W?.[feld(a)]).find(Boolean);
 export const punktFeld = (id, wert) => ({ [feld(id)]: wert });
 export const freierPunkt = (text, gruppe, id) => ({ [feld('f' + id)]: { an: true, text: String(text || '').trim().slice(0, 300), gruppe: gruppe || '', frei: true } });
 export function abwahlPruefen(punkt, grund, tabAktiv = false) { if ((punkt.kat === 'P' || (tabAktiv && punkt.kat === 'P-TAB')) && !String(grund || '').trim()) throw new Error('Ein Pflichtpunkt wird nur mit Begründung abgewählt.'); }
@@ -75,7 +113,7 @@ export function checklisteStand(v, vorgabe, { tabAktiv = false, offen = false } 
       gr.punkte.push({ id: k.slice(3), kat: w.kat || 'E', norm: w.norm || '', text: w.text || '', an: !!w.an, grund: w.grund || '', frei: !!w.frei, ...(w.tab ? { tab: w.tab } : {}), ...(w.eingabe ? { eingabe: w.eingabe, wert: w.wert || '' } : {}) }); }
     return out;
   }
-  const out = vorgabe.map(gr => ({ gruppe: gr.gruppe, punkte: gr.punkte.map(p => { const w = W[feld(p.id)]; return { id: p.id, kat: w?.kat || p.kat, norm: p.norm || '', text: w?.text || p.text, an: w ? !!w.an : !offen && (p.kat === 'P' || (tabAktiv && p.kat === 'P-TAB')), grund: w?.grund || '', frei: false, ...(p.tab ? { tab: p.tab } : {}), ...(p.eingabe ? { eingabe: p.eingabe, wert: w?.wert || '' } : {}) }; }) }));
+  const out = vorgabe.map(gr => ({ gruppe: gr.gruppe, punkte: gr.punkte.map(p => { const w = feldVon(W, p); return { id: p.id, kat: w?.kat || p.kat, norm: p.norm || '', text: w?.text || p.text, an: w ? !!w.an : !offen && (p.kat === 'P' || (tabAktiv && p.kat === 'P-TAB')), grund: w?.grund || '', frei: false, ...(p.tab ? { tab: p.tab } : {}), ...(p.eingabe ? { eingabe: p.eingabe, wert: w?.wert || '' } : {}) }; }) }));
   for (const [k, w] of Object.entries(W)) {
     if (!w || !w.frei) continue;
     let gr = out.find(x => x.gruppe === w.gruppe);
@@ -84,15 +122,20 @@ export function checklisteStand(v, vorgabe, { tabAktiv = false, offen = false } 
   }
   return out;
 }
-/** Grundliste + Punkte des TAB-Profils (in ihrer Gruppe, sonst neue Gruppe vor „Weitere Punkte“) + angepasste Texte; Vorgabe bleibt unverändert */
+/** Grundliste + Punkte des TAB-Profils + angepasste Texte; Vorgabe bleibt unverändert.
+ *  TAB-Punkt [gruppe, id, text, { ziel, alt }]: mit ziel (Auftrag 20.12.2026) fasst er einen allgemeinen Punkt genauer – dessen Text wird ersetzt, die Kennung
+ *  des TAB-Punkts (und alt) bleibt als frühere Kennung lesbar. Ohne ziel bzw. fehlt das Ziel in der Liste (eigene Vorgabe): eigener Punkt in seiner Gruppe,
+ *  sonst neue Gruppe vor „Weitere Punkte“. ersetzt { id: text } (ältere TAB-Dateien) wirkt weiter. */
 export function mitTab(vorgabe, liste, profil) {
   if (!profil || profil.id === 'keine') return vorgabe;
-  const E = profil.ersetzt || {};
+  const E = profil.ersetzt || {}, tab = profil.name + (profil.stand ? ' ' + profil.stand : '');
   const out = vorgabe.map(gr => ({ ...gr, punkte: gr.punkte.map(p => E[p.id] ? { ...p, text: E[p.id] } : p) }));
-  for (const [gruppe, id, text] of profil.punkte?.[liste] || []) {
+  for (const [gruppe, id, text, o] of profil.punkte?.[liste] || []) {
+    const alt = [id, ...(o?.alt || [])], zg = o?.ziel && out.find(g => g.punkte.some(p => p.id === o.ziel));
+    if (zg) { zg.punkte = zg.punkte.map(p => p.id === o.ziel ? { ...p, text, kat: p.kat === 'E' ? 'P-TAB' : p.kat, tab, alt: [...(p.alt || []), ...alt] } : p); continue; }
     let gr = out.find(x => x.gruppe === gruppe);
     if (!gr) { gr = { gruppe, punkte: [] }; const i = out.findIndex(x => x.gruppe === 'Weitere Punkte'); i < 0 ? out.push(gr) : out.splice(i, 0, gr); }
-    gr.punkte = [...gr.punkte, { id, kat: 'P-TAB', text, tab: profil.name + (profil.stand ? ' ' + profil.stand : '') }];
+    gr.punkte = [...gr.punkte, { id, kat: 'P-TAB', text, tab, ...(o?.alt ? { alt: o.alt } : {}) }];
   }
   return out;
 }
@@ -100,7 +143,7 @@ export function mitTab(vorgabe, liste, profil) {
 export function festschreiben(v, vorgabe, profil = null, { offen = false } = {}) {
   if (v?.ckfest) return Object.fromEntries(Object.entries(v).filter(([k]) => k.startsWith('ck')));   // schon festgeschrieben (Revision): unverändert
   const f = {}, tabAktiv = !!profil && profil.id !== 'keine';
-  for (const gr of checklisteStand(v, vorgabe, { tabAktiv, offen })) for (const p of gr.punkte) f[feld(p.id)] = { ...(v?.[feld(p.id)] || {}), an: p.an, text: p.text, gruppe: gr.gruppe, kat: p.kat, ...(p.norm ? { norm: p.norm } : {}), ...(p.frei ? { frei: true } : {}), ...(p.tab ? { tab: p.tab } : {}), ...(p.eingabe ? { eingabe: p.eingabe } : {}) };
+  for (const gr of checklisteStand(v, vorgabe, { tabAktiv, offen })) for (const p of gr.punkte) f[feld(p.id)] = { ...(feldVon(v, p) || {}), an: p.an, text: p.text, gruppe: gr.gruppe, kat: p.kat, ...(p.norm ? { norm: p.norm } : {}), ...(p.frei ? { frei: true } : {}), ...(p.tab ? { tab: p.tab } : {}), ...(p.eingabe ? { eingabe: p.eingabe } : {}) };
   for (const k of Object.keys(v || {})) if (k.startsWith('ck_') && !(k in f)) f[k] = null;   // verwaiste Felder (entfernte Punkte, Punkte einer anderen TAB) leeren
   if (tabAktiv) f.cktab = { id: profil.id, name: profil.name, stand: profil.stand || '' };   // geltende TAB beim Abschluss (kein ck_-Feld: kein Punkt)
   f.ckfest = true;
@@ -114,7 +157,7 @@ export const fuerDokument = stand => stand.map(gr => ({ gruppe: gr.gruppe, punkt
 export const alsText = gruppen => gruppen.map(gr => `# ${gr.gruppe}\n${gr.punkte.map(p => `${p.kat}: ${p.text}${p.norm ? ` [${p.norm}]` : ''}`).join('\n')}`).join('\n\n');
 const kurz = s => { let h = 5381; for (const c of s) h = ((h << 5) + h + c.codePointAt(0)) >>> 0; return h.toString(36); };
 export function ausText(text, bisher = []) {   // bisher: aktuelle Vorgabe – unveränderte Punkte (Gruppe + Text) behalten ihre Kennung, Haken offener Phasen bleiben
-  const alt = new Map(bisher.flatMap(gr => gr.punkte.map(p => [gr.gruppe + '|' + p.text, p.id]))), eing = new Map(bisher.flatMap(gr => gr.punkte.filter(p => p.eingabe).map(p => [p.id, p.eingabe]))); const out = []; let nr = 0;
+  const alt = new Map(bisher.flatMap(gr => gr.punkte.map(p => [gr.gruppe + '|' + p.text, p.id]))), eing = new Map(bisher.flatMap(gr => gr.punkte.filter(p => p.eingabe).map(p => [p.id, p.eingabe]))), frueher = new Map(bisher.flatMap(gr => gr.punkte.filter(p => p.alt).map(p => [p.id, p.alt]))); const out = []; let nr = 0;
   for (const roh of String(text || '').split(/\r?\n/)) {
     const z = roh.trim(); if (!z) continue; nr++;
     if (z.startsWith('#')) { out.push({ gruppe: z.replace(/^#+\s*/, '').slice(0, 120), punkte: [] }); continue; }
@@ -122,7 +165,7 @@ export function ausText(text, bisher = []) {   // bisher: aktuelle Vorgabe – u
     if (!m) throw new Error(`Zeile ${nr}: Kategorie P, P-TAB oder E fehlt („P: Text“).`);
     if (!out.length) throw new Error(`Zeile ${nr}: Punkt vor der ersten Gruppe („# Gruppe“).`);
     const gr = out.at(-1);
-    { const id = alt.get(gr.gruppe + '|' + m[2].slice(0, 300)) || 'e' + kurz(gr.gruppe + '|' + m[2]); gr.punkte.push({ id, kat: m[1], text: m[2].slice(0, 300), ...(m[3] ? { norm: m[3].slice(0, 80) } : {}), ...(eing.get(id) ? { eingabe: eing.get(id) } : {}) }); }
+    { const id = alt.get(gr.gruppe + '|' + m[2].slice(0, 300)) || 'e' + kurz(gr.gruppe + '|' + m[2]); gr.punkte.push({ id, kat: m[1], text: m[2].slice(0, 300), ...(m[3] ? { norm: m[3].slice(0, 80) } : {}), ...(eing.get(id) ? { eingabe: eing.get(id) } : {}), ...(frueher.get(id) ? { alt: frueher.get(id) } : {}) }); }
   }
   return out.filter(g => g.punkte.length);
 }

@@ -1,10 +1,10 @@
 """Browsertest 6 (Version 1.3): Wiki mit Prüfpunkt-Zuordnung, Anlagentypen-Editor, Bereiche und bauliche Änderungen, Auslösebedingungen mit Simulation,
 Zuweisen-Modus, Word-Ausgabe und -Einlesen (Meldegruppenverzeichnis, Laufzettel), QR-Kennung, Rechte (nur zugewiesene Anlagen), Registrierung mit Freigabe,
-Vorgaben, Übernahme der Service-Assistant-Datenbank (bma.enc), Design, Dokumentversionen.
+Vorgaben, Design, Dokumentversionen.
 Aufruf: python tests/browser_v13.py http://localhost:8096   (Server mit leerem Datenordner)"""
 import sys, time, os, json, re, zipfile, urllib.request
 from playwright.sync_api import sync_playwright, expect
-from vorgang_hilfe import frei, vorgang_id, abschnitt, unterschrift_spaeter
+from vorgang_hilfe import frei, vorgang_id, abschnitt, unterschrift_spaeter, beispielbestand
 
 import tempfile
 TMP = tempfile.mkdtemp(prefix="sb_v13_")   # eigene Dateien je Lauf: parallele Läufe überschreiben sich nicht
@@ -43,10 +43,7 @@ with sync_playwright() as p:
     pg.goto(URL)
     pg.fill("#f-name", "Anna Admin"); pg.fill("#f-login", "anna"); pg.fill("#f-passwort", "geheim123"); pg.click("text=Einrichten")
     expect(pg.locator("h1", has_text="Mein Bereich")).to_be_visible()
-    pg.goto(URL + "/#/einstellungen/uebernahme")
-    with pg.expect_file_chooser() as fc: pg.click("text=Sicherung wählen …")
-    fc.value.set_files(os.path.join(BSP, "pruefbuch_sicherung.json"))
-    pg.click("#ubjetzt"); expect(pg.locator("#ubinfo", has_text="Übernommen")).to_be_visible(); time.sleep(1)
+    beispielbestand(pg, os.path.join(BSP, "beispielbestand.json")); pg.reload(); pg.wait_for_selector("#haupt")
     s, x = api("anmelden", {"login": "anna", "passwort": "geheim123"}); T = x["token"]
     s, x = api("daten/a1", token=T)
     api("sync", {"aenderungen": [{"id": "a1", "art": "anlage", "basis": 0, "felder": {"steuer": [{"id": "s1", "gruppe": "Lüftung", "art": "Lüftung", "anz": "1"}, {"id": "s2", "gruppe": "FSE", "art": "Feuerwehrperipherie", "anz": "1"}], "matrix": {"s1": [1, 2]}}}]}, T)

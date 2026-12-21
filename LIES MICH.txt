@@ -1,42 +1,42 @@
-BMA Servicebuch – Version 1.20.0
+BMA Servicebuch – Version 1.21.0
 ================================
 
-Neu aufgebaute Zusammenführung von „BMA Prüfbuch“ (Server-Hosting V 0.0.9.7 / Version 97) und
-„Service Assistant“ (v86). Eigenständiges Programm: Es verändert keines der beiden Ausgangsprogramme und
-legt seine Daten in einem eigenen Ordner ab.
+Programm für Wartung, Inspektion, Inbetriebnahme und Instandsetzung von Brandmelde- und weiteren
+Sicherheitsanlagen: Server im Firmennetz, Oberfläche im Browser, Android-App. Das Programm legt seine Daten
+in einem eigenen Ordner ab.
 
 
 WAS ES KANN
 -----------
-Aus dem BMA Prüfbuch
+Anlagen, Wartung und Prüfung
 - Übersicht wie das Wartungsverzeichnis: je Anlage Q1–Q4 in Farben (grün = durchgeführt, gelb = Termin geplant,
   rot = offen ohne Termin, – = nicht erforderlich), Suche, Filter nach Jahr und Techniker, „Termin planen“ mit frei
   wählbarem Quartal.
 - Kunden › Objekte › Anlagen, Ansprechpartner, Vertragsarten, Wartungsquartale, Fahrzonen.
 - Alle Anlagentypen: Brandmelde-, Einbruchmelde-, RWA-, SAA/ELA-Anlage, Feststellanlage, Sicherheitsbeleuchtung
-  mit den Prüfpunktkatalogen des Prüfbuchs (204 Punkte, je Punkt Herkunft und „nur Wartung / nur mit Notstrom“).
+  mit Prüfpunktkatalogen (204 Punkte, je Punkt Herkunft und „nur Wartung / nur mit Notstrom“).
 - Wartung / Inspektion in Schritten: Kopfdaten (mehrere Wartungstage, Techniker mit vollem Namen, Ab- und
   Anmeldung der Übertragungseinrichtung mit Stelle, Ersatzmaßnahme und Zustimmung des Betreibers), offene Mängel
   (bleiben bis „abgestellt“), Prüfpunkte,
   Melderprüfung, Netzteile und Akkus (Überbrückungszeit wird berechnet, Akkutausch nach 4 Jahren), Steuergruppen,
   Gerätelisten, Abschluss. „Defekt“, „Eingeschränkt“, „Austausch“, zu kurze Überbrückungszeit, überfälliger
-  Akkutausch (4 Jahre) und überfälliger Meldertausch (Melderalter + Frist) legen Mängel an – wie im Prüfbuch
+  Akkutausch (4 Jahre) und überfälliger Meldertausch (Melderalter + Frist) legen Mängel an –
   nur, wenn zum selben Punkt nicht schon ein Mangel offen ist.
   Der Termin lässt sich auch mit offenen Punkten beenden; sie stehen im Protokoll.
-- Plausibilitätsprüfung wie im Prüfbuch V97: Hinweise bei Abweichung von Norm oder Erfahrungswert (Überbrückungszeit
+- Plausibilitätsprüfung: Hinweise bei Abweichung von Norm oder Erfahrungswert (Überbrückungszeit
   4/30/72 h, Erhaltungsladespannung, Akkutemperatur, Termine je Vertragsart und Anlagentyp, Wartungsabstand,
   Jahreswartung, Dauer und Zustimmung der ÜE-Abschaltung, Meldergruppengrenzen). Eine zulässige Abweichung wird mit
   Haken (und freiwilliger Begründung) bestätigt, im Protokoll vermerkt und erzeugt keinen Mangel. Vor dem
   Abschließen werden Widersprüche genannt (z. B. „voll funktionsfähig“ trotz offener Mängel, Wartungstag passt
   nicht zum Quartal, Quartal schon abgeschlossen, Melder des Jahres noch ungeprüft).
-- Einbruchmeldeanlagen wie im Prüfbuch: je Melder Alarmtyp, Meldertyp, Text, Installationsort und Bereich;
+- Einbruchmeldeanlagen: je Melder Alarmtyp, Meldertyp, Text, Installationsort und Bereich;
   Übertragungsgeräte und Wachdienst; Kopf- und Abschlussfelder der EMA-Wartungsmappe.
-- Inbetriebnahme nach den Katalogen des Prüfbuchs (je Abschnitt eine Seite, Schallmessung, Netzteile).
+- Inbetriebnahme nach Katalogen (je Abschnitt eine Seite, Schallmessung, Netzteile).
 - Mängel mit Datum, Ersteller, Mangelart und Foto; Termine; Notizen und Aufträge; Dokumentablage am Server.
 - Benutzer mit eigenem Passwort und Rollen (Benutzer, Techniker, Projektleiter, Administrator), am Server geprüft.
 - Offline-Betrieb: Jedes Gerät speichert zuerst bei sich und gleicht später ab, je Datensatz und Feld.
 
-Aus dem Service Assistant
+Melder, Zentralen und Einsätze
 - Melder-Matrix: jeder Melder ein Feld, Klick setzt geprüft / Mangel / nicht prüfpflichtig / Prüfen nicht möglich;
   in früheren Quartalen geprüfte Melder sind markiert; im letzten Wartungsquartal wird jeder noch ungeprüfte Melder
   des Jahres angezeigt. Reihenfolge und Zeit jeder Prüfung werden mit verketteter Prüfsumme (SHA-256) festgehalten.
@@ -50,15 +50,14 @@ Aus dem Service Assistant
 - Einsätze: Instandsetzung, Störungseinsatz, Errichtung mit Montage-Anforderungen und Terminen, Übergabe an den
   Betreiber, Einweisung/Unterweisung mit beliebig vielen Unterschriften; Mängel freimelden.
 
-Neu bzw. verbessert
-- Ein Programm statt zwei, ein Server ohne Zusatzprogramme (nur Python), aufgeteilter, lesbarer Programmcode.
+Datenhaltung und Abgleich
+- Ein Server ohne Zusatzprogramme (nur Python), aufgeteilter, lesbarer Programmcode.
 - Abgleich je Feld; gleichzeitige Änderungen am selben Feld gehen nicht verloren, sondern stehen unter
   Einstellungen › Server und lassen sich wiederherstellen. Zwei Geräte können gleichzeitig verschiedene
   Meldergruppen derselben Prüfung bearbeiten.
 - Abgeschlossene Prüfungen, Inbetriebnahmen und Einsätze sind am Server unveränderlich (nur Storno mit Begründung).
-- Übernahme von Datensicherungen des BMA Prüfbuchs (Einstellungen › Datenübernahme).
 
-Neu in Version 1.2 (nach dem Funktionsabgleich, siehe FUNKTIONSABGLEICH.txt)
+Neu in Version 1.2
 - Aufträge mit eindeutiger Auftragsnummer, Positionen (Anzahl, Einheit Stk./m/h/Psch./Set/Pkg., Artikel) und
   Verlauf des Auftragsstands mit Zeitpunkt und Bearbeiter; Menü „Aufträge“ mit allen Aufträgen (offen,
   abgeschlossen, Archiv, Suche).
@@ -89,7 +88,6 @@ Neu in Version 1.2 (nach dem Funktionsabgleich, siehe FUNKTIONSABGLEICH.txt)
   bei Verlust). Jede Person sieht unter „Meine Geräte“ ihre eigenen Geräte.
 - Offline-Frist: Ohne Verbindung ist eine Anmeldung nur bis 14 Tage nach dem letzten Kontakt mit dem Server
   möglich (einstellbar).
-- Einstellungen › Datenübernahme: Export eines anderen BMA-Servicebuch-Servers einlesen (Umzug, Zusammenlegen).
 
 Neu in Version 1.3 (die zuvor weggelassenen Funktionen beider Programme, Importe neu geprüft)
 - Kundenliste importieren neu gebaut: Vorschau mit „neu / geändert / gleich“, Abgleich mit dem Bestand (kein
@@ -105,20 +103,30 @@ Neu in Version 1.3 (die zuvor weggelassenen Funktionen beider Programme, Importe
 - Importvorlagen: eigene Begriffe für Spaltenköpfe, Anlagentypen, Vertragsarten und Meldertypen.
 - Eigene Anlagentypen und Prüfpunkte in der Oberfläche bearbeiten (Einstellungen › Anlagentypen); Auslieferung
   bleibt erhalten und lässt sich je Typ wiederherstellen.
-- Wiki aus dem Prüfbuch (60 Artikel mit Bildern), bearbeiten, Vorschläge, Versionen, Freigabe; 📖 am Prüfpunkt.
+- Wiki (60 Artikel mit Bildern), bearbeiten, Vorschläge, Versionen, Freigabe; 📖 am Prüfpunkt.
 - Bereiche mit „baulichen Änderungen“ je Bereich als eigener Wartungsschritt (Änderung → Mangel).
 - Steuermatrix mit Auslösebedingungen (ODER, UND, k aus n, Zweimelder) und Simulation; Zuweisen-Modus für
   Primärleitungen; Kopplung Freischaltelement ↔ Feuerwehrperipherie in der Wartung.
 - QR-Anlagenkennung: Schild (SVG zum Gravieren oder Drucken) ohne Kundendaten; Scan öffnet die Anlage.
-- Rechte je Benutzer (wie im Service Assistant): nur zugewiesene Anlagen, bestimmte Kunden/Anlagen/Typen/
+- Rechte je Benutzer: nur zugewiesene Anlagen, bestimmte Kunden/Anlagen/Typen/
   Hersteller, erlaubte Tätigkeiten. Der Server gibt Unsichtbares gar nicht erst heraus.
 - Registrierung: Unter Einstellungen › Vorgaben einschaltbar; neue Personen beantragen einen Zugang, ein
   Administrator gibt frei.
-- Datenbank des Service Assistant (bma.enc) übernehmen: Einstellungen › Datenübernahme, mit dem Passwort des SA;
-  zuerst „Prüfen“ (zeigt, was übernommen wird), dann „Übernehmen“. Große Datenbanken brauchen etwas Zeit.
 - Dokumentversionen (Revision, Gültig ab, ersetzte Versionen), Vorgaben (Firma im Protokoll, Akkutausch-Jahre …),
   Ansprechpartner mit Vor- und Nachname, Designs je Gerät, „Abgleich per Datei“ für Geräte ohne Netz,
   verschlüsselte Sicherungen.
+
+
+Neu in Version 1.21.0 (21.12.2026)
+- Link „Hilfe“ statt „? Anleitung“; lange Erklärtexte stehen in der Hilfe statt in der Oberfläche.
+- Checkliste „Abnahme & Aufschaltung“ in der Reihenfolge der Arbeit, TAB-Punkte zusammengeführt.
+- Techniker zusammenführen: Vorschläge ähnlicher Schreibweisen, ein Dialog.
+- Rechte je Rolle: neue Rolle Monteur, Vorgaben je Rolle, Recht für Kunden-, Objekt- und Anlagendaten.
+- Keine Verweise mehr auf Vorgängerprogramme; Datenübernahme entfernt.
+- Listenpunkte deutlicher getrennt; Meldertausch mit Schalter „alle“ je Meldegruppe.
+- Hekatron: als Zentrale nur Integral MX/CX/BX und EvoxX MX/CX/BX, Teilzentralen als Baugruppen.
+- Auftrag: Kopf eines Schritts aufgeräumt; „Auftrag anlegen“ geführt in der Reihenfolge der Abhängigkeiten.
+- Einstellungen: 14 Reiter mit Abschnitten; Import-Begriffe je Begriff ein Feld, mit Suche.
 
 
 Neu in Version 1.20.0 (20.12.2026)
@@ -126,7 +134,6 @@ Neu in Version 1.20.0 (20.12.2026)
   kein „Mehr“. Am Handy als Schublade hinter „☰“.
 - Einstellungen neu geordnet: acht Gruppen (Persönlich, Dieses Gerät, Team, Firma, Prüfung & Wartung,
   Listen & Kataloge, Daten & Server, Programm), klare Namen, lange Erklärungen als Anleitung im Wiki.
-  Datenübernahme nur noch aus dem BMA Prüfbuch.
 - Wiki: 13 Kurzanleitungen je Aufgabe unter „Bedienung des Servicebuchs“, Link „? Anleitung“ an den passenden
   Stellen im Programm; Import-Anleitungen der Hersteller überarbeitet (Hekatron, Hertek, Esser, Notifier INSPIRE).
 - Melder-Matrix: Übersicht „Melderalter“ statt der Spalten Art/Melderalter; Zusammenfassung als Kacheln.
@@ -183,7 +190,7 @@ Neu in Version 1.17.0 (19.12.2026)
 - Knopf „Kunde“ in jedem Schritt: kleine Übersicht der wichtigen Kundendaten.
 - Kunden-, Objekt- und Anlagenübersicht übersichtlicher: Suche findet Ansprechpartner und Anschriften, kompakte
   Karten am Handy, „Vor Ort“ an der Anlage, Stand und offene Aufträge am Kunden, Telefon und E-Mail am Kunden.
-- Neues Design „Service Assistant“ (Einstellungen › Darstellung).
+- Neues Design „Papier“ (Einstellungen › Darstellung).
 
 
 Neu in Version 1.16.0 (Listen vom 15. und 16.12.2026; eine Version 1.15.0 gab es nicht)
@@ -227,7 +234,7 @@ Neu in Version 1.14.0 (Liste vom 14.12.2026)
 
 
 Neu in Version 1.13.0 (Liste vom 13.12.2026)
-- Melder-Matrix in der Optik des Service Assistant: jeder Melder in der Spalte seiner Nummer, Pastellfarben, Ecken für
+- Melder-Matrix im Raster: jeder Melder in der Spalte seiner Nummer, Pastellfarben, Ecken für
   Zwischendecke/-boden; Gruppenkopf mit festen Größen (MG über dem Text, daneben Typ · geprüft/von · Ring); breite Matrizen
   mit der Maus ziehen; Umschalt-Klick setzt einen Bereich von Meldern.
 - Anlagentechnik: ein Reiter „Meldegruppen und Melder“, Steuermatrix als Reiter, „Auf Plan zeigen“ als Popup,
@@ -409,7 +416,7 @@ Neu in Version 1.6.0 (Kundenlisten-Import und Anlagenabgleich, Klärungsliste)
 - Doppelte Anlagennummern sind erlaubt, aber immer mit Rückfrage: „zusätzliche Anlage“ (Standard bei neuen Anlagen) / „später klären“;
   passt die Zeile zu einer vorhandenen Anlage ohne Nummer und gehört die Nummer der Datei schon einer anderen Anlage, zusätzlich
   „ohne Anlagennummer zuordnen“.
-- Klärungsliste (Vorgänge › Klärung, mit Zähler; auch unter Einstellungen › Datenübernahme verlinkt): links vorhanden, rechts importiert,
+- Klärungsliste (Vorgänge › Klärung, mit Zähler; auch unter Einstellungen › Import-Begriffe verlinkt): links vorhanden, rechts importiert,
   je Feld wählbar (links / rechts / eigener Wert), darunter das Ergebnis. Aktionen: Zusammenführen · Nur vorhanden behalten · Nur Import
   übernehmen (bei Kunden: der vorhandene Kunde wird ausgeblendet und alle seine Anlagen mit Vertrag werden gekündigt, mit Kündigungsvermerk;
   bei Anlagen: die vorhandene Anlage wird gekündigt) · Beide behalten · Später – vorher eine
@@ -560,7 +567,7 @@ Neu in Version 1.5.1 (Kopplung überarbeitet: Netzwerk und Bluetooth, verschlüs
 - Kopplungscode anfordern: Benutzer fordern einen Code an – im Browser (Einstellungen › Meine Geräte) oder direkt in der App mit Anmeldename
   und Passwort. Administrator oder Projektleiter geben frei; danach gibt es genau einmal einen Einmal-Code (in der App koppelt sich das
   Gerät damit von selbst). Der Administrator kann weiterhin direkt einen Code erzeugen.
-- Auswahllisten und Vorgaben in der Form des Service Assistant (Einstellungen): „Anlagen: Hersteller und Typen“ und „Akkus: Hersteller und
+- Auswahllisten und Vorgaben neu gestaltet (Einstellungen): „Anlagen: Hersteller und Typen“ und „Akkus: Hersteller und
   Typen“ als zwei Listen nebeneinander mit Neu / Umbenennen / Entfernen und „Liste speichern“ (Hersteller mit Anzahl der Anlagen; Akkutypen
   mit Kapazität – der Typ trägt sie beim Netzteil ein); die übrigen Listen in derselben Form mit Reihenfolge ▲▼. Vorgaben: Lebensdauer der
   Melder als Zeilen (Meldertyp, Hersteller, Jahre, „＋ Zeile“), Checkliste mit „Vorgabe wiederherstellen“, unten „Vorgaben speichern“.
@@ -568,7 +575,7 @@ Neu in Version 1.5.1 (Kopplung überarbeitet: Netzwerk und Bluetooth, verschlüs
   Reiter bleibt sichtbar. Popups und Reiter springen beim Öffnen nicht mehr ins erste Textfeld (die Tastatur geht erst beim Antippen auf).
 
 
-Neu in Version 1.5 (Kopplung wie im Service Assistant – Geräte arbeiten vollständig ohne Verbindung)
+Neu in Version 1.5 (Kopplung – Geräte arbeiten vollständig ohne Verbindung)
 - Gekoppelte Geräte: Die Android-App (und geraet.py auf einem Laptop) enthält jetzt das ganze Servicebuch mit eigener Datenbank. Anmelden,
   prüfen, Einsätze, Dokumente, Importe von Zentralendaten, Auswertungen – alles geht ohne Verbindung. Sobald der Server erreichbar ist,
   gleicht das Gerät von selbst ab (Daten und Dateien, in beide Richtungen). Einzelheiten unten unter „Android-App und Geräte“.
@@ -583,7 +590,7 @@ Neu in Version 1.5 (Kopplung wie im Service Assistant – Geräte arbeiten volls
 - Der Zugangs-QR aus 1.4 (nur die Adresse des Servers) entfällt; im Browser ist kein Koppeln nötig, dort meldet man sich wie bisher an.
 
 
-Neu in Version 1.4 (Nachbau der Neuerungen des Service Assistant v87 bis v89, Android-App)
+Neu in Version 1.4 (Protokolle bearbeiten, Mail, Pläne, Android-App)
 - Protokolle nachträglich bearbeiten: Eine abgeschlossene Wartung, Inspektion, Inbetriebnahme oder ein abgeschlossener Einsatz lässt sich über
   „Protokoll bearbeiten“ wieder öffnen (Begründung freiwillig: Nachprüfung, Anpassung, Korrektur …). Beim erneuten Abschließen entsteht die
   Fassung R02, R03 …; dafür muss der Techniker neu unterschreiben. Die frühere Fassung bleibt erhalten („R01 ansehen“), bis zum Abschluss gilt
@@ -618,7 +625,6 @@ Neu in Version 1.4 (Nachbau der Neuerungen des Service Assistant v87 bis v89, An
   doppelter Anlage), Summen- und Zwischenzeilen werden mit Hinweis übersprungen.
 - Handy: Kopfzeile und Knopfleisten im Raster, Textfelder wachsen mit dem Text, nichts ragt über den Bildschirm.
 - Android-App: siehe unten (seit 1.5 mit eigener Datenbank). Docker-Dateien für den Server auf einem NAS: Dockerfile, docker-compose.yml.
-Noch nicht übernommen (bewusst zurückgestellt bzw. offen): siehe OFFENE-FUNKTIONEN.md.
 
 
 ANDROID-APP UND GERÄTE (seit 1.5: vollständig ohne Verbindung nutzbar; seit 1.5.1: Bluetooth, Verschlüsselung, Sperrfrist)
@@ -686,8 +692,7 @@ ERSTER START
    Von anderen Geräten: http://NAME-DES-SERVERS:8080 (oder die IP-Adresse).
 5. Unter Einstellungen › Benutzer die Kolleginnen und Kollegen mit Startpasswort anlegen
    (mindestens zwei Administratoren). Beim ersten Anmelden legt jede Person ein eigenes Passwort fest.
-6. Daten übernehmen: Einstellungen › Datenübernahme (Sicherung aus dem BMA Prüfbuch, .json, oder Datenbank des
-   Service Assistant, bma.enc) oder Übersicht › „Kundenliste importieren“ (Servex-Kundenliste, Excel/CSV).
+6. Daten übernehmen: Übersicht › „Kundenliste importieren“ (Servex-Kundenliste, Excel/CSV).
 Administrator-Passwort vergessen: Server beenden, „python server.py --admin“ ausführen.
 
 
@@ -780,15 +785,14 @@ gekoppelte Geräte mit eigenem Zertifikat; 0 = aus).
 
 GRENZEN UND HINWEISE (bitte lesen)
 ---------------------------------
-- Die Prüfpunkte und Inbetriebnahme-Kataloge stammen aus dem BMA Prüfbuch. Die dort ab Version 95/97 ergänzten
-  Punkte sind laut Quelle fachlich noch nicht freigegeben und nicht gegen die Normtexte geprüft.
-- Daten liegen auf dem Server unverschlüsselt (wie im BMA Prüfbuch; der Service Assistant verschlüsselte seine
-  Datenbank). Server und Datenträger schützen (Windows-Anmeldung, BitLocker), Zugang nur im Firmennetz oder
+- Ein Teil der mitgelieferten Prüfpunkte ist fachlich noch nicht freigegeben und nicht gegen die Normtexte
+  geprüft. Kataloge vor dem Einsatz durchsehen (Einstellungen › Anlagentypen).
+- Daten liegen auf dem Server unverschlüsselt. Server und Datenträger schützen (Windows-Anmeldung, BitLocker), Zugang nur im Firmennetz oder
   per VPN. Sicherungen lassen sich verschlüsseln (siehe SICHERUNG). Auf den Geräten liegen die Daten im Speicher
   des Browsers (Schutz: automatisch abmelden, Offline-Frist, Fernlöschung).
 - Mail-Passwörter liegen wie alle Daten unverschlüsselt in der Datenbank des Servers; sie werden nie an ein Gerät ausgeliefert.
 - Auf gekoppelten Geräten liegen die Inhalte seit 1.5.1 verschlüsselt. Am Server liegen Datenbank und Dateien weiterhin unverschlüsselt
-  (dort den Datenträger mit BitLocker/LUKS schützen) – siehe OFFENE-FUNKTIONEN.md, D8. Sichtbar bleiben auch auf dem Gerät: Namen und
+  (dort den Datenträger mit BitLocker/LUKS schützen). Sichtbar bleiben auch auf dem Gerät: Namen und
   Anmeldenamen der Konten, Kennungen, Zeitpunkte und Größen (nicht: Kundendaten, Texte, Dateinamen, Dateiinhalte).
 - Bluetooth ist hier nur mit nachgebildetem Funkweg getestet (die Brücke selbst läuft im Test unverändert, nur der Funk ist durch TCP ersetzt).
   Vor dem Einsatz auf echter Hardware prüfen (Testanleitung in „Änderungen ab 1.5.1.md“).
@@ -796,23 +800,17 @@ GRENZEN UND HINWEISE (bitte lesen)
   (z. B. eine ältere Kopie der Daten zurückspielen). Wirksam bleiben Gerätesperre und Fernlöschung beim nächsten Kontakt und der Keystore.
 - Die Android-App ist hier nur gebaut, nicht auf einem Gerät ausprobiert worden (Kamera-Berechtigung, Druckdialog, Speichern in „Downloads“,
   Start des Servicebuchs in der App). Kopplung und Abgleich sind am PC mit geraet.py getestet (tests\kopplung_test.py, tests\browser_kopplung.py).
-- In anderer Form enthalten: die
-  Bluetooth-Brücke (Browser können kein klassisches Bluetooth – Ersatz: „Abgleich per Datei“), der Seiteneditor
-  (Seiten und Prüfpunkte sind bearbeitbar, die Reihenfolge der Wartungsschritte bleibt fest). Prüfungen aus dem
-  Service Assistant kommen als kurze Protokolle, Benutzerkonten des SA werden nicht übernommen.
-  Die vollständige Gegenüberstellung steht in FUNKTIONSABGLEICH.txt.
+- Browser können kein klassisches Bluetooth – Ersatz im Browser: „Abgleich per Datei“. Seiten und Prüfpunkte
+  sind bearbeitbar, die Reihenfolge der Wartungsschritte bleibt fest.
 - Geprüft wurde mit automatischen Server-, Leser- und Browsertests (Einrichtung, Anlage, Wartung mit Melder-Matrix,
   Importe, Ereignisspeicher, Mithören über den Helfer mit SIMULATION, Inbetriebnahme, Einsatz mit Unterschrift,
-  Rollen, Offline-Betrieb, gleichzeitige Änderungen, Datenübernahme, Plausibilitätsprüfung, EMA, Handy-Ansicht,
+  Rollen, Offline-Betrieb, gleichzeitige Änderungen, Plausibilitätsprüfung, EMA, Handy-Ansicht,
   Aufträge, Listen, Kalender, Statistik, Steuergruppen mit Einheiten, Fernlöschung, Offline-Frist; in 1.3
-  Kundenliste, Word aus/ein, Wiki, Anlagentypen, Rechte, Registrierung, SA-Übernahme, QR).
+  Kundenliste, Word aus/ein, Wiki, Anlagentypen, Rechte, Registrierung, QR).
   Ergebnis: Servertests 110, Fachlogik 26, Lesertests 20, Kundenlisten-Tests 38, sieben Browsertests – alle
-  ohne Fehler; dazu ein Härtetest mit über 200 kaputten Eingaben (siehe PRUEFBERICHT.txt, Version 1.3.1).
-  Einzelheiten: PRUEFBERICHT.txt.
+  ohne Fehler; dazu ein Härtetest mit über 200 kaputten Eingaben.
   Nicht geprüft: echter Windows-Server und Autostart, https im Firmennetz, echte Zentralen und Schnittstellen,
-  Original-Dateien der Hersteller (die Leser stammen unverändert aus dem Service Assistant), echte Sicherungen
-  des BMA Prüfbuchs (getestet mit einer nachgebauten Sicherung), echte bma.enc des Service Assistant (getestet
-  mit einer nach dessen Verfahren erzeugten Beispieldatei), echte Servex-Kundenlisten mit Sonderfällen,
+  Original-Dateien der Hersteller, echte Servex-Kundenlisten mit Sonderfällen,
   iPhone und Android-Geräte. Bitte die ersten Importe in der Vorschau sorgfältig ansehen.
 
 
@@ -822,21 +820,18 @@ server.py                     Der Server
 geraet.py                     Start auf dem Gerät: vollständiges Servicebuch mit eigener Datenbank (Laptop, Grundlage der Android-App)
 lib\kopplung.py               Kopplung: Einmal-Code, Anfragen, gekoppelte Geräte, Abgleich Gerät ↔ Server über Netzwerk und Bluetooth
 lib\tresor.py                 Verschlüsselung der Daten auf Geräten (Schlüssel, Sperrfrist)
-lib\btbruecke.py              Bluetooth-Brücke des Servers (RFCOMM → Server), aus dem Service Assistant
+lib\btbruecke.py              Bluetooth-Brücke des Servers (RFCOMM → Server)
 android\                      Android-App (Chaquopy + WebView), gebaut über .github\workflows\android.yml
 Dockerfile, docker-compose.yml  Server im Container (NAS), mit Chromium und Ghostscript
-OFFENE-FUNKTIONEN.md         Was aus dem Service Assistant noch fehlt bzw. zu entscheiden ist
 mitlesen.py                   Schnittstellen-Helfer (Laptop an der Zentrale)
 Server starten.cmd / start.sh Server starten
 Autostart einrichten.cmd      Start beim Hochfahren (Windows, als Administrator)
 Schnittstelle mithoeren.cmd   Schnittstellen-Helfer starten
 einstellungen.json            Einstellungen
-lib\                          Leser für Ereignisspeicher/Notifier (aus dem Service Assistant), Prüfbuch- und SA-Übernahme, post.py (Mail),
+lib\                          Leser für Ereignisspeicher/Notifier, post.py (Mail),
                               pdfwandler.py (Protokolle als PDF, Pläne verkleinern)
 web\                          Die Oberfläche (Web-App), katalog.json mit Prüfpunkten, wiki.json, vorlagen\ (Word/Excel),
                               profile\ für die Schnittstelle
 tests\                        Automatische Tests und Beispieldateien
-PRUEFBERICHT.txt              Testlauf, Konsistenz- und Plausibilitätsprüfung (je Version, ab 1.6.0 Verweis)
 docs\pruefbericht-import-1.6.0.md  Prüfbericht zum Kundenlisten-Import 1.6.0 (Abschnitte A–J)
-FUNKTIONSABGLEICH.txt         Welche Funktion der beiden Programme wo zu finden ist (Version 1.3)
 daten\                        entsteht beim ersten Start: Datenbank, Dateien, Sicherungen, server.log
