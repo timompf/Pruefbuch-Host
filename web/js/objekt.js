@@ -3,6 +3,7 @@
 import { A, UI, $, esc, dialog, frage, toast, mehrzahl, sortDe, karteKnopf } from './kern.js';
 import { hol, liste, speichere, loesche } from './speicher.js';
 import * as F from './fach.js';
+import * as VS from './vorschlaege.js';
 import * as TB from './tab.js';
 import * as ST from './stamm.js';
 import { wahlFeld } from './suchwahl.js';
@@ -26,14 +27,14 @@ export function objektAnsicht(el, oid) {
   const o = hol(oid);
   if (!o) { el.innerHTML = '<h1>Objekt nicht gefunden</h1><p><a href="#/">Zur Übersicht</a></p>'; return; }
   OID = oid;
-  const ed = F.darf(1) && F.darfStamm('objekt'), edA = F.darf(1) && F.darfStamm('anlage'), KL = F.kundenVon(o).map(v => ({ ...v, k: hol(v.kunde) })), An = F.anlagen(a => a.objekt === oid && !a.zusammengefuehrt);
+  const ed = F.darf(1) && F.darfStamm('objekt'), vk = F.stammAenderbar('objekt'), edA = F.darf(1) && F.darfStamm('anlage'), KL = F.kundenVon(o).map(v => ({ ...v, k: hol(v.kunde) })), An = F.anlagen(a => a.objekt === oid && !a.zusammengefuehrt);
   // Befunde Teil E vom 18.12.2026 (E10, E11): Reihenfolge nach dem Einsatz – Anschrift, Fahrzone und Hinweis zum Objekt, Ansprechpartner vor Ort,
   // Anlagen mit ihrem Stand, Kunden; die Auswahl der TAB (einmalige Einstellung) steht unten.
   el.innerHTML = `<p class="pfad"><a href="#/">Übersicht</a> › Objekt</p>
-    <div id="ob-kopf"><div class="titelzeile"><h1>${esc(o.name || '–')} <small class="mut">${esc(F.anschrift(o))}</small></h1>${ed || F.anschrift(o) ? `<div class="knopfreihe">${karteKnopf(F.anschrift(o), 'b')}${ed ? `<button class="b" data-a="objektBearb" data-id="${oid}">Bearbeiten</button>` : ''}</div>` : ''}</div>
+    <div id="ob-kopf"><div class="titelzeile"><h1>${esc(o.name || '–')} <small class="mut">${esc(F.anschrift(o))}</small></h1>${vk || F.anschrift(o) ? `<div class="knopfreihe">${karteKnopf(F.anschrift(o), 'b')}${vk ? `<button class="b" data-a="objektBearb" data-id="${oid}">Bearbeiten</button>` : ''}</div>` : ''}</div>
     ${o.zone ? `<p class="mut" id="ob-zone">Fahrzone ${esc(o.zone)}</p>` : ''}${o.notiz ? `<p class="notiz" id="ob-hinweis">${esc(o.notiz)}</p>` : ''}</div>
-    <section class="karte"><div class="titelzeile"><h2>Ansprechpartner vor Ort</h2>${ed ? `<button class="b klein" data-a="kontaktNeu" data-o="${oid}">＋ Ansprechpartner</button>` : ''}</div>
-      <ul class="kontakte" id="ob-kontakte">${(o.kontakte || []).filter(x => x.name || x.telefon || x.email).map((x, i) => `<li><span><b>${x.haupt ? '★ ' : ''}${esc(x.name || '')}</b></span><span>${esc(x.funktion || '')}</span><span>${x.telefon ? `<a href="tel:${esc(x.telefon)}">${esc(x.telefon)}</a>` : ''}</span><span>${x.email ? `<a href="mailto:${esc(x.email)}">${esc(x.email)}</a>` : ''}</span>${ed ? `<button class="b mini" data-a="kontaktBearb" data-o="${oid}" data-i="${i}">Bearbeiten</button>` : ''}</li>`).join('') || '<li class="mut">Keine Ansprechpartner.</li>'}</ul></section>
+    ${VS.hinweisHtml(oid)}<section class="karte"><div class="titelzeile"><h2>Ansprechpartner vor Ort</h2>${vk ? `<button class="b klein" data-a="kontaktNeu" data-o="${oid}">＋ Ansprechpartner</button>` : ''}</div>
+      <ul class="kontakte" id="ob-kontakte">${(o.kontakte || []).filter(x => x.name || x.telefon || x.email).map((x, i) => `<li><span><b>${x.haupt ? '★ ' : ''}${esc(x.name || '')}</b></span><span>${esc(x.funktion || '')}</span><span>${x.telefon ? `<a href="tel:${esc(x.telefon)}">${esc(x.telefon)}</a>` : ''}</span><span>${x.email ? `<a href="mailto:${esc(x.email)}">${esc(x.email)}</a>` : ''}</span>${vk ? `<button class="b mini" data-a="kontaktBearb" data-o="${oid}" data-i="${i}">Bearbeiten</button>` : ''}</li>`).join('') || '<li class="mut">Keine Ansprechpartner.</li>'}</ul></section>
     <div class="spalten">
     <section class="karte"><div class="titelzeile"><h2>Anlagen</h2>${edA ? '<button class="b klein" data-a="obAnlageZuordnen">Anlage zuordnen</button>' : ''}</div>
       <ul class="schlicht kd-anlagen" id="ob-anlagen">${An.map(a => anlageZeile(a)).join('') || '<li class="mut">Keine Anlagen.</li>'}</ul></section>

@@ -1,6 +1,7 @@
 // BMA Servicebuch – kleine Hilfen für die Oberfläche (ohne Fremdbibliotheken)
 import { werteNach } from './listenwahl.js';
 import { zustandSchluessel, gefahrErkannt } from './bedienung.js';
+import { markeHtml } from './konfliktmarke.js';
 /** Aktionen der Oberfläche: data-a="name" (Klick), data-c (Änderung), data-i (Eingabe) → A.name(element, ereignis) */
 export const A = {};
 /** von app.js gesetzt: aktuelle Seite neu zeichnen */
@@ -224,16 +225,25 @@ document.addEventListener('keydown', e => {
     e.preventDefault(); e.stopPropagation(); cbWaehlen(f, (L[akt] || L[0]).dataset.wert);   // erster Vorschlag, wenn keiner markiert ist
   } else if (e.key === 'Escape' && offen) { e.preventDefault(); e.stopPropagation(); cbZu(f); }
 }, true);
+/** Offene Konflikte (Datensatz → Feld → Konflikte) für die Marke „⚠“ an Feldern (21.12.2026); gesetzt von konfliktui.js */
+let KONFLIKTE = new Map();
+export const konflikteSetzen = m => { KONFLIKTE = m instanceof Map ? m : new Map(); };
+export const konflikteHol = () => KONFLIKTE;
+/** Marke „⚠“ für ein Feld eines Datensatzes ('' ohne offenen Konflikt) – für Formulare außerhalb von felder() */
+export const konfliktMarke = (id, feld, feldName = '') => (id ? markeHtml(id, feld, KONFLIKTE.get(id)?.get(feld), feldName, esc) : '');
 export function felder(liste, werte = {}, praefix = 'f-') {
+  // Marke nur für ganze Datensätze (aus hol()/liste(), erkennbar an _v) – nicht für Teilobjekte wie Adressen, die eigene Kennungen tragen
+  const ds = werte && werte._v !== undefined && typeof werte.id === 'string' ? werte.id : '';
   return liste.map(([k, name, art = 'text', opt = {}]) => {
+    const km = ds ? konfliktMarke(ds, k, name) : '', fuer = km ? ` for="${praefix + k}"` : '';   // for: die Beschriftung bleibt beim Feld, nicht beim Knopf der Marke
     const v = werte[k] ?? opt.std ?? '', id = praefix + k, pf = opt.pflicht ? ' required' : '', ro = opt.nurLesen ? ' disabled' : '';
     const hilfe = opt.hilfe ? `<small class="mut">${esc(opt.hilfe)}</small>` : '';
     const breit = art === 'textlang' || opt.breit ? ' breit' : '';
     if (art === 'mehrfach') {   // Liste 13.12.2026: mehrere Einträge als einzelne Felder mit ＋ / × statt einer durch Komma getrennten Liste; lesen() liefert string[]
       const L = (Array.isArray(v) ? v : String(v || '').split(',')).map(x => String(x).trim()).filter(Boolean);
-      return `<div class="feld breit"><span>${esc(name)}</span><span class="mehrfach" id="${id}" data-mehrfach="${k}" data-max="${opt.max || 60}" data-platz="${esc(opt.platz || '')}" data-name="${esc(name)}">${(L.length ? L : ['']).map(x => mfEintrag(x, opt.max || 60, opt.platz || '', name)).join('')}<button type="button" class="b klein" data-mfplus title="weiteren Eintrag hinzufügen" aria-label="${esc(name)}: weiteren Eintrag hinzufügen">＋</button></span>${hilfe}</div>`;
+      return `<div class="feld breit"><span>${esc(name)}${km}</span><span class="mehrfach" id="${id}" data-mehrfach="${k}" data-max="${opt.max || 60}" data-platz="${esc(opt.platz || '')}" data-name="${esc(name)}">${(L.length ? L : ['']).map(x => mfEintrag(x, opt.max || 60, opt.platz || '', name)).join('')}<button type="button" class="b klein" data-mfplus title="weiteren Eintrag hinzufügen" aria-label="${esc(name)}: weiteren Eintrag hinzufügen">＋</button></span>${hilfe}</div>`;
     }
-    if (art === 'check') return `<label class="check${breit}"><input type="checkbox" id="${id}" data-k="${k}" ${v ? 'checked' : ''}${ro}> ${esc(name)}</label>`;
+    if (art === 'check') return `<label class="check${breit}"${fuer}><input type="checkbox" id="${id}" data-k="${k}" ${v ? 'checked' : ''}${ro}> ${esc(name)}${km}</label>`;
     let feld;
     if (art === 'textlang') feld = `<textarea id="${id}" data-k="${k}" rows="${opt.zeilen || 3}" maxlength="${opt.max || 4000}"${pf}${ro}>${esc(v)}</textarea>`;
     else if (art === 'wahl' || art === 'janein') {
@@ -257,7 +267,7 @@ export function felder(liste, werte = {}, praefix = 'f-') {
       const im = art === 'zahl' ? ' inputmode="decimal"' : '';
       feld = `<input id="${id}" data-k="${k}" type="${typ}"${im} value="${esc(v)}" maxlength="${opt.max || 200}"${pf}${ro}${opt.platz ? ` placeholder="${esc(opt.platz)}"` : ''}>`;
     }
-    return `<label class="feld${breit}"><span>${esc(name)}${opt.pflicht ? ' *' : ''}</span>${feld}${hilfe}</label>`;
+    return `<label class="feld${breit}"${fuer}><span>${esc(name)}${opt.pflicht ? ' *' : ''}${km}</span>${feld}${hilfe}</label>`;
   }).join('');
 }
 /** liest Felder mit data-k aus einem Bereich */

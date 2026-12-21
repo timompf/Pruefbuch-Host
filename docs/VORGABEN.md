@@ -4,6 +4,7 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 
 ## Betrieb und Daten
 - Die App ist vollständig offline nutzbar. Der Abgleich mit dem Server läuft über die Kopplung (Netzwerk, Bluetooth nur für Stammdaten). Die lokale Datenbank lässt sich bereinigen.
+- **Abgleich App ↔ Laptop** (21.12.2026): App und Laptop desselben Kontos gleichen per Bluetooth auch ohne Server ab; beide übernehmen die Änderungen des anderen, in beide Richtungen; wer den Server erreicht, gibt weiter (ohne Doppel). Dateien bis 2 MB. Bei gleichzeitiger Änderung gilt die spätere, der verworfene Wert bleibt als Konflikt (⚠).
 - Daten liegen nach Möglichkeit verschlüsselt auf dem Server.
 - Kunden, Objekte und Anlagen werden getrennt angelegt und einander zugewiesen. Ein Objekt kann mehrere Anlagen und mehrere Kunden (mit Rollen) haben, ein Kunde mehrere Objekte. Aufträge können einen eigenen Kunden haben.
 - Folgeschritte eines Auftrags werden in den bestehenden Auftrag eingebaut, nicht als neuer Auftrag angelegt.
@@ -19,7 +20,8 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 - **Importe gleichen alles ab** (20.12.2026): Bei jedem späteren Import werden alle Bereiche (Melder, Ringe, Steuergruppen, Zentralen, Baugruppen, Geräte, Netzteile, Akkus) mit dem Bestand abgeglichen; nichts wird doppelt angelegt, was schon vorhanden ist.
 - **Import an der Anlage ohne Vorgang** (20.12.2026): Ein Import an der Anlage führt nur bei größeren Änderungen zu einer Anlagenänderung; kleinere Ergänzungen gehen direkt (Abgrenzung im Entwurf `docs/superpowers/specs/2026-12-20-import-zentrale-design.md`).
 - **Mehrere Zentralen** (20.12.2026): Eine Anlage kann aus mehreren Zentralen bestehen; sie stehen in den Geräten, eine davon ist die Hauptzentrale.
-- **Rechte je Rolle einstellbar** (20.12.2026): Was eine Rolle darf (z. B. Inbetriebnahme starten, Kunden-, Objekt- und Anlagendaten ändern), ist nicht fest verdrahtet, sondern in der Rechteverwaltung einstellbar – als Vorgabe der Rolle und je Konto abweichend. Rollen: Benutzer, Monteur, Techniker, Projektleiter, Administrator.
+- **Abgleich zeitnah, aber gesammelt** (21.12.2026): Änderungen gehen in App und Laptop (im Browser nur über mobile Daten) kurz gesammelt an den Server (rund 5 s nach der letzten Eingabe, spätestens 30 s), am PC im Browser sofort; nie stunden- oder mengenweise zurückgehalten – sonst gingen bei Verlust des Handys Ergebnisse verloren und Kollegen sähen den Stand zu spät. Fotos und Dateien über mobile Daten standardmäßig nur im WLAN, spätestens nach einem Tag trotzdem (einstellbar je Gerät). Umsetzung: `web/js/abgleichtakt.js`, `lib/abgleichtakt.py`.
+- **Rechte je Rolle einstellbar** (20.12.2026): Was eine Rolle darf (z. B. Inbetriebnahme starten, Kunden-, Objekt- und Anlagendaten ändern), ist nicht fest verdrahtet, sondern in der Rechteverwaltung einstellbar – als Vorgabe der Rolle und je Konto abweichend. Rollen: Benutzer, Monteur, Techniker, Projektleiter, Administrator. Seit 21.12.2026 gehört dazu auch das **automatische Abmelden** nach einer Zeit ohne Eingabe (je Rolle und je Konto, Obergrenze für die Wahl am Gerät).
 
 ## Oberfläche
 - Beim Wählen eines Reiters springt die Reiterliste nicht an den Anfang. Beim Öffnen eines Reiters oder Popups springt der Cursor nicht sofort ins Textfeld.
@@ -63,6 +65,7 @@ Diese Vorgaben gelten für jede Änderung am BMA Servicebuch (Hauptprogramm und 
 - Einzelheiten und Einbau: `docs/befunde/2026-12-19-bedienbarkeit-teil-f.md`.
 - **Keine großen Lücken durch Tabellen nebeneinander** (20.12.2026): Wo Zusammenfassungen unterschiedlich hoch werden, steht eine grobe, feste Vorschau (Kacheln im festen Raster); die genauen Angaben liegen in einem Popup. Beispiel: Zusammenfassung und Melderalter unter der Melder-Matrix (`web/js/meldermatrix.js`).
 - **Listenpunkte deutlich voneinander trennen** (20.12.2026): Jeder Punkt einer Liste ist als eigener Punkt erkennbar – Trennlinie und etwas Abstand zwischen den Punkten; mehrzeiliger Text bleibt neben Kästchen und Marke eingerückt, Zusatzangaben (TAB, Norm, Eingabefeld) stehen sichtbar beim eigenen Punkt. Neue Listen bekommen das gleich mit (`ul.schlicht`, `.ck-punkt` in `web/app.css`).
+- **Konflikte am Feld sichtbar** (21.12.2026): Felder mit offenem Konflikt (gleichzeitige Änderung) tragen ein kleines ⚠; Drüberfahren mit der Maus zeigt eine Beschreibung, ein Klick bzw. Tippen ein Popup mit beiden Werten. Die Seite des Eintrags zeigt oben die Anzahl. Neue Formulare über `felder()` bekommen das von selbst, andere nutzen `konfliktMarke(id, feld)` aus `web/js/kern.js`.
 - **QR-Codes der Anlagen enthalten nur die Anlagenkennung** (20.12.2026): kein Link, keine Adresse. Das Programm sucht die Anlage intern über die Kennung (Scan im Servicebuch). Ältere Schilder mit Link bleiben lesbar. Umsetzung: `web/js/anlagenkennung.js`.
 
 ### Anleitungen (20.12.2026)
