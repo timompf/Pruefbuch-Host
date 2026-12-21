@@ -5,6 +5,8 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+## Version 1.21.0 – Hilfe, Rollenrechte, Checkliste Aufschaltung, Einstellungen zusammengelegt (21.12.2026)
+
 ### Link „Hilfe“ (20.12.2026)
 - Der Link zu den Anleitungen im Wiki heißt überall **„Hilfe“** statt „? Anleitung“ – in allen Dialogen und Seiten, in den Einstellungen und in den Wiki-Artikeln, die ihn erklären (`web/js/wiki.js`, `web/js/koppeln.js`, `web/wiki.json`; Vorgabe in `docs/VORGABEN.md`).
 
@@ -58,8 +60,8 @@ Grundlage: `docs/superpowers/specs/2026-12-20-tab-checkliste-aufschaltung-design
 
 ### Einstellungen: Import-Begriffe als Felder, weniger Reiter (20.12.2026)
 - **Import-Begriffe neu:** statt Textfeldern „Schlüssel = Begriff, Begriff“ je Bedeutung eine Zeile: Bedeutung · was das Programm schon erkennt · eigene Begriffe, **je Begriff ein Feld** („＋“ für ein weiteres). Bereiche: Spalten der Kundenliste (gruppiert nach Kunde, Objekt und Anlage, Wartung und Vertrag, Ansprechpartner), Anlagentypen, Verträge, Meldertypen; Suche über Begriffe und Bedeutungen. Gespeichert wird wie bisher. (`web/js/vorgaben.js`, neu `web/js/importbegriffe.js`, `web/app.css`)
-- **Weniger Reiter (20 → 14), verwandte Seiten als Abschnitte:** Mein Konto (Anmeldung, E-Mail-Versand) · Abgleich & Darstellung · Benutzer & Techniker · Listen & Symbole (Auswahllisten, Hersteller & Typen, Plansymbole) · Server & Sicherung (Zustand & Sicherung, Datenübernahme). Gruppen: Persönlich, Dieses Gerät, Team, Firma, Prüfung & Wartung, Listen & Importe, Server, Programm. Abschnitte haben eigene Adressen (`#/einstellungen/listen/symbole`); alte Adressen (`…/mail`, `…/techniker`, `…/hersteller` usw.) führen zum passenden Abschnitt. Verweise „Einstellungen › …“ im Programm und im Wiki angepasst. (`web/js/einstellungen.js`, `web/js/app.js`)
-- **Erklärtexte in der Hilfe:** lange Erklärungen zu Anlagentypen, Prüfergebnissen, Plansymbolen, Auswahllisten und Word-Vorlagen stehen jetzt in drei neuen Wiki-Artikeln (Anlagentypen, Fristen und Prüfergebnisse · Listen, Plansymbole und Import-Begriffe · Firma und Word-Vorlagen); in den Einstellungen ein Satz und der Link. (`web/wiki.json`, `web/js/katalogeditor.js`)
+- **Weniger Reiter (20 → 14), verwandte Seiten als Abschnitte:** Mein Konto (Anmeldung, E-Mail-Versand) · Abgleich & Darstellung · Benutzer & Techniker · Listen & Symbole (Auswahllisten, Hersteller & Typen, Plansymbole). Gruppen: Persönlich, Dieses Gerät, Team, Firma, Prüfung & Wartung, Listen & Importe, Server, Programm. Abschnitte haben eigene Adressen (`#/einstellungen/listen/symbole`); alte Adressen (`…/mail`, `…/techniker`, `…/hersteller` usw.) führen zum passenden Abschnitt. Verweise „Einstellungen › …“ im Programm und im Wiki angepasst. (`web/js/einstellungen.js`, `web/js/app.js`)
+- **Erklärtexte in der Hilfe:** lange Erklärungen zu Anlagentypen, Prüfergebnissen, Plansymbolen, Auswahllisten und Word-Vorlagen stehen jetzt in drei neuen Wiki-Artikeln (Anlagentypen, Fristen und Prüfergebnisse · Listen und Plansymbole · Firma und Word-Vorlagen); „Import-Begriffe und Klärungsliste“ beschreibt die neuen Felder (Wiki-Ausgabe 2026-12-21.1); in den Einstellungen ein Satz und der Link. (`web/wiki.json`, `web/js/katalogeditor.js`)
 
 ## Version 1.20.0 – Leiste links im Auftrag, Einstellungen neu geordnet, Anleitungen im Wiki (20.12.2026)
 
