@@ -323,7 +323,7 @@ def host_hub(h, m, t, q, ich):
             x["pwv"] = r["pw_stand"]
             ben.append(x)
         aus = {"benutzer": ben, "gebunden": ich["id"], "geraet": ich["hub_name"], "kennung": S.meta("kennung"), "version": S.VERSION, "art": ich["hub_art"],
-               "cfg": dict({k: S.cfg.get(k) for k in HUB_CFG}, offline_tage=ich["hub_frist"] if ich.get("hub_frist") is not None else S.offline_tage())}
+               "cfg": dict({k: S.cfg.get(k) for k in HUB_CFG}, offline_tage=ich["hub_frist"] if ich.get("hub_frist") is not None else S.offline_tage(ich))}
         g = d.execute("SELECT n.name FROM hubgeraete g JOIN benutzer n ON n.id=g.neu_benutzer WHERE g.id=?", (ich["hub"],)).fetchone()
         if g:
             aus["umbinden"] = {"an": g["name"]}
@@ -418,19 +418,31 @@ def host_hub(h, m, t, q, ich):
     raise Fehler(404, "Unbekannte Anfrage.")
 
 
+def ziel_pruefen(d, ich, bid):
+    """Gerät an ein Konto binden (Code erzeugen, umbinden): ohne Rolle Administrator nicht an ein Administrator-Konto – sonst verschaffte sich, wer Geräte
+    verwalten darf (Recht „geraete“, 21.12.2026), über ein gekoppeltes Gerät die Rechte des Administrators."""
+    if S.STUFE[ich["rolle"]] >= 3 or not bid:
+        return
+    r = d.execute("SELECT rolle FROM benutzer WHERE id=?", (str(bid),)).fetchone()
+    if r and S.STUFE.get(r["rolle"], 0) >= 3:
+        raise Fehler(403, "Geräte für ein Administrator-Konto koppelt nur ein Administrator.")
+
+
 def host_kopplung(h, m, t, q, ich):
     """Verwaltung am Server: Einmal-Code erzeugen (Administrator), gekoppelte Geräte ansehen, zuordnen, sperren, löschen lassen, entfernen."""
     d = S.db()
-    admin = S.STUFE[ich["rolle"]] >= 3
+    admin = S.darf_verw(ich, "geraete")      # seit 21.12.2026 eigenes Recht (Auslieferung: Administrator)
     if not t and m == "POST":
-        h.darf(ich, 3)
-        code, b = code_neu(d, h.json_body(4096).get("benutzer"), ich["name"])
+        h.darf_recht(ich, "geraete")
+        bid = h.json_body(4096).get("benutzer")
+        ziel_pruefen(d, ich, bid)
+        code, b = code_neu(d, bid, ich["name"])
         S.verlauf(ich["name"], "Kopplungscode erzeugt", b["name"])
         return h.antwort(200, {"code": code, "gueltig_min": CODE_MIN, "benutzer": {"id": b["id"], "name": b["name"], "login": b["login"]}})
     if t and t[0] == "anfragen":
         return host_anfragen(h, m, t[1:], ich)
     if t and t[0] == "bluetooth":
-        h.darf(ich, 3)
+        h.darf_recht(ich, "geraete")
         if m == "POST":
             import btbruecke
             x = h.json_body(4096)
@@ -461,13 +473,13 @@ def host_kopplung(h, m, t, q, ich):
         if m == "PUT" and not admin:               # das eigene Gerät sperren oder entsperren darf jeder selbst (z. B. bei Verlust) – nur die eigene Sperre
             x = h.json_body(4096)
             if set(x) != {"gesperrt"}:
-                raise Fehler(403, "Dafür brauchst du die Rolle Administrator.")
+                raise Fehler(403, "Dafür fehlt dir das Recht „Geräte koppeln und gekoppelte Geräte verwalten“.")
             if g["gesperrt"] and not x["gesperrt"]:
-                raise Fehler(403, "Dieses Gerät hat der Administrator gesperrt. Nur ein Administrator hebt diese Sperre auf.")
+                raise Fehler(403, "Dieses Gerät hat die Verwaltung gesperrt. Nur wer Geräte verwalten darf, hebt diese Sperre auf.")
             d.execute("UPDATE hubgeraete SET gesperrt_selbst=? WHERE id=?", (1 if x["gesperrt"] else 0, g["id"]))
             S.verlauf(ich["name"], "Eigenes Gerät gesperrt" if x["gesperrt"] else "Eigenes Gerät entsperrt", g["name"] or "")
             return h.antwort(200, {"ok": True})
-        h.darf(ich, 3)
+        h.darf_recht(ich, "geraete")
         if m == "DELETE":
             d.execute("DELETE FROM hubgeraete WHERE id=?", (g["id"],))
             S.verlauf(ich["name"], "Kopplung aufgehoben", g["name"] or "")
@@ -475,6 +487,7 @@ def host_kopplung(h, m, t, q, ich):
         if m == "PUT":
             x = h.json_body(4096)
             if "benutzer" in x:
+                ziel_pruefen(d, ich, x["benutzer"])
                 b = d.execute("SELECT id,name FROM benutzer WHERE id=? AND aktiv=1", (str(x["benutzer"] or ""),)).fetchone()
                 if x["benutzer"] and not b:
                     raise Fehler(422, "Dieses Konto gibt es nicht oder es ist gesperrt.")
@@ -529,7 +542,7 @@ def anfrage_code(d, r):
 def host_anfragen(h, m, t, ich):
     """Angemeldet am Server: eigene Anfrage stellen und den Code einmal abholen; Administrator und Projektleiter geben frei oder lehnen ab."""
     d = S.db()
-    darf = S.STUFE[ich["rolle"]] >= 2
+    darf = S.darf_verw(ich, "kopplung")      # seit 21.12.2026 eigenes Recht (Auslieferung: ab Projektleiter)
     if not t and m == "GET":
         rows = d.execute("SELECT a.id,a.benutzer,a.geraet,a.bemerkung,a.zeit,a.status,a.von,a.entschieden,b.name AS benutzer_name FROM kopplung_anfragen a LEFT JOIN benutzer b ON b.id=a.benutzer"
                          + ("" if darf else " WHERE a.benutzer=?") + " ORDER BY a.zeit DESC LIMIT 100", () if darf else (ich["id"],)).fetchall()
@@ -546,9 +559,10 @@ def host_anfragen(h, m, t, ich):
     with S.schreib_sperre:
         r = d.execute("SELECT * FROM kopplung_anfragen WHERE id=?", (r["id"],)).fetchone()
         if aktion in ("frei", "ablehnen"):
-            h.darf(ich, 2)
+            if not S.darf_verw(ich, "kopplung"):      # seit 21.12.2026 eigenes Recht (Auslieferung: ab Projektleiter)
+                raise Fehler(403, "Kopplungsanfragen freigeben ist für dich nicht freigegeben.")
             if aktion == "frei" and r["benutzer"] == ich["id"]:
-                raise Fehler(403, "Den eigenen Antrag gibt eine andere Person frei (Administrator oder Projektleiter).")
+                raise Fehler(403, "Den eigenen Antrag gibt eine andere Person frei (Administrator oder wer Kopplungen freigeben darf).")
             if r["status"] != "offen":
                 raise Fehler(409, "Über diese Anfrage ist schon entschieden.")
             d.execute("UPDATE kopplung_anfragen SET status=?, von=?, entschieden=? WHERE id=?", ("frei" if aktion == "frei" else "abgelehnt", ich["name"], S.jetzt(), r["id"]))

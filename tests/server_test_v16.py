@@ -49,6 +49,8 @@ try:
     tb = req(U.host, "/api/passwort", {"alt": "start12345", "neu": "bengeheim12"}, tb)[1]["token"]
     s, x = sync_roh(U, tb, {"id": "bu0", "art": "buchung", "basis": 0, "felder": {"anlage": "a1", "auftrag": "au2", "typ": "stunde", "datum": "2026-12-08", "techniker": "Ben", "std": 2}})
     pruefe(x.get("fehler") and x["fehler"][0]["code"] == 403, "Rolle „Benutzer“ darf keine Buchung schreiben", x)
+    # seit 21.12.2026 buchen Techniker nur an Aufträgen, für die sie zuständig sind – hier geht es um den Abgleich, also das Recht „an allen Aufträgen buchen“
+    sync_roh(U, U.A, {"id": "rollenrechte", "art": "einstellung", "basis": 999, "felder": {"Techniker": {"verw": ["buchen"]}}})
     s, x = sync_roh(U, U.tok["tom"], {"id": "bu1", "art": "buchung", "basis": 0, "felder": {"anlage": "a1", "auftrag": "au2", "typ": "stunde", "datum": "2026-12-08", "techniker": "Tom Tech", "std": 7.5}})
     pruefe(not x.get("fehler"), "Techniker darf Buchung schreiben", x)
     # zwei Geräte offline: je eine Buchung am selben Auftrag → beide vorhanden
