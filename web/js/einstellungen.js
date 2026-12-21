@@ -11,6 +11,7 @@ import { anlagentypenAnsicht } from './katalogeditor.js';
 import { fristenAnsicht, firmaVorgabenHtml, wortVorlagenHtml, wortVorlagenLaden, importvorlagenAnsicht } from './vorgaben.js';
 import { mailEinstellungen } from './mail.js';
 import { qrSvg } from './qr.js';
+import { REGELN as DATEIREGELN } from './abgleichtakt.js';
 import { anleitungLink, anleitungA } from './wiki.js';
 import * as PE from './personen.js';
 import { zugang, koppelnHtml, koppelnZeichnen, koppelnHinweise } from './koppeln.js';
@@ -723,6 +724,9 @@ async function geraetTeile() {
     umfang: `<h3>Datenumfang dieses Geräts</h3><p><label>Auf dieses Gerät laden: <select data-c="gtUmfang" id="gt-umfang" aria-label="Datenumfang"><option value="">alles, was für mich freigegeben ist</option>${gd ? `<option value="nichts" ${gd.umfang === 'nichts' ? 'selected' : ''}>vorerst nichts (nur was ich hier anlege oder per Kennung hole)</option>` : ''}<option value="zugewiesen" ${(gd ? gd.umfang : S.umfang) === 'zugewiesen' ? 'selected' : ''}>nur meine Anlagen (zuständiger Techniker, dazu Anlagen mit eigenem Termin in den nächsten Tagen)</option></select></label></p>
     <p class="mut klein">${(gd ? gd.umfang : S.umfang) === 'zugewiesen' ? `Zusätzlich nachgeladen: ${gd ? gd.plus : S.plus.length} Anlage(n) – z. B. durch den Scan einer Anlagenkennung. ` : ''}Weniger Daten: schnellerer Abgleich, weniger Kundendaten auf dem Gerät. Andere Anlagen holt der Scan ihrer Kennung nach.</p>
     <p><button class="b" data-a="gtBereinigen">Lokale Datenbank bereinigen …</button></p>`,
+    dateien: (gd ? gd.app : 'type' in (navigator.connection || {})) ? (() => { const regel = gd ? gd.dateiregel || '' : SP.dateiregel(), n = gd ? gd.wlan_wartet || 0 : S.wlanWartet || 0;
+      return `<h3>Fotos und Dateien über mobile Daten</h3><p><label>Senden: <select data-c="gtDateiregel" id="gt-dateiregel" aria-label="Fotos und Dateien über mobile Daten">${DATEIREGELN.map(([v, t]) => `<option value="${v}" ${regel === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label></p>
+    <p class="mut klein" id="gt-dateiregel-info">Änderungen an Daten gehen immer gleich an den Server.${n ? ` ${mehrzahl(n, 'Datei wartet', 'Dateien warten')} auf WLAN.` : ''}</p>`; })() : '',
     darstellung: `<h3>Darstellung</h3><div class="raster">${(() => { const d = designAnwenden(); const w = (k, t, L) => `<label class="feld"><span>${t}</span><select data-c="gtDesign" data-k="${k}">${L.map(([v, x]) => `<option value="${v}" ${(d[k] || '') === v ? 'selected' : ''}>${x}</option>`).join('')}</select></label>`;
       return w('modus', 'Farbmodus', [['', 'Automatisch (wie das Gerät)'], ['hell', 'Hell'], ['dunkel', 'Dunkel']]) + w('farbe', 'Design', [['', 'Standard (Mattrot)'], ['marine', 'Marine (Mattblau)'], ['gruen', 'Mattgrün'], ['apricot', 'Apricot'], ['papier', 'Papier (eckig)']]) + w('form', 'Form', [['', 'Wie das Design'], ['rund', 'Rund'], ['eckig', 'Eckig']]); })()}</div><p class="mut klein">Gilt für dieses Gerät.</p>`,
     abmelden: `<h3>Automatisch abmelden</h3><p><label>Nach <select data-c="gtSperre" aria-label="Automatisch abmelden">${[[0, 'nie'], [5, '5 Minuten'], [15, '15 Minuten'], [30, '30 Minuten'], [60, '1 Stunde'], [240, '4 Stunden']].map(([v, t]) => `<option value="${v}" ${v === sperreMin() ? 'selected' : ''}>${t}</option>`).join('')}</select> ohne Eingabe abmelden</label> <small class="mut">(gilt nur für dieses Gerät, empfohlen für gemeinsam genutzte Tablets)</small></p>`,
@@ -758,7 +762,7 @@ async function darstellung(c) {
 async function abgleich(c) {
   const { T, gd } = await geraetTeile();
   if (!c.isConnected) return;
-  c.innerHTML = `<h2>Abgleich</h2><p class="mut">Wie dieses Gerät seine Daten mit dem Server abgleicht und welche Daten es bereithält.${F.darf(3) && !gd ? ' Vorgaben für alle Geräte (Sperrfrist, Bluetooth) stehen unter <a href="#/einstellungen/geraete">Geräte &amp; Kopplung</a>.' : ''}</p>${anleitungLink('bedienung-abgleich')}${T.stand}${T.hub}${T.umfang}${T.ohnenetz}`;
+  c.innerHTML = `<h2>Abgleich</h2><p class="mut">Wie dieses Gerät seine Daten mit dem Server abgleicht und welche Daten es bereithält.${F.darf(3) && !gd ? ' Vorgaben für alle Geräte (Sperrfrist, Bluetooth) stehen unter <a href="#/einstellungen/geraete">Geräte &amp; Kopplung</a>.' : ''}</p>${anleitungLink('bedienung-abgleich')}${T.stand}${T.hub}${T.dateien}${T.umfang}${T.ohnenetz}`;
   geraetNach(gd);
 }
 /** Gleichzeitige Änderungen (Projektleiter, seit 1.5.4; bis 20.12.2026 unter „Synchronisierung“) */
@@ -786,6 +790,11 @@ A.gtLeeren = async () => {
 };
 A.gtVoll = async () => { if (await SP.geraetStatus()) { try { await api('geraet/jetzt', { methode: 'POST', daten: { voll: true } }); } catch (e) { toast(e.message, 'fehler'); return; } } await SP.abgleich(true); toast('Neu geladen.'); UI.neuZeichnen(); };
 A.gtHubJetzt = async () => { try { await SP.abgleich(); const st = await api('geraet/jetzt', { methode: 'POST', daten: {} }); await SP.abgleich(); toast(st.fehler ? st.fehler : st.abgelehnt ? `Abgeglichen – ${st.abgelehnt} Änderung(en) hat der Server nicht übernommen (siehe unten).` : st.netz ? 'Mit dem Server abgeglichen.' : 'Der Server ist zurzeit nicht erreichbar – die Änderungen bleiben vorgemerkt.', st.fehler || st.abgelehnt ? 'fehler' : undefined); } catch (e) { toast(e.message, 'fehler'); } UI.neuZeichnen(); };
+A.gtDateiregel = async el => {
+  if (await SP.geraetStatus()) { try { await api('geraet/dateiregel', { methode: 'POST', daten: { regel: el.value } }); } catch (e) { toast(e.message, 'fehler'); } }
+  else SP.dateiregelSetzen(el.value);
+  toast('Gespeichert.'); UI.neuZeichnen();
+};
 A.gtHinweisWeg = async () => { try { await api('geraet/hinweis', { methode: 'POST', daten: {} }); } catch (e) { toast(e.message, 'fehler'); } UI.neuZeichnen(); };
 A.gtWeg = async el => { try { const st = await api('geraet/weg', { methode: 'POST', daten: { wahl: el.value } }); toast(st.netz ? `Abgleich läuft über ${st.weg === 'bt' ? 'Bluetooth' : 'das Netzwerk'}.` : 'Der Server ist auf diesem Weg zurzeit nicht erreichbar.'); } catch (e) { toast(e.message, 'fehler'); } UI.neuZeichnen(); };
 A.gtBt = async () => {

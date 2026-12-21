@@ -24,6 +24,7 @@ import threading
 import time
 from urllib.parse import quote, urlencode, urlparse
 
+import abgleichtakt as AT
 import listen as L
 import tresor as T
 
@@ -141,7 +142,7 @@ def bt_status():
     ok, grund = btbruecke.verfuegbar()
     return dict(btbruecke.ZUSTAND, moeglich=ok, grund=grund, an=m_hol("bt_an") == "1", kanal=int(m_zahl("bt_kanal", 22)), pc=socket.gethostname())
 sync_sperre = threading.Lock()
-zustand = {"laeuft": False, "versuch": 0.0, "netz": True}
+zustand = {"laeuft": False, "versuch": 0.0, "netz": True, "erste": 0.0, "letzte": 0.0}   # erste/letzte: Zeit der ersten bzw. letzten noch nicht gesendeten Änderung (kurzes Sammeln)
 BREMSE_MAX, BREMSE_GLOBAL = 5, 30          # Fehlversuche je Adresse bzw. insgesamt je Minute (Kopplungscode, Abholschein)
 bremse_stand, bremse_global = {}, []
 
@@ -959,8 +960,45 @@ def umfang_q():
 
 def offen():
     """Was noch nicht am Server ist: vorgemerkte Änderungen und neue Dateien."""
-    d = S.db()
-    return d.execute("SELECT COUNT(*) FROM hub_aus").fetchone()[0] + d.execute("SELECT COUNT(*) FROM dateien WHERE id NOT IN (SELECT id FROM hub_datei)").fetchone()[0]
+    return offen_daten() + len(neue_dateien())
+
+
+def offen_daten():
+    return S.db().execute("SELECT COUNT(*) FROM hub_aus").fetchone()[0]
+
+
+def neue_dateien():
+    """Dateien des Geräts, die noch nicht am Server sind: [(id, zeit)]."""
+    return [(r["id"], r["zeit"]) for r in S.db().execute("SELECT id,zeit FROM dateien WHERE id NOT IN (SELECT id FROM hub_datei)")]
+
+
+def gemessen():
+    """Läuft die Verbindung über mobile Daten (gemessene Verbindung)? Nur in der Android-App feststellbar (ConnectivityManager über Chaquopy);
+    am Laptop und bei jedem Fehler: nein – dann gilt alles wie bisher. In Tests (SB_BT_TEST) stellt meta hub_test_mobil = "1" mobile Daten nach."""
+    if os.environ.get("SB_BT_TEST") and m_hol("hub_test_mobil") == "1":
+        return True
+    if not S.cfg.get("app"):
+        return False
+    try:
+        from java import cast, jclass        # Chaquopy (nur in der App)
+        app = cast(jclass("com.chaquo.python.android.AndroidPlatform"), jclass("com.chaquo.python.Python").getPlatform()).getApplication()
+        cm = cast(jclass("android.net.ConnectivityManager"), app.getSystemService("connectivity"))
+        return bool(cm.isActiveNetworkMetered())
+    except Exception:
+        return False
+
+
+def dateiregel():
+    return AT.regel_rein(m_hol("hub_dateiregel"))
+
+
+def dateien_warten(bt=False, mobil=None):
+    """Kennungen der neuen Dateien, die nach der Regel „Fotos nur im WLAN“ gerade warten (über Bluetooth: keine – das läuft nicht über mobile Daten)."""
+    mobil = (not bt and gemessen()) if mobil is None else mobil
+    if not mobil:
+        return set()
+    jetzt, regel = time.time(), dateiregel()
+    return {fid for fid, z in neue_dateien() if not AT.datei_erlaubt(regel, True, AT.alter_s(z, jetzt))}
 
 
 UHR_TOLERANZ = 600       # Sekunden: so weit darf die Uhr gegenüber der spätesten gesehenen Zeit zurückspringen (Zeitumstellung, Funkuhr)
@@ -1040,7 +1078,7 @@ def status():
             "gebunden": b["name"] if b else "", "login": b["login"] if b else "", "eingerichtet": d.execute("SELECT COUNT(*) FROM benutzer").fetchone()[0] > 0,
             "zuletzt": m_hol("hub_zuletzt"), "kontakt": m_zahl("hub_kontakt"), "offline_tage": tage, "frist": frist_abgelaufen(), "fehler": m_hol("hub_fehler"),
             "frist_rest": max(0, int(tage * 86400 - (time.time() - m_zahl("hub_kontakt", time.time())))) if gekoppelt() and tage > 0 else None,
-            "offen": offen(), "laeuft": zustand["laeuft"], "netz": zustand["netz"], "umfang": m_hol("hub_umfang"), "plus": len(plus_liste()),
+            "offen": offen(), "wlan_wartet": zustand.get("wlan_wartet", 0), "dateiregel": dateiregel(), "laeuft": zustand["laeuft"], "netz": zustand["netz"], "umfang": m_hol("hub_umfang"), "plus": len(plus_liste()),
             "weg": zustand.get("weg") or "", "wahl": m_hol("hub_weg") or "auto", "bt": bt_cfg(), "bt_geladen": bt_geladen(), "bt_max_kb": BT_DATEI_MAX // 1024,
             "abgelehnt": int(m_zahl("hub_abgelehnt")), "hinweis": m_hol("hub_hinweis"), "offen_daten": T.offen(), "verfahren": "AES-256-GCM" if T.AES else "SHAKE-256 mit HMAC-SHA-256", "anfrage": bool(m_hol("hub_anfrage")),
             "datensaetze": d.execute("SELECT COUNT(*) FROM daten WHERE weg=0").fetchone()[0],
@@ -1066,6 +1104,9 @@ def merken(d, aend):
         return    # eigenständiges Gerät: beim späteren Koppeln wird der ganze Bestand vorgemerkt (geraet_koppeln)
     d.execute("INSERT INTO hub_aus(id,art,felder,weg,extra) VALUES(?,?,?,?,?)",
               (aend["id"], aend["art"], json.dumps(aend.get("felder") or {}, ensure_ascii=False), 1 if aend.get("weg") else 0, extra_aus(aend)))
+    t = time.time()                  # kurzes Sammeln (schleife): erste und letzte noch nicht gesendete Änderung
+    zustand["letzte"] = t
+    zustand["erste"] = zustand.get("erste") or t
 
 
 def cfg_anwenden():
@@ -1389,6 +1430,7 @@ def senden():
     for runde in range(5000):
         rows = d.execute("SELECT * FROM hub_aus ORDER BY n LIMIT 2000").fetchall()
         if not rows:
+            zustand["erste"] = 0.0       # alles gesendet; kommt während des Sendens etwas hinzu, setzt merken() die Zeit neu
             return
         paket, zu, dabei = [], {}, {}       # zu: Datensatz → abgeschlossen für diesen Durchgang; dabei: Datensatz → Index im Paket
         for r in rows:
@@ -1612,8 +1654,11 @@ def dateien_abgleichen(bt=False):
     d = S.db()
     setz = lambda fid, fp: d.execute("INSERT INTO hub_datei(id,fp) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET fp=excluded.fp", (fid, fp))
     stand = {r["id"]: r["fp"] for r in d.execute("SELECT id,fp FROM hub_datei")}
+    mobil = not bt and gemessen()
+    warten = dateien_warten(bt, mobil)          # Fotos nur im WLAN (abgleichtakt.py): diese bleiben vorgemerkt
+    zustand["wlan_wartet"] = len(warten)
     for r in d.execute("SELECT * FROM dateien").fetchall():        # 1. neu am Gerät
-        if r["id"] in stand:
+        if r["id"] in stand or r["id"] in warten:
             continue
         p = S.datei_pfad(r["id"])
         if r["weg"] or not os.path.exists(p):
@@ -1665,7 +1710,8 @@ def dateien_abgleichen(bt=False):
             setz(fid, hf)
         if bt:
             grenze = BT_DATEI_MAX
-        if not f.get("weg") and not os.path.exists(S.datei_pfad(fid)) and (not grenze or int(f.get("groesse") or 0) <= grenze):
+        if not f.get("weg") and not os.path.exists(S.datei_pfad(fid)) and (not grenze or int(f.get("groesse") or 0) <= grenze) \
+                and not (mobil and dateiregel() != "sofort"):     # über mobile Daten keine Dateien laden – das holt der nächste Abgleich im WLAN nach
             try:
                 datei_laden(fid)
             except HostFehler as e:
@@ -1749,6 +1795,20 @@ def sync(voll=False):
     return status()
 
 
+def faellig(jetzt, alt, takt):
+    """Abgleich jetzt? alt = Sekunden seit dem letzten Versuch."""
+    if alt >= (12 if zustand["netz"] else 6) * takt:                 # regelmäßig: Neues vom Server holen
+        return True
+    if not zustand["netz"]:                                           # Server nicht erreichbar: nur der seltenere Versuch oben
+        return False
+    if m_hol("hub_fehler"):                                           # letzter Versuch mit Fehler: nicht bei jeder Änderung erneut
+        return alt >= 1.5 * takt and offen() > 0
+    if offen_daten():
+        return AT.daten_faellig(jetzt, zustand.get("erste"), zustand.get("letzte"), takt)
+    neu = neue_dateien()
+    return bool(neu) and alt >= 1.5 * takt and len(neu) > len(dateien_warten())
+
+
 def auf_https(h):
     """Bietet der Server https an und spricht das Gerät ihn noch über http an: auf https wechseln, Zertifikat über den Fingerabdruck festlegen."""
     adr = m_hol("hub_adresse")
@@ -1786,9 +1846,10 @@ def anstossen(voll=False):
 
 
 def schleife():
-    """Hintergrund: abgleichen, sobald Änderungen warten (zügig) bzw. regelmäßig; ohne Verbindung seltener versuchen."""
+    """Hintergrund: abgleichen, sobald Änderungen warten – kurz gesammelt (abgleichtakt.py: 5 s nach der letzten, spätestens 30 s nach der
+    ersten Änderung) – bzw. regelmäßig; ohne Verbindung seltener versuchen. Neue Dateien, die auf WLAN warten, lösen keinen Abgleich aus."""
     while True:
-        time.sleep(float(S.cfg.get("hub_takt", 10)))
+        time.sleep(min(2.0, float(S.cfg.get("hub_takt", 10))))
         try:
             if not gekoppelt() or zustand["laeuft"]:
                 continue
@@ -1796,8 +1857,8 @@ def schleife():
             if T.offen() and time.time() - zustand.get("uhr", 0) > 60:
                 zustand["uhr"] = time.time()
                 zeit_merken()
-            alt, takt = time.time() - zustand["versuch"], float(S.cfg.get("hub_takt", 10))
-            if ((offen() or zustand.get("dateien")) and alt >= (1.5 if zustand["netz"] else 6) * takt) or alt >= (12 if zustand["netz"] else 6) * takt:
+            jetzt, takt = time.time(), float(S.cfg.get("hub_takt", 10))
+            if faellig(jetzt, jetzt - zustand["versuch"], takt):
                 sync()
         except Exception:
             S.log.exception("Fehler im Abgleich-Takt")
@@ -1832,6 +1893,13 @@ def geraet_api(h, m, t, q, ich):
     x = h.json_body(8192)
     if a == "jetzt":
         return h.antwort(200, sync(bool(x.get("voll"))))
+    if a == "eilig":           # Oberfläche geht in den Hintergrund (App gewechselt, Bildschirm aus): Gesammeltes jetzt senden statt warten
+        if gekoppelt() and offen_daten() and not zustand["laeuft"]:
+            anstossen()
+        return h.antwort(200, status())
+    if a == "dateiregel":      # Fotos und Dateien über mobile Daten: "" (nur WLAN, spätestens nach einem Tag), "wlan", "sofort"
+        m_setz("hub_dateiregel", AT.regel_rein(x.get("regel")))
+        return h.antwort(200, sync() if gekoppelt() else status())
     if a == "hinweis":         # Hinweis auf nicht übernommene Änderungen gelesen
         m_setz("hub_abgelehnt", 0)
         m_setz("hub_hinweis", "")

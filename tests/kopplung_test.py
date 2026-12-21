@@ -177,6 +177,19 @@ try:
     s, x = req(GER, "/api/dateien?anlage=a1&name=foto.jpg&kat=Foto", None, T, "POST", roh=b"\xff\xd8Geraetefoto"); F2 = x["id"]
     warte(lambda: req(HOST, "/api/dateien/" + F2, None, A)[1] == b"\xff\xd8Geraetefoto", "Foto vom Gerät erscheint am Server")
 
+    # ---------------------------------------------------------------- Fotos nur im WLAN (abgleichtakt.py), Senden beim Wechsel in den Hintergrund
+    st = req(GER, "/geraet/status")[1]; pruefe(st["dateiregel"] == "" and st["wlan_wartet"] == 0, "Standard: Fotos nur im WLAN, spätestens nach einem Tag", st)
+    con.execute("INSERT OR REPLACE INTO meta(k,v) VALUES('hub_test_mobil','1')"); con.commit()
+    s, x = req(GER, "/api/dateien?anlage=a1&name=mobil.jpg&kat=Foto", None, T, "POST", roh=b"\xff\xd8mobil"); FM = x["id"]
+    sync(GER, T, {"id": "n7", "art": "notiz", "basis": 0, "felder": {"anlage": "a1", "text": "über mobile Daten"}})
+    warte(lambda: hol(HOST, A, "n7").get("d", {}).get("text") == "über mobile Daten", "mobile Daten: Datensätze gehen trotzdem gleich an den Server")
+    st = jetzt(T); pruefe(st["wlan_wartet"] == 1 and st["offen"] == 1 and req(HOST, "/api/dateien/" + FM, None, A)[0] == 404, "mobile Daten: das neue Foto wartet auf WLAN", st)
+    con.execute("UPDATE g_dateien SET zeit=? WHERE id=?", ("2020-01-01T00:00:00", FM)); con.commit()
+    s, x = req(GER, "/api/geraet/dateiregel", {"regel": "wlan"}, T); pruefe(s == 200 and x["dateiregel"] == "wlan" and x["wlan_wartet"] == 1, "„nur im WLAN“: auch nach einem Tag kein Upload über mobile Daten", x)
+    s, x = req(GER, "/api/geraet/dateiregel", {"regel": ""}, T); pruefe(s == 200 and x["wlan_wartet"] == 0 and req(HOST, "/api/dateien/" + FM, None, A)[1] == b"\xff\xd8mobil", "Standard: nach einem Tag geht das Foto auch über mobile Daten", x)
+    con.execute("DELETE FROM meta WHERE k='hub_test_mobil'"); con.commit()
+    s, x = req(GER, "/api/geraet/eilig", {}, T); pruefe(s == 200 and "offen" in x, "Senden beim Wechsel in den Hintergrund (eilig)", x)
+
     # ---------------------------------------------------------------- Server aus: weiterarbeiten
     stopp("host")
     s, x = req(GER, "/api/anmelden", {"login": "tom", "passwort": "tomgeheim1"}); T = x["token"]; pruefe(s == 200, "Anmelden ohne Verbindung zum Server", x)
