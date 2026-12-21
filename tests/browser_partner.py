@@ -41,7 +41,7 @@ try:
     TL, TA = U.koppeln("laptop", "tom"), U.koppeln("app", "tom")
     U.jetzt("laptop", TL); U.jetzt("app", TA)
     with sync_playwright() as p:
-        br = p.chromium.launch()
+        br = p.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--no-sandbox"])
         cl = br.new_context(viewport={"width": 1280, "height": 900}); pl = cl.new_page()
         ca = br.new_context(viewport={"width": 1280, "height": 900}); ca.add_init_script(BT); pa = ca.new_page()
         # ---- Laptop
