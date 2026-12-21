@@ -54,7 +54,7 @@ try:
     pruefe(zeile(U, "m1")[0] == 1, "Mangel gelöscht")
     c, t = senden(U, T, {"id": "m1", "art": "mangel", "basis": alt_v, "felder": {"text": "x"}})
     pruefe(c == 409, "Änderung an gelöschtem Mangel ohne Kennzeichen → 409", (c, t))
-    pruefe(t.startswith("Dieser Eintrag wurde inzwischen gelöscht (am ") and "von Ada Admin" in t and "Einstellungen › Konflikte" in t, "Meldung nennt Datum und Name", t)
+    pruefe(t.startswith("Dieser Eintrag wurde inzwischen gelöscht (am ") and "von Ada Admin" in t and "Gleichzeitige Änderungen" in t, "Meldung nennt Datum und Name", t)
     k1 = konflikte(U, "m1")
     pruefe(k1 >= 1, "Felder als Konflikt aufgehoben", k1)
     pruefe(zeile(U, "m1")[0] == 1, "Mangel bleibt gelöscht")
