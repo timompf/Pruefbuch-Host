@@ -20,7 +20,9 @@ Diese Regeln gelten für jede Claude-Sitzung in diesem Repository, egal wer sie 
 - **Testgetrieben:** zuerst ein Test, der fehlschlägt, dann der Code. Reine Logik in Modulen ohne Imports mit `tests/<modul>_test.mjs`; Server in `tests/server_test_*.py`; Oberfläche mit Playwright (`tests/ibn_helfer.py` als Gerüst).
 - Vor dem Pull Request: `bash tests/alle.sh` (bei Oberflächenänderungen `--browser`) – alles grün, Ausgabe gelesen. Rote Tests, die du nicht verursacht hast, im Pull Request benennen.
 - Bestehende Tests nur anpassen, wenn sich das Verhalten gewollt ändert – im Pull Request begründen.
-- Keine echten Kundendaten, Kennwörter oder Schlüssel in Commits. Herstellerdateien („Fachwissen“) liegen nicht im Repository; für Tests erfundene Beispieldateien unter `tests/beispieldaten/` anlegen.
+- **Das Repository ist öffentlich.** Nie einchecken: Kennwörter, Tokens, Schlüssel, `.env`, echte Kunden-/Anlagen-/Personendaten, Dateien aus „Fachwissen“ – auch nicht verändert als Testdatei. Testdaten komplett erfinden (nur Aufbau eines echten Exports übernehmen, alle Werte ausdenken) unter `tests/beispieldaten/`; Mailadressen nur `example.org`/`*.example`. Regeln: `MITARBEIT.md` › „Vertrauliches“.
+- `tests/vertraulich_test.py` nie abschwächen, um einen Fund zu umgehen. Vor jedem Commit `git status`/`git diff --cached --stat` lesen; keine Datei unklarer Herkunft aufnehmen.
+- Findest du Vertrauliches (auch im Verlauf, in Releases oder im Android-Repository): nicht still löschen, sondern dem Auftraggeber melden (Fundstelle, Art, Risiko, Vorschlag); einen offengelegten Schlüssel als verbraucht behandeln.
 
 ## Aufbau (Kurzfassung)
 - `server.py`: HTTP-Server, SQLite-Tabelle `daten` (`{id, art, d}`), Abgleich je Feld (`zusammenfuehren`), Rechte (`SCHREIBEN`/`LOESCHEN`, `sicht()`).

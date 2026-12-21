@@ -9,4 +9,4 @@
 - [ ] neue/geänderte Funktionen haben Tests (zuerst rot, dann grün)
 - [ ] `AENDERUNGEN.md` unter „Unveröffentlicht“ ergänzt
 - [ ] Versionsnummer **nicht** geändert (macht nur der Release-Pull-Request)
-- [ ] keine Kundendaten, Kennwörter oder Schlüssel im Commit
+- [ ] keine Kundendaten, Kennwörter, Schlüssel, Tokens oder Dateien aus „Fachwissen“ im Commit (Repository ist öffentlich; `tests/vertraulich_test.py` grün)
