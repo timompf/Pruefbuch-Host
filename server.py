@@ -35,7 +35,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from logging.handlers import RotatingFileHandler
 from urllib.parse import parse_qs, quote, unquote, urlparse
 
-VERSION = "1.22.0"
+VERSION = "1.23.0"
 BASIS = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(BASIS, "lib"))
 import stamm as ST  # noqa: E402  Stammdaten-Regeln (1.8.0)
@@ -286,11 +286,36 @@ STAMM_ZUSATZ = {"vorschlag": "Änderungen an Kunden-, Objekt- und Anlagendaten v
 DOK_RECHTE = {"dok_bearbeiten": 1, "dok_unterschreiben": 1, "dok_kunde": 1, "dok_siegel": 2, "dok_loeschen": 2}
 DOK_RECHT_NAMEN = {"dok_bearbeiten": "Dokumente bearbeiten und erstellen", "dok_unterschreiben": "als Errichter unterschreiben",
                    "dok_kunde": "Kunden unterschreiben lassen", "dok_siegel": "Siegel aufheben bzw. Revision anlegen", "dok_loeschen": "Dokumente löschen"}
+# Verwaltungsrechte (21.12.2026), bis dahin fest ab Projektleiter; je Rolle (rollenrechte[Rolle].verw) und je Konto (rechte.verw). Gleiche Werte in web/js/rollenrechte.js.
+VERW_RECHTE = {"loeschen": "Kunden, Objekte, Anlagen und Prüfungen löschen", "import": "Kundenliste importieren und Klärungsliste bearbeiten",
+               "wiki": "Wiki-Artikel anlegen, ändern und löschen", "kopplung": "Kopplungsanfragen von Geräten freigeben",
+               # weitere Verwaltungsrechte (21.12.2026, Runde 3)
+               "kataloge": "Auswahllisten, Anlagentypen, Fristen, Checklisten und Import-Begriffe pflegen", "dateien": "alle Fotos, Dateien, Pläne, Mängel und Ereignisse löschen",
+               "personen": "Technikerliste pflegen (anlegen, ändern, zusammenführen)", "geraete": "Geräte koppeln und gekoppelte Geräte verwalten",
+               "sicherung": "Datensicherung, Export und Import eines anderen Servicebuchs", "buchen": "an allen Aufträgen Stunden und Material buchen"}
+VERW_PL = ["loeschen", "import", "wiki", "kopplung", "dateien", "personen", "buchen"]           # Auslieferung Projektleiter: was vorher ab Projektleiter ging
+VERW_SCHREIBEN = {"klaerung": "import", "wiki": "wiki"}                                       # Schreiben dieser Arten: Recht statt Stufe Projektleiter
+VERW_LOESCHEN = {"kunde": "loeschen", "objekt": "loeschen", "anlage": "loeschen", "pruefung": "loeschen", "klaerung": "import", "wiki": "wiki",
+                 "plan": "dateien", "mangel": "dateien", "ereignisse": "dateien", "person": "personen"}
+# Einstellungen, die statt des Administrators ein Verwaltungsrecht schreibt (21.12.2026); bei „vorgaben“ nur die genannten Felder
+EINST_VERW = {"listen": "kataloge", "katalog": "kataloge", "checklisten": "kataloge", "importvorlagen": "kataloge", "tabzuordnung": "kataloge",
+              "wikikat": "wiki", "technikerverschieden": "personen", IMPORTPROTOKOLL: "import"}
+VORGABEN_VERW = {"akkuJahre": "kataloge", "ohneKomp": "kataloge", "lebensdauer": "kataloge", "pruefergebnisse": "kataloge",
+                 "umfang": "geraete", "vorschauTage": "geraete", "sperrfristTage": "geraete"}
+# Termine planen je Rolle bzw. Konto (rollenrechte[Rolle].termine, rechte.termine); sehen dürfen alle
+TERMINE = {"alle": "alle Termine planen", "eigene": "nur eigene Termine planen", "keine": "keine Termine planen"}
+# Eigene Fotos selbst löschen: Stunden nach dem Hochladen (0 = nie), je Rolle bzw. Konto (fotofrist); mit Recht „dateien“ jederzeit alle
+FOTOFRIST_STD = [0, 1, 4, 24, 72, 168]
+FOTOFRIST_VORGABE = 24
+# Sperrfrist je Rolle (rollenrechte[Rolle].sperrfrist) und Konto (rechte.sperrfrist) in Tagen, 0 = unbegrenzt; ohne Wert gilt die allgemeine Vorgabe
+SPERRFRIST_TAGE = [0, 1, 3, 7, 14, 30, 60, 90]
 ROLLEN_VORGABE = {
-    "Benutzer": {"taetig": ["mail"], "stamm": [], "dok": []},
-    "Monteur": {"taetig": ["instandsetzung", "maengel", "mail"], "stamm": ["vorschlag"], "dok": [k for k, v in DOK_RECHTE.items() if v <= 1]},
-    "Techniker": {"taetig": [t for t in TAETIGKEITEN if t != "auftraege"], "stamm": list(STAMM_RECHTE) + ["vorschlag"], "dok": [k for k, v in DOK_RECHTE.items() if v <= 1]},
-    "Projektleiter": {"taetig": list(TAETIGKEITEN), "stamm": list(STAMM_RECHTE) + ["vorschlag"], "dok": [k for k, v in DOK_RECHTE.items() if v <= 2]},
+    "Benutzer": {"taetig": ["mail"], "stamm": [], "dok": [], "verw": [], "termine": "keine"},
+    "Monteur": {"taetig": ["instandsetzung", "maengel", "mail"], "stamm": ["vorschlag"], "dok": [k for k, v in DOK_RECHTE.items() if v <= 1], "verw": [], "termine": "eigene"},
+    "Techniker": {"taetig": [t for t in TAETIGKEITEN if t != "auftraege"], "stamm": list(STAMM_RECHTE) + ["vorschlag"], "dok": [k for k, v in DOK_RECHTE.items() if v <= 1], "verw": [],
+                  "termine": "eigene"},
+    "Projektleiter": {"taetig": list(TAETIGKEITEN), "stamm": list(STAMM_RECHTE) + ["vorschlag"], "dok": [k for k, v in DOK_RECHTE.items() if v <= 2], "verw": list(VERW_PL),
+                      "termine": "alle"},
 }
 # Automatisch abmelden nach Minuten ohne Eingabe (21.12.2026): je Rolle (rollenrechte[Rolle].abmelden) und je Konto (rechte.abmelden); 0 = keine Vorgabe.
 # Das Abmelden selbst übernimmt die Oberfläche (web/js/app.js); die Vorgabe ist eine Obergrenze für die Wahl auf dem Gerät.
@@ -320,9 +345,15 @@ def vorgaben_server(d):
     return _json(r["d"], {}) if r else {}
 
 
-def offline_tage():
+def offline_tage(ich=None):
     """Sperrfrist in Tagen: so lange nach dem letzten Kontakt mit dem Server arbeitet ein Gerät ohne Verbindung (0 = unbegrenzt).
-    Einstellbar unter Einstellungen › Vorgaben; sonst der Wert aus einstellungen.json. Ein Gerät kennt die Frist, die ihm der Server genannt hat."""
+    Einstellbar unter Einstellungen › Vorgaben; sonst der Wert aus einstellungen.json. Ein Gerät kennt die Frist, die ihm der Server genannt hat.
+    ich = Konto (21.12.2026): eine Sperrfrist des Kontos bzw. seiner Rolle geht der allgemeinen Vorgabe vor."""
+    if not cfg.get("geraet") and ich and ich.get("rolle"):
+        k = _json(ich.get("rechte"), {}).get("sperrfrist")
+        k = k if _sperr_ok(k) else rollen_vorgabe(ich["rolle"])["sperrfrist"]
+        if k is not None:
+            return k
     if not cfg.get("geraet"):
         v = vorgaben_server(db()).get("sperrfristTage")
         if isinstance(v, (int, float)) and not isinstance(v, bool) and 0 <= v <= 3650:
@@ -352,7 +383,7 @@ def datei_lesen(p):
 def klaerung_sichtbar(ich, V):
     """Klärungsfälle des Kundenimports (1.6.0) nur für Rolle ≥ Projektleiter mit uneingeschränkter Sicht: ein Fall enthält Import-Zeilen beliebiger Kunden
     und seine Entscheidung wirkt auf den ganzen Bestand (Zusammenführen, Ausblenden, Doppelsuche) – mit eingeschränkten Rechten weder sinnvoll noch zulässig."""
-    return STUFE[ich["rolle"]] >= 2 and V is None
+    return darf_verw(ich, "import") and V is None      # seit 21.12.2026 eigenes Recht (Auslieferung: ab Projektleiter)
 
 
 def klaerung_schreibbar(d, ich, V, geraet=None):
@@ -891,8 +922,11 @@ def _abmelden_ok(m):
 
 def rollen_vorgabe(rolle):
     """Vorgabe der Rolle {taetig, stamm, dok, abmelden}: eingestellt (Einstellung „rollenrechte“), sonst ROLLEN_VORGABE (abmelden: 0 = keine Vorgabe)."""
-    v = ROLLEN_VORGABE.get(rolle) or {"taetig": [], "stamm": [], "dok": list(DOK_RECHTE) if STUFE.get(rolle, 0) >= 3 else []}
-    out = {"taetig": list(v["taetig"]), "stamm": list(v["stamm"]), "dok": list(v["dok"]), "abmelden": 0}
+    adm = STUFE.get(rolle, 0) >= 3
+    v = ROLLEN_VORGABE.get(rolle) or {"taetig": [], "stamm": [], "dok": list(DOK_RECHTE) if adm else [], "verw": list(VERW_RECHTE) if adm else [],
+                                      "termine": "alle" if adm else "keine"}
+    out = {"taetig": list(v["taetig"]), "stamm": list(v["stamm"]), "dok": list(v["dok"]), "abmelden": 0, "verw": list(v["verw"]), "sperrfrist": None,
+           "termine": v["termine"], "fotofrist": FOTOFRIST_VORGABE}
     r = db().execute("SELECT d FROM daten WHERE id='rollenrechte' AND art='einstellung' AND weg=0").fetchone()
     e = _json(r["d"], {}).get(rolle) if r else None
     if isinstance(e, dict):
@@ -904,7 +938,110 @@ def rollen_vorgabe(rolle):
             out["dok"] = [t for t in e["dok"] if t in DOK_RECHTE]
         if _abmelden_ok(e.get("abmelden")):
             out["abmelden"] = e["abmelden"]
+        if isinstance(e.get("verw"), list):
+            out["verw"] = [t for t in e["verw"] if t in VERW_RECHTE]
+        if _sperr_ok(e.get("sperrfrist")):
+            out["sperrfrist"] = e["sperrfrist"]
+        if e.get("termine") in TERMINE:
+            out["termine"] = e["termine"]
+        if _foto_ok(e.get("fotofrist")):
+            out["fotofrist"] = e["fotofrist"]
     return out
+
+
+def _foto_ok(h):
+    return isinstance(h, int) and not isinstance(h, bool) and h in FOTOFRIST_STD
+
+
+def fotofrist_text(h):
+    return "nie" if not h else "%d Stunde%s" % (h, "" if h == 1 else "n") if h < 24 else "1 Tag" if h == 24 else "%d Tage" % (h // 24)
+
+
+def termine_recht(ich):
+    """Termine planen: "alle" | "eigene" | "keine" – Administrator alle, Benutzer keine; sonst Konto (rechte.termine) vor Rolle. Wie termineRecht in web/js/rollenrechte.js."""
+    st = STUFE.get(ich["rolle"], 0)
+    if st >= 3:
+        return "alle"
+    if st < 1:
+        return "keine"
+    k = _json(ich.get("rechte"), {}).get("termine")
+    return k if k in TERMINE else rollen_vorgabe(ich["rolle"])["termine"]
+
+
+def fotofrist(ich):
+    """Stunden, in denen ein Konto eigene Fotos selbst löschen darf (Konto vor Rolle, 0 = nie)."""
+    k = _json(ich.get("rechte"), {}).get("fotofrist")
+    return k if _foto_ok(k) else rollen_vorgabe(ich["rolle"])["fotofrist"]
+
+
+def _namen(v):
+    """Namensschlüssel eines Felds (Text mit Kommas oder Liste) – wie namenVon in web/js/rollenrechte.js."""
+    out = set()
+    for x in (v if isinstance(v, list) else [v]):
+        for t in str(x if x is not None else "").split(","):
+            k = ST.schluessel(t.strip())
+            if k:
+                out.add(k)
+    return out
+
+
+def auftrag_zustaendig(d, ich, aid):
+    """Zuständig für den Auftrag (21.12.2026): als Projektleiter oder Techniker des Auftrags eingetragen oder Techniker einer seiner Phasen
+    (Einsätze und Prüfungen mit auftrag = aid). Wie zustaendig in web/js/rollenrechte.js."""
+    if not aid or not isinstance(aid, str):
+        return False
+    r = d.execute("SELECT d FROM daten WHERE id=? AND art='auftrag' AND weg=0", (aid,)).fetchone()
+    if not r:
+        return False
+    meine = meine_namen(d, ich)
+    au = _json(r["d"], {})
+    if (_namen(au.get("projektleiter")) | _namen(au.get("techniker"))) & meine:
+        return True
+    for p in d.execute("SELECT d FROM daten WHERE art IN ('einsatz','pruefung') AND weg=0 AND d LIKE ?", ("%" + aid + "%",)):
+        pd = _json(p["d"], {})
+        if pd.get("auftrag") == aid and _namen(pd.get("techniker")) & meine:
+            return True
+    return False
+
+
+def buchung_erlaubt(d, ich, b):
+    """Buchung bzw. Lieferschein ohne Recht „buchen“: am Auftrag, für den das Konto zuständig ist, oder die eigenen Stunden (wer vor Ort war, bucht seine Zeit)."""
+    if auftrag_zustaendig(d, ich, b.get("auftrag")):
+        return True
+    return b.get("typ") == "stunde" and bool(_namen(b.get("techniker")) & meine_namen(d, ich))
+
+
+def termin_erlaubt(d, ich, t):
+    """Darf das Konto diesen Termin (bzw. diese Terminserie) in dieser Fassung haben? Wie terminErlaubt in web/js/rollenrechte.js."""
+    r = termine_recht(ich)
+    if r == "alle":
+        return True
+    if r != "eigene":
+        return False
+    return bool(_namen(t.get("techniker")) & meine_namen(d, ich)) or auftrag_zustaendig(d, ich, t.get("auftrag"))
+
+
+def _sperr_ok(t):
+    return isinstance(t, int) and not isinstance(t, bool) and t in SPERRFRIST_TAGE
+
+
+def darf_verw(ich, recht):
+    """Verwaltungsrecht (VERW_RECHTE): Administrator immer, Benutzer nie; sonst die Liste des Kontos (rechte.verw), ohne Liste die Vorgabe der Rolle."""
+    st = STUFE.get(ich["rolle"], 0)
+    if st >= 3:
+        return True
+    if st < 1:
+        return False
+    rc = _json(ich.get("rechte"), {})
+    return recht in (rc["verw"] if isinstance(rc.get("verw"), list) else rollen_vorgabe(ich["rolle"])["verw"])
+
+
+def loesch_stufe(ich, art):
+    """Nötige Stufe zum Löschen bzw. Wiederherstellen einer Art; bei Arten mit Verwaltungsrecht 1 oder (ohne Recht) unerreichbar."""
+    r = VERW_LOESCHEN.get(art)
+    if r:
+        return 1 if darf_verw(ich, r) else 99
+    return LOESCHEN.get(art, SCHREIBEN[art])
 
 
 def darf_stamm(ich, art):
@@ -1332,27 +1469,46 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None):
             felder.update(ST.verbindung(k, "Betreiber", True))
         felder["kunde"] = None
     stufe = STUFE[ich["rolle"]]
-    noetig = LOESCHEN.get(art, SCHREIBEN[art])
+    noetig = loesch_stufe(ich, art)
     if weg and art == "pruefung" and row and json.loads(row["d"]).get("status") == "laufend":
         noetig = SCHREIBEN[art]          # eine laufende Prüfung darf verwerfen, wer prüfen darf
-    schreib = 2 if (art == "einstellung" and rid == IMPORTPROTOKOLL) else SCHREIBEN[art]
+    vr = EINST_VERW.get(rid) if art == "einstellung" else VERW_SCHREIBEN.get(art)
+    schreib = (1 if darf_verw(ich, vr) else 99) if vr else SCHREIBEN[art]      # Verwaltungsrecht statt Stufe (21.12.2026)
+    if art == "einstellung" and rid == "vorgaben" and not weg and felder and stufe < 3 \
+            and all(k in VORGABEN_VERW and darf_verw(ich, VORGABEN_VERW[k]) for k in felder):
+        schreib = 1          # Fristen (Recht „kataloge“) bzw. Vorgaben für alle Geräte (Recht „geraete“); die übrigen Vorgaben bleiben beim Administrator
+    if art == "person" and not weg:
+        schreib = 1 if darf_verw(ich, "personen") or darf_verw(ich, "import") else 99    # Kundenlisten-Import legt Personen an
     if weg and art == "dokument" and stufe >= schreib:   # Lastenheft 16.12.2026 (2.6 E): Recht „Dokumente löschen“ (Rolle oder Einzelrecht)
         if not darf_dok(ich, "dok_loeschen"):
             raise Fehler(403, "Dokumente löschen ist für dich nicht freigegeben.")
     elif stufe < schreib or (weg and stufe < noetig):
-        raise Fehler(403, "Dafür fehlt die Berechtigung (Rolle %s)." % ich["rolle"])
+        raise Fehler(403, "Dafür fehlt die Berechtigung (Rolle %s)." % ich["rolle"] if stufe < 1 or (99 not in (schreib, noetig if weg else 0)) else "Dafür fehlt dir das Recht (Einstellungen › Benutzer & Rechte).")
     if art in STAMM_RECHTE and not darf_stamm(ich, art):
         alt_s = _json(row["d"], {}) if row else {}
         if stamm_betroffen(art, alt_s, felder, weg or not row or bool(row["weg"])):
             raise Fehler(403, "%s ist für dich nicht freigegeben." % STAMM_RECHTE[art], {"ablegen": True} if row and felder and not weg else None)
     if art == "stammvorschlag":
         stammvorschlag_pruefen(d, ich, row, felder, weg, sicht(d, ich))
+    if art in ("termin", "terminserie") and termine_recht(ich) != "alle":
+        alt_t = _json(row["d"], {}) if row and not row["weg"] else None
+        nur_erledigt = bool(row) and not weg and bool(felder) and set(felder) <= {"erledigt"}   # Erledigt-Haken (z. B. beim Abschluss einer Prüfung) setzt jeder
+        if not nur_erledigt and ((alt_t is not None and not termin_erlaubt(d, ich, alt_t)) or (not weg and not termin_erlaubt(d, ich, {**(alt_t or {}), **felder}))):
+            raise Fehler(403, "Diesen Termin darfst du nicht planen (Einstellungen › Benutzer & Rechte › Termine).", {"ablegen": True} if row and felder and not weg else None)
+    if art in ("buchung", "lieferschein") and not darf_verw(ich, "buchen"):
+        alt_b = _json(row["d"], {}) if row and not row["weg"] else None
+        if not ((alt_b is None or buchung_erlaubt(d, ich, alt_b)) and (weg or buchung_erlaubt(d, ich, {**(alt_b or {}), **felder}))):
+            raise Fehler(403, "An diesem Auftrag darfst du nicht buchen: nur der Projektleiter und die Techniker des Auftrags (Einstellungen › Benutzer & Rechte).",
+                         {"ablegen": True} if row and felder and not weg else None)
     if art == "person" and not weg and stufe < 3:
         # Konto und Schreibweisen bestimmen, welche Anlagen ein Konto mit „nur zugewiesene Anlagen“ sieht (meine_namen) – das ordnet nur der Administrator zu.
         # Der Projektleiter legt Personen ohne Konto und ohne Aliase an (Kundenlisten-Import) und ändert Name, Kürzel, aktiv (bei Personen mit Konto nur Kürzel, aktiv); Unverändertes darf mitkommen.
         alt_p = _json(row["d"], {}) if row else {}
         leer = lambda v: v in (None, "", [])
         for k in ("konto", "aliase"):
+            # Schreibweisen zählen für die Sicht nur bei Personen mit Konto (meine_namen): ohne Konto pflegt sie, wer die Technikerliste pflegt (21.12.2026)
+            if k == "aliase" and not alt_p.get("konto") and leer(felder.get("konto")):
+                continue
             if k in felder and felder[k] != alt_p.get(k) and not (leer(felder[k]) and leer(alt_p.get(k))):
                 raise Fehler(403, "Konto und Schreibweisen eines Technikers ordnet nur der Administrator zu.")
         if alt_p.get("konto"):   # Person mit Konto: Name und Zusammenführung bestimmen, welche Anlagen das Konto sieht (Liste 15.12.2026)
@@ -1387,7 +1543,7 @@ def zusammenfuehren(d, wer, aend, ich, geraet=None):
             datum = ".".join(reversed(z.split("-"))) if z else "?"
             raise Fehler(409, "Dieser Eintrag wurde inzwischen gelöscht (am %s von %s). Deine Änderung wurde nicht übernommen; "
                               "sie ist unter Einstellungen › Konflikte aufgehoben." % (datum, row["von"] or "?"), {"ablegen": True, "geloescht": True})
-        if stufe < LOESCHEN.get(art, SCHREIBEN[art]):
+        if stufe < loesch_stufe(ich, art):
             raise Fehler(403, "Wiederherstellen ist für dich nicht freigegeben.", {"ablegen": True})
     if V is not None and not weg:
         if art not in ("anlage", "objekt", "kunde", "einstellung", "wiki", "wikivorschlag", "person") and felder.get("anlage") and felder["anlage"] not in V:
@@ -1882,6 +2038,13 @@ class Handler(BaseHTTPRequestHandler):
         if STUFE[ich["rolle"]] < stufe:
             raise Fehler(403, "Dafür brauchst du die Rolle %s." % STUFEN_NAME[stufe])
 
+    def darf_recht(self, ich, recht, voll=False):
+        """Verwaltungsrecht (VERW_RECHTE) nötig; voll = zusätzlich uneingeschränkte Sicht (Export und Import betreffen alle Daten)."""
+        if not darf_verw(ich, recht):
+            raise Fehler(403, "Dafür fehlt dir das Recht „%s“ (Einstellungen › Benutzer & Rechte)." % VERW_RECHTE[recht])
+        if voll and sicht(db(), ich) is not None:
+            raise Fehler(403, "Dafür brauchst du die Sicht auf alle Anlagen.")
+
     # --- Verteilung
     def do_GET(self):
         self.tun("GET")
@@ -2030,7 +2193,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.antwort(200, {"ok": True})
         if a == "ich" and m == "GET":
             import pdfwandler
-            return self.antwort(200, {"benutzer": benutzer_info(ich), "offline_tage": offline_tage(), "taetigkeiten": TAETIGKEITEN, "dokRechte": {"namen": DOK_RECHT_NAMEN, "vorgabe": DOK_RECHTE},
+            return self.antwort(200, {"benutzer": benutzer_info(ich), "offline_tage": offline_tage(ich), "taetigkeiten": TAETIGKEITEN, "dokRechte": {"namen": DOK_RECHT_NAMEN, "vorgabe": DOK_RECHTE},
                                       "server": {"pdf": bool(pdfwandler.verfuegbar()), "pdf_klein": bool(pdfwandler.gs_pfad()), "rev_gruende": REV_GRUENDE, "geraet": ger}})
         if a == "passwort" and m == "POST":
             return self.passwort(ich)
@@ -2069,7 +2232,7 @@ class Handler(BaseHTTPRequestHandler):
         if a == "konflikte":
             return self.konflikte(m, teile[1] if len(teile) > 1 else "", ich, q)
         if a == "sicherung":
-            self.darf(ich, 3)
+            self.darf_recht(ich, "sicherung")
             if m == "POST":
                 name = sicherung_machen()
                 verlauf(ich["name"], "Sicherung", name)
@@ -2078,7 +2241,7 @@ class Handler(BaseHTTPRequestHandler):
             l = sorted((f for f in os.listdir(ziel_dir) if f.endswith(".db") or f.endswith(".db.enc")), reverse=True)
             return self.antwort(200, {"liste": [{"name": f, "groesse": os.path.getsize(os.path.join(ziel_dir, f))} for f in l]})
         if a == "export" and m == "GET":
-            self.darf(ich, 3)
+            self.darf_recht(ich, "sicherung", voll=True)
             rows = db().execute("SELECT id,art,d,v,weg FROM daten ORDER BY id").fetchall()
             daten = [{"id": r["id"], "art": r["art"], "d": json.loads(r["d"]), "weg": bool(r["weg"])} for r in rows]
             verlauf(ich["name"], "Export")
@@ -2101,7 +2264,7 @@ class Handler(BaseHTTPRequestHandler):
         if a == "melderquelle" and m == "POST":
             return self.parser(ich, "melderquelle")
         if a == "serverinfo" and m == "GET":
-            self.darf(ich, 3)
+            self.darf_recht(ich, "sicherung")
             d = db()
             du = shutil.disk_usage(pfad(cfg["daten"]))
             return self.antwort(200, {
@@ -2134,7 +2297,7 @@ class Handler(BaseHTTPRequestHandler):
         d.execute("INSERT INTO sitzungen(h,benutzer,geraet,angelegt,zuletzt,ablauf) VALUES(?,?,?,?,?,?)",
                   (hashlib.sha256(token.encode()).hexdigest(), bid, geraet[:80], jetzt(), jetzt(), time.time() + int(cfg["sitzung_tage"]) * 86400))
         r = d.execute("SELECT * FROM benutzer WHERE id=?", (bid,)).fetchone()
-        return {"token": token, "benutzer": benutzer_info(r), "kennung": meta("kennung"), "offline_tage": offline_tage()}
+        return {"token": token, "benutzer": benutzer_info(r), "kennung": meta("kennung"), "offline_tage": offline_tage(dict(r))}
 
     def anmelden(self):
         x = self.json_body(65536)
@@ -2360,6 +2523,10 @@ class Handler(BaseHTTPRequestHandler):
     def benutzer(self, m, bid, ich):
         d = db()
         if m == "GET":
+            if STUFE[ich["rolle"]] < 3 and (darf_verw(ich, "geraete") or darf_verw(ich, "personen")):
+                # Kontenliste ohne Rechte für Technikerliste und Geräte-Kopplung (21.12.2026): Name, Anmeldename, Kürzel, Rolle, Zustand
+                kurz = lambda i: dict({k: i[k] for k in ("id", "login", "name", "kuerzel", "rolle", "aktiv")}, antrag=bool(i["antrag"]))
+                return self.antwort(200, {"liste": [kurz(benutzer_info(r)) for r in d.execute("SELECT * FROM benutzer ORDER BY name")], "rollen": ROLLEN, "kurz": True})
             self.darf(ich, 3)
             return self.antwort(200, {"liste": [benutzer_info(r) for r in d.execute("SELECT * FROM benutzer ORDER BY name")], "rollen": ROLLEN})
         self.darf(ich, 3)
@@ -2411,6 +2578,14 @@ class Handler(BaseHTTPRequestHandler):
                     sauber["dok"] = [t for t in rc["dok"] if t in DOK_RECHTE]
                 if _abmelden_ok(rc.get("abmelden")):    # automatisch abmelden (21.12.2026); fehlt der Wert, gilt die Vorgabe der Rolle
                     sauber["abmelden"] = rc["abmelden"]
+                if isinstance(rc.get("verw"), list):    # Verwaltungsrechte (21.12.2026); fehlt die Liste, gilt die Vorgabe der Rolle
+                    sauber["verw"] = [t for t in rc["verw"] if t in VERW_RECHTE]
+                if _sperr_ok(rc.get("sperrfrist")):     # Sperrfrist des Kontos (21.12.2026)
+                    sauber["sperrfrist"] = rc["sperrfrist"]
+                if rc.get("termine") in TERMINE:        # Termine planen (21.12.2026)
+                    sauber["termine"] = rc["termine"]
+                if _foto_ok(rc.get("fotofrist")):       # eigene Fotos löschen bis … Stunden (21.12.2026)
+                    sauber["fotofrist"] = rc["fotofrist"]
                 d.execute("UPDATE benutzer SET rechte=? WHERE id=?", (json.dumps(sauber, ensure_ascii=False), bid))
             if "antrag" in x and not x.get("antrag"):
                 d.execute("UPDATE benutzer SET antrag=NULL WHERE id=?", (bid,))
@@ -2618,7 +2793,17 @@ class Handler(BaseHTTPRequestHandler):
             d.execute("UPDATE dateien SET meta=?, kat=? WHERE id=?", (json.dumps(am, ensure_ascii=False), kat, fid))
             return self.antwort(200, {"ok": True})
         if m == "DELETE":
-            self.darf(ich, 2 if r["kat"] != "Foto" else 1)
+            self.darf(ich, 1)
+            if not darf_verw(ich, "dateien"):
+                # ohne Recht „dateien“ (21.12.2026): nur eigene Fotos innerhalb der Frist (rollenrechte.fotofrist bzw. rechte.fotofrist, Stunden)
+                h = fotofrist(ich)
+                try:
+                    alter = (datetime.datetime.now() - datetime.datetime.fromisoformat(str(r["zeit"] or "")[:19])).total_seconds() / 3600
+                except ValueError:
+                    alter = None
+                if not (r["kat"] == "Foto" and h and r["von"] == ich["name"] and alter is not None and alter <= h):
+                    raise Fehler(403, "Löschen darfst du nur eigene Fotos, bis %s nach dem Hochladen (Einstellungen › Benutzer & Rechte)." % fotofrist_text(h)
+                                 if h else "Dateien löschen ist für dich nicht freigegeben (Einstellungen › Benutzer & Rechte).")
             d.execute("UPDATE dateien SET weg=1, weg_am=? WHERE id=?", (jetzt(), fid))
             verlauf(ich["name"], "Datei gelöscht", r["name"])
             return self.antwort(200, {"ok": True})
@@ -2839,9 +3024,9 @@ class Handler(BaseHTTPRequestHandler):
         return self.antwort(200, r)
 
     def geraete(self, m, k, ich):
-        """Angemeldete Geräte: eigene sehen alle; Administratoren sehen alle Geräte, melden ab oder lassen sie löschen."""
+        """Angemeldete Geräte: eigene sehen alle; wer Geräte verwalten darf (Recht „geraete“, Auslieferung Administrator), sieht alle Geräte, meldet ab oder lässt sie löschen."""
         d = db()
-        admin = STUFE[ich["rolle"]] >= 3
+        admin = darf_verw(ich, "geraete")
         if m == "GET":
             sql = "SELECT substr(s.h,1,16) AS k, s.geraet, s.angelegt, s.zuletzt, s.loeschen, b.name, (s.h=?) AS dieses FROM sitzungen s JOIN benutzer b ON b.id=s.benutzer"
             rows = d.execute(sql + ("" if admin else " WHERE s.benutzer=?") + " ORDER BY s.zuletzt DESC", (ich["h"],) if admin else (ich["h"], ich["id"])).fetchall()
@@ -2914,7 +3099,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def import_servicebuch(self, ich, q):
         """Export eines anderen BMA-Servicebuch-Servers einlesen (Umzug, Zusammenlegen). Vorhandenes wird feldweise zusammengeführt."""
-        self.darf(ich, 3)
+        self.darf_recht(ich, "sicherung", voll=True)
         x = self.json_body(512 * 1048576)
         if not isinstance(x, dict) or x.get("app") != "BMA Servicebuch" or not isinstance(x.get("daten"), list):
             raise Fehler(422, "Das ist kein Export des BMA Servicebuchs (Einstellungen › Datensicherung › Export).")
