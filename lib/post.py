@@ -22,7 +22,7 @@ def _s(v, n=300):
 
 
 def adressen(v):
-    """Liste oder Text („a@b.de; c@d.de“) → bereinigte Liste; ValueError bei ungültigen Adressen."""
+    """Liste oder Text („a@example.org; b@example.org“) → bereinigte Liste; ValueError bei ungültigen Adressen."""
     teile = v if isinstance(v, list) else re.split(r"[;,\s]+", _s(v, 2000))
     out = []
     for a in teile:

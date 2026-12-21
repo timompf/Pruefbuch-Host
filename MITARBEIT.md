@@ -18,9 +18,17 @@ Zwei Repositorys:
 - **Nie direkt auf `main` pushen.** `main` ist geschützt; alles läuft über Pull Requests mit grünen Tests.
 - **Versionsnummer** (`VERSION` in `server.py`, `web/sw.js`, Über-Text, `LIES MICH.txt`) ändert nur der **Release-Pull-Request** (macht Timon bzw. wer das Release verantwortet). Feature-Pull-Requests lassen sie unverändert – sonst gibt es bei jedem zweiten Pull Request Konflikte. Neue Funktionen erhöhen die zweite Stelle (1.19.0 → 1.20.0); bei kleineren Änderungen (Korrekturen, Texte, kleine Verbesserungen) genügt die dritte Stelle (1.20.0 → 1.20.1).
 - **Nicht gleichzeitig an denselben großen Dateien umbauen** (`server.py`, `web/js/app.js`, `web/js/anlage.js`): vorher absprechen. Neue Funktionen möglichst in eigene Module.
-- **Keine echten Kundendaten, Kennwörter, Schlüssel** ins Repository. Testdaten nur erfunden (`tests/beispieldaten/`). Herstellerunterlagen („Fachwissen“) bleiben auf dem eigenen Rechner.
+- **Das Repository ist öffentlich** – alles, was eingecheckt wird, kann jeder lesen, auch nach dem Löschen noch im Verlauf, in Pull Requests und in den Release-ZIPs. Siehe „Vertrauliches“ unten.
 - Vor dem Weiterarbeiten an einem älteren Branch `main` hereinholen (`git merge main`) und Konflikte selbst lösen.
 - Größere Vorhaben zuerst als Entwurf (`docs/superpowers/specs/`) abstimmen, dann Plan, dann Code.
+
+## Vertrauliches – strenge Regeln
+- **Nie einchecken:** Kennwörter, Tokens, Signaturschlüssel (`*.jks`, `*.p12`), private Schlüssel (`*.pem`, `*.key`), `.env`-Dateien. Geheimnisse gehören in **Settings › Secrets and variables › Actions**.
+- **Nie einchecken:** echte Kunden-, Anlagen- oder Personendaten (Namen, Anschriften, Telefon, Mail, Seriennummern, Ereignisspeicher, Fotos von Anlagen) und **keine Datei aus „Fachwissen“** – auch nicht verändert als Testdatei, auch nicht „nur kurz“. Herstellerunterlagen bleiben auf dem eigenen Rechner.
+- **Testdaten nur erfunden** (`tests/beispieldaten/`): Firmen wie „Muster GmbH“, Anschriften wie „Musterweg 1“, Mailadressen auf `example.org` oder `*.example`, Seriennummern ausgedacht. Wer einen echten Export als Vorlage braucht, übernimmt nur den Aufbau (Spalten, Format) und erfindet alle Werte.
+- `tests/vertraulich_test.py` (Teil von `tests/alle.sh`) prüft alle eingecheckten Dateien auf verbotene Dateiarten, private Schlüssel, Tokens, Kennwörter, Mailadressen außerhalb erfundener Domains und Kopien bekannter „Fachwissen“-Dateien. Schlägt er an: Datei ersetzen – **nicht** den Test abschwächen.
+- Vor jedem Commit `git status` lesen und keine Datei aufnehmen, deren Herkunft unklar ist.
+- Ist doch etwas Vertrauliches auf GitHub gelandet: sofort dem Repository-Inhaber melden. Ein Kennwort oder Schlüssel gilt dann als verbraucht und wird ersetzt; Löschen allein genügt nicht.
 
 ## Mit Claude arbeiten
 Claude liest `CLAUDE.md` in diesem Repository und hält sich an dieselben Regeln. Gib Claude die Aufgabe und den Branch-Namen; Claude legt den Branch an, arbeitet testgetrieben, pusht den Branch und öffnet den Pull Request – zusammenführen tut ein Mensch.
