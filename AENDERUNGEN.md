@@ -5,6 +5,13 @@ Jeder Pull Request trägt seine Änderungen unter **Unveröffentlicht** ein; bei
 
 ## Unveröffentlicht
 
+### Link „Hilfe“ (20.12.2026)
+- Der Link zu den Anleitungen im Wiki heißt überall **„Hilfe“** statt „? Anleitung“ – in allen Dialogen und Seiten, in den Einstellungen und in den Wiki-Artikeln, die ihn erklären (`web/js/wiki.js`, `web/js/koppeln.js`, `web/wiki.json`; Vorgabe in `docs/VORGABEN.md`).
+
+### Erklärtexte in die Hilfe (20.12.2026)
+- Lange Erklärtexte stehen nicht mehr in der Oberfläche, sondern in der Hilfe; dort bleibt ein kurzer Satz mit Link „Hilfe“: Reiter „Import & Zentrale“, Dialoge „Melder importieren“ und „Ereignisspeicher importieren“, Karte „Steuergruppen: Import und Anlage“, Inbetriebnahme › Anlage, Kopplungsseite (`web/js/importzentrale.js`, `web/js/importe.js`, `web/js/sgkarte.js`, `web/js/ibnanlage.js`, `web/js/app.js`). Was dort fehlte, steht jetzt in den Wiki-Artikeln „Inbetriebnahme und Anlagenänderung“ und „Anlagendaten importieren – Überblick“ (`web/wiki.json`, Ausgabe 2026-12-20.7). Vorgabe in `docs/VORGABEN.md`.
+- Die Einstellungen sind hier ausgenommen (eigene Überarbeitung).
+
 ### Listenpunkte deutlicher getrennt (20.12.2026)
 - **Checklisten** (Unterweisung, Übergabe, Abnahme & Aufschaltung): jeder Punkt mit Trennlinie und mehr Abstand; Kästchen und Marke stehen oben am Text, mehrzeiliger Text bleibt eingerückt. Am Handy stehen TAB-/Normangabe und Eingabefeld eingerückt unter dem eigenen Punkt, das Kästchen ist größer; Gruppenüberschriften fett (`web/app.css`).
 - **Einfache Listen** im ganzen Programm (Termine, Vorgänge, Pläne, Mängel, Verlauf …) mit dünner Trennlinie zwischen den Punkten; Aufzählungen im Wiki mit etwas Luft (`web/app.css`).

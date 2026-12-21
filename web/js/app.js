@@ -200,8 +200,7 @@ async function koppelSeite(g, meldung = '', zurueck = false) {
     <p class="fehler" aria-live="polite"></p><div class="knopfreihe"><button type="button" class="b" id="kop-qr">QR-Code scannen</button><button class="b primaer">Koppeln</button></div>
     <details id="kop-anf"><summary>Noch keinen Code? Code anfordern</summary><p class="mut">Mit Anmeldename und Passwort deines Kontos. Administrator oder Projektleiter geben die Anfrage frei – danach erhält dieses Gerät einmalig einen Einmal-Code und koppelt sich damit von selbst.</p>
     ${felder([['alogin', 'Anmeldename', 'text'], ['apw', 'Passwort', 'text']])}<button type="button" class="b" id="kop-anfordern">Code anfordern</button></details></form>
-    <p class="mut klein">Nach dem Koppeln liegen Konto, Kundendaten und Dokumente verschlüsselt auf diesem Gerät: Es lässt sich ohne Verbindung in vollem Umfang nutzen und gleicht von selbst ab, sobald der Server erreichbar ist.
-    Über Bluetooth kommen von selbst nur Stammdaten; alles Weitere wird je Anlage angefordert, größere Bilder und PDFs kommen über das Netzwerk.</p>
+    <p class="mut klein">Danach arbeitet das Gerät auch ohne Verbindung und gleicht von selbst ab (Einzelheiten im Wiki: „Smartphone koppeln und Geräte verwalten“).</p>
     <p>${zurueck ? '<button type="button" class="b" id="kop-zur">Abbrechen</button> ' : ''}${g.eingerichtet ? '' : '<button type="button" class="b" id="kop-ohne">Ohne Server verwenden</button>'}</p></main>`;
   $('#f-code').autocapitalize = 'characters'; $('#f-code').autocomplete = 'off'; $('#f-apw').type = 'password';
   const weg = () => $('#kop [name=weg]:checked')?.value || 'netz';
