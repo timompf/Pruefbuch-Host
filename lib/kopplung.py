@@ -1696,7 +1696,7 @@ def dateien_abgleichen(bt=False):
                 if e.code != 404:
                     raise
     for fid, fp in ({} if bt else stand).items():                   # 3. am Server nicht mehr vorhanden bzw. nicht mehr im Umfang (über Bluetooth ist die Liste unvollständig)
-        if fid not in host and fp not in ("lokal", "abgelehnt"):
+        if fid not in host and fp not in ("lokal", "abgelehnt", "partner"):      # partner: lädt der Partner hoch
             d.execute("DELETE FROM dateien WHERE id=?", (fid,))
             d.execute("DELETE FROM hub_datei WHERE id=?", (fid,))
             try:

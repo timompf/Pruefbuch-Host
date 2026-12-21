@@ -128,7 +128,9 @@ try:
         pruefe(x.get("d", {}).get("name") == "Neu App", "app_aenderung_kommt_am_laptop_an", x)
         von = zeilen(U, "laptop", "SELECT von FROM g_daten WHERE id='k1'")[0][0]
         pruefe(von.startswith("Partner:"), "Herkunft „Partner: …“ am Laptop", von)
-        pruefe(not zeilen(U, "laptop", "SELECT 1 FROM g_hub_aus WHERE id='k1'"), "kein Server-Eintrag am Laptop für die übernommene Änderung")
+        # Ein Eintrag darf nur über die Weitergabe kommen (uid der App, in partner_empfangen) – nicht als eigenes Echo aus merken()
+        pruefe(not zeilen(U, "laptop", "SELECT 1 FROM g_hub_aus WHERE id='k1' AND (uid IS NULL OR uid NOT IN (SELECT uid FROM partner_empfangen))"),
+               "kein eigener Server-Eintrag am Laptop für die übernommene Änderung", zeilen(U, "laptop", "SELECT uid FROM g_hub_aus WHERE id='k1'"))
         pruefe(not zeilen(U, "laptop", "SELECT 1 FROM g_partner_aus WHERE id='k1'"), "kein Echo ins Tagebuch des Laptops")
         pruefe(zeilen(U, "app", "SELECT COUNT(*) FROM g_partner_aus")[0][0] == 0, "App-Tagebuch nach Quittung leer")
         # laptop_aenderung_kommt_in_der_app_an
@@ -249,7 +251,56 @@ try:
 
     # ------------------------------------------------------------------ Task 5: Dateien
     if "dateien" in TEILE:
-        pass
+        if not status(U, "app", TA)["partner"].get("verbunden"):
+            c = g(U, "laptop", "/api/geraet/partner/code", {}, TL)[1]["code"]
+            assert g(U, "app", "/api/geraet/partner/koppeln", {"bt": BT, "code": c}, TA)[0] == 200
+        TOT = "http://127.0.0.1:%d" % frei()
+        ADR, LADR = U.meta("app", "hub_adresse"), U.meta("laptop", "hub_adresse")
+        hostdateien = lambda: req(U.host, "/api/dateien?anlage=a1", None, U.A)[1].get("liste", [])
+        def hoch(name, gr, inhalt=None, fid=None, wer="app", tok=None):
+            q = "anlage=a1&name=%s&kat=Foto" % name + ("&id=" + fid if fid else "")
+            s, x = req(U.url(wer), "/api/dateien?" + q, None, tok, roh=inhalt or os.urandom(gr))
+            assert s == 200, (s, x)
+            return x["id"]
+        # foto_app_zum_laptop
+        U.setmeta("app", "hub_adresse", TOT)
+        inhalt = os.urandom(50 * 1024)
+        fid = hoch("foto.jpg", 0, inhalt, "fpart1", "app", TA)
+        st = jetzt(U, "app", TA)
+        pruefe(st["partner"].get("fehler") == "", "Dateiabgleich ohne Fehler", st.get("partner"))
+        s, x = req(U.url("laptop"), "/api/dateien/fpart1?download=1", None, TL)
+        pruefe(s == 200 and x == inhalt, "foto_app_zum_laptop: Laptop hat die Datei", (s, len(x) if isinstance(x, bytes) else x))
+        jetzt(U, "laptop", TL)
+        pruefe([f["id"] for f in hostdateien()].count("fpart1") == 1, "Laptop lädt die Datei der App auf den Server", [f["id"] for f in hostdateien()])
+        U.setmeta("app", "hub_adresse", ADR)
+        jetzt(U, "app", TA); jetzt(U, "laptop", TL)
+        pruefe([f["id"] for f in hostdateien()].count("fpart1") == 1, "danach nichts doppelt am Server")
+        pruefe(os.path.exists(os.path.join(U.ger["app"]["daten"], "dateien")) and zeilen(U, "app", "SELECT fp FROM hub_datei WHERE id='fpart1'")[0][0] not in ("partner",),
+               "App kennt danach den Stand des Servers", zeilen(U, "app", "SELECT fp FROM hub_datei WHERE id='fpart1'"))
+        # foto_laptop_zur_app (Laptop ohne Server, App mit Server: die App lädt hoch)
+        U.setmeta("laptop", "hub_adresse", TOT)
+        inhalt2 = os.urandom(40 * 1024)
+        hoch("foto2.jpg", 0, inhalt2, "fpart2", "laptop", TL)
+        jetzt(U, "laptop", TL)
+        jetzt(U, "app", TA)
+        s, x = req(U.url("app"), "/api/dateien/fpart2?download=1", None, TA)
+        pruefe(s == 200 and x == inhalt2, "foto_laptop_zur_app", s)
+        jetzt(U, "app", TA)
+        pruefe([f["id"] for f in hostdateien()].count("fpart2") == 1, "App lädt die Datei des Laptops auf den Server", [f["id"] for f in hostdateien()])
+        U.setmeta("laptop", "hub_adresse", LADR)
+        jetzt(U, "laptop", TL)
+        pruefe([f["id"] for f in hostdateien()].count("fpart2") == 1, "nichts doppelt")
+        # grosse_datei_wartet
+        U.setmeta("app", "hub_adresse", TOT)
+        hoch("gross.jpg", 3 * 1024 * 1024, None, "fpart3", "app", TA)
+        st = jetzt(U, "app", TA)
+        pruefe(st["partner"].get("fehler") == "" and not zeilen(U, "laptop", "SELECT 1 FROM g_dateien WHERE id='fpart3'"), "grosse_datei_wartet", st.get("partner"))
+        # Löschen läuft rüber
+        s, x = req(U.url("app"), "/api/dateien/fpart1", None, TA, methode="DELETE")
+        jetzt(U, "app", TA)
+        pruefe(zeilen(U, "laptop", "SELECT weg FROM g_dateien WHERE id='fpart1'")[0][0] == 1, "Löschen einer Datei läuft zum Laptop")
+        U.setmeta("app", "hub_adresse", ADR)
+        jetzt(U, "app", TA)
 
     # ------------------------------------------------------------------ Leeren (zuletzt): Partner-Kopplung und Tagebuch weg
     if "verbinden" in TEILE:
