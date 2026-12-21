@@ -4,6 +4,7 @@ Wer eine Aufgabe übernimmt, schreibt seinen Namen dahinter und legt einen Branc
 Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/superpowers/specs/` bzw. `docs/superpowers/plans/`. Erledigte Entwürfe und Pläne werden entfernt; sie bleiben im Git-Verlauf.
 
 ## In Arbeit
+- Abgleich App ↔ eigener Laptop per Bluetooth ohne Server, beide Richtungen (Claude/Timon, Branch `claude/project-thread-385t9t`): Entwurf `docs/superpowers/specs/2026-12-21-abgleich-app-laptop-design.md`, Plan `docs/superpowers/plans/2026-12-21-abgleich-app-laptop.md` – wartet auf Abstimmung, dann Umsetzung.
 
 ## Geplant
 - Reiterleisten außerhalb des Auftrags (Anlage, Einstellungen u. a.): bei genug Platz alle Reiter in der Zeile, „Mehr“ nur bei zu schmaler Zeile (Vorgabe 20.12.2026). Ein Ansatz in `web/js/leiste.js` steht im geschlossenen Pull Request #80.
