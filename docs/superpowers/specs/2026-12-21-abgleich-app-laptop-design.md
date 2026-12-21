@@ -47,6 +47,17 @@ Wortlaut Timon (21.12.2026): „Der Laptop soll die Änderungen selbst auch übe
 - **App**, gleicher Ort, Abschnitt „Laptop per Bluetooth“: Laptop wählen (Liste der gekoppelten Bluetooth-Geräte wie bei der Server-Auswahl), Code eingeben, danach Status (zuletzt, offen, Fehler), „Jetzt abgleichen“, „Trennen“. Ein Satz + „Hilfe“.
 - Hilfe-Artikel `bedienung-laptop-app` in „Bedienung des Servicebuchs“ (Unterkategorie Abgleich), verlinkt aus „Anleitungen – Überblick“.
 
+## Konflikt-Hinweis an Feldern (programmweit, Wunsch Timon 21.12.2026)
+
+Wortlaut: „Felder mit Konflikten bekommen einen kleinen Hinweis; beim Drüberfahren mit der Maus steht eine Beschreibung, ein Klick öffnet ein Popup mit dem Konflikt.“ Gilt für **alle** Konflikte (Server, zweiter Abschluss, Partner), nicht nur für den Partnerabgleich, und lässt sich unabhängig davon zuerst umsetzen.
+
+- **Marke:** kleines „⚠“ in Warnfarbe hinter der Feldbeschriftung, sobald für diesen Datensatz und dieses Feld ein offener Konflikt besteht. Zusätzlich am Kopf der Seite eines Datensatzes (Kunde, Objekt, Anlage, Auftrag, Prüfung, Einsatz …) „⚠ n gleichzeitige Änderungen“, weil nicht jedes Feld in einem Formular steht (Matrix, Checkliste).
+- **Drüberfahren (Maus):** `title` mit einer Zeile: „Gleichzeitig geändert am <Datum> (<von>): verworfen „<Wert>“ – Klick für Einzelheiten“.
+- **Klick bzw. Tippen** (Handy hat kein Drüberfahren): Popup mit Feld, Zeit, Herkunft, verworfenem und behaltenem Wert und den Knöpfen „Verworfenen übernehmen“, „Erledigt“ (dieselben Wege wie unter Einstellungen › Gleichzeitige Änderungen) und „Alle Konflikte“.
+- **Wer sieht die Marke:** jeder, der den Datensatz sehen darf (bisher sieht die Liste nur ab Projektleiter). Übernehmen und Erledigen bleiben wie bisher ab Projektleiter; darunter zeigt das Popup nur die Werte.
+- **Wo sie herkommt:** im Browser vom Server, auf einem Gerät (App, Laptop) aus dessen eigener Datenbank – also die Konflikte, die dort entstanden sind (Partnerabgleich, Ablehnungen beim Weitergeben).
+- **Umsetzung an einer Stelle:** `felder()` in `web/js/kern.js` setzt die Marke selbst, wenn die Werte eine `id` tragen; andere Formulare nutzen dieselbe Hilfe `konfliktMarke(id, feld)`.
+
 ## Nicht Teil dieses Entwurfs
 
 - WLAN-Direktverbindung ohne Server, mehr als zwei Geräte, Laptop ↔ Laptop.

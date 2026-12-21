@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** App und Laptop desselben Kontos gleichen per Bluetooth direkt ab, übernehmen die Änderungen des anderen in die eigene Datenbank (beide Richtungen) und geben offene Server-Änderungen an den weiter, der den Server erreicht – ohne Doppel.
+**Goal:** (1) App und Laptop desselben Kontos gleichen per Bluetooth direkt ab, übernehmen die Änderungen des anderen in die eigene Datenbank (beide Richtungen) und geben offene Server-Änderungen an den weiter, der den Server erreicht – ohne Doppel. (2) Programmweit: Felder mit offenem Konflikt tragen eine Marke mit Beschreibung beim Drüberfahren und Popup beim Klick.
 
 **Architecture:** Neues Modul `lib/partner.py` (Partner-Tagebuch `partner_aus`, Einarbeiten je Feld, Weitergabe von `hub_aus`-Einträgen, Dateien, Schnittstelle `/api/partner/…`). Der Laptop (`geraet.py`) startet eine Bluetooth-Brücke (Kanal 23) zu seinem eigenen Port und beantwortet Partner-Anfragen; die App stößt nach jedem Server-Versuch in `kopplung.sync()` einen Partnerabgleich an. Die reine Entscheidungslogik je Feld liegt importfrei in `lib/partner_regeln.py`.
 
@@ -30,7 +30,8 @@
 2. **Laptop gesperrt bzw. niemand angemeldet**: App bekommt 423, zeigt „Am Laptop ist niemand angemeldet“, `partner_aus` bleibt vollständig. Test in Task 3.
 3. **Gerät bereinigen/leeren**: „Gerät leeren“ entfernt Partner-Kopplung und Tagebuch; „Bereinigen“ verwirft `partner_aus` nur mit derselben Nachfrage wie `hub_aus` (Anzahl offener Änderungen zählt beide). Test in Task 2.
 4. **Abgeschlossene Prüfung auf einem Gerät, Weiterarbeit auf dem anderen**: der Abschluss läuft per Partner rüber; die spätere Feldänderung am anderen Gerät erzeugt keinen stillen Datenverlust, Server-Weitergabe behält `extra` (`zweiterAbschluss`). Test in Task 4.
-5. **Andere Konten/Server**: Verbinden mit Code eines Laptops anderen Kontos oder anderen Servers scheitert mit 409 und klarer Meldung; ein gültiges Partner-Kennwort über den lokalen Port (nicht über die Brücke) gilt nicht. Test in Task 2.
+5. **Konflikt zu einem Feld, das im Formular nicht vorkommt** (Matrix, Checkliste, Liste je Id `steuer`/`netz`): darf nicht unsichtbar bleiben – die Kopfmarke der Seite zählt ihn mit. Test in Task 7 (`kopfmarke_zaehlt_alle_felder`).
+6. **Andere Konten/Server**: Verbinden mit Code eines Laptops anderen Kontos oder anderen Servers scheitert mit 409 und klarer Meldung; ein gültiges Partner-Kennwort über den lokalen Port (nicht über die Brücke) gilt nicht. Test in Task 2.
 
 ---
 
@@ -191,3 +192,29 @@ assert felder_angleichen({"a": 1, "b": 2}, {"a": 1, "b": 3}) == {"a": 1}
 - [ ] **Step 2:** FAIL. **Step 3:** Umsetzen; Wiki-Artikel kurz: Voraussetzungen (gleiches Konto und Server, Bluetooth-Kopplung im Betriebssystem), Verbinden, was ausgetauscht wird, gleichzeitige Änderungen, Grenzen (2 MB, Kollegen-Änderungen nur über Server, Server und Laptop auf einem PC).
 - [ ] **Step 4:** `PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers python3 tests/browser_partner.py` → PASS; dann `bash tests/alle.sh` (ohne Browser) grün.
 - [ ] **Step 5:** `AENDERUNGEN.md` (Unveröffentlicht: „Abgleich App ↔ eigener Laptop per Bluetooth ohne Server …“ mit Dateinamen), `docs/TODO.md` austragen, `docs/VORGABEN.md` unter „Betrieb und Daten“: „**Abgleich App ↔ Laptop** (21.12.2026): App und Laptop desselben Kontos gleichen per Bluetooth auch ohne Server ab; beide übernehmen die Änderungen des anderen, in beide Richtungen; wer den Server erreicht, gibt weiter.“ Commit `Partnerabgleich: Oberfläche und Hilfe`.
+
+---
+
+### Task 7: Konflikt-Marke an Feldern (programmweit, unabhängig von Task 1–6, darf zuerst laufen)
+
+**Files:**
+- Create: `web/js/konfliktmarke.js` (rein, ohne Imports), `tests/konfliktmarke_test.mjs`
+- Modify: `web/js/kern.js` (`felder()`; Ablage `konflikteSetzen(map)`), `web/js/app.js` (Konflikte nach Anmeldung und nach jedem Abgleich laden; Kopfmarke auf Datensatzseiten; Aktion `A.kfMarke` öffnet Popup), `web/js/einstellungen.js` (Übernehmen/Erledigt als gemeinsame Funktionen exportieren statt nur `A.kfUebernehmen`/`A.kfErledigt`), `server.py` (`konflikte()`: `GET ?marken=1` ab Stufe 1 mit Sichtfilter, liefert nur `id, datensatz, art, feld, verworfen, behalten, von, zeit`), `web/app.css` (`.kf-marke`), `web/wiki.json` (Artikel `bedienung-abgleich`: Absatz „Marke ⚠ an Feldern“)
+- Test: `tests/konfliktmarke_test.mjs`, `tests/server_test_konflikte_marken.py` (in `tests/alle.sh`), `tests/browser_konfliktmarke.py`
+
+**Interfaces:**
+- Produces:
+  - `konflikteJeDatensatz(liste: Konflikt[]) -> Map<string, Map<string, Konflikt[]>>` (Datensatz → Feld → Konflikte, neueste zuerst; Feld `weg` zählt nur in der Kopfmarke).
+  - `markeTitel(k: Konflikt[], feldName: string) -> string` – Text für `title` (Wortlaut Spec, Werte auf 60 Zeichen gekürzt).
+  - `markeHtml(id: string, feld: string, k: Konflikt[], feldName: string) -> string` – `<button type="button" class="kf-marke" data-a="kfMarke" data-ds=… data-feld=… title=… aria-label="Gleichzeitige Änderung: …">⚠</button>`; leer ohne Konflikte. Werte über eine übergebene `esc`-Funktion: Signatur `markeHtml(id, feld, k, feldName, esc)`.
+  - `kopfMarkeHtml(id: string, map, esc) -> string` – „⚠ n gleichzeitige Änderungen“ (Knopf, öffnet das Popup mit allen Feldern des Datensatzes).
+  - `kern.konfliktMarke(id: string, feld: string, feldName: string) -> string` (nutzt die abgelegte Map).
+
+- [ ] **Step 1: Failing tests**
+  - `konfliktmarke_test.mjs`: Map gruppiert zwei Konflikte desselben Felds, neuester zuerst; `markeHtml` ohne Konflikt → `''`; mit Konflikt enthält `data-a="kfMarke"`, `title` beginnt mit „Gleichzeitig geändert am“, `<script>` im Wert erscheint maskiert; `kopfmarke_zaehlt_alle_felder`: Konflikte auf `ck_3` und `steuer` ohne Formularfeld → Kopfmarke „2 gleichzeitige Änderungen“.
+  - `server_test_konflikte_marken.py`: Techniker `GET /api/konflikte?marken=1` → 200, nur Konflikte seiner sichtbaren Anlagen; Techniker `GET /api/konflikte` (Liste) bleibt 403; `POST /api/konflikte/<id>` als Techniker → 403.
+  - `browser_konfliktmarke.py` (Gerüst `tests/ibn_helfer.py`): zwei Sitzungen ändern `kunde.name` gleichzeitig → im Bearbeiten-Dialog des Kunden steht hinter „Name“ eine `.kf-marke` mit `title`; Klick öffnet Popup mit beiden Werten; „Verworfenen übernehmen“ (Projektleiter) setzt den Wert und die Marke verschwindet; als Techniker ohne Knöpfe; Handy-Breite 390 px: Marke tippbar (mind. 32 px Trefferfläche), Popup ohne waagerechte Rollleiste.
+- [ ] **Step 2:** `node tests/konfliktmarke_test.mjs`, `python3 tests/server_test_konflikte_marken.py` → FAIL.
+- [ ] **Step 3:** Umsetzen. Laden der Konflikte: nach Anmeldung, nach jedem Abgleich (bestehendes Ereignis der Oberfläche nach `sync`), höchstens alle 30 s; ohne Verbindung im Browser bleibt die letzte Liste.
+- [ ] **Step 4:** Tests → PASS; `PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers python3 tests/browser_konfliktmarke.py` → PASS.
+- [ ] **Step 5:** `AENDERUNGEN.md` (Unveröffentlicht), `docs/VORGABEN.md` unter Oberfläche: „**Konflikte am Feld sichtbar** (21.12.2026): Felder mit offenem Konflikt tragen ⚠; Drüberfahren zeigt eine Beschreibung, Klick ein Popup mit beiden Werten.“ Commit `Konflikt-Marke an Feldern`.
