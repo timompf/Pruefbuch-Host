@@ -326,7 +326,7 @@ addEventListener('popstate', () => { const f = $('#menue-feld'); if (f && !f.hid
 addEventListener('hashchange', () => { const f = $('#menue-feld'); if (f && !f.hidden) { f.hidden = true; document.body.style.overflow = ''; $('#menue-knopf')?.setAttribute('aria-expanded', 'false'); } });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#menue-feld:not([hidden])')) menue(false); });
 document.addEventListener('click', e => { if (e.target.id === 'menue-feld') menue(false); });
-// Abgleich-Punkt gedrückt halten (oder Rechtsklick): Einstellungen › Abgleich zur Fehlerdiagnose (seit 1.5.5)
+// Abgleich-Punkt gedrückt halten (oder Rechtsklick): Einstellungen › Abgleich & Darstellung zur Fehlerdiagnose (seit 1.5.5)
 let chipHalten = 0, chipLang = false;
 document.addEventListener('pointerdown', e => { if (!e.target.closest('#chip')) return; chipLang = false; clearTimeout(chipHalten); chipHalten = setTimeout(() => { chipLang = true; location.hash = '#/einstellungen/abgleich'; }, 600); });
 ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => document.addEventListener(t, e => { if (e.target.closest?.('#chip')) clearTimeout(chipHalten); }));
@@ -337,7 +337,7 @@ function chip() {
   const c = $('#chip'); if (!c) return;
   // Auf einem Gerät (S.geraet) kommen Kopplung/Netz/offene Daten aus /geraet/status (S.geraetSt); S.nurLokal heißt „Offline-Anmeldung“ und bleibt davon getrennt
   const { k, t, z } = chipZustand(chipEingang(S, S.geraet ? S.geraetSt : null));
-  c.innerHTML = `<span class="lang">${esc(t)}</span><span class="kurz" aria-hidden="true">${z}</span>`; c.className = 'chip ' + k; c.setAttribute('aria-label', t + ' – antippen: jetzt abgleichen, gedrückt halten: Einstellungen › Abgleich');
+  c.innerHTML = `<span class="lang">${esc(t)}</span><span class="kurz" aria-hidden="true">${z}</span>`; c.className = 'chip ' + k; c.setAttribute('aria-label', t + ' – antippen: jetzt abgleichen, gedrückt halten: Einstellungen › Abgleich & Darstellung');
   c.title = (S.fehler ? S.fehler + '\n' : '') + (S.zuletzt ? 'Zuletzt abgeglichen: ' + S.zuletzt : 'Noch nicht abgeglichen') + (S.warte ? `\n${S.warte} Datei(en) warten auf das Hochladen` : '');
 }
 A.syncJetzt = () => SP.abgleich();
@@ -437,7 +437,7 @@ function zeichnen(el, still) {
     else if (seite === 'kalender') kalenderAnsicht(el);
     else if (seite === 'statistik') statistikAnsicht(el);
     else if (seite === 'termine') termineListe(el);
-    else if (seite === 'einstellungen') einstellungenAnsicht(el, id || '');
+    else if (seite === 'einstellungen') einstellungenAnsicht(el, id || '', unter || '');
     else el.innerHTML = '<h1>Seite nicht gefunden</h1>';
   } catch (e) { console.error(e); el.innerHTML = `<h1>Fehler</h1><p class="fehler">${esc(e.message)}</p>`; }
   zeilenMarkieren(el);
