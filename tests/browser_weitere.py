@@ -103,7 +103,7 @@ with sync_playwright() as p:
     bx = c.bounding_box()
     pg.mouse.move(bx["x"] + 20, bx["y"] + 40); pg.mouse.down(); pg.mouse.move(bx["x"] + 200, bx["y"] + 80, steps=8); pg.mouse.up()
     ok(pg)
-    pg.click("text=Abschließen"); ok(pg)
+    pg.click('[data-a="esAbschluss"]'); ok(pg)
     expect(pg.frame_locator("iframe.protokoll").locator("text=Behobene Mängel")).to_be_visible()
 
     # --- RWA-Wartung mit Geräteliste

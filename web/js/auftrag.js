@@ -73,7 +73,8 @@ export async function auftragSeite(el, id, reiter, abschnitt, eigen = null) {   
   const einzel = !!au.intern && P.length === 1;      // interner Auftrag mit einem Vorgang (Wartung, Störung ohne Auftrag): der Vorgang ist die Seite
   const aktivG = einzel && aktiv === 'dokumente' ? 'uebersicht' : aktiv;
   const an0 = hol(ph?.anlage || au.anlage), ob0 = an0?.objekt ? hol(an0.objekt) : null;
-  const titel = einzel && ph ? `${esc(PH.reiterName(ph))} <small class="mut">${esc([ob0?.name, an0 ? F.anlageTitel(an0, true) : ''].filter(Boolean).join(' · '))}</small>` : `${au.intern ? 'Interner Auftrag' : 'Auftrag'} ${esc(au.nummer || '')} <small class="mut">${esc(au.titel || '')}</small>`;
+  const ortTitel = [ob0?.name, an0 ? F.anlageTitel(an0, true) : ''].filter(Boolean).join(' · ');
+  const titel = einzel && ph ? `${esc(PH.reiterName(ph))} <small class="mut" title="${esc(ortTitel)}">${esc(ortTitel)}</small>` : `${au.intern ? 'Interner Auftrag' : 'Auftrag'} ${esc(au.nummer || '')} <small class="mut" title="${esc(au.titel || '')}">${esc(au.titel || '')}</small>`;
   EINZEL = einzel;
   MIT_NEU = !einzel && F.darf(1) && F.darfTaetig('auftraege') && !F.auftragFertig(au);      // Teil F: „＋ Schritt anlegen“ am Ende der Leiste
   // Navigationsleiste links (Entwurf 2026-12-20): Gruppen Auftrag · Arbeiten · Phasen · Schritte, darunter die Abschnitte
@@ -109,8 +110,8 @@ async function phaseZeichnen(c, au, ph, abschnitt, lauf) {
   // Kopf (Rückmeldung 20.12.2026): oben Stand, Datum, Anlage, Kunde › Objekt, TAB; darunter eine feste Knopfzeile –
   // links „Kunde“ und „＋ Schritt“, rechts die Knöpfe des Vorgangs mit „⋯“ am Ende. Im internen Auftrag mit einem Vorgang steht der Name schon im Seitentitel.
   const info = [de(ph.datum), EINZEL || !a ? '' : esc(F.anlageTitel(a, true))].filter(Boolean).join(' · ');
-  c.innerHTML = `<div class="phasenkopf karte${EINZEL ? ' einzel' : ''}"><div class="pk-zeile pk-kopf">${EINZEL ? '' : `<h2>${esc(PH.reiterName(ph))}${ph.titel ? ` <small class="mut">${esc(ph.titel)}</small>` : ''}</h2>`}${STATUS(ph.status)}
-      <span class="mut">${info}</span>${tab ? `<span class="pk-tab mut klein">TAB: <a href="${basis}/checkliste">${esc(tab.profil.id === 'keine' ? 'keine gewählt' : tab.profil.name)}</a></span>` : ''}</div>
+  c.innerHTML = `<div class="phasenkopf karte${EINZEL ? ' einzel' : ''}"><div class="pk-zeile pk-kopf">${EINZEL ? '' : `<h2 title="${esc([PH.reiterName(ph), ph.titel].filter(Boolean).join(' – '))}">${esc(PH.reiterName(ph))}${ph.titel ? ` <small class="mut">${esc(ph.titel)}</small>` : ''}</h2>`}${STATUS(ph.status)}
+      <span class="mut" title="${info}">${info}</span>${tab ? `<span class="pk-tab mut klein">TAB: <a href="${basis}/checkliste">${esc(tab.profil.id === 'keine' ? 'keine gewählt' : tab.profil.name)}</a></span>` : ''}</div>
       <div class="pk-zeile pk-wer mut klein">${esc([k?.name, ob?.name].filter(Boolean).join(' › '))}${ph.techniker ? ' · ' + esc([].concat(ph.techniker).join(', ')) : ''}</div>
       <div class="pk-knoepfe"><div class="pk-neben"><button type="button" class="b" id="ph-kunde" data-a="phKunde" data-anlage="${esc(ph.anlage || '')}" data-au="${esc(au.id)}" title="Kunde, Objekt und Ansprechpartner vor Ort">Kunde</button>${MIT_NEU ? '' : PT.folgeKarte(au, ph)}</div><div class="knopfreihe" id="ph-knoepfe"></div></div>
       ${(PH.ABSCHNITTE[ph.art] || PH.ABSCHNITTE.errichtung).includes('ueberblick') ? '' : PT.kennzahlenHtml(au, ph)}</div>
