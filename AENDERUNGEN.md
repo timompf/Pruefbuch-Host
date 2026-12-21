@@ -54,6 +54,8 @@ Grundlage: `docs/superpowers/specs/2026-12-20-tab-checkliste-aufschaltung-design
 - **Kopf eines Schritts aufgeräumt:** Oben stehen Stand, Datum, Anlage, Kunde › Objekt und die TAB, darunter eine feste Knopfzeile mit gleich hohen Knöpfen: links „Kunde“ und „＋ Schritt“, rechts die Knöpfe des Vorgangs (z. B. „Protokoll ansehen“) mit „⋯“ am Ende. Am Handy stehen die Knöpfe des Vorgangs oben, darunter „Kunde“ und „＋ Schritt“ gleich breit nebeneinander. Im internen Auftrag mit einem Vorgang steht der Name nicht mehr doppelt (Seitentitel und Kopf). (`web/js/auftrag.js`, `web/app.css`)
 - **Knopf der Navigationsleiste am Handy:** Statt eines zweiten „☰“ neben dem Hauptmenü ist die ganze Zeile der Knopf – mit eigenem Symbol, Schritt und Abschnitt und „Abschnitte ›“. (`web/js/auftragsnav.js`, `web/app.css`)
 
+- **„Auftrag anlegen“ geführt:** Der Dialog ist in nummerierte Abschnitte in der Reihenfolge der Abhängigkeiten geteilt: 1 Anlage und Auftragsart · 2 Auftrag (Nummer, Datum, Titel, Stand, Grund des Besuches, Maßnahme, Beschreibung, Besonderheiten) · 3 Kunde und Ansprechpartner · 4 Planung (Techniker, Priorität, Frist, Zeitaufwand, Fahrzone, Notiz) · 5 Schritte · 6 Positionen. Die Auftragsart steht jetzt vor dem Titel, den sie vorschlägt. Beim „＋ Auftrag“ im Reiter Aufträge ziehen nach Wahl der Anlage Techniker, Titel (mit Objekt), Fahrzone, Ansprechpartner und Rechnungsadressen nach; das Feld „Kunde“ nennt den Kunden der Anlage. Vorschläge folgen, bis man das Feld selbst ändert (`web/js/anlage.js`, `web/js/schritte.js`, `web/js/vorbelegung.js`, `web/js/kunde.js`, `web/app.css`).
+
 ## Version 1.20.0 – Leiste links im Auftrag, Einstellungen neu geordnet, Anleitungen im Wiki (20.12.2026)
 
 ### Import-Anleitungen der Hersteller überarbeitet (20.12.2026)

@@ -121,7 +121,7 @@ A.kdDatumWeg = el => el.closest('li').remove();
 
 /** Vorschläge für den Auftrag: Ansprechpartner des Kunden und des Objekts; Rechnungsadressen (Kundenanschrift zuerst) */
 export function auftragAuswahl(aid) {
-  const a = hol(aid), k = a && hol(a.kunde), o = a && hol(a.objekt);
+  const a = hol(aid), k = a && (hol(a.kunde) || F.kundeVon(a)), o = a && hol(a.objekt);      // 20.12.2026: auch ohne eigenen Kunden an der Anlage (Vertragskunde bzw. Kunde des Objekts)
   const ap = [...(k?.kontakte || []).map(kontaktText), ...(o?.kontakte || []).filter(c => c.name && c.name.toLowerCase() !== 'keine').map(c => `${c.name}${c.funktion ? ` (${c.funktion})` : ''}${c.telefon ? ' · Telefon ' + c.telefon : ''}${c.email ? ' · E-Mail ' + c.email : ''}`)];
   const re = k ? [`Kunde: ${adressText({ name: k.name, strasse: k.strasse, plz: k.plz, ort: k.ort })}`, ...(k.adressen || []).map(x => `${x.art}: ${adressText(x)}`)] : [];
   return { ap, re };

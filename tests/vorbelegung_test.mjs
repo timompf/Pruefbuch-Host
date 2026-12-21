@@ -64,4 +64,7 @@ t(V.folgtArt('', '', 'Brandmeldeanlage') === 'Brandmeldeanlage' && V.folgtArt('B
   t(V.naechsteAuftragsnummer([]) === '' && V.naechsteAuftragsnummer(null) === '' && V.naechsteAuftragsnummer([{ nummer: 'ohne', angelegt: 'a' }]) === '' && V.naechsteAuftragsnummer([{ nummer: 'X-1', intern: true }]) === '', 'ohne Vorbild kein Vorschlag');
   t(V.naechsteAuftragsnummer([{ nummer: 'A-1', datum: '2026-01-01' }, { nummer: 'B-5', datum: '2026-06-01' }]) === 'B-6', 'ohne Anlagezeit entscheidet das Datum');
   t(V.einzigerAuftrag([{ id: 'x' }]) === 'x' && V.einzigerAuftrag([{ id: 'x' }, { id: 'y' }]) === '' && V.einzigerAuftrag([]) === '' && V.einzigerAuftrag(null) === '', 'genau ein offener Auftrag an der Anlage wird vorgewählt, sonst keiner'); }
+// 20.12.2026 (geführtes Anlegen): die Fahrzone des Objekts steht als Vorschlag bereit, auch wenn die Anlage erst im Dialog gewählt wird
+t(V.auftragVorgabe({ objekt: { name: 'H', zone: ' 2 ' } }).zone === '2' && V.auftragVorgabe({}).zone === '' && V.auftragVorgabe({ objekt: { name: 'H' } }).zone === '', 'Fahrzone aus dem Objekt, sonst leer');
+t(V.folgtArt('Tom Tech', 'Tom Tech', 'Eva Elektro') === 'Eva Elektro' && V.folgtArt('Max', 'Tom Tech', 'Eva Elektro') === 'Max', 'Vorschlag (z. B. Techniker) folgt der gewählten Anlage, bis jemand selbst etwas einträgt');
 console.log(`Vorbelegung: ${ok} bestanden, ${nok} fehlgeschlagen`); process.exit(nok ? 1 : 0);

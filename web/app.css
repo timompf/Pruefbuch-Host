@@ -1252,3 +1252,8 @@ ul.schlicht:not(.kd-liste):not(.kd-anlagen):not(.kd-daten):not(.kl-verlauf):not(
 .wikibaum ul.schlicht>li+li,td ul.schlicht>li+li{border-top:0}.wikibaum ul.schlicht>li,td ul.schlicht>li{padding:3px 0}
 /* Aufzählungen im Wiki und in Anleitungen: etwas Luft zwischen den Punkten */
 .wikitext li{margin:4px 0}.wikitext li>ul,.wikitext li>ol{margin-top:4px}
+
+/* 20.12.2026: „Auftrag anlegen“ geführt – nummerierte Abschnitte in der Reihenfolge der Abhängigkeiten */
+h3.au-stufe{display:flex;align-items:center;gap:8px;margin:18px 0 8px;padding-top:10px;border-top:1px solid var(--linie)}
+h3.au-stufe:first-of-type{border-top:0;padding-top:0}
+.au-nr{display:inline-grid;place-items:center;width:1.6em;height:1.6em;border-radius:50%;background:var(--akzent);color:var(--akzent-t);font-size:.85em;flex:none}

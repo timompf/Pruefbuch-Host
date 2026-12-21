@@ -99,6 +99,16 @@ try:
         pg.fill("dialog[open] #f-nummer", "A-2026-701"); ok(pg); warte(pg, "!document.querySelector('dialog[open]')"); ruhe(pg)
         neuAu = [x for x in liste(pg, "auftrag") if x.get("nummer") == "A-2026-701"][0]
         L.pruefe(neuAu.get("techniker") == "Tom Tech" and neuAu.get("art") == "erweiterung", "der neue Auftrag trägt Techniker und Auftragsart", (neuAu.get("techniker"), neuAu.get("art")))
+        # 20.12.2026: geführtes Anlegen im Reiter Aufträge – Anlage zuerst, alles an der Anlage Hängende zieht nach
+        pg.goto(U.host + "/#/vorgaenge/auftraege"); pg.wait_for_selector('[data-a="auftragNeuGlobal"]'); ruhe(pg)
+        pg.click('[data-a="auftragNeuGlobal"]'); pg.wait_for_selector("dialog[open] #au-anlage", state="attached")
+        st = pg.evaluate("() => [...document.querySelectorAll('dialog[open] h3.au-stufe')].map(h => h.textContent.trim().slice(1).trim())")
+        L.pruefe(st[:2] == ["Anlage und Auftragsart", "Auftrag"] and pg.input_value("dialog[open] #f-techniker") == "", "Aufträge › ＋ Auftrag: zuerst Anlage und Auftragsart, Techniker noch leer", st)
+        pg.select_option("dialog[open] #f-auart", "erweiterung")
+        pg.evaluate("async () => { const S = await import('./js/suchwahl.js'); S.setze(document.querySelector('dialog[open] #au-anlage').closest('.suchwahl'), 'a1'); }"); pg.wait_for_timeout(200)
+        L.pruefe(pg.input_value("dialog[open] #f-techniker") == "Tom Tech" and pg.input_value("dialog[open] #f-titel") == "Erweiterung Musterbau Halle", "nach der Anlage: Techniker und Titel mit Objekt nachgezogen", [pg.input_value("dialog[open] #f-techniker"), pg.input_value("dialog[open] #f-titel")])
+        L.pruefe(pg.get_attribute("dialog[open] #f-zone", "placeholder").startswith("aus Objekt") and pg.locator("dialog[open] #f-rechnung option").count() >= 1, "Fahrzone und Rechnungsadressen aus der gewählten Anlage", pg.get_attribute("dialog[open] #f-zone", "placeholder"))
+        pg.keyboard.press("Escape"); warte(pg, "!document.querySelector('dialog[open]')")
         # Inbetriebnahme in diesem Auftrag (Erweiterung): „Art der Arbeit“ kommt aus der Auftragsart
         pg.evaluate("async id => { const m = await import('./js/ibn.js'); m.ibnStarten('a1', { auftrag: id }); }", neuAu["id"]); pg.wait_for_selector("dialog[open] #ib-zentrale"); ok(pg)
         warte(pg, "location.hash.includes('/phase-')"); ruhe(pg); pe = pg.evaluate("location.hash.split('phase-')[1].split('/')[0]")
