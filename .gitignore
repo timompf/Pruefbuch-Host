@@ -11,3 +11,16 @@ android/local.properties
 .superpowers/
 tests/ergebnisse/
 tests/.fach_wartung_mod.mjs
+# Vertrauliches nie einchecken (Repository ist öffentlich; tests/vertraulich_test.py prüft das zusätzlich)
+keystore/
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pem
+*.key
+signatur.properties
+.env
+.env.*
+GitHub-Secrets*.txt
+Fachwissen/

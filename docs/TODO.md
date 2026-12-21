@@ -5,6 +5,7 @@ Größere Aufträge haben ein Lastenheft (Entwurf) und einen Plan unter `docs/su
 
 ## In Arbeit
 - Rechteverwaltung: Verwaltungsrechte (löschen, Import, Wiki, Kopplung, Kataloge, Dateien, Technikerliste, Geräte, Sicherung, Buchen), Termine planen, eigene Fotos und Sperrfrist je Rolle/Konto – Claude (Timon), Branch `claude/project-thread-edu4h0`.
+- Vertrauliche Daten aus dem öffentlichen Repository: Testdaten, Prüftest, Regeln (Claude/Timon, Branch `claude/project-thread-7w0tfe`)
 
 ## Geplant
 - Reiterleisten außerhalb des Auftrags (Anlage, Einstellungen u. a.): bei genug Platz alle Reiter in der Zeile, „Mehr“ nur bei zu schmaler Zeile (Vorgabe 20.12.2026). Ein Ansatz in `web/js/leiste.js` steht im geschlossenen Pull Request #80.

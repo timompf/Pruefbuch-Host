@@ -8,8 +8,8 @@ const t = (b, n, x) => { if (b) { ok++; console.log('  ok  ' + n); } else { fehl
 const gleich = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 const K = { id: 'k1', name: 'Muster GmbH', strasse: 'Weg 1', telefon: '', notiz: null };
-const a = SV.aenderungen(K, { name: 'Muster GmbH', strasse: 'Weg 2', telefon: null, notiz: '', email: 'info@muster.de' });
-t(gleich(a, { felder: { strasse: 'Weg 2', email: 'info@muster.de' }, alt: { strasse: 'Weg 1', email: null } }), 'aenderungen: nur echte Änderungen, leer = leer', a);
+const a = SV.aenderungen(K, { name: 'Muster GmbH', strasse: 'Weg 2', telefon: null, notiz: '', email: 'info@muster.example' });
+t(gleich(a, { felder: { strasse: 'Weg 2', email: 'info@muster.example' }, alt: { strasse: 'Weg 1', email: null } }), 'aenderungen: nur echte Änderungen, leer = leer', a);
 const v = SV.vorschlag('kunde', 'k1', K, { strasse: 'Weg 2' }, { von: 'Mia', datum: '2026-12-21T09:00', titel: 'Muster GmbH', kommentar: 'umgezogen' });
 t(v.ziel_art === 'kunde' && v.ziel === 'k1' && v.status === 'offen' && v.von === 'Mia' && gleich(v.felder, { strasse: 'Weg 2' }) && gleich(v.alt, { strasse: 'Weg 1' }), 'vorschlag: Felder, alter Stand, offen', v);
 t(SV.vorschlag('kunde', 'k1', K, { name: 'Muster GmbH' }, { von: 'Mia' }) === null, 'vorschlag: ohne Änderung null');
