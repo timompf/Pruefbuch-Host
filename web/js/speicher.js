@@ -154,12 +154,13 @@ export function loesche(id) {
   r.weg = true; r.wegDirty = true;
   geschrieben(r, true);
 }
-// Kurzes Sammeln (abgleichtakt.js): direkt am Server 5 s nach der letzten Eingabe, spätestens 30 s nach der ersten noch nicht gesendeten Änderung
+// Kurzes Sammeln (abgleichtakt.js): im Browser über mobile Daten 5 s nach der letzten Eingabe, spätestens 30 s nach der ersten noch nicht
+// gesendeten Änderung. Am PC (Netzwerk, WLAN) bleibt es bei VERZUG – dort kostet ein Senden nichts und Kollegen sehen den Stand sofort.
 let ersteAend = 0;
 function bald() {
   clearTimeout(timer);
   const los = () => { timer = null; abgleich(); };
-  if (S.geraet) { timer = setTimeout(los, VERZUG); return; }
+  if (S.geraet || !gemessen(navigator.connection)) { timer = setTimeout(los, VERZUG); return; }
   const jetzt = Date.now(); ersteAend = ersteAend || jetzt;
   timer = setTimeout(los, wartezeit(jetzt, ersteAend));
 }
